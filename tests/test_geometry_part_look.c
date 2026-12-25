@@ -5,7 +5,8 @@
 
 #include "test_check.h"
 
-enum { LIT = 0x08, UNSHADED = PACK_PART_UNSHADED, DUO = PACK_PART_DUOTONE | PACK_PART_FADES, SIGNAL = PACK_PART_SIGNAL };
+static constexpr uint32_t LIT = 0x08u, UNSHADED = PACK_PART_UNSHADED, SIGNAL = PACK_PART_SIGNAL,
+                          DUO = (uint32_t)PACK_PART_DUOTONE | (uint32_t)PACK_PART_FADES;
 
 /* prim 90, 60, 30 and env 30, 0, 0: the monochrome view turns them into blue 60 and blue 10 */
 #define PRIM {90, 60, 30, 200}
@@ -47,7 +48,7 @@ static const struct {
      {R_MIX_DUOTONE, R_FILL_NONE, {0, 0, 60, 200}, {0, 0, 10, 7}}},
     {"the monochrome view shows a signal part in yellow with no texture", SIGNAL, true, {.monochrome = true},
      {R_MIX_FLAT_LIT, R_FILL_NONE, {255, 255, 0, 200}, {0}}},
-    {"the monochrome view shows a signal part the game lights in red", SIGNAL | PACK_PART_CPU_LIT, true,
+    {"the monochrome view shows a signal part the game lights in red", SIGNAL | (uint32_t)PACK_PART_CPU_LIT, true,
      {.monochrome = true}, {R_MIX_FLAT, R_FILL_NONE, {255, 0, 0, 200}, {0}}},
 };
 

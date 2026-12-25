@@ -239,6 +239,27 @@ static bool near(float a, float b, float tol)
     return fabsf(a - b) <= tol;
 }
 
+/** Whether the event bits of a tick hold one event. */
+static bool raised(int events, int which)
+{
+    return ((unsigned)events & (unsigned)which) != 0u;
+}
+
+/** Splits a 0xAARRGGBB theme color into the RGBA bytes a draw carries. */
+static void rgba_of(uint32_t argb, uint8_t out[4])
+{
+    out[0] = (uint8_t)(argb >> 16u);
+    out[1] = (uint8_t)(argb >> 8u);
+    out[2] = (uint8_t)argb;
+    out[3] = (uint8_t)(argb >> 24u);
+}
+
+/** Whether two rectangles hold the same four values. */
+static bool same_rect(MoTechRect a, MoTechRect b)
+{
+    return a.x == b.x && a.y == b.y && a.w == b.w && a.h == b.h;
+}
+
 /**
  * Counts the draws of one image.
  * @param pixels the pixels that name the image
@@ -724,8 +745,8 @@ static void check_wallpapers(const MwuiTheme *theme, const UI_Assets *assets, co
     Test_Check(open_scene(UI_LAYER_MENU, &paper), "a live scene sets");
     reset(-1);
     Test_Check(UI_SceneEmit(assets, api, 640, 480) == MOTECH_OK && drawn(rock_px) == 0, "a live match shows no rock");
-    uint8_t dim[4] = {(uint8_t)(theme->color[MWUI_COLOR_BACKDROP_DIM] >> 16), (uint8_t)(theme->color[MWUI_COLOR_BACKDROP_DIM] >> 8),
-                      (uint8_t)theme->color[MWUI_COLOR_BACKDROP_DIM], (uint8_t)(theme->color[MWUI_COLOR_BACKDROP_DIM] >> 24)};
+    uint8_t dim[4];
+    rgba_of(theme->color[MWUI_COLOR_BACKDROP_DIM], dim);
     Test_Check(rec.log[0].pixels == nullptr && memcmp(rec.log[0].color, dim, 4) == 0 && near(rec.log[0].dst.w, 640.0f, 1e-3f),
                "a live match is dimmed edge to edge");
     UI_SceneSetWorld(false);
@@ -770,9 +791,9 @@ static void check_lifecycle(const MwuiTheme *theme, const UI_Assets *assets, con
     for (int tick = 0; tick < MWUI_OPEN_TICKS; ++tick) {
         UI_SceneTick(&events);
         if (tick == 0)
-            Test_Check((events & MWUI_EVENT_OPEN_SOUND) != 0, "the first tick reports the open sound");
+            Test_Check(raised(events, MWUI_EVENT_OPEN_SOUND), "the first tick reports the open sound");
         else
-            Test_Check((events & MWUI_EVENT_OPEN_SOUND) == 0, "the open sound is reported once");
+            Test_Check(!raised(events, MWUI_EVENT_OPEN_SOUND), "the open sound is reported once");
         reset(-1);
         Test_Check(UI_SceneEmit(assets, api, tw, th) == MOTECH_OK, "an opening scene draws");
         Test_Check(rec.log[0].pixels == nullptr && near(rec.log[0].dst.w, tw, 1e-3f) &&
@@ -789,7 +810,7 @@ static void check_lifecycle(const MwuiTheme *theme, const UI_Assets *assets, con
         else
             Test_Check(rec.text_quads > 0, "the words show when both fractions reach one");
     }
-    Test_Check((events & MWUI_EVENT_OPENED) != 0 && UI_SceneSettled(UI_LAYER_MENU), "the seventh tick ends the opening");
+    Test_Check(raised(events, MWUI_EVENT_OPENED) && UI_SceneSettled(UI_LAYER_MENU), "the seventh tick ends the opening");
 
     Test_Check(!UI_SceneDismiss(UI_LAYER_HUD) && !UI_SceneDismiss(-1) && !UI_SceneDismiss(UI_LAYER_COUNT),
                "an empty or out of range layer cannot be dismissed");
@@ -800,15 +821,15 @@ static void check_lifecycle(const MwuiTheme *theme, const UI_Assets *assets, con
     for (int tick = 0; tick < MWUI_CLOSE_TICKS; ++tick) {
         UI_SceneTick(&events);
         if (tick == 0)
-            Test_Check((events & MWUI_EVENT_CLOSE_SOUND) != 0, "the first tick of a closing reports the close sound");
+            Test_Check(raised(events, MWUI_EVENT_CLOSE_SOUND), "the first tick of a closing reports the close sound");
         if (tick < MWUI_CLOSE_TICKS - 1) {
-            Test_Check((events & MWUI_EVENT_CLOSED) == 0 && UI_SceneActive(), "the closing scene stays held and drawn");
+            Test_Check(!raised(events, MWUI_EVENT_CLOSED) && UI_SceneActive(), "the closing scene stays held and drawn");
             reset(-1);
             Test_Check(UI_SceneEmit(assets, api, tw, th) == MOTECH_OK && rec.text_quads == 0,
                        "a closing scene hides its words");
         }
     }
-    Test_Check((events & MWUI_EVENT_CLOSED) != 0 && !UI_SceneActive() && UI_SceneTopLayer() == -1 &&
+    Test_Check(raised(events, MWUI_EVENT_CLOSED) && !UI_SceneActive() && UI_SceneTopLayer() == -1 &&
                    UI_SceneSettled(UI_LAYER_MENU),
                "the seventh tick of a closing clears the scene");
 
@@ -834,11 +855,11 @@ static void check_lifecycle(const MwuiTheme *theme, const UI_Assets *assets, con
     int close_tick = 0, open_tick = 0, close_sounds = 0, open_sounds = 0;
     for (int tick = 1; tick <= switch_ticks; ++tick) {
         UI_SceneTick(&events);
-        if ((events & MWUI_EVENT_CLOSE_SOUND) != 0) {
+        if (raised(events, MWUI_EVENT_CLOSE_SOUND)) {
             close_tick = tick;
             ++close_sounds;
         }
-        if ((events & MWUI_EVENT_OPEN_SOUND) != 0) {
+        if (raised(events, MWUI_EVENT_OPEN_SOUND)) {
             open_tick = tick;
             ++open_sounds;
         }
@@ -861,7 +882,7 @@ static void check_lifecycle(const MwuiTheme *theme, const UI_Assets *assets, con
     Test_Check(close_sounds == 1 && open_sounds == 1 && close_tick == 1 && open_tick == close_tick + 10 &&
                    open_tick == 1 + MWUI_CLOSE_TICKS + MWUI_SWITCH_HOLD_TICKS,
                "the close sound comes on the first tick and the open sound once, ten ticks later");
-    Test_Check((events & MWUI_EVENT_OPENED) != 0 && UI_SceneFocus(UI_LAYER_MENU) == 95, "the next scene opened with its focus");
+    Test_Check(raised(events, MWUI_EVENT_OPENED) && UI_SceneFocus(UI_LAYER_MENU) == 95, "the next scene opened with its focus");
     Test_Check(UI_SceneDismiss(UI_LAYER_MENU) && !UI_SceneDismiss(UI_LAYER_MENU), "the next scene dismisses");
 
     /* A dismissal cancels a queued change, and a layer that is closing takes a scene behind its closing. */
@@ -878,8 +899,8 @@ static void check_lifecycle(const MwuiTheme *theme, const UI_Assets *assets, con
     open_sounds = 0;
     for (int tick = 2; tick <= switch_ticks; ++tick) {
         UI_SceneTick(&events);
-        close_sounds += (events & MWUI_EVENT_CLOSE_SOUND) != 0;
-        open_sounds += (events & MWUI_EVENT_OPEN_SOUND) != 0;
+        close_sounds += raised(events, MWUI_EVENT_CLOSE_SOUND);
+        open_sounds += raised(events, MWUI_EVENT_OPEN_SOUND);
     }
     Test_Check(close_sounds == 0 && open_sounds == 1 && row_of(UI_LAYER_MENU, 94, &row) && UI_SceneSettled(UI_LAYER_MENU),
                "a scene queued behind a closing sounds no second close and opens on the same timeline");
@@ -932,15 +953,14 @@ static void check_switch_sizes(const MwuiTheme *theme, const UI_Assets *assets, 
         before = now;
         for (int tick = 1; tick <= MWUI_CLOSE_TICKS + MWUI_SWITCH_HOLD_TICKS + MWUI_OPEN_TICKS; ++tick) {
             before = now;
-            if (tick <= MWUI_CLOSE_TICKS) {
-                (void)mwui_transition_step(&now);
-            } else if (tick == MWUI_CLOSE_TICKS + MWUI_SWITCH_HOLD_TICKS + 1) {
+            const int reopen_tick = MWUI_CLOSE_TICKS + MWUI_SWITCH_HOLD_TICKS + 1;
+            if (tick == reopen_tick) {
                 Test_Check(mwui_transition_init(&now, MWUI_MOTION_EXPAND) == MOTECH_OK, "a panel starts");
                 before = now;
                 (void)mwui_transition_open(&now);
                 before = now;
                 (void)mwui_transition_step(&now);
-            } else if (tick > MWUI_CLOSE_TICKS + MWUI_SWITCH_HOLD_TICKS + 1) {
+            } else if (tick <= MWUI_CLOSE_TICKS || tick > reopen_tick) {
                 (void)mwui_transition_step(&now);
             }
             UI_SceneTick(nullptr);
@@ -963,9 +983,11 @@ static void check_switch_sizes(const MwuiTheme *theme, const UI_Assets *assets, 
                 const bool height_ok = !(measured && shown.y >= 0.3f) || near(box.y1 - box.y0, full_h * shown.y, 1.5f);
                 if (!(width_ok && range_ok && none_ok && height_ok)) {
                     ++bad;
-                    fprintf(stderr, "size %s tick %d phase %.2f: width %.3f height %.3f, expected %.3f x %.3f of %.3f x %.3f\n",
-                            test_matrix_sizes[s].label, tick, phases[p], (double)width, (double)(found ? box.y1 - box.y0 : 0.0f),
-                            (double)shown.x, (double)shown.y, (double)full_w, (double)full_h);
+                    (void)fprintf(stderr,
+                                  "size %s tick %d phase %.2f: width %.3f height %.3f, expected %.3f x %.3f of %.3f x %.3f\n",
+                                  test_matrix_sizes[s].label, tick, phases[p], (double)width,
+                                  (double)(found ? box.y1 - box.y0 : 0.0f), (double)shown.x, (double)shown.y, (double)full_w,
+                                  (double)full_h);
                 }
             }
         }
@@ -1004,8 +1026,8 @@ static void check_still(const UI_Assets *assets, const MoTechRendererApi *api, c
         for (int i = 0; i < count; ++i) {
             const Draw *a = &first[i], *b = &rec.log[i];
             const bool pulses = a->pixels == skin_px[MWUI_SKIN_FOCUS_BAR] || a->pixels == skin_px[MWUI_SKIN_BUTTON_FOCUS];
-            moved += a->pixels != b->pixels || a->slice != b->slice || memcmp(&a->dst, &b->dst, sizeof a->dst) != 0 ||
-                     memcmp(&a->src, &b->src, sizeof a->src) != 0 || memcmp(a->color, b->color, pulses ? 3 : 4) != 0;
+            moved += a->pixels != b->pixels || a->slice != b->slice || !same_rect(a->dst, b->dst) ||
+                     !same_rect(a->src, b->src) || memcmp(a->color, b->color, pulses ? 3 : 4) != 0;
         }
     }
     Test_Check(moved == 0, "200 ticks of a settled rock page differ only in the focus pulse");
@@ -1139,7 +1161,8 @@ static void check_pause_rows(const MwuiTheme *theme, const UI_Assets *assets, co
     UI_SceneRow row;
     Test_Check(row_of(UI_LAYER_MENU, 72, &row), "the focused row is listed");
     const uint32_t focus = theme->color[MWUI_COLOR_PAUSE_FOCUS];
-    const uint8_t bar[4] = {(uint8_t)(focus >> 16), (uint8_t)(focus >> 8), (uint8_t)focus, (uint8_t)(focus >> 24)};
+    uint8_t bar[4];
+    rgba_of(focus, bar);
     int bar_at = -1, first_glyph = -1, white = 0, dim = 0;
     for (int i = 0; i < rec.count; ++i) {
         const Draw *d = &rec.log[i];
@@ -1153,7 +1176,7 @@ static void check_pause_rows(const MwuiTheme *theme, const UI_Assets *assets, co
             ++white;
         }
         dim += d->pixels != white_px && d->src.w == (float)FONT_CELL_W &&
-               d->color[3] == (uint8_t)(theme->color[MWUI_COLOR_PAUSE_TEXT_DISABLED] >> 24);
+               d->color[3] == (uint8_t)(theme->color[MWUI_COLOR_PAUSE_TEXT_DISABLED] >> 24u);
     }
     Test_Check(white == 2 * (int)strlen("GOBACK") && dim > 0, "two rows read from the white bank and the disabled one dim");
     Test_Check(bar_at >= 0 && bar_at < first_glyph, "the focused row sits on a flat bar under its words");
@@ -1605,8 +1628,8 @@ static void check_registered_screens(const UI_Assets *assets, const MoTechRender
             reset(-1);
             const int status = UI_SceneEmit(assets, api, tiny[s][0], tiny[s][1]);
             if (status != MOTECH_OK)
-                fprintf(stderr, "screen %d at %gx%g answered %d\n", screens[k].owner, (double)tiny[s][0], (double)tiny[s][1],
-                        status);
+                (void)fprintf(stderr, "screen %d at %gx%g answered %d\n", screens[k].owner, (double)tiny[s][0],
+                              (double)tiny[s][1], status);
             Test_Check(status == MOTECH_OK, "a registered screen draws at the smallest and the oddest sizes");
         }
         /* The game refreshes a select screen after every action, so a refresh must leave the cursor on the row it is on. */
@@ -1853,7 +1876,7 @@ int main(void)
     reset(-1);
     const int emitted = UI_SceneEmit(assets, &api, 640, 480);
     if (emitted != MOTECH_OK)
-        fprintf(stderr, "scene emit answered status %d\n", emitted);
+        (void)fprintf(stderr, "scene emit answered status %d\n", emitted);
     Test_Check(emitted == MOTECH_OK, "the scene draws");
     Test_Check(drawn(skin_px[MWUI_SKIN_SIDEBAR]) > 0 && drawn(skin_px[MWUI_SKIN_BUTTON]) > 0 &&
                    drawn(skin_px[MWUI_SKIN_BUTTON_FOCUS]) > 0,

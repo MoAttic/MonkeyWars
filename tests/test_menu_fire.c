@@ -37,11 +37,11 @@ int main(void)
         const unsigned ticks = (unsigned)ceil(60.0 / render_rates[i]);
         bool fired = false;
         char what[96];
-        snprintf(what, sizeof what, "a quick tap fires once over %u ticks of a %.0f Hz render", ticks, render_rates[i]);
+        (void)snprintf(what, sizeof what, "a quick tap fires once over %u ticks of a %.0f Hz render", ticks, render_rates[i]);
         Test_Check(frame_fires(&fired, false, ticks) == 1, what);
         /* the next frame has no edge and no hold: the latch clears */
         Test_Check(!sys_menu_fire(&fired, false, false) && !fired, "an idle tick clears the latch");
-        snprintf(what, sizeof what, "a second tap fires again at %.0f Hz", render_rates[i]);
+        (void)snprintf(what, sizeof what, "a second tap fires again at %.0f Hz", render_rates[i]);
         Test_Check(frame_fires(&fired, false, ticks) == 1, what);
     }
 

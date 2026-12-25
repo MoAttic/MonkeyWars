@@ -15,7 +15,7 @@ int main(void)
 {
     const uint8_t record[24] = {0, 0, 120, 0, 0, 0, 0, 0, 0, 200, 0, 0, 0, 0, 0, 0, 0, 0, 0x81, 0, 0, 0, 0, 0};
     R_LightState light;
-    static const uint32_t shaded[] = {0x08u, PACK_PART_CPU_LIT, PACK_PART_CPU_LIT | 0x08u};
+    static const uint32_t shaded[] = {0x08u, PACK_PART_CPU_LIT, (uint32_t)PACK_PART_CPU_LIT | 0x08u};
     for (size_t i = 0; i < sizeof shaded / sizeof shaded[0]; ++i) {
         Geometry_PartLightState(shaded[i], record, &light);
         Test_Check(light.enabled && R_ValidateLight(&light), "a shaded part is lit with a valid light");
@@ -25,7 +25,7 @@ int main(void)
         Test_Check(near(light.diffuse_direction[2], -1.0f) && near(light.diffuse_direction[0], 0.0f),
                    "the direction of the record is signed and unit length");
     }
-    Geometry_PartLightState(PACK_PART_UNSHADED | PACK_PART_CPU_LIT, record, &light);
+    Geometry_PartLightState((uint32_t)PACK_PART_UNSHADED | (uint32_t)PACK_PART_CPU_LIT, record, &light);
     Test_Check(!light.enabled, "an unshaded part is not lit");
     const uint8_t still[24] = {10, 20, 30};
     Geometry_PartLightState(0, still, &light);

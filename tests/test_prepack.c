@@ -26,7 +26,7 @@ static void render_native(uint32_t w, uint32_t h, const SysPrepackScreen *screen
     char err[256];
     const bool ok = Sys_PrepackRender(rgba, w, h, screen, &input, frame, err, sizeof err);
     if (!ok)
-        fprintf(stderr, "render %ux%u: %s\n", w, h, err);
+        (void)fprintf(stderr, "render %ux%u: %s\n", w, h, err);
     Test_Check(ok, "the screen renders at the native size");
     *out = rgba;
 }
@@ -44,7 +44,8 @@ static bool in_bounds(SysPrepackRect r, uint32_t w, uint32_t h) {
 }
 
 static void test_sdf_alpha(void) {
-    for (float size = 12.0f; size <= 240.0f; size += 12.0f) {
+    for (int step = 1; step <= 20; ++step) {
+        const float size = 12.0f * (float)step; /* 12 to 240 pixels */
         const float range = motech_font_sdf_range(size);
         Test_Check(range > 0.0f, "the field range is positive");
         const float per_pixel = 127.0f / range; /* sample units per screen pixel */
@@ -120,7 +121,7 @@ static void test_layout_native(uint32_t w, uint32_t h) {
 
 static void test_fails_fast(void) {
     char err[256];
-    uint8_t *rgba = malloc(320u * 200u * 4u);
+    uint8_t *rgba = malloc((size_t)320u * 200u * 4u);
     Test_Check(rgba != nullptr, "buffer allocates");
     SysPrepackFrame frame;
     const SysPrepackInput input = {.focus = 0, .hover = -1};

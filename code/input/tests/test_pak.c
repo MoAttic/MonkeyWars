@@ -22,7 +22,7 @@
 static void set_card(int player, const char *path)
 {
     char name[16];
-    snprintf(name, sizeof name, "in_pak%d", player + 1);
+    (void)snprintf(name, sizeof name, "in_pak%d", player + 1);
     TEST_CHECK(motech_cvar_set(motech_engine_cvars(InTest_Engine()), name, path) == MOTECH_OK);
 }
 
@@ -45,7 +45,7 @@ static void new_card_round_trips(void)
     TEST_CHECK(IN_PakRead(0, 40, other) == MOTECH_OK && !memcmp(block, other, 32));
     TEST_CHECK(IN_PakFlush(1) == MOTECH_OK);
     file = InTest_File("card.mpk", &size);
-    TEST_CHECK(file && !memcmp(file + 40 * 32, block, 32));
+    TEST_CHECK(file && !memcmp(file + (size_t)40 * 32, block, 32));
     TEST_CHECK(IN_PakShutdown() == MOTECH_OK);
     memset(other, 0, sizeof other);
     TEST_CHECK(IN_PakRead(0, 40, other) == MOTECH_OK && !memcmp(block, other, 32));
@@ -113,7 +113,8 @@ static void dexdrive_keeps_its_header(void)
 {
     static uint8_t image[IN_CPAK_DEX_BYTES];
     uint8_t block[32] = {0x5A};
-    memcpy(image, IN_CPAK_DEX_MAGIC, IN_CPAK_DEX_MAGIC_BYTES);
+    static_assert(sizeof IN_CPAK_DEX_MAGIC == IN_CPAK_DEX_MAGIC_BYTES + 1u);
+    memcpy(image, IN_CPAK_DEX_MAGIC, sizeof IN_CPAK_DEX_MAGIC);
     image[IN_CPAK_DEX_MAGIC_BYTES + 5] = 0x77;
     IN_CpakFormat(image + IN_CPAK_DEX_HEADER);
     const MoTechFs *fs = motech_engine_fs(InTest_Engine());
@@ -137,8 +138,8 @@ static void live_reload_replaces_in_place(void)
     uint8_t got[32] = {0};
     IN_CpakFormat(card_a);
     IN_CpakFormat(card_b);
-    memset(card_a + 50 * 32, 0x33, 32);
-    memset(card_b + 50 * 32, 0xCC, 32);
+    memset(card_a + (size_t)50 * 32, 0x33, 32);
+    memset(card_b + (size_t)50 * 32, 0xCC, 32);
 
     const MoTechFs *fs = motech_engine_fs(InTest_Engine());
     TEST_CHECK(fs->write(fs->self, "hot.mpk", card_a, sizeof card_a) == MOTECH_OK);

@@ -13,12 +13,9 @@
 #include <string.h>
 
 #include "audio/s_events.h"
+#include "game/include/PORT/MENU_SEAM.H"
+#include "ui/screens/options_rows.h"
 #include "ui/ui_screen.h"
-
-#include "sys/sys_cvars.c"
-#include "ui/screens/options_rows.c"
-#include "ui/screens/options_screens.c"
-#include "game/src/MENU/OPTIONS/OPTIONS.c"
 
 static int s_registered, s_opened, s_closed, s_refreshed, s_cues, s_fades, s_tracks;
 static UI_ScreenDef s_defs[16];
@@ -35,6 +32,13 @@ static void set_name(char slot[OPT_OUTPUT_NAME], const char *name) {
 int UI_ScreenRegister(const UI_ScreenDef *def) {
     s_defs[s_registered++] = *def;
     return MOTECH_OK;
+}
+/** The screen an owner registered, or nullptr. */
+static const UI_ScreenDef *screen_of(int owner) {
+    for (int i = 0; i < s_registered; ++i)
+        if (s_defs[i].owner == owner)
+            return &s_defs[i];
+    return nullptr;
 }
 int UI_ScreenOpen(int owner) { s_opened = owner; return MOTECH_OK; }
 int UI_ScreenClose(int owner) { s_closed = owner; return MOTECH_OK; }
@@ -101,8 +105,8 @@ static const MwuiNode *node_of(int owner, int id, int *focus) {
 static void reads(const OptRow *row, const char *want) {
     char text[OPT_VALUE_BYTES] = "";
     const int status = Options_RowValue(row, text, sizeof text);
-    if (status != MOTECH_OK || strcmp(text, want))
-        fprintf(stderr, "row reads '%s' (status %d), wanted '%s'\n", text, status, want);
+    if (status != MOTECH_OK || strcmp(text, want) != 0)
+        (void)fprintf(stderr, "row reads '%s' (status %d), wanted '%s'\n", text, status, want);
     Test_Check(status == MOTECH_OK && !strcmp(text, want), "the row reads its setting");
 }
 
@@ -114,8 +118,8 @@ static void reads(const OptRow *row, const char *want) {
  */
 static void holds(MoTechCvarRegistry *cvars, const char *name, const char *want) {
     const char *text = motech_cvar_find(cvars, name)->string;
-    if (strcmp(text, want))
-        fprintf(stderr, "%s holds '%s', wanted '%s'\n", name, text, want);
+    if (strcmp(text, want) != 0)
+        (void)fprintf(stderr, "%s holds '%s', wanted '%s'\n", name, text, want);
     Test_Check(!strcmp(text, want), "the cvar holds the setting");
 }
 
@@ -463,8 +467,10 @@ static void check_cheats_page(void) {
     const MwuiNode *root = Options_PageBuild(credits, &focus);
     Test_Check(root && root->child_count == OPT_CREDITS_SHOWN + 1 && focus == OPT_CREDITS_SHOWN + 1,
                "credits shows ten lines and stands on GO BACK");
+    const UI_ScreenDef *screen = screen_of(OPT_PAGE_CREDITS);
+    Test_Check(screen != nullptr, "the credits screen is registered");
     for (int i = 0; i < OPT_CREDITS_SHOWN; ++i)
-        Test_Check(root->children[i].kind == MWUI_LABEL && options_text((void *)credits, root->children[i].text_key),
+        Test_Check(root->children[i].kind == MWUI_LABEL && screen->text(screen->state, root->children[i].text_key),
                    "each credits line is a label with a text");
     Options_CreditsReset();
     reads(&credits->rows[0], "TEAM");
@@ -757,7 +763,7 @@ static void check_menus(bool threaded) {
     /* The same page opens over a paused match: the level is stored and ticks, and the menu track never starts there. */
     s_paused = true;
     Test_Check(G_MenuOptionsAction(20028, &(MwuiAction){MWUI_ACT_ADJUST, id, 1, 0, 0}) == MOTECH_OK && s_tracks == 1 &&
-                   s_fades == 1 && s_cues == 3 && strcmp(motech_cvar_find(cvars, MOTECH_CVAR_S_MUSICVOLUME)->string, "0"),
+                   s_fades == 1 && s_cues == 3 && strcmp(motech_cvar_find(cvars, MOTECH_CVAR_S_MUSICVOLUME)->string, "0") != 0,
                "music over a paused match changes its level and starts no menu track");
     s_paused = false;
     const OptRow *blood_row = row_named(20005, "BLOOD COLOR:", &id);
@@ -773,7 +779,8 @@ static void check_menus(bool threaded) {
     check_no_menu_style(cvars);
 
     /* An unregistered cvar fails fast. */
-    const OptRow ghost = {.kind = OPT_ROW_TOGGLE, .caption = {.text = "GHOST"}, .cvar = "no_such_cvar", .labels = k_onoff};
+    static const char *const ghost_labels[] = {"OFF", "ON", nullptr};
+    const OptRow ghost = {.kind = OPT_ROW_TOGGLE, .caption = {.text = "GHOST"}, .cvar = "no_such_cvar", .labels = ghost_labels};
     Test_Check(Options_RowAdjust(&ghost, 1) == MOTECH_ERR_NOT_FOUND, "a missing cvar is named, never defaulted");
     holds(cvars, SYS_CVAR_SMP, threaded ? "1" : "0"); /* no other row moved it */
     test_audio_table_close();

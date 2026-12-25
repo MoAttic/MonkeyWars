@@ -21,7 +21,7 @@ static float depth[W * H];
 static void fill(const uint8_t rgba[CHANNELS], float z)
 {
     for (int i = 0; i < W * H; ++i) {
-        memcpy(image + i * CHANNELS, rgba, CHANNELS);
+        memcpy(image + (size_t)i * CHANNELS, rgba, CHANNELS);
         depth[i] = z;
     }
 }
@@ -29,7 +29,7 @@ static void fill(const uint8_t rgba[CHANNELS], float z)
 static void column(int x, const uint8_t rgba[CHANNELS], float z)
 {
     for (int y = 0; y < H; ++y) {
-        memcpy(image + (y * W + x) * CHANNELS, rgba, CHANNELS);
+        memcpy(image + (size_t)(y * W + x) * CHANNELS, rgba, CHANNELS);
         depth[y * W + x] = z;
     }
 }
@@ -39,7 +39,7 @@ static int red_left(int x0, int x1)
     int red = 0;
     for (int y = 0; y < H; ++y)
         for (int x = x0; x < x1; ++x)
-            red += memcmp(sealed + (y * W + x) * CHANNELS, k_fog, CHANNELS) == 0;
+            red += memcmp(sealed + (size_t)(y * W + x) * CHANNELS, k_fog, CHANNELS) == 0;
     return red;
 }
 
@@ -49,7 +49,7 @@ static void seals_one_and_two_pixel_gaps(void)
     column(5, k_fog, k_far);
     Sys_SealImage(image, depth, W, H, 0, 0, W, H, sealed);
     Test_Check(red_left(0, W) == 0, "a one pixel fog gap down a wall seam is sealed");
-    Test_Check(memcmp(sealed + (2 * W + 5) * CHANNELS, k_wall, CHANNELS) == 0, "the gap takes the wall's colour");
+    Test_Check(memcmp(sealed + (size_t)(2 * W + 5) * CHANNELS, k_wall, CHANNELS) == 0, "the gap takes the wall's colour");
 
     fill(k_wall, k_wall_depth);
     column(5, k_fog, k_far);

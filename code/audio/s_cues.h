@@ -71,10 +71,10 @@ const S_Cue *S_CuesCue(const S_CueTable *table, uint32_t id);
 /**
  * Tells whether the game asks for a sound id that no cartridge has. A match reads the ids 1, 416, 1610 and 1622 from its data
  * and asks for them in combat, the flight of the Cerebral Bore asks for 1840, the options slider and a held weapon ask for
- * 1120, a weapon's charge asks for 1930, and gameplay capture reported 0 and 1032. Particle effects ask for 420, 552, 2524
- * and 2960, a model animation asks for 2510 and a weapon's trigger release asks for 2622. The sound bank of every edition
- * holds the same ids and none of these, so the cartridge starts nothing for them. The importer never writes a row for one,
- * and a pack may add one.
+ * 1120, a weapon's charge asks for 1930, and gameplay capture reported 0 and 1032. Particle effects ask for 420, 454, 513,
+ * 552, 905, 2524, 2960 and 2995, model animations ask for 810 and 2510 and a weapon's trigger release asks for 2622. The
+ * sound bank of every edition holds the same ids and none of these, so the cartridge starts nothing for them. The importer
+ * never writes a row for one, and a pack may add one.
  * @param id The cue id.
  * @return True for an id whose missing row is no fault of the pack.
  */

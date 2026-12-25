@@ -270,8 +270,8 @@ const S_Cue *S_CuesCue(const S_CueTable *table, uint32_t id)
  */
 bool S_CuesAbsent(uint32_t id)
 {
-    static const uint32_t absent[] = {0,    1,    416,  420,  552,  1032, 1120, 1610,
-                                      1622, 1840, 1930, 2510, 2524, 2622, 2960};
+    static const uint32_t absent[] = {0,    1,    416,  420,  454,  513,  552,  810,  905,  1032,
+                                      1120, 1610, 1622, 1840, 1930, 2510, 2524, 2622, 2960, 2995};
     for (size_t i = 0; i < sizeof absent / sizeof absent[0]; i++) {
         if (absent[i] == id)
             return true;

@@ -674,14 +674,17 @@ static bool has_sound(const char *json, unsigned id)
  * Holds the cue table and the whole sound bank to the ids the cartridge has. The game asks for the loops 2220 of the Razor
  * Wind and 1840 of the Cerebral Bore. Every bank has the first and none the second, so the cartridge's Bore flies without
  * a loop. The import must not make one up or borrow a neighbour, which are 1820 and 1850. The same holds for the ids a match
- * asks for in combat and no bank has: 1, 416, 420, 552, 1610, 1622, 2510, 2524, 2622 and 2960. S_CuesAbsent lists them.
+ * asks for in combat and no bank has: 1, 416, 420, 454, 513, 552, 810, 905, 1610, 1622, 2510, 2524, 2622, 2960 and 2995.
+ * S_CuesAbsent lists them.
  * @param pk3 The pack.
  */
 static void sound_ids(const Pack_Pk3 *pk3)
 {
     static const char *const tables[] = {INST_CUES_FILE, INST_CUES_BANK_FILE};
-    static const unsigned absent[] = {1, 416, 420, 552, 1610, 1622, 1840, 2510, 2524, 2622, 2960};
-    static const unsigned near[] = {530, 560, 2500, 2520, 2523, 2530, 2620, 2630, 2920, 2980};
+    static const unsigned absent[] = {1,    416,  420,  454,  513,  552,  810,  905,
+                                      1610, 1622, 1840, 2510, 2524, 2622, 2960, 2995};
+    static const unsigned near[] = {530,  560,  748,  820,  900,  1000, 2500, 2520,
+                                    2523, 2530, 2620, 2630, 2920, 2980, 2990, 3100};
     for (size_t i = 0; i < sizeof tables / sizeof *tables; ++i) {
         size_t size = 0;
         char *json = pack_text(pk3, tables[i], &size);

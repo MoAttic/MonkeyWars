@@ -44,11 +44,11 @@ void Sys_PrepackAscii(char *out, size_t cap, const char *text) {
 }
 
 float Sys_PrepackSdfAlpha(float sample, float range) {
-    if (range <= 0.0f)
+    if (!(range > 0.0f))
         return sample >= 128.0f ? 1.0f : 0.0f;
     const float distance = (sample - 128.0f) / 127.0f * range; /* screen pixels, positive inside the glyph */
     const float a = distance + 0.5f;
-    return a < 0.0f ? 0.0f : (a > 1.0f ? 1.0f : a);
+    return !(a > 0.0f) ? 0.0f : (a > 1.0f ? 1.0f : a); /* a NaN covers nothing */
 }
 
 static float clamp01(float v) { return v < 0.0f ? 0.0f : (v > 1.0f ? 1.0f : v); }
@@ -768,16 +768,17 @@ static void presenter_close(Presenter *p) {
         SDL_QuitSubSystem(SDL_INIT_VIDEO);
 }
 
+/** Reads the pixel size of the window. False when the window has none to tell. */
 static bool presenter_size(const Presenter *p, uint32_t *w, uint32_t *h) {
     uint32_t edge = 0;
     if (p->in_game) {
         Sys_DisplayInfo info;
-        if (!Sys_VideoSize(w, h) || *w < 64u || *h < 64u || !Sys_GetDisplayInfo(&info))
+        if (!Sys_VideoSize(w, h) || !Sys_GetDisplayInfo(&info))
             return false;
         edge = info.max_texture;
     } else {
         int pw = 0, ph = 0;
-        if (!SDL_GetWindowSizeInPixels(p->window, &pw, &ph) || pw < 64 || ph < 64)
+        if (!SDL_GetWindowSizeInPixels(p->window, &pw, &ph) || pw < 0 || ph < 0)
             return false;
         *w = (uint32_t)pw;
         *h = (uint32_t)ph;
@@ -785,6 +786,8 @@ static bool presenter_size(const Presenter *p, uint32_t *w, uint32_t *h) {
                                                   SDL_PROP_RENDERER_MAX_TEXTURE_SIZE_NUMBER, 0);
         edge = most > 0 && most <= UINT32_MAX ? (uint32_t)most : 0u;
     }
+    if (*w == 0 || *h == 0)
+        return true; /* a minimized window has no shape to keep */
     /* A window past the texture limit takes a smaller frame of its own aspect, scaled up to fill it. */
     MoTechViewportSize cut;
     if (motech_viewport_clamp((MoTechViewportSize){*w, *h}, Sys_TargetLimit(edge), &cut) != MOTECH_OK)
@@ -813,6 +816,28 @@ static bool presenter_present(Presenter *p, const uint8_t *rgba, uint32_t w, uin
 
 enum { PAD_MAX = 8 };
 
+/** Opens and holds a pad once. SDL announces the pads already connected again when the subsystem starts. */
+static void pad_add(SDL_Gamepad *pads[PAD_MAX], size_t *count, SDL_JoystickID id) {
+    for (size_t i = 0; i < *count; ++i)
+        if (SDL_GetGamepadID(pads[i]) == id)
+            return;
+    if (*count == PAD_MAX)
+        return;
+    SDL_Gamepad *g = SDL_OpenGamepad(id);
+    if (g)
+        pads[(*count)++] = g;
+}
+
+/** Closes a pulled pad and frees its place for the next one. */
+static void pad_remove(SDL_Gamepad *pads[PAD_MAX], size_t *count, SDL_JoystickID id) {
+    for (size_t i = 0; i < *count; ++i)
+        if (SDL_GetGamepadID(pads[i]) == id) {
+            SDL_CloseGamepad(pads[i]);
+            pads[i] = pads[--*count];
+            return;
+        }
+}
+
 SysPrepackAction Sys_PrepackShow(const SysPrepackScreen *screen) {
     Presenter pres;
     if (!screen || !presenter_open(&pres))
@@ -825,11 +850,8 @@ SysPrepackAction Sys_PrepackShow(const SysPrepackScreen *screen) {
     size_t pad_count = 0;
     int ids_n = 0;
     SDL_JoystickID *ids = SDL_GetGamepads(&ids_n);
-    for (int i = 0; ids && i < ids_n && pad_count < PAD_MAX; ++i) {
-        SDL_Gamepad *g = SDL_OpenGamepad(ids[i]);
-        if (g)
-            pads[pad_count++] = g;
-    }
+    for (int i = 0; ids && i < ids_n; ++i)
+        pad_add(pads, &pad_count, ids[i]);
     SDL_free(ids);
 
     SysPrepackAction result = SYS_PREPACK_NONE;
@@ -859,7 +881,9 @@ SysPrepackAction Sys_PrepackShow(const SysPrepackScreen *screen) {
             (void)fprintf(stderr, "prepack: the window has no drawable size\n");
             break;
         }
-        if (w != cur_w || h != cur_h || !rgba) {
+        /* A window dragged below the smallest frame draws nothing and waits to grow again. */
+        const bool drawable = w >= 64u && h >= 64u;
+        if (drawable && (w != cur_w || h != cur_h || !rgba)) {
             uint8_t *grown = realloc(rgba, (size_t)w * h * 4u);
             if (!grown) {
                 (void)fprintf(stderr, "prepack: out of memory for a %ux%u frame\n", w, h);
@@ -870,14 +894,14 @@ SysPrepackAction Sys_PrepackShow(const SysPrepackScreen *screen) {
             cur_h = h;
             dirty = true;
         }
-        if (dirty) {
+        if (drawable && dirty) {
             if (!Sys_PrepackRender(rgba, w, h, screen, &input, &frame, err, sizeof err)) {
                 (void)fprintf(stderr, "prepack: %s\n", err);
                 break;
             }
             dirty = false;
         }
-        if (!presenter_present(&pres, rgba, w, h)) {
+        if (drawable && !presenter_present(&pres, rgba, w, h)) {
             (void)fprintf(stderr, "prepack: cannot present the frame: %s\n", SDL_GetError());
             break;
         }
@@ -892,15 +916,15 @@ SysPrepackAction Sys_PrepackShow(const SysPrepackScreen *screen) {
         bool got = SDL_WaitEventTimeout(&ev, 100);
         bool done = false;
         while (got) {
-            if (ev.type == SDL_EVENT_GAMEPAD_ADDED && pad_count < PAD_MAX) {
-                SDL_Gamepad *g = SDL_OpenGamepad(ev.gdevice.which);
-                if (g)
-                    pads[pad_count++] = g;
-            }
+            if (ev.type == SDL_EVENT_GAMEPAD_ADDED)
+                pad_add(pads, &pad_count, ev.gdevice.which);
+            else if (ev.type == SDL_EVENT_GAMEPAD_REMOVED)
+                pad_remove(pads, &pad_count, ev.gdevice.which);
             const SysPrepackAction act = Sys_PrepackEvent(&ev, &frame, &input, sx, sy);
             if (act == SYS_PREPACK_REDRAW) {
                 dirty = true;
-            } else if (act != SYS_PREPACK_NONE) {
+            } else if (act != SYS_PREPACK_NONE && (drawable || act == SYS_PREPACK_CANCEL)) {
+                /* With nothing on the screen no button is chosen unseen. */
                 result = act;
                 done = true;
                 break;

@@ -19,6 +19,7 @@ static struct {
     uint64_t noted; /* pictures that reported what they asked of the renderer */
     uint32_t sample_us[PERF_SAMPLES];
     size_t sample_count;
+    uint32_t worst_us; /* over every picture, the ones past the sample store too */
     unsigned seconds;
 } perf;
 
@@ -131,6 +132,7 @@ static void clear_second(void) {
     perf.pictures = 0;
     perf.passes = perf.batches = perf.vertices = perf.indices = perf.noted = 0;
     perf.sample_count = 0;
+    perf.worst_us = 0;
 }
 
 /**
@@ -184,7 +186,7 @@ static void report(uint64_t span_ns) {
     const double avg = n ? (double)sum / (double)n / 1000.0 : 0.0;
     const size_t p99_at = n ? (n - 1) * 99 / 100 : 0;
     const double p99 = n ? (double)perf.sample_us[p99_at] / 1000.0 : 0.0;
-    const double worst = n ? perf.sample_us[n - 1] / 1000.0 : 0.0;
+    const double worst = perf.worst_us / 1000.0;
     const double fps = (double)perf.pictures * 1e9 / (double)span_ns;
     const double per = perf.noted ? (double)perf.noted : 1.0;
     char status[4096];
@@ -224,9 +226,11 @@ void Sys_PerfFrame(uint64_t now_ns) {
     const uint64_t frame_us = (now_ns - perf.last) / 1000;
     perf.last = now_ns;
     ++perf.pictures;
+    const uint32_t held_us = frame_us > UINT32_MAX ? UINT32_MAX : (uint32_t)frame_us;
+    if (held_us > perf.worst_us)
+        perf.worst_us = held_us;
     if (perf.sample_count < PERF_SAMPLES)
-        perf.sample_us[perf.sample_count++] =
-            frame_us > UINT32_MAX ? UINT32_MAX : (uint32_t)frame_us;
+        perf.sample_us[perf.sample_count++] = held_us;
     if (now_ns - perf.second_start < PERF_REPORT_NS)
         return;
     ++perf.seconds;

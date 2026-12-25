@@ -192,7 +192,7 @@ static const OptRow k_game_rows[] = {
 static const OptRow k_sound_rows[] = {
     FRACTION("MUSIC:", MOTECH_CVAR_S_MUSICVOLUME),
     FRACTION("SOUND:", MOTECH_CVAR_S_VOLUME),
-    LINK("AUDIO OUTPUT >", 20034),
+    LINK("AUDIO OUTPUT", 20034),
     BACK,
 };
 static const OptRow k_sound_output_rows[] = {

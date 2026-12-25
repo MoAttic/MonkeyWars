@@ -12,6 +12,7 @@
 #include "../../../tests/test_check.h"
 #include "../../game/include/PORT/MENU_SEAM.H"
 #include "../../input/in_script.h"
+#include "../archive_art.h"
 #include "../screens/players_state.h"
 #include "../ui_assets.h"
 #include "ui_test_pack.h"
@@ -180,6 +181,12 @@ int main(void)
     }
     UI_Assets *assets = nullptr;
     Test_Check(UI_AssetsBorrow(skins, banks, &metrics, art, &assets) == MOTECH_OK && assets, "assets wrap borrowed images");
+    /* The arrows beside a tab row are pictures of the archive. */
+    static uint8_t arrow_px[4 * 10 * 4];
+    static const MoTechImage arrow = {4, 10, arrow_px};
+    Test_Check(UI_AssetsAddImage(assets, UI_ART_ARROW_LEFT, &arrow) == MOTECH_OK &&
+                   UI_AssetsAddImage(assets, UI_ART_ARROW_RIGHT, &arrow) == MOTECH_OK,
+               "the assets hold the two arrows");
 
     UI_ScreensPlayers();
     g_def = Players_ScreenDef(PLAYERS_SCREEN_DEVICES);

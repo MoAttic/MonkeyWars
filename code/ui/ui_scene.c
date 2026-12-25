@@ -5,6 +5,7 @@
  */
 #define _POSIX_C_SOURCE 200809L
 #include "ui_scene.h"
+#include "archive_art.h"
 
 #include <math.h>
 #include <pthread.h>
@@ -1583,6 +1584,35 @@ static int fit_box(const UI_Font *font, const char *line, UI_TextBox *box, bool 
 }
 
 /**
+ * Draws the cartridge's two arrows beside the name of a tab, each in the 4 by 10 shape of its picture. They stand as tall as
+ * the line, one line height off the words, and never leave the row.
+ * @return a MoTechStatus, MOTECH_ERR_NOT_FOUND for an arrow the assets do not hold
+ * @param assets the assets
+ * @param r the r
+ * @param row the solved row
+ * @param words the box the words are drawn in, centred
+ * @param width the width of the words
+ * @param alpha the alpha of the words
+ */
+static int draw_arrows(const UI_Assets *assets, const MoTechRendererApi *r, MwuiRect row, UI_TextBox words, float width,
+                       uint8_t alpha)
+{
+    const float h = words.y1 - words.y0, w = h * 0.4f, mid = (words.x0 + words.x1) * 0.5f;
+    const float x[2] = {fmaxf(row.x0, mid - width * 0.5f - h - w), fminf(row.x1 - w, mid + width * 0.5f + h)};
+    static const char *const keys[2] = {UI_ART_ARROW_LEFT, UI_ART_ARROW_RIGHT};
+    for (int i = 0; i < 2; ++i) {
+        const MoTechImage *image = UI_AssetsImage(assets, keys[i]);
+        if (!image)
+            return MOTECH_ERR_NOT_FOUND;
+        const int status = draw_part(r, image, (MoTechRect){0.0f, 0.0f, 1.0f, 1.0f},
+                                     (MwuiRect){x[i], words.y0, x[i] + w, words.y1}, (MoTechColor){255, 255, 255, alpha});
+        if (status != MOTECH_OK)
+            return status;
+    }
+    return MOTECH_OK;
+}
+
+/**
  * Draws the words of every row.
  * @return a MoTechStatus, MOTECH_ERR_NOT_FOUND for a text key with no words
  * @param assets the assets
@@ -1722,6 +1752,8 @@ static int draw_words(const UI_Assets *assets, const MoTechRendererApi *r, const
             int status = fit_box(font, line, &box, &draws);
             if (status == MOTECH_OK && draws)
                 status = emit_line(font, r, line, box, align, style, color);
+            if (status == MOTECH_OK && draws && node->kind == MWUI_TABS)
+                status = draw_arrows(assets, r, rc, box, measure_line(font, line, box.y1 - box.y0), color.a);
             if (status != MOTECH_OK)
                 return status;
         }

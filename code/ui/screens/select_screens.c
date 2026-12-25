@@ -501,33 +501,107 @@ static const MwuiNode *select_build_equipment(void *state, int *focus_id) {
     return &root;
 }
 
-/* ---- join options, owner 12 ------------------------------------------------------------------------------------- */
+/* ---- bot configuration, owner 12 -------------------------------------------------------------------------------- */
 
-static const MwuiNode k_join_body[] = {
-    {.kind = MWUI_CHOICE, .id = UI_SELECT_ID_JOIN_BOT, .text_key = "select.join.bot", .value_key = "select.bot"},
-    {.kind = MWUI_CHOICE, .id = UI_SELECT_ID_JOIN_MODEL, .text_key = "select.join.model", .value_key = "select.model"},
-    {.kind = MWUI_LABEL, .text_key = "select.rank"},
-    {.kind = MWUI_BUTTON, .id = UI_SELECT_ID_JOIN_RANDOM, .text_key = "select.join.random"},
-    {.kind = MWUI_BUTTON, .id = UI_SELECT_ID_JOIN_ACCEPT, .text_key = "select.confirm"},
-    {.kind = MWUI_BUTTON, .id = UI_SELECT_ID_JOIN_BACK, .text_key = "select.back"},
+/** One line of what the upper bay says. */
+#define JOIN_LINE(key, y) PAGE_WORDS(key, UI_FONT_STYLE_THIN_GOLD, MWUI_ALIGN_CENTRE, 18, y, 66, 10)
+
+static const MwuiNode k_join_glass[] = {PAGE_SCREEN_GLASS(90, 187)};
+static const MwuiNode k_join_left[] = {
+    PAGE_BAY_GLASS(18, 15, 66, 80),
+    PAGE_CONSOLE_LEFT,
+    JOIN_LINE("select.join.move", 36),
+    JOIN_LINE("select.join.sides", 45),
+    JOIN_LINE("select.join.choose", 55),
+    JOIN_LINE("select.join.character", 64),
+    PAGE_WORDS("select.join.strap", UI_FONT_STYLE_THIN_STRAP, MWUI_ALIGN_RIGHT, 18, 108, 42, 9),
+    PAGE_STRAP_BUTTON,
+    {.kind = MWUI_BUTTON, .id = UI_SELECT_ID_JOIN_TEAM, .bare = 1, .strap = 1, .cells = {17, 104, 60, 14}},
 };
+static const MwuiNode k_join_bar[] = {PAGE_CONSOLE_BAR};
+/* The lower bay is a window on the arena, or for a Gauntlet the glass of one. */
+static const MwuiNode k_join_arena[] = {{.kind = MWUI_VIEWPORT, .window = 1, .cells = {18, 128, 66, 79}}};
+static const MwuiNode k_join_gauntlet[] = {PAGE_GAUNTLET_BAY};
 
-/* Bot configuration belongs to the match options page, which the cartridge changes it for in place. */
-static const MwuiNode k_join_root = {.kind = MWUI_PANEL, .weight = 1.0f, .chrome = PAGE_CHROME_SETUP,
-                                     MWUI_CHILDREN(k_join_body)};
+/** The rows of the bots: the top of the first and the cells from one to the next. */
+enum { JOIN_ROW_Y = 36, JOIN_ROW_PITCH = 56 };
+/** The alpha of the words of a row the cursor is not on. */
+enum { JOIN_IDLE_ALPHA = 160 };
 
 /**
- * Builds the join options, which keep the row under the cursor over a refresh.
+ * Adds the row of one bot: its portrait in the frame of its team, the name plate with its difficulty and team badge, and the
+ * arrows on the row under the cursor.
+ * @param page The page.
+ * @param state The select state.
+ * @param bot The bot.
+ */
+static void add_bot(PageNodes *page, const UI_SelectState *state, int bot) {
+    static const char *const names[UI_SELECT_BOTS] = {"select.bot.name.0", "select.bot.name.1", "select.bot.name.2"};
+    static const char *const tiers[UI_SELECT_BOTS] = {"select.bot.tier.0", "select.bot.tier.1", "select.bot.tier.2"};
+    static const char *const frames[UI_SELECT_TEAMS] = UI_ART_TEAM_FRAMES;
+    static const char *const badges[UI_SELECT_TEAMS] = UI_ART_TEAM_BADGES;
+    static MwuiStep steps[UI_SELECT_BOTS];
+    const UI_SelectBot *entry = &state->join[bot];
+    const float y = (float)(JOIN_ROW_Y + JOIN_ROW_PITCH * bot);
+    const int alpha = bot == state->bot ? 255 : JOIN_IDLE_ALPHA;
+
+    steps[bot] = (MwuiStep){.up = bot > 0 ? UI_SELECT_ID_JOIN_ROW + bot - 1 : 0,
+                            .down = bot + 1 < state->bots ? UI_SELECT_ID_JOIN_ROW + bot + 1 : 0};
+    add(page, picture(k_roster[entry->cell].portrait, (MwuiCells){113, y + 2, 27, 30}, 0));
+    add(page, picture(frames[entry->team], (MwuiCells){111, y, 31, 34}, 0));
+    add(page, picture(UI_ART_PLATE, (MwuiCells){144, y + 1, 111, 34}, 0));
+    add(page, (MwuiNode){.kind = MWUI_LABEL, .text_key = names[bot], .bare = 1, .thin = 1, .bank = UI_FONT_STYLE_THIN_WHITE,
+                         .align = MWUI_ALIGN_LEFT, .alpha = alpha, .cells = {150, y + 6, 64, 12}});
+    add(page, (MwuiNode){.kind = MWUI_LABEL, .text_key = tiers[bot], .bare = 1, .thin = 1, .bank = UI_FONT_STYLE_THIN_GOLD,
+                         .align = MWUI_ALIGN_LEFT, .alpha = alpha, .cells = {151, y + 24, 60, 10}});
+    add(page, picture(badges[entry->team], (MwuiCells){216, y + 6, 20, 19}, 0));
+    add(page, (MwuiNode){.kind = MWUI_CHOICE, .id = UI_SELECT_ID_JOIN_ROW + bot, .bare = 1, .step = &steps[bot],
+                         .cells = {111, y, 144, 34}});
+    if (bot == state->bot) {
+        add(page, picture(UI_ART_ARROW_LEFT, (MwuiCells){105, y + 12, 4, 10}, 0));
+        add(page, picture(UI_ART_ARROW_RIGHT, (MwuiCells){256, y + 12, 4, 10}, 0));
+    }
+}
+
+/**
+ * Builds the bot configuration page, which keeps the row under the cursor over a refresh.
  * @param state The select state.
  * @param focus_id Holds the row under the cursor or 0, and receives the row to focus.
- * @return The root.
+ * @return The root, or nullptr for bots the page cannot show.
  */
 static const MwuiNode *select_build_join(void *state, int *focus_id) {
-    G_SelectSnapshot(UI_SELECT_OWNER_JOIN, state);
-    if (*focus_id == 0) {
-        *focus_id = UI_SELECT_ID_JOIN_BOT;
+    static PageNodes rows;
+    static MwuiNode pages[5];
+    static MwuiNode root;
+    UI_SelectState *select = state;
+
+    G_SelectSnapshot(UI_SELECT_OWNER_JOIN, select);
+    if (select->bots < 1 || select->bots > UI_SELECT_BOTS || select->bot < 0 || select->bot >= select->bots) {
+        (void)fprintf(stderr, "select: bot %d of %d bots\n", select->bot, select->bots);
+        return nullptr;
     }
-    return &k_join_root;
+    rows.count = 0;
+    for (int i = 0; i < select->bots; i++) {
+        const UI_SelectBot *bot = &select->join[i];
+        if (bot->cell < 0 || bot->cell >= UI_SELECT_ROSTER || bot->team < 0 || bot->team >= UI_SELECT_TEAMS) {
+            (void)fprintf(stderr, "select: bot %d has character %d and team %d\n", i, bot->cell, bot->team);
+            return nullptr;
+        }
+        add_bot(&rows, select, i);
+    }
+    if (*focus_id == 0) {
+        *focus_id = UI_SELECT_ID_JOIN_ROW + select->bot;
+    }
+    pages[0] = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(k_join_glass)};
+    pages[1] = (MwuiNode){.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, MWUI_CHILDREN(k_join_left)};
+    pages[2] = select->join_gauntlet
+                   ? (MwuiNode){.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, MWUI_CHILDREN(k_join_gauntlet)}
+                   : (MwuiNode){.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, MWUI_CHILDREN(k_join_arena)};
+    pages[3] = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(k_join_bar)};
+    pages[4] = page_of(&rows);
+    /* Bot configuration belongs to the match options page, which the cartridge changes it for in place. */
+    root = (MwuiNode){.kind = MWUI_PAGE, .square = &k_console_widen, .chrome = PAGE_CHROME_SETUP, MWUI_CHILDREN(pages)};
+    return &root;
 }
 
 /* ---- words ------------------------------------------------------------------------------------------------------- */
@@ -541,12 +615,13 @@ typedef struct {
 /** The words on the left and the right strap of character select: the cartridge's SKINS and the sign toward the button. */
 static char s_skins[2][16];
 
-/* The words below with rom_id 0 are port words: the cartridge's string table holds no such text for the join options. */
+/* The words below with rom_id 0 are port words: the cartridge's string table holds no such text for the bot page. */
 static const SelectWord k_words[] = {
     {"select.back", ROM_TEXT_GO_BACK, nullptr},     {"select.confirm", 0, "CONFIRM"},
     {"select.default", ROM_TEXT_DEFAULT, nullptr},
-    {"select.free", ROM_TEXT_FREE_SEAT, nullptr},   {"select.join.bot", 0, "BOT"},
-    {"select.join.model", 0, "CHARACTER"},          {"select.join.random", 0, "RANDOMIZE"},
+    {"select.free", ROM_TEXT_FREE_SEAT, nullptr},
+    {"select.join.move", 0, "MOVE STICK"},          {"select.join.sides", 0, "< OR >"},
+    {"select.join.choose", 0, "TO CHOOSE"},         {"select.join.character", 0, "A CHARACTER"},
 };
 
 /**
@@ -576,14 +651,19 @@ static const char *select_text(void *user, const char *key) {
     if (strcmp(key, "select.skins.right") == 0) {
         return s_skins[1];
     }
-    if (strcmp(key, "select.bot") == 0) {
-        return state->join_bot;
+    if (strcmp(key, "select.join.strap") == 0) {
+        static char strap[24];
+        (void)snprintf(strap, sizeof strap, "%s =", RomText(ROM_TEXT_OPTIONS));
+        return strap;
     }
-    if (strcmp(key, "select.rank") == 0) {
-        return state->join_rank;
-    }
-    if (strcmp(key, "select.model") == 0) {
-        return state->join_model;
+    static const char name[] = "select.bot.name.", tier[] = "select.bot.tier.";
+    const bool named = strncmp(key, name, sizeof name - 1) == 0;
+    if (named || strncmp(key, tier, sizeof tier - 1) == 0) {
+        const int bot = key[sizeof name - 1] - '0';
+        if (bot < 0 || bot >= state->bots || key[sizeof name] != '\0') {
+            return nullptr;
+        }
+        return named ? state->join[bot].name : state->join[bot].tier;
     }
     return nullptr;
 }
@@ -607,11 +687,11 @@ int UI_SelectViewportRect(int node_id, float target_w, float target_h, MwuiRect 
         }
         const int player = node_id - views[i].first;
         const MwuiRect target = {0.0f, 0.0f, target_w, target_h};
-        *out = views[i].first == UI_SELECT_ID_TREE_VIEW ? mwui_page_box(target, views[i].cells[player])
-                                                        : mwui_square_box(target, &k_widen, views[i].cells[player],
-                                                                          views[i].first == UI_SELECT_ID_EQUIP_ITEM_VIEW
-                                                                              ? MWUI_HOLD_CENTRE
-                                                                              : seat_hold(player));
+        *out = views[i].first == UI_SELECT_ID_TREE_VIEW
+                   ? mwui_square_box(target, &k_console_widen, views[i].cells[player], MWUI_HOLD_LEFT)
+                   : mwui_square_box(target, &k_widen, views[i].cells[player],
+                                     views[i].first == UI_SELECT_ID_EQUIP_ITEM_VIEW ? MWUI_HOLD_CENTRE
+                                                                                    : seat_hold(player));
         return MOTECH_OK;
     }
     return MOTECH_ERR_NOT_FOUND;

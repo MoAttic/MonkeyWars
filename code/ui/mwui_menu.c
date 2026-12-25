@@ -28,8 +28,6 @@ MwuiSkin mwui_node_skin(const MwuiNode *node)
     case MWUI_TEXT_ENTRY:
     case MWUI_SLIDER: /* the row is a button: the track and its fill are drawn in it by the engine */
         return MWUI_SKIN_BUTTON;
-    case MWUI_TABS:
-        return MWUI_SKIN_TAB;
     default:
         return MWUI_SKIN_NONE;
     }

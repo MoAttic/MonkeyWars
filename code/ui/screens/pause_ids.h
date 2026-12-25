@@ -84,6 +84,16 @@ enum { PAUSE_NOTICE_BOX = 0, PAUSE_NOTICE_ARENA, PAUSE_NOTICE_GAUNTLET };
 /** The node id of the arena view of the match start notice. */
 enum { PAUSE_VIEW_NOTICE_ARENA = 181 };
 
+/**
+ * Tells whether the HUD of a paused match shows under a menu. It stands beside the pause bay and its confirmations, as on the
+ * cartridge, and is off under every other page, which would show it through its glass.
+ * @param top The screen on top of the menu layer, negative for none.
+ * @return true when the HUD is drawn.
+ */
+static inline bool PauseShowsHud(int top) {
+    return top < 0 || top == PAUSE_SCREEN_ROOT || top == PAUSE_SCREEN_QUIT || top == PAUSE_SCREEN_SKIP;
+}
+
 /** The cheats the rule page lists. */
 enum { PAUSE_CHEAT_COUNT = 4 };
 

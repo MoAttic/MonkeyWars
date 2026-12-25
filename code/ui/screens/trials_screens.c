@@ -23,10 +23,7 @@ constexpr int TRIALS_TEXT_SLOTS = 12;
 constexpr int TRIALS_TEXT_SIZE = 64;
 
 /** The glass and the steel of the mission tree, with a narrow bar on its right. */
-static const MwuiNode k_console[] = {
-    PAGE_SCREEN_GLASS(90, 187),
-    PAGE_SETUP_STEEL,
-};
+static const MwuiNode k_console[] = {PAGE_SCREEN_GLASS(90, 187), PAGE_CONSOLE_LEFT, PAGE_CONSOLE_BAR};
 static const MwuiNode k_console_page = {.kind = MWUI_PAGE, MWUI_CHILDREN(k_console)};
 
 /** The strap: its words and the button the options input presses. */
@@ -40,11 +37,13 @@ static const MwuiNode k_console_page = {.kind = MWUI_PAGE, MWUI_CHILDREN(k_conso
 static const MwuiNode k_tree_words[] = {
     PAGE_WORDS("trials.heading", UI_FONT_STYLE_THIN_WHITE, MWUI_ALIGN_LEFT, 106, 8, 160, 9),
     PAGE_WORDS("trials.name", UI_FONT_STYLE_THIN_WHITE, MWUI_ALIGN_LEFT, 104, 204, 160, 9),
-    STRAP("trials.strap", TRIALS_ID_OPTIONS),
 };
 
+/** The strap of the mission tree, held with the left console. */
+static const MwuiNode k_tree_strap[] = {STRAP("trials.strap", TRIALS_ID_OPTIONS), PAGE_STRAP_BUTTON};
+
 /** The pages of the tree screen: the console, the bays, the tree and the words. */
-enum { TREE_BAYS = 1, TREE_FIRST = 2, TREE_WORDS = TREE_FIRST + TRIAL_TREE_PAGES, TREE_PAGES = TREE_WORDS + 1 };
+enum { TREE_BAYS = 1, TREE_FIRST = 2, TREE_WORDS = TREE_FIRST + TRIAL_TREE_PAGES, TREE_STRAP, TREE_PAGES };
 
 /**
  * Gives the mission tree and puts the cursor on the stage the game suggests, or keeps it where it is.
@@ -73,7 +72,8 @@ static const MwuiNode *trials_build_catalog(void *state, int *focus_id) {
     pages[TREE_BAYS] = (MwuiNode){.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, .children = bays, .child_count = count};
     TrialTree_Build(&catalog, &pages[TREE_FIRST]);
     pages[TREE_WORDS] = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(k_tree_words)};
-    root = (MwuiNode){.kind = MWUI_PAGE, .chrome = PAGE_CHROME_SETUP, MWUI_CHILDREN(pages)};
+    pages[TREE_STRAP] = (MwuiNode){.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, MWUI_CHILDREN(k_tree_strap)};
+    root = (MwuiNode){.kind = MWUI_PAGE, .square = &k_console_widen, .chrome = PAGE_CHROME_SETUP, MWUI_CHILDREN(pages)};
     *focus_id = TRIALS_ID_LEVEL_FIRST + catalog.focus;
     return &root;
 }

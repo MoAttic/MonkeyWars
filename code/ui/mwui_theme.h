@@ -25,7 +25,6 @@ typedef enum {
     MWUI_SKIN_SLIDER_TRACK,
     MWUI_SKIN_SLIDER_FILL,
     MWUI_SKIN_SCROLL_TRACK,
-    MWUI_SKIN_TAB,
     MWUI_SKIN_CONSOLE,      /* the console drawer: side edges and a bottom lip, flush with the top of the window */
     MWUI_SKIN_CONSOLE_GRIP, /* the grip bar centred in the console's bottom lip, drawn at its own size */
     MWUI_SKIN_FRAME_INSET,  /* the 14 texel inset frame a loadout bay wears inside its backdrop */

@@ -1362,13 +1362,14 @@ int G_MenuAction(int owner, const MwuiAction *action)
 }
 void G_MenuOpened(int owner) { (void)owner; }
 void G_MenuClosed(int owner) { (void)owner; }
-/** The bot the configuration page shows. */
+/** The bots the configuration page shows. */
 void G_SelectSnapshot(int owner, UI_SelectState *state)
 {
     (void)owner;
-    snprintf(state->join_bot, sizeof state->join_bot, "1");
-    snprintf(state->join_rank, sizeof state->join_rank, "NORMAL");
-    snprintf(state->join_model, sizeof state->join_model, "TUROK");
+    state->bot = 0;
+    state->bots = UI_SELECT_BOTS;
+    for (int i = 0; i < UI_SELECT_BOTS; ++i)
+        state->join[i] = (UI_SelectBot){.cell = i, .team = 1, .name = "TUROK", .tier = "NORMAL"};
 }
 int G_TrialsCatalog(TrialsCatalog *catalog)
 {
@@ -1511,7 +1512,8 @@ static void check_registered_screens(const UI_Assets *assets, const MoTechRender
             int found = 0;
             for (int i = 0; i < count; ++i) {
                 for (int v = 0; v < screens[k].views; ++v) {
-                    const MwuiRect bay = mwui_page_box((MwuiRect){0, 0, w, h}, bays[v]);
+                    const MwuiRect bay =
+                        mwui_square_box((MwuiRect){0, 0, w, h}, &k_console_widen, bays[v], MWUI_HOLD_LEFT);
                     if (rows[i].id != screens[k].first_view + v)
                         continue;
                     Test_Check(rows[i].kind == MWUI_VIEWPORT &&
@@ -1738,7 +1740,7 @@ int main(void)
     Test_Check(UI_AssetsBorrow(skins, banks, &metrics, art, &assets) == MOTECH_OK && assets, "assets wrap borrowed images");
     MoTechImage holed[MWUI_SKIN_COUNT];
     memcpy(holed, skins, sizeof holed);
-    holed[MWUI_SKIN_TAB].rgba = nullptr;
+    holed[MWUI_SKIN_SOCKET].rgba = nullptr;
     UI_Assets *refused = nullptr;
     Test_Check(UI_AssetsBorrow(holed, banks, &metrics, art, &refused) == MOTECH_ERR_NOT_FOUND && !refused,
                "a skin with no pixels is refused and nothing stands in for it");

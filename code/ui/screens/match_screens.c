@@ -57,7 +57,8 @@ enum { CHAIN_COLUMN_LINKS = 10, CHAIN_LINKS_MAX = 16, LINK_PARTS = 4, HEAD_PARTS
 enum { CHAIN_ALPHA = 65, CHAIN_ALPHA_CHOSEN = 250 };
 
 /** The chrome of the arena and match options pages: the glass, the left console and the narrow bar. */
-static const MwuiNode match_console[] = {PAGE_SETUP_CONSOLE("match.strap")};
+static const MwuiNode match_left[] = {PAGE_SETUP_LEFT("match.strap")};
+static const MwuiNode match_console[] = {PAGE_SETUP_CONSOLE(match_left)};
 static const MwuiNode console_page = {.kind = MWUI_PAGE, MWUI_CHILDREN(match_console)};
 
 /* The lower bay is a window on the arena, or for a Gauntlet, which has no one arena, glass with the head of its category in
@@ -276,7 +277,7 @@ static const MwuiNode *build_scenario(void *state, int *focus_id) {
     pages[1] = bay_pages[is_gauntlet()];
     pages[MATCH_CATEGORY_COUNT + 2] = words_pages[is_gauntlet()];
     pages[MATCH_CATEGORY_COUNT + 3] = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(scenario_words)};
-    root = (MwuiNode){.kind = MWUI_PAGE, .chrome = PAGE_CHROME_SETUP, MWUI_CHILDREN(pages)};
+    root = (MwuiNode){.kind = MWUI_PAGE, .square = &k_console_widen, .chrome = PAGE_CHROME_SETUP, MWUI_CHILDREN(pages)};
     return &root;
 }
 
@@ -300,7 +301,7 @@ static const MwuiNode *build_options(void *state, int *focus_id) {
     pages[1] = bay_pages[is_gauntlet()];
     pages[2] = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(options_rows)};
     pages[3] = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(options_words)};
-    root = (MwuiNode){.kind = MWUI_PAGE, .chrome = PAGE_CHROME_SETUP, MWUI_CHILDREN(pages)};
+    root = (MwuiNode){.kind = MWUI_PAGE, .square = &k_console_widen, .chrome = PAGE_CHROME_SETUP, MWUI_CHILDREN(pages)};
     return &root;
 }
 
@@ -323,7 +324,6 @@ static const MatchWord match_words[] = {
     {"match.quickmatch.humans2", ROM_TEXT_PLAYER_2, nullptr},
     {"match.quickmatch.humans3", ROM_TEXT_PLAYER_3, nullptr},
     {"match.quickmatch.humans4", ROM_TEXT_PLAYER_4, nullptr},
-    {"match.strap", ROM_TEXT_OPTIONS, nullptr},
     {"match.gauntlet.0", ROM_TEXT_THE_GAUNTLET, nullptr},
     {"match.gauntlet.1", ROM_TEXT_RANDOMLY, nullptr},
     {"match.gauntlet.2", ROM_TEXT_PLAYS_ALL, nullptr},
@@ -420,6 +420,11 @@ static const char *match_text(void *state, const char *key) {
 
     if (!key) {
         return nullptr;
+    }
+    if (strcmp(key, "match.strap") == 0) {
+        static char strap[24];
+        (void)snprintf(strap, sizeof strap, "%s =", RomText(ROM_TEXT_OPTIONS));
+        return strap;
     }
     if (strcmp(key, "match.players.value") == 0) {
         (void)snprintf(players, sizeof players, "%d", match->players);

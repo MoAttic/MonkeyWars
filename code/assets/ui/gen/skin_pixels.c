@@ -252,22 +252,6 @@ static Texel slider_fill_texel(int x, int y, int w, int h)
     return (Texel){r, g, b, 192};
 }
 
-/* The tab selector: transparent body, filled amber left/right chevrons and a subtle bottom hairline. */
-static Texel tab_texel(int x, int y, int w, int h)
-{
-    const int mid_y = (h - 2) / 2;
-    const int dy = y > mid_y ? y - mid_y : mid_y - y;
-    const int from_left = x - 2;
-    const int from_right = (w - 3) - x;
-    if (from_left >= 0 && from_left <= 4 && dy <= from_left)
-        return solid(0xFFD040u, 255);
-    if (from_right >= 0 && from_right <= 4 && dy <= from_right)
-        return solid(0xFFD040u, 255);
-    if (y == h - 1)
-        return solid(AMBER_INNER, 130);
-    return (Texel){0, 0, 0, 0};
-}
-
 /* The brushed streak of a row: a fixed pseudo random shift of the ramp position, the same across the whole row. */
 static unsigned streak(int y)
 {
@@ -326,9 +310,6 @@ size_t skin_pixels(const MwuiTheme *theme, MwuiSkin skin, uint8_t *rgba, size_t 
                 break;
             case MWUI_SKIN_CONSOLE_GRIP:
                 t = solid(CON_NOTCH, 153); /* the grip bar, 60 percent */
-                break;
-            case MWUI_SKIN_TAB:
-                t = tab_texel(x, y, spec->width, spec->height);
                 break;
             case MWUI_SKIN_BUTTON:
                 t = clear_texel();

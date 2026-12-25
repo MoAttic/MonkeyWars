@@ -44,14 +44,14 @@ enum {
     UI_SELECT_ID_EQUIP_ROW = 200,        /* + UI_SELECT_EQUIP_ROWS * player + row, see UI_SelectEquipRow */
     UI_SELECT_ID_EQUIP_VIEW = 230,       /* + player: the 3D preview box of that player's character */
     UI_SELECT_ID_EQUIP_ITEM_VIEW = 240,  /* + player: the 3D preview box of the item under that player's cursor */
-    UI_SELECT_ID_TREE_VIEW = 250,        /* + player: the same bay on the mission tree, which stretches with the window */
-    UI_SELECT_ID_JOIN_BOT = 300,
-    UI_SELECT_ID_JOIN_RANK = 305,
-    UI_SELECT_ID_JOIN_MODEL = 310,
-    UI_SELECT_ID_JOIN_RANDOM = 320,
-    UI_SELECT_ID_JOIN_ACCEPT = 330,
-    UI_SELECT_ID_JOIN_BACK = 340
+    UI_SELECT_ID_TREE_VIEW = 250,        /* + player: the same bay on the mission tree */
+    UI_SELECT_ID_JOIN_ROW = 300,         /* + bot: its row, which left and right turn to another character */
+    UI_SELECT_ID_JOIN_TEAM = 310         /* the strap: turns the team of the bot under the cursor */
 };
+
+/** Bots the bot configuration page holds, and the teams one may join. */
+constexpr int UI_SELECT_BOTS = 3;
+constexpr int UI_SELECT_TEAMS = 5;
 
 /**
  * The row id of a slot of a player's rack.
@@ -82,6 +82,14 @@ typedef struct UI_SelectLoadout {
     char item[UI_SELECT_TEXT];           /* the name of the item under the cursor, empty on OK */
 } UI_SelectLoadout;
 
+/** One bot of the bot configuration page. */
+typedef struct UI_SelectBot {
+    int cell;                  /* roster row of its character */
+    int team;                  /* 0 to UI_SELECT_TEAMS - 1 */
+    char name[UI_SELECT_TEXT];
+    char tier[UI_SELECT_TEXT]; /* how hard it plays */
+} UI_SelectBot;
+
 /**
  * What the game side fills and the select trees read.
  * @invariant Every string is NUL terminated. An empty string is a real answer, an unknown key is not.
@@ -94,9 +102,9 @@ typedef struct UI_SelectState {
      * UI_SELECT_ID_CHARACTER_RANDOM or UI_SELECT_ID_CHARACTER_COSTUME, else UI_SELECT_ID_NONE. The game side keeps it. */
     int cursor[UI_SELECT_PLAYERS];
     UI_SelectLoadout loadout[UI_SELECT_PLAYERS];
-    char join_bot[UI_SELECT_TEXT];
-    char join_rank[UI_SELECT_TEXT];
-    char join_model[UI_SELECT_TEXT];
+    int bots; /* how many of join the match has */
+    UI_SelectBot join[UI_SELECT_BOTS];
+    bool join_gauntlet; /* the match plays a Gauntlet, which has no one arena */
 } UI_SelectState;
 
 /**

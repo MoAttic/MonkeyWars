@@ -1082,7 +1082,7 @@ static void synthetic_ui(void)
     Test_Check(frame && !memcmp(frame->bytes, "\x89PNG", 4) && frame->bytes[18] == 0 && frame->bytes[19] == 64 &&
                    frame->bytes[22] == 0 && frame->bytes[23] == 64,
                "the panel frame is a 64 by 64 PNG");
-    Test_Check(capture_find("/textures/ui/button.png") && capture_find("/textures/ui/tab.png") &&
+    Test_Check(capture_find("/textures/ui/button.png") && capture_find("/textures/ui/socket.png") &&
                    capture_find("/textures/ui/backdrop.png") && capture_find("/textures/ui/console_grip.png"),
                "every skin of the theme has its file");
     Test_Check(inst_images_export_skins("export_work", capture_write) == -1 && errno == EEXIST, "a second skin export is refused");

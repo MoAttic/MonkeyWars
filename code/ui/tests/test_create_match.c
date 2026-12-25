@@ -19,6 +19,8 @@
 #include "motech/engine.h"
 #include "ui_test_pack.h"
 #include "../archive_art.h"
+#include "../screens/console_frame.h"
+#include "../screens/console_page.h"
 #include "../preview_fit.h"
 #include "../screens/match_ids.h"
 #include "../screens/pause_ids.h"
@@ -395,12 +397,10 @@ static void check_bay_crop(void) {
             Test_Check(bay.x1 <= rack.x0 + 0.51f || bay.x0 >= rack.x1 - 0.51f, "a bay stops at its rack");
             Test_Check(same_box(bay, square_of(panels[i], side, w, h), 0.51f), "a bay keeps the shape of its console");
             MwuiRect tree;
-            const float cell_w = w / 284.0f, cell_h = h / 222.0f;
-            const MwuiRect stretched = {panels[i].x * cell_w, panels[i].y * cell_h, (panels[i].x + panels[i].w) * cell_w,
-                                        (panels[i].y + panels[i].h) * cell_h};
-            Test_Check(UI_SelectViewportRect(UI_SELECT_ID_TREE_VIEW + i, w, h, &tree) == MOTECH_OK &&
-                           same_box(tree, stretched, 0.51f),
-                       "a bay of the mission tree stretches with the window");
+            const MwuiRect held =
+                mwui_square_box((MwuiRect){0.0f, 0.0f, w, h}, &k_console_widen, panels[i], MWUI_HOLD_LEFT);
+            Test_Check(UI_SelectViewportRect(UI_SELECT_ID_TREE_VIEW + i, w, h, &tree) == MOTECH_OK && same_box(tree, held, 0.51f),
+                       "a bay of the mission tree keeps its shape with the left console");
             const MwuiRect panel = {panels[i].x, panels[i].y, panels[i].x + panels[i].w, panels[i].y + panels[i].h};
             PreviewFit fit;
             Test_Check(preview_fit(w, h, panel, bay, &fit) &&
@@ -707,7 +707,8 @@ static void check_notice(const UI_Assets *assets) {
             presses += rows[i].id == PAUSE_ROW_NOTICE_START && rows[i].focusable;
             if (rows[i].id != PAUSE_VIEW_NOTICE_ARENA)
                 continue;
-            const MwuiRect bay = mwui_page_box((MwuiRect){0.0f, 0.0f, 1920.0f, 1080.0f}, (MwuiCells){18, 128, 66, 79});
+            const MwuiRect bay = mwui_square_box((MwuiRect){0.0f, 0.0f, 1920.0f, 1080.0f}, &k_console_widen,
+                                                 (MwuiCells){18, 128, 66, 79}, MWUI_HOLD_LEFT);
             Test_Check(rows[i].kind == MWUI_VIEWPORT && fabsf(rows[i].x0 * 1920.0f - bay.x0) < 0.5f && fabsf(rows[i].y1 * 1080.0f - bay.y1) < 0.5f,
                        "the arena stands in the lower bay");
             views++;
@@ -718,6 +719,99 @@ static void check_notice(const UI_Assets *assets) {
                    "any pad accepts the notice");
         Test_Check(UI_ScreenClose(PAUSE_SCREEN_START) == MOTECH_OK, "the notice closes");
     }
+}
+
+/** Checks that a picture of the open page kept the shape of its cells on their side, to the pixel. */
+static void check_held(const char *key, MwuiCells cells, MwuiHold hold, float w, float h) {
+    const MwuiRect want = mwui_square_box((MwuiRect){0.0f, 0.0f, w, h}, &k_console_widen, cells, hold);
+    Test_Check(same_box(s_drawn.span[picture_of(key)], want, 1.0f), "a picture of a console page keeps its shape at its side");
+    Test_Check(fabsf((want.x1 - want.x0) * cells.h - (want.y1 - want.y0) * cells.w) <= cells.w + cells.h,
+               "no picture of a console page stretches");
+}
+
+/** Draws the open page at 4:3, 16:9 and 21:9 and checks that its steel stretches in none. */
+static void check_steel(const UI_Assets *assets) {
+    static const float sizes[][2] = {{1440, 1080}, {1920, 1080}, {2560, 1080}};
+    for (size_t s = 0; s < sizeof sizes / sizeof sizes[0]; s++) {
+        const float w = sizes[s][0], h = sizes[s][1];
+        memset(&s_drawn, 0, sizeof s_drawn);
+        Test_Check(UI_SceneEmit(assets, &k_api, w, h) == MOTECH_OK, "the console page draws");
+        check_held(UI_ART_CONSOLE_LEFT, (MwuiCells){2, 2, 100, 217}, MWUI_HOLD_LEFT, w, h);
+        check_held(UI_ART_CONSOLE_BAR, (MwuiCells){264, 5, 26, 209}, MWUI_HOLD_RIGHT, w, h);
+    }
+    const MwuiRect wide = mwui_square_box((MwuiRect){0.0f, 0.0f, 2560.0f, 1080.0f}, &k_console_widen,
+                                          (MwuiCells){0, 0, MWUI_PAGE_COLUMNS, 1}, MWUI_HOLD_SPAN);
+    Test_Check(fabsf((wide.x1 - wide.x0) - 1920.0f) <= 2.0f, "a console page stops widening at 16:9");
+}
+
+/** The bot configuration page: a portrait, a plate and a badge for each bot, and arrows on the row under the cursor. */
+static void check_bots(const UI_Assets *assets) {
+    memset(&s_game, 0, sizeof s_game);
+    s_game.bots = UI_SELECT_BOTS;
+    s_game.join[0] = (UI_SelectBot){.cell = 6, .team = 2, .name = "FIREBORN", .tier = "EASY"};
+    s_game.join[1] = (UI_SelectBot){.cell = 4, .team = 1, .name = "SOLDIER", .tier = "EASY"};
+    s_game.join[2] = (UI_SelectBot){.cell = 9, .team = 1, .name = "JUGGNAUT", .tier = "EASY"};
+    open_page(UI_SELECT_OWNER_JOIN);
+    draw_everywhere(assets, "bot configuration");
+    check_steel(assets);
+    Test_Check(shows(UI_ART_PLATE) && shows("0023") && shows("0020") && shows("0024"), "each bot has its plate and portrait");
+    Test_Check(shows("0041") && shows("0048") && shows("0097") && shows("0096"), "each bot wears the frame and badge of its team");
+    Test_Check(s_drawn.picture[picture_of(UI_ART_ARROW_LEFT)] == 1 && s_drawn.picture[picture_of(UI_ART_ARROW_RIGHT)] == 1,
+               "the arrows stand on one row");
+    check_held(UI_ART_ARROW_LEFT, (MwuiCells){105, 48, 4, 10}, MWUI_HOLD_CENTRE, 2560.0f, 1080.0f);
+    UI_SceneRow row;
+    Test_Check(UI_SceneFocus(UI_LAYER_MENU) == UI_SELECT_ID_JOIN_ROW && !row_of(UI_SELECT_ID_JOIN_ROW + UI_SELECT_BOTS, &row),
+               "the cursor starts on the first of three rows");
+    Test_Check(UI_ScreenInput(MWUI_IN_DOWN, 0, 0.0f, 0.0f) == MOTECH_OK && s_action.id == UI_SELECT_ID_JOIN_ROW + 1,
+               "down is the next bot");
+    Test_Check(UI_ScreenInput(MWUI_IN_RIGHT, 0, 0.0f, 0.0f) == MOTECH_OK && s_action.kind == MWUI_ACT_ADJUST &&
+                   s_action.delta == 1,
+               "right turns the character of the row");
+    Test_Check(UI_ScreenInput(MWUI_IN_OPTIONS, 0, 0.0f, 0.0f) == MOTECH_OK && s_action.id == UI_SELECT_ID_JOIN_TEAM,
+               "the options input presses the strap");
+}
+
+/** The pages of the two screens this test adds: a tab row, and a pause panel. */
+static const MwuiNode k_tab_rows[] = {{.kind = MWUI_TABS, .id = 1, .text_key = "=CONTROLLER 1"}};
+static const MwuiNode k_tab_root = {.kind = MWUI_PANEL, .min_w = 200.0f, MWUI_CHILDREN(k_tab_rows)};
+enum { TAB_SCREEN = 900, PAUSE_PANEL_SCREEN = 901 };
+
+static const MwuiNode *build_tab(void *state, int *focus_id) {
+    (void)state;
+    *focus_id = 1;
+    return &k_tab_root;
+}
+
+static const char *no_text(void *state, const char *key) {
+    (void)state, (void)key;
+    return nullptr;
+}
+
+/** A tab row draws the cartridge's two arrows in their 4 by 10 shape, and a pause panel leaves with no empty bar. */
+static void check_arrows_and_closing(const UI_Assets *assets) {
+    const UI_ScreenDef tab = {.owner = TAB_SCREEN, .backdrop = UI_BACKDROP_ROCK, .layer = UI_LAYER_MENU, .name = "tab",
+                              .build = build_tab, .text = no_text};
+    const UI_ScreenDef pause = {.owner = PAUSE_PANEL_SCREEN, .backdrop = UI_BACKDROP_PAUSE, .layer = UI_LAYER_MENU,
+                                .name = "pause panel", .build = build_tab, .text = no_text};
+    Test_Check(UI_ScreenRegister(&tab) == MOTECH_OK && UI_ScreenRegister(&pause) == MOTECH_OK, "the two screens register");
+    open_page(TAB_SCREEN);
+    memset(&s_drawn, 0, sizeof s_drawn);
+    Test_Check(UI_SceneEmit(assets, &k_api, 1920.0f, 1080.0f) == MOTECH_OK, "the tab row draws");
+    const MwuiRect left = s_drawn.span[picture_of(UI_ART_ARROW_LEFT)], right = s_drawn.span[picture_of(UI_ART_ARROW_RIGHT)];
+    Test_Check(left.x1 < right.x0 && left.y1 - left.y0 > 20.0f &&
+                   fabsf((left.x1 - left.x0) - 0.4f * (left.y1 - left.y0)) <= 1.0f &&
+                   fabsf((right.x1 - right.x0) - (left.x1 - left.x0)) <= 1.0f,
+               "the arrows flank the name, as tall as its line and 4 by 10");
+    open_page(PAUSE_PANEL_SCREEN);
+    Test_Check(UI_ScreenClose(PAUSE_PANEL_SCREEN) == MOTECH_OK, "the pause panel closes");
+    UI_SceneTick(nullptr);
+    UI_SceneTick(nullptr);
+    memset(&s_drawn, 0, sizeof s_drawn);
+    Test_Check(UI_SceneEmit(assets, &k_api, 1920.0f, 1080.0f) == MOTECH_OK && s_drawn.quads == 0,
+               "a closing pause panel draws nothing");
+    Test_Check(PauseShowsHud(-1) && PauseShowsHud(PAUSE_SCREEN_ROOT) && PauseShowsHud(PAUSE_SCREEN_QUIT) &&
+                   !PauseShowsHud(PAUSE_SCREEN_COMPACT) && !PauseShowsHud(20001),
+               "the HUD shows beside the pause bay and behind no options page");
 }
 
 /**
@@ -742,7 +836,12 @@ int main(void) {
     check_loadouts(assets);
     check_arenas(assets);
     check_options(assets);
+    check_steel(assets);
+    open_page(MATCH_SCREEN_SCENARIO);
+    check_steel(assets);
+    check_bots(assets);
     check_notice(assets);
+    check_arrows_and_closing(assets);
     motech_config_unbind_all(IN_Config());
     open_page(MATCH_SCREEN_SCENARIO);
     draw_everywhere(assets, "arena select with nothing bound to confirm");

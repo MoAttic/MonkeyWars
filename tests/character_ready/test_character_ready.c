@@ -537,10 +537,16 @@ static void check_options(void) {
     Test_Check(act(MWUI_ACT_ACTIVATE, MATCH_ROW_BOT_CONFIG, 0) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == UI_SELECT_OWNER_JOIN,
                "bot configuration opens");
     const s32 first = g_joinRequestEntries[0].id;
-    Test_Check(act(MWUI_ACT_ADJUST, UI_SELECT_ID_JOIN_BOT, 1) == MOTECH_OK && s_select.bot == 1 &&
-                   act(MWUI_ACT_ADJUST, UI_SELECT_ID_JOIN_MODEL, 1) == MOTECH_OK && g_joinRequestEntries[0].id == first &&
-                   shown(UI_SELECT_OWNER_JOIN)->join_model[0] != '\0',
-               "the page edits the bot it names alone");
+    const s32 team = g_joinRequestEntries[1].word8;
+    Test_Check(act(MWUI_ACT_ADJUST, UI_SELECT_ID_JOIN_ROW + 1, 1) == MOTECH_OK && s_select.bot == 1 &&
+                   g_joinRequestEntries[0].id == first && shown(UI_SELECT_OWNER_JOIN)->bots == 2 &&
+                   shown(UI_SELECT_OWNER_JOIN)->join[1].name[0] != '\0',
+               "the page edits the bot of its row alone");
+    Test_Check(act(MWUI_ACT_ACTIVATE, UI_SELECT_ID_JOIN_TEAM, 0) == MOTECH_OK &&
+                   g_joinRequestEntries[1].word8 == (team + 1) % UI_SELECT_TEAMS &&
+                   shown(UI_SELECT_OWNER_JOIN)->join[1].team == g_joinRequestEntries[1].word8,
+               "the strap turns the team of the bot under the cursor");
+    Test_Check(act(MWUI_ACT_ACTIVATE, UI_SELECT_ID_JOIN_ROW + 2, 0) == MOTECH_ERR_NOT_FOUND, "a row with no bot is no row");
     Test_Check(act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == MATCH_SCREEN_OPTIONS,
                "back returns to the options");
 }

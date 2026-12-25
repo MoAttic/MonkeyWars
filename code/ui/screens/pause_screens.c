@@ -89,7 +89,6 @@ static const PauseWord k_words[] = {
     {"rumble.line3", ROM_TEXT_RUMBLE_NOW_IF, nullptr},
     {"rumble.line4", ROM_TEXT_RUMBLE_WISH, nullptr},
     {"rumble.continue", ROM_TEXT_TO_CONTINUE, nullptr},
-    {"rumble.strap", ROM_TEXT_OPTIONS, nullptr},
 };
 
 /**
@@ -325,7 +324,8 @@ static const char *const k_rumble_keys[PAUSE_NOTICE_LINES] = {"rumble.line0", "r
 #define NOTICE_LINE(node_kind, row, key, x, y)                                                                          \
     {.kind = (node_kind), .id = (row), .text_key = (key), .bare = 1, .align = MWUI_ALIGN_LEFT, .cells = {(x), (y), 262 - (x), 12}}
 
-static const MwuiNode notice_console[] = {PAGE_SETUP_CONSOLE("rumble.strap")};
+static const MwuiNode notice_left[] = {PAGE_SETUP_LEFT("rumble.strap")};
+static const MwuiNode notice_console[] = {PAGE_SETUP_CONSOLE(notice_left)};
 static const MwuiNode notice_arena[] = {PAGE_ARENA_BAY(PAUSE_VIEW_NOTICE_ARENA)};
 static const MwuiNode notice_gauntlet[] = {PAGE_GAUNTLET_BAY};
 static const MwuiNode notice_lines[] = {
@@ -340,10 +340,10 @@ static const MwuiNode notice_arena_pages[] = {{.kind = MWUI_PAGE, MWUI_CHILDREN(
 static const MwuiNode notice_gauntlet_pages[] = {{.kind = MWUI_PAGE, MWUI_CHILDREN(notice_console)},
                                                  {.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, MWUI_CHILDREN(notice_gauntlet)},
                                                  {.kind = MWUI_PAGE, MWUI_CHILDREN(notice_lines)}};
-static const MwuiNode notice_arena_root = {.kind = MWUI_PAGE, .chrome = PAGE_CHROME_SETUP,
-                                           MWUI_CHILDREN(notice_arena_pages)};
-static const MwuiNode notice_gauntlet_root = {.kind = MWUI_PAGE, .chrome = PAGE_CHROME_SETUP,
-                                              MWUI_CHILDREN(notice_gauntlet_pages)};
+static const MwuiNode notice_arena_root = {
+    .kind = MWUI_PAGE, .square = &k_console_widen, .chrome = PAGE_CHROME_SETUP, MWUI_CHILDREN(notice_arena_pages)};
+static const MwuiNode notice_gauntlet_root = {
+    .kind = MWUI_PAGE, .square = &k_console_widen, .chrome = PAGE_CHROME_SETUP, MWUI_CHILDREN(notice_gauntlet_pages)};
 
 /**
  * Builds the Rumble Pak notice, screen 25: the cartridge's five lines, a blank, then its press the A button prompt over to
@@ -445,6 +445,11 @@ static const char *pause_text(void *state, const char *key) {
     }
     if (strncmp(key, "value.", 6) == 0) {
         return pause_value(&tree->view, key + 6);
+    }
+    if (strcmp(key, "rumble.strap") == 0) {
+        static char strap[24];
+        (void)snprintf(strap, sizeof strap, "%s =", RomText(ROM_TEXT_OPTIONS));
+        return strap;
     }
     if (strcmp(key, "rumble.press") == 0) {
         /* The line names the input Player 1 confirms with now, so it is read again at every draw. */

@@ -4,6 +4,7 @@
  * @brief Loads the menu skins, the font atlas and the named images through Pack_ImageLoad.
  */
 #include "ui_assets.h"
+#include "archive_art.h"
 
 #include <math.h>
 #include <stdint.h>
@@ -535,6 +536,16 @@ static int prepare_node(UI_Assets *assets, MoTechVfs *vfs, const MwuiNode *node,
             const int status = load_key(assets, vfs, node->text_key);
             if (status != MOTECH_OK)
                 return status;
+        }
+    }
+    if (node->kind == MWUI_TABS) { /* the two arrows the scene draws beside the name of the tab */
+        static const char *const arrows[] = {UI_ART_ARROW_LEFT, UI_ART_ARROW_RIGHT};
+        for (int i = 0; i < 2; i++) {
+            if (!slot_of(assets, arrows[i])) {
+                const int status = load_key(assets, vfs, arrows[i]);
+                if (status != MOTECH_OK)
+                    return status;
+            }
         }
     }
     for (int i = 0; i < node->child_count; i++) {

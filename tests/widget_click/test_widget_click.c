@@ -94,6 +94,8 @@ void G_SelectSnapshot(int owner, UI_SelectState *state)
     state->open[0] = true;
     state->seat[0] = (UI_SelectSeat){.seated = true, .choosing = true, .costumes = 1};
     state->loadout[0] = (UI_SelectLoadout){.seated = true, .choosing = true};
+    state->bots = 1;
+    state->join[0] = (UI_SelectBot){.name = "TUROK", .tier = "NORMAL"};
 }
 
 /**

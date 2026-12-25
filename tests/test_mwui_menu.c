@@ -62,13 +62,13 @@ static void audit_finds_defects(void)
     Test_Check(mwui_theme_audit(&t, report, (int)sizeof report) == 1 && strstr(report, "no centre"),
                "insets that leave no centre are a defect");
     t = *mwui_theme_shared();
-    t.skin[MWUI_SKIN_TAB].inset_top = -1;
+    t.skin[MWUI_SKIN_SOCKET].inset_top = -1;
     Test_Check(mwui_theme_audit(&t, NULL, 0) == 1, "a negative inset is a defect and a NULL report is allowed");
     t = *mwui_theme_shared();
-    t.skin[MWUI_SKIN_TAB].width = 0;
+    t.skin[MWUI_SKIN_SOCKET].width = 0;
     Test_Check(mwui_theme_audit(&t, NULL, 0) >= 1, "a skin with no size is a defect");
     t = *mwui_theme_shared();
-    t.skin[MWUI_SKIN_TAB].pack_path = t.skin[MWUI_SKIN_PANEL].pack_path;
+    t.skin[MWUI_SKIN_SOCKET].pack_path = t.skin[MWUI_SKIN_PANEL].pack_path;
     Test_Check(mwui_theme_audit(&t, report, (int)sizeof report) == 1 && strstr(report, "shares a pack path"),
                "two skins on one pack path are a defect");
     t = *mwui_theme_shared();
@@ -206,8 +206,8 @@ static void skins_cut_into_nine(void)
     Test_Check(mwui_node_skin(boxes[1].node) == MWUI_SKIN_NONE, "a label wears no skin");
     Test_Check(mwui_node_skin(boxes[5].node) == MWUI_SKIN_BUTTON, "a slider row is a button row: its track is the engine's");
     Test_Check(mwui_node_skin(NULL) == MWUI_SKIN_NONE, "no node wears no skin");
-    const MwuiNode own = {.kind = MWUI_LABEL, .skin = MWUI_SKIN_TAB};
-    Test_Check(mwui_node_skin(&own) == MWUI_SKIN_TAB, "a node's own skin wins over its kind's default");
+    const MwuiNode own = {.kind = MWUI_LABEL, .skin = MWUI_SKIN_SOCKET};
+    Test_Check(mwui_node_skin(&own) == MWUI_SKIN_SOCKET, "a node's own skin wins over its kind's default");
 }
 
 static void hit_and_focus(void)

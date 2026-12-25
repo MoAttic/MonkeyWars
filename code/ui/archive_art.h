@@ -52,6 +52,15 @@
 #define UI_ART_DOT "0199"
 #define UI_ART_WIRE "0190"
 
+/* The arrows of a selector, pointing left and right: 4 cells wide and 10 tall. */
+#define UI_ART_ARROW_LEFT "0195"
+#define UI_ART_ARROW_RIGHT "0196"
+
+/* The name plate of a bot, with its badge window and its yellow button, and the badge and the portrait frame of each team. */
+#define UI_ART_PLATE "0010"
+#define UI_ART_TEAM_BADGES {"0095", "0096", "0097", "0098", "0099"}
+#define UI_ART_TEAM_FRAMES {"0042", "0048", "0041", "0047", "0046"}
+
 /* The two halves of a chain link, its upright and its cross bar. */
 #define UI_ART_LINK_LEFT "0189"
 #define UI_ART_LINK_RIGHT "0192"

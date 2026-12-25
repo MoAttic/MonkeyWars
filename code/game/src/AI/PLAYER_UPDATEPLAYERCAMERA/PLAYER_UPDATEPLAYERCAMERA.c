@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include "ui/ui_scene.h"
 #include "ui/ui_screen.h"
+#include "ui/screens/pause_ids.h"
 #include "PORT/GAME_AUDIO.H"
 #include <math.h>
 #include "COMMON/GAMEPLAY_CAMERA.H"
@@ -148,6 +149,9 @@ void Player_DrawHeadsUpDisplay(SharedPlayer *player, GameplayCamera *view) {
     f32 across;
     HudScorePlace place;
     const HudCounterView area = Hud_ViewOf(view);
+    if (g_gameSession.clockPaused != 0 && !PauseShowsHud(UI_ScreenTop(UI_LAYER_MENU))) {
+        return;
+    }
     /* The monkey assignment icon the round update queued for this view (see PLAYER_UPDATEFRAGTAGSELECTION.c). */
     Player_DrawFragTagAssignmentIcon(view);
     if (g_gameSettings.state != 11 && g_gameSettings.state != 8) {

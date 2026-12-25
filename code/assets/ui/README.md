@@ -6,8 +6,8 @@ The menu draws only from PNG files that it reads through the VFS. Nothing is dra
 
 This directory is one VFS layer. Its `images/ui` folder holds:
 
-- The 13 skins of the shared theme (`code/ui/mwui_theme.c`): `frame.png`, `button.png`, `button_focus.png`,
-  `slider_track.png`, `slider_fill.png`, `scroll_track.png`, `tab.png`, `console.png`, `console_grip.png`,
+- The 12 skins of the shared theme (`code/ui/mwui_theme.c`): `frame.png`, `button.png`, `button_focus.png`,
+  `slider_track.png`, `slider_fill.png`, `scroll_track.png`, `console.png`, `console_grip.png`,
   `frame_inset.png`, `socket.png`, `sidebar.png` and `backdrop.png`. Each has the pixel size the theme table names.
   A file of another size is refused at load.
 - `images/ui/buttons/`: the steel cap pack (`atlas.png`, `font.png`, `cap-left.png`, `cap-middle.png`,

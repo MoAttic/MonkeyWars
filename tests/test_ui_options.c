@@ -663,7 +663,7 @@ static void check_menus(bool threaded) {
                "game options uses the three native tabs");
 
     /* Sound Options links to Audio Output (20034). */
-    row_named(20028, "AUDIO OUTPUT >", &id);
+    row_named(20028, "AUDIO OUTPUT", &id);
     Test_Check(G_MenuOptionsAction(20028, &(MwuiAction){MWUI_ACT_ACTIVATE, id, 0, 0, 0}) == MOTECH_OK && s_opened == 20034,
                "sound opens audio output");
     const OptRow *spatial = row_named(20034, "SPATIAL AUDIO:", &id);

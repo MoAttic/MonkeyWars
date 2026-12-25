@@ -3,7 +3,8 @@
  * @module The turning models of the Create Match pages, the fighters of the mission tree and the live view of the arena.
  *
  * The cartridge draws both through the one full screen camera of the menu, so a model stands where its table puts it on the
- * 284 by 222 grid. The fit lays that grid over the page box, and the models land in front of the page at any window shape.
+ * 284 by 222 grid. The fit lays the camera's 4:3 picture over the square cells of the console page, so the models keep their
+ * shape and land in front of the page at any window shape.
  */
 #include "MENU/MENU_MODELS.H"
 
@@ -25,6 +26,7 @@
 #include "renderer/r_model.h"
 #include "ui/preview_fit.h"
 #include "ui/screens/console_frame.h"
+#include "ui/screens/console_page.h"
 #include "ui/screens/match_ids.h"
 #include "ui/screens/pause_ids.h"
 #include "ui/screens/select_state.h"
@@ -139,16 +141,18 @@ static void draw_model_in(MenuModelItem *item, MwuiRect page, float w, float h) 
 }
 
 /**
- * Draws a model in front of a page that stretches with the window, so each axis takes its own scale, as the page's art does.
+ * Draws a model in front of a console page. The camera's picture is 4:3 and as tall as the page, so it is 12 cells wider than
+ * the grid.
  * @param item The model.
+ * @param hold Where the model stays on a wide window.
  */
-static void draw_model(MenuModelItem *item) {
+static void draw_model(MenuModelItem *item, MwuiHold hold) {
+    static const MwuiCells picture = {-6, 0, MWUI_PAGE_ROWS * 4 / 3, MWUI_PAGE_ROWS};
     uint32_t target_w = 0, target_h = 0;
 
     Hud_TargetSize(&target_w, &target_h);
     const float w = (float)target_w, h = (float)target_h;
-    draw_model_in(item, mwui_page_box((MwuiRect){0.0f, 0.0f, w, h}, (MwuiCells){0.0f, 0.0f, MWUI_PAGE_COLUMNS, MWUI_PAGE_ROWS}),
-                  w, h);
+    draw_model_in(item, mwui_square_box((MwuiRect){0.0f, 0.0f, w, h}, &k_console_widen, picture, hold), w, h);
 }
 
 /** Draws the item under the cursor of every player who still chooses a loadout. */
@@ -198,11 +202,11 @@ void Menu_DrawModels(void) {
     }
     if (top == MATCH_SCREEN_SCENARIO) {
         for (int i = 0; i < MATCH_CATEGORY_COUNT; i++) {
-            draw_model(&s_heads[i]);
+            draw_model(&s_heads[i], MWUI_HOLD_CENTRE);
         }
     }
     if (Match_StateGet()->selection == 0) {
-        draw_model(&s_bay_head);
+        draw_model(&s_bay_head, MWUI_HOLD_LEFT);
     }
 }
 
@@ -211,7 +215,8 @@ static void place_view(void) {
     uint32_t target_w = 0, target_h = 0;
 
     Hud_TargetSize(&target_w, &target_h);
-    const MwuiRect bay = mwui_page_box((MwuiRect){0.0f, 0.0f, (float)target_w, (float)target_h}, k_arena_bay);
+    const MwuiRect bay = mwui_square_box((MwuiRect){0.0f, 0.0f, (float)target_w, (float)target_h}, &k_console_widen,
+                                         k_arena_bay, MWUI_HOLD_LEFT);
     const float to_x = (float)g_hudReferenceViewportWidth / (float)target_w;
     const float to_y = (float)g_hudReferenceViewportHeight / (float)target_h;
     Cinema_SetViewport((int)((bay.x1 - bay.x0) * to_x + 0.5f), (int)((bay.y1 - bay.y0) * to_y + 0.5f),

@@ -29,7 +29,7 @@ static char s_keys[256][8];
 
 /** The glass of the page and the steel around it. */
 static const MwuiNode k_glass[] = {PAGE_SCREEN_GLASS(90, 187)};
-static const MwuiNode k_steel[] = {PAGE_SETUP_STEEL};
+static const MwuiNode k_steel[] = {PAGE_CONSOLE_LEFT, PAGE_CONSOLE_BAR};
 /** The room of the rows: the glass less the gold of its edges. */
 static const MwuiCells k_rows_room = {99, 22, 166, 176};
 
@@ -111,13 +111,16 @@ static int build_bays(MwuiNode out[BAY_NODES]) {
     }
     out[count++] = (MwuiNode){.kind = MWUI_VIEWPORT, .window = 1, .cells = CONSOLE_BAY_ARENA};
     if (s_frame.heading[0]) {
-        out[count++] = words(s_frame.heading, UI_FONT_STYLE_THIN_WHITE, 255, (MwuiCells){106, 8, 160, 9});
+        out[count] = words(s_frame.heading, UI_FONT_STYLE_THIN_WHITE, 255, (MwuiCells){106, 8, 160, 9});
+        out[count++].hold = MWUI_HOLD_CENTRE;
     }
     if (s_frame.name[0]) {
-        out[count++] = words(s_frame.name, UI_FONT_STYLE_THIN_WHITE, 255, (MwuiCells){104, 204, 160, 9});
+        out[count] = words(s_frame.name, UI_FONT_STYLE_THIN_WHITE, 255, (MwuiCells){104, 204, 160, 9});
+        out[count++].hold = MWUI_HOLD_CENTRE;
     }
     if (s_frame.strap[0]) {
-        out[count++] = words(s_frame.strap, UI_FONT_STYLE_THIN_STRAP, STRAP_PRESSED_ALPHA, (MwuiCells){17, 105, 64, 13});
+        out[count++] = words(s_frame.strap, UI_FONT_STYLE_THIN_STRAP, STRAP_PRESSED_ALPHA, (MwuiCells){17, 105, 44, 13});
+        out[count++] = (MwuiNode)PAGE_STRAP_BUTTON;
     }
     return count;
 }
@@ -155,6 +158,7 @@ const MwuiNode *ConsoleFrame_Wrap(const MwuiNode *page) {
     wrapped->pages[2] = (MwuiNode){.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, .children = wrapped->bays,
                                    .child_count = build_bays(wrapped->bays)};
     wrapped->pages[3] = (MwuiNode){.kind = MWUI_PAGE, .children = &wrapped->glass, .child_count = 1};
-    wrapped->root = (MwuiNode){.kind = MWUI_PAGE, .chrome = PAGE_CHROME_SETUP, MWUI_CHILDREN(wrapped->pages)};
+    wrapped->root = (MwuiNode){
+        .kind = MWUI_PAGE, .square = &k_console_widen, .chrome = PAGE_CHROME_SETUP, MWUI_CHILDREN(wrapped->pages)};
     return &wrapped->root;
 }

@@ -17,6 +17,10 @@
 /** The alpha of the scanlines. Their picture is opaque and the cartridge blends it in half, so what is under it shows. */
 #define PAGE_SCAN_ALPHA 128
 
+/** A console page keeps its cells square. The left console stays at the left edge, the bar at the right one and the glass
+ * widens between them up to 16:9. A wider window leaves the rest free on both sides. */
+[[maybe_unused]] static const MwuiWiden k_console_widen = {.from = MWUI_PAGE_COLUMNS, .most = MWUI_PAGE_ROWS * 16.0f / 9.0f};
+
 /** Scanlines over a box. */
 #define PAGE_SCANLINES(bx, by, bw, bh)                                                                                  \
     {.kind = MWUI_IMAGE, .text_key = UI_ART_SCANLINE, .fit = MWUI_FIT_TILE_DOWN, .alpha = PAGE_SCAN_ALPHA,              \
@@ -26,7 +30,7 @@
 #define PAGE_PICTURE(key, bx, by, bw, bh)                                                                               \
     {.kind = MWUI_IMAGE, .text_key = (key), .fit = MWUI_FIT_STRETCH, .cells = {(bx), (by), (bw), (bh)}}
 
-/** The glow on an edge of the glass. It carries scanlines of its own, so it is blended as they are and runs on into them. */
+/** The glow on an edge of a box. It carries scanlines of its own, so it is blended as they are and runs on into them. */
 #define PAGE_GLOW(key, bx, by, bw, bh)                                                                                  \
     {.kind = MWUI_IMAGE, .text_key = (key), .fit = MWUI_FIT_STRETCH, .alpha = PAGE_SCAN_ALPHA,                          \
      .cells = {(bx), (by), (bw), (bh)}}
@@ -38,10 +42,12 @@
 
 /** The glass between the consoles, from bx, bw cells wide: a shade that clears downward, scanlines and the gold edges. */
 #define PAGE_SCREEN_GLASS(bx, bw)                                                                                       \
-    {.kind = MWUI_FILL, .alpha = PAGE_GLASS_ALPHA, .fade_down = 1, .cells = {(bx), 18, (bw), 184}},                     \
-    PAGE_SCANLINES((bx) + 22, 18, (bw) - 44, 184),                                                                      \
-    PAGE_GLOW(UI_ART_GLASS_LEFT, (bx), 18, 22, 183),                                                                    \
-    PAGE_GLOW(UI_ART_GLASS_RIGHT, (bx) + (bw) - 22, 18, 22, 183)
+    {.kind = MWUI_FILL, .alpha = PAGE_GLASS_ALPHA, .fade_down = 1, .hold = MWUI_HOLD_SPAN,                              \
+     .cells = {(bx), 18, (bw), 184}},                                                                                   \
+    {.kind = MWUI_IMAGE, .text_key = UI_ART_SCANLINE, .fit = MWUI_FIT_TILE_DOWN, .alpha = PAGE_SCAN_ALPHA,              \
+     .hold = MWUI_HOLD_SPAN, .cells = {(bx) + 22, 18, (bw) - 44, 184}},                                                 \
+    PAGE_WIDE_GLOW(UI_ART_GLASS_LEFT, MWUI_HOLD_LEFT, (bx), 18, 0, 183),                                                \
+    PAGE_WIDE_GLOW(UI_ART_GLASS_RIGHT, MWUI_HOLD_RIGHT, (bx) + (bw) - 22, 18, 0, 183)
 
 /** The glass between two consoles that stand apart, on a square page: a pane of the rock, the shade over it that clears
  * downward, the scanlines and the gold edges, from bx, bw cells wide, by down and bh high. */
@@ -52,7 +58,8 @@
     {.kind = MWUI_IMAGE, .text_key = UI_ART_SCANLINE, .fit = MWUI_FIT_TILE_DOWN, .alpha = PAGE_SCAN_ALPHA,              \
      .hold = MWUI_HOLD_SPAN, .cells = {(bx) + 22, (by), (bw) - 44, (bh)}}
 
-/** Some rows of a glow at an edge of that glass, on the side hold names. */
+/** Some rows of a glow at an edge of a glass, on the side hold names. It carries scanlines of its own, so it is blended as
+ * they are and runs on into them. */
 #define PAGE_WIDE_GLOW(key, side, bx, by, row, rows)                                                                    \
     {.kind = MWUI_IMAGE, .text_key = (key), .fit = MWUI_FIT_STRETCH, .alpha = PAGE_SCAN_ALPHA, .hold = (side),          \
      .cells = {(bx), (by), 22, (rows)}, .part = {0, (row), 22, (rows)}}
@@ -81,22 +88,26 @@ static inline int PageRingAlpha(int ring, int full) {
 /** The sets of consoles the cartridge pages wear, the chrome of a root page. Screens of one set change in place. */
 enum { PAGE_CHROME_FIGHTERS = 1, PAGE_CHROME_ARMOURY, PAGE_CHROME_SETUP, PAGE_CHROME_BADGES };
 
-/** The left console and the narrow right bar of the setup pages, each held to its side so it slides as a door. */
-#define PAGE_SETUP_STEEL                                                                                                \
+/** The steel of the two sides: the left console and the narrow bar, each held to its side so it slides as a door. */
+#define PAGE_CONSOLE_LEFT                                                                                               \
     {.kind = MWUI_IMAGE, .text_key = UI_ART_CONSOLE_LEFT, .fit = MWUI_FIT_STRETCH, .hold = MWUI_HOLD_LEFT,              \
-     .cells = {2, 2, 100, 217}},                                                                                        \
+     .cells = {2, 2, 100, 217}}
+#define PAGE_CONSOLE_BAR                                                                                                \
     {.kind = MWUI_IMAGE, .text_key = UI_ART_CONSOLE_BAR, .fit = MWUI_FIT_STRETCH, .hold = MWUI_HOLD_RIGHT,              \
      .cells = {264, 5, 26, 209}}
 
-/** The chrome of the match setup pages: the glass, the left console with its strap and the narrow bar. */
-#define PAGE_SETUP_CONSOLE(strap_key)                                                                                   \
-    PAGE_SCREEN_GLASS(90, 187),                                                                                         \
-        {.kind = MWUI_FILL, .alpha = PAGE_GLASS_ALPHA, .hold = MWUI_HOLD_LEFT, .cells = {18, 15, 66, 80}},              \
-        {.kind = MWUI_IMAGE, .text_key = UI_ART_SCANLINE, .fit = MWUI_FIT_TILE_DOWN, .alpha = PAGE_SCAN_ALPHA,          \
-         .hold = MWUI_HOLD_LEFT, .cells = {18, 15, 66, 80}},                                                            \
-        PAGE_SETUP_STEEL,                                                                                               \
-        {.kind = MWUI_LABEL, .text_key = (strap_key), .bare = 1, .thin = 1, .bank = UI_FONT_STYLE_THIN_STRAP,           \
-         .align = MWUI_ALIGN_LEFT, .hold = MWUI_HOLD_LEFT, .cells = {17, 108, 33, 9}}
+/** The round button in the socket of the left strap. */
+#define PAGE_STRAP_BUTTON PAGE_PICTURE(UI_ART_MEDALLION_LEFT, 63, 105, 13, 13)
+
+/** The left side of the match setup pages, for a page held left: the upper bay, the console, the words of its strap and the
+ * button. */
+#define PAGE_SETUP_LEFT(strap_key)                                                                                      \
+    PAGE_BAY_GLASS(18, 15, 66, 80), PAGE_CONSOLE_LEFT,                                                                  \
+        PAGE_WORDS(strap_key, UI_FONT_STYLE_THIN_STRAP, MWUI_ALIGN_RIGHT, 18, 108, 42, 9), PAGE_STRAP_BUTTON
+
+/** The chrome of the match setup pages: the glass, the left side and the narrow bar. */
+#define PAGE_SETUP_CONSOLE(left)                                                                                        \
+    PAGE_SCREEN_GLASS(90, 187), {.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, MWUI_CHILDREN(left)}, PAGE_CONSOLE_BAR
 
 /** The lower bay of the left console, a window on the arena the game draws under the page. */
 #define PAGE_ARENA_BAY(view) {.kind = MWUI_VIEWPORT, .id = (view), .window = 1, .cells = {18, 128, 66, 79}}

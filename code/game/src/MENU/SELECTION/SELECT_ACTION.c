@@ -28,7 +28,7 @@ extern void Equip_SelectEquipmentColumn(s32 player, s32 column);
 extern void Equip_CycleEquipmentChoice(s32 player, s32 step);
 extern s32 Frontend_SelectNextJoinModel(void *unused0, void *unused1, void *unused2, s32 event);
 extern s32 Frontend_SelectPreviousJoinModel(void *unused0, void *unused1, void *unused2, s32 event);
-extern void Join_RandomizeJoinRequestEntries(s32 count, s32 level);
+extern s32 Join_CycleJoinRequestRank(s32 unused0, s32 unused1, u32 eventData, s32 eventValue);
 
 /** Cue played when a select row is accepted. */
 static constexpr uint32_t SELECT_CUE_ACCEPT = 3711;
@@ -109,20 +109,27 @@ static void snapshot_loadouts(UI_SelectState *state) {
 }
 
 /**
- * Copies the bot the bot configuration page edits.
- * @param state Holds the bot and receives its words.
+ * Copies the bots of the match for the bot configuration page.
+ * @param state Holds the bot under the cursor and receives the bots.
  */
-static void snapshot_bot(UI_SelectState *state) {
+static void snapshot_bots(UI_SelectState *state) {
     const int bots = Join_CountUsedSlots();
 
+    state->bots = bots;
     if (state->bot < 0 || state->bot >= bots) {
         state->bot = 0;
     }
-    const struct PlayerJoinRequestEntry *bot = &g_joinRequestEntries[state->bot];
-    const bool tiered = bot->variant >= 0 && (size_t)bot->variant < sizeof k_bot_tiers / sizeof k_bot_tiers[0];
-    (void)snprintf(state->join_bot, sizeof state->join_bot, "%d", state->bot + 1);
-    (void)snprintf(state->join_model, sizeof state->join_model, "%s", bot->id >= 0 ? bot->name : "");
-    (void)snprintf(state->join_rank, sizeof state->join_rank, "%s", bot->id >= 0 && tiered ? k_bot_tiers[bot->variant] : "");
+    memset(state->join, 0, sizeof state->join);
+    for (int i = 0; i < bots && i < UI_SELECT_BOTS; i++) {
+        const struct PlayerJoinRequestEntry *entry = &g_joinRequestEntries[i];
+        UI_SelectBot *bot = &state->join[i];
+        const bool tiered = entry->variant >= 0 && (size_t)entry->variant < sizeof k_bot_tiers / sizeof k_bot_tiers[0];
+        bot->cell = Key_FindCharacterPreviewRow(entry->id);
+        bot->team = entry->word8;
+        (void)snprintf(bot->name, sizeof bot->name, "%s", entry->name);
+        (void)snprintf(bot->tier, sizeof bot->tier, "%s", tiered ? k_bot_tiers[entry->variant] : "");
+    }
+    state->join_gauntlet = Match_StateGet()->selection == 0;
 }
 
 void G_SelectSnapshot(int owner, UI_SelectState *state) {
@@ -134,7 +141,7 @@ void G_SelectSnapshot(int owner, UI_SelectState *state) {
         snapshot_loadouts(state);
         break;
     default:
-        snapshot_bot(state);
+        snapshot_bots(state);
         break;
     }
 }
@@ -250,37 +257,40 @@ static int select_equipment_action(const MwuiAction *action) {
 }
 
 /**
- * Handles one bot configuration action.
- * @param state Shared select state, which holds the bot the page edits.
+ * Handles one bot configuration action. The row under the cursor is the bot the page edits: left and right turn its
+ * character, the strap turns its team, and accept or back leave the page.
+ * @param state Shared select state, which holds the bot under the cursor.
  * @param action Solved menu action.
  * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for an id the screen has not, or the refusal of the model table.
  */
 static int select_join_action(UI_SelectState *state, const MwuiAction *action) {
-    const int id = action->id;
-    const int bots = Join_CountUsedSlots();
-    const bool accept = action->kind == MWUI_ACT_ACTIVATE;
-    if (action->kind == MWUI_ACT_BACK || (accept && (id == UI_SELECT_ID_JOIN_BACK || id == UI_SELECT_ID_JOIN_ACCEPT))) {
-        (void)Select_PlayCue(id == UI_SELECT_ID_JOIN_ACCEPT ? SELECT_CUE_ACCEPT : SELECT_CUE_BACK);
+    const int bot = action->id - UI_SELECT_ID_JOIN_ROW;
+    const bool row = bot >= 0 && bot < Join_CountUsedSlots();
+
+    if (action->kind == MWUI_ACT_BACK) {
+        (void)Select_PlayCue(SELECT_CUE_BACK);
         return UI_ScreenClose(UI_SELECT_OWNER_JOIN);
     }
-    if (action->kind == MWUI_ACT_FOCUS) {
-        return MOTECH_OK;
+    if (action->id == UI_SELECT_ID_JOIN_TEAM) {
+        if (action->kind != MWUI_ACT_ACTIVATE) {
+            return MOTECH_OK;
+        }
+        (void)Select_PlayCue(SELECT_CUE_TURN);
+        return Join_CycleJoinRequestRank(0, 0, 0, 0);
     }
-    const int step = action->kind == MWUI_ACT_ADJUST ? action->delta : 1;
-    switch (id) {
-    case UI_SELECT_ID_JOIN_BOT:
-        (void)Select_PlayCue(SELECT_CUE_TURN);
-        state->bot = bots > 0 ? (state->bot + step + bots) % bots : 0;
-        return MOTECH_OK;
-    case UI_SELECT_ID_JOIN_MODEL:
-        return step < 0 ? Frontend_SelectPreviousJoinModel(nullptr, nullptr, nullptr, 0)
-                        : Frontend_SelectNextJoinModel(nullptr, nullptr, nullptr, 0);
-    case UI_SELECT_ID_JOIN_RANDOM:
-        (void)Select_PlayCue(SELECT_CUE_TURN);
-        Join_RandomizeJoinRequestEntries(bots, Match_StateGet()->options.skill);
-        return MOTECH_OK;
-    default:
+    if (!row) {
         return MOTECH_ERR_NOT_FOUND;
+    }
+    state->bot = bot;
+    switch (action->kind) {
+    case MWUI_ACT_ACTIVATE:
+        (void)Select_PlayCue(SELECT_CUE_ACCEPT);
+        return UI_ScreenClose(UI_SELECT_OWNER_JOIN);
+    case MWUI_ACT_ADJUST:
+        return action->delta < 0 ? Frontend_SelectPreviousJoinModel(nullptr, nullptr, nullptr, 0)
+                                 : Frontend_SelectNextJoinModel(nullptr, nullptr, nullptr, 0);
+    default:
+        return MOTECH_OK;
     }
 }
 

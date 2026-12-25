@@ -41,7 +41,8 @@ static void latch_shows_the_newest_count_on_every_picture(void)
 
 /* A steady turn of one count a millisecond on a 30 Hz game, drawn at fps pictures a second the way frame.c does: the game's pose
  * glides from the last tick to the newest one with alpha, and the late offset rides on it. Returns the largest gap between
- * the camera step of one picture and the step the turn really took in that time, as a share of the real step, after warm up. */
+ * the camera step of one picture and the step the turn really took in that time, as a share of the real step, after warm up.
+ * Time jumps in microseconds from one event to the next: a mouse report, a tick or a picture, in that order when they meet. */
 static double camera_error(double fps, int carry_on)
 {
     const long tick_us = 33333, mouse_us = 1000, run_us = 3000000;
@@ -49,22 +50,24 @@ static double camera_error(double fps, int carry_on)
     MoTechLook latch = {0};
     const MoTechLookTune unit = {.yaw_per_count = count, .pitch_per_count = count};
     double pose_prev = 0.0, pose_now = 0.0, since_tick = 0.0, camera_last = 0.0, worst = 0.0;
-    long last_tick = 0, next_picture = 0, last_us = 0;
+    long last_tick = 0, next_mouse = mouse_us, next_tick = tick_us, next_picture = 0, last_us = 0;
     int pictures = 0;
-    for (long us = 0; us <= run_us; ++us) {
-        if (us && us % mouse_us == 0) {
+    for (long us = 0; us <= run_us;) {
+        if (us == next_mouse) {
             motech_look_add(&latch, &unit, 1.0, 0.0);
             since_tick += count;
+            next_mouse += mouse_us;
         }
-        if (us && us % tick_us == 0) {
+        if (us == next_tick) {
             pose_prev = pose_now;
             pose_now += since_tick;
             since_tick = 0.0;
             motech_look_tick(&latch);
             if (!carry_on) latch.carry = (MoTechLookOffset){0};
             last_tick = us;
+            next_tick += tick_us;
         }
-        if (us >= next_picture) {
+        if (us == next_picture) {
             const double alpha = (double)(us - last_tick) / (double)tick_us;
             MoTechLookOffset late;
             motech_look_picture(&latch, alpha, &late);
@@ -80,6 +83,8 @@ static double camera_error(double fps, int carry_on)
             pictures++;
             next_picture = us + (long)(1000000.0 / fps);
         }
+        const long next_input = next_mouse < next_tick ? next_mouse : next_tick;
+        us = next_input < next_picture ? next_input : next_picture;
     }
     return worst;
 }

@@ -10,6 +10,7 @@
 #include <string.h>
 
 #include "../test_check.h"
+#include "assets/pack_additive.h"
 #include "assets/pack_plugin.h"
 #include "motech/fs.h"
 #include "motech/pack.h"
@@ -99,6 +100,37 @@ static void mounts(const char *user)
 }
 
 /**
+ * Checks that an additive pack is mounted over the editions, stays through a reload and is no mod.
+ * @param user The user directory.
+ */
+static void additive(const char *user)
+{
+    char dir[4096], path[4200], error[256] = "";
+    snprintf(dir, sizeof dir, "%s/mods/fixture", user);
+    Test_Check(motech_fs_mkdirs(motech_fs_host(), dir) == MOTECH_OK, "pack dir");
+    snprintf(path, sizeof path, "%s/fixture.rompack", dir);
+    InstZipWriter *w = inst_zip_writer_create(path, error, sizeof error);
+    Test_Check(w != NULL, error);
+    static const char json[] = "{\"schema\":\"motech.pack/1\",\"id\":\"fixture\",\"kind\":\"rompack\","
+                               "\"title\":\"Fixture\",\"characters\":[],\"arenas\":[]}";
+    Test_Check(inst_zip_writer_add(w, "data/fixture/pack.json", json, sizeof json - 1) == 0, "add manifest");
+    Test_Check(inst_zip_writer_finish(w, error, sizeof error) == 0, error);
+
+    MoTechVfs *vfs = motech_vfs_create();
+    Test_Check(vfs != NULL, "vfs");
+    Test_Check(Pack_Mount(vfs, user, "fixture") == MOTECH_ERR_INVALID, "a pack cannot be chosen as the mod");
+    Test_Check(Pack_Mount(vfs, user, NULL) == MOTECH_OK && Pack_AdditiveCount() == 1, "the pack is read");
+    Test_Check(motech_vfs_exists(vfs, "data/fixture/pack.json"), "and mounted");
+    put(user, "mods/late/late.rompack", "not read", 8);
+    Test_Check(Pack_Reload(vfs, user, "ragewars", "over") == MOTECH_OK && Pack_AdditiveCount() == 1 &&
+                   motech_vfs_exists(vfs, "data/fixture/pack.json"),
+               "a reload keeps the pack of the start and takes no new one");
+    Pack_Unmount(vfs);
+    Test_Check(Pack_AdditiveCount() == 0, "unmount drops the packs");
+    motech_vfs_destroy(vfs);
+}
+
+/**
  * Checks the mod list.
  * @param user The user directory.
  */
@@ -146,6 +178,7 @@ int main(int argc, char **argv)
     Test_Check(motech_fs_mkdirs(motech_fs_host(), user) == MOTECH_OK, "work tree");
     mounts(user);
     mod_list(user);
+    additive(user);
     zip_refusals(user);
     puts("pack mount: ok");
     return 0;

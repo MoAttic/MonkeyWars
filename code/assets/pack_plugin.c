@@ -36,6 +36,7 @@ static void pack_mutex_lock(PackMutex *m) { (void)pthread_mutex_lock(m); }
 static void pack_mutex_unlock(PackMutex *m) { (void)pthread_mutex_unlock(m); }
 #endif
 
+#include "assets/pack_additive.h"
 #include "assets/pack_pk3.h"
 #include "motech/fs.h"
 
@@ -51,6 +52,7 @@ typedef struct {
     PackLayerKind kind;
     bool is_game_edition;
     bool skip_top_pk3; /* loose mod root skips *.pk3 files (already mounted as archive layers) */
+    bool borrowed;     /* the archive belongs to the additive packs and outlives a reload */
     char edition[64];
     char *dir;
     Pack_Pk3 *pk3;
@@ -100,7 +102,7 @@ static void stack_free(PackStack *stack)
     if (!stack) return;
     for (size_t i = 0; i < stack->count; ++i) {
         free(stack->layers[i].dir);
-        Pack_Pk3Close(stack->layers[i].pk3);
+        if (!stack->layers[i].borrowed) Pack_Pk3Close(stack->layers[i].pk3);
     }
     free(stack->layers);
     *stack = (PackStack){0};
@@ -229,12 +231,43 @@ static void stem_of(const char *filename, char out[64])
     out[copy] = '\0';
 }
 
-/* Builds the complete 4-tier layered stack from lowest to highest priority. */
-static int build_stack(const char *user_dir, const char *game_id, const char *fs_game, PackStack *out)
+/* Puts every additive pack over the game editions, which are all the layers so far. The first mount reads them. */
+static int add_additive(const char *user_dir, PackStack *stack, bool *opened)
+{
+    if (opened) {
+        const Pack_Pk3 **editions = malloc(stack->count * sizeof *editions);
+        if (!editions) return MOTECH_ERR_NOMEM;
+        for (size_t i = 0; i < stack->count; ++i) editions[i] = stack->layers[i].pk3;
+        const int rc = Pack_AdditiveOpen(user_dir, editions, stack->count);
+        free(editions);
+        if (rc != MOTECH_OK) return rc;
+        *opened = true;
+    }
+    int rc = MOTECH_OK;
+    for (size_t i = 0; rc == MOTECH_OK && i < Pack_AdditiveCount(); ++i) {
+        const PackLayer layer = {.kind = PACK_LAYER_PK3, .borrowed = true, .pk3 = Pack_AdditiveArchive(i)};
+        rc = stack_push(stack, &layer);
+    }
+    return rc;
+}
+
+/* Builds the complete layered stack from lowest to highest priority. opened is null on a reload, which keeps the
+ * additive packs of the start. */
+static int build_stack(const char *user_dir, const char *game_id, const char *fs_game, PackStack *out, bool *opened)
 {
     *out = (PackStack){0};
     if (!user_dir || !*user_dir || !game_id || !*game_id || !motech_pack_name_valid(game_id)) return MOTECH_ERR_INVALID;
     if (fs_game && *fs_game && !motech_pack_name_valid(fs_game)) return MOTECH_ERR_INVALID;
+    if (fs_game && *fs_game) {
+        char mod_dir[PACK_PATH_MAX];
+        if (snprintf(mod_dir, sizeof mod_dir, "%s/" MOTECH_PACK_MODS_DIR "/%s", user_dir, fs_game) >=
+            (int)sizeof mod_dir)
+            return MOTECH_ERR_INVALID;
+        if (Pack_AdditiveFolder(mod_dir, fs_game)) {
+            fprintf(stderr, "pack: %s is an additive pack and no mod to choose\n", fs_game);
+            return MOTECH_ERR_INVALID;
+        }
+    }
 
     /* Tier 4 (lowest): <USER_DIR>/games/<game_id>/ .pk3 packs in deterministic catalog order. */
     char games_dir[PACK_PATH_MAX];
@@ -259,6 +292,7 @@ static int build_stack(const char *user_dir, const char *game_id, const char *fs
         rc = stack_add_pk3(out, path, true, stem);
     }
     namevec_free(&game_pk3s);
+    if (rc == MOTECH_OK) rc = add_additive(user_dir, out, opened);
     if (rc != MOTECH_OK) {
         stack_free(out);
         return rc;
@@ -489,17 +523,18 @@ int Pack_MountGame(MoTechVfs *vfs, const char *user_dir, const char *game_id, co
     if (existing) return Pack_Reload(vfs, user_dir, game_id, fs_game);
 
     PackStack stack = {0};
-    int rc = build_stack(user_dir, game_id, fs_game, &stack);
-    if (rc != MOTECH_OK) return rc;
+    bool opened = false;
+    int rc = build_stack(user_dir, game_id, fs_game, &stack, &opened);
+    if (rc != MOTECH_OK) {
+        if (opened) Pack_AdditiveClose();
+        return rc;
+    }
 
     PackContext *ctx = calloc(1, sizeof *ctx);
-    if (!ctx) {
-        stack_free(&stack);
-        return MOTECH_ERR_NOMEM;
-    }
-    if (!pack_mutex_init(&ctx->mutex)) {
+    if (!ctx || !pack_mutex_init(&ctx->mutex)) {
         free(ctx);
         stack_free(&stack);
+        Pack_AdditiveClose();
         return MOTECH_ERR_NOMEM;
     }
     ctx->vfs = vfs;
@@ -521,6 +556,7 @@ int Pack_MountGame(MoTechVfs *vfs, const char *user_dir, const char *game_id, co
         pack_mutex_destroy(&ctx->mutex);
         stack_free(&ctx->stack);
         free(ctx);
+        Pack_AdditiveClose();
         return rc;
     }
 
@@ -541,7 +577,7 @@ int Pack_Reload(MoTechVfs *vfs, const char *user_dir, const char *game_id, const
     if (!ctx) return Pack_MountGame(vfs, user_dir, game_id, fs_game);
 
     PackStack fresh = {0};
-    const int rc = build_stack(user_dir, game_id, fs_game, &fresh);
+    const int rc = build_stack(user_dir, game_id, fs_game, &fresh, nullptr);
     if (rc != MOTECH_OK) return rc;
 
     pack_mutex_lock(&ctx->mutex);
@@ -567,6 +603,7 @@ void Pack_Unmount(MoTechVfs *vfs)
     pack_mutex_unlock(&ctx->mutex);
     pack_mutex_destroy(&ctx->mutex);
     free(ctx);
+    Pack_AdditiveClose();
 }
 
 size_t Pack_MountedEditions(const MoTechVfs *vfs, char out[][64], size_t cap)

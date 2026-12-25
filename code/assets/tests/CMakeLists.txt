@@ -19,16 +19,31 @@ endfunction()
 assets_test(assets_test_pack_png test_pack_png.c ../pack_png.c ../pack_texture.c)
 target_link_libraries(assets_test_pack_png PRIVATE motech_pack)
 
+# The layered mount with the units it calls: the catalog of the additive packs and its JSON reader.
+set(assets_mount ../pack_plugin.c ../pack_additive.c ../../qcommon/com_json.c)
+
 # Image and world texture loading, and a mod layer that overrides a .pk3 pack through Pack_Mount.
-assets_test(assets_test_pack_texture test_pack_texture.c ../pack_texture.c ../pack_png.c ../pack_plugin.c)
+assets_test(assets_test_pack_texture test_pack_texture.c ../pack_texture.c ../pack_png.c ${assets_mount})
 target_include_directories(assets_test_pack_texture PRIVATE "${PROJECT_SOURCE_DIR}")
 target_link_libraries(assets_test_pack_texture PRIVATE rage_pk3 rage_install motech_pack Threads::Threads)
 
 # Comprehensive unit test for STORE .pk3 mmap/pread, 4-tier VFS override priority, additive editions,
 # live zero-restart Pack_Reload, roms/ inbox consumption & rejection, and unified <USER_DIR> paths.
-assets_test(assets_test_pk3_vfs_inbox test_pk3_vfs_inbox.c ../pack_plugin.c)
+assets_test(assets_test_pk3_vfs_inbox test_pk3_vfs_inbox.c ${assets_mount})
 target_include_directories(assets_test_pk3_vfs_inbox PRIVATE "${PROJECT_SOURCE_DIR}")
 target_link_libraries(assets_test_pk3_vfs_inbox PRIVATE rage_pk3 rage_install motech_pack Threads::Threads)
+
+# The catalog of the additive packs, on packs written by the test.
+assets_test(assets_test_pack_additive test_pack_additive.c ../pack_additive.c ../../qcommon/com_json.c)
+target_include_directories(assets_test_pack_additive PRIVATE "${PROJECT_SOURCE_DIR}")
+target_link_libraries(assets_test_pack_additive PRIVATE rage_pk3 rage_install motech_pack)
+
+# The arena and scene readers of a pack.
+foreach(unit arena scene)
+    assets_test(assets_test_pack_${unit} test_pack_${unit}.c ../pack_arena.c ../pack_scene.c ../pack_model.c
+        ../../qcommon/com_json.c)
+    target_link_libraries(assets_test_pack_${unit} PRIVATE motech_pack m)
+endforeach()
 
 # The GLB model reader over com_json.
 assets_test(assets_test_pack_model test_pack_model.c ../pack_model.c ../../qcommon/com_json.c)

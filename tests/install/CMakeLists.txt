@@ -43,6 +43,7 @@ set_tests_properties(install_portable PROPERTIES LABELS "install;unit" TIMEOUT 6
 # validator names a damaged file, the mod list and the ROM zip reader refuse what they must.
 add_executable(test_pack_mount test_pack_mount.c
     "${CMAKE_SOURCE_DIR}/code/assets/pack_plugin.c"
+    "${CMAKE_SOURCE_DIR}/code/assets/pack_additive.c"
     "${CMAKE_SOURCE_DIR}/code/qcommon/pack_mods.c"
     "${CMAKE_SOURCE_DIR}/code/qcommon/com_json.c"
     "${CMAKE_SOURCE_DIR}/packaging/native/inst_zip.c")
@@ -90,7 +91,8 @@ if(UNIX AND NOT ANDROID)
         "${CMAKE_CURRENT_BINARY_DIR}/media_pack")
     set_tests_properties(install_media_pack PROPERTIES LABELS install TIMEOUT 900 SKIP_RETURN_CODE 77)
     # The importer on the real ROMs: audio, music and image files beside rom.z64, validated by MoTech.
-    add_executable(test_import test_import.c "${CMAKE_SOURCE_DIR}/code/assets/pack_plugin.c")
+    add_executable(test_import test_import.c "${CMAKE_SOURCE_DIR}/code/assets/pack_plugin.c"
+        "${CMAKE_SOURCE_DIR}/code/assets/pack_additive.c" "${CMAKE_SOURCE_DIR}/code/qcommon/com_json.c")
     target_include_directories(test_import PRIVATE "${CMAKE_SOURCE_DIR}/code" "${CMAKE_SOURCE_DIR}")
     target_link_libraries(test_import PRIVATE rage_install_test motech_pack)
     rw_warnings(test_import)

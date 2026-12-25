@@ -3,7 +3,7 @@
  * @module MoTech generic pack importer plugin interface and launch-time <USER_DIR>/roms/ inbox scanner.
  *
  * Rage Wars registers itself as a MoTechPackImporter ("ragewars") so future game importers
- * (e.g. Turok 1, Turok 2) plug into the exact same inbox -> .pk3 extraction -> VFS pipeline.
+ * plug into the exact same inbox -> .pk3 extraction -> VFS pipeline.
  */
 #ifndef INST_INBOX_H
 #define INST_INBOX_H

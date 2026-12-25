@@ -1,0 +1,128 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Layer 1: the catalog of the additive packs (assets/pack_additive.h) on small packs that the test writes. */
+#include "assets/pack_additive.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "assets/pack_pk3.h"
+#include "motech/fs.h"
+#include "packaging/native/inst_zip.h"
+#include "tests/test_check.h"
+
+static char root[512];
+static size_t taken_at_check = 99;
+
+static void add(InstZipWriter *zip, const char *path, const char *text)
+{
+    Test_Check(inst_zip_writer_add(zip, path, text, strlen(text)) == 0, path);
+}
+
+/* Writes <user>/<rel> as a stored ZIP of one named pack. extra is one more path, nullptr for none. */
+static void pack(const char *user, const char *rel, const char *id, int arenas, const char *extra)
+{
+    char path[1024], error[160] = "";
+    snprintf(path, sizeof path, "%s/%s", user, rel);
+    char *slash = strrchr(path, '/');
+    *slash = '\0';
+    Test_Check(motech_fs_mkdirs(motech_fs_host(), path) == MOTECH_OK, path);
+    *slash = '/';
+    InstZipWriter *zip = inst_zip_writer_create(path, error, sizeof error);
+    Test_Check(zip != nullptr, error);
+    static char json[16384];
+    int n = snprintf(json, sizeof json,
+                     "{\"schema\":\"motech.pack/1\",\"id\":\"%s\",\"kind\":\"rompack\",\"title\":\"Fixture\","
+                     "\"characters\":[{\"id\":\"scout\",\"title\":\"Scout\",\"model\":\"models/%s/scout.glb\","
+                     "\"icon\":\"images/%s/scout.png\"}],\"arenas\":[",
+                     id, id, id);
+    for (int i = 0; i < arenas; ++i) {
+        char arena[16] = "yard", level[128];
+        if (i) snprintf(arena, sizeof arena, "yard%d", i);
+        snprintf(level, sizeof level, "levels/%s/%s/level.json", id, arena);
+        add(zip, level, "{}");
+        n += snprintf(json + n, sizeof json - (size_t)n,
+                      "%s{\"id\":\"%s\",\"title\":\"Yard\",\"level\":\"%s\",\"modes\":[\"frag\"]}", i ? "," : "", arena,
+                      level);
+    }
+    snprintf(json + n, sizeof json - (size_t)n, "]}");
+    char name[128];
+    snprintf(name, sizeof name, "data/%s/pack.json", id);
+    add(zip, name, json);
+    snprintf(name, sizeof name, "models/%s/scout.glb", id);
+    add(zip, name, "glb");
+    snprintf(name, sizeof name, "images/%s/scout.png", id);
+    add(zip, name, "png");
+    if (extra) add(zip, extra, "x");
+    Test_Check(inst_zip_writer_finish(zip, error, sizeof error) == 0, error);
+}
+
+static bool check(void *user, const MoTechVfs *vfs, const Pack_Additive *info, char *why, size_t capacity)
+{
+    (void)user;
+    char path[PACK_DIR_BYTES];
+    snprintf(path, sizeof path, "data/%s/pack.json", info->id);
+    Test_Check(motech_vfs_exists(vfs, path), "the check sees the pack");
+    Test_Check(!motech_vfs_exists(vfs, "data/fixture/pack.json") || !strcmp(info->id, "fixture"), "and no other");
+    if (!strcmp(info->id, "picky")) {
+        snprintf(why, capacity, "%s: not wanted", path);
+        return false;
+    }
+    if (!strcmp(info->id, "second")) taken_at_check = Pack_AdditiveCount();
+    return true;
+}
+
+int main(void)
+{
+    snprintf(root, sizeof root, "%s/pack_additive_XXXXXX", getenv("TMPDIR") ? getenv("TMPDIR") : "/tmp");
+    Test_Check(mkdtemp(root) != nullptr, "work folder");
+    pack(root, "base.pk3", "edition", 0, "textures/clash/0000.png");
+    pack(root, "mods/fixture/fixture.rompack", "fixture", 1, nullptr);
+    pack(root, "mods/second/second.rompack", "second", 2, nullptr);
+    pack(root, "mods/big/big.rompack", "big", 33, nullptr);
+    pack(root, "mods/clash/clash.rompack", "clash", 1, "textures/clash/0000.png");
+    pack(root, "mods/stray/stray.rompack", "stray", 1, "textures/fixture/0000.png");
+    pack(root, "mods/loose/loose.rompack", "loose", 1, nullptr);
+    pack(root, "mods/loose/note.pk3", "note", 0, nullptr);
+    pack(root, "mods/two/two.rompack", "two", 1, nullptr);
+    pack(root, "mods/two/two.modpak", "two", 1, nullptr);
+    pack(root, "mods/named/named.rompack", "other", 1, nullptr);
+    pack(root, "mods/disc/disc.modpak", "disc", 1, nullptr); /* its pack.json calls it a rompack */
+    pack(root, "mods/picky/picky.rompack", "picky", 1, nullptr);
+    pack(root, "mods/plain/plain.pk3", "plain", 0, nullptr); /* an override mod */
+
+    char path[1024], error[160] = "";
+    snprintf(path, sizeof path, "%s/base.pk3", root);
+    Pack_Pk3 *base = Pack_Pk3Open(path, error, sizeof error);
+    Test_Check(base != nullptr, error);
+    const Pack_Pk3 *editions[] = {base};
+
+    Pack_AdditiveSetCheck(check, nullptr);
+    Test_Check(Pack_AdditiveOpen(root, editions, 1) == MOTECH_OK, "open");
+    Test_Check(Pack_AdditiveOpen(root, editions, 1) == MOTECH_ERR_EXISTS, "the packs are read once");
+    Test_Check(Pack_AdditiveCount() == 2 && !strcmp(Pack_AdditiveAt(0)->id, "fixture") &&
+                   !strcmp(Pack_AdditiveAt(1)->id, "second") && !Pack_AdditiveAt(2),
+               "only the good packs, by id");
+    Test_Check(taken_at_check == 1, "a check sees the packs taken before");
+    Test_Check(Pack_AdditiveArchive(0) && !Pack_AdditiveArchive(2), "archives");
+    const Pack_Additive *fixture = Pack_AdditiveAt(0);
+    Test_Check(fixture->character_count == 1 && !strcmp(fixture->characters[0].id, "scout") &&
+                   !strcmp(fixture->characters[0].model, "models/fixture/scout.glb"),
+               "characters");
+    const Pack_Arena *yard = Pack_ArenaByLevel(PACK_LEVEL_FIRST);
+    Test_Check(yard && !strcmp(yard->name, "fixture:yard") && !strcmp(yard->directory, "levels/fixture/yard"),
+               "the first arena");
+    Test_Check(Pack_ArenaFind("fixture:yard") == 64 && Pack_ArenaFind("second:yard1") == 66 &&
+                   Pack_ArenaFind("big:yard") == -1,
+               "level numbers follow the pack ids");
+    Test_Check(!strcmp(Pack_ArenaName(65), "second:yard") && !Pack_ArenaName(0) && !Pack_ArenaName(-1) &&
+                   !Pack_ArenaByLevel(67),
+               "names");
+    Pack_AdditiveClose();
+    Test_Check(!Pack_AdditiveCount() && Pack_ArenaFind("fixture:yard") == -1, "closed");
+    Test_Check(Pack_AdditiveOpen(path, nullptr, 0) == MOTECH_ERR_IO, "a user folder that is a file");
+    Pack_AdditiveClose();
+    Pack_Pk3Close(base);
+    Test_Check(motech_fs_host()->remove_all(motech_fs_host()->self, root) == MOTECH_OK, "clean");
+    return 0;
+}

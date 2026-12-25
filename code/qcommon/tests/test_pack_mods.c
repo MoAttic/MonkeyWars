@@ -42,6 +42,8 @@ static MoTechFsKind fake_kind(void *self, const char *path) {
     (void)self;
     if (strcmp(path, "u/mods") == 0)
         return MOTECH_FS_DIR;
+    if (strcmp(path, "u/mods/fixture/fixture.rompack") == 0 || strcmp(path, "u/mods/yard/yard.modpak") == 0)
+        return MOTECH_FS_FILE;
     bool json = false;
     const Folder *folder = folder_of(path, &json);
     if (!folder)
@@ -140,6 +142,16 @@ static void listing(void) {
                "no user directory");
 }
 
+static void additive_packs(void) {
+    static const Folder mods[] = {{"alpha", NULL, MOTECH_FS_DIR}, {"fixture", NULL, MOTECH_FS_DIR},
+                                  {"yard", NULL, MOTECH_FS_DIR}};
+    folders = mods;
+    folder_count = 3;
+    Test_Check(Mods_Open("u", "", save) == MOTECH_OK && Mods_Count() == 2, "an additive pack is no mod");
+    Test_Check(Mods_Follow("fixture") == MOTECH_ERR_NOT_FOUND && Mods_Follow("yard") == MOTECH_ERR_NOT_FOUND,
+               "and cannot be chosen");
+}
+
 static void choosing(void) {
     static const Folder mods[] = {{"alpha", NULL, MOTECH_FS_DIR}};
     folders = mods;
@@ -173,6 +185,7 @@ static void choosing(void) {
 
 int main(void) {
     listing();
+    additive_packs();
     choosing();
     return 0;
 }

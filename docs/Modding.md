@@ -12,6 +12,12 @@ Assets can be placed directly in `mods/<mod-id>/` as loose files or packaged ins
 
 Paths are case sensitive and must stay inside the mod root (no `..` segments or leading slashes). Missing or malformed mod files fall back cleanly to the base cartridge asset.
 
+## Additive packs
+
+A folder that holds `mods/<pack>/<pack>.rompack` or `mods/<pack>/<pack>.modpak` is an additive pack. It adds arenas and characters beside the game, needs no selection and is not listed under **Mod**. The archive is a stored (uncompressed) ZIP and the folder holds nothing else. Folder, file name, `id` in `data/<pack>/pack.json` and the second part of every path in the archive are the same word, as in `levels/fixture/yard/level.json`.
+
+All packs are read once at start, in order of their id, and mounted directly over the game editions. A new pack is there after the next start. A pack is taken whole or refused whole, with its name, the file and the reason on stderr. It is refused when it holds a path that the game or another pack holds, when `pack.json` (`motech.pack/1`) or `data/<pack>/cue-table.json` is missing or wrong, or when its arenas do not fit: all packs together hold 32. An arena is named `<pack>:<arena>`, such as `fixture:yard`.
+
 ## Manifest (`mod.json`)
 
 An optional `mod.json` at the root of the mod folder supplies the display name and optional asset mappings:

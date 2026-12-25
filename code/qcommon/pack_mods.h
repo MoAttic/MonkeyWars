@@ -25,7 +25,7 @@ typedef bool (*ModSave)(const char *game);
 /**
  * Lists the mods below <user>/mods and selects the one that fs_game names.
  * A folder whose name is not a valid pack name, or whose mod.json is not a version 1.1 file, is reported on
- * stderr and left out of the list.
+ * stderr and left out of the list. An additive pack folder (assets/pack_additive.h) is no mod and is left out.
  * @param user The user directory.
  * @param fs_game The active mod folder name, empty or nullptr for none.
  * @param save Called on the main thread to store a choice, nullptr when choices cannot be saved.

@@ -18,9 +18,11 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "assets/pack_additive.h"
 #include "assets/pack_plugin.h"
 #include "assets/pack_png.h"
 #include "assets/pack_texture.h"
+#include "audio/s_cues.h"
 #include "audio/s_events.h"
 #include "audio/s_out_sdl.h"
 #include "audio/s_plugin.h"
@@ -42,6 +44,7 @@
 #include "input/in_keymap.h"
 #include "input/in_pad.h"
 #include "input/in_pak.h"
+#include "qcommon/com_matchspec.h"
 #include "qcommon/com_seat.h"
 #include "input/in_plugin.h"
 #include "input/in_script.h"
@@ -1521,6 +1524,77 @@ static void release_assets(void) {
     (void)R_ModelBindImages(nullptr);
 }
 
+/** Tells the cue check whether the pack holds a sound. */
+static bool pack_holds(void *user, const char *path) {
+    return motech_vfs_exists(user, path);
+}
+
+/**
+ * Names the owners of cues in a pack: its characters, then its arenas.
+ *
+ * @param pack The pack.
+ * @param out Receives the source, whose owners point into the pack.
+ * @return The owner array to free after the source, or null when memory is gone.
+ */
+static S_PackOwner *pack_cue_owners(const Pack_Additive *pack, S_PackSource *out) {
+    S_PackOwner *owners = calloc(pack->character_count + pack->arena_count + 1, sizeof *owners);
+    if (!owners)
+        return nullptr;
+    size_t n = 0;
+    for (size_t i = 0; i < pack->character_count; ++i)
+        owners[n++] = (S_PackOwner){S_OWNER_CHARACTER, pack->characters[i].id};
+    for (size_t i = 0; i < pack->arena_count; ++i)
+        owners[n++] = (S_PackOwner){S_OWNER_LEVEL, pack->arenas[i].id};
+    *out = (S_PackSource){pack->id, owners, n};
+    return owners;
+}
+
+/** Refuses an additive pack whose data/<pack>/cue-table.json does not answer for its owners. */
+static bool check_pack_cues(void *user, const MoTechVfs *packed, const Pack_Additive *pack, char *why, size_t capacity) {
+    (void)user;
+    char path[PACK_DIR_BYTES];
+    snprintf(path, sizeof path, "data/%s/cue-table.json", pack->id);
+    void *json = nullptr;
+    size_t size = 0;
+    if (motech_vfs_read(packed, path, &json, &size) != MOTECH_OK) {
+        snprintf(why, capacity, "%s: cannot be read", path);
+        return false;
+    }
+    S_PackSource source;
+    S_PackOwner *owners = pack_cue_owners(pack, &source);
+    const bool good = owners && S_PackCuesCheck(json, size, &source, pack_holds, (void *)(uintptr_t)packed, why,
+                                                capacity) == MOTECH_OK;
+    if (!owners)
+        snprintf(why, capacity, "%s: no memory to check it", path);
+    free(owners);
+    motech_vfs_free(json);
+    return good;
+}
+
+/**
+ * Gives the sound events the cue owners of every mounted additive pack.
+ *
+ * @return MOTECH_OK or MOTECH_ERR_NOMEM.
+ */
+static int register_pack_cues(void) {
+    const size_t count = Pack_AdditiveCount();
+    S_PackSource *sources = calloc(count + 1, sizeof *sources);
+    S_PackOwner **owners = calloc(count + 1, sizeof *owners);
+    int status = sources && owners ? MOTECH_OK : MOTECH_ERR_NOMEM;
+    for (size_t i = 0; status == MOTECH_OK && i < count; ++i) {
+        owners[i] = pack_cue_owners(Pack_AdditiveAt(i), &sources[i]);
+        if (!owners[i])
+            status = MOTECH_ERR_NOMEM;
+    }
+    if (status == MOTECH_OK)
+        S_EventsPacks(sources, count);
+    for (size_t i = 0; owners && i < count; ++i)
+        free(owners[i]);
+    free(owners);
+    free(sources);
+    return status;
+}
+
 /**
  * Registers the five plugins on the engine.
  *
@@ -1533,10 +1607,17 @@ static int register_plugins(const char *fs_game) {
     if (!vfs)
         return MOTECH_ERR_NOMEM;
     snprintf(active_fs_game, sizeof active_fs_game, "%s", fs_game ? fs_game : "");
+    Pack_AdditiveSetCheck(check_pack_cues, nullptr);
+    Com_MatchArenasSet(Pack_ArenaFind, Pack_ArenaName);
     status = Pack_MountGame(vfs, user_dir, inst_game.game_id, fs_game[0] ? fs_game : nullptr);
     if (status != MOTECH_OK) {
         fprintf(stderr, "plugins: cannot mount the packs under %s/games/%s: %s\n", user_dir, inst_game.game_id,
                 motech_status_name(status));
+        return status;
+    }
+    status = register_pack_cues();
+    if (status != MOTECH_OK) {
+        fprintf(stderr, "plugins: the cues of the additive packs were not taken: %s\n", motech_status_name(status));
         return status;
     }
     status = bind_assets();

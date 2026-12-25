@@ -1,0 +1,125 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/**
+ * @module The additive packs: <user>/mods/<pack>/<pack>.rompack or <pack>.modpak, a stored ZIP that adds arenas,
+ * characters and files beside the game. A bad pack is refused as a whole with its name, the file and the reason on
+ * stderr.
+ */
+#ifndef PACK_ADDITIVE_H
+#define PACK_ADDITIVE_H
+
+#include <stddef.h>
+#include <stdint.h>
+
+#include "motech/pack.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+enum { PACK_LEVEL_FIRST = 64, PACK_LEVEL_LIMIT = 96, PACK_ID_BYTES = 65, PACK_NAME_BYTES = 136, PACK_DIR_BYTES = 144 };
+
+/** One arena of a pack. */
+typedef struct Pack_Arena {
+    uint32_t level;                 /* PACK_LEVEL_FIRST to PACK_LEVEL_LIMIT - 1 */
+    char pack[PACK_ID_BYTES], id[PACK_ID_BYTES];
+    char name[PACK_NAME_BYTES];     /* "<pack>:<id>" */
+    char title[40];
+    char directory[PACK_DIR_BYTES]; /* "levels/<pack>/<id>" */
+} Pack_Arena;
+
+/** One character of a pack, with the pack paths of its model and icon. */
+typedef struct Pack_Character {
+    char pack[PACK_ID_BYTES], id[PACK_ID_BYTES], title[40], model[160], icon[160];
+} Pack_Character;
+
+/** One accepted pack. */
+typedef struct Pack_Additive {
+    char id[PACK_ID_BYTES], title[72];
+    const Pack_Arena *arenas;
+    size_t arena_count;
+    const Pack_Character *characters;
+    size_t character_count;
+} Pack_Additive;
+
+/* A second look at a pack before it is mounted. False with a reason in why refuses the whole pack. */
+typedef bool (*Pack_AdditiveCheckFn)(void *user, const MoTechVfs *vfs, const Pack_Additive *pack, char *why, size_t capacity);
+
+/**
+ * Sets the second look, nullptr for none.
+ * @param check Called once for each pack that passed the catalog. Its vfs holds that pack alone.
+ * @param user Handed to check.
+ */
+void Pack_AdditiveSetCheck(Pack_AdditiveCheckFn check, void *user); /* before Pack_MountGame */
+
+/**
+ * Counts the accepted packs. While a check runs these are the packs taken before the one it looks at.
+ * @return The count.
+ */
+size_t Pack_AdditiveCount(void);
+
+/**
+ * Gives an accepted pack, in order of id.
+ * @param index Below Pack_AdditiveCount.
+ * @return The pack, nullptr past the end.
+ */
+const Pack_Additive *Pack_AdditiveAt(size_t index);
+
+/**
+ * Finds the arena of a level number.
+ * @param level The level number.
+ * @return The arena, nullptr for a number that no pack arena has.
+ */
+const Pack_Arena *Pack_ArenaByLevel(uint32_t level); /* null for a cartridge level */
+
+/**
+ * Finds the level number of an arena name.
+ * @param name "<pack>:<id>".
+ * @return The level number, -1 for none.
+ */
+int Pack_ArenaFind(const char *name); /* the level of "<pack>:<id>", -1 for none */
+
+/**
+ * Names the arena of a level number.
+ * @param level The level number.
+ * @return "<pack>:<id>", nullptr for none.
+ */
+const char *Pack_ArenaName(int level); /* null for none */
+
+/* ---- the mount side, for pack_plugin.c ---- */
+
+typedef struct Pack_Pk3 Pack_Pk3;
+
+/**
+ * Tells whether a mod folder is an additive pack.
+ * @param directory The folder.
+ * @param id Its name.
+ * @return true when it holds <id>.rompack or <id>.modpak.
+ */
+bool Pack_AdditiveFolder(const char *directory, const char *id);
+
+/**
+ * Reads every additive pack below <user>/mods in order of id. A bad pack is reported on stderr and left out.
+ * @param user_dir The user directory.
+ * @param editions The game edition archives, whose paths no pack may hold.
+ * @param edition_count Their count.
+ * @return MOTECH_OK, MOTECH_ERR_EXISTS when the packs are already open, MOTECH_ERR_INVALID or MOTECH_ERR_NOMEM.
+ */
+int Pack_AdditiveOpen(const char *user_dir, const Pack_Pk3 *const *editions, size_t edition_count);
+
+/**
+ * Gives the archive of an accepted pack.
+ * @param index Below Pack_AdditiveCount.
+ * @return The archive, owned by the packs, nullptr past the end.
+ */
+Pack_Pk3 *Pack_AdditiveArchive(size_t index);
+
+/**
+ * Drops every pack. The check stays set.
+ */
+void Pack_AdditiveClose(void);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif

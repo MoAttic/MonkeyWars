@@ -6,7 +6,9 @@
  *   1. Loose files in <USER_DIR>/mods/<active_mod>/
  *   2. .pk3 archives in <USER_DIR>/mods/<active_mod>/ (alphabetical ascending; higher overrides lower)
  *   3. Loose files in <USER_DIR>/overrides/<game_id>/
- *   4. Additive edition .pk3 packs in <USER_DIR>/games/<game_id>/ in deterministic catalog order
+ *   4. Additive packs <USER_DIR>/mods/<pack>/<pack>.rompack or .modpak (assets/pack_additive.h), read at the first
+ *      mount and kept through every reload. No two layers of this tier or the next hold one path.
+ *   5. Additive edition .pk3 packs in <USER_DIR>/games/<game_id>/ in deterministic catalog order
  *      (us-rev1 > us > eu > eu-x > de, plus any extra .pk3 deterministically sorted).
  */
 #ifndef PACK_PLUGIN_H
@@ -37,7 +39,7 @@ int Pack_Mount(MoTechVfs *vfs, const char *user_dir, const char *fs_game);
  * Mounts any MoTech game's layered VFS stack under <user_dir>/games/<game_id>/.
  * @param vfs Virtual file system receiving the layered mount.
  * @param user_dir Writable user root directory.
- * @param game_id Game pack directory name (e.g. "ragewars", "turok1").
+ * @param game_id Game pack directory name (e.g. "ragewars").
  * @param fs_game Optional active mod name, or nullptr/empty for vanilla.
  * @return MOTECH_OK on success or a negative MoTechStatus error code.
  */

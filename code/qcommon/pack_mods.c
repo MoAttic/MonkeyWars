@@ -124,6 +124,26 @@ typedef struct {
 } Listing;
 
 /**
+ * Tells whether a folder of <user>/mods is an additive pack, which is no mod to choose.
+ * @param user The user directory.
+ * @param entry The folder name.
+ * @return true when it holds <entry>.rompack or <entry>.modpak.
+ */
+static bool additive(const char *user, const char *entry)
+{
+    static const char *const kinds[] = {"rompack", "modpak"};
+    const MoTechFs *fs = motech_fs_host();
+    for (size_t i = 0; i < 2; ++i) {
+        char path[PATH_BYTES];
+        if (snprintf(path, sizeof path, "%s/" MOTECH_PACK_MODS_DIR "/%s/%s.%s", user, entry, entry, kinds[i]) <
+                (int)sizeof path &&
+            fs->kind(fs->self, path) == MOTECH_FS_FILE)
+            return true;
+    }
+    return false;
+}
+
+/**
  * Receives one entry name of <user>/mods.
  * @param user The Listing.
  * @param entry The entry name.
@@ -135,7 +155,7 @@ static int collect(void *user, const char *entry)
     const MoTechFs *fs = motech_fs_host();
     char path[PATH_BYTES];
     if (snprintf(path, sizeof path, "%s/" MOTECH_PACK_MODS_DIR "/%s", listing->user, entry) >= (int)sizeof path ||
-        fs->kind(fs->self, path) != MOTECH_FS_DIR)
+        fs->kind(fs->self, path) != MOTECH_FS_DIR || additive(listing->user, entry))
         return 0;
     if (!motech_pack_name_valid(entry)) {
         (void)fprintf(stderr, "mods: %s is not a valid mod name (a-z 0-9 _ -) and is left out\n", entry);

@@ -74,6 +74,7 @@ refuse .github/workflows/release.yml 'LLVM_VERSION|install-llvm\.sh +[0-9]' 'an 
 need .github/workflows/release.yml '^    branches: \[main\]$' 'the main push trigger'
 need .github/workflows/release.yml 'release_tag="nightly"' 'the nightly tag of a main push'
 need .github/workflows/release.yml 'git rev-list --count HEAD' 'the commit count of the nightly version'
+need .github/workflows/release.yml '^  GIT_CONFIG_KEY_0: safe\.directory$' 'the safe.directory setting of the job containers'
 need .github/workflows/release.yml 'kind=\(--prerelease --latest=false\)' 'the prerelease publish flags'
 need .github/workflows/release.yml 'gh release delete nightly --yes --cleanup-tag' 'the replacement of the last nightly'
 for pair in nightly:true nightly-20260101:true v1.2.3:false v1.2.3-beta.1:false; do

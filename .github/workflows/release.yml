@@ -21,6 +21,10 @@ concurrency:
 env:
   # Keep a single v1.0.0 release while rebasing in pre-release mode; set to "false" in release mode.
   SINGLE_RELEASE_MODE: "false"
+  # The checkout in a job container has another owner than the job user, and git refuses it without this.
+  GIT_CONFIG_COUNT: "1"
+  GIT_CONFIG_KEY_0: safe.directory
+  GIT_CONFIG_VALUE_0: "*"
 
 jobs:
   prepare:

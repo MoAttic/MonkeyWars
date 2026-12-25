@@ -51,9 +51,15 @@ static void remember(void)
     memcpy(s_before, g_localPlayerProfiles, sizeof s_before);
 }
 
+/** Whether two records hold the same bytes, padding included: a refused call must write none of them. */
+static bool same_bytes(const void *first, const void *second, size_t size)
+{
+    return memcmp(first, second, size) == 0;
+}
+
 static void check_untouched(const char *what)
 {
-    Test_Check(memcmp(s_before, g_localPlayerProfiles, sizeof s_before) == 0, what);
+    Test_Check(same_bytes(s_before, g_localPlayerProfiles, sizeof s_before), what);
 }
 
 static void check_tiers(void)

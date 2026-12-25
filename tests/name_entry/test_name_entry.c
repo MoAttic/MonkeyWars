@@ -61,6 +61,12 @@ static void reset(int player)
     menu.entries = (MenuBuildEntry *)&model;
 }
 
+/** Whether two records hold the same bytes, padding included: a refused call must write none of them. */
+static bool same_bytes(const void *first, const void *second, size_t size)
+{
+    return memcmp(first, second, size) == 0;
+}
+
 static void append(int player, char letter)
 {
     static u8 text;
@@ -89,7 +95,7 @@ static void check_append(void)
     memcpy(before, g_multiplayerNameEntryStates, sizeof before);
     append(2, 'Z');
     append(PLAYERS - 1, 'Z');
-    Test_Check(memcmp(before, g_multiplayerNameEntryStates, sizeof before) == 0,
+    Test_Check(same_bytes(before, g_multiplayerNameEntryStates, sizeof before),
                "a bad cursor or a player with no spinner writes nothing");
     (void)Setup_AppendNameCharacter(nullptr, nullptr);
 }
@@ -127,7 +133,7 @@ static void check_spinner(void)
     memcpy(before, g_multiplayerNameEntryStates, sizeof before);
     Setup_SetupNameSpinner(&menu);
     (void)Setup_UpdateNameCursor(nullptr, &menu);
-    Test_Check(memcmp(before, g_multiplayerNameEntryStates, sizeof before) == 0, "a fifth player has no spinner");
+    Test_Check(same_bytes(before, g_multiplayerNameEntryStates, sizeof before), "a fifth player has no spinner");
     Setup_SetupNameSpinner(nullptr);
     (void)Setup_UpdateNameCursor(nullptr, nullptr);
 }

@@ -71,6 +71,12 @@ static SharedPlayer *reset(void)
     return &players[0];
 }
 
+/** Whether two records hold the same bytes, padding included: a refused call must write none of them. */
+static bool same_bytes(const void *first, const void *second, size_t size)
+{
+    return memcmp(first, second, size) == 0;
+}
+
 static s32 special(SharedPlayer *player, s16 id)
 {
     const PickupSpecialRow row = {{nullptr, id, 0, 0}, Pickup_ApplySpecialPickup};
@@ -91,7 +97,7 @@ static void check_random_powers(void)
         s_draw = i + 13;
         player->fxFlags = 0x4000;
         Test_Check(special(player, 3032) == 1, "a random power is taken");
-        Test_Check(player->fxFlags == ((1 << i) | 0x4000), "one power is set and the kept effects stay");
+        Test_Check((uint32_t)player->fxFlags == ((UINT32_C(1) << (unsigned)i) | 0x4000U), "one power is set and the kept effects stay");
         Test_Check(player->fxTime == powers[i].duration, "a power has its duration");
         Test_Check(s_cue == powers[i].cue, "a power has its cue");
         Test_Check(player->fxColor[0] == powers[i].red && player->fxColor[1] == powers[i].green &&
@@ -125,7 +131,7 @@ static void check_bonus_items(void)
             Test_Check(special(player, bonuses[i].id) == 1, "a bonus is taken");
             Test_Check(player->ammo[bonuses[i].ammo_class] == bonuses[i].amount, "a bonus adds its ammunition");
             Test_Check(s_tracks == bonuses[i].track, "a bonus has its track");
-            Test_Check((memcmp(before, g_localPlayerProfiles, sizeof before) == 0) == (seat >= PROFILES),
+            Test_Check(same_bytes(before, g_localPlayerProfiles, sizeof before) == (seat >= PROFILES),
                        "only a seat with a profile counts the bonus");
         }
     }
@@ -180,7 +186,7 @@ static void check_powerups(void)
     Test_Check(Pickup_HandlePowerWeaponPickup(player, &outside) == 0, "a slot past the weapons is refused");
     outside.slot = -1;
     Test_Check(Pickup_HandlePowerWeaponPickup(player, &outside) == 0, "a negative slot is refused");
-    Test_Check(memcmp(&before, player, sizeof before) == 0, "a refused powerup changes nothing");
+    Test_Check(same_bytes(&before, player, sizeof before), "a refused powerup changes nothing");
 
     Test_Check(Pickup_ApplySpecialPickup(nullptr, nullptr) == 0 && Pickup_ApplyHealth(nullptr, nullptr) == 0 &&
                    Pickup_ApplyAmmo(nullptr, nullptr) == 0 && Pickup_ApplyAmmoBundle(nullptr, nullptr) == 0 &&

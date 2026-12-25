@@ -8,6 +8,11 @@
 
 
 void AnimPool_ReleasePooledEffect(struct CAnimPool *animationPool, SceneActor *effectNode) {
+    /* A second release would splice the free list through the used list's ends and counts. */
+    if (animationPool == 0 || effectNode == 0 ||
+        List_ContainsIntrusiveNode(&animationPool->FreeList, effectNode)) {
+        return;
+    }
     effectNode->actor.behavior.health = 0;
     if (effectNode->ref != 0) {
         *effectNode->ref -= 1;

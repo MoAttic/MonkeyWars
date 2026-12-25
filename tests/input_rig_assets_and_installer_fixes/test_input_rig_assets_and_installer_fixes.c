@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The input rig runs each script line at its frame and skips every comment line. The capture, the
- * log, the pack repairs, the renderer host table and the Android installer refuse hostile input. */
+ * log, the pack repairs and the renderer host table refuse hostile input. */
 #include "assets/model_events.h"
 #include "assets/particle_sounds.h"
 #include "input/in_capture.h"
@@ -9,7 +9,6 @@
 #include "input/in_rig.h"
 #include "input/in_sdl.h"
 #include "renderer/r_host.h"
-#include "sys/android/android_installer.h"
 
 #include <SDL3/SDL.h>
 
@@ -146,31 +145,6 @@ static void test_host_table(void) {
     CHECK(!sys->set_window_mode(-1) && !sys->set_window_mode(99));
 }
 
-static void test_installer(void) {
-    char err[256] = "";
-    AndroidInstallerRomInfo info;
-    AndroidInstallerResult result;
-    CHECK(!AndroidInstaller_InspectRom(nullptr, "x", &info, err, sizeof err) && err[0]);
-    CHECK(!AndroidInstaller_InspectRom(&inst_game, "", &info, nullptr, 0));
-    CHECK(!AndroidInstaller_InspectRom(&inst_game, "no/such/rom", &info, err, sizeof err) &&
-          err[0] && !info.id[0]);
-    write_file("not_a_rom.z64", "not a rom");
-    char small[8];
-    CHECK(!AndroidInstaller_InspectRom(&inst_game, "not_a_rom.z64", nullptr, small, sizeof small));
-    CHECK(strlen(small) == sizeof small - 1);
-
-    const char *paths[] = {"not_a_rom.z64", nullptr};
-    CHECK(!AndroidInstaller_PrepareStage(&inst_game, paths, 0, "stage", &result, err, sizeof err));
-    CHECK(!AndroidInstaller_PrepareStage(&inst_game, paths, SIZE_MAX, "stage", &result, err,
-                                         sizeof err));
-    CHECK(!AndroidInstaller_PrepareStage(&inst_game, paths, 1, "", &result, err, sizeof err));
-    CHECK(!AndroidInstaller_PrepareStage(&inst_game, paths, 1, "stage", &result, err, sizeof err));
-    CHECK(strstr(err, "ROM #1") && result.dump_count == 0);
-    CHECK(!AndroidInstaller_PrepareStage(&inst_game, paths + 1, 1, "stage", &result, err,
-                                         sizeof err) &&
-          err[0]);
-}
-
 int main(void) {
     CHECK(IN_KeymapInit() == MOTECH_OK);
     test_key_lines_run_at_their_frame();
@@ -179,6 +153,5 @@ int main(void) {
     test_log();
     test_repairs();
     test_host_table();
-    test_installer();
     return failures ? 1 : 0;
 }

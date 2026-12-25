@@ -27,7 +27,14 @@ check() {
     test -n "$deb"
 }
 commit
-refuse 'no release tag'
+# With no release tag in the history the count is every commit, and a tag on another line of history is not one of them.
+check "$beta" "" "$beta+1.g$(git rev-parse --short=7 HEAD)"
+git checkout -q --orphan other
+commit
+git tag v9.0.0
+git checkout -q main
+commit
+check "$beta" "" "$beta+2.g$(git rev-parse --short=7 HEAD)"
 git tag "v$beta"
 i=0
 previous=

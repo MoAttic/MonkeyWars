@@ -60,13 +60,6 @@ else
 fi
 
 echo "ci: build, unit and install tests"
-ver_arg=""
-if ! git describe --tags --long --abbrev=7 --match "v[0-9]*" HEAD >/dev/null 2>&1; then
-    base=$(sed -n 's/^project([A-Za-z0-9_]* VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)
-    cnt=$(git rev-list --count HEAD)
-    sha=$(git rev-parse --short=7 HEAD)
-    ver_arg="-DRAGE_PACKAGE_VERSION=${base}+${cnt}.g${sha}"
-fi
 # The preset builds the game with the pinned Clang 23 and links it with lld. --full adds Release ThinLTO to the shipped
 # programs only (test programs link native code), other runs stay without it so relinks are fast. clang, ld.lld and llvm-ar
 # must be on PATH.
@@ -87,7 +80,7 @@ case ${RAGE_DEPS_OFFLINE:-} in
     *) set -- -DRAGE_DEPS_OFFLINE=ON -DFETCHCONTENT_FULLY_DISCONNECTED=ON "$@" ;;
 esac
 cmake --preset linux-x86_64-release -B "$build" -DRAGE_THIN_LTO=$lto -DRAGE_REQUIRE_LLD=ON -DRAGE_INSTALL_TEST=ON -DRAGE_DEBUG_SWITCHES=OFF \
-    -DCMAKE_EXPORT_COMPILE_COMMANDS=ON ${ver_arg} "$@"
+    -DCMAKE_EXPORT_COMPILE_COMMANDS=ON "$@"
 sh tools/ci/layer-audit.sh compiler "$build"
 cmake --build "$build" --parallel "$JOBS"
 # The fast layers hold a HARD 100 ms bar per test (tools/ci/unit-duration-gate.sh reads the ctest JUnit XML), and every
@@ -101,7 +94,7 @@ if [ "$full" = 1 ]; then tidy_base=FULL; else tidy_base=$abi_base; fi
 sh tools/ci/tidy-gate.sh "$build" "$tidy_base" "$JOBS"
 # The unit layer again under Clang with every warning an error, AddressSanitizer and UndefinedBehaviorSanitizer, in its own tree.
 echo "ci: Clang strict warnings and sanitizers"
-sh tools/ci/sanitize-gate.sh "${CI_SANITIZE_BUILD_DIR:-build/ci-x86_64-san}" "$JOBS" ${ver_arg} "$@"
+sh tools/ci/sanitize-gate.sh "${CI_SANITIZE_BUILD_DIR:-build/ci-x86_64-san}" "$JOBS" "$@"
 # The layers of cmake/test_layers.cmake: whole repository scanners and script self tests (audit), then real runtime
 # work (slice). Both ran in the fast gate before it got its 100 ms bar, so both still run on every pass. One ctest run
 # holds both, so the long slice tests overlap the scanners.

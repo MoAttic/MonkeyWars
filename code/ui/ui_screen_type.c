@@ -91,10 +91,10 @@ unsigned UI_ScreenTypeMuted(const UI_ScreenType *type)
 {
     unsigned muted = 0;
     if (type->enter_cue == UI_CUE_SILENT)
-        muted |= MWUI_EVENT_OPEN_SOUND;
+        muted |= (unsigned)MWUI_EVENT_OPEN_SOUND;
     if (type->exit_cue == UI_CUE_SILENT)
-        muted |= MWUI_EVENT_CLOSE_SOUND;
+        muted |= (unsigned)MWUI_EVENT_CLOSE_SOUND;
     if (type->move_cue == UI_CUE_SILENT)
-        muted |= MWUI_EVENT_MOVE_SOUND;
+        muted |= (unsigned)MWUI_EVENT_MOVE_SOUND;
     return muted;
 }

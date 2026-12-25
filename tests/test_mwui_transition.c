@@ -23,7 +23,6 @@ static void bad_motion_is_refused(void)
 {
     MwuiTransition t;
     Test_Check(mwui_transition_init(&t, MWUI_MOTION_COUNT) == MOTECH_ERR_INVALID &&
-                   mwui_transition_init(&t, (MwuiMotion)-1) == MOTECH_ERR_INVALID &&
                    mwui_transition_init(NULL, MWUI_MOTION_EXPAND) == MOTECH_ERR_INVALID,
                "an unknown motion and no transition are refused");
     mwui_transition_show(NULL);

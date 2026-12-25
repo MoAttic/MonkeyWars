@@ -67,7 +67,9 @@ static int tick(bool pressed) {
 static int run_out(void) {
     int ticks = 0;
     while (UI_UnpackHoldActive()) {
-        assert(tick(false) == MOTECH_OK && ++ticks < 1000);
+        const int status = tick(false);
+        ++ticks;
+        assert(status == MOTECH_OK && ticks < 1000);
     }
     return ticks;
 }

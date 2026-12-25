@@ -32,7 +32,7 @@ typedef struct Layer {
     bool queued;           /* next is waiting behind the closing or the hold */
     bool holding;          /* the closing ended and the hold runs */
     int hold_left;         /* built frames of hold still to wait */
-    int pending;           /* MWUI_EVENT_* bits raised since the last tick, reported by the next one */
+    unsigned pending;      /* MWUI_EVENT_* bits raised since the last tick, reported by the next one */
 } Layer;
 
 /** What one emit draws a layer from, copied out of the locked state. */
@@ -255,9 +255,9 @@ static bool leaving_locked(const Layer *l)
  * @param events MWUI_EVENT_* bits
  * @return the bits left
  */
-static int audible(const Layer *l, int events)
+static unsigned audible(const Layer *l, int events)
 {
-    return events & ~(int)l->scene.mute;
+    return (unsigned)events & ~l->scene.mute;
 }
 
 /**
@@ -315,7 +315,7 @@ bool UI_SceneSet(int layer, const UI_Scene *scene)
         return false;
     pthread_mutex_lock(&g_lock);
     Layer *l = &g_layer[layer];
-    const int pending = l->pending;
+    const unsigned pending = l->pending;
     install_locked(l, scene);
     l->pending = pending | audible(l, mwui_transition_open(&l->tr));
     l->before = l->tr;
@@ -416,7 +416,7 @@ void UI_ScenePhaseSet(double phase)
 void UI_SceneTick(int *events)
 {
     pthread_mutex_lock(&g_lock);
-    int raised = 0;
+    unsigned raised = 0;
     for (int i = 0; i < UI_LAYER_COUNT; ++i) {
         raised |= g_layer[i].pending;
         g_layer[i].pending = 0;
@@ -442,19 +442,19 @@ void UI_SceneTick(int *events)
             rest_static_locked(i);
             raised |= audible(l, mwui_transition_open(&l->tr));
             l->before = l->tr;
-            raised |= mwui_transition_step(&l->tr);
+            raised |= (unsigned)mwui_transition_step(&l->tr);
             continue;
         }
-        const int stepped = mwui_transition_step(&l->tr);
+        const unsigned stepped = (unsigned)mwui_transition_step(&l->tr);
         raised |= stepped;
         /* A pane crackles only while it stands open, and bursts the tick it arrives, as the cartridge's screens do. */
         if (l->tr.page.phase != MOTECH_UI_OPEN || !has_glass(l->scene.root))
             g_static[i].alpha = MWUI_FLICKER_REST;
-        else if ((stepped & MWUI_EVENT_OPENED) != 0)
+        else if ((stepped & (unsigned)MWUI_EVENT_OPENED) != 0)
             mwui_flicker_burst(&g_static[i], MWUI_FLICKER_BURST_OPENED);
         else if (mwui_flicker_step(&g_static[i]))
-            raised |= MWUI_EVENT_STATIC_SOUND;
-        if ((stepped & MWUI_EVENT_CLOSED) == 0)
+            raised |= (unsigned)MWUI_EVENT_STATIC_SOUND;
+        if ((stepped & (unsigned)MWUI_EVENT_CLOSED) == 0)
             continue;
         if (l->queued) {
             l->holding = true;
@@ -465,7 +465,7 @@ void UI_SceneTick(int *events)
     }
     pthread_mutex_unlock(&g_lock);
     if (events)
-        *events = raised;
+        *events = (int)raised;
 }
 
 /**
@@ -610,7 +610,7 @@ bool UI_SceneSeatInput(MwuiInput input, int seat, int focus, MwuiAction *out)
         MwuiNav nav = {.focus = focus};
         *out = mwui_nav_input(&nav, boxes, keep_seat(boxes, n, seat), input, 0.0f, 0.0f);
         out->seat = seat;
-        g_layer[top].pending = (int)((unsigned)g_layer[top].pending | (unsigned)mwui_nav_take_events(&nav));
+        g_layer[top].pending |= (unsigned)mwui_nav_take_events(&nav);
     }
     pthread_mutex_unlock(&g_lock);
     return ok;

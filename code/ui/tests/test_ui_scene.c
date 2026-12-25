@@ -603,7 +603,7 @@ static void check_static(const MwuiTheme *theme, const UI_Assets *assets, const 
     int events = 0;
     for (int tick = 1; tick < MWUI_OPEN_TICKS; ++tick) {
         UI_SceneTick(&events);
-        Test_Check((events & MWUI_EVENT_STATIC_SOUND) == 0, "an opening pane does not crackle");
+        Test_Check(((unsigned)events & (unsigned)MWUI_EVENT_STATIC_SOUND) == 0u, "an opening pane does not crackle");
     }
     UI_SceneTick(&events);
     reset(-1);
@@ -619,7 +619,7 @@ static void check_static(const MwuiTheme *theme, const UI_Assets *assets, const 
         int word = -1;
         for (int i = 0; i < rec.count && i < MAX_DRAWS && word < 0; ++i)
             word = rec.log[i].pixels == ink ? rec.log[i].color[3] : -1;
-        const bool sounds = (events & MWUI_EVENT_STATIC_SOUND) != 0;
+        const bool sounds = ((unsigned)events & (unsigned)MWUI_EVENT_STATIC_SOUND) != 0u;
         crackles += sounds;
         wrong += (alpha < rest) != sounds || (word < 255) != sounds;
     }
@@ -631,7 +631,7 @@ static void check_static(const MwuiTheme *theme, const UI_Assets *assets, const 
     crackles = 0;
     for (int tick = 0; tick < TICKS; ++tick) {
         UI_SceneTick(&events);
-        crackles += (events & MWUI_EVENT_STATIC_SOUND) != 0;
+        crackles += ((unsigned)events & (unsigned)MWUI_EVENT_STATIC_SOUND) != 0u;
     }
     Test_Check(crackles == 0, "a page with no pane never crackles");
     UI_SceneClearAll();
@@ -1746,7 +1746,9 @@ static void check_consoles(const MwuiTheme *theme, const UI_Assets *assets, cons
 
     Test_Check(UI_SceneQueue(UI_LAYER_MENU, &same) && UI_SceneSettled(UI_LAYER_MENU), "the same consoles change in place");
     UI_SceneTick(&events);
-    Test_Check((events & MWUI_EVENT_OPEN_SOUND) && (events & MWUI_EVENT_CLOSE_SOUND), "a change in place keeps its cues");
+    Test_Check(((unsigned)events & (unsigned)MWUI_EVENT_OPEN_SOUND) != 0u &&
+                   ((unsigned)events & (unsigned)MWUI_EVENT_CLOSE_SOUND) != 0u,
+               "a change in place keeps its cues");
 
     Test_Check(UI_SceneQueue(UI_LAYER_MENU, &other) && !UI_SceneSettled(UI_LAYER_MENU), "other consoles part the doors");
     UI_SceneTick(&events);
@@ -1771,7 +1773,8 @@ static void check_consoles(const MwuiTheme *theme, const UI_Assets *assets, cons
     reset(-1);
     Test_Check(UI_SceneEmit(assets, api, tw, th) == MOTECH_OK && rec.count == 0, "nothing of it is left on the screen");
     UI_SceneTick(&events);
-    Test_Check(!UI_SceneHeld(UI_LAYER_MENU) && (events & MWUI_EVENT_CLOSED), "and the next tick clears the layer");
+    Test_Check(!UI_SceneHeld(UI_LAYER_MENU) && ((unsigned)events & (unsigned)MWUI_EVENT_CLOSED) != 0u,
+               "and the next tick clears the layer");
 }
 
 /**

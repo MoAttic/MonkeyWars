@@ -474,14 +474,14 @@ int main(int argc, char **argv) {
     memcpy(skin_draw.projection, lit_draw.projection, sizeof skin_draw.projection);
     const R_Draw *skin_only[1] = {&skin_draw};
     R_BuildSetLights(&build, &flashed);
-    snprintf(path, sizeof(path), "%s-flash.ppm", argv[1]);
+    (void)snprintf(path, sizeof(path), "%s-flash.ppm", argv[1]);
     pixels = render(&build, skin_only, 1, R_TEXFILTER_HARDWARE, path, &w, &h);
     if (pixels) {
         expect_pixel(pixels, w, 64, 128, 255, 255, 255, 1, "a plain lit surface clips under a close flash");
         free(pixels);
     }
     skin_draw.body = true;
-    snprintf(path, sizeof(path), "%s-body.ppm", argv[1]);
+    (void)snprintf(path, sizeof(path), "%s-body.ppm", argv[1]);
     pixels = render(&build, skin_only, 1, R_TEXFILTER_HARDWARE, path, &w, &h);
     if (pixels) {
         expect_pixel(pixels, w, 64, 128, 124, 141, 71, 3, "a body keeps its colour under a close flash");

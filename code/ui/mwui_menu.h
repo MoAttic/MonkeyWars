@@ -83,16 +83,19 @@ typedef struct {
 
 typedef struct MwuiNode MwuiNode;
 struct MwuiNode {
-    MwuiKind kind;
-    int id;               /* the id the screen's code receives; 0 for a node it never asks about */
     const char *text_key; /* the string table key of the text, or NULL */
     const char *value_key; /* a choice or slider row: the key of the value it shows on the right, or NULL */
+    const MwuiNode *children;
+    const MwuiStep *step; /* a row whose neighbours the page names: the focus moves to them alone. NULL finds the nearest row */
+    const MwuiWiden *square; /* a page: keeps its cells square and widens as this says, and so do the pages in it. NULL
+                                stretches the grid over the page */
+    MwuiKind kind;
+    int id;               /* the id the screen's code receives; 0 for a node it never asks about */
     MwuiSkin skin;        /* MWUI_SKIN_NONE takes the kind's default skin. A panel has none: with no skin of its own it is a
                              pane of borderless scanline glass, and every box in it is drawn in the colours of the glass, with
                              no row skin and no focus bar */
     float min_w, min_h;   /* design units; 0 takes the theme's row height or the content's size */
     float weight;         /* share of the free space along the parent's axis; 0 keeps the node at its size */
-    const MwuiNode *children;
     int child_count;
     int disabled;         /* a row the screen greys: it keeps its place, its words take the disabled color and focus skips it */
     int columns;          /* a grid: the cells in a row, above zero. Any other kind keeps 0 */
@@ -109,8 +112,7 @@ struct MwuiNode {
     float pad_x;          /* a pane of glass or a container that wears a skin: its pad across in design units, 0 takes the
                              skin's or the theme's */
     float pad_y;          /* the same, above and below */
-    MwuiCells cells;      /* a child of a page: its box. A page inside a page groups children on the same grid and has none */
-    int bare;             /* 1 draws a row or label with no skin and no focus bar: the focus shows in the light of its words */
+    int bare;            /* 1 draws a row or label with no skin and no focus bar: the focus shows in the light of its words */
     MwuiAlign align;      /* a label or button: where its words stand */
     int thin;             /* 1 draws the words in the thin font of the archive, its Font 1 */
     int bank;             /* the colour bank of the font the words are drawn from, 0 for its first */
@@ -119,17 +121,15 @@ struct MwuiNode {
     int fade_down;        /* a fill: 1 fades it from its alpha at the top to clear at the bottom, a step for each row of cells,
                              and -1 from clear at the top to its alpha at the bottom */
     int gold;             /* a fill: 1 draws it in the gold of the archive's lines and boxes, 0 in the fade color */
-    MwuiCells part;       /* a stretched image: the part of the picture to draw in its own pixels, no width for the whole */
-    const MwuiStep *step; /* a row whose neighbours the page names: the focus moves to them alone. NULL finds the nearest row */
     int strap;            /* a button: 1 makes it the button on the strap of a console, which the options input presses */
-    const MwuiWiden *square; /* a page: keeps its cells square and widens as this says, and so do the pages in it. NULL
-                                stretches the grid over the page */
     MwuiHold hold;        /* a child of a square page: where its sides stay when the page is wide. A page in it: the hold its
                              children take */
     int spare;            /* a child of a square page: 1 gives it no area while it does not fit between the two edges */
     int rock;             /* a fill: 1 draws the healed rock of the wallpaper in its box, at the place it has in the window */
     int chrome;           /* the root page of a screen: the set of steel consoles it wears, 0 for none. Its boxes held to a
                              side slide as doors when the set changes, and two screens of one set change in place */
+    MwuiCells cells;      /* a child of a page: its box. A page inside a page groups children on the same grid and has none */
+    MwuiCells part;       /* a stretched image: the part of the picture to draw in its own pixels, no width for the whole */
 };
 
 /* A text key that begins with '=' is literal text: the words after the '=' are drawn as they are and the scene's text

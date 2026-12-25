@@ -69,12 +69,15 @@ MwuiRect mwui_page_box(MwuiRect page, MwuiCells cells) {
                       box.y0 + (cells.y + cells.h) * cell_h};
 }
 
+/** The width of the camera's picture in cells. */
+enum { PICTURE_COLUMNS = MWUI_PAGE_ROWS * 4 / 3 };
+
 /** A console page keeps its cells square. The camera's picture, 296 cells wide, lands on the page box of the case under
  * test. */
 MwuiRect mwui_square_box(MwuiRect page, const MwuiWiden *widen, MwuiCells cells, MwuiHold hold) {
     (void)widen;
     (void)hold;
-    return cells.w == (float)(MWUI_PAGE_ROWS * 4 / 3) ? page_of_window() : mwui_page_box(page, cells);
+    return cells.w == (float)PICTURE_COLUMNS ? page_of_window() : mwui_page_box(page, cells);
 }
 
 /** The box of the picture of the loadout items: a 4:3 one beside the middle, so it is never the page box. */

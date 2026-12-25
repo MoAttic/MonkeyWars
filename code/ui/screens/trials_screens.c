@@ -43,7 +43,13 @@ static const MwuiNode k_tree_words[] = {
 static const MwuiNode k_tree_strap[] = {STRAP("trials.strap", TRIALS_ID_OPTIONS), PAGE_STRAP_BUTTON};
 
 /** The pages of the tree screen: the console, the bays, the tree and the words. */
-enum { TREE_BAYS = 1, TREE_FIRST = 2, TREE_WORDS = TREE_FIRST + TRIAL_TREE_PAGES, TREE_STRAP, TREE_PAGES };
+enum {
+    TREE_BAYS = 1,
+    TREE_FIRST = 2,
+    TREE_WORDS = TREE_FIRST + TRIAL_TREE_PAGES,
+    TREE_STRAP = TREE_WORDS + 1,
+    TREE_PAGES = TREE_STRAP + 1
+};
 
 /**
  * Gives the mission tree and puts the cursor on the stage the game suggests, or keeps it where it is.

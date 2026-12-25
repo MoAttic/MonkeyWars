@@ -2,8 +2,6 @@
 /* The static of a standing pane: the wait, the pulses, their spacing and their depth, as the cartridge steps them. */
 #include "mwui_flicker.h"
 
-#include <string.h>
-
 #include "test_check.h"
 
 enum { TICKS = 200000 };
@@ -57,6 +55,16 @@ static void burst_on_arrival(void) {
     }
 }
 
+/* Two panes stand in the same state, member for member. */
+static bool same_state(const MwuiFlicker *a, const MwuiFlicker *b) {
+    bool same = a->seed == b->seed && a->running == b->running && a->wait == b->wait && a->at == b->at &&
+                a->count == b->count && a->alpha == b->alpha;
+    for (int i = 0; i < MWUI_FLICKER_PULSES; i++) {
+        same = same && a->hold[i] == b->hold[i] && a->value[i] == b->value[i];
+    }
+    return same;
+}
+
 /* One seed gives one run, and a seed of zero is no dead stream. */
 static void seeded_runs(void) {
     MwuiFlicker a, b;
@@ -66,7 +74,7 @@ static void seeded_runs(void) {
     for (int tick = 0; tick < 2000; tick++) {
         apart += mwui_flicker_step(&a) != mwui_flicker_step(&b) || a.alpha != b.alpha;
     }
-    Test_Check(apart == 0 && memcmp(&a, &b, sizeof a) == 0, "one seed gives one run");
+    Test_Check(apart == 0 && same_state(&a, &b), "one seed gives one run");
     mwui_flicker_reset(&a, 0u);
     int sounded = 0;
     for (int tick = 0; tick < 2000; tick++) {

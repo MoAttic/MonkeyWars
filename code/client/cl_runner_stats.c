@@ -1,6 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "cl_runner_stats.h"
 #include <ctype.h>
+#include <float.h>
+#include <math.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -18,7 +20,8 @@ void runner_frames_add(RunnerFrames *frames, uint64_t interval_ns)
         ++frames->dropped;
         return;
     }
-    const uint64_t us = (interval_ns + 500) / 1000;
+    /* Rounded without adding first, which would wrap at the top of the range. */
+    const uint64_t us = interval_ns / 1000 + (interval_ns % 1000 >= 500);
     frames->us[frames->count++] = us > UINT32_MAX ? UINT32_MAX : us ? (uint32_t)us : 1;
 }
 
@@ -36,7 +39,9 @@ void runner_series_add(RunnerSeries *series, double ms)
         ++series->dropped;
         return;
     }
-    series->ms[series->count++] = ms > 0.0 ? (float)ms : 0.0f;
+    /* A value that is no time counts as 0, so the report stays JSON and the pictures stay aligned. */
+    const double kept = isfinite(ms) && ms > 0.0 ? ms : 0.0;
+    series->ms[series->count++] = kept > (double)FLT_MAX ? FLT_MAX : (float)kept;
 }
 
 static int by_float(const void *a, const void *b)
@@ -63,12 +68,14 @@ int runner_series_compute(RunnerSeries *series, RunnerSeriesStats *stats)
 
 void runner_json_series(FILE *f, RunnerSeries *series)
 {
-    fputs("{\"values\": [", f);
-    for (size_t i = 0; i < series->count; ++i) fprintf(f, "%s%.3f", i ? ", " : "", (double)series->ms[i]);
+    /* Write errors stay on the stream: the caller checks it once, at the end of the report. */
+    (void)fputs("{\"values\": [", f);
+    for (size_t i = 0; i < series->count; ++i)
+        (void)fprintf(f, "%s%.3f", i ? ", " : "", (double)series->ms[i]);
     RunnerSeriesStats stats;
     (void)runner_series_compute(series, &stats);
-    fprintf(f, "], \"frames\": %zu, \"max_ms\": %.3f, \"p99_ms\": %.3f, \"mean_ms\": %.3f}", stats.frames, stats.max_ms,
-            stats.p99_ms, stats.mean_ms);
+    (void)fprintf(f, "], \"frames\": %zu, \"max_ms\": %.3f, \"p99_ms\": %.3f, \"mean_ms\": %.3f}",
+                  stats.frames, stats.max_ms, stats.p99_ms, stats.mean_ms);
 }
 
 static int by_value(const void *a, const void *b)
@@ -110,25 +117,55 @@ int runner_stats_compute(RunnerFrames *frames, RunnerStats *stats)
     return 1;
 }
 
+static const char *skip_blanks(const char *at)
+{
+    while (isspace((unsigned char)*at)) ++at;
+    return at;
+}
+
+/* A finite decimal at *at that ends at a blank or the end of the row, which moves *at past it. */
+static int floor_number(const char **at, double *value)
+{
+    const char *from = skip_blanks(*at);
+    char *end = NULL;
+    *value = strtod(from, &end);
+    if (end == from || !isfinite(*value) || (*end && !isspace((unsigned char)*end))) return 0;
+    *at = end;
+    return 1;
+}
+
+/* One policy row, which starts at its scenario id: the id, the minimum FPS and the 1 percent low FPS. */
+static int floor_row(const char *row, RunnerFloor *floor)
+{
+    size_t n = 0;
+    while (row[n] && !isspace((unsigned char)row[n])) ++n;
+    if (n >= sizeof floor->scenario) return 0;
+    memcpy(floor->scenario, row, n);
+    floor->scenario[n] = 0;
+    const char *at = row + n;
+    return floor_number(&at, &floor->min_fps) && floor_number(&at, &floor->p1_fps) && !*skip_blanks(at) &&
+           floor->min_fps >= 0 && floor->p1_fps >= floor->min_fps;
+}
+
 int runner_floors_parse(const char *text, RunnerFloor *floors, int max, int *bad_line)
 {
     int count = 0, line = 0;
     while (text && *text) {
         const char *end = strchr(text, '\n');
-        const size_t length = end ? (size_t)(end - text) : strlen(text);
+        const char *stop = end ? end : text + strlen(text);
+        const char *start = text;
         char row[256];
         ++line;
-        if (length >= sizeof row) goto bad;
-        memcpy(row, text, length);
-        row[length] = 0;
-        text = end ? end + 1 : text + length;
-        char *p = row;
-        while (isspace((unsigned char)*p)) ++p;
-        if (!*p || *p == '#') continue;
+        text = end ? end + 1 : stop;
+        while (start < stop && isspace((unsigned char)*start)) ++start;
+        if (start == stop || *start == '#') continue; /* a comment may be any length */
+        const size_t kept = (size_t)(stop - start);
+        if (kept >= sizeof row) goto bad;
+        memcpy(row, start, kept);
+        row[kept] = 0;
         RunnerFloor floor;
-        char tail;
-        if (count >= max || sscanf(p, "%63s %lf %lf %c", floor.scenario, &floor.min_fps, &floor.p1_fps, &tail) != 3 ||
-            floor.min_fps < 0 || floor.p1_fps < floor.min_fps)
+        /* Two lines for one scenario leave it open which floor holds. */
+        if (count >= max || !floor_row(row, &floor) || runner_floor_find(floors, count, floor.scenario))
             goto bad;
         floors[count++] = floor;
     }
@@ -152,21 +189,22 @@ int runner_floor_met(const RunnerFloor *floor, const RunnerStats *stats)
 
 void runner_json_string(FILE *f, const char *text)
 {
-    fputc('"', f);
-    for (const unsigned char *p = (const unsigned char *)(text ? text : ""); *p; ++p) {
-        if (*p == '"' || *p == '\\') fprintf(f, "\\%c", *p);
-        else if (*p < 0x20) fprintf(f, "\\u%04x", *p);
-        else fputc(*p, f);
+    (void)fputc('"', f);
+    for (size_t i = 0; text && text[i]; ++i) {
+        const unsigned char c = (unsigned char)text[i];
+        if (c == '"' || c == '\\') (void)fprintf(f, "\\%c", c);
+        else if (c < 0x20) (void)fprintf(f, "\\u%04x", (unsigned)c);
+        else (void)fputc(c, f);
     }
-    fputc('"', f);
+    (void)fputc('"', f);
 }
 
 void runner_json_stats(FILE *f, const RunnerStats *s)
 {
-    fprintf(f,
-            "{\"frames\": %zu, \"seconds\": %.3f, \"min_fps\": %.2f, \"p1_fps\": %.2f, \"p5_fps\": %.2f, "
-            "\"p10_fps\": %.2f, \"median_fps\": %.2f, \"mean_fps\": %.2f, \"max_fps\": %.2f, \"p90_ms\": %.3f, "
-            "\"p95_ms\": %.3f, \"p99_ms\": %.3f, \"max_ms\": %.3f}",
-            s->frames, s->seconds, s->min_fps, s->p1_fps, s->p5_fps, s->p10_fps, s->median_fps, s->mean_fps,
-            s->max_fps, s->p90_ms, s->p95_ms, s->p99_ms, s->max_ms);
+    (void)fprintf(f,
+                  "{\"frames\": %zu, \"seconds\": %.3f, \"min_fps\": %.2f, \"p1_fps\": %.2f, \"p5_fps\": %.2f, "
+                  "\"p10_fps\": %.2f, \"median_fps\": %.2f, \"mean_fps\": %.2f, \"max_fps\": %.2f, \"p90_ms\": %.3f, "
+                  "\"p95_ms\": %.3f, \"p99_ms\": %.3f, \"max_ms\": %.3f}",
+                  s->frames, s->seconds, s->min_fps, s->p1_fps, s->p5_fps, s->p10_fps, s->median_fps, s->mean_fps,
+                  s->max_fps, s->p90_ms, s->p95_ms, s->p99_ms, s->max_ms);
 }

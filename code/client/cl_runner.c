@@ -19,6 +19,10 @@
 #include "ui/ui_scene.h"
 #include "ui/ui_screen.h"
 #include <SDL3/SDL.h>
+#include <ctype.h>
+#include <errno.h>
+#include <math.h>
+#include <stdarg.h>
 #include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -30,7 +34,8 @@
 #include <sys/resource.h>
 #endif
 
-enum { FRAME_CAPACITY = 1u << 18, FLOORS_MAX = 64, ARGS_EXTRA = 24, STEPS_MAX = 256 };
+enum { FRAME_CAPACITY = 262144, FLOORS_MAX = 64, ARGS_EXTRA = 24, STEPS_MAX = 256 };
+enum { CONSOLE_QUEUE = 16, SPEED_MAX = 1000, TEXT_CHUNK = 4096, TEXT_MAX = 64 * 1024 * 1024 };
 
 static struct {
     const RunnerScenario *scenario;
@@ -39,8 +44,9 @@ static struct {
     /* game thread */
     RunnerScript script;
     RunnerPad pads[RUNNER_PADS];
-    const char *console_queue[16];
-    int console_head, console_tail, console_open;
+    const char *console_queue[CONSOLE_QUEUE];
+    unsigned console_head, console_tail;
+    int console_open;
     RunnerMatch seated;
     int seated_known;
     int cheats_matched, cheat_flags, cheats_known;
@@ -55,7 +61,7 @@ static struct {
     int window_began, window_ended;
     unsigned long long frames_begin, frames_end;
     double cpu_begin, cpu_end; /* process CPU time (ms) at both ends of the measured window */
-    unsigned long long game_frames; /* the frames that ran the simulation */
+    atomic_ullong game_frames; /* the frames that ran the simulation */
     /* crossing threads */
     atomic_int measuring, ended, reported, status;
     /* window thread */
@@ -70,7 +76,24 @@ static struct {
 static float cpu_series_storage[FRAME_CAPACITY], gpu_series_storage[FRAME_CAPACITY];
 
 static uint32_t frame_storage[FRAME_CAPACITY];
-static double process_cpu_ms(void);
+
+/* ---- output: a line that cannot be written has nowhere else to go, and a file's errors stay on its stream */
+
+#if defined(__MINGW32__)
+#define PRINTF_LIKE [[gnu::format(gnu_printf, 2, 3)]]
+#else
+#define PRINTF_LIKE [[gnu::format(printf, 2, 3)]]
+#endif
+
+PRINTF_LIKE static void put(FILE *f, const char *format, ...)
+{
+    va_list args;
+    va_start(args, format);
+    (void)vfprintf(f, format, args);
+    va_end(args);
+}
+
+#define say(...) put(stderr, __VA_ARGS__)
 
 /* ---- the renderer's diagnostics (cl_runner_render.h) */
 
@@ -111,19 +134,19 @@ static void print_list(const char *which, const char *filter)
         const int layer = runner_scenario_layer(s);
         if (!(all || (perm ? layer == RUNNER_LAYER_PERMUTATION : layer == RUNNER_LAYER_SLICE))) continue;
         if (filter && !strstr(s->id, filter)) continue;
-        printf("%s\n", s->id);
+        put(stdout, "%s\n", s->id);
     }
 }
 
 static void print_match(FILE *f, const RunnerMatch *m)
 {
-    fprintf(f, "{\"start\": \"%s\", \"humans\": %d, \"bots\": %d, \"level\": %d, \"level_name\": ",
-            m->start == RUNNER_ATTRACT ? "attract" : "quickmatch", m->humans, m->bots, m->level);
+    put(f, "{\"start\": \"%s\", \"humans\": %d, \"bots\": %d, \"level\": %d, \"level_name\": ",
+        m->start == RUNNER_ATTRACT ? "attract" : "quickmatch", m->humans, m->bots, m->level);
     runner_json_string(f, runner_level_name(m->level));
-    fprintf(f, ", \"kind\": %d, \"minutes\": %d, \"characters\": [%d, %d, %d, %d]", m->kind, m->minutes,
-            m->characters[0], m->characters[1], m->characters[2], m->characters[3]);
-    fprintf(f, ", \"viewports\": %d, \"loadouts\": [%d, %d, %d, %d]}", m->viewports, m->loadouts[0], m->loadouts[1],
-            m->loadouts[2], m->loadouts[3]);
+    put(f, ", \"kind\": %d, \"minutes\": %d, \"characters\": [%d, %d, %d, %d]", m->kind, m->minutes,
+        m->characters[0], m->characters[1], m->characters[2], m->characters[3]);
+    put(f, ", \"viewports\": %d, \"loadouts\": [%d, %d, %d, %d]}", m->viewports, m->loadouts[0], m->loadouts[1],
+        m->loadouts[2], m->loadouts[3]);
 }
 
 static const char *suite_name(RunnerSuite suite)
@@ -133,211 +156,328 @@ static const char *suite_name(RunnerSuite suite)
 
 static void print_catalog(void)
 {
-    printf("{\n  \"demos\": [\n");
+    put(stdout, "{\n  \"demos\": [\n");
     for (size_t i = 0; i < runner_demo_count(); ++i) {
         const RunnerDemo *d = runner_demo(i);
-        printf("    {\"id\": %d, \"slug\": \"%s\", \"bots\": %d, \"level\": %d, \"level_name\": ", d->id, d->slug,
-               d->bots, d->level);
+        put(stdout, "    {\"id\": %d, \"slug\": \"%s\", \"bots\": %d, \"level\": %d, \"level_name\": ", d->id, d->slug,
+            d->bots, d->level);
         runner_json_string(stdout, runner_level_name(d->level));
-        printf(", \"kind\": %d, \"humans\": 0, \"inputs\": \"bot AI\", \"seconds\": %d}%s\n", RUNNER_DEMO_KIND,
-               RUNNER_DEMO_SECONDS, i + 1 < runner_demo_count() ? "," : "");
+        put(stdout, ", \"kind\": %d, \"humans\": 0, \"inputs\": \"bot AI\", \"seconds\": %d}%s\n", RUNNER_DEMO_KIND,
+            RUNNER_DEMO_SECONDS, i + 1 < runner_demo_count() ? "," : "");
     }
-    printf("  ],\n  \"scenarios\": [\n");
+    put(stdout, "  ],\n  \"scenarios\": [\n");
     for (size_t i = 0; i < runner_scenario_count(); ++i) {
         const RunnerScenario *s = runner_scenario(i);
-        printf("    {\"id\": \"%s\", \"name\": ", s->id);
+        put(stdout, "    {\"id\": \"%s\", \"name\": ", s->id);
         runner_json_string(stdout, s->name);
-        printf(", \"suite\": \"%s\", \"default\": %s, \"gated\": %s, \"speed\": %d, \"steps\": %zu, \"title\": ",
-               suite_name(s->suite), s->priority == 1 ? "true" : "false", s->gated ? "true" : "false", s->speed,
-               runner_scenario_steps(s));
+        put(stdout, ", \"suite\": \"%s\", \"default\": %s, \"gated\": %s, \"speed\": %d, \"steps\": %zu, \"title\": ",
+            suite_name(s->suite), s->priority == 1 ? "true" : "false", s->gated ? "true" : "false", s->speed,
+            runner_scenario_steps(s));
         runner_json_string(stdout, s->title);
-        printf(", \"covers\": ");
+        put(stdout, ", \"covers\": ");
         runner_json_string(stdout, s->covers);
-        printf(", \"match\": ");
+        put(stdout, ", \"match\": ");
         print_match(stdout, &s->match);
-        printf("}%s\n", i + 1 < runner_scenario_count() ? "," : "");
+        put(stdout, "}%s\n", i + 1 < runner_scenario_count() ? "," : "");
     }
-    printf("  ]\n}\n");
+    put(stdout, "  ]\n}\n");
 }
 
-static char *read_text(const char *path)
+/* The text of a file, or NULL. missing is set when there is no such file, which is not the case of a file that cannot be
+ * read whole, is larger than TEXT_MAX or holds a zero byte. */
+static char *read_text(const char *path, int *missing)
 {
+    errno = 0;
     FILE *f = fopen(path, "rb");
+    if (missing) *missing = !f && errno == ENOENT;
     if (!f) return NULL;
     char *text = NULL;
     size_t length = 0;
-    for (;;) {
-        char *grown = realloc(text, length + 4097);
-        if (!grown) {
-            free(text);
-            fclose(f);
-            return NULL;
-        }
+    int whole = 0;
+    while (length < TEXT_MAX) {
+        char *grown = (char *)realloc(text, length + TEXT_CHUNK + 1);
+        if (!grown) break;
         text = grown;
-        const size_t got = fread(text + length, 1, 4096, f);
+        const size_t got = fread(text + length, 1, TEXT_CHUNK, f);
         length += got;
-        if (got < 4096) break;
+        if (got < TEXT_CHUNK) {
+            whole = !ferror(f);
+            break;
+        }
     }
-    fclose(f);
+    (void)fclose(f); /* nothing was written */
+    if (!whole || !text || memchr(text, 0, length)) {
+        free(text);
+        return NULL;
+    }
     text[length] = 0;
     return text;
+}
+
+/* Whether text is one object whose braces and brackets close at its end, which a report cut short is not. */
+static int whole_object(const char *text)
+{
+    while (isspace((unsigned char)*text)) ++text;
+    if (*text != '{') return 0;
+    long depth = 0;
+    int quoted = 0;
+    for (; *text; ++text) {
+        if (quoted) {
+            if (*text == '\\' && text[1]) ++text;
+            else if (*text == '"') quoted = 0;
+        } else if (*text == '"') {
+            quoted = 1;
+        } else if (*text == '{' || *text == '[') {
+            ++depth;
+        } else if ((*text == '}' || *text == ']') && !--depth) {
+            ++text;
+            while (isspace((unsigned char)*text)) ++text;
+            return !*text;
+        }
+    }
+    return 0;
 }
 
 /* A number after "key": in our own report text. */
 static int report_number(const char *text, const char *key, double *value)
 {
     char pattern[64];
-    snprintf(pattern, sizeof pattern, "\"%s\": ", key);
+    (void)snprintf(pattern, sizeof pattern, "\"%s\": ", key);
     const char *at = strstr(text, pattern);
-    return at && sscanf(at + strlen(pattern), "%lf", value) == 1;
+    if (!at) return 0;
+    at += strlen(pattern);
+    char *end = NULL;
+    const double number = strtod(at, &end);
+    if (end == at || !isfinite(number)) return 0;
+    *value = number;
+    return 1;
 }
 
 static int summarize(const char *dir)
 {
     char path[1024];
-    snprintf(path, sizeof path, "%s/summary.json", dir);
+    /* Room for the longest name under the folder, a scenario id of the permutation set. */
+    if (strlen(dir) >= sizeof path - 160) {
+        say("runner: the report folder name is too long\n");
+        return 1;
+    }
+    (void)snprintf(path, sizeof path, "%s/summary.json", dir);
     FILE *out = fopen(path, "w");
     if (!out) {
-        fprintf(stderr, "runner: cannot write %s\n", path);
+        say("runner: cannot write %s\n", path);
         return 1;
     }
     int failed = 0, ran = 0;
-    fprintf(out, "{\"scenarios\": [");
-    printf("%-26s %-48s %-6s %8s %8s %8s %8s %8s %8s %8s %8s %8s\n", "scenario", "name", "result", "min fps", "max fps",
-           "p1", "p5", "median", "mean", "p99 ms", "frames", "rss MiB");
+    put(out, "{\"scenarios\": [");
+    put(stdout, "%-26s %-48s %-6s %8s %8s %8s %8s %8s %8s %8s %8s %8s\n", "scenario", "name", "result", "min fps",
+        "max fps", "p1", "p5", "median", "mean", "p99 ms", "frames", "rss MiB");
     for (size_t i = 0; i < runner_scenario_count(); ++i) {
         const RunnerScenario *s = runner_scenario(i);
-        snprintf(path, sizeof path, "%s/%s.json", dir, s->id);
-        char *text = read_text(path);
-        if (!text) continue;
+        (void)snprintf(path, sizeof path, "%s/%s.json", dir, s->id);
+        int missing = 0;
+        char *text = read_text(path, &missing);
+        if (!text && missing) continue;
         double min = 0, max = 0, p1 = 0, p5 = 0, median = 0, mean = 0, p99 = 0, frames = 0, rss = 0;
-        const int passed = strstr(text, "\"status\": \"passed\"") != NULL;
-        (void)report_number(text, "min_fps", &min);
-        (void)report_number(text, "max_fps", &max);
-        (void)report_number(text, "p1_fps", &p1);
-        (void)report_number(text, "p5_fps", &p5);
-        (void)report_number(text, "median_fps", &median);
-        (void)report_number(text, "mean_fps", &mean);
-        (void)report_number(text, "p99_ms", &p99);
-        (void)report_number(text, "frames", &frames);
-        (void)report_number(text, "peak_rss_kib", &rss);
-        printf("%-26s %-48s %-6s %8.1f %8.1f %8.1f %8.1f %8.1f %8.1f %8.2f %8.0f %8.1f\n", s->id, s->name,
-               passed ? "pass" : "FAIL", min, max, p1, p5, median, mean, p99, frames, rss / 1024.0);
-        fprintf(out, "%s%s", ran ? ",\n" : "\n", text);
+        const int whole = text && whole_object(text);
+        const int passed = whole && strstr(text, "\"status\": \"passed\"") != NULL;
+        if (whole) {
+            (void)report_number(text, "min_fps", &min);
+            (void)report_number(text, "max_fps", &max);
+            (void)report_number(text, "p1_fps", &p1);
+            (void)report_number(text, "p5_fps", &p5);
+            (void)report_number(text, "median_fps", &median);
+            (void)report_number(text, "mean_fps", &mean);
+            (void)report_number(text, "p99_ms", &p99);
+            (void)report_number(text, "frames", &frames);
+            (void)report_number(text, "peak_rss_kib", &rss);
+        } else {
+            say("runner: %s is no whole report\n", path);
+        }
+        put(stdout, "%-26s %-48s %-6s %8.1f %8.1f %8.1f %8.1f %8.1f %8.1f %8.2f %8.0f %8.1f\n", s->id, s->name,
+            passed ? "pass" : "FAIL", min, max, p1, p5, median, mean, p99, frames, rss / 1024.0);
+        put(out, "%s", ran ? ",\n" : "\n");
+        if (whole) put(out, "%s", text);
+        else put(out, "{\"scenario\": \"%s\", \"status\": \"failed\", \"failure\": \"malformed report\"}", s->id);
         free(text);
         ++ran;
         failed += !passed;
     }
-    fprintf(out, "\n], \"ran\": %d, \"failed\": %d}\n", ran, failed);
-    fclose(out);
-    printf("runner: %d scenarios, %d failed\n", ran, failed);
+    put(out, "\n], \"ran\": %d, \"failed\": %d}\n", ran, failed);
+    const int broken = ferror(out);
+    if (fclose(out) || broken) {
+        say("runner: cannot write %s/summary.json\n", dir);
+        return 1;
+    }
+    put(stdout, "runner: %d scenarios, %d failed\n", ran, failed);
     return ran == 0 || failed != 0;
+}
+
+/* The --runner options of one command line. */
+typedef struct {
+    const char *scenario, *report, *floors, *speed, *steps;
+    const char *seeds[RUNNER_SEED_KINDS];
+} RunnerOptions;
+
+/* The option arg names when it takes a value, or NULL. */
+static const char **option_slot(RunnerOptions *options, const char *arg)
+{
+    static const char *const seed_names[RUNNER_SEED_KINDS] = {
+        [RUNNER_SEED_BOTS] = "--runner-bots",
+        [RUNNER_SEED_ARENA] = "--runner-arena",
+        [RUNNER_SEED_CHARACTERS] = "--runner-characters",
+        [RUNNER_SEED_LOADOUTS] = "--runner-loadouts",
+        [RUNNER_SEED_VIEWPORTS] = "--runner-viewports",
+    };
+    if (!strcmp(arg, "--runner")) return &options->scenario;
+    if (!strcmp(arg, "--runner-report")) return &options->report;
+    if (!strcmp(arg, "--runner-floors")) return &options->floors;
+    if (!strcmp(arg, "--runner-speed")) return &options->speed;
+    if (!strcmp(arg, "--runner-steps")) return &options->steps;
+    for (int kind = 0; kind < RUNNER_SEED_KINDS; ++kind)
+        if (!strcmp(arg, seed_names[kind])) return &options->seeds[kind];
+    return NULL;
+}
+
+/* The scenario the options ask for, with their steps and seeds in place of its own, or NULL after saying why not. */
+static const RunnerScenario *chosen_scenario(const RunnerOptions *options)
+{
+    const RunnerScenario *scenario = runner_scenario_find(options->scenario);
+    if (!scenario) {
+        say("runner: no scenario %s (--runner-list all names them)\n", options->scenario);
+        return NULL;
+    }
+    if (options->steps) {
+        /* The scenario's match with steps given as words: an exploration or a script under authoring. */
+        static RunnerStep steps[STEPS_MAX];
+        static RunnerScenario scripted;
+        int bad = 0;
+        if (runner_steps_parse(options->steps, steps, STEPS_MAX, &bad) < 0) {
+            say("runner: --runner-steps word %d is no step\n", bad + 1);
+            return NULL;
+        }
+        scripted = *scenario;
+        scripted.steps = steps;
+        scripted.gated = 0;
+        scenario = &scripted;
+    }
+    for (int kind = 0; kind < RUNNER_SEED_KINDS; ++kind) {
+        if (!options->seeds[kind]) continue;
+        /* The scenario's match with the seeds the command line gives: a demo seated as asked, not a floor reference. */
+        static RunnerScenario seeded;
+        char err[128] = "";
+        if (scenario != &seeded) seeded = *scenario;
+        seeded.gated = 0;
+        scenario = &seeded;
+        if (!runner_seed_apply(&seeded.match, (RunnerSeedKind)kind, options->seeds[kind], err, sizeof err)) {
+            say("runner: %s\n", err);
+            return NULL;
+        }
+    }
+    return scenario;
 }
 
 int RageRunner_Boot(int *argc, char ***argv)
 {
-    const char *scenario = NULL, *steps_text = NULL;
-    const char *seeds[RUNNER_SEED_KINDS] = {NULL};
-    int seeded = 0;
+    RunnerOptions options = {0};
     char **in = *argv;
-    int n = *argc;
+    const int n = *argc;
     for (int i = 1; i < n; ++i) {
         const char *value = i + 1 < n ? in[i + 1] : NULL;
         if (!strcmp(in[i], "--runner-list")) {
-            print_list(value, i + 2 < n && strncmp(in[i + 2], "--", 2) ? in[i + 2] : NULL);
+            const char *word = i + 2 < n ? in[i + 2] : NULL;
+            print_list(value, word && strncmp(word, "--", 2) != 0 ? word : NULL);
             return 0;
         }
         if (!strcmp(in[i], "--runner-catalog")) {
             print_catalog();
             return 0;
         }
-        if (!strcmp(in[i], "--runner-summary") && value) return summarize(value);
-    }
-    /* Copy every argument but the runner's own, then add the run's settings to the run line. */
-    char **out = calloc((size_t)n + ARGS_EXTRA, sizeof *out);
-    if (!out) return 1;
-    int count = 0;
-    for (int i = 0; i < n; ++i) {
-        const char *value = i + 1 < n ? in[i + 1] : NULL;
-        if (!strcmp(in[i], "--runner") && value) scenario = in[++i];
-        else if (!strcmp(in[i], "--runner-report") && value) run.report_path = in[++i];
-        else if (!strcmp(in[i], "--runner-floors") && value) run.floors_path = in[++i];
-        else if (!strcmp(in[i], "--runner-speed") && value) run.speed = atoi(in[++i]);
-        else if (!strcmp(in[i], "--runner-steps") && value) steps_text = in[++i];
-        else if (!strcmp(in[i], "--runner-bots") && value) seeds[RUNNER_SEED_BOTS] = in[++i], seeded = 1;
-        else if (!strcmp(in[i], "--runner-arena") && value) seeds[RUNNER_SEED_ARENA] = in[++i], seeded = 1;
-        else if (!strcmp(in[i], "--runner-characters") && value) seeds[RUNNER_SEED_CHARACTERS] = in[++i], seeded = 1;
-        else if (!strcmp(in[i], "--runner-loadouts") && value) seeds[RUNNER_SEED_LOADOUTS] = in[++i], seeded = 1;
-        else if (!strcmp(in[i], "--runner-viewports") && value) seeds[RUNNER_SEED_VIEWPORTS] = in[++i], seeded = 1;
-        else out[count++] = in[i];
-    }
-    if (!scenario) {
-        free(out);
-        return -1;
-    }
-    run.scenario = runner_scenario_find(scenario);
-    if (!run.scenario) {
-        fprintf(stderr, "runner: no scenario %s (--runner-list all names them)\n", scenario);
-        free(out);
-        return 2;
-    }
-    if (steps_text) {
-        /* The scenario's match with steps given as words: an exploration or a script under authoring. */
-        static RunnerStep steps[STEPS_MAX];
-        static RunnerScenario scripted;
-        int bad = 0;
-        if (runner_steps_parse(steps_text, steps, STEPS_MAX, &bad) < 0) {
-            fprintf(stderr, "runner: --runner-steps word %d is no step\n", bad + 1);
-            free(out);
+        if (!strcmp(in[i], "--runner-summary")) {
+            if (value) return summarize(value);
+            say("runner: --runner-summary needs a folder\n");
             return 2;
         }
-        scripted = *run.scenario;
-        scripted.steps = steps;
-        scripted.gated = 0;
-        run.scenario = &scripted;
     }
-    if (seeded) {
-        /* The scenario's match with the seeds the command line gives: a demo seated as asked, not a floor reference. */
-        static RunnerScenario seed_scenario;
-        char err[128] = "";
-        seed_scenario = *run.scenario;
-        seed_scenario.gated = 0;
-        for (int kind = 0; kind < RUNNER_SEED_KINDS; ++kind) {
-            if (seeds[kind] && !runner_seed_apply(&seed_scenario.match, (RunnerSeedKind)kind, seeds[kind], err, sizeof err)) {
-                fprintf(stderr, "runner: %s\n", err);
-                free(out);
-                return 2;
-            }
+    /* Copy every argument but the runner's own, then add the run's settings to the run line. */
+    char **out = (char **)calloc((size_t)(n > 0 ? n : 0) + ARGS_EXTRA + 1, sizeof *out);
+    if (!out) return 1;
+    size_t count = 0;
+    for (int i = 0; i < n; ++i) {
+        const char **slot = option_slot(&options, in[i]);
+        if (!slot) {
+            out[count++] = in[i];
+        } else if (i + 1 < n) {
+            *slot = in[++i];
+        } else {
+            say("runner: %s needs a value\n", in[i]);
+            free((void *)out);
+            return 2;
         }
-        run.scenario = &seed_scenario;
     }
-    if (run.speed < 0 || run.speed > 1000) run.speed = run.scenario->speed;
+    if (!options.scenario) {
+        free((void *)out);
+        return -1;
+    }
+    const RunnerScenario *scenario = chosen_scenario(&options);
+    int speed = scenario ? scenario->speed : 0;
+    if (scenario && options.speed && !Com_MatchParseInt(options.speed, 0, SPEED_MAX, &speed)) {
+        say("runner: --runner-speed takes 0 to %d, not %s\n", SPEED_MAX, options.speed);
+        scenario = NULL;
+    }
+    if (!scenario) {
+        free((void *)out);
+        return 2;
+    }
     static char *const settings[] = {
         "+set", "g_skipIntro", "1", "+set", "g_enableAllCheats", "1", "+set", "g_enableAllUnlocks", "1",
         "+set", "r_fpsUnlock", "1", "+set", "r_fpsCap", "max", "+set", "r_vsync", "0",
         "+set", "com_updateCheck", "0", "+set", "r_msaa", "0",
     };
+    _Static_assert(sizeof settings / sizeof settings[0] <= ARGS_EXTRA, "the run line holds the runner's settings");
     /* Place runner defaults ahead of caller +set flags so a caller can override e.g. +set g_enableAllUnlocks 0. */
     const size_t n_settings = sizeof settings / sizeof settings[0];
     if (count > 1)
-        memmove(out + 1 + n_settings, out + 1, (count - 1) * sizeof out[0]);
+        memmove((void *)(out + 1 + n_settings), (const void *)(out + 1), (count - 1) * sizeof out[0]);
     for (size_t i = 0; i < n_settings; ++i) out[1 + i] = settings[i];
     count += n_settings;
     out[count] = NULL;
+    run.scenario = scenario;
+    run.speed = speed;
+    run.report_path = options.report;
+    run.floors_path = options.floors;
     run.argv = out;
-    *argc = count;
+    *argc = (int)count;
     *argv = out;
     runner_frames_init(&run.frames, frame_storage, FRAME_CAPACITY);
     runner_series_init(&run.cpu_series, cpu_series_storage, FRAME_CAPACITY);
     runner_series_init(&run.gpu_series, gpu_series_storage, FRAME_CAPACITY);
     runner_script_begin(&run.script, run.scenario);
     atomic_store(&run.status, 1);
-    fprintf(stderr, "runner: scenario %s, %s (%s), speed %d\n", run.scenario->id, run.scenario->name,
-            run.scenario->title, run.speed);
+    say("runner: scenario %s, %s (%s), speed %d\n", run.scenario->id, run.scenario->name, run.scenario->title,
+        run.speed);
     return -1;
 }
 
 /* ---- the game thread: pads and match requests */
+
+/* CPU time of the whole process (every thread, the rasteriser's workers included) in ms. Unlike the wall time of a
+ * picture it does not grow when other work shares the host, so it compares runs taken under different load. */
+static double process_cpu_ms(void)
+{
+#if defined(_WIN32)
+    FILETIME created, exited, kernel, user;
+    if (!GetProcessTimes(GetCurrentProcess(), &created, &exited, &kernel, &user)) return 0.0;
+    ULARGE_INTEGER k, u;
+    k.LowPart = kernel.dwLowDateTime, k.HighPart = kernel.dwHighDateTime;
+    u.LowPart = user.dwLowDateTime, u.HighPart = user.dwHighDateTime;
+    return (double)(k.QuadPart + u.QuadPart) / 10000.0; /* 100 ns units */
+#else
+    struct rusage usage;
+    if (getrusage(RUSAGE_SELF, &usage)) return 0.0;
+    return (double)(usage.ru_utime.tv_sec + usage.ru_stime.tv_sec) * 1e3 +
+           (double)(usage.ru_utime.tv_usec + usage.ru_stime.tv_usec) / 1e3;
+#endif
+}
 
 /* A console line typed as a player types it: the key that opens the console, the line as typed text, Enter, and the key that
  * closes it. They are window events, so the window thread's own key path (console_input.c, the console model, the game's
@@ -350,16 +490,16 @@ static void push_console_key(SDL_Scancode scancode, SDL_Keycode key)
     event.key.scancode = scancode;
     event.key.key = key;
     event.key.down = true;
-    if (!SDL_PushEvent(&event)) fprintf(stderr, "runner: cannot queue a console key: %s\n", SDL_GetError());
+    if (!SDL_PushEvent(&event)) say("runner: cannot queue a console key: %s\n", SDL_GetError());
     event.type = SDL_EVENT_KEY_UP;
     event.key.down = false;
-    if (!SDL_PushEvent(&event)) fprintf(stderr, "runner: cannot queue a console key release: %s\n", SDL_GetError());
+    if (!SDL_PushEvent(&event)) say("runner: cannot queue a console key release: %s\n", SDL_GetError());
 }
 static void enqueue_console_line(const char *line)
 {
-    const int next = (run.console_tail + 1) & 15;
+    const unsigned next = (run.console_tail + 1U) % CONSOLE_QUEUE;
     if (next == run.console_head) {
-        fprintf(stderr, "runner: console line queue full, dropping %s\n", line);
+        say("runner: console line queue full, dropping %s\n", line);
         return;
     }
     run.console_queue[run.console_tail] = line;
@@ -375,18 +515,18 @@ static void step_console_queue(void)
         return;
     }
     const char *line = run.console_queue[run.console_head];
-    run.console_head = (run.console_head + 1) & 15;
+    run.console_head = (run.console_head + 1U) % CONSOLE_QUEUE;
     SDL_Event event;
     memset(&event, 0, sizeof event);
     event.type = SDL_EVENT_TEXT_INPUT;
     event.text.text = line; /* static scenario text: it outlives the queue */
-    if (!SDL_PushEvent(&event)) fprintf(stderr, "runner: cannot queue console text: %s\n", SDL_GetError());
+    if (!SDL_PushEvent(&event)) say("runner: cannot queue console text: %s\n", SDL_GetError());
     push_console_key(SDL_SCANCODE_RETURN, SDLK_RETURN);
     if (run.console_head == run.console_tail) {
         push_console_key(SDL_SCANCODE_GRAVE, SDLK_GRAVE);
         run.console_open = 0;
     }
-    fprintf(stderr, "runner: console line typed at poll %ld: %s\n", run.script.poll, line);
+    say("runner: console line typed at poll %ld: %s\n", run.script.poll, line);
 }
 
 /* The tick of a match whose Shared record is printed, so two runs of one seed can be compared by
@@ -400,14 +540,13 @@ static void print_match_rng(void) {
         return;
     uint8_t bytes[COM_RNG_SNAPSHOT_BYTES];
     if (Com_RngSharedWrite(bytes) != MOTECH_OK) {
-        fprintf(stderr, "runner: the Shared random record was not written at step %d\n",
-                RNG_REPORT_STEP);
+        say("runner: the Shared random record was not written at step %d\n", RNG_REPORT_STEP);
         abort();
     }
     char hex[2 * COM_RNG_SNAPSHOT_BYTES + 1];
     for (size_t i = 0; i < COM_RNG_SNAPSHOT_BYTES; ++i)
-        snprintf(hex + 2 * i, 3, "%02x", bytes[i]);
-    fprintf(stderr, "rng: step %d %s\n", RNG_REPORT_STEP, hex);
+        (void)snprintf(hex + 2 * i, 3, "%02x", bytes[i]);
+    say("rng: step %d %s\n", RNG_REPORT_STEP, hex);
 }
 
 /* Runs the script's weapon check on the game for this tick. A script that ended, or a match that did, ends the check. */
@@ -423,17 +562,23 @@ static void print_arms(const RunnerScript *script, size_t left)
 {
     const size_t end = script->step + (script->status == RUNNER_FAILED);
     if (script->step < left)
-        fprintf(stderr, "runner: a player was shot down, again: %s\n", script->scenario->steps[script->step].note);
+        say("runner: a player was shot down, again: %s\n", script->scenario->steps[script->step].note);
     for (; left < end; ++left) {
         const RunnerStep *step = &script->scenario->steps[left];
         if (step->kind != RUNNER_STEP_ARMS_PRIMARY && step->kind != RUNNER_STEP_ARMS_ALTERNATE) continue;
         for (int seat = 0; seat < RUNNER_SEATS; ++seat) {
             const RunnerArms *a = &run.arms[seat];
             const char *name = runner_weapon_name(script->scenario->match.loadouts[seat]);
-            fprintf(stderr, "runner: %s: seat %d %s held %d, primary %d, alternate %d, spent %d\n", step->note, seat,
-                    name ? name : "?", a->held, a->primary, a->alternate, a->spent);
+            say("runner: %s: seat %d %s held %d, primary %d, alternate %d, spent %d\n", step->note, seat,
+                name ? name : "?", a->held, a->primary, a->alternate, a->spent);
         }
     }
+}
+
+static const char *level_label(int level)
+{
+    const char *name = runner_level_name(level);
+    return name ? name : "?";
 }
 
 /**
@@ -466,14 +611,13 @@ void RageRunner_Poll(void)
         run.match_was_running = view.match;
         if (view.match && view.level != run.match_level) {
             run.match_level = view.level;
-            fprintf(stderr, "runner: match on level %d %s at poll %ld\n", view.level,
-                    runner_level_name(view.level) ? runner_level_name(view.level) : "?", run.script.poll);
+            say("runner: match on level %d %s at poll %ld\n", view.level, level_label(view.level), run.script.poll);
         }
         view.boss_kinds = run.boss_kinds;
         if (run.script.status == RUNNER_RUNNING) {
             if (view.screen_w != run.script.last.screen_w || view.screen_h != run.script.last.screen_h)
-                fprintf(stderr, "runner: the game's screen is %dx%d at poll %ld, owner %d\n", view.screen_w,
-                        view.screen_h, run.script.poll, view.owner);
+                say("runner: the game's screen is %dx%d at poll %ld, owner %d\n", view.screen_w, view.screen_h,
+                    run.script.poll, view.owner);
             view.arms = run.arms;
             const size_t step = run.script.step;
             runner_script_poll(&run.script, &view, run.pads);
@@ -486,12 +630,12 @@ void RageRunner_Poll(void)
             step_console_queue();
             /* The game frames and the process CPU time at both ends of the measured window. */
             if (run.script.measuring && !run.window_began) {
-                run.frames_begin = __atomic_load_n(&run.game_frames, __ATOMIC_RELAXED);
+                run.frames_begin = atomic_load_explicit(&run.game_frames, memory_order_relaxed);
                 run.cpu_begin = process_cpu_ms();
                 run.window_began = 1;
             }
             if (run.script.status != RUNNER_RUNNING && run.window_began && !run.window_ended) {
-                run.frames_end = __atomic_load_n(&run.game_frames, __ATOMIC_RELAXED);
+                run.frames_end = atomic_load_explicit(&run.game_frames, memory_order_relaxed);
                 run.cpu_end = process_cpu_ms();
                 run.window_ended = 1;
             }
@@ -503,12 +647,13 @@ void RageRunner_Poll(void)
     }
     for (int port = 0; port < RUNNER_PADS; ++port) {
         const int status = IN_ScriptPad(port, run.pads[port].buttons, run.pads[port].x, run.pads[port].y);
-        if (status != 0) fprintf(stderr, "runner: the scripted pad of port %d was refused, status %d\n", port, status);
+        if (status != 0) say("runner: the scripted pad of port %d was refused, status %d\n", port, status);
     }
 }
 
 int Runner_TakeMatch(int owner, RunnerMatch *match)
 {
+    if (!match) return 0;
     if (Runner_TakeConsoleMatch(owner, match)) return 1;
     if (!run.scenario || !run.script.match_requested) return 0;
     /* The idle demo starts from the main menu or Press Any Button; Quickmatch is a main menu choice. */
@@ -531,26 +676,24 @@ int Runner_TakeCheats(void)
 int Runner_TakeRoundEnd(int kind)
 {
     if (kind == RUNNER_END_TIME_UP && Runner_TakeConsoleRoundEnd()) {
-        fprintf(stderr, "runner: round end taken (endmatch)\n");
+        say("runner: round end taken (endmatch)\n");
         return 1;
     }
     if (!run.scenario || run.script.round_end_requested != kind) return 0;
     run.script.round_end_requested = RUNNER_END_NONE;
-    fprintf(stderr, "runner: round end taken (%s) at poll %ld\n", kind == RUNNER_END_WIN ? "win" : "time up",
-            run.script.poll);
+    say("runner: round end taken (%s) at poll %ld\n", kind == RUNNER_END_WIN ? "win" : "time up", run.script.poll);
     return 1;
 }
 
 void Runner_NoteMatch(const RunnerMatch *seated)
 {
-    if (!run.scenario) return;
+    if (!run.scenario || !seated) return;
     run.seated = *seated;
     run.seated_known = 1;
-    fprintf(stderr, "runner: match seated: %d humans, %d bots, level %d %s, characters %d %d %d %d, %d viewports, loadouts %d %d %d %d\n",
-            seated->humans, seated->bots, seated->level,
-            runner_level_name(seated->level) ? runner_level_name(seated->level) : "?", seated->characters[0],
-            seated->characters[1], seated->characters[2], seated->characters[3], seated->viewports, seated->loadouts[0],
-            seated->loadouts[1], seated->loadouts[2], seated->loadouts[3]);
+    say("runner: match seated: %d humans, %d bots, level %d %s, characters %d %d %d %d, %d viewports, loadouts %d %d %d %d\n",
+        seated->humans, seated->bots, seated->level, level_label(seated->level), seated->characters[0],
+        seated->characters[1], seated->characters[2], seated->characters[3], seated->viewports, seated->loadouts[0],
+        seated->loadouts[1], seated->loadouts[2], seated->loadouts[3]);
 }
 
 /* A pinned seat's weapon, logged when the one it has selected changes. */
@@ -559,18 +702,17 @@ void Runner_NoteWeapon(int seat, int pinned, int selected, const char *name)
     static int last[8] = {-2, -2, -2, -2, -2, -2, -2, -2};
     if (!run.scenario || seat < 0 || seat >= 8 || last[seat] == selected) return;
     last[seat] = selected;
-    fprintf(stderr, "runner: seat %d pinned to weapon %d (%.24s), has %d selected\n", seat, pinned, name ? name : "?",
-            selected);
+    say("runner: seat %d pinned to weapon %d (%.24s), has %d selected\n", seat, pinned, name ? name : "?", selected);
 }
 
 void Runner_NoteStageOpponent(int kind, int control_mode, int shield)
 {
     if (!run.scenario) return;
+    say("runner: stage opponent kind %d, control mode %d, bastille shield %d at poll %ld\n", kind, control_mode, shield,
+        run.script.poll);
+    if (kind < RUNNER_BOSS_KIND_FIRST || kind >= RUNNER_BOSS_KIND_FIRST + RUNNER_BOSS_KINDS) return;
     const int bit = kind - RUNNER_BOSS_KIND_FIRST;
-    fprintf(stderr, "runner: stage opponent kind %d, control mode %d, bastille shield %d at poll %ld\n", kind,
-            control_mode, shield, run.script.poll);
-    if (bit < 0 || bit >= RUNNER_BOSS_KINDS) return;
-    run.boss_kinds |= 1u << bit;
+    run.boss_kinds |= 1U << (unsigned)bit;
     run.boss_control[bit] = control_mode;
     run.boss_shield[bit] = shield;
     ++run.boss_count[bit];
@@ -582,7 +724,7 @@ void Runner_NoteCheats(int matched, int flags)
     run.cheats_matched = matched;
     run.cheat_flags = flags;
     run.cheats_known = 1;
-    fprintf(stderr, "runner: %d of 12 cheat codes matched, cheat word 0x%08x\n", matched, (unsigned)flags);
+    say("runner: %d of 12 cheat codes matched, cheat word 0x%08x\n", matched, (unsigned)flags);
 }
 
 /* ---- the window thread: the frame loop's rig */
@@ -605,23 +747,22 @@ static long peak_rss_kib(void)
 #endif
 }
 
-/* CPU time of the whole process (every thread, the rasteriser's workers included) in ms. Unlike the wall time of a
- * picture it does not grow when other work shares the host, so it compares runs taken under different load. */
-static double process_cpu_ms(void)
+/* The floor of the running scenario from the policy file, or NULL. A policy that cannot be read or parsed fails the
+ * run with the reason in why. */
+static const RunnerFloor *scenario_floor(int *passed, char *why, size_t why_size)
 {
-#if defined(_WIN32)
-    FILETIME created, exited, kernel, user;
-    if (!GetProcessTimes(GetCurrentProcess(), &created, &exited, &kernel, &user)) return 0.0;
-    ULARGE_INTEGER k, u;
-    k.LowPart = kernel.dwLowDateTime, k.HighPart = kernel.dwHighDateTime;
-    u.LowPart = user.dwLowDateTime, u.HighPart = user.dwHighDateTime;
-    return (double)(k.QuadPart + u.QuadPart) / 10000.0; /* 100 ns units */
-#else
-    struct rusage usage;
-    if (getrusage(RUSAGE_SELF, &usage)) return 0.0;
-    return (double)(usage.ru_utime.tv_sec + usage.ru_stime.tv_sec) * 1e3 +
-           (double)(usage.ru_utime.tv_usec + usage.ru_stime.tv_usec) / 1e3;
-#endif
+    static RunnerFloor floors[FLOORS_MAX];
+    if (!run.floors_path) return NULL;
+    char *text = read_text(run.floors_path, NULL);
+    int bad = 0;
+    const int count = text ? runner_floors_parse(text, floors, FLOORS_MAX, &bad) : -1;
+    free(text);
+    if (count < 0) {
+        *passed = 0;
+        (void)snprintf(why, why_size, "floor policy %s unreadable (line %d)", run.floors_path, bad);
+        return NULL;
+    }
+    return runner_floor_find(floors, count, run.scenario->id);
 }
 
 static void write_report(void)
@@ -631,113 +772,107 @@ static void write_report(void)
     (void)runner_stats_compute(&run.frames, &stats);
     int passed = script->status == RUNNER_PASSED;
     char why[512];
-    snprintf(why, sizeof why, "%s", script->failure);
+    (void)snprintf(why, sizeof why, "%s", script->failure);
     if (passed && run.scenario->gated && stats.frames == 0) {
         passed = 0;
-        snprintf(why, sizeof why, "no frame was measured");
+        (void)snprintf(why, sizeof why, "no frame was measured");
     }
-    RunnerFloor floors[FLOORS_MAX];
-    int floor_count = 0;
-    const RunnerFloor *floor = NULL;
-    if (run.floors_path) {
-        char *text = read_text(run.floors_path);
-        int bad = 0;
-        floor_count = text ? runner_floors_parse(text, floors, FLOORS_MAX, &bad) : -1;
-        free(text);
-        if (floor_count < 0) {
-            passed = 0;
-            snprintf(why, sizeof why, "floor policy %s unreadable (line %d)", run.floors_path, bad);
-            floor_count = 0;
-        }
-        floor = runner_floor_find(floors, floor_count, run.scenario->id);
-        if (passed && run.scenario->gated && floor && !runner_floor_met(floor, &stats)) {
-            passed = 0;
-            snprintf(why, sizeof why, "FPS under the floor: min %.1f (floor %.1f), p1 %.1f (floor %.1f)", stats.min_fps,
-                     floor->min_fps, stats.p1_fps, floor->p1_fps);
-        }
+    const RunnerFloor *floor = scenario_floor(&passed, why, sizeof why);
+    if (passed && run.scenario->gated && floor && !runner_floor_met(floor, &stats)) {
+        passed = 0;
+        (void)snprintf(why, sizeof why, "FPS under the floor: min %.1f (floor %.1f), p1 %.1f (floor %.1f)",
+                       stats.min_fps, floor->min_fps, stats.p1_fps, floor->p1_fps);
     }
     atomic_store(&run.status, passed ? 0 : 1);
     const double wall = (double)(SDL_GetTicksNS() - run.start_ns) / 1e9;
     const long rss = peak_rss_kib();
-    fprintf(stderr,
-            "runner: %s %s in %.1f s, %ld polls: %zu frames, min %.1f max %.1f p1 %.1f p5 %.1f median %.1f mean %.1f "
-            "FPS, p99 %.2f ms, peak RSS %.1f MiB%s%s\n",
-            run.scenario->id, passed ? "passed" : "FAILED", wall, script->poll, stats.frames, stats.min_fps,
-            stats.max_fps, stats.p1_fps, stats.p5_fps, stats.median_fps, stats.mean_fps, stats.p99_ms, rss / 1024.0,
-            passed ? "" : ": ", passed ? "" : why);
+    say("runner: %s %s in %.1f s, %ld polls: %zu frames, min %.1f max %.1f p1 %.1f p5 %.1f median %.1f mean %.1f "
+        "FPS, p99 %.2f ms, peak RSS %.1f MiB%s%s\n",
+        run.scenario->id, passed ? "passed" : "FAILED", wall, script->poll, stats.frames, stats.min_fps, stats.max_fps,
+        stats.p1_fps, stats.p5_fps, stats.median_fps, stats.mean_fps, stats.p99_ms, (double)rss / 1024.0,
+        passed ? "" : ": ", passed ? "" : why);
     if (!run.report_path) return;
     FILE *f = fopen(run.report_path, "w");
     if (!f) {
-        fprintf(stderr, "runner: cannot write %s\n", run.report_path);
+        say("runner: cannot write %s\n", run.report_path);
         atomic_store(&run.status, 1);
         return;
     }
-    fprintf(f, "{\"scenario\": \"%s\", \"name\": ", run.scenario->id);
+    put(f, "{\"scenario\": \"%s\", \"name\": ", run.scenario->id);
     runner_json_string(f, run.scenario->name);
-    fputs(", \"title\": ", f);
+    put(f, ", \"title\": ");
     runner_json_string(f, run.scenario->title);
-    fprintf(f, ", \"suite\": \"%s\", \"status\": \"%s\", \"failure\": ", suite_name(run.scenario->suite),
-            passed ? "passed" : "failed");
+    put(f, ", \"suite\": \"%s\", \"status\": \"%s\", \"failure\": ", suite_name(run.scenario->suite),
+        passed ? "passed" : "failed");
     runner_json_string(f, passed ? "" : why);
-    fprintf(f, ",\n \"speed\": %d, \"unlock\": 1, \"cap\": \"max\", \"vsync\": 0, \"wall_seconds\": %.2f, \"polls\": %ld, "
-               "\"peak_rss_kib\": %ld, \"dropped_frames\": %llu,\n \"fps\": ",
-            run.speed, wall, script->poll, rss, (unsigned long long)run.frames.dropped);
+    put(f,
+        ",\n \"speed\": %d, \"unlock\": 1, \"cap\": \"max\", \"vsync\": 0, \"wall_seconds\": %.2f, \"polls\": %ld, "
+        "\"peak_rss_kib\": %ld, \"dropped_frames\": %llu,\n \"fps\": ",
+        run.speed, wall, script->poll, rss, (unsigned long long)run.frames.dropped);
     runner_json_stats(f, &stats);
-    fputs(",\n \"frame_ms\": {\"cpu\": ", f);
+    put(f, ",\n \"frame_ms\": {\"cpu\": ");
     runner_json_series(f, &run.cpu_series);
-    fputs(", \"gpu\": ", f);
+    put(f, ", \"gpu\": ");
     runner_json_series(f, &run.gpu_series);
-    fputc('}', f);
+    put(f, "}");
     /* What the renderer drew over the measured window (cl_runner_render.h), summed over the pictures shown. All zero,
      * with available 0, in a run that has no renderer installed. */
-    fprintf(f, ",\n \"render\": {\"available\": %d, \"pictures\": %llu, \"items\": %llu, \"fills\": %llu, "
-               "\"texrects\": %llu, \"draws\": %llu, \"passes\": %llu, "
-               "\"skipped_unsupported\": %llu, \"skipped_missing\": %llu}",
-            run.render_totals.pictures ? 1 : 0, run.render_totals.pictures, run.render_totals.frame.items,
-            run.render_totals.frame.fills, run.render_totals.frame.texrects, run.render_totals.frame.draws,
-            run.render_totals.frame.passes,
-            run.render_totals.frame.skipped_unsupported, run.render_totals.frame.skipped_missing);
+    put(f,
+        ",\n \"render\": {\"available\": %d, \"pictures\": %llu, \"items\": %llu, \"fills\": %llu, "
+        "\"texrects\": %llu, \"draws\": %llu, \"passes\": %llu, "
+        "\"skipped_unsupported\": %llu, \"skipped_missing\": %llu}",
+        run.render_totals.pictures ? 1 : 0, run.render_totals.pictures, run.render_totals.frame.items,
+        run.render_totals.frame.fills, run.render_totals.frame.texrects, run.render_totals.frame.draws,
+        run.render_totals.frame.passes, run.render_totals.frame.skipped_unsupported,
+        run.render_totals.frame.skipped_missing);
     const double pictures = stats.frames ? (double)stats.frames : 1.0;
     /* The CPU the process spent over the same window, by picture and by game frame: the cost of one picture that
      * does not move with the load on the host. */
     const double cpu_ms = run.window_began ? (run.window_ended ? run.cpu_end : process_cpu_ms()) - run.cpu_begin : 0.0;
-    const unsigned long long game_frames = run.window_began ? (run.window_ended ? run.frames_end : run.game_frames) - run.frames_begin : 0;
-    fprintf(f, ",\n \"cpu\": {\"ms\": %.1f, \"ms_per_picture\": %.2f, \"ms_per_game_frame\": %.2f, "
-               "\"game_frames\": %llu}",
-            cpu_ms, cpu_ms / pictures, game_frames ? cpu_ms / (double)game_frames : 0.0, game_frames);
-    if (floor) fprintf(f, ",\n \"floor\": {\"min_fps\": %.2f, \"p1_fps\": %.2f}", floor->min_fps, floor->p1_fps);
-    fprintf(f, ",\n \"requested\": ");
+    const unsigned long long frames_now =
+        run.window_ended ? run.frames_end : atomic_load_explicit(&run.game_frames, memory_order_relaxed);
+    const unsigned long long game_frames = run.window_began ? frames_now - run.frames_begin : 0;
+    put(f,
+        ",\n \"cpu\": {\"ms\": %.1f, \"ms_per_picture\": %.2f, \"ms_per_game_frame\": %.2f, "
+        "\"game_frames\": %llu}",
+        cpu_ms, cpu_ms / pictures, game_frames ? cpu_ms / (double)game_frames : 0.0, game_frames);
+    if (floor) put(f, ",\n \"floor\": {\"min_fps\": %.2f, \"p1_fps\": %.2f}", floor->min_fps, floor->p1_fps);
+    put(f, ",\n \"requested\": ");
     print_match(f, &run.scenario->match);
     if (run.seated_known) {
-        fprintf(f, ",\n \"seated\": ");
+        put(f, ",\n \"seated\": ");
         print_match(f, &run.seated);
     }
     if (run.cheats_known)
-        fprintf(f, ",\n \"cheats\": {\"matched\": %d, \"flags\": %d}", run.cheats_matched, run.cheat_flags);
+        put(f, ",\n \"cheats\": {\"matched\": %d, \"flags\": %d}", run.cheats_matched, run.cheat_flags);
     /* The boss encounter the run placed: for each opponent kind 12 to 15, how many were placed, the control mode of the
      * last and the Bastille shield the counters held after it. Empty for a run with no boss. */
-    fprintf(f, ",\n \"boss\": [");
+    put(f, ",\n \"boss\": [");
     for (int bit = 0, listed = 0; bit < RUNNER_BOSS_KINDS; ++bit) {
         if (!run.boss_count[bit]) continue;
-        fprintf(f, "%s{\"kind\": %d, \"placed\": %d, \"control_mode\": %d, \"shield\": %d}", listed++ ? ", " : "",
-                RUNNER_BOSS_KIND_FIRST + bit, run.boss_count[bit], run.boss_control[bit], run.boss_shield[bit]);
+        put(f, "%s{\"kind\": %d, \"placed\": %d, \"control_mode\": %d, \"shield\": %d}", listed++ ? ", " : "",
+            RUNNER_BOSS_KIND_FIRST + bit, run.boss_count[bit], run.boss_control[bit], run.boss_shield[bit]);
     }
-    fprintf(f, "],\n \"level\": %d", run.match_level);
-    fprintf(f, ",\n \"covers\": ");
+    put(f, "],\n \"level\": %d", run.match_level);
+    put(f, ",\n \"covers\": ");
     runner_json_string(f, run.scenario->covers);
-    fprintf(f, ",\n \"screens\": [");
+    put(f, ",\n \"screens\": [");
     for (size_t i = 0; i < script->visited_count; ++i) {
         const MwuiScreen *screen = screen_find(script->visited[i]);
-        fprintf(f, "%s{\"owner\": %d, \"name\": ", i ? ", " : "", script->visited[i]);
+        put(f, "%s{\"owner\": %d, \"name\": ", i ? ", " : "", script->visited[i]);
         runner_json_string(f, screen ? screen->name : "unregistered");
-        fputc('}', f);
+        put(f, "}");
     }
-    fprintf(f, "],\n \"trace\": [");
+    put(f, "],\n \"trace\": [");
     for (size_t i = 0; i < script->traced; ++i)
-        fprintf(f, "%s[%ld, %d, %d, %d]", i ? ", " : "", script->trace[i].poll, script->trace[i].owner,
-                script->trace[i].match, script->trace[i].step);
-    fprintf(f, "]}\n");
-    if (fclose(f)) atomic_store(&run.status, 1);
+        put(f, "%s[%ld, %d, %d, %d]", i ? ", " : "", script->trace[i].poll, script->trace[i].owner,
+            script->trace[i].match, script->trace[i].step);
+    put(f, "]}\n");
+    const int broken = ferror(f);
+    if (fclose(f) || broken) {
+        say("runner: cannot write %s\n", run.report_path);
+        atomic_store(&run.status, 1);
+    }
 }
 
 /**
@@ -755,7 +890,7 @@ uint32_t RageRunner_Speed(void)
  */
 void RageRunner_Unlock(RunnerPresentation *presentation)
 {
-    if (!run.scenario) return;
+    if (!run.scenario || !presentation) return;
     presentation->unlock = 1;
     presentation->vsync = 0;
     presentation->cap_max = 1;
@@ -793,7 +928,7 @@ void RageRunner_Interval(void)
     if (!run.scenario || !atomic_load(&run.ended) || atomic_exchange(&run.reported, 1)) return;
     write_report();
     SDL_Event quit = {.type = SDL_EVENT_QUIT};
-    if (!SDL_PushEvent(&quit)) fprintf(stderr, "runner: cannot queue the quit: %s\n", SDL_GetError());
+    if (!SDL_PushEvent(&quit)) say("runner: cannot queue the quit: %s\n", SDL_GetError());
 }
 
 void RageRunner_LiveClose(void)
@@ -802,7 +937,8 @@ void RageRunner_LiveClose(void)
         /* The game ended before the script did. */
         if (run.script.status == RUNNER_RUNNING) {
             run.script.status = RUNNER_FAILED;
-            snprintf(run.script.failure, sizeof run.script.failure, "the game ended at step %zu", run.script.step + 1);
+            (void)snprintf(run.script.failure, sizeof run.script.failure, "the game ended at step %zu",
+                           run.script.step + 1);
         }
         atomic_store(&run.reported, 1);
         write_report();
@@ -811,13 +947,13 @@ void RageRunner_LiveClose(void)
 
 void RageRunner_UnlockCheck(int live)
 {
-    if (live) __atomic_fetch_add(&run.game_frames, 1ull, __ATOMIC_RELAXED);
+    if (live) atomic_fetch_add_explicit(&run.game_frames, 1ULL, memory_order_relaxed);
 }
 
 int RageRunner_Exit(int status)
 {
     if (!run.scenario) return status;
-    free(run.argv);
+    free((void *)run.argv);
     run.argv = NULL;
     return atomic_load(&run.status);
 }

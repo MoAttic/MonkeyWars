@@ -83,12 +83,20 @@ enum {
 enum { RUNNER_MEASURE_NEUTRAL = 0, RUNNER_MEASURE_COMBAT = 1, RUNNER_MEASURE_TAP = 2, RUNNER_TAP_POLLS = 16 };
 
 /* The cartridge pad word bits, as IN_PadFrame.buttons holds them (input/in_pad.h). */
-enum {
-    RUNNER_A = 0x8000, RUNNER_B = 0x4000, RUNNER_Z = 0x2000, RUNNER_START = 0x1000,
-    RUNNER_DU = 0x0800, RUNNER_DD = 0x0400, RUNNER_DL = 0x0200, RUNNER_DR = 0x0100,
-    RUNNER_L = 0x0020, RUNNER_R = 0x0010,
-    RUNNER_CU = 0x0008, RUNNER_CD = 0x0004, RUNNER_CL = 0x0002, RUNNER_CR = 0x0001,
-};
+#define RUNNER_A 0x8000U
+#define RUNNER_B 0x4000U
+#define RUNNER_Z 0x2000U
+#define RUNNER_START 0x1000U
+#define RUNNER_DU 0x0800U
+#define RUNNER_DD 0x0400U
+#define RUNNER_DL 0x0200U
+#define RUNNER_DR 0x0100U
+#define RUNNER_L 0x0020U
+#define RUNNER_R 0x0010U
+#define RUNNER_CU 0x0008U
+#define RUNNER_CD 0x0004U
+#define RUNNER_CL 0x0002U
+#define RUNNER_CR 0x0001U
 
 typedef enum {
     RUNNER_STEP_END,       /* the scenario passed */
@@ -170,12 +178,10 @@ enum { RUNNER_WEAPONS = 22 };
 const char *runner_weapon_name(int weapon);
 int runner_weapon_find(const char *text);
 /* What the modes of a weapon need, for the weapon check. */
-enum {
-    RUNNER_PRIMARY_AMMO = 1,    /* the primary mode spends ammunition */
-    RUNNER_PRIMARY_TARGET = 2,  /* the primary mode waits for a locked target, which a check may or may not offer */
-    RUNNER_ALTERNATE = 4,       /* the weapon has an alternate mode, which a one player trial locks until it is unlocked */
-    RUNNER_ALTERNATE_AMMO = 8,  /* the alternate mode needs ammunition */
-};
+#define RUNNER_PRIMARY_AMMO 1U   /* the primary mode spends ammunition */
+#define RUNNER_PRIMARY_TARGET 2U /* the primary mode waits for a locked target, which a check may or may not offer */
+#define RUNNER_ALTERNATE 4U      /* the weapon has an alternate mode, which a one player trial locks until it is unlocked */
+#define RUNNER_ALTERNATE_AMMO 8U /* the alternate mode needs ammunition */
 /* The needs of a weapon id, 0 outside 0..21. */
 unsigned runner_weapon_needs(int weapon);
 /* The polls a weapon check rests at least, so shots in the air land before the next pass counts. */

@@ -115,7 +115,7 @@ void Runner_CancelMatch(void)
 bool Runner_RequestRoundEnd(bool in_play, char *err, size_t err_size)
 {
     if (!in_play) {
-        snprintf(err, err_size, "no match is in play");
+        (void)snprintf(err, err_size, "no match is in play");
         return false;
     }
     atomic_store(&round_end_waiting, true);
@@ -149,6 +149,8 @@ void Runner_CancelRoundEnd(void)
 int Runner_TakeConsoleMatch(int owner, RunnerMatch *match)
 {
     int taken = 0;
+    if (!match)
+        return 0;
     pthread_mutex_lock(&lock);
     if (waiting) {
         const bool ready = pending.start == RUNNER_ATTRACT

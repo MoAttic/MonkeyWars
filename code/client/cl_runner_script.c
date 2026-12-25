@@ -1,6 +1,10 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "cl_runner_script.h"
+#include <ctype.h>
+#include <errno.h>
+#include <limits.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 static const struct {
@@ -27,9 +31,37 @@ static int parse_buttons(const char *text, size_t length, uint16_t *buttons)
         if (!found) return 0;
         text += n;
         length -= n;
-        if (length) ++text, --length;
+        if (length) {
+            ++text, --length;
+            if (!length) return 0; /* a '+' with no button after it */
+        }
     }
     return *buttons != 0;
+}
+
+/* A whole decimal number in lo..hi that ends at stop, which *at moves past. No blank and no plus sign. */
+static int take_number(const char **at, char stop, long lo, long hi, long *out)
+{
+    const char *from = *at;
+    if (*from != '-' && !isdigit((unsigned char)*from)) return 0;
+    char *end = NULL;
+    errno = 0;
+    const long value = strtol(from, &end, 10);
+    if (end == from || errno == ERANGE || *end != stop || value < lo || value > hi) return 0;
+    *out = value;
+    *at = stop ? end + 1 : end;
+    return 1;
+}
+
+/* The pad mask after the '@' of a press: hexadecimal 1 to F. */
+static int parse_mask(const char *text, unsigned *mask)
+{
+    if (!isxdigit((unsigned char)*text)) return 0;
+    char *end = NULL;
+    const unsigned long value = strtoul(text, &end, 16);
+    if (*end || !value || value > 0xFUL) return 0;
+    *mask = (unsigned)value;
+    return 1;
 }
 
 static int parse_step(const char *word, RunnerStep *step)
@@ -45,7 +77,6 @@ static int parse_step(const char *word, RunnerStep *step)
     step->pads = 1;
     step->note = "scripted step";
     long a = 0, b = 0;
-    char tail;
     if (!value) {
         if (!strcmp(key, "start")) step->kind = RUNNER_STEP_START;
         else if (!strcmp(key, "cheats")) step->kind = RUNNER_STEP_CHEATS;
@@ -60,22 +91,22 @@ static int parse_step(const char *word, RunnerStep *step)
     if (!strcmp(key, "press")) {
         const char *at = strchr(value, '@');
         unsigned mask = 1;
-        if (at && (sscanf(at + 1, "%x%c", &mask, &tail) != 1 || !mask || mask > 0xF)) return 0;
+        if (at && !parse_mask(at + 1, &mask)) return 0;
         if (!parse_buttons(value, at ? (size_t)(at - value) : strlen(value), &step->buttons)) return 0;
         step->kind = RUNNER_STEP_PRESS, step->pads = (uint8_t)mask, step->polls = 12, step->arg = 4;
         return 1;
     }
     if (!strcmp(key, "stick")) {
         long polls = 0;
-        if (sscanf(value, "%ld,%ld:%ld%c", &a, &b, &polls, &tail) != 3 || a < -128 || a > 127 || b < -128 || b > 127 ||
-            polls <= 0)
+        if (!take_number(&value, ',', -128, 127, &a) || !take_number(&value, ':', -128, 127, &b) ||
+            !take_number(&value, 0, 1, INT32_MAX, &polls))
             return 0;
         step->kind = RUNNER_STEP_STICK;
-        step->arg = (int32_t)(((a & 0xff) << 8) | (b & 0xff));
+        step->arg = (int32_t)((((uint32_t)a & 0xFFU) << 8U) | ((uint32_t)b & 0xFFU));
         step->polls = (int32_t)polls;
         return 1;
     }
-    if (sscanf(value, "%ld%c", &a, &tail) != 1) return 0;
+    if (!take_number(&value, 0, INT32_MIN, INT32_MAX, &a)) return 0;
     step->polls = (int32_t)a;
     if (!strcmp(key, "owner")) {
         step->kind = RUNNER_STEP_OWNER, step->arg = (int32_t)a, step->polls = 2400;
@@ -87,13 +118,11 @@ static int parse_step(const char *word, RunnerStep *step)
         step->kind = RUNNER_STEP_BOSS, step->arg = (int32_t)a, step->polls = 6000;
     } else if (!strcmp(key, "bots") && a >= 0 && a < 2L * RUNNER_SEATS) {
         step->kind = RUNNER_STEP_BOTS, step->arg = (int32_t)a, step->polls = 0;
-    } else if (a <= 0) {
-        return 0;
-    } else if (!strcmp(key, "idle")) {
+    } else if (a > 0 && !strcmp(key, "idle")) {
         step->kind = RUNNER_STEP_IDLE;
-    } else if (!strcmp(key, "combat")) {
+    } else if (a > 0 && !strcmp(key, "combat")) {
         step->kind = RUNNER_STEP_COMBAT, step->pads = 0xF;
-    } else if (!strcmp(key, "measure")) {
+    } else if (a > 0 && !strcmp(key, "measure")) {
         step->kind = RUNNER_STEP_MEASURE, step->pads = 0xF, step->arg = 1;
     } else {
         return 0;
@@ -104,6 +133,10 @@ static int parse_step(const char *word, RunnerStep *step)
 int runner_steps_parse(const char *text, RunnerStep *steps, int max, int *bad)
 {
     int count = 0, index = 0;
+    if (!steps || max < 1) {
+        if (bad) *bad = 0;
+        return -1;
+    }
     while (text && *text) {
         while (*text == ' ' || *text == '\t' || *text == '\n') ++text;
         if (!*text) break;
@@ -158,19 +191,20 @@ static void observe(RunnerScript *script, const RunnerView *view)
 }
 
 /* A triangle wave of the given period between -amplitude and amplitude. */
-static int triangle(long t, long period, int amplitude)
+static int triangle(long long t, long long period, int amplitude)
 {
-    const long phase = t % period;
-    const long half = period / 2;
-    const long ramp = phase < half ? phase : period - phase;
-    return (int)(-amplitude + (2 * amplitude * ramp) / half);
+    const long long phase = t % period;
+    const long long half = period / 2;
+    const long long ramp = phase < half ? phase : period - phase;
+    return (int)(-amplitude + (2LL * amplitude * ramp) / half);
 }
 
 void runner_combat_pad(int pad, long poll, RunnerPad *out)
 {
-    const long t = poll + 37L * pad;
     memset(out, 0, sizeof *out);
-    out->x = (int8_t)triangle(t, 90 + 14 * pad, 60);      /* turn back and forth */
+    if (pad < 0 || pad >= RUNNER_PADS || poll < 0) return;
+    const long long t = poll + 37LL * pad;
+    out->x = (int8_t)triangle(t, 90LL + 14LL * pad, 60); /* turn back and forth */
     /* The stick walks (Y forward and back) and turns (X). C up and C down look up and down, so a held C up pitches the
      * view into the ceiling: no combat pad presses either. */
     out->y = (int8_t)((t / 150) % 5 == 4 ? -50 : 70);      /* run forward, back off now and then */
@@ -186,8 +220,8 @@ static void fail(RunnerScript *script, const RunnerStep *step, const RunnerView 
 {
     script->status = RUNNER_FAILED;
     script->measuring = 0;
-    snprintf(script->failure, sizeof script->failure, "step %zu (%s): %s after %ld polls, owner %d, match %d",
-             script->step + 1, step->note ? step->note : "", why, script->step_poll, view->owner, view->match);
+    (void)snprintf(script->failure, sizeof script->failure, "step %zu (%s): %s after %ld polls, owner %d, match %d",
+                   script->step + 1, step->note ? step->note : "", why, script->step_poll, view->owner, view->match);
 }
 
 static void next(RunnerScript *script)
@@ -199,7 +233,7 @@ static void next(RunnerScript *script)
 static int plays(const RunnerStep *step, int pad)
 {
     const unsigned mask = step->pads ? step->pads : 1u;
-    return (mask >> pad) & 1u;
+    return ((mask >> (unsigned)pad) & 1U) != 0U;
 }
 
 /* What is wrong with a pinned weapon after a pass over one of its modes, or NULL. */
@@ -241,7 +275,13 @@ static int arms_check(RunnerScript *script, const RunnerStep *step, const Runner
             fail(script, step, view, "a player was shot down in every try,");
             return 0;
         }
-        while (script->scenario->steps[script->step].kind != RUNNER_STEP_ARMS) --script->step;
+        size_t back = script->step;
+        while (back > 0 && script->scenario->steps[back].kind != RUNNER_STEP_ARMS) --back;
+        if (script->scenario->steps[back].kind != RUNNER_STEP_ARMS) {
+            fail(script, step, view, "a player was shot down with no weapon check to begin again,");
+            return 0;
+        }
+        script->step = back;
         script->step_poll = 0;
         return 0;
     }
@@ -254,7 +294,7 @@ static int arms_check(RunnerScript *script, const RunnerStep *step, const Runner
         if (fault) {
             const char *name = runner_weapon_name(weapon);
             char why[160];
-            snprintf(why, sizeof why, "seat %d with weapon %d %s %s,", seat, weapon, name ? name : "?", fault);
+            (void)snprintf(why, sizeof why, "seat %d with weapon %d %s %s,", seat, weapon, name ? name : "?", fault);
             fail(script, step, view, why);
             return 0;
         }
@@ -336,7 +376,7 @@ void runner_script_poll(RunnerScript *script, const RunnerView *view, RunnerPad 
         }
         case RUNNER_STEP_BOSS: {
             const int bit = step->arg - RUNNER_BOSS_KIND_FIRST;
-            if (bit >= 0 && bit < RUNNER_BOSS_KINDS && view->match && ((view->boss_kinds >> bit) & 1u)) {
+            if (bit >= 0 && bit < RUNNER_BOSS_KINDS && view->match && ((view->boss_kinds >> (unsigned)bit) & 1U)) {
                 next(script);
                 continue;
             }
@@ -364,8 +404,8 @@ void runner_script_poll(RunnerScript *script, const RunnerView *view, RunnerPad 
             }
             if (++script->step_poll > step->polls) {
                 char why[96];
-                snprintf(why, sizeof why, "the game's screen is %dx%d, not the marked %dx%d,", view->screen_w,
-                         view->screen_h, script->marked_w, script->marked_h);
+                (void)snprintf(why, sizeof why, "the game's screen is %dx%d, not the marked %dx%d,", view->screen_w,
+                               view->screen_h, script->marked_w, script->marked_h);
                 fail(script, step, view, why);
             }
             return;
@@ -393,10 +433,10 @@ void runner_script_poll(RunnerScript *script, const RunnerView *view, RunnerPad 
             if (view->seated_level != want->level || view->seated_humans != want->humans ||
                 view->seated_bots != want->bots || (kind_matters && view->seated_kind != want->kind)) {
                 char why[256]; /* eight numbers of up to 11 characters and the words around them */
-                snprintf(why, sizeof why,
-                         "the game seated %d humans and %d bots on level %d, mode %d, not %d, %d, %d and %d,",
-                         view->seated_humans, view->seated_bots, view->seated_level, view->seated_kind, want->humans,
-                         want->bots, want->level, want->kind);
+                (void)snprintf(why, sizeof why,
+                               "the game seated %d humans and %d bots on level %d, mode %d, not %d, %d, %d and %d,",
+                               view->seated_humans, view->seated_bots, view->seated_level, view->seated_kind,
+                               want->humans, want->bots, want->level, want->kind);
                 fail(script, step, view, why);
                 return;
             }
@@ -407,7 +447,7 @@ void runner_script_poll(RunnerScript *script, const RunnerView *view, RunnerPad 
             if (script->step_poll < step->polls) {
                 for (int p = 0; p < RUNNER_PADS; ++p)
                     if (plays(step, p)) pads[p].buttons = step->buttons;
-            } else if (script->step_poll >= step->polls + step->arg) {
+            } else if (script->step_poll >= (long long)step->polls + step->arg) {
                 next(script);
                 continue;
             }
@@ -422,8 +462,8 @@ void runner_script_poll(RunnerScript *script, const RunnerView *view, RunnerPad 
             if (step->kind == RUNNER_STEP_STICK)
                 for (int p = 0; p < RUNNER_PADS; ++p)
                     if (plays(step, p)) {
-                        pads[p].x = (int8_t)(step->arg >> 8);
-                        pads[p].y = (int8_t)(step->arg & 0xff);
+                        pads[p].x = (int8_t)((uint32_t)step->arg >> 8U);
+                        pads[p].y = (int8_t)((uint32_t)step->arg & 0xFFU);
                     }
             ++script->step_poll;
             return;

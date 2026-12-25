@@ -2,7 +2,6 @@
 #include "cl_runner_catalog.h"
 #include <ctype.h>
 #include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
 
 /* The arena, weapon and demo tables and the seed parsers are the engine's (code/qcommon/com_matchspec.h): the runner
@@ -644,9 +643,9 @@ static void build_permutations(void)
             const char *mode = kind == 1 ? "Frag Tag" : "Bloodlust";
             for (int humans = 1; humans <= PERM_PLAYERS; ++humans, ++at) {
                 char(*t)[PERM_TEXT] = perm_text[at];
-                snprintf(t[0], PERM_TEXT, "match-%dp-%s-%s", humans, slug, kind == 1 ? "fragtag" : "bloodlust");
-                snprintf(t[1], PERM_TEXT, "%d Player %s on %s", humans, mode, title);
-                snprintf(t[2], PERM_TEXT, "%d players and %d bots, %s on %s", humans, 4 - humans, mode, title);
+                (void)snprintf(t[0], PERM_TEXT, "match-%dp-%s-%s", humans, slug, kind == 1 ? "fragtag" : "bloodlust");
+                (void)snprintf(t[1], PERM_TEXT, "%d Player %s on %s", humans, mode, title);
+                (void)snprintf(t[2], PERM_TEXT, "%d players and %d bots, %s on %s", humans, 4 - humans, mode, title);
                 RunnerScenario *s = &perm[at];
                 s->id = t[0];
                 s->name = t[1];
@@ -705,9 +704,10 @@ static void build_arms(void)
         const int first = i * RUNNER_SEATS;
         const int last = first + RUNNER_SEATS <= RUNNER_WEAPONS ? first + RUNNER_SEATS - 1 : RUNNER_WEAPONS - 1;
         char(*t)[PERM_TEXT] = arms_text[i];
-        snprintf(t[0], PERM_TEXT, "weapon-fire-%d-%d", first, last);
-        snprintf(t[1], PERM_TEXT, "Weapon Fire of Weapons %d to %d", first, last);
-        snprintf(t[2], PERM_TEXT, "4 players on HOPELESS, both modes of weapons %d to %d in every condition", first, last);
+        (void)snprintf(t[0], PERM_TEXT, "weapon-fire-%d-%d", first, last);
+        (void)snprintf(t[1], PERM_TEXT, "Weapon Fire of Weapons %d to %d", first, last);
+        (void)snprintf(t[2], PERM_TEXT, "4 players on HOPELESS, both modes of weapons %d to %d in every condition", first,
+                       last);
         RunnerScenario *s = &arms[i];
         s->id = t[0];
         s->name = t[1];
@@ -763,7 +763,7 @@ int runner_weapon_find(const char *text)
 
 unsigned runner_weapon_needs(int weapon)
 {
-    enum { BOTH = RUNNER_PRIMARY_AMMO | RUNNER_ALTERNATE | RUNNER_ALTERNATE_AMMO };
+#define BOTH (RUNNER_PRIMARY_AMMO | RUNNER_ALTERNATE | RUNNER_ALTERNATE_AMMO)
     static const uint8_t needs[RUNNER_WEAPONS] = {
         RUNNER_ALTERNATE, /* Warhammer: a charged swing */
         BOTH, BOTH, BOTH, BOTH, BOTH,
@@ -776,18 +776,18 @@ unsigned runner_weapon_needs(int weapon)
         RUNNER_PRIMARY_AMMO | RUNNER_PRIMARY_TARGET, /* Cerebral Bore */
         RUNNER_PRIMARY_AMMO, RUNNER_PRIMARY_AMMO, RUNNER_PRIMARY_AMMO,
     };
+#undef BOTH
     return weapon >= 0 && weapon < RUNNER_WEAPONS ? needs[weapon] : 0;
 }
 
 static void seed_fail(char *err, size_t size, const char *what, const char *value)
 {
-    if (err && size) snprintf(err, size, "%s: \"%s\"", what, value);
+    if (err && size) (void)snprintf(err, size, "%s: \"%s\"", what, value);
 }
 
 int runner_seed_apply(RunnerMatch *match, RunnerSeedKind kind, const char *value, char *err, size_t err_size)
 {
-    char *end;
-    long n;
+    int n = 0;
     if (!match || !value || !*value) {
         seed_fail(err, err_size, "empty seed", value ? value : "");
         return 0;
@@ -795,13 +795,12 @@ int runner_seed_apply(RunnerMatch *match, RunnerSeedKind kind, const char *value
     switch (kind) {
     case RUNNER_SEED_BOTS:
     case RUNNER_SEED_VIEWPORTS:
-        n = strtol(value, &end, 10);
-        if (*end || n < (kind == RUNNER_SEED_BOTS ? RUNNER_DEMO_BOTS_MIN : 0) || n > RUNNER_SEATS) {
+        if (!Com_MatchParseInt(value, kind == RUNNER_SEED_BOTS ? RUNNER_DEMO_BOTS_MIN : 0, RUNNER_SEATS, &n)) {
             seed_fail(err, err_size, kind == RUNNER_SEED_BOTS ? "bots take 2 to 4" : "viewports take 0 to 4", value);
             return 0;
         }
-        if (kind == RUNNER_SEED_BOTS) match->bots = (int)n;
-        else match->viewports = (int)n;
+        if (kind == RUNNER_SEED_BOTS) match->bots = n;
+        else match->viewports = n;
         return 1;
     case RUNNER_SEED_ARENA:
         n = Com_MatchLevelFind(value);
@@ -809,7 +808,7 @@ int runner_seed_apply(RunnerMatch *match, RunnerSeedKind kind, const char *value
             seed_fail(err, err_size, "no such arena", value);
             return 0;
         }
-        match->level = (int)n;
+        match->level = n;
         return 1;
     case RUNNER_SEED_CHARACTERS:
         return Com_MatchParseSeats(value, Com_MatchCharacterFind, match->characters, "no such character list", err,

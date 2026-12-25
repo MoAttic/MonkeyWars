@@ -31,7 +31,7 @@ static struct {
 } capture;
 
 /**
- * Starts the capture of a run.
+ * Starts the capture of a run. A refused setup leaves no capture running.
  *
  * @param setup What to capture.
  * @param error Receives the reason of a refusal.
@@ -40,26 +40,36 @@ static struct {
  */
 bool CL_CaptureOpen(const CL_CaptureSetup *setup, char *error, size_t capacity) {
     memset(&capture, 0, sizeof capture);
-    if (!Com_TickTrackParse(setup->flyover_ticks, &capture.flyover) ||
-        !Com_TickTrackParse(setup->match_ticks, &capture.match)) {
-        snprintf(error, capacity, "capture: a tick list is rising numbers up to %d joined by commas, at most %d of them",
-                 COM_TICK_SHOT_LAST, COM_TICK_SHOT_MAX);
+    if (!setup) {
+        (void)snprintf(error, capacity, "capture: no setup");
         return false;
     }
-    if (capture.flyover.count + capture.match.count > 0) {
+    Com_TickTrack flyover = {.count = 0}, match = {.count = 0};
+    if (!Com_TickTrackParse(setup->flyover_ticks, &flyover) ||
+        !Com_TickTrackParse(setup->match_ticks, &match)) {
+        (void)snprintf(
+            error, capacity,
+            "capture: a tick list is rising numbers up to %d joined by commas, at most %d of them",
+            COM_TICK_SHOT_LAST, COM_TICK_SHOT_MAX);
+        return false;
+    }
+    if (flyover.count + match.count > 0) {
         if (setup->threaded) {
-            snprintf(error, capacity, "capture: a tick list needs r_smp 0");
+            (void)snprintf(error, capacity, "capture: a tick list needs r_smp 0");
             return false;
         }
         const size_t length = setup->directory ? strlen(setup->directory) : 0;
         if (!length || length >= sizeof capture.directory || !setup->save) {
-            snprintf(error, capacity, "capture: a tick list needs the folder of its stills in cl_shotDir");
+            (void)snprintf(error, capacity,
+                           "capture: a tick list needs the folder of its stills in cl_shotDir");
             return false;
         }
         memcpy(capture.directory, setup->directory, length + 1);
         capture.save = setup->save;
         capture.lockstep = true;
     }
+    capture.flyover = flyover;
+    capture.match = match;
     capture.badge_seed = setup->badge_seed;
     return true;
 }
@@ -83,7 +93,20 @@ int Capture_FixedStep(void) {
 }
 
 /**
- * Asks for a still of the frame just built.
+ * Counts the still no picture wrote, if one is waiting, as failed.
+ */
+static void drop_due(void) {
+    if (!capture.due)
+        return;
+    (void)fprintf(stderr, "capture: FAILED %s tick %u, no picture was written for it\n", capture.due,
+                  capture.due_tick);
+    ++capture.failed;
+    capture.due = nullptr;
+}
+
+/**
+ * Asks for a still of the frame just built. A still still waiting for its picture is lost, so it
+ * fails.
  *
  * @param sequence Name of the sequence, which the file name starts with.
  * @param tick The tick.
@@ -91,14 +114,32 @@ int Capture_FixedStep(void) {
  * @param drawn 0 for a frame that had nothing to draw, which is a failed still.
  */
 static void ask(const char *sequence, uint32_t tick, float seconds, int drawn) {
+    drop_due();
     if (!drawn) {
-        fprintf(stderr, "capture: FAILED %s tick %u, the frame had nothing to draw\n", sequence, tick);
+        (void)fprintf(stderr, "capture: FAILED %s tick %u, the frame had nothing to draw\n",
+                      sequence, tick);
         ++capture.failed;
         return;
     }
     capture.due = sequence;
     capture.due_tick = tick;
     capture.due_seconds = seconds;
+}
+
+/**
+ * Turns the camera position of a flyover into its tick.
+ *
+ * @param seconds Position of the camera.
+ * @param tick Receives the tick, at most one past the last a list can name.
+ * @return False for a position that is no number or lies before the start.
+ */
+static bool flyover_tick(float seconds, uint32_t *tick) {
+    const float ticks = seconds * TICKS_PER_SECOND;
+    if (!isfinite(seconds) || ticks <= -0.5f)
+        return false;
+    *tick = ticks > (float)COM_TICK_SHOT_LAST ? (uint32_t)COM_TICK_SHOT_LAST + 1U
+                                              : (uint32_t)lroundf(ticks);
+    return true;
 }
 
 /**
@@ -113,15 +154,17 @@ void Capture_FrameBuilt(int flyover, float seconds, int playing, int drawn) {
     if (!capture.lockstep)
         return;
     if (flyover) {
-        const uint32_t tick = (uint32_t)lroundf(seconds * TICKS_PER_SECOND);
+        uint32_t tick = 0;
         capture.flyover_seen = true;
-        if (Com_TickTrackAt(&capture.flyover, tick))
+        if (flyover_tick(seconds, &tick) && Com_TickTrackAt(&capture.flyover, tick))
             ask("flyover", tick, seconds, drawn);
     } else if (capture.flyover_seen) {
         Com_TickTrackEnd(&capture.flyover);
     }
     if (playing) {
-        const uint32_t tick = capture.match_tick++;
+        const uint32_t tick = capture.match_tick;
+        if (capture.match_tick < UINT32_MAX)
+            ++capture.match_tick;
         if (Com_TickTrackAt(&capture.match, tick))
             ask("match", tick, 0.0f, drawn);
     }
@@ -134,7 +177,7 @@ void Capture_FrameBuilt(int flyover, float seconds, int playing, int drawn) {
  * @param profile The profile record.
  */
 void Capture_SeedProfile(int slot, void *profile) {
-    if (capture.badge_seed)
+    if (capture.badge_seed && profile && slot >= 0)
         Com_BadgeSeedApply(profile, slot, capture.badge_seed);
 }
 
@@ -147,8 +190,8 @@ static bool report(void) {
     const size_t missed = capture.flyover.missed + capture.match.missed;
     const bool whole = capture.failed == 0 && missed == 0;
     if (!capture.reported)
-        fprintf(stderr, "capture: %s, %u written, %u failed, %zu missed\n", whole ? "complete" : "INCOMPLETE",
-                capture.saved, capture.failed, missed);
+        (void)fprintf(stderr, "capture: %s, %u written, %u failed, %zu missed\n",
+                      whole ? "complete" : "INCOMPLETE", capture.saved, capture.failed, missed);
     capture.reported = true;
     return whole;
 }
@@ -161,14 +204,16 @@ void CL_CapturePicture(void) {
         return;
     if (capture.due) {
         char path[PATH_BYTES];
-        snprintf(path, sizeof path, "%s/%s_%06u.ppm", capture.directory, capture.due, capture.due_tick);
-        if (capture.save(path)) {
+        const int length = snprintf(path, sizeof path, "%s/%s_%06u.ppm", capture.directory,
+                                    capture.due, capture.due_tick);
+        if (length > 0 && (size_t)length < sizeof path && capture.save(path)) {
             ++capture.saved;
-            fprintf(stderr, "capture: %s tick %u seconds %.6f %s\n", capture.due, capture.due_tick,
-                    (double)capture.due_seconds, path);
+            (void)fprintf(stderr, "capture: %s tick %u seconds %.6f %s\n", capture.due,
+                          capture.due_tick, (double)capture.due_seconds, path);
         } else {
             ++capture.failed;
-            fprintf(stderr, "capture: FAILED %s tick %u, cannot write %s\n", capture.due, capture.due_tick, path);
+            (void)fprintf(stderr, "capture: FAILED %s tick %u, cannot write %s\n", capture.due,
+                          capture.due_tick, path);
         }
         capture.due = nullptr;
     }
@@ -184,6 +229,7 @@ void CL_CapturePicture(void) {
 bool CL_CaptureClose(void) {
     bool whole = true;
     if (capture.lockstep) {
+        drop_due();
         Com_TickTrackEnd(&capture.flyover);
         Com_TickTrackEnd(&capture.match);
         whole = report();

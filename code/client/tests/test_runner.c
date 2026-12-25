@@ -1,0 +1,290 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* The runner's program side with fakes at the game, pad, screen and SDL seams: refused command lines, the summary of
+ * good and cut off reports, and one measured run whose pictures arrive at 984 Hz and 37 Hz. argv[1] is a scratch folder
+ * the test may write. No window opens. */
+#include "client/cl_runner.h"
+#include "client/cl_runner_rig.h"
+#include "game/include/PORT/RUNNER_MATCH.H"
+#include "input/in_script.h"
+#include "motech/status.h"
+#include "qcommon/com_rng.h"
+#include "test_check.h"
+#include "ui/ui_screen.h"
+#include <SDL3/SDL.h>
+#include <stdlib.h>
+#include <string.h>
+
+static uint64_t now_ns = 1;
+static unsigned quits;
+
+/**
+ * The fake clock.
+ *
+ * @return The time the test set.
+ */
+Uint64 SDL_GetTicksNS(void) {
+    return now_ns;
+}
+
+/**
+ * Counts the quit events.
+ *
+ * @param event The event.
+ * @return True.
+ */
+bool SDL_PushEvent(SDL_Event *event) {
+    quits += event->type == SDL_EVENT_QUIT;
+    return true;
+}
+
+/**
+ * The fake error text.
+ *
+ * @return An empty text.
+ */
+const char *SDL_GetError(void) {
+    return "";
+}
+
+/**
+ * No screen is open.
+ *
+ * @param layer The layer asked.
+ * @return -1.
+ */
+int UI_ScreenTop(int layer) {
+    (void)layer;
+    return -1;
+}
+
+/**
+ * No match runs.
+ *
+ * @return 0.
+ */
+int Runner_MatchInPlay(void) {
+    return 0;
+}
+
+/**
+ * No level is in play.
+ *
+ * @return -1.
+ */
+int Runner_LevelInPlay(void) {
+    return -1;
+}
+
+/**
+ * No bot is seated.
+ *
+ * @return 0.
+ */
+int Runner_BotsSeated(void) {
+    return 0;
+}
+
+/**
+ * The weapon check is not under test.
+ *
+ * @param condition Ignored.
+ * @param restart Ignored.
+ * @param arms Ignored.
+ */
+void Weapon_CheckArms(int condition, int restart, RunnerArms arms[RUNNER_SEATS]) {
+    (void)condition;
+    (void)restart;
+    (void)arms;
+}
+
+/**
+ * Takes a scripted pad.
+ *
+ * @param player Port.
+ * @param buttons Ignored.
+ * @param stick_x Ignored.
+ * @param stick_y Ignored.
+ * @return 0.
+ */
+int IN_ScriptPad(int player, uint16_t buttons, int stick_x, int stick_y) {
+    (void)buttons;
+    (void)stick_x;
+    (void)stick_y;
+    Test_Check(player >= 0 && player < 4, "one of the four ports");
+    return 0;
+}
+
+/**
+ * No match runs, so no step of it is reported.
+ *
+ * @return 0.
+ */
+uint64_t Com_RngSharedStep(void) {
+    return 0;
+}
+
+/**
+ * Never reached with no match.
+ *
+ * @param bytes Ignored.
+ * @return MOTECH_OK.
+ */
+int Com_RngSharedWrite(uint8_t *bytes) {
+    (void)bytes;
+    return MOTECH_OK;
+}
+
+/**
+ * Boots the runner with a command line.
+ *
+ * @param count Number of words.
+ * @param words The words after the program name.
+ * @return What RageRunner_Boot answered.
+ */
+static int boot(int count, const char *const *words) {
+    static char text[16][512];
+    static char *line[17];
+    int argc = count + 1;
+    (void)snprintf(text[0], sizeof text[0], "game");
+    for (int i = 0; i < count; ++i)
+        (void)snprintf(text[i + 1], sizeof text[0], "%s", words[i]);
+    for (int i = 0; i < argc; ++i)
+        line[i] = text[i];
+    line[argc] = NULL;
+    char **argv = line;
+    return RageRunner_Boot(&argc, &argv);
+}
+
+#define BOOT(...) \
+    boot((int)(sizeof((const char *const[]){__VA_ARGS__}) / sizeof(char *)), (const char *const[]){__VA_ARGS__})
+
+/** A command line that is wrong is refused and leaves no scenario behind. */
+static void refused_lines(void) {
+    Test_Check(BOOT("+set", "a", "1") == -1, "a normal run goes on");
+    Test_Check(BOOT("--runner") == 2, "a scenario needs a name");
+    Test_Check(BOOT("--runner", "menus", "--runner-report") == 2, "a report needs a path");
+    Test_Check(BOOT("--runner-summary") == 2, "a summary needs a folder");
+    Test_Check(BOOT("--runner", "no-such") == 2, "no such scenario");
+    static const char *const speeds[] = {"fast", "", "-1", "1001", "1x", " 1", "99999999999999999999"};
+    for (size_t i = 0; i < sizeof speeds / sizeof speeds[0]; ++i)
+        Test_Check(BOOT("--runner", "menus", "--runner-speed", speeds[i]) == 2, "no such speed");
+    Test_Check(BOOT("--runner", "menus", "--runner-steps", "start nonsense") == 2, "no such step");
+    Test_Check(BOOT("--runner", "menus", "--runner-arena", "nowhere") == 2, "no such arena");
+    Test_Check(RageRunner_Speed() == 1 && RageRunner_Exit(7) == 7, "no scenario runs");
+}
+
+/**
+ * Writes a file in the scratch folder, or removes it.
+ *
+ * @param folder The folder.
+ * @param name File name.
+ * @param text Its text, NULL to remove it.
+ */
+static void place(const char *folder, const char *name, const char *text) {
+    char path[512];
+    (void)snprintf(path, sizeof path, "%s/%s", folder, name);
+    if (!text) {
+        (void)remove(path);
+        return;
+    }
+    FILE *f = fopen(path, "wb");
+    Test_Check(f != NULL, "a scratch file");
+    (void)fputs(text, f);
+    Test_Check(fclose(f) == 0, "written");
+}
+
+/**
+ * Reads a file of the scratch folder.
+ *
+ * @param folder The folder.
+ * @param name File name.
+ * @return Its text in a static buffer.
+ */
+static const char *slurp(const char *folder, const char *name) {
+    static char text[65536];
+    char path[512];
+    (void)snprintf(path, sizeof path, "%s/%s", folder, name);
+    FILE *f = fopen(path, "rb");
+    Test_Check(f != NULL, "the file is there");
+    text[fread(text, 1, sizeof text - 1, f)] = 0;
+    (void)fclose(f);
+    return text;
+}
+
+/**
+ * A report that was cut off fails the summary and stays out of summary.json.
+ *
+ * @param folder The scratch folder.
+ */
+static void summaries(const char *folder) {
+    place(folder, "menus.json", "{\"status\": \"passed\", \"fps\": {\"min_fps\": 37.00, \"p1_fps\": nan}}\n");
+    static const char *const cut[] = {"{\"status\": \"passed\", \"fps\": {\"min_fps\": 37}", "", "passed",
+                                      "{\"status\": \"passed\"} trailing", "{\"status\": \"passed\", \"name\": \"}"};
+    for (size_t i = 0; i < sizeof cut / sizeof cut[0]; ++i) {
+        place(folder, "1p-hopeless.json", cut[i]);
+        Test_Check(BOOT("--runner-summary", folder) == 1, "a cut off report fails");
+        const char *summary = slurp(folder, "summary.json");
+        Test_Check(strstr(summary, "\"ran\": 2, \"failed\": 1") && strstr(summary, "malformed report"),
+                   "it is counted and named");
+    }
+    place(folder, "1p-hopeless.json", NULL);
+    Test_Check(BOOT("--runner-summary", folder) == 0, "the whole report passes");
+    Test_Check(strstr(slurp(folder, "summary.json"), "\"ran\": 1, \"failed\": 0") != NULL, "one ran");
+    place(folder, "menus.json", NULL);
+    Test_Check(BOOT("--runner-summary", folder) == 1, "a folder with no report fails");
+}
+
+/**
+ * One measured run: 98 pictures at 984 Hz and 2 at 37 Hz, then the report and the quit.
+ *
+ * @param folder The scratch folder.
+ */
+static void measured_run(const char *folder) {
+    static char report[512];
+    (void)snprintf(report, sizeof report, "%s/run.json", folder);
+    static char words[][24] = {"game",           "--runner",    "menus", "--runner-speed", "0",
+                               "--runner-steps", "measure=101", "+set",  "name",           "value"};
+    static char flag[] = "--runner-report";
+    static char *line[] = {words[0], words[1], words[2], words[3], words[4], words[5], words[6],
+                           flag,     report,   words[7], words[8], words[9], NULL};
+    int argc = 12;
+    char **argv = line;
+    Test_Check(RageRunner_Boot(&argc, &argv) == -1, "the run starts");
+    Test_Check(argc == 28 && strcmp(argv[0], "game") == 0 && strcmp(argv[1], "+set") == 0 &&
+                   strcmp(argv[25], "+set") == 0 && strcmp(argv[27], "value") == 0 && argv[28] == NULL,
+               "the runner's settings come ahead of the caller's");
+    Test_Check(RageRunner_Speed() == 0, "unpaced");
+    RageRunner_LiveOpen();
+    for (int poll = 1; poll <= 102 && !quits; ++poll) {
+        RageRunner_Poll();
+        now_ns += poll == 40 || poll == 80 ? 1000000000 / 37 : 1000000000 / 984;
+        RageRunner_UnlockCheck(1);
+        RageRunner_Picture();
+        RageRunner_Interval();
+    }
+    Test_Check(quits == 1, "the window is asked to close once");
+    RageRunner_Interval();
+    RageRunner_LiveClose();
+    Test_Check(quits == 1 && RageRunner_Exit(5) == 0, "the run passed");
+    const char *text = slurp(folder, "run.json");
+    Test_Check(strstr(text, "\"status\": \"passed\"") && strstr(text, "\"frames\": 100, \"seconds\""), "100 frames");
+    Test_Check(strstr(text, "\"min_fps\": 37.00, \"p1_fps\": 37.00") && strstr(text, "\"median_fps\": 984.25") &&
+                   strstr(text, "\"max_fps\": 984.25"),
+               "the figures of both rates");
+    Test_Check(strstr(text, "\"available\": 0") && text[strlen(text) - 2] == '}', "a whole report");
+}
+
+/**
+ * Runs the runner checks.
+ *
+ * @param argc Argument count.
+ * @param argv The scratch folder is argv[1].
+ * @return 0 when every check passed.
+ */
+int main(int argc, char **argv) {
+    Test_Check(argc == 2, "a scratch folder");
+    refused_lines();
+    summaries(argv[1]);
+    measured_run(argv[1]);
+    return 0;
+}

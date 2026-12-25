@@ -228,10 +228,10 @@ static int trials_catalog(int owner, const MwuiAction *action) {
     if (action->id == TRIALS_ID_OPTIONS) {
         return action->kind == MWUI_ACT_ACTIVATE ? trials_options() : MOTECH_OK;
     }
-    const int trial = action->id - TRIALS_ID_LEVEL_FIRST;
-    if (trial < 0 || trial >= TRIALS_LEVEL_COUNT) {
+    if (action->id < TRIALS_ID_LEVEL_FIRST || action->id >= TRIALS_ID_LEVEL_FIRST + TRIALS_LEVEL_COUNT) {
         return MOTECH_ERR_NOT_FOUND;
     }
+    const int trial = action->id - TRIALS_ID_LEVEL_FIRST;
     if (!Defs_TestBit(g_trialCatalogue.owned, trial)) {
         return MOTECH_ERR_INVALID;
     }

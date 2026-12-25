@@ -91,10 +91,14 @@ void Setup_Release(void) {
 
 int Setup_Choose(int row) {
     MatchState *match = Match_StateGet();
+
+    if (row < MATCH_ROW_ENTRY) {
+        return MOTECH_ERR_NOT_FOUND;
+    }
     const int category = (row - MATCH_ROW_ENTRY) / MATCH_ENTRY_STRIDE;
     const int entry = (row - MATCH_ROW_ENTRY) % MATCH_ENTRY_STRIDE;
 
-    if (row < MATCH_ROW_ENTRY || category >= MATCH_CATEGORY_COUNT ||
+    if (category >= MATCH_CATEGORY_COUNT ||
         entry >= ScenarioSetup_GetCategoryEntryCount(ScenarioSetup_CategoryToList(category))) {
         return MOTECH_ERR_NOT_FOUND;
     }

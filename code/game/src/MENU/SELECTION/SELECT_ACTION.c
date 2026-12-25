@@ -231,10 +231,11 @@ static int select_equipment_action(const MwuiAction *action) {
     if (g_equipmentAndResultsScreen == nullptr) {
         return MOTECH_ERR_INVALID;
     }
-    const int slot = action->id - UI_SELECT_ID_EQUIP_ROW;
-    if (slot < 0 || slot >= UI_SELECT_PLAYERS * UI_SELECT_EQUIP_ROWS) {
+    if (action->id < UI_SELECT_ID_EQUIP_ROW ||
+        action->id >= UI_SELECT_ID_EQUIP_ROW + UI_SELECT_PLAYERS * UI_SELECT_EQUIP_ROWS) {
         return MOTECH_ERR_NOT_FOUND;
     }
+    const int slot = action->id - UI_SELECT_ID_EQUIP_ROW;
     /* The pointer reaches every rack and turns the one of its own player alone. */
     if (slot / UI_SELECT_EQUIP_ROWS != player || !Equip_PlayerIsChoosing(player)) {
         return MOTECH_OK;

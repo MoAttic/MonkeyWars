@@ -21,7 +21,7 @@ typedef enum DbgSwitch {
 } DbgSwitch;
 
 /**
- * Tells whether the debug switches are on: the environment names RAGE_DEBUG_SWITCHES with a value other than 0.
+ * Tells whether the debug switches are on: the environment names RAGE_DEBUG_SWITCHES with a value that is not empty and not 0.
  * @return True when the switches are on.
  */
 bool Dbg_SwitchesOn(void);
@@ -29,7 +29,8 @@ bool Dbg_SwitchesOn(void);
 /**
  * Reads one switch.
  * @param option The switch.
- * @return The environment text, or nullptr when the switches are off or the variable is not set.
+ * @return The environment text, or nullptr when the switches are off, the option is unknown, or the variable is unset
+ * or empty.
  */
 const char *dbg_env(DbgSwitch option);
 

@@ -2,16 +2,17 @@
 #include "dbg_switches.h"
 
 #include <stdlib.h>
+#include <string.h>
 
 /**
  * Tells whether the debug switches are on.
  *
- * @return True when RAGE_DEBUG_SWITCHES is set to anything other than 0.
+ * @return True when RAGE_DEBUG_SWITCHES is set, not empty and not 0.
  */
 bool Dbg_SwitchesOn(void) {
 #ifdef RAGE_DEBUG_SWITCHES
     const char *gate = getenv("RAGE_DEBUG_SWITCHES");
-    return gate && *gate && *gate != '0';
+    return gate && *gate && strcmp(gate, "0") != 0;
 #else
     return false;
 #endif
@@ -21,7 +22,8 @@ bool Dbg_SwitchesOn(void) {
  * Reads one diagnostic switch from the environment.
  *
  * @param option The switch.
- * @return The environment text, or nullptr when the switches are off or the variable is not set.
+ * @return The environment text, or nullptr when the switches are off, the option is unknown, or the variable is unset
+ * or empty.
  */
 const char *dbg_env(DbgSwitch option) {
 #ifdef RAGE_DEBUG_SWITCHES
@@ -32,7 +34,8 @@ const char *dbg_env(DbgSwitch option) {
     };
     if (!Dbg_SwitchesOn() || (unsigned)option >= sizeof names / sizeof *names)
         return nullptr;
-    return getenv(names[option]);
+    const char *value = getenv(names[option]);
+    return value && *value ? value : nullptr;
 #else
     (void)option;
     return nullptr;

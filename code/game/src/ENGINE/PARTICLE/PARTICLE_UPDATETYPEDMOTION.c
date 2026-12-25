@@ -535,17 +535,20 @@ void Particle_UpdateTypedMotion(Shared_Particle *particle)
   }
   attractionTarget = ((LevelActor *)(particle->target));
 #line 552
-  attractionTargetHeight = InstHdr_GetActorBaseOffset(attractionTarget);
-  targetPosition = attractionTarget->position0;
-  targetPosition.y += attractionTargetHeight;
-  Graphu64_SubtractVectors(&offsetToTarget, &targetPosition, &particle->inst.pos);
-  tracking_min = g_particleTrackingMinimum;
-  tracking_max = g_particleTrackingMaximum;
-  offsetToTarget.x *= Graphu64_RandomBetween(tracking_min, tracking_max);
-  offsetToTarget.y *= Graphu64_RandomBetween(tracking_min, tracking_max);
-  offsetToTarget.z *= Graphu64_RandomBetween(tracking_min, tracking_max);
   motionVector = (void *) (&particle->inst.velocity.x);
-  Graphu64_AddVec3(motionVector, motionVector, &offsetToTarget);
+  if (attractionTarget != 0)
+  {
+    attractionTargetHeight = InstHdr_GetActorBaseOffset(attractionTarget);
+    targetPosition = attractionTarget->position0;
+    targetPosition.y += attractionTargetHeight;
+    Graphu64_SubtractVectors(&offsetToTarget, &targetPosition, &particle->inst.pos);
+    tracking_min = g_particleTrackingMinimum;
+    tracking_max = g_particleTrackingMaximum;
+    offsetToTarget.x *= Graphu64_RandomBetween(tracking_min, tracking_max);
+    offsetToTarget.y *= Graphu64_RandomBetween(tracking_min, tracking_max);
+    offsetToTarget.z *= Graphu64_RandomBetween(tracking_min, tracking_max);
+    Graphu64_AddVec3(motionVector, motionVector, &offsetToTarget);
+  }
   Graphu64_ClampMotionLength(motionVector, Menu_ExpandFloatHighWord((s32) ((BallisticParams *)(Effect_PackRef(g_world.batchSlotPool.resource, ((EffectEntry *)particle->desc)->physicsRef)))->speedLimitHi));
   return;
   block_24:

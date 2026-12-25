@@ -242,18 +242,16 @@ void Gobjinst_DispatchAnimationIntervalEvents(char *obj, void *anim, f32 from, f
                 if (checkMask && (g_animationEventEffectDescriptors[events[i].effect].offset & 4)) {
                     if (resource == 0) {
                         resource = Gobjinst_RequestAnimatedModelVariant(obj, ((LevelActor *) obj)->team);
-                        if (resource == 0) {
-                            goto masked;
-                        }
-                        table = Geometry_ModelHitboxes(Geometry_ModelBlockKey(*resource));
-                        if (table == 0) {
-                            goto masked;
+                        if (resource != 0) {
+                            table = Geometry_ModelHitboxes(Geometry_ModelBlockKey(*resource));
                         }
 #line 241
                     }
-                    fire = ((struct AnimationEventMaskView *) (((char *) table) + ((events[i].bone * table->entrySize) + ((ptrdiff_t)offsetof(struct ActorAnimationEventTable, records)) + ((ptrdiff_t)offsetof(ModelBoneRecord, eventMask)))))->value & ((LevelActor *) obj)->behavior.handle;
+                    /* A model with no hit boxes has no bone mask to test, so its events all fire. */
+                    if (table != 0) {
+                        fire = ((struct AnimationEventMaskView *) (((char *) table) + ((events[i].bone * table->entrySize) + ((ptrdiff_t)offsetof(struct ActorAnimationEventTable, records)) + ((ptrdiff_t)offsetof(ModelBoneRecord, eventMask)))))->value & ((LevelActor *) obj)->behavior.handle;
+                    }
                 }
-            masked:
                 if (fire == 0) {
                     continue;
                 }

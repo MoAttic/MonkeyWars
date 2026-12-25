@@ -124,7 +124,8 @@ void Particle_DrawGroundShadow(Shared_Particle *actor, GameplayCamera *view) {
 #line 124
         health = actor->life;
         if (0.0f < health) {
-            alpha *= (health - actor->time) / health;
+            /* A particle's time passes its life on the step it expires, so the fade stops at clear. */
+            alpha *= RW_MAX_GT(health - actor->time, 0.0f) / health;
         }
     }
     point.x = actor->inst.pos.x;

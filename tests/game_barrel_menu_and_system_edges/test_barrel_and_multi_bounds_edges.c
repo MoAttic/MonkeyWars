@@ -280,7 +280,7 @@ static void test_arena_bounds(void) {
 }
 
 static void test_match_counts(void) {
-    static const s32 counts[] = {INT_MIN, -1, 0};
+    static const s8 counts[] = {SCHAR_MIN, -1, 0};
     static const s32 seats[] = {INT_MIN, -1, 4, INT_MAX};
 
     memset(&g_gameSettings, 0, sizeof g_gameSettings);
@@ -289,8 +289,8 @@ static void test_match_counts(void) {
         g_gameSettings.players = counts[i];
         Test_Check(Achieve_MatchQualifies() == 0, "a match of no size earns nothing");
     }
-    g_gameSettings.laps = INT_MAX;
-    g_gameSettings.players = INT_MAX;
+    g_gameSettings.laps = SCHAR_MAX;
+    g_gameSettings.players = SCHAR_MAX;
     Test_Check(Achieve_MatchQualifies() == 0, "a huge match with no player earns nothing");
     Frontend_AwardMatchAchievements(0, nullptr);
     for (size_t i = 0; i < sizeof seats / sizeof seats[0]; ++i) {
@@ -352,8 +352,13 @@ static void test_name_entry_seats(void) {
         (void)Setup_AppendNameCharacter(&entry, &rules);
         Setup_SetupNameSpinner(&menu);
         (void)Setup_UpdateNameCursor(nullptr, &menu);
-        Test_Check(memcmp(before, g_multiplayerNameEntryStates, sizeof before) == 0,
-                   "a seat outside has no spinner");
+        for (int seat = 0; seat < 4; ++seat) {
+            const struct NameSpinnerEntry *now = &g_multiplayerNameEntryStates[seat];
+            Test_Check(now->value == before[seat].value && now->count == before[seat].count &&
+                           now->timer == before[seat].timer &&
+                           memcmp(now->text, before[seat].text, sizeof now->text) == 0,
+                       "a seat outside has no spinner");
+        }
     }
 
     rules.player = &records[5];

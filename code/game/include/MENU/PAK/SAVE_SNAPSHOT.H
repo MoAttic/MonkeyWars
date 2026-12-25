@@ -2,8 +2,8 @@
 #define MENU_PAK_SAVE_SNAPSHOT_H
 #include "TYPES.H"
 /* The Controller Pak game snapshot Snapshot_CreateSaveSnapshot fills: a header, the 0x70-byte player block,
- * the 0x584-byte world copy and a 4-byte name. g_worldSnapshotNoteBytes bytes of note data follow it, so a saved
- * snapshot note is g_worldSnapshotNoteBytes + sizeof(SaveSnapshot) bytes (Snapshot_SaveSnapshotAndClose, Snapshot_CheckControllerPak). */
+ * the 0x584-byte world copy and a 4-byte name. g_world.noteCount bytes of note data follow it, so a saved
+ * snapshot note is g_world.noteCount + sizeof(SaveSnapshot) bytes (Snapshot_SaveSnapshotAndClose, Snapshot_CheckControllerPak). */
 typedef struct Copy70 { s32 words[28]; } Copy70;
 typedef struct Copy584 { s32 words[353]; } Copy584;
 typedef struct SaveSnapshot {

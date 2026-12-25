@@ -709,8 +709,6 @@ extern s32 g_menuBinaryChoice;
 
 extern FieldRow g_nodePairMenuEventActorKinds[];
 
-extern u8 g_controllerPakPreviewProfileName[];
-
 extern char g_pakOperationTwoStateTwoLabel[];
 
 extern void *g_pakProfileLoadSnapshotChoiceLabels[];
@@ -1003,18 +1001,11 @@ extern void *g_matchResult5023TextEu[];
 
 extern char g_pakStatusPrimaryLabel[];
 
-extern u8 g_controllerPakPreviewProfileFlags;
-
 extern const f64 g_audioFrexpZero;
 
 extern WidgetEventHandler g_frameAnimationEventHandlers;
 
 extern void Playerai_UpdateStoredRunEndPlayer(void);
-
-extern struct
-{
-  u16 value;
-} g_pakProfileSavedWordOne;
 
 extern char g_frontendVideoModeRenderConfigsFirstPad1;
 
@@ -1347,11 +1338,6 @@ extern char g_scenarioCatalogueSecondWidgetIds;
 
 extern char g_SelectPromptTextGroupFiveCase9Text[];
 
-extern struct
-{
-  u16 value;
-} g_pakProfileSavedWordTwo;
-
 extern void *g_matchResult5001TextEu[];
 
 extern FieldRow g_compactOptionsActorKinds[];
@@ -1386,11 +1372,6 @@ extern char g_SelectPromptTextGroupFourCase11Text[];
 extern float g_sinePositiveRoundingBias;
 
 extern int g_spawnActorDispatchTable;
-
-extern struct
-{
-  u16 value;
-} g_pakProfileSavedWordThree;
 
 extern s32 g_pakSnapshotLowSpacePromptUsRev1;
 

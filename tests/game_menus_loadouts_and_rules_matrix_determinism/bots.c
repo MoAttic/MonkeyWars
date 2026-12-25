@@ -1,0 +1,181 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/**
+ * @file bots.c
+ * @brief Bots from none to the most at every skill, the teams of stage opponents, and the match
+ * start wipe with the next visit of the setup after it.
+ */
+#include <string.h>
+
+#include "harness.h"
+
+/** Seats the bots of the options and checks each against the humans and the join requests. */
+static void check_seated(int humans, int bots) {
+    Test_Check(Harness_BotSeats() == bots && Join_CountUsedSlots() == bots,
+               "the match seats the bots of the options");
+    for (int i = 0; i < SEATS; i++) {
+        const Shared_PlayerSettingsRecord *seat = &g_gameSettings.playerSettings[i];
+        const bool human = i < humans;
+        const bool bot = i >= SEATS - bots;
+        Test_Check(seat->enabled == (human || bot),
+                   "humans keep the first seats and bots take the last");
+        if (bot) {
+            Test_Check(seat->locked == 1 && seat->slot == i && seat->character >= 0 &&
+                           seat->rank == 4 && seat->team <= 2 &&
+                           memchr(seat->name, '\0', sizeof seat->name) != nullptr &&
+                           seat->name[0] != '\0',
+                       "a bot has a character, a tier and a name");
+        }
+    }
+}
+
+static void check_bot_matrix(void) {
+    const MatchOptions *options = &Match_StateGet()->options;
+    for (int humans = 1; humans <= HUMANS_MAX; humans++) {
+        const int most = HUMANS_MAX - humans;
+        const int least = humans == 1;
+        for (int bots = least; bots <= most; bots++) {
+            for (int skill = 0; skill < MATCH_SKILL_COUNT; skill++) {
+                Harness_Fresh(POISON_A, 100u + (uint32_t)(humans * 40 + bots * 8 + skill));
+                Harness_SeatHumans(humans);
+                Harness_OpenOptions(0, 1);
+                Test_Check(options->bots_min == least && options->bots_max == most,
+                           "the bot row has its bounds");
+                Harness_ChooseBots(bots, skill);
+                if (bots > 0) {
+                    Test_Check(Join_ScoreJoinRequestEntries() <=
+                                       Join_GetJoinRankThreshold(bots, skill) &&
+                                   Join_GetJoinRequestRank() <= skill,
+                               "the dealt bots stay inside the budget of the skill");
+                }
+                MatchOptions_SeatBots();
+                check_seated(humans, bots);
+                MatchOptions_SeatBots();
+                check_seated(humans, bots);
+            }
+        }
+        Harness_Fresh(POISON_B, 1);
+        Harness_SeatHumans(humans);
+        Harness_OpenOptions(0, 1);
+        for (int step = 0; step <= most - least; step++) {
+            Test_Check(Harness_Match(MATCH_SCREEN_OPTIONS, MWUI_ACT_ADJUST, MATCH_ROW_BOTS, -1) ==
+                               MOTECH_OK &&
+                           options->bots >= least && options->bots <= most,
+                       "the bot row wraps inside its bounds");
+        }
+        Test_Check(options->bots == least, "a full turn comes back");
+    }
+}
+
+static void check_opponent_teams(void) {
+    u8 request[4] = {1, 3, 2, 0};
+    int teams[3] = {0};
+
+    Harness_Fresh(POISON_A, 0);
+    Harness_SeatHumans(2);
+    Harness_CountingDraws();
+    for (int i = 0; i < SEATS - 2; i++) {
+        request[0] = (u8)(i + 1);
+        const s32 seat = Random_AddStageOpponent(request);
+        Test_Check(seat == SEATS - 1 - i, "opponents fill the free seats from the last");
+        const Shared_PlayerSettingsRecord *record = &g_gameSettings.playerSettings[seat];
+        Test_Check(record->character == i && record->team < 3 && record->variant == record->team &&
+                       record->rank == 2,
+                   "an opponent takes the request");
+        teams[record->team]++;
+    }
+    Test_Check(teams[0] == 2 && teams[1] == 2 && teams[2] == 2,
+               "drawn teams come out even over an even stream");
+    Test_Check(Random_AddStageOpponent(request) == -1 && Harness_BotSeats() == SEATS - 2,
+               "a full table takes no more");
+
+    static const u8 asked[] = {0, 1, 2, 4, 255};
+    static const u8 given[] = {0, 1, 2, 2, 2};
+    for (size_t i = 0; i < sizeof asked; i++) {
+        g_gameSettings.playerSettings[SEATS - 1].enabled = 0;
+        request[0] = 1;
+        request[1] = asked[i];
+        Test_Check(Random_AddStageOpponent(request) == SEATS - 1 &&
+                       g_gameSettings.playerSettings[SEATS - 1].team == given[i],
+                   "a team outside the three is the last one");
+    }
+}
+
+/** Accepts the start notice and ticks until the match starts. A press during the wipe does nothing.
+ */
+static void wipe_to_start(void) {
+    const MwuiAction accept = {.kind = MWUI_ACT_ACTIVATE, .id = PAUSE_ROW_NOTICE_START};
+    const MwuiAction back = {.kind = MWUI_ACT_BACK};
+    const int starts = g_seen.starts;
+
+    Test_Check(Harness_Match(MATCH_SCREEN_OPTIONS, MWUI_ACT_ACTIVATE, MATCH_ROW_START, 0) ==
+                       MOTECH_OK &&
+                   UI_ScreenTop(UI_LAYER_MENU) == PAUSE_SCREEN_START,
+               "START GAME opens the notice");
+    Test_Check(G_PauseStartAction(&accept) == MOTECH_OK && MatchWipe_Active() &&
+                   g_seen.starts == starts,
+               "the accept starts the wipe and not the match");
+    for (int tick = 1; tick <= TITLE_WHOOSH_LAST_FRAME; tick++) {
+        G_PauseStartTick();
+        Test_Check(G_PauseStartAction(&accept) == MOTECH_OK &&
+                       G_PauseStartAction(&back) == MOTECH_OK && MatchWipe_Frame() == tick &&
+                       g_seen.starts == starts && !G_PauseStartBlack(),
+                   "the wipe moves one frame a tick");
+    }
+    G_PauseStartTick();
+    Test_Check(g_seen.starts == starts + 1 && !MatchWipe_Active() && G_PauseStartBlack() &&
+                   UI_ScreenTop(UI_LAYER_MENU) == MATCH_SCREEN_OPTIONS,
+               "the match starts once behind a black screen");
+    g_gameSession.mode = TRANSITION_MODE;
+    G_PauseStartTick();
+    Test_Check(!G_PauseStartBlack(), "the black screen ends with the menu");
+    g_gameSession.mode = MENU_MODE;
+}
+
+/** A second match set up after a full one carries the rules of the record and nothing of the bots
+ * before. */
+static void check_wipe_and_re_entry(void) {
+    Harness_Fresh(POISON_A, 21);
+    Harness_SeatHumans(1);
+    Harness_OpenOptions(0, 1);
+    Harness_ChooseBots(3, 4);
+    g_gameSettings.players = 25;
+    Menu_SetQuickmatchOptionsTransition(0);
+    wipe_to_start();
+    check_seated(1, 3);
+    Test_Check(!Menu_IsQuickmatchMatch() && Match_StateGet()->category_count == 0,
+               "the wipe releases the setup");
+
+    for (int humans = 2; humans <= HUMANS_MAX; humans++) {
+        g_seen.stack_depth = 0;
+        Join_ResetJoinRequestEntries();
+        Harness_SeatHumans(humans);
+        Harness_OpenOptions(0, 1);
+        Test_Check(Match_StateGet()->options.bots == 0 &&
+                       Match_StateGet()->options.limit[MATCH_LIMIT_FRAG] == 25,
+                   "the next setup keeps the rules and deals no bot of the match before");
+        wipe_to_start();
+        check_seated(humans, 0);
+    }
+
+    static const int origins[] = {1, 0, 1};
+    for (size_t i = 0; i < sizeof origins / sizeof origins[0]; i++) {
+        g_seen.stack_depth = 0;
+        Join_ResetJoinRequestEntries();
+        Harness_SeatHumans(2);
+        Harness_OpenOptions(0, 1);
+        Menu_SetQuickmatchOptionsTransition(origins[i]);
+        wipe_to_start();
+        Test_Check(Menu_IsQuickmatchMatch() == origins[i], "each start takes its own origin");
+    }
+    Test_Check(Menu_ResolveMatchExitScreen(PAUSE_EXIT_MULTIPLAYER_SETUP) == PAUSE_EXIT_MAIN_MENU &&
+                   !Menu_IsQuickmatchMatch() &&
+                   Menu_ResolveMatchExitScreen(PAUSE_EXIT_MULTIPLAYER_SETUP) ==
+                       PAUSE_EXIT_MULTIPLAYER_SETUP,
+               "a Quickmatch leaves to the main menu once");
+}
+
+void Bots_Run(void) {
+    check_bot_matrix();
+    check_opponent_teams();
+    check_wipe_and_re_entry();
+}

@@ -42,16 +42,17 @@ extern void Cache_ClearCurrentResourceSlot(void);
 extern void Cache_WaitForResourceSlotRelease(void);
 
 enum {
-    HEAP_BYTES = 1 << 20,
+    HEAP_BYTES = 1U << 20U,
     BLOCK_BYTES = 64,
-    LARGE_BYTES = 1 << 16,
+    LARGE_BYTES = 1U << 16U,
     STALE_FRAMES = 5,
     KEEP_RECENT = 1,
-    TAKE_RECENT = 0,
-    NODE_RETAINED = 0x100,
-    NODE_SLOT_0 = 0x200,
-    NODE_SLOT_1 = 0x400
+    TAKE_RECENT = 0
 };
+
+static const unsigned NODE_RETAINED = 0x100U;
+static const unsigned NODE_SLOT_0 = 0x200U;
+static const unsigned NODE_SLOT_1 = 0x400U;
 
 static alignas(16) char s_heap[HEAP_BYTES];
 
@@ -194,7 +195,7 @@ static void test_eviction(void) {
     run_frames(STALE_FRAMES);
     Test_Check(g_resourceRecencyList.tail == second, "the held node is the oldest");
     Test_Check(Cache_EvictResource(0, 2, KEEP_RECENT) > 0 && fresh->flags == 0, "the walk passes a held node");
-    Test_Check(Cache_EvictResource(0, 2, TAKE_RECENT) == 0 && (second->flags & NODE_RETAINED), "a held node stays");
+    Test_Check(Cache_EvictResource(0, 2, TAKE_RECENT) == 0 && ((unsigned)second->flags & NODE_RETAINED), "a held node stays");
     Cache_UnlockResource(NULL, (CacheResourceNode *)second);
     Test_Check(Cache_EvictResource(0, 2, KEEP_RECENT) > 0 && Cache_GetResourceEntryCount() == 0, "a released node is freed");
 }
@@ -235,28 +236,28 @@ static void test_slots(void) {
     Test_Check(g_resourceCacheManager.selectedSlot == 1 && g_resourceCacheManager.slotProtected[1] == 1, "slot 1 is built");
     Cache_MarkResourceInUse(0, drawn);
     Cache_MarkResourceInUse(0, drawn);
-    Test_Check((node->flags & NODE_SLOT_1) && g_resourceSlotActivity[1] == 1, "a drawn node is marked once");
+    Test_Check(((unsigned)node->flags & NODE_SLOT_1) && g_resourceSlotActivity[1] == 1, "a drawn node is marked once");
     Test_Check(Cache_FinishResourceSlot() == 1 && g_resourceCacheManager.selectedSlot == -1, "a built frame is kept");
     Test_Check(Cache_EvictResource(0, 2, TAKE_RECENT) == 0, "a drawn node stays");
     Cache_WaitForResourceSlotRelease();
-    Test_Check(!(node->flags & NODE_SLOT_1) && g_resourceSlotActivity[1] == 0 && g_resourceSlotOwners[1] == 0,
+    Test_Check(!((unsigned)node->flags & NODE_SLOT_1) && g_resourceSlotActivity[1] == 0 && g_resourceSlotOwners[1] == 0,
                "the finished slot is released");
     Test_Check(g_resourceCacheManager.slotProtected[1] == 1, "a finished slot stays protected");
 
     /* a drain in the middle of a frame drops the frame */
     Cache_SelectResourceSlot(0, 0);
     Cache_MarkResourceInUse(0, drawn);
-    Test_Check((node->flags & NODE_SLOT_0) && g_resourceSlotActivity[0] == 1, "slot 0 marks its own flag");
+    Test_Check(((unsigned)node->flags & NODE_SLOT_0) && g_resourceSlotActivity[0] == 1, "slot 0 marks its own flag");
     Cache_WaitForResourceSlotRelease();
-    Test_Check(!(node->flags & NODE_SLOT_0) && g_resourceSlotActivity[0] == 0, "the open slot is released");
+    Test_Check(!((unsigned)node->flags & NODE_SLOT_0) && g_resourceSlotActivity[0] == 0, "the open slot is released");
     Cache_MarkResourceInUse(0, drawn);
-    Test_Check(!(node->flags & NODE_SLOT_0), "a dropped frame marks nothing");
+    Test_Check(!((unsigned)node->flags & NODE_SLOT_0), "a dropped frame marks nothing");
     Test_Check(Cache_FinishResourceSlot() == 0, "a dropped frame is not shown");
 
     Cache_SelectResourceSlot(0, 0);
     Cache_MarkResourceInUse(0, drawn);
     Cache_ClearCurrentResourceSlot();
-    Test_Check(!(node->flags & NODE_SLOT_0) && Cache_FinishResourceSlot() == 0, "a cleared slot drops the frame");
+    Test_Check(!((unsigned)node->flags & NODE_SLOT_0) && Cache_FinishResourceSlot() == 0, "a cleared slot drops the frame");
     Test_Check(Cache_EvictResource(0, 2, TAKE_RECENT) > 0, "the released node is freed");
 }
 
@@ -280,7 +281,7 @@ static void test_full_heap(void) {
     Test_Check(Cache_GetResourceEntryCount() == entries, "one block makes room for one block");
 
     Cache_DrainAndCompactResources(0);
-    Test_Check(Cache_GetResourceEntryCount() == 1 && (held->flags & NODE_RETAINED), "a drain keeps the held block only");
+    Test_Check(Cache_GetResourceEntryCount() == 1 && ((unsigned)held->flags & NODE_RETAINED), "a drain keeps the held block only");
     Cache_UnlockResource(NULL, (CacheResourceNode *)held);
     Cache_DrainAndCompactResources(0);
     Test_Check(Cache_GetResourceEntryCount() == 0 && g_resourcesByAddress.count == 0, "a drain empties the cache");

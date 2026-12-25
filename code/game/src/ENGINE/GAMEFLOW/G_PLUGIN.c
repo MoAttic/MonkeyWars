@@ -49,9 +49,11 @@ typedef struct GameModule {
 
 static GameModule s_module;
 
+/** The engine's table header, built with an unsigned shift count. */
+#define G_TABLE_HEADER(type) {(uint32_t)sizeof(type), (MOTECH_ABI_MAJOR << 16U) | MOTECH_ABI_MINOR}
+
 static const MoTechGameModApi s_api = {
-    /* NOLINTNEXTLINE(bugprone-signed-bitwise): the engine's table header macro */
-    .table = MOTECH_TABLE_HEADER(MoTechGameModApi),
+    .table = G_TABLE_HEADER(MoTechGameModApi),
     .self = &s_module,
     .init = G_Init,
     .shutdown = G_Shutdown,
@@ -90,8 +92,7 @@ static double frameClock(void *user) {
 
 MoTechPluginInfo G_Plugin(void) {
     return (MoTechPluginInfo){
-        /* NOLINTNEXTLINE(bugprone-signed-bitwise): the engine's table header macro */
-        .table = MOTECH_TABLE_HEADER(MoTechPluginInfo),
+        .table = G_TABLE_HEADER(MoTechPluginInfo),
         .kind = MOTECH_PLUGIN_GAMEMOD,
         .api_size = sizeof s_api,
         .name = "monkeywars",

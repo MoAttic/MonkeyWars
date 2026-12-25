@@ -16,6 +16,8 @@ set_source_files_properties("${sections_unit}" PROPERTIES
     COMPILE_OPTIONS "-w")
 add_executable(test_cache_sections test_cache_sections.c "${sections_unit}" "${root}/code/sys/sys_jobs.c"
     "${root}/code/sys/sys_thread.c")
+# The test unit makes its tree with mkdtemp, which strict C hides without the feature macro.
+set_source_files_properties(test_cache_sections.c PROPERTIES COMPILE_DEFINITIONS "_POSIX_C_SOURCE=200809L")
 target_include_directories(test_cache_sections PRIVATE "${root}/code" "${root}/code/game/include")
 target_compile_definitions(test_cache_sections PRIVATE NON_MATCHING VERSION_US_REV1 _LANGUAGE_C)
 target_compile_features(test_cache_sections PRIVATE c_std_23)

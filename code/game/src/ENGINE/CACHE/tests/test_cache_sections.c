@@ -3,9 +3,6 @@
  * through Pack_LevelOpen on a Sys_Jobs pool, the resource address space that serves the cache, the slack of the word
  * counted reads, a closed level that leaves no mapping, and the stops for a missing section. Pack_LevelOpen is a faked
  * seam, the virtual file system is the real one over a generated tree. */
-#ifndef _POSIX_C_SOURCE
-#define _POSIX_C_SOURCE 200809L
-#endif
 #include <setjmp.h>
 #include <stdarg.h>
 #include <stdint.h>
@@ -40,7 +37,7 @@ static int s_levelCloses;
 _Noreturn void G_Fatal(const char *format, ...) {
     va_list args;
     va_start(args, format);
-    vsnprintf(s_stopText, sizeof s_stopText, format, args);
+    (void)vsnprintf(s_stopText, sizeof s_stopText, format, args);
     va_end(args);
     s_stopped = 1;
     longjmp(s_stop, 1);
@@ -52,9 +49,7 @@ Sys_Jobs *Com_ThreadsJobs(void) {
 
 void Cache_WaitForResourceLoads(void) {}
 
-void *Cache_RequestResource(s32 unused, u32 key, u32 source, u32 size, u32 mode, uintptr_t owner, void *tag,
-                            const char *spare, u32 direct) {
-    (void)unused; (void)key; (void)source; (void)size; (void)mode; (void)owner; (void)tag; (void)spare; (void)direct;
+void *Cache_RequestResource(s32, u32, u32, u32, u32, uintptr_t, void *, const char *, u32) {
     return NULL;
 }
 
@@ -75,7 +70,7 @@ int Pack_LevelOpen(MoTechVfs *vfs, uint32_t id, Pack_Level *out) {
             continue;
         }
         Pack_LevelSectionData *section = &out->sections[out->section_count++];
-        snprintf(section->name, sizeof section->name, "%s", names[i]);
+        (void)snprintf(section->name, sizeof section->name, "%s", names[i]);
         section->size = 16 + (size_t)i;
         section->bytes = malloc(section->size);
         memset(section->bytes, 0x40 + i + (int)id, section->size);
@@ -207,8 +202,8 @@ static void put(const char *root, const char *relative, const void *bytes, size_
     char path[512];
     char parent[512];
     FILE *file;
-    snprintf(path, sizeof path, "%s/%s", root, relative);
-    snprintf(parent, sizeof parent, "%s", path);
+    (void)snprintf(path, sizeof path, "%s/%s", root, relative);
+    (void)snprintf(parent, sizeof parent, "%s", path);
     for (char *slash = strchr(parent + strlen(root) + 1, '/'); slash != NULL; slash = strchr(slash + 1, '/')) {
         *slash = 0;
         mkdir(parent, 0700);
@@ -217,8 +212,8 @@ static void put(const char *root, const char *relative, const void *bytes, size_
     file = fopen(path, "wb");
     CHECK(file != NULL);
     if (file != NULL) {
-        fwrite(bytes, 1, size, file);
-        fclose(file);
+        CHECK(fwrite(bytes, 1, size, file) == size);
+        CHECK(fclose(file) == 0);
     }
 }
 
@@ -226,7 +221,7 @@ static void put_root_section(const char *root, int index, size_t size) {
     uint8_t bytes[64];
     char relative[96];
     memset(bytes, 0x10 + index, sizeof bytes);
-    snprintf(relative, sizeof relative, "data/world/%s.bin", Cache_RootSectionName(index));
+    (void)snprintf(relative, sizeof relative, "data/world/%s.bin",Cache_RootSectionName(index));
     put(root, relative, bytes, size);
 }
 
@@ -318,7 +313,7 @@ static void test_missing_sections(const char *root) {
     for (size_t m = 0; m < sizeof missing / sizeof missing[0]; m++) {
         char want[16];
         s_levelHasSection[missing[m]] = 0;
-        snprintf(want, sizeof want, "section %d", missing[m]);
+        (void)snprintf(want, sizeof want, "section %d", missing[m]);
         s_stopped = 0;
         if (setjmp(s_stop) == 0) {
             (void)Cache_LevelOpen(9);
@@ -353,7 +348,7 @@ int main(void) {
     char root[] = "/tmp/cache_sections_XXXXXX";
     MoTechVfs *vfs;
     if (mkdtemp(root) == NULL) {
-        fprintf(stderr, "cache_sections: no temp directory\n");
+        (void)fprintf(stderr, "cache_sections: no temp directory\n");
         return 1;
     }
     vfs = motech_vfs_create();
@@ -375,7 +370,7 @@ int main(void) {
     Scene_LevelsUnbind();
     Sys_JobsDestroy(s_pool);
     if (failures == 0) {
-        printf("cache_sections: all checks passed\n");
+        (void)printf("cache_sections: all checks passed\n");
     }
     return failures == 0 ? 0 : 1;
 }

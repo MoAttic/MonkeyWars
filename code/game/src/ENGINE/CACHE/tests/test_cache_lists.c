@@ -29,7 +29,9 @@ extern void *Cache_RetainResourceByKey(s32 unused, s32 key);
 extern CachedResource *Cache_RequestPairedResource(s32 unused, s32 key, CachedResource *first, CachedResource *second,
                                                    s32 mode, void *owner, void *tag, void *spare, s32 async);
 
-enum { HEAP_BYTES = 1 << 20, BLOCK_BYTES = 64, NODE_RETAINED = 0x100 };
+enum { HEAP_BYTES = 1U << 20U, BLOCK_BYTES = 64 };
+
+static const unsigned NODE_RETAINED = 0x100U;
 
 static alignas(16) char s_heap[HEAP_BYTES];
 static int s_decodes;
@@ -107,13 +109,13 @@ int main(void) {
     check_lists(1, 1, "a finished load leaves the completion list for the pending list");
     Test_Check(g_resourcePendingRequests.head == first && g_resourceCompletionRequests.head == second,
                "each load is on its own list");
-    Test_Check(firstNode->owner == first && firstNode->count == 0 && !(firstNode->flags & NODE_RETAINED),
+    Test_Check(firstNode->owner == first && firstNode->count == 0 && !((unsigned)firstNode->flags & NODE_RETAINED),
                "the node belongs to the request and its load reference is dropped");
     Test_Check(Cache_FinalizeResourceLoad(0, second, 0) == second, "the second key keeps its request");
     check_lists(2, 0, "both loads are pending");
     Test_Check(g_resourcePendingRequests.head == second && g_resourcePendingRequests.tail == first,
                "the last finished load is first");
-    Test_Check(secondNode->count == 1 && (secondNode->flags & NODE_RETAINED), "a kept reference retains the node");
+    Test_Check(secondNode->count == 1 && ((unsigned)secondNode->flags & NODE_RETAINED), "a kept reference retains the node");
 
     Test_Check(Cache_FinalizeResourceLoad(0, start_load(30, 100, false), 1) == NULL, "a load without a node ends");
     check_lists(2, 0, "a load without a node is available again");

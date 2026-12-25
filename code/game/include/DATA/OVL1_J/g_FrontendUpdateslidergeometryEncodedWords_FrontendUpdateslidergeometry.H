@@ -1,7 +1,0 @@
-#ifndef DATA_OVL1_J_G_FRONTENDUPDATESLIDERGEOMETRYENCODEDWORDS_FRONTENDUPDATESLIDERGEOMETRY_H
-#define DATA_OVL1_J_G_FRONTENDUPDATESLIDERGEOMETRYENCODEDWORDS_FRONTENDUPDATESLIDERGEOMETRY_H
-extern char Menu_CreateSoundOptionsScreen[];
-extern char Menu_FreeSoundOptionsScreen[];
-extern char Menu_ConfirmSoundOptionsScreen[];
-extern char Menu_CancelSoundOptionsScreen[];
-#endif

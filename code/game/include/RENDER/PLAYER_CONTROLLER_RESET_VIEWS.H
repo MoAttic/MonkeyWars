@@ -33,7 +33,8 @@ typedef struct Cursor Cursor;
 struct RouteCursorState;
 #include "COMMON/ROUTE_CURSOR.H"
 
-void Particle_RetireOwnedActors(void *, void *);
+struct EffectSystem;
+void Particle_RetireOwnedActors(struct EffectSystem *world, void *owner);
 void Player_ApplyPlayerDamage(void *player, void *attacker, s32 amount, s32 damageFlags, s32 kind);
 
 s32 Playerai_SelectCharacterSound(SharedPlayer *, s32);

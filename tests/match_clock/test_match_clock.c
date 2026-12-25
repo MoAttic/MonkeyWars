@@ -57,6 +57,14 @@ s32 Cinema_IsSequenceActive(void) { return s_cinema; }
 s32 Cinema_IsSequenceInWindow(void) { return s_cinema_window; }
 void OnScreen_SetupTextRendering(void) {}
 
+/** The screen on top of the menu layer, negative for none. */
+static int s_top = -1;
+int UI_ScreenTop(int layer);
+int UI_ScreenTop(int layer) {
+    (void)layer;
+    return s_top;
+}
+
 void OnScreen_DrawSpriteNumber(s32 value, f32 x, f32 y, f32 size, f32 scaleY, s32 scaled, s32 rightAlign, s32 minDigits,
                                u32 rgba) {
     Test_Check(scaled == 1, "the clock digits are scaled");
@@ -188,6 +196,11 @@ int main(void) {
     s_cinema = 0;
     s_cinema_window = 1;
     Test_Check(!draw_clock(296.5f), "a cinema window hides the clock");
+    s_cinema_window = 0;
+    g_gameSession.clockPaused = 1;
+    Test_Check(draw_clock(296.5f), "a paused match with no page up keeps its clock");
+    s_top = 20001; /* a page that is not part of the pause bay */
+    Test_Check(!draw_clock(296.5f), "a paused match under another page hides the clock");
     (void)printf("match_clock: place, split screens, cadence, fade and icons hold\n");
     return 0;
 }

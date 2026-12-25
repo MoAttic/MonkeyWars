@@ -6,6 +6,7 @@
 
 #include <ctype.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "input/in_actions.h"
@@ -44,7 +45,7 @@ static const char *const pad_labels[26] = {
  */
 static bool refuse(const char *what, int status)
 {
-    snprintf(error_text, sizeof error_text, "%s: %s", what, motech_status_name(status));
+    (void)snprintf(error_text, sizeof error_text, "%s: %s", what, motech_status_name(status)); /* a long reason is cut */
     return false;
 }
 
@@ -76,7 +77,7 @@ bool UI_BindingCapture(int player, int target, const char *replaced)
     if (!IN_CaptureBegin())
         return false;
     pending = (Pending){.menu = false, .player = player, .target = target};
-    snprintf(pending.replaced, sizeof pending.replaced, "%s", replaced ? replaced : "");
+    (void)snprintf(pending.replaced, sizeof pending.replaced, "%s", replaced ? replaced : "");
     return true;
 }
 
@@ -93,7 +94,7 @@ bool UI_BindingCaptureMenu(int target, const char *replaced)
     if (!IN_CaptureBegin())
         return false;
     pending = (Pending){.menu = true, .player = IN_PLAYER_MENU, .target = target};
-    snprintf(pending.replaced, sizeof pending.replaced, "%s", replaced ? replaced : "");
+    (void)snprintf(pending.replaced, sizeof pending.replaced, "%s", replaced ? replaced : "");
     return true;
 }
 
@@ -209,13 +210,18 @@ size_t UI_BindingMenuKeys(int target, const char *names[], size_t capacity)
  */
 void UI_BindingLabel(const char *key, char *out, size_t capacity)
 {
-    unsigned pad = 0;
-    if (sscanf(key, "pad%u", &pad) == 1 && pad < sizeof pad_labels / sizeof pad_labels[0]) {
-        snprintf(out, capacity, "%s", pad_labels[pad]);
+    if (capacity == 0)
         return;
+    if (!strncmp(key, "pad", 3) && isdigit((unsigned char)key[3])) {
+        char *end = nullptr;
+        const unsigned long pad = strtoul(key + 3, &end, 10);
+        if (*end == '\0' && pad < sizeof pad_labels / sizeof pad_labels[0]) {
+            (void)snprintf(out, capacity, "%s", pad_labels[pad]); /* a small out cuts the label */
+            return;
+        }
     }
     if (!strncmp(key, "mouse", 5)) {
-        snprintf(out, capacity, "MOUSE %s", key + 5);
+        (void)snprintf(out, capacity, "MOUSE %s", key + 5);
         return;
     }
     size_t i = 0;
@@ -262,25 +268,25 @@ bool UI_BindingTuneSet(int player, int row, int value)
     int minimum = 0;
     int maximum = 0;
     if (!IN_TuneRange(row, &minimum, &maximum)) {
-        snprintf(error_text, sizeof error_text, "tune: row %d does not exist", row);
+        (void)snprintf(error_text, sizeof error_text, "tune: row %d does not exist", row);
         return false;
     }
     const char *name = IN_TuneName(player, row);
     if (!name) {
-        snprintf(error_text, sizeof error_text, "tune: player %d has no row %d", player, row);
+        (void)snprintf(error_text, sizeof error_text, "tune: player %d has no row %d", player, row);
         return false;
     }
     if (value < minimum || value > maximum) {
-        snprintf(error_text, sizeof error_text, "tune: %s takes %d to %d, not %d", name, minimum, maximum, value);
+        (void)snprintf(error_text, sizeof error_text, "tune: %s takes %d to %d, not %d", name, minimum, maximum, value);
         return false;
     }
     MoTechEngine *engine = Sys_Engine();
     if (!engine) {
-        snprintf(error_text, sizeof error_text, "tune: no engine is up");
+        (void)snprintf(error_text, sizeof error_text, "tune: no engine is up");
         return false;
     }
     char text[16];
-    snprintf(text, sizeof text, "%d", value);
+    (void)snprintf(text, sizeof text, "%d", value); /* any int fits */
     const int status = motech_cvar_set(motech_engine_cvars(engine), name, text);
     if (status < 0)
         return refuse(name, status);

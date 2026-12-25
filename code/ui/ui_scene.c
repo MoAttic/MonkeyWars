@@ -3,7 +3,6 @@
  * @file ui_scene.c
  * @brief The declarative menu: one scene per layer, lifecycle, input and emission through the renderer ABI.
  */
-#define _POSIX_C_SOURCE 200809L
 #include "ui_scene.h"
 #include "archive_art.h"
 
@@ -24,17 +23,17 @@
  * change in place, and a pause panel takes the place of any scene at once.
  */
 typedef struct Layer {
-    UI_Scene scene;
-    bool have;
     MwuiNav nav;
-    MwuiTransition tr;
-    MwuiTransition before; /* the lifecycle one menu tick ago, which a render blends toward tr */
+    UI_Scene scene;
     UI_Scene next;         /* the scene that installs once the closing and the hold end */
-    bool queued;           /* next is waiting behind the closing or the hold */
-    bool holding;          /* the closing ended and the hold runs */
-    bool close_unstepped;  /* a closing was asked for and no tick has moved it, so no frame has shown it */
     int hold_left;         /* built frames of hold still to wait */
     unsigned pending;      /* MWUI_EVENT_* bits raised since the last tick, reported by the next one */
+    MwuiTransition tr;
+    MwuiTransition before; /* the lifecycle one menu tick ago, which a render blends toward tr */
+    bool have;
+    bool queued;  /* next is waiting behind the closing or the hold */
+    bool holding; /* the closing ended and the hold runs */
+    bool close_unstepped; /* a closing was asked for and no tick has moved it, so no frame has shown it */
 } Layer;
 
 /** What one emit draws a layer from, copied out of the locked state. */
@@ -1015,7 +1014,7 @@ static int draw_skin(const UI_Assets *assets, const MoTechRendererApi *r, const 
  */
 static MoTechColor color_of(uint32_t argb)
 {
-    return (MoTechColor){(uint8_t)(argb >> 16), (uint8_t)(argb >> 8), (uint8_t)argb, (uint8_t)(argb >> 24)};
+    return (MoTechColor){(uint8_t)(argb >> 16U), (uint8_t)(argb >> 8U), (uint8_t)argb, (uint8_t)(argb >> 24U)};
 }
 
 /**
@@ -1393,9 +1392,12 @@ static int draw_fill(const MoTechRendererApi *r, const MwuiTheme *theme, const M
     return MOTECH_OK;
 }
 
+/** The most copies of a picture one tiled box stacks, far past one copy for each pixel row of a screen. */
+enum { TILE_COPIES_MAX = 4096 };
+
 /**
  * Draws a picture stretched across a box and repeated down it, one picture row to a row of cells. The last copy is cut.
- * @return a MoTechStatus, MOTECH_ERR_CONTRACT for a box with no cells
+ * @return a MoTechStatus, MOTECH_ERR_CONTRACT for a box with no cells or more copies than TILE_COPIES_MAX
  * @param r the r
  * @param image the picture
  * @param box the solved image
@@ -1405,10 +1407,12 @@ static int draw_tiled_down(const MoTechRendererApi *r, const MoTechImage *image,
 {
     const MwuiRect rc = box->rect;
     const float rows = box->node->cells.h, image_h = (float)image->height;
-    if (!(rows > 0.0f))
+    const float copies = ceilf(rows / image_h);
+    if (!(rows > 0.0f) || !(copies <= (float)TILE_COPIES_MAX))
         return MOTECH_ERR_CONTRACT;
     const float cell = (rc.y1 - rc.y0) / rows;
-    for (float at = 0.0f; at < rows; at += image_h) {
+    for (int i = 0; i < (int)copies; ++i) {
+        const float at = (float)i * image_h;
         const float used = fminf(image_h, rows - at);
         const float y0 = floorf(rc.y0 + at * cell + 0.5f), y1 = floorf(rc.y0 + (at + used) * cell + 0.5f);
         if (!(y1 > y0))
@@ -1902,9 +1906,7 @@ static int draw_words(const UI_Assets *assets, const MoTechRendererApi *r, const
         }
         if (node->plain) {
             float fade = (scene->level && node->id != 0) ? scene->level(scene->user, node->id) : 1.0f;
-            if (!(fade > 0.0f))
-                fade = 1.0f;
-            else if (fade > 1.0f)
+            if (!(fade > 0.0f) || fade > 1.0f)
                 fade = 1.0f;
             color = color_of(scene->theme->color[MWUI_COLOR_TEXT_SUBTLE]);
             color.a = (uint8_t)lroundf((float)color.a * fade);

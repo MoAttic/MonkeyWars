@@ -172,7 +172,7 @@ static int read_weapon(const Pack_Pk3 *pk3, const Com_Json *item, const char *id
         !file_member(pk3, item, "model", MOTECH_ASSET_MODEL, out->model, sizeof out->model) ||
         !portrait_member(pk3, item, out->portrait, sizeof out->portrait))
         return MOTECH_ERR_FORMAT;
-    (void)snprintf(out->pack, sizeof out->pack, "%s", id);
+    memcpy(out->pack, id, strlen(id) + 1); /* the id of the pack, which fits these bytes */
     return MOTECH_OK;
 }
 

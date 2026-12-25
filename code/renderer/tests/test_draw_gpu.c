@@ -6,6 +6,7 @@
 #include "renderer/r_lights.h"
 #include "sys/sys_public.h"
 #include "glyph_golden.h"
+#include "motech/text.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -444,7 +445,7 @@ int main(int argc, char **argv) {
     R_LightSet frugal = shadowed;
     frugal.shadow_quality = R_SHADOW_LOW;
     R_BuildSetLights(&build, &frugal);
-    (void)snprintf(path, sizeof(path), "%s-shadow-low.ppm", argv[1]);
+    check(motech_text_format(path, sizeof(path), "%s-shadow-low.ppm", argv[1]) == MOTECH_OK, "the frame path fits");
     pixels = render(&build, lit_pair, 2, R_TEXFILTER_HARDWARE, path, &w, &h);
     if (pixels) {
         expect_pixel(pixels, w, 64, 128, 124, 124, 124, 3, "Low casts no combat light shadow");
@@ -489,7 +490,7 @@ int main(int argc, char **argv) {
         rig_marks.on = true;
         rig_marks.self_lit = rig_rows[i].self_lit;
         lit_draw.normals = rig_rows[i].ground ? floor_up : up;
-        (void)snprintf(path, sizeof(path), "%s-rig%zu.ppm", argv[1], i);
+        check(motech_text_format(path, sizeof(path), "%s-rig%zu.ppm", argv[1], i) == MOTECH_OK, "the frame path fits");
         pixels = render(&build, lit_pair, 2, R_TEXFILTER_HARDWARE, path, &w, &h);
         rig_marks.on = false;
         if (pixels) {
@@ -512,14 +513,14 @@ int main(int argc, char **argv) {
     memcpy(skin_draw.projection, lit_draw.projection, sizeof skin_draw.projection);
     const R_Draw *skin_only[1] = {&skin_draw};
     R_BuildSetLights(&build, &flashed);
-    (void)snprintf(path, sizeof(path), "%s-flash.ppm", argv[1]);
+    check(motech_text_format(path, sizeof(path), "%s-flash.ppm", argv[1]) == MOTECH_OK, "the frame path fits");
     pixels = render(&build, skin_only, 1, R_TEXFILTER_HARDWARE, path, &w, &h);
     if (pixels) {
         expect_pixel(pixels, w, 64, 128, 255, 255, 255, 1, "a plain lit surface clips under a close flash");
         free(pixels);
     }
     skin_draw.body = true;
-    (void)snprintf(path, sizeof(path), "%s-body.ppm", argv[1]);
+    check(motech_text_format(path, sizeof(path), "%s-body.ppm", argv[1]) == MOTECH_OK, "the frame path fits");
     pixels = render(&build, skin_only, 1, R_TEXFILTER_HARDWARE, path, &w, &h);
     if (pixels) {
         expect_pixel(pixels, w, 64, 128, 124, 141, 71, 3, "a body keeps its colour under a close flash");
@@ -546,7 +547,8 @@ int main(int argc, char **argv) {
         R_LightSet dark = {0};
         memcpy(dark.camera, floor_rows[i].camera, sizeof dark.camera);
         R_BuildSetLights(&build, &dark);
-        (void)snprintf(path, sizeof(path), "%s-weapon-floor%zu.ppm", argv[1], i);
+        check(motech_text_format(path, sizeof(path), "%s-weapon-floor%zu.ppm", argv[1], i) == MOTECH_OK,
+              "the frame path fits");
         pixels = render(&build, lit_pair, 2, R_TEXFILTER_HARDWARE, path, &w, &h);
         if (pixels) {
             expect_pixel(pixels, w, 64, 128, floor_rows[i].level, floor_rows[i].level, floor_rows[i].level, 3,
@@ -564,7 +566,8 @@ int main(int argc, char **argv) {
     make_quad(&dark_weapon, -0.9f, -0.5f, -0.1f, 0.5f, 0.0f, white_vertex);
     const R_LightSet facing_weapon = {.camera = {-49.6f, 0.0f, 100.0f}};
     R_BuildSetLights(&build, &facing_weapon);
-    (void)snprintf(path, sizeof(path), "%s-weapon-black-texel.ppm", argv[1]);
+    check(motech_text_format(path, sizeof(path), "%s-weapon-black-texel.ppm", argv[1]) == MOTECH_OK,
+          "the frame path fits");
     pixels = render(&build, lit_pair, 2, R_TEXFILTER_HARDWARE, path, &w, &h);
     if (pixels) {
         expect_pixel(pixels, w, 64, 128, 20, 20, 20, 3, "a black texel of the weapon lifts too");
@@ -592,7 +595,7 @@ int main(int argc, char **argv) {
     R_BuildSetLights(&build, &weapon_rig);
     rig_marks.on = true;
     rig_marks.self_lit = false;
-    (void)snprintf(path, sizeof(path), "%s-weapon-rig.ppm", argv[1]);
+    check(motech_text_format(path, sizeof(path), "%s-weapon-rig.ppm", argv[1]) == MOTECH_OK, "the frame path fits");
     pixels = render(&build, lit_pair, 2, R_TEXFILTER_HARDWARE, path, &w, &h);
     rig_marks.on = false;
     if (pixels) {
@@ -663,13 +666,13 @@ int main(int argc, char **argv) {
     R_Draw tinted_draw, sized_draw;
     fill_draw(&tinted_draw, &tinted, plain);
     const R_Draw *tinted_one[1] = {&tinted_draw};
-    (void)snprintf(path, sizeof(path), "%s-white-first.ppm", argv[1]);
+    check(motech_text_format(path, sizeof(path), "%s-white-first.ppm", argv[1]) == MOTECH_OK, "the frame path fits");
     pixels = render(&build, tinted_one, 1, R_TEXFILTER_HARDWARE, path, &w, &h);
     free(pixels);
     R_Mesh empty_set = R_BuildResources(&build);
     empty_set.texture_count = 0;
     check(Sys_UpdateRenderResources(&empty_set, 0), "a set of no textures uploads");
-    (void)snprintf(path, sizeof(path), "%s-white-empty.ppm", argv[1]);
+    check(motech_text_format(path, sizeof(path), "%s-white-empty.ppm", argv[1]) == MOTECH_OK, "the frame path fits");
     pixels = render(&build, tinted_one, 1, R_TEXFILTER_HARDWARE, path, &w, &h);
     if (pixels) {
         expect_clip(pixels, w, h, 0.5f, 0.0f, 204, 102, 51, "white fallback after a set of no textures");
@@ -695,8 +698,9 @@ int main(int argc, char **argv) {
                 const R_Mesh same = R_BuildResources(&build);
                 check(Sys_UpdateRenderResources(&same, same.texture_count), "a set with nothing new uploads");
             }
-            (void)snprintf(path, sizeof(path), "%s-white-%ux%u-%d.ppm", argv[1], sizes[s].width, sizes[s].height,
-                           again);
+            check(motech_text_format(path, sizeof(path), "%s-white-%ux%u-%d.ppm", argv[1], sizes[s].width,
+                                     sizes[s].height, again) == MOTECH_OK,
+                  "the frame path fits");
             pixels = render(&build, both, 2, R_TEXFILTER_HARDWARE, path, &w, &h);
             if (pixels) {
                 expect_clip(pixels, w, h, -0.7f, 0.25f, 255, 0, 0, "sized texture, top left");

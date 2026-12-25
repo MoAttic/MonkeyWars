@@ -63,6 +63,10 @@ int Com_SurfaceMapSplit(Com_SurfaceMap *map, int surface, int first_seat, const 
     if (Com_ViewportPlan(&local, &grid) != COM_VIEWPORT_OK) {
         return COM_SURFACE_ERR_VIEWPORT;
     }
+    const float projection_aspect = Com_ViewportProjectionAspect(&grid, base_aspect);
+    if (!positive(projection_aspect)) {
+        return COM_SURFACE_ERR_RANGE;
+    }
     for (int view = 0; view < spec->count; view++) {
         Com_SurfaceTarget *seat_target = &map->targets[first_seat + view];
         if (Com_ViewportRect(&grid, view, &seat_target->rect) != COM_VIEWPORT_OK) {
@@ -71,7 +75,7 @@ int Com_SurfaceMapSplit(Com_SurfaceMap *map, int surface, int first_seat, const 
         seat_target->bound = true;
         seat_target->surface = surface;
         seat_target->kind = COM_SURFACE_SHARED;
-        seat_target->projection_aspect = Com_ViewportProjectionAspect(&grid, base_aspect);
+        seat_target->projection_aspect = projection_aspect;
     }
     target->seats += spec->count;
     return COM_SURFACE_OK;

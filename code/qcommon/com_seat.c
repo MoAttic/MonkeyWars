@@ -100,8 +100,11 @@ int Com_SeatSetProfile(Com_SeatTable *table, int seat, const char *name) {
     if (name == NULL || strlen(name) >= COM_SEAT_PROFILE_BYTES) {
         return COM_SEAT_ERR_INVALID;
     }
-    memset(table->seats[seat].profile, 0, COM_SEAT_PROFILE_BYTES);
-    memcpy(table->seats[seat].profile, name, strlen(name));
+    /* The name may be the seat's own profile, so it is moved before the rest is cleared. */
+    const size_t length = strlen(name);
+    char *profile = table->seats[seat].profile;
+    memmove(profile, name, length + 1);
+    memset(profile + length + 1, 0, COM_SEAT_PROFILE_BYTES - length - 1);
     return COM_SEAT_OK;
 }
 

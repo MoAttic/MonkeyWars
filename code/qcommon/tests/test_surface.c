@@ -3,6 +3,7 @@
 #include "qcommon/com_surface.h"
 #include "test_check.h"
 
+#include <float.h>
 #include <limits.h>
 #include <math.h>
 
@@ -68,8 +69,29 @@ static void refusals(void) {
                "a refusal routed no seat");
 }
 
+/* A base aspect that is finite itself but leaves the float range once divided by the grid. */
+static void extreme_projection(void) {
+    static const struct {
+        float width, height, base_aspect;
+    } cases[] = {{419.0f, 1999.0f, FLT_MAX}, {1337.0f, 777.0f, FLT_TRUE_MIN}};
+    for (size_t i = 0; i < sizeof cases / sizeof *cases; ++i) {
+        const Com_ViewportSpec spec = {.ideal_cell_aspect = 4.0f / 3.0f, .count = 2};
+        Com_SurfaceMap map;
+        int surface = -1;
+        int seats[COM_SEAT_MAX];
+        Test_Check(Com_SurfaceMapInit(&map, 2) == COM_SURFACE_OK &&
+                       Com_SurfaceMapAdd(&map, COM_SURFACE_SHARED, cases[i].width, cases[i].height, 0, &surface) ==
+                           COM_SURFACE_OK,
+                   "a surface to divide");
+        Test_Check(Com_SurfaceMapSplit(&map, surface, 0, &spec, cases[i].base_aspect) == COM_SURFACE_ERR_RANGE &&
+                       Com_SurfaceMapSeats(&map, surface, seats) == 0,
+                   "no projection aspect past the float range");
+    }
+}
+
 int main(void) {
     routing();
     refusals();
+    extreme_projection();
     return 0;
 }

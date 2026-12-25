@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "qcommon/com_math.h"
+#include <float.h>
 #include <math.h>
 #include <string.h>
 
@@ -21,6 +22,15 @@ void Com_Mat4Multiply(Com_Mat4 *out, const Com_Mat4 *left, const Com_Mat4 *right
                 right->elements[column * 4 + 2] * left->elements[8 + row] +
                 right->elements[column * 4 + 3] * left->elements[12 + row];
     *out = result;
+}
+static bool finite_matrix(const Com_Mat4 *matrix) {
+    for (size_t i = 0; i < 16; ++i)
+        if (!isfinite(matrix->elements[i]))
+            return false;
+    return true;
+}
+static bool positive(float value) {
+    return value > 0 && isfinite(value);
 }
 bool Com_Mat4InverseAffine(Com_Mat4 *out, const Com_Mat4 *matrix) {
     const float *m = matrix->elements;
@@ -44,6 +54,9 @@ bool Com_Mat4InverseAffine(Com_Mat4 *out, const Com_Mat4 *matrix) {
     r[13] = -(r[1] * m[12] + r[5] * m[13] + r[9] * m[14]);
     r[14] = -(r[2] * m[12] + r[6] * m[13] + r[10] * m[14]);
     r[15] = 1;
+    /* A determinant near zero or a translation past the float range leaves no usable inverse. */
+    if (!finite_matrix(&result))
+        return false;
     *out = result;
     return true;
 }
@@ -72,10 +85,11 @@ static Com_Vec3 cross(Com_Vec3 a, Com_Vec3 b) {
     return (Com_Vec3){a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x};
 }
 static bool normalize(Com_Vec3 *v) {
-    float length = sqrtf(v->x * v->x + v->y * v->y + v->z * v->z);
-    if (!isfinite(length) || length == 0)
+    float square = v->x * v->x + v->y * v->y + v->z * v->z;
+    /* A subnormal square has too few bits to give a unit vector. */
+    if (!isfinite(square) || square < FLT_MIN)
         return false;
-    float reciprocal = 1.0f / length;
+    float reciprocal = 1.0f / sqrtf(square);
     v->x *= reciprocal;
     v->y *= reciprocal;
     v->z *= reciprocal;
@@ -89,11 +103,14 @@ bool Com_Mat4LookAt(Com_Mat4 *out, Com_Vec3 eye, Com_Vec3 target, Com_Vec3 up) {
     if (!normalize(&right))
         return false;
     up = cross(right, forward);
-    *out = (Com_Mat4){.elements = {right.x, up.x, -forward.x, 0, right.y, up.y, -forward.y, 0,
-                                   right.z, up.z, -forward.z, 0,
-                                   -(right.x * eye.x + right.y * eye.y + right.z * eye.z),
-                                   -(up.x * eye.x + up.y * eye.y + up.z * eye.z),
-                                   forward.x * eye.x + forward.y * eye.y + forward.z * eye.z, 1}};
+    Com_Mat4 result = {.elements = {right.x, up.x, -forward.x, 0, right.y, up.y, -forward.y, 0,
+                                    right.z, up.z, -forward.z, 0,
+                                    -(right.x * eye.x + right.y * eye.y + right.z * eye.z),
+                                    -(up.x * eye.x + up.y * eye.y + up.z * eye.z),
+                                    forward.x * eye.x + forward.y * eye.y + forward.z * eye.z, 1}};
+    if (!finite_matrix(&result))
+        return false;
+    *out = result;
     return true;
 }
 void Com_Mat4RotateY(Com_Mat4 *out, float radians) {
@@ -107,22 +124,24 @@ bool Com_Mat4Perspective(Com_Mat4 *out, float fov_y, float aspect, float near_z,
         return false;
     float angle = (fov_y * 0.01745329238474369f) * 0.5f;
     float cotangent = cosf(angle) / sinf(angle);
-    *out = (Com_Mat4){.elements = {cotangent / aspect, 0, 0, 0, 0, cotangent, 0, 0, 0, 0,
-                                   far_z / (near_z - far_z), -1, 0, 0,
-                                   (near_z * far_z) / (near_z - far_z), 0}};
+    float horizontal = cotangent / aspect;
+    float offset = (near_z * far_z) / (near_z - far_z);
+    /* A field of view, aspect or depth range at the edge of the float range can leave no projection. */
+    if (!positive(cotangent) || !positive(horizontal) || !positive(-offset))
+        return false;
+    *out = (Com_Mat4){.elements = {horizontal, 0, 0, 0, 0, cotangent, 0, 0, 0, 0,
+                                   far_z / (near_z - far_z), -1, 0, 0, offset, 0}};
     return true;
 }
 bool Com_PlaneFromPoints(Com_Plane *out, Com_Vec3 a, Com_Vec3 b, Com_Vec3 c) {
     Com_Vec3 u = {b.x - a.x, b.y - a.y, b.z - a.z}, v = {c.x - b.x, c.y - b.y, c.z - b.z};
     Com_Vec3 n = {v.y * u.z - v.z * u.y, v.z * u.x - v.x * u.z, v.x * u.y - v.y * u.x};
-    float length = sqrtf(n.x * n.x + n.y * n.y + n.z * n.z);
-    if (!isfinite(length) || length == 0)
+    if (!normalize(&n))
         return false;
-    float reciprocal = 1.0f / length;
-    n.x *= reciprocal;
-    n.y *= reciprocal;
-    n.z *= reciprocal;
-    *out = (Com_Plane){.normal = n, .distance = n.x * a.x + n.y * a.y + n.z * a.z};
+    float distance = n.x * a.x + n.y * a.y + n.z * a.z;
+    if (!isfinite(distance))
+        return false;
+    *out = (Com_Plane){.normal = n, .distance = distance};
     return true;
 }
 void Com_PointBounds(Com_Bounds *out, const Com_Vec3 *points, size_t count) {

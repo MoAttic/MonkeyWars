@@ -1087,8 +1087,8 @@ const MoTechRendererApi *R_RendererApi(void) {
  */
 MoTechPluginInfo R_Plugin(void) {
     return (MoTechPluginInfo){
-        /* NOLINTNEXTLINE(bugprone-signed-bitwise): MOTECH_ABI_VERSION shifts signed values in the MoTech header */
-        .table = MOTECH_TABLE_HEADER(MoTechPluginInfo),
+        .table = {(uint32_t)sizeof(MoTechPluginInfo),
+                  ((uint32_t)MOTECH_ABI_MAJOR << 16u) | (uint32_t)MOTECH_ABI_MINOR},
         .kind = MOTECH_PLUGIN_RENDERER,
         .api_size = sizeof(MoTechRendererApi),
         .name = R_PLUGIN_NAME,

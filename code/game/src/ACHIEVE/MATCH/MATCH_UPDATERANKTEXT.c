@@ -43,12 +43,9 @@ void Match_UpdateMatchCounters(s32 playerIndex, s32 counterIndex) {
     if (g_gameSettings.playerSettings[playerIndex].locked == 1) {
         return;
     }
-    value = g_profileAchievementCountRows[playerIndex][0] + 1;
-    if (value > 99999) {
-        g_profileAchievementCountRows[playerIndex][0] = 99999;
-    } else {
-        g_profileAchievementCountRows[playerIndex][0] = value;
-    }
+    /* The count comes from the card and may hold any value, so it is capped before it is raised. */
+    value = g_profileAchievementCountRows[playerIndex][0];
+    g_profileAchievementCountRows[playerIndex][0] = value < 99999 ? value + 1 : 99999;
     if (g_matchAchievementQualificationFlagA <= 0 && g_matchAchievementQualificationFlagB <= 0) {
         result = 0;
     } else {

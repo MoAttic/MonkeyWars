@@ -35,7 +35,9 @@ s32 Setup_AppendNameCharacter(MenuBuildEntry *textEntry, MenuRules *menuRules) {
      *((u8 **)(textEntry->resource))[g_gameSettings.language];
 #endif
  value=g_multiplayerNameEntryStates[index].value+1;
- count=g_multiplayerNameEntryStates[index].count+1;
+ /* A character typed over another one leaves the name as long as it was. */
+ count=g_multiplayerNameEntryStates[index].count;
+ if(value > count) count=value;
  g_multiplayerNameEntryStates[index].value=value;
  g_multiplayerNameEntryStates[index].count=count;
  g_multiplayerNameEntryStates[index].text[count]=0;

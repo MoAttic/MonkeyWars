@@ -18,8 +18,8 @@ enum {
 };
 
 /* Highlights the name slot of the menu's player (display flags 0x1800000 on its model part, cleared on the other three),
-   resets that spinner's timer and copies the slot's name (trailing blanks dropped, none when it starts like the default
-   name) into the spinner; value and max = its length. A player outside the four slots has no spinner. */
+   resets that spinner's timer and copies the slot's name (up to its end mark, trailing blanks dropped, none when it
+   starts like the default name) into the spinner; value and max = its length. A player outside the four slots has no spinner. */
 void Setup_SetupNameSpinner(MenuBuildState *menu) {
     if (menu == nullptr || menu->entries == nullptr) {
         return;
@@ -39,8 +39,13 @@ void Setup_SetupNameSpinner(MenuBuildState *menu) {
         return;
     }
     const u8 *source = g_gameSettings.playerSettings[index].name;
-    s32 trailing = 0;
-    for (s32 i = NAME_LENGTH - 1; i >= 0 && source[i] == ' '; i--) {
+    /* A shorter name ends at its end mark, and the bytes after the mark are left over from an earlier name. */
+    s32 used = 0;
+    while (used < NAME_LENGTH && source[used] != 0) {
+        used++;
+    }
+    s32 trailing = NAME_LENGTH - used;
+    for (s32 i = used - 1; i >= 0 && source[i] == ' '; i--) {
         trailing++;
     }
     /* Only the first character is compared with the default name, as in the original game. */

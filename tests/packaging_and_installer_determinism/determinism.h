@@ -17,8 +17,8 @@ enum { RUNS = 2 };
 static const uint8_t poisons[RUNS] = {0xA5, 0x3C};
 
 /* Poisons what the next allocations hand out: freed blocks of many sizes hold the byte, and glibc
- * also fills every fresh block with a value made from it. The sanitizer build has its own fill and
- * reports the bad reads itself. */
+ * also fills every fresh block with a value made from it. The sanitizer build fills fresh blocks with
+ * one value in both runs, so there the poisoned stack and struct bytes are what can differ. */
 static inline void poison_heap(uint8_t byte) {
 #ifdef __GLIBC__
     (void)mallopt(M_PERTURB, byte);

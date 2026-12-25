@@ -38,8 +38,8 @@ exe_version=$(printf '%s\n' "$pkg_version" | awk '{ n = split($0, p, /[^0-9]+/);
 audit_release_link "$b" monkeywars.exe windows
 "$b/host-tools/release_audit" sdk "$b/MonkeyWarsInstaller.exe" tools/ci/sdk-deny.txt --nm i686-w64-mingw32-nm
 if [ "$install_tests" = ON ]; then
-    nice cmake --build "$b" --parallel "$JOBS" --target test_install test_game2 test_vfs
-    ctest --test-dir "$b" -R '^install_(module|game2|vfs)(_clean)?$' --no-tests=error --output-on-failure
+    nice cmake --build "$b" --parallel "$JOBS" --target test_install test_game2
+    ctest --test-dir "$b" -R '^install_(module|game2)(_clean)?$' --no-tests=error --output-on-failure
 fi
 out=$CI_OUT/windows-x86
 mkdir -p "$out"

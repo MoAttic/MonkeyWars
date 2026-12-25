@@ -5,6 +5,6 @@
 program=$(realpath "$1") || exit 1
 export WINEPREFIX="${RAGE_WINEPREFIX:-$(dirname "$program")/.wine}"
 export WINEDEBUG="${WINEDEBUG:--all}"
-export WINEARCH=winx64
+export WINEARCH=win64
 export DISPLAY=
 exec /usr/lib/wine/wine64 "$@"

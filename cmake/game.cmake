@@ -107,11 +107,17 @@ if(CMAKE_SYSTEM_NAME MATCHES "^(Linux|Windows)$")
         set(setup_section_end ".popsection")
     endif()
     set(setup_blobs "game=$<TARGET_FILE:monkeywars>" "defaults=${setup_defaults}")
+    # 32-bit PE/COFF spells every C symbol with a leading underscore, so the assembler names carry it too.
+    set(setup_prefix "")
+    if(WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
+        set(setup_prefix "_")
+    endif()
     set(setup_asm "${setup_section_begin}\\n")
     foreach(blob IN LISTS setup_blobs)
         string(REGEX MATCH "^([a-z_]+)=(.*)$" unused "${blob}")
-        string(APPEND setup_asm ".globl rage_setup_${CMAKE_MATCH_1},rage_setup_${CMAKE_MATCH_1}_end\\n"
-            "rage_setup_${CMAKE_MATCH_1}:\\n.incbin \\\"${CMAKE_MATCH_2}\\\"\\nrage_setup_${CMAKE_MATCH_1}_end:\\n")
+        set(setup_symbol "${setup_prefix}rage_setup_${CMAKE_MATCH_1}")
+        string(APPEND setup_asm ".globl ${setup_symbol},${setup_symbol}_end\\n"
+            "${setup_symbol}:\\n.incbin \\\"${CMAKE_MATCH_2}\\\"\\n${setup_symbol}_end:\\n")
     endforeach()
     string(APPEND setup_asm "${setup_section_end}\\n")
     file(GENERATE OUTPUT "${setup_payload_in}"

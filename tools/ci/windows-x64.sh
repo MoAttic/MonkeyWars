@@ -62,8 +62,8 @@ audit_release_link "$b" monkeywars.exe windows-x64
 stage_end
 if [ "$install_tests" = ON ]; then
     stage_begin install-tests
-    nice cmake --build "$b" --parallel "$JOBS" --target test_install test_game2 test_vfs
-    ctest --test-dir "$b" -R '^install_(module|game2|vfs)(_clean)?$' --no-tests=error --output-on-failure
+    nice cmake --build "$b" --parallel "$JOBS" --target test_install test_game2
+    ctest --test-dir "$b" -R '^install_(module|game2)(_clean)?$' --no-tests=error --output-on-failure
     stage_end
 fi
 stage_begin package

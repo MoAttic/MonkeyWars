@@ -121,7 +121,7 @@ static int bank_load(void *user, uint32_t id, int16_t **pcm, size_t *frames, uin
  *
  * @return The bank, never null.
  */
-static S_MidiBank *bank_make(void)
+[[maybe_unused]] static S_MidiBank *bank_make(void)
 {
     uint8_t file[TEST_BANK_FILE_BYTES];
     bank_file(file);

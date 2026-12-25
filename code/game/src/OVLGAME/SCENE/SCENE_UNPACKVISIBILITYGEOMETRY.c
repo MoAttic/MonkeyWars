@@ -22,6 +22,7 @@ extern void Cache_ReleaseResource(void *cache, void *resource);
 extern struct Node75 *g_regionCachedEdgePolygon;
 extern struct Node75 *g_regionCachedNormalPolygon;
 extern void *g_cachedCeilingCrossProductNode;
+extern void *g_cachedSurfaceNormalNode;
 extern void *g_spawnReferenceFloorPolygon;
 
 /* Loads a scene's light into the global light g_playerModelLighting: copies the ambient and directional colours from the scene's light settings (bytes 0xD and 0xA) into both colour copies and the direction bytes from 0x11, then scales the direction to g_lightDirectionLength_SceneUnpackvisibilitygeometry in length through Gu_Sqrtf_TurretMove and Graphu64_ScaleVector and stores it as shorts at 0x1B2B4 of the scene. */
@@ -91,6 +92,7 @@ void Scene_FreeSceneResources(Shared_World *sceneToFree) {
     g_regionCachedEdgePolygon = NULL;
     g_regionCachedNormalPolygon = NULL;
     g_cachedCeilingCrossProductNode = NULL;
+    g_cachedSurfaceNormalNode = NULL;
     g_spawnReferenceFloorPolygon = NULL;
     if (g_gameSession.players != NULL) {
         s32 cam;

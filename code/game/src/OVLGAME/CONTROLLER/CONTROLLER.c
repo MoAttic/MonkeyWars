@@ -83,7 +83,7 @@ s32 Ovlgame_ResetControllerProfile(ControllerProfile *profile, s32 port) {
         profile->buttonHistory[i].repeat = 48;
         profile->buttonHistory[i].held = 0;
     }
-    connected = port < IN_PLAYERS && Control_IsControllerConnected(port);
+    connected = port >= 0 && port < IN_PLAYERS && Control_IsControllerConnected(port);
     profile->pakAmount = 0;
     profile->pakTimer = 0;
     profile->connected = connected;

@@ -1,0 +1,192 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* The match setup of the cases and the stand ins for the screen stack, the card, the sound and the
+ * calls that leave the results. */
+#include <string.h>
+
+#include "audio/s_events.h"
+#include "input/in_pakfmt.h"
+#include "motech/status.h"
+#include "results_fixture.h"
+
+extern void Player_InitializeProfiles(void);
+
+FixtureLog g_log;
+Preset *g_preset;
+s32 g_preset_row, g_preset_column;
+
+static UI_ScreenDef s_screens[2];
+static int s_screen_count;
+
+int UI_ScreenRegister(const UI_ScreenDef *def) {
+    Test_Check(s_screen_count < 2, "the results register two screens");
+    s_screens[s_screen_count++] = *def;
+    return MOTECH_OK;
+}
+
+int UI_ScreenTop(int layer) {
+    return layer == UI_LAYER_MENU ? g_log.top : NO_SCREEN;
+}
+
+int UI_ScreenOpen(int owner) {
+    g_log.top = owner;
+    g_log.opened++;
+    return MOTECH_OK;
+}
+
+int UI_ScreenClose(int owner) {
+    if (owner == g_log.top) {
+        g_log.top = NO_SCREEN;
+    }
+    return MOTECH_OK;
+}
+
+int UI_ScreenRefresh(int owner) {
+    g_log.refreshes += owner == RESULTS_OWNER_RESULTS;
+    return g_log.refresh_status;
+}
+
+int S_EventPlay(uint32_t cue, const S_EventSource *source, uint32_t *voice) {
+    (void)voice;
+    Test_Check(cue != 0 && source != nullptr && !source->spatial, "a menu cue is flat");
+    g_log.cues++;
+    return MOTECH_OK;
+}
+
+int Pak_PlayerSave(int slot, int profile, const uint8_t record[IN_PAKFMT_PROFILE_BYTES]) {
+    (void)slot;
+    (void)profile;
+    (void)record;
+    g_log.saves++;
+    return MOTECH_OK;
+}
+
+void G_PauseReleaseMatch(void) {
+    g_log.releases++;
+}
+
+void Frontend_ContinueCupOrOpenResults(void);
+void Frontend_ContinueCupOrOpenResults(void) {
+    g_log.continues++;
+}
+
+void ScenarioSetup_SetCupCategory(s32 value);
+void ScenarioSetup_SetCupCategory(s32 value) {
+    g_log.cup = value;
+}
+
+int Menu_IsQuickmatchMatch(void) {
+    return g_log.quick;
+}
+
+int Menu_ResolveMatchExitScreen(int screen) {
+    g_log.exit_from = screen;
+    return screen;
+}
+
+int G_MenuOpenCharacterSelect(void) {
+    g_log.character_pick++;
+    return MOTECH_OK;
+}
+
+s32 Frontend_GetMatchEndReason(void) {
+    return g_log.reason;
+}
+
+Preset *Achieve_CopyPreset(s32 key, s32 row, s32 column);
+Preset *Achieve_CopyPreset(s32 key, s32 row, s32 column) {
+    (void)key;
+    g_preset_row = row;
+    g_preset_column = column;
+    return g_preset;
+}
+
+void Fixture_Match(ResultsGoal goal, int poison) {
+    g_log = (FixtureLog){
+        .top = NO_SCREEN, .cup = 99, .refresh_status = MOTECH_OK, .reason = MATCH_END_TIME_UP};
+    g_preset = nullptr;
+    memset(g_localPlayerProfiles, 0, sizeof g_localPlayerProfiles);
+    Player_InitializeProfiles();
+
+    memset(&g_gameSettings, poison, sizeof g_gameSettings);
+    memset(&g_gameSettings.counters, 0, sizeof g_gameSettings.counters);
+    g_gameSettings.controllerMode = 0;
+    g_gameSettings.laps = 10;
+    g_gameSettings.players = 20;
+    for (int slot = 0; slot < SLOTS; slot++) {
+        g_gameSettings.playerSettings[slot].enabled = 0;
+        g_playerCountedShots[slot] = 0;
+        g_playerHitCounts[slot] = 0;
+    }
+    memset(&g_currentResultMode, poison, sizeof g_currentResultMode);
+    g_currentResultMode.kind = goal;
+    memset(g_world.resources.levelNameBuffer, poison, sizeof g_world.resources.levelNameBuffer);
+    (void)snprintf((char *)g_world.resources.levelNameBuffer,
+                   sizeof g_world.resources.levelNameBuffer, "Bomb Shelter");
+    g_selectedLevelId = ARENA;
+}
+
+/**
+ * Sets every field of a record that the results read.
+ * @param slot The settings slot.
+ * @param frags The frags.
+ * @return The record.
+ */
+static Shared_PlayerSettingsRecord *seat(int slot, int frags) {
+    Shared_PlayerSettingsRecord *record = &g_gameSettings.playerSettings[slot];
+    record->enabled = 1;
+    record->character = 0;
+    record->rank = NO_TEAM;
+    record->score = (s16)frags;
+    record->total = 0;
+    record->unknown02 = 0;
+    record->resultScore = 0;
+    record->resultAlternate = 0;
+    record->rewardStatistic = 0;
+    g_playerCountedShots[slot] = SHOTS;
+    return record;
+}
+
+Shared_PlayerSettingsRecord *Fixture_Human(int slot, const char *name, int frags) {
+    Shared_PlayerSettingsRecord *record = seat(slot, frags);
+    record->locked = 0;
+    const size_t length = strlen(name);
+    Test_Check(length <= sizeof g_localPlayerProfiles[slot].name,
+               "a profile name holds eight letters");
+    memset(g_localPlayerProfiles[slot].name, 0, sizeof g_localPlayerProfiles[slot].name);
+    memcpy(g_localPlayerProfiles[slot].name, name, length);
+    return record;
+}
+
+Shared_PlayerSettingsRecord *Fixture_Bot(int slot, const char *name, int frags) {
+    Shared_PlayerSettingsRecord *record = seat(slot, frags);
+    record->locked = 1;
+    record->rank = BOT_TEAM;
+    record->team = 1;
+    (void)snprintf((char *)record->name, sizeof record->name, "%s", name);
+    return record;
+}
+
+void Fixture_Order(const char *const *names) {
+    ResultsView view;
+    memset(&view, 0xA5, sizeof view);
+    G_ResultsSnapshot(&view);
+    int count = 0;
+    for (; names[count]; count++) {
+        Test_Check(count < view.seats && strcmp(view.seat[count].name, names[count]) == 0,
+                   names[count]);
+    }
+    Test_Check(view.seats == count, "the table holds every player once");
+}
+
+const UI_ScreenDef *Fixture_Screen(int owner) {
+    if (s_screen_count == 0) {
+        UI_ScreensResults();
+    }
+    for (int i = 0; i < s_screen_count; i++) {
+        if (s_screens[i].owner == owner) {
+            return &s_screens[i];
+        }
+    }
+    Test_Check(false, "the screen is registered");
+    return nullptr;
+}

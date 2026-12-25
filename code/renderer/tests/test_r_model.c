@@ -909,6 +909,49 @@ static void test_level_weld(void) {
 }
 
 /**
+ * Two turned pieces of one nominal size, as a cartridge octagon has: a floor of half width 256 at scale 0.299992 (76.8)
+ * and walls of half width 293 at scale 0.262487 (76.91), both turned about 45 degrees off the level axes. Their corners
+ * lie off the level lattice, so only the weld in each piece's own frame brings them together.
+ */
+static void test_level_weld_turned(void) {
+    Fixture f;
+    fixture_init(&f);
+    const float corner[3][3] = {{256.0f, 256.0f, 0.0f}, {293.0f, 293.0f, 0.0f}, {0.0f, 0.0f, 0.0f}};
+    for (int i = 0; i < 3; ++i)
+        memcpy(f.vertices[i].position, corner[i], sizeof corner[i]);
+    const R_ModelHandle model = R_ModelRegister(&f.model);
+    Test_Check(model != R_MODEL_INVALID, "the turned piece registers");
+    view_with(0, 0.0f, 0.0f);
+    const float turn = 45.45f * 3.14159265f / 180.0f, scales[2] = {0.299992f, 0.262487f};
+    float placed[2][1][16];
+    for (int piece = 0; piece < 2; ++piece) {
+        float *m = placed[piece][0];
+        R_MatrixIdentity(m);
+        m[0] = m[5] = cosf(turn) * scales[piece];
+        m[1] = sinf(turn) * scales[piece];
+        m[4] = -m[1];
+        m[10] = scales[piece];
+        m[12] = -563.2f;
+        m[13] = 153.6f;
+    }
+    R_ModelState s = plain_state(0);
+    s.level = true;
+    frame_open();
+    Test_Check(R_ModelDraw(model, 0, placed[0], 1, &s) == MOTECH_OK &&
+                   R_ModelDraw(model, 0, placed[1], 1, &s) == MOTECH_OK,
+               "two turned pieces draw");
+    R_FramePacket packet = {0};
+    frame_close(&packet);
+    Test_Check(packet.list.pass_count == 1 && packet.list.passes[0].mesh.vertex_count == 6, "as one pass");
+    const R_Vertex *v = packet.list.passes[0].mesh.vertices;
+    /* the floor's corner is vertex 0 of the first draw, the walls' corner vertex 1 of the second */
+    Test_Check(hypotf(v[0].position[0] - v[4].position[0], v[0].position[1] - v[4].position[1]) < 0.001f,
+               "the turned corners meet");
+    R_FramePacketFree(&packet);
+    R_ModelRelease(model);
+}
+
+/**
  * Fills a column major bone: a quarter turn about z, then a translation.
  *
  * @param m Receives the matrix.
@@ -1249,6 +1292,7 @@ static void run(bool smp) {
     test_draw_and_refusals();
     test_mixes();
     test_level_weld();
+    test_level_weld_turned();
     test_multibone_part();
     test_multibone_rotation();
     test_lights();

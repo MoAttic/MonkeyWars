@@ -1337,9 +1337,10 @@ static int draw_placed(const Model *model, uint32_t part, const Placement *at, c
         const uint32_t b = at->bones ? at->bones[v] : 0u;
         const float *m = at->matrices[b];
         placed[v] = p->vertices[v];
-        place(m, p->vertices[v].position, placed[v].position);
         if (state->level)
-            R_Weld(placed[v].position);
+            R_WeldPlace(m, p->vertices[v].position, placed[v].position);
+        else
+            place(m, p->vertices[v].position, placed[v].position);
         if (lit)
             turn(m, p->mirrored && at->mirrored[b] ? p->mirrored[v] : p->normals[v], normals[v]);
         vertex_shade(p, v, m, state, placed[v].color);

@@ -85,16 +85,11 @@ f32 Graphu64_GetVerticalAngle(f32 *delta) {
         return zero;
     }
     ratio = y / sqrtf(magnitude_squared);
-    if (ratio < g_vectorVerticalAngleLowerConstants[1]) {
+    /* A non-finite delta gives a NaN ratio, which would index outside the arccosine table. */
+    if (!(ratio >= g_vectorVerticalAngleLowerConstants[1] && ratio <= g_vectorVerticalAngleUpperConstants[0])) {
         return zero;
     }
-    if (g_vectorVerticalAngleUpperConstants[0] < ratio) {
-        goto return_zero;
-    }
     return Graphu64_ArcCos(ratio) - g_vectorVerticalAngleUpperConstants[1];
-
-return_zero:
-    return zero;
 }
 
 f32 Graphu64_GetSquaredDistance(f32 *a, f32 *b) {

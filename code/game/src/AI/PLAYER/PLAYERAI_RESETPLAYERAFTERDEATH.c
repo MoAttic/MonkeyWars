@@ -28,7 +28,7 @@
 
 
 extern void Player_ReleaseObjectHandles(void *);
-extern SharedPlayer *Playerai_GetPlayerByIndex(char *, s32);
+extern void *Playerai_GetPlayerByIndex(void *world, u32 playerIndex);
 extern void Player_PlacePlayerForRound(SharedPlayer *);
 
 void Playerai_ResetPlayerAfterDeath(SharedPlayer *player, LevelActor *body) {
@@ -46,20 +46,22 @@ void Playerai_ResetPlayerAfterDeath(SharedPlayer *player, LevelActor *body) {
         if (player->computerControlled == 0) {
             switch (player->playerIndex) {
             case 0:
-                Menu_OpenDialog(&((struct GameplayCamera *)(player->view))->messageList, &g_playerDeathDialogSlotFirst, ((intptr_t)(player)), ((uintptr_t)(player->controller)), 0);
+                Menu_OpenDialog(&((struct GameplayCamera *)(player->view))->messageList, &g_playerDeathDialogSlotFirst, ((intptr_t)(player)), ((intptr_t)(player->controller)), 0);
 #line 52
                 break;
             case 1:
-                Menu_OpenDialog(&((struct GameplayCamera *)(player->view))->messageList, &g_playerDeathDialogSlotSecond, ((intptr_t)(player)), ((uintptr_t)(player->controller)), 0);
+                Menu_OpenDialog(&((struct GameplayCamera *)(player->view))->messageList, &g_playerDeathDialogSlotSecond, ((intptr_t)(player)), ((intptr_t)(player->controller)), 0);
 #line 55
                 break;
             case 2:
-                Menu_OpenDialog(&((struct GameplayCamera *)(player->view))->messageList, &g_playerDeathDialogSlotThird, ((intptr_t)(player)), ((uintptr_t)(player->controller)), 0);
+                Menu_OpenDialog(&((struct GameplayCamera *)(player->view))->messageList, &g_playerDeathDialogSlotThird, ((intptr_t)(player)), ((intptr_t)(player->controller)), 0);
 #line 58
                 break;
             case 3:
-                Menu_OpenDialog(&((struct GameplayCamera *)(player->view))->messageList, &g_playerDeathDialogSlotFourth, ((intptr_t)(player)), ((uintptr_t)(player->controller)), 0);
+                Menu_OpenDialog(&((struct GameplayCamera *)(player->view))->messageList, &g_playerDeathDialogSlotFourth, ((intptr_t)(player)), ((intptr_t)(player->controller)), 0);
 #line 61
+                break;
+            default:
                 break;
             }
         }
@@ -85,7 +87,7 @@ void Playerai_ResetPlayerAfterDeath(SharedPlayer *player, LevelActor *body) {
                 }
             }
             if (out == active) {
-                if (g_gameSettings.counters.m_nTalsetLives == 2 && leader->health == 0) {
+                if (g_gameSettings.counters.m_nTalsetLives == 2 && leader != 0 && leader->health == 0) {
                     for (i = 0; i < 8; i++) {
                         other = Playerai_GetPlayerByIndex(g_gameSession.menu, i);
                         if (other != 0 && ((Shared_PlayerSettingsRecord *)(other->record))->active != 0) {
@@ -94,7 +96,7 @@ void Playerai_ResetPlayerAfterDeath(SharedPlayer *player, LevelActor *body) {
                         }
                     }
                 }
-                if (g_gameSettings.counters.m_nTalsetLives < 3) {
+                if (g_gameSettings.counters.m_nTalsetLives < 3 && leader != 0) {
                     Player_PlacePlayerForRound(leader);
                 }
             }
@@ -102,10 +104,10 @@ void Playerai_ResetPlayerAfterDeath(SharedPlayer *player, LevelActor *body) {
     } else if (((uintptr_t)(player->view))!= 0) {
 #line 97
         if (player->runType != 0) {
-            Menu_OpenDialog(&((struct GameplayCamera *)(player->view))->messageList, &g_playerRespawnCountDialog_de, ((intptr_t)(player)), ((uintptr_t)(player->controller)), 0);
+            Menu_OpenDialog(&((struct GameplayCamera *)(player->view))->messageList, &g_playerRespawnCountDialog_de, ((intptr_t)(player)), ((intptr_t)(player->controller)), 0);
 #line 99
         } else {
-            Menu_OpenDialog(&((struct GameplayCamera *)(player->view))->messageList, &g_playerRespawnDialog, ((intptr_t)(player)), ((uintptr_t)(player->controller)), 0);
+            Menu_OpenDialog(&((struct GameplayCamera *)(player->view))->messageList, &g_playerRespawnDialog, ((intptr_t)(player)), ((intptr_t)(player->controller)), 0);
 #line 101
         }
     }
@@ -150,10 +152,7 @@ void Playerai_TryStartPlayerSequence(SharedPlayer *playerActor, void *bodyActor,
     if (g_world.visibilityEnabled != 0) {
         enabled = 0;
     }
-    if (playerActor->stateTimer & 0x8000) {
-        enabled = 0;
-    }
-    if (g_world.visibilityEnabled != 0) {
+    if ((u32)playerActor->stateTimer & 0x8000u) {
         enabled = 0;
     }
     if (g_gameSession.menu[0].count >= 2) {
@@ -162,13 +161,10 @@ void Playerai_TryStartPlayerSequence(SharedPlayer *playerActor, void *bodyActor,
     if (sequenceType == 12) {
         enabled = 0;
     }
-    if (playerActor->stateTimer & 0x8000) {
+    if (resource_flags & 0x1000000u) {
         enabled = 0;
     }
-    if (resource_flags & 0x1000000) {
-        enabled = 0;
-    }
-    if ((resource_flags & 0x80000) &&
+    if ((resource_flags & 0x80000u) &&
         (sequenceType != 20) && (sequenceType != 40) && (sequenceType != 30)) {
         enabled = 0;
     }

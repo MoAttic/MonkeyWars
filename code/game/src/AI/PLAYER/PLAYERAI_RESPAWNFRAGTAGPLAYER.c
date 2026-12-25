@@ -1,4 +1,6 @@
+#include <math.h>
 #include "PORT/GAME_AUDIO.H"
+#include "PORT/QUICKMATCH.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/WORLD.H"
 #include "COMMON/GAMEPLAY_SETTINGS.H"
@@ -57,11 +59,11 @@ void Playerai_ToggleActionFlagMode(SharedPlayer *player) {
         return;
     }
     if (g_gameSession.settings.lockFlag != 0) {
-        if (player->inputFlags & 0x20) {
+        if ((u32)player->inputFlags & 0x20u) {
             return;
         }
     }
-    if (!(player->actionFlags & 0x800)) {
+    if (!((u32)player->actionFlags & 0x800u)) {
         return;
     }
     if (player->toggleState != 0) {
@@ -85,11 +87,14 @@ void Playerai_SelectAlternateWeapon(SharedPlayer *player) {
         }
     }
     if (g_gameSession.settings.lockFlag != 0) {
-        if (player->inputFlags & 0x20) {
+        if ((u32)player->inputFlags & 0x20u) {
             return;
         }
     }
-    if (!(player->actionFlags & 0x200)) {
+    if (!((u32)player->actionFlags & 0x200u)) {
+        return;
+    }
+    if ((u32)player->requestedWeapon >= (u32)WEAPON_COUNT) {
         return;
     }
     weaponDefinition = g_weaponInfoByType[player->requestedWeapon];
@@ -108,10 +113,10 @@ void Playerai_UpdateSurfaceHeightEffect(void *surface, CVector3 *position) {
     f32 amount;
 
     if (surface != 0 && position != 0 &&
-        (((Shared_CollisionSurface *)surface)->flags & 0x40)) {
+        ((u32)((Shared_CollisionSurface *)surface)->flags & 0x40u)) {
         first = Graphu64_GetTrianglePlaneHeight(surface,
             position->x, position->z);
-        amount = (f32)(s32)(first - Region_GetPolygonHeight(surface,
+        amount = truncf(first - Region_GetPolygonHeight(surface,
 #line 118
             position->x, position->z));
         if (amount < g_playerSurfaceAudioHeightThreshold) {
@@ -128,83 +133,37 @@ void Playerai_EmptySurfaceHeightEffectHook(void) {
 
 /** Test whether an actor satisfies the condition selected by an entry type. */
 s32 Playerai_PlayerHasAmmoForWeapon(void *player, s32 requestedWeaponType) {
-    WeaponRecord *entry;
-    s16 *condition;
-    char *indexed;
-    s32 offset;
+    const SharedPlayer *owner = player;
+    const s16 *condition;
 
-    entry = g_weaponInfoByType[requestedWeaponType];
-    {
-        s32 sw_arg1_value = requestedWeaponType;
-        if ((unsigned int)sw_arg1_value > 21) {
-            goto sw_arg1_default;
-        }
-        switch (sw_arg1_value) {
-        case 0: goto sw_arg1_0;
-        case 1: goto sw_arg1_1;
-        case 2: goto sw_arg1_1;
-        case 3: goto sw_arg1_3;
-        case 4: goto sw_arg1_4;
-        case 5: goto sw_arg1_1;
-        case 6: goto sw_arg1_1;
-        case 7: goto sw_arg1_1;
-        case 8: goto sw_arg1_1;
-        case 9: goto sw_arg1_1;
-        case 10: goto sw_arg1_1;
-        case 11: goto sw_arg1_1;
-        case 12: goto sw_arg1_12;
-        case 13: goto sw_arg1_1;
-        case 14: goto sw_arg1_1;
-        case 15: goto sw_arg1_1;
-        case 16: goto sw_arg1_default;
-        case 17: goto sw_arg1_default;
-        /* Old legacy quirk, kept: weapons 0 and 18 to 21 always count as armed here, whatever their ammunition slot holds,
-         * while the held model (Weapon_DrawWeaponLookupModel) and the fire check do need it. */
-        case 18: goto sw_arg1_0;
-        case 19: goto sw_arg1_0;
-        case 20: goto sw_arg1_0;
-        case 21: goto sw_arg1_0;
-        }
-    }
-    do {
-    sw_arg1_1:
-    sw_arg1_2:
-    sw_arg1_5:
-    sw_arg1_6:
-    sw_arg1_7:
-    sw_arg1_8:
-    sw_arg1_9:
-    sw_arg1_10:
-    sw_arg1_11:
-    sw_arg1_13:
-    sw_arg1_14:
-    sw_arg1_15:
-        condition = ((s16 *)(entry->classes.weaponClass));
-#line 183
-        offset = condition[0] * 2;
-        indexed = player;
-        indexed += offset;
-        return ((SharedPlayer *)player)->ammo[condition[0]] >= condition[3];
-    sw_arg1_3:
-        return ((SharedPlayer *)player)->ammo[0] >= 3;
-    sw_arg1_4:
-        return ((SharedPlayer *)player)->ammo[0] >= 5;
-    sw_arg1_12:
-        if (((SharedPlayer *)player)->ammo[2] == 0) {
-            goto check_external;
-        }
-    sw_arg1_0:
-    sw_arg1_18:
-    sw_arg1_19:
-    sw_arg1_20:
-    sw_arg1_21:
-        return 1;
-    check_external:
-        return Particle_CountOwnerListOneEffects(&g_world.batchSlotPool, player);
-    sw_arg1_default:
+    if ((u32)requestedWeaponType >= (u32)WEAPON_COUNT) {
         return 0;
-
-    } while (0);
+    }
+    switch (requestedWeaponType) {
+    case 3:
+        return owner->ammo[0] >= 3;
+    case 4:
+        return owner->ammo[0] >= 5;
+    case 12:
+        if (owner->ammo[2] != 0) {
+            return 1;
+        }
+        return Particle_CountOwnerListOneEffects(&g_world.batchSlotPool, player);
+    case 16:
+    case 17:
+        return 0;
+    /* Old legacy quirk, kept: weapons 0 and 18 to 21 always count as armed here, whatever their ammunition slot holds,
+     * while the held model (Weapon_DrawWeaponLookupModel) and the fire check do need it. */
+    case 0:
+    case 18:
+    case 19:
+    case 20:
+    case 21:
+        return 1;
+    default:
+        condition = (const s16 *)g_weaponInfoByType[requestedWeaponType]->classes.weaponClass;
+        return owner->ammo[condition[0]] >= condition[3];
+    }
 }
 
 int Playerai_ReturnZero(void) {
@@ -274,15 +233,14 @@ void Playerai_UpdateStoredRunEndPlayer(void) {
 void Playerai_ResetMotionAndSelectIdleAnimation(SharedPlayer *player)
 {
   s32 clearedActorFlags;
-  clearedActorFlags = player->actor.flags & 0xFF7FFFFF;
+  clearedActorFlags = (s32)((u32)player->actor.flags & 0xFF7FFFFFu);
   player->actor.flags = clearedActorFlags;
   player->actor.position1.x = 0;
   player->actor.position1.y = 0;
   player->actor.position1.z = 0;
   player->jumpCooldown = 0.0f;
-  player->actor.flags = clearedActorFlags | 0x01000000;
   player->zoom = 0;
-  player->actor.flags = clearedActorFlags | 0x01000000;
+  player->actor.flags = (s32)((u32)clearedActorFlags | 0x01000000u);
   if (player->character == (&g_playerSpecialAnimationTable))
   {
     player->animationId = 24100;
@@ -329,6 +287,8 @@ void Playerai_RespawnFragTagPlayer(void *player) {
         G_SoundAt(6405, ((SharedPlayer *)player)->actor.position0, -1);
 #line 331
         break;
+    default:
+        break;
     }
     TeamSelect_EmptyWeaponWheelHook();
     ((SharedPlayer *)player)->locked = 0;
@@ -344,15 +304,9 @@ s32 Playerai_CountTrailingSpaces(const u8 *textAddress, s32 length) {
 
     result = 0;
     space = 32;
-    characterIndex = length;
-loop_1:
-    characterIndex -= 1;
-    if (textAddress[characterIndex] == space) {
+    for (characterIndex = length - 1; characterIndex >= 0 && textAddress[characterIndex] == space; characterIndex--) {
 #line 351
         result += 1;
-        if (characterIndex > 0) {
-            goto loop_1;
-        }
     }
     return result;
 }

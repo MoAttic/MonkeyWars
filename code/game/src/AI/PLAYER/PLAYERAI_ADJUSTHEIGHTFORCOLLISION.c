@@ -117,7 +117,7 @@ void Playerai_UpdateCrouchClearance(SharedPlayer *player, LevelActor *actor, s32
     f32 moved;
     f32 lo;
 
-    held = actor->motionState & 0xC0000;
+    held = (s32)((u32)actor->motionState & 0xC0000u);
     crouch = held != 0;
     if (player->forceCrouch != 0) {
         crouch = 1;
@@ -147,9 +147,9 @@ void Playerai_UpdateCrouchClearance(SharedPlayer *player, LevelActor *actor, s32
     } while (0);
     player->crouch = moved;
     if (lo <= clearance && clearance <= g_playerCrouchClearanceBounds[1]) {
-        *flags |= 0x80;
+        *flags = (s32)((u32)*flags | 0x80u);
     } else {
-        *flags &= ~0x80;
+        *flags = (s32)((u32)*flags & ~0x80u);
     }
 }
 
@@ -200,7 +200,9 @@ void Playerai_ApplyRangedPitchToMatrix(float (*matrix)[4], struct Shared_PoseCon
     if (actor->actionState == 15) {
         amount += g_playerStateFifteenPitchOffset;
     }
-    PitchMatrix(matrix, amount / (f32)range->pitchDivisor);
+    if (range->pitchDivisor != 0) {
+        PitchMatrix(matrix, amount / (f32)range->pitchDivisor);
+    }
 }
 
 s32 Playerai_HasLinkedWorldFlagSix(LevelActor *object) {
@@ -209,7 +211,7 @@ s32 Playerai_HasLinkedWorldFlagSix(LevelActor *object) {
     if (object->model != 0) {
         entry = Scene_GetModelRecordByIndexPointer(&g_world, object->model);
 #line 274
-        if (entry != 0 && (entry->flags52 & 0x40)) {
+        if (entry != 0 && ((u32)entry->flags52 & 0x40u)) {
             return 1;
         }
     }
@@ -225,7 +227,6 @@ void Playerai_UpdateTeamScore(SharedPlayer *a, SharedPlayer *b, s32 mode) {
     s32 teamB;
     s32 *win;
     s32 *loss;
-    s32 off;
     s32 *wins;
     s32 *losses;
 
@@ -236,7 +237,6 @@ void Playerai_UpdateTeamScore(SharedPlayer *a, SharedPlayer *b, s32 mode) {
 #line 297
         if (teamA >= 0) {
           if (teamA < 5) {
-            off = teamA * 4;
             wins = c->scores;
             win = &wins[teamA];
             losses = c->counts;
@@ -261,6 +261,8 @@ void Playerai_UpdateTeamScore(SharedPlayer *a, SharedPlayer *b, s32 mode) {
                     break;
                 }
                 *win -= 1;
+                break;
+            default:
                 break;
             }
           }

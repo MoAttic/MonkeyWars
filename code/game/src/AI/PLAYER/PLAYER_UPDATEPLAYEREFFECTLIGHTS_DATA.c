@@ -37,8 +37,8 @@ void Playerai_DrawProjectedAimIcon(GameplayCamera *view, CVector3 *point, s32 ic
             return;
         }
         if (g_gameSettings.local != 0) {
-            x = view->viewLeft + x / g_hudReferenceViewportWidth * view->viewWidth;
-            y = view->viewTop + y / g_hudReferenceViewportHeight * view->viewHeight;
+            x = view->viewLeft + x / (f32)g_hudReferenceViewportWidth * view->viewWidth;
+            y = view->viewTop + y / (f32)g_hudReferenceViewportHeight * view->viewHeight;
         }
     }
     offset = scale * size - 1.0f;

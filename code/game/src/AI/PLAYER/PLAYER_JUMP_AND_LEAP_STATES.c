@@ -75,7 +75,7 @@ void Player_UpdateGroundMoveState(struct SharedPlayer *player, struct LevelActor
     Graphu64_EaseValueToward(&player->strideRoll, zero, 0.25f);
     Player_UpdateViewAngles(player, bodyActor, &g_playerGroundViewAngleParameters);
     Player_UpdateGroundThrustAndBoost(player, bodyActor, &g_playerGroundMovementParameters);
-    if (!(player->inputFlags & 0x10)) {
+    if (!((u32)player->inputFlags & 0x10u)) {
         Player_SetPlayerState(player, bodyActor, 2);
         if (((s32 *)(player->character))== &g_playerSpecialAnimationTable) {
 #line 78
@@ -145,6 +145,8 @@ void Player_BeginJump(SharedPlayer *player, struct LevelActor *bodyActor) {
             G_SoundAt(6405, player->actor.position0, -1);
 #line 144
             break;
+        default:
+            break;
             }
         }
     }
@@ -166,7 +168,7 @@ void Player_UpdateJumpAscent(struct SharedPlayer *player, LevelActor *actor) {
         }
         goto scale_value;
     }
-    if (!(((SharedPlayer *)player)->inputFlags & 0x10)) {
+    if (!((u32)((SharedPlayer *)player)->inputFlags & 0x10u)) {
         goto transition;
     } else {
         f32 current;
@@ -192,7 +194,7 @@ void Player_UpdateJumpAirMotion(struct SharedPlayer *player, struct LevelActor *
 
     Graphu64_EaseValueToward(&((SharedPlayer *)player)->strideRoll, 0.0f, 0.25f);
     Player_UpdateViewAngles(player, body, &g_playerAirViewAngleParameters);
-    if (!(((SharedPlayer *)player)->previousTimer & 0x8000)) {
+    if (!((u32)((SharedPlayer *)player)->previousTimer & 0x8000u)) {
         Player_UpdateGroundThrustAndBoost(player, body, &g_playerJumpMovementParameters);
     }
     if (((LevelActor *)body)->position1.y <= 0.0f) {
@@ -256,5 +258,5 @@ void Player_UpdateLeapMotion(struct SharedPlayer *player, struct LevelActor *bod
 
 void Player_ClearGlobalFlagBit(struct SharedPlayer *unusedSharedPlayer, struct LevelActor *unusedBodyActor) {
     int *p = &g_globalGameplayFlags;
-    *p &= 0xFFEFFFFF;
+    *p = (int)((u32)*p & 0xFFEFFFFFu);
 }

@@ -23,11 +23,7 @@ void Player_DrainReserveAndDamage(void *actor, f32 amount, void *damageSource) {
     reserveValue = ((SharedPlayer *)actor)->reserve - amount;
     clampedReserve = g_playerReserveBounds_de[1];
     if (!(reserveValue <= clampedReserve)) {
-        if (actor != 0) {
-            clampedReserve = reserveValue;
-        } else {
-            clampedReserve = reserveValue;
-        }
+        clampedReserve = reserveValue;
     }
     reserveValue = g_playerReserveBounds_de[1];
     ((SharedPlayer *)actor)->reserve = clampedReserve;
@@ -46,5 +42,5 @@ void Player_DrainReserveAndDamage(void *actor, f32 amount, void *damageSource) {
 
 void Player_AddImpulse(void *actorView, f32 amount) {
     ((SharedPlayer *)actorView)->timeScaleCountdown = ((SharedPlayer *)actorView)->timeScaleCountdown + amount * g_playerImpulseScale;
-    ((SharedPlayer *)actorView)->fxFlags = ((SharedPlayer *)actorView)->fxFlags | 0x2000;
+    ((SharedPlayer *)actorView)->fxFlags = (s32)((u32)((SharedPlayer *)actorView)->fxFlags | 0x2000u);
 }

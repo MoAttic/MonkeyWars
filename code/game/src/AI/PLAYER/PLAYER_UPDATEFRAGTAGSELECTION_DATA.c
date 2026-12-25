@@ -71,7 +71,7 @@ static inline void getEye(SharedPlayer *player, CVector3 *pos) {
 }
 
 static inline float getYaw(void) {
-    return g_playerEyeMarkerAngle * g_playerEyeMarkerYawAndHeight.first;
+    return (f32)g_playerEyeMarkerAngle * g_playerEyeMarkerYawAndHeight.first;
 }
 
 extern void Playerai_InitializePlayerHealth(void *player);

@@ -42,15 +42,14 @@ void Playerai_BeginRoundEndWait(SharedPlayer *widget, struct LevelActor *unusedB
     widget->roundEndWait = 0;
     Player_ReleaseObjectHandles(widget);
 #line 43
-    clearedActorFlags = widget->actor.flags & 0xFF7FFFFF;
+    clearedActorFlags = (s32)((u32)widget->actor.flags & 0xFF7FFFFFu);
     widget->actor.flags = clearedActorFlags;
     widget->actor.position1.x = 0;
     widget->actor.position1.y = 0;
     widget->actor.position1.z = 0;
     widget->jumpCooldown = 0.0f;
-    widget->actor.flags = clearedActorFlags | 0x01000000;
     widget->zoom = 0;
-    widget->actor.flags = clearedActorFlags | 0x01000000;
+    widget->actor.flags = (s32)((u32)clearedActorFlags | 0x01000000u);
     if (((s32 *)(widget->character))== &g_playerSpecialAnimationTable) {
 #line 53
         widget->animationId = 24100;
@@ -64,13 +63,13 @@ void Playerai_UpdateRoundEndWait(SharedPlayer *player, struct LevelActor *unused
     f32 waitLimit;
     CGameStatus *mode;
 
-    player->actor.flags &= 0xFF7FFFFF;
+    player->actor.flags = (s32)((u32)player->actor.flags & 0xFF7FFFFFu);
     player->actor.position1.x = 0;
     player->actor.position1.y = 0;
     player->actor.position1.z = 0;
     player->jumpCooldown = 0.0f;
     player->zoom = 0;
-    player->actor.flags |= 0x01000000;
+    player->actor.flags = (s32)((u32)player->actor.flags | 0x01000000u);
     if (((s32 *)(player->character))== &g_playerSpecialAnimationTable) {
 #line 72
         player->animationId = 24100;
@@ -80,17 +79,13 @@ void Playerai_UpdateRoundEndWait(SharedPlayer *player, struct LevelActor *unused
     waitLimit = g_playerRoundEndWaitConstants[1];
     wait = ((SharedPlayer *)player)->roundEndWait + g_frameElapsedTime;
     ((SharedPlayer *)player)->roundEndWait = wait;
-    if (wait > waitLimit) {
-        goto fire;
-    }
-    if ((mode = &g_gameSettings.counters)->round != 0 && mode->elapsed != 0) {
-        fire:
-        if ((mode = &g_gameSettings.counters)->round != 0 && 0 == mode->elapsed) {
+    mode = &g_gameSettings.counters;
+    if (wait > waitLimit || (mode->round != 0 && mode->elapsed != 0)) {
+        if (mode->round != 0 && mode->elapsed == 0) {
             Player_SetPlayerState(player, player, 20);
         } else {
             Player_SetPlayerState(player, player, 19);
         }
-
     }
 }
 
@@ -111,7 +106,7 @@ void Playerai_NoopRoundEndViewAngles_de(struct SharedPlayer *unusedSharedPlayer,
 void Playerai_UpdateShortSequenceWait(struct SharedPlayer *player, struct LevelActor *unusedBodyActor) {
     SharedPlayer *actor = player;
     if (actor->sequenceBusy == 0) {
-        if ((actor->stateTimer & 0x8000) == 0) {
+        if (((u32)actor->stateTimer & 0x8000u) == 0) {
             Graphu64_EaseValueToward(&actor->strideRoll, 1.308997f, 0.25f);
         }
         if (actor->stateTime > g_playerShortSequenceWaitLimit) {
@@ -130,7 +125,7 @@ void Playerai_NoopShortSequenceWaitSecond_de(struct SharedPlayer *unusedSharedPl
 
 /** Set bit 0x20 in the word at object offset 0x122C. */
 void Playerai_SetRunEndFlag(struct SharedPlayer *player, struct LevelActor *unusedBodyActor) {
-    player->fxFlags |= 0x20;
+    player->fxFlags = (s32)((u32)player->fxFlags | 0x20u);
 }
 
 void Playerai_UpdateRunEndTransition(struct SharedPlayer *runEndPlayer, struct LevelActor *unusedBodyActor)
@@ -142,7 +137,7 @@ void Playerai_UpdateRunEndTransition(struct SharedPlayer *runEndPlayer, struct L
     ((SharedPlayer *)(runEndPlayer))->roundResetWordB = 1;
     ((SharedPlayer *)(runEndPlayer))->fxStage = -1;
     ((SharedPlayer *)(runEndPlayer))->fxTime = 0;
-    ((SharedPlayer *)(runEndPlayer))->fxFlags = (((SharedPlayer *)(runEndPlayer))->fxFlags) & (~0x20);
+    ((SharedPlayer *)(runEndPlayer))->fxFlags = (s32)((u32)((SharedPlayer *)(runEndPlayer))->fxFlags & ~0x20u);
     Player_UpdateRunEndPlayer(runEndPlayer);
     ((SharedPlayer *)(runEndPlayer))->actor.scale.x = g_playerRunEndModelScale;
     ((SharedPlayer *)(runEndPlayer))->actor.scale.y = g_playerRunEndModelScale;
@@ -168,7 +163,7 @@ void Playerai_UpdateSequenceWait(void *player) {
     if (actor->sequenceBusy != 0) {
         return;
     }
-    if ((actor->stateTimer & 0x8000) == 0) {
+    if (((u32)actor->stateTimer & 0x8000u) == 0) {
         Graphu64_EaseValueToward(&actor->strideRoll, 1.308997f, 0.25f);
     }
     value = actor->stateTime;

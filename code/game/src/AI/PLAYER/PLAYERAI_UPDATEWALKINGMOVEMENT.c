@@ -49,12 +49,12 @@ void Playerai_UpdateWalkingMovement(struct SharedPlayer *playerContext, struct L
     } else {
         Player_UpdateGroundThrustAndBoost(player, body, &g_playerJumpMovementParameters);
     }
-    if ((player->zoomed == 0) && !(player->jumpDelay > g_playerWalkingJumpDelayLimit) && !(body->motionState & 0xC0000) && (((struct Model *)(body->definition))->flags & 2) && (player->actionFlags & 0x10) && (player->jumpCooldown <= 0.0f)) { Player_SetPlayerState(player, body, 5); jumpStarted = 1; } else jumpStarted = 0;
+    if ((player->zoomed == 0) && !(player->jumpDelay > g_playerWalkingJumpDelayLimit) && !((u32)body->motionState & 0xC0000u) && ((u32)((struct Model *)(body->definition))->flags & 2u) && ((u32)player->actionFlags & 0x10u) && (player->jumpCooldown <= 0.0f)) { Player_SetPlayerState(player, body, 5); jumpStarted = 1; } else jumpStarted = 0;
     if (jumpStarted == 0) {
         if ((player->movementSpeed == 0.0f) && (player->sideSpeed == 0.0f)) {
             Player_SetPlayerState(player, body, 2);
         }
-        if (((body->motionState & 0x5000) == 0x4000) && (player->onGround != 0)) {
+        if ((((u32)body->motionState & 0x5000u) == 0x4000u) && (player->onGround != 0)) {
             elapsedStepTime = player->soundTime + g_frameElapsedTime;
             player->soundTime = elapsedStepTime;
             if ((player->verticalSpeed > g_playerWalkingStepSpeedThreshold) && (g_playerWalkingStepInterval <= elapsedStepTime)) {
@@ -71,7 +71,7 @@ void Playerai_UpdateWalkingMovement(struct SharedPlayer *playerContext, struct L
             if (currentFireAnimation == 4000 && player->actor.currentTrack.time < g_playerWalkFireFA0Duration) return;
             if (currentFireAnimation == 4100 && player->actor.currentTrack.time < g_playerWalkFire1004Duration) return;
         }
-        if (body->motionState & 0xC0000) {
+        if ((u32)body->motionState & 0xC0000u) {
             if (player->movementSpeed >= 0.0f) player->animationId = 2610;
             else player->animationId = 2615;
             return;

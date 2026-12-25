@@ -96,7 +96,7 @@ void Playerai_UpdateMountedMovement(SharedPlayer *player,LevelActor *body) {
     Graphu64_EaseValueToward(&player->strideRoll,yaw,0.1f);
     Player_UpdateViewAngles(player,body,&g_playerRideViewAngleParameters);
     offset=0;
-    if(player->heldInput&8) {
+    if((u32)player->heldInput&8u) {
         Actor_RequestActorState(mount,&mount->behavior,46);
         player->lift=g_playerRideDefaultLift;
         player->movementSpeed=g_playerRideInitialSpeedHalf+g_playerRideInitialSpeedHalf;

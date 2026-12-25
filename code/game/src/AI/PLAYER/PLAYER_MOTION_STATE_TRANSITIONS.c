@@ -21,7 +21,7 @@ s32 Playerai_TryEnterMotionFlagState(void *player, void *bodyActor) {
         blocked = 0;
     }
     if (blocked == 0) {
-        if ((((LevelActor *)bodyActor)->motionState & 0x20000) == 0) {
+        if (((u32)((LevelActor *)bodyActor)->motionState & 0x20000u) == 0) {
             return 0;
         }
         if (((SharedPlayer *)player)->actionState == 13) {
@@ -47,16 +47,16 @@ s32 Playerai_TryEnterBodyFlagState(void *player, void *bodyActor) {
         blocked = 0;
     }
     if (blocked == 0) {
-        if ((((MovementDescriptor *)(((LevelActor *)bodyActor)->definition)))->body.header.flags & 1) {
+        if ((u32)(((MovementDescriptor *)(((LevelActor *)bodyActor)->definition)))->body.header.flags & 1u) {
 #line 81
             if (((SharedPlayer *)player)->actionState == 38) {
                 return 0;
             }
-            if (((SharedPlayer *)player)->stateTimer & 0x8000) {
+            if ((u32)((SharedPlayer *)player)->stateTimer & 0x8000u) {
                 return 0;
             }
             flags = ((LevelActor *)bodyActor)->motionState;
-            if (flags & 0x80) {
+            if ((u32)flags & 0x80u) {
                 goto fire;
             }
         }
@@ -64,7 +64,7 @@ s32 Playerai_TryEnterBodyFlagState(void *player, void *bodyActor) {
     }
     return 0;
 fire:
-    ((LevelActor *)bodyActor)->motionState = flags | 0x100;
+    ((LevelActor *)bodyActor)->motionState = (s32)((u32)flags | 0x100u);
     Player_SetPlayerState(player, bodyActor, 15);
     return 1;
 }
@@ -75,10 +75,10 @@ s32 Player_TryStartJump(void *player, LevelActor *actor) {
     if (((SharedPlayer *)player)->zoomed == 0) {
         jumpDelay = ((SharedPlayer *)player)->jumpDelay;
         if (!(g_playerJumpInputDelayLimit < jumpDelay)) {
-            if (!(actor->motionState & 0xC0000)) {
-                if ((((MovementDescriptor *)(actor->definition)))->body.header.flags & 2) {
+            if (!((u32)actor->motionState & 0xC0000u)) {
+                if ((u32)(((MovementDescriptor *)(actor->definition)))->body.header.flags & 2u) {
 #line 109
-                    if ((((SharedPlayer *)player)->actionFlags & 0x10) && (((SharedPlayer *)player)->jumpCooldown <= 0.0f)) {
+                    if (((u32)((SharedPlayer *)player)->actionFlags & 0x10u) && (((SharedPlayer *)player)->jumpCooldown <= 0.0f)) {
                         Player_SetPlayerState(player, actor, 5);
                         return 1;
                     }

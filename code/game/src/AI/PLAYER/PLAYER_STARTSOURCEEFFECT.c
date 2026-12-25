@@ -52,12 +52,12 @@ void Player_StartSourceEffect(void *actor, void *effectSource) {
     if (((LevelActor *)source)->kind != 1) {
         return;
     }
-    if ((((LevelActor *)source)->flags & 0x300000) == 0) {
+    if (((u32)((LevelActor *)source)->flags & 0x300000u) == 0) {
         return;
     }
 
     payload = state->effectPayload;
-    snprintf((char *)payload, sizeof state->effectPayload, ((void *)(g_playerSourceEffectOwnerFormat)),
+    (void)snprintf((char *)payload, sizeof state->effectPayload, ((void *)(g_playerSourceEffectOwnerFormat)),
                   (char *)((Shared_PlayerSettingsRecord *)(source->record))->name);
     Player_CollapseKillSpaces((char *)payload);
 #line 107

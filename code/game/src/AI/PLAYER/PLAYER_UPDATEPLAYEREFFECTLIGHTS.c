@@ -40,9 +40,7 @@ void Playerai_DrawAimHud(SharedPlayer *player, void *view) {
         if (player->weapon.behavior.fireMode == 1) {
             if (player->actor.type != g_playerSpecialModelIds[0] && player->actor.type != g_playerSpecialModelIds[1]) {
                 player->carried = 751;
-                if ((u8) player->weapon.behavior.state - 2U < 2) {
-                    player->targetTimer = 0.0f;
-                } else if (player->weapon.behavior.busy != 0) {
+                if ((u8) player->weapon.behavior.state - 2U < 2 || player->weapon.behavior.busy != 0) {
                     player->targetTimer = 0.0f;
                 } else {
                     player->targetTimer = 1.0f;
@@ -50,11 +48,9 @@ void Playerai_DrawAimHud(SharedPlayer *player, void *view) {
             }
         } else if (player->actor.type != g_playerSpecialModelIds[0] && player->actor.type != g_playerSpecialModelIds[1]) {
             player->carried = 753;
-            if (player->selectedWeapon == 9 && player->weapon.behavior.chargeLevel > 0.0f) {
-                player->targetTimer = 1.0f;
-            } else if (player->weapon.behavior.state == 11 || player->weapon.behavior.state == 3 || player->weapon.behavior.state == 2) {
-                player->targetTimer = 0.0f;
-            } else if (player->weapon.behavior.busy != 0) {
+            if (!(player->selectedWeapon == 9 && player->weapon.behavior.chargeLevel > 0.0f)
+                && (player->weapon.behavior.state == 11 || player->weapon.behavior.state == 3 || player->weapon.behavior.state == 2
+                    || player->weapon.behavior.busy != 0)) {
                 player->targetTimer = 0.0f;
             } else {
                 player->targetTimer = 1.0f;
@@ -160,16 +156,17 @@ static inline void placePlayerLight(SharedPlayer *player, struct CDLight_t *ligh
     Gobjinst_TransformVectorByActorAim(&position, player, offset);
     Graphu64_AddVec3(&position, &position, &player->actor.position0);
     light->m_bEnabled = 1;
-    light->x = (s16)position.x;
-    light->y = (s16)(position.y + Gobjinst_GetActorHeight(player) * *heightScale);
-    light->z = (s16)position.z;
+    /* Through s32: a position past the halfword range wraps instead of being undefined. */
+    light->x = (s16)(s32)position.x;
+    light->y = (s16)(s32)(position.y + Gobjinst_GetActorHeight(player) * *heightScale);
+    light->z = (s16)(s32)position.z;
     light->m_ColorFade = *radius;
 }
 /* Keep the timer lights and the special-mode light in step with player state. */
 void Player_UpdatePlayerEffectLights(SharedPlayer *player) {
     struct CDLight_t *light;
     s32 flicker;
-    if (g_gameSettings.flags & 0x4000) {
+    if ((u32)g_gameSettings.flags & 0x4000u) {
         player->powerupCountdown = 0.0f;
     } else if (player->effectLights[2] != 0) {
 #line 186
@@ -202,7 +199,7 @@ void Player_UpdatePlayerEffectLights(SharedPlayer *player) {
         if (player->powerupCountdown < g_playerRangeLightFirstInterval) {
             flicker = 1;
             if (player->powerupCountdown < g_playerRangeLightSecondInterval) {
-                flicker ^= (Graphu64_NextRandom() % 100) < 50;
+                flicker = (Graphu64_NextRandom() % 100) < 50 ? 0 : 1;
             } else {
                 if ((Graphu64_NextRandom() % 100) < 15) {
                     flicker = 0;
@@ -210,12 +207,12 @@ void Player_UpdatePlayerEffectLights(SharedPlayer *player) {
             }
             if (((uintptr_t)(player->effectLights[0]))!= 0) {
 #line 216
-                (((struct CDLight_t *)(player->effectLights[0])))->m_bEnabled = flicker;
+                (((struct CDLight_t *)(player->effectLights[0])))->m_bEnabled = (s16)flicker;
 #line 217
             }
             if (((uintptr_t)(player->effectLights[1]))!= 0) {
 #line 219
-                (((struct CDLight_t *)(player->effectLights[1])))->m_bEnabled = flicker;
+                (((struct CDLight_t *)(player->effectLights[1])))->m_bEnabled = (s16)flicker;
 #line 220
             }
         }
@@ -235,7 +232,7 @@ void Player_UpdatePlayerEffectLights(SharedPlayer *player) {
 #line 230
         }
     }
-    if (g_gameSettings.flags & 0x4000) {
+    if ((u32)g_gameSettings.flags & 0x4000u) {
         light = player->effectLights[2];
 #line 234
         if (light == 0) {
@@ -246,7 +243,7 @@ void Player_UpdatePlayerEffectLights(SharedPlayer *player) {
 #line 239
             placePlayerLight(player, light, 0.0f, &g_playerRangeLightHeight, &g_playerRangeLightRadius);
         }
-        if ((player->actionFlags & 0x20) && ((uintptr_t)(player->effectLights[2]))!= 0) {
+        if (((u32)player->actionFlags & 0x20u) && ((uintptr_t)(player->effectLights[2]))!= 0) {
 #line 242
             struct CDLight_t *entry = ((struct CDLight_t *)(player->effectLights[2]));
 #line 243

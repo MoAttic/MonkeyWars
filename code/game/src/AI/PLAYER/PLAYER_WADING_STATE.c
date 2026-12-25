@@ -33,8 +33,8 @@ extern void Player_UpdateViewAngles(SharedPlayer *, LevelActor *, char *);
 extern void TeamSelect_EmptyWeaponWheelHook(void);
 
 static inline s32 try_jump(SharedPlayer *player, LevelActor *body) {
-    if (player->zoomed == 0 && !(11.25f < player->jumpDelay) && !(body->motionState & 0xC0000)
-        && (((ActorDefinitionHeader *)(body->definition))->flags & 2) && (player->actionFlags & 0x10) && player->jumpCooldown <= 0.0f) {
+    if (player->zoomed == 0 && !(11.25f < player->jumpDelay) && !((u32)body->motionState & 0xC0000u)
+        && ((u32)((ActorDefinitionHeader *)(body->definition))->flags & 2u) && ((u32)player->actionFlags & 0x10u) && player->jumpCooldown <= 0.0f) {
         Player_SetPlayerState(player, body, 5);
         return 1;
     }
@@ -52,16 +52,16 @@ void Player_UpdateWadingState(SharedPlayer *player, LevelActor *body) {
     Graphu64_EaseValueToward(&player->strideRoll, 0.0f, 0.25f);
     Player_UpdateViewAngles(player, body, &g_playerAirViewAngleParameters);
     Player_UpdateGroundThrustAndBoost(player, body, &g_playerClimbMovementParameters);
-    if (!(body->motionState & 0x2000)) {
+    if (!((u32)body->motionState & 0x2000u)) {
         TeamSelect_EmptyWeaponWheelHook();
         Player_SetPlayerState(player, body, 3);
         return;
     }
     if (player->pitch * 57.295776f < -40.0f && player->liftInput > 0.0f) {
         player->movementPosition.y -= 10.24f;
-        g_globalGameplayFlags[0] |= 0x100000;
+        g_globalGameplayFlags[0] = (s32)((u32)g_globalGameplayFlags[0] | 0x100000u);
     } else {
-        g_globalGameplayFlags[0] &= ~0x100000;
+        g_globalGameplayFlags[0] = (s32)((u32)g_globalGameplayFlags[0] & ~0x100000u);
     }
     player->sway[0] = sinf(player->stateTime * 0.06981318f) * 0.043633237f;
     player->sway[1] = sinf(player->stateTime * 0.08726647496f) * 0.043633237f;

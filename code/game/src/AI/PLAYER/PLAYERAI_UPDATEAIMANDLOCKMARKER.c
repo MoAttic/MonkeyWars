@@ -28,6 +28,7 @@ extern const f32 g_playerAimTargetSpringScale;
 extern const f32 g_playerAimTargetHeightScale;
 extern float g_frameElapsedTime;
 #include "COMMON/RESOURCELOADSTATE.H"
+#include "PORT/QUICKMATCH.H"
 extern void CopyMatrix(void *, void *);
 void Player_BuildPlayerViewTransform(void *, f32 *);
 void Player_GetPlayerViewTranslation(void *, f32 *);
@@ -86,10 +87,14 @@ void Playerai_UpdateAimAndLockMarker(SharedPlayer *player) {
     localForward.z = g_playerAimLockProbeDistance;
     Graphu64_TransformPoint(matrix, &localForward, &desired);
     if (actor->marker != 0) {
-        if ((CCollision_SweepPoint((char *)player, current, desired, &g_playerCollisionProbe) != 0) && (rayHitActor = ((LevelActor *)(((CollisionResult *)(g_collisionCurrentActor))->actor)), (rayHitActor != NULL))) {
+        rayHitActor = NULL;
+        if (CCollision_SweepPoint((char *)player, current, desired, &g_playerCollisionProbe) != 0) {
+            rayHitActor = ((LevelActor *)(((CollisionResult *)(g_collisionCurrentActor))->actor));
+        }
+        if (rayHitActor != NULL) {
 #line 85
             if (rayHitActor->kind == 1) {
-                if (((LevelActor *)rayHitActor)->flags & 0x300000) {
+                if ((u32)((LevelActor *)rayHitActor)->flags & 0x300000u) {
                     Graphu64_SubtractVectors((CVector3 *)&aimRotation, &rayHitActor->position0, &actor->actor.position0);
                     hitDistance = sqrtf((aimRotation.x * aimRotation.x) + (aimRotation.y * aimRotation.y) + (aimRotation.z * aimRotation.z));
                     direction = localForward;
@@ -115,6 +120,8 @@ block_15:
     }
     if (actor->selectedWeapon == 1 && actor->weapon.behavior.fireMode == 2) {
         aimIcon = 710;
+    } else if ((u32)actor->selectedWeapon >= (u32)WEAPON_COUNT) {
+        aimIcon = -1;
     } else {
         weapon=((void *)(g_weaponInfoByType[actor->selectedWeapon])); aimIcon=weapon->idle;
     }

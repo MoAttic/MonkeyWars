@@ -41,12 +41,12 @@ void Player_UpdateFloatingState(SharedPlayer *player, LevelActor *body) {
     player->sway[1] = 2.0f * sinf(player->stateTime * 0.08726647496f) * 0.017453294f;
     player->sway[2] = 2.0f * sinf(player->stateTime * 0.10471976548f) * 0.017453294f;
     Player_UpdateFlyingThrustAndBoost(player, body, &g_playerSwimMovementParameters);
-    if (!(body->motionState & 0x1000) && 2.0f < player->stateTime) {
+    if (!((u32)body->motionState & 0x1000u) && 2.0f < player->stateTime) {
         TeamSelect_EmptyWeaponWheelHook();
         body->position1.y = 0.0f;
         G_SoundAt(734, body->position0, -1);
         player->surfaced = 0;
-        if (body->motionState & 3) {
+        if ((u32)body->motionState & 3u) {
             Player_SetPlayerState(player, body, 2);
         } else {
             Player_SetPlayerState(player, body, 10);

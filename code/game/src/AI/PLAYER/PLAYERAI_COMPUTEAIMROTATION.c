@@ -35,8 +35,8 @@ s32 Playerai_CanLockTarget(SharedPlayer *attacker, LevelActor *target) {
 
     weapon = attacker->selectedWeapon;
     if (weapon == 18) {
-        if (target->flags & 0x300000) {
-            if (!(((struct ActorDefinitionFlagsView *)(target->definition))->flags & 0x20)) {
+        if ((u32)target->flags & 0x300000u) {
+            if (!((u32)((struct ActorDefinitionFlagsView *)(target->definition))->flags & 0x20u)) {
 #line 37
                 return 0;
             }
@@ -51,7 +51,7 @@ s32 Playerai_CanLockTarget(SharedPlayer *attacker, LevelActor *target) {
         }
         if (((struct ActorDefinitionFlagsView *)(target->definition))->kind == 1) {
 #line 49
-            if (!(((struct ActorDefinitionFlagsView *)(target->definition))->flags & 0x2400)) {
+            if (!((u32)((struct ActorDefinitionFlagsView *)(target->definition))->flags & 0x2400u)) {
 #line 50
                 return 0;
             }
@@ -82,6 +82,8 @@ s32 Playerai_CanLockTarget(SharedPlayer *attacker, LevelActor *target) {
             canLock = 1;
         }
         return canLock;
+    default:
+        break;
     }
     return 0;
 }
@@ -145,6 +147,7 @@ CQuatern Playerai_ComputeAimRotation(SharedPlayer *player, SharedPlayer **target
                     if (threshold < dot) {
                         threshold = dot;
                         bestPosition = candidate;
+                        bestDirection = direction;
                         best = other;
                     }
                 }
@@ -188,7 +191,7 @@ CQuatern Playerai_ComputeAimRotation(SharedPlayer *player, SharedPlayer **target
         Graphu64_NormalizeVec3(&axis.x);
         scale = g_playerAimFallbackTurnScale;
         threshold = Graphu64_ArcCos(threshold);
-        amount = sqrtf(g_playerAimTurnRootBase - threshold / (angle * scale));
+        amount = sqrtf(fmaxf(g_playerAimTurnRootBase - threshold / (angle * scale), 0.0f));
         amount = sqrtf(amount);
         threshold *= amount;
         threshold *= scale;

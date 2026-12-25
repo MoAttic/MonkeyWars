@@ -109,11 +109,8 @@ void Playerai_HandlePlayerDeath(struct SharedPlayer *player, void *attacker, s32
     void *spawnedAmmoPickup;
     s32 unusedDeathWord;
     s32 firstAmmoRandom;
-    s32 firstAmmoQuotient;
     s32 secondAmmoRandom;
-    s32 secondAmmoQuotient;
     s32 thirdAmmoRandom;
-    s32 thirdAmmoQuotient;
     s32 unusedEffectWord;
     s32 motionRandomX;
     s32 motionRandomY;
@@ -129,9 +126,6 @@ void Playerai_HandlePlayerDeath(struct SharedPlayer *player, void *attacker, s32
     s32 loopLimit;
     s32 hasAmmoDrop;
     s32 playerArrayOffset;
-    s32 signedMotionRandomX;
-    s32 signedMotionRandomY;
-    s32 signedMotionRandomZ;
     s32 movingAtDeath;
     PickupBundleRow *thirdAmmoDropRecord;
     PickupBundleRow *firstAmmoDropRecord;
@@ -161,10 +155,11 @@ void Playerai_HandlePlayerDeath(struct SharedPlayer *player, void *attacker, s32
     Particle_ReleaseOwnerListTwoEffects(&g_world.batchSlotPool, player);
 #line 163
     flow = &g_gameSettings.counters;
+    i = 0;
     if ((flow->enabled != 0)
         && gameplayTransitionEnabled(((Shared_PlayerSettingsRecord *)(player->record))->controlMode)
 #line 166
-        && (i = 0, (((Shared_PlayerSettingsRecord *)(((struct SharedPlayer *)player)->record))->character == 14))) {
+        && (((Shared_PlayerSettingsRecord *)(((struct SharedPlayer *)player)->record))->character == 14)) {
 #line 167
         flow->m_nTalsetLives = (s32) (flow->m_nTalsetLives + 1);
         playersGlobal = g_gameSession.menu;
@@ -181,7 +176,7 @@ settings_loop:
                     Player_ResetPlayerForRound(roundPlayer, playerSettingsRecord->character);
                     roundPlayerModel = ((void *)(((struct SharedPlayer *)roundPlayer)->actor.definition));
 #line 181
-                    ((struct Shared_ModelView *)roundPlayerModel)->flags = (s32) (((struct Shared_ModelView *)roundPlayerModel)->flags & ~4);
+                    ((struct Shared_ModelView *)roundPlayerModel)->flags = (s32) ((u32)((struct Shared_ModelView *)roundPlayerModel)->flags & ~4u);
                     Actor_RequestActorState(&((struct SharedPlayer *)roundPlayer)->weapon, &((struct SharedPlayer *)roundPlayer)->weapon.behavior.flags, 2);
                     Player_PlacePlayerAtSpawnPoint(roundPlayer, g_gameSettings.talsetSpawnPoint, 0, 0);
                     List_RemoveIntrusive(&playersGlobal->m_FreeList, roundPlayer);
@@ -246,10 +241,10 @@ case 7:
                 existingAmmoPickup = ((struct SharedPlayer *)player)->projectiles[((struct SharedPlayer *)player)->projectileIndex];
 #line 244
                 if (existingAmmoPickup != 0) {
-                    existingAmmoPickup->flags = (u16) (existingAmmoPickup->flags | 1);
+                    existingAmmoPickup->flags = (u16) ((u32)existingAmmoPickup->flags | 1u);
                     retiredAmmoPickup = ((struct SharedPlayer *)player)->projectiles[((struct SharedPlayer *)player)->projectileIndex];
 #line 247
-                    if (retiredAmmoPickup->flags & 8) {
+                    if ((u32)retiredAmmoPickup->flags & 8u) {
                         RecycleGlobalEffectNode(retiredAmmoPickup);
                     } else {
                         Scene_SetLevelRecordStateBit(&g_world, retiredAmmoPickup, 1);
@@ -258,9 +253,7 @@ case 7:
                     }
                 }
                 ammoDropActorKind = ((struct SharedPlayer *)player)->actor.type;
-                if (ammoDropActorKind == g_playerSpecialModelIds[0]) {
-                    hasAmmoDrop = 0;
-                } else if (ammoDropActorKind == g_playerSpecialModelIds[1]) {
+                if (ammoDropActorKind == g_playerSpecialModelIds[0] || ammoDropActorKind == g_playerSpecialModelIds[1]) {
                     hasAmmoDrop = 0;
                 } else {
                     switch (Graphu64_NextEventRandom() % 3) {            /* switch 2; irregular */
@@ -269,13 +262,6 @@ case 7:
                         firstAmmoDrop = 0;
                         if (firstAmmoCount != 0) {
                             firstAmmoRandom = Graphu64_NextEventRandom();
-                            firstAmmoQuotient = firstAmmoRandom / firstAmmoCount;
-                            if (firstAmmoCount == 0) {
-
-                            }
-                            if ((firstAmmoCount == -1) && (firstAmmoQuotient == 0x80000000)) {
-
-                            }
                             firstAmmoDrop = firstAmmoRandom % firstAmmoCount;
                         }
                         if (firstAmmoDrop != 0) {
@@ -291,13 +277,6 @@ case 7:
                         secondAmmoDrop = 0;
                         if (secondAmmoCount != 0) {
                             secondAmmoRandom = Graphu64_NextEventRandom();
-                            secondAmmoQuotient = secondAmmoRandom / secondAmmoCount;
-                            if (secondAmmoCount == 0) {
-
-                            }
-                            if ((secondAmmoCount == -1) && (secondAmmoQuotient == 0x80000000)) {
-
-                            }
                             secondAmmoDrop = secondAmmoRandom % secondAmmoCount;
                         }
                         if (secondAmmoDrop != 0) {
@@ -313,13 +292,6 @@ case 7:
                         thirdAmmoDrop = 0;
                         if (thirdAmmoCount != 0) {
                             thirdAmmoRandom = Graphu64_NextEventRandom();
-                            thirdAmmoQuotient = thirdAmmoRandom / thirdAmmoCount;
-                            if (thirdAmmoCount == 0) {
-
-                            }
-                            if ((thirdAmmoCount == -1) && (thirdAmmoQuotient == 0x80000000)) {
-
-                            }
                             thirdAmmoDrop = thirdAmmoRandom % thirdAmmoCount;
                         }
                         if (thirdAmmoDrop != 0) {
@@ -329,6 +301,8 @@ case 7:
                             thirdAmmoDropRecord->ammo[0] = 0;
                             thirdAmmoDropRecord->ammo[1] = 0;
                         }
+                        break;
+                    default:
                         break;
                     }
                 }
@@ -353,7 +327,8 @@ case 7:
                 }
                 ((struct SharedPlayer *)player)->projectileIndex = (s32) (((struct SharedPlayer *)player)->projectileIndex == 0);
             }
-            if ((((Shared_PlayerSettingsRecord *)(((struct SharedPlayer *)player)->record))->fragTagEnabled != 0) && (laterFlow = &g_gameSettings.counters, laterFlow->m_bCTFOn != 0)) {
+            laterFlow = &g_gameSettings.counters;
+            if ((((Shared_PlayerSettingsRecord *)(((struct SharedPlayer *)player)->record))->fragTagEnabled != 0) && (laterFlow->m_bCTFOn != 0)) {
 #line 349
                 if (((void *)(g_fragTagObjectiveActor)) != 0) {
                     Actor_RequestActorState(((void *)(g_fragTagObjectiveActor)), &g_fragTagObjectiveActor->behavior, 1);
@@ -407,8 +382,8 @@ case 7:
         ((struct SharedPlayer *)player)->fxTime = 0;
         ((struct SharedPlayer *)player)->fxSpeed = 0;
         ((struct SharedPlayer *)player)->fxLevel = 0;
-        ((struct SharedPlayer *)player)->fxFlags = (s32) (((struct SharedPlayer *)player)->fxFlags & 0xFFFF0000);
-        if (damageFlags & 0x4000) {
+        ((struct SharedPlayer *)player)->fxFlags = (s32) ((u32)((struct SharedPlayer *)player)->fxFlags & 0xFFFF0000u);
+        if ((u32)damageFlags & 0x4000u) {
             if ((u32) (((struct SharedPlayer *)player)->slot - 17) < 2U) {
                 ((struct SharedPlayer *)player)->roundResetWordB = 1;
             }
@@ -416,7 +391,7 @@ case 7:
         if (((struct SharedPlayer *)player)->roundResetWordB == 0) {
             deathSound = 700;
             if (state != 31) {
-                deathSound = Playerai_SelectCharacterSound(player, 5015);
+                deathSound = (s16) Playerai_SelectCharacterSound(player, 5015);
             }
             G_SoundAt(deathSound, player->actor.position0, -1);
         } else {
@@ -424,29 +399,18 @@ case 7:
 #line 405
         }
         G_SoundFlat(530);
-        if ((((struct SharedPlayer *)player)->roundResetWordB != 0) || (deathEffectActorKind = ((struct SharedPlayer *)player)->actor.type, (deathEffectActorKind == g_playerSpecialModelIds[1])) || (deathEffectActorKind == g_playerSpecialModelIds[2])) {
+        deathEffectActorKind = ((struct SharedPlayer *)player)->actor.type;
+        if ((((struct SharedPlayer *)player)->roundResetWordB != 0) || (deathEffectActorKind == g_playerSpecialModelIds[1]) || (deathEffectActorKind == g_playerSpecialModelIds[2])) {
             spawnVector.x = player->actor.position0.x;
             spawnVector.y = player->actor.position0.y + g_playerDeathHeightOffsets.projectile;
             deathEffectFlags = 1;
             spawnVector.z = player->actor.position0.z;
-            signedMotionRandomX = Graphu64_NextEventRandom();
-            motionRandomX = signedMotionRandomX;
-            if (motionRandomX < 0) {
-                signedMotionRandomX = motionRandomX + 1023;
-            }
-            motionVector.x = (f32) (motionRandomX - ((signedMotionRandomX >> 10) << 10)) - g_playerDeathMotionCenter;
-            signedMotionRandomY = Graphu64_NextEventRandom();
-            motionRandomY = signedMotionRandomY;
-            if (motionRandomY < 0) {
-                signedMotionRandomY = motionRandomY + 1023;
-            }
-            motionVector.y = (f32) (motionRandomY - ((signedMotionRandomY >> 10) << 10)) - g_playerDeathMotionCenter;
-            signedMotionRandomZ = Graphu64_NextEventRandom();
-            motionRandomZ = signedMotionRandomZ;
-            if (motionRandomZ < 0) {
-                signedMotionRandomZ = motionRandomZ + 1023;
-            }
-            motionVector.z = (f32) (motionRandomZ - ((signedMotionRandomZ >> 10) << 10)) - g_playerDeathMotionCenter;
+            motionRandomX = Graphu64_NextEventRandom();
+            motionVector.x = (f32) (motionRandomX % 1024) - g_playerDeathMotionCenter;
+            motionRandomY = Graphu64_NextEventRandom();
+            motionVector.y = (f32) (motionRandomY % 1024) - g_playerDeathMotionCenter;
+            motionRandomZ = Graphu64_NextEventRandom();
+            motionVector.z = (f32) (motionRandomZ % 1024) - g_playerDeathMotionCenter;
             motionOutput = Gobjinst_BuildActorAimQuaternion((char *)player);
             if (Gobjinst_GetModelRenderMode(player) == 5) {
                 deathEffectFlags = 3;
@@ -458,11 +422,11 @@ case 7:
             return;
         }
         if (((struct SharedPlayer *)player)->slot != 17) {
-            if (((struct SharedPlayer *)player)->actionState == 10 && (damageFlags & 0x4000)) {
+            if (((struct SharedPlayer *)player)->actionState == 10 && ((u32)damageFlags & 0x4000u)) {
                 Player_SetPlayerState(player, attacker, 42);
                 return;
             }
-            if (damageFlags & 0x4000) {
+            if ((u32)damageFlags & 0x4000u) {
                 Player_SetPlayerState(player, attacker, 41);
                 return;
             }
@@ -476,7 +440,7 @@ case 7:
             return;
         }
         previousAction = ((struct SharedPlayer *)player)->actionState;
-        if ((previousAction ^ 0xF) == 0) {
+        if (previousAction == 15) {
             Player_SetPlayerState(player, attacker, 33);
             return;
         }
@@ -496,11 +460,11 @@ case 7:
             Player_SetPlayerState(player, attacker, 31);
             return;
         }
-        if (damageFlags & 0x1000) {
+        if ((u32)damageFlags & 0x1000u) {
             Player_SetPlayerState(player, attacker, 31);
             return;
         }
-        if (damageFlags & 0x200) {
+        if ((u32)damageFlags & 0x200u) {
             Player_SetPlayerState(player, attacker, 25);
             return;
         }
@@ -547,7 +511,7 @@ void Player_ApplyPlayerDamage(void *player, void *attacker, s32 amount, s32 dama
     if (Cinema_IsSequenceActive() != 0 || Playerai_IsRoundEndState(player) != 0 || g_world.frozen != 0) {
         return;
     }
-    if ((g_gameSettings.flags & 1) && kind != 32) {
+    if (((u32)g_gameSettings.flags & 1u) && kind != 32) {
         return;
     }
     if (((SharedPlayer *)player)->actionState < 2) {
@@ -560,7 +524,7 @@ void Player_ApplyPlayerDamage(void *player, void *attacker, s32 amount, s32 dama
         return;
     }
     wasDead = ((SharedPlayer *)player)->health == 0;
-    if (((SharedPlayer *)player)->fxFlags & 0x100) {
+    if ((u32)((SharedPlayer *)player)->fxFlags & 0x100u) {
         health = ((SharedPlayer *)player)->health - amount;
         if (health < 0) {
             health = 0;
@@ -582,7 +546,7 @@ void Player_ApplyPlayerDamage(void *player, void *attacker, s32 amount, s32 dama
     if (state->enabled != 0 &&
         ((Shared_PlayerSettingsRecord *)(((SharedPlayer *)player)->record))->character == 11 && state->m_nBastilleShield > 0) {
 #line 576
-        state->m_nBastilleShield -= amount >> 8;
+        state->m_nBastilleShield -= amount / 256;
         if (state->m_nBastilleShield <= 0) {
             state->m_nBastilleShield = 0;
             switch (((Shared_PlayerSettingsRecord *)(((SharedPlayer *)player)->record))->team) {
@@ -591,10 +555,10 @@ void Player_ApplyPlayerDamage(void *player, void *attacker, s32 amount, s32 dama
                 state->m_nBastilleTimer = 75;
                 break;
             case 1:
-                state->m_nBastilleTimer = 60;
-                break;
             case 2:
                 state->m_nBastilleTimer = 60;
+                break;
+            default:
                 break;
             }
             Player_SetPlayerState(player, player, 45);
@@ -629,7 +593,7 @@ void Player_ApplyPlayerDamage(void *player, void *attacker, s32 amount, s32 dama
         intensity = 0xFF;
         delay = 12;
     } else {
-        shifted = amount >> 8;
+        shifted = amount / 256;
         intensity = shifted * 255 / 20;
         intensity = ((intensity > 0xFF ? 0xFF : intensity) < 128) ? 128 : (intensity > 0xFF ? 0xFF : intensity);
         delay = 30;
@@ -640,10 +604,10 @@ void Player_ApplyPlayerDamage(void *player, void *attacker, s32 amount, s32 dama
 #line 631
             }
         }
-        if ((amount >> 8) != 0) {
+        if (shifted != 0) {
             f32 strength;
             CVector3 zero;
-            strength = ((f32)(amount >> 8) * g_playerDamageRumbleScale > g_playerDamageRumbleMaximum) ? g_playerDamageRumbleMaximum : (f32)(amount >> 8) * g_playerDamageRumbleScale;
+            strength = ((f32)shifted * g_playerDamageRumbleScale > g_playerDamageRumbleMaximum) ? g_playerDamageRumbleMaximum : (f32)shifted * g_playerDamageRumbleScale;
             zero.x = 0;
             zero.y = 0;
             zero.z = 0;
@@ -655,13 +619,11 @@ void Player_ApplyPlayerDamage(void *player, void *attacker, s32 amount, s32 dama
 #line 646
         s32 hit;
         if (((SharedPlayer *)player)->score == 0) {
-            Gsky_SetDamageEffect(((SharedPlayer *)player)->view, intensity & 0xFF, delay);
+            Gsky_SetDamageEffect(((SharedPlayer *)player)->view, (signed char)intensity, (signed char)delay);
 #line 649
         }
-        hit = amount * 15;
-        if (hit > 100) {
-            hit = 100;
-        }
+        /* 7 * 15 already passes the cap, so larger amounts are not multiplied. */
+        hit = amount > 6 ? 100 : amount * 15;
         Playerai_AddCappedEventCounter(player, (u16)hit);
     }
     return;
@@ -703,7 +665,7 @@ void Playerai_ApplyProjectileStatus(void *playerObject, void *projectileEvent) {
         audio->m_nBastilleShield > 0) {
         return;
     }
-    if (actor->fxFlags & 0x8000) {
+    if ((u32)actor->fxFlags & 0x8000u) {
         return;
     }
 
@@ -742,13 +704,15 @@ void Playerai_ApplyProjectileStatus(void *playerObject, void *projectileEvent) {
     case 297:
         actor->jumpCooldown = 0;
         actor->pendingTime = 0;
-        if (!(actor->fxFlags & 0x8000)) {
+        if (!((u32)actor->fxFlags & 0x8000u)) {
             if (((uintptr_t)(actor->held))== 0) {
 #line 730
                 actor->held = event->owner;
             }
             Player_SetPlayerState(actor, actor, 38);
         }
+        return;
+    default:
         return;
     }
 }

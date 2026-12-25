@@ -21,7 +21,7 @@ void Playerai_UpdateDelayedDamage(SharedPlayer *player) {
     if (previousDelay > 0.0f) {
         remainingDelay = previousDelay - g_frameElapsedTime;
         player->pendingTime = remainingDelay;
-        if ((remainingDelay <= 0.0f) && !(g_gameSettings.flags & 1)) {
+        if ((remainingDelay <= 0.0f) && !((u32)g_gameSettings.flags & 1u)) {
             Barrel_FillDamagePacket(&damage,
                           ((void *)(player->parent)),
                           player->actor.behavior.health + 6400,

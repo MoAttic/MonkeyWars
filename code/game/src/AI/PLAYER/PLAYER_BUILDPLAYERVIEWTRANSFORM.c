@@ -32,15 +32,20 @@ extern void ContPad_BuildControllerState(void *, void *);
 extern void **Cache_AllocateResource(int, int, int, char *);
 
 void Player_AllocPlayerList(PlayerList *list, int count) {
-    int playerSize = count * sizeof(SharedPlayer);
-    int stateSize = count * sizeof(AiController);
+    const int playerSize = count * (int)sizeof(SharedPlayer);
+    const int stateSize = count * (int)sizeof(AiController);
     char *states;
     void **handle;
     int i;
 
     handle = Cache_AllocateResource(0, playerSize + stateSize, 35, s_playersText);
-    ((list->handle) = (handle));
+    list->handle = (void *)handle;
 #line 36
+    if (handle == 0) {
+        list->players = 0;
+        list->count = 0;
+        return;
+    }
     list->count = count;
     ((list->players) = (((void *)(*(void **)handle))));
 #line 38
@@ -105,7 +110,7 @@ void Player_UpdateWorldPlayers(CPlayerPool *world) {
         }
         for (player = ((SharedPlayer *)(((CPlayerPool *)world)->m_ActiveList.head)); player != 0; player = ((SharedPlayer *)(player->next))) {
 #line 97
-            if (Cinema_IsSequenceActive() != 0 && (player->actionFlags & 0x8000)) {
+            if (Cinema_IsSequenceActive() != 0 && ((u32)player->actionFlags & 0x8000u)) {
                 Cinema_RequestSequenceFade();
             } else if (Control_IsStartPressed(((struct ControllerProfile *)(player->controller))) != 0) {
 #line 100

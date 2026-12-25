@@ -50,7 +50,7 @@ void Player_UpdateSwimmingState(SharedPlayer *player, struct LevelActor *bodyAct
     s32 actorKindOrAnimation;
     s32 ascending;
 
-    if (!(body->actor.motionState & 0x100)) {
+    if (!((u32)body->actor.motionState & 0x100u)) {
         player->pitch = 0.0f;
         player->turnAccumulator = 0.0f;
         if (InstHdr_GetActorMotionState(body) == 0) {
@@ -72,11 +72,13 @@ void Player_UpdateSwimmingState(SharedPlayer *player, struct LevelActor *bodyAct
     Graphu64_EaseValueToward(&player->kickPitch, player->turnAccumulator * g_playerClimbYawSwayScale, 0.5f);
     targetPitch = -player->pitchInput * g_playerClimbPitchInputScale;
     pitchLimit = g_playerClimbPitchMinimum;
-    if ((targetPitch < pitchLimit) || (pitchLimit = g_playerClimbPitchMaximum, (pitchLimit < targetPitch))) {
+    if (targetPitch < pitchLimit) {
         targetPitch = pitchLimit;
+    } else if (g_playerClimbPitchMaximum < targetPitch) {
+        targetPitch = g_playerClimbPitchMaximum;
     }
     Graphu64_EaseValueToward(&player->pitch, targetPitch * g_playerClimbPitchScale, 0.0625f);
-    if ((player->zoomed == 0) && !(player->jumpDelay > g_playerClimbJumpDelayLimit) && !(body->actor.motionState & 0xC0000) && (((struct Model *)(body->actor.definition))->flags & 2) && (player->actionFlags & 0x10) && (player->jumpCooldown <= 0.0f)) { Player_SetPlayerState(player, body, 5); jumpStarted = 1; } else jumpStarted = 0;
+    if ((player->zoomed == 0) && !(player->jumpDelay > g_playerClimbJumpDelayLimit) && !((u32)body->actor.motionState & 0xC0000u) && ((u32)((struct Model *)(body->actor.definition))->flags & 2u) && ((u32)player->actionFlags & 0x10u) && (player->jumpCooldown <= 0.0f)) { Player_SetPlayerState(player, body, 5); jumpStarted = 1; } else jumpStarted = 0;
 #line 76
     if (jumpStarted != 0) {
         jumpedHeading = body->actor.yaw + player->kickPitch;
@@ -155,11 +157,11 @@ block_25:
             if ((game->local != 0) && ((((Shared_PlayerSettingsRecord *)(player->record))->fragTagEnabled != 1) || (game->counters.m_bFragTagOn == 0))) {
 #line 151
                 surfaceFlagsOrActorKind = player->actor.motionState;
-                if (surfaceFlagsOrActorKind & 0x200) {
+                if ((u32)surfaceFlagsOrActorKind & 0x200u) {
                     G_SoundAt(strideSound(PLAYER_CLIMB_STEP_SOUND_ENTRY), body->actor.position0, -1);
-                } else if (surfaceFlagsOrActorKind & 0x400) {
+                } else if ((u32)surfaceFlagsOrActorKind & 0x400u) {
                     G_SoundAt(strideSound(PLAYER_CLIMB_RELEASE_SOUND_ENTRY), body->actor.position0, -1);
-                } else if (surfaceFlagsOrActorKind & 0x800) {
+                } else if ((u32)surfaceFlagsOrActorKind & 0x800u) {
                     G_SoundAt(strideSound(PLAYER_CLIMB_JUMP_SOUND_ENTRY), body->actor.position0, -1);
                 } else {
                     G_SoundAt(strideSound(player->slot), body->actor.position0, -1);

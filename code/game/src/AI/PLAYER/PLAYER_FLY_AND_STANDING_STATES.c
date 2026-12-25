@@ -45,8 +45,8 @@ extern void Player_UpdateWeaponSwayAndBob(SharedPlayer *, LevelActor *);
 extern void Player_UpdateViewAngles(SharedPlayer *, LevelActor *, char *);
 
 static inline s32 try_jump(SharedPlayer *player, LevelActor *body) {
-    if (player->zoomed == 0 && !(11.25f < player->jumpDelay) && !(body->motionState & 0xC0000)
-        && (((ActorDefinitionHeader *)(body->definition))->flags & 2) && (player->actionFlags & 0x10) && player->jumpCooldown <= 0.0f) {
+    if (player->zoomed == 0 && !(11.25f < player->jumpDelay) && !((u32)body->motionState & 0xC0000u)
+        && ((u32)((ActorDefinitionHeader *)(body->definition))->flags & 2u) && ((u32)player->actionFlags & 0x10u) && player->jumpCooldown <= 0.0f) {
         Player_SetPlayerState(player, body, 5);
         return 1;
     }
@@ -63,7 +63,7 @@ void Player_UpdateFlyMode(struct SharedPlayer *player, struct LevelActor *bodyAc
     void *data;
 
     if (((SharedPlayer *)player)->actionState == 0 &&
-        !(((SharedPlayer *)player)->inputFlags & 0xE000)) {
+        !((u32)((SharedPlayer *)player)->inputFlags & 0xE000u)) {
         ((SharedPlayer *)player)->actionState = 1;
     }
     ((SharedPlayer *)player)->strideRoll = 0;
@@ -114,10 +114,10 @@ void Player_UpdateFlyMode(struct SharedPlayer *player, struct LevelActor *bodyAc
     }
 
     flags = ((SharedPlayer *)player)->inputFlags;
-    if (flags & 0x10) {
+    if ((u32)flags & 0x10u) {
         body->position1.y =
             Graphu64_IntegrateBoundedValue(body->position1.y, g_playerFlyRiseAcceleration, 71.68f);
-    } else if (flags & 0x2020) {
+    } else if ((u32)flags & 0x2020u) {
         body->position1.y =
             Graphu64_IntegrateBoundedValue(body->position1.y, g_playerFlyFallAcceleration, 71.68f);
     } else {
@@ -149,8 +149,8 @@ void Player_UpdateFlyMode(struct SharedPlayer *player, struct LevelActor *bodyAc
     }
 
     if (((SharedPlayer *)player)->actionState == 1 &&
-        (((SharedPlayer *)player)->inputFlags & 0xE000) == 0xE000 &&
-        (((SharedPlayer *)player)->actionFlags & 0xE000)) {
+        ((u32)((SharedPlayer *)player)->inputFlags & 0xE000u) == 0xE000u &&
+        ((u32)((SharedPlayer *)player)->actionFlags & 0xE000u)) {
         Player_SetPlayerState(player, bodyActor, 2);
         data = ((void *)(((SharedPlayer *)player)->view));
 #line 153
@@ -198,15 +198,14 @@ void Player_UpdateStandingState(SharedPlayer *player, LevelActor *body) {
         if (player->actor.type == g_fragTagModelId) {
             if (player->animationId == 1 && 12.0f <= player->actor.currentTrack.time) {
                 player->animationId = 2;
-            } else if (player->animationId == 2 && 21.0f <= player->actor.currentTrack.time) {
-                player->animationId = 1;
-            } else if ((u32) (player->animationId - 1) >= 2) {
+            } else if ((player->animationId == 2 && 21.0f <= player->actor.currentTrack.time)
+                       || (u32) (player->animationId - 1) >= 2) {
                 player->animationId = 1;
             }
+        } else if ((u32)body->motionState & 0xC0000u) {
+            player->animationId = 2600;
         } else if (((char *)(player->character))== &g_playerSpecialAnimationTable) {
-            if (body->motionState & 0xC0000) {
-                player->animationId = 2600;
-            } else if (0.017453294f < heading) {
+            if (0.017453294f < heading) {
                 player->animationId = 24102;
             } else if (heading < -0.017453294f) {
                 player->animationId = 24101;
@@ -214,9 +213,7 @@ void Player_UpdateStandingState(SharedPlayer *player, LevelActor *body) {
                 player->animationId = 24100;
             }
         } else {
-            if (body->motionState & 0xC0000) {
-                player->animationId = 2600;
-            } else if (0.017453294f < heading) {
+            if (0.017453294f < heading) {
                 player->animationId = 2910;
             } else if (heading < -0.017453294f) {
                 player->animationId = 2900;

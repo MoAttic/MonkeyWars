@@ -15,10 +15,10 @@ void Playerai_PostMessageHistoryEntry(void *player, u8 *message, f32 size) {
 
     count = ((SharedPlayer *)player)->historyIndex + 1;
     ((SharedPlayer *)player)->historyIndex = count;
-    if (count == 5) {
+    if ((u32)count >= 5u) {
         ((SharedPlayer *)player)->historyIndex = 0;
     }
-    snprintf((char *)((SharedPlayer *)player)->messageHistory[((SharedPlayer *)player)->historyIndex],
+    (void)snprintf((char *)((SharedPlayer *)player)->messageHistory[((SharedPlayer *)player)->historyIndex],
              sizeof ((SharedPlayer *)player)->messageHistory[0], "%s", (const char *)message);
     void *messageCamera = ((SharedPlayer *)player)->view;
     if (messageCamera != 0) {

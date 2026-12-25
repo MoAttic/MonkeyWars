@@ -26,7 +26,7 @@ void Playerai_RecoverOutOfBoundsActor(SharedPlayer *player, LevelActor *actor) {
 
     actorModelEntryResult = ((void *)(InstHdr_FindActorModelEntry(actor)));
 #line 27
-    if ((actorModelEntryResult != 0) && (((Shared_Surface *)actorModelEntryResult)->flags & 0x4000)) {
+    if ((actorModelEntryResult != 0) && ((u32)((Shared_Surface *)actorModelEntryResult)->flags & 0x4000u)) {
         actor->position1.y = 0;
     } else if (actor->position0.y < (g_world.resources.minimumCollisionY - g_playerOutOfBoundsAndMarkerHeightConstants)) {
         Player_PlacePlayerAtSpawnPoint(player, player->currentItem, 0, 0);

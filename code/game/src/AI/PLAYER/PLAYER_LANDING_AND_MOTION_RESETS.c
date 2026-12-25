@@ -60,7 +60,7 @@ void Player_AbsorbImpact(struct SharedPlayer *player, LevelActor *actor) {
 #line 60
     TeamSelect_EmptyWeaponWheelHook();
 
-    if (actor->motionState & 0x8000) {
+    if ((u32)actor->motionState & 0x8000u) {
         G_SoundAt(730, actor->position0, -1);
     } else {
         G_SoundAt(732, actor->position0, -1);
@@ -113,7 +113,7 @@ void Player_UpdateFloatPose(struct SharedPlayer *playerState, LevelActor *actor)
             player->animationId = 20;
         }
     }
-    if (!(actor->motionState & 0x20000) && player->stateTime > g_playerFloatPoseMinimumDuration) {
+    if (!((u32)actor->motionState & 0x20000u) && player->stateTime > g_playerFloatPoseMinimumDuration) {
         Player_SetPlayerState(player, actor, 3);
     }
 }
@@ -169,10 +169,10 @@ void Player_EmptyHandlerAfterAimPreviousPositionAtReset_de(struct SharedPlayer *
 void Player_ResetStunAndReleaseHandles(struct SharedPlayer *widget, struct LevelActor *unusedBodyActor) {
     LevelActor *actor = widget;
     SharedPlayer *player = widget;
-    actor->flags &= 0xFF7FFFFF;
+    actor->flags = (s32)((u32)actor->flags & 0xFF7FFFFFu);
     player->jumpCooldown = 0;
     player->zoom = 0.0f;
-    actor->flags |= 0x01000000;
+    actor->flags = (s32)((u32)actor->flags | 0x01000000u);
     Player_ReleaseObjectHandles(player);
 #line 173
 }
@@ -183,10 +183,10 @@ void Player_EmptyHandlerAfterResetStunAndReleaseHandles_de(void) {
 /** Reset two object fields and replace the control word's mode bit. */
 void Player_ResetStunFlags(struct SharedPlayer *actorState, struct LevelActor *unusedBodyActor) {
     SharedPlayer *actor = actorState;
-    actor->actor.flags &= 0xFF7FFFFF;
+    actor->actor.flags = (s32)((u32)actor->actor.flags & 0xFF7FFFFFu);
     actor->jumpCooldown = 0;
     actor->zoom = 0;
-    actor->actor.flags |= 0x01000000;
+    actor->actor.flags = (s32)((u32)actor->actor.flags | 0x01000000u);
 }
 
 /** Perform the no-op callback at VRAM 0x8022D278. */

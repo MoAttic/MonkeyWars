@@ -171,7 +171,7 @@ void Playerai_OffsetActorForState15(SharedPlayer *player, struct LevelActor *pos
     f32 sine;
     f32 cosine;
 
-    player->actor.flags |= 0x800000;
+    player->actor.flags = (s32)((u32)player->actor.flags | 0x800000u);
     player->actor.behavior.cueTimer = k_playerState15EffectValue;
     if (player->previousActionState == 15) {
         object = positionedObject;

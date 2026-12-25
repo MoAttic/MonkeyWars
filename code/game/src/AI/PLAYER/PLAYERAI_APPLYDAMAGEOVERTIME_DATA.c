@@ -7,6 +7,7 @@
 #include "COMMON/GAMEPLAY_TRANSITION.H"
 #include "TYPES.H"
 #include "COMMON/RESOURCELOADSTATE.H"
+#include "PORT/QUICKMATCH.H"
 #include "COMMON/VIEWFLAGS.H"
 #include "GFX/TEXT/PLAYERAI_APPLYDAMAGEOVERTIME_DATA.H"
 
@@ -22,6 +23,9 @@
 int Playerai_SelectedWeaponUsesAmmo(struct SharedPlayer *player) {
     SharedPlayer *actor = (SharedPlayer *)player;
     short index = actor->selectedWeapon;
+    if ((u32)index >= (u32)WEAPON_COUNT) {
+        return 0;
+    }
     return g_weaponInfoByType[index]->fields.capacity > 0;
 }
 
@@ -40,7 +44,7 @@ void Playerai_ApplyPeriodicDamage(void *player, s32 period, s32 kind) {
     if (g_world.frozen != 0) {
         return;
     }
-    if (g_gameSettings.flags & 1) {
+    if ((u32)g_gameSettings.flags & 1u) {
         return;
     }
     if ((u16)(((SharedPlayer *)(player))->actionState) < 2) {
@@ -50,6 +54,9 @@ void Playerai_ApplyPeriodicDamage(void *player, s32 period, s32 kind) {
 #line 49
         period /= 5;
     }
+    if (period < 1) {
+        period = 1;
+    }
     if (((SharedPlayer *)(player))->shield > 0.0f && kind != 32) {
         return;
     }
@@ -58,7 +65,8 @@ void Playerai_ApplyPeriodicDamage(void *player, s32 period, s32 kind) {
     if (tick != 0) {
         return;
     }
-    ((((SharedPlayer *)(player))->ammo[0]) = ((((SharedPlayer *)(player))->ammo[0]) - 1 < 0) ? 0 : (((SharedPlayer *)(player))->ammo[0]) - 1);
-    ((((SharedPlayer *)(player))->ammo[1]) = ((((SharedPlayer *)(player))->ammo[1]) - 1 < 0) ? 0 : (((SharedPlayer *)(player))->ammo[1]) - 1);
-    ((((SharedPlayer *)(player))->ammo[2]) = ((((SharedPlayer *)(player))->ammo[2]) - 1 < 0) ? 0 : (((SharedPlayer *)(player))->ammo[2]) - 1);
+    for (s32 slot = 0; slot < 3; slot++) {
+        s16 *count = &((SharedPlayer *)player)->ammo[slot];
+        *count = (s16)(*count - 1 < 0 ? 0 : *count - 1);
+    }
 }

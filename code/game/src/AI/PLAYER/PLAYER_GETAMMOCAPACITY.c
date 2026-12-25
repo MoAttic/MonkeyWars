@@ -24,6 +24,7 @@
 #include "COMMON/RESOURCELOADSTATE.H"
 #include "COMMON/RESULTSOPTIONSSCREEN.H"
 #include "COMMON/PLAYERPROFILES.H"
+#include "PORT/QUICKMATCH.H"
 
 
 /** Start the round-end sequence once no menu or transition is active and any player is flagged. */
@@ -285,7 +286,7 @@ void Playerai_UpdateHeldWeaponPose(void *player) {
     old_value = ((SharedPlayer *)player)->animationId;
     saved_value = g_frameElapsedTime;
     base->renderFlags = 0x10;
-    base->flags &= 0xFFFDFFFF;
+    base->flags = (s32)((u32)base->flags & 0xFFFDFFFFu);
     Gobjinst_UpdateActorController(base);
     if (((SharedPlayer *)player)->jumpCooldown <= 0.0f) {
         Gobjinst_UpdateActorRootDisplacement(base);
@@ -305,7 +306,7 @@ f32 Playerai_GetSequenceFade(SharedPlayer *rampState) {
     f32 value;
     f32 scaled;
     f32 initial;
-    initial = rampState->surfaced - 285.0f;
+    initial = (f32)rampState->surfaced - 285.0f;
     if (rampState->collisionState != 0) {
         value = 1.0f;
     } else {
@@ -320,7 +321,11 @@ f32 Playerai_GetSequenceFade(SharedPlayer *rampState) {
 }
 
 void *Playerai_GetWeaponFireMode(SharedPlayer *aimPlayer, s32 weaponId) {
-    WeaponRecord *p = g_weaponInfoByType[weaponId];
+    WeaponRecord *p;
+    if ((u32)weaponId >= (u32)WEAPON_COUNT) {
+        return 0;
+    }
+    p = g_weaponInfoByType[weaponId];
     if (aimPlayer->weapon.behavior.fireMode == 1) {
         return p->classes.weaponClass;
     }
@@ -331,6 +336,9 @@ s16 Playerai_GetWeaponClassId(SharedPlayer *player, s32 weaponId) {
     s16 *selectedClassEntry;
     WeaponRecord *weaponDefinition;
 
+    if ((u32)weaponId >= (u32)WEAPON_COUNT) {
+        return -1;
+    }
     weaponDefinition = g_weaponInfoByType[weaponId];
     if (player->weapon.behavior.fireMode == 1) {
         selectedClassEntry = ((s16 *)(weaponDefinition->classes.weaponClass));
@@ -351,6 +359,9 @@ s16 Playerai_GetWeaponAmmo(void *actor, s32 weaponId) {
     WeaponRecord *weapon;
 
     if ((weaponId == 1) && (((SharedPlayer *)actor)->slots[1].kind != 0)) {
+        return -1;
+    }
+    if ((u32)weaponId >= (u32)WEAPON_COUNT) {
         return -1;
     }
     weapon = g_weaponInfoByType[weaponId];
@@ -377,6 +388,9 @@ s32 Playerai_GetSelectedAmmoIcon(void *player) {
     s32 ammoClassId;
     WeaponRecord *weapon;
 
+    if ((u32)((SharedPlayer *)player)->selectedWeapon >= (u32)WEAPON_COUNT) {
+        return -1;
+    }
     weapon = g_weaponInfoByType[((SharedPlayer *)player)->selectedWeapon];
     if (((SharedPlayer *)player)->weapon.behavior.fireMode == 1) {
         selectedClassEntry = ((s16 *)(weapon->classes.weaponClass));
@@ -405,20 +419,16 @@ s32 Player_GetMaxHealth(void *player) {
 #line 437
         type = (((Shared_PlayerSettingsRecord *)(((SharedPlayer *)o)->record)))->character;
 #line 438
-        if (type == 11) {
+        if (type == 11 || type == 12) {
             value = 0x19000;
-        } else if (type == 12) {
-            value = 0x19000;
-        } else if (type == 14) {
-            value = 76800;
-        } else if (type == 13) {
+        } else if (type == 14 || type == 13) {
             value = 76800;
         } else {
-            value = (((ActorHealthDefinition *)(((LevelActor *)o)->definition)))->health << 8;
+            value = (((ActorHealthDefinition *)(((LevelActor *)o)->definition)))->health * 256;
 #line 448
         }
     } else {
-        value = (((ActorHealthDefinition *)(((LevelActor *)o)->definition)))->health << 8;
+        value = (((ActorHealthDefinition *)(((LevelActor *)o)->definition)))->health * 256;
 #line 451
     }
     if (g_gameSettings.controllerMode == 1 && ((SharedPlayer *)o)->computerControlled == 0) {
@@ -430,7 +440,7 @@ s32 Player_GetMaxHealth(void *player) {
 int Player_GetAmmoCapacity(SharedPlayer *player, int slot) {
     int value;
 
-    if (slot == -1) {
+    if ((u32)slot >= (u32)AMMO_CLASS_COUNT) {
         return 0;
     }
     if (g_gameSettings.controllerMode != 1) {

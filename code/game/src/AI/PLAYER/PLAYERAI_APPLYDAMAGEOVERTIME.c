@@ -1,4 +1,5 @@
 #include "include_asm.h"
+#include "PORT/QUICKMATCH.H"
 #include "COMMON/GAMEPLAY_SETTINGS.H"
 #include "COMMON/WEAPON_SCREEN_MESSAGE_OPERATIONS.H"
 #include "COMMON/GAME_SESSION.H"
@@ -103,7 +104,7 @@ void Playerai_UpdateCharacterModel(void *actor) {
     } else {
         modelKind = g_characterModelIds[((struct ActorDefinitionHeader *)(((LevelActor *)actor)->definition))->character];
 #line 95
-        ((SharedPlayer *)actor)->actor.renderPass = ((Shared_PlayerSettingsRecord *)(((SharedPlayer *)actor)->record))->variant;
+        ((SharedPlayer *)actor)->actor.renderPass = (s8)((Shared_PlayerSettingsRecord *)(((SharedPlayer *)actor)->record))->variant;
 #line 96
     }
     Scene_ChangeInstanceModel(&g_world, actor, modelKind, ((SharedPlayer *)actor)->animationId);
@@ -112,6 +113,10 @@ void Playerai_UpdateCharacterModel(void *actor) {
 void Playerai_UpdateHeldWeaponModel(SharedPlayer *actor) {
     s32 modelOffset;
 
+    /* No weapon model exists for the empty selection (-1). */
+    if ((u32)actor->selectedWeapon >= (u32)WEAPON_COUNT) {
+        return;
+    }
     if (((SharedPlayer *)actor)->computerControlled != 0) {
         if (g_gameSettings.counters.transitionActive == 0) {
             modelOffset = use_hd_actor_weapon_models(1, g_gameSession.players->active.count) ? 0 : 23;
@@ -133,7 +138,7 @@ void Playerai_DrawCachedModelAndShadow(void *actorIn, s32 shadowMode) {
     GameplayCamera *message;
     LevelActor *object = actorIn;
 
-    if (object->flags & 0x40000) {
+    if ((u32)object->flags & 0x40000u) {
         animationResource = Cache_RequestResource(0, object->resource, object->resource, object->resourceFlags, 4, 0, 0, g_playerModelResourceTag, 1);
         if (animationResource != 0) {
             actor = ((SharedPlayer *)(object->behavior.animation));
@@ -167,9 +172,9 @@ void Playerai_SetInheritedMotionFlags(void *player, void *source, s32 enabled) {
     G_LevelThingsKill(object);
     if (enabled != 0) {
         flags = argument->motionState;
-        flag_1000 = flags & 0x1000;
-        flag_8000 = flags & 0x8000;
-        flag_10000 = flags & 0x10000;
+        flag_1000 = (s32)((u32)flags & 0x1000u);
+        flag_8000 = (s32)((u32)flags & 0x8000u);
+        flag_10000 = (s32)((u32)flags & 0x10000u);
         if (flag_1000 == 0) {
             object->surfaced = 0;
         } else {
@@ -188,26 +193,15 @@ void Playerai_SetInheritedMotionFlags(void *player, void *source, s32 enabled) {
 extern void Player_ApplyPlayerDamage(void *player, void *attacker, s32 amount, s32 damageFlags, s32 kind);
 /* Damage over time while the source's effect flag 0x1000 is set (Playerai_SetInheritedMotionFlags): advances the player's
  * effect timer by the frame step; past 300 it marks the player and deals max(1, (150 - health / 256) / 15)
- * points (8.8 fixed) of kind 0x1F, then winds the timer back by 22.5 so the next tick follows sooner.
- * HONEST-FORM-OPEN: the step check stores the same value in both arms. jump2 cross-jumps the arms and
- * deletes the test, but its reads of `previous` and `step` keep both live past the sum, which puts the
- * sum in $f2 as in the ROM (REV1-ONE-65B RESULT.md). */
+ * points (8.8 fixed) of kind 0x1F, then winds the timer back by 22.5 so the next tick follows sooner. */
 void Playerai_ApplyDamageOverTime(SharedPlayer *player, void *source) {
     s32 missing;
     s32 amount;
     f32 elapsed;
-    f32 previous;
-    f32 step;
-    previous = player->surfaced;
-    step = g_frameElapsedTime;
-    elapsed = previous + step;
-    if (elapsed - previous != step) {
-        player->surfaced = elapsed;
-    } else {
-        player->surfaced = elapsed;
-    }
+    elapsed = (f32)player->surfaced + g_frameElapsedTime;
+    player->surfaced = (s32)elapsed;
     if (300.0f < elapsed) {
-        missing = 150 - (player->health >> 8);
+        missing = 150 - player->health / 256;
         amount = 1;
         if (missing > 0) {
             missing /= 15;
@@ -216,7 +210,7 @@ void Playerai_ApplyDamageOverTime(SharedPlayer *player, void *source) {
             }
         }
         player->collisionState = 1;
-        Player_ApplyPlayerDamage(player, source, amount << 8, 0, 31);
-        player->surfaced -= 22.5f;
+        Player_ApplyPlayerDamage(player, source, amount * 256, 0, 31);
+        player->surfaced = (s32)((f32)player->surfaced - 22.5f);
     }
 }

@@ -1,3 +1,4 @@
+#include <math.h>
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "WEAPONS/PLAYER_MOVEMENT_INTERFACES.H"
 #include "include_asm.h"
@@ -14,11 +15,11 @@
 void Playerai_ApplyStun(SharedPlayer *player, f32 amount) {
     f32 stun;
 
-    if (amount != 0.0f && !(75.0f <= player->jumpCooldown) && !(player->shield > 0.0f)
+    if (isfinite(amount) && amount != 0.0f && !(75.0f <= player->jumpCooldown) && !(player->shield > 0.0f)
         && !(g_matchRoundCounters.enabled != 0
             && ((Shared_PlayerSettingsRecord *)(player->record))->character == 11 && g_matchRoundCounters.m_nBastilleShield > 0)
 #line 32
-        && !(player->fxFlags & 0x8000)) {
+        && !((u32)player->fxFlags & 0x8000u)) {
         stun = player->jumpCooldown + amount * 15.0f;
         if (75.0f < stun) {
             stun = 75.0f;
@@ -32,18 +33,18 @@ void Playerai_ApplyStun(SharedPlayer *player, f32 amount) {
             player->marker = 0;
             player->markerState = 0;
         }
-        player->actor.flags &= ~0x01000000;
+        player->actor.flags = (s32)((u32)player->actor.flags & ~0x01000000u);
         if (((uintptr_t)(player->view))!= 0) {
 #line 48
             if ((((GameplayCamera *)(player->view)))->fadeEnabled == 0) {
 #line 49
                 Gsky_StartFade(((GameplayCamera *)(player->view)), 128, 0, 0, 250, (u8) (u32) Graphu64_RandomFloat(7.5f), 0,
-                              (u8) (u32) ((player->jumpCooldown * 0.06666667f - 1.5f) * 15.0f));
+                              (u8) (s32) ((player->jumpCooldown * 0.06666667f - 1.5f) * 15.0f));
 #line 51
             } else {
                 (((GameplayCamera *)(player->view)))->fadeEnabled = 3;
 #line 53
-                (((GameplayCamera *)(player->view)))->fadeBlue = (u32) player->jumpCooldown;
+                (((GameplayCamera *)(player->view)))->fadeBlue = (s8) (s32) player->jumpCooldown;
 #line 54
             }
         }

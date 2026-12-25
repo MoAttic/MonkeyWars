@@ -58,7 +58,7 @@ void Playerai_AddCappedEventCounter(void *player, s32 increment) {
     wrappedSum = (((SharedPlayer *)player)->forceMarkerCounter) + increment;
     cappedCounter = wrappedSum;
     (((SharedPlayer *)player)->forceMarkerCounter) = wrappedSum;
-    if ((u32) (cappedCounter & 0xFFFF) >= 101U) {
+    if (cappedCounter >= 101U) {
         cappedCounter = 100;
     }
     (((SharedPlayer *)player)->forceMarkerCounter) = cappedCounter;

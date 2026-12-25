@@ -14,6 +14,7 @@
 #include "COMMON/GEOMETRY_BLEND_AND_INSTANCE_VIEWS.H"
 #include "TYPES.H"
 #include "COMMON/RESOURCELOADSTATE.H"
+#include "PORT/QUICKMATCH.H"
 #include "COMMON/WEAPON_MARKER_AND_PROFILE_VIEWS.H"
 #include "COMMON/SESSIONHANDLERROW.H"
 #include "ENGINE/SCENE_DRAWOPAQUEACTORS.H"
@@ -58,7 +59,7 @@ void Player_DrawPlayerModel(void *player, void *camera) {
             value = g_characterModelIds[(((MovementDescriptor *)(((LevelActor *)player)->definition)))->body.header.character];
 #line 55
             ((LevelActor *)player)->renderPass =
-                ((Shared_PlayerSettingsRecord *)(((SharedPlayer *)player)->record))->variant;
+                (s8)((Shared_PlayerSettingsRecord *)(((SharedPlayer *)player)->record))->variant;
 #line 57
         }
     }
@@ -81,7 +82,7 @@ void Player_DrawHeldWeapon(void *player, GameplayCamera *camera) {
     f32 top;
     f32 bottom;
 
-    if ((((SharedPlayer *)player)->selectedWeapon != -1) &&
+    if (((u32)((SharedPlayer *)player)->selectedWeapon < (u32)WEAPON_COUNT) &&
         (((SharedPlayer *)player)->runType != 0)) {
         Geometry_InvalidateMaterialKeys();
 

@@ -33,10 +33,14 @@ extern void Cache_ReplaceResourceBlock(s32 unused, struct CacheResourceBlockView
 extern void *GetSizedPackSection(void * node, s32 index, s32 *size);
 extern s32 GetPackSectionSize(s32 *table, s32 index);
 
-static inline s32 testBit(s32 n, u8 *bits) {
-    s32 mask = 1 << (n & 7);
+/* A face past the end of the level's bitmap of size bytes is not set. */
+static inline s32 testBit(s32 n, const u8 *bits, s32 size) {
+    u32 mask = 1U << ((u32)n & 7U);
 
-    return bits[n / 8] & mask;
+    if (n / 8 >= size) {
+        return 0;
+    }
+    return (s32)(bits[n / 8] & mask);
 }
 
 void Scene_BuildCollisionGeometry(uintptr_t argument, struct ResourceLoadRequest *loadRequest) {
@@ -72,21 +76,21 @@ void Scene_BuildCollisionGeometry(uintptr_t argument, struct ResourceLoadRequest
     int *group;
     s32 index;
     u8 *bits;
+    s32 bitsSize;
 
-    if (Ppdecom_UnpackResource((void*)handle, 1) != 0) {
+    if (Ppdecom_UnpackResource((void ***)(void *)handle, 1) != 0) {
         node = ((void *)(((CollisionBuildMeshHandle *)(*(void **)handle))->payload.data));
         first = ((void *)(GetSizedPackSection(node, 0, &size0)));
         vlist = ((void *)(GetSizedPackSection(node, 1, &size1)));
         flist = (void*)GetPackSection(node, 2);
         ntris = flist->count;
         chunk = ((void *)(GetSizedPackSection(node, 3, &size3)));
-        tableSize = ntris * sizeof(*tris) + 8;
-        block = (void*)Cache_AllocResourceBlock(0, handle, size0 + 24 + size1 + tableSize + size3);
+        tableSize = (s32)(ntris * sizeof(*tris) + 8);
+        block = (void*)Cache_AllocResourceBlock(0, (void *)handle, size0 + 24 + size1 + tableSize + size3);
         if (block != 0) {
             offset = 24;
             hdr = ((CollisionBuildHeader *)(block->payload.data));
 #line 90
-            i = 0;
             hdr->count = 0;
             hdr->offsets[0] = offset;
             TransposeRecords(first, (char *) hdr + offset, 0);
@@ -127,25 +131,25 @@ void Scene_BuildCollisionGeometry(uintptr_t argument, struct ResourceLoadRequest
                 group = (void*)GetPackSection((void*)GetPackSection((void*)GetPackSection(((void *)(world->secondaryLevels)), 0), index), 0);
 #line 124
                 GetPackSection(group, 0);
-                GetPackSectionSize(group, 1);
+                bitsSize = GetPackSectionSize(group, 1);
                 bits = (void*)GetPackSection(group, 1);
-                if (testBit(j, bits)) {
-                    tri->fields.flags |= 0x400;
+                if (testBit(j, bits, bitsSize)) {
+                    tri->fields.flags = (u16)(tri->fields.flags | 0x400U);
                 }
-                if (!(tri->fields.mask & g_defaultCameraSurfaceType)) {
+                if (!((u32)tri->fields.mask & (u32)g_defaultCameraSurfaceType)) {
                     tri->fields.mask = g_defaultCameraSurfaceType;
                 }
                 if (Cinema_IsSequenceInWindow() != 0) {
                     tri->fields.mask = g_defaultCameraSurfaceType;
                 }
-                if (tri->fields.flags & 0x2000) {
+                if ((u32)tri->fields.flags & 0x2000U) {
                     tri->fields.mask = g_defaultCameraSurfaceType;
                 }
             }
             for (j = 0; j < ntris; j++) {
                 tri = &tris[j];
                 for (k = 0; k < 3; k++) {
-                    if (((uintptr_t)(tri->fields.adj[k])) != 0 && (((CollisionBuildTriangle *)(tri->fields.adj[k]))->fields.flags & 0x2000)) {
+                    if (((uintptr_t)(tri->fields.adj[k])) != 0 && ((u32)((CollisionBuildTriangle *)(tri->fields.adj[k]))->fields.flags & 0x2000U)) {
 #line 146
                         { s32 *surface = &tri->fields.mask; *surface = g_defaultCameraSurfaceType; }
                     }
@@ -159,6 +163,6 @@ void Scene_BuildCollisionGeometry(uintptr_t argument, struct ResourceLoadRequest
             offset += size3;
             hdr->offsets[4] = offset;
         }
-        Cache_ReplaceResourceBlock(0, (void*)handle, (void*)block);
+        Cache_ReplaceResourceBlock(0, (struct CacheResourceBlockView **)(void *)handle, (void*)block);
     }
 }

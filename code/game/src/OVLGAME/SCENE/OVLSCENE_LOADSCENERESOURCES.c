@@ -116,7 +116,7 @@ void Scene_LoadSceneResources(Shared_World *sceneToLoad, s32 cartridgeBankKey) {
         ((world->indexedDirectory) = (tmp));
     }
     world->actorDefinitions = ((uintptr_t)(*(void **)Cache_RequestSection(root, ROOT_SCENE_GEOMETRY, sceneToLoad, &Scene_ScaleDefinitionFields, &g_sceneGeometryResourceTag)));
-    ((world->slotPoolDefinition) = (Cache_RequestSection(root, ROOT_PARTICLE_EFFECTS, sceneToLoad, &Scene_RelocateParticleEffectData, &g_particleEffects)));
+    ((world->slotPoolDefinition) = ((void *)Cache_RequestSection(root, ROOT_PARTICLE_EFFECTS, sceneToLoad, &Scene_RelocateParticleEffectData, &g_particleEffects)));
     world->lookupTable = ((uintptr_t)(*(void **)Cache_RequestSection(root, ROOT_OBJECT_TYPES_EXTRA, sceneToLoad, &CResource_UnpackRequest, &g_objectTypesText)));
     binaryDirectoryKey = Cache_SectionKey(root, ROOT_BINARIES_INDEX);
     world->lookupBank = binaryDirectoryKey;
@@ -164,11 +164,11 @@ void Scene_LoadSceneResources(Shared_World *sceneToLoad, s32 cartridgeBankKey) {
     if (bloodlustLevelResource == 0) {
         G_Fatal("the bloodlust level directory at %#x did not load", (unsigned)world->challengeFile);
     }
-    world->challengeFileSize = (s32) (((*bloodlustLevelDirectory * 4) + 15) & ~7);
-    Cache_ReleaseResource(0, bloodlustLevelResource);
+    world->challengeFileSize = (s32)((((u32)*bloodlustLevelDirectory * 4U) + 15U) & ~7U);
+    Cache_ReleaseResource(0, (void *)bloodlustLevelResource);
     bloodlustWeaponResource = Cache_RequestSection(root, ROOT_BLOODLUST_WEAPON_DATA, sceneToLoad, &CResource_UnpackRequest, &g_bloodlustWeaponData);
     Portal_LoadCollisionTable(((void *)(*(void **)bloodlustWeaponResource)));
-    Cache_ReleaseResource(0, bloodlustWeaponResource);
+    Cache_ReleaseResource(0, (void *)bloodlustWeaponResource);
     Scene_InitPreview((Shared_World *)sceneToLoad, cartridgeBankKey);
     g_screenImageResourcesEnabled = 1;
     Scene_CopySimpleModelHeader(sceneToLoad, &world->resources.simpleModelHeaders[0], 3500);

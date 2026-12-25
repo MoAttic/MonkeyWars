@@ -19,7 +19,7 @@ void Scene_SetSelection(void *storage, int selection, int mode) {
 }
 void Scene_LoadSelectionLighting(Shared_World *state) {
  Scene_LoadSceneLight((Shared_World *)state);
- g_geometryFogEffectEnabled=(((ResourceSmpFlickerCreateFlickerWidget *)(((Shared_World *)state)->levelInfo))->value>>2)&1;
+ g_geometryFogEffectEnabled=(s32)(((u32)((ResourceSmpFlickerCreateFlickerWidget *)(((Shared_World *)state)->levelInfo))->value>>2U)&1U);
 #line 20
 }
 
@@ -33,8 +33,8 @@ void Scene_UpdatePendingObjects(Shared_World *pendingWorld) {
  s32 i,n;
  Cinema_ClearPlaybackFlag();
  n=pendingWorld->recordCount;
- for(i=0;i<n;i++) Scene_DispatchEnabledEntityTrigger(pendingWorld,((void *)(pendingWorld->recordArray+i*20)));
+ for(i=0;i<n;i++) Scene_DispatchEnabledEntityTrigger(pendingWorld,&((LevelItem *)pendingWorld->recordArray)[i]);
  n=pendingWorld->alternateRecordCount;
- for(i=0;i<n;i++) Scene_DispatchEnabledEntityTrigger(pendingWorld,((void *)(pendingWorld->alternateRecordArray+i*20)));
+ for(i=0;i<n;i++) Scene_DispatchEnabledEntityTrigger(pendingWorld,&((LevelItem *)pendingWorld->alternateRecordArray)[i]);
  Cinema_SetPlaybackFlag();
 }

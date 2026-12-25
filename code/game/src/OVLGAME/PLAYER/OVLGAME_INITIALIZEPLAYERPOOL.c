@@ -22,7 +22,10 @@
 #include "SYSTEM/LIST.H"
 #include "WEAPONS/ACTOR_REQUESTACTORSTATE.H"
 #include "CINEMA/CINEMA.H"
+#include "PORT/GAME_FAIL.H"
 extern void Cache_ReleaseResource(void *cache, void *resource);
+
+enum { PLAYER_POOL_LIMIT = sizeof(g_gameSettings.playerSettings) / sizeof(g_gameSettings.playerSettings[0]) };
 
 
 
@@ -104,6 +107,10 @@ void Player_InitializePlayerPool(CPlayerPool *pool, s32 count, s32 force_active)
     if (count == 0) {
         return;
     }
+    /* Each player owns one settings record, so the pool cannot be larger than their number. */
+    if (count < 0 || count > PLAYER_POOL_LIMIT) {
+        G_Fatal("a player pool of %d players is outside 0 to %d", (int)count, PLAYER_POOL_LIMIT);
+    }
 
     Player_AllocPlayerList(pool, count);
     for (i = 0; i < pool->count; i++) {
@@ -135,7 +142,7 @@ initialize_object:
             ((SharedPlayer *)(object))->controlKind = 0;
             if (((SharedPlayer *)(object))->computerControlled != 0 || i >= 4) {
                 ContPad_InitControllerInput(((SharedPlayer *)object)->tuning, &g_botControllerProfile);
-                ((SharedPlayer *)(object))->playerIndex = ((CPlayerOptions *)(entry))->controller;
+                ((SharedPlayer *)(object))->playerIndex = (s32)((CPlayerOptions *)(entry))->controller;
             } else {
                 ContPad_InitControllerInput(((SharedPlayer *)object)->tuning, &g_controllerProfiles[i]);
                 ((SharedPlayer *)(object))->playerIndex = i;
@@ -151,7 +158,7 @@ initialize_object:
             ((SharedPlayer *)(object))->pendingItem = 0;
             ((((SharedPlayer *)(object))->actor.behavior.animation) = (object));
 #line 150
-            ((SharedPlayer *)(object))->actor.renderPass = object_id;
+            ((SharedPlayer *)(object))->actor.renderPass = (s8)object_id;
             Scaled_InitPlayerState(owner, object);
 #line 152
             ((SharedPlayer *)(object))->roundResetWordB = 0;
@@ -188,12 +195,12 @@ initialize_object:
     } else {
         object = ((char *)(pool->m_Players));
 #line 186
-        roster_index = ((CPlayerOptions *)(entry))->controller;
+        roster_index = (s32)((CPlayerOptions *)(entry))->controller;
         ((SharedPlayer *)(object))->computerControlled = ((CPlayerOptions *)(entry))->isBot;
         ((SharedPlayer *)(object))->controlKind = 0;
         if (((SharedPlayer *)(object))->computerControlled != 0 || roster_index < 0 || roster_index >= 4) {
             ContPad_InitControllerInput(((SharedPlayer *)object)->tuning, &g_botControllerProfile);
-            ((SharedPlayer *)(object))->playerIndex = ((CPlayerOptions *)(entry))->controller;
+            ((SharedPlayer *)(object))->playerIndex = roster_index;
         } else {
             ContPad_InitControllerInput(((SharedPlayer *)object)->tuning, &g_controllerProfiles[roster_index]);
             ((SharedPlayer *)(object))->playerIndex = roster_index;
@@ -209,7 +216,7 @@ initialize_object:
         ((SharedPlayer *)(object))->pendingItem = 0;
         ((((SharedPlayer *)(object))->actor.behavior.animation) = (object));
 #line 206
-        ((SharedPlayer *)(object))->actor.renderPass = object_id;
+        ((SharedPlayer *)(object))->actor.renderPass = (s8)object_id;
         Scaled_InitPlayerState(owner, object);
 #line 208
         ((SharedPlayer *)(object))->roundResetWordB = 0;
@@ -261,7 +268,6 @@ void Player_RefreshActivePlayerSceneState(CPlayerPool *pool) {
     void *message;
     void *floorPolygonResult;
     struct IntPair *model;
-    struct IntPair *modelValue;
     SharedPlayer *actor;
     if ((IsModeThirteen() != 0) && (Control_IsSnapshotActive() != 0)) {
         Control_RestoreActorSnapshot();
@@ -283,10 +289,7 @@ void Player_RefreshActivePlayerSceneState(CPlayerPool *pool) {
             }
             model = ((struct IntPair *)(actor->actor.definition));
 #line 277
-            model->second = model->second & ~4;
-            modelValue = ((struct IntPair *)(actor->actor.definition));
-#line 279
-            modelValue->second = modelValue->second & ~4;
+            model->second = (s32)((u32)model->second & ~4U);
             actor = ((SharedPlayer *)actor)->next;
 #line 281
         } while (actor != 0);
@@ -317,7 +320,7 @@ void Player_InitializePlayerFromRecord(char *player, s32 slot, Shared_PlayerSett
     ((SharedPlayer *)player)->pendingItem = 0;
     ((((SharedPlayer *)player)->actor.behavior.animation) = (player));
 #line 309
-    player[3] = team;
+    ((SharedPlayer *)player)->actor.renderPass = (s8)team;
     Scaled_InitPlayerState(((SharedPlayer *)player)->aiController, player);
 #line 311
     ((SharedPlayer *)player)->roundResetWordB = 0;

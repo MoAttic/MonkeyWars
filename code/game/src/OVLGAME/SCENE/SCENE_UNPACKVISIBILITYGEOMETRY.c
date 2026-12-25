@@ -55,9 +55,14 @@ void Scene_LoadSceneLight(Shared_World *scene) {
     length = sqrtf(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
     if (length != 0.0f) {
         Graphu64_ScaleVector(v, v, g_lightDirectionLength / length);
-        scene->lightDirection[0] = v[0];
-        scene->lightDirection[1] = v[1];
-        scene->lightDirection[2] = v[2];
+        scene->lightDirection[0] = (s16)v[0];
+        scene->lightDirection[1] = (s16)v[1];
+        scene->lightDirection[2] = (s16)v[2];
+    } else {
+        /* A level with no direction must not keep the one of the level before. */
+        scene->lightDirection[0] = 0;
+        scene->lightDirection[1] = 0;
+        scene->lightDirection[2] = 0;
     }
 }
 void *Playerai_GetFirstPlayer(void *);
@@ -116,15 +121,20 @@ static inline s32 groupHas(Shared_World *world, s32 n) {
     s32 index;
     void *g;
     u8 *bits;
-    s32 mask;
+    u32 mask;
+    s32 size;
     index = world->level;
     g = GetPackSection(GetPackSection(GetPackSection(((void *)(world->bitSections)), 0), index), 2);
 #line 120
     GetPackSection(g, 0);
-    GetPackSectionSize(g, 1);
+    size = GetPackSectionSize(g, 1);
     bits = GetPackSection(g, 1);
-    mask = 1 << (n & 7);
-    return bits[n / 8] & mask;
+    /* A group past the end of the level's bitmap is not set. */
+    if (n / 8 >= size) {
+        return 0;
+    }
+    mask = 1U << ((u32)n & 7U);
+    return (s32)(bits[n / 8] & mask);
 }
 void Scene_UnpackVisibilityGeometry(uintptr_t argument, struct ResourceLoadRequest *loadRequest) {
     Shared_World *world = (Shared_World *)argument;
@@ -167,10 +177,10 @@ void Scene_UnpackVisibilityGeometry(uintptr_t argument, struct ResourceLoadReque
             face = &((struct Face *)(world->recordArray))[i];
 #line 159
             if (face->hidden != 0) {
-                face->flags &= 0xFE;
+                face->flags = (u8)(face->flags & 0xFEU);
             }
             if (groupHas(world, face->group)) {
-                face->flags |= 0xF0;
+                face->flags = (u8)(face->flags | 0xF0U);
             }
         }
         n = world->alternateRecordCount;
@@ -178,10 +188,10 @@ void Scene_UnpackVisibilityGeometry(uintptr_t argument, struct ResourceLoadReque
             face = &((struct Face *)(world->alternateRecordArray))[i];
 #line 169
             if (face->hidden != 0) {
-                face->flags &= 0xFE;
+                face->flags = (u8)(face->flags & 0xFEU);
             }
             if (groupHas(world, face->group)) {
-                face->flags |= 0xF0;
+                face->flags = (u8)(face->flags | 0xF0U);
             }
         }
     }

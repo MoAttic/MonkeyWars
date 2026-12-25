@@ -48,7 +48,7 @@ s16 Ovlgame_InitializeControllerSession(void) {
         g_controllerPakProbePending[i] = 0;
         Control_DisableControllerPak(i);
         if (Ovlgame_ResetControllerProfile(&g_controllerProfiles[i], i) != 0) {
-            g_firstConnectedControllerPort = i;
+            g_firstConnectedControllerPort = (short)i;
             g_connectedControllerProfileCount++;
         }
     }
@@ -61,7 +61,7 @@ s16 Ovlgame_InitializeControllerSession(void) {
 s32 Ovlgame_ResetControllerProfile(ControllerProfile *profile, s32 port) {
     s32 i;
     s32 connected;
-    profile->port = port;
+    profile->port = (s8)port;
     profile->connected = 0;
     profile->pakActive = 0;
     profile->mode = 0;

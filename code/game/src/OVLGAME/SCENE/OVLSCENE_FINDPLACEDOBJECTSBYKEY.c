@@ -31,11 +31,11 @@ void Scene_LoadPreviewBufferB(Shared_World *state) {
  void **resource;
  int id;
  if(Control_IsSnapshotActive()==0) {
-  resource=Cache_RequestResource(0,Cache_SectionKey(Cache_RootSections(), 7),Cache_SectionKey(Cache_RootSections(), 7),Cache_SectionSize(Cache_RootSections(), 7),0,0,CResource_UnpackRequest,g_gamePersistentData,1);
+  resource=(void **)Cache_RequestResource(0,Cache_SectionKey(Cache_RootSections(), 7),Cache_SectionKey(Cache_RootSections(), 7),Cache_SectionSize(Cache_RootSections(), 7),0,0,CResource_UnpackRequest,g_gamePersistentData,1);
   if(resource==0)G_Fatal("the persistent data at %#x of %d bytes did not load",(unsigned)Cache_SectionKey(Cache_RootSections(), 7),(int)Cache_SectionSize(Cache_RootSections(), 7));
   memcpy(g_sceneCollisionStorage,((const void *)(*resource)),0x5000);
 #line 30
-  Cache_ReleaseResource(0,resource);
+  Cache_ReleaseResource(0,(void *)resource);
  }
 }
 
@@ -62,10 +62,13 @@ void Scene_ResetSelectionState(char *state) {
 
 
 
+/* One key matches at most this many candidates. Later ones in the key's range are not considered. */
+enum { PLACED_MATCH_LIMIT = 64 };
+
 s32 Scene_FindPlacedObjectsByKey(void *world, s32 kind, s32 key, Shared_Placed *out, s32 max) {
     Shared_World *track = world;
     ListRec list;
-    Node_Items_FindPlacedObjectsByKey nodes[64];
+    Node_Items_FindPlacedObjectsByKey nodes[PLACED_MATCH_LIMIT];
     s32 first;
     s32 last;
     s32 found;
@@ -88,7 +91,7 @@ s32 Scene_FindPlacedObjectsByKey(void *world, s32 kind, s32 key, Shared_Placed *
         List_InitializeIntrusive(&list, offsetof(Node_Items_FindPlacedObjectsByKey, previous),
                                  offsetof(Node_Items_FindPlacedObjectsByKey, next));
         node = nodes;
-        for (i = first; i <= last; i++) {
+        for (i = first; i <= last && node < nodes + PLACED_MATCH_LIMIT; i++) {
             match = 1;
             if (kind != -1) {
                 match = objects[i].kind == kind;
@@ -99,7 +102,7 @@ s32 Scene_FindPlacedObjectsByKey(void *world, s32 kind, s32 key, Shared_Placed *
                 node++;
             }
         }
-        for (max--; max != -1; max--) {
+        for (; max > 0; max--) {
             if (list.count == 0) {
                 return found;
             }

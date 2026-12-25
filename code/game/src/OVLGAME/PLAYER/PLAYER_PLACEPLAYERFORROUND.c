@@ -37,8 +37,9 @@ void Player_PlacePlayerForRound(SharedPlayer *player) {
 
     scale = (g_gameSession.menu[0].count >= 2) * 2;
     if (g_gameSettings.local != 0) {
-        if (g_gameControllerMode == 1 && player->computerControlled == 0) {
-            player->laps = ((u8)Player_GetLevelProgress(&g_localPlayerProfiles[player->playerIndex], player->record->character) >> 1) + 1;
+        /* There are four local profiles. */
+        if (g_gameControllerMode == 1 && player->computerControlled == 0 && (u32)player->playerIndex < 4U) {
+            player->laps = (s32)(((u32)Player_GetLevelProgress(&g_localPlayerProfiles[player->playerIndex], player->record->character) & 0xFFU) >> 1U) + 1;
 #line 38
         }
         if (g_gameControllerMode == 4 && player->computerControlled == 0 && g_currentStagePreset != 0) {
@@ -66,7 +67,7 @@ void Player_UpdateRunEndPlayer(struct SharedPlayer *player)
 {
     s32 modelScale = (g_gameSession.menu[0].count >= 2) * 2;
 
-    if (!(g_gameSettings.flags & 2) || g_gameSettings.local) {
+    if (!(g_gameSettings.flags & 2U) || g_gameSettings.local) {
         if ((g_gameSettings.controllerMode == 1 || g_gameSettings.controllerMode == 4) && player->computerControlled == 0) {
             if (player->laps > 0) {
                 player->laps--;

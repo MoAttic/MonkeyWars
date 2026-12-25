@@ -17,6 +17,18 @@ extern void Control_SetProfileMode(void *, int);
 #include "RENDER/PLAYER_SPAWN_PLACEMENT.H"
 #include "CINEMA/CINEMA.H"
 
+#include <string.h>
+
+enum {
+    SCOREBOARD_SEATS = 8, /* g_playerHitCounts */
+    LOCAL_PROFILES = 4,   /* g_localPlayerProfiles */
+    DIALOG_GROUPS = 8     /* g_playerStateDialogGroups */
+};
+
+static inline int hasLocalProfile(const SharedPlayer *player) {
+    return (u32)player->playerIndex < LOCAL_PROFILES;
+}
+
 extern f32 g_respawnPlayerInitialPartScale;
 /* ROM offsets of the actor part tables: each version names its own copies. */
 #if defined(VERSION_US_REV1)
@@ -108,19 +120,15 @@ void Player_InitActorParts(SharedPlayer *player, LevelPlacedActorRecord *rec, s3
     SharedPlayer *record = (SharedPlayer *)player;
     LevelActor *part[2] = { (LevelActor *)player, &record->weapon };
     u32 flags;
-    u32 t1, t2, t3;
     InitView *view;
     ((part[0]->behavior.animation) = (actor));
     Gobjinst_InitializePlacedActor(actor, rec, mode, 0);
 #line 113
     ((part[0]->behavior.animation) = (actor));
-    t1 = part[0]->flags | 0x100000;
-    t2 = t1 | 0x10000;
-    t3 = t2 | 0x1000000;
-    flags = t3 | 0x2000000;
-    part[0]->flags = flags;
+    flags = (u32)part[0]->flags | 0x100000U | 0x10000U | 0x1000000U | 0x2000000U;
+    part[0]->flags = (s32)flags;
     if (g_gameSettings.local == 0) {
-        part[0]->flags = flags | 0x10000000;
+        part[0]->flags = (s32)(flags | 0x10000000U);
     }
     ((part[0]->behavior.callback11C) = (ACTORPART_T28C));
     ((part[0]->behavior.updateAngle) = (ACTORPART_T290));
@@ -134,7 +142,7 @@ void Player_InitActorParts(SharedPlayer *player, LevelPlacedActorRecord *rec, s3
 #line 131
     ((part[1]->behavior.callback11C) = (ACTORPART_PART1_T28C));
     part[1]->behavior.old_state = -1;
-    part[1]->flags |= 0x200000;
+    part[1]->flags = (s32)((u32)part[1]->flags | 0x200000U);
     part[1]->scale.x = g_respawnPlayerInitialPartScale;
     part[1]->scale.y = g_respawnPlayerInitialPartScale;
     part[1]->scale.z = g_respawnPlayerInitialPartScale;
@@ -142,7 +150,7 @@ void Player_InitActorParts(SharedPlayer *player, LevelPlacedActorRecord *rec, s3
     ((part[1]->behavior.hit) = (ACTORPART_T280));
     ((part[1]->behavior.updateStatus) = (ACTORPART_T288));
     record->selectedWeapon = -1;
-    part[1]->flags &= 0xFFFEFFFF;
+    part[1]->flags = (s32)((u32)part[1]->flags & ~0x10000U);
     Actor_RequestActorState(&record->weapon, &record->weapon.behavior, 0);
     Weaponai_ApplyWeaponSwitch(&record->weapon, &record->weapon.behavior);
     Player_UpdatePlayerCamera(actor, actor);
@@ -153,7 +161,7 @@ void Player_InitActorParts(SharedPlayer *player, LevelPlacedActorRecord *rec, s3
     part[0]->scale.y = (((InitView *)(part[0]->definition)))->y;
     part[0]->scale.z = (((InitView *)(part[0]->definition)))->z;
     view = ((InitView *)(part[0]->definition));
-    view->flags &= ~4;
+    view->flags = (s32)((u32)view->flags & ~4U);
 }
 
 #define FIELD(type, base, off) (*(type *)((char *)(base) + (off)))
@@ -220,10 +228,10 @@ void Player_ResetPlayerForRound(void *actor, s32 character) {
     memset((u8 *)actor + offsetof(SharedPlayer, eventCounters[0]), 0, 6);
     memset((u8 *)actor + offsetof(SharedPlayer, eventCounters[1]), 0, 6);
     if (g_gameSettings.local != 0) {
-        if (g_gameControllerMode == 1 && ((SharedPlayer *)actor)->computerControlled == 0) {
-            u32 value = Player_GetLevelProgress(&g_localPlayerProfiles[((SharedPlayer *)actor)->playerIndex], ((Shared_PlayerSettingsRecord *)(((SharedPlayer *)actor)->record))->character);
+        if (g_gameControllerMode == 1 && ((SharedPlayer *)actor)->computerControlled == 0 && hasLocalProfile((SharedPlayer *)actor)) {
+            const u32 value = (u32)Player_GetLevelProgress(&g_localPlayerProfiles[((SharedPlayer *)actor)->playerIndex], ((Shared_PlayerSettingsRecord *)(((SharedPlayer *)actor)->record))->character);
 #line 249
-            ((SharedPlayer *)actor)->laps = ((value & 0xFF) >> 1) + 1;
+            ((SharedPlayer *)actor)->laps = (s32)((value & 0xFFU) >> 1U) + 1;
         }
         if (g_gameControllerMode == 4 && ((SharedPlayer *)actor)->computerControlled == 0 && g_currentStagePreset != 0) {
             ((SharedPlayer *)actor)->laps = g_currentStagePreset->lives;
@@ -260,8 +268,11 @@ void Player_ResetPlayerForRound(void *actor, s32 character) {
     if (g_gameSettings.local != 0) {
         ((SharedPlayer *)actor)->messageNext = 0;
     }
-    g_playerHitCounts[((SharedPlayer *)actor)->playerIndex] = 0;
-    g_playerCountedShots[((SharedPlayer *)actor)->playerIndex] = 0;
+    /* A bot's index comes from its settings record and may name no scoreboard seat. */
+    if ((u32)((SharedPlayer *)actor)->playerIndex < SCOREBOARD_SEATS) {
+        g_playerHitCounts[((SharedPlayer *)actor)->playerIndex] = 0;
+        g_playerCountedShots[((SharedPlayer *)actor)->playerIndex] = 0;
+    }
 
 }
 
@@ -279,7 +290,6 @@ extern void Link_DispatchObjectLinks(void *, s32, void *);
  * their string tables), the two score fields and the 0x10FC panel, and copies the parent's four-word block. */
 typedef struct { s32 a, b, c, d; } HudQuad;
 void Player_InitActorHudState(SharedPlayer *actor) {
-    char *hud;
     char *widget;
     s32 enabled;
     if (g_gameSettings.local != 0) {
@@ -290,21 +300,21 @@ void Player_InitActorHudState(SharedPlayer *actor) {
             Achieve_ApplyProfileWeaponUnlocks(actor);
         }
     }
-    hud = (char *)&actor->effect;
-    FIELD(s32, hud, 180) = 0;
-    FIELD(s32, hud, 8) = 0;
-    FIELD(s32, hud, 184) = 0;
-    FIELD(s32, hud, 4) = -1;
+    actor->weaponWheel.m_Rot = 0.0f;
+    actor->effect.matrices[0][1] = 0.0f;
+    actor->weaponWheel.m_Dir = 0;
+    /* The first matrix word holds the integer -1, not a float. */
+    memset(&actor->effect.matrices[0][0], 0xFF, sizeof(actor->effect.matrices[0][0]));
     actor->effect.model = -1;
-    FIELD(s32, hud, 168) = 0;
-    FIELD(s32, hud, 156) = 0;
-    FIELD(s32, hud, 164) = 0;
-    FIELD(f32, hud, 172) = 437.5f;
-    FIELD(f32, hud, 176) = (-675.0f);
-    FIELD(f32, hud, 144) = 0.25f;
-    FIELD(f32, hud, 148) = 0.1875f;
-    FIELD(f32, hud, 152) = 0.25f;
-    FIELD(f32, hud, 160) = 1.5707965f;
+    actor->weaponWheel.m_Mode = 0;
+    actor->effect.position.y = 0.0f;
+    actor->effect.state = 0;
+    actor->weaponWheel.m_Time = 437.5f;
+    actor->weaponWheel.m_Alpha = (-675.0f);
+    actor->effect.pitch = 0.25f;
+    actor->effect.yaw = 0.1875f;
+    actor->effect.position.x = 0.25f;
+    actor->effect.position.z = 1.5707965f;
     Control_SetProfileMode(((SharedPlayer *)actor)->controller, 1);
 #line 340
     actor->powerupCountdown = 0;
@@ -352,7 +362,7 @@ void Player_InitActorHudState(SharedPlayer *actor) {
     Playerai_InitializeMovementAndAim(actor);
     enabled = 0;
     if (Cinema_IsSequenceActive() == 0) {
-        enabled = enabled < (u32)(g_world.selectionValues[0] ^ 0x3E7);
+        enabled = g_world.selectionValues[0] != 999;
     }
     if (g_world.visibilityEnabled != 0) {
         enabled = 1;
@@ -398,7 +408,7 @@ extern void Animpool_ReleaseSceneEffect(LevelActor *);
 static inline void releaseState(LevelActor *carried, s32 *state) {
     if (state != 0) {
         Barrel_StopActorLoopingSound(carried, state);
-        *state |= 0x20;
+        *state = (s32)((u32)*state | 0x20U);
     }
 }
 
@@ -413,7 +423,7 @@ void Player_ResetRespawnedPlayer(SharedPlayer *player) {
     if (g_gameSettings.local != 0) {
         Playerai_InitializePlayerHealth(player);
     } else {
-        if (player->computerControlled == 0) {
+        if (player->computerControlled == 0 && hasLocalProfile(player)) {
             player->health = g_localPlayerProfiles[player->playerIndex].progress + 25600;
         } else {
             player->health = 25600;
@@ -430,7 +440,7 @@ void Player_ResetRespawnedPlayer(SharedPlayer *player) {
     player->pendingTime = 0;
     player->held = 0;
     player->toggleState = 0;
-    if (IsModeThirteen() != 0 && g_gameSettings.local == 0 && g_gameLoopFrameCount > 10 && player->runType < 11) {
+    if (IsModeThirteen() != 0 && g_gameSettings.local == 0 && g_gameLoopFrameCount > 10 && (u32)player->runType < DIALOG_GROUPS) {
         G_SoundFlat(g_playerStateDialogGroups[player->runType]);
     }
     if (isOnline()) {
@@ -451,8 +461,7 @@ void Player_ResetRespawnedPlayer(SharedPlayer *player) {
     carried = ((LevelActor *)(player->attachedEffect));
     if (carried != 0) {
         releaseState(carried, &carried->behavior.flags);
-        carried->flags &= ~0x2000;
-        carried->flags &= ~0x100;
+        carried->flags = (s32)((u32)carried->flags & ~(0x2000U | 0x100U));
         Animpool_ReleaseSceneEffect(((LevelActor *)(player->attachedEffect)));
         player->attachedEffect = 0;
     }

@@ -26,104 +26,93 @@ extern char g_sceneCollisionStorage[];
 #include "include_asm.h"
 
 /* 802A6AC0_4.CPP */
-/* Steps a four-item toggle menu: counts frames, and once ItemMenu_IsSelectedEntryActive allows input opens the menu on button 0x20 or, on release, closes it after running the selected item's select callback (toggling it when that reports 1, or directly when it has none); each frame it settles every item's bounce animation toward zero, toggles the selected item off when an enabled item's update callback fails, advances the blink counter twice, and then either finishes opening, finishes closing, or moves the selection through ItemMenu_AdvanceSelection on buttons 0x100 and 0x200. Toggling an item starts its bounce at +5 with the current frame and its restore values, or at -5 when switching off. */
+/* Steps a four-item toggle menu: counts frames, and once ItemMenu_IsSelectedEntryActive allows input opens the menu on button 0x20 or, on release, closes it after running the selected item's select callback (toggling it when that reports 1, or directly when it has none); each frame it settles every item's bounce animation toward zero, toggles an enabled item off when its own update callback fails, advances the blink counter twice, and then either finishes opening, finishes closing, or moves the selection through ItemMenu_AdvanceSelection on buttons 0x100 and 0x200. Toggling an item starts its bounce at +5 with the current frame and its restore values, or at -5 when switching off. */
 
 
-static inline void toggle(ToggleMenu *menu, MenuItem *item) {
-    if ((item->on = !item->on) != 0) {
-        item->bounce = 5;
-        item->startFrame = menu->frame;
-        item->value = item->restoreValue;
-        item->extra = item->restoreExtra;
-    } else {
-        item->bounce = -5;
-    }
+/* A menu is one CItemMenu record of CItem entries, the layout ItemMenu_SetEntry writes. ToggleMenu names that record
+ * for the callers: its MenuItem view lacks two words of each entry, so nothing here reads through it. In CItemMenu the
+ * open state is `active`, the open timer `m_ModePos`, the cursor `m_LastItemPos` and the blink `m_ItemAlphaFade`. */
+typedef s32 (*ItemMenuCallback)(void *input, CItem *item);
+
+static inline CItem *selected_entry(CItemMenu *menu) {
+    return &menu->entries[(u32)menu->m_LastItemPos % 4U];
 }
 
-void ItemMenu_UpdateToggleMenu(ToggleMenu *menu, SharedPlayer *input) {
-    s16 bounce;
+void ItemMenu_UpdateToggleMenu(ToggleMenu *toggleMenu, SharedPlayer *input) {
+    CItemMenu *menu = (CItemMenu *)toggleMenu;
+    CItem *item;
     s32 i;
-    menu->frame++;
-    if (ItemMenu_IsSelectedEntryActive(menu) == 0) {
+    menu->m_FrameCount++;
+    if (ItemMenu_IsSelectedEntryActive(toggleMenu) == 0) {
         return;
     }
-    if (menu->state < 2) {
-        if ((input->inputFlags & 0x20) && menu->state != 1) {
-            menu->state = 1;
+    if (menu->active < 2) {
+        if (((u32)input->inputFlags & 0x20U) && menu->active != 1) {
+            menu->active = 1;
         }
-    } else if (!(input->inputFlags & 0x20) && menu->state != 3) {
-        menu->state = 3;
-        if (menu->items[menu->selected].active != 0) {
-            if (((uintptr_t)(menu->items[menu->selected].select))!= 0) {
+    } else if (!((u32)input->inputFlags & 0x20U) && menu->active != 3) {
+        menu->active = 3;
+        item = selected_entry(menu);
+        if (item->active != 0) {
+            if (item->selectCallback != NULL) {
 #line 57
-                if (((s32 (*)(void *input, struct MenuItem *item))(menu->items[menu->selected].select))(input, &menu->items[menu->selected]) == 1) {
+                if (((ItemMenuCallback)item->selectCallback)(input, item) == 1) {
 #line 58
-                    toggle(menu, &menu->items[menu->selected]);
+                    ItemMenu_ToggleEntry(item, menu);
                 }
             } else {
-                toggle(menu, &menu->items[menu->selected]);
+                ItemMenu_ToggleEntry(item, menu);
             }
         }
     }
     for (i = 0; i < 4; i++) {
-        bounce = RW_ABS(menu->items[i].bounce);
-        if (bounce != 0) {
-            if (bounce == menu->items[i].bounce) {
-                menu->items[i].bounce--;
-            } else {
-                menu->items[i].bounce++;
-            }
+        item = &menu->entries[i];
+        if (item->transitionStep > 0) {
+            item->transitionStep--;
+        } else if (item->transitionStep < 0) {
+            item->transitionStep++;
         }
-        if (menu->items[i].active != 0 && menu->items[i].on != 0 && ((uintptr_t)(menu->items[i].update))!= 0 &&
+        if (item->active != 0 && item->state != 0 && item->updateCallback != NULL &&
 #line 75
-            ((s32 (*)(void *input, struct MenuItem *item))(menu->items[i].update))(input, &menu->items[i]) == 0) {
+            ((ItemMenuCallback)item->updateCallback)(input, item) == 0) {
 #line 76
-            toggle(menu, &menu->items[menu->selected]);
+            ItemMenu_ToggleEntry(item, menu);
         }
     }
-    if (++menu->blink >= 5) {
-        menu->blink = -5;
+    if (++menu->m_ItemAlphaFade >= 5) {
+        menu->m_ItemAlphaFade = -5;
     }
-    if (++menu->blink >= 5) {
-        menu->blink = -5;
+    if (++menu->m_ItemAlphaFade >= 5) {
+        menu->m_ItemAlphaFade = -5;
     }
-    if (menu->state == 1) {
-        if (++menu->timer >= 5) {
-            menu->state = 2;
+    if (menu->active == 1) {
+        if (++menu->m_ModePos >= 5) {
+            menu->active = 2;
         }
-    } else if (menu->state == 3) {
-        if (--menu->timer == 0) {
-            menu->state = 0;
+    } else if (menu->active == 3) {
+        if (--menu->m_ModePos == 0) {
+            menu->active = 0;
         }
-    } else if (input->actionFlags & 0x100) {
-        ItemMenu_AdvanceSelection(menu, 0);
-    } else if (input->actionFlags & 0x200) {
-        ItemMenu_AdvanceSelection(menu, 1);
+    } else if ((u32)input->actionFlags & 0x100U) {
+        ItemMenu_AdvanceSelection(toggleMenu, 0);
+    } else if ((u32)input->actionFlags & 0x200U) {
+        ItemMenu_AdvanceSelection(toggleMenu, 1);
     }
 }
 
 /* 802A6AC0_7.CPP */
 
 
-/* Clears a record: its four 0x38-byte entries through an inline per-entry clear, its two leading
-   flag bytes and trailing words, and sets the word at 0xE6 to -5. */
-static inline void clear_entry(CItem *e) {
-    e->state = 0;
-    e->active = 0;
-    e->generation = 0;
-    e->transitionStep = 0;
-    e->transitionFrame = 0;
-}
-
 /* Draw active toggle-menu items in activation order, then draw the open menu
 * with a pulsing highlight on its selected item. */
-void ItemMenu_DrawEntries(ToggleMenu *panel, SharedPlayer *player) {
-    MenuItem *sorted[4];
+void ItemMenu_DrawEntries(ToggleMenu *toggleMenu, SharedPlayer *player) {
+    CItemMenu *panel = (CItemMenu *)toggleMenu;
+    CItem *sorted[4];
     s32 width;
     s32 height;
-    MenuItem *slot;
-    MenuItem *first;
-    MenuItem *second;
+    CItem *slot;
+    CItem *first;
+    CItem *second;
     s32 i;
     s32 swapped;
     s32 n;
@@ -140,16 +129,19 @@ void ItemMenu_DrawEntries(ToggleMenu *panel, SharedPlayer *player) {
     s32 row;
     f32 factor;
 
+    if (player->view == NULL) {
+        return;
+    }
     spacing = 0.0f;
     for (i = 0; i < 4; i++) {
-        sorted[i] = &panel->items[i];
+        sorted[i] = &panel->entries[i];
     }
     do {
         swapped = 0;
         for (i = 0; i < 3; i++) {
             first = sorted[i];
             second = sorted[i + 1];
-            if ((u32)first->startFrame > (u32)second->startFrame) {
+            if ((u32)first->transitionFrame > (u32)second->transitionFrame) {
                 swapped = 1;
                 sorted[i] = second;
                 sorted[i+1] = first;
@@ -168,55 +160,48 @@ void ItemMenu_DrawEntries(ToggleMenu *panel, SharedPlayer *player) {
 #line 205
     for (i = 0; i < 4; i++) {
         slot = sorted[i];
-        magnitude = slot->bounce;
+        magnitude = slot->transitionStep;
         if ((f32)magnitude < 0.0f) {
-            magnitude = -magnitude;
+            magnitude = (s16)-magnitude;
         }
-        if (slot->active && (slot->on || magnitude != 0)) {
-            OnScreen_GetImageDimensions(slot->image, slot->imageFrame, &width, &height);
+        if (slot->active && (slot->state || magnitude != 0)) {
+            OnScreen_GetImageDimensions(slot->imageResource, slot->imageFrameOrTextureHandle, &width, &height);
             if (width != 0) {
-                opacity = (magnitude != slot->bounce ? (f32)magnitude : (f32)(5-magnitude)) * fadeStep;
-                row = n;
-                if (n < 0) {
-                    row = n + 3;
-                }
-                row >>= 2;
-                const u32 tint = ((u32)(u8)r << 24) | ((u32)(u8)g << 16) |
-                                 ((u32)(u8)b << 8) | (u8)(s32)(opacity * colorScale);
+                opacity = (magnitude != slot->transitionStep ? (f32)magnitude : (f32)(5-magnitude)) * fadeStep;
+                row = n / 4;
+                const u32 tint = ((u32)(u8)r << 24U) | ((u32)(u8)g << 16U) |
+                                 ((u32)(u8)b << 8U) | (u32)(u8)(s32)(opacity * colorScale);
                 const HudSpritePlace place =
                     Hud_CentredSprite(&view, 640.0f, 480.0f, origin - (f32)(n - row * 4) * grid + spacing,
                                       origin - (f32)row, (f32)width, (f32)height, 1.0f);
-                OnScreen_DrawSpriteResource(slot->image, slot->imageFrame, place.x, place.y, place.scaleX, place.scaleY, 1,
-                                            tint);
-                if (magnitude != slot->bounce && opacity < grid) {
+                OnScreen_DrawSpriteResource(slot->imageResource, slot->imageFrameOrTextureHandle, place.x, place.y,
+                                            place.scaleX, place.scaleY, 1, tint);
+                if (magnitude != slot->transitionStep && opacity < grid) {
                     spacing += grid - opacity;
                 }
                 n++;
             }
         }
     }
-    if (panel->state) {
+    if (panel->active) {
         i = 0;
         n = i;
         unit = 0.5f;
 
-        colorScale = (f32)(panel->timer*51);
+        colorScale = (f32)(panel->m_ModePos*51);
         for (i = 0; i < 4; i++) {
-            slot = &panel->items[i];
+            slot = &panel->entries[i];
             if (slot->active) {
-                OnScreen_GetImageDimensions(slot->image, slot->imageFrame, &width, &height);
+                OnScreen_GetImageDimensions(slot->imageResource, slot->imageFrameOrTextureHandle, &width, &height);
                 if (width != 0) {
-                    row = n;
-                    if (n < 0) {
-                        row = n + 3;
-                    }
-                    row >>= 2;
+                    row = n / 4;
                     const HudSpritePlace place =
                         Hud_CentredSprite(&view, 320.0f, 240.0f, 0.5f * (f32)(n - row * 4) - 0.75f, 2.0f * (f32)row - 0.5f,
                                           (f32)width, (f32)height, 1.0f);
-                    if (i == panel->selected) {
-                        pulse = panel->blink;
-                        factor = (f32)((((f32)pulse < 0.0f ? -pulse : pulse) * 191) / 5 + 64);
+                    if (i == panel->m_LastItemPos) {
+                        pulse = panel->m_ItemAlphaFade;
+                        const s32 level = (RW_ABS(pulse) * 191) / 5 + 64;
+                        factor = (f32)level;
                         opacity = factor * 0.00390625f;
                         r = 255;
                         g = 255;
@@ -227,11 +212,11 @@ void ItemMenu_DrawEntries(ToggleMenu *panel, SharedPlayer *player) {
                         b = 128;
                         opacity = unit;
                     }
-                    const u32 tint = ((u32)(u8)r << 24) | ((u32)(u8)g << 16) |
-                                     ((u32)(u8)b << 8) | (u8)(s32)(opacity * colorScale);
+                    const u32 tint = ((u32)(u8)r << 24U) | ((u32)(u8)g << 16U) |
+                                     ((u32)(u8)b << 8U) | (u32)(u8)(s32)(opacity * colorScale);
                     n++;
-                    OnScreen_DrawSpriteResource(slot->image, slot->imageFrame, place.x, place.y, place.scaleX, place.scaleY,
-                                                1, tint);
+                    OnScreen_DrawSpriteResource(slot->imageResource, slot->imageFrameOrTextureHandle, place.x, place.y,
+                                                place.scaleX, place.scaleY, 1, tint);
                 }
             }
         }
@@ -241,7 +226,7 @@ void ItemMenu_DrawEntries(ToggleMenu *panel, SharedPlayer *player) {
 void ItemMenu_ResetEntries(CItemMenu *rec) {
     int i;
     for (i = 0; i < 4; i++) {
-        clear_entry(&rec->entries[i]);
+        ItemMenu_ClearEntry(&rec->entries[i]);
     }
     rec->active = 0;
     rec->m_ModePos = 0;
@@ -257,8 +242,8 @@ s32 ItemMenu_SetEntry(char *menu, s32 entryValue, s32 entryKey, s32 imageResourc
     char *entryStorage;
     CItem *unusedPointer;
     CItem *unusedPointer1;
-    entryIndex = 0;
-    key = entryKey & 0xFFFF;
+    /* An entry holds the key in one byte, so the search compares that byte. */
+    key = (u32)entryKey & 0xFFU;
     for (entryIndex = 0; entryIndex < 4; entryIndex++) {
         if (((CItemMenu *)menu)->entries[entryIndex].active != 0 &&
             ((CItemMenu *)menu)->entries[entryIndex].key == key) {
@@ -276,7 +261,7 @@ s32 ItemMenu_SetEntry(char *menu, s32 entryValue, s32 entryKey, s32 imageResourc
         }
     }
     entryStorage = (char *)&((CItemMenu *)menu)->entries[entryIndex];
-    ((CItemMenu *)menu)->m_LastItemPos = entryIndex;
+    ((CItemMenu *)menu)->m_LastItemPos = (short)entryIndex;
     ((CItem *)(entryStorage))->active = 1;
     ((CItem *)(entryStorage))->resource = entryValue;
     ((CItem *)(entryStorage))->key = entryKey;
@@ -292,40 +277,23 @@ s32 ItemMenu_SetEntry(char *menu, s32 entryValue, s32 entryKey, s32 imageResourc
 
 s32 ItemMenu_IsSelectedEntryActive(ToggleMenu *menu)
 {
-  s32 remainingEntries;
-  s32 activeEntryCount;
-  activeEntryCount = 0;
-  remainingEntries = 3;
-  do
-  {
-    if (menu->items[menu->selected].active != 0)
-    {
-      activeEntryCount += 1;
-    }
-    remainingEntries -= 1;
-  }
-  while (remainingEntries >= 0);
-  return activeEntryCount != 0;
+    return selected_entry((CItemMenu *)menu)->active != 0;
 }
 
-/* Moves a menu's cursor at 0xE4 over its four 0x38-byte entries, forward when backward is zero and backward otherwise, wrapping around and skipping entries whose word at 0x4 is zero; returns the entry landed on. */
-s32 ItemMenu_AdvanceSelection(ToggleMenu *menu, s32 backward) {
-    u16 cursor;
-    if (backward == 0) {
-        do {
-            menu->selected++;
-            menu->selected %= 4;
-        } while (menu->items[menu->selected].active == 0);
-        return menu->selected;
-    }
-    do {
-        cursor = --menu->selected;
-        if (cursor >= 4) {
-            cursor = 3;
+/* Moves a menu's cursor at 0xE4 over its four 0x38-byte entries, forward when backward is zero and backward otherwise, wrapping around and skipping entries whose word at 0x4 is zero; returns the entry landed on. A menu with no active entry ends after one full turn, where it started. */
+s32 ItemMenu_AdvanceSelection(ToggleMenu *toggleMenu, s32 backward) {
+    CItemMenu *menu = (CItemMenu *)toggleMenu;
+    const u32 step = backward == 0 ? 1U : 3U;
+    u32 cursor = (u32)menu->m_LastItemPos % 4U;
+    s32 tries;
+    for (tries = 0; tries < 4; tries++) {
+        cursor = (cursor + step) % 4U;
+        if (menu->entries[cursor].active != 0) {
+            break;
         }
-        menu->selected = cursor;
-    } while (menu->items[cursor].active == 0);
-    return cursor;
+    }
+    menu->m_LastItemPos = (short)cursor;
+    return (s32)cursor;
 }
 
 void ItemMenu_ClearEntry(CItem *entry) {

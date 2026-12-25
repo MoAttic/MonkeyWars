@@ -55,7 +55,7 @@ void Player_StartPlayerAnimation(SharedPlayer *animatedPlayer, s32 animationStat
     } else {
         modelResource = g_characterModelIds[(((ActorDefinitionHeader *)(animatedPlayer->actor.definition)))->character];
 #line 54
-        animatedPlayer->actor.renderPass = (((Shared_PlayerSettingsRecord *)(animatedPlayer->record)))->variant;
+        animatedPlayer->actor.renderPass = (s8)(((Shared_PlayerSettingsRecord *)(animatedPlayer->record)))->variant;
 #line 55
     }
     Scene_ChangeInstanceModel(&g_world, animatedPlayer, modelResource, animatedPlayer->animationId);

@@ -1,3 +1,4 @@
+#include <math.h>
 #include <string.h>
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/SHARED_GAMESLOT.H"
@@ -74,118 +75,65 @@ extern void Scene_LoadPreviewBufferA(Shared_World *);
 
 extern void Scene_LoadPreviewBufferB(Shared_World *);
 
-/* The state of the placed actor build between its runs. One level load builds at a time. The pins are the handles of the
-   model resources of the actors, held so none is evicted before the build uses it. The old pins are the ones of the run
-   before, released once the new run has its own. */
+/* The handles of the model resources of the actors, held so none is evicted while the build uses it. One level load
+   builds at a time. */
 #define PLACED_ACTOR_PINS 3072 /* three handles for each of up to 1024 actors */
-typedef struct PlacedActorBuild {
-    s32 active;
-    s32 mode;
-    s32 n;
-    s32 nspawns;
-    struct CacheResourceBlockView *block;
-    LevelPlacedActorRecord *records;
-    LevelActor *objects;
-    Shared_Placed spawns[8];
-    void **pins;
-    s32 pinCount;
-    void **oldPins;
-    s32 oldPinCount;
-    void *pinStore[2][PLACED_ACTOR_PINS];
-} PlacedActorBuild;
-static PlacedActorBuild s_placedActorBuild;
+static void *s_placedActorPins[PLACED_ACTOR_PINS];
 
-static void Scene_UnlockPins(void **pins, s32 count) {
-    s32 i;
+/* The heading of a spawn as the placed record holds it. A heading that is not finite, or far outside one turn, would
+   never finish wrapping, so it faces zero. */
+static s16 Scene_SpawnHeading(f32 *heading) {
+    f32 angle;
 
-    for (i = 0; i < count; i++) {
-        Cache_UnlockResource(0, pins[i]);
+    if (!isfinite(*heading) || fabsf(*heading) > 1.0e4f) {
+        *heading = 0.0f;
     }
-}
-
-static void Scene_ReleasePlacedActorPins(PlacedActorBuild *build) {
-    Scene_UnlockPins(build->pins, build->pinCount);
-    Scene_UnlockPins(build->oldPins, build->oldPinCount);
-    build->pinCount = 0;
-    build->oldPinCount = 0;
-}
-
-/* Asks for the model resources of every actor and pins each one. Returns 0 once every resource is held and the build can
-   go on. */
-static s32 Scene_PrefetchPlacedActorModels(PlacedActorBuild *build) {
-    s32 i;
-    void **swap;
-
-    if (build->pins == 0) {
-        build->pins = build->pinStore[0];
-        build->oldPins = build->pinStore[1];
+    Graphu64_WrapPeriodicValue(heading);
+    angle = *heading;
+    if (angle > 3.1415927f) {
+        return 0x7FFF;
     }
-    /* This run's pins replace the last run's, which are released once this run holds its own. */
-    Scene_UnlockPins(build->oldPins, build->oldPinCount);
-    swap = build->oldPins;
-    build->oldPins = build->pins;
-    build->oldPinCount = build->pinCount;
-    build->pins = swap;
-    build->pinCount = 0;
-    for (i = 0; i < build->n && build->pinCount + 3 <= PLACED_ACTOR_PINS; i++) {
-        Gobjinst_PrefetchPlacedActor(&build->records[i], build->pins, &build->pinCount);
+    if (angle < -3.1415927f) {
+        return -0x7FFF;
     }
-    return 0;
+    return (s16)(angle * 10430.06f);
 }
 
 void Scene_BuildPlacedActors(uintptr_t argument, struct ResourceLoadRequest *loadRequest) {
     Shared_World *world = (Shared_World *)argument;
     struct CacheResourceBlockView **handle = (struct CacheResourceBlockView **)loadRequest;
-    PlacedActorBuild *build = &s_placedActorBuild;
-    Shared_Placed *spawns = build->spawns;
+    Shared_Placed spawns[8];
     Shared_Placed extra;
     s32 n;
     LevelActor *objects;
     s32 mode;
     struct CacheResourceBlockView *block;
     s32 nspawns;
-    LevelNode *node = 0;
+    LevelNode *node;
     LevelPlacedActorRecord *records;
     LevelBlock *hdr;
     s32 i;
     s32 peerIndex;
     s32 playerIndex;
     s32 spawnIndex;
-    s32 specialSet;
+    s32 pinCount;
     s32 *definition;
     LevelPlacedActorRecord *rec;
-    LevelPlacedActorRecord *recWalk;
-    LevelActor *objWalk;
-    Shared_PlayerSettingsRecord *slot;
-    s16 value;
     LevelActor *obj;
+    Shared_PlayerSettingsRecord *slot;
     LevelActor *other;
     SharedPlayer *player;
     Shared_Placed *spawn;
-    f32 angle;
     f32 best;
     f32 dist;
 
-    /* This decoder runs as a restartable state machine. The first run unpacks the resource and builds the block, then asks for
-       the model resources of every actor and returns if any is not resident. It runs again from the saved state when a read
-       lands, and builds the actors once all are, so no request inside the build waits. */
-    if (build->active != 0 || Ppdecom_UnpackResource(handle, 1) != 0) {
-        if (build->active != 0) {
-            mode = build->mode;
-            n = build->n;
-            block = build->block;
-            nspawns = build->nspawns;
-            records = build->records;
-            objects = build->objects;
-        } else {
+    if (Ppdecom_UnpackResource((void ***)(void *)handle, 1) != 0) {
         mode = Scene_GetModelSectionTwoRecord(world, 0);
         node = ((LevelNode *)(((struct CacheResourceBlockView *)(*(void **)handle))->data));
 #line 106
         n = node->count;
-        block = Cache_AllocResourceBlock(0, handle, n * (sizeof(LevelActor)) + 8);
-        }
+        block = Cache_AllocResourceBlock(0, (void *)handle, (s32)(n * (sizeof(LevelActor)) + 8));
         if (block != 0) {
-          if (build->active == 0) {
             TransposeRecords(node, ((void *)(block->data)), 1);
 #line 110
             hdr = ((LevelBlock *)(block->data));
@@ -194,13 +142,12 @@ void Scene_BuildPlacedActors(uintptr_t argument, struct ResourceLoadRequest *loa
             hdr->count = n;
             records = node->records;
             objects = hdr->objects;
-            if (world->selectionFlags == 0) {
+            if (world->selectionFlags == 0 && n > 0) {
                 world->selectionValues[0] = Scene_FindNearestPlacedObject(world, node->records[0].vec4, world->level, &world->selectionSpawn);
                 if (world->selectionValues[0] != 0) {
                     world->selectionFlags = 1;
                 }
             }
-            spawnIndex = 0;
             nspawns = 0;
             if (world->selectionFlags != 0) {
                 nspawns = Scene_FindPlacedObjectsByKey(world, world->level, world->selectionValues[0], spawns, 8);
@@ -208,39 +155,20 @@ void Scene_BuildPlacedActors(uintptr_t argument, struct ResourceLoadRequest *loa
             ((world->actors) = (objects));
 #line 127
             world->actorCount = n;
-            i = 0;
-            if (i < n) {
-                objWalk = objects;
-                recWalk = records;
-                while (i < n) {
-                    rec = recWalk;
-                    obj = objWalk;
-                    i++;
-                    ((obj->definition) = (Scene_GetActorDefinition(world, rec->resource22)));
+            for (i = 0; i < n; i++) {
+                ((objects[i].definition) = (Scene_GetActorDefinition(world, records[i].resource22)));
 #line 137
-                    objWalk = obj + 1;
-                    recWalk = rec + 1;
-                }
             }
-            build->mode = mode;
-            build->n = n;
-            build->block = block;
-            build->nspawns = nspawns;
-            build->records = records;
-            build->objects = objects;
-            build->pinCount = 0;
-            build->oldPinCount = 0;
-            build->active = 1;
-          }
-            if (Scene_PrefetchPlacedActorModels(build) != 0) {
-                return;
+            /* Every model is resident and pinned before the build asks for any of them. */
+            pinCount = 0;
+            for (i = 0; i < n && pinCount + 3 <= PLACED_ACTOR_PINS; i++) {
+                Gobjinst_PrefetchPlacedActor(&records[i], s_placedActorPins, &pinCount);
             }
             spawnIndex = 0;
             world->actorCapacity = 0;
             for (i = 0; i < n; i++) {
                 rec = &records[i];
                 obj = &objects[i];
-                specialSet = 3101;
                 Gobjinst_InitializePlacedActor(obj, rec, mode, i);
                 definition = Scene_GetActorDefinition(world, rec->resource22);
                 if (*definition != 11 && i != 0) {
@@ -256,29 +184,13 @@ void Scene_BuildPlacedActors(uintptr_t argument, struct ResourceLoadRequest *loa
                     do {
                         player = (SharedPlayer *)&((SharedPlayer *)g_gameSession.menu->m_Players)[playerIndex];
                         if (nspawns != 0) {
-                            if (slot->character == 12 && ((SharedPlayer *)player)->computerControlled != 0 && world->level == 9) {
-                                Scene_FindPlacedObjectsByKey(world, 9, specialSet, &extra, 1);
+                            spawn = &spawns[spawnIndex];
+                            if (slot->character == 12 && ((SharedPlayer *)player)->computerControlled != 0 && world->level == 9 &&
+                                Scene_FindPlacedObjectsByKey(world, 9, 3101, &extra, 1) != 0) {
                                 spawn = &extra;
-                            } else {
-                                spawn = &spawns[spawnIndex];
                             }
                             rec->resource20 = (u16)spawn->pad12;
-                            Graphu64_WrapPeriodicValue(&spawn->heading);
-                            angle = spawn->heading;
-                            if (!(angle > 3.1415927f)) {
-                                if (!(angle < -3.1415927f)) {
-                                    if (!(angle > 3.1415927f)) {
-                                        value = angle * 10430.06f;
-                                    } else {
-                                        value = 0x7FFF;
-                                    }
-                                } else {
-                                    value = -0x7FFF;
-                                }
-                            } else {
-                                value = 0x7FFF;
-                            }
-                            rec->amount24 = value;
+                            rec->amount24 = Scene_SpawnHeading(&spawn->heading);
                             memcpy(rec->vec4, &spawn->pos, sizeof(CVector3));
                             world->offset.x = 0;
                             world->offset.y = 0;
@@ -322,8 +234,9 @@ void Scene_BuildPlacedActors(uintptr_t argument, struct ResourceLoadRequest *loa
                     }
                 }
             }
-            Scene_ReleasePlacedActorPins(build);
-            build->active = 0;
+            for (i = 0; i < pinCount; i++) {
+                Cache_UnlockResource(0, s_placedActorPins[i]);
+            }
         }
         Cache_ReplaceResourceBlock(0, handle, block);
         world->kind1Cursor = 0;
@@ -355,12 +268,12 @@ void Scene_LoadPreviewBufferA(Shared_World *previewToLoad) {
     s32 bufferSize;
 
     if (Control_IsSnapshotActive() == 0) {
-        persistentDataResource = Cache_RequestResource(0, Cache_SectionKey(Cache_RootSections(), 6), Cache_SectionKey(Cache_RootSections(), 6), Cache_SectionSize(Cache_RootSections(), 6), 0, 0, &CResource_UnpackRequest, &g_loadSavePersistentData, 1);
+        persistentDataResource = (void **)Cache_RequestResource(0, Cache_SectionKey(Cache_RootSections(), 6), Cache_SectionKey(Cache_RootSections(), 6), Cache_SectionSize(Cache_RootSections(), 6), 0, 0, &CResource_UnpackRequest, &g_loadSavePersistentData, 1);
         if (persistentDataResource == 0) {
             G_Fatal("the persistent data at %#x of %d bytes did not load", (unsigned)Cache_SectionKey(Cache_RootSections(), 6), (int)Cache_SectionSize(Cache_RootSections(), 6));
         }
         memcpy(&g_worldSnapshotNoteData, ((const void *)(*persistentDataResource)), 22528);
 #line 332
-        Cache_ReleaseResource(0, persistentDataResource);
+        Cache_ReleaseResource(0, (void *)persistentDataResource);
     }
 }

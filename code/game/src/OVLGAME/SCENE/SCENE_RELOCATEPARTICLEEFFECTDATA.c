@@ -136,6 +136,7 @@ void Scene_ScaleDefinitionFields(uintptr_t unusedArgument, struct ResourceLoadRe
             case 8:
             case 9:
             case 10:
+            default:
                 break;
             }
         }

@@ -2,7 +2,7 @@
 # Android toolchain: Clang 23 and lld 23 (the same LLVM release as Linux and Windows, tools/ci/install-llvm.sh) against the
 # Android NDK r29 (29.0.14206865) sysroot, the way cmake/toolchains/mingw-w64-x86_64.cmake builds against the mingw-w64
 # runtime. The NDK contributes its sysroot (bionic headers, libc++, libs) and the Android compiler runtime libraries only:
-# its bundled Clang, host GCC and any other LLVM are never used. Pass -DANDROID_ABI=arm64-v8a|x86_64 and set
+# its bundled Clang, host GCC and any other LLVM are never used. Pass -DANDROID_ABI=arm64-v8a|armeabi-v7a|x86_64|x86 and set
 # ANDROID_NDK_HOME (or -DANDROID_NDK=...). Android 8.0 (API 26) is the floor; GLES 3.0 is required at run time.
 set(RAGE_ANDROID_NDK_REVISION 29.0.14206865)
 set(RAGE_ANDROID_LLVM_MAJOR 23)
@@ -39,8 +39,16 @@ set(CMAKE_RANLIB "${rage_android_ranlib}" CACHE FILEPATH "")
 # Clang 23's headers and takes the NDK's libclang_rt (builtins) for the target.
 set(rage_ndk_prebuilt "${ANDROID_NDK}/toolchains/llvm/prebuilt/linux-x86_64")
 file(GLOB rage_ndk_resource_lib "${rage_ndk_prebuilt}/lib/clang/*/lib")
+list(LENGTH rage_ndk_resource_lib rage_ndk_resource_lib_count)
+if(NOT rage_ndk_resource_lib_count EQUAL 1 OR NOT IS_DIRECTORY "${rage_ndk_resource_lib}")
+    message(FATAL_ERROR "need one directory ${rage_ndk_prebuilt}/lib/clang/*/lib, found: '${rage_ndk_resource_lib}'")
+endif()
 execute_process(COMMAND "${rage_android_clang}" -print-resource-dir OUTPUT_VARIABLE rage_llvm_resource
-    OUTPUT_STRIP_TRAILING_WHITESPACE)
+    OUTPUT_STRIP_TRAILING_WHITESPACE RESULT_VARIABLE rage_llvm_resource_result)
+if(NOT rage_llvm_resource_result EQUAL 0 OR NOT IS_DIRECTORY "${rage_llvm_resource}/include")
+    message(FATAL_ERROR "${rage_android_clang} -print-resource-dir gave no headers: result "
+        "'${rage_llvm_resource_result}', directory '${rage_llvm_resource}'")
+endif()
 set(rage_android_resource "${CMAKE_BINARY_DIR}/android-clang-resource")
 file(MAKE_DIRECTORY "${rage_android_resource}")
 file(CREATE_LINK "${rage_llvm_resource}/include" "${rage_android_resource}/include" SYMBOLIC)
@@ -53,7 +61,7 @@ set(ANDROID_STL c++_static CACHE STRING "")
 include("${ANDROID_NDK}/build/cmake/android.toolchain.cmake")
 # The NDK's own Clang defaults to compiler-rt, libunwind and libc++; Clang 23 defaults to the host's libgcc, so say it.
 # Only the link names the overlay: a compile flag with a build tree path would key every ccache entry to that tree.
-set(rage_android_driver "-resource-dir=${rage_android_resource} --rtlib=compiler-rt --unwindlib=libunwind -fuse-ld=lld -Qunused-arguments")
+set(rage_android_driver "-resource-dir=\"${rage_android_resource}\" --rtlib=compiler-rt --unwindlib=libunwind -fuse-ld=lld -Qunused-arguments")
 string(APPEND CMAKE_C_FLAGS " -Qunused-arguments")
 string(APPEND CMAKE_CXX_FLAGS " -Qunused-arguments -stdlib=libc++")
 string(APPEND CMAKE_EXE_LINKER_FLAGS " ${rage_android_driver}")

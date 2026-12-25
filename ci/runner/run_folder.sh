@@ -61,12 +61,13 @@ run_pack() {
             echo "pack extraction succeeded but produced no .pk3 packs" >&2
             exit 1
         fi
-        # Only the packs are published, in one rename, so a half made entry is never read.
+        # Only the packs are published, in one rename, so a half made entry is never read. The entry itself stays writable:
+        # a folder without write permission cannot move to a new parent.
         mkdir "$staging/entry"
         mv -- "$staging/user/games" "$staging/entry/games"
         chmod -R a-w -- "$staging/entry/games"
-        mkdir -p "$pack_entry"
-        mv -- "$staging/entry/games" "$PACK_GAMES"
+        run_pack_remove "$pack_entry"
+        mv -- "$staging/entry" "$pack_entry"
         run_pack_remove "$staging"
         PACK_EXTRACTED=true
     fi

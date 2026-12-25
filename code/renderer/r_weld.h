@@ -14,6 +14,7 @@
 #define R_WELD_H
 
 #include <math.h>
+#include <stddef.h>
 
 /* The placement lattice of the cartridge levels, in game units. */
 #define R_WELD_STEP 5.12f
@@ -33,7 +34,7 @@ static inline void R_WeldPlace(const float m[16], const float from[3], float to[
 {
     float turned[3] = {0.0f, 0.0f, 0.0f};
     for (int axis = 0; axis < 3; ++axis) {
-        const float *column = m + axis * 4;
+        const float *column = m + (size_t)axis * 4u;
         const float scale = sqrtf(column[0] * column[0] + column[1] * column[1] + column[2] * column[2]);
         if (!(scale > 0.0f))
             continue;

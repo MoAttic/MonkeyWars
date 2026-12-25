@@ -221,7 +221,7 @@ int main(int argc, char **argv) {
     fill_draw(&west_draw, &west, flat);
     fill_draw(&east_draw, &east, flat);
     const R_Draw *gap[2] = {&west_draw, &east_draw};
-    snprintf(path, sizeof(path), "%s-gap.ppm", argv[1]);
+    (void)snprintf(path, sizeof(path), "%s-gap.ppm", argv[1]);
     pixels = render(&build, gap, 2, R_TEXFILTER_HARDWARE, path, &w, &h);
     if (pixels) {
         expect_pixel(pixels, w, w / 2 - 1, h / 2, 255, 255, 255, 2, "the quad left of the gap draws");

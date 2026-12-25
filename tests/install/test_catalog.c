@@ -3,7 +3,9 @@
  * @module The asset catalog: every entry of every cartridge table has a row and every row its pack file.
  *
  * --unit builds a small synthetic cartridge in memory for each of the five editions and sweeps it: the whole pack is
- * accepted, and a pack that lacks any one file, or holds any one picture at another size, is refused by name.
+ * accepted and a pack that lacks a text file of the edition is refused by name. The other files come from the same bytes
+ * in every edition, so the first one alone shows that a pack lacking any one of them, or holding any one picture at
+ * another size, is refused.
  * --real extracts each baserom.<id>.z64 of a folder and holds its catalog to the counts the cartridge's tables state.
  */
 #define _XOPEN_SOURCE 700
@@ -73,6 +75,7 @@ enum { SHAPES = sizeof shapes / sizeof *shapes };
 typedef struct {
     char path[INST_CATALOG_PATH];
     uint32_t width, height;
+    bool text; /* a text file, the only kind whose name or content differs between editions */
 } Wanted;
 
 /** A synthetic cartridge and the pack it asks for. */
@@ -101,16 +104,19 @@ static void put_be16(uint8_t *p, unsigned v)
  * @param width The picture's width, 0 for a file that is no picture.
  * @param height Its height.
  * @param path The pack path.
+ * @return The file's place in the list.
  */
-static void want(Cart *c, uint32_t width, uint32_t height, const char *path)
+static Wanted *want(Cart *c, uint32_t width, uint32_t height, const char *path)
 {
     for (size_t i = 0; i < c->file_count; ++i)
-        if (!strcmp(c->files[i].path, path)) return;
+        if (!strcmp(c->files[i].path, path)) return &c->files[i];
     Test_Check(c->file_count < FILES_MAX && strlen(path) < INST_CATALOG_PATH, "room for a wanted file");
     Wanted *w = &c->files[c->file_count++];
     strcpy(w->path, path);
     w->width = width;
     w->height = height;
+    w->text = false;
+    return w;
 }
 
 /**
@@ -132,11 +138,11 @@ static void build_boot(Cart *c)
         c->rom[HUD_AT + 2 * i] = (uint8_t)(32 + i);
         c->rom[HUD_AT + 2 * i + 1] = (uint8_t)i;
     }
-    want(c, 0, 0, INST_TEXT_HUD_FILE);
+    want(c, 0, 0, INST_TEXT_HUD_FILE)->text = true;
     for (size_t l = 0; l < c->facts.languages; ++l) {
         char path[64];
         Test_Check(!inst_text_path(path, sizeof path, INST_TEXT_MESSAGES, inst_i18n_cart_code(c->facts.cart, l)), "a message file");
-        want(c, 0, 0, path);
+        want(c, 0, 0, path)->text = true;
     }
 }
 
@@ -181,7 +187,7 @@ static void build_menu(Cart *c, size_t languages)
         put_be32(a + LANGUAGES + 8 * l + 4, 3);
         memcpy(a + STRINGS + l * sizeof words, words, sizeof words);
         Test_Check(!inst_text_path(path, sizeof path, INST_TEXT_MENU, inst_i18n_cart_code(c->facts.cart, l)), "a menu text file");
-        want(c, 0, 0, path);
+        want(c, 0, 0, path)->text = true;
     }
     fill_pattern(a + PAGE_DATA, 48, 5);
     for (uint32_t p = 0; p < 2; ++p) {
@@ -440,8 +446,9 @@ static void has_table(const char *json, const char *name, size_t count)
 /**
  * Sweeps the synthetic cartridge of one edition.
  * @param edition The edition.
+ * @param every_file True to leave out and resize every file, false to leave out the text files alone.
  */
-static void sweep(const Edition *edition)
+static void sweep(const Edition *edition, bool every_file)
 {
     static Cart c;
     char *json = nullptr, err[256] = "", text[256];
@@ -469,8 +476,11 @@ static void sweep(const Edition *edition)
         Test_Check(strstr(json, text) != nullptr, text);
     }
     free(json);
-    size_t pictures = 0;
+    size_t texts = 0, left_out = 0, pictures = 0;
     for (size_t i = 0; i < c.file_count; ++i) {
+        texts += c.files[i].text;
+        if (!every_file && !c.files[i].text) continue;
+        ++left_out;
         Test_Check(finish(&c, i, SIZE_MAX, &json, &size, err, sizeof err) == -1 && errno == EILSEQ && strstr(err, c.files[i].path),
                    c.files[i].path);
         if (!c.files[i].width || strstr(c.files[i].path, "font")) continue; /* an atlas has the size the exporter gives it */
@@ -478,7 +488,8 @@ static void sweep(const Edition *edition)
                    c.files[i].path);
         ++pictures;
     }
-    printf("catalog %s: %zu files and %zu pictures swept\n", edition->cart, c.file_count, pictures);
+    Test_Check(texts == 1 + edition->menu_languages + edition->message_languages, "the HUD pairs and a file for each language");
+    printf("catalog %s: %zu of %zu files and %zu pictures swept\n", edition->cart, left_out, c.file_count, pictures);
     free(c.rom);
 }
 
@@ -574,7 +585,7 @@ static void run_unit(void)
 {
     const clock_t start = clock();
     store_rules();
-    for (size_t i = 0; i < CARTS; ++i) sweep(&editions[i]), text_export(&editions[i]);
+    for (size_t i = 0; i < CARTS; ++i) sweep(&editions[i], i == 0), text_export(&editions[i]);
     damaged();
     printf("catalog unit: ok, %.1f ms\n", 1000.0 * (double)(clock() - start) / CLOCKS_PER_SEC);
 }

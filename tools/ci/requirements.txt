@@ -87,6 +87,8 @@ linux-i386 apt libdbus-1-dev:i386
 linux-i386 apt libudev-dev:i386
 linux-i386 apt libdrm-dev:i386
 linux-i386 apt libgbm-dev:i386
+linux-i386 apt xvfb # the X11 dialog test
+linux-i386 apt mesa-vulkan-drivers:i386 # the software Vulkan device of the install tests
 
 # The slice tests of the 64-bit Linux build: an X server and a software Vulkan device.
 linux-test apt xvfb

@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The weighted attack choice over an actor definition above the 4 GiB line, so a pointer read as 32 bits faults. Both
- * callers, Attack_SelectWeightedAttackBehavior and ReselectCloseAttack, reach the weights through the player. */
+/* The weighted attack choice over an actor definition. Both callers, Attack_SelectWeightedAttackBehavior and
+ * ReselectCloseAttack, reach the weights through the player. A 64-bit build places the definition above the 4 GiB line, so
+ * a pointer read as 32 bits faults. */
 #include "COMMON/LEVEL_ACTOR.H"
 #include "COMMON/SHAREDCALLBACK5.H"
 #include "COMMON/SHAREDPLAYER.H"
@@ -38,9 +39,14 @@ int main(void)
     static SharedPlayer player;
     static AiController brain;
 
+#if UINTPTR_MAX > UINT32_MAX
     WeightSource *weights = mmap((void *)(uintptr_t)0x200000000ull, sizeof *weights, PROT_READ | PROT_WRITE,
                                  MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE, -1, 0);
     Test_Check(weights != MAP_FAILED && (uintptr_t)weights > UINT32_MAX, "the definition sits above the 4 GiB line");
+#else
+    static WeightSource definition;
+    WeightSource *weights = &definition;
+#endif
     player.actor.definition = weights;
     brain.player = &player;
 

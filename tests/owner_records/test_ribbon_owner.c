@@ -144,8 +144,14 @@ int main(void)
     static Shared_Particle first, second, other, typed, alone, twin;
     static struct EffectEntry linked, single;
     s32 counts[2] = {0, 0};
+    /* A 64-bit build gives both owners the same low 32 bits. A 32-bit pointer has no more bits, so they differ there. */
+#if UINTPTR_MAX > UINT32_MAX
     void *owner = (void *)(uintptr_t)UINT64_C(0x100001000);
-    void *sameLowHalf = (void *)(uintptr_t)UINT64_C(0x200001000);
+    void *otherOwner = (void *)(uintptr_t)UINT64_C(0x200001000);
+#else
+    void *owner = (void *)(uintptr_t)UINT32_C(0x10001000);
+    void *otherOwner = (void *)(uintptr_t)UINT32_C(0x20001000);
+#endif
 
     linked.flags = LINKED;
     ItemMenuRenderNode *ribbon = attach(&first, &linked, TYPE_SHOT, owner, &counts[0]);
@@ -157,9 +163,8 @@ int main(void)
     Test_Check(ribbons == 1, "the owner's next shot joins the ribbon, with another spawn count too");
     Test_Check(segmentCount == 2 && segments[1].attachedEntity == &second, "as its own segment");
 
-    ribbon = attach(&other, &linked, TYPE_SHOT, sameLowHalf, &counts[0]);
-    Test_Check(ribbons == 2 && ribbon->object == sameLowHalf,
-               "another owner has its own ribbon, with the same spawn count and the same low 32 bits");
+    ribbon = attach(&other, &linked, TYPE_SHOT, otherOwner, &counts[0]);
+    Test_Check(ribbons == 2 && ribbon->object == otherOwner, "another owner has its own ribbon, with the same spawn count");
 
     ribbon = attach(&typed, &linked, TYPE_SPARK, owner, &counts[0]);
     Test_Check(ribbons == 3 && ribbon->contextId == TYPE_SPARK, "another type of the owner has its own ribbon");

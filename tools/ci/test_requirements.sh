@@ -133,6 +133,8 @@ has test clang-tidy-23 'tools/ci/tidy-gate.sh'
 has test libclang-rt-23-dev 'tools/ci/sanitize-gate.sh'
 has test mesa-vulkan-drivers 'the slice tests'
 has test jq 'tools/ci/test_release_workflow.sh'
+has build-linux-i386 xvfb 'the X11 dialog test'
+has build-linux-i386 mesa-vulkan-drivers:i386 'the install tests'
 for job in test build-linux build-linux-i386 build-windows; do
     has "$job" zlib1g-dev 'the ROM fixture tool, cmake/install.cmake'
 done

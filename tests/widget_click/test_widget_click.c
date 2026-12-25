@@ -5,8 +5,11 @@
  * on a slider track sets its level, a press on the left or right half of a choice or tab turns it by minus one or one, the
  * wheel turns it and a secondary press goes back. Every event serial is consumed once.
  *
- * Every size of the test matrix is swept, once with a window of the target's own aspect and once with bars around the
- * picture. No expected value is a table: each row's rectangle comes from UI_SceneRows, the slider track from UI_SceneTrack
+ * A window is a size of the test matrix, either with the target's own aspect or with bars around the picture. The tree is
+ * solved for the theme's design size whatever the window, and the window only maps the pointer into it, so rows and windows
+ * are not multiplied together. Every row is clicked in one size, both with and without bars, and the sizes take turns. The
+ * first row of each pointer kind and the back click of the first screen are swept in every window.
+ * No expected value is a table:each row's rectangle comes from UI_SceneRows, the slider track from UI_SceneTrack
  * and the picture's place from motech_viewport_fit, and each answer is checked against what the click was aimed at. Only
  * G_MenuAction and the open and close notices are faked, so the click is proved up to the seam of the game. */
 #include <math.h>
@@ -361,31 +364,51 @@ static void check_slider(int owner, const UI_SceneRow *row, const Window *window
     }
 }
 
+/** The pointer grammar a row follows. */
+typedef enum Gesture { GESTURE_BUTTON, GESTURE_TURN, GESTURE_SLIDER, GESTURE_COUNT } Gesture;
+
 /**
- * Sweeps every row of an open screen, then the back click, the replayed serial and the bars.
+ * Tells which pointer grammar a row follows.
+ * @param row the row
+ * @return the grammar
+ */
+static Gesture gesture_of(const UI_SceneRow *row)
+{
+    if (row->kind == MWUI_SLIDER)
+        return GESTURE_SLIDER;
+    return row->kind == MWUI_CHOICE || row->kind == MWUI_TABS ? GESTURE_TURN : GESTURE_BUTTON;
+}
+
+/**
+ * Proves one row takes the pointer of its kind.
  * @param owner the screen owner
  * @param layer the layer of the screen
- * @param rows the solved rows
- * @param count the row count
+ * @param row the row
  * @param window the window
- * @return the number of rows swept
  */
-static int sweep_window(int owner, int layer, const UI_SceneRow *rows, int count, const Window *window)
+static void check_row(int owner, int layer, const UI_SceneRow *row, const Window *window)
 {
-    int swept = 0;
-    for (int i = 0; i < count; ++i) {
-        const UI_SceneRow *row = &rows[i];
-        if (!row->focusable)
-            continue;
-        const float fx = (row->x0 + row->x1) * 0.5f, fy = (row->y0 + row->y1) * 0.5f;
-        if (row->kind == MWUI_SLIDER)
-            check_slider(owner, row, window, fy);
-        else if (row->kind == MWUI_CHOICE || row->kind == MWUI_TABS)
-            check_turn(owner, layer, row, window, fy);
-        else
-            check_button(owner, layer, row, window, fx, fy);
-        ++swept;
+    const float fx = (row->x0 + row->x1) * 0.5f, fy = (row->y0 + row->y1) * 0.5f;
+    switch (gesture_of(row)) {
+    case GESTURE_SLIDER:
+        check_slider(owner, row, window, fy);
+        break;
+    case GESTURE_TURN:
+        check_turn(owner, layer, row, window, fy);
+        break;
+    default:
+        check_button(owner, layer, row, window, fx, fy);
+        break;
     }
+}
+
+/**
+ * Proves the back click, the replayed serial and the bars of an open screen.
+ * @param owner the screen owner
+ * @param window the window
+ */
+static void check_back(int owner, const Window *window)
+{
     MoTechPointerEvent back = event_at(window, MOTECH_POINTER_BACK, 0.5f, 0.5f, 0);
     check(to_game(window, &back) == MOTECH_OK && g_calls == 1 && g_owner == owner && g_kind == (int)MWUI_ACT_BACK,
           "a secondary press goes back from screen %d", owner);
@@ -398,7 +421,6 @@ static int sweep_window(int owner, int layer, const UI_SceneRow *rows, int count
         MoTechPointerEvent release = {.serial = ++g_serial, .kind = MOTECH_POINTER_RELEASE, .point = {bx, by}};
         check(to_game(window, &release) == MOTECH_OK && g_calls == 0, "a release in the bars of screen %d hits nothing", owner);
     }
-    return swept;
 }
 
 /**
@@ -415,7 +437,14 @@ int main(void)
     Sys_EngineBind(engine);
     Test_Check(Sys_CvarsRegister(motech_engine_cvars(engine)) == MOTECH_OK, "cvars registered");
     UI_ScreensRegisterAll();
-    long events = 0;
+    Window windows[TEST_MATRIX_SIZE_COUNT][2];
+    for (size_t z = 0; z < TEST_MATRIX_SIZE_COUNT; ++z) {
+        for (int bars = 0; bars < 2; ++bars)
+            window_of(&test_matrix_sizes[z], bars != 0, &windows[z][bars]);
+        check(windows[z][1].bars, "the bars window of %s has bars", test_matrix_sizes[z].label);
+    }
+    size_t turns[GESTURE_COUNT] = {0};
+    long swept = 0;
     for (size_t s = 0; s < sizeof k_owners / sizeof k_owners[0]; ++s) {
         const int owner = k_owners[s];
         check(UI_ScreenOpen(owner) == MOTECH_OK, "screen %d is registered and opens", owner);
@@ -433,19 +462,30 @@ int main(void)
                 focusable += rows[i].focusable ? 1 : 0;
             check(focusable > 0, "screen %d has a row to click", owner);
         }
-        for (size_t z = 0; z < TEST_MATRIX_SIZE_COUNT; ++z) {
-            for (int variant = 0; variant < 2; ++variant) {
-                Window window;
-                window_of(&test_matrix_sizes[z], variant != 0, &window);
-                events += sweep_window(owner, layer, rows, count > 0 ? count : 0, &window);
-            }
+        for (int i = 0; i < count; ++i) {
+            if (!rows[i].focusable)
+                continue;
+            const Gesture gesture = gesture_of(&rows[i]);
+            const size_t turn = turns[gesture]++;
+            const size_t sizes = turn == 0 ? TEST_MATRIX_SIZE_COUNT : 1;
+            for (size_t z = 0; z < sizes; ++z)
+                for (int bars = 0; bars < 2; ++bars)
+                    check_row(owner, layer, &rows[i], &windows[(turn + z) % TEST_MATRIX_SIZE_COUNT][bars]);
+            ++swept;
         }
+        const size_t back_sizes = s == 0 ? TEST_MATRIX_SIZE_COUNT : 1;
+        for (size_t z = 0; z < back_sizes; ++z)
+            for (int bars = 0; bars < 2; ++bars)
+                check_back(owner, &windows[(s + z) % TEST_MATRIX_SIZE_COUNT][bars]);
         check(UI_ScreenClose(owner) == MOTECH_OK, "screen %d closes", owner);
         /* Settle layers between screens since this test never steps the transition ticker. */
         UI_ScreenReset();
     }
-    (void)printf("widget_click: %zu screens, %zu sizes, %ld rows swept\n", sizeof k_owners / sizeof k_owners[0],
-                 (size_t)TEST_MATRIX_SIZE_COUNT, events);
+    for (int gesture = 0; gesture < GESTURE_COUNT; ++gesture)
+        check(turns[gesture] > 0, "a row of pointer kind %d was swept", gesture);
+    (void)printf("widget_click: %zu screens, %zu sizes, %ld rows swept (%zu button, %zu turn, %zu slider)\n",
+                 sizeof k_owners / sizeof k_owners[0], (size_t)TEST_MATRIX_SIZE_COUNT, swept, turns[GESTURE_BUTTON],
+                 turns[GESTURE_TURN], turns[GESTURE_SLIDER]);
     Sys_EngineBind(nullptr);
     motech_engine_destroy(engine);
     return 0;

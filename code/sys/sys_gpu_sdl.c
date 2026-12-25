@@ -873,9 +873,7 @@ static SDL_GPUGraphicsPipeline *get_pipeline(FragVariant variant, bool depth_tes
     }
     if (!(slot->samplers_run & (1u << sampler_slot))) {
         Sys_VideoStageSet("run material pipeline");
-        const bool ran = run_once(slot->pipeline, (&samplers[0][0][0])[sampler_slot]);
-        Sys_VideoStageSet("encode passes");
-        if (!ran)
+        if (!run_once(slot->pipeline, (&samplers[0][0][0])[sampler_slot]))
             return NULL;
         slot->samplers_run |= 1u << sampler_slot;
     }
@@ -1283,6 +1281,65 @@ static bool upload_lighting(SDL_GPUCommandBuffer *buffer, const R_Pass *passes, 
     return true;
 }
 
+/* How one batch is drawn: its state, and the filter its sampler and shader use. */
+typedef struct {
+    R_DrawState state;
+    uint32_t sampler_filter;
+    float three_point;
+} BatchPlan;
+
+/**
+ * Plans a batch of a pass and gives its pipeline, built and run with the batch's sampler.
+ *
+ * @param pass The pass, which has a mesh.
+ * @param batch A batch of its mesh.
+ * @param plan Receives the plan.
+ * @return The pipeline, or NULL when the device refused it.
+ */
+static SDL_GPUGraphicsPipeline *batch_pipeline(const R_Pass *pass, const R_Batch *batch, BatchPlan *plan) {
+    plan->state = pass->draw_state_count > 0 ? pass->draw_states[batch->draw_state_index]
+                                             : R_DrawStateFromMaterial(&pass->mesh.materials[batch->material_index]);
+    const R_LightSet *light_set = pass->lit ? pass->lights : NULL;
+    const FragVariant variant =
+        fragment_variant_of(&plan->state, light_set != NULL, light_set ? (uint32_t)light_set->caster_count : 0u,
+                            pass->fog.enabled && pass->fog.mode == R_FOG_VOLUMETRIC);
+    /* A material that asks for the linear filter is sampled as the pass says: by the hardware filter, by the three point
+     * filter in the shader over a point sample, or by point. */
+    const uint32_t pass_filter = Sys_EffectiveTextureFilter(sys_texture_filter, pass->texture_filter);
+    plan->sampler_filter = plan->state.sampler.filter;
+    plan->three_point = 0.0f;
+    if (plan->sampler_filter == R_FILTER_LINEAR && pass_filter == R_TEXFILTER_THREE_POINT) {
+        plan->sampler_filter = R_FILTER_NEAREST;
+        plan->three_point = 1.0f;
+    } else if (pass_filter == R_TEXFILTER_POINT) {
+        plan->sampler_filter = R_FILTER_NEAREST;
+    }
+    return get_pipeline(variant, plan->state.depth_test, plan->state.depth_write, plan->state.cull_mode,
+                        plan->state.blend_mode,
+                        sys_sampler_slot(plan->state.sampler.wrap_u, plan->state.sampler.wrap_v, plan->sampler_filter));
+}
+
+/**
+ * Builds and runs every pipeline a frame draws with, before its command buffer is acquired: a first run is a submit of its
+ * own and never sits inside a frame being recorded.
+ *
+ * @param passes The passes.
+ * @param pass_count Their count.
+ * @return True when every pipeline is ready.
+ */
+static bool prepare_pipelines(const R_Pass *passes, size_t pass_count) {
+    for (size_t p = 0; p < pass_count; ++p) {
+        if (!passes[p].has_mesh)
+            continue;
+        for (size_t i = 0; i < passes[p].mesh.batch_count; ++i) {
+            BatchPlan plan;
+            if (!batch_pipeline(&passes[p], &passes[p].mesh.batches[i], &plan))
+                return false;
+        }
+    }
+    return true;
+}
+
 /**
  * Draws the frame into the target.
  *
@@ -1319,6 +1376,8 @@ static bool gpu_draw(const R_CommandList *commands, const SysSealRange *seals, s
     Sys_CrashProgress();
     const uint64_t waited_ns = Sys_Nanoseconds();
     SysVideoFrame frame_counts = {0};
+    if (!prepare_pipelines(passes, pass_count))
+        return Sys_VideoFail("prepare material pipelines");
     /* One noise seed for the whole frame, so every pass of it shows the same static. */
     const float noise_seed = (float)Sys_NoiseSeed();
     Sys_VideoStageSet("acquire command buffer");
@@ -1486,32 +1545,19 @@ static bool gpu_draw(const R_CommandList *commands, const SysSealRange *seals, s
             for (size_t i = 0; i < mesh->batch_count; ++i) {
                 const R_Batch *batch = &mesh->batches[i];
                 const R_Material *material = &mesh->materials[batch->material_index];
-                const R_DrawState state = p_desc->draw_state_count > 0 ? p_desc->draw_states[batch->draw_state_index]
-                                                                       : R_DrawStateFromMaterial(material);
-                const bool volumetric = p_desc->fog.enabled && p_desc->fog.mode == R_FOG_VOLUMETRIC;
-                const FragVariant variant = fragment_variant_of(&state, light_set != NULL, casters_used, volumetric);
-                const float fog_mode_flag =
-                    !p_desc->fog.enabled ? 0.0f
-                    : p_desc->fog.mode == R_FOG_VOLUMETRIC ? 3.0f
-                    : (p_desc->fog.mode == R_FOG_VERTEX_FACTOR ? 2.0f : 1.0f);
-                /* A material that asks for the linear filter is sampled as the pass says: by the hardware filter, by the
-                 * three point filter in the shader over a point sample, or by point. */
-                const uint32_t pass_filter = Sys_EffectiveTextureFilter(sys_texture_filter, p_desc->texture_filter);
-                uint32_t sampler_filter = state.sampler.filter;
-                float three_point = 0.0f;
-                if (sampler_filter == R_FILTER_LINEAR && pass_filter == R_TEXFILTER_THREE_POINT) {
-                    sampler_filter = R_FILTER_NEAREST;
-                    three_point = 1.0f;
-                } else if (pass_filter == R_TEXFILTER_POINT) {
-                    sampler_filter = R_FILTER_NEAREST;
-                }
-                SDL_GPUGraphicsPipeline *pipeline = get_pipeline(
-                    variant, state.depth_test, state.depth_write, state.cull_mode, state.blend_mode,
-                    sys_sampler_slot(state.sampler.wrap_u, state.sampler.wrap_v, sampler_filter));
+                BatchPlan plan_of_batch;
+                SDL_GPUGraphicsPipeline *pipeline = batch_pipeline(p_desc, batch, &plan_of_batch);
                 if (!pipeline) {
                     SDL_EndGPURenderPass(pass);
                     return submit_after_acquire_failed(buffer, "select material pipeline");
                 }
+                const R_DrawState state = plan_of_batch.state;
+                const uint32_t sampler_filter = plan_of_batch.sampler_filter;
+                const float three_point = plan_of_batch.three_point;
+                const float fog_mode_flag =
+                    !p_desc->fog.enabled ? 0.0f
+                    : p_desc->fog.mode == R_FOG_VOLUMETRIC ? 3.0f
+                    : (p_desc->fog.mode == R_FOG_VERTEX_FACTOR ? 2.0f : 1.0f);
                 /* The tile shift of the guest tile: 1 to 10 shifts the coordinate right, 11 to 15 left by 16 minus it. */
                 const uint32_t shift_s = state.tile_shift_s, shift_t = state.tile_shift_t;
                 const float scale_s =

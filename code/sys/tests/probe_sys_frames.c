@@ -90,6 +90,12 @@ static bool draws_color(const R_Mesh *quad, uint32_t texture, const uint8_t colo
         const unsigned char *middle = rgb + ((size_t)(h / 2u) * w + w / 2u) * 3u;
         for (int c = 0; ok && c < 3; ++c)
             ok = color[c] ? middle[c] > 200 : middle[c] < 40;
+        if (!ok)
+            printf("probe: texture %u at %u samples shows %u %u %u on %ux%u\n", (unsigned)texture,
+                   (unsigned)Sys_GetMsaa(), middle[0], middle[1], middle[2], (unsigned)w, (unsigned)h);
+    } else {
+        printf("probe: texture %u at %u samples was not drawn or read back\n", (unsigned)texture,
+               (unsigned)Sys_GetMsaa());
     }
     Sys_FreeCapture(rgb);
     return ok;

@@ -44,7 +44,7 @@ block_7:
 }
 
 void Playerai_ResetPlayerControllers(CPlayerPool *);
-s32 Rumble_FreeAllPoolNodes(s32 *);
+void Rumble_FreeAllPoolNodes(void *);
 void Simppool_ResetEffectsAndControllers(void) {
     Rumble_FreeAllPoolNodes(&g_controllerRumblePool);
     Playerai_ResetPlayerControllers(&g_gameSession.menu[0]);

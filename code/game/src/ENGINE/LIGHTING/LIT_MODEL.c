@@ -58,6 +58,16 @@ static u8 channel(f32 value, f32 low, f32 high) {
 }
 
 /**
+ * Shifts a signed offset down, rounding towards negative infinity as the arithmetic shift does.
+ * @param value Offset.
+ * @param places Bit places, below 32.
+ * @return The shifted offset.
+ */
+static s32 shift_down(s32 value, u32 places) {
+    return value < 0 ? -(s32)((u32)(-(value + 1)) >> places) - 1 : (s32)((u32)value >> places);
+}
+
+/**
  * Tells whether a point lies in the bounds of a volume.
  * @param volume Light volume.
  * @param point World position.
@@ -101,7 +111,7 @@ static u8 volumes_add(SceneLightVolume **lights, s32 lightCount, CVector3 positi
                          ? Game_F32ToU32(position.x) / 10 + Game_F32ToU32(position.y) / 10 + Game_F32ToU32(position.z) / 10
                          : flicker->animationSeed;
     const u32 level = strength < 0.3f ? 2u : strength < 0.6f ? 1u : 0u;
-    return (u8)(((seed % 7u + 1u) << 4) | (level << LIT_PULSE_LEVEL_SHIFT));
+    return (u8)(((seed % 7u + 1u) << 4u) | (level << (u32)LIT_PULSE_LEVEL_SHIFT));
 }
 
 void Lighting_LightModel(const struct Pack_Model *pack, PackedMatrixWords *matrices, s32 skinned,
@@ -146,7 +156,7 @@ void Lighting_LightModel(const struct Pack_Model *pack, PackedMatrixWords *matri
         const f32 channels[3] = {sum.x, sum.y, sum.z};
         for (s32 k = 0; k < 3; ++k) {
             const f32 clamped = channels[k] > 255.0f ? 255.0f : channels[k] < 5.0f ? 5.0f : channels[k];
-            const f32 shown = g_gameSettings.flags & LIT_SETTING_BLACK ? 0.0f : clamped * (1.0f - white) + white * 255.0f;
+            const f32 shown = g_gameSettings.flags & (u32)LIT_SETTING_BLACK ? 0.0f : clamped * (1.0f - white) + white * 255.0f;
             colors[slot][k] = channel(shown, 0.0f, 255.0f);
             resting[slot][k] = channel(shown, LIT_RESTING_LOW, LIT_RESTING_HIGH);
         }
@@ -154,17 +164,17 @@ void Lighting_LightModel(const struct Pack_Model *pack, PackedMatrixWords *matri
 }
 
 void Lighting_AnimateModel(LitModel *lit, s32 frame) {
-    if (!lit->animated || (frame & 1) != 0)
+    if (!lit->animated || ((u32)frame & 1u) != 0)
         return;
     uint8_t(*colors)[3] = LitModel_Colors(lit);
     uint8_t(*resting)[3] = LitModel_Resting(lit);
     const uint8_t *pulse = LitModel_Pulse(lit);
     for (u32 i = 0; i < lit->count; ++i) {
-        const s32 phase = pulse[i] & LIT_PULSE_PHASE;
+        const u32 phase = pulse[i] & (u32)LIT_PULSE_PHASE;
         if (phase == 0)
             continue;
-        const s32 offset = g_lightAnimationOffsetTable[(frame + (phase >> 2)) & 0x3F] >>
-                           ((pulse[i] & LIT_PULSE_LEVEL) >> LIT_PULSE_LEVEL_SHIFT);
+        const u32 damping = (pulse[i] & (u32)LIT_PULSE_LEVEL) >> (u32)LIT_PULSE_LEVEL_SHIFT;
+        const s32 offset = shift_down(g_lightAnimationOffsetTable[((u32)frame + (phase >> 2u)) & 0x3Fu], damping);
         for (s32 k = 0; k < 3; ++k)
             colors[i][k] = channel((f32)(resting[i][k] + offset), 0.0f, 255.0f);
     }
@@ -203,7 +213,7 @@ void *Lighting_BuildLitModel(void *modelResource, void *lightResource, void *bou
     lit->count = pack->lit_count;
     Lighting_LightModel(pack, matrices, skinned, (SceneLightVolume **)lights, volumetric ? lightCount : 0, directional,
                         lit);
-    return resource;
+    return (void *)resource;
 }
 
 LitModel *Lighting_RequestLitModel(s32 *serial, u32 *shown, void **geometry, void *sector, s32 mode, void *owner,
@@ -213,11 +223,11 @@ LitModel *Lighting_RequestLitModel(s32 *serial, u32 *shown, void **geometry, voi
         return NULL;
     if (*shown != key) {
         if (*shown != 0)
-            *serial = (s32)((u32)Statinst_AdvanceResourceKey() << 10);
+            *serial = (s32)((u32)Statinst_AdvanceResourceKey() << 10u);
         *shown = key;
     }
     CachedResource *resource =
-        Cache_RequestPairedResource(0, *serial | g_litGeometryResourceKeyFlags, (CachedResource *)geometry, sector, mode,
+        Cache_RequestPairedResource(0, (s32)((u32)*serial | (u32)g_litGeometryResourceKeyFlags), (CachedResource *)geometry, sector, mode,
                                     owner, (void *)decoder, s_litVerticesAllocationTag, 1);
     if (resource == NULL)
         G_Fatal("Lighting_RequestLitModel: the cache has no room for the light of model key %u", key);

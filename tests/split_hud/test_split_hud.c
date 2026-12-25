@@ -1,7 +1,10 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The layout of the match HUD in all six split screen combos, on a 16:9 and a 4:3 frame and on both reference grids: the
- * kill counter keeps the native right margin, the kill names end beside it, every sprite keeps its shape, a ring of
- * sprites stays in the middle of its panel and no line of text leaves its panel. */
+/* The layout of the match HUD in all seven split screen combos, on a 16:9 and a 4:3 frame, on extreme and uneven frames
+ * and on both reference grids: the kill counter keeps the native right margin, the kill names end beside it, every sprite
+ * keeps its shape, a ring of sprites, which marks the reticle, stays in the middle of its panel, no line of text leaves
+ * its panel, the third view stands where its placement says and the panels hold still at every frame rate. The HUD is
+ * authored for a frame at least as wide as its grid, so a narrower frame is not asked to hold the counter, the wheel, the
+ * corner icon or a line of text inside a panel. */
 #include "PORT/HUD_COUNTER.H"
 
 #include <math.h>
@@ -16,7 +19,13 @@ static const float k_mover_x = -82.0f, k_mover_y = 16.0f, k_digits = 48.0f, k_di
 /** Pixels from the first kill digit to the right edge of each panel in a native frame of 1080 lines. The panels of a combo
  * whose counter passes column 200 of the grid hold it 12 columns further in. */
 static const float k_margin[SPLIT_COMBO_COUNT][SPLIT_COMBO_MAX_VIEWS] = {
-    {138.0f}, {51.0f, 87.0f}, {86.6f, 86.6f}, {50.6f, 86.6f, 86.6f}, {50.6f, 86.6f, 50.6f}, {50.6f, 86.6f, 50.6f, 86.6f},
+    {138.0f},
+    {51.0f, 87.0f},
+    {86.6f, 86.6f},
+    {50.6f, 86.6f, 50.6f},
+    {50.6f, 86.6f, 86.6f},
+    {50.6f, 86.6f, 86.6f},
+    {50.6f, 86.6f, 50.6f, 86.6f},
 };
 
 static int s_checks;
@@ -37,14 +46,15 @@ static bool near_to(float a, float b, float slack) {
 static void check_panel(size_t c, const SplitFrame *frame, int index, const HudCounterView *view, float px, float py) {
     const SplitCombo *combo = &split_combos[c];
     const float right = view->left + view->width, bottom = view->top + view->height;
+    const bool wide = view->square <= 1.0001f;
 
-    /* The kill counter. */
+    /* The kill counter. The margin is a share of the frame height, so it is compared on 1080 lines. */
     const HudScorePlace score = Hud_ScorePlace(view, k_mover_x, k_mover_y);
     const float digits = score.x + k_digits * score.across;
-    expect(near_to((right - digits) * px, k_margin[c][index], 1.0f), "the kills keep the native right margin", combo, frame,
-           index);
-    expect(score.x > view->left && digits + 2.0f * k_digit_width * score.across <= right, "two kill digits stay in the panel",
-           combo, frame, index);
+    expect(near_to((right - digits) * px * 1080.0f / frame->height, k_margin[c][index], 1.0f),
+           "the kills keep the native right margin", combo, frame, index);
+    expect(!wide || (score.x > view->left && digits + 2.0f * k_digit_width * score.across <= right),
+           "two kill digits stay in the panel", combo, frame, index);
     expect(near_to(score.across * px, score.scale * py, 0.01f), "the kills keep square pixels", combo, frame, index);
     expect(score.y >= view->top && score.y < view->top + view->height * 0.25f, "the kills stay at the top", combo, frame,
            index);
@@ -65,8 +75,8 @@ static void check_panel(size_t c, const SplitFrame *frame, int index, const HudC
             Hud_CentredSprite(view, 320.0f, 240.0f, 0.6f * sinf(angle), -0.6f * cosf(angle), 64.0f, 64.0f, 1.3f);
         const float width = 64.0f * icon.scaleX * view->square, height = 64.0f * icon.scaleY;
         expect(near_to(width * px / (height * py), 1.0f, 0.05f), "a wheel icon keeps its shape", combo, frame, index);
-        expect(icon.x >= view->left - 0.5f && icon.x + width <= right + 0.5f && icon.y >= view->top - 0.5f &&
-                   icon.y + height <= bottom + 0.5f,
+        expect(!wide || (icon.x >= view->left - 0.5f && icon.x + width <= right + 0.5f && icon.y >= view->top - 0.5f &&
+                         icon.y + height <= bottom + 0.5f),
                "a wheel icon stays in the panel", combo, frame, index);
         sumX += icon.x + width * 0.5f;
         sumY += icon.y + height * 0.5f;
@@ -78,35 +88,100 @@ static void check_panel(size_t c, const SplitFrame *frame, int index, const HudC
     /* The Frag Tag and flag icon of the lower right corner. */
     const HudSpritePlace corner = Hud_CornerSprite(view, -50.0f);
     expect(near_to(corner.scaleX, corner.scaleY, 0.0001f) &&
-               near_to((right - corner.x) * px, (bottom - corner.y) * py, 0.05f) && corner.x > view->left,
+               near_to((right - corner.x) * px, (bottom - corner.y) * py, 0.05f) && (!wide || corner.x > view->left),
            "the corner icon keeps its shape and its distance from both edges", combo, frame, index);
 
     /* The longest centred line. */
     const float limit = Hud_LineLimit(view->referenceWidth, view->width, view->square);
-    expect(limit > 0.0f && limit * view->square < view->width, "the longest line fits the panel", combo, frame, index);
+    expect(limit > 0.0f && (!wide || limit * view->square < view->width), "the longest line fits the panel", combo, frame,
+           index);
     if (combo->views == 1) {
         expect(near_to(limit, view->referenceWidth - 44.0f, 0.001f), "one view keeps the limit of the cartridge", combo, frame,
                index);
     }
 }
 
-int main(void) {
-    for (size_t g = 0; g < SPLIT_GRID_COUNT; ++g) {
-        for (size_t f = 0; f < SPLIT_FRAME_COUNT; ++f) {
-            const SplitGrid *grid = &split_grids[g];
-            const SplitFrame *frame = &split_frames[f];
-            const float px = frame->width / grid->width, py = frame->height / grid->height;
-            for (size_t c = 0; c < SPLIT_COMBO_COUNT; ++c) {
-                Com_ViewRect rects[SPLIT_COMBO_MAX_VIEWS];
-                Split_ComboRects(&split_combos[c], grid, rects);
-                for (int i = 0; i < split_combos[c].views; ++i) {
-                    const HudCounterView view = {rects[i].left, rects[i].top, rects[i].width, rects[i].height,
-                                                 grid->width,   grid->height, Hud_FitSquareWidth(px, py)};
-                    check_panel(c, frame, i, &view, px, py);
-                }
+/** Checks every panel of every combo on one frame and grid. */
+static void check_frame(const SplitGrid *grid, const SplitFrame *frame) {
+    const float px = frame->width / grid->width, py = frame->height / grid->height;
+    for (size_t c = 0; c < SPLIT_COMBO_COUNT; ++c) {
+        Com_ViewRect rects[SPLIT_COMBO_MAX_VIEWS];
+        Split_ComboRects(&split_combos[c], grid, rects);
+        for (int i = 0; i < split_combos[c].views; ++i) {
+            const HudCounterView view = {rects[i].left, rects[i].top, rects[i].width, rects[i].height,
+                                         grid->width,   grid->height, Hud_FitSquareWidth(px, py)};
+            check_panel(c, frame, i, &view, px, py);
+        }
+    }
+}
+
+/**
+ * The third of three views stands at the left, the centre or the right of the lower half of a reference viewport of any
+ * size, and a viewport tall enough to stack the views in one column has one place for it.
+ */
+static void check_placements(float width, float height) {
+    const SplitGrid grid = {width, height};
+    const bool stacked = height > width * 2.0f;
+    for (int placement = 0; placement < COM_SPLIT_PLACE_COUNT; ++placement) {
+        const SplitCombo combo = {"3P", 3, COM_SPLIT_LAYOUT_COLUMNS, placement};
+        Com_ViewRect rects[SPLIT_COMBO_MAX_VIEWS];
+        Split_ComboRects(&combo, &grid, rects);
+        const float slack = width * 1e-5f;
+        const float cell = stacked ? width : width * 0.5f;
+        const float left = stacked ? 0.0f : (float)placement * width * 0.25f;
+        Test_Check(near_to(rects[2].left, left, slack) && near_to(rects[2].width, cell, slack),
+                   "the third view stands where its placement says");
+        Test_Check(rects[2].top > rects[0].top && rects[2].left + rects[2].width <= width + slack,
+                   "the third view stays in the lower part of the viewport");
+    }
+}
+
+/** The panels of a combo are the same at every solve of one second of frames. */
+static void check_rate(int rate) {
+    for (size_t c = 0; c < SPLIT_COMBO_COUNT; ++c) {
+        Com_ViewRect first[SPLIT_COMBO_MAX_VIEWS], next[SPLIT_COMBO_MAX_VIEWS];
+        Split_ComboRects(&split_combos[c], &split_grids[0], first);
+        for (int frame = 1; frame < rate; ++frame) {
+            Split_ComboRects(&split_combos[c], &split_grids[0], next);
+            for (int i = 0; i < split_combos[c].views; ++i) {
+                Test_Check(next[i].left == first[i].left && next[i].top == first[i].top &&
+                               next[i].width == first[i].width && next[i].height == first[i].height,
+                           "a panel holds still from frame to frame");
             }
         }
     }
-    printf("split_hud: %d checks over 6 combos, 2 frames and 2 grids\n", s_checks);
+}
+
+/** A value that names no placement is refused and leaves no division behind. */
+static void check_refusals(void) {
+    Com_ViewportSpec spec = {.width = 480.0f, .height = 360.0f, .ideal_cell_aspect = 4.0f / 3.0f, .count = 3};
+    unsigned char cells[COM_VIEWPORT_MAX_CELLS];
+    Test_Check(Com_SplitApplyPlacement(-1, &spec, cells) == COM_SPLIT_ERR_LAYOUT &&
+                   Com_SplitApplyPlacement(COM_SPLIT_PLACE_COUNT, &spec, cells) == COM_SPLIT_ERR_LAYOUT &&
+                   Com_SplitApplyPlacement(COM_SPLIT_PLACE_RIGHT, NULL, cells) == COM_SPLIT_ERR_LAYOUT &&
+                   Com_SplitApplyPlacement(COM_SPLIT_PLACE_RIGHT, &spec, NULL) == COM_SPLIT_ERR_LAYOUT,
+               "a missing argument or an unknown placement is refused");
+    spec.count = 0;
+    Test_Check(Com_SplitApplyPlacement(COM_SPLIT_PLACE_RIGHT, &spec, cells) == COM_SPLIT_ERR_SURFACE,
+               "a division of no views is refused");
+}
+
+int main(void) {
+    for (size_t g = 0; g < SPLIT_GRID_COUNT; ++g) {
+        for (size_t f = 0; f < SPLIT_FRAME_COUNT; ++f) {
+            check_frame(&split_grids[g], &split_frames[f]);
+        }
+        for (size_t f = 0; f < sizeof split_dynamic_frames / sizeof *split_dynamic_frames; ++f) {
+            check_frame(&split_grids[g], &split_dynamic_frames[f]);
+        }
+    }
+    for (size_t f = 0; f < sizeof split_dynamic_frames / sizeof *split_dynamic_frames; ++f) {
+        check_placements(split_dynamic_frames[f].width, split_dynamic_frames[f].height);
+    }
+    for (size_t r = 0; r < sizeof split_rates / sizeof *split_rates; ++r) {
+        check_rate(split_rates[r]);
+    }
+    check_refusals();
+    (void)printf("split_hud: %d checks over %zu combos, 5 frames and 2 grids\n", s_checks, SPLIT_COMBO_COUNT);
     return 0;
 }

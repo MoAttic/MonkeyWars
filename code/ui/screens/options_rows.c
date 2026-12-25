@@ -18,7 +18,7 @@
 static const char *const k_onoff[] = {"OFF", "ON", nullptr};
 static const char *const k_blood[] = {"RED", "GREEN", "NONE", nullptr};
 static const char *const k_two_player[] = {"SIDE BY SIDE", "STACKED", nullptr};
-static const char *const k_three_player[] = {"QUARTERS", "THIRDS", nullptr};
+static const char *const k_three_player[] = {"LEFT", "CENTER", "RIGHT", nullptr};
 static const char *const k_window[] = {"WINDOWED", "BORDERLESS", "FULLSCREEN", nullptr};
 static const char *const k_aspect[] = {"AUTO", "4:3", "16:9", "16:10", "21:9", nullptr};
 static const char *const k_filter[] = {"N64 3-POINT", "SMOOTH (BILINEAR)", "SHARP (NEAREST)", nullptr};

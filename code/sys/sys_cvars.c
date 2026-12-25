@@ -113,7 +113,7 @@ static const SysCvarRow table[] = {
     TOGGLE("g_enableAllCheats", "0"),
     TOGGLE("g_enableAllUnlocks", "0"),
     RANGE("g_weaponModels", "0", 0, 2),
-    RANGE("g_threePlayerLayout", "0", 0, 1),
+    RANGE("g_threePlayerLayout", "0", 0, 2),
     CHOSEN("g_bloodColor", 2),
     RANGE("g_twoPlayerLayout", "0", 0, 1),
     TOGGLE(SYS_CVAR_EXPANSION_PAK, "1"),

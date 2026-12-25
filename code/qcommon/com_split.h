@@ -2,7 +2,7 @@
 /**
  * @file com_split.h
  * @brief The pure decisions of the split screen camera: which controller port a seat holds, the layout of two views,
- * the clamp of a view into the reference surface, the projection aspect, the routing of seats to surfaces and the
+ * the placement of a short last row, the clamp of a view into the reference surface, the projection aspect, the routing of seats to surfaces and the
  * listener of a seat. The camera calls these so that every decision has a unit test.
  */
 #ifndef COM_SPLIT_H
@@ -23,6 +23,14 @@ typedef enum {
 /** The values of the g_twoPlayerLayout cvar: side by side columns, or stacked rows. */
 typedef enum { COM_SPLIT_LAYOUT_COLUMNS = 0, COM_SPLIT_LAYOUT_ROWS = 1, COM_SPLIT_LAYOUT_COUNT } Com_SplitLayout;
 
+/** The values of the g_threePlayerLayout cvar: where the third view of three stands in the lower half. */
+typedef enum {
+    COM_SPLIT_PLACE_LEFT = 0,
+    COM_SPLIT_PLACE_CENTER,
+    COM_SPLIT_PLACE_RIGHT,
+    COM_SPLIT_PLACE_COUNT
+} Com_SplitPlacement;
+
 /** The surface a seat renders into: window 0 shares the reference surface, any other id is a surface of its own. */
 typedef struct {
     int window;
@@ -38,6 +46,17 @@ typedef struct {
  * @return COM_SPLIT_OK, or COM_SPLIT_ERR_LAYOUT for a missing division or a value that names no layout.
  */
 int Com_SplitApplyLayout(int layout, int views, Com_ViewportSpec *spec);
+
+/**
+ * Places the views of a short last row, such as the third of three views, at the left, the centre or the right of
+ * their row. A grid with no empty cell is the same for every placement.
+ * @param placement g_threePlayerLayout, a Com_SplitPlacement.
+ * @param spec The division, with its surface, count and two player layout already set.
+ * @param cells Storage the spec may point into, which must live as long as the spec is used.
+ * @return COM_SPLIT_OK, COM_SPLIT_ERR_LAYOUT for a missing argument or a value that names no placement, or
+ * COM_SPLIT_ERR_SURFACE when the division itself is refused.
+ */
+int Com_SplitApplyPlacement(int placement, Com_ViewportSpec *spec, unsigned char cells[COM_VIEWPORT_MAX_CELLS]);
 
 /**
  * Gives the controller port a seat holds. An owner whose own device is a port inside the seat range keeps it. An owner

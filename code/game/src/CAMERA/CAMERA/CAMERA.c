@@ -837,7 +837,7 @@ static CameraWeaponProjection weaponProjections[2][CAMERA_MAX_VIEWS];
 #define CAMERA_BASE_ASPECT (4.0f / 3.0f)
 
 /* The viewport division of the views that share the reference surface. Two views divide as the 2 PLAYER SCREEN option
- * says, any other count follows the surface shape, and the 3 PLAYER LAYOUT option centres a short last row. */
+ * says, any other count follows the surface shape. */
 static Com_ViewportSpec Camera_ViewSpec(int views) {
     Com_ViewportSpec spec = {0};
     spec.width = (float)g_hudReferenceViewportWidth;
@@ -848,7 +848,6 @@ static Com_ViewportSpec Camera_ViewSpec(int views) {
     if (Com_SplitApplyLayout(G_OptionInt("g_twoPlayerLayout"), views, &spec) != COM_SPLIT_OK) {
         G_Fatal("g_twoPlayerLayout holds %d, which names no two player layout", G_OptionInt("g_twoPlayerLayout"));
     }
-    spec.centre_last_row = views >= 2 && G_OptionInt("g_threePlayerLayout") != 0;
     spec.count = views;
     return spec;
 }
@@ -903,8 +902,8 @@ static float Camera_SeatAspect(const GameplayCamera *camera) {
 }
 
 /* Solves the rectangle of every active view through the seat and surface contract: one shared surface of the
- * reference size, one seat per view in list order. Without the centred option, views that leave a cell of the grid
- * empty keep the cell of their slot (slot 0 top left, 1 top right, 2 bottom left, 3 bottom right). */
+ * reference size, one seat per view in list order. A short last row, the third view of three, stands where the
+ * 3 PLAYER LAYOUT option places it. */
 static void Camera_SolveViewRects(struct ScreenMessageOwner *state) {
     const int views = (int)state->active.count;
     Com_SplitRoute route;
@@ -912,7 +911,6 @@ static void Camera_SolveViewRects(struct ScreenMessageOwner *state) {
     int shared = 0;
     Com_ViewportSpec spec;
     unsigned char cells[COM_VIEWPORT_MAX_CELLS];
-    Com_ViewportGrid grid;
     GameplayCamera *view = (GameplayCamera *)state->active.head;
     if (views < 1) {
         return;
@@ -926,22 +924,8 @@ static void Camera_SolveViewRects(struct ScreenMessageOwner *state) {
     }
     view = (GameplayCamera *)state->active.head;
     spec = Camera_ViewSpec(shared);
-    if (shared >= 2) {
-        Camera_PlanViews(shared, &grid);
-        if (grid.columns * grid.rows > shared && !spec.centre_last_row && g_gameSettings.counters.transitionActive == 0) {
-            int rank = 0;
-            for (int slot = 0; slot < COM_SEAT_MAX && rank < shared; slot++) {
-                if (g_gameSettings.playerSettings[slot].enabled == 1 && s_seatSurfaces[slot].window == 0) {
-                    cells[rank++] = (unsigned char)slot;
-                }
-            }
-            if (rank != shared) {
-                G_Fatal("%d views have %d enabled slots to anchor them", shared, rank);
-            }
-            spec.columns = grid.columns;
-            spec.cell_count = grid.columns * grid.rows;
-            spec.cells = cells;
-        }
+    if (shared >= 2 && Com_SplitApplyPlacement(G_OptionInt("g_threePlayerLayout"), &spec, cells) != COM_SPLIT_OK) {
+        G_Fatal("g_threePlayerLayout %d cannot place %d views", G_OptionInt("g_threePlayerLayout"), shared);
     }
     if (Com_SplitRouteViews(&route, spec, s_seatSurfaces, ports, views, (float)g_hudReferenceViewportWidth,
                             (float)g_hudReferenceViewportHeight, CAMERA_BASE_ASPECT) != COM_SPLIT_OK) {

@@ -13,6 +13,30 @@ int Com_SplitApplyLayout(int layout, int views, Com_ViewportSpec *spec) {
     return COM_SPLIT_OK;
 }
 
+int Com_SplitApplyPlacement(int placement, Com_ViewportSpec *spec, unsigned char cells[COM_VIEWPORT_MAX_CELLS]) {
+    Com_ViewportGrid grid;
+    if (spec == NULL || cells == NULL || placement < 0 || placement >= COM_SPLIT_PLACE_COUNT) {
+        return COM_SPLIT_ERR_LAYOUT;
+    }
+    if (Com_ViewportPlan(spec, &grid) != COM_VIEWPORT_OK) {
+        return COM_SPLIT_ERR_SURFACE;
+    }
+    spec->centre_last_row = placement == COM_SPLIT_PLACE_CENTER;
+    const int empty = grid.columns * grid.rows - spec->count;
+    if (placement != COM_SPLIT_PLACE_RIGHT || empty == 0) {
+        return COM_SPLIT_OK;
+    }
+    /* The views of the last row move right by the cells it leaves empty. */
+    const int last_row = (grid.rows - 1) * grid.columns;
+    for (int view = 0; view < spec->count; view++) {
+        cells[view] = (unsigned char)(view < last_row ? view : view + empty);
+    }
+    spec->columns = grid.columns;
+    spec->cell_count = grid.columns * grid.rows;
+    spec->cells = cells;
+    return COM_SPLIT_OK;
+}
+
 int Com_SplitPortOf(const int *devices, int count, int owner, int seats) {
     bool taken[COM_SEAT_MAX] = {false};
     if (devices == NULL || count < 1 || owner < 0 || owner >= count || seats < 1 || seats > COM_SEAT_MAX) {

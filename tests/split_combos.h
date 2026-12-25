@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The six ways a match splits the screen and the two frames each one is tested on. The rectangles come from the
+ * @module The seven ways a match splits the screen and the two frames each one is tested on, with the extreme frames and
+ * frame rates a layout test may add. The rectangles come from the
  * division the camera uses, com_split.c and com_viewport.c, with the insets the game ships, so a layout test reads the same
  * panels the game draws in.
  */
@@ -19,14 +20,18 @@ enum { SPLIT_COMBO_MAX_VIEWS = 4 };
 typedef struct SplitCombo {
     const char *name;
     int views;
-    int layout;   /* g_twoPlayerLayout */
-    bool centred; /* g_threePlayerLayout, the third view in the middle of the lower half */
+    int layout;    /* g_twoPlayerLayout */
+    int placement; /* g_threePlayerLayout, where the third view stands in the lower half */
 } SplitCombo;
 
 static const SplitCombo split_combos[] = {
-    {"1P", 1, COM_SPLIT_LAYOUT_COLUMNS, false},         {"2P side by side", 2, COM_SPLIT_LAYOUT_COLUMNS, false},
-    {"2P stacked", 2, COM_SPLIT_LAYOUT_ROWS, false},    {"3P centre", 3, COM_SPLIT_LAYOUT_COLUMNS, true},
-    {"3P classic", 3, COM_SPLIT_LAYOUT_COLUMNS, false}, {"4P quad", 4, COM_SPLIT_LAYOUT_COLUMNS, false},
+    {"1P", 1, COM_SPLIT_LAYOUT_COLUMNS, COM_SPLIT_PLACE_LEFT},
+    {"2P side by side", 2, COM_SPLIT_LAYOUT_COLUMNS, COM_SPLIT_PLACE_LEFT},
+    {"2P stacked", 2, COM_SPLIT_LAYOUT_ROWS, COM_SPLIT_PLACE_LEFT},
+    {"3P left", 3, COM_SPLIT_LAYOUT_COLUMNS, COM_SPLIT_PLACE_LEFT},
+    {"3P center", 3, COM_SPLIT_LAYOUT_COLUMNS, COM_SPLIT_PLACE_CENTER},
+    {"3P right", 3, COM_SPLIT_LAYOUT_COLUMNS, COM_SPLIT_PLACE_RIGHT},
+    {"4P quad", 4, COM_SPLIT_LAYOUT_COLUMNS, COM_SPLIT_PLACE_LEFT},
 };
 
 /** One frame in target pixels. */
@@ -36,6 +41,11 @@ typedef struct SplitFrame {
 } SplitFrame;
 
 static const SplitFrame split_frames[] = {{"16:9", 1920.0f, 1080.0f}, {"4:3", 1440.0f, 1080.0f}};
+
+/** Frames of extreme and uneven sizes, and the frame rates a layout must hold still at. */
+static const SplitFrame split_dynamic_frames[] = {
+    {"20000x10984", 20000.0f, 10984.0f}, {"1337x777", 1337.0f, 777.0f}, {"419x1999", 419.0f, 1999.0f}};
+static const int split_rates[] = {984, 37};
 
 /** One reference viewport: the match grid and the small one. */
 typedef struct SplitGrid {
@@ -59,9 +69,10 @@ static inline void Split_ComboRects(const SplitCombo *combo, const SplitGrid *gr
                              .height = grid->height,
                              .safe = {0.0f, 0.0f, 0.0f, 3.0f},
                              .ideal_cell_aspect = 4.0f / 3.0f,
-                             .centre_last_row = combo->centred,
                              .count = combo->views};
+    unsigned char cells[COM_VIEWPORT_MAX_CELLS];
     Test_Check(Com_SplitApplyLayout(combo->layout, combo->views, &spec) == COM_SPLIT_OK, "the combo names a layout");
+    Test_Check(Com_SplitApplyPlacement(combo->placement, &spec, cells) == COM_SPLIT_OK, "the combo names a placement");
     Test_Check(Com_ViewportDivide(&spec, out) == COM_VIEWPORT_OK, "the combo divides the screen");
 }
 

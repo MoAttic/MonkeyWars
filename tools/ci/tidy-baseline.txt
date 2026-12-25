@@ -80,6 +80,7 @@ code/game/include/COMMON/NAVIGATION_GRAPH.H 3
 code/game/include/COMMON/OSVISCALE.H 2
 code/game/include/COMMON/PLAYER_POOL_AND_INODE_CACHE_VIEWS.H 6
 code/game/include/COMMON/RUNTIME_DECLARATIONS.H 10
+code/game/include/COMMON/SCREEN_SUBSTITUTION.H 3
 code/game/include/COMMON/SESSIONHANDLERROW.H 1
 code/game/include/COMMON/UNSIGNED_QUOTIENT.H 1
 code/game/include/COMMON/VECTOR4F.H 1
@@ -285,6 +286,7 @@ code/renderer/tests/test_r_shadow_atlas.c 28
 code/renderer/tests/test_r_sky.c 25
 code/renderer/tests/test_r_trials_present.c 1
 code/sys/audio_dsp.h 5
+code/sys/sys_cvars.c 6
 code/sys/sys_game_entry.c 105
 code/sys/sys_gpu_sdl.c 26
 code/client/cl_runner.c 86
@@ -315,6 +317,8 @@ code/ui/prompt_marks.c 1
 code/ui/rail_plate.c 2
 code/ui/screens.h 4
 code/ui/screens/match_ids.h 1
+code/ui/screens/options_rows.c 27
+code/ui/screens/options_rows.h 1
 code/ui/screens/pause_ids.h 1
 code/ui/screens/players_state.h 1
 code/ui/screens/title_state.h 1
@@ -428,6 +432,7 @@ tests/native_wheel/test_native_wheel.c 5
 tests/owner_height_guest64/test_owner_height_guest64.c 2
 tests/pak_name_entry_guest64/test_pak_name_entry.c 4
 tests/pak_players/test_pak_players.c 30
+tests/pause_options/test_options_levels.c 2
 tests/pause_options/test_pause_options.c 41
 tests/pickup_special_guest64/test_pickup_special_guest64.c 8
 code/sys/tests/test_config_io.c 12

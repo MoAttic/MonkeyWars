@@ -43,7 +43,7 @@ split_1p_1cam demo 4 1 8 0 0
 split_2p_horizontal demo 2 2 8 1 0
 split_2p_vertical demo 2 2 8 0 0
 split_3p_centre demo 3 3 8 0 1
-split_3p_quarters demo 3 3 8 0 0
+split_3p_left demo 3 3 8 0 0
 split_4p_quad demo 4 4 8 0 0
 flyover_map27_hopeless flyover 27
 flyover_map00_proving_grounds flyover 0

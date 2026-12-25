@@ -182,6 +182,8 @@ typedef struct {
     bool paused;             /* the window is minimized or lost focus */
 } Sys_DisplayInfo;
 bool Sys_GetDisplayInfo(Sys_DisplayInfo *info);
+/* The paused field of Sys_DisplayInfo alone. It reads a flag and asks the system nothing, so a loop can read it each frame. */
+bool Sys_VideoPaused(void);
 /* The text of the last Sys video failure, which a caller shows when a call returns false. Empty when none failed since
  * the last read. Copied and cut to size, always terminated. */
 void Sys_GetLastError(char *buffer, size_t size);

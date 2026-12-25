@@ -1170,9 +1170,11 @@ bool Sys_GetDisplayInfo(Sys_DisplayInfo *info) {
     info->vrr_available = Sys_PresentModeSupported(SYS_PRESENT_IMMEDIATE) || Sys_PresentModeSupported(SYS_PRESENT_MAILBOX);
     info->fullscreen = (SDL_GetWindowFlags(sys_window) & SDL_WINDOW_FULLSCREEN) != 0;
     info->mode = Sys_WindowModeOf(info->fullscreen, info->fullscreen && SDL_GetWindowFullscreenMode(sys_window) != NULL);
-    info->paused = SDL_GetAtomicInt(&window_paused) != 0;
+    info->paused = Sys_VideoPaused();
     return true;
 }
+
+bool Sys_VideoPaused(void) { return !sys_headless && sys_window && SDL_GetAtomicInt(&window_paused) != 0; }
 
 bool Sys_SetMonitor(uint32_t monitor) {
     if (sys_headless || !sys_window)

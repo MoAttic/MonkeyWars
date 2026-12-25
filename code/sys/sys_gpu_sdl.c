@@ -107,6 +107,10 @@ static bool claimed;
 /* The SDL_GPU driver the next open asks for, empty for the first one SDL finds. */
 static char selected_driver[16];
 static Sys_PresentMode applied_mode = SYS_PRESENT_VSYNC;
+/* The present modes the claimed window can show on the display it was on when they were read. */
+static bool present_modes[SYS_PRESENT_IMMEDIATE + 1];
+static bool present_modes_read;
+static SDL_DisplayID present_modes_display;
 /* The frames in flight of an offscreen target, which has no swapchain to pace the loop (sys_frame_ring.h). */
 static SysFrameRing offscreen_ring;
 static bool has_stats;
@@ -1792,7 +1796,8 @@ static SDL_GPUPresentMode gpu_present_mode(Sys_PresentMode mode) {
 
 /**
  * Says whether the window can present with the mode. Only a window the device presents to has a mode to choose: an
- * offscreen target has no swapchain.
+ * offscreen target has no swapchain. SDL asks the driver for the whole surface again at each question, which on Wayland
+ * waits for the compositor several times, so the answers are read once and again only when the window changes display.
  *
  * @param mode The mode.
  * @return True when supported.
@@ -1800,7 +1805,14 @@ static SDL_GPUPresentMode gpu_present_mode(Sys_PresentMode mode) {
 static bool gpu_present_supported(Sys_PresentMode mode) {
     if (mode > SYS_PRESENT_IMMEDIATE || !device || !claimed || !window)
         return false;
-    return SDL_WindowSupportsGPUPresentMode(device, window, gpu_present_mode(mode));
+    const SDL_DisplayID display = SDL_GetDisplayForWindow(window);
+    if (!present_modes_read || display != present_modes_display) {
+        for (Sys_PresentMode each = SYS_PRESENT_VSYNC; each <= SYS_PRESENT_IMMEDIATE; ++each)
+            present_modes[each] = SDL_WindowSupportsGPUPresentMode(device, window, gpu_present_mode(each));
+        present_modes_display = display;
+        present_modes_read = true;
+    }
+    return present_modes[mode];
 }
 
 /**
@@ -2126,6 +2138,7 @@ static void gpu_close(void) {
     target_width = target_height = 0;
     target_msaa = 1;
     claimed = false;
+    present_modes_read = false;
     applied_mode = SYS_PRESENT_VSYNC;
     has_stats = false;
     last_stats = (R_RenderStats){0};

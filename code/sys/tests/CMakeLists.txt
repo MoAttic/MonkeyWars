@@ -90,7 +90,7 @@ foreach(module commands file frame_pace options prepack world_seal)
 endforeach()
 # The frame loop runs over a faked clock and engine.
 foreach(symbol Sys_Nanoseconds Sys_SleepUntil Sys_Init Sys_Shutdown Sys_GetDisplayInfo Sys_GetTopology Sys_PollInput
-        Sys_WakeRequested Sys_CrashSetActivity Sys_CrashSetGraphics Sys_CrashFrame SysLive_ReadDisplay
+        Sys_VideoPaused Sys_WakeRequested Sys_CrashSetActivity Sys_CrashSetGraphics Sys_CrashFrame SysLive_ReadDisplay
         SysLive_ReadPresentation Sys_CvarInt motech_engine_cvars motech_engine_fixed_dt motech_engine_alpha
         motech_engine_pump_input motech_engine_frame motech_engine_advance)
     target_link_options(sys_test_frame_pace PRIVATE "LINKER:--wrap=${symbol}")

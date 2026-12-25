@@ -22,6 +22,8 @@ static unsigned frames;
 static unsigned cap;
 static double step_seconds;
 static uint64_t late_ns;
+static unsigned display_queries;
+static unsigned paused_polls;
 
 /* Defines fake_<symbol> under the name the linker gives the wrapped symbol, so no C identifier here is reserved. */
 #define FAKE(type, symbol, ...)                                  \
@@ -44,7 +46,11 @@ FAKE(void, Sys_Shutdown, void) {
 }
 FAKE(bool, Sys_GetDisplayInfo, Sys_DisplayInfo *info) {
     (void)info;
+    ++display_queries;
     return false;
+}
+FAKE(bool, Sys_VideoPaused, void) {
+    return paused_polls != 0 && paused_polls-- != 0;
 }
 FAKE(bool, Sys_GetTopology, Sys_MonitorInfo *monitors, size_t capacity, size_t *count, char *renderer,
      size_t renderer_size, char *adapter, size_t adapter_size) {
@@ -133,7 +139,9 @@ static void run_at(unsigned hz, bool lockstep) {
     Sys_FrameHooksSet(lockstep ? &(SysFrameHooks){.lockstep = lockstep_on} : nullptr);
     Test_Check(Sys_FrameOpen(engine, true) == MOTECH_OK, "the loop opens");
     const uint64_t start = now_ns;
+    display_queries = 0;
     Test_Check(Sys_FrameRun(engine) == MOTECH_OK, "the loop ends on the quit");
+    Test_Check(display_queries == 0, "no frame asks the display anything, since the question can wait for the compositor");
     Test_Check(frames == FRAMES && slot_count == FRAMES, "one slot a picture");
     Test_Check(slots[0] == start + period, "the first slot is one period out");
     for (size_t i = 1; i < slot_count; ++i) {
@@ -159,7 +167,28 @@ static void sleep_slices(unsigned hz) {
     Test_Check(Sys_SleepSlice(deadline + 1u, deadline) == 0u, "a deadline behind takes no slice");
 }
 
+/* A paused window draws nothing and polls slowly. The loop draws again when the pause ends. */
+static void run_paused(void) {
+    enum { POLLS = 5 };
+    MoTechEngine *engine = (MoTechEngine *)&now_ns; /* only handed to the fakes */
+    now_ns = UINT64_C(5000000000);
+    slot_count = 0;
+    frames = 0;
+    late_ns = 0;
+    cap = 984;
+    step_seconds = 1.0 / 60.0;
+    Sys_FrameHooksSet(nullptr);
+    Test_Check(Sys_FrameOpen(engine, true) == MOTECH_OK, "the loop opens");
+    paused_polls = POLLS;
+    Test_Check(Sys_FrameRun(engine) == MOTECH_OK, "the loop ends on the quit");
+    Test_Check(paused_polls == 0 && frames == FRAMES, "every picture is drawn after the pause");
+    for (size_t i = 1; i < POLLS; ++i)
+        Test_Check(slots[i] - slots[i - 1] == UINT64_C(50000000), "a paused loop polls every 50 ms");
+    Sys_FrameClose();
+}
+
 int main(void) {
+    run_paused();
     static const unsigned rates[] = {60, 144, 240, 500, 1000, 2000};
     for (size_t i = 0; i < sizeof rates / sizeof *rates; ++i) {
         run_at(rates[i], false);

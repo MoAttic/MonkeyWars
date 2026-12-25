@@ -14,6 +14,8 @@ constexpr uint32_t MIN_RATE = 8000;
 constexpr uint32_t MAX_RATE = 192000;
 constexpr uint64_t MAX_FRAMES = 1ull << 30u;
 constexpr uint64_t MAX_STEP = 1ull << 48u; /* 65536 source frames an output frame, far past any audible pitch */
+/* a lower pitch plays at this one, eight octaves down: a step that rounds to 0 never ends a one shot and keeps its slot */
+constexpr double MIN_PITCH = 1.0 / 256.0;
 constexpr size_t CHUNK_FRAMES = 128;
 constexpr uint32_t GAIN_RAMP_FRAMES = 64;  /* a gain or pan change glides this long, so a moving sound never clicks */
 constexpr uint32_t RELEASE_PER_SECOND = 200; /* a released voice falls to silence in 1/200 second */
@@ -463,7 +465,7 @@ int S_MixerSetPan(S_Mixer *mixer, int voice, float pan)
  *
  * @param mixer The mixer.
  * @param voice The voice id.
- * @param pitch The playback rate multiplier, above 0.
+ * @param pitch The playback rate multiplier, above 0. A pitch under MIN_PITCH plays at MIN_PITCH.
  * @return MOTECH_OK or a negative MoTechStatus.
  */
 int S_MixerSetPitch(S_Mixer *mixer, int voice, float pitch)
@@ -705,7 +707,8 @@ static void apply(S_Mixer *m, const S_Command *command)
         memcpy(&set, command->payload, sizeof set);
         if (m->voices[set.slot].id == set.id) {
             /* held before the conversion: a product past the range of the step has no defined value */
-            const double step = (double)m->voices[set.slot].base_step * (double)set.value;
+            const double pitch = (double)set.value > MIN_PITCH ? (double)set.value : MIN_PITCH;
+            const double step = (double)m->voices[set.slot].base_step * pitch;
             m->voices[set.slot].step = step < (double)MAX_STEP ? (uint64_t)step : MAX_STEP;
         }
         break;

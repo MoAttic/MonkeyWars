@@ -3,6 +3,7 @@
 #define PORT_MOUSE_LOOK_H
 
 #include "COMMON/PAKQUEUESTATE.H"
+#include "COMMON/RUNTIME_GLOBALS.H"
 
 static inline int Port_LocalControllerPort(const struct ControllerProfile *controller)
 {

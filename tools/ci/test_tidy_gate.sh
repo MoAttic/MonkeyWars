@@ -69,6 +69,19 @@ run "$base" 2 || die "clean units failed"
 sort "$FAKE_LOG" > "$tmp/ran"
 printf 'code/a/user.c\ntests/b/b.c\n' | cmp -s - "$tmp/ran" || { cat "$tmp/ran"; die "wrong incremental selection"; }
 
+# 2b. Several changed headers select each of their units once, by the whole file name and also behind a folder.
+printf '#define C 1\n' > "$repo/code/a/c.h"
+printf '#include "a/c.h"\n#include "a.h"\n' > "$repo/code/a/a.c"
+printf '#include "xa.h"\n#include "a_h"\n' > "$repo/tests/b/b.c"
+git -C "$repo" add -A
+git -C "$repo" commit -q -m headers
+headers=$(git -C "$repo" rev-parse HEAD)
+printf '#define A 3\n' > "$repo/code/a/a.h"
+printf '#define C 2\n' > "$repo/code/a/c.h"
+run "$headers" 2 || die "clean header units failed"
+sort "$FAKE_LOG" > "$tmp/ran"
+printf 'code/a/a.c\ncode/a/user.c\n' | cmp -s - "$tmp/ran" || { cat "$tmp/ran"; die "wrong header selection"; }
+
 # 3. A finding in a unit with no baseline line fails and is printed.
 printf 'tests/b/b.c 1\n' > "$FAKE_FINDINGS"
 if run "$base" 2; then die "a new finding passed"; fi

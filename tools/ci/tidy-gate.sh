@@ -33,17 +33,16 @@ if [ "$base" = FULL ] || [ -n "$(git diff --name-only --no-renames "$base" -- .c
     cp -- "$work/all" "$work/units"
 else
     git diff --name-only --no-renames --diff-filter=d "$base" -- code tests > "$work/changed"
-    while IFS= read -r path; do
-        case $path in
-            *.c) printf '%s\n' "$path" ;;
-            *.h) name=${path##*/}
-                 while IFS= read -r unit; do
-                     if grep -Eq "^[[:space:]]*#[[:space:]]*include[[:space:]]+[\"<]([^\">]*/)?$name[\">]" "$unit" 2> /dev/null; then
-                         printf '%s\n' "$unit"
-                     fi
-                 done < "$work/all" ;;
-        esac
-    done < "$work/changed" | LC_ALL=C sort -u | LC_ALL=C comm -12 - "$work/all" > "$work/units"
+    # The changed headers as one pattern, so every unit is read once however many headers changed.
+    names=$(sed -n 's|.*/||; /\.h$/ { s/\./\\./g; p; }' "$work/changed" | LC_ALL=C sort -u | paste -sd'|' -)
+    {
+        grep '\.c$' "$work/changed" || true
+        if [ -n "$names" ]; then
+            # grep -s passes over a unit of the database that is gone from the tree, and no match is no error.
+            tr '\n' '\0' < "$work/all" | xargs -0 -r grep -lsE -e \
+                "^[[:space:]]*#[[:space:]]*include[[:space:]]+[\"<]([^\">]*/)?($names)[\">]" -- || true
+        fi
+    } | LC_ALL=C sort -u | LC_ALL=C comm -12 - "$work/all" > "$work/units"
 fi
 
 count=$(wc -l < "$work/units" | tr -d ' ')

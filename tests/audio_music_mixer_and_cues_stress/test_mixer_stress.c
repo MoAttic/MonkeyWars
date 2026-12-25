@@ -8,6 +8,7 @@
 #include <math.h>
 #include <string.h>
 
+#include "audio/tests/test_mixer.h"
 #include "audio/s_mixer.h"
 #include "audio/s_reverb.h"
 #include "audio/s_thread.h"
@@ -56,7 +57,7 @@ static int peak(S_Mixer *m, size_t frames) {
  * @return The mixer, never null.
  */
 static S_Mixer *make(void) {
-    S_Mixer *m = S_MixerCreate(RATE, &full, &full);
+    S_Mixer *m = test_mixer(RATE, &full, &full);
     if (!m)
         abort();
     return m;
@@ -69,10 +70,10 @@ static void check_null_and_ids(void) {
     const MoTechPcm pcm = {tone, 64, 1, RATE};
     const MoTechPlayDesc desc = {&pcm, MOTECH_AUDIO_SFX, 1.0f, 0.0f, true};
     int16_t out[4];
-    CHECK(S_MixerCreate(RATE, nullptr, &full) == nullptr);
-    CHECK(S_MixerCreate(RATE, &full, nullptr) == nullptr);
-    CHECK(S_MixerCreate(1, &full, &full) == nullptr);
-    CHECK(S_MixerCreate(UINT32_MAX, &full, &full) == nullptr);
+    CHECK(test_mixer(RATE, nullptr, &full) == nullptr);
+    CHECK(test_mixer(RATE, &full, nullptr) == nullptr);
+    CHECK(test_mixer(1, &full, &full) == nullptr);
+    CHECK(test_mixer(UINT32_MAX, &full, &full) == nullptr);
     S_MixerDestroy(nullptr);
     CHECK(S_MixerPlay(nullptr, &desc) == MOTECH_ERR_INVALID);
     CHECK(S_MixerPlayLoop(nullptr, &desc, 0, 64) == MOTECH_ERR_INVALID);
@@ -203,7 +204,7 @@ static void check_hostile_volume(void) {
         for (uint32_t audio_class = MOTECH_AUDIO_SFX; audio_class <= MOTECH_AUDIO_MUSIC;
              audio_class++) {
             const MoTechPlayDesc desc = {&pcm, audio_class, 1.0f, 0.0f, true};
-            S_Mixer *m = S_MixerCreate(RATE, &volume, &volume);
+            S_Mixer *m = test_mixer(RATE, &volume, &volume);
             CHECK(m != nullptr && S_MixerPlay(m, &desc) > 0);
             const int top = peak(m, 128);
             CHECK(top <= 8000);

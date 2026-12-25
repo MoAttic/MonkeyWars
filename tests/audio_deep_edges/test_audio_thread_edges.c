@@ -143,9 +143,9 @@ static void closed_plugin(void)
 {
     for (int i = 0; i < 3; i++)
         S_Close();
-    CHECK(S_PlayFile("audio/a.wav", 1.0f, 0.0f, false) == MOTECH_ERR_CONTRACT);
-    CHECK(S_PlayFile(nullptr, NAN, NAN, true) == MOTECH_ERR_CONTRACT);
-    CHECK(S_PlayFileLoop(nullptr, 1.0f, 0.0f, UINT32_MAX, 0) == MOTECH_ERR_CONTRACT);
+    CHECK(S_PlayFile("audio/a.wav", MOTECH_AUDIO_SFX, 1.0f, 0.0f, false) == MOTECH_ERR_CONTRACT);
+    CHECK(S_PlayFile(nullptr, MOTECH_AUDIO_SFX, NAN, NAN, true) == MOTECH_ERR_CONTRACT);
+    CHECK(S_PlayFileLoop(nullptr, MOTECH_AUDIO_SFX, 1.0f, 0.0f, UINT32_MAX, 0) == MOTECH_ERR_CONTRACT);
     CHECK(S_VoiceStop(0) == MOTECH_ERR_CONTRACT);
     CHECK(S_VoiceGain(-1, INFINITY) == MOTECH_ERR_CONTRACT);
     CHECK(S_VoicePan(1, NAN) == MOTECH_ERR_CONTRACT);
@@ -154,11 +154,8 @@ static void closed_plugin(void)
     CHECK(S_MusicPlay(nullptr, 1.0f, true, UINT32_MAX) == MOTECH_ERR_CONTRACT);
     CHECK(S_MusicStop() == MOTECH_ERR_CONTRACT && S_MusicStop() == MOTECH_ERR_CONTRACT);
     CHECK(S_CacheFlush() == MOTECH_ERR_CONTRACT);
-    S_OutSdlConfig config;
-    CHECK(!S_OutputGet(&config));
-    char error[64] = "";
-    CHECK(S_OutputReconfigure(nullptr, error, sizeof error) == MOTECH_ERR_CONTRACT && error[0]);
-    CHECK(S_OutputReconfigure(nullptr, nullptr, 0) == MOTECH_ERR_CONTRACT);
+    CHECK(!S_Options());
+    CHECK(S_OptionsOpen(nullptr, true, nullptr, nullptr) == MOTECH_ERR_CONTRACT);
 
     const MoTechPluginInfo info = S_Plugin();
     CHECK(info.kind == MOTECH_PLUGIN_AUDIO && info.api == S_AudioApi() && info.api_size == sizeof(MoTechAudioApi));
@@ -339,21 +336,21 @@ static void hostile_hosts(void)
 static void hostile_arguments(void)
 {
     CHECK(S_Open(&good_host) == MOTECH_ERR_EXISTS);
-    CHECK(S_PlayFile(nullptr, 1.0f, 0.0f, false) == MOTECH_ERR_INVALID);
-    CHECK(S_PlayFile("", 1.0f, 0.0f, false) == MOTECH_ERR_INVALID);
-    CHECK(S_PlayFile("audio/missing.wav", 1.0f, 0.0f, false) == MOTECH_ERR_NOT_FOUND);
-    CHECK(S_PlayFile("audio/bad.wav", 1.0f, 0.0f, false) < 0);
+    CHECK(S_PlayFile(nullptr, MOTECH_AUDIO_SFX, 1.0f, 0.0f, false) == MOTECH_ERR_INVALID);
+    CHECK(S_PlayFile("", MOTECH_AUDIO_SFX, 1.0f, 0.0f, false) == MOTECH_ERR_INVALID);
+    CHECK(S_PlayFile("audio/missing.wav", MOTECH_AUDIO_SFX, 1.0f, 0.0f, false) == MOTECH_ERR_NOT_FOUND);
+    CHECK(S_PlayFile("audio/bad.wav", MOTECH_AUDIO_SFX, 1.0f, 0.0f, false) < 0);
     char path[200];
     memset(path, 'a', sizeof path - 1);
     path[sizeof path - 1] = '\0';
-    CHECK(S_PlayFile(path, 1.0f, 0.0f, false) == MOTECH_ERR_INVALID);
-    CHECK(S_PlayFile("audio/n", NAN, 0.0f, false) == MOTECH_ERR_INVALID);
-    CHECK(S_PlayFile("audio/n", 1.0f, INFINITY, false) == MOTECH_ERR_INVALID);
-    CHECK(S_PlayFileLoop("audio/n", 1.0f, 0.0f, 4, 4) == MOTECH_ERR_INVALID);
-    CHECK(S_PlayFileLoop("audio/n", 1.0f, 0.0f, 0, 9) == MOTECH_ERR_INVALID);
-    CHECK(S_PlayFileLoop("", 1.0f, 0.0f, 0, 1) == MOTECH_ERR_INVALID);
+    CHECK(S_PlayFile(path, MOTECH_AUDIO_SFX, 1.0f, 0.0f, false) == MOTECH_ERR_INVALID);
+    CHECK(S_PlayFile("audio/n", MOTECH_AUDIO_SFX, NAN, 0.0f, false) == MOTECH_ERR_INVALID);
+    CHECK(S_PlayFile("audio/n", MOTECH_AUDIO_SFX, 1.0f, INFINITY, false) == MOTECH_ERR_INVALID);
+    CHECK(S_PlayFileLoop("audio/n", MOTECH_AUDIO_SFX, 1.0f, 0.0f, 4, 4) == MOTECH_ERR_INVALID);
+    CHECK(S_PlayFileLoop("audio/n", MOTECH_AUDIO_SFX, 1.0f, 0.0f, 0, 9) == MOTECH_ERR_INVALID);
+    CHECK(S_PlayFileLoop("", MOTECH_AUDIO_SFX, 1.0f, 0.0f, 0, 1) == MOTECH_ERR_INVALID);
 
-    const int voice = S_PlayFileLoop("audio/n", FLT_MAX, -FLT_MAX, 0, 8);
+    const int voice = S_PlayFileLoop("audio/n", MOTECH_AUDIO_SFX, FLT_MAX, -FLT_MAX, 0, 8);
     CHECK(voice > 0 && S_VoiceActive(voice));
     CHECK(S_VoiceGain(voice, NAN) == MOTECH_ERR_INVALID);
     CHECK(S_VoicePan(voice, -INFINITY) == MOTECH_ERR_INVALID);
@@ -381,18 +378,9 @@ static void hostile_arguments(void)
         CHECK(S_MusicStop() == MOTECH_OK);
     }
 
-    S_OutSdlConfig now;
-    CHECK(S_OutputGet(&now) && strcmp(now.device, "auto") == 0);
-    char error[320] = "";
-    CHECK(S_OutputReconfigure(&now, error, sizeof error) == MOTECH_OK);
-    CHECK(S_OutputReconfigure(nullptr, error, sizeof error) == MOTECH_ERR_INVALID && error[0]);
-    S_OutSdlConfig bad = {.device = nullptr, .channels = 0, .spatial = S_OUT_SPATIAL_OFF};
-    CHECK(S_OutputReconfigure(&bad, error, sizeof error) == MOTECH_ERR_INVALID);
-    bad.device = path;
-    CHECK(S_OutputReconfigure(&bad, error, sizeof error) == MOTECH_ERR_INVALID);
-    bad.device = "No Such Device";
-    CHECK(S_OutputReconfigure(&bad, error, sizeof error) == MOTECH_ERR_IO && error[0]);
-    CHECK(S_OutputGet(&now) && strcmp(now.device, "auto") == 0 && now.channels == 0);
+    CHECK(!S_Options());
+    CHECK(S_OptionsOpen(nullptr, true, nullptr, nullptr) == MOTECH_ERR_INVALID);
+    CHECK(!S_Options());
 }
 
 /**
@@ -400,16 +388,16 @@ static void hostile_arguments(void)
  */
 static void cache_limits(void)
 {
-    CHECK(S_PlayFileLoop("audio/n-held", 0.5f, 0.0f, 0, 8) > 0);
+    CHECK(S_PlayFileLoop("audio/n-held", MOTECH_AUDIO_SFX, 0.5f, 0.0f, 0, 8) > 0);
     char path[32];
     for (int i = 1; i < 256; i++) {
         (void)snprintf(path, sizeof path, "audio/n%d", i);
-        const int rc = S_PlayFile(path, 0.0f, 0.0f, false);
+        const int rc = S_PlayFile(path, MOTECH_AUDIO_SFX, 0.0f, 0.0f, false);
         CHECK(rc > 0 || rc == MOTECH_ERR_FULL);
     }
-    CHECK(S_PlayFile("audio/n-over", 0.0f, 0.0f, false) == MOTECH_ERR_FULL);
+    CHECK(S_PlayFile("audio/n-over", MOTECH_AUDIO_SFX, 0.0f, 0.0f, false) == MOTECH_ERR_FULL);
     CHECK(S_CacheFlush() == MOTECH_OK);
-    const int after = S_PlayFile("audio/n-over", 0.0f, 0.0f, false);
+    const int after = S_PlayFile("audio/n-over", MOTECH_AUDIO_SFX, 0.0f, 0.0f, false);
     CHECK(after > 0 || after == MOTECH_ERR_FULL);
     CHECK(S_CacheFlush() == MOTECH_ERR_FULL);
 }

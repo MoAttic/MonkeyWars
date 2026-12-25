@@ -59,7 +59,7 @@ static void fill(size_t count) {
         char path[32];
         numbered(path, sizeof path, i);
         edge_put_wav(path, 4, 1);
-        CHECK(S_PlayFile(path, 1.0f, 0.0f, false) > 0);
+        CHECK(S_PlayFile(path, MOTECH_AUDIO_SFX, 1.0f, 0.0f, false) > 0);
         mix(16);
     }
 }
@@ -68,31 +68,31 @@ static void check_hits_and_refusals(void) {
     open_plugin();
     CHECK(S_CacheFlush() == MOTECH_OK); /* an empty cache */
     size_t reads = edge.reads;
-    CHECK(S_PlayFile("audio/a.wav", 1.0f, 0.0f, true) > 0 && edge.reads == reads + 1);
-    CHECK(S_PlayFile("audio/a.wav", 1.0f, 0.0f, true) > 0 && edge.reads == reads + 1);
-    CHECK(S_PlayFileLoop("audio/a.wav", 1.0f, 0.0f, 0, 100) > 0 && edge.reads == reads + 1);
+    CHECK(S_PlayFile("audio/a.wav", MOTECH_AUDIO_SFX, 1.0f, 0.0f, true) > 0 && edge.reads == reads + 1);
+    CHECK(S_PlayFile("audio/a.wav", MOTECH_AUDIO_SFX, 1.0f, 0.0f, true) > 0 && edge.reads == reads + 1);
+    CHECK(S_PlayFileLoop("audio/a.wav", MOTECH_AUDIO_SFX, 1.0f, 0.0f, 0, 100) > 0 && edge.reads == reads + 1);
 
     /* a refused asset is not cached: every try reads again */
     static const char *const bad = "audio/bad.wav";
     edge_put(bad, "RIFF\4\0\0\0JUNK", 12);
     for (int i = 0; i < 2; i++) {
         reads = edge.reads;
-        CHECK(S_PlayFile(bad, 1.0f, 0.0f, false) == MOTECH_ERR_FORMAT && edge.reads == reads + 1);
-        CHECK(S_PlayFile("audio/none.wav", 1.0f, 0.0f, false) == MOTECH_ERR_NOT_FOUND &&
+        CHECK(S_PlayFile(bad, MOTECH_AUDIO_SFX, 1.0f, 0.0f, false) == MOTECH_ERR_FORMAT && edge.reads == reads + 1);
+        CHECK(S_PlayFile("audio/none.wav", MOTECH_AUDIO_SFX, 1.0f, 0.0f, false) == MOTECH_ERR_NOT_FOUND &&
               edge.reads == reads + 2);
     }
     edge_put(bad, "", 0);
-    CHECK(S_PlayFile(bad, 1.0f, 0.0f, false) == MOTECH_ERR_FORMAT);
+    CHECK(S_PlayFile(bad, MOTECH_AUDIO_SFX, 1.0f, 0.0f, false) == MOTECH_ERR_FORMAT);
     edge_put_wav(bad, 0, 0);
-    CHECK(S_PlayFile(bad, 1.0f, 0.0f, false) == MOTECH_ERR_FORMAT);
+    CHECK(S_PlayFile(bad, MOTECH_AUDIO_SFX, 1.0f, 0.0f, false) == MOTECH_ERR_FORMAT);
     edge_put_wav(bad, 8, 5); /* the file is mended and now loads */
-    CHECK(S_PlayFile(bad, 1.0f, 0.0f, false) > 0);
+    CHECK(S_PlayFile(bad, MOTECH_AUDIO_SFX, 1.0f, 0.0f, false) > 0);
 
     edge_put_wav("audio/nomem.wav", 8, 5);
     calloc_countdown = 1; /* the cache entry */
-    CHECK(S_PlayFile("audio/nomem.wav", 1.0f, 0.0f, false) == MOTECH_ERR_NOMEM);
+    CHECK(S_PlayFile("audio/nomem.wav", MOTECH_AUDIO_SFX, 1.0f, 0.0f, false) == MOTECH_ERR_NOMEM);
     CHECK(calloc_countdown == 0 && edge.outstanding == 0);
-    CHECK(S_PlayFile("audio/nomem.wav", 1.0f, 0.0f, false) > 0);
+    CHECK(S_PlayFile("audio/nomem.wav", MOTECH_AUDIO_SFX, 1.0f, 0.0f, false) > 0);
 
     /* 127 bytes is the longest cached path */
     char path[140];
@@ -100,10 +100,10 @@ static void check_hits_and_refusals(void) {
     path[128] = '\0';
     edge_put_wav(path, 8, 5);
     reads = edge.reads;
-    CHECK(S_PlayFile(path, 1.0f, 0.0f, false) == MOTECH_ERR_INVALID && edge.reads == reads);
+    CHECK(S_PlayFile(path, MOTECH_AUDIO_SFX, 1.0f, 0.0f, false) == MOTECH_ERR_INVALID && edge.reads == reads);
     path[127] = '\0';
     edge_put_wav(path, 8, 5);
-    CHECK(S_PlayFile(path, 1.0f, 0.0f, false) > 0 && edge.reads == reads + 1);
+    CHECK(S_PlayFile(path, MOTECH_AUDIO_SFX, 1.0f, 0.0f, false) > 0 && edge.reads == reads + 1);
     close_plugin();
 }
 
@@ -111,17 +111,17 @@ static void check_full_cache(void) {
     open_plugin();
     fill(CACHE_SLOTS);
     size_t reads = edge.reads;
-    CHECK(S_PlayFile("audio/a.wav", 1.0f, 0.0f, false) == MOTECH_ERR_FULL && edge.reads == reads);
-    CHECK(S_PlayFile("audio/n0.wav", 1.0f, 0.0f, true) > 0 &&
+    CHECK(S_PlayFile("audio/a.wav", MOTECH_AUDIO_SFX, 1.0f, 0.0f, false) == MOTECH_ERR_FULL && edge.reads == reads);
+    CHECK(S_PlayFile("audio/n0.wav", MOTECH_AUDIO_SFX, 1.0f, 0.0f, true) > 0 &&
           edge.reads == reads); /* a hit still plays */
     CHECK(S_CacheFlush() == MOTECH_OK);
-    CHECK(S_PlayFile("audio/a.wav", 1.0f, 0.0f, true) > 0 && edge.reads == reads + 1);
+    CHECK(S_PlayFile("audio/a.wav", MOTECH_AUDIO_SFX, 1.0f, 0.0f, true) > 0 && edge.reads == reads + 1);
     close_plugin();
 }
 
 static void check_flush_while_playing(void) {
     open_plugin();
-    const int loop = S_PlayFile("audio/a.wav", 1.0f, 0.0f, true);
+    const int loop = S_PlayFile("audio/a.wav", MOTECH_AUDIO_SFX, 1.0f, 0.0f, true);
     CHECK(loop > 0);
     CHECK(S_CacheFlush() ==
           MOTECH_OK); /* before the first mix: the play command still borrows the sound */
@@ -133,7 +133,7 @@ static void check_flush_while_playing(void) {
     size_t reads = edge.reads;
     mix(64);
     CHECK(block[126] == 1000 && edge.reads == reads);
-    const int fresh = S_PlayFile("audio/a.wav", 1.0f, 0.0f, true);
+    const int fresh = S_PlayFile("audio/a.wav", MOTECH_AUDIO_SFX, 1.0f, 0.0f, true);
     CHECK(fresh > 0 && edge.reads == reads + 1);
     mix(64);
     CHECK(block[126] == 4000);
@@ -153,15 +153,15 @@ static void check_flush_while_playing(void) {
 
 static void check_full_retired_list(void) {
     open_plugin();
-    const int loop = S_PlayFile("audio/a.wav", 1.0f, 0.0f, true);
+    const int loop = S_PlayFile("audio/a.wav", MOTECH_AUDIO_SFX, 1.0f, 0.0f, true);
     CHECK(loop > 0);
     mix(16);
     fill(CACHE_SLOTS - 1);
     CHECK(S_CacheFlush() == MOTECH_OK); /* all 256 retired under the loop */
-    CHECK(S_PlayFile("audio/a.wav", 1.0f, 0.0f, true) > 0);
+    CHECK(S_PlayFile("audio/a.wav", MOTECH_AUDIO_SFX, 1.0f, 0.0f, true) > 0);
     const size_t reads = edge.reads;
     CHECK(S_CacheFlush() == MOTECH_ERR_FULL);
-    CHECK(S_PlayFile("audio/a.wav", 1.0f, 0.0f, true) > 0 &&
+    CHECK(S_PlayFile("audio/a.wav", MOTECH_AUDIO_SFX, 1.0f, 0.0f, true) > 0 &&
           edge.reads == reads); /* a refusal flushes nothing */
     mix(64);
     CHECK(S_VoiceActive(loop));
@@ -170,7 +170,7 @@ static void check_full_retired_list(void) {
 
 static int repro_stale_stop(void) {
     open_plugin();
-    const int voice = S_PlayFile("audio/a.wav", 1.0f, 0.0f, false);
+    const int voice = S_PlayFile("audio/a.wav", MOTECH_AUDIO_SFX, 1.0f, 0.0f, false);
     CHECK(voice > 0);
     CHECK(S_AudioApi()->stop_voice(S_AudioApi()->self, voice) == MOTECH_OK);
     CHECK(S_CacheFlush() == MOTECH_OK);
@@ -183,10 +183,10 @@ static int repro_stale_stop(void) {
 static int repro_restart_guard(void) {
     open_plugin();
     edge_put_wav("audio/blip.wav", 16, 9000);
-    CHECK(S_PlayFile("audio/blip.wav", 1.0f, 0.0f, false) > 0);
+    CHECK(S_PlayFile("audio/blip.wav", MOTECH_AUDIO_SFX, 1.0f, 0.0f, false) > 0);
     mix(64);
     CHECK(S_CacheFlush() == MOTECH_OK);
-    CHECK(S_PlayFile("audio/blip.wav", 1.0f, 0.0f, false) > 0);
+    CHECK(S_PlayFile("audio/blip.wav", MOTECH_AUDIO_SFX, 1.0f, 0.0f, false) > 0);
     mix(64);
     const bool heard = block[0] != 0;
     (void)printf("the sound played after the flush was %s\n", heard ? "heard" : "refused");

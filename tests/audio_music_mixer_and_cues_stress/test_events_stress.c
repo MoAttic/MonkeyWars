@@ -408,8 +408,8 @@ static void check_closed(void) {
     CHECK(S_MusicTrack(1, 1.0f, false) == MOTECH_ERR_CONTRACT);
     CHECK(S_MusicEnd() == MOTECH_OK);
     CHECK(S_MusicFade(1.0f, 0) == MOTECH_ERR_CONTRACT && S_EffectMix(0.5f) == MOTECH_ERR_CONTRACT);
-    CHECK(S_PlayFile("a.wav", 1, 0, false) == MOTECH_ERR_CONTRACT);
-    CHECK(S_PlayFileLoop("a.wav", 1, 0, 0, 1) == MOTECH_ERR_CONTRACT);
+    CHECK(S_PlayFile("a.wav", MOTECH_AUDIO_SFX, 1, 0, false) == MOTECH_ERR_CONTRACT);
+    CHECK(S_PlayFileLoop("a.wav", MOTECH_AUDIO_SFX, 1, 0, 0, 1) == MOTECH_ERR_CONTRACT);
     CHECK(S_VoiceStop(1) == MOTECH_ERR_CONTRACT && !S_VoiceActive(1));
     CHECK(S_CacheFlush() == MOTECH_ERR_CONTRACT && S_MusicStop() == MOTECH_ERR_CONTRACT);
     S_EventsReload();
@@ -507,7 +507,7 @@ static void check_churn(void) {
         uint32_t extra = 0;
         errors = 0;
         CHECK(S_EventPlay(10, &flat, &extra) == MOTECH_ERR_FULL && extra == 0 && errors == 1);
-        CHECK(S_PlayFile("a.wav", 1, 0, true) == MOTECH_ERR_FULL);
+        CHECK(S_PlayFile("a.wav", MOTECH_AUDIO_SFX, 1, 0, true) == MOTECH_ERR_FULL);
         for (size_t i = 0; i < MOTECH_AUDIO_MAX_VOICES; i++)
             cut(ids[i]);
         for (int i = 0; i < 100; i++) {
@@ -560,12 +560,12 @@ static void check_music(void) {
     CHECK(S_MusicPlay(nullptr, 1.0f, false, 0) == MOTECH_ERR_INVALID);
     CHECK(S_MusicPlay("", 1.0f, false, 0) == MOTECH_ERR_INVALID);
     CHECK(S_MusicPlay("song.mid", NAN, false, 0) == MOTECH_ERR_INVALID);
-    CHECK(S_PlayFile(nullptr, 1, 0, false) == MOTECH_ERR_INVALID &&
-          S_PlayFile("", 1, 0, false) == MOTECH_ERR_INVALID);
-    CHECK(S_PlayFileLoop(nullptr, 1, 0, 0, 1) == MOTECH_ERR_INVALID);
+    CHECK(S_PlayFile(nullptr, MOTECH_AUDIO_SFX, 1, 0, false) == MOTECH_ERR_INVALID &&
+          S_PlayFile("", MOTECH_AUDIO_SFX, 1, 0, false) == MOTECH_ERR_INVALID);
+    CHECK(S_PlayFileLoop(nullptr, MOTECH_AUDIO_SFX, 1, 0, 0, 1) == MOTECH_ERR_INVALID);
     char path[200] = {0};
     memset(path, 'p', sizeof path - 1);
-    CHECK(S_PlayFile(path, 1, 0, false) == MOTECH_ERR_INVALID);
+    CHECK(S_PlayFile(path, MOTECH_AUDIO_SFX, 1, 0, false) == MOTECH_ERR_INVALID);
     S_Close();
     CHECK(borrowed == 0);
 }

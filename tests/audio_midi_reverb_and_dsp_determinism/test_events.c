@@ -19,6 +19,7 @@ int device_open(S_OutSdl **out, uint32_t rate, const S_OutSdlConfig *config, S_O
                 void *context) __asm__("__wrap_S_OutSdlOpen");
 void device_close(S_OutSdl *device) __asm__("__wrap_S_OutSdlClose");
 const char *device_error(void) __asm__("__wrap_S_OutSdlError");
+int device_native(const S_OutSdl *device) __asm__("__wrap_S_OutSdlNativeChannels");
 
 int device_open(S_OutSdl **out, uint32_t rate, const S_OutSdlConfig *config, S_OutPullFn fn,
                 void *context) {
@@ -38,6 +39,10 @@ void device_close(S_OutSdl *device) {
 
 const char *device_error(void) {
     return "";
+}
+
+int device_native(const S_OutSdl *device) {
+    return device ? 2 : 0;
 }
 
 #define CUE(id, path, loop, start, end, reach, falloff)                                            \
@@ -241,17 +246,17 @@ static void check_ring(void) {
 /** A burst past the ring is refused whole: no slot and no id is lost to it. */
 static void check_full_ring(void) {
     CHECK(S_Open(&HOST) == MOTECH_OK);
-    const int voice = S_PlayFile("a.wav", 0.5f, 0.0f, true);
+    const int voice = S_PlayFile("a.wav", MOTECH_AUDIO_SFX, 0.5f, 0.0f, true);
     CHECK(voice == 1);
     for (size_t i = 1; i < S_COMMAND_RING_DEFAULT; i++)
         CHECK(S_VoiceGain(voice, (float)(i % 100) / 100.0f) == MOTECH_OK);
     CHECK(S_VoiceGain(voice, 1.0f) == MOTECH_ERR_FULL);
-    CHECK(S_PlayFile("b.wav", 0.5f, 0.0f, true) == MOTECH_ERR_FULL);
+    CHECK(S_PlayFile("b.wav", MOTECH_AUDIO_SFX, 0.5f, 0.0f, true) == MOTECH_ERR_FULL);
     CHECK(S_VoiceStop(voice) == MOTECH_ERR_FULL);
     CHECK(S_VoiceActive(voice) && !S_VoiceActive(2));
     uint64_t hash = DET_SEED;
     CHECK(hear(&hash, 256, 256) > 0);
-    CHECK(S_PlayFile("b.wav", 0.5f, 0.0f, true) == 2);
+    CHECK(S_PlayFile("b.wav", MOTECH_AUDIO_SFX, 0.5f, 0.0f, true) == 2);
     S_Close();
 }
 

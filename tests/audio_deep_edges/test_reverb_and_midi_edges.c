@@ -10,6 +10,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "audio/tests/test_mixer.h"
 #include "audio/s_midi.h"
 #include "audio/s_mixer.h"
 #include "audio/s_reverb.h"
@@ -461,7 +462,7 @@ static void mixer_pulls(const S_MidiBank *bank, const MoTechCvar *volume, const 
         tone[i] = (int16_t)(i < 50 ? 9000 : -9000);
     const MoTechPcm pcm = {tone, 100, 1, 22050};
     const MoTechPlayDesc desc = {&pcm, MOTECH_AUDIO_SFX, 1.0f, 0.25f, true};
-    S_Mixer *mixer = S_MixerCreate(RATE, volume, music);
+    S_Mixer *mixer = test_mixer(RATE, volume, music);
     CHECK(mixer != nullptr);
     S_MidiSong *song = nullptr;
     CHECK(S_MidiParse(SONG, sizeof SONG, &song) == MOTECH_OK);
@@ -519,7 +520,7 @@ static void cadence(const S_MidiSong *song, const S_MidiBank *bank)
         CHECK(memcmp(out[0], out[1], sizeof out[0]) == 0);
     }
 
-    S_Mixer *mixer = S_MixerCreate(RATE, &volume, &music);
+    S_Mixer *mixer = test_mixer(RATE, &volume, &music);
     CHECK(mixer != nullptr);
     CHECK(S_MixerMix(mixer, out[1], (size_t)INT_MAX + 1) == MOTECH_ERR_INVALID);
     CHECK(S_MixerMix(mixer, out[1], SIZE_MAX) == MOTECH_ERR_INVALID);

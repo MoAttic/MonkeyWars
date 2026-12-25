@@ -5,6 +5,7 @@
  */
 #include <math.h>
 
+#include "audio/tests/test_mixer.h"
 #include "audio/s_reverb.h"
 #include "det.h"
 #include "motech/status.h"
@@ -97,7 +98,7 @@ static uint64_t blend(const void *arg) {
     static DetSound sound;
     det_sound(&sound, 5, 1, DET_RATE);
     const MoTechCvar volume = det_cvar(1.0f), music = det_cvar(1.0f);
-    S_Mixer *m = S_MixerCreate(DET_RATE, &volume, &music);
+    S_Mixer *m = test_mixer(DET_RATE, &volume, &music);
     CHECK(m);
     if (b->set)
         CHECK(S_MixerSetEffect(m, b->effect) == MOTECH_OK);
@@ -125,7 +126,7 @@ static void check_mixer_silence(void) {
     static DetSound sound;
     det_sound(&sound, 9, 1, DET_RATE);
     const MoTechCvar volume = det_cvar(1.0f), music = det_cvar(1.0f);
-    S_Mixer *m = S_MixerCreate(DET_RATE, &volume, &music);
+    S_Mixer *m = test_mixer(DET_RATE, &volume, &music);
     CHECK(m && S_MixerSetEffect(m, 1.0f) == MOTECH_OK);
     const MoTechPlayDesc desc = {.pcm = &sound.pcm, .gain = 1.0f};
     uint64_t first = DET_SEED, silent = DET_SEED, second = DET_SEED;

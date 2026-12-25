@@ -20,7 +20,10 @@ typedef struct FakeOut {
     uint32_t rate;     /* of the latest open */
     char device[160];  /* of the latest open */
     int channels;      /* of the latest open */
-    int spatial;       /* of the latest open */
+    bool spatial;      /* of the latest open */
+    int frames;        /* of the latest open */
+    int native;        /* channels the fake system reports, 0 for 2 */
+    float gain;        /* of the open device */
     S_OutPullFn pull;  /* of the latest accepted open */
     void *context;     /* of the latest accepted open */
 } FakeOut;

@@ -3,6 +3,7 @@
  * gives back, the device list, and the pull callback with its crossfeed, surround spread and
  * failure latch. No SDL is linked. */
 #include <SDL3/SDL.h>
+#include <stdio.h>
 #include <string.h>
 
 #include "audio/s_out_sdl.h"
@@ -15,8 +16,8 @@ struct SDL_AudioStream {
 
 /** What the fake SDL answers, and what it was asked. */
 static struct {
-    bool init_fails, open_fails, format_fails, set_format_fails, set_callback_fails, resume_fails,
-        put_fails;
+    bool init_fails, hint_fails, open_fails, format_fails, set_format_fails, set_callback_fails,
+        resume_fails, gain_fails, put_fails;
     bool audio_up;
     int device_channels;
     const char *const *names; /* the playback devices */
@@ -24,7 +25,10 @@ static struct {
     int inits, quits, opens, destroys, puts;
     int lists; /* device lists handed out and not given back */
     SDL_AudioDeviceID opened;
+    SDL_AudioDeviceID wanted; /* the id the open looks up first */
     int asked_channels; /* 0 when no layout was asked */
+    char frames[16];    /* the buffer asked for, empty for the system's own */
+    float gain;
     SDL_AudioSpec source;
     SDL_AudioStreamCallback callback;
     void *userdata;
@@ -94,6 +98,25 @@ const char *SDL_GetAudioDeviceName(SDL_AudioDeviceID devid) {
     return sdl.names[devid - 100];
 }
 
+bool SDL_SetHint(const char *name, const char *value) {
+    CHECK(strcmp(name, SDL_HINT_AUDIO_DEVICE_SAMPLE_FRAMES) == 0);
+    (void)snprintf(sdl.frames, sizeof sdl.frames, "%s", value ? value : "");
+    return !sdl.hint_fails;
+}
+
+bool SDL_SetAudioStreamGain(SDL_AudioStream *stream, float gain) {
+    CHECK(stream == &the_stream);
+    if (sdl.gain_fails)
+        return false;
+    sdl.gain = gain;
+    return true;
+}
+
+float SDL_GetAudioStreamGain(SDL_AudioStream *stream) {
+    CHECK(stream == &the_stream);
+    return sdl.gain;
+}
+
 SDL_AudioStream *SDL_OpenAudioDeviceStream(SDL_AudioDeviceID devid, const SDL_AudioSpec *spec,
                                            SDL_AudioStreamCallback callback, void *userdata) {
     CHECK(!callback && !userdata);
@@ -112,7 +135,8 @@ SDL_AudioDeviceID SDL_GetAudioStreamDevice(SDL_AudioStream *stream) {
 }
 
 bool SDL_GetAudioDeviceFormat(SDL_AudioDeviceID devid, SDL_AudioSpec *spec, int *sample_frames) {
-    CHECK(devid == 7 && !sample_frames);
+    /* asked before the open by the id of the list, after it by the id of the stream */
+    CHECK(devid == (the_stream.live ? 7 : sdl.wanted) && !sample_frames);
     *spec =
         (SDL_AudioSpec){.format = SDL_AUDIO_S16, .channels = sdl.device_channels, .freq = 48000};
     return !sdl.format_fails;
@@ -176,9 +200,10 @@ static void reset(int channels) {
     CHECK(the_stream.live == 0 && sdl.inits == sdl.quits && sdl.lists == 0);
     memset(&sdl, 0, sizeof sdl);
     sdl.device_channels = channels;
+    sdl.wanted = SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK;
 }
 
-static S_OutSdl *open_device(int channels, int spatial, Source *source) {
+static S_OutSdl *open_device(int channels, bool spatial, Source *source) {
     const S_OutSdlConfig config = {.device = "auto", .channels = channels, .spatial = spatial};
     S_OutSdl *device = nullptr;
     CHECK(S_OutSdlOpen(&device, 22050, &config, pull, source) == MOTECH_OK && device);
@@ -192,8 +217,9 @@ static void check_invalid(void) {
     const S_OutSdlConfig good = {.device = "auto"};
     const S_OutSdlConfig bad[] = {{.device = "auto", .channels = -1},
                                   {.device = "auto", .channels = 9},
-                                  {.device = "auto", .spatial = -1},
-                                  {.device = "auto", .spatial = 3}};
+                                  {.device = "auto", .channels = 4},
+                                  {.device = "auto", .frames = -1},
+                                  {.channels = 2}};
     CHECK(S_OutSdlOpen(nullptr, 22050, &good, pull, &source) == MOTECH_ERR_INVALID);
     S_OutSdl *device = nullptr;
     CHECK(S_OutSdlOpen(&device, 22050, &good, nullptr, &source) == MOTECH_ERR_INVALID && !device);
@@ -205,6 +231,8 @@ static void check_invalid(void) {
               !device);
     CHECK(sdl.inits == 0);
     CHECK(S_OutSdlStatus(nullptr) == MOTECH_ERR_INVALID && S_OutSdlChannels(nullptr) == 0);
+    CHECK(S_OutSdlNativeChannels(nullptr) == 0 && S_OutSdlGain(nullptr) == -1.0f &&
+          S_OutSdlSetGain(nullptr, 1.0f) == MOTECH_ERR_INVALID);
     S_OutSdlClose(nullptr);
     CHECK(sdl.quits == 0 && sdl.destroys == 0);
 }
@@ -241,28 +269,30 @@ static void check_refusals(void) {
     CHECK(sdl.opens == 0);
 
     static const char *const causes[] = {
-        "SDL_OpenAudioDeviceStream: fake cause", "SDL_GetAudioDeviceFormat: fake cause",
-        "SDL_SetAudioStreamFormat: fake cause", "SDL_SetAudioStreamGetCallback: fake cause",
-        "SDL_ResumeAudioStreamDevice: fake cause"};
+        "SDL_SetHint(sample frames): fake cause", "SDL_OpenAudioDeviceStream: fake cause",
+        "SDL_GetAudioDeviceFormat: fake cause", "SDL_SetAudioStreamFormat: fake cause",
+        "SDL_SetAudioStreamGetCallback: fake cause", "SDL_ResumeAudioStreamDevice: fake cause"};
     for (size_t i = 0; i < sizeof causes / sizeof causes[0]; i++) {
         reset(2);
-        bool *const flags[] = {&sdl.open_fails, &sdl.format_fails, &sdl.set_format_fails,
-                               &sdl.set_callback_fails, &sdl.resume_fails};
+        bool *const flags[] = {&sdl.hint_fails,       &sdl.open_fails,         &sdl.format_fails,
+                               &sdl.set_format_fails, &sdl.set_callback_fails, &sdl.resume_fails};
         *flags[i] = true;
         refused(&plain, MOTECH_ERR_IO, causes[i]);
     }
 
     reset(2);
     const S_OutSdlConfig six = {.device = "auto", .channels = 6};
-    refused(&six, MOTECH_ERR_IO, "the device opened with 2 channels, not the 6 asked for");
+    refused(&six, MOTECH_ERR_UNSUPPORTED,
+            "the device opened with 2 channels, not the 6 asked for");
     CHECK(sdl.asked_channels == 6);
-    reset(6);
-    const S_OutSdlConfig hrtf = {.device = "auto", .spatial = S_OUT_SPATIAL_HRTF};
-    refused(&hrtf, MOTECH_ERR_IO, "hrtf needs a stereo device, this one has 6 channels");
     reset(2);
-    const S_OutSdlConfig surround = {.device = "auto", .spatial = S_OUT_SPATIAL_SURROUND};
-    refused(&surround, MOTECH_ERR_IO,
-            "surround needs a 5.1 or 7.1 device, this one has 2 channels");
+    const S_OutSdlConfig mono = {.device = "auto", .channels = 1, .spatial = true};
+    refused(&mono, MOTECH_ERR_UNSUPPORTED,
+            "spatial audio needs a stereo, 5.1 or 7.1 layout, this one has 1 channels");
+    reset(4);
+    const S_OutSdlConfig four = {.device = "auto", .spatial = true};
+    refused(&four, MOTECH_ERR_UNSUPPORTED,
+            "spatial audio needs a stereo, 5.1 or 7.1 layout, this one has 4 channels");
 }
 
 static void check_devices(void) {
@@ -290,11 +320,17 @@ static void check_devices(void) {
     Source source = {0};
     const S_OutSdlConfig phones = {.device = "phones"};
     S_OutSdl *device = nullptr;
+    sdl.wanted = 106;
     CHECK(S_OutSdlOpen(&device, 22050, &phones, pull, &source) == MOTECH_OK && sdl.opened == 106);
     S_OutSdlClose(device);
-    const S_OutSdlConfig nameless = {0};
-    CHECK(S_OutSdlOpen(&device, 22050, &nameless, pull, &source) == MOTECH_OK);
-    CHECK(sdl.opened == SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK);
+    sdl.wanted = SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK;
+    const S_OutSdlConfig buffered = {.device = "auto", .frames = 256};
+    CHECK(S_OutSdlOpen(&device, 22050, &buffered, pull, &source) == MOTECH_OK);
+    CHECK(sdl.opened == SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK && strcmp(sdl.frames, "256") == 0);
+    CHECK(S_OutSdlSetGain(device, 0.25f) == MOTECH_OK && S_OutSdlGain(device) == 0.25f);
+    sdl.gain_fails = true;
+    CHECK(S_OutSdlSetGain(device, 1.0f) == MOTECH_ERR_IO && S_OutSdlGain(device) == 0.25f);
+    CHECK(strcmp(S_OutSdlError(), "SDL_SetAudioStreamGain: fake cause") == 0);
     S_OutSdlClose(device);
 }
 
@@ -308,9 +344,10 @@ static void want(int additional) {
 static void check_callback(void) {
     reset(2);
     Source source = {.left = 1000, .right = 2000};
-    S_OutSdl *device = open_device(0, S_OUT_SPATIAL_OFF, &source);
+    S_OutSdl *device = open_device(0, false, &source);
+    CHECK(sdl.frames[0] == '\0');
     CHECK(sdl.asked_channels == 0 && sdl.source.channels == 2 && sdl.source.freq == 22050);
-    CHECK(S_OutSdlChannels(device) == 2);
+    CHECK(S_OutSdlChannels(device) == 2 && S_OutSdlNativeChannels(device) == 2);
     want(0);
     want(-4);
     CHECK(source.pulls == 0);
@@ -324,7 +361,7 @@ static void check_callback(void) {
 
     reset(2);
     source = (Source){.left = 10000, .right = 0};
-    device = open_device(2, S_OUT_SPATIAL_HRTF, &source);
+    device = open_device(2, true, &source);
     want(64);
     CHECK(sdl.first_put[0] == 7799 &&
           sdl.first_put[1] == 0); /* the far ear hears nothing before its delay */
@@ -336,7 +373,7 @@ static void check_callback(void) {
     for (int channels = 6; channels <= 8; channels += 2) {
         reset(channels);
         source = (Source){.left = 1000, .right = 2000};
-        device = open_device(channels, S_OUT_SPATIAL_SURROUND, &source);
+        device = open_device(channels, true, &source);
         CHECK(sdl.source.channels == channels && S_OutSdlChannels(device) == channels);
         want(channels * 2);
         CHECK(sdl.put_bytes == 9 * channels * 2);
@@ -361,7 +398,7 @@ static void check_callback(void) {
     for (size_t i = 0; i < sizeof faults / sizeof faults[0]; i++) {
         reset(2);
         source = (Source){.result = faults[i].result};
-        device = open_device(0, S_OUT_SPATIAL_OFF, &source);
+        device = open_device(0, false, &source);
         sdl.put_fails = faults[i].put_fails;
         want(4000);
         CHECK(S_OutSdlStatus(device) == faults[i].status && source.pulls == 1);

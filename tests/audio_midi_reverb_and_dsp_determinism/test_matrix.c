@@ -3,6 +3,7 @@
  * @module The determinism matrix: one session of sounds, music and echo, issued by game ticks of
  * 37, 60, 144 and 984 Hz and pulled in several buffer sizes.
  */
+#include "audio/tests/test_mixer.h"
 #include "det.h"
 #include "motech/status.h"
 
@@ -33,7 +34,7 @@ static uint64_t session(const void *arg) {
         det_sound(&sounds[i], (uint32_t)i + 40u, 1u + (uint32_t)(i & 1u), 32000);
     S_MidiBank *bank = det_bank();
     const MoTechCvar volume = det_cvar(0.8f), music = det_cvar(0.5f);
-    S_Mixer *m = S_MixerCreate(cell->rate, &volume, &music);
+    S_Mixer *m = test_mixer(cell->rate, &volume, &music);
     CHECK(m && S_MixerSetEffect(m, 0.4f) == MOTECH_OK);
     CHECK(S_MixerMusicPlay(m, tune(bank, cell->key), 0.9f, true, 0) == MOTECH_OK);
     int ids[8] = {0};

@@ -26,13 +26,15 @@ static int start_voice(const char *path, float gain, float pan) {
     return voice_next;
 }
 
-int S_PlayFile(const char *wav_path, float gain, float pan, bool loop) {
+int S_PlayFile(const char *wav_path, uint32_t audio_class, float gain, float pan, bool loop) {
+    digest_u32(audio_class);
     digest_u32(loop);
     return start_voice(wav_path, gain, pan);
 }
 
-int S_PlayFileLoop(const char *wav_path, float gain, float pan, uint32_t loop_start,
-                   uint32_t loop_end) {
+int S_PlayFileLoop(const char *wav_path, uint32_t audio_class, float gain, float pan,
+                   uint32_t loop_start, uint32_t loop_end) {
+    digest_u32(audio_class);
     digest_u32(loop_start);
     digest_u32(loop_end);
     return start_voice(wav_path, gain, pan);

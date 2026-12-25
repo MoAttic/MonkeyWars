@@ -51,12 +51,11 @@ static const size_t at[] = {0, 2000, 4000, 6000, 8000, 9000, 11000, 12000, 14000
 constexpr size_t STEPS = sizeof at / sizeof at[0];
 
 static void step(Script *s, size_t index) {
-    char error[64];
     note(S_VoiceActive(s->loop));
     note(S_VoiceActive(s->shot));
     switch (index) {
     case 0:
-        s->loop = S_PlayFileLoop("audio/a.wav", 0.7f, -0.25f, 100, 900);
+        s->loop = S_PlayFileLoop("audio/a.wav", MOTECH_AUDIO_SFX, 0.7f, -0.25f, 100, 900);
         CHECK(s->loop > 0);
         CHECK(S_MusicPlay("music/a.mid", 0.8f, true, 0) == MOTECH_OK);
         break;
@@ -66,7 +65,7 @@ static void step(Script *s, size_t index) {
         CHECK(S_VoicePitch(s->loop, 1.37f) == MOTECH_OK);
         break;
     case 2:
-        s->shot = S_PlayFile("audio/b.wav", 1.0f, 0.3f, false);
+        s->shot = S_PlayFile("audio/b.wav", MOTECH_AUDIO_SFX, 1.0f, 0.3f, false);
         CHECK(s->shot > 0);
         CHECK(S_MusicPlay("music/b.mid", 1.0f, true, 50) == MOTECH_OK);
         break;
@@ -81,19 +80,17 @@ static void step(Script *s, size_t index) {
         CHECK(S_CacheFlush() == MOTECH_OK);
         break;
     case 6:
-        s->shot = S_PlayFile("audio/b.wav", 0.9f, -0.8f, false);
+        s->shot = S_PlayFile("audio/b.wav", MOTECH_AUDIO_SFX, 0.9f, -0.8f, false);
         CHECK(s->shot > 0);
         break;
     case 7:
-        s->loop = S_PlayFile("audio/a.wav", 0.5f, 0.0f, true);
+        s->loop = S_PlayFile("audio/a.wav", MOTECH_AUDIO_SFX, 0.5f, 0.0f, true);
         CHECK(s->loop > 0);
         break;
-    case 8: {
-        const S_OutSdlConfig wide = {
-            .device = "auto", .channels = 6, .spatial = S_OUT_SPATIAL_SURROUND};
-        CHECK(S_OutputReconfigure(&wide, error, sizeof error) == MOTECH_OK);
+    case 8:
+        CHECK(S_EffectMix(0.125f) == MOTECH_OK);
+        CHECK(S_VoicePan(s->loop, -0.5f) == MOTECH_OK);
         break;
-    }
     default:
         CHECK(S_MusicStop() == MOTECH_OK);
         break;

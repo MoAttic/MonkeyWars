@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Bit identical audio output over repeated fresh mixers and players: the 16 bit PCM of voices and
  * music, the effect send, the parsed songs and cue tables and the event maths. */
+#include "audio/tests/test_mixer.h"
 #include "det.h"
 
 #include "audio/s_cues.h"
@@ -36,7 +37,7 @@ static void mix_scenario(Det *det, int poison, uint32_t index) {
                                                     S_MIXER_DEFAULT_VOLUME, MOTECH_CVAR_ARCHIVE);
     const MoTechCvar *music = motech_cvar_register(
         cvars, MOTECH_CVAR_S_MUSICVOLUME, S_MIXER_DEFAULT_MUSIC_VOLUME, MOTECH_CVAR_ARCHIVE);
-    S_Mixer *mixer = S_MixerCreate(RATE, volume, music);
+    S_Mixer *mixer = test_mixer(RATE, volume, music);
     Test_Check(volume && music && mixer, "the mixer starts");
     S_MidiBank *bank = bank_make();
     S_MidiSong *song = nullptr;

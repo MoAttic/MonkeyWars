@@ -61,8 +61,8 @@ static void check_values(void) {
     open_plugin();
     static const float wild[] = {NAN, INFINITY, -INFINITY};
     for (size_t i = 0; i < 3; i++) {
-        CHECK(S_PlayFile("audio/a.wav", wild[i], 0.0f, true) == MOTECH_ERR_INVALID);
-        CHECK(S_PlayFile("audio/a.wav", 1.0f, wild[i], true) == MOTECH_ERR_INVALID);
+        CHECK(S_PlayFile("audio/a.wav", MOTECH_AUDIO_SFX, wild[i], 0.0f, true) == MOTECH_ERR_INVALID);
+        CHECK(S_PlayFile("audio/a.wav", MOTECH_AUDIO_SFX, 1.0f, wild[i], true) == MOTECH_ERR_INVALID);
         CHECK(S_EffectMix(wild[i]) == MOTECH_ERR_INVALID);
         CHECK(S_MusicFade(wild[i], 0) == MOTECH_ERR_INVALID);
     }
@@ -70,15 +70,15 @@ static void check_values(void) {
     CHECK(S_MusicFade(-0.1f, 0) == MOTECH_ERR_INVALID &&
           S_MusicFade(1.1f, 0) == MOTECH_ERR_INVALID);
     CHECK(S_EffectMix(0.0f) == MOTECH_OK);
-    CHECK(S_PlayFile(nullptr, 1.0f, 0.0f, false) == MOTECH_ERR_INVALID);
-    CHECK(S_PlayFile("", 1.0f, 0.0f, false) == MOTECH_ERR_INVALID);
-    CHECK(S_PlayFileLoop(nullptr, 1.0f, 0.0f, 0, 4) == MOTECH_ERR_INVALID);
-    CHECK(S_PlayFileLoop("", 1.0f, 0.0f, 0, 4) == MOTECH_ERR_INVALID);
-    CHECK(S_PlayFileLoop("audio/none.wav", 1.0f, 0.0f, 0, 4) == MOTECH_ERR_NOT_FOUND);
-    CHECK(S_PlayFileLoop("audio/a.wav", 1.0f, 0.0f, 4, 4) == MOTECH_ERR_INVALID);
-    CHECK(S_PlayFileLoop("audio/a.wav", 1.0f, 0.0f, 0, 4001) == MOTECH_ERR_INVALID);
+    CHECK(S_PlayFile(nullptr, MOTECH_AUDIO_SFX, 1.0f, 0.0f, false) == MOTECH_ERR_INVALID);
+    CHECK(S_PlayFile("", MOTECH_AUDIO_SFX, 1.0f, 0.0f, false) == MOTECH_ERR_INVALID);
+    CHECK(S_PlayFileLoop(nullptr, MOTECH_AUDIO_SFX, 1.0f, 0.0f, 0, 4) == MOTECH_ERR_INVALID);
+    CHECK(S_PlayFileLoop("", MOTECH_AUDIO_SFX, 1.0f, 0.0f, 0, 4) == MOTECH_ERR_INVALID);
+    CHECK(S_PlayFileLoop("audio/none.wav", MOTECH_AUDIO_SFX, 1.0f, 0.0f, 0, 4) == MOTECH_ERR_NOT_FOUND);
+    CHECK(S_PlayFileLoop("audio/a.wav", MOTECH_AUDIO_SFX, 1.0f, 0.0f, 4, 4) == MOTECH_ERR_INVALID);
+    CHECK(S_PlayFileLoop("audio/a.wav", MOTECH_AUDIO_SFX, 1.0f, 0.0f, 0, 4001) == MOTECH_ERR_INVALID);
 
-    const int voice = S_PlayFile("audio/a.wav", 2.0f, 0.0f, true);
+    const int voice = S_PlayFile("audio/a.wav", MOTECH_AUDIO_SFX, 2.0f, 0.0f, true);
     CHECK(voice > 0 && S_VoiceActive(voice));
     mix(16);
     CHECK(block[30] == 10000 && block[31] == 10000); /* a gain over 1 is held at 1 */
@@ -119,10 +119,10 @@ static void check_slots_and_ring(void) {
     open_plugin();
     int voices[MOTECH_AUDIO_MAX_VOICES];
     for (size_t i = 0; i < MOTECH_AUDIO_MAX_VOICES; i++) {
-        voices[i] = S_PlayFileLoop("audio/a.wav", 0.1f, 0.0f, 100, 200);
+        voices[i] = S_PlayFileLoop("audio/a.wav", MOTECH_AUDIO_SFX, 0.1f, 0.0f, 100, 200);
         CHECK(voices[i] > 0 && (i == 0 || voices[i] > voices[i - 1]));
     }
-    CHECK(S_PlayFile("audio/a.wav", 1.0f, 0.0f, true) == MOTECH_ERR_FULL);
+    CHECK(S_PlayFile("audio/a.wav", MOTECH_AUDIO_SFX, 1.0f, 0.0f, true) == MOTECH_ERR_FULL);
     for (int b = 0; b < 16; b++)
         mix(BLOCK); /* past the sound's end, the loop keeps every voice */
     for (size_t i = 0; i < MOTECH_AUDIO_MAX_VOICES; i++)
@@ -133,7 +133,7 @@ static void check_slots_and_ring(void) {
         check_stale(voices[i]);
     CHECK(!audible(2));
 
-    const int voice = S_PlayFile("audio/a.wav", 1.0f, 0.0f, true);
+    const int voice = S_PlayFile("audio/a.wav", MOTECH_AUDIO_SFX, 1.0f, 0.0f, true);
     CHECK(voice > voices[MOTECH_AUDIO_MAX_VOICES - 1]); /* a freed slot gets a new id */
     int rc = MOTECH_OK;
     for (int i = 0; i < 100000 && rc == MOTECH_OK; i++)
@@ -142,7 +142,7 @@ static void check_slots_and_ring(void) {
     CHECK(S_VoiceStop(voice) == MOTECH_ERR_FULL);
     CHECK(S_AudioApi()->stop_voice(S_AudioApi()->self, voice) == MOTECH_ERR_FULL);
     CHECK(S_VoiceActive(voice));
-    CHECK(S_PlayFile("audio/a.wav", 1.0f, 0.0f, true) == MOTECH_ERR_FULL);
+    CHECK(S_PlayFile("audio/a.wav", MOTECH_AUDIO_SFX, 1.0f, 0.0f, true) == MOTECH_ERR_FULL);
     CHECK(S_MusicPlay("music/a.mid", 1.0f, false, 0) ==
           MOTECH_ERR_FULL); /* the song is freed, not kept */
     CHECK(S_MusicStop() == MOTECH_ERR_FULL);

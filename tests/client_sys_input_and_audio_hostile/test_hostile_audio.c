@@ -5,6 +5,7 @@
 #include <limits.h>
 #include <math.h>
 
+#include "audio/tests/test_mixer.h"
 #include "audio/s_cues.h"
 #include "audio/s_events.h"
 #include "audio/s_midi.h"
@@ -28,13 +29,13 @@ static const uint8_t SONG[] = {
 
 static void rates_outside_the_range_make_nothing(MoTechCvar const *volume) {
     for (size_t i = 0; i < sizeof BAD_RATES / sizeof *BAD_RATES; ++i) {
-        CHECK(S_MixerCreate(BAD_RATES[i], volume, volume) == nullptr);
+        CHECK(test_mixer(BAD_RATES[i], volume, volume) == nullptr);
         CHECK(S_ReverbCreate(BAD_RATES[i]) == nullptr);
         CHECK(S_MidiPlayerCreate(BAD_RATES[i]) == nullptr);
         CHECK(S_MidiPitchStep(22050, BAD_RATES[i], 0) == 0);
     }
-    CHECK(S_MixerCreate(48000, nullptr, volume) == nullptr);
-    CHECK(S_MixerCreate(48000, volume, nullptr) == nullptr);
+    CHECK(test_mixer(48000, nullptr, volume) == nullptr);
+    CHECK(test_mixer(48000, volume, nullptr) == nullptr);
     S_MixerDestroy(nullptr);
     S_ReverbDestroy(nullptr);
     S_MidiPlayerDestroy(nullptr);
@@ -50,7 +51,7 @@ static void create_and_destroy_over_and_over(MoTechCvar const *volume) {
             CHECK(isfinite(S_ReverbSample(reverb, 1000.0f)));
             S_ReverbDestroy(reverb);
         }
-        S_Mixer *mixer = S_MixerCreate(GOOD_RATES[cycle % 7], volume, volume);
+        S_Mixer *mixer = test_mixer(GOOD_RATES[cycle % 7], volume, volume);
         CHECK(mixer != nullptr);
         /* A song still queued when the mixer goes is the mixer's to free. */
         S_MidiBank *bank = bank_make();
@@ -66,7 +67,7 @@ static void create_and_destroy_over_and_over(MoTechCvar const *volume) {
 static void voices_refuse_bad_descriptions(MoTechCvar const *volume) {
     static int16_t samples[8] = {100, -100, 32767, -32768, 1, -1, 0, 5};
     const MoTechPcm mono = {samples, 8, 1, 22050};
-    S_Mixer *mixer = S_MixerCreate(48000, volume, volume);
+    S_Mixer *mixer = test_mixer(48000, volume, volume);
     CHECK(mixer != nullptr);
     const MoTechPlayDesc good = {&mono, MOTECH_AUDIO_SFX, 1.0f, 0.0f, false};
     CHECK(S_MixerPlay(nullptr, &good) == MOTECH_ERR_INVALID);
@@ -106,7 +107,7 @@ static void voices_take_the_extremes(MoTechCvar const *volume) {
     static int16_t samples[2] = {32767, -32768};
     const MoTechPcm one = {samples, 1, 1, 768000};
     const MoTechPcm stereo = {samples, 1, 2, 1};
-    S_Mixer *mixer = S_MixerCreate(8000, volume, volume);
+    S_Mixer *mixer = test_mixer(8000, volume, volume);
     CHECK(mixer != nullptr);
     const MoTechPlayDesc loop = {&one, MOTECH_AUDIO_SFX, FLT_MAX, -FLT_MAX, true};
     const MoTechPlayDesc slow = {&stereo, MOTECH_AUDIO_MUSIC, FLT_TRUE_MIN, FLT_TRUE_MIN, false};
@@ -152,7 +153,7 @@ static void voice_slots_and_the_command_ring_fill_and_recover(MoTechCvar const *
     static int16_t samples[64];
     const MoTechPcm pcm = {samples, 64, 1, 22050};
     const MoTechPlayDesc desc = {&pcm, MOTECH_AUDIO_SFX, 1.0f, 0.0f, true};
-    S_Mixer *mixer = S_MixerCreate(22050, volume, volume);
+    S_Mixer *mixer = test_mixer(22050, volume, volume);
     CHECK(mixer != nullptr);
     int16_t out[64];
     for (int round = 0; round < 3; ++round) {

@@ -11,7 +11,7 @@ target_link_libraries(audio_determinism PRIVATE rw_audio)
 target_link_options(audio_determinism PRIVATE -Wl,--wrap=malloc -Wl,--wrap=realloc -Wl,--wrap=free)
 # The plugin opens a device that test_events.c stands in for, so nothing reaches SDL audio.
 target_link_options(audio_determinism PRIVATE -Wl,--wrap=S_OutSdlOpen -Wl,--wrap=S_OutSdlClose
-    -Wl,--wrap=S_OutSdlError)
+    -Wl,--wrap=S_OutSdlError -Wl,--wrap=S_OutSdlNativeChannels)
 rw_warnings(audio_determinism)
 foreach(area mixer midi reverb events matrix_cartridge matrix_device)
     add_test(NAME audio_determinism_${area} COMMAND audio_determinism ${area})

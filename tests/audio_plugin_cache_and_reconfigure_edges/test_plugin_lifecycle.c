@@ -1,10 +1,11 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The plugin lifecycle: refused opens, double open and close, the closed plugin, live
- * reconfiguration with refusals and repeated cycles. Every path ends with no device, no pack buffer
+/* The plugin lifecycle: refused opens, double open and close, the closed plugin and repeated
+ * cycles, and the output backend with its live changes and their refusals. Every path ends with no device, no pack buffer
  * and, under LeakSanitizer, no allocation. */
 #include <string.h>
 
 #include "audio/s_events.h"
+#include "audio/s_output.h"
 #include "audio/s_plugin.h"
 #include "check.h"
 #include "edge_host.h"
@@ -29,8 +30,6 @@ void *counted_calloc(size_t count, size_t size) {
 static void check_closed(void) {
     const MoTechAudioApi *api = S_AudioApi();
     int16_t block[8] = {0};
-    char error[128] = "";
-    S_OutSdlConfig config = {.device = "auto"};
     const MoTechPlayDesc desc = {0};
     CHECK(api->play_pcm(api->self, &desc) == MOTECH_ERR_CONTRACT);
     CHECK(api->stop_voice(api->self, 1) == MOTECH_ERR_CONTRACT);
@@ -38,8 +37,8 @@ static void check_closed(void) {
     CHECK(api->mix_frames(api->self, block, 4) == MOTECH_ERR_CONTRACT);
     CHECK(api->play_pcm(nullptr, &desc) == MOTECH_ERR_CONTRACT);
     CHECK(api->mix_frames(nullptr, block, 4) == MOTECH_ERR_CONTRACT);
-    CHECK(S_PlayFile("audio/a.wav", 1.0f, 0.0f, false) == MOTECH_ERR_CONTRACT);
-    CHECK(S_PlayFileLoop("audio/a.wav", 1.0f, 0.0f, 0, 4) == MOTECH_ERR_CONTRACT);
+    CHECK(S_PlayFile("audio/a.wav", MOTECH_AUDIO_SFX, 1.0f, 0.0f, false) == MOTECH_ERR_CONTRACT);
+    CHECK(S_PlayFileLoop("audio/a.wav", MOTECH_AUDIO_SFX, 1.0f, 0.0f, 0, 4) == MOTECH_ERR_CONTRACT);
     CHECK(S_VoiceStop(1) == MOTECH_ERR_CONTRACT);
     CHECK(S_VoiceGain(1, 1.0f) == MOTECH_ERR_CONTRACT);
     CHECK(S_VoicePan(1, 0.0f) == MOTECH_ERR_CONTRACT);
@@ -50,9 +49,7 @@ static void check_closed(void) {
     CHECK(S_MusicStop() == MOTECH_ERR_CONTRACT);
     CHECK(S_MusicFade(1.0f, 0) == MOTECH_ERR_CONTRACT);
     CHECK(S_CacheFlush() == MOTECH_ERR_CONTRACT);
-    CHECK(!S_OutputGet(&config));
-    CHECK(S_OutputReconfigure(&config, error, sizeof error) == MOTECH_ERR_CONTRACT);
-    CHECK(strcmp(error, "the audio plugin is not open") == 0);
+    CHECK(!S_Options());
 }
 
 static void check_descriptor(void) {
@@ -88,8 +85,9 @@ static void check_refused_opens(void) {
             host.pack_free = nullptr;
         refused(&host, MOTECH_ERR_CONTRACT);
     }
-    static const char *const cvars[] = {MOTECH_CVAR_S_VOLUME, MOTECH_CVAR_S_MUSICVOLUME};
-    for (size_t i = 0; i < 2; i++) {
+    static const char *const cvars[] = {MOTECH_CVAR_S_VOLUME, MOTECH_CVAR_S_SFXVOLUME,
+                                        MOTECH_CVAR_S_MUSICVOLUME, MOTECH_CVAR_S_VOICEVOLUME};
+    for (size_t i = 0; i < sizeof cvars / sizeof cvars[0]; i++) {
         edge_reset();
         edge.no_cvar = cvars[i];
         refused(edge_host(), MOTECH_ERR_CONTRACT);
@@ -121,7 +119,7 @@ static void check_open_close(void) {
             edge_reset();
         CHECK(S_Open(edge_host()) == MOTECH_OK);
         CHECK(fake_out.live == 1 && fake_out.rate == 22050 && strcmp(fake_out.device, "auto") == 0);
-        CHECK(fake_out.channels == 0 && fake_out.spatial == S_OUT_SPATIAL_OFF);
+        CHECK(fake_out.channels == 0 && !fake_out.spatial && fake_out.frames == 1024);
         CHECK(S_Open(edge_host()) == MOTECH_ERR_EXISTS);
         CHECK(fake_out.live == 1);
         S_Close();
@@ -139,80 +137,104 @@ static void check_open_close(void) {
     refused(edge_host(), MOTECH_ERR_EXISTS);
 }
 
-static void check_reconfigure(void) {
-    edge_reset();
-    fake_out = (FakeOut){0};
-    CHECK(S_Open(edge_host()) == MOTECH_OK);
-    char error[256] = "";
-    S_OutSdlConfig now = {0};
-    CHECK(S_OutputGet(&now) && strcmp(now.device, "auto") == 0 && now.channels == 0 &&
-          now.spatial == 0);
+static int silence(void *self, int16_t *out, size_t frames) {
+    (void)self;
+    memset(out, 0, frames * 2 * sizeof *out);
+    return (int)frames;
+}
 
-    CHECK(S_OutputReconfigure(nullptr, error, sizeof error) == MOTECH_ERR_INVALID);
-    CHECK(strcmp(error, "the audio output request is not valid") == 0);
-    const S_OutSdlConfig nameless = {0};
-    CHECK(S_OutputReconfigure(&nameless, error, sizeof error) == MOTECH_ERR_INVALID);
+/** Tells whether the backend reports a config and the device was opened with it. */
+static bool in_force(const S_Output *output, const MoTechAudioOutputConfig *want, int channels,
+                     int frames) {
+    const MoTechAudioOutputConfig now = S_OutputConfig(output);
+    return strcmp(now.device, want->device) == 0 && now.speakers == want->speakers &&
+           now.spatial == want->spatial && now.latency == want->latency &&
+           strcmp(fake_out.device, want->device) == 0 && fake_out.channels == channels &&
+           fake_out.spatial == want->spatial && fake_out.frames == frames;
+}
+
+static void check_output(void) {
+    fake_out = (FakeOut){0};
+    S_Output *output = nullptr;
+    int context = 0;
+    CHECK(S_OutputOpen(nullptr, 22050, silence, &context) == MOTECH_ERR_INVALID);
+    CHECK(!S_OutputApi(nullptr) && !S_OutputStream(nullptr));
+    S_OutputClose(nullptr);
+    calloc_countdown = 1;
+    CHECK(S_OutputOpen(&output, 22050, silence, &context) == MOTECH_ERR_NOMEM && !output);
+    CHECK(fake_out.opens == 0);
+
+    CHECK(S_OutputOpen(&output, 22050, silence, &context) == MOTECH_OK && output);
+    CHECK(fake_out.pull == silence && fake_out.context == &context && S_OutputStream(output));
+    const MoTechAudioOutputApi *api = S_OutputApi(output);
+    const MoTechAudioOutputConfig first = {"auto", MOTECH_SPEAKERS_AUTO, false,
+                                           MOTECH_AUDIO_LATENCY_BALANCED};
+    CHECK(in_force(output, &first, 0, 1024));
+
     char name[140];
     memset(name, 'n', sizeof name);
-    name[128] = '\0';
-    const S_OutSdlConfig long_name = {.device = name};
-    CHECK(S_OutputReconfigure(&long_name, error, sizeof error) == MOTECH_ERR_INVALID);
-    CHECK(S_OutputReconfigure(nullptr, nullptr, 0) == MOTECH_ERR_INVALID);
+    name[S_OUT_DEVICE_NAME] = '\0';
+    const MoTechAudioOutputConfig bad[] = {
+        {nullptr, MOTECH_SPEAKERS_AUTO, false, MOTECH_AUDIO_LATENCY_BALANCED},
+        {name, MOTECH_SPEAKERS_AUTO, false, MOTECH_AUDIO_LATENCY_BALANCED},
+        {"auto", MOTECH_SPEAKERS_COUNT, false, MOTECH_AUDIO_LATENCY_BALANCED},
+        {"auto", UINT32_MAX, false, MOTECH_AUDIO_LATENCY_BALANCED},
+        {"auto", MOTECH_SPEAKERS_AUTO, false, MOTECH_AUDIO_LATENCY_COUNT}};
+    CHECK(api->apply(api->self, nullptr) == MOTECH_ERR_INVALID);
+    for (size_t i = 0; i < sizeof bad / sizeof bad[0]; i++)
+        CHECK(api->apply(api->self, &bad[i]) == MOTECH_ERR_INVALID);
     CHECK(fake_out.opens == 1);
 
     /* what is in force is not opened again */
-    const S_OutSdlConfig same = {.device = "auto"};
-    CHECK(S_OutputReconfigure(&same, error, sizeof error) == MOTECH_OK && fake_out.opens == 1);
+    CHECK(api->apply(api->self, &first) == MOTECH_OK && fake_out.opens == 1);
 
     /* each member alone reopens, and the longest name fits */
-    name[127] = '\0';
-    const S_OutSdlConfig wanted[] = {
-        {.device = "auto", .channels = 6},
-        {.device = "auto", .channels = 6, .spatial = S_OUT_SPATIAL_SURROUND},
-        {.device = name, .channels = 6, .spatial = S_OUT_SPATIAL_SURROUND},
-        {.device = "phones", .channels = 2, .spatial = S_OUT_SPATIAL_HRTF}};
-    for (size_t i = 0; i < sizeof wanted / sizeof wanted[0]; i++) {
-        CHECK(S_OutputReconfigure(&wanted[i], error, sizeof error) == MOTECH_OK);
-        CHECK(S_OutputGet(&now) && strcmp(now.device, wanted[i].device) == 0);
-        CHECK(now.channels == wanted[i].channels && now.spatial == wanted[i].spatial);
+    name[S_OUT_DEVICE_NAME - 1] = '\0';
+    static const int channels[] = {6, 6, 6, 6, 8, 2};
+    static const int frames[] = {1024, 1024, 1024, 256, 2048, 256};
+    const MoTechAudioOutputConfig wanted[] = {
+        {"auto", MOTECH_SPEAKERS_SURROUND51, false, MOTECH_AUDIO_LATENCY_BALANCED},
+        {"auto", MOTECH_SPEAKERS_SURROUND51, true, MOTECH_AUDIO_LATENCY_BALANCED},
+        {name, MOTECH_SPEAKERS_SURROUND51, true, MOTECH_AUDIO_LATENCY_BALANCED},
+        {name, MOTECH_SPEAKERS_SURROUND51, true, MOTECH_AUDIO_LATENCY_LOW},
+        {name, MOTECH_SPEAKERS_SURROUND71, true, MOTECH_AUDIO_LATENCY_SAFE},
+        {"phones", MOTECH_SPEAKERS_HEADPHONES, true, MOTECH_AUDIO_LATENCY_LOW}};
+    constexpr size_t CHANGES = sizeof wanted / sizeof wanted[0];
+    for (size_t i = 0; i < CHANGES; i++) {
+        CHECK(api->apply(api->self, &wanted[i]) == MOTECH_OK);
+        CHECK(in_force(output, &wanted[i], channels[i], frames[i]));
         CHECK(fake_out.opens == 2 + i && fake_out.closes == 1 + i && fake_out.live == 1 &&
               fake_out.rate == 22050);
     }
+    const MoTechAudioOutputConfig *const phones = &wanted[CHANGES - 1];
 
-    /* a refused open brings the previous output back */
+    /* a refused open brings the previous output back, and a mute stays on it */
+    CHECK(api->set_muted(api->self, true) == MOTECH_OK && fake_out.gain == 0.0f);
     fake_out.refuse = 1;
     fake_out.error = "busy";
-    const S_OutSdlConfig other = {.device = "speakers", .channels = 8};
-    CHECK(S_OutputReconfigure(&other, error, sizeof error) == MOTECH_ERR_IO);
-    CHECK(strcmp(error, "busy") == 0);
-    CHECK(strcmp(fake_out.device, "phones") == 0 && fake_out.channels == 2 &&
-          fake_out.spatial == S_OUT_SPATIAL_HRTF);
-    CHECK(S_OutputGet(&now) && strcmp(now.device, "phones") == 0 && now.channels == 2 &&
-          fake_out.live == 1);
+    const MoTechAudioOutputConfig other = {"speakers", MOTECH_SPEAKERS_SURROUND71, false,
+                                           MOTECH_AUDIO_LATENCY_SAFE};
+    CHECK(api->apply(api->self, &other) == MOTECH_ERR_IO);
+    CHECK(in_force(output, phones, 2, 256) && S_OutputStream(output) && fake_out.live == 1);
+    CHECK(fake_out.gain == 0.0f);
 
-    fake_out.refuse = 1;
-    fake_out.error = nullptr;
-    CHECK(S_OutputReconfigure(&other, error, sizeof error) == MOTECH_ERR_IO);
-    CHECK(strcmp(error, "the device did not open") == 0);
-
-    /* when the previous output does not come back either, the plugin has no device and says so */
+    /* when the previous output does not come back either there is no stream, until one opens */
     fake_out.refuse = 2;
-    fake_out.error = "gone";
-    CHECK(S_OutputReconfigure(&other, error, sizeof error) == MOTECH_ERR_IO);
-    CHECK(strcmp(error, "gone, and the previous output did not open again: gone") == 0);
-    CHECK(!S_OutputGet(&now) && fake_out.live == 0);
-    CHECK(S_OutputReconfigure(&same, error, sizeof error) == MOTECH_ERR_CONTRACT);
-    int16_t block[64];
-    CHECK(S_AudioApi()->mix_frames(S_AudioApi()->self, block, 32) == 32);
-    CHECK(S_CacheFlush() == MOTECH_OK);
-    S_Close();
+    CHECK(api->apply(api->self, &other) == MOTECH_ERR_IO);
+    CHECK(!S_OutputStream(output) && fake_out.live == 0);
+    CHECK(api->set_muted(api->self, false) == MOTECH_ERR_INVALID);
+    CHECK(api->apply(api->self, phones) == MOTECH_OK && S_OutputStream(output));
+    CHECK(in_force(output, phones, 2, 256) && fake_out.live == 1 && fake_out.gain == 0.0f);
+    CHECK(api->set_muted(api->self, false) == MOTECH_OK && fake_out.gain == 1.0f);
 
-    /* a new open starts from the default output again */
-    edge_reset();
-    CHECK(S_Open(edge_host()) == MOTECH_OK);
-    CHECK(S_OutputGet(&now) && strcmp(now.device, "auto") == 0 && now.channels == 0 &&
-          now.spatial == 0);
-    S_Close();
+    /* the layouts follow the channels of the device in force */
+    static const int native[] = {1, 2, 6, 8};
+    for (size_t i = 0; i < sizeof native / sizeof native[0]; i++) {
+        fake_out.native = native[i];
+        CHECK(api->apply(api->self, i % 2 ? phones : &first) == MOTECH_OK);
+        CHECK(api->speaker_layouts(api->self) == S_OutputLayouts(native[i]));
+    }
+    S_OutputClose(output);
     CHECK(fake_out.live == 0);
 }
 
@@ -223,7 +245,7 @@ int main(void) {
     check_descriptor();
     check_refused_opens();
     check_open_close();
-    check_reconfigure();
+    check_output();
     edge_free();
     return 0;
 }

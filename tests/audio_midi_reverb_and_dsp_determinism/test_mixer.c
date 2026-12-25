@@ -5,6 +5,7 @@
  */
 #include <string.h>
 
+#include "audio/tests/test_mixer.h"
 #include "det.h"
 #include "motech/status.h"
 
@@ -21,7 +22,7 @@ static uint64_t mix_voices(const void *arg) {
     const Mix *mix = arg;
     static DetSound sounds[32];
     const MoTechCvar volume = det_cvar(0.8f), music = det_cvar(0.5f);
-    S_Mixer *m = S_MixerCreate(DET_RATE, &volume, &music);
+    S_Mixer *m = test_mixer(DET_RATE, &volume, &music);
     CHECK(m);
     int ids[32] = {0};
     for (size_t i = 0; i < mix->voices; i++) {
@@ -93,7 +94,7 @@ static void check_pan_and_saturation(void) {
     static MoTechPcm pcm[32];
     const MoTechCvar volume = det_cvar(1.0f), music = det_cvar(1.0f);
     for (int sign = -1; sign <= 1; sign += 2) {
-        S_Mixer *m = S_MixerCreate(DET_RATE, &volume, &music);
+        S_Mixer *m = test_mixer(DET_RATE, &volume, &music);
         CHECK(m);
         int previous = 0;
         for (size_t i = 0; i < 32; i++) {
@@ -121,7 +122,7 @@ static void check_pan_and_saturation(void) {
 static void check_slot_order(void) {
     static DetSound sounds[33];
     const MoTechCvar volume = det_cvar(1.0f), music = det_cvar(1.0f);
-    S_Mixer *m = S_MixerCreate(DET_RATE, &volume, &music);
+    S_Mixer *m = test_mixer(DET_RATE, &volume, &music);
     CHECK(m);
     MoTechPlayDesc desc = {.gain = 0.5f, .loop = true};
     for (size_t i = 0; i < 33; i++)
@@ -152,7 +153,7 @@ static void check_mute_and_resume(void) {
     const MoTechCvar volume = det_cvar(0.8f), music = det_cvar(0.5f);
     uint64_t tail[2] = {DET_SEED, DET_SEED};
     for (size_t muted = 0; muted < 2; muted++) {
-        S_Mixer *m = S_MixerCreate(DET_RATE, &volume, &music);
+        S_Mixer *m = test_mixer(DET_RATE, &volume, &music);
         CHECK(m);
         const MoTechPlayDesc desc = {.pcm = &sound.pcm, .gain = 0.9f, .loop = true};
         const int id = S_MixerPlay(m, &desc);

@@ -7,6 +7,7 @@
 #include <math.h>
 #include <string.h>
 
+#include "audio/tests/test_mixer.h"
 #include "audio/s_midi.h"
 #include "audio/s_mixer.h"
 #include "check.h"
@@ -466,7 +467,7 @@ static void check_mixer_music_churn(const S_MidiBank *bank) {
     static const uint32_t fades[] = {0, 1, 37, 984, UINT32_MAX};
     static const float gains[] = {0.0f, 1.0f, -FLT_MAX, FLT_MAX, FLT_TRUE_MIN};
     const MoTechCvar full = {.value = 1.0f};
-    S_Mixer *m = S_MixerCreate(RATE, &full, &full);
+    S_Mixer *m = test_mixer(RATE, &full, &full);
     CHECK(m != nullptr);
     int16_t out[2 * 384];
     S_MidiSong *song = held_song(nullptr);

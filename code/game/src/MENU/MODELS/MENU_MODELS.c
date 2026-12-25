@@ -3,7 +3,7 @@
  * @module The turning models of the Create Match pages, the fighters of the mission tree and the live view of the arena.
  *
  * The cartridge draws both through the one full screen camera of the menu, so a model stands where its table puts it on the
- * 284 by 222 grid. The fit lays that grid over the page, and the models land in front of the page at any window shape.
+ * 284 by 222 grid. The fit lays that grid over the page box, and the models land in front of the page at any window shape.
  */
 #include "MENU/MENU_MODELS.H"
 
@@ -124,14 +124,19 @@ void Menu_PlaceLoadoutItem(MenuModelItem *item, s32 player) {
  */
 static void draw_model(MenuModelItem *item) {
     uint32_t target_w = 0, target_h = 0;
-    const MwuiRect grid = {0.0f, 0.0f, PREVIEW_GRID_COLUMNS, PREVIEW_GRID_ROWS};
 
     Hud_TargetSize(&target_w, &target_h);
-    const MwuiRect page = mwui_page_box((MwuiRect){0.0f, 0.0f, (float)target_w, (float)target_h},
-                                        (MwuiCells){0.0f, 0.0f, PREVIEW_GRID_COLUMNS, PREVIEW_GRID_ROWS});
-    if (!preview_fit((float)target_w, (float)target_h, grid, page, &g_selectPreviewFit)) {
+    const float w = (float)target_w, h = (float)target_h;
+    const MwuiRect page = mwui_page_box((MwuiRect){0.0f, 0.0f, w, h},
+                                        (MwuiCells){0.0f, 0.0f, MWUI_PAGE_COLUMNS, MWUI_PAGE_ROWS});
+    if (!(page.x1 > page.x0) || !(page.y1 > page.y0)) {
         return; /* the target is so small that the page holds no pixel */
     }
+    /* The camera's picture covers the page box edge for edge, so each axis takes its own scale, as the page's art does. */
+    g_selectPreviewFit = (PreviewFit){.scale_x = (page.x1 - page.x0) / w,
+                                      .scale_y = (page.y1 - page.y0) / h,
+                                      .offset_x = (page.x0 + page.x1) / w - 1.0f,
+                                      .offset_y = 1.0f - (page.y0 + page.y1) / h};
     g_selectPreviewState = (R_ModelState){.preview = true, .overlay = true, .owner = 1};
     Preview_DrawMenuModelItem(item);
     g_selectPreviewState = (R_ModelState){0};
@@ -208,7 +213,7 @@ static void open_view(void) {
     place_view();
     Pools_ResetActorPools(g_gameSession.players, 1);
     Player_InitializePlayerPool(g_gameSession.menu, 1, 0);
-    Scene_SetSelection(&g_world, ~Track_RequestTrackByKey(TRACK_IDLE), 0);
+    Scene_SetSelection(&g_world, -Track_RequestTrackByKey(TRACK_IDLE) - 1, 0);
     if (Cache_GetResourceActivityState() == 0) { /* an idle cache loads nothing the scene asks for */
         Cache_SetResourceActivityState(1);
     }
@@ -302,8 +307,11 @@ void Menu_StepArenaView(void) {
         Cinema_ReleaseSequenceContext();
         return;
     }
-    if (level >= 0 && s_view_rest < ARENA_REST_FRAMES && ++s_view_rest == ARENA_REST_FRAMES) {
-        place_view();
-        Menu_SetOptionsSceneSelection(level + TRACK_FIRST_ARENA);
+    if (level >= 0 && s_view_rest < ARENA_REST_FRAMES) {
+        s_view_rest++;
+        if (s_view_rest == ARENA_REST_FRAMES) {
+            place_view();
+            Menu_SetOptionsSceneSelection(level + TRACK_FIRST_ARENA);
+        }
     }
 }

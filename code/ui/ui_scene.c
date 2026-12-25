@@ -101,7 +101,7 @@ static bool has_area(MwuiRect box)
 static int solve_scene(const UI_Scene *scene, float target_w, float target_h, MwuiBox *boxes, int *count,
                        float *scale_out)
 {
-    /* The words of a cartridge page keep their size to its grid, which covers the centred 4:3 rectangle of the target. */
+    /* The words of a cartridge page keep the size of a 4:3 fit in the target, so a wide window does not grow them. */
     const float scale = scene->root->kind == MWUI_PAGE
                             ? 3.0f * fminf(target_w / 4.0f, target_h / 3.0f) / scene->design_h
                             : fminf(target_w / scene->design_w, target_h / scene->design_h);

@@ -25,8 +25,7 @@ enum {
     SCREEN_CONTAINER_NONE = 0,
     SCREEN_CONTAINER_SPLIT_RAIL = 1,
     SCREEN_CONTAINER_THREE_COLUMN = 2,
-    /* A whole 4:3 page (the Controller Pak) stretched to the window as a nine rect: the corner columns keep the
-     * cartridge's proportion, the middle takes the extra width, and the stone fills the window. */
+    /* The Controller Pak page: a menu page whose stone and steel band reach both sides of the window. */
     SCREEN_CONTAINER_NINE_PAGE = 3
 };
 

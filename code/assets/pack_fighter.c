@@ -21,9 +21,7 @@ enum { KEY_FLOATS = 7, KEY_BYTES = KEY_FLOATS * 4, TRACK_HEADER_BYTES = 16, FILE
 #define LENGTH_SLACK 0.001f
 #define HINGE_LEAST_SINE 0.052336f /* 3 degrees */
 
-static const char *const clip_names[PACK_CLIP_COUNT] = {
-    "portrait",  "idle_breath",  "run",   "run_back", "strafe_left", "strafe_right", "jump", "climb",
-    "swim_idle", "swim_forward", "shoot", "pain",     "death"};
+static_assert((int)PACK_CLIP_COUNT == (int)PACK_MOVE_NAMES, "a clip for each named move");
 static const char *const tag_names[PACK_TAG_COUNT] = {"tag_weapon", "tag_muzzle", "tag_head", "tag_chest", "tag_flag"};
 
 typedef struct {
@@ -229,7 +227,7 @@ static int store(Reader *r, const uint8_t *tracks, const size_t offsets[PACK_CLI
             float *key = *keys;
             memcpy(key, tracks + offsets[c] + k * KEY_BYTES, KEY_BYTES);
             if (!isfinite(key[0]) || !isfinite(key[1]) || !isfinite(key[2]) || !is_unit(key + 3))
-                return refuse(r, "a key of %s has a turn off unit length", clip_names[c]);
+                return refuse(r, "a key of %s has a turn off unit length", Pack_MoveNames[c]);
             const MoTechQuat turn = motech_quat_normalize(motech_quat(key[3], key[4], key[5], key[6]));
             memcpy(key + 3, &turn, sizeof turn);
         }

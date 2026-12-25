@@ -10,6 +10,7 @@
 #include "assets/particle_sounds.h"
 #include "test_check.h"
 
+#include <errno.h>
 #include <math.h>
 #include <stdint.h>
 #include <string.h>
@@ -229,6 +230,8 @@ static Zip make_zip(void) {
 static char g_zip_path[] = "pk3_edges_XXXXXX";
 
 static Pack_Pk3 *open_bytes(const void *bytes, size_t size, bool mapped) {
+    /* A new file each time: rewriting one in place makes ext4 flush it on close. */
+    CHECK(unlink(g_zip_path) == 0 || errno == ENOENT);
     FILE *file = fopen(g_zip_path, "wb");
     CHECK(file != nullptr);
     CHECK(fwrite(bytes, 1, size, file) == size);

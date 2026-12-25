@@ -101,9 +101,9 @@ static void record_one_player(int seat) {
         Defs_SetBitValue(&profile->groupFlags, 2, 1);
     }
     if (g_selectedLevelId >= TRIAL_LAST) {
-        const s32 character = g_gameSettings.playerSettings[seat].character;
+        const s8 character = g_gameSettings.playerSettings[seat].character;
         if (character >= 0) {
-            Defs_SetBitValue(profile->kindFlags, character, 1);
+            Defs_SetBitValue(profile->kindFlags, (u8)character, 1);
         }
         memset(profile->levelFlags[0], 0, sizeof profile->levelFlags[0]);
         (void)Achieve_AwardCharacterCompletionUnlock(seat);

@@ -112,7 +112,8 @@ s32 Achieve_AwardCharacterCompletionUnlock(s32 p) {
     if (g_gameSettings.controllerMode != 1 || g_gameSettings.counters.humanWon != 1 || g_selectedLevelId < 35) {
         return given;
     }
-    const s32 character = g_gameSettings.playerSettings[p].character;
+    /* A negative character reads as one with no flag. */
+    const u8 character = (u8)g_gameSettings.playerSettings[p].character;
     const s32 flag = character_flag(character);
     if (flag >= 0 && Player_TestAchievementFlag7(record, flag) == 0) {
         Player_SetAchievementFlag7(record, flag);

@@ -486,7 +486,17 @@ static void quit_without_an_audio_device(void) {
     s_audio = MOTECH_OK;
 }
 
+/** A missing action and an owner that is no pause screen are refused and leave the match as it stands. */
+static void strangers_are_refused(void) {
+    paused_match(1, 0);
+    Test_Check(G_MenuPauseAction(PAUSE_SCREEN_ROOT, nullptr) == MOTECH_ERR_INVALID, "no action");
+    Test_Check(act(-1, MWUI_ACT_ACTIVATE, PAUSE_ROW_YES, 0) == MOTECH_ERR_NOT_FOUND, "no screen");
+    Test_Check(s_log[0] == '\0' && g_gameSession.mode == MATCH_MODE && g_gameSession.clockPaused == 1,
+               "a refusal calls nothing");
+}
+
 int main(void) {
+    strangers_are_refused();
     options_keeps_the_clock_stopped();
     the_console_stands_with_the_pause();
     rows_reach_the_match();

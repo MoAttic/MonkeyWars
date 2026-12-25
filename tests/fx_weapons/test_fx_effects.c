@@ -208,6 +208,40 @@ static void test_timers(void) {
     Fx_UpdateTimedCallbacks(0);
 }
 
+/** A repeating timer and a ribbon's life keep their length in time at a slow and a fast tick rate. */
+static void test_tick_rates(void) {
+    static const int rates[] = {37, 984};
+    static struct CROMSwoosh_t record;
+    for (size_t i = 0; i < sizeof rates / sizeof rates[0]; i++) {
+        const int rate = rates[i];
+        g_frameElapsedTime = 1.0f / (f32)rate;
+
+        reset_world();
+        calls = 0;
+        Fx_AddTimedCallback(&world, count_call, 0, 4, 1.0f);
+        int at[4] = {0};
+        for (int tick = 1; tick <= 4 * rate; tick++) {
+            const int before = calls;
+            Fx_UpdateTimedCallbacks(&world);
+            if (calls > before && calls <= 4) at[calls - 1] = tick;
+        }
+        Test_Check(calls == 4 && at[0] == 1, "the first call is at once and no call is added");
+        for (int call = 1; call < 4; call++)
+            Test_Check(at[call] >= call * rate - 1 && at[call] <= call * rate + 1, "one call a second without drift");
+
+        ItemMenuRenderNode *ribbon = take_ribbon();
+        ribbon->node = &record;
+        ribbon->value = 1.0f;
+        for (int tick = 0; tick < rate / 2; tick++) Fx_UpdateRibbonLifetime(&world, ribbon);
+        Test_Check(fabsf(ribbon->value + ribbon->total - 1.0f) < 0.001f, "the life spent is the time run");
+        Test_Check(ribbon->value > 0.45f, "half a second leaves about half a life");
+        for (int tick = 0; tick < rate; tick++) Fx_UpdateRibbonLifetime(&world, ribbon);
+        Test_Check(ribbon->value == 0.0f, "the life stops at zero");
+        Test_Check(g_frameElapsedTime == 1.0f / (f32)rate, "the step of the frame is kept");
+    }
+    g_frameElapsedTime = 1.0f;
+}
+
 static void test_contribution(void) {
     f32 value = NAN;
     Fx_ClampScalarRange(&value);
@@ -276,6 +310,7 @@ int main(void) {
     test_frames();
     test_marks();
     test_timers();
+    test_tick_rates();
     test_contribution();
     test_dead_ribbon_row();
     test_nothing_to_draw();

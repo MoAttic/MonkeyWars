@@ -9,8 +9,11 @@
 #include "COMMON/PICKUP_DEFINITIONS.H"
 #include "test_check.h"
 
+#include <math.h>
 #include <string.h>
 
+extern float g_playerWalkAnimationSwapTime;
+extern float g_playerWalkFireFA0Duration;
 extern s32 Pickup_CanCollect(void *prop, SharedPlayer *actor);
 extern s32 Playerai_SelectCharacterSound(SharedPlayer *player, s32 baseSoundId);
 extern void Playerai_DrawAimHud(SharedPlayer *player, void *view);
@@ -135,6 +138,13 @@ static void check_walking(void)
     Test_Check(walk(BODY_MODEL, 2010, 100.0f) == 2010, "an ordinary player keeps its step");
     Test_Check(walk(FRAG_TAG_MODEL, 2010, 100.0f) == 2011, "the Frag Tag model changes its step");
     Test_Check(walk(FRAG_TAG_MODEL, 2011, 0.0f) == 2010, "the Frag Tag model returns to its first step");
+    /* Both limits belong to the later side, so a track that any tick rate lands exactly on them has passed them. */
+    Test_Check(walk(FIRST_MODEL, 4000, nextafterf(g_playerWalkFireFA0Duration, 0.0f)) == 4000,
+               "the first attack still runs just before its end");
+    Test_Check(walk(FIRST_MODEL, 4000, g_playerWalkFireFA0Duration) == 2010, "the first attack is over at its end");
+    Test_Check(walk(FRAG_TAG_MODEL, 2010, nextafterf(g_playerWalkAnimationSwapTime, 0.0f)) == 2010,
+               "the step holds just before the swap time");
+    Test_Check(walk(FRAG_TAG_MODEL, 2010, g_playerWalkAnimationSwapTime) == 2011, "the step changes at the swap time");
 }
 
 /**

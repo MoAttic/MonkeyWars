@@ -68,6 +68,30 @@ static void test_fades(void) {
     Test_Check(animator.rgb[0] == 10.0f && animator.rgb[2] == 30.0f && animator.alpha == 40.0f, "a colour does the same");
 }
 
+/** A one second fade and the wait after it take the same time at a slow and a fast tick rate. */
+static void test_tick_rates(void) {
+    static const int rates[] = {37, 984};
+    for (size_t i = 0; i < sizeof rates / sizeof rates[0]; i++) {
+        const int rate = rates[i];
+        static f32 script[] = {4, 10.0f, 1.0f, 1, 1.0f, 3, 7.0f, 0};
+        Animator animator = start(script);
+        g_frameElapsedTime = 1.0f / (f32)rate;
+        Fx_UpdateAnimatorScript(&animator); /* reads the fade */
+        const int half = rate / 2;
+        for (int tick = 0; tick < half; tick++) {
+            Fx_UpdateAnimatorScript(&animator);
+        }
+        Test_Check(fabsf(animator.value - 10.0f * (f32)half / (f32)rate) < 0.01f, "the fade follows the clock");
+        int ticks = half;
+        while (animator.value != 7.0f && ticks < 3 * rate) {
+            Fx_UpdateAnimatorScript(&animator);
+            ++ticks;
+        }
+        Test_Check(ticks >= 2 * rate - 1 && ticks <= 2 * rate + 3, "the fade and the wait last two seconds");
+    }
+    g_frameElapsedTime = 1.0f;
+}
+
 static void test_broken_scripts(void) {
     static f32 spinning[] = {7, 0.0f, 8};
     Animator animator = start(spinning);
@@ -113,6 +137,7 @@ static void test_fill_mode(void) {
 
 int main(void) {
     test_fades();
+    test_tick_rates();
     test_broken_scripts();
     test_fill_mode();
     puts("fx_animator: ok");

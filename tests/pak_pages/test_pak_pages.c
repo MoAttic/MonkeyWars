@@ -245,6 +245,35 @@ static int every_page_builds(void)
 }
 
 /**
+ * Every page solves in odd window shapes at the scale of a cartridge page, with each focusable row inside the window.
+ */
+static void every_page_fits_odd_windows(void)
+{
+    static const float windows[][2] = {{20000, 10984}, {1337, 777}, {419, 1999}};
+    const MwuiTheme *theme = mwui_theme_shared();
+    static MwuiBox boxes[UI_SCENE_MAX_BOXES];
+    PakState *state = Pak_State();
+    for (size_t w = 0; w < sizeof windows / sizeof windows[0]; ++w) {
+        const float width = windows[w][0], height = windows[w][1];
+        const float fit = width / 4 < height / 3 ? width / 4 : height / 3;
+        for (int page = 0; page < PAK_PAGE_COUNT; ++page) {
+            int focus = 0;
+            state->page = (PakPage)page;
+            const MwuiNode *root = Pak_PageBuild(nullptr, &focus);
+            TEST_CHECK(root && root->kind == MWUI_PAGE);
+            const int count = mwui_layout(root, theme, (MwuiRect){0, 0, width, height}, 3 * fit / theme->design_h, boxes,
+                                          UI_SCENE_MAX_BOXES);
+            TEST_CHECK(count > 0 && mwui_focus_first(boxes, count) != 0);
+            for (int i = 0; i < count; ++i) {
+                const MwuiRect r = boxes[i].rect;
+                TEST_CHECK(!boxes[i].focusable || (r.x0 >= 0 && r.y0 >= 0 && r.x1 <= width && r.y1 <= height &&
+                                                   r.x1 > r.x0 && r.y1 > r.y0));
+            }
+        }
+    }
+}
+
+/**
  * Clicks the row with an id on the page now up, as UI_ScreenInput does after the pointer solved it.
  * @param id The row id.
  * @return The status of G_MenuPakAction.
@@ -825,6 +854,7 @@ int main(void)
     players_edit_through_the_checksum();
     Pak_Begin();
     TEST_CHECK(PAK_PAGE_COUNT == 5 && every_page_builds() == PAK_PAGE_COUNT);
+    every_page_fits_odd_windows();
     TEST_CHECK(Pak_PageText(nullptr, "pak.notes") == nullptr && Pak_PageText(nullptr, "pak.dexdrive") == nullptr &&
                Pak_PageText(nullptr, "pak.erase") == nullptr && Pak_PageText(nullptr, "pak.note.0") == nullptr &&
                Pak_PageText(nullptr, "pak.dex.save") == nullptr && Pak_PageText(nullptr, "pak.free") == nullptr);

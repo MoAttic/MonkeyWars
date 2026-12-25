@@ -132,6 +132,12 @@ static void test_reconstruct(void)
     Route_SearchPathByKey(&g_navigationGraph, 0);
     Route_ReconstructSearchPath(&g_navigationGraph, route, QUEUE);
     Test_Check(route_is(route, 1, 2, -1, -1), "a short route leaves out the start and ends in -1");
+
+    memset(route, 0, sizeof route);
+    Route_ReconstructSearchPath(&g_navigationGraph, route, 1);
+    Test_Check(route_is(route, 1, 0, 0, 0), "a route of one place holds the next node and writes no further");
+    Route_ReconstructSearchPath(&g_navigationGraph, route, 0);
+    Test_Check(route_is(route, 1, 0, 0, 0), "a route of no place writes nothing");
 }
 
 static void test_search_without_goal(void)

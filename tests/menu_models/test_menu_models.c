@@ -390,14 +390,17 @@ int main(void) {
     check_plan();
     check_pause();
     s_match = (MatchState){0};
-    s_width = 0;
-    s_height = 0;
-    s_draws = 0;
-    s_top = MATCH_SCREEN_SCENARIO;
-    Menu_DrawModels();
-    s_top = UI_SELECT_OWNER_EQUIPMENT;
-    Menu_DrawModels();
-    Test_Check(s_draws == 0, "a window with no pixel draws no model");
+    static const uint32_t empty[][2] = {{0, 0}, {0, 1999}, {20000, 0}};
+    for (size_t i = 0; i < sizeof empty / sizeof empty[0]; i++) {
+        s_width = empty[i][0];
+        s_height = empty[i][1];
+        s_draws = 0;
+        s_top = MATCH_SCREEN_SCENARIO;
+        Menu_DrawModels();
+        s_top = UI_SELECT_OWNER_EQUIPMENT;
+        Menu_DrawModels();
+        Test_Check(s_draws == 0, "a window with no pixel on a side draws no model");
+    }
     Test_Check(memcmp(g_menuModelPreviewLighting, lighting, sizeof lighting) == 0,
                "the menu preview lights keep their shading from the bottom right");
     return 0;

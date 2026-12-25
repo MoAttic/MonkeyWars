@@ -8,6 +8,7 @@
    5. Every row with words finds them and every image row names a picture.
    6. The main menu shows the whoosh frame while the sweep runs and takes no focus. */
 #include <assert.h>
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -52,10 +53,17 @@ static void walk(const UI_ScreenDef *def, const MwuiNode *node) {
     }
 }
 
-/* Solves a tree in a window of the given pixel size. */
-static int solve(const MwuiNode *root, float width, float height, MwuiBox *boxes) {
+/* Solves a tree in a window of the given pixel size at a text scale. */
+static int solve(const MwuiNode *root, float width, float height, float scale, MwuiBox *boxes) {
     const MwuiRect view = {0.0f, 0.0f, width, height};
-    return mwui_layout(root, mwui_theme_shared(), view, 1.0f, boxes, BOX_MAX);
+    return mwui_layout(root, mwui_theme_shared(), view, scale, boxes, BOX_MAX);
+}
+
+/* The scale the scene gives a tree of this kind in a window of this size. */
+static float scene_scale(const MwuiNode *root, float width, float height) {
+    const MwuiTheme *theme = mwui_theme_shared();
+    return root->kind == MWUI_PAGE ? 3.0f * fminf(width / 4.0f, height / 3.0f) / theme->design_h
+                                   : fminf(width / theme->design_w, height / theme->design_h);
 }
 
 static void test_registration(void) {
@@ -85,7 +93,8 @@ static void test_descriptors(void) {
 }
 
 static void test_trees(void) {
-    static const float windows[][2] = {{1280.0f, 720.0f}, {900.0f, 900.0f}, {2560.0f, 720.0f}};
+    static const float windows[][2] = {{1280.0f, 720.0f},     {900.0f, 900.0f},   {2560.0f, 720.0f},
+                                       {20000.0f, 10984.0f}, {1337.0f, 777.0f},  {419.0f, 1999.0f}};
     for (int i = 0; i < def_count; ++i) {
         int focus = -1;
         const MwuiNode *root = defs[i].build(defs[i].state, &focus);
@@ -93,7 +102,9 @@ static void test_trees(void) {
         walk(&defs[i], root);
         for (size_t w = 0; w < sizeof windows / sizeof windows[0]; ++w) {
             MwuiBox boxes[BOX_MAX];
-            const int count = solve(root, windows[w][0], windows[w][1], boxes);
+            /* The three odd shapes solve at the scale of the game, the first three at one pixel a unit. */
+            const float scale = w < 3 ? 1.0f : scene_scale(root, windows[w][0], windows[w][1]);
+            const int count = solve(root, windows[w][0], windows[w][1], scale, boxes);
             assert(count > 0);
             if (focus == TITLE_ID_NONE) {
                 assert(mwui_focus_first(boxes, count) == 0);
@@ -185,7 +196,39 @@ static void test_cartridge_words(void) {
     puts("ok: title words are cartridge strings");
 }
 
+/* The press prompt breathes over the 30 Hz game ticks without a jump, whatever rate the pictures come at. */
+static void test_prompt_rates(void) {
+    static const int rates[] = {37, 984};
+    enum { TICK_RATE = 30, SECONDS = 3 };
+    for (size_t i = 0; i < sizeof rates / sizeof rates[0]; ++i) {
+        const int rate = rates[i];
+        /* One tick moves the cosine by a sixth of a radian, which moves the opacity by at most this much. */
+        const float most = (100.0f / 255.0f) / 6.0f * (float)TICK_RATE / (float)rate + 1e-4f;
+        int ticks = 0;
+        TitlePrompt_Reset();
+        float last = TitlePrompt_Alpha();
+        float low = last, high = last;
+        for (int frame = 1; frame <= SECONDS * rate; ++frame) {
+            while (ticks < frame * TICK_RATE / rate) {
+                (void)TitlePrompt_Tick();
+                ++ticks;
+            }
+            TitlePrompt_PhaseSet((double)(frame * TICK_RATE % rate) / rate);
+            const float alpha = TitlePrompt_Alpha();
+            assert(fabsf(alpha - last) <= most);
+            last = alpha;
+            low = fminf(low, alpha);
+            high = fmaxf(high, alpha);
+        }
+        assert(low >= 0.196f - 1e-3f && low < 0.21f && high <= 0.981f && high > 0.97f);
+    }
+    TitlePrompt_PhaseSet(1.0);
+    TitlePrompt_Reset();
+    puts("ok: the press prompt fades evenly at 37 Hz and 984 Hz");
+}
+
 int main(void) {
+    test_prompt_rates();
     test_registration();
     test_cartridge_words();
     test_descriptors();

@@ -65,7 +65,7 @@ static void check_untouched(const char *what)
 static void check_tiers(void)
 {
     static const struct { int count, weapon_thirteen, weapon_thirty_one; } tiers[] = {
-        {0, 0, 0}, {1, 0, 0}, {2, 2, 0}, {25, 2, 0}, {26, 2, 2}, {28, 3, 2}, {49, 3, 2}, {50, 3, 3},
+        {0, 0, 0}, {1, 0, 0}, {2, 2, 0}, {3, 2, 0}, {25, 2, 0}, {26, 2, 2}, {27, 2, 2}, {28, 3, 2}, {49, 3, 2}, {50, 3, 3},
     };
     for (size_t i = 0; i < sizeof tiers / sizeof tiers[0]; i++) {
         reset();

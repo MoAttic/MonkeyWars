@@ -191,9 +191,9 @@ static void observe(RunnerScript *script, const RunnerView *view)
 }
 
 /* A triangle wave of the given period between -amplitude and amplitude. */
-static int triangle(long long t, long long period, int amplitude)
+static int triangle(unsigned long long t, long long period, int amplitude)
 {
-    const long long phase = t % period;
+    const long long phase = (long long)(t % (unsigned long long)period);
     const long long half = period / 2;
     const long long ramp = phase < half ? phase : period - phase;
     return (int)(-amplitude + (2LL * amplitude * ramp) / half);
@@ -203,7 +203,8 @@ void runner_combat_pad(int pad, long poll, RunnerPad *out)
 {
     memset(out, 0, sizeof *out);
     if (pad < 0 || pad >= RUNNER_PADS || poll < 0) return;
-    const long long t = poll + 37LL * pad;
+    /* Unsigned: a poll near LONG_MAX plus the pad's phase passes the signed range. */
+    const unsigned long long t = (unsigned long long)poll + 37ULL * (unsigned)pad;
     out->x = (int8_t)triangle(t, 90LL + 14LL * pad, 60); /* turn back and forth */
     /* The stick walks (Y forward and back) and turns (X). C up and C down look up and down, so a held C up pitches the
      * view into the ceiling: no combat pad presses either. */

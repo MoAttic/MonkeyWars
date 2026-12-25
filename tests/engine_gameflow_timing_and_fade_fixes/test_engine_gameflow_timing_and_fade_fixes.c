@@ -72,6 +72,7 @@ void *g_creditsLocalizedLines[] = {(void *)s_lines};
 static int s_sprites, s_veil, s_target, s_target_calls, s_initialized, s_round_players;
 static f32 s_fill_corner[2], s_sprite_scale[2];
 static int s_fill_alpha, s_image_width, s_image_height;
+static int s_slot_ready, s_showcase_frames;
 
 void Hud_Fill(float, float, float x1, float y1, uint8_t, uint8_t, uint8_t, uint8_t a) {
     s_fill_corner[0] = x1;
@@ -111,11 +112,16 @@ void G_Fatal(const char *format, ...) {
     exit(EXIT_FAILURE);
 }
 s32 Cache_FinishResourceSlot(void) {
-    return 0;
+    return s_slot_ready;
+}
+void G_ShowcaseFrame(void) {
+    s_showcase_frames++;
 }
 void Cache_SelectResourceSlot(s32 heap, s32 slot) {}
 void Cache_RunCompactionPasses(s32 heap) {}
-void Game_FrameBuilt(void *ring, void *frame) {}
+void Game_FrameBuilt(void *ring, void *frame) {
+    g_gameFrameCounter++;
+}
 void Game_FrameSkipped(void) {}
 void BeginFrameDisplayList(void *session) {}
 void CCinema_UpdateSequence(void) {}
@@ -254,6 +260,11 @@ static void checkFrameTiming(void) {
     Test_Check(s_session->transitionTime == (f32)steps * GAME_FRAME_TIME_UNITS,
                "the mode time counts fixed steps");
     Test_Check(s_veil == 0, "a finished fade builds no veil");
+    Test_Check(s_showcase_frames == 0, "a skipped frame steps no showcase");
+    s_slot_ready = 1;
+    UpdateFrameTiming(s_session);
+    s_slot_ready = 0;
+    Test_Check(s_showcase_frames == 1, "a built frame steps the showcase once");
 }
 
 /* The walk stops on the terminator and leaves the credits when the last delay runs out. */

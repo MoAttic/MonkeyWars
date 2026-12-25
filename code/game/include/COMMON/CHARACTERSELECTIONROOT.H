@@ -12,10 +12,6 @@
 
 
 
-extern void Menu_RefreshCharacterUnlocks(void);
-
-
-
 struct RosterSlot;
 typedef struct RosterSlot RosterSlot;
 
@@ -162,8 +158,6 @@ struct StateMenuCancelCharacterConfirmation {
 
 
 extern s32 Menu_CountPendingCharacterSelections(void);
-
-extern void Menu_RefreshPlayerCharacterVariants(s32);
 #if defined(__has_include)
 #endif
 #endif

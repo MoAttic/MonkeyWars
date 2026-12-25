@@ -14,14 +14,6 @@
 
 
 
-extern void Focus_RefreshUnlockedFocusLabel(void);
-
-extern void Focus_RefreshProfileStatistics(void);
-
-extern void Focus_UpdateFocusCaption(void);
-
-extern void Focus_ShowUnlockedEntries(s32 style);
-
 extern void Model_SetPreviewRenderFlags(struct MenuModelItem *, s32);
 #if defined(__has_include)
 #endif

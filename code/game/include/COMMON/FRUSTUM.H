@@ -14,8 +14,4 @@ typedef struct Frustum Frustum;
 extern float g_planeParallelSegmentFraction;
 
 extern s32 Visdata_TestBoxAgainstPlane(f32 *plane, f32 *boxBounds);
-
-extern void *Node_GetScreenData(s32 index);
-
-s32 Node_IsValidScreenIndex(s32);
 #endif

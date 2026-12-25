@@ -43,8 +43,6 @@ typedef struct MenuPointerEntry MenuPointerEntry;
 struct CheatCode;
 typedef struct CheatCode CheatCode;
 
-extern void Preview_DrawMenuModelItem_Setupresults(char *);
-
 #if defined(__has_include)
 #endif
 #endif

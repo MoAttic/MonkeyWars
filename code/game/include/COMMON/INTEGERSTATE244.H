@@ -122,7 +122,7 @@ extern void Playerai_NoopRoundEndWaitFirst_de(struct SharedPlayer *sharedPlayer,
 extern void Graphu64_EaseValueToward(f32 *value, f32 target, f32 rate);
 extern void Player_UpdateLeapMotion(struct SharedPlayer *sharedPlayer, struct LevelActor *bodyActor);
 
-extern void Player_UpdateRunEndPlayer(void *);
+extern void Player_UpdateRunEndPlayer(struct SharedPlayer *);
 extern void Playerai_TryStartPlayerSequence(struct SharedPlayer *a, void *b, int c);
 
 extern void Playerai_ApplyProjectileStatus(void *playerObject, void *projectileEvent);

@@ -142,9 +142,6 @@ struct LinkPair;
 
 struct AudioInstrumentPackView;
 
-extern s16 SoundInfo_GetGroup(void *);
-extern s16 SoundInfo_GetSample(void *);
-extern s8 SoundInfo_GetPitch(void *);
 #if defined(__has_include)
 #endif
 #endif

@@ -10,9 +10,6 @@
 
 
 
-extern void Menu_ReturnToPreviousScreen(void);
-
-
 typedef s32 (*MenuElementHandler)(void *element, s32 event, s32 eventPayload, s32 eventValue, s32 eventExtra);
 
 struct Element;
@@ -31,8 +28,6 @@ typedef struct Element Element;
 
 
 
-extern void Menu_PopScreen(void);
-
 /* Draw providers use several existing aggregate declarations. Registration
  * stores these functions; this type does not prescribe a call signature. */
 typedef void (*MenuDrawHandler)();
@@ -49,9 +44,6 @@ struct MenuHandlerEntry {
 };
 
 
-extern void Menu_SetKindEventHandler(s32 id, s32 mode, MenuElementHandler handler);
-
-
 extern int g_dispatchingScreenOwner;
 
 struct MenuObjectContextEntry;
@@ -62,8 +54,6 @@ struct MenuObjectContextEntry {
     void *context;
 };
 struct MenuObjectContextEntry;
-
-extern void Menu_DestroyScreenManager(void);
 
 struct Widget;
 struct Widget {
@@ -100,15 +90,8 @@ struct ScreenManager;
 
 struct ScreenManager;
 
-extern s32 Menu_InvokeKindEventHandler(void *widget, s32 event, s32 itemId, s32 value, s32 context);
-
-extern unsigned int Menu_GetScreenStackDepth(void);
-
 extern int g_screenDrawHeight;
 
-
-
-extern void Menu_SetPagingEnabled(s32 enabled);
 
 struct ScreenManager;
 
@@ -119,8 +102,6 @@ extern float g_menuDefaultEventWord;
 
 struct ObjRecAt40V1;
 
-
-extern MenuElementHandler FindKindHandler(s32 kind);
 
 struct MenuDrawEventArgs;
 
@@ -143,11 +124,6 @@ struct ScreenManager;
 
 
 extern int g_menuElementLoadPeak;
-
-extern void Menu_SetKindHandlerFlags(s32 kind, s32 flags);
-
-
-extern void Menu_DrawScreenStack(void);
 
 struct ScreenManager;
 struct ScreenManager {
@@ -183,49 +159,6 @@ typedef struct MenuDrawEventArgs MenuDrawEventArgs;
 
 struct Widget;
 typedef struct Widget Widget;
-
-
-
-/* Callable low-address aliases of the native code providers. The cartridge
- * registers these entry addresses, not overlay file ranges or data objects. */
-/* ENG_DrawNumericWidgetChildren_Address: ENG_DrawNumericWidgetChildren */
-extern void ENG_DrawNumericWidgetChildren();
-/* Menu_KindNineDrawHandlerAddress: second return stub in Menu_ReturnStubPairGerman (+8) */
-extern s32 Frontend_ReturnZeroCallback();
-/* Menu_KindNineEventHandlerAddress: Menu_DrawClippedWidgetSiblings */
-extern void Frontend_DrawChildListWithClip();
-/* Menu_KindElevenDrawHandlerAddress: Node_DispatchTypedWidgetEvent */
-extern s32 Node_DispatchTypedWidgetEvent(void *element, s32 event, s32 source, s32 parameter, s32 value);
-/* Menu_KindElevenEventHandlerAddress: Node_DrawGridListCells */
-extern void Node_DrawGridListCells();
-/* g_SmpFrameAnim_DispatchEventAddress: SmpFrameAnim_DispatchEvent */
-extern s32 SmpFrameAnim_DispatchEvent(void *, s32, s32, s32, s32);
-/* g_SmpFrameAnim_IgnoreEventAddress: SmpFrameAnim_IgnoreEvent */
-extern void SmpFrameAnim_IgnoreEvent();
-/* g_SmpFlicker_DispatchEventAddress: SmpFlicker_DispatchEvent */
-extern s32 SmpFlicker_DispatchEvent(void *, s32, s32, s32, s32);
-/* g_SmpFlicker_IgnoreEventAddress: SmpFlicker_IgnoreEvent */
-extern void SmpFlicker_IgnoreEvent();
-/* g_SmpSlider_DispatchTransitionEventAddress: SmpSlider_DispatchTransitionEvent */
-extern s32 SmpSlider_DispatchTransitionEvent(void *, s32, s32, s32, s32);
-/* g_SmpSlider_IgnoreFormattedMessageAddress: SmpSlider_IgnoreFormattedMessage */
-extern void SmpSlider_IgnoreFormattedMessage(void *, const char *, ...);
-/* g_SmpSlider_DispatchSliderEventAddress: SmpSlider_DispatchSliderEvent */
-extern s32 SmpSlider_DispatchSliderEvent(void *, s32, s32, s32, s32);
-/* g_SmpSlider_DrawSliderWidgetAddress: SmpSlider_DrawSliderWidget_Integerstate530 */
-extern void SmpSlider_DrawSliderWidget();
-/* g_SmpButton_DispatchListEventAddress: SmpButton_DispatchListEvent */
-extern s32 SmpButton_DispatchListEvent(void *, s32, s32, s32, s32);
-/* g_SmpButton_DrawListWidgetAddress: SmpButton_DrawListWidget_Integerstate530 */
-extern void SmpButton_DrawListWidget();
-/* g_SmpButton_DispatchButtonEventAddress: SmpButton_DispatchButtonEvent */
-extern s32 SmpButton_DispatchButtonEvent(void *, s32, s32, s32, s32);
-/* g_SmpButton_DrawButtonWidgetAddress: SmpButton_DrawButtonWidget_Integerstate530 */
-extern void SmpButton_DrawButtonWidget();
-/* g_SmpOverlay_DispatchSlotEventAddress: SmpOverlay_DispatchSlotEvent */
-extern s32 SmpOverlay_DispatchSlotEvent(void *, s32, s32, s32, s32);
-/* g_SmpOverlay_DrawOverlayWidgetAddress: SmpOverlay_DrawOverlayWidget_FrontendOpenresourcearchive */
-extern void SmpOverlay_DrawOverlayWidget();
 
 #if defined(__has_include)
 #endif

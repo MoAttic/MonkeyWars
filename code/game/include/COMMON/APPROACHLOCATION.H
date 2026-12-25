@@ -10,13 +10,13 @@ struct LevelActor;
 
 typedef struct { CVector3 pos; void *room; } ApproachLocation;
 extern f32 k_barrelTargetAimOffsets[],g_actorApproachRadiusMargin;
-extern f32 Barrel_GetSignedAngleToPoint(TrackerAimActorView *,CVector3);
+extern f32 Barrel_GetSignedAngleToPoint(void *,CVector3);
 extern f32 Gobjinst_GetActorRadius(LevelActor *);
 extern f32 Graphu64_GetHorizontalAngle(CVector3 *);
 struct Cursor;
 extern ApproachLocation *Playerai_GetRouteCursorPoint(struct Cursor *);
 /* The definition takes the position as a struct Triple of three integer words, in general registers. */
-extern s32 CCollision_CopyProbePosition(TrackerAimActorView *,struct Triple,void *,CVector3 *);
+extern s32 CCollision_CopyProbePosition(void *,struct Triple,void *,void *);
 #define CCollision_CopyProbePosition(a, position, c, d) \
     CCollision_CopyProbePosition(a, *(struct Triple *)&(position), c, d)
 #line 18

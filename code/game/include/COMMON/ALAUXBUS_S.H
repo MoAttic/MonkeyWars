@@ -21,9 +21,6 @@ struct ALParam_s1C {
     s32 yetstillmoredata;
 };
 
-extern void alSynStopVoice(void *synth, void *voice);
-
-
 struct ALParam_s1C;
 typedef struct ALParam_s1C ALParam_s1C;
 

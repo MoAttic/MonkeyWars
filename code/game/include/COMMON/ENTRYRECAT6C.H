@@ -74,7 +74,6 @@ extern float g_pakPanelPulsePhaseScale[2];
 
 
 
-extern void PAKInterface_LoadAllLinkedProfiles(void);
 #if defined(__has_include)
 #endif
 #endif

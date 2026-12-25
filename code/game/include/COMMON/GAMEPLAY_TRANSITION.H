@@ -8,7 +8,7 @@
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/LEVEL_ACTOR.H"
 
-/* Player-transition records from origin/legacy shared headers. */
+/* Player transition records. */
 
 typedef struct Shared_ActionSlot { s8 kind; s8 category; } Shared_ActionSlot;
 

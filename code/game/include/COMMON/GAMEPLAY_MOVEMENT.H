@@ -5,7 +5,7 @@
 #include <stddef.h>
 #include "TYPES.H"
 #include "COMMON/SHAREDPLAYER.H"
-/* Shared records retained from origin/legacy include/shared and Player_UpdateBodyMovementAndActions_GameplayMovement.c. */
+/* Records shared by player body movement. */
 
 typedef struct Shared_Model Shared_Model;
 struct Shared_Model {

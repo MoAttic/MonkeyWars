@@ -2,8 +2,6 @@
 #define COMMON_LIBSN_AND_RESIDENT_CALLBACKS_H
 #include "TYPES.H"
 
-extern void Libsn_WritePortByte(s32 address, s32 value);
-
 struct Dest;
 struct CDamageInfo_t;
 struct LevelActor;

@@ -135,8 +135,6 @@ typedef struct ALVoiceState ALVoiceState;
 struct ALSeqPlayer;
 
 
-extern void rw_audio_heap_init(void *heap, u8 *base, s32 byteCount);
-
 typedef signed int ( *Lane_ALOscUpdate)(void *, float *);
 
 

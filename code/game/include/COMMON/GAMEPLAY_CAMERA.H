@@ -9,7 +9,7 @@
 #include "COMMON/VECTOR4F.H"
 #include "COMMON/TEXTLAYERMETRICS.H"
 #include "COMMON/SESSION_STATE.H"
-/* Complete camera records and callback ABI from origin/legacy Camera_UpdateViewProjectionAndEffects_GameplayCamera.c. */
+/* Camera records and callback ABI. */
 typedef struct CameraRuntimeMode CameraRuntimeMode;
 struct CameraRuntimeMode {
     s32 mode; /* +0x0: src/Camera_UpdateViewProjectionAndEffects_GameplayCamera.c */

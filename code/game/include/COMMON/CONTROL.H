@@ -36,8 +36,6 @@ struct ResourceSmpFlickerCreateFlickerWidget;
 
 
 
-extern void ScenarioSetup_ResetSelectionIndicators(void);
-
 struct MenuRenderFill;
 struct MenuRenderFill {
     s32 mode;
@@ -45,7 +43,6 @@ struct MenuRenderFill {
 };
 
 
-extern s32 ScenarioSetup_DispatchCatalogueEvent(void *eventObject, s32 eventId, s32 eventPayload, s32 eventValue, s32 eventExtra);
 extern s32 g_cupCategoryZeroArenaControls[];
 extern s32 g_cupCategoryOneArenaControls[];
 extern s32 g_cupCategoryThreeArenaControls[];

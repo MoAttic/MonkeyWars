@@ -15,9 +15,6 @@
 
 
 
-extern void rw_audio_snd_priority(char *, short, unsigned char);
-extern void rw_audio_snd_fx(char *, unsigned char);
-
 #include "COMMON/VECTOR4F.H"
 
 extern s32 g_musicRequestedTrack;

@@ -51,6 +51,9 @@
 #include "COMMON/LEVEL_TRACK.H"
 #include "COMMON/SHAREDCALLBACK5.H"
 #include "AI/PLAYER_DRAWTINTEDPLAYER.H"
+#include "PORT/FIGHTER_BODY.H"
+#include "PORT/FIGHTER_SEAT.H"
+#include "RENDER/GEOMETRY_DRAWPARTS.H"
 
 /* 802192C0.CPP */
 /* Steps an animation cursor one frame: looks up the clip in g_world_AchieveUpdateresultsscreen, keeps the previous frame,
@@ -224,20 +227,20 @@ void Player_PostKillMessages(SharedPlayer *a,SharedPlayer *b,Shared_ReactionInte
     if (a!=b) {
         if (!((Shared_PlayerSettingsRecord *)(a->record))->fragTagEnabled) return;
         if (g_gameSettings.counters.m_bFragTagOn) {
-            Player_ComposeKillLine(killMessage(a), PLAYER_KILL_MESSAGE_SIZE, reactionText((void *)&g_tagKillerMessage, settings), (char *)((Shared_PlayerSettingsRecord *)(b->record))->name);
+            Player_ComposeKillLine(killMessage(a), PLAYER_KILL_MESSAGE_SIZE, reactionText((void *)&g_tagKillerMessage, settings), Fighter_Label(b->record));
             if (((uintptr_t)(a->view))) Gsky_PostScaledScreenMessage(g_gameSession.players,((void *)(a->view)),killMessage(a),1.5f);
             nextMessage(&a->messageNext);
-            Player_ComposeKillLine(killMessage(b), PLAYER_KILL_MESSAGE_SIZE, reactionText((void *)&g_tagVictimMessage, settings), (char *)((Shared_PlayerSettingsRecord *)(a->record))->name);
+            Player_ComposeKillLine(killMessage(b), PLAYER_KILL_MESSAGE_SIZE, reactionText((void *)&g_tagVictimMessage, settings), Fighter_Label(a->record));
             if (((uintptr_t)(b->view))) Gsky_PostScaledScreenMessage(g_gameSession.players,((void *)(b->view)),killMessage(b),1.5f);
         } else {
             if (!g_gameSettings.counters.m_bCTFOn) return;
-            Player_ComposeKillLine(killMessage(a), PLAYER_KILL_MESSAGE_SIZE, reactionText((void *)&g_captureFlagKillerMessage, settings), (char *)((Shared_PlayerSettingsRecord *)(b->record))->name);
+            Player_ComposeKillLine(killMessage(a), PLAYER_KILL_MESSAGE_SIZE, reactionText((void *)&g_captureFlagKillerMessage, settings), Fighter_Label(b->record));
             if (((uintptr_t)(a->view))) Gsky_PostScaledScreenMessage(g_gameSession.players,((void *)(a->view)),killMessage(a),1.5f);
             nextMessage(&a->messageNext);
             CopyString(killMessage(a), reactionText((void *)&g_captureFlagKillerFollowupMessage, settings));
             if (((uintptr_t)(a->view))) Gsky_PostScaledScreenMessage(g_gameSession.players,((void *)(a->view)),killMessage(a),1.5f);
             nextMessage(&a->messageNext);
-            Player_ComposeKillLine(killMessage(b), PLAYER_KILL_MESSAGE_SIZE, reactionText((void *)&g_tagVictimMessage, settings), (char *)((Shared_PlayerSettingsRecord *)(a->record))->name);
+            Player_ComposeKillLine(killMessage(b), PLAYER_KILL_MESSAGE_SIZE, reactionText((void *)&g_tagVictimMessage, settings), Fighter_Label(a->record));
             if (((uintptr_t)(b->view))) Gsky_PostScaledScreenMessage(g_gameSession.players,((void *)(b->view)),killMessage(b),1.5f);
             nextMessage(&b->messageNext);
             CopyString(killMessage(b), reactionText((void *)&g_captureFlagVictimFollowupMessage, settings));
@@ -691,9 +694,10 @@ static void cast_body_shadow(LevelActor *actor) {
                          actor->position0.z, InstHdr_GetActorShadowRadius(actor));
 }
 
-void Player_DrawPlayerBodyAndWeapon(LevelActor *actor,
-                                    struct Dest *animationContext,
-                                    struct ActorRenderSettings *settings)
+/* Draws the body the lookup names and the held weapon. A pack character brings its own records for the weapon. */
+static void draw_body_and_weapon(LevelActor *actor,
+                                 struct Dest *animationContext,
+                                 struct ActorRenderSettings *settings, const FighterBody *look)
 {
     Lookup *context = (Lookup *)settings;
     SharedPlayer *player;
@@ -779,12 +783,44 @@ weapon:
     if (model >= 0) {
         resource = Gobjinst_RequestAnimatedModelVariant(actor, model);
         if (resource) {
-            Geometry_DrawModelResource(resource, ((void *)(actor->animationMatrices)), 1,
+            Geometry_DrawModelResource(resource, look ? look->gun : ((void *)(actor->animationMatrices)), 1,
 #line 731
                             &actor->lighting[g_lightingBufferIndex], 0, actor->renderPass);
             Cache_UnlockResource(0, (void *)resource);
         }
     }
+}
+
+/* The base parts that show a carried flag. A pack model has none. */
+static bool flag_parts(uint32_t mode, uint32_t part, void *context) {
+    (void)part;
+    (void)context;
+    return (mode & GEOMETRY_PART_MODE_MASK) == 0x30;
+}
+
+/* A pack character is drawn by the same code, with its model and records in place of the base ones for that long. */
+void Player_DrawPlayerBodyAndWeapon(LevelActor *actor,
+                                    struct Dest *animationContext,
+                                    struct ActorRenderSettings *settings)
+{
+    Lookup *context = (Lookup *)settings;
+    SharedPlayer *player = ((SharedPlayer *)(actor->behavior.animation));
+    FighterBody look;
+    if (!Fighter_BodyOf(player, &look)) {
+        draw_body_and_weapon(actor, animationContext, settings, NULL);
+        return;
+    }
+    void *const resource = context->value;
+    void *const matrices = actor->animationMatrices;
+    context->value = look.resource;
+    actor->animationMatrices = look.body;
+    draw_body_and_weapon(actor, animationContext, settings, &look);
+    context->value = resource;
+    actor->animationMatrices = matrices;
+    if (g_matchRoundCounters.m_bCTFOn != 0 && player->record->fragTagEnabled == 1 && player->health != 0 &&
+        !(player->fxFlags & 0x20))
+        Geometry_DrawResourceParts(resource, look.flag, 1, &actor->lighting[g_lightingBufferIndex], actor->renderPass, 0,
+                                   flag_parts, 0);
 }
 
 /* 802192C0_3.CPP */
@@ -1216,6 +1252,7 @@ done:
         /* The player stands at its spawn: its camera, body and held weapon start fresh with no smear. */
         R_InterpGlobalCutOwner((uint64_t)(uintptr_t)player);
         R_InterpGlobalCutOwner((uint64_t)(uintptr_t)&((SharedPlayer *)player)->weapon);
+        Fighter_Placed(player);
     }
     cell = Portal_FindNearestPointIndex(&g_navigationGraph, &((SharedPlayer *)player)->actor.position0);
     (((AiController *)(((SharedPlayer *)player)->aiController)))->current = cell;

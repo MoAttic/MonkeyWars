@@ -1,0 +1,38 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+#ifndef PORT_FIGHTER_BODY_H
+#define PORT_FIGHTER_BODY_H
+/**
+ * @module What a player with the look of a pack character is drawn and heard with. The base body stays for every rule of
+ * the game. Nothing here writes to the match.
+ */
+#include <stdbool.h>
+
+#include "COMMON/VECTOR3.H"
+#include "motech/animation.h"
+#include "motech/physics.h"
+
+struct SharedPlayer;
+struct LevelActor;
+/* Both tables come from the plugins of the start. Bind comes before the first match and Fighter_Shutdown at the end. */
+void Fighter_Bind(const MoTechAnimationApi *animation, const MoTechPhysicsApi *physics);
+void Fighter_Shutdown(void);
+/* Loads the look of a player that was just placed, starts its pose afresh and ends its ragdoll. Nothing for a base character. */
+void Fighter_Placed(struct SharedPlayer *player);
+typedef struct FighterBody {
+    void **resource; /* a model block as the cache hands out, for the draw passes */
+    void *body;      /* packed bone records of the look */
+    void *gun;       /* 22 packed records, all of them the place of the gun */
+    void *flag;      /* 22 packed records, all of them the place of the flag */
+} FighterBody;
+/* The picture of a player in this built frame. False for a base character and for one that wears the frag tag body. */
+bool Fighter_BodyOf(struct SharedPlayer *player, FighterBody *out);
+/* How far the gun of the look stands from bone 16 of the base body. Zero for any other bone and for a base character. */
+CVector3 Fighter_GunShift(const struct LevelActor *actor, int bone);
+/* Draws a pack character into the bay that g_selectPreviewState names, with its portrait clip. */
+void Fighter_DrawPortrait(int number, int seat);
+/* Plays a character cue of the look at its chest. False for a base character, so the caller plays the sound of the game. */
+bool Fighter_PlayCue(struct SharedPlayer *player, const char *cue);
+/* The solid triangles whose box meets a box, in metres, counter clockwise from outside. The arrays live until the next call. */
+bool Fighter_Ground(const float low[3], const float high[3], MoTechLevelMesh *out);
+
+#endif

@@ -1,0 +1,133 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/**
+ * @module The ground a ragdoll falls on: the solid triangles near it. A pack arena gives them from its mesh, a cartridge
+ * level from its placed props, which are all the solid it has.
+ */
+#include <math.h>
+#include <stdint.h>
+
+#include "TYPES.H"
+#include "COMMON/VECTOR4F.H"
+#include "COMMON/ITEMRECAT20V1.H"
+#include "COMMON/SHAREDPLAYER.H"
+#include "COMMON/PROPGEOMETRY.H"
+#include "COMMON/WORLD.H"
+#include "PORT/FIGHTER_BODY.H"
+#include "PORT/GAME_FAIL.H"
+#include "RENDER/GEOMETRY_MODEL.H"
+#include "RENDER/GETPACKSECTION.H"
+#include "assets/pack_model.h"
+#include "level/level_build.h"
+#include "level/level_mesh.h"
+
+extern void Graphu64_TransformPoint(void *matrix, void *inputPoint, void *transformedPoint);
+
+enum {
+    GROUND_TRIANGLES = 16384,
+    PROP_OPEN = 0x10,      /* a prop that nothing collides with */
+    PART_DOUBLE_SIDED = 4
+};
+
+static MoTechVec3 s_vertices[GROUND_TRIANGLES * 3];
+static uint32_t s_indices[GROUND_TRIANGLES * 3];
+static uint16_t s_surfaces[GROUND_TRIANGLES];
+static uint32_t s_triangles;
+
+/* Takes corners in game units, counter clockwise from outside. */
+static void add_triangle(const float a[3], const float b[3], const float c[3]) {
+    if (s_triangles == GROUND_TRIANGLES)
+        G_Fatal("Fighter_Ground: more than %d triangles meet one box", GROUND_TRIANGLES);
+    const float *corners[3] = {a, b, c};
+    for (uint32_t i = 0; i < 3; ++i) {
+        const uint32_t v = s_triangles * 3 + i;
+        s_vertices[v] = motech_vec3(corners[i][0] / LEVEL_UNITS_PER_METRE, corners[i][1] / LEVEL_UNITS_PER_METRE,
+                                    corners[i][2] / LEVEL_UNITS_PER_METRE);
+        s_indices[v] = v;
+    }
+    s_surfaces[s_triangles++] = 0;
+}
+
+static bool meets(const float a[3], const float b[3], const float c[3], const float low[3], const float high[3]) {
+    for (int k = 0; k < 3; ++k) {
+        if (fminf(a[k], fminf(b[k], c[k])) > high[k] || fmaxf(a[k], fmaxf(b[k], c[k])) < low[k])
+            return false;
+    }
+    return true;
+}
+
+static void arena_ground(const Level *level, const float low[3], const float high[3]) {
+    static uint32_t found[GROUND_TRIANGLES];
+    const LevelMesh *mesh = Level_Mesh(level);
+    const size_t count = LevelMesh_Query(mesh, low, high, false, found, GROUND_TRIANGLES);
+    if (count > GROUND_TRIANGLES)
+        G_Fatal("Fighter_Ground: %zu triangles meet one box", count);
+    for (size_t i = 0; i < count; ++i) {
+        const LevelTriangle *tri = LevelMesh_Triangle(mesh, found[i]);
+        add_triangle(tri->v[0], tri->v[1], tri->v[2]);
+    }
+}
+
+/* The game winds its triangles the other way round, so two corners trade places. */
+static void prop_ground(PlacedProp *prop, const float low[3], const float high[3]) {
+    void **resource = (void **)prop->loadedResource;
+    if (resource == NULL)
+        return;
+    const Pack_Model *model = Geometry_ModelPack(Geometry_ModelBlockKey(*resource));
+    for (uint32_t p = 0; p < model->part_count; ++p) {
+        const Pack_ModelPart *part = &model->parts[p];
+        for (uint32_t i = 0; i + 2 < part->index_count; i += 3) {
+            float corner[3][3];
+            for (int c = 0; c < 3; ++c) {
+                const float *from = model->vertices[model->indices[part->first_index + i + (uint32_t)c]].position;
+                CVector3 point = {from[0], from[1], from[2]};
+                CVector3 placed;
+                Graphu64_TransformPoint(prop->matrix, &point, &placed);
+                corner[c][0] = placed.x;
+                corner[c][1] = placed.y;
+                corner[c][2] = placed.z;
+            }
+            if (!meets(corner[0], corner[1], corner[2], low, high))
+                continue;
+            add_triangle(corner[2], corner[1], corner[0]);
+            if (part->flags & PART_DOUBLE_SIDED)
+                add_triangle(corner[0], corner[1], corner[2]);
+        }
+    }
+}
+
+/* Walks the sectors and their props as the collision trace of the game does. */
+static void level_ground(const float low[3], const float high[3]) {
+    typedef struct PropSet {
+        s32 size;
+        s32 count;
+    } PropSet;
+    for (s32 i = 0; i < g_world.sectorCount; ++i) {
+        const WorldSector *sector = &g_world.sectors[i];
+        const CQuatern *rect = (const CQuatern *)sector->bounds; /* min x, min z, max x, max z */
+        if (rect->x > high[0] || rect->z < low[0] || rect->y > high[2] || rect->w < low[2])
+            continue;
+        PropSet *set = GetPackSection(*(void **)sector->resource, 0);
+        PlacedProp *prop = (PlacedProp *)(set + 1);
+        for (s32 n = 0; n < set->count; ++n, ++prop) {
+            if (!(prop->flags & PROP_OPEN) && prop->min.x <= high[0] && prop->max.x >= low[0] && prop->min.y <= high[1] &&
+                prop->max.y >= low[1] && prop->min.z <= high[2] && prop->max.z >= low[2])
+                prop_ground(prop, low, high);
+        }
+    }
+}
+
+bool Fighter_Ground(const float low[3], const float high[3], MoTechLevelMesh *out) {
+    float low_units[3], high_units[3];
+    for (int k = 0; k < 3; ++k) {
+        low_units[k] = low[k] * LEVEL_UNITS_PER_METRE;
+        high_units[k] = high[k] * LEVEL_UNITS_PER_METRE;
+    }
+    s_triangles = 0;
+    const Level *level = Level_InPlay();
+    if (level != NULL)
+        arena_ground(level, low_units, high_units);
+    else
+        level_ground(low_units, high_units);
+    *out = (MoTechLevelMesh){s_vertices, s_indices, s_surfaces, s_triangles * 3, s_triangles};
+    return s_triangles != 0;
+}

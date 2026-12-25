@@ -1,7 +1,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # The team score and the Frag Tag rounds: the real units against the one settings record, with the engine calls recorded.
 set(game "${PROJECT_SOURCE_DIR}/code/game/src")
-set(team_score_units "${game}/AI/PLAYERAI/PLAYERAI.c" "${game}/DATA/NATIVE/game_values.c")
+set(team_score_units "${game}/AI/PLAYERAI/PLAYERAI.c" "${game}/DATA/NATIVE/game_values.c"
+    "${game}/FRONTEND/RANDOM/FIGHTER_SEAT.c" "${PROJECT_SOURCE_DIR}/tests/fighter_seat/cast_fake.c"
+    "${PROJECT_SOURCE_DIR}/tests/fighter_body/body_fake.c")
 set(frag_tag_units "${game}/AI/PLAYERAI/PLAYER_UPDATEFRAGTAGSELECTION.c"
     "${game}/AI/PLAYER/PLAYER_UPDATEFRAGTAGSELECTION_DATA.c" "${game}/AI/PLAYER/PLAYER_GETAMMOCAPACITY.c"
     "${game}/AI/PLAYER/PLAYER_UPDATEPLAYEREFFECTLIGHTS.c" "${game}/OVLGAME/PLAYER/PLAYER_STARTPLAYERANIMATION.c")

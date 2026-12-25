@@ -98,6 +98,13 @@ void Geometry_ModelKeyRegisterIndexedVariant(uint32_t key, int32_t resource_key,
  */
 void Geometry_ModelLoad(uint32_t key);
 
+/** Keys from here up name pack models, beside the cartridge keys. */
+#define GEOMETRY_PACK_KEY 0xF0000000u
+/* Takes a loaded model under a key from GEOMETRY_PACK_KEY up and registers it with the renderer. The registry owns the arrays
+ * from then on and *model is empty. It stops the game when the key is taken or the renderer refuses the model. */
+void Geometry_ModelAdopt(uint32_t key, struct Pack_Model *model);
+bool Geometry_ModelHeld(uint32_t key); /* false after a live reload released the models */
+
 /**
  * Releases every loaded model and its renderer handle.
  */

@@ -19,13 +19,16 @@ endforeach()
 # These run one real unit and record the calls it makes. Its other functions are dropped with their sections.
 set(game "${PROJECT_SOURCE_DIR}/code/game/src")
 set_source_files_properties("${game}/ENGINE/PARTICLE/PARTICLE_SPAWNCHILDEFFECT.c" "${game}/AI/NAV/COMBAT/COMBAT.c"
-    "${game}/AI/PLAYERAI/PLAYERAI.c" "${game}/AI/BARREL/BARREL_SPAWNACTOREFFECT.c"
+    "${game}/AI/PLAYERAI/PLAYERAI.c" "${game}/FRONTEND/RANDOM/FIGHTER_SEAT.c"
+    "${game}/AI/BARREL/BARREL_SPAWNACTOREFFECT.c"
     "${game}/AI/BARREL/BARREL_SPAWNFLAGGEDEFFECTS.c" PROPERTIES COMPILE_OPTIONS "-w;${RAGE_ORIGINAL_C_WARNING_FLAGS}")
 target_sources(test_bot_barrel_actors PRIVATE "${game}/AI/BARREL/BARREL_SPAWNACTOREFFECT.c"
     "${game}/AI/BARREL/BARREL_SPAWNFLAGGEDEFFECTS.c")
 target_sources(test_bot_child_effect PRIVATE "${game}/ENGINE/PARTICLE/PARTICLE_SPAWNCHILDEFFECT.c")
 target_sources(test_bot_close_combat PRIVATE "${game}/AI/NAV/COMBAT/COMBAT.c")
-target_sources(test_bot_fire_aim PRIVATE "${game}/AI/PLAYERAI/PLAYERAI.c")
+target_sources(test_bot_fire_aim PRIVATE "${game}/AI/PLAYERAI/PLAYERAI.c" "${game}/FRONTEND/RANDOM/FIGHTER_SEAT.c"
+    "${PROJECT_SOURCE_DIR}/tests/fighter_seat/cast_fake.c" "${PROJECT_SOURCE_DIR}/tests/fighter_body/body_fake.c")
+target_link_libraries(test_bot_fire_aim PRIVATE motech_core)
 foreach(target test_bot_child_effect test_bot_close_combat test_bot_fire_aim test_bot_barrel_actors)
     target_compile_options(${target} PRIVATE -fno-strict-aliasing -ffunction-sections -fdata-sections)
     if(RAGE_SANITIZERS)

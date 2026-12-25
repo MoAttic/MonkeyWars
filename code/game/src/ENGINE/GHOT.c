@@ -15,6 +15,7 @@
 #include "COMMON/ANIMATIONTRIGGERDEFINITION.H"
 #include "TYPES.H"
 #include "particle/GRAPHU64_MATRIXFROMEULERXYZ.H"
+#include "PORT/FIGHTER_BODY.H"
 
 extern void Graphu64_ScaleVector(void *, void *, f32);
 extern void InstHdr_CopyActorPositionAndModel(void *, Triple, Triple *, void **, s32, s32);
@@ -65,6 +66,14 @@ void Ghot_DispatchAttachmentEffects(ModelAttachmentEffect *effectAttachments, s3
                 attachmentEffectFlags = (*node == 5) * 2;
                 Graphu64_TransformPoint(&attachmentMatrices[attachmentNodeIndex], effectAttachments, &pos);
                 Graphu64_ScaleVector(&pos, &pos, 0.000015258789f);
+                /* A place on the gun bone moves with the gun of a pack character. */
+                const CVector3 shift = Fighter_GunShift(actor, attachmentNodeIndex);
+                CVector3 moved;
+                __builtin_memcpy(&moved, &pos, sizeof moved);
+                moved.x += shift.x;
+                moved.y += shift.y;
+                moved.z += shift.z;
+                __builtin_memcpy(&pos, &moved, sizeof pos);
                 particleLifeRange = 0;
                 attachmentMask = effectBinding->effectMask;
                 switch (attachmentMask) {                  /* irregular */

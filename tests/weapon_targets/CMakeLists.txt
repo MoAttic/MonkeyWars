@@ -22,13 +22,16 @@ set(extent_units "${game}/MENU/ITEMS/BATCH/BATCH.c" "${game}/ENGINE/PARTICLE/PAR
     "${game}/ENGINE/INSTANCE/INSTHDR/INSTHDR_GETACTORSHADOWRADIUS.c"
     "${game}/ENGINE/INSTANCE/GOBJINST/GAMEOBJECT_GETACTORHEIGHT.c" "${game}/AI/PLAYERAI/PLAYERAI.c"
     "${game}/ENGINE/CACHE/LIST/LIST.c" "${game}/ENGINE/GRAPHU64/BUILDDIRECTIONMATRIX.c"
-    "${game}/DATA/NATIVE/canonical_globals.c" "${game}/DATA/NATIVE/resident.c" "${game}/DATA/NATIVE/runtime.c")
+    "${game}/DATA/NATIVE/canonical_globals.c" "${game}/DATA/NATIVE/resident.c" "${game}/DATA/NATIVE/runtime.c"
+    "${game}/FRONTEND/RANDOM/FIGHTER_SEAT.c" "${PROJECT_SOURCE_DIR}/tests/fighter_seat/cast_fake.c"
+    "${PROJECT_SOURCE_DIR}/tests/fighter_body/body_fake.c")
 # The scene effect test runs the real pool setup and the real readers, and defines the two shared definitions itself.
 set(effect_extent_units "${game}/OVLGAME/EFFECT/EFFECT.c" "${game}/ENGINE/INSTANCE/GOBJINST/GAMEOBJECT_GETACTORHEIGHT.c")
 set_source_files_properties(${extent_units} ${effect_extent_units} PROPERTIES
     INCLUDE_DIRECTORIES "${PROJECT_SOURCE_DIR}/code/game/include"
     COMPILE_OPTIONS "-w;${RAGE_ORIGINAL_C_WARNING_FLAGS}")
 target_sources(test_particle_extent PRIVATE ${extent_units})
+target_link_libraries(test_particle_extent PRIVATE motech_core)
 target_sources(test_effect_extent PRIVATE ${effect_extent_units})
 # The finish test runs one real unit and records the calls it makes.
 target_sources(test_particle_finish PRIVATE "${game}/ENGINE/PARTICLE/PARTICLE_SPAWNCHILDEFFECT.c")

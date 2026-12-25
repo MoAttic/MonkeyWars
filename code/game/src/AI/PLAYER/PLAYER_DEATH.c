@@ -1,4 +1,5 @@
 #include "PORT/GAME_AUDIO.H"
+#include "PORT/FIGHTER_BODY.H"
 #include "COMMON/GAMEPLAY_SETTINGS.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 extern int Graphu64_NextRandom(void);
@@ -393,7 +394,8 @@ case 7:
             if (state != 31) {
                 deathSound = (s16) Playerai_SelectCharacterSound(player, 5015);
             }
-            G_SoundAt(deathSound, player->actor.position0, -1);
+            if (!Fighter_PlayCue(player, "death"))
+                G_SoundAt(deathSound, player->actor.position0, -1);
         } else {
             G_SoundAt(2555, player->actor.position0, -1);
 #line 405
@@ -577,7 +579,7 @@ void Player_ApplyPlayerDamage(void *player, void *attacker, s32 amount, s32 dama
     if ((roll % 2) == 1) {
         if (((SharedPlayer *)player)->health > 0) {
             s32 id = Playerai_SelectCharacterSound((struct SharedPlayer *)player, 5005);
-            if (G_SoundPlaying(id) == 0) {
+            if (!Fighter_PlayCue((struct SharedPlayer *)player, "pain") && G_SoundPlaying(id) == 0) {
                 G_SoundAt((s16)id, ((SharedPlayer *)player)->actor.position0, -1);
 #line 608
             }

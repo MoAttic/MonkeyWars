@@ -725,7 +725,8 @@ static int select_register(int owner, int backdrop, const char *name, const Mwui
                               .build = build,
                               .text = select_text,
                               .state = &s_state,
-                              .seat_focus = seat_focus};
+                              .seat_focus = seat_focus,
+                              .type = &UI_SCREEN_CONSOLE};
     char why[96];
     int status = UI_ScreenCheck(&def, why, sizeof(why));
     if (status != MOTECH_OK) {

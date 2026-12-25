@@ -243,6 +243,17 @@ static bool leaving_locked(const Layer *l)
 }
 
 /**
+ * Drops the sound events the scene of a layer never raises.
+ * @param l the layer
+ * @param events MWUI_EVENT_* bits
+ * @return the bits left
+ */
+static int audible(const Layer *l, int events)
+{
+    return events & ~(int)l->scene.mute;
+}
+
+/**
  * Replaces the state of a layer with a scene that has not moved yet. The lock is held.
  * @param l the layer
  * @param scene the scene
@@ -273,7 +284,7 @@ bool UI_SceneSet(int layer, const UI_Scene *scene)
     Layer *l = &g_layer[layer];
     const int pending = l->pending;
     install_locked(l, scene);
-    l->pending = pending | mwui_transition_open(&l->tr);
+    l->pending = pending | audible(l, mwui_transition_open(&l->tr));
     l->before = l->tr;
     pthread_mutex_unlock(&g_lock);
     return true;
@@ -394,7 +405,7 @@ void UI_SceneTick(int *events)
             l->queued = false;
             l->holding = false;
             (void)!mwui_transition_init(&l->tr, motion_of(&l->scene));
-            raised |= mwui_transition_open(&l->tr);
+            raised |= audible(l, mwui_transition_open(&l->tr));
             l->before = l->tr;
             raised |= mwui_transition_step(&l->tr);
             continue;
@@ -434,7 +445,7 @@ bool UI_SceneDismiss(int layer)
         l->queued = false; /* the screen change is cancelled: the closing in flight is the layer's last */
         ok = true;
     } else if (l->have && l->tr.page.phase != MOTECH_UI_EXIT && l->tr.page.phase != MOTECH_UI_CLOSED) {
-        l->pending |= mwui_transition_close(&l->tr);
+        l->pending |= audible(l, mwui_transition_close(&l->tr));
         ok = true;
     }
     pthread_mutex_unlock(&g_lock);
@@ -459,15 +470,17 @@ bool UI_SceneQueue(int layer, const UI_Scene *next)
     if (ok) {
         const bool leaving = l->queued || l->holding || l->tr.page.phase == MOTECH_UI_EXIT;
         if (!leaving && l->tr.page.phase != MOTECH_UI_CLOSED && changes_in_place(&l->scene, next)) {
+            /* The close cue is the shown scene's to mute and the open cue is the next one's. */
+            l->pending |= audible(l, MWUI_EVENT_CLOSE_SOUND);
             l->scene = *next;
             memset(&l->nav, 0, sizeof l->nav);
             l->nav.focus = next->focus_id;
-            l->pending |= MWUI_EVENT_CLOSE_SOUND | MWUI_EVENT_OPEN_SOUND;
+            l->pending |= audible(l, MWUI_EVENT_OPEN_SOUND);
         } else {
             l->next = *next;
             l->queued = true;
             if (!leaving)
-                l->pending |= mwui_transition_close(&l->tr);
+                l->pending |= audible(l, mwui_transition_close(&l->tr));
         }
     }
     pthread_mutex_unlock(&g_lock);
@@ -587,7 +600,7 @@ bool UI_SceneInput(MwuiInput input, float x, float y, MwuiAction *out)
         if (nav->focus == 0)
             mwui_nav_init(nav, boxes, n);
         const MwuiAction action = mwui_nav_input(nav, boxes, n, input, x, y);
-        g_layer[top].pending |= mwui_nav_take_events(nav);
+        g_layer[top].pending |= audible(&g_layer[top], mwui_nav_take_events(nav));
         if (out)
             *out = action;
     }
@@ -659,7 +672,7 @@ int UI_ScenePointer(const MoTechPointerEvent *event, float window_w, float windo
             if (nav->focus == 0)
                 nav->focus = mwui_focus_first(boxes, n);
             status = mwui_nav_pointer(nav, boxes, n, g_layer[top].scene.theme, scale, &mapped, out);
-            g_layer[top].pending |= mwui_nav_take_events(nav);
+            g_layer[top].pending |= audible(&g_layer[top], mwui_nav_take_events(nav));
         }
     }
     pthread_mutex_unlock(&g_lock);

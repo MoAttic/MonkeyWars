@@ -502,20 +502,20 @@ static void pause_register(const UI_ScreenDef *def) {
 void UI_ScreensPause(void) {
     const UI_ScreenDef defs[] = {
         {PAUSE_SCREEN_ROOT, UI_BACKDROP_PAUSE, UI_LAYER_MENU, "pause.root", pause_build_root, pause_text, pause_level,
-         &s_root, nullptr},
+         &s_root, nullptr, &UI_SCREEN_MENU},
         {PAUSE_SCREEN_COMPACT, UI_BACKDROP_LIVE, UI_LAYER_MENU, "pause.compact", pause_build_compact, pause_text,
-         pause_level, &s_compact, nullptr},
+         pause_level, &s_compact, nullptr, &UI_SCREEN_MENU},
         {PAUSE_SCREEN_MATCH, UI_BACKDROP_LIVE, UI_LAYER_MENU, "pause.match", pause_build_match, pause_text, pause_level,
-         &s_match, nullptr},
+         &s_match, nullptr, &UI_SCREEN_MENU},
         {PAUSE_SCREEN_RULES, UI_BACKDROP_LIVE, UI_LAYER_MENU, "pause.rules", pause_build_rules, pause_text, pause_level,
-         &s_rules, nullptr},
+         &s_rules, nullptr, &UI_SCREEN_MENU},
         /* The notice stands on the rock, which covers the menu that opened it. */
         {PAUSE_SCREEN_START, UI_BACKDROP_ROCK, UI_LAYER_NOTICE, "pause.start", pause_build_start, pause_text,
-         pause_level, &s_start, nullptr},
+         pause_level, &s_start, nullptr, &UI_SCREEN_DIALOG},
         {PAUSE_SCREEN_QUIT, UI_BACKDROP_PAUSE, UI_LAYER_MENU, "pause.quit", pause_build_quit, pause_text, pause_level,
-         &s_quit, nullptr},
+         &s_quit, nullptr, &UI_SCREEN_DIALOG},
         {PAUSE_SCREEN_SKIP, UI_BACKDROP_PAUSE, UI_LAYER_MENU, "pause.skip", pause_build_skip, pause_text, pause_level,
-         &s_skip, nullptr},
+         &s_skip, nullptr, &UI_SCREEN_DIALOG},
     };
     for (size_t i = 0; i < sizeof defs / sizeof defs[0]; i++) {
         pause_register(&defs[i]);

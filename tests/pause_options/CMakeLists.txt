@@ -6,9 +6,10 @@ add_executable(test_pause_options test_pause_options.c
     "${PROJECT_SOURCE_DIR}/code/ui/screens/rom_text.c"
     "${PROJECT_SOURCE_DIR}/code/ui/mwui_menu.c"
     "${PROJECT_SOURCE_DIR}/code/ui/mwui_theme.c"
-    "${PROJECT_SOURCE_DIR}/code/ui/ui_screen_check.c")
+    "${PROJECT_SOURCE_DIR}/code/ui/ui_screen_check.c"
+    "${PROJECT_SOURCE_DIR}/code/ui/ui_screen_type.c")
 target_include_directories(test_pause_options PRIVATE "${PROJECT_SOURCE_DIR}" "${PROJECT_SOURCE_DIR}/code")
-target_link_libraries(test_pause_options PRIVATE motech_pointer motech_core m)
+target_link_libraries(test_pause_options PRIVATE motech_pointer motech_core motech_ui m)
 target_compile_options(test_pause_options PRIVATE -Wall -Wextra -Werror -UNDEBUG)
 # The options rows over the real cvar table: direct levels, reverse turns, cvar backing and no touch rows.
 add_executable(test_options_levels test_options_levels.c)

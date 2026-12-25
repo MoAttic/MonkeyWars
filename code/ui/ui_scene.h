@@ -41,6 +41,8 @@ typedef struct UI_Scene {
     /* The level of a slider or bar row, 0 to 1, or nullptr for a scene with no slider and no bar. */
     float (*level)(void *user, int id);
     void *user;
+    /* The MWUI_EVENT_* sound bits this scene never raises, from its screen type. */
+    unsigned mute;
 } UI_Scene;
 
 /**

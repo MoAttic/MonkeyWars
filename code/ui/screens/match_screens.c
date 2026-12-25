@@ -465,19 +465,19 @@ static void match_register(const UI_ScreenDef *def) {
 
 /** Registers scenario, arena, match options, multiplayer and quickmatch setup screens. */
 void UI_ScreensMatch(void) {
-    match_register(&(const UI_ScreenDef){.owner = MATCH_SCREEN_SCENARIO, .backdrop = UI_BACKDROP_ROCK,
+    match_register(&(const UI_ScreenDef){.owner = MATCH_SCREEN_SCENARIO, .type = &UI_SCREEN_CONSOLE, .backdrop = UI_BACKDROP_ROCK,
                                          .layer = UI_LAYER_MENU, .name = "Scenario and arena setup",
                                          .build = build_scenario, .text = match_text, .state = &match_state});
-    match_register(&(const UI_ScreenDef){.owner = MATCH_SCREEN_OPTIONS, .backdrop = UI_BACKDROP_ROCK,
+    match_register(&(const UI_ScreenDef){.owner = MATCH_SCREEN_OPTIONS, .type = &UI_SCREEN_CONSOLE, .backdrop = UI_BACKDROP_ROCK,
                                          .layer = UI_LAYER_MENU, .name = "Match options",
                                          .build = build_options, .text = match_text, .state = &match_state});
-    match_register(&(const UI_ScreenDef){.owner = MATCH_SCREEN_PLAYERS, .backdrop = UI_BACKDROP_ROCK,
+    match_register(&(const UI_ScreenDef){.owner = MATCH_SCREEN_PLAYERS, .type = &UI_SCREEN_MENU, .backdrop = UI_BACKDROP_ROCK,
                                          .layer = UI_LAYER_MENU, .name = "Multiplayer player count",
                                          .build = build_players, .text = match_text, .state = &match_state});
-    match_register(&(const UI_ScreenDef){.owner = MATCH_SCREEN_MULTIPLAYER, .backdrop = UI_BACKDROP_ROCK,
+    match_register(&(const UI_ScreenDef){.owner = MATCH_SCREEN_MULTIPLAYER, .type = &UI_SCREEN_MENU, .backdrop = UI_BACKDROP_ROCK,
                                          .layer = UI_LAYER_MENU, .name = "Multiplayer",
                                          .build = build_multiplayer, .text = match_text, .state = &match_state});
-    match_register(&(const UI_ScreenDef){.owner = MATCH_SCREEN_QUICKMATCH, .backdrop = UI_BACKDROP_ROCK,
+    match_register(&(const UI_ScreenDef){.owner = MATCH_SCREEN_QUICKMATCH, .type = &UI_SCREEN_MENU, .backdrop = UI_BACKDROP_ROCK,
                                          .layer = UI_LAYER_MENU, .name = "Quickmatch player count",
                                          .build = build_quickmatch, .text = match_text, .state = &match_state});
 }

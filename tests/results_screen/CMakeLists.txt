@@ -9,6 +9,7 @@ function(add_results_screen_program name)
         "${PROJECT_SOURCE_DIR}/code/ui/screens/rom_text.c"
         "${PROJECT_SOURCE_DIR}/code/ui/mwui_menu.c"
         "${PROJECT_SOURCE_DIR}/code/ui/mwui_theme.c"
+        "${PROJECT_SOURCE_DIR}/code/ui/ui_screen_type.c"
         "${PROJECT_SOURCE_DIR}/code/qcommon/com_split.c"
         "${PROJECT_SOURCE_DIR}/code/qcommon/com_seat.c"
         "${PROJECT_SOURCE_DIR}/code/qcommon/com_viewport.c"
@@ -16,7 +17,7 @@ function(add_results_screen_program name)
         ${ARGN})
     target_include_directories(${name} PRIVATE "${PROJECT_SOURCE_DIR}" "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}/tests")
     target_compile_definitions(${name} PRIVATE RESULTS_SOURCE_ROOT="${PROJECT_SOURCE_DIR}")
-    target_link_libraries(${name} PRIVATE motech_pointer motech_core m)
+    target_link_libraries(${name} PRIVATE motech_pointer motech_core motech_ui m)
     target_compile_options(${name} PRIVATE -Wall -Wextra -Werror -UNDEBUG)
 endfunction()
 

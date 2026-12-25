@@ -13,6 +13,7 @@
 #include "ui/mwui_menu.h"
 #include "ui/ui_assets.h"
 #include "ui/ui_scene.h"
+#include "ui/ui_screen_type.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -33,6 +34,8 @@ typedef struct UI_ScreenDef {
     /* A screen where every seat has its own cursor: answers the row the cursor of a zero based seat stands on, 0 for a seat
      * that takes no part. nullptr for a screen whose one cursor every seat moves. */
     int (*seat_focus)(void *state, int seat);
+    /* The screen type: its 9 rect frame, content slots and sound cues. Required. */
+    const UI_ScreenType *type;
 } UI_ScreenDef;
 
 /**
@@ -78,7 +81,8 @@ int UI_ScreenRefresh(int owner);
 
 /**
  * Steps every layer one menu tick and plays the cues of the tick, once each: 3700 for a screen that left the stack, 3702
- * for a closing, 3703 for an opening and 3713 for a cursor move. The game calls it once a menu tick.
+ * for a closing, 3703 for an opening and 3713 for a cursor move. A screen whose type declares a change silent raises
+ * nothing for it. The game calls it once a menu tick.
  * @param play Seam that plays one cue by id and answers a MoTechStatus.
  * @return MOTECH_OK or the first refusal of the seam.
  */

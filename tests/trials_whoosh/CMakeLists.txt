@@ -14,12 +14,13 @@ add_executable(test_trials_whoosh test_trials_whoosh.c
     "${PROJECT_SOURCE_DIR}/code/ui/mwui_menu.c"
     "${PROJECT_SOURCE_DIR}/code/ui/mwui_theme.c"
     "${PROJECT_SOURCE_DIR}/code/ui/screens/rom_text.c"
-    "${PROJECT_SOURCE_DIR}/code/ui/ui_screen_check.c")
+    "${PROJECT_SOURCE_DIR}/code/ui/ui_screen_check.c"
+    "${PROJECT_SOURCE_DIR}/code/ui/ui_screen_type.c")
 target_compile_features(test_trials_whoosh PRIVATE c_std_23)
 target_include_directories(test_trials_whoosh PRIVATE "${PROJECT_SOURCE_DIR}/code")
 target_compile_definitions(test_trials_whoosh PRIVATE NON_MATCHING VERSION_US _LANGUAGE_C)
 target_compile_options(test_trials_whoosh PRIVATE -UNDEBUG -idirafter "${PROJECT_SOURCE_DIR}/code/game/include")
-target_link_libraries(test_trials_whoosh PRIVATE motech_core motech_pointer m)
+target_link_libraries(test_trials_whoosh PRIVATE motech_core motech_pointer motech_ui m)
 rw_warnings(test_trials_whoosh)
 add_test(NAME trials_whoosh COMMAND test_trials_whoosh)
 set_tests_properties(trials_whoosh PROPERTIES LABELS unit TIMEOUT 10)

@@ -133,6 +133,7 @@ void UI_ScreensExpansions(void)
         .backdrop = UI_BACKDROP_LIVE,
         .layer = UI_LAYER_MENU,
         .name = "Expansions",
+        .type = &UI_SCREEN_MENU,
         .build = expansions_build,
         .text = expansions_text,
         .level = expansions_level,

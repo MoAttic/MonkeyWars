@@ -492,12 +492,14 @@ void UI_ScreensPak(void)
                                        .backdrop = UI_BACKDROP_ROCK,
                                        .layer = UI_LAYER_MENU,
                                        .name = "Controller Pak and profiles",
+                                       .type = &UI_SCREEN_MENU,
                                        .build = Pak_PageBuild,
                                        .text = Pak_PageText};
     static const UI_ScreenDef dialog = {.owner = PAK_OWNER_DIALOG,
                                         .backdrop = UI_BACKDROP_ROCK,
                                         .layer = UI_LAYER_NOTICE,
                                         .name = "Controller Pak dialog",
+                                        .type = &UI_SCREEN_DIALOG,
                                         .build = Pak_PageBuild,
                                         .text = Pak_PageText};
     register_screen(&pages);

@@ -64,6 +64,7 @@ void UI_ScreensOptions(void) {
             .backdrop = UI_BACKDROP_LIVE, /* the paused match, or the rock when none stands behind the page */
             .layer = UI_LAYER_MENU,
             .name = page->name,
+            .type = &UI_SCREEN_MENU,
             .build = options_build,
             .text = options_text,
             .level = options_level,

@@ -92,7 +92,8 @@ static int install_locked(const UI_ScreenDef *def, int focus, InstallHow how)
                             .backdrop = def->backdrop,
                             .text = def->text,
                             .level = def->level,
-                            .user = def->state};
+                            .user = def->state,
+                            .mute = UI_ScreenTypeMuted(def->type)};
     if (how == INSTALL_CUT_OPENING)
         UI_SceneClear(def->layer);
     const bool taken = how == INSTALL_QUEUE          ? UI_SceneQueue(def->layer, &scene)
@@ -234,7 +235,7 @@ int UI_ScreenClose(int owner)
             leaving = UI_SceneDismiss(layer);
         if (status != MOTECH_OK)
             leaving = UI_SceneDismiss(layer);
-        if (leaving)
+        if (leaving && def_locked(owner)->type->leave_cue != UI_CUE_SILENT)
             ++g_left;
     }
     pthread_mutex_unlock(&g_lock);

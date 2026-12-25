@@ -113,6 +113,7 @@ void PakBoot_Register(void)
                                      .layer = UI_LAYER_MENU,
                                      .name = "Accessing Controller Pak",
                                      .build = boot_build,
+                                     .type = &UI_SCREEN_BOOT,
                                      .text = boot_text};
     char why[96] = "";
     int status = UI_ScreenCheck(&def, why, sizeof why);

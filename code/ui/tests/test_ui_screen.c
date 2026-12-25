@@ -14,7 +14,8 @@
 #include "../ui_screen.h"
 
 enum { OWNER_MAIN = 101, OWNER_SIDE = 102, OWNER_NOTICE = 103, OWNER_HUD = 104, OWNER_BROKEN = 105, OWNER_BAR = 106,
-       OWNER_FLAKY = 107, OWNER_EVERY = 200 };
+       OWNER_FLAKY = 107, OWNER_SILENT_BOOT = 108, OWNER_SILENT_BACKDROP = 109,
+       OWNER_SILENT_PROMPT = 110, OWNER_UNTYPED = 111, OWNER_EVERY = 200 };
 
 static int g_actions, g_opened_count, g_closed_count;
 static int g_last_owner = -1;
@@ -449,7 +450,7 @@ static void check_every_backdrop(void)
         for (int backdrop = 0; backdrop < UI_BACKDROP_COUNT; ++backdrop) {
             const int owner = OWNER_EVERY + layer * UI_BACKDROP_COUNT + backdrop;
             const UI_ScreenDef def = {.owner = owner, .backdrop = backdrop, .layer = layer, .name = "every",
-                                      .build = build_side, .text = echo};
+                                      .build = build_side, .text = echo, .type = &UI_SCREEN_MENU};
             Test_Check(UI_ScreenRegister(&def) == MOTECH_OK, "a definition with any backdrop registers");
             Test_Check(UI_ScreenOpen(owner) == MOTECH_OK, "a registered screen opens");
             Test_Check(UI_ScreenCut(owner, UI_CUT_SETTLED) == MOTECH_OK && UI_ScreenRefresh(owner) == MOTECH_OK,
@@ -505,7 +506,7 @@ static void check_close_over_broken(void)
     UI_ScreenReset();
     g_flaky_fails = false;
     const UI_ScreenDef flaky = {.owner = OWNER_FLAKY, .layer = UI_LAYER_MENU, .name = "flaky", .build = build_flaky,
-                                .text = echo};
+                                .text = echo, .type = &UI_SCREEN_MENU};
     Test_Check(UI_ScreenRegister(&flaky) == MOTECH_OK && UI_ScreenOpen(OWNER_FLAKY) == MOTECH_OK &&
                    settle() == MOTECH_OK && UI_ScreenOpen(OWNER_SIDE) == MOTECH_OK && settle() == MOTECH_OK,
                "a screen opens over one that will not rebuild");
@@ -523,6 +524,65 @@ static void check_close_over_broken(void)
 }
 
 /**
+ * Checks that the silent screen types sound nothing through a whole boot: the probe opens and closes, the backdrop and the
+ * press page stand, and the start of the demo takes both down.
+ */
+static void check_boot_is_silent(void)
+{
+    const UI_ScreenDef probe = {.owner = OWNER_SILENT_BOOT, .layer = UI_LAYER_MENU, .name = "probe", .build = build_side,
+                                .text = echo, .type = &UI_SCREEN_BOOT};
+    const UI_ScreenDef backdrop = {.owner = OWNER_SILENT_BACKDROP, .layer = UI_LAYER_HUD, .name = "backdrop",
+                                   .build = build_side, .text = echo, .type = &UI_SCREEN_BACKDROP};
+    const UI_ScreenDef prompt = {.owner = OWNER_SILENT_PROMPT, .layer = UI_LAYER_MENU, .name = "prompt",
+                                 .build = build_main, .text = echo, .type = &UI_SCREEN_PROMPT};
+    Test_Check(UI_ScreenRegister(&probe) == MOTECH_OK && UI_ScreenRegister(&backdrop) == MOTECH_OK &&
+                   UI_ScreenRegister(&prompt) == MOTECH_OK,
+               "the silent screens register");
+    UI_ScreenReset();
+    forget_cues();
+    Test_Check(UI_ScreenOpen(OWNER_SILENT_BOOT) == MOTECH_OK && settle() == MOTECH_OK &&
+                   UI_ScreenClose(OWNER_SILENT_BOOT) == MOTECH_OK && settle() == MOTECH_OK,
+               "the boot probe opens and closes");
+    Test_Check(UI_ScreenOpen(OWNER_SILENT_BACKDROP) == MOTECH_OK &&
+                   UI_ScreenCut(OWNER_SILENT_PROMPT, UI_CUT_SETTLED) == MOTECH_OK && settle() == MOTECH_OK &&
+                   UI_ScreenClose(OWNER_SILENT_PROMPT) == MOTECH_OK &&
+                   UI_ScreenClose(OWNER_SILENT_BACKDROP) == MOTECH_OK && settle() == MOTECH_OK,
+               "the press page and its backdrop close for the demo");
+    Test_Check(g_cue_open == 0 && g_cue_close == 0 && g_cue_leave == 0 && g_cue_move == 0,
+               "a silent boot sounds no cue");
+    UI_ScreenReset();
+}
+
+/**
+ * Checks the declarations of the screen types and the nine regions they cut.
+ */
+static void check_screen_types(void)
+{
+    const UI_ScreenType *const types[] = {&UI_SCREEN_BOOT,    &UI_SCREEN_BACKDROP, &UI_SCREEN_PROMPT, &UI_SCREEN_MENU,
+                                          &UI_SCREEN_CONSOLE, &UI_SCREEN_DIALOG,   &UI_SCREEN_WIPE};
+    MoTechRect cells[MOTECH_UI_REGION_COUNT];
+    for (size_t i = 0; i < sizeof types / sizeof types[0]; ++i)
+        Test_Check(UI_ScreenTypeCheck(types[i]) == MOTECH_OK &&
+                       UI_ScreenTypeRegions(types[i], 3840.0f, 2160.0f, cells) == MOTECH_OK,
+                   "every screen type passes and cuts its regions");
+    Test_Check(UI_ScreenTypeRegions(&UI_SCREEN_CONSOLE, 568.0f, 444.0f, cells) == MOTECH_OK &&
+                   cells[MOTECH_UI_REGION_LEFT].w == 200.0f && cells[MOTECH_UI_REGION_RIGHT].w == 52.0f,
+               "the console rails scale with the surface");
+    UI_ScreenType bad = UI_SCREEN_MENU;
+    bad.enter_cue = MWUI_SOUND_CLOSE;
+    Test_Check(UI_ScreenTypeCheck(&bad) == MOTECH_ERR_INVALID, "a cue of another change is refused");
+    bad = UI_SCREEN_MENU;
+    bad.slot_count = 0;
+    Test_Check(UI_ScreenTypeCheck(&bad) == MOTECH_ERR_INVALID, "a type with no slot is refused");
+    Test_Check(UI_ScreenTypeRegions(&UI_SCREEN_MENU, 0.0f, 1.0f, cells) == MOTECH_ERR_INVALID &&
+                   UI_ScreenTypeCheck(nullptr) == MOTECH_ERR_INVALID,
+               "no surface and no type are refused");
+    const UI_ScreenDef untyped = {.owner = OWNER_UNTYPED, .layer = UI_LAYER_MENU, .name = "untyped", .build = build_side,
+                                  .text = echo};
+    Test_Check(UI_ScreenRegister(&untyped) == MOTECH_ERR_INVALID, "a definition with no screen type is refused");
+}
+
+/**
  * Runs the registry checks.
  * @return 0 when every check passes
  */
@@ -530,7 +590,7 @@ int main(void)
 {
     char why[96];
     const UI_ScreenDef good = {.owner = OWNER_MAIN, .backdrop = UI_BACKDROP_ROCK, .layer = UI_LAYER_MENU, .name = "main",
-                               .build = build_main, .text = echo};
+                               .build = build_main, .text = echo, .type = &UI_SCREEN_MENU};
     Test_Check(UI_ScreenCheck(&good, why, sizeof why) == MOTECH_OK, "a whole definition passes the check");
     UI_ScreenDef bad = good;
     bad.name = "";
@@ -556,15 +616,15 @@ int main(void)
     Test_Check(UI_ScreenRegister(&good) == MOTECH_OK, "a definition registers");
     Test_Check(UI_ScreenRegister(&good) == MOTECH_ERR_EXISTS, "a second definition of one owner is refused");
     const UI_ScreenDef side = {.owner = OWNER_SIDE, .backdrop = UI_BACKDROP_LIVE, .layer = UI_LAYER_MENU, .name = "side",
-                               .build = build_side, .text = echo};
+                               .build = build_side, .text = echo, .type = &UI_SCREEN_MENU};
     const UI_ScreenDef notice = {.owner = OWNER_NOTICE, .layer = UI_LAYER_NOTICE, .name = "notice", .build = build_side,
-                                 .text = echo};
+                                 .text = echo, .type = &UI_SCREEN_MENU};
     const UI_ScreenDef hud = {.owner = OWNER_HUD, .backdrop = UI_BACKDROP_BLACK, .layer = UI_LAYER_HUD, .name = "hud",
-                              .build = build_main, .text = echo};
+                              .build = build_main, .text = echo, .type = &UI_SCREEN_MENU};
     const UI_ScreenDef broken = {.owner = OWNER_BROKEN, .layer = UI_LAYER_MENU, .name = "broken", .build = build_none,
-                                 .text = echo};
+                                 .text = echo, .type = &UI_SCREEN_MENU};
     const UI_ScreenDef bar = {.owner = OWNER_BAR, .layer = UI_LAYER_MENU, .name = "bar", .build = build_bar, .text = echo,
-                              .level = half};
+                              .level = half, .type = &UI_SCREEN_MENU};
     Test_Check(UI_ScreenRegister(&side) == MOTECH_OK && UI_ScreenRegister(&notice) == MOTECH_OK &&
                    UI_ScreenRegister(&hud) == MOTECH_OK && UI_ScreenRegister(&broken) == MOTECH_OK &&
                    UI_ScreenRegister(&bar) == MOTECH_OK,
@@ -703,6 +763,8 @@ int main(void)
     check_every_backdrop();
     check_refused_input();
     check_close_over_broken();
+    check_boot_is_silent();
+    check_screen_types();
     puts("ui_screen: ok");
     return 0;
 }

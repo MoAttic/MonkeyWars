@@ -511,18 +511,21 @@ void UI_ScreensResults(void) {
                                   .backdrop = UI_BACKDROP_ROCK,
                                   .layer = UI_LAYER_MENU,
                                   .name = "results",
+                                  .type = &UI_SCREEN_MENU,
                                   .build = results_build,
                                   .text = results_text};
     const UI_ScreenDef preview = {.owner = RESULTS_OWNER_PREVIEW,
                                   .backdrop = UI_BACKDROP_ROCK,
                                   .layer = UI_LAYER_MENU,
                                   .name = "results_preview",
+                                  .type = &UI_SCREEN_MENU,
                                   .build = preview_build,
                                   .text = results_text};
     const UI_ScreenDef wipe = {.owner = RESULTS_OWNER_WIPE,
                                .backdrop = UI_BACKDROP_CLEAR,
                                .layer = UI_LAYER_COVER,
                                .name = "Match results wipe",
+                               .type = &UI_SCREEN_WIPE,
                                .build = wipe_build,
                                .text = results_text};
     int status = UI_ScreenRegister(&results);

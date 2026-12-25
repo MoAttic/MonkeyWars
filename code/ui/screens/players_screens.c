@@ -671,7 +671,7 @@ void UI_ScreensPlayers(void)
     for (int i = 0; i < SCREEN_COUNT; ++i) {
         defs[i] = (UI_ScreenDef){.owner = owners[i], .backdrop = UI_BACKDROP_LIVE, .layer = UI_LAYER_MENU,
                                  .name = name_of(owners[i]), .build = build_of, .text = text_of, .level = level_of,
-                                 .state = &owners[i]};
+                                 .state = &owners[i], .type = &UI_SCREEN_MENU};
         char why[96] = "";
         int status = UI_ScreenCheck(&defs[i], why, sizeof why);
         if (status == MOTECH_OK)

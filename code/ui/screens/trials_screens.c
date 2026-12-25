@@ -397,15 +397,20 @@ static const char *trials_text(void *state, const char *key) {
 /** The five screens of this slice, registered in owner order. */
 static const UI_ScreenDef trials_defs[] = {
     {.owner = TRIALS_OWNER_CATALOG, .backdrop = UI_BACKDROP_ROCK, .layer = UI_LAYER_MENU, .name = "Trial catalog",
+     .type = &UI_SCREEN_CONSOLE,
      .build = trials_build_catalog, .text = trials_text},
     {.owner = TRIALS_OWNER_OPTIONS, .backdrop = UI_BACKDROP_ROCK, .layer = UI_LAYER_MENU,
-     .name = "Trial map", .build = trials_build_catalog, .text = trials_text},
+     .name = "Trial map",
+     .type = &UI_SCREEN_CONSOLE, .build = trials_build_catalog, .text = trials_text},
     {.owner = BADGES_OWNER, .backdrop = UI_BACKDROP_BLACK, .layer = UI_LAYER_MENU, .name = "Badges",
+     .type = &UI_SCREEN_MENU,
      .build = trials_build_badges, .text = trials_text},
     {.owner = TRIALS_OWNER_SUBMENU, .backdrop = UI_BACKDROP_ROCK, .layer = UI_LAYER_MENU, .name = "Trials",
+     .type = &UI_SCREEN_MENU,
      .build = trials_build_submenu, .text = trials_text},
     {.owner = TRIALS_OWNER_NOTICE, .backdrop = UI_BACKDROP_LIVE, .layer = UI_LAYER_NOTICE,
-     .name = "Trials input notice", .build = trials_build_notice, .text = trials_text},
+     .name = "Trials input notice",
+     .type = &UI_SCREEN_DIALOG, .build = trials_build_notice, .text = trials_text},
 };
 
 /**

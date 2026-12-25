@@ -11,11 +11,12 @@ add_executable(test_menu_stack_preview
     "${PROJECT_SOURCE_DIR}/code/ui/screens/title_whoosh.c"
     "${PROJECT_SOURCE_DIR}/code/ui/screens/rom_text.c"
     "${PROJECT_SOURCE_DIR}/code/ui/ui_screen_check.c"
+    "${PROJECT_SOURCE_DIR}/code/ui/ui_screen_type.c"
     "${PROJECT_SOURCE_DIR}/code/ui/mwui_menu.c"
     "${PROJECT_SOURCE_DIR}/code/ui/mwui_theme.c")
 target_compile_features(test_menu_stack_preview PRIVATE c_std_23)
 target_include_directories(test_menu_stack_preview PRIVATE "${PROJECT_SOURCE_DIR}/code")
-target_link_libraries(test_menu_stack_preview PRIVATE motech_pointer motech_core m)
+target_link_libraries(test_menu_stack_preview PRIVATE motech_pointer motech_core motech_ui m)
 target_compile_options(test_menu_stack_preview PRIVATE -Wall -Wextra -Werror -UNDEBUG)
 add_test(NAME menu_stack_preview COMMAND test_menu_stack_preview)
 set_tests_properties(menu_stack_preview PROPERTIES LABELS unit TIMEOUT 10)

@@ -54,5 +54,9 @@ int UI_ScreenCheck(const UI_ScreenDef *def, char *why, size_t capacity) {
         ui_screen_why(why, capacity, "screen text callback is null");
         return MOTECH_ERR_INVALID;
     }
+    if (UI_ScreenTypeCheck(def->type) != MOTECH_OK) {
+        ui_screen_why(why, capacity, "screen type is missing or refused");
+        return MOTECH_ERR_INVALID;
+    }
     return MOTECH_OK;
 }

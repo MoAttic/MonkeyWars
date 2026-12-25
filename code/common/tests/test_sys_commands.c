@@ -101,7 +101,7 @@ static bool fake_present(void *context, int profile) {
  */
 static bool fake_get(void *context, int profile, Com_AwardBank bank, int index) {
     (void)context;
-    return bank_bits[profile][bank] >> index & 1;
+    return (bank_bits[profile][bank] >> (unsigned)index & 1U) != 0;
 }
 
 /**
@@ -116,9 +116,9 @@ static bool fake_get(void *context, int profile, Com_AwardBank bank, int index) 
 static void fake_award_set(void *context, int profile, Com_AwardBank bank, int index, bool on) {
     (void)context;
     if (on)
-        bank_bits[profile][bank] |= (uint64_t)1 << index;
+        bank_bits[profile][bank] |= (uint64_t)1 << (unsigned)index;
     else
-        bank_bits[profile][bank] &= ~((uint64_t)1 << index);
+        bank_bits[profile][bank] &= ~((uint64_t)1 << (unsigned)index);
 }
 
 static char last[256];
@@ -157,7 +157,7 @@ static bool in_play;
 static bool fake_end(void *context, char *err, size_t err_size) {
     (void)context;
     if (!in_play) {
-        snprintf(err, err_size, "no match is in play");
+        (void)snprintf(err, err_size, "no match is in play");
         return false;
     }
     ++ended;
@@ -172,7 +172,7 @@ static bool fake_end(void *context, char *err, size_t err_size) {
  */
 static void capture(void *user, const char *text) {
     (void)user;
-    snprintf(last, sizeof last, "%s", text);
+    (void)snprintf(last, sizeof last, "%s", text);
 }
 
 /**

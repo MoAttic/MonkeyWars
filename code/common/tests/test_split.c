@@ -22,7 +22,8 @@ static void test_layout(void) {
 
     /* The layout reaches the grid on every surface shape: the game lays out on 480 by 360 and on 284 by 222, which is not
      * 4:3, so the two grids do not tie there. A change applies on the next plan. */
-    static const float shapes[][2] = {{640.0f, 480.0f}, {480.0f, 360.0f}, {284.0f, 222.0f}, {1920.0f, 1080.0f}, {419.0f, 1999.0f}};
+    static const float shapes[][2] = {{640.0f, 480.0f}, {480.0f, 360.0f}, {284.0f, 222.0f}, {1920.0f, 1080.0f},
+                                      {419.0f, 1999.0f},  {1337.0f, 777.0f},  {20000.0f, 10984.0f}};
     Com_ViewportGrid grid;
     for (size_t s = 0; s < sizeof shapes / sizeof shapes[0]; ++s) {
         spec = (Com_ViewportSpec){.width = shapes[s][0], .height = shapes[s][1], .ideal_cell_aspect = 4.0f / 3.0f, .count = 2};
@@ -58,6 +59,14 @@ static void test_aspect_and_clamp(void) {
     Test_Check(near_to(Com_SplitAspect(320.0f, 240.0f), 4.0f / 3.0f), "320 by 240 is 4:3, not the integer 1");
     Test_Check(near_to(Com_SplitAspect(427.0f, 240.0f), 427.0f / 240.0f), "a wide reference surface keeps its fraction");
     Test_Check(Com_SplitAspect(320.0f, 0.0f) == 0.0f, "a surface with no height has no aspect");
+    Test_Check(Com_SplitAspect(NAN, 240.0f) == 0.0f && Com_SplitAspect(320.0f, NAN) == 0.0f &&
+                   Com_SplitAspect(-320.0f, 240.0f) == 0.0f,
+               "a surface with a hostile side has no aspect");
+    Com_ViewportSafe clamped;
+    Test_Check(!Com_SplitClamp(NAN, 0.0f, 10.0f, 10.0f, 427.0f, 240.0f, &clamped) &&
+                   !Com_SplitClamp(0.0f, 0.0f, 10.0f, NAN, 427.0f, 240.0f, &clamped) &&
+                   !Com_SplitClamp(0.0f, 0.0f, 10.0f, 10.0f, 427.0f, 240.0f, NULL),
+               "a view with a hostile number or no result has no area");
     Com_ViewportSafe out;
     Test_Check(Com_SplitClamp(-10.0f, -5.0f, 500.0f, 300.0f, 427.0f, 240.0f, &out) && near_to(out.left, 0.0f) &&
                    near_to(out.top, 0.0f) && near_to(out.right, 427.0f) && near_to(out.bottom, 240.0f),
@@ -127,6 +136,10 @@ static void test_forward(void) {
     matrix[10] = 0.0f;
     Test_Check(Com_SplitForward(matrix, forward) && near_to(forward[0], 1.0f) && near_to(forward[2], 0.0f),
                "the forward follows the third row");
+    float broken[16] = {0};
+    broken[10] = NAN;
+    forward[0] = 5.0f;
+    Test_Check(!Com_SplitForward(broken, forward) && near_to(forward[0], 5.0f), "a matrix with no number is refused");
     float empty[16] = {0};
     forward[0] = 5.0f;
     Test_Check(!Com_SplitForward(empty, forward) && near_to(forward[0], 5.0f), "a matrix with no direction is refused");

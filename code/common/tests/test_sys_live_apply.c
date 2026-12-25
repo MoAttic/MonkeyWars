@@ -44,7 +44,7 @@ typedef struct Platform {
 } Platform;
 
 static bool refused_with(const char *cause, char *error, size_t capacity) {
-    snprintf(error, capacity, "%s", cause);
+    (void)snprintf(error, capacity, "%s", cause);
     return false;
 }
 
@@ -65,8 +65,8 @@ static bool p_backend(void *user, const char *renderer, const char *adapter, cha
         return true;
     if (p->refuse_backend && (!p->refuse_backend_name || !strcmp(renderer, p->refuse_backend_name)))
         return refused_with(p->refuse_backend, error, capacity);
-    snprintf(p->renderer, sizeof p->renderer, "%s", renderer);
-    snprintf(p->adapter, sizeof p->adapter, "%s", adapter);
+    (void)snprintf(p->renderer, sizeof p->renderer, "%s", renderer);
+    (void)snprintf(p->adapter, sizeof p->adapter, "%s", adapter);
     p->backend_swaps++;
     /* A new device starts without targets, samplers or textures. */
     p->msaa = 1;
@@ -129,7 +129,7 @@ static bool p_msaa(void *user, unsigned samples, char *error, size_t capacity) {
     if (p->refuse_msaa)
         return refused_with(p->refuse_msaa, error, capacity);
     if (samples > p->supported_msaa) {
-        snprintf(error, capacity, "MSAA %ux is not supported by this device", samples);
+        (void)snprintf(error, capacity, "MSAA %ux is not supported by this device", samples);
         return false;
     }
     p->msaa = samples;
@@ -164,7 +164,7 @@ static bool p_mods(void *user, const char *fs_game, char *error, size_t capacity
     Platform *p = user;
     if (p->refuse_mods)
         return refused_with(p->refuse_mods, error, capacity);
-    snprintf(p->fs_game, sizeof p->fs_game, "%s", fs_game);
+    (void)snprintf(p->fs_game, sizeof p->fs_game, "%s", fs_game);
     p->remounts++;
     return true;
 }
@@ -254,6 +254,37 @@ static void test_presentation_live(void) {
                "a cap of 0 reaches the platform as no cap");
     set(&rig, "r_fpsCap", "auto");
     Test_Check(SysLive_Reconcile(&rig.live) == 0 && rig.platform.presentation.cap_policy == SYS_CAP_AUTO, "auto cap");
+    /* Rates of no common display reach the platform as they are. */
+    static const struct {
+        const char *text;
+        unsigned hz;
+    } rates[] = {{"37", 37}, {"984", 984}, {"100000", 100000}};
+    for (size_t i = 0; i < sizeof rates / sizeof *rates; ++i) {
+        set(&rig, "r_fpsCap", rates[i].text);
+        Test_Check(SysLive_Reconcile(&rig.live) == 0 && rig.platform.presentation.cap_policy == SYS_CAP_FIXED &&
+                       rig.platform.presentation.cap_hz == rates[i].hz,
+                   "an odd rate reaches the platform");
+    }
+    rig_close(&rig);
+}
+
+/** Odd window sizes reach the platform unrounded, and a size past the cvar range is never applied. */
+static void test_odd_window_sizes_live(void) {
+    static const struct {
+        const char *width_text, *height_text;
+        unsigned width, height;
+    } sizes[] = {{"1337", "777", 1337, 777}, {"419", "1999", 419, 1999}, {"16384", "10984", 16384, 10984}};
+    Rig rig;
+    rig_open(&rig);
+    for (size_t i = 0; i < sizeof sizes / sizeof *sizes; ++i) {
+        set(&rig, "r_windowWidth", sizes[i].width_text);
+        set(&rig, "r_windowHeight", sizes[i].height_text);
+        Test_Check(SysLive_Reconcile(&rig.live) == 0 && rig.platform.display.width == sizes[i].width &&
+                       rig.platform.display.height == sizes[i].height,
+                   "an odd window size reaches the platform");
+    }
+    Test_Check(motech_cvar_set(rig.cvars, "r_windowWidth", "20000") != MOTECH_OK, "a width past the range is refused");
+    Test_Check(SysLive_Reconcile(&rig.live) == 0 && rig.platform.display.width == 16384, "the last good width stays");
     rig_close(&rig);
 }
 
@@ -302,7 +333,7 @@ static void test_graphics_live(void) {
                                                          "r_fov5", "r_fov6", "r_fov7", "r_fov8"};
     for (int seat = 0; seat < COM_SEAT_MAX; ++seat) {
         char value[8];
-        snprintf(value, sizeof value, "%d", 60 + seat);
+        (void)snprintf(value, sizeof value, "%d", 60 + seat);
         set(&rig, seat_names[seat], value);
     }
     Test_Check(SysLive_Reconcile(&rig.live) == 0, "the seat fields of view apply");
@@ -359,7 +390,7 @@ static void test_threading_live_smp_both(void) {
         Test_Check(SysLive_Reconcile(&rig.live) == 0, "the first switch applies");
         Test_Check(rig.platform.smp == !smp, "the first switch reached the platform");
         char value[8];
-        snprintf(value, sizeof value, "%d", smp);
+        (void)snprintf(value, sizeof value, "%d", smp);
         set(&rig, "r_smp", value);
         set(&rig, "com_workerThreads", smp ? "6" : "0");
         Test_Check(SysLive_Reconcile(&rig.live) == 0, "applies");
@@ -460,7 +491,7 @@ static void test_backend_refusal_exact(void) {
     set(&rig, "r_renderer", "software");
     rig.platform.refuse_backend = "the opened vulkan device does not report a software rasterizer";
     /* The refusal stands only for the swap, the old backend asks for no swap, so it is taken at once. */
-    snprintf(rig.platform.renderer, sizeof rig.platform.renderer, "vulkan");
+    (void)snprintf(rig.platform.renderer, sizeof rig.platform.renderer, "vulkan");
     Test_Check(SysLive_Reconcile(&rig.live) == 1, "the backend is refused once and rolled back");
     Test_Check(!strcmp(rig.live.refusals[0].error,
                        "r_renderer software and r_adapter auto: the opened vulkan device does not report a software "
@@ -523,6 +554,7 @@ int main(void) {
     test_readers();
     test_display_live();
     test_presentation_live();
+    test_odd_window_sizes_live();
     test_graphics_live();
     test_fog_live();
     test_backend_live();

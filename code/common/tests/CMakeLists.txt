@@ -50,6 +50,7 @@ com_test(badge_seed SOURCES "${client}/cl_capture.c" "${qcommon}/com_tick_shot.c
 # The crash report test installs the real capture in child processes, so it takes the repository root.
 com_test(crash_report SOURCES "${sys}/sys_crash.c" LIBRARIES shimmy SDL3::SDL3-static Threads::Threads
     ARGS "${CMAKE_SOURCE_DIR}")
+target_compile_definitions(com_test_crash_report PRIVATE _GNU_SOURCE=)
 set_tests_properties(com_test_crash_report PROPERTIES LABELS crash TIMEOUT 60)
 
 # The native file pickers refuse at once while com_noDialog is on, with the SDL dialog call wrapped.

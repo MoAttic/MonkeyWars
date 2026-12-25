@@ -22,7 +22,7 @@ static bool refuse_save;
 static bool fake_save(const char *path) {
     if (refuse_save)
         return false;
-    snprintf(saved[saves++], sizeof saved[0], "%s", path);
+    (void)snprintf(saved[saves++], sizeof saved[0], "%s", path);
     return true;
 }
 
@@ -52,9 +52,15 @@ static void lists(void) {
                    track.ticks[1] == 45 && track.ticks[2] == 108000,
                "a list reads in order");
     static const char *const bad[] = {",", "1,", ",1", "1,,2", "2,1", "3,3", "1 2", "-1", "x", "1;2", "108001",
-                                      "99999999999"};
+                                      "99999999999", " 1", "1 ", "+1", "4294967296", "1,108001"};
     for (size_t i = 0; i < sizeof bad / sizeof *bad; ++i)
         Test_Check(!Com_TickTrackParse(bad[i], &track) && track.count == 3, "a malformed list is refused whole");
+    Test_Check(!Com_TickTrackParse(NULL, &track) && !Com_TickTrackParse("1", NULL) && track.count == 3,
+               "no text or no track is refused");
+    /* Steps of the odd rates 37 and 984. */
+    Test_Check(Com_TickTrackParse("37,984", &track) && !Com_TickTrackAt(&track, 36) && Com_TickTrackAt(&track, 37) &&
+                   Com_TickTrackAt(&track, 984) && track.missed == 0 && Com_TickTrackDone(&track),
+               "odd offsets are taken on their tick");
     char many[4 * COM_TICK_SHOT_MAX + 8] = "";
     size_t used = 0;
     for (int i = 0; i <= COM_TICK_SHOT_MAX; ++i)

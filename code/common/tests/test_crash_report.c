@@ -2,7 +2,6 @@
 /* The port's crash adapter on Shimmy's shared crash reporter (code/sys/sys_crash.h): the session context lines, the
  * settings formatter, real crashes captured in a child (headless, under a filter that kills any new process, the hang
  * watchdog, and the desktop helper copy), and the source invariants that keep one crash handler. */
-#define _GNU_SOURCE
 #include "motech/cvar.h"
 #include "shimmy/crash.h"
 #include "sys/sys_crash.h"
@@ -34,7 +33,7 @@ static int g_checks = 0;
 static void check_impl(bool cond, const char *expr, int line) {
     ++g_checks;
     if (!cond) {
-        fprintf(stderr, "FAIL line %d: %s\n", line, expr);
+        (void)fprintf(stderr, "FAIL line %d: %s\n", line, expr);
         exit(1);
     }
 }
@@ -53,14 +52,14 @@ static char *read_whole_file(const char *path) {
             char *grown = realloc(buf, cap);
             if (!grown) {
                 free(buf);
-                fclose(f);
+                (void)fclose(f);
                 return NULL;
             }
             buf = grown;
         }
         buf[len++] = (char)c;
     }
-    fclose(f);
+    (void)fclose(f);
     if (!buf)
         buf = calloc(1, 1);
     else
@@ -129,7 +128,7 @@ static void test_context_lines(void) {
     char dir[512], log[640];
     make_temp_dir(dir, sizeof dir, "context");
     (void)snprintf(log, sizeof log, "%s/context.log", dir);
-    fflush(stderr);
+    CHECK(fflush(stderr) == 0);
     const int saved = dup(STDERR_FILENO);
     const int fd = open(log, O_WRONLY | O_CREAT | O_TRUNC, 0644);
     CHECK(saved >= 0 && fd >= 0 && dup2(fd, STDERR_FILENO) >= 0);
@@ -139,7 +138,7 @@ static void test_context_lines(void) {
     Sys_CrashRecordStep("Opened Video options (from Pause)");
     Sys_CrashSetGraphics("dummy", "TestGPU");
     Sys_CrashSetPeripherals("Input:\n  Gamepad 1: DualSense\nAudio:\n  Device: Dummy Audio\n");
-    fflush(stderr);
+    CHECK(fflush(stderr) == 0);
     CHECK(dup2(saved, STDERR_FILENO) >= 0);
     close(saved);
     char *text = read_whole_file(log);
@@ -205,6 +204,8 @@ static void sleep_ms(long ms) {
 }
 
 static const char k_build_commit[] = "monkeywars 1.0.3 deadbee";
+/* Beats of 100 ms a quiet watchdog child lives, twice its one second deadline. */
+enum { QUIET_BEATS = 20 };
 
 static Sys_CrashConfig child_config(const char *dir, char *crash_dir, size_t crash_cap, char *log, size_t log_cap,
                                     bool headless) {
@@ -222,14 +223,16 @@ static Sys_CrashConfig child_config(const char *dir, char *crash_dir, size_t cra
 
 /* segv and abort: headless. segv-nofork: headless under the process filter. hang and beat: the watchdog at one
  * second. helper: not headless, so Shimmy's helper copy of this binary bundles the record once this child ends. */
-static int run_crash_child(const char *kind, const char *dir) {
-    char crash_dir[700], log[700];
+static int run_crash_child(const char *kind) {
+    char dir[512], crash_dir[700], log[700];
+    if (!getcwd(dir, sizeof dir))
+        return 96;
     const bool helper = strcmp(kind, "helper") == 0;
     const Sys_CrashConfig cfg = child_config(dir, crash_dir, sizeof crash_dir, log, sizeof log, !helper);
     if (!freopen(log, "a", stderr))
         return 90;
-    setvbuf(stderr, NULL, _IONBF, 0);
-    fprintf(stderr, "final session marker line\n");
+    if (setvbuf(stderr, NULL, _IONBF, 0) != 0 || fprintf(stderr, "final session marker line\n") < 0)
+        return 97;
     if (!Sys_CrashInstall(&cfg))
         return 91;
     Sys_CrashSetActivity("in Pause > Video options");
@@ -259,11 +262,11 @@ static int run_crash_child(const char *kind, const char *dir) {
             pause();
     }
     if (strcmp(kind, "progress") == 0) {
-        /* One slow frame: two frames start the deadline, then only work inside the frame reports, every 100 ms for 2.5 s
+        /* One slow frame: two frames start the deadline, then only work inside the frame reports, every 100 ms for 2 s,
          * past the one second deadline. Progress counts as life, so the watchdog stays quiet. */
         Sys_CrashFrame();
         Sys_CrashFrame();
-        for (int i = 0; i < 25; ++i) {
+        for (int i = 0; i < QUIET_BEATS; ++i) {
             Sys_CrashProgress();
             sleep_ms(100);
         }
@@ -272,7 +275,7 @@ static int run_crash_child(const char *kind, const char *dir) {
     }
     if (strcmp(kind, "early-progress") == 0) {
         /* Progress before the first frame starts no deadline: a slow start is the watchdog's wait with no limit. */
-        for (int i = 0; i < 25; ++i) {
+        for (int i = 0; i < QUIET_BEATS; ++i) {
             Sys_CrashProgress();
             sleep_ms(100);
         }
@@ -280,8 +283,8 @@ static int run_crash_child(const char *kind, const char *dir) {
         return 0;
     }
     if (strcmp(kind, "beat") == 0) {
-        /* Frames every 100 ms for 2.5 s, past the one second deadline: the heartbeat keeps the watchdog quiet. */
-        for (int i = 0; i < 25; ++i) {
+        /* Frames every 100 ms for 2 s, past the one second deadline: the heartbeat keeps the watchdog quiet. */
+        for (int i = 0; i < QUIET_BEATS; ++i) {
             Sys_CrashFrame();
             sleep_ms(100);
         }
@@ -324,26 +327,41 @@ static void remove_tree(const char *path) {
     (void)remove(path);
 }
 
-/* Runs one child. expect_sig 0: the child must exit 0 and leave no record. */
-static void verify_child(const char *self, const char *kind, int expect_sig) {
+/* A started child: its kind, the signal it must die by (0: exit 0 and leave no record), its folder and its process. */
+typedef struct Child {
+    const char *kind;
+    int expect_sig;
     char dir[512];
-    make_temp_dir(dir, sizeof dir, kind);
-    const bool helper = strcmp(kind, "helper") == 0;
-    if (helper)
+    pid_t pid;
+} Child;
+
+/* Starts one child in a folder of its own. */
+static void start_child(Child *child) {
+    make_temp_dir(child->dir, sizeof child->dir, child->kind);
+    if (strcmp(child->kind, "helper") == 0)
         CHECK(prctl(PR_SET_CHILD_SUBREAPER, 1, 0, 0, 0) == 0); /* the orphaned helper comes back to this process */
-    const pid_t pid = fork();
-    CHECK(pid >= 0);
-    if (pid == 0) {
+    child->pid = fork();
+    CHECK(child->pid >= 0);
+    if (child->pid == 0) {
         (void)setenv("ASAN_OPTIONS", "handle_segv=0:handle_abort=0:allow_user_segv_handler=1:detect_leaks=0", 1);
         /* No display reaches the helper's dialog: it reports on stderr and still bundles the record. */
         (void)unsetenv("WAYLAND_DISPLAY");
         (void)unsetenv("DISPLAY");
         (void)unsetenv("XDG_RUNTIME_DIR");
-        if (chdir(dir) != 0)
+        if (chdir(child->dir) != 0)
             _exit(98);
-        execl("/proc/self/exe", self, "--crash-child", kind, dir, (char *)NULL);
+        execl("/proc/self/exe", "com_test_crash_report", "--crash-child", child->kind, (char *)NULL);
         _exit(99);
     }
+}
+
+/* Waits for a started child and checks what it left behind. */
+static void verify_child(const Child *child) {
+    const char *kind = child->kind;
+    const char *dir = child->dir;
+    const int expect_sig = child->expect_sig;
+    const pid_t pid = child->pid;
+    const bool helper = strcmp(kind, "helper") == 0;
     int status = 0;
     CHECK(waitpid(pid, &status, 0) == pid);
     if (expect_sig)
@@ -426,30 +444,39 @@ static void verify_child(const char *self, const char *kind, int expect_sig) {
     remove_tree(dir);
 }
 
-static void test_child_crashes(const char *self) {
-    verify_child(self, "segv", SIGSEGV);
-    verify_child(self, "abort", SIGABRT);
+static void test_child_crashes(void) {
+    /* These run side by side: the watchdog ones wait out real seconds, so the wait is paid once.
+     * The capture starts nothing: under a filter that kills any new process with SIGSYS, segv-nofork still dies by its own
+     * SIGSEGV and leaves the record for the next start.
+     * The hang watchdog: no frame for one second aborts the frame thread, and Shimmy captures the SIGABRT. Frames every
+     * 100 ms keep it quiet, as does work inside one long frame, and before the first frame it starts nothing. */
+    Child together[] = {
+        {.kind = "segv", .expect_sig = SIGSEGV},
+        {.kind = "abort", .expect_sig = SIGABRT},
 #if defined(TEST_AUDIT_ARCH)
-    /* The capture starts nothing: under a filter that kills any new process with SIGSYS, the child still dies by its own
-     * SIGSEGV and leaves the record for the next start. */
-    verify_child(self, "segv-nofork", SIGSEGV);
+        {.kind = "segv-nofork", .expect_sig = SIGSEGV},
 #endif
-    /* The hang watchdog: no frame for one second aborts the frame thread, and Shimmy captures the SIGABRT. */
-    verify_child(self, "hang", SIGABRT);
-    /* Frames every 100 ms keep the watchdog quiet for 2.5 s: no record, exit 0. */
-    verify_child(self, "beat", 0);
-    /* Work inside one long frame keeps the watchdog quiet, and before the first frame it starts nothing. */
-    verify_child(self, "progress", 0);
-    verify_child(self, "early-progress", 0);
-    /* The desktop helper copy bundles the record the moment the game ends. */
-    verify_child(self, "helper", SIGSEGV);
+        {.kind = "hang", .expect_sig = SIGABRT},
+        {.kind = "beat"},
+        {.kind = "progress"},
+        {.kind = "early-progress"},
+    };
+    const size_t count = sizeof together / sizeof together[0];
+    for (size_t i = 0; i < count; ++i)
+        start_child(&together[i]);
+    for (size_t i = 0; i < count; ++i)
+        verify_child(&together[i]);
+    /* The desktop helper copy bundles the record the moment the game ends. It runs alone: its check reaps any child. */
+    Child helper = {.kind = "helper", .expect_sig = SIGSEGV};
+    start_child(&helper);
+    verify_child(&helper);
 }
 #endif
 
 /* ---- 5. One crash handler: Shimmy's. The port's adapter shows nothing and starts nothing itself. ---- */
 static void check_absent(const char *text, const char *token, const char *where) {
     if (strstr(text, token) != NULL)
-        fprintf(stderr, "forbidden token in %s: %s\n", where, token);
+        (void)fprintf(stderr, "forbidden token in %s: %s\n", where, token);
     CHECK(strstr(text, token) == NULL);
 }
 
@@ -458,7 +485,7 @@ static char *read_repo_file(const char *repo_root, const char *relative) {
     (void)snprintf(path, sizeof path, "%s/%s", repo_root, relative);
     char *text = read_whole_file(path);
     if (!text)
-        fprintf(stderr, "missing %s\n", relative);
+        (void)fprintf(stderr, "missing %s\n", relative);
     CHECK(text != NULL);
     return text;
 }
@@ -525,8 +552,8 @@ static void test_source_invariants(const char *repo_root) {
         (void)snprintf(path, sizeof path, "%s/%s", repo_root, retired[i]);
         FILE *f = fopen(path, "rb");
         if (f) {
-            fprintf(stderr, "retired crash or uninstall unit present: %s\n", retired[i]);
-            fclose(f);
+            (void)fprintf(stderr, "retired crash or uninstall unit present: %s\n", retired[i]);
+            (void)fclose(f);
         }
         CHECK(f == NULL);
     }
@@ -534,8 +561,8 @@ static void test_source_invariants(const char *repo_root) {
 
 int main(int argc, char **argv) {
 #if defined(__linux__)
-    if (argc >= 4 && strcmp(argv[1], "--crash-child") == 0)
-        return run_crash_child(argv[2], argv[3]);
+    if (argc >= 3 && strcmp(argv[1], "--crash-child") == 0)
+        return run_crash_child(argv[2]);
     if (argc >= 2 && strcmp(argv[1], SHIMMY_CRASH_HELPER_FLAG) == 0) {
         /* Shimmy's helper copy of this binary runs in the crashing child's folder (verify_child), whose crashes/ it
          * bundles once the child ends. */
@@ -552,7 +579,7 @@ int main(int argc, char **argv) {
     test_source_invariants(repo_root);
 #if defined(__linux__)
     test_context_lines();
-    test_child_crashes(argv[0]);
+    test_child_crashes();
 #endif
     printf("test_crash_report: %d checks passed\n", g_checks);
     return 0;

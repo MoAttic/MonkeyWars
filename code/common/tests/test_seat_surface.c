@@ -19,6 +19,9 @@ static const Shape shapes[] = {
     {"16:9", 1920.0f, 1080.0f},
     {"21:9", 2560.0f, 1080.0f},
     {"portrait", 1080.0f, 1920.0f},
+    {"1337x777", 1337.0f, 777.0f},
+    {"419x1999", 419.0f, 1999.0f},
+    {"20000x10984", 20000.0f, 10984.0f},
 };
 static const int counts[] = {1, 2, 3, 4, 6, 8};
 static const Com_ViewportSafe safe = {12.0f, 8.0f, 12.0f, 8.0f};
@@ -196,6 +199,43 @@ static void test_refusals(void) {
     Test_Check(Com_ViewportRect(&grid, -1, &rect) == COM_VIEWPORT_ERR_RANGE, "a negative view is refused");
 }
 
+/* Non-finite and overflowing numbers are refused and write nothing. */
+static void test_non_finite(void) {
+    static const float hostile[] = {NAN, INFINITY, -INFINITY, -1.0f};
+    Com_ViewportGrid grid = {0};
+    Com_SurfaceMap map;
+    int surface = -1;
+    Test_Check(Com_SurfaceMapInit(&map, 2) == COM_SURFACE_OK, "a map of two seats");
+    for (size_t i = 0; i < sizeof hostile / sizeof *hostile; ++i) {
+        const float value = hostile[i];
+        Com_ViewportSpec spec = spec_of(&shapes[0], 2);
+        float *const fields[] = {&spec.width,     &spec.height,     &spec.ideal_cell_aspect, &spec.safe.left,
+                                 &spec.safe.top, &spec.safe.right, &spec.safe.bottom};
+        for (size_t f = 0; f < sizeof fields / sizeof *fields; ++f) {
+            spec = spec_of(&shapes[0], 2);
+            *fields[f] = value;
+            Test_Check(Com_ViewportPlan(&spec, &grid) == COM_VIEWPORT_ERR_SURFACE && grid.columns == 0,
+                       "a hostile viewport number is refused");
+        }
+        Test_Check(Com_SurfaceMapAdd(&map, COM_SURFACE_SHARED, value, 480.0f, 0, &surface) == COM_SURFACE_ERR_RANGE &&
+                       Com_SurfaceMapAdd(&map, COM_SURFACE_SHARED, 640.0f, value, 0, &surface) == COM_SURFACE_ERR_RANGE &&
+                       map.surface_count == 0,
+                   "a hostile surface size is refused");
+    }
+    Test_Check(Com_SurfaceMapAdd(&map, COM_SURFACE_SHARED, 3.0e38f, 1.0e-38f, 0, &surface) == COM_SURFACE_ERR_RANGE,
+               "a size whose aspect overflows is refused");
+    Test_Check(Com_SurfaceMapAdd(&map, COM_SURFACE_SHARED, 640.0f, 480.0f, -1, &surface) == COM_SURFACE_ERR_RANGE &&
+                   Com_SurfaceMapAdd(&map, COM_SURFACE_SHARED, 640.0f, 480.0f, 0, NULL) == COM_SURFACE_ERR_RANGE,
+               "a negative window and a missing result are refused");
+    const Com_ViewportSpec good = spec_of(&shapes[0], 2);
+    Test_Check(Com_ViewportDivide(&good, NULL) == COM_VIEWPORT_ERR_RANGE, "a division with no room is refused");
+    Test_Check(Com_ViewportPlan(&good, &grid) == COM_VIEWPORT_OK &&
+                   Com_ViewportProjectionAspect(&grid, NAN) == 0.0f &&
+                   Com_ViewportProjectionAspect(&grid, INFINITY) == 0.0f &&
+                   Com_ViewportProjectionAspect(NULL, 1.0f) == 0.0f,
+               "a hostile base aspect has no projection");
+}
+
 static void test_seats(void) {
     Com_SeatTable table;
     char name[16];
@@ -352,6 +392,7 @@ int main(void) {
     test_division();
     test_known_grids();
     test_refusals();
+    test_non_finite();
     test_seats();
     test_surfaces();
     test_surface_matrix();

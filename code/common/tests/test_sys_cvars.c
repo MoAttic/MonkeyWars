@@ -145,6 +145,17 @@ int main(void) {
     Test_Check(takes(registry, SYS_CVAR_FPS_CAP, "0") && takes(registry, SYS_CVAR_FPS_CAP, "2") &&
                    takes(registry, SYS_CVAR_FPS_CAP, "100000") && !takes(registry, SYS_CVAR_FPS_CAP, "100001"),
                "the cap cvar takes 0 and the whole range of rates");
+    Test_Check(Sys_FpsCapParse("37", &hz) && hz == 37 && Sys_FpsCapParse("984", &hz) && hz == 984, "odd rates parse");
+    static const char *const hostile_caps[] = {"",     " 60",  "60 ",  "+60",     "-984",
+                                               "0x3c", "37.5", "nan",  "inf",     "99999999999999999999"};
+    for (size_t i = 0; i < sizeof hostile_caps / sizeof *hostile_caps; ++i)
+        Test_Check(!Sys_FpsCapParse(hostile_caps[i], &hz) && hz == 0 &&
+                       !takes(registry, SYS_CVAR_FPS_CAP, hostile_caps[i]),
+                   "a hostile cap is refused by the parser and the cvar");
+    Test_Check(takes(registry, SYS_CVAR_WINDOW_WIDTH, "16384") && !takes(registry, SYS_CVAR_WINDOW_WIDTH, "16385") &&
+                   !takes(registry, SYS_CVAR_WINDOW_WIDTH, "20000") && takes(registry, SYS_CVAR_WINDOW_HEIGHT, "10984") &&
+                   !takes(registry, SYS_CVAR_WINDOW_HEIGHT, "99999999999999999999"),
+               "the window size stops at 16384");
     static const char *const card_cvars[] = {"in_pak1", "in_pak2", "in_pak3", "in_pak4"};
     for (size_t i = 0; i < sizeof card_cvars / sizeof *card_cvars; ++i)
         Test_Check(motech_cvar_find(registry, card_cvars[i]) && takes(registry, card_cvars[i], "off") &&

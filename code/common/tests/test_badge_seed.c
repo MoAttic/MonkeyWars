@@ -21,7 +21,7 @@ enum { SEED = 7 };
  * @return 1 or 0.
  */
 static int bit_of(const uint8_t *bytes, int bit) {
-    return bytes[bit / 8] >> (bit % 8) & 1;
+    return ((unsigned)bytes[bit / 8] >> (unsigned)(bit % 8) & 1U) != 0;
 }
 
 /**
@@ -45,8 +45,8 @@ static void repeats(void) {
     Com_BadgeSeedApply(one, 0, SEED);
     /* A second seeding of a used record gives the same awards. */
     memcpy(again, one, sizeof again);
-    again[COM_PROFILE_AWARDS] ^= 0xFF;
-    again[COM_PROFILE_TOTALS] ^= 0xFF;
+    again[COM_PROFILE_AWARDS] = (uint8_t)((unsigned)again[COM_PROFILE_AWARDS] ^ 0xFFU);
+    again[COM_PROFILE_TOTALS] = (uint8_t)((unsigned)again[COM_PROFILE_TOTALS] ^ 0xFFU);
     Com_BadgeSeedApply(again, 0, SEED);
     Test_Check(memcmp(one, again, sizeof one) == 0, "a seed repeats over any earlier awards");
     Com_BadgeSeedApply(other, 1, SEED);
@@ -72,9 +72,10 @@ static void values(void) {
             Test_Check(bit_of(record + COM_PROFILE_CHARACTERS, 0) && bit_of(record + COM_PROFILE_CHARACTERS, 5) &&
                            bit_of(record + COM_PROFILE_CHARACTERS, 7) && record[COM_PROFILE_CHARACTERS + 2] < 8,
                        "the first characters stay open and no unknown one opens");
-            Test_Check((record[COM_PROFILE_UNLOCKS] & 0x1D) == 0x1D && record[COM_PROFILE_UNLOCKS + 2] == 0,
+            Test_Check(((unsigned)record[COM_PROFILE_UNLOCKS] & 0x1DU) == 0x1DU && record[COM_PROFILE_UNLOCKS + 2] == 0,
                        "the first unlocks stay open and no unknown one opens");
-            Test_Check((record[COM_PROFILE_AWARDS + 6] & 0xFC) == 0 && (record[COM_PROFILE_TRIALS + 4] & 0xF0) == 0,
+            Test_Check(((unsigned)record[COM_PROFILE_AWARDS + 6] & 0xFCU) == 0 &&
+                           ((unsigned)record[COM_PROFILE_TRIALS + 4] & 0xF0U) == 0,
                        "the bits past each bank stay clear");
             int32_t totals[COM_SEED_TOTALS];
             memcpy(totals, record + COM_PROFILE_TOTALS, sizeof totals);
@@ -121,18 +122,18 @@ static void card(void) {
     Test_Check(memcmp(image, again, sizeof image) == 0, "a seed gives one card");
     IN_CpakIndexSeal(again);
     Test_Check(memcmp(image, again, sizeof image) == 0 && IN_CpakIdOk(image + 0x20), "the card is formatted and sealed");
-    const uint8_t *note = image + 3 * IN_CPAK_PAGE;
+    const uint8_t *note = image + (size_t)3 * IN_CPAK_PAGE;
     Test_Check(memcmp(note, "NRWE51\0\5", 8) == 0, "the note is the game's own");
     unsigned page = note[7], pages = 0;
     for (; page != IN_CPAK_INDEX_END && pages < IN_CPAK_PAGES; ++pages) {
         Test_Check(page == IN_CPAK_FIRST_DATA_PAGE + pages, "the pages follow each other");
-        page = (unsigned)image[IN_CPAK_PAGE + page * 2] << 8 | image[IN_CPAK_PAGE + page * 2 + 1];
+        page = (unsigned)image[IN_CPAK_PAGE + page * 2] << 8U | (unsigned)image[IN_CPAK_PAGE + page * 2 + 1];
     }
     Test_Check(pages == 7, "the note is seven pages");
-    memcpy(packet, image + IN_CPAK_FIRST_DATA_PAGE * IN_CPAK_PAGE, sizeof packet);
+    memcpy(packet, image + (size_t)IN_CPAK_FIRST_DATA_PAGE * IN_CPAK_PAGE, sizeof packet);
     Test_Check(in_pakfmt_players_decode(packet) == IN_PAKFMT_CART, "the checksum fits");
     for (int slot = 0; slot < 4; ++slot) {
-        const uint8_t *record = packet + slot * COM_PROFILE_BYTES;
+        const uint8_t *record = packet + (size_t)slot * COM_PROFILE_BYTES;
         uint8_t want[COM_PROFILE_BYTES];
         Test_Check(memcmp(record, "PLAYER", 6) == 0 && record[6] == '1' + slot && record[7] == 0, "the players are named");
         memcpy(want, record, sizeof want);
@@ -140,7 +141,7 @@ static void card(void) {
         Test_Check(memcmp(record, want, sizeof want) == 0, "the card holds the awards the console seed gives");
     }
     /* The card holds card order bytes only, so its hash is one number on every platform. */
-    fprintf(stderr, "card of seed %d: %016llx\n", SEED, (unsigned long long)hash(image, sizeof image));
+    (void)fprintf(stderr, "card of seed %d: %016llx\n", SEED, (unsigned long long)hash(image, sizeof image));
 }
 
 /**

@@ -84,10 +84,16 @@ int main(void) {
     FILE *text = tmpfile();
     Test_Check(text != nullptr, "usage stream");
     Sys_OptionsUsage(text, "mw");
-    rewind(text);
+    Test_Check(fseek(text, 0, SEEK_SET) == 0, "usage stream rewinds");
     usage[fread(usage, 1, sizeof usage - 1, text)] = '\0';
-    fclose(text);
+    Test_Check(fclose(text) == 0, "usage stream closes");
     Test_Check(strstr(usage, "+demo [PLAYERS [CAMERAS [ARENA [MODE]]]]") != nullptr, "the usage names +demo");
+
+    char *hole[] = {"mw", nullptr};
+    Test_Check(!parse(&options, error, 2, hole) && strstr(error, "argument 1 is missing"), "a missing argument is named");
+    Test_Check(parse(&options, error, 0, hole) && options.item_count == 0 && !options.help, "no arguments are no options");
+    char *empty_values[] = {"mw", "--rom="};
+    Test_Check(!parse(&options, error, 2, empty_values) && strstr(error, "--rom="), "an empty ROM path is refused");
 
     char *help[] = {"mw", "--help"};
     Test_Check(parse(&options, error, 2, help) && options.help, "help parses");

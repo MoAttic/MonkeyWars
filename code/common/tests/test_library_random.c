@@ -40,7 +40,7 @@ int main(void) {
     (void)motech_rng_next_u32(Com_RngLocal(COM_RNG_QUICKMATCH));
     Com_RngReseed(7);
     Test_Check(motech_rng_next_u32(Com_RngLocal(COM_RNG_QUICKMATCH)) == first, "a reseed restarts every module");
-    Com_RngReseed(UINT64_C(7) + (UINT64_C(1) << 32));
+    Com_RngReseed(UINT64_C(7) + (UINT64_C(1) << 32U));
     Test_Check(motech_rng_next_u32(Com_RngLocal(COM_RNG_QUICKMATCH)) != first, "the high half of a seed counts");
     return 0;
 }

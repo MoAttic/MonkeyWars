@@ -441,6 +441,96 @@ static void check_song_change(const MoTechCvar *volume, const MoTechCvar *music)
     S_MidiBankFree(bank);
 }
 
+constexpr size_t LEAD = 4096;    /* frames of the first song before the next one is asked for, on the chunk grid */
+constexpr size_t TAIL = 8192;    /* frames rendered from that request on */
+constexpr size_t HANDOVER = 2304; /* a 100 ms fade at 22050 Hz ends with its 18th chunk of 128 frames */
+
+/**
+ * Parses the test song at another key.
+ *
+ * @param bank The bank.
+ * @param key The key of its one held note.
+ * @return The song.
+ */
+static S_MidiSong *song_at(S_MidiBank *bank, uint8_t key)
+{
+    uint8_t bytes[sizeof SONG];
+    memcpy(bytes, SONG, sizeof SONG);
+    bytes[31] = key; /* the note on */
+    bytes[36] = key; /* the note off */
+    S_MidiSong *song = nullptr;
+    CHECK(S_MidiParse(bytes, sizeof bytes, &song) == MOTECH_OK);
+    S_MidiSongSetBank(song, bank);
+    return song;
+}
+
+/**
+ * Renders one song alone.
+ *
+ * @param volume The master volume cvar.
+ * @param music The music volume cvar.
+ * @param bank The bank.
+ * @param key The key of the song.
+ * @param out Receives LEAD + TAIL frames.
+ */
+static void render_alone(const MoTechCvar *volume, const MoTechCvar *music, S_MidiBank *bank, uint8_t key, int16_t *out)
+{
+    S_Mixer *m = S_MixerCreate(22050, volume, music);
+    CHECK(m != nullptr);
+    CHECK(S_MixerMusicPlay(m, song_at(bank, key), 1.0f, true, 0) == MOTECH_OK);
+    CHECK(S_MixerMix(m, out, LEAD + TAIL) == (int)(LEAD + TAIL));
+    S_MixerDestroy(m);
+}
+
+/**
+ * One song sounds at a time: songs asked for together leave only the last, a song that replaces another carries nothing of
+ * it, and a fade hands over from the old song to the new one without ever adding them.
+ *
+ * @param volume The master volume cvar, at 1.
+ * @param music The music volume cvar, at 1.
+ */
+static void check_one_song(const MoTechCvar *volume, const MoTechCvar *music)
+{
+    S_MidiBank *bank = bank_make();
+    static int16_t first[2 * (LEAD + TAIL)], second[2 * (LEAD + TAIL)], third[2 * (LEAD + TAIL)], out[2 * (LEAD + TAIL)];
+    render_alone(volume, music, bank, 60, first);
+    render_alone(volume, music, bank, 67, second);
+    render_alone(volume, music, bank, 72, third);
+    CHECK(memcmp(first, second, sizeof first) != 0 && memcmp(second, third, sizeof second) != 0);
+
+    S_Mixer *m = S_MixerCreate(22050, volume, music);
+    CHECK(m != nullptr);
+    for (uint8_t i = 0; i < 3; i++)
+        CHECK(S_MixerMusicPlay(m, song_at(bank, (uint8_t[]){60, 67, 72}[i]), 1.0f, true, 0) == MOTECH_OK);
+    CHECK(S_MixerMix(m, out, LEAD + TAIL) == (int)(LEAD + TAIL));
+    CHECK(memcmp(out, third, sizeof out) == 0);
+    S_MixerDestroy(m);
+
+    m = S_MixerCreate(22050, volume, music);
+    CHECK(m != nullptr);
+    CHECK(S_MixerMusicPlay(m, song_at(bank, 60), 1.0f, true, 0) == MOTECH_OK);
+    CHECK(S_MixerMix(m, out, LEAD) == (int)LEAD);
+    CHECK(S_MixerMusicPlay(m, song_at(bank, 67), 1.0f, true, 0) == MOTECH_OK);
+    CHECK(S_MixerMix(m, out + 2 * LEAD, TAIL) == (int)TAIL);
+    CHECK(memcmp(out, first, 2 * LEAD * sizeof out[0]) == 0);
+    CHECK(memcmp(out + 2 * LEAD, second, 2 * TAIL * sizeof out[0]) == 0);
+    S_MixerDestroy(m);
+
+    /* two requests during one fade: the song asked for in between is never heard */
+    m = S_MixerCreate(22050, volume, music);
+    CHECK(m != nullptr);
+    CHECK(S_MixerMusicPlay(m, song_at(bank, 60), 1.0f, true, 0) == MOTECH_OK);
+    CHECK(S_MixerMix(m, out, LEAD) == (int)LEAD);
+    CHECK(S_MixerMusicPlay(m, song_at(bank, 67), 1.0f, true, 100) == MOTECH_OK);
+    CHECK(S_MixerMusicPlay(m, song_at(bank, 72), 1.0f, true, 100) == MOTECH_OK);
+    CHECK(S_MixerMix(m, out + 2 * LEAD, TAIL) == (int)TAIL);
+    for (size_t i = 2 * LEAD; i < 2 * (LEAD + HANDOVER); i++)
+        CHECK(abs(out[i]) <= abs(first[i]));
+    CHECK(memcmp(out + 2 * (LEAD + HANDOVER), third, 2 * (TAIL - HANDOVER) * sizeof out[0]) == 0);
+    S_MixerDestroy(m);
+    S_MidiBankFree(bank);
+}
+
 /**
  * Runs the mixer checks.
  *
@@ -485,6 +575,7 @@ int main(void)
     check_loop_region(volume, music);
     check_effect_mix(cvars, volume, music);
     check_song_change(volume, music);
+    check_one_song(volume, music);
 
     /* music is silent at music volume 0 and heard at 1 */
     S_Mixer *songs = S_MixerCreate(48000, volume, music);

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Unit tests of the audio slice. Each finishes in 100 ms and carries the label unit.
-foreach(module ring midi mixer voice cues events out rate bounds pack_cues)
+foreach(module ring midi mixer voice cues events music out rate bounds pack_cues)
     add_executable(s_test_${module} test_s_${module}.c)
     target_link_libraries(s_test_${module} PRIVATE rw_audio)
     rw_warnings(s_test_${module})
@@ -15,3 +15,5 @@ target_sources(s_test_events PRIVATE "${PROJECT_SOURCE_DIR}/code/qcommon/com_jso
 target_sources(s_test_bounds PRIVATE "${PROJECT_SOURCE_DIR}/code/qcommon/com_json.c")
 target_link_libraries(s_test_pack_cues PRIVATE motech_conformance)
 target_sources(s_test_pack_cues PRIVATE "${PROJECT_SOURCE_DIR}/code/qcommon/com_json.c")
+target_sources(s_test_music PRIVATE "${PROJECT_SOURCE_DIR}/code/qcommon/com_json.c")
+target_link_libraries(s_test_music PRIVATE motech_conformance SDL3::SDL3-static)

@@ -222,7 +222,8 @@ static bool player_name(const char *text) {
 static bool language_tag(const char *text) {
     if (!strcasecmp(text, "auto"))
         return false;
-    if (((text[0] | 0x20) < 'a') || ((text[0] | 0x20) > 'z'))
+    const unsigned first = (unsigned char)text[0] | 0x20u;
+    if (first < 'a' || first > 'z')
         return false;
     size_t length = 0, group = 0;
     for (; text[length]; ++length) {
@@ -347,11 +348,11 @@ int Sys_CvarsRegister(MoTechCvarRegistry *registry) {
     for (size_t i = 0; i < sizeof table / sizeof *table; ++i) {
         const SysCvarRow *row = &table[i];
         if (!motech_cvar_register(registry, row->name, row->def, row->flags)) {
-            fprintf(stderr, "cvars: cannot register %s\n", row->name);
+            (void)fprintf(stderr, "cvars: cannot register %s\n", row->name);
             return MOTECH_ERR_INVALID;
         }
         if (motech_cvar_set_validator(registry, row->name, validate, (void *)row) != MOTECH_OK) {
-            fprintf(stderr, "cvars: the default of %s fails its own check\n", row->name);
+            (void)fprintf(stderr, "cvars: the default of %s fails its own check\n", row->name);
             return MOTECH_ERR_INVALID;
         }
     }
@@ -368,7 +369,7 @@ int Sys_CvarsRegister(MoTechCvarRegistry *registry) {
 const char *Sys_CvarText(const MoTechCvarRegistry *registry, const char *name) {
     const MoTechCvar *cvar = motech_cvar_find(registry, name);
     if (!cvar)
-        fprintf(stderr, "cvars: %s is not registered\n", name);
+        (void)fprintf(stderr, "cvars: %s is not registered\n", name);
     return cvar ? cvar->string : nullptr;
 }
 
@@ -383,7 +384,7 @@ const char *Sys_CvarText(const MoTechCvarRegistry *registry, const char *name) {
 int Sys_CvarInt(const MoTechCvarRegistry *registry, const char *name, int *value) {
     const MoTechCvar *cvar = motech_cvar_find(registry, name);
     if (!cvar) {
-        fprintf(stderr, "cvars: %s is not registered\n", name);
+        (void)fprintf(stderr, "cvars: %s is not registered\n", name);
         return MOTECH_ERR_NOT_FOUND;
     }
     *value = cvar->integer;

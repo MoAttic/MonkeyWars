@@ -23,6 +23,7 @@
 #include <stdatomic.h>
 #include <stddef.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <strings.h>
 
@@ -600,7 +601,7 @@ static bool backend_open(const char *renderer, const char *adapter, char *error,
                        info.renderer[0] ? info.renderer : "GPU");
         return false;
     }
-    if (strcmp(adapter, "auto") && !text_has(info.adapter, adapter)) {
+    if (strcmp(adapter, "auto") != 0 && !text_has(info.adapter, adapter)) {
         if (info.adapter[0])
             (void)snprintf(error, size, "the opened device is %s, not %s", info.adapter, adapter);
         else
@@ -669,25 +670,44 @@ bool Sys_SetFramesInFlight(uint32_t frames) {
     return gpu->frames_in_flight(frames);
 }
 
+#if defined(__linux__)
 /**
- * Gives the memory of this process now, in bytes.
+ * Reads the number that follows a key at the start of a line.
+ *
+ * @param line The line.
+ * @param key The text the line must start with, empty for none.
+ * @param value Receives the number, untouched when the line does not hold one.
+ * @return True when a number was read.
+ */
+static bool line_number(const char *line, const char *key, uint64_t *value) {
+    const size_t length = strlen(key);
+    if (strncmp(line, key, length) != 0)
+        return false;
+    char *end = nullptr;
+    const unsigned long long parsed = strtoull(line + length, &end, 10);
+    if (end == line + length)
+        return false;
+    *value = parsed;
+    return true;
+}
+
+/**
+ * Gives the memory of this process now, in bytes. The status file counts in KiB, whatever the page size of the kernel.
  *
  * @return The resident bytes, or 0 when the system does not say.
  */
 static uint64_t process_rss_bytes(void) {
-#if defined(__linux__)
-    FILE *statm = fopen("/proc/self/statm", "r");
-    unsigned long long pages = 0, resident = 0;
-    const bool read = statm && fscanf(statm, "%llu %llu", &pages, &resident) == 2;
-    if (statm)
-        (void)fclose(statm);
-    return read ? (uint64_t)resident * 4096u : 0u;
-#else
-    return 0;
-#endif
+    FILE *status = fopen("/proc/self/status", "r");
+    char line[256];
+    uint64_t kib = 0;
+    while (status && fgets(line, sizeof line, status))
+        if (line_number(line, "VmRSS:", &kib))
+            break;
+    if (status)
+        (void)fclose(status);
+    return kib * 1024u;
 }
 
-#if defined(__linux__)
 /**
  * Reads the number in a cgroup limit file.
  *
@@ -696,11 +716,13 @@ static uint64_t process_rss_bytes(void) {
  */
 static uint64_t cgroup_limit_file(const char *path) {
     FILE *file = fopen(path, "r");
-    unsigned long long value = 0;
-    const bool read = file && fscanf(file, "%llu", &value) == 1;
+    char line[64];
+    uint64_t value = 0;
+    if (file && fgets(line, sizeof line, file))
+        (void)line_number(line, "", &value);
     if (file)
         (void)fclose(file);
-    return read ? value : 0u;
+    return value;
 }
 #endif
 
@@ -718,11 +740,11 @@ static uint64_t process_memory_limit_bytes(void) {
     FILE *info = fopen("/proc/meminfo", "r");
     char line[480];
     while (info && fgets(line, sizeof line, info)) {
-        unsigned long long kib = 0;
-        if (sscanf(line, "MemAvailable: %llu", &kib) == 1)
-            available = (uint64_t)kib * 1024u;
-        else if (sscanf(line, "MemTotal: %llu", &kib) == 1)
-            limit = (uint64_t)kib * 1024u;
+        uint64_t kib = 0;
+        if (line_number(line, "MemAvailable:", &kib))
+            available = kib * 1024u;
+        else if (line_number(line, "MemTotal:", &kib))
+            limit = kib * 1024u;
     }
     if (info)
         (void)fclose(info);
@@ -733,7 +755,9 @@ static uint64_t process_memory_limit_bytes(void) {
     if (self) {
         while (fgets(line, sizeof line, self))
             if (!strncmp(line, "0::", 3)) {
-                line[strcspn(line, "\n")] = 0;
+                char *newline = strchr(line, '\n');
+                if (newline)
+                    *newline = '\0';
                 (void)snprintf(path, sizeof path, "%s", line + 3);
             }
         (void)fclose(self);
@@ -878,8 +902,8 @@ static bool boot_submit_text(R_CommandList *commands, const SysBootText *text, u
     const float offset = R_TextShadowOffset((float)h);
     const uint32_t n = text->count;
     for (uint32_t i = 0; i < n; ++i) {
-        boot_glyph_quad(&vertices[slot][4 * i], &text->glyphs[i], offset, offset, w, h, shade);
-        boot_glyph_quad(&vertices[slot][4 * (n + i)], &text->glyphs[i], 0.0f, 0.0f, w, h, white);
+        boot_glyph_quad(&vertices[slot][(size_t)4 * i], &text->glyphs[i], offset, offset, w, h, shade);
+        boot_glyph_quad(&vertices[slot][(size_t)4 * (n + i)], &text->glyphs[i], 0.0f, 0.0f, w, h, white);
     }
     for (uint32_t i = 0; i < 2 * n; ++i) {
         const uint32_t base = 4 * i, at = 6 * i;
@@ -894,8 +918,9 @@ static bool boot_submit_text(R_CommandList *commands, const SysBootText *text, u
     glyph.depth_write = false;
     R_Pass pass;
     R_PassInit(&pass);
-    pass.mesh = (R_Mesh){.vertices = vertices[slot], .vertex_count = 8 * n, .indices = indices, .index_count = 12 * n,
-                         .textures = &boot_texture, .texture_count = 1, .materials = &material, .material_count = 1,
+    pass.mesh = (R_Mesh){.vertices = vertices[slot], .vertex_count = (size_t)8 * n, .indices = indices,
+                         .index_count = (size_t)12 * n, .textures = &boot_texture, .texture_count = 1,
+                         .materials = &material, .material_count = 1,
                          .batches = &batches[slot], .batch_count = 1};
     pass.has_mesh = true;
     pass.draw_states = &glyph;

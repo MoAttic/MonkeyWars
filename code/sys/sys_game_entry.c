@@ -117,7 +117,7 @@ static bool register_all_cvars(MoTechCvarRegistry *registry) {
     if (Sys_CvarsRegister(registry) != MOTECH_OK)
         return false;
     if (!Update_Register(registry)) {
-        fprintf(stderr, "cvars: cannot register the update check cvars\n");
+        (void)fprintf(stderr, "cvars: cannot register the update check cvars\n");
         return false;
     }
     return true;
@@ -132,8 +132,8 @@ static bool register_all_cvars(MoTechCvarRegistry *registry) {
  * @param text Message text.
  */
 static void message(bool dialogs, bool error, const char *title, const char *text) {
-    fprintf(stderr, "%s\n%s\n", title, text);
-    fflush(stderr);
+    (void)fprintf(stderr, "%s\n%s\n", title, text);
+    (void)fflush(stderr);
     if (dialogs)
         (void)Sys_PrepackNotice(title, text, error);
 }
@@ -150,11 +150,11 @@ static void show_startup_error(bool headless, const char *detail, const char *us
         return;
     char text[INST_PATH + 256];
     if (user && user[0])
-        snprintf(text, sizeof text,
+        (void)snprintf(text, sizeof text,
                  "MonkeyWars could not start (%s).\n\nUser folder: %s\n\nCheck your shortcut arguments or re-run MonkeyWars Setup.",
                  detail, user);
     else
-        snprintf(text, sizeof text,
+        (void)snprintf(text, sizeof text,
                  "MonkeyWars could not start (%s).\n\nCheck your shortcut arguments or re-run MonkeyWars Setup.", detail);
     (void)Sys_PrepackNotice("MonkeyWars Startup Error", text, true);
 }
@@ -202,23 +202,23 @@ static const char *supported_label(void) {
 static int missing_data(bool dialogs, const char *user, const InstAssets *assets) {
     char title[256], text[2048];
     if (assets->status == INST_ASSETS_NEWER) {
-        snprintf(title, sizeof title, "These game files were made by a newer %s", inst_game.product);
-        snprintf(text, sizeof text,
+        (void)snprintf(title, sizeof title, "These game files were made by a newer %s", inst_game.product);
+        (void)snprintf(text, sizeof text,
                  "The game packs in %s/games/%s were made by a newer version of %s. Update %s, or start it with --user-dir to use another folder.",
                  user, inst_game.game_id, inst_game.product, inst_game.product);
     } else if (assets->status == INST_ASSETS_OLDER) {
-        snprintf(title, sizeof title, "%s needs your ROM again", inst_game.product);
-        snprintf(text, sizeof text,
+        (void)snprintf(title, sizeof title, "%s needs your ROM again", inst_game.product);
+        (void)snprintf(text, sizeof text,
                  "The game data in %s was extracted by an older version of %s. Drop your ROM into %s/roms, run %s Setup, or start %s with: %s --rom /path/to/rom.z64. Your saves and settings are kept.",
                  user, inst_game.product, user, inst_game.product, inst_game.product, inst_game.game);
     } else if (assets->status == INST_ASSETS_DAMAGED) {
-        snprintf(title, sizeof title, "Your extracted game data is damaged");
-        snprintf(text, sizeof text,
+        (void)snprintf(title, sizeof title, "Your extracted game data is damaged");
+        (void)snprintf(text, sizeof text,
                  "The game data in %s/games/%s is damaged (%s). Drop your ROM into %s/roms, run %s Setup again, or start %s with: %s --rom /path/to/rom.z64",
                  user, inst_game.game_id, assets->message, user, inst_game.product, inst_game.product, inst_game.game);
     } else {
-        snprintf(title, sizeof title, "%s needs your game cartridge data", inst_game.product);
-        snprintf(text, sizeof text,
+        (void)snprintf(title, sizeof title, "%s needs your game cartridge data", inst_game.product);
+        (void)snprintf(text, sizeof text,
                  "%s does not include any game data. Drop your dump of %s (%s) into %s/roms, run %s Setup, or start %s with: %s --rom /path/to/rom.z64",
                  inst_game.product, inst_game.title, supported_label(), user, inst_game.product, inst_game.product,
                  inst_game.game);
@@ -251,7 +251,7 @@ static int stage_cli_rom(const SysOptions *options, const char *user) {
     inst_rom_free(&rom);
     char err[512] = "";
     if (inst_inbox_stage_rom(user, options->rom, nullptr, 0, err, sizeof err) != 0) {
-        fprintf(stderr, "%s: %s\n", inst_game.game, err);
+        (void)fprintf(stderr, "%s: %s\n", inst_game.game, err);
         return EXIT_RUNTIME;
     }
     return 0;
@@ -292,7 +292,7 @@ static void startup_bar_progress(float frac, const char *stage, void *ctx) {
 static void startup_font_hook(const uint8_t *rgba, uint32_t width, uint32_t height, const uint8_t metrics[200], void *ctx) {
     const SysBootPlan *plan = (const SysBootPlan *)ctx;
     if (!Sys_BootFontSet(rgba, width, height, metrics)) {
-        fprintf(stderr, "%s: the prompt font of the ROM does not fit the loading bar\n", inst_game.game);
+        (void)fprintf(stderr, "%s: the prompt font of the ROM does not fit the loading bar\n", inst_game.game);
         return;
     }
     Sys_VideoSetBootFont(Sys_BootFontGet());
@@ -324,7 +324,7 @@ static bool startup_font_from_installed(void) {
         for (size_t i = 0; i < inst_zip_count(zip); ++i) {
             const char *name = inst_zip_name(zip, i);
             if (!png && strcmp(name, "fonts/prompt_font.png") == 0)
-                png = inst_zip_extract(zip, i, 1u << 20, &png_size, nullptr, 0);
+                png = inst_zip_extract(zip, i, 1u << 20u, &png_size, nullptr, 0);
             else if (!widths && strcmp(name, "data/ui_prompt_font.bin") == 0)
                 widths = inst_zip_extract(zip, i, SYS_BOOT_FONT_METRICS_BYTES, &widths_size, nullptr, 0);
         }
@@ -354,7 +354,7 @@ static bool first_run_import_cb(const char *rom_path, char *err, size_t err_cap,
     StartupInboxCtx *startup = (StartupInboxCtx *)ctx;
     InstRom rom;
     if (inst_rom_load(&rom, &inst_game, rom_path) != INST_ROM_SUPPORTED) {
-        snprintf(err, err_cap, "%s", rom.message[0] ? rom.message : "Unsupported ROM file");
+        (void)snprintf(err, err_cap, "%s", rom.message[0] ? rom.message : "Unsupported ROM file");
         inst_rom_free(&rom);
         return false;
     }
@@ -368,11 +368,11 @@ static bool first_run_import_cb(const char *rom_path, char *err, size_t err_cap,
     const int rc = inst_inbox_process(user_dir, &importer, 1, startup_bar_progress, &bar, &res);
     inst_import_set_font_hook(nullptr, nullptr);
     if (rc != 0) {
-        snprintf(err, err_cap, "%s", res.error[0] ? res.error : "Extraction failed");
+        (void)snprintf(err, err_cap, "%s", res.error[0] ? res.error : "Extraction failed");
         return false;
     }
     if (res.installed_count == 0) {
-        snprintf(err, err_cap, "%s",
+        (void)snprintf(err, err_cap, "%s",
                  res.rejected_count ? res.rejected[0].reason : "Selected file is not a supported ROM");
         return false;
     }
@@ -403,14 +403,14 @@ static bool startup_inbox_task(void *ctx) {
         const int rc = inst_inbox_process(user_dir, &importer, 1, startup_bar_progress, &bar, &res);
         inst_import_set_font_hook(nullptr, nullptr);
         if (rc != 0) {
-            fprintf(stderr, "%s: %s\n", inst_game.game, res.error);
+            (void)fprintf(stderr, "%s: %s\n", inst_game.game, res.error);
             s->exit_code = EXIT_RUNTIME;
             return false;
         }
         unpacked = res.installed_count > 0;
         s->unpacked = unpacked;
         if (res.last_cpak_path[0])
-            snprintf(boot_cpak_path, sizeof boot_cpak_path, "%s", res.last_cpak_path);
+            (void)snprintf(boot_cpak_path, sizeof boot_cpak_path, "%s", res.last_cpak_path);
         if (!unpacked)
             bar.plan = sys_boot_plan(false);
     }
@@ -424,7 +424,7 @@ static bool startup_inbox_task(void *ctx) {
         return true;
     }
     if (st == INST_ASSETS_IO) {
-        fprintf(stderr, "%s: %s: %s\n", inst_game.game, user_dir, assets.message);
+        (void)fprintf(stderr, "%s: %s: %s\n", inst_game.game, user_dir, assets.message);
         s->exit_code = EXIT_RUNTIME;
         return false;
     }
@@ -472,12 +472,12 @@ static bool crash_config(const char *user_option, bool headless, EntryCrash *cra
         return false;
     if (snprintf(crash->paths.crash_dir, sizeof crash->paths.crash_dir, "%s/crashes", crash->paths.user_dir) >=
         (int)sizeof crash->paths.crash_dir) {
-        snprintf(err, err_size, "crash: crash folder path too long: %.400s", crash->paths.user_dir);
+        (void)snprintf(err, err_size, "crash: crash folder path too long: %.400s", crash->paths.user_dir);
         return false;
     }
     if (snprintf(crash->log_path, sizeof crash->log_path, "%s/logs/%s.log", crash->paths.user_dir, inst_game.game) >=
         (int)sizeof crash->log_path) {
-        snprintf(err, err_size, "crash: session log path too long: %.400s", crash->paths.user_dir);
+        (void)snprintf(err, err_size, "crash: session log path too long: %.400s", crash->paths.user_dir);
         return false;
     }
     crash->config = (Sys_CrashConfig){
@@ -504,7 +504,7 @@ static void install_crash_reporter(const char *user_option, bool headless) {
     if (Sys_CrashIsInstalled())
         return;
     if (!crash_config(user_option, headless, &crash, err, sizeof err)) {
-        fprintf(stderr, "crash: the capture is off: %s\n", err);
+        (void)fprintf(stderr, "crash: the capture is off: %s\n", err);
         return;
     }
     (void)Sys_CrashInstall(&crash.config);
@@ -527,7 +527,7 @@ static int uninstall_main(int argc, char **argv) {
     static const char *const roots[] = {"/usr/", "/bin/", "/sbin/", "/lib/"};
     for (size_t i = 0; dir && i < sizeof roots / sizeof roots[0]; ++i) {
         if (!strncmp(dir, roots[i], strlen(roots[i]))) {
-            fprintf(stderr, "uninstall: %s belongs to the system package: run apt remove monkeywars\n", dir);
+            (void)fprintf(stderr, "uninstall: %s belongs to the system package: run apt remove monkeywars\n", dir);
             return 1;
         }
     }
@@ -555,25 +555,25 @@ static int resolve_user(SysOptions *options, const char *base, char *user, size_
     if (!launcher_wins && inst_portable_requested(base, options->portable) &&
         (!options->user_dir || !options->user_dir[0])) {
         if (inst_portable_user_dir(base, portable, sizeof portable)) {
-            fprintf(stderr, "%s: portable folder is too long: %s\n", inst_game.game, base);
+            (void)fprintf(stderr, "%s: portable folder is too long: %s\n", inst_game.game, base);
             return EXIT_RUNTIME;
         }
         options->user_dir = portable;
     }
     if (inst_shimmy_user_dir(options->user_dir, user, capacity, error, sizeof error)) {
         show_startup_error(Sys_CrashDetectHeadless(), error, options->user_dir);
-        fprintf(stderr, "%s: no user folder: %s\n", inst_game.game, error);
+        (void)fprintf(stderr, "%s: no user folder: %s\n", inst_game.game, error);
         return EXIT_RUNTIME;
     }
     if (inst_user_prepare_game(user, inst_game.game_id)) {
         char text[512];
-        snprintf(text, sizeof text, "cannot create user folder: %s", strerror(errno));
+        (void)snprintf(text, sizeof text, "cannot create user folder: %s", strerror(errno));
         show_startup_error(Sys_CrashDetectHeadless(), text, user);
-        fprintf(stderr, "%s: cannot create the user folder %s: %s\n", inst_game.game, user, strerror(errno));
+        (void)fprintf(stderr, "%s: cannot create the user folder %s: %s\n", inst_game.game, user, strerror(errno));
         return EXIT_RUNTIME;
     }
     if (snprintf(config_dir, sizeof config_dir, "%s/config", user) >= (int)sizeof config_dir) {
-        fprintf(stderr, "%s: config folder path too long: %s\n", inst_game.game, user);
+        (void)fprintf(stderr, "%s: config folder path too long: %s\n", inst_game.game, user);
         return EXIT_RUNTIME;
     }
     const bool managed = (!options->user_dir || !options->user_dir[0]) && launcher && launcher[0];
@@ -603,14 +603,14 @@ static bool prepare_assets(SysOptions *options, const char *user, const char *ba
     static char auto_rom[INST_PATH];
     InstAssetsStatus status = inst_assets_check(&assets, &inst_game, user, base);
     if (status == INST_ASSETS_IO) {
-        fprintf(stderr, "%s: %s: %s\n", inst_game.game, user, assets.message);
+        (void)fprintf(stderr, "%s: %s: %s\n", inst_game.game, user, assets.message);
         *exit_code = EXIT_RUNTIME;
         return false;
     }
     /* An archive install has no setup to run: a ROM in the program folder is staged on first launch. */
     if (!options->rom && status == INST_ASSETS_MISSING && !inst_inbox_has_candidates(user) &&
         inst_portable_auto_rom(base, false, auto_rom, sizeof auto_rom)) {
-        fprintf(stderr, "%s: first launch, staging %s\n", inst_game.game, auto_rom);
+        (void)fprintf(stderr, "%s: first launch, staging %s\n", inst_game.game, auto_rom);
         options->rom = auto_rom;
     }
     if (options->rom && status != INST_ASSETS_NEWER) {
@@ -660,7 +660,7 @@ static int script_read(void *user, const char *path, char **text) {
     const MoTechFs *fs = motech_engine_fs(engine);
     void *data;
     size_t size;
-    const int status = fs->read(fs->self, full, 1u << 20, &data, &size);
+    const int status = fs->read(fs->self, full, 1u << 20u, &data, &size);
     if (status == MOTECH_OK)
         *text = data;
     return status;
@@ -675,24 +675,24 @@ static int script_read(void *user, const char *path, char **text) {
 static int config_load(void) {
     const MoTechFs *fs = motech_engine_fs(engine);
     char path[INST_PATH + 32];
-    snprintf(path, sizeof path, "%s/%s", config_dir, SYS_CONFIG_FILE);
+    (void)snprintf(path, sizeof path, "%s/%s", config_dir, SYS_CONFIG_FILE);
     if (fs->kind(fs->self, path) != MOTECH_FS_MISSING) {
         void *text;
         size_t size;
-        int status = fs->read(fs->self, path, 1u << 20, &text, &size);
+        int status = fs->read(fs->self, path, 1u << 20u, &text, &size);
         if (status != MOTECH_OK) {
-            fprintf(stderr, "config: cannot read %s: %s\n", path, motech_status_name(status));
+            (void)fprintf(stderr, "config: cannot read %s: %s\n", path, motech_status_name(status));
             return status;
         }
         status = motech_config_load_text(motech_engine_config(engine), text);
         free(text);
         if (status != MOTECH_OK) {
-            fprintf(stderr, "config: %s did not run: %s\n", path, motech_status_name(status));
+            (void)fprintf(stderr, "config: %s did not run: %s\n", path, motech_status_name(status));
             return status;
         }
     }
     /* Execute optional config/autoexec.cfg right after config.cfg. */
-    snprintf(path, sizeof path, "%s/autoexec.cfg", config_dir);
+    (void)snprintf(path, sizeof path, "%s/autoexec.cfg", config_dir);
     if (fs->kind(fs->self, path) == MOTECH_FS_FILE) {
         (void)motech_console_exec(motech_engine_console(engine), "exec \"autoexec.cfg\"");
     }
@@ -716,7 +716,7 @@ static bool console_start_match(void *context, const Com_MatchSpec *spec, char *
     if (!Com_MatchSpecFormat(spec, seed, sizeof seed))
         seed[0] = '\0';
     MoTechConsole *console = motech_engine_console(engine);
-    snprintf(line, sizeof line, "%s queued: %.200s", spec->players ? "match" : "demo", seed);
+    (void)snprintf(line, sizeof line, "%s queued: %.200s", spec->players ? "match" : "demo", seed);
     motech_console_print(console, line);
     motech_console_print(console, spec->players ? "It starts when the game is on the main menu."
                                                : "It starts when the game is on the main menu or Press Any Button.");
@@ -788,7 +788,7 @@ static void award_set(void *context, int profile, Com_AwardBank bank, int index,
 static int model_image_load(void *user, const char *path, Pack_Image *out) {
     const int status = Pack_ImageLoad(user, path, out);
     if (status != MOTECH_OK)
-        fprintf(stderr, "models: the image %s did not load: %s\n", path, motech_status_name(status));
+        (void)fprintf(stderr, "models: the image %s did not load: %s\n", path, motech_status_name(status));
     return status;
 }
 
@@ -801,7 +801,7 @@ static int model_image_load(void *user, const char *path, Pack_Image *out) {
 static void model_image_release(void *user, Pack_Image *image) {
     (void)user;
     if (!image->rgba) {
-        fprintf(stderr, "models: an image with no pixels was released\n");
+        (void)fprintf(stderr, "models: an image with no pixels was released\n");
         return;
     }
     Pack_ImageFree(image);
@@ -856,7 +856,7 @@ static void game_render(void *self, double alpha) {
         const int status = UI_Draw(R_RendererApi(), motech_engine_console(engine), (float)width, (float)height,
                                    mwui_theme_shared()->design_h);
         if (status != MOTECH_OK)
-            fprintf(stderr, "render: the menus were refused: %s\n", motech_status_name(status));
+            (void)fprintf(stderr, "render: the menus were refused: %s\n", motech_status_name(status));
     }
     game_inner->render(self, alpha);
 }
@@ -885,24 +885,24 @@ static int hot_reload_vfs(const char *fs_game) {
     const char *mod = (fs_game && fs_game[0]) ? fs_game : nullptr;
     int status = Pack_Reload(vfs, user_dir, inst_game.game_id, mod);
     if (status != MOTECH_OK) {
-        fprintf(stderr, "vfs: live hot-reload refused: %s\n", motech_status_name(status));
+        (void)fprintf(stderr, "vfs: live hot-reload refused: %s\n", motech_status_name(status));
         return status;
     }
-    snprintf(active_fs_game, sizeof active_fs_game, "%s", mod ? mod : "");
+    (void)snprintf(active_fs_game, sizeof active_fs_game, "%s", mod ? mod : "");
     /* Refresh UI skins/font/rock/steel, audio cue table, model cache, and mods list immediately in place. */
     (void)UI_Reload(vfs);
     S_EventsReload();
     if (audio_open) {
         status = S_CacheFlush();
         if (status != MOTECH_OK) {
-            fprintf(stderr, "vfs: the audio cache did not flush: %s\n", motech_status_name(status));
+            (void)fprintf(stderr, "vfs: the audio cache did not flush: %s\n", motech_status_name(status));
             return status;
         }
     }
     Geometry_ModelsRelease();
     Geometry_ModelsBind(vfs);
     (void)Mods_Open(user_dir, active_fs_game, nullptr);
-    fprintf(stderr, "vfs: live hot-reload complete (mod=%s)\n", active_fs_game[0] ? active_fs_game : "vanilla");
+    (void)fprintf(stderr, "vfs: live hot-reload complete (mod=%s)\n", active_fs_game[0] ? active_fs_game : "vanilla");
     return MOTECH_OK;
 }
 
@@ -920,11 +920,11 @@ static bool live_threading(void *user, int workers, bool smp, char *error, size_
     if (!Com_ThreadsReconfigure(&next)) {
         char ignored[128];
         (void)R_PluginSetSmp(previous.smp, ignored, sizeof ignored);
-        snprintf(error, capacity, "the worker pool of %d threads did not start", workers);
+        (void)snprintf(error, capacity, "the worker pool of %d threads did not start", workers);
         return false;
     }
     if (Cache_LoadStart() != MOTECH_OK) {
-        snprintf(error, capacity, "the resource load queue did not take the new worker pool");
+        (void)snprintf(error, capacity, "the resource load queue did not take the new worker pool");
         return false;
     }
     return true;
@@ -948,17 +948,17 @@ static bool live_monitor(void *user, unsigned monitor, char *error, size_t capac
     if (!Sys_GetDisplayInfo(&info)) {
         if (monitor == 0)
             return true;
-        snprintf(error, capacity, "the window has no display to move to monitor %u", monitor);
+        (void)snprintf(error, capacity, "the window has no display to move to monitor %u", monitor);
         return false;
     }
     if (info.monitor == monitor)
         return true;
     if (monitor >= info.monitor_count) {
-        snprintf(error, capacity, "monitor %u does not exist, %u present", monitor, info.monitor_count);
+        (void)snprintf(error, capacity, "monitor %u does not exist, %u present", monitor, info.monitor_count);
         return false;
     }
     if (!Sys_SetMonitor(monitor)) {
-        snprintf(error, capacity, "the window did not move to monitor %u", monitor);
+        (void)snprintf(error, capacity, "the window did not move to monitor %u", monitor);
         return false;
     }
     return true;
@@ -985,7 +985,7 @@ static bool live_presentation(void *user, const SysPresentation *want, SysPresen
 static bool live_brightness(void *user, int percent, char *error, size_t capacity) {
     (void)user;
     if (percent < 0 || percent > 100 || !Sys_SetBrightness((float)percent / 50.0f)) {
-        snprintf(error, capacity, "brightness %d is outside 0 to 100", percent);
+        (void)snprintf(error, capacity, "brightness %d is outside 0 to 100", percent);
         return false;
     }
     return true;
@@ -1006,11 +1006,11 @@ static bool live_texture_filter(void *user, int mode, char *error, size_t capaci
         filter = SYS_TEXTURE_FILTER_POINT;
         break;
     default:
-        snprintf(error, capacity, "texture filter %d is not a filter", mode);
+        (void)snprintf(error, capacity, "texture filter %d is not a filter", mode);
         return false;
     }
     if (!Sys_SetTextureFilter(filter)) {
-        snprintf(error, capacity, "texture filter %d is not a filter", mode);
+        (void)snprintf(error, capacity, "texture filter %d is not a filter", mode);
         return false;
     }
     return true;
@@ -1022,11 +1022,11 @@ static bool live_msaa(void *user, unsigned samples, char *error, size_t capacity
     R_SmpDrain();
     const unsigned previous = Sys_GetMsaa();
     if (!Sys_MsaaSupported(samples)) {
-        snprintf(error, capacity, "MSAA %ux is not supported by this device", samples);
+        (void)snprintf(error, capacity, "MSAA %ux is not supported by this device", samples);
         return false;
     }
     if (!Sys_SetMsaa(samples)) {
-        snprintf(error, capacity, "the device refused MSAA %ux", samples);
+        (void)snprintf(error, capacity, "the device refused MSAA %ux", samples);
         return false;
     }
     if (!Sys_VideoTargetNow(error, capacity)) {
@@ -1064,8 +1064,8 @@ static void live_fov(void *user, int player, int degrees) {
 /** An audio setting could not go live: it is shown on the expansions screen as well as on stderr. */
 static void audio_refused(void *user, const char *id, const char *text, int status) {
     (void)user;
-    fprintf(stderr, "audio: %s \"%s\" refused: %s\n", id, text, motech_status_name(status));
-    snprintf(expansion_notice, sizeof expansion_notice, "REFUSED %s %s: %s", id, text, motech_status_name(status));
+    (void)fprintf(stderr, "audio: %s \"%s\" refused: %s\n", id, text, motech_status_name(status));
+    (void)snprintf(expansion_notice, sizeof expansion_notice, "REFUSED %s %s: %s", id, text, motech_status_name(status));
 }
 
 /** Remounts the packs, overrides and the mod, and flushes the UI, audio and model caches. */
@@ -1073,7 +1073,7 @@ static bool live_mods(void *user, const char *fs_game, char *error, size_t capac
     (void)user;
     const int status = hot_reload_vfs(fs_game);
     if (status != MOTECH_OK) {
-        snprintf(error, capacity, "the packs did not remount: %s", motech_status_name(status));
+        (void)snprintf(error, capacity, "the packs did not remount: %s", motech_status_name(status));
         return false;
     }
     return true;
@@ -1101,14 +1101,14 @@ static int live_reconcile(void *user) {
     if (refused < 0)
         return MOTECH_ERR_UNSUPPORTED;
     if (refused > 0)
-        snprintf(expansion_notice, sizeof expansion_notice, "REFUSED %s: %s", SysLive_DomainName(live.refusals[0].domain),
-                 live.refusals[0].error);
+        (void)snprintf(expansion_notice, sizeof expansion_notice, "REFUSED %s: %s",
+                       SysLive_DomainName(live.refusals[0].domain), live.refusals[0].error);
     /* A refused setting went back to its last value, which can grey other rows of the options page that shows it. */
     const int top = UI_ScreenTop(UI_LAYER_MENU);
     if (refused > 0 && Options_PageFind(top)) {
         const int status = UI_ScreenRefresh(top);
         if (status != MOTECH_OK)
-            fprintf(stderr, "live: options page %d did not refresh: %s\n", top, motech_status_name(status));
+            (void)fprintf(stderr, "live: options page %d did not refresh: %s\n", top, motech_status_name(status));
     }
     return MOTECH_OK;
 }
@@ -1149,7 +1149,7 @@ static bool live_start(void) {
     const char *adapter = Sys_CvarText(cvars, SYS_CVAR_ADAPTER);
     if (!renderer || !adapter)
         return false;
-    if (strcmp(renderer, "auto") || strcmp(adapter, "auto"))
+    if (strcmp(renderer, "auto") != 0 || strcmp(adapter, "auto") != 0)
         SysLive_MarkDirty(&live, SYS_LIVE_BACKEND);
     Sys_FrameReconcileSet(live_reconcile, nullptr);
     return true;
@@ -1184,11 +1184,11 @@ static void expansions_query(void *ctx, ExpansionsStatus *out) {
             out->extra_pk3_count++;
     }
     out->override_files = Pack_OverrideFileCount(user_dir, inst_game.game_id);
-    snprintf(out->active_mod, sizeof out->active_mod, "%s", active_fs_game);
+    (void)snprintf(out->active_mod, sizeof out->active_mod, "%s", active_fs_game);
     const char *cur_name = Mods_Name(Mods_Current());
-    snprintf(out->active_mod_label, sizeof out->active_mod_label, "%s",
+    (void)snprintf(out->active_mod_label, sizeof out->active_mod_label, "%s",
              cur_name && cur_name[0] ? cur_name : (active_fs_game[0] ? active_fs_game : "VANILLA"));
-    snprintf(out->notice, sizeof out->notice, "%s", expansion_notice);
+    (void)snprintf(out->notice, sizeof out->notice, "%s", expansion_notice);
 }
 
 typedef struct {
@@ -1226,16 +1226,16 @@ static int expansions_add_rom(void *ctx) {
         return MOTECH_OK;
     InstRom rom;
     if (inst_rom_load(&rom, &inst_game, picked) != INST_ROM_SUPPORTED) {
-        snprintf(expansion_notice, sizeof expansion_notice, "UNRECOGNIZED OR UNSUPPORTED ROM");
+        (void)snprintf(expansion_notice, sizeof expansion_notice, "UNRECOGNIZED OR UNSUPPORTED ROM");
         inst_rom_free(&rom);
         return MOTECH_ERR_FORMAT;
     }
     char label[64];
-    snprintf(label, sizeof label, "%s", rom.dump->label);
+    (void)snprintf(label, sizeof label, "%s", rom.dump->label);
     inst_rom_free(&rom);
     char err[512] = "";
     if (inst_inbox_stage_rom(user_dir, picked, nullptr, 0, err, sizeof err) != 0) {
-        snprintf(expansion_notice, sizeof expansion_notice, "FAILED TO STAGE ROM");
+        (void)snprintf(expansion_notice, sizeof expansion_notice, "FAILED TO STAGE ROM");
         return MOTECH_ERR_IO;
     }
     const MoTechPackImporter importer = inst_ragewars_importer(&inst_game);
@@ -1245,11 +1245,11 @@ static int expansions_add_rom(void *ctx) {
     const int rc = inst_inbox_process(user_dir, &importer, 1, backdrop_progress_cb, &prog, &res);
     UI_ProgressOverlaySet(false, 0.0f, nullptr);
     if (rc != 0 || res.installed_count == 0) {
-        snprintf(expansion_notice, sizeof expansion_notice, "ROM EXTRACTION FAILED");
+        (void)snprintf(expansion_notice, sizeof expansion_notice, "ROM EXTRACTION FAILED");
         return MOTECH_ERR_IO;
     }
     SysLive_MarkDirty(&live, SYS_LIVE_VFS_MODS);
-    snprintf(expansion_notice, sizeof expansion_notice, "ADDED %s LIVE", label);
+    (void)snprintf(expansion_notice, sizeof expansion_notice, "ADDED %s LIVE", label);
     return MOTECH_OK;
 }
 
@@ -1273,7 +1273,7 @@ int Sys_PickAndLoadControllerPak(int slot, char *out_label, size_t label_cap) {
     const MoTechCvar *held = motech_cvar_find(vars, cvar_name);
     char before[INST_PATH] = "";
     if (held && held->string)
-        snprintf(before, sizeof before, "%s", held->string);
+        (void)snprintf(before, sizeof before, "%s", held->string);
     (void)motech_cvar_set(vars, cvar_name, saved);
     int rc = IN_PakReload(slot);
     if (rc != MOTECH_OK) { /* a file the plugin cannot read as a card leaves the seat on the card it had */
@@ -1283,7 +1283,7 @@ int Sys_PickAndLoadControllerPak(int slot, char *out_label, size_t label_cap) {
     }
     (void)motech_config_save(motech_engine_config(engine), SYS_CONFIG_FILE);
     if (rc == MOTECH_OK && out_label && label_cap)
-        snprintf(out_label, label_cap, "%s", path_leaf(saved));
+        (void)snprintf(out_label, label_cap, "%s", path_leaf(saved));
     return rc;
 }
 
@@ -1292,7 +1292,7 @@ static int expansions_cycle_mod(void *ctx, int delta) {
     (void)Mods_Open(user_dir, active_fs_game, nullptr);
     const int count = Mods_Count();
     if (count <= 1) {
-        snprintf(expansion_notice, sizeof expansion_notice, "NO MODS FOUND IN MODS/");
+        (void)snprintf(expansion_notice, sizeof expansion_notice, "NO MODS FOUND IN MODS/");
         return MOTECH_OK;
     }
     int next = (Mods_Current() + delta) % count;
@@ -1303,14 +1303,14 @@ static int expansions_cycle_mod(void *ctx, int delta) {
         id = "";
     const int rc = motech_cvar_set(motech_engine_cvars(engine), SYS_CVAR_FS_GAME, id);
     if (rc == MOTECH_OK) /* the write marks the VfsMods domain, the next frame remounts or rolls the cvar back */
-        snprintf(expansion_notice, sizeof expansion_notice, "ACTIVE MOD: %s", id[0] ? id : "VANILLA");
+        (void)snprintf(expansion_notice, sizeof expansion_notice, "ACTIVE MOD: %s", id[0] ? id : "VANILLA");
     return rc;
 }
 
 static int expansions_refresh(void *ctx) {
     (void)ctx;
     SysLive_MarkDirty(&live, SYS_LIVE_VFS_MODS);
-    snprintf(expansion_notice, sizeof expansion_notice, "MODS AND PACKS REFRESHED LIVE");
+    (void)snprintf(expansion_notice, sizeof expansion_notice, "MODS AND PACKS REFRESHED LIVE");
     return MOTECH_OK;
 }
 
@@ -1354,7 +1354,7 @@ static void game_tick(void *self, double fixed_dt) {
         return;
     const int status = UI_ScreenTick(menu_cue_play);
     if (status != MOTECH_OK)
-        fprintf(stderr, "tick: the menus were refused: %s\n", motech_status_name(status));
+        (void)fprintf(stderr, "tick: the menus were refused: %s\n", motech_status_name(status));
 }
 
 /** The menu input each menu action of the Input plugin sends. */
@@ -1441,12 +1441,12 @@ static void menu_poll_inputs(void) {
         SDL_Window *window = Sys_Window();
         int ww = 0, wh = 0;
         if (!window || !SDL_GetWindowSize(window, &ww, &wh) || ww <= 0 || wh <= 0) {
-            fprintf(stderr, "input: %zu pointer events and no window size to map them with\n", pointer_count);
+            (void)fprintf(stderr, "input: %zu pointer events and no window size to map them with\n", pointer_count);
         } else {
             for (size_t i = 0; i < pointer_count; ++i) {
                 const int status = UI_ScreenPointer(&pointer_events[i], (float)ww, (float)wh);
                 if (status != MOTECH_OK)
-                    fprintf(stderr, "input: the menu refused pointer event %llu: %s\n",
+                    (void)fprintf(stderr, "input: the menu refused pointer event %llu: %s\n",
                             (unsigned long long)pointer_events[i].serial, motech_status_name(status));
                 if (pointer_events[i].kind == MOTECH_POINTER_PRESS)
                     pointer_sent = true;
@@ -1488,7 +1488,7 @@ static void options_outputs(OptOutputs *out) {
     if (Sys_GetTopology(monitors, OPT_OUTPUT_MAX, &count, nullptr, 0, nullptr, 0)) {
         out->monitor_count = count < OPT_OUTPUT_MAX ? (int)count : OPT_OUTPUT_MAX;
         for (int i = 0; i < out->monitor_count; ++i)
-            snprintf(out->monitor[i], sizeof out->monitor[i], "%s", monitors[i].name);
+            (void)snprintf(out->monitor[i], sizeof out->monitor[i], "%s", monitors[i].name);
     }
     if (Sys_GetDisplayInfo(&info)) {
         out->display_w = info.desktop_width;
@@ -1506,14 +1506,14 @@ static int bind_assets(void) {
     const R_ModelImageSource images = {.load = model_image_load, .release = model_image_release, .user = vfs};
     int status = R_ModelBindImages(&images);
     if (status != MOTECH_OK) {
-        fprintf(stderr, "plugins: the model images were refused: %s\n", motech_status_name(status));
+        (void)fprintf(stderr, "plugins: the model images were refused: %s\n", motech_status_name(status));
         return status;
     }
     assets_bound = true;
     Geometry_ModelsBind(vfs);
     status = Scene_LevelsBind(vfs);
     if (status != MOTECH_OK) {
-        fprintf(stderr, "plugins: the level sections were refused: %s\n", motech_status_name(status));
+        (void)fprintf(stderr, "plugins: the level sections were refused: %s\n", motech_status_name(status));
         return status;
     }
     static OptBinding options;
@@ -1527,12 +1527,12 @@ static int bind_assets(void) {
                            .audio = S_Options};
     status = Options_Bind(&options);
     if (status != MOTECH_OK) {
-        fprintf(stderr, "plugins: the options rows were refused: %s\n", motech_status_name(status));
+        (void)fprintf(stderr, "plugins: the options rows were refused: %s\n", motech_status_name(status));
         return status;
     }
     status = UI_Boot(vfs);
     if (status != MOTECH_OK) {
-        fprintf(stderr, "plugins: the menu pictures did not load: %s\n", motech_status_name(status));
+        (void)fprintf(stderr, "plugins: the menu pictures did not load: %s\n", motech_status_name(status));
         return status;
     }
     (void)Mods_Open(user_dir, active_fs_game, nullptr);
@@ -1642,12 +1642,12 @@ static int register_plugins(const char *fs_game) {
     vfs = motech_vfs_create();
     if (!vfs)
         return MOTECH_ERR_NOMEM;
-    snprintf(active_fs_game, sizeof active_fs_game, "%s", fs_game ? fs_game : "");
+    (void)snprintf(active_fs_game, sizeof active_fs_game, "%s", fs_game ? fs_game : "");
     Pack_AdditiveSetCheck(check_pack_cues, nullptr);
     Com_MatchArenasSet(Pack_ArenaFind, Pack_ArenaName);
     status = Pack_MountGame(vfs, user_dir, inst_game.game_id, fs_game[0] ? fs_game : nullptr);
     if (status != MOTECH_OK) {
-        fprintf(stderr, "plugins: cannot mount the packs under %s/games/%s: %s\n", user_dir, inst_game.game_id,
+        (void)fprintf(stderr, "plugins: cannot mount the packs under %s/games/%s: %s\n", user_dir, inst_game.game_id,
                 motech_status_name(status));
         return status;
     }
@@ -1676,7 +1676,8 @@ static int register_plugins(const char *fs_game) {
     for (size_t i = 0; i < sizeof plugins / sizeof *plugins; ++i) {
         status = motech_engine_register_plugin(engine, &plugins[i].info);
         if (status != MOTECH_OK) {
-            fprintf(stderr, "plugins: the %s plugin was refused: %s\n", plugins[i].name, motech_status_name(status));
+            (void)fprintf(stderr, "plugins: the %s plugin was refused: %s\n", plugins[i].name,
+                          motech_status_name(status));
             return status;
         }
     }
@@ -1695,7 +1696,7 @@ static void crash_watch(void) {
     Sys_CrashArmThread();
     Sys_CrashSetActivity("starting up");
     char step[128];
-    snprintf(step, sizeof step, "Started %s", inst_game.product);
+    (void)snprintf(step, sizeof step, "Started %s", inst_game.product);
     Sys_CrashRecordStep(step);
 }
 
@@ -1711,7 +1712,7 @@ static bool capture_start(bool threaded, char *error, size_t capacity) {
     const MoTechCvarRegistry *cvars = motech_engine_cvars(engine);
     int seed = 0;
     if (Sys_CvarInt(cvars, SYS_CVAR_BADGE_SEED, &seed) != MOTECH_OK) {
-        snprintf(error, capacity, "capture: %s is not registered", SYS_CVAR_BADGE_SEED);
+        (void)snprintf(error, capacity, "capture: %s is not registered", SYS_CVAR_BADGE_SEED);
         return false;
     }
     const CL_CaptureSetup setup = {.flyover_ticks = Sys_CvarText(cvars, SYS_CVAR_FLYOVER_SHOTS),
@@ -1749,7 +1750,7 @@ static int run_engine(const SysOptions *options, const char *base) {
                                        .fs = motech_fs_host()};
     engine = motech_engine_create(&config);
     if (!engine) {
-        fprintf(stderr, "engine: cannot create the MoTech engine\n");
+        (void)fprintf(stderr, "engine: cannot create the MoTech engine\n");
         return EXIT_RUNTIME;
     }
     Sys_EngineBind(engine);
@@ -1759,7 +1760,7 @@ static int run_engine(const SysOptions *options, const char *base) {
     if (!register_all_cvars(motech_engine_cvars(engine)) || config_load() != MOTECH_OK)
         goto done;
     if (!Sys_OptionsApply(engine, options, error, sizeof error)) {
-        fprintf(stderr, "%s\n", error);
+        (void)fprintf(stderr, "%s\n", error);
         result = EXIT_USAGE;
         goto done;
     }
@@ -1769,7 +1770,7 @@ static int run_engine(const SysOptions *options, const char *base) {
     if (!Com_ThreadingSettingsRead(motech_engine_cvars(engine), &threading))
         goto done;
     if (!capture_start(threading.smp, error, sizeof error)) {
-        fprintf(stderr, "%s\n", error);
+        (void)fprintf(stderr, "%s\n", error);
         result = EXIT_USAGE;
         goto done;
     }
@@ -1790,7 +1791,7 @@ static int run_engine(const SysOptions *options, const char *base) {
     /* Start the worker pool after the platform window is open so a failed Sys_Init never calls SDL_Quit with live
      * worker threads still attached. */
     if (!Com_ThreadsStart(&threading))
-        fprintf(stderr, "threads: the worker pool did not start, jobs run on the thread that asks\n");
+        (void)fprintf(stderr, "threads: the worker pool did not start, jobs run on the thread that asks\n");
     const char *fs_game = Sys_CvarText(motech_engine_cvars(engine), SYS_CVAR_FS_GAME);
     if (!fs_game || register_plugins(fs_game) != MOTECH_OK)
         goto done;
@@ -1800,18 +1801,18 @@ static int run_engine(const SysOptions *options, const char *base) {
     const SysCommandHooks hooks = {.start_match = console_start_match, .end_match = console_end_match,
                                    .awards = &awards, .cheats = &cheats};
     if (Sys_CommandsRegister(engine, &hooks) != MOTECH_OK) {
-        fprintf(stderr, "console: cannot register the engine commands\n");
+        (void)fprintf(stderr, "console: cannot register the engine commands\n");
         goto done;
     }
     commands = true;
     if (options->demo && !Sys_CommandsDemo((int)options->demo_count, options->demo_args, error, sizeof error)) {
-        fprintf(stderr, "+demo: %s\n", error);
+        (void)fprintf(stderr, "+demo: %s\n", error);
         result = EXIT_USAGE;
         goto done;
     }
     crash_watch();
     if (motech_engine_boot(engine) != MOTECH_OK) {
-        fprintf(stderr, "engine: boot refused: %s\n", motech_engine_contract_error(engine));
+        (void)fprintf(stderr, "engine: boot refused: %s\n", motech_engine_contract_error(engine));
         goto done;
     }
     booted = true;
@@ -1824,17 +1825,17 @@ static int run_engine(const SysOptions *options, const char *base) {
     const int audio_rc = S_Open(motech_engine_host(engine));
     audio_open = audio_rc == MOTECH_OK;
     if (!audio_open) {
-        fprintf(stderr, "audio: open failed: %s\n", motech_status_name(audio_rc));
+        (void)fprintf(stderr, "audio: open failed: %s\n", motech_status_name(audio_rc));
     } else {
         /* config.cfg and the run line ran, so the saved audio settings go live here. */
         const int status = S_OptionsOpen(motech_engine_cvars(engine), !Sys_VideoPaused(), audio_refused, nullptr);
         if (status != MOTECH_OK) {
-            fprintf(stderr, "audio: the options did not open: %s\n", motech_status_name(status));
+            (void)fprintf(stderr, "audio: the options did not open: %s\n", motech_status_name(status));
             goto done;
         }
     }
     if (!live_start()) {
-        fprintf(stderr, "live: the live apply seam did not start\n");
+        (void)fprintf(stderr, "live: the live apply seam did not start\n");
         goto done;
     }
     /* A start that unpacked a ROM holds its full loading bar until a press. A run with no screen has nobody to press. */
@@ -1867,7 +1868,7 @@ done:
     /* Quit saves the archive once: run line values are put back first so the file keeps what the player chose. */
     Sys_OptionsRelease(motech_engine_cvars(engine));
     if (booted && motech_config_save(settings, SYS_CONFIG_FILE) != MOTECH_OK) {
-        fprintf(stderr, "config: cannot save %s\n", SYS_CONFIG_FILE);
+        (void)fprintf(stderr, "config: cannot save %s\n", SYS_CONFIG_FILE);
         result = EXIT_RUNTIME;
     }
     if (window)
@@ -1901,7 +1902,7 @@ int Sys_Main(int argc, char **argv) {
     if (runner >= 0)
         return runner;
     if (!Sys_OptionsParse(argc, argv, &options, error, sizeof error)) {
-        fprintf(stderr, "%s\n", error);
+        (void)fprintf(stderr, "%s\n", error);
         return EXIT_USAGE;
     }
     if (options.help) {
@@ -1914,7 +1915,7 @@ int Sys_Main(int argc, char **argv) {
     }
     const char *base = SDL_GetBasePath();
     if (!base) {
-        fprintf(stderr, "%s: cannot find the program folder\n", inst_game.game);
+        (void)fprintf(stderr, "%s: cannot find the program folder\n", inst_game.game);
         return EXIT_PROGRAM_TREE;
     }
     int code = resolve_user(&options, base, user_dir, sizeof user_dir);
@@ -1946,7 +1947,7 @@ int Sys_Main(int argc, char **argv) {
         engine = nullptr;
         motech_engine_destroy(check_engine);
         if (!ok) {
-            fprintf(stderr, "%s\n", error);
+            (void)fprintf(stderr, "%s\n", error);
             Sys_CrashUninstall();
             return EXIT_USAGE;
         }
@@ -1959,7 +1960,7 @@ int Sys_Main(int argc, char **argv) {
 #ifndef _WIN32
     SDL_SetHint(SDL_HINT_NO_SIGNAL_HANDLERS, "1");
     if (Sys_WakeInstall())
-        fprintf(stderr, "%s: no quit signal handler, SIGTERM ends the run without saving\n", inst_game.game);
+        (void)fprintf(stderr, "%s: no quit signal handler, SIGTERM ends the run without saving\n", inst_game.game);
 #endif
     code = Sys_ProfilerStart(user_dir, base, inst_game.version) == MOTECH_OK ? run_engine(&options, base) : EXIT_RUNTIME;
     Sys_ProfilerStop();
@@ -1984,7 +1985,7 @@ int main(int argc, char **argv) {
         EntryCrash crash;
         char err[512];
         if (!crash_config(nullptr, false, &crash, err, sizeof err)) {
-            fprintf(stderr, "crash: helper refused: %s\n", err);
+            (void)fprintf(stderr, "crash: helper refused: %s\n", err);
             return 1;
         }
         return Sys_CrashHelperMain(argc, argv, &crash.config);

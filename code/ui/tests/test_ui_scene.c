@@ -15,6 +15,7 @@
 #include "../ui_assets.h"
 #include "ui_test_pack.h"
 #include "../screens/console_frame.h"
+#include "../screens/console_page.h"
 #include "../screens/results_screens.h"
 #include "../screens/rom_text.h"
 #include "../screens/select_state.h"
@@ -1545,6 +1546,63 @@ static void check_registered_screens(const UI_Assets *assets, const MoTechRender
 }
 
 /**
+ * Checks Player Awards at 16:9, 21:9 and 4:3: the 50 sockets keep one place in the middle of the glass and one distance from
+ * each other, two, four and no columns of fainter squares stand on each side, every one square, and the rock shows in the
+ * glass alone.
+ * @param assets the assets
+ * @param api the renderer
+ */
+static void check_awards(const UI_Assets *assets, const MoTechRendererApi *api)
+{
+    enum { SOCKET_ALPHA = 110, SQUARE_ALPHA = 140, SOCKETS = 50, ROWS = 8, RINGS = 8 };
+    static const struct {
+        float w, h;
+        int rings;
+    } sizes[] = {{1920, 1080, 2}, {1920, 810, 4}, {640, 480, 0}};
+    const uint8_t *rock = UI_AssetsRock(assets)->rgba;
+    UI_ScreenReset();
+    UI_SceneClearAll();
+    Test_Check(UI_ScreenOpen(BADGES_OWNER) == MOTECH_OK, "Player Awards opens");
+    for (int tick = 0; tick < 2 * MWUI_OPEN_TICKS; ++tick)
+        UI_SceneTick(nullptr);
+    for (size_t s = 0; s < sizeof sizes / sizeof sizes[0]; ++s) {
+        const float w = sizes[s].w, h = sizes[s].h, cell = h / 222.0f, wider = w / cell - 284.0f;
+        int sockets = 0, rings[RINGS] = {0};
+        float first = INFINITY, last = 0.0f;
+        reset(-1);
+        Test_Check(UI_SceneEmit(assets, api, w, h) == MOTECH_OK, "Player Awards draws");
+        for (int i = 0; i < rec.count && i < MAX_DRAWS; ++i) {
+            const Draw *d = &rec.log[i];
+            if (d->pixels == rock)
+                Test_Check(near(d->dst.x, 90.0f * cell, 1.0f) && near(d->dst.x + d->dst.w, (277.0f + wider) * cell, 1.0f) &&
+                               near(d->dst.y, 18.0f * cell, 1.0f) && near(d->dst.h, 183.0f * cell, 1.0f),
+                           "the rock shows in the glass alone");
+            if (!d->pixels || d->pixels == rock)
+                continue;
+            if (d->color[3] == SOCKET_ALPHA) {
+                ++sockets;
+                Test_Check(near(d->dst.w, d->dst.h, 1.01f), "a socket is round");
+                first = fminf(first, d->dst.x + d->dst.w * 0.5f);
+                last = fmaxf(last, d->dst.x + d->dst.w * 0.5f);
+            }
+            for (int ring = 0; ring < RINGS; ++ring) {
+                if (d->color[3] != PageRingAlpha(ring, SQUARE_ALPHA))
+                    continue;
+                ++rings[ring];
+                Test_Check(near(d->dst.w, d->dst.h, 1.01f), "an empty square is square");
+            }
+        }
+        Test_Check(sockets == SOCKETS && near((first + last) * 0.5f, (183.0f + wider * 0.5f) * cell, 1.0f) &&
+                       near(last - first, 5.0f * 27.0f * cell, 1.01f),
+                   "the 50 sockets keep their distance in the middle of the glass");
+        for (int ring = 0; ring < RINGS; ++ring)
+            Test_Check(rings[ring] == (ring < sizes[s].rings ? 2 * ROWS : 0), "whole columns of squares stand beside the sockets");
+    }
+    UI_ScreenReset();
+    UI_SceneClearAll();
+}
+
+/**
  * Runs the scene checks through a recording renderer table.
  * @return MOTECH_OK or a negative MoTechStatus
  */
@@ -1792,6 +1850,7 @@ int main(void)
     check_text_fit(theme, assets, &api);
     check_focus_bar(assets, &api, &scene, skin_px[MWUI_SKIN_FOCUS_BAR]);
     check_registered_screens(assets, &api);
+    check_awards(assets, &api);
     check_results_words(theme, assets, &api);
     Test_Check(RomText(ROM_TEXT_OK) && strcmp(RomText(ROM_TEXT_OK), "OK") == 0 && RomText(ROM_TEXT_NAME) &&
                    RomText(ROM_TEXT_CREATE_PLAYER) && !RomText(-1),

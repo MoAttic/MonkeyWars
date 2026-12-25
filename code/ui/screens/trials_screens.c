@@ -22,9 +22,7 @@
 constexpr int TRIALS_TEXT_SLOTS = 12;
 constexpr int TRIALS_TEXT_SIZE = 64;
 
-/* The two console screens each keep their own nodes, since a page that closes and the one that follows are drawn at once. */
-
-/** The glass and the steel of a console page with a narrow bar on its right. */
+/** The glass and the steel of the mission tree, with a narrow bar on its right. */
 static const MwuiNode k_console[] = {
     PAGE_SCREEN_GLASS(90, 187),
     PAGE_PICTURE(UI_ART_CONSOLE_LEFT, 2, 2, 100, 217),
@@ -121,10 +119,35 @@ static const MwuiNode *trials_build_notice(void *state, int *focus_id) {
 
 /* ---- Badges, owner 16 ---------------------------------------------------------------------------------------------- */
 
+/* The page is square: its console and its bar keep the shape of their pictures and stay at the two sides of the window. The 50
+ * sockets keep their place in the middle of the glass, and a wide window shows columns of empty squares beside them, fainter
+ * the farther out they stand. */
+
 /** The columns of the medal grid. The last row holds two medals under the middle columns. */
 enum { MEDAL_COLUMNS = 6, MEDAL_FULL_ROWS = 8, MEDAL_LAST_COLUMN = 2, CURSOR_PARTS = 8 };
-/** The alpha of the empty cell under a medal. */
-enum { MEDAL_CELL_ALPHA = 110 };
+/** The corner of the medal grid and the cells from one medal to the next. */
+static const float k_medal_x = 105.5f;
+enum { MEDAL_Y = 20, MEDAL_PITCH_X = 27, MEDAL_PITCH_Y = 20 };
+/** The alpha of the empty socket under a medal, and the one a square beside the grid is a share of. */
+enum { MEDAL_CELL_ALPHA = 110, MEDAL_SQUARE_ALPHA = 140 };
+/** The columns of empty squares on each side of the grid, and the squares they hold. */
+enum { MEDAL_RINGS = 7, MEDAL_SQUARES = 2 * MEDAL_RINGS * MEDAL_FULL_ROWS };
+/** The side of an empty square in cells. */
+static const float k_medal_square = 17.7f;
+
+/** The page takes every width. The squares stand between the console and the bar. */
+static const MwuiWiden k_badges_widen = {.from = MWUI_PAGE_COLUMNS, .left = 102, .right = 20};
+
+static const MwuiNode k_badges_glass[] = {
+    PAGE_WIDE_GLASS(90, 18, 187, 183),
+    PAGE_WIDE_GLOW(UI_ART_GLASS_LEFT, MWUI_HOLD_LEFT, 90, 18, 0, 183),
+    PAGE_WIDE_GLOW(UI_ART_GLASS_RIGHT, MWUI_HOLD_RIGHT, 255, 18, 0, 183),
+};
+static const MwuiNode k_badges_steel[] = {
+    PAGE_PICTURE(UI_ART_CONSOLE_LEFT, 2, 2, 100, 217),
+    {.kind = MWUI_IMAGE, .text_key = UI_ART_CONSOLE_BAR, .fit = MWUI_FIT_STRETCH, .hold = MWUI_HOLD_RIGHT,
+     .cells = {264, 5, 26, 209}},
+};
 
 /** The pictures of the medals, in the order of the achievements. */
 static const char *const k_medals[BADGES_MEDAL_TOTAL] = {
@@ -153,8 +176,10 @@ static const MwuiNode k_badges_words[] = {
     STAT_LINE("badges.medals", 75),
     STAT_LINE("badges.icons", 85),
     PAGE_WORDS("badges.dots", UI_FONT_STYLE_THIN_GOLD, MWUI_ALIGN_CENTRE, 18, 159, 66, 11),
-    PAGE_WORDS("badges.medal", UI_FONT_STYLE_THIN_WHITE, MWUI_ALIGN_LEFT, 107, 204, 158, 9),
     STRAP("badges.strap", BADGES_ID_PLAYER),
+};
+static const MwuiNode k_badges_medal[] = {
+    PAGE_WORDS("badges.medal", UI_FONT_STYLE_THIN_WHITE, MWUI_ALIGN_LEFT, 107, 204, 158, 9),
 };
 
 /** The medal under the cursor, whose words stand under the grid. */
@@ -168,7 +193,25 @@ static int s_medal;
 static MwuiCells medal_cells(int medal) {
     const int row = medal / MEDAL_COLUMNS;
     const int column = medal % MEDAL_COLUMNS + (row == MEDAL_FULL_ROWS ? MEDAL_LAST_COLUMN : 0);
-    return (MwuiCells){(float)(108 + 26 * column), (float)(20 + 20 * row), 20, 19};
+    return (MwuiCells){k_medal_x + (float)(MEDAL_PITCH_X * column), (float)(MEDAL_Y + MEDAL_PITCH_Y * row), 20, 19};
+}
+
+/**
+ * Builds the empty squares a wide window shows on both sides of the medal grid, each around the middle a socket would have.
+ * @param squares Receives MEDAL_SQUARES nodes.
+ */
+static void medal_squares(MwuiNode squares[MEDAL_SQUARES]) {
+    for (int i = 0; i < MEDAL_SQUARES; i++) {
+        const int row = i % MEDAL_FULL_ROWS, ring = i / MEDAL_FULL_ROWS / 2;
+        const bool right = i / MEDAL_FULL_ROWS % 2 != 0;
+        const MwuiCells beside = medal_cells(MEDAL_COLUMNS * row + (right ? MEDAL_COLUMNS - 1 : 0));
+        const float middle_x = beside.x + beside.w * 0.5f + (float)(MEDAL_PITCH_X * (ring + 1)) * (right ? 1.0f : -1.0f);
+        const float middle_y = beside.y + 10.5f;
+        squares[i] = (MwuiNode){.kind = MWUI_IMAGE, .text_key = UI_ART_CELL, .fit = MWUI_FIT_STRETCH, .spare = 1,
+                                .alpha = PageRingAlpha(ring, MEDAL_SQUARE_ALPHA),
+                                .cells = {middle_x - k_medal_square * 0.5f, middle_y - k_medal_square * 0.5f, k_medal_square,
+                                          k_medal_square}};
+    }
 }
 
 /**
@@ -183,7 +226,7 @@ static const MwuiNode *trials_build_badges(void *state, int *focus_id) {
     static const MwuiCells corners[CURSOR_PARTS] = {{0, 0, 1, 5},   {1, 0, 4, 1},   {19, 0, 1, 5},  {15, 0, 4, 1},
                                                     {0, 14, 1, 5},  {1, 18, 4, 1},  {19, 13, 1, 5}, {16, 18, 4, 1}};
     static MwuiNode cells[BADGES_MEDAL_TOTAL], medals[BADGES_MEDAL_TOTAL], rows[BADGES_MEDAL_TOTAL], cursor[CURSOR_PARTS];
-    static MwuiNode pages[7], root;
+    static MwuiNode squares[MEDAL_SQUARES], pages[10], root;
     BadgesPlayer shown;
     int player = 0, held = 0;
     (void)state;
@@ -195,12 +238,12 @@ static const MwuiNode *trials_build_badges(void *state, int *focus_id) {
                   : 0;
     for (int i = 0; i < BADGES_MEDAL_TOTAL; i++) {
         const MwuiCells at = medal_cells(i);
-        cells[i] = (MwuiNode){.kind = MWUI_IMAGE, .text_key = "0180", .fit = MWUI_FIT_STRETCH, .alpha = MEDAL_CELL_ALPHA,
-                              .cells = {at.x + 3, at.y + 2, 16, 17}};
+        cells[i] = (MwuiNode){.kind = MWUI_IMAGE, .text_key = UI_ART_SOCKET, .fit = MWUI_FIT_STRETCH, .alpha = MEDAL_CELL_ALPHA,
+                              .cells = {at.x + 1.5f, at.y + 2, 17, 17}};
         rows[i] = (MwuiNode){.kind = MWUI_BUTTON, .id = BADGES_ID_MEDAL_FIRST + i, .bare = 1, .cells = at};
         if (shown.medal[i]) {
             medals[held++] = (MwuiNode){.kind = MWUI_IMAGE, .text_key = k_medals[i], .fit = MWUI_FIT_STRETCH,
-                                        .cells = {at.x + 2, at.y, 16, 18}};
+                                        .cells = {at.x + 1.5f, at.y, 17, 18}};
         }
     }
     for (int i = 0; i < CURSOR_PARTS; i++) {
@@ -208,14 +251,18 @@ static const MwuiNode *trials_build_badges(void *state, int *focus_id) {
         cursor[i] = (MwuiNode){.kind = MWUI_FILL, .gold = 1,
                                .cells = {at.x + corners[i].x, at.y + corners[i].y, corners[i].w, corners[i].h}};
     }
-    pages[0] = k_console_page;
-    pages[1] = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(k_badges_bays)};
-    pages[2] = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(cells)};
-    pages[3] = (MwuiNode){.kind = MWUI_PAGE, .children = medals, .child_count = held};
-    pages[4] = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(rows)};
-    pages[5] = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(cursor)};
-    pages[6] = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(k_badges_words)};
-    root = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(pages)};
+    medal_squares(squares);
+    pages[0] = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(k_badges_glass)};
+    pages[1] = (MwuiNode){.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, MWUI_CHILDREN(k_badges_steel)};
+    pages[2] = (MwuiNode){.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, MWUI_CHILDREN(k_badges_bays)};
+    pages[3] = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(squares)};
+    pages[4] = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(cells)};
+    pages[5] = (MwuiNode){.kind = MWUI_PAGE, .children = medals, .child_count = held};
+    pages[6] = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(rows)};
+    pages[7] = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(cursor)};
+    pages[8] = (MwuiNode){.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, MWUI_CHILDREN(k_badges_words)};
+    pages[9] = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(k_badges_medal)};
+    root = (MwuiNode){.kind = MWUI_PAGE, .square = &k_badges_widen, MWUI_CHILDREN(pages)};
     *focus_id = BADGES_ID_MEDAL_FIRST + s_medal;
     return &root;
 }
@@ -357,7 +404,7 @@ static const UI_ScreenDef trials_defs[] = {
      .build = trials_build_catalog, .text = trials_text},
     {.owner = TRIALS_OWNER_OPTIONS, .backdrop = UI_BACKDROP_ROCK, .layer = UI_LAYER_MENU,
      .name = "Trial map", .build = trials_build_catalog, .text = trials_text},
-    {.owner = BADGES_OWNER, .backdrop = UI_BACKDROP_ROCK, .layer = UI_LAYER_MENU, .name = "Badges",
+    {.owner = BADGES_OWNER, .backdrop = UI_BACKDROP_BLACK, .layer = UI_LAYER_MENU, .name = "Badges",
      .build = trials_build_badges, .text = trials_text},
     {.owner = TRIALS_OWNER_SUBMENU, .backdrop = UI_BACKDROP_ROCK, .layer = UI_LAYER_MENU, .name = "Trials",
      .build = trials_build_submenu, .text = trials_text},

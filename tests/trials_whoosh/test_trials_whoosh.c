@@ -256,13 +256,17 @@ static void trees(void) {
     }
 }
 
-/* The input notice sits over the live match, the other pages stand on the rock with their own steel. */
+/* The input notice sits over the live match and the other pages stand on the rock. Badges is black around its steel and
+   shows the rock in its glass alone. */
 static void backdrops(void) {
     for (int i = 0; i < def_count; ++i) {
-        const int over = defs[i].owner == TRIALS_OWNER_NOTICE;
+        const int want = defs[i].owner == TRIALS_OWNER_NOTICE ? UI_BACKDROP_LIVE
+                         : defs[i].owner == BADGES_OWNER      ? UI_BACKDROP_BLACK
+                                                              : UI_BACKDROP_ROCK;
         char line[96];
-        (void)snprintf(line, sizeof line, "screen %d backdrop is %s", defs[i].owner, over ? "live" : "rock");
-        check(defs[i].backdrop == (over ? UI_BACKDROP_LIVE : UI_BACKDROP_ROCK), line);
+        (void)snprintf(line, sizeof line, "screen %d backdrop is %s", defs[i].owner,
+                       want == UI_BACKDROP_LIVE ? "live" : want == UI_BACKDROP_BLACK ? "black" : "rock");
+        check(defs[i].backdrop == want, line);
     }
 }
 
@@ -476,6 +480,14 @@ static const UI_ScreenDef *def_of(int owner) {
     return nullptr;
 }
 
+/* The panes of rock in a tree, none for a tree that did not build. */
+static int count_rock(const MwuiNode *node) {
+    if (!node) return 0;
+    int count = node->kind == MWUI_FILL && node->rock;
+    for (int i = 0; i < node->child_count; ++i) count += count_rock(&node->children[i]);
+    return count;
+}
+
 /* The words of one key of the Badges screen, empty when the screen or the key is missing. */
 static const char *badge_words(const char *key) {
     const UI_ScreenDef *def = def_of(BADGES_OWNER);
@@ -493,7 +505,8 @@ static void badges(void) {
     const MwuiNode *root = def ? def->build(def->state, &focus) : nullptr;
     check(root && focus == BADGES_ID_MEDAL_FIRST && count_nodes(root, MWUI_BUTTON, BADGES_ID_MEDAL_FIRST) == BADGES_MEDAL_TOTAL,
           "Badges opens on the first of its 50 medals");
-    check(def && def->backdrop == UI_BACKDROP_ROCK && strcmp(def->name, "Badges") == 0, "Badges is a rock page named Badges");
+    check(def && def->backdrop == UI_BACKDROP_BLACK && count_rock(root) == 1 && strcmp(def->name, "Badges") == 0,
+          "Badges is a black page with one pane of rock, named Badges");
     const int count =
         root ? mwui_layout(root, mwui_theme_shared(), (MwuiRect){0, 0, 1280, 960}, 4.0f, boxes, MWUI_HIT_MAX_BOXES) : -1;
     check(count > 0 && mwui_focus_step(boxes, count, focus, MWUI_DIR_RIGHT) == BADGES_ID_MEDAL_FIRST + 1 &&

@@ -1,0 +1,558 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/**
+ * @file test_character_determinism.c
+ * @brief Roster lookups, voices, stats, select bays, previews, team seats and loadouts of the real
+ * game units give one digest from fresh processes whose memory starts as 0xA5 or as 0x5A, and
+ * another digest for another input.
+ */
+#include <limits.h>
+#include <string.h>
+#include <sys/wait.h>
+#include <unistd.h>
+
+#include "COMMON/CHARACTERSELECTIONROOT.H"
+#include "COMMON/LEVEL_GOAL.H"
+#include "COMMON/PROFILE_FIELDS.H"
+#include "COMMON/REQUESTRECAT10.H"
+#include "COMMON/RUNTIME_DECLARATIONS.H"
+#include "COMMON/RUNTIME_GLOBALS.H"
+#include "COMMON/SELECTIONSCREENSTATE.H"
+#include "COMMON/SHARED_GAMESLOT.H"
+#include "FRONTEND/ENTRYRECAT4D4.H"
+#include "FRONTEND/EQUIP_ACTIVATEEQUIPMENTPANEL.H"
+#include "FRONTEND/RANDOM_CHOOSERANDOMCHARACTER.H"
+#include "FRONTEND/RANDOM_SETUPRANDOMTEAMS.H"
+#include "MENU/MENU_MODELS.H"
+#include "engine_seam.h"
+#include "motech/status.h"
+#include "test_check.h"
+#include "ui/screens/select_state.h"
+#include "ui/ui_screen.h"
+
+extern s32 Playerai_SelectCharacterSound(struct SharedPlayer *player, s32 baseSoundId);
+extern s32 Player_GetMaxHealth(void *player);
+extern int Player_GetAmmoCapacity(SharedPlayer *player, int slot);
+extern s32 Random_AddStageOpponent(u8 *request);
+extern void Preview_DrawModelPreview(ModelPreview *self);
+extern void Equip_CycleEquipmentChoice(s32 player, s32 step);
+extern void Equip_SelectEquipmentColumn(s32 player, s32 column);
+
+enum { ROSTER = 17, COSTUMES_AT = 0x57, COSTUME_STRIDE = 0x190, SEATS = 8, VOICE = 5015 };
+
+typedef void Scenario(void);
+
+/** Fills the stack a fresh run is about to use, so an unset local differs between the two fills. */
+__attribute__((noinline)) static void smear_stack(uint8_t fill) {
+    volatile unsigned char stack[64 * 1024];
+    for (size_t i = 0; i < sizeof stack; i++) {
+        stack[i] = fill;
+    }
+}
+
+/** Runs a scenario in a process of its own, so no static of an earlier run is left, and reads its
+ * digest. */
+static uint64_t run_fresh(Scenario *scenario, SeamInput input, uint8_t fill) {
+    int ends[2];
+    Test_Check(pipe(ends) == 0, "a pipe opens");
+    const pid_t child = fork();
+    Test_Check(child >= 0, "a fresh process starts");
+    if (child == 0) {
+        (void)close(ends[0]);
+        input.fill = fill;
+        smear_stack(fill);
+        Seam_Start(&input);
+        scenario();
+        const uint64_t digest = Seam_Digest();
+        _exit(write(ends[1], &digest, sizeof digest) == (ssize_t)sizeof digest ? 0 : 1);
+    }
+    (void)close(ends[1]);
+    uint64_t digest = 0;
+    const ssize_t got = read(ends[0], &digest, sizeof digest);
+    (void)close(ends[0]);
+    int status = 0;
+    Test_Check(waitpid(child, &status, 0) == child && WIFEXITED(status) &&
+                   WEXITSTATUS(status) == 0 && got == (ssize_t)sizeof digest,
+               "a fresh run ends cleanly");
+    return digest;
+}
+
+/** The digest of an input, checked to be the same from both fills. */
+static uint64_t agreed(Scenario *scenario, SeamInput input) {
+    const uint64_t first = run_fresh(scenario, input, 0xA5);
+    Test_Check(run_fresh(scenario, input, 0x5A) == first, "both memory fills give one digest");
+    return first;
+}
+
+static const uint32_t k_sizes[][2] = {{20000, 10984}, {1337, 777}, {419, 1999}, {640, 480}};
+static const int k_rates[] = {37, 60, 144, 984};
+enum { SIZES = sizeof k_sizes / sizeof k_sizes[0], RATES = sizeof k_rates / sizeof k_rates[0] };
+
+/** Checks that no two of the digests are alike. */
+static void check_distinct(const uint64_t *digests, size_t count) {
+    for (size_t i = 0; i < count; i++) {
+        for (size_t j = i + 1; j < count; j++) {
+            Test_Check(digests[i] != digests[j], "distinct inputs give distinct digests");
+        }
+    }
+}
+
+/* ---- roster, voices and stats
+ * ------------------------------------------------------------------------------------ */
+
+/** Every character number and key, those outside the roster included, resolves to a roster row or
+ * to the fallback. */
+static void check_lookups(void) {
+    static const s32 outside[] = {INT_MIN, -1, 15, 16, 19, 255, INT_MAX};
+    for (s32 row = 0; row < ROSTER; row++) {
+        const CharacterRosterRow *entry = &g_frontendKeyEntries[row];
+        Test_Check(Key_FindKeyIndex(entry->characterIndex) == row &&
+                       Key_FindCharacterPreviewRow(entry->key) == row &&
+                       Key_GetCharacterPreviewModel(entry->key) == entry->characterIndex,
+                   "a roster character resolves to its own row");
+    }
+    for (size_t i = 0; i < sizeof outside / sizeof outside[0]; i++) {
+        Test_Check(Key_FindKeyIndex(outside[i]) == 0 &&
+                       Key_FindCharacterPreviewRow(outside[i]) == 0 &&
+                       Key_GetCharacterPreviewModel(outside[i]) == 0,
+                   "a number outside the roster falls back to the first row");
+    }
+    for (s32 number = -8; number < 200; number++) {
+        Seam_MixInt(Key_FindKeyIndex(number));
+        Seam_MixInt(Key_FindCharacterPreviewRow(number));
+        Seam_MixInt(Key_GetCharacterPreviewModel(number));
+    }
+}
+
+/** Each character loads its own preview model in each bay. A number or a bay outside the tables
+ * loads none. */
+static void check_previews(void) {
+    static ModelPreview preview;
+    static SelectionScreenPlayer entry;
+    memset(&preview, g_seam.fill, sizeof preview);
+    memset(&entry, g_seam.fill, sizeof entry);
+    for (s32 character = -2; character <= 20; character++) {
+        const bool known = character >= 0 && character <= 18 && character != 15 && character != 16;
+        for (s32 player = -1; player <= SEAM_PLAYERS; player++) {
+            const bool seated = player >= 0 && player < SEAM_PLAYERS;
+            const int status = Menu_LoadLoadoutPreview(&preview, character, player);
+            Test_Check(status == (known && seated ? MOTECH_OK : MOTECH_ERR_INVALID),
+                       "only a roster character in a bay loads");
+            Seam_MixInt(status);
+            if (status == MOTECH_OK) {
+                const s32 model = preview.sub190.modelIndex;
+                Test_Check(preview.sub190.type == 75 && model >= 1 && model < SEAM_PREVIEW_MODELS &&
+                               preview.updatePose == 1,
+                           "the preview takes the first model of its id");
+                Seam_MixInt(model);
+                Seam_MixFloat(preview.angleDegrees);
+                Seam_MixInt(preview.pitchDegrees);
+                Seam_Mix(&preview.position, sizeof preview.position);
+                Seam_Mix(&preview.facing, sizeof preview.facing);
+                Seam_Mix(&preview.sub190.scale,
+                         sizeof preview.sub190.scale); /* scaled to the target */
+            }
+        }
+    }
+    entry.kind = 9999;
+    Test_Check(Menu_LoadCharacterPreview(&entry, 0) == MOTECH_ERR_INVALID,
+               "a key outside the roster loads nothing");
+}
+
+/** Every character, the three special models and every Frag Tag skin speak with their own voice. */
+static void check_voices(void) {
+    static SharedPlayer player;
+    static Shared_PlayerSettingsRecord record;
+    memset(&player, g_seam.fill, sizeof player);
+    memset(&record, g_seam.fill, sizeof record);
+    player.record = &record;
+    player.actor.type = 1120;
+    /* The voice of each character on the shared body. Characters 17 and 18 wear a special model, so
+     * on the shared body they count as outside the table, as every other number does. */
+    static const s32 voices[] = {0,   1100, 200,  300,  1200, 100,  600, 900, 800,
+                                 700, 500,  1600, 1700, 1800, 1900, 700, 1800};
+    for (s32 character = -128; character <= 127; character++) {
+        const bool known = character >= 0 && character < (s32)(sizeof voices / sizeof voices[0]);
+        record.character = (s8)character;
+        const s32 sound = Playerai_SelectCharacterSound(&player, VOICE);
+        Test_Check(
+            sound == VOICE + (known ? voices[character] : 0) &&
+                record.character == (known ? character : 0),
+            "a character speaks with its voice, one outside the table is reset to the first");
+        Seam_MixInt(sound);
+        Seam_MixInt(record.character);
+    }
+    player.actor.type = (u16)g_playerSpecialModelIds[0];
+    Test_Check(Playerai_SelectCharacterSound(&player, VOICE) == VOICE + 400,
+               "the first special model");
+    player.actor.type = (u16)g_playerSpecialModelIds[1];
+    Test_Check(Playerai_SelectCharacterSound(&player, VOICE) == VOICE + 1000,
+               "the second special model");
+    player.actor.type = (u16)g_playerSpecialModelIds[2];
+    static const s32 skins[] = {1300, 1500, 1400};
+    for (s32 skin = -2; skin <= 5; skin++) {
+        g_gameSettings.counters.m_nFragTagSkin = skin;
+        const bool known = skin >= 0 && skin < 3;
+        Test_Check(Playerai_SelectCharacterSound(&player, VOICE) ==
+                           VOICE + skins[known ? skin : 0] &&
+                       g_gameSettings.counters.m_nFragTagSkin == (known ? skin : 0),
+                   "a Frag Tag skin outside the three is reset to the first");
+        Seam_MixInt(g_gameSettings.counters.m_nFragTagSkin);
+    }
+    for (int i = 0; i < 19; i++) {
+        Seam_MixInt(g_characterModelIds[i]);
+    }
+}
+
+/** Health and ammunition of every character, in a match and in a trial, for a person and for a bot.
+ */
+static void check_stats(void) {
+    static SharedPlayer player;
+    static Shared_PlayerSettingsRecord record;
+    static union {
+        ActorHealthDefinition health;
+        struct Character record;
+    } definition;
+    memset(&player, g_seam.fill, sizeof player);
+    memset(&record, g_seam.fill, sizeof record);
+    memset(&definition, g_seam.fill, sizeof definition);
+    definition.health.health = 137;
+    for (int slot = 0; slot < 3; slot++) {
+        definition.record.caps[slot] = 40 + slot;
+    }
+    player.actor.definition = &definition;
+    player.record = &record;
+    for (int i = 0; i < SEAM_PLAYERS; i++) {
+        g_localPlayerProfiles[i].progress = 100 * (i + 1);
+        g_localPlayerProfiles[i].bonus0 = i + 1;
+        g_localPlayerProfiles[i].bonus1 = i + 2;
+        g_localPlayerProfiles[i].bonus2 = i + 3;
+    }
+    for (unsigned combo = 0; combo < 16u; combo++) {
+        g_gameSettings.counters.enabled = (combo & 1u) != 0;
+        record.controlMode = (combo & 2u) != 0;
+        g_gameSettings.controllerMode = (combo & 4u) != 0;
+        player.computerControlled = (combo & 8u) != 0;
+        for (s32 character = 0; character < 19; character++) {
+            record.character = (s8)character;
+            player.playerIndex = character % SEAM_PLAYERS;
+            Seam_MixInt(Player_GetMaxHealth(&player));
+            for (int slot = -1; slot < 3; slot++) {
+                const int capacity = Player_GetAmmoCapacity(&player, slot);
+                Test_Check(slot >= 0 || capacity == 0, "no ammunition slot holds nothing");
+                Seam_MixInt(capacity);
+            }
+        }
+    }
+}
+
+static void roster_scenario(void) {
+    check_lookups();
+    check_previews();
+    check_voices();
+    check_stats();
+}
+
+/* ---- the select bays
+ * --------------------------------------------------------------------------------------------- */
+
+/** Sets every field a new match starts the select pages from. */
+static void fresh_match(void) {
+    g_gameSettings.controllerMode = 0;
+    g_gameSettings.flags = 0;
+    g_gameSettings.language = 0;
+    for (int i = 0; i < SEATS; i++) {
+        g_gameSettings.playerSettings[i].enabled = 0;
+    }
+    for (int i = 0; i < SEAM_PLAYERS; i++) {
+        g_localPlayerProfiles[i].player = -1;
+        ProfilePlayerBytes()[(size_t)i * COSTUME_STRIDE] = 0;
+        memset(ProfileStorage() + COSTUMES_AT + (size_t)i * COSTUME_STRIDE, i + 1, 19);
+    }
+}
+
+/** Draws the pages of one frame. */
+static void draw_frame(void) {
+    Menu_DrawCharacterPreviews();
+    Menu_DrawModels();
+}
+
+/**
+ * Draws one second of frames at the run's rate, on the game's 60 ticks a second. A few frames of
+ * its first tick go before: they take up the time since the previews were last drawn and give each
+ * preview its idle slot again, however many other previews were drawn between, so the poses count
+ * the second alone.
+ */
+static void draw_second(void) {
+    static int first_tick;
+    const int start = first_tick;
+    first_tick += 100;
+    g_gameLoopFrameCount = start;
+    for (int primer = 0; primer < 3; primer++) {
+        draw_frame();
+    }
+    memset(g_seamPose, 0, sizeof g_seamPose);
+    for (int frame = 1; frame <= g_seam.rate; frame++) {
+        g_gameLoopFrameCount = start + frame * 60 / g_seam.rate;
+        draw_frame();
+    }
+}
+
+static void mix_selection(const SelectionScreenState *menu) {
+    for (int i = 0; i < SEAM_PLAYERS; i++) {
+        const SelectionScreenPlayer *entry = &menu->players[i];
+        Seam_MixInt(entry->selectionState);
+        if (entry->selectionState != 0) {
+            Seam_MixInt(entry->kind);
+            Seam_MixInt(entry->choice);
+            Seam_MixInt(entry->model.updatePose);
+        }
+    }
+}
+
+/**
+ * Seats a number of players, who choose, share, swap, confirm and take back characters while the
+ * bays draw, then confirm all and turn their loadouts.
+ */
+static void play_bays(int players) {
+    static SelectionScreenState menu;
+    memset(&menu, g_seam.fill, sizeof menu);
+    fresh_match();
+    menu.phase = 3;
+    for (int i = 0; i < SEAM_PLAYERS; i++) {
+        menu.players[i].selectionState = i < players ? 1 : 0;
+        menu.players[i].kind = 0;
+        menu.players[i].tintFramesLeft = 0;
+    }
+    g_characterSelectionMenu = &menu;
+    g_seamScreenTop = UI_SELECT_OWNER_CHARACTER;
+
+    for (int i = 0; i < players; i++) {
+        Test_Check(Menu_ChoosePlayerCharacter(i, -1) == MOTECH_ERR_INVALID &&
+                       Menu_ChoosePlayerCharacter(i, ROSTER) == MOTECH_ERR_INVALID,
+                   "a row outside the roster is refused");
+        Test_Check(Menu_ChoosePlayerCharacter(i, 0) == MOTECH_OK,
+                   "every player may stand on one character");
+        Test_Check(Menu_StepPlayerCostume(i) == MOTECH_OK && menu.players[i].choice == 1 % (i + 1),
+                   "the costume turns");
+    }
+    Test_Check(Menu_CountCostumes(-1, 146) == 1 && Menu_CountCostumes(SEAM_PLAYERS, 146) == 1,
+               "no seat has one costume");
+    Test_Check(Menu_ChoosePlayerCharacter(players, 0) == MOTECH_ERR_INVALID,
+               "a free or missing seat chooses nothing");
+    /* Each takes a character of its own, then the seats trade theirs in turn. */
+    for (int round = 0; round < 2; round++) {
+        for (int i = 0; i < players; i++) {
+            Test_Check(Menu_ChoosePlayerCharacter(i, 5 + (i + round) % players * 3) == MOTECH_OK,
+                       "a character is taken");
+        }
+        mix_selection(&menu);
+    }
+    Menu_RandomizeCharacterPreview(players - 1);
+    mix_selection(&menu);
+
+    draw_second();
+    for (int i = 0; i < players; i++) {
+        /* One second is 60 game ticks, whatever the frame rate is. */
+        Test_Check(g_seamPose[i].advanced == 60.0f && g_seamPose[i].draws == g_seam.rate,
+                   "an idle pose runs at the tick rate of the game");
+    }
+
+    /* The last player is ready: the pose holds while the others breathe. */
+    if (players > 1) {
+        Test_Check(Menu_ConfirmPlayerCharacter(players - 1) == MOTECH_OK &&
+                       !Menu_PlayerIsChoosing(players - 1),
+                   "ready");
+        Test_Check(Menu_StepPlayerCostume(players - 1) == MOTECH_ERR_INVALID,
+                   "a ready player turns no costume");
+        draw_second();
+        Test_Check(g_seamPose[players - 1].updates == 0 &&
+                       g_seamPose[players - 1].draws == g_seam.rate &&
+                       g_seamPose[0].updates == g_seam.rate,
+                   "a ready pose holds and an idle one steps");
+        Test_Check(menu.players[players - 1].tintFramesLeft == 0, "the flash of a choice ends");
+        Test_Check(Menu_ReopenPlayerCharacter(players - 1) == MOTECH_OK &&
+                       Menu_ReopenPlayerCharacter(players - 1) == MOTECH_ERR_NOT_FOUND,
+                   "a choice is taken back once");
+        mix_selection(&menu);
+    }
+    for (int i = 0; i < players; i++) {
+        Test_Check(Menu_ConfirmPlayerCharacter(i) == MOTECH_OK, "every player confirms");
+    }
+    Test_Check(g_seamScreenTop == UI_SELECT_OWNER_EQUIPMENT &&
+                   g_characterSelectionMenu == nullptr && g_equipmentAndResultsScreen != nullptr,
+               "the last confirm opens the loadouts");
+    for (int i = 0; i < SEATS; i++) {
+        const Shared_PlayerSettingsRecord *seat = &g_gameSettings.playerSettings[i];
+        Test_Check(seat->enabled == (i < players), "the roster seats the players");
+        if (i < players) {
+            Seam_MixInt(seat->slot);
+            Seam_MixInt(seat->character);
+            Seam_MixInt(seat->variant);
+            Seam_MixInt(seat->locked);
+        }
+    }
+    g_seamScreenTop = UI_SELECT_OWNER_EQUIPMENT;
+    draw_second();
+    for (int i = 0; i < players; i++) {
+        for (int column = 0; column < 5; column++) {
+            Equip_SelectEquipmentColumn(i, column);
+            Equip_CycleEquipmentChoice(i, i % 2 ? -1 : 1);
+        }
+        Test_Check(Equip_ConfirmSelection(i) == MOTECH_OK, "a loadout is confirmed");
+    }
+    Test_Check(g_equipmentAndResultsScreen == nullptr, "the last loadout closes the page");
+    for (int i = 0; i < players; i++) {
+        const Shared_PlayerSettingsRecord *seat = &g_gameSettings.playerSettings[i];
+        Seam_Mix(seat->weapons, sizeof seat->weapons);
+        Seam_Mix(seat->loadout, sizeof seat->loadout);
+    }
+    Seam_MixInt(g_seamScreenTop);
+}
+
+static void bays_scenario(void) {
+    for (int players = 1; players <= SEAM_PLAYERS; players++) {
+        play_bays(players);
+    }
+}
+
+/* ---- team seats and fixed loadouts
+ * ------------------------------------------------------------------------------- */
+
+static void mix_seats(void) {
+    for (int i = 0; i < SEATS; i++) {
+        const Shared_PlayerSettingsRecord *seat = &g_gameSettings.playerSettings[i];
+        Seam_MixInt(seat->enabled);
+        if (seat->enabled) {
+            Seam_MixInt(seat->character);
+            Seam_MixInt(seat->team);
+            Seam_MixInt(seat->variant);
+            Seam_MixInt(seat->locked);
+            Seam_Mix(seat->name, strlen((const char *)seat->name));
+        }
+    }
+}
+
+/**
+ * A joining player takes the highest free seat, the team color as its skin, and a team outside the
+ * three the last. A request is the character plus one (20 for a random one), the team (3 for a
+ * random one) and the rank. Character 18 stays off the third color: the joiner name table ends one
+ * row before it.
+ */
+static void check_joins(void) {
+    static const u8 requests[][3] = {{1, 0, 0},  {4, 1, 1},  {16, 2, 2}, {17, 3, 3},
+                                     {18, 4, 4}, {19, 1, 0}, {20, 3, 1}, {5, 200, 2}};
+    fresh_match();
+    for (int i = 0; i < SEATS; i++) {
+        u8 request[3];
+        memcpy(request, requests[i], sizeof request);
+        const s32 slot = Random_AddStageOpponent(request);
+        Test_Check(slot == SEATS - 1 - i, "a player takes the highest free seat");
+        const Shared_PlayerSettingsRecord *seat = &g_gameSettings.playerSettings[slot];
+        Test_Check((u8)seat->team < 3 && seat->variant == (u8)seat->team,
+                   "the skin follows the team color");
+        Test_Check(request[1] <= 2 || request[1] == 3 || seat->team == 2,
+                   "a team outside the colors is the last one");
+    }
+    u8 extra[3] = {1, 0, 0};
+    Test_Check(Random_AddStageOpponent(extra) == -1, "a full match seats nobody more");
+    mix_seats();
+}
+
+/** Random characters 0 and 5 are seated once at most. */
+static void check_random_teams(void) {
+    fresh_match();
+    for (int draw = 0; draw < 64; draw++) {
+        const s32 character = Random_ChooseRandomCharacter();
+        Test_Check(character >= 0 && character < 11,
+                   "a random character is one of the first eleven");
+        Seam_MixInt(character);
+    }
+    Random_SetupRandomTeams();
+    mix_seats();
+    Seam_MixInt(g_currentResultMode.goal);
+}
+
+/** The three characters with their own weapons turn no column, and a character the world lacks
+ * refuses the page. */
+static void check_loadouts(void) {
+    for (s32 character = 0; character <= 19; character++) {
+        fresh_match();
+        Shared_PlayerSettingsRecord *seat = &g_gameSettings.playerSettings[0];
+        seat->enabled = 1;
+        seat->character = (s8)character;
+        const int status = Equip_BeginSelection();
+        /* Characters 15 and 16 have no roster row for a preview, and the faked world ends at 18. */
+        const int expected = character == 19                      ? MOTECH_ERR_NOT_FOUND
+                             : character == 15 || character == 16 ? MOTECH_ERR_INVALID
+                                                                  : MOTECH_OK;
+        Test_Check(status == expected,
+                   "only a character with a roster row and a model opens the loadouts");
+        Seam_MixInt(status);
+        if (status != MOTECH_OK) {
+            Test_Check(g_equipmentAndResultsScreen == nullptr, "a refused page keeps no state");
+            continue;
+        }
+        const bool fixed = character == 14 || character == 17 || character == 18;
+        const EquipmentPanel *panel = &g_equipmentAndResultsScreen->panels[0];
+        Test_Check(panel->mode == (fixed ? EQUIP_MODE_FIXED : EQUIP_MODE_FREE),
+                   "the loadout mode of the character");
+        Seam_MixInt(panel->selection);
+        Test_Check(Equip_ConfirmSelection(0) == MOTECH_OK, "the loadout is confirmed");
+        Seam_Mix(seat->weapons, sizeof seat->weapons);
+        Seam_Mix(seat->loadout, sizeof seat->loadout);
+    }
+}
+
+static void teams_scenario(void) {
+    check_joins();
+    check_random_teams();
+    check_loadouts();
+}
+
+/** Plays the bays at half of the sizes, each at every rate. */
+static void check_bays(size_t first_size, SeamInput input) {
+    uint64_t digests[(size_t)SIZES / 2 * RATES];
+    size_t count = 0;
+    for (size_t size = first_size; size < first_size + SIZES / 2; size++) {
+        for (size_t rate = 0; rate < RATES; rate++) {
+            input.width = k_sizes[size][0];
+            input.height = k_sizes[size][1];
+            input.rate = k_rates[rate];
+            digests[count++] = agreed(bays_scenario, input);
+        }
+    }
+    check_distinct(digests, count);
+}
+
+/**
+ * Runs one suite over both memory fills.
+ * @return 0 when every check passed
+ */
+int main(int argc, char **argv) {
+    Test_Check(argc == 2, "one suite is named");
+    SeamInput input = {.width = 640, .height = 480, .rate = 60, .seed = 7};
+    if (strcmp(argv[1], "roster") == 0) {
+        uint64_t digests[SIZES];
+        for (int size = 0; size < SIZES; size++) {
+            input.width = k_sizes[size][0];
+            input.height = k_sizes[size][1];
+            digests[size] = agreed(roster_scenario, input);
+        }
+        check_distinct(digests, SIZES);
+    } else if (strcmp(argv[1], "bays-wide") == 0) {
+        check_bays(0, input);
+    } else if (strcmp(argv[1], "bays-small") == 0) {
+        check_bays(SIZES / 2, input);
+    } else {
+        Test_Check(strcmp(argv[1], "teams") == 0,
+                   "the suite is roster, bays-wide, bays-small or teams");
+        static const uint32_t seeds[] = {7, 37, 144, 984};
+        uint64_t digests[sizeof seeds / sizeof seeds[0]];
+        for (size_t i = 0; i < sizeof seeds / sizeof seeds[0]; i++) {
+            input.seed = seeds[i];
+            digests[i] = agreed(teams_scenario, input);
+        }
+        check_distinct(digests, sizeof seeds / sizeof seeds[0]);
+    }
+    return 0;
+}

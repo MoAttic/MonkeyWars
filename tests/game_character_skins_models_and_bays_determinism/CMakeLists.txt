@@ -1,0 +1,62 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# The character select bays, the special and menu models, the skins and team colors, and the stats and loadouts of the
+# real game units give the same digest from two fresh processes whose memory was filled with different bytes. The engine,
+# the renderer, the screen registry and the world are faked. Each fresh run is a forked process.
+if(WIN32 OR NOT CMAKE_SIZEOF_VOID_P EQUAL 8 OR NOT TARGET motech_core)
+    return()
+endif()
+set(game "${PROJECT_SOURCE_DIR}/code/game/src")
+set(units
+    "${game}/MENU/CHARACTER_UNLOCKS/CHARACTER_UNLOCKS.c"
+    "${game}/MENU/MODELS/MENU_MODELS.c"
+    "${game}/FRONTEND/KEY/KEY.c"
+    "${game}/FRONTEND/MODEL/MODEL.c"
+    "${game}/FRONTEND/PREVIEW/PREVIEW.c"
+    "${game}/FRONTEND/PREVIEW/FRONTEND_DRAWMODELPREVIEW.c"
+    "${game}/FRONTEND/EQUIP/EQUIP.c"
+    "${game}/FRONTEND/EQUIP/EQUIP_ACTIVATEEQUIPMENTPANEL.c"
+    "${game}/FRONTEND/EQUIP/EQUIP_SELECTION.c"
+    "${game}/FRONTEND/RANDOM/RANDOM_CHOOSERANDOMCHARACTER.c"
+    "${game}/FRONTEND/RANDOM/RANDOM_SETUPRANDOMTEAMS.c"
+    "${game}/AI/PLAYER/PLAYERAI_FINDTRANSIENTPLAYER.c"
+    "${game}/AI/PLAYER/PLAYER_GETAMMOCAPACITY.c"
+    "${game}/ENGINE/GRAPHU64/BUILDDIRECTIONMATRIX.c"
+    "${game}/ENGINE/GRAPHU64/GRAPHU64_MATRIXFROMEULERXYZ.c"
+    "${game}/DATA/NATIVE/canonical_globals.c"
+    "${game}/DATA/NATIVE/frontend.c"
+    "${game}/DATA/NATIVE/frontend_values.c"
+    "${game}/DATA/NATIVE/game_tables.c"
+    "${game}/DATA/NATIVE/game_values.c"
+    "${game}/DATA/NATIVE/resident.c"
+    "${game}/DATA/NATIVE/runtime.c"
+    "${game}/DATA/NATIVE/state.c"
+    "${game}/DATA/OVERLAYS/EIGHT/LINKTABLES/G_MENUPLAYERSCISSORRECTS.c")
+set_source_files_properties(${units} PROPERTIES COMPILE_OPTIONS "-w")
+set(own test_character_determinism.c engine_seam.c)
+set_source_files_properties(${own} PROPERTIES COMPILE_OPTIONS "-Werror")
+set(target test_game_character_determinism)
+add_executable(${target} ${own} ${units})
+target_compile_features(${target} PRIVATE c_std_23)
+target_include_directories(${target} PRIVATE "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}/tests")
+target_compile_definitions(${target} PRIVATE NON_MATCHING VERSION_US_REV1 _LANGUAGE_C _DEFAULT_SOURCE)
+# Only the functions the test reaches are linked: the rest of the game units is dropped with the sections.
+target_compile_options(${target} PRIVATE -fno-strict-aliasing -ffunction-sections -fdata-sections
+    ${RAGE_ORIGINAL_C_WARNING_FLAGS} -UNDEBUG -idirafter "${PROJECT_SOURCE_DIR}/code/game/include")
+if(APPLE)
+    target_link_options(${target} PRIVATE -Wl,-dead_strip)
+else()
+    target_link_options(${target} PRIVATE -Wl,--gc-sections)
+endif()
+target_link_libraries(${target} PRIVATE motech_core motech_pack motech_ui motech_render motech_input m)
+if(TARGET rage_options) # the sanitizer build flags
+    target_link_libraries(${target} PRIVATE rage_options)
+endif()
+if(RAGE_SANITIZERS) # the guards around globals would keep the unused tables of the data units, and their references
+    set(data_units ${units})
+    list(FILTER data_units INCLUDE REGEX "/DATA/")
+    set_source_files_properties(${data_units} PROPERTIES COMPILE_OPTIONS "-w;-fno-sanitize=address")
+endif()
+foreach(suite IN ITEMS roster bays-wide bays-small teams)
+    add_test(NAME character_determinism_${suite} COMMAND ${target} ${suite})
+    set_tests_properties(character_determinism_${suite} PROPERTIES LABELS unit TIMEOUT 10)
+endforeach()

@@ -1,0 +1,480 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/**
+ * @file engine_seam.c
+ * @brief The renderer, the screens, the world, the heap and the profiles under the character units,
+ * all faked.
+ */
+#include <stdarg.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "COMMON/CHARACTERSELECTIONROOT.H"
+#include "COMMON/GAME_SESSION.H"
+#include "COMMON/RUNTIME_DECLARATIONS.H"
+#include "COMMON/SHARED_GAMESLOT.H"
+#include "COMMON/WORLD.H"
+#include "FRONTEND/ENTRYRECAT4D4.H"
+#include "ONSCRN/HUD_DRAW.H"
+#include "PORT/GAME_FAIL.H"
+#include "engine_seam.h"
+#include "motech/status.h"
+#include "renderer/r_model.h"
+#include "ui/screens/match_ids.h"
+#include "ui/screens/select_state.h"
+#include "ui/ui_screen.h"
+
+SeamInput g_seam;
+SeamPose g_seamPose[SEAM_PLAYERS];
+int g_seamScreenTop;
+int g_seamMode;
+uint32_t g_seamUnlocked;
+
+static uint64_t s_digest = 14695981039346656037ull;
+static uint32_t s_random;
+/** The roster model number the last preview asked the world for. */
+static s32 s_wanted;
+
+/* FNV-1a over words of eight bytes, the last one padded with zeros: the frames mix megabytes. */
+void Seam_Mix(const void *bytes, size_t size) {
+    const unsigned char *at = bytes;
+    while (size > 0) {
+        const size_t take = size < sizeof(uint64_t) ? size : sizeof(uint64_t);
+        uint64_t word = 0;
+        memcpy(&word, at, take);
+        s_digest = (s_digest ^ word) * 1099511628211ull;
+        s_digest ^= s_digest >> 29u;
+        at += take;
+        size -= take;
+    }
+}
+
+void Seam_MixInt(int64_t value) {
+    Seam_Mix(&value, sizeof value);
+}
+
+void Seam_MixFloat(float value) {
+    Seam_Mix(&value, sizeof value);
+}
+
+uint64_t Seam_Digest(void) {
+    return s_digest;
+}
+
+/* ---- the statics the game units read
+ * ----------------------------------------------------------------------------- */
+
+int32_t g_hudReferenceViewportWidth;
+int32_t g_hudReferenceViewportHeight;
+float g_frameElapsedTime;
+
+void Seam_Start(const SeamInput *input) {
+    g_seam = *input;
+    s_digest = 14695981039346656037ull;
+    s_random = input->seed;
+    memset(g_seamPose, 0, sizeof g_seamPose);
+    g_seamScreenTop = -1;
+    g_seamMode = -1;
+    g_seamUnlocked = UINT32_MAX;
+
+    memset(&g_gameSettings, input->fill, sizeof g_gameSettings);
+    memset(g_localPlayerProfiles, input->fill, sizeof g_localPlayerProfiles);
+    memset(&g_gameSession, input->fill, sizeof g_gameSession);
+    memset(&g_world, input->fill, sizeof g_world);
+    memset(g_menuModelFillColor, input->fill, sizeof g_menuModelFillColor);
+    g_menuModelFillEnabled = 0;
+    g_characterSelectionMenu = nullptr;
+    g_equipmentAndResultsScreen = nullptr;
+    g_hudReferenceViewportWidth = 320;
+    g_hudReferenceViewportHeight = 240;
+    g_geometryFogEffectEnabled = 0;
+    g_gameLoopFrameCount = 0;
+    g_frameElapsedTime = 0.0f;
+    g_lightingBufferIndex = 0;
+
+    GameplayCamera *view = &g_gameSession.players->rendering;
+    for (int i = 0; i < 16; i++) {
+        const float diagonal = i % 5 == 0 ? 1.0f : 0.0f;
+        view->viewOrient[i] = diagonal;
+        view->viewProjection[i] = diagonal;
+    }
+    view->viewWidth = (float)input->width;
+    view->viewHeight = (float)input->height;
+
+    /* The menu preview table: one id the previews never ask for, then five models of the preview
+     * id. */
+    static union {
+        struct SceneModelIdTable table;
+        unsigned char bytes[sizeof(struct SceneModelIdTable) + SEAM_PREVIEW_MODELS * sizeof(u16)];
+    } models;
+    memset(&models, 0, sizeof models);
+    models.table.count = SEAM_PREVIEW_MODELS;
+    for (int i = 0; i < SEAM_PREVIEW_MODELS; i++) {
+        models.table.entries[i] = i == 0 ? 76 : 75;
+    }
+    g_world.modelIds = (void *)&models.table;
+    g_world.indexedDirectory = nullptr;
+    g_world.indexedBank = 0;
+}
+
+_Noreturn void G_Fatal(const char *format, ...) {
+    va_list args;
+    va_start(args, format);
+    (void)vfprintf(stderr, format, args);
+    va_end(args);
+    abort();
+}
+
+/* ---- the screens
+ * -------------------------------------------------------------------------------------------------
+ */
+
+int UI_ScreenTop(int layer) {
+    return layer == UI_LAYER_MENU ? g_seamScreenTop : -1;
+}
+
+/** Four bays in fractions of the target, two above two. */
+int UI_SelectViewportRect(int node_id, float target_w, float target_h, MwuiRect *out) {
+    const int player = node_id - UI_SELECT_ID_CHARACTER_VIEW;
+    const float x = target_w * (player % 2 ? 0.6537f : 0.1729f);
+    const float y = target_h * (player / 2 ? 0.5815f : 0.0556f);
+    *out = (MwuiRect){x, y, x + target_w * 0.1729f, y + target_h * 0.3704f};
+    return MOTECH_OK;
+}
+
+void Hud_TargetSize(uint32_t *width, uint32_t *height) {
+    *width = g_seam.width;
+    *height = g_seam.height;
+}
+
+void Hud_Fill(float x0, float y0, float x1, float y1, uint8_t r, uint8_t g, uint8_t b, uint8_t a) {
+    Seam_MixFloat(x0);
+    Seam_MixFloat(y0);
+    Seam_MixFloat(x1);
+    Seam_MixFloat(y1);
+    const uint8_t color[4] = {r, g, b, a};
+    Seam_Mix(color, sizeof color);
+}
+
+void Hud_DepthClear(void) {
+    Seam_MixInt('D');
+}
+
+void G_FrontendSetModeOne(int mode) {
+    g_seamMode = mode;
+}
+
+s32 Selection_DestroyCharacterSelectionMenu(void);
+s32 Selection_DestroyCharacterSelectionMenu(void) {
+    g_characterSelectionMenu = nullptr;
+    return 0;
+}
+
+/* No engine runs, so every option the character page reads is off. */
+void *Sys_Engine(void);
+void *Sys_Engine(void) {
+    return nullptr;
+}
+
+void *motech_engine_cvars(void *engine);
+void *motech_engine_cvars(void *engine) {
+    (void)engine;
+    return nullptr;
+}
+
+int Sys_CvarInt(const void *registry, const char *name, int *value);
+int Sys_CvarInt(const void *registry, const char *name, int *value) {
+    (void)registry;
+    (void)name;
+    *value = 0;
+    return MOTECH_OK;
+}
+
+int UI_ScreenOpen(int owner) {
+    g_seamScreenTop = owner;
+    return MOTECH_OK;
+}
+
+int UI_ScreenClose(int owner) {
+    (void)owner;
+    g_seamScreenTop = -1;
+    return MOTECH_OK;
+}
+
+/** The page is the whole target. */
+MwuiRect mwui_page_box(MwuiRect page, MwuiCells cells) {
+    const float cell_w = (page.x1 - page.x0) / (float)MWUI_PAGE_COLUMNS;
+    const float cell_h = (page.y1 - page.y0) / (float)MWUI_PAGE_ROWS;
+    return (MwuiRect){page.x0 + cells.x * cell_w, page.y0 + cells.y * cell_h,
+                      page.x0 + (cells.x + cells.w) * cell_w,
+                      page.y0 + (cells.y + cells.h) * cell_h};
+}
+
+MatchState *Match_StateGet(void) {
+    static MatchState match;
+    return &match;
+}
+
+/* ---- the profiles, the bits and the random stream
+ * ---------------------------------------------------------------- */
+
+s32 Player_TestAchievementFlag7(void *profile, s32 character);
+s32 Player_TestAchievementFlag7(void *profile, s32 character) {
+    (void)profile;
+    return (s32)((g_seamUnlocked >> (unsigned)character) & 1u);
+}
+
+s32 Player_HasProfileUnlockFlag(u8 *profile, s32 index);
+s32 Player_HasProfileUnlockFlag(u8 *profile, s32 index) {
+    (void)profile;
+    (void)index;
+    return 0;
+}
+
+s32 Defs_TestBit(void *bits, s32 index);
+s32 Defs_TestBit(void *bits, s32 index) {
+    return (s32)(((unsigned)((const u8 *)bits)[index / 8] >> (unsigned)(index % 8)) & 1u);
+}
+
+void Defs_SetBitValue(u8 *bits, s32 index, s32 value);
+void Defs_SetBitValue(u8 *bits, s32 index, s32 value) {
+    const unsigned mask = 1u << (unsigned)(index % 8);
+    bits[index / 8] =
+        (u8)(value ? (unsigned)bits[index / 8] | mask : (unsigned)bits[index / 8] & ~mask);
+}
+
+s32 Graphu64_NextRandom(void);
+s32 Graphu64_NextRandom(void) {
+    s_random = s_random * 1664525u + 1013904223u;
+    return (s32)(s_random >> 8u);
+}
+
+/* ---- the heap and the world
+ * -------------------------------------------------------------------------------------- */
+
+void *Cache_AllocateMemory(s32 size) {
+    void *block = malloc((size_t)size);
+    if (block == nullptr) {
+        abort();
+    }
+    memset(block, g_seam.fill, (size_t)size);
+    return block;
+}
+
+void Cache_FreeMemory(void *allocation) {
+    free(allocation);
+}
+
+void *Scene_FindActorDefinition(void *world, s32 kind, s32 character);
+void *Scene_FindActorDefinition(void *world, s32 kind, s32 character) {
+    static PreviewActorDefinition preview;
+    static struct Model model;
+    (void)world;
+    Seam_MixInt(kind);
+    Seam_MixInt(character);
+    if (kind == 9) {
+        memset(&preview, 0, sizeof preview);
+        preview.characterWord = character;
+        s_wanted = character;
+        return &preview;
+    }
+    /* A playable character: eight weapon model ids that follow from its number. Numbers past 18 are
+     * not in the world. */
+    if (character < 0 || character > 18) {
+        return nullptr;
+    }
+    memset(&model, 0, sizeof model);
+    for (int slot = 0; slot < 8; slot++) {
+        model.slots[slot] = slot % 4 == 3 ? 0 : 1219 + (character * 3 + slot * 5) % 22;
+    }
+    return &model;
+}
+
+s32 Scene_FindModelIdIndex(struct Shared_World *world, s32 id);
+s32 Scene_FindModelIdIndex(struct Shared_World *world, s32 id) {
+    (void)world;
+    return id % 89 + 1;
+}
+
+s32 Scene_GetIndexedModelResource(void *world, s32 model);
+s32 Scene_GetIndexedModelResource(void *world, s32 model) {
+    (void)world;
+    return model + 1000;
+}
+
+s32 GetDirectoryEntry(void *directory, s32 bank, s32 index);
+s32 GetDirectoryEntry(void *directory, s32 bank, s32 index) {
+    (void)directory;
+    (void)bank;
+    return index;
+}
+
+static s32 s_entry;
+
+/* Only the key is read: the other arguments of the loader stay unnamed. */
+void *Cache_RequestResource(void *, u32 key, u32, s32, s32, s32, s32, const char *, s32);
+void *Cache_RequestResource(void *, u32 key, u32, s32, s32, s32, s32, const char *, s32) {
+    static void *resource;
+    static unsigned char bytes[64];
+    s_entry = (s32)key;
+    resource = bytes;
+    return (void *)&resource;
+}
+
+s32 LocatePackSection(void *pack, s32 offset, s32 section, s32 *size);
+s32 LocatePackSection(void *pack, s32 offset, s32 section, s32 *size) {
+    (void)pack;
+    (void)section;
+    *size = 30;
+    return offset;
+}
+
+void *GetPackSection(void *pack, s32 section);
+void *GetPackSection(void *pack, s32 section) {
+    static u16 header[15];
+    (void)pack;
+    (void)section;
+    memset(header, 0, sizeof header);
+    header[14] = (u16)s_entry;
+    return header;
+}
+
+/** Of the entries of the preview id, only one has the wanted model number: entry 1 + (number - 911)
+ * % 5. */
+void *Scene_GetActorDefinition(void *world, s32 index);
+void *Scene_GetActorDefinition(void *world, s32 index) {
+    static ActorDefinitionHeader definition;
+    (void)world;
+    memset(&definition, 0, sizeof definition);
+    definition.kind = 9;
+    definition.character =
+        (s16)(index == 1 + (s_wanted - 911) % (SEAM_PREVIEW_MODELS - 1) ? s_wanted : 0);
+    return &definition;
+}
+
+void Cache_UnlockResource(void *cache, void *node);
+void Cache_UnlockResource(void *cache, void *node) {
+    (void)cache;
+    (void)node;
+}
+
+s32 Cache_GetResourceActivityState(void) {
+    return 1;
+}
+
+void Cache_SetResourceActivityState(unsigned int state) {
+    (void)state;
+}
+
+/* ---- the actors and the renderer
+ * --------------------------------------------------------------------------------- */
+
+void Gobjinst_LoadModel(void *actor, void *directory, s32 bank, s32 extra);
+void Gobjinst_LoadModel(void *actor, void *directory, s32 bank, s32 extra) {
+    (void)actor;
+    (void)directory;
+    (void)bank;
+    Seam_MixInt(extra);
+}
+
+void Gobjinst_InitializeActor(void *actor, s32 model, s32 kind, s32 unused, void *info, s32 effect,
+                              void *owner, f32 heading, CVector3 position, s32 flags,
+                              CVector3 scale, CVector3 extra);
+void Gobjinst_InitializeActor(void *actor, s32 model, s32 kind, s32 unused, void *info, s32 effect,
+                              void *owner, f32 heading, CVector3 position, s32 flags,
+                              CVector3 scale, CVector3 extra) {
+    LevelActor *draw = actor;
+    (void)unused;
+    (void)info;
+    (void)owner;
+    (void)extra;
+    draw->flags = 0;
+    draw->currentTrack.blending = 1;
+    draw->type = 0;
+    draw->modelIndex = 0;
+    memset(&draw->transform, 0, sizeof draw->transform);
+    Seam_MixInt(model);
+    Seam_MixInt(kind);
+    Seam_MixInt(effect);
+    Seam_MixInt(flags);
+    Seam_MixFloat(heading);
+    Seam_Mix(&position, sizeof position);
+    Seam_Mix(&scale, sizeof scale);
+}
+
+void Gobjinst_DispatchActorTypeUpdate(char *actor);
+void Gobjinst_DispatchActorTypeUpdate(char *actor) {
+    (void)actor;
+}
+
+void Gobjinst_RotatePoseMatrixBuffers(void *actor);
+void Gobjinst_RotatePoseMatrixBuffers(void *actor) {
+    (void)actor;
+}
+
+/** The seat whose portrait is being drawn. */
+static int drawn_seat(void) {
+    extern R_ModelState g_selectPreviewState;
+    const int seat = (int)g_selectPreviewState.owner - 1;
+    if (seat < 0 || seat >= SEAM_PLAYERS) {
+        abort();
+    }
+    return seat;
+}
+
+void Gobjinst_UpdateActorRootDisplacement(LevelActor *actor);
+void Gobjinst_UpdateActorRootDisplacement(LevelActor *actor) {
+    SeamPose *pose = &g_seamPose[drawn_seat()];
+    pose->advanced += g_frameElapsedTime;
+    pose->updates++;
+    Seam_MixFloat(g_frameElapsedTime);
+    Seam_MixInt(actor->flags);
+}
+
+void Gobjinst_DrawVisibleCachedActor(void *actor, void *view);
+void Gobjinst_DrawVisibleCachedActor(void *actor, void *view) {
+    const LevelActor *draw = actor;
+    (void)view;
+    g_seamPose[drawn_seat()].draws++;
+    Seam_MixFloat(draw->yaw);
+    Seam_MixInt(draw->type);
+    Seam_MixInt(draw->modelIndex);
+    Seam_Mix(&draw->position0, sizeof draw->position0);
+    Seam_Mix(&draw->transform, sizeof draw->transform);
+}
+
+int R_ViewSet(int player, const float projection[16], const float modelview[16]) {
+    Seam_MixInt(player);
+    Seam_Mix(projection, 16 * sizeof projection[0]);
+    Seam_Mix(modelview, 16 * sizeof modelview[0]);
+    return MOTECH_OK;
+}
+
+void Combine_ConfigurePrimitiveRenderFlags(s32 flags);
+void Combine_ConfigurePrimitiveRenderFlags(s32 flags) {
+    Seam_MixInt(flags);
+}
+
+void Geometry_InitializeModelRenderState(void);
+void Geometry_InitializeModelRenderState(void) {}
+
+void Geometry_BeginModelBatch(void);
+void Geometry_BeginModelBatch(void) {}
+
+void Geometry_FlushModelBatch(void);
+void Geometry_FlushModelBatch(void) {}
+
+void Geometry_QueueDirectModel(s32 model, void *matrix, void *lights, s32 textures, s32 variation);
+void Geometry_QueueDirectModel(s32 model, void *matrix, void *lights, s32 textures, s32 variation) {
+    (void)matrix;
+    (void)lights;
+    Seam_MixInt(model);
+    Seam_MixInt(textures);
+    Seam_MixInt(variation);
+}
+
+void Graphu64_ConvertMatrixToFixed(const float *matrix, void *out);
+void Graphu64_ConvertMatrixToFixed(const float *matrix, void *out) {
+    (void)out;
+    Seam_Mix(matrix, 16 * sizeof matrix[0]);
+}

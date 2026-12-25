@@ -153,7 +153,7 @@ static int combat_presses(const RunnerStep *step, const RunnerMatch *match) {
     for (int poll = 0; poll < 400 && script.status == RUNNER_RUNNING; ++poll) {
         runner_script_poll(&script, &view, pads);
         for (int p = 0; p < RUNNER_PADS; ++p)
-            touched |= pads[p].buttons || pads[p].x || pads[p].y;
+            if (pads[p].buttons || pads[p].x || pads[p].y) touched = 1;
     }
     return touched;
 }

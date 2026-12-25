@@ -445,11 +445,10 @@ static void mip_downsample_rgba8(const unsigned char *src, uint32_t sw, uint32_t
  * @param first The first texture of the run.
  * @param end One past its last.
  * @param image_bytes The size of their mip chains, not zero.
- * @param wait Wait until the GPU took the copy, so the next run does not add to the memory this one holds.
- * @return True when the copy was submitted, and finished when waited for.
+ * @return True when the GPU finished the copy.
  */
 static bool copy_textures(const RenderResources *set, const R_Mesh *mesh, size_t first, size_t end,
-                          uint32_t image_bytes, bool wait) {
+                          uint32_t image_bytes) {
     const SDL_GPUTransferBufferCreateInfo upload_info = {.usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD,
                                                          .size = image_bytes};
     SDL_GPUTransferBuffer *upload = SDL_CreateGPUTransferBuffer(device, &upload_info);
@@ -514,18 +513,13 @@ static bool copy_textures(const RenderResources *set, const R_Mesh *mesh, size_t
         }
     }
     SDL_EndGPUCopyPass(copy);
-    /* The upload goes to the same queue ahead of every later frame, so the last run is not waited for and a registry
-     * that grows by a little costs a frame no stall. SDL frees the transfer buffer and the replaced textures once the GPU
-     * is done. */
-    bool uploaded;
-    if (wait) {
-        SDL_GPUFence *fence = SDL_SubmitGPUCommandBufferAndAcquireFence(buffer);
-        uploaded = fence && SDL_WaitForGPUFences(device, true, &fence, 1);
-        if (fence)
-            SDL_ReleaseGPUFence(device, fence);
-    } else {
-        uploaded = SDL_SubmitGPUCommandBuffer(buffer);
-    }
+    /* Every run is waited for. SDL keeps a descriptor set cache, with pools of 128 sets for each layout, for every command
+     * buffer outstanding at once and frees none, and a software Vulkan holds a page of memory for each set. An upload left
+     * outstanding makes the next frame take one more cache. */
+    SDL_GPUFence *fence = SDL_SubmitGPUCommandBufferAndAcquireFence(buffer);
+    const bool uploaded = fence && SDL_WaitForGPUFences(device, true, &fence, 1);
+    if (fence)
+        SDL_ReleaseGPUFence(device, fence);
     if (!uploaded)
         (void)Sys_VideoFail("submit texture upload");
     SDL_ReleaseGPUTransferBuffer(device, upload);
@@ -539,7 +533,7 @@ static bool copy_textures(const RenderResources *set, const R_Mesh *mesh, size_t
  * @param set The set holding a created texture for each of them.
  * @param mesh The mesh whose textures they are.
  * @param keep How many leading textures are on the GPU already.
- * @return True when every copy was submitted.
+ * @return True when every copy finished.
  */
 static bool copy_new_textures(const RenderResources *set, const R_Mesh *mesh, size_t keep) {
     size_t first = keep;
@@ -554,7 +548,7 @@ static bool copy_new_textures(const RenderResources *set, const R_Mesh *mesh, si
             ++end;
         }
         /* A run past the bound is one texture alone, and its size was held to the API's 32 bits when it was made. */
-        if (!copy_textures(set, mesh, first, end, (uint32_t)held, end < set->texture_count))
+        if (!copy_textures(set, mesh, first, end, (uint32_t)held))
             return false;
         first = end;
     }

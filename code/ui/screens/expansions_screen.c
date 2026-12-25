@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* In-game EXPANSIONS menu screen: installed additive packs, live mod switch, ROM picker, refresh. */
+/* In-game EXPANSIONS menu screen: installed additive packs, live mod switch, ROM picker, refresh.
+ */
 #include "ui/screens/expansions_screen.h"
 
 #include <stdio.h>
@@ -25,8 +26,7 @@ static char s_overrides_line[96];
 static char s_mod_line[128];
 static char s_notice_line[144];
 
-static void refresh_snapshot(void)
-{
+static void refresh_snapshot(void) {
     memset(&s_status, 0, sizeof s_status);
     if (s_hooks.query)
         s_hooks.query(s_hooks.ctx, &s_status);
@@ -41,11 +41,8 @@ static void refresh_snapshot(void)
         bool present;
         const char *label;
     } eds[] = {
-        {s_status.has_us_rev1, "US 1.1"},
-        {s_status.has_us, "US 1.0"},
-        {s_status.has_eu, "EU"},
-        {s_status.has_eu_x, "EU-X"},
-        {s_status.has_de, "DE"},
+        {s_status.has_us_rev1, "US 1.1"}, {s_status.has_us, "US 1.0"}, {s_status.has_eu, "EU"},
+        {s_status.has_eu_x, "EU-X"},      {s_status.has_de, "DE"},
     };
     for (size_t i = 0; i < sizeof eds / sizeof eds[0]; ++i) {
         if (!eds[i].present)
@@ -55,24 +52,22 @@ static void refresh_snapshot(void)
     }
     if (s_status.extra_pk3_count > 0) {
         const size_t used = strlen(list);
-        (void)snprintf(list + used, sizeof list - used, "%s+%zu PACK%s", used ? ", " : "", s_status.extra_pk3_count,
-                       s_status.extra_pk3_count == 1 ? "" : "S");
+        (void)snprintf(list + used, sizeof list - used, "%s+%zu PACK%s", used ? ", " : "",
+                       s_status.extra_pk3_count, s_status.extra_pk3_count == 1 ? "" : "S");
     }
     (void)snprintf(s_editions_line, sizeof s_editions_line, "PACKS: %s", list[0] ? list : "NONE");
-    (void)snprintf(s_overrides_line, sizeof s_overrides_line, "OVERRIDES: %zu FILE%s", s_status.override_files,
-                   s_status.override_files == 1 ? "" : "S");
+    (void)snprintf(s_overrides_line, sizeof s_overrides_line, "OVERRIDES: %zu FILE%s",
+                   s_status.override_files, s_status.override_files == 1 ? "" : "S");
     (void)snprintf(s_mod_line, sizeof s_mod_line, "%s",
                    s_status.active_mod_label[0] ? s_status.active_mod_label : "VANILLA");
     (void)snprintf(s_notice_line, sizeof s_notice_line, "%s", s_status.notice);
 }
 
-void Expansions_Bind(const ExpansionsHooks *hooks)
-{
+void Expansions_Bind(const ExpansionsHooks *hooks) {
     s_hooks = hooks ? *hooks : (ExpansionsHooks){0};
 }
 
-static const MwuiNode *expansions_build(void *state, int *focus_id)
-{
+static const MwuiNode *expansions_build(void *state, int *focus_id) {
     (void)state;
     refresh_snapshot();
 
@@ -84,18 +79,23 @@ static const MwuiNode *expansions_build(void *state, int *focus_id)
     kids[n++] = (MwuiNode){.kind = MWUI_LABEL, .text_key = "exp.overrides"};
     if (s_notice_line[0])
         kids[n++] = (MwuiNode){.kind = MWUI_LABEL, .text_key = "exp.notice"};
-    kids[n++] = (MwuiNode){.kind = MWUI_CHOICE, .id = EXP_ID_MOD, .text_key = "exp.mod_cap", .value_key = "exp.mod_val"};
+    kids[n++] = (MwuiNode){.kind = MWUI_CHOICE,
+                           .id = EXP_ID_MOD,
+                           .text_key = "exp.mod_cap",
+                           .value_key = "exp.mod_val"};
     kids[n++] = (MwuiNode){.kind = MWUI_BUTTON, .id = EXP_ID_ADD_ROM, .text_key = "exp.add_rom"};
     kids[n++] = (MwuiNode){.kind = MWUI_BUTTON, .id = EXP_ID_REFRESH, .text_key = "exp.refresh"};
     kids[n++] = (MwuiNode){.kind = MWUI_BUTTON, .id = EXP_ID_BACK, .text_key = "exp.back"};
 
     panel = (MwuiNode){.kind = MWUI_PANEL, .min_w = 300.0f, .children = kids, .child_count = n};
-    *focus_id = EXP_ID_ADD_ROM;
+    /* A rebuild keeps the row under the cursor. An opening (0) or a row the page does not have
+     * starts on ADD ROM. */
+    if (*focus_id < EXP_ID_MOD || *focus_id > EXP_ID_BACK)
+        *focus_id = EXP_ID_ADD_ROM;
     return ConsoleFrame_Wrap(&panel);
 }
 
-static const char *expansions_text(void *state, const char *key)
-{
+static const char *expansions_text(void *state, const char *key) {
     (void)state;
     if (!key)
         return nullptr;
@@ -105,7 +105,8 @@ static const char *expansions_text(void *state, const char *key)
         return s_overrides_line;
     if (strcmp(key, "exp.notice") == 0)
         return s_notice_line;
-    /* Expansions is a port page: the cartridge has no mod or ROM strings, so these three stay literal. */
+    /* Expansions is a port page: the cartridge has no mod or ROM strings, so these three stay
+     * literal. */
     if (strcmp(key, "exp.mod_cap") == 0)
         return "ACTIVE MOD:";
     if (strcmp(key, "exp.mod_val") == 0)
@@ -119,15 +120,13 @@ static const char *expansions_text(void *state, const char *key)
     return nullptr;
 }
 
-static float expansions_level(void *state, int id)
-{
+static float expansions_level(void *state, int id) {
     (void)state;
     (void)id;
     return 0.0f;
 }
 
-void UI_ScreensExpansions(void)
-{
+void UI_ScreensExpansions(void) {
     const UI_ScreenDef def = {
         .owner = EXPANSIONS_SCREEN_OWNER,
         .backdrop = UI_BACKDROP_LIVE,
@@ -146,8 +145,7 @@ void UI_ScreensExpansions(void)
     }
 }
 
-int Expansions_Action(const MwuiAction *action)
-{
+int Expansions_Action(const MwuiAction *action) {
     if (!action)
         return MOTECH_ERR_INVALID;
     if (action->kind == MWUI_ACT_NONE || action->kind == MWUI_ACT_FOCUS)
@@ -155,7 +153,8 @@ int Expansions_Action(const MwuiAction *action)
     if (action->kind == MWUI_ACT_BACK)
         return UI_ScreenClose(EXPANSIONS_SCREEN_OWNER);
 
-    if (action->id == EXP_ID_MOD && (action->kind == MWUI_ACT_ADJUST || action->kind == MWUI_ACT_ACTIVATE)) {
+    if (action->id == EXP_ID_MOD &&
+        (action->kind == MWUI_ACT_ADJUST || action->kind == MWUI_ACT_ACTIVATE)) {
         const int delta = action->kind == MWUI_ACT_ADJUST ? action->delta : 1;
         if (s_hooks.cycle_mod)
             (void)s_hooks.cycle_mod(s_hooks.ctx, delta);

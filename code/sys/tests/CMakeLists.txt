@@ -96,6 +96,18 @@ foreach(symbol Sys_Nanoseconds Sys_SleepUntil Sys_Init Sys_Shutdown Sys_GetDispl
     target_link_options(sys_test_frame_pace PRIVATE "LINKER:--wrap=${symbol}")
 endforeach()
 
+# A start that fails shows its cause in an error dialog, over a faked platform that refuses to start.
+add_executable(sys_test_open_alert test_sys_open_alert.c)
+target_link_libraries(sys_test_open_alert PRIVATE rw_engine)
+target_include_directories(sys_test_open_alert PRIVATE "${PROJECT_SOURCE_DIR}/tests")
+rw_warnings(sys_test_open_alert)
+add_test(NAME sys_test_open_alert COMMAND sys_test_open_alert)
+set_tests_properties(sys_test_open_alert PROPERTIES TIMEOUT 10)
+foreach(symbol Sys_Init Sys_GetLastError SysLive_ReadDisplay SysLive_ReadPresentation motech_engine_cvars
+        SDL_ShowSimpleMessageBox)
+    target_link_options(sys_test_open_alert PRIVATE "LINKER:--wrap=${symbol}")
+endforeach()
+
 # The relative mouse capture policy of code/sys/sys_input.c over the MoTech decision in code/input/in_look.c.
 add_executable(sys_test_capture_policy test_capture_policy.c)
 target_link_libraries(sys_test_capture_policy PRIVATE rw_engine)

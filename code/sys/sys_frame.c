@@ -1,7 +1,10 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "sys_frame.h"
 
+#include <SDL3/SDL_error.h>
 #include <SDL3/SDL_events.h>
+#include <SDL3/SDL_messagebox.h>
+#include <SDL3/SDL_platform_defines.h>
 #include <SDL3/SDL_video.h>
 #include <math.h>
 #include <stdatomic.h>
@@ -251,8 +254,34 @@ void Sys_FrameReconcileSet(SysFrameReconcileFn fn, void *user) {
     reconcile_user = user;
 }
 
+/* What the player's machine must offer for the GPU device (sys_gpu_sdl.c). */
+#ifdef SDL_PLATFORM_WINDOWS
+#define SYS_GPU_NEED "MonkeyWars needs Direct3D 12. Update Windows and the graphics driver."
+#else
+#define SYS_GPU_NEED "MonkeyWars needs Vulkan. Update the graphics driver."
+#endif
+
 /**
- * Opens the platform window and applies the display and presentation cvars to it.
+ * Says why the game cannot start: a line on stderr and, when a window is shown, an error dialog, since a game started
+ * from a shortcut has no console and would otherwise end with nothing on screen.
+ *
+ * @param offscreen True when no window is shown, so no dialog is either.
+ * @param what The step that failed.
+ * @param cause The reason.
+ */
+static void open_failed(bool offscreen, const char *what, const char *cause) {
+    (void)fprintf(stderr, "frame: %s: %s\n", what, cause);
+    if (offscreen)
+        return;
+    char message[768];
+    (void)snprintf(message, sizeof message, "MonkeyWars could not start: %s.\n\n%s\n\n%s", what, cause, SYS_GPU_NEED);
+    if (!SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "MonkeyWars", message, nullptr))
+        (void)fprintf(stderr, "frame: cannot show the error dialog: %s\n", SDL_GetError());
+}
+
+/**
+ * Opens the platform window and applies the display and presentation cvars to it. A refusal is shown in an error dialog
+ * unless the window is offscreen.
  *
  * @param engine Engine whose cvars hold the settings.
  * @param offscreen True to draw into the offscreen video driver.
@@ -277,31 +306,32 @@ int Sys_FrameOpen(MoTechEngine *engine, bool offscreen) {
     if (!Sys_Init(&config)) {
         char cause[256];
         Sys_GetLastError(cause, sizeof cause);
-        (void)fprintf(stderr, "frame: cannot open the window: %s\n", cause);
+        open_failed(offscreen, "cannot open the window", cause[0] ? cause : SDL_GetError());
         return MOTECH_ERR_IO;
     }
     window_open = true;
     window_offscreen = offscreen;
     atomic_store(&quit_requested, false);
+    char error[256];
     if (!SDL_AddEventWatch(quit_watch, nullptr)) {
-        (void)fprintf(stderr, "frame: cannot watch the window close\n");
+        (void)snprintf(error, sizeof error, "%s", SDL_GetError());
         Sys_FrameClose();
+        open_failed(offscreen, "cannot watch the window close", error);
         return MOTECH_ERR_IO;
     }
     aspect_now = display.aspect_ratio;
-    char error[256];
     SysDisplay effective;
     /* Every display is applied, a plain window at its own size included: a compositor may hand a new window a size of
      * its own, and only the apply sets the requested size on the window and waits for the platform to take it. */
     if (!offscreen && !Sys_FrameDisplayApply(&display, &effective, error, sizeof error)) {
-        (void)fprintf(stderr, "frame: the saved display is refused: %s\n", error);
         Sys_FrameClose();
+        open_failed(offscreen, "the saved display is refused", error);
         return MOTECH_ERR_UNSUPPORTED;
     }
     SysPresentation applied;
     if (!Sys_FramePresentationApply(&presentation, &applied, error, sizeof error)) {
-        (void)fprintf(stderr, "frame: the saved presentation is refused: %s\n", error);
         Sys_FrameClose();
+        open_failed(offscreen, "the saved presentation is refused", error);
         return MOTECH_ERR_UNSUPPORTED;
     }
     char renderer[64] = "";

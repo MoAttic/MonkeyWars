@@ -319,6 +319,7 @@ code/ui/screens.h 4
 code/ui/screens/match_ids.h 1
 code/ui/screens/options_rows.c 27
 code/ui/screens/options_rows.h 1
+code/ui/screens/options_screens.c 1
 code/ui/screens/pause_ids.h 1
 code/ui/screens/players_state.h 1
 code/ui/screens/title_state.h 1

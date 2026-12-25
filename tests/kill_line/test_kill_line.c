@@ -469,13 +469,141 @@ static void check_partner_status_lines(void)
     }
 }
 
+static void check_kill_history_ring_wrap(void)
+{
+    /* 1. Initial empty state (head = -1, tail = 0). */
+    const PlayerKillHistorySpan initial = {-1, 0};
+    Test_Check(Player_KillHistoryCount(initial) == 0U, "empty killHistory has count 0");
+    Test_Check(Player_KillHistoryCount((PlayerKillHistorySpan){8, 0}) == 0U, "out-of-range head has count 0");
+    Test_Check(Player_KillHistoryCount((PlayerKillHistorySpan){0, -1}) == 0U, "out-of-range tail has count 0");
+
+    /* 2. Non-wrapped kills (head = 2, tail = 0). */
+    const PlayerKillHistorySpan linear = {2, 0};
+    static const u32 expect_linear[3] = {2U, 1U, 0U};
+    Test_Check(Player_KillHistoryCount(linear) == 3U, "linear killHistory count");
+    for (u32 step = 0U; step < 3U; ++step)
+        Test_Check(Player_KillHistorySlot(linear.head, step) == expect_linear[step], "linear slot order");
+
+    /* 3. Wrapped past slot 7 (head = 1, tail = 5) with cumulative width check. */
+    const PlayerKillHistorySpan wrapped = {1, 5};
+    static const u32 expect_wrapped[5] = {1U, 0U, 7U, 6U, 5U};
+    static const float slot_widths[KILL_HISTORY_CAPACITY] = {10.0f, 12.0f, 0.0f, 0.0f, 0.0f, 20.0f, 16.0f, 14.0f};
+    const u32 wrapped_count = Player_KillHistoryCount(wrapped);
+    Test_Check(wrapped_count == 5U, "wrapped killHistory count across slot 7");
+    float prior_w = 0.0f;
+    float prev_total = -1.0f;
+    for (u32 step = 0U; step < wrapped_count; ++step) {
+        const u32 slot = Player_KillHistorySlot(wrapped.head, step);
+        Test_Check(slot == expect_wrapped[step], "wrapped slot order");
+        const float total_w = slot_widths[slot] + prior_w;
+        Test_Check(total_w > prev_total, "cumulative width grows monotonically across wrap");
+        prev_total = total_w;
+        prior_w += slot_widths[slot] + 8.0f;
+    }
+    Test_Check(near_f(prev_total, 12.0f + 10.0f + 14.0f + 16.0f + 20.0f + 32.0f), "total wrapped width matches sum plus gaps");
+
+    /* 4. Exact wrap boundary (head = 0, tail = 7). */
+    const PlayerKillHistorySpan boundary = {0, 7};
+    Test_Check(Player_KillHistoryCount(boundary) == 2U, "boundary wrap count");
+    Test_Check(Player_KillHistorySlot(0, 0U) == 0U && Player_KillHistorySlot(0, 1U) == 7U, "boundary wrap slots");
+
+    /* 5. Full 8-slot ring + 9th rapid kill overwriting active tail. */
+    s32 full_head = 7;
+    s32 full_tail = 0;
+    full_head = Player_KillHistoryNext(full_head);
+    if (full_tail == full_head)
+        full_tail = Player_KillHistoryNext(full_tail);
+    Test_Check(full_head == 0 && full_tail == 1, "9th rapid kill advances tail to slot 1");
+    const PlayerKillHistorySpan full_span = {full_head, full_tail};
+    Test_Check(Player_KillHistoryCount(full_span) == KILL_HISTORY_CAPACITY, "full wrapped ring has capacity count");
+    static const u32 expect_full[KILL_HISTORY_CAPACITY] = {0U, 7U, 6U, 5U, 4U, 3U, 2U, 1U};
+    for (u32 step = 0U; step < KILL_HISTORY_CAPACITY; ++step)
+        Test_Check(Player_KillHistorySlot(full_head, step) == expect_full[step], "full wrapped ring order");
+
+    /* 6. Fade-out simulation for 12 kills across wrap. */
+    s32 victims[KILL_HISTORY_CAPACITY] = {0};
+    s32 timers[KILL_HISTORY_CAPACITY] = {0};
+    u32 drawn[13] = {0};
+    s32 head = -1;
+    s32 tail = 0;
+    for (s32 kill = 1; kill <= 12; ++kill) {
+        head = Player_KillHistoryNext(head);
+        if (victims[head] != 0 && tail == head)
+            tail = Player_KillHistoryNext(tail);
+        victims[head] = kill;
+        timers[head] = 255;
+        /* Tick several frames between kills so earlier kills age and wrap occurs while tail > 0. */
+        const u32 frames = kill <= 6 ? 8U : 3U;
+        for (u32 frame = 0U; frame < frames; ++frame) {
+            const u32 count = Player_KillHistoryCount((PlayerKillHistorySpan){head, tail});
+            for (u32 step = 0U; step < count; ++step) {
+                const u32 slot = Player_KillHistorySlot(head, step);
+                if (victims[slot] != 0) {
+                    Test_Check(timers[slot] > 0, "drawn kill has positive timer");
+                    drawn[(u32)victims[slot]]++;
+                    timers[slot] -= 6;
+                    if (timers[slot] < 0) {
+                        timers[slot] = 0;
+                        victims[slot] = 0;
+                    }
+                }
+            }
+            const s32 stop = Player_KillHistoryNext(head);
+            for (u32 adv = 0U; adv < count && tail != stop; ++adv) {
+                if (victims[tail] != 0)
+                    break;
+                tail = Player_KillHistoryNext(tail);
+            }
+        }
+    }
+    for (u32 kill = 9U; kill <= 12U; ++kill)
+        Test_Check(drawn[kill] > 0U, "kills after slot 7 wrap continue rendering");
+    /* Drain remaining timers to empty state and ensure tail stops cleanly at next(head). */
+    for (u32 frame = 0U; frame < 60U; ++frame) {
+        const u32 count = Player_KillHistoryCount((PlayerKillHistorySpan){head, tail});
+        for (u32 step = 0U; step < count; ++step) {
+            const u32 slot = Player_KillHistorySlot(head, step);
+            if (victims[slot] != 0) {
+                timers[slot] -= 6;
+                if (timers[slot] < 0) {
+                    timers[slot] = 0;
+                    victims[slot] = 0;
+                }
+            }
+        }
+        const s32 stop = Player_KillHistoryNext(head);
+        for (u32 adv = 0U; adv < count && tail != stop; ++adv) {
+            if (victims[tail] != 0)
+                break;
+            tail = Player_KillHistoryNext(tail);
+        }
+    }
+    const s32 drained_tail = tail;
+    Test_Check(drained_tail == Player_KillHistoryNext(head), "tail parks at next(head) after full drain");
+    for (u32 slot = 0U; slot < KILL_HISTORY_CAPACITY; ++slot)
+        Test_Check(victims[slot] == 0, "all expired slots cleared after drain");
+    /* Next kill after full drain starts fresh with count 1. */
+    head = Player_KillHistoryNext(head);
+    victims[head] = 13;
+    timers[head] = 255;
+    Test_Check(head == drained_tail && Player_KillHistoryCount((PlayerKillHistorySpan){head, tail}) == 1U,
+               "next kill after drain resumes with count 1");
+}
+
 static void check_source_wiring(void)
 {
     Test_Check(source_has(SRC_ROOT "/code/game/src/AI/PLAYERAI/PLAYERAI.c", "Player_ComposeKillLine") == 1,
                "Player_PostKillMessages composes kill lines with Player_ComposeKillLine");
+    Test_Check(source_has(SRC_ROOT "/code/game/src/AI/PLAYERAI/PLAYERAI.c", "Player_KillHistoryNext") == 1,
+               "PLAYERAI advances killHistoryTail when overwriting active tail");
     Test_Check(source_has(SRC_ROOT "/code/game/src/AI/PLAYER_UPDATEPLAYERCAMERA/PLAYER_UPDATEPLAYERCAMERA.c",
                           "Player_CollapseKillSpaces") == 1,
                "Player_DrawHeadsUpDisplay trims top-right kill ticker names");
+    Test_Check(source_has(SRC_ROOT "/code/game/src/AI/PLAYER_UPDATEPLAYERCAMERA/PLAYER_UPDATEPLAYERCAMERA.c",
+                          "Player_KillHistoryCount") == 1 &&
+                   source_has(SRC_ROOT "/code/game/src/AI/PLAYER_UPDATEPLAYERCAMERA/PLAYER_UPDATEPLAYERCAMERA.c",
+                              "Player_KillHistorySlot") == 1,
+               "Player_DrawHeadsUpDisplay walks killHistory modulo 8");
     Test_Check(source_has(SRC_ROOT "/code/game/src/AI/PLAYER/PLAYER_STARTSOURCEEFFECT.c",
                           "Player_CollapseKillSpaces") == 1,
                "Player_StartSourceEffect trims source-effect target names");
@@ -489,6 +617,7 @@ int main(void)
     load_rom_character_names();
     check_prefix_kill_lines();
     check_partner_status_lines();
+    check_kill_history_ring_wrap();
     check_source_wiring();
     printf("kill_line: ok (%zu ROM character names, all 5 languages, 4:3 and 16:9 in 1P and 4P)\n", g_pool_name_count);
     return 0;

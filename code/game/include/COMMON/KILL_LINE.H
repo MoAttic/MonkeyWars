@@ -173,4 +173,29 @@ static inline void Player_FormatKillStatus(char *dst, u32 capacity, const char *
     dst[length] = '\0';
 }
 
+#define KILL_HISTORY_CAPACITY 8U
+
+typedef struct PlayerKillHistorySpan {
+    s32 head;
+    s32 tail;
+} PlayerKillHistorySpan;
+
+static inline u32 Player_KillHistoryCount(PlayerKillHistorySpan span)
+{
+    if (span.head < 0 || span.head >= (s32)KILL_HISTORY_CAPACITY ||
+        span.tail < 0 || span.tail >= (s32)KILL_HISTORY_CAPACITY)
+        return 0U;
+    return (((u32)span.head - (u32)span.tail) & (KILL_HISTORY_CAPACITY - 1U)) + 1U;
+}
+
+static inline u32 Player_KillHistorySlot(s32 head, u32 step)
+{
+    return ((u32)head - step) & (KILL_HISTORY_CAPACITY - 1U);
+}
+
+static inline s32 Player_KillHistoryNext(s32 slot)
+{
+    return (s32)(((u32)slot + 1U) & (KILL_HISTORY_CAPACITY - 1U));
+}
+
 #endif

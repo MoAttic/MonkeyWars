@@ -551,6 +551,10 @@ block_88:
                                 }
                                 statisticsValue = nextKillHistoryCursor - ((signedKillHistoryCursor >> 3) * 8);
                                 creditedPlayer->killHistoryIndex = statisticsValue;
+                                if (creditedPlayer->killHistory[statisticsValue] != NULL &&
+                                    creditedPlayer->killHistoryTail == statisticsValue) {
+                                    creditedPlayer->killHistoryTail = Player_KillHistoryNext(statisticsValue);
+                                }
                                 ((creditedPlayer->killHistory[statisticsValue]) = (damagedPlayer));
 #line 544
                                 creditedPlayer->killHistoryTimers[creditedPlayer->killHistoryIndex] = 0xFF;

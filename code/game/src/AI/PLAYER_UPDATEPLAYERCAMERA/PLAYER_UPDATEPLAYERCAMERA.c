@@ -136,7 +136,6 @@ void Player_DrawHeadsUpDisplay(SharedPlayer *player, GameplayCamera *view) {
     s32 n;
     s32 i;
     s32 ammo;
-    s32 j;
     s32 score;
     s32 frames;
     s16 **res;
@@ -330,9 +329,13 @@ void Player_DrawHeadsUpDisplay(SharedPlayer *player, GameplayCamera *view) {
                     OnScreen_SetTextScale(1.0f, 1.0f);
                     if (g_gameSettings.counters.enabled == 0) {
                         /* Names scroll right to left, each fading out from 0xFF in steps of 6. */
-                        for (i = ((SharedPlayer *)player)->killHistoryIndex; i >= ((SharedPlayer *)player)->killHistoryTail; i--) {
-                            if (((void *)(((SharedPlayer *)player)->killHistory[i]))!= NULL) {
-#line 341
+                        const s32 historyHead = ((SharedPlayer *)player)->killHistoryIndex;
+                        const PlayerKillHistorySpan historySpan = {historyHead, ((SharedPlayer *)player)->killHistoryTail};
+                        const u32 historyCount = Player_KillHistoryCount(historySpan);
+                        f32 priorWidth = 0.0f;
+                        for (u32 historyStep = 0U; historyStep < historyCount; historyStep++) {
+                            i = (s32)Player_KillHistorySlot(historyHead, historyStep);
+                            if (((void *)(((SharedPlayer *)player)->killHistory[i])) != NULL) {
                                 if (g_frontendCurrentVideoModeIndex == 0 && g_gameSession.players->active.count == 1) {
                                     nameZoom = 0.75f;
                                     indent = 15;
@@ -343,22 +346,18 @@ void Player_DrawHeadsUpDisplay(SharedPlayer *player, GameplayCamera *view) {
                                 scaleX *= nameZoom;
                                 snprintf(text, sizeof text, s_hudPlayerNameFormat, (char *)((Shared_PlayerSettingsRecord *)(((SharedPlayer *)(((SharedPlayer *)player)->killHistory[i]))->record))->name);
                                 Player_CollapseKillSpaces(text);
-#line 350
                                 OnScreen_SetTextColors(0, 0, 0, 1, 1, 1);
                                 textScale = g_tutorialStatusBars.width * 0.5f * scaleX * OnScreen_GetGlyphWidth();
                                 scaleY *= nameZoom;
                                 w = Menu_MeasureLine(text, textScale, textScale);
                                 ((SharedPlayer *)player)->nameWidths[i] = w;
-                                width = w;
-                                for (j = ((SharedPlayer *)player)->killHistoryIndex; i < j; j--) {
-                                    width += ((SharedPlayer *)player)->nameWidths[j] + 8;
-                                }
+                                width = w + priorWidth;
+                                priorWidth += w + 8.0f;
                                 left = Hud_KillNameLeft(x, width, indent, area.square);
                                 top = y + 4.0f;
                                 Onscrn_DrawTextF(text, left + 2.0f * area.square, (top + 2) + scaleY * 16.0f,
                                               ((SharedPlayer *)player)->killHistoryTimers[i], 0, 0, scaleX * 0.5f, scaleY);
-                                if (((SharedPlayer *)(((SharedPlayer *)player)->killHistory[i]))== player) {
-#line 364
+                                if (((SharedPlayer *)(((SharedPlayer *)player)->killHistory[i])) == player) {
                                     OnScreen_SetTextColors(0xFF, 0, 0, 1, 1, 1);
                                 } else {
                                     OnScreen_SetTextColors(0xFF, 0xFF, 0xFF, 1, 1, 1);
@@ -368,10 +367,19 @@ void Player_DrawHeadsUpDisplay(SharedPlayer *player, GameplayCamera *view) {
                                 ((SharedPlayer *)player)->killHistoryTimers[i] -= 6;
                                 if (((SharedPlayer *)player)->killHistoryTimers[i] < 0) {
                                     ((SharedPlayer *)player)->killHistoryTimers[i] = 0;
-                                    ((SharedPlayer *)player)->killHistoryTail = (((SharedPlayer *)player)->killHistoryTail + 1) % 8;
+                                    ((SharedPlayer *)player)->killHistory[i] = NULL;
                                 }
                                 scaleX /= nameZoom;
                                 scaleY /= nameZoom;
+                            }
+                        }
+                        if (historyCount > 0U) {
+                            const s32 historyStop = Player_KillHistoryNext(historyHead);
+                            for (u32 adv = 0U; adv < historyCount && ((SharedPlayer *)player)->killHistoryTail != historyStop; adv++) {
+                                const s32 tailSlot = ((SharedPlayer *)player)->killHistoryTail;
+                                if (((SharedPlayer *)player)->killHistory[tailSlot] != NULL)
+                                    break;
+                                ((SharedPlayer *)player)->killHistoryTail = Player_KillHistoryNext(tailSlot);
                             }
                         }
                     }

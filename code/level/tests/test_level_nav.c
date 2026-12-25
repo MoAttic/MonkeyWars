@@ -1,0 +1,260 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* The nav graph of a made up arena: two floors and a shallow pool, a ledge with a lift and a drop,
+ * a step to jump on and two waters joined under a wall. The navmesh tile is written here byte for
+ * byte. */
+#include "level/level_nav.h"
+
+#include <math.h>
+
+#include <motech/nav.h>
+
+#include "assets/pack_additive.h"
+#include "assets/pack_arena.h"
+#include "assets/tests/pack_fixture.h"
+#include "level/level_mesh.h"
+
+enum { BASE = 7, CONS = 4, VERTS = BASE * 4 };
+
+typedef struct Floor {
+    float x0, z0, x1, z1, y;
+    int area, edge, other, edge2, other2; /* the edges that lead to another polygon, -1 for none */
+} Floor;
+
+static const Floor FLOORS[BASE] = {
+    {0, 0, 10, 10, 0, 1, 1, 1, -1, -1},        {10, 0, 20, 10, 0, 1, 3, 0, 1, 2},
+    {20, 0, 24, 10, -0.5F, 2, 3, 1, -1, -1},   {0, 14, 10, 20, 3, 1, -1, -1, -1, -1},
+    {12, 12, 14, 14, 1, 1, -1, -1, -1, -1},    {30, 0, 34, 10, -0.5F, 2, -1, -1, -1, -1},
+    {34, 0, 38, 10, -1.5F, 2, -1, -1, -1, -1},
+};
+
+typedef struct Off {
+    float from[3], to[3];
+    int kind;
+} Off;
+
+/* The lift comes last, so that a mesh can be written without it. */
+static const Off OFFS[CONS] = {
+    {{12, 0, 9.5F}, {12.5F, 1, 12.5F}, MOTECH_NAV_LINK_JUMP},
+    {{2, 3, 14.5F}, {2, 0, 9.5F}, MOTECH_NAV_LINK_DROP},
+    {{33, -0.5F, 5}, {35, -1.5F, 5}, MOTECH_NAV_LINK_DIVE},
+    {{5, 0, 9.5F}, {5, 3, 14.5F}, MOTECH_NAV_LINK_LIFT},
+};
+
+static char collision_bytes[] = "collision of the yard";
+
+/* The tile is little endian, as is every host the tests run on. */
+static void put16(uint8_t *at, uint16_t value) {
+    memcpy(at, &value, sizeof(value));
+}
+
+static void put32(uint8_t *at, uint32_t value) {
+    memcpy(at, &value, sizeof(value));
+}
+
+/* Writes navmesh.bin into out and returns its size. */
+static size_t navmesh(uint8_t *out, int cons) {
+    const size_t size = 100 + VERTS * 12 + (size_t)(BASE + cons) * 32 + (size_t)cons * 36;
+    memset(out, 0, 140 + size);
+    memcpy(out, "MTNV", 4);
+    put32(out + 4, 1);
+    put32(out + 8, 136);
+    MoTechDigest digest;
+    motech_pack_sha256(collision_bytes, sizeof(collision_bytes), &digest);
+    memcpy(out + 12, digest.bytes, sizeof(digest.bytes));
+    put32(out + 132, 1);
+    put32(out + 136, (uint32_t)size);
+    uint8_t *tile = out + 140;
+    put32(tile, 0x444E4156);
+    put32(tile + 4, 7);
+    const uint32_t counts[9] = {(uint32_t)(BASE + cons), VERTS, 0, 0, 0, 0, 0,
+                                (uint32_t)cons,          BASE};
+    for (int i = 0; i < 9; i++)
+        put32(tile + 24 + i * 4, counts[i]);
+    uint8_t *verts = tile + 100;
+    uint8_t *polys = verts + VERTS * 12;
+    uint8_t *links = polys + (BASE + cons) * 32;
+    for (int p = 0; p < BASE; p++) {
+        const Floor *f = &FLOORS[p];
+        const float corner[4][3] = {
+            {f->x0, f->y, f->z0}, {f->x1, f->y, f->z0}, {f->x1, f->y, f->z1}, {f->x0, f->y, f->z1}};
+        uint8_t *row = polys + p * 32;
+        for (int v = 0; v < 4; v++) {
+            memcpy(verts + (p * 4 + v) * 12, corner[v], 12);
+            put16(row + 4 + v * 2, (uint32_t)(p * 4 + v));
+        }
+        if (f->edge >= 0)
+            put16(row + 16 + f->edge * 2, (uint32_t)f->other + 1);
+        if (f->edge2 >= 0)
+            put16(row + 16 + f->edge2 * 2, (uint32_t)f->other2 + 1);
+        put16(row + 28, 1U << (f->area - 1));
+        row[30] = 4;
+        row[31] = (uint8_t)f->area;
+    }
+    for (int c = 0; c < cons; c++) {
+        uint8_t *row = polys + (BASE + c) * 32;
+        put16(row + 28, 1U << (OFFS[c].kind - 1));
+        row[31] = (uint8_t)(OFFS[c].kind | 1 << 6);
+        uint8_t *link = links + c * 36;
+        memcpy(link, OFFS[c].from, 12);
+        memcpy(link + 12, OFFS[c].to, 12);
+        put16(link + 28, (uint32_t)(BASE + c));
+        link[30] = OFFS[c].kind == MOTECH_NAV_LINK_DROP ? 0 : 1;
+    }
+    return 140 + size;
+}
+
+/* A wall between the two starts on the floor, and the bed under the two waters. */
+static float ground[8][3] = {{5, 0, 0},   {5, 0, 4},   {5, 4, 4},    {5, 4, 0},
+                             {28, -4, 0}, {40, -4, 0}, {40, -4, 10}, {28, -4, 10}};
+static uint32_t faces[4][3] = {{0, 1, 2}, {0, 2, 3}, {4, 5, 6}, {4, 6, 7}};
+static uint16_t of_surface[4];
+
+typedef struct Built {
+    int status;
+    char why[200];
+    LevelBytes out[3];
+} Built;
+
+/* Writes the arena with this many off mesh links and this first item, then builds its graph. */
+static Built build(int cons, const char *kind, size_t collision_size) {
+    static uint8_t nav[2048]; /* the tile of this arena takes less than half */
+    char root[64], spawns[800];
+    static const char waypoints[] = "{\"schema\":\"motech.waypoints/1\",\"points\":["
+                                    "{\"kind\":\"item\",\"position\":[15,0,5]},"
+                                    "{\"kind\":\"swim\",\"position\":[22,-0.5,5]}]}";
+    (void)snprintf(
+        spawns, sizeof(spawns),
+        "{\"schema\":\"motech.spawns/1\",\"starts\":[{\"position\":[2,0,2]},{\"position\":[8,0,2]},"
+        "{\"position\":[5,3,17]}],\"items\":[{\"kind\":\"%s\",\"position\":[15,0,5]},"
+        "{\"kind\":\"ammo\",\"position\":[18,0,8]},{\"kind\":\"ammo\",\"position\":[12,0,2]}]}",
+        kind);
+    fx_tree(root, sizeof(root));
+    fx_write(root, "base", "levels/fixture/yard/navmesh.bin", nav, navmesh(nav, cons));
+    fx_write(root, "base", "levels/fixture/yard/spawns.json", spawns, strlen(spawns));
+    fx_write(root, "base", "levels/fixture/yard/waypoints.json", waypoints, sizeof(waypoints) - 1);
+    MoTechVfs *vfs = fx_mount(root, nullptr);
+    static Pack_Surface surface = {.solid = true};
+    const Pack_ArenaFile file = {
+        .surfaces = &surface,
+        .surface_count = 1,
+        .solid = {.verts = ground,
+                  .vert_count = 8,
+                  .tris = faces,
+                  .surface = of_surface,
+                  .tri_count = 4,
+                  .bytes = collision_bytes,
+                  .size = collision_size},
+    };
+    const Pack_Arena arena = {.level = PACK_LEVEL_FIRST, .directory = "levels/fixture/yard"};
+    const LevelSource source = {.vfs = vfs, .arena = &arena, .file = &file};
+    LevelMesh *mesh = nullptr;
+    CHECK(LevelMesh_Create(&file, &mesh) == MOTECH_OK);
+    Built built = {0};
+    built.status = LevelNav_Build(&source, mesh, built.out, built.why, sizeof(built.why));
+    LevelMesh_Destroy(mesh);
+    motech_vfs_destroy(vfs);
+    fx_drop(root);
+    return built;
+}
+
+static void drop(Built *built) {
+    for (int i = 0; i < 3; i++)
+        Level_BytesFree(&built->out[i]);
+}
+
+/* The point at a place in metres, or -1. */
+static int find(const uint8_t *rows, uint32_t count, float x, float y, float z) {
+    for (uint32_t i = 0; i < count; i++) {
+        float at[3];
+        memcpy(at, rows + i * 16, sizeof(at));
+        if (fabsf(at[0] - x * 50) < 0.5F && fabsf(at[1] - y * 50) < 0.5F &&
+            fabsf(at[2] - z * 50) < 0.5F)
+            return (int)i;
+    }
+    return -1;
+}
+
+static uint32_t attributes(const uint8_t *rows, int point) {
+    uint32_t value = 0;
+    if (point >= 0)
+        memcpy(&value, rows + point * 16 + 12, sizeof(value));
+    return value;
+}
+
+static bool linked(const LevelBytes *links, int first, int second, int kind) {
+    uint32_t count = 0;
+    memcpy(&count, links->data + 4, sizeof(count));
+    for (uint32_t i = 0; i < count; i++) {
+        uint16_t ends[2];
+        memcpy(ends, links->data + 8 + i * 6, sizeof(ends));
+        if (ends[0] == first && ends[1] == second && links->data[8 + i * 6 + 4] == kind)
+            return true;
+    }
+    return false;
+}
+
+static void test_graph(void) {
+    Built built = build(CONS, "health", sizeof(collision_bytes));
+    CHECK(built.status == MOTECH_OK);
+    if (built.status != MOTECH_OK)
+        return;
+    uint32_t n = 0, seen = 0;
+    memcpy(&n, built.out[0].data + 4, sizeof(n));
+    memcpy(&seen, built.out[2].data + 4, sizeof(seen));
+    CHECK(n <= 100 && seen == n * n);
+    const uint8_t *p = built.out[0].data + 8;
+    const LevelBytes *links = &built.out[1];
+
+    CHECK(attributes(p, find(p, n, 15, 0, 5)) == (0x00010000U | 1722));
+    CHECK(attributes(p, find(p, n, 18, 0, 8)) == (0x00010000U | 3014));
+    CHECK(attributes(p, find(p, n, 12, 0, 2)) == (0x00010000U | 3012));
+    CHECK(attributes(p, find(p, n, 22, -0.5F, 5)) == 0x00100000U);
+
+    const int low = find(p, n, 5, 0, 9.5F), high = find(p, n, 5, 3, 14.5F);
+    CHECK(linked(links, low, high, 5) && linked(links, high, low, 5));
+    CHECK(attributes(p, low) == 0x02000000U && attributes(p, high) == 0x02000000U);
+
+    const int foot = find(p, n, 12, 0, 9.5F), step = find(p, n, 12.5F, 1, 12.5F);
+    CHECK(linked(links, foot, step, 8) && linked(links, step, foot, 3));
+
+    const int edge = find(p, n, 2, 3, 14.5F), under = find(p, n, 2, 0, 9.5F);
+    CHECK(linked(links, edge, under, 3) && !linked(links, under, edge, 3));
+
+    /* The shallow edge at x = 20: halfway from the edge to each middle. */
+    const int dry = find(p, n, 17.5F, 0, 5), wet = find(p, n, 21, -0.25F, 5);
+    CHECK(linked(links, dry, wet, 2) && linked(links, wet, dry, 8));
+
+    const int upper = find(p, n, 33, -0.5F, 5), lower = find(p, n, 35, -1.5F, 5);
+    const int first = find(p, n, 33, -2.75F, 5), second = find(p, n, 35, -2.75F, 5);
+    CHECK(attributes(p, first) == 0x00200000U && attributes(p, second) == 0x00200000U);
+    CHECK(linked(links, first, second, 7));
+    CHECK(linked(links, first, upper, 7) && linked(links, second, lower, 7));
+
+    /* The wall hides the two starts from each other. */
+    const int left = find(p, n, 2, 0, 2), right = find(p, n, 8, 0, 2);
+    const uint8_t *vision = built.out[2].data + 8;
+    CHECK(left >= 0 && right >= 0);
+    if (left >= 0 && right >= 0) {
+        CHECK(vision[left * (int)n + right] == 0 && vision[right * (int)n + left] == 0);
+        CHECK(vision[left * (int)n + left] == 1);
+    }
+    drop(&built);
+}
+
+static void test_refusals(void) {
+    Built trapped = build(CONS - 1, "health", sizeof(collision_bytes));
+    CHECK(trapped.status != MOTECH_OK && strstr(trapped.why, "no way"));
+    drop(&trapped);
+    Built other = build(CONS, "health", sizeof(collision_bytes) - 1);
+    CHECK(other.status == MOTECH_ERR_CONTRACT && strstr(other.why, "navmesh.bin"));
+    drop(&other);
+    Built armor = build(CONS, "armor", sizeof(collision_bytes));
+    CHECK(armor.status != MOTECH_OK && strstr(armor.why, "spawns.json"));
+    drop(&armor);
+}
+
+int main(void) {
+    test_graph();
+    test_refusals();
+    return failures ? 1 : 0;
+}

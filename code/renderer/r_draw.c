@@ -36,7 +36,7 @@ static uint64_t registry_epoch;      /* moves only when the registry is cleared,
 /* One FNV style step over a whole word. The fold brings the high bits down, because the index uses the low ones. */
 static uint64_t hash_word(uint64_t hash, uint64_t word) {
     hash = (hash ^ word) * 1099511628211ull;
-    return hash ^ (hash >> 32);
+    return hash ^ (hash >> 32u);
 }
 
 /* Texel data is hashed eight bytes a step: a model registration hashes every one of its images. Equality is confirmed
@@ -113,7 +113,8 @@ static bool texture_match(uint32_t entry, const void *key_) {
 }
 
 R_TextureHandle R_RegisterTexture(uint32_t width, uint32_t height, const uint8_t *rgba8) {
-    if (!rgba8 || !width || !height || width > SIZE_MAX / 4u / height)
+    /* The texels and their entry are one allocation, so the entry must fit beside them. */
+    if (!rgba8 || !width || !height || width > (SIZE_MAX - sizeof(TextureEntry)) / 4u / height)
         return R_TEXTURE_NONE;
     const size_t bytes = (size_t)width * height * 4u;
     uint64_t hash = 1469598103934665603ull;
@@ -137,7 +138,7 @@ R_TextureHandle R_RegisterTexture(uint32_t width, uint32_t height, const uint8_t
         const size_t capacity = texture_capacity ? texture_capacity * 2 : 64;
         if (capacity > UINT32_MAX - 1 || capacity > SIZE_MAX / sizeof(*textures))
             goto done;
-        TextureEntry **grown = realloc(textures, capacity * sizeof(*grown));
+        TextureEntry **grown = (TextureEntry **)realloc((void *)textures, capacity * sizeof(*grown));
         if (!grown)
             goto done;
         textures = grown;
@@ -208,6 +209,18 @@ static uint64_t material_hash(const R_MaterialSpec *def) {
     return hash;
 }
 
+/* Bit equality, the way material_hash reads a float, so equal definitions always hash alike. */
+static bool same_bits(const float *a, const float *b, size_t count) {
+    for (size_t i = 0; i < count; ++i) {
+        uint32_t left, right;
+        memcpy(&left, &a[i], sizeof(left));
+        memcpy(&right, &b[i], sizeof(right));
+        if (left != right)
+            return false;
+    }
+    return true;
+}
+
 bool R_DrawStateEqual(const R_DrawState *a, const R_DrawState *b) {
     return a->depth_test == b->depth_test && a->depth_write == b->depth_write && a->cull_mode == b->cull_mode &&
            a->blend_mode == b->blend_mode && a->alpha_compare == b->alpha_compare &&
@@ -215,9 +228,8 @@ bool R_DrawStateEqual(const R_DrawState *a, const R_DrawState *b) {
            a->glyph_shadow_strength == b->glyph_shadow_strength && a->sampler.wrap_u == b->sampler.wrap_u &&
            a->sampler.wrap_v == b->sampler.wrap_v && a->sampler.filter == b->sampler.filter &&
            a->tile_shift_s == b->tile_shift_s && a->tile_shift_t == b->tile_shift_t && a->two_cycle == b->two_cycle &&
-           a->tint_amount == b->tint_amount && !memcmp(a->tint_color, b->tint_color, sizeof(a->tint_color)) &&
-           !memcmp(a->prim_color, b->prim_color, sizeof(a->prim_color)) &&
-           !memcmp(a->env_color, b->env_color, sizeof(a->env_color)) &&
+           a->tint_amount == b->tint_amount && same_bits(a->tint_color, b->tint_color, 3) &&
+           same_bits(a->prim_color, b->prim_color, 4) && same_bits(a->env_color, b->env_color, 4) &&
            !memcmp(a->combine, b->combine, sizeof(a->combine));
 }
 
@@ -248,7 +260,7 @@ R_MaterialHandle R_RegisterMaterial(const R_MaterialSpec *def) {
         const size_t capacity = material_capacity ? material_capacity * 2 : 64;
         if (capacity > UINT32_MAX - 1 || capacity > SIZE_MAX / sizeof(*materials))
             goto done;
-        MaterialEntry **grown = realloc(materials, capacity * sizeof(*grown));
+        MaterialEntry **grown = (MaterialEntry **)realloc((void *)materials, capacity * sizeof(*grown));
         if (!grown)
             goto done;
         materials = grown;
@@ -287,8 +299,8 @@ void R_RegistryClear(void) {
         free(textures[i]);
     for (size_t i = 0; i < material_count; ++i)
         free(materials[i]);
-    free(textures);
-    free(materials);
+    free((void *)textures);
+    free((void *)materials);
     textures = NULL;
     materials = NULL;
     texture_count = texture_capacity = material_count = material_capacity = 0;
@@ -423,7 +435,10 @@ size_t R_DrawCloneBytes(const R_Draw *draw) {
 R_Draw *R_DrawClone(const R_Draw *draw) {
     const size_t bytes = R_ValidateDraw(draw) ? R_DrawCloneBytes(draw) : 0;
     void *block = bytes ? malloc(bytes) : NULL;
-    return block ? R_DrawCloneInto(block, draw) : NULL;
+    R_Draw *copy = block ? R_DrawCloneInto(block, draw) : NULL;
+    if (!copy)
+        free(block);
+    return copy;
 }
 
 R_Draw *R_DrawCloneInto(void *memory, const R_Draw *draw) {
@@ -558,7 +573,7 @@ void R_BuildRelease(R_Build *build) {
     free(build->states);
     for (size_t i = 0; i < build->normal_block_made; ++i)
         free(build->normal_blocks[i]);
-    free(build->normal_blocks);
+    free((void *)build->normal_blocks);
     free(build->normal_block_verts);
     *build = (R_Build){0};
 }
@@ -578,7 +593,7 @@ static float (*world_normals(R_Build *build, const R_Draw *draw))[3] {
     if (build->normal_block_count == build->normal_block_made) {
         if (build->normal_block_made == build->normal_block_capacity) {
             const size_t grown = build->normal_block_capacity ? build->normal_block_capacity * 2 : 16;
-            float (**blocks)[3] = realloc(build->normal_blocks, grown * sizeof(*blocks));
+            float (**blocks)[3] = (float (**)[3])realloc((void *)build->normal_blocks, grown * sizeof(*blocks));
             if (!blocks)
                 return NULL;
             build->normal_blocks = blocks;
@@ -747,8 +762,9 @@ static void open_edges(float *pos, float *size, float ref) {
 static void open_edges_i(int32_t *pos, uint32_t *size, float ref) {
     float p = (float)*pos, s = (float)*size;
     open_edges(&p, &s, ref);
-    *pos = (int32_t)p;
-    *size = (uint32_t)s;
+    /* A float rounds the largest integers up past their type, which a cast must not see. */
+    *pos = p < 2147483648.0f ? (int32_t)p : INT32_MAX;
+    *size = s < 4294967296.0f ? (uint32_t)s : UINT32_MAX;
 }
 
 static double scissor_pixel(double value) {

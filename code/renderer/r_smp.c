@@ -250,7 +250,7 @@ const R_HostSys *R_SmpSys(const R_HostSys *sys, bool smp_on) {
         R_FrameQueueDestroy(smp.queue);
         smp.queue = NULL;
         Sys_FenceClose(&smp.drawn);
-        fprintf(stderr, "r_smp: the render thread did not start, drawing on the frame thread\n");
+        (void)fprintf(stderr, "r_smp: the render thread did not start, drawing on the frame thread\n");
         return sys;
     }
     Sys_VideoUnbindThread(); /* a device made before this call is current here, and the render thread needs it */
@@ -286,7 +286,7 @@ const R_HostSys *R_SmpSys(const R_HostSys *sys, bool smp_on) {
     SMP_WRAP(set_window_mode);
     SMP_WRAP(set_event_hook);
     SMP_WRAP(set_render_size);
-    fprintf(stderr, "r_smp: drawing on the render thread\n");
+    (void)fprintf(stderr, "r_smp: drawing on the render thread\n");
     return &smp.table;
 }
 

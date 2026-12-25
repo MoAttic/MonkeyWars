@@ -311,7 +311,7 @@ void R_HostFreeCapture(R_Host *host, unsigned char *rgb) {
 
 void R_HostStopText(R_Host *host, const char *text) {
     const char *shown = text && *text ? text : "stopped";
-    fprintf(stderr, "boot-stop: %s\n", shown);
+    (void)fprintf(stderr, "boot-stop: %s\n", shown);
     if (!host || !host->have_picture)
         return;
     for (int i = 0; i < 2; ++i)

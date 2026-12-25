@@ -1,0 +1,294 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Voices, music and the console commands through the plugin: stale and invalid handles, values that
+ * are not finite or out of range, full voice slots and command ring, and music start, switch, loop,
+ * fade and stop. */
+#include <limits.h>
+#include <math.h>
+#include <stdio.h>
+#include <string.h>
+
+#include "audio/s_events.h"
+#include "audio/s_plugin.h"
+#include "check.h"
+#include "edge_host.h"
+#include "motech/status.h"
+
+constexpr size_t BLOCK = 512;
+
+static int16_t block[BLOCK * 2];
+
+static void mix(size_t frames) {
+    CHECK(frames <= BLOCK &&
+          S_AudioApi()->mix_frames(S_AudioApi()->self, block, frames) == (int)frames);
+}
+
+/** Mixes blocks and tells whether any sample sounded. */
+static bool audible(size_t blocks) {
+    bool heard = false;
+    for (size_t b = 0; b < blocks; b++) {
+        mix(BLOCK);
+        for (size_t i = 0; i < BLOCK * 2; i++)
+            heard = heard || block[i] != 0;
+    }
+    return heard;
+}
+
+static void open_plugin(void) {
+    edge_reset();
+    edge_put_wav("audio/a.wav", 4000, 10000);
+    edge_put_music();
+    edge_put_tracks();
+    CHECK(S_Open(edge_host()) == MOTECH_OK);
+    edge_cvar(MOTECH_CVAR_S_VOLUME)->value = 1.0f;
+}
+
+static void close_plugin(void) {
+    S_Close();
+    CHECK(edge.outstanding == 0);
+}
+
+static void check_stale(int voice) {
+    CHECK(!S_VoiceActive(voice));
+    CHECK(S_VoiceStop(voice) == MOTECH_ERR_NOT_FOUND);
+    CHECK(S_VoiceGain(voice, 0.5f) == MOTECH_ERR_NOT_FOUND);
+    CHECK(S_VoicePan(voice, 0.5f) == MOTECH_ERR_NOT_FOUND);
+    CHECK(S_VoicePitch(voice, 0.5f) == MOTECH_ERR_NOT_FOUND);
+    CHECK(S_AudioApi()->stop_voice(S_AudioApi()->self, voice) == MOTECH_ERR_NOT_FOUND);
+    CHECK(S_AudioApi()->set_gain(S_AudioApi()->self, voice, 0.5f) == MOTECH_ERR_NOT_FOUND);
+}
+
+static void check_values(void) {
+    open_plugin();
+    static const float wild[] = {NAN, INFINITY, -INFINITY};
+    for (size_t i = 0; i < 3; i++) {
+        CHECK(S_PlayFile("audio/a.wav", wild[i], 0.0f, true) == MOTECH_ERR_INVALID);
+        CHECK(S_PlayFile("audio/a.wav", 1.0f, wild[i], true) == MOTECH_ERR_INVALID);
+        CHECK(S_EffectMix(wild[i]) == MOTECH_ERR_INVALID);
+        CHECK(S_MusicFade(wild[i], 0) == MOTECH_ERR_INVALID);
+    }
+    CHECK(S_EffectMix(-0.1f) == MOTECH_ERR_INVALID && S_EffectMix(1.1f) == MOTECH_ERR_INVALID);
+    CHECK(S_MusicFade(-0.1f, 0) == MOTECH_ERR_INVALID &&
+          S_MusicFade(1.1f, 0) == MOTECH_ERR_INVALID);
+    CHECK(S_EffectMix(0.0f) == MOTECH_OK);
+    CHECK(S_PlayFile(nullptr, 1.0f, 0.0f, false) == MOTECH_ERR_INVALID);
+    CHECK(S_PlayFile("", 1.0f, 0.0f, false) == MOTECH_ERR_INVALID);
+    CHECK(S_PlayFileLoop(nullptr, 1.0f, 0.0f, 0, 4) == MOTECH_ERR_INVALID);
+    CHECK(S_PlayFileLoop("", 1.0f, 0.0f, 0, 4) == MOTECH_ERR_INVALID);
+    CHECK(S_PlayFileLoop("audio/none.wav", 1.0f, 0.0f, 0, 4) == MOTECH_ERR_NOT_FOUND);
+    CHECK(S_PlayFileLoop("audio/a.wav", 1.0f, 0.0f, 4, 4) == MOTECH_ERR_INVALID);
+    CHECK(S_PlayFileLoop("audio/a.wav", 1.0f, 0.0f, 0, 4001) == MOTECH_ERR_INVALID);
+
+    const int voice = S_PlayFile("audio/a.wav", 2.0f, 0.0f, true);
+    CHECK(voice > 0 && S_VoiceActive(voice));
+    mix(16);
+    CHECK(block[30] == 10000 && block[31] == 10000); /* a gain over 1 is held at 1 */
+    for (size_t i = 0; i < 3; i++) {
+        CHECK(S_VoiceGain(voice, wild[i]) == MOTECH_ERR_INVALID);
+        CHECK(S_VoicePan(voice, wild[i]) == MOTECH_ERR_INVALID);
+        CHECK(S_VoicePitch(voice, wild[i]) == MOTECH_ERR_INVALID);
+    }
+    CHECK(S_VoicePitch(voice, 0.0f) == MOTECH_ERR_INVALID &&
+          S_VoicePitch(voice, -1.0f) == MOTECH_ERR_INVALID);
+    CHECK(S_VoicePan(voice, -5.0f) == MOTECH_OK);
+    mix(128);
+    CHECK(block[254] == 10000 && block[255] == 0); /* a pan past the left is the left */
+    CHECK(S_VoicePan(voice, 5.0f) == MOTECH_OK);
+    mix(128);
+    CHECK(block[254] == 0 && block[255] == 10000);
+    CHECK(S_VoiceGain(voice, -3.0f) == MOTECH_OK);
+    mix(128);
+    CHECK(block[254] == 0 && block[255] == 0 &&
+          S_VoiceActive(voice)); /* a negative gain is silence */
+    CHECK(S_VoicePitch(voice, 1e30f) == MOTECH_OK);
+    mix(BLOCK);
+    CHECK(S_VoicePitch(voice, 1e-30f) == MOTECH_OK);
+    mix(BLOCK);
+    CHECK(S_VoiceActive(voice));
+
+    /* a release ends the voice once mixed, and then every handle of it is stale */
+    CHECK(S_VoiceStop(voice) == MOTECH_OK && S_VoiceStop(voice) == MOTECH_OK);
+    mix(BLOCK);
+    check_stale(voice);
+    static const int never[] = {0, -1, INT_MIN, INT_MAX, 12345};
+    for (size_t i = 0; i < sizeof never / sizeof never[0]; i++)
+        check_stale(never[i]);
+    close_plugin();
+}
+
+static void check_slots_and_ring(void) {
+    open_plugin();
+    int voices[MOTECH_AUDIO_MAX_VOICES];
+    for (size_t i = 0; i < MOTECH_AUDIO_MAX_VOICES; i++) {
+        voices[i] = S_PlayFileLoop("audio/a.wav", 0.1f, 0.0f, 100, 200);
+        CHECK(voices[i] > 0 && (i == 0 || voices[i] > voices[i - 1]));
+    }
+    CHECK(S_PlayFile("audio/a.wav", 1.0f, 0.0f, true) == MOTECH_ERR_FULL);
+    for (int b = 0; b < 16; b++)
+        mix(BLOCK); /* past the sound's end, the loop keeps every voice */
+    for (size_t i = 0; i < MOTECH_AUDIO_MAX_VOICES; i++)
+        CHECK(S_VoiceActive(voices[i]));
+    for (size_t i = 0; i < MOTECH_AUDIO_MAX_VOICES; i++)
+        CHECK(S_AudioApi()->stop_voice(S_AudioApi()->self, voices[i]) == MOTECH_OK);
+    for (size_t i = 0; i < MOTECH_AUDIO_MAX_VOICES; i++)
+        check_stale(voices[i]);
+    CHECK(!audible(2));
+
+    const int voice = S_PlayFile("audio/a.wav", 1.0f, 0.0f, true);
+    CHECK(voice > voices[MOTECH_AUDIO_MAX_VOICES - 1]); /* a freed slot gets a new id */
+    int rc = MOTECH_OK;
+    for (int i = 0; i < 100000 && rc == MOTECH_OK; i++)
+        rc = S_VoiceGain(voice, 1.0f);
+    CHECK(rc == MOTECH_ERR_FULL);
+    CHECK(S_VoiceStop(voice) == MOTECH_ERR_FULL);
+    CHECK(S_AudioApi()->stop_voice(S_AudioApi()->self, voice) == MOTECH_ERR_FULL);
+    CHECK(S_VoiceActive(voice));
+    CHECK(S_PlayFile("audio/a.wav", 1.0f, 0.0f, true) == MOTECH_ERR_FULL);
+    CHECK(S_MusicPlay("music/a.mid", 1.0f, false, 0) ==
+          MOTECH_ERR_FULL); /* the song is freed, not kept */
+    CHECK(S_MusicStop() == MOTECH_ERR_FULL);
+    mix(BLOCK);
+    CHECK(S_VoiceStop(voice) == MOTECH_OK);
+    close_plugin(); /* with commands still queued */
+}
+
+static void check_music(void) {
+    open_plugin();
+    CHECK(S_MusicPlay(nullptr, 1.0f, false, 0) == MOTECH_ERR_INVALID);
+    CHECK(S_MusicPlay("", 1.0f, false, 0) == MOTECH_ERR_INVALID);
+
+    /* a bank or a sample that fails leaves nothing half loaded: the next song loads it again */
+    edge_drop("data/music/bank.bin");
+    CHECK(S_MusicPlay("music/a.mid", 1.0f, false, 0) == MOTECH_ERR_NOT_FOUND);
+    edge_put("data/music/bank.bin", "MWIBjunk", 8);
+    CHECK(S_MusicPlay("music/a.mid", 1.0f, false, 0) == MOTECH_ERR_FORMAT);
+    edge_put_music();
+    edge_drop("audio/sfx/00000009.wav");
+    CHECK(S_MusicPlay("music/a.mid", 1.0f, false, 0) == MOTECH_ERR_NOT_FOUND);
+    edge_put("audio/sfx/00000009.wav", "RIFF", 4);
+    CHECK(S_MusicPlay("music/a.mid", 1.0f, false, 0) == MOTECH_ERR_FORMAT);
+    edge_put_music();
+    CHECK(edge.outstanding == 0);
+
+    CHECK(S_MusicPlay("music/none.mid", 1.0f, false, 0) == MOTECH_ERR_NOT_FOUND);
+    edge_put("music/bad.mid", "MThd", 4);
+    CHECK(S_MusicPlay("music/bad.mid", 1.0f, false, 0) == MOTECH_ERR_FORMAT);
+    CHECK(S_MusicPlay("music/a.mid", NAN, false, 0) == MOTECH_ERR_INVALID);
+    CHECK(S_MusicPlay("music/a.mid", INFINITY, false, 0) == MOTECH_ERR_INVALID);
+    CHECK(!audible(1) && edge.outstanding == 0);
+
+    CHECK(S_MusicPlay("music/a.mid", -1.0f, false, 0) == MOTECH_OK);
+    CHECK(!audible(4));
+    size_t reads = edge.reads;
+    CHECK(S_MusicPlay("music/a.mid", 1.0f, false, 0) == MOTECH_OK);
+    CHECK(edge.reads == reads + 1); /* the bank and its samples are read once */
+    CHECK(audible(4));
+
+    CHECK(S_MusicFade(0.0f, 0) == MOTECH_OK);
+    mix(BLOCK);
+    CHECK(!audible(2));
+    CHECK(S_MusicFade(1.0f, 0) == MOTECH_OK);
+    CHECK(audible(2));
+    CHECK(S_MusicPlay("music/b.mid", 1.0f, true, 30) == MOTECH_OK); /* a switch through a fade */
+    CHECK(S_MusicPlay("music/a.mid", 1.0f, true, 30) ==
+          MOTECH_OK); /* and a second one over the waiting song */
+    CHECK(audible(8));
+    for (int b = 0; b < 130; b++) /* three seconds, past the two of the song */
+        mix(BLOCK);
+    CHECK(audible(4));
+    CHECK(S_MusicStop() == MOTECH_OK);
+    mix(BLOCK);
+    CHECK(!audible(2));
+    CHECK(S_MusicStop() == MOTECH_OK);
+
+    CHECK(S_MusicPlay("music/a.mid", 1.0f, false, 0) == MOTECH_OK);
+    for (int b = 0; b < 130; b++)
+        mix(BLOCK);
+    CHECK(!audible(2)); /* without a loop the song ends */
+    CHECK(S_MusicPlay("music/a.mid", 1.0f, false, 0) ==
+          MOTECH_OK); /* queued, then freed by the close */
+    close_plugin();
+}
+
+static void check_tracks(void) {
+    open_plugin();
+    CHECK(S_MusicTrack(1, NAN, false) == MOTECH_ERR_INVALID);
+    CHECK(S_MusicTrack(1, -0.5f, false) == MOTECH_ERR_INVALID);
+    CHECK(S_MusicTrack(1, 2.0f, false) == MOTECH_ERR_INVALID);
+    CHECK(S_MusicTrack(9, 1.0f, false) == MOTECH_ERR_NOT_FOUND);
+    CHECK(S_MusicTrack(1, 1.0f, false) == MOTECH_OK);
+    CHECK(audible(4));
+    size_t reads = edge.reads;
+    CHECK(S_MusicTrack(1, 0.5f, false) == MOTECH_OK &&
+          edge.reads == reads); /* the track in force only fades */
+    CHECK(S_MusicTrack(2, 1.0f, false) == MOTECH_OK && edge.reads == reads + 1);
+    CHECK(audible(8));
+    CHECK(S_MusicPlay("music/a.mid", 1.0f, true, 0) == MOTECH_OK);
+    reads = edge.reads;
+    CHECK(S_MusicTrack(2, 1.0f, false) == MOTECH_OK &&
+          edge.reads == reads + 1); /* a plain song replaced it */
+    CHECK(S_MusicStop() == MOTECH_OK);
+    reads = edge.reads;
+    CHECK(S_MusicTrack(2, 1.0f, false) == MOTECH_OK && edge.reads == reads + 1);
+    CHECK(S_MusicEnd() == MOTECH_OK && S_MusicEnd() == MOTECH_OK);
+    mix(BLOCK);
+    mix(BLOCK);
+    CHECK(!audible(2));
+    close_plugin();
+}
+
+/** Runs a console line and checks what it printed, or that it printed nothing. */
+static void run(const char *line, const char *expected) {
+    const size_t prints = edge.prints;
+    edge.printed[0] = '\0';
+    (void)motech_console_exec(edge_console(), line);
+    if (expected)
+        CHECK(edge.prints == prints + 1 && strcmp(edge.printed, expected) == 0);
+    else
+        CHECK(edge.prints == prints);
+}
+
+static void run_failure(const char *line, const char *name, int status) {
+    char expected[96];
+    (void)snprintf(expected, sizeof expected, "%s: %s", name, motech_status_name(status));
+    run(line, expected);
+}
+
+static void check_commands(void) {
+    open_plugin();
+    static const char *const music_usage = "usage: music <path.mid> [gain] [loop]";
+    static const char *const sound_usage = "usage: playsound <path.wav> [gain] [pan]";
+    run("music", music_usage);
+    run("music music/a.mid loud", music_usage);
+    run("music music/a.mid 1x", music_usage);
+    run("music music/a.mid 1 again", music_usage);
+    run("music music/a.mid 1 loop more", music_usage);
+    run("playsound", sound_usage);
+    run("playsound audio/a.wav x", sound_usage);
+    run("playsound audio/a.wav 1 x", sound_usage);
+    run("playsound audio/a.wav 1 0 0", sound_usage);
+    run_failure("playsound audio/none.wav", "playsound", MOTECH_ERR_NOT_FOUND);
+    run_failure("playsound audio/a.wav nan", "playsound", MOTECH_ERR_INVALID);
+    run_failure("playsound audio/a.wav 1 inf", "playsound", MOTECH_ERR_INVALID);
+    run_failure("music music/none.mid", "music", MOTECH_ERR_NOT_FOUND);
+    run("playsound audio/a.wav", nullptr);
+    CHECK(audible(1));
+    run("music music/a.mid", nullptr);
+    run("music music/a.mid 0.5", nullptr);
+    run("music music/a.mid 0.5 loop", nullptr);
+    CHECK(audible(4));
+    run("stopmusic", nullptr);
+    close_plugin();
+    run_failure("playsound audio/a.wav", "playsound", MOTECH_ERR_CONTRACT);
+    run_failure("music music/a.mid", "music", MOTECH_ERR_CONTRACT);
+    run_failure("stopmusic", "stopmusic", MOTECH_ERR_CONTRACT);
+}
+
+int main(void) {
+    check_values();
+    check_slots_and_ring();
+    check_music();
+    check_tracks();
+    check_commands();
+    edge_free();
+    return 0;
+}

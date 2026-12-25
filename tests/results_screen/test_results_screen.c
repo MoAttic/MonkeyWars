@@ -70,8 +70,8 @@ s32 g_selectedLevelId;
 static const char *s_easy = "EASY", *s_medium = "MEDIUM", *s_hard = "HARD";
 void *g_resultsRankTexts[] = {(void *)&s_easy, (void *)&s_medium, (void *)&s_hard};
 
-/** How often the match record counted a win and gave medals. */
-static int s_wins, s_awards;
+/** How often the match record added the kills and deaths, counted a win and gave medals. */
+static int s_totals, s_wins, s_awards;
 
 int Menu_IsQuickmatchMatch(void) {
     return 0;
@@ -100,6 +100,7 @@ bool Achieve_CanSavePlayers(void) {
 }
 
 void Frontend_AccumulatePlayerStatistics(void) {
+    s_totals++;
 }
 
 void Match_UpdateMatchCounters(s32 playerIndex, s32 counterIndex) {
@@ -731,6 +732,15 @@ static void bots_only(void) {
     g_gameSettings.playerSettings[0].score = DEMO_BOTS_MAX + 1;
     G_ResultsRecordMatch();
     Test_Check(s_wins == 1, "a human in the first row takes the win");
+
+    enum { PACK_ARENA_LEVEL = 64 };
+    g_selectedLevelId = PACK_ARENA_LEVEL;
+    s_totals = 0;
+    s_wins = 0;
+    s_awards = 0;
+    G_ResultsRecordMatch();
+    Test_Check(s_totals == 0 && s_wins == 0 && s_awards == 0, "a match on a pack arena writes nothing to a profile");
+    g_selectedLevelId = 0;
 }
 #endif
 

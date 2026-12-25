@@ -55,6 +55,9 @@ enum { RESULTS_PROFILES = 4, RESULTS_DIFFICULTIES = 3 };
 /** The mark of a medal place that stays empty. */
 enum { RESULTS_NO_MEDAL = -1 };
 
+/** The levels a profile has places for. A pack arena lies above them. */
+enum { RESULTS_CARTRIDGE_LEVELS = 36 };
+
 /** The medals each profile earned in the last recorded match, in the order the match gave them. */
 static s32 s_new_medals[RESULTS_PROFILES][RESULTS_MAX_MEDALS] = {
     {RESULTS_NO_MEDAL, RESULTS_NO_MEDAL},
@@ -265,7 +268,8 @@ void G_ResultsSnapshot(ResultsView *view) {
 /**
  * Records the finished match in the profiles of its humans, as ScenarioSetup_OpenResultsScreen does: the kills and deaths of
  * every match, then for a match that is no trial the win of the first row and the medals. A bot in the first row takes no win.
- * The table shows the medals of this match until the next one is recorded.
+ * The table shows the medals of this match until the next one is recorded. A match on a pack arena writes nothing to a
+ * profile.
  */
 void G_ResultsRecordMatch(void) {
     int slots[RESULTS_MAX_SEATS];
@@ -274,6 +278,9 @@ void G_ResultsRecordMatch(void) {
         for (int i = 0; i < RESULTS_MAX_MEDALS; i++) {
             s_new_medals[player][i] = RESULTS_NO_MEDAL;
         }
+    }
+    if (g_selectedLevelId >= RESULTS_CARTRIDGE_LEVELS) {
+        return;
     }
     Frontend_AccumulatePlayerStatistics();
     if (g_gameSettings.controllerMode != 0) {

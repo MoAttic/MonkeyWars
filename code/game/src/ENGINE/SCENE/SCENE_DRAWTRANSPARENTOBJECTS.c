@@ -350,7 +350,7 @@ void Scene_NativeLavaLights(f32 x, f32 y, f32 z) {
     }
     /* The level is its polygon table, its polygon count and its first and last polygon. */
     {
-        const uintptr_t tableAddress = (uintptr_t)polygonTable;
+        const uint64_t tableAddress = (uintptr_t)polygonTable; /* 64 bits, so the shift is defined on 32-bit too. */
         key = (u32)(tableAddress ^ (tableAddress >> 32u)) ^ (total * 2654435761u);
     }
     polys = polygonTable->polygons;

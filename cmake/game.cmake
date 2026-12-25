@@ -11,11 +11,13 @@ target_include_directories(rw_game SYSTEM PRIVATE "$<TARGET_PROPERTY:shimmy,INTE
 # sequence-point and reports void pointer casts under the two plain cast flags.
 # Each -Wno- names a diagnostic the game units raise today. int-conversion stays off because the data tables fill pointer
 # fields with integer words, so an implicit pointer to integer conversion is not refused.
-target_compile_options(rw_game PRIVATE -Werror=null-dereference -Werror=unused-result
-    -Werror=pointer-to-int-cast -Werror=int-to-pointer-cast
+# The -Wno- list stands before the -Werror= flags, because a later flag wins: -Wno-unused-value also holds unused-result.
+target_compile_options(rw_game PRIVATE
     -Wno-braced-scalar-init -Wno-compare-distinct-pointer-types -Wno-constant-conversion -Wno-excess-initializers
     -Wno-fortify-source -Wno-incompatible-function-pointer-types -Wno-incompatible-pointer-types -Wno-int-conversion
     -Wno-pointer-sign -Wno-tautological-pointer-compare -Wno-unused-value -Wno-visibility)
+target_compile_options(rw_game PRIVATE -Werror=null-dereference -Werror=unused-result
+    -Werror=pointer-to-int-cast -Werror=int-to-pointer-cast)
 if(CMAKE_C_COMPILER_ID STREQUAL "GNU")
     target_compile_options(rw_game PRIVATE -Werror=sequence-point)
 else()

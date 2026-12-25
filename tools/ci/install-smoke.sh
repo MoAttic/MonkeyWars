@@ -15,11 +15,10 @@ fi
 pkgs=$(cd "$1" && pwd)
 work=${2:-${TMPDIR:-/var/tmp}/install-smoke}
 here=$(cd "$(dirname "$0")/../.." && pwd)
-if [ -f "$pkgs"/monkeywars_*_amd64.deb ]; then
-    deb_arch=amd64
-else
-    deb_arch=i386
-fi
+deb_arch=i386
+for deb in "$pkgs"/monkeywars_*_amd64.deb; do
+    [ ! -f "$deb" ] || deb_arch=amd64
+done
 if [ "$extract_only" = 0 ]; then
     if [ "$deb_arch" = i386 ]; then
         dpkg --add-architecture i386

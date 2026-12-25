@@ -1,8 +1,9 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
-# The owner's Ctrl+F n64 gate. Every tracked text file is searched for n64 in any case. A line is allowed when it names one of
+# The Ctrl+F n64 gate. Every tracked text file is searched for n64 in any case. A line is allowed when it names one of
 # the genuine N64 options (Frag Tag Bug, Censored Models, Flyover Running, Controller Pak, Expansion Pak, N64 3 Point filter)
-# or sets Wine's 64 bit Windows prefix, whose name holds those letters. A file is allowed when it is part of the ROM importer. Every other match is a leftover of the tearout.
+# or sets Wine's 64 bit Windows prefix, whose name holds those letters. A file is allowed when it is part of the ROM importer.
+# Every other match is a leftover of the tearout.
 # The tearout is done in waves, so the matches that are left are counted for each file in tools/ci/n64_gate_baseline.txt. The
 # gate fails when a file has more matches than its row (a file without a row has none), and it asks for a lower row when a
 # file has fewer, so the counts only go down.
@@ -40,7 +41,7 @@ case "${1:-}" in
     counts > "$now"
     [ -f "$baseline" ] || : > "$baseline"
     awk '
-        FNR == NR { allowed[$2] = $1; next }
+        FILENAME == ARGV[1] { allowed[$2] = $1; next }
         { seen[$2] = 1 }
         { if ($1 > allowed[$2] + 0) { printf "n64 gate: %s has %d matches, %d are left from the tearout\n", $2, $1, allowed[$2] + 0; bad = 1 }
           else if ($1 < allowed[$2] + 0) { printf "n64 gate: %s has %d matches, its row says %d: run tools/ci/n64_gate.sh --write\n", $2, $1, allowed[$2]; bad = 1 } }

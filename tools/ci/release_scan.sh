@@ -118,7 +118,8 @@ cmd_scan() {
     # warnings on stderr are kept separate so benign ruleset warnings do not masquerade as matches, while stderr
     # is reported when yr exits non-zero.
     errfile="${TMPDIR:-/tmp}/release_scan.$$.err"
-    trap 'rm -f -- "$errfile"' EXIT HUP INT TERM
+    trap 'rm -f -- "$errfile"' EXIT
+    trap 'exit 143' HUP INT TERM
     while IFS= read -r line; do
         name=${line#*  }
         if ! out=$("$yr" scan "$rules" "$RDIR/$name" 2>"$errfile"); then

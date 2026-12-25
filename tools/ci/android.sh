@@ -1,7 +1,8 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
-# android job: SDK/NDK r29 sysroot (installed into ANDROID_HOME when missing) with the Clang 23 and lld 23 of tools/ci/install-llvm.sh, the APK from packaging/android/build.sh
-# (android/build.sh until the format move), 16 KiB zipalign check, and the signed copy in $CI_OUT/android.
+# android job: SDK/NDK r29 sysroot (installed into ANDROID_HOME by tools/ci/android-sdk.sh when missing) with the Clang 23
+# and lld 23 of tools/ci/install-llvm.sh, the APK from packaging/android/build.sh, 16 KiB zipalign check, and the signed
+# copy in $CI_OUT/android.
 # CI_ANDROID_ABIS: ABIs to build. Default carries both 64-bit and 32-bit Android (arm64-v8a, armeabi-v7a, x86_64, x86).
 #
 # A release tag build (RAGE_PACKAGE_VERSION set) is signed with the permanent release key, read from Secrets by
@@ -43,19 +44,11 @@ trap 'exit 143' HUP INT TERM
 export ANDROID_HOME=${ANDROID_HOME:-$HOME/android-sdk}
 abis=${CI_ANDROID_ABIS:-arm64-v8a armeabi-v7a x86_64 x86}
 
+# tools/ci/android-sdk.sh checks the SHA-256 of the command line tools it downloads.
 install_sdk() {
-    if [ ! -x "$ANDROID_HOME/build-tools/35.0.0/apksigner" ] || [ ! -d "$ANDROID_HOME/ndk/29.0.14206865" ]; then
-        sm=$(ls "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | head -1 || true)
-        [ -n "$sm" ] || sm=$(command -v sdkmanager || true)
-        if [ -z "$sm" ]; then
-            mkdir -p "$ANDROID_HOME/cmdline-tools"
-            curl -fsSL -o "$CI_OUT/cmdline-tools.zip" https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
-            unzip -q "$CI_OUT/cmdline-tools.zip" -d "$ANDROID_HOME/cmdline-tools"
-            mv "$ANDROID_HOME/cmdline-tools/cmdline-tools" "$ANDROID_HOME/cmdline-tools/latest"
-            sm=$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager
-        fi
-        yes | "$sm" --sdk_root="$ANDROID_HOME" --licenses >/dev/null || true
-        "$sm" --sdk_root="$ANDROID_HOME" "platforms;android-35" "build-tools;35.0.0" "ndk;29.0.14206865" >/dev/null
+    if [ ! -x "$ANDROID_HOME/build-tools/35.0.0/apksigner" ] || [ ! -d "$ANDROID_HOME/ndk/29.0.14206865" ] ||
+        [ ! -d "$ANDROID_HOME/platforms/android-35" ]; then
+        sh tools/ci/android-sdk.sh "$ANDROID_HOME" > /dev/null
     fi
 }
 stage sdk install_sdk
@@ -66,7 +59,6 @@ export ANDROID_NDK_HOME=$ANDROID_HOME/ndk/29.0.14206865
 bt=$ANDROID_HOME/build-tools/35.0.0
 
 build=packaging/android/build.sh
-[ -f "$build" ] || build=android/build.sh
 
 sign=debug
 version=

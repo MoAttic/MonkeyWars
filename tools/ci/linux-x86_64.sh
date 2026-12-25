@@ -54,6 +54,7 @@ set -- "$package_dir"/MonkeyWars-*-linux-x86_64.run
 [ "$#" -eq 1 ] && [ -x "$1" ] || { echo "linux-x86_64: expected exactly one executable installer" >&2; exit 1; }
 readelf -h "$1" | grep -q "Class:[[:space:]]*ELF64" || { echo "linux-x86_64: installer is not ELF64" >&2; exit 1; }
 (cd "$package_dir" && sha256sum --strict -c SHA256SUMS)
+rm -f -- "$out"/monkeywars_*_amd64.deb "$out"/MonkeyWars-*-linux-x86_64.run # an earlier run's packages
 cp "$package_dir"/monkeywars_*_amd64.deb "$1" "$out/"
 (cd "$out" && sha256sum monkeywars_*.deb "${1##*/}" > SHA256SUMS && cat SHA256SUMS)
 sh packaging/linux/test_deb_record.sh "$b/host-tools/app_record" "$out"/monkeywars_*_amd64.deb

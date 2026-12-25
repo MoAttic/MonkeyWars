@@ -34,7 +34,11 @@ while read -r name ms; do
     again=x
     try=0
     while [ -n "$again" ] && [ "$try" -lt 3 ]; do
+        rm -f -- "$work/again.xml"
         "$ctest" --test-dir "$build" -R "^$name\$" --no-tests=error --output-junit "$work/again.xml" > /dev/null 2>&1 || true
+        # No report is no measurement: it must not count as within the limit.
+        grep -q '<testcase ' "$work/again.xml" 2>/dev/null ||
+            { echo "duration: FAIL $name: its run alone reported no result" >&2; exit 1; }
         again=$(over "$work/again.xml" | sed -n 1p)
         try=$((try + 1))
     done

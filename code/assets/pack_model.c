@@ -813,7 +813,7 @@ int Pack_ModelLoadLevel(const void *bytes, size_t size, Pack_Model **models, uin
     return MOTECH_OK;
 }
 
-int Pack_ModelLoadPath(MoTechVfs *vfs, const char *path, Pack_Model *out)
+int Pack_ModelLoadPath(const MoTechVfs *vfs, const char *path, Pack_Model *out)
 {
     if (!out) return MOTECH_ERR_INVALID;
     *out = (Pack_Model){0};

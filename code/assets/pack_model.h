@@ -165,7 +165,7 @@ int Pack_ModelLoadVariant(MoTechVfs *vfs, uint32_t id, uint32_t variant, Pack_Mo
  * @param out Destination Pack_Model populated on success.
  * @return The statuses of Pack_ModelLoad.
  */
-int Pack_ModelLoadPath(MoTechVfs *vfs, const char *path, Pack_Model *out);
+int Pack_ModelLoadPath(const MoTechVfs *vfs, const char *path, Pack_Model *out);
 
 /**
  * Builds one model for each mesh of a level GLB held in memory. A level material names its images in its extras and

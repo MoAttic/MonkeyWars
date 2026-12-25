@@ -1,0 +1,62 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/**
+ * @module The files of one pack character: model, rig, clips and ragdoll, checked as a whole.
+ */
+#ifndef PACK_FIGHTER_H
+#define PACK_FIGHTER_H
+
+#include <stddef.h>
+#include <stdint.h>
+
+#include "assets/pack_additive.h"
+#include "assets/pack_model.h"
+#include "motech/animation.h"
+#include "motech/physics.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+typedef enum Pack_ClipId {
+    PACK_CLIP_PORTRAIT, PACK_CLIP_IDLE_BREATH, PACK_CLIP_RUN, PACK_CLIP_RUN_BACK, PACK_CLIP_STRAFE_LEFT,
+    PACK_CLIP_STRAFE_RIGHT, PACK_CLIP_JUMP, PACK_CLIP_CLIMB, PACK_CLIP_SWIM_IDLE, PACK_CLIP_SWIM_FORWARD, PACK_CLIP_SHOOT,
+    PACK_CLIP_PAIN, PACK_CLIP_DEATH, PACK_CLIP_COUNT
+} Pack_ClipId;
+typedef enum Pack_TagId { PACK_TAG_WEAPON, PACK_TAG_MUZZLE, PACK_TAG_HEAD, PACK_TAG_CHEST, PACK_TAG_FLAG, PACK_TAG_COUNT } Pack_TagId;
+typedef struct Pack_Tag { uint32_t joint; MoTechVec3 position; MoTechQuat rotation; } Pack_Tag; /* in the space of the joint */
+typedef struct Pack_Clip {
+    uint32_t frames;
+    float rate; /* frames in a second */
+    bool loop;
+    const float (*keys)[7]; /* frames * joint_count rows: position x y z, rotation x y z w, in the space of the parent */
+} Pack_Clip;
+typedef struct Pack_DollBone {
+    uint32_t joint; /* index into joints */
+    int32_t parent; /* index into bones, -1 for the root */
+    uint32_t kind;  /* MoTechJointKind */
+    float radius, half_length, mass, swing, twist_min, twist_max, strength;
+    MoTechVec3 end;   /* the other end of the capsule, in the space of the joint. The first end is the joint itself */
+    MoTechVec3 hinge; /* the unit axis a hinge turns around, in the space of the joint */
+} Pack_DollBone;
+typedef struct Pack_Fighter {
+    MoTechSkeletonJoint *joints; /* the rest pose, frame 0 of idle_breath */
+    uint32_t joint_count;
+    MoTechPose *bind;   /* the place of each joint at rest in the space of the model */
+    float *upper;       /* 1 for a joint of the upper body, 0 for the rest */
+    Pack_Tag tags[PACK_TAG_COUNT];
+    Pack_Clip clips[PACK_CLIP_COUNT];
+    Pack_DollBone *bones;
+    uint32_t bone_count;
+    Pack_Model model;   /* its bind holds the inverse bind matrices */
+    void *storage;      /* names and keys, one block */
+} Pack_Fighter;
+int Pack_FighterLoad(const MoTechVfs *vfs, const Pack_Character *character, Pack_Fighter *out, char *why, size_t capacity);
+void Pack_FighterFree(Pack_Fighter *fighter);
+/* The part of a Pack_AdditiveCheckFn that looks at characters. It loads each one of the pack and frees it. */
+bool Pack_FighterCheck(const MoTechVfs *vfs, const Pack_Additive *pack, char *why, size_t capacity);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif

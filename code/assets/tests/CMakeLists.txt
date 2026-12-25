@@ -45,6 +45,19 @@ foreach(unit arena scene)
     target_link_libraries(assets_test_pack_${unit} PRIVATE motech_pack m)
 endforeach()
 
+# The numbers of pack characters, over packs that the test fakes.
+assets_test(assets_test_pack_cast test_pack_cast.c ../pack_cast.c)
+target_include_directories(assets_test_pack_cast PRIVATE "${PROJECT_SOURCE_DIR}")
+target_link_libraries(assets_test_pack_cast PRIVATE motech_pack)
+
+# The reader of one pack character: its model, rig, clips and ragdoll.
+assets_test(assets_test_pack_fighter test_pack_fighter.c ../pack_fighter.c ../pack_model.c ../../qcommon/com_json.c)
+target_link_libraries(assets_test_pack_fighter PRIVATE motech_pack motech_animation m)
+
+# The plan of a pack arena, seen from above.
+assets_test(assets_test_pack_plan test_pack_plan.c ../pack_plan.c)
+target_link_libraries(assets_test_pack_plan PRIVATE motech_pack m)
+
 # The GLB model reader over com_json.
 assets_test(assets_test_pack_model test_pack_model.c ../pack_model.c ../../qcommon/com_json.c)
 target_link_libraries(assets_test_pack_model PRIVATE motech_pack m)

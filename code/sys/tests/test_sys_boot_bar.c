@@ -128,7 +128,7 @@ static int check_size(const TestMatrixSize *size, void *user) {
         check(tall >= (float)h * 0.03f - 3.0f, "the percent is as tall as the stage text");
         check(p->top >= 0.0f && p->bottom < (float)track.y, "the percent stands above the bar");
         const SysBarRect patch = scene.percent_patch;
-        const float shadow = tall * 0.2f;
+        const float shadow = R_TextShadowOffset((float)h);
         check((float)patch.x <= p->left && (float)patch.y <= p->top, "the patch starts before the percent");
         check((float)patch.x + (float)patch.width >= p->right + shadow &&
                   (float)patch.y + (float)patch.height >= p->bottom + shadow,

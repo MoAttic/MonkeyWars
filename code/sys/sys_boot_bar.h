@@ -7,6 +7,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "renderer/r_text_shadow.h"
 #include "sys_progress_bar.h"
 
 /* The one loading bar of the start: a single bar from 0 to 100 percent that the whole start fills, with the stages of the
@@ -267,13 +268,12 @@ static inline bool sys_boot_scene(const SysBootFont *font, uint32_t width, uint3
                                                 &out->percent_glyphs);
         if (!out->has_percent)
             return false;
-        const float pad = percent_h * 0.25f;
-        out->percent_patch = (SysBarRect){
-            .x = (int32_t)floorf(cx - percent_h * 4.0f),
-            .y = (int32_t)floorf(out->percent_glyphs.top - pad),
-            .width = (uint32_t)ceilf(percent_h * 8.0f),
-            .height = (uint32_t)ceilf(out->percent_glyphs.bottom - out->percent_glyphs.top + 2.0f * pad),
-        };
+        /* Whole pixels taken outward, and never less than the drop shadow falls. */
+        const float pad = fmaxf(percent_h * 0.25f, R_TextShadowOffset((float)height));
+        const float left = floorf(cx - percent_h * 4.0f), right = ceilf(cx + percent_h * 4.0f);
+        const float above = floorf(out->percent_glyphs.top - pad), below = ceilf(out->percent_glyphs.bottom + pad);
+        out->percent_patch = (SysBarRect){.x = (int32_t)left, .y = (int32_t)above,
+                                          .width = (uint32_t)(right - left), .height = (uint32_t)(below - above)};
     }
     if (stage_text) {
         out->has_stage = sys_boot_text_layout(font, stage_text, (float)width * 0.5f, (float)height * 0.5f,

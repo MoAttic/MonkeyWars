@@ -885,8 +885,13 @@ static void slice_axis(SliceSpan dst, SliceSpan src, float image_size, float at[
     at[1] = dst.start + margin;
     at[2] = dst.start + dst.size - margin;
     at[3] = dst.start + dst.size;
-    uv[0] = uv[1] = (src.start + half) / image_size;
-    uv[2] = uv[3] = (src.start + src.size - half) / image_size;
+    /* A coordinate that stays the same across a quad has no derivative, and anisotropic sampling of it can return nothing.
+     * The held spans therefore lean by 1/256 texel, less than one step of an 8 bit colour. */
+    const float lean = half > 0.0f ? 1.0f / 256.0f : 0.0f;
+    uv[0] = (src.start + half - lean) / image_size;
+    uv[1] = (src.start + half) / image_size;
+    uv[2] = (src.start + src.size - half) / image_size;
+    uv[3] = (src.start + src.size - half + lean) / image_size;
 }
 
 /**

@@ -213,6 +213,29 @@ static int bad_slice_probes(const R_Mesh *mesh, const uint8_t *texels, const uin
 }
 
 /**
+ * Counts the visible triangles whose texture coordinate does not change across them on one of the axes. A sampler gets
+ * no derivative from such a triangle, and the GPU path then draws nothing for it.
+ *
+ * @param mesh Recorded mesh of the panel.
+ * @param size Target size.
+ * @return Number of flat triangles.
+ */
+static int flat_triangles(const R_Mesh *mesh, const TestMatrixSize *size) {
+    const float pixel_x = 2.0f / (float)size->width, pixel_y = 2.0f / (float)size->height;
+    int flat = 0;
+    for (size_t i = 0; i + 2 < mesh->index_count; i += 3) {
+        const R_Vertex *a = &mesh->vertices[mesh->indices[i]], *b = &mesh->vertices[mesh->indices[i + 1]],
+                       *c = &mesh->vertices[mesh->indices[i + 2]];
+        /* Each triangle is half a rectangle: a to b runs across it and b to c down it. */
+        if (fabsf(b->position[0] - a->position[0]) < pixel_x * 0.5f ||
+            fabsf(c->position[1] - b->position[1]) < pixel_y * 0.5f)
+            continue;
+        flat += b->uv[0] != a->uv[0] && c->uv[1] != b->uv[1] ? 0 : 1;
+    }
+    return flat;
+}
+
+/**
  * Records a panel over every matrix size and checks that linear sampling draws each part in its own colour and place, and
  * that the same probes catch a shifted picture, a moved panel, a missing piece and a part painted wrong.
  *
@@ -244,6 +267,7 @@ static void nine_slice_linear(const MoTechRendererApi *api) {
         const R_Mesh *mesh = &packet.list.passes[0].mesh;
         Test_Check(mesh->materials[0].filter == R_FILTER_LINEAR, "the panel samples linearly");
         Test_Check(bad_slice_probes(mesh, texels, colors, size) == 0, "no part bleeds into another or is out of place");
+        Test_Check(flat_triangles(mesh, size) == 0, "every visible piece gives the sampler a derivative");
 
         R_Vertex shifted[9 * 9 * 4], moved[9 * 9 * 4];
         Test_Check(mesh->vertex_count == sizeof shifted / sizeof *shifted, "nine parts of nine pieces");

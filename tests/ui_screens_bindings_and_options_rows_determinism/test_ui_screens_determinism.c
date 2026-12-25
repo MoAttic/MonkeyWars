@@ -28,6 +28,7 @@
 #include "sys/sys_cvars.h"
 #include "sys/sys_engine.h"
 #include "sys/sys_public.h"
+#include "test_audio_table.h"
 #include "test_matrix.h"
 #include "ui/binding_menu.h"
 #include "ui/mwui_theme.h"
@@ -138,7 +139,8 @@ static void bind_rows(void) {
                            .cheat_set = cheat_set,
                            .cheat_is_locked = cheat_is_locked,
                            .outputs = outputs,
-                           .credits_line = credits_line};
+                           .credits_line = credits_line,
+                           .audio = test_audio_table};
     TEST_CHECK(Options_Bind(&binding) == MOTECH_OK);
 }
 
@@ -151,13 +153,14 @@ static void setup(void) {
     TEST_CHECK(motech_engine_register_plugin(InTest_Engine(), &info) == MOTECH_OK);
     (void)InTest_Frame();
     ui_test_pack_load();
+    s_test_devices[0] = "Speakers";
+    s_test_devices[1] = "Headset";
+    s_test_device_count = 2;
+    TEST_CHECK(test_audio_table_open(cvars()) == MOTECH_OK);
     bind_rows();
-    s_machine =
-        (OptOutputs){.monitor_count = 2, .display_w = 2560, .display_h = 1440, .device_count = 2};
+    s_machine = (OptOutputs){.monitor_count = 2, .display_w = 2560, .display_h = 1440};
     (void)snprintf(s_machine.monitor[0], sizeof s_machine.monitor[0], "Panel One");
     (void)snprintf(s_machine.monitor[1], sizeof s_machine.monitor[1], "Panel Two");
-    (void)snprintf(s_machine.device[0], sizeof s_machine.device[0], "Speakers");
-    (void)snprintf(s_machine.device[1], sizeof s_machine.device[1], "Headset");
     UI_ScreensOptions();
     UI_ScreensPause();
     UI_ScreensPlayers();
@@ -165,6 +168,7 @@ static void setup(void) {
 
 static void teardown(void) {
     UI_ScreenReset();
+    test_audio_table_close();
     IN_Shutdown();
     InTest_Destroy();
 }
@@ -277,14 +281,29 @@ static void clamp_range(const OptRow *row) {
     TEST_CHECK(Options_RowSetLevel(row, 1.0f) == MOTECH_OK && holds(row, row->max));
 }
 
-static void clamp_fraction(const OptRow *row) {
-    TEST_CHECK(Options_RowSetLevel(row, 0.0f) == MOTECH_OK && !strcmp(cvar_text(row->cvar), "0.0"));
-    TEST_CHECK(Options_RowAdjust(row, -1) == MOTECH_OK && !strcmp(cvar_text(row->cvar), "0.0"));
-    for (int tenth = 1; tenth <= 10; ++tenth) {
+static void clamp_level(const OptRow *row) {
+    enum { STEPS = 20 };
+    TEST_CHECK(Options_RowSetLevel(row, 0.0f) == MOTECH_OK && !strcmp(cvar_text(row->cvar), "0"));
+    TEST_CHECK(Options_RowAdjust(row, -1) == MOTECH_OK && !strcmp(cvar_text(row->cvar), "0"));
+    for (int step = 1; step <= STEPS; ++step) {
         TEST_CHECK(Options_RowAdjust(row, 1) == MOTECH_OK);
-        TEST_CHECK(fabsf(Options_RowLevel(row) - (float)tenth / 10.0f) < 1e-6f);
+        TEST_CHECK(fabsf(Options_RowLevel(row) - (float)step / (float)STEPS) < 1e-5f);
     }
-    TEST_CHECK(Options_RowAdjust(row, 1) == MOTECH_OK && !strcmp(cvar_text(row->cvar), "1.0"));
+    TEST_CHECK(Options_RowAdjust(row, 1) == MOTECH_OK && !strcmp(cvar_text(row->cvar), "1"));
+}
+
+/** An audio toggle or choice wraps past its first entry and comes back to it. */
+static void wrap_audio(const OptRow *row) {
+    char first[OPT_VALUE_BYTES], last[OPT_VALUE_BYTES], again[OPT_VALUE_BYTES];
+    TEST_CHECK(Options_RowSetLevel(row, 0.0f) == MOTECH_OK &&
+               Options_RowValue(row, first, sizeof first) == MOTECH_OK);
+    TEST_CHECK(Options_RowAdjust(row, -1) == MOTECH_OK &&
+               Options_RowValue(row, last, sizeof last) == MOTECH_OK && strcmp(first, last) != 0);
+    TEST_CHECK(Options_RowAdjust(row, 1) == MOTECH_OK &&
+               Options_RowValue(row, again, sizeof again) == MOTECH_OK && !strcmp(first, again));
+    TEST_CHECK(Options_RowSetLevel(row, 1.0f) == MOTECH_OK &&
+               Options_RowValue(row, again, sizeof again) == MOTECH_OK && !strcmp(last, again));
+    TEST_CHECK(Options_RowIndex(row) == -1);
 }
 
 static void clamp_choice(const OptRow *row) {
@@ -303,7 +322,7 @@ static void clamp_choice(const OptRow *row) {
 }
 
 static void rows_clamping(void) {
-    int ranges = 0, fractions = 0, choices = 0, cheats = 0;
+    int ranges = 0, levels = 0, outputs_seen = 0, choices = 0, cheats = 0;
     for (int p = 0; p < Options_PageCount(); ++p) {
         const OptPage *page = Options_PageAt(p);
         for (int i = 0; i < page->count; ++i) {
@@ -318,9 +337,12 @@ static void rows_clamping(void) {
             if (row->kind == OPT_ROW_RANGE) {
                 clamp_range(row);
                 ++ranges;
-            } else if (row->kind == OPT_ROW_FRACTION) {
-                clamp_fraction(row);
-                ++fractions;
+            } else if (row->kind == OPT_ROW_AUDIO_LEVEL) {
+                clamp_level(row);
+                ++levels;
+            } else if (row->kind == OPT_ROW_AUDIO) {
+                wrap_audio(row);
+                ++outputs_seen;
             } else if (row->kind == OPT_ROW_TOGGLE || row->kind == OPT_ROW_CHOICE) {
                 clamp_choice(row);
                 ++choices;
@@ -336,7 +358,7 @@ static void rows_clamping(void) {
             }
         }
     }
-    TEST_CHECK(ranges >= 3 && fractions >= 8 && choices >= 20 && cheats == 8);
+    TEST_CHECK(ranges >= 3 && levels >= 8 && outputs_seen == 5 && choices >= 20 && cheats == 8);
 }
 
 static void rows_visibility(void) {
@@ -459,7 +481,8 @@ static void rows_apply_revert(void) {
                                 .cheat_set = cheat_set,
                                 .cheat_is_locked = cheat_is_locked,
                                 .outputs = outputs,
-                                .credits_line = credits_line};
+                                .credits_line = credits_line,
+                                .audio = test_audio_table};
     TEST_CHECK(Options_Bind(&binding) == MOTECH_OK);
     TEST_CHECK(Options_RowAdjust(preset, 1) == MOTECH_ERR_NOT_FOUND);
     TEST_CHECK(!strcmp(motech_cvar_find(partial, "r_renderLines")->string, "0"));
@@ -473,22 +496,24 @@ static void rows_apply_revert(void) {
 
 static void rows_unreadable(void) {
     const OptRow *sound = row_on(PAGE_SOUND, MOTECH_CVAR_S_VOLUME, nullptr);
-    static const char *const junk[] = {"", "loud", "0.5x"};
+    static const char *const junk[] = {"", "loud", "0.5x", "nan", "5", "-5"};
+    cvar_put(MOTECH_CVAR_S_VOLUME, "0.5");
     for (size_t i = 0; i < sizeof junk / sizeof junk[0]; ++i) {
+        /* The audio options table puts the last good volume back in place of junk. */
         char text[OPT_VALUE_BYTES];
         cvar_put(MOTECH_CVAR_S_VOLUME, junk[i]);
-        TEST_CHECK(Options_RowValue(sound, text, sizeof text) == MOTECH_ERR_INVALID &&
-                   text[0] == '\0');
-        TEST_CHECK(Options_RowAdjust(sound, 1) == MOTECH_ERR_INVALID &&
-                   Options_RowLevel(sound) == 0.0f);
-        TEST_CHECK(!strcmp(cvar_text(MOTECH_CVAR_S_VOLUME), junk[i]));
+        TEST_CHECK(!strcmp(cvar_text(MOTECH_CVAR_S_VOLUME), "0.5"));
+        TEST_CHECK(Options_RowValue(sound, text, sizeof text) == MOTECH_OK &&
+                   !strcmp(text, "50%"));
     }
-    cvar_put(MOTECH_CVAR_S_VOLUME, "5");
-    TEST_CHECK(Options_RowAdjust(sound, 1) == MOTECH_OK &&
-               !strcmp(cvar_text(MOTECH_CVAR_S_VOLUME), "1.0"));
-    cvar_put(MOTECH_CVAR_S_VOLUME, "-5");
-    TEST_CHECK(Options_RowAdjust(sound, -1) == MOTECH_OK &&
-               !strcmp(cvar_text(MOTECH_CVAR_S_VOLUME), "0.0"));
+    /* With no audio open the row is greyed and takes nothing. */
+    MoTechAudioOptions *table = s_test_table;
+    s_test_table = nullptr;
+    TEST_CHECK(Options_RowAdjust(sound, 1) == MOTECH_ERR_UNSUPPORTED &&
+               Options_RowSetLevel(sound, 1.0f) == MOTECH_ERR_UNSUPPORTED &&
+               Options_RowLevel(sound) == 0.0f);
+    s_test_table = table;
+    TEST_CHECK(!strcmp(cvar_text(MOTECH_CVAR_S_VOLUME), "0.5"));
     /* The whole number cvars refuse junk before a row can read it. */
     const OptRow *gamma = row_on(4, "r_brightness", nullptr);
     static const char *const refused[] = {"", "101", "-1", "050", "9223372036854775807", "5.5"};

@@ -30,6 +30,7 @@
 #include "motech/cvar.h"
 #include "motech/pointer.h"
 #include "sys/sys_cvars.h"
+#include "test_audio_table.h"
 #include "test_check.h"
 #include "ui/binding_menu.h"
 #include "ui/button_icons.h"
@@ -1371,7 +1372,10 @@ int main(int argc, char **argv) {
                                  .cheat_set = no_cheat_set,
                                  .cheat_is_locked = no_cheat,
                                  .outputs = no_outputs,
-                                 .credits_line = no_credits};
+                                 .credits_line = no_credits,
+                                 .audio = test_audio_table};
+    Test_Check(test_audio_table_open(motech_engine_cvars(engine)) == MOTECH_OK,
+               "the audio options table opens");
     binding.cvars = motech_engine_cvars(engine);
     binding.config = motech_engine_config(engine);
     Test_Check(Options_Bind(&binding) == MOTECH_OK, "the options bind");
@@ -1404,6 +1408,7 @@ int main(int argc, char **argv) {
         }
     }
     Test_Check(ran > 0, "the named scenario exists");
+    test_audio_table_close();
     IN_Shutdown();
     InTest_Destroy();
     return EXIT_SUCCESS;

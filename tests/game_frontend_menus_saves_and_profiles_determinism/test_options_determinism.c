@@ -14,6 +14,7 @@
 #include "motech/config.h"
 #include "motech/status.h"
 #include "sys/sys_cvars.h"
+#include "test_audio_table.h"
 #include "ui/screens/options_rows.h"
 #include "ui/ui_screen.h"
 
@@ -49,8 +50,6 @@ static void outputs(OptOutputs *out) {
     (void)snprintf(out->monitor[1], sizeof out->monitor[1], "Projector");
     out->display_w = s_width;
     out->display_h = s_height;
-    out->device_count = 1;
-    (void)snprintf(out->device[0], sizeof out->device[0], "Speakers");
 }
 
 static const char *credits_line(int index) {
@@ -127,7 +126,7 @@ static void turn_rows(Det *det, int seed) {
                 det_int(det, status);
             }
             if (status == MOTECH_OK &&
-                (row->kind == OPT_ROW_RANGE || row->kind == OPT_ROW_FRACTION)) {
+                (row->kind == OPT_ROW_RANGE || row->kind == OPT_ROW_AUDIO_LEVEL)) {
                 Test_Check(Options_RowLevel(row) == (first > 0 ? 1.0f : 0.0f),
                            "a slider turned past an end stays on it");
             }
@@ -181,7 +180,8 @@ static void scenario(const DetInput *input, Det *det) {
                                 .cheat_set = cheat_set,
                                 .cheat_is_locked = cheat_is_locked,
                                 .outputs = outputs,
-                                .credits_line = credits_line};
+                                .credits_line = credits_line,
+                                .audio = test_audio_table};
     Test_Check(Options_Bind(&binding) == MOTECH_OK, "the rows bind");
 
     record_values(det);
@@ -223,11 +223,16 @@ int main(void) {
     MoTechEngine *engine = InTest_Engine();
     Test_Check(engine != nullptr && Sys_CvarsRegister(motech_engine_cvars(engine)) == MOTECH_OK,
                "the cvar table registers");
+    s_test_devices[0] = "Speakers";
+    s_test_device_count = 1;
+    Test_Check(test_audio_table_open(motech_engine_cvars(engine)) == MOTECH_OK,
+               "the audio options table opens");
     const MoTechPluginInfo info = IN_Plugin();
     Test_Check(motech_engine_register_plugin(engine, &info) == MOTECH_OK,
                "the input plugin registers");
     UI_ScreensOptions();
     det_matrix("options", scenario, (DetReads){.size = true, .rate = true});
+    test_audio_table_close();
     IN_Shutdown();
     InTest_Destroy();
     return 0;

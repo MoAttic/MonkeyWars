@@ -16,6 +16,7 @@
 #include "in_tune.h"
 #include "motech/cvar.h"
 #include "sys/sys_cvars.h"
+#include "test_audio_table.h"
 #include "ui/binding_menu.h"
 #include "ui/button_icons.h"
 #include "ui/name_entry.h"
@@ -54,8 +55,6 @@ static void outputs(OptOutputs *out) {
     out->display_h = 1440;
     (void)snprintf(out->monitor[0], sizeof out->monitor[0], "FIRST");
     (void)snprintf(out->monitor[1], sizeof out->monitor[1], "A MONITOR WITH A VERY LONG NAME");
-    out->device_count = 1;
-    (void)snprintf(out->device[0], sizeof out->device[0], "Headset");
 }
 
 static const char *credits_line(int index) {
@@ -141,6 +140,9 @@ static void options_run(Det *det, const void *arg) {
     uint32_t seed = *(const uint32_t *)arg;
     MoTechCvarRegistry *cvars = motech_cvar_registry_create();
     Test_Check(cvars && Sys_CvarsRegister(cvars) == MOTECH_OK, "the cvar table registers");
+    s_test_devices[0] = "Headset";
+    s_test_device_count = 1;
+    Test_Check(test_audio_table_open(cvars) == MOTECH_OK, "the audio options table opens");
     static int config_stand_in;
     static OptBinding binding;
     binding = (OptBinding){.cvars = cvars,
@@ -149,7 +151,8 @@ static void options_run(Det *det, const void *arg) {
                            .cheat_set = cheat_set,
                            .cheat_is_locked = cheat_is_locked,
                            .outputs = outputs,
-                           .credits_line = credits_line};
+                           .credits_line = credits_line,
+                           .audio = test_audio_table};
     Test_Check(Options_Bind(&binding) == MOTECH_OK, "the rows bind");
     UI_ScreensOptions();
 
@@ -195,6 +198,7 @@ static void options_run(Det *det, const void *arg) {
     }
     UI_ScreenReset();
     UI_SceneClearAll();
+    test_audio_table_close();
     motech_cvar_registry_destroy(cvars);
     det_add(det, flow);
     det_add(det, s_actions);

@@ -39,8 +39,9 @@ typedef struct S_EventSource {
  * Starts one sound cue defined in data/audio/cues.json.
  * @param cue Numeric cue identifier.
  * @param source Gain, pitch, player, and spatial coordinates.
- * @param voice Optional destination receiving the allocated voice handle.
- * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for an unknown cue, or MOTECH_ERR_INVALID.
+ * @param voice Optional destination receiving the allocated voice handle, 0 when nothing starts.
+ * @return MOTECH_OK, also when the pack has no row for an id S_CuesAbsent names and nothing starts,
+ * MOTECH_ERR_NOT_FOUND for any other unknown cue, or MOTECH_ERR_INVALID.
  */
 int S_EventPlay(uint32_t cue, const S_EventSource *source, uint32_t *voice);
 

@@ -266,11 +266,11 @@ const S_Cue *S_CuesCue(const S_CueTable *table, uint32_t id)
  * Tells whether the game asks for a sound id that no cartridge has.
  *
  * @param id The cue id.
- * @return True for one of the five ids.
+ * @return True for one of the listed ids.
  */
 bool S_CuesAbsent(uint32_t id)
 {
-    static const uint32_t absent[] = {1, 416, 1610, 1622, 1840};
+    static const uint32_t absent[] = {0, 1, 416, 1032, 1120, 1610, 1622, 1840, 1930};
     for (size_t i = 0; i < sizeof absent / sizeof absent[0]; i++) {
         if (absent[i] == id)
             return true;

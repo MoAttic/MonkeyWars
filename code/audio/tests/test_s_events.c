@@ -69,22 +69,70 @@ static void keep_table(const MoTechHost *host, void *data)
 }
 
 /**
- * Checks what a cue with no row answers: an id no cartridge has is quiet, as on the cartridge, any other id is an error of
- * the pack, and a pack that adds one of the quiet ids is asked to play it.
+ * Checks what a cue with no row answers: an id no cartridge has starts nothing and is no failure, as on the cartridge, any
+ * other id is an error of the pack, and a pack that adds one of the quiet ids is asked to play it.
  */
 static void check_missing_cues(void)
 {
-    static const uint32_t absent[] = {1, 416, 1610, 1622};
+    static const uint32_t absent[] = {0, 1, 416, 1032, 1120, 1610, 1622, 1930};
     static const MoTechHost host = {.log = count_error, .pack_read = read_table, .pack_free = keep_table};
     const S_EventSource flat = {.gain = 1.0f, .pitch = 1.0f};
+    /* no listener is set: a positioned sound that starts nothing needs none */
+    const S_EventSource placed = {.gain = 1.0f, .pitch = 1.0f, .player = S_EVENT_NEAREST, .spatial = true};
     uint32_t voice = 77;
     S_EventsAttach(&host);
-    for (size_t i = 0; i < sizeof absent / sizeof absent[0]; i++)
-        CHECK(S_EventPlay(absent[i], &flat, &voice) == MOTECH_ERR_NOT_FOUND);
-    CHECK(errors == 0 && voice == 77);
+    for (size_t i = 0; i < sizeof absent / sizeof absent[0]; i++) {
+        voice = 77;
+        CHECK(S_EventPlay(absent[i], &flat, &voice) == MOTECH_OK && voice == 0);
+        CHECK(S_EventPlay(absent[i], &placed, nullptr) == MOTECH_OK);
+        CHECK(S_EventAnim(absent[i], 0.5f, &flat, nullptr) == MOTECH_OK);
+        CHECK(S_EventPlay(absent[i], nullptr, &voice) == MOTECH_ERR_INVALID);
+    }
+    CHECK(errors == 0);
+    voice = 77;
     CHECK(S_EventPlay(1623, &flat, &voice) == MOTECH_ERR_NOT_FOUND);
     CHECK(errors == 1 && voice == 77);
     CHECK(S_EventPlay(1840, &flat, &voice) == MOTECH_ERR_CONTRACT); /* the row is found and the closed mixer refuses it */
+    S_EventsDetach();
+}
+
+/**
+ * Serves a cue table that adds 0, 1032, 1120 and 1930.
+ *
+ * @param host The host.
+ * @param path The pack path.
+ * @param data Receives the table.
+ * @param size Receives its length.
+ * @return MOTECH_OK.
+ */
+static int read_added(const MoTechHost *host, const char *path, void **data, size_t *size)
+{
+#define ROW(id)                                                                                                       \
+    "{\"id\":" #id ",\"path\":\"a\",\"gain\":1,\"loop\":false,\"loop_start\":0,\"loop_end\":0,\"cents\":0,"           \
+    "\"swing_base\":0,\"swing_reach\":0,\"falloff\":0}"
+    static char table[] = "{\"cues\":[" ROW(0) "," ROW(1032) "," ROW(1120) "," ROW(1930) "],\"tracks\":[]}";
+#undef ROW
+    (void)host;
+    (void)path;
+    *data = table;
+    *size = sizeof table - 1;
+    return MOTECH_OK;
+}
+
+/**
+ * Checks that a row of the pack wins over the quiet list for 0, 1032, 1120 and 1930.
+ */
+static void check_added_cues(void)
+{
+    static const uint32_t added[] = {0, 1032, 1120, 1930};
+    static const MoTechHost host = {.log = count_error, .pack_read = read_added, .pack_free = keep_table};
+    const S_EventSource flat = {.gain = 1.0f, .pitch = 1.0f};
+    S_EventsAttach(&host);
+    for (size_t i = 0; i < sizeof added / sizeof added[0]; i++) {
+        uint32_t voice = 77;
+        /* the row is found and the closed mixer refuses it */
+        CHECK(S_EventPlay(added[i], &flat, &voice) == MOTECH_ERR_CONTRACT && voice == 77);
+    }
     S_EventsDetach();
 }
 
@@ -194,5 +242,6 @@ int main(void)
     }
     S_EventsDetach();
     check_missing_cues();
+    check_added_cues();
     return 0;
 }

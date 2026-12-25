@@ -11,7 +11,7 @@
  * @return The float whose high half is the stored word and whose low half is zero.
  */
 static inline f32 Menu_ExpandFloatHighWord(s32 encoded) {
-    const uint32_t bits = ((uint32_t)encoded & 0xFFFFu) << 16;
+    const uint32_t bits = ((uint32_t)encoded & 0xFFFFu) << 16u;
     f32 value;
     memcpy(&value, &bits, sizeof value);
     return value;

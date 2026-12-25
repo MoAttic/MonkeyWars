@@ -481,12 +481,12 @@ static const MwuiNode *results_build(void *state, int *focus_id) {
 /**
  * Builds the results model preview tree.
  * @param state Unused screen state.
- * @param focus_id Receives the row the focus starts on.
+ * @param focus_id Holds the row under the cursor or 0, and receives the row the focus starts on.
  * @return The constant root of the tree, with the save line when a player of a card took part.
  */
 static const MwuiNode *preview_build(void *state, int *focus_id) {
     (void)state;
-    if (focus_id) {
+    if (focus_id && *focus_id == 0) {
         *focus_id = RESULTS_PREVIEW_ROW_CONTINUE;
     }
     G_ResultsSnapshot(&s_view);

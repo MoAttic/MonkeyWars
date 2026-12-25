@@ -58,6 +58,7 @@ clean.no-void-error-discard code/game/src/ENGINE/CACHE/tests/test_cache_sections
 clean.no-void-error-discard code/game/src/ENGINE/CINEMA/CINEMA/CINEMA.c 1
 clean.no-void-error-discard code/game/src/ENGINE/DEFS/DEFS.c 4
 clean.no-void-error-discard code/game/src/ENGINE/GAMEFLOW/G_PLUGIN.c 1
+clean.no-void-error-discard code/game/src/ENGINE/GAMEFLOW/SHOWCASE.c 1
 clean.no-void-error-discard code/game/src/ENGINE/GAMEFLOW/UPDATEFADETRANSITION.c 1
 clean.no-void-error-discard code/game/src/ENGINE/SCENE/SCENE_SAMPLEVOLUMELIGHTING.c 24
 clean.no-void-error-discard code/game/src/ENGINE/TENGINE/TENGINE.c 2

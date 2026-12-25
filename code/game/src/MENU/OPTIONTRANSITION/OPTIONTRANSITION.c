@@ -194,7 +194,7 @@ int G_PauseStartAction(const MwuiAction *action) {
         return MOTECH_OK;
     }
     if (action->kind == MWUI_ACT_ACTIVATE && action->id == PAUSE_ROW_NOTICE_START) {
-        return pause_accept();
+        return G_PauseSweepTo(NO_PAGE);
     }
     if (action->kind == MWUI_ACT_BACK) {
         s_quickmatch_start = 0;

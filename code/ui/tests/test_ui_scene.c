@@ -709,6 +709,23 @@ static void check_soft_pane(const MwuiTheme *theme, const UI_Assets *assets, con
     }
     Test_Check(near(end, 1080.0f, 1e-3f) && alpha < 16 && drawn(image_px) > 2 * 16, "the pane reaches its end in fine steps");
 
+    /* The bands of a part of a picture round differently in every window, and none may pass the foot of the part. */
+    static const MwuiNode part = {.kind = MWUI_IMAGE, .text_key = "portrait", .fit = MWUI_FIT_STRETCH,
+                                  .cells = {0, 0, 284, 222}, .part = {0, 1, 8, 3}, .soft = {0, 222, 10}};
+    static const MwuiNode part_page = {.kind = MWUI_PAGE, .children = &part, .child_count = 1};
+    const UI_Scene part_scene = {.root = &part_page, .theme = theme, .design_w = theme->design_w,
+                                 .design_h = theme->design_h, .text = words};
+    UI_SceneClearAll();
+    Test_Check(open_scene(UI_LAYER_MENU, &part_scene), "a part on a soft pane sets");
+    int past = 0;
+    for (int tall = 240; tall <= 2160; ++tall) {
+        reset(-1);
+        Test_Check(UI_SceneEmit(assets, api, 640.0f, (float)tall) == MOTECH_OK, "a part on a soft pane draws");
+        for (int i = 0; i < rec.count && i < MAX_DRAWS; ++i)
+            past += rec.log[i].pixels == image_px && rec.log[i].src.y + rec.log[i].src.h > 4.0f;
+    }
+    Test_Check(past == 0, "no band of a picture passes the foot of its part");
+
     static const MwuiNode stub = {.kind = MWUI_FILL, .cells = {0, 0, 284, 19}, .soft = {0, 19, 10}};
     static const MwuiNode stub_page = {.kind = MWUI_PAGE, .children = &stub, .child_count = 1};
     const UI_Scene short_scene = {.root = &stub_page, .theme = theme, .design_w = theme->design_w,

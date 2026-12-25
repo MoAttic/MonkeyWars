@@ -1427,8 +1427,14 @@ static int draw_softened(void *self, const MoTechQuad *quad)
         MoTechQuad band = *quad;
         band.dst.y = a;
         band.dst.h = b - a;
-        band.src.y = quad->src.y + (a - y0) / quad->dst.h * quad->src.h;
-        band.src.h = (b - a) / quad->dst.h * quad->src.h;
+        /* The renderer refuses a source that leaves the picture by the last bit of a float, so both edges of a band are
+         * held inside the source of the quad, and its height is taken down until the two add up to no more than that. */
+        const float edge = quad->src.y + quad->src.h;
+        const float low = fminf(quad->src.y + (b - y0) / quad->dst.h * quad->src.h, edge);
+        band.src.y = fminf(quad->src.y + (a - y0) / quad->dst.h * quad->src.h, low);
+        band.src.h = low - band.src.y;
+        while (band.src.y + band.src.h > low)
+            band.src.h = nextafterf(band.src.h, 0.0f);
         band.color.a = (uint8_t)lroundf((float)quad->color.a * share);
         if (band.color.a == 0)
             continue;

@@ -1,5 +1,4 @@
 #include "PORT/PTR_OPS.H"
-#line 1
 #ifndef COMMON_RESULTS_H
 #define COMMON_RESULTS_H
 #include "TYPES.H"
@@ -159,11 +158,8 @@ struct EffectPoolNode {
     char instanceStorage[464];
     unsigned int flags;
     void *reference_count;
-#line 164
     void *previous;
-#line 165
     void *next;
-#line 166
 };
 
 

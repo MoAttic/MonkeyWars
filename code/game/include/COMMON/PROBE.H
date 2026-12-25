@@ -1,5 +1,4 @@
 #include "PORT/PTR_OPS.H"
-#line 1
 #ifndef COMMON_PROBE_H
 #define COMMON_PROBE_H
 #include "TYPES.H"

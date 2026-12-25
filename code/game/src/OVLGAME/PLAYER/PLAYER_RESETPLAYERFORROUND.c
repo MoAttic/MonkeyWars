@@ -123,7 +123,6 @@ void Player_InitActorParts(SharedPlayer *player, LevelPlacedActorRecord *rec, vo
     InitView *view;
     ((part[0]->behavior.animation) = (actor));
     Gobjinst_InitializePlacedActor(actor, rec, mode, 0);
-#line 113
     ((part[0]->behavior.animation) = (actor));
     flags = (u32)part[0]->flags | 0x100000U | 0x10000U | 0x1000000U | 0x2000000U;
     part[0]->flags = (s32)flags;
@@ -139,7 +138,6 @@ void Player_InitActorParts(SharedPlayer *player, LevelPlacedActorRecord *rec, vo
     }
     ((part[1]->behavior.animation) = (actor));
     Gobjinst_InitializePlacedActor(&record->weapon, rec, mode, 0);
-#line 131
     ((part[1]->behavior.callback11C) = (ACTORPART_PART1_T28C));
     part[1]->behavior.old_state = -1;
     part[1]->flags = (s32)((u32)part[1]->flags | 0x200000U);
@@ -194,7 +192,6 @@ void Player_ResetPlayerForRound(void *actor, s32 character) {
     ((SharedPlayer *)actor)->slot = character;
     if (((SharedPlayer *)actor)->computerControlled == 0) {
         ((SharedPlayer *)actor)->view = Pools_RecycleModel(g_gameSession.players);
-#line 207
         if (g_gameSettings.counters.transitionActive != 0) {
             ((SharedPlayer *)actor)->computerControlled = 1;
         }
@@ -224,13 +221,11 @@ void Player_ResetPlayerForRound(void *actor, s32 character) {
     ((SharedPlayer *)actor)->slots[14].category = 6;
 #endif
     ((SharedPlayer *)actor)->fraction = 0;
-    /* The first six bytes of both event counter sets start the round at zero. */
-    memset((u8 *)actor + offsetof(SharedPlayer, eventCounters[0]), 0, 6);
-    memset((u8 *)actor + offsetof(SharedPlayer, eventCounters[1]), 0, 6);
+    /* Both event counter sets start the round at zero. */
+    memset(((SharedPlayer *)actor)->eventCounters, 0, sizeof ((SharedPlayer *)actor)->eventCounters);
     if (g_gameSettings.local != 0) {
         if (g_gameControllerMode == 1 && ((SharedPlayer *)actor)->computerControlled == 0 && hasLocalProfile((SharedPlayer *)actor)) {
             const u32 value = (u32)Player_GetLevelProgress(&g_localPlayerProfiles[((SharedPlayer *)actor)->playerIndex], ((Shared_PlayerSettingsRecord *)(((SharedPlayer *)actor)->record))->character);
-#line 249
             ((SharedPlayer *)actor)->laps = (s32)((value & 0xFFU) >> 1U) + 1;
         }
         if (g_gameControllerMode == 4 && ((SharedPlayer *)actor)->computerControlled == 0 && g_currentStagePreset != 0) {
@@ -262,7 +257,6 @@ void Player_ResetPlayerForRound(void *actor, s32 character) {
     FIELD(u8, ((SharedPlayer *)actor)->record, 142) = 0;
     ((Shared_PlayerSettingsRecord *)(((SharedPlayer *)actor)->record))->fragTagEnabled = 0;
     ((Shared_PlayerSettingsRecord *)(((SharedPlayer *)actor)->record))->assigned = 0;
-#line 280
     ((SharedPlayer *)actor)->trackEventBits = 0;
     Player_ResetRespawnedPlayer((SharedPlayer *)actor);
     if (g_gameSettings.local != 0) {
@@ -296,7 +290,6 @@ void Player_InitActorHudState(SharedPlayer *actor) {
         Playerai_LoadActorModel(actor);
         Playerai_UpdateCharacterModel(actor);
         if (FIELD(u8, ((SharedPlayer *)actor)->record, 145) == 0 && g_gameSettings.controllerMode == 1) {
-#line 323
             Achieve_ApplyProfileWeaponUnlocks(actor);
         }
     }
@@ -316,7 +309,6 @@ void Player_InitActorHudState(SharedPlayer *actor) {
     actor->effect.position.x = 0.25f;
     actor->effect.position.z = 1.5707965f;
     Control_SetProfileMode(((SharedPlayer *)actor)->controller, 1);
-#line 340
     actor->powerupCountdown = 0;
     actor->effectLights[0] = 0;
     actor->effectLights[1] = 0;
@@ -358,7 +350,6 @@ void Player_InitActorHudState(SharedPlayer *actor) {
     if (((SharedPlayer *)actor)->view != 0) {
         *(HudQuad *)(&((SharedPlayer *)actor)->cameraOrientation) = *(HudQuad *)(&((GameplayCamera *)((SharedPlayer *)actor)->view)->orientation);
     }
-#line 387
     Playerai_InitializeMovementAndAim(actor);
     enabled = 0;
     if (Cinema_IsSequenceActive() == 0) {
@@ -376,7 +367,6 @@ void Player_InitActorHudState(SharedPlayer *actor) {
     if (((SharedPlayer *)actor)->actor.model != 0) {
         Link_DispatchObjectLinks(((SharedPlayer *)actor)->actor.model, 1, actor);
     }
-#line 404
     Cinema_SetPlaybackFlag();
 }
 

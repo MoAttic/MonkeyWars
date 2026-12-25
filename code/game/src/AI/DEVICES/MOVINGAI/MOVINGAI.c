@@ -39,7 +39,6 @@ void MovingAI_ChooseTriggerDelay(struct LevelActor *levelActor, struct Dest *act
     f32 scaled;
 
     resource = ((void *)(actor->definition));
-#line 43
     base = &resource->trigger;
     result = Graphu64_RandomBetween(base->delayMinimum, base->delayMaximum);
     motion->cueTimer = result;
@@ -63,7 +62,6 @@ void MovingAI_UpdateTriggerDelay(LevelActor *actor, Dest *motionState) {
     s32 interactionGuard;
 
     definition = ((void *)(actor->definition));
-#line 69
     triggerDefinition = &definition->trigger;
     if (triggerDefinition->enabled == 0) {
         if (triggerDefinition->firstAnimation == -1) {
@@ -105,7 +103,6 @@ void MovingAI_RequestInactiveOnEvent(struct LevelActor *a, struct Dest *b) {
 
 int MovingAI_IsActorStateActive(void *actor) {
     return Rumble_TestActorStateBit(&g_world, actor) == 1;
-#line 110
 }
 
 void MovingAI_SetActorStateActive(struct LevelActor *actor,
@@ -123,15 +120,13 @@ extern void Scene_SetLevelActorStateBit(void *a, int b, int c, int d);
    starts to grow from the first frame, takes one charge from the owner and starts effect 0x11D at its own
    position through Barrel_SpawnActorEffect. */
 
-/* The callees take every vector as a CVector3, in XMM registers. The Triples hold the same three words. */
+/* The callees take every vector as a CVector3, in XMM registers. */
+#include "COMMON/TRIPLE_VECTOR.H"
 #include "GAMEFLOW/SPAWN_MODEL_EFFECT.H"
 
 extern void *Animpool_SpawnSceneEffect(void *scene, s32 effectId, s32 variant, void *count,
                          void *owner, CVector3 position, f32 scale, CVector3 direction,
                          CVector3 color, void *ref);
-#define Animpool_SpawnSceneEffect(scene, id, variant, count, owner, position, scale, direction, color, ref) \
-    Animpool_SpawnSceneEffect(scene, id, variant, count, owner, *(CVector3 *)&(position), scale, direction, *(CVector3 *)&(color), ref)
-#line 130
 
 
 
@@ -171,21 +166,21 @@ void MovingAI_SpawnConfiguredModelEffect(LevelActor *actor, Dest *owner, Params 
             return;
         }
     }
-    effect = SpawnModelEffect((char *)&g_world.system11778, &owner->actionTimer, kind,
-                         actor->position1, *(CVector3 *)&params.v, params.room, 0.0f);
+    effect = SpawnModelEffect(&g_world.system11778, &owner->actionTimer, kind,
+                         actor->position1, Triple_ToVector(params.v), params.room, 0.0f);
     if (effect != 0) {
         effect->scaleTime = 0.0f;
         owner->actionDuration -= 1;
-        Barrel_SpawnActorEffect(effect, 285, *(Triple *)&effect->position, 0);
+        Barrel_SpawnActorEffect(effect, 285, Vector_ToTriple(effect->position), 0);
     }
 }
 
 void MovingAI_SpawnConfiguredSceneEffect(LevelActor *actor, Dest *spawnState, Triple spawnPosition, Triple spawnColor,
                    void *spawnOwner, s32 spawnId, void *spawnCount) {
     if (Animpool_SpawnSceneEffect(&g_world.effectPool[0], spawnId, 0, spawnCount,
-                      spawnOwner, spawnPosition,
+                      spawnOwner, Triple_ToVector(spawnPosition),
                       actor->yaw,
-                      actor->position1, spawnColor,
+                      actor->position1, Triple_ToVector(spawnColor),
                       &spawnState->actionTimer) != 0) {
         spawnState->actionDuration -= 1;
     }
@@ -199,7 +194,7 @@ void MovingAI_SpawnSceneEffectAtPosition(void *actor, Dest *spawnState, Triple e
                            (s32 *)&spawnState->actionTimer, 0, effectKind,
                            ((LevelActor *)actor)->position1,
                            ((LevelActor *)actor)->rotation,
-                           *(CVector3 *)&effectPosition, 0, -1, 0);
+                           Triple_ToVector(effectPosition), 0, -1, 0);
     spawnState->actionDuration -= result;
 }
 
@@ -232,9 +227,7 @@ void MovingAI_InitializeMotionDispatch(LevelActor *actor, Dest *motionState) {
     s32 flags2;
 
     ((motionState->table) = (&g_movingMotionDispatchTable));
-#line 233
     ((motionState->enter) = (&MovingAI_InvokeOwnerCallback));
-#line 234
     flags = (s32)((u32)actor->flags | 0x01000000U | 0x02000000U);
     flags2 = (s32)((u32)flags | 0x20000U);
     actor->flags = flags2;
@@ -243,13 +236,11 @@ void MovingAI_InitializeMotionDispatch(LevelActor *actor, Dest *motionState) {
     }
     if ((actor->type == 1107) && (Cinema_GetSequenceRequest() == 111)) {
         ((motionState->draw) = (&Triggered_DrawAnimatedVariants));
-#line 244
     }
 }
 
 void MovingAI_InitializeDeviceHealth(LevelActor *actor, Dest *deviceState) {
     deviceState->actionTimer = (((ActorHealthDefinition *)(actor->definition)))->health;
-#line 249
     Actor_RequestActorState(actor, deviceState, 0);
     deviceState->charge = k_deviceInitialCharge;
     deviceState->initialCharge = k_deviceInitialCharge;

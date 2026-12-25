@@ -1,5 +1,4 @@
 #include "PORT/PTR_OPS.H"
-#line 1
 #ifndef COMMON_ITEMRECAT20V1_H
 #define COMMON_ITEMRECAT20V1_H
 #include <stddef.h>
@@ -44,11 +43,8 @@ typedef struct FftTables FftTables;
 struct FftTables;
 struct FftTables {
     void *sines;
-#line 58
     void *cosines;
-#line 59
     void *order;
-#line 60
     s32 size;
 };
 
@@ -122,18 +118,14 @@ struct SampledEffectCurveState {
 struct RumbleEffectNode;
 struct RumbleEffectNode {
     void *previous;
-#line 124
     void *next;
-#line 125
     void *key;
-#line 126
     CVector3 position;
     f32 value0;
     f32 value1;
     struct SampledEffectCurveState amplitudeHandle;
     struct SampledEffectCurveState lifetimeHandle;
     void *owner;
-#line 134
 };
 
 /* Shared free/active node pool initialized by Rumble_InitPoolNodes_Controller. */
@@ -180,11 +172,8 @@ union func_8020E674_S1_U8 {
 struct ALPlayer_s14;
 struct ALPlayer_s14 {
     void *next;
-#line 190
     void *clientData;
-#line 191
     void *handler;
-#line 192
     s32 callTime;
     s32 samplesLeft;
 };
@@ -211,9 +200,7 @@ typedef struct ALEvent ALEvent;
 struct ListLink;
 struct ListLink {
     void *next;
-#line 218
     void *prev;
-#line 219
 };
 struct ListLink;
 typedef struct ListLink ListLink;
@@ -272,11 +259,8 @@ struct ALVoice_s;
 struct ALVoice_s {
     ListLink node;
     void *pvoice;
-#line 352
     void *table;
-#line 353
     void *clientPrivate;
-#line 354
     s16 state;
     s16 priority;
     s16 fxBus;
@@ -344,7 +328,6 @@ union ObjectLinks4_3;
 union ObjectLinks4_3 {
     void *v0;
     void *v1;
-#line 488
 };
 
 
@@ -387,11 +370,8 @@ typedef struct ALFilter_s14 ALFilter_s14;
 struct ALFilter_s14;
 struct ALFilter_s14 {
     void *source;
-#line 577
     void *handler;
-#line 578
     void *setParam;
-#line 579
     s16 inp;
     s16 outp;
     s32 type;
@@ -544,7 +524,6 @@ struct ALHeap {
     u8 *cur;
     s32 len;
     s32 count;
-#line 864
 };
 
 
@@ -588,7 +567,6 @@ typedef struct Extra Extra;
 struct AudioSynthVoiceAllocatorView;
 struct AudioSynthVoiceAllocatorView {
     void *head;
-#line 969
     ListLink pFreeList;
     ListLink pAllocList;
     ListLink pLameList;
@@ -633,10 +611,8 @@ union func_8022E280_S1_U744 {
 struct ChoiceMenuState;
 struct ChoiceMenuState {
     void *slider;
-#line 1073
     s32 labelFlicker;
     void *transitionCell;
-#line 1075
     s32 transitionTimer;
     s32 nextScreen;
 };
@@ -647,13 +623,9 @@ struct BufferPool;
 struct BufferPool {
     s16 count;
     void *primary;
-#line 1116
     void *secondary;
-#line 1117
     void *flags;
-#line 1118
     void *refs;
-#line 1119
     s32 dirty;
 };
 
@@ -663,7 +635,6 @@ typedef struct NodeGskyActivateMessagePool NodeGskyActivateMessagePool;
 struct NodeGskyActivateMessagePool;
 struct NodeGskyActivateMessagePool {
     void *next;
-#line 1128
 };
 
 
@@ -712,7 +683,6 @@ struct TextEntry;
 struct TextEntry {
     s32 id;
     void *text;
-#line 1261
 };
 
 
@@ -818,11 +788,8 @@ typedef struct ALPlayer_s ALPlayer_s;
 struct ALPlayer_s;
 struct ALPlayer_s {
     void *next;
-#line 1424
     void *clientData;
-#line 1425
     void *handler;
-#line 1426
     s32 callTime;
     s32 samplesLeft;
 };
@@ -833,10 +800,8 @@ struct HashNode;
 struct HashNode {
     s32 key;
     void *value;
-#line 1443
     s32 reservedWord1;
     void *next;
-#line 1445
 };
 
 struct InstanceHdr;
@@ -860,7 +825,6 @@ struct MenuRules;
 struct MenuRules {
     OSMesgQueue queue;
     OSMesg message;
-#line 1468
     union {
         s32 locked;
         void *player; /* the player this options page belongs to */
@@ -1020,11 +984,8 @@ struct Request {
 struct AudioVoiceChannelFilterView;
 struct AudioVoiceChannelFilterView {
     void *source;
-#line 1782
     void *handler;
-#line 1783
     void *setParam;
-#line 1784
 };
 
 
@@ -1095,7 +1056,6 @@ struct MenuOptionLabelView {
     s32 flags;
     char b[8];
     void *label;
-#line 1941
 };
 
 
@@ -1135,7 +1095,6 @@ typedef struct Request Request;
 struct ListPreviousLinkView;
 struct ListPreviousLinkView {
     void *previous;
-#line 2001
 };
 struct ALEndEvent {
     s32 ticks;
@@ -1154,19 +1113,15 @@ struct ALTempoEvent {
 };
 struct ALNoteEvent {
     void *voice;
-#line 2019
 };
 struct ALVolumeEvent {
     void *voice;
-#line 2022
     s32 delta;
     u8 vol;
 };
 struct ALOscEvent {
     void *vs;
-#line 2027
     void *oscState;
-#line 2028
     u8 chan;
 };
 struct ALEvent {
@@ -1202,14 +1157,10 @@ typedef struct MenuOptionLabelView MenuOptionLabelView;
 struct BoneRotationTrackView;
 struct BoneRotationTrackView {
     void *boneIndexPairs;
-#line 2078
     /* The two adjacent pointers are prepared together for the native sampler. */
     void *initialOrientations;
-#line 2080
     void *translationFrames;
-#line 2081
     void *rotationFrames;
-#line 2082
     /* The sample indices follow the four host pointers. */
     s32 rotationFirst;
     s32 rotationNext;

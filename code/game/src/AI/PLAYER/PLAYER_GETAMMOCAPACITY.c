@@ -92,7 +92,6 @@ void *Playerai_FindNearestLivePlayer(CPlayerPool *context,CVector3 position, voi
 
     nearestDistanceSquared = g_playerNearestLiveDistanceLimit;
     actor = (SharedPlayer *)context->m_ActiveList.head;
-#line 98
     nearestPlayer = 0;
     if (actor != 0) {
         do {
@@ -110,7 +109,6 @@ void *Playerai_FindNearestLivePlayer(CPlayerPool *context,CVector3 position, voi
                 }
             }
             actor = ((SharedPlayer *)(actor->next));
-#line 115
         } while (actor != 0);
     }
     return nearestPlayer;
@@ -124,15 +122,12 @@ s32 Player_GetPlayerIndex(void *world, void *playerAddress)
 
 void *Playerai_FindPlayerByController(char *object, void *controllerAddress) {
     SharedPlayer *record = (SharedPlayer *)(((CPlayerPool *)object)->m_ActiveList.head);
-#line 129
     if (record != 0) {
         do {
             if (((void *)(record->controller)) == controllerAddress) {
-#line 132
                 return record;
             }
             record = ((SharedPlayer *)(record->next));
-#line 135
         } while (record != 0);
     }
     return 0;
@@ -162,9 +157,7 @@ int Playerai_BeginRoundEnd(char *forcePlayerList) {
     }
     count = 0;
     for (p = (SharedPlayer *)(((CPlayerPool *)forcePlayerList)->m_ActiveList.head); p != 0; p = ((SharedPlayer *)(p->next))) {
-#line 201
         if (((Shared_PlayerSettingsRecord *)(p->record))->roundEnded == 1) {
-#line 202
             count++;
         }
     }
@@ -218,16 +211,13 @@ void Playerai_EndRound(void *roundContext) {
 /** Find the first linked record whose nested flags include either type marker. */
 void *Playerai_FindPlayerWithMarker(char *object) {
     SharedPlayer *record = ((void *)(((CPlayerPool *)object)->m_ActiveList.head));
-#line 255
     while (record != 0) {
         Shared_PlayerSettingsRecord *nested = ((Shared_PlayerSettingsRecord *)(record->record));
-#line 257
         if (nested->fragTagEnabled == 1 ||
             (u8)nested->assigned == 1) {
             return record;
         }
         record = ((SharedPlayer *)(record->next));
-#line 262
     }
     return record;
 }
@@ -255,7 +245,6 @@ void Playerai_SetAllPlayerTimeScales(char *object, f32 timeScale) {
 
 s32 Playerai_CountLocalActivePlayers(CPlayerPool *context) {
     SharedPlayer *record = (SharedPlayer *)context->m_ActiveList.head;
-#line 290
     s32 count = 0;
     if (record != 0) {
         do {
@@ -263,7 +252,6 @@ s32 Playerai_CountLocalActivePlayers(CPlayerPool *context) {
                 count += 1;
             }
             record = ((SharedPlayer *)(record->next));
-#line 297
         } while (record != 0);
     }
     return count;
@@ -342,10 +330,8 @@ s16 Playerai_GetWeaponClassId(SharedPlayer *player, s32 weaponId) {
     weaponDefinition = g_weaponInfoByType[weaponId];
     if (player->weapon.behavior.fireMode == 1) {
         selectedClassEntry = ((s16 *)(weaponDefinition->classes.weaponClass));
-#line 375
     } else {
         selectedClassEntry = ((s16 *)(weaponDefinition->classes.alternateClass));
-#line 377
     }
     if (selectedClassEntry != 0) {
         return *selectedClassEntry;
@@ -367,10 +353,8 @@ s16 Playerai_GetWeaponAmmo(void *actor, s32 weaponId) {
     weapon = g_weaponInfoByType[weaponId];
     if (((SharedPlayer *)actor)->weapon.behavior.fireMode == 1) {
         selectedClassEntry = ((s16 *)(weapon->classes.weaponClass));
-#line 395
     } else {
         selectedClassEntry = ((s16 *)(weapon->classes.alternateClass));
-#line 397
     }
     if (selectedClassEntry != 0) {
         ammoSlot = *selectedClassEntry;
@@ -394,10 +378,8 @@ s32 Playerai_GetSelectedAmmoIcon(void *player) {
     weapon = g_weaponInfoByType[((SharedPlayer *)player)->selectedWeapon];
     if (((SharedPlayer *)player)->weapon.behavior.fireMode == 1) {
         selectedClassEntry = ((s16 *)(weapon->classes.weaponClass));
-#line 417
     } else {
         selectedClassEntry = ((s16 *)(weapon->classes.alternateClass));
-#line 419
     }
     if (selectedClassEntry != 0) {
         ammoClassId = *selectedClassEntry;
@@ -416,20 +398,16 @@ s32 Player_GetMaxHealth(void *player) {
     s8 type;
 
     if (g_gameSettings.counters.enabled != 0 && (((Shared_PlayerSettingsRecord *)(((SharedPlayer *)o)->record)))->controlMode != 0) {
-#line 437
         type = (((Shared_PlayerSettingsRecord *)(((SharedPlayer *)o)->record)))->character;
-#line 438
         if (type == 11 || type == 12) {
             value = 0x19000;
         } else if (type == 14 || type == 13) {
             value = 76800;
         } else {
             value = (((ActorHealthDefinition *)(((LevelActor *)o)->definition)))->health * 256;
-#line 448
         }
     } else {
         value = (((ActorHealthDefinition *)(((LevelActor *)o)->definition)))->health * 256;
-#line 451
     }
     if (g_gameSettings.controllerMode == 1 && ((SharedPlayer *)o)->computerControlled == 0) {
         value += g_localPlayerProfiles[((SharedPlayer *)o)->playerIndex].progress;
@@ -445,7 +423,6 @@ int Player_GetAmmoCapacity(SharedPlayer *player, int slot) {
     }
     if (g_gameSettings.controllerMode != 1) {
         value = ((struct Character *)(player->actor.definition))->caps[slot];
-#line 466
     } else {
         value = g_baseAmmoCapacities[slot];
         if (player->computerControlled == 0) {
@@ -470,7 +447,6 @@ f32 Playerai_GetObjectOwnerHeight(SharedPlayer *player) {
     struct ModelBlend *owner;
 
     owner = ((struct ModelBlend *)(player->actor.definition));
-#line 491
     if (owner != 0) {
         return owner->height * g_playerOwnerHeightScale;
     }
@@ -479,7 +455,6 @@ f32 Playerai_GetObjectOwnerHeight(SharedPlayer *player) {
 
 f32 Playerai_GetDefinedActorHeight(LevelActor *actor) {
     if (((uintptr_t)(actor->definition))!= 0) {
-#line 499
         return Gobjinst_GetActorHeight(actor);
     } else {
         return g_playerUndefinedActorHeight;

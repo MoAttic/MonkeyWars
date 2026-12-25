@@ -144,7 +144,6 @@ void Playerai_HandlePlayerDeath(struct SharedPlayer *player, void *attacker, s32
     void *childActor;
 
     Control_SetProfileMode(((void *)(((struct SharedPlayer *)player)->controller)), 0);
-#line 153
     if (((struct SharedPlayer *)player)->actionState == 39) {
         Player_SetPlayerState(player, attacker, 2);
     }
@@ -155,14 +154,11 @@ void Playerai_HandlePlayerDeath(struct SharedPlayer *player, void *attacker, s32
     ((struct SharedPlayer *)player)->jumpCooldown = 0;
     ((struct SharedPlayer *)player)->zoom = 0;
     Particle_ReleaseOwnerListTwoEffects(&g_world.batchSlotPool, player);
-#line 163
     flow = &g_gameSettings.counters;
     i = 0;
     if ((flow->enabled != 0)
         && gameplayTransitionEnabled(((Shared_PlayerSettingsRecord *)(player->record))->controlMode)
-#line 166
         && (((Shared_PlayerSettingsRecord *)(((struct SharedPlayer *)player)->record))->character == 14)) {
-#line 167
         const bool talsetRises = Boss_TalsetFall(flow);
         playersGlobal = g_gameSession.menu;
         if (playersGlobal->count > 0) {
@@ -171,13 +167,11 @@ void Playerai_HandlePlayerDeath(struct SharedPlayer *player, void *attacker, s32
 settings_loop:
             do {
                 roundPlayer = ((char *)(playersGlobal->m_Players))+ playerArrayOffset;
-#line 176
                 if (playerSettingsRecord->active != 0) {
                     if (g_gameSettings.counters.m_nTalsetLives == 1) {
                     ((struct SharedPlayer *)roundPlayer)->controlKind = g_gameSettings.counters.m_nTalsetLives;
                     Player_ResetPlayerForRound(roundPlayer, playerSettingsRecord->character);
                     roundPlayerModel = ((void *)(((struct SharedPlayer *)roundPlayer)->actor.definition));
-#line 181
                     ((struct Shared_ModelView *)roundPlayerModel)->flags = (s32) ((u32)((struct Shared_ModelView *)roundPlayerModel)->flags & ~4u);
                     Actor_RequestActorState(&((struct SharedPlayer *)roundPlayer)->weapon, &((struct SharedPlayer *)roundPlayer)->weapon.behavior.flags, 2);
                     Player_PlacePlayerAtSpawnPoint(roundPlayer, g_gameSettings.talsetSpawnPoint, 0, 0);
@@ -241,17 +235,14 @@ case 7:
                 }
                 Scene_FindModelIdIndex(&g_world, ammoPickupType);
                 existingAmmoPickup = ((struct SharedPlayer *)player)->projectiles[((struct SharedPlayer *)player)->projectileIndex];
-#line 244
                 if (existingAmmoPickup != 0) {
                     existingAmmoPickup->flags = (u16) ((u32)existingAmmoPickup->flags | 1u);
                     retiredAmmoPickup = ((struct SharedPlayer *)player)->projectiles[((struct SharedPlayer *)player)->projectileIndex];
-#line 247
                     if ((u32)retiredAmmoPickup->flags & 8u) {
                         RecycleGlobalEffectNode(retiredAmmoPickup);
                     } else {
                         Scene_SetLevelRecordStateBit(&g_world, retiredAmmoPickup, 1);
                         Link_DispatchObjectLinks(((void *)(((struct SharedPlayer *)player)->projectiles[((struct SharedPlayer *)player)->projectileIndex]->room)), 0x400, player);
-#line 252
                     }
                 }
                 ammoDropActorKind = ((struct SharedPlayer *)player)->actor.type;
@@ -317,66 +308,53 @@ case 7:
                     spawnVector.x = 0;
                     spawnVector.y = 0.0f;
                     spawnVector.z = 0;
-                    spawnedAmmoPickup = SpawnModelEffect((char *)&g_world.system11778, 0, ammoPickupType, spawnVector, spawnPosition, NULL, 0);
+                    spawnedAmmoPickup = SpawnModelEffect(&g_world.system11778, 0, ammoPickupType, spawnVector, spawnPosition, NULL, 0);
                     if (spawnedAmmoPickup != 0) {
                         spawnPosition.y += g_playerDeathHeightOffsets.spawn;
                         ((((struct SharedPlayer *)player)->projectiles[((struct SharedPlayer *)player)->projectileIndex]) = ((void *)spawnedAmmoPickup));
-#line 342
                     }
                 } else {
                     ((((struct SharedPlayer *)player)->projectiles[((struct SharedPlayer *)player)->projectileIndex]) = (void *)(0));
-#line 345
                 }
                 ((struct SharedPlayer *)player)->projectileIndex = (s32) (((struct SharedPlayer *)player)->projectileIndex == 0);
             }
             laterFlow = &g_gameSettings.counters;
             if ((((Shared_PlayerSettingsRecord *)(((struct SharedPlayer *)player)->record))->fragTagEnabled != 0) && (laterFlow->m_bCTFOn != 0)) {
-#line 349
                 if (((void *)(g_fragTagObjectiveActor)) != 0) {
                     Actor_RequestActorState(((void *)(g_fragTagObjectiveActor)), &g_fragTagObjectiveActor->behavior, 1);
                     g_fragTagObjectiveActor->behavior.cueTimer = 0;
                     laterFlow->m_CTFPlayerWithFlag = 0;
                     G_SoundFlat(720);
                     resetMessageActor = ((void *)(g_transientPlayerList));
-#line 355
                     if (resetMessageActor != 0) {
                         messageContext = (s32 *)g_gameSession.players;
                         localization = &g_gameSettings;
                         do {
                             resetMessageTarget = ((void *)(((struct SharedPlayer *)resetMessageActor)->view));
-#line 360
                             if (resetMessageTarget != 0) {
                                 Camera_PostScreenMessage(gameplayMessageContext(messageContext), resetMessageTarget, gameplayResetMessage(localization->language));
                             }
                             resetMessageActor = ((void *)(((struct SharedPlayer *)resetMessageActor)->next));
-#line 364
                         } while (resetMessageActor != 0);
                     }
                 }
                 ((Shared_PlayerSettingsRecord *)(((struct SharedPlayer *)player)->record))->fragTagEnabled = 0U;
-#line 368
                 ((Shared_PlayerSettingsRecord *)(((struct SharedPlayer *)player)->record))->assigned = 0;
-#line 369
             }
             childActor = ((void *)(g_transientPlayerList));
-#line 371
             if (childActor != 0) {
                 messageContext = (s32 *)g_gameSession.players;
                 localization = &g_gameSettings;
                 do {
                     if ((childActor != player) && (((struct SharedPlayer *)(((struct SharedPlayer *)childActor)->parent))== player)) {
-#line 376
                         releaseMessageTarget = ((void *)(((struct SharedPlayer *)childActor)->view));
-#line 377
                         ((struct SharedPlayer *)childActor)->pendingTime = 0;
                         ((((struct SharedPlayer *)childActor)->parent) = (void *)(0));
-#line 379
                         if (releaseMessageTarget != 0) {
                             Gsky_PostScaledScreenMessage(gameplayMessageContext(messageContext), releaseMessageTarget, gameplayReleaseMessage(localization->language), 1.0f);
                         }
                     }
                     childActor = ((void *)(((struct SharedPlayer *)childActor)->next));
-#line 384
                 } while (childActor != 0);
             }
         }
@@ -399,7 +377,6 @@ case 7:
                 G_SoundAt(deathSound, player->actor.position0, -1);
         } else {
             G_SoundAt(2555, player->actor.position0, -1);
-#line 405
         }
         G_SoundFlat(530);
         deathEffectActorKind = ((struct SharedPlayer *)player)->actor.type;
@@ -548,9 +525,7 @@ void Player_ApplyPlayerDamage(void *player, void *attacker, s32 amount, s32 dama
     state = &g_gameSettings.counters;
     if (state->enabled != 0 &&
         ((Shared_PlayerSettingsRecord *)(((SharedPlayer *)player)->record))->character == 11 && state->m_nBastilleShield > 0) {
-#line 576
         if (Boss_BastilleHit(state, ((Shared_PlayerSettingsRecord *)(((SharedPlayer *)player)->record))->team, amount)) {
-#line 580
             Player_SetPlayerState(player, player, 45);
         }
         amount = 0;
@@ -569,7 +544,6 @@ void Player_ApplyPlayerDamage(void *player, void *attacker, s32 amount, s32 dama
             s32 id = Playerai_SelectCharacterSound((struct SharedPlayer *)player, 5005);
             if (!Fighter_PlayCue((struct SharedPlayer *)player, "pain") && G_SoundPlaying(id) == 0) {
                 G_SoundAt((s16)id, ((SharedPlayer *)player)->actor.position0, -1);
-#line 608
             }
         }
     }
@@ -588,10 +562,8 @@ void Player_ApplyPlayerDamage(void *player, void *attacker, s32 amount, s32 dama
         intensity = ((intensity > 0xFF ? 0xFF : intensity) < 128) ? 128 : (intensity > 0xFF ? 0xFF : intensity);
         delay = 30;
         if (((SharedPlayer *)player)->view != 0) {
-#line 626
             if (oldHealth > 3840 && ((SharedPlayer *)player)->health <= 3840 && g_gameSettings.local == 0) {
                 Camera_PostScreenMessage(g_gameSession.players, ((SharedPlayer *)player)->view, ((u8 *)(g_playerHealthDropMessage)));
-#line 631
             }
         }
         if (shifted != 0) {
@@ -602,15 +574,12 @@ void Player_ApplyPlayerDamage(void *player, void *attacker, s32 amount, s32 dama
             zero.y = 0;
             zero.z = 0;
             CScene_StartEventClips(&g_world, (char *)&((ControllerProfile *)(((SharedPlayer *)player)->controller))->effectPool, 17, zero, g_playerHeightScalePair_us[0], strength);
-#line 643
         }
     }
     if (dead == 0 && ((SharedPlayer *)player)->actionState != 18 && ((SharedPlayer *)player)->view != 0) {
-#line 646
         s32 hit;
         if (((SharedPlayer *)player)->score == 0) {
             Gsky_SetDamageEffect(((SharedPlayer *)player)->view, (signed char)intensity, (signed char)delay);
-#line 649
         }
         /* 7 * 15 already passes the cap, so larger amounts are not multiplied. */
         hit = amount > 6 ? 100 : amount * 15;
@@ -651,7 +620,6 @@ void Playerai_ApplyProjectileStatus(void *playerObject, void *projectileEvent) {
     audio = &g_gameSettings.counters;
     if (audio->enabled != 0 &&
         ((Shared_PlayerSettingsRecord *)(actor->record))->character == 11 &&
-#line 692
         audio->m_nBastilleShield > 0) {
         return;
     }
@@ -664,39 +632,32 @@ void Playerai_ApplyProjectileStatus(void *playerObject, void *projectileEvent) {
     case 1019:
     case 1229:
         Player_DrainReserveAndDamage(actor, 0.1f, ((void *)(event->owner)));
-#line 704
         return;
     case 1021:
     case 1231:
         Player_DrainReserveAndDamage(actor, 0.125f, ((void *)(event->owner)));
-#line 708
         return;
     case 1022:
     case 1232:
         Player_DrainReserveAndDamage(actor, 0.3f, ((void *)(event->owner)));
-#line 712
         return;
     case 1074:
     case 1251:
         Playerai_StartDamageTimer(actor, 80.0f, 2.0f, event->owner, 1);
-#line 716
         return;
     case 1032:
     case 1248:
         Playerai_AddReactionReserve(actor, 0.25f, ((void *)(event->owner)));
-#line 720
         return;
     case 1049:
     case 1235:
         Player_StartSourceEffect(actor, ((void *)(event->owner)));
-#line 724
         return;
     case 297:
         actor->jumpCooldown = 0;
         actor->pendingTime = 0;
         if (!((u32)actor->fxFlags & 0x8000u)) {
             if (((uintptr_t)(actor->held))== 0) {
-#line 730
                 actor->held = event->owner;
             }
             Player_SetPlayerState(actor, actor, 38);

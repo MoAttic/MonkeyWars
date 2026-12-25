@@ -28,12 +28,12 @@ static SceneEffect *next_effect;
 static int spawns, started_effects;
 static Node75 spawn_room;
 
-void *SpawnModelEffect(char *container, s32 *counter, s32 kind, CVector3 rotation, CVector3 position, void *room,
-                       f32 lifetime)
+SceneEffect *SpawnModelEffect(EffectSlotPool *pool, s32 *counter, s32 kind, CVector3 rotation, CVector3 position,
+                              Node75 *room, f32 lifetime)
 {
     (void)rotation; (void)lifetime;
     Test_Check(room == &spawn_room, "the item starts in the room it was asked for");
-    Test_Check(container == (char *)&g_world.system11778, "the item comes from the world's pool");
+    Test_Check(pool == &g_world.system11778, "the item comes from the world's pool");
     Test_Check(counter == &spawner.behavior.actionTimer && kind == ITEM, "the item counts on its spawner");
     Test_Check(position.x == 1.0f && position.y == 2.0f && position.z == 3.0f, "the item starts where it was asked for");
     ++spawns;

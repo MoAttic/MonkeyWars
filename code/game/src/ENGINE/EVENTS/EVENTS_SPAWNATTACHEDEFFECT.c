@@ -34,8 +34,8 @@ extern s32 Animpool_ReleaseSceneEffect(void *effect);
 
 
 
+#include "COMMON/TRIPLE_VECTOR.H"
 #include "GAMEFLOW/SPAWN_MODEL_EFFECT.H"
-#line 33
 #include "PORT/CENSORED_EFFECTS.H"
 
 _Static_assert(sizeof(Extra) == sizeof(ContactEffectStyle), "Events_SpawnAttachedEffect payload has the size of the handler payload");
@@ -97,16 +97,12 @@ void Events_SpawnPositionedEffect(void *unused0, void *targetActorArg, s32 unuse
     Extra effectParams;
     __builtin_memcpy(&effectParams, &effectParamsBits, sizeof effectParams);
     CVector3 scale;
-    Triple zero;
+    const CVector3 zero = {0};
 
-    zero.x = 0;
-    zero.y = 0;
-    zero.z = 0;
     scale.x = effectParams.scale;
     scale.y = effectParams.scale;
     scale.z = effectParams.scale;
-    (void)((uintptr_t)(SpawnModelEffect((char *)&g_world.system11778, 0, effectParams.id, *(CVector3 *)&zero, *(CVector3 *)&targetActor->vec, NULL, 0.0f)));
-#line 104
+    SpawnModelEffect(&g_world.system11778, 0, effectParams.id, zero, Triple_ToVector(targetActor->vec), NULL, 0.0f);
 }
 
 typedef struct SoundDefinition { s32 kind; } SoundDefinition;

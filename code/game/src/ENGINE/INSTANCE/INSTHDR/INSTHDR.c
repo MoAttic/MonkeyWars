@@ -92,7 +92,6 @@ CQuatern Insthdr_BuildActorGroundRotation(char *obj) {
                     goto identity;
                 }
                 Region_GetNodeNormal(&normal, ((Node75 *)(((LevelActor *)(obj))->model)));
-#line 93
                 up.x = 0.0f;
                 up.y = 1.0f;
                 up.z = 0.0f;
@@ -155,8 +154,7 @@ void Insthdr_PlayActorGraphSound(void *actor, CVector3 pos, s32 sound, f32 volum
     if (sound != 3031) {
         Graphu64_ScaleVector(&velocity, &dir, 409.59998f);
     }
-    SpawnModelEffect((char *)&g_world.system11778, 0, sound, velocity, at, request.room, volume);
-#line 157
+    SpawnModelEffect(&g_world.system11778, 0, sound, velocity, at, request.room, volume);
 }
 
 /** Reset three byte-sized fields. */
@@ -173,7 +171,6 @@ s32 Insthdr_GetSharedModelFlag20(void *actorStorage)
     s32 kind;
 
     model = ((struct Model *)(object->definition));
-#line 173
     kind = model->kind;
     if ((kind == 1) || (kind == 4)) {
         do { return model->flags & 0x20; } while (0);
@@ -188,7 +185,6 @@ s32 Insthdr_GetSharedModelFlag40(void *actorStorage)
     s32 kind;
 
     model = ((struct Model *)(object->definition));
-#line 187
     kind = model->kind;
     if ((kind == 1) || (kind == 4)) {
         if (model) {
@@ -203,7 +199,6 @@ s32 Insthdr_GetSharedModelFlag40(void *actorStorage)
 int Insthdr_GetModelPropertyFlag1(void *other) {
     LevelActor *actor = other;
     Resource_u1 *resource = ((Resource_u1 *)(actor->definition));
-#line 201
     unsigned int defaultResult = 0;
     if (resource->kind != 1) {
         return defaultResult;
@@ -218,7 +213,6 @@ int Insthdr_GetModelPropertyFlag1(void *other) {
 int Insthdr_GetModelPropertyFlag2(void *actorStorage) {
     LevelActor *actor = actorStorage;
     Resource_u1 *resource = ((Resource_u1 *)(actor->definition));
-#line 215
     unsigned int defaultResult = 0;
     if (resource->kind != 1) {
         return defaultResult;
@@ -237,7 +231,6 @@ s32 Insthdr_GetSharedModelFlag80(void *actorStorage)
     s32 kind;
 
     model = ((struct Model *)(object->definition));
-#line 233
     kind = model->kind;
     if ((kind == 1) || (kind == 4)) {
         if (model) {
@@ -256,7 +249,6 @@ s32 Insthdr_GetSharedModelFlag100(void *actorStorage)
     s32 kind;
 
     model = ((struct Model *)(object->definition));
-#line 251
     kind = model->kind;
     if ((kind == 1) || (kind == 4)) {
         do { return model->flags & 0x100; } while (0);
@@ -267,7 +259,6 @@ s32 Insthdr_GetSharedModelFlag100(void *actorStorage)
 int Insthdr_GetModelPropertyFlag200(void *actorStorage) {
     LevelActor *actor = actorStorage;
     Resource_u1 *resource = ((Resource_u1 *)(actor->definition));
-#line 261
     unsigned int defaultResult = 0;
     if (resource->kind != 1) {
         return defaultResult;
@@ -286,7 +277,6 @@ s32 Insthdr_HasActorTerritory(void *actorStorage)
     s32 kind;
 
     model = ((struct Model *)(object->definition));
-#line 279
     kind = model->kind;
     if ((kind == 1) || (kind == 4)) {
         if (model) {
@@ -301,7 +291,6 @@ s32 Insthdr_HasActorTerritory(void *actorStorage)
 s32 Insthdr_IsKindElevenEnabledForLocalMode(void *actorStorage) {
     void *actorDefinition;
     actorDefinition = ((void *)((((LevelActor *)actorStorage)->definition)));
-#line 293
     if ((((struct ActorDefinitionFlagsView *) ((s8 *) actorDefinition))->kind) == 11) {
         if (g_gameSettings.local != 0) {
             return (((struct ActorDefinitionFlagsView *) ((s8 *) actorDefinition))->flags) & 1;
@@ -314,7 +303,6 @@ s32 Insthdr_IsKindElevenEnabledForLocalMode(void *actorStorage) {
 int Insthdr_GetModelCollisionFlag1(void *actorStorage) {
     LevelActor *actor = actorStorage;
     Resource_u1 *resource = ((Resource_u1 *)(actor->definition));
-#line 305
     unsigned int defaultResult = 0;
     if (resource->kind != 1) {
         return defaultResult;
@@ -328,7 +316,6 @@ int Insthdr_GetModelCollisionFlag1(void *actorStorage) {
 
 s32 Insthdr_IsInactiveOrCollisionOption2(LevelActor *actor) {
     void *definition = ((void *)(actor->definition));
-#line 318
     s32 actorKind = ((ModelBlend *)definition)->kind;
 
     if (actorKind != 1) {
@@ -353,7 +340,6 @@ s32 Insthdr_IsInactiveOrCollisionOption4(void *actor) {
     s32 result;
 
     modelBlend = ((ModelBlend *)(((LevelActor *)actor)->definition));
-#line 342
     if (modelBlend->kind == 1) {
         result = 0;
         if (((LevelActor *)actor)->behavior.health <= 0 || (modelBlend->collisionOptions & 4)) {
@@ -367,7 +353,6 @@ s32 Insthdr_IsInactiveOrCollisionOption4(void *actor) {
 int Insthdr_GetModelCollisionFlag8(void *actorStorage) {
     LevelActor *actor = actorStorage;
     Resource_u1 *resource = ((Resource_u1 *)(actor->definition));
-#line 355
     unsigned int defaultResult = 0;
     if (resource->kind != 1) {
         return defaultResult;
@@ -384,7 +369,6 @@ s32 Insthdr_IsInactiveOrCollisionOption800(LevelActor *actor) {
     s32 result;
 
     definition = ((ModelBlend *)(actor->definition));
-#line 371
     if (definition->kind == 1) {
         result = 0;
         if (actor->behavior.health <= 0 || (definition->collisionOptions & 0x800)) {
@@ -401,7 +385,6 @@ s32 Insthdr_GetModelCollisionFlag1000(void *actorStorage)
   unsigned int defaultResult;
   Resource_u1 *actorDefinition;
   actorDefinition = ((Resource_u1 *)(actor->definition));
-#line 387
   defaultResult = 0;
   if ((actorDefinition->kind) != 1)
   {
@@ -422,7 +405,6 @@ s32 Insthdr_IsInactiveOrCollisionOption10(LevelActor *actor) {
     s32 result;
 
     definition = ((ModelBlend *)(actor->definition));
-#line 407
     if (definition->kind == 1) {
         result = 0;
         if (actor->behavior.health <= 0 || (definition->collisionOptions & 0x10)) {
@@ -436,7 +418,6 @@ s32 Insthdr_IsInactiveOrCollisionOption10(LevelActor *actor) {
 int Insthdr_GetModelCollisionFlag20(void *actorStorage) {
     LevelActor *actor = actorStorage;
     Resource_u1 *resource = ((Resource_u1 *)(actor->definition));
-#line 420
     unsigned int defaultResult = 0;
     if (resource->kind != 1) {
         return defaultResult;
@@ -454,7 +435,6 @@ s32 Insthdr_GetModelCollisionFlag200(void *actorStorage)
   Resource_u1 *actorDefinition;
   int typeOne;
   actorDefinition = ((Resource_u1 *)(actor->definition));
-#line 437
   typeOne = 1;
   if ((actorDefinition->kind) != typeOne)
   {
@@ -470,7 +450,6 @@ s32 Insthdr_GetModelCollisionFlag200(void *actorStorage)
 int Insthdr_GetModelCollisionFlag400(void *actorStorage) {
     LevelActor *actor = actorStorage;
     Resource_u1 *resource = ((Resource_u1 *)(actor->definition));
-#line 451
     unsigned int defaultResult = 0;
     if (resource->kind != 1) {
         return defaultResult;
@@ -489,7 +468,6 @@ s32 Insthdr_GetModelCollisionFlag2000(void *actorStorage)
   int propertyByteOffset;
   Resource_u1 *actorDefinition;
   actorDefinition = ((Resource_u1 *)(actor->definition));
-#line 469
   modelDefinition = actorDefinition;
   if ((modelDefinition->kind) != 1)
   {
@@ -502,7 +480,6 @@ s32 Insthdr_GetModelCollisionFlag2000(void *actorStorage)
 int Insthdr_GetModelCollisionFlag4000(void *actorStorage) {
     LevelActor *actor = actorStorage;
     Resource_u1 *resource = ((Resource_u1 *)(actor->definition));
-#line 488
     unsigned int defaultResult = 0;
     if (resource->kind != 1) {
         return defaultResult;

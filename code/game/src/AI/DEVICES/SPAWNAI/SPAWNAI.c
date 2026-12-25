@@ -43,49 +43,50 @@ extern SceneActor *Animpool_SpawnSceneEffect(void *scene, s32 id, s32 variant, v
 
 extern s32 Particle_SpawnEffectGroup(EffectSystem *sys, LevelActor *source, LevelActor *owner, s32 *refCount, void *followTarget, s32 kind, CVector3 inheritedVelocity, CQuatern rotation, CVector3 pos, CVector3 *aim, s32 requestedMode, s32 spawnFlags);
 
+#include "COMMON/TRIPLE_VECTOR.H"
 #include "GAMEFLOW/SPAWN_MODEL_EFFECT.H"
 
 
-static __inline__ SpawnChoice *spawnTable0(void) {
+static inline SpawnChoice *spawnTable0(void) {
     extern SpawnChoice g_spawnChoiceTableZero[];
     return g_spawnChoiceTableZero;
 }
 
-static __inline__ SpawnChoice *spawnTable1(void) {
+static inline SpawnChoice *spawnTable1(void) {
     extern SpawnChoice g_spawnChoiceTableZero[];
     return g_spawnChoiceTableZero + 1;
 }
 
-static __inline__ SpawnChoice *spawnTable2(void) {
+static inline SpawnChoice *spawnTable2(void) {
     extern SpawnChoice g_spawnChoiceTableTwo[];
     return g_spawnChoiceTableTwo;
 }
 
-static __inline__ SpawnChoice *spawnTable3(void) {
+static inline SpawnChoice *spawnTable3(void) {
     extern SpawnChoice g_spawnChoiceTableThree[];
     return g_spawnChoiceTableThree;
 }
 
-static __inline__ SpawnChoice *spawnTable4(void) {
+static inline SpawnChoice *spawnTable4(void) {
     extern SpawnChoice g_spawnChoiceTableFour[];
     return g_spawnChoiceTableFour;
 }
 
-static __inline__ SpawnChoice *spawnTable5(void) {
+static inline SpawnChoice *spawnTable5(void) {
     extern SpawnChoice g_spawnChoiceTableFive[];
     return g_spawnChoiceTableFive;
 }
 
-static __inline__ SpawnChoice *spawnTable6(void) {
+static inline SpawnChoice *spawnTable6(void) {
     extern SpawnChoice g_spawnChoiceTableSix[];
     return g_spawnChoiceTableSix;
 }
 
-static __inline__ s32 spawnBlocked(void) {
+static inline s32 spawnBlocked(void) {
     return g_gameSettings.counters.m_CTFPlayerWithFlag;
 }
 
-static __inline__ s32 available(s32 id) {
+static inline s32 available(s32 id) {
     SceneActor *actor;
     if (id == 2127) {
         actor = g_world.effectPool[0].UsedList.head;
@@ -100,7 +101,7 @@ static __inline__ s32 available(s32 id) {
     return 1;
 }
 
-static __inline__ s32 availableChoice(s32 id) {
+static inline s32 availableChoice(s32 id) {
     SceneActor *actor;
     if (id != 2127) {
         id = 1;
@@ -118,14 +119,14 @@ done:
     return id;
 }
 
-static __inline__ s32 copySpawnId(s32 id) {
+static inline s32 copySpawnId(s32 id) {
     if (id < 0) {
         return id;
     }
     return id;
 }
 
-static __inline__ void spawn(LevelActor *object, s32 id,
+static inline void spawn(LevelActor *object, s32 id,
         CVector3 position, Dest *owner, void *world) {
     SceneEffect *effect;
     id = copySpawnId(id);
@@ -138,17 +139,16 @@ static __inline__ void spawn(LevelActor *object, s32 id,
             return;
         }
     }
-    effect = SpawnModelEffect((char *)&g_world.system11778, &owner->actionTimer, id,
+    effect = SpawnModelEffect(&g_world.system11778, &owner->actionTimer, id,
         object->position1, position, world, 0);
-#line 142
     if (effect) {
         effect->scaleTime = 0.0f;
         owner->actionDuration--;
-        Barrel_SpawnActorEffect(effect, 285, *(Triple *)&effect->position, 0);
+        Barrel_SpawnActorEffect(effect, 285, Vector_ToTriple(effect->position), 0);
     }
 }
 
-static __inline__ void spawnSelected(LevelActor *object, Dest *owner, s32 id,
+static inline void spawnSelected(LevelActor *object, Dest *owner, s32 id,
         void *world, CVector3 position) {
     SceneEffect *effect;
     if (id == 3031 && g_gameSettings.counters.m_bCTFOn && spawnBlocked()) {
@@ -160,26 +160,24 @@ static __inline__ void spawnSelected(LevelActor *object, Dest *owner, s32 id,
             return;
         }
     }
-    effect = SpawnModelEffect((char *)&g_world.system11778, &owner->actionTimer, id,
+    effect = SpawnModelEffect(&g_world.system11778, &owner->actionTimer, id,
         object->position1, position, world, 0);
-#line 163
     if (effect) {
         effect->scaleTime = 0.0f;
         owner->actionDuration--;
-        Barrel_SpawnActorEffect(effect, 285, *(Triple *)&effect->position, 0);
+        Barrel_SpawnActorEffect(effect, 285, Vector_ToTriple(effect->position), 0);
     }
 }
 
-static __inline__ void spawnParticles(LevelActor *object, Dest *owner,
+static inline void spawnParticles(LevelActor *object, Dest *owner,
         CVector3 position, CVector3 velocity, s32 type, void *entry, void *world) {
     if (Animpool_SpawnSceneEffect(&g_world.effectPool[0], type, 0, entry, world, position,
-#line 173
             object->yaw, object->position1, velocity, &owner->actionTimer)) {
         owner->actionDuration--;
     }
 }
 
-static __inline__ void spawnGroup(LevelActor *object, Dest *owner,
+static inline void spawnGroup(LevelActor *object, Dest *owner,
         CVector3 position, s32 count) {
     owner->actionDuration -= Particle_SpawnEffectGroup((EffectSystem *)&g_world.batchSlotPool, object, object, &owner->actionTimer,
             0, count, object->position1, object->rotation, position, 0, -1, 0);
@@ -205,10 +203,8 @@ void SpawnAI_DispatchSpawnChoice(LevelActor *object, Dest *owner) {
     f32 height;
 
     definition = &((SpawnDispatchDefinition *)(object->definition))->spawn;
-#line 210
     position = object->position0;
     world = object->model;
-#line 212
     if (world) {
         height = Region_GetPolygonHeight(world, object->position0.x, object->position0.z);
         if (position.y < height) {
@@ -320,12 +316,9 @@ void SpawnAI_InitializeActorDispatch(struct LevelActor *levelActor, struct Dest 
     LevelActor *actor = levelActor;
     Dest *state = actorMotionState;
     BreakableDefinition *inner = ((BreakableDefinition *)(actor->definition));
-#line 321
 
     ((state->table) = (&g_spawnActorDispatchTable));
-#line 323
     ((state->enter) = (&SpawnAI_InvokeActiveActorCallback));
-#line 324
     if ((actor->type == 1604) ||
         (inner->flags & 8)) {
         actor->flags &= ~0x2000;
@@ -337,7 +330,6 @@ void SpawnAI_InitializeActorDispatch(struct LevelActor *levelActor, struct Dest 
 
 void SpawnAI_InitializeActionDelay(LevelActor *actor, struct Dest *action) {
     ActionInfo *info = &((struct ActorActionDescriptor *)(actor->definition))->info;
-#line 333
     if ((info->flags & 0x10) && (g_gameSettings.local == 0 || g_gameSettings.mode1E != 1)) {
         actor->flags &= ~0x100;
         return;

@@ -49,10 +49,10 @@ s32 Playerai_CountLocalActivePlayers(CPlayerPool *pool)
     Test_Check(pool == &g_gameSession.menu[0], "the players are those of the session");
     return players;
 }
-void *SpawnModelEffect(char *container, s32 *counter, s32 kind, CVector3 rotation, CVector3 position, void *room,
-                       f32 lifetime)
+SceneEffect *SpawnModelEffect(EffectSlotPool *pool, s32 *counter, s32 kind, CVector3 rotation, CVector3 position,
+                              Node75 *room, f32 lifetime)
 {
-    (void)container; (void)position; (void)room; (void)lifetime;
+    (void)pool; (void)position; (void)room; (void)lifetime;
     Test_Check(kind == ONE_OF_A_KIND, "the spawn is the one asked for");
     Test_Check(counter == &owner.actionTimer, "the spawn counts on the behavior of its actor");
     Test_Check(rotation.x == object.position1.x && rotation.y == object.position1.y && rotation.z == object.position1.z,

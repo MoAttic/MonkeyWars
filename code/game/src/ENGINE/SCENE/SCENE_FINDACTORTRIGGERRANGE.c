@@ -11,8 +11,8 @@
 #include "COMMON/APPROACHLOCATION.H"
 extern s32 LocatePackSection(void *directory, s32 bankOffset, s32 sectionIndex, s32 *sectionSizeOut);
 
+#include "COMMON/TRIPLE_VECTOR.H"
 #include "GAMEFLOW/SPAWN_MODEL_EFFECT.H"
-#line 15
 
 
 extern f32 Region_GetPolygonHeight(void *, f32, f32);
@@ -24,13 +24,9 @@ extern s32 GetDirectoryEntry(s32 *directory, s32 bankOffset, s32 level);
 extern void Link_ActivateTrigger(void *trigger);
 
 void Scene_SpawnUnrotatedEffect(Shared_World *world, void *room, Triple position, s32 modelId, f32 lifetime) {
-    Triple zero;
+    const CVector3 zero = {0};
 
-    zero.x = 0;
-    zero.y = 0;
-    zero.z = 0;
-    SpawnModelEffect((char *)&world->system11778, 0, modelId, *(CVector3 *)&zero, *(CVector3 *)&position, room, lifetime);
-#line 32
+    SpawnModelEffect(&world->system11778, 0, modelId, zero, Triple_ToVector(position), room, lifetime);
 }
 
 void *Scene_ResolveFloorPolygon(void *triangle, CVector3 *position) {
@@ -54,7 +50,6 @@ void *Scene_ResolveFloorPolygon(void *triangle, CVector3 *position) {
         }
     }
     return ((void *)(Scene_FindFloorPolygon(&g_world, position)));
-#line 55
 }
 
 /* Searches the counted pointer list at offset 0x1B620 of a world record for the first entry whose definition id at 0x18->0xC equals the given id, returning it or null. */
@@ -68,12 +63,10 @@ void *Scene_ResolveFloorPolygon(void *triangle, CVector3 *position) {
 void Scene_LocateTextureResource(void *world, s32 sectionIndex, s32 *resourceAddressOutput, s32 *sectionSizeOut) {
     Shared_World *scene = world;
     *resourceAddressOutput = LocatePackSection(scene->textureDirectory, scene->textureBank, sectionIndex, sectionSizeOut);
-#line 80
 }
 
 s32 Scene_GetIndexedModelResource(Shared_World *world, s32 type) {
     s32 *directory = ((s32 *)(world->indexedDirectory));
-#line 84
 
     if (type < *directory) {
         return GetDirectoryEntry(directory, world->indexedBank, type);
@@ -110,7 +103,6 @@ s32 Scene_FindAlternateTriggerRange(char *world, u16 *triggerIds, uintptr_t *fir
         &groupFirst, &groupLast);
     if (matchCount != 0) {
         *firstIndex = ((uintptr_t)((Shared_World *)world)->alternateRecordArray) + (groupFirst * sizeof(Record14));
-#line 103
         matchCount = (groupLast - groupFirst) + 1;
         *lastIndex = matchCount;
     } else {
@@ -137,7 +129,6 @@ void Scene_FindActorTriggerRange(char *world, void *levelActor, uintptr_t *first
         if (actorCount > 0 && ((uintptr_t)(levelActor)) >= first) {
             if (first + (size_t)(actorCount - 1) * sizeof(LevelActor) >= ((uintptr_t)(levelActor))) {
                 index = (s32)((((uintptr_t)(levelActor)) - first) / sizeof(LevelActor));
-#line 130
             }
         }
     } else {
@@ -153,7 +144,6 @@ void Scene_FindActorTriggerRange(char *world, void *levelActor, uintptr_t *first
         &groupFirst, &last);
     if (sortedGroupRangeResult != 0) {
         *firstIndex = ((uintptr_t)((Shared_World *)world)->recordArray) + (groupFirst * sizeof(Record14));
-#line 144
         *lastIndex = (last - groupFirst) + 1;
     } else {
         *firstIndex = 0;
@@ -169,7 +159,6 @@ void Scene_ActivateTriggersOfKind(Shared_World *world, s32 triggerKind) {
 
     primaryRemaining = world->recordCount;
     trigger = ((Record14 *)(world->recordArray));
-#line 159
     primaryRemaining -= 1;
     if (primaryRemaining != -1) {
         do {
@@ -181,7 +170,6 @@ void Scene_ActivateTriggersOfKind(Shared_World *world, s32 triggerKind) {
         } while (primaryRemaining != -1);
     }
     alternateTrigger = ((Record14 *)(world->alternateRecordArray));
-#line 170
     alternateRemaining = world->alternateRecordCount;
     alternateRemaining -= 1;
     if (alternateRemaining != -1) {
@@ -201,7 +189,6 @@ s32 Scene_TestTriggerKindFlags(char *object, s32 type) {
 
     index = ((Shared_World *)object)->recordCount;
     record = ((Record14 *)(((Shared_World *)object)->recordArray));
-#line 190
     index--;
     if (index != -1) {
         do {
@@ -216,7 +203,6 @@ s32 Scene_TestTriggerKindFlags(char *object, s32 type) {
 
     index = ((Shared_World *)object)->alternateRecordCount;
     record = ((Record14 *)(((Shared_World *)object)->alternateRecordArray));
-#line 205
     index--;
     if (index != -1) {
         do {

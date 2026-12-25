@@ -227,14 +227,15 @@ _Static_assert(offsetof(struct EffectSlot, next) == offsetof(SceneEffect, next),
 _Static_assert(offsetof(SceneEffect, room) == offsetof(struct StaticObject, room), "SceneEffect.room matches StaticObject");
 _Static_assert(offsetof(SceneEffect, definition) == offsetof(struct StaticObject, type), "SceneEffect.definition matches StaticObject");
 
-void *SpawnModelEffect(char *container, s32 *referenceCounter, s32 modelId, CVector3 rotation, CVector3 position, void *room, f32 initialLifetime)
+SceneEffect *SpawnModelEffect(EffectSlotPool *pool, s32 *referenceCounter, s32 modelId, CVector3 rotation,
+                              CVector3 position, Node75 *room, f32 initialLifetime)
 {
   CVector3 center;
   s32 type;
   f32 far_z;
   s32 modelResource;
-  char *effectActor;
-  char *previousActiveHead;
+  SceneEffect *effect;
+  SceneEffect *previousActiveHead;
   if ((*g_screenImageResourcesEnabled) == 0)
   {
     return 0;
@@ -244,93 +245,77 @@ void *SpawnModelEffect(char *container, s32 *referenceCounter, s32 modelId, CVec
   {
     return 0;
   }
-  if (((uintptr_t)((((EffectSlotPool *)(container))->free)))== 0)
-#line 176
+  if (pool->free == NULL)
   {
-    RecycleEffectNode(container, ((void *)(((EffectSlotPool *)(container))->tail)));
-#line 178
+    RecycleEffectNode(pool, pool->tail);
   }
   /* An empty pool, or one whose oldest node cannot be recycled, has no node to give. */
-  if (((EffectSlotPool *)(container))->free == NULL)
+  if (pool->free == NULL)
   {
     return 0;
   }
-  effectActor = ((char *)(((EffectSlotPool *)(container))->free));
-#line 180
-  previousActiveHead = ((char *)(((EffectSlotPool *)(container))->head));
-#line 181
-  ((((EffectSlotPool *)(container))->free) = (void *)(((uintptr_t)(((SceneEffect *)(effectActor))->next))));
-#line 182
+  effect = pool->free;
+  previousActiveHead = pool->head;
+  pool->free = effect->next;
   if (previousActiveHead != 0)
   {
-    ((((SceneEffect *)(previousActiveHead))->prev) = (effectActor));
-#line 185
+    previousActiveHead->prev = effect;
   }
-  { char *next = ((char *)(((EffectSlotPool *)(container))->head));
-#line 187
-  ((((SceneEffect *)(effectActor))->prev) = (void *)(0));
-#line 188
-  ((((SceneEffect *)(effectActor))->next) = (next)); }
-#line 189
-  ((((EffectSlotPool *)(container))->head) = (SceneEffect *)(effectActor));
-#line 190
-  if (((uintptr_t)((((EffectSlotPool *)(container))->tail)))== 0)
-#line 191
+  effect->prev = 0;
+  effect->next = previousActiveHead;
+  pool->head = effect;
+  if (pool->tail == NULL)
   {
-    ((((EffectSlotPool *)(container))->tail) = (SceneEffect *)(effectActor));
-#line 193
+    pool->tail = effect;
   }
-  ((SceneEffect *)(effectActor))->state = (s32) ((u32)(((SceneEffect *)(effectActor))->state) | 1U);
-  GameObject_ResetActorMotion(effectActor);
-  ((SceneEffect *)(effectActor))->lifetime = 0;
+  effect->state = (s32) ((u32)effect->state | 1U);
+  GameObject_ResetActorMotion(effect);
+  effect->lifetime = 0;
   modelResource = Scene_GetIndexedModelResource(&g_world, type);
-  ((((SceneEffect *)(effectActor))->counter) = (referenceCounter));
-#line 199
+  effect->counter = referenceCounter;
   if (referenceCounter != 0)
   {
     *referenceCounter += 1;
   }
   if (g_gameSettings.local != 0)
   {
-    ((((SceneEffect *)(effectActor))->definition) = (&g_boundedEffectDefinition.header));
-#line 206
+    effect->definition = &g_boundedEffectDefinition.header;
   }
   else
   {
-    ((((SceneEffect *)(effectActor))->definition) = (&g_defaultEffectDefinition.header));
-#line 210
+    effect->definition = &g_defaultEffectDefinition.header;
   }
-  ((SceneEffect *)(effectActor))->lifetime = initialLifetime;
-  ((SceneEffect *)(effectActor))->lifetimeState = 0;
-  ((SceneEffect *)(effectActor))->model = (s16)type;
+  effect->lifetime = initialLifetime;
+  effect->lifetimeState = 0;
+  effect->model = (s16)type;
   position.y += 10.24f;
-  ((SceneEffect *)(effectActor))->position = position;
-  ((SceneEffect *)(effectActor))->angle = 0;
-  ((SceneEffect *)(effectActor))->angleState = 0;
-  ((SceneEffect *)(effectActor))->collisionState = 0;
-  ((SceneEffect *)(effectActor))->collisionScale = 1.0f;
-  ((SceneEffect *)(effectActor))->collisionFlags = 0;
-  ((SceneEffect *)(effectActor))->minX = (f32) (position.x - 81.92f);
-  ((SceneEffect *)(effectActor))->minY = (f32) (position.y - 81.92f);
-  ((SceneEffect *)(effectActor))->minZ = (f32) (position.z - 81.92f);
-  ((SceneEffect *)(effectActor))->maxX = (f32) (position.x + 81.92f);
-  ((SceneEffect *)(effectActor))->maxY = (f32) (position.y + 81.92f);
+  effect->position = position;
+  effect->angle = 0;
+  effect->angleState = 0;
+  effect->collisionState = 0;
+  effect->collisionScale = 1.0f;
+  effect->collisionFlags = 0;
+  effect->minX = (f32) (position.x - 81.92f);
+  effect->minY = (f32) (position.y - 81.92f);
+  effect->minZ = (f32) (position.z - 81.92f);
+  effect->maxX = (f32) (position.x + 81.92f);
+  effect->maxY = (f32) (position.y + 81.92f);
   far_z = position.z;
-  ((SceneEffect *)(effectActor))->resource = modelResource;
-  ((SceneEffect *)(effectActor))->animation = -1;
-  ((SceneEffect *)(effectActor))->frame = 0;
-  ((SceneEffect *)(effectActor))->frameState = 0;
-  ((SceneEffect *)(effectActor))->room = room;
-  ((SceneEffect *)(effectActor))->boundsState = 0;
-  ((SceneEffect *)(effectActor))->flags = 0x1A;
-  ((SceneEffect *)(effectActor))->maxZ = (f32) (far_z + 81.92f);
-  ((SceneEffect *)(effectActor))->rotation = rotation;
-  ((SceneEffect *)(effectActor))->effectState = 0;
-  center.x = ((SceneEffect *)(effectActor))->position.x;
-  center.y = (((SceneEffect *)(effectActor))->position.y) + (Gobjinst_GetActorHeight(effectActor) * 0.5f);
-  center.z = ((SceneEffect *)(effectActor))->position.z;
-  Scene_SampleWorldLighting(&g_world, &center, &((StaticObject *)effectActor)->lights);
-  return effectActor;
+  effect->resource = modelResource;
+  effect->animation = -1;
+  effect->frame = 0;
+  effect->frameState = 0;
+  effect->room = room;
+  effect->boundsState = 0;
+  effect->flags = 0x1A;
+  effect->maxZ = (f32) (far_z + 81.92f);
+  effect->rotation = rotation;
+  effect->effectState = 0;
+  center.x = effect->position.x;
+  center.y = effect->position.y + (Gobjinst_GetActorHeight(effect) * 0.5f);
+  center.z = effect->position.z;
+  Scene_SampleWorldLighting(&g_world, &center, &((StaticObject *)effect)->lights);
+  return effect;
 }
 
 /* Updates a world's active actors: counts each actor's lifetime down by the frame time and expires it when the lifetime runs out or when its bounds leave the world box g_cameraVolumeBounds (unless it is flagged 0x200); an expired active actor loses its active bit, decrements its owner's counter and moves from the active list to the free list, and every other actor is updated through UpdateEffectMotionAndBounds. */
@@ -344,14 +329,12 @@ void UpdateEffectPool(EffectSlotPool *world) {
     f32 lifetime;
 
     next = ((SceneEffect *)(world->head));
-#line 255
     if (next == 0) {
         return;
     }
     do {
         actor = next;
         next = ((SceneEffect *)(actor->next));
-#line 261
         expired = 0;
         if (actor->lifetime > 0.0f) {
             lifetime = actor->lifetime - g_frameElapsedTime;
@@ -371,33 +354,23 @@ void UpdateEffectPool(EffectSlotPool *world) {
             if ((u32)actor->state & 1U) {
                 actor->state = (s32)((u32)actor->state & ~1U);
                 if (((uintptr_t)(actor->counter))!= 0) {
-#line 280
                     (*((s32 *)(actor->counter)))--;
-#line 281
                 }
                 if (((uintptr_t)(actor->prev))!= 0) {
-#line 283
                     ((SceneEffect *)(actor->prev))->next = actor->next;
-#line 284
                 }
                 if (((uintptr_t)(actor->next))!= 0) {
-#line 286
                     ((SceneEffect *)(actor->next))->prev = actor->prev;
-#line 287
                 }
                 if (((SceneEffect *)(world->head))== actor) {
-#line 289
                     world->head = actor->next;
                 }
                 if (((SceneEffect *)(world->tail))== actor) {
-#line 292
                     world->tail = actor->prev;
                 }
                 actor->next = world->free;
                 ((actor->prev) = (void *)(0));
-#line 296
                 ((world->free) = (actor));
-#line 297
             }
         } else {
             UpdateEffectMotionAndBounds(actor);
@@ -407,7 +380,6 @@ void UpdateEffectPool(EffectSlotPool *world) {
 
 void InitializeEffectSlot(struct EffectSlot *effectSlot) {
     ((effectSlot->definition) = (&g_defaultEffectDefinition.header));
-#line 306
     effectSlot->active = 3;
     effectSlot->state = 0;
 }
@@ -419,7 +391,6 @@ extern void Simpinst_UpdateModelAndScale(SceneEffect *);
 /* The definition (UNICOL.c) takes the target as one record. Three float arguments travel in three registers on a 64 bit
    host and the record in two, so the callee read the target shifted by one member. */
 extern int Unicol_MoveActorWithCollision(SceneEffect *, CVector3, void *);
-#line 315
 
 void UpdateEffectMotionAndBounds(SceneEffect *effect)
 {
@@ -429,7 +400,6 @@ void UpdateEffectMotionAndBounds(SceneEffect *effect)
   f32 x;
   collisionContext = &g_secondaryCollisionContext;
   if (!((u32)((struct ActorDefinitionHeader *)(effect->definition))->gate & 4U))
-#line 325
   {
     collisionContext = &g_primaryCollisionContext;
   }
@@ -440,14 +410,12 @@ void UpdateEffectMotionAndBounds(SceneEffect *effect)
   }
   Simpinst_UpdateModelAndScale(effect);
   if (((ActorDefinitionHeader *)(effect->definition))!= (&g_defaultEffectDefinition.header))
-#line 336
   {
     effect->rotation.x = 0.0f;
     effect->rotation.y = 0.0f;
     effect->rotation.z = 0.0f;
   }
   Unicol_MoveActorWithCollision(effect, effect->position, collisionContext);
-#line 342
   x = effect->position.x;
   radius = g_effectDefaultRadius;
   effect->minX = (f32) (x - radius);
@@ -509,7 +477,6 @@ void DrawVisibleEffects(char *effectPool, char *view) {
 
     Geometry_BeginModelBatch();
     entry = ((SceneEffect *)(world->head));
-#line 404
     if (entry != 0) {
         zero = 0.0f;
         upper = g_effectDefaultUpperBound;
@@ -532,7 +499,6 @@ void DrawVisibleEffects(char *effectPool, char *view) {
                 g_menuModelFillEnabled = 0;
             }
             entry = ((SceneEffect *)(entry->next));
-#line 426
         } while (entry != 0);
     }
     Geometry_FlushModelBatch();

@@ -8,15 +8,20 @@
 
 bool Sys_SealPassIsWorld(const R_Pass *pass)
 {
-    if (!pass || !pass->has_mesh)
+    if (!pass || !pass->has_mesh || !pass->mesh.batches)
         return false;
     const R_Mesh *mesh = &pass->mesh;
     for (size_t i = 0; i < mesh->batch_count; ++i) {
         const R_Batch *batch = &mesh->batches[i];
-        const R_DrawState state = pass->draw_state_count > 0 ? pass->draw_states[batch->draw_state_index]
-                                                             : R_DrawStateFromMaterial(&mesh->materials[batch->material_index]);
-        if (state.depth_test)
+        /* A batch that points past its table draws nothing to seal. */
+        if (pass->draw_state_count > 0) {
+            if (pass->draw_states && batch->draw_state_index < pass->draw_state_count &&
+                pass->draw_states[batch->draw_state_index].depth_test)
+                return true;
+        } else if (mesh->materials && batch->material_index < mesh->material_count &&
+                   R_DrawStateFromMaterial(&mesh->materials[batch->material_index]).depth_test) {
             return true;
+        }
     }
     return false;
 }
@@ -41,14 +46,19 @@ static bool push_range(SysSealRange **ranges, size_t *count, size_t *capacity, v
 bool Sys_WorldSealRanges(const R_Pass *passes, size_t pass_count, uint32_t width, uint32_t height,
                          SysSealRange **ranges, size_t *count, size_t *capacity, void *(*realloc_fn)(void *, size_t))
 {
+    if (!ranges || !count || !capacity)
+        return false;
     *count = 0;
     if (!passes || !realloc_fn)
         return true;
+    /* The runs are signed pixel rectangles. */
+    if (width > INT32_MAX || height > INT32_MAX)
+        return false;
     bool open = false;
     SysSealRange run = {0};
     for (size_t p = 0; p < pass_count; ++p) {
         const bool world = Sys_SealPassIsWorld(&passes[p]);
-        const bool clears_depth = (passes[p].clear_flags & R_CLEAR_DEPTH) != 0;
+        const bool clears_depth = (passes[p].clear_flags & (uint32_t)R_CLEAR_DEPTH) != 0;
         if (open && (!world || clears_depth)) {
             if (!push_range(ranges, count, capacity, realloc_fn, &run))
                 return false;
@@ -129,7 +139,8 @@ static bool seal_axis(const Image *im, int32_t x, int32_t y, int32_t dx, int32_t
 void Sys_SealImage(const uint8_t *in, const float *depth, uint32_t width, uint32_t height, int32_t x0, int32_t y0,
                    int32_t x1, int32_t y1, uint8_t *out)
 {
-    if (!in || !depth || !out || !width || !height)
+    if (!in || !depth || !out || in == out || !width || !height || width > INT32_MAX || height > INT32_MAX ||
+        (size_t)width > SIZE_MAX / 4u / height)
         return;
     const Image im = {in, depth, (int32_t)width, (int32_t)height};
     memcpy(out, in, (size_t)width * height * 4u);

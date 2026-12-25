@@ -55,6 +55,12 @@ int main(void) {
     Test_Check(Sys_JobsResolveWorkers(SYS_JOBS_AUTO, 8) == 5, "auto leaves the engine's three threads");
     Test_Check(Sys_JobsResolveWorkers(SYS_JOBS_AUTO, 128) == SYS_JOBS_MAX_WORKERS, "auto is clamped");
 
+    Sys_JobsStats none = Sys_JobsGetStats(NULL);
+    Test_Check(!Sys_JobsRunOne(NULL) && Sys_JobsWorkers(NULL) == 0 && Sys_JobsCapacity(NULL) == 0 &&
+                   Sys_JobsQueued(NULL) == 0 && none.submitted == 0 && none.completed == 0,
+               "no pool holds and runs nothing");
+    Test_Check(!Sys_JobsCreate(1, SIZE_MAX), "a queue past memory is refused");
+
     _Atomic int ran = 0;
     Sys_JobFence fence = {0};
     Test_Check(Sys_JobFenceDone(&fence), "a zeroed fence is done");

@@ -11,6 +11,9 @@
 #include "motech/status.h"
 #include "sys/sys_public.h"
 
+/* The widest and tallest frame drawn: pixel coordinates and the row pitch stay well inside an int. */
+enum { PREPACK_MAX_SIDE = 32768 };
+
 typedef struct Rgb {
     float r, g, b;
 } Rgb;
@@ -29,8 +32,8 @@ void Sys_PrepackAscii(char *out, size_t cap, const char *text) {
     if (!out || !cap)
         return;
     size_t n = 0;
-    for (const unsigned char *p = (const unsigned char *)(text ? text : ""); *p && n + 1 < cap; ++p, ++n) {
-        unsigned char c = *p;
+    for (; text && n + 1 < cap && text[n] != '\0'; ++n) {
+        unsigned char c = (unsigned char)text[n];
         if (c == '\t' || c == '\r')
             c = ' ';
         out[n] = (c == '\n' || (c >= MOTECH_FONT_FIRST && c <= MOTECH_FONT_LAST)) ? (char)c : '?';
@@ -54,9 +57,9 @@ static void blend(uint8_t *rgba, uint32_t w, uint32_t h, int x, int y, Rgb c, fl
         return;
     uint8_t *p = rgba + ((size_t)y * w + (size_t)x) * 4u;
     a = clamp01(a);
-    p[0] = (uint8_t)(p[0] + (c.r - (float)p[0]) * a + 0.5f);
-    p[1] = (uint8_t)(p[1] + (c.g - (float)p[1]) * a + 0.5f);
-    p[2] = (uint8_t)(p[2] + (c.b - (float)p[2]) * a + 0.5f);
+    p[0] = (uint8_t)((float)p[0] + (c.r - (float)p[0]) * a + 0.5f);
+    p[1] = (uint8_t)((float)p[1] + (c.g - (float)p[1]) * a + 0.5f);
+    p[2] = (uint8_t)((float)p[2] + (c.b - (float)p[2]) * a + 0.5f);
     p[3] = 255;
 }
 
@@ -113,13 +116,13 @@ static long draw_text(uint8_t *rgba, uint32_t w, uint32_t h, const char *text, f
     const size_t cap = strlen(text) + 1u;
     MoTechFontQuad *quads = malloc(cap * sizeof *quads);
     if (!quads) {
-        snprintf(err, err_cap, "out of memory laying out text");
+        (void)snprintf(err, err_cap, "out of memory laying out text");
         return -1;
     }
     size_t count = 0;
     const int st = motech_font_layout(text, size, x, baseline, quads, cap, &count);
     if (st != MOTECH_OK) {
-        snprintf(err, err_cap, "font layout refused \"%.40s\" (status %d)", text, st);
+        (void)snprintf(err, err_cap, "font layout refused \"%.40s\" (status %d)", text, st);
         free(quads);
         return -1;
     }
@@ -160,7 +163,7 @@ static bool count_ink(const char *text, size_t *total, const char *what, char *e
         if (*p == '\n')
             continue;
         if (*p < MOTECH_FONT_FIRST || *p > MOTECH_FONT_LAST) {
-            snprintf(err, err_cap, "%s holds byte 0x%02x with no glyph", what, (unsigned)*p);
+            (void)snprintf(err, err_cap, "%s holds byte 0x%02x with no glyph", what, (unsigned)*p);
             return false;
         }
         if (*p != ' ')
@@ -207,7 +210,7 @@ static bool wrap_text(const char *text, float size, float maxw, Lines *out, char
     const size_t n = strlen(text);
     char *scratch = malloc(n + 1u);
     if (!scratch) {
-        snprintf(err, err_cap, "out of memory wrapping text");
+        (void)snprintf(err, err_cap, "out of memory wrapping text");
         return false;
     }
     bool ok = true;
@@ -233,7 +236,7 @@ static bool wrap_text(const char *text, float size, float maxw, Lines *out, char
                     ++we;
                 float width = 0.0f;
                 if (!measure_span(text, ls, we, size, scratch, &width)) {
-                    snprintf(err, err_cap, "font measure refused a line");
+                    (void)snprintf(err, err_cap, "font measure refused a line");
                     ok = false;
                     break;
                 }
@@ -265,7 +268,7 @@ static bool wrap_text(const char *text, float size, float maxw, Lines *out, char
                 }
             }
             if (!ok && err[0] == '\0')
-                snprintf(err, err_cap, "out of memory wrapping text");
+                (void)snprintf(err, err_cap, "out of memory wrapping text");
         }
         if (ok && !any)
             ok = lines_push(out, text + pos, 0);
@@ -322,8 +325,11 @@ bool Sys_PrepackRender(uint8_t *rgba, uint32_t width, uint32_t height, const Sys
         err_cap = sizeof fallback;
     }
     err[0] = '\0';
-    if (!rgba || !screen || !screen->title || !screen->primary || !input || !frame || width < 64u || height < 64u) {
-        snprintf(err, err_cap, "prepack render needs a buffer of at least 64x64, a title, a primary button and state");
+    if (!rgba || !screen || !screen->title || !screen->primary || !input || !frame || width < 64u || height < 64u ||
+        width > PREPACK_MAX_SIDE || height > PREPACK_MAX_SIDE) {
+        (void)snprintf(err, err_cap,
+                       "prepack render needs a buffer of 64x64 to %ux%u, a title, a primary button and state",
+                       (unsigned)PREPACK_MAX_SIDE, (unsigned)PREPACK_MAX_SIDE);
         return false;
     }
     memset(frame, 0, sizeof *frame);
@@ -370,7 +376,7 @@ bool Sys_PrepackRender(uint8_t *rgba, uint32_t width, uint32_t height, const Sys
     for (size_t i = 0; ok && i < nb; ++i) {
         float lw = 0.0f;
         if (motech_font_measure(labels[i], 30.0f * s, &lw) != MOTECH_OK) {
-            snprintf(err, err_cap, "font measure refused a button label");
+            (void)snprintf(err, err_cap, "font measure refused a button label");
             ok = false;
             break;
         }
@@ -418,7 +424,7 @@ bool Sys_PrepackRender(uint8_t *rgba, uint32_t width, uint32_t height, const Sys
                 if (ln->len) {
                     char *buf = malloc(ln->len + 1u);
                     if (!buf) {
-                        snprintf(err, err_cap, "out of memory drawing text");
+                        (void)snprintf(err, err_cap, "out of memory drawing text");
                         ok = false;
                         break;
                     }
@@ -426,7 +432,7 @@ bool Sys_PrepackRender(uint8_t *rgba, uint32_t width, uint32_t height, const Sys
                     buf[ln->len] = '\0';
                     float lw = 0.0f;
                     if (motech_font_measure(buf, b->size, &lw) != MOTECH_OK) {
-                        snprintf(err, err_cap, "font measure refused a drawn line");
+                        (void)snprintf(err, err_cap, "font measure refused a drawn line");
                         ok = false;
                     } else {
                         const long drawn = draw_text(rgba, width, height, buf, b->size, cx - lw * 0.5f, y + asc,
@@ -490,7 +496,7 @@ bool Sys_PrepackRender(uint8_t *rgba, uint32_t width, uint32_t height, const Sys
             y += hint_gap;
             float lw = 0.0f;
             if (motech_font_measure(screen->hint, hint_size, &lw) != MOTECH_OK) {
-                snprintf(err, err_cap, "font measure refused the hint");
+                (void)snprintf(err, err_cap, "font measure refused the hint");
                 ok = false;
             } else {
                 const long drawn = draw_text(rgba, width, height, screen->hint, hint_size, cx - lw * 0.5f,
@@ -506,7 +512,7 @@ bool Sys_PrepackRender(uint8_t *rgba, uint32_t width, uint32_t height, const Sys
     for (size_t i = 0; i < 4; ++i)
         free(blocks[i].lines.v);
     if (ok && frame->glyphs_drawn != frame->glyphs_expected) {
-        snprintf(err, err_cap, "drew %zu glyphs of %zu: some are missing", frame->glyphs_drawn, frame->glyphs_expected);
+        (void)snprintf(err, err_cap, "drew %zu glyphs of %zu: some are missing", frame->glyphs_drawn, frame->glyphs_expected);
         ok = false;
     }
     return ok;
@@ -534,6 +540,8 @@ static SysPrepackAction move_focus(const SysPrepackFrame *frame, SysPrepackInput
 
 SysPrepackAction Sys_PrepackEvent(const SDL_Event *ev, const SysPrepackFrame *frame, SysPrepackInput *input,
                                   float pixel_scale_x, float pixel_scale_y) {
+    if (!ev || !frame || !input)
+        return SYS_PREPACK_NONE;
     switch (ev->type) {
     case SDL_EVENT_QUIT:
     case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
@@ -625,7 +633,7 @@ static bool presenter_open(Presenter *p) {
     }
     if (!SDL_WasInit(SDL_INIT_VIDEO)) {
         if (!SDL_InitSubSystem(SDL_INIT_VIDEO)) {
-            fprintf(stderr, "prepack: no display: %s\n", SDL_GetError());
+            (void)fprintf(stderr, "prepack: no display: %s\n", SDL_GetError());
             return false;
         }
         p->own_video = true;
@@ -634,7 +642,7 @@ static bool presenter_open(Presenter *p) {
     if (p->window)
         p->renderer = SDL_CreateRenderer(p->window, nullptr);
     if (!p->window || !p->renderer) {
-        fprintf(stderr, "prepack: cannot open a window: %s\n", SDL_GetError());
+        (void)fprintf(stderr, "prepack: cannot open a window: %s\n", SDL_GetError());
         if (p->window)
             SDL_DestroyWindow(p->window);
         if (p->own_video)
@@ -717,13 +725,13 @@ SysPrepackAction Sys_PrepackShow(const SysPrepackScreen *screen) {
     for (;;) {
         uint32_t w = 0, h = 0;
         if (!presenter_size(&pres, &w, &h)) {
-            fprintf(stderr, "prepack: the window has no drawable size\n");
+            (void)fprintf(stderr, "prepack: the window has no drawable size\n");
             break;
         }
         if (w != cur_w || h != cur_h || !rgba) {
             uint8_t *grown = realloc(rgba, (size_t)w * h * 4u);
             if (!grown) {
-                fprintf(stderr, "prepack: out of memory for a %ux%u frame\n", w, h);
+                (void)fprintf(stderr, "prepack: out of memory for a %ux%u frame\n", w, h);
                 break;
             }
             rgba = grown;
@@ -733,13 +741,13 @@ SysPrepackAction Sys_PrepackShow(const SysPrepackScreen *screen) {
         }
         if (dirty) {
             if (!Sys_PrepackRender(rgba, w, h, screen, &input, &frame, err, sizeof err)) {
-                fprintf(stderr, "prepack: %s\n", err);
+                (void)fprintf(stderr, "prepack: %s\n", err);
                 break;
             }
             dirty = false;
         }
         if (!presenter_present(&pres, rgba, w, h)) {
-            fprintf(stderr, "prepack: cannot present the frame: %s\n", SDL_GetError());
+            (void)fprintf(stderr, "prepack: cannot present the frame: %s\n", SDL_GetError());
             break;
         }
 

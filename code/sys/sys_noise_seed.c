@@ -7,7 +7,7 @@
 static _Atomic uint32_t noise_seed;
 
 void Sys_NoiseSeedSet(uint32_t draw) {
-    atomic_store_explicit(&noise_seed, draw >> 16, memory_order_relaxed);
+    atomic_store_explicit(&noise_seed, draw >> 16u,memory_order_relaxed);
 }
 
 uint32_t Sys_NoiseSeed(void) {

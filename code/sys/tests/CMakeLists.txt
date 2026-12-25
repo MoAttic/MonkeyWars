@@ -38,6 +38,23 @@ foreach(module thread jobs jobs_stress)
 endforeach()
 set_tests_properties(sys_test_jobs_stress PROPERTIES TIMEOUT 120)
 
+# The malformed input and boundary tests of the host utility units. They need the whole engine group.
+foreach(module commands file frame_pace options prepack world_seal)
+    add_executable(sys_test_${module} test_sys_${module}.c)
+    target_link_libraries(sys_test_${module} PRIVATE rw_engine)
+    target_include_directories(sys_test_${module} PRIVATE "${PROJECT_SOURCE_DIR}/tests")
+    rw_warnings(sys_test_${module})
+    add_test(NAME sys_test_${module} COMMAND sys_test_${module})
+    set_tests_properties(sys_test_${module} PROPERTIES TIMEOUT 10)
+endforeach()
+# The frame loop runs over a faked clock and engine.
+foreach(symbol Sys_Nanoseconds Sys_SleepUntil Sys_Init Sys_Shutdown Sys_GetDisplayInfo Sys_GetTopology Sys_PollInput
+        Sys_WakeRequested Sys_CrashSetActivity Sys_CrashSetGraphics Sys_CrashFrame SysLive_ReadDisplay
+        SysLive_ReadPresentation Sys_CvarInt motech_engine_cvars motech_engine_fixed_dt motech_engine_alpha
+        motech_engine_pump_input motech_engine_frame motech_engine_advance)
+    target_link_options(sys_test_frame_pace PRIVATE "LINKER:--wrap=${symbol}")
+endforeach()
+
 # The relative mouse capture policy of code/sys/sys_input.c over the MoTech decision in code/input/in_look.c.
 add_executable(sys_test_capture_policy test_capture_policy.c)
 target_link_libraries(sys_test_capture_policy PRIVATE rw_engine)

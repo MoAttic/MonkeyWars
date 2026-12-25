@@ -1,0 +1,77 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* The prepack screen (sys/sys_prepack.h) with no window: the same frame twice at odd sizes, the sizes and text it
+ * refuses, the hit areas of a very large frame and the calls with nothing to work on. */
+#include "sys/sys_prepack.h"
+#include "test_check.h"
+
+#include <stdint.h>
+#include <stdlib.h>
+#include <string.h>
+
+static const SysPrepackScreen screen = {
+    .title = "Game data needed",
+    .body = "Select your cartridge dump.\n\nIt is read once.",
+    .detail = "/home/player/.local/share/monkeywars/roms",
+    .primary = "Select ROM",
+    .secondary = "Quit",
+    .hint = "Enter or A to choose",
+};
+
+static void draws_the_same(uint32_t width, uint32_t height) {
+    const size_t bytes = (size_t)width * height * 4u;
+    uint8_t *first = malloc(bytes), *second = malloc(bytes);
+    Test_Check(first && second, "frames");
+    const SysPrepackInput input = {.focus = 0, .hover = -1};
+    SysPrepackFrame a, b;
+    char error[128];
+    Test_Check(Sys_PrepackRender(first, width, height, &screen, &input, &a, error, sizeof error), "the screen draws");
+    Test_Check(Sys_PrepackRender(second, width, height, &screen, &input, &b, nullptr, 0), "with no error buffer too");
+    Test_Check(memcmp(first, second, bytes) == 0, "the same input draws the same bytes");
+    Test_Check(a.button_count == 2 && a.glyphs_drawn == a.glyphs_expected && a.glyphs_drawn > 0, "every glyph");
+    free(first);
+    free(second);
+}
+
+int main(void) {
+    draws_the_same(1337, 777);
+    draws_the_same(419, 1999);
+
+    static uint8_t small[64 * 64 * 4];
+    const SysPrepackInput input = {.focus = 0, .hover = -1};
+    SysPrepackFrame frame;
+    char error[128];
+    static const uint32_t refused[][2] = {{0, 0}, {63, 64}, {64, 63}, {32769, 64}, {64, 32769}, {UINT32_MAX, UINT32_MAX}};
+    for (size_t i = 0; i < sizeof refused / sizeof refused[0]; ++i)
+        Test_Check(!Sys_PrepackRender(small, refused[i][0], refused[i][1], &screen, &input, &frame, error, sizeof error) &&
+                       error[0],
+                   "a size out of range is refused");
+    SysPrepackScreen bad = screen;
+    bad.notice = "bell \a";
+    Test_Check(!Sys_PrepackRender(small, 64, 64, &bad, &input, &frame, error, sizeof error) && strstr(error, "0x07"),
+               "a byte with no glyph is named");
+
+    char out[4];
+    Sys_PrepackAscii(out, sizeof out, nullptr);
+    Test_Check(out[0] == '\0', "no text is empty text");
+    Sys_PrepackAscii(out, 1, "abc");
+    Test_Check(out[0] == '\0', "room for the end only");
+    Sys_PrepackAscii(out, sizeof out, "\x80\t\nz");
+    Test_Check(!strcmp(out, "? \n"), "bytes outside the font, tabs and line feeds");
+    Sys_PrepackAscii(nullptr, 8, "x");
+
+    /* The hit areas of a 20000x10984 frame. */
+    const SysPrepackFrame large = {.button = {{8000, 9000, 1900, 640}, {10100, 9000, 1900, 640}}, .button_count = 2};
+    Test_Check(Sys_PrepackHit(&large, 8000.0f, 9000.0f) == 0 && Sys_PrepackHit(&large, 11999.0f, 9639.0f) == 1 &&
+                   Sys_PrepackHit(&large, 9900.0f, 9000.0f) == -1 && Sys_PrepackHit(&large, 19999.0f, 10983.0f) == -1,
+               "inside, the far corner, the gap and the frame corner");
+    Test_Check(Sys_PrepackHit(nullptr, 1.0f, 1.0f) == -1, "no frame has no button");
+    SysPrepackInput state = {.focus = 0, .hover = -1};
+    SDL_Event event = {0};
+    event.type = SDL_EVENT_QUIT;
+    Test_Check(Sys_PrepackEvent(nullptr, &large, &state, 1.0f, 1.0f) == SYS_PREPACK_NONE &&
+                   Sys_PrepackEvent(&event, nullptr, &state, 1.0f, 1.0f) == SYS_PREPACK_NONE &&
+                   Sys_PrepackEvent(&event, &large, nullptr, 1.0f, 1.0f) == SYS_PREPACK_NONE,
+               "an event with nothing to act on does nothing");
+    Test_Check(Sys_PrepackShow(nullptr) == SYS_PREPACK_NONE, "no screen shows nothing");
+    return 0;
+}

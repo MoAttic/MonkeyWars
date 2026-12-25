@@ -36,9 +36,9 @@ static bool refuse(char *error, size_t capacity, const char *program, const char
     char line[256];
     va_list args;
     va_start(args, format);
-    vsnprintf(line, sizeof line, format, args);
+    (void)vsnprintf(line, sizeof line, format, args);
     va_end(args);
-    snprintf(error, capacity, "%s: %s", program, line);
+    (void)snprintf(error, capacity, "%s: %s", program, line);
     return false;
 }
 
@@ -58,6 +58,8 @@ bool Sys_OptionsParse(int argc, char **argv, SysOptions *options, char *error, s
     for (int i = 1; i < argc; ++i) {
         const char *arg = argv[i];
         const char *value = i + 1 < argc ? argv[i + 1] : nullptr;
+        if (!arg)
+            return refuse(error, capacity, program, "argument %d is missing", i);
         if (!strcmp(arg, "+set") || !strcmp(arg, "+exec")) {
             const bool exec = arg[1] == 'e';
             const int needed = exec ? 1 : 2;
@@ -85,12 +87,12 @@ bool Sys_OptionsParse(int argc, char **argv, SysOptions *options, char *error, s
             options->version = true;
         } else if (!strcmp(arg, "--help") || !strcmp(arg, "-h")) {
             options->help = true;
-        } else if (!strcmp(arg, "--rom") && value) {
+        } else if (!strcmp(arg, "--rom") && value && value[0]) {
             options->rom = value;
             ++i;
         } else if (!strncmp(arg, "--rom=", 6) && arg[6]) {
             options->rom = arg + 6;
-        } else if (!strcmp(arg, "--user-dir") && value) {
+        } else if (!strcmp(arg, "--user-dir") && value && value[0]) {
             options->user_dir = value;
             ++i;
         } else if (!strncmp(arg, "--user-dir=", 11) && arg[11]) {
@@ -111,7 +113,7 @@ bool Sys_OptionsParse(int argc, char **argv, SysOptions *options, char *error, s
  * @param program Program name.
  */
 void Sys_OptionsUsage(FILE *out, const char *program) {
-    fprintf(out,
+    (void)fprintf(out,
             "usage: %s [--rom PATH] [--user-dir PATH] [--portable] [--version] [--help]\n"
             "          [+set NAME VALUE] [+exec FILE] [+demo [PLAYERS [CAMERAS [ARENA [MODE]]]]] [+quit]\n"
             "  --portable        keep settings, saves and extracted packs in the user folder beside the executable\n"
@@ -140,28 +142,38 @@ void Sys_OptionsUsage(FILE *out, const char *program) {
 static bool set_for_run(MoTechCvarRegistry *cvars, const char *name, const char *value, char *error, size_t capacity) {
     const MoTechCvar *cvar = motech_cvar_find(cvars, name);
     if (!cvar) {
-        snprintf(error, capacity, "runline: unknown cvar: %s", name);
+        (void)snprintf(error, capacity, "runline: unknown cvar: %s", name);
         return false;
     }
     SysOverride *slot = nullptr;
     for (size_t i = 0; i < override_count; ++i)
         if (!strcmp(overrides[i].name, cvar->name))
             slot = &overrides[i];
+    /* A new entry counts only once the cvar took the value, so a refused item leaves nothing to put back. */
+    SysOverride fresh = {0};
     if (!slot) {
-        if (override_count == SYS_OVERRIDE_MAX || strlen(cvar->name) >= sizeof slot->name ||
-            strlen(cvar->string) >= sizeof slot->prior) {
-            snprintf(error, capacity, "cannot keep the archived value of %s", name);
+        if (override_count == SYS_OVERRIDE_MAX || strlen(cvar->name) >= sizeof fresh.name ||
+            strlen(cvar->string) >= sizeof fresh.prior) {
+            (void)snprintf(error, capacity, "cannot keep the archived value of %s", name);
             return false;
         }
-        slot = &overrides[override_count++];
-        snprintf(slot->name, sizeof slot->name, "%s", cvar->name);
-        snprintf(slot->prior, sizeof slot->prior, "%s", cvar->string);
+        (void)snprintf(fresh.name, sizeof fresh.name, "%s", cvar->name);
+        (void)snprintf(fresh.prior, sizeof fresh.prior, "%s", cvar->string);
     }
-    if (motech_cvar_set(cvars, name, value) != MOTECH_OK) {
-        snprintf(error, capacity, "%s refused the value \"%.64s\"", name, value);
+    /* Release compares the whole stored text, so a value too long to remember would be archived. */
+    if (strlen(value) >= sizeof fresh.applied) {
+        (void)snprintf(error, capacity, "%s refused the value \"%.64s\": too long", name, value);
         return false;
     }
-    snprintf(slot->applied, sizeof slot->applied, "%s", motech_cvar_find(cvars, name)->string);
+    if (motech_cvar_set(cvars, name, value) != MOTECH_OK) {
+        (void)snprintf(error, capacity, "%s refused the value \"%.64s\"", name, value);
+        return false;
+    }
+    if (!slot) {
+        slot = &overrides[override_count++];
+        *slot = fresh;
+    }
+    (void)snprintf(slot->applied, sizeof slot->applied, "%s", motech_cvar_find(cvars, name)->string);
     return true;
 }
 
@@ -180,9 +192,14 @@ bool Sys_OptionsApply(MoTechEngine *engine, const SysOptions *options, char *err
         const SysRunItem *item = &options->items[i];
         if (item->exec) {
             char line[300];
-            snprintf(line, sizeof line, "exec \"%s\"", item->name);
+            /* A cut line would run another file, and a quote or a line break would end the name early. */
+            const int length = snprintf(line, sizeof line, "exec \"%s\"", item->name);
+            if (length < 0 || (size_t)length >= sizeof line || strpbrk(item->name, "\"\r\n")) {
+                (void)snprintf(error, capacity, "the script name is too long or holds a quote or line break");
+                return false;
+            }
             if (motech_console_exec(motech_engine_console(engine), line) != MOTECH_OK) {
-                snprintf(error, capacity, "cannot run the script %s", item->name);
+                (void)snprintf(error, capacity, "cannot run the script %s", item->name);
                 return false;
             }
         } else if (!set_for_run(cvars, item->name, item->value, error, capacity)) {

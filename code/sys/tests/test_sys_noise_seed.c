@@ -8,7 +8,7 @@
 static int failures;
 static void check(int ok, const char *what) {
     if (!ok) {
-        fprintf(stderr, "FAIL: %s\n", what);
+        (void)fprintf(stderr, "FAIL: %s\n", what);
         ++failures;
     }
 }
@@ -24,5 +24,13 @@ int main(void) {
     check(Sys_NoiseSeed() == SYS_NOISE_SEED_RANGE - 1u, "the largest draw stays in range");
     Sys_NoiseSeedSet(0);
     check(Sys_NoiseSeed() == 0, "a later set replaces the seed");
+    /* A second of draws at 984 Hz and at 37 Hz: every one lands in range and is the top half. */
+    static const uint32_t rates[] = {984, 37};
+    for (size_t r = 0; r < 2; ++r)
+        for (uint32_t i = 0; i < rates[r]; ++i) {
+            const uint32_t draw = i * UINT32_C(2654435761);
+            Sys_NoiseSeedSet(draw);
+            check(Sys_NoiseSeed() == draw / SYS_NOISE_SEED_RANGE, "the same draw gives the same seed");
+        }
     return failures ? EXIT_FAILURE : EXIT_SUCCESS;
 }

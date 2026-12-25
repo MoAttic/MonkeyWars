@@ -79,6 +79,8 @@ bool Sys_FrameQuitRequested(void) {
  */
 bool Sys_FrameCaps(SysFrameCaps *caps) {
     Sys_DisplayInfo info;
+    if (!caps)
+        return false;
     *caps = (SysFrameCaps){0};
     if (!window_open || !Sys_GetDisplayInfo(&info))
         return false;
@@ -126,15 +128,19 @@ static void display_realized(SysDisplay *out) {
  */
 bool Sys_FrameDisplayApply(const SysDisplay *requested, SysDisplay *effective, char *error, size_t capacity) {
     if (!window_open) {
-        snprintf(error, capacity, "the window is not open");
+        (void)snprintf(error, capacity, "the window is not open");
+        return false;
+    }
+    if (!requested || !effective) {
+        (void)snprintf(error, capacity, "settings: no display to apply");
         return false;
     }
     if (requested->aspect_ratio < 0 || requested->aspect_ratio > SYS_ASPECT_MAX) {
-        snprintf(error, capacity, "settings: invalid %s", SYS_CVAR_ASPECT_RATIO);
+        (void)snprintf(error, capacity, "settings: invalid %s", SYS_CVAR_ASPECT_RATIO);
         return false;
     }
     if (requested->mode < SYS_FRAME_WINDOWED || requested->mode > SYS_FRAME_FULLSCREEN || requested->render_scale < 1) {
-        snprintf(error, capacity, "settings: invalid display mode or render scale");
+        (void)snprintf(error, capacity, "settings: invalid display mode or render scale");
         return false;
     }
     SysDisplay current;
@@ -154,7 +160,7 @@ bool Sys_FrameDisplayApply(const SysDisplay *requested, SysDisplay *effective, c
     display_realized(effective);
     char step[128];
     static const char *const modes[] = {"windowed", "borderless", "fullscreen"};
-    snprintf(step, sizeof step, "Changed display (%s %ux%u, scale %d%%)", modes[effective->mode % 3], effective->width,
+    (void)snprintf(step, sizeof step, "Changed display (%s %ux%u, scale %d%%)", modes[effective->mode % 3], effective->width,
              effective->height, effective->render_scale);
     Sys_CrashRecordStep(step);
     return true;
@@ -198,14 +204,18 @@ static int set_swap(int mode) {
 bool Sys_FramePresentationApply(const SysPresentation *requested, SysPresentation *effective, char *error,
                                 size_t capacity) {
     if (!window_open) {
-        snprintf(error, capacity, "the window is not open");
+        (void)snprintf(error, capacity, "the window is not open");
+        return false;
+    }
+    if (!requested || !effective) {
+        (void)snprintf(error, capacity, "settings: no presentation to apply");
         return false;
     }
     if (requested->cap_policy < SYS_CAP_AUTO || requested->cap_policy > SYS_CAP_FIXED ||
         (requested->cap_policy == SYS_CAP_FIXED &&
          (requested->cap_hz < SYS_FPS_CAP_HZ_MIN || requested->cap_hz > SYS_FPS_CAP_HZ_MAX)) ||
         (requested->vrr && !requested->vsync)) {
-        snprintf(error, capacity, "frame cap %d/%u or swap mode vsync %d vrr %d is not valid", requested->cap_policy,
+        (void)snprintf(error, capacity, "frame cap %d/%u or swap mode vsync %d vrr %d is not valid", requested->cap_policy,
                  requested->cap_hz, requested->vsync, requested->vrr);
         return false;
     }
@@ -213,7 +223,7 @@ bool Sys_FramePresentationApply(const SysPresentation *requested, SysPresentatio
     if (!window_offscreen) {
         const int mode = requested->vsync ? (requested->vrr ? 2 : 1) : 0;
         if (set_swap(mode) != mode) {
-            snprintf(error, capacity, "Unsupported: %s %d and %s %d on this display", SYS_CVAR_VSYNC, requested->vsync,
+            (void)snprintf(error, capacity, "Unsupported: %s %d and %s %d on this display", SYS_CVAR_VSYNC, requested->vsync,
                      SYS_CVAR_VRR, requested->vrr);
             return false;
         }
@@ -245,6 +255,8 @@ void Sys_FrameReconcileSet(SysFrameReconcileFn fn, void *user) {
  * @return MOTECH_OK, or a negative MoTechStatus with the cause on stderr.
  */
 int Sys_FrameOpen(MoTechEngine *engine, bool offscreen) {
+    if (!engine)
+        return MOTECH_ERR_CONTRACT;
     const MoTechCvarRegistry *cvars = motech_engine_cvars(engine);
     SysDisplay display;
     SysPresentation presentation;
@@ -259,14 +271,14 @@ int Sys_FrameOpen(MoTechEngine *engine, bool offscreen) {
     if (!Sys_Init(&config)) {
         char cause[256];
         Sys_GetLastError(cause, sizeof cause);
-        fprintf(stderr, "frame: cannot open the window: %s\n", cause);
+        (void)fprintf(stderr, "frame: cannot open the window: %s\n", cause);
         return MOTECH_ERR_IO;
     }
     window_open = true;
     window_offscreen = offscreen;
     atomic_store(&quit_requested, false);
     if (!SDL_AddEventWatch(quit_watch, nullptr)) {
-        fprintf(stderr, "frame: cannot watch the window close\n");
+        (void)fprintf(stderr, "frame: cannot watch the window close\n");
         Sys_FrameClose();
         return MOTECH_ERR_IO;
     }
@@ -276,13 +288,13 @@ int Sys_FrameOpen(MoTechEngine *engine, bool offscreen) {
     /* Every display is applied, a plain window at its own size included: a compositor may hand a new window a size of
      * its own, and only the apply sets the requested size on the window and waits for the platform to take it. */
     if (!offscreen && !Sys_FrameDisplayApply(&display, &effective, error, sizeof error)) {
-        fprintf(stderr, "frame: the saved display is refused: %s\n", error);
+        (void)fprintf(stderr, "frame: the saved display is refused: %s\n", error);
         Sys_FrameClose();
         return MOTECH_ERR_UNSUPPORTED;
     }
     SysPresentation applied;
     if (!Sys_FramePresentationApply(&presentation, &applied, error, sizeof error)) {
-        fprintf(stderr, "frame: the saved presentation is refused: %s\n", error);
+        (void)fprintf(stderr, "frame: the saved presentation is refused: %s\n", error);
         Sys_FrameClose();
         return MOTECH_ERR_UNSUPPORTED;
     }
@@ -348,6 +360,8 @@ static uint64_t pace(uint64_t deadline, unsigned hz) {
  * @return MOTECH_OK after a quit, or a negative MoTechStatus when a frame failed.
  */
 int Sys_FrameRun(MoTechEngine *engine) {
+    if (!engine)
+        return MOTECH_ERR_CONTRACT;
     const double fixed_dt = motech_engine_fixed_dt(engine);
     const double fixed_hz = 1.0 / fixed_dt;
     uint64_t deadline = 0;
@@ -368,7 +382,7 @@ int Sys_FrameRun(MoTechEngine *engine) {
         if (reconcile_fn) {
             const int reconciled = reconcile_fn(reconcile_user);
             if (reconciled < 0) {
-                fprintf(stderr, "frame: the live settings are in an unknown state: %s\n", motech_status_name(reconciled));
+                (void)fprintf(stderr, "frame: the live settings are in an unknown state: %s\n", motech_status_name(reconciled));
                 result = reconciled;
                 break;
             }
@@ -398,7 +412,7 @@ int Sys_FrameRun(MoTechEngine *engine) {
             }
         }
         if (ticks < 0) {
-            fprintf(stderr, "frame: the engine frame failed: %s\n", motech_status_name(ticks));
+            (void)fprintf(stderr, "frame: the engine frame failed: %s\n", motech_status_name(ticks));
             result = ticks;
             break;
         }
@@ -417,7 +431,7 @@ int Sys_FrameRun(MoTechEngine *engine) {
             (void)window; /* the call is the check of the clock and the alpha, and the render reads its own window */
         }
         if (cadence != MOTECH_OK) {
-            fprintf(stderr, "frame: the picture cadence is refused: %s\n", motech_status_name(cadence));
+            (void)fprintf(stderr, "frame: the picture cadence is refused: %s\n", motech_status_name(cadence));
             result = cadence;
             break;
         }

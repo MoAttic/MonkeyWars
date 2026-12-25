@@ -29,7 +29,7 @@ static void say(MoTechConsole *console, const char *format, ...) {
     char line[LINE];
     va_list args;
     va_start(args, format);
-    vsnprintf(line, sizeof line, format, args);
+    (void)vsnprintf(line, sizeof line, format, args);
     va_end(args);
     motech_console_print(console, line);
 }
@@ -94,6 +94,10 @@ static void cheat_command(MoTechConsole *console, void *user, int argc, const ch
     (void)user;
     const char *verb = argc > 1 ? argv[1] : "list";
     int which = -1;
+    if (argc > 2 && (!strcmp(verb, "list") || !strcmp(verb, "unlock"))) {
+        say(console, "usage: cheat %s", verb);
+        return;
+    }
     if (!strcmp(verb, "list")) {
         for (int i = 0; i < cheat_ops.count; ++i)
             describe(console, i);
@@ -107,7 +111,7 @@ static void cheat_command(MoTechConsole *console, void *user, int argc, const ch
     }
     if (!strcmp(verb, "on") || !strcmp(verb, "off") || !strcmp(verb, "toggle")) {
         const int want = verb[0] == 'o' ? verb[1] == 'n' : -1;
-        if (argc != 3 || (strcmp(argv[2], "all") && !Com_MatchParseInt(argv[2], 0, cheat_ops.count - 1, &which))) {
+        if (argc != 3 || (strcmp(argv[2], "all") != 0 &&!Com_MatchParseInt(argv[2], 0, cheat_ops.count - 1, &which))) {
             say(console, "usage: cheat %s <0-%d|all>", verb, cheat_ops.count - 1);
             return;
         }
@@ -133,6 +137,8 @@ static void cheat_command(MoTechConsole *console, void *user, int argc, const ch
  * @return MOTECH_OK, or a negative MoTechStatus with no command left.
  */
 int Sys_CommandsRegister(MoTechEngine *engine, const SysCommandHooks *hooks) {
+    if (!engine)
+        return MOTECH_ERR_CONTRACT;
     MoTechConsole *console = motech_engine_console(engine);
     const SysCheatOps *cheats = hooks ? hooks->cheats : nullptr;
     if (commands_live || !hooks || !hooks->awards || !cheats || cheats->count <= 0 || !cheats->is_on || !cheats->set ||
@@ -169,17 +175,23 @@ int Sys_CommandsRegister(MoTechEngine *engine, const SysCommandHooks *hooks) {
  * @param argv The words.
  * @param error Receives the reason of a refusal.
  * @param capacity Size of the error buffer.
- * @return True when the demo is queued.
+ * @return True when the demo is queued. False without a word when there is no room for the reason.
  */
 bool Sys_CommandsDemo(int argc, const char *const *argv, char *error, size_t capacity) {
+    if (!error || !capacity)
+        return false;
     if (!commands_live) {
-        snprintf(error, capacity, "the console commands are not registered");
+        (void)snprintf(error, capacity, "the console commands are not registered");
+        return false;
+    }
+    if (argc < 0 || argc > SYS_DEMO_ARGS || (argc && !argv)) {
+        (void)snprintf(error, capacity, "+demo takes 0 to %d words", SYS_DEMO_ARGS);
         return false;
     }
     error[0] = '\0';
     if (!Com_MatchConsoleDemo(&match_console, argc, argv, error, capacity)) {
         if (!error[0])
-            snprintf(error, capacity, "couldn't start the demo");
+            (void)snprintf(error, capacity, "couldn't start the demo");
         return false;
     }
     return true;
@@ -191,7 +203,7 @@ bool Sys_CommandsDemo(int argc, const char *const *argv, char *error, size_t cap
  * @param engine Engine whose console took them.
  */
 void Sys_CommandsUnregister(MoTechEngine *engine) {
-    if (!commands_live)
+    if (!commands_live || !engine)
         return;
     MoTechConsole *console = motech_engine_console(engine);
     Com_AwardConsoleShutdown(&award_console);

@@ -244,6 +244,8 @@ void Sys_JobsSubmitOrRun(Sys_Jobs *jobs, Sys_JobFn run, void *context, Sys_JobFe
  * @return False when nothing was queued.
  */
 bool Sys_JobsRunOne(Sys_Jobs *jobs) {
+    if (!jobs)
+        return false;
     Job job;
     Sys_MutexLock(jobs->mutex);
     const bool took = take_locked(jobs, &job);
@@ -287,7 +289,7 @@ void Sys_JobsWait(Sys_Jobs *jobs, Sys_JobFence *fence) {
  * @return Its workers, 0 when every job runs on its submitter.
  */
 unsigned Sys_JobsWorkers(const Sys_Jobs *jobs) {
-    return jobs->worker_count;
+    return jobs ? jobs->worker_count : 0u;
 }
 
 /**
@@ -297,7 +299,7 @@ unsigned Sys_JobsWorkers(const Sys_Jobs *jobs) {
  * @return The most jobs it queues at once.
  */
 size_t Sys_JobsCapacity(const Sys_Jobs *jobs) {
-    return jobs->capacity;
+    return jobs ? jobs->capacity : 0;
 }
 
 /**
@@ -307,6 +309,8 @@ size_t Sys_JobsCapacity(const Sys_Jobs *jobs) {
  * @return The queued jobs.
  */
 size_t Sys_JobsQueued(Sys_Jobs *jobs) {
+    if (!jobs)
+        return 0;
     Sys_MutexLock(jobs->mutex);
     const size_t count = jobs->count;
     Sys_MutexUnlock(jobs->mutex);
@@ -320,6 +324,8 @@ size_t Sys_JobsQueued(Sys_Jobs *jobs) {
  * @return A copy of the counters.
  */
 Sys_JobsStats Sys_JobsGetStats(Sys_Jobs *jobs) {
+    if (!jobs)
+        return (Sys_JobsStats){0};
     Sys_MutexLock(jobs->mutex);
     const Sys_JobsStats stats = jobs->stats;
     Sys_MutexUnlock(jobs->mutex);

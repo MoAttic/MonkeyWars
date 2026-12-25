@@ -5,7 +5,9 @@
 
 static char paths[2][SYS_PATH_SIZE];
 
+/* Both user folders from one root. A refusal leaves no path behind. */
 static bool init_from_root(const char *root) {
+    Sys_PathsShutdown();
     if (!root || !root[0])
         return false;
     size_t len = strlen(root);
@@ -14,13 +16,21 @@ static bool init_from_root(const char *root) {
             break;
         --len;
     }
+    if (len >= SYS_PATH_SIZE)
+        return false;
     int data = snprintf(paths[SYS_PATH_DATA], SYS_PATH_SIZE, "%.*s", (int)len, root);
     int config = snprintf(paths[SYS_PATH_CONFIG], SYS_PATH_SIZE, "%.*s/config", (int)len, root);
-    return data > 0 && data < SYS_PATH_SIZE && config > 0 && config < SYS_PATH_SIZE &&
-           SDL_CreateDirectory(paths[SYS_PATH_DATA]) && SDL_CreateDirectory(paths[SYS_PATH_CONFIG]);
+    const bool made = data > 0 && data < SYS_PATH_SIZE && config > 0 && config < SYS_PATH_SIZE &&
+                      SDL_CreateDirectory(paths[SYS_PATH_DATA]) && SDL_CreateDirectory(paths[SYS_PATH_CONFIG]);
+    if (!made)
+        Sys_PathsShutdown();
+    return made;
 }
 
 bool Sys_PathsInit(const char *application_id) {
+    Sys_PathsShutdown();
+    if (!application_id || !application_id[0])
+        return false;
     const char *launcher_data = SDL_getenv("RECOMPLAUNCHER_DATA");
     if (launcher_data && launcher_data[0])
         return init_from_root(launcher_data);
@@ -66,7 +76,11 @@ const char *Sys_UserPath(Sys_PathKind kind) {
     return (unsigned)kind < 2 && paths[kind][0] ? paths[kind] : NULL;
 }
 bool Sys_ReadFile(const char *path, void *buffer, size_t capacity, size_t *size) {
+    if (!size)
+        return false;
     *size = 0;
+    if (!path || (!buffer && capacity))
+        return false;
     SDL_IOStream *stream = SDL_IOFromFile(path, "rb");
     if (!stream)
         return false;
@@ -87,6 +101,8 @@ void *Sys_LoadFile(const char *path, size_t maximum, size_t *size) {
     if (!size)
         return NULL;
     *size = 0;
+    if (!path)
+        return NULL;
     SDL_IOStream *stream = SDL_IOFromFile(path, "rb");
     if (!stream)
         return NULL;
@@ -109,7 +125,7 @@ bool Sys_CreateDirectory(const char *path) {
     return path && *path && SDL_CreateDirectory(path);
 }
 bool Sys_WriteFile(const char *path, const void *buffer, size_t size) {
-    if (!path || !*path)
+    if (!path || !*path || (!buffer && size))
         return false;
     /* The caller owns this destination. Never truncate its last complete file on failure. */
     char temporary[SYS_PATH_SIZE + 5];

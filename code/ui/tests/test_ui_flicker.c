@@ -1,91 +1,103 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The static of a standing pane: the wait, the pulses, their spacing and their depth, as the cartridge steps them. */
+/* The static of a standing pane: the wait, the dips of a burst, their depth and their rhythm, against the original's. */
 #include "mwui_flicker.h"
 
 #include "test_check.h"
 
-enum { TICKS = 200000 };
+enum { TICKS = 200000, LONGEST_BURST = 20 };
 
-/* A pane at rest keeps all its light, and every dim tick is one pulse, within the dips the cartridge rolls. */
-static void pulses_and_waits(void) {
+/* What a long run of a pane showed. */
+typedef struct {
+    int bursts, dips, dark_ticks, longest, sharp, slow, wrong;
+    float deepest, shallowest;
+} Run;
+
+/* Runs a pane and counts its bursts: a burst starts after a rest of the whole wait, and each dip starts with a sound. */
+static Run run_pane(uint32_t seed) {
     MwuiFlicker pane;
-    mwui_flicker_reset(&pane, 7u);
-    Test_Check(mwui_flicker_level(&pane) == 1.0f, "a pane rests at full light");
-    int pulses = 0, bursts = 0, in_burst = 0, last = 0, wrong = 0;
+    Run run = {.shallowest = 1.0f};
+    mwui_flicker_reset(&pane, seed);
+    int rest = 0, began = 0, dip = 0;
+    float peak = 0.0f;
     for (int tick = 1; tick <= TICKS; tick++) {
         const bool sounds = mwui_flicker_step(&pane);
-        const bool dim = pane.alpha != MWUI_FLICKER_REST;
-        wrong += sounds != dim;
-        if (!dim) {
+        run.wrong += pane.depth < 0.0f || pane.depth > 1.0f || (sounds && !(pane.depth > 0.0f));
+        if (sounds || !(pane.depth > 0.0f)) {
+            run.sharp += dip == 1 || dip == 2;
+            run.slow += dip >= MWUI_FLICKER_SLOW_LEAST;
+            run.wrong += dip == MWUI_FLICKER_SLOW_LEAST - 1 || dip >= MWUI_FLICKER_SLOW_LEAST + MWUI_FLICKER_SLOW_SPAN;
+            if (dip > 0) {
+                run.deepest = peak > run.deepest ? peak : run.deepest;
+                run.shallowest = peak < run.shallowest ? peak : run.shallowest;
+            }
+            dip = 0;
+            peak = 0.0f;
+        }
+        if (!(pane.depth > 0.0f)) {
+            rest++;
             continue;
         }
-        wrong += pane.alpha < MWUI_FLICKER_REST - MWUI_FLICKER_DIP_LEAST - MWUI_FLICKER_DIP_SPAN + 1;
-        wrong += pane.alpha > MWUI_FLICKER_REST - MWUI_FLICKER_DIP_LEAST;
-        const int gap = last ? tick - last : MWUI_FLICKER_WAIT_TICKS;
-        /* a gap of one to three ticks stays in the burst, any other one waited out the rest */
-        if (last && gap <= 3) {
-            in_burst++;
+        if (rest >= MWUI_FLICKER_WAIT_TICKS) {
+            run.wrong += !sounds;
+            run.bursts++;
+            began = tick;
         } else {
-            wrong += gap < MWUI_FLICKER_WAIT_TICKS;
-            bursts++;
-            in_burst = 1;
+            run.wrong += rest >= MWUI_FLICKER_GAP_SPAN;
         }
-        wrong += in_burst > MWUI_FLICKER_PULSES;
-        last = tick;
-        pulses++;
+        rest = 0;
+        run.dips += sounds;
+        run.dark_ticks++;
+        dip++;
+        peak = pane.depth > peak ? pane.depth : peak;
+        run.longest = tick - began + 1 > run.longest ? tick - began + 1 : run.longest;
     }
-    Test_Check(wrong == 0, "every pulse is one dim tick, one to three ticks apart, and a burst waits fifty ticks");
-    /* a wait of fifty ticks and a two in a hundred roll bring a burst about every hundred ticks */
-    Test_Check(bursts > TICKS / 130 && bursts < TICKS / 80, "a burst comes about every hundred ticks");
-    Test_Check(pulses > 2 * bursts && pulses < 4 * bursts, "a burst holds three pulses on the mean");
+    return run;
 }
 
-/* The burst of an arriving pane is dim at once and holds exactly the pulses asked. */
-static void burst_on_arrival(void) {
-    for (uint32_t seed = 1; seed <= 64; seed++) {
+/* The rhythm and the shape over many bursts: about one every three and a half seconds, sharp dips and slow ones mixed. */
+static void bursts_are_uneven(void) {
+    const Run run = run_pane(7u);
+    Test_Check(run.wrong == 0, "a dip starts with a sound, stays inside its depth and its length, and a burst waits first");
+    Test_Check(run.bursts > TICKS / 115 && run.bursts < TICKS / 95, "a burst comes about every 105 ticks, 3.5 seconds");
+    Test_Check(2 * run.dips > 3 * run.bursts && 2 * run.dips < 5 * run.bursts, "a burst holds about two dips");
+    Test_Check(run.longest <= LONGEST_BURST, "no burst is longer than 40 frames at 60 a second");
+    Test_Check(run.sharp > run.slow && run.slow > run.bursts / 3, "sharp dips are the most, and slow ones are common");
+    Test_Check(run.deepest > 0.99f && run.shallowest > 0.34f && run.shallowest < 0.37f, "the dips differ in depth");
+}
+
+/* A pane that arrives stands calm for its whole wait. */
+static void arrives_calm(void) {
+    for (uint32_t seed = 0; seed <= 64; seed++) {
         MwuiFlicker pane;
         mwui_flicker_reset(&pane, seed);
-        mwui_flicker_burst(&pane, MWUI_FLICKER_BURST_OPENED);
-        Test_Check(mwui_flicker_level(&pane) < 0.75f && mwui_flicker_level(&pane) > 0.35f, "the burst dims at once");
-        int more = 0;
+        Test_Check(pane.depth == 0.0f && pane.seed != 0u, "a pane rests at first, and a seed of zero is no dead stream");
+        int early = 0;
         for (int tick = 0; tick < MWUI_FLICKER_WAIT_TICKS; tick++) {
-            more += mwui_flicker_step(&pane);
+            early += mwui_flicker_step(&pane) || pane.depth != 0.0f;
         }
-        Test_Check(more == MWUI_FLICKER_BURST_OPENED - 1, "the burst holds the pulses asked and then rests");
+        Test_Check(early == 0, "nothing crackles before the wait is over");
     }
 }
 
-/* Two panes stand in the same state, member for member. */
-static bool same_state(const MwuiFlicker *a, const MwuiFlicker *b) {
-    bool same = a->seed == b->seed && a->running == b->running && a->wait == b->wait && a->at == b->at &&
-                a->count == b->count && a->alpha == b->alpha;
-    for (int i = 0; i < MWUI_FLICKER_PULSES; i++) {
-        same = same && a->hold[i] == b->hold[i] && a->value[i] == b->value[i];
-    }
-    return same;
-}
-
-/* One seed gives one run, and a seed of zero is no dead stream. */
+/* One seed gives one run, and another seed another one. */
 static void seeded_runs(void) {
-    MwuiFlicker a, b;
+    MwuiFlicker a, b, c;
     mwui_flicker_reset(&a, 42u);
     mwui_flicker_reset(&b, 42u);
-    int apart = 0;
+    mwui_flicker_reset(&c, 43u);
+    int apart = 0, other = 0;
     for (int tick = 0; tick < 2000; tick++) {
-        apart += mwui_flicker_step(&a) != mwui_flicker_step(&b) || a.alpha != b.alpha;
+        const bool sounds = mwui_flicker_step(&a);
+        apart += sounds != mwui_flicker_step(&b) || a.depth != b.depth || a.seed != b.seed;
+        other += sounds != mwui_flicker_step(&c);
     }
-    Test_Check(apart == 0 && same_state(&a, &b), "one seed gives one run");
-    mwui_flicker_reset(&a, 0u);
-    int sounded = 0;
-    for (int tick = 0; tick < 2000; tick++) {
-        sounded += mwui_flicker_step(&a);
-    }
-    Test_Check(sounded > 0, "a seed of zero still crackles");
+    Test_Check(apart == 0, "one seed gives one run");
+    Test_Check(other > 0, "another seed gives another run");
 }
 
 int main(void) {
-    pulses_and_waits();
-    burst_on_arrival();
+    bursts_are_uneven();
+    arrives_calm();
     seeded_runs();
     return 0;
 }

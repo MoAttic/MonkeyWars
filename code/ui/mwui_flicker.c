@@ -18,58 +18,63 @@ static int roll(MwuiFlicker *flicker, int limit) {
 }
 
 /**
- * Rolls a fresh burst without starting it.
+ * Starts the next dip of the burst, slow when it is its turn.
  * @param flicker The pane.
- * @param pulses The pulses to roll, 0 for a number rolled too.
  */
-static void roll_burst(MwuiFlicker *flicker, int pulses) {
-    flicker->running = false;
+static void start_dip(MwuiFlicker *flicker) {
+    flicker->length = flicker->dips == flicker->slow ? MWUI_FLICKER_SLOW_LEAST + roll(flicker, MWUI_FLICKER_SLOW_SPAN)
+                                                     : MWUI_FLICKER_SHARP_LEAST + roll(flicker, 2);
+    flicker->peak = (float)(MWUI_FLICKER_DEPTH_LEAST + roll(flicker, 101 - MWUI_FLICKER_DEPTH_LEAST)) / 100.0f;
     flicker->at = 0;
-    flicker->count = pulses > 0 ? pulses : roll(flicker, MWUI_FLICKER_PULSES) + 1;
-    if (flicker->count > MWUI_FLICKER_PULSES) {
-        flicker->count = MWUI_FLICKER_PULSES;
+}
+
+/**
+ * Moves the dip that runs by one tick: up to its depth in the first third, then down to nothing past its last tick.
+ * @param flicker The pane.
+ */
+static void run_dip(MwuiFlicker *flicker) {
+    const int top = (flicker->length + 2) / 3;
+    const int at = ++flicker->at;
+    flicker->depth = flicker->peak * (at <= top ? (float)at / (float)top
+                                                : (float)(flicker->length + 1 - at) / (float)(flicker->length + 1 - top));
+    if (at < flicker->length) {
+        return;
     }
-    for (int i = 0; i < flicker->count; i++) {
-        flicker->hold[i] = roll(flicker, 3) + 1;
-        flicker->value[i] = MWUI_FLICKER_REST - (MWUI_FLICKER_DIP_LEAST + roll(flicker, MWUI_FLICKER_DIP_SPAN));
+    flicker->length = 0;
+    if (--flicker->dips > 0) {
+        flicker->gap = roll(flicker, MWUI_FLICKER_GAP_SPAN);
+    } else {
+        flicker->wait = MWUI_FLICKER_WAIT_TICKS;
     }
 }
 
 void mwui_flicker_reset(MwuiFlicker *flicker, uint32_t seed) {
-    *flicker = (MwuiFlicker){.seed = seed ? seed : 1u, .alpha = MWUI_FLICKER_REST};
-    roll_burst(flicker, 0);
-}
-
-void mwui_flicker_burst(MwuiFlicker *flicker, int pulses) {
-    roll_burst(flicker, pulses);
-    flicker->running = true;
-    flicker->alpha = flicker->value[0];
+    *flicker = (MwuiFlicker){.seed = seed ? seed : 1u, .wait = MWUI_FLICKER_WAIT_TICKS};
 }
 
 bool mwui_flicker_step(MwuiFlicker *flicker) {
-    if (!flicker->running) {
-        flicker->alpha = MWUI_FLICKER_REST;
-        flicker->wait = flicker->wait > 1 ? flicker->wait - 1 : 0;
-        if (flicker->wait > 0 || roll(flicker, 100) >= MWUI_FLICKER_CHANCE) {
+    if (flicker->length > 0) {
+        run_dip(flicker);
+        return false;
+    }
+    flicker->depth = 0.0f;
+    if (flicker->dips > 0) {
+        if (flicker->gap > 0) {
+            --flicker->gap;
             return false;
         }
-        flicker->running = true;
-        flicker->alpha = flicker->value[flicker->at];
-        return true;
+    } else {
+        if (flicker->wait > 0) {
+            --flicker->wait;
+            return false;
+        }
+        if (roll(flicker, 100) >= MWUI_FLICKER_CHANCE) {
+            return false;
+        }
+        flicker->dips = 1 + roll(flicker, MWUI_FLICKER_DIPS);
+        flicker->slow = roll(flicker, flicker->dips + 1);
     }
-    flicker->alpha = MWUI_FLICKER_REST;
-    if (--flicker->hold[flicker->at] > 0 && flicker->at + 1 < flicker->count) {
-        return false;
-    }
-    if (++flicker->at >= flicker->count) {
-        roll_burst(flicker, 0);
-        flicker->wait = MWUI_FLICKER_WAIT_TICKS;
-        return false;
-    }
-    flicker->alpha = flicker->value[flicker->at];
+    start_dip(flicker);
+    run_dip(flicker);
     return true;
-}
-
-float mwui_flicker_level(const MwuiFlicker *flicker) {
-    return (float)flicker->alpha / (float)MWUI_FLICKER_REST;
 }

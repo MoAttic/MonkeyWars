@@ -22,6 +22,7 @@
 #include "../screens/select_state.h"
 #include "../screens/trials_screens.h"
 #include "../ui_scene.h"
+#include "../mwui_flicker.h"
 #include "../ui_screen.h"
 #include "../ui_text.h"
 
@@ -503,29 +504,26 @@ static void check_square_pixels(const MwuiTheme *theme, const UI_Assets *assets,
 }
 
 /**
- * Tells whether a draw is a flat color of the theme.
+ * Tells whether a draw is a part of a pane of glass: a flat color that is dim, warm and clear enough for the stone.
  * @param d the draw
- * @param argb the color
- * @param alpha the opacity it is drawn at
- * @return true for a draw with no picture in that color
+ * @return true for a part of a pane
  */
-static bool is_flat(const Draw *d, uint32_t argb, unsigned alpha)
+static bool is_pane(const Draw *d)
 {
-    return !d->pixels && d->color[0] == (uint8_t)(argb >> 16u) && d->color[1] == (uint8_t)(argb >> 8u) &&
-           d->color[2] == (uint8_t)argb && d->color[3] == alpha;
+    return !d->pixels && d->color[0] > 0 && d->color[0] <= 140 && d->color[0] >= d->color[1] && d->color[1] >= d->color[2] &&
+           d->color[3] > 0 && d->color[3] < 255;
 }
 
 /**
  * Checks a panel of glass at every size of the matrix: as wide as its rows ask and no wider, no skin and no focus bar, the
- * tint at half strength on the one pixel of its edge, 42 lines under the words and the same 42 over them at 1080 lines, and
- * the words in the exact colors of the glass.
+ * glass under the words, its dark bands once more over them, and the words in the exact colors of the glass.
  * @param theme the theme
  * @param assets the assets
  * @param api the renderer
  */
 static void check_glass(const MwuiTheme *theme, const UI_Assets *assets, const MoTechRendererApi *api)
 {
-    enum { PANEL = 66, LIT = 67, IDLE = 68, BANDS = 42 };
+    enum { PANEL = 66, LIT = 67, IDLE = 68 };
     static const float width = 122.5f, tall = 102.65f;
     static const MwuiNode rows[] = {
         {.kind = MWUI_BUTTON, .id = LIT, .text_key = "title", .min_h = 40.0f},
@@ -536,8 +534,6 @@ static void check_glass(const MwuiTheme *theme, const UI_Assets *assets, const M
         {.kind = MWUI_PANEL, .id = PANEL, .min_w = 122.5f, .pad_y = 9.2f, MWUI_CHILDREN(rows)},
         {.kind = MWUI_SPACER, .weight = 1.0f}};
     static const MwuiNode root = {.kind = MWUI_VBOX, MWUI_CHILDREN(middle)};
-    const uint32_t tint = theme->color[MWUI_COLOR_GLASS], line = theme->color[MWUI_COLOR_GLASS_LINE];
-    const uint32_t shade = theme->color[MWUI_COLOR_GLASS_SHADE];
     const uint8_t *ink = UI_AssetsInkFont(assets)->banks[0]->rgba;
     const UI_Scene scene = {.root = &root, .theme = theme, .design_w = theme->design_w, .design_h = theme->design_h,
                             .focus_id = LIT, .backdrop = UI_BACKDROP_ROCK, .text = words};
@@ -545,7 +541,6 @@ static void check_glass(const MwuiTheme *theme, const UI_Assets *assets, const M
         const float tw = (float)test_matrix_sizes[k].width, th = (float)test_matrix_sizes[k].height;
         const float scale = fminf(tw / theme->design_w, th / theme->design_h);
         UI_SceneClearAll();
-        /* Shown standing open: a pane that ticks open arrives in a burst of static. */
         Test_Check(UI_SceneShow(UI_LAYER_MENU, &scene), "a glass scene stands");
         reset(-1);
         Test_Check(UI_SceneEmit(assets, api, tw, th) == MOTECH_OK, "the glass draws at every matrix size");
@@ -553,31 +548,29 @@ static void check_glass(const MwuiTheme *theme, const UI_Assets *assets, const M
         Test_Check(row_of(UI_LAYER_MENU, PANEL, &box) && near((box.x1 - box.x0) * tw, width * scale, 2.0f) &&
                        near((box.y1 - box.y0) * th, tall * scale, 2.0f),
                    "the glass is as wide and as tall as its rows ask");
-        int whole = 0, soft = 0, under = 0, over = 0, lit = 0, idle = 0, skins = 0, last_word = -1, first_shade = -1;
+        int lit = 0, idle = 0, skins = 0, last_word = -1, first_word = -1, last_pane = -1, first_over = -1;
         float word_x0 = INFINITY, word_x1 = 0.0f;
         for (int i = 0; i < rec.count && i < MAX_DRAWS; ++i) {
             const Draw *d = &rec.log[i];
-            whole += is_flat(d, tint, tint >> 24u);
-            soft += is_flat(d, tint, (tint >> 24u) / 2u) && (d->dst.w == 1.0f || d->dst.h == 1.0f);
-            under += is_flat(d, line, line >> 24u);
-            over += is_flat(d, shade, shade >> 24u);
-            first_shade = first_shade < 0 && is_flat(d, shade, shade >> 24u) ? i : first_shade;
+            last_pane = is_pane(d) ? i : last_pane;
+            const bool over = !d->pixels && d->color[0] == 0 && d->color[3] > 0 && d->color[3] <= 26;
+            first_over = first_over < 0 && over ? i : first_over;
             const bool word = d->pixels == ink;
             last_word = word ? i : last_word;
-            if (word && d->color[0] == 0xE4) {
+            first_word = word && first_word < 0 ? i : first_word;
+            if (word && d->color[0] == 0xC2) {
                 word_x0 = fminf(word_x0, d->dst.x);
                 word_x1 = fmaxf(word_x1, d->dst.x + d->dst.w);
             }
-            lit += word && d->color[0] == 0xE4 && d->color[1] == 0xB4 && d->color[2] == 0x24 && d->color[3] == 255;
-            idle += word && d->color[0] == 0x9E && d->color[1] == 0x76 && d->color[2] == 0x20 && d->color[3] == 255;
+            lit += word && d->color[0] == 0xC2 && d->color[1] == 0x82 && d->color[2] == 0x09 && d->color[3] == 255;
+            idle += word && d->color[0] == 0x7F && d->color[1] == 0x56 && d->color[2] == 0x12 && d->color[3] == 255;
             skins += d->slice;
         }
         Test_Check(skins == 0, "the glass and its rows wear no skin and no focus bar");
         if (test_matrix_sizes[k].height < 240 || test_matrix_sizes[k].width < 426)
             continue;
-        Test_Check(whole == 1 && soft == 4, "one tint with a soft edge of one pixel");
-        Test_Check(under == over && under >= BANDS - 1 && under <= BANDS + 1, "42 lines under the words and over them");
-        Test_Check(lit > 0 && idle > 0 && first_shade > last_word, "the words stand under the shade in the glass colors");
+        Test_Check(last_pane >= 0 && last_pane < first_word, "the glass lies under the words");
+        Test_Check(lit > 0 && idle > 0 && first_over > last_word, "the words stand under the dark bands in the glass colors");
         /* A glyph ends in three clear columns, so half of them brings the ink of a line to the middle. */
         Test_Check(near((word_x0 + word_x1) * 0.5f, tw * 0.5f + 1.5f * theme->spacing.glass_font_px * scale, 0.002f * tw + 1.5f),
                    "the ink of a line stands in the middle");
@@ -586,25 +579,20 @@ static void check_glass(const MwuiTheme *theme, const UI_Assets *assets, const M
 }
 
 /**
- * Gives the alpha the tint of the first pane of the frame draws at, -1 for a frame with no pane.
- * @param theme the theme
- * @return the alpha
+ * Adds up how much of the stone the panes of the frame cover.
+ * @return the sum of the alphas of every part, 0 for a frame with no pane
  */
-static int pane_alpha(const MwuiTheme *theme)
+static int pane_cover(void)
 {
-    const uint32_t tint = theme->color[MWUI_COLOR_GLASS];
-    for (int i = 0; i < rec.count && i < MAX_DRAWS; ++i) {
-        const Draw *d = &rec.log[i];
-        if (!d->pixels && d->color[0] == (uint8_t)(tint >> 16u) && d->color[1] == (uint8_t)(tint >> 8u) &&
-            d->color[2] == (uint8_t)tint && d->dst.w > 1.0f && d->dst.h > 1.0f)
-            return d->color[3];
-    }
-    return -1;
+    int sum = 0;
+    for (int i = 0; i < rec.count && i < MAX_DRAWS; ++i)
+        sum += is_pane(&rec.log[i]) ? rec.log[i].color[3] : 0;
+    return sum;
 }
 
 /**
- * Checks the static of a pane standing open: still while it opens, a burst the tick it arrives, then on the ticks that
- * crackle and no others a dim pane with dim words. A page with no pane never crackles.
+ * Checks the static of a pane standing open: calm while it opens and for its whole wait, then dips that start on the ticks
+ * that crackle, while its words keep their light. A page with no pane never crackles.
  * @param theme the theme
  * @param assets the assets
  * @param api the renderer
@@ -616,35 +604,32 @@ static void check_static(const MwuiTheme *theme, const UI_Assets *assets, const 
     static const MwuiNode pane = {.kind = MWUI_PANEL, .id = 70, MWUI_CHILDREN(rows)};
     static const MwuiNode bare = {.kind = MWUI_VBOX, .id = 70, MWUI_CHILDREN(rows)};
     const uint8_t *ink = UI_AssetsInkFont(assets)->banks[0]->rgba;
-    const int rest = (int)(theme->color[MWUI_COLOR_GLASS] >> 24u);
     UI_Scene scene = {.root = &pane, .theme = theme, .design_w = theme->design_w, .design_h = theme->design_h,
                       .focus_id = ROW, .backdrop = UI_BACKDROP_ROCK, .text = words};
     UI_SceneClearAll();
     Test_Check(UI_SceneSet(UI_LAYER_MENU, &scene), "a pane sets");
     int events = 0;
-    for (int tick = 1; tick < MWUI_OPEN_TICKS; ++tick) {
+    for (int tick = 0; tick < MWUI_OPEN_TICKS + MWUI_FLICKER_WAIT_TICKS; ++tick) {
         UI_SceneTick(&events);
-        Test_Check(((unsigned)events & (unsigned)MWUI_EVENT_STATIC_SOUND) == 0u, "an opening pane does not crackle");
+        Test_Check(((unsigned)events & (unsigned)MWUI_EVENT_STATIC_SOUND) == 0u, "a pane opens and arrives calm");
     }
-    UI_SceneTick(&events);
     reset(-1);
-    Test_Check((events & MWUI_EVENT_OPENED) != 0 && UI_SceneEmit(assets, api, 1280, 720) == MOTECH_OK &&
-                   pane_alpha(theme) >= 0 && pane_alpha(theme) < rest,
-               "a pane bursts the tick it arrives");
-    int crackles = 0, wrong = 0;
+    Test_Check(UI_SceneEmit(assets, api, 1280, 720) == MOTECH_OK && pane_cover() > 0, "the pane stands");
+    const int rest = pane_cover();
+    int crackles = 0, wrong = 0, dips = 0;
     for (int tick = 0; tick < TICKS; ++tick) {
         UI_SceneTick(&events);
         reset(-1);
         Test_Check(UI_SceneEmit(assets, api, 1280, 720) == MOTECH_OK, "a standing pane draws");
-        const int alpha = pane_alpha(theme);
-        int word = -1;
-        for (int i = 0; i < rec.count && i < MAX_DRAWS && word < 0; ++i)
-            word = rec.log[i].pixels == ink ? rec.log[i].color[3] : -1;
+        const bool dips_now = pane_cover() < rest;
+        for (int i = 0; i < rec.count && i < MAX_DRAWS; ++i)
+            wrong += rec.log[i].pixels == ink && rec.log[i].color[3] != 255;
         const bool sounds = ((unsigned)events & (unsigned)MWUI_EVENT_STATIC_SOUND) != 0u;
         crackles += sounds;
-        wrong += (alpha < rest) != sounds || (word < 255) != sounds;
+        dips += dips_now;
+        wrong += sounds && !dips_now;
     }
-    Test_Check(crackles > 0 && wrong == 0, "the pane and its words dim on the ticks that crackle and no others");
+    Test_Check(crackles > 0 && dips >= crackles && wrong == 0, "every crackle starts a dip of the glass, and the words keep their light");
 
     scene.root = &bare;
     UI_SceneClearAll();
@@ -850,8 +835,8 @@ static void check_lifecycle(const MwuiTheme *theme, const UI_Assets *assets, con
                             const UI_Scene *scene, const uint8_t *panel_px)
 {
     (void)theme;
-    static const float open_x[7] = {1.0f / 3.0f, 2.0f / 3.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f};
-    static const float open_y[7] = {0.05f, 0.05f, 0.05f, 0.05f + 1.0f / 3.0f, 0.05f + 2.0f / 3.0f, 1.2f, 1.0f};
+    static const float open_x[MWUI_OPEN_TICKS] = {2.0f / 3.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f};
+    static const float open_y[MWUI_OPEN_TICKS] = {0.05f, 0.05f, 0.05f + 1.0f / 3.0f, 0.05f + 2.0f / 3.0f, 1.2f, 1.0f};
     const float tw = 1280.0f, th = 720.0f;
     UI_Scene opener = *scene;
     opener.backdrop = UI_BACKDROP_BLACK;
@@ -885,12 +870,12 @@ static void check_lifecycle(const MwuiTheme *theme, const UI_Assets *assets, con
         if (open_y[tick] >= 0.3f)
             Test_Check(near(box.y1 - box.y0, full_h * open_y[tick], 1.5f) && near((box.y0 + box.y1) * 0.5f, cy, 1.5f),
                        "the panel height follows the open curve about its own centre");
-        if (tick < 5)
+        if (tick < 4)
             Test_Check(rec.text_quads == 0, "the words stay hidden until both fractions reach one");
         else
             Test_Check(rec.text_quads > 0, "the words show when both fractions reach one");
     }
-    Test_Check(raised(events, MWUI_EVENT_OPENED) && UI_SceneSettled(UI_LAYER_MENU), "the seventh tick ends the opening");
+    Test_Check(raised(events, MWUI_EVENT_OPENED) && UI_SceneSettled(UI_LAYER_MENU), "the last tick ends the opening");
 
     Test_Check(!UI_SceneDismiss(UI_LAYER_HUD) && !UI_SceneDismiss(-1) && !UI_SceneDismiss(UI_LAYER_COUNT),
                "an empty or out of range layer cannot be dismissed");
@@ -911,9 +896,9 @@ static void check_lifecycle(const MwuiTheme *theme, const UI_Assets *assets, con
     }
     Test_Check(raised(events, MWUI_EVENT_CLOSED) && !UI_SceneActive() && UI_SceneTopLayer() == -1 &&
                    UI_SceneSettled(UI_LAYER_MENU),
-               "the seventh tick of a closing clears the scene");
+               "the last tick of a closing clears the scene");
 
-    /* A queued change closes the scene, holds, then opens the next one: 7 + hold + 7 ticks, the cues 10 ticks apart. */
+    /* A queued change closes the scene, holds, then opens the next one: 6 + 1 + 6 ticks, the cues 7 ticks apart. */
     static const MwuiNode next_rows[] = {{.kind = MWUI_BUTTON, .id = 95, .text_key = "back"}};
     static const MwuiNode next_root = {.kind = MWUI_PANEL, .id = 94, MWUI_CHILDREN(next_rows)};
     const UI_Scene next = {.root = &next_root, .theme = scene->theme, .design_w = scene->design_w,
@@ -931,7 +916,7 @@ static void check_lifecycle(const MwuiTheme *theme, const UI_Assets *assets, con
                "a queued change drops the input at once");
     Test_Check(UI_SceneQueue(UI_LAYER_MENU, &next), "a second change replaces the first");
     const int switch_ticks = MWUI_CLOSE_TICKS + MWUI_SWITCH_HOLD_TICKS + MWUI_OPEN_TICKS;
-    Test_Check(switch_ticks == 7 + MWUI_SWITCH_HOLD_TICKS + 7, "a switch is a close, a hold and an open");
+    Test_Check(switch_ticks == 6 + 1 + 6, "a switch is a close, a hold and an open");
     int close_tick = 0, open_tick = 0, close_sounds = 0, open_sounds = 0;
     for (int tick = 1; tick <= switch_ticks; ++tick) {
         UI_SceneTick(&events);
@@ -959,9 +944,9 @@ static void check_lifecycle(const MwuiTheme *theme, const UI_Assets *assets, con
                        "the hold drops the input");
         }
     }
-    Test_Check(close_sounds == 1 && open_sounds == 1 && close_tick == 1 && open_tick == close_tick + 10 &&
+    Test_Check(close_sounds == 1 && open_sounds == 1 && close_tick == 1 && open_tick == close_tick + 7 &&
                    open_tick == 1 + MWUI_CLOSE_TICKS + MWUI_SWITCH_HOLD_TICKS,
-               "the close sound comes on the first tick and the open sound once, ten ticks later");
+               "the close sound comes on the first tick and the open sound once, seven ticks later");
     Test_Check(raised(events, MWUI_EVENT_OPENED) && UI_SceneFocus(UI_LAYER_MENU) == 95, "the next scene opened with its focus");
     Test_Check(UI_SceneDismiss(UI_LAYER_MENU) && !UI_SceneDismiss(UI_LAYER_MENU), "the next scene dismisses");
 
@@ -993,6 +978,50 @@ static void check_lifecycle(const MwuiTheme *theme, const UI_Assets *assets, con
         UI_SceneTick(nullptr);
     Test_Check(UI_SceneActive() && !UI_SceneSettled(UI_LAYER_MENU) && UI_SceneDismiss(UI_LAYER_MENU) && !UI_SceneActive(),
                "a dismissal in the hold clears the layer");
+    UI_SceneClearAll();
+}
+
+/**
+ * Checks a calm pane of glass: it opens in five ticks and never past its size, its words are on it from the first tick, inside
+ * it at every size of the fold, and they leave with it.
+ * @param theme the theme
+ * @param assets the assets
+ * @param api the renderer
+ */
+static void check_unfold(const MwuiTheme *theme, const UI_Assets *assets, const MoTechRendererApi *api)
+{
+    static const MwuiNode rows[] = {{.kind = MWUI_BUTTON, .id = 91, .text_key = "title"}, {.kind = MWUI_BUTTON, .id = 92, .text_key = "back"}};
+    static const MwuiNode pane = {.kind = MWUI_PANEL, .id = 90, .calm = 1, MWUI_CHILDREN(rows)};
+    static const float height[MWUI_UNFOLD_TICKS] = {0.05f, 0.05f, 0.5f, 0.86f, 1.0f};
+    const uint8_t *ink = UI_AssetsInkFont(assets)->banks[0]->rgba;
+    const UI_Scene scene = {.root = &pane, .theme = theme, .design_w = theme->design_w, .design_h = theme->design_h,
+                            .focus_id = 91, .backdrop = UI_BACKDROP_ROCK, .text = words};
+    UI_SceneClearAll();
+    Test_Check(UI_SceneSet(UI_LAYER_MENU, &scene), "a calm pane sets");
+    UI_SceneRow full;
+    Test_Check(row_of(UI_LAYER_MENU, 90, &full), "the pane is listed");
+    const float full_h = (full.y1 - full.y0) * 720.0f;
+    for (int tick = 0; tick < MWUI_UNFOLD_TICKS + MWUI_CLOSE_TICKS - 1; ++tick) {
+        if (tick == MWUI_UNFOLD_TICKS)
+            Test_Check(UI_SceneSettled(UI_LAYER_MENU) && UI_SceneDismiss(UI_LAYER_MENU), "it is open after five ticks");
+        UI_SceneTick(nullptr);
+        reset(-1);
+        Test_Check(UI_SceneEmit(assets, api, 1280, 720) == MOTECH_OK, "a folding pane draws");
+        float y0 = INFINITY, y1 = 0.0f, x0 = INFINITY, x1 = 0.0f;
+        for (int i = 0; i < rec.count && i < MAX_DRAWS; ++i)
+            if (is_pane(&rec.log[i])) {
+                y0 = fminf(y0, rec.log[i].dst.y);
+                y1 = fmaxf(y1, rec.log[i].dst.y + rec.log[i].dst.h);
+                x0 = fminf(x0, rec.log[i].dst.x);
+                x1 = fmaxf(x1, rec.log[i].dst.x + rec.log[i].dst.w);
+            }
+        if (tick < MWUI_UNFOLD_TICKS)
+            Test_Check(near(y1 - y0, full_h * height[tick], 2.0f), "the height follows the curve and never passes the size");
+        MwuiRect ink_box = {0.0f, 0.0f, 0.0f, 0.0f};
+        Test_Check(bounds(ink, &ink_box) > 0 && ink_box.x0 >= x0 - 1.0f && ink_box.x1 <= x1 + 1.0f && ink_box.y0 >= y0 - 1.0f &&
+                       ink_box.y1 <= y1 + 1.0f,
+                   "the words fold inside the pane");
+    }
     UI_SceneClearAll();
 }
 
@@ -1140,7 +1169,8 @@ static void check_presented_hold(const UI_Assets *assets, const MoTechRendererAp
         }
     }
     UI_ScenePhaseSet(1.0);
-    Test_Check(bare == 8, "a change has exactly 8 presented frames with no panel");
+    /* the tick the closing ends on and the one the opening starts from still show a sliver, as the render blends the ticks */
+    Test_Check(bare == 2, "a change leaves the rock bare for the frames of its hold");
     UI_SceneClearAll();
 }
 
@@ -2217,6 +2247,7 @@ int main(void)
     check_wallpapers(theme, assets, &api, &scene);
     check_glass(theme, assets, &api);
     check_static(theme, assets, &api);
+    check_unfold(theme, assets, &api);
     check_lifecycle(theme, assets, &api, &scene, skin_px[MWUI_SKIN_SIDEBAR]);
     check_switch_sizes(theme, assets, &api, &scene, skin_px[MWUI_SKIN_SIDEBAR]);
     check_still(assets, &api, &scene, skin_px);

@@ -100,9 +100,8 @@ static void see_quad(Recorder *r, const MoTechQuad *q)
 {
     Seen *s = &r->seen;
     if (q->image == nullptr) {
-        /* A pane of glass is its tint: the inner fill and the four one pixel edges, together its whole box. */
-        const uint32_t glass = mwui_theme_shared()->color[MWUI_COLOR_GLASS];
-        if (q->color.r == (uint8_t)(glass >> 16u) && q->color.g == (uint8_t)(glass >> 8u) && q->color.b == (uint8_t)glass) {
+        /* A pane of glass is its bands and its sides, flat dim warm colors that together fill its whole box. */
+        if (q->color.r > 0 && q->color.r <= 140 && q->color.r >= q->color.g && q->color.g >= q->color.b && q->color.a < 255) {
             s->panel_x0 = s->panel_quads == 0 ? q->dst.x : fminf(s->panel_x0, q->dst.x);
             s->panel_y0 = s->panel_quads == 0 ? q->dst.y : fminf(s->panel_y0, q->dst.y);
             s->panel_x1 = fmaxf(s->panel_x1, q->dst.x + q->dst.w);

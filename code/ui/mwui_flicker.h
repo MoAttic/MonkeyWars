@@ -1,11 +1,14 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
  * @file mwui_flicker.h
- * @brief The static of a standing menu pane: the cartridge's flicker, one step a built menu frame.
+ * @brief The static of a standing menu pane: uneven bursts of dips, one step a built menu frame.
  *
- * A pane rests at full light. A wait of MWUI_FLICKER_WAIT_TICKS passes, then every tick has MWUI_FLICKER_CHANCE chances
- * in a hundred to start a burst of one to five pulses. A pulse is one tick of dimmed light, held one to three ticks. After
- * the last one the pane rests again and the wait starts over. Pure C, no clock and no renderer.
+ * A pane rests. A wait of MWUI_FLICKER_WAIT_TICKS passes, then every tick has MWUI_FLICKER_CHANCE chances in a hundred to
+ * start a burst of one to three dips. A sharp dip is there for one or two ticks. At most one dip of a burst is slow: it rises
+ * fast to its own depth and dies away slower. After the last one the pane rests again and the wait starts over. A pane that
+ * arrives waits first, so it stands calm. Measured on the original: 11 bursts of 7 to 25 frames at 60 a second, one about
+ * every three and a half seconds. The depth steps with the ticks at every render rate, or a sharp dip would blur. Pure C, no
+ * clock and no renderer.
  */
 #ifndef MWUI_FLICKER_H
 #define MWUI_FLICKER_H
@@ -14,36 +17,32 @@
 #include <stdint.h>
 
 enum {
-    MWUI_FLICKER_PULSES = 5,      /* the most pulses of one burst */
-    MWUI_FLICKER_WAIT_TICKS = 50, /* the ticks a pane rests before a burst can start again */
+    MWUI_FLICKER_DIPS = 3,        /* the most dips of one burst */
+    MWUI_FLICKER_WAIT_TICKS = 45, /* the ticks a pane rests before a burst can start */
     MWUI_FLICKER_CHANCE = 2,      /* of 100: the chance of each tick past the wait */
-    MWUI_FLICKER_REST = 110,      /* the alpha of the pane at rest */
-    MWUI_FLICKER_DIP_LEAST = 30,  /* the least a pulse takes from the rest alpha */
-    MWUI_FLICKER_DIP_SPAN = 40,   /* a pulse takes the least and up to this many less one more */
-    MWUI_FLICKER_BURST_OPENED = 4 /* the pulses a pane shows as soon as it has finished opening */
+    MWUI_FLICKER_SHARP_LEAST = 1, /* ticks of the shortest sharp dip, the longest has one more */
+    MWUI_FLICKER_SLOW_LEAST = 4,  /* ticks of the shortest slow dip */
+    MWUI_FLICKER_SLOW_SPAN = 5,   /* a slow dip takes the least and up to this many less one more */
+    MWUI_FLICKER_GAP_SPAN = 3,    /* between two dips lie up to this many ticks less one */
+    MWUI_FLICKER_DEPTH_LEAST = 35 /* of 100: the shallowest dip. The deepest is 100 */
 };
 
 typedef struct {
-    uint32_t seed;                  /* the state of the pane's own random stream, never zero */
-    bool running;                   /* a burst runs */
-    int wait;                       /* ticks left before a burst can start */
-    int at;                         /* the pulse of the burst that runs */
-    int count;                      /* the pulses of the burst */
-    int hold[MWUI_FLICKER_PULSES];  /* ticks each pulse still holds */
-    int value[MWUI_FLICKER_PULSES]; /* the alpha of each pulse */
-    int alpha;                      /* the alpha the pane draws at this tick, of MWUI_FLICKER_REST */
+    uint32_t seed; /* the state of the pane's own random stream, never zero */
+    int wait;      /* ticks left before a burst can start */
+    int dips;      /* dips of the burst that have not ended */
+    int slow;      /* the dip of the burst that is slow, counted down as dips is, 0 for none */
+    int gap;       /* ticks left before the next dip */
+    int length;    /* ticks of the dip that runs, 0 for none */
+    int at;        /* the tick of that dip */
+    float peak;    /* its depth */
+    float depth;   /* the depth at this tick, 0 at rest and at most 1 */
 } MwuiFlicker;
 
-/* Puts a pane at rest with no wait left. A seed of 0 is taken as 1. */
+/* Puts a pane at rest with its whole wait ahead. A seed of 0 is taken as 1. */
 void mwui_flicker_reset(MwuiFlicker *flicker, uint32_t seed);
 
-/* Starts a burst of pulses at once, its first one drawn this tick. 1 to MWUI_FLICKER_PULSES pulses. */
-void mwui_flicker_burst(MwuiFlicker *flicker, int pulses);
-
-/* One tick. True on a tick a new pulse starts, which the menu sounds. */
+/* One tick. True on a tick a dip starts, which the menu sounds. */
 bool mwui_flicker_step(MwuiFlicker *flicker);
-
-/* The share of its light the pane keeps this tick: 1 at rest. */
-float mwui_flicker_level(const MwuiFlicker *flicker);
 
 #endif

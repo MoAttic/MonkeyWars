@@ -16,7 +16,7 @@
 #include "COMMON/FIXED_STEP.H"
 #include "motech/status.h"
 
-/** The opening of the main menu takes the cartridge's seven ticks: no speedup and no slow down. */
+/** The opening of a panel takes the original's six ticks and the main menu's five: no speedup and no slow down. */
 static void check_open_speed(void)
 {
     MwuiTransition t;
@@ -28,10 +28,19 @@ static void check_open_speed(void)
         events |= (unsigned)mwui_transition_step(&t);
         ticks++;
     }
-    Test_Check(ticks == MWUI_OPEN_TICKS && ticks == 7, "the opening takes seven built frames, as the cartridge's");
+    Test_Check(ticks == MWUI_OPEN_TICKS && ticks == 6, "the opening takes six built frames, as the original's");
     Test_Check((events & (unsigned)MWUI_EVENT_OPENED) != 0u && mwui_transition_pose(&t).x == 1.0f && mwui_transition_pose(&t).y == 1.0f, "it lands at full extent");
-    /* 7 built frames of two steps at 60 a second is 233 ms: the opening is not run in less */
-    Test_Check(fabs((double)ticks * (double)GAME_TICKS_PER_FRAME / GAME_TICK_HZ - 14.0 / 60.0) < 1e-9, "233 ms at 60 steps");
+    /* 6 built frames of two steps at 60 a second is 200 ms: the opening is not run in less */
+    Test_Check(fabs((double)ticks * (double)GAME_TICKS_PER_FRAME / GAME_TICK_HZ - 12.0 / 60.0) < 1e-9, "200 ms at 60 steps");
+    Test_Check(mwui_transition_init(&t, MWUI_MOTION_UNFOLD) == MOTECH_OK && mwui_transition_open(&t) == MWUI_EVENT_OPEN_SOUND,
+               "a calm panel starts with the same cue");
+    float tallest = 0.0f;
+    for (ticks = 0; t.page.phase != MOTECH_UI_OPEN && ticks < 32; ticks++) {
+        (void)mwui_transition_step(&t);
+        tallest = fmaxf(tallest, mwui_transition_pose(&t).y);
+    }
+    Test_Check(ticks == MWUI_UNFOLD_TICKS && ticks == 5 && tallest == 1.0f, "a calm panel opens in five and never past its size");
+    Test_Check(mwui_transition_hold_ticks(&t) == MWUI_SWITCH_HOLD_TICKS, "it holds the rock as long as any panel");
 }
 
 /**
@@ -164,7 +173,7 @@ typedef struct SwitchTick {
 } SwitchTick;
 
 /**
- * Builds the 17 ticks of a screen change from the cartridge's curve: a close of an open panel, a hold, an open.
+ * Builds the 13 ticks of a screen change from the original's curve: a close of an open panel, a hold, an open.
  * @param ticks receives MWUI_CLOSE_TICKS + MWUI_SWITCH_HOLD_TICKS + MWUI_OPEN_TICKS ticks
  * @return the count
  */
@@ -180,7 +189,7 @@ static int switch_ticks(SwitchTick *ticks)
         (void)mwui_transition_step(&now);
         ticks[n].now = now;
     }
-    Test_Check(now.page.phase == MOTECH_UI_CLOSED && mwui_transition_pose(&now).x == 0.0f, "the closing ends in seven ticks with no width");
+    Test_Check(now.page.phase == MOTECH_UI_CLOSED && mwui_transition_pose(&now).x == 0.0f, "the closing ends in six ticks with no width");
     for (int i = 0; i < MWUI_SWITCH_HOLD_TICKS; ++i, ++n)
         ticks[n] = (SwitchTick){now, now};
     MwuiTransition opening;
@@ -195,13 +204,13 @@ static int switch_ticks(SwitchTick *ticks)
         ticks[n].now = now;
     }
     Test_Check(now.page.phase == MOTECH_UI_OPEN && mwui_transition_pose(&now).x == 1.0f &&
-                   mwui_transition_pose(&now).y == 1.0f, "the opening ends in seven ticks at full extent");
+                   mwui_transition_pose(&now).y == 1.0f, "the opening ends in six ticks at full extent");
     return n;
 }
 
 /**
  * Draws the whole screen change at one render rate: each render reads the extent at its own phase of the built frame, never
- * outside the two ticks it stands between, and the change spans 17 built frames of two steps, 567 ms.
+ * outside the two ticks it stands between, and the change spans 13 built frames of two steps, 433 ms.
  * @param rate the render rate
  * @param user the ticks of the change
  * @return 0 when every check passes
@@ -227,35 +236,35 @@ static int check_switch_render_rate(const TestMatrixRate *rate, void *user)
         Test_Check(shown.x >= xlo - 1e-6f && shown.x <= xhi + 1e-6f && shown.y >= ylo - 1e-6f && shown.y <= yhi + 1e-6f,
                    "no render shows an extent outside the two ticks it stands between");
     }
-    /* renders in 567 ms at the rate: the render rate is not capped at the 30 a second the ticks run at */
+    /* renders in 433 ms at the rate: the render rate is not capped at the 30 a second the ticks run at */
     Test_Check(fabs((double)renders - total * (double)rate->hz) <= 1.0 + 1e-9,
-               "the change is drawn at every render of its 567 ms");
+               "the change is drawn at every render of its 433 ms");
     return 0;
 }
 
 /**
- * Checks the screen change of the cartridge: a close, a hold, an open, 17 built frames, 567 ms, at every render rate.
+ * Checks the screen change of the original: a close, a hold, an open, 13 built frames, 433 ms, at every render rate.
  */
 static void check_screen_change(void)
 {
     SwitchTick ticks[MWUI_CLOSE_TICKS + MWUI_SWITCH_HOLD_TICKS + MWUI_OPEN_TICKS];
-    Test_Check(switch_ticks(ticks) == 17, "a screen change is 7 + 3 + 7 built frames");
+    Test_Check(switch_ticks(ticks) == 13, "a screen change is 6 + 1 + 6 built frames");
     Test_Check(MWUI_SWITCH_HOLD_TICKS > 0 && MWUI_SOUND_MOVE == 3713 && MWUI_SOUND_LEAVE == 3700 &&
                    MWUI_SOUND_CLOSE == 3702 && MWUI_SOUND_OPEN == 3703,
                "the cues are the cartridge's own ids");
     /* the close mirrors the open: y falls 1, 2/3, 1/3, 0.05, then x falls 2/3, 1/3, 0 */
-    static const float y_after[MWUI_CLOSE_TICKS] = {2.0f / 3.0f, 1.0f / 3.0f, 0.05f, 0.05f, 0.05f, 0.05f, 0.05f};
-    static const float x_after[MWUI_CLOSE_TICKS] = {1.0f, 1.0f, 1.0f, 2.0f / 3.0f, 1.0f / 3.0f, 0.0f, 0.0f};
-    /* the seventh tick leaves nothing to draw */
+    static const float y_after[MWUI_CLOSE_TICKS] = {2.0f / 3.0f, 1.0f / 3.0f, 0.05f, 0.05f, 0.05f, 0.05f};
+    static const float x_after[MWUI_CLOSE_TICKS] = {1.0f, 1.0f, 1.0f, 2.0f / 3.0f, 1.0f / 3.0f, 0.0f};
+    /* the last tick leaves nothing to draw */
     for (int i = 0; i < MWUI_CLOSE_TICKS - 1; ++i)
         Test_Check(fabsf(mwui_transition_pose(&ticks[i].now).y - y_after[i]) < 1e-5f &&
                        fabsf(mwui_transition_pose(&ticks[i].now).x - x_after[i]) < 1e-5f,
                    "the close shrinks the height by a third a tick, then the width");
     Test_Check(TestMatrix_EachRate(check_switch_render_rate, ticks) == 0, "the change draws smoothly at every matrix rate");
-    /* the change spans the same 567 ms however it is drawn: derived from the fixed step, not from a render rate */
-    const double seconds = 17.0 * (double)GAME_TICKS_PER_FRAME / GAME_TICK_HZ;
-    Test_Check(fabs(seconds - 17.0 * 2.0 / 60.0) < 1e-12 && fabs(seconds * 1000.0 - 566.6666667) < 1e-5,
-               "a screen change takes 567 ms at the 2 step frame");
+    /* the change spans the same 433 ms however it is drawn: derived from the fixed step, not from a render rate */
+    const double seconds = 13.0 * (double)GAME_TICKS_PER_FRAME / GAME_TICK_HZ;
+    Test_Check(fabs(seconds - 13.0 * 2.0 / 60.0) < 1e-12 && fabs(seconds * 1000.0 - 433.3333333) < 1e-5,
+               "a screen change takes 433 ms at the 2 step frame");
 }
 
 /**

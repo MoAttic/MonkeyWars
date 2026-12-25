@@ -348,7 +348,7 @@ static void test_skip_lands_on_main(void) {
     reset_world();
     assert(G_MenuTitleSkip() == MOTECH_OK);
     assert(fade_ends == 1 && closed_count == 1 && closed[0] == TITLE_OWNER_BACKDROP && opened_count == 0);
-    assert(cuts == 1 && cut_owner == TITLE_OWNER_MAIN && cut_how == UI_CUT_SETTLED);
+    assert(cuts == 1 && cut_owner == TITLE_OWNER_MAIN && cut_how == UI_CUT_OPENING);
     reset_world();
     hud_top = -1;
     assert(G_MenuTitleSkip() == MOTECH_OK && closed_count == 0 && cuts == 1);
@@ -358,15 +358,16 @@ static void test_skip_lands_on_main(void) {
     puts("ok: the skipped intro lands on the main menu");
 }
 
-/* Press enters the main menu on its own tick: no fade starts, the title's fade in ends and the menu stands open. */
+/* Press enters the main menu on its own tick: no fade starts, the title's fade in ends and the menu unfolds. */
 static void test_press_enters_main_at_once(void) {
     reset_world();
     const MwuiAction action = press(TITLE_ID_PRESS);
     assert(G_MenuTitleAction(TITLE_OWNER_PRESS, &action) == MOTECH_OK);
     assert(boot_presses == 1 && fade_ends == 1 && mode_fade_calls == 0 && fade_calls == 0);
     assert(closed_count == 1 && closed[0] == TITLE_OWNER_BACKDROP && opened_count == 0);
-    assert(cuts == 1 && cut_owner == TITLE_OWNER_MAIN && cut_how == UI_CUT_SETTLED);
-    assert(cue_plays == 1 && last_cue == MWUI_SOUND_OPEN);
+    assert(cuts == 1 && cut_owner == TITLE_OWNER_MAIN && cut_how == UI_CUT_OPENING);
+    /* the opening of the menu sounds its own cue */
+    assert(cue_plays == 0);
     landed = 1;
     for (int tick = 0; tick < 60; ++tick) {
         G_MenuTitleTick();

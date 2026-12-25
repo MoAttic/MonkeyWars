@@ -5,10 +5,11 @@
  * frontend update runs on (two retraces, thirty a second). The page holds only the phase and the progress, so a render at
  * any rate blends two ticks, and a close or an open that starts mid way continues from the progress the page stands at.
  *
- * Three motions, one per kind of screen:
- *  EXPAND  a panel over the rock or the match. Opening grows the width over 3 ticks, then the height over 3 ticks past 1
- *          (it lands on 1.2), then settles in 1: 7 ticks. Closing runs the height down, then the width, in 7 ticks. These
- *          are the curves of the cartridge's fade widget (SmpFade_CreateFadeWidget, Smp_UpdateFadeProgress).
+ * Four motions, one per kind of screen:
+ *  EXPAND  a panel over the rock or the match. Opening grows the width over 2 ticks, then the height over 3 ticks past 1
+ *          (it lands on 1.2), then settles in 1: 6 ticks. Closing runs the height down, then the width, in 6 ticks.
+ *  UNFOLD  the same for a panel that lands on its size with no spring, as the main menu does: 5 ticks to open. Both are
+ *          measured frame by frame on the original: a change of panels takes 24 frames at 60 a second, 26 with the spring.
  *  DOORS   the steel consoles of a cartridge page. They leave past the two sides of the screen in 4 ticks and come back in
  *          3, measured on a native capture.
  *  INSTANT a pause panel over the running match, which the cartridge puts up and takes down in one frame.
@@ -24,7 +25,13 @@
 extern "C" {
 #endif
 
-typedef enum { MWUI_MOTION_EXPAND = 0, MWUI_MOTION_DOORS, MWUI_MOTION_INSTANT, MWUI_MOTION_COUNT } MwuiMotion;
+typedef enum {
+    MWUI_MOTION_EXPAND = 0,
+    MWUI_MOTION_UNFOLD,
+    MWUI_MOTION_DOORS,
+    MWUI_MOTION_INSTANT,
+    MWUI_MOTION_COUNT
+} MwuiMotion;
 
 /* Sound ids the cartridge plays at the start of an opening and of a closing. */
 enum { MWUI_SOUND_OPEN = 3703, MWUI_SOUND_CLOSE = 3702 };
@@ -33,7 +40,13 @@ enum { MWUI_SOUND_OPEN = 3703, MWUI_SOUND_CLOSE = 3702 };
 enum { MWUI_SOUND_STATIC = 3701 };
 
 /* Menu ticks of a whole motion, each one built cartridge frame. */
-enum { MWUI_OPEN_TICKS = 7, MWUI_CLOSE_TICKS = 7, MWUI_DOOR_OPEN_TICKS = 3, MWUI_DOOR_CLOSE_TICKS = 4 };
+enum {
+    MWUI_OPEN_TICKS = 6,
+    MWUI_UNFOLD_TICKS = 5,
+    MWUI_CLOSE_TICKS = 6,
+    MWUI_DOOR_OPEN_TICKS = 3,
+    MWUI_DOOR_CLOSE_TICKS = 4
+};
 
 /* The seconds of one menu tick. */
 #define MWUI_TICK_SECONDS (1.0 / 30.0)
@@ -41,9 +54,9 @@ enum { MWUI_OPEN_TICKS = 7, MWUI_CLOSE_TICKS = 7, MWUI_DOOR_OPEN_TICKS = 3, MWUI
 /* The cue of a list cursor move (SmpButton_SelectNextListEntry) and of a screen leaving the stack (SmpButton focus tick). */
 enum { MWUI_SOUND_MOVE = 3713, MWUI_SOUND_LEAVE = 3700 };
 
-/* Ticks a screen change holds between the end of a panel's closing and the start of the next opening. Measured on a
- * native clip: frames 1597 to 1604 are 8 presented frames with no panel at 60 Hz. Doors and pause panels hold none. */
-enum { MWUI_SWITCH_HOLD_TICKS = 3 };
+/* Ticks a screen change holds between the end of a panel's closing and the start of the next opening. The original leaves
+ * the rock bare for 2 of its frames: the one the closing ends on and this one. Doors and pause panels hold none. */
+enum { MWUI_SWITCH_HOLD_TICKS = 1 };
 
 /* The bits a step and a request answer. MOVE_SOUND is raised by the input when the focus moves to another id. */
 enum {

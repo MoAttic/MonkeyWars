@@ -56,21 +56,16 @@ static const MwuiTheme k_shared = {
             [MWUI_COLOR_PAUSE_TEXT_DISABLED] = 0xA0E8DABCu,
             [MWUI_COLOR_PAUSE_FOCUS] = 0x15FFFFFFu,
             [MWUI_COLOR_GOLD] = 0xFFEE9C00u,
-            /* The glass keeps 0.56 of the stone. Its line keeps 0.43 of what the clear part shows: 0.56 under the words and
-             * 0.77 again over them, so a letter that crosses a line loses less light than the stone behind it. */
-            [MWUI_COLOR_GLASS] = 0x70472A03u,
-            [MWUI_COLOR_GLASS_LINE] = 0x70000000u,
-            [MWUI_COLOR_GLASS_SHADE] = 0x3B000000u,
-            [MWUI_COLOR_GLASS_TEXT] = 0xFF9E7620u,
-            [MWUI_COLOR_GLASS_TEXT_FOCUS] = 0xFFE4B424u,
+            /* The words of the glass, measured on the original. */
+            [MWUI_COLOR_GLASS_TEXT] = 0xFF7F5612u,
+            [MWUI_COLOR_GLASS_TEXT_FOCUS] = 0xFFC28209u,
             /* A greyed row of the archive draws half as strong as an idle one. */
-            [MWUI_COLOR_GLASS_TEXT_DISABLED] = 0x689E7620u,
+            [MWUI_COLOR_GLASS_TEXT_DISABLED] = 0x687F5612u,
         },
     /* Spacing in design units of the page: panel padding, row slot, row gap, the notice line (14.25 with the gap, the 64
      * pixel pitch of a native frame at 1920 by 1080), the slider frame width, the scroll bar, the
      * width range of a centred panel and the font pixel. One font pixel is one column of the archive's 284 column grid,
-     * which covers the 4:3 middle of the design: 240 * 4 / 3 / 284. A row of glass draws it 1.12 times larger, and a band
-     * of the glass is 11 rows of 1080. */
+     * which covers the 4:3 middle of the design: 240 * 4 / 3 / 284. A row of glass draws it 1.12 times larger. */
     .spacing = {.pad = 8.0f,
                 .gap = 2.0f,
                 .row_h = 15.0f,
@@ -80,8 +75,19 @@ static const MwuiTheme k_shared = {
                 .panel_min_w = 180.0f,
                 .panel_max_w = 340.0f,
                 .font_px = 320.0f / 284.0f,
-                .glass_font_px = 1.12f * 320.0f / 284.0f,
-                .glass_pitch = 11.0f * 240.0f / 1080.0f},
+                .glass_font_px = 1.12f * 320.0f / 284.0f},
+    /* Measured frame by frame on the original in an emulator, on 1632 bands of 14 panes and on one burst of static: a pane is
+     * dark at its top and clears toward its foot, 104 bands stand in the height of the window and half of each is dark, and
+     * the edge clears over one pixel of its 480 lines. Static halves the warm light and lets more stone through at the foot. */
+    .glass = {.keep = {0.18f, 0.22f, 0.31f, 0.36f, 0.48f, 0.53f},
+              .more = {0.045f, 0.087f, 0.128f, 0.154f, 0.147f, 0.212f},
+              .warm_left = 0.51f,
+              .light = {36.0f, 24.0f, 6.0f},
+              .dim = {5.0f, 5.0f, 5.0f},
+              .over = 0.1f,
+              .pitch = 240.0f / 104.0f,
+              .dark = 0.5f,
+              .edge = 240.0f / 480.0f},
 };
 
 const MwuiTheme *mwui_theme_shared(void)
@@ -121,8 +127,7 @@ static const char *const k_color_names[MWUI_COLOR_COUNT] = {"text", "text_focus"
                                                             "text_subtle", "backdrop_dim", "rim", "fade",
                                                             "row", "row_focus", "row_disabled",
                                                             "pause_tint", "pause_text", "pause_text_disabled",
-                                                            "pause_focus", "gold", "glass", "glass_line",
-                                                            "glass_shade", "glass_text", "glass_text_focus",
+                                                            "pause_focus", "gold", "glass_text", "glass_text_focus",
                                                             "glass_text_disabled"};
 
 int mwui_theme_audit(const MwuiTheme *theme, char *report, int capacity)
@@ -189,7 +194,12 @@ int mwui_theme_audit(const MwuiTheme *theme, char *report, int capacity)
         defect(&r, "spacing font_px: not above zero%s%s\n", "", "");
     if (!(sp->glass_font_px > 0.0f))
         defect(&r, "spacing glass_font_px: not above zero%s%s\n", "", "");
-    if (!(sp->glass_pitch > 0.0f))
-        defect(&r, "spacing glass_pitch: not above zero%s%s\n", "", "");
+    const MwuiGlass *glass = &theme->glass;
+    for (int i = 0; i < MWUI_GLASS_STEPS; i++)
+        if (!(glass->keep[i] > 0.0f) || !(glass->more[i] >= 0.0f) || !(glass->keep[i] + glass->more[i] < 1.0f))
+            defect(&r, "glass keep: not between none and all of the stone%s%s\n", "", "");
+    if (!(glass->pitch > 0.0f) || !(glass->edge > 0.0f) || !(glass->dark > 0.0f) || !(glass->dark < 1.0f) ||
+        !(glass->over >= 0.0f) || !(glass->over < 1.0f) || !(glass->warm_left >= 0.0f) || !(glass->warm_left <= 1.0f))
+        defect(&r, "glass band: a share or a size out of range%s%s\n", "", "");
     return r.defects;
 }

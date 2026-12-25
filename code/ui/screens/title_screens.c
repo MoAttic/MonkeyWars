@@ -207,11 +207,14 @@ static const MwuiNode *unpack_wipe(void *state, int *focus_id) {
     return sweep_cover(&cover, TitleWhoosh_Frame());
 }
 
-/* The main menu in design units: a pane of glass 551 by 462 pixels large at 1080 lines, its five rows 77.6 pixels apart. */
-#define MAIN_PANEL_W 122.5f
-#define MAIN_ROW_H 15.25f
+/* The main menu in design units: a pane of glass 780 by 616 pixels large at 1080 lines, the share of the picture the original
+ * gives it, 40 percent of the width and 57 of the height. Its five rows stand 108 pixels apart, in letters 1.18 times larger
+ * than those of a page of settings. */
+#define MAIN_PANEL_W 173.3f
+#define MAIN_ROW_H 22.1f
 #define MAIN_PAD_Y 9.2f
-#define MAIN_ROW(row, key) {.kind = MWUI_BUTTON, .id = (row), .text_key = (key), .min_h = MAIN_ROW_H}
+#define MAIN_LETTERS 1.18f
+#define MAIN_ROW(row, key) {.kind = MWUI_BUTTON, .id = (row), .text_key = (key), .min_h = MAIN_ROW_H, .letters = MAIN_LETTERS}
 
 /**
  * Builds the main menu tree, a pane of scanline glass on the bare rock, or the current whoosh frame while the sweep runs.
@@ -230,7 +233,7 @@ static const MwuiNode *menu_layout(void *state, int *focus_id) {
     };
     static const MwuiNode column[] = {
         TITLE_SPACER,
-        {.kind = MWUI_PANEL, .min_w = MAIN_PANEL_W, .pad_y = MAIN_PAD_Y, MWUI_CHILDREN(rows)},
+        {.kind = MWUI_PANEL, .min_w = MAIN_PANEL_W, .pad_y = MAIN_PAD_Y, .calm = 1, MWUI_CHILDREN(rows)},
         TITLE_SPACER,
     };
     static const MwuiNode root = {.kind = MWUI_VBOX, MWUI_CHILDREN(column)};

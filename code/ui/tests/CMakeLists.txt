@@ -19,6 +19,7 @@ ui_unit(filter test_ui_filter.c "${UI_SRC}/ui_filter.c")
 ui_unit(menu_rock test_menu_rock.c "${UI_SRC}/menu_rock.c")
 ui_unit(preview_fit test_preview_fit.c)
 ui_unit(flicker test_ui_flicker.c "${UI_SRC}/mwui_flicker.c")
+ui_unit(glass test_ui_glass.c "${UI_SRC}/ui_glass.c" "${UI_SRC}/mwui_theme.c")
 
 # The units that run on the slice libraries: the UI itself and the asset readers it calls.
 if(TARGET rw_ui)

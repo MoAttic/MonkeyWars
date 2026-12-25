@@ -234,8 +234,8 @@ static void forget_cues(void)
 }
 
 /**
- * Checks one host rate: a screen change of an open screen spans 17 built frames however fast the host renders, the close
- * sound comes on the first and the open sound ten frames later, and the input of the close and the hold is dropped while
+ * Checks one host rate: a screen change of an open screen spans 13 built frames however fast the host renders, the close
+ * sound comes on the first and the open sound seven frames later, and the input of the close and the hold is dropped while
  * the queued open still fires.
  * @param rate the matrix rate
  * @param user unused
@@ -267,16 +267,16 @@ static int check_switch_at_rate(const TestMatrixRate *rate, void *user)
         }
     }
     const int span = MWUI_CLOSE_TICKS + MWUI_SWITCH_HOLD_TICKS + MWUI_OPEN_TICKS;
-    Test_Check(g_frame == span && span == 17, "the switch takes 17 built frames at the rate");
-    Test_Check(dropped == 2 && g_cue_close == 1 && g_cue_open == 1 && g_cue_close_frame == 1 && g_cue_open_frame == 11 &&
+    Test_Check(g_frame == span && span == 13, "the switch takes 13 built frames at the rate");
+    Test_Check(dropped == 2 && g_cue_close == 1 && g_cue_open == 1 && g_cue_close_frame == 1 && g_cue_open_frame == 8 &&
                    g_cue_open_frame - g_cue_close_frame == 1 + MWUI_CLOSE_TICKS + MWUI_SWITCH_HOLD_TICKS - 1,
-               "the close sound comes first and the queued open sound fires ten frames later");
+               "the close sound comes first and the queued open sound fires seven frames later");
     Test_Check(g_cue_leave == 0, "the close half of a switch sounds no focus tick");
-    /* the wall time: 17 frames of two steps at 60 a second, 567 ms, to within one host frame */
+    /* the wall time: 13 frames of two steps at 60 a second, 433 ms, to within one host frame */
     const double seconds = (double)frames / (double)rate->hz;
     const double built = (double)span * (double)GAME_TICKS_PER_FRAME / GAME_TICK_HZ;
     Test_Check(seconds >= built - 1e-9 && seconds <= built + 1.0 / (double)rate->hz + 1e-9,
-               "the switch lasts 567 ms at the 2 step frame, derived from the rate");
+               "the switch lasts 433 ms at the 2 step frame, derived from the rate");
     Test_Check(UI_ScreenInput(MWUI_IN_ACCEPT, 0, 0.0f, 0.0f) == MOTECH_OK && g_actions == actions + 1 && g_last_owner == OWNER_SIDE,
                "the opened screen takes the input again");
     return 0;

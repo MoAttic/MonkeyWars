@@ -98,8 +98,8 @@ static int title_boot(const MwuiAction *action) {
 }
 
 /**
- * Puts the main menu in the place of the title: the backdrop closes and the menu stands open at once, with no fade, no
- * black and no opening.
+ * Puts the main menu in the place of the title: the backdrop closes at once, with no fade and no black, and the menu unfolds
+ * from the bare rock with its open cue.
  * @return MOTECH_OK or the status of the screen change.
  */
 static int title_enter_menu(void) {
@@ -109,14 +109,14 @@ static int title_enter_menu(void) {
             return status;
         }
     }
-    return UI_ScreenCut(TITLE_OWNER_MAIN, UI_CUT_SETTLED);
+    return UI_ScreenCut(TITLE_OWNER_MAIN, UI_CUT_OPENING);
 }
 
 /**
- * Answers an action on the press any button page: the main menu stands in its place at once, with the open cue. A press
+ * Answers an action on the press any button page: the main menu unfolds in its place, with the open cue. A press
  * while the session changes mode is not taken.
  * @param action The solved action.
- * @return MOTECH_OK or the status of the screen change or of the cue.
+ * @return MOTECH_OK or the status of the screen change.
  */
 static int title_press(const MwuiAction *action) {
     if (action->kind != MWUI_ACT_ACTIVATE) {
@@ -126,17 +126,11 @@ static int title_press(const MwuiAction *action) {
         return MOTECH_OK;
     }
     G_BootPress();
-    const int entered = title_enter_menu();
-    if (entered != MOTECH_OK) {
-        return entered;
-    }
-    const S_EventSource source = {.gain = 1.0f, .pitch = 1.0f};
-    uint32_t voice = 0;
-    return S_EventPlay(MWUI_SOUND_OPEN, &source, &voice);
+    return title_enter_menu();
 }
 
 /**
- * Takes the press of the title when the intro is skipped: the main menu stands in the place of the press page at once.
+ * Takes the press of the title when the intro is skipped: the main menu unfolds in the place of the press page.
  * @return MOTECH_OK, MOTECH_ERR_CONTRACT when the session still changes mode, or the status of the screen change.
  */
 int G_MenuTitleSkip(void) {

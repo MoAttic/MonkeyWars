@@ -219,20 +219,23 @@ static const OptRow k_credits_rows[] = {
 static_assert(sizeof k_credits_rows / sizeof k_credits_rows[0] == OPT_CREDITS_SHOWN + 1, "a row for each line shown");
 
 #define PAGE(id, label, width, rows) \
-    {id, label, nullptr, 0, (width), rows, (int)(sizeof(rows) / sizeof((rows)[0])), false}
+    {id, label, nullptr, 0, (width), rows, (int)(sizeof(rows) / sizeof((rows)[0])), false, 0.0f, 0.0f, 0.0f}
+/* The first page of the options: a pane 1060 by 708 pixels large at 1080 lines, with larger words and GO BACK set apart. */
+#define ROOT_PAGE(id, label, rows) \
+    {id, label, nullptr, 0, 235.6f, rows, (int)(sizeof(rows) / sizeof((rows)[0])), false, 17.6f, 1.15f, 3.8f}
 /* A page whose cursor opens on GO BACK, its last row. */
 #define BACK_PAGE(id, label, width, rows) \
-    {id, label, nullptr, 0, (width), rows, (int)(sizeof(rows) / sizeof((rows)[0])), true}
+    {id, label, nullptr, 0, (width), rows, (int)(sizeof(rows) / sizeof((rows)[0])), true, 0.0f, 0.0f, 0.0f}
 #define TAB_PAGE(id, label, tabs_arr, width, rows) \
     {id, label, (tabs_arr), (int)(sizeof(tabs_arr) / sizeof((tabs_arr)[0])), (width), rows, \
-     (int)(sizeof(rows) / sizeof((rows)[0])), false}
+     (int)(sizeof(rows) / sizeof((rows)[0])), false, 0.0f, 0.0f, 0.0f}
 
 static const OptPage k_pages[] = {
     PAGE(4, "Archive options", 280.0f, k_archive_rows),
     PAGE(6, "Volume options", 260.0f, k_volume_rows),
     PAGE(13, "Volume sliders", 260.0f, k_popup_rows),
     BACK_PAGE(28, "Cheats archive", 240.0f, k_cheat_rows),
-    PAGE(20001, "Options", 180.0f, k_options_rows),
+    ROOT_PAGE(20001, "Options", k_options_rows),
     TAB_PAGE(20002, "Video options", k_video_tabs, 300.0f, k_video_rows),
     TAB_PAGE(20005, "Game options", k_game_tabs, 290.0f, k_game_rows),
     PAGE(20028, "Sound options", 260.0f, k_sound_rows),
@@ -249,7 +252,7 @@ static const OptPage k_pages[] = {
 typedef struct OptBuilt {
     const OptPage *page;
     MwuiNode root;
-    MwuiNode kids[OPT_MAX_ROWS + 1]; /* one slot for the tab strip */
+    MwuiNode kids[OPT_MAX_ROWS + 2]; /* one slot for the tab strip and one for the room above GO BACK */
     char vkey[OPT_MAX_ROWS][8];
 } OptBuilt;
 
@@ -910,13 +913,16 @@ const MwuiNode *Options_PageBuild(const OptPage *page, int *focus_id) {
         const OptRow *row = &page->rows[i];
         if (page->tab_count > 0 && row->section >= 0 && row->section != active_tab)
             continue;
+        if (i == page->count - 1 && page->back_gap > 0.0f)
+            built->kids[written++] = (MwuiNode){.kind = MWUI_SPACER, .min_h = page->back_gap};
         MwuiNode *node = &built->kids[written++];
         snprintf(built->vkey[i], sizeof built->vkey[i], "v%d", i);
         /* A credits line is a label of the text the roll gives it, any other row has words of its own. */
         const char *words = row->kind == OPT_ROW_CREDIT ? built->vkey[i] : Options_RowCaption(row);
         if (!words)
             return nullptr;
-        *node = (MwuiNode){.id = i + 1, .text_key = words, .disabled = row_disabled(row)};
+        *node = (MwuiNode){.id = i + 1, .text_key = words, .min_h = page->row_h, .letters = page->letters,
+                           .disabled = row_disabled(row)};
         switch (row->kind) {
         case OPT_ROW_LABEL:
         case OPT_ROW_CREDIT:

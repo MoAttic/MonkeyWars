@@ -102,6 +102,9 @@ typedef struct OptPage {
     const OptRow *rows;
     int count;
     bool start_on_back;             /**< The cursor opens on the last row, GO BACK, in place of the first. */
+    float row_h;                   /**< Height of a row in design units, 0 for the row height of the theme. */
+    float letters;                 /**< How many times larger the words are than the theme's, 0 for 1. */
+    float back_gap;                /**< Room in design units that sets the last row apart, 0 for none. */
 } OptPage;
 
 /** The outputs of the machine, as the rows show them. */

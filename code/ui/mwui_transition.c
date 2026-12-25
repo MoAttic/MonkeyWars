@@ -4,25 +4,34 @@
 
 #include "motech/status.h"
 
-/* The knots of a panel's curves at each seventh of its progress, from shut to open. A closing reads them from the open end
- * down. The cartridge's two directions are not mirrors of each other, so each has its own pair. */
-enum { KNOTS = 8 };
-static const float k_width_open[KNOTS] = {0.0f, 1.0f / 3.0f, 2.0f / 3.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f};
-static const float k_height_open[KNOTS] = {0.05f, 0.05f, 0.05f, 0.05f, 0.05f + 1.0f / 3.0f, 0.05f + 2.0f / 3.0f, 1.2f, 1.0f};
-static const float k_width_close[KNOTS] = {0.0f, 0.0f, 1.0f / 3.0f, 2.0f / 3.0f, 1.0f, 1.0f, 1.0f, 1.0f};
-static const float k_height_close[KNOTS] = {0.05f, 0.05f, 0.05f, 0.05f, 0.05f, 1.0f / 3.0f, 2.0f / 3.0f, 1.0f};
+/* The knots of a panel's curves at even steps of its progress, from shut to open. A closing reads them from the open end down.
+ * The original's two directions are not mirrors of each other, so each has its own pair, and a panel with no spring opens on
+ * a pair of its own. */
+static const float k_width_open[MWUI_OPEN_TICKS + 1] = {0.0f, 2.0f / 3.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f};
+static const float k_height_open[MWUI_OPEN_TICKS + 1] = {0.05f, 0.05f, 0.05f, 0.05f + 1.0f / 3.0f, 0.05f + 2.0f / 3.0f, 1.2f,
+                                                         1.0f};
+static const float k_width_unfold[MWUI_UNFOLD_TICKS + 1] = {0.0f, 2.0f / 3.0f, 1.0f, 1.0f, 1.0f, 1.0f};
+static const float k_height_unfold[MWUI_UNFOLD_TICKS + 1] = {0.05f, 0.05f, 0.05f, 0.5f, 0.86f, 1.0f};
+static const float k_width_close[MWUI_CLOSE_TICKS + 1] = {0.0f, 1.0f / 3.0f, 2.0f / 3.0f, 1.0f, 1.0f, 1.0f, 1.0f};
+static const float k_height_close[MWUI_CLOSE_TICKS + 1] = {0.05f, 0.05f, 0.05f, 0.05f, 1.0f / 3.0f, 2.0f / 3.0f, 1.0f};
 
-/* The value of a curve at a progress from 0 to 1. */
-static float knot_at(const float knots[KNOTS], double progress)
+/* The value of a curve of steps + 1 knots at a progress from 0 to 1. */
+static float knot_at(const float *knots, int steps, double progress)
 {
-    const double at = progress * (double)(KNOTS - 1);
+    const double at = progress * (double)steps;
     if (!(at > 0.0))
         return knots[0];
-    if (at >= (double)(KNOTS - 1))
-        return knots[KNOTS - 1];
+    if (at >= (double)steps)
+        return knots[steps];
     const int low = (int)at;
     const float share = (float)(at - (double)low);
     return knots[low] + (knots[low + 1] - knots[low]) * share;
+}
+
+/* A motion that grows and folds its panels. */
+static bool folds(MwuiMotion motion)
+{
+    return motion == MWUI_MOTION_EXPAND || motion == MWUI_MOTION_UNFOLD;
 }
 
 static double seconds_of(MwuiMotion motion, bool opening)
@@ -30,6 +39,8 @@ static double seconds_of(MwuiMotion motion, bool opening)
     switch (motion) {
     case MWUI_MOTION_EXPAND:
         return (double)(opening ? MWUI_OPEN_TICKS : MWUI_CLOSE_TICKS) * MWUI_TICK_SECONDS;
+    case MWUI_MOTION_UNFOLD:
+        return (double)(opening ? MWUI_UNFOLD_TICKS : MWUI_CLOSE_TICKS) * MWUI_TICK_SECONDS;
     case MWUI_MOTION_DOORS:
         return (double)(opening ? MWUI_DOOR_OPEN_TICKS : MWUI_DOOR_CLOSE_TICKS) * MWUI_TICK_SECONDS;
     default:
@@ -88,7 +99,7 @@ int mwui_transition_step(MwuiTransition *t)
 
 int mwui_transition_hold_ticks(const MwuiTransition *t)
 {
-    return t && t->motion == MWUI_MOTION_EXPAND ? MWUI_SWITCH_HOLD_TICKS : 0;
+    return t && folds(t->motion) ? MWUI_SWITCH_HOLD_TICKS : 0;
 }
 
 MwuiPose mwui_transition_pose(const MwuiTransition *t)
@@ -99,10 +110,17 @@ MwuiPose mwui_transition_pose(const MwuiTransition *t)
     pose.visible = true;
     pose.moving = t->page.phase != MOTECH_UI_OPEN;
     const double progress = t->page.progress;
-    if (t->motion == MWUI_MOTION_EXPAND) {
-        const bool closing = t->page.phase == MOTECH_UI_EXIT;
-        pose.x = knot_at(closing ? k_width_close : k_width_open, progress);
-        pose.y = knot_at(closing ? k_height_close : k_height_open, progress);
+    if (folds(t->motion)) {
+        if (t->page.phase == MOTECH_UI_EXIT) {
+            pose.x = knot_at(k_width_close, MWUI_CLOSE_TICKS, progress);
+            pose.y = knot_at(k_height_close, MWUI_CLOSE_TICKS, progress);
+        } else if (t->motion == MWUI_MOTION_UNFOLD) {
+            pose.x = knot_at(k_width_unfold, MWUI_UNFOLD_TICKS, progress);
+            pose.y = knot_at(k_height_unfold, MWUI_UNFOLD_TICKS, progress);
+        } else {
+            pose.x = knot_at(k_width_open, MWUI_OPEN_TICKS, progress);
+            pose.y = knot_at(k_height_open, MWUI_OPEN_TICKS, progress);
+        }
         pose.doors = 1.0f;
     } else {
         pose.x = 1.0f;

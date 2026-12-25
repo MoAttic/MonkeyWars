@@ -20,7 +20,8 @@ static void test_load(void)
     CHECK(model.vertices[1].position[0] == 1.0f && model.vertices[2].position[1] == 1.0f);
     CHECK(model.vertices[2].uv[1] == 1.0f && model.vertices[0].color[3] == 1.0f);
     CHECK(model.normals != nullptr && model.normals[0][2] == 1.0f && model.normals[2][1] == 1.0f);
-    CHECK(model.normals[1][0] == 0.0f && model.normals[1][1] == 0.0f && model.normals[1][2] == 0.0f);
+    CHECK(model.normals != nullptr && model.normals[1][0] == 0.0f && model.normals[1][1] == 0.0f &&
+          model.normals[1][2] == 0.0f);
     CHECK(model.indices[2] == 2);
     CHECK(model.parts[0].first_index == 0 && model.parts[0].index_count == 3 && model.parts[0].bone == 0);
     CHECK(model.parts[0].flags == 0x4100);
@@ -71,7 +72,7 @@ static void test_joints(void)
     const uint16_t indices[3] = {0, 1, 2};
     float bind[2][16] = {0};
     for (int b = 0; b < 2; ++b)
-        for (int i = 0; i < 4; ++i) bind[b][i * 5] = 1.0f;
+        for (size_t i = 0; i < 4; ++i) bind[b][i * 5] = 1.0f;
     memcpy(bin, vertices, sizeof vertices);
     memcpy(bin + 36, joints, sizeof joints);
     memcpy(bin + 48, indices, sizeof indices);
@@ -181,7 +182,7 @@ static void test_variation_refusals(void)
     memcpy(bin + 36, indices, sizeof indices);
     fx_tree(root, sizeof root);
     for (int i = 0; i < CASES; ++i) {
-        snprintf(json, sizeof json,
+        (void)snprintf(json, sizeof json,
                  "{\"asset\":{\"version\":\"2.0\"},\"buffers\":[{\"byteLength\":44}],"
                  "\"bufferViews\":[{\"buffer\":0,\"byteOffset\":0,\"byteLength\":36},"
                  "{\"buffer\":0,\"byteOffset\":36,\"byteLength\":6}],"
@@ -190,7 +191,7 @@ static void test_variation_refusals(void)
                  "\"images\":[{\"uri\":\"a.png\"}],\"textures\":[{\"source\":0}],\"materials\":[%s],"
                  "\"meshes\":[{\"primitives\":[{\"attributes\":{\"POSITION\":0},\"indices\":1,\"material\":0}]}]}",
                  materials[i]);
-        snprintf(path, sizeof path, "models/%04d.glb", i);
+        (void)snprintf(path, sizeof path, "models/%04d.glb", i);
         fx_write(root, "base", path, file, fx_glb(file, json, bin, sizeof bin));
     }
     MoTechVfs *vfs = fx_mount(root, nullptr);

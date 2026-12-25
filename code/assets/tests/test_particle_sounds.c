@@ -8,7 +8,7 @@
 #include <string.h>
 
 static int failures;
-#define CHECK(x) do { if (!(x)) { fprintf(stderr, "particle_sounds:%d: %s\n", __LINE__, #x); failures++; } } while (0)
+#define CHECK(x) do { if (!(x)) { (void)fprintf(stderr, "particle_sounds:%d: %s\n", __LINE__, #x); failures++; } } while (0)
 
 #define NONE 0xFFFFu
 enum { MAXT = 24, EVENTS = 0xC4, SOUNDS = 0xA8, STRIDE = 60 };
@@ -76,7 +76,7 @@ static void build(Built *p, const Spec *s, int n, const int *share)
         put16(b + pool + p->params[i], (uint16_t)(int16_t)s[i].life);
         if (s[i].events >= 0) {
             memset(b + pool + p->record[i], 0xFF, EVENTS);
-            for (int k = 0; k < 14; k++) put16(b + pool + p->record[i] + SOUNDS + 2 * k, s[i].sound[k]);
+            for (size_t k = 0; k < 14; k++) put16(b + pool + p->record[i] + SOUNDS + 2 * k, s[i].sound[k]);
         }
     }
     put32(b + keys, 4);
@@ -84,8 +84,8 @@ static void build(Built *p, const Spec *s, int n, const int *share)
     put32(b + entries, STRIDE);
     put32(b + entries + 4, (uint32_t)n);
     for (int i = 0; i < n; i++) {
-        put32(b + keys + 8 + 4 * i, s[i].key);
-        uint8_t *e = b + entries + 8 + STRIDE * i;
+        put32(b + keys + 8 + (size_t)4 * (size_t)i, s[i].key);
+        uint8_t *e = b + entries + 8 + (size_t)STRIDE * (size_t)i;
         int from = share && share[i] >= 0 ? share[i] : i;
         put32(e + 0x18, s[from].events >= 0 ? p->record[from] : 0);
         put32(e + 0x38, p->params[i]);
@@ -97,9 +97,9 @@ static void build(Built *p, const Spec *s, int n, const int *share)
 static uint16_t slot(const Built *p, int template, int slotIndex)
 {
     uint32_t model;
-    const uint8_t *e = p->bytes + p->entries + STRIDE * template;
+    const uint8_t *e = p->bytes + p->entries + (size_t)STRIDE * (size_t)template;
     memcpy(&model, e + 0x18, 4);
-    return get16(p->bytes + p->pool + model + SOUNDS + 2 * slotIndex);
+    return get16(p->bytes + p->pool + model + SOUNDS + (size_t)2 * (size_t)slotIndex);
 }
 
 static Spec spec(uint32_t key, int life, int events, uint16_t s3, uint16_t s4)
@@ -272,9 +272,9 @@ int main(void)
     single_rules();
     refusals();
     if (failures) {
-        fprintf(stderr, "particle_sounds: %d failures\n", failures);
+        (void)fprintf(stderr, "particle_sounds: %d failures\n", failures);
         return 1;
     }
-    puts("particle_sounds ok");
+    (void)puts("particle_sounds ok");
     return 0;
 }

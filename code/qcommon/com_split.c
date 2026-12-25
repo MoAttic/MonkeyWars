@@ -70,7 +70,8 @@ int Com_SplitPortOf(const int *devices, int count, int owner, int seats) {
 }
 
 float Com_SplitAspect(float width, float height) {
-    return width > 0.0f && height > 0.0f ? width / height : 0.0f;
+    const float aspect = width > 0.0f && height > 0.0f ? width / height : 0.0f;
+    return isfinite(aspect) ? aspect : 0.0f;
 }
 
 bool Com_SplitClamp(float left, float top, float width, float height, float surface_width, float surface_height,
@@ -78,6 +79,12 @@ bool Com_SplitClamp(float left, float top, float width, float height, float surf
     float right = left + width;
     float bottom = top + height;
     if (out == NULL) {
+        return false;
+    }
+    /* A NaN surface edge would pass every comparison below and leave the view unclamped. */
+    if (!isfinite(left) || !isfinite(top) || !isfinite(width) || !isfinite(height) || !isfinite(surface_width) ||
+        !isfinite(surface_height)) {
+        *out = (Com_ViewportSafe){0.0f, 0.0f, 0.0f, 0.0f};
         return false;
     }
     left = left < 0.0f ? 0.0f : left;
@@ -154,7 +161,8 @@ bool Com_SplitForward(const float world_to_view[16], float forward[3]) {
     const float y = -world_to_view[6];
     const float z = -world_to_view[10];
     const float length = sqrtf(x * x + y * y + z * z);
-    if (!(length > 1e-6f)) {
+    /* An infinite or NaN row, or one whose length overflows, has no direction. */
+    if (!(length > 1e-6f) || !isfinite(length)) {
         return false;
     }
     forward[0] = x / length;

@@ -12,7 +12,7 @@ static void *waited[16];
 
 static void check(int ok, const char *what) {
     if (!ok) {
-        fprintf(stderr, "FAIL: %s\n", what);
+        (void)fprintf(stderr, "FAIL: %s\n", what);
         ++failures;
     }
 }

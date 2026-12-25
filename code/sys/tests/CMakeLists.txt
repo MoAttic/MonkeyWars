@@ -32,7 +32,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
 endif()
 
 # The loading bar's held font, the platform lifecycle, the engine binding and the live seam's bounds.
-foreach(module boot_font core engine live)
+foreach(module boot_font core engine live split_finite)
     add_executable(sys_test_${module} test_sys_${module}.c)
     target_link_libraries(sys_test_${module} PRIVATE rw_engine)
     target_include_directories(sys_test_${module} PRIVATE "${PROJECT_SOURCE_DIR}/tests")

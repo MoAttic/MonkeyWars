@@ -12,9 +12,23 @@
 static int failures;
 static void check(bool ok, const char *what) {
     if (!ok) {
-        fprintf(stderr, "FAIL: %s\n", what);
+        (void)fprintf(stderr, "FAIL: %s\n", what);
         ++failures;
     }
+}
+
+/* Values that name no enumerator, to prove that the setters refuse them. */
+static Sys_TextureFilter filter_of(int value) {
+    Sys_TextureFilter filter;
+    static_assert(sizeof filter == sizeof value);
+    memcpy(&filter, &value, sizeof filter);
+    return filter;
+}
+static Sys_WindowMode window_mode_of(int value) {
+    Sys_WindowMode mode;
+    static_assert(sizeof mode == sizeof value);
+    memcpy(&mode, &value, sizeof mode);
+    return mode;
 }
 
 static void test_brightness(void) {
@@ -33,7 +47,7 @@ static void test_filters(void) {
     check(Sys_GetTextureFilter() == SYS_TEXTURE_FILTER_HARDWARE, "the filter starts on hardware");
     check(Sys_SetTextureFilter(SYS_TEXTURE_FILTER_THREE_POINT) && Sys_GetTextureFilter() == SYS_TEXTURE_FILTER_THREE_POINT,
           "three point taken");
-    check(!Sys_SetTextureFilter((Sys_TextureFilter)3) && !Sys_SetTextureFilter((Sys_TextureFilter)-1) &&
+    check(!Sys_SetTextureFilter(filter_of(3)) && !Sys_SetTextureFilter(filter_of(-1)) &&
               Sys_GetTextureFilter() == SYS_TEXTURE_FILTER_THREE_POINT,
           "a value that is no filter is refused and keeps the setting");
     check(Sys_EffectiveTextureFilter(SYS_TEXTURE_FILTER_THREE_POINT, R_TEXFILTER_HARDWARE) == R_TEXFILTER_THREE_POINT,
@@ -63,7 +77,7 @@ static void test_window_modes(void) {
           "borderless is the desktop fullscreen with no display mode of its own");
     check(Sys_WindowPlanFor(SYS_WINDOW_FULLSCREEN, &plan) && plan.fullscreen && plan.exclusive,
           "fullscreen holds a display mode");
-    check(!Sys_WindowPlanFor((Sys_WindowMode)3, &plan) && !Sys_WindowPlanFor((Sys_WindowMode)-1, &plan),
+    check(!Sys_WindowPlanFor(window_mode_of(3), &plan) && !Sys_WindowPlanFor(window_mode_of(-1), &plan),
           "a value that is no mode has no plan");
     check(Sys_WindowModeOf(false, false) == SYS_WINDOW_WINDOWED && Sys_WindowModeOf(false, true) == SYS_WINDOW_WINDOWED,
           "not fullscreen reads as windowed");
@@ -92,7 +106,7 @@ static void push(Uint32 type) {
     memset(&event, 0, sizeof event);
     event.type = type;
     if (!SDL_PushEvent(&event))
-        fprintf(stderr, "push %u: %s\n", (unsigned)type, SDL_GetError());
+        (void)fprintf(stderr, "push %u: %s\n", (unsigned)type, SDL_GetError());
 }
 
 static void test_event_hook(void) {
@@ -191,7 +205,7 @@ int main(void) {
     test_window_modes();
     test_event_hook();
     if (failures)
-        fprintf(stderr, "%d checks failed\n", failures);
+        (void)fprintf(stderr, "%d checks failed\n", failures);
     else
         puts("sys hooks: all checks passed");
     return failures ? 1 : 0;

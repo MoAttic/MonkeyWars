@@ -195,16 +195,16 @@ static void expect_fail(const uint8_t *data, size_t length, Pack_AnimByteOrder o
 static uint32_t word_at(const uint8_t *buf, size_t at, Pack_AnimByteOrder order) {
     uint32_t v;
     if (order == PACK_ANIM_ORDER_BIG) {
-        return ((uint32_t)buf[at] << 24) | ((uint32_t)buf[at + 1] << 16) | ((uint32_t)buf[at + 2] << 8) | buf[at + 3];
+        return ((uint32_t)buf[at] << 24u) | ((uint32_t)buf[at + 1] << 16u) | ((uint32_t)buf[at + 2] << 8u) | buf[at + 3];
     }
     memcpy(&v, buf + at, 4);
     return v;
 }
 static void set_word(uint8_t *buf, size_t at, uint32_t v, Pack_AnimByteOrder order) {
     if (order == PACK_ANIM_ORDER_BIG) {
-        buf[at] = (uint8_t)(v >> 24);
-        buf[at + 1] = (uint8_t)(v >> 16);
-        buf[at + 2] = (uint8_t)(v >> 8);
+        buf[at] = (uint8_t)(v >> 24u);
+        buf[at + 1] = (uint8_t)(v >> 16u);
+        buf[at + 2] = (uint8_t)(v >> 8u);
         buf[at + 3] = (uint8_t)v;
     } else {
         memcpy(buf + at, &v, 4);
@@ -367,7 +367,10 @@ static void test_dumped(void) {
     char name[1024];
     unsigned decoded = 0;
     while (fgets(name, sizeof name, list) != NULL) {
-        name[strcspn(name, "\r\n")] = 0;
+        char *line_end = strpbrk(name, "\r\n");
+        if (line_end != NULL) {
+            *line_end = 0;
+        }
         FILE *f = fopen(name, "rb");
         CHECK(f != NULL);
         CHECK(fseek(f, 0, SEEK_END) == 0);
@@ -375,20 +378,20 @@ static void test_dumped(void) {
         CHECK(length > 0 && fseek(f, 0, SEEK_SET) == 0);
         uint8_t *bytes = malloc((size_t)length);
         CHECK(bytes != NULL && fread(bytes, 1, (size_t)length, f) == (size_t)length);
-        fclose(f);
+        CHECK(fclose(f) == 0);
         Pack_AnimStatus status;
         Pack_AnimClip *clip = pack_anim_clip_decode(bytes, (size_t)length, PACK_ANIM_ORDER_HOST, &status);
         if (clip == NULL) {
-            fprintf(stderr, "%s: %s\n", name, pack_anim_status_name(status));
+            (void)fprintf(stderr, "%s: %s\n", name, pack_anim_status_name(status));
         }
         CHECK(clip != NULL);
         pack_anim_clip_free(clip);
         free(bytes);
         decoded++;
     }
-    fclose(list);
+    CHECK(fclose(list) == 0);
     CHECK(decoded > 0 && pack_anim_live_blocks() == 0);
-    printf("anim_clip: %u dumped resources decoded\n", decoded);
+    (void)printf("anim_clip: %u dumped resources decoded\n", decoded);
 }
 
 int main(void) {
@@ -404,7 +407,8 @@ int main(void) {
     check_clip(hostClip);
     Pack_AnimClip *bigClip = pack_anim_clip_decode(big, bigSize, PACK_ANIM_ORDER_BIG, &status);
     check_clip(bigClip);
-    CHECK(memcmp(hostClip->storage, bigClip->storage, (size_t)(TRANSLATIONS + ROTATIONS) * FRAMES * 16u) == 0);
+    CHECK(memcmp((const unsigned char *)hostClip->storage, (const unsigned char *)bigClip->storage,
+                 (size_t)(TRANSLATIONS + ROTATIONS) * FRAMES * 16u) == 0);
     test_select(hostClip);
     pack_anim_clip_free(hostClip);
     pack_anim_clip_free(bigClip);
@@ -421,6 +425,6 @@ int main(void) {
     CHECK(pack_anim_object_info_decode(big, bigSize, PACK_ANIM_ORDER_BIG, &info) && info.count == 9 && info.angle == 0x3F80);
     test_dumped();
     CHECK(pack_anim_live_blocks() == 0);
-    puts("anim_clip: ok");
+    (void)puts("anim_clip: ok");
     return 0;
 }

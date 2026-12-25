@@ -1,7 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Unit tests for uncompressed STORE .pk3 archives, layered VFS overrides, additive editions,
  * live hot-swap, and the launch-time roms/ inbox scanner. */
-#define _XOPEN_SOURCE 700
 #include "assets/pack_pk3.h"
 #include "assets/pack_plugin.h"
 #include "motech/pack.h"
@@ -25,7 +24,7 @@ static void expect(int cond, const char *msg) {
     g_checks++;
     if (!cond) {
         g_failures++;
-        fprintf(stderr, "FAIL: %s\n", msg);
+        (void)fprintf(stderr, "FAIL: %s\n", msg);
     }
 }
 
@@ -67,6 +66,7 @@ static int write_bytes(const char *path, const void *data, size_t size) {
 
 #define PNG_HEADER_LEN 33
 #define FIXTURE_CAP 256
+#define READ_LIMIT ((size_t)1024 * 1024)
 
 /* A valid 1x1 RGBA PNG signature plus IHDR block, 33 bytes, that MoTech accepts as an image. */
 static const uint8_t k_png_header[PNG_HEADER_LEN] = {0x89, 'P', 'N', 'G', 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0,
@@ -83,12 +83,14 @@ static size_t fixture_bytes(const char *name, const char *tag, uint8_t *out, siz
     const size_t head = has_png_ext(name) ? PNG_HEADER_LEN : 0;
     const size_t tag_len = strlen(tag);
     if (head + tag_len > cap) {
-        fprintf(stderr, "fixture too large for %s\n", name);
+        (void)fprintf(stderr, "fixture too large for %s\n", name);
         abort();
     }
     if (head)
         memcpy(out, k_png_header, head);
-    memcpy(out + head, tag, tag_len);
+    /* The file holds the tag without its terminator. */
+    for (size_t i = 0; i < tag_len; ++i)
+        out[head + i] = (uint8_t)tag[i];
     return head + tag_len;
 }
 
@@ -102,20 +104,20 @@ static int build_archive(const char *path, const char *const *names, const char 
     char err[256] = "";
     InstZipWriter *w = inst_zip_writer_create(path, err, sizeof err);
     if (!w) {
-        fprintf(stderr, "writer create failed: %s\n", err);
+        (void)fprintf(stderr, "writer create failed: %s\n", err);
         return -1;
     }
     for (size_t i = 0; i < count; ++i) {
         uint8_t buf[FIXTURE_CAP];
         const size_t n = fixture_bytes(names[i], bodies[i], buf, sizeof buf);
         if (inst_zip_writer_add(w, names[i], buf, n) != 0) {
-            fprintf(stderr, "writer add failed for %s\n", names[i]);
+            (void)fprintf(stderr, "writer add failed for %s\n", names[i]);
             inst_zip_writer_abort(w);
             return -1;
         }
     }
     if (inst_zip_writer_finish(w, err, sizeof err) != 0) {
-        fprintf(stderr, "writer finish failed: %s\n", err);
+        (void)fprintf(stderr, "writer finish failed: %s\n", err);
         return -1;
     }
     return 0;
@@ -140,10 +142,37 @@ static int count_child_cb(void *user, const char *name) {
     return MOTECH_OK;
 }
 
+/* Flips one payload byte of the archive in place, so that its CRC no longer matches. */
+static void corrupt_rock(const char *pk3_path) {
+    FILE *f = fopen(pk3_path, "r+b");
+    expect(f != NULL, "open pk3 for corruption test");
+    if (!f)
+        return;
+    expect(fseek(f, 0, SEEK_END) == 0, "seek to the end of the pk3");
+    const long sz = ftell(f);
+    expect(sz > 0 && fseek(f, 0, SEEK_SET) == 0, "size the pk3");
+    uint8_t *raw = sz > 0 ? malloc((size_t)sz) : NULL;
+    expect(raw != NULL, "allocate the pk3 copy");
+    if (raw) {
+        expect(fread(raw, 1, (size_t)sz, f) == (size_t)sz, "read raw pk3");
+        const char *needle = "PNG_ROCK_BYTES";
+        for (long i = 0; i + 14 < sz; ++i) {
+            if (memcmp(raw + i, needle, 14) == 0) {
+                raw[i] ^= 0x55u;
+                break;
+            }
+        }
+        expect(fseek(f, 0, SEEK_SET) == 0, "rewind the pk3");
+        expect(fwrite(raw, 1, (size_t)sz, f) == (size_t)sz, "write corrupted byte");
+        free(raw);
+    }
+    expect(fclose(f) == 0, "close the corrupted pk3");
+}
+
 /* 1. STORE .pk3 roundtrip via both mmap and pread, plus CRC-32 corruption detection. */
 static void test_store_archive(const char *root) {
     char pk3_path[1024];
-    snprintf(pk3_path, sizeof pk3_path, "%s/sample.pk3", root);
+    (void)snprintf(pk3_path, sizeof pk3_path, "%s/sample.pk3", root);
 
     const char *names[] = {
         "pack.json",
@@ -173,7 +202,7 @@ static void test_store_archive(const char *root) {
 
     void *got = NULL;
     size_t got_len = 0;
-    expect(Pack_Pk3Read(mapped, "fonts/font.png", 1024 * 1024, &got, &got_len) == MOTECH_OK, "read font via mmap");
+    expect(Pack_Pk3Read(mapped, "fonts/font.png", READ_LIMIT, &got, &got_len) == MOTECH_OK, "read font via mmap");
     uint8_t want[FIXTURE_CAP];
     size_t want_len = fixture_bytes(names[1], bodies[1], want, sizeof want);
     expect(got_len == want_len && memcmp(got, want, got_len) == 0, "mmap payload matches");
@@ -189,7 +218,7 @@ static void test_store_archive(const char *root) {
     expect(!Pack_Pk3IsMapped(pread_pk3), "pread handle is not mmap'd");
     got = NULL;
     got_len = 0;
-    expect(Pack_Pk3Read(pread_pk3, "textures/world/rock.png", 1024 * 1024, &got, &got_len) == MOTECH_OK,
+    expect(Pack_Pk3Read(pread_pk3, "textures/world/rock.png", READ_LIMIT, &got, &got_len) == MOTECH_OK,
            "read rock via pread");
     want_len = fixture_bytes(names[3], bodies[3], want, sizeof want);
     expect(got_len == want_len && memcmp(got, want, got_len) == 0, "pread payload matches");
@@ -197,26 +226,7 @@ static void test_store_archive(const char *root) {
     Pack_Pk3Close(pread_pk3);
 
     /* Corrupt one payload byte and verify Pack_Pk3Verify catches the CRC mismatch. */
-    FILE *f = fopen(pk3_path, "r+b");
-    expect(f != NULL, "open pk3 for corruption test");
-    if (f) {
-        fseek(f, 0, SEEK_END);
-        long sz = ftell(f);
-        fseek(f, 0, SEEK_SET);
-        uint8_t *raw = malloc((size_t)sz);
-        expect(raw != NULL && fread(raw, 1, (size_t)sz, f) == (size_t)sz, "read raw pk3");
-        const char *needle = "PNG_ROCK_BYTES";
-        for (long i = 0; i + 14 < sz; ++i) {
-            if (memcmp(raw + i, needle, 14) == 0) {
-                raw[i] ^= 0x55;
-                break;
-            }
-        }
-        fseek(f, 0, SEEK_SET);
-        expect(fwrite(raw, 1, (size_t)sz, f) == (size_t)sz, "write corrupted byte");
-        free(raw);
-        fclose(f);
-    }
+    corrupt_rock(pk3_path);
     Pack_Pk3 *bad = Pack_Pk3Open(pk3_path, err, sizeof err);
     expect(bad != NULL, "corrupt payload still parses central directory");
     expect(Pack_Pk3Verify(bad, err, sizeof err) != MOTECH_OK, "CRC-32 verifier rejects corrupted payload");
@@ -226,7 +236,7 @@ static void test_store_archive(const char *root) {
 /* 2. Layered VFS priority, additive multi-edition stack, and live zero-restart hot-swap. */
 static void test_layered_vfs_and_hotswap(const char *root) {
     char user[1024];
-    snprintf(user, sizeof user, "%s/user", root);
+    (void)snprintf(user, sizeof user, "%s/user", root);
     expect(inst_user_prepare_game(user, "ragewars") == 0, "prepare unified user directories");
 
     /* Verify every standard user directory was created. */
@@ -235,14 +245,14 @@ static void test_layered_vfs_and_hotswap(const char *root) {
     for (size_t i = 0; i < sizeof dirs / sizeof dirs[0]; ++i) {
         char d[1024];
         struct stat st;
-        snprintf(d, sizeof d, "%s/%s", user, dirs[i]);
+        (void)snprintf(d, sizeof d, "%s/%s", user, dirs[i]);
         expect(stat(d, &st) == 0 && S_ISDIR(st.st_mode), "standard directory exists");
     }
 
     /* Additive edition packs: us-rev1 + eu. */
     char us_pk3[1024], eu_pk3[1024];
-    snprintf(us_pk3, sizeof us_pk3, "%s/games/ragewars/us-rev1.pk3", user);
-    snprintf(eu_pk3, sizeof eu_pk3, "%s/games/ragewars/eu.pk3", user);
+    (void)snprintf(us_pk3, sizeof us_pk3, "%s/games/ragewars/us-rev1.pk3", user);
+    (void)snprintf(eu_pk3, sizeof eu_pk3, "%s/games/ragewars/eu.pk3", user);
 
     const char *us_names[] = {"pack.json", "fonts/font.png", "textures/ui/banner.png", "data/us_only.txt"};
     const char *us_bodies[] = {"{\"id\":\"us-rev1\"}", "FONT_CART_US", "BANNER_US", "AMERICA"};
@@ -269,10 +279,10 @@ static void test_layered_vfs_and_hotswap(const char *root) {
     check_vfs_text(vfs, "fonts/font.png", "FONT_CART_US", "font from base pk3");
 
     /* Drop a loose override into overrides/ragewars/fonts/font.png and hot-reload live. */
-    char ovr_dir[1024], ovr_font[1024];
-    snprintf(ovr_dir, sizeof ovr_dir, "%s/overrides/ragewars/fonts", user);
+    char ovr_dir[1024], ovr_font[1100];
+    (void)snprintf(ovr_dir, sizeof ovr_dir, "%s/overrides/ragewars/fonts", user);
     expect(mkdir_p(ovr_dir) == 0, "mkdir overrides/ragewars/fonts");
-    snprintf(ovr_font, sizeof ovr_font, "%s/font.png", ovr_dir);
+    (void)snprintf(ovr_font, sizeof ovr_font, "%s/font.png", ovr_dir);
     expect(write_text(ovr_font, "FONT_HD_LOOSE") == 0, "write loose font override");
     expect(Pack_OverrideFileCount(user, "ragewars") == 1, "override counter sees 1 loose file");
 
@@ -280,11 +290,11 @@ static void test_layered_vfs_and_hotswap(const char *root) {
     check_vfs_text(vfs, "fonts/font.png", "FONT_HD_LOOSE", "loose override beats pk3");
 
     /* Create a mod with both a .pk3 and a loose file; verify mod loose > mod pk3 > overrides > games. */
-    char mod_dir[1024], mod_pk3[1024], mod_fonts[1024], mod_font_file[1024];
-    snprintf(mod_dir, sizeof mod_dir, "%s/mods/arena_hd", user);
-    snprintf(mod_fonts, sizeof mod_fonts, "%s/fonts", mod_dir);
+    char mod_dir[1024], mod_pk3[1100], mod_fonts[1100], mod_font_file[1200];
+    (void)snprintf(mod_dir, sizeof mod_dir, "%s/mods/arena_hd", user);
+    (void)snprintf(mod_fonts, sizeof mod_fonts, "%s/fonts", mod_dir);
     expect(mkdir_p(mod_fonts) == 0, "mkdir mods/arena_hd/fonts");
-    snprintf(mod_pk3, sizeof mod_pk3, "%s/z_pack.pk3", mod_dir);
+    (void)snprintf(mod_pk3, sizeof mod_pk3, "%s/z_pack.pk3", mod_dir);
     const char *mod_names[] = {"fonts/font.png", "textures/ui/banner.png"};
     const char *mod_bodies[] = {"FONT_MOD_ARCHIVE", "BANNER_MOD_ARCHIVE"};
     expect(build_archive(mod_pk3, mod_names, mod_bodies, 2) == 0, "write mod pk3");
@@ -295,7 +305,7 @@ static void test_layered_vfs_and_hotswap(const char *root) {
     check_vfs_text(vfs, "textures/ui/banner.png", "BANNER_MOD_ARCHIVE", "mod pk3 beats base games pk3");
 
     /* Add loose file inside the mod and hot-reload again. */
-    snprintf(mod_font_file, sizeof mod_font_file, "%s/font.png", mod_fonts);
+    (void)snprintf(mod_font_file, sizeof mod_font_file, "%s/font.png", mod_fonts);
     expect(write_text(mod_font_file, "FONT_MOD_LOOSE") == 0, "write loose mod font");
     expect(Pack_Reload(vfs, user, "ragewars", "arena_hd") == MOTECH_OK, "hot-reload mod loose file");
     check_vfs_text(vfs, "fonts/font.png", "FONT_MOD_LOOSE", "mod loose file beats mod pk3");
@@ -324,18 +334,17 @@ static bool fake_identify(const char *path, char *edition_id, size_t edition_cap
     (void)ctx;
     FILE *f = fopen(path, "rb");
     if (!f) {
-        if (err && err_cap) snprintf(err, err_cap, "cannot open file");
+        if (err && err_cap) (void)snprintf(err, err_cap, "cannot open file");
         return false;
     }
     char hdr[16] = {0};
     const size_t n = fread(hdr, 1, 8, f);
-    fclose(f);
-    if (n == 8 && memcmp(hdr, "RWUSREV1", 8) == 0) {
-        snprintf(edition_id, edition_cap, "us-rev1");
-        snprintf(edition_label, label_cap, "Rage Wars US Rev 1");
+    if (fclose(f) == 0 && n == 8 && memcmp(hdr, "RWUSREV1", 8) == 0) {
+        (void)snprintf(edition_id, edition_cap, "us-rev1");
+        (void)snprintf(edition_label, label_cap, "Rage Wars US Rev 1");
         return true;
     }
-    if (err && err_cap) snprintf(err, err_cap, "unrecognized header");
+    if (err && err_cap) (void)snprintf(err, err_cap, "unrecognized header");
     return false;
 }
 
@@ -346,11 +355,11 @@ static int fake_extract(const char *src_path, const char *user_dir, InstImportPr
     p->calls++;
     if (progress)
         progress(0.5f, "writing fake pk3", progress_ctx);
-    snprintf(out_pk3, out_pk3_cap, "%s/games/ragewars/us-rev1.pk3", user_dir);
+    (void)snprintf(out_pk3, out_pk3_cap, "%s/games/ragewars/us-rev1.pk3", user_dir);
     const char *names[] = {"pack.json", "fonts/font.png"};
     const char *bodies[] = {"{\"format\":5}", "FONT_EXTRACTED"};
     if (build_archive(out_pk3, names, bodies, 2) != 0) {
-        snprintf(err, err_cap, "archive write failed");
+        (void)snprintf(err, err_cap, "archive write failed");
         return -1;
     }
     if (progress)
@@ -367,19 +376,19 @@ static int fake_verify(const char *pk3_path, char *edition_id, size_t edition_ca
     const bool ok = Pack_Pk3Verify(pk3, err, err_cap) == MOTECH_OK && !Pack_Pk3Exists(pk3, "rom.z64");
     Pack_Pk3Close(pk3);
     if (ok && edition_id && edition_cap)
-        snprintf(edition_id, edition_cap, "us-rev1");
+        (void)snprintf(edition_id, edition_cap, "us-rev1");
     return ok ? 0 : -1;
 }
 
 static void test_roms_inbox_scanner(const char *root) {
     char user[1024];
-    snprintf(user, sizeof user, "%s/inbox_user", root);
+    (void)snprintf(user, sizeof user, "%s/inbox_user", root);
     expect(inst_user_prepare_game(user, "ragewars") == 0, "prepare inbox user root");
 
-    char valid_rom[1024], junk_rom[1024], ignored_txt[1024];
-    snprintf(valid_rom, sizeof valid_rom, "%s/roms/turok_rw.z64", user);
-    snprintf(junk_rom, sizeof junk_rom, "%s/roms/corrupt_dump.bin", user);
-    snprintf(ignored_txt, sizeof ignored_txt, "%s/roms/readme.txt", user);
+    char valid_rom[1100], junk_rom[1100], ignored_txt[1100];
+    (void)snprintf(valid_rom, sizeof valid_rom, "%s/roms/turok_rw.z64", user);
+    (void)snprintf(junk_rom, sizeof junk_rom, "%s/roms/corrupt_dump.bin", user);
+    (void)snprintf(ignored_txt, sizeof ignored_txt, "%s/roms/readme.txt", user);
 
     expect(write_text(valid_rom, "RWUSREV1_PAYLOAD_DATA") == 0, "seed valid ROM in inbox");
     expect(write_text(junk_rom, "NOT_A_VALID_CARTRIDGE") == 0, "seed corrupt bin in inbox");
@@ -405,14 +414,14 @@ static void test_roms_inbox_scanner(const char *root) {
 
     /* Consumed ROM was deleted; .pk3 was committed; zero rom.z64 inside. */
     expect(access(valid_rom, F_OK) != 0, "consumed ROM deleted from roms/");
-    char pk3_out[1024];
-    snprintf(pk3_out, sizeof pk3_out, "%s/games/ragewars/us-rev1.pk3", user);
+    char pk3_out[1100];
+    (void)snprintf(pk3_out, sizeof pk3_out, "%s/games/ragewars/us-rev1.pk3", user);
     expect(access(pk3_out, F_OK) == 0, "atomic us-rev1.pk3 exists");
 
     /* Corrupt file was NOT deleted; moved safely to roms/rejected/. */
     expect(access(junk_rom, F_OK) != 0, "corrupt file removed from roms/ root");
-    char rejected_file[1024];
-    snprintf(rejected_file, sizeof rejected_file, "%s/roms/rejected/corrupt_dump.bin", user);
+    char rejected_file[1100];
+    (void)snprintf(rejected_file, sizeof rejected_file, "%s/roms/rejected/corrupt_dump.bin", user);
     expect(access(rejected_file, F_OK) == 0, "corrupt file preserved in roms/rejected/");
 
     /* Non-candidate readme.txt stays untouched. */
@@ -424,8 +433,8 @@ static void test_roms_inbox_scanner(const char *root) {
     memset(&res, 0, sizeof res);
     expect(inst_inbox_process(user, &plugin, 1, NULL, NULL, &res) == 0, "second inbox scan completes");
     expect(res.rejected_count == 1, "second corrupt file rejected");
-    char rejected_dup[1024];
-    snprintf(rejected_dup, sizeof rejected_dup, "%s/roms/rejected/corrupt_dump.bin.1", user);
+    char rejected_dup[1100];
+    (void)snprintf(rejected_dup, sizeof rejected_dup, "%s/roms/rejected/corrupt_dump.bin.1", user);
     expect(access(rejected_dup, F_OK) == 0, "duplicate rejected file preserved with suffix");
 
     /* Controller Pak boot inbox intake: valid 32 KiB .mpk, valid DexDrive .dex, and invalid .mpk. */
@@ -435,10 +444,10 @@ static void test_roms_inbox_scanner(const char *root) {
     memset(dex_pak, 0x11, sizeof dex_pak);
     memcpy(dex_pak, "123-456-STD", 11);
 
-    char raw_inbox[1024], dex_inbox[1024], bad_inbox[1024];
-    snprintf(raw_inbox, sizeof raw_inbox, "%s/roms/my_save.mpk", user);
-    snprintf(dex_inbox, sizeof dex_inbox, "%s/roms/dex_card.dex", user);
-    snprintf(bad_inbox, sizeof bad_inbox, "%s/roms/broken.mpk", user);
+    char raw_inbox[1100], dex_inbox[1100], bad_inbox[1100];
+    (void)snprintf(raw_inbox, sizeof raw_inbox, "%s/roms/my_save.mpk", user);
+    (void)snprintf(dex_inbox, sizeof dex_inbox, "%s/roms/dex_card.dex", user);
+    (void)snprintf(bad_inbox, sizeof bad_inbox, "%s/roms/broken.mpk", user);
     expect(write_bytes(raw_inbox, raw_pak, sizeof raw_pak) == 0, "seed valid 32 KiB Controller Pak");
     expect(write_bytes(dex_inbox, dex_pak, sizeof dex_pak) == 0, "seed valid DexDrive Controller Pak");
     expect(write_text(bad_inbox, "TOO_SHORT_PAK") == 0, "seed invalid Controller Pak");
@@ -450,10 +459,10 @@ static void test_roms_inbox_scanner(const char *root) {
     expect(res.rejected_count == 1, "invalid Controller Pak rejected");
     expect(access(raw_inbox, F_OK) != 0 && access(dex_inbox, F_OK) != 0, "consumed Controller Paks deleted from roms/");
 
-    char saved_raw[1024], saved_dex[1024], rej_pak[1024];
-    snprintf(saved_raw, sizeof saved_raw, "%s/saves/my_save.mpk", user);
-    snprintf(saved_dex, sizeof saved_dex, "%s/saves/dex_card.mpk", user);
-    snprintf(rej_pak, sizeof rej_pak, "%s/roms/rejected/broken.mpk", user);
+    char saved_raw[1100], saved_dex[1100], rej_pak[1100];
+    (void)snprintf(saved_raw, sizeof saved_raw, "%s/saves/my_save.mpk", user);
+    (void)snprintf(saved_dex, sizeof saved_dex, "%s/saves/dex_card.mpk", user);
+    (void)snprintf(rej_pak, sizeof rej_pak, "%s/roms/rejected/broken.mpk", user);
     expect(access(saved_raw, F_OK) == 0, "32 KiB Controller Pak copied into saves/");
     expect(access(saved_dex, F_OK) == 0, "DexDrive Controller Pak copied into saves/");
     expect(access(rej_pak, F_OK) == 0, "invalid Controller Pak moved safely to roms/rejected/");
@@ -463,16 +472,16 @@ static void test_roms_inbox_scanner(const char *root) {
 
 int main(void) {
     char root[256];
-    snprintf(root, sizeof root, "/tmp/mw-pk3-vfs-test-%ld", (long)getpid());
+    (void)snprintf(root, sizeof root, "/tmp/mw-pk3-vfs-test-%ld", (long)getpid());
     rm_tree(root);
     if (mkdir_p(root) != 0) {
-        fprintf(stderr, "cannot create scratch dir %s\n", root);
+        (void)fprintf(stderr, "cannot create scratch dir %s\n", root);
         return 2;
     }
     test_store_archive(root);
     test_layered_vfs_and_hotswap(root);
     test_roms_inbox_scanner(root);
     rm_tree(root);
-    printf("test_pk3_vfs_inbox: %d checks, %d failures\n", g_checks, g_failures);
+    (void)printf("test_pk3_vfs_inbox: %d checks, %d failures\n", g_checks, g_failures);
     return g_failures ? 1 : 0;
 }

@@ -16,7 +16,8 @@ static const char *edition;
 #define CHECK(x)                                                                                          \
     do {                                                                                                  \
         if (!(x)) {                                                                                       \
-            fprintf(stderr, "model_events_rom:%d: %s (%s) %s\n", __LINE__, #x, edition, inst_cart_error()); \
+            (void)fprintf(stderr, "model_events_rom:%d: %s (%s) %s\n", __LINE__, #x, edition,             \
+                          inst_cart_error());                                                             \
             failures++;                                                                                   \
         }                                                                                                 \
     } while (0)
@@ -47,17 +48,23 @@ static uint16_t le16(const uint8_t *b)
     return v;
 }
 
+/* Part i of a directory: the count, then one offset per part. */
+static const uint8_t *part_at(const uint8_t *directory, size_t i)
+{
+    return directory + le32(directory + 4 + 4 * i);
+}
+
 /* The event table of animation a of bundle i: its count and first record. NULL when the bundle has no such animation. */
 static const uint8_t *events(const uint8_t *g, uint32_t i, uint32_t a, uint32_t *count, uint32_t *animations)
 {
-    const uint8_t *bundle = g + le32(g + 4 + 4 * i);
+    const uint8_t *bundle = part_at(g, i);
     if (le32(bundle) < 3) return NULL;
-    const uint8_t *anims = bundle + le32(bundle + 4 + 4 * 2);
+    const uint8_t *anims = part_at(bundle, 2);
     *animations = le32(anims);
     if (a >= *animations) return NULL;
-    const uint8_t *anim = anims + le32(anims + 4 + 4 * a);
+    const uint8_t *anim = part_at(anims, a);
     if (le32(anim) < 5) return NULL;
-    const uint8_t *table = anim + le32(anim + 4 + 4 * 4);
+    const uint8_t *table = part_at(anim, 4);
     *count = le32(table + 4);
     return table + 8;
 }
@@ -82,7 +89,7 @@ static uint32_t holding(const uint8_t *g, uint16_t sound, uint32_t *first)
             uint32_t count = 0, animations = 0;
             const uint8_t *r = events(g, i, a, &count, &animations);
             if (!r) break;
-            has |= clip(r, count, sound, -1) != NULL;
+            has = has || clip(r, count, sound, -1) != NULL;
         }
         if (has && !found++) *first = i;
     }
@@ -199,12 +206,12 @@ static void check(const InstCartLayout *layout, const uint8_t *g, size_t size)
 static int run(const char *dir, const Edition *ed)
 {
     char path[1024];
-    snprintf(path, sizeof path, "%s/baserom.%s.z64", dir, ed->id);
+    (void)snprintf(path, sizeof path, "%s/baserom.%s.z64", dir, ed->id);
     FILE *f = fopen(path, "rb");
     if (!f) return 0;
     uint8_t *world = malloc(ed->size);
     int ok = world && fseek(f, ed->begin, SEEK_SET) == 0 && fread(world, 1, ed->size, f) == ed->size;
-    fclose(f);
+    ok = fclose(f) == 0 && ok;
     if (!ok) {
         free(world);
         return 0;
@@ -223,20 +230,20 @@ static int run(const char *dir, const Edition *ed)
 int main(int argc, char **argv)
 {
     if (argc < 2 || !argv[1][0]) {
-        puts("model_events_rom: no ROM directory, skipped");
+        (void)puts("model_events_rom: no ROM directory, skipped");
         return 77;
     }
     unsigned read = 0;
     for (size_t i = 0; i < sizeof editions / sizeof editions[0]; i++) read += (unsigned)run(argv[1], &editions[i]);
     if (read == 0) {
-        puts("model_events_rom: no ROM found, skipped");
+        (void)puts("model_events_rom: no ROM found, skipped");
         return 77;
     }
     if (read != sizeof editions / sizeof editions[0]) {
-        fprintf(stderr, "model_events_rom: only %u of %zu editions readable\n", read, sizeof editions / sizeof editions[0]);
+        (void)fprintf(stderr, "model_events_rom: only %u of %zu editions readable\n", read, sizeof editions / sizeof editions[0]);
         return 1;
     }
     if (failures) return 1;
-    puts("model_events_rom ok");
+    (void)puts("model_events_rom ok");
     return 0;
 }

@@ -7,7 +7,7 @@
 static int failures;
 static void check(int ok, const char *what) {
     if (!ok) {
-        fprintf(stderr, "FAIL: %s\n", what);
+        (void)fprintf(stderr, "FAIL: %s\n", what);
         ++failures;
     }
 }
@@ -43,7 +43,7 @@ int main(void) {
         const uint32_t n = sys_prewarm_batch(step, took, last, left);
         left -= n;
         last = n;
-        took = n * 2000 * ms;
+        took = (uint64_t)n * 2000 * ms;
         ++frames;
     }
     check(frames == 84, "a machine that takes 2 s a state draws a frame for each");

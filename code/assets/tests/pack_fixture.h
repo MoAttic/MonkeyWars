@@ -32,13 +32,13 @@ static int failures;
  */
 [[maybe_unused]] static void fx_tree(char *root, size_t capacity)
 {
-    snprintf(root, capacity, "pack_fixture_XXXXXX");
+    (void)snprintf(root, capacity, "pack_fixture_XXXXXX");
     if (!mkdtemp(root)) {
         perror("mkdtemp");
         exit(2);
     }
     char base[256];
-    snprintf(base, sizeof base, "%s/base", root);
+    (void)snprintf(base, sizeof base, "%s/base", root);
     mkdir(base, 0700);
 }
 
@@ -76,22 +76,21 @@ static int failures;
                                       size_t size)
 {
     char full[512], joined[256];
-    snprintf(full, sizeof full, "%s", root);
-    snprintf(joined, sizeof joined, "%s/%s", layer, path);
+    (void)snprintf(full, sizeof full, "%s", root);
+    (void)snprintf(joined, sizeof joined, "%s/%s", layer, path);
     const char *cut = joined;
     for (const char *slash; (slash = strchr(cut, '/')); cut = slash + 1) {
         size_t used = strlen(full);
-        snprintf(full + used, sizeof full - used, "/%.*s", (int)(slash - cut), cut);
+        (void)snprintf(full + used, sizeof full - used, "/%.*s", (int)(slash - cut), cut);
         mkdir(full, 0700);
     }
     size_t used = strlen(full);
-    snprintf(full + used, sizeof full - used, "/%s", cut);
+    (void)snprintf(full + used, sizeof full - used, "/%s", cut);
     FILE *file = fopen(full, "wb");
-    if (!file || fwrite(data, 1, size, file) != size) {
+    if (!file || fwrite(data, 1, size, file) != size || fclose(file) != 0) {
         perror(full);
         exit(2);
     }
-    fclose(file);
 }
 
 /**
@@ -105,7 +104,7 @@ static int failures;
     MoTechVfs *vfs = motech_vfs_create();
     const char *mods[1] = {mod};
     if (!vfs || motech_vfs_mount(vfs, root, mod ? mods : nullptr, mod ? 1 : 0) != 0) {
-        fprintf(stderr, "mount failed\n");
+        (void)fprintf(stderr, "mount failed\n");
         exit(2);
     }
     return vfs;
@@ -119,7 +118,7 @@ static int failures;
  */
 [[maybe_unused]] static void fx_be32(uint8_t *out, size_t *at, uint32_t value)
 {
-    for (int shift = 24; shift >= 0; shift -= 8) out[(*at)++] = (uint8_t)(value >> shift);
+    for (unsigned end = 32u; end > 0u; end -= 8u) out[(*at)++] = (uint8_t)(value >> (end - 8u));
 }
 
 /**
@@ -133,7 +132,7 @@ static int failures;
     uint32_t crc = 0xFFFFFFFFu;
     for (size_t i = 0; i < size; ++i) {
         crc ^= data[i];
-        for (int bit = 0; bit < 8; ++bit) crc = crc >> 1 ^ (0xEDB88320u & (0u - (crc & 1u)));
+        for (int bit = 0; bit < 8; ++bit) crc = crc >> 1u ^ (0xEDB88320u & (0u - (crc & 1u)));
     }
     return ~crc;
 }
@@ -198,9 +197,9 @@ static int failures;
     zlib[z++] = 0x01;
     zlib[z++] = 1;
     zlib[z++] = (uint8_t)scan_size;
-    zlib[z++] = (uint8_t)(scan_size >> 8);
+    zlib[z++] = (uint8_t)(scan_size >> 8u);
     zlib[z++] = (uint8_t)~scan_size;
-    zlib[z++] = (uint8_t)(~scan_size >> 8);
+    zlib[z++] = (uint8_t)(~scan_size >> 8u);
     memcpy(zlib + z, scan, scan_size);
     z += scan_size;
     uint32_t a = 1, b = 0;
@@ -208,7 +207,7 @@ static int failures;
         a = (a + scan[i]) % 65521u;
         b = (b + a) % 65521u;
     }
-    fx_be32(zlib, &z, b << 16 | a);
+    fx_be32(zlib, &z, b << 16u | a);
     fx_chunk(out, &at, "IDAT", zlib, z);
     free(zlib);
     fx_chunk(out, &at, "IEND", nullptr, 0);
@@ -223,7 +222,7 @@ static int failures;
  */
 [[maybe_unused]] static void fx_le32(uint8_t *out, size_t *at, uint32_t value)
 {
-    for (int shift = 0; shift < 32; shift += 8) out[(*at)++] = (uint8_t)(value >> shift);
+    for (unsigned shift = 0u; shift < 32u; shift += 8u) out[(*at)++] = (uint8_t)(value >> shift);
 }
 
 /**
@@ -241,8 +240,8 @@ static int failures;
     size_t at = 12;
     fx_le32(out, &at, (uint32_t)json_padded);
     fx_le32(out, &at, 0x4E4F534Au);
-    memcpy(out + at, json, json_size);
-    memset(out + at + json_size, ' ', json_padded - json_size);
+    /* The chunk holds no terminator: the text, then spaces up to the padded size. */
+    for (size_t i = 0; i < json_padded; ++i) out[at + i] = i < json_size ? (uint8_t)json[i] : (uint8_t)' ';
     at += json_padded;
     if (bin) {
         fx_le32(out, &at, (uint32_t)bin_size);

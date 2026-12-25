@@ -16,6 +16,31 @@ typedef struct Round {
     unsigned drawn;
 } Round;
 
+/** The longest side and the largest sample value a capture header may name. */
+enum { PPM_MAX = 16384 };
+
+/** The white space of a PPM header. */
+static bool ppm_space(int c) { return c == ' ' || c == '\t' || c == '\r' || c == '\n'; }
+
+/**
+ * Reads one number of a PPM header and the white space that ends it.
+ * @param file The capture, at or before the number.
+ * @param out Receives the number.
+ * @return True for a number from 1 to PPM_MAX.
+ */
+static bool ppm_number(FILE *file, unsigned *out) {
+    int c = fgetc(file);
+    while (ppm_space(c))
+        c = fgetc(file);
+    unsigned value = 0;
+    while (c >= '0' && c <= '9' && value <= PPM_MAX) {
+        value = value * 10u + (unsigned)(c - '0');
+        c = fgetc(file);
+    }
+    *out = value;
+    return value > 0 && value <= PPM_MAX && ppm_space(c);
+}
+
 /**
  * Draws one frame in each pipeline state.
  * @param mesh The quad every frame draws.
@@ -154,7 +179,8 @@ int main(void) {
     if (Sys_CaptureFrame("sys_prewarm_bar.ppm")) {
         FILE *file = fopen("sys_prewarm_bar.ppm", "rb");
         unsigned w = 0, h = 0, top = 0;
-        if (file && fscanf(file, "P6 %u %u %u", &w, &h, &top) == 3 && fgetc(file) != EOF && w > 0 && h > 0) {
+        if (file && fgetc(file) == 'P' && fgetc(file) == '6' && ppm_number(file, &w) && ppm_number(file, &h) &&
+            ppm_number(file, &top)) {
             unsigned char *rgb = malloc((size_t)w * h * 3u);
             if (rgb && fread(rgb, 3, (size_t)w * h, file) == (size_t)w * h) {
                 /* The middle of the boot bar's track, wherever the bar puts it on this target. */
@@ -168,8 +194,8 @@ int main(void) {
             free(rgb);
         }
         if (file)
-            fclose(file);
-        remove("sys_prewarm_bar.ppm");
+            (void)fclose(file);
+        (void)remove("sys_prewarm_bar.ppm");
     }
     if (!bar_ok)
         puts("probe: FAIL, the prewarm did not leave a full gold bar on black");
@@ -205,7 +231,7 @@ int main(void) {
         ok = R_SubmitPass(&commands, &pass) && Sys_Render(&commands);
         R_Free(&commands);
         printf("probe: frame %u render %llu ms\n", frame, (unsigned long long)((Sys_Nanoseconds() - t0) / 1000000u));
-        fflush(stdout);
+        (void)fflush(stdout);
     }
     /* The first draw of each pipeline state: a software device may build the state's shader when it first runs it. */
     Round first = {0}, second = {0};
@@ -230,7 +256,6 @@ int main(void) {
     t0 = Sys_Nanoseconds();
     const bool warmed = Sys_PrewarmPipelines();
     printf("probe: prewarm %s %llu ms\n", warmed ? "ok" : "failed", (unsigned long long)((Sys_Nanoseconds() - t0) / 1000000u));
-    t0 = Sys_Nanoseconds();
     Sys_Shutdown();
     return ok ? EXIT_SUCCESS : EXIT_FAILURE;
 }

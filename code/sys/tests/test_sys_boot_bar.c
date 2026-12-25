@@ -12,7 +12,7 @@
 static int failures;
 static void check(int ok, const char *what) {
     if (!ok) {
-        fprintf(stderr, "FAIL: %s\n", what);
+        (void)fprintf(stderr, "FAIL: %s\n", what);
         ++failures;
     }
 }
@@ -115,7 +115,7 @@ static int check_size(const TestMatrixSize *size, void *user) {
         check(sys_boot_scene(font, w, h, fraction, sys_boot_stage_label(SYS_BOOT_STAGE_SHADERS), &scene), size->label);
         check(scene.percent == percent, "the scene carries the percent");
         char expected[8];
-        snprintf(expected, sizeof expected, "%d%%", percent);
+        (void)snprintf(expected, sizeof expected, "%d%%", percent);
         check(strcmp(scene.percent_text, expected) == 0, "the percent text is NN%");
         check(scene.bar.track.x == track.x && scene.bar.track.width == track.width, "the bar is the boot track");
         check(scene.has_percent && scene.has_stage, "both texts are laid out");

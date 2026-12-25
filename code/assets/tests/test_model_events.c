@@ -11,12 +11,12 @@ static int failures;
 #define CHECK(x)                                                         \
     do {                                                                 \
         if (!(x)) {                                                      \
-            fprintf(stderr, "model_events:%d: %s\n", __LINE__, #x);      \
+            (void)fprintf(stderr, "model_events:%d: %s\n", __LINE__, #x); \
             failures++;                                                  \
         }                                                                \
     } while (0)
 
-enum { STRIDE = 28, ANIMS = 7, BUF = 1 << 16, GROWTH = 32 };
+enum { STRIDE = 28, ANIMS = 7, BUF = 65536, GROWTH = 32 };
 
 typedef struct {
     uint8_t b[BUF];
@@ -43,6 +43,12 @@ static uint32_t get32(const uint8_t *b)
     return v;
 }
 
+/* Part i of a directory: the count, then one offset per part. */
+static const uint8_t *part_at(const uint8_t *directory, size_t i)
+{
+    return directory + get32(directory + 4 + 4 * i);
+}
+
 static void pad8(Blob *o)
 {
     while (o->n % 8) o->b[o->n++] = 0;
@@ -56,12 +62,12 @@ static void dir(Blob *out, const Blob *const *part, uint32_t n)
     at = (at + 7) & ~(size_t)7;
     put32(out->b, n);
     for (uint32_t i = 0; i < n; i++) {
-        put32(out->b + 4 + 4 * i, (uint32_t)at);
+        put32(out->b + 4 + (size_t)4 * i, (uint32_t)at);
         memcpy(out->b + at, part[i]->b, part[i]->n);
         at += part[i]->n;
         at = (at + 7) & ~(size_t)7;
     }
-    put32(out->b + 4 + 4 * n, (uint32_t)at);
+    put32(out->b + 4 + (size_t)4 * n, (uint32_t)at);
     out->n = at;
 }
 
@@ -141,13 +147,11 @@ static void pack(Blob *out, const Bundle *const *list, uint32_t n)
 static size_t dump(const uint8_t *p, size_t size, uint8_t *out)
 {
     size_t o = 0;
-    CHECK(get32(p + 4 + 4 * get32(p)) == size);
+    CHECK(get32(p + 4 + (size_t)4 * get32(p)) == size);
     for (uint32_t i = 0; i < get32(p); i++) {
-        const uint8_t *bun = p + get32(p + 4 + 4 * i);
-        const uint8_t *anims = bun + get32(bun + 4 + 4 * 2);
+        const uint8_t *anims = part_at(part_at(p, i), 2);
         for (uint32_t a = 0; a < get32(anims); a++) {
-            const uint8_t *an = anims + get32(anims + 4 + 4 * a);
-            const uint8_t *ev = an + get32(an + 4 + 4 * 4);
+            const uint8_t *ev = part_at(part_at(anims, a), 4);
             const uint32_t k = get32(ev + 4);
             put32(out + o, i), put32(out + o + 4, a), put32(out + o + 8, k);
             o += 12;
@@ -189,10 +193,7 @@ static void check_applied(const Bundle *const *list, uint32_t n, uint32_t target
         if (bundleAt == targetAt && anim == 1) {
             CHECK(k == 0 && k2 == 1);
             /* the event is the source's, byte for byte */
-            const uint8_t *src = in.b + get32(in.b + 4 + 4 * sourceAt);
-            const uint8_t *an = src + get32(src + 4 + 4 * 2);
-            const uint8_t *a1 = an + get32(an + 4 + 4 * 1);
-            const uint8_t *tab = a1 + get32(a1 + 4 + 4 * 4);
+            const uint8_t *tab = part_at(part_at(part_at(part_at(in.b, sourceAt), 2), 1), 4);
             CHECK(get32(tab + 4) == 1);
             CHECK(memcmp(after + y + 12, tab + 8, STRIDE) == 0);
             y += 12 + STRIDE;
@@ -327,16 +328,13 @@ int main(void)
         CHECK(pack_model_events_repair(bad.b, bad.n, &out, &outSize, &report, &why) != 0 && !out);
         bad = in;
         /* the first bundle's first section claims a count of events that does not fit */
-        const uint8_t *bun = bad.b + get32(bad.b + 4);
-        const uint8_t *anims = bun + get32(bun + 4 + 4 * 2);
-        const uint8_t *an = anims + get32(anims + 4 + 4 * 6);
-        const uint8_t *tab = an + get32(an + 4 + 4 * 4);
+        const uint8_t *tab = part_at(part_at(part_at(part_at(bad.b, 0), 2), 6), 4);
         put32(bad.b + (size_t)(tab - bad.b) + 4, 1000);
         put32(bad.b + (size_t)(tab - bad.b), STRIDE);
         CHECK(pack_model_events_repair(bad.b, bad.n, &out, &outSize, &report, &why) != 0 && !out);
     }
 
     if (failures) return 1;
-    puts("model_events ok");
+    (void)puts("model_events ok");
     return 0;
 }

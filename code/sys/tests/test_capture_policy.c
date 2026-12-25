@@ -10,7 +10,7 @@
 
 static int bit(unsigned state, unsigned index)
 {
-    return (state >> index) & 1u;
+    return (int)((state >> index) & 1u);
 }
 
 static void every_state_follows_the_rule(void)

@@ -15,7 +15,8 @@ static int failures;
 #define CHECK(x)                                                                                       \
     do {                                                                                               \
         if (!(x)) {                                                                                    \
-            fprintf(stderr, "particle_sounds_rom:%d: %s (%s) %s\n", __LINE__, #x, edition, inst_cart_error()); \
+            (void)fprintf(stderr, "particle_sounds_rom:%d: %s (%s) %s\n", __LINE__, #x, edition,       \
+                          inst_cart_error());                                                          \
             failures++;                                                                                \
         }                                                                                              \
     } while (0)
@@ -49,11 +50,11 @@ static int sound(const uint8_t *pack, uint32_t key, int life, unsigned slot)
     const uint32_t pool = le32(pack + 4), keys = le32(pack + 8), entries = le32(pack + 12), n = le32(pack + keys + 4);
     int found = -1, count = 0;
     for (uint32_t i = 0; i < n; i++) {
-        if (le32(pack + keys + 8 + 4 * i) != key) continue;
-        const uint8_t *e = pack + entries + 8 + 60 * i;
+        if (le32(pack + keys + 8 + (size_t)4 * i) != key) continue;
+        const uint8_t *e = pack + entries + 8 + (size_t)60 * i;
         const uint32_t model = le32(e + 0x18), params = le32(e + 0x38);
         if (!model || model == 0xFFFFFFFFu || !params || (int16_t)le16(pack + pool + params) != life) continue;
-        found = le16(pack + pool + model + 0xA8 + 2 * slot);
+        found = le16(pack + pool + model + 0xA8 + (size_t)2 * slot);
         count++;
     }
     return count == 1 ? found : -1;
@@ -83,13 +84,13 @@ static void check(const uint8_t *pack)
 static int run(const char *dir, const Edition *ed)
 {
     char path[1024];
-    snprintf(path, sizeof path, "%s/baserom.%s.z64", dir, ed->id);
+    (void)snprintf(path, sizeof path, "%s/baserom.%s.z64", dir, ed->id);
     FILE *f = fopen(path, "rb");
     if (!f) return 0;
     const size_t length = (size_t)(ed->end - ed->begin);
     uint8_t *stream = malloc(length);
     int ok = stream && fseek(f, ed->begin, SEEK_SET) == 0 && fread(stream, 1, length, f) == length;
-    fclose(f);
+    ok = fclose(f) == 0 && ok;
     if (!ok) {
         free(stream);
         return 0;
@@ -117,21 +118,21 @@ static int run(const char *dir, const Edition *ed)
 int main(int argc, char **argv)
 {
     if (argc < 2 || !argv[1][0]) {
-        puts("particle_sounds_rom: no ROM directory, skipped");
+        (void)puts("particle_sounds_rom: no ROM directory, skipped");
         return 77;
     }
     unsigned read = 0;
     for (size_t i = 0; i < sizeof editions / sizeof editions[0]; i++) read += (unsigned)run(argv[1], &editions[i]);
     if (read == 0) {
-        puts("particle_sounds_rom: no ROM found, skipped");
+        (void)puts("particle_sounds_rom: no ROM found, skipped");
         return 77;
     }
     if (read != sizeof editions / sizeof editions[0]) {
-        fprintf(stderr, "particle_sounds_rom: only %u of %zu editions readable\n", read,
+        (void)fprintf(stderr, "particle_sounds_rom: only %u of %zu editions readable\n", read,
                 sizeof editions / sizeof editions[0]);
         return 1;
     }
     if (failures) return 1;
-    puts("particle_sounds_rom ok");
+    (void)puts("particle_sounds_rom ok");
     return 0;
 }

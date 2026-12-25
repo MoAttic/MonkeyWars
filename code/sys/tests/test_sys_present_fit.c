@@ -34,16 +34,16 @@ static void every_shape_keeps_the_aspect(void) {
             const Shape *src = &targets[t], *dst = &windows[w];
             Sys_PresentRect r;
             char what[160];
-            snprintf(what, sizeof what, "%s target into %s window gives a rect", src->name,
+            (void)snprintf(what, sizeof what, "%s target into %s window gives a rect", src->name,
                      dst->name);
             Test_Check(Sys_PresentFit(src->width, src->height, dst->width, dst->height, &r), what);
-            snprintf(what, sizeof what, "%s into %s stays inside the window", src->name, dst->name);
+            (void)snprintf(what, sizeof what, "%s into %s stays inside the window", src->name, dst->name);
             Test_Check(r.width >= 1 && r.height >= 1 && r.x + r.width <= dst->width &&
                            r.y + r.height <= dst->height,
                        what);
-            snprintf(what, sizeof what, "%s into %s fills one axis", src->name, dst->name);
+            (void)snprintf(what, sizeof what, "%s into %s fills one axis", src->name, dst->name);
             Test_Check(r.width == dst->width || r.height == dst->height, what);
-            snprintf(what, sizeof what, "%s into %s is centered", src->name, dst->name);
+            (void)snprintf(what, sizeof what, "%s into %s is centered", src->name, dst->name);
             Test_Check(r.x == dst->width - r.width - r.x || r.x + 1 == dst->width - r.width - r.x,
                        what);
             Test_Check(r.y == dst->height - r.height - r.y ||
@@ -51,7 +51,7 @@ static void every_shape_keeps_the_aspect(void) {
                        what);
             /* one pixel of rounding on the cut axis, cross multiplied: |w * sh - h * sw| <= sw + sh
              */
-            snprintf(what, sizeof what, "%s into %s is not stretched", src->name, dst->name);
+            (void)snprintf(what, sizeof what, "%s into %s is not stretched", src->name, dst->name);
             Test_Check(absdiff((uint64_t)r.width * src->height, (uint64_t)r.height * src->width) <=
                            (uint64_t)src->width + src->height,
                        what);

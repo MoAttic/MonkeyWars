@@ -15,7 +15,7 @@ size_t __real_SDL_WriteIO(SDL_IOStream *stream, const void *ptr, size_t size);
 bool __real_SDL_CloseIO(SDL_IOStream *stream);
 bool __real_SDL_RenamePath(const char *oldpath, const char *newpath);
 SDL_IOStream *__wrap_SDL_IOFromFile(const char *path, const char *mode) {
-    if (!strcmp(mode, "wb")) snprintf(opened, sizeof opened, "%s", path);
+    if (!strcmp(mode, "wb")) (void)snprintf(opened, sizeof opened, "%s", path);
     return __real_SDL_IOFromFile(path, mode);
 }
 size_t __wrap_SDL_WriteIO(SDL_IOStream *stream, const void *ptr, size_t size) {
@@ -42,8 +42,8 @@ int main(void) {
     char directory[] = "config-io-XXXXXX";
     Test_Check(mkdtemp(directory) != NULL, "isolated same-filesystem fixture");
     char path[SYS_PATH_SIZE], stage[SYS_PATH_SIZE];
-    snprintf(path, sizeof path, "%s/archive.cfg", directory);
-    snprintf(stage, sizeof stage, "%s/archive.cfg.tmp", directory);
+    (void)snprintf(path, sizeof path, "%s/archive.cfg", directory);
+    (void)snprintf(stage, sizeof stage, "%s/archive.cfg.tmp", directory);
     const char *old = "previous complete archive\n", *next = "complete replacement\nwith all bytes\n";
     Test_Check(Sys_WriteFile(path, old, strlen(old)), "seed old archive through real writer");
     for (fault = WRITE; fault <= RENAME; ++fault) {

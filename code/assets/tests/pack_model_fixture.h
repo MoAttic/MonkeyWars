@@ -48,7 +48,7 @@
     const float normals[9] = {0, 0, 1, 0, 0, 0, 0, 1, 0}; /* vertex 1 is baked: no normal */
     const uint16_t indices[3] = {0, 1, last_index};
     float identity[16] = {0};
-    for (int i = 0; i < 4; ++i) identity[i * 5] = 1.0f;
+    for (size_t i = 0; i < 4; ++i) identity[i * 5] = 1.0f;
     memcpy(bin, vertices, sizeof vertices);
     memcpy(bin + 36, uvs, sizeof uvs);
     memcpy(bin + 60, indices, sizeof indices);

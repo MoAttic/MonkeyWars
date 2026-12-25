@@ -10,7 +10,7 @@ static int failures;
 
 static void check(int ok, const char *what) {
     if (!ok) {
-        fprintf(stderr, "FAIL: %s\n", what);
+        (void)fprintf(stderr, "FAIL: %s\n", what);
         ++failures;
     }
 }
@@ -75,7 +75,7 @@ int main(void) {
     check(zero.start_ns == 1u, "a clock at zero still starts a stretch");
 
     if (failures) {
-        fprintf(stderr, "%d checks failed\n", failures);
+        (void)fprintf(stderr, "%d checks failed\n", failures);
         return 1;
     }
     puts("sys_video_window ok");

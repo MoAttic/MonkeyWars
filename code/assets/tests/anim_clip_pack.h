@@ -11,7 +11,7 @@
 
 #ifndef CHECK
 #define CHECK(condition) do { \
-    if (!(condition)) { fprintf(stderr, "line %d: %s\n", __LINE__, #condition); exit(1); } \
+    if (!(condition)) { (void)fprintf(stderr, "line %d: %s\n", __LINE__, #condition); exit(1); } \
 } while (0)
 #endif
 
@@ -32,7 +32,7 @@ static inline void put8(Out *o, uint8_t v) {
 }
 static inline void put16(Out *o, uint16_t v) {
     if (o->order == PACK_ANIM_ORDER_BIG) {
-        put8(o, (uint8_t)(v >> 8));
+        put8(o, (uint8_t)((uint32_t)v >> 8u));
         put8(o, (uint8_t)v);
     } else {
         uint8_t b[2];
@@ -43,7 +43,7 @@ static inline void put16(Out *o, uint16_t v) {
 }
 static inline void put32(Out *o, uint32_t v) {
     if (o->order == PACK_ANIM_ORDER_BIG) {
-        put16(o, (uint16_t)(v >> 16));
+        put16(o, (uint16_t)(v >> 16u));
         put16(o, (uint16_t)v);
     } else {
         uint8_t b[4];

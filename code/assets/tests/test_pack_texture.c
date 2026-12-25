@@ -40,11 +40,11 @@ static void test_mod_override(void)
     char root[64];
     fx_tree(root, sizeof root);
     char games_dir[256], pk3_path[300];
-    snprintf(games_dir, sizeof games_dir, "%s/games", root);
+    (void)snprintf(games_dir, sizeof games_dir, "%s/games", root);
     mkdir(games_dir, 0700);
-    snprintf(games_dir, sizeof games_dir, "%s/games/ragewars", root);
+    (void)snprintf(games_dir, sizeof games_dir, "%s/games/ragewars", root);
     mkdir(games_dir, 0700);
-    snprintf(pk3_path, sizeof pk3_path, "%s/us-rev1.pk3", games_dir);
+    (void)snprintf(pk3_path, sizeof pk3_path, "%s/us-rev1.pk3", games_dir);
 
     uint8_t file[512];
     size_t size = pixel(file, 1);

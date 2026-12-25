@@ -1,8 +1,8 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
 # The owner's Ctrl+F n64 gate. Every tracked text file is searched for n64 in any case. A line is allowed when it names one of
-# the genuine N64 options (Frag Tag Bug, Censored Models, Flyover Running, Controller Pak, Expansion Pak, N64 3 Point filter),
-# and a file is allowed when it is part of the ROM importer. Every other match is a leftover of the tearout.
+# the genuine N64 options (Frag Tag Bug, Censored Models, Flyover Running, Controller Pak, Expansion Pak, N64 3 Point filter)
+# or sets Wine's 64 bit Windows prefix, whose name holds those letters. A file is allowed when it is part of the ROM importer. Every other match is a leftover of the tearout.
 # The tearout is done in waves, so the matches that are left are counted for each file in tools/ci/n64_gate_baseline.txt. The
 # gate fails when a file has more matches than its row (a file without a row has none), and it asks for a lower row when a
 # file has fewer, so the counts only go down.
@@ -13,7 +13,7 @@ set -eu
 cd "$(dirname "$0")/../.."
 baseline=tools/ci/n64_gate_baseline.txt
 
-allowed_lines='n64_gate|n64 3.?point|controller.?pak|expansion.?pak|frag.?tag.?bug|censored.?model|flyover.?run'
+allowed_lines='n64_gate|winearch=win64|n64 3.?point|controller.?pak|expansion.?pak|frag.?tag.?bug|censored.?model|flyover.?run'
 importer_files='packaging/native/(inst_rom|inst_portable|inst_manifest|inst_cart_plan|inst_layout|inst_paths|inst)\.[ch]|tools/ci/format-check\.sh|packaging/native/tests/|tests/install/'
 
 matches() {

@@ -134,7 +134,7 @@ void Player_InitActorParts(SharedPlayer *player, LevelPlacedActorRecord *rec, vo
     part[1]->flags = (s32)((u32)part[1]->flags & ~0x10000U);
     Actor_RequestActorState(&record->weapon, &record->weapon.behavior, 0);
     Weaponai_ApplyWeaponSwitch(&record->weapon, &record->weapon.behavior);
-    Player_UpdatePlayerCamera(actor, actor);
+    Player_UpdatePlayerCamera(player, part[0]);
     if (((void *)(record->view)) != 0) {
         Cinema_UpdateSequenceTrack(((void *)(record->view)));
     }
@@ -415,7 +415,7 @@ void Player_ResetRespawnedPlayer(SharedPlayer *player) {
     if (carried != 0) {
         releaseState(carried, &carried->behavior.flags);
         carried->flags = (s32)((u32)carried->flags & ~(0x2000U | 0x100U));
-        Animpool_ReleaseSceneEffect(((LevelActor *)(player->attachedEffect)));
+        Animpool_ReleaseSceneEffect(((SceneActor *)(player->attachedEffect)));
         player->attachedEffect = 0;
     }
 }

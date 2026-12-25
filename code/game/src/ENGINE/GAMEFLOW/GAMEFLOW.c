@@ -312,7 +312,7 @@ SceneEffect *SpawnModelEffect(EffectSlotPool *pool, s32 *referenceCounter, s32 m
   center.x = effect->position.x;
   center.y = effect->position.y + (Gobjinst_GetActorHeight(effect) * 0.5f);
   center.z = effect->position.z;
-  Scene_SampleWorldLighting(&g_world, &center, &((StaticObject *)effect)->lights);
+  Scene_SampleWorldLighting(&g_world, &center, (Shared_ParticleLighting *)&((StaticObject *)effect)->lights);
   return effect;
 }
 
@@ -481,14 +481,14 @@ void DrawVisibleEffects(char *effectPool, char *view) {
                 (camera->clipBounds[0].z < entry->maxZ) &&
                 (camera->clipBounds[1].y > entry->minY) &&
                 (camera->clipBounds[0].y < entry->maxY) &&
-                (Visdata_TestBoxAgainstFrustum(camera->clipPlanes, &entry->minX) != 0)) {
+                (Visdata_TestBoxAgainstFrustum((f32 (*)[4])camera->clipPlanes, &entry->minX) != 0)) {
                 value = entry->lifetime;
                 g_menuModelFillEnabled = 0;
                 if ((value > zero) && (value <= upper)) {
                     g_menuModelFillEnabled = 1;
                     g_menuModelFillColor[3] = value * scale;
                 }
-                Simple_DrawCachedModel(entry);
+                Simple_DrawCachedModel((StaticObject *)entry);
                 g_menuModelFillEnabled = 0;
             }
             entry = ((SceneEffect *)(entry->next));
@@ -508,7 +508,7 @@ void CollectVisibleEffectNodes(EffectSlotPool *effectPool, Shared_World *world) 
         do {
             Simpinst_ClearCachedResource(node);
             if ((((u32)node->flags & 3U) == 2U) &&
-                (InstHdr_CanActorReceiveInteraction(node) != 0) &&
+                (InstHdr_CanActorReceiveInteraction((LevelActor *)node) != 0) &&
                 !((u32)node->flags & 0x100U) &&
                 (g_cameraVolumeBounds.max.x > node->minX) &&
                 (g_cameraVolumeBounds.min.x < node->maxX) &&
@@ -534,7 +534,7 @@ void *AllocateActorFromPool(EffectSlotPool *container)
   SceneEffect *next;
   if (container->free == NULL)
   {
-    RecycleEffectNode(container, container->tail);
+    RecycleEffectNode(container, (EffectPoolNode *)container->tail);
   }
   /* An empty pool, or one whose oldest node cannot be recycled, has no node to give. */
   if (container->free == NULL)

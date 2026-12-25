@@ -227,9 +227,9 @@ case 7:
                     existingAmmoPickup->flags = (u16) ((u32)existingAmmoPickup->flags | 1u);
                     retiredAmmoPickup = ((struct SharedPlayer *)player)->projectiles[((struct SharedPlayer *)player)->projectileIndex];
                     if ((u32)retiredAmmoPickup->flags & 8u) {
-                        RecycleGlobalEffectNode(retiredAmmoPickup);
+                        RecycleGlobalEffectNode((SceneEffect *)retiredAmmoPickup);
                     } else {
-                        Scene_SetLevelRecordStateBit(&g_world, retiredAmmoPickup, 1);
+                        Scene_SetLevelRecordStateBit(&g_world, (struct StaticObject *)retiredAmmoPickup, 1);
                         Link_DispatchObjectLinks(((void *)(((struct SharedPlayer *)player)->projectiles[((struct SharedPlayer *)player)->projectileIndex]->room)), 0x400, player);
                     }
                 }

@@ -1,0 +1,547 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* The composition root's startup and error paths (sys/sys_game_entry.c). CMake includes that file
+ * ahead of this one, with its main renamed to Test_EntryMain, so its static steps run on their own.
+ * No display and no ROM bytes: a "supported dump" is a stub of the ROM reader, and packs are tiny
+ * zips. */
+#undef main
+
+#include "edge_support.h"
+
+/* ---- Link time stubs. Each one is off until a scenario asks for it. ---- */
+
+static int stub_rom_loads =
+    -1; /* -1 reads files for real, else how many more loads answer "supported" */
+static bool stub_pack_verified;
+static bool stub_assets_ok;
+static bool stub_frame_open;
+static bool stub_reconcile_fails;
+static Sys_StartupTaskFn stub_task;
+static void *stub_task_context;
+static int stub_notices;
+static char stub_notice_title[256];
+static char stub_prompt_notice[512];
+static const char *stub_prompt_pick; /* the file the first run screen "picks", null to quit */
+
+EDGE_REAL(InstRomClass, inst_rom_load, InstRom *rom, const InstGame *game, const char *path);
+EDGE_STUB(InstRomClass, inst_rom_load, InstRom *rom, const InstGame *game, const char *path) {
+    if (stub_rom_loads < 0)
+        return real_inst_rom_load(rom, game, path);
+    *rom = (InstRom){.kind = INST_ROM_NOT_ROM};
+    if (!stub_rom_loads) {
+        (void)snprintf(rom->message, sizeof rom->message, "the stub dump changed");
+        return rom->kind;
+    }
+    --stub_rom_loads;
+    rom->kind = INST_ROM_SUPPORTED;
+    rom->dump = &game->dumps[0];
+    rom->size = 16;
+    rom->bytes = calloc(1, rom->size);
+    return rom->kind;
+}
+
+EDGE_STUB(int, inst_assets_extract_pk3, const InstGame *game, const char *user, const InstRom *rom,
+          InstProgress *progress, InstExtractProgressFn cb, void *cb_ctx, char *out_path,
+          size_t out_cap, char *err, size_t capacity) {
+    (void)game, (void)user, (void)rom, (void)progress, (void)out_path, (void)out_cap;
+    if (cb)
+        cb(0.5f, "Verifying", cb_ctx);
+    (void)snprintf(err, capacity, "stub extraction failed");
+    return -1;
+}
+
+EDGE_REAL(InstAssetsStatus, inst_assets_verify_pk3, const InstGame *game, const char *path,
+          const InstDump **dump, char *err, size_t capacity);
+EDGE_STUB(InstAssetsStatus, inst_assets_verify_pk3, const InstGame *game, const char *path,
+          const InstDump **dump, char *err, size_t capacity) {
+    if (!stub_pack_verified)
+        return real_inst_assets_verify_pk3(game, path, dump, err, capacity);
+    *dump = &game->dumps[0];
+    return INST_ASSETS_OK;
+}
+
+EDGE_REAL(InstAssetsStatus, inst_assets_check, InstAssets *assets, const InstGame *game,
+          const char *user, const char *prog);
+EDGE_STUB(InstAssetsStatus, inst_assets_check, InstAssets *assets, const InstGame *game,
+          const char *user, const char *prog) {
+    if (!stub_assets_ok)
+        return real_inst_assets_check(assets, game, user, prog);
+    *assets = (InstAssets){.status = INST_ASSETS_OK};
+    return assets->status;
+}
+
+/* The tee forks a helper that lives until exit: the runs here keep their own capture of stderr. */
+EDGE_STUB(void, Sys_TeeStderr, const char *path) {
+    (void)path;
+}
+
+EDGE_STUB(bool, Sys_PrepackNotice, const char *title, const char *text, bool error) {
+    (void)text, (void)error;
+    ++stub_notices;
+    (void)snprintf(stub_notice_title, sizeof stub_notice_title, "%s", title);
+    return false;
+}
+
+EDGE_STUB(bool, Sys_FirstRunPromptRom, const char *user, const char *notice,
+          Sys_FirstRunImportFn import, void *context) {
+    (void)user;
+    (void)snprintf(stub_prompt_notice, sizeof stub_prompt_notice, "%s", notice ? notice : "");
+    char err[512] = "";
+    return stub_prompt_pick && import(stub_prompt_pick, err, sizeof err, context);
+}
+
+EDGE_REAL(void, Sys_VideoSetStartupTask, Sys_StartupTaskFn fn, void *context);
+EDGE_STUB(void, Sys_VideoSetStartupTask, Sys_StartupTaskFn fn, void *context) {
+    stub_task = fn;
+    stub_task_context = context;
+    real_Sys_VideoSetStartupTask(fn, context);
+}
+
+EDGE_REAL(int, Sys_FrameOpen, MoTechEngine *owner, bool offscreen);
+EDGE_STUB(int, Sys_FrameOpen, MoTechEngine *owner, bool offscreen) {
+    if (!stub_frame_open)
+        return real_Sys_FrameOpen(owner, offscreen);
+    return stub_task(stub_task_context) ? MOTECH_OK : MOTECH_ERR_IO;
+}
+
+EDGE_REAL(int, SysLive_Reconcile, SysLive *seam);
+EDGE_STUB(int, SysLive_Reconcile, SysLive *seam) {
+    return stub_reconcile_fails ? -1 : real_SysLive_Reconcile(seam);
+}
+
+/* ---- Whole program runs ---- */
+
+typedef struct Program {
+    int argc;
+    const char *argv[10];
+} Program;
+
+static int program(void *context) {
+    Program *p = context;
+    const int code = Test_EntryMain(p->argc, (char **)p->argv);
+    /* Sys_Init leaves SDL's D-Bus connections open when SDL_Init fails: only SDL_Quit closes them.
+     */
+    SDL_Quit();
+    return code;
+}
+
+static char output[EDGE_OUTPUT];
+
+static int run(Program p) {
+    return edge_run(program, &p, 0xA5, output, sizeof output);
+}
+
+static void expect(Program p, int code, const char *said, const char *what) {
+    const int got = run(p);
+    if (got != code || !strstr(output, said)) {
+        (void)fprintf(stderr, "exit %d, wanted %d with \"%s\":\n%s", got, code, said, output);
+        Test_Check(false, what);
+    }
+}
+
+#define ARGS(...)                                                                                  \
+    ((Program){.argc =                                                                             \
+                   (int)(sizeof((const char *[]){"monkeywars", __VA_ARGS__}) / sizeof(char *)),    \
+               .argv = {"monkeywars", __VA_ARGS__}})
+
+/* A fresh user folder under the scratch tree. */
+static const char *user_folder(const char *name) {
+    static char path[16][EDGE_PATH];
+    static unsigned next;
+    char *out = path[next++ % 16];
+    edge_path(out, EDGE_PATH, edge_root, name);
+    edge_mkdirs(out);
+    return out;
+}
+
+static void roms_file(const char *user, const char *name) {
+    char roms[EDGE_PATH];
+    edge_path(roms, sizeof roms, user, "roms");
+    edge_write(roms, name, "not a cartridge");
+}
+
+/* A stored zip whose pack.json is the given text, at games/ragewars/<name>. */
+static void pack(const char *user, const char *name, const char *manifest) {
+    char games[EDGE_PATH], path[EDGE_PATH], err[256] = "";
+    edge_path(games, sizeof games, user, "games/ragewars");
+    edge_mkdirs(games);
+    edge_path(path, sizeof path, games, name);
+    InstZipWriter *writer = inst_zip_writer_create(path, err, sizeof err);
+    Test_Check(writer != nullptr, err);
+    Test_Check(!inst_zip_writer_add(writer, "pack.json", manifest, strlen(manifest)), "pack.json");
+    Test_Check(!inst_zip_writer_finish(writer, err, sizeof err), err);
+}
+
+static const char newer_manifest[] = "{\n  \"format\": 3\n}\n";
+static const char older_manifest[] = "{\n  \"format\": 1\n}\n";
+
+static void command_line(void) {
+    expect(ARGS("--no-such-option"), 2, "--no-such-option", "an unknown option is a usage error");
+    expect(ARGS("--rom"), 2, "--rom", "--rom with no path is a usage error");
+    expect(ARGS("--user-dir"), 2, "--user-dir", "--user-dir with no path is a usage error");
+    expect(ARGS("--help"), 0, "--rom", "help prints and ends");
+    expect(ARGS("--version"), 0, "supports us-rev1", "the version names the dumps");
+
+    char file[EDGE_PATH];
+    edge_write(edge_root, "plain-file", "x");
+    edge_path(file, sizeof file, edge_root, "plain-file");
+    expect(ARGS("--user-dir", file), 1, "cannot create the user folder",
+           "a user folder that is a file");
+
+    static char long_path[5000];
+    memset(long_path, 'a', sizeof long_path - 1);
+    long_path[0] = '/';
+    expect(ARGS("--user-dir", long_path), 1, "no user folder",
+           "a user folder path that is too long");
+
+    const char *user = user_folder("cli");
+    expect(ARGS("--user-dir", user, "+set", "no_such_cvar", "1"), 2, "no_such_cvar",
+           "an unknown cvar on the run line");
+    /* The script is named. The run may end at the run line (2) or, as the console reports no status
+     * for a file it cannot read, go on to the data check (3). It never succeeds. */
+    const int code = run(ARGS("--user-dir", user, "+exec", "missing.cfg"));
+    Test_Check((code == 2 || code == 3) && strstr(output, "missing.cfg"),
+               "a missing run line script");
+}
+
+static void rom_argument(void) {
+    const char *user = user_folder("rom");
+    char rom[EDGE_PATH];
+    edge_path(rom, sizeof rom, edge_root, "absent.z64");
+    expect(ARGS("--user-dir", user, "--rom", rom), 3, "Can't use this ROM",
+           "a ROM that does not exist");
+    edge_write(edge_root, "junk.z64", "not a cartridge");
+    edge_path(rom, sizeof rom, edge_root, "junk.z64");
+    expect(ARGS("--user-dir", user, "--rom", rom), 3, "junk.z64", "a file that is no ROM");
+    Test_Check(!edge_exists(user, "roms/junk.z64") && !edge_exists(user, "roms/rejected/junk.z64"),
+               "a refused --rom leaves the inbox empty");
+}
+
+static void pack_states(void) {
+    const char *user = user_folder("empty");
+    expect(ARGS("--user-dir", user), 3, "needs your game cartridge data", "no pack at all");
+
+    user = user_folder("newer");
+    pack(user, "us-rev1.pk3", newer_manifest);
+    expect(ARGS("--user-dir", user), 3, "made by a newer", "a newer pack");
+    char rom[EDGE_PATH];
+    edge_write(edge_root, "kept.z64", "not a cartridge");
+    edge_path(rom, sizeof rom, edge_root, "kept.z64");
+    expect(ARGS("--user-dir", user, "--rom", rom), 3, "made by a newer",
+           "a newer pack is never replaced by --rom");
+    Test_Check(!edge_exists(user, "roms/kept.z64"), "nothing is staged over a newer pack");
+
+    user = user_folder("older");
+    pack(user, "us-rev1.pk3", older_manifest);
+    expect(ARGS("--user-dir", user), 3, "needs your ROM again", "an older pack");
+
+    user = user_folder("legacy");
+    char base[EDGE_PATH];
+    edge_path(base, sizeof base, user, "base");
+    edge_write(base, "MANIFEST", "old");
+    expect(ARGS("--user-dir", user), 3, "needs your ROM again", "the retired base tree");
+
+    user = user_folder("damaged");
+    char games[EDGE_PATH];
+    edge_path(games, sizeof games, user, "games/ragewars");
+    edge_write(games, "us-rev1.pk3", "this is no zip");
+    expect(ARGS("--user-dir", user), 3, "game data is damaged", "a damaged pack");
+
+    user = user_folder("unrecognized");
+    pack(user, "stray.pk3",
+         "{\n  \"format\": 2,\n  \"game\": \"ragewars\",\n  \"dump\": \"nobody\",\n  "
+         "\"dumpSha256\": \"0\"\n}\n");
+    expect(ARGS("--user-dir", user), 3, "game data is damaged", "a pack of an unrecognized dump");
+}
+
+/* Runs that pass the data check on an inbox candidate and fail inside the engine start. */
+static void window_start(void) {
+    const char *user = user_folder("window");
+    roms_file(user, "junk.z64");
+    Test_Check(!setenv("SDL_VIDEODRIVER", "no-such-driver", 1), "environment");
+    expect(ARGS("--user-dir", user), 1, "cannot open the window", "no display to open");
+    Test_Check(edge_exists(user, "roms/junk.z64"),
+               "a window that never opened leaves the inbox alone");
+
+    user = user_folder("config");
+    roms_file(user, "junk.z64");
+    char config[EDGE_PATH];
+    edge_path(config, sizeof config, user, "config/config.cfg");
+    edge_mkdirs(config);
+    expect(ARGS("--user-dir", user), 1, "config: cannot read", "a config.cfg that cannot be read");
+    Test_Check(!unsetenv("SDL_VIDEODRIVER"), "environment");
+}
+
+/* The startup task's outcome through the engine start. */
+static void task_start(void) {
+    Test_Check(!setenv("SDL_VIDEODRIVER", "no-such-driver", 1), "environment");
+    const char *user = user_folder("task");
+    roms_file(user, "junk.z64");
+    stub_frame_open = true;
+    expect(ARGS("--user-dir", user), 3, "needs your game cartridge data",
+           "the startup task's exit code is the program's");
+    Test_Check(edge_exists(user, "roms/rejected/junk.z64"), "the refused file is kept aside");
+    stub_assets_ok = true;
+    expect(ARGS("--user-dir", user, "+quit"), 0, "",
+           "+quit ends after the window and the data check");
+    stub_assets_ok = false;
+    stub_frame_open = false;
+    Test_Check(!unsetenv("SDL_VIDEODRIVER"), "environment");
+}
+
+/* ---- The static steps one at a time ---- */
+
+typedef struct Step {
+    const char *user;
+    const char *file;
+} Step;
+
+static int inbox_task(const char *user) {
+    static const SysOptions options;
+    (void)snprintf(user_dir, sizeof user_dir, "%s", user);
+    StartupInboxCtx context = {.options = &options, .base = edge_root, .exit_code = -1};
+    return startup_inbox_task(&context) ? 0 : context.exit_code;
+}
+
+/* A first launch ROM in the program folder, a data folder that cannot be read and the --rom staging
+ * outcomes. */
+static int assets_step(void *context) {
+    const Step *step = context;
+    SysOptions options = {0};
+    int code = -1;
+    char program_dir[EDGE_PATH];
+    edge_path(program_dir, sizeof program_dir, edge_root, "program");
+    edge_write(program_dir, "shipped.z64", "not a cartridge");
+    Test_Check(!prepare_assets(&options, step->user, program_dir, &code) && code == EXIT_USER,
+               "a bad first launch ROM is refused");
+    Test_Check(options.rom && strstr(options.rom, "shipped.z64"), "the first launch ROM was taken");
+
+    static char too_long[INST_PATH - 4];
+    memset(too_long, 'a', sizeof too_long - 1);
+    too_long[0] = '/';
+    options = (SysOptions){0};
+    Test_Check(!prepare_assets(&options, too_long, edge_root, &code) && code == EXIT_RUNTIME,
+               "an unreadable data folder");
+
+    /* A supported dump that cannot be copied, then one that can, then one already installed. */
+    stub_rom_loads = 100;
+    char absent[EDGE_PATH];
+    edge_path(absent, sizeof absent, edge_root, "absent.z64");
+    options = (SysOptions){.rom = absent};
+    Test_Check(!prepare_assets(&options, step->user, edge_root, &code) && code == EXIT_RUNTIME,
+               "a ROM that cannot be staged");
+    options.rom = step->file;
+    Test_Check(prepare_assets(&options, step->user, edge_root, &code),
+               "a staged ROM goes on to the window");
+    Test_Check(edge_exists(step->user, "roms/dump.z64"), "the ROM was copied into the inbox");
+    stub_pack_verified = true;
+    options.rom = absent;
+    Test_Check(stage_cli_rom(&options, step->user) == 0,
+               "an installed edition is not staged again");
+    return 0;
+}
+
+static int inbox_step(void *context) {
+    const Step *step = context;
+    char path[EDGE_PATH];
+
+    /* Headless: the refused candidate is kept aside and the run ends with the data message. */
+    roms_file(step->user, "junk.z64");
+    Test_Check(inbox_task(step->user) == EXIT_USER, "headless with no pack");
+    Test_Check(edge_exists(step->user, "roms/rejected/junk.z64"), "rejected, never deleted");
+    Test_Check(stub_notices == 0, "no dialog without a display");
+
+    /* Interactive: the first run screen shows why, and quitting it is a user exit. */
+    Test_Check(!setenv("DISPLAY", ":0", 1), "environment");
+    roms_file(step->user, "again.z64");
+    Test_Check(inbox_task(step->user) == EXIT_USER, "the first run screen was quit");
+    Test_Check(strstr(stub_prompt_notice, "again.z64") != nullptr,
+               "the screen names the rejected file");
+    stub_prompt_pick = step->file;
+    Test_Check(inbox_task(step->user) == EXIT_USER, "a picked file that is no ROM");
+
+    /* A newer pack says so in a dialog, and an older one reaches the screen with its cause. */
+    stub_prompt_pick = nullptr;
+    edge_path(path, sizeof path, step->user, "old");
+    pack(path, "us-rev1.pk3", older_manifest);
+    Test_Check(inbox_task(path) == EXIT_USER && strstr(stub_prompt_notice, "older version"),
+               "an older pack");
+    edge_path(path, sizeof path, step->user, "new");
+    pack(path, "us-rev1.pk3", newer_manifest);
+    Test_Check(inbox_task(path) == EXIT_USER && stub_notices == 1 &&
+                   strstr(stub_notice_title, "newer"),
+               "a newer pack opens a dialog");
+
+    /* The startup error box, with and without a user folder. */
+    show_startup_error(true, "cause", nullptr);
+    Test_Check(stub_notices == 1, "headless shows nothing");
+    show_startup_error(false, "cause", nullptr);
+    show_startup_error(false, "cause", step->user);
+    Test_Check(stub_notices == 3, "both boxes");
+
+    /* The inbox cannot prepare the user tree: a file stands where a folder belongs. */
+    edge_path(path, sizeof path, step->user, "blocked");
+    roms_file(path, "junk.z64");
+    edge_write(path, "games", "a file");
+    Test_Check(inbox_task(path) == EXIT_RUNTIME, "a staging failure of the inbox");
+
+    /* A supported dump whose extraction fails ends the run and keeps the ROM. */
+    edge_path(path, sizeof path, step->user, "extract");
+    roms_file(path, "dump.z64");
+    stub_rom_loads = 100;
+    Test_Check(inbox_task(path) == EXIT_RUNTIME, "a failed extraction");
+    Test_Check(edge_exists(path, "roms/dump.z64"), "the ROM is kept after a failed extraction");
+    return 0;
+}
+
+/* The import behind the first run screen's file picker. */
+static int import_step(void *context) {
+    const Step *step = context;
+    char err[512] = "", absent[EDGE_PATH];
+    (void)snprintf(user_dir, sizeof user_dir, "%s", step->user);
+    Test_Check(!first_run_import_cb(step->file, err, sizeof err, nullptr) &&
+                   strstr(err, "dump.z64"),
+               "a file that is no ROM names itself");
+
+    edge_path(absent, sizeof absent, edge_root, "absent.z64");
+    stub_rom_loads = 100;
+    Test_Check(!first_run_import_cb(absent, err, sizeof err, nullptr) && strstr(err, "cannot open"),
+               "a picked file that cannot be staged");
+    Test_Check(!first_run_import_cb(step->file, err, sizeof err, nullptr) &&
+                   strstr(err, "stub extraction failed"),
+               "a failed extraction gives its cause");
+    Test_Check(edge_exists(step->user, "roms/dump.z64") && !access(step->file, R_OK),
+               "both copies are kept");
+
+    char roms[EDGE_PATH];
+    edge_path(roms, sizeof roms, step->user, "roms/dump.z64");
+    Test_Check(!unlink(roms), "empty the inbox");
+    stub_rom_loads = 1; /* the pick is supported, the inbox's own look is not */
+    Test_Check(!first_run_import_cb(step->file, err, sizeof err, nullptr) &&
+                   strstr(err, "the stub dump changed"),
+               "the inbox's rejection reaches the screen");
+    return 0;
+}
+
+/* Refusals of the live platform calls, and the unknown live state that ends the frame loop. */
+static int live_step(void *context) {
+    (void)context;
+    char error[256] = "";
+    const SysLiveAudio quiet = {
+        .device = "auto", .channels = SYS_LIVE_CHANNELS_AUTO, .spatial = SYS_LIVE_SPATIAL_OFF};
+    SysLiveAudio other = quiet;
+    other.channels = SYS_LIVE_CHANNELS_AUTO + 1;
+    Test_Check(live_audio(nullptr, &quiet, error, sizeof error),
+               "the defaults need no audio output");
+    Test_Check(!live_audio(nullptr, &other, error, sizeof error) && strstr(error, "not open"),
+               "no audio output");
+    Test_Check(!live_brightness(nullptr, -1, error, sizeof error) &&
+                   !live_brightness(nullptr, 101, error, sizeof error),
+               "brightness out of range");
+    Test_Check(!live_texture_filter(nullptr, 3, error, sizeof error), "no such texture filter");
+    Test_Check(menu_cue_play(3703) == MOTECH_OK, "a cue with no audio output is silent");
+    Test_Check(Sys_PickAndLoadControllerPak(0, error, sizeof error) == MOTECH_ERR_INVALID &&
+                   !error[0],
+               "no Controller Pak pick without an engine");
+
+    /* MOTECH_TABLE_HEADER, written out with an unsigned shift count. */
+    const MoTechEngineConfig config = {
+        .table = {(uint32_t)sizeof(MoTechEngineConfig), MOTECH_ABI_MAJOR << 16u | MOTECH_ABI_MINOR},
+        .tick_rate = SYS_ENGINE_TICK_RATE,
+        .fs = motech_fs_posix()};
+    engine = motech_engine_create(&config);
+    Test_Check(engine && register_all_cvars(motech_engine_cvars(engine)), "engine");
+    Test_Check(live_reconcile(nullptr) == MOTECH_OK, "nothing dirty reconciles");
+    stub_reconcile_fails = true;
+    Sys_FrameReconcileSet(live_reconcile, nullptr);
+    Test_Check(Sys_FrameRun(engine) == MOTECH_ERR_UNSUPPORTED,
+               "an unknown live state ends the loop");
+    Sys_FrameReconcileSet(nullptr, nullptr);
+    motech_engine_destroy(engine);
+    engine = nullptr;
+    return 0;
+}
+
+static void step(int (*scenario)(void *), const char *name) {
+    const char *user = user_folder(name);
+    char file[EDGE_PATH];
+    edge_write(edge_root, "dump.z64", "not a cartridge");
+    edge_path(file, sizeof file, edge_root, "dump.z64");
+    Step context = {.user = user, .file = file};
+    const int code = edge_run(scenario, &context, 0xA5, output, sizeof output);
+    if (code) {
+        (void)fprintf(stderr, "%s", output);
+        Test_Check(false, name);
+    }
+}
+
+/* ---- Determinism ---- */
+
+static void erase_root(char *text) {
+    const size_t length = strlen(edge_root);
+    for (char *at; (at = strstr(text, edge_root)) != nullptr;) {
+        *at = '$';
+        memmove(at + 1, at + length, strlen(at + length) + 1);
+    }
+}
+
+/* Exit code, everything said and what the inbox holds, of the same runs on a fresh folder. */
+static uint64_t digest(int pattern) {
+    const char *user = user_folder("determinism");
+    char rom[EDGE_PATH];
+    edge_write(edge_root, "junk.z64", "not a cartridge");
+    edge_path(rom, sizeof rom, edge_root, "junk.z64");
+    const Program runs[] = {
+        ARGS("--user-dir", user),
+        ARGS("--user-dir", user, "--rom", rom),
+        ARGS("--bogus"),
+    };
+    uint64_t hash = UINT64_C(0xcbf29ce484222325);
+    for (size_t i = 0; i < sizeof runs / sizeof runs[0]; ++i) {
+        Program p = runs[i];
+        const int code = edge_run(program, &p, pattern, output, sizeof output);
+        erase_root(output);
+        hash = edge_hash(hash, &code, sizeof code);
+        hash = edge_hash(hash, output, strlen(output));
+    }
+    const unsigned char left =
+        (unsigned char)(edge_exists(user, "roms/junk.z64") + 2 * edge_exists(user, "games"));
+    hash = edge_hash(hash, &left, 1);
+    char command[EDGE_PATH];
+    edge_path(command, sizeof command, edge_root, "determinism");
+    Test_Check(!edge_remove_tree(command), "fresh folder");
+    return hash;
+}
+
+static void determinism(void) {
+    Test_Check(digest(0xA5) == digest(0x5A), "poisoned fresh runs end the same way");
+}
+
+int main(int argc, char **argv) {
+    Test_Check(argc == 2, "one group name");
+    edge_begin();
+    /* Decodes the installer icon once, here, so every forked run inherits it. */
+    (void)inst_shimmy_game();
+    if (!strcmp(argv[1], "cli")) {
+        command_line();
+    } else if (!strcmp(argv[1], "rom")) {
+        rom_argument();
+    } else if (!strcmp(argv[1], "packs")) {
+        pack_states();
+    } else if (!strcmp(argv[1], "engine")) {
+        window_start();
+    } else if (!strcmp(argv[1], "task")) {
+        task_start();
+    } else if (!strcmp(argv[1], "steps")) {
+        step(assets_step, "assets");
+        step(import_step, "import");
+        step(live_step, "live");
+    } else if (!strcmp(argv[1], "inbox")) {
+        step(inbox_step, "inbox");
+    } else if (!strcmp(argv[1], "determinism")) {
+        determinism();
+    } else {
+        Test_Check(false, "a known group name");
+    }
+    edge_cleanup();
+    return 0;
+}

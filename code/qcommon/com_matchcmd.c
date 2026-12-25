@@ -449,13 +449,16 @@ bool Com_MatchConsoleInit(Com_MatchConsole *match, MoTechConsole *console, Com_M
     *match = (Com_MatchConsole){.console = console, .start = start, .end = end, .context = context};
     Com_MatchSpecDefault(&match->spec);
     for (size_t i = 0; i < MATCH_COMMANDS; ++i)
-        if (motech_console_has_command(console, match_commands[i].name))
+        if (motech_console_has_command(console, match_commands[i].name)) {
+            match->console = nullptr; /* nothing is registered, so a later shutdown must remove nothing */
             return false;
+        }
     for (size_t i = 0; i < MATCH_COMMANDS; ++i)
         if (motech_console_register(console, match_commands[i].name, match_commands[i].function, match,
                                     match_commands[i].help) != MOTECH_OK) {
             while (i--)
                 (void)motech_console_unregister(console, match_commands[i].name);
+            match->console = nullptr;
             return false;
         }
     return true;

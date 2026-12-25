@@ -154,8 +154,10 @@ static int collect(void *user, const char *entry)
     Listing *listing = user;
     const MoTechFs *fs = motech_fs_host();
     char path[PATH_BYTES];
-    if (snprintf(path, sizeof path, "%s/" MOTECH_PACK_MODS_DIR "/%s", listing->user, entry) >= (int)sizeof path ||
-        fs->kind(fs->self, path) != MOTECH_FS_DIR || additive(listing->user, entry))
+    /* A folder whose mod.json would not fit a path is left out, so it does not stop the listing of the others. */
+    const int length = snprintf(path, sizeof path, "%s/" MOTECH_PACK_MODS_DIR "/%s", listing->user, entry);
+    if (length >= (int)(sizeof path - (sizeof "/mod.json" - 1)) || fs->kind(fs->self, path) != MOTECH_FS_DIR ||
+        additive(listing->user, entry))
         return 0;
     if (!motech_pack_name_valid(entry)) {
         (void)fprintf(stderr, "mods: %s is not a valid mod name (a-z 0-9 _ -) and is left out\n", entry);

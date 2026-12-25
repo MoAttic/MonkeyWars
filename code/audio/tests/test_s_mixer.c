@@ -630,7 +630,7 @@ static void check_pitch_range(const MoTechCvar *volume, const MoTechCvar *music)
         {65536.0f, 1},             {1e30f, 1},                {FLT_MAX, 1},
     };
     for (size_t i = 0; i < sizeof cases / sizeof cases[0]; i++) {
-        S_Mixer *m = S_MixerCreate(48000, volume, music);
+        S_Mixer *m = test_mixer(48000, volume, music);
         CHECK(m != nullptr);
         const int voice = S_MixerPlay(m, &desc);
         CHECK(voice > 0);
@@ -640,7 +640,7 @@ static void check_pitch_range(const MoTechCvar *volume, const MoTechCvar *music)
     }
 
     static const float refused[] = {0.0f, -0.0f, -FLT_TRUE_MIN, -1e-30f, -1.0f, -1e30f, NAN, INFINITY, -INFINITY};
-    S_Mixer *m = S_MixerCreate(48000, volume, music);
+    S_Mixer *m = test_mixer(48000, volume, music);
     CHECK(m != nullptr);
     const int voice = S_MixerPlay(m, &desc);
     CHECK(voice > 0);
@@ -650,7 +650,7 @@ static void check_pitch_range(const MoTechCvar *volume, const MoTechCvar *music)
     S_MixerDestroy(m);
 
     /* every slot taken by a tiny pitch comes back */
-    m = S_MixerCreate(48000, volume, music);
+    m = test_mixer(48000, volume, music);
     CHECK(m != nullptr);
     static int16_t many[MOTECH_AUDIO_MAX_VOICES][4];
     static MoTechPcm each[MOTECH_AUDIO_MAX_VOICES]; /* distinct sounds, which the restart guard lets through */
@@ -691,7 +691,7 @@ static void check_gain_pan_range(const MoTechCvar *volume, const MoTechCvar *mus
     };
     int16_t out[2 * 128];
     for (size_t i = 0; i < sizeof cases / sizeof cases[0]; i++) {
-        S_Mixer *m = S_MixerCreate(48000, volume, music);
+        S_Mixer *m = test_mixer(48000, volume, music);
         CHECK(m != nullptr);
         /* once as the voice starts and once as later changes, after their glide */
         const MoTechPlayDesc desc = {&pcm, MOTECH_AUDIO_SFX, cases[i].gain, cases[i].pan, true};
@@ -699,7 +699,7 @@ static void check_gain_pan_range(const MoTechCvar *volume, const MoTechCvar *mus
         CHECK(S_MixerMix(m, out, 128) == 128);
         CHECK(out[200] == cases[i].left && out[201] == cases[i].right);
         S_MixerDestroy(m);
-        m = S_MixerCreate(48000, volume, music);
+        m = test_mixer(48000, volume, music);
         CHECK(m != nullptr);
         const MoTechPlayDesc plain = {&pcm, MOTECH_AUDIO_SFX, 0.5f, 0.0f, true};
         const int voice = S_MixerPlay(m, &plain);
@@ -713,7 +713,7 @@ static void check_gain_pan_range(const MoTechCvar *volume, const MoTechCvar *mus
     }
 
     static const float refused[] = {NAN, INFINITY, -INFINITY};
-    S_Mixer *m = S_MixerCreate(48000, volume, music);
+    S_Mixer *m = test_mixer(48000, volume, music);
     CHECK(m != nullptr);
     const MoTechPlayDesc plain = {&pcm, MOTECH_AUDIO_SFX, 1.0f, 0.0f, true};
     const int voice = S_MixerPlay(m, &plain);
@@ -749,7 +749,7 @@ static void check_sound_bounds(const MoTechCvar *volume, const MoTechCvar *music
         {one, 1, 1, 0},            {one, 1, 1, 768001},     {one, 1, 1, UINT32_MAX},     {one, 1u << 30u, 1, 48000},
         {one, UINT32_MAX, 1, 48000},
     };
-    S_Mixer *m = S_MixerCreate(48000, volume, music);
+    S_Mixer *m = test_mixer(48000, volume, music);
     CHECK(m != nullptr);
     for (size_t i = 0; i < sizeof bad / sizeof bad[0]; i++)
         for (int loop = 0; loop < 2; loop++) {
@@ -795,12 +795,12 @@ static void check_sound_bounds(const MoTechCvar *volume, const MoTechCvar *music
  */
 static void check_extreme_rates(const MoTechCvar *volume, const MoTechCvar *music)
 {
-    CHECK(S_MixerCreate(0, volume, music) == nullptr);
-    CHECK(S_MixerCreate(37, volume, music) == nullptr);
-    CHECK(S_MixerCreate(984, volume, music) == nullptr);
-    CHECK(S_MixerCreate(7999, volume, music) == nullptr);
-    CHECK(S_MixerCreate(192001, volume, music) == nullptr);
-    CHECK(S_MixerCreate(UINT32_MAX, volume, music) == nullptr);
+    CHECK(test_mixer(0, volume, music) == nullptr);
+    CHECK(test_mixer(37, volume, music) == nullptr);
+    CHECK(test_mixer(984, volume, music) == nullptr);
+    CHECK(test_mixer(7999, volume, music) == nullptr);
+    CHECK(test_mixer(192001, volume, music) == nullptr);
+    CHECK(test_mixer(UINT32_MAX, volume, music) == nullptr);
     static int16_t sound[4] = {1000, 1000, 1000, 1000};
     static const struct {
         uint32_t out_rate, source_rate;
@@ -814,7 +814,7 @@ static void check_extreme_rates(const MoTechCvar *volume, const MoTechCvar *musi
     for (size_t i = 0; i < sizeof cases / sizeof cases[0]; i++) {
         const MoTechPcm pcm = {sound, 1, 1, cases[i].source_rate};
         const MoTechPlayDesc desc = {&pcm, MOTECH_AUDIO_SFX, 1.0f, 0.0f, false};
-        S_Mixer *m = S_MixerCreate(cases[i].out_rate, volume, music);
+        S_Mixer *m = test_mixer(cases[i].out_rate, volume, music);
         CHECK(m != nullptr);
         const int voice = S_MixerPlay(m, &desc);
         CHECK(voice > 0);
@@ -841,7 +841,7 @@ static void check_pull_cadence(const MoTechCvar *volume, const MoTechCvar *music
     static const size_t pulls[] = {FRAMES, 37, 984};
     static int16_t out[3][FRAMES * 2u];
     for (size_t p = 0; p < 3; p++) {
-        S_Mixer *m = S_MixerCreate(48000, volume, music);
+        S_Mixer *m = test_mixer(48000, volume, music);
         CHECK(m != nullptr);
         CHECK(S_MixerSetEffect(m, 0.5f) == MOTECH_OK);
         for (size_t i = 0; i < 3; i++) {

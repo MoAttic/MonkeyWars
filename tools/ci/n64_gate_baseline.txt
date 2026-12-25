@@ -2,7 +2,6 @@
 1 cmake/tools/release_audit.c
 2 code/assets/tests/anim_clip_pack.h
 2 code/assets/tests/test_anim_clip.c
-58 code/game/src/DATA/ENEMY/ENEMY/MODE_LIFECYCLE_HANDLERS2_US_REV1_DATA.c
 1 code/renderer/tests/glyph_golden.h
 1 code/sys/shaders/triangle.frag
 1 code/sys/sys_first_run.c

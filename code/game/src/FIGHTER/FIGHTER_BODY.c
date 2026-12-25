@@ -54,11 +54,11 @@ enum {
     BASE_FLAG_BONE = 9,
     BASE_GUN_BONE = 16,
     GUN_FIRING = 8,
-    CLIMB_BITS = 0x2000, /* of the motion state */
-    SWIM_BITS = 0x1000,
     NODE_IN_USE = 0x600, /* both use flags of a cache node, so marking it in use does nothing */
     UNITS_PER_METRE = 50
 };
+static constexpr uint32_t CLIMB_BITS = 0x2000u; /* of the motion state */
+static constexpr uint32_t SWIM_BITS = 0x1000u;
 static constexpr float DRIVE_SECONDS = 0.5f;  /* the death clip has let go of the ragdoll by then */
 static constexpr float LONGEST_STEP = 0.25f;  /* a fighter that was not drawn for a while does not rush to catch up */
 static constexpr float GROUND_REACH = 6.0f;   /* metres */
@@ -75,16 +75,16 @@ typedef struct Look {
 /* One wearer: a player of the match or a bay of the menu. */
 typedef struct Seat {
     SharedPlayer *player;
-    int number;
     FighterPose *pose;
     FighterDoll *doll;
+    Record *body;
+    CacheResourceNode node;
+    int number;
     float fallen; /* seconds since the death */
     uint32_t frame;
     s32 health, gun_state, animation;
     uint32_t shots, hurts;
-    CacheResourceNode node;
     uint32_t block[4];
-    Record *body;
     Record gun[PART_BONES], flag[PART_BONES];
 } Seat;
 
@@ -195,7 +195,7 @@ void Fighter_Placed(SharedPlayer *player) {
     seat->player = player;
     seat->frame = g_gameFrameCounter;
     seat->health = player->health;
-    seat->gun_state = player->weapon.behavior.state;
+    seat->gun_state = (uint8_t)player->weapon.behavior.state;
     seat->animation = player->animationId;
 }
 
@@ -341,7 +341,7 @@ static bool fire_animation(s32 id) {
 
 static void step_pose(Seat *seat, float seconds) {
     const SharedPlayer *player = seat->player;
-    const s32 gun = player->weapon.behavior.state;
+    const s32 gun = (uint8_t)player->weapon.behavior.state;
     const s32 animation = player->animationId;
     if ((gun == GUN_FIRING && seat->gun_state != GUN_FIRING) || (animation != seat->animation && fire_animation(animation)))
         seat->shots++;
@@ -352,8 +352,8 @@ static void step_pose(Seat *seat, float seconds) {
     /* The game counts its side speed to the left. */
     const FighterInput input = {.along = share_of(player->movementSpeed), .side = share_of(-player->sideSpeed),
                                 .pitch = player->pitch, .grounded = player->onGround != 0,
-                                .climbing = (player->actor.motionState & CLIMB_BITS) != 0,
-                                .swimming = (player->actor.motionState & SWIM_BITS) != 0,
+                                .climbing = ((uint32_t)player->actor.motionState & CLIMB_BITS) != 0,
+                                .swimming = ((uint32_t)player->actor.motionState & SWIM_BITS) != 0,
                                 .shots = seat->shots, .hurts = seat->hurts};
     if (FighterPose_Step(seat->pose, &input, seconds) != MOTECH_OK)
         G_Fatal("Fighter: the pose of character %d did not step", seat->number);

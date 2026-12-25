@@ -795,7 +795,7 @@ weapon:
 static bool flag_parts(uint32_t mode, uint32_t part, void *context) {
     (void)part;
     (void)context;
-    return (mode & GEOMETRY_PART_MODE_MASK) == 0x30;
+    return (mode & (uint32_t)GEOMETRY_PART_MODE_MASK) == 0x30u;
 }
 
 /* A pack character is drawn by the same code, with its model and records in place of the base ones for that long. */
@@ -812,14 +812,14 @@ void Player_DrawPlayerBodyAndWeapon(LevelActor *actor,
     }
     void *const resource = context->value;
     void *const matrices = actor->animationMatrices;
-    context->value = look.resource;
+    context->value = (void *)look.resource;
     actor->animationMatrices = look.body;
     draw_body_and_weapon(actor, animationContext, settings, &look);
     context->value = resource;
     actor->animationMatrices = matrices;
     if (g_matchRoundCounters.m_bCTFOn != 0 && player->record->fragTagEnabled == 1 && player->health != 0 &&
-        !(player->fxFlags & 0x20))
-        Geometry_DrawResourceParts(resource, look.flag, 1, &actor->lighting[g_lightingBufferIndex], actor->renderPass, 0,
+        ((uint32_t)player->fxFlags & 0x20u) == 0)
+        Geometry_DrawResourceParts((void **)resource, look.flag, 1, &actor->lighting[g_lightingBufferIndex], actor->renderPass, 0,
                                    flag_parts, 0);
 }
 

@@ -135,9 +135,9 @@ static inline void FighterFixture_Model(FighterFixture *f) {
         const MoTechVec3 middle = f->bind[j].position;
         for (int c = 0; c < FIXTURE_CORNERS; c++) {
             const int v = j * FIXTURE_CORNERS + c;
-            f->vertices[v] = (R_Vertex){.position = {middle.x + ((c & 1) != 0 ? 0.05f : -0.05f),
-                                                     middle.y + ((c & 2) != 0 ? 0.05f : -0.05f),
-                                                     middle.z + ((c & 4) != 0 ? 0.05f : -0.05f)},
+            f->vertices[v] = (R_Vertex){.position = {middle.x + (((unsigned)c & 1u) != 0 ? 0.05f : -0.05f),
+                                                     middle.y + (((unsigned)c & 2u) != 0 ? 0.05f : -0.05f),
+                                                     middle.z + (((unsigned)c & 4u) != 0 ? 0.05f : -0.05f)},
                                         .color = {1.0f, 1.0f, 1.0f, 1.0f}};
             f->vertex_bones[v] = (uint16_t)j;
         }

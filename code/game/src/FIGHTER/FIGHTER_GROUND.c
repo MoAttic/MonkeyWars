@@ -23,10 +23,10 @@
 extern void Graphu64_TransformPoint(void *matrix, void *inputPoint, void *transformedPoint);
 
 enum {
-    GROUND_TRIANGLES = 16384,
-    PROP_OPEN = 0x10,      /* a prop that nothing collides with */
-    PART_DOUBLE_SIDED = 4
+    GROUND_TRIANGLES = 16384
 };
+static constexpr uint32_t PROP_OPEN = 0x10u; /* a prop that nothing collides with */
+static constexpr uint32_t PART_DOUBLE_SIDED = 4u;
 
 static MoTechVec3 s_vertices[GROUND_TRIANGLES * 3];
 static uint32_t s_indices[GROUND_TRIANGLES * 3];
@@ -89,7 +89,7 @@ static void prop_ground(PlacedProp *prop, const float low[3], const float high[3
             if (!meets(corner[0], corner[1], corner[2], low, high))
                 continue;
             add_triangle(corner[2], corner[1], corner[0]);
-            if (part->flags & PART_DOUBLE_SIDED)
+            if ((uint32_t)part->flags & PART_DOUBLE_SIDED)
                 add_triangle(corner[0], corner[1], corner[2]);
         }
     }
@@ -109,7 +109,7 @@ static void level_ground(const float low[3], const float high[3]) {
         PropSet *set = GetPackSection(*(void **)sector->resource, 0);
         PlacedProp *prop = (PlacedProp *)(set + 1);
         for (s32 n = 0; n < set->count; ++n, ++prop) {
-            if (!(prop->flags & PROP_OPEN) && prop->min.x <= high[0] && prop->max.x >= low[0] && prop->min.y <= high[1] &&
+            if (!((uint32_t)prop->flags & PROP_OPEN) && prop->min.x <= high[0] && prop->max.x >= low[0] && prop->min.y <= high[1] &&
                 prop->max.y >= low[1] && prop->min.z <= high[2] && prop->max.z >= low[2])
                 prop_ground(prop, low, high);
         }

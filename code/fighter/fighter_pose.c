@@ -371,13 +371,22 @@ static void place(FighterPose *pose) {
     }
 }
 
+/* One aim solve: the tag that turns, the tag the line starts at and its weight. */
+typedef struct AimAt {
+    Pack_TagId aimed, start;
+    float weight;
+} AimAt;
+
+static const AimAt CHEST_AIM = {PACK_TAG_CHEST, PACK_TAG_MUZZLE, CHEST_WEIGHT};
+static const AimAt HEAD_AIM = {PACK_TAG_HEAD, PACK_TAG_HEAD, HEAD_WEIGHT};
+
 /* Turns the joint of a tag so that the line from the start tag along the facing of the joint runs
  * at the pitch. The turn of the aimed tag holds the axes of the model at rest. */
-static int aim(FighterPose *pose, Pack_TagId aimed, Pack_TagId start, float weight, float pitch) {
+static int aim(FighterPose *pose, const AimAt *at, float pitch) {
     const FighterRig *rig = pose->rig;
-    const Pack_Tag *tag = &rig->source->tags[aimed];
+    const Pack_Tag *tag = &rig->source->tags[at->aimed];
     MoTechPose from;
-    FighterRig_Tag(rig, pose->joints, start, &from);
+    FighterRig_Tag(rig, pose->joints, at->start, &from);
     const MoTechPose joint = pose->joints[tag->joint];
     const MoTechVec3 way = motech_vec3(0.0f, sinf(pitch), cosf(pitch));
     const MoTechAimIk ik = {
@@ -388,7 +397,7 @@ static int aim(FighterPose *pose, Pack_TagId aimed, Pack_TagId start, float weig
         .up = motech_quat_rotate(tag->rotation, motech_vec3(0.0f, 1.0f, 0.0f)),
         .offset = motech_quat_rotate(motech_quat_inverse(joint.rotation),
                                      motech_vec3_sub(from.position, joint.position)),
-        .weight = weight};
+        .weight = at->weight};
     const int status = rig->api->aim_ik(rig->api->self, rig->skeleton, &ik,
                                         buffer(pose, SAMPLE_RESULT), rig->source->joint_count);
     if (status < 0) {
@@ -411,9 +420,9 @@ static int step_match(FighterPose *pose, const FighterInput *input, float second
     }
     place(pose);
     const float pitch = fminf(fmaxf(input->pitch, -PITCH_MOST), PITCH_MOST);
-    status = aim(pose, PACK_TAG_CHEST, PACK_TAG_MUZZLE, CHEST_WEIGHT, pitch);
+    status = aim(pose, &CHEST_AIM, pitch);
     return status != MOTECH_OK ? status
-                               : aim(pose, PACK_TAG_HEAD, PACK_TAG_HEAD, HEAD_WEIGHT, pitch);
+                               : aim(pose, &HEAD_AIM, pitch);
 }
 
 /* portrait plays alone, with no aim. */
@@ -479,7 +488,7 @@ int FighterRig_Death(const FighterRig *rig, float seconds, MoTechQuat *turns, si
 void FighterRig_Skin(const FighterRig *rig, const MoTechPose *joints, float (*out)[16]) {
     for (uint32_t j = 0; j < rig->source->joint_count; j++) {
         const float *bind = rig->inverse[j];
-        for (int column = 0; column < 4; column++) {
+        for (size_t column = 0; column < 4; column++) {
             const float *in = &bind[column * 4];
             const MoTechVec3 turned =
                 motech_quat_rotate(joints[j].rotation, motech_vec3(in[0], in[1], in[2]));

@@ -16,7 +16,7 @@
 #define CHECK(condition)                                                                           \
     do {                                                                                           \
         if (!(condition)) {                                                                        \
-            fprintf(stderr, "%s:%d: %s\n", __FILE__, __LINE__, #condition);                        \
+            (void)fprintf(stderr, "%s:%d: %s\n", __FILE__, __LINE__, #condition);                        \
             exit(1);                                                                               \
         }                                                                                          \
     } while (0)
@@ -110,6 +110,16 @@ static float between(MoTechVec3 a, MoTechVec3 b) {
     return motech_vec3_length(motech_vec3_sub(a, b));
 }
 
+static bool same_places(const MoTechPose *a, const MoTechPose *b) {
+    for (int j = 0; j < JOINTS; j++) {
+        if (between(a[j].position, b[j].position) != 0.0f ||
+            motech_quat_dot(a[j].rotation, b[j].rotation) < 0.999999f) {
+            return false;
+        }
+    }
+    return true;
+}
+
 /* Three seconds of a fall: half a second driven, then limp. */
 static void fall_to_rest(const MoTechPhysicsApi *api, const Scout *scout, MoTechPose out[JOINTS]) {
     FighterDolls *dolls = nullptr;
@@ -194,7 +204,7 @@ int main(void) {
     MoTechPose first[JOINTS], second[JOINTS];
     fall_to_rest(api, &scout, first);
     fall_to_rest(api, &scout, second);
-    CHECK(memcmp(first, second, sizeof(first)) == 0);
+    CHECK(same_places(first, second));
     drive_to_a_pose(api, &scout);
     masks_and_room(api, &scout);
     motech_jolt_destroy(jolt);

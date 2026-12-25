@@ -52,9 +52,10 @@ static void paint(PlanDot *dots, float p[3][3], const Pack_Surface *surface) {
     for (int y = y0; y <= y1 && y < PACK_PLAN_SIDE; y++) {
         for (int x = x0; x <= x1 && x < PACK_PLAN_SIDE; x++) {
             float share[3];
+            const float at_x = (float)x + 0.5f, at_y = (float)y + 0.5f;
             for (int k = 0; k < 3; k++) {
                 const float *a = p[(k + 1) % 3], *b = p[(k + 2) % 3];
-                share[k] = ((a[0] - (x + 0.5f)) * (b[1] - (y + 0.5f)) - (b[0] - (x + 0.5f)) * (a[1] - (y + 0.5f))) / area;
+                share[k] = ((a[0] - at_x) * (b[1] - at_y) - (b[0] - at_x) * (a[1] - at_y)) / area;
             }
             if (share[0] < 0.0f || share[1] < 0.0f || share[2] < 0.0f) {
                 continue;
@@ -71,7 +72,7 @@ static void paint(PlanDot *dots, float p[3][3], const Pack_Surface *surface) {
 }
 
 int Pack_PlanDraw(const Pack_ArenaFile *file, uint8_t *rgba, size_t size) {
-    if (!file || !rgba || size < 4u * PLAN_PIXELS) {
+    if (!file || !rgba || size < (size_t)4 * PLAN_PIXELS) {
         return MOTECH_ERR_INVALID;
     }
     PlanDot *dots = calloc(PLAN_PIXELS, sizeof *dots);
@@ -101,7 +102,7 @@ int Pack_PlanDraw(const Pack_ArenaFile *file, uint8_t *rgba, size_t size) {
         }
         paint(dots, p, &file->surfaces[file->solid.surface[t]]);
     }
-    memset(rgba, 0, 4u * PLAN_PIXELS);
+    memset(rgba, 0, (size_t)4 * PLAN_PIXELS);
     const float rise = high[1] - low[1];
     for (int i = 0; i < PLAN_PIXELS; i++) {
         if (!dots[i].floor) {
@@ -109,7 +110,7 @@ int Pack_PlanDraw(const Pack_ArenaFile *file, uint8_t *rgba, size_t size) {
         }
         const float share = rise > 0.0f ? fminf(fmaxf((dots[i].height - low[1]) / rise, 0.0f), 1.0f) : 1.0f;
         const uint8_t light = (uint8_t)(PLAN_DARK + share * (255 - PLAN_DARK));
-        uint8_t *px = rgba + 4 * i;
+        uint8_t *px = rgba + (size_t)i * 4;
         px[0] = dots[i].water ? light / 4 : light;
         px[1] = dots[i].water ? light / 2 : light;
         px[2] = dots[i].water ? 255 : light;

@@ -6,7 +6,7 @@
 
 /** The pixel over a place of the arena, which spans 0 to 8 metres in x and in z inside a margin of 4 pixels. */
 static const uint8_t *at(const uint8_t *rgba, int x, int z) {
-    return rgba + 4 * ((4 + z * 15) * PACK_PLAN_SIDE + 4 + x * 15);
+    return rgba + (size_t)4 * (size_t)((4 + z * 15) * PACK_PLAN_SIDE + 4 + x * 15);
 }
 
 /**

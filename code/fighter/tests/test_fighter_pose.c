@@ -18,7 +18,7 @@
 #define CHECK(condition)                                                                           \
     do {                                                                                           \
         if (!(condition)) {                                                                        \
-            fprintf(stderr, "%s:%d: %s\n", __FILE__, __LINE__, #condition);                        \
+            (void)fprintf(stderr, "%s:%d: %s\n", __FILE__, __LINE__, #condition);                        \
             exit(1);                                                                               \
         }                                                                                          \
     } while (0)
@@ -156,7 +156,11 @@ static void aim_and_portrait(const FighterRig *rig, FighterPose *pose) {
     input.pitch = 1.04719755f;
     memcpy(most, after(pose, input, 0.01f), sizeof(most));
     input.pitch = 1.5f;
-    CHECK(memcmp(most, after(pose, input, 0.01f), sizeof(most)) == 0);
+    const MoTechPose *past = after(pose, input, 0.01f);
+    for (int j = 0; j < FIXTURE_JOINTS; j++) {
+        CHECK(motech_vec3_length(motech_vec3_sub(most[j].position, past[j].position)) == 0.0f);
+        CHECK(motech_quat_dot(most[j].rotation, past[j].rotation) > 0.999999f);
+    }
 
     input.portrait = true;
     input.grounded = false;

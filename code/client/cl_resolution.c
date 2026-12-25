@@ -38,7 +38,7 @@ bool CL_ResolutionValidate(const char *name, const char *value) {
     if (!name)
         return false;
     for (size_t i = 0; i < DISPLAY_FIELDS; ++i)
-        if (!strcmp(name, names[i])) {
+        if (strcmp(name, names[i]) == 0) {
             int parsed;
             return integer(value, i, &parsed);
         }
@@ -71,7 +71,7 @@ static bool restored_display(const CL_Resolution *prior, const CL_Resolution *ac
 }
 
 static void failure(CL_ResolutionSettings *settings, const char *message) {
-    snprintf(settings->error, sizeof settings->error, "%s", message);
+    (void)snprintf(settings->error, sizeof settings->error, "%s", message);
     motech_console_print(settings->console, settings->error);
 }
 
@@ -79,7 +79,7 @@ static void archive(CL_ResolutionSettings *settings, const CL_Resolution *value)
     const int fields[] = {value->width, value->height, value->fullscreen, value->render_scale, value->aspect_ratio};
     for (size_t i = 0; i < DISPLAY_FIELDS; ++i) {
         char text[16];
-        snprintf(text, sizeof text, "%d", fields[i]);
+        (void)snprintf(text, sizeof text, "%d", fields[i]);
         (void)motech_cvar_set_force(settings->cvars, names[i], text);
     }
 }
@@ -90,8 +90,8 @@ bool CL_ResolutionRead(CL_ResolutionSettings *settings, CL_Resolution *requested
         const MoTechCvar *var = motech_cvar_find(settings->cvars, names[i]);
         if (!var || !integer(var->string, i, &fields[i])) {
             char error[CL_RESOLUTION_MESSAGE];
-            snprintf(error, sizeof error, "resolution: %s requires an integer %d..%d; display unchanged",
-                     names[i], minimum[i], maximum[i]);
+            (void)snprintf(error, sizeof error, "resolution: %s requires an integer %d..%d; display unchanged",
+                           names[i], minimum[i], maximum[i]);
             failure(settings, error);
             if (settings->working_valid)
                 archive(settings, &settings->working);
@@ -131,9 +131,8 @@ bool CL_ResolutionApply(CL_ResolutionSettings *settings, const CL_Resolution *re
         return false;
     }
     CL_Resolution effective = {0};
-    char error[CL_RESOLUTION_MESSAGE] = "window owner did not provide an apply callback";
-    if (!settings->apply ||
-        !settings->apply(settings->context, &candidate, &effective, error, sizeof error)) {
+    char error[CL_RESOLUTION_MESSAGE] = "resolution: window owner refused without a reason; display unchanged";
+    if (!settings->apply(settings->context, &candidate, &effective, error, sizeof error)) {
         error[sizeof error - 1] = '\0';
         failure(settings, error);
         archive(settings, &settings->working);
@@ -164,8 +163,8 @@ bool CL_ResolutionApply(CL_ResolutionSettings *settings, const CL_Resolution *re
     settings->working = effective;
     settings->error[0] = '\0';
     char message[CL_RESOLUTION_MESSAGE];
-    snprintf(message, sizeof message, "resolution: applied window=%dx%d fullscreen=%d renderScale=%d",
-             effective.width, effective.height, effective.fullscreen, effective.render_scale);
+    (void)snprintf(message, sizeof message, "resolution: applied window=%dx%d fullscreen=%d renderScale=%d",
+                   effective.width, effective.height, effective.fullscreen, effective.render_scale);
     motech_console_print(settings->console, message);
     return true;
 }
@@ -182,6 +181,8 @@ static void apply_command(MoTechConsole *console, void *context, int argc, const
 
 bool CL_ResolutionInit(CL_ResolutionSettings *settings, MoTechEngine *engine,
                        CL_ResolutionApplyFn apply, void *context) {
+    if (!settings || !engine || !apply)
+        return false;
     *settings = (CL_ResolutionSettings){.cvars = motech_engine_cvars(engine),
                                         .console = motech_engine_console(engine),
                                         .config = motech_engine_config(engine),

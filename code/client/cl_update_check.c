@@ -23,7 +23,7 @@ void Update_SetFinished(UpdateFinishedFn finished, void *context) {
 
 static bool validate_toggle(void *context, const char *value) {
     (void)context;
-    return !strcmp(value, "0") || !strcmp(value, "1");
+    return strcmp(value, "0") == 0 || strcmp(value, "1") == 0;
 }
 
 static bool validate_url(void *context, const char *value) {
@@ -70,7 +70,7 @@ static const char *digits(const char *at) {
     const char *end = at;
     while (*end >= '0' && *end <= '9')
         ++end;
-    return end == at ? NULL : end;
+    return end == at ? nullptr : end;
 }
 
 /* MAJOR.MINOR.PATCH, then an optional -prerelease and an optional +build. Returns the length kept (build dropped). */
@@ -83,8 +83,10 @@ static size_t semver_length(const char *text, size_t length) {
     const char *at = copy;
     for (int part = 0; part < 3; ++part) {
         at = digits(at);
-        if (!at || (part < 2 && *at++ != '.'))
+        if (!at || (part < 2 && *at != '.'))
             return 0;
+        if (part < 2)
+            ++at;
     }
     if (*at == '-') {
         const char *start = ++at;
@@ -105,7 +107,7 @@ bool Update_ParseVersion(const char *text, char *package, size_t package_capacit
                          size_t version_capacity) {
     const char *name, *semver;
     size_t name_length, semver_all;
-    if (!text || !first_words(text, &name, &name_length, &semver, &semver_all))
+    if (!text || !package || !version || !first_words(text, &name, &name_length, &semver, &semver_all))
         return false;
     const size_t kept = semver_length(semver, semver_all);
     if (!kept || name_length >= package_capacity || kept >= version_capacity)
@@ -197,24 +199,36 @@ UpdateResult Update_Check(const char *local, const char *url, UpdateFetchFn fetc
     if (!local || !url || !fetch || !Update_ParseVersion(local, local_package, sizeof local_package, local_version,
                                                           sizeof local_version))
         return UPDATE_INVALID;
-    char body[UPDATE_BODY];
+    char body[UPDATE_BODY] = {0};
     size_t length = 0;
-    const UpdateClockFn clock = update_clock ? update_clock : SDL_GetTicks;
-    const Uint64 start = clock();
+    const UpdateClockFn now = update_clock ? update_clock : SDL_GetTicks;
+    const Uint64 start = now();
     const bool got = fetch(fetch_context, url, UPDATE_TIMEOUT_MS, body, sizeof body, &length);
-    if (!got || clock() - start >= UPDATE_TIMEOUT_MS)
+    if (!got || now() - start >= UPDATE_TIMEOUT_MS)
         return UPDATE_UNREACHABLE;
-    body[length < sizeof body ? length : sizeof body - 1] = 0;
+    if (length >= sizeof body) /* the seam keeps room for the NUL: a longer claim is a broken answer */
+        return UPDATE_INVALID;
+    body[length] = 0;
     char package[VERSION_TEXT], version[VERSION_TEXT];
-    if (!Update_ParseVersion(body, package, sizeof package, version, sizeof version) || strcmp(package, local_package))
+    if (!Update_ParseVersion(body, package, sizeof package, version, sizeof version) ||
+        strcmp(package, local_package) != 0)
         return UPDATE_INVALID;
     const int order = Update_CompareVersions(version, local_version);
-    if (order > 0 && newer && newer_capacity)
-        snprintf(newer, newer_capacity, "%s", version);
+    if (order > 0 && newer) {
+        const size_t size = strlen(version) + 1;
+        if (size > newer_capacity)
+            return UPDATE_INVALID;
+        memcpy(newer, version, size);
+    }
     return order > 0 ? UPDATE_NEWER : order < 0 ? UPDATE_OLDER : UPDATE_SAME;
 }
 
 void Update_FormatNotice(char *line, size_t capacity, const char *version, const char *url) {
+    if (!line || capacity == 0)
+        return;
+    line[0] = 0;
+    if (!version || !url)
+        return;
     char host[80] = "";
     const char *at = strstr(url, "://");
     at = at ? at + 3 : url;
@@ -225,14 +239,14 @@ void Update_FormatNotice(char *line, size_t capacity, const char *version, const
     }
     host[length] = 0;
     char text[UPDATE_NOTICE];
-    snprintf(text, sizeof text, "NEWER RELEASE %s AT %s", version, host);
+    /* The menu line is display text of a fixed width: a long version or host is cut there. */
+    (void)snprintf(text, sizeof text, "NEWER RELEASE %s AT %s", version, host);
     size_t out = 0;
     for (const char *c = text; *c && out + 1 < capacity; ++c) {
         const unsigned char u = (unsigned char)toupper((unsigned char)*c);
         line[out++] = isalnum(u) || u == ' ' || u == '.' || u == '-' || u == ':' ? (char)u : '?';
     }
-    if (capacity)
-        line[out] = 0;
+    line[out] = 0;
 }
 
 typedef struct {
@@ -262,10 +276,12 @@ static int SDLCALL update_worker(void *data) {
 bool Update_Start(const MoTechCvarRegistry *vars, const char *local, UpdateFetchFn fetch, void *fetch_context,
                   UpdateNoticeFn notice, void *notice_context) {
     const char *recomp_launcher = getenv("RECOMPLAUNCHER");
-    if (recomp_launcher && recomp_launcher[0] && strcmp(recomp_launcher, "0"))
+    if (recomp_launcher && recomp_launcher[0] && strcmp(recomp_launcher, "0") != 0)
+        return false;
+    if (!vars || !local)
         return false;
     const MoTechCvar *enable = motech_cvar_find(vars, UPDATE_ENABLE_CVAR), *url = motech_cvar_find(vars, UPDATE_URL_CVAR);
-    if (!enable || !url || strcmp(enable->string, "1") || !url->string[0] || !local)
+    if (!enable || !url || strcmp(enable->string, "1") != 0 || !url->string[0])
         return false;
     UpdateJob *job = calloc(1, sizeof *job);
     if (!job)

@@ -39,11 +39,14 @@ bool Update_ParseVersion(const char *text, char *package, size_t package_capacit
                          size_t version_capacity);
 /* Semver precedence of two version strings: negative, zero or positive. Build metadata after + is ignored. */
 int Update_CompareVersions(const char *a, const char *b);
-/* One synchronous check against local (this build's version text) with the given seam. newer receives the served
- * version when the result is UPDATE_NEWER. An answer that took UPDATE_TIMEOUT_MS or more counts as unreachable. */
+/* One synchronous check against local (this build's version text) with the given seam. newer, when not NULL, receives
+ * the served version when the result is UPDATE_NEWER; a buffer too small for it makes the result UPDATE_INVALID. An
+ * answer that took UPDATE_TIMEOUT_MS or more counts as unreachable, and one that claims capacity bytes or more as
+ * invalid. */
 UpdateResult Update_Check(const char *local, const char *url, UpdateFetchFn fetch, void *fetch_context, char *newer,
                           size_t newer_capacity);
-/* Formats the menu line (capitals only, as the menu font has) for a newer version and the host of url. */
+/* Formats the menu line (capitals only, as the menu font has) for a newer version and the host of url, cut to the
+ * capacity. The line is empty without a version or a url. */
 void Update_FormatNotice(char *line, size_t capacity, const char *version, const char *url);
 /* Reads the cvars once. When the check is on and a URL is set, starts the worker and returns true at once, without
  * waiting. fetch NULL means the platform HTTP (update_http.c). Returns false when nothing was started. */

@@ -46,7 +46,8 @@ typedef struct {
 } CL_ResolutionSettings;
 
 /* Register before config.cfg runs; keep settings alive for the runtime command. The cvars, the console and the config
- * come from the engine. The apply callback of the window owner is mandatory: without it every request is refused. */
+ * come from the engine. The apply callback of the window owner is mandatory: false, and nothing registered, without the
+ * settings, the engine or the callback. */
 bool CL_ResolutionInit(CL_ResolutionSettings *settings, MoTechEngine *engine,
                        CL_ResolutionApplyFn apply, void *context);
 /* Read validated startup values without touching a window that has not been created yet. */

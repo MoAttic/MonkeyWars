@@ -3,7 +3,8 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #elif !defined(_POSIX_C_SOURCE)
-#define _POSIX_C_SOURCE 200809L /* clock_gettime */
+/* clock_gettime */
+#define _POSIX_C_SOURCE 200809L /* NOLINT(bugprone-reserved-identifier,cert-dcl37-c,cert-dcl51-cpp) */
 #endif
 #include "cl_quick_match.h"
 #include "motech/status.h"
@@ -51,8 +52,6 @@ void QuickMatch_CharacterWeights(int weights[QUICK_MATCH_CHARACTERS], int (*mele
                                                                         : QUICK_MATCH_WEIGHT_FULL;
 }
 
-static QuickMatchChoices remembered;
-static bool have_remembered;
 static CL_QuickMatchSetup active_intro_setup;
 static bool active_intro_enabled;
 static int active_humans = 1;
@@ -62,7 +61,7 @@ static uint32_t draw_below(MoTechRng *random, uint32_t count)
 {
     uint32_t ticket;
     if (motech_rng_range_u32(random, 0, count, &ticket) != MOTECH_OK) {
-        fprintf(stderr, "quick-match: no number can be drawn below %u\n", (unsigned)count);
+        (void)fprintf(stderr, "quick-match: no number can be drawn below %u\n", (unsigned)count);
         abort();
     }
     return ticket;
@@ -74,31 +73,17 @@ void QuickMatch_Defaults(QuickMatchChoices *choices)
     choices->skill = 2;
 }
 
-bool QuickMatch_ParseNumber(const char *text, int lo, int hi, int *value)
-{
-    long number = 0;
-    if (!text || !*text) return false;
-    for (; *text; ++text) {
-        if (*text < '0' || *text > '9') return false;
-        number = number * 10 + (*text - '0');
-        if (number > hi) return false;
-    }
-    if (number < lo) return false;
-    *value = (int)number;
-    return true;
-}
-
-bool QuickMatch_SkillValid(const char *text)
-{
-    int ignored;
-    return QuickMatch_ParseNumber(text, QUICK_MATCH_SKILL_MIN, QUICK_MATCH_SKILL_MAX, &ignored);
-}
-
 bool QuickMatch_FromText(QuickMatchChoices *choices, const char *skill)
 {
-    int parsed;
-    if (!QuickMatch_ParseNumber(skill, QUICK_MATCH_SKILL_MIN, QUICK_MATCH_SKILL_MAX, &parsed)) return false;
-    choices->skill = parsed;
+    int number = 0;
+    if (!choices || !skill || !*skill) return false;
+    for (; *skill; ++skill) {
+        if (*skill < '0' || *skill > '9') return false;
+        number = number * 10 + (*skill - '0');
+        if (number > QUICK_MATCH_SKILL_MAX) return false;
+    }
+    if (number < QUICK_MATCH_SKILL_MIN) return false;
+    choices->skill = number;
     return true;
 }
 
@@ -107,26 +92,25 @@ static const QuickMatchRule *pick_weighted_rule(MoTechRng *random)
     uint32_t total = 0;
     uint32_t ticket;
     int i;
-    for (i = 0; i < QUICK_MATCH_RULES; ++i) {
-        if (QuickMatch_Rules[i].weight > 0) total += (uint32_t)QuickMatch_Rules[i].weight;
-    }
+    for (i = 0; i < QUICK_MATCH_RULES; ++i) total += (uint32_t)QuickMatch_Rules[i].weight;
     ticket = draw_below(random, total);
-    for (i = 0; i < QUICK_MATCH_RULES; ++i) {
-        const uint32_t weight = QuickMatch_Rules[i].weight > 0 ? (uint32_t)QuickMatch_Rules[i].weight : 0u;
-        if (ticket < weight) return &QuickMatch_Rules[i];
-        ticket -= weight;
-    }
-    return &QuickMatch_Rules[QUICK_MATCH_RULES - 1];
+    /* The ticket is below the total, so the last rule takes whatever the earlier ones leave. */
+    for (i = 0; i < QUICK_MATCH_RULES - 1 && ticket >= (uint32_t)QuickMatch_Rules[i].weight; ++i)
+        ticket -= (uint32_t)QuickMatch_Rules[i].weight;
+    return &QuickMatch_Rules[i];
 }
 
 bool QuickMatch_Roll(MoTechRng *random, int *last_arena, const QuickMatchChoices *choices,
                      int (*arena_count)(int kind), CL_QuickMatchSetup *setup)
 {
-    const QuickMatchRule *rule = pick_weighted_rule(random);
-    const int arenas = arena_count(rule->kind);
+    const QuickMatchRule *rule;
     int pool[QUICK_MATCH_CHARACTERS];
     int weights[QUICK_MATCH_CHARACTERS];
-    int arena, i;
+    int arenas, arena, i;
+    if (!random || !last_arena || !choices || !arena_count || !setup) return false;
+    if (choices->skill < QUICK_MATCH_SKILL_MIN || choices->skill > QUICK_MATCH_SKILL_MAX) return false;
+    rule = pick_weighted_rule(random);
+    arenas = arena_count(rule->kind);
     if (arenas < 1) return false;
     if (arenas > 1 && *last_arena >= 1 && *last_arena <= arenas) {
         arena = 1 + (int)draw_below(random, (uint32_t)(arenas - 1));
@@ -148,16 +132,11 @@ bool QuickMatch_Roll(MoTechRng *random, int *last_arena, const QuickMatchChoices
     for (i = 0; i < QUICK_MATCH_COMBATANTS; ++i) {
         /* A weighted draw without replacement over the characters not yet seated. */
         uint32_t total = 0, ticket;
-        int pick = i, k;
+        int pick, k;
         for (k = i; k < QUICK_MATCH_CHARACTERS; ++k) total += (uint32_t)weights[k];
         ticket = draw_below(random, total);
-        for (k = i; k < QUICK_MATCH_CHARACTERS; ++k) {
-            if (ticket < (uint32_t)weights[k]) {
-                pick = k;
-                break;
-            }
-            ticket -= (uint32_t)weights[k];
-        }
+        for (pick = i; pick < QUICK_MATCH_CHARACTERS - 1 && ticket >= (uint32_t)weights[pick]; ++pick)
+            ticket -= (uint32_t)weights[pick];
         {
             const int chosen = pool[pick];
             const int chosen_weight = weights[pick];
@@ -168,22 +147,18 @@ bool QuickMatch_Roll(MoTechRng *random, int *last_arena, const QuickMatchChoices
         }
     }
     memset(setup->weapons, 1, sizeof setup->weapons);
-    snprintf(setup->rule, sizeof setup->rule, "%s", rule->label);
+    /* Every label is a string of the fixed rule table and shorter than the field. */
+    (void)snprintf(setup->rule, sizeof setup->rule, "%s", rule->label);
     return true;
-}
-
-void QuickMatch_Remember(const QuickMatchChoices *choices)
-{
-    remembered = *choices;
-    have_remembered = true;
 }
 
 void CL_QuickMatch_LogPlayer(int character, int variant, const CL_QuickMatchSetup *setup)
 {
     int on = 0, i;
+    if (!setup) return;
     for (i = 0; i < CL_QUICK_WEAPON_BYTES; ++i) on += setup->weapons[i] != 0;
-    fprintf(stderr, "quick-match: player character %d variant %d, %d of %d weapon switches on, screen 25 next\n",
-            character, variant, on, CL_QUICK_WEAPON_BYTES);
+    (void)fprintf(stderr, "quick-match: player character %d variant %d, %d of %d weapon switches on, screen 25 next\n",
+                  character, variant, on, CL_QUICK_WEAPON_BYTES);
 }
 
 /* The arena of the process's last draw, 0 before the first. */
@@ -192,13 +167,12 @@ static int process_last_arena;
 int CL_QuickMatch_Roll(CL_QuickMatchSetup *setup, int (*arena_count)(int kind))
 {
     QuickMatchChoices now;
-    if (have_remembered) now = remembered;
-    else QuickMatch_Defaults(&now);
+    QuickMatch_Defaults(&now);
     if (!QuickMatch_Roll(Com_RngLocal(COM_RNG_QUICKMATCH), &process_last_arena, &now, arena_count, setup)) return 0;
     active_intro_setup = *setup;
     active_intro_enabled = true;
-    fprintf(stderr, "quick-match: rule '%s' kind %d arena %d bots %d skill %d\n", setup->rule, setup->kind, setup->arena,
-            setup->bots, setup->skill);
+    (void)fprintf(stderr, "quick-match: rule '%s' kind %d arena %d bots %d skill %d\n", setup->rule, setup->kind,
+                  setup->arena, setup->bots, setup->skill);
     return 1;
 }
 
@@ -212,7 +186,10 @@ static long long host_now_ms(void)
     return (long long)GetTickCount64();
 #else
     struct timespec now;
-    if (clock_gettime(CLOCK_MONOTONIC, &now) != 0) return 0;
+    if (clock_gettime(CLOCK_MONOTONIC, &now) != 0) {
+        (void)fputs("quick-match: the monotonic clock cannot be read\n", stderr);
+        abort();
+    }
     return (long long)now.tv_sec * 1000 + now.tv_nsec / 1000000;
 #endif
 }
@@ -247,7 +224,7 @@ int CL_QuickMatch_NextGameStep(char *label, int capacity)
     if (left_ms < 0) left_ms = 0;
     if (left_ms > CL_QUICK_NEXT_GAME_SECONDS * 1000LL) left_ms = CL_QUICK_NEXT_GAME_SECONDS * 1000LL;
     seconds = (int)((left_ms + 999) / 1000);
-    snprintf(label, (size_t)capacity, "NEXT GAME (%d)", seconds);
+    (void)snprintf(label, (size_t)capacity, "NEXT GAME (%d)", seconds); /* the capacity check covers every count */
     if (seconds > 0) return CL_QUICK_COUNTDOWN_RUNNING;
     countdown_running = false;
     return CL_QUICK_COUNTDOWN_LAUNCH;
@@ -265,9 +242,12 @@ int CL_QuickMatch_Shuffle(CL_QuickMatchSetup *setup, int (*arena_count)(int kind
 {
     const CL_QuickMatchSetup running = active_intro_setup;
     int draw;
-    if (!active_intro_enabled) return 0;
+    if (!active_intro_enabled || !setup || !humans) return 0;
     for (draw = 0; draw < QUICK_MATCH_SHUFFLE_DRAWS; ++draw) {
-        if (!CL_QuickMatch_Roll(setup, arena_count)) return 0;
+        if (!CL_QuickMatch_Roll(setup, arena_count)) {
+            active_intro_setup = running;
+            return 0;
+        }
         if ((setup->kind != running.kind || setup->arena != running.arena) &&
             memcmp(setup->characters, running.characters, sizeof setup->characters) != 0)
             break;
@@ -307,23 +287,24 @@ bool QuickMatch_FormatIntroLines(const CL_QuickMatchSetup *setup, char *mode_lin
     default:
         return false;
     }
-    snprintf(mode_line, mode_cap, "%s", mode_name);
-    snprintf(desc_line, desc_cap, "%s", mode_desc);
-
+    int limit_length;
     if (setup->frag_limit > 0 && setup->minutes > 0) {
-        snprintf(limit_line, limit_cap, "%d FRAGS OR %d MIN", setup->frag_limit, setup->minutes);
+        limit_length = snprintf(limit_line, limit_cap, "%d FRAGS OR %d MIN", setup->frag_limit, setup->minutes);
     } else if (setup->frag_limit > 0) {
-        snprintf(limit_line, limit_cap, "%d FRAG LIMIT", setup->frag_limit);
+        limit_length = snprintf(limit_line, limit_cap, "%d FRAG LIMIT", setup->frag_limit);
     } else if (setup->tag_limit > 0 && setup->minutes > 0) {
-        snprintf(limit_line, limit_cap, "%d TAGS OR %d MIN", setup->tag_limit, setup->minutes);
+        limit_length = snprintf(limit_line, limit_cap, "%d TAGS OR %d MIN", setup->tag_limit, setup->minutes);
     } else if (setup->tag_limit > 0) {
-        snprintf(limit_line, limit_cap, "%d TAG LIMIT", setup->tag_limit);
+        limit_length = snprintf(limit_line, limit_cap, "%d TAG LIMIT", setup->tag_limit);
     } else if (setup->minutes > 0) {
-        snprintf(limit_line, limit_cap, "%d MINUTE LIMIT", setup->minutes);
+        limit_length = snprintf(limit_line, limit_cap, "%d MINUTE LIMIT", setup->minutes);
     } else {
-        snprintf(limit_line, limit_cap, "NO LIMIT");
+        limit_length = snprintf(limit_line, limit_cap, "NO LIMIT");
     }
-    return true;
+    const int mode_length = snprintf(mode_line, mode_cap, "%s", mode_name);
+    const int desc_length = snprintf(desc_line, desc_cap, "%s", mode_desc);
+    return limit_length >= 0 && (size_t)limit_length < limit_cap && mode_length >= 0 &&
+           (size_t)mode_length < mode_cap && desc_length >= 0 && (size_t)desc_length < desc_cap;
 }
 
 void CL_QuickMatch_ClearIntroOverlay(void)

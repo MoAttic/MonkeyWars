@@ -8,6 +8,7 @@
 #include "COMMON/PLAYERPROFILES.H"
 #include "PORT/CAPTURE.H"
 #include "PORT/CHEATS.H"
+#include "PORT/BOOT_SEQUENCE.H"
 
 
 #include "COMMON/SHARED_GAMESLOT.H"
@@ -402,7 +403,16 @@ int Frontend_StartAttractDemo(void) {
     }
     Random_SetupRandomTeams();
     Stage_StartConfiguredMatch();
+    /* Opens the sequence that takes the press which ends the demo. */
+    G_SequenceBegin();
     return 1;
+}
+
+/* Latches a press of any key or button for the running demo. Outside a demo it does nothing. */
+void G_DemoPress(void) {
+    if (g_gameSettings.counters.transitionActive == 1) {
+        G_BootPress();
+    }
 }
 
 /* Tells whether the first profile has finished a one player trial, which a new game would clear. */

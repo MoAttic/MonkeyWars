@@ -1380,6 +1380,10 @@ static void menu_poll_inputs(void) {
     const bool opening = taking_input && !menu_was_taking_input;
     menu_was_taking_input = taking_input;
     name_page_poll();
+    /* Read every tick: the idle demo has no menu open and any key or button ends it, confirm included. */
+    const bool any_button = IN_ConsumeAnyButtonPress();
+    if (any_button && !(con && motech_console_is_open(con)))
+        G_DemoPress();
     /* Taps made in a menu never reach the game, which reads no pad while a menu holds the input. */
     if (taking_input)
         IN_PadClearPending();
@@ -1390,8 +1394,6 @@ static void menu_poll_inputs(void) {
                 sys_menu_hold(&menu_fired[seat][i], IN_MenuDown(seat, i), false);
         return;
     }
-
-    const bool any_button = IN_ConsumeAnyButtonPress();
 
     /* Every pointer event of the tick goes through the one pointer grammar of the menus, each serial once. */
     bool pointer_sent = false;

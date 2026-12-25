@@ -88,6 +88,11 @@ int G_State(void *self, MoTechStateSet *out);
 void G_OnEvent(void *self, const MoTechTickEvent *event);
 
 /**
+ * Ends the running idle demo on the next tick. Outside a demo it does nothing.
+ */
+void G_DemoPress(void);
+
+/**
  * Releases all resources held by the MonkeyWars game module.
  * @param self Opaque GameMod instance pointer.
  */

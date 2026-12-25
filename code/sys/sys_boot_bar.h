@@ -10,7 +10,7 @@
 #include "sys_progress_bar.h"
 
 /* The one loading bar of the start: a single bar from 0 to 100 percent that the whole start fills, with the stages of the
- * start as ranges of it, the percentage text inside the bar and the name of the running stage at the middle of the screen.
+ * start as ranges of it, the percentage text above the bar and the name of the running stage at the middle of the screen.
  * Both texts are set in the thin Accessing Controller Pak prompt font (Font 1 of the menu resource archive), a 16 by 6
  * atlas of 12 pixel cells of the characters 32 to 127 whose glyphs sit left aligned in their cell. Everything here is a
  * plain function of the target size, the fraction and the font, so the video start and the menu overlay place the same
@@ -93,6 +93,26 @@ static inline float sys_boot_advance(const SysBootFont *font, char c) {
     return (float)font->widths[(unsigned char)c - SYS_BOOT_FONT_FIRST] + (float)font->letter_spacing;
 }
 
+/* The atlas rows the ink of a line covers, from *top to one past the last. False for a character outside the atlas or a
+ * line with no ink. */
+static inline bool sys_boot_ink_rows(const SysBootFont *font, const char *text, uint32_t *top, uint32_t *bottom) {
+    *top = font->cell_h;
+    *bottom = 0;
+    for (; *text; ++text) {
+        const unsigned char c = (unsigned char)*text;
+        if (c < SYS_BOOT_FONT_FIRST || c >= SYS_BOOT_FONT_FIRST + SYS_BOOT_FONT_COUNT)
+            return false;
+        const unsigned index = c - SYS_BOOT_FONT_FIRST;
+        if (c == ' ' || font->widths[index] == 0 || font->ink_top[index] >= font->ink_bottom[index])
+            continue;
+        if (font->ink_top[index] < *top)
+            *top = font->ink_top[index];
+        if (font->ink_bottom[index] > *bottom)
+            *bottom = font->ink_bottom[index];
+    }
+    return *bottom > *top;
+}
+
 /* Lays a line out so the box its ink covers is centred on (cx, cy), `ink_h` target pixels tall and no wider than `max_w`
  * (the glyphs shrink together when the line is wider). The ink box is whole pixels at its top and left, so it centres to
  * within half a pixel on each axis. False for an empty line, a character outside the atlas, a line past SYS_BOOT_TEXT_MAX,
@@ -103,25 +123,17 @@ static inline bool sys_boot_text_layout(const SysBootFont *font, const char *tex
         return false;
     *out = (SysBootText){0};
     const size_t length = strlen(text);
-    if (length == 0 || length > SYS_BOOT_TEXT_MAX)
+    uint32_t top = 0, bottom = 0;
+    if (length == 0 || length > SYS_BOOT_TEXT_MAX || !sys_boot_ink_rows(font, text, &top, &bottom))
         return false;
     float pen = 0.0f, ink_right = 0.0f;
-    uint32_t top = font->cell_h, bottom = 0;
     for (size_t i = 0; i < length; ++i) {
-        const unsigned char c = (unsigned char)text[i];
-        if (c < SYS_BOOT_FONT_FIRST || c >= SYS_BOOT_FONT_FIRST + SYS_BOOT_FONT_COUNT)
-            return false;
-        const unsigned index = c - SYS_BOOT_FONT_FIRST;
-        if (c != ' ' && font->widths[index] > 0 && font->ink_top[index] < font->ink_bottom[index]) {
-            if (font->ink_top[index] < top)
-                top = font->ink_top[index];
-            if (font->ink_bottom[index] > bottom)
-                bottom = font->ink_bottom[index];
+        const unsigned index = (unsigned char)text[i] - SYS_BOOT_FONT_FIRST;
+        if (text[i] != ' ' && font->widths[index] > 0 && font->ink_top[index] < font->ink_bottom[index])
             ink_right = pen + (float)font->widths[index];
-        }
-        pen += sys_boot_advance(font, (char)c);
+        pen += sys_boot_advance(font, text[i]);
     }
-    if (bottom <= top || !(ink_right > 0.0f))
+    if (!(ink_right > 0.0f))
         return false;
     const float ink_rows = (float)(bottom - top);
     float scale = ink_h / ink_rows;
@@ -219,14 +231,16 @@ typedef struct {
     SysProgressBar bar;
     int percent;
     char percent_text[8];
-    SysBootText percent_glyphs; /* inside the bar, centred on it */
+    SysBootText percent_glyphs; /* above the bar, centred on it */
+    SysBarRect percent_patch;   /* the black behind the percentage, wide enough for every percentage */
     SysBootText stage_glyphs;   /* at the middle of the screen */
     bool has_percent, has_stage;
 } SysBootScene;
 
-/* Lays out a frame on a target: the bar of sys_progress_boot_track filled to `fraction`, "NN%" centred on the inside of the
- * bar and, for a stage text, the stage centred on the target. A track too small for its text has no percent. False for a
- * target with no track, no font, or a stage text the font cannot set. */
+/* Lays out a frame on a target: the bar of sys_progress_boot_track filled to `fraction`, "NN%" centred above the bar and,
+ * for a stage text, the stage centred on the target. The percentage is as tall as the stage text, taken to a whole multiple
+ * of its atlas rows so every stroke is scaled alike, with half its height clear above the bar. A target with no room above
+ * the bar has no percent. False for a target with no track, no font, or a stage text the font cannot set. */
 static inline bool sys_boot_scene(const SysBootFont *font, uint32_t width, uint32_t height, float fraction,
                                   const char *stage_text, SysBootScene *out) {
     if (!font || !out)
@@ -238,21 +252,32 @@ static inline bool sys_boot_scene(const SysBootFont *font, uint32_t width, uint3
     out->bar = sys_progress_bar(track, fraction);
     out->percent = sys_boot_percent(fraction);
     (void)snprintf(out->percent_text, sizeof out->percent_text, "%d%%", out->percent);
-    const uint32_t border = track.height / 5u > 0u ? track.height / 5u : 1u;
-    if (track.height > 2u * border) {
-        const float inner_h = (float)(track.height - 2u * border);
-        out->has_percent = sys_boot_text_layout(font, out->percent_text, (float)track.x + (float)track.width * 0.5f,
-                                                (float)track.y + (float)track.height * 0.5f, (float)track.width * 0.5f,
-                                                inner_h * 0.5f, &out->percent_glyphs);
+    float text_h = (float)height * 0.03f;
+    if (text_h < 6.0f)
+        text_h = 6.0f;
+    uint32_t top = 0, bottom = 0;
+    if (!sys_boot_ink_rows(font, out->percent_text, &top, &bottom))
+        return false;
+    const float rows = (float)(bottom - top);
+    const float percent_h = rows * fmaxf(1.0f, roundf(text_h / rows));
+    if ((float)track.y >= percent_h * 1.5f) {
+        const float cx = (float)track.x + (float)track.width * 0.5f;
+        out->has_percent = sys_boot_text_layout(font, out->percent_text, cx, (float)track.y - percent_h,
+                                                fminf((float)track.width, percent_h * 7.0f), percent_h,
+                                                &out->percent_glyphs);
         if (!out->has_percent)
             return false;
+        const float pad = percent_h * 0.25f;
+        out->percent_patch = (SysBarRect){
+            .x = (int32_t)floorf(cx - percent_h * 4.0f),
+            .y = (int32_t)floorf(out->percent_glyphs.top - pad),
+            .width = (uint32_t)ceilf(percent_h * 8.0f),
+            .height = (uint32_t)ceilf(out->percent_glyphs.bottom - out->percent_glyphs.top + 2.0f * pad),
+        };
     }
     if (stage_text) {
-        float ink_h = (float)height * 0.03f;
-        if (ink_h < 6.0f)
-            ink_h = 6.0f;
         out->has_stage = sys_boot_text_layout(font, stage_text, (float)width * 0.5f, (float)height * 0.5f,
-                                              (float)width * 0.9f, ink_h, &out->stage_glyphs);
+                                              (float)width * 0.9f, text_h, &out->stage_glyphs);
         if (!out->has_stage)
             return false;
     }

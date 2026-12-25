@@ -92,7 +92,8 @@ static bool valid_application_id(const char *id) {
 }
 static bool valid_config(const Sys_Config *config) {
     if (!config || !valid_application_id(config->application_id) || !config->window_title ||
-        !config->window_title[0] || config->width < 0 || config->height < 0 || (config->width == 0) != (config->height == 0))
+        !config->window_title[0] || config->width < 0 || config->height < 0 || (config->width == 0) != (config->height == 0) ||
+        (unsigned)config->mode > SYS_WINDOW_FULLSCREEN)
         return false;
     size_t length = 0;
     for (const char *ch = config->window_title; *ch; ++ch)
@@ -150,7 +151,7 @@ bool Sys_Init(const Sys_Config *config) {
                        "Sys_Init: Sys_VideoInit begin title=%s size=%dx%d", config->window_title,
                        config->width, config->height);
         Sys_Log(message);
-        if (!Sys_VideoInit(config->window_title, config->width, config->height)) {
+        if (!Sys_VideoInit(config->window_title, config->width, config->height, config->mode)) {
             (void)snprintf(message, sizeof(message), "Sys_Init: Sys_VideoInit failed: %s",
                            SDL_GetError());
             Sys_Log(message);

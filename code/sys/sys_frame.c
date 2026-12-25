@@ -270,6 +270,8 @@ int Sys_FrameOpen(MoTechEngine *engine, bool offscreen) {
                                .window_title = "MonkeyWars",
                                .width = (int)display.width,
                                .height = (int)display.height,
+                               /* The start unpacks and prewarms inside Sys_Init, so the window opens in the player's mode. */
+                               .mode = offscreen ? SYS_WINDOW_WINDOWED : (Sys_WindowMode)display.mode,
                                .headless = false,
                                .offscreen = offscreen};
     if (!Sys_Init(&config)) {

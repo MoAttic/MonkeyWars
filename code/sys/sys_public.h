@@ -55,12 +55,17 @@ struct R_CommandList;
 struct R_Mesh;
 struct R_RenderStats;
 
+/* The three window modes, in the order of the options screen. Borderless is the desktop fullscreen that keeps the display's
+ * mode. Fullscreen holds the display's desktop mode, whatever size the window has. */
+typedef enum { SYS_WINDOW_WINDOWED = 0, SYS_WINDOW_BORDERLESS = 1, SYS_WINDOW_FULLSCREEN = 2 } Sys_WindowMode;
+
 /* application_id is a single ASCII path component; title is nonempty. width and height are both positive, or both 0 for
- * the automatic window size of the primary display. */
+ * the automatic window size of the primary display. The window opens in `mode`, before its first frame. */
 typedef struct {
     const char *application_id;
     const char *window_title;
     int width, height;
+    Sys_WindowMode mode;
     bool headless;
     bool offscreen;
 } Sys_Config;
@@ -156,15 +161,12 @@ void Sys_VideoSetPrewarmRange(float start_fraction, float end_fraction);
  * must outlive the start. Nullptr unbinds it, and the bar then draws without text. */
 struct SysBootFont;
 void Sys_VideoSetBootFont(const struct SysBootFont *font);
-/* Draws one frame of the one boot loading bar on black at fraction in [0, 1], with the percentage inside the bar and `stage`
+/* Draws one frame of the one boot loading bar on black at fraction in [0, 1], with the percentage above the bar and `stage`
  * (what the start is doing, in capitals) at the middle of the screen, and pumps SDL events. A stage of nullptr draws no
  * stage text. False when the font cannot set the text. Safe no-op returning true in headless or dummy video mode. */
 bool Sys_VideoDrawLoadingBar(float fraction, const char *stage);
 /* Presents one fullscreen RGBA8888 image onto the window (used by the first-run missing-pack screen before packs mount). */
 bool Sys_VideoPresentRgba(const uint8_t *rgba, uint32_t width, uint32_t height);
-/* The three window modes, in the order of the options screen. Borderless is the desktop fullscreen that keeps the display's
- * mode. Fullscreen holds the display's desktop mode, whatever size the window has. */
-typedef enum { SYS_WINDOW_WINDOWED = 0, SYS_WINDOW_BORDERLESS = 1, SYS_WINDOW_FULLSCREEN = 2 } Sys_WindowMode;
 /* The texture filter the player chose. A pass that names one of its own keeps it. Same values as R_TextureFilterMode. */
 typedef enum { SYS_TEXTURE_FILTER_HARDWARE = 0, SYS_TEXTURE_FILTER_THREE_POINT = 1, SYS_TEXTURE_FILTER_POINT = 2 } Sys_TextureFilter;
 /* Display and window queries that replace the Fast3D window layer (display, monitor, sizes, max_dimensions, topology,

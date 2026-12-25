@@ -179,6 +179,8 @@ static void check_bar_at(const UI_Assets *assets, const TestMatrixSize *size)
         Test_Check(rec.quad[i].image == atlas && isfinite(rec.quad[i].dst.x) && rec.quad[i].dst.w > 0.0f &&
                        rec.quad[i].dst.h > 0.0f,
                    "a text quad shows the font of the assets");
+    for (int i = OVERLAY_HEAD + 3; i < OVERLAY_HEAD + 6; ++i)
+        Test_Check(rec.quad[i].dst.y + rec.quad[i].dst.h < track->dst.y, "the percentage stands above the bar");
     /* "50%" draws its three shadow glyphs and then its three faces, "LOADING" its seven and seven. */
     const float shadow = R_TextShadowOffset(h);
     for (int i = 0; i < 3 + 7; ++i) {

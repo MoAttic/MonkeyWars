@@ -56,6 +56,50 @@ static bool apply(Sys_WindowMode mode, uint32_t width, uint32_t height) {
     return ok;
 }
 
+/* What the startup task, where the ROM is unpacked, finds the window to be. */
+typedef struct {
+    bool ran, fullscreen;
+    int w, h;
+} AtStart;
+
+static bool note_window(void *context) {
+    AtStart *seen = context;
+    seen->ran = true;
+    seen->fullscreen = (SDL_GetWindowFlags(sys_window) & SDL_WINDOW_FULLSCREEN) != 0;
+    return SDL_GetWindowSize(sys_window, &seen->w, &seen->h);
+}
+
+static bool SDLCALL count_leaves(void *context, SDL_Event *event) {
+    if (event->type == SDL_EVENT_WINDOW_LEAVE_FULLSCREEN)
+        ++*(int *)context;
+    return true;
+}
+
+/* A borderless start is fullscreen before the startup task runs, and a new render scale leaves it there. */
+static void borderless_start(void) {
+    const Sys_Config config = {.application_id = "test-sys-display", .window_title = "display",
+                               .mode = SYS_WINDOW_BORDERLESS};
+    AtStart seen = {0};
+    Sys_VideoSetStartupTask(note_window, &seen);
+    if (!Sys_Init(&config)) {
+        check(false, "a borderless start opens");
+        return;
+    }
+    const SDL_DisplayMode *desktop = SDL_GetDesktopDisplayMode(SDL_GetDisplayForWindow(sys_window));
+    check(seen.ran && seen.fullscreen, "the startup task runs in a fullscreen window");
+    check(desktop && seen.w == desktop->w && seen.h == desktop->h, "the startup task sees the desktop size");
+    int left = 0;
+    check(SDL_AddEventWatch(count_leaves, &left), "the window events are watched");
+    const Sys_DisplayRequest scaled = {.mode = SYS_WINDOW_BORDERLESS, .scale = 0.5f};
+    float scale = 0.0f;
+    char error[256];
+    check(Sys_ApplyDisplay(&scaled, &scale, error, sizeof error) && scale == 0.5f, "a new render scale applies");
+    SDL_PumpEvents();
+    check(left == 0, "a new render scale does not leave fullscreen");
+    SDL_RemoveEventWatch(count_leaves, &left);
+    Sys_Shutdown();
+}
+
 int main(void) {
     const Sys_Config config = {.application_id = "test-sys-display", .window_title = "display"};
     if (!Sys_Init(&config)) {
@@ -102,6 +146,7 @@ int main(void) {
     check(w == (int)auto_w && h == (int)auto_h, "windowed after borderless takes the automatic size");
 
     Sys_Shutdown();
+    borderless_start();
     if (failures)
         (void)fprintf(stderr, "%d checks failed\n", failures);
     else

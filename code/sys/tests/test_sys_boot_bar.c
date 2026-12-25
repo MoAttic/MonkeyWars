@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The one boot bar (sys/sys_boot_bar.h): the geometry of the bar and the percentage inside it, the percentage centred in the
+/* The one boot bar (sys/sys_boot_bar.h): the geometry of the bar and the percentage above it, the percentage centred on the
  * bar and the stage text centred on the screen at every size of the test matrix, and the stages of the start that fill the
  * one bar from 0 to 100 percent and end with Preparing Shaders. */
 #include "sys/sys_boot_bar.h"
@@ -103,8 +103,8 @@ static void check_plan(void) {
     check(sys_boot_fraction(&plan, (SysBootStage)9, 0.5f) == 0.0f, "no stage is the start");
 }
 
-/* The percentage sits inside the bar's border on the fill's rows, centred to half a pixel on both axes, and the stage text
- * is centred on the target, at every size of the matrix and every percent. */
+/* The percentage sits above the bar, centred on it, as tall as the stage text in whole multiples of the font's rows and
+ * over its own black patch, and the stage text is centred on the target, at every size of the matrix and every percent. */
 static int check_size(const TestMatrixSize *size, void *user) {
     const SysBootFont *font = user;
     const uint32_t w = size->width, h = size->height;
@@ -121,15 +121,19 @@ static int check_size(const TestMatrixSize *size, void *user) {
         check(scene.has_percent && scene.has_stage, "both texts are laid out");
         const SysBootText *p = &scene.percent_glyphs;
         check(p->count == strlen(expected), "one glyph for each character of the percent");
-        const float cx = (float)track.x + (float)track.width * 0.5f, cy = (float)track.y + (float)track.height * 0.5f;
+        const float cx = (float)track.x + (float)track.width * 0.5f;
         check(absf((p->left + p->right) * 0.5f - cx) <= 0.51f, "the percent is centred across the bar");
-        check(absf((p->top + p->bottom) * 0.5f - cy) <= 0.51f, "the percent is centred down the bar");
-        check(p->left >= (float)scene.bar.fill.x - 0.01f &&
-                  p->right <= (float)(scene.bar.fill.x + (int32_t)(track.width - 2u * (scene.bar.fill.x - track.x))) + 0.01f,
-              "the percent stays inside the border across");
-        check(p->top >= (float)scene.bar.fill.y - 0.51f && p->bottom <= (float)(scene.bar.fill.y + scene.bar.fill.height) + 0.51f,
-              "the percent stays inside the border down");
-        check(p->bottom - p->top < (float)track.height, "the percent is smaller than the bar");
+        const float tall = p->bottom - p->top, multiple = tall / 6.0f; /* the test font inks 6 rows */
+        check(multiple >= 1.0f && absf(multiple - roundf(multiple)) < 1e-3f, "the percent is a whole multiple of its rows");
+        check(tall >= (float)h * 0.03f - 3.0f, "the percent is as tall as the stage text");
+        check(p->top >= 0.0f && p->bottom < (float)track.y, "the percent stands above the bar");
+        const SysBarRect patch = scene.percent_patch;
+        const float shadow = tall * 0.2f;
+        check((float)patch.x <= p->left && (float)patch.y <= p->top, "the patch starts before the percent");
+        check((float)patch.x + (float)patch.width >= p->right + shadow &&
+                  (float)patch.y + (float)patch.height >= p->bottom + shadow,
+              "the patch covers the percent and its shadow");
+        check(patch.y + (int32_t)patch.height <= track.y, "the patch leaves the bar whole");
         float previous = p->left;
         for (uint32_t g = 0; g < p->count; ++g) {
             check(p->glyphs[g].x >= previous - 0.01f, "the glyphs follow each other left to right");
@@ -140,7 +144,7 @@ static int check_size(const TestMatrixSize *size, void *user) {
         check(absf((s->left + s->right) * 0.5f - (float)w * 0.5f) <= 0.51f, "the stage is centred across the screen");
         check(absf((s->top + s->bottom) * 0.5f - (float)h * 0.5f) <= 0.51f, "the stage is centred down the screen");
         check(s->left >= 0.0f && s->right <= (float)w, "the stage stays on the screen");
-        check(s->bottom <= (float)track.y || size->height < 100, "the stage does not run into the bar");
+        check(s->bottom <= (float)patch.y || size->height < 100, "the stage does not run into the percent");
     }
     return 0;
 }

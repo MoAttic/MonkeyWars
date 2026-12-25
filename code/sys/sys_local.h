@@ -11,7 +11,7 @@ extern SDL_Window *sys_window;
 extern float sys_brightness;
 extern Sys_TextureFilter sys_texture_filter;
 extern bool sys_world_smooth;
-bool Sys_VideoInit(const char *title, int width, int height);
+bool Sys_VideoInit(const char *title, int width, int height, Sys_WindowMode mode);
 void Sys_VideoShutdown(void);
 void Sys_InputShutdown(void);
 /* Test seams for tests/iface (rw-iface). The tap sees every block the mixer hands the device, on the

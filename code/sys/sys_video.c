@@ -921,8 +921,8 @@ static bool boot_submit_text(R_CommandList *commands, const SysBootText *text, u
 
 /**
  * Submits one frame of the boot bar over whatever the target holds: the stage text at the middle of the screen over a black
- * patch that covers the text before it, then the track, the fill and the percentage inside the bar. The track is drawn
- * every frame, so the percentage of the frame before is covered.
+ * patch that covers the text before it, then the track, the fill and the percentage above the bar over a black patch of
+ * its own, which covers the percentage of the frame before.
  */
 static bool boot_submit_scene(R_CommandList *commands, const SysBootScene *scene, uint32_t w, uint32_t h) {
     bool ok = true;
@@ -944,8 +944,12 @@ static bool boot_submit_scene(R_CommandList *commands, const SysBootScene *scene
         ok = boot_submit_quad(commands, track_vertices);
     if (ok && scene->bar.fill.width > 0)
         ok = boot_submit_quad(commands, fill_vertices);
-    if (ok && scene->has_percent)
-        ok = boot_submit_text(commands, &scene->percent_glyphs, 1, w, h);
+    if (ok && scene->has_percent) {
+        static const float black[4] = {0.0f, 0.0f, 0.0f, 1.0f};
+        static R_Vertex erase[4];
+        prewarm_quad(erase, scene->percent_patch, w, h, black, black);
+        ok = boot_submit_quad(commands, erase) && boot_submit_text(commands, &scene->percent_glyphs, 1, w, h);
+    }
     return ok;
 }
 
@@ -1003,10 +1007,10 @@ static bool prewarm_pipelines(void) {
     bool ok = true;
     const float black[4] = {0.0f, 0.0f, 0.0f, 1.0f};
     /* The first frame clears the target and draws the empty bar. Each later frame carries as many states as fit in a
-     * progress step of wall time (sys_prewarm_pace.h) and draws the bar again over the last one (the track first, so the
-     * old percentage is covered), with no clear, so a slow device does not clear a full target for every state. The last
-     * frame shows the full bar, after the states or when the loop ran out of its time, and the states not drawn are built
-     * when first used. */
+     * progress step of wall time (sys_prewarm_pace.h) and draws the bar again over the last one (each text over a black
+     * patch, so the old one is covered), with no clear, so a slow device does not clear a full target for every state.
+     * The last frame shows the full bar, after the states or when the loop ran out of its time, and the states not drawn
+     * are built when first used. */
     const uint64_t loop_start_ns = Sys_Nanoseconds();
     uint32_t drawn = 0, in_frame = 0;
     uint64_t took_ns = 0, wait_start_ns = 0;
@@ -1274,6 +1278,20 @@ bool Sys_GetTopology(Sys_MonitorInfo *monitors, size_t capacity, size_t *count, 
     return true;
 }
 
+/* Puts the window in the fullscreen state of a plan. Exclusive holds the desktop mode of the window's display. */
+static bool window_enter_fullscreen(const Sys_WindowPlan *plan) {
+    SDL_DisplayMode wanted;
+    if (plan->exclusive) {
+        const SDL_DisplayID display = SDL_GetDisplayForWindow(sys_window);
+        const SDL_DisplayMode *desktop = display ? SDL_GetDesktopDisplayMode(display) : NULL;
+        if (!desktop ||
+            !SDL_GetClosestFullscreenDisplayMode(display, desktop->w, desktop->h, desktop->refresh_rate, true, &wanted))
+            return false;
+    }
+    return SDL_SetWindowFullscreenMode(sys_window, plan->exclusive ? &wanted : NULL) &&
+           SDL_SetWindowFullscreen(sys_window, true);
+}
+
 bool Sys_ApplyDisplay(const Sys_DisplayRequest *request, float *applied_scale, char *error, size_t error_size) {
     if (error && error_size)
         error[0] = '\0';
@@ -1301,25 +1319,18 @@ bool Sys_ApplyDisplay(const Sys_DisplayRequest *request, float *applied_scale, c
         (void)SDL_GetWindowSize(sys_window, &old_w, &old_h);
         const float old_scale = render_scale;
         const uint32_t old_fixed_w = fixed_width, old_fixed_h = fixed_height;
+        /* A window already in the fullscreen state asked for stays in it: a new render scale never shows the desktop. */
+        const bool keeps_window = plan.fullscreen && was_fullscreen && plan.exclusive == was_exclusive;
         /* A window size only takes while windowed, so leave fullscreen first and enter it last. */
-        ok = SDL_SetWindowFullscreen(sys_window, false) && SDL_SyncWindow(sys_window);
-        if (ok && request->width && request->height) {
+        ok = keeps_window || (SDL_SetWindowFullscreen(sys_window, false) && SDL_SyncWindow(sys_window));
+        if (ok && !keeps_window && request->width && request->height) {
             ok = request->width <= INT32_MAX && request->height <= INT32_MAX;
             int wanted_w = ok ? (int)request->width : 0, wanted_h = ok ? (int)request->height : 0;
             window_within(&wanted_w, &wanted_h);
             ok = ok && SDL_SetWindowSize(sys_window, wanted_w, wanted_h) && SDL_SyncWindow(sys_window);
         }
-        if (ok && plan.fullscreen) {
-            SDL_DisplayMode wanted;
-            const SDL_DisplayID display = SDL_GetDisplayForWindow(sys_window);
-            if (plan.exclusive) {
-                const SDL_DisplayMode *desktop = display ? SDL_GetDesktopDisplayMode(display) : NULL;
-                ok = desktop && SDL_GetClosestFullscreenDisplayMode(display, desktop->w, desktop->h,
-                                                                    desktop->refresh_rate, true, &wanted);
-            }
-            ok = ok && SDL_SetWindowFullscreenMode(sys_window, plan.exclusive ? &wanted : NULL) &&
-                 SDL_SetWindowFullscreen(sys_window, true) && SDL_SyncWindow(sys_window);
-        }
+        if (ok && !keeps_window && plan.fullscreen)
+            ok = window_enter_fullscreen(&plan) && SDL_SyncWindow(sys_window);
         if (!ok)
             (void)Sys_VideoFail("apply display window");
         if (ok && request->scale != 0.0f) {
@@ -1335,16 +1346,18 @@ bool Sys_ApplyDisplay(const Sys_DisplayRequest *request, float *applied_scale, c
             render_scale = old_scale;
             fixed_width = old_fixed_w;
             fixed_height = old_fixed_h;
-            (void)SDL_SetWindowFullscreen(sys_window, false);
-            (void)SDL_SyncWindow(sys_window);
-            if (old_w > 0 && old_h > 0) {
-                (void)SDL_SetWindowSize(sys_window, old_w, old_h);
+            if (!keeps_window) {
+                (void)SDL_SetWindowFullscreen(sys_window, false);
                 (void)SDL_SyncWindow(sys_window);
-            }
-            (void)SDL_SetWindowFullscreenMode(sys_window, was_exclusive ? &old_mode : NULL);
-            if (was_fullscreen) {
-                (void)SDL_SetWindowFullscreen(sys_window, true);
-                (void)SDL_SyncWindow(sys_window);
+                if (old_w > 0 && old_h > 0) {
+                    (void)SDL_SetWindowSize(sys_window, old_w, old_h);
+                    (void)SDL_SyncWindow(sys_window);
+                }
+                (void)SDL_SetWindowFullscreenMode(sys_window, was_exclusive ? &old_mode : NULL);
+                if (was_fullscreen) {
+                    (void)SDL_SetWindowFullscreen(sys_window, true);
+                    (void)SDL_SyncWindow(sys_window);
+                }
             }
         }
     }
@@ -1476,10 +1489,16 @@ bool Sys_WindowAutoSize(uint32_t *width, uint32_t *height) {
  * @param title The window title.
  * @param width The window width, 0 with a height of 0 for the automatic size.
  * @param height The window height.
+ * @param mode The window mode from the first frame.
  * @return True when the window and the device are ready.
  */
-static bool video_init_masked(const char *title, int width, int height) {
+static bool video_init_masked(const char *title, int width, int height, Sys_WindowMode mode) {
     Sys_Log("video: creating the window");
+    Sys_WindowPlan plan = {0};
+    if (!Sys_WindowPlanFor(mode, &plan)) {
+        (void)snprintf(last_error, sizeof(last_error), "video: create window: no such window mode");
+        return false;
+    }
     if (!width && !height) {
         uint32_t auto_w = 0, auto_h = 0;
         if (!auto_window_size(SDL_GetPrimaryDisplay(), &auto_w, &auto_h))
@@ -1488,9 +1507,17 @@ static bool video_init_masked(const char *title, int width, int height) {
         height = (int)auto_h;
     }
     window_within(&width, &height);
-    sys_window = SDL_CreateWindow(title, width, height, Sys_GpuWindowFlags());
+    sys_window = SDL_CreateWindow(title, width, height,
+                                  Sys_GpuWindowFlags() | (plan.fullscreen ? SDL_WINDOW_FULLSCREEN : 0u));
     if (!sys_window)
         return Sys_VideoFail("create window");
+    if (plan.fullscreen) {
+        if (!window_enter_fullscreen(&plan))
+            return Sys_VideoFail("open the window fullscreen");
+        /* The start frames are laid out for the size the window has, so wait for the platform to give it. */
+        if (!SDL_SyncWindow(sys_window))
+            Sys_Log("video: the fullscreen window has not settled yet");
+    }
     cache_window_size(width, height);
     (void)SDL_AddEventWatch(video_event_watch, NULL);
     gpu = Sys_GpuBackend();
@@ -1522,10 +1549,10 @@ static bool video_init_masked(const char *title, int width, int height) {
 
 /* The guest runs with floating point traps on. A driver divides by zero and overflows on purpose, so the window and
  * render calls run with the traps masked and put the caller's environment back, whatever scope the caller is in. */
-bool Sys_VideoInit(const char *title, int width, int height) {
+bool Sys_VideoInit(const char *title, int width, int height, Sys_WindowMode mode) {
     fenv_t saved;
     const bool held = feholdexcept(&saved) == 0;
-    const bool ok = video_init_masked(title, width, height);
+    const bool ok = video_init_masked(title, width, height, mode);
     if (held)
         (void)fesetenv(&saved);
     return ok;

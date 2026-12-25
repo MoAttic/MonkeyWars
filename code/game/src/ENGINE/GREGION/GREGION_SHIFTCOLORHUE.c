@@ -20,7 +20,7 @@ void Gregion_ShiftColorHue(u8 hue, u8 red_arg, u8 green_arg, u8 blue_arg,
     s32 mixed_red, mixed_green, mixed_blue, largest;
     f32 original_max, mixed_max;
 
-    phase = (s8)hue;
+    phase = hue < 128 ? (s32)hue : (s32)hue - 256;
     if (phase != 0) {
         if (phase < 0) {
             distance0 = phase + 85;
@@ -31,7 +31,7 @@ void Gregion_ShiftColorHue(u8 hue, u8 red_arg, u8 green_arg, u8 blue_arg,
             if (distance0 >= 0) w0 = (s32)((f32)(distance0 * 100) * g_regionHueFirstWeightScale);
             else w0 = 0;
         }
-        distance1 = (s8)hue;
+        distance1 = phase;
         if (distance1 < -85) {
             distance1 += 170;
             w1 = (s32)((f32)(distance1 * 100) * g_regionHueSecondWeightScale);
@@ -40,7 +40,7 @@ void Gregion_ShiftColorHue(u8 hue, u8 red_arg, u8 green_arg, u8 blue_arg,
             if (distance1 >= 0) w1 = (s32)((f32)(distance1 * 100) * g_regionHueSecondWeightScale);
             else w1 = 0;
         }
-        phase2 = (s8)hue;
+        phase2 = phase;
         if (phase2 > 85) {
             distance2 = 170 - phase2;
             w2 = (s32)((f32)(distance2 * 100) * g_regionHueThirdWeightScale);
@@ -93,9 +93,9 @@ void Gregion_DesaturateColor(u8 amount, u8 r, u8 g, u8 b, u8 *outR, u8 *outG, u8
     if (amount != 0) {
         rest = 100 - amount;
         top = RW_MAX_GT(r, RW_MAX_GT(g, b));
-        *outR = (r * rest + top * amount) * 0.01f;
-        *outG = (g * rest + top * amount) * 0.01f;
-        *outB = (b * rest + top * amount) * 0.01f;
+        *outR = (u8)((f32)(r * rest + top * amount) * 0.01f);
+        *outG = (u8)((f32)(g * rest + top * amount) * 0.01f);
+        *outB = (u8)((f32)(b * rest + top * amount) * 0.01f);
     } else {
         *outR = r;
         *outG = g;
@@ -106,17 +106,9 @@ void Gregion_DesaturateColor(u8 amount, u8 r, u8 g, u8 b, u8 *outR, u8 *outG, u8
 /* Darkens a colour by a percentage: with a non-zero percentage each channel becomes the channel scaled by one hundredth of (100 minus the percentage), and with zero the channels are copied unchanged. */
 void Gregion_DarkenColor(unsigned char percent, unsigned char r, unsigned char g, unsigned char b,
                    unsigned char *outR, unsigned char *outG, unsigned char *outB) {
-    int remaining;
-    if (percent != 0) {
-        remaining = 100 - percent;
-        *outR = (unsigned int)(r * 0.01f * remaining);
-        *outG = (unsigned int)(g * 0.01f * remaining);
-        *outB = (unsigned int)(b * 0.01f * remaining);
-    } else {
-        *outR = r;
-        *outG = g;
-        *outB = b;
-    }
+    *outR = percent != 0 ? (unsigned char)(unsigned int)((float)r * 0.01f * (float)(100 - percent)) : r;
+    *outG = percent != 0 ? (unsigned char)(unsigned int)((float)g * 0.01f * (float)(100 - percent)) : g;
+    *outB = percent != 0 ? (unsigned char)(unsigned int)((float)b * 0.01f * (float)(100 - percent)) : b;
 }
 
 #if defined(VERSION_US)

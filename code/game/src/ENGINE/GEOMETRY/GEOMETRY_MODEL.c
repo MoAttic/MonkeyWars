@@ -125,7 +125,7 @@ void Geometry_ModelKeyRegisterVariant(uint32_t key, uint32_t object_index, uint3
     }
     if (s_count == s_capacity) {
         const size_t grown = s_capacity ? s_capacity * 2u : 64u;
-        GeometryEntry **moved = realloc(s_entries, grown * sizeof *moved);
+        GeometryEntry **moved = (GeometryEntry **)realloc((void *)s_entries, grown * sizeof *moved);
         if (moved == NULL) {
             pthread_mutex_unlock(&s_lock);
             G_Fatal("Geometry_ModelKeyRegisterVariant: out of memory");
@@ -225,7 +225,7 @@ void Geometry_ModelsRelease(void) {
         free(entry->attachments);
         free(entry);
     }
-    free(s_entries);
+    free((void *)s_entries);
     s_entries = NULL;
     s_count = 0;
     s_capacity = 0;
@@ -281,9 +281,35 @@ uint32_t Geometry_ModelPartMode(uint32_t key, uint32_t part) {
     return entry->pack.parts[part].mode;
 }
 
+/** A hit-box table starts with the byte stride and the count of its parts. A part is one BoxContactTransform. */
+enum { HITBOX_HEADER_BYTES = 8, HITBOX_PART_BYTES = 112 };
+
+bool Geometry_HitboxTableFits(const void *data, uint32_t bytes);
+
+/**
+ * Tells whether every part a hit-box table names lies inside the table.
+ * @param data Table bytes.
+ * @param bytes Length of the table.
+ * @return True when a walk over the parts stays inside the table.
+ */
+bool Geometry_HitboxTableFits(const void *data, uint32_t bytes) {
+    if (data == NULL || bytes < HITBOX_HEADER_BYTES)
+        return false;
+    int32_t header[2];
+    memcpy(header, data, sizeof header);
+    const int32_t stride = header[0], count = header[1];
+    if (count == 0)
+        return true;
+    if (stride < 0 || count < 0)
+        return false;
+    return HITBOX_HEADER_BYTES + (uint64_t)(count - 1) * (uint64_t)stride + HITBOX_PART_BYTES <= bytes;
+}
+
 void Geometry_ModelHitboxesSet(uint32_t key, const void *data, uint32_t bytes) {
     if (data == NULL || bytes == 0)
         return;
+    if (!Geometry_HitboxTableFits(data, bytes))
+        G_Fatal("Geometry_ModelHitboxesSet: the hit boxes of model key %u run past their %u bytes", key, bytes);
     GeometryEntry *entry = loaded_entry(key);
     void *copy = malloc(bytes);
     if (copy == NULL)

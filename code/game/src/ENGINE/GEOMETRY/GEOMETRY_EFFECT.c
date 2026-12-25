@@ -115,10 +115,8 @@ void Effect_SetMix(R_ColorMix mix) {
  * @param a Alpha byte.
  */
 void Effect_SetPrim(unsigned int r, unsigned int g, unsigned int b, unsigned int a) {
-    s_effect.model.prim[0] = (uint8_t)r;
-    s_effect.model.prim[1] = (uint8_t)g;
-    s_effect.model.prim[2] = (uint8_t)b;
-    s_effect.model.prim[3] = (uint8_t)a;
+    const uint8_t color[4] = {(uint8_t)r, (uint8_t)g, (uint8_t)b, (uint8_t)a};
+    memcpy(s_effect.model.prim, color, sizeof color);
 }
 
 /**
@@ -129,10 +127,8 @@ void Effect_SetPrim(unsigned int r, unsigned int g, unsigned int b, unsigned int
  * @param a Alpha byte.
  */
 void Effect_SetEnv(unsigned int r, unsigned int g, unsigned int b, unsigned int a) {
-    s_effect.model.env[0] = (uint8_t)r;
-    s_effect.model.env[1] = (uint8_t)g;
-    s_effect.model.env[2] = (uint8_t)b;
-    s_effect.model.env[3] = (uint8_t)a;
+    const uint8_t color[4] = {(uint8_t)r, (uint8_t)g, (uint8_t)b, (uint8_t)a};
+    memcpy(s_effect.model.env, color, sizeof color);
 }
 
 /**
@@ -292,7 +288,8 @@ int Effect_DrawTriangles(const void *records, uint32_t count, const uint16_t *in
     reserve(&s_strip, &s_strip_capacity, (size_t)triangles * 6u);
     size_t length = 0;
     for (uint32_t t = 0; t < triangles; ++t) {
-        const uint16_t a = indices[t * 3u], b = indices[t * 3u + 1u], c = indices[t * 3u + 2u];
+        const size_t first = (size_t)t * 3u;
+        const uint16_t a = indices[first], b = indices[first + 1u], c = indices[first + 2u];
         if (a >= count || b >= count || c >= count)
             return MOTECH_ERR_INVALID;
         strip_triangle(s_strip, &length, &s_vertices[a], &s_vertices[b], &s_vertices[c]);
@@ -322,7 +319,7 @@ int Effect_DrawQuad(const void *records) {
  */
 int Effect_DrawRibbon(const void *first, const void *second, const void *matrix_first, const void *matrix_second,
                       uint32_t count, bool closed) {
-    if (first == NULL || second == NULL || count < 2)
+    if (first == NULL || second == NULL || matrix_first == NULL || matrix_second == NULL || count < 2)
         return MOTECH_ERR_INVALID;
     float m0[16], m1[16];
     Graphu64_UnpackFixedMatrix(m0, (void *)matrix_first);
@@ -331,8 +328,9 @@ int Effect_DrawRibbon(const void *first, const void *second, const void *matrix_
     reserve(&s_strip, &s_strip_capacity, (size_t)points * 2u);
     for (uint32_t i = 0; i < points; ++i) {
         const uint32_t at = i % count;
-        convert((const uint8_t *)first + (size_t)at * EFFECT_VERTEX_BYTES, m0, &s_strip[i * 2u]);
-        convert((const uint8_t *)second + (size_t)at * EFFECT_VERTEX_BYTES, m1, &s_strip[i * 2u + 1u]);
+        const size_t pair = (size_t)i * 2u;
+        convert((const uint8_t *)first + (size_t)at * EFFECT_VERTEX_BYTES, m0, &s_strip[pair]);
+        convert((const uint8_t *)second + (size_t)at * EFFECT_VERTEX_BYTES, m1, &s_strip[pair + 1u]);
     }
     return submit((size_t)points * 2u);
 }

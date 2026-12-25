@@ -25,10 +25,10 @@ void Visdata_DecodeRegionGrid(ResourceBitGrid *grid, s32 originX, s32 originZ,
     s32 *streamTable = &source->count;
     grid->originX = originX;
     grid->originY = originZ;
-    streamCount = *streamTable;
+    streamCount = (u32)*streamTable;
     streamIndex = 1;
     while (streamIndex < streamCount) {
-        AnimPool_InitializeBitReader(&grid->reader, GetPackSection(streamTable, streamIndex));
+        AnimPool_InitializeBitReader(&grid->reader, GetPackSection(streamTable, (s32)streamIndex));
 #line 32
         *(s32 *)&minimum.x = CBitReader_ReadBits(&grid->reader, 32);
         *(s32 *)&minimum.y = CBitReader_ReadBits(&grid->reader, 32);
@@ -51,7 +51,7 @@ void Visdata_DecodeRegionGrid(ResourceBitGrid *grid, s32 originX, s32 originZ,
             if (cellCode != 1) {
                 if (cellCode != 0) {
                     if (cellCode != 2) {
-                        if (cellCode == 3) grid->cells[index] = cellCode;
+                        if (cellCode == 3) grid->cells[index] = 3;
                     } else grid->cells[index] = 0;
                 } else grid->cells[index] = -3;
             } else grid->cells[index] = -2;
@@ -60,16 +60,17 @@ void Visdata_DecodeRegionGrid(ResourceBitGrid *grid, s32 originX, s32 originZ,
     for (index = row = 0; row < 17; row++) {
         for (column = 0; column < 17; column++, index++) {
             if (grid->cells[index] == 0) {
-                grid->cells[index] = (u16)grid->reader.bitPos;
+                /* The cell keeps the low 16 bits of the offset. Readers take it back unsigned. */
+                const u16 streamOffset = (u16)grid->reader.bitPos;
+                __builtin_memcpy(&grid->cells[index], &streamOffset, sizeof streamOffset);
                 grid->reader.bitPos += CBitReader_ReadBits(&grid->reader, 9);
             }
         }
     }
 }
 
-/* Tests a centered grid cell and interprets its sentinel value. */
-
-static inline int offset(int v){return v+9;}
+/* A cell that is no sentinel holds an unsigned 16-bit stream offset in its signed storage. */
+static inline s32 Visdata_CellOffset(s16 cell) { return (u16)cell; }
 
 /* Looks up the neighbour cell for (x,y) in the object's inline grid when both axes are within 9, and sets its state from the sentinel found (or starts a placement for a normal cell). */
 
@@ -128,7 +129,13 @@ s32 Visdata_GetVisibilityCellState(ResourceBitGrid *resourceGrid, s32 cellX, s32
 }
 
 int Visdata_TestVisibilityGridBit(ResourceBitGrid *g,int x,int y,int z){
-    int v; unsigned int adjusted;if(!(RW_ABS(x-g->originX)<9 && RW_ABS(y-g->originY)<9))return 0;v=g->cells[(x-g->originX)+8+((y-g->originY)+8)*17];if(v==-2)return 1;if(v==-3)return 0;adjusted=z+9;g->reader.bitPos=v+adjusted;return CBitReader_ReadBits(&g->reader,1)!=0;}
+    if (!(RW_ABS(x - g->originX) < 9 && RW_ABS(y - g->originY) < 9)) return 0;
+    const s16 cell = g->cells[(x - g->originX) + 8 + ((y - g->originY) + 8) * 17];
+    if (cell == -2) return 1;
+    if (cell == -3) return 0;
+    g->reader.bitPos = Visdata_CellOffset(cell) + z + 9;
+    return CBitReader_ReadBits(&g->reader, 1) != 0;
+}
 
 void Visdata_SelectVisibilityCell(ResourceBitGrid *resourceGrid, s32 x, s32 y)
 {
@@ -158,7 +165,7 @@ void Visdata_SelectVisibilityCell(ResourceBitGrid *resourceGrid, s32 x, s32 y)
             return;
         }
         resourceGrid->cellState = 2;
-        resourceGrid->reader.bitPos = val;
+        resourceGrid->reader.bitPos = Visdata_CellOffset(val);
         resourceGrid->cellValue = CBitReader_ReadBits(&resourceGrid->reader, 9);
     }
 }

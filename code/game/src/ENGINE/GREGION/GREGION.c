@@ -148,8 +148,8 @@ s32 Region_TestPolygonSlopeFlag(Node75 *polygon) {
     if (polygon == 0) {
         return 0;
     }
-    if (!(polygon->flags & 0x2000)) {
-        return polygon->flags & 8;
+    if (!((u32)polygon->flags & 0x2000U)) {
+        return (s32)((u32)polygon->flags & 8U);
     }
     up.x = 0.0f;
     up.y = g_regionUpQuaternionHalfAngleScale[1];
@@ -295,11 +295,11 @@ _Static_assert(sizeof(Node75) == sizeof(CGameRegion), "Node75 and CGameRegion sh
 void Region_DecodePackedRegion(CGameRegion *dst, Packed *src, char *base, int unused, char *extra) {
     int i;
 
-    dst->kind = src->kind;
-    dst->flags = src->flags;
+    dst->kind = (s16)src->kind;
+    dst->flags = (s16)src->flags;
     dst->mask = src->mask;
     for (i = 0; i < 3; i++) {
-        ((dst->first[i]) = (base + src->first[i] * 16));
+        ((dst->first[i]) = (base + (size_t)src->first[i] * 16U));
 #line 297
         if (src->second[i] == 0xFFFF) {
             ((dst->second[i]) = (void *)(0));
@@ -508,21 +508,22 @@ f32 Region_GetTriangleEdgeAngle(void *triangle, s32 edgeIndex) {
 
 void Region_SetNodeGroupFlag(void *modelTreeNode) {
     struct ModelTreeNode *node = modelTreeNode;
-    if ((modelTreeNode != 0) && (node->flags & 2)) {
+    if ((modelTreeNode != 0) && ((u32)node->flags & 2U)) {
         Region_MarkMatchingNodes(modelTreeNode, node->modelId);
     }
 }
 
 void Region_ClearNodeGroupFlag(void *modelTreeNode) {
     struct ModelTreeNode *node = modelTreeNode;
-    if ((modelTreeNode != 0) && (node->flags & 2)) {
+    if ((modelTreeNode != 0) && ((u32)node->flags & 2U)) {
         Region_UnmarkMatchingNodes(modelTreeNode, node->modelId);
     }
 }
 
 f32 Region_SetNodeGroupHeight(struct ModelTreeNode *modelTreeNode, f32 height) {
     f32 result = height;
-    if (modelTreeNode != 0) {
+    /* A NaN height never compares equal to what it wrote, so the walk over the group would not end. */
+    if (modelTreeNode != 0 && isfinite(height)) {
         result = Region_SetMatchingVertexHeights(modelTreeNode, height, modelTreeNode->modelId);
     }
     return result;
@@ -536,10 +537,10 @@ void Region_MarkMatchingNodes(struct ModelTreeNode *modelTreeNode, u16 matchingM
     modelId = modelTreeNode->modelId;
     if (modelId == matchingModelId) {
         flags = modelTreeNode->flags;
-        if (!(flags & 4)) {
+        if (!((u32)flags & 4U)) {
             branch = ((void *)(modelTreeNode->branches[0]));
 #line 509
-            modelTreeNode->flags = flags | 4;
+            modelTreeNode->flags = (u16)((u32)flags | 4U);
             if (branch != 0) {
                 Region_MarkMatchingNodes(branch, modelId);
             }
@@ -565,10 +566,10 @@ void Region_UnmarkMatchingNodes(struct ModelTreeNode *modelTreeNode, u16 matchin
     modelId = modelTreeNode->modelId;
     if (modelId == matchingModelId) {
         flags = modelTreeNode->flags;
-        if (flags & 4) {
+        if ((u32)flags & 4U) {
             branch = ((void *)(modelTreeNode->branches[0]));
 #line 535
-            modelTreeNode->flags = flags & 0xFFFB;
+            modelTreeNode->flags = (u16)((u32)flags & 0xFFFBU);
             if (branch != 0) {
                 Region_UnmarkMatchingNodes(branch, modelId);
             }
@@ -598,6 +599,9 @@ f32 Region_SetMatchingVertexHeights(struct ModelTreeNode *modelTreeNode, f32 hei
             node->vertices[0]->y = height;
             node->vertices[1]->y = height;
             node->vertices[2]->y = height;
+            /* The vertices moved, so the plane cached for any polygon that shares them is stale. */
+            g_regionCachedEdgePolygon = 0;
+            g_regionCachedNormalPolygon = 0;
             for (i = 0; i < 3; i++) {
                 if (node->branches[i] != 0) {
                     Region_SetMatchingVertexHeights(node->branches[i], height, id);

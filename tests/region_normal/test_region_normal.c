@@ -6,7 +6,11 @@
 #include "GREGION/GREGION.H"
 #include "test_check.h"
 
+#include <math.h>
+
 extern CVector3 *Region_GetNodeNormal(CVector3 *out, Node75 *node);
+extern f32 Region_GetPolygonHeight(Node75 *node, f32 x, f32 z);
+extern f32 Region_SetNodeGroupHeight(struct ModelTreeNode *node, f32 height);
 
 /* A floor that climbs 45 degrees along x. */
 static CVector3 corners[3] = {{0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 10.0f}, {10.0f, 10.0f, 0.0f}};
@@ -40,5 +44,18 @@ int main(void)
     Test_Check(!is_level(&turn), "the slope tilts again after no polygon");
     Region_GetNodeNormal(&normal, nullptr);
     Test_Check(is_up(&normal), "no polygon has the normal straight up");
+
+    /* Moving the vertices of a group drops the plane cached for a polygon that shares them. */
+    struct ModelTreeNode group = {.modelId = 1, .vertices = {&corners[0], &corners[1], &corners[2]}};
+
+    Test_Check(Region_GetPolygonHeight(&slope, 10.0f, 0.0f) == 10.0f, "the slope is 10 high at its far corner");
+    Region_GetNodeNormal(&normal, &slope);
+    Region_SetNodeGroupHeight(&group, 5.0f);
+    Test_Check(Region_GetPolygonHeight(&slope, 10.0f, 0.0f) == 5.0f, "a flattened polygon is level at its new height");
+    Region_GetNodeNormal(&normal, &slope);
+    Test_Check(is_up(&normal), "a flattened polygon has the normal straight up");
+
+    Region_SetNodeGroupHeight(&group, NAN);
+    Test_Check(corners[0].y == 5.0f && corners[2].y == 5.0f, "a height that is no number moves nothing");
     return 0;
 }

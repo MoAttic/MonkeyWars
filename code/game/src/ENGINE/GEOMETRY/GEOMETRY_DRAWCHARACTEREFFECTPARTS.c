@@ -19,7 +19,8 @@ extern void Cache_MarkResourceInUse(s32 heap, void **resource);
 /** Part filter of Geometry_DrawOwnerFilteredPass: the owner's flag 0x400 lets the fade parts through. */
 static bool owner_filter(uint32_t mode, uint32_t part, void *context) {
     (void)part;
-    return (mode & GEOMETRY_PART_MODE_MASK) != GEOMETRY_PART_MODE_MASK || (((SharedPlayer *)context)->fxFlags & 0x400);
+    return (mode & (uint32_t)GEOMETRY_PART_MODE_MASK) != (uint32_t)GEOMETRY_PART_MODE_MASK ||
+           ((uint32_t)((SharedPlayer *)context)->fxFlags & 0x400U) != 0U;
 }
 
 /* Draws every part of a model resource with the one untextured material g_geometryOverrideMaterial and the fill set to the
@@ -61,7 +62,7 @@ typedef struct CharacterFilter {
  */
 static bool character_filter(uint32_t mode, uint32_t part, void *context) {
     const CharacterFilter *c = context;
-    const uint32_t bits = mode & GEOMETRY_PART_MODE_MASK;
+    const uint32_t bits = mode & (uint32_t)GEOMETRY_PART_MODE_MASK;
     (void)part;
     if (c->state->character == 18 && (g_matchRoundCounters.m_bFragTagOn == 0 || c->state->fragTagEnabled == 0)) {
         const uint32_t wanted = c->state->variant == 0 ? 40u : c->state->variant == 1 ? 32u : 24u;
@@ -89,7 +90,7 @@ static void character_flags(struct SharedPlayer *owner, CharacterFilter *out) {
     out->glow = 0;
     if (settings->enabled != 0 && out->state->character == 11 && out->state->controlMode != 0)
         out->hide = 0 < settings->m_nBastilleShield;
-    if (owner->fxFlags & 0x8000)
+    if ((uint32_t)owner->fxFlags & 0x8000U)
         out->hide = 1;
     if (0.0f < owner->glowDuration)
         out->glow = 1;

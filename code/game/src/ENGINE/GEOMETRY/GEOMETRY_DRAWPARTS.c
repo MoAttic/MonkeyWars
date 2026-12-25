@@ -50,9 +50,9 @@ void Geometry_BlendCurrent(GeometryDraw *draw) {
  * @return 1 for an intensity part, 2 for a translucent part, 0 otherwise.
  */
 static int sweep_of(uint32_t flags) {
-    if (flags & GEOMETRY_PART_INTENSITY)
+    if (flags & (uint32_t)GEOMETRY_PART_INTENSITY)
         return 1;
-    if (flags & GEOMETRY_PART_TRANSLUCENT)
+    if (flags & (uint32_t)GEOMETRY_PART_TRANSLUCENT)
         return 2;
     return 0;
 }

@@ -21,7 +21,7 @@
 static bool blend_parts(uint32_t mode, uint32_t part, void *context) {
     (void)part;
     (void)context;
-    return (mode & GEOMETRY_PART_MODE_MASK) == GEOMETRY_PART_MODE_MASK;
+    return (mode & (uint32_t)GEOMETRY_PART_MODE_MASK) == (uint32_t)GEOMETRY_PART_MODE_MASK;
 }
 
 /** The texture variations the tint draw runs through. */
@@ -32,13 +32,9 @@ enum { TINT_VARIATIONS = 18 };
  * body wears.
  */
 void Geometry_DrawTintedModelParts(void **resource, void *unused, void *matrix, s32 segment, void *lights, void *textures, s32 variation, u8 r, u8 g, u8 b, u8 a) {
-    f32 *tint;
+    const f32 tint[4] = {(f32)r, (f32)g, (f32)b, (f32)a};
     g_menuModelFillEnabled = GEOMETRY_FILL_TINT;
-    tint = g_menuModelFillColor;
-    tint[0] = r;
-    tint[1] = g;
-    tint[2] = b;
-    tint[3] = a;
+    __builtin_memcpy(g_menuModelFillColor, tint, sizeof tint);
     Cache_MarkResourceInUse(0, (struct CacheResourceNode *)resource);
     Geometry_DrawResourceParts(resource, matrix, segment, lights, (variation + 1) % TINT_VARIATIONS, 0, blend_parts, 0);
     g_menuModelFillEnabled = GEOMETRY_FILL_OFF;

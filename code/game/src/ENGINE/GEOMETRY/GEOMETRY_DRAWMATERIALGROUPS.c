@@ -48,6 +48,9 @@ void Geometry_QueueReset(void) { s_queue_count = 0; }
  */
 void Geometry_QueueKey(uint32_t key, const void *matrix, int segment, const void *lights, struct LitModel *lit,
                        int32_t variation) {
+    /* A draw without a placement draws nothing, as Geometry_DrawModelResource has it. */
+    if (matrix == NULL)
+        return;
     if (s_queue_count == s_queue_capacity) {
         const size_t grown = s_queue_capacity ? s_queue_capacity * 2u : 64u;
         QueuedDraw *moved = realloc(s_queue, grown * sizeof *moved);
@@ -100,23 +103,25 @@ void Geometry_QueueModelById(s32 modelIndex, void *matrix, void *lights, s32 tex
     s32 directoryEntryResult;
     void **modelIndexResource;
     s32 modelVariantCount;
-    objectIndexResource = Cache_RequestResource(0, modelIndex, modelIndex, 24, 0, 0, 0, &s_simpObjectIndexText, 1);
+    objectIndexResource = (s32 **)Cache_RequestResource(0, modelIndex, modelIndex, 24, 0, 0, 0, &s_simpObjectIndexText, 1);
     if (objectIndexResource == 0)
         return;
     directoryEntryResult = GetDirectoryEntry(((s32 *)(*(void * *)objectIndexResource)), modelIndex, 1);
-    Cache_UnlockResource(0, objectIndexResource);
+    Cache_UnlockResource(0, (void *)objectIndexResource);
     modelIndexResource = Cache_RequestWordCountedResource(0, (void **) &modelVariantTable, directoryEntryResult, &s_simpModelsIndexText, 1);
     if (modelIndexResource == 0)
         return;
     modelVariantCount = *modelVariantTable;
+    if (modelVariantCount <= 0 || textures < 0)
+        G_Fatal("Geometry_QueueModelById: model %d has %d variants, asked for %d", modelIndex, modelVariantCount, textures);
     const uint32_t variantIndex = (uint32_t)(textures % modelVariantCount);
     modelResourceKey = LocatePackSection(modelVariantTable, directoryEntryResult, (s32)variantIndex, &modelResourceSize);
-    Cache_UnlockResource(0, modelIndexResource);
+    Cache_UnlockResource(0, (void *)modelIndexResource);
     Geometry_ModelKeyRegisterIndexedVariant((uint32_t)modelResourceKey, modelIndex, variantIndex);
-    resource = Cache_RequestResource(0, modelResourceKey, modelResourceKey, modelResourceSize, 0, 0, &Geometry_ExpandModelWithSentinel, &s_simpModelText, direct);
+    resource = (s32 **)Cache_RequestResource(0, modelResourceKey,modelResourceKey, modelResourceSize, 0, 0, &Geometry_ExpandModelWithSentinel, &s_simpModelText, direct);
     if (resource != 0) {
         Geometry_QueueKey(Geometry_ModelBlockKey(*resource), matrix, 0, lights, NULL, variation);
-        Cache_UnlockResource(0, resource);
+        Cache_UnlockResource(0, (void *)resource);
     }
 }
 
@@ -125,7 +130,9 @@ void Geometry_QueueModelById(s32 modelIndex, void *matrix, void *lights, s32 tex
  */
 void Geometry_DrawResourceModel(s32 alpha, void **resource, void *matrix,
                      s32 segment, void *unusedLighting, const void *textureAddress, s32 variation) {
-    const GeometryLook look = {.mix = R_MIX_FLAT, .prim = {0, 0, 0, (uint8_t)(alpha & 255)}};
+    if (matrix == NULL)
+        return;
+    const GeometryLook look = {.mix = R_MIX_FLAT, .prim = {0, 0, 0, (uint8_t)((uint32_t)alpha & 255U)}};
     const uint32_t key = Geometry_ModelBlockKey(*resource);
     const GeometryDraw draw = {.matrix = matrix, .bones = segment != 0, .variation = variation, .look = &look,
                                .blend = R_BLEND_ALPHA, .blend_forced = true, .zbuffer = true, .owner = 0};

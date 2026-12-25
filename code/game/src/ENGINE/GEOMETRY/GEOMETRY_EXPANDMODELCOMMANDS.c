@@ -43,7 +43,7 @@ void Geometry_ExpandModelCommands(uintptr_t unused, struct CacheResourceBlockVie
                 Geometry_ModelHitboxesSet(key, sec5, (uint32_t)len5);
         }
     }
-    struct CacheResourceBlockView *block = Cache_AllocResourceBlock(0, res, (s32)GEOMETRY_MODEL_BLOCK_BYTES);
+    struct CacheResourceBlockView *block = Cache_AllocResourceBlock(0, (void *)res, (s32)GEOMETRY_MODEL_BLOCK_BYTES);
     if (block == 0)
         G_Fatal("Geometry_ExpandModelCommands: no cache block for model key %u", key);
     Geometry_ModelBlockWrite(block->pack, key);

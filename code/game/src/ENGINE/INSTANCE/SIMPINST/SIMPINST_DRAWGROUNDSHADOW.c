@@ -13,6 +13,7 @@
 #include "TYPES.H"
 #include "COMMON/WEAPON_MARKER_AND_PROFILE_VIEWS.H"
 #include "SOUND/INSTHDR_GETACTORSHADOWRADIUS.H"
+#include "PORT/GAME_FAIL.H"
 #include "WORLD/SIMPINST_REFRESHMODELRESOURCEUSAGE.H"
 #include "SCENE/CACHE_REQUESTRESOURCE.H"
 #include "RENDER/GETPACKSECTION.H"
@@ -72,7 +73,6 @@ void Simpinst_SpawnModelEffect(StaticObject *actor, void **resource) {
     CQuatern rotation;
     struct Shared_Particle *effect;
     f32 scale;
-    s32 *node;
 
     if (Geometry_GetViewEffect() != 0 && resource != 0 && *resource != 0) {
         const uint32_t key = Geometry_ModelBlockKey(*resource);
@@ -115,8 +115,8 @@ void Simpinst_DrawGroundShadow(void *actor) {
     MatrixFromQuaternion(&rotation.x, matrix);
     ScaleMatrixLocal(matrix, size, 1.0f, size);
     TranslateMatrix(matrix, position.x, position.y, position.z);
-    Graphu64_ConvertMatrixToFixed(matrix, (char *)actor + ((g_lightingBufferIndex << 6) + ((ptrdiff_t)offsetof(LevelActor, bounds))));
-    Geometry_DrawIntensityMask((char *)actor + ((g_lightingBufferIndex << 6) + ((ptrdiff_t)offsetof(LevelActor, bounds))), 1, 150);
+    Graphu64_ConvertMatrixToFixed(matrix, (char *)actor + ((size_t)g_lightingBufferIndex * 64U + offsetof(LevelActor, bounds)));
+    Geometry_DrawIntensityMask((char *)actor + ((size_t)g_lightingBufferIndex * 64U + offsetof(LevelActor, bounds)), 1, 150);
 }
 
 void Simpinst_RefreshModelResourceUsage(StaticObject *staticObject) {
@@ -126,17 +126,20 @@ void Simpinst_RefreshModelResourceUsage(StaticObject *staticObject) {
     void **found;
     s32 index;
 
-    index = staticObject->model;
+    index = staticObject->model + 0; /* promoted with its sign */
     if (index != staticObject->animation) {
-        resource = Cache_RequestResource(0, staticObject->animationKey,
+        resource = (void **)Cache_RequestResource(0, staticObject->animationKey,
                                 staticObject->animationKey, 24,
                                 0, 0, 0, &g_simpleObjectModelResourceTagData + 4, 1);
         if (resource != 0) {
             key = GetDirectoryEntry(((s32 *)(*(void **)resource)), staticObject->animationKey, 1);
-            Cache_ReleaseResource(0, resource);
-            found = Cache_RequestWordCountedResource(0, &variantDirectory, key, g_simpModelsIndexText, 1);
+            Cache_ReleaseResource(0, (void *)resource);
+            found = (void **)Cache_RequestWordCountedResource(0, &variantDirectory, key, g_simpModelsIndexText, 1);
 #line 137
             if (found != 0) {
+                if (*(s32 *)variantDirectory <= 0) {
+                    G_Fatal("simple model directory %d holds no variant", (int)key);
+                }
                 const uint32_t variant = (uint32_t)(index % *(s32 *)variantDirectory);
                 staticObject->resource = LocatePackSection(variantDirectory, key,
 #line 139
@@ -144,19 +147,19 @@ void Simpinst_RefreshModelResourceUsage(StaticObject *staticObject) {
                                                     &staticObject->resourceSize);
                 Geometry_ModelKeyRegisterIndexedVariant((uint32_t)staticObject->resource, staticObject->animationKey, variant);
                 staticObject->animation = index;
-                Cache_ReleaseResource(0, found);
+                Cache_ReleaseResource(0, (void *)found);
 #line 143
             }
         }
     }
     if (staticObject->resource != 0) {
-        resource = Cache_RequestResource(0, staticObject->resource,
+        resource = (void **)Cache_RequestResource(0, staticObject->resource,
                                 staticObject->resource, staticObject->resourceSize,
                                 0, 0, &Geometry_ExpandModelWithSentinel, g_simpModelText, 0);
     } else {
         resource = 0;
     }
     if (resource != 0) {
-        Cache_UnlockResource(0, resource);
+        Cache_UnlockResource(0, (void *)resource);
     }
 }

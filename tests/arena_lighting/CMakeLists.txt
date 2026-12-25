@@ -1,6 +1,11 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # The light and the dress of placed models from the real game library to the vertices of a rendered pass.
-foreach(name arena_lighting arena_textures)
+set(arena_tests arena_lighting arena_textures)
+# The bounds test watches a child process stop.
+if(UNIX)
+    list(APPEND arena_tests engine_bounds)
+endif()
+foreach(name IN LISTS arena_tests)
     add_executable(test_${name} test_${name}.c)
     rw_warnings(test_${name})
     target_include_directories(test_${name} PRIVATE "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}/tests")
@@ -14,3 +19,6 @@ foreach(name arena_lighting arena_textures)
 endforeach()
 # The pack fixture walks its folder tree with nftw.
 target_compile_definitions(test_arena_textures PRIVATE _GNU_SOURCE)
+if(UNIX)
+    target_compile_definitions(test_engine_bounds PRIVATE _GNU_SOURCE)
+endif()

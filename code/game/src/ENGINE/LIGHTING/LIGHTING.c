@@ -86,7 +86,7 @@ void Lighting_DecodeBoxTransform(u8 *self, u8 *src) {
     scale.z = SK_FIELD(src, s32, 32) * 2.38418579e-05f;
     SK_FIELD(self, f32, 0) = (f32)SK_FIELD(src, s32, 36) * 2 * 4.65661287e-10f;
     SK_FIELD(self, f32, 4) = (f32)SK_FIELD(src, s32, 40) * 2 * 4.65661287e-10f;
-    if (g_gameSettings.flags & 0x4000) {
+    if (((u32)g_gameSettings.flags & 0x4000U) != 0U) {
         SK_FIELD(self, s32, 8) = 0;
         SK_FIELD(self, s32, 12) = 0;
         SK_FIELD(self, s32, 16) = 0;
@@ -110,13 +110,13 @@ void Lighting_DecodeBoxTransform(u8 *self, u8 *src) {
         x = 1.0f;
         y = 1.0f;
         z = 1.0f;
-        if (i & 1) {
+        if (((u32)i & 1U) != 0U) {
             x = -1.0f;
         }
-        if (i & 2) {
+        if (((u32)i & 2U) != 0U) {
             y = -1.0f;
         }
-        if (i & 4) {
+        if (((u32)i & 4U) != 0U) {
             z = -1.0f;
         }
         probe.x = x;
@@ -138,9 +138,11 @@ s32 Lighting_EvaluateLocalVolume(SceneLightVolume *lightVolume, CVector3 localPo
 
     localX = localPosition.x;
     volumeDistance = 0.0f;
-    if (!(g_lightVolumePositiveBound <= localX) && !(localX <= g_lightVolumeNegativeBound) &&
-        !(g_lightVolumePositiveBound <= localPosition.y) && !(localPosition.y <= g_lightVolumeNegativeBound) &&
-        !(g_lightVolumePositiveBound <= localPosition.z) && !(localPosition.z <= g_lightVolumeNegativeBound)) {
+    /* A volume of no size has no inverse, so its local position is not a number. It must fail every test here:
+     * the distance indexes a lookup table. */
+    if (g_lightVolumePositiveBound > localX && localX > g_lightVolumeNegativeBound &&
+        g_lightVolumePositiveBound > localPosition.y && localPosition.y > g_lightVolumeNegativeBound &&
+        g_lightVolumePositiveBound > localPosition.z && localPosition.z > g_lightVolumeNegativeBound) {
         shapeValue = lightVolume->shape;
         switch (shapeValue) {
         case 0:
@@ -348,7 +350,7 @@ s32 Lighting_QueryWorldLightVolumes(Bounds *box, void **out, s32 *outCount) {
         n = table->count;
         n--;
         entry = table->boxes;
-        for (; n != -1; n--) {
+        for (; n >= 0; n--) {
             if (box->maxX > entry->minX && box->minX < entry->maxX &&
                 box->maxZ > entry->minZ && box->minZ < entry->maxZ &&
                 box->maxY > entry->minY && box->minY < entry->maxY) {
@@ -373,7 +375,7 @@ s32 Lighting_QueryWorldLightVolumes(Bounds *box, void **out, s32 *outCount) {
             n = table->count;
             n--;
             entry = table->boxes;
-            for (; n != -1; n--) {
+            for (; n >= 0; n--) {
                 if (box->maxX > entry->minX && box->minX < entry->maxX &&
                     box->maxZ > entry->minZ && box->minZ < entry->maxZ &&
                     box->maxY > entry->minY && box->minY < entry->maxY) {
@@ -440,7 +442,7 @@ s32 Lighting_QueryLightVolumes(Bounds *bounds, void *table, void **out, s32 *cou
     s32 key;
     s32 id;
     s16 *ids;
-    s16 len;
+    s32 len;
     IdList *list;
     HitBoxTable *boxTable;
     HitBox *box;
@@ -454,7 +456,7 @@ s32 Lighting_QueryLightVolumes(Bounds *bounds, void *table, void **out, s32 *cou
     idx = boxTable->count;
     idx--;
     box = boxTable->boxes;
-    for (; idx != -1; idx--) {
+    for (; idx >= 0; idx--) {
         if (bounds->maxX > box->minX && bounds->minX < box->maxX
             && bounds->maxZ > box->minZ && bounds->minZ < box->maxZ
             && bounds->maxY > box->minY && bounds->minY < box->maxY) {

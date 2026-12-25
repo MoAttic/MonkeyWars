@@ -9,6 +9,7 @@
 #include "SYSTEM/LIST.H"
 #include "SYSTEM/LIST.H"
 #include "include_asm.h"
+#include "PORT/GAME_FAIL.H"
 
 extern void Graphu64_ScaleVector(void *, void *, f32);
 
@@ -72,6 +73,12 @@ void Gdynlight_AccumulateLightDirections(CDLight **lightList, CVector3 position,
 }
 
 void *Gdynlight_AllocateWorldLight(void *intrusiveList, s32 index) {
+    const struct StridedTable *table = (const struct StridedTable *)g_world.records;
+
+    /* An effect names its light by index, and the node keeps a pointer to that record for as long as it lives. */
+    if (index < 0 || index >= table->count) {
+        G_Fatal("light record %d is outside the %d records of the level", (int)index, (int)table->count);
+    }
     return Gdynlight_AllocateLightNode(intrusiveList, Scene_GetStridedWorldRecord(&g_world, index));
 }
 

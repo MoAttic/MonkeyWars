@@ -65,6 +65,7 @@ extern CNavData g_navigationGraph;
 #include "assets/pack_overlay.h"
 #include "COMMON/SHARED_OPTIONSSCREEN.H"
 #include "COMMON/OBJRECAT5F14.H"
+#include "PORT/GAME_FAIL.H"
 
 /* 80286050_2.CPP */
 /* Collects up to sixteen switch objects (descriptor type 0xD) of a world into its switch list, first syncing each one's flag 4 with the switch table g_currentStagePreset when its kind is 0xD34 to 0xD37: model 0xD2B follows table byte 1, models 0xD2C to 0xD2E follow their own table byte, and any other model clears the flag; the flag is set when the byte is zero. */
@@ -91,9 +92,9 @@ void Scene_CollectLevelSwitches(Shared_World *world) {
                 switch (descriptor->model) {
                 case 3371:
                     if (((u8 *)(g_currentStagePreset))[1] == 0) {
-                        descriptor->flags |= 4;
+                        descriptor->flags = (__typeof__(descriptor->flags))((u32)descriptor->flags | 4U);
                     } else {
-                        descriptor->flags &= ~4;
+                        descriptor->flags = (__typeof__(descriptor->flags))((u32)descriptor->flags & ~4U);
                     }
                     break;
                 case 3372:
@@ -101,12 +102,12 @@ void Scene_CollectLevelSwitches(Shared_World *world) {
                 case 3374:
                     if (((u8 *)(g_currentStagePreset))[((struct SceneSwitchDescriptor *)(object->definition))->model - 3370] == 0) {
 #line 101
-                        ((struct SceneSwitchDescriptor *)(object->definition))->flags |= 4;
+                        ((struct SceneSwitchDescriptor *)(object->definition))->flags = (__typeof__(((struct SceneSwitchDescriptor *)0)->flags))((u32)((struct SceneSwitchDescriptor *)(object->definition))->flags | 4U);
 #line 102
                         break;
                     }
                 default:
-                    ((struct SceneSwitchDescriptor *)(object->definition))->flags &= ~4;
+                    ((struct SceneSwitchDescriptor *)(object->definition))->flags = (__typeof__(((struct SceneSwitchDescriptor *)0)->flags))((u32)((struct SceneSwitchDescriptor *)(object->definition))->flags & ~4U);
 #line 106
                     break;
                 }
@@ -481,7 +482,7 @@ scene_size_done:
         count += 512;
     }
     Cache_DrainAndCompactResources(0);
-    resourceResult = Cache_AllocateResource(0, count << 6, 3, &s_matricesText);
+    resourceResult = Cache_AllocateResource(0, count * 64, 3, &s_matricesText);
     (((world->resources.matrixPoolResourceHandle)) = ((void *)resourceResult));
 #line 449
     Batch_InitEntryBatch(&world->matrixPool, resourceResult->data, count);
@@ -493,13 +494,13 @@ scene_size_done:
     ((world->sceneResources) = (levelSet));
     collisionHandle = Cache_RequestSection(levelSet, LEVEL_SECTION_COLLISION, table, &Scene_BuildCollisionGeometry, &s_collisionText);
 #line 453
-    (((world->resources.collisionResourceHandle)) = (collisionHandle));
+    (((world->resources.collisionResourceHandle)) = (void *)(collisionHandle));
 #line 454
     (((world->modelSections)) = (void *)(((uintptr_t)(*(void **)collisionHandle))));
 #line 455
     gridBoundsHandle = Cache_RequestSection(levelSet, LEVEL_SECTION_GRID_BOUNDS, table, &CResource_UnpackRequest, &g_gridBoundsAndSectionsIndexText);
 #line 456
-    (((world->resources.gridBoundsResourceHandle)) = (gridBoundsHandle));
+    (((world->resources.gridBoundsResourceHandle)) = (void *)(gridBoundsHandle));
 #line 457
     (((world->gridBoundsAndSections)) = (void *)(((uintptr_t)(*(void **)gridBoundsHandle))));
 #line 458
@@ -508,7 +509,7 @@ scene_size_done:
     (world->sceneDirectoryKey) = sceneDirectoryEntry;
     {
         void *tmp;
-        (world->resources.sceneIndexResourceHandle) = Cache_RequestWordCountedResourcePinned(0, &tmp, sceneDirectoryEntry, &g_sceneIndexResourceTag);
+        (world->resources.sceneIndexResourceHandle) = Cache_RequestWordCountedResourcePinned(0, (void *)&tmp, sceneDirectoryEntry, &g_sceneIndexResourceTag);
         world->sceneIndexData = tmp;
     }
 #line 461
@@ -518,7 +519,7 @@ scene_size_done:
         (world->visibilityResourceKey) = visibilityResourceKey;
         {
             void *tmp;
-            (world->resources.visibilityResourceHandle) = Cache_RequestWordCountedResourcePinned(0, &tmp, visibilityResourceKey, &s_visibilityText);
+            (world->resources.visibilityResourceHandle) = Cache_RequestWordCountedResourcePinned(0, (void *)&tmp, visibilityResourceKey, &s_visibilityText);
             ((world->resources.visibilityTable) = (tmp));
         }
 #line 465
@@ -527,42 +528,42 @@ scene_size_done:
         visibilityHeader = ((struct SceneResourceSixWordRecord *)(*(void **)sceneResourceHandle));
 #line 467
         *(struct SceneResourceSixWordRecord *)&world->resources.visibilityHeader[0] = *visibilityHeader;
-        Cache_ReleaseResource(0, sceneResourceHandle);
+        Cache_ReleaseResource(0, (void *)sceneResourceHandle);
         if ((world->resources.visibilityHeader[4]) != 0 || (world->resources.visibilityHeader[5]) != 0) {
             (world->resources.hasVisibilityPayload) = 1;
         } else {
             (world->resources.hasVisibilityPayload) = 0;
         }
     }
-    (((world->resources.actorLinksResourceHandle)) = (Cache_RequestSection(levelSet, LEVEL_SECTION_ACTOR_LINKS, table, &Scene_UnpackVisibilityGeometry, &s_linksText)));
+    (((world->resources.actorLinksResourceHandle)) = (void *)(Cache_RequestSection(levelSet, LEVEL_SECTION_ACTOR_LINKS, table, &Scene_UnpackVisibilityGeometry, &s_linksText)));
 #line 478
-    (((world->resources.levelPathsResourceHandle)) = (Cache_RequestSection(levelSet, LEVEL_SECTION_LEVEL_PATHS, table, &Scene_ResolveFrameItemReferences, &s_levelPathsText)));
+    (((world->resources.levelPathsResourceHandle)) = (void *)(Cache_RequestSection(levelSet, LEVEL_SECTION_LEVEL_PATHS, table, &Scene_ResolveFrameItemReferences, &s_levelPathsText)));
 #line 479
     /* The level info text is served from the native heap: the node's data word is an asset handle, read through GUEST_GET. */
     levelInfoHandle = Cache_RequestSection(levelSet, LEVEL_SECTION_INFO, table, 0, &s_levelInfoText);
 #line 480
-    (((world->resources.levelInfoResourceHandle)) = (levelInfoHandle));
+    (((world->resources.levelInfoResourceHandle)) = (void *)(levelInfoHandle));
 #line 481
     (((world->levelInfo)) = (void *)(((uintptr_t)(*(void **)levelInfoHandle))));
 #line 482
     Scene_LoadSceneLight(table);
-    g_geometryFogEffectEnabled = ((u8) ((((struct CROMLevel_t *)((world->levelInfo))))->flags) >> 2) & 1;
+    g_geometryFogEffectEnabled = (s32)(((u32)(u8)((((struct CROMLevel_t *)((world->levelInfo))))->flags) >> 2U) & 1U);
     {
         /* The navigation sections are served from the native heap, unpacked once per node: the guest unpack entry is not run. */
         navigationPointsHandle = Cache_RequestSection(levelSet, LEVEL_SECTION_NAV_POINTS, table, &CResource_UnpackRequest, &g_levelNavigationResourceNames);
-        (((world->resources.navPointsResourceHandle)) = (navigationPointsHandle));
+        (((world->resources.navPointsResourceHandle)) = (void *)(navigationPointsHandle));
         navigationPoints = *(void **)navigationPointsHandle;
         (((g_navigationGraph.points)) = (void *)(((uintptr_t)(*(void **)navigationPointsHandle))));
         (g_navigationGraph.m_nNavNodes) = navigation_record_count(navigationPoints);
         navigationLinksHandle = Cache_RequestSection(levelSet, LEVEL_SECTION_NAV_LINKS, table, &CResource_UnpackRequest, &g_navigationLinksResourceName);
-        (((world->resources.navLinksResourceHandle)) = (navigationLinksHandle));
+        (((world->resources.navLinksResourceHandle)) = (void *)(navigationLinksHandle));
         navigationLinks = *(void **)navigationLinksHandle;
         (((g_navigationGraph.m_pusNavLinks)) = (void *)(((uintptr_t)(*(void **)navigationLinksHandle))));
         (g_navigationGraph.m_nNavLinks) = navigation_record_count(navigationLinks);
         List_InitializeIntrusive(&g_navigationGraph.searchNodes, offsetof(NavigationSearchNode, previous), offsetof(NavigationSearchNode, next));
         navigationPointCount = (g_navigationGraph.m_nNavNodes);
         if (navigationPointCount > 0) {
-            record = Cache_AllocateMemory(navigationPointCount * sizeof(NavigationSearchNode));
+            record = Cache_AllocateMemory((s32)((size_t)navigationPointCount * sizeof(NavigationSearchNode)));
             world->resources.searchNodeStorage = record;
 
             initializationIndex = 0;
@@ -576,13 +577,13 @@ scene_size_done:
         }
     }
     navigationVisionHandle = Cache_RequestSection(levelSet, LEVEL_SECTION_NAV_VISION, table, &CResource_UnpackRequest, &s_levelNavVisionText);
-    (((world->resources.navVisionResourceHandle)) = (navigationVisionHandle));
+    (((world->resources.navVisionResourceHandle)) = (void *)(navigationVisionHandle));
     navigationVision = *(void **)navigationVisionHandle;
     (((g_navigationGraph.links)) = (void *)(((uintptr_t)(*(void **)navigationVisionHandle))));
     (g_navigationGraph.visionCount) = navigation_record_count(navigationVision);
     skyLayersHandle = Cache_RequestSection(levelSet, LEVEL_SECTION_SKY_LAYERS, table, &CResource_UnpackRequest, &s_skyLayersText);
 #line 519
-    (((world->resources.skyLayersResourceHandle)) = (skyLayersHandle));
+    (((world->resources.skyLayersResourceHandle)) = (void *)(skyLayersHandle));
 #line 520
     skyLayerTable = ((void *)(*(void **)skyLayersHandle));
 #line 521
@@ -593,14 +594,14 @@ scene_size_done:
     (((world->actors)) = (void *)(0));
 #line 525
     (world->actorCount) = 0;
-    (((world->resources.animatedInstancesResourceHandle)) = (Cache_RequestSection(levelSet, LEVEL_SECTION_ANIMATED_INSTANCES, table, &Scene_BuildPlacedActors, &s_animatedInstancesText)));
+    (((world->resources.animatedInstancesResourceHandle)) = (void *)(Cache_RequestSection(levelSet, LEVEL_SECTION_ANIMATED_INSTANCES, table, &Scene_BuildPlacedActors, &s_animatedInstancesText)));
 #line 527
     Scene_CollectLevelSwitches(table);
 
     i = 0;
     actorScanCursor = (intptr_t)world->actors;
     world->specialActorCount = 0;
-    __builtin_memset(world->specialActors, 0, sizeof(world->specialActors));
+    __builtin_memset((void *)world->specialActors, 0, sizeof(world->specialActors));
     actorIterationIndex = 0;
 
     if ((world->actorCount) > 0) {
@@ -758,7 +759,7 @@ block_122:
     actorIndex = (world->actorCapacity);
     (world->mode) = 3;
     if (actorIndex < actorCount) {
-        actorByteOffset = actorIndex * sizeof(LevelActor);
+        actorByteOffset = (s32)((size_t)actorIndex * sizeof(LevelActor));
         do {
             actorIndex += 1;
             Gobjinst_DispatchActorTypeUpdate(((void *)((world->actors)))+ actorByteOffset);
@@ -776,7 +777,7 @@ block_122:
     actorCount = (world->actorCount);
     k = (world->actorCapacity);
     if (k < actorCount) {
-        finalActorByteOffset = k * sizeof(LevelActor);
+        finalActorByteOffset = (s32)((size_t)k * sizeof(LevelActor));
         do {
             k += 1;
 
@@ -821,8 +822,8 @@ void Scene_DispatchEnabledEntityTrigger(Shared_World *world, LevelItem *entity) 
     GetPackSection(mask, 0);
     GetPackSectionSize(mask, 1);
     bits = GetPackSection(mask, 1);
-    bit = 1 << (index & 7);
-    if (bits[index / 8] & bit) {
+    bit = (s32)(1U << ((u32)index & 7U));
+    if (((u32)bits[index / 8] & (u32)bit) != 0U) {
         if (entity->flag != 0) {
             flag = entity->flag;
             flags = GetPackSection(((void *)(g_world.bitSections)), 1);
@@ -862,7 +863,10 @@ extern void Statinst_InitPlacedProp(PlacedProp *prop, PlacedPropRecord *record, 
 extern void Simple_InitSimpleInstance(StaticObject *instance, CROMSimpleInstance *record, s32 owner, char *segments);
 extern void Lighting_DecodeBoxTransform(SceneLightVolume *volume, LightVolumeRecord *record);
 
-#define ALIGN8(size) (((size) + 7) & ~7)
+#define ALIGN8(size) ((s32)(((size_t)(size) + 7U) & ~(size_t)7U))
+
+/* The light sampler holds one weight and one direction for each volume it is given. */
+enum { VOLUMES_PER_SECTOR = 128 };
 
 /* Whether the instance's bit is set in the current level's instance mask (section 1 of the level's bit sections).
  * The same body as Scene_TestLevelRecordStateBit; the ROM inlines it here. */
@@ -882,8 +886,8 @@ static inline s32 Engine_TestInstanceBit(Shared_World *world, StaticObject *inst
     GetPackSection(mask, 0);
     GetPackSectionSize(mask, 1);
     bits = GetPackSection(mask, 1);
-    bit = 1 << (index & 7);
-    return (bits[index / 8] & bit) != 0;
+    bit = (s32)(1U << ((u32)index & 7U));
+    return ((u32)bits[index / 8] & (u32)bit) != 0U;
 }
 
 /* Builds a level's placed instances into one pool block of five sections: props (efficient then static records),
@@ -892,7 +896,7 @@ static inline s32 Engine_TestInstanceBit(Shared_World *world, StaticObject *inst
 void Scene_BuildPlacedInstances(uintptr_t argument, struct ResourceLoadRequest *loadRequest) {
     Shared_World *world = (Shared_World *)argument;
     void ***handle = (void ***)loadRequest;
-    SceneLightVolume *volumeList[128];
+    SceneLightVolume *volumeList[VOLUMES_PER_SECTOR];
     CVector3 position;
     Pack *bitSet;
     RecordSet *efficientSet;
@@ -940,10 +944,13 @@ void Scene_BuildPlacedInstances(uintptr_t argument, struct ResourceLoadRequest *
         simpleSize = ALIGN8(simpleCount * sizeof(StaticObject) + sizeof(RecordSet));
         volumeSet = GetPackSection(source, 3);
         volumeCount = volumeSet->count;
+        if (volumeCount < 0 || volumeCount > VOLUMES_PER_SECTOR) {
+            G_Fatal("a sector holds %d light volumes, outside 0 to %d", (int)volumeCount, VOLUMES_PER_SECTOR);
+        }
         volumeSize = ALIGN8(volumeCount * sizeof(SceneLightVolume) + sizeof(RecordSet));
         bitSet = GetPackSection(source, 4);
         bitSize = ALIGN8(bitSet->count * sizeof(s32) + sizeof(RecordSet));
-        block = Cache_AllocResourceBlock(0, handle, staticSize + 24 + simpleSize + volumeSize + bitSize);
+        block = (void **)Cache_AllocResourceBlock(0, (void *)handle, staticSize + 24 + simpleSize + volumeSize + bitSize);
         if (block != 0) {
             n = 0;
             offset = 24;
@@ -991,7 +998,7 @@ void Scene_BuildPlacedInstances(uintptr_t argument, struct ResourceLoadRequest *
 #line 927
                                  segments);
                 if (Engine_TestInstanceBit(world, &simples[k])) {
-                    simples[k].flags |= 1;
+                    simples[k].flags = (__typeof__(simples[k].flags))((u32)simples[k].flags | 1U);
                 }
             }
 
@@ -1023,10 +1030,10 @@ void Scene_BuildPlacedInstances(uintptr_t argument, struct ResourceLoadRequest *
                 position.x = simples[k].position.x;
                 position.y = simples[k].position.y + Gobjinst_GetActorHeight(&simples[k]) * 0.5f;
                 position.z = simples[k].position.z;
-                Scene_SampleVolumeLighting(volumeList, volumeCount, &position, &simples[k].particleLights);
+                Scene_SampleVolumeLighting((void *)volumeList,volumeCount, &position, &simples[k].particleLights);
             }
         }
-        Cache_ReplaceResourceBlock(0, handle, block);
+        Cache_ReplaceResourceBlock(0, (void *)handle, (void *)block);
     }
 }
 
@@ -1041,12 +1048,12 @@ extern void Animpool_UpdateSceneEffects(struct CAnimPool *scene, void *world);
 
 
 /* Whether the actor's bounding box overlaps the box. */
-#define ACTOR_OVERLAPS(actor, box) ((box)->x > (actor)->bounds.min.x && \
-    ((Box *)((u8 *)(box) - 12))->min.x < (actor)->bounds.max.x && \
-    (box)->z > (actor)->bounds.min.z && \
-    ((Box *)((u8 *)(box) - 12))->min.z < (actor)->bounds.max.z && \
-    (box)->y > (actor)->bounds.min.y && \
-    ((Box *)((u8 *)(box) - 12))->min.y < (actor)->bounds.max.y)
+#define ACTOR_OVERLAPS(actor, box) ((box)->max.x > (actor)->bounds.min.x && \
+    (box)->min.x < (actor)->bounds.max.x && \
+    (box)->max.z > (actor)->bounds.min.z && \
+    (box)->min.z < (actor)->bounds.max.z && \
+    (box)->max.y > (actor)->bounds.min.y && \
+    (box)->min.y < (actor)->bounds.max.y)
 
 /* Per-frame visibility scan over the world's actors. Rebuilds the lists of registered, interactive, mover, flagged and
  * per-model actors from the actors that are visible this frame (inside the clip box and the camera frustum, or within
@@ -1057,8 +1064,8 @@ void Scene_UpdateActorVisibility(Shared_World *world) {
     LevelActor *actor;
     GameplayCamera *camera;
     ActorDefinitionHeader *definition;
-    CVector3 *clipBox;
-    CVector3 *rangeBox;
+    const Box *clipBox;
+    const Box *rangeBox;
     s32 end;
     u32 mask;
     s32 i;
@@ -1080,18 +1087,18 @@ void Scene_UpdateActorVisibility(Shared_World *world) {
     actors = ((LevelActor *)(world->actors));
 #line 1025
     for (; i < end; i++) {
-        clipBox = &g_cameraClipBounds.max;
-        rangeBox = &g_cameraVolumeBounds.max;
+        clipBox = (const Box *)&g_cameraClipBounds;
+        rangeBox = (const Box *)&g_cameraVolumeBounds;
         actor = &actors[i];
-        if (!(actor->flags & 0x100)) {
+        if (((u32)actor->flags & 0x100U) == 0U) {
             continue;
         }
         definition = ((ActorDefinitionHeader *)(actor->definition));
 #line 1033
         visible = 0;
-        if (definition->gate & mask) {
-            if (cull && !(actor->flags & 2) && actor->currentTrack.active == 0 &&
-                !(actor->flags & 0x400) && definition->kind != 3) {
+        if (((u32)definition->gate & mask) != 0U) {
+            if (cull && ((u32)actor->flags & 2U) == 0U && actor->currentTrack.active == 0 &&
+                ((u32)actor->flags & 0x400U) == 0U && definition->kind != 3) {
                 if (definition->kind == 14) {
                     goto distance_visible;
                 }
@@ -1117,19 +1124,19 @@ void Scene_UpdateActorVisibility(Shared_World *world) {
         }
     visibility_ready:
         if (Cinema_IsSequenceInWindow() && g_playerSequenceWindowEnabled) {
-            if (!(definition->gate & 0x200)) {
+            if (((u32)definition->gate & 0x200U) == 0U) {
                 visible = 0;
             }
-        } else if (!(definition->gate & 0x100) && definition->kind != 11 && definition->kind != 14) {
+        } else if (((u32)definition->gate & 0x100U) == 0U &&definition->kind != 11 && definition->kind != 14) {
             visible = 0;
         }
         if (actor->flags < 0) {
-            actor->flags |= 0x8000;
+            actor->flags = (__typeof__(actor->flags))((u32)actor->flags | 0x8000U);
         } else {
-            actor->flags &= ~0x8000;
+            actor->flags = (__typeof__(actor->flags))((u32)actor->flags & ~0x8000U);
         }
         if (visible) {
-            actor->flags |= 0x80000000;
+            actor->flags = (__typeof__(actor->flags))((u32)actor->flags | 0x80000000U);
             if (definition->kind == 14) {
                 continue;
             }
@@ -1150,9 +1157,9 @@ void Scene_UpdateActorVisibility(Shared_World *world) {
 #line 1089
                 ((world->kind1[world->kind1Count]) = (actor));
 #line 1090
-                actor->behavior.kind1Slot = world->kind1Count++;
+                actor->behavior.kind1Slot = (__typeof__(actor->behavior.kind1Slot))world->kind1Count++;
             }
-            if (world->flaggedCount < 32 && (actor->flags & 2)) {
+            if (world->flaggedCount < 32 && ((u32)actor->flags & 2U) != 0U) {
                 ((world->flagged[world->flaggedCount++]) = (actor));
 #line 1095
             }
@@ -1170,8 +1177,8 @@ void Scene_UpdateActorVisibility(Shared_World *world) {
 #line 1104
             }
         } else {
-            actor->flags &= 0x7FFFFFFF;
-            actor->flags &= ~0x200;
+            actor->flags = (__typeof__(actor->flags))((u32)actor->flags & 0x7FFFFFFFU);
+            actor->flags = (__typeof__(actor->flags))((u32)actor->flags & ~0x200U);
         }
     }
     Animpool_UpdateSceneEffects((struct CAnimPool *)world->effectPool, world);

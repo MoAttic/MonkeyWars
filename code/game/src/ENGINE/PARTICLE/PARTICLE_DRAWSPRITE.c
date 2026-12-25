@@ -66,9 +66,9 @@ static inline s32 Particle_IsSpriteOccluded(Shared_Particle *particle, GameplayC
 static inline s32 Particle_GetSpriteViewMode(Shared_Particle *particle) {
     s32 mode = 0;
 
-    if (((EffectEntry *)(particle->desc))->flags & 0x2000000) {
+    if (((u32)((EffectEntry *)(particle->desc))->flags & 0x2000000U) != 0U) {
 #line 73
-        if (particle->flags & 2) {
+        if (((u32)particle->flags & 2U) != 0U) {
             mode = 2;
         } else if (g_gameSettings.bloodMode == 2) {
             mode = 1;
@@ -78,11 +78,24 @@ static inline s32 Particle_GetSpriteViewMode(Shared_Particle *particle) {
 }
 
 static inline s32 Particle_GetNonnegativeScaledSpriteSize(f32 value, f32 div) {
-    return (value < 0.0f) ? 0 : (s32)((s32)value / div);
+    return (value < 0.0f) ? 0 : (s32)((f32)(s32)value / div);
 }
 
-static inline f32 lesser(f32 a, f32 b) { return a > b ? b : a; }
-static inline f32 greater(f32 a, f32 b) { return a < b ? b : a; }
+/* The channel a ratio of the way from one colour to another, kept in a byte. */
+static inline u8 Particle_BlendChannel(u8 from, u8 to, f32 ratio) {
+    const f32 value = (f32)(to - from) * ratio + (f32)from;
+
+    return (u8)(u32)(value > 255.0f ? 255.0f : value < 0.0f ? 0.0f : value);
+}
+
+/* The share of its life a particle has lived, up to all of it. A particle with no lifetime has lived it. */
+f32 Particle_LifeRatio(f32 time, s32 life);
+f32 Particle_LifeRatio(f32 time, s32 life) {
+    if (life <= 0) {
+        return 1.0f;
+    }
+    return time / (f32)life > 1.0f ? 1.0f : time / (f32)life;
+}
 
 void Particle_DrawSprite(Shared_Particle *particle, GameplayCamera *view) {
     struct Shared_AnimInfo info;
@@ -106,8 +119,7 @@ void Particle_DrawSprite(Shared_Particle *particle, GameplayCamera *view) {
     s32 textured;
     s32 shiftS;
     s32 shiftT;
-    s32 sum;
-    s16 gray;
+    s32 gray;
     u8 *envTo;
     u8 *primTo;
     u8 *envFrom;
@@ -122,64 +134,68 @@ void Particle_DrawSprite(Shared_Particle *particle, GameplayCamera *view) {
     }
     desc = ((EffectEntry *)(particle->desc));
 #line 127
-    if ((desc->flags & 0x80000) && desc->alphaMode == 1) {
+    if (((u32)desc->flags & 0x80000U) != 0U && desc->alphaMode == 1) {
         if (particle->inst.type != 96) {
             particle->time = 0.0f;
         }
         hit = Particle_IsSpriteOccluded(particle, view);
         if (!hit) {
-            fade = particle->opacity + g_frameElapsedTime * 128.0f;
+            fade = (f32)particle->opacity + g_frameElapsedTime * 128.0f;
             alpha = (fade > 255.0f) ? 255 : (s32)fade;
         } else {
-            fade = particle->opacity - g_frameElapsedTime * 128.0f;
+            fade = (f32)particle->opacity - g_frameElapsedTime * 128.0f;
             alpha = (fade < 0.0f) ? 0 : (s32)fade;
         }
-        particle->opacity = alpha;
-        if (alpha == 0.0f) {
+        particle->opacity = (__typeof__(particle->opacity))alpha;
+        if (alpha == 0) {
             Cache_UnlockResource(0, model);
             return;
         }
     }
 
-    particle->flags |= 8 << view->index;
+    particle->flags = (__typeof__(particle->flags))((u32)particle->flags | (8U << (u32)view->index));
     particle->alpha = 255.0f;
-    ratio = particle->time / particle->life > 1.0f ? 1.0f : particle->time / particle->life;
+    ratio = Particle_LifeRatio(particle->time, particle->life);
     primFrom = particle->prim;
     envFrom = particle->env;
     colors = ((struct Shared_ParticleColors *)(Effect_PackRef(g_world.batchSlotPool.resource, desc->colorRef)));
+    if (colors == 0) {
+        G_Fatal("a sprite is drawn with no effect data loaded");
+    }
     primTo = colors->prim;
     envTo = colors->env;
 #line 153
-    env[0] = (u32)((((envTo[0] - envFrom[0]) * ratio + envFrom[0]) > 255.0f ? 255.0f : ((envTo[0] - envFrom[0]) * ratio + envFrom[0])) < 0.0f ? 0.0f : (((envTo[0] - envFrom[0]) * ratio + envFrom[0]) > 255.0f ? 255.0f : ((envTo[0] - envFrom[0]) * ratio + envFrom[0])));
-    env[1] = (u32)((((envTo[1] - envFrom[1]) * ratio + envFrom[1]) > 255.0f ? 255.0f : ((envTo[1] - envFrom[1]) * ratio + envFrom[1])) < 0.0f ? 0.0f : (((envTo[1] - envFrom[1]) * ratio + envFrom[1]) > 255.0f ? 255.0f : ((envTo[1] - envFrom[1]) * ratio + envFrom[1])));
-    env[2] = (u32)((((envTo[2] - envFrom[2]) * ratio + envFrom[2]) > 255.0f ? 255.0f : ((envTo[2] - envFrom[2]) * ratio + envFrom[2])) < 0.0f ? 0.0f : (((envTo[2] - envFrom[2]) * ratio + envFrom[2]) > 255.0f ? 255.0f : ((envTo[2] - envFrom[2]) * ratio + envFrom[2])));
-    prim[0] = (u32)((((primTo[0] - primFrom[0]) * ratio + primFrom[0]) > 255.0f ? 255.0f : ((primTo[0] - primFrom[0]) * ratio + primFrom[0])) < 0.0f ? 0.0f : (((primTo[0] - primFrom[0]) * ratio + primFrom[0]) > 255.0f ? 255.0f : ((primTo[0] - primFrom[0]) * ratio + primFrom[0])));
-    prim[1] = (u32)((((primTo[1] - primFrom[1]) * ratio + primFrom[1]) > 255.0f ? 255.0f : ((primTo[1] - primFrom[1]) * ratio + primFrom[1])) < 0.0f ? 0.0f : (((primTo[1] - primFrom[1]) * ratio + primFrom[1]) > 255.0f ? 255.0f : ((primTo[1] - primFrom[1]) * ratio + primFrom[1])));
-    prim[2] = (u32)((((primTo[2] - primFrom[2]) * ratio + primFrom[2]) > 255.0f ? 255.0f : ((primTo[2] - primFrom[2]) * ratio + primFrom[2])) < 0.0f ? 0.0f : (((primTo[2] - primFrom[2]) * ratio + primFrom[2]) > 255.0f ? 255.0f : ((primTo[2] - primFrom[2]) * ratio + primFrom[2])));
+    for (s32 channel = 0; channel < 3; ++channel) {
+        env[channel] = Particle_BlendChannel(envFrom[channel], envTo[channel], ratio);
+        prim[channel] = Particle_BlendChannel(primFrom[channel], primTo[channel], ratio);
+    }
 
     if (view->monochrome != 0) {
-        gray = env[0] + env[1] + env[2];
-        gray /= 12;
-        env[0] = gray * 2;
+        gray = (env[0] + env[1] + env[2]) / 12;
+        env[0] = (u8)(gray * 2);
         env[1] = 0;
         env[2] = 0;
-        gray = prim[0] + prim[1] + prim[2];
-        gray /= 12;
-        prim[0] = gray * 2;
-        prim[1] = gray * 3;
+        gray = (prim[0] + prim[1] + prim[2]) / 12;
+        prim[0] = (u8)(gray * 2);
+        prim[1] = (u8)(gray * 3);
         prim[2] = 0;
     }
 
     mode = Particle_GetSpriteViewMode(particle);
     Textload_ReadTextureAnimationInfo(model, &info);
-    frame = particle->frame;
-    time = particle->time;
+    /* A sprite texture with no frame has nothing to draw. */
+    if (info.count <= 0) {
+        Cache_UnlockResource(0, model);
+        return;
+    }
+    frame = (s32)particle->frame;
+    time = (s32)particle->time;
     switch (desc->alphaMode) {
         case 0:
             if (frame >= info.count - 1) {
                 time = particle->life;
                 frame = info.count - 1;
-                particle->time = time;
+                particle->time = (f32)time;
             }
             break;
         case 1:
@@ -205,13 +221,15 @@ void Particle_DrawSprite(Shared_Particle *particle, GameplayCamera *view) {
             break;
         case 5:
             if (particle->fixedSpriteFrame == -1) {
-                particle->fixedSpriteFrame = Particle_PickSpriteFrame(info.count);
+                particle->fixedSpriteFrame = (__typeof__(particle->fixedSpriteFrame))Particle_PickSpriteFrame(info.count);
             }
-            frame = particle->fixedSpriteFrame;
+            frame = particle->fixedSpriteFrame + 0; /* promoted with its sign */
+            break;
+        default:
             break;
     }
 
-    if (!(particle->flags & 0x100000)) {
+    if (((u32)particle->flags & 0x100000U) == 0U) {
         if (g_gameSession.players->active.count == 1) {
             GameplayCamera *camera = g_gameSession.players->active.head;
 #line 217
@@ -226,8 +244,8 @@ void Particle_DrawSprite(Shared_Particle *particle, GameplayCamera *view) {
         } else {
             Particle_BuildMatrix(particle, &particle->mtx[g_lightingBufferIndex], 0, 0.0f);
         }
-        particle->spriteFrame = frame;
-        particle->flags |= 0x100000;
+        particle->spriteFrame = (__typeof__(particle->spriteFrame))frame;
+        particle->flags = (__typeof__(particle->flags))((u32)particle->flags | 0x100000U);
     }
     Graphu64_TransformPoint(view->worldToView, &particle->inst.pos, &viewPos);
     dist = viewPos.z;
@@ -249,10 +267,10 @@ void Particle_DrawSprite(Shared_Particle *particle, GameplayCamera *view) {
 #line 246
     }
 
-    textured = particle->flags & 0x800000;
-    shiftS = 1 << (((desc->flags & 0x100) ? 7 : 6) + ((struct Shared_AnimFrame *)(info.frame))->shiftS);
+    textured = (s32)((u32)particle->flags & 0x800000U);
+    shiftS = (s32)(1U << (u32)((((u32)desc->flags & 0x100U) != 0U ? 7 : 6) + ((struct Shared_AnimFrame *)(info.frame))->shiftS));
 #line 250
-    shiftT = 1 << (((desc->flags & 0x200) ? 7 : 6) + ((struct Shared_AnimFrame *)(info.frame))->shiftT);
+    shiftT = (s32)(1U << (u32)((((u32)desc->flags & 0x200U) != 0U ? 7 : 6) + ((struct Shared_AnimFrame *)(info.frame))->shiftT));
 #line 251
     Textload_BindEffectFrame(model, frame, shiftS, shiftT, 1);
     switch (((struct Shared_AnimFrame *)(info.frame))->kind) {
@@ -268,32 +286,32 @@ void Particle_DrawSprite(Shared_Particle *particle, GameplayCamera *view) {
             abort();
     }
     fadeInfo = ((struct Shared_ParticleFade *)(Effect_PackRef(g_world.batchSlotPool.resource, desc->generalRef)));
-    if (textured || ((desc->flags & 0x400) && fadeInfo->modeSelector != 4)) {
+    if (textured || (((u32)desc->flags & 0x400U) != 0U && fadeInfo->modeSelector != 4)) {
         Effect_SetBlend(R_BLEND_ALPHA);
         Effect_SetZbuffer(true);
-    } else if (desc->flags & 0x4000) {
-        Effect_SetBlend((g_gameSettings.flags & 0x200) ? R_BLEND_NONE : R_BLEND_ALPHA);
+    } else if (((u32)desc->flags & 0x4000U) != 0U) {
+        Effect_SetBlend(((u32)g_gameSettings.flags & 0x200U) != 0U ? R_BLEND_NONE : R_BLEND_ALPHA);
         Effect_SetZbuffer(true);
     } else {
-        Effect_SetBlend(((g_gameSettings.flags & 0x200) && g_geometryAntialiasingEnabled) ? R_BLEND_NONE : R_BLEND_ALPHA);
+        Effect_SetBlend((((u32)g_gameSettings.flags & 0x200U) != 0U && g_geometryAntialiasingEnabled) ? R_BLEND_NONE : R_BLEND_ALPHA);
         Effect_SetZbuffer(false);
     }
 
     alpha = 0xFF;
-    if ((desc->flags & 1) && particle->life > 0) {
-        alpha = (particle->life - time) * 255.0f / particle->life;
+    if (((u32)desc->flags & 1U) != 0U && particle->life > 0) {
+        alpha = (s32)((f32)(particle->life - time) * 255.0f / (f32)particle->life);
     }
-    duration = fadeInfo->fadeIn;
+    duration = (__typeof__(duration))fadeInfo->fadeIn;
 #line 283
     if (duration != -1 && time < duration) {
-        alpha = alpha * (time + 1.0f) / (duration + 1.0f);
+        alpha = (s32)((f32)alpha * ((f32)time + 1.0f) / ((f32)duration + 1.0f));
     }
-    duration = fadeInfo->fadeOut;
+    duration = (__typeof__(duration))fadeInfo->fadeOut;
 #line 287
     if (duration != -1) {
-        f32 left = particle->life - time;
-        if ((left < 0.0f ? 0.0f : left) < duration) {
-            alpha = Particle_GetNonnegativeScaledSpriteSize(alpha * (particle->life - time), duration + 1.0f);
+        f32 left = (f32)(particle->life - time);
+        if ((left < 0.0f ? 0.0f : left) < (f32)duration) {
+            alpha = Particle_GetNonnegativeScaledSpriteSize((f32)(alpha * (particle->life - time)), (f32)duration + 1.0f);
         }
     }
     if (view->farPlane < -0.0001f || view->farPlane > 0.0001f) {
@@ -303,15 +321,17 @@ void Particle_DrawSprite(Shared_Particle *particle, GameplayCamera *view) {
         switch (fadeInfo->rangeMode) {
 #line 298
             case 2:
-                alpha = alpha * (((range - dist) * 10.0f / range) > 1.0f ? 1.0f : ((range - dist) * 10.0f / range));
+                alpha = (s32)((f32)alpha * (((range - dist) * 10.0f / range) > 1.0f ? 1.0f : ((range - dist) * 10.0f / range)));
                 break;
             case 0:
-                alpha = alpha * (((range - dist) * 5.0f / range) > 1.0f ? 1.0f : ((range - dist) * 5.0f / range));
+                alpha = (s32)((f32)alpha * (((range - dist) * 5.0f / range) > 1.0f ? 1.0f : ((range - dist) * 5.0f / range)));
                 break;
             case 1:
                 half = range * 0.5f;
                 delta = half - dist;
-                alpha = alpha * (delta < 0.0f ? half + delta : half - delta) / half;
+                alpha = (s32)((f32)alpha * (delta < 0.0f ? half + delta : half - delta) / half);
+                break;
+            default:
                 break;
         }
     }
@@ -332,7 +352,7 @@ void Particle_DrawSprite(Shared_Particle *particle, GameplayCamera *view) {
         }
     }
     alpha = (alpha > 255 ? 255 : alpha) < 0 ? 0 : (alpha > 255 ? 255 : alpha);
-    particle->alpha = (alpha * particle->opacity) >> 8;
+    particle->alpha = (f32)((u32)(alpha * particle->opacity) >> 8U);
     switch (mode) {
         case 0:
         default:

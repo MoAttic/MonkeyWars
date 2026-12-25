@@ -21,6 +21,7 @@
 #include "COMMON/SHARED_PARTICLEINSTANCE.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/GAME_SESSION.H"
+#include "PORT/GAME_FAIL.H"
 
 /* Spawns the effects that template block 2 of the system lists for a kind: for each template in the kind's range it filters by player mask, existing owner effects, anchor distance, mode, team flags and a percent chance, builds a spawn matrix (source matrix, mirror, translation or rotation), then for a random count allocates effects, fills their timing, spread, colour, render and direction fields from the template's packed floats, links them into their group, aims shots at the held target for kinds 0x2D and 0x4F, and plays their sound. Returns the number spawned. */
 
@@ -55,8 +56,23 @@ extern void Gregion_ShiftColorHue(s8, u8, u8, u8, u8 *, u8 *, u8 *);
 
 extern void Gregion_DarkenColor(u8, u8, u8, u8, u8 *, u8 *, u8 *);
 
+/* The flag words of an effect are signed in their records; these read and write them as bit sets. */
+#define EFFECT_HAS(value, mask) (((u32)(value) & (u32)(mask)) != 0U)
+#define EFFECT_SET(field, mask) ((field) = (__typeof__(field))((u32)(field) | (u32)(mask)))
+
+/* The effect lists of a system: the active list an effect record names. */
+enum { EFFECT_LISTS = 3 };
+
+static inline u8 effect_spawn_list_index(u8 index) {
+    if (index >= EFFECT_LISTS) {
+        G_Fatal("an effect names list %u of %d", (unsigned)index, EFFECT_LISTS);
+    }
+    return index;
+}
+
+/* A count in 0 to range. A range of -1 leaves no value to draw, as a range of 0 does. */
 static inline s32 effect_spawn_random_count(s32 range) {
-    return range != 0 ? Graphu64_NextRandom() % (range + 1) : 0;
+    return range != 0 && range != -1 ? Graphu64_NextRandom() % (range + 1) : 0;
 }
 
 static inline Shared_Particle *effect_spawn_find_owned(IntrusiveList *list, void *ownerId, EffectEntry *entry) {
@@ -89,6 +105,7 @@ static inline Shared_Particle *effect_spawn_allocate(EffectSystem *sys, u8 index
     IntrusiveList *list;
     s32 i;
 
+    index = effect_spawn_list_index(index);
     if (((uintptr_t)(sys->free.head))== 0) {
 #line 89
         for (i = 0; i <= index; i++) {
@@ -128,7 +145,7 @@ static inline void effect_spawn_aim(Shared_Particle *effect, CollisionResult *ai
         effect->space = -4;
         targetActor = ((LevelActor *)(g_currentActorInstance.actor));
 #line 120
-        targetTeam = aimTarget->bounds.effectKind;
+        targetTeam = aimTarget->bounds.effectKind + 0; /* promoted with its sign */
         Graphu64_ConvertMatrixToFloat(&targetMtx, &((PackedMatrixWords *)(targetActor->animationMatrices))[g_currentActorInstance.matrixIndex]);
 #line 122
         Graphu64_InvertAffineMatrix(targetInv.m[0], targetMtx.m[0]);
@@ -138,10 +155,10 @@ static inline void effect_spawn_aim(Shared_Particle *effect, CollisionResult *ai
         Graphu64_TransformDirection(&targetInv, &up, vel);
         effect->target = targetActor;
 #line 128
-        effect->flags |= 0x10000;
-        effect->collisionNode = g_currentActorInstance.matrixIndex;
+        EFFECT_SET(effect->flags, 0x10000U);
+        effect->collisionNode = (__typeof__(effect->collisionNode))g_currentActorInstance.matrixIndex;
         if (effect->inst.type == 86 && targetTeam == sourceType) {
-            effect->flags |= 0x4000000;
+            EFFECT_SET(effect->flags, 0x4000000U);
         }
     }
 }
@@ -228,6 +245,8 @@ s32 Particle_SpawnEffectGroup(EffectSystem *sys, void *source, void *owner, s32 
 #line 210
                     owner = 0;
                     break;
+                default:
+                    break;
             }
         }
         mask = 1;
@@ -237,8 +256,8 @@ s32 Particle_SpawnEffectGroup(EffectSystem *sys, void *source, void *owner, s32 
         for (i = first; i <= last; i++) {
             entry = &entries[i];
             ok = (entry->playerMask & mask) != 0;
-            if ((entry->flags & 0x80) && ownerId != 0) {
-                if (effect_spawn_find_owned(&sys->lists[((struct EffectParams *)(Effect_PackRef(resource, entry->generalRef)))->listIndex], ownerId, entry) != 0) {
+            if (EFFECT_HAS(entry->flags, 0x80U) && ownerId != 0) {
+                if (effect_spawn_find_owned(&sys->lists[effect_spawn_list_index(((struct EffectParams *)(Effect_PackRef(resource, entry->generalRef)))->listIndex)], ownerId, entry) != 0) {
 #line 223
                     ok = 0;
                 }
@@ -249,11 +268,11 @@ s32 Particle_SpawnEffectGroup(EffectSystem *sys, void *source, void *owner, s32 
                 delta.x = delta.y = delta.z = 0.0f;
             }
             distSq = delta.x * delta.x + delta.y * delta.y + delta.z * delta.z;
-            if (entry->flags & 0x400000) {
+            if (EFFECT_HAS(entry->flags, 0x400000U)) {
                 if (262144.0f <= distSq) {
                     ok = 0;
                 }
-            } else if (entry->flags & 0x200000) {
+            } else if (EFFECT_HAS(entry->flags, 0x200000U)) {
                 if (distSq <= 262144.0f) {
                     ok = 0;
                 }
@@ -300,12 +319,12 @@ s32 Particle_SpawnEffectGroup(EffectSystem *sys, void *source, void *owner, s32 
                     mode = requestedMode;
                     break;
             }
-            if (entry->flags & 0x2000000) {
-                if (g_gameSettings.bloodMode == 0 || !(spawnFlags & 1)) {
+            if (EFFECT_HAS(entry->flags, 0x2000000U)) {
+                if (g_gameSettings.bloodMode == 0 || !EFFECT_HAS(spawnFlags, 1U)) {
                     ok = 0;
                 }
             }
-            if (entry->flags & 0x4000000) {
+            if (EFFECT_HAS(entry->flags, 0x4000000U)) {
                 if (g_gameSettings.bloodMode != 0) {
                     ok = 0;
                 }
@@ -321,10 +340,10 @@ s32 Particle_SpawnEffectGroup(EffectSystem *sys, void *source, void *owner, s32 
                 continue;
             }
             extra = 0;
-            if (entry->flags & 0x8000) {
+            if (EFFECT_HAS(entry->flags, 0x8000U)) {
                 switch (((LevelActor *)(source))->kind) {
                     case 2:
-                        if (!(particleSource->flags & PARTICLE_FLAG_MATRIX_BUILT)) {
+                        if (!EFFECT_HAS(particleSource->flags, PARTICLE_FLAG_MATRIX_BUILT)) {
                             if (g_gameSession.players->active.count == 1) {
                                 camera = g_gameSession.players->active.head;
 #line 307
@@ -337,7 +356,7 @@ s32 Particle_SpawnEffectGroup(EffectSystem *sys, void *source, void *owner, s32 
                             } else {
                                 Particle_BuildMatrix(particleSource, &particleSource->mtx[g_lightingBufferIndex], 0, 0.0f);
                             }
-                            particleSource->flags |= PARTICLE_FLAG_MATRIX_BUILT;
+                            EFFECT_SET(particleSource->flags, PARTICLE_FLAG_MATRIX_BUILT);
                         }
                         Graphu64_ConvertMatrixToFloat(&mtx, &particleSource->mtx[g_lightingBufferIndex]);
                         scale = 0.09765625f;
@@ -346,7 +365,7 @@ s32 Particle_SpawnEffectGroup(EffectSystem *sys, void *source, void *owner, s32 
                             scale = 2.857143f;
                         }
                         ScaleMatrixLocal(&mtx, scale, scale, scale);
-                        if (particleSource->desc->flags & 8) {
+                        if (EFFECT_HAS(particleSource->desc->flags, 8U)) {
 #line 325
                             TranslateMatrix(&mtx, 0.0f, -particleSource->size.y * particleSource->size.z, 0.0f);
                         }
@@ -359,10 +378,10 @@ s32 Particle_SpawnEffectGroup(EffectSystem *sys, void *source, void *owner, s32 
                         Graphu64_BuildTranslationMatrix(&mtx, ((LevelActor *)(source))->position0.x, ((LevelActor *)(source))->position0.y, ((LevelActor *)(source))->position0.z);
                         break;
                 }
-            } else if (entry->flags & 0x1000000) {
+            } else if (EFFECT_HAS(entry->flags, 0x1000000U)) {
                 Graphu64_IdentityMatrix(&mtx);
             } else {
-                if (entry->flags & 0x40000) {
+                if (EFFECT_HAS(entry->flags, 0x40000U)) {
                     quat = Gobjinst_BuildTargetAimOrientation(owner, pos);
                 } else {
                     quat = rotation;
@@ -390,7 +409,7 @@ s32 Particle_SpawnEffectGroup(EffectSystem *sys, void *source, void *owner, s32 
                 effect->inst.type = kind;
                 effect->desc = entry;
 #line 363
-                effect->space = mode;
+                effect->space = (__typeof__(effect->space))mode;
                 if (((LevelActor *)(source))->kind == 2) {
                     effect->source = source;
 #line 366
@@ -408,23 +427,23 @@ s32 Particle_SpawnEffectGroup(EffectSystem *sys, void *source, void *owner, s32 
                     (*refCount)++;
                 }
                 effect->target = followTarget;
-                effect->flags = (effect->flags & ~0xE600) | (spawnFlags | extra);
+                effect->flags = (__typeof__(effect->flags))(((u32)effect->flags & ~0xE600U) | (u32)spawnFlags | (u32)extra);
                 bits = (u32 *)&effect->model;
                 layer = 0;
-                if (((EffectEntry *)(effect->desc))->flags & 0x2000000) {
+                if (EFFECT_HAS(((EffectEntry *)(effect->desc))->flags, 0x2000000U)) {
 #line 381
-                    if (effect->flags & 2) {
+                    if (EFFECT_HAS(effect->flags, 2U)) {
                         layer = 2;
                     } else if (g_gameSettings.bloodMode == 2) {
                         layer = 1;
                     }
                 }
-                *bits |= (u32)layer << 30;
+                *bits |= (u32)layer << 30U;
                 effect->activeSwooshes = 0;
-                spread = ((struct EffectParams *)(Effect_PackRef(resource, entry->generalRef)))->emitSpread;
+                spread = ((struct EffectParams *)(Effect_PackRef(resource, entry->generalRef)))->emitSpread + 0; /* signed */
 #line 390
                 if (spread < 0) {
-                    effect->time = spread;
+                    effect->time = (f32)spread;
                 } else {
                     effect->time = -(f32) effect_spawn_random_count(spread);
                 }
@@ -440,14 +459,14 @@ s32 Particle_SpawnEffectGroup(EffectSystem *sys, void *source, void *owner, s32 
 #line 400
                 effect->sineAmplitudeY = Rumble_SamplePackedFloatRange(((CharacterScreenCell *)(Effect_PackRef(resource, entry->sineWaveRef)))[3]);
 #line 401
-                if (entry->flags & 2) {
-                    effect->frame = effect_spawn_random_count(life);
+                if (EFFECT_HAS(entry->flags, 2U)) {
+                    effect->frame = (f32)effect_spawn_random_count(life);
                 } else {
                     effect->frame = 0.0f;
                 }
                 effect->lifetime = ((struct EffectParams *)(Effect_PackRef(resource, entry->generalRef)))->animationParameter;
 #line 407
-                effect->life = life;
+                effect->life = (__typeof__(effect->life))life;
                 effect->spriteFrame = 0;
                 effect->fixedSpriteFrame = -1;
                 if (aim == 0) {
@@ -509,7 +528,7 @@ s32 Particle_SpawnEffectGroup(EffectSystem *sys, void *source, void *owner, s32 
                     effect->rotSpeed.z = Rumble_SamplePackedFloatRange(((CharacterScreenCell *)(Effect_PackRef(resource, entry->rotationRef)))[5]);
 #line 447
                 }
-                if ((entry->flags & 0x80000) && entry->alphaMode == 1) {
+                if (EFFECT_HAS(entry->flags, 0x80000U) && entry->alphaMode == 1) {
                     effect->opacity = 0;
                     effect->alpha = 0.0f;
                 } else {
@@ -525,7 +544,7 @@ s32 Particle_SpawnEffectGroup(EffectSystem *sys, void *source, void *owner, s32 
 #line 460
                 if (offset.x != 0.0f || offset.y != 0.0f || offset.z != 0.0f) {
                     Graphu64_TransformPoint(&mtx, &offset, &offsetOut);
-                    if (!(entry->flags & 0x8000)) {
+                    if (!EFFECT_HAS(entry->flags, 0x8000U)) {
                         Graphu64_AddVec3(&offsetOut, &pos, &offsetOut);
                     }
                     effect->inst.pos = offsetOut;
@@ -557,7 +576,7 @@ s32 Particle_SpawnEffectGroup(EffectSystem *sys, void *source, void *owner, s32 
                 effect->attachmentPosition = effect->inst.pos;
                 Graphu64_ScaleVector(&effect->inst.velocity, &dirOut, Rumble_SamplePackedFloatRange(((struct EffectMotion *)(Effect_PackRef(resource, entry->physicsRef)))->speed));
 #line 490
-                if (entry->flags & 0x20) {
+                if (EFFECT_HAS(entry->flags, 0x20U)) {
                     Graphu64_AddVec3(&effect->inst.velocity, &effect->inst.velocity, &inheritedVelocity);
                 }
                 hue = 0;
@@ -576,7 +595,7 @@ s32 Particle_SpawnEffectGroup(EffectSystem *sys, void *source, void *owner, s32 
 #line 501
                 b = ((struct CROMParticleColor_t *)(Effect_PackRef(resource, entry->colorRef)))->m_WhiteColor[2];
 #line 502
-                Gregion_ShiftColorHue(hue, r, g, b, &h, &sv, &v);
+                Gregion_ShiftColorHue((s8)hue, r, g, b, &h, &sv, &v);
                 Gregion_DesaturateColor(sat, h, sv, v, &r, &g, &b);
                 Gregion_DarkenColor(val, r, g, b, &r0, &g0, &b0);
                 r = ((struct CROMParticleColor_t *)(Effect_PackRef(resource, entry->colorRef)))->m_BlackColor[0];
@@ -585,7 +604,7 @@ s32 Particle_SpawnEffectGroup(EffectSystem *sys, void *source, void *owner, s32 
 #line 507
                 b = ((struct CROMParticleColor_t *)(Effect_PackRef(resource, entry->colorRef)))->m_BlackColor[2];
 #line 508
-                Gregion_ShiftColorHue(hue, r, g, b, &h, &sv, &v);
+                Gregion_ShiftColorHue((s8)hue, r, g, b, &h, &sv, &v);
                 Gregion_DesaturateColor(sat, h, sv, v, &r, &g, &b);
                 Gregion_DarkenColor(val, r, g, b, &r1, &g1, &b1);
                 effect->prim[0] = r0;
@@ -594,18 +613,18 @@ s32 Particle_SpawnEffectGroup(EffectSystem *sys, void *source, void *owner, s32 
                 effect->env[0] = r1;
                 effect->env[1] = g1;
                 effect->env[2] = b1;
-                effect->collisionFlags = g_effectRenderDefaults.dwFlags;
-                effect->mode0 = g_effectRenderDefaults.InstanceBehavior;
-                effect->mode1 = g_effectRenderDefaults.WallBehavior;
-                effect->mode2 = g_effectRenderDefaults.GroundBehavior;
+                effect->collisionFlags = (__typeof__(effect->collisionFlags))g_effectRenderDefaults.dwFlags;
+                effect->mode0 = (__typeof__(effect->mode0))g_effectRenderDefaults.InstanceBehavior;
+                effect->mode1 = (__typeof__(effect->mode1))g_effectRenderDefaults.WallBehavior;
+                effect->mode2 = (__typeof__(effect->mode2))g_effectRenderDefaults.GroundBehavior;
                 effect->restGate = g_effectRenderDefaults.GravityAcceleration;
                 effect->bounceReturnEnergy = g_effectRenderDefaults.BounceReturnEnergy;
                 effect->rotationScale = g_effectRenderDefaults.GroundFriction;
                 effect->airFriction = g_effectRenderDefaults.AirFriction;
                 effect->waterFriction = g_effectRenderDefaults.WaterFriction;
-                effect->mode1 = entry->wallBehavior;
-                effect->mode0 = entry->instanceBehavior;
-                effect->mode2 = entry->groundBehavior;
+                effect->mode1 = (__typeof__(effect->mode1))entry->wallBehavior;
+                effect->mode0 = (__typeof__(effect->mode0))entry->instanceBehavior;
+                effect->mode2 = (__typeof__(effect->mode2))entry->groundBehavior;
                 effect->restGate = Rumble_SamplePackedFloatRange(((struct EffectMotion *)(Effect_PackRef(resource, entry->physicsRef)))->gravity);
 #line 523
                 effect->bounceReturnEnergy = Menu_ExpandFloatHighWord(((struct EffectMotion *)(Effect_PackRef(resource, entry->physicsRef)))->bounceEnergy);
@@ -617,21 +636,21 @@ s32 Particle_SpawnEffectGroup(EffectSystem *sys, void *source, void *owner, s32 
                 effect->waterFriction = Menu_ExpandFloatHighWord(((struct EffectMotion *)(Effect_PackRef(resource, entry->physicsRef)))->waterFriction);
 #line 533
                 if (effect->mode1 == 8 || effect->mode2 == 8 || effect->mode0 == 8) {
-                    if (((uintptr_t)(effect->owner))!= 0 && ((LevelActor *)(effect->owner))->kind == 1 && (((LevelActor *)(effect->owner))->flags & 0x300000)) {
+                    if (((uintptr_t)(effect->owner))!= 0 && ((LevelActor *)(effect->owner))->kind == 1 && EFFECT_HAS(((LevelActor *)(effect->owner))->flags, 0x300000U)) {
                         Playerai_StartTransitionState(((LevelActor *)(effect->owner))->behavior.animation, 0);
                     }
                 }
                 if (kind == 257 || kind == 296) {
-                    effect->collisionFlags |= 4;
+                    EFFECT_SET(effect->collisionFlags, 4U);
                 }
-                if (entry->flags & 0x100000) {
-                    effect->collisionFlags |= 0x40000;
+                if (EFFECT_HAS(entry->flags, 0x100000U)) {
+                    EFFECT_SET(effect->collisionFlags, 0x40000U);
                 }
-                if (entry->flags & 0x800) {
-                    effect->collisionFlags |= 0x2000;
+                if (EFFECT_HAS(entry->flags, 0x800U)) {
+                    EFFECT_SET(effect->collisionFlags, 0x2000U);
                 }
-                if (entry->flags & 0x40000000) {
-                    effect->collisionFlags |= 0x4000;
+                if (EFFECT_HAS(entry->flags, 0x40000000U)) {
+                    EFFECT_SET(effect->collisionFlags, 0x4000U);
                 }
                 if (((struct EffectParams *)(Effect_PackRef(resource, entry->generalRef)))->groupMode != 3) {
 #line 552
@@ -646,25 +665,26 @@ s32 Particle_SpawnEffectGroup(EffectSystem *sys, void *source, void *owner, s32 
                     }
                     if (other != 0) {
                         List_InsertBeforeIntrusive(&sys->groups, other, effect);
-                    } else if (((EffectEntry *)(effect->desc))->flags & 0x2000) {
+                    } else if (EFFECT_HAS(((EffectEntry *)(effect->desc))->flags, 0x2000U)) {
 #line 562
                         List_PrependIntrusive(&sys->groups, effect);
                     } else {
                         List_AppendIntrusive(&sys->groups, effect);
                     }
-                    effect->flags |= 0x1000000;
+                    EFFECT_SET(effect->flags, 0x1000000U);
                 }
                 /* 0xFFFF is an effect without a contact callback. */
                 const u16 callbackKind = ((struct EffectModel *)(Effect_PackRef(resource, entry->impactRef)))->callbackKind;
-                if ((callbackKind != 0xFFFF && (g_effectCallbackFlags[callbackKind].flags & 1)) || kind == 104) {
+                if ((callbackKind != 0xFFFF && EFFECT_HAS(g_effectCallbackFlags[callbackKind].flags, 1U)) || kind == 104) {
 #line 569
-                    effect->collisionFlags |= 0x20000;
+                    EFFECT_SET(effect->collisionFlags, 0x20000U);
                 }
                 vel = &effect->inst.velocity;
                 Graphu64_ScaleVector(vel, vel, g_particleInitialVelocityScale);
-                if ((kind == 45 || kind == 79) && (sourceType = ((LevelActor *)(source))->kind) == 2) {
+                if (kind == 45 || kind == 79) {
+                    sourceType = ((LevelActor *)(source))->kind;
                     aimTarget = &g_currentActorInstance;
-                    if (((uintptr_t)(aimTarget->actor))!= 0) {
+                    if (sourceType == 2 && ((uintptr_t)(aimTarget->actor))!= 0) {
 #line 576
                         effect_spawn_aim(effect, aimTarget, vel, sourceType);
                     }
@@ -679,7 +699,8 @@ s32 Particle_SpawnEffectGroup(EffectSystem *sys, void *source, void *owner, s32 
                 } else {
                     effect->handle = 0;
                 }
-                if (!(effect->flags & 0x200000) && (sound = entry->sound) != 0) {
+                sound = entry->sound;
+                if (!EFFECT_HAS(effect->flags, 0x200000U) && sound != 0) {
                     switch (effect->inst.type) {
                         case 34:
                         case 95:

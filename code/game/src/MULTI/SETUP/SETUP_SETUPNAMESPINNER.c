@@ -9,76 +9,66 @@
 extern s32 Player_GetPlayerIndex(void *, void *);
 extern void *g_defaultPlayerNameOne;
 #include "COMMON/LONE/G_LANGUAGEINDEX.H"
-/* Highlights the name slot Player_GetPlayerIndexDe finds for the menu (display flags 0x1800000 on its model part,
-   cleared on the other three), resets that spinner's timer and copies the slot's name (trailing blanks
-   dropped, none when it starts like the default name) into the spinner; value and max = its length. */
+
+enum {
+    NAME_SPINNERS = sizeof g_multiplayerNameEntryStates / sizeof g_multiplayerNameEntryStates[0],
+    NAME_SLOT_PARTS = sizeof((NameSlotModel *)0)->part / sizeof((NameSlotModel *)0)->part[0],
+    NAME_LENGTH = 8,
+    NAME_SLOT_HIGHLIGHT = 0x1800000
+};
+
+/* Highlights the name slot of the menu's player (display flags 0x1800000 on its model part, cleared on the other three),
+   resets that spinner's timer and copies the slot's name (trailing blanks dropped, none when it starts like the default
+   name) into the spinner; value and max = its length. A player outside the four slots has no spinner. */
 void Setup_SetupNameSpinner(MenuBuildState *menu) {
-    s32 index;
-    s32 trailing;
-    s32 i;
-    u8 *source;
-    u8 *defaultName;
-    u8 *name;
-    char *destination;
-    u8 defaultChar;
-    s32 remaining;
-    s32 nameChar;
-    index = Player_GetPlayerIndex(&g_gameSession.menu[0], menu->selectionPlayer);
-    {
-        NameSlotModel *model = (NameSlotModel *)menu->entries;
-        s32 slot = (index >= 1 && index <= 3) ? index : 0;
-        s32 part;
-        for (part = 0; part < 4; part++) {
-            if (part == slot) {
-                model->part[part].flags |= 0x1800000;
-            } else {
-                model->part[part].flags &= ~0x1800000;
-            }
+    if (menu == nullptr || menu->entries == nullptr) {
+        return;
+    }
+    const s32 index = Player_GetPlayerIndex(&g_gameSession.menu[0], menu->selectionPlayer);
+    NameSlotModel *model = (NameSlotModel *)menu->entries;
+    const s32 slot = (index >= 1 && index < NAME_SLOT_PARTS) ? index : 0;
+
+    for (s32 part = 0; part < NAME_SLOT_PARTS; part++) {
+        if (part == slot) {
+            model->part[part].flags |= (u32)NAME_SLOT_HIGHLIGHT;
+        } else {
+            model->part[part].flags &= ~(u32)NAME_SLOT_HIGHLIGHT;
         }
     }
-    g_multiplayerNameEntryStates[index].timer = 0;
-    destination = g_multiplayerNameEntryStates[index].text;
-    source = g_gameSettings.playerSettings[index].name;
-    i = 8;
-    trailing = 0;
-    while (i > 0) {
-        i--;
-        if (source[i] != ' ') {
-            break;
-        }
+    if (index < 0 || index >= NAME_SPINNERS) {
+        return;
+    }
+    const u8 *source = g_gameSettings.playerSettings[index].name;
+    s32 trailing = 0;
+    for (s32 i = NAME_LENGTH - 1; i >= 0 && source[i] == ' '; i--) {
         trailing++;
     }
-    name = source;
-    defaultName = ((u8 *)(g_defaultPlayerNameOne));
-    remaining = 6;
-    do {
-        nameChar = *name++;
-        defaultChar = *defaultName++;
-        remaining--;
-        if ((u8)nameChar != defaultChar || (u8)nameChar == 0) {
-            break;
-        }
-    } while (remaining == 0);
-    /* The ROM loops only while the count is 0, so this compares the first character. */
-    if (nameChar == defaultChar) {
-        trailing = 8;
+    /* Only the first character is compared with the default name, as in the original game. */
+    if (source[0] == *(const u8 *)g_defaultPlayerNameOne) {
+        trailing = NAME_LENGTH;
     }
-    for (i = 0; i < 8 - trailing; i++) {
-        *destination++ = *source++;
+    const s32 length = NAME_LENGTH - trailing;
+    g_multiplayerNameEntryStates[index].timer = 0;
+    for (s32 i = 0; i < length; i++) {
+        g_multiplayerNameEntryStates[index].text[i] = source[i];
     }
-    *destination = 0;
-    g_multiplayerNameEntryStates[index].value = 8 - trailing;
-    g_multiplayerNameEntryStates[index].count = 8 - trailing;
+    g_multiplayerNameEntryStates[index].text[length] = 0;
+    g_multiplayerNameEntryStates[index].value = length;
+    g_multiplayerNameEntryStates[index].count = length;
 }
 
-
-
-
+/* Runs the cursor blink timer of the menu player's spinner and moves the cursor inside the entered name. */
 s32 Setup_UpdateNameCursor(void *unused, MenuBuildState *menu) {
     s32 i;
     f32 t;
 
+    if (menu == nullptr) {
+        return 0;
+    }
     i = Player_GetPlayerIndex(&g_gameSession.menu[0], menu->selectionPlayer);
+    if (i < 0 || i >= NAME_SPINNERS) {
+        return 0;
+    }
     t = g_multiplayerNameEntryStates[i].timer + g_frameElapsedTime;
     g_multiplayerNameEntryStates[i].timer = t;
     if (t >= g_multiplayerNameEntryTimingLimits) {

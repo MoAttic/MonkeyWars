@@ -13,11 +13,14 @@ static constexpr size_t DEBUG_LABEL_BYTES = 64;
 
 /* Read the descriptor's runtime value type and format the scaled value. */
 char *Menu_GetDynamicItemText(MenuBuildEntry *widget) {
-    Shared_DebugField *field = ((Shared_DebugField *)(widget->resource));
-#line 12
-    void *value = ((void * (*)(void))(field->get))();
-#line 13
+    Shared_DebugField *field = widget == nullptr ? nullptr : (Shared_DebugField *)(widget->resource);
+    void *value = field == nullptr || field->get == nullptr ? nullptr : ((void * (*)(void))(field->get))();
     f32 number;
+
+    if (value == nullptr) {
+        g_debugVariableLabelBuffer[0] = '\0';
+        return g_debugVariableLabelBuffer;
+    }
     switch (field->type) {
     default: number = 0.0f; break;
     case 0: { f32 *p = value; number = *p; break; }
@@ -25,10 +28,10 @@ char *Menu_GetDynamicItemText(MenuBuildEntry *widget) {
     case 4: { s16 *p = value; number = *p; break; }
     case 1:
     case 2:
-    case 5: { s32 *p = value; number = *p; break; }
+    case 5: { s32 *p = value; number = (f32)*p; break; }
     case 6: { u8 *p = value; number = *p; break; }
     case 7: { u16 *p = value; number = *p; break; }
-    case 8: { u32 *p = value; number = (f64)*p; break; }
+    case 8: { u32 *p = value; number = (f32)*p; break; }
     }
     number /= field->scale;
     (void)snprintf(g_debugVariableValueBuffer, DEBUG_VALUE_BYTES, g_debugVariableValueFormat, (f64)number);

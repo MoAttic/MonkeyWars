@@ -116,7 +116,7 @@ static void build_graph(s32 count, u16 flags) {
     memset(&g_navigationGraph, 0, sizeof g_navigationGraph);
     for (int i = 0; i < MAX_NODES; ++i) {
         nodes[i].key = i;
-        points[i].attributes = (u32)flags << 16;
+        points[i].attributes = (u32)flags << 16U;
     }
     for (int i = 0; i + 1 < count; ++i)
         nodes[i].next = &nodes[i + 1];
@@ -181,7 +181,7 @@ static void test_tick_and_pickup_costs(void) {
     for (int i = 0; i < 419; ++i) {
         nodes[i].ticks = rates[i % 4];
         nodes[i].extra = 2.0f;
-        points[i].attributes = (1u << 16) | (u32)(i % 4);
+        points[i].attributes = (1U << 16U) | (u32)(i % 4);
     }
     Nav_AccumulateNodeTickCosts();
     for (int i = 0; i < 419; ++i)
@@ -240,13 +240,13 @@ static void test_roaming_goal(void) {
 static void test_flagged_goal(void) {
     AiController bot = {0};
     build_graph(419, 0);
-    points[418].attributes = 0x800u << 16;
+    points[418].attributes = 0x800U << 16U;
     randomValue = INT32_MAX;
     Nav_SelectFlaggedRoamingGoal(&bot);
     Test_Check(bot.goal == 418 && bot.mode == 418, "the only flagged node wins any draw");
     /* Thirty two is as many as the choice list holds. */
-    for (int i = 0; i < 32; ++i)
-        points[i * 2].attributes = 0x800u << 16;
+    for (size_t i = 0; i < 32; ++i)
+        points[i * 2].attributes = 0x800U << 16U;
     points[418].attributes = 0;
     randomValue = 31;
     Nav_SelectFlaggedRoamingGoal(&bot);
@@ -290,7 +290,8 @@ static void test_roaming_jump(void) {
         bot.goal = 1;
         steps = 0;
         Nav_UpdateRoamingWithJumps(&player);
-        Test_Check(((player.actionFlags & 0x10) != 0) == cases[i].jumps, "the jump on expiry");
+        Test_Check((((u32)player.actionFlags & 0x10U) != 0) == cases[i].jumps,
+                   "the jump on expiry");
         Test_Check(bot.jumpTimer == 0 && steps == 3, "one think step");
     }
 
@@ -307,7 +308,7 @@ static void test_roaming_jump(void) {
 
     record.controlMode = 1;
     record.character = 12;
-    points[1].attributes = 0x800u << 16;
+    points[1].attributes = 0x800U << 16U;
     bot.current = 3;
     Nav_UpdateRoamingWithJumps(&player);
     Test_Check(bot.goal == 1, "the flagged roamer takes a flagged node");

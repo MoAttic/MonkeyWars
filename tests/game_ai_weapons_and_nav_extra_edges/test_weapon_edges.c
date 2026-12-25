@@ -40,7 +40,7 @@ s32 Graphu64_NextRandom(void) {
 s32 Playerai_PlayerHasAmmoForWeapon(void *player, s32 weapon) {
     (void)player;
     Test_Check(weapon >= 0 && weapon < WEAPONS, "a weapon inside the table");
-    return (armed >> weapon) & 1u;
+    return (s32)((armed >> (u32)weapon) & 1U);
 }
 s32 Particle_CountOwnerListOneEffects(char *pool, SharedPlayer *player) {
     (void)pool, (void)player;
@@ -146,7 +146,7 @@ static void test_depletion_and_groups(void) {
         Test_Check(player.requestedWeapon == groups[i].weapon && brain.actionDelay == 0,
                    "each group its own ammo");
     }
-    armed = 1u << 20;
+    armed = 1U << 20U;
     s32 full[8] = {1, 1, 1, 1, 1, 1, 1, 1};
     Test_Check(pick(full, INT32_MAX) == 20, "the one weapon with ammunition");
 }
@@ -275,7 +275,7 @@ static void test_next_usable_weapon(void) {
     Test_Check(Weaponai_FindNextUsableWeapon(&player) == 18, "weapon 6 needs eleven rounds");
     player.ammo[0] = 11;
     Test_Check(Weaponai_FindNextUsableWeapon(&player) == 6, "weapon 6 with eleven rounds");
-    armed = (1u << 2) | (1u << 18);
+    armed = (1U << 2U) | (1U << 18U);
     Test_Check(Weaponai_FindNextUsableWeapon(&player) == 18, "a person takes weapon 18");
     player.computerControlled = 1;
     Test_Check(Weaponai_FindNextUsableWeapon(&player) == 2, "a bot passes it and goes down");

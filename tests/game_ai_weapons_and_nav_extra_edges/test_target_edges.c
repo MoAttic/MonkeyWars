@@ -32,7 +32,8 @@ s32 Scaled_MatchesBehaviorStateFilter(AiController *controller) {
     return keepsTarget;
 }
 f32 Graphu64_GetPointDistance(f32 *a, f32 *b) {
-    const f32 x = a[0] - b[0], y = a[1] - b[1], z = a[2] - b[2];
+    const CVector3 *from = (const CVector3 *)a, *to = (const CVector3 *)b;
+    const f32 x = from->x - to->x, y = from->y - to->y, z = from->z - to->z;
     return sqrtf(x * x + y * y + z * z);
 }
 
@@ -68,9 +69,9 @@ static void candidate(int slot, int who, s32 distance, s32 accepted) {
 }
 
 static bool aims_at(int who) {
-    return bot.target == (void *)&players[who] &&
-           memcmp(&bot.targetPosition, &players[who].actor.position0, sizeof bot.targetPosition) ==
-               0;
+    const CVector3 at = players[who].actor.position0;
+    return bot.target == (void *)&players[who] && bot.targetPosition.x == at.x &&
+           bot.targetPosition.y == at.y && bot.targetPosition.z == at.z;
 }
 
 static void test_counts_and_nearest(void) {

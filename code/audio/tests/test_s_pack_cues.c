@@ -1,0 +1,133 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/**
+ * @module Unit test of the pack cue tables: the refusals, the numbers and the pick rules.
+ */
+#include <stdio.h>
+#include <string.h>
+
+#include "audio/s_events.h"
+#include "check.h"
+#include "motech/status.h"
+
+#define YARD "{\"kind\":\"level\",\"id\":\"yard\"}"
+#define ROW(cue, pick, path)                                                                                          \
+    "{\"owner\":" YARD ",\"cue\":\"" cue "\",\"pick\":\"" pick "\",\"path\":\"" path "\",\"gain\":1,\"falloff\":0,"     \
+    "\"loop\":false,\"loop_start\":0,\"loop_end\":0,\"cents\":0,\"swing_base\":0,\"swing_reach\":0}"
+#define TABLE(missing, rows)                                                                                          \
+    "{\"schema\":\"motech.cues/1\",\"pack\":\"fixture\",\"owners\":[{\"owner\":" YARD ",\"missing\":[" missing "]}],"   \
+    "\"cues\":[" rows "]}"
+/* every level cue but pickup and lift */
+#define REST "\"ambient\",\"water\",\"door\",\"portal\",\"hazard\""
+
+static const char good[] = TABLE(REST, ROW("pickup", "cycle", "audio/fixture/a.wav") ","
+                                       ROW("lift", "random", "audio/fixture/b.wav") ","
+                                       ROW("pickup", "cycle", "audio/fixture/c.wav"));
+
+static const S_PackOwner owners[] = {{S_OWNER_LEVEL, "yard"}};
+static const S_PackSource fixture = {"fixture", owners, 1};
+
+/** Holds every WAV but the one user names. */
+static bool has(void *user, const char *path)
+{
+    return !user || strcmp(path, user) != 0;
+}
+
+/** @return True when the table is refused and the reason holds the word. */
+static bool refused(const char *json, const S_PackSource *pack, const char *word)
+{
+    char why[320];
+    return S_PackCuesCheck(json, strlen(json), pack, has, "audio/fixture/gone.wav", why, sizeof why) ==
+               MOTECH_ERR_FORMAT &&
+           strstr(why, "data/fixture/cue-table.json") && strstr(why, word);
+}
+
+/** Serves the good table. */
+static int read_good(const MoTechHost *host, const char *path, void **data, size_t *size)
+{
+    static char table[sizeof good];
+    (void)host;
+    CHECK(strcmp(path, "data/fixture/cue-table.json") == 0);
+    memcpy(table, good, sizeof good);
+    *data = table;
+    *size = sizeof good - 1;
+    return MOTECH_OK;
+}
+
+/** Takes the static table back. */
+static void keep(const MoTechHost *host, void *data)
+{
+    (void)host;
+    (void)data;
+}
+
+static int errors; /* the error lines the event layer logged */
+
+/** Counts an error line. */
+static void count_error(const MoTechHost *host, int level, const char *message)
+{
+    (void)host;
+    (void)message;
+    errors += level == MOTECH_LOG_ERROR;
+}
+
+/** Checks that a faulty table is refused with its file and the reason. */
+static void check_refusals(void)
+{
+    char why[320];
+    CHECK(S_PackCuesCheck(good, strlen(good), &fixture, has, nullptr, why, sizeof why) == MOTECH_OK);
+    CHECK(S_PackCuesCheck(good, strlen(good), &fixture, nullptr, nullptr, why, sizeof why) == MOTECH_ERR_INVALID);
+    CHECK(refused("[]", &fixture, "motech.cues/1"));
+    CHECK(refused(TABLE(REST ",\"lift\"", ""), &fixture, "cue pickup is in neither"));
+    CHECK(refused(TABLE(REST ",\"lift\",\"pickup\"", ROW("lift", "random", "audio/fixture/a.wav")), &fixture,
+                  "cue lift is in cues and in missing"));
+    CHECK(refused(TABLE(REST ",\"jump\"", ""), &fixture, "owner yard"));
+    CHECK(refused(TABLE(REST, ROW("lift", "random", "audio/fixture/gone.wav")), &fixture, "is not there"));
+    CHECK(refused(TABLE(REST, ROW("lift", "random", "audio/other/a.wav")), &fixture, "outside audio/fixture/"));
+    CHECK(refused(TABLE(REST, ROW("lift", "random", "audio/fixture/../a.wav")), &fixture, "outside"));
+    CHECK(refused(TABLE(REST, ROW("lift", "first", "audio/fixture/a.wav")), &fixture, "pick"));
+    CHECK(refused(TABLE(REST, ROW("lift", "random", "audio/fixture/a.wav") ","
+                              ROW("lift", "cycle", "audio/fixture/b.wav")),
+                  &fixture, "two pick rules"));
+    static const S_PackOwner two[] = {{S_OWNER_LEVEL, "yard"}, {S_OWNER_CHARACTER, "scout"}};
+    const S_PackSource more = {"fixture", two, 2};
+    CHECK(refused(good, &more, "owner scout has no entry"));
+    const S_PackSource none = {"fixture", nullptr, 0};
+    CHECK(refused(good, &none, "does not hold"));
+}
+
+/** @return 0 when every check passes. */
+int main(void)
+{
+    check_refusals();
+
+    /* a second table goes on with the numbers of the first */
+    S_PackTable table = {0};
+    char why[320];
+    for (int i = 0; i < 2; i++)
+        CHECK(S_PackCuesAdd(good, strlen(good), &fixture, nullptr, nullptr, &table, why, sizeof why) == MOTECH_OK);
+    CHECK(table.count == 6 && table.rows[0].cue.id == S_CUE_PACK_FIRST && table.rows[5].cue.id == S_CUE_PACK_FIRST + 5);
+    S_PackCuesFree(&table);
+
+    static const MoTechHost host = {.log = count_error, .pack_read = read_good, .pack_free = keep};
+    const S_EventSource flat = {.gain = 1.0f, .pitch = 1.0f};
+    S_EventsPacks(&fixture, 1);
+    CHECK(S_PackCue("fixture", S_OWNER_LEVEL, "yard", "lift") == 0); /* no host yet */
+    S_EventsAttach(&host);
+    CHECK(S_PackCue("fixture", S_OWNER_LEVEL, "yard", "lift") == S_CUE_PACK_FIRST + 1);
+    CHECK(S_PackCue("fixture", S_OWNER_LEVEL, "yard", "pickup") == S_CUE_PACK_FIRST);
+    CHECK(S_PackCue("fixture", S_OWNER_LEVEL, "yard", "pickup") == S_CUE_PACK_FIRST + 2);
+    CHECK(S_PackCue("fixture", S_OWNER_LEVEL, "yard", "pickup") == S_CUE_PACK_FIRST);
+    CHECK(S_PackCue("fixture", S_OWNER_LEVEL, "yard", "door") == 0 && errors == 0);
+    CHECK(S_PackCue("fixture", S_OWNER_CHARACTER, "scout", "jump") == 0 && errors == 1);
+    /* the row is found and the closed mixer refuses it, a number past the rows is an error */
+    CHECK(S_EventPlay(S_CUE_PACK_FIRST, &flat, nullptr) == MOTECH_ERR_CONTRACT);
+    CHECK(S_EventPlay(S_CUE_PACK_FIRST + 3, &flat, nullptr) == MOTECH_ERR_NOT_FOUND);
+    /* the packs outlive a close of the audio */
+    S_EventsDetach();
+    S_EventsAttach(&host);
+    CHECK(S_PackCue("fixture", S_OWNER_LEVEL, "yard", "lift") == S_CUE_PACK_FIRST + 1);
+    S_EventsPacks(nullptr, 0);
+    CHECK(S_PackCue("fixture", S_OWNER_LEVEL, "yard", "lift") == 0);
+    S_EventsDetach();
+    return 0;
+}

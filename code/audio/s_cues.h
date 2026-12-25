@@ -10,6 +10,10 @@
 #include <stdint.h>
 
 constexpr size_t S_CUE_PATH = 128;
+/** The room for the id of a pack or of an owner of its cues. */
+constexpr size_t S_CUE_PACK_ID = 65;
+/** The first number of a pack cue. The cues of the cartridge stand below it. */
+constexpr uint32_t S_CUE_PACK_FIRST = 0x10000;
 
 /** How a positioned sound fades with distance, the kinds of the cartridge's sound records. */
 typedef enum S_CueFalloff : uint8_t {
@@ -93,5 +97,95 @@ const S_Cue *S_CuesTrack(const S_CueTable *table, uint32_t id);
  * @param table The table, may be null.
  */
 void S_CuesFree(S_CueTable *table);
+
+struct Com_Json;
+
+/**
+ * Reads the path, gain and loop flag of a row.
+ * @param row The row object.
+ * @param out Receives the three members.
+ * @return Null, or the name of the first member that is missing or out of range.
+ */
+const char *S_CuesReadSound(const struct Com_Json *row, S_Cue *out);
+
+/**
+ * Reads the loop points, pitch and falloff of a sound cue, after S_CuesReadSound.
+ * @param row The row object.
+ * @param out Receives the members.
+ * @return Null, or the name of the first member that is missing or out of range.
+ */
+const char *S_CuesReadCue(const struct Com_Json *row, S_Cue *out);
+
+/** Who a pack cue belongs to. */
+typedef enum S_CueOwner : uint8_t { S_OWNER_CHARACTER, S_OWNER_LEVEL } S_CueOwner;
+
+/** One character or arena that pack.json names. */
+typedef struct S_PackOwner {
+    S_CueOwner kind;
+    const char *id;
+} S_PackOwner;
+
+/** One pack and the owners its cue table must cover. */
+typedef struct S_PackSource {
+    const char *id;
+    const S_PackOwner *owners;
+    size_t owner_count;
+} S_PackSource;
+
+/** Tells whether the pack holds a file. */
+typedef bool (*S_PackHasFn)(void *user, const char *path);
+
+/** One row of a pack cue table. cue.id is S_CUE_PACK_FIRST plus the index of the row. */
+typedef struct S_PackRow {
+    S_Cue cue;
+    char pack[S_CUE_PACK_ID], owner[S_CUE_PACK_ID];
+    S_CueOwner kind;
+    const char *name; /* the cue name, static */
+    bool cycle;       /* the pick rule: in turn, else at random */
+    uint32_t turn;    /* counted on the first row of an owner and cue */
+} S_PackRow;
+
+/** The rows of every pack table read so far. */
+typedef struct S_PackTable {
+    S_PackRow *rows;
+    size_t count;
+} S_PackTable;
+
+/**
+ * Checks one cue-table.json against the owners that pack.json names and drops the rows.
+ * @param json The document bytes.
+ * @param size The byte count.
+ * @param pack The pack and its owners.
+ * @param has Tells whether a WAV is there.
+ * @param user Passed to has.
+ * @param why Receives the file and the reason as one line, may be null.
+ * @param capacity The size of why.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID for a null argument, MOTECH_ERR_FORMAT or MOTECH_ERR_NOMEM.
+ */
+int S_PackCuesCheck(const char *json, size_t size, const S_PackSource *pack, S_PackHasFn has, void *user, char *why,
+                    size_t capacity);
+
+/**
+ * Checks one cue-table.json and appends its rows in file order.
+ * @param has As for S_PackCuesCheck, or null when the files were checked at the mount.
+ * @param table The table, unchanged on failure.
+ * @return The codes of S_PackCuesCheck.
+ */
+int S_PackCuesAdd(const char *json, size_t size, const S_PackSource *pack, S_PackHasFn has, void *user, S_PackTable *table,
+                  char *why, size_t capacity);
+
+/**
+ * Tells whether owners of a kind have a cue of this name.
+ * @param kind The owner kind.
+ * @param name The cue name.
+ * @return True for a name of the list.
+ */
+bool S_PackCueNamed(S_CueOwner kind, const char *name);
+
+/**
+ * Releases the rows and zeros the table.
+ * @param table The table.
+ */
+void S_PackCuesFree(S_PackTable *table);
 
 #endif

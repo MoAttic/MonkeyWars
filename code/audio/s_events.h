@@ -36,7 +36,26 @@ typedef struct S_EventSource {
 } S_EventSource;
 
 /**
- * Starts one sound cue defined in data/audio/cues.json.
+ * Names the additive packs whose cue tables S_PackCue serves, in the order that numbers their rows. The input is copied
+ * and stays until the next call, so it survives S_EventsDetach. The tables load on the first use.
+ * @param packs The packs, may be null when count is 0.
+ * @param count How many, 0 to forget them.
+ */
+void S_EventsPacks(const S_PackSource *packs, size_t count);
+
+/**
+ * Picks a row of one cue of a pack owner by the pick rule of the cue.
+ * @param pack The pack id.
+ * @param kind The owner kind.
+ * @param owner The owner id.
+ * @param cue The cue name.
+ * @return The number to give S_EventPlay. 0 when the owner lists the cue as missing, and, with a host log line, when
+ * there is no such owner or cue or the tables did not load.
+ */
+uint32_t S_PackCue(const char *pack, S_CueOwner kind, const char *owner, const char *cue);
+
+/**
+ * Starts one sound cue, of data/audio/cues.json or, from S_CUE_PACK_FIRST up, of a pack.
  * @param cue Numeric cue identifier.
  * @param source Gain, pitch, player, and spatial coordinates.
  * @param voice Optional destination receiving the allocated voice handle, 0 when nothing starts.
@@ -136,7 +155,7 @@ void S_EventsAttach(const MoTechHost *host);
 void S_EventsDetach(void);
 
 /**
- * Invalidates the cached cue table so data/audio/cues.json reloads immediately from the live VFS
+ * Invalidates the cached cue tables so data/audio/cues.json and the pack tables reload from the live VFS
  * on the next sound or music call (zero restart hot-swap).
  */
 void S_EventsReload(void);

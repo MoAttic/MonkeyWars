@@ -38,9 +38,15 @@ typedef struct EventState {
     bool have_track; /* a numbered track is in force */
     uint32_t track;
     uint32_t track_fade_ms; /* of the last numbered track, 0 before the first */
+    bool packs_loaded;
+    S_PackTable pack_table;
 } EventState;
 
 static EventState events;
+
+/* The packs of this run. They are mounted once at start, so closing the audio keeps them. */
+static S_PackSource *packs;
+static size_t pack_count;
 
 /**
  * Sends one line to the host log.
@@ -70,15 +76,151 @@ void S_EventsAttach(const MoTechHost *host)
  */
 void S_EventsDetach(void)
 {
-    S_CuesFree(&events.table);
+    S_EventsReload();
     memset(&events, 0, sizeof events);
 }
 
 void S_EventsReload(void)
 {
     S_CuesFree(&events.table);
-    memset(&events.table, 0, sizeof events.table);
     events.loaded = false;
+    S_PackCuesFree(&events.pack_table);
+    events.packs_loaded = false;
+}
+
+/** Releases the copy S_EventsPacks made. */
+static void packs_forget(void)
+{
+    for (size_t i = 0; i < pack_count; i++) {
+        for (size_t j = 0; j < packs[i].owner_count; j++)
+            free((char *)packs[i].owners[j].id);
+        free((S_PackOwner *)packs[i].owners);
+        free((char *)packs[i].id);
+    }
+    free(packs);
+    packs = nullptr;
+    pack_count = 0;
+}
+
+/** Copies an id. Without memory or with an id that does not fit, the run stops: no pack is dropped in silence. */
+static char *copy_id(const char *id)
+{
+    char *copy = strlen(id) < S_CUE_PACK_ID ? strdup(id) : nullptr;
+    if (!copy) {
+        (void)fprintf(stderr, "audio: the pack id %s cannot be kept\n", id);
+        abort();
+    }
+    return copy;
+}
+
+/** Allocates or stops the run. */
+static void *copy_room(size_t count, size_t size)
+{
+    void *room = calloc(count, size);
+    if (!room) {
+        (void)fprintf(stderr, "audio: no memory for the pack list\n");
+        abort();
+    }
+    return room;
+}
+
+void S_EventsPacks(const S_PackSource *list, size_t count)
+{
+    S_PackCuesFree(&events.pack_table);
+    events.packs_loaded = false;
+    packs_forget();
+    if (count == 0)
+        return;
+    packs = copy_room(count, sizeof *packs);
+    for (size_t i = 0; i < count; i++) {
+        S_PackOwner *owners = copy_room(list[i].owner_count + 1, sizeof *owners);
+        for (size_t j = 0; j < list[i].owner_count; j++)
+            owners[j] = (S_PackOwner){list[i].owners[j].kind, copy_id(list[i].owners[j].id)};
+        packs[i] = (S_PackSource){copy_id(list[i].id), owners, list[i].owner_count};
+    }
+    pack_count = count;
+}
+
+/**
+ * Loads the cue tables of the packs once, all or none, since the numbers run through them.
+ *
+ * @return MOTECH_OK, MOTECH_ERR_CONTRACT without a host, or the failing status with a host log line.
+ */
+static int ensure_packs(void)
+{
+    if (events.packs_loaded)
+        return MOTECH_OK;
+    if (!events.host || !events.host->pack_read || !events.host->pack_free)
+        return MOTECH_ERR_CONTRACT;
+    for (size_t i = 0; i < pack_count; i++) {
+        if (packs[i].owner_count == 0)
+            continue; /* nothing can ask for a cue of this pack */
+        char path[sizeof "data//cue-table.json" + S_CUE_PACK_ID];
+        (void)snprintf(path, sizeof path, "data/%s/cue-table.json", packs[i].id);
+        void *data = nullptr;
+        size_t size = 0;
+        char why[320] = "";
+        int rc = events.host->pack_read(events.host, path, &data, &size);
+        if (rc == MOTECH_OK) {
+            /* the mount checked that each WAV is there */
+            rc = S_PackCuesAdd(data, size, &packs[i], nullptr, nullptr, &events.pack_table, why, sizeof why);
+            events.host->pack_free(events.host, data);
+        }
+        if (rc != MOTECH_OK) {
+            char line[480];
+            (void)snprintf(line, sizeof line, "audio: %s: %s", path, why[0] ? why : motech_status_name(rc));
+            log_line(MOTECH_LOG_ERROR, line);
+            S_PackCuesFree(&events.pack_table);
+            return rc;
+        }
+    }
+    events.packs_loaded = true;
+    return MOTECH_OK;
+}
+
+/** Tells whether S_EventsPacks named this owner. */
+static bool declared(const char *pack, S_CueOwner kind, const char *owner)
+{
+    for (size_t i = 0; i < pack_count; i++) {
+        for (size_t j = 0; strcmp(packs[i].id, pack) == 0 && j < packs[i].owner_count; j++) {
+            if (packs[i].owners[j].kind == kind && strcmp(packs[i].owners[j].id, owner) == 0)
+                return true;
+        }
+    }
+    return false;
+}
+
+uint32_t S_PackCue(const char *pack, S_CueOwner kind, const char *owner, const char *cue)
+{
+    if (!pack || !owner || !cue || ensure_packs() != MOTECH_OK)
+        return 0;
+    S_PackRow *first = nullptr;
+    uint32_t matches = 0;
+    uint32_t chosen = 0;
+    /* count the rows of the cue, then walk to the one the rule picks */
+    for (size_t i = 0; i < events.pack_table.count; i++) {
+        S_PackRow *row = &events.pack_table.rows[i];
+        if (row->kind == kind && strcmp(row->name, cue) == 0 && strcmp(row->owner, owner) == 0 &&
+            strcmp(row->pack, pack) == 0) {
+            first = first ? first : row;
+            matches++;
+        }
+    }
+    if (!first) {
+        if (!declared(pack, kind, owner) || !S_PackCueNamed(kind, cue)) {
+            char line[256];
+            (void)snprintf(line, sizeof line, "audio: pack %s has no owner %s with a cue %s", pack, owner, cue);
+            log_line(MOTECH_LOG_ERROR, line);
+        }
+        return 0;
+    }
+    uint32_t skip = (first->cycle ? first->turn++ : motech_rng_next_u32(&events.swing)) % matches;
+    for (const S_PackRow *row = first; !chosen; row++) {
+        if (row->kind == kind && strcmp(row->name, cue) == 0 && strcmp(row->owner, owner) == 0 &&
+            strcmp(row->pack, pack) == 0 && skip-- == 0)
+            chosen = row->cue.id;
+    }
+    return chosen;
 }
 
 /**
@@ -322,10 +464,15 @@ int S_EventPlay(uint32_t cue, const S_EventSource *source, uint32_t *voice)
 {
     if (!source_valid(source))
         return MOTECH_ERR_INVALID;
-    int rc = ensure_table();
+    const bool packed = cue >= S_CUE_PACK_FIRST;
+    int rc = packed ? ensure_packs() : ensure_table();
     if (rc != MOTECH_OK)
         return rc;
-    const S_Cue *row = S_CuesCue(&events.table, cue);
+    const S_Cue *row = nullptr;
+    if (!packed)
+        row = S_CuesCue(&events.table, cue);
+    else if (cue - S_CUE_PACK_FIRST < events.pack_table.count)
+        row = &events.pack_table.rows[cue - S_CUE_PACK_FIRST].cue;
     if (!row) {
         /* the cartridge starts nothing for these, and a screen must not take that for a failure */
         if (S_CuesAbsent(cue)) {
@@ -334,7 +481,8 @@ int S_EventPlay(uint32_t cue, const S_EventSource *source, uint32_t *voice)
             return MOTECH_OK;
         }
         char line[96];
-        (void)snprintf(line, sizeof line, "audio: cue %u is not in %s", (unsigned)cue, CUES_PATH);
+        (void)snprintf(line, sizeof line, "audio: cue %u is not in %s", (unsigned)cue,
+                       packed ? "a pack cue table" : CUES_PATH);
         log_line(MOTECH_LOG_ERROR, line);
         return MOTECH_ERR_NOT_FOUND;
     }

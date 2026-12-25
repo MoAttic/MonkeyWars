@@ -94,6 +94,8 @@ static void check_missing_cues(void)
     CHECK(S_EventPlay(1623, &flat, &voice) == MOTECH_ERR_NOT_FOUND);
     CHECK(errors == 1 && voice == 77);
     CHECK(S_EventPlay(1840, &flat, &voice) == MOTECH_ERR_CONTRACT); /* the row is found and the closed mixer refuses it */
+    /* a pack number with no pack is an error, and the base table is not asked */
+    CHECK(S_EventPlay(S_CUE_PACK_FIRST, &flat, &voice) == MOTECH_ERR_NOT_FOUND && errors == 3);
     S_EventsDetach();
 }
 

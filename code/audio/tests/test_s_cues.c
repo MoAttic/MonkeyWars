@@ -110,6 +110,11 @@ int main(void)
     CHECK(table.cue_count == 0 && S_CuesCue(&table, 0) == nullptr);
     S_CuesFree(&table);
 
+    /* the numbers from 0x10000 up belong to the packs */
+    CHECK(parse("{\"cues\":[{\"id\":65536,\"path\":\"a\",\"gain\":1,\"loop\":false," PLAIN "}],\"tracks\":[]}", &table,
+                why) == MOTECH_ERR_FORMAT &&
+          strstr(why, "id"));
+
     /* every fault is fatal and named */
     CHECK(parse("not json", &table, why) == MOTECH_ERR_FORMAT);
     CHECK(parse("[]", &table, why) == MOTECH_ERR_FORMAT);

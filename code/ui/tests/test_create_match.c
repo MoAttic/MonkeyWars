@@ -345,10 +345,16 @@ static void check_bay_crop(void) {
             const float right = fit.scale_x * (panel.x1 / PREVIEW_GRID_COLUMNS * 2.0f - 1.0f) + fit.offset_x;
             const float top = fit.scale_y * (1.0f - panel.y0 / PREVIEW_GRID_ROWS * 2.0f) + fit.offset_y;
             const float bottom = fit.scale_y * (1.0f - panel.y1 / PREVIEW_GRID_ROWS * 2.0f) + fit.offset_y;
-            /* a bay's edges are rounded to pixels, so the uniform scale may miss an edge by up to one */
-            Test_Check(fabsf((left + 1.0f) * 0.5f * w - bay.x0) <= 1.0f && fabsf((right + 1.0f) * 0.5f * w - bay.x1) <= 1.0f &&
-                           fabsf((1.0f - top) * 0.5f * h - bay.y0) <= 1.0f && fabsf((1.0f - bottom) * 0.5f * h - bay.y1) <= 1.0f,
-                       "the camera shows the whole cartridge panel in the bay and nothing narrower");
+            /* how far the panel stands inside each edge of the bay, in pixels */
+            const float in_left = (left + 1.0f) * 0.5f * w - bay.x0, in_right = bay.x1 - (right + 1.0f) * 0.5f * w;
+            const float in_top = (1.0f - top) * 0.5f * h - bay.y0, in_bottom = bay.y1 - (1.0f - bottom) * 0.5f * h;
+            const float slack = 1e-3f * fmaxf(w, h);
+            Test_Check(fminf(fminf(in_left, in_right), fminf(in_top, in_bottom)) >= -slack,
+                       "the scissor cuts nothing of the cartridge panel");
+            /* rounding the bay's edges to pixels bends its shape, so one axis is exact and the other has a sliver over */
+            Test_Check(fminf(fmaxf(in_left, in_right), fmaxf(in_top, in_bottom)) <= slack &&
+                           fmaxf(fmaxf(in_left, in_right), fmaxf(in_top, in_bottom)) <= 2.0f,
+                       "the panel fills the bay");
         }
     }
 }

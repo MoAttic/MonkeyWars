@@ -241,8 +241,8 @@ static void check_messages(void) {
                    "a trailing newline adds no line");
         Test_Check(s_lines[0].text == text && s_lines[1].text == text + 4,
                    "each line points into the text");
-        Test_Check(last->x == (float)(k_viewports[i].width / 2) &&
-                       last->y == (float)(k_viewports[i].height - 80) &&
+        const int middle = k_viewports[i].width / 2;
+        Test_Check(last->x == (float)middle && last->y == (float)(k_viewports[i].height - 80) &&
                        last->m_DisplayTime == 30.0f && last->kind == 2,
                    "a line is placed from the middle and the bottom");
     }

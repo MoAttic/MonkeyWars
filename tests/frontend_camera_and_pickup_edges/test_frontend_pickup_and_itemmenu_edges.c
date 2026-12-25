@@ -232,7 +232,8 @@ static void check_match_timers(void) {
                                            Random_StartCaptureTheFlagMatch, Random_StartTeamMatch,
                                            Random_StartIndividualMatch};
     static const struct {
-        int controllerMode, laps, time;
+        s8 controllerMode, laps;
+        int time;
         float limit;
     } cases[] = {
         {0, 0, 9, -1.0f},   {0, 1, 9, 900.0f}, {0, -1, 9, -900.0f}, {1, 7, 0, -1.0f},

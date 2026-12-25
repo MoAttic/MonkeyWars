@@ -50,6 +50,8 @@ rage_test_layer(slice .
 rage_test_layer(slice code/common/tests com_test_crash_report com_test_sim_determinism_sweep
     com_test_inputlatch_sweep)
 rage_test_layer(slice code/sys/tests sys_test_jobs_stress)
+# Every pair of hundreds of graph points.
+rage_test_layer(slice code/level/tests level_test_level_nav_dense)
 rage_test_layer(slice code/renderer/tests r_test_framequeue_stress r_test_plugin_smp)
 rage_test_layer(slice code/audio/tests s_test_thread_stress)
 rage_test_layer(slice code/common/tests com_test_simloop_stress)

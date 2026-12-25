@@ -294,9 +294,13 @@ static void test_refusals(void) {
     drop(&armor);
 }
 
-int main(void) {
-    test_graph();
-    test_dense();
-    test_refusals();
+/* The dense arena takes longer than a unit test may, so it is asked for by name and runs as its own slice test. */
+int main(int argc, char **argv) {
+    if (argc > 1 && !strcmp(argv[1], "dense")) {
+        test_dense();
+    } else {
+        test_graph();
+        test_refusals();
+    }
     return failures ? 1 : 0;
 }

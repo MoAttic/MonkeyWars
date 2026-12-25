@@ -17,3 +17,7 @@ foreach(source IN LISTS sources)
     add_test(NAME ${test} COMMAND ${test})
     set_tests_properties(${test} PROPERTIES TIMEOUT 10)
 endforeach()
+
+# The arena with hundreds of points, a slice test by cmake/test_layers.cmake.
+add_test(NAME level_test_level_nav_dense COMMAND level_test_level_nav dense)
+set_tests_properties(level_test_level_nav_dense PROPERTIES TIMEOUT 10)

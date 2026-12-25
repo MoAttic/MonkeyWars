@@ -240,7 +240,7 @@ static void check_polyphony(void) {
         CHECK(S_MixerActiveVoices(m) == MOTECH_AUDIO_MAX_VOICES);
         int16_t out[2 * 128];
         CHECK(S_MixerMix(m, out, 128) == 128);
-        for (size_t i = 0; i < 2 * 128; i++)
+        for (size_t i = 0; i < sizeof out / sizeof out[0]; i++)
             CHECK(round % 2 ? out[i] < -20000 : out[i] > 20000);
         for (size_t i = 0; i < MOTECH_AUDIO_MAX_VOICES; i++)
             CHECK(S_MixerStop(m, ids[i]) == MOTECH_OK);
@@ -323,9 +323,10 @@ static void check_pitch_extremes(void) {
     static const uint32_t ranges[][2] = {{0, 1}, {6, 7}, {0, 7}, {5, 7}};
     /* heap sounds of the exact size, so a read past the end is caught by the sanitizer */
     for (uint32_t channels = 1; channels <= 2; channels++) {
-        int16_t *data = calloc(7u * channels, sizeof *data);
+        const size_t samples = (size_t)7 * channels;
+        int16_t *data = calloc(samples, sizeof *data);
         CHECK(data != nullptr);
-        for (size_t i = 0; i < 7u * channels; i++)
+        for (size_t i = 0; i < samples; i++)
             data[i] = i % 2 ? INT16_MIN : INT16_MAX;
         const MoTechPcm pcm = {data, 7, channels, RATE};
         for (size_t r = 0; r < sizeof ranges / sizeof ranges[0]; r++) {

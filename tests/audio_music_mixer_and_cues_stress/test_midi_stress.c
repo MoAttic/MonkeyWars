@@ -353,7 +353,8 @@ static void check_loops(const S_MidiBank *bank) {
     put_loop(&f, 100, 4, 0, 0);
     finish(&f, 0);
     size_t frames = play_out(&f, bank, 100000);
-    CHECK(frames >= 5 * 400 && frames < 5 * 400 + 1000);
+    const size_t passes = 5; /* 400 frames each */
+    CHECK(frames >= passes * 400 && frames < passes * 400 + 1000);
 
     /* two counted loops to the same event nest: the inner one runs again on every turn of the outer
      * one */
@@ -363,7 +364,8 @@ static void check_loops(const S_MidiBank *bank) {
     put_loop(&f, 0, 254, 0, 0);
     finish(&f, 1);
     frames = play_out(&f, bank, 1000000);
-    CHECK(frames >= 4u * 255 * 255 && frames < 1000000);
+    const size_t turns = 255; /* of each loop, one tick of 4 frames a turn of the inner one */
+    CHECK(frames >= turns * turns * 4 && frames < 1000000);
 
     /* 256 counted loops fit and one more does not */
     for (size_t loops = 256; loops <= 257; loops++) {

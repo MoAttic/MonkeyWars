@@ -165,8 +165,12 @@ static int read_pack(const MoTechHost *host, const char *path, void **data, size
         /* 64 frames for a cue, the length of the test bank's loops for its samples */
         static uint8_t wav[44 + 2 * TEST_BANK_SAMPLE_FRAMES];
         const uint32_t bytes = 2u * (sample ? (uint32_t)TEST_BANK_SAMPLE_FRAMES : 64u);
-        memcpy(wav, "RIFF\0\0\0\0WAVEfmt \20\0\0\0\1\0\1\0\0\0\0\0\0\0\0\0\2\0\20\0data\0\0\0\0",
-               44);
+        /* a 16 bit mono PCM header, the sizes and rates written below */
+        static const uint8_t head[44] = {'R', 'I', 'F', 'F', 0,   0,   0,   0, 'W', 'A', 'V',
+                                         'E', 'f', 'm', 't', ' ', 16,  0,   0, 0,   1,   0,
+                                         1,   0,   0,   0,   0,   0,   0,   0, 0,   0,   2,
+                                         0,   16,  0,   'd', 'a', 't', 'a', 0, 0,   0,   0};
+        memcpy(wav, head, sizeof head);
         bank_put32(wav + 4, 36 + bytes);
         bank_put32(wav + 24, TEST_BANK_RATE);
         bank_put32(wav + 28, 2 * TEST_BANK_RATE);

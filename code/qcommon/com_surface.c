@@ -5,10 +5,15 @@
  */
 #include "qcommon/com_surface.h"
 
+#include <math.h>
 #include <string.h>
 
 static bool surface_ok(const Com_SurfaceMap *map, int surface) {
     return map != NULL && surface >= 0 && surface < map->surface_count;
+}
+
+static bool positive(float value) {
+    return value > 0.0f && isfinite(value);
 }
 
 int Com_SurfaceMapInit(Com_SurfaceMap *map, int seat_count) {
@@ -21,8 +26,9 @@ int Com_SurfaceMapInit(Com_SurfaceMap *map, int seat_count) {
 }
 
 int Com_SurfaceMapAdd(Com_SurfaceMap *map, Com_SurfaceKind kind, float width, float height, int window, int *out) {
-    if (map == NULL || out == NULL || map->surface_count >= COM_SURFACE_MAX || !(width > 0.0f) ||
-        !(height > 0.0f) || window < 0 || (kind != COM_SURFACE_SHARED && kind != COM_SURFACE_DEDICATED)) {
+    if (map == NULL || out == NULL || map->surface_count >= COM_SURFACE_MAX || !positive(width) ||
+        !positive(height) || !positive(width / height) || window < 0 ||
+        (kind != COM_SURFACE_SHARED && kind != COM_SURFACE_DEDICATED)) {
         return COM_SURFACE_ERR_RANGE;
     }
     Com_Surface *surface = &map->surfaces[map->surface_count];
@@ -38,7 +44,7 @@ int Com_SurfaceMapAdd(Com_SurfaceMap *map, Com_SurfaceKind kind, float width, fl
 int Com_SurfaceMapSplit(Com_SurfaceMap *map, int surface, int first_seat, const Com_ViewportSpec *spec,
                         float base_aspect) {
     if (!surface_ok(map, surface) || spec == NULL || first_seat < 0 || spec->count < 1 ||
-        first_seat + spec->count > map->seat_count) {
+        first_seat > map->seat_count - spec->count || !positive(base_aspect)) {
         return COM_SURFACE_ERR_RANGE;
     }
     Com_Surface *target = &map->surfaces[surface];
@@ -72,7 +78,7 @@ int Com_SurfaceMapSplit(Com_SurfaceMap *map, int surface, int first_seat, const 
 }
 
 int Com_SurfaceMapDedicate(Com_SurfaceMap *map, int seat, int surface, float base_aspect) {
-    if (!surface_ok(map, surface) || seat < 0 || seat >= map->seat_count) {
+    if (!surface_ok(map, surface) || seat < 0 || seat >= map->seat_count || !positive(base_aspect)) {
         return COM_SURFACE_ERR_RANGE;
     }
     Com_Surface *target = &map->surfaces[surface];

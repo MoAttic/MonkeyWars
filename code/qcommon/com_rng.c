@@ -33,7 +33,7 @@ static bool seeded;
  */
 static void require_seed(const char *caller) {
     if (!seeded) {
-        fprintf(stderr, "rng: %s was called before Com_RngReseed\n", caller);
+        (void)fprintf(stderr, "rng: %s was called before Com_RngReseed\n", caller);
         abort();
     }
 }
@@ -41,7 +41,7 @@ static void require_seed(const char *caller) {
 /** Moves the event generator one step and gives bits 16 to 30 of its new state. */
 static uint32_t event_next(void) {
     event_state = event_state * EVENT_MULTIPLIER + EVENT_INCREMENT;
-    return event_state >> 16 & 0x7FFFu;
+    return event_state >> 16U & 0x7FFFU;
 }
 
 void Com_RngReseed(uint64_t seed) {
@@ -107,7 +107,7 @@ int Com_RngSharedRead(const uint8_t *bytes, size_t size) {
 MoTechRng *Com_RngLocal(Com_RngModule module) {
     require_seed(__func__);
     if ((unsigned)module >= COM_RNG_MODULE_COUNT) {
-        fprintf(stderr, "rng: %u names no local module\n", (unsigned)module);
+        (void)fprintf(stderr, "rng: %u names no local module\n", (unsigned)module);
         abort();
     }
     return &local_random[module];

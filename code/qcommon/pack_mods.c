@@ -100,14 +100,16 @@ static int display_name(const char *user, const char *id, char **name)
     }
     void *bytes = nullptr;
     size_t size = 0;
-    if (fs->read(fs->self, path, MOD_JSON_LIMIT, &bytes, &size) != MOTECH_OK) return MOTECH_ERR_FORMAT;
+    const int read = fs->read(fs->self, path, MOD_JSON_LIMIT, &bytes, &size);
+    if (read != MOTECH_OK) return read == MOTECH_ERR_NOMEM ? read : MOTECH_ERR_FORMAT;
     Com_Json *info = Com_JsonParse(bytes, size);
     free(bytes);
     size_t version_length = 0, name_length = 0;
     const char *version = Com_JsonGetString(Com_JsonMember(info, "version"), &version_length);
     const char *title = Com_JsonGetString(Com_JsonMember(info, "name"), &name_length);
     int status = MOTECH_OK;
-    if (!Com_JsonIsObject(info) || !version || strcmp(version, "1.1") != 0 || (title && !printable(title, name_length)))
+    if (!Com_JsonIsObject(info) || !version || version_length != 3 || memcmp(version, "1.1", 3) != 0 ||
+        (Com_JsonContains(info, "name") && (!title || !printable(title, name_length))))
         status = MOTECH_ERR_FORMAT;
     else {
         *name = copy_text(title ? title : id);
@@ -119,7 +121,6 @@ static int display_name(const char *user, const char *id, char **name)
 
 typedef struct {
     const char *user;
-    int status;
 } Listing;
 
 /**
@@ -137,13 +138,13 @@ static int collect(void *user, const char *entry)
         fs->kind(fs->self, path) != MOTECH_FS_DIR)
         return 0;
     if (!motech_pack_name_valid(entry)) {
-        fprintf(stderr, "mods: %s is not a valid mod name (a-z 0-9 _ -) and is left out\n", entry);
+        (void)fprintf(stderr, "mods: %s is not a valid mod name (a-z 0-9 _ -) and is left out\n", entry);
         return 0;
     }
     char *name = nullptr;
     const int status = display_name(listing->user, entry, &name);
     if (status == MOTECH_ERR_FORMAT) {
-        fprintf(stderr, "mods: %s has no valid mod.json (version 1.1, printable name) and is left out\n", entry);
+        (void)fprintf(stderr, "mods: %s has no valid mod.json (version 1.1, printable name) and is left out\n", entry);
         return 0;
     }
     if (status != MOTECH_OK) return status;
@@ -172,7 +173,7 @@ int Mods_Open(const char *user, const char *fs_game, ModSave save)
     if (status == MOTECH_OK && snprintf(dir, sizeof dir, "%s/" MOTECH_PACK_MODS_DIR, user) >= (int)sizeof dir)
         status = MOTECH_ERR_INVALID;
     if (status == MOTECH_OK && fs->kind(fs->self, dir) == MOTECH_FS_DIR) {
-        Listing listing = {user, MOTECH_OK};
+        Listing listing = {user};
         status = fs->list(fs->self, dir, collect, &listing);
     }
     if (status == MOTECH_OK && choice_count > 1) qsort(choices + 1, choice_count - 1, sizeof *choices, by_id);

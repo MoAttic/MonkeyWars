@@ -14,7 +14,8 @@ enum { COM_VIEWPORT_MAX_CELLS = 16 };
 typedef enum {
     COM_VIEWPORT_OK = 0,
     COM_VIEWPORT_ERR_RANGE = -1,   /* a count or cell outside 1 to COM_VIEWPORT_MAX_CELLS */
-    COM_VIEWPORT_ERR_SURFACE = -2, /* a size that is not positive, or a safe zone that leaves no area */
+    COM_VIEWPORT_ERR_SURFACE = -2, /* a size or aspect that is not positive and finite, or a safe zone that leaves no
+                                      area */
     COM_VIEWPORT_ERR_CELLS = -3    /* a cell map that repeats a cell or names one outside the grid */
 } Com_ViewportStatus;
 
@@ -70,6 +71,7 @@ int Com_ViewportRect(const Com_ViewportGrid *grid, int view, Com_ViewRect *out);
 /**
  * Gives the aspect a view renders with when the whole surface has the base aspect, the cell shape the projection
  * is built for: base * rows / columns. It ignores the safe zone so a view keeps one projection as the margin changes.
+ * Gives 0 for no grid or a base aspect that is not positive and finite.
  */
 float Com_ViewportProjectionAspect(const Com_ViewportGrid *grid, float base_aspect);
 

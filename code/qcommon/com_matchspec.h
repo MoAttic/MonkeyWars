@@ -70,7 +70,7 @@ int Com_MatchCharacterFind(const char *text);
 /* A mode by 1, 2, "fragtag", "frag-tag", "bloodlust" or "individual"; 0 when none matches. */
 int Com_MatchModeFind(const char *text);
 const char *Com_MatchModeName(int mode);
-/* The whole decimal number text in lo..hi into *out; false otherwise. */
+/* The whole decimal number text in lo..hi into *out; false otherwise, a blank or a plus sign included. */
 bool Com_MatchParseInt(const char *text, int lo, int hi, int *out);
 /* A comma separated list of up to one entry per seat into out (COM_MATCH_SEATS ints); entries of "-" or "random" give
  * -1, the others go through find. Seats the list leaves out keep their value, and a refusal changes nothing. On a
@@ -78,7 +78,7 @@ bool Com_MatchParseInt(const char *text, int lo, int hi, int *out);
 bool Com_MatchParseSeats(const char *value, int (*find)(const char *), int *out, const char *what, char *err,
                          size_t err_size);
 
-/* Seat ids as text, "-" for -1: "0,3,8,5". Returns the length, or 0 when it does not fit. */
+/* Seat ids as text, "-" for -1: "0,3,8,5". Returns the length, or 0 with an empty out when it does not fit. */
 size_t Com_MatchSeatsFormat(const int *seats, char *out, size_t capacity);
 
 /* Quickmatch with one human on arena 0, Frag Tag, three bots, difficulty 2 and the cartridge's own picks. */
@@ -88,7 +88,7 @@ bool Com_MatchSpecDemo(size_t index, Com_MatchSpec *spec);
 int Com_MatchDemoCharacter(int index); /* the demo character list {0, 3, 8, 5}, index 0..3, -1 outside */
 /* Parses one field's text into spec without the cross field rules. False, with the reason in err, and spec unchanged. */
 bool Com_MatchSpecSet(Com_MatchSpec *spec, Com_MatchField field, const char *value, char *err, size_t err_size);
-/* The cameras a spec renders: its viewports when set, else one per bot, else 1. */
+/* The cameras a spec renders: its viewports when set, else one per bot, else 1. 0 for no spec. */
 int Com_MatchCameras(const Com_MatchSpec *spec);
 /* Reads the arguments of the demo command, [players [cameras [arena [mode]]]], onto a copy of *spec and validates it:
  * players is the bot count 2 to 4, cameras is 1 to that count and defaults to it, arena and mode go through the same

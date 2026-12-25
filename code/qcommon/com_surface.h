@@ -51,7 +51,10 @@ typedef struct {
 /** Starts a map for seat_count seats with no surfaces. */
 int Com_SurfaceMapInit(Com_SurfaceMap *map, int seat_count);
 
-/** Adds a surface and gives its index in *out. */
+/**
+ * Adds a surface and gives its index in *out. A size or aspect that is not positive and finite is
+ * COM_SURFACE_ERR_RANGE, as is such a base aspect in Com_SurfaceMapSplit and Com_SurfaceMapDedicate.
+ */
 int Com_SurfaceMapAdd(Com_SurfaceMap *map, Com_SurfaceKind kind, float width, float height, int window, int *out);
 
 /**

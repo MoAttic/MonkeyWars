@@ -12,7 +12,11 @@
 extern "C" {
 #endif
 
-enum { COM_JSON_MAX_DOCUMENT_BYTES = 1024 * 1024 };
+enum {
+    COM_JSON_MAX_DOCUMENT_BYTES = 1024 * 1024,
+    COM_JSON_MAX_DEPTH = 512, /* containers inside one another: the reader, the writer and the copy refuse more */
+    COM_JSON_MAX_INDENT = 16  /* spaces a level the writer accepts */
+};
 
 typedef enum {
     COM_JSON_NULL,
@@ -48,7 +52,8 @@ bool Com_JsonIsString(const Com_Json *value);
 bool Com_JsonIsArray(const Com_Json *value);
 bool Com_JsonIsObject(const Com_Json *value);
 bool Com_JsonGetBool(const Com_Json *value);
-/* A number as a long long (an UNSIGNED value wraps, a FLOAT value truncates). 0 for any other value. */
+/* A number as a long long (an UNSIGNED value wraps, a FLOAT value truncates and stops at the ends of the range, NaN
+ * is 0). 0 for any other value. */
 long long Com_JsonGetInteger(const Com_Json *value);
 double Com_JsonGetNumber(const Com_Json *value);
 /* The string bytes, always NUL terminated after length. NULL for any other value. */
@@ -73,10 +78,12 @@ void Com_JsonErase(Com_Json *object, const char *key);
 void Com_JsonEraseAt(Com_Json *object, size_t index);
 bool Com_JsonAppend(Com_Json *array, Com_Json *value);
 
-/* Strict RFC 8259 text with an optional UTF-8 byte order mark: NULL when it is not one whole JSON value. */
+/* Strict RFC 8259 text with an optional UTF-8 byte order mark: NULL when it is not one whole JSON value or nests past
+ * COM_JSON_MAX_DEPTH. */
 Com_Json *Com_JsonParse(const char *text, size_t length);
 /* The text of a value (malloc'd, NUL terminated). indent below 0 is the compact form, else members go one to a line
- * with indent spaces a level. NULL when a string is not valid UTF-8 or memory is gone. */
+ * with indent spaces a level. NULL when a string is not valid UTF-8, indent is above COM_JSON_MAX_INDENT, the value
+ * nests past COM_JSON_MAX_DEPTH or memory is gone. */
 char *Com_JsonDump(const Com_Json *value, int indent, size_t *length);
 /* A number as the writer prints it, into out (at least 32 bytes). */
 void Com_JsonFormatNumber(double value, char *out, size_t capacity);

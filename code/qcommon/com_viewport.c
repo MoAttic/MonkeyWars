@@ -11,7 +11,15 @@
 static constexpr float TIE_EPSILON = 1.0e-4f;
 
 static int cell_total(const Com_ViewportSpec *spec) {
-    return spec->cell_count > 0 ? spec->cell_count : spec->count;
+    return spec->cell_count != 0 ? spec->cell_count : spec->count;
+}
+
+static bool positive(float value) {
+    return value > 0.0f && isfinite(value);
+}
+
+static bool margin_ok(float value) {
+    return value >= 0.0f && isfinite(value);
 }
 
 /**
@@ -31,8 +39,9 @@ int Com_ViewportPlan(const Com_ViewportSpec *spec, Com_ViewportGrid *grid) {
         cells > COM_VIEWPORT_MAX_CELLS) {
         return COM_VIEWPORT_ERR_RANGE;
     }
-    if (!(spec->width > 0.0f) || !(spec->height > 0.0f) || !(spec->ideal_cell_aspect > 0.0f) ||
-        spec->safe.left < 0.0f || spec->safe.top < 0.0f || spec->safe.right < 0.0f || spec->safe.bottom < 0.0f) {
+    if (!positive(spec->width) || !positive(spec->height) || !positive(spec->ideal_cell_aspect) ||
+        !margin_ok(spec->safe.left) || !margin_ok(spec->safe.top) || !margin_ok(spec->safe.right) ||
+        !margin_ok(spec->safe.bottom)) {
         return COM_VIEWPORT_ERR_SURFACE;
     }
     float left = 0.0f;
@@ -59,37 +68,50 @@ int Com_ViewportPlan(const Com_ViewportSpec *spec, Com_ViewportGrid *grid) {
         }
     }
     const float surface_aspect = spec->width / spec->height;
+    if (!positive(surface_aspect)) {
+        return COM_VIEWPORT_ERR_SURFACE;
+    }
     if (spec->columns < 0 || spec->columns > cells) {
         return COM_VIEWPORT_ERR_RANGE;
     }
     int best_columns = spec->columns;
-    float best_score = INFINITY;
-    for (int columns = 1; spec->columns == 0 && columns <= cells; columns++) {
-        const int rows = (cells + columns - 1) / columns;
-        const float score = grid_score(surface_aspect, spec->ideal_cell_aspect, columns, rows);
-        const bool tied = fabsf(score - best_score) <= TIE_EPSILON;
-        if (score < best_score - TIE_EPSILON || (tied && spec->prefer_columns)) {
-            best_columns = columns;
-            best_score = score;
+    if (best_columns == 0) {
+        /* One column stands until another grid scores better, so an extreme aspect still has a grid. */
+        best_columns = 1;
+        float best_score = grid_score(surface_aspect, spec->ideal_cell_aspect, 1, cells);
+        for (int columns = 2; columns <= cells; columns++) {
+            const int rows = (cells + columns - 1) / columns;
+            const float score = grid_score(surface_aspect, spec->ideal_cell_aspect, columns, rows);
+            const bool tied = fabsf(score - best_score) <= TIE_EPSILON;
+            if (score < best_score - TIE_EPSILON || (tied && spec->prefer_columns)) {
+                best_columns = columns;
+                best_score = score;
+            }
         }
     }
+    const int best_rows = (cells + best_columns - 1) / best_columns;
+    const float cell_width = width / (float)best_columns;
+    const float cell_height = height / (float)best_rows;
+    if (!positive(cell_width) || !positive(cell_height) || !positive(cell_width / cell_height)) {
+        return COM_VIEWPORT_ERR_SURFACE;
+    }
     grid->columns = best_columns;
-    grid->rows = (cells + best_columns - 1) / best_columns;
+    grid->rows = best_rows;
     grid->cell_count = cells;
     grid->views = spec->count;
     grid->width = width;
     grid->height = height;
     grid->left = left;
     grid->top = top;
-    grid->cell_width = width / (float)grid->columns;
-    grid->cell_height = height / (float)grid->rows;
+    grid->cell_width = cell_width;
+    grid->cell_height = cell_height;
     grid->centre_last_row = spec->centre_last_row;
     grid->cells = spec->cells;
     return COM_VIEWPORT_OK;
 }
 
 int Com_ViewportRect(const Com_ViewportGrid *grid, int view, Com_ViewRect *out) {
-    if (grid == NULL || out == NULL || view < 0 || view >= grid->views) {
+    if (grid == NULL || out == NULL || view < 0 || view >= grid->views || grid->columns < 1) {
         return COM_VIEWPORT_ERR_RANGE;
     }
     const int cell = grid->cells != NULL ? grid->cells[view] : view;
@@ -109,6 +131,9 @@ int Com_ViewportRect(const Com_ViewportGrid *grid, int view, Com_ViewRect *out) 
 }
 
 float Com_ViewportProjectionAspect(const Com_ViewportGrid *grid, float base_aspect) {
+    if (grid == NULL || grid->columns < 1 || !positive(base_aspect)) {
+        return 0.0f;
+    }
     return base_aspect * (float)grid->rows / (float)grid->columns;
 }
 

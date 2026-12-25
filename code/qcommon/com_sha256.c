@@ -22,12 +22,12 @@ static void block(uint32_t h[8], const uint8_t bytes[64]) {
     };
     uint32_t w[64];
     for (size_t i = 0; i < 16; ++i)
-        w[i] = (uint32_t)bytes[i * 4] << 24 | (uint32_t)bytes[i * 4 + 1] << 16 |
-               (uint32_t)bytes[i * 4 + 2] << 8 | bytes[i * 4 + 3];
+        w[i] = (uint32_t)bytes[i * 4] << 24U | (uint32_t)bytes[i * 4 + 1] << 16U |
+               (uint32_t)bytes[i * 4 + 2] << 8U | (uint32_t)bytes[i * 4 + 3];
     for (size_t i = 16; i < 64; ++i) {
         uint32_t a = w[i - 15], b = w[i - 2];
-        w[i] = w[i - 16] + (rotate(a, 7) ^ rotate(a, 18) ^ (a >> 3)) + w[i - 7] +
-               (rotate(b, 17) ^ rotate(b, 19) ^ (b >> 10));
+        w[i] = w[i - 16] + (rotate(a, 7) ^ rotate(a, 18) ^ (a >> 3U)) + w[i - 7] +
+               (rotate(b, 17) ^ rotate(b, 19) ^ (b >> 10U));
     }
     uint32_t a = h[0], b = h[1], c = h[2], d = h[3], e = h[4], f = h[5], g = h[6], v = h[7];
     for (size_t i = 0; i < 64; ++i) {
@@ -61,6 +61,8 @@ void Com_SHA256Begin(ComSHA256 *state) {
 }
 void Com_SHA256Update(ComSHA256 *state, const void *data, size_t size) {
     const uint8_t *bytes = data;
+    if (!size)
+        return; /* an empty part may come with no pointer at all */
     state->total += size;
     if (state->filled) {
         size_t take = 64 - state->filled;
@@ -96,9 +98,9 @@ void Com_SHA256End(ComSHA256 *state, char output[65]) {
         block(state->h, tail + 64);
     static const char hex[] = "0123456789abcdef";
     for (size_t i = 0; i < 32; ++i) {
-        uint8_t b = (uint8_t)(state->h[i / 4] >> (24 - (i % 4) * 8));
-        output[i * 2] = hex[b >> 4];
-        output[i * 2 + 1] = hex[b & 15];
+        const uint32_t b = (state->h[i / 4] >> (24U - (i % 4) * 8U)) & 255U;
+        output[i * 2] = hex[b >> 4U];
+        output[i * 2 + 1] = hex[b & 15U];
     }
     output[64] = 0;
 }

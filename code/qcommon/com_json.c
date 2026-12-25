@@ -1,7 +1,4 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-#ifndef _WIN32
-#define _POSIX_C_SOURCE 200809L
-#endif
 #include "com_json.h"
 
 #include <errno.h>
@@ -87,6 +84,8 @@ Com_Json *Com_JsonFloat(double number)
 
 static char *CopyBytes(const char *bytes, size_t length)
 {
+    if ((!bytes && length) || length == SIZE_MAX)
+        return NULL;
     char *copy = malloc(length + 1);
     if (!copy)
         return NULL;
@@ -115,7 +114,7 @@ Com_Json *Com_JsonStringN(const char *text, size_t length)
     return bytes ? TakeString(bytes, length) : NULL;
 }
 
-Com_Json *Com_JsonString(const char *text) { return Com_JsonStringN(text, strlen(text)); }
+Com_Json *Com_JsonString(const char *text) { return text ? Com_JsonStringN(text, strlen(text)) : NULL; }
 
 /* Frees a tree without recursion, so a deeply nested file read from the disk never runs out of stack. */
 void Com_JsonFree(Com_Json *value)
@@ -131,7 +130,7 @@ void Com_JsonFree(Com_Json *value)
                 size_t grown = capacity ? capacity : 16;
                 while (grown < count + children)
                     grown *= 2;
-                Com_Json **bigger = realloc(stack, grown * sizeof *bigger);
+                Com_Json **bigger = (Com_Json **)realloc((void *)stack, grown * sizeof *bigger);
                 if (bigger) {
                     stack = bigger;
                     capacity = grown;
@@ -152,7 +151,7 @@ void Com_JsonFree(Com_Json *value)
         free(value);
         value = count ? stack[--count] : NULL;
     }
-    free(stack);
+    free((void *)stack);
 }
 
 Com_JsonKind Com_JsonType(const Com_Json *value) { return value ? value->type : COM_JSON_NULL; }
@@ -175,12 +174,22 @@ bool Com_JsonIsNumber(const Com_Json *value)
 
 bool Com_JsonGetBool(const Com_Json *value) { return Com_JsonIsBool(value) && value->as.boolean; }
 
+/* A double outside the long long range has no conversion, so it stops at the nearest end. */
+static long long Truncate(double number)
+{
+    if (isnan(number))
+        return 0;
+    if (number >= 0x1p63)
+        return LLONG_MAX;
+    return number < -0x1p63 ? LLONG_MIN : (long long)number;
+}
+
 long long Com_JsonGetInteger(const Com_Json *value)
 {
     switch (Com_JsonType(value)) {
     case COM_JSON_INTEGER: return value->as.integer;
     case COM_JSON_UNSIGNED: return (long long)value->as.whole;
-    case COM_JSON_FLOAT: return (long long)value->as.number;
+    case COM_JSON_FLOAT: return Truncate(value->as.number);
     default: return 0;
     }
 }
@@ -263,7 +272,7 @@ static size_t Locate(const Com_Json *object, const char *key, size_t length, boo
 
 Com_Json *Com_JsonMemberN(const Com_Json *object, const char *key, size_t length)
 {
-    if (!Com_JsonIsObject(object))
+    if (!Com_JsonIsObject(object) || !key)
         return NULL;
     bool found;
     const size_t index = Locate(object, key, length, &found);
@@ -272,12 +281,12 @@ Com_Json *Com_JsonMemberN(const Com_Json *object, const char *key, size_t length
 
 Com_Json *Com_JsonMember(const Com_Json *object, const char *key)
 {
-    return Com_JsonMemberN(object, key, strlen(key));
+    return key ? Com_JsonMemberN(object, key, strlen(key)) : NULL;
 }
 
 bool Com_JsonContains(const Com_Json *object, const char *key)
 {
-    if (!Com_JsonIsObject(object))
+    if (!Com_JsonIsObject(object) || !key)
         return false;
     bool found;
     (void)Locate(object, key, strlen(key), &found);
@@ -296,6 +305,8 @@ static bool TakeMember(Com_Json *object, char *key, size_t length, Com_Json *val
     const size_t index = Locate(object, key, length, &found);
     if (found) {
         free(key);
+        if (object->as.object.members[index].value == value)
+            return true; /* the member set to itself: freeing it first would leave it dangling */
         Com_JsonFree(object->as.object.members[index].value);
         object->as.object.members[index].value = value;
         return true;
@@ -322,7 +333,7 @@ static bool TakeMember(Com_Json *object, char *key, size_t length, Com_Json *val
 
 bool Com_JsonSetN(Com_Json *object, const char *key, size_t length, Com_Json *value)
 {
-    char *copy = CopyBytes(key, length);
+    char *copy = key ? CopyBytes(key, length) : NULL;
     if (!copy) {
         Com_JsonFree(value);
         return false;
@@ -332,7 +343,7 @@ bool Com_JsonSetN(Com_Json *object, const char *key, size_t length, Com_Json *va
 
 bool Com_JsonSet(Com_Json *object, const char *key, Com_Json *value)
 {
-    return Com_JsonSetN(object, key, strlen(key), value);
+    return Com_JsonSetN(object, key, key ? strlen(key) : 0, value);
 }
 
 Com_Json *Com_JsonSection(Com_Json *document, const char *key)
@@ -358,7 +369,7 @@ void Com_JsonEraseAt(Com_Json *object, size_t index)
 
 void Com_JsonErase(Com_Json *object, const char *key)
 {
-    if (!Com_JsonIsObject(object))
+    if (!Com_JsonIsObject(object) || !key)
         return;
     bool found;
     const size_t index = Locate(object, key, strlen(key), &found);
@@ -374,7 +385,7 @@ bool Com_JsonAppend(Com_Json *array, Com_Json *value)
     }
     if (array->as.array.count == array->as.array.capacity) {
         const size_t grown = array->as.array.capacity ? array->as.array.capacity * 2 : 8;
-        Com_Json **bigger = realloc(array->as.array.items, grown * sizeof *bigger);
+        Com_Json **bigger = (Com_Json **)realloc((void *)array->as.array.items, grown * sizeof *bigger);
         if (!bigger) {
             Com_JsonFree(value);
             return false;
@@ -386,8 +397,11 @@ bool Com_JsonAppend(Com_Json *array, Com_Json *value)
     return true;
 }
 
-Com_Json *Com_JsonCopy(const Com_Json *value)
+/* level is the number of containers around value, which bounds the recursion. */
+static Com_Json *CopyAt(const Com_Json *value, int level)
 {
+    if (level >= COM_JSON_MAX_DEPTH && (Com_JsonIsArray(value) || Com_JsonIsObject(value)))
+        return NULL;
     switch (Com_JsonType(value)) {
     case COM_JSON_NULL: return Com_JsonNull();
     case COM_JSON_BOOL: return Com_JsonBool(value->as.boolean);
@@ -398,7 +412,7 @@ Com_Json *Com_JsonCopy(const Com_Json *value)
     case COM_JSON_ARRAY: {
         Com_Json *copy = Com_JsonArray();
         for (size_t i = 0; copy && i < value->as.array.count; ++i)
-            if (!Com_JsonAppend(copy, Com_JsonCopy(value->as.array.items[i]))) {
+            if (!Com_JsonAppend(copy, CopyAt(value->as.array.items[i], level + 1))) {
                 Com_JsonFree(copy);
                 copy = NULL;
             }
@@ -408,7 +422,7 @@ Com_Json *Com_JsonCopy(const Com_Json *value)
         Com_Json *copy = Com_JsonObject();
         for (size_t i = 0; copy && i < value->as.object.count; ++i) {
             const Member *member = &value->as.object.members[i];
-            if (!Com_JsonSetN(copy, member->key, member->length, Com_JsonCopy(member->value))) {
+            if (!Com_JsonSetN(copy, member->key, member->length, CopyAt(member->value, level + 1))) {
                 Com_JsonFree(copy);
                 copy = NULL;
             }
@@ -418,6 +432,8 @@ Com_Json *Com_JsonCopy(const Com_Json *value)
     }
     return NULL;
 }
+
+Com_Json *Com_JsonCopy(const Com_Json *value) { return CopyAt(value, 0); }
 
 /* ---- UTF-8 ---- */
 /* The length of the well formed UTF-8 sequence at text (RFC 3629: no overlong form, no surrogate, nothing above
@@ -469,10 +485,14 @@ static void Put(Buffer *buffer, const void *bytes, size_t length)
 {
     if (buffer->failed)
         return;
+    if (length >= SIZE_MAX - buffer->length) {
+        buffer->failed = true;
+        return;
+    }
     if (buffer->length + length + 1 > buffer->capacity) {
         size_t grown = buffer->capacity ? buffer->capacity : 64;
         while (grown < buffer->length + length + 1)
-            grown *= 2;
+            grown = grown > SIZE_MAX / 2 ? SIZE_MAX : grown * 2;
         char *bigger = realloc(buffer->data, grown);
         if (!bigger) {
             buffer->failed = true;
@@ -533,19 +553,19 @@ static void PutCodePoint(Buffer *buffer, unsigned code)
         bytes[0] = (char)code;
         length = 1;
     } else if (code < 0x800) {
-        bytes[0] = (char)(0xC0 | (code >> 6));
-        bytes[1] = (char)(0x80 | (code & 0x3F));
+        bytes[0] = (char)(0xC0U | (code >> 6U));
+        bytes[1] = (char)(0x80U | (code & 0x3FU));
         length = 2;
     } else if (code < 0x10000) {
-        bytes[0] = (char)(0xE0 | (code >> 12));
-        bytes[1] = (char)(0x80 | ((code >> 6) & 0x3F));
-        bytes[2] = (char)(0x80 | (code & 0x3F));
+        bytes[0] = (char)(0xE0U | (code >> 12U));
+        bytes[1] = (char)(0x80U | ((code >> 6U) & 0x3FU));
+        bytes[2] = (char)(0x80U | (code & 0x3FU));
         length = 3;
     } else {
-        bytes[0] = (char)(0xF0 | (code >> 18));
-        bytes[1] = (char)(0x80 | ((code >> 12) & 0x3F));
-        bytes[2] = (char)(0x80 | ((code >> 6) & 0x3F));
-        bytes[3] = (char)(0x80 | (code & 0x3F));
+        bytes[0] = (char)(0xF0U | (code >> 18U));
+        bytes[1] = (char)(0x80U | ((code >> 12U) & 0x3FU));
+        bytes[2] = (char)(0x80U | ((code >> 6U) & 0x3FU));
+        bytes[3] = (char)(0x80U | (code & 0x3FU));
         length = 4;
     }
     Put(buffer, bytes, length);
@@ -592,7 +612,7 @@ static bool ReadString(Cursor *cursor, char **out, size_t *length)
                     cursor->at += 2;
                     if (!Hex4(cursor, &low) || low < 0xDC00 || low > 0xDFFF)
                         goto fail;
-                    code = 0x10000 + ((code - 0xD800) << 10) + (low - 0xDC00);
+                    code = 0x10000U + ((code - 0xD800U) << 10U) + (low - 0xDC00U);
                 } else if (code >= 0xDC00 && code <= 0xDFFF) {
                     goto fail;
                 }
@@ -687,7 +707,7 @@ static Com_Json *ReadNumber(Cursor *cursor)
 static bool Literal(Cursor *cursor, const char *word)
 {
     const size_t length = strlen(word);
-    if ((size_t)(cursor->end - cursor->at) < length || memcmp(cursor->at, word, length))
+    if ((size_t)(cursor->end - cursor->at) < length || memcmp(cursor->at, word, length) != 0)
         return false;
     cursor->at += length;
     return true;
@@ -727,9 +747,12 @@ static bool ReadKey(Cursor *cursor, Frame *top)
     return true;
 }
 
-/* An explicit stack, not recursion: any depth a 1 MiB file can hold is read. */
+/* An explicit stack, so a hostile file cannot exhaust the call stack. Nesting past COM_JSON_MAX_DEPTH is refused,
+ * which keeps every parsed tree within what the writer and the copy accept. */
 Com_Json *Com_JsonParse(const char *text, size_t length)
 {
+    if (!text)
+        return NULL;
     Cursor cursor = {(const unsigned char *)text, (const unsigned char *)text + length};
     if (length >= 3 && !memcmp(text, "\xEF\xBB\xBF", 3))
         cursor.at += 3;
@@ -746,6 +769,8 @@ Com_Json *Com_JsonParse(const char *text, size_t length)
         const unsigned char c = *cursor.at;
         bool opened = false;
         if (c == '{' || c == '[') {
+            if (depth == COM_JSON_MAX_DEPTH)
+                goto done;
             ++cursor.at;
             value = c == '{' ? Com_JsonObject() : Com_JsonArray();
             opened = true;
@@ -826,14 +851,16 @@ done:
 static void PutExponent(Buffer *buffer, int exponent)
 {
     char text[16]; /* "e", a sign and up to 10 digits of an int */
-    snprintf(text, sizeof text, "e%c%02d", exponent < 0 ? '-' : '+', exponent < 0 ? -exponent : exponent);
+    (void)snprintf(text, sizeof text, "e%c%02d", exponent < 0 ? '-' : '+', exponent < 0 ? -exponent : exponent);
     PutText(buffer, text);
 }
 
 /* The shortest digits that read back as the same double, laid out as the settings files always had them: a whole value
- * keeps ".0", a decimal point is used from 1e-5 up to below 1e15, and an exponent has at least two digits. */
+ * keeps ".0", a decimal point is used from 1e-4 up to below 1e15, and an exponent has at least two digits. */
 void Com_JsonFormatNumber(double value, char *out, size_t capacity)
 {
+    if (!out || !capacity)
+        return;
     Buffer buffer = {0};
     if (!isfinite(value)) {
         PutText(&buffer, "null");
@@ -847,11 +874,11 @@ void Com_JsonFormatNumber(double value, char *out, size_t capacity)
         } else {
             char scientific[40];
             for (int precision = 0; precision <= 17; ++precision) {
-                snprintf(scientific, sizeof scientific, "%.*e", precision, value);
+                (void)snprintf(scientific, sizeof scientific, "%.*e", precision, value);
                 if (strtod(scientific, NULL) == value)
                     break;
             }
-            char digits[24];
+            char digits[24] = {'0'};
             int k = 0;
             const char *c = scientific;
             for (; *c && *c != 'e' && k < (int)sizeof digits - 1; ++c)
@@ -859,7 +886,7 @@ void Com_JsonFormatNumber(double value, char *out, size_t capacity)
                     digits[k++] = *c;
             while (*c && *c != 'e')
                 ++c;
-            const int exponent = *c ? atoi(c + 1) : 0;
+            const int exponent = *c ? (int)strtol(c + 1, NULL, 10) : 0;
             while (k > 1 && digits[k - 1] == '0')
                 --k;
             const int n = exponent + 1; /* the decimal point after n digits */
@@ -887,7 +914,7 @@ void Com_JsonFormatNumber(double value, char *out, size_t capacity)
             }
         }
     }
-    snprintf(out, capacity, "%s", buffer.failed || !buffer.data ? "null" : buffer.data);
+    (void)snprintf(out, capacity, "%s", buffer.failed || !buffer.data ? "null" : buffer.data);
     free(buffer.data);
 }
 
@@ -914,7 +941,7 @@ static bool PutQuoted(Buffer *buffer, const char *text, size_t length)
             ++i;
         } else if (c < 0x20) {
             char code[8];
-            snprintf(code, sizeof code, "\\u%04x", c);
+            (void)snprintf(code, sizeof code, "\\u%04x", c);
             PutText(buffer, code);
             ++i;
         } else {
@@ -932,7 +959,7 @@ static bool PutQuoted(Buffer *buffer, const char *text, size_t length)
 static void PutIndent(Buffer *buffer, int indent, int level)
 {
     PutChar(buffer, '\n');
-    for (int i = 0; i < indent * level; ++i)
+    for (int i = 0; i < indent * level; ++i) /* both are bounded, the product fits */
         PutChar(buffer, ' ');
 }
 
@@ -942,12 +969,20 @@ static bool PutValue(Buffer *buffer, const Com_Json *value, int indent, int leve
     switch (Com_JsonType(value)) {
     case COM_JSON_NULL: PutText(buffer, "null"); return true;
     case COM_JSON_BOOL: PutText(buffer, value->as.boolean ? "true" : "false"); return true;
-    case COM_JSON_INTEGER: snprintf(text, sizeof text, "%lld", value->as.integer); PutText(buffer, text); return true;
-    case COM_JSON_UNSIGNED: snprintf(text, sizeof text, "%llu", value->as.whole); PutText(buffer, text); return true;
+    case COM_JSON_INTEGER:
+        (void)snprintf(text, sizeof text, "%lld", value->as.integer);
+        PutText(buffer, text);
+        return true;
+    case COM_JSON_UNSIGNED:
+        (void)snprintf(text, sizeof text, "%llu", value->as.whole);
+        PutText(buffer, text);
+        return true;
     case COM_JSON_FLOAT: Com_JsonFormatNumber(value->as.number, text, sizeof text); PutText(buffer, text); return true;
     case COM_JSON_STRING: return PutQuoted(buffer, value->as.string.bytes, value->as.string.length);
     case COM_JSON_ARRAY:
     case COM_JSON_OBJECT: {
+        if (level >= COM_JSON_MAX_DEPTH)
+            return false;
         const bool object = value->type == COM_JSON_OBJECT;
         const size_t count = object ? value->as.object.count : value->as.array.count;
         PutChar(buffer, object ? '{' : '[');
@@ -978,6 +1013,8 @@ static bool PutValue(Buffer *buffer, const Com_Json *value, int indent, int leve
 
 char *Com_JsonDump(const Com_Json *value, int indent, size_t *length)
 {
+    if (indent > COM_JSON_MAX_INDENT)
+        return NULL;
     Buffer buffer = {0};
     if (!PutValue(&buffer, value, indent, 0) || buffer.failed) {
         free(buffer.data);
@@ -999,12 +1036,14 @@ static bool IsSeparator(char c) { return c == '/'; }
 
 char *Com_JsonJoin(const char *directory, const char *leaf)
 {
+    if (!directory || !leaf)
+        return NULL;
     const size_t length = strlen(directory), leaf_length = strlen(leaf);
     const size_t separate = length && !IsSeparator(directory[length - 1]) ? 1 : 0;
     char *path = malloc(length + separate + leaf_length + 1);
     if (!path)
         return NULL;
-    memcpy(path, directory, length);
+    memcpy(path, directory, length + 1); /* the separator or the leaf then overwrites the terminator */
     if (separate)
         path[length] = SEPARATOR;
     memcpy(path + length + separate, leaf, leaf_length + 1);

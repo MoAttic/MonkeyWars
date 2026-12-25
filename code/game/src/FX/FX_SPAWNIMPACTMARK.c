@@ -3,6 +3,7 @@
  * @module Effect world upkeep: impact marks, timed callbacks, the ribbons that follow an actor or a particle, and the
  * passes that draw them.
  */
+#include <math.h>
 #include <string.h>
 #include "COMMON/VECTOR4F.H"
 #include "RENDER/MATERIAL_COLOR_AND_FOG_VIEWS.H"
@@ -96,6 +97,11 @@ Particle *Fx_SpawnImpactMark(RibbonWorld *scene, CVector3 position, CVector3 nor
     IntrusiveList *list;
 
     if (scene == 0 || surface < 0 || surface >= FX_MARK_SURFACES) {
+        return 0;
+    }
+    /* The arc cosine under the rotation reads outside its table for a value that is not finite. */
+    if (!isfinite(position.x) || !isfinite(position.y) || !isfinite(position.z) || !isfinite(normal.x) ||
+        !isfinite(normal.y) || !isfinite(normal.z)) {
         return 0;
     }
     rotation = Graphu64_BuildDirectionQuaternion(&normal.x);

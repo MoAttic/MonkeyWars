@@ -2,9 +2,9 @@
 #define COMMON_GAMEPLAY_SETTINGS_H
 #include <stddef.h>
 #include "TYPES.H"
-/* Actual 0x96-byte player-settings records based at Game+0xD0.
+/* 0x98-byte player-settings records based at Game+0xD2.
  * ROM joining-player stores (+0x78/+0x7F) and exact transition caller
- * reads (+0x80/+0x95) corroborate the shared record. */
+ * reads (+0x80/+0x95) corroborate the shared record, watched follows them. */
 typedef struct Shared_PlayerSettingsRecord Shared_PlayerSettingsRecord;
 struct Shared_PlayerSettingsRecord {
     s16 total; /* +0x00: total statistic, Frontend_AwardMatchAchievements */
@@ -46,10 +46,12 @@ struct Shared_PlayerSettingsRecord {
     u8 team; /* +0x93: team index 0..2, joinTeamName(team * 17 + ...) */
     u8 controlMode; /* +0x94: set by opponent kind when stage opponents are placed */
     u8 active; /* +0x95: src/Playerai_HandlePlayerDeath_GameplaySettings.c */
+    u8 watched; /* +0x96: a bot with a view of its own */
 
 };
 #if defined(__i386__)
-_Static_assert(sizeof(Shared_PlayerSettingsRecord) == 0x96, "player settings record size");
+_Static_assert(sizeof(Shared_PlayerSettingsRecord) == 0x98, "player settings record size");
+_Static_assert(offsetof(Shared_PlayerSettingsRecord, watched) == 0x96, "player settings record");
 _Static_assert(offsetof(Shared_PlayerSettingsRecord, killsSpecial) == 0x0C, "player settings record");
 _Static_assert(offsetof(Shared_PlayerSettingsRecord, deathsSpecial) == 0x1C, "player settings record");
 _Static_assert(offsetof(Shared_PlayerSettingsRecord, killsNormal) == 0x2C, "player settings record");

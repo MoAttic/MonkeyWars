@@ -106,8 +106,9 @@ The default set leads with the trouble level HOPELESS.
 ## The attract demo
 
 The game starts the cartridge's demo after 20 seconds without a press on Press Any Button. It
-seats 2 to 4 bots and no human in seats 4 to 7, with characters drawn from ids 0, 3, 8 and 5, on a level drawn from
-PROVING GROUNDS (0), GRIM RETREAT (3), HOPELESS (27) and BASIC TRAINING (1), as an individual match (kind 2). It plays
+seats 2 to 4 bots and no human in seats 4 to 7 (a console demo up to 6, more in 3 and 2, with 4 views at most), with
+characters drawn from ids 0, 3, 8 and 5, on a level drawn from PROVING GROUNDS (0), GRIM RETREAT (3), HOPELESS (27) and
+BASIC TRAINING (1), as an individual match (kind 2). It plays
 no recorded input: the bots play themselves. A press returns to the menu, and the round timeout returns to the title
 after 45 seconds. `--runner-catalog` lists all twelve demos the cartridge can draw.
 

@@ -1420,7 +1420,9 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
   }
   ContPad_PlaceController(player->tuning, player->actor.position0);
 #line 1398
-  if ((((SharedPlayer *)player)->computerControlled != 0) && (g_gameSettings.counters.transitionActive == 0))
+  /* A watched bot is seen from its own view, so it holds the weapon model of a view. */
+  if ((((SharedPlayer *)player)->computerControlled != 0) && (g_gameSettings.counters.transitionActive == 0) &&
+      (((Shared_PlayerSettingsRecord *)(((SharedPlayer *)player)->record))->watched == 0))
   {
     offset = use_hd_actor_weapon_models(1, g_gameSession.players->active.count) ? 0 : 23;
   }

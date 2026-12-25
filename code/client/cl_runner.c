@@ -140,13 +140,17 @@ static void print_list(const char *which, const char *filter)
 
 static void print_match(FILE *f, const RunnerMatch *m)
 {
-    put(f, "{\"start\": \"%s\", \"humans\": %d, \"bots\": %d, \"level\": %d, \"level_name\": ",
-        m->start == RUNNER_ATTRACT ? "attract" : "quickmatch", m->humans, m->bots, m->level);
+    put(f, "{\"start\": \"%s\", \"humans\": %d, \"bots\": %d, ", m->start == RUNNER_ATTRACT ? "attract" : "quickmatch",
+        m->humans, m->bots);
+    /* A pack arena is named, never numbered. */
+    if (m->level < RUNNER_LEVELS) put(f, "\"level\": %d, ", m->level);
+    put(f, "\"level_name\": ");
     runner_json_string(f, runner_level_name(m->level));
-    put(f, ", \"kind\": %d, \"minutes\": %d, \"characters\": [%d, %d, %d, %d]", m->kind, m->minutes,
-        m->characters[0], m->characters[1], m->characters[2], m->characters[3]);
-    put(f, ", \"viewports\": %d, \"loadouts\": [%d, %d, %d, %d]}", m->viewports, m->loadouts[0], m->loadouts[1],
-        m->loadouts[2], m->loadouts[3]);
+    put(f, ", \"kind\": %d, \"minutes\": %d, \"characters\": [", m->kind, m->minutes);
+    for (int seat = 0; seat < RUNNER_SEATS; ++seat) put(f, "%s%d", seat ? ", " : "", m->characters[seat]);
+    put(f, "], \"viewports\": %d, \"loadouts\": [", m->viewports);
+    for (int seat = 0; seat < RUNNER_SEATS; ++seat) put(f, "%s%d", seat ? ", " : "", m->loadouts[seat]);
+    put(f, "]}");
 }
 
 static const char *suite_name(RunnerSuite suite)
@@ -566,7 +570,7 @@ static void print_arms(const RunnerScript *script, size_t left)
     for (; left < end; ++left) {
         const RunnerStep *step = &script->scenario->steps[left];
         if (step->kind != RUNNER_STEP_ARMS_PRIMARY && step->kind != RUNNER_STEP_ARMS_ALTERNATE) continue;
-        for (int seat = 0; seat < RUNNER_SEATS; ++seat) {
+        for (int seat = 0; seat < RUNNER_HUMANS; ++seat) {
             const RunnerArms *a = &run.arms[seat];
             const char *name = runner_weapon_name(script->scenario->match.loadouts[seat]);
             say("runner: %s: seat %d %s held %d, primary %d, alternate %d, spent %d\n", step->note, seat,
@@ -575,10 +579,28 @@ static void print_arms(const RunnerScript *script, size_t left)
     }
 }
 
+/* A cartridge level reads as its number and name, a pack arena as its name alone. */
 static const char *level_label(int level)
 {
+    static char label[192];
     const char *name = runner_level_name(level);
-    return name ? name : "?";
+    if (level >= 0 && level < RUNNER_LEVELS)
+        (void)snprintf(label, sizeof label, "%d %s", level, name ? name : "?");
+    else
+        (void)snprintf(label, sizeof label, "%s", name ? name : "?");
+    return label;
+}
+
+/* The seats of a match as the log writes them, one number each. */
+static const char *seat_list(const int seats[RUNNER_SEATS], char *out, size_t size)
+{
+    size_t used = 0;
+    out[0] = 0;
+    for (int seat = 0; seat < RUNNER_SEATS && used < size; ++seat) {
+        const int n = snprintf(out + used, size - used, "%s%d", seat ? " " : "", seats[seat]);
+        used += n > 0 ? (size_t)n : 0;
+    }
+    return out;
 }
 
 /**
@@ -611,7 +633,7 @@ void RageRunner_Poll(void)
         run.match_was_running = view.match;
         if (view.match && view.level != run.match_level) {
             run.match_level = view.level;
-            say("runner: match on level %d %s at poll %ld\n", view.level, level_label(view.level), run.script.poll);
+            say("runner: match on level %s at poll %ld\n", level_label(view.level), run.script.poll);
         }
         view.boss_kinds = run.boss_kinds;
         if (run.script.status == RUNNER_RUNNING) {
@@ -690,10 +712,11 @@ void Runner_NoteMatch(const RunnerMatch *seated)
     if (!run.scenario || !seated) return;
     run.seated = *seated;
     run.seated_known = 1;
-    say("runner: match seated: %d humans, %d bots, level %d %s, characters %d %d %d %d, %d viewports, loadouts %d %d %d %d\n",
-        seated->humans, seated->bots, seated->level, level_label(seated->level), seated->characters[0],
-        seated->characters[1], seated->characters[2], seated->characters[3], seated->viewports, seated->loadouts[0],
-        seated->loadouts[1], seated->loadouts[2], seated->loadouts[3]);
+    char characters[80], loadouts[80];
+    say("runner: match seated: %d humans, %d bots, level %s, characters %s, %d viewports, loadouts %s\n",
+        seated->humans, seated->bots, level_label(seated->level),
+        seat_list(seated->characters, characters, sizeof characters), seated->viewports,
+        seat_list(seated->loadouts, loadouts, sizeof loadouts));
 }
 
 /* A pinned seat's weapon, logged when the one it has selected changes. */
@@ -853,7 +876,11 @@ static void write_report(void)
         put(f, "%s{\"kind\": %d, \"placed\": %d, \"control_mode\": %d, \"shield\": %d}", listed++ ? ", " : "",
             RUNNER_BOSS_KIND_FIRST + bit, run.boss_count[bit], run.boss_control[bit], run.boss_shield[bit]);
     }
-    put(f, "],\n \"level\": %d", run.match_level);
+    put(f, "],\n \"level\": ");
+    if (run.match_level < RUNNER_LEVELS)
+        put(f, "%d", run.match_level);
+    else
+        runner_json_string(f, runner_level_name(run.match_level));
     put(f, ",\n \"covers\": ");
     runner_json_string(f, run.scenario->covers);
     put(f, ",\n \"screens\": [");

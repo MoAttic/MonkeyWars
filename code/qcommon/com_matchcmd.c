@@ -96,12 +96,12 @@ static void set_field(Com_MatchConsole *match, const char *name, const char *val
         say(match, "%s: %s", name, err);
         return;
     }
-    /* Quickmatch fills the seats the humans leave; a demo keeps its bot count when it is a demo count. */
+    /* Quickmatch fills the humans' match up to four; a demo keeps its bot count when it is a demo count. */
     if (fill_seats) {
         if (work.players)
-            work.bots = COM_MATCH_SEATS - work.players;
+            work.bots = COM_MATCH_FILL - work.players;
         else if (work.bots < COM_MATCH_BOTS_MIN)
-            work.bots = COM_MATCH_SEATS;
+            work.bots = COM_MATCH_FILL;
     }
     (void)commit(match, name, &work);
 }
@@ -120,7 +120,10 @@ static void map_command(MoTechConsole *console, void *user, int argc, const char
     bool query;
     const char *value = single(match, argc, argv, "map <arena>", &query);
     if (query) {
-        say(match, "\"map\" is \"%d %s\"", match->spec.map, Com_MatchLevelName(match->spec.map));
+        if (match->spec.map < COM_MATCH_LEVELS)
+            say(match, "\"map\" is \"%d %s\"", match->spec.map, Com_MatchLevelName(match->spec.map));
+        else
+            say(match, "\"map\" is \"%s\"", Com_MatchLevelName(match->spec.map));
         return;
     }
     if (!value)
@@ -210,7 +213,7 @@ static void seats_command(Com_MatchConsole *match, int argc, const char *const *
     bool query;
     const char *value = single(match, argc, argv, usage, &query);
     if (query) {
-        char list[32];
+        char list[64];
         (void)Com_MatchSeatsFormat(seats, list, sizeof list);
         say(match, "\"%s\" is \"%s\"", name, list);
     } else if (value) {
@@ -229,7 +232,7 @@ static void seats_command(Com_MatchConsole *match, int argc, const char *const *
 static void bots_command(MoTechConsole *console, void *user, int argc, const char *const *argv) {
     (void)console;
     Com_MatchConsole *match = user;
-    number_command(match, argc, argv, "bots", "bots <0-4>", COM_MATCH_FIELD_BOTS, match->spec.bots);
+    number_command(match, argc, argv, "bots", "bots <0-6>", COM_MATCH_FIELD_BOTS, match->spec.bots);
 }
 
 /**
@@ -413,16 +416,16 @@ static const struct {
 } match_commands[] = {
     {"map", "map <arena> : set the match arena by id or name", map_command},
     {"mode", "mode <fragtag|bloodlust> : set the match mode", mode_command},
-    {"players", "players <0-4> : set human players, bots fill the rest", players_command},
-    {"bots", "bots <0-4> : set bot count, a demo needs 2-4", bots_command},
+    {"players", "players <0-4> : set human players, bots fill up to four fighters", players_command},
+    {"bots", "bots <0-6> : set bot count, at most 6 fighters, a demo needs 2-6", bots_command},
     {"weapons", "weapons <weapon,...> : set one weapon per seat, - for default", weapons_command},
-    {"views", "views <0-4> : set the demo camera count, 0 for one per bot", views_command},
+    {"views", "views <0-4> : set the camera count, 0 for one per bot of a demo", views_command},
     {"skill", "skill <0-4> : set bot skill, 0 easiest, 4 hardest", skill_command},
     {"timelimit", "timelimit <0-120> : set the match time limit in minutes, 0 for none", timelimit_command},
     {"fraglimit", "fraglimit <0-999> : set the frags that win a Blood Lust match, 0 for none", fraglimit_command},
     {"taglimit", "taglimit <0-999> : set the tags that win a Frag Tag match, 0 for none", taglimit_command},
     {"characters", "characters <id,...> : set one character 0-18 per seat, - for random", characters_command},
-    {"demo", "demo [players [cameras [arena [mode]]]] : start a bots only demo, players 2-4 bots, cameras 1 to players",
+    {"demo", "demo [players [cameras [arena [mode]]]] : start a bots only demo, players 2-6 bots, cameras 1 to players or 4",
      demo_command},
     {"matchspec", "matchspec : print the pending match spec", matchspec_command},
     {"endmatch", "endmatch : end the match in play as its time limit does", endmatch_command},

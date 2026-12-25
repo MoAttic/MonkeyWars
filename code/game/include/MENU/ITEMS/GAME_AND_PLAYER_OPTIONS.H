@@ -1,7 +1,8 @@
 #ifndef MENU_ITEMS_GAME_AND_PLAYER_OPTIONS_H
 #define MENU_ITEMS_GAME_AND_PLAYER_OPTIONS_H
+#include "COMMON/GAMEPLAY_SETTINGS.H"
 #include "MENU/HOLDERRECAT1CV2.H"
-/* The SN debug records name the options record g_gameSettings COptions_t and its 0x96-byte player
+/* The SN debug records name the options record g_gameSettings COptions_t and its 0x98-byte player
    records CPlayerOptions_t; these are views of them with the debug member names and types. */
 typedef struct CPlayerOptions {
     s16 totalSuicide;
@@ -38,7 +39,9 @@ typedef struct CPlayerOptions {
     u8 botSkill;
     u8 isBoss; /* 0x94 */
     u8 talsetPosse;
+    u8 watched; /* 0x96 */
 } CPlayerOptions;
+_Static_assert(sizeof(CPlayerOptions) == sizeof(Shared_PlayerSettingsRecord), "both player records have one size");
 typedef struct COptions {
     u32 cheatFlags;
     u32 cheatEnabledFlags;
@@ -72,8 +75,8 @@ typedef struct COptions {
     s8 multiTrainingLevel;
     s8 multiTrainingNoOfLaps;
     CPlayerOptions singlePlayerOptions; /* 0x3A */
-    CPlayerOptions multiPlayerOptions[8]; /* 0xD0 */
-    u8 resolution; /* 0x580 */
+    CPlayerOptions multiPlayerOptions[8]; /* 0xD2 */
+    u8 resolution; /* 0x592 */
     u8 language;
 } COptions;
 extern void Items_ResetGameOptions(COptions *options);
@@ -103,6 +106,7 @@ static __inline__ void PlayerOptions_Reset(CPlayerOptions *player, s8 controller
     player->characterSkin = 0;
     player->isBoss = 0;
     player->talsetPosse = 0;
+    player->watched = 0;
     PLAYER_SET_DEFAULT_NAME((u8 *)player);
 }
 #if defined(__has_include)

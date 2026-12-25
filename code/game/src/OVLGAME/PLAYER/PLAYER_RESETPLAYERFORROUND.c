@@ -191,6 +191,8 @@ void Player_ResetPlayerForRound(void *actor, s32 character) {
         if (g_gameSettings.counters.transitionActive != 0) {
             ((SharedPlayer *)actor)->computerControlled = 1;
         }
+    } else if (((Shared_PlayerSettingsRecord *)(((SharedPlayer *)actor)->record))->watched != 0) {
+        ((SharedPlayer *)actor)->view = Pools_RecycleModel(g_gameSession.players);
     } else {
         ((SharedPlayer *)actor)->view = 0;
     }

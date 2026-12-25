@@ -9,10 +9,6 @@
 #include "TYPES.H"
 
 #include "COMMON/PROFILE_FIELDS.H"
-#define g_profileAchievementProgressRows ((u8 (*)[0x96])(SettingsStorage() + 0x161))
-
-
-#include "COMMON/PROFILE_FIELDS.H"
 #define g_profileAchievementCountRows ((s32 (*)[100])(ProfileStorage() + 0x70))
 
 
@@ -36,10 +32,15 @@ void Match_UpdateMatchCounters(s32 playerIndex, s32 counterIndex) {
     s32 value;
     s32 result;
     Shared_PlayerSettingsRecord *rec;
+    enum { CARTRIDGE_LEVELS = 36 };
     if (playerIndex < 0 || playerIndex >= (s32)(sizeof g_localPlayerProfiles / sizeof g_localPlayerProfiles[0])) {
         return;
     }
-    if (g_profileAchievementProgressRows[playerIndex][0] == 1) {
+    /* A match on a pack arena writes nothing to a profile. */
+    if (counterIndex >= CARTRIDGE_LEVELS) {
+        return;
+    }
+    if (g_gameSettings.playerSettings[playerIndex].locked == 1) {
         return;
     }
     value = g_profileAchievementCountRows[playerIndex][0] + 1;

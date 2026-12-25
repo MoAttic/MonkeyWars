@@ -13,6 +13,7 @@
 #include "FRONTEND/RANDOM_SETUPRANDOMTEAMS.H"
 #include "FRONTEND/RANDOM_CHOOSERANDOMCHARACTER.H"
 #include "COMMON/SELECTIONSCREENSTATE.H"
+#include "PORT/GAME_FAIL.H"
 
 /**
  * Copies a seat name.
@@ -44,6 +45,7 @@ s32 Random_AddStageOpponent(u8 *request) {
         player = &g_gameSettings.playerSettings[i];
         player->locked = 1;
         player->enabled = 1;
+        player->watched = 0;
         player->slot = i;
         kind = request[0] - 1;
         if (kind == 19) {
@@ -116,6 +118,7 @@ void Random_SetupRandomTeams(void) {
         player->active = 0;
         player->enabled = 0;
         player->locked = 0;
+        player->watched = 0;
     }
     for (i = 0; i < unlockedCount; i++) {
         player = &game->playerSettings[4 + i];
@@ -165,22 +168,32 @@ static void Random_NameRunnerSeat(Shared_PlayerSettingsRecord *player) {
     copy_name(player->name, name);
 }
 
-/* The first of the demo's characters no seat before this one holds, as the draw itself deals each one once. */
-static s32 Random_UnseatedDemoCharacter(const s32 *demoCharacters, s32 seat) {
-    s32 k, j, taken;
-
-    for (k = 0; k < RUNNER_SEATS; k++) {
-        taken = 0;
-        for (j = 0; j < seat; j++) {
-            if (g_gameSettings.playerSettings[4 + j].character == demoCharacters[k]) {
-                taken = 1;
-            }
+/* Whether an attract seat before this one holds the character. */
+static bool Random_AttractSeated(s32 character, s32 seat) {
+    for (s32 j = 0; j < seat; j++) {
+        if (g_gameSettings.playerSettings[Runner_AttractSlot(j)].character == character) {
+            return true;
         }
-        if (!taken) {
+    }
+    return false;
+}
+
+/* The first of the demo's four characters no seat before this one holds, as the draw itself deals each one once. A seat
+ * past the four draws a character no seat before it holds. */
+static s32 Random_UnseatedDemoCharacter(s32 seat) {
+    static const s32 demoCharacters[4] = {0, 3, 8, 5};
+    s32 character, tries;
+
+    for (s32 k = 0; k < 4; k++) {
+        if (!Random_AttractSeated(demoCharacters[k], seat)) {
             return demoCharacters[k];
         }
     }
-    return demoCharacters[seat];
+    character = Random_ChooseRandomCharacter();
+    for (tries = 1; tries < 64 && Random_AttractSeated(character, seat); tries++) {
+        character = Random_ChooseRandomCharacter();
+    }
+    return character;
 }
 
 /* The weapon each player settings slot is pinned to by the last runner match, -1 for none. */
@@ -216,19 +229,37 @@ void Random_NoteRunnerWeapon(const void *record, int selected, const char *name)
     }
 }
 
+/* Seats attract seat 0 to 5 as the draw seats its later players: locked, team 2, costume by seat. Seats 4 and 5 go to
+ * the highest free slot through the join path, which is the slot Runner_AttractSlot names. */
+static void Random_SeatAttractBot(s32 seat) {
+    const s32 character = Random_UnseatedDemoCharacter(seat);
+    Shared_PlayerSettingsRecord *player = &g_gameSettings.playerSettings[Runner_AttractSlot(seat)];
+
+    if (Runner_AttractSlot(seat) >= RUNNER_ATTRACT_SLOT) {
+        player->enabled = 1;
+        player->locked = 1;
+        player->team = 2;
+        player->character = (s8)character;
+    } else {
+        u8 request[3] = {(u8)(character + 1), 2, 0xFF};
+        if (Random_AddStageOpponent(request) != Runner_AttractSlot(seat)) {
+            G_Fatal("attract demo: seat %d found no slot", (int)seat);
+        }
+    }
+    player->variant = (u8)(seat % 3);
+}
+
 /* The cartridge's demo seating runs first, so the demo starts from the same state an idle title leaves (its draws, the
  * transition flag, the sequence). Then the request replaces the three draws: the bot count, each seat's character (-1
- * keeps the draw, or the cartridge's demo character for a seat the draw left empty) and the level. A seat the draw left
- * empty is seated as the draw seats its later players: locked, team 2, costume by seat. */
+ * keeps the draw, or a demo character for a seat the draw left empty) and the level. */
 void Random_SetupRunnerTeams(const RunnerMatch *match, RunnerMatch *seated) {
-    static const s32 demoCharacters[RUNNER_SEATS] = {0, 3, 8, 5};
     Shared_PlayerSettingsRecord *player;
     s32 i;
 
     Random_SetupRandomTeams();
     *seated = *match;
     for (i = 0; i < RUNNER_SEATS; i++) {
-        player = &g_gameSettings.playerSettings[4 + i];
+        player = &g_gameSettings.playerSettings[Runner_AttractSlot(i)];
         seated->characters[i] = -1;
         if (i >= match->bots) {
             player->enabled = 0;
@@ -236,18 +267,18 @@ void Random_SetupRunnerTeams(const RunnerMatch *match, RunnerMatch *seated) {
             continue;
         }
         if (player->enabled != 1) {
-            player->enabled = 1;
-            player->locked = 1;
-            player->team = 2;
-            player->variant = (u8)(i % 3);
-            player->character = (s8)Random_UnseatedDemoCharacter(demoCharacters, i);
+            Random_SeatAttractBot(i);
         }
         if (match->characters[i] >= 0) {
             player->character = (s8)match->characters[i];
         }
         if (match->viewports > 0) {
-            /* A seat with its own view is one the cartridge renders in the split screen. */
-            player->locked = i < match->viewports ? 0 : 1;
+            /* A view follows a watched bot, so every seat of the demo is a bot. */
+            player->locked = 1;
+            player->watched = i < match->viewports;
+            if (player->watched) {
+                player->rank = 0xFF;
+            }
         }
         Random_NameRunnerSeat(player);
         seated->characters[i] = (int)player->character;

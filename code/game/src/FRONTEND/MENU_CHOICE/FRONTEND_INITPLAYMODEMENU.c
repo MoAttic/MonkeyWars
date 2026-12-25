@@ -19,6 +19,9 @@
 #include "COMMON/MENU_INITIALIZEOPTIONSSCENE.H"
 #include "COMMON/GAME_SESSION.H"
 #include "FRONTEND/RANDOM_SETUPRANDOMTEAMS.H"
+#include "COMMON/REQUESTRECAT10.H"
+#include "PORT/GAME_FAIL.H"
+extern s32 Random_AddStageOpponent(u8 *request);
 extern void BeginModeTransition(GameSession *, s32);
 extern int UI_ScreenOpen(int owner);
 extern void TitleWhoosh_Reset(void);
@@ -67,7 +70,8 @@ void G_MenuTitleEnter(void) {
     for (i = 0; i < 8; i++) {
         { Shared_PlayerSettingsRecord *entry = &g_gameSettings.playerSettings[i];
         entry->enabled = 0;
-        entry->locked = 0; }
+        entry->locked = 0;
+        entry->watched = 0; }
     }
     for (i = 0; i < 4; i++) {
         if (g_localPlayerProfiles[i].player >= 0 && g_profileSlotEnabledFlags[i * sizeof(Profile)] == 1) {
@@ -122,7 +126,7 @@ void Frontend_StartNextQuickmatch(void) {
     Frontend_StartQuickmatchPlayers(1);
 }
 
-static int quickmatch_seat_setup(int humans, CL_QuickMatchSetup *setup_in, int level);
+static int quickmatch_seat_setup(int humans, CL_QuickMatchSetup *setup_in, int level, const RunnerMatch *runner);
 
 /* Next Match on the pause menu of a Quickmatch match (a reshuffle): a whole new setup (map, mode, characters, bots and loadouts, drawn as a
  * Quickmatch start draws them) is seated for the same number of humans. The caller then ends the running match through
@@ -136,26 +140,50 @@ int Frontend_ShuffleQuickmatch(void) {
     if (!CL_QuickMatch_Shuffle(&setup, quickmatch_arena_count, &humans)) {
         return 0;
     }
-    return quickmatch_seat_setup(humans, &setup, -1);
+    return quickmatch_seat_setup(humans, &setup, -1, 0);
+}
+
+/* The bots past the four fighters of a Quickmatch match: each joins the highest free slot with the character of its
+ * seat and a difficulty tier drawn as the join requests draw theirs. */
+static void quickmatch_seat_extra_bots(const RunnerMatch *runner, int first, int count, int skill) {
+    s32 i;
+
+    if (count <= 0) {
+        return;
+    }
+    Join_ResetJoinRequestEntries();
+    Join_RandomizeJoinRequestEntries(count, skill);
+    for (i = 0; i < count; i++) {
+        u8 request[3];
+        request[0] = (u8)(runner->characters[first + i] + 1);
+        request[1] = (u8)Quickmatch_TierOrStop(g_joinRequestEntries[i].variant);
+        request[2] = (u8)g_joinRequestEntries[i].word8;
+        if (Random_AddStageOpponent(request) < 0) {
+            G_Fatal("quickmatch: seat %d found no slot", first + (int)i);
+        }
+    }
 }
 
 /* Seats the match of a setup in the game settings: level is the level id to play, or -1 for the setup's arena entry of
- * its type's list. Returns 0 when the human count is refused. */
-static int quickmatch_seat_setup(int humans, CL_QuickMatchSetup *setup_in, int level) {
+ * its type's list. A runner match also gives its own bot count, the characters of the seats past four and its views.
+ * Returns 0 when the human count is refused. */
+static int quickmatch_seat_setup(int humans, CL_QuickMatchSetup *setup_in, int level, const RunnerMatch *runner) {
     CL_QuickMatchSetup setup = *setup_in;
-    s32 i;
+    s32 i, joined, watched;
 
     humans = Quickmatch_HumansOrStop(humans);
     if (humans == 0) {
         return 0;
     }
     CL_QuickMatch_NoteHumans(humans);
-    setup.bots = QUICKMATCH_PLAYERS - humans;
+    setup.bots = runner ? runner->bots : QUICKMATCH_PLAYERS - humans;
+    joined = setup.bots < QUICKMATCH_PLAYERS - humans ? setup.bots : QUICKMATCH_PLAYERS - humans;
     g_gameSettings.controllerMode = 0;
     g_gameSettings.local = 1;
     for (i = 0; i < 8; i++) {
         g_gameSettings.playerSettings[i].enabled = 0;
         g_gameSettings.playerSettings[i].locked = 0;
+        g_gameSettings.playerSettings[i].watched = 0;
     }
     for (i = 0; i < humans; i++) {
         Shared_PlayerSettingsRecord *human = &g_gameSettings.playerSettings[i];
@@ -187,10 +215,22 @@ static int quickmatch_seat_setup(int humans, CL_QuickMatchSetup *setup_in, int l
         }
     }
     Join_ResetJoinRequestEntries();
-    if (setup.bots > 0) {
-        Join_RandomizeJoinRequestEntries(setup.bots, setup.skill);
-        Join_ApplyQuickmatchBotCharacters(&setup.characters[humans], setup.bots);
+    if (joined > 0) {
+        Join_RandomizeJoinRequestEntries(joined, setup.skill);
+        Join_ApplyQuickmatchBotCharacters(&setup.characters[humans], joined);
         Join_SeatJoinRequests();
+    }
+    if (runner) {
+        quickmatch_seat_extra_bots(runner, humans + joined, setup.bots - joined, setup.skill);
+    }
+    /* The views past the humans go to the first bots, which hold the highest slots. */
+    watched = runner ? runner->viewports - humans : 0;
+    for (i = 7; i >= 0 && watched > 0; i--) {
+        Shared_PlayerSettingsRecord *bot = &g_gameSettings.playerSettings[i];
+        if (bot->enabled == 1 && bot->locked != 0) {
+            bot->watched = 1;
+            watched--;
+        }
     }
 
     g_gameSettings.laps = (s8)setup.minutes;
@@ -213,7 +253,7 @@ static int quickmatch_seat_setup(int humans, CL_QuickMatchSetup *setup_in, int l
 /* The match of a setup, drawn or given: level is the level id to play, or -1 for the setup's arena entry of its type's
  * list. The scenario runner gives its own setup and level; a player's Quickmatch passes the draw. */
 void Frontend_StartQuickmatchSetup(int humans, CL_QuickMatchSetup *setup_in, int level) {
-    if (!quickmatch_seat_setup(humans, setup_in, level)) {
+    if (!quickmatch_seat_setup(humans, setup_in, level, 0)) {
         return;
     }
     Menu_SetQuickmatchOptionsTransition(1);
@@ -261,11 +301,16 @@ int Frontend_RunRunnerRequest(int owner) {
         return 1;
     }
     seated = match;
-    for (i = 0; i < RUNNER_SEATS; i++) {
+    /* A match draws for four seats at least, so one of four or fewer draws as Quickmatch always has. */
+    s32 fighters = seated.humans + seated.bots;
+    if (fighters < QUICKMATCH_PLAYERS) {
+        fighters = QUICKMATCH_PLAYERS;
+    }
+    for (i = 0; i < fighters; i++) {
         s32 tries, j;
         bool taken;
         for (tries = 0; seated.characters[i] < 0 && tries < 64; tries++) {
-            /* Quickmatch seats four different characters: draw again on one an earlier seat holds. */
+            /* Quickmatch seats different characters: draw again on one an earlier seat holds. */
             seated.characters[i] = Random_ChooseRandomCharacter();
             for (taken = false, j = 0; j < i; j++) {
                 taken = taken || seated.characters[j] == seated.characters[i];
@@ -286,9 +331,8 @@ int Frontend_RunRunnerRequest(int owner) {
     setup.minutes = seated.minutes;
     setup.frag_limit = seated.frag_limit;
     setup.tag_limit = seated.tag_limit;
-    setup.bots = RUNNER_SEATS - seated.humans;
     setup.skill = seated.skill;
-    for (i = 0; i < RUNNER_SEATS; i++) {
+    for (i = 0; i < CL_QUICK_COMBATANTS; i++) {
         setup.characters[i] = seated.characters[i];
     }
     for (i = 0; i < CL_QUICK_WEAPON_BYTES; i++) {
@@ -299,7 +343,10 @@ int Frontend_RunRunnerRequest(int owner) {
     }
     Runner_NoteMatch(&seated);
     Random_PinRunnerWeapons(&seated);
-    Frontend_StartQuickmatchSetup(seated.humans, &setup, seated.level);
+    if (quickmatch_seat_setup(seated.humans, &setup, seated.level, &seated)) {
+        Menu_SetQuickmatchOptionsTransition(1);
+        UI_ScreenOpen(25);
+    }
     return 1;
 }
 

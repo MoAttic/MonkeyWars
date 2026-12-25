@@ -379,7 +379,7 @@ s32 ItemMenu_IsRestorableAddress(u32 address) {
     if (((address) >= ((uintptr_t)(&(g_controllerActorSnapshot))) && (address) < ((uintptr_t)(&(g_controllerActorSnapshot))) + (1072))) {
         return 0;
     }
-    if (((address) >= ((uintptr_t)(&(g_gameSettings))) && (address) < ((uintptr_t)(&(g_gameSettings))) + (1412))) {
+    if (((address) >= ((uintptr_t)(&(g_gameSettings))) && (address) < ((uintptr_t)(&(g_gameSettings))) + offsetof(Shared_Game, state))) {
         return 0;
     }
     if (((address) >= ((uintptr_t)(&(g_worldSnapshotNoteData))) && (address) < ((uintptr_t)(&(g_worldSnapshotNoteData))) + (22528))) {

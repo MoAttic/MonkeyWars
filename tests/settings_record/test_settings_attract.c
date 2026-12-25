@@ -251,6 +251,17 @@ static void check_players(void)
         Test_Check(s_brains == attract, "a player of an attract run starts with a fresh brain");
         Test_Check((void *)player.view == (void *)&s_view, "a shown player keeps its view");
     }
+    /* A bot of a played match has a view only when its record is watched, and stays a bot either way. */
+    for (u8 watched = 0; watched < 2; ++watched) {
+        (void)start(MATCH_MODE, 0);
+        memset(&player, 0, sizeof player);
+        player.record = &g_gameSettings.playerSettings[7];
+        player.computerControlled = 1;
+        g_gameSettings.playerSettings[7].watched = watched;
+        Player_ResetPlayerForRound(&player, 3);
+        Test_Check(player.computerControlled == 1, "a bot stays a bot");
+        Test_Check(((void *)player.view == (void *)&s_view) == (watched != 0), "a watched bot has a view, no other has one");
+    }
 }
 
 int main(void)

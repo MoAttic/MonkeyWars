@@ -27,14 +27,23 @@ static const struct {
     int weapon;
 } weapon_aliases[] = {{"boomerang", 1}, {"grenades", 10}, {"tek-bow", 2}, {"crossbow", 2}};
 
-/* Quirks, authentic cartridge feel kept: a demo always plays Blood Lust, and Quickmatch seats 4 minus the humans in bots.
+/* Quirks, authentic cartridge feel kept: a demo always plays Blood Lust, and the players command fills 4 seats.
  * Quirk, runner leftover kept: a seat list entry of 48 bytes or more is refused, not cut.
  * Random_SetupRandomTeams: characters {0, 3, 8, 5}, levels {0, 3, 27, 1}, 2 + rand % 3 bots. */
 static const int demo_levels[COM_MATCH_DEMO_LEVELS] = {0, 3, 27, 1};
 static const int demo_characters[COM_MATCH_DEMO_CHARACTERS] = {0, 3, 8, 5};
 
+static int (*arena_find)(const char *name);
+static const char *(*arena_name)(int level);
+
+void Com_MatchArenasSet(int (*find)(const char *name), const char *(*name)(int level)) {
+    arena_find = find;
+    arena_name = name;
+}
 const char *Com_MatchLevelName(int level) {
-    return level >= 0 && level < COM_MATCH_LEVELS ? level_names[level] : NULL;
+    if (level >= 0 && level < COM_MATCH_LEVELS)
+        return level_names[level];
+    return level >= COM_MATCH_LEVELS && arena_name ? arena_name(level) : NULL;
 }
 const char *Com_MatchWeaponName(int weapon) {
     return weapon >= 0 && weapon < COM_MATCH_WEAPONS ? weapon_names[weapon] : NULL;
@@ -88,7 +97,7 @@ int Com_MatchLevelFind(const char *text) {
         if (!strcmp(slug, other))
             return i;
     }
-    return -1;
+    return arena_find ? arena_find(text) : -1;
 }
 int Com_MatchWeaponFind(const char *text) {
     int id;
@@ -222,7 +231,7 @@ bool Com_MatchSpecSet(Com_MatchSpec *spec, Com_MatchField field, const char *val
         spec->mode = n;
         return true;
     case COM_MATCH_FIELD_PLAYERS:
-        if (!Com_MatchParseInt(value, 0, COM_MATCH_SEATS, &n)) {
+        if (!Com_MatchParseInt(value, 0, COM_MATCH_HUMANS, &n)) {
             fail(err, err_size, "players take 0 to 4", value);
             return false;
         }
@@ -230,7 +239,7 @@ bool Com_MatchSpecSet(Com_MatchSpec *spec, Com_MatchField field, const char *val
         return true;
     case COM_MATCH_FIELD_BOTS:
         if (!Com_MatchParseInt(value, 0, COM_MATCH_SEATS, &n)) {
-            fail(err, err_size, "bots take 0 to 4", value);
+            fail(err, err_size, "bots take 0 to 6", value);
             return false;
         }
         spec->bots = n;
@@ -261,7 +270,7 @@ bool Com_MatchSpecSet(Com_MatchSpec *spec, Com_MatchField field, const char *val
             spec->tag_limit = n;
         return true;
     case COM_MATCH_FIELD_VIEWPORTS:
-        if (!Com_MatchParseInt(value, 0, COM_MATCH_SEATS, &n)) {
+        if (!Com_MatchParseInt(value, 0, COM_MATCH_VIEWS, &n)) {
             fail(err, err_size, "viewports take 0 to 4", value);
             return false;
         }
@@ -294,16 +303,16 @@ static bool refuse(char *err, size_t size, const char *format, ...) {
 bool Com_MatchSpecValidate(const Com_MatchSpec *spec, char *err, size_t err_size) {
     if (!spec)
         return refuse(err, err_size, "no match spec");
-    if (spec->map < 0 || spec->map >= COM_MATCH_LEVELS)
-        return refuse(err, err_size, "arena %d is outside 0 to 35", spec->map);
+    if (!Com_MatchLevelName(spec->map))
+        return refuse(err, err_size, "arena %d is outside 0 to 35 and no pack holds it", spec->map);
     if (spec->mode != COM_MATCH_MODE_FRAG_TAG && spec->mode != COM_MATCH_MODE_INDIVIDUAL)
         return refuse(err, err_size, "mode %d is neither 1 nor 2", spec->mode);
-    if (spec->players < 0 || spec->players > COM_MATCH_SEATS)
+    if (spec->players < 0 || spec->players > COM_MATCH_HUMANS)
         return refuse(err, err_size, "players %d is outside 0 to 4", spec->players);
     if (spec->players == 0 && (spec->bots < COM_MATCH_BOTS_MIN || spec->bots > COM_MATCH_SEATS))
-        return refuse(err, err_size, "a demo seats 2 to 4 bots, not %d", spec->bots);
-    if (spec->players > 0 && spec->bots != COM_MATCH_SEATS - spec->players)
-        return refuse(err, err_size, "%d players seat %d bots, not %d", spec->players,
+        return refuse(err, err_size, "a demo seats 2 to 6 bots, not %d", spec->bots);
+    if (spec->players > 0 && (spec->bots < 0 || spec->bots > COM_MATCH_SEATS - spec->players))
+        return refuse(err, err_size, "%d players seat 0 to %d bots, not %d", spec->players,
                       COM_MATCH_SEATS - spec->players, spec->bots);
     if (spec->difficulty < 0 || spec->difficulty > COM_MATCH_SKILL_MAX)
         return refuse(err, err_size, "difficulty %d is outside 0 to 4", spec->difficulty);
@@ -312,11 +321,14 @@ bool Com_MatchSpecValidate(const Com_MatchSpec *spec, char *err, size_t err_size
     if (spec->frag_limit < 0 || spec->frag_limit > COM_MATCH_LIMIT_MAX || spec->tag_limit < 0 ||
         spec->tag_limit > COM_MATCH_LIMIT_MAX)
         return refuse(err, err_size, "a limit is outside 0 to 999");
-    if (spec->viewports < 0 || spec->viewports > COM_MATCH_SEATS)
+    if (spec->viewports < 0 || spec->viewports > COM_MATCH_VIEWS)
         return refuse(err, err_size, "viewports %d is outside 0 to 4", spec->viewports);
     if (spec->players == 0 && spec->viewports > spec->bots)
         return refuse(err, err_size, "%d cameras need %d bots, a demo has %d", spec->viewports, spec->viewports,
                       spec->bots);
+    if (spec->players > 0 && spec->viewports > spec->players + spec->bots)
+        return refuse(err, err_size, "%d views need %d fighters, the match has %d", spec->viewports, spec->viewports,
+                      spec->players + spec->bots);
     for (int i = 0; i < COM_MATCH_SEATS; ++i) {
         if (spec->characters[i] < -1 || spec->characters[i] >= COM_MATCH_CHARACTERS)
             return refuse(err, err_size, "seat %d character %d does not exist", i + 1, spec->characters[i]);
@@ -331,7 +343,9 @@ int Com_MatchCameras(const Com_MatchSpec *spec) {
         return 0;
     if (spec->viewports > 0)
         return spec->viewports;
-    return spec->bots > 0 ? spec->bots : COM_MATCH_CAMERAS_MIN;
+    if (spec->bots <= 0)
+        return COM_MATCH_CAMERAS_MIN;
+    return spec->bots < COM_MATCH_VIEWS ? spec->bots : COM_MATCH_VIEWS;
 }
 
 bool Com_MatchSpecDemoArgs(Com_MatchSpec *spec, int argc, const char *const *argv, char *err, size_t err_size) {
@@ -349,13 +363,14 @@ bool Com_MatchSpecDemoArgs(Com_MatchSpec *spec, int argc, const char *const *arg
             return refuse(err, err_size, "players take %d to %d: \"%s\"", COM_MATCH_BOTS_MIN, COM_MATCH_BOTS_MAX,
                           argv[0]);
         work.bots = n;
-        work.viewports = n; /* cameras left out: one per bot */
+        work.viewports = n < COM_MATCH_VIEWS ? n : COM_MATCH_VIEWS; /* cameras left out: one per bot */
     } else if (work.bots < COM_MATCH_BOTS_MIN) {
-        work.bots = COM_MATCH_BOTS_MAX;
+        work.bots = COM_MATCH_FILL;
     }
     if (argc >= 2) {
-        if (!Com_MatchParseInt(argv[1], COM_MATCH_CAMERAS_MIN, work.bots, &n))
-            return refuse(err, err_size, "cameras take %d to %d: \"%s\"", COM_MATCH_CAMERAS_MIN, work.bots, argv[1]);
+        const int cameras = work.bots < COM_MATCH_VIEWS ? work.bots : COM_MATCH_VIEWS;
+        if (!Com_MatchParseInt(argv[1], COM_MATCH_CAMERAS_MIN, cameras, &n))
+            return refuse(err, err_size, "cameras take %d to %d: \"%s\"", COM_MATCH_CAMERAS_MIN, cameras, argv[1]);
         work.viewports = n;
     }
     if (argc >= 3) {
@@ -405,8 +420,18 @@ size_t Com_MatchSpecFormat(const Com_MatchSpec *spec, char *out, size_t capacity
     if (!spec || !Com_MatchSeatsFormat(spec->characters, chars, sizeof chars) ||
                !Com_MatchSeatsFormat(spec->weapons, weapons, sizeof weapons))
         return 0;
-    int length = snprintf(out, capacity, "map=%d mode=%d players=%d bots=%d skill=%d min=%d frags=%d tags=%d views=%d chars=%s weapons=%s",
-                          spec->map, spec->mode, spec->players, spec->bots, spec->difficulty, spec->minutes,
+    /* A cartridge arena is written by its number, any other by its name. */
+    char number[16];
+    const char *map = number;
+    if (spec->map >= COM_MATCH_LEVELS) {
+        map = Com_MatchLevelName(spec->map);
+        if (!map)
+            return 0;
+    } else {
+        (void)snprintf(number, sizeof number, "%d", spec->map);
+    }
+    int length = snprintf(out, capacity, "map=%s mode=%d players=%d bots=%d skill=%d min=%d frags=%d tags=%d views=%d chars=%s weapons=%s",
+                          map, spec->mode, spec->players, spec->bots, spec->difficulty, spec->minutes,
                           spec->frag_limit, spec->tag_limit, spec->viewports, chars, weapons);
     if (length < 0 || (size_t)length >= capacity) {
         out[0] = '\0';

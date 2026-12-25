@@ -156,7 +156,7 @@ void Weapon_CheckArms(int condition, int restart, RunnerArms arms[RUNNER_SEATS])
     for (actor = g_transientPlayerList; actor != 0; actor = actor->next) {
         slot = (s32)(actor->record - g_gameSettings.playerSettings);
         weapon = Runner_PinnedWeapon(actor->record);
-        if (slot < 0 || slot >= RUNNER_SEATS || weapon < 0 || weapon >= 22) {
+        if (slot < 0 || slot >= RUNNER_HUMANS || weapon < 0 || weapon >= 22) {
             continue;
         }
         seat = &arms[slot];

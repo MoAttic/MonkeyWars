@@ -704,12 +704,16 @@ static void test_seat_weapon(void)
     quick.humans = 6;
     CHECK(Runner_SeatWeapon(&quick, 5) == -1, "human count past the seats never reaches the bot slots");
 
-    /* The attract demo: the bots in slots 4 to 7 keep their loadouts, slots 0 to 3 are not pinned. */
+    /* The attract demo: seats 0 to 3 are slots 4 to 7, seats 4 and 5 are slots 3 and 2. */
     demo.loadouts[0] = 10;
     demo.loadouts[3] = 18;
     CHECK(Runner_SeatWeapon(&demo, 0) == -1 && Runner_SeatWeapon(&demo, 3) == -1, "demo humans slots");
     CHECK(Runner_SeatWeapon(&demo, 4) == 10 && Runner_SeatWeapon(&demo, 7) == 18, "demo bots pinned");
     CHECK(Runner_SeatWeapon(&demo, 5) == -1, "demo bot with no loadout");
+    demo.loadouts[4] = 7;
+    demo.loadouts[5] = 8;
+    CHECK(Runner_SeatWeapon(&demo, 3) == 7 && Runner_SeatWeapon(&demo, 2) == 8 && Runner_SeatWeapon(&demo, 1) == -1,
+          "demo seats past four take the next free slots");
 }
 
 /* The seed options: weapons by name or id, the arena by name or id, per seat lists, and the refusals. */
@@ -742,7 +746,7 @@ static void test_seeds(void)
     CHECK(!runner_seed_apply(&m, RUNNER_SEED_LOADOUTS, "minigun,nothing", err, sizeof err) && strstr(err, "nothing"),
           "a bad weapon is refused and named: %s", err);
     CHECK(m.loadouts[0] == 6 && m.loadouts[1] == -1, "a refused list changes nothing");
-    CHECK(!runner_seed_apply(&m, RUNNER_SEED_LOADOUTS, "1,2,3,4,5", err, sizeof err), "five seats are too many");
+    CHECK(!runner_seed_apply(&m, RUNNER_SEED_LOADOUTS, "1,2,3,4,5,6,7", err, sizeof err), "seven seats are too many");
 
     CHECK(runner_seed_apply(&m, RUNNER_SEED_CHARACTERS, "0,3,random,5", err, sizeof err), "characters: %s", err);
     CHECK(m.characters[0] == 0 && m.characters[1] == 3 && m.characters[2] == -1 && m.characters[3] == 5, "characters");
@@ -758,7 +762,7 @@ static void test_seeds(void)
 
     CHECK(runner_seed_apply(&m, RUNNER_SEED_BOTS, "3", err, sizeof err) && m.bots == 3, "bots");
     CHECK(!runner_seed_apply(&m, RUNNER_SEED_BOTS, "1", err, sizeof err) && m.bots == 3, "bots below the demo's two");
-    CHECK(!runner_seed_apply(&m, RUNNER_SEED_BOTS, "5", err, sizeof err), "bots above four");
+    CHECK(!runner_seed_apply(&m, RUNNER_SEED_BOTS, "7", err, sizeof err), "bots above six");
     CHECK(runner_seed_apply(&m, RUNNER_SEED_VIEWPORTS, "4", err, sizeof err) && m.viewports == 4, "viewports");
     CHECK(runner_seed_apply(&m, RUNNER_SEED_VIEWPORTS, "0", err, sizeof err) && m.viewports == 0, "viewports back to the draw");
     CHECK(!runner_seed_apply(&m, RUNNER_SEED_VIEWPORTS, "5", err, sizeof err), "viewports above four");
@@ -1001,8 +1005,8 @@ static void test_weapon_fire(int argc, char **ids)
         const RunnerScenario *s = runner_scenario_find(ids[i]);
         CHECK(s != NULL, "weapon check %s is in the catalog", ids[i]);
         if (!s) continue;
-        CHECK(s->match.humans == RUNNER_SEATS && !s->gated && s->priority == 2, "%s seats four players", ids[i]);
-        for (int seat = 0; seat < RUNNER_SEATS; ++seat) held |= 1u << s->match.loadouts[seat];
+        CHECK(s->match.humans == RUNNER_HUMANS && !s->gated && s->priority == 2, "%s seats four players", ids[i]);
+        for (int seat = 0; seat < RUNNER_HUMANS; ++seat) held |= 1u << s->match.loadouts[seat];
         CHECK(play_arms(s, -1, 0, NULL, &script), "%s: %s", ids[i], script.failure);
     }
     CHECK(held == (1u << RUNNER_WEAPONS) - 1, "every weapon is held, 0x%x", held);

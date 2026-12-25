@@ -11,13 +11,23 @@
 #include "motech/console.h"
 
 enum {
-    COM_MATCH_LEVELS = 36,     /* arena ids 0 to 35 */
-    COM_MATCH_SEATS = 4,
+    COM_MATCH_SEATS = 6,  /* fighters of a match, and the length of characters and weapons */
+    COM_MATCH_HUMANS = 4,
+    COM_MATCH_VIEWS = 4,
+    COM_MATCH_FILL = 4    /* the players command fills up to this many fighters */
+};
+
+/* Where arena names outside the cartridge come from: the level of a "<pack>:<arena>" name, -1 for none, and the name of
+ * a level, NULL for none. Null clears one. */
+void Com_MatchArenasSet(int (*find)(const char *name), const char *(*name)(int level));
+
+enum {
+    COM_MATCH_LEVELS = 36,     /* cartridge arena ids 0 to 35 */
     COM_MATCH_CHARACTERS = 19, /* character ids 0 to 18; -1 asks the cartridge's random pick */
     COM_MATCH_WEAPONS = 22,    /* weapon ids 0 to 21; -1 keeps the cartridge's own loadout */
     COM_MATCH_BOTS_MIN = 2,    /* the bots of a demo with no human seat: 2 to COM_MATCH_BOTS_MAX */
-    COM_MATCH_BOTS_MAX = COM_MATCH_SEATS, /* the cartridge seats its demo bots in four player slots */
-    COM_MATCH_CAMERAS_MIN = 1, /* a demo renders at least one camera, at most one per bot */
+    COM_MATCH_BOTS_MAX = COM_MATCH_SEATS,
+    COM_MATCH_CAMERAS_MIN = 1, /* a demo renders at least one camera, at most one per bot and COM_MATCH_VIEWS */
     COM_MATCH_DEMO_ARGS = 4,   /* demo [players [cameras [arena [mode]]]] */
     COM_MATCH_MODE_FRAG_TAG = 1,
     COM_MATCH_MODE_INDIVIDUAL = 2, /* Blood Lust */
@@ -30,15 +40,15 @@ enum {
 };
 
 typedef struct {
-    int map;        /* arena id 0..35 */
+    int map;        /* cartridge arena id 0..35, or a level the arena source names */
     int mode;       /* COM_MATCH_MODE_FRAG_TAG or COM_MATCH_MODE_INDIVIDUAL */
     int players;    /* human seats: 0 is the bots only demo, 1 to 4 a Quickmatch match */
-    int bots;       /* demo: 2 to 4. Quickmatch: 4 minus players */
+    int bots;       /* demo: 2 to 6. Quickmatch: 0 to 6 minus players */
     int difficulty; /* bot rank 0..4 */
     int minutes;    /* time limit, 0 for none */
     int frag_limit, tag_limit; /* 0 for none */
-    int viewports;  /* demo: the camera count, 1 to bots, one split screen view following each of the first bots; 0 is
-                       unset and means one per bot (Com_MatchCameras) */
+    int viewports;  /* the view count, 1 to 4. A demo follows its first bots, and a Quickmatch match gives the views past
+                       the humans to its first bots. 0 is unset and means one per bot in a demo (Com_MatchCameras) */
     int characters[COM_MATCH_SEATS]; /* one per seat, humans first; -1 for the random pick */
     int weapons[COM_MATCH_SEATS];    /* one per seat; -1 for the cartridge's own */
 } Com_MatchSpec;
@@ -58,9 +68,10 @@ typedef enum {
     COM_MATCH_FIELDS
 } Com_MatchField;
 
-/* The arena name of an id (the cartridge's level order), or NULL outside 0..35. */
+/* The arena name of an id: the cartridge's level order for 0..35, else the arena source's name, or NULL for none. */
 const char *Com_MatchLevelName(int level);
-/* An arena by decimal id or by name ("hopeless", "The Pit", "the-pit"); -1 when none matches. */
+/* An arena by decimal cartridge id, by cartridge name ("hopeless", "The Pit", "the-pit") or by the arena source's
+ * name; -1 when none matches. */
 int Com_MatchLevelFind(const char *text);
 /* The cartridge's weapons by id and their command line names; Find takes a slug, a name or a decimal id. */
 const char *Com_MatchWeaponName(int weapon);
@@ -88,19 +99,19 @@ bool Com_MatchSpecDemo(size_t index, Com_MatchSpec *spec);
 int Com_MatchDemoCharacter(int index); /* the demo character list {0, 3, 8, 5}, index 0..3, -1 outside */
 /* Parses one field's text into spec without the cross field rules. False, with the reason in err, and spec unchanged. */
 bool Com_MatchSpecSet(Com_MatchSpec *spec, Com_MatchField field, const char *value, char *err, size_t err_size);
-/* The cameras a spec renders: its viewports when set, else one per bot, else 1. 0 for no spec. */
+/* The cameras a spec renders: its viewports when set, else one per bot up to 4, else 1. 0 for no spec. */
 int Com_MatchCameras(const Com_MatchSpec *spec);
 /* Reads the arguments of the demo command, [players [cameras [arena [mode]]]], onto a copy of *spec and validates it:
- * players is the bot count 2 to 4, cameras is 1 to that count and defaults to it, arena and mode go through the same
- * lookups as the map and mode commands. With no argument the spec runs as a demo with its own bots (4 when it has
- * fewer than 2) and cameras. The result has no human seat and an explicit camera count. False, with the reason in err
- * and *spec unchanged, on a refusal. */
+ * players is the bot count 2 to 6, cameras is 1 to that count or 4 and defaults to the smaller, arena and mode go
+ * through the same lookups as the map and mode commands. With no argument the spec runs as a demo with its own bots (4
+ * when it has fewer than 2) and cameras. The result has no human seat and an explicit camera count. False, with the
+ * reason in err and *spec unchanged, on a refusal. */
 bool Com_MatchSpecDemoArgs(Com_MatchSpec *spec, int argc, const char *const *argv, char *err, size_t err_size);
-/* The whole descriptor: every range and the seat rules (a demo seats 2 to 4 bots, Quickmatch seats 4 minus players). */
+/* The whole descriptor: every range and the seat rules (a demo seats 2 to 6 bots, Quickmatch 0 to 6 minus players). */
 bool Com_MatchSpecValidate(const Com_MatchSpec *spec, char *err, size_t err_size);
 /* The one line text form, always every field in one order, so equal specs give equal bytes:
- *   map=27 mode=2 players=0 bots=4 skill=2 min=0 frags=0 tags=0 views=0 chars=0,3,8,5 weapons=-,-,-,-
- * Returns the length, or 0 when it does not fit. */
+ *   map=27 mode=2 players=0 bots=4 skill=2 min=0 frags=0 tags=0 views=0 chars=0,3,8,5,-,- weapons=-,-,-,-,-,-
+ * A map outside the cartridge is written by its name. Returns the length, or 0 when it does not fit. */
 size_t Com_MatchSpecFormat(const Com_MatchSpec *spec, char *out, size_t capacity);
 /* Reads that text form back, starting from the default spec so a short text may name some fields only. The result is
  * validated; on any refusal spec is unchanged and err says why. */

@@ -80,6 +80,12 @@ void * Playerai_GetEligiblePlayerByIndex(void *, u32);
 #define FRAGTAG_ICON_SLOTS 8
 static GameplayCamera *s_fragTagIconViews[FRAGTAG_ICON_SLOTS];
 
+/* The steps the selection wheel turns before the chosen number is taken off: 20 less for each player past one, and never
+ * under 20, so a match of five or six still turns it. */
+static inline s32 FragTag_WheelSteps(s32 eligible) {
+    return (eligible < 4 ? 5 - eligible : 1) * 20;
+}
+
 extern void Playerai_DrawHudSprite1FB(void *unusedPlayer, struct GameplayCamera *viewport);
 
 /* Queues the icon for a view, once for each view. A full table drops the request. */
@@ -296,7 +302,7 @@ void Player_UpdateFragTagSelection(s8 *world) {
                 rules = &g_gameSettings.counters;
                 nextRotatingPosition = rules->m_FragTagPlayerPos + 1;
                 rules->m_FragTagPlayerPos = nextRotatingPosition;
-                if (nextRotatingPosition >= (((5 - eligiblePlayerCount) * 20) - rules->m_FragTagPlayerChosen)) {
+                if (nextRotatingPosition >= (FragTag_WheelSteps(eligiblePlayerCount) - rules->m_FragTagPlayerChosen)) {
                     Playerai_ClearPlayerResetFlags(world);
                     rules->m_FragTagMode = 7;
                     ((Shared_PlayerSettingsRecord *)(rotatingPlayer->record))->fragTagEnabled = 1U;
@@ -377,7 +383,7 @@ void Player_UpdateFragTagSelection(s8 *world) {
                 rules = &g_gameSettings.counters;
                 nextChosenPosition = rules->m_FragTagPlayerPos + 1;
                 rules->m_FragTagPlayerPos = nextChosenPosition;
-                if (nextChosenPosition >= (((5 - eligiblePlayerCount) * 20) - rules->m_FragTagPlayerChosen)) {
+                if (nextChosenPosition >= (FragTag_WheelSteps(eligiblePlayerCount) - rules->m_FragTagPlayerChosen)) {
                     Playerai_ClearPlayerResetFlags(world);
                     rules->m_FragTagMode = 7;
                     ((Shared_PlayerSettingsRecord *)(chosenPlayer->record))->fragTagEnabled = 1U;

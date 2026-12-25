@@ -7,7 +7,8 @@
 /* The arena, weapon and demo tables and the seed parsers are the engine's (code/qcommon/com_matchspec.h): the runner
  * and the console commands read one source. */
 _Static_assert((int)RUNNER_LEVELS == (int)COM_MATCH_LEVELS && (int)RUNNER_CHARACTERS == (int)COM_MATCH_CHARACTERS &&
-                   (int)RUNNER_WEAPONS == (int)COM_MATCH_WEAPONS && (int)RUNNER_PADS == (int)COM_MATCH_SEATS &&
+                   (int)RUNNER_WEAPONS == (int)COM_MATCH_WEAPONS && (int)RUNNER_PADS == (int)COM_MATCH_HUMANS &&
+                   (int)RUNNER_HUMANS == (int)COM_MATCH_HUMANS &&
                    (int)RUNNER_DEMO_BOTS_MIN == (int)COM_MATCH_BOTS_MIN &&
                    (int)RUNNER_DEMO_LEVELS == (int)COM_MATCH_DEMO_LEVELS &&
                    (int)RUNNER_DEMO_CHARACTERS == (int)COM_MATCH_DEMO_CHARACTERS &&
@@ -508,7 +509,8 @@ static const RunnerStep console_demo_steps[] = {
 };
 
 #define NO_LIMIT 0
-#define SEATS(a, b, c, d) {a, b, c, d}
+/* The four seats a scenario names, then the two past them left to the cartridge. */
+#define SEATS(a, b, c, d) {a, b, c, d, -1, -1}
 #define ATTRACT(bots, level) {RUNNER_ATTRACT, 0, bots, level, RUNNER_DEMO_KIND, 0, 0, 0, 2, SEATS(-1, -1, -1, -1), 0, SEATS(-1, -1, -1, -1)}
 #define QUICK(humans, level, minutes, chars) {RUNNER_QUICKMATCH, humans, 4 - (humans), level, 2, minutes, 0, 0, 2, chars, 0, SEATS(-1, -1, -1, -1)}
 #define QUICK_KIND(humans, level, kind) {RUNNER_QUICKMATCH, humans, 4 - (humans), level, kind, 0, 0, 0, 2, SEATS(-1, -1, -1, -1), 0, SEATS(-1, -1, -1, -1)}
@@ -698,8 +700,8 @@ static void build_arms(void)
     if (arms_built) return;
     arms_built = 1;
     for (int i = 0; i < RUNNER_ARMS_SCENARIOS; ++i) {
-        const int first = i * RUNNER_SEATS;
-        const int last = first + RUNNER_SEATS <= RUNNER_WEAPONS ? first + RUNNER_SEATS - 1 : RUNNER_WEAPONS - 1;
+        const int first = i * RUNNER_HUMANS;
+        const int last = first + RUNNER_HUMANS <= RUNNER_WEAPONS ? first + RUNNER_HUMANS - 1 : RUNNER_WEAPONS - 1;
         char(*t)[PERM_TEXT] = arms_text[i];
         (void)snprintf(t[0], PERM_TEXT, "weapon-fire-%d-%d", first, last);
         (void)snprintf(t[1], PERM_TEXT, "Weapon Fire of Weapons %d to %d", first, last);
@@ -714,7 +716,7 @@ static void build_arms(void)
         s->gated = 0;
         s->priority = 2;
         s->match = (RunnerMatch)QUICK(4, RUNNER_LEVEL_HOPELESS, NO_LIMIT, SEATS(0, 3, 8, 5));
-        for (int seat = 0; seat < RUNNER_SEATS; ++seat) s->match.loadouts[seat] = (first + seat) % RUNNER_WEAPONS;
+        for (int seat = 0; seat < RUNNER_HUMANS; ++seat) s->match.loadouts[seat] = (first + seat) % RUNNER_WEAPONS;
         s->steps = arms_steps;
         s->covers = "primary and alternate fire of four weapons, supplied, empty, one round short and locked";
     }
@@ -794,8 +796,9 @@ int runner_seed_apply(RunnerMatch *match, RunnerSeedKind kind, const char *value
     switch (kind) {
     case RUNNER_SEED_BOTS:
     case RUNNER_SEED_VIEWPORTS:
-        if (!Com_MatchParseInt(value, kind == RUNNER_SEED_BOTS ? RUNNER_DEMO_BOTS_MIN : 0, RUNNER_SEATS, &n)) {
-            seed_fail(err, err_size, kind == RUNNER_SEED_BOTS ? "bots take 2 to 4" : "viewports take 0 to 4", value);
+        if (!Com_MatchParseInt(value, kind == RUNNER_SEED_BOTS ? RUNNER_DEMO_BOTS_MIN : 0,
+                               kind == RUNNER_SEED_BOTS ? (int)RUNNER_SEATS : (int)COM_MATCH_VIEWS, &n)) {
+            seed_fail(err, err_size, kind == RUNNER_SEED_BOTS ? "bots take 2 to 6" : "viewports take 0 to 4", value);
             return 0;
         }
         if (kind == RUNNER_SEED_BOTS) match->bots = n;

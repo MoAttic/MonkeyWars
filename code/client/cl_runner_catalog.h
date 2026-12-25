@@ -155,7 +155,7 @@ typedef struct {
     int level;
 } RunnerDemo;
 
-/* The level name of a level id (the cartridge's level order), or NULL outside 0..35. */
+/* The level name of a level id (the cartridge's level order, then the arena source's), or NULL for none. */
 const char *runner_level_name(int level);
 /* The cartridge's idle demo space: every bot count with every level of its list, demo index order. */
 size_t runner_demo_count(void);
@@ -181,7 +181,7 @@ enum { RUNNER_ARMS_SETTLE = 90 };
 /* The times a pass of the weapon check begins again after a player was shot down in it. */
 enum { RUNNER_ARMS_REPEATS = 5 };
 /* The scenarios of the weapon check: four seats on one arena, each with the next weapon id, so every weapon is held once. */
-enum { RUNNER_ARMS_SCENARIOS = (RUNNER_WEAPONS + RUNNER_SEATS - 1) / RUNNER_SEATS };
+enum { RUNNER_ARMS_SCENARIOS = (RUNNER_WEAPONS + RUNNER_HUMANS - 1) / RUNNER_HUMANS };
 /* The seed options, shared by every command line flag that seeds a match (--runner-bots, --runner-arena,
  * --runner-characters, --runner-loadouts, --runner-viewports): each parses its value into the match. Lists are
  * comma separated, one entry per seat, and an entry of "-" or "random" keeps the cartridge's own pick. The arena is a

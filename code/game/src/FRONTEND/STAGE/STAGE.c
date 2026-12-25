@@ -47,9 +47,8 @@ extern s32 Graphu64_NextRandom(void);
 
 void Stage_StartConfiguredMatch(void) {
     u8 *settings;
-    u8 *config;
     Shared_PlayerSettingsRecord *status;
-    s32 humans;
+    s32 views;
     s32 i;
     s32 first;
     int status_code;
@@ -59,7 +58,7 @@ void Stage_StartConfiguredMatch(void) {
     G_MatchReseed();
     G_FrontendRequestClose();
     G_ScreenSwitch(STAGE_GAME_SCREEN);
-    humans = 0;
+    views = 0;
     settings = (u8 *)&g_gameSettings;
     for (i = 0; i < 8; i++) {
         status = &g_gameSettings.playerSettings[i];
@@ -68,8 +67,8 @@ void Stage_StartConfiguredMatch(void) {
         if (status->locked == 0) {
             status->rank = 0xFF;
         }
-        if (status->locked == 0 && status->enabled == 1) {
-            humans++;
+        if ((status->locked == 0 || status->watched != 0) && status->enabled == 1) {
+            views++;
         }
     }
     match = &g_gameSettings.counters;
@@ -142,11 +141,10 @@ void Stage_StartConfiguredMatch(void) {
             status->controllerFlag = g_localPlayerProfiles[i].setting[4];
         }
     }
-    config = (u8 *)&g_gameSettings;
-    if (config[1408] == 2 && humans >= 2) {
+    if (g_gameSettings.resolution == 2 && views >= 2) {
         Frontend_RequestScreenMode(1);
     } else {
-        Frontend_RequestScreenMode(config[1408]);
+        Frontend_RequestScreenMode(g_gameSettings.resolution);
     }
     status_code = S_MusicTrack((uint32_t)(Graphu64_NextRandom() % MUSIC_TRACK_RESULTS_COUNT + MUSIC_TRACK_RESULTS_FIRST),
                                1.0f, true);

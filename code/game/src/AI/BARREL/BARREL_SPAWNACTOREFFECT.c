@@ -42,6 +42,8 @@ void Barrel_SpawnActorEffect(void *actor, s32 kind, Triple input, s32 unused0) {
     switch (((LevelActor *)actor)->kind) {
     case 0:
     case 2:
+    default:
+        /* An actor of any other kind has no aim: the effect starts at the origin with no rotation. */
         position.x = position.y = position.z = 0.0f;
         rotation.x = rotation.y = rotation.z = 0.0f;
         rotation.w = k_barrelEffectQuaternionValues[1];
@@ -65,7 +67,7 @@ void Barrel_SpawnActorEffect(void *actor, s32 kind, Triple input, s32 unused0) {
     Particle_SpawnEffectGroup((struct EffectSystem *)&g_world.batchSlotPool, (LevelActor *)actor, (LevelActor *)actor, 0, NULL, kind,
                   position, rotation, *(CVector3 *)&copiedInput, 0, -1, mode);
 
-    if ((((LevelActor *)actor)->kind == 1) && (typedActor->type == 1036)) {
+    if ((typedActor != 0) && (typedActor->type == 1036)) {
         value = typedActor->behavior.actionDuration - 1;
         if (value < 0) {
             value = 0;
@@ -100,7 +102,7 @@ void Barrel_UpdateActorController(LevelActor *src, Dest *dst) {
         }
         dst->previousPosition = src->position0;
         dst->stateTimer += g_frameElapsedTime;
-        if (src->flags & 0x10000) {
+        if (((u32)src->flags & 0x10000U) != 0U) {
             Actor_ApplySupportingPlatformMotion(src, dst);
         }
         if (dst->enter != 0) {

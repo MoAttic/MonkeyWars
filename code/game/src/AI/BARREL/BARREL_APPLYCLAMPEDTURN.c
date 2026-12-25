@@ -4,30 +4,21 @@
 #include "WEAPONS/BARREL_ADDACTORYAW.H"
 
 void Barrel_ApplyClampedTurn(void *actor, void *state, f32 turnLimit, f32 desiredTurn) {
-    f32 f0;
-    f32 f1;
-    f32 f2;
-    f32 f3;
+    f32 step;
+    f32 magnitude;
 
     (void)state;
-    f0 = turnLimit;
-    f1 = desiredTurn;
-    f3 = f1;
-    if (f0 < f1 || (f0 = -f0, f1 < f0)) {
-        f1 = f0;
+    step = desiredTurn;
+    if (turnLimit < desiredTurn) {
+        step = turnLimit;
+    } else if (desiredTurn < -turnLimit) {
+        step = -turnLimit;
     }
-    f1 = f1 * g_frameElapsedTime;
-    f2 = f1;
-    if (f1 < 0.0f) {
-        f2 = -f1;
+    step *= g_frameElapsedTime;
+    /* A long frame never turns past the desired angle. */
+    magnitude = step < 0.0f ? -step : step;
+    if ((desiredTurn < 0.0f ? -desiredTurn : desiredTurn) < magnitude) {
+        step = desiredTurn;
     }
-    if (f3 < 0.0f) {
-        if (-f3 < f2) {
-            goto clamp;
-        }
-    } else if (f3 < f2) {
-clamp:
-        f1 = f3;
-    }
-    Barrel_AddActorYaw(actor, f1);
+    Barrel_AddActorYaw(actor, step);
 }

@@ -38,7 +38,6 @@ extern s32 Cteamselect_GetFourWayStickSlot(SharedPlayer *);
 extern s32 Cteamselect_TryConfirmTeamChoice(TeamMenu *, SharedPlayer *);
 
 void Cteamselect_UpdateTeamWheel(TeamMenu *menu, SharedPlayer *player, void *unused) {
-    s32 held;
     s32 slot;
     TeamMenuSlotView *entry;
     u16 team;
@@ -48,9 +47,11 @@ void Cteamselect_UpdateTeamWheel(TeamMenu *menu, SharedPlayer *player, void *unu
     }
     if (g_gameSession.match.messages.list.head != 0 && menu->state != 0) {
         TeamSelect_CloseTeamWheel(menu);
+        /* The open wheel held the player: a closed one lets go. */
+        player->locked = 0;
+        player->frozen = 0;
         return;
     }
-    held = ((ControllerProfile *)(player->controller))->buttons & 0x8000;
 #line 53
     if (menu->state == 0 || menu->state == 3) {
         if (g_gameSettings.counters.teams == 0 || ((Shared_PlayerSettingsRecord *)(player->record))->rank != 0xFF) {
@@ -121,6 +122,8 @@ run:
 #line 136
             G_SoundFlat(748);
             break;
+        default:
+            break;
         }
         /* fall through */
     case 3:
@@ -129,6 +132,8 @@ run:
             menu->open = 0.0f;
             menu->state = 0;
         }
+        break;
+    default:
         break;
     }
     if (menu->state != 0) {

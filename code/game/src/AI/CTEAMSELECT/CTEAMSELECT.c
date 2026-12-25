@@ -39,14 +39,14 @@ void TeamSelect_DrawWeaponIcons(CBarrel *menu, Item *items, s32 count, SharedPla
     s32 level;
     f32 alpha;
     s32 red;
-    s16 green;
+    s32 green;
     s32 blue;
     GameplayCamera *view;
     HudCounterView area;
     Item *item;
 
     level = g_gameSettings.hudFade + 64;
-    fade = menu->m_Alpha * (level < 256 ? level : 255.0f);
+    fade = menu->m_Alpha * (level < 256 ? (f32)level : 255.0f);
     item = items;
     while (--count != -1) {
         view = ((GameplayCamera *)(player->view));
@@ -56,7 +56,8 @@ void TeamSelect_DrawWeaponIcons(CBarrel *menu, Item *items, s32 count, SharedPla
         if (item->icon != 0) {
             OnScreen_GetImageDimensions(item->icon, 0, &width, &height);
             if (menu->m_Selected == item->slot) {
-                blue = red = cosf(menu->m_Glow) * 63.0f + 192.0f;
+                red = (s32)(cosf(menu->m_Glow) * 63.0f + 192.0f);
+                blue = red;
                 alpha = 1.0f;
                 green = red;
             } else {
@@ -65,8 +66,8 @@ void TeamSelect_DrawWeaponIcons(CBarrel *menu, Item *items, s32 count, SharedPla
                 green = red;
                 blue = red;
             }
-            const u32 tint = ((u32)(u8)red << 24) | ((u32)(u8)green << 16) |
-                             ((u32)(u8)blue << 8) | (u8)(s32)(alpha * fade);
+            const u32 tint = ((u32)(u8)red << 24U) | ((u32)(u8)green << 16U) |
+                             ((u32)(u8)blue << 8U) | (u32)(u8)(s32)(alpha * fade);
             const HudSpritePlace place = Hud_CentredSprite(&area, 320.0f, 240.0f, item->position.x, item->position.y,
                                                            (f32)width, (f32)height, item->height);
             OnScreen_DrawSpriteResource(item->icon, 0, place.x, place.y, place.scaleX, place.scaleY, 1, tint);
@@ -141,7 +142,8 @@ void TeamSelect_DrawWeaponWheel(CBarrel *menu, void *unusedView, void *viewPlaye
                 item++;
                 count++;
             } else {
-                item->icon = item->width = 0;
+                item->width = 0.0f;
+                item->icon = 0;
             }
         }
         TeamSelect_DrawWeaponIcons(menu, items, count, (SharedPlayer *)viewPlayer);
@@ -201,10 +203,10 @@ void TeamSelect_UpdateWeaponWheelInput(s32 *menu, void *player, s32 unused2) {
     s32 slot;
     s32 category;
     CBarrelWeapon *entry;
-    s16 weapon;
-    s16 alternate;
+    s32 weapon;
+    s32 alternate;
 
-    held = ((ControllerProfile *)((SharedPlayer *)player)->controller)->buttons & 0x8000;
+    held = (s32)((u32)((ControllerProfile *)((SharedPlayer *)player)->controller)->buttons & 0x8000U);
 #line 208
     if (Playerai_IsRoundEndState(player) != 0) {
         held = 0;
@@ -256,8 +258,8 @@ void TeamSelect_UpdateWeaponWheelInput(s32 *menu, void *player, s32 unused2) {
             ((CBarrel *)menu)->m_WheelIndexLastFrame = slot;
             return;
         }
-        ((SharedPlayer *)player)->requestedWeapon = weapon;
-        if (!(((SharedPlayer *)player)->actor.motionState & 0x1000)) {
+        ((SharedPlayer *)player)->requestedWeapon = (s16)weapon;
+        if (((u32)((SharedPlayer *)player)->actor.motionState & 0x1000U) == 0U) {
             alternate = g_weaponInfoByType[weapon]->fields.alternate;
             if (alternate != category && ((SharedPlayer *)player)->slots[alternate].kind != 0) {
                 entry->m_Weapon = alternate;
@@ -282,9 +284,9 @@ void TeamSelect_UpdateDraftPanel(CBarrel *state, SharedPlayer *player, s32 unuse
     if (!nativeHeld) {
     if (((SharedPlayer *)player)->slot == 14) {
         if (!player->weapon.behavior.state) return;
-        if (((ControllerProfile *)((SharedPlayer *)player)->controller)->pressedButtons & 0x8000) ((SharedPlayer *)player)->requestedWeapon = Weapon_PickRandomArmedWeapon(player);
-    } else if ((((ControllerProfile *)((SharedPlayer *)player)->controller)->history[0] & 0x8000) && ((Shared_PlayerSettingsRecord *)((SharedPlayer *)player)->record)->controllerFlag) {
-        ((SharedPlayer *)player)->requestedWeapon = Weaponai_NextAvailableWeapon(player);
+        if (((u32)((ControllerProfile *)((SharedPlayer *)player)->controller)->pressedButtons & 0x8000U) != 0U) ((SharedPlayer *)player)->requestedWeapon = (s16)Weapon_PickRandomArmedWeapon(player);
+    } else if (((u32)((ControllerProfile *)((SharedPlayer *)player)->controller)->history[0] & 0x8000U) != 0U && ((Shared_PlayerSettingsRecord *)((SharedPlayer *)player)->record)->controllerFlag) {
+        ((SharedPlayer *)player)->requestedWeapon = (s16)Weaponai_NextAvailableWeapon(player);
     } else if (((Shared_PlayerSettingsRecord *)((SharedPlayer *)player)->record)->controllerFlag != 1 || (state->m_DisplaySlot != -1 && state->m_DisplaySlot != 8)) {
         TeamSelect_UpdateWeaponWheelInput(&state->m_Mode, player, unused2);
     }
@@ -313,6 +315,8 @@ void TeamSelect_UpdateDraftPanel(CBarrel *state, SharedPlayer *player, s32 unuse
     case 3:
         state->m_Alpha -= g_frameElapsedTime * 0.25f;
         if (state->m_Alpha <= 0.0f) { state->m_Alpha = 0.0f; state->m_Mode = 0; }
+        break;
+    default:
         break;
     }
     if (state->m_Mode) state->m_Glow += g_frameElapsedTime * (RW_PI_F6 / 6);
@@ -386,7 +390,7 @@ void TeamSelect_ResetWeaponWheel(CBarrel *menu) {
     menu->m_UnderwaterWhenSetup = 0;
     menu->m_WheelIndexLastFrame = -1;
     for (i = 0; i < 36; i++) {
-        menu->m_WeaponList[i].m_Rot = -(i * g_weaponWheelResetAngleStep);
+        menu->m_WeaponList[i].m_Rot = -((f32)i * g_weaponWheelResetAngleStep);
         menu->m_WeaponList[i].m_Spin = 0;
         menu->m_WeaponList[i].m_Scale = g_weaponWheelInitialSlotScale;
     }
@@ -409,7 +413,7 @@ s32 TeamSelect_TryCloseWeaponWheel(void *resetTimerStorage, void *resetOwnerStor
         ((CBarrel *)resetTimerStorage)->m_Time = closeDelay - g_frameElapsedTime;
         return 0;
     }
-    if (((SharedPlayer *)resetOwnerStorage)->controller->buttons & 0x8000) {
+    if (((u32)((SharedPlayer *)resetOwnerStorage)->controller->buttons & 0x8000U) != 0U) {
 #line 435
         return 0;
     }
@@ -418,11 +422,14 @@ s32 TeamSelect_TryCloseWeaponWheel(void *resetTimerStorage, void *resetOwnerStor
 }
 
 f32 CTeamSelect_ComputeDirectedAngleStep(f32 currentAngle, f32 targetAngle, s32 turnDirection, f32 approachRate) {
-    f32 f0;
     f32 f1;
     f32 f2;
     f32 f3;
 
+    /* The wrap steps by one period until an angle is in range, which an infinite angle never reaches. */
+    if (!isfinite(currentAngle) || !isfinite(targetAngle) || !isfinite(approachRate)) {
+        return 0.0f;
+    }
     Graphu64_WrapPeriodicValue(&currentAngle);
     Graphu64_WrapPeriodicValue(&targetAngle);
     if (turnDirection > 0) {

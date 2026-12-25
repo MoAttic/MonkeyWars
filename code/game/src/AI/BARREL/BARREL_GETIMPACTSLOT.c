@@ -41,8 +41,8 @@ s32 Barrel_GetImpactSlot(void *actorObject)
     case 1123:
     case 1126:
         if (*(u8 *)actor == 1) {
-            if ((((SharedPlayer *)(actor))->actor.flags & 0x300000) != 0) {
-                if ((((SharedPlayer *)(actor))->fxFlags & 0x18400) != 0) {
+            if (((u32)((SharedPlayer *)(actor))->actor.flags & 0x300000U) != 0U) {
+                if (((u32)((SharedPlayer *)(actor))->fxFlags & 0x18400U) != 0U) {
                     return 9;
                 }
                 audio = &g_gameSettings.counters;

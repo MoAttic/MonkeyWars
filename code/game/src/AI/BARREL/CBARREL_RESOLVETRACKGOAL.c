@@ -71,11 +71,11 @@ void Cbarrel_ResolveTrackGoal(LevelActor *actor, struct Dest *tracker, CTargetIn
         mode = -1;
     }
     if (tracker->kind1Slot == g_world.kind1Cursor) {
-        if ((tracker->flags & 0x40000) && tracker->lockedTarget == NULL) {
+        if (((u32)tracker->flags & 0x40000U) != 0U && tracker->lockedTarget == NULL) {
 #line 67
             if (Cbarrel_UpdateTrackerAim(actor, tracker, ((LevelActor *)(tracker->combatTarget))) == 0) {
 #line 68
-                tracker->flags &= ~0x40000;
+                tracker->flags = (s32)((u32)tracker->flags & ~0x40000U);
             }
         } else {
             ((tracker->combatTarget) = (Cbarrel_SelectCombatTarget(actor, tracker, 0, 1)));
@@ -99,13 +99,11 @@ void Cbarrel_ResolveTrackGoal(LevelActor *actor, struct Dest *tracker, CTargetIn
             kind = 5;
         } else if (target->type == 1615) {
             kind = 7;
-        } else if (g_world.visibilityEnabled != 0) {
-            kind = 0;
-        } else if (((target->flags & 0x300000) && ((LevelActor *)(((SharedPlayer *)(target->behavior.animation))->controllerOwner))== actor &&
+        } else if (g_world.visibilityEnabled == 0 && ((((u32)target->flags & 0x300000U) != 0U &&((LevelActor *)(((SharedPlayer *)(target->behavior.animation))->controllerOwner))== actor &&
 #line 91
                     ((SharedPlayer *)(target->behavior.animation))->icons == 2) ||
 #line 92
-                   ((actor->renderFlags & 2) && actor->type != 202)) {
+                   (((u32)actor->renderFlags & 2U) != 0U && actor->type != 202))) {
             kind = 1;
         } else {
             kind = 0;
@@ -123,17 +121,11 @@ void Cbarrel_ResolveTrackGoal(LevelActor *actor, struct Dest *tracker, CTargetIn
             }
         }
         gap = Gobjinst_GetActorRadius(target) + Gobjinst_GetActorRadius(actor);
-        switch (kind) {
-            case 2:
-                gap += k_barrelKindTwoApproachPadding;
-            default:
-                boost = 1;
-                break;
-            case 5:
-            case 7:
-                boost = 1;
-                gap = 0.0f;
-                break;
+        boost = 1;
+        if (kind == 2) {
+            gap += k_barrelKindTwoApproachPadding;
+        } else if (kind == 5 || kind == 7) {
+            gap = 0.0f;
         }
     } else {
         gap = Gobjinst_GetActorRadius(actor);
@@ -153,6 +145,7 @@ void Cbarrel_ResolveTrackGoal(LevelActor *actor, struct Dest *tracker, CTargetIn
                 boost = 1;
                 break;
             case 6:
+            default:
                 pos = actor->position0;
                 room = actor->model;
                 if (mode == 2) {

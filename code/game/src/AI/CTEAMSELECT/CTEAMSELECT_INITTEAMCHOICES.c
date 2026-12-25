@@ -12,6 +12,6 @@ void Cteamselect_InitTeamChoices(TeamMenu *menu) {
         menu->slots[i].enabled = 1;
         menu->slots[i].image = 0;
         menu->slots[i].scale = value;
-        menu->slots[i].angle = i * scale;
+        menu->slots[i].angle = (f32)i * scale;
     }
 }

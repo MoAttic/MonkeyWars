@@ -1,3 +1,4 @@
+#include <math.h>
 #include "PORT/GAME_AUDIO.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/FIELD_VEC_B0.H"
@@ -23,7 +24,13 @@
 
 /* 80213ED4_19.CPP */
 void Barrel_AddActorYaw(LevelActor *actor, f32 yawDelta) {
-    actor->yaw = (f32) (actor->yaw + yawDelta);
+    const f32 yaw = actor->yaw + yawDelta;
+
+    /* The wrap steps by one period until the value is in range, which an infinite value never reaches. */
+    if (!isfinite(yaw)) {
+        return;
+    }
+    actor->yaw = yaw;
     Graphu64_WrapPeriodicValue(&actor->yaw);
 }
 
@@ -31,15 +38,15 @@ void Barrel_AddActorYaw(LevelActor *actor, f32 yawDelta) {
 void Barrel_SpawnFlaggedEffects(SharedPlayer *actor, s32 *emittedFlags, s32 emissionFlag, s32 primaryEffectMask, s32 secondaryEffectMask) {
     s32 *entry;
 
-    if ((emittedFlags[0] & emissionFlag) != 0) {
+    if (((u32)emittedFlags[0] & (u32)emissionFlag) != 0U) {
         return;
     }
 
-    emittedFlags[0] |= emissionFlag;
+    emittedFlags[0] = (s32)((u32)emittedFlags[0] | (u32)emissionFlag);
     entry = g_barrelPrimaryFlagSoundTable;
     if (entry[0] != 0) {
         do {
-            if ((primaryEffectMask & entry[0]) != 0) {
+            if (((u32)primaryEffectMask & (u32)entry[0]) != 0U) {
                 Insthdr_PlayActorGraphSound(actor,
                               actor->actor.position0,
                               entry[1],
@@ -52,7 +59,7 @@ void Barrel_SpawnFlaggedEffects(SharedPlayer *actor, s32 *emittedFlags, s32 emis
     entry = g_barrelSecondaryFlagSoundTable;
     if (entry[0] != 0) {
         do {
-            if ((secondaryEffectMask & entry[0]) != 0) {
+            if (((u32)secondaryEffectMask & (u32)entry[0]) != 0U) {
                 Insthdr_PlayActorGraphSound(actor,
                               actor->actor.position0,
                               entry[1],
@@ -145,7 +152,8 @@ void Barrel_SetLoopingSound(void *actor, void *stateController, s32 sixth) {
 
 /* 80217388.CPP */
 void Barrel_StopActorLoopingSound(void *actor, void *soundState) {
-    intptr_t owner = 0;
+    /* The owner Barrel_SetLoopingSound gives an actor with no voices of its own. */
+    intptr_t owner = -1;
     u8 type = *(u8 *)actor;
 
     switch (type) {
@@ -157,19 +165,19 @@ void Barrel_StopActorLoopingSound(void *actor, void *soundState) {
         owner = (intptr_t)(((LevelActor *)actor)->resourceFlags);
 #line 167
         break;
+    default:
+        break;
     }
 
     if (((Dest *)soundState)->sound != 0) {
 #line 171
-        G_SoundStopOwner(owner);
-#line 172
-        if (((Dest *)soundState)->sound != 0) {
-#line 173
-            G_SoundStop(((Dest *)soundState)->sound);
-#line 174
-            ((Dest *)soundState)->sound = 0;
-#line 175
+        /* The shared owner also holds the flat sounds of the menus and of other actors. */
+        if (owner != -1) {
+            G_SoundStopOwner(owner);
         }
+        G_SoundStop(((Dest *)soundState)->sound);
+#line 174
+        ((Dest *)soundState)->sound = 0;
     }
 }
 
@@ -225,7 +233,7 @@ void Barrel_ClearTargetInfo(SharedPlayer *actorView, void *unused1, CTargetInfo 
 void Barrel_SpawnEffectsFromMask(SharedPlayer *actor, s32 unused1, s32 effectMask, s32 *entry) {
     if (entry[0] != 0) {
         do {
-            if ((effectMask & entry[0]) != 0) {
+            if (((u32)effectMask & (u32)entry[0]) != 0U) {
                 Insthdr_PlayActorGraphSound(actor,
                               actor->actor.position0,
                               entry[1],

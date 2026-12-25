@@ -54,13 +54,13 @@ static inline s32 Barrel_ClassifyAnchorTarget(LevelActor *self, Dest *ctx, Level
         return 7;
     }
     if (g_world.visibilityEnabled == 0) {
-        if ((target->flags & 0x300000) && ((LevelActor *)(((SharedPlayer *)(target->behavior.animation))->controllerOwner))== self
+        if (((u32)target->flags & 0x300000U) != 0U && ((LevelActor *)(((SharedPlayer *)(target->behavior.animation))->controllerOwner))== self
 #line 54
             && ((SharedPlayer *)(target->behavior.animation))->icons == 2) {
 #line 55
             return 1;
         }
-        if ((self->renderFlags & 2) && self->type != 202) {
+        if (((u32)self->renderFlags & 2U) != 0U && self->type != 202) {
             return 1;
         }
     }
@@ -73,7 +73,7 @@ void Barrel_FillAnchorTargetInfo(LevelActor *actor, Dest *tracker, CTargetInfo *
     s32 kind;
     LevelActor *target;
     Location *point;
-    if ((tracker->kind1Slot == g_world.kind1Cursor) && !(((s32 *)(actor->definition))[1] & 0x400) && (!(tracker->flags & 0x80000) || (tracker->lockedTarget != NULL))) {
+    if ((tracker->kind1Slot == g_world.kind1Cursor) && ((u32)((s32 *)(actor->definition))[1] & 0x400U) == 0U && (((u32)tracker->flags & 0x80000U) == 0U || (tracker->lockedTarget != NULL))) {
 #line 71
         ((tracker->anchorTarget) = (Cbarrel_SelectCombatTarget(actor, tracker, 1, 0)));
 #line 72
@@ -98,7 +98,7 @@ void Barrel_FillAnchorTargetInfo(LevelActor *actor, Dest *tracker, CTargetInfo *
             case 4:
                 point = Playerai_GetRouteCursorPoint(&tracker->routeCursor);
                 pos = point->pos;
-                if (point->flags & 1) {
+                if (((u32)point->flags & 1U) != 0U) {
                     height = point->heading * 0.0174532942f - actor->yaw;
                 } else {
                     height = Barrel_GetSignedAngleToPoint(actor, pos);
@@ -109,10 +109,15 @@ void Barrel_FillAnchorTargetInfo(LevelActor *actor, Dest *tracker, CTargetInfo *
                 height = tracker->height9C - actor->yaw;
                 break;
             case 6:
+            default:
                 pos = actor->position0;
                 height = 0.0f;
                 break;
         }
+    }
+    /* A route point or a home heading that is not finite would never wrap into range. */
+    if (!isfinite(height)) {
+        height = 0.0f;
     }
     Graphu64_WrapPeriodicValue(&height);
     Graphu64_SubtractVectors(&delta, &pos, &actor->position0);
@@ -135,42 +140,15 @@ extern s32 Gobjinst_ProbeActorMovement(LevelActor *, CVector3, char **);
 /* Aim toward a point; when obstructed, try progressively wider left/right
  * directions and choose the first clear probe. */
 extern f32 Gobjinst_GetActorRadius(LevelActor *);
-static inline f32 Weapons_ProbeHeading(LevelActor *actor, CVector3 point) {
-    f32 dx;
-    f32 dz;
-    f32 dist;
-    f32 s;
-    f32 c;
-    f32 dot;
-    f32 angle;
-
-    dx = point.x - actor->position0.x;
-    dz = point.z - actor->position0.z;
-    dist = sqrtf(dx * dx + dz * dz);
-    if (dist == 0.0f) {
-        return 0.0f;
-    }
-    do {
-        s = sinf(actor->yaw);
-    } while (0);
-    c = -cosf(actor->yaw);
-    dot = (dx * -s + dz * c) / dist;
-    dot = ((RW_MIN(dot, 1.0f)) < (-1.0f) ? (-1.0f) : (RW_MIN(dot, 1.0f)));
-    angle = Graphu64_ArcCos(dot);
-    if (!(dx * c + dz * s > 0.0f)) {
-        angle = -angle;
-    }
-    return angle;
-}
 f32 Barrel_FindClearAimAngle(LevelActor *actor, CVector3 point, void *target, f32 distance) {
     CVector3 probe;
     char *hit;
-    f32 heading = Weapons_ProbeHeading(actor, point);
+    f32 heading = Barrel_GetSignedAngleToPoint(actor, point);
     f32 cosine, sine, offset, angle, bias;
     s32 step, side, parity;
-    if ((actor->flags & 0x200) && Gobjinst_ProbeActorMovement(actor, point, &hit)) {
+    if (((u32)actor->flags & 0x200U) != 0U && Gobjinst_ProbeActorMovement(actor, point, &hit)) {
         if (target != 0 && (void *)(g_currentActorInstance.actor) == target) return heading;
-        parity = (((uintptr_t)(actor)) % 744U) & 1;
+        parity = (s32)((((uintptr_t)(actor)) % 744U) & 1U);
 #line 162
         probe.y = actor->position0.y;
         for (step = 1; step < 6; step++) {
@@ -202,35 +180,6 @@ f32 Barrel_FindClearAimAngle(LevelActor *actor, CVector3 point, void *target, f3
 extern void Graphu64_NormalizeVec3(CVector3 *);
 extern f32 Gobjinst_GetActorHeight(void *);
 
-/* Barrel_GetSignedAngleToPoint's body: the signed angle between the actor's facing and the direction to the point. */
-static inline f32 angleTo(LevelActor *actor, CVector3 point) {
-    f32 dx;
-    f32 dz;
-    f32 dist;
-    f32 s;
-    f32 c;
-    f32 dot;
-    f32 angle;
-
-    dx = point.x - actor->position0.x;
-    dz = point.z - actor->position0.z;
-    dist = sqrtf(dx * dx + dz * dz);
-    if (dist == 0.0f) {
-        return 0.0f;
-    }
-    do {
-        s = sinf(actor->yaw);
-    } while (0);
-    c = -cosf(actor->yaw);
-    dot = (dx * -s + dz * c) / dist;
-    dot = ((RW_MIN(dot, 1.0f)) < ((-1.0f)) ? ((-1.0f)) : (RW_MIN(dot, 1.0f)));
-    angle = Graphu64_ArcCos(dot);
-    if (!(dx * c + dz * s > 0.0f)) {
-        angle = -angle;
-    }
-    return angle;
-}
-
 #define ABS(x) ((x) < 0.0f ? -(x) : (x))
 
 /* Whether the target faces the actor within a cone, and from which side. The target must be armed: a player with ammo
@@ -248,17 +197,18 @@ s32 Barrel_GetFacingSide(LevelActor *self, void *unused, LevelActor *target, f32
     f32 low;
     f32 high;
     f32 angle;
+    f32 dot;
 
     if (target == NULL) {
         return 0;
     }
-    if (target->flags & 0x300000) {
+    if (((u32)target->flags & 0x300000U) != 0U) {
         controller = ((SharedPlayer *)(target->behavior.animation));
 #line 244
         if (Player_HasAmmoForMode(controller, controller->selectedWeapon) <= 0) {
             return 0;
         }
-        if (!(controller->inputFlags & 0x2000)) {
+        if (((u32)controller->inputFlags & 0x2000U) == 0U) {
             return 0;
         }
     } else {
@@ -292,7 +242,7 @@ s32 Barrel_GetFacingSide(LevelActor *self, void *unused, LevelActor *target, f32
     } else {
         from.y = to.y;
     }
-    angle = ABS(angleTo(self, to));
+    angle = ABS(Barrel_GetSignedAngleToPoint(self, to));
     if (angle > 70.0f * RW_PI_F6 / 180.0f && angle < 110.0f * RW_PI_F6 / 180.0f) {
         return 0;
     }
@@ -302,7 +252,12 @@ s32 Barrel_GetFacingSide(LevelActor *self, void *unused, LevelActor *target, f32
     forward.y = 0.0f;
     forward.z = 1.0f;
     Gobjinst_TransformVectorByActorAim(&facing, target, forward);
-    if (Graphu64_ArcCos(dir.x * facing.x + dir.y * facing.y + dir.z * facing.z) < cone * 0.5f) {
+    dot = dir.x * facing.x + dir.y * facing.y + dir.z * facing.z;
+    /* The arc cosine reads a table and has no entry for a value that is not finite. */
+    if (!isfinite(dot)) {
+        return 0;
+    }
+    if (Graphu64_ArcCos(dot) < cone * 0.5f) {
         if (dir.x * -facing.z + dir.z * facing.x < 0.0f) {
             return -1;
         }

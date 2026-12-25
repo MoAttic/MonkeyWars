@@ -28,10 +28,10 @@ s32 Cbarrel_TestFlaggedAimObstruction(ActorInstanceHeader *probingActor, void *u
     CCollision_SweepPoint(probingActor, ((LevelActor *)(probingActor))->position0, desired, &g_particleCollisionProbeResult);
     *probingActor = saved;
 
-    if (((StateFlags *)(g_currentActorInstance.materialHit)) != 0 && (((StateFlags *)(g_currentActorInstance.materialHit))->flags & 2)) {
+    if (((StateFlags *)(g_currentActorInstance.materialHit)) != 0 && ((u32)((StateFlags *)(g_currentActorInstance.materialHit))->flags & 2U) != 0U) {
         return 1;
     }
-    if (((StateFlags *)(g_currentActorInstance.spaceHit)) != 0 && (((StateFlags *)(g_currentActorInstance.spaceHit))->flags & 2)) {
+    if (((StateFlags *)(g_currentActorInstance.spaceHit)) != 0 && ((u32)((StateFlags *)(g_currentActorInstance.spaceHit))->flags & 2U) != 0U) {
         return 1;
     }
     return 0;

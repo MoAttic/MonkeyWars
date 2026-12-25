@@ -13,7 +13,7 @@
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/RUNTIME_GLOBALS.H"
 
-/* Tests target visibility against range and horizontal and vertical angles; volatile zero accesses and identical normalization branches preserve scheduling and register allocation. */
+/* Tests target visibility against range and horizontal and vertical angles. */
 
 
 
@@ -40,7 +40,7 @@ s32 Cbarrel_IsTargetInViewCone(LevelActor *viewer, LevelActor *target, f32 range
   f32 dirLength;
   f32 forwardLength;
   f32 angle;
-  f32 zero;
+  f32 dot;
   from = viewer->position0;
   from.y += viewer->eyeHeight;
   from.y += Gobjinst_GetActorHeight(viewer) * 0.9f;
@@ -49,7 +49,8 @@ s32 Cbarrel_IsTargetInViewCone(LevelActor *viewer, LevelActor *target, f32 range
   to.y += Gobjinst_GetActorHeight(target) * 0.9f;
   Graphu64_SubtractVectors(&dir, &to, &from);
   distance = sqrtf(((dir.x * dir.x) + (dir.y * dir.y)) + (dir.z * dir.z));
-  if (range < distance)
+  /* A distance that is not a number is out of every range. */
+  if (!(distance <= range))
   {
     return 0;
   }
@@ -63,33 +64,30 @@ s32 Cbarrel_IsTargetInViewCone(LevelActor *viewer, LevelActor *target, f32 range
   up *= 0.5f;
   flatDir.x = dir.x;
   flatDir.y = 0.0f;
-  zero = *((volatile f32 *) (&flatDir.y));
   flatDir.z = dir.z;
   dirLength = sqrtf((flatDir.x * flatDir.x) + (flatDir.z * flatDir.z));
-  if (dirLength != zero)
+  if (dirLength != 0.0f)
   {
-    if (across)
-    {
-      flatDir.x /= dirLength;
-      flatDir.z /= dirLength;
-    }
-    else
-    {
-      flatDir.x /= dirLength;
-      flatDir.z /= dirLength;
-    }
+    flatDir.x /= dirLength;
+    flatDir.z /= dirLength;
   }
   flatForward.x = forward.x;
-  flatForward.y = zero;
+  flatForward.y = 0.0f;
   flatForward.z = forward.z;
   forwardLength = sqrtf((flatForward.x * flatForward.x) + (flatForward.z * flatForward.z));
-  if (forwardLength != zero)
+  if (forwardLength != 0.0f)
   {
     flatForward.x /= forwardLength;
     flatForward.z /= forwardLength;
   }
-  angle = Graphu64_ArcCos(((flatDir.x * flatForward.x) + (flatDir.y * flatForward.y)) + (flatDir.z * flatForward.z));
-  if (angle < zero)
+  dot = ((flatDir.x * flatForward.x) + (flatDir.y * flatForward.y)) + (flatDir.z * flatForward.z);
+  /* The arc cosine reads a table and has no entry for a value that is not finite. */
+  if (!isfinite(dot))
+  {
+    return 0;
+  }
+  angle = Graphu64_ArcCos(dot);
+  if (angle < 0.0f)
   {
     angle = -angle;
   }
@@ -97,15 +95,20 @@ s32 Cbarrel_IsTargetInViewCone(LevelActor *viewer, LevelActor *target, f32 range
   {
     return 0;
   }
-  *((volatile f32 *) (&pitchDir.x)) = 0.0f;
+  pitchDir.x = 0.0f;
   pitchDir.z = dirLength;
   pitchDir.y = dir.y;
   Graphu64_NormalizeVec3(&pitchDir);
-  *((volatile f32 *) (&pitchForward.x)) = 0.0f;
+  pitchForward.x = 0.0f;
   pitchForward.z = forwardLength;
   pitchForward.y = forward.y;
   Graphu64_NormalizeVec3(&pitchForward);
-  angle = Graphu64_ArcCos(((pitchDir.x * pitchForward.x) + (pitchDir.y * pitchForward.y)) + (pitchDir.z * pitchForward.z));
+  dot = ((pitchDir.x * pitchForward.x) + (pitchDir.y * pitchForward.y)) + (pitchDir.z * pitchForward.z);
+  if (!isfinite(dot))
+  {
+    return 0;
+  }
+  angle = Graphu64_ArcCos(dot);
   if (up < ((angle < 0.0f) ? (-angle) : (angle)))
   {
     return 0;
@@ -141,7 +144,10 @@ s32 Cbarrel_UpdateTrackerAim(TrackerAimActorView *actor, Dest *tracker, TrackerA
             else {
                 targetKind=0;
                 if(!g_world.visibilityEnabled) {
-                    if((!(candidate->flags&0x300000) || ((TrackerAimActorView *)(((struct Runtime *)(candidate->player))->target))!=actor || (targetKind=1,((struct Runtime *)(candidate->player))->weaponState!=2)) && (!(actor->targetFlags&2) || (targetKind=1,actor->objectId==202))) targetKind=0;
+                    const s32 aimedAt = ((u32)candidate->flags & 0x300000U) != 0U
+                        && ((TrackerAimActorView *)(((struct Runtime *)(candidate->player))->target)) == actor
+                        && ((struct Runtime *)(candidate->player))->weaponState == 2;
+                    if (aimedAt || (((u32)actor->targetFlags & 2U) != 0U && actor->objectId != 202)) targetKind = 1;
 #line 141
                 }
             }
@@ -201,7 +207,6 @@ extern s32 Cinema_IsSequenceInWindow(void);
 extern s32 Cinema_GetSequenceRequest(void);
 extern LevelActor *Playerai_FindNearestLivePlayer(void *players, CVector3 point, void *exclude);
 extern LevelActor *Playerai_FindNearestPlayer(void *players, CVector3 point);
-extern void *InstHdr_FindActorModelEntry(void *actor);
 extern f32 Barrel_GetEyeDistanceSquared(void *candidate, CVector3 point);
 extern f32 Barrel_GetFlatDistanceSquared(void *candidate, CVector3 point);
 extern s32 Insthdr_HasActorTerritory(void *actor);
@@ -254,27 +259,16 @@ LevelActor *Cbarrel_SelectCombatTarget(LevelActor *actor, Dest *tracker, s32 lin
                 candidates[count++] = candidate;
             }
         }
-        if ((((s32 *)(actor->definition))[1] & 0x400) == 0) {
+        if (((u32)((s32 *)(actor->definition))[1] & 0x400U) == 0U) {
 #line 257
-            if ((actor->flags & 0x300000) != 0) {
+            if (((u32)actor->flags & 0x300000U) != 0U) {
                 candidate = Playerai_FindNearestLivePlayer(&g_gameSession.menu[0], actor->position0, ((void *)(actor->behavior.animation)));
 #line 259
             } else {
                 candidate = Playerai_FindNearestPlayer(&g_gameSession.menu[0], actor->position0);
             }
-            if (candidate != 0) {
-                /* i and best are both reset again before the loop */
-                i = 1;
-                if (((SharedPlayer *)candidate)->runType != 0 && ((SharedPlayer *)candidate)->actionState != 1) {
-                    if (InstHdr_FindActorModelEntry(candidate) != 0) {
-                        best = candidate;
-                    } else {
-                        i = 0;
-                    }
-                    if (candidate != 0) {
-                        candidates[count++] = candidate;
-                    }
-                }
+            if (candidate != 0 && ((SharedPlayer *)candidate)->runType != 0 && ((SharedPlayer *)candidate)->actionState != 1) {
+                candidates[count++] = candidate;
             }
         }
         bestDistance = g_barrelInitialBestTargetDistance;

@@ -9,8 +9,9 @@
 /* Returns the signed angle between an actor's facing and the direction to a point on the ground plane:
    normalises the offset from the actor at 0x8 to the point, takes its dot product with the facing
    built from the sine and cosine of the yaw at 0x6C, clamps it to -1..1, converts it through the arc
-   cosine Graphu64_ArcCos and negates it when the point lies on the other side, or returns zero when the
-   point is at the actor. Scheduler lever, disclosed: the sine read sits in a do-while(0) block. */
+   cosine Graphu64_ArcCos and negates it when the point lies on the other side. Returns zero when the
+   point is at the actor, or when the point or the yaw is not finite: the arc cosine reads a table and
+   has no entry for them. */
 
 f32 Barrel_GetSignedAngleToPoint(void *actor, CVector3 point) {
     f32 dx;
@@ -26,11 +27,12 @@ f32 Barrel_GetSignedAngleToPoint(void *actor, CVector3 point) {
     if (dist == 0.0f) {
         return 0.0f;
     }
-    do {
-        s = sinf(((LevelActor *)actor)->yaw);
-    } while (0);
+    s = sinf(((LevelActor *)actor)->yaw);
     c = -cosf(((LevelActor *)actor)->yaw);
     dot = (dx * -s + dz * c) / dist;
+    if (!isfinite(dot)) {
+        return 0.0f;
+    }
     dot = ((RW_MIN(dot, 1.0f))<((-1.0f))?((-1.0f)):(RW_MIN(dot, 1.0f)));
     angle = Graphu64_ArcCos(dot);
     if (dx * c + dz * s > 0.0f) {

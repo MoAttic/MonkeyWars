@@ -35,7 +35,7 @@ typedef struct ModelPart {
     R_Vertex *vertices;
     float (*normals)[3];       /* what the dynamic lights read, unit length */
     float (*mirrored)[3];      /* the flat face normals under a mirrored placement, nullptr for authored normals */
-    float (*shade_normals)[3]; /* what the light state of a draw reads, zero for a vertex authored without one */
+    float (*shade_normals)[3]; /* what the light state of a draw reads, zero takes the ambient term only */
     uint8_t *lit; /* per vertex, 0 for a vertex whose colour is stored, which only the dynamic lights reach */
     uint32_t *slots; /* per vertex, its entry of R_ModelState vertex_light, PACK_LIT_NONE for a vertex with none */
     uint32_t *indices;
@@ -607,7 +607,8 @@ static bool part_build(const Pack_Model *model, const Pack_ModelPart *source, ui
     }
     if (!faceted)
         derive_normals(part.vertices, used, part.indices, part.index_count, part.normals);
-    /* A vertex authored with a zero normal keeps its stored colour, unless the game lights it. */
+    /* A zero normal marks a stored colour only in a part the game lights or no light shades. In a part its draw lights it
+     * faces no directional light, so the vertex takes the ambient term. */
     for (uint32_t i = 0; i < used; ++i) {
         part.lit[i] = 1;
         if (!model->normals) {
@@ -622,7 +623,7 @@ static bool part_build(const Pack_Model *model, const Pack_ModelPart *source, ui
             if (!faceted)
                 memcpy(part.normals[i], part.shade_normals[i], sizeof part.normals[i]);
         } else {
-            part.lit[i] = part.slots[i] != PACK_LIT_NONE;
+            part.lit[i] = !faceted || part.slots[i] != PACK_LIT_NONE;
         }
     }
     if ((faceted || !model->normals) && !crease_smooth(part.vertices, used, part.normals))

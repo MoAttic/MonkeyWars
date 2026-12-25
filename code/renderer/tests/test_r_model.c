@@ -552,8 +552,8 @@ static void test_lights(void) {
 }
 
 /**
- * Vertex lighting: a draw with a light state shades the lit vertices by ambient plus diffuse, a baked vertex (zero
- * authored normal) keeps its stored colour, and a draw with no light state leaves every colour as stored.
+ * Vertex lighting: a draw with a light state shades the lit vertices by ambient plus diffuse, a zero authored normal
+ * takes the ambient term alone, and a draw with no light state leaves every colour as stored.
  */
 static void test_vertex_lighting(void) {
     Fixture f;
@@ -590,8 +590,9 @@ static void test_vertex_lighting(void) {
     Test_Check(near(facing[0].color[0], 0.5f * 0.75f) && near(facing[0].color[1], 1.0f * 0.75f) &&
                    near(facing[0].color[2], 1.0f),
                "a lit vertex facing the light takes ambient plus diffuse per channel, clamped at one");
-    Test_Check(near(facing[1].color[0], 0.5f) && near(facing[1].color[1], 0.25f) && near(facing[1].color[2], 1.0f),
-               "a baked vertex keeps its stored colour under the light");
+    Test_Check(near(facing[1].color[0], 0.5f * 0.25f) && near(facing[1].color[1], 0.25f * 0.25f) &&
+                   near(facing[1].color[2], 0.25f),
+               "a zero normal in a part its draw lights takes the ambient term");
     Test_Check(near(facing[2].color[0], 1.0f * 0.75f) && near(facing[2].color[3], 1.0f),
                "an authored normal is normalised and alpha is untouched");
     const R_Vertex *behind = facing + 3;
@@ -602,6 +603,23 @@ static void test_vertex_lighting(void) {
                "with no light state the stored vertex colours reach the pass untouched");
     R_FramePacketFree(&packet);
     R_ModelRelease(model);
+
+    static const uint32_t stored[2] = {PACK_PART_CPU_LIT, PACK_PART_UNSHADED};
+    s.lights.enabled = true;
+    for (int i = 0; i < 2; ++i) {
+        f.parts[0].flags = stored[i];
+        const R_ModelHandle kept = R_ModelRegister(&f.model);
+        Test_Check(kept != R_MODEL_INVALID, "a model with a stored colour registers");
+        frame_open();
+        Test_Check(R_ModelDraw(kept, 0, bones, 2, &s) == MOTECH_OK, "a draw over a stored colour");
+        packet = (R_FramePacket){0};
+        frame_close(&packet);
+        const R_Vertex *held = packet.list.passes[0].mesh.vertices;
+        Test_Check(near(held[1].color[0], 0.5f) && near(held[1].color[1], 0.25f) && near(held[1].color[2], 1.0f),
+                   "a stored colour stays under the light");
+        R_FramePacketFree(&packet);
+        R_ModelRelease(kept);
+    }
 }
 
 /**

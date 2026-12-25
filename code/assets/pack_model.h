@@ -113,7 +113,7 @@ typedef struct Pack_AnimEvent {
  */
 typedef struct Pack_Model {
     R_Vertex *vertices;
-    float (*normals)[3]; /* per-vertex authored normal, zero for a vertex whose colour is baked so no light shades it */
+    float (*normals)[3]; /* per-vertex authored normal, zero for a stored colour or a normal that faces no light */
     float (*baked)[3];   /* per-vertex signed baked light, 255 is full scale, zero without one */
     uint32_t *lit_slots; /* per-vertex index below lit_count of a vertex the game lights, PACK_LIT_NONE for the rest */
     uint32_t lit_count;

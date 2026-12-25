@@ -1,0 +1,251 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* inst_assets.c refusals: damaged packs and manifests, interrupted extractions, cancel and repeated
+ * teardown. usage: test_assets WORK_DIR */
+#include "packaging/native/inst_zip.h"
+#include "support.h"
+
+#include <sys/wait.h>
+
+static uint8_t plain[ROM_BYTES], recipe[ROM_BYTES], old[ROM_BYTES];
+static InstDump dumps[3];
+static const InstGame game = {.game = "monkeywars",
+                              .game_id = "ragewars",
+                              .title = "Synthetic Game",
+                              .product = "MonkeyWars",
+                              .version = "monkeywars 0.0.0 test",
+                              .dumps = dumps,
+                              .dump_count = 3};
+
+/* A pack.json for dump, the pack line starting with line. */
+static char *manifest(int format, const InstDump *dump, const char *sha256, const char *line) {
+    InstManifest m = {.format = format};
+    (void)snprintf(m.game, sizeof m.game, "%s", "ragewars");
+    (void)snprintf(m.dump, sizeof m.dump, "%s", dump->id);
+    (void)snprintf(m.dump_sha256, sizeof m.dump_sha256, "%s", sha256);
+    (void)snprintf(m.extracted, sizeof m.extracted, "%s", line);
+    size_t length = 0;
+    char *text = inst_manifest_text(&m, &length);
+    CHECK(text != NULL && length == strlen(text));
+    inst_manifest_release(&m);
+    inst_manifest_release(&m);
+    return text;
+}
+
+static const char *pack_with(const char *name, const void *bytes, size_t size) {
+    const char *path = path_of("%s/%s", work, name);
+    char err[128] = "";
+    InstZipWriter *writer = inst_zip_writer_create(path, err, sizeof err);
+    CHECK(writer != NULL);
+    CHECK(inst_zip_writer_add(writer, name, "synthetic", 9) == 0);
+    if (bytes)
+        CHECK(inst_zip_writer_add(writer, INST_PACK_FILE, bytes, size) == 0);
+    CHECK(inst_zip_writer_finish(writer, err, sizeof err) == 0);
+    return path;
+}
+
+static void verify(const char *path, InstAssetsStatus expect, const char *reason) {
+    const InstDump *dump = &dumps[0];
+    char err[512] = "";
+    CHECK(inst_assets_verify_pk3(&game, path, &dump, err, sizeof err) == expect);
+    CHECK(strstr(err, reason) != NULL);
+    CHECK((dump != NULL) == (expect == INST_ASSETS_OK));
+}
+
+static void verify_manifest(const char *name, char *text, InstAssetsStatus expect,
+                            const char *reason) {
+    verify(pack_with(name, text, strlen(text)), expect, reason);
+    free(text);
+}
+
+static void damaged_packs(void) {
+    verify(path_of("%s/absent.pk3", work), INST_ASSETS_DAMAGED, "unreadable");
+    const char *junk = path_of("%s/junk.pk3", work);
+    spill(junk, plain, sizeof plain);
+    verify(junk, INST_ASSETS_DAMAGED, "unreadable");
+    verify(pack_with("no-manifest.pk3", NULL, 0), INST_ASSETS_DAMAGED, "is missing pack.json");
+    verify(pack_with("rom.z64", NULL, 0), INST_ASSETS_DAMAGED, "must not contain rom.z64");
+    verify(pack_with("words.pk3", "not json", 8), INST_ASSETS_DAMAGED, "pack index");
+    verify(pack_with("nul.pk3", "{\0}", 3), INST_ASSETS_DAMAGED, "pack index");
+
+    const InstDump *d = &dumps[0];
+    verify_manifest("ok.pk3", manifest(INST_FORMAT, d, d->sha256, "x"), INST_ASSETS_OK, "verified");
+    verify_manifest("newer.pk3", manifest(INST_FORMAT + 1, d, d->sha256, "x"), INST_ASSETS_NEWER,
+                    "newer version");
+    verify_manifest("older.pk3", manifest(INST_FORMAT - 1, d, d->sha256, "x"), INST_ASSETS_OLDER,
+                    "older version");
+    verify_manifest("sha.pk3", manifest(INST_FORMAT, d, dumps[1].sha256, "x"), INST_ASSETS_DAMAGED,
+                    "cannot run");
+    verify_manifest("unsupported.pk3", manifest(INST_FORMAT, &dumps[2], dumps[2].sha256, "x"),
+                    INST_ASSETS_DAMAGED, "cannot run");
+    const InstDump *laid = &dumps[1];
+    verify_manifest("stale.pk3",
+                    manifest(INST_FORMAT, laid, laid->sha256, "ragewars-us-rev1-pack-1 x"),
+                    INST_ASSETS_OLDER, "older version");
+    verify_manifest("hollow.pk3",
+                    manifest(INST_FORMAT, laid, laid->sha256, "ragewars-us-rev1-pack-6 x"),
+                    INST_ASSETS_DAMAGED, "lacks its audio");
+
+    /* One flipped payload byte fails the checksum, and a cut file has no directory. */
+    char *text = manifest(INST_FORMAT, d, d->sha256, "x");
+    const char *whole = pack_with("flip.pk3", text, strlen(text));
+    free(text);
+    FILE *f = fopen(whole, "r+b");
+    CHECK(f != NULL);
+    uint8_t bytes[4096];
+    const size_t size = fread(bytes, 1, sizeof bytes, f);
+    size_t at = 0;
+    while (at + 9 <= size && memcmp(bytes + at, "synthetic", 9) != 0)
+        at++;
+    CHECK(at + 9 <= size);
+    CHECK(fseek(f, (long)at, SEEK_SET) == 0 && fputc('S', f) == 'S' && fclose(f) == 0);
+    verify(whole, INST_ASSETS_DAMAGED, "damaged");
+    CHECK(truncate(whole, (off_t)(size / 2)) == 0);
+    verify(whole, INST_ASSETS_DAMAGED, "unreadable");
+}
+
+static InstRom loaded(const uint8_t *image, const char *name) {
+    const char *path = path_of("%s/%s.z64", work, name);
+    spill(path, image, ROM_BYTES);
+    InstRom rom;
+    CHECK(inst_rom_load(&rom, &game, path) == INST_ROM_SUPPORTED);
+    return rom;
+}
+
+static InstAssetsStatus check(const char *user, const char *prog, InstAssets *assets) {
+    memset(assets, 0x5A, sizeof *assets);
+    const InstAssetsStatus status = inst_assets_check(assets, &game, user, prog);
+    CHECK(assets->status == status);
+    return status;
+}
+
+/* Extracts in a child that dies at point, as a killed installer does. */
+static void extract_and_die(const char *user, const InstRom *rom, const char *point) {
+    const pid_t child = fork();
+    CHECK(child >= 0);
+    if (child == 0) {
+        char err[256];
+        if (setenv("RAGE_INSTALL_FAIL_AFTER", point, 1) == 0)
+            (void)inst_assets_extract(&game, user, rom, NULL, err, sizeof err);
+        _exit(1);
+    }
+    int status = 0;
+    CHECK(waitpid(child, &status, 0) == child);
+    CHECK(WIFEXITED(status) && WEXITSTATUS(status) == 9);
+}
+
+static void interrupted_extractions(void) {
+    static InstAssets assets;
+    InstRom rom = loaded(plain, "plain");
+    const char *user = path_of("%s/interrupted", work);
+    const char *games = path_of("%s/games/ragewars", user);
+    static const char *const points[] = {"1", "manifest", "rename"};
+    for (size_t i = 0; i < sizeof points / sizeof points[0]; ++i) {
+        extract_and_die(user, &rom, points[i]);
+        CHECK(!exists(path_of("%s/plain.pk3", games)));
+        CHECK(check(user, NULL, &assets) == INST_ASSETS_MISSING);
+        CHECK(entries(games) == 0); /* the dead process's partial pack is gone */
+    }
+
+    /* A partial pack of a running process is left alone, a dead one's folder goes with its
+     * contents. */
+    const char *live = path_of("%s/.plain.pk3.tmp.%ld", games, (long)getppid());
+    spill_text(live, "partial");
+    const pid_t child = fork();
+    CHECK(child >= 0);
+    if (child == 0)
+        _exit(0);
+    CHECK(waitpid(child, NULL, 0) == child);
+    const char *dead = folder(path_of("%s/.plain.pk3.tmp.%ld", games, (long)child));
+    spill_text(path_of("%s/inside", dead), "partial");
+    CHECK(check(user, NULL, &assets) == INST_ASSETS_MISSING);
+    CHECK(exists(live) && !exists(dead));
+    inst_rom_free(&rom);
+}
+
+static void refused_extractions(void) {
+    static InstAssets assets;
+    InstRom rom = loaded(plain, "plain");
+    const char *user = path_of("%s/user", work);
+    const char *games = path_of("%s/games/ragewars", user);
+    char err[512] = "", out[INST_PATH] = "";
+
+    InstRom bad = rom;
+    bad.kind = INST_ROM_BAD_DUMP;
+    CHECK(inst_assets_extract(&game, user, &bad, NULL, err, sizeof err) == -1);
+    CHECK(inst_assets_extract(&game, user, NULL, NULL, err, sizeof err) == -1);
+    CHECK(strstr(err, "only a supported dump") != NULL && !exists(user));
+
+    InstProgress progress = {0};
+    atomic_store(&progress.cancel, 1);
+    CHECK(inst_assets_extract(&game, user, &rom, &progress, err, sizeof err) == 1);
+    CHECK(entries(games) == 0);
+
+    const char *file = path_of("%s/user_is_a_file", work);
+    spill_text(file, "x");
+    CHECK(inst_assets_extract(&game, file, &rom, NULL, err, sizeof err) == -1 &&
+          strstr(err, "cannot prepare"));
+
+    /* A supported dump whose cartridge sections are not there fails inside the importer and leaves
+     * nothing. */
+    InstRom short_rom = loaded(recipe, "recipe");
+    CHECK(inst_assets_extract(&game, user, &short_rom, NULL, err, sizeof err) == -1);
+    CHECK(err[0] != '\0' && entries(games) == 0);
+    inst_rom_free(&short_rom);
+
+    /* A folder where the pack belongs refuses the rename. */
+    const char *final = folder(path_of("%s/plain.pk3", games));
+    CHECK(inst_assets_extract(&game, user, &rom, NULL, err, sizeof err) == -1);
+    CHECK(strstr(err, "cannot install") != NULL && entries(games) == 1);
+    CHECK(rmdir(final) == 0);
+
+    atomic_store(&progress.cancel, 0);
+    for (int round = 0; round < 2; ++round) {
+        CHECK(inst_assets_extract_pk3(&game, user, &rom, &progress, NULL, NULL, out, sizeof out,
+                                      err, sizeof err) == 0);
+        CHECK(!strcmp(out, path_of("%s/plain.pk3", games)) && entries(games) == 1);
+        CHECK(atomic_load(&progress.done) == ROM_BYTES);
+        CHECK(check(user, NULL, &assets) == INST_ASSETS_OK && assets.dump == &dumps[0]);
+    }
+
+    CHECK(inst_set_fs_game("../escape") == -1);
+    CHECK(inst_set_fs_game("absent") == 0);
+    CHECK(check(user, NULL, &assets) == INST_ASSETS_IO &&
+          strstr(assets.message, "mod cannot be mounted"));
+    CHECK(inst_set_fs_game(NULL) == 0);
+
+    /* With no user pack the program's own one serves, and a damaged one is named. */
+    const char *empty = path_of("%s/empty", work);
+    CHECK(check(empty, user, &assets) == INST_ASSETS_OK && assets.predistributed);
+    spill_text(out, "cut");
+    CHECK(check(user, NULL, &assets) == INST_ASSETS_DAMAGED);
+    CHECK(check(empty, user, &assets) == INST_ASSETS_MISSING);
+
+    static char deep[INST_PATH];
+    memset(deep, 'u', sizeof deep - 1);
+    CHECK(check(deep, NULL, &assets) == INST_ASSETS_IO);
+
+    /* The retired <user>/base tree is reported as older data and left untouched. */
+    const char *legacy = folder(path_of("%s/legacy", work));
+    folder(path_of("%s/base", legacy));
+    spill_text(path_of("%s/base/MANIFEST", legacy), "old");
+    CHECK(check(legacy, NULL, &assets) == INST_ASSETS_OLDER);
+    CHECK(holds(path_of("%s/base/MANIFEST", legacy), "old", 3));
+    inst_rom_free(&rom);
+}
+
+int main(int argc, char **argv) {
+    work_open(argc, argv, "assets");
+    static RomHashes hashes[3];
+    rom_fill(plain, sizeof plain, "NRWE", 1);
+    rom_fill(recipe, sizeof recipe, "NRWE", 2);
+    rom_fill(old, sizeof old, "NRWE", 3);
+    dumps[0] = rom_dump("plain", plain, sizeof plain, true, &hashes[0]);
+    dumps[1] = rom_dump("us-rev1", recipe, sizeof recipe, true, &hashes[1]);
+    dumps[2] = rom_dump("unsupported", old, sizeof old, false, &hashes[2]);
+    damaged_packs();
+    interrupted_extractions();
+    refused_extractions();
+    inst_pack_close(NULL);
+    work_close();
+    return 0;
+}

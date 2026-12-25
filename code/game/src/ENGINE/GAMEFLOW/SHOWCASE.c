@@ -124,8 +124,12 @@ void G_ShowcaseFrame(void) {
         (void)fflush(stdout);
 }
 
+int G_ShowcaseIntroAsked(void) {
+    return G_OptionToggle("g_introLoop");
+}
+
 int G_ShowcaseIntroLoop(void) {
-    return g_gameSession.mode == INTRO_MODE && G_OptionToggle("g_introLoop");
+    return g_gameSession.mode == INTRO_MODE && G_ShowcaseIntroAsked();
 }
 
 float G_ShowcaseIntroTime(float time, float step, float start, float end) {

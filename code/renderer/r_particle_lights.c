@@ -404,7 +404,7 @@ static const R_ParticleLight *bsearch_table(const R_ParticleLight *tbl, size_t n
 
 const R_ParticleLight *R_ParticleLightTable(unsigned *count)
 {
-    *count = (unsigned)(sizeof g_table / sizeof g_table[0]);
+    if (count) *count = (unsigned)(sizeof g_table / sizeof g_table[0]);
     return g_table;
 }
 
@@ -426,7 +426,7 @@ int R_ParticleLightDark(unsigned type)
 
 const unsigned *R_ParticleLightDarkTable(unsigned *count)
 {
-    *count = (unsigned)(sizeof g_dark_types / sizeof g_dark_types[0]);
+    if (count) *count = (unsigned)(sizeof g_dark_types / sizeof g_dark_types[0]);
     return g_dark_types;
 }
 
@@ -438,13 +438,13 @@ const R_ParticleLight *R_ViewmodelFlashLight(unsigned type)
 
 const R_ParticleLight *R_ViewmodelFlashLightTable(unsigned *count)
 {
-    *count = (unsigned)(sizeof g_viewmodel_flash_table / sizeof g_viewmodel_flash_table[0]);
+    if (count) *count = (unsigned)(sizeof g_viewmodel_flash_table / sizeof g_viewmodel_flash_table[0]);
     return g_viewmodel_flash_table;
 }
 
 const R_ParticleLight *R_PickupLightTable(unsigned *count)
 {
-    *count = (unsigned)(sizeof g_pickup_table / sizeof g_pickup_table[0]);
+    if (count) *count = (unsigned)(sizeof g_pickup_table / sizeof g_pickup_table[0]);
     return g_pickup_table;
 }
 

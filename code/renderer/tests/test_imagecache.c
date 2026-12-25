@@ -110,7 +110,7 @@ static void check_stress(void) {
             if (done[i])
                 continue;
             const unsigned char bytes[4] = {(unsigned char)(1 + i % 7), (unsigned char)(1 + i % 5),
-                                            (unsigned char)(i & 0xFF), (unsigned char)(i >> 8)};
+                                            (unsigned char)(i & 0xFFu), (unsigned char)(i >> 8u)};
             R_DecodedImage image;
             const R_ImageStatus status = R_ImageCacheRequest(cache, &(R_ImagePart){bytes, 4}, 1, &image);
             if (status == R_IMAGE_PENDING)
@@ -130,9 +130,55 @@ static void check_stress(void) {
     Sys_JobsDestroy(jobs);
 }
 
+/* Answers the size the request names, with a one texel stand-in, or allocates and then refuses. */
+static bool sized_decode(void *context, const unsigned char *input, size_t size, R_DecodedImage *out) {
+    (void)context;
+    uint32_t dims[2];
+    if (size != sizeof dims) {
+        out->rgba = malloc(4);
+        return false;
+    }
+    memcpy(dims, input, sizeof dims);
+    *out = (R_DecodedImage){dims[0], dims[1], calloc(1, 4)};
+    return out->rgba != NULL;
+}
+
+static void check_sizes_and_refusals(void) {
+    R_ImageCache *cache = R_ImageCacheCreate(NULL, sized_decode, NULL);
+    Test_Check(cache != NULL, "cache");
+    static const uint32_t sizes[][2] = {{20000, 10984}, {1337, 777}, {419, 1999}};
+    R_DecodedImage image;
+    for (size_t i = 0; i < sizeof sizes / sizeof sizes[0]; ++i) {
+        const R_ImagePart part = {sizes[i], sizeof sizes[i]};
+        Test_Check(R_ImageCacheRequest(cache, &part, 1, &image) == R_IMAGE_READY && image.width == sizes[i][0] &&
+                       image.height == sizes[i][1],
+                   "the decoded size arrives unchanged");
+        free(image.rgba);
+    }
+    /* A refusing decoder that allocated leaks nothing (the sanitizer build proves it). */
+    Test_Check(R_ImageCacheRequest(cache, &(R_ImagePart){"x", 1}, 1, &image) == R_IMAGE_FAILED && !image.rgba,
+               "a refusal that allocated answers FAILED");
+
+    const uint64_t requests = R_ImageCacheGetStats(cache).requests;
+    Test_Check(R_ImageCacheRequest(cache, NULL, 1, &image) == R_IMAGE_FAILED, "missing parts are refused");
+    Test_Check(R_ImageCacheRequest(cache, &(R_ImagePart){NULL, 4}, 1, &image) == R_IMAGE_FAILED,
+               "bytes with no pointer are refused");
+    const R_ImagePart wrapping[2] = {{"a", SIZE_MAX}, {"b", SIZE_MAX}};
+    Test_Check(R_ImageCacheRequest(cache, wrapping, 2, &image) == R_IMAGE_FAILED,
+               "a joined size past size_t is refused before a byte is read");
+    Test_Check(R_ImageCacheRequest(cache, NULL, 0, NULL) == R_IMAGE_FAILED &&
+                   R_ImageCacheRequest(NULL, NULL, 0, &image) == R_IMAGE_FAILED,
+               "no cache or no result is refused");
+    Test_Check(R_ImageCacheGetStats(cache).requests == requests && R_ImageCacheGetStats(NULL).requests == 0,
+               "a refused ask is not counted");
+    R_ImageCacheWait(NULL);
+    R_ImageCacheDestroy(cache);
+}
+
 int main(void) {
     check_inline();
     check_pool();
     check_stress();
+    check_sizes_and_refusals();
     return 0;
 }

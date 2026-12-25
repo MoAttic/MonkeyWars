@@ -29,14 +29,24 @@ bool R_ViewportCover(const R_Viewport *viewport, R_Scissor *out) {
     return true;
 }
 
+static bool viewport_finite(const R_Viewport *viewport) {
+    return isfinite(viewport->x) && isfinite(viewport->y) && isfinite(viewport->width) && isfinite(viewport->height) &&
+           isfinite(viewport->min_depth) && isfinite(viewport->max_depth);
+}
+
 void R_ResolvePassTarget(const R_Pass *pass, size_t index, uint32_t width, uint32_t height, R_PassTarget *out) {
+    if (!out)
+        return;
     memset(out, 0, sizeof(*out));
+    if (!pass)
+        return;
     /* The first pass owns the whole target: a frame that skips the clear presents what the last frame, or nothing at
      * all, left behind outside the region its passes drew. */
     const bool first = index == 0;
-    out->clear_color = first || (pass->clear_flags & R_CLEAR_COLOR) != 0;
-    out->clear_depth = first || (pass->clear_flags & R_CLEAR_DEPTH) != 0;
-    if ((pass->clear_flags & R_CLEAR_COLOR) != 0) {
+    const bool clears_color = ((uint32_t)pass->clear_flags & (uint32_t)R_CLEAR_COLOR) != 0;
+    out->clear_color = first || clears_color;
+    out->clear_depth = first || ((uint32_t)pass->clear_flags & (uint32_t)R_CLEAR_DEPTH) != 0;
+    if (clears_color) {
         memcpy(out->color, pass->clear_color, sizeof(out->color));
     } else {
         out->color[3] = 1.0f;
@@ -44,7 +54,8 @@ void R_ResolvePassTarget(const R_Pass *pass, size_t index, uint32_t width, uint3
     out->viewport_w = (float)width;
     out->viewport_h = (float)height;
     out->max_depth = 1.0f;
-    if (pass->viewport.enabled) {
+    /* A viewport that is not finite would hand NaN to the device, so the pass covers the whole target instead. */
+    if (pass->viewport.enabled && viewport_finite(&pass->viewport)) {
         out->viewport_x = pass->viewport.x;
         out->viewport_y = pass->viewport.y;
         out->viewport_w = pass->viewport.width;

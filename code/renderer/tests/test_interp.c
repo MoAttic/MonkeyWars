@@ -22,25 +22,41 @@ static int failures;
         ++checks;                                                                \
         if (!(cond)) {                                                           \
             ++failures;                                                          \
-            fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond);      \
+            (void)fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond);      \
         }                                                                        \
     } while (0)
 
-static void make_translation_yaw(float x, float y, float z, float deg, float scale, float out[16])
+typedef struct {
+    float x, y, z; /* translation */
+    float deg;     /* yaw */
+    float scale;
+} Pose;
+
+static void make_translation_yaw(Pose pose, float out[16])
 {
-    const float rad = deg * 0.01745329252f;
-    const float c = cosf(rad) * scale;
-    const float s = sinf(rad) * scale;
+    const float rad = pose.deg * 0.01745329252f;
+    const float c = cosf(rad) * pose.scale;
+    const float s = sinf(rad) * pose.scale;
     memset(out, 0, 16u * sizeof(float));
     out[0] = c;
     out[2] = -s;
-    out[5] = scale;
+    out[5] = pose.scale;
     out[8] = s;
     out[10] = c;
-    out[12] = x;
-    out[13] = y;
-    out[14] = z;
+    out[12] = pose.x;
+    out[13] = pose.y;
+    out[14] = pose.z;
     out[15] = 1.0f;
+}
+
+static bool same_matrix(const float a[16], const float b[16])
+{
+    for (int i = 0; i < 16; ++i) {
+        if (a[i] != b[i]) {
+            return false;
+        }
+    }
+    return true;
 }
 
 static void encode_fixed_mtx(const float mf[16], int32_t words[16])
@@ -49,8 +65,8 @@ static void encode_fixed_mtx(const float mf[16], int32_t words[16])
         for (int j = 0; j < 4; j += 2) {
             const int32_t a = (int32_t)lroundf(mf[i * 4 + j] * 65536.0f);
             const int32_t b = (int32_t)lroundf(mf[i * 4 + j + 1] * 65536.0f);
-            words[i * 2 + j / 2] = (int32_t)(((uint32_t)a & 0xffff0000u) | (((uint32_t)b >> 16) & 0x0000ffffu));
-            words[8 + i * 2 + j / 2] = (int32_t)((((uint32_t)a & 0x0000ffffu) << 16) | ((uint32_t)b & 0x0000ffffu));
+            words[i * 2 + j / 2] = (int32_t)(((uint32_t)a & 0xffff0000u) | (((uint32_t)b >> 16u) & 0x0000ffffu));
+            words[8 + i * 2 + j / 2] = (int32_t)((((uint32_t)a & 0x0000ffffu) << 16u) | ((uint32_t)b & 0x0000ffffu));
         }
     }
 }
@@ -67,8 +83,8 @@ static void test_multi_viewport_scaling_1p_to_32p(void)
         R_InterpBeginTick(st);
         for (size_t v = 0; v < views; ++v) {
             float proj[16], wproj[16];
-            make_translation_yaw((float)v * 10.0f, 0.0f, 0.0f, (float)v * 5.0f, 1.0f, proj);
-            make_translation_yaw((float)v * 10.0f, 1.0f, 0.0f, (float)v * 5.0f, 1.0f, wproj);
+            make_translation_yaw((Pose){(float)v * 10.0f, 0.0f, 0.0f, (float)v * 5.0f, 1.0f}, proj);
+            make_translation_yaw((Pose){(float)v * 10.0f, 1.0f, 0.0f, (float)v * 5.0f, 1.0f}, wproj);
             const uint64_t cam_owner = 0x10000u + v * 0x400u;
             const uintptr_t proj_addr = (uintptr_t)(0x80100000u + v * 0x80u);
             const uintptr_t wproj_addr = (uintptr_t)(0x80200000u + v * 0x80u);
@@ -87,8 +103,8 @@ static void test_multi_viewport_scaling_1p_to_32p(void)
         R_InterpBeginTick(st);
         for (size_t v = 0; v < views; ++v) {
             float proj[16], wproj[16];
-            make_translation_yaw((float)v * 10.0f + 4.0f, 0.0f, 0.0f, (float)v * 5.0f + 6.0f, 1.0f, proj);
-            make_translation_yaw((float)v * 10.0f + 4.0f, 1.0f, 0.0f, (float)v * 5.0f + 6.0f, 1.0f, wproj);
+            make_translation_yaw((Pose){(float)v * 10.0f + 4.0f, 0.0f, 0.0f, (float)v * 5.0f + 6.0f, 1.0f}, proj);
+            make_translation_yaw((Pose){(float)v * 10.0f + 4.0f, 1.0f, 0.0f, (float)v * 5.0f + 6.0f, 1.0f}, wproj);
             const uint64_t cam_owner = 0x10000u + v * 0x400u;
             /* Alternating double-buffer address just like g_lightingBufferIndex ^= 1. */
             const uintptr_t proj_addr = (uintptr_t)(0x80100040u + v * 0x80u);
@@ -107,8 +123,8 @@ static void test_multi_viewport_scaling_1p_to_32p(void)
             R_InterpEvalMatrix(s.prev, s.curr, 0.0f, s.kind, start);
             R_InterpEvalMatrix(s.prev, s.curr, 0.5f, s.kind, mid);
             R_InterpEvalMatrix(s.prev, s.curr, 1.0f, s.kind, end);
-            CHECK(memcmp(start, s.prev, sizeof(start)) == 0);
-            CHECK(memcmp(end, s.curr, sizeof(end)) == 0);
+            CHECK(same_matrix(start, s.prev));
+            CHECK(same_matrix(end, s.curr));
             CHECK(fabsf(mid[12] - ((float)v * 10.0f + 2.0f)) < 1e-5f);
 
             CHECK(R_InterpLookupAddr(st, wproj_addr, &s));
@@ -130,7 +146,7 @@ static void test_cuts_respawns_model_swap_and_teleports(void)
 
     /* Tick 1 */
     R_InterpBeginTick(st);
-    make_translation_yaw(0.0f, 0.0f, 0.0f, 0.0f, 1.0f, m0);
+    make_translation_yaw((Pose){0.0f, 0.0f, 0.0f, 0.0f, 1.0f}, m0);
     R_InterpRecord(st, cam0, R_INTERP_CAMERA_PROJ, 0, 1u, 0x1000u, m0, R_INTERP_FLAG_NONE);
     R_InterpRecord(st, cam1, R_INTERP_CAMERA_PROJ, 0, 1u, 0x1040u, m0, R_INTERP_FLAG_NONE);
     for (uint32_t b = 0; b < 8; ++b) {
@@ -141,7 +157,7 @@ static void test_cuts_respawns_model_swap_and_teleports(void)
 
     /* Tick 2: normal motion for all entities */
     R_InterpBeginTick(st);
-    make_translation_yaw(10.0f, 0.0f, 0.0f, 12.0f, 1.0f, m1);
+    make_translation_yaw((Pose){10.0f, 0.0f, 0.0f, 12.0f, 1.0f}, m1);
     R_InterpRecord(st, cam0, R_INTERP_CAMERA_PROJ, 0, 1u, 0x1080u, m1, R_INTERP_FLAG_NONE);
     R_InterpRecord(st, cam1, R_INTERP_CAMERA_PROJ, 0, 1u, 0x10c0u, m1, R_INTERP_FLAG_NONE);
     for (uint32_t b = 0; b < 8; ++b) {
@@ -165,9 +181,9 @@ static void test_cuts_respawns_model_swap_and_teleports(void)
     R_InterpBeginTick(st);
     R_InterpCutOwner(st, cam0);
     R_InterpCutOwner(st, player);
-    make_translation_yaw(20.0f, 0.0f, 0.0f, 24.0f, 1.0f, m2);
+    make_translation_yaw((Pose){20.0f, 0.0f, 0.0f, 24.0f, 1.0f}, m2);
     float m_tele[16];
-    make_translation_yaw(5020.0f, 0.0f, 0.0f, 0.0f, 1.0f, m_tele);
+    make_translation_yaw((Pose){5020.0f, 0.0f, 0.0f, 0.0f, 1.0f}, m_tele);
     R_InterpRecord(st, cam0, R_INTERP_CAMERA_PROJ, 0, 1u, 0x1100u, m2, R_INTERP_FLAG_NONE);
     R_InterpRecord(st, cam1, R_INTERP_CAMERA_PROJ, 0, 1u, 0x1140u, m2, R_INTERP_FLAG_NONE);
     for (uint32_t b = 0; b < 8; ++b) {
@@ -187,7 +203,7 @@ static void test_cuts_respawns_model_swap_and_teleports(void)
     /* Tick 4: cut cleared automatically; cam0 and all player bones smoothly glide again. */
     R_InterpBeginTick(st);
     float m3[16];
-    make_translation_yaw(30.0f, 0.0f, 0.0f, 36.0f, 1.0f, m3);
+    make_translation_yaw((Pose){30.0f, 0.0f, 0.0f, 36.0f, 1.0f}, m3);
     R_InterpRecord(st, cam0, R_INTERP_CAMERA_PROJ, 0, 1u, 0x1180u, m3, R_INTERP_FLAG_NONE);
     for (uint32_t b = 0; b < 8; ++b) {
         R_InterpRecord(st, player, R_INTERP_ACTOR_BONE, b, 100u, 0x2c00u + b * 64u, m3, R_INTERP_FLAG_NONE);
@@ -204,8 +220,8 @@ static void test_quaternion_slerp_and_fixed_decode(void)
 {
     /* 90-degree rigid spin on an actor bone must preserve unit basis length at alpha=0.5 (no linear shrinking). */
     float a[16], b[16], mid[16];
-    make_translation_yaw(10.0f, 20.0f, 30.0f, 0.0f, 2.0f, a);
-    make_translation_yaw(30.0f, 40.0f, 50.0f, 90.0f, 2.0f, b);
+    make_translation_yaw((Pose){10.0f, 20.0f, 30.0f, 0.0f, 2.0f}, a);
+    make_translation_yaw((Pose){30.0f, 40.0f, 50.0f, 90.0f, 2.0f}, b);
     R_InterpEvalMatrix(a, b, 0.5f, R_INTERP_ACTOR_BONE, mid);
     const float row0_len = sqrtf(mid[0] * mid[0] + mid[1] * mid[1] + mid[2] * mid[2]);
     const float row2_len = sqrtf(mid[8] * mid[8] + mid[9] * mid[9] + mid[10] * mid[10]);
@@ -240,26 +256,26 @@ static void test_samples_of_the_tick_before_survive_one_tick(void)
     float m[16];
     R_InterpSample s;
     for (int tick = 0; tick < 8; ++tick) {
-        make_translation_yaw((float)tick * 4.0f, 0.0f, 0.0f, 0.0f, 1.0f, m);
+        make_translation_yaw((Pose){(float)tick * 4.0f, 0.0f, 0.0f, 0.0f, 1.0f}, m);
         R_InterpBeginTick(st);
         const uint64_t now = R_InterpTick(st);
-        R_InterpRecord(st, 0xCA11u, R_INTERP_CAMERA_PROJ, 0, 1u, buffers[tick & 1], m, R_INTERP_FLAG_NONE);
-        CHECK(R_InterpLookupAddrAt(st, buffers[tick & 1], now, &s));
-        CHECK(!R_InterpLookupAddrAt(st, buffers[(tick + 1) & 1], now, &s));
+        R_InterpRecord(st, 0xCA11u, R_INTERP_CAMERA_PROJ, 0, 1u, buffers[(unsigned)tick & 1u], m, R_INTERP_FLAG_NONE);
+        CHECK(R_InterpLookupAddrAt(st, buffers[(unsigned)tick & 1u], now, &s));
+        CHECK(!R_InterpLookupAddrAt(st, buffers[(unsigned)(tick + 1) & 1u], now, &s));
         if (tick >= 1) {
             /* This tick's own record: continuous, moved, prev the tick before. */
-            CHECK(R_InterpLookupAddrAt(st, buffers[tick & 1], now, &s) && !s.snapped && s.moved);
+            CHECK(R_InterpLookupAddrAt(st, buffers[(unsigned)tick & 1u], now, &s) && !s.snapped && s.moved);
             CHECK(fabsf(s.curr[12] - (float)tick * 4.0f) < 1e-3f && fabsf(s.prev[12] - (float)(tick - 1) * 4.0f) < 1e-3f);
             /* The tick before: its buffer, with the values that tick recorded, though the track has moved on. */
-            CHECK(R_InterpLookupAddrAt(st, buffers[(tick + 1) & 1], now - 1u, &s));
+            CHECK(R_InterpLookupAddrAt(st, buffers[(unsigned)(tick + 1) & 1u], now - 1u, &s));
             CHECK(fabsf(s.curr[12] - (float)(tick - 1) * 4.0f) < 1e-3f);
             if (tick >= 2) {
                 CHECK(fabsf(s.prev[12] - (float)(tick - 2) * 4.0f) < 1e-3f && !s.snapped);
             }
             /* Not a buffer that tick recorded, and not a tick two back. */
-            CHECK(!R_InterpLookupAddrAt(st, buffers[tick & 1], now - 1u, &s));
+            CHECK(!R_InterpLookupAddrAt(st, buffers[(unsigned)tick & 1u], now - 1u, &s));
             if (now >= 2u) {
-                CHECK(!R_InterpLookupAddrAt(st, buffers[tick & 1], now - 2u, &s));
+                CHECK(!R_InterpLookupAddrAt(st, buffers[(unsigned)tick & 1u], now - 2u, &s));
             }
         }
     }
@@ -269,9 +285,9 @@ static void test_same_tick_double_update_and_reclamation(void)
 {
     R_InterpState *st = R_InterpCreate();
     float m0[16], m1[16], m1b[16];
-    make_translation_yaw(0.0f, 0.0f, 0.0f, 0.0f, 1.0f, m0);
-    make_translation_yaw(4.0f, 0.0f, 0.0f, 4.0f, 1.0f, m1);
-    make_translation_yaw(6.0f, 0.0f, 0.0f, 6.0f, 1.0f, m1b);
+    make_translation_yaw((Pose){0.0f, 0.0f, 0.0f, 0.0f, 1.0f}, m0);
+    make_translation_yaw((Pose){4.0f, 0.0f, 0.0f, 4.0f, 1.0f}, m1);
+    make_translation_yaw((Pose){6.0f, 0.0f, 0.0f, 6.0f, 1.0f}, m1b);
 
     R_InterpBeginTick(st);
     R_InterpRecord(st, 0x777u, R_INTERP_CAMERA_PROJ, 0, 1u, 0x7000u, m0, R_INTERP_FLAG_NONE);
@@ -288,7 +304,7 @@ static void test_same_tick_double_update_and_reclamation(void)
     for (uint64_t t = 0; t < 40; ++t) {
         R_InterpBeginTick(st);
         for (uint64_t p = 0; p < 120; ++p) {
-            make_translation_yaw((float)t, (float)p, 0.0f, 0.0f, 1.0f, m1);
+            make_translation_yaw((Pose){(float)t, (float)p, 0.0f, 0.0f, 1.0f}, m1);
             R_InterpRecord(st, 0x100000u + t * 1000u + p, R_INTERP_PARTICLE, 0, 1u,
                            (uintptr_t)(0x80000u + p * 64u), m1, R_INTERP_FLAG_NONE);
         }
@@ -371,7 +387,7 @@ static void test_camera_and_held_weapon_stay_locked_between_ticks(void)
         CHECK(worst < 0.02f);
         if (yaws[k] >= 10.0f)
             CHECK(worst < 0.6f * naive);
-        fprintf(stderr, "weapon drift %.5f ndc (entry blend %.5f) across a %.0f degree tick\n", worst, naive,
+        (void)fprintf(stderr, "weapon drift %.5f ndc (entry blend %.5f) across a %.0f degree tick\n", worst, naive,
                 yaws[k]);
     }
 }
@@ -380,8 +396,8 @@ static void test_camera_and_held_weapon_stay_locked_between_ticks(void)
 static void test_nonuniform_scale_keeps_rotating(void)
 {
     float a[16], b[16], out[16];
-    make_translation_yaw(0.0f, 0.0f, 0.0f, 0.0f, 1.0f, a);
-    make_translation_yaw(0.0f, 0.0f, 0.0f, 90.0f, 1.0f, b);
+    make_translation_yaw((Pose){0.0f, 0.0f, 0.0f, 0.0f, 1.0f}, a);
+    make_translation_yaw((Pose){0.0f, 0.0f, 0.0f, 90.0f, 1.0f}, b);
     for (int i = 4; i < 8; ++i) {
         a[i] *= 2.0f;
         b[i] *= 2.0f;
@@ -400,8 +416,8 @@ static void test_nonuniform_scale_keeps_rotating(void)
 static void test_evaluation_is_rate_independent(void)
 {
     float prev[16], curr[16], out[16], again[16], half_rate_a[16], half_rate_b[16];
-    make_translation_yaw(0.0f, 0.0f, 0.0f, 0.0f, 1.0f, prev);
-    make_translation_yaw(10.0f, 0.0f, 0.0f, 0.0f, 1.0f, curr);
+    make_translation_yaw((Pose){0.0f, 0.0f, 0.0f, 0.0f, 1.0f}, prev);
+    make_translation_yaw((Pose){10.0f, 0.0f, 0.0f, 0.0f, 1.0f}, curr);
     const size_t rates[] = {60u, 10000u, 100000u};
     for (size_t r = 0; r < sizeof(rates) / sizeof(rates[0]); ++r) {
         float last = -1.0f;
@@ -420,11 +436,74 @@ static void test_evaluation_is_rate_independent(void)
     R_InterpEvalMatrix(prev, curr, 0.5f, R_INTERP_SIMPLE, half_rate_a);
     R_InterpEvalMatrix(prev, curr, 50000.0f / 100000.0f, R_INTERP_SIMPLE, half_rate_b);
     R_InterpEvalMatrix(prev, curr, 0.5f, R_INTERP_SIMPLE, again);
-    CHECK(memcmp(half_rate_a, half_rate_b, sizeof(half_rate_a)) == 0 && memcmp(half_rate_a, again, sizeof(again)) == 0);
+    CHECK(same_matrix(half_rate_a, half_rate_b) && same_matrix(half_rate_a, again));
+}
+
+/* A NaN alpha draws the earlier pose, a matrix that is not finite is never published, and NULL is a no-op. */
+static void test_non_finite_input_is_refused(void)
+{
+    float prev[16], curr[16], out[16];
+    make_translation_yaw((Pose){1.0f, 2.0f, 3.0f, 0.0f, 1.0f}, prev);
+    make_translation_yaw((Pose){9.0f, 2.0f, 3.0f, 0.0f, 1.0f}, curr);
+    R_InterpEvalMatrix(prev, curr, NAN, R_INTERP_SIMPLE, out);
+    CHECK(same_matrix(out, prev));
+    R_InterpEvalMatrix(prev, curr, INFINITY, R_INTERP_SIMPLE, out);
+    CHECK(same_matrix(out, curr));
+    R_InterpEvalMatrix(NULL, curr, 0.5f, R_INTERP_SIMPLE, out);
+    R_InterpEvalMatrix(prev, curr, 0.5f, R_INTERP_SIMPLE, NULL);
+    CHECK(!R_InterpApplyViewTurn(NULL, 0.0f, 0.0f, out) && !R_InterpApplyViewTurn(prev, 0.0f, 0.0f, NULL));
+
+    R_InterpState *st = R_InterpCreate();
+    CHECK(st != NULL);
+    R_InterpBeginTick(st);
+    float bad[16];
+    memcpy(bad, prev, sizeof bad);
+    bad[7] = NAN;
+    R_InterpRecord(st, 0x55u, R_INTERP_SIMPLE, 0, 1u, 0x9000u, bad, R_INTERP_FLAG_NONE);
+    bad[7] = -INFINITY;
+    R_InterpRecord(st, 0x55u, R_INTERP_SIMPLE, 0, 1u, 0x9000u, bad, R_INTERP_FLAG_NONE);
+    R_InterpRecord(st, 0x55u, R_INTERP_KIND_COUNT, 0, 1u, 0x9000u, prev, R_INTERP_FLAG_NONE);
+    R_InterpSample s;
+    CHECK(!R_InterpLookupAddr(st, 0x9000u, &s) && !R_InterpLookupOwner(st, 0x55u, R_INTERP_SIMPLE, 0, &s));
+    R_InterpDestroy(st);
+}
+
+/* Simulation at 37 Hz and pictures at 984 Hz: each picture blends at its own alpha, the position never steps back, and
+ * each tick starts exactly where the one before it ended. */
+static void test_odd_simulation_and_picture_rates(void)
+{
+    enum { TICK_HZ = 37, PICTURE_HZ = 984 };
+    R_InterpState *st = R_InterpCreate();
+    CHECK(st != NULL);
+    float m[16], out[16] = {0};
+    R_InterpSample s = {0};
+    int tick = -1;
+    float last = 0.0f;
+    bool rises = true;
+    for (int picture = 0; picture < PICTURE_HZ; ++picture) {
+        const int due = picture * TICK_HZ / PICTURE_HZ;
+        while (tick < due) {
+            ++tick;
+            R_InterpBeginTick(st);
+            make_translation_yaw((Pose){(float)tick, 0.0f, 0.0f, 0.0f, 1.0f}, m);
+            R_InterpRecord(st, 0x66u, R_INTERP_SIMPLE, 0, 1u, 0xA000u, m, R_INTERP_FLAG_NONE);
+        }
+        const float alpha = (float)(picture * TICK_HZ % PICTURE_HZ) / (float)PICTURE_HZ;
+        CHECK(R_InterpLookupOwner(st, 0x66u, R_INTERP_SIMPLE, 0, &s));
+        R_InterpEvalMatrix(s.prev, s.curr, alpha, s.kind, out);
+        if (tick > 0) {
+            rises = rises && out[12] >= last;
+            last = out[12];
+        }
+    }
+    CHECK(rises && tick == TICK_HZ - 1 && last > (float)(TICK_HZ - 3));
+    R_InterpDestroy(st);
 }
 
 int main(void)
 {
+    test_non_finite_input_is_refused();
+    test_odd_simulation_and_picture_rates();
     test_evaluation_is_rate_independent();
     test_multi_viewport_scaling_1p_to_32p();
     test_cuts_respawns_model_swap_and_teleports();
@@ -433,6 +512,6 @@ int main(void)
     test_same_tick_double_update_and_reclamation();
     test_camera_and_held_weapon_stay_locked_between_ticks();
     test_nonuniform_scale_keeps_rotating();
-    printf("test_interp: %s (%d checks, %d failures)\n", failures ? "FAIL" : "ok", checks, failures);
+    (void)printf("test_interp: %s (%d checks, %d failures)\n", failures ? "FAIL" : "ok", checks, failures);
     return failures ? 1 : 0;
 }

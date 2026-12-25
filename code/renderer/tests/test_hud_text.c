@@ -200,7 +200,7 @@ static void pass_checks(void) {
             Test_Check(fabsf((right - left) - 8.0f * scale) < 5e-3f, "the quad keeps the cell width");
         }
         const R_Pass *clear = &packet.list.passes[1];
-        Test_Check(!clear->has_mesh && (clear->clear_flags & R_CLEAR_DEPTH) != 0, "the second pass clears depth only");
+        Test_Check(!clear->has_mesh && ((unsigned)clear->clear_flags & (unsigned)R_CLEAR_DEPTH) != 0u, "the second pass clears depth only");
         Test_Check(packet.list.passes[2].has_mesh && packet.list.passes[2].mesh.vertex_count == 4,
                    "the last pass is the fill after the clear");
     }
@@ -255,6 +255,41 @@ static void pass_checks(void) {
 }
 
 /**
+ * Huge, odd and tall views: a quad over the whole view reaches both clip corners exactly, and input that would leave the
+ * range of a float is refused with nothing drawn.
+ */
+static void size_and_refusal_checks(void) {
+    static const float sizes[][2] = {{20000.0f, 10984.0f}, {1337.0f, 777.0f}, {419.0f, 1999.0f}};
+    const uint8_t red[4] = {255, 0, 0, 255};
+    for (size_t i = 0; i < sizeof sizes / sizeof sizes[0]; ++i) {
+        const R_Viewport view = {0.0f, 0.0f, sizes[i][0], sizes[i][1], 0.0f, 1.0f, true};
+        R_FramePacket packet = {0};
+        Test_Check(R_FrameBegin(640, 360) == MOTECH_OK && R_HudBegin(0, &view) == MOTECH_OK, "the view opens");
+        Test_Check(R_HudFill(0.0f, 0.0f, sizes[i][0], sizes[i][1], red) == MOTECH_OK, "a fill of the whole view");
+        Test_Check(R_HudFill(NAN, 0.0f, 1.0f, 1.0f, red) == MOTECH_ERR_INVALID, "a NaN edge is refused");
+        Test_Check(R_HudText("12", 0.0f, 0.0f, 3.0e38f, red) == MOTECH_ERR_INVALID,
+                   "a scale that overflows a float is refused");
+        Test_Check(R_HudText("12", INFINITY, 0.0f, 1.0f, red) == MOTECH_ERR_INVALID, "an infinite origin is refused");
+        Test_Check(R_HudEnd() == MOTECH_OK && R_FrameEnd(&packet) == MOTECH_OK, "the view closes");
+        Test_Check(packet.list.pass_count == 1 && packet.list.passes[0].mesh.vertex_count == 4,
+                   "only the fill was drawn");
+        const R_Vertex *v = packet.list.passes[0].mesh.vertices;
+        Test_Check(v[0].position[0] == -1.0f && v[0].position[1] == 1.0f && v[2].position[0] == 1.0f &&
+                       v[2].position[1] == -1.0f,
+                   "the fill reaches both corners of clip space");
+        R_FramePacketFree(&packet);
+    }
+    const R_Viewport tiny = {0.0f, 0.0f, 1.0e-40f, 1.0f, 0.0f, 1.0f, true};
+    Test_Check(R_FrameBegin(640, 360) == MOTECH_OK && R_HudBegin(0, &tiny) == MOTECH_OK, "a sliver view opens");
+    Test_Check(R_HudFill(0.0f, 0.0f, 10.0f, 10.0f, red) == MOTECH_ERR_INVALID,
+               "a quad past the range of the view is refused");
+    R_FramePacket packet = {0};
+    Test_Check(R_HudEnd() == MOTECH_OK && R_FrameEnd(&packet) == MOTECH_OK && packet.list.pass_count == 0,
+               "an empty pass draws nothing");
+    R_FramePacketFree(&packet);
+}
+
+/**
  * Binds the fake platform and runs every HUD check.
  * @return 0 when every check passed.
  */
@@ -270,6 +305,7 @@ int main(void) {
     remember_digits();
     layout_checks();
     pass_checks();
+    size_and_refusal_checks();
     R_PluginShutdown();
     puts("hud text ok");
     return 0;

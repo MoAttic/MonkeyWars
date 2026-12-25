@@ -62,6 +62,24 @@ static float widths_spread(const float *w, int n) {
 
 /* The pass itself (vertex x of each digit through R_HudText) is checked in test_hud_text.c. */
 
+/* NULL and empty images are refused with nothing read or written. */
+static void refusals(void) {
+    float rect[4] = {1.0f, 2.0f, 3.0f, 4.0f};
+    R_GlyphQuadRect(NULL, rect);
+    check(rect[0] == 0.0f && rect[3] == 0.0f, "no glyph has an empty rectangle");
+    R_GlyphQuadRect(NULL, NULL);
+    const uint8_t texel[1] = {0xF0};
+    uint8_t out[8] = {0};
+    check(R_GlyphExpandI4(texel, 2, 1, out) == 1 && out[0] == 255 && out[3] == 255 && out[4] == 0,
+          "the high nibble is the first texel");
+    check(!R_GlyphExpandI4(NULL, 2, 1, out) && !R_GlyphExpandI4(texel, 2, 1, NULL) &&
+              !R_GlyphExpandI4(texel, 0, 1, out) && !R_GlyphExpandI4(texel, 2, -1, out),
+          "an empty image or a missing pointer is refused");
+    const uint8_t color[3] = {200, 200, 200};
+    check(R_GlyphShadowStrength(NULL, color, 255) == 0.0f && R_GlyphShadowStrength(color, NULL, 255) == 0.0f,
+          "no color casts no shadow");
+}
+
 int main(void) {
     /* the colour images of the pictures the HUD runs on: 4:3 match, 16:9, ultrawide and a split screen quarter */
     static const float pictures[][2] = {{480, 360}, {640, 360}, {840, 360}, {240, 180}};
@@ -93,6 +111,7 @@ int main(void) {
     check(R_GlyphAdvance(24, 0.8333f) == 24.0f * 0.8333f, "the advance is the exact cell width times the scale");
     /* the quarter pixel edges are what made the spacing uneven: some line must show it, or this test says nothing */
     check(uneven_quarter > 0, "the guest's quarter pixel edges move digits unevenly at some size");
+    refusals();
     if (!failed) puts("glyph_digits: ok");
     return failed;
 }

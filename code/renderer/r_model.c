@@ -133,7 +133,7 @@ static int fail(int status, const char *message) {
     if (host && host->log)
         host->log(host, MOTECH_LOG_ERROR, message);
     else
-        fprintf(stderr, "renderer: %s\n", message);
+        (void)fprintf(stderr, "renderer: %s\n", message);
     return status;
 }
 
@@ -178,7 +178,8 @@ static void *arena_alloc(size_t bytes) {
         chunks = bigger;
         chunk_capacity = next;
     }
-    const size_t size = bytes > ((size_t)1 << 16) ? bytes : ((size_t)1 << 16);
+    const size_t floor = (size_t)1 << 16u;
+    const size_t size = bytes > floor ? bytes : floor;
     unsigned char *base = malloc(size);
     if (!base)
         return nullptr;
@@ -248,7 +249,7 @@ static void derive_normals(const R_Vertex *vertices, uint32_t vertex_count, cons
     for (uint32_t i = 0; i < vertex_count; ++i) {
         const float len = sqrtf(normals[i][0] * normals[i][0] + normals[i][1] * normals[i][1] +
                                 normals[i][2] * normals[i][2]);
-        if (len > 1e-12f) {
+        if (isfinite(len) && len > 1e-12f) {
             for (int axis = 0; axis < 3; ++axis)
                 normals[i][axis] /= len;
         } else {
@@ -401,7 +402,7 @@ static void face_normal(const Pack_Model *model, const uint16_t corner[3], float
     const float n[3] = {e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]};
     const float len = sqrtf(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
     for (int axis = 0; axis < 3; ++axis)
-        normal[axis] = len > 1e-12f ? n[axis] / len : (axis == 1 ? 1.0f : 0.0f);
+        normal[axis] = isfinite(len) && len > 1e-12f ? n[axis] / len : (axis == 1 ? 1.0f : 0.0f);
 }
 
 /**
@@ -416,7 +417,7 @@ static void face_normal(const Pack_Model *model, const uint16_t corner[3], float
  * @return True on success. On failure out holds nothing to free.
  */
 static bool part_build(const Pack_Model *model, const Pack_ModelPart *source, uint32_t *head, ModelPart *out) {
-    const bool faceted = (source->flags & (PACK_PART_CPU_LIT | PACK_PART_UNSHADED)) != 0;
+    const bool faceted = ((uint32_t)source->flags & ((uint32_t)PACK_PART_CPU_LIT | (uint32_t)PACK_PART_UNSHADED)) != 0;
     const size_t corners = source->index_count;
     ModelPart part = {.index_count = source->index_count, .material = source->material, .bone = source->bone};
     uint32_t *from = malloc(corners * sizeof *from); /* the pack vertex of each compact vertex */
@@ -1170,13 +1171,13 @@ static int draw_part_skinned(const Model *model, uint32_t part, const float (*bo
         memcpy(dst->color, src->color, sizeof dst->color);
         memcpy(dst->uv, src->uv, sizeof dst->uv);
         if (tn) {
-            const float *n = ready[b] == 2 ? p->mirrored[v] : p->normals[v];
+            const float *n = ready[b] == 2 && p->mirrored ? p->mirrored[v] : p->normals[v];
             const float nx = n[0], ny = n[1], nz = n[2];
             const float rx = m[0] * nx + m[4] * ny + m[8] * nz;
             const float ry = m[1] * nx + m[5] * ny + m[9] * nz;
             const float rz = m[2] * nx + m[6] * ny + m[10] * nz;
             const float len = sqrtf(rx * rx + ry * ry + rz * rz);
-            if (len > 1e-12f) {
+            if (isfinite(len) && len > 1e-12f) {
                 tn[v][0] = rx / len;
                 tn[v][1] = ry / len;
                 tn[v][2] = rz / len;
@@ -1308,7 +1309,8 @@ static bool strip_copy(const R_Vertex *vertices, uint32_t count, bool fan, R_Ver
  * @return True when there are at least three and all are finite.
  */
 static bool strip_ok(const R_Vertex *vertices, uint32_t count) {
-    if (!vertices || count < 3 || (size_t)count > SIZE_MAX / sizeof(R_Vertex) / 4u)
+    /* A strip or fan of count vertices takes three indices for each of count - 2 triangles, counted in 32 bits. */
+    if (!vertices || count < 3 || count - 2u > R_MODEL_LIMIT / 3u)
         return false;
     for (uint32_t i = 0; i < count; ++i)
         if (!all_finite(vertices[i].position, 3) || !all_finite(vertices[i].color, 4) || !all_finite(vertices[i].uv, 2))

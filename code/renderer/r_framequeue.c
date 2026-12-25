@@ -49,7 +49,7 @@ static bool size_mul(size_t a, size_t b, size_t *out) {
  * @return The most blocks the mesh adds.
  */
 static size_t mesh_bound(const R_Mesh *mesh, R_TexelCapture texels) {
-    return 6 + (texels == R_TEXELS_COPY ? mesh->texture_count : 0);
+    return 6 + (texels == R_TEXELS_COPY && mesh->textures ? mesh->texture_count : 0);
 }
 
 /**
@@ -60,8 +60,8 @@ static size_t mesh_bound(const R_Mesh *mesh, R_TexelCapture texels) {
  * @return The first table slot to probe.
  */
 static size_t slot_of(const CopyMap *map, const void *source) {
-    const uint64_t key = (uint64_t)(uintptr_t)source >> 4;
-    return (size_t)(key * UINT64_C(0x9E3779B97F4A7C15) >> 17) & map->mask;
+    const uint64_t key = (uint64_t)(uintptr_t)source >> 4u;
+    return (size_t)(key * UINT64_C(0x9E3779B97F4A7C15) >> 17u) & map->mask;
 }
 
 /**
@@ -217,19 +217,24 @@ static bool prepare_map(R_FramePacket *packet, CopyMap *map, size_t bound) {
  * @param packet The packet; its storage and map are reused.
  * @param source The list.
  * @param texels Whether texture bytes are copied or borrowed.
- * @return False, with the packet's list empty, for a NULL source, a size that overflows or no memory.
+ * @return False, with the packet's list empty, for a NULL packet or source, a size that overflows or no memory.
  */
 bool R_FramePacketCapture(R_FramePacket *packet, const R_CommandList *source, R_TexelCapture texels) {
+    if (!packet)
+        return false;
     packet->list = (R_CommandList){0};
     packet->storage_used = 0;
     if (!source || (source->pass_count && !source->passes))
         return false;
     size_t bound = 1;
     for (size_t i = 0; i < source->pass_count; ++i) {
-        const size_t add = mesh_bound(&source->passes[i].mesh, texels) + 4;
-        if (bound > SIZE_MAX / 4 - add)
+        /* A pass without a mesh keeps stale mesh fields, which are not read. */
+        const size_t mesh = source->passes[i].has_mesh ? mesh_bound(&source->passes[i].mesh, texels) : 0;
+        if (source->passes[i].has_mesh && mesh < 6)
+            return false; /* the texture count wrapped the sum */
+        if (mesh > SIZE_MAX / 4 - 4 || bound > SIZE_MAX / 4 - (mesh + 4))
             return false;
-        bound += add;
+        bound += mesh + 4;
     }
     CopyMap map;
     if (!prepare_map(packet, &map, bound))
@@ -296,6 +301,8 @@ bool R_FramePacketCapture(R_FramePacket *packet, const R_CommandList *source, R_
  * @param packet The packet, zeroed on return.
  */
 void R_FramePacketFree(R_FramePacket *packet) {
+    if (!packet)
+        return;
     free(packet->storage);
     free(packet->scratch);
     *packet = (R_FramePacket){0};
@@ -360,20 +367,20 @@ void R_FrameQueueDestroy(R_FrameQueue *queue) {
  * Gives a queue's packet count.
  *
  * @param queue The queue.
- * @return 2 or 3.
+ * @return 2 or 3, or 0 for a NULL queue.
  */
 unsigned R_FrameQueueDepth(const R_FrameQueue *queue) {
-    return queue->depth;
+    return queue ? queue->depth : 0;
 }
 
 /**
  * Gives a queue's policy.
  *
  * @param queue The queue.
- * @return MAILBOX or FIFO.
+ * @return MAILBOX or FIFO, MAILBOX for a NULL queue.
  */
 R_FrameQueuePolicy R_FrameQueuePolicyOf(const R_FrameQueue *queue) {
-    return queue->policy;
+    return queue ? queue->policy : R_FRAMEQUEUE_MAILBOX;
 }
 
 /**
@@ -385,7 +392,7 @@ R_FrameQueuePolicy R_FrameQueuePolicyOf(const R_FrameQueue *queue) {
  */
 static int ready_slot(const R_FrameQueue *queue, bool newest) {
     int found = -1;
-    for (unsigned i = 0; i < queue->depth; ++i) {
+    for (unsigned i = 0; i < R_FRAMEQUEUE_TRIPLE && i < queue->depth; ++i) {
         if (queue->state[i] != SLOT_READY)
             continue;
         if (found < 0 || (newest ? queue->packets[i].sequence > queue->packets[found].sequence
@@ -410,19 +417,24 @@ static unsigned slot_of_packet(const R_FrameQueue *queue, const R_FramePacket *p
  * Takes a packet for the producer to fill.
  *
  * @param queue The queue.
- * @return The packet, or NULL once the queue is closed.
+ * @return The packet, or NULL once the queue is closed or for a NULL queue.
  */
 R_FramePacket *R_FrameQueueBeginWrite(R_FrameQueue *queue) {
+    if (!queue)
+        return NULL;
     Sys_MutexLock(queue->mutex);
     R_FramePacket *packet = NULL;
     bool waited = false;
     while (!queue->closed) {
         int slot = -1;
-        for (unsigned i = 0; i < queue->depth && slot < 0; ++i)
+        for (unsigned i = 0; i < R_FRAMEQUEUE_TRIPLE && i < queue->depth && slot < 0; ++i)
             if (queue->state[i] == SLOT_FREE)
                 slot = (int)i;
-        if (slot < 0 && queue->policy == R_FRAMEQUEUE_MAILBOX && (slot = ready_slot(queue, false)) >= 0)
-            queue->stats.dropped++;
+        if (slot < 0 && queue->policy == R_FRAMEQUEUE_MAILBOX) {
+            slot = ready_slot(queue, false);
+            if (slot >= 0)
+                queue->stats.dropped++;
+        }
         if (slot >= 0) {
             queue->state[slot] = SLOT_WRITING;
             packet = &queue->packets[slot];
@@ -444,6 +456,8 @@ R_FramePacket *R_FrameQueueBeginWrite(R_FrameQueue *queue) {
  * @param packet The packet R_FrameQueueBeginWrite gave.
  */
 void R_FrameQueuePublish(R_FrameQueue *queue, R_FramePacket *packet) {
+    if (!queue || !packet)
+        return;
     Sys_MutexLock(queue->mutex);
     const unsigned slot = slot_of_packet(queue, packet);
     packet->sequence = ++queue->stats.published;
@@ -459,6 +473,8 @@ void R_FrameQueuePublish(R_FrameQueue *queue, R_FramePacket *packet) {
  * @param packet The packet R_FrameQueueBeginWrite gave.
  */
 void R_FrameQueueCancelWrite(R_FrameQueue *queue, R_FramePacket *packet) {
+    if (!queue || !packet)
+        return;
     Sys_MutexLock(queue->mutex);
     queue->state[slot_of_packet(queue, packet)] = SLOT_FREE;
     Sys_CondSignal(queue->free);
@@ -473,13 +489,15 @@ void R_FrameQueueCancelWrite(R_FrameQueue *queue, R_FramePacket *packet) {
  * @return The frame, or NULL when none came in time or the queue closed with nothing left.
  */
 const R_FramePacket *R_FrameQueueBeginRead(R_FrameQueue *queue, uint32_t milliseconds) {
+    if (!queue)
+        return NULL;
     const bool newest = queue->policy == R_FRAMEQUEUE_MAILBOX;
     Sys_MutexLock(queue->mutex);
     const R_FramePacket *packet = NULL;
     for (;;) {
         const int slot = ready_slot(queue, newest);
         if (slot >= 0) {
-            for (unsigned i = 0; newest && i < queue->depth; ++i)
+            for (unsigned i = 0; newest && i < R_FRAMEQUEUE_TRIPLE && i < queue->depth; ++i)
                 if (queue->state[i] == SLOT_READY && (int)i != slot) {
                     queue->state[i] = SLOT_FREE;
                     queue->stats.dropped++;
@@ -507,6 +525,8 @@ const R_FramePacket *R_FrameQueueBeginRead(R_FrameQueue *queue, uint32_t millise
  * @param packet The frame R_FrameQueueBeginRead gave.
  */
 void R_FrameQueueEndRead(R_FrameQueue *queue, const R_FramePacket *packet) {
+    if (!queue || !packet)
+        return;
     Sys_MutexLock(queue->mutex);
     queue->state[slot_of_packet(queue, packet)] = SLOT_FREE;
     queue->stats.presented++;
@@ -520,6 +540,8 @@ void R_FrameQueueEndRead(R_FrameQueue *queue, const R_FramePacket *packet) {
  * @param queue The queue.
  */
 void R_FrameQueueClose(R_FrameQueue *queue) {
+    if (!queue)
+        return;
     Sys_MutexLock(queue->mutex);
     queue->closed = true;
     Sys_CondBroadcast(queue->ready);
@@ -534,6 +556,8 @@ void R_FrameQueueClose(R_FrameQueue *queue) {
  * @return A copy of the counters.
  */
 R_FrameQueueStats R_FrameQueueGetStats(R_FrameQueue *queue) {
+    if (!queue)
+        return (R_FrameQueueStats){0};
     Sys_MutexLock(queue->mutex);
     const R_FrameQueueStats stats = queue->stats;
     Sys_MutexUnlock(queue->mutex);

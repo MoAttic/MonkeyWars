@@ -44,7 +44,7 @@ typedef struct {
 
 /* The panel for a slide position progress (0 closed, 1 open). The panel is the full target width and the share of its
  * height above, and at progress 1 its bottom is that share exactly. At 0 the panel is wholly above the target. False for a
- * target with no size. */
+ * target with no size or a size that is not finite. */
 bool R_ConsoleBuildLayout(float target_w, float target_h, float progress, R_ConsoleLayout *out);
 
 /* The slide position after dt seconds toward open or closed: linear in time, clamped to 0..1. */
@@ -110,7 +110,7 @@ void R_ConsoleClose(R_Console *console);
  * @param target_w Target width in pixels.
  * @param target_h Target height in pixels.
  * @param now Wall clock seconds.
- * @return MOTECH_OK, MOTECH_ERR_INVALID for no console or an empty target, MOTECH_ERR_IO when the renderer refused a
+ * @return MOTECH_OK, MOTECH_ERR_INVALID for no console, an empty target or a value that is not finite, MOTECH_ERR_IO when the renderer refused a
  *         skin texture, or the failure of the R_Hud call that was refused (MOTECH_ERR_CONTRACT without an open pass).
  */
 int R_ConsoleEmit(R_Console *console, float target_w, float target_h, double now);

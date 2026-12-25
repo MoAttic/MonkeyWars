@@ -85,18 +85,18 @@ struct R_InterpState {
 
 static uint64_t mix64(uint64_t x)
 {
-    x ^= x >> 30;
+    x ^= x >> 30u;
     x *= UINT64_C(0xbf58476d1ce4e5b9);
-    x ^= x >> 27;
+    x ^= x >> 27u;
     x *= UINT64_C(0x94d049bb133111eb);
-    x ^= x >> 31;
+    x ^= x >> 31u;
     return x;
 }
 
 static uint64_t hash_track(uint64_t owner, uint32_t kind, uint32_t sub)
 {
     uint64_t h = mix64(owner);
-    h ^= mix64(((uint64_t)kind << 32) | (uint64_t)sub);
+    h ^= mix64(((uint64_t)kind << 32u) | (uint64_t)sub);
     return mix64(h);
 }
 
@@ -113,7 +113,22 @@ static bool is_affine_world_kind(uint32_t kind)
 
 static bool matrices_equal(const float a[16], const float b[16])
 {
-    return memcmp(a, b, 16u * sizeof(float)) == 0;
+    for (int i = 0; i < 16; ++i) {
+        if (a[i] != b[i]) {
+            return false;
+        }
+    }
+    return true;
+}
+
+static bool matrix_finite(const float m[16])
+{
+    for (int i = 0; i < 16; ++i) {
+        if (!isfinite(m[i])) {
+            return false;
+        }
+    }
+    return true;
 }
 
 static bool is_camera_kind(uint32_t kind);
@@ -508,7 +523,9 @@ static void snap_add(InterpTickSnap *snap, uintptr_t addr, const InterpTrack *tr
 void R_InterpRecord(R_InterpState *state, uint64_t owner, uint32_t kind, uint32_t sub, uint64_t tag,
                     uintptr_t addr, const float curr[16], uint32_t flags)
 {
-    if (!state || !owner || !curr || kind >= R_INTERP_KIND_COUNT) {
+    /* A matrix that is not finite is not published: blending it would spread NaN over the picture, and the display list
+     * keeps the matrix the game built. */
+    if (!state || !owner || !curr || kind >= R_INTERP_KIND_COUNT || !matrix_finite(curr)) {
         return;
     }
     if (state->tick == 0) {
@@ -549,11 +566,8 @@ void R_InterpRecord(R_InterpState *state, uint64_t owner, uint32_t kind, uint32_
         }
     } else if (track->last_tick == state->tick) {
         /* Same tick updated twice (e.g. pause/cinema double update or multi-pass): preserve prev from tick - 1. */
-        if (owner_cut || (flags & R_INTERP_FLAG_SNAP) || track->tag != tag) {
-            memcpy(track->prev, curr, 16u * sizeof(float));
-            track->snapped = 1;
-            track->moved = 0;
-        } else if (!track->snapped && is_teleport_jump(track->prev, curr, kind)) {
+        if (owner_cut || (flags & (uint32_t)R_INTERP_FLAG_SNAP) != 0u || track->tag != tag ||
+            (!track->snapped && is_teleport_jump(track->prev, curr, kind))) {
             memcpy(track->prev, curr, 16u * sizeof(float));
             track->snapped = 1;
             track->moved = 0;
@@ -564,7 +578,8 @@ void R_InterpRecord(R_InterpState *state, uint64_t owner, uint32_t kind, uint32_
         track->tag = tag;
     } else {
         const bool continuous = (track->last_tick + 1u == state->tick) && (track->tag == tag) && !owner_cut &&
-                                ((flags & R_INTERP_FLAG_SNAP) == 0u) && !is_teleport_jump(track->curr, curr, kind);
+                                ((flags & (uint32_t)R_INTERP_FLAG_SNAP) == 0u) &&
+                                !is_teleport_jump(track->curr, curr, kind);
         if (continuous) {
             memcpy(track->prev, track->curr, 16u * sizeof(float));
             track->snapped = 0;
@@ -598,9 +613,9 @@ void R_InterpRecordPackedFixed(R_InterpState *state, uint64_t owner, uint32_t ki
         for (int j = 0; j < 4; j += 2) {
             const int32_t int_part = words[i * 2 + j / 2];
             const uint32_t frac_part = (uint32_t)words[8 + i * 2 + j / 2];
-            mf[i * 4 + j] = (float)(int32_t)(((uint32_t)int_part & 0xffff0000u) | (frac_part >> 16)) / 65536.0f;
+            mf[i * 4 + j] = (float)(int32_t)(((uint32_t)int_part & 0xffff0000u) | (frac_part >> 16u)) / 65536.0f;
             mf[i * 4 + j + 1] =
-                (float)(int32_t)(((uint32_t)int_part << 16) | (frac_part & 0x0000ffffu)) / 65536.0f;
+                (float)(int32_t)(((uint32_t)int_part << 16u) | (frac_part & 0x0000ffffu)) / 65536.0f;
         }
     }
     R_InterpRecord(state, owner, kind, sub, tag, addr, mf, flags);
@@ -982,6 +997,9 @@ static bool camera_pose_jump(const float prev[16], const float curr[16])
 bool R_InterpApplyViewTurn(const float in[16], float yaw, float pitch, float out[16])
 {
     CameraPose pose;
+    if (!in || !out) {
+        return false;
+    }
     if (!isfinite(yaw) || !isfinite(pitch) || !factor_view_projection(in, &pose)) {
         memcpy(out, in, 16u * sizeof(float));
         return false;
@@ -1018,7 +1036,11 @@ bool R_InterpApplyViewTurn(const float in[16], float yaw, float pitch, float out
 
 void R_InterpEvalMatrix(const float prev[16], const float curr[16], float alpha, uint32_t kind, float out[16])
 {
-    if (alpha <= 0.0f) {
+    if (!prev || !curr || !out) {
+        return;
+    }
+    /* Written so a NaN alpha draws the earlier pose. */
+    if (!(alpha > 0.0f)) {
         memcpy(out, prev, 16u * sizeof(float));
         return;
     }

@@ -328,7 +328,8 @@ static void test_draw_and_refusals(void) {
     Test_Check(R_ModelDraw(model, 0, nullptr, 2, &s) == MOTECH_ERR_INVALID, "no bones are refused");
     Test_Check(R_ModelDraw(model, 0, bones, 2, nullptr) == MOTECH_ERR_INVALID, "no state is refused");
     R_ModelState bad = s;
-    bad.blend = (R_BlendMode)99;
+    const int unknown = 99; /* stored by bytes, as a caller's garbage would be */
+    memcpy(&bad.blend, &unknown, sizeof unknown);
     Test_Check(R_ModelDraw(model, 0, bones, 2, &bad) == MOTECH_ERR_INVALID, "a blend out of range is refused");
     bad = s;
     bad.variation = R_VARIATION_CYCLE - 1;
@@ -649,7 +650,7 @@ static void test_owner_interpolation(void) {
     /* A paused game runs no tick. The same alpha draws the same bytes on every picture, and a held tick that publishes
      * the pose again changes nothing. */
     Test_Check(R_ModelAlphaSet(0.37f) == MOTECH_OK, "a pause alpha");
-    float first[16];
+    unsigned char first[16 * sizeof(float)];
     for (int picture = 0; picture < 64; ++picture) {
         if (picture == 32) {
             for (uint32_t bone = 0; bone < 2; ++bone) {
@@ -663,7 +664,7 @@ static void test_owner_interpolation(void) {
         frame_close(&packet);
         if (picture == 0)
             memcpy(first, packet.list.passes[0].projection.matrix, sizeof first);
-        Test_Check(memcmp(first, packet.list.passes[0].projection.matrix, sizeof first) == 0,
+        Test_Check(memcmp(first, (const unsigned char *)packet.list.passes[0].projection.matrix, sizeof first) == 0,
                    "a frozen frame replays the same bytes");
         R_FramePacketFree(&packet);
     }
@@ -710,6 +711,10 @@ static void test_sky_and_ribbon(void) {
     Test_Check(R_RibbonDraw(fan, 4, ribbon, &s) == MOTECH_OK, "a ribbon draws");
     Test_Check(R_RibbonDraw(fan, 4, R_MATERIAL_INVALID, &s) == MOTECH_ERR_NOT_FOUND, "a ribbon with no material is refused");
     Test_Check(R_RibbonDraw(fan, 2, ribbon, &s) == MOTECH_ERR_INVALID, "a ribbon of two vertices is refused");
+    /* More triangles than 32 bit indices can name, refused before a vertex past the array is read. */
+    Test_Check(R_RibbonDraw(fan, UINT32_MAX, ribbon, &s) == MOTECH_ERR_INVALID &&
+                   R_SkyDraw(fan, UINT32_MAX / 3u + 3u, sky, &s) == MOTECH_ERR_INVALID,
+               "a strip past the index range is refused");
     R_FramePacket packet = {0};
     frame_close(&packet);
     Test_Check(packet.list.pass_count == 2, "a sky and a ribbon are two passes");

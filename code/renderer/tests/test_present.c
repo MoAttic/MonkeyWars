@@ -4,6 +4,7 @@
  * draws its 3D preview in a scissored pass, the case a capture tool shows as a slice of the screen. */
 #include "renderer/r_present.h"
 #include "test_check.h"
+#include <math.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -32,6 +33,63 @@ static size_t count_value(const uint32_t *target, size_t n, uint32_t value) {
     for (size_t i = 0; i < n; ++i)
         c += target[i] == value;
     return c;
+}
+
+/* Huge, odd and tall targets: the whole viewport covers the whole target exactly, a scissor past it clamps to it, and a
+ * fractional viewport rounds outward. */
+static void check_odd_sizes(void) {
+    static const uint32_t sizes[][2] = {{20000, 10984}, {1337, 777}, {419, 1999}};
+    for (size_t s = 0; s < sizeof sizes / sizeof sizes[0]; ++s) {
+        const uint32_t w = sizes[s][0], h = sizes[s][1];
+        const R_Viewport whole = {0.0f, 0.0f, (float)w, (float)h, 0.0f, 1.0f, true};
+        R_Scissor cover;
+        Test_Check(R_ViewportCover(&whole, &cover) && cover.x == 0 && cover.y == 0 && cover.width == w &&
+                       cover.height == h,
+                   "the whole viewport covers the whole target");
+        R_Pass pass;
+        R_PassInit(&pass);
+        pass.viewport = whole;
+        pass.scissor = (R_Scissor){.enabled = true, .x = -7, .y = -7, .width = w + 100u, .height = h + 100u};
+        R_PassTarget t;
+        R_ResolvePassTarget(&pass, 1, w, h, &t);
+        Test_Check(t.scissor_x == 0 && t.scissor_y == 0 && t.scissor_w == w && t.scissor_h == h &&
+                       t.viewport_w == (float)w && t.viewport_h == (float)h,
+                   "an oversized scissor clamps to the odd target");
+        const R_Viewport part = {0.25f, 0.75f, (float)w - 0.5f, (float)h - 1.0f, 0.0f, 1.0f, true};
+        Test_Check(R_ViewportCover(&part, &cover) && cover.x == 0 && cover.y == 0 && cover.width == w &&
+                       cover.height == h,
+                   "a fractional viewport rounds outward");
+    }
+}
+
+/* Broken input never reaches the device: NaN and infinity have no cover and resolve as no viewport, and NULL is a
+ * no-op. */
+static void check_refusals(void) {
+    const float bad[] = {NAN, INFINITY, -INFINITY};
+    for (size_t i = 0; i < sizeof bad / sizeof bad[0]; ++i) {
+        R_Viewport view = {0.0f, 0.0f, 640.0f, 480.0f, 0.0f, 1.0f, true};
+        view.width = bad[i];
+        R_Scissor cover = {.x = 7};
+        Test_Check(!R_ViewportCover(&view, &cover) && cover.x == 7, "a viewport that is not finite has no cover");
+        R_Pass pass;
+        R_PassInit(&pass);
+        pass.viewport = view;
+        R_PassTarget t;
+        R_ResolvePassTarget(&pass, 1, 640, 480, &t);
+        Test_Check(t.viewport_w == 640.0f && t.viewport_h == 480.0f && t.viewport_x == 0.0f,
+                   "a viewport that is not finite resolves as none");
+    }
+    R_Scissor out = {.x = 3};
+    const R_Viewport huge = {0.0f, 0.0f, 3.0e9f, 1.0f, 0.0f, 1.0f, true};
+    Test_Check(!R_ViewportCover(&huge, &out) && !R_ViewportCover(NULL, &out) && out.x == 3,
+               "a viewport past a scissor, or none, is refused");
+    Test_Check(!R_ViewportCover(&huge, NULL), "no result has no cover");
+    R_PassTarget t = {.scissor_w = 9};
+    R_ResolvePassTarget(NULL, 0, 640, 480, &t);
+    Test_Check(t.scissor_w == 0 && !t.clear_color, "no pass resolves to nothing");
+    R_Pass pass;
+    R_PassInit(&pass);
+    R_ResolvePassTarget(&pass, 0, 640, 480, NULL);
 }
 
 int main(void) {
@@ -130,5 +188,7 @@ int main(void) {
     empty.width = 4.0f;
     empty.enabled = false;
     Test_Check(!R_ViewportCover(&empty, &unchanged), "a disabled viewport has no cover");
+    check_odd_sizes();
+    check_refusals();
     return 0;
 }

@@ -4,9 +4,15 @@
 /**
  * Writes the rectangle of a glyph as x, y, width and height.
  * @param glyph Glyph placement to read.
- * @param out Receives x, y, w and h in that order.
+ * @param out Receives x, y, w and h in that order, all zero without a glyph.
  */
 void R_GlyphQuadRect(const R_Glyph *glyph, float out[4]) {
+    if (!out)
+        return;
+    if (!glyph) {
+        out[0] = out[1] = out[2] = out[3] = 0.0f;
+        return;
+    }
     out[0] = glyph->x;
     out[1] = glyph->y;
     out[2] = glyph->w;
@@ -30,13 +36,13 @@ float R_GlyphAdvance(int32_t cell_width, float scale) { return (float)cell_width
  * @return 1 on success, 0 when a pointer is NULL or the size is empty.
  */
 int R_GlyphExpandI4(const uint8_t *texels, int32_t width, int32_t height, uint8_t *out) {
-    if (!texels || !out || width <= 0 || height <= 0)
+    if (!texels || !out || width <= 0 || height <= 0 || (size_t)width > SIZE_MAX / 4u / (size_t)height)
         return 0;
     for (int32_t y = 0; y < height; ++y)
         for (int32_t x = 0; x < width; ++x) {
             const size_t index = (size_t)y * (size_t)width + (size_t)x;
-            const uint8_t byte = texels[index >> 1];
-            const uint8_t level = (index & 1u) ? (uint8_t)(byte & 0xf) : (uint8_t)(byte >> 4);
+            const unsigned byte = texels[index >> 1u];
+            const unsigned level = (index & 1u) ? byte & 0xfu : byte >> 4u;
             const uint8_t value = (uint8_t)(level * 17u);
             uint8_t *pixel = out + index * 4u;
             pixel[0] = pixel[1] = pixel[2] = pixel[3] = value;
@@ -52,6 +58,8 @@ int R_GlyphExpandI4(const uint8_t *texels, int32_t width, int32_t height, uint8_
  * @return Shadow strength in 0 to 0.65.
  */
 float R_GlyphShadowStrength(const uint8_t prim[3], const uint8_t env[3], uint8_t env_alpha) {
+    if (!prim || !env)
+        return 0.0f;
     const int black = !prim[0] && !prim[1] && !prim[2] && !env[0] && !env[1] && !env[2];
     const float fade = (float)env_alpha / 255.0f;
     if (black || fade <= 0.01f)

@@ -203,9 +203,77 @@ static void check_fifo(void) {
     R_FrameQueueDestroy(queue);
 }
 
+static void check_refusals(void) {
+    R_FrameQueuePolicy policy;
+    const int unknown = 2; /* stored by bytes, as a caller's garbage would be */
+    memcpy(&policy, &unknown, sizeof policy);
+    Test_Check(R_FrameQueueCreate(R_FRAMEQUEUE_DOUBLE, policy) == NULL, "an unknown policy");
+    Test_Check(R_FrameQueueDepth(NULL) == 0 && R_FrameQueuePolicyOf(NULL) == R_FRAMEQUEUE_MAILBOX &&
+                   R_FrameQueueBeginWrite(NULL) == NULL && R_FrameQueueBeginRead(NULL, 0) == NULL &&
+                   R_FrameQueueGetStats(NULL).published == 0,
+               "a NULL queue gives nothing");
+    R_FrameQueue *queue = R_FrameQueueCreate(R_FRAMEQUEUE_DOUBLE, R_FRAMEQUEUE_FIFO);
+    Test_Check(queue != NULL, "queue");
+    R_FrameQueuePublish(queue, NULL);
+    R_FrameQueueCancelWrite(queue, NULL);
+    R_FrameQueueEndRead(queue, NULL);
+    R_FrameQueuePublish(NULL, NULL);
+    R_FrameQueueClose(NULL);
+    Test_Check(R_FrameQueueGetStats(queue).published == 0 && R_FrameQueueGetStats(queue).presented == 0,
+               "a NULL packet counts nothing");
+    R_FrameQueueDestroy(queue);
+
+    static Scene scene;
+    build_scene(&scene, 1);
+    R_FramePacket packet = {0};
+    Test_Check(!R_FramePacketCapture(NULL, &scene.list, R_TEXELS_BORROW), "a NULL packet is refused");
+    R_FramePacketFree(NULL);
+    /* Texture counts that wrap the block bound are refused before any texture is read. */
+    const size_t counts[] = {SIZE_MAX, SIZE_MAX - 3, SIZE_MAX / 4};
+    for (size_t i = 0; i < sizeof counts / sizeof counts[0]; ++i) {
+        scene.passes[0].mesh.texture_count = counts[i];
+        Test_Check(!R_FramePacketCapture(&packet, &scene.list, R_TEXELS_COPY) && packet.list.pass_count == 0,
+                   "an overflowing texture count is refused");
+    }
+    scene.passes[0].mesh.texture_count = 1;
+    /* The stale fields of a pass without a mesh are never read. */
+    scene.passes[2].mesh.textures = scene.textures;
+    scene.passes[2].mesh.texture_count = SIZE_MAX;
+    Test_Check(R_FramePacketCapture(&packet, &scene.list, R_TEXELS_COPY), "stale mesh fields are ignored");
+    R_FramePacketFree(&packet);
+}
+
+/* A 984 Hz producer against a 37 Hz consumer, stepped on one thread in the order their clocks fire: MAILBOX always shows
+ * the newest frame, and every frame is either shown or dropped. */
+static void check_rates(void) {
+    enum { PRODUCE_HZ = 984, CONSUME_HZ = 37 };
+    R_FrameQueue *queue = R_FrameQueueCreate(R_FRAMEQUEUE_TRIPLE, R_FRAMEQUEUE_MAILBOX);
+    Test_Check(queue != NULL, "queue");
+    uint64_t made = 0, shown = 0;
+    for (uint64_t consume = 1; consume <= CONSUME_HZ; ++consume) {
+        while (made < consume * PRODUCE_HZ / CONSUME_HZ) {
+            R_FramePacket *packet = R_FrameQueueBeginWrite(queue);
+            Test_Check(packet != NULL, "mailbox write never waits");
+            packet->tick = ++made;
+            R_FrameQueuePublish(queue, packet);
+        }
+        const R_FramePacket *read = R_FrameQueueBeginRead(queue, 0);
+        Test_Check(read && read->tick == made, "the newest frame is shown");
+        R_FrameQueueEndRead(queue, read);
+        ++shown;
+    }
+    const R_FrameQueueStats stats = R_FrameQueueGetStats(queue);
+    Test_Check(made == PRODUCE_HZ && stats.published == PRODUCE_HZ && stats.presented == shown &&
+                   stats.dropped == PRODUCE_HZ - shown && stats.producer_waits == 0,
+               "one second of frames is accounted for");
+    R_FrameQueueDestroy(queue);
+}
+
 int main(void) {
     check_capture();
     check_mailbox();
     check_fifo();
+    check_refusals();
+    check_rates();
     return 0;
 }

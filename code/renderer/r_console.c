@@ -3,6 +3,8 @@
 #include "r_font.h"
 #include "renderer/r_draw.h"
 #include "renderer/r_hud.h"
+#include <limits.h>
+#include <math.h>
 #include <pthread.h>
 #include <stdatomic.h>
 #include <stdlib.h>
@@ -14,12 +16,13 @@ enum { GLYPH_FIRST = 0x21, GLYPH_LAST = 0x5f, GLYPH_COUNT = 128 };
 
 static const double k_slide_seconds = 0.18;
 /* Colors as 0xRRGGBB with an alpha out of 255, as the bytes the HUD takes. */
-#define RGBA(hex, a) {(uint8_t)(((hex) >> 16) & 255), (uint8_t)(((hex) >> 8) & 255), (uint8_t)((hex) & 255), (uint8_t)(a)}
-static const uint8_t k_text_color[4] = RGBA(0xE7E6E1, 255);   /* log lines */
-static const uint8_t k_prompt_color[4] = RGBA(0xF7D372, 255); /* prompt */
+#define RGBA(hex, a)                                                                                                   \
+    {(uint8_t)(((hex) >> 16u) & 255u), (uint8_t)(((hex) >> 8u) & 255u), (uint8_t)((hex) & 255u), (uint8_t)(a)}
+static const uint8_t k_text_color[4] = RGBA(0xE7E6E1u, 255);   /* log lines */
+static const uint8_t k_prompt_color[4] = RGBA(0xF7D372u, 255); /* prompt */
 static const uint8_t k_white[4] = {255, 255, 255, 255};
-static const uint8_t k_hairline_color[4] = RGBA(0xD4A13B, 255);
-static const uint8_t k_grip_color[4] = RGBA(0xC8A24A, 153); /* 60 percent */
+static const uint8_t k_hairline_color[4] = RGBA(0xD4A13Bu, 255);
+static const uint8_t k_grip_color[4] = RGBA(0xC8A24Au, 153); /* 60 percent */
 /* The obsidian fill, 92 percent opaque. */
 static const uint8_t k_fill[4] = {0x0B, 0x0C, 0x10, 235};
 /* The side edges across their width: a light bevel, the gunmetal gradient, a dark bevel. At 720p each bevel is 2 px. */
@@ -32,7 +35,7 @@ enum { LIP_ROWS = 16 };
 static const uint8_t k_lip_gradient[3][3] = {{0x62, 0x65, 0x6A}, {0x3E, 0x41, 0x46}, {0x1F, 0x21, 0x24}};
 /* The reference sizes are at 720p and scale with the target height. */
 static const float k_edge_720 = 14.0f, k_lip_720 = 15.0f, k_grip_w_720 = 40.0f, k_grip_h_720 = 3.0f;
-static const uint8_t k_divider_color[4] = RGBA(0x9C978C, 90); /* muted hint */
+static const uint8_t k_divider_color[4] = RGBA(0x9C978Cu, 90); /* muted hint */
 
 static pthread_mutex_t g_lock = PTHREAD_MUTEX_INITIALIZER;
 static atomic_bool g_open;
@@ -43,23 +46,33 @@ static size_t g_text_capacity;
 
 double R_ConsoleSlideSeconds(void) { return k_slide_seconds; }
 
+/* A position held in 0..1. A value that is not a number is closed. */
+static float unit_clamp(float value) {
+    if (!(value > 0.0f))
+        return 0.0f;
+    return value > 1.0f ? 1.0f : value;
+}
+
 float R_ConsoleEase(float progress) {
-    const float p = progress < 0.0f ? 0.0f : progress > 1.0f ? 1.0f : progress;
+    const float p = unit_clamp(progress);
     return p * p * (3.0f - 2.0f * p);
 }
 
 float R_ConsoleStep(float progress, bool open, double dt) {
-    const float moved = (float)(dt / k_slide_seconds);
-    float next = open ? progress + moved : progress - moved;
-    if (next < 0.0f)
-        next = 0.0f;
-    if (next > 1.0f)
-        next = 1.0f;
-    return next;
+    const float from = unit_clamp(progress);
+    if (!isfinite(dt) || !(dt > 0.0))
+        return from;
+    /* More than one slide's worth of time finishes the slide, and keeps the quotient in the range of a float. */
+    const float moved = dt < k_slide_seconds ? (float)(dt / k_slide_seconds) : 1.0f;
+    return unit_clamp(open ? from + moved : from - moved);
+}
+
+static bool target_ok(float target_w, float target_h) {
+    return isfinite(target_w) && isfinite(target_h) && target_w > 0.0f && target_h > 0.0f;
 }
 
 bool R_ConsoleBuildLayout(float target_w, float target_h, float progress, R_ConsoleLayout *out) {
-    if (!out || !(target_w > 0.0f) || !(target_h > 0.0f))
+    if (!out || !target_ok(target_w, target_h))
         return false;
     const float panel_h = target_h * (float)R_CONSOLE_HEIGHT_NUM / (float)R_CONSOLE_HEIGHT_DEN;
     const float scale = target_h / 720.0f;
@@ -145,7 +158,7 @@ R_ConsoleRect R_ConsoleDivider(const R_ConsoleLayout *lay) {
 }
 
 bool R_ConsoleTextMetrics(const R_ConsoleLayout *lay, int cell_w, int cell_h, R_ConsoleText *out) {
-    if (!lay || !out || cell_w <= 0 || cell_h <= 0 || !(lay->row_height > 0.0f))
+    if (!lay || !out || cell_w <= 0 || cell_h <= 0 || !isfinite(lay->row_height) || !(lay->row_height > 0.0f))
         return false;
     const float row = lay->row_height;
     memset(out, 0, sizeof *out);
@@ -158,7 +171,8 @@ bool R_ConsoleTextMetrics(const R_ConsoleLayout *lay, int cell_w, int cell_h, R_
     out->x0 = lay->text.x0 + row * k_pad_share;
     out->x1 = lay->text.x1 - row * k_pad_share;
     out->y_inset = (row - out->glyph_h) * 0.5f;
-    out->columns = out->x1 > out->x0 ? (int)((out->x1 - out->x0) / out->advance) : 0;
+    const float fit = out->x1 > out->x0 ? (out->x1 - out->x0) / out->advance : 0.0f;
+    out->columns = fit < (float)INT_MAX ? (int)fit : INT_MAX;
     return true;
 }
 
@@ -342,7 +356,8 @@ static bool build_glyph(R_Console *con, int language, unsigned code) {
         return false;
     const size_t texels = (size_t)glyph.width * (size_t)glyph.height;
     for (size_t i = 0; i < texels; ++i) {
-        const unsigned nibble = i & 1u ? glyph.texels[i >> 1] & 15u : (unsigned)glyph.texels[i >> 1] >> 4;
+        const unsigned pair = glyph.texels[i >> 1u];
+        const unsigned nibble = i & 1u ? pair & 15u : pair >> 4u;
         memset(rgba + i * 4u, 255, 3);
         rgba[i * 4u + 3u] = (uint8_t)(nibble * 17u);
     }
@@ -372,7 +387,8 @@ static bool build_stroke(R_Console *con, unsigned code) {
     memset(rgba, 255, sizeof rgba);
     for (int y = 0; y < STROKE_H; ++y)
         for (int x = 0; x < STROKE_W; ++x) {
-            const int dot = (rows[y / STROKE_BLOCK] >> (R_CONSOLE_STROKE_COLS - 1 - x / STROKE_BLOCK)) & 1;
+            const unsigned column = (unsigned)(R_CONSOLE_STROKE_COLS - 1 - x / STROKE_BLOCK);
+            const bool dot = ((unsigned)rows[y / STROKE_BLOCK] >> column) & 1u;
             rgba[((size_t)y * STROKE_W + (size_t)x) * 4u + 3u] = dot ? 255 : 0;
         }
     con->glyph[code] = R_RegisterTexture(STROKE_W, STROKE_H, rgba);
@@ -456,7 +472,7 @@ static int emit_text(R_Console *con, const R_ConsoleLayout *lay, float th) {
 }
 
 int R_ConsoleEmit(R_Console *con, float target_w, float target_h, double now) {
-    if (!con || !(target_w > 0.0f) || !(target_h > 0.0f))
+    if (!con || !target_ok(target_w, target_h) || !isfinite(now))
         return MOTECH_ERR_INVALID;
     const bool open = atomic_load(&g_open);
     double dt = con->timed ? now - con->last_time : 0.0;

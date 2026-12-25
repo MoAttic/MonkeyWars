@@ -8,7 +8,9 @@
 #include <stdio.h>
 
 static int failures;
-#define CHECK(cond) do { if (!(cond)) { fprintf(stderr, "FAIL %s:%d: %s\n", __func__, __LINE__, #cond); ++failures; } } while (0)
+#define CHECK(cond) do { if (!(cond)) { (void)fprintf(stderr, "FAIL %s:%d: %s\n", __func__, __LINE__, #cond); ++failures; } } while (0)
+/* A check the rest of the test reads through: it records the failure and leaves the test. */
+#define REQUIRE(cond) do { if (!(cond)) { (void)fprintf(stderr, "FAIL %s:%d: %s\n", __func__, __LINE__, #cond); ++failures; return; } } while (0)
 
 /* Weapon primary/alternate fire kinds from g_weaponInfoByType[0..21] plus AI variants that shine a light. The deployed
  * ordnance kinds (napalm gel 1007, PFM mine 1034, sentry turret 1036, Iron Claw 1038) are dark (k_dark_kinds). */
@@ -114,7 +116,7 @@ static void test_artistic_benchmarks(void)
     const R_ParticleLight *fp_muzzle = R_ParticleLightFor(1065);
     const R_ParticleLight *mag60 = R_ParticleLightFor(1009);
     const R_ParticleLight *assault = R_ParticleLightFor(1075);
-    CHECK(minigun != NULL && minigun_ai != NULL && fp_muzzle != NULL && mag60 != NULL && assault != NULL);
+    REQUIRE(minigun != NULL && minigun_ai != NULL && fp_muzzle != NULL && mag60 != NULL && assault != NULL);
     CHECK(minigun->radius >= 300.0f && minigun->intensity >= 2.15f);
     CHECK(minigun->tint[0] > minigun->tint[1] && minigun->tint[1] > minigun->tint[2]); /* warm amber */
     CHECK((minigun->flags & (R_LIGHT_MUZZLE | R_LIGHT_SHADOW)) == (R_LIGHT_MUZZLE | R_LIGHT_SHADOW));
@@ -129,7 +131,7 @@ static void test_artistic_benchmarks(void)
     const R_ParticleLight *flare_a = R_ParticleLightFor(1027);
     const R_ParticleLight *flare_wall_86 = R_ParticleLightFor(86);
     const R_ParticleLight *flare_wall_294 = R_ParticleLightFor(294);
-    CHECK(flare_p != NULL && flare_a != NULL && flare_wall_86 != NULL && flare_wall_294 != NULL);
+    REQUIRE(flare_p != NULL && flare_a != NULL && flare_wall_86 != NULL && flare_wall_294 != NULL);
     CHECK(flare_p->radius >= 320.0f && flare_p->radius <= 380.0f);
     CHECK(flare_p->intensity >= 1.85f && flare_p->intensity <= 2.30f);
     CHECK(flare_p->falloff <= 1.42f && flare_p->wrap >= 0.50f);
@@ -143,17 +145,17 @@ static void test_artistic_benchmarks(void)
 
     /* 3. Traps: deployed mines are dark, the Iron Claw shock discharge (1039) still surges blue-white on the wall. */
     const R_ParticleLight *shock_trap = R_ParticleLightFor(1039);
-    CHECK(shock_trap != NULL);
+    REQUIRE(shock_trap != NULL);
     CHECK(shock_trap->radius >= 320.0f && shock_trap->intensity >= 2.45f && shock_trap->wrap >= 0.60f);
     CHECK(shock_trap->tint[2] > shock_trap->tint[0]); /* electric blue-white */
     CHECK(R_ParticleLightFor(1034) == NULL && R_ParticleLightFor(34) == NULL && R_ParticleLightFor(1038) == NULL);
 
     /* 4. Red Hammer (Warhammer, weapon 0): vivid rich red idle glow and stronger swing surge. */
     const R_HeldWeaponLight *hammer = R_HeldWeaponLightFor(0);
-    CHECK(hammer != NULL);
+    REQUIRE(hammer != NULL);
     const R_ParticleLight *hammer_idle = R_HeldWeaponLightProfile(hammer, 1);
     const R_ParticleLight *hammer_swing = R_HeldWeaponLightProfile(hammer, 4);
-    CHECK(hammer_idle != NULL && hammer_swing != NULL);
+    REQUIRE(hammer_idle != NULL && hammer_swing != NULL);
     CHECK(R_HeldWeaponLightFor(5) == NULL && R_HeldWeaponLightFor(6) == NULL && R_HeldWeaponLightFor(-1) == NULL);
     CHECK(hammer_idle->tint[0] >= 0.95f && hammer_idle->tint[1] <= 0.15f && hammer_idle->tint[2] <= 0.10f);
     CHECK(hammer_swing->tint[0] >= 0.95f && hammer_swing->tint[1] <= 0.16f && hammer_swing->tint[2] <= 0.10f);
@@ -179,8 +181,8 @@ static void test_artistic_benchmarks(void)
     const R_ParticleLight *bore = R_ParticleLightFor(297);
     const R_ParticleLight *spark = R_ParticleLightFor(1283);
     const R_ParticleLight *ricochet = R_ParticleLightFor(1010);
-    CHECK(shotgun_p && shotgun_a && plasma_p && freeze_p && freeze_a && inflator_p && chest_p);
-    CHECK(scorpion && emaciator_a && tek_p && tek_a && tranq && razor_p && razor_a && bore && spark && ricochet);
+    REQUIRE(shotgun_p && shotgun_a && plasma_p && freeze_p && freeze_a && inflator_p && chest_p);
+    REQUIRE(scorpion && emaciator_a && tek_p && tek_a && tranq && razor_p && razor_a && bore && spark && ricochet);
     CHECK(shotgun_a->intensity > shotgun_p->intensity);
     CHECK(plasma_p->tint[2] > plasma_p->tint[0]);       /* electric cyan-blue */
     CHECK(freeze_p->tint[2] > freeze_p->tint[0]);       /* glacial blue */
@@ -216,12 +218,13 @@ static void test_rows_by_identity(void)
     const R_ParticleLight *ammo = R_PickupLight(0x0BC6u);
     const R_ParticleLight *mine_pu = R_PickupLight(0x084Cu);
     const R_ParticleLight *core = R_PickupLight(0x0BD7u);
-    CHECK(hp && ultra && ammo && mine_pu && core);
+    const R_ParticleLight *minigun = R_ParticleLightFor(1017);
+    REQUIRE(hp && ultra && ammo && mine_pu && core && minigun);
     CHECK(hp->tint[1] > hp->tint[0]);
     CHECK(ultra->intensity > hp->intensity);
     CHECK(ammo->tint[0] > ammo->tint[2]);
     CHECK(mine_pu->tint[0] > mine_pu->tint[1]);
-    CHECK(core->intensity < R_ParticleLightFor(1017)->intensity);
+    CHECK(core->intensity < minigun->intensity);
     CHECK(R_PickupLight(0) == NULL);
 }
 
@@ -241,6 +244,7 @@ static void test_world_light_kinds(void)
 
     /* An effect light keeps the renderer defaults. */
     const R_WorldLightProfile *effect = R_WorldLightProfileFor(R_WORLD_LIGHT_EFFECT);
+    REQUIRE(effect != NULL);
     CHECK(effect->falloff == R_LIGHT_FALLOFF_DEFAULT && effect->wrap == R_LIGHT_WRAP_DEFAULT &&
           effect->spec_scale == R_LIGHT_SPEC_DEFAULT);
     CHECK(effect->flags == (R_LIGHT_WORLD | R_LIGHT_ROCKET | R_LIGHT_SHADOW));
@@ -248,6 +252,7 @@ static void test_world_light_kinds(void)
     /* The player's lamps cast shadows and are no blast. The mode light is the wider glow of the two. */
     const R_WorldLightProfile *range = R_WorldLightProfileFor(R_WORLD_LIGHT_PLAYER_RANGE);
     const R_WorldLightProfile *mode = R_WorldLightProfileFor(R_WORLD_LIGHT_PLAYER_MODE);
+    REQUIRE(range != NULL && mode != NULL);
     CHECK(range->flags == (R_LIGHT_WORLD | R_LIGHT_SHADOW));
     CHECK(mode->flags == (R_LIGHT_WORLD | R_LIGHT_SHADOW));
     CHECK(range->falloff < effect->falloff && mode->falloff < range->falloff);
@@ -259,6 +264,7 @@ static void test_world_light_kinds(void)
 static void test_world_light_shape_ignores_colour(void)
 {
     const R_WorldLightProfile *p = R_WorldLightProfileFor(R_WORLD_LIGHT_EFFECT);
+    REQUIRE(p != NULL);
     R_LightsReset();
     R_LightsBeginFrame();
     R_LightsSetCamera((const float[3]){0.0f, 0.0f, 0.0f}, (const float[3]){0.0f, 0.0f, -1.0f});
@@ -371,7 +377,7 @@ static void test_flare_lifetime_fade_curve(void)
 
     /* End-to-end flare lifetime fade through the sidecar: intensity and radius fall smoothly to 0. */
     const R_ParticleLight *flare = R_ParticleLightFor(1025);
-    CHECK(flare != NULL);
+    REQUIRE(flare != NULL);
     R_LightsReset();
     float last_int = 1e9f, last_rad = 1e9f;
     const float sample_fracs[4] = {0.0f, 0.35f, 0.70f, 0.92f};
@@ -503,6 +509,8 @@ static void test_deployed_ordnance_is_dark(void)
     /* Through the sidecar: a dark particle's pool light is added by Defs_SetupPointLights, then dropped by the
      * particle pass. The flare's and the blast's pool lights stay. */
     const R_WorldLightProfile *p = R_WorldLightProfileFor(R_WORLD_LIGHT_EFFECT);
+    const R_ParticleLight *blast = R_ParticleLightFor(1006);
+    REQUIRE(p != NULL && blast != NULL);
     R_LightsReset();
     R_LightsBeginFrame();
     R_LightsSetCamera((const float[3]){0.0f, 0.0f, 0.0f}, (const float[3]){0.0f, 0.0f, -1.0f});
@@ -512,7 +520,6 @@ static void test_deployed_ordnance_is_dark(void)
                           p->falloff, p->wrap, p->spec_scale, p->flags); /* napalm gel 1054 */
     R_LightsAddWorld(0x80201040u, -90.0f, 0.0f, -60.0f, 180.0f, 0.6f, 1.0f, 0.3f, 1.0f,
                           p->falloff, p->wrap, p->spec_scale, p->flags); /* a flare's pool light */
-    const R_ParticleLight *blast = R_ParticleLightFor(1006);
     R_LightsUpgradeSource(0x80201060u, 0.0f, 50.0f, -60.0f, blast->radius, blast->tint[0], blast->tint[1],
                                blast->tint[2], blast->intensity, blast->falloff, blast->wrap, blast->spec_scale,
                                blast->flags);
@@ -523,11 +530,11 @@ static void test_deployed_ordnance_is_dark(void)
     R_LightFrame snap;
     R_LightsSnapshot(&snap);
     CHECK(snap.count == 2);
-    int flare_seen = 0, blast_seen = 0;
+    bool flare_seen = false, blast_seen = false;
     for (int i = 0; i < snap.count; ++i) {
         CHECK(snap.lights[i].source != 0x80201000u && snap.lights[i].source != 0x80201020u);
-        flare_seen |= snap.lights[i].source == 0x80201040u;
-        blast_seen |= snap.lights[i].source == 0x80201060u;
+        flare_seen = flare_seen || snap.lights[i].source == 0x80201040u;
+        blast_seen = blast_seen || snap.lights[i].source == 0x80201060u;
     }
     CHECK(flare_seen && blast_seen);
     /* A dropped mine leaves no afterglow either: it never reached a committed frame. */
@@ -611,8 +618,40 @@ static void test_minigun_third_person_slightly_lower(void)
     CHECK(fabsf(fp->intensity - 2.18f) < 1e-3f && fabsf(fp->radius - 272.0f) < 1e-3f);
 }
 
+/* A table asked for without a count is still the table, and the flare decay reaches the same curve at 37 Hz and 984 Hz
+ * and refuses a time that is not finite. */
+static void test_refusals_and_decay_rates(void)
+{
+    CHECK(R_ParticleLightTable(NULL) != NULL && R_ParticleLightDarkTable(NULL) != NULL);
+    CHECK(R_ViewmodelFlashLightTable(NULL) != NULL && R_PickupLightTable(NULL) != NULL);
+    R_FlareLifetimeDecay(0.0f, 180.0f, NULL, NULL);
+
+    float scale = 0.0f, radius = 0.0f;
+    R_FlareLifetimeDecay(NAN, 180.0f, &scale, &radius);
+    CHECK(near_f(scale, 1.0f) && near_f(radius, 1.0f));
+    R_FlareLifetimeDecay(1.0f, INFINITY, &scale, &radius);
+    CHECK(near_f(scale, 1.0f) && near_f(radius, 1.0f));
+
+    const int rates[] = {37, 984};
+    float half[2] = {0.0f, 0.0f};
+    for (int r = 0; r < 2; ++r) {
+        const float total = (float)(rates[r] * 2);
+        float last = 2.0f;
+        for (int frame = 0; frame <= rates[r] * 2; ++frame) {
+            R_FlareLifetimeDecay((float)frame, total, &scale, &radius);
+            CHECK(scale <= last);
+            last = scale;
+            if (frame == rates[r])
+                half[r] = scale;
+        }
+        CHECK(near_f(last, 0.0f));
+    }
+    CHECK(near_f(half[0], half[1]));
+}
+
 int main(void)
 {
+    test_refusals_and_decay_rates();
     test_deployed_ordnance_is_dark();
     test_mag60_viewmodel_flash();
     test_minigun_third_person_slightly_lower();
@@ -627,6 +666,6 @@ int main(void)
     test_flare_lifetime_fade_curve();
     test_on_versus_off();
     if (failures) return 1;
-    printf("test_particle_lights: PASS\n");
+    (void)printf("test_particle_lights: PASS\n");
     return 0;
 }

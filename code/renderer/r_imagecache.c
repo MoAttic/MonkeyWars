@@ -42,19 +42,27 @@ typedef struct {
  * @param parts The request's parts.
  * @param count The parts.
  * @param total Receives the joined size.
- * @return The FNV-1a 64 hash of the joined bytes, mixed with their size.
+ * @param key Receives the FNV-1a 64 hash of the joined bytes, mixed with their size.
+ * @return False for a missing part, a part with bytes and no pointer, or a joined size past size_t.
  */
-static uint64_t hash_parts(const R_ImagePart *parts, size_t count, size_t *total) {
-    uint64_t hash = UINT64_C(14695981039346656037);
+static bool hash_parts(const R_ImagePart *parts, size_t count, size_t *total, uint64_t *key) {
+    if (count && !parts)
+        return false;
     size_t size = 0;
     for (size_t p = 0; p < count; ++p) {
-        const unsigned char *bytes = parts[p].bytes;
-        for (size_t i = 0; bytes && i < parts[p].size; ++i)
-            hash = (hash ^ bytes[i]) * UINT64_C(1099511628211);
+        if ((parts[p].size && !parts[p].bytes) || parts[p].size > SIZE_MAX - size)
+            return false;
         size += parts[p].size;
     }
+    uint64_t hash = UINT64_C(14695981039346656037);
+    for (size_t p = 0; p < count; ++p) {
+        const unsigned char *bytes = parts[p].bytes;
+        for (size_t i = 0; i < parts[p].size; ++i)
+            hash = (hash ^ bytes[i]) * UINT64_C(1099511628211);
+    }
     *total = size;
-    return hash ^ ((uint64_t)size * UINT64_C(0x9E3779B97F4A7C15));
+    *key = hash ^ ((uint64_t)size * UINT64_C(0x9E3779B97F4A7C15));
+    return true;
 }
 
 /**
@@ -68,7 +76,7 @@ static uint64_t hash_parts(const R_ImagePart *parts, size_t count, size_t *total
 static Entry *probe(R_ImageCache *cache, uint64_t key, bool *found) {
     const size_t mask = cache->capacity - 1;
     Entry *tomb = NULL;
-    for (size_t i = (size_t)(key ^ key >> 29) & mask;; i = (i + 1) & mask) {
+    for (size_t i = (size_t)(key ^ key >> 29u) & mask;; i = (i + 1) & mask) {
         Entry *slot = &cache->slots[i];
         if (slot->state == SLOT_EMPTY) {
             *found = false;
@@ -95,6 +103,8 @@ static bool rebuild(R_ImageCache *cache) {
     for (size_t i = 0; i < cache->capacity; ++i)
         live += cache->slots[i].state >= SLOT_PENDING;
     const size_t capacity = live * 2 >= cache->capacity / 2 ? cache->capacity * 2 : cache->capacity;
+    if (capacity == 0 || capacity < cache->capacity)
+        return false;
     Entry *slots = calloc(capacity, sizeof *slots);
     if (!slots)
         return false;
@@ -192,6 +202,10 @@ static void decode_job(void *context) {
     R_ImageCache *cache = job->cache;
     R_DecodedImage image = {0};
     const bool ok = cache->decode(cache->context, job->input, job->size, &image) && image.rgba;
+    if (!ok) {
+        free(image.rgba); /* a refusing decoder may have allocated */
+        image = (R_DecodedImage){0};
+    }
     Sys_MutexLock(cache->mutex);
     settle_locked(cache, job->key, ok, image);
     Sys_MutexUnlock(cache->mutex);
@@ -225,12 +239,17 @@ static R_ImageStatus answer_locked(R_ImageCache *cache, Entry *entry, R_DecodedI
  * @param parts The request's parts, copied into the decode job.
  * @param count The parts.
  * @param out Receives the picture on READY.
- * @return PENDING while the decode runs or the queue is full, READY with the picture, FAILED for good.
+ * @return PENDING while the decode runs or the queue is full, READY with the picture, FAILED for good or for a NULL
+ *         cache or out and parts that cannot be read.
  */
 R_ImageStatus R_ImageCacheRequest(R_ImageCache *cache, const R_ImagePart *parts, size_t count, R_DecodedImage *out) {
+    if (!out)
+        return R_IMAGE_FAILED;
     *out = (R_DecodedImage){0};
     size_t size;
-    const uint64_t key = hash_parts(parts, count, &size);
+    uint64_t key;
+    if (!cache || !hash_parts(parts, count, &size, &key))
+        return R_IMAGE_FAILED;
     Sys_MutexLock(cache->mutex);
     cache->stats.requests++;
     bool found;
@@ -290,7 +309,7 @@ R_ImageStatus R_ImageCacheRequest(R_ImageCache *cache, const R_ImagePart *parts,
  * @param cache The cache.
  */
 void R_ImageCacheWait(R_ImageCache *cache) {
-    if (cache->jobs)
+    if (cache && cache->jobs)
         Sys_JobsWait(cache->jobs, &cache->fence);
 }
 
@@ -301,6 +320,8 @@ void R_ImageCacheWait(R_ImageCache *cache) {
  * @return A copy of the counters.
  */
 R_ImageCacheStats R_ImageCacheGetStats(R_ImageCache *cache) {
+    if (!cache)
+        return (R_ImageCacheStats){0};
     Sys_MutexLock(cache->mutex);
     const R_ImageCacheStats stats = cache->stats;
     Sys_MutexUnlock(cache->mutex);

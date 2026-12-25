@@ -20,7 +20,7 @@ typedef struct {
 /**
  * Writes the rectangle of a glyph as x, y, width and height.
  * @param glyph Glyph placement to read.
- * @param out Receives x, y, w and h in that order.
+ * @param out Receives x, y, w and h in that order, all zero without a glyph. A NULL out does nothing.
  */
 void R_GlyphQuadRect(const R_Glyph *glyph, float out[4]);
 
@@ -39,7 +39,7 @@ float R_GlyphAdvance(int32_t cell_width, float scale);
  * @param width Image width in texels.
  * @param height Image height in texels.
  * @param out Receives width * height * 4 bytes.
- * @return 1 on success, 0 when a pointer is NULL or the size is empty.
+ * @return 1 on success, 0 when a pointer is NULL or the size is empty or past the address space.
  */
 int R_GlyphExpandI4(const uint8_t *texels, int32_t width, int32_t height, uint8_t *out);
 

@@ -27,7 +27,7 @@ static atomic_int g_language;
 
 static size_t hash_of(int language, unsigned code) {
     uint64_t h = (uint64_t)(unsigned)language * 0x9E3779B97F4A7C15ull ^ (uint64_t)code * 0xC2B2AE3D27D4EB4Full;
-    h ^= h >> 29;
+    h ^= h >> 29u;
     return (size_t)h;
 }
 
@@ -57,7 +57,8 @@ static int grow(void) {
 }
 
 void R_FontRememberCell(int language, unsigned code, const uint8_t *texels, int width, int height, int cell_width) {
-    if (!texels || width <= 0 || height <= 0 || (size_t)width > SIZE_MAX / (size_t)height / 2u - 1u)
+    /* A quarter of the address space bounds the four bytes a texel expands to. */
+    if (!texels || width <= 0 || height <= 0 || (size_t)width > SIZE_MAX / 4u / (size_t)height)
         return;
     const int cell = cell_width > 0 ? cell_width : width;
     const size_t bytes = ((size_t)width * (size_t)height + 1u) / 2u;
@@ -168,7 +169,7 @@ static bool utf8_next(const unsigned char **text, unsigned *code) {
     for (unsigned i = 1; i <= extra; ++i) {
         if ((s[i] & 0xC0u) != 0x80u)
             return false;
-        value = (value << 6) | (s[i] & 0x3Fu);
+        value = (value << 6u) | ((unsigned)s[i] & 0x3Fu);
     }
     if (value < least || value > 0x10FFFFu || (value >= 0xD800u && value <= 0xDFFFu))
         return false;
@@ -250,10 +251,13 @@ int R_FontLayoutXY(int language, const char *utf8, float x, float y, float scale
                 next = 0;
         }
         const float step = language == 0 ? cell_adv * language0_advance_factor(code, next) : cell_adv;
+        const float w = (float)glyph.width * scale_x, h = (float)glyph.height * scale_y;
+        if (!isfinite(pen) || !isfinite(w) || !isfinite(h))
+            return MOTECH_ERR_INVALID; /* a huge scale or origin ran past the range of a float */
         if (out) {
             if (placed >= capacity)
                 return MOTECH_ERR_INVALID;
-            out[placed] = (R_FontPlace){code, pen, y, (float)glyph.width * scale_x, (float)glyph.height * scale_y};
+            out[placed] = (R_FontPlace){code, pen, y, w, h};
         }
         ++placed;
         pen += step;

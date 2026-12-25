@@ -1,15 +1,13 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The red glow of lava, as a few dynamic lights near the camera (r_lava_lights.h). */
-#if !defined(_WIN32) && !defined(_POSIX_C_SOURCE)
-#define _POSIX_C_SOURCE 200809L /* clock_gettime */
-#endif
 #include "r_lava_lights.h"
 
 #include "r_lights.h"
+#include "sys/sys_public.h"
 
 #include <math.h>
+#include <stdint.h>
 #include <string.h>
-#include <time.h>
 
 /* The art of the glow: a deep volcanic crimson, broad and soft, wrapping round pillars and up walls. */
 static const float k_lava_color[3] = {1.00f, 0.17f, 0.04f};
@@ -26,6 +24,11 @@ static const float k_lava_color[3] = {1.00f, 0.17f, 0.04f};
 #define LAVA_INTENSITY_MAX 1.30f
 /* The breathing: the intensity stays within this fraction of its mean. */
 #define LAVA_BREATH 0.10f
+/* A vertex farther out than this is broken geometry: its area would leave the range of a float and its cell that of an
+ * int. */
+#define LAVA_COORD_MAX 1.0e7f
+/* The breathing clock wraps once a day, well inside float precision. */
+#define LAVA_DAY_SECONDS 86400.0
 
 typedef struct LavaAccum {
     int cell[3];
@@ -108,7 +111,8 @@ void R_LavaAddTriangle(const float a[3], const float b[3], const float c[3])
     if (!a || !b || !c)
         return;
     for (int k = 0; k < 3; ++k) {
-        if (!isfinite(a[k]) || !isfinite(b[k]) || !isfinite(c[k]))
+        /* Written so a NaN fails the comparison. */
+        if (!(fabsf(a[k]) <= LAVA_COORD_MAX && fabsf(b[k]) <= LAVA_COORD_MAX && fabsf(c[k]) <= LAVA_COORD_MAX))
             return;
     }
     const float ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
@@ -198,7 +202,7 @@ int R_LavaSelect(float x, float y, float z, int out[R_LAVA_MAX_LIGHTS])
 {
     float best_d[R_LAVA_MAX_LIGHTS] = {0};
     int n = 0;
-    if (!isfinite(x) || !isfinite(y) || !isfinite(z))
+    if (!out || !isfinite(x) || !isfinite(y) || !isfinite(z))
         return 0;
     for (int i = 0; i < g_count; ++i) {
         const R_LavaCluster *c = &g_clusters[i];
@@ -223,12 +227,19 @@ int R_LavaSelect(float x, float y, float z, int out[R_LAVA_MAX_LIGHTS])
 
 void R_LavaClusterLight(const R_LavaCluster *cluster, int index, float t, R_LavaLight *out)
 {
+    if (!out)
+        return;
+    if (!cluster) {
+        memset(out, 0, sizeof *out);
+        return;
+    }
     const float quarter_cell = R_LAVA_CELL * R_LAVA_CELL * 0.25f;
-    float intensity = LAVA_INTENSITY_BASE + LAVA_INTENSITY_GROWTH * log2f(1.0f + cluster->area / quarter_cell);
+    const float area = cluster->area > 0.0f ? cluster->area : 0.0f;
+    float intensity = LAVA_INTENSITY_BASE + LAVA_INTENSITY_GROWTH * log2f(1.0f + area / quarter_cell);
     if (intensity > LAVA_INTENSITY_MAX) intensity = LAVA_INTENSITY_MAX;
     /* Two slow waves out of step per cluster, so neighbouring pools never pulse together. */
     const float phase = (float)index * 2.399963f;
-    const float tt = isfinite(t) ? t : 0.0f;
+    const float tt = isfinite(t) ? fmodf(t, (float)LAVA_DAY_SECONDS) : 0.0f;
     const float wave = 0.6f * sinf(1.30f * tt + phase) + 0.4f * sinf(3.10f * tt + 2.0f * phase);
     out->pos[0] = cluster->pos[0];
     out->pos[1] = cluster->pos[1] + R_LAVA_LIFT;
@@ -262,18 +273,12 @@ int R_LavaEmit(float x, float y, float z, float t)
 float R_LavaClock(void)
 {
     static int started;
-    static struct timespec start;
-    struct timespec now;
-#ifdef _WIN32
-    (void)timespec_get(&now, TIME_UTC);
-#else
-    (void)clock_gettime(CLOCK_MONOTONIC, &now);
-#endif
+    static uint64_t start;
+    const uint64_t now = Sys_Nanoseconds();
     if (!started) {
         start = now;
         started = 1;
     }
-    /* Wrap once a day, well inside float precision, so the waves stay smooth over a long session. */
-    const double s = (double)(now.tv_sec - start.tv_sec) + (double)(now.tv_nsec - start.tv_nsec) * 1e-9;
-    return (float)fmod(s, 86400.0);
+    /* Wrapped, so the waves stay smooth over a long session. */
+    return (float)fmod((double)(now - start) * 1e-9, LAVA_DAY_SECONDS);
 }

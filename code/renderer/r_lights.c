@@ -2,6 +2,7 @@
 /* Per-frame dynamic point light and shadow caster sidecar. */
 #include "r_lights.h"
 
+#include <limits.h>
 #include <math.h>
 #include <pthread.h>
 #include <string.h>
@@ -78,6 +79,8 @@ static int build_candidate(R_DynamicLight *cand,
                            float falloff, float wrap, float spec_scale, unsigned flags)
 {
     if (!isfinite(x) || !isfinite(y) || !isfinite(z) || !isfinite(radius) || !isfinite(intensity))
+        return 0;
+    if (!isfinite(r) || !isfinite(g) || !isfinite(b))
         return 0;
     if (!isfinite(falloff) || !isfinite(wrap) || !isfinite(spec_scale))
         return 0;
@@ -238,14 +241,18 @@ void R_LightsBeginFrame(void)
 
 void R_LightsSetCamera(const float position[3], const float forward[3])
 {
+    if (!position || !forward)
+        return;
     const float x = position[0], y = position[1], z = position[2];
     const float fx = forward[0], fy = forward[1], fz = forward[2];
+    if (!isfinite(x) || !isfinite(y) || !isfinite(z))
+        return; /* a broken camera ranks nothing, so the frame keeps no camera */
     const float len = sqrtf(fx * fx + fy * fy + fz * fz);
     pthread_mutex_lock(&g_lock);
     g_build.camera_pos[0] = x;
     g_build.camera_pos[1] = y;
     g_build.camera_pos[2] = z;
-    if (len > 1e-5f) {
+    if (isfinite(len) && len > 1e-5f) {
         g_build.camera_fwd[0] = fx / len;
         g_build.camera_fwd[1] = fy / len;
         g_build.camera_fwd[2] = fz / len;
@@ -391,7 +398,7 @@ static void track_step(void)
             const float dz = g_track[j].light.pos[2] - l->pos[2];
             if (dx * dx + dy * dy + dz * dz > TRACK_MATCH_DIST_SQ) continue;
             used[j] = 1;
-            age = g_track[j].age + 1;
+            age = g_track[j].age < INT_MAX ? g_track[j].age + 1 : INT_MAX;
             break;
         }
         next[next_count++] = (LightTrack){*l, age, 0, 0};

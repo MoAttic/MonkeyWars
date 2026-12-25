@@ -65,7 +65,7 @@ static int fail(int status, const char *message) {
     if (host && host->log)
         host->log(host, MOTECH_LOG_ERROR, message);
     else
-        fprintf(stderr, "hud: %s\n", message);
+        (void)fprintf(stderr, "hud: %s\n", message);
     return status;
 }
 
@@ -203,6 +203,16 @@ static int emit_quad(R_TextureHandle texture, const R_Quad *quad, const uint8_t 
     if (!quad || !rgba || !isfinite(quad->x0) || !isfinite(quad->y0) || !isfinite(quad->x1) || !isfinite(quad->y1) ||
         !isfinite(quad->u0) || !isfinite(quad->v0) || !isfinite(quad->u1) || !isfinite(quad->v1))
         return fail(MOTECH_ERR_INVALID, "the HUD quad is missing or not finite");
+    /* Pixels to clip: x right, y down, over the view size. A huge quad over a tiny view leaves the range of a float. */
+    const float w = hud.view.width, h = hud.view.height;
+    const float px[4][2] = {{quad->x0, quad->y0}, {quad->x1, quad->y0}, {quad->x1, quad->y1}, {quad->x0, quad->y1}};
+    float clip[4][2];
+    for (size_t k = 0; k < 4; ++k) {
+        clip[k][0] = 2.0f * px[k][0] / w - 1.0f;
+        clip[k][1] = 1.0f - 2.0f * px[k][1] / h;
+        if (!isfinite(clip[k][0]) || !isfinite(clip[k][1]))
+            return fail(MOTECH_ERR_INVALID, "the HUD quad lies past the range of the viewport");
+    }
     Segment *seg = hud.current;
     int status;
     const size_t material = material_index(seg, texture, &status);
@@ -212,21 +222,18 @@ static int emit_quad(R_TextureHandle texture, const R_Quad *quad, const uint8_t 
     if (state == SIZE_MAX || !reserve((void **)&seg->vertices, &seg->vertex_capacity, seg->vertex_count, 4,
                                       sizeof *seg->vertices) ||
         !reserve((void **)&seg->indices, &seg->index_capacity, seg->index_count, 6, sizeof *seg->indices) ||
-        seg->vertex_count > UINT32_MAX - 4)
+        seg->vertex_count > UINT32_MAX - 4 || seg->index_count > UINT32_MAX - 6)
         return fail(MOTECH_ERR_NOMEM, "no memory for a HUD quad");
     const bool same = seg->batch_count > 0 && seg->batches[seg->batch_count - 1].material_index == material &&
                       seg->batches[seg->batch_count - 1].draw_state_index == state;
     if (!same && !reserve((void **)&seg->batches, &seg->batch_capacity, seg->batch_count, 1, sizeof *seg->batches))
         return fail(MOTECH_ERR_NOMEM, "no memory for a HUD batch");
-    /* Pixels to clip: x right, y down, over the view size. */
-    const float w = hud.view.width, h = hud.view.height;
-    const float px[4][2] = {{quad->x0, quad->y0}, {quad->x1, quad->y0}, {quad->x1, quad->y1}, {quad->x0, quad->y1}};
     const float uv[4][2] = {{quad->u0, quad->v0}, {quad->u1, quad->v0}, {quad->u1, quad->v1}, {quad->u0, quad->v1}};
     const uint32_t base = (uint32_t)seg->vertex_count;
     for (size_t k = 0; k < 4; ++k) {
         R_Vertex *v = &seg->vertices[seg->vertex_count++];
-        v->position[0] = 2.0f * px[k][0] / w - 1.0f;
-        v->position[1] = 1.0f - 2.0f * px[k][1] / h;
+        v->position[0] = clip[k][0];
+        v->position[1] = clip[k][1];
         v->position[2] = 0.0f;
         for (size_t c = 0; c < 4; ++c)
             v->color[c] = (float)rgba[c] / 255.0f;

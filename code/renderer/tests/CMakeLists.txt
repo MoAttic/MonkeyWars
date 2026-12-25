@@ -54,6 +54,14 @@ foreach(module r_model r_host r_smp hud_text)
     rw_warnings(r_test_${module})
     add_test(NAME r_test_${module} COMMAND r_test_${module})
 endforeach()
+# The console overlay, the dynamic light sidecar with the lava glow, the particle light tables and the digit layout.
+foreach(module r_console r_lights r_particle_lights r_glyph_digits)
+    add_executable(r_test_${module} test_${module}.c)
+    target_link_libraries(r_test_${module} PRIVATE rw_engine)
+    target_include_directories(r_test_${module} PRIVATE "${PROJECT_SOURCE_DIR}/tests")
+    rw_warnings(r_test_${module})
+    add_test(NAME r_test_${module} COMMAND r_test_${module})
+endforeach()
 add_custom_target(check-gpu
     COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/test_gpu.sh"
         "$<TARGET_FILE:r_test_gpu>" "${CMAKE_CURRENT_BINARY_DIR}/gpu"

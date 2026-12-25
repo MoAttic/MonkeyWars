@@ -11,7 +11,7 @@
 
 static int failures;
 static int near_enough(float a, float b) { return fabsf(a - b) < 1e-3f; }
-#define CHECK(cond) do { if (!(cond)) { fprintf(stderr, "FAIL %s:%d: %s\n", __func__, __LINE__, #cond); ++failures; } } while (0)
+#define CHECK(cond) do { if (!(cond)) { (void)fprintf(stderr, "FAIL %s:%d: %s\n", __func__, __LINE__, #cond); ++failures; } } while (0)
 
 static void test_defaults_and_toggle(void)
 {
@@ -628,8 +628,78 @@ static void test_modes_and_shadow_quality(void)
     CHECK(R_LightsMode() == R_LIGHT_MODE_HYBRID && R_LightsShadowQuality() == R_SHADOW_OFF);
 }
 
+/* A NaN or infinite color, camera or vertex never reaches a frame, and huge coordinates add no lava. */
+static void test_non_finite_input_is_refused(void)
+{
+    R_LightsReset();
+    R_LightsBeginFrame();
+    R_LightsSetCamera((const float[3]){0.0f, 0.0f, 0.0f}, (const float[3]){0.0f, 0.0f, -1.0f});
+    R_LightsSetCamera((const float[3]){NAN, 0.0f, 0.0f}, (const float[3]){0.0f, 0.0f, -1.0f});
+    R_LightsSetCamera(NULL, NULL);
+    R_LightsAdd(0.0f, 0.0f, -50.0f, 100.0f, NAN, 0.5f, 0.5f, 1.0f, R_LIGHT_WORLD);
+    R_LightsAdd(0.0f, 0.0f, -50.0f, 100.0f, 0.5f, INFINITY, 0.5f, 1.0f, R_LIGHT_WORLD);
+    R_LightsAdd(0.0f, 0.0f, -50.0f, 100.0f, 0.5f, 0.5f, -INFINITY, 1.0f, R_LIGHT_WORLD);
+    R_LightsAdd(0.0f, 0.0f, -50.0f, 100.0f, 0.5f, 0.5f, 0.5f, NAN, R_LIGHT_WORLD);
+    R_LightsAdd(0.0f, 0.0f, -50.0f, 100.0f, 0.5f, 0.5f, 0.5f, 1.0f, R_LIGHT_WORLD);
+    R_LightsCommitFrame();
+    R_LightFrame snap;
+    R_LightsSnapshot(&snap);
+    CHECK(snap.count == 1 && snap.has_camera && snap.camera_pos[0] == 0.0f);
+
+    R_LavaScanBegin(0x6001u);
+    const float a[3] = {0.0f, 0.0f, 0.0f}, b[3] = {3.0e30f, 0.0f, 0.0f}, c[3] = {0.0f, 0.0f, 3.0e30f};
+    const float inf[3] = {INFINITY, 0.0f, 0.0f};
+    R_LavaAddTriangle(a, b, c);
+    R_LavaAddTriangle(a, inf, c);
+    R_LavaScanEnd();
+    int clusters = -1;
+    R_LavaClusters(&clusters);
+    CHECK(clusters == 0 && R_LavaScannedTriangles() == 0);
+    int picked[R_LAVA_MAX_LIGHTS];
+    CHECK(R_LavaSelect(0.0f, INFINITY, 0.0f, picked) == 0 && R_LavaSelect(0.0f, 0.0f, 0.0f, NULL) == 0);
+
+    const R_LavaCluster pool = {{0.0f, 0.0f, 0.0f}, -1.0e9f, 100.0f};
+    R_LavaLight light;
+    R_LavaClusterLight(&pool, 0, 3.4e38f, &light);
+    CHECK(isfinite(light.intensity) && light.intensity > 0.0f);
+    R_LavaClusterLight(NULL, 0, 0.0f, &light);
+    CHECK(light.intensity == 0.0f);
+    R_LavaClusterLight(&pool, 0, 0.0f, NULL);
+    const float first = R_LavaClock(), second = R_LavaClock();
+    CHECK(first >= 0.0f && second >= first && second < 86400.0f);
+    R_LavaReset();
+    R_LightsReset();
+}
+
+/* The afterglow counts frames: at 37 Hz a light seen for one second holds the cap, as it does at 984 Hz, and every
+ * ghost fades to nothing. */
+static void test_afterglow_across_frame_rates(void)
+{
+    const int rates[] = {37, 984};
+    for (size_t r = 0; r < sizeof rates / sizeof rates[0]; ++r) {
+        R_LightsReset();
+        for (int f = 0; f < rates[r]; ++f) {
+            R_LightsBeginFrame();
+            R_LightsAdd(0.0f, 0.0f, -50.0f, 230.0f, 1.0f, 0.7f, 0.3f, 1.0f, R_LIGHT_MUZZLE);
+            R_LightsCommitFrame();
+        }
+        int tail = 0;
+        R_LightFrame snap;
+        for (int f = 0; f <= R_LIGHT_TAIL_MAX_FRAMES; ++f) {
+            R_LightsBeginFrame();
+            R_LightsCommitFrame();
+            R_LightsSnapshot(&snap);
+            tail += snap.count;
+        }
+        CHECK(tail == R_LightsTailFrames(rates[r]) && snap.count == 0);
+    }
+    R_LightsReset();
+}
+
 int main(void)
 {
+    test_non_finite_input_is_refused();
+    test_afterglow_across_frame_rates();
     test_modes_and_shadow_quality();
     test_lava_clusters_and_budget();
     test_lava_selects_nearest_in_reach();
@@ -652,9 +722,9 @@ int main(void)
     test_pickup_lights_have_no_phantom_afterglow();
     test_decayed_upgrade_removes_only_its_source();
     if (failures) {
-        fprintf(stderr, "test_lights: %d failure(s)\n", failures);
+        (void)fprintf(stderr, "test_lights: %d failure(s)\n", failures);
         return 1;
     }
-    printf("test_lights: PASS\n");
+    (void)printf("test_lights: PASS\n");
     return 0;
 }

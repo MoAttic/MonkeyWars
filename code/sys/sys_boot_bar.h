@@ -130,6 +130,8 @@ static inline bool sys_boot_text_layout(const SysBootFont *font, const char *tex
     float pen = 0.0f, ink_right = 0.0f;
     for (size_t i = 0; i < length; ++i) {
         const unsigned index = (unsigned char)text[i] - SYS_BOOT_FONT_FIRST;
+        if (index >= SYS_BOOT_FONT_COUNT)
+            return false;
         if (text[i] != ' ' && font->widths[index] > 0 && font->ink_top[index] < font->ink_bottom[index])
             ink_right = pen + (float)font->widths[index];
         pen += sys_boot_advance(font, text[i]);

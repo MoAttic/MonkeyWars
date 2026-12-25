@@ -1,3 +1,4 @@
+#include <math.h>
 #include "COMMON/GAMEPLAY_TRANSITION.H"
 #include "COMMON/GAME_SESSION.H"
 #include "include_asm.h"
@@ -39,9 +40,9 @@ s32 Nav_SelectPlayerState(AiController *controller) {
     SharedPlayer *carrier;
     CGameStatus *gameStatus;
 
-    health = ((SharedPlayer *)controller->player)->health >> 8;
+    health = (s32)floorf((f32)((SharedPlayer *)controller->player)->health / 256.0f); /* health is 24.8 fixed point */
 #line 41
-    maxHealth = Player_GetMaxHealth(((void *)(controller->player))) >> 8;
+    maxHealth = Player_GetMaxHealth(((void *)(controller->player))) / 256;
 #line 42
     healthPercent = (f32)health / (f32)maxHealth * 100.0f;
     ammoCount = Playerai_GetWeaponAmmo(((void *)(controller->player)), ((SharedPlayer *)controller->player)->selectedWeapon);
@@ -120,7 +121,8 @@ s32 Nav_SelectPlayerState(AiController *controller) {
         Scaled_SetBehaviourState(controller, nextState);
         return 1;
     }
-    if (Nav_ShouldSeekUnclaimedTeamMarker(controller) != 0 && (state = controller->state) != 9) {
+    if (Nav_ShouldSeekUnclaimedTeamMarker(controller) != 0 && controller->state != 9) {
+        state = controller->state;
         if (state == 1 || state == 2) {
             nextState = 9;
             Scaled_SetBehaviourState(controller, nextState);

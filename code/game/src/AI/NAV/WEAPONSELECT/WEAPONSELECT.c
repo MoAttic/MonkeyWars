@@ -181,7 +181,7 @@ void Weapon_CheckArms(int condition, int restart, RunnerArms arms[RUNNER_SEATS])
             seat->primary += state->state == ARMS_STATE_PRIMARY;
             seat->alternate += state->state == ARMS_STATE_WIND_UP || state->state == ARMS_STATE_ALTERNATE ||
                                state->state == ARMS_STATE_HELD || state->fireMode == 2 || state->triggered != 0 ||
-                               (actor->fxFlags & ARMS_SHIELD) != 0;
+                               (actor->fxFlags & (u32)ARMS_SHIELD) != 0;
             for (i = 0; i < AMMO_CLASS_COUNT && actor->ammo[i] >= given[slot][i]; i++) {
             }
             seat->spent += i < AMMO_CLASS_COUNT;
@@ -253,7 +253,8 @@ void Nav_SelectAvailableWeapon(AiController *brain, s32 *ammo) {
         Nav_RequestRandomArmedWeapon(brain);
         return;
     }
-    holding = count = 0;
+    holding = 0;
+    count = 0;
     for (i = count; i < 8; i++) {
         weapon = ((struct Model *)(((SharedPlayer *)(brain->player))->actor.definition))->slots[i];
 #line 50
@@ -313,7 +314,7 @@ void Nav_SelectAvailableWeapon(AiController *brain, s32 *ammo) {
         return;
     }
     pick = choices[Graphu64_NextRandom() % count];
-    ((SharedPlayer *)(brain->player))->requestedWeapon = pick;
+    ((SharedPlayer *)(brain->player))->requestedWeapon = (s16)pick;
 #line 99
     if (pick != ((SharedPlayer *)(brain->player))->selectedWeapon) {
 #line 100

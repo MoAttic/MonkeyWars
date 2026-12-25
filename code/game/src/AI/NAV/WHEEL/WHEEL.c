@@ -1,3 +1,4 @@
+#include <math.h>
 #include "COMMON/RUNTIME_GLOBALS.H"
 #include "include_asm.h"
 #include "COMMON/SHAREDPLAYER.H"
@@ -65,7 +66,7 @@ void Wheel_MeasureWheelReach(SharedPlayer *player, s32 wheel) {
 
 /* Stores the clearance reached before step I: (I - 1) x REACH, never below 0. */
 static inline void storeClearance(SharedPlayer *player, s32 wheel, s32 i, f32 reach) {
-    ((struct AiController *)(player->aiController))->clearance[wheel] = (i - 1 >= 0 ? i - 1 : 0) * reach;
+    ((struct AiController *)(player->aiController))->clearance[wheel] = (f32)(i - 1 >= 0 ? i - 1 : 0) * reach;
 #line 62
 }
 /* Walks wheel ray WHEEL outward from the vehicle in steps of 2.25 x its reach, probing the ground under
@@ -89,11 +90,11 @@ void Wheel_MeasureWheelClearance(SharedPlayer *player, s32 wheel) {
     reach = InstHdr_GetActorReach(player);
     length = ((struct AiController *)(player->aiController))->clearance[wheel];
 #line 82
-    if (length < reach) {
+    if (reach <= 0.0f || length < reach) {
         return;
     }
     step = g_actorRadialDirections[wheel];
-    steps = length / (reach * 2.25f) + 0.5f;
+    steps = (s32)lroundf(length / (reach * 2.25f));
     step.x = step.x * 2.25f * reach;
     step.z = step.z * 2.25f * reach;
     i = 0;
@@ -133,26 +134,12 @@ void Wheel_MeasureWheelClearance(SharedPlayer *player, s32 wheel) {
 
 extern CVector3 *Scaled_GetControllerPosition(AiController *controller);
 /* Builds the eight radial probe segments around the player at two heights (reach at 180, clearance at
- * 140) from its position through Scaled_GetControllerPosition, after turning its heading into a sector in [0, 8].
- * The segments stay on the stack: the debug draw that used them (and the sector) is compiled out. */
+ * 140) from its position through Scaled_GetControllerPosition.
+ * The segments stay on the stack: the debug draw that used them is compiled out. */
 void Wheel_PrepareProbeSegments(AiController *controller) {
     CVector3 a, b;
-    f32 angle, zero, yA, yB;
+    f32 yA, yB;
     s32 i;
-    angle = ((SharedPlayer *)(controller->player))->actor.yaw;
-#line 133
-    angle -= 3.1415927f;
-    angle += 0.3926991f;
-    while (6.2831855f <= angle) angle -= 6.2831855f;
-    zero = 0.0f;
-    while (angle < zero) angle += 6.2831855f;
-    if (6.1831856f < angle) angle = 6.1831856f;
-    if (angle < 0.1f) angle = 0.1f;
-    angle *= 0.15915494f;
-    angle *= 8.0f;
-    zero = 0.0f;
-    if (angle < zero) angle = zero;
-    if (8.0f < angle) angle = 8.0f;
     yA = 180.0f;
     yB = 140.0f;
     for (i = 0; i < 8; i++) {

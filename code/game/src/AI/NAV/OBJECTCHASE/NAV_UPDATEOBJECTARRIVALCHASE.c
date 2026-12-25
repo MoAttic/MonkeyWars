@@ -37,7 +37,6 @@ void Nav_UpdateObjectArrivalChase(SharedPlayer *actor)
     AiController *bot = actor->aiController;
 #line 36
     CNavData *graph = &g_navigationGraph;
-    f32 dist;
     s32 i;
     s32 len;
     s32 start;
@@ -52,8 +51,8 @@ void Nav_UpdateObjectArrivalChase(SharedPlayer *actor)
         Nav_RunBehaviorHandler(bot);
         return;
     }
-    dist = Scaled_DistanceToNode(bot, bot->mode);
-    if (bot->current != bot->mode && g_objectChaseRouteDistanceLimit < dist) {
+    if (bot->mode != -1 && bot->current != bot->mode &&
+        g_objectChaseRouteDistanceLimit < Scaled_DistanceToNode(bot, bot->mode)) {
         Nav_SteerAlongRoute(bot);
     } else if (bot->arrived != 0) {
         Scaled_SetBehaviourState(bot, 8);

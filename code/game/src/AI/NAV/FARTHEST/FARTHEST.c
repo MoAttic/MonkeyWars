@@ -93,8 +93,6 @@ extern void Nav_UpdatePlayerSteering(void *controller);
 
 extern void Nav_SelectPlayerState(void *controller);
 
-extern f32 Scaled_DistanceToNode(s32 *, s32);
-
 void Nav_InitCombatTargetApproach(struct SharedPlayer *actor) {
     void *brain;
     brain = ((SharedPlayer *)actor)->aiController;
@@ -237,7 +235,7 @@ void Nav_SeekNearbyUnrestrictedGoal(struct SharedPlayer *sharedPlayer)
                 entry = Portal_GetGraphPoint(table, index);
                 if (Graphu64_GetSquaredDistance(&((SharedPlayer *)(state->player))->actor.position0.x, entry) < threshold &&
 #line 216
-                    !(navigation_attributes(entry) & 0x04300000)) {
+                    !(navigation_attributes(entry) & 0x04300000U)) {
                     Nav_AddGoalNode(table, index);
                 }
                 index++;
@@ -252,7 +250,7 @@ void Nav_SeekNearbyUnrestrictedGoal(struct SharedPlayer *sharedPlayer)
     Nav_RunBehaviorHandler(state);
     Nav_SteerAlongRoute(state);
     Nav_UpdatePlayerSteering(state);
-    flags = (((SharedPlayer *)(state->player))->actor.motionState & 0x3000) != 0;
+    flags = ((u32)((SharedPlayer *)(state->player))->actor.motionState & 0x3000U) != 0;
 #line 232
     if (state->current == state->mode &&
         !flags) {
@@ -270,29 +268,28 @@ void Nav_InitUnclaimedMarkerSearch(struct SharedPlayer *actor) {
 }
 
 void Nav_SeekUnclaimedMarker(struct SharedPlayer *actorStorage) {
-    void **rec;
+    AiController *brain;
     void *v0;
 
     LevelActor *object = actorStorage;
     SharedPlayer *actor = ((SharedPlayer *)(object->behavior.animation));
 #line 252
 
-    rec = ((void **)(actor->aiController));
+    brain = actor->aiController;
 #line 254
     v0 = Playerai_FindPlayerWithMarker((char *)&g_gameSession.menu[0]);
-    if (v0 == *rec) {
+    if (v0 == brain->player) {
 #line 256
-        Scaled_SetBehaviourState(rec, 10);
+        Scaled_SetBehaviourState(brain, 10);
         return;
     }
     if (v0 != 0) {
-        Scaled_SetBehaviourState(rec, 2);
+        Scaled_SetBehaviourState(brain, 2);
         return;
     }
-    Nav_RunBehaviorHandler(rec);
-    Scaled_DistanceToNode(rec, rec[3]);
-    Nav_SteerAlongRoute(rec);
-    Nav_UpdateTargetSteering(rec);
+    Nav_RunBehaviorHandler(brain);
+    Nav_SteerAlongRoute(brain);
+    Nav_UpdateTargetSteering(brain);
 }
 
 /* 800C6E84_18.CPP */

@@ -11,7 +11,7 @@ s32 Nav_SelectPickupGoal(AiController *controller) {
     s32 count;
     NavigationSearchNode *record;
     CNavData *base;
-    u32 sel;
+    s32 sel;
     s32 *key;
 
     if (controller->routeObject == 0) {
@@ -61,6 +61,8 @@ s32 Nav_SelectPickupGoal(AiController *controller) {
             buffer[0] = 3016;
             buffer[1] = 3017;
             break;
+        default:
+            break;
         }
 
         if (buffer[0] != 0) {
@@ -70,15 +72,15 @@ s32 Nav_SelectPickupGoal(AiController *controller) {
             key = &controller->current;
             if (Nav_AddPickupGoalsByObjectIds(buffer) == 0) {
                 controller->routeObject = 0;
-                controller->routeState = -1U;
+                controller->routeState = -1;
                 return 1;
             }
 
-            base->result = -1U;
+            base->result = -1;
             Route_SearchPathByKey(base, *key);
 
             sel = base->result;
-            if (sel != -1U) {
+            if (sel != -1) {
                 record = Portal_FindSearchNode(base, sel);
                 controller->mode = base->result;
                 controller->routeObject = record->object;
@@ -89,7 +91,7 @@ s32 Nav_SelectPickupGoal(AiController *controller) {
             controller->routeState = sel;
         } else {
             controller->routeObject = 0;
-            controller->routeState = -1U;
+            controller->routeState = -1;
         }
     }
 

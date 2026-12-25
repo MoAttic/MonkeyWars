@@ -50,10 +50,10 @@ void Nav_UpdateTransientJumpRoute(SharedPlayer *player)
 #line 46
         flags = ((SharedPlayer *)(((AiController *)state)->player))->actor.motionState;
 #line 47
-        actor_state ^= 15;
-        flags = (flags & 0x3000) != 0;
-        if (actor_state != 0 && !flags) {
-            ((SharedPlayer *)(((AiController *)state)->player))->actionFlags |= 0x10;
+        flags = (flags & 0x3000U) != 0;
+        if (actor_state != 15 && !flags) {
+            SharedPlayer *jumper = ((AiController *)state)->player;
+            jumper->actionFlags = (s32)((u32)jumper->actionFlags | 0x10U);
 #line 51
         }
     }
@@ -63,8 +63,10 @@ void Nav_UpdateTransientJumpRoute(SharedPlayer *player)
         ((AiController *)state)->jumpTimer = ((random % 5) + 3) * 15;
     }
 
-    if (Scaled_DistanceToNode(state, ((AiController *)state)->mode) < g_timedJumpRouteArrivalDistance) {
-        ((SharedPlayer *)(((AiController *)state)->player))->actionFlags |= 0x10;
+    if (((AiController *)state)->mode != -1 &&
+        Scaled_DistanceToNode(state, ((AiController *)state)->mode) < g_timedJumpRouteArrivalDistance) {
+        SharedPlayer *jumper = ((AiController *)state)->player;
+        jumper->actionFlags = (s32)((u32)jumper->actionFlags | 0x10U);
 #line 61
     }
     Nav_SteerAlongRoute(state);

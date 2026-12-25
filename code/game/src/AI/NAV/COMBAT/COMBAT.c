@@ -65,20 +65,20 @@ void Nav_UpdateRangedCombat(SharedPlayer *actor) {
     target = ((SharedPlayer *)(brain->target));routes=&g_navigationGraph;
 #line 64
     if (target != 0) {
-        if (!(brain->frames & 3)) {
+        if (!((u32)brain->frames & 3U)) {
             brain->visible = Scaled_HasLineOfSight(brain, target);
         }
         brain->frames += 1;
         targetActor = ((SharedPlayer *)(((SharedPlayer *)(brain->target))->actor.behavior.animation));
 #line 70
-        mine=((SharedPlayer *)(brain->player))->actor.motionState&0x3000;theirs=(targetActor->actor.motionState&0x3000)!=0;
+        mine=(int)((u32)((SharedPlayer *)(brain->player))->actor.motionState&0x3000U);theirs=((u32)targetActor->actor.motionState&0x3000U)!=0;
 #line 71
         if (mine && !theirs) {
             Scaled_SetBehaviourState(brain,12);return;
         }
         route = ((AiController *)(targetActor->aiController))->current;
 #line 75
-        if (navigation_point_flags((NavigationPoint *)Portal_GetGraphPoint(routes, route)) & 0x400) {
+        if ((u32)navigation_point_flags((NavigationPoint *)Portal_GetGraphPoint(routes, route)) & 0x400U) {
             ((brain->target) = (void *)(0));
 #line 77
             Nav_SelectPlayerState(brain);
@@ -194,7 +194,7 @@ block_41:
             if ((fireTimer == 0) && ((Graphu64_NextRandom() % 100) < (s32) difficultySetting)) {
                 playerValue = ((SharedPlayer *)(brain->player));
 #line 173
-                playerValue->actionFlags |= 0x10;
+                playerValue->actionFlags = (s32)((u32)playerValue->actionFlags | 0x10U);
             }
             if (brain->jumpTimer < 0) {
                 brain->jumpTimer = ((Graphu64_NextRandom() % 2) + 2) * 15;
@@ -234,22 +234,22 @@ void Nav_UpdateCloseCombat(SharedPlayer *actor) {
 #line 209
     routes = &g_navigationGraph;
     if (player != 0) {
-        if (!(brain->frames & 3)) {
+        if (!((u32)brain->frames & 3U)) {
             brain->visible = Scaled_HasLineOfSight(brain, player);
         }
         brain->frames += 1;
         target = ((SharedPlayer *)(((SharedPlayer *)(brain->target))->actor.behavior.animation));
 #line 216
-        mine = ((SharedPlayer *)(brain->player))->actor.motionState & 0x3000;
+        mine = (s32)((u32)((SharedPlayer *)(brain->player))->actor.motionState & 0x3000U);
 #line 217
-        theirs = (target->actor.motionState & 0x3000) != 0;
+        theirs = ((u32)target->actor.motionState & 0x3000U) != 0;
         if (mine && !theirs) {
             Scaled_SetBehaviourState(brain, 12);
             return;
         }
         route = ((AiController *)(target->aiController))->current;
 #line 223
-        if (navigation_point_flags((NavigationPoint *)Portal_GetGraphPoint(routes, route)) & 0x400) {
+        if ((u32)navigation_point_flags((NavigationPoint *)Portal_GetGraphPoint(routes, route)) & 0x400U) {
             ((brain->target) = (void *)(0));
 #line 225
             Nav_SelectPlayerState(brain);
@@ -364,7 +364,7 @@ halt:
             }
             brain->queue[0] = -1;
             if (--brain->jumpTimer == 0 && (Graphu64_NextRandom() % 100) < (s32)speed) {
-                ((SharedPlayer *)(brain->player))->actionFlags |= 0x10;
+                ((SharedPlayer *)(brain->player))->actionFlags = (s32)((u32)((SharedPlayer *)(brain->player))->actionFlags | 0x10U);
 #line 322
             }
             if (brain->jumpTimer < 0) {
@@ -409,16 +409,16 @@ void Nav_UpdateVisiblePursuit(SharedPlayer *actor) {
         Scaled_SetBehaviourState(brain, 2);
         return;
     }
-    if (!(brain->frames & 3)) {
+    if (!((u32)brain->frames & 3U)) {
         brain->visible = Scaled_HasLineOfSight(brain, ((void *)(brain->target)));
 #line 364
     }
     brain->frames++;
     target = ((SharedPlayer *)(((SharedPlayer *)(brain->target))->actor.behavior.animation));
 #line 367
-    mine = ((SharedPlayer *)(brain->player))->actor.motionState & 0x3000;
+    mine = (s32)((u32)((SharedPlayer *)(brain->player))->actor.motionState & 0x3000U);
 #line 368
-    theirs = (target->actor.motionState & 0x3000) != 0;
+    theirs = ((u32)target->actor.motionState & 0x3000U) != 0;
     if (mine && !theirs) {
         Scaled_SetBehaviourState(brain, 12);
         return;

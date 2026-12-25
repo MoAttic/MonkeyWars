@@ -20,7 +20,6 @@ void Nav_InitCarrierRoute(struct SharedPlayer *sharedPlayer) {
 
 extern s32 Scaled_SetBehaviourState(void *, s32);
 extern void Nav_RunBehaviorHandler(void *);
-extern f32 Scaled_DistanceToNode(s32 *, s32);
 extern void Nav_SteerAlongRoute(void *);
 extern void Nav_UpdateTargetSteering(s32 *);
 
@@ -45,7 +44,6 @@ void Nav_FollowMarkerCarrierRoute(struct SharedPlayer *sharedPlayer) {
     controller = ((SharedPlayer *)(actor->behavior.animation))->aiController;
 #line 41
     Nav_RunBehaviorHandler(controller);
-    Scaled_DistanceToNode(controller, controller->mode);
     Nav_SteerAlongRoute(controller);
     Nav_UpdateTargetSteering(controller);
 }

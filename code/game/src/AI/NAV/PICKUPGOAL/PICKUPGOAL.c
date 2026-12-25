@@ -110,7 +110,7 @@ void Nav_SetPickupGoalWeights(void *arg) {
             case 1054:
                 link = ((u8 *)(((Shared_Particle *)node)->owner));
 #line 101
-                if (link == 0 || *link != 1 || !(((LevelActor *)link)->flags & 0x300000) || link == ((u8 *)(*(void **)arg))) {
+                if (link == 0 || *link != 1 || !((u32)((LevelActor *)link)->flags & 0x300000U) || link == ((u8 *)(*(void **)arg))) {
                     break;
                 }
             case 1026:

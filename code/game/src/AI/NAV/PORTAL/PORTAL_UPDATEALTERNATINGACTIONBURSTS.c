@@ -70,47 +70,42 @@ void Portal_DispatchActorBehavior(void *controller)
     type = actor->selectedWeapon;
     mode -= 1;
     {
-        u32 dispatch = g_actorBehaviorDispatchModes[mode + type * 2];
-        if (dispatch >= 9) {
+        /* Two fire modes per weapon. The table ends before the last two weapons, which have no behavior. */
+        s32 index = mode + type * 2;
+        if (index < 0 || (size_t)index >= sizeof g_actorBehaviorDispatchModes / sizeof g_actorBehaviorDispatchModes[0]) {
             return;
         }
-        switch (dispatch) {
-        case 0: goto case_0;
-        case 1: goto case_0;
-        case 2: goto case_0;
-        case 3: goto case_0;
-        case 4: goto case_1;
-        case 5: goto case_3;
-        case 6: goto case_5;
-        case 7: goto case_4;
-        case 8: goto case_2;
+        switch (g_actorBehaviorDispatchModes[index]) {
+        case 0:
+        case 1:
+        case 2:
+        case 3:
+            Portal_UpdateTimedActionBurst(state, (char *)&g_actorBehaviorActionConfigs[type] + (ptrdiff_t)mode * (ptrdiff_t)offsetof(AiConfig, alternateDelayBase));
+            break;
+        case 4:
+            Portal_UpdateHeldActionBurst(state, (char *)&g_actorBehaviorActionConfigs[type] + (ptrdiff_t)mode * (ptrdiff_t)offsetof(AiConfig, alternateDelayBase));
+            break;
+        case 5:
+            Portal_UpdateAlternatingActionBursts(state, &g_actorBehaviorActionConfigs[type]);
+            break;
+        case 6:
+            Portal_UpdateMeterGatedActionBurst(state, &g_actorBehaviorActionConfigs[type]);
+            break;
+        case 7:
+            Portal_UpdateCountedEffectAction(state, &g_actorBehaviorActionConfigs[type]);
+            break;
+        case 8:
+            ((AiController *)state)->actionFlagFrames = 1;
+            break;
+        default:
+            return;
         }
     }
-case_0:
-        Portal_UpdateTimedActionBurst(state, (char *)&g_actorBehaviorActionConfigs[type] + mode * (s32)offsetof(AiConfig, alternateDelayBase));
-        goto dispatched;
-case_1:
-        Portal_UpdateHeldActionBurst(state, (char *)&g_actorBehaviorActionConfigs[type] + mode * (s32)offsetof(AiConfig, alternateDelayBase));
-        goto dispatched;
-case_2:
-        ((AiController *)state)->actionFlagFrames = 1;
-        goto dispatched;
-case_3:
-        Portal_UpdateAlternatingActionBursts(state, &g_actorBehaviorActionConfigs[type]);
-        goto dispatched;
-case_4:
-        Portal_UpdateCountedEffectAction(state, &g_actorBehaviorActionConfigs[type]);
-        goto dispatched;
-case_5:
-        Portal_UpdateMeterGatedActionBurst(state, &g_actorBehaviorActionConfigs[type]);
-case_6:
-case_7:
-case_8:
-dispatched:
 
     if (((AiController *)state)->actionFlagFrames > 0) {
-        ((SharedPlayer *)(*(void **)state))->actionFlags |= 0x4000;
-        ((SharedPlayer *)(*(void **)state))->inputFlags |= 0x4000;
+        SharedPlayer *firing = (SharedPlayer *)(*(void **)state);
+        firing->actionFlags = (s32)((u32)firing->actionFlags | 0x4000U);
+        firing->inputFlags = (s32)((u32)firing->inputFlags | 0x4000U);
         ((AiController *)state)->actionFlagFrames -= 1;
     }
 }
@@ -205,9 +200,9 @@ void Portal_UpdateCountedEffectAction(AiController *controller, AiConfig *config
     if (controller->actionDelay > 0) {
         scale = g_timedActionWaitRandomScale;
         controller->actionDuration = config->primaryDurationBase;
-        controller->actionDuration =
+        controller->actionDuration = (s32)(
             (f32) controller->actionDuration
-            + Graphu64_RandomFloat(scale) * (f32) config->primaryDurationSpread;
+            + Graphu64_RandomFloat(scale) * (f32) config->primaryDurationSpread);
         controller->actionDelay -= 1;
         return;
     }
@@ -223,9 +218,9 @@ void Portal_UpdateCountedEffectAction(AiController *controller, AiConfig *config
         controller->actionDelay = -1;
         scale = g_alternatingActionWaitRandomScale;
         controller->actionDuration = config->alternateDurationBase;
-        controller->actionDuration =
+        controller->actionDuration = (s32)(
             (f32) controller->actionDuration
-            + Graphu64_RandomFloat(scale) * (f32) config->alternateDurationSpread;
+            + Graphu64_RandomFloat(scale) * (f32) config->alternateDurationSpread);
         return;
     }
     controller->actionDuration -= 1;

@@ -39,7 +39,7 @@ s32 Target_UpdateTargetSelection(void *object) {
             ((controller->target) = (void *)(0));
 #line 34
         }
-        if (linked->fxFlags & 0x20) {
+        if (linked->fxFlags & 0x20U) {
             ((controller->target) = (void *)(0));
 #line 37
         }
@@ -63,7 +63,7 @@ s32 Target_UpdateTargetSelection(void *object) {
         linked = NULL;
         linkedDistance = 0.0f;
     }
-    if (((void *)(controller->preferred))!= NULL && (((LevelActor *)(controller->preferred))->flags & 0x300000)) {
+    if (((void *)(controller->preferred))!= NULL && ((u32)((LevelActor *)(controller->preferred))->flags & 0x300000U)) {
 #line 55
         alternate = ((SharedPlayer *)(((LevelActor *)(controller->preferred))->behavior.animation));
 #line 56
@@ -162,7 +162,7 @@ s32 Target_FindNearestFlaggedTarget(AiController *controller) {
     f32 unset;
     f32 nearest;
     s32 count;
-    s32 mask;
+    u32 mask;
     s32 found;
     s32 i;
 
@@ -170,16 +170,17 @@ s32 Target_FindNearestFlaggedTarget(AiController *controller) {
     nearest = -1.0f;
     i = 0;
     if (controller->candidateCount > 0) {
-        mask = 0x300000;
+        mask = 0x300000U;
         unset = nearest;
         count = controller->candidateCount;
         do {
-            if ((((LevelActor *)(controller->candidates[i]))->flags & mask) &&
+            if ((u32)((LevelActor *)(controller->candidates[i]))->flags & mask) {
 #line 150
-                ((distance = (f32)controller->candidateDistances[i], distance < nearest) || (nearest == unset)) &&
-                (controller->candidateAccepted[i] != 0)) {
-                nearest = distance;
-                found = i;
+                distance = (f32)controller->candidateDistances[i];
+                if ((distance < nearest || nearest == unset) && controller->candidateAccepted[i] != 0) {
+                    nearest = distance;
+                    found = i;
+                }
             }
             i += 1;
         } while (i < count);

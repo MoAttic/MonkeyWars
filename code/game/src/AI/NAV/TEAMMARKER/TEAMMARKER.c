@@ -34,7 +34,7 @@ s32 Nav_ShouldSeekUnclaimedTeamMarker(void **controller) {
     if (Playerai_FindPlayerWithMarker((char *)&g_gameSession.menu[0]) != 0) {
         return 0;
     }
-    seekThreshold = Scaled_GetScaledAggression(controller) * g_teamMarkerAggressionScale + g_teamMarkerSeekBaseThreshold;
+    seekThreshold = Scaled_GetScaledAggression((void *)controller) *g_teamMarkerAggressionScale + g_teamMarkerSeekBaseThreshold;
     if (seekThreshold < Graphu64_RandomBetween(0.0f, g_teamMarkerSeekRandomRange)) {
         return 1;
     }

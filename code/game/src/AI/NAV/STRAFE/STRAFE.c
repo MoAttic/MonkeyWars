@@ -41,15 +41,15 @@ void Nav_UpdatePursuitStrafe(SharedPlayer *actor) {
     player = ((SharedPlayer *)(brain->target));
 #line 59
     if (player != 0) {
-        if (!(brain->frames & 3)) {
+        if (!((u32)brain->frames & 3U)) {
             brain->visible = Scaled_HasLineOfSight(brain, player);
         }
         brain->frames += 1;
         target = ((SharedPlayer *)(((SharedPlayer *)(brain->target))->actor.behavior.animation));
 #line 65
-        mine = (((SharedPlayer *)(brain->player)))->actor.motionState & 0x3000;
+        mine = (s32)((u32)(((SharedPlayer *)(brain->player)))->actor.motionState & 0x3000U);
 #line 66
-        theirs = (target->actor.motionState & 0x3000) != 0;
+        theirs = ((u32)target->actor.motionState & 0x3000U) != 0;
         if (mine && !theirs) {
             Scaled_SetBehaviourState(brain, 12);
             return;

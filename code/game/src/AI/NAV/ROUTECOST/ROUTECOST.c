@@ -94,7 +94,7 @@ void Nav_AddPickupCategoryCosts(void) {
         addVal = g_pickupCategoryNodeCost;
         do {
             result = Portal_GetGraphPoint(base, node->key);
-            if (navigation_point_flags(result) & 1) {
+            if ((u32)navigation_point_flags(result) & 1U) {
                 objectId = navigation_point_object_id(result);
                 if (Nav_IsPickupObjectInPairCategory(objectId) != 0 || Nav_IsPickupObjectInSixEntryCategory(navigation_point_object_id(result)) != 0) {
                     node->extra = node->extra + addVal;

@@ -43,7 +43,7 @@ void Actor_UpdateActorStateAnimation(LevelActor *src, Dest *dst) {
                     __builtin_trap();
                 if (kind != 0) {
                     if (kind != -1) {
-                        dst->state_result = Gobjinst_ChooseAnimationVariant(src, kind, dst->state_result);
+                        dst->state_result = (s8)Gobjinst_ChooseAnimationVariant(src, kind, dst->state_result);
                         dst->result = (s16)kind;
 #line 41
                         if (src->currentTrack.current == dst->state_result) {
@@ -54,12 +54,12 @@ void Actor_UpdateActorStateAnimation(LevelActor *src, Dest *dst) {
                     dst->flags &= ~1U;
                 }
             }
-            dst->old_state = (u8)dst->state;
+            dst->old_state = dst->state;
         } else if ((dst->state_result == -1) || (dst->result == -1)) {
             dst->busy++;
-            dst->flags |= 1;
+            dst->flags |= 1U;
         } else if (src->currentTrack.current == dst->state_result) {
-            if (!(dst->flags & 1)) {
+            if (!(dst->flags & 1U)) {
                 s32 difference = (s16)src->currentTrack.frames - entry->threshold;
                 double converted = difference;
                 if (difference < 0) {
@@ -67,31 +67,31 @@ void Actor_UpdateActorStateAnimation(LevelActor *src, Dest *dst) {
                 }
                 if ((f32)converted <= src->currentTrack.time) {
                     dst->busy++;
-                    dst->flags |= 1;
+                    dst->flags |= 1U;
                 }
             }
             if (src->currentTrack.blending != 0) {
                 src->currentTrack.blending = 0;
-                if (!(dst->flags & 1)) {
+                if (!(dst->flags & 1U)) {
                     dst->busy++;
                 }
                 dst->flags &= ~1U;
             }
         }
 
-        if (dst->entry_flags & 0x10) {
+        if (dst->entry_flags & 0x10U) {
             factor = dst->entry_scale;
         } else {
             factor = dst->scale * dst->entry_scale;
         }
         g_frameElapsedTime *= factor;
-        Gobjinst_RequestAnimationIndex(src, dst->state_result, (dst->entry_flags >> 5) & 1);
+        Gobjinst_RequestAnimationIndex(src, dst->state_result, (s32)((dst->entry_flags >> 5U) & 1U));
         if ((dst->state_result != -1) && (src->currentTrack.next != dst->state_result)) {
             dst->busy = 0;
             dst->flags &= ~1U;
             src->currentTrack.blending = 0;
         }
-        if (src->flags & 0x08000000) {
+        if ((u32)src->flags & 0x08000000U) {
             dst->busy++;
         }
     }
@@ -105,13 +105,13 @@ s32 Actor_RequestActorState(void *actor, void *stateController, s32 action) {
     struct ActorStateTable *node;
     StateEntry *entry;
     StateEntry *scan;
-    s32 flags;
+    u32 flags;
 
     if (g_world.mode == 2) {
         return 1;
     }
     if (g_world.mode == 4) {
-        ((LevelActor *)actor)->flags |= 0x100;
+        ((LevelActor *)actor)->flags = (s32)((u32)((LevelActor *)actor)->flags | 0x100U);
     }
 
     ((Dest *)stateController)->requestedState = ((Dest *)stateController)->state;
@@ -125,7 +125,7 @@ s32 Actor_RequestActorState(void *actor, void *stateController, s32 action) {
     node = ((struct ActorStateTable *)(((Dest *)stateController)->table));
 #line 117
     entry = 0;
-    ((Dest *)stateController)->state = action;
+    ((Dest *)stateController)->state = (s8)action;
     ((Dest *)stateController)->stateTimer = 0;
     while (node != 0) {
         scan = node->entries;
@@ -151,8 +151,8 @@ s32 Actor_RequestActorState(void *actor, void *stateController, s32 action) {
 
     ((((Dest *)stateController)->entry) = (entry));
 #line 142
-    ((LevelActor *)actor)->renderFlags &= 0x1F80007F;
-    if ((((LevelActor *)actor)->flags & 0x08000000) == 0) {
+    ((LevelActor *)actor)->renderFlags = (s32)((u32)((LevelActor *)actor)->renderFlags & 0x1F80007FU);
+    if (((u32)((LevelActor *)actor)->flags & 0x08000000U) == 0) {
         ((Dest *)stateController)->busy = 0;
         ((Dest *)stateController)->flags &= ~1U;
     }
@@ -165,7 +165,7 @@ s32 Actor_RequestActorState(void *actor, void *stateController, s32 action) {
     }
     flags = entry->flags;
     ((Dest *)stateController)->entry_flags = flags;
-    if (flags & 4) {
+    if (flags & 4U) {
         ((LevelActor *)actor)->position1.x = 0;
         ((LevelActor *)actor)->position1.y = 0;
         ((LevelActor *)actor)->position1.z = 0;

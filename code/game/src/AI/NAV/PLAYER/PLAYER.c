@@ -111,30 +111,26 @@ void Nav_UpdateComputerPlayerStatus(AiController *brain) {
     }
     if (((SharedPlayer *)brain->player)->record->controlMode != 0) {
 #line 121
-        health = ((SharedPlayer *)brain->player)->health >> 8;
+        health = (s32)floorf((f32)((SharedPlayer *)brain->player)->health / 256.0f); /* health is 24.8 fixed point */
 #line 122
-        kind = ((SharedPlayer *)brain->player)->record->character;
+        kind = (u8)((SharedPlayer *)brain->player)->record->character;
 #line 123
-        if (kind == 11) {
+        if (kind == 11 || kind == 12) {
             maximum = 400;
-        } else if (kind == 12) {
-            maximum = 400;
-        } else if (kind == 14) {
-            maximum = 300;
-        } else if (kind == 13) {
+        } else if (kind == 14 || kind == 13) {
             maximum = 300;
         } else {
-            maximum = Player_GetMaxHealth(((SharedPlayer *)(brain->player))) >> 8;
+            maximum = Player_GetMaxHealth(((SharedPlayer *)(brain->player))) / 256;
 #line 133
         }
         meter = (f32)health / (f32)maximum * 100.0f;
         if (((SharedPlayer *)brain->player)->record->character == 14) {
 #line 136
             if (meter == 0.0f) {
-                meter = (3 - g_gameSettings.counters.m_nTalsetLives) * 33;
+                meter = (f32)((3 - g_gameSettings.counters.m_nTalsetLives) * 33);
             } else {
                 meter *= 0.33333334f;
-                meter += (2 - g_gameSettings.counters.m_nTalsetLives) * 33;
+                meter += (f32)((2 - g_gameSettings.counters.m_nTalsetLives) * 33);
             }
             if (meter < 0.0f) {
                 meter = 0.0f;
@@ -144,7 +140,7 @@ void Nav_UpdateComputerPlayerStatus(AiController *brain) {
         if (tutorial->enabled != 0) {
             if (((SharedPlayer *)brain->player)->record->character == 11) {
 #line 149
-                OnScreen_SetFirstBarTarget(&g_tutorialStatusBars, (f32)tutorial->m_nBastilleShield);
+                OnScreen_SetFirstBarTarget(&g_tutorialStatusBars, tutorial->m_nBastilleShield);
                 if (tutorial->m_nBastilleTimer > 0) {
                     tutorial->m_nBastilleTimer--;
                     ContPad_ClearControllerInput(((SharedPlayer *)brain->player)->tuning);
@@ -162,9 +158,9 @@ void Nav_UpdateComputerPlayerStatus(AiController *brain) {
             }
             if (((SharedPlayer *)brain->player)->record->controlMode == 1) {
 #line 163
-                OnScreen_SetFirstBarTarget(&g_tutorialStatusBars, meter);
+                OnScreen_SetFirstBarTarget(&g_tutorialStatusBars, (s32)meter);
             } else {
-                OnScreen_SetSecondBarTarget(&g_tutorialStatusBars, meter);
+                OnScreen_SetSecondBarTarget(&g_tutorialStatusBars, (s32)meter);
             }
         }
     }
@@ -231,7 +227,7 @@ void Nav_SteerAlongRoute(AiController *controller) {
                 pos = &((SharedPlayer *)(controller->player))->actor.position0;
 #line 230
                 distance = Graphu64_GetPointDistance(pos, point);
-                controller->airPitchNode = (navigation_attributes(point) & 0x300000) != 0;
+                controller->airPitchNode = (navigation_attributes(point) & 0x300000U) != 0;
                 if (controller->queue[0] == controller->current) {
                     link = Portal_FindLinkIndex(graph, controller->previous, controller->queue[0]);
                 } else {
@@ -285,7 +281,7 @@ void Nav_SteerAlongRoute(AiController *controller) {
                         }
                         if (controller->linkTraversalPhase == 5) {
                             controller->destination = goal->position;
-                            ((SharedPlayer *)player)->actionFlags |= 0x10;
+                            ((SharedPlayer *)player)->actionFlags = (s32)((u32)((SharedPlayer *)player)->actionFlags | 0x10U);
                             controller->linkTraversalPhase = 6;
                             return;
                         }
@@ -294,8 +290,8 @@ void Nav_SteerAlongRoute(AiController *controller) {
                             s32 jumping, falling;
                             moving = ((LevelActor *)controller->player)->motionState;
 #line 293
-                            jumping = moving & 0x2000;
-                            falling = moving & 0x1000;
+                            jumping = (s32)((u32)moving & 0x2000U);
+                            falling = (s32)((u32)moving & 0x1000U);
                             if (jumping || falling) {
                                 controller->linkTraversalPhase = 2;
                             }
@@ -317,7 +313,7 @@ void Nav_SteerAlongRoute(AiController *controller) {
 #line 313
                                 controller->destination = ((LevelActor *)(node->platform))->position0;
 #line 314
-                                ((SharedPlayer *)player)->actionFlags |= 0x10;
+                                ((SharedPlayer *)player)->actionFlags = (s32)((u32)((SharedPlayer *)player)->actionFlags | 0x10U);
                                 controller->linkTraversalPhase = 2;
                                 return;
                             }
@@ -357,7 +353,7 @@ void Nav_SteerAlongRoute(AiController *controller) {
                             if (Graphu64_GetPointDistance(&((LevelActor *)(node->platform))->position0, &node->endpoint) < g_platformExitEndpointDistance) {
 #line 348
                                 controller->destination = point->position;
-                                ((SharedPlayer *)player)->actionFlags |= 0x10;
+                                ((SharedPlayer *)player)->actionFlags = (s32)((u32)((SharedPlayer *)player)->actionFlags | 0x10U);
                             } else {
                                 controller->destination = point->position;
                                 controller->holdMovement = 1;
@@ -374,7 +370,7 @@ void Nav_SteerAlongRoute(AiController *controller) {
                     reach = g_routeFinalNodeReach;
                 } else {
                     reach = g_routeIntermediateNodeReach;
-                    if (navigation_point_flags(point) & 0x100) {
+                    if ((u32)navigation_point_flags(point) & 0x100U) {
                         reach = g_routeFinalNodeReach;
                     }
                 }
@@ -441,12 +437,12 @@ void Nav_UpdatePlayerSteering(AiController *controller) {
 
     if (controller->routeComplete == 0) {
         destination = &controller->destination;
-        jumping = ((LevelActor *)controller->player)->motionState & 0x2000;
+        jumping = (s32)((u32)((LevelActor *)controller->player)->motionState & 0x2000U);
 #line 434
         player = ((SharedPlayer *)(controller->player));
 #line 435
         position = &player->actor.position0;
-        falling = ((LevelActor *)player)->motionState & 0x1000;
+        falling = (s32)((u32)((LevelActor *)player)->motionState & 0x1000U);
         Graphu64_SubtractVectors(&delta, destination, position);
         distance = sqrtf(delta.x * delta.x + delta.y * delta.y + delta.z * delta.z);
         graph = &g_navigationGraph;
@@ -474,9 +470,6 @@ void Nav_UpdatePlayerSteering(AiController *controller) {
             desired.y = 0.0f;
             desired.z = sinf(angle);
             ((SharedPlayer *)player)->liftInput = desired.x * facing.x + desired.y * facing.y + desired.z * facing.z;
-            if (graph != 0 && controller->current != -1) {
-                angle = 0.0f;
-            }
             tangent = Portal_GetGraphPoint(graph, controller->current)->position;
             tangent.x -= controller->destination.x;
             tangent.z -= controller->destination.z;
@@ -552,12 +545,12 @@ void Nav_UpdateTargetSteering(AiController *controller) {
     }
     if (controller->routeComplete == 0) {
         destination = &controller->destination;
-        jumping = ((LevelActor *)controller->player)->motionState & 0x2000;
+        jumping = (s32)((u32)((LevelActor *)controller->player)->motionState & 0x2000U);
 #line 539
         player = ((SharedPlayer *)(controller->player));
 #line 540
         position = &player->actor.position0;
-        falling = ((LevelActor *)player)->motionState & 0x1000;
+        falling = (s32)((u32)((LevelActor *)player)->motionState & 0x1000U);
         Graphu64_SubtractVectors(&delta, destination, position);
         distance = sqrtf(delta.x * delta.x + delta.y * delta.y + delta.z * delta.z);
         graph = &g_navigationGraph;
@@ -582,9 +575,6 @@ void Nav_UpdateTargetSteering(AiController *controller) {
             desired.x = controller->destination.x - position->x;
             desired.z = controller->destination.z - position->z;
             desired.y = 0.0f;
-            if (graph != 0 && controller->current != -1) {
-                angle = 0.0f;
-            }
             tangent = Portal_GetGraphPoint(graph, controller->current)->position;
             tangent.x -= controller->destination.x;
             tangent.z -= controller->destination.z;

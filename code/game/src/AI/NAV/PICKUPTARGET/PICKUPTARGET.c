@@ -42,9 +42,9 @@ s32 Nav_AddPickupGoalsByObjectIds(s32 *ids) {
     for (node = ((NavigationSearchNode *)(((CNavData *)base)->nodes)); node != 0; node = ((NavigationSearchNode *)(node->next))) {
 #line 45
         record = Portal_GetGraphPoint(base, node->key);
-        if (navigation_point_flags((NavigationPoint *)record) & 1) {
+        if ((u32)navigation_point_flags((NavigationPoint *)record) & 1U) {
             for (i = 0; i < 30; i++) {
-                if (navigation_point_object_id((NavigationPoint *)record) == ids[i] && ((uintptr_t)(node->object))!= 0
+                if (navigation_point_object_id((NavigationPoint *)record) == ids[i] &&((uintptr_t)(node->object))!= 0
 #line 49
                     && (((LevelActor *)(node->object)))->behavior.actionTimer != 0) {
 #line 50
@@ -58,7 +58,7 @@ s32 Nav_AddPickupGoalsByObjectIds(s32 *ids) {
         for (node = ((NavigationSearchNode *)(((CNavData *)base)->nodes)); node != 0; node = ((NavigationSearchNode *)(node->next))) {
 #line 58
             record = Portal_GetGraphPoint(base, node->key);
-            if (navigation_point_flags((NavigationPoint *)record) & 1) {
+            if ((u32)navigation_point_flags((NavigationPoint *)record) & 1U) {
                 for (i = 0; i < 30; i++) {
                     if (navigation_point_object_id((NavigationPoint *)record) == ids[i]) {
                         Nav_AddGoalNode(base, node->key);
@@ -189,7 +189,7 @@ s32 Nav_SelectStationaryObjectGoal(AiController *controller) {
         type = 1614;
         do {
             result = Portal_GetGraphPoint(scanbase, node->key);
-            if ((navigation_point_flags(result) & 1) &&
+            if (((u32)navigation_point_flags(result) & 1U) &&
                 navigation_point_object_id(result) == type &&
                 ((LevelActor *)(node->object))->behavior.state == 0) {
 #line 188
@@ -273,7 +273,7 @@ s32 Nav_AddInactiveObjectGoals(void) {
     if (node != 0) {
         do {
             result = Portal_GetGraphPoint(base, node->key);
-            if ((navigation_point_flags((NavigationPoint *)result) & 1) &&
+            if (((u32)navigation_point_flags((NavigationPoint *)result) & 1U) &&
                 navigation_point_object_id((NavigationPoint *)result) == 1614 &&
                 ((LevelActor *)node->object)->behavior.state == 0) {
 #line 268

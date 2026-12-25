@@ -21,7 +21,7 @@ void Nav_RequestRandomArmedWeapon(void *brain) {
             chosenWeapon = Weapon_PickRandomArmedWeapon(((void *)(controller->player)));
 #line 16
         } while (chosenWeapon >= 16);
-        (((SharedPlayer *)(controller->player)))->requestedWeapon = chosenWeapon;
+        (((SharedPlayer *)(controller->player)))->requestedWeapon = (s16)chosenWeapon;
 #line 18
         if (chosenWeapon != (((SharedPlayer *)(controller->player)))->selectedWeapon) {
 #line 19

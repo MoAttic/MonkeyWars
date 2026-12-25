@@ -31,7 +31,7 @@ void Actor_ApplySupportingPlatformMotion(LevelActor *player, void *unused1) {
 #line 32
         position = player->position0;
         InstHdr_GetActorTargetOffset(object, &saved_velocity);
-        if (!(player->motionState & 0x1000) || (saved_velocity.y > 0.0f)) {
+        if (!((u32)player->motionState & 0x1000U) ||(saved_velocity.y > 0.0f)) {
             Graphu64_AddVec3(&position, &position, &saved_velocity);
         }
         saved_velocity = player->position1;

@@ -27,11 +27,11 @@ s32 Nav_CollectEnemyTargets(AiController *self) {
     int count = 0;
     for (i = 0; i < 8; ++i) {
         SharedPlayer *other = Playerai_GetPlayerByIndex(g_gameSession.menu, i);
-        if (!other || other == player || (other->health >> 8) <= 0) continue;
+        if (!other || other == player || other->health < 256) continue; /* health is 24.8 fixed point */
         if (g_gameSettings.counters.teams &&
             other->record->rank == player->record->rank) continue;
         self->candidates[count] = other;
-        self->candidateDistances[count] = Graphu64_GetPointDistance(&player->actor.position0, &other->actor.position0);
+        self->candidateDistances[count] = (s32)Graphu64_GetPointDistance(&player->actor.position0, &other->actor.position0);
         self->candidateAccepted[count] = Nav_EvaluateAttackTarget(self, count);
         ++count;
     }
@@ -58,11 +58,11 @@ s32 Nav_EvaluateAttackTarget(AiController *brain, s32 index) {
     s32 range;
     f32 speed, angle, scale;
 
-    if (target->fxFlags & 0x20) return 0;
+    if (target->fxFlags & 0x20U) return 0;
     speed = Scaled_GetScaledAttackRange(brain);
-    nearLimit = speed * 1536.0f;
-    middleLimit = speed * 921.6f;
-    farLimit = speed * 512.0f;
+    nearLimit = (s32)(speed * 1536.0f);
+    middleLimit = (s32)(speed * 921.6f);
+    farLimit = (s32)(speed * 512.0f);
     angle = RW_ABS(Barrel_GetSignedAngleToPoint(((SharedPlayer *)(brain->player)), target->actor.position0));
 #line 101
     if (angle <= RW_PI_F6 / 4) {
@@ -70,13 +70,13 @@ s32 Nav_EvaluateAttackTarget(AiController *brain, s32 index) {
         range = 0;
     } else if (RW_PI_F6 / 4 < angle && angle <= RW_PI_F6 * 3 / 4) {
         if (brain->candidateDistances[index] < middleLimit) {
-            brain->candidateDistances[index] = brain->candidateDistances[index] * 1.1f;
+            brain->candidateDistances[index] = (s32)((f32)brain->candidateDistances[index] * 1.1f);
             accept = 1;
         }
         range = 1;
     } else {
         if (brain->candidateDistances[index] < farLimit) {
-            brain->candidateDistances[index] = brain->candidateDistances[index] * 1.2f;
+            brain->candidateDistances[index] = (s32)((f32)brain->candidateDistances[index] * 1.2f);
             accept = 1;
         }
         range = 2;
@@ -86,29 +86,20 @@ s32 Nav_EvaluateAttackTarget(AiController *brain, s32 index) {
     if (accept) {
         if (g_gameSettings.counters.m_bFragTagOn && target->record->fragTagEnabled)
 #line 120
-            brain->candidateDistances[index] = brain->candidateDistances[index] * 0.8f;
+            brain->candidateDistances[index] = (s32)((f32)brain->candidateDistances[index] * 0.8f);
         if (target->computerControlled == 0)
-            brain->candidateDistances[index] = brain->candidateDistances[index] * 0.8f;
+            brain->candidateDistances[index] = (s32)((f32)brain->candidateDistances[index] * 0.8f);
         if (Route_GetRouteRelation(&g_navigationGraph, brain->current, ((struct AiController *)(target->aiController))->current)) return 1;
 #line 124
     }
     if (((SharedPlayer *)(brain->lastAttacker))!= target || brain->attackedTimer < 451) return 0;
 #line 126
     if (brain->candidateDistances[index] < nearLimit * 2) {
-        accept = 1;
-        switch (range) {
-        case 0:
-            break;
-        case 1:
-            scale = 1.1f;
-            brain->candidateDistances[index] = brain->candidateDistances[index] * scale;
-            break;
-        case 2:
-            scale = 1.2f;
-            brain->candidateDistances[index] = brain->candidateDistances[index] * scale;
-            break;
+        if (range != 0) {
+            scale = range == 1 ? 1.1f : 1.2f;
+            brain->candidateDistances[index] = (s32)((f32)brain->candidateDistances[index] * scale);
         }
-        brain->candidateDistances[index] = brain->candidateDistances[index] * ((1.0f - Scaled_GetScaledAggression(brain)) * 0.5f + 0.5f);
+        brain->candidateDistances[index] = (s32)((f32)brain->candidateDistances[index] * ((1.0f - Scaled_GetScaledAggression(brain)) * 0.5f + 0.5f));
         return 1;
     }
     return 0;

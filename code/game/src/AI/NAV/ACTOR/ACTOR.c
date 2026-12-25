@@ -16,9 +16,9 @@
    and 4 the scene mask scales it: 8 by g_actorSceneMaskEightHealthLimits with a floor and no second level, 0x20 by
    g_actorSceneMaskTwentyHealthScale with second level g_actorSceneMaskTwentySecondaryLevel. The health is kept as 24.8 fixed point. */
 void Actor_ApplyActorDefinition(Dest *actor, void *def, CVector3 position, LevelActor *source) {
-    s32 send;
-    s32 first;
-    s32 second;
+    s8 send;
+    s8 first;
+    s8 second;
     f32 pitch;
     f32 level;
     f32 level2;
@@ -48,7 +48,7 @@ void Actor_ApplyActorDefinition(Dest *actor, void *def, CVector3 position, Level
             }
             level = ((MovementDescriptor *)def)->level;
             level2 = ((MovementDescriptor *)def)->secondaryLevel;
-            pitch = wide;
+            pitch = (f32)wide;
             break;
         case 4:
             raw = ((ActorHealthDefinition *)def)->health;
@@ -56,10 +56,12 @@ void Actor_ApplyActorDefinition(Dest *actor, void *def, CVector3 position, Level
             if (raw < 0) {
                 wide += g_actorKindFourUnsignedHealthBias;
             }
-            pitch = wide;
+            pitch = (f32)wide;
             break;
         case 7:
             pitch = ((PickupHealthDefinition *)def)->health;
+            break;
+        default:
             break;
         }
         if (((ActorDefinitionHeader *)def)->kind == 1 || ((ActorDefinitionHeader *)def)->kind == 4) {
@@ -76,16 +78,18 @@ void Actor_ApplyActorDefinition(Dest *actor, void *def, CVector3 position, Level
                 level2 = g_actorSceneMaskTwentySecondaryLevel;
                 pitch *= g_actorSceneMaskTwentyHealthScale;
                 break;
+            default:
+                break;
             }
         }
     }
     source->renderPass = send;
     source->team = first;
     source->modelVariant = second;
-    actor->health = pitch;
-    actor->level = (s32) level;
-    actor->secondaryLevel = (s32) level2;
-    actor->health <<= 8;
+    actor->health = (s32)pitch;
+    actor->level = (s8)(s32)level;
+    actor->secondaryLevel = (s8)(s32)level2;
+    actor->health = (s32)((u32)actor->health << 8U);
     actor->maxHealth = actor->health;
 }
 
@@ -107,8 +111,6 @@ void Actor_InitSpawnedActor(LevelActor *source, Dest *actor, const struct ActorK
     void *saved;
     void *surface;
     f32 scale;
-    s32 value;
-    u32 bits;
 
     saved = ((void *)(actor->animation));
 #line 108
@@ -144,26 +146,22 @@ void Actor_InitSpawnedActor(LevelActor *source, Dest *actor, const struct ActorK
 #line 136
     ((actor->surfaceBC) = (surface));
 #line 137
-    if ((((ActorDefinitionHeader *)(source->definition))->gate & 4) && surface != NULL) {
+    if (((u32)((ActorDefinitionHeader *)(source->definition))->gate & 4U) && surface != NULL) {
 #line 138
         actor->positionB0.y = Region_GetPolygonHeight(surface, actor->positionB0.x, actor->positionB0.z);
     }
     scale = 1.0f;
-    value = -1;
-    actor->state_result = value;
-    value = 20;
-    actor->state13 = value;
-    value = 0xFF;
-    actor->routeCursor.clip = value;
-    bits = -1;
-    actor->result = bits;
-    actor->old_state = bits;
-    actor->state14[0] = bits;
-    actor->state14[1] = bits;
-    actor->state14[2] = bits;
-    actor->state14[3] = bits;
-    actor->channel = bits;
-    actor->routeCursor.frame = bits;
+    actor->state_result = -1;
+    actor->state13 = 20;
+    actor->routeCursor.clip = -1;
+    actor->result = -1;
+    actor->old_state = -1;
+    actor->state14[0] = -1;
+    actor->state14[1] = -1;
+    actor->state14[2] = -1;
+    actor->state14[3] = -1;
+    actor->channel = -1;
+    actor->routeCursor.frame = -1;
     actor->busy = 0;
     actor->state12 = 0;
     actor->pending = 0;
@@ -172,13 +170,12 @@ void Actor_InitSpawnedActor(LevelActor *source, Dest *actor, const struct ActorK
 #line 168
     actor->scale = scale;
     actor->entry_scale = scale;
-    actor->flags &= ~1;
+    actor->flags &= ~1U;
     actor->initialScale = scale;
     if (operations != NULL && operations->initialize != NULL) {
         operations->initialize(source, actor);
     }
-    bits = 0x8000000;
-    if (source->flags & bits) {
+    if ((u32)source->flags & 0x08000000U) {
         actor->busy = 1;
     }
 }

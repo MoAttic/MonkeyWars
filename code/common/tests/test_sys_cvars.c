@@ -2,6 +2,7 @@
 /* The cvar table of the engine: every cvar registers with a default its own validator accepts, a refused value leaves the
  * cvar unchanged, and the threading cvars read back as the settings of the worker pool. */
 #include "audio/s_mixer.h"
+#include "motech/audio_options.h"
 #include "motech/cvar.h"
 #include "motech/engine.h"
 #include "qcommon/com_threads.h"

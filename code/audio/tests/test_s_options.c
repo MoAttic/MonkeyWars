@@ -4,6 +4,7 @@
  * while it plays, saved values go live at once and a value the device cannot play is refused and keeps its text.
  */
 #include <SDL3/SDL.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 

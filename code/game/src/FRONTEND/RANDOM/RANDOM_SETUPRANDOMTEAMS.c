@@ -1,4 +1,4 @@
-#include <string.h>
+#include <stdio.h>
 #include "include_asm.h"
 #include "COMMON/LEVEL_GOAL.H"
 #include "FRONTEND/JOIN_PLAYER_NAMES.H"
@@ -20,7 +20,7 @@
  * @param name NUL terminated source name.
  */
 static void copy_name(u8 *dst, const u8 *name) {
-    strcpy((char *)dst, (const char *)name);
+    (void)snprintf((char *)dst, sizeof ((Shared_PlayerSettingsRecord *)nullptr)->name, "%s", (const char *)name);
 }
 
 /* Seats a joining player (request: kind+1, team, rank) in the highest free player slot, filling its index, kind (random for 20), team (random for 3, at most 2), rank and name (per language on the European cartridges); returns the slot or -1 when all are taken. */
@@ -33,7 +33,7 @@ s32 Random_AddStageOpponent(u8 *request) {
     Shared_PlayerSettingsRecord *player;
     Shared_Game *settings;
 
-    for (i = 7; i > 0; i--) {
+    for (i = 7; i >= 0; i--) {
         settings = &g_gameSettings;
         if (settings->playerSettings[i].enabled != 1) {
             break;
@@ -47,9 +47,9 @@ s32 Random_AddStageOpponent(u8 *request) {
         player->slot = i;
         kind = request[0] - 1;
         if (kind == 19) {
-            player->character = Random_ChooseRandomCharacter();
+            player->character = (s8)Random_ChooseRandomCharacter();
         } else {
-            player->character = kind;
+            player->character = (s8)kind;
         }
         team = request[1];
         if (team == 3) {
@@ -80,9 +80,7 @@ s32 Random_AddStageOpponent(u8 *request) {
 }
 
 /* Sets up the attract-mode demo match: shuffles the character/level tables, seats 2-4 random players (the first group of
- * 1-2 as unlocked, the rest locked) with random costumes and names, and picks the level goal in g_currentResultMode.
- * The last loop looks for the last enabled seat and never uses the answer: flow deletes its store after loop.c has
- * hoisted the 1 and strength-reduced the seat offset, so the ROM keeps only the counter, a0=1 and the 0xD0+0x96*i offset. */
+ * 1-2 as unlocked, the rest locked) with random costumes and names, and picks the level goal in g_currentResultMode. */
 void Random_SetupRandomTeams(void) {
     s32 characters[4];
     s32 arenas[4];
@@ -122,7 +120,7 @@ void Random_SetupRandomTeams(void) {
     for (i = 0; i < unlockedCount; i++) {
         player = &game->playerSettings[4 + i];
         player->enabled = 1;
-        player->character = characters[i];
+        player->character = (s8)characters[i];
         player->locked = 0;
         player->team = 2;
         player->variant = Graphu64_NextRandom() % 3;
@@ -131,17 +129,11 @@ void Random_SetupRandomTeams(void) {
     for (i = 0; i < playerCount - unlockedCount; i++) {
         player = &game->playerSettings[4 + unlockedCount + i];
         player->enabled = 1;
-        player->character = characters[i + unlockedCount];
+        player->character = (s8)characters[i + unlockedCount];
         player->locked = 1;
         player->team = 2;
         player->variant = Graphu64_NextRandom() % 3;
         copy_name(player->name, joinTeamName((s8)player->variant * 17 + Key_FindKeyIndex(player->character)));
-    }
-    for (i = 0; i < 8; i++) {
-        player = &game->playerSettings[i];
-        if (player->enabled == 1) {
-            firstIndex = i;
-        }
     }
     g_gameSettings.counters.transitionActive = 1;
     game->local = 1;
@@ -247,18 +239,18 @@ void Random_SetupRunnerTeams(const RunnerMatch *match, RunnerMatch *seated) {
             player->enabled = 1;
             player->locked = 1;
             player->team = 2;
-            player->variant = i % 3;
-            player->character = Random_UnseatedDemoCharacter(demoCharacters, i);
+            player->variant = (u8)(i % 3);
+            player->character = (s8)Random_UnseatedDemoCharacter(demoCharacters, i);
         }
         if (match->characters[i] >= 0) {
-            player->character = match->characters[i];
+            player->character = (s8)match->characters[i];
         }
         if (match->viewports > 0) {
             /* A seat with its own view is one the cartridge renders in the split screen. */
             player->locked = i < match->viewports ? 0 : 1;
         }
         Random_NameRunnerSeat(player);
-        seated->characters[i] = player->character;
+        seated->characters[i] = (int)player->character;
     }
     Random_PinRunnerWeapons(match);
     Random_SetSelectedStage(match->kind, match->level);

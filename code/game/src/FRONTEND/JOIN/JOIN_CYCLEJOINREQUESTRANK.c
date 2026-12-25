@@ -30,29 +30,15 @@ void Join_ResetJoinRequestEntries(void) {
 }
 
 s32 Join_CountOpenPlayerSlots(void) {
-    s32 count;
-    s32 i;
-    s32 result;
+    s32 count = 0;
 
-    count = 0;
-    for (i = 0; i < 4; i++) {
+    for (s32 i = 0; i < 4; i++) {
         if (g_gameSettings.playerSettings[i].enabled == 1) {
             count++;
         }
     }
-    result = 0;
-    switch (count) {
-    case 1:
-        result = 3;
-        break;
-    case 2:
-        result = 2;
-        break;
-    case 3:
-        result = 1;
-        break;
-    }
-    return result;
+    /* One to three seated players leave the rest of the four seats open. */
+    return count >= 1 && count <= 3 ? 4 - count : 0;
 }
 
 s32 Join_CountUsedSlots(void) {
@@ -68,33 +54,22 @@ s32 Join_CountUsedSlots(void) {
 }
 
 s32 Join_GetJoinRankThreshold(s32 column, s32 row) {
-    s32 previous = column - 1;
-
-    if (column <= 0) {
+    if (column <= 0 || column > 5 || row < 0 || row >= 5) {
         return 0;
     }
-    return g_rewardScoreBudgets[row][previous];
+    return g_rewardScoreBudgets[row][column - 1];
 }
 
 s32 Join_ScoreJoinRequestEntries(void) {
-    s32 score;
-    s32 points;
-    s32 i;
+    s32 score = 0;
+    s32 points = 0;
 
-    score = 0;
-    points = 0;
-    for (i = 0; i < 3; i++) {
+    for (s32 i = 0; i < JOIN_REQUEST_COUNT; i++) {
         if (g_joinRequestEntries[i].id >= 0) {
-            switch (g_joinRequestEntries[i].variant) {
-            case 0:
-                points = 5;
-                break;
-            case 1:
-                points = 10;
-                break;
-            case 2:
-                points = 20;
-                break;
+            const s32 variant = g_joinRequestEntries[i].variant;
+            /* A tier with no award of its own repeats the previous one. */
+            if (variant >= 0 && variant <= 2) {
+                points = (s32)(5u << (u32)variant);
             }
             score += points;
         }
@@ -103,9 +78,10 @@ s32 Join_ScoreJoinRequestEntries(void) {
 }
 
 s32 Join_FindJoinModelIndex(s32 row, s32 id) {
-    s32 i;
-
-    for (i = 0; i < 17; i++) {
+    if (row < 0 || row >= 3) {
+        return 0;
+    }
+    for (s32 i = 0; i < 17; i++) {
         if (g_rewardItemTiers[row * 17 + i].id == id) {
             return i;
         }
@@ -145,6 +121,6 @@ s32 Join_CycleJoinRequestRank(s32 unused0, s32 unused1, u32 eventData, s32 event
     if (row < 0 || row >= JOIN_REQUEST_COUNT) {
         return MOTECH_ERR_INVALID;
     }
-    g_joinRequestEntries[row].word8 = (g_joinRequestEntries[row].word8 + 1) % 5;
+    g_joinRequestEntries[row].word8 = (s32)(((u32)g_joinRequestEntries[row].word8 + 1u) % 5u);
     return 0;
 }

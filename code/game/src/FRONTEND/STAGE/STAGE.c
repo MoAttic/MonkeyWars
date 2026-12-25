@@ -16,8 +16,8 @@
 #include "ui/ui_screen.h"
 
 #include <stdio.h>
-#include <string.h>
 
+#include "PORT/GAME_FAIL.H"
 #include "PORT/MENU_SEAM.H"
 #include "PORT/SCREEN_SWITCH.H"
 
@@ -78,8 +78,11 @@ void Stage_StartConfiguredMatch(void) {
     ((g_currentStagePreset) = (0));
     if (settings[13] != 0) {
         first = 0;
-        while (g_gameSettings.playerSettings[first].enabled == 0) {
+        while (first < 8 && g_gameSettings.playerSettings[first].enabled == 0) {
             first++;
+        }
+        if (first == 8) {
+            G_Fatal("stage start: no player is seated for play mode %d", (int)settings[13]);
         }
         status = &g_gameSettings.playerSettings[first];
         switch (settings[13]) {
@@ -95,6 +98,12 @@ void Stage_StartConfiguredMatch(void) {
         case 4:
             ((g_currentStagePreset) = (Achieve_CopyPreset(g_selectedLevelId, 2, 0)));
             break;
+        default:
+            break;
+        }
+        /* The rule setup below reads the preset. */
+        if (g_currentStagePreset == nullptr) {
+            G_Fatal("stage start: level %d has no preset for play mode %d", (int)g_selectedLevelId, (int)settings[13]);
         }
         g_gameSettings.counters.humanWon = 0;
         Stage_PlaceStageOpponents();
@@ -112,17 +121,21 @@ void Stage_StartConfiguredMatch(void) {
     case 3:
         Random_StartTeamMatch();
         break;
+    default:
+        break;
     }
     for (i = 0; i < 4; i++) {
         status = &g_gameSettings.playerSettings[i];
         if (status->enabled == 1 && status->locked == 0) {
-            strcpy((char *)status->name, (const char *)g_localPlayerProfiles[i].name);
+            /* A profile name has no end mark when it uses every byte. */
+            (void)snprintf((char *)status->name, sizeof status->name, "%.*s", (int)sizeof g_localPlayerProfiles[i].name,
+                           (const char *)g_localPlayerProfiles[i].name);
             if (settings[13] != 0) {
                 status->rank = 0;
             } else {
                 status->rank = 0xFF;
             }
-            status->profileMode = g_localPlayerProfiles[i].setting[0];
+            status->profileMode = (s8)g_localPlayerProfiles[i].setting[0];
             status->pitchMode = g_localPlayerProfiles[i].setting[1];
             status->yawSensitivity = g_localPlayerProfiles[i].setting[2];
             status->sensitivity = g_localPlayerProfiles[i].setting[3];
@@ -160,6 +173,9 @@ void Stage_PlaceStageOpponents(void) {
     s32 on;
     Shared_Game *game;
 
+    if (g_currentStagePreset == nullptr) {
+        return;
+    }
     boss = 0;
     escorted = 0;
     match = &g_gameSettings.counters;
@@ -176,25 +192,25 @@ void Stage_PlaceStageOpponents(void) {
         if (g_currentStagePreset->opponents[i][0] == 0) {
             continue;
         }
+        slot = Random_AddStageOpponent(g_currentStagePreset->opponents[i]);
+        if (slot < 0) {
+            break; /* every seat is taken */
+        }
         switch (g_currentStagePreset->opponents[i][0]) {
         case 12:
             match->enabled = on;
-            slot = Random_AddStageOpponent(g_currentStagePreset->opponents[i]);
             (game->playerSettings + slot)->controlMode = 2;
             match->m_nBastilleShield = 100;
             match->m_nBastilleTimer = -1;
             break;
         case 13:
             match->enabled = on;
-            slot = Random_AddStageOpponent(g_currentStagePreset->opponents[i]);
             (game->playerSettings + slot)->controlMode = on;
             break;
         case 16:
-            slot = Random_AddStageOpponent(g_currentStagePreset->opponents[i]);
             (game->playerSettings + slot)->controlMode = 2;
             break;
         case 14:
-            slot = Random_AddStageOpponent(g_currentStagePreset->opponents[i]);
             if (boss == 0) {
                 boss = 1;
                 match->enabled = on;
@@ -207,11 +223,9 @@ void Stage_PlaceStageOpponents(void) {
             escorted = 1;
             match->enabled = on;
             match->m_nTalsetLives = 0;
-            slot = Random_AddStageOpponent(g_currentStagePreset->opponents[i]);
             (game->playerSettings + slot)->controlMode = on;
             break;
         default:
-            slot = Random_AddStageOpponent(g_currentStagePreset->opponents[i]);
             game->playerSettings[slot].controlMode = 0;
             if (escorted) {
                 game->playerSettings[slot].active = on;

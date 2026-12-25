@@ -12,7 +12,12 @@
 #include "COMMON/CHARACTERSELECTIONROOT.H"
 #include "COMMON/CONTROL.H"
 #include "COMMON/LEVEL_GOAL.H"
+#include "COMMON/OSVISCALE.H"
 #include "COMMON/PROFILE_FIELDS.H"
+#include "COMMON/STATERECAT91.H"
+#include "FRONTEND/EQUIP_ACTIVATEEQUIPMENTPANEL.H"
+#include "FRONTEND/EQUIP_LOADEQUIPMENTSELECTIONS.H"
+#include "FRONTEND/SCREEN.H"
 #include "COMMON/REQUESTRECAT10.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/RUNTIME_GLOBALS.H"
@@ -44,6 +49,21 @@ EquipmentScreen *g_equipmentAndResultsScreen;
 s32 g_menuModelFillEnabled;
 f32 g_menuModelFillColor[5];
 TrialCatalogue g_trialCatalogue;
+
+extern Modep g_frontendVideoMode;
+/** The width of the first table mode, the one the mode id starts on. */
+enum { TABLE_MODE_WIDTH = 320 };
+extern void Equip_SelectEquipmentColumn(s32 player, s32 column);
+extern void Join_SeatJoinRequests(void);
+extern void Join_RandomizeJoinRequestEntries(s32 count, s32 level);
+extern s32 Join_GetJoinRankThreshold(s32 column, s32 row);
+extern s32 Join_FindJoinModelIndex(s32 row, s32 id);
+extern s32 Frontend_SelectNextJoinModel(void *unused0, void *unused1, void *unused2, s32 event);
+extern s32 ScenarioSetup_ResolveArenaFromSelection(s32 gameMode, s32 arenaSelection);
+extern void Random_ReplaceTextOccurrences(char *text, char *find, char *replacement);
+extern s32 Random_AddStageOpponent(u8 *request);
+extern void Stage_PlaceStageOpponents(void);
+extern void Frontend_AwardMatchAchievements(s32 player, s32 *awarded);
 
 /** Every level of the game is an arena of one match kind: 0 capture the flag, 1 frag tag, 2 individual, 3 team. */
 enum { ARENAS = 36, CATEGORIES = 4, LEVEL_HOPELESS = 27, ENTRY_HOPELESS = 8 };
@@ -153,13 +173,11 @@ void *Scene_FindActorDefinition(void *world, s32 kind, s32 character) {
 
 void *Preview_InitModelPreview(ModelPreview *self, s32 id, s32 modelKind, s32 previewModelId, s32 extra, CVector3 position,
                                CVector3 facing, f32 scale, s32 pitchDegrees) {
-    (void)id;
-    (void)previewModelId;
-    (void)extra;
     (void)position;
     (void)facing;
     (void)scale;
     (void)pitchDegrees;
+    Test_Check(id >= 0 && modelKind >= 0 && previewModelId >= 0 && extra >= 0, "a preview asks for a model that can exist");
     self->actorKind = modelKind;
     return self;
 }
@@ -172,13 +190,13 @@ void Preview_SetPreviewTransformUpdate(ModelPreview *preview, s32 value) {
 
 s32 Defs_TestBit(void *bits, s32 index);
 s32 Defs_TestBit(void *bits, s32 index) {
-    return ((const u8 *)bits)[index / 8] >> (index % 8) & 1;
+    return (s32)(((unsigned)((const u8 *)bits)[index / 8] >> (unsigned)(index % 8)) & 1u);
 }
 
 void Defs_SetBitValue(u8 *bits, s32 index, s32 value);
 void Defs_SetBitValue(u8 *bits, s32 index, s32 value) {
-    const u8 mask = (u8)(1 << (index % 8));
-    bits[index / 8] = (u8)(value ? bits[index / 8] | mask : bits[index / 8] & ~mask);
+    const unsigned mask = 1u << (unsigned)(index % 8);
+    bits[index / 8] = (u8)(value ? (unsigned)bits[index / 8] | mask : (unsigned)bits[index / 8] & ~mask);
 }
 
 s32 Player_TestAchievementFlag7(void *profile, s32 character);
@@ -198,10 +216,27 @@ void Player_InitializeProfileSlot(s32 slot) {
     g_localPlayerProfiles[slot].player = (s8)slot;
 }
 
+static s32 s_badge;
+
 s32 Model_SetPreviewModel(void *record, s32 count);
 s32 Model_SetPreviewModel(void *record, s32 count) {
     (void)record;
+    s_badge = count;
     return count;
+}
+
+static s32 s_qualifies = 1;
+
+s32 Achieve_MatchQualifies(void);
+s32 Achieve_MatchQualifies(void) {
+    return s_qualifies;
+}
+
+void Runner_NoteStageOpponent(int kind, int control, int shield);
+void Runner_NoteStageOpponent(int kind, int control, int shield) {
+    (void)kind;
+    (void)control;
+    (void)shield;
 }
 
 /* ---- the setup pages past the loadout --------------------------------------------------------------------------- */
@@ -742,6 +777,162 @@ static void check_no_selection(void) {
     Test_Check(act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == TRIALS_NEXT_MAIN, "the page still closes");
 }
 
+/** A rack takes no more items than it has columns, and a slot, column or value outside the rack changes nothing. */
+static void check_rack_edges(void) {
+    static EquipmentScreen screen;
+    memset(&screen, 0, sizeof screen);
+    fresh_game();
+    g_equipmentAndResultsScreen = &screen;
+    Shared_PlayerSettingsRecord *record = &g_gameSettings.playerSettings[0];
+    memset(record->weapons, 1, sizeof record->weapons);
+    record->enabled = 1;
+
+    screen.panels[0].mode = EQUIP_MODE_FREE;
+    screen.panels[1].state = 77;
+    screen.panels[0].item = &screen;
+    Equip_LoadEquipmentSelections(0);
+    const EquipmentPanel *panel = &screen.panels[0];
+    Test_Check(panel->values[0] == 0 && panel->values[1] == 1 && panel->values[2] == 0 && panel->values[3] == 1 &&
+                   panel->values[4] == 0 && panel->values[5] == 0 && panel->item == &screen && panel->mode == EQUIP_MODE_FREE &&
+                   screen.panels[1].state == 77,
+               "a character that owns every weapon fills the five columns and nothing past them");
+
+    screen.panels[0].mode = 1;
+    Equip_LoadEquipmentSelections(0);
+    Test_Check(panel->values[0] == 0 && panel->values[1] == 0 && panel->values[2] == 0 && panel->mode == 1,
+               "the three column rack takes one item of each group");
+    Equip_LoadEquipmentSelections(-1);
+    Equip_LoadEquipmentSelections(4);
+
+    screen.panels[0].mode = EQUIP_MODE_FREE;
+    s_badge = -5;
+    Equip_SelectEquipmentColumn(0, 6);
+    Equip_SelectEquipmentColumn(0, -1);
+    Equip_SelectEquipmentColumn(4, 0);
+    Equip_CycleEquipmentChoice(4, 1);
+    Test_Check(panel->selection == 0 && s_badge == -5, "a column or a player outside the rack is refused");
+    Equip_ShowEquipChoice(0, 0, 99);
+    Test_Check(s_badge == 0, "a choice outside its table shows no badge");
+
+    screen.panels[0].selection = 9;
+    Equip_CycleEquipmentChoice(0, 1);
+    screen.panels[0].selection = 2;
+    screen.panels[0].values[2] = INT32_MAX;
+    screen.panels[0].values[3] = 1;
+    Equip_CycleEquipmentChoice(0, 0);
+    Test_Check(panel->values[2] >= 0 && panel->values[2] < 8 && panel->values[2] != 1,
+               "a damaged choice and a step of none still land on a free entry");
+    Equip_CycleEquipmentChoice(0, INT32_MIN);
+    Test_Check(panel->values[2] >= 0 && panel->values[2] < 8, "a large step turns back by one");
+
+    screen.panels[0].values[0] = -1;
+    screen.panels[0].values[1] = 99;
+    screen.panels[0].values[2] = 0;
+    screen.panels[0].values[3] = 8;
+    screen.panels[0].values[4] = 3;
+    Equip_ApplySelectedPlayerLoadouts();
+    int owned = 0;
+    for (size_t i = 0; i < sizeof record->weapons; i++) {
+        owned += record->weapons[i];
+    }
+    Test_Check(owned == 2 && record->weapons[0] == 1 && record->weapons[g_loadoutWeaponItems[0].kind] == 1,
+               "a column value outside its table adds no weapon");
+    g_equipmentAndResultsScreen = nullptr;
+    Equip_ApplySelectedPlayerLoadouts();
+    Equip_SelectEquipmentColumn(0, 0);
+}
+
+/** A full table seats no further player, and no computer player takes the first seat. */
+static void check_full_table(void) {
+    fresh_game();
+    for (int i = 0; i < 8; i++) {
+        g_gameSettings.playerSettings[i].enabled = 1;
+        g_gameSettings.playerSettings[i].character = 3;
+    }
+    Join_RandomizeJoinRequestEntries(3, 0);
+    Join_SeatJoinRequests();
+    static u8 request[4] = {1, 0, 2, 0};
+    Test_Check(Random_AddStageOpponent(request) == -1 && g_gameSettings.playerSettings[0].character == 3 &&
+                   !g_gameSettings.playerSettings[0].locked,
+               "a full table seats nobody");
+
+    fresh_game();
+    g_gameSettings.playerSettings[0].enabled = g_gameSettings.playerSettings[1].enabled = 1;
+    g_gameSettings.playerSettings[0].character = g_gameSettings.playerSettings[1].character = 3;
+    static Preset preset;
+    for (int i = 0; i < 7; i++) {
+        preset.opponents[i][0] = 1;
+    }
+    g_currentStagePreset = &preset;
+    Stage_PlaceStageOpponents();
+    int bots = 0;
+    for (int i = 2; i < 8; i++) {
+        bots += g_gameSettings.playerSettings[i].enabled && g_gameSettings.playerSettings[i].locked;
+    }
+    Test_Check(bots == 6 && !g_gameSettings.playerSettings[0].locked && !g_gameSettings.playerSettings[1].locked &&
+                   g_gameSettings.playerSettings[0].character == 3,
+               "seven opponents beside two players take the six free seats and no player's");
+    g_currentStagePreset = nullptr;
+    Stage_PlaceStageOpponents();
+    Join_ResetJoinRequestEntries();
+}
+
+/** Indices outside the tables are refused, and a replacement that holds the searched text ends. */
+static void check_table_edges(void) {
+    Test_Check(ScenarioSetup_ResolveArenaFromSelection(0, 5) == 0 && ScenarioSetup_ResolveArenaFromSelection(0, -1) == 0 &&
+                   ScenarioSetup_ResolveArenaFromSelection(4, 1) == 0 && ScenarioSetup_ResolveArenaFromSelection(3, INT32_MAX) == 0,
+               "an entry outside an arena list names no arena");
+    Test_Check(Join_GetJoinRankThreshold(6, 0) == 0 && Join_GetJoinRankThreshold(1, 5) == 0 &&
+                   Join_GetJoinRankThreshold(1, -1) == 0 && Join_FindJoinModelIndex(3, 0) == 0,
+               "a budget or tier outside the table is none");
+    Join_ResetJoinRequestEntries();
+    Join_RandomizeJoinRequestEntries(4, 0);
+    Join_RandomizeJoinRequestEntries(1, 5);
+    Test_Check(Join_CountUsedSlots() == 0, "more requests or a higher level than there are deal nothing");
+    s_select.bot = 0;
+    g_joinRequestEntries[0].variant = 7;
+    Test_Check(Frontend_SelectNextJoinModel(nullptr, nullptr, nullptr, 0) == MOTECH_ERR_INVALID, "a damaged tier is refused");
+    Join_ResetJoinRequestEntries();
+
+    char text[200] = "a.b.a";
+    char find[] = "a";
+    char twice[] = "aa";
+    Random_ReplaceTextOccurrences(text, find, twice);
+    Test_Check(strcmp(text, "aa.b.aa") == 0, "each occurrence is replaced once");
+}
+
+/** A viewport of any window size keeps its width, and an empty or oversized one leaves the mode alone. */
+static void check_viewports(void) {
+    static const s32 sizes[][2] = {{20000, 10984}, {1337, 777}, {419, 1999}};
+    for (size_t i = 0; i < sizeof sizes / sizeof sizes[0]; i++) {
+        Frontend_SetVideoViewport(sizes[i][0], sizes[i][1], 0, 0, 0, 0);
+        Test_Check(g_frontendVideoMode.comRegs.width == (u32)sizes[i][0], "the mode takes the width of the window");
+    }
+    const u32 kept = g_frontendVideoMode.comRegs.width;
+    Frontend_SetVideoViewport(0, 0, 0, 0, 0, 0);
+    Frontend_SetVideoViewport(-4, 3, 0, 0, 0, 0);
+    Frontend_SetVideoViewport(INT32_MAX, INT32_MAX, INT32_MIN, INT32_MIN, 0, 0);
+    Test_Check(g_frontendVideoMode.comRegs.width == kept, "a size outside the limits changes nothing");
+    Frontend_SetVideoViewport(1, 1, 0, 0, 0, 0);
+    Test_Check(g_frontendVideoMode.comRegs.width == TABLE_MODE_WIDTH,"a size too small to scale keeps the table mode");
+}
+
+/** Medals are listed for a seated player alone. */
+static void check_medals(void) {
+    s32 awarded[2] = {7, 7};
+    fresh_game();
+    Frontend_AwardMatchAchievements(4, awarded);
+    Test_Check(awarded[0] == -1 && awarded[1] == -1, "a slot with no profile earns nothing");
+    Frontend_AwardMatchAchievements(-1, awarded);
+    Frontend_AwardMatchAchievements(0, nullptr);
+    g_gameSettings.playerSettings[0].enabled = 1;
+    g_gameSettings.playerSettings[0].total = 5;
+    Frontend_AwardMatchAchievements(0, awarded);
+    Test_Check(awarded[0] == 39 && awarded[1] == -1, "a seated player earns the medal of the total");
+    Frontend_AwardMatchAchievements(0, awarded);
+    Test_Check(awarded[0] == -1, "a medal is given once");
+}
+
 /**
  * Runs the Create Match checks.
  * @return 0 when every check passed
@@ -759,5 +950,10 @@ int main(void) {
     check_way_back();
     check_fixed_loadout();
     check_no_selection();
+    check_rack_edges();
+    check_full_table();
+    check_table_edges();
+    check_viewports();
+    check_medals();
     return 0;
 }

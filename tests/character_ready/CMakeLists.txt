@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Create Match from the player count to the match start over the real game units: the character page, the loadout page, the
 # arena page with its real arena tables, the match options with the real bot dealer, and the Trials pages that lead to the character page. The
-# screen stack, the audio, the profiles, the world and the heap are faked.
+# refusals of damaged racks, full seat tables, outside table indices and window sizes run over the same units. The screen
+# stack, the audio, the profiles, the world and the heap are faked.
 cmake_minimum_required(VERSION 3.28)
 get_filename_component(root "../.." ABSOLUTE BASE_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
 set(units
@@ -32,6 +33,12 @@ set(units
     "${root}/code/game/src/FRONTEND/EQUIP/EQUIP_ACTIVATEEQUIPMENTPANEL.c"
     "${root}/code/game/src/FRONTEND/EQUIP/EQUIP_SELECTION.c"
     "${root}/code/game/src/FRONTEND/KEY/KEY.c"
+    "${root}/code/game/src/FRONTEND/ACHIEVEMENT/ACHIEVEMENT.c"
+    "${root}/code/game/src/FRONTEND/RANDOM/RANDOM_CHOOSERANDOMCHARACTER.c"
+    "${root}/code/game/src/FRONTEND/RANDOM/RANDOM_SETUPRANDOMTEAMS.c"
+    "${root}/code/game/src/FRONTEND/SCREEN.c"
+    "${root}/code/game/src/FRONTEND/STAGE/STAGE.c"
+    "${root}/code/game/src/DATA/NATIVE/video.c"
     "${root}/code/game/src/DATA/NATIVE/canonical_globals.c"
     "${root}/code/game/src/DATA/NATIVE/game_tables.c"
     "${root}/code/game/src/DATA/NATIVE/state.c"

@@ -14,16 +14,9 @@ static inline s32 entryScore(void) {
     points = 0;
     for (i = 0; i < 3; i++) {
         if (g_joinRequestEntries[i].id >= 0) {
-            switch (g_joinRequestEntries[i].variant) {
-            case 0:
-                points = 5;
-                break;
-            case 1:
-                points = 10;
-                break;
-            case 2:
-                points = 20;
-                break;
+            const s32 variant = g_joinRequestEntries[i].variant;
+            if (variant >= 0 && variant <= 2) {
+                points = (s32)(5u << (u32)variant);
             }
             score += points;
         }

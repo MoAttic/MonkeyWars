@@ -65,7 +65,7 @@ void Preview_DrawMenuModelItem(MenuModelItem *item) {
  s32 saved;
  f32 time, ratio;
  saved=g_geometryFogEffectEnabled; g_geometryFogEffectEnabled=0;
- if (item->model != -1) {
+ if (item->model != -1 && g_hudReferenceViewportWidth > 0 && g_hudReferenceViewportHeight > 0) { /* the scale divides by both */
   Combine_ConfigurePrimitiveRenderFlags(0x33335);
   Geometry_InitializeModelRenderState();
   const float *projection = g_gameSession.players->rendering.viewProjection;
@@ -80,7 +80,7 @@ void Preview_DrawMenuModelItem(MenuModelItem *item) {
   position=item->position;
   Graphu64_TransformPoint(g_gameSession.players->rendering.viewOrient,&position,&transformed);
   Graphu64_BuildTranslationMatrix(&matrix, transformed.x, transformed.y, transformed.z);
-  time=g_gameLoopFrameCount;
+  time=(f32)g_gameLoopFrameCount;
   if(item->speed.x!=0.0f)PitchMatrixLocal(&matrix,time*item->speed.x*g_menuModelPreviewPitchSpeedScale);
 #if defined(VERSION_DE)
   if(item->speed.y!=0.0f)YawMatrixLocal(&matrix,time*item->speed.y*(0.01745329424738884f));
@@ -102,9 +102,10 @@ void Preview_DrawMenuModelItem(MenuModelItem *item) {
   scale.z=item->scale.z*ratio;
   scale.y=item->scale.y*(g_gameSession.players->rendering.viewHeight/(f32)g_hudReferenceViewportHeight);
   ScaleMatrixLocal(&matrix,scale.x,scale.y,scale.z);SwapMatrixUpForward(&matrix);
-  Graphu64_ConvertMatrixToFixed(&matrix,item->matrices+(g_lightingBufferIndex<<6));
+  const size_t buffer=(size_t)g_lightingBufferIndex*64u;
+  Graphu64_ConvertMatrixToFixed(&matrix,item->matrices+buffer);
   model=Scene_GetIndexedModelResource(&g_world,item->model);Geometry_BeginModelBatch();
-  Geometry_QueueDirectModel(model,item->matrices+(g_lightingBufferIndex<<6),&g_defaultParticleLighting,0,item->flags);
+  Geometry_QueueDirectModel(model,item->matrices+buffer,&g_defaultParticleLighting,0,item->flags);
   Geometry_FlushModelBatch();
  }
  g_geometryFogEffectEnabled=saved;

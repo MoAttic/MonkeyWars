@@ -1,142 +1,121 @@
-#include "include_asm.h"
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/**
+ * @module Choices the loadout page starts from and the loadouts it writes back into the match.
+ */
+#include "COMMON/RUNTIME_GLOBALS.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "FRONTEND/ENTRYRECAT4D4.H"
-#include "TYPES.H"
-#include "COMMON/RUNTIME_GLOBALS.H"
 #include "FRONTEND/EQUIP_LOADEQUIPMENTSELECTIONS.H"
+#include "TYPES.H"
 
-/* Fills player p's column values on the screen g_equipmentAndResultsScreen from what the player owns: unless the
-   entry's mode word (0x4D4) is 0, it scans the 4 rows of g_loadoutColumnOneItems for column 1, the 3 rows of
-   g_loadoutColumnFourItems for column 4 and the 8 rows of g_loadoutWeaponItems for column 5, and writes the index of each
-   row whose item is marked owned at 0x4C of the player's 150-byte record in g_playerSettings_Achieve into the
-   entry's next value slot (0x4B8 plus four per slot), starting at slot 0, 4 and 2, or at 0, 2 and
-   1 in mode 1. */
+/** Players the loadout page seats, the item columns of a rack and the weapons a player record holds. */
+enum { LOAD_PLAYERS = 4, LOAD_COLUMNS = 6, LOAD_WEAPONS = 22 };
 
+/** The panel mode of the three column rack. The free mode has five columns. */
+enum { LOAD_MODE_SHORT = 1 };
 
-
-
-
-
-
-
-void Equip_LoadEquipmentSelections(s32 player) {
-    EquipEntry *source;
-    u8 *record;
-    s32 column;
+/** One item table and the value slots of the rack its owned items fill. */
+typedef struct LoadGroup {
+    const EquipEntry *items;
     s32 count;
     s32 slot;
-    s32 i;
+    s32 room;
+} LoadGroup;
 
-    if (g_equipmentAndResultsScreen->panels[player].mode == 0) {
+/**
+ * Fills a player's column values from the items the player owns: each owned item takes the next slot of its group, and a
+ * group takes no more items than it has columns.
+ * @param player Player slot 0 to 3.
+ */
+void Equip_LoadEquipmentSelections(s32 player) {
+    if (g_equipmentAndResultsScreen == nullptr || player < 0 || player >= LOAD_PLAYERS) {
         return;
     }
-    record = (u8 *)&g_gameSettings.playerSettings[player];
-    for (column = 0; column < 8; column++) {
-        if (g_equipmentAndResultsScreen->panels[player].mode == 1) {
-            switch (column) {
-            case 1:
-                source = g_loadoutColumnOneItems;
-                count = 4;
-                slot = 0;
-                break;
-            case 4:
-                source = g_loadoutColumnFourItems;
-                count = 3;
-                slot = 2;
-                break;
-            case 5:
-                source = g_loadoutWeaponItems;
-                count = 8;
-                slot = 1;
-                break;
-            default:
-                continue;
-            }
-        } else {
-            switch (column) {
-            case 1:
-                source = g_loadoutColumnOneItems;
-                count = 4;
-                slot = 0;
-                break;
-            case 4:
-                source = g_loadoutColumnFourItems;
-                count = 3;
-                slot = 4;
-                break;
-            case 5:
-                source = g_loadoutWeaponItems;
-                count = 8;
-                slot = 2;
-                break;
-            default:
-                continue;
-            }
-        }
-        for (i = 0; i < count; i++) {
-            if ((record + source[i].kind)[76] == 1) {
-                g_equipmentAndResultsScreen->panels[player].values[slot++] = i;
+    EquipmentPanel *panel = &g_equipmentAndResultsScreen->panels[player];
+    if (panel->mode == EQUIP_MODE_FIXED) {
+        return;
+    }
+    const bool shortRack = panel->mode == LOAD_MODE_SHORT;
+    const LoadGroup groups[3] = {
+        {g_loadoutColumnOneItems, 4, 0, shortRack ? 1 : 2},
+        {g_loadoutColumnFourItems, 3, shortRack ? 2 : 4, 1},
+        {g_loadoutWeaponItems, 8, shortRack ? 1 : 2, shortRack ? 1 : 2},
+    };
+    const u8 *owned = g_gameSettings.playerSettings[player].weapons;
+
+    for (int group = 0; group < 3; group++) {
+        s32 taken = 0;
+        for (s32 i = 0; i < groups[group].count && taken < groups[group].room; i++) {
+            const s32 kind = groups[group].items[i].kind;
+            if (kind >= 0 && kind < LOAD_WEAPONS && owned[kind] == 1) {
+                panel->values[groups[group].slot + taken] = i;
+                taken++;
             }
         }
     }
 }
 
-#include "TYPES.H"
+/**
+ * Names the table a column of the free rack chooses from and the level its item takes.
+ * @param column Column 0 to 5.
+ * @param count Receives the entries of the table.
+ * @param level Receives the level.
+ * @return The table, or nullptr for a column with no item.
+ */
+static const EquipEntry *load_column(s32 column, s32 *count, u8 *level) {
+    switch (column) {
+    case 0:
+    case 1:
+        *count = 4;
+        *level = (u8)(column + 1);
+        return g_loadoutColumnOneItems;
+    case 2:
+    case 3:
+        *count = 8;
+        *level = (u8)(column + 3);
+        return g_loadoutWeaponItems;
+    case 4:
+        *count = 3;
+        *level = 4;
+        return g_loadoutColumnFourItems;
+    default:
+        return nullptr;
+    }
+}
 
-/* Rebuilds the loadout of every active player whose entry on the screen g_equipmentAndResultsScreen is in mode 2:
-   clears the 22 owned bytes at 0x4C and level bytes at 0x62 of the player's 150-byte record in
-   g_playerSettings_Achieve, then for columns 0 and 1 (16-byte table g_loadoutColumnOneItems, level column + 1), 2 and 3
-   (g_loadoutWeaponItems, level column + 3) and 4 (g_loadoutColumnFourItems, level 4) marks the item of the row the entry's
-   value for that column selects as owned at that level, and finally marks item 0 owned at level
-   0. */
-
+/**
+ * Rebuilds the loadout of every seated player whose panel turns freely: only the chosen items are owned, each at the level
+ * of its column, and item 0 at level 0. A column value that names no entry of its table adds nothing.
+ */
 void Equip_ApplySelectedPlayerLoadouts(void) {
-    u8 *record;
-    EquipEntry *source;
-    EquipEntry *row;
-    s32 level;
-    s32 item;
-    s32 i;
-    s32 column;
-
-    for (i = 0; i < 4; i++) {
-        record = (u8 *)&g_gameSettings.playerSettings[i];
-        if (record[120] != 1) {
+    if (g_equipmentAndResultsScreen == nullptr) {
+        return;
+    }
+    for (int player = 0; player < LOAD_PLAYERS; player++) {
+        Shared_PlayerSettingsRecord *record = &g_gameSettings.playerSettings[player];
+        const EquipmentPanel *panel = &g_equipmentAndResultsScreen->panels[player];
+        if (record->enabled != 1 || panel->mode != EQUIP_MODE_FREE) {
             continue;
         }
-        if (g_equipmentAndResultsScreen->panels[i].mode != 2) {
-            continue;
+        for (int weapon = 0; weapon < LOAD_WEAPONS; weapon++) {
+            record->weapons[weapon] = 0;
+            record->loadout[weapon] = 0;
         }
-        for (column = 0; column < 22; column++) {
-            (record + column)[76] = 0;
-            (record + column)[98] = 0;
-        }
-        for (column = 0; column < 6; column++) {
-            switch (column) {
-            case 0:
-            case 1:
-                source = g_loadoutColumnOneItems;
-                level = column + 1;
-                break;
-            case 4:
-                source = g_loadoutColumnFourItems;
-                level = 4;
-                break;
-            case 2:
-            case 3:
-                source = g_loadoutWeaponItems;
-                level = column + 3;
-                break;
-            default:
+        for (s32 column = 0; column < LOAD_COLUMNS; column++) {
+            s32 count = 0;
+            u8 level = 0;
+            const EquipEntry *table = load_column(column, &count, &level);
+            const s32 value = panel->values[column];
+            if (table == nullptr || value < 0 || value >= count) {
                 continue;
             }
-            item = source[g_equipmentAndResultsScreen->panels[i].values[column]].kind;
-            row = source + g_equipmentAndResultsScreen->panels[i].values[column];
-            (record + item)[76] = 1;
-            (record + row->kind)[98] = level;
+            const s32 kind = table[value].kind;
+            if (kind >= 0 && kind < LOAD_WEAPONS) {
+                record->weapons[kind] = 1;
+                record->loadout[kind] = level;
+            }
         }
-        record[76] = 1;
-        record[98] = 0;
+        record->weapons[0] = 1;
+        record->loadout[0] = 0;
     }
 }
-

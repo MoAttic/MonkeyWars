@@ -1,4 +1,4 @@
-#include <string.h>
+#include <stdio.h>
 #include "include_asm.h"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/SELECTIONSCREENSTATE.H"
@@ -28,16 +28,17 @@ void Join_SeatJoinRequests(void) {
             while (slot > 0 && g->playerSettings[slot].enabled == 1) {
                 slot--;
             }
-            if (slot >= 0) {
+            /* Seat 0 is the first player's: a full table seats no more bots. */
+            if (slot > 0) {
                 player = &settings[slot];
                 player->locked = 1;
                 player->enabled = 1;
                 player->slot = slot;
-                player->character = g_joinRequestEntries[i].id;
+                player->character = (s8)g_joinRequestEntries[i].id;
                 player->team = g_joinRequestEntries[i].variant;
                 player->rank = g_joinRequestEntries[i].word8;
                 player->variant = g_joinRequestEntries[i].variantC;
-                strcpy((char *)player->name, g_joinRequestEntries[i].name);
+                (void)snprintf((char *)player->name, sizeof player->name, "%s", g_joinRequestEntries[i].name);
                 slot--;
             }
         }
@@ -49,7 +50,7 @@ void Join_SeatJoinRequests(void) {
 /* Gives a human the model and costume of the first join request. The request dealer only deals models the game offers. */
 void Join_TakeFirstJoinRequestModel(Shared_PlayerSettingsRecord *player) {
     if (g_joinRequestEntries[0].id >= 0) {
-        player->character = g_joinRequestEntries[0].id;
+        player->character = (s8)g_joinRequestEntries[0].id;
         player->variant = g_joinRequestEntries[0].variantC;
     }
 }
@@ -70,10 +71,11 @@ void Join_ApplyQuickmatchBotCharacters(const int *characters, s32 count) {
         }
         g_joinRequestEntries[i].id = id;
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
-        strcpy(g_joinRequestEntries[i].name,
-               (const char *)((void **)g_joinPlayerNamesLocalized[tier * 17 + col].names)[g_gameSettings.language]);
+        (void)snprintf(g_joinRequestEntries[i].name, sizeof g_joinRequestEntries[i].name, "%s",
+                       (const char *)((void **)g_joinPlayerNamesLocalized[tier * 17 + col].names)[g_gameSettings.language]);
 #else
-        strcpy(g_joinRequestEntries[i].name, g_rewardItemTiers[tier * 17 + col].text[g_gameSettings.language]);
+        (void)snprintf(g_joinRequestEntries[i].name, sizeof g_joinRequestEntries[i].name, "%s",
+                       g_rewardItemTiers[tier * 17 + col].text[g_gameSettings.language]);
 #endif
     }
 }

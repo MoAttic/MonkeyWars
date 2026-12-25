@@ -105,11 +105,11 @@ s32 ScenarioSetup_ResolveArenaFromSelection(s32 gameMode, s32 arenaSelection) {
     const s32 *table = cup_table(gameMode);
     int slot;
 
-    if (table == nullptr) {
+    if (table == nullptr || arenaSelection < 0 || arenaSelection >= ScenarioSetup_GetCategoryEntryCount(gameMode)) {
         return 0;
     }
     slot = cup_find_key(table[arenaSelection == 0 ? 1 : arenaSelection]);
-    return slot < 0 ? 0 : g_scenarioArenaSelectionTable[slot * 4];
+    return slot < 0 ? 0 : g_scenarioArenaSelectionTable[(size_t)slot * 4u];
 }
 
 /**
@@ -153,7 +153,7 @@ s32 ScenarioSetup_IsCupComplete(void) {
     if (g_scenarioCupProgress.index < 0) {
         return 1;
     }
-    return g_scenarioCupProgress.stages + 1 == cup_stages(g_scenarioCupProgress.index);
+    return g_scenarioCupProgress.stages >= cup_stages(g_scenarioCupProgress.index) - 1;
 }
 
 /** Clears the played stage bits of the cup. */
@@ -174,7 +174,7 @@ s32 ScenarioSetup_StartRandomCupStage(void) {
     s32 stage = 0;
     int slot;
 
-    if (ScenarioSetup_IsCupComplete() != 0) {
+    if (table == nullptr || ScenarioSetup_IsCupComplete() != 0) {
         return 0;
     }
     for (int draws = 0; draws < CUP_MAX_DRAWS; draws++) {
@@ -185,7 +185,7 @@ s32 ScenarioSetup_StartRandomCupStage(void) {
         }
     }
     g_scenarioCupProgress.stages++;
-    slot = table == nullptr ? -1 : cup_find_key(table[stage]);
+    slot = cup_find_key(table[stage]);
     Random_SetSelectedStage(cup, slot < 0 ? 0 : g_scenarioCatalogueWidgetPairs[slot].value);
     return 1;
 }

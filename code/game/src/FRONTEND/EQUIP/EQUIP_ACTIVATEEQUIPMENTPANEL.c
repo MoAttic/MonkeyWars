@@ -1,97 +1,111 @@
-#include "include_asm.h"
-#include "COMMON/LONE/G_LANGUAGEINDEX.H"
-#include "FRONTEND/ENTRYRECAT4D4.H"
-#include "TYPES.H"
-#include "COMMON/ITEMRECAT20V1.H"
-#include "COMMON/SHAREDPLAYER.H"
-#include "COMMON/RUNTIME_DECLARATIONS.H"
-#include "FRONTEND/MENU_IMAGE.H"
-#include "FRONTEND/EQUIP_ACTIVATEEQUIPMENTPANEL.H"
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/**
+ * @module Cursor and item choice of one player's rack on the loadout page.
+ */
+#include <stdint.h>
+
 #include "COMMON/PLAYERPROFILES.H"
-
-
+#include "COMMON/RUNTIME_DECLARATIONS.H"
+#include "FRONTEND/ENTRYRECAT4D4.H"
+#include "FRONTEND/EQUIP_ACTIVATEEQUIPMENTPANEL.H"
+#include "TYPES.H"
 
 extern s32 Player_HasProfileUnlockFlag(u8 *profileBytes, s32 unlockIndex);
 
 extern void Model_SetPreviewModel(void *, s32);
 
+/** Players the loadout page seats and the column values of a rack. */
+enum { RACK_PLAYERS = 4, RACK_COLUMNS = 6 };
+
+/** The panel mode of the three column rack. The free mode has five columns. */
+enum { RACK_MODE_SHORT = 1 };
+
+/** The item a profile must unlock, and the game flag that opens it to every profile. */
+enum { RACK_LOCKED_ITEM = 15, RACK_UNLOCK_FLAG = 15 };
+static constexpr u32 RACK_ALL_ITEMS_FLAG = 0x10000000u;
+
+/**
+ * Reads the panel of a player.
+ * @param player Player slot.
+ * @return The panel, or nullptr when the page is closed or the slot is no player.
+ */
+static EquipmentPanel *rack_panel(s32 player) {
+    if (g_equipmentAndResultsScreen == nullptr || player < 0 || player >= RACK_PLAYERS) {
+        return nullptr;
+    }
+    return &g_equipmentAndResultsScreen->panels[player];
+}
+
 /**
  * Puts a player's column cursor on a column and shows that column's current choice.
  * @param player Player slot.
- * @param column Column to select.
+ * @param column Column to select, 0 to 5. Another value or slot changes nothing.
  */
 void Equip_SelectEquipmentColumn(s32 player, s32 column) {
-    EquipmentScreen *screen = g_equipmentAndResultsScreen;
+    EquipmentPanel *panel = rack_panel(player);
 
-    screen->panels[player].selection = column;
-    Equip_ShowEquipChoice(player, column, screen->panels[player].values[column]);
+    if (panel == nullptr || column < 0 || column >= RACK_COLUMNS) {
+        return;
+    }
+    panel->selection = column;
+    Equip_ShowEquipChoice(player, column, panel->values[column]);
 }
 
-/* Step an equipment choice, rejecting duplicates and the locked item 15. */
+/**
+ * Turns the item of the column under a player's cursor to the next one that no paired column holds and that the player may
+ * take.
+ * @param player Player slot.
+ * @param step Below zero turns back, any other value turns forward.
+ */
 void Equip_CycleEquipmentChoice(s32 player, s32 step) {
+    EquipmentPanel *panel = rack_panel(player);
+
+    if (panel == nullptr || panel->mode != EQUIP_MODE_FREE) {
+        return;
+    }
+    const s32 category = panel->selection;
     s32 count;
     s32 low;
     s32 high;
-    s32 category;
-    s32 value;
-    s32 valid;
-    s32 i;
-
-    if (g_equipmentAndResultsScreen->panels[player].mode == 2) {
-        count = 0;
+    switch (category) {
+    case 0:
+    case 1:
+        count = 4;
         low = 0;
-        high = 0;
-        category = g_equipmentAndResultsScreen->panels[player].selection;
-        switch (category) {
-        case 0:
-        case 1:
-            count = 4;
-            low = 0;
-            high = 1;
-            break;
-        case 2:
-        case 3:
-            count = 8;
-            low = 2;
-            high = 3;
-            break;
-        case 4:
-            count = 3;
-            low = 4;
-            high = 4;
-            break;
-        case 5:
+        high = 1;
+        break;
+    case 2:
+    case 3:
+        count = 8;
+        low = 2;
+        high = 3;
+        break;
+    case 4:
+        count = 3;
+        low = 4;
+        high = 4;
+        break;
+    default:
+        return;
+    }
+    const s32 turn = step < 0 ? -1 : 1;
+    s32 value = panel->values[category];
+    value = value >= 0 && value < count ? value : 0;
+    /* Each pass looks at the next entry, so one lap sees them all. */
+    for (s32 tries = 0; tries < count; tries++) {
+        value = (value + turn + count) % count;
+        bool taken = false;
+        for (s32 i = low; i <= high; i++) {
+            taken = taken || panel->values[i] == value;
+        }
+        const bool locked = (category == 2 || category == 3) && g_loadoutWeaponItems[value].kind == RACK_LOCKED_ITEM &&
+                            !((u32)g_gameSettings.flags & RACK_ALL_ITEMS_FLAG) &&
+                            !Player_HasProfileUnlockFlag((u8 *)&g_localPlayerProfiles[player], RACK_UNLOCK_FLAG);
+        if (!taken && !locked) {
+            Equip_ShowEquipChoice(player, category, value);
+            panel->values[category] = value;
             return;
         }
-        value = g_equipmentAndResultsScreen->panels[player].values[category];
-        value += step;
-        do {
-            if (value >= count) {
-                value = 0;
-            }
-            if (value < 0) {
-                value = count - 1;
-            }
-            valid = 1;
-            for (i = low; i < high + 1; i++) {
-                if (valid != 1) {
-                    break;
-                }
-                if (g_equipmentAndResultsScreen->panels[player].values[i] == value) {
-                    value += step;
-                    valid = 0;
-                }
-            }
-            if (valid == 1 && (category == 2 || category == 3) &&
-                g_loadoutWeaponItems[value].kind == 15 &&
-                !(g_gameSettings.flags & 0x10000000) &&
-                !Player_HasProfileUnlockFlag(((u8 *)(((uintptr_t)(&g_localPlayerProfiles[player])))), 15)) {
-                value += step;
-                valid = 0;
-            }
-        } while (!valid);
-        Equip_ShowEquipChoice(player, category, value);
-        g_equipmentAndResultsScreen->panels[player].values[category] = value;
     }
 }
 
@@ -99,47 +113,29 @@ void Equip_CycleEquipmentChoice(s32 player, s32 step) {
  * Shows the badge model of a player's chosen equipment. The scene owns the labels.
  * @param player Player slot.
  * @param category Equipment column.
- * @param choice Index of the chosen entry in the column table.
+ * @param choice Index of the chosen entry in the column table. An index outside the table shows no badge.
  */
 void Equip_ShowEquipChoice(s32 player, s32 category, s32 choice) {
-    EquipEntry *table;
-    EquipmentScreen *screen = g_equipmentAndResultsScreen;
+    const EquipmentPanel *panel = rack_panel(player);
+    const EquipEntry *table = nullptr;
+    s32 count = 0;
 
-    if (screen->panels[player].mode == 0) {
+    if (panel == nullptr || panel->mode == EQUIP_MODE_FIXED) {
         return;
     }
-    if (screen->panels[player].mode == 1) {
-        switch (category) {
-        case 0:
-            table = g_loadoutColumnOneItems;
-            break;
-        case 1:
-            table = g_loadoutWeaponItems;
-            break;
-        case 2:
-            table = g_loadoutColumnFourItems;
-            break;
-        default:
-            Model_SetPreviewModel(screen->badges[player], 0);
-            return;
-        }
-    } else {
-        switch (category) {
-        case 0:
-        case 1:
-            table = g_loadoutColumnOneItems;
-            break;
-        case 2:
-        case 3:
-            table = g_loadoutWeaponItems;
-            break;
-        case 4:
-            table = g_loadoutColumnFourItems;
-            break;
-        default:
-            Model_SetPreviewModel(screen->badges[player], 0);
-            return;
-        }
+    /* The three column rack shows columns 0, 2 and 4 of the free one. */
+    const bool inRack = category >= 0 && category < RACK_COLUMNS;
+    const s32 column = !inRack ? -1 : panel->mode == RACK_MODE_SHORT ? category * 2 : category;
+    if (column == 0 || column == 1) {
+        table = g_loadoutColumnOneItems;
+        count = 4;
+    } else if (column == 2 || column == 3) {
+        table = g_loadoutWeaponItems;
+        count = 8;
+    } else if (column == 4) {
+        table = g_loadoutColumnFourItems;
+        count = 3;
     }
-    Model_SetPreviewModel(screen->badges[player], table[choice].resource);
+    const s32 resource = table != nullptr && choice >= 0 && choice < count ? table[choice].resource : 0;
+    Model_SetPreviewModel(g_equipmentAndResultsScreen->badges[player], resource);
 }

@@ -43,7 +43,7 @@ int G_BadgesStat(int player, int stat, int *value) {
     if (!value || player < 0 || player >= BADGES_PLAYERS) {
         return MOTECH_ERR_INVALID;
     }
-    const unsigned char *record = ProfileStorage() + PROFILE_RECORD_BYTES * player;
+    const unsigned char *record = ProfileStorage() + (size_t)PROFILE_RECORD_BYTES * (size_t)player;
     switch (stat) {
     case BADGES_STAT_KILLS:
         *value = g_playerStatisticsAccumulatedKills[player][0];

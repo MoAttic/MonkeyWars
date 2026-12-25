@@ -40,3 +40,15 @@ int Sys_CvarInt(const void *registry, const char *name, int *value) {
     *value = 0;
     return MOTECH_OK;
 }
+
+int motech_engine_reset_rng(void *engine);
+
+/**
+ * Restarts the random layers of an engine.
+ * @param engine Ignored.
+ * @return MOTECH_OK.
+ */
+int motech_engine_reset_rng(void *engine) {
+    (void)engine;
+    return MOTECH_OK;
+}

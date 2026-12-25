@@ -191,9 +191,9 @@ static int quickmatch_seat_setup(int humans, CL_QuickMatchSetup *setup_in, int l
         Join_SeatJoinRequests();
     }
 
-    g_gameSettings.laps = setup.minutes;
-    g_gameSettings.players = setup.frag_limit;
-    g_gameSettings.trialScore = setup.tag_limit;
+    g_gameSettings.laps = (s8)setup.minutes;
+    g_gameSettings.players = (s8)setup.frag_limit;
+    g_gameSettings.trialScore = (s8)setup.tag_limit;
     g_gameSettings.trialOther = 0;
     g_gameSettings.firstMultiplayerWeaponEnabled = setup.weapons[0];
     for (i = 0; i < 9; i++) {
@@ -233,20 +233,19 @@ int Frontend_RunRunnerRequest(int owner) {
     RunnerMatch seated;
     CL_QuickMatchSetup setup;
     s32 i;
-    int flags;
 
     if (Runner_TakeCheats()) {
         /* Opens every cheat as the unlock code does. The runner is told how many opened and which, one bit each. */
         Cheat_UnlockAll();
-        flags = 0;
+        u32 flags = 0;
         s32 opened = 0;
         for (i = 0; i < CHEAT_COUNT; i++) {
             if (!Cheat_Locked(i)) {
-                flags |= 1 << i;
+                flags |= 1u << (u32)i;
                 opened++;
             }
         }
-        Runner_NoteCheats(opened, flags);
+        Runner_NoteCheats(opened, (int)flags);
     }
     /* A runner scenario asks first. Otherwise a player's console command (map, demo) may have queued a match. */
     if (!Runner_TakeMatch(owner, &match)) {
@@ -261,12 +260,13 @@ int Frontend_RunRunnerRequest(int owner) {
     }
     seated = match;
     for (i = 0; i < RUNNER_SEATS; i++) {
-        s32 tries, j, taken;
+        s32 tries, j;
+        bool taken;
         for (tries = 0; seated.characters[i] < 0 && tries < 64; tries++) {
             /* Quickmatch seats four different characters: draw again on one an earlier seat holds. */
             seated.characters[i] = Random_ChooseRandomCharacter();
-            for (taken = 0, j = 0; j < i; j++) {
-                taken |= seated.characters[j] == seated.characters[i];
+            for (taken = false, j = 0; j < i; j++) {
+                taken = taken || seated.characters[j] == seated.characters[i];
             }
             if (taken) {
                 seated.characters[i] = -1;

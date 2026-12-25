@@ -1,5 +1,5 @@
-#include <string.h>
 #include "include_asm.h"
+#include "PORT/GAME_FAIL.H"
 #include "COMMON/LONE/HUD_REFERENCE_VIEWPORT_HEIGHT.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/OSVISCALE.H"
@@ -25,42 +25,46 @@ extern s32 g_frontendCurrentVideoModeIndex;
 extern FrontendVideoDimensions g_frontendRegionVideoModes[2][5];
 extern struct FrontendVideoModeParameters g_frontendDefaultVideoModes[];
 extern RecGobjinstSampleBoneTranslation g_frontendVideoModeRenderConfigs[];
-static inline void set_config(int a,int b,int c,int d,int e) {
-        g_frontendViDitherFilterEnabled = a;
-        g_geometryAntialiasingEnabled = b;
-        g_frontendVideoModeVariantBit = c;
-        g_geometryTextureFilterOverride = d;
-        g_geometryTexturePerspectiveOverride = e;
+/** Video modes with a render configuration: the index a screen mode may take. */
+enum { SCREEN_MODE_COUNT = 3 };
+
+/** The largest width or height a viewport takes, which keeps the fixed point scales inside 32 bits. */
+enum { SCREEN_VIEWPORT_MAX = 65536 };
+
+static inline void set_config(const RecGobjinstSampleBoneTranslation *config) {
+    g_frontendViDitherFilterEnabled = config->x;
+    g_geometryAntialiasingEnabled = config->y;
+    g_frontendVideoModeVariantBit = config->z;
+    g_geometryTextureFilterOverride = config->pad0;
+    g_geometryTexturePerspectiveOverride = config->pad1;
 }
-static inline void set_mode(s32 *videoMode) {
-        g_hudReferenceViewportWidth = (s32) videoMode[0];
-        g_hudReferenceViewportHeight = (s32) videoMode[1];
-        Frontend_SetVideoModeAndViewports(videoMode[0], videoMode[1], videoMode[2], videoMode[3], videoMode[4], videoMode[5]);
+
+static inline void set_mode(const struct FrontendVideoModeParameters *mode) {
+    g_hudReferenceViewportWidth = mode->width;
+    g_hudReferenceViewportHeight = mode->viewportHeight;
+    Frontend_SetVideoModeAndViewports((unsigned)mode->width, mode->viewportHeight, mode->offsetX, mode->offsetY, mode->borderX,
+                                      mode->borderY);
 }
+
+/** Puts the screen mode the index names on screen, and picks the index by memory size when none is chosen yet. */
 void Frontend_ApplyVideoMode(void) {
-    char *unusedPointer;
-    s32 unusedValue;
-    s32 unusedValue1;
-    struct FrontendVideoModeParameters *videoMode;
-    videoMode = NULL;
+    const struct FrontendVideoModeParameters *videoMode;
+
     g_gameSession.players->word38 = 2;
     if (g_frontendCurrentVideoModeIndex == -1) {
-        if (Defs_GetMemorySize() != 0x400000) {
-            g_frontendCurrentVideoModeIndex = 1;
-        } else {
-            g_frontendCurrentVideoModeIndex = 0;
-        }
+        g_frontendCurrentVideoModeIndex = Defs_GetMemorySize() != 0x400000 ? 1 : 0;
         g_gameSettings.resolution = (u8)g_frontendCurrentVideoModeIndex;
     }
-    switch(CONSOLE_TV_TYPE) {
-    case 1: videoMode=&((struct FrontendVideoModeParameters *)g_frontendRegionVideoModes)[g_frontendCurrentVideoModeIndex];break;
-    case 0:case 2:videoMode=&g_frontendDefaultVideoModes[g_frontendCurrentVideoModeIndex];break;
+    if (g_frontendCurrentVideoModeIndex < 0 || g_frontendCurrentVideoModeIndex >= SCREEN_MODE_COUNT) {
+        G_Fatal("screen: no video mode %d", (int)g_frontendCurrentVideoModeIndex);
     }
-    if (videoMode != NULL) {
-        RecGobjinstSampleBoneTranslation config=g_frontendVideoModeRenderConfigs[g_frontendCurrentVideoModeIndex];
-        set_config(config.x,config.y,config.z,config.pad0,config.pad1);
-        set_mode((s32 *)videoMode);
-    }
+#if CONSOLE_TV_TYPE == 1
+    videoMode = &((const struct FrontendVideoModeParameters *)g_frontendRegionVideoModes)[g_frontendCurrentVideoModeIndex];
+#else
+    videoMode = &g_frontendDefaultVideoModes[g_frontendCurrentVideoModeIndex];
+#endif
+    set_config(&g_frontendVideoModeRenderConfigs[g_frontendCurrentVideoModeIndex]);
+    set_mode(videoMode);
 }
 
 extern unsigned short g_frontendVideoModeId;
@@ -79,10 +83,16 @@ void Frontend_SetVideoViewport(s32 width, s32 height, s32 x, s32 y, s32 borderX,
     u32 scaleY;
     s32 centerX, scaleX;
 
-    memcpy(mode, &g_videoModeLabels[(s16)g_frontendVideoModeId], 80);
-    hFirst = (u16)(mode->comRegs.hStart >> 16);
+    /* A viewport past these limits would overflow the centre and scale arithmetic below, and an empty one divides by zero. */
+    if (width < 1 || height < 1 || width > SCREEN_VIEWPORT_MAX || height > SCREEN_VIEWPORT_MAX || x < -SCREEN_VIEWPORT_MAX ||
+        x > SCREEN_VIEWPORT_MAX || y < -SCREEN_VIEWPORT_MAX || y > SCREEN_VIEWPORT_MAX || borderX < 0 ||
+        borderX > SCREEN_VIEWPORT_MAX || borderY < 0 || borderY > SCREEN_VIEWPORT_MAX) {
+        return;
+    }
+    *mode = g_videoModeLabels[(s16)g_frontendVideoModeId];
+    hFirst = (u16)(mode->comRegs.hStart >> 16u);
     hLast = (u16)mode->comRegs.hStart;
-    vFirst[0] = (u16)(mode->fldRegs[0].vStart >> 16);
+    vFirst[0] = (u16)(mode->fldRegs[0].vStart >> 16u);
     vLast[0] = (u16)mode->fldRegs[0].vStart;
     hLastOriginal = hLast;
     centerX = ((s16)hLast - (s16)hFirst) / 2 + (s16)hFirst - x;
@@ -90,15 +100,19 @@ void Frontend_SetVideoViewport(s32 width, s32 height, s32 x, s32 y, s32 borderX,
     scaleY = mode->fldRegs[0].yScale;
     hFirst = centerX - width / 2 + borderX / 2;
     hLast = centerX + width / 2 - borderX * 2;
-    vFirst[1] = (u16)(mode->fldRegs[1].vStart >> 16);
+    vFirst[1] = (u16)(mode->fldRegs[1].vStart >> 16u);
     vLast[1] = (u16)mode->fldRegs[1].vStart;
     centerY[1] = vFirst[1] + ((s16)vLast[1] - (s16)vFirst[1]) / 2;
     centerY[0] -= y;
     vFirst[0] = centerY[0] - height / 2 + borderY / 2;
     vLast[0] = centerY[0] + height / 2 - borderY * 2;
-    scaleY &= 0xFFFF0000;
-    scaleY |= (((height << 11) /
-        ((s16)vLast[0] - (s16)vFirst[0])) & 0xFFFF);
+    const s32 spanY = (s16)vLast[0] - (s16)vFirst[0];
+    const s32 spanX = (s16)hLast - (s16)hFirst;
+    if (spanY <= 0 || spanX <= 0) {
+        return; /* too small to scale: the mode of the table stays */
+    }
+    scaleY &= 0xFFFF0000u;
+    scaleY |= (u32)(height * 2048 / spanY) & 0xFFFFu;
     vLastOriginal[0] = (u16)mode->fldRegs[0].vStart;
     centerY[1] -= y;
     vFirst[1] = centerY[1] - height / 2 + borderY / 2;
@@ -106,7 +120,7 @@ void Frontend_SetVideoViewport(s32 width, s32 height, s32 x, s32 y, s32 borderX,
     vLast[1] = centerY[1] + height / 2 - borderY * 2;
     vLastOriginal[1] = (u16)mode->fldRegs[1].vStart;
     vLast[1] -= 3;
-    scaleX = (width << 10) / ((s16)hLast - (s16)hFirst);
+    scaleX = width * 1024 / spanX;
     if ((s16)vLastOriginal[0] < (s16)vLast[0]) vLast[0] = vLastOriginal[0];
     if ((s16)vLastOriginal[1] < (s16)vLast[1]) vLast[1] = vLastOriginal[1];
     if ((s16)hLastOriginal < (s16)hLast) hLast = hLastOriginal;
@@ -116,9 +130,9 @@ void Frontend_SetVideoViewport(s32 width, s32 height, s32 x, s32 y, s32 borderX,
     mode->fldRegs[1].origin = width * 2;
     mode->comRegs.width = width;
     mode->comRegs.xScale = scaleX;
-    mode->comRegs.hStart = ((u32)hFirst << 16) | hLast;
-    mode->fldRegs[0].vStart = ((u32)vFirst[0] << 16) | vLast[0];
-    mode->fldRegs[1].vStart = ((u32)vFirst[1] << 16) | vLast[1];
+    mode->comRegs.hStart = ((u32)hFirst << 16u) | (u32)hLast;
+    mode->fldRegs[0].vStart = ((u32)vFirst[0] << 16u) | (u32)vLast[0];
+    mode->fldRegs[1].vStart = ((u32)vFirst[1] << 16u) | (u32)vLast[1];
 }
 
 extern int g_frontendActiveVideoModeIndex;
@@ -172,22 +186,24 @@ extern int g_frontendVideoModeVariantBit;
 extern unsigned int VideoModeIds[3][8];
 
 void Frontend_SetVideoModeAndViewports(unsigned width, int viewportHeight, int offsetX, int offsetY, int borderX, int borderY) {
-    int flags = 0;
-    int region = 0;
+    unsigned flags = 0;
+#if CONSOLE_TV_TYPE == 0
+    const int region = 1;
+#else
+    const int region = 0;
+#endif
     GameplayCamera *node;
 
-    switch (CONSOLE_TV_TYPE) {
-    case 0: region = 1; break;
-    case 1: break;
-    case 2: region = 2; break;
-    }
     /* A mode is wide when its width passes the 4:3 width of the view height it is laid for. */
-    const int wide = width > (unsigned)g_hudReferenceViewportHeight * 4u / 3u;
-    if (wide) flags |= 4;
-    if (g_frontendVideoModeVariantBit) flags |= 2;
-    if (wide) flags |= 1;
+    const bool wide = width > (unsigned)g_hudReferenceViewportHeight * 4u / 3u;
+    if (wide) {
+        flags |= 4u | 1u;
+    }
+    if (g_frontendVideoModeVariantBit) {
+        flags |= 2u;
+    }
     g_frontendVideoModeId = VideoModeIds[region][flags];
-    Frontend_SetVideoViewport(width, viewportHeight, offsetX, offsetY, borderX, borderY);
+    Frontend_SetVideoViewport((s32)width, viewportHeight, offsetX, offsetY, borderX, borderY);
     node = g_gameSession.players->active.head;
     while (node) {
         node->viewLeft = 0.0f;

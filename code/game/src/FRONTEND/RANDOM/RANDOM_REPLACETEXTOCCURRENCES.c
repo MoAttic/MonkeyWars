@@ -26,7 +26,25 @@ void Random_SetSelectedStage(s32 first, s32 second) {
 static constexpr size_t REPLACE_TEXT_BYTES = 200;
 
 /**
- * Replaces every occurrence of the second string in the first with the third, in place.
+ * Appends bytes to the working buffer of a replacement, and stops the run when they do not fit with a terminator.
+ * @param buffer The working buffer.
+ * @param used Bytes held so far.
+ * @param bytes What to append.
+ * @param length How many bytes.
+ * @return Bytes held now.
+ */
+static size_t replace_append(char buffer[REPLACE_TEXT_BYTES], size_t used, const char *bytes, size_t length) {
+    if (length >= REPLACE_TEXT_BYTES - used) {
+        (void)fprintf(stderr, "replace text: result of %zu bytes does not fit\n", used + length);
+        abort();
+    }
+    memcpy(buffer + used, bytes, length);
+    return used + length;
+}
+
+/**
+ * Replaces every occurrence of the second string in the first with the third, in place. The text put in is not searched
+ * again, so a replacement that holds the searched text ends.
  * @param text Text edited in place.
  * @param find Text to look for.
  * @param replacement Text put in its place.
@@ -36,24 +54,21 @@ void Random_ReplaceTextOccurrences(char *text, char *find, char *replacement) {
     char buffer[REPLACE_TEXT_BYTES];
     const size_t findLength = strlen(find);
     const size_t replacementLength = strlen(replacement);
-    char *match;
+    const char *rest = text;
+    const char *match;
+    size_t used = 0;
 
-    if (findLength == 0) {
+    if (findLength == 0 || strstr(text, find) == nullptr) {
         return;
     }
-    while ((match = strstr(text, find)) != NULL) {
-        const size_t before = (size_t)(match - text);
-        const size_t after = strlen(match + findLength);
-
-        if (before + replacementLength + after >= REPLACE_TEXT_BYTES) {
-            (void)fprintf(stderr, "replace text: result of %zu bytes does not fit\n", before + replacementLength + after);
-            abort();
-        }
-        memcpy(buffer, text, before);
-        memcpy(buffer + before, replacement, replacementLength);
-        memcpy(buffer + before + replacementLength, match + findLength, after + 1);
-        strcpy(text, buffer);
+    while ((match = strstr(rest, find)) != nullptr) {
+        used = replace_append(buffer, used, rest, (size_t)(match - rest));
+        used = replace_append(buffer, used, replacement, replacementLength);
+        rest = match + findLength;
     }
+    used = replace_append(buffer, used, rest, strlen(rest));
+    buffer[used] = '\0';
+    memcpy(text, buffer, used + 1);
 }
 
 /* Applies the selected rule settings and refreshes the menu state. */
@@ -61,73 +76,100 @@ void Random_ReplaceTextOccurrences(char *text, char *find, char *replacement) {
 
 #include "COMMON/LONE/g_currentStagePreset.H"
 #include "COMMON/GAME_SESSION.H"
-extern void Random_InitGameStatus(f32,s32,s32,s32,s32,s32,s32);
 extern s32 Random_GetStageTransitionResource(void);
 extern void Match_StartMatchTransition(GameSession *, s32);
+
+/** The limits and switches of one match type. */
+typedef struct MatchRules {
+    s32 mode, fragTagLimit, otherLimit;
+    bool fragTag, teams, ctf;
+} MatchRules;
+
+/**
+ * Starts the match status block: the limits and switches, the time limit scaled by 900 (15 in controller modes 2 and 3,
+ * -1 when there is no limit), and empty score and count rows.
+ * @param duration Time limit in the units of the settings or of the stage.
+ * @param rules The limits and switches.
+ */
+static void match_begin(f32 duration, const MatchRules *rules) {
+    CGameStatus *status = &g_gameSettings.counters;
+    const bool shortClock = g_gameSettings.controllerMode == 2 || g_gameSettings.controllerMode == 3;
+
+    status->m_FragTagLimit = rules->fragTagLimit;
+    status->m_CTFPlayerWithFlag = 0;
+    status->otherLimit = rules->otherLimit;
+    status->m_bFragTagOn = rules->fragTag;
+    status->teams = rules->teams;
+    status->m_bCTFOn = rules->ctf;
+    status->timeLimit = duration * (shortClock ? 15.0f : 900.0f);
+    status->mask = 0xA00;
+    status->mode = rules->mode;
+    status->elapsed = 0;
+    for (s32 i = 0; i < 5; i++) {
+        status->scores[i] = 0;
+        status->counts[i] = 0;
+    }
+    status->round = 0;
+    if (status->timeLimit == 0.0f) {
+        status->timeLimit = -1.0f;
+    }
+    Match_StartMatchTransition(&g_gameSession, Random_GetStageTransitionResource());
+}
+
+/** Starts a frag tag match. Outside the custom match type the stage preset gives the limits. */
 void Random_StartFragTagMatch(void) {
- Shared_Game *g=&g_gameSettings;
- if(g->controllerMode != 0) Random_InitGameStatus((f32)g_currentStagePreset->time,0,g_currentStagePreset->score,g_currentStagePreset->other,1,0,0);
- else Random_InitGameStatus((f32)g->laps,0,g->trialScore,g->trialOther,1,0,0);
- Match_StartMatchTransition(&g_gameSession,Random_GetStageTransitionResource());
+    const Shared_Game *g = &g_gameSettings;
+    MatchRules rules = {0, g->trialScore, g->trialOther, true, false, false};
+    f32 duration = (f32)g->laps;
+
+    if (g->controllerMode != 0) {
+        duration = (f32)g_currentStagePreset->time;
+        rules.fragTagLimit = g_currentStagePreset->score;
+        rules.otherLimit = g_currentStagePreset->other;
+    }
+    match_begin(duration, &rules);
 }
 
-/* Applies the selected rule settings and refreshes the menu state. */
-
-
+/** Starts a capture the flag match. */
 void Random_StartCaptureTheFlagMatch(void) {
- Shared_Game *g=&g_gameSettings;
- if(g->controllerMode != 0) Random_InitGameStatus((f32)g_currentStagePreset->time,0,g_currentStagePreset->score,g_currentStagePreset->other,0,1,1);
- else Random_InitGameStatus((f32)g->laps,0,g->trialScore,g->trialOther,0,1,1);
- Match_StartMatchTransition(&g_gameSession,Random_GetStageTransitionResource());
+    const Shared_Game *g = &g_gameSettings;
+    MatchRules rules = {0, g->trialScore, g->trialOther, false, true, true};
+    f32 duration = (f32)g->laps;
+
+    if (g->controllerMode != 0) {
+        duration = (f32)g_currentStagePreset->time;
+        rules.fragTagLimit = g_currentStagePreset->score;
+        rules.otherLimit = g_currentStagePreset->other;
+    }
+    match_begin(duration, &rules);
 }
 
-/* Applies the selected rule settings and refreshes the menu state. */
-
-
+/** Starts a team match. */
 void Random_StartTeamMatch(void) {
- Shared_Game *g=&g_gameSettings;
- if(g->controllerMode != 0) Random_InitGameStatus((f32)g_currentStagePreset->time,g_currentStagePreset->limit,g_currentStagePreset->score,g_currentStagePreset->other,0,1,0);
- else Random_InitGameStatus((f32)g->laps,g_gameSettings.players,g->trialScore,g->trialOther,0,1,0);
- Match_StartMatchTransition(&g_gameSession,Random_GetStageTransitionResource());
+    const Shared_Game *g = &g_gameSettings;
+    MatchRules rules = {(int)g->players, g->trialScore, g->trialOther, false, true, false};
+    f32 duration = (f32)g->laps;
+
+    if (g->controllerMode != 0) {
+        duration = (f32)g_currentStagePreset->time;
+        rules.mode = g_currentStagePreset->limit;
+        rules.fragTagLimit = g_currentStagePreset->score;
+        rules.otherLimit = g_currentStagePreset->other;
+    }
+    match_begin(duration, &rules);
 }
 
-/* Applies the selected rule settings and refreshes the menu state. */
-
-
+/** Starts an individual match. */
 void Random_StartIndividualMatch(void) {
- Shared_Game *g=&g_gameSettings;
- if(g->controllerMode != 0) Random_InitGameStatus((f32)g_currentStagePreset->time,g_currentStagePreset->score,g_currentStagePreset->score,g_currentStagePreset->other,0,0,0);
- else Random_InitGameStatus((f32)g->laps,g_gameSettings.players,g->trialScore,g->trialOther,0,0,0);
- Match_StartMatchTransition(&g_gameSession,Random_GetStageTransitionResource());
-}
+    const Shared_Game *g = &g_gameSettings;
+    MatchRules rules = {(int)g->players, g->trialScore, g->trialOther, false, false, false};
+    f32 duration = (f32)g->laps;
 
-/* Starts the match status block: the frag tag limit, the second score limit, the frag tag, team and
- * capture-the-flag switches and the mode, the time limit scaled by 900 (15 in controller modes 2 and 3,
- * -1 when there is no limit), then clears the score and count rows. */
-static inline CGameStatus *GameCounters(void) { return &g_gameSettings.counters; }
-void Random_InitGameStatus(f32 duration, s32 mode, s32 fragTagLimit, s32 otherLimit,
-                     s32 fragTagOn, s32 teams, s32 ctfOn) {
-    s32 i;
-    GameCounters()->m_FragTagLimit = fragTagLimit;
-    GameCounters()->m_CTFPlayerWithFlag = 0;
-    GameCounters()->otherLimit = otherLimit;
-    GameCounters()->m_bFragTagOn = fragTagOn;
-    GameCounters()->teams = teams;
-    GameCounters()->m_bCTFOn = ctfOn;
-    if ((u32)(g_gameSettings.controllerMode - 2) < 2) {
-        GameCounters()->timeLimit = duration * 15.0f;
-    } else {
-        GameCounters()->timeLimit = duration * 900.0f;
+    if (g->controllerMode != 0) {
+        duration = (f32)g_currentStagePreset->time;
+        rules.mode = g_currentStagePreset->score;
+        rules.fragTagLimit = g_currentStagePreset->score;
+        rules.otherLimit = g_currentStagePreset->other;
     }
-    GameCounters()->mask = 0xA00;
-    GameCounters()->mode = mode;
-    GameCounters()->elapsed = 0;
-    for (i = 0; i < 5; i++) {
-        GameCounters()->scores[i] = 0;
-        GameCounters()->counts[i] = 0;
-    }
-    GameCounters()->round = 0;
-    if (GameCounters()->timeLimit == 0.0f) {
-        GameCounters()->timeLimit = -1.0f;
-    }
+    match_begin(duration, &rules);
 }

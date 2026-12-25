@@ -3,7 +3,7 @@
    20 points while the budget covers it; each entry then records mode 4 and its tier (points / 10)
    in g_joinRequestEntries and draws random tier items from the seventeen per tier in
    g_rewardItemTiers, copying the item's name in the current language, until it gets one that exists. */
-#include <string.h>
+#include <stdio.h>
 #include "TYPES.H"
 #include "include_asm.h"
 #include "FRONTEND/JOIN_RANDOMIZEJOINREQUESTENTRIES.H"
@@ -24,7 +24,8 @@ void Join_RandomizeJoinRequestEntries(s32 count, s32 level) {
     s32 pick;
     s32 last;
 
-    if (count <= 0) {
+    /* Three join requests and five difficulty levels. */
+    if (count <= 0 || count > 3 || level < 0 || level >= 5) {
         return;
     }
     for (i = 2, p = points + i; i >= 0; i--) {
@@ -56,7 +57,8 @@ void Join_RandomizeJoinRequestEntries(s32 count, s32 level) {
         do {
             pick = Graphu64_NextRandom() % 17;
             g_joinRequestEntries[i].id = g_rewardItemTiers[tier * 17 + pick].id;
-            strcpy(g_joinRequestEntries[i].name, g_rewardItemTiers[tier * 17 + pick].text[g_gameSettings.language]);
+            (void)snprintf(g_joinRequestEntries[i].name, sizeof g_joinRequestEntries[i].name, "%s",
+                           g_rewardItemTiers[tier * 17 + pick].text[g_gameSettings.language]);
         } while (g_joinRequestEntries[i].id == -1);
     }
 }

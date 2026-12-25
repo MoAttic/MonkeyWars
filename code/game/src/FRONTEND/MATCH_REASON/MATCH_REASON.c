@@ -131,6 +131,8 @@ s32 Frontend_GetMatchEndReason(void) {
             return MATCH_END_TAG_LIMIT;
         }
         break;
+    default:
+        break;
     }
     return g_gameSettings.counters.enabled == 1;
 }

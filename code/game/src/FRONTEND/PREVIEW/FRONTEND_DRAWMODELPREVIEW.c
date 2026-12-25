@@ -191,7 +191,8 @@ void *Preview_InitModelPreview(ModelPreview *self, s32 id, s32 modelKind, s32 pr
     self->pitchDegrees = pitchDegrees;
     draw = &self->sub190;
     source = Scene_FindActorDefinition(&g_world, id, modelKind);
-    if (source == 0) {
+    /* The scale divides by both reference sizes, so a view with none places no model. */
+    if (source == 0 || g_hudReferenceViewportWidth <= 0 || g_hudReferenceViewportHeight <= 0) {
         self->modelLoaded = 0;
         return 0;
     }

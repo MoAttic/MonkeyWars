@@ -1,4 +1,5 @@
-#include <string.h>
+#include <stdio.h>
+
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "../../MENU/SELECTION/SELECT_EVENTS.H"
 #include "include_asm.h"
@@ -34,7 +35,8 @@ static void join_seat_model(int row, s32 variant, s32 model) {
 
     g_joinRequestEntries[row].variant = variant;
     g_joinRequestEntries[row].id = entry->id;
-    strcpy(g_joinRequestEntries[row].name, entry->text[g_gameSettings.language]);
+    (void)snprintf(g_joinRequestEntries[row].name, sizeof g_joinRequestEntries[row].name, "%s",
+                   entry->text[g_gameSettings.language]);
     g_joinRequestEntries[row].variantC = variant;
     Select_PlayCue(3713);
 }
@@ -57,6 +59,9 @@ s32 Frontend_SelectPreviousJoinModel(void *unused0, void *unused1, void *unused2
         return MOTECH_ERR_INVALID;
     }
     variant = g_joinRequestEntries[row].variant;
+    if (variant < 0 || variant >= 3) {
+        return MOTECH_ERR_INVALID;
+    }
     model = Join_FindJoinModelIndex(variant, g_joinRequestEntries[row].id);
     do {
         variant--;
@@ -91,6 +96,9 @@ s32 Frontend_SelectNextJoinModel(void *unused0, void *unused1, void *unused2, s3
         return MOTECH_ERR_INVALID;
     }
     variant = g_joinRequestEntries[row].variant;
+    if (variant < 0 || variant >= 3) {
+        return MOTECH_ERR_INVALID;
+    }
     model = Join_FindJoinModelIndex(variant, g_joinRequestEntries[row].id);
     do {
         variant++;

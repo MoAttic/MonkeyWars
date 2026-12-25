@@ -1,147 +1,150 @@
-#include "TYPES.H"
-#include "COMMON/ITEMRECAT20V1.H"
-#include "COMMON/RESIDENT_EVENT_HANDLER.H"
-#include "COMMON/INTEGERSTATEB0.H"
-#include "COMMON/MENULISTSCREEN.H"
-#include "COMMON/SELECTIONSCREENSTATE.H"
-#include "COMMON/SHARED_GAMESLOT.H"
-#include "COMMON/MENU_OPTIONS_AND_RESULTS.H"
-#include "TYPES.H"
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/**
+ * @module Awards the medals a player earned at the end of a match and lists the first two new ones.
+ */
 #include "ACHIEVE/achieve_match_setup.H"
 #include "COMMON/PLAYERPROFILES.H"
-
-/* Awards earned end-of-match unlocks and lists the first two new rewards. */
-
-extern s32 Defs_TestBit(void *bitArray, s32 index);
-
-extern void Defs_SetBitValue(u8 *, s32, s32);
-
-
 #include "COMMON/PROFILE_FIELDS.H"
 #include "COMMON/RUNTIME_GLOBALS.H"
+#include "COMMON/SHARED_GAMESLOT.H"
+#include "TYPES.H"
+
+extern s32 Defs_TestBit(void *bitArray, s32 index);
+extern void Defs_SetBitValue(u8 *, s32, s32);
+
 #define g_matchAchievementQualificationFlagA (*((u8 *)(SettingsStorage() + 0x24)))
- /* MIXED Frontend_AwardMatchAchievements */
-void Frontend_AwardMatchAchievements(s32 player, s32 *awarded) {
-    Shared_PlayerSettingsRecord *status;
-    Shared_Game *globals;
-    CGameStatus *rules;
 
-    f32 elapsed;
+/** Local players with a profile, the medals of the play counts and the new medals a match lists. */
+enum { AWARD_PLAYERS = 4, AWARD_PLAY_MEDALS = 36, AWARD_LISTED = 2 };
 
-    u32 ok;
-    s32 score;
+/** A time limit past this is no real one, and converting it to an integer would be undefined. */
+static constexpr f32 AWARD_TIME_LIMIT_MAX = 1.0e9f;
+
+/** The new medals of one match. */
+typedef struct AwardList {
+    u8 *bits;
+    s32 *awarded;
     s32 count;
-    s32 i;
+} AwardList;
 
-    count = 0;
+/**
+ * Tells whether the profile lacks a medal.
+ * @param list The list of the player.
+ * @param medal The medal.
+ * @return True when the medal is not earned yet.
+ */
+static bool award_open(const AwardList *list, s32 medal) {
+    return Defs_TestBit(list->bits, medal) == 0;
+}
+
+/**
+ * Gives the player a medal and lists it while there is room.
+ * @param list The list of the player.
+ * @param medal The medal.
+ */
+static void award_give(AwardList *list, s32 medal) {
+    Defs_SetBitValue(list->bits, medal, 1);
+    if (list->count < AWARD_LISTED) {
+        list->awarded[list->count++] = medal;
+    }
+}
+
+/**
+ * Tells whether a score was reached quickly enough: in a short match type, or with few minutes played.
+ * @param score The score of the player.
+ * @param target The score the medal asks for.
+ * @param flag_limit The match types below this number count without a clock.
+ * @param minutes The minutes the medal allows.
+ * @return True when the medal is earned.
+ */
+static bool award_quick(s32 score, s32 target, u32 flag_limit, f32 minutes) {
+    if (score < target) {
+        return false;
+    }
+    if (g_matchAchievementQualificationFlagA - 1U < flag_limit) {
+        return true;
+    }
+    const f32 limit = g_gameSettings.counters.timeLimit;
+    if (!(limit >= 0.0f && limit < AWARD_TIME_LIMIT_MAX)) {
+        return false;
+    }
+    const f32 elapsed = (f32)(s32)(limit * (1.0f / 15.0f) * (1.0f / 60.0f));
+    return (f32)g_gameSettings.laps - elapsed <= minutes;
+}
+
+/**
+ * Tells whether the match was long and hard enough for the medals of a whole match.
+ * @return True for at least ten minutes and a frag limit of at least twenty.
+ */
+static bool award_long_match(void) {
+    return g_gameSettings.laps >= 10 && g_gameSettings.players >= 20;
+}
+
+/**
+ * Tells whether every other player is a human who finished at least ten ahead of this one.
+ * @param player The player.
+ * @return True when so.
+ */
+static bool award_all_others_ahead(s32 player) {
+    const s32 score = g_gameSettings.playerSettings[player].score;
+    for (s32 i = 0; i < AWARD_PLAYERS; i++) {
+        const Shared_PlayerSettingsRecord *other = &g_gameSettings.playerSettings[i];
+        if (i != player && (other->enabled != 1 || other->locked != 0 || other->score - score < 10)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+/**
+ * Gives a human of the finished match the medals it earned.
+ * @param player Player slot 0 to 3.
+ * @param awarded Receives the first two new medals, -1 for none. Another slot changes nothing but these.
+ */
+void Frontend_AwardMatchAchievements(s32 player, s32 *awarded) {
+    if (awarded == nullptr) {
+        return;
+    }
     awarded[0] = -1;
     awarded[1] = -1;
-    if (Achieve_MatchQualifies() == 0) {
+    if (player < 0 || player >= AWARD_PLAYERS || Achieve_MatchQualifies() == 0) {
         return;
     }
-    status = &g_gameSettings.playerSettings[player];
-    if (status->enabled != 1) {
+    const Shared_PlayerSettingsRecord *status = &g_gameSettings.playerSettings[player];
+    if (status->enabled != 1 || status->locked != 0) {
         return;
     }
-    if (status->locked != 0) {
-        return;
-    }
-    for (i = 0; i < 36; i++) {
-        if (Defs_TestBit(g_localPlayerProfiles[player].achievementFlags, i) == 0 && g_localPlayerProfiles[player].plays[i] >= 2) {
-            Defs_SetBitValue(g_localPlayerProfiles[player].achievementFlags, i, 1);
-            if (count < 2) {
-                awarded[count++] = i;
-            }
+    AwardList list = {g_localPlayerProfiles[player].achievementFlags, awarded, 0};
+    for (s32 i = 0; i < AWARD_PLAY_MEDALS; i++) {
+        if (award_open(&list, i) && g_localPlayerProfiles[player].plays[i] >= 2) {
+            award_give(&list, i);
         }
     }
-    if (Defs_TestBit(g_localPlayerProfiles[player].achievementFlags, 36) == 0) {
-        ok = 0;
-        if ((g_matchAchievementQualificationFlagA - 1U < 5 && status->score >= 15) ||
-            ((rules = &g_gameSettings.counters)->timeLimit >= 0.0f && status->score >= 15 &&
-             (elapsed = rules->timeLimit * (1.0f / 15.0f),
-              elapsed = (f32) (s32) (elapsed * (1.0f / 60.0f)),
-              (f32) g_gameSettings.laps - elapsed) <= 5.0f)) {
-            ok = 1;
-        }
-        if (ok == 1) {
-            Defs_SetBitValue(g_localPlayerProfiles[player].achievementFlags, 36, 1);
-            if (count < 2) {
-                awarded[count++] = 36;
-            }
-        }
+    if (award_open(&list, 36) && award_quick(status->score, 15, 5, 5.0f)) {
+        award_give(&list, 36);
     }
-    if (Defs_TestBit(g_localPlayerProfiles[player].achievementFlags, 37) == 0) {
-        ok = 0;
-        if ((g_matchAchievementQualificationFlagA - 1U < 10 && status->score >= 25) ||
-            ((rules = &g_gameSettings.counters)->timeLimit >= 0.0f && status->score >= 25 &&
-             (elapsed = rules->timeLimit * (1.0f / 15.0f),
-              elapsed = (f32) (s32) (elapsed * (1.0f / 60.0f)),
-              (f32) g_gameSettings.laps - elapsed) <= 10.0f)) {
-            ok = 1;
-        }
-        if (ok == 1) {
-            Defs_SetBitValue(g_localPlayerProfiles[player].achievementFlags, 37, 1);
-            if (count < 2) {
-                awarded[count++] = 37;
-            }
-        }
+    if (award_open(&list, 37) && award_quick(status->score, 25, 10, 10.0f)) {
+        award_give(&list, 37);
     }
-    if (Defs_TestBit(g_localPlayerProfiles[player].achievementFlags, 38) == 0 && status->score == 0 &&
-        (globals = &g_gameSettings)->laps >= 10 && globals->players >= 20) {
-        Defs_SetBitValue(g_localPlayerProfiles[player].achievementFlags, 38, 1);
-        if (count < 2) {
-            awarded[count++] = 38;
-        }
+    if (award_open(&list, 38) && status->score == 0 && award_long_match()) {
+        award_give(&list, 38);
     }
-    if (Defs_TestBit(g_localPlayerProfiles[player].achievementFlags, 39) == 0 && status->total >= 5) {
-        Defs_SetBitValue(g_localPlayerProfiles[player].achievementFlags, 39, 1);
-        if (count < 2) {
-            awarded[count++] = 39;
-        }
+    if (award_open(&list, 39) && status->total >= 5) {
+        award_give(&list, 39);
     }
-    if (Defs_TestBit(g_localPlayerProfiles[player].achievementFlags, 40) == 0 && (globals = &g_gameSettings)->players >= 20) {
-        score = status->score;
-        ok = 1;
-        for (i = 0; i < 4; i++) {
-            if (ok != 1) {
-                break;
-            }
-            if (player != i && (globals->playerSettings[i].enabled != 1 || globals->playerSettings[i].locked != 0 ||
-                                globals->playerSettings[i].score - score < 10)) {
-                ok = 0;
-            }
-        }
-        if (ok == 1) {
-            Defs_SetBitValue(g_localPlayerProfiles[player].achievementFlags, 40, 1);
-            if (count < 2) {
-                awarded[count++] = 40;
-            }
-        }
+    if (award_open(&list, 40) && g_gameSettings.players >= 20 && award_all_others_ahead(player)) {
+        award_give(&list, 40);
     }
-    if (Defs_TestBit(g_localPlayerProfiles[player].achievementFlags, 41) == 0 && g_localPlayerProfiles[player].wins > 1000) {
-        Defs_SetBitValue(g_localPlayerProfiles[player].achievementFlags, 41, 1);
-        if (count < 2) {
-            awarded[count++] = 41;
-        }
+    if (award_open(&list, 41) && g_localPlayerProfiles[player].wins > 1000) {
+        award_give(&list, 41);
     }
-    if (Defs_TestBit(g_localPlayerProfiles[player].achievementFlags, 42) == 0 && g_localPlayerProfiles[player].deaths > 1000) {
-        Defs_SetBitValue(g_localPlayerProfiles[player].achievementFlags, 42, 1);
-        if (count < 2) {
-            awarded[count++] = 42;
-        }
+    if (award_open(&list, 42) && g_localPlayerProfiles[player].deaths > 1000) {
+        award_give(&list, 42);
     }
-    if (Defs_TestBit(g_localPlayerProfiles[player].achievementFlags, 43) == 0 && status->rewardStatistic >= 10 &&
-        (globals = &g_gameSettings)->laps >= 10 && globals->players >= 20) {
-        Defs_SetBitValue(g_localPlayerProfiles[player].achievementFlags, 43, 1);
-        if (count < 2) {
-            awarded[count++] = 43;
-        }
+    if (award_open(&list, 43) && status->rewardStatistic >= 10 && award_long_match()) {
+        award_give(&list, 43);
     }
-    if (Defs_TestBit(g_localPlayerProfiles[player].achievementFlags, 44) == 0 && status->unknown02 == 0 &&
-        (globals = &g_gameSettings)->laps >= 10 && globals->players >= 20) {
-        Defs_SetBitValue(g_localPlayerProfiles[player].achievementFlags, 44, 1);
-        if (count < 2) {
-            awarded[count] = 44;
-        }
+    if (award_open(&list, 44) && status->unknown02 == 0 && award_long_match()) {
+        award_give(&list, 44);
     }
 }

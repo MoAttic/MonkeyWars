@@ -88,7 +88,7 @@ static int step_wrapped(int value, int delta, int low, int high) {
 /** Copies the rules into the state the screen shows. */
 static void read_rules(MatchOptions *options) {
     for (int i = 0; i < MATCH_LIMIT_COUNT; i++) {
-        options->limit[i] = *limit_setting(i);
+        options->limit[i] = (int)*limit_setting(i);
         options->limit_off[i] = !limit_used(g_currentResultMode.kind, i);
     }
     options->kill_friend = g_gameSettings.multiplayerRuleBytes[0] != 0;

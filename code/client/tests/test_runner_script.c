@@ -68,7 +68,7 @@ static void stick_extremes(void) {
     runner_script_poll(&script, &view, pads);
     Test_Check(pads[0].x == -128 && pads[0].y == 127 && pads[1].x == 0, "pad 1 alone holds the stick");
     runner_script_poll(&script, &view, pads);
-    Test_Check(pads[3].buttons == (RUNNER_A | RUNNER_DD), "every pad presses");
+    Test_Check(pads[3].buttons == ((unsigned)RUNNER_A | (unsigned)RUNNER_DD), "every pad presses");
 }
 
 /** A screen size mark holds at any size, and a size left changed fails naming both. */
@@ -111,7 +111,7 @@ static void pad_bounds(void) {
     for (long poll = 1000000000L; poll < 1000000600L; ++poll) {
         RunnerPad pad;
         runner_combat_pad(3, poll, &pad);
-        Test_Check(pad.x >= -60 && pad.x <= 60 && !(pad.buttons & RUNNER_START), "in range, never START");
+        Test_Check(pad.x >= -60 && pad.x <= 60 && !(pad.buttons & (unsigned)RUNNER_START), "in range, never START");
     }
 }
 

@@ -678,7 +678,7 @@ static void build_permutations(void)
     HOLD(RUNNER_Z, 90, "fire in the mode"),                                                                      \
     HOLD(RUNNER_B, 6, "weapon mode back"),                                                                       \
     HOLD(RUNNER_B, 90, "hold weapon mode"),                                                                      \
-    HOLD(RUNNER_B | RUNNER_Z, 60, "hold weapon mode and fire"),                                                  \
+    HOLD((unsigned)RUNNER_B | (unsigned)RUNNER_Z, 60, "hold weapon mode and fire"),                              \
     {RUNNER_STEP_ARMS_ALTERNATE, ALL, 0, 0, 0, note}
 static const RunnerStep arms_steps[] = {
     TO_MAIN_MENU,
@@ -763,20 +763,22 @@ int runner_weapon_find(const char *text)
 
 unsigned runner_weapon_needs(int weapon)
 {
-#define BOTH (RUNNER_PRIMARY_AMMO | RUNNER_ALTERNATE | RUNNER_ALTERNATE_AMMO)
+#define MARKER ((unsigned)RUNNER_PRIMARY_AMMO | (unsigned)RUNNER_ALTERNATE)
+#define BOTH (MARKER | (unsigned)RUNNER_ALTERNATE_AMMO)
     static const uint8_t needs[RUNNER_WEAPONS] = {
         RUNNER_ALTERNATE, /* Warhammer: a charged swing */
         BOTH, BOTH, BOTH, BOTH, BOTH,
         BOTH, /* Minigun: its shield draws on energy rounds */
         BOTH, BOTH, BOTH, BOTH,
-        RUNNER_PRIMARY_AMMO | RUNNER_ALTERNATE, /* Scorpion: its marker is free */
+        MARKER,                                 /* Scorpion: its marker is free */
         RUNNER_PRIMARY_AMMO,                    /* Napalm Gel: weapon mode sets off its gel, which is no mode */
         BOTH, BOTH, BOTH,
         RUNNER_ALTERNATE, RUNNER_ALTERNATE, /* Raptor Claw and Mite Bite */
-        RUNNER_PRIMARY_AMMO | RUNNER_PRIMARY_TARGET, /* Cerebral Bore */
+        (unsigned)RUNNER_PRIMARY_AMMO | (unsigned)RUNNER_PRIMARY_TARGET, /* Cerebral Bore */
         RUNNER_PRIMARY_AMMO, RUNNER_PRIMARY_AMMO, RUNNER_PRIMARY_AMMO,
     };
 #undef BOTH
+#undef MARKER
     return weapon >= 0 && weapon < RUNNER_WEAPONS ? needs[weapon] : 0;
 }
 

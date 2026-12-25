@@ -208,12 +208,12 @@ void runner_combat_pad(int pad, long poll, RunnerPad *out)
     /* The stick walks (Y forward and back) and turns (X). C up and C down look up and down, so a held C up pitches the
      * view into the ceiling: no combat pad presses either. */
     out->y = (int8_t)((t / 150) % 5 == 4 ? -50 : 70);      /* run forward, back off now and then */
-    if ((t / 40) % 3 == 1) out->buttons |= RUNNER_CL;     /* strafe left */
-    if ((t / 55) % 4 == 2) out->buttons |= RUNNER_CR;     /* strafe right */
-    if (t % 30 < 22) out->buttons |= RUNNER_Z;            /* fire in bursts */
-    if (t % 120 == 60) out->buttons |= RUNNER_R;          /* jump */
-    if (t % 240 == 10) out->buttons |= RUNNER_A;          /* next weapon */
-    if (t % 240 == 130) out->buttons |= RUNNER_B;         /* previous weapon */
+    if ((t / 40) % 3 == 1) out->buttons |= (uint16_t)RUNNER_CL; /* strafe left */
+    if ((t / 55) % 4 == 2) out->buttons |= (uint16_t)RUNNER_CR; /* strafe right */
+    if (t % 30 < 22) out->buttons |= (uint16_t)RUNNER_Z;        /* fire in bursts */
+    if (t % 120 == 60) out->buttons |= (uint16_t)RUNNER_R;      /* jump */
+    if (t % 240 == 10) out->buttons |= (uint16_t)RUNNER_A;      /* next weapon */
+    if (t % 240 == 130) out->buttons |= (uint16_t)RUNNER_B;     /* previous weapon */
 }
 
 static void fail(RunnerScript *script, const RunnerStep *step, const RunnerView *view, const char *why)
@@ -242,15 +242,15 @@ static const char *arms_fault(const RunnerArms *seat, unsigned needs, int condit
     if (!seat->seated || !seat->held) return "never held its weapon";
     if (condition == RUNNER_ARMS_LOCKED && seat->unlocked) return "has its alternate mode unlocked";
     if (!alternate) {
-        if (condition == RUNNER_ARMS_EMPTY && (needs & RUNNER_PRIMARY_AMMO))
+        if (condition == RUNNER_ARMS_EMPTY && (needs & (unsigned)RUNNER_PRIMARY_AMMO))
             return seat->primary || seat->alternate ? "fired with no ammunition" : NULL;
         /* The spawns decide whether an opponent stands in its sight, so it may fire or wait. */
-        if (!seat->primary) return needs & RUNNER_PRIMARY_TARGET ? NULL : "did not fire";
-        return (needs & RUNNER_PRIMARY_AMMO) && !seat->spent ? "fired without spending ammunition" : NULL;
+        if (!seat->primary) return needs & (unsigned)RUNNER_PRIMARY_TARGET ? NULL : "did not fire";
+        return (needs & (unsigned)RUNNER_PRIMARY_AMMO) && !seat->spent ? "fired without spending ammunition" : NULL;
     }
-    if (!(needs & RUNNER_ALTERNATE)) return seat->alternate ? "entered a mode it does not have" : NULL;
+    if (!(needs & (unsigned)RUNNER_ALTERNATE)) return seat->alternate ? "entered a mode it does not have" : NULL;
     if (condition == RUNNER_ARMS_LOCKED) return seat->alternate ? "entered its locked alternate mode" : NULL;
-    if (condition == RUNNER_ARMS_SHORT && (needs & RUNNER_ALTERNATE_AMMO))
+    if (condition == RUNNER_ARMS_SHORT && (needs & (unsigned)RUNNER_ALTERNATE_AMMO))
         return seat->alternate ? "entered its alternate mode one round short" : NULL;
     return seat->alternate ? NULL : "never entered its alternate mode";
 }

@@ -197,10 +197,10 @@ void G_PauseSnapshot(PauseView *view) {
         G_Fatal("pause: the brightness row is missing from options page %d", PAUSE_OPTIONS_OWNER);
     }
     view->gamma = pause_clamp((int)(Options_RowLevel(gamma_row) * (float)PAUSE_GAMMA_MAX + 0.5f), 0, PAUSE_GAMMA_MAX);
-    view->laps = g_gameSettings.laps;
-    view->players = g_gameSettings.players;
-    view->other = g_gameSettings.trialOther;
-    view->score = g_gameSettings.trialScore;
+    view->laps = (int)g_gameSettings.laps;
+    view->players = (int)g_gameSettings.players;
+    view->other = (int)g_gameSettings.trialOther;
+    view->score = (int)g_gameSettings.trialScore;
     view->count = s_match_count;
     view->count_cap = Join_CountOpenPlayerSlots();
     view->count_min = view->count_cap == 3 ? 1 : 0;

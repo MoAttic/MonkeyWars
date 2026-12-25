@@ -28,7 +28,7 @@ static int cheat_is_locked(int index) {
 }
 static void outputs(OptOutputs *out) {
     out->monitor_count = 1;
-    snprintf(out->monitor[0], sizeof out->monitor[0], "Panel");
+    (void)snprintf(out->monitor[0],sizeof out->monitor[0], "Panel");
 }
 static const char *credits_line(int index) {
     static const char *const lines[] = {"TEAM", "ONE", nullptr};
@@ -71,7 +71,7 @@ static void press(MwuiInput input) { Test_Check(UI_ScreenInput(input, 0, 0.0f, 0
  */
 static void at(int owner, int id, const char *what) {
     if (UI_ScreenTop(UI_LAYER_MENU) != owner || UI_SceneFocus(UI_LAYER_MENU) != id)
-        fprintf(stderr, "page %d row %d, wanted page %d row %d\n", UI_ScreenTop(UI_LAYER_MENU),
+        (void)fprintf(stderr, "page %d row %d, wanted page %d row %d\n", UI_ScreenTop(UI_LAYER_MENU),
                 UI_SceneFocus(UI_LAYER_MENU), owner, id);
     Test_Check(id > 0 && UI_ScreenTop(UI_LAYER_MENU) == owner && UI_SceneFocus(UI_LAYER_MENU) == id, what);
 }
@@ -104,7 +104,7 @@ static void check_cheats(void) {
     for (int i = 0; i < 4; ++i) {
         press(MWUI_IN_UP);
         at(PAGE_CHEATS, id_of(PAGE_CHEATS, cheats[i]), "up reaches each open cheat");
-        press(i & 1 ? MWUI_IN_RIGHT : MWUI_IN_ACCEPT);
+        press(i % 2 != 0 ?MWUI_IN_RIGHT : MWUI_IN_ACCEPT);
         at(PAGE_CHEATS, id_of(PAGE_CHEATS, cheats[i]), "a turned cheat keeps the cursor");
         Test_Check(s_cheats[indices[i]] == 1, "accept and right turn the cheat on");
     }

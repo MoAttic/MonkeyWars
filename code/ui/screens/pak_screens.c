@@ -25,7 +25,7 @@ enum { MAX_NODES = 56, TEXT_RING = 48, TEXT_BYTES = 96, MESSAGE_LINES = 5, MESSA
 #define QUARTER_W 70.0f
 #define ROW_H 8.0f
 
-/** Where the page reaches past the 4:3 rectangle on both sides, so a wide window has no bare rock beside it. */
+/** The fills, scanlines and band reach this far past the page on both sides, so a wide window has no bare rock beside it. */
 #define WIDE_X (-160.0f)
 #define WIDE_W 604.0f
 
@@ -426,7 +426,7 @@ static const char *dynamic_text(const char *key)
         const int status = prompt_press_confirm(line, sizeof line);
         if (status != MOTECH_OK && status != MOTECH_ERR_NOT_FOUND)
             return nullptr;
-        snprintf(out, TEXT_BYTES, status == MOTECH_OK ? "%s TO CONTINUE" : "%s", line);
+        (void)snprintf(out, TEXT_BYTES, status == MOTECH_OK ? "%s TO CONTINUE" : "%s", line);
     } else {
         return nullptr;
     }
@@ -459,7 +459,7 @@ static void register_screen(const UI_ScreenDef *def)
     if (status >= 0)
         status = UI_ScreenRegister(def);
     if (status < 0) {
-        fprintf(stderr, "Controller Pak screen %d refused (%s): %s\n", def->owner, motech_status_name(status), why);
+        (void)fprintf(stderr, "Controller Pak screen %d refused (%s): %s\n", def->owner, motech_status_name(status), why);
         abort();
     }
 }

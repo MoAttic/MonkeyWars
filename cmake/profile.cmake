@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Profiling build (preset "profile"): Tracy client (BSD-3-Clause, pinned) linked into the game, so every run
-# can be captured headless by a Tracy capture client: sampled call stacks for every function, zones at the platform
-# boundaries (code/debug/dbg_prof.h) and the frame mark. Off by default; a release build contains no Tracy code.
-option(RAGE_PROFILE "Link the Tracy profiler client (zones at the platform boundaries, sampling, frame marks)" OFF)
+# can be captured headless by a Tracy capture client, with sampled call stacks for every function. Off by default; a
+# release build contains no Tracy code.
+option(RAGE_PROFILE "Link the Tracy profiler client (sampling)" OFF)
 # Zone-only captures instrument the owners; sampled builds also need consumer frame pointers.
 function(rage_profile_attach)
     if(RAGE_PROFILE)
@@ -43,6 +43,5 @@ if(WIN32)
 endif()
 add_library(rage_profile INTERFACE)
 target_link_libraries(rage_profile INTERFACE Tracy::TracyClient)
-target_compile_definitions(rage_profile INTERFACE DBG_PROFILE=1)
 # Frame pointers and symbols stay: sampled stacks and function names come from the binary itself.
 target_compile_options(rage_profile INTERFACE -fno-omit-frame-pointer -g)

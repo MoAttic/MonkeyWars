@@ -9,9 +9,13 @@ target_include_directories(rw_game SYSTEM PRIVATE "$<TARGET_PROPERTY:shimmy,INTE
 # integer (or widened from one) is always an error: a 64-bit address truncated to 32 bits points at garbage. Never add
 # -w here: it also silences every -Werror= below (cmake/test_rw_game_gate.cmake). GCC names unsequenced access
 # sequence-point and reports void pointer casts under the two plain cast flags.
+# Each -Wno- names a diagnostic the game units raise today. int-conversion stays off because the data tables fill pointer
+# fields with integer words, so an implicit pointer to integer conversion is not refused.
 target_compile_options(rw_game PRIVATE -Werror=null-dereference -Werror=unused-result
     -Werror=pointer-to-int-cast -Werror=int-to-pointer-cast
-    ${RAGE_ORIGINAL_C_WARNING_FLAGS})
+    -Wno-braced-scalar-init -Wno-compare-distinct-pointer-types -Wno-constant-conversion -Wno-excess-initializers
+    -Wno-fortify-source -Wno-incompatible-function-pointer-types -Wno-incompatible-pointer-types -Wno-int-conversion
+    -Wno-pointer-sign -Wno-tautological-pointer-compare -Wno-unused-value -Wno-visibility)
 if(CMAKE_C_COMPILER_ID STREQUAL "GNU")
     target_compile_options(rw_game PRIVATE -Werror=sequence-point)
 else()

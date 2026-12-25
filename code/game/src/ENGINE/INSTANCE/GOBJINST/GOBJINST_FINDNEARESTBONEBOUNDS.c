@@ -173,7 +173,7 @@ selected:
     }
 }
 
-void Gobjinst_InitializePlacedActor(void *actorStorage, LevelPlacedActorRecord *placement, s32 mode, s32 index) {
+void Gobjinst_InitializePlacedActor(void *actorStorage, LevelPlacedActorRecord *placement, void *mode, s32 index) {
     void *resource0;
     void *resource1;
     s32 amountRaw;

@@ -175,7 +175,7 @@ typedef Packed CollisionBuildFace;
 extern void TransposeRecords(void *src, void *dst, s32 copyBack);
 
 extern void *g_spawnReferenceFloorPolygon;
-extern void Player_InitActorParts(SharedPlayer *player, LevelPlacedActorRecord *rec, s32 mode, s32 index);
+extern void Player_InitActorParts(SharedPlayer *player, LevelPlacedActorRecord *rec, void *mode, s32 index);
 #if defined(__has_include)
 #endif
 #endif

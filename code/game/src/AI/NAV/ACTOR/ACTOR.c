@@ -166,7 +166,7 @@ void Actor_InitSpawnedActor(LevelActor *source, Dest *actor, const struct ActorK
     actor->state12 = 0;
     actor->pending = 0;
     actor->routeCursor.state = 0;
-    ((actor->sound) = (void *)(0));
+    actor->sound = 0;
 #line 168
     actor->scale = scale;
     actor->entry_scale = scale;

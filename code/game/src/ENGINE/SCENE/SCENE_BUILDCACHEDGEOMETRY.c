@@ -362,7 +362,7 @@ void Scene_DrawVisibleInstances(Shared_World *world, GameplayCamera *camera) {
     Shared_World *scene;
     PlacedProp *props;
     PlacedProp *prop;
-    s32 model;
+    void *model;
     s32 sectorIndex;
     s32 sectorCount;
     u32 mask;
@@ -406,7 +406,7 @@ void Scene_DrawVisibleInstances(Shared_World *world, GameplayCamera *camera) {
         }
         Cache_MarkResourceInUse(0, ((struct CacheResourceNode *)(sector->resource)));
         model = ((struct CacheResourceNode *)(sector->resource))->data;
-        propSection = GetPackSection(((void *)(uintptr_t)(model)), 0);
+        propSection = GetPackSection(model, 0);
         propCount = propSection->count;
         props = propSection->props;
         for (i = 0; i < propCount; i++) {
@@ -458,7 +458,7 @@ void Scene_DrawVisibleInstances(Shared_World *world, GameplayCamera *camera) {
                 prop->flags = (u16)((u32)prop->flags | 0x200u);
             }
         }
-        staticSection = GetPackSection(((void *)(uintptr_t)(model)), 1);
+        staticSection = GetPackSection(model, 1);
         staticCount = staticSection->count;
         statics = staticSection->statics;
         for (i = 0; i < staticCount; i++) {

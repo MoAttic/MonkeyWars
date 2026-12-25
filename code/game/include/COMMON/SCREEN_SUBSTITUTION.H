@@ -12,7 +12,7 @@ static inline int ScreenMessage_UsesSubstitution(const void *text, const ScreenM
     /* The US Rev 1 linker alias overlays the start of a cinema text string. */
     u32 value = ((u32)bytes[0] << 24U) | ((u32)bytes[1] << 16U) |
                      ((u32)bytes[2] << 8U) | (u32)bytes[3];
-    return text == (const void *)(unsigned long)value;
+    return text == (const void *)(uintptr_t)value;
 }
 #else
 typedef u8 *ScreenMessageSubstitutionSource;

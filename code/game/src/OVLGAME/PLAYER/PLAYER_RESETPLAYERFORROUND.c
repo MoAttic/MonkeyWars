@@ -107,7 +107,7 @@ extern u8 g_Player_DrawPlayerBodyAndWeaponAddressEuX[];
 extern u8 g_Player_BuildWeaponHandTransformAddressEuX[];
 #define ACTORPART_PART1_T28C g_Player_BuildWeaponHandTransformAddressEuX
 #endif
-extern void Gobjinst_InitializePlacedActor(void *, void *, int, s32);
+extern void Gobjinst_InitializePlacedActor(void *, void *, void *, s32);
 extern void Actor_RequestActorState(void *, void *, s32);
 extern void Weaponai_ApplyWeaponSwitch(void *, void *);
 extern void Player_UpdatePlayerCamera(void *, void *);
@@ -115,7 +115,7 @@ extern void Player_UpdatePlayerCamera(void *, void *);
 #include "ACHIEVE/ACHIEVE.H"
 /* Initialises an actor and its embedded part at 0x2E8: sets the shared table pointers and flag bits (one flag
  * depends on g_gameSettings.local), runs the part setup calls, then copies the view's position into the actor. */
-void Player_InitActorParts(SharedPlayer *player, LevelPlacedActorRecord *rec, s32 mode, s32 index) {
+void Player_InitActorParts(SharedPlayer *player, LevelPlacedActorRecord *rec, void *mode, s32 index) {
     char *actor = (char *)player;
     SharedPlayer *record = (SharedPlayer *)player;
     LevelActor *part[2] = { (LevelActor *)player, &record->weapon };

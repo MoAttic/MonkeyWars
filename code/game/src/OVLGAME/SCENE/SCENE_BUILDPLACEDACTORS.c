@@ -106,7 +106,7 @@ void Scene_BuildPlacedActors(uintptr_t argument, struct ResourceLoadRequest *loa
     Shared_Placed extra;
     s32 n;
     LevelActor *objects;
-    s32 mode;
+    void *mode;
     struct CacheResourceBlockView *block;
     s32 nspawns;
     LevelNode *node;

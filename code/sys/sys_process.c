@@ -110,6 +110,7 @@ bool Sys_Traced(void) {
 static int wake_pipe[2] = {-1, -1};
 static atomic_int wake_installed;
 static pid_t tee_child;
+static pid_t tee_owner; /* A forked child inherits the exit step and must not end its parent's tee. */
 static int original_stderr = -1;
 static int tee_control = -1; /* A byte sent here ends the tee. */
 
@@ -318,7 +319,7 @@ static void tee_run(int stream, int control, int log) {
  * Ends the tee at exit: gives stderr back, asks the child to finish and reaps it.
  */
 static void finish_tee(void) {
-    if (!tee_child)
+    if (!tee_child || getpid() != tee_owner)
         return;
     (void)fflush(stderr);
     dup2(original_stderr, STDERR_FILENO);
@@ -366,6 +367,7 @@ void Sys_TeeStderr(const char *path) {
     }
     if (pid > 0) {
         tee_child = pid;
+        tee_owner = getpid();
         tee_control = control[0];
         if (dup2(stream[1], STDERR_FILENO) >= 0)
             (void)setvbuf(stderr, nullptr, _IONBF, 0);
@@ -398,10 +400,11 @@ bool Sys_Traced(void) {
     if (got <= 0)
         return false;
     text[got] = '\0';
-    const char *at = strstr(text, "TracerPid:");
+    /* Matched at a line start: the process name above it may hold the same text, but never a raw newline. */
+    const char *at = strstr(text, "\nTracerPid:");
     if (!at)
         return false;
-    at += strlen("TracerPid:");
+    at += strlen("\nTracerPid:");
     while (*at == ' ' || *at == '\t')
         ++at;
     return *at && *at != '0';

@@ -297,14 +297,15 @@ void Sys_FenceWait(Sys_Fence *fence, uint64_t value) {
 bool Sys_FenceWaitFor(Sys_Fence *fence, uint64_t value, uint32_t milliseconds) {
     if (Sys_FenceReached(fence, value))
         return true;
-    const uint64_t deadline = SDL_GetTicks() + milliseconds;
+    /* In nanoseconds: a millisecond clock ends a wait up to a millisecond early after a wake. */
+    const uint64_t deadline = SDL_GetTicksNS() + (uint64_t)milliseconds * 1000000u;
     Sys_MutexLock(fence->mutex);
     bool reached;
     while (!(reached = Sys_FenceReached(fence, value))) {
-        const uint64_t now = SDL_GetTicks();
+        const uint64_t now = SDL_GetTicksNS();
         if (now >= deadline)
             break;
-        (void)Sys_CondWaitFor(fence->cond, fence->mutex, (uint32_t)(deadline - now));
+        (void)Sys_CondWaitFor(fence->cond, fence->mutex, (uint32_t)((deadline - now + 999999u) / 1000000u));
     }
     Sys_MutexUnlock(fence->mutex);
     return reached;

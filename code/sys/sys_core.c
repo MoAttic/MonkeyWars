@@ -40,7 +40,8 @@ static SDL_Semaphore *tick_ready;
 static SDL_TimerID tick_timer;
 static SDL_AtomicInt tick_stopping, tick_in_flight;
 /* A callback never touches the semaphore once shutdown has set tick_stopping, so the semaphore is destroyed while
- * SDL is still initialised (Windows SDL drops its semaphore implementation in SDL_Quit). */
+ * SDL is still initialised (Windows SDL drops its semaphore implementation in SDL_Quit). The flag stays set until the
+ * next start, because a callback SDL picked before the removal can still run after shutdown has destroyed it. */
 static Uint64 SDLCALL signal_tick(void *user, SDL_TimerID id, Uint64 interval) {
     (void)id;
     SDL_AddAtomicInt(&tick_in_flight, 1);
@@ -56,6 +57,7 @@ bool Sys_StartTicks(uint32_t frequency) {
     if (!tick_ready)
         return false;
     const uint64_t interval = UINT64_C(1000000000) / frequency * (Sys_IfaceFault("core") ? 2 : 1);
+    SDL_SetAtomicInt(&tick_stopping, 0);
     tick_timer = SDL_AddTimerNS(interval, signal_tick, tick_ready);
     if (!tick_timer) {
         SDL_DestroySemaphore(tick_ready);
@@ -177,7 +179,6 @@ void Sys_Shutdown(void) {
     if (tick_ready) /* SDL_DestroySemaphore(NULL) calls through a null pointer on Windows */
         SDL_DestroySemaphore(tick_ready);
     tick_ready = NULL;
-    SDL_SetAtomicInt(&tick_stopping, 0);
     Sys_InputShutdown();
     Sys_VideoShutdown();
     SDL_Quit();

@@ -6,7 +6,7 @@ if(NOT CMAKE_SYSTEM_NAME STREQUAL "Linux")
 endif()
 
 foreach(module jobs timing host prepack)
-    set(test sys_edges_${module})
+    set(test sys_job_edges_${module})
     add_executable(${test} test_${module}.c)
     target_include_directories(${test} PRIVATE "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}/tests")
     target_compile_definitions(${test} PRIVATE _POSIX_C_SOURCE=200809L)
@@ -16,7 +16,7 @@ foreach(module jobs timing host prepack)
     set_tests_properties(${test} PROPERTIES LABELS unit TIMEOUT 10)
 endforeach()
 # The wake test shrinks its pipe, a Linux call.
-target_compile_definitions(sys_edges_host PRIVATE _GNU_SOURCE)
+target_compile_definitions(sys_job_edges_host PRIVATE _GNU_SOURCE)
 # The platform lifecycle of the tick test writes its user folders inside the build tree.
-set_tests_properties(sys_edges_timing PROPERTIES
+set_tests_properties(sys_job_edges_timing PROPERTIES
     ENVIRONMENT "XDG_CONFIG_HOME=${CMAKE_CURRENT_BINARY_DIR}/config;XDG_DATA_HOME=${CMAKE_CURRENT_BINARY_DIR}/data")

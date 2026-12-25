@@ -49,7 +49,7 @@ if(RAGE_SANITIZERS)
 endif()
 
 foreach(scene camera cinema messages effects particles)
-    set(name game_determinism_${scene})
+    set(name game_scene_determinism_${scene})
     add_test(NAME ${name} COMMAND ${target} ${scene})
     set_tests_properties(${name} PROPERTIES LABELS unit TIMEOUT 30)
 endforeach()

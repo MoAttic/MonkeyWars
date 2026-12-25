@@ -60,8 +60,9 @@ static int solve(const MwuiNode *root, float width, float height, MwuiBox *boxes
 
 static void test_registration(void) {
     UI_ScreensTitle();
-    static const int owners[] = {TITLE_OWNER_BOOT,  TITLE_OWNER_BACKDROP, TITLE_OWNER_MAIN, TITLE_OWNER_NEW_GAME,
-                                 TITLE_OWNER_PRESS, TITLE_OWNER_SIX,      TITLE_OWNER_PAIR, TITLE_OWNER_MATCH_WIPE};
+    static const int owners[] = {TITLE_OWNER_BOOT,       TITLE_OWNER_BACKDROP,   TITLE_OWNER_MAIN,
+                                 TITLE_OWNER_NEW_GAME,   TITLE_OWNER_PRESS,      TITLE_OWNER_SIX,
+                                 TITLE_OWNER_PAIR,       TITLE_OWNER_MATCH_WIPE, TITLE_OWNER_UNPACK_WIPE};
     assert(def_count == (int)(sizeof owners / sizeof owners[0]));
     for (size_t i = 0; i < sizeof owners / sizeof owners[0]; ++i) {
         assert(find(owners[i]) != NULL);
@@ -70,7 +71,9 @@ static void test_registration(void) {
     /* the wipe stands above the match start notice and lets it show through */
     assert(find(TITLE_OWNER_MATCH_WIPE)->layer == UI_LAYER_COVER);
     assert(find(TITLE_OWNER_MATCH_WIPE)->backdrop == UI_BACKDROP_CLEAR);
-    puts("ok: eight title screens register once each");
+    assert(find(TITLE_OWNER_UNPACK_WIPE)->layer == UI_LAYER_COVER);
+    assert(find(TITLE_OWNER_UNPACK_WIPE)->backdrop == UI_BACKDROP_CLEAR);
+    puts("ok: nine title screens register once each");
 }
 
 static void test_descriptors(void) {

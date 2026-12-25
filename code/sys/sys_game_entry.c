@@ -89,6 +89,7 @@
 #include "ui/ui_fade.h"
 #include "ui/ui_scene.h"
 #include "ui/ui_screen.h"
+#include "ui/ui_unpack_hold.h"
 
 #if !defined(__ANDROID__)
 #include "shimmy/uninstall.h"
@@ -347,10 +348,11 @@ typedef struct {
     const SysOptions *options;
     const char *base;
     int exit_code;
+    bool unpacked; /* this start unpacked a ROM */
 } StartupInboxCtx;
 
 static bool first_run_import_cb(const char *rom_path, char *err, size_t err_cap, void *ctx) {
-    (void)ctx;
+    StartupInboxCtx *startup = (StartupInboxCtx *)ctx;
     InstRom rom;
     if (inst_rom_load(&rom, &inst_game, rom_path) != INST_ROM_SUPPORTED) {
         snprintf(err, err_cap, "%s", rom.message[0] ? rom.message : "Unsupported ROM file");
@@ -375,6 +377,7 @@ static bool first_run_import_cb(const char *rom_path, char *err, size_t err_cap,
                  res.rejected_count ? res.rejected[0].reason : "Selected file is not a supported ROM");
         return false;
     }
+    startup->unpacked = true;
     (void)startup_bar_draw(&bar.plan, SYS_BOOT_STAGE_ASSETS, 0.0f);
     Sys_VideoSetPrewarmRange(bar.plan.start[SYS_BOOT_STAGE_SHADERS], 1.0f);
     return true;
@@ -406,6 +409,7 @@ static bool startup_inbox_task(void *ctx) {
             return false;
         }
         unpacked = res.installed_count > 0;
+        s->unpacked = unpacked;
         if (res.last_cpak_path[0])
             snprintf(boot_cpak_path, sizeof boot_cpak_path, "%s", res.last_cpak_path);
         if (!unpacked)
@@ -810,12 +814,35 @@ static MoTechGameModApi game_api;
 static const MoTechGameModApi *game_inner;
 
 /**
+ * Draws one picture of the held loading bar. The game has built no frame yet, so this one is opened and ended here.
+ */
+static void unpack_hold_render(void) {
+    uint32_t width = 0, height = 0;
+    (void)Sys_SetRenderSize(0, 0);
+    if (!Sys_RenderTargetSize(&width, &height) || width == 0 || height == 0)
+        return;
+    int status = R_FrameBegin(width, height);
+    if (status == MOTECH_OK) {
+        status = UI_Draw(R_RendererApi(), motech_engine_console(engine), (float)width, (float)height,
+                         mwui_theme_shared()->design_h);
+        const int ended = R_RendererApi()->end_frame(nullptr);
+        status = status == MOTECH_OK ? ended : status;
+    }
+    if (status != MOTECH_OK)
+        (void)fprintf(stderr, "render: the held loading bar was refused: %s\n", motech_status_name(status));
+}
+
+/**
  * Draws the menus at the phase of the build period over the frame up now, then runs the game's render.
  *
  * @param self The game's own state.
  * @param alpha Fraction from 0 to 1 between the previous and the newest tick.
  */
 static void game_render(void *self, double alpha) {
+    if (UI_UnpackHoldActive()) {
+        unpack_hold_render();
+        return;
+    }
     /* The cartridge builds a frame every second retrace, yet every render presents: a render with no built frame open
      * repeats the 3D and HUD of the last one and draws the menus afresh at the phase the build period stands at. */
     const double phase = G_FramePhase(alpha);
@@ -1300,6 +1327,24 @@ static int expansions_refresh(void *ctx) {
 
 static void menu_poll_inputs(void);
 
+/** Sounds the cue of the sweep over the held loading bar. */
+static int unpack_hold_cue(void) {
+    return menu_cue_play(TITLE_WHOOSH_CUE);
+}
+
+/**
+ * Steps the held loading bar. The press that dismisses it is taken here, so neither the menus nor the game read it.
+ */
+static void unpack_hold_tick(void) {
+    const MoTechConsole *con = motech_engine_console(engine);
+    const bool pressed = IN_ConsumeAnyButtonPress() && !(con && motech_console_is_open(con));
+    IN_ClearMenuInputs();
+    IN_PadClearPending();
+    const int status = UI_UnpackHoldTick(pressed, unpack_hold_cue);
+    if (status != MOTECH_OK)
+        (void)fprintf(stderr, "tick: the held loading bar was refused: %s\n", motech_status_name(status));
+}
+
 /**
  * Runs the scenario script of the tick, which does nothing without a scenario, and the menu inputs, then the game's
  * tick, then, on a tick that built a cartridge frame, steps the menus one frame and plays their open and close sounds.
@@ -1309,6 +1354,10 @@ static void menu_poll_inputs(void);
  */
 static void game_tick(void *self, double fixed_dt) {
     RageRunner_Poll();
+    if (UI_UnpackHoldActive()) {
+        unpack_hold_tick();
+        return; /* the boot sequence waits for the dismiss press and its sweep */
+    }
     menu_poll_inputs();
     game_inner->tick(self, fixed_dt);
     /* the cartridge steps its menu panels once a built frame, at most thirty times a second */
@@ -1793,6 +1842,8 @@ static int run_engine(const SysOptions *options, const char *base) {
         fprintf(stderr, "live: the live apply seam did not start\n");
         goto done;
     }
+    /* A start that unpacked a ROM holds its full loading bar until a press. A run with no screen has nobody to press. */
+    UI_UnpackHoldArm(inbox_ctx.unpacked && !Sys_CrashDetectHeadless());
     /* The scenario runner rig. Each call does nothing when no scenario runs. */
     static const SysFrameHooks frame_hooks = {.live_open = RageRunner_LiveOpen,
                                               .live_close = RageRunner_LiveClose,

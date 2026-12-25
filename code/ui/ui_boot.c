@@ -28,6 +28,9 @@ static struct {
     char stage[SYS_BOOT_TEXT_MAX + 1];
 } g_overlay;
 
+/* The held bar of a start that unpacked a ROM (ui_unpack_hold.h). */
+static bool g_hold;
+
 /**
  * Copies a caption into what the boot font sets: capitals, a character outside the atlas as a question mark, cut to the
  * most the bar lays out. A caption with no ink is left empty.
@@ -105,8 +108,14 @@ void UI_ProgressOverlaySet(bool active, float fraction, const char *stage)
         g_overlay.stage[0] = '\0';
 }
 
+void UI_BootHoldSet(bool active)
+{
+    g_hold = active;
+}
+
 void UI_Shutdown(void)
 {
+    g_hold = false;
     g_overlay.active = false;
     g_overlay.stage[0] = '\0';
     UI_FadeReset();
@@ -189,7 +198,10 @@ static int emit_bar_rect(const MoTechRendererApi *renderer, SysBarRect rect, MoT
 }
 
 /**
- * Draws the one boot bar over the menu: the same bar, percentage and stage text the start draws (sys_boot_bar.h).
+ * Draws the one boot bar: the same bar, percentage and stage text the start draws (sys_boot_bar.h).
+ * @param veil the alpha of the black under the bar: the rock shows through part of it, the held bar is opaque
+ * @param fraction the fill
+ * @param caption the stage text, or nullptr
  * @param assets the assets whose prompt font the texts are set in
  * @param renderer the renderer
  * @param target_w the target width, checked by the caller
@@ -197,21 +209,20 @@ static int emit_bar_rect(const MoTechRendererApi *renderer, SysBarRect rect, MoT
  * @return MOTECH_OK or the status the renderer refused with
  */
 static int draw_progress_overlay(const UI_Assets *assets, const MoTechRendererApi *renderer, float target_w,
-                                 float target_h)
+                                 float target_h, uint8_t veil, float fraction, const char *caption)
 {
-    /* Subtle dark veil over the rock backdrop + gold-to-orange boot progress bar + status caption. */
-    const MoTechQuad veil = {
+    const MoTechQuad under = {
         .dst = {0.0f, 0.0f, target_w, target_h},
-        .color = {0, 0, 0, 153},
+        .color = {0, 0, 0, veil},
     };
-    int status = renderer->draw_quad(renderer->self, &veil);
+    int status = renderer->draw_quad(renderer->self, &under);
     if (status != MOTECH_OK)
         return status;
 
     SysBootFont font;
     SysBootScene scene;
-    if (!overlay_font(assets, &font) || !sys_boot_scene(&font, (uint32_t)target_w, (uint32_t)target_h, g_overlay.fraction,
-                                                        g_overlay.stage[0] ? g_overlay.stage : nullptr, &scene)) {
+    if (!overlay_font(assets, &font) || !sys_boot_scene(&font, (uint32_t)target_w, (uint32_t)target_h, fraction, caption,
+                                                        &scene)) {
         static bool reported;
         if (!reported)
             (void)fprintf(stderr, "ui: the boot bar overlay cannot lay out its text\n");
@@ -240,13 +251,18 @@ int UI_FrameEmit(const UI_Assets *assets, const MoTechRendererApi *renderer, con
 {
     if (!frame_side(target_w) || !frame_side(target_h))
         return MOTECH_ERR_INVALID;
-    int status = UI_SceneEmit(assets, renderer, target_w, target_h);
+    /* The held bar lies under the scenes, so the whoosh sweep passes over it. */
+    int status = g_hold ? draw_progress_overlay(assets, renderer, target_w, target_h, 255, 1.0f, SYS_BOOT_HOLD_PROMPT)
+                        : MOTECH_OK;
+    if (status == MOTECH_OK)
+        status = UI_SceneEmit(assets, renderer, target_w, target_h);
     /* The session veil covers the whole frame the scenes drew, the title and every menu screen, and lies under the
      * startup bar and the console, as the cartridge fades the whole frame it built. */
     if (status == MOTECH_OK)
         status = UI_FadeEmit(renderer, target_w, target_h);
     if (status == MOTECH_OK && g_overlay.active)
-        status = draw_progress_overlay(assets, renderer, target_w, target_h);
+        status = draw_progress_overlay(assets, renderer, target_w, target_h, 153, g_overlay.fraction,
+                                       g_overlay.stage[0] ? g_overlay.stage : nullptr);
     if (status == MOTECH_OK && console)
         status = UI_ConsoleEmit(assets, renderer, console, target_w, target_h, design_h);
     return status;

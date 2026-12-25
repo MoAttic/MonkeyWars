@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The whoosh sweep that covers the main menu before it leaves to the title or the desktop and the
- *         press prompt blink. Plain counters, no screens and no clock: the game tick steps them.
+ * @module The whoosh sweep that covers the main menu before it leaves to the title or the desktop, or the held loading
+ *         bar before the boot sequence, and the press prompt blink. Plain counters, no screens and no clock: the game tick steps them.
  */
 #include "ui/screens/title_state.h"
 
@@ -13,11 +13,11 @@ static int frame;
 
 /**
  * Starts the whoosh sweep toward an exit.
- * @param exit TITLE_EXIT_TITLE or TITLE_EXIT_QUIT.
+ * @param exit TITLE_EXIT_TITLE, TITLE_EXIT_QUIT or TITLE_EXIT_BOOT.
  * @return 1 when the sweep started, 0 when one is already running or the exit is TITLE_EXIT_NONE.
  */
 int TitleWhoosh_Start(TitleExit exit) {
-    if (exit != TITLE_EXIT_TITLE && exit != TITLE_EXIT_QUIT) {
+    if (exit != TITLE_EXIT_TITLE && exit != TITLE_EXIT_QUIT && exit != TITLE_EXIT_BOOT) {
         return 0;
     }
     if (phase != TITLE_WHOOSH_IDLE) {

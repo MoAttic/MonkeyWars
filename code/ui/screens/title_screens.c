@@ -194,6 +194,19 @@ static const MwuiNode *match_wipe(void *state, int *focus_id) {
     return sweep_cover(&cover, MatchWipe_Frame());
 }
 
+/**
+ * Builds the sweep over the held loading bar: the current frame of the sweep and nothing else.
+ * @param state Unused.
+ * @param focus_id Receives zero.
+ * @return The root of the tree.
+ */
+static const MwuiNode *unpack_wipe(void *state, int *focus_id) {
+    static MwuiNode cover;
+    (void)state;
+    *focus_id = TITLE_ID_NONE;
+    return sweep_cover(&cover, TitleWhoosh_Frame());
+}
+
 /* The main menu in design units: a pane of glass 551 by 462 pixels large at 1080 lines, its five rows 77.6 pixels apart. */
 #define MAIN_PANEL_W 122.5f
 #define MAIN_ROW_H 15.25f
@@ -342,6 +355,9 @@ void UI_ScreensTitle(void) {
          NULL, NULL, &UI_SCREEN_DIALOG},
         {TITLE_OWNER_MATCH_WIPE, UI_BACKDROP_CLEAR, UI_LAYER_COVER, "Match start wipe", match_wipe, title_words,
          title_level, NULL, NULL, &UI_SCREEN_WIPE},
+        /* A boot screen: it sounds no menu cue, the hold plays its own whoosh. */
+        {TITLE_OWNER_UNPACK_WIPE, UI_BACKDROP_CLEAR, UI_LAYER_COVER, "Unpack hold wipe", unpack_wipe, title_words,
+         title_level, NULL, NULL, &UI_SCREEN_BOOT},
     };
     for (size_t i = 0; i < sizeof defs / sizeof defs[0]; ++i) {
         title_register(&defs[i]);

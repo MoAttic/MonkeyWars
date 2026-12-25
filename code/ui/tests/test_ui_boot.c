@@ -233,6 +233,28 @@ static void check_bar_inputs(const UI_Assets *assets)
 }
 
 /**
+ * Checks the held bar of a start that unpacked a ROM: opaque black over the target, the bar full, its percentage and the
+ * press prompt, and nothing once it is dropped or the UI is taken down.
+ * @param assets the assets
+ */
+static void check_hold(const UI_Assets *assets)
+{
+    static Recorder rec;
+    UI_BootHoldSet(true);
+    Test_Check(frame(assets, &rec, 640.0f, 480.0f) == MOTECH_OK, "the held bar draws");
+    /* "100%" and "PRESS ANY BUTTON", each with its shadow */
+    Test_Check(rec.quads == OVERLAY_HEAD + 2 * (4 + 14), "the black, the track, the fill and both texts draw");
+    const MoTechQuad *under = &rec.quad[0], *track = &rec.quad[1], *fill = &rec.quad[2];
+    Test_Check(under->dst.w == 640.0f && under->dst.h == 480.0f && under->color.a == 255, "the black is opaque");
+    Test_Check(fabsf(fill->dst.w - (track->dst.w - 2.0f * (fill->dst.x - track->dst.x))) <= 1.0f, "the bar is full");
+    UI_BootHoldSet(false);
+    Test_Check(frame(assets, &rec, 640.0f, 480.0f) == MOTECH_OK && rec.quads == 0, "a dropped hold draws nothing");
+    UI_BootHoldSet(true);
+    UI_Shutdown();
+    Test_Check(frame(assets, &rec, 640.0f, 480.0f) == MOTECH_OK && rec.quads == 0, "shutdown drops the hold");
+}
+
+/**
  * Runs the boot checks.
  * @return 0 when every check passes
  */
@@ -258,6 +280,7 @@ int main(void)
     for (size_t i = 0; i < TEST_MATRIX_SIZE_COUNT; ++i)
         check_bar_at(assets, &test_matrix_sizes[i]);
     check_bar_inputs(assets);
+    check_hold(assets);
 
     UI_Shutdown();
     UI_AssetsFree(assets);

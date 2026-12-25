@@ -18,7 +18,8 @@ enum {
     TITLE_OWNER_PRESS = 24,
     TITLE_OWNER_SIX = 27,
     TITLE_OWNER_PAIR = 33,
-    TITLE_OWNER_MATCH_WIPE = 20037 /* the same sweep over the match start notice */
+    TITLE_OWNER_MATCH_WIPE = 20037, /* the same sweep over the match start notice */
+    TITLE_OWNER_UNPACK_WIPE = 20039 /* the same sweep over the held loading bar */
 };
 
 /** Node ids of the focusable rows of the title screens. */
@@ -39,11 +40,12 @@ enum {
     TITLE_ID_PAIR_KEEP
 };
 
-/** Where the whoosh sweep leaves to once it has covered the main menu. */
+/** Where the whoosh sweep leaves to once it has covered the screen. */
 typedef enum TitleExit {
     TITLE_EXIT_NONE = 0,
     TITLE_EXIT_TITLE,
-    TITLE_EXIT_QUIT
+    TITLE_EXIT_QUIT,
+    TITLE_EXIT_BOOT /* from the held loading bar to the boot sequence */
 } TitleExit;
 
 /** The phase of the whoosh sweep. */
@@ -68,7 +70,7 @@ enum { TITLE_WHOOSH_CUE = 3715 };
 
 /**
  * Starts the whoosh sweep toward an exit.
- * @param exit TITLE_EXIT_TITLE or TITLE_EXIT_QUIT.
+ * @param exit TITLE_EXIT_TITLE, TITLE_EXIT_QUIT or TITLE_EXIT_BOOT.
  * @return 1 when the sweep started, 0 when one is already running or the exit is TITLE_EXIT_NONE.
  */
 int TitleWhoosh_Start(TitleExit exit);
@@ -82,7 +84,7 @@ void TitleWhoosh_Reset(void);
  * Advances the sweep one game tick.
  * @param sounding Non zero while the whoosh voice still sounds.
  * @return The exit to run now, or TITLE_EXIT_NONE while the sweep or the hold goes on.
- * @behavior One frame a tick whatever the picture rate. TITLE_EXIT_TITLE runs when the sweep ends. TITLE_EXIT_QUIT waits
+ * @behavior One frame a tick whatever the picture rate. TITLE_EXIT_TITLE and TITLE_EXIT_BOOT run when the sweep ends. TITLE_EXIT_QUIT waits
  *           for sounding to turn zero so closing the game does not cut the cue.
  */
 TitleExit TitleWhoosh_Step(int sounding);

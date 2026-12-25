@@ -888,6 +888,7 @@ ui-title code/game/src/MENU/MISC/*
 ui-title code/game/src/MENU/MENU_DISPATCHTITLEBUTTONEVENT*
 ui-title tests/main_menu_back_title/*
 ui-title tests/menu_stack_preview/*
+ui-title tests/unpack_hold/*
 
 ui-pause code/ui/screens/pause_*
 ui-pause code/ui/screens/rom_text.*

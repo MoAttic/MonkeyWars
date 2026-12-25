@@ -37,6 +37,13 @@ int UI_Reload(MoTechVfs *vfs);
 void UI_ProgressOverlaySet(bool active, float fraction, const char *stage);
 
 /**
+ * Controls the held loading bar of a start that unpacked a ROM.
+ * @behavior While active every frame draws, under the scenes, black with the boot bar at 100 percent and the press prompt.
+ * @param active True to hold the bar, false to drop it.
+ */
+void UI_BootHoldSet(bool active);
+
+/**
  * Releases the menu pictures.
  * @behavior Frees every picture and takes the scene down.
  * @invariant Safe before UI_Boot and twice.

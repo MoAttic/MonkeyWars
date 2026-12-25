@@ -164,6 +164,9 @@ typedef enum {
     SYS_BOOT_STAGE_COUNT
 } SysBootStage;
 
+/* The prompt of the full bar held after a start that unpacked a ROM. */
+#define SYS_BOOT_HOLD_PROMPT "PRESS ANY BUTTON"
+
 /* What the stage is doing, in the capitals of the prompt font. */
 static inline const char *sys_boot_stage_label(SysBootStage stage) {
     switch (stage) {

@@ -83,7 +83,7 @@ static int fail(int status, const char *message) {
     if (host && host->log)
         host->log(host, MOTECH_LOG_ERROR, message);
     else
-        fprintf(stderr, "renderer: %s\n", message);
+        (void)fprintf(stderr, "renderer: %s\n", message);
     return status;
 }
 
@@ -240,7 +240,7 @@ int R_PluginBind(const R_HostSys *sys, bool smp) {
 void R_PluginShutdown(void) {
     drop_recording();
     R_HudFrameBegin();
-    free(frame.draws);
+    free((void *)frame.draws);
     free(frame.batch_vertices);
     free(frame.batch_indices);
     free(frame.passes);
@@ -291,23 +291,21 @@ static MoTechViewport effective_viewport(void) {
  * Writes one vertex from world coordinates into the clip space of the viewport.
  *
  * @param vertex Destination vertex.
- * @param x World x.
- * @param y World y.
- * @param u Texture u.
- * @param v Texture v.
+ * @param at World x and y.
+ * @param uv Texture u and v.
  * @param color Vertex color.
  * @param viewport Viewport the clip space spans.
  */
-static void put_vertex(R_Vertex *vertex, float x, float y, float u, float v, MoTechColor color,
+static void put_vertex(R_Vertex *vertex, const float at[2], const float uv[2], MoTechColor color,
                        MoTechViewport viewport) {
-    const float px = (x - frame.camera.x) * frame.camera.zoom;
-    const float py = (y - frame.camera.y) * frame.camera.zoom;
+    const float px = (at[0] - frame.camera.x) * frame.camera.zoom;
+    const float py = (at[1] - frame.camera.y) * frame.camera.zoom;
     vertex->position[0] = 2.0f * px / (float)viewport.width - 1.0f;
     vertex->position[1] = 1.0f - 2.0f * py / (float)viewport.height;
     vertex->position[2] = R_PLUGIN_DEPTH;
     color_floats(color, vertex->color);
-    vertex->uv[0] = u;
-    vertex->uv[1] = v;
+    vertex->uv[0] = uv[0];
+    vertex->uv[1] = uv[1];
 }
 
 /**
@@ -416,6 +414,29 @@ static int flush_batch(void) {
 }
 
 /**
+ * Compares two viewports field by field, since their padding bytes hold no value.
+ *
+ * @param a One viewport.
+ * @param b The other.
+ * @return True when every field is equal.
+ */
+static bool same_viewport(const R_Viewport *a, const R_Viewport *b) {
+    return a->x == b->x && a->y == b->y && a->width == b->width && a->height == b->height &&
+           a->min_depth == b->min_depth && a->max_depth == b->max_depth && a->enabled == b->enabled;
+}
+
+/**
+ * Compares two scissors field by field, since their padding bytes hold no value.
+ *
+ * @param a One scissor.
+ * @param b The other.
+ * @return True when every field is equal.
+ */
+static bool same_scissor(const R_Scissor *a, const R_Scissor *b) {
+    return a->x == b->x && a->y == b->y && a->width == b->width && a->height == b->height && a->enabled == b->enabled;
+}
+
+/**
  * Stores one triangle list into the active 2D batch, coalescing consecutive draws that share material, viewport and
  * scissor into one R_Draw so glyph runs and tiled skins submit in one pass instead of one per quad.
  *
@@ -441,8 +462,7 @@ static int push_draw(const R_Vertex *vertices, size_t vertex_count, const uint32
         return MOTECH_OK; /* the viewport lies outside the target: nothing can show */
     const R_Scissor sc = {(int32_t)x0, (int32_t)y0, (uint32_t)(x1 - x0), (uint32_t)(y1 - y0), true};
     const bool same_run = frame.batch_active && frame.batch_material == material &&
-                          memcmp(&frame.batch_viewport, &vp, sizeof vp) == 0 &&
-                          memcmp(&frame.batch_scissor, &sc, sizeof sc) == 0 &&
+                          same_viewport(&frame.batch_viewport, &vp) && same_scissor(&frame.batch_scissor, &sc) &&
                           frame.batch_vertex_count <= (size_t)UINT32_MAX - vertex_count;
     if (!same_run) {
         const int flushed = flush_batch();
@@ -477,10 +497,11 @@ static int push_draw(const R_Vertex *vertices, size_t vertex_count, const uint32
  * @param viewport Viewport the clip space spans.
  */
 static void put_rect(R_Vertex out[4], MoTechRect dst, const float uv[4], MoTechColor color, MoTechViewport viewport) {
-    put_vertex(&out[0], dst.x, dst.y, uv[0], uv[1], color, viewport);
-    put_vertex(&out[1], dst.x + dst.w, dst.y, uv[2], uv[1], color, viewport);
-    put_vertex(&out[2], dst.x + dst.w, dst.y + dst.h, uv[2], uv[3], color, viewport);
-    put_vertex(&out[3], dst.x, dst.y + dst.h, uv[0], uv[3], color, viewport);
+    put_vertex(&out[0], (const float[2]){dst.x, dst.y}, (const float[2]){uv[0], uv[1]}, color, viewport);
+    put_vertex(&out[1], (const float[2]){dst.x + dst.w, dst.y}, (const float[2]){uv[2], uv[1]}, color, viewport);
+    put_vertex(&out[2], (const float[2]){dst.x + dst.w, dst.y + dst.h}, (const float[2]){uv[2], uv[3]}, color,
+               viewport);
+    put_vertex(&out[3], (const float[2]){dst.x, dst.y + dst.h}, (const float[2]){uv[0], uv[3]}, color, viewport);
 }
 
 /**
@@ -658,7 +679,7 @@ static int submit_native(bool overlay) {
         if (!overlay)
             latch_pass(&shown);
         else if (first)
-            shown.clear_flags |= R_CLEAR_DEPTH;
+            shown.clear_flags |= (uint32_t)R_CLEAR_DEPTH;
         first = false;
         if (!R_SubmitPass(&frame.commands, &shown))
             return fail(MOTECH_ERR_CONTRACT, "a native pass was refused by the command list");
@@ -869,15 +890,15 @@ static int api_draw_9slice(void *self, const MoTech9Slice *slice) {
     motech_ui_nine_slice((MoTechRect){0.0f, 0.0f, iw, ih}, slice->src_border, src_parts);
     motech_ui_nine_slice(slice->dst, slice->dst_border, dst_parts);
     const MoTechViewport viewport = effective_viewport();
-    R_Vertex vertices[36];
-    uint32_t indices[54];
+    R_Vertex vertices[36] = {0};
+    uint32_t indices[54] = {0};
     for (uint32_t part = 0; part < 9; ++part) {
         const MoTechRect t = src_parts[part];
         const float uv[4] = {t.x / iw, t.y / ih, (t.x + t.w) / iw, (t.y + t.h) / ih};
-        put_rect(&vertices[part * 4], dst_parts[part], uv, slice->color, viewport);
+        put_rect(&vertices[(size_t)part * 4], dst_parts[part], uv, slice->color, viewport);
         const uint32_t base = part * 4;
         const uint32_t quad[6] = {base, base + 1, base + 2, base, base + 2, base + 3};
-        memcpy(&indices[part * 6], quad, sizeof quad);
+        memcpy(&indices[(size_t)part * 6], quad, sizeof quad);
     }
     return push_draw(vertices, 36, indices, 54, material, viewport);
 }
@@ -905,7 +926,7 @@ static int api_draw_mesh(void *self, const MoTechMesh *mesh) {
     if (corners > UINT32_MAX || corners > SIZE_MAX / sizeof(R_Vertex))
         return fail(MOTECH_ERR_NOMEM, "the mesh is too large");
     R_Vertex *vertices = malloc(corners * sizeof *vertices);
-    uint32_t *indices = malloc(corners * sizeof *indices);
+    uint32_t *indices = calloc(corners, sizeof *indices);
     if (!vertices || !indices) {
         free(vertices);
         free(indices);
@@ -930,7 +951,8 @@ static int api_draw_mesh(void *self, const MoTechMesh *mesh) {
         if (status != MOTECH_OK)
             break;
         for (size_t k = 0; k < 3; ++k) {
-            put_vertex(&vertices[tri * 3 + k], corner[k]->x, corner[k]->y, 0.0f, 0.0f, corner[0]->color, viewport);
+            put_vertex(&vertices[tri * 3 + k], (const float[2]){corner[k]->x, corner[k]->y},
+                       (const float[2]){0.0f, 0.0f}, corner[0]->color, viewport);
             indices[tri * 3 + k] = (uint32_t)(tri * 3 + k);
         }
     }
@@ -1065,6 +1087,7 @@ const MoTechRendererApi *R_RendererApi(void) {
  */
 MoTechPluginInfo R_Plugin(void) {
     return (MoTechPluginInfo){
+        /* NOLINTNEXTLINE(bugprone-signed-bitwise): MOTECH_ABI_VERSION shifts signed values in the MoTech header */
         .table = MOTECH_TABLE_HEADER(MoTechPluginInfo),
         .kind = MOTECH_PLUGIN_RENDERER,
         .api_size = sizeof(MoTechRendererApi),

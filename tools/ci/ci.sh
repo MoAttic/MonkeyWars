@@ -49,10 +49,15 @@ for sha in ${msg_commits:-$(git rev-parse HEAD)}; do
     sh .githooks/commit-msg "$tmp"
 done
 
-# The oldest commit under test names the base of the incremental clang-tidy and runner slice decisions below.
-oldest=""
-for sha in ${CI_COMMITS:-$(git rev-parse HEAD)}; do oldest=$sha; done
-abi_base=$(git rev-parse --verify -q "$oldest^" || echo FULL)
+# CI_BASE overrides the base of the incremental clang-tidy and runner slice decisions when set; otherwise the oldest
+# commit under test names the base.
+if [ -n "${CI_BASE:-}" ]; then
+    abi_base=$CI_BASE
+else
+    oldest=""
+    for sha in ${CI_COMMITS:-$(git rev-parse HEAD)}; do oldest=$sha; done
+    abi_base=$(git rev-parse --verify -q "$oldest^" || echo FULL)
+fi
 
 echo "ci: build, unit and install tests"
 ver_arg=""

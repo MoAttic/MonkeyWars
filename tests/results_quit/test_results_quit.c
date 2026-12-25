@@ -23,6 +23,7 @@
 #include "ui/screens/results_screens.h"
 #include "ui/screens/title_state.h"
 #include "ui/ui_fade.h"
+#include "ui/ui_scene.h"
 #include "ui/ui_screen.h"
 
 enum { NO_SCREEN = -1 };
@@ -62,6 +63,13 @@ int UI_ScreenClose(int owner) {
         s_top = NO_SCREEN;
     }
     return MOTECH_OK;
+}
+
+/* Only a sweep that leads to a page asks this, and these walks start none. */
+bool UI_SceneSettled(int layer) {
+    (void)layer;
+    Test_Check(false, "no sweep waits for a page");
+    return true;
 }
 
 int UI_ScreenRefresh(int owner) {

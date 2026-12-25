@@ -17,6 +17,7 @@
 #include "ui/screens/pause_ids.h"
 #include "ui/screens/title_state.h"
 #include "ui/ui_fade.h"
+#include "ui/ui_scene.h"
 #include "ui/ui_screen.h"
 
 #include "../test_check.h"
@@ -48,6 +49,13 @@ int S_EventPlay(uint32_t cue, const S_EventSource *source, uint32_t *voice) {
 int UI_ScreenOpen(int owner) {
     (void)owner;
     return MOTECH_OK;
+}
+
+/* Only a sweep that leads to a page asks this, and the accept of the notice leads to none. */
+bool UI_SceneSettled(int layer) {
+    (void)layer;
+    Test_Check(false, "the wipe over the notice waits for no page");
+    return true;
 }
 
 int UI_ScreenCut(int owner, UI_CutHow how) {

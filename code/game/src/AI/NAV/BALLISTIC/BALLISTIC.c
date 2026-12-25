@@ -18,6 +18,9 @@
 
 
 
+/* The most sweeps one arc test makes. */
+#define NAV_ARC_SAMPLE_LIMIT 4096.0f
+
 f32 Rumble_SamplePackedFloatRange(s32 packedRange);
 
 s32 Nav_IsBallisticArcObstructed(AiController *actor, f32 scale, f32 lateral);
@@ -158,18 +161,13 @@ s32 Nav_RefineBallisticAim(AiController *actor) {
             }
         } else {
             if (iterationState < 11) {
-                switch (trajectoryMode) {
-                case 2: resourceKey = 302; break;
-                case 9: resourceKey = 302; break;
-                case 10: resourceKey = 302; break;
-                case 12: resourceKey = 302; break;
+                if (trajectoryMode == 2 || trajectoryMode == 9 || trajectoryMode == 10 || trajectoryMode == 12) {
+                    resourceKey = 302;
                 }
             } else if (iterationState < 21) {
                 actor->trajectoryPending = 0;
-                switch (trajectoryMode) {
-                case 6: resourceKey = 302; break;
-                case 8: resourceKey = 302; break;
-                case 9: resourceKey = 302; break;
+                if (trajectoryMode == 6 || trajectoryMode == 8 || trajectoryMode == 9) {
+                    resourceKey = 302;
                 }
             } else {
                 goto block_88;
@@ -192,10 +190,10 @@ block_43:
                         parameterRecord += first;
                     }
                     speedParameters = ((BallisticParams *)(Effect_PackRef(ballisticResource, parameterRecord->physicsRef)));
-                    scale = Rumble_SamplePackedFloatRange((speedParameters->speedHi << 16) | speedParameters->speedLo);
+                    scale = Rumble_SamplePackedFloatRange((s32)(((u32)speedParameters->speedHi << 16U) | (u32)speedParameters->speedLo));
                     gravityParameters = ((BallisticParams *)(Effect_PackRef(ballisticResource, parameterRecord->physicsRef)));
 #line 191
-                    lateral = Rumble_SamplePackedFloatRange((gravityParameters->gravityHi << 16) | gravityParameters->gravityLo);
+                    lateral = Rumble_SamplePackedFloatRange((s32)(((u32)gravityParameters->gravityHi << 16U) | (u32)gravityParameters->gravityLo));
                     activeInstance = ((LevelActor *)actor->player);
 #line 193
                     current = activeInstance->position0;
@@ -288,15 +286,12 @@ block_54:
                         actor->previousPitchDelta = (f32) (actor->targetPitch - actor->previousPitch);
                         return 1;
                     }
-                    if (trajectoryHeight < (heightDelta - 1.0f)) {
-                        switch (actor->pitchSearchStep) {
-                        case 0: actor->upperPitchBound = actor->targetPitch; break;
-                        case 1: case 2: case 3: actor->lowerPitchBound = actor->targetPitch; break;
-                        }
-                    } else {
-                        switch (actor->pitchSearchStep) {
-                        case 0: actor->lowerPitchBound = actor->targetPitch; break;
-                        case 1: case 2: case 3: actor->upperPitchBound = actor->targetPitch; break;
+                    if (actor->pitchSearchStep >= 0 && actor->pitchSearchStep <= 3) {
+                        /* A short arc raises the low bound, except in the steepest quadrant, where it lowers the high one. */
+                        if ((trajectoryHeight < (heightDelta - 1.0f)) == (actor->pitchSearchStep == 0)) {
+                            actor->upperPitchBound = actor->targetPitch;
+                        } else {
+                            actor->lowerPitchBound = actor->targetPitch;
                         }
                     }
                     actor->trajectoryInitialized = (s32) (actor->trajectoryInitialized + 1);
@@ -351,10 +346,11 @@ s32 Nav_IsBallisticArcObstructed(AiController *actor, f32 scale, f32 lateral) {
     acceleration.z = 0.0f;
 
     total = (scale * cosf(actor->targetPitch)) / actor->distance;
-    if (total == 0.0f) {
+    if (total == 0.0f || !isfinite(total)) {
         return 0;
     }
-    count = (s32)(total * g_ballisticArcSampleRate);
+    /* A target almost on the shooter asks for more sweeps than a frame has time for, or than an int holds. */
+    count = (s32)fminf(fmaxf(total * g_ballisticArcSampleRate, -NAV_ARC_SAMPLE_LIMIT), NAV_ARC_SAMPLE_LIMIT);
     if (count == 0) {
         return 0;
     }

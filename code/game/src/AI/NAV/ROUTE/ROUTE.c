@@ -4,6 +4,7 @@
 #include "AI/ROUTE_RELATION_GRID.H"
 #include "COMMON/NAVIGATION_NODE_AND_ROUTE_VIEWS.H"
 #include "TYPES.H"
+#include <stddef.h>
 
 extern void Portal_ResetSearchState(void *graph);
 
@@ -52,6 +53,9 @@ void Route_ReconstructSearchPath(void *cNavData, s32 *output, s32 count) {
     const NavigationSearchNode *node = graph->nodes;
     s32 i;
 
+    if (count <= 0) {
+        return;
+    }
     for (i = 0; i < count; i++) {
         output[i] = -1;
     }
@@ -73,12 +77,19 @@ void Route_ReconstructSearchPath(void *cNavData, s32 *output, s32 count) {
     }
 }
 
+/* A node the level lacks, such as the -1 of a bot that has none yet, has no route to or from it. */
 s32 Route_GetRouteRelation(void *relationTable, s32 sourceNode, s32 destinationNode) {
     CNavData *table = relationTable;
-    RouteRelationBytes *bytes = ((RouteRelationBytes *)(table->links));
-#line 92
-    s32 index = (sourceNode * table->m_nNavNodes + destinationNode) * bytes->stride;
-    return *(index + bytes->entries);
+    RouteRelationBytes *bytes;
+    ptrdiff_t index;
+
+    if (sourceNode < 0 || sourceNode >= table->m_nNavNodes || destinationNode < 0 ||
+        destinationNode >= table->m_nNavNodes) {
+        return 0;
+    }
+    bytes = (RouteRelationBytes *)table->links;
+    index = ((ptrdiff_t)sourceNode * table->m_nNavNodes + destinationNode) * bytes->stride;
+    return bytes->entries[index];
 }
 
 void Route_ClearGoalList(void *cNavData) {

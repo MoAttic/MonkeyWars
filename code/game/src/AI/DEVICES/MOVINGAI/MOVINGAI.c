@@ -36,7 +36,6 @@ void MovingAI_ChooseTriggerDelay(struct LevelActor *levelActor, struct Dest *act
     f32 result;
     s32 count;
     s32 delayPercent;
-    f64 unsignedDelayPercent;
     f32 scaled;
 
     resource = ((void *)(actor->definition));
@@ -49,12 +48,10 @@ void MovingAI_ChooseTriggerDelay(struct LevelActor *levelActor, struct Dest *act
         if ((u32) count >= 3) {
             count -= 2;
             scaled = result * k_triggerDelayPercentScale;
-            delayPercent = 100 - count * 25;
-            unsignedDelayPercent = (f64) delayPercent;
-            if (delayPercent < 0) {
-                unsignedDelayPercent += (4294967296.0);
-            }
-            motion->cueTimer = scaled * (f32) unsignedDelayPercent;
+            /* Six players take the whole delay away. A seventh must not turn the share negative, and as an
+             * unsigned word that would hold the trigger for ever. */
+            delayPercent = count < 4 ? 100 - count * 25 : 0;
+            motion->cueTimer = scaled * (f32) delayPercent;
         }
     }
 }
@@ -83,14 +80,14 @@ void MovingAI_UpdateTriggerDelay(LevelActor *actor, Dest *motionState) {
         return;
     }
     flags = triggerDefinition->flags;
-    if (!(flags & 1)) {
+    if (((u32)flags & 1U) == 0U) {
         if (motionState->actionDuration <= 0) {
             return;
         }
     }
-    interactionGuard = flags & 2;
+    interactionGuard = (s32)((u32)flags & 2U);
     if (interactionGuard != 0) {
-        if (actor->flags & 0x200) {
+        if (((u32)actor->flags & 0x200U) != 0U) {
             motionState->stateTimer = 0.0f;
             return;
         }
@@ -238,13 +235,11 @@ void MovingAI_InitializeMotionDispatch(LevelActor *actor, Dest *motionState) {
 #line 233
     ((motionState->enter) = (&MovingAI_InvokeOwnerCallback));
 #line 234
-    flags = actor->flags;
-    flags |= 0x01000000;
-    flags |= 0x02000000;
-    flags2 = flags | 0x20000;
+    flags = (s32)((u32)actor->flags | 0x01000000U | 0x02000000U);
+    flags2 = (s32)((u32)flags | 0x20000U);
     actor->flags = flags2;
     if (g_gameSettings.local == 0) {
-        actor->flags = flags2 | 0x10000000;
+        actor->flags = (s32)((u32)flags2 | 0x10000000U);
     }
     if ((actor->type == 1107) && (Cinema_GetSequenceRequest() == 111)) {
         ((motionState->draw) = (&Triggered_DrawAnimatedVariants));
@@ -259,8 +254,7 @@ void MovingAI_InitializeDeviceHealth(LevelActor *actor, Dest *deviceState) {
     deviceState->charge = k_deviceInitialCharge;
     deviceState->initialCharge = k_deviceInitialCharge;
     if (Rumble_TestActorStateBit(&g_world, actor) == 1) {
-        actor->flags &= ~0x2000;
-        actor->flags &= ~0x100;
+        actor->flags = (s32)((u32)actor->flags & ~0x2100U);
     }
 }
 

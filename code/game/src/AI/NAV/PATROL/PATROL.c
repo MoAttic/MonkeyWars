@@ -49,20 +49,22 @@ void Nav_UpdatePatrolRoute(struct SharedPlayer *sharedPlayer)
         }
         bot->mode = -1;
     }
-    if (bot->current == bot->mode) {
+    if (bot->current == bot->mode && bot->mode != -1) {
         pos = Scaled_GetControllerPosition(bot);
         if (Graphu64_GetPointDistance(pos, Portal_GetGraphPoint(nodes, bot->mode)) < g_patrolGoalArrivalDistance) {
             if (bot->patrolRoute >= 0) {
                 route = Scene_GetPlatformRoute(&g_world, bot->patrolRoute);
                 bot->patrolRoutePosition++;
-                if (bot->patrolRoutePosition == route->frames) {
+                /* Past the end too: a route of no points must not let the position grow. */
+                if (bot->patrolRoutePosition >= route->frames) {
                     bot->patrolRoutePosition = 0;
                 }
             }
             bot->mode = -1;
         }
     }
-    if (bot->mode == -1) {
+    /* A level without navigation nodes has none to head for. */
+    if (bot->mode == -1 && nodes->m_nNavNodes > 0) {
         if (bot->patrolRoute == -2) {
             bot->mode = Graphu64_NextRandom() % nodes->m_nNavNodes;
         } else {

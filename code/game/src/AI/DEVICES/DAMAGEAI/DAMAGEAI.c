@@ -1,3 +1,4 @@
+#include <math.h>
 #include "PORT/GAME_AUDIO.H"
 #include "include_asm.h"
 #include "WEAPONS/ACTOR_REQUESTACTORSTATE.H"
@@ -42,14 +43,12 @@ void DamageAI_ApplyHitEuropeanExtended(LevelActor *obj, struct Dest *health, CDa
     Damage *damage;
 
     flags = ((struct Descriptor *)(obj->definition))->damage.flags;
-#line 45
     damage = &((struct Descriptor *)(obj->definition))->damage;
-#line 46
     bestIndex = canHit;
-    if (flags & 1) {
-        canHit = ((hit->flags >> 9) ^ 1) & 1;
+    if (((u32)flags & 1U) != 0U) {
+        canHit = ((u32)hit->flags & 0x200U) == 0U;
     }
-    if ((flags & 2) && (hit->flags & 0x200)) {
+    if (((u32)flags & 2U) != 0U && ((u32)hit->flags & 0x200U) != 0U) {
         canHit = 1;
     }
     if (canHit) {
@@ -59,7 +58,10 @@ void DamageAI_ApplyHitEuropeanExtended(LevelActor *obj, struct Dest *health, CDa
         }
         best = 100;
         health->health = remaining;
-        percent = ((f32)remaining / (f32)health->maxHealth) * 100.0f;
+        /* A definition without health would divide by zero, and a healing hit would leave the byte's range. */
+        percent = health->maxHealth > 0
+                      ? (u8)fminf(((f32)remaining / (f32)health->maxHealth) * 100.0f, 100.0f)
+                      : 0U;
         for (i = 0; i < 4; i++) {
             if (damage->threshold[i] < best && damage->threshold[i] != 0 &&
                 percent < damage->threshold[i]) {
@@ -69,11 +71,10 @@ void DamageAI_ApplyHitEuropeanExtended(LevelActor *obj, struct Dest *health, CDa
         }
         health->actionTimer = damage->model[bestIndex];
         health->actionDuration = damage->time[bestIndex];
-        obj->team = damage->model[bestIndex];
+        obj->team = (s8)damage->model[bestIndex];
         if (health->health == 0) {
             kind = 1;
-            if (((struct Descriptor *)(obj->definition))->damage.flags & 0x40) {
-#line 74
+            if (((u32)((struct Descriptor *)(obj->definition))->damage.flags & 0x40U) != 0U) {
                 kind = 2;
             }
             Actor_RequestActorState(obj, health, kind);
@@ -95,7 +96,9 @@ void DamageAI_InitializeDispatch(LevelActor *source, Dest *dest) {
     dest->draw = Device_DrawSpawnedModel;
     dest->hit = DamageAI_ApplyHitEuropeanExtended;
     dest->actionTimer = 0;
-    dest->actionDuration = source->renderPass;
+    /* The render pass is a signed byte: widen its sign by hand. */
+    const u8 pass = (u8)source->renderPass;
+    dest->actionDuration = pass >= 128U ? (s32)pass - 256 : (s32)pass;
 }
 
 void DamageAI_RequestCurrentActorState(LevelActor *actor, struct Dest *requestContext) {
@@ -103,7 +106,7 @@ void DamageAI_RequestCurrentActorState(LevelActor *actor, struct Dest *requestCo
         Actor_RequestActorState(actor, requestContext, 1);
     } else {
         Actor_RequestActorState(actor, requestContext, 0);
-        actor->flags |= 0x10000;
+        actor->flags = (s32)((u32)actor->flags | 0x10000U);
     }
 }
 
@@ -142,11 +145,10 @@ void DamageAI_ActivateActor(LevelActor *actor, Dest *activationContext) {
     Rumble_SetActorStateBit(pFlag, actor, 1);
     Link_DispatchActorLinks(actor, 0x40000, actor);
     if (activationContext->health == 0) {
-        actor->flags = actor->flags & 0xFFFEFFFF;
+        actor->flags = (s32)((u32)actor->flags & ~0x10000U);
     }
     if (rec->activationMode == 0) {
-        actor->flags &= ~0x2000;
-        actor->flags &= ~0x100;
+        actor->flags = (s32)((u32)actor->flags & ~0x2100U);
     }
     mode = pFlag->mode;
     if (mode == 4) {
@@ -167,7 +169,7 @@ void DamageAI_ActivateActor(LevelActor *actor, Dest *activationContext) {
         }
     } else {
 block_10:
-        actor->flags = (actor->flags & ~0x100) | 0x08000000;
+        actor->flags = (s32)(((u32)actor->flags & ~0x100U) | 0x08000000U);
     }
 }
 
@@ -176,11 +178,8 @@ void DamageAI_ClearCollisionFlagsOnHit(LevelActor *breakableHitContext, struct D
     char *nested = ((char *)(breakableHitContext->definition));
 #line 300
     if (hitState->busy != 0 &&
-        (((struct Descriptor *)nested)->damage.flags & 0x4) != 0) {
-        unsigned int flags = breakableHitContext->flags;
-        flags &= ~0x2000;
-        flags &= ~0x100;
-        breakableHitContext->flags = flags;
+        ((u32)((struct Descriptor *)nested)->damage.flags & 0x4U) != 0U) {
+        breakableHitContext->flags = (s32)((u32)breakableHitContext->flags & ~0x2100U);
     }
 }
 

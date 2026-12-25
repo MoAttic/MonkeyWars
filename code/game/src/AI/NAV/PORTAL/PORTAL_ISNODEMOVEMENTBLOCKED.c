@@ -30,8 +30,9 @@ static inline int isTwoWay(Link *link) {
     case 4:
     case 7:
         return 1;
+    default:
+        return 0;
     }
-    return 0;
 }
 
 
@@ -101,7 +102,7 @@ void Portal_InitSearchNode(void *searchNode, s32 nodeKey)
   nodeStorage = (char *)base + ((nodeKey * (*base)) + 8);
   entry = (NavigationPoint *)nodeStorage;
   flags = navigation_point_flags(entry);
-  if (flags & 2)
+  if (((u32)flags & 2U) != 0U)
   {
     node->wait = g_portalNodeWaitAndHeightOffset[0];
   }
@@ -115,12 +116,12 @@ void Portal_InitSearchNode(void *searchNode, s32 nodeKey)
   node->endpoint.y = 0;
   node->endpoint.z = 0;
   flags = navigation_point_flags(entry);
-  if (flags & 0x40)
+  if (((u32)flags & 0x40U) != 0U)
   {
     node->ticks = (Graphu64_NextRandom() % 5) + 5;
   }
   flags = navigation_point_flags(entry);
-  if (flags & 0x80)
+  if (((u32)flags & 0x80U) != 0U)
   {
     node->delay = (Graphu64_NextRandom() % 5) + 5;
   }
@@ -170,31 +171,23 @@ int Portal_FindLinkIndex(CNavData *graph, int from, int to) {
     return -1;
 }
 
+/* The two lists a caller hands in are 64 long: a node with more links keeps the first ones. */
 s32 Portal_CollectIncidentLinks(CNavData *list, s32 value, s32 *partners, s32 *indices) {
     s32 i;
-    s32 found;
+    s32 found = 0;
 
-    i = 0;
-    found = 0;
-    if (list->m_nNavLinks > 0) {
-        do {
-            NavigationPortal *entry = Portal_GetStridedTableEntry(list, i);
-            if (entry->first == value) {
-                found++;
-                *partners = entry->second;
-                *indices = i;
-                indices++;
-                partners++;
-            }
-            if (entry->second == value) {
-                found++;
-                *partners = entry->first;
-                *indices = i;
-                indices++;
-                partners++;
-            }
-            i++;
-        } while (i < list->m_nNavLinks);
+    for (i = 0; i < list->m_nNavLinks; i++) {
+        NavigationPortal *entry = Portal_GetStridedTableEntry(list, i);
+        if (entry->first == value && found < 64) {
+            partners[found] = entry->second;
+            indices[found] = i;
+            found++;
+        }
+        if (entry->second == value && found < 64) {
+            partners[found] = entry->first;
+            indices[found] = i;
+            found++;
+        }
     }
     return found;
 }
@@ -213,7 +206,7 @@ s32 Portal_IsNodeMovementBlocked(s32 **nodeStorage, ActorInstanceHeader *instanc
     position = *(CVector3 *)entry;
     position.y += g_portalNodeWaitAndHeightOffset[1];
 
-    if ((((LevelActor *)instance)->kind == 1) && (((LevelActor *)instance)->flags & 0x300000)) {
+    if ((((LevelActor *)instance)->kind == 1) && ((u32)((LevelActor *)instance)->flags & 0x300000U) != 0U) {
         collision = *(CollisionQuery *)&g_portalAlternateCollisionQuery;
     } else {
         first_test = Insthdr_GetModelCollisionFlag1(instance);

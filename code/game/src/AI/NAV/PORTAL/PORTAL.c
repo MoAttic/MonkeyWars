@@ -93,7 +93,7 @@ void Portal_LinkNavigationObjects(CNavData *graph) {
     for (NavigationSearchNode *node = graph->nodes; node; node = node->next) {
         NavigationPoint *point = navigationRecord(graph->points, node->key);
         u32 id = navigation_point_object_id(point);
-        if (!(navigation_point_flags(point) & 1) || id == 1619) continue;
+        if (((u32)navigation_point_flags(point) & 1U) == 0U || id == 1619) continue;
 
         LevelActor *nearest = 0;
         f32 best = g_navigationObjectLinkDistanceLimits[1];
@@ -153,7 +153,7 @@ void Portal_AssignPlatformEndpoints(CNavData *graph) {
 #line 216
         point = navigationRecord(((NavigationBuffer *)(graph->points)), node->key);
 #line 217
-        if (navigation_point_flags(point) & 0x200) {
+        if (((u32)navigation_point_flags(point) & 0x200U) != 0U) {
             chosen = 0;
             best = -1.0f;
             for (i = 0; i < count; i++) {
@@ -227,7 +227,7 @@ static __inline__ s32 navigationBlocked(SharedPlayer *actor, CNavData *graph, s3
     position = ((NavigationPoint *)navigationRecord(((NavigationBuffer *)(graph->points)), index))->position;
 #line 287
     position.y += 61.44f;
-    if (actor->actor.kind == 1 && (actor->actor.flags & 0x300000)) {
+    if (actor->actor.kind == 1 && ((u32)actor->actor.flags & 0x300000U) != 0U) {
         query = *(NavigationCollisionQuery *)&g_portalAlternateCollisionQuery;
     } else {
         mode = Insthdr_GetModelCollisionFlag1(actor);
@@ -251,12 +251,12 @@ static __inline__ s32 navigationNeighbours(CNavData *graph, s32 current, s32 *ta
     for (i = 0; i < graph->m_nNavLinks; i++) {
         portal = navigationRecord(((NavigationBuffer *)(graph->m_pusNavLinks)), i);
 #line 311
-        if (portal->first == current) {
+        if (portal->first == current && count < 64) {
             targets[count] = portal->second;
             portals[count] = i;
             count++;
         }
-        if (portal->second == current) {
+        if (portal->second == current && count < 64) {
             targets[count] = portal->first;
             portals[count] = i;
             count++;
@@ -284,8 +284,12 @@ void Portal_UpdateActorCurrentNode(CNavData *graph, SharedPlayer *actor) {
         portalIds[i] = -1;
     }
     found = 0;
-    climbing = actor->actor.motionState & 0x2000;
-    swimming = actor->actor.motionState & 0x1000;
+    climbing = (s32)((u32)actor->actor.motionState & 0x2000U);
+    swimming = (s32)((u32)actor->actor.motionState & 0x1000U);
+    /* A bot that has no node yet has no links to walk from. */
+    if (((struct AiController *)(((SharedPlayer *)actor)->aiController))->current < 0) {
+        return;
+    }
     Graphu64_SubtractVectors(&delta, navigationRecord(((NavigationBuffer *)(graph->points)), ((struct AiController *)(((SharedPlayer *)actor)->aiController))->current), &actor->actor.position0);
 #line 347
     if (climbing || swimming) {
@@ -316,7 +320,7 @@ void Portal_UpdateActorCurrentNode(CNavData *graph, SharedPlayer *actor) {
                 point = navigationRecord(((NavigationBuffer *)(graph->points)), target);
 #line 369
                 Graphu64_SubtractVectors(&delta, &point->position, &actor->actor.position0);
-                if (climbing || swimming || (navigation_point_flags(point) & 0x200)) {
+                if (climbing || swimming || ((u32)navigation_point_flags(point) & 0x200U) != 0U) {
                     dist = delta.x * delta.x + delta.y * delta.y + delta.z * delta.z;
                 } else {
                     dist = delta.x * delta.x + delta.z * delta.z;
@@ -344,7 +348,7 @@ void Portal_UpdateActorCurrentNode(CNavData *graph, SharedPlayer *actor) {
 #line 391
         portal = navigationRecord(((NavigationBuffer *)(graph->m_pusNavLinks)), portalIds[i]);
 #line 392
-        if (!(navigation_attributes(point) & 0x300000) || swimming || climbing) {
+        if ((navigation_attributes(point) & 0x300000U) == 0U || swimming || climbing) {
             Graphu64_SubtractVectors(&delta, &point->position, &actor->actor.position0);
             if (climbing || swimming) {
                 dist = delta.x * delta.x + delta.y * delta.y + delta.z * delta.z;
@@ -355,7 +359,7 @@ void Portal_UpdateActorCurrentNode(CNavData *graph, SharedPlayer *actor) {
             if (dy < 0.0f) {
                 dy = -dy;
             }
-            if (portal->kind == 3 || portal->kind == 10 || portal->kind == 5 || (!swimming && (navigation_point_flags(point) & 0x20))) {
+            if (portal->kind == 3 || portal->kind == 10 || portal->kind == 5 || (!swimming && ((u32)navigation_point_flags(point) & 0x20U) != 0U)) {
                 if (dy < height) {
                     if (!found) {
                         bestDist = -1.0f;

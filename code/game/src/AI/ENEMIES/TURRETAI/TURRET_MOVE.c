@@ -78,7 +78,7 @@ void Turret_Move(LevelActor *owner, Dest *rider, s32 mode, SharedPlayer *target)
         if (rider->motionPhase == 0) {
             if (throttle > 1.0f) {
                 rider->charge = 0.0f;
-                rider->motionPhase = mode;
+                rider->motionPhase = 1;
             }
         } else if (throttle < 0.0f) {
             rider->charge = 0.0f;
@@ -87,7 +87,8 @@ void Turret_Move(LevelActor *owner, Dest *rider, s32 mode, SharedPlayer *target)
         break;
     case 2:
         if (target != 0) {
-            if (segment->segmentAngle != 0.0f) {
+            /* A track that only rises has no length to project onto: dividing by it leaves a throttle that is no number. */
+            if (segment->segmentAngle != 0.0f && segment->segmentRadius != 0.0f) {
                 Graphu64_SubtractVectors(&offset, &target->actor.position0, &rider->positionA0);
                 BuildYawMatrix(matrix, -segment->segmentAngle);
                 Graphu64_TransformPoint(matrix, &offset, &local);
@@ -104,6 +105,8 @@ void Turret_Move(LevelActor *owner, Dest *rider, s32 mode, SharedPlayer *target)
             rider->charge = Graphu64_ApproachValue(rider->charge, step, 0.25f);
             throttle += rider->charge;
         }
+        break;
+    default:
         break;
     }
     if (throttle > 1.0f) {

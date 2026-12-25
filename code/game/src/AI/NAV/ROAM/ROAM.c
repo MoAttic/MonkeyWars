@@ -25,185 +25,77 @@ extern void Nav_RunBehaviorHandler(void *);
 extern void Nav_SteerAlongRoute(void *);
 extern void Nav_UpdatePlayerSteering(void *);
 
+/* Sets the goal and the mode to a random node other than the goal that is not flagged 0x400, after up to ten
+ * draws; a level with fewer than two nodes leaves node 0. */
+static void navigationPickRandomGoal(AiController *controller) {
+    s32 candidate = 0;
+    s32 tries;
 
+    if (g_navigationGraph.m_nNavNodes >= 2) {
+        candidate = controller->goal;
+        for (tries = 0; tries < 10 && candidate == controller->goal; tries++) {
+            candidate = Graphu64_NextRandom() % g_navigationGraph.m_nNavNodes;
+            if (((u32)navigation_point_flags((NavigationPoint *)Portal_GetGraphPoint(&g_navigationGraph, candidate)) &
+                 0x400U) != 0U) {
+                candidate = controller->goal;
+            }
+        }
+    }
+    controller->goal = candidate;
+    controller->mode = candidate;
+}
 
+/* A player flagged at 0x94 in mode 12 roams over the flagged nodes, any other over the whole level. */
+static void navigationPickRoamingGoal(AiController *controller) {
+    Shared_PlayerSettingsRecord *data = ((SharedPlayer *)(controller->player))->record;
 
-
-
-
-
-
-
-
-
-
-
-
+    if (data->controlMode && data->character == 12) {
+        Nav_SelectFlaggedRoamingGoal(controller);
+    } else {
+        navigationPickRandomGoal(controller);
+    }
+}
 
 void Nav_UpdateRoamingWithJumps(struct SharedPlayer *sharedPlayer) {
-    LevelActor *actorContext = (LevelActor *)sharedPlayer;
-    void *actor = ((SharedPlayer *)actorContext)->aiController;
-#line 44
-    void *player;
+    AiController *actor = sharedPlayer->aiController;
+    SharedPlayer *player;
     s32 busy;
     s32 held;
     s32 state;
 
-    if (((AiController *)(actor))->current == ((AiController *)(actor))->goal
-        || !(((AiController *)(actor))->goal < g_navigationGraph.m_nNavNodes)) {
-        Shared_PlayerSettingsRecord *data = ((SharedPlayer *)(((void *)(*(void **)actor))))->record;
-#line 52
-        if (data->controlMode && data->character == 12) {
-            Nav_SelectFlaggedRoamingGoal(actor);
-        } else {
-            s32 global_count = g_navigationGraph.m_nNavNodes;
-            s32 *table = (void *)&g_navigationGraph;
-            s32 tries = 0;
-            s32 candidate;
-            if (global_count >= 2) {
-                candidate = ((AiController *)(actor))->goal;
-loop:
-                if (tries < 10) {
-                    candidate = Graphu64_NextRandom() % g_navigationGraph.m_nNavNodes;
-                    if (navigation_point_flags((NavigationPoint *)(Portal_GetGraphPoint(table, candidate))) & 0x400) {
-                        candidate = ((AiController *)(actor))->goal;
-                    }
-                    tries++;
-                    if (candidate != ((AiController *)(actor))->goal) {
-                        goto store_both;
-                    }
-                    goto loop;
-                } else {
-                    ((AiController *)(actor))->goal = candidate;
-                    goto store_c;
-                }
-            } else {
-                candidate = 1;
-            }
-store_both:
-            ((AiController *)(actor))->goal = candidate;
-store_c:
-            ((AiController *)(actor))->mode = candidate;
-        }
+    if (actor->current == actor->goal || !(actor->goal < g_navigationGraph.m_nNavNodes)) {
+        navigationPickRoamingGoal(actor);
     }
-    if (--((AiController *)(actor))->jumpTimer == 0) {
-        player = ((void *)(*(void **)actor));
-        state = ((SharedPlayer *)(player))->actionState != 15;
-        busy = ((AiController *)(actor))->linkTraversalPhase != 0;
-        held = (((SharedPlayer *)(player))->actor.motionState & 0x3000) != 0;
+    if (--actor->jumpTimer == 0) {
+        player = (SharedPlayer *)(actor->player);
+        state = player->actionState != 15;
+        busy = actor->linkTraversalPhase != 0;
+        held = ((u32)player->actor.motionState & 0x3000U) != 0U;
         if (state && !held && !busy) {
-            ((SharedPlayer *)(player))->actionFlags |= 0x10;
+            player->actionFlags = (s32)((u32)player->actionFlags | 0x10U);
         }
     }
-    if (((AiController *)(actor))->jumpTimer < 0) {
-        ((AiController *)(actor))->jumpTimer = (Graphu64_NextRandom() % 7 + 3) * 15;
+    if (actor->jumpTimer < 0) {
+        actor->jumpTimer = (Graphu64_NextRandom() % 7 + 3) * 15;
     }
     Nav_RunBehaviorHandler(actor);
     Nav_SteerAlongRoute(actor);
     Nav_UpdatePlayerSteering(actor);
 }
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 void Nav_InitRoamingWithJumps(struct SharedPlayer *sharedPlayer)
 {
-    LevelActor *actorStorage = (LevelActor *)sharedPlayer;
-    void *actor = ((SharedPlayer *)actorStorage)->aiController;
-#line 124
+    AiController *actor = sharedPlayer->aiController;
 
-    ((AiController *)(actor))->handlerIndex = 0;
-    {
-        Shared_PlayerSettingsRecord *data = ((SharedPlayer *)(((void *)(*(void **)actor))))->record;
-#line 128
-        if (data->controlMode && data->character == 12) {
-            Nav_SelectFlaggedRoamingGoal(actor);
-        } else {
-            s32 global_count = g_navigationGraph.m_nNavNodes;
-            s32 *table = (void *)&g_navigationGraph;
-            s32 tries = 0;
-            s32 candidate;
-            if (global_count >= 2) {
-                candidate = ((AiController *)(actor))->goal;
-loop:
-                if (tries < 10) {
-                    candidate = Graphu64_NextRandom() % g_navigationGraph.m_nNavNodes;
-                    if (navigation_point_flags((NavigationPoint *)(Portal_GetGraphPoint(table, candidate))) & 0x400) {
-                        candidate = ((AiController *)(actor))->goal;
-                    }
-                    tries++;
-                    if (candidate != ((AiController *)(actor))->goal) {
-                        goto store_both;
-                    }
-                    goto loop;
-                } else {
-                    ((AiController *)(actor))->goal = candidate;
-                    goto store_c;
-                }
-            } else {
-                candidate = 1;
-            }
-store_both:
-            ((AiController *)(actor))->goal = candidate;
-store_c:
-            ((AiController *)(actor))->mode = candidate;
-        }
-    }
+    actor->handlerIndex = 0;
+    navigationPickRoamingGoal(actor);
     Scaled_ResetBehaviorState(actor);
-    ((AiController *)(actor))->jumpTimer = -1;
+    actor->jumpTimer = -1;
 }
-
-
-
-
-
-
-
 
 void Nav_ChooseNewRoamingGoal(void *controller)
 {
-    s32 *table = (void *)&g_navigationGraph;
-    s32 tries = 0;
-    s32 candidate;
-    if (g_navigationGraph.m_nNavNodes >= 2) {
-        candidate = ((AiController *)(controller))->goal;
-loop:
-        if (tries < 10) {
-            candidate = Graphu64_NextRandom() % g_navigationGraph.m_nNavNodes;
-            if (navigation_point_flags((NavigationPoint *)(Portal_GetGraphPoint(table, candidate))) & 0x400) {
-                candidate = ((AiController *)(controller))->goal;
-            }
-            tries++;
-            if (candidate != ((AiController *)(controller))->goal) {
-                goto store_both;
-            }
-            goto loop;
-        } else {
-            ((AiController *)(controller))->goal = candidate;
-            goto store_c;
-        }
-    } else {
-        candidate = 1;
-    }
-store_both:
-    ((AiController *)(controller))->goal = candidate;
-store_c:
-    ((AiController *)(controller))->mode = candidate;
+    navigationPickRandomGoal(controller);
 }
 
 #if defined(VERSION_US)

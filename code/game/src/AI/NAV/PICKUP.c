@@ -17,6 +17,10 @@
    Nav_InsertPickupRouteNode on the stage right after it and Nav_ComputeScaledPointCentroid on the one after that. */
 /* Navigation selection/list/node canonical ownership remains unresolved. */
 
+enum { NAV_PICKUP_STAGES = 10 };
+_Static_assert(sizeof(((AiController *)0)->stages) / sizeof(((AiController *)0)->stages[0]) == NAV_PICKUP_STAGES,
+               "a selection's stages");
+
 extern void *Portal_GetStridedTableEntry(CNavData *, s32);
 extern s32 Nav_ComputeScaledPointCentroid(AiController *sel);
 extern s32 Nav_FindSpecialLinkedCandidate(AiController *sel);
@@ -36,7 +40,8 @@ s32 Nav_AdvancePickupRouteSelection(AiController *sel)
     if (sel->word1C0 != -1 && sel->value1C8 == 0) {
         for (i = 0; i < list->m_nNavLinks; i++) {
             node = (Link *)Portal_GetStridedTableEntry((CNavData *)list, i);
-            if (node->from == sel->word1C0 && node->type == 6) {
+            /* One stage per link, and the selection holds ten. */
+            if (node->from == sel->word1C0 && node->type == 6 && sel->value1C8 < NAV_PICKUP_STAGES) {
                 sel->value1C8++;
             }
         }
@@ -79,11 +84,17 @@ s32 Nav_AppendDirectionalRouteStage(AiController *sel) {
             node = Portal_GetGraphPoint(route, link->to);
             sel->stages[stage].from = link->from;
             sel->stages[stage].to = link->to;
-            if (stage + 1 == sel->node1BC) {
+            if (stage + 1 == sel->node1BC || stage + 1 == NAV_PICKUP_STAGES) {
                 break;
             }
             stage++;
         }
+    }
+    if (node == 0) {
+        /* No link leaves the selection's node, so there is no stage: give the selection up. */
+        sel->value1C8 = 0;
+        sel->node1BC += 20;
+        return 1;
     }
     distance = Graphu64_GetSquaredDistance(node, Portal_GetGraphPoint(route, sel->mode));
     facing.x = facing.y = facing.z = 1.0f;
@@ -125,11 +136,10 @@ s32 Nav_InsertPickupRouteNode(AiController *sel) {
     f32 inv;
 
     next = -1;
-    count = 0;
     best = sel->candidateCount;
     list = &g_navigationGraph;
     for (i = 0; i < sel->candidateCount; i++) {
-        if (sel->stages[i].distance > count) {
+        if (sel->stages[i].distance > 0.0f) {
             best = i;
         }
     }

@@ -39,6 +39,11 @@ void Triggered_PositionPlatformRider(SharedPlayer *mover, Dest *rider);
 
 extern void G_LevelThingsLift(LevelActor *mover, struct Dest *rider);
 
+/* The word of an actor or a behavior record with bits added or removed. */
+static __inline__ s32 flagsWith(s32 flags, u32 bits) { return (s32)((u32)flags | bits); }
+static __inline__ s32 flagsWithout(s32 flags, u32 bits) { return (s32)((u32)flags & ~bits); }
+static __inline__ s32 hasFlag(s32 flags, u32 bits) { return ((u32)flags & bits) != 0U; }
+
 void Device_BuildPlayerMatrix(struct LevelActor *object, struct Dest *state) {
     SharedPlayer *player = object;
     Dest *motionState = state;
@@ -59,15 +64,13 @@ void Device_BuildPlayerMatrix(struct LevelActor *object, struct Dest *state) {
 void PlayerMatrix_UpdateTriggeredMotion(struct LevelActor *levelActor, Dest *rider) {
     SharedPlayer *mover = (SharedPlayer *)levelActor;
     ActorMotionResource *resource = ((ActorMotionResource *)(mover->actor.definition));
-#line 58
     ActorMotionDefinition *body = &resource->motion;
 
     if (Rumble_TestActorStateBit(&g_world, mover) == 0) {
-        mover->actor.flags &= ~0x10000;
-        mover->actor.flags &= ~0x100;
+        mover->actor.flags = flagsWithout(mover->actor.flags, 0x10100U);
         return;
     }
-    mover->actor.flags |= 0x10000;
+    mover->actor.flags = flagsWith(mover->actor.flags, 0x10000U);
     if (rider->entry != 0 && ((StateEntry *)(rider->entry))->update != 0) {
         ((StateEntry *)(rider->entry))->update((LevelActor *)mover, rider);
     }
@@ -79,11 +82,15 @@ void PlayerMatrix_UpdateTriggeredMotion(struct LevelActor *levelActor, Dest *rid
     G_LevelThingsLift(levelActor, rider);
 }
 
+/* The transition flags of the actor's definition. They are read through the definition's own record: an actor record's
+ * layout grows with the host's pointers and no longer lines up with the pack's. */
+static __inline__ s32 transitionFlagsOf(const struct LevelActor *actor) {
+    return ((const ActorMotionResource *)(actor->definition))->motion.transitionFlags;
+}
+
 void PlayerMatrix_ClearUnsupportedOpenFlag(struct LevelActor *actor, struct Dest *behavior) {
-    s32 *stateFlags = (s32 *)&behavior->flags;
-    if (!((((LevelActor *) (((s8 *)(((LevelActor *) actor)->definition))))->motionState) & 0x40)) {
-#line 78
-        *stateFlags &= 0xFFFEFFFF;
+    if (!hasFlag(transitionFlagsOf(actor), 0x40U)) {
+        behavior->flags &= ~0x10000U;
     }
 }
 
@@ -97,25 +104,18 @@ extern void Scene_SetLevelActorStateBit(void *a, int b, int c, int d);
 void PlayerMatrix_UpdateOpeningDelay(struct LevelActor *object, struct Dest *state) {
     SharedPlayer *player = object;
     Dest *motionState = state;
-    s32 transitionFlags;
-    ActorMotionResource *resource;
-    ActorMotionDefinition *motionDefinition;
-    s32 transitionAllowed;
-    s32 requiredStateFlag;
+    ActorMotionResource *resource = ((ActorMotionResource *)(player->actor.definition));
+    ActorMotionDefinition *motionDefinition = &resource->motion;
+    s32 transitionFlags = motionDefinition->transitionFlags;
+    s32 transitionAllowed = 1;
 
-    resource = ((ActorMotionResource *)(player->actor.definition));
-#line 99
-    motionDefinition = &resource->motion;
-    transitionFlags = motionDefinition->transitionFlags;
-    transitionAllowed = 1;
-    if (transitionFlags & 0x10) {
-        requiredStateFlag = motionState->flags & 0x10000;
-        transitionAllowed = (u32)0 < (u32)requiredStateFlag;
+    if (hasFlag(transitionFlags, 0x10U)) {
+        transitionAllowed = (motionState->flags & 0x10000U) != 0U;
     }
-    if ((transitionFlags & 0x100) && !(player->actor.motionState & 0x40)) {
+    if (hasFlag(transitionFlags, 0x100U) && !hasFlag(player->actor.motionState, 0x40U)) {
         transitionAllowed = 0;
     }
-    if ((motionDefinition->transitionFlags & 0x400) && (player->actor.motionState & 0x40)) {
+    if (hasFlag(transitionFlags, 0x400U) && hasFlag(player->actor.motionState, 0x40U)) {
         transitionAllowed = 0;
     }
     if (transitionAllowed != 0) {
@@ -128,44 +128,38 @@ void PlayerMatrix_UpdateOpeningDelay(struct LevelActor *object, struct Dest *sta
 }
 
 void PlayerMatrix_DispatchOpenLinks(struct LevelActor *object, struct Dest *behavior) {
-    u32 *stateFlags = (u32 *)&behavior->flags;
     SharedPlayer *player = object;
-    ActorMotionResource *resource;
-    ActorMotionDefinition *motionDefinition;
 
-    resource = ((ActorMotionResource *)(player->actor.definition));
-#line 127
-    motionDefinition = &resource->motion;
     Link_DispatchActorLinks(player, 0x10000, player);
-    if (!(motionDefinition->transitionFlags & 0x40)) {
-        *stateFlags &= 0xFFFEFFFF;
+    if (!hasFlag(transitionFlagsOf(object), 0x40U)) {
+        behavior->flags &= ~0x10000U;
     }
 }
 
 void PlayerMatrix_AdvanceOpening(struct LevelActor *object, struct Dest *state) {
     SharedPlayer *player = object;
     Dest *motionState = state;
-    ActorMotionResource *resource;
-    ActorMotionDefinition *motionDefinition;
-    s32 transitionFlags;
-    s32 progressAllowed;
+    ActorMotionResource *resource = ((ActorMotionResource *)(player->actor.definition));
+    ActorMotionDefinition *motionDefinition = &resource->motion;
+    s32 transitionFlags = motionDefinition->transitionFlags;
+    s32 progressAllowed = 1;
 
-    resource = ((ActorMotionResource *)(player->actor.definition));
-#line 143
-    motionDefinition = &resource->motion;
-    transitionFlags = motionDefinition->transitionFlags;
-    progressAllowed = 1;
-    if (transitionFlags & 0x10000) {
-        progressAllowed = (u32)(player->actor.motionState & 0x40) < (u32)progressAllowed;
+    if (hasFlag(transitionFlags, 0x10000U)) {
+        progressAllowed = !hasFlag(player->actor.motionState, 0x40U);
     }
-    if ((transitionFlags & 0x4000) && !(player->actor.motionState & 0x40)) {
+    if (hasFlag(transitionFlags, 0x4000U) && !hasFlag(player->actor.motionState, 0x40U)) {
         progressAllowed = 0;
     }
-    if (player->actor.motionState & 8) {
+    if (hasFlag(player->actor.motionState, 8U)) {
         progressAllowed = 0;
     }
     if (progressAllowed != 0) {
-        motionState->cueTimer = motionState->cueTimer + (g_frameElapsedTime / motionDefinition->transitionTime);
+        /* A transition that takes no time is over at once. Dividing by it would leave a cue no later step can undo. */
+        if (motionDefinition->transitionTime > 0.0f) {
+            motionState->cueTimer += g_frameElapsedTime / motionDefinition->transitionTime;
+        } else {
+            motionState->cueTimer = k_motionOpenCompletionSpeed;
+        }
     }
     if (motionState->cueTimer >= k_motionOpenCompletionSpeed) {
         Actor_RequestActorState(player, motionState, 2);
@@ -173,35 +167,26 @@ void PlayerMatrix_AdvanceOpening(struct LevelActor *object, struct Dest *state) 
 }
 
 void PlayerMatrix_ClearUnsupportedCloseFlag(struct LevelActor *actor, struct Dest *behavior) {
-    s32 *stateFlags = (s32 *)&behavior->flags;
-    if (!((((LevelActor *) (((s8 *)(((LevelActor *) actor)->definition))))->motionState) & 0x80)) {
-#line 165
-        *stateFlags &= 0xFFFDFFFF;
+    if (!hasFlag(transitionFlagsOf(actor), 0x80U)) {
+        behavior->flags &= ~0x20000U;
     }
 }
 
 void PlayerMatrix_UpdateClosingDelay(struct LevelActor *object, struct Dest *state) {
     SharedPlayer *player = object;
     Dest *motionState = state;
-    s32 transitionFlags;
-    ActorMotionResource *resource;
-    ActorMotionDefinition *motionDefinition;
-    s32 transitionAllowed;
-    s32 requiredCloseFlag;
+    ActorMotionResource *resource = ((ActorMotionResource *)(player->actor.definition));
+    ActorMotionDefinition *motionDefinition = &resource->motion;
+    s32 transitionFlags = motionDefinition->transitionFlags;
+    s32 transitionAllowed = 1;
 
-    resource = ((ActorMotionResource *)(player->actor.definition));
-#line 179
-    motionDefinition = &resource->motion;
-    transitionFlags = motionDefinition->transitionFlags;
-    transitionAllowed = 1;
-    if (transitionFlags & 0x20) {
-        requiredCloseFlag = motionState->flags & 0x20000;
-        transitionAllowed = (u32)0 < (u32)requiredCloseFlag;
+    if (hasFlag(transitionFlags, 0x20U)) {
+        transitionAllowed = (motionState->flags & 0x20000U) != 0U;
     }
-    if ((transitionFlags & 0x200) && !(player->actor.motionState & 0x40)) {
+    if (hasFlag(transitionFlags, 0x200U) && !hasFlag(player->actor.motionState, 0x40U)) {
         transitionAllowed = 0;
     }
-    if ((motionDefinition->transitionFlags & 0x800) && (player->actor.motionState & 0x40)) {
+    if (hasFlag(transitionFlags, 0x800U) && hasFlag(player->actor.motionState, 0x40U)) {
         transitionAllowed = 0;
     }
     if (transitionAllowed != 0) {
@@ -214,44 +199,37 @@ void PlayerMatrix_UpdateClosingDelay(struct LevelActor *object, struct Dest *sta
 }
 
 void PlayerMatrix_DispatchCloseLinks(struct LevelActor *object, struct Dest *behavior) {
-    u32 *stateFlags = (u32 *)&behavior->flags;
     SharedPlayer *player = object;
-    ActorMotionResource *resource;
-    ActorMotionDefinition *motionDefinition;
 
-    resource = ((ActorMotionResource *)(player->actor.definition));
-#line 207
-    motionDefinition = &resource->motion;
     Link_DispatchActorLinks(player, 0x20000, player);
-    if (!(motionDefinition->transitionFlags & 0x80)) {
-        *stateFlags &= 0xFFFDFFFF;
+    if (!hasFlag(transitionFlagsOf(object), 0x80U)) {
+        behavior->flags &= ~0x20000U;
     }
 }
 
 void PlayerMatrix_AdvanceClosing(struct LevelActor *object, struct Dest *state) {
     SharedPlayer *player = object;
     Dest *motionState = state;
-    ActorMotionResource *resource;
-    ActorMotionDefinition *motionDefinition;
-    s32 transitionFlags;
-    s32 progressAllowed;
+    ActorMotionResource *resource = ((ActorMotionResource *)(player->actor.definition));
+    ActorMotionDefinition *motionDefinition = &resource->motion;
+    s32 transitionFlags = motionDefinition->transitionFlags;
+    s32 progressAllowed = 1;
 
-    resource = ((ActorMotionResource *)(player->actor.definition));
-#line 223
-    motionDefinition = &resource->motion;
-    transitionFlags = motionDefinition->transitionFlags;
-    progressAllowed = 1;
-    if (transitionFlags & 0x20000) {
-        progressAllowed = (u32)(player->actor.motionState & 0x40) < (u32)progressAllowed;
+    if (hasFlag(transitionFlags, 0x20000U)) {
+        progressAllowed = !hasFlag(player->actor.motionState, 0x40U);
     }
-    if ((transitionFlags & 0x8000) && !(player->actor.motionState & 0x40)) {
+    if (hasFlag(transitionFlags, 0x8000U) && !hasFlag(player->actor.motionState, 0x40U)) {
         progressAllowed = 0;
     }
-    if (player->actor.motionState & 8) {
+    if (hasFlag(player->actor.motionState, 8U)) {
         progressAllowed = 0;
     }
     if (progressAllowed != 0) {
-        motionState->cueTimer = motionState->cueTimer - (g_frameElapsedTime / motionDefinition->transitionTime);
+        if (motionDefinition->transitionTime > 0.0f) {
+            motionState->cueTimer -= g_frameElapsedTime / motionDefinition->transitionTime;
+        } else {
+            motionState->cueTimer = 0.0f;
+        }
     }
     if (motionState->cueTimer <= 0.0f) {
         Actor_RequestActorState(player, motionState, 0);
@@ -259,22 +237,20 @@ void PlayerMatrix_AdvanceClosing(struct LevelActor *object, struct Dest *state) 
 }
 
 void PlayerMatrix_RequestOpen(LevelActor *actor, struct Dest *behavior, struct Trigger *unusedTriggerRecord) {
-    int *motionFlags = (int *)&behavior->flags;
-    actor->flags |= 0x2100;
-    *motionFlags |= 0x10000;
-    Actor_RequestActorState(actor, motionFlags, 1);
+    actor->flags = flagsWith(actor->flags, 0x2100U);
+    behavior->flags |= 0x10000U;
+    Actor_RequestActorState(actor, behavior, 1);
 }
 
 void PlayerMatrix_RequestClose(LevelActor *actor, struct Dest *behavior, struct Trigger *unusedTriggerRecord) {
-    int *motionFlags = (int *)&behavior->flags;
-    actor->flags |= 0x2100;
-    *motionFlags |= 0x20000;
-    Actor_RequestActorState(actor, motionFlags, 3);
+    actor->flags = flagsWith(actor->flags, 0x2100U);
+    behavior->flags |= 0x20000U;
+    Actor_RequestActorState(actor, behavior, 3);
 }
 
 void PlayerMatrix_ActivateMotion(LevelActor *actor, struct Dest *unusedBehavior, struct Trigger *unusedTriggerRecord) {
     Rumble_SetActorStateBit(&g_world, actor, 1);
-    actor->flags |= 0x100;
+    actor->flags = flagsWith(actor->flags, 0x100U);
 }
 
 void PlayerMatrix_EnableEventActor(struct Trigger *event) {
@@ -286,7 +262,7 @@ void PlayerMatrix_DeactivateMotion(LevelActor *actor,
                                    struct Dest *unusedBehavior,
                                    struct Trigger *unusedTriggerRecord) {
     Rumble_SetActorStateBit(&g_world, actor, 0);
-    actor->flags &= ~0x100;
+    actor->flags = flagsWithout(actor->flags, 0x100U);
 }
 
 void PlayerMatrix_DisableEventActor(struct Trigger *event) {
@@ -299,12 +275,12 @@ void PlayerMatrix_EnableCollisionFlags(struct LevelActor *object,
                                        struct Dest *unusedBehavior,
                                        struct Trigger *unusedTriggerRecord) {
     SharedPlayer *player = object;
-    player->actor.flags |= 0x2100;
+    player->actor.flags = flagsWith(player->actor.flags, 0x2100U);
 }
 
 void PlayerMatrix_MarkOpenAndResetTimer(LevelActor *actor, Dest *motionState, struct Trigger *unusedTriggerRecord) {
-    motionState->flags = (s32) (motionState->flags | 0x10000);
-    actor->flags = (s32) (actor->flags | 0x2100);
+    motionState->flags |= 0x10000U;
+    actor->flags = flagsWith(actor->flags, 0x2100U);
     motionState->openTimer = 0;
 }
 
@@ -312,19 +288,12 @@ void PlayerMatrix_MarkOpenAndResetTimer(LevelActor *actor, Dest *motionState, st
 void PlayerMatrix_MarkCloseRequested(struct LevelActor *levelActor,
                                      struct Dest *behavior,
                                      struct Trigger *unusedTriggerRecord) {
-    char *object = (char *)levelActor;
-    unsigned int *flags = (unsigned int *)&behavior->flags;
-    SharedPlayer *actor = (void *)object;
-    *flags |= 0x20000;
-    actor->actor.flags |= 0x2100;
+    behavior->flags |= 0x20000U;
+    levelActor->flags = flagsWith(levelActor->flags, 0x2100U);
 }
-
-              /* size 0x0 */
 
 void PlayerMatrix_ClearCollisionBit(struct LevelActor *actor,
                                     struct Dest *unusedBehavior,
                                     struct Trigger *unusedTriggerRecord) {
-    actor->flags &= ~0x2000;
+    actor->flags = flagsWithout(actor->flags, 0x2000U);
 }
-
-

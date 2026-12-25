@@ -39,7 +39,9 @@ void Nav_SelectFlaggedRoamingGoal(void *controller)
         index = 0;
         if (g_navigationGraph.m_nNavNodes > 0) {
             do {
-                if (navigation_point_flags((NavigationPoint *)Portal_GetGraphPoint(table, index)) & 0x800) {
+                /* The pick is over the first 32 flagged nodes a level holds. */
+                if (count < 32 &&
+                    ((u32)navigation_point_flags((NavigationPoint *)Portal_GetGraphPoint(table, index)) & 0x800U) != 0U) {
                     choices[count] = index;
                     count++;
                 }
@@ -59,7 +61,7 @@ void Nav_SelectFlaggedRoamingGoal(void *controller)
 loop:
             if (tries < 10) {
                 candidate = Graphu64_NextRandom() % g_navigationGraph.m_nNavNodes;
-                if (navigation_point_flags((NavigationPoint *)Portal_GetGraphPoint(table, candidate)) & 0x400) {
+                if (((u32)navigation_point_flags((NavigationPoint *)Portal_GetGraphPoint(table, candidate)) & 0x400U) != 0U) {
                     candidate = ((AiController *)controller)->goal;
                 }
                 tries++;
@@ -72,7 +74,7 @@ loop:
                 goto store_c;
             }
         } else {
-            candidate = 1;
+            candidate = 0; /* a level of one node has no node 1 */
         }
 store_both:
         ((AiController *)controller)->goal = candidate;

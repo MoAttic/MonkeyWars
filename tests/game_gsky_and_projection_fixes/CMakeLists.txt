@@ -5,7 +5,6 @@ set(game "${PROJECT_SOURCE_DIR}/code/game/src")
 set(gsky "${game}/CAMERA/GSKY")
 set(gsky_units
     "${game}/CAMERA/ALLOCATESCENEEFFECT/ALLOCATESCENEEFFECT.c"
-    "${gsky}/GSKY.c"
     "${gsky}/GSKY_CONTAINSVISIBLEPOINT.c"
     "${gsky}/GSKY_FINDSCREENMESSAGE.c"
     "${gsky}/GSKY_GETDISTANCETO.c"

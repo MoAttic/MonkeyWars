@@ -265,8 +265,7 @@ static int select_equipment_action(const MwuiAction *action) {
  * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for an id the screen has not, or the refusal of the model table.
  */
 static int select_join_action(UI_SelectState *state, const MwuiAction *action) {
-    const int bot = action->id - UI_SELECT_ID_JOIN_ROW;
-    const bool row = bot >= 0 && bot < Join_CountUsedSlots();
+    const bool row = action->id >= UI_SELECT_ID_JOIN_ROW && action->id < UI_SELECT_ID_JOIN_ROW + Join_CountUsedSlots();
 
     if (action->kind == MWUI_ACT_BACK) {
         (void)Select_PlayCue(SELECT_CUE_BACK);
@@ -282,7 +281,7 @@ static int select_join_action(UI_SelectState *state, const MwuiAction *action) {
     if (!row) {
         return MOTECH_ERR_NOT_FOUND;
     }
-    state->bot = bot;
+    state->bot = action->id - UI_SELECT_ID_JOIN_ROW;
     switch (action->kind) {
     case MWUI_ACT_ACTIVATE:
         (void)Select_PlayCue(SELECT_CUE_ACCEPT);

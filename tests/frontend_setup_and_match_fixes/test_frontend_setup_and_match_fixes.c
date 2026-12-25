@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
  * @file test_frontend_setup_and_match_fixes.c
- * @brief Rows, node ids and turn steps at the ends of the int range are refused or wrapped by the
- * setup, match, trials, equipment and bot configuration pages, over the real game library.
+ * @brief Rows and node ids at the ends of the int range are refused by the setup, match, trials,
+ * equipment and bot configuration pages, over the real game library.
  */
 #include <limits.h>
 
@@ -61,22 +61,25 @@ static void check_equipment_rows(void) {
     g_equipmentAndResultsScreen = nullptr;
 }
 
-/** A turn of any size leaves the bot configuration page on one of the seated bots. */
-static void check_bot_turns(void) {
-    static const struct {
-        int delta, bot;
-    } turns[] = {{1, 2}, {-1, 0}, {-5, 2}, {5, 0}, {INT_MAX, 2}, {INT_MIN, 2}};
+/** The bot configuration page takes the rows of the seated bots and no other id. */
+static void check_bot_rows(void) {
+    enum { SEATED = 3 };
+    static const int ids[] = {INT_MIN, -1, UI_SELECT_ID_JOIN_ROW - 1, UI_SELECT_ID_JOIN_ROW + SEATED, INT_MAX};
 
-    for (int i = 0; i < 3; i++) {
+    for (int i = 0; i < SEATED; i++) {
         g_joinRequestEntries[i].id = 0;
     }
-    for (size_t i = 0; i < sizeof turns / sizeof turns[0]; i++) {
-        const MwuiAction action = {
-            .kind = MWUI_ACT_ADJUST, .id = UI_SELECT_ID_JOIN_BOT, .delta = turns[i].delta};
-        UI_SelectStateGet()->bot = 1;
+    UI_SelectStateGet()->bot = 1;
+    for (size_t i = 0; i < sizeof ids / sizeof ids[0]; i++) {
+        const MwuiAction action = {.kind = MWUI_ACT_FOCUS, .id = ids[i]};
+        Test_Check(G_MenuSelectAction(UI_SELECT_OWNER_JOIN, &action) == MOTECH_ERR_NOT_FOUND,
+                   "the bot page refuses a row it does not own");
+        Test_Check(UI_SelectStateGet()->bot == 1, "a refused row leaves the chosen bot");
+    }
+    for (int bot = 0; bot < SEATED; bot++) {
+        const MwuiAction action = {.kind = MWUI_ACT_FOCUS, .id = UI_SELECT_ID_JOIN_ROW + bot};
         (void)G_MenuSelectAction(UI_SELECT_OWNER_JOIN, &action);
-        Test_Check(UI_SelectStateGet()->bot == turns[i].bot,
-                   "the bot turn wraps over the seated bots");
+        Test_Check(UI_SelectStateGet()->bot == bot, "the row under the cursor is the bot the page edits");
     }
 }
 
@@ -84,6 +87,6 @@ int main(void) {
     check_setup_rows();
     check_trial_nodes();
     check_equipment_rows();
-    check_bot_turns();
+    check_bot_rows();
     return 0;
 }

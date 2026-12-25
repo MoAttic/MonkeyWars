@@ -31,6 +31,7 @@ sh tools/ci/runtime-overlay-lint.sh
 sh tools/ci/test_wiki.sh
 sh tools/ci/test_release_workflow.sh
 sh tools/ci/test_requirements.sh
+sh tools/ci/test_runner_slice.sh
 
 echo "ci: commit messages"
 tmp=$(mktemp)
@@ -100,32 +101,8 @@ sh tools/ci/sanitize-gate.sh "${CI_SANITIZE_BUILD_DIR:-build/ci-x86_64-san}" "$J
 # holds both, so the long slice tests overlap the scanners.
 echo "ci: audit and slice tests"
 ctest --test-dir "$build" -L '^(audit|slice)$' -E '^runner_' --no-tests=error --output-on-failure -j "$JOBS"
-# The runner scenarios of the slice layer (graphics, fps, audio, menus) need RAGE_DECOMP_ROM. They run under --full,
-# and when the change touches render, audio or layout code: anything under code, cmake, tests or the top
-# CMake file. A run that passed on the same runner program, ROM, frame floors and scenario list is not run again.
-slice=$full
-if [ "$slice" != 1 ]; then
-    if [ "$abi_base" = FULL ]; then
-        slice=1
-    elif [ -n "$(git diff --name-only --no-renames "$abi_base" -- code cmake tests CMakeLists.txt)" ]; then
-        slice=1
-    fi
-fi
-if [ "$slice" = 1 ]; then
-    stamp="$build/runner-slice-passed.cksum"
-    key=$(cat "$build/monkeywars_runner" "${RAGE_DECOMP_ROM:-/dev/null}" tests/e2e/runner/fps-floors.txt \
-        "$build/tests/e2e/runner/CTestTestfile.cmake" 2>/dev/null | cksum)
-    if [ -f "$build/monkeywars_runner" ] && [ -f "$stamp" ] && [ "$(cat "$stamp")" = "$key" ]; then
-        echo "ci: runner slice up to date, the runner program, ROM and scenario list match the last pass"
-    else
-        echo "ci: runner slice"
-        rm -f -- "$stamp"
-        ctest --test-dir "$build" -L '^slice$' -R '^runner_' --no-tests=ignore --output-on-failure -j "$JOBS"
-        printf '%s\n' "$key" > "$stamp"
-    fi
-else
-    echo "ci: runner slice skipped, no render, audio or layout file changed"
-fi
+echo "ci: runner slice"
+sh tools/ci/runner-slice.sh "$build" "$abi_base" "$full" "$JOBS"
 # Layer 3 permutation sweeps run only under --full.
 if [ "$full" = 1 ]; then
     echo "ci: permutation tests"

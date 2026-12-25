@@ -1,193 +1,171 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/**
+ * @module The animator script that fades a value and a colour over time, and the fill mode the faded colour selects.
+ */
 #include "include_asm.h"
 #include "COMMON/EFFECTCONTRIBUTION.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "RENDER/ANIMATION_FRAME_AND_RIBBON_VIEWS.H"
+#include "RENDER/MATERIAL_COLOR_AND_FOG_VIEWS.H"
 #include "COMMON/WEAPON_SCREEN_MESSAGE_OPERATIONS.H"
+#include "PORT/GAME_FAIL.H"
 
-/* Animator exists in COMMON/RUNTIME_DECLARATIONS.H; active owning contract is pending. */
+/* The words of a script: one opcode, then its operands, each a float. */
+enum {
+    FX_SCRIPT_STOP = 0,
+    FX_SCRIPT_WAIT = 1,
+    FX_SCRIPT_WAIT_RANDOM = 2,
+    FX_SCRIPT_SET_VALUE = 3,
+    FX_SCRIPT_FADE_VALUE = 4,
+    FX_SCRIPT_SET_COLOUR = 5,
+    FX_SCRIPT_FADE_COLOUR = 6,
+    FX_SCRIPT_SKIP = 7,
+    FX_SCRIPT_REPEAT = 8,
+    FX_SCRIPT_LAST = FX_SCRIPT_REPEAT,
+    /* The most opcodes one update runs. A script that loops without ever waiting would otherwise hang the frame. */
+    FX_SCRIPT_STEP_LIMIT = 256
+};
 
+static f32 Fx_ReadScriptWord(Animator *a) {
+    return *(const f32 *)ptr_postinc(&a->script, (long)sizeof(f32));
+}
 
+/* Advances a timer and returns its share of a duration. A fade with no duration is finished at once. */
+static f32 Fx_AdvanceFade(Animator *a, f32 duration, s32 *finished) {
+    a->time += g_frameElapsedTime;
+    if (duration <= a->time) {
+        a->time = duration;
+        *finished = 1;
+    }
+    return duration > 0.0f ? a->time / duration : 1.0f;
+}
 
+/* Runs one opcode and returns nonzero when the next one runs in the same update. */
+static s32 Fx_RunScriptStep(Animator *a) {
+    const f32 word = Fx_ReadScriptWord(a);
+    f32 first;
+    f32 second;
+
+    if (!(word >= (f32)FX_SCRIPT_STOP && word <= (f32)FX_SCRIPT_LAST)) {
+        G_Fatal("the animator script holds no opcode %f", (double)word);
+    }
+    a->mode = (s32)word;
+    switch (a->mode) {
+    case FX_SCRIPT_STOP:
+        a->script = 0;
+        a->loop = 0;
+        break;
+    case FX_SCRIPT_WAIT:
+        a->time = Fx_ReadScriptWord(a);
+        break;
+    case FX_SCRIPT_WAIT_RANDOM:
+        first = Fx_ReadScriptWord(a);
+        second = Fx_ReadScriptWord(a);
+        a->mode = FX_SCRIPT_WAIT;
+        a->time = Graphu64_RandomBetween(first, second);
+        break;
+    case FX_SCRIPT_SET_VALUE:
+        a->value = Fx_ReadScriptWord(a);
+        return 1;
+    case FX_SCRIPT_FADE_VALUE:
+        first = Fx_ReadScriptWord(a);
+        second = Fx_ReadScriptWord(a);
+        a->valueFrom = a->value;
+        a->time = 0.0f;
+        a->valueTo = first;
+        a->valueDuration = second;
+        break;
+    case FX_SCRIPT_SET_COLOUR:
+        for (s32 i = 0; i < 3; ++i) {
+            a->rgb[i] = Fx_ReadScriptWord(a);
+        }
+        a->alpha = Fx_ReadScriptWord(a);
+        return 1;
+    case FX_SCRIPT_FADE_COLOUR:
+        for (s32 i = 0; i < 3; ++i) {
+            a->rgbFrom[i] = a->rgb[i];
+            a->rgbTo[i] = Fx_ReadScriptWord(a);
+        }
+        a->alphaFrom = a->alpha;
+        a->alphaTo = Fx_ReadScriptWord(a);
+        a->colourDuration = Fx_ReadScriptWord(a);
+        a->time = 0.0f;
+        break;
+    case FX_SCRIPT_SKIP:
+        (void)Fx_ReadScriptWord(a);
+        return 1;
+    case FX_SCRIPT_REPEAT:
+        a->script = a->loop;
+        return 1;
+    default:
+        break;
+    }
+    return 0;
+}
 
 void Fx_UpdateAnimatorScript(Animator *a) {
-    s32 next;
-    f32 op0;
-    f32 op1;
-    f32 op2;
-    f32 op3;
-    f32 op4;
-    f32 op5;
+    s32 next = 0;
+    f32 share;
 
-    next = 0;
+    if (a == 0) {
+        return;
+    }
     switch (a->mode) {
-    case 0:
-        if (((uintptr_t)(a->loop))!= 0) {
-#line 25
-            next = 1;
-        }
+    case FX_SCRIPT_STOP:
+        next = a->loop != 0;
         break;
-    case 1:
+    case FX_SCRIPT_WAIT:
         a->time -= g_frameElapsedTime;
         if (a->time < 0.0f) {
             next = 1;
         }
         break;
-    case 4:
-        a->time += g_frameElapsedTime;
-        if (a->valueDuration <= a->time) {
-            a->time = a->valueDuration;
-            next = 1;
-        }
-        op1 = a->time / a->valueDuration;
-        op0 = 1.0f - op1;
-        a->value = op0 * a->valueFrom + op1 * a->valueTo;
+    case FX_SCRIPT_FADE_VALUE:
+        share = Fx_AdvanceFade(a, a->valueDuration, &next);
+        a->value = (1.0f - share) * a->valueFrom + share * a->valueTo;
         break;
-    case 6:
-        a->time += g_frameElapsedTime;
-        if (a->colourDuration <= a->time) {
-            a->time = a->colourDuration;
-            next = 1;
+    case FX_SCRIPT_FADE_COLOUR:
+        share = Fx_AdvanceFade(a, a->colourDuration, &next);
+        for (s32 i = 0; i < 3; ++i) {
+            a->rgb[i] = (1.0f - share) * a->rgbFrom[i] + share * a->rgbTo[i];
         }
-        op1 = a->time / a->colourDuration;
-        op0 = 1.0f - op1;
-        a->rgb[0] = op0 * a->rgbFrom[0] + op1 * a->rgbTo[0];
-        a->rgb[1] = op0 * a->rgbFrom[1] + op1 * a->rgbTo[1];
-        a->rgb[2] = op0 * a->rgbFrom[2] + op1 * a->rgbTo[2];
-        a->alpha = op0 * a->alphaFrom + op1 * a->alphaTo;
+        a->alpha = (1.0f - share) * a->alphaFrom + share * a->alphaTo;
+        break;
+    default:
         break;
     }
-    while (next) {
-        a->mode = *((f32 *)ptr_postinc(&(a->script), (long)sizeof(f32)));
-#line 60
-        next = 0;
-        switch (a->mode) {
-        case 0:
-            ((a->script) = (void *)(0));
-#line 64
-            ((a->loop) = (void *)(0));
-#line 65
-            break;
-        case 1:
-            op5 = *((f32 *)ptr_postinc(&(a->script), (long)sizeof(f32)));
-#line 68
-            a->time = op5;
-            break;
-        case 2:
-            op0 = *((f32 *)ptr_postinc(&(a->script), (long)sizeof(f32)));
-#line 72
-            op1 = *((f32 *)ptr_postinc(&(a->script), (long)sizeof(f32)));
-#line 73
-            a->mode = 1;
-            a->time = Graphu64_RandomBetween(op0, op1);
-            break;
-        case 3:
-            next = 1;
-            op4 = *((f32 *)ptr_postinc(&(a->script), (long)sizeof(f32)));
-#line 79
-            a->value = op4;
-            break;
-        case 4:
-            op4 = *((f32 *)ptr_postinc(&(a->script), (long)sizeof(f32)));
-#line 83
-            op5 = *((f32 *)ptr_postinc(&(a->script), (long)sizeof(f32)));
-#line 84
-            a->valueFrom = a->value;
-            a->time = 0.0f;
-            a->valueTo = op4;
-            a->valueDuration = op5;
-            break;
-        case 5:
-            next = 1;
-            op2 = *((f32 *)ptr_postinc(&(a->script), (long)sizeof(f32)));
-#line 92
-            op3 = *((f32 *)ptr_postinc(&(a->script), (long)sizeof(f32)));
-#line 93
-            op1 = *((f32 *)ptr_postinc(&(a->script), (long)sizeof(f32)));
-#line 94
-            op4 = *((f32 *)ptr_postinc(&(a->script), (long)sizeof(f32)));
-#line 95
-            a->rgb[0] = op2;
-            a->rgb[1] = op3;
-            a->rgb[2] = op1;
-            a->alpha = op4;
-            break;
-        case 6:
-            op2 = *((f32 *)ptr_postinc(&(a->script), (long)sizeof(f32)));
-#line 102
-            op3 = *((f32 *)ptr_postinc(&(a->script), (long)sizeof(f32)));
-#line 103
-            op1 = *((f32 *)ptr_postinc(&(a->script), (long)sizeof(f32)));
-#line 104
-            op4 = *((f32 *)ptr_postinc(&(a->script), (long)sizeof(f32)));
-#line 105
-            op5 = *((f32 *)ptr_postinc(&(a->script), (long)sizeof(f32)));
-#line 106
-            a->rgbFrom[0] = a->rgb[0];
-            a->rgbFrom[1] = a->rgb[1];
-            a->rgbFrom[2] = a->rgb[2];
-            a->alphaFrom = a->alpha;
-            a->time = 0.0f;
-            a->rgbTo[0] = op2;
-            a->rgbTo[1] = op3;
-            a->rgbTo[2] = op1;
-            a->alphaTo = op4;
-            a->colourDuration = op5;
-            break;
-        case 7:
-            next = 1;
-            ((f32 *)ptr_postinc(&(a->script), (long)sizeof(f32)));
-#line 120
-            break;
-        case 8:
-            next = 1;
-            a->script = a->loop;
-            break;
+    for (s32 step = 0; next && a->script != 0; ++step) {
+        if (step == FX_SCRIPT_STEP_LIMIT) {
+            G_Fatal("the animator script runs %d opcodes without waiting", FX_SCRIPT_STEP_LIMIT);
         }
+        next = Fx_RunScriptStep(a);
     }
 }
 
-/* Fill colour state (RENDER_4/8026AC38.H names it f32 g_menuModelFillColor[5]). This unit's original declared the five floats as
- * separate globals: the ROM gives every clamp access its own lui, which only a scalar declaration produces (an array
- * element, struct member or pointer view keeps the address in a register). Q042 MIXED by unit. */
-extern s32 g_menuModelFillEnabled;
-extern f32 g_menuModelFillGreen; /* MIXED g_menuModelFillGreen green */
-extern f32 g_menuModelFillBlue; /* MIXED g_menuModelFillBlue blue */
-extern f32 g_menuModelFillAlpha; /* MIXED g_menuModelFillAlpha alpha */
-extern f32 g_menuModelFillTargetAlpha; /* MIXED g_menuModelFillTargetAlpha fade target alpha */
-typedef struct FillFade {
-    f32 alpha;
-    f32 target;
-} FillFade;
-#define FILL_FADE ((FillFade *)&g_menuModelFillAlpha)
+/* Holds one fill channel in the range of a colour byte. A value that is not a number becomes zero. */
+static f32 Fx_ClampFillChannel(f32 channel) {
+    if (!(channel >= 0.0f)) {
+        return 0.0f;
+    }
+    return channel > 255.0f ? 255.0f : channel;
+}
 
+/* Picks the fill mode from the fill alpha, g_menuModelFillColor[3], and the fade target alpha, [4]. */
 void Fx_UpdateFillMode(void) {
-    f32 target;
-    f32 alpha;
+    for (s32 i = 0; i < 5; ++i) {
+        g_menuModelFillColor[i] = Fx_ClampFillChannel(g_menuModelFillColor[i]);
+    }
+    const f32 alpha = g_menuModelFillColor[3];
+    const f32 target = g_menuModelFillColor[4];
 
-    if (g_menuModelFillColor[0] < 0.0f) g_menuModelFillColor[0] = 0.0f; else if (g_menuModelFillColor[0] > 255.0f) g_menuModelFillColor[0] = 255.0f;
-    if (g_menuModelFillGreen < 0.0f) g_menuModelFillGreen = 0.0f; else if (g_menuModelFillGreen > 255.0f) g_menuModelFillGreen = 255.0f;
-    if (g_menuModelFillBlue < 0.0f) g_menuModelFillBlue = 0.0f; else if (g_menuModelFillBlue > 255.0f) g_menuModelFillBlue = 255.0f;
-    if (g_menuModelFillAlpha < 0.0f) g_menuModelFillAlpha = 0.0f; else if (g_menuModelFillAlpha > 255.0f) g_menuModelFillAlpha = 255.0f;
-    if (g_menuModelFillTargetAlpha < 0.0f) g_menuModelFillTargetAlpha = 0.0f; else if (g_menuModelFillTargetAlpha > 255.0f) g_menuModelFillTargetAlpha = 255.0f;
-    target = FILL_FADE->target;
-    alpha = FILL_FADE->alpha;
-    if (target == 255.0f && alpha == 0.0f) {
-        g_menuModelFillEnabled = 0;
-        return;
-    }
-    if (target != 255.0f && alpha == 0.0f) {
-        g_menuModelFillEnabled = 1;
-        FILL_FADE->alpha = FILL_FADE->target;
-        return;
-    }
-    if (target == 255.0f && alpha != 0.0f) {
-        g_menuModelFillEnabled = 3;
-        return;
-    }
-    if (target != 255.0f && alpha != 0.0f) {
-        g_menuModelFillEnabled = 6;
+    if (alpha == 0.0f) {
+        if (target == 255.0f) {
+            g_menuModelFillEnabled = 0;
+        } else {
+            g_menuModelFillEnabled = 1;
+            g_menuModelFillColor[3] = target;
+        }
+    } else {
+        g_menuModelFillEnabled = target == 255.0f ? 3 : 6;
     }
 }
-#if defined(__has_include)
-#endif
-/* end of guest layout checks */

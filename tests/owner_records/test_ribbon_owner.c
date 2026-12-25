@@ -8,14 +8,19 @@
 #include "COMMON/SHARED_PARTICLEINSTANCE.H"
 #include "LISTS/LISTS.H"
 #include "RENDER/RIBBON_SHAPES.H"
+#include "RENDER/ANIMATION_FRAME_AND_RIBBON_VIEWS.H"
+#include "PORT/GAME_FAIL.H"
+#include "qcommon/com_rng.h"
 #include "test_check.h"
 
+#include <setjmp.h>
 #include <stdint.h>
 #include <string.h>
 
 enum { LINKED = 0x10000, TYPE_SHOT = 40, TYPE_SPARK = 41, RIBBON = 6, SEGMENTS = 8 };
 
 extern void Fx_AttachActorRibbon(RibbonWorld *world, Shared_Particle *actor, s32 resourceId);
+extern s32 Fx_SelectAnimationFrame(ItemMenuRenderNode *state, AnimationFrameDefinition *definition, s32 *frameCount);
 
 /* The ribbon record of the pack: a life of two seconds, no texture and the first two shapes. */
 static struct {
@@ -65,6 +70,63 @@ void *Fx_AppendRibbonSegment(void *owner, void *ribbon, void *local)
     return &segments[segmentCount++];
 }
 
+static jmp_buf fatal;
+
+_Noreturn void G_Fatal(const char *format, ...)
+{
+    (void)format;
+    longjmp(fatal, 1);
+}
+
+MoTechRng *Com_RngLocal(Com_RngModule module) { (void)module; return 0; }
+int motech_rng_range_u32(MoTechRng *rng, uint32_t low, uint32_t high, uint32_t *value)
+{
+    (void)rng;
+    (void)high;
+    *value = low;
+    return MOTECH_OK;
+}
+
+/** Tells whether attaching a ribbon to a particle stops the game. */
+static bool attach_stops_the_game(Shared_Particle *particle)
+{
+    if (setjmp(fatal) != 0) return true;
+    Fx_AttachActorRibbon(&world, particle, RIBBON);
+    return false;
+}
+
+/** Tells whether a frame pick over a count stops the game. */
+static bool pick_stops_the_game(s32 count)
+{
+    static ItemMenuRenderNode state;
+    static AnimationFrameDefinition looping = {.mode = 2};
+    if (setjmp(fatal) != 0) return true;
+    Fx_SelectAnimationFrame(&state, &looping, &count);
+    return false;
+}
+
+/** A record that names a shape past the table, and a pick with no frame, stop the game before they are read. */
+static void check_refusals(void)
+{
+    static Shared_Particle particle;
+    static struct EffectEntry single;
+
+    Fx_AttachActorRibbon(&world, 0, RIBBON);
+    Fx_AttachActorRibbon(0, &particle, RIBBON);
+    Fx_AttachActorRibbon(&world, &particle, RIBBON); /* no effect entry */
+    Test_Check(particle.activeSwooshes == 0, "a missing world, particle or entry attaches nothing");
+
+    particle.desc = &single;
+    definition.first = RIBBON_SHAPES;
+    Test_Check(attach_stops_the_game(&particle), "a first shape past the table");
+    definition.first = 0;
+    definition.second = 255;
+    Test_Check(attach_stops_the_game(&particle), "a second shape past the table");
+    definition.second = 1;
+    Test_Check(pick_stops_the_game(0), "no frame to pick from");
+    Test_Check(pick_stops_the_game(-4), "a negative frame count");
+}
+
 static ItemMenuRenderNode *attach(Shared_Particle *particle, struct EffectEntry *entry, u16 type, void *owner, s32 *spawnCount)
 {
     memset(particle, 0, sizeof *particle);
@@ -108,6 +170,7 @@ int main(void)
     ribbon = attach(&twin, &single, TYPE_SHOT, owner, &counts[0]);
     Test_Check(ribbons == 5 && ribbon->object == &twin, "and shares it with no other");
     Test_Check(segmentCount == 4, "only linked particles start with a segment");
+    check_refusals();
     puts("ribbon_owner: ok");
     return 0;
 }

@@ -17,11 +17,8 @@ static uint8_t *px(uint8_t *rgba, int w, int x, int y) {
     return rgba + ((size_t)y * (size_t)w + (size_t)x) * 4u;
 }
 
-static void put(uint8_t *p, uint8_t r, uint8_t g, uint8_t b, uint8_t a) {
-    p[0] = r;
-    p[1] = g;
-    p[2] = b;
-    p[3] = a;
+static void put(uint8_t *p, const uint8_t colour[4]) {
+    memcpy(p, colour, 4);
 }
 
 static int max3(const uint8_t *p) {
@@ -36,16 +33,16 @@ static uint8_t *synthetic_icon(void) {
     Test_Check(rgba != NULL, "synthetic icon allocates");
     for (int y = CORE_Y + SHADOW; y < CORE_Y + CORE_H + SHADOW; ++y)
         for (int x = CORE_X + SHADOW; x < CORE_X + CORE_W + SHADOW; ++x)
-            put(px(rgba, SRC, x, y), 0, 0, 14, 150);
+            put(px(rgba, SRC, x, y), (const uint8_t[4]){0, 0, 14, 150});
     for (int y = CORE_Y; y < CORE_Y + CORE_H; ++y)
         for (int x = CORE_X; x < CORE_X + CORE_W; ++x) {
             const bool border =
                 x == CORE_X || y == CORE_Y || x == CORE_X + CORE_W - 1 || y == CORE_Y + CORE_H - 1;
             if (border)
-                put(px(rgba, SRC, x, y), 13, 13, 13, 255);
+                put(px(rgba, SRC, x, y), (const uint8_t[4]){13, 13, 13, 255});
             else
-                put(px(rgba, SRC, x, y), (uint8_t)(180 + (y - CORE_Y) * 2),
-                    (uint8_t)(20 + (y - CORE_Y) * 2), 20, 255);
+                put(px(rgba, SRC, x, y), (const uint8_t[4]){(uint8_t)(180 + (y - CORE_Y) * 2),
+                                                            (uint8_t)(20 + (y - CORE_Y) * 2), 20, 255});
         }
     return rgba;
 }
@@ -66,11 +63,11 @@ static void lift_shadow(void) {
 static void glow_color(void) {
     uint8_t *rgba = synthetic_icon();
     const uint32_t c = inst_icon_glow_color(rgba, SRC, SRC);
-    const int r = (int)(c >> 16), g = (int)((c >> 8) & 0xFF), b = (int)(c & 0xFF);
+    const int r = (int)(c >> 16U), g = (int)((c >> 8U) & 0xFFU), b = (int)(c & 0xFFU);
     Test_Check(r == 255 && g > b && g < 200, "red to orange palette glows a luminous warm orange");
     uint8_t grey[4 * 4 * 4];
     for (size_t i = 0; i < sizeof grey; i += 4)
-        put(grey + i, 128, 128, 128, 255);
+        put(grey + i, (const uint8_t[4]){128, 128, 128, 255});
     Test_Check(inst_icon_glow_color(grey, 4, 4) == 0xF8FAFCu, "a grey icon glows soft white");
     free(rgba);
 }
@@ -196,13 +193,13 @@ static void descriptor_icons(const char *tool_png) {
     if (tool_png) {
         FILE *f = fopen(tool_png, "rb");
         Test_Check(f != NULL, "host tool PNG opens");
-        fseek(f, 0, SEEK_END);
+        Test_Check(!fseek(f, 0, SEEK_END), "host tool PNG seeks to its end");
         const long len = ftell(f);
-        fseek(f, 0, SEEK_SET);
+        Test_Check(!fseek(f, 0, SEEK_SET), "host tool PNG rewinds");
         Test_Check(len > 8, "host tool PNG has bytes");
         uint8_t *bytes = malloc((size_t)len);
         Test_Check(bytes && fread(bytes, 1, (size_t)len, f) == (size_t)len, "host tool PNG reads");
-        fclose(f);
+        Test_Check(!fclose(f), "host tool PNG closes");
         uint8_t *tool = NULL;
         int tw = 0, th = 0;
         Test_Check(shimmy_png_decode(bytes, (size_t)len, &tool, &tw, &th) && tw == size &&

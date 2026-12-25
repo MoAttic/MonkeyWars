@@ -63,20 +63,20 @@ static void check_map(const Context *c)
     const MoTechPointerPoint sentinel = {-7.0f, -7.0f};
     MoTechPointerPoint out = sentinel;
     if (fit.x > 2.0f) {
-        const MoTechPointerPoint left = {fit.x - 2.0f, c->window->height / 2.0f};
-        const MoTechPointerPoint right = {fit.x + fit.w + 2.0f, c->window->height / 2.0f};
+        const MoTechPointerPoint left = {fit.x - 2.0f, (float)c->window->height / 2.0f};
+        const MoTechPointerPoint right = {fit.x + fit.w + 2.0f, (float)c->window->height / 2.0f};
         E2E_CHECK(motech_pointer_map(surface, left, &out) == MOTECH_ERR_NOT_FOUND, "left bar %s %s", c->window->label,
                   c->target->label);
         E2E_CHECK(motech_pointer_map(surface, right, &out) == MOTECH_ERR_NOT_FOUND, "right bar");
     }
     if (fit.y > 2.0f) {
-        const MoTechPointerPoint top = {c->window->width / 2.0f, fit.y - 2.0f};
-        const MoTechPointerPoint bottom = {c->window->width / 2.0f, fit.y + fit.h + 2.0f};
+        const MoTechPointerPoint top = {(float)c->window->width / 2.0f, fit.y - 2.0f};
+        const MoTechPointerPoint bottom = {(float)c->window->width / 2.0f, fit.y + fit.h + 2.0f};
         E2E_CHECK(motech_pointer_map(surface, top, &out) == MOTECH_ERR_NOT_FOUND, "top bar %s %s", c->window->label,
                   c->target->label);
         E2E_CHECK(motech_pointer_map(surface, bottom, &out) == MOTECH_ERR_NOT_FOUND, "bottom bar");
     }
-    const MoTechPointerPoint beyond = {c->window->width + 5.0f, c->window->height / 2.0f};
+    const MoTechPointerPoint beyond = {(float)c->window->width + 5.0f, (float)c->window->height / 2.0f};
     E2E_CHECK(motech_pointer_map(surface, beyond, &out) == MOTECH_ERR_NOT_FOUND, "a point beyond the window");
     E2E_CHECK(out.x == sentinel.x && out.y == sentinel.y, "a refused map changed the out point");
     const MoTechPointerPoint nan_point = {NAN, 1.0f};
@@ -104,9 +104,9 @@ static void check_hit(const TestMatrixSize *target)
         for (int c = 0; c < GRID; ++c)
             boxes[r * GRID + c] = (MoTechPointerBox){.id = (uint32_t)(r * GRID + c + 1),
                                                      .kind = MOTECH_POINTER_BUTTON,
-                                                     .rect = {c * cw, r * ch, cw, ch},
+                                                     .rect = {(float)c * cw, (float)r * ch, cw, ch},
                                                      .focusable = true};
-    boxes[GRID * GRID] = (MoTechPointerBox){.id = DEEP_ID,
+    boxes[(size_t)GRID * GRID] = (MoTechPointerBox){.id = DEEP_ID,
                                             .kind = MOTECH_POINTER_BUTTON,
                                             .rect = {cw + inset, ch + inset_y, cw - 2 * inset, ch - 2 * inset_y},
                                             .focusable = true};
@@ -118,10 +118,10 @@ static void check_hit(const TestMatrixSize *target)
         for (int c = 0; c < GRID; ++c) {
             const size_t want = (r == 1 && c == 1) ? (size_t)GRID * GRID : (size_t)(r * GRID + c);
             size_t at = 99;
-            const MoTechPointerPoint centre = {c * cw + cw / 2.0f, r * ch + ch / 2.0f};
+            const MoTechPointerPoint centre = {(float)c * cw + cw / 2.0f, (float)r * ch + ch / 2.0f};
             E2E_CHECK(motech_pointer_hit(boxes, GRID * GRID + 2, centre, &at) == MOTECH_OK && at == want,
                       "%s cell %d %d centre hit %zu, wanted %zu", target->label, c, r, at, want);
-            const MoTechPointerPoint corner = {c * cw, r * ch};
+            const MoTechPointerPoint corner = {(float)c * cw, (float)r * ch};
             at = 99;
             E2E_CHECK(motech_pointer_hit(boxes, GRID * GRID + 2, corner, &at) == MOTECH_OK &&
                           at == (size_t)(r * GRID + c),

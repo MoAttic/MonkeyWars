@@ -1,7 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Portable mode and the first launch extraction (packaging/native/inst_portable.h) over a generated program folder.
  * usage: test_portable WORK_DIR */
-#define _XOPEN_SOURCE 700
 #include "../test_check.h"
 #include "packaging/native/inst.h"
 #include "packaging/native/inst_portable.h"
@@ -55,7 +54,7 @@ int main(int argc, char **argv) {
     spit(path(prog, INST_PORTABLE_MARKER));
     Test_Check(inst_portable_requested(prog, false), "portable.txt asks for portable mode");
     char trailing[INST_PATH];
-    snprintf(trailing, sizeof trailing, "%s/", prog);
+    (void)snprintf(trailing, sizeof trailing, "%s/", prog);
     Test_Check(inst_portable_requested(trailing, false), "a folder with a trailing slash finds the marker");
 
     /* Its user folder is <program>/user, where settings, saves, logs and the extracted packs go. */
@@ -86,7 +85,7 @@ int main(int argc, char **argv) {
     Test_Check(!inst_portable_auto_rom(NULL, false, rom, sizeof rom) && !inst_portable_auto_rom(archive, false, NULL, 10) &&
                    !inst_portable_auto_rom("/nonexistent/program/folder", false, rom, sizeof rom),
                "no folder, no buffer or a missing folder is no ROM");
-    snprintf(trailing, sizeof trailing, "%s/", archive);
+    (void)snprintf(trailing, sizeof trailing, "%s/", archive);
     Test_Check(inst_portable_auto_rom(trailing, false, rom, sizeof rom) && !strcmp(rom, path(archive, "Monkey.Z64")),
                "a trailing slash gives the same path");
     return 0;

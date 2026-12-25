@@ -78,7 +78,7 @@ static void check_cadence_refusals(void)
         E2E_CHECK(motech_interp_cadence_due(bad[i], 30.0, 10, 0, &out) == MOTECH_ERR_INVALID, "bad fixed rate %zu", i);
         E2E_CHECK(motech_interp_cadence_due(60.0, bad[i], 10, 0, &out) == MOTECH_ERR_INVALID, "bad authored rate %zu", i);
     }
-    E2E_CHECK(motech_interp_cadence_due(60.0, 30.0, 1ULL << 60, 0, &out) == MOTECH_ERR_INVALID, "too many ticks");
+    E2E_CHECK(motech_interp_cadence_due(60.0, 30.0, 1ULL << 60U, 0, &out) == MOTECH_ERR_INVALID, "too many ticks");
     E2E_CHECK(motech_interp_cadence_due(60.0, 30.0, 60, 31, &out) == MOTECH_ERR_INVALID, "a last frame ahead of those due");
     E2E_CHECK(motech_interp_cadence_due(60.0, 30.0, 60, 0, nullptr) == MOTECH_ERR_INVALID, "a null out");
     E2E_CHECK(out == 7, "a refused call changed the out value");

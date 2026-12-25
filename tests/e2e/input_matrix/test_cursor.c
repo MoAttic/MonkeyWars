@@ -86,10 +86,10 @@ static void check_scale_limits(void)
 static void check_decide(void)
 {
     for (unsigned bits = 0; bits < 16; ++bits) {
-        const bool present = bits & 1;
-        const bool hovering = bits & 2;
-        const bool custom = bits & 4;
-        const bool captured = bits & 8;
+        const bool present = bits & 1U;
+        const bool hovering = bits & 2U;
+        const bool custom = bits & 4U;
+        const bool captured = bits & 8U;
         const MoTechCursorKind want = (!present || !custom || captured) ? MOTECH_CURSOR_HIDDEN
                                       : hovering                          ? MOTECH_CURSOR_HOVER
                                                                           : MOTECH_CURSOR_NORMAL;

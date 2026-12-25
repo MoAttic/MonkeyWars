@@ -4,7 +4,6 @@
  * base PNG, the validator accepts the canonical files and names a damaged one, the mod list reads
  * <user>/mods, and the ROM zip reader refuses what is not a zip.
  */
-#define _XOPEN_SOURCE 700
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -28,9 +27,9 @@ static void make_png(uint8_t out[33], uint32_t width, uint32_t height)
     static const uint8_t head[16] = {0x89, 'P', 'N', 'G', 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 'I', 'H', 'D', 'R'};
     memset(out, 0, 33);
     memcpy(out, head, sizeof head);
-    for (int i = 0; i < 4; i++) {
-        out[16 + i] = (uint8_t)(width >> (24 - 8 * i));
-        out[20 + i] = (uint8_t)(height >> (24 - 8 * i));
+    for (unsigned i = 0; i < 4; i++) {
+        out[16 + i] = (uint8_t)(width >> (24U - 8U * i));
+        out[20 + i] = (uint8_t)(height >> (24U - 8U * i));
     }
 }
 
@@ -55,7 +54,7 @@ static void write_base(const char *user)
     char dir[4096], pk3[4096], err[256] = "";
     (void)snprintf(dir, sizeof dir, "%s/games/ragewars", user);
     Test_Check(motech_fs_mkdirs(motech_fs_host(), dir) == MOTECH_OK, "games/ragewars dir");
-    (void)snprintf(pk3, sizeof pk3, "%s/us-rev1.pk3", dir);
+    (void)snprintf(pk3, sizeof pk3,"%s/us-rev1.pk3", dir);
     InstZipWriter *w = inst_zip_writer_create(pk3, err, sizeof err);
     Test_Check(w != NULL, err);
     uint8_t png[33];

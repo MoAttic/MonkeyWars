@@ -34,10 +34,10 @@ static MoTechSeatTuning seat_tuning(int seat, int shape, int curve)
     t.move_sensitivity = MOTECH_SEAT_MIN_SENSITIVITY + 9 * seat;
     t.look_sensitivity = MOTECH_SEAT_MAX_SENSITIVITY - 9 * seat;
     t.look_vertical_ratio = MOTECH_SEAT_MIN_VERTICAL_RATIO + 58 * seat;
-    t.stick_invert_x = seat & 1;
-    t.stick_invert_y = (seat >> 1) & 1;
-    t.move_invert_x = (seat >> 1) & 1;
-    t.move_invert_y = seat & 1;
+    t.stick_invert_x = seat % 2;
+    t.stick_invert_y = (seat / 2) % 2;
+    t.move_invert_x = (seat / 2) % 2;
+    t.move_invert_y = seat % 2;
     t.trigger_threshold = MOTECH_SEAT_MIN_TRIGGER + 30 * seat;
     t.vibration = seat != 2;
     t.vibration_strength = 25 * seat + 10;
@@ -52,7 +52,8 @@ static MoTechSeatTuning seat_tuning(int seat, int shape, int curve)
  */
 static double dead_fraction(int percent)
 {
-    return (double)(percent * 8000 / MOTECH_SEAT_FACTORY_DEAD_ZONE) / 32767.0;
+    const int raw = percent * 8000 / MOTECH_SEAT_FACTORY_DEAD_ZONE; /* whole raw units, as the device reports them */
+    return (double)raw / 32767.0;
 }
 
 /**
@@ -162,10 +163,10 @@ static void check_look_scale(const MoTechSeatTuning *t)
 {
     for (int i = -4; i <= 4; ++i)
         for (int j = -4; j <= 4; ++j) {
-            const MoTechSeatVec in = {i / 4.0f, j / 4.0f};
+            const MoTechSeatVec in = {(float)i / 4.0f, (float)j / 4.0f};
             const MoTechSeatVec out = motech_seat_look_scale(t, in);
             const double want_x = in.x * (t->stick_invert_x ? -1.0 : 1.0);
-            const double want_y = in.y * t->look_vertical_ratio / 100.0 * (t->stick_invert_y ? -1.0 : 1.0);
+            const double want_y = (double)in.y * t->look_vertical_ratio / 100.0 * (t->stick_invert_y ? -1.0 : 1.0);
             E2E_CHECK(E2E_Near(out.x, want_x, 1e-6) && E2E_Near(out.y, want_y, 1e-6),
                       "look scale of %g %g at ratio %d gave %g %g, wanted %g %g", in.x, in.y, t->look_vertical_ratio,
                       out.x, out.y, want_x, want_y);
@@ -248,23 +249,30 @@ static void check_semantic(void)
         const int cancel_face = layout == MOTECH_SEAT_SOUTH_CONFIRM ? MOTECH_SEAT_FACE_EAST : MOTECH_SEAT_FACE_SOUTH;
         unsigned seen = 0;
         for (int face = MOTECH_SEAT_FACE_SOUTH; face <= MOTECH_SEAT_FACE_NORTH; ++face) {
-            MoTechSeatSemantic meaning = (MoTechSeatSemantic)99;
-            E2E_CHECK(motech_seat_semantic((MoTechSeatLayout)layout, (MoTechSeatFace)face, &meaning) == MOTECH_OK,
-                      "layout %d face %d", layout, face);
             const MoTechSeatSemantic want = face == confirm_face  ? MOTECH_SEAT_CONFIRM
                                             : face == cancel_face ? MOTECH_SEAT_CANCEL
                                             : face == MOTECH_SEAT_FACE_WEST ? MOTECH_SEAT_ACTION
                                                                             : MOTECH_SEAT_OPTION;
+            /* starts as a meaning other than the wanted one, so a call that writes nothing fails */
+            MoTechSeatSemantic meaning = want == MOTECH_SEAT_CONFIRM ? MOTECH_SEAT_CANCEL : MOTECH_SEAT_CONFIRM;
+            E2E_CHECK(motech_seat_semantic((MoTechSeatLayout)layout, (MoTechSeatFace)face, &meaning) == MOTECH_OK,
+                      "layout %d face %d", layout, face);
             E2E_CHECK(meaning == want, "layout %d face %d means %d, wanted %d", layout, face, (int)meaning, (int)want);
             seen |= 1U << meaning;
         }
         E2E_CHECK(seen == 0xfU, "layout %d maps the four faces onto the four meanings one to one", layout);
     }
-    MoTechSeatSemantic meaning = (MoTechSeatSemantic)99;
-    E2E_CHECK(motech_seat_semantic((MoTechSeatLayout)7, MOTECH_SEAT_FACE_SOUTH, &meaning) == MOTECH_ERR_INVALID &&
-                  motech_seat_semantic(MOTECH_SEAT_SOUTH_CONFIRM, (MoTechSeatFace)9, &meaning) == MOTECH_ERR_INVALID &&
+    /* values no enumerator names, copied in as bytes since a cast to them is undefined */
+    MoTechSeatLayout no_layout;
+    MoTechSeatFace no_face;
+    static_assert(sizeof no_layout == sizeof(int) && sizeof no_face == sizeof(int), "the enums are int sized");
+    memcpy(&no_layout, &(int){7}, sizeof no_layout);
+    memcpy(&no_face, &(int){9}, sizeof no_face);
+    MoTechSeatSemantic meaning = MOTECH_SEAT_OPTION;
+    E2E_CHECK(motech_seat_semantic(no_layout, MOTECH_SEAT_FACE_SOUTH, &meaning) == MOTECH_ERR_INVALID &&
+                  motech_seat_semantic(MOTECH_SEAT_SOUTH_CONFIRM, no_face, &meaning) == MOTECH_ERR_INVALID &&
                   motech_seat_semantic(MOTECH_SEAT_SOUTH_CONFIRM, MOTECH_SEAT_FACE_SOUTH, nullptr) == MOTECH_ERR_INVALID &&
-                  (int)meaning == 99,
+                  meaning == MOTECH_SEAT_OPTION,
               "unknown layout, face or a null out is refused and writes nothing");
 }
 

@@ -507,7 +507,9 @@ int main(int argc, char **argv)
         motech_vfs_destroy(vfs);
         return 1;
     }
-    const MoTechEngineConfig engine_config = {.table = MOTECH_TABLE_HEADER(MoTechEngineConfig),
+    /* MOTECH_TABLE_HEADER spelled out: its version packs signed halves, which the lint refuses here */
+    const MoTechEngineConfig engine_config = {.table = {(uint32_t)sizeof(MoTechEngineConfig),
+                                                        (uint32_t)MOTECH_ABI_MAJOR << 16U | (uint32_t)MOTECH_ABI_MINOR},
                                               .tick_rate = SYS_ENGINE_TICK_RATE,
                                               .config_dir = config,
                                               .fs = fs};

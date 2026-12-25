@@ -9,6 +9,7 @@
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 /** Stops the test with the source line and a formatted message when a condition does not hold. */
 #define E2E_CHECK(condition, ...)                                                                  \
@@ -31,6 +32,18 @@
 static inline bool E2E_Near(double a, double b, double tolerance)
 {
     return isfinite(a) && isfinite(b) && fabs(a - b) <= tolerance;
+}
+
+/**
+ * Tells whether two objects hold the same bytes: the proof that a refused call wrote nothing.
+ * @param a First object.
+ * @param b Second object.
+ * @param size Size of each in bytes.
+ * @return True when every byte matches.
+ */
+static inline bool E2E_SameBytes(const void *a, const void *b, size_t size)
+{
+    return memcmp(a, b, size) == 0;
 }
 
 #endif

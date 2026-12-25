@@ -8,7 +8,6 @@
  * another size, is refused.
  * --real extracts each baserom.<id>.z64 of a folder and holds its catalog to the counts the cartridge's tables state.
  */
-#define _XOPEN_SOURCE 700
 #include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -94,7 +93,7 @@ typedef struct {
  */
 static void put_be16(uint8_t *p, unsigned v)
 {
-    p[0] = (uint8_t)(v >> 8);
+    p[0] = (uint8_t)(v >> 8U);
     p[1] = (uint8_t)v;
 }
 
@@ -166,11 +165,11 @@ static void build_menu(Cart *c, size_t languages)
         uint8_t *r = a + TEXTURES + 28 * i;
         put_be16(r + 8, shapes[i].bits), put_be16(r + 10, shapes[i].width), put_be16(r + 12, shapes[i].height);
         put_be32(r + 20, (uint32_t)(8 * i));
-        snprintf(path, sizeof path, "textures/ui/%04zu.png", i);
+        (void)snprintf(path, sizeof path, "textures/ui/%04zu.png", i);
         want(c, shapes[i].width, shapes[i].height, path);
     }
     for (unsigned f = 0; f < 2; ++f) {
-        uint8_t *r = a + FONTS + 32 * f;
+        uint8_t *r = a + FONTS + (size_t)32 * f;
         put_be16(r + 8, 16), put_be16(r + 14, 2 - f), put_be32(r + 20, 768 * f);
         Test_Check(!inst_images_font_metrics_path(path, sizeof path, f), "a metrics file");
         want(c, 0, 0, path);
@@ -178,10 +177,10 @@ static void build_menu(Cart *c, size_t languages)
             Test_Check(!inst_images_font_path(path, sizeof path, f, b), "an atlas");
             want(c, 192, 72, path);
         }
-        uint8_t *g = a + GLYPHS + 768 * f + 8 * ('P' - 32);
+        uint8_t *g = a + GLYPHS + (size_t)768 * f + (size_t)8 * ('P' - 32);
         g[4] = 7, g[5] = 6, g[6] = 8;
     }
-    for (uint32_t p = 0; p < 3; ++p) put_be32(a + PALETTES + 4 * p, 32 * p);
+    for (uint32_t p = 0; p < 3; ++p) put_be32(a + PALETTES + (size_t)4 * p, 32 * p);
     for (size_t l = 0; l < languages; ++l) {
         put_be32(a + LANGUAGES + 8 * l, (uint32_t)(l * sizeof words));
         put_be32(a + LANGUAGES + 8 * l + 4, 3);
@@ -191,7 +190,7 @@ static void build_menu(Cart *c, size_t languages)
     }
     fill_pattern(a + PAGE_DATA, 48, 5);
     for (uint32_t p = 0; p < 2; ++p) {
-        put_be32(a + PAGES + 12 * p, 16 * p), put_be32(a + PAGES + 12 * p + 4, 16 + 16 * p);
+        put_be32(a + PAGES + (size_t)12 * p, 16 * p), put_be32(a + PAGES + (size_t)12 * p + 4, 16 + 16 * p);
         Test_Check(!inst_text_page_path(path, sizeof path, p), "a page file");
         want(c, 0, 0, path);
     }
@@ -273,7 +272,7 @@ static size_t build_texture(Cart *c, uint8_t *out, unsigned format)
             for (unsigned m = 0; m < inst_images_modes(format); ++m) {
                 char name[48], path[INST_CATALOG_PATH];
                 Test_Check(!inst_images_variation_name(out, size, f, p, m, name, sizeof name), "an image has a name");
-                snprintf(path, sizeof path, INST_IMAGES_DIR "/%s", name);
+                (void)snprintf(path, sizeof path, INST_IMAGES_DIR "/%s", name);
                 want(c, shape.width, shape.height, path);
             }
     return size;
@@ -295,7 +294,7 @@ static size_t build_sprite(Cart *c, uint8_t *out, size_t entry, unsigned id, uns
     for (unsigned f = 0; f < frames; ++f) {
         const uint32_t grid = 8 + 8 * frames + 8 * f, width = 9 + 24 * f, height = 28 + f;
         char path[64];
-        put_be32(out + 8 + 8 * f, grid);
+        put_be32(out + 8 + (size_t)8 * f, grid);
         put_be16(out + grid + 4, width), put_be16(out + grid + 6, height);
         Test_Check(!inst_images_sprite_path(path, sizeof path, entry, id, f), "a sprite frame has a name");
         want(c, width, height, path);
@@ -318,7 +317,7 @@ static void build_world(Cart *c)
     for (size_t g = 0; g < 24; ++g) {
         memcpy(group[g], word, 4);
         group_sizes[g] = 4;
-        snprintf(path, sizeof path, "data/world/%s.bin", inst_level_root_name(g));
+        (void)snprintf(path, sizeof path, "data/world/%s.bin", inst_level_root_name(g));
         want(c, 0, 0, path);
     }
     /* group 0: an object of two variants and one clip, and an object of one variant and none */
@@ -338,7 +337,7 @@ static void build_world(Cart *c)
     list[0] = level, sizes[0] = pack_build(level, words, word_sizes, 13);
     group_sizes[5] = pack_build(group[5], list, sizes, 1);
     for (size_t s = 0; s < 13; ++s) {
-        snprintf(path, sizeof path, "levels/0000/%s.bin", inst_level_section_name(s));
+        (void)snprintf(path, sizeof path, "levels/0000/%s.bin", inst_level_section_name(s));
         want(c, 0, 0, path);
     }
     list[0] = small[2], sizes[0] = build_sprite(c, small[2], 0, 5, 3);
@@ -346,7 +345,7 @@ static void build_world(Cart *c)
     group_sizes[16] = pack_build(group[16], list, sizes, 2);
     group_sizes[18] = pack_build(group[18], words, word_sizes, 2);
     group_sizes[21] = pack_build(group[21], words, word_sizes, 3);
-    size_t total = 4 * 26;
+    size_t total = (size_t)4 * 26;
     for (size_t g = 0; g < 24; ++g) list[g] = group[g], total += group_sizes[g];
     Test_Check(total <= WORLD_ROOM, "the world fits its slice");
     c->world = (InstPackSlice){"world", WORLD_AT, pack_build(c->rom + WORLD_AT, list, group_sizes, 24)};
@@ -440,7 +439,7 @@ static int finish(const Cart *c, size_t left_out, size_t resized, char **json, s
 static void has_table(const char *json, const char *name, size_t count)
 {
     char text[128];
-    snprintf(text, sizeof text, "{\"name\":\"%s\",\"count\":%zu}", name, count);
+    (void)snprintf(text, sizeof text, "{\"name\":\"%s\",\"count\":%zu}", name, count);
     Test_Check(strstr(json, text) != nullptr, text);
 }
 
@@ -472,7 +471,7 @@ static void sweep(const Edition *edition, bool every_file)
         if (l < edition->message_languages) snprintf(text, sizeof text, "boot/messages/%s", code), has_table(json, text, MESSAGE_ROWS);
     }
     for (size_t i = 0; i < SHAPES; ++i) {
-        snprintf(text, sizeof text, "\"width\":%u,\"height\":%u,\"path\":\"textures/ui/%04zu.png\"}", shapes[i].width,
+        (void)snprintf(text, sizeof text, "\"width\":%u,\"height\":%u,\"path\":\"textures/ui/%04zu.png\"}", shapes[i].width,
                  shapes[i].height, i);
         Test_Check(strstr(json, text) != nullptr, text);
     }
@@ -571,7 +570,7 @@ static void text_export(const Edition *edition)
         const char *code = inst_i18n_cart_code(edition->cart, l);
         Test_Check(!inst_text_path(path, sizeof path, INST_TEXT_MESSAGES, code), "a path");
         const CapturedFile *f = capture_find(path);
-        snprintf(text, sizeof text,
+        (void)snprintf(text, sizeof text,
                  "{\"language\":\"%s\",\"strings\":[\n\"GO\",\n\"caf\xc3\xa9 \\\"5\\\\6\\\"\",\n\"\",\n[\"ONE\",\"TWO\"]\n]}\n", code);
         Test_Check(f && f->size == strlen(text) && !memcmp(f->bytes, text, f->size), "the messages are the cartridge's, as UTF-8");
     }
@@ -603,7 +602,7 @@ static void run_unit(void)
 static char *pack_text(const Pack_Pk3 *pk3, const char *path, size_t *size)
 {
     void *bytes = nullptr;
-    Test_Check(Pack_Pk3Read(pk3, path, 64u << 20, &bytes, size) == MOTECH_OK, path);
+    Test_Check(Pack_Pk3Read(pk3, path, 64U << 20U, &bytes, size) == MOTECH_OK, path);
     char *text = malloc(*size + 1);
     Test_Check(text != nullptr, "memory");
     memcpy(text, bytes, *size);
@@ -633,28 +632,31 @@ static size_t check_rows(const Pack_Pk3 *pk3, char *json)
 {
     size_t rows = 0, capacity = 0;
     char **paths = nullptr;
-    for (char *at = strstr(json, "\"assets\":["); at && (at = strstr(at, "\"path\":\""));) {
-        at += 8;
+    char *assets = strstr(json, "\"assets\":[");
+    char *found = assets ? strstr(assets, "\"path\":\"") : nullptr;
+    while (found) {
+        char *at = found + 8;
         char *end = strchr(at, '"');
         Test_Check(end != nullptr, "a path ends");
         *end = 0;
         Test_Check(Pack_Pk3Exists(pk3, at), at);
         if (rows == capacity) {
             capacity = capacity ? 2 * capacity : 4096;
-            paths = realloc(paths, capacity * sizeof *paths);
-            Test_Check(paths != nullptr, "memory");
+            char **grown = (char **)realloc((void *)paths, capacity * sizeof *paths);
+            Test_Check(grown != nullptr, "memory");
+            paths = grown;
         }
         paths[rows++] = at;
-        at = end + 1;
+        found = strstr(end + 1, "\"path\":\"");
     }
     Test_Check(rows > 0, "the catalog has rows");
-    qsort(paths, rows, sizeof *paths, by_name);
+    qsort((void *)paths, rows,sizeof *paths, by_name);
     for (size_t i = 0; i < Pack_Pk3Count(pk3); ++i) {
         const char *name = Pack_Pk3Name(pk3, i);
         if (!strcmp(name, INST_PACK_FILE) || !strcmp(name, INST_CATALOG_FILE)) continue;
-        Test_Check(bsearch(&name, paths, rows, sizeof *paths, by_name) != nullptr, name);
+        Test_Check(bsearch((const void *)&name, (const void *)paths, rows, sizeof *paths, by_name) != nullptr, name);
     }
-    free(paths);
+    free((void *)paths);
     return rows;
 }
 
@@ -667,23 +669,22 @@ static size_t check_rows(const Pack_Pk3 *pk3, char *json)
 static bool has_sound(const char *json, unsigned id)
 {
     char row[32];
-    snprintf(row, sizeof row, "{\"id\":%u,", id);
+    (void)snprintf(row, sizeof row,"{\"id\":%u,", id);
     return strstr(json, row) != nullptr;
 }
 
 /**
  * Holds the cue table and the whole sound bank to the ids the cartridge has. The game asks for the loops 2220 of the Razor
  * Wind and 1840 of the Cerebral Bore. Every bank has the first and none the second, so the cartridge's Bore flies without
- * a loop. The import must not make one up or borrow a neighbour, which are 1820 and 1850. The same holds for the ids a match
- * asks for in combat and no bank has: 1, 416, 420, 454, 513, 552, 810, 905, 1610, 1622, 2510, 2524, 2622, 2960 and 2995.
- * S_CuesAbsent lists them.
+ * a loop. The import must not make one up or borrow a neighbour, which are 1820 and 1850. The same holds for every other id
+ * the game asks for and no bank has. S_CuesAbsent lists them.
  * @param pk3 The pack.
  */
 static void sound_ids(const Pack_Pk3 *pk3)
 {
     static const char *const tables[] = {INST_CUES_FILE, INST_CUES_BANK_FILE};
-    static const unsigned absent[] = {1,    416,  420,  454,  513,  552,  810,  905,
-                                      1610, 1622, 1840, 2510, 2524, 2622, 2960, 2995};
+    static const unsigned absent[] = {0,    1,    350,  416,  420,  454,  513,  552,  810,  905,  1032,
+                                      1120, 1610, 1622, 1840, 1930, 2510, 2524, 2622, 2960, 2995};
     static const unsigned near[] = {530,  560,  748,  820,  900,  1000, 2500, 2520,
                                     2523, 2530, 2620, 2630, 2920, 2980, 2990, 3100};
     for (size_t i = 0; i < sizeof tables / sizeof *tables; ++i) {
@@ -711,7 +712,7 @@ static void real_cart(const Edition *edition, const char *path, const char *work
     char user[INST_PATH], pack[INST_PATH], err[512] = "", text[256];
     InstRom rom;
     size_t size = 0;
-    snprintf(user, sizeof user, "%s/user-%s", work, edition->cart);
+    (void)snprintf(user, sizeof user, "%s/user-%s", work, edition->cart);
     Test_Check(motech_fs_host()->remove_all(motech_fs_host()->self, user) == MOTECH_OK && !inst_user_prepare(user), "a clean user tree");
     Test_Check(inst_rom_load(&rom, &inst_game, path) == INST_ROM_SUPPORTED && !strcmp(rom.dump->id, edition->cart), edition->cart);
     Test_Check(!inst_assets_extract_pk3(&inst_game, user, &rom, nullptr, nullptr, nullptr, pack, sizeof pack, err, sizeof err), err);
@@ -736,7 +737,7 @@ static void real_cart(const Edition *edition, const char *path, const char *work
     Test_Check(!inst_text_path(name, sizeof name, INST_TEXT_MENU, inst_i18n_cart_code(edition->cart, 0)), "the first language");
     char *menu = pack_text(pk3, name, &size);
     char *second = strstr(menu, ",\n");
-    snprintf(text, sizeof text, ",\n\"%s\",", edition->second_string);
+    (void)snprintf(text, sizeof text, ",\n\"%s\",", edition->second_string);
     Test_Check(second && !strncmp(second, text, strlen(text)), "the menu text is in table order");
     free(menu);
     for (size_t l = 0; l < edition->message_languages; ++l) {
@@ -752,9 +753,9 @@ static void real_cart(const Edition *edition, const char *path, const char *work
     void *widths = nullptr;
     Test_Check(Pack_Pk3Read(pk3, INST_IMAGES_HUD_FONT_WIDTHS, 96, &widths, &size) == MOTECH_OK && size == 96, "the HUD font widths");
     for (unsigned ch = 33; ch < 128; ++ch) {
-        snprintf(text, sizeof text, "[%u,", ch);
+        (void)snprintf(text, sizeof text, "[%u,", ch);
         const bool named = (strstr(pairs, text) && ch != '&' && ch != '_') || ch == '%', drawn = ((const uint8_t *)widths)[ch - 32] != 0;
-        snprintf(text, sizeof text, "%s: HUD character %u", edition->cart, ch);
+        (void)snprintf(text, sizeof text, "%s: HUD character %u", edition->cart, ch);
         Test_Check(named == drawn, text);
     }
     free(widths);
@@ -775,13 +776,13 @@ static int run_real(const char *roms, const char *work)
     size_t ran = 0;
     for (size_t i = 0; i < CARTS; ++i) {
         char path[INST_PATH];
-        snprintf(path, sizeof path, "%s/baserom.%s.z64", roms, editions[i].cart);
+        (void)snprintf(path, sizeof path, "%s/baserom.%s.z64", roms, editions[i].cart);
         FILE *f = fopen(path, "rb");
         if (!f) {
             printf("catalog %s: no ROM, skipped\n", editions[i].cart);
             continue;
         }
-        fclose(f);
+        (void)fclose(f);
         real_cart(&editions[i], path, work);
         ++ran;
     }

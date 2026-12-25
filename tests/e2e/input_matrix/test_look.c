@@ -12,7 +12,7 @@
 #include "motech/look.h"
 #include "test_matrix.h"
 
-enum { HAS_MOUSE = 1, FOCUSED = 2, MENU = 4, CONSOLE = 8, PAUSED = 16, TOUCH = 32, FACTS = 64, BLOCKERS = MENU | CONSOLE | PAUSED | TOUCH };
+enum : unsigned { HAS_MOUSE = 1, FOCUSED = 2, MENU = 4, CONSOLE = 8, PAUSED = 16, TOUCH = 32, FACTS = 64, BLOCKERS = MENU | CONSOLE | PAUSED | TOUCH };
 enum { TICK_HZ = 20, WINDOWS = 5 };
 static const double pi = 3.14159265358979323846;
 
@@ -64,7 +64,7 @@ static void check_refusals(void)
         E2E_CHECK(motech_look_add(&look, &tune, bad[i], 1.0) == MOTECH_ERR_INVALID, "a bad x count %zu", i);
         E2E_CHECK(motech_look_add(&look, &tune, 1.0, bad[i]) == MOTECH_ERR_INVALID, "a bad y count %zu", i);
         E2E_CHECK(motech_look_add(&look, &bad_tune, 1.0, 1.0) == MOTECH_ERR_INVALID, "a bad tune %zu", i);
-        E2E_CHECK(memcmp(&look, &before, sizeof look) == 0, "a refused add changed the latch %zu", i);
+        E2E_CHECK(E2E_SameBytes(&look, &before, sizeof look),"a refused add changed the latch %zu", i);
     }
     MoTechLookOffset out = {7.0, 7.0};
     E2E_CHECK(motech_look_add(nullptr, &tune, 1.0, 1.0) == MOTECH_ERR_INVALID, "a null latch");

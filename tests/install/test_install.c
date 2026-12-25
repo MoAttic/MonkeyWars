@@ -2,7 +2,6 @@
 /* Installer module: byte order, identity, MANIFEST, user tree, extraction and the startup check, on
  * the generated fixtures (tests/install/make_fixtures.c) and the fixture dump rows of the test variant.
  */
-#define _XOPEN_SOURCE 700
 #include "../test_check.h"
 #include "qcommon/com_sha256.h"
 #include "packaging/native/inst.h"
@@ -34,8 +33,8 @@ static char *path(const char *dir, const char *name) {
     char *out = buf[slot++ % 8];
     size_t a = strlen(dir), b = strlen(name);
     Test_Check(a + b + 2 <= INST_PATH, "test path fits");
-    memmove(out, dir, a); /* dir may be an earlier result */
-    out[a] = 0x2f;        /* path separator */
+    memmove(out, dir, a + 1); /* dir may be an earlier result */
+    out[a] = 0x2f;            /* path separator over its NUL */
     memcpy(out + a + 1, name, b + 1);
     return out;
 }
@@ -43,13 +42,15 @@ static char *path(const char *dir, const char *name) {
 static uint8_t *slurp(const char *file, size_t *size) {
     FILE *f = fopen(file, "rb");
     Test_Check(f != NULL, file);
-    fseek(f, 0, SEEK_END);
-    *size = (size_t)ftell(f);
-    fseek(f, 0, SEEK_SET);
-    uint8_t *bytes = malloc(*size + 1); /* NUL-terminated for text checks */
-    Test_Check(bytes && fread(bytes, 1, *size, f) == *size, "fixture read");
-    fclose(f);
-    bytes[*size] = 0;
+    Test_Check(!fseek(f, 0, SEEK_END), "fixture seek");
+    const long end = ftell(f);
+    if (end < 0 || fseek(f, 0, SEEK_SET))
+        abort();
+    *size = (size_t)end;
+    uint8_t *bytes = calloc(*size + 1, 1); /* one spare zero byte NUL-terminates for text checks */
+    if (!bytes || fread(bytes, 1, *size, f) != *size)
+        abort();
+    Test_Check(!fclose(f), "fixture close");
     return bytes;
 }
 
@@ -60,7 +61,7 @@ static void spit(const char *file, const char *text) {
 
 static InstRomClass load(const char *kind, InstRom *rom) {
     char name[64];
-    snprintf(name, sizeof name, "%s.z64", kind);
+    (void)snprintf(name, sizeof name, "%s.z64", kind);
     return inst_rom_load(rom, &inst_game, path(fixtures, name));
 }
 
@@ -162,7 +163,7 @@ static void identity(void) {
         InstRom rom;
         InstRomClass got = load(cases[i].kind, &rom);
         if (got != cases[i].expect || !strstr(rom.message, cases[i].text))
-            fprintf(stderr, "%s: class %d message %s\n", cases[i].kind, (int)got, rom.message);
+            (void)fprintf(stderr, "%s: class %d message %s\n",cases[i].kind, (int)got, rom.message);
         Test_Check(got == cases[i].expect && strstr(rom.message, cases[i].text), cases[i].kind);
         inst_rom_free(&rom);
     }
@@ -236,6 +237,7 @@ static void sha256_in_parts(void) {
 }
 
 static void menu_dword(uint8_t *field, uint32_t value);
+static uint32_t get_be32_test(const uint8_t *p);
 
 static size_t fixture_pack(uint8_t *out, const uint8_t *const *sections, const size_t *sizes, size_t count) {
     size_t at = 4 * (count + 2);
@@ -266,16 +268,16 @@ static size_t fixture_rnc_store(uint8_t *out, const uint8_t *data, size_t size) 
     const size_t packed = (size_t)(p - out - 18);
     menu_dword(out + 8, (uint32_t)packed);
     const uint16_t crc_out = inst_rnc_crc16(data, size), crc_in = inst_rnc_crc16(out + 18, packed);
-    out[12] = (uint8_t)(crc_out >> 8);
+    out[12] = (uint8_t)(crc_out >> 8U);
     out[13] = (uint8_t)crc_out;
-    out[14] = (uint8_t)(crc_in >> 8);
+    out[14] = (uint8_t)(crc_in >> 8U);
     out[15] = (uint8_t)crc_in;
     out[16] = out[17] = 0;
     return (size_t)(p - out);
 }
 
 static void fixture_u16(uint8_t *p, uint16_t v) {
-    p[0] = (uint8_t)(v >> 8);
+    p[0] = (uint8_t)(v >> 8U);
     p[1] = (uint8_t)v;
 }
 
@@ -411,7 +413,7 @@ static void fixture_media(uint8_t *bytes) {
         menu_dword(verts, 16);
         menu_dword(verts + 4, 3);
         for (int v = 0; v < 3; ++v) {
-            uint8_t *r = verts + 8 + 16 * v;
+            uint8_t *r = verts + 8 + (size_t)16 * (size_t)v;
             r[1] = (uint8_t)(10 * (v + 1));
             r[3] = (uint8_t)(20 * (v + 1));
             r[15] = 255;
@@ -617,14 +619,14 @@ static void fixture_media(uint8_t *bytes) {
         roots[g] = grp[g];
     (void)fixture_pack(bytes + 0x50f768, roots, grp_sz, 24);
     /* The world slice runs to 0x7a0ae8, so group 23 ends at the slice end (unused trailing bytes stay zero). */
-    menu_dword(bytes + 0x50f768 + 4u + 4u * 24u, 0x7a0ae8 - 0x50f768);
+    menu_dword(bytes + 0x50f768 + (size_t)4 + (size_t)4 * 24, 0x7a0ae8 - 0x50f768);
 }
 
 static void legacy_media(const InstGame *game, const InstRom *rom, const InstPack *pack, const char *stage) {
     char user[INST_PATH], base[INST_PATH], old[INST_PATH], text[4096], error[512];
-    snprintf(user, sizeof user, "%s", path(work, "old-profile"));
-    snprintf(base, sizeof base, "%s", path(work, "new-base"));
-    snprintf(old, sizeof old, "%s", path(user, "packs/us-rev1"));
+    (void)snprintf(user, sizeof user, "%s", path(work, "old-profile"));
+    (void)snprintf(base, sizeof base, "%s", path(work, "new-base"));
+    (void)snprintf(old, sizeof old, "%s", path(user, "packs/us-rev1"));
     Test_Check(!inst_user_prepare(user) && !mkdir(path(user, "packs"), 0755) && !mkdir(old, 0755),
                "legacy profile");
     spit(path(user, "packs/ROMS"), "us-rev1\n");
@@ -633,7 +635,7 @@ static void legacy_media(const InstGame *game, const InstRom *rom, const InstPac
     InstManifest manifest;
     Test_Check(!inst_manifest_parse((char *)input, &manifest), "read source manifest");
     free(input);
-    snprintf(manifest.extracted, sizeof manifest.extracted, "%s", "ragewars-us-rev1-pack-6");
+    (void)snprintf(manifest.extracted, sizeof manifest.extracted, "%s", "ragewars-us-rev1-pack-6");
     InstPackSlice slices[INST_MAX_FILES];
     for (size_t i = 0; i < manifest.file_count; ++i) {
         slices[i].name = manifest.files[i].path;
@@ -643,7 +645,7 @@ static void legacy_media(const InstGame *game, const InstRom *rom, const InstPac
     Test_Check(!inst_pack_extract_slices(rom, old, slices, manifest.file_count, files), "legacy flat pack");
     /* a flat pack's digests are those of the whole slices, whatever the files of the source pack leave out of theirs */
     for (size_t i = 0; i < manifest.file_count; ++i)
-        snprintf(manifest.files[i].sha256, sizeof manifest.files[i].sha256, "%s", files[i].sha256);
+        (void)snprintf(manifest.files[i].sha256, sizeof manifest.files[i].sha256, "%s", files[i].sha256);
     Test_Check(inst_manifest_format(&manifest, text, sizeof text), "legacy flat manifest");
     spit(path(old, "pack.json"), text);
     /* A flat pack of an earlier format holds none of the Wave 2 media folders, so a retained copy cannot be made of it.
@@ -693,13 +695,13 @@ static void old_pk3_refused(const InstGame *game) {
     };
     static InstManifest manifest;
     char pk3[INST_PATH], text[1024], error[256];
-    snprintf(pk3, sizeof pk3, "%s", path(work, "version.pk3"));
+    (void)snprintf(pk3, sizeof pk3, "%s", path(work, "version.pk3"));
     for (size_t i = 0; i < sizeof cases / sizeof cases[0]; ++i) {
         manifest = (InstManifest){.format = INST_FORMAT};
-        snprintf(manifest.game, sizeof manifest.game, "%s", game->game);
-        snprintf(manifest.dump, sizeof manifest.dump, "%s", game->dumps->id);
-        snprintf(manifest.dump_sha256, sizeof manifest.dump_sha256, "%s", game->dumps->sha256);
-        snprintf(manifest.extracted, sizeof manifest.extracted, "%s", cases[i].line);
+        (void)snprintf(manifest.game, sizeof manifest.game, "%s", game->game);
+        (void)snprintf(manifest.dump, sizeof manifest.dump, "%s", game->dumps->id);
+        (void)snprintf(manifest.dump_sha256, sizeof manifest.dump_sha256, "%s", game->dumps->sha256);
+        (void)snprintf(manifest.extracted, sizeof manifest.extracted, "%s", cases[i].line);
         const size_t length = inst_manifest_format(&manifest, text, sizeof text);
         InstZipWriter *writer = inst_zip_writer_create(pk3, error, sizeof error);
         Test_Check(length && writer && !inst_zip_writer_add(writer, INST_PACK_FILE, text, length) &&
@@ -714,7 +716,7 @@ static void extracted_slices(void) {
     InstRom rom;
     Test_Check(load("good", &rom) == INST_ROM_SUPPORTED, "fixture cart");
     char stage[INST_PATH];
-    snprintf(stage, sizeof stage, "%s", path(work, "slices"));
+    (void)snprintf(stage, sizeof stage, "%s", path(work, "slices"));
     Test_Check(!mkdir(stage, 0755), "private pack stage");
     InstFile files[2];
     const InstPackSlice invalid[] = {{"data", 0, 4}, {"invalid", rom.size, 1}};
@@ -762,8 +764,8 @@ static void extracted_slices(void) {
     char hash[65];
     Com_SHA256(rom.bytes, rom.size, hash);
     dump.sha256 = hash;
-    snprintf(rom.sha256, sizeof rom.sha256, "%s", hash);
-    snprintf(stage, sizeof stage, "%s", path(work, "ragewars-pack"));
+    (void)snprintf(rom.sha256, sizeof rom.sha256, "%s", hash);
+    (void)snprintf(stage, sizeof stage, "%s", path(work, "ragewars-pack"));
     Test_Check(!mkdir(stage, 0755) && !inst_ragewars_pack_stage(&game, &rom, stage),
                "stage the US v1.1 recipe and write its manifest");
     pack = inst_ragewars_pack_open(&game, stage);
@@ -782,7 +784,7 @@ static void extracted_slices(void) {
                "the live archive starts at its canonical offset");
 #ifndef _WIN32
     char retained[INST_PATH];
-    snprintf(retained, sizeof retained, "%s", path(work, "ragewars-retained"));
+    (void)snprintf(retained, sizeof retained, "%s", path(work, "ragewars-retained"));
     Test_Check(!mkdir(retained, 0755) && !inst_ragewars_pack_retain(pack, stage, retained),
                "retain a verified pack in a private replacement generation");
     InstPack *copy = inst_ragewars_pack_open(&game, retained);
@@ -813,7 +815,8 @@ static void extracted_slices(void) {
     /* a well formed PNG of the same shape and other pixels is read, and the pack's digest refuses it */
     uint8_t *other;
     size_t other_size;
-    Test_Check(!inst_texture_encode(16, 2, 1, 0, (const uint8_t *)"\x12\x34\xab\xce", NULL, &other, &other_size),
+    static const uint8_t other_pixels[8] = {0x12, 0x34, 0xab, 0xce}; /* one row, padded to 8 bytes as on the cartridge */
+    Test_Check(!inst_texture_encode(16, 2, 1, 0, other_pixels, NULL, &other, &other_size),
                "encode other pixels");
     FILE *edited = fopen(path(stage, "textures/ui/0000.png"), "wb");
     Test_Check(edited && fwrite(other, 1, other_size, edited) == other_size && !fclose(edited), "write an edited texture");
@@ -834,9 +837,9 @@ static void extracted_slices(void) {
 
 #ifdef RAGE_INSTALL_TEST
 static void menu_dword(uint8_t *field, uint32_t value) {
-    field[0] = value >> 24;
-    field[1] = value >> 16;
-    field[2] = value >> 8;
+    field[0] = value >> 24U;
+    field[1] = value >> 16U;
+    field[2] = value >> 8U;
     field[3] = value;
 }
 
@@ -872,25 +875,25 @@ static void de_widget_pages(void) {
     menu_directory(image + PAGE_DIRECTORY, page_sizes, PAGE_COUNT);
     for (size_t i = 0; i < sizeof widgets / sizeof widgets[0]; i++) {
         uint8_t *field = image + widgets[i].offset + 12;
-        field[0] = widgets[i].before >> 8;
+        field[0] = widgets[i].before >> 8U;
         field[1] = widgets[i].before;
-        field[2] = widgets[i].kind >> 8;
+        field[2] = widgets[i].kind >> 8U;
         field[3] = widgets[i].kind;
     }
     const size_t last = sizeof widgets / sizeof widgets[0] - 1;
     uint8_t *invalid_kind = image + widgets[last].offset + 15;
-    *invalid_kind ^= 1;
+    *invalid_kind ^= 1U;
     Test_Check(!inst_test_map_de_widgets(image, CART_BYTES) &&
                    image[widgets[0].offset + 13] == (uint8_t)widgets[0].before,
                "reject a mismatched German page record before changing earlier IDs");
-    *invalid_kind ^= 1;
+    *invalid_kind ^= 1U;
     for (unsigned page = 0; page < PAGE_COUNT; page++) {
-        uint8_t *damaged_size = image + PAGE_DIRECTORY + page * 12 + 7;
-        *damaged_size ^= 1;
+        uint8_t *damaged_size = image + PAGE_DIRECTORY + (size_t)page * 12 + 7;
+        *damaged_size ^= 1U;
         char name[64];
-        snprintf(name, sizeof name, "reject invalid bounds in German page %u", page);
+        (void)snprintf(name, sizeof name, "reject invalid bounds in German page %u", page);
         Test_Check(!inst_test_map_de_widgets(image, CART_BYTES), name);
-        *damaged_size ^= 1;
+        *damaged_size ^= 1U;
     }
     Test_Check(inst_test_map_de_widgets(image, CART_BYTES), "apply the German menu role map");
     for (unsigned page = 0; page < PAGE_COUNT; page++) {
@@ -899,11 +902,11 @@ static void de_widget_pages(void) {
             if (widgets[i].page != page)
                 continue;
             const uint8_t *record = image + widgets[i].offset;
-            matches &= (record[12] << 8 | record[13]) == widgets[i].after &&
-                       (record[14] << 8 | record[15]) == widgets[i].kind;
+            matches = matches && ((unsigned)record[12] << 8U | record[13]) == widgets[i].after &&
+                      ((unsigned)record[14] << 8U | record[15]) == widgets[i].kind;
         }
         char name[64];
-        snprintf(name, sizeof name, "German page %u keeps its expected widget roles", page);
+        (void)snprintf(name, sizeof name, "German page %u keeps its expected widget roles", page);
         Test_Check(matches, name);
     }
     free(image);
@@ -925,12 +928,12 @@ static void eu_widget_pages(void) {
     menu_directory(image + PAGE_DIRECTORY, page_sizes, PAGE_COUNT);
     Test_Check(inst_test_map_eu_widgets(image, CART_BYTES), "European pages use the canonical widget IDs");
     for (unsigned page = 0; page < PAGE_COUNT; page++) {
-        uint8_t *damaged_size = image + PAGE_DIRECTORY + page * 12 + 7;
-        *damaged_size ^= 1;
+        uint8_t *damaged_size = image + PAGE_DIRECTORY + (size_t)page * 12 + 7;
+        *damaged_size ^= 1U;
         char name[64];
-        snprintf(name, sizeof name, "reject invalid bounds in European page %u", page);
+        (void)snprintf(name, sizeof name, "reject invalid bounds in European page %u", page);
         Test_Check(!inst_test_map_eu_widgets(image, CART_BYTES), name);
-        *damaged_size ^= 1;
+        *damaged_size ^= 1U;
     }
     free(image);
 }
@@ -956,14 +959,14 @@ static void eu_x_widget_pages(void) {
         return;
     menu_directory(image + PAGE_DIRECTORY, page_sizes, PAGE_COUNT);
     for (size_t i = 0; i < sizeof widgets / sizeof widgets[0]; i++)
-        menu_dword(image + widgets[i].offset + 12, (uint32_t)widgets[i].before << 16 | widgets[i].kind);
+        menu_dword(image + widgets[i].offset + 12, (uint32_t)widgets[i].before << 16U | widgets[i].kind);
     for (unsigned page = 0; page < PAGE_COUNT; page++) {
-        uint8_t *damaged_size = image + PAGE_DIRECTORY + page * 12 + 7;
-        *damaged_size ^= 1;
+        uint8_t *damaged_size = image + PAGE_DIRECTORY + (size_t)page * 12 + 7;
+        *damaged_size ^= 1U;
         char name[72];
-        snprintf(name, sizeof name, "reject invalid bounds in multilingual page %u", page);
+        (void)snprintf(name, sizeof name, "reject invalid bounds in multilingual page %u", page);
         Test_Check(!inst_test_map_eu_x_widgets(image, CART_BYTES), name);
-        *damaged_size ^= 1;
+        *damaged_size ^= 1U;
     }
     Test_Check(inst_test_map_eu_x_widgets(image, CART_BYTES), "apply the multilingual menu role map");
     for (unsigned page = 0; page < PAGE_COUNT; page++) {
@@ -972,11 +975,11 @@ static void eu_x_widget_pages(void) {
             if (widgets[i].page != page)
                 continue;
             const uint8_t *record = image + widgets[i].offset;
-            matches &= (record[12] << 8 | record[13]) == widgets[i].after &&
-                       (record[14] << 8 | record[15]) == widgets[i].kind;
+            matches = matches && ((unsigned)record[12] << 8U | record[13]) == widgets[i].after &&
+                      ((unsigned)record[14] << 8U | record[15]) == widgets[i].kind;
         }
         char name[72];
-        snprintf(name, sizeof name, "multilingual page %u keeps its expected widget roles", page);
+        (void)snprintf(name, sizeof name, "multilingual page %u keeps its expected widget roles", page);
         Test_Check(matches, name);
     }
     free(image);
@@ -1003,7 +1006,7 @@ static void eu_x_baked_menu_ids(void) {
             for (size_t i = 0; i < sizeof widgets / sizeof widgets[0]; i++)
                 found += widgets[i].page == 7 && widgets[i].after == characters[player][word];
             char name[96];
-            snprintf(name, sizeof name, "character selection player %u word %u resolves once", player, word);
+            (void)snprintf(name, sizeof name, "character selection player %u word %u resolves once", player, word);
             Test_Check(found == 1, name);
         }
     }
@@ -1019,7 +1022,7 @@ static void eu_x_baked_menu_ids(void) {
         for (size_t i = 0; i < sizeof widgets / sizeof widgets[0]; i++)
             found += widgets[i].page == lookups[row].page && widgets[i].after == lookups[row].id;
         char name[96];
-        snprintf(name, sizeof name, "page %u id %u resolves %u times", (unsigned)lookups[row].page,
+        (void)snprintf(name, sizeof name, "page %u id %u resolves %u times", (unsigned)lookups[row].page,
                  (unsigned)lookups[row].id, (unsigned)lookups[row].count);
         Test_Check(found == lookups[row].count, name);
     }
@@ -1029,7 +1032,7 @@ static void eu_x_baked_menu_ids(void) {
         for (size_t i = 0; i < sizeof widgets / sizeof widgets[0]; i++)
             found += widgets[i].page == 19 && widgets[i].after == frame[id] && widgets[i].kind == 1;
         char name[96];
-        snprintf(name, sizeof name, "pak profile frame %u resolves once", (unsigned)frame[id]);
+        (void)snprintf(name, sizeof name, "pak profile frame %u resolves once", (unsigned)frame[id]);
         Test_Check(found == 1, name);
     }
     /* Every repeated EU-X id on the pak profile page must map to the same US role across
@@ -1094,14 +1097,14 @@ static void cart_plan(void) {
                    "an unknown base choice falls back to the default");
         bool has_de = false;
         for (size_t j = 0; j < count; ++j) {
-            has_de |= !strcmp(set[j].dump->id, "de");
+            has_de = has_de || !strcmp(set[j].dump->id, "de");
             Test_Check(inst_cart_base(set, count, set[j].dump->id) == set[j].dump,
                        "a base choice present in the set is the base");
         }
         for (size_t i = 0; i < sizeof order / sizeof order[0]; ++i) {
             bool present = false;
             for (size_t j = 0; j < count; ++j)
-                present |= !strcmp(set[j].dump->id, order[i]);
+                present = present || !strcmp(set[j].dump->id, order[i]);
             Test_Check(present || inst_cart_base(set, count, order[i]) == first,
                        "a base choice outside the set falls back to the default");
         }
@@ -1144,7 +1147,7 @@ static void cart_plan(void) {
 /* The layout of unpacked assets (packaging/native/inst_layout.h): F/packs/<id>/ per ROM and the record F/packs/ROMS. */
 static const char *layout_user(const char *name) {
     static char kept[INST_PATH]; /* path() results are recycled after eight calls */
-    snprintf(kept, sizeof kept, "%s", path(work, name));
+    (void)snprintf(kept, sizeof kept, "%s", path(work, name));
     Test_Check(!inst_user_prepare(kept), "user tree for the layout");
     spit(path(kept, "controller-pak.mpk"), "controller data");
     spit(path(kept, "config.cfg"), "saved setting");
@@ -1167,16 +1170,16 @@ static void layout_user_files_kept(const char *user, const char *what) {
 
 static void layout_stub(const char *user, const char *leaf) {
     char folder[INST_PATH];
-    snprintf(folder, sizeof folder, "%s", path(user, "packs"));
+    (void)snprintf(folder, sizeof folder, "%s", path(user, "packs"));
     (void)mkdir(folder, 0755);
-    snprintf(folder, sizeof folder, "%s", path(path(user, "packs"), leaf));
+    (void)snprintf(folder, sizeof folder, "%s", path(path(user, "packs"), leaf));
     Test_Check(!mkdir(folder, 0755), "a stub folder");
     spit(path(folder, "ID"), "stub");
 }
 
 static void program_layout(void) {
     char install[INST_PATH], base[INST_PATH];
-    snprintf(install, sizeof install, "%s", path(work, "Program Files/MonkeyWars"));
+    (void)snprintf(install, sizeof install, "%s", path(work, "Program Files/MonkeyWars"));
     Test_Check(!inst_program_base(base, sizeof base, install, false) && access(base, F_OK),
                "probing a program does not create its asset tree");
     Test_Check(!inst_program_base(base, sizeof base, install, true) &&
@@ -1265,14 +1268,14 @@ static void title_image(void) {
     Test_Check(rom != NULL, "memory");
     uint8_t *header = rom + ARCHIVE;
     header[3] = 0x54;                     /* word 0: the texture table */
-    header[4 * 16 + 1] = IMAGES >> 16;    /* word 16: the image block */
+    header[4 * 16 + 1] = (unsigned)IMAGES >> 16U; /* word 16: the image block */
     uint8_t *record = header + 0x54;
     record[9] = 8, record[11] = 20, record[13] = 16, record[15] = 2; /* 8 bit, 20x16, 2 colours */
     record[26] = 0x04;                    /* palette at 0x400 */
     uint8_t *block = rom + ARCHIVE + IMAGES;
     block[0x400] = 0xF8, block[0x401] = 0x01; /* red */
     block[0x402] = 0x07, block[0x403] = 0xC1; /* green */
-    for (size_t i = 0; i < 20 * 16; ++i)
+    for (size_t i = 0; i < (size_t)20 * 16; ++i)
         block[i] = (uint8_t)(i % 2);
     int w = 0, h = 0;
     uint8_t *rgba = inst_title_decode(rom, SIZE, &w, &h);
@@ -1327,7 +1330,7 @@ static void manifest(void) {
 static void user_tree(void) {
     char out[INST_PATH];
     char prog[INST_PATH];
-    snprintf(prog, sizeof prog, "%s", path(work, "prog"));
+    (void)snprintf(prog, sizeof prog, "%s", path(work, "prog"));
     mkdir(prog, 0755);
     Test_Check(!inst_user_dir(out, sizeof out, "/x/y/", "/pref/") && !strcmp(out, "/x/y"), "--user-dir wins");
     Test_Check(!inst_user_dir(out, sizeof out, "C:\\Users\\mo\\AppData\\Roaming\\monkeywars\\", "/pref/") &&
@@ -1355,7 +1358,7 @@ static void user_tree(void) {
         const char *prev_rl = getenv("RECOMPLAUNCHER_DATA");
         char saved_rl[INST_PATH] = "";
         if (prev_rl)
-            snprintf(saved_rl, sizeof saved_rl, "%s", prev_rl);
+            (void)snprintf(saved_rl, sizeof saved_rl, "%s", prev_rl);
 #ifdef _WIN32
         _putenv_s("RECOMPLAUNCHER_DATA", "C:\\Launcher\\MonkeyWars\\data\\");
 #else
@@ -1405,8 +1408,8 @@ static void user_tree(void) {
     ShimmyPaths paths;
 #ifdef _WIN32
     char exp_user[INST_PATH], exp_crash[INST_PATH];
-    snprintf(exp_user, sizeof exp_user, "%s\\user", prog);
-    snprintf(exp_crash, sizeof exp_crash, "%s\\user\\crashes", prog);
+    (void)snprintf(exp_user, sizeof exp_user, "%s\\user", prog);
+    (void)snprintf(exp_crash, sizeof exp_crash, "%s\\user\\crashes", prog);
     Test_Check(shimmy_paths_resolve_with(inst_shimmy_game(), prog, &env, &paths, err, sizeof err) &&
                    paths.mode == SHIMMY_INSTALL_STANDARD &&
                    !strcmp(paths.user_dir, "C:\\Users\\player\\AppData\\Local\\monkeywars") &&
@@ -1429,13 +1432,13 @@ static void user_tree(void) {
                "portable.txt keeps user data and crash reports in <prog>/user");
 #endif
     char user[INST_PATH];
-    snprintf(user, sizeof user, "%s", path(work, "deep/user/tree"));
+    (void)snprintf(user, sizeof user, "%s", path(work, "deep/user/tree"));
     Test_Check(!inst_user_prepare(user) && !access(path(user, "saves"), F_OK) &&
                    !access(path(user, "config"), F_OK) && !access(path(user, "logs"), F_OK) &&
                    !access(path(user, "cache"), F_OK),
                "user tree created including cache");
     char logs[INST_PATH];
-    snprintf(logs, sizeof logs, "%s", path(user, "logs"));
+    (void)snprintf(logs, sizeof logs, "%s", path(user, "logs"));
     for (int i = 0; i < 8; i++) {
         inst_log_rotate(logs, "game", 5);
         spit(path(logs, "game.log"), "x");
@@ -1447,12 +1450,12 @@ static void user_tree(void) {
 /* Retired legacy base/ layouts report older version until a fresh .pk3 is extracted. */
 static void legacy(void) {
     char user[INST_PATH], dir[INST_PATH];
-    snprintf(user, sizeof user, "%s", path(work, "legacy"));
+    (void)snprintf(user, sizeof user, "%s", path(work, "legacy"));
     Test_Check(!inst_user_prepare(user), "legacy user tree");
     InstRom rom;
     Test_Check(load("good", &rom) == INST_ROM_SUPPORTED, "good fixture");
     char err[512] = "";
-    snprintf(dir, sizeof dir, "%s", path(user, "base"));
+    (void)snprintf(dir, sizeof dir, "%s", path(user, "base"));
     Test_Check(!mkdir(dir, 0755), "legacy base directory");
     InstAssets a;
     /* A legacy <user>/base/pack.json with no .pk3 reports older format. */
@@ -1484,11 +1487,11 @@ static void legacy(void) {
 /* fs_game: validates mod directory existence alongside the verified .pk3 pack. */
 static void mods(void) {
     char user[INST_PATH];
-    snprintf(user, sizeof user, "%s", path(work, "legacy"));
+    (void)snprintf(user, sizeof user, "%s", path(work, "legacy"));
     InstAssets a;
     char base_cart[INST_PATH];
     Test_Check(inst_assets_check(&a, &inst_game, user, NULL) == INST_ASSETS_OK, "base pack");
-    snprintf(base_cart, sizeof base_cart, "%s", a.cart);
+    (void)snprintf(base_cart, sizeof base_cart, "%s", a.cart);
     Test_Check(!mkdir(path(user, "mods/hack"), 0755), "mod directory");
     Test_Check(!inst_set_fs_game("hack"), "a valid mod name");
     Test_Check(inst_assets_check(&a, &inst_game, user, NULL) == INST_ASSETS_OK &&
@@ -1507,7 +1510,7 @@ static void mods(void) {
 
 static void assets(void) {
     char user[INST_PATH];
-    snprintf(user, sizeof user, "%s", path(work, "user"));
+    (void)snprintf(user, sizeof user, "%s", path(work, "user"));
     Test_Check(!inst_user_prepare(user), "user tree");
     InstAssets a;
     Test_Check(inst_assets_check(&a, &inst_game, user, NULL) == INST_ASSETS_MISSING,
@@ -1538,16 +1541,15 @@ static void assets(void) {
     /* damage: one flipped byte inside payload fails CRC verification */
     FILE *f = fopen(a.cart, "r+b");
     Test_Check(f && !fseek(f, 60, SEEK_SET), "open pk3");
-    int c = fgetc(f);
-    fseek(f, 60, SEEK_SET);
-    fputc(c ^ 1, f);
-    fclose(f);
+    const int c = fgetc(f);
+    Test_Check(c != EOF && !fseek(f, 60, SEEK_SET), "read the byte to damage");
+    Test_Check(fputc((int)((unsigned)c ^ 1U), f) != EOF && !fclose(f), "damage pk3");
     Test_Check(inst_assets_check(&a, &inst_game, user, NULL) == INST_ASSETS_DAMAGED,
                "damage found");
     /* predistributed: a valid .pk3 under <prog>/games/<game> serves a user tree with no packs */
     char prog[INST_PATH], empty_user[INST_PATH];
-    snprintf(prog, sizeof prog, "%s", path(work, "prog2"));
-    snprintf(empty_user, sizeof empty_user, "%s", path(work, "empty_user"));
+    (void)snprintf(prog, sizeof prog, "%s", path(work, "prog2"));
+    (void)snprintf(empty_user, sizeof empty_user, "%s", path(work, "empty_user"));
     Test_Check(!inst_user_prepare(prog) && !inst_user_prepare(empty_user), "prog and empty user trees");
     Test_Check(!inst_assets_extract(&inst_game, prog, &rom, NULL, err, sizeof err), err);
     Test_Check(inst_assets_check(&a, &inst_game, empty_user, prog) == INST_ASSETS_OK && a.predistributed,
@@ -1650,30 +1652,24 @@ static void eu_x_catalogue_fields(void) {
     bool ok = image[TRIAL_DST - 1] == 0xa5 && image[SCEN_DST + SCEN_COUNT * SCEN_STRIDE] == 0xa5;
     for (size_t i = 0; i < TRIAL_COUNT; ++i) {
         const uint8_t *row = image + TRIAL_DST + i * TRIAL_STRIDE;
-        const uint32_t id = ((uint32_t)row[0] << 24) | ((uint32_t)row[1] << 16) |
-                            ((uint32_t)row[2] << 8) | row[3];
-        ok &= id == (uint32_t)(422 + i);
-        ok &= !memcmp(row + 4, image + TRIAL_SRC + i * TRIAL_STRIDE + 4, TRIAL_STRIDE - 4);
+        const uint32_t id = get_be32_test(row);
+        ok = ok && id == (uint32_t)(422 + i);
+        ok = ok && !memcmp(row + 4, image + TRIAL_SRC + i * TRIAL_STRIDE + 4, TRIAL_STRIDE - 4);
     }
     for (size_t i = 0; i < COMPAT_COUNT; ++i) {
         const uint8_t *row = image + COMPAT_DST + i * COMPAT_STRIDE;
-        const uint32_t a = ((uint32_t)row[0] << 24) | ((uint32_t)row[1] << 16) |
-                           ((uint32_t)row[2] << 8) | row[3];
-        const uint32_t b = ((uint32_t)row[4] << 24) | ((uint32_t)row[5] << 16) |
-                           ((uint32_t)row[6] << 8) | row[7];
-        const uint32_t c = ((uint32_t)row[8] << 24) | ((uint32_t)row[9] << 16) |
-                           ((uint32_t)row[10] << 8) | row[11];
-        ok &= a == (uint32_t)(344 + i) && b == (uint32_t)(356 + i) && c == (uint32_t)(368 + i);
+        const uint32_t a = get_be32_test(row);
+        const uint32_t b = get_be32_test(row + 4);
+        const uint32_t c = get_be32_test(row + 8);
+        ok = ok && a ==(uint32_t)(344 + i) && b == (uint32_t)(356 + i) && c == (uint32_t)(368 + i);
     }
     for (size_t i = 0; i < SCEN_COUNT; ++i) {
         const uint8_t *row = image + SCEN_DST + i * SCEN_STRIDE;
-        const uint32_t key = ((uint32_t)row[0] << 24) | ((uint32_t)row[1] << 16) |
-                             ((uint32_t)row[2] << 8) | row[3];
-        const uint32_t other = ((uint32_t)row[4] << 24) | ((uint32_t)row[5] << 16) |
-                               ((uint32_t)row[6] << 8) | row[7];
+        const uint32_t key = get_be32_test(row);
+        const uint32_t other = get_be32_test(row + 4);
         const uint32_t expected_other = (i & 1u) ? 0xffffffffu : (uint32_t)(801 + i);
-        ok &= key == (uint32_t)(785 + i) && other == expected_other;
-        ok &= !memcmp(row + 8, image + SCEN_SRC + i * SCEN_STRIDE + 8, 8);
+        ok = ok && key == (uint32_t)(785 + i) && other == expected_other;
+        ok = ok && !memcmp(row + 8, image + SCEN_SRC + i * SCEN_STRIDE + 8, 8);
     }
     Test_Check(ok, "shift EU-X trial, compatibility and scenario catalogue widget ids by -4");
     free(image);
@@ -1765,7 +1761,7 @@ static void all_variants_all_byte_orders(void) {
     uint8_t *corrupt_v64 = malloc(SYNTH_SIZE);
     Test_Check(corrupt_v64 != NULL, "allocate corrupt v64 buffer");
     memcpy(corrupt_v64, canonical[3], SYNTH_SIZE);
-    corrupt_v64[100] ^= 0x55;
+    corrupt_v64[100] ^= 0x55U;
     for (size_t k = 0; k < SYNTH_SIZE; k += 2) {
         uint8_t t = corrupt_v64[k];
         corrupt_v64[k] = corrupt_v64[k + 1];
@@ -1800,8 +1796,11 @@ static void all_variants_all_byte_orders(void) {
     other_n64[1] = 0x37;
     other_n64[2] = 0x12;
     other_n64[3] = 0x40;
-    memcpy(other_n64 + 0x20, "SUPER MARIO 64      ", 20);
-    memcpy(other_n64 + 0x3B, "NSME", 4);
+    static const char other_title[] = "SUPER MARIO 64      "; /* the header field is 20 bytes with no NUL */
+    for (size_t k = 0; k + 1 < sizeof other_title; ++k)
+        other_n64[0x20 + k] = (uint8_t)other_title[k];
+    static const uint8_t other_code[4] = {'N', 'S', 'M', 'E'};
+    memcpy(other_n64 + 0x3B, other_code, sizeof other_code);
     for (size_t k = 0; k < 256; k += 4) {
         uint8_t a = other_n64[k], b = other_n64[k + 1];
         other_n64[k] = other_n64[k + 3];
@@ -1816,7 +1815,8 @@ static void all_variants_all_byte_orders(void) {
 
     uint8_t *sevenz = malloc(16);
     Test_Check(sevenz != NULL, "allocate 7z header buffer");
-    memcpy(sevenz, "7z\xBC\xAF\x27\x1C\0\0\0\0\0\0\0\0\0\0", 16);
+    static const uint8_t seven_magic[16] = {'7', 'z', 0xBC, 0xAF, 0x27, 0x1C}; /* the rest is zero */
+    memcpy(sevenz, seven_magic, sizeof seven_magic);
     Test_Check(inst_rom_identify(&rom, &game, sevenz, 16) == INST_ROM_ARCHIVE &&
                    strstr(rom.message, "compressed archive"),
                "7z archive rejected with clear message");
@@ -1832,27 +1832,27 @@ static void all_variants_all_byte_orders(void) {
 }
 
 static void put_be16_test(uint8_t *p, uint16_t v) {
-    p[0] = (uint8_t)(v >> 8);
+    p[0] = (uint8_t)(v >> 8U);
     p[1] = (uint8_t)(v & 0xFFu);
 }
 
 static void put_be32_test(uint8_t *p, uint32_t v) {
-    p[0] = (uint8_t)(v >> 24);
-    p[1] = (uint8_t)((v >> 16) & 0xFFu);
-    p[2] = (uint8_t)((v >> 8) & 0xFFu);
+    p[0] = (uint8_t)(v >> 24U);
+    p[1] = (uint8_t)((v >> 16U) & 0xFFu);
+    p[2] = (uint8_t)((v >> 8U) & 0xFFu);
     p[3] = (uint8_t)(v & 0xFFu);
 }
 
 static uint32_t get_be32_test(const uint8_t *p) {
-    return ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) | ((uint32_t)p[2] << 8) | p[3];
+    return ((uint32_t)p[0] << 24U) | ((uint32_t)p[1] << 16U) | ((uint32_t)p[2] << 8U) | p[3];
 }
 
 static uint16_t get_le16_test(const uint8_t *p) {
-    return (uint16_t)((uint16_t)p[0] | ((uint16_t)p[1] << 8));
+    return (uint16_t)((uint32_t)p[0] | ((uint32_t)p[1] << 8U));
 }
 
 static uint32_t get_le32_test(const uint8_t *p) {
-    return (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
+    return (uint32_t)p[0] | ((uint32_t)p[1] << 8U) | ((uint32_t)p[2] << 16U) | ((uint32_t)p[3] << 24U);
 }
 
 /* Builds a valid RNC2 literal-only stream wrapping src[0..src_len). */
@@ -1901,8 +1901,8 @@ static uint8_t *make_rnc1_64(const uint8_t src[64], size_t *out_len) {
     };
     for (size_t s = 0; s < sizeof seq / sizeof seq[0]; ++s) {
         for (int b = 0; b < seq[s].n; ++b) {
-            if ((seq[s].val >> b) & 1u)
-                bits[bit_pos >> 3] |= (uint8_t)(1u << (bit_pos & 7u));
+            if ((seq[s].val >> (unsigned)b) & 1u)
+                bits[bit_pos >> 3U] |= (uint8_t)(1u << (bit_pos & 7u));
             ++bit_pos;
         }
     }
@@ -1951,7 +1951,7 @@ static uint8_t *make_synthetic_sprite_bundle(size_t *out_len) {
     uint8_t *mask = t0 + 8u + 128u;
     mask[0] = mask[4] = 0;
     mask[13] = 0x05; /* Enclosed pupil beside translucent brown fur. */
-    put_be16_test(t0 + 8u + 27u * 2u, 0x9187u);
+    put_be16_test(t0 + 8u + (size_t)27 * 2, 0x9187u);
 
     /* Tile 1 (right 8x8): pure green (0x07C1), opacity nibble 0xF (255) everywhere. */
     uint8_t *t1 = t0 + 168u;
@@ -2024,9 +2024,9 @@ static void sprite_507_extraction(void) {
         /* Add 1 trailing alignment pad byte to child 17 just like real us-rev1 ROMs. */
         const uint32_t child17_end = child17_off + (uint32_t)packed_types_len + 1u;
         for (uint32_t idx = 0; idx <= 16u; ++idx)
-            put_be32_test(bank + 4u * (1u + idx), dir16_off);
-        put_be32_test(bank + 4u * 18u, child17_off);
-        put_be32_test(bank + 4u * 19u, child17_end);
+            put_be32_test(bank + (size_t)4 * (1u + idx), dir16_off);
+        put_be32_test(bank + (size_t)4 * 18, child17_off);
+        put_be32_test(bank + (size_t)4 * 19, child17_end);
 
         /* Populate dir16: sprite 1 holds the RNC2-compressed sprite 507 bundle. */
         uint8_t *d16 = bank + dir16_off;
@@ -2044,12 +2044,12 @@ static void sprite_507_extraction(void) {
         uint8_t *rgba = inst_sprite_decode(rom, ROM_SIZE, INST_SPRITE_FRAG_TAG_MONKEY, 0, &w, &h);
         Test_Check(rgba && w == 14 && h == 8, "sprite 507 extracts from ROM resource bank");
         Test_Check(!rgba[3] && !rgba[4 * (w + 1) + 3], "connected exterior stays clear");
-        const uint8_t *eye = rgba + 4 * (3 * w + 2);
+        const uint8_t *eye = rgba + (size_t)4 * (3 * w + 2);
         Test_Check(!eye[0] && !eye[1] && !eye[2] && eye[3] == 255, "opaque black pupil");
         Test_Check(eye[4] == 49 && eye[5] == 16 && eye[6] == 8 && eye[7] == 255,
                    "opaque fur over black");
         uint8_t *large = inst_icon_scale_rgba(rgba, w, h, 28);
-        Test_Check(large && !memcmp(large + 4 * (12 * 28 + 5), eye, 8), "crisp enlarged pixels");
+        Test_Check(large && !memcmp(large + (size_t)4 * (12 * 28 + 5), eye, 8), "crisp enlarged pixels");
         free(large);
         /* Right tile pixel (8,0): green, alpha 255. */
         Test_Check(rgba[8 * 4 + 0] == 0 && rgba[8 * 4 + 1] == 255 && rgba[8 * 4 + 2] == 0 &&
@@ -2159,7 +2159,7 @@ static void shimmy_setup(void) {
 
     char err[1024] = "";
     char dir[INST_PATH];
-    snprintf(dir, sizeof dir, "%s", path(work, "setup-install"));
+    (void)snprintf(dir, sizeof dir, "%s", path(work, "setup-install"));
     Test_Check(shimmy_desktop_mkdir_p(dir, err, sizeof err), err);
     char binary[INST_PATH];
     Test_Check(shimmy_desktop_clean_binary_path(&desc, dir, binary, sizeof binary), "clean binary path");
@@ -2176,7 +2176,7 @@ static void shimmy_setup(void) {
     Test_Check(access(path(dir, "software"), F_OK) != 0, "a fresh folder gets no software folder");
 #ifndef _WIN32
     struct stat st;
-    Test_Check(!stat(binary, &st) && (st.st_mode & 0111) == 0111, "the game is executable");
+    Test_Check(!stat(binary, &st) && (st.st_mode & 0111U) == 0111U, "the game is executable");
 #endif
 
     /* An upgrade over a release that drew through OpenGL deletes every library that release laid. */

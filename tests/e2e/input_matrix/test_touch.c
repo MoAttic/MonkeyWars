@@ -111,12 +111,12 @@ static void check_layout_refusals(void)
     }
     E2E_CHECK(motech_touch_layout(100.0f, 100.0f, (MoTechViewportOrientation)99, &l) == MOTECH_ERR_INVALID, "bad orientation");
     E2E_CHECK(motech_touch_layout(100.0f, 100.0f, MOTECH_VIEWPORT_LANDSCAPE, nullptr) == MOTECH_ERR_INVALID, "null out");
-    E2E_CHECK(memcmp(&l, &copy, sizeof l) == 0, "a refused layout changed the out value");
+    E2E_CHECK(E2E_SameBytes(&l, &copy, sizeof l),"a refused layout changed the out value");
     MoTechTouchLayout square;
     MoTechTouchLayout landscape;
     E2E_CHECK(motech_touch_layout(1000.0f, 1000.0f, MOTECH_VIEWPORT_SQUARE, &square) == MOTECH_OK &&
                   motech_touch_layout(1000.0f, 1000.0f, MOTECH_VIEWPORT_LANDSCAPE, &landscape) == MOTECH_OK &&
-                  memcmp(&square, &landscape, sizeof square) == 0,
+                  E2E_SameBytes(&square, &landscape, sizeof square),
               "a square surface uses the landscape layout");
 }
 
@@ -247,7 +247,8 @@ static bool free_look_spot(const MoTechTouchLayout *l, double *x, double *y)
             bool clear = true;
             for (int k = 0; k < 9 && clear; ++k) {
                 const double px = (fx + (k % 3 - 1) * 0.004) * l->width;
-                const double py = (fy + (k / 3 - 1) * 0.004) * l->height;
+                const int row = k / 3; /* the probes are a three by three grid */
+                const double py = (fy + (row - 1) * 0.004) * l->height;
                 clear = contains(l->look, px, py) && !contains(l->stick, px, py);
                 for (int b = 0; b < MOTECH_TOUCH_BUTTONS && clear; ++b)
                     clear = !contains(l->buttons[b], px, py);
@@ -321,8 +322,8 @@ static void check_step_refusals(const MoTechTouchLayout *l)
         many[i] = finger(100 + i, 0.5, 0.5, true);
     E2E_CHECK(step(&state, l, many, MOTECH_TOUCH_MAX_FINGERS + 1, &ev) == MOTECH_ERR_FULL, "too many fingers");
     E2E_CHECK(state.count == before.count && state.ready == before.ready &&
-                  memcmp(state.fingers, before.fingers, sizeof state.fingers) == 0 &&
-                  memcmp(&ev, &sentinel, sizeof ev) == 0,
+                  E2E_SameBytes(state.fingers, before.fingers, sizeof state.fingers) &&
+                  E2E_SameBytes(&ev, &sentinel, sizeof ev),
               "a refused step changed the state or the events");
     MoTechTouchState cold;
     memset(&cold, 0, sizeof cold);

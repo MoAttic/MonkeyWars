@@ -130,3 +130,13 @@ if(UNIX AND NOT ANDROID)
         set_tests_properties(install_packs_no_first_run PROPERTIES LABELS install TIMEOUT 180 SKIP_RETURN_CODE 77)
     endif()
 endif()
+# The POSIX level each test is written against, set here since a source may not define a reserved name.
+foreach(target test_install test_world_pack test_game2 test_portable test_pack_mount test_i18n test_media_pack test_import
+        test_catalog test_rom_permutations test_layout)
+    if(TARGET ${target})
+        target_compile_definitions(${target} PRIVATE _XOPEN_SOURCE=700)
+    endif()
+endforeach()
+if(TARGET test_x11_backend)
+    target_compile_definitions(test_x11_backend PRIVATE _POSIX_C_SOURCE=200809L)
+endif()

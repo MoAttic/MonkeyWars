@@ -7,7 +7,6 @@
  * folder holding baserom.<id>.z64 for each ROM. A ROM that is not there is skipped, and none at all skips the
  * test.
  */
-#define _XOPEN_SOURCE 700
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -44,7 +43,7 @@ static void count(void *user, const char *path, size_t layer)
 static void import_one(const InstDump *dump, const char *path, const char *work)
 {
     char user[INST_PATH], err[512] = "";
-    snprintf(user, sizeof user, "%s/user-%s", work, dump->id);
+    (void)snprintf(user, sizeof user,"%s/user-%s", work, dump->id);
     Test_Check(motech_fs_host()->remove_all(motech_fs_host()->self, user) == MOTECH_OK, "clean work");
     Test_Check(!inst_user_prepare(user), "user tree");
     InstRom rom;
@@ -90,7 +89,7 @@ static void import_one(const InstDump *dump, const char *path, const char *work)
                "the models are written under their object index");
     for (const char *const *name = (const char *const[]){"objects_index", "levels_index", "textures_index", nullptr}; *name; ++name) {
         char file[96];
-        snprintf(file, sizeof file, "data/world/%s.bin", *name);
+        (void)snprintf(file, sizeof file, "data/world/%s.bin", *name);
         Test_Check(motech_vfs_exists(vfs, file), file);
     }
     Test_Check(!motech_vfs_exists(vfs, "rom.z64"), "rom.z64 is absent from the VFS");
@@ -111,10 +110,10 @@ int main(int argc, char **argv)
     for (size_t i = 0; i < inst_game.dump_count; i++) {
         const InstDump *dump = &inst_game.dumps[i];
         char path[INST_PATH];
-        snprintf(path, sizeof path, "%s/baserom.%s.z64", argv[1], dump->id);
+        (void)snprintf(path, sizeof path, "%s/baserom.%s.z64", argv[1], dump->id);
         FILE *file = dump->supported ? fopen(path, "rb") : NULL;
         if (!file) continue;
-        fclose(file);
+        (void)fclose(file);
         import_one(dump, path, argv[2]);
         ran++;
     }

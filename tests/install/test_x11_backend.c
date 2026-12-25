@@ -1,8 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Verifies MonkeyWars links Shimmy's Linux X11 backend with runtime dlopen of libX11.so.6 and
  * keeps Wayland first in the default backend selection order. */
-#define _POSIX_C_SOURCE 200809L
-
 #include "packaging/native/inst_shimmy.h"
 #include "shimmy/linux_backend.h"
 
@@ -18,7 +16,7 @@ static int g_failures;
 
 static void check(bool cond, const char *msg) {
     if (!cond) {
-        fprintf(stderr, "FAIL: %s\n", msg);
+        (void)fprintf(stderr, "FAIL: %s\n", msg);
         g_failures++;
     }
 }
@@ -44,9 +42,9 @@ int main(void) {
     }
 
     char runtime_dir[256];
-    snprintf(runtime_dir, sizeof runtime_dir, "/tmp/mw_x11_backend_%ld", (long)getpid());
+    (void)snprintf(runtime_dir,sizeof runtime_dir, "/tmp/mw_x11_backend_%ld", (long)getpid());
     if (mkdir(runtime_dir, 0700) != 0 && errno != EEXIST) {
-        fprintf(stderr, "FAIL: mkdir %s: %s\n", runtime_dir, strerror(errno));
+        (void)fprintf(stderr, "FAIL: mkdir %s: %s\n",runtime_dir, strerror(errno));
         return 1;
     }
     setenv("XDG_RUNTIME_DIR", runtime_dir, 1);
@@ -69,6 +67,6 @@ int main(void) {
         puts("test_x11_backend: ok");
         return 0;
     }
-    fprintf(stderr, "test_x11_backend: %d failures\n", g_failures);
+    (void)fprintf(stderr, "test_x11_backend: %d failures\n", g_failures);
     return 1;
 }

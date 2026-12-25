@@ -1,7 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* "BT = manifest only": the installer built from a second, fake game's manifest (game2/manifest.json.in) and
  * nothing else identifies, extracts and verifies that game's dump and refuses the first game's. */
-#define _XOPEN_SOURCE 700
 #include "../test_check.h"
 #include "assets/pack_pk3.h"
 #include "packaging/native/inst.h"
@@ -14,7 +13,7 @@ static char user[INST_PATH];
 
 static InstRomClass load(const char *fixtures, const char *kind, InstRom *rom) {
     char path[INST_PATH];
-    snprintf(path, sizeof path, "%s/%s.z64", fixtures, kind);
+    (void)snprintf(path, sizeof path,"%s/%s.z64", fixtures, kind);
     return inst_rom_load(rom, &inst_game, path);
 }
 
@@ -31,7 +30,7 @@ int main(int argc, char **argv) {
     inst_rom_free(&rom);
     Test_Check(load(argv[1], "good", &rom) == INST_ROM_OTHER_GAME, "the first game's ROM is another game's");
     inst_rom_free(&rom);
-    snprintf(user, sizeof user, "%s/user", argv[2]);
+    (void)snprintf(user, sizeof user,"%s/user", argv[2]);
     Test_Check(!inst_user_prepare(user), "user tree");
     Test_Check(load(argv[1], "game2", &rom) == INST_ROM_SUPPORTED, "reload");
     char err[512] = "";
@@ -46,7 +45,7 @@ int main(int argc, char **argv) {
     Test_Check(!Pack_Pk3Exists(pk3, "rom.z64"), "zero rom.z64 retained inside pk3");
     void *json = NULL;
     size_t json_len = 0;
-    Test_Check(Pack_Pk3Read(pk3, "pack.json", 1024 * 1024, &json, &json_len) == MOTECH_OK && json != NULL &&
+    Test_Check(Pack_Pk3Read(pk3, "pack.json", (size_t)1024 * 1024, &json, &json_len) == MOTECH_OK && json != NULL &&
                    json_len > 0,
                "pack.json in pk3");
     Test_Check(strstr((const char *)json, "\"game\": \"fakegame\"") && strstr((const char *)json, "\"id\": \"fg-us\""),

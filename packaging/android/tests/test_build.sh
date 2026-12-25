@@ -13,10 +13,18 @@ APK="$ANDROID_DIR/apk.cmake"
 tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
 
+# set -e ignores a failing "! command", so absence is checked here.
+absent() {
+    if grep -Fq -- "$1" "$2"; then
+        echo "FAIL: $2 has $1" >&2
+        exit 1
+    fi
+}
+
 # 1. Java free: no Java source and no Android manifest of the port's own.
-if [ -n "$(git -C "$ROOT" ls-files '*.java')" ]; then
-    echo "FAIL: the repository tracks Java sources:" >&2
-    git -C "$ROOT" ls-files '*.java' >&2
+java=$(git -C "$ROOT" ls-files '*.java')
+if [ -n "$java" ]; then
+    printf 'FAIL: the repository tracks Java sources:\n%s\n' "$java" >&2
     exit 1
 fi
 for f in AndroidManifest.xml InstallerManifest.xml; do
@@ -46,7 +54,7 @@ done
 [ ! -e "$ROOT/code/sys/android/sys_video_gles.c" ]
 grep -Fq 'sys_gpu_gles3.c' "$ROOT/cmake/slices.cmake"
 grep -Fq 'prologue_es3.glsl' "$ROOT/cmake/shaders.cmake"
-! grep -Fq 'RomPick' "$ROOT/code/sys/android/android_game.c"
+absent 'RomPick' "$ROOT/code/sys/android/android_game.c"
 # No stage body names a platform's version: the prologue gives it.
 for body in triangle.vert triangle.frag seal.vert seal.frag; do
     ! grep -Eq '^[[:space:]]*#version' "$ROOT/code/sys/shaders/$body" || { echo "FAIL: $body has a version line" >&2; exit 1; }
@@ -111,7 +119,7 @@ grep -Eq -- '--target main$' "$c1/cmake-args"
 [ -f "$c1/out/native-armeabi-v7a/libSDL3.so" ]
 [ -f "$c1/out/native-x86_64/libSDL3.so" ]
 [ -f "$c1/out/native-x86/libSDL3.so" ]
-! grep -Fq 'apk.cmake' "$c1/cmake-args"
+absent 'apk.cmake' "$c1/cmake-args"
 
 # 4. --package-only release: one cmake -P call with all four ABIs and the key folder, no configure.
 mkdir -p "$c1/key"
@@ -123,14 +131,14 @@ grep -Fq -- "-DNATIVE_BASE=$c1/out/native -DABIS=arm64-v8a;armeabi-v7a;x86_64;x8
 grep -Fq -- "-DOUT=$c1/out/MonkeyWars-1.1.0~beta.2-android-universal.apk" "$c1/cmake-args"
 grep -Fq -- "-DSIGN=release -DKEY_DIR=$c1/key" "$c1/cmake-args"
 grep -Fq -- "-P $ANDROID_DIR/apk.cmake" "$c1/cmake-args"
-! grep -Fq -- "-DTEMPLATE_OUT=" "$c1/cmake-args"
+absent '-DTEMPLATE_OUT=' "$c1/cmake-args"
 
 : > "$c1/cmake-args"
 run_build "$c1" --package-only --sign debug
 [ "$(grep -c . "$c1/cmake-args")" -eq 1 ]
 grep -Fq -- "-DOUT=$c1/out/MonkeyWars-debug.apk" "$c1/cmake-args"
 grep -Fq -- "-DSIGN=debug" "$c1/cmake-args"
-! grep -Fq -- "-DTEMPLATE_OUT=" "$c1/cmake-args"
+absent '-DTEMPLATE_OUT=' "$c1/cmake-args"
 
 # 5. Bad flags stop before any configure with exit 2.
 c2="$tmp/c2"

@@ -577,7 +577,6 @@ jobs:
         run: |
           set -eu
           export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/29.0.14206865"
-          bt="$ANDROID_HOME/build-tools/35.0.0"
           out="$RUNNER_TEMP/android"
           mkdir -p dist
           KEYDIR="$RUNNER_TEMP/android-key"

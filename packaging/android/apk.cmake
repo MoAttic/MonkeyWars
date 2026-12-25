@@ -9,7 +9,7 @@
 # monkeywars_glow_icon.png, native-shadow-licenses/, sdl3-java/ and shimmy/
 # (the pinned Shimmy cmake/, android/, and assets/ folders). The first ABI gives the files every ABI shares. ANDROID_HOME names
 # the SDK.
-cmake_minimum_required(VERSION 3.18)
+cmake_minimum_required(VERSION 3.21)
 foreach(var NATIVE_BASE ABIS OUT VERSION SIGN)
     if("${${var}}" STREQUAL "")
         message(FATAL_ERROR "apk.cmake: ${var} is required")

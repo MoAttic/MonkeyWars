@@ -15,6 +15,7 @@
 #include "ui/steel_caps.h"
 #include "ui_test_pack.h"
 #include <SDL3/SDL_events.h>
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -143,6 +144,16 @@ static void test_refusals(void) {
     bind_only("f5");
     check(prompt_press_confirm(tiny, sizeof tiny) == MOTECH_ERR_INVALID && prompt_confirm_input(tiny, sizeof tiny) == MOTECH_ERR_INVALID,
           "a buffer too short is refused, never cut");
+    check(tiny[0] == '\0', "and holds no half a keycap");
+    char strap[8] = "x";
+    check(prompt_strap("OPTIONS AND MORE", strap, sizeof strap) == MOTECH_ERR_INVALID && strap[0] == '\0',
+          "a strap that does not fit is emptied");
+    /* A capacity past INT_MAX is room enough, not a negative one. */
+    static char room[PROMPT_LINE_BYTES];
+    char *volatile out = room;
+    volatile size_t huge = (size_t)INT_MAX + 1u;
+    check(prompt_press_confirm(out, huge) == MOTECH_OK && !strcmp(room, PRESS("kb_f5", "KEY")),
+          "a huge capacity holds the line");
 }
 
 int main(void) {

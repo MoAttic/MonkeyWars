@@ -12,7 +12,7 @@ static int g_failures;
 static void check(int cond, const char *msg) {
     ++g_checks;
     if (!cond) {
-        fprintf(stderr, "FAIL: %s\n", msg);
+        (void)fprintf(stderr, "FAIL: %s\n", msg);
         ++g_failures;
     }
 }
@@ -87,12 +87,12 @@ static void test_shadow_image(void) {
     for (int y = 0; y < SIZE; ++y)
         for (int x = 0; x < SIZE; ++x) {
             const uint8_t *p = img + 4 * ((size_t)y * SIZE + (size_t)x);
-            black &= p[0] == 0 && p[1] == 0 && p[2] == 0;
+            black = black && p[0] == 0 && p[1] == 0 && p[2] == 0;
             const uint8_t *q = img + 4 * ((size_t)(SIZE - 1 - y) * SIZE + (size_t)(SIZE - 1 - x));
-            mirrored &= p[3] == q[3];
+            mirrored = mirrored && p[3] == q[3];
             if (x >= MENU_SHADOW_EDGE && x < MENU_SHADOW_EDGE + MENU_SHADOW_CORE && y >= MENU_SHADOW_EDGE &&
                 y < MENU_SHADOW_EDGE + MENU_SHADOW_CORE)
-                core_clear &= p[3] == 0;
+                core_clear = core_clear && p[3] == 0;
         }
     check(black && mirrored && core_clear, "the picture is black, mirrored corner to corner and clear in the core");
     check(img[3] >= max_alpha - 1 && img[3] <= max_alpha, "the outer corner holds the full strength");
@@ -102,7 +102,25 @@ static void test_shadow_image(void) {
     free(img);
 }
 
+/* A position or a window that is not a finite number darkens nothing, and a missing picture is left alone. */
+static void test_broken_input(void) {
+    const float bad[] = {NAN, INFINITY, -INFINITY};
+    for (size_t i = 0; i < sizeof bad / sizeof bad[0]; ++i)
+        check(menu_shadow_light(bad[i], 5, 1337, 777) == 1.0f && menu_shadow_light(5, bad[i], 1337, 777) == 1.0f &&
+                  menu_shadow_light(5, 5, bad[i], 777) == 1.0f && menu_shadow_light(5, 5, 1337, bad[i]) == 1.0f,
+              "a NaN or an infinity never reaches the picture");
+    check(menu_shadow_light(-1e30f, 1e30f, 419, 1999) == menu_shadow_light(0, 1999, 419, 1999),
+          "a position far outside reads as the nearest edge");
+    menu_grade_rgb(nullptr);
+    menu_grade_image(nullptr, 4);
+    menu_shadow_image(nullptr);
+    uint8_t px[4] = {150, 110, 70, 9};
+    menu_grade_image(px, SIZE_MAX);
+    check(px[0] == 150 && px[3] == 9, "a texel count no buffer holds grades nothing");
+}
+
 int main(void) {
+    test_broken_input();
     test_grade();
     test_shadow_light();
     test_shadow_image();

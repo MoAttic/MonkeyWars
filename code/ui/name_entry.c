@@ -3,8 +3,9 @@
 #include <stdatomic.h>
 
 #define QUEUE 32
-#define PLAYER_MASK ((1u << NAME_ENTRY_PLAYERS) - 1u)
+#define PLAYER_MASK ((1u << (unsigned)NAME_ENTRY_PLAYERS) - 1u)
 #define GEN_MASK 0x0FFFFFFFu
+#define GEN_SHIFT 4u /* the low bits of a state word hold the mask or the player, the rest its generation */
 
 typedef struct {
     NameKey key;
@@ -25,10 +26,10 @@ static int current_owner(unsigned *out_active_gen, unsigned *out_kbm_gen)
     const unsigned k = atomic_load_explicit(&kbm_state, memory_order_acquire);
     const unsigned mask = a & PLAYER_MASK;
     const int player = (int)(k & 0xFu) - 1;
-    if (out_active_gen) *out_active_gen = a >> 4;
-    if (out_kbm_gen) *out_kbm_gen = k >> 4;
+    if (out_active_gen) *out_active_gen = a >> GEN_SHIFT;
+    if (out_kbm_gen) *out_kbm_gen = k >> GEN_SHIFT;
     if (player < 0 || player >= NAME_ENTRY_PLAYERS) return -1;
-    return (mask & (1u << player)) != 0 ? player : -1;
+    return (mask & (1u << (unsigned)player)) != 0 ? player : -1;
 }
 
 int name_entry_char(int ch)
@@ -43,8 +44,8 @@ void name_entry_set_active(unsigned mask)
     const unsigned clean = mask & PLAYER_MASK;
     const unsigned prev = atomic_load_explicit(&active_state, memory_order_relaxed);
     if ((prev & PLAYER_MASK) != clean) {
-        const unsigned gen = ((prev >> 4) + 1u) & GEN_MASK;
-        atomic_store_explicit(&active_state, (gen << 4) | clean, memory_order_release);
+        const unsigned gen = ((prev >> GEN_SHIFT) + 1u) & GEN_MASK;
+        atomic_store_explicit(&active_state, (gen << GEN_SHIFT) | clean, memory_order_release);
     }
 }
 
@@ -57,8 +58,8 @@ void name_entry_tick(int keyboard_player)
                              : 0u;
     const unsigned prev = atomic_load_explicit(&kbm_state, memory_order_relaxed);
     if ((prev & 0xFu) != enc) {
-        const unsigned gen = ((prev >> 4) + 1u) & GEN_MASK;
-        atomic_store_explicit(&kbm_state, (gen << 4) | enc, memory_order_release);
+        const unsigned gen = ((prev >> GEN_SHIFT) + 1u) & GEN_MASK;
+        atomic_store_explicit(&kbm_state, (gen << GEN_SHIFT) | enc, memory_order_release);
     }
 }
 
@@ -93,19 +94,19 @@ int name_entry_offer(int kind, int ch)
 
 int name_entry_take(int player, NameKey *key)
 {
-    if (player < 0 || player >= NAME_ENTRY_PLAYERS) return 0;
+    if (!key || player < 0 || player >= NAME_ENTRY_PLAYERS) return 0; /* a key with nowhere to go stays queued */
     const unsigned a = atomic_load_explicit(&active_state, memory_order_relaxed);
     const unsigned k = atomic_load_explicit(&kbm_state, memory_order_acquire);
     const unsigned mask = a & PLAYER_MASK;
-    const unsigned a_gen = a >> 4;
-    const unsigned k_gen = k >> 4;
+    const unsigned a_gen = a >> GEN_SHIFT;
+    const unsigned k_gen = k >> GEN_SHIFT;
     const int k_player = (int)(k & 0xFu) - 1;
     unsigned h = atomic_load_explicit(&head, memory_order_relaxed);
     const unsigned t = atomic_load_explicit(&tail, memory_order_acquire);
     while (h != t) {
         const QueuedKey entry = queue[h];
         const int valid = entry.player >= 0 && entry.player < NAME_ENTRY_PLAYERS &&
-                          entry.player == k_player && (mask & (1u << entry.player)) != 0 &&
+                          entry.player == k_player && (mask & (1u << (unsigned)entry.player)) != 0 &&
                           entry.active_gen == a_gen && entry.kbm_gen == k_gen;
         if (!valid) {
             h = (h + 1u) % QUEUE;

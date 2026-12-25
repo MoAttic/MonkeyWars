@@ -8,6 +8,7 @@
 #include "ui/button_icons.h"
 #include "ui/steel_caps.h"
 #include "ui_test_pack.h"
+#include <limits.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -241,6 +242,19 @@ static void test_cap_as_image_node(void) {
     for (int i = 0; i < cw * 4 * ch * 4; ++i)
         opaque += rgba[i * 4 + 3] != 0;
     check(opaque > cw * ch, "the cap composes into pixels at the scale the asset store uses");
+
+    int w = 0, h = 0;
+    button_icon_size(INPUT_FAMILY_KBM, PROMPT_CONFIRM, INT_MAX, &w, &h);
+    check(w == cw * BTN_ICON_MAX_SCALE && h == ch * BTN_ICON_MAX_SCALE, "a huge scale is held at the largest");
+    button_icon_size(INPUT_FAMILY_KBM, PROMPT_CONFIRM, INT_MIN, &w, &h);
+    check(w == cw && h == ch, "a scale under one is one");
+    InputFamily kept = INPUT_FAMILY_XBOX;
+    check(input_family_detect(MOTECH_PAD_PS4, 0, 0, 0, nullptr) == MOTECH_ERR_INVALID &&
+              input_player_family(0, nullptr) == MOTECH_ERR_INVALID && kept == INPUT_FAMILY_XBOX,
+          "no destination is refused");
+    check(button_icon_node(INPUT_FAMILY_XBOX, PROMPT_CONFIRM, nullptr, key) == -1 &&
+              button_icon_node(INPUT_FAMILY_XBOX, PROMPT_CONFIRM, &node, nullptr) == -1,
+          "a node with no destination is refused");
 }
 
 /* The prompt of one player's device: nothing without a device, else the primary bind of the glyph's menu action on that

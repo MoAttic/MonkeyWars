@@ -41,7 +41,7 @@ const char *input_family_name(InputFamily family) {
 int input_family_detect(int pad_type, unsigned vendor, unsigned product, int east_label_a, InputFamily *out) {
     MoTechPromptFamily family;
     const int status = motech_prompt_detect(pad_type, vendor, product, east_label_a != 0, &family);
-    if (status != MOTECH_OK || !out)
+    if (!out || status != MOTECH_OK)
         return MOTECH_ERR_INVALID;
     *out = (InputFamily)family;
     return MOTECH_OK;
@@ -82,7 +82,7 @@ const char *button_icon_cap_name(InputFamily family, PromptGlyph glyph) {
     for (size_t i = 0; i < sizeof k_pack_icons / sizeof *k_pack_icons; ++i)
         if (!strcmp(k_pack_icons[i].cap, cap))
             return k_pack_icons[i].icon;
-    fprintf(stderr, "button icons: the pack has no art for the MoTech cap %s\n", cap);
+    (void)fprintf(stderr, "button icons: the pack has no art for the MoTech cap %s\n", cap);
     abort();
 }
 
@@ -129,6 +129,8 @@ void button_icon_size(InputFamily family, PromptGlyph glyph, int scale, int *w,
     int cw, ch;
     if (scale < 1)
         scale = 1;
+    if (scale > BTN_ICON_MAX_SCALE)
+        scale = BTN_ICON_MAX_SCALE;
     steel_cap_for_prompt(family, glyph, &cap);
     steel_cap_size(&cap, &cw, &ch);
     if (w)

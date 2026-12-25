@@ -14,7 +14,10 @@ static const MwuiBox *find(const MwuiBox *boxes, int count, int id)
 
 void mwui_nav_init(MwuiNav *nav, const MwuiBox *boxes, int count)
 {
+    if (!nav)
+        return;
     nav->focus = mwui_focus_first(boxes, count);
+    nav->events = 0; /* a new screen owes no sound, whatever the storage held */
     (void)motech_pointer_state_init(&nav->pointer);
 }
 
@@ -26,7 +29,7 @@ void mwui_nav_init(MwuiNav *nav, const MwuiBox *boxes, int count)
 static void focus_to(MwuiNav *nav, int id)
 {
     if (id != 0 && id != nav->focus)
-        nav->events |= MWUI_EVENT_MOVE_SOUND;
+        nav->events = (int)((unsigned)nav->events | (unsigned)MWUI_EVENT_MOVE_SOUND);
     nav->focus = id;
 }
 

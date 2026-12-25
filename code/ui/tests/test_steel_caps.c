@@ -1,7 +1,10 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "ui/steel_caps.h"
 #include "ui_test_pack.h"
+#include <limits.h>
+#include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 static int g_checks, g_failures;
@@ -9,7 +12,7 @@ static int g_checks, g_failures;
 static void check(int cond, const char *msg) {
     ++g_checks;
     if (!cond) {
-        fprintf(stderr, "FAIL: %s\n", msg);
+        (void)fprintf(stderr, "FAIL: %s\n", msg);
         ++g_failures;
     }
 }
@@ -109,8 +112,8 @@ static void test_pad_families(void) {
     steel_cap_for_pad_button(INPUT_FAMILY_SWITCH, 1, &s);
     steel_cap_for_pad_button(INPUT_FAMILY_PS4, 1, &p);
     steel_cap_for_pad_button(INPUT_FAMILY_LEGACY, 1, &n);
-    check(strcmp(x.icon, s.icon) && strcmp(x.icon, p.icon) && strcmp(x.icon, n.icon) && strcmp(s.icon, p.icon) &&
-              strcmp(s.icon, n.icon) && strcmp(p.icon, n.icon),
+    check(strcmp(x.icon, s.icon) != 0 && strcmp(x.icon, p.icon) != 0 && strcmp(x.icon, n.icon) != 0 &&
+              strcmp(s.icon, p.icon) != 0 && strcmp(s.icon, n.icon) != 0 && strcmp(p.icon, n.icon) != 0,
           "four pad families, four icons");
 }
 
@@ -160,7 +163,7 @@ static void test_blank_cap_truncation(void) {
     memset(px, 0, sizeof px);
     steel_cap_render(&c, px, w, 1);
     int opaque = 0, ink = 0;
-    for (int i = 0; i < w * h; ++i) {
+    for (size_t i = 0; i < (size_t)w * (size_t)h; ++i) {
         opaque += px[i * 4 + 3] == 255;
         ink += px[i * 4] == SteelPack_Current()->ink[0] && px[i * 4 + 1] == SteelPack_Current()->ink[1] &&
                px[i * 4 + 2] == SteelPack_Current()->ink[2];
@@ -276,9 +279,9 @@ static void test_switch_playstation_xbox_sets(void) {
         const int nx = wx * STEEL_CAP_H * 4, ns = ws * STEEL_CAP_H * 4, np = wp * STEEL_CAP_H * 4;
         /* Plain A and B letter caps are shared between Xbox and Switch, the rest of the set differs. */
         const int same_art = g == PROMPT_CONFIRM || g == PROMPT_BACK || g == PROMPT_RESPAWN;
-        check(same_art || nx != ns || memcmp(a, b, (size_t)nx), "xbox and switch caps differ");
-        check(nx != np || memcmp(a, d, (size_t)nx), "xbox and playstation caps differ");
-        check(ns != np || memcmp(b, d, (size_t)ns), "switch and playstation caps differ");
+        check(same_art || nx != ns || memcmp(a, b, (size_t)nx) != 0, "xbox and switch caps differ");
+        check(nx != np || memcmp(a, d, (size_t)nx) != 0, "xbox and playstation caps differ");
+        check(ns != np || memcmp(b, d, (size_t)ns) != 0, "switch and playstation caps differ");
     }
 }
 
@@ -366,7 +369,7 @@ static void test_emit(void) {
     int status = MOTECH_OK;
     for (int i = 0; i < STEEL_EMIT_SLOTS + 2; ++i) {
         char text[8];
-        snprintf(text, sizeof text, "%c%c%c", 'A' + i % 26, 'A' + i / 26, 'Z');
+        (void)snprintf(text, sizeof text, "%c%c%c", 'A' + i % 26, 'A' + i / 26, 'Z');
         steel_cap_blank(text, &blank);
         status = steel_cap_emit(&blank, &api, box, tint);
     }
@@ -374,8 +377,70 @@ static void test_emit(void) {
     check(steel_cap_emit(&cap, &api, box, tint) == MOTECH_OK, "a cap already held still draws when the emitter is full");
 }
 
+/* Missing arguments, sizes that would overflow or overlap and rects that are not numbers draw nothing. */
+static void test_broken_input(void) {
+    SteelCap c, esc;
+    check(!steel_icon_exists(NULL), "no name is no icon");
+    steel_cap_blank("ESC", NULL);
+    check(steel_cap_for_key(4, NULL) == -1 && steel_cap_for_mouse_button(1, NULL) == -1 &&
+              steel_cap_for_pad_button(INPUT_FAMILY_XBOX, 0, NULL) == -1 &&
+              steel_cap_for_pad_axis(INPUT_FAMILY_XBOX, 4, 1, NULL) == -1 && steel_cap_for_key_name("a", NULL) == -1 &&
+              steel_cap_for_player(1, INPUT_FAMILY_XBOX, PROMPT_CONFIRM, NULL, NULL, NULL) == 0,
+          "no destination is refused");
+    int w = 7, h = 7;
+    steel_cap_size(NULL, &w, &h);
+    check(w == 0 && h == 0, "no cap has no size");
+    check(steel_cap_for_binding("pad4294967296", &c) == 0 && !c.icon[0] && !strcmp(c.code, "PAD42"),
+          "a pad number past every integer stays past the table");
+    check(steel_cap_for_binding("pad-1", &c) == 0 && !c.icon[0], "a signed pad number is a key name, not a pad");
+    check(steel_cap_for_binding("pad 3", &c) == 0 && !c.icon[0], "as is a spaced one");
+    check(steel_cap_for_key_name("escape_but_very_much_too_long_for_any_icon", &c) == 0 && !c.icon[0],
+          "a long name is never cut into an icon");
+
+    steel_cap_blank("ESC", &esc);
+    static uint8_t px[STEEL_CAP_MAX_W * STEEL_CAP_H * 4], clean[sizeof px];
+    steel_cap_size(&esc, &w, &h);
+    steel_cap_render(&esc, px, w - 1, 1);
+    steel_cap_render(&esc, px, -w, 1);
+    steel_cap_render(&esc, px, w, 0);
+    steel_cap_render(&esc, px, INT_MAX, INT_MAX);
+    steel_cap_render(&esc, NULL, w, 1);
+    check(!memcmp(px, clean, sizeof px), "a short stride or a scale out of range writes nothing");
+
+    /* The scale a 10984 row screen asks of the 240 row grid draws every texel once, the same way each time. */
+    const int scale = 10984 / 240;
+    const size_t bytes = (size_t)w * (size_t)scale * (size_t)h * (size_t)scale * 4u;
+    uint8_t *a = calloc(bytes, 1), *b = calloc(bytes, 1);
+    check(a && b, "the pictures allocate");
+    if (a && b) {
+        steel_cap_render(&esc, a, w * scale, scale);
+        steel_cap_render(&esc, b, w * scale, scale);
+        steel_cap_render(&esc, px, w, 1);
+        check(!memcmp(a, b, bytes), "a render is deterministic");
+        const size_t x = (size_t)(w / 2), y = (size_t)(h / 2), row = (size_t)w * (size_t)scale;
+        check(!memcmp(a + (y * (size_t)scale * row + x * (size_t)scale) * 4u, px + (y * (size_t)w + x) * 4u, 4),
+              "a large scale repeats the base texels");
+    }
+    free(a);
+    free(b);
+
+    QuadLog log = {0};
+    MoTechRendererApi api = {0};
+    api.self = &log;
+    api.draw_quad = log_quad;
+    const float bad[] = {NAN, INFINITY, -INFINITY};
+    for (size_t i = 0; i < sizeof bad / sizeof *bad; ++i) {
+        const MoTechRect rects[] = {{bad[i], 0, 10, 10}, {0, bad[i], 10, 10}, {0, 0, bad[i], 10}, {0, 0, 10, bad[i]}};
+        for (size_t k = 0; k < sizeof rects / sizeof *rects; ++k)
+            check(steel_cap_emit(&esc, &api, rects[k], (MoTechColor){0}) == MOTECH_ERR_INVALID,
+                  "a rect that is not finite is refused");
+    }
+    check(log.calls == 0, "and no quad reaches the renderer");
+}
+
 int main(void) {
     ui_test_pack_load();
+    test_broken_input();
     test_binding_caps();
     test_emit();
     test_every_keyboard_key();

@@ -14,8 +14,17 @@ static const float k_close_y_rise = 1.0f;    /* g_fadeProgressAdvanceStep: y und
 static const float k_close_x_max = 1.0f;     /* g_fadeProgressMaximum */
 static const float k_close_x_rise = 0.01f;   /* g_fadeProgressHorizontalAdvanceStep: x below zero steps up by this */
 
+/* Every fraction of the curves lies well inside -1 to 2. A value outside that, a NaN or an infinity would step by a third
+ * or a hundredth for ever and never end the curve, so it counts as where the curve starts. */
+static float fraction_or(float v, float start)
+{
+    return v >= -1.0f && v <= 2.0f ? v : start;
+}
+
 void mwui_transition_init(MwuiTransition *t)
 {
+    if (!t)
+        return;
     t->state = MWUI_CLOSED;
     t->x = 0.0f;
     t->y = k_start_y;
@@ -23,6 +32,8 @@ void mwui_transition_init(MwuiTransition *t)
 
 void mwui_transition_show(MwuiTransition *t)
 {
+    if (!t)
+        return;
     t->state = MWUI_OPEN;
     t->x = 1.0f;
     t->y = 1.0f;
@@ -30,7 +41,7 @@ void mwui_transition_show(MwuiTransition *t)
 
 int mwui_transition_open(MwuiTransition *t)
 {
-    if (t->state == MWUI_OPENING || t->state == MWUI_OPEN)
+    if (!t || t->state == MWUI_OPENING || t->state == MWUI_OPEN)
         return 0;
     t->state = MWUI_OPENING;
     return MWUI_EVENT_OPEN_SOUND;
@@ -38,7 +49,7 @@ int mwui_transition_open(MwuiTransition *t)
 
 int mwui_transition_close(MwuiTransition *t)
 {
-    if (t->state == MWUI_CLOSING || t->state == MWUI_CLOSED)
+    if (!t || t->state == MWUI_CLOSING || t->state == MWUI_CLOSED)
         return 0;
     t->state = MWUI_CLOSING;
     return MWUI_EVENT_CLOSE_SOUND;
@@ -50,9 +61,13 @@ MwuiTransition mwui_transition_at(const MwuiTransition *before, const MwuiTransi
         phase = 0.0;
     else if (phase > 1.0)
         phase = 1.0;
+    if (!before || !now)
+        return (MwuiTransition){.state = MWUI_CLOSED, .x = 0.0f, .y = k_start_y};
+    const double from_x = fraction_or(before->x, 0.0f), to_x = fraction_or(now->x, 0.0f);
+    const double from_y = fraction_or(before->y, k_start_y), to_y = fraction_or(now->y, k_start_y);
     MwuiTransition out = *now;
-    out.x = (float)((double)before->x + ((double)now->x - (double)before->x) * phase);
-    out.y = (float)((double)before->y + ((double)now->y - (double)before->y) * phase);
+    out.x = (float)(from_x + (to_x - from_x) * phase);
+    out.y = (float)(from_y + (to_y - from_y) * phase);
     return out;
 }
 
@@ -122,6 +137,10 @@ static int close_tick(MwuiTransition *t)
 
 int mwui_transition_step(MwuiTransition *t)
 {
+    if (!t)
+        return 0;
+    t->x = fraction_or(t->x, 0.0f);
+    t->y = fraction_or(t->y, k_start_y);
     if (t->state == MWUI_OPENING)
         return open_tick(t);
     if (t->state == MWUI_CLOSING)
@@ -131,5 +150,5 @@ int mwui_transition_step(MwuiTransition *t)
 
 int mwui_transition_visible(const MwuiTransition *t)
 {
-    return t->state != MWUI_CLOSED;
+    return t && t->state != MWUI_CLOSED;
 }

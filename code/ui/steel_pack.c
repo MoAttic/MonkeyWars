@@ -6,6 +6,8 @@
 #include "steel_pack.h"
 
 #include <ctype.h>
+#include <errno.h>
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -51,71 +53,108 @@ static int read_text(const MoTechVfs *vfs, const char *path, char **text)
 static int load_png(MoTechVfs *vfs, const char *name, Pack_Image *out)
 {
     char path[96];
-    snprintf(path, sizeof path, PACK_DIR "%s", name);
+    (void)snprintf(path, sizeof path, PACK_DIR "%s", name); /* every name is a short literal of this file */
     return Pack_ImageLoad(vfs, path, out);
 }
 /**
- * Reads the integer after "key": inside the object that starts at p.
- * @return the position after the number, or nullptr when the key is absent in the object
+ * Reads one decimal int at text.
+ * @return the position after the number, or nullptr when there is no number or it does not fit an int
+ * @param text the text
+ * @param value the value
+ */
+static const char *parse_int(const char *text, int *value)
+{
+    char *stop = nullptr;
+    errno = 0;
+    const long v = strtol(text, &stop, 10);
+    if (stop == text || errno == ERANGE || v < INT_MIN || v > INT_MAX)
+        return nullptr;
+    *value = (int)v;
+    return stop;
+}
+/**
+ * Finds `"name":` inside [p, end).
+ * @return the position after the colon, or nullptr
+ * @param p the p
+ * @param end the end
+ * @param name the name
+ */
+static const char *find_key(const char *p, const char *end, const char *name)
+{
+    char needle[64];
+    const int written = snprintf(needle, sizeof needle, "\"%s\":", name);
+    if (written < 0 || (size_t)written >= sizeof needle)
+        return nullptr;
+    const size_t n = (size_t)written;
+    for (const char *at = p; (size_t)(end - at) > n; ++at)
+        if (strncmp(at, needle, n) == 0)
+            return at + n;
+    return nullptr;
+}
+/**
+ * Reads the integer after "key": inside the object [p, end).
+ * @return true when the object holds the key with an int
  * @param p the p
  * @param end the end
  * @param key the key
  * @param value the value
  */
-static const char *read_int(const char *p, const char *end, const char *key, int *value)
+static bool read_int(const char *p, const char *end, const char *key, int *value)
 {
-    char needle[16];
-    snprintf(needle, sizeof needle, "\"%s\":", key);
-    const char *at = p;
-    const size_t n = strlen(needle);
-    while (at + n < end && strncmp(at, needle, n) != 0)
-        ++at;
-    if (at + n >= end)
-        return nullptr;
-    char *stop = nullptr;
-    *value = (int)strtol(at + n, &stop, 10);
-    return stop;
+    const char *at = find_key(p, end, key);
+    return at && parse_int(at, value);
 }
 /**
- * Finds the object that follows `"name":` inside [p, end).
- * @return the position of its opening brace and its end in *obj_end, or nullptr
+ * Walks from an opening brace or bracket to the one that closes it, skipping the quoted strings, which may hold either.
+ * @return the position after the closing mark, or nullptr when it is not inside [at, end)
+ * @param at the opening mark
+ * @param end the end
+ * @param entries receives the objects opened directly inside, may be nullptr
+ */
+static const char *close_of(const char *at, const char *end, size_t *entries)
+{
+    int depth = 0;
+    size_t count = 0;
+    for (const char *q = at; q < end; ++q) {
+        if (*q == '"') {
+            for (++q; q < end && *q != '"'; ++q)
+                if (*q == '\\')
+                    ++q;
+        } else if (*q == '{' || *q == '[') {
+            if (++depth == 2 && *q == '{')
+                ++count;
+        } else if ((*q == '}' || *q == ']') && --depth == 0) {
+            if (entries)
+                *entries = count;
+            return q + 1;
+        }
+    }
+    return nullptr;
+}
+/**
+ * Finds the object or array that follows `"name":` inside [p, end).
+ * @return the position of its opening mark and its end in *obj_end, or nullptr
  * @param p the p
  * @param end the end
  * @param name the name
  * @param obj_end the obj end
+ * @param entries receives the objects opened directly inside, may be nullptr
  */
-static const char *find_object(const char *p, const char *end, const char *name, const char **obj_end)
+static const char *find_object(const char *p, const char *end, const char *name, const char **obj_end, size_t *entries)
 {
-    char needle[64];
-    snprintf(needle, sizeof needle, "\"%s\":", name);
-    const size_t n = strlen(needle);
-    const char *at = p;
-    while (at + n < end && strncmp(at, needle, n) != 0)
-        ++at;
-    if (at + n >= end)
+    const char *at = find_key(p, end, name);
+    if (!at)
         return nullptr;
-    at += n;
     while (at < end && *at != '{' && *at != '[')
         ++at;
     if (at >= end)
         return nullptr;
-    const char open = *at, close = open == '{' ? '}' : ']';
-    int depth = 0;
-    const char *q = at;
-    for (; q < end; ++q) {
-        if (*q == open)
-            ++depth;
-        else if (*q == close && --depth == 0)
-            break;
-    }
-    if (q >= end)
-        return nullptr;
-    *obj_end = q + 1;
-    return at;
+    *obj_end = close_of(at, end, entries);
+    return *obj_end ? at : nullptr;
 }
 /**
  * Reads the three channels of a tone array.
- * @return true when the tone was found
+ * @return true when the tone holds three numbers of 0 to 255
  * @param tones the tones
  * @param end the end
  * @param name the name
@@ -124,62 +163,50 @@ static const char *find_object(const char *p, const char *end, const char *name,
 static bool read_tone(const char *tones, const char *end, const char *name, uint8_t out[3])
 {
     const char *tone_end;
-    const char *at = find_object(tones, end, name, &tone_end);
-    if (!at)
+    const char *at = find_object(tones, end, name, &tone_end, nullptr);
+    if (!at || *at != '[')
         return false;
-    int v[3];
-    char *stop = (char *)at + 1;
+    ++at;
     for (int i = 0; i < 3; ++i) {
-        v[i] = (int)strtol(stop, &stop, 10);
-        if (*stop == ',')
-            ++stop;
+        int v = 0;
+        at = parse_int(at, &v);
+        if (!at || v < 0 || v > UINT8_MAX)
+            return false;
+        out[i] = (uint8_t)v;
+        if (*at == ',')
+            ++at;
     }
-    for (int i = 0; i < 3; ++i)
-        out[i] = (uint8_t)v[i];
     return true;
 }
 /**
- * Parses atlas.json into the icon and glyph tables.
+ * Parses the icon table of atlas.json.
  * @return a MoTechStatus
  * @param json the json
+ * @param end the end
  * @param l the l
  */
-static int parse_meta(const char *json, Loaded *l)
+static int parse_icons(const char *json, const char *end, Loaded *l)
 {
-    const size_t length = strlen(json);
-    const char *end = json + length;
-    int height = 0;
-    if (!read_int(json, end, "height", &height))
-        return MOTECH_ERR_FORMAT;
-    l->pack.cap_h = height;
-    const char *tones_end;
-    const char *tones = find_object(json, end, "tones", &tones_end);
-    if (!tones || !read_tone(tones, tones_end, "ink", l->pack.ink) || !read_tone(tones, tones_end, "ink_shade", l->pack.shade))
-        return MOTECH_ERR_FORMAT;
     const char *icons_end;
-    const char *icons = find_object(json, end, "icons", &icons_end);
-    if (!icons)
-        return MOTECH_ERR_FORMAT;
     size_t count = 0;
-    for (const char *p = icons + 1; p < icons_end; ++p)
-        if (*p == '{')
-            ++count;
+    const char *icons = find_object(json, end, "icons", &icons_end, &count);
+    if (!icons || count == 0 || count > INT_MAX)
+        return MOTECH_ERR_FORMAT;
     l->icons = calloc(count, sizeof *l->icons);
     l->names = calloc(count, sizeof *l->names);
     if (!l->icons || !l->names)
         return MOTECH_ERR_NOMEM;
-    size_t n = 0;
     const char *p = icons + 1;
-    while (n < count) {
+    for (size_t n = 0; n < count; ++n) {
         const char *q = strchr(p, '"');
         if (!q || q >= icons_end)
             return MOTECH_ERR_FORMAT;
         const char *name_end = strchr(q + 1, '"');
-        if (!name_end || (size_t)(name_end - q - 1) >= STEEL_NAME_MAX)
+        if (!name_end || name_end >= icons_end || (size_t)(name_end - q - 1) >= STEEL_NAME_MAX)
             return MOTECH_ERR_FORMAT;
         memcpy(l->names[n], q + 1, (size_t)(name_end - q - 1));
         const char *obj_end;
-        const char *obj = find_object(q, icons_end, l->names[n], &obj_end);
+        const char *obj = find_object(q, icons_end, l->names[n], &obj_end, nullptr);
         if (!obj)
             return MOTECH_ERR_FORMAT;
         SteelIconRec *rec = &l->icons[n];
@@ -187,67 +214,121 @@ static int parse_meta(const char *json, Loaded *l)
         if (!read_int(obj, obj_end, "x", &rec->x) || !read_int(obj, obj_end, "y", &rec->y) ||
             !read_int(obj, obj_end, "w", &rec->w) || !read_int(obj, obj_end, "h", &rec->h))
             return MOTECH_ERR_FORMAT;
-        ++n;
         p = obj_end;
     }
     l->pack.icons = l->icons;
     l->pack.icon_count = (int)count;
+    return MOTECH_OK;
+}
+/**
+ * Parses the glyph table of atlas.json.
+ * @return a MoTechStatus
+ * @param json the json
+ * @param end the end
+ * @param l the l
+ */
+static int parse_glyphs(const char *json, const char *end, Loaded *l)
+{
     const char *glyphs_end;
-    const char *glyphs = find_object(json, end, "glyphs", &glyphs_end);
-    if (!glyphs)
+    size_t count = 0;
+    const char *glyphs = find_object(json, end, "glyphs", &glyphs_end, &count);
+    if (!glyphs || count == 0 || count > INT_MAX)
         return MOTECH_ERR_FORMAT;
-    size_t gcount = 0;
-    for (const char *g = glyphs + 1; g < glyphs_end; ++g)
-        if (*g == '{')
-            ++gcount;
-    l->glyphs = calloc(gcount + 1, sizeof *l->glyphs);
+    l->glyphs = calloc(count, sizeof *l->glyphs);
     if (!l->glyphs)
         return MOTECH_ERR_NOMEM;
-    size_t gn = 0;
     const char *g = glyphs + 1;
-    while (gn < gcount) {
+    for (size_t n = 0; n < count; ++n) {
         const char *q = strchr(g, '"');
-        if (!q || q >= glyphs_end)
+        if (!q || glyphs_end - q < 4)
             return MOTECH_ERR_FORMAT;
-        char ch = q[1];
-        const char *after = q + 2;
-        if (ch == '\\') {
-            ch = q[2];
-            after = q + 3;
-        }
+        const bool escaped = q[1] == '\\';
+        const char ch = escaped ? q[2] : q[1];
+        const char *after = q + (escaped ? 3 : 2);
         if (*after != '"')
             return MOTECH_ERR_FORMAT;
-        const char *obj = strchr(after, '{');
-        const char *obj_end = obj ? strchr(obj, '}') : nullptr;
-        if (!obj || !obj_end)
+        const char *obj = strchr(after + 1, '{');
+        const char *obj_end = obj && obj < glyphs_end ? close_of(obj, glyphs_end, nullptr) : nullptr;
+        if (!obj_end)
             return MOTECH_ERR_FORMAT;
-        SteelGlyphRec *rec = &l->glyphs[gn];
+        SteelGlyphRec *rec = &l->glyphs[n];
         rec->ch = ch;
         if (!read_int(obj, obj_end, "x", &rec->x) || !read_int(obj, obj_end, "w", &rec->w))
             return MOTECH_ERR_FORMAT;
-        ++gn;
-        g = obj_end + 1;
+        g = obj_end;
     }
     l->pack.glyphs = l->glyphs;
-    l->pack.glyph_count = (int)gcount;
+    l->pack.glyph_count = (int)count;
     return MOTECH_OK;
+}
+/**
+ * Parses atlas.json into the tones and the icon and glyph tables.
+ * @return a MoTechStatus
+ * @param json the json
+ * @param l the l
+ */
+static int parse_meta(const char *json, Loaded *l)
+{
+    const char *end = json + strlen(json);
+    if (!read_int(json, end, "height", &l->pack.cap_h))
+        return MOTECH_ERR_FORMAT;
+    const char *tones_end;
+    const char *tones = find_object(json, end, "tones", &tones_end, nullptr);
+    if (!tones || !read_tone(tones, tones_end, "ink", l->pack.ink) ||
+        !read_tone(tones, tones_end, "ink_shade", l->pack.shade))
+        return MOTECH_ERR_FORMAT;
+    const int status = parse_icons(json, end, l);
+    return status == MOTECH_OK ? parse_glyphs(json, end, l) : status;
+}
+/**
+ * Whether the pictures hold everything the tables name. The renderer copies these rectangles into a buffer of
+ * STEEL_CAP_MAX_W by STEEL_CAP_H texels, so one that reaches outside a picture or a cap is refused here, once.
+ * @return true when every rectangle lies inside its picture and fits a cap
+ * @param l the l
+ */
+static bool pack_fits(const Loaded *l)
+{
+    const uint32_t rows = STEEL_CAP_H;
+    if (l->pack.cap_h != STEEL_CAP_H || l->left.height != rows || l->mid.height != rows || l->right.height != rows ||
+        l->mid.width == 0)
+        return false;
+    for (int i = 0; i < l->pack.icon_count; ++i) {
+        const SteelIconRec *r = &l->icons[i];
+        if (r->w < 1 || r->w > STEEL_CAP_MAX_W || r->h < 1 || r->h > STEEL_CAP_H || r->x < 0 || r->y < 0 ||
+            (int64_t)r->x + r->w > (int64_t)l->atlas.width || (int64_t)r->y + r->h > (int64_t)l->atlas.height)
+            return false;
+    }
+    for (int i = 0; i < l->pack.glyph_count; ++i) {
+        const SteelGlyphRec *g = &l->glyphs[i];
+        if (g->w < 1 || g->w > STEEL_CAP_MAX_W || g->x < 0 || (int64_t)g->x + g->w > (int64_t)l->font.width)
+            return false;
+    }
+    return true;
+}
+/**
+ * Frees one loaded pack and every buffer of it.
+ * @param l the l, may be nullptr
+ */
+static void loaded_free(Loaded *l)
+{
+    if (!l)
+        return;
+    Pack_ImageFree(&l->atlas);
+    Pack_ImageFree(&l->font);
+    Pack_ImageFree(&l->left);
+    Pack_ImageFree(&l->mid);
+    Pack_ImageFree(&l->right);
+    free(l->icons);
+    free(l->names);
+    free(l->glyphs);
+    free(l);
 }
 /**
  * Frees every buffer and leaves no pack in use.
  */
 void SteelPack_Unload(void)
 {
-    if (!g_loaded)
-        return;
-    Pack_ImageFree(&g_loaded->atlas);
-    Pack_ImageFree(&g_loaded->font);
-    Pack_ImageFree(&g_loaded->left);
-    Pack_ImageFree(&g_loaded->mid);
-    Pack_ImageFree(&g_loaded->right);
-    free(g_loaded->icons);
-    free(g_loaded->names);
-    free(g_loaded->glyphs);
-    free(g_loaded);
+    loaded_free(g_loaded);
     g_loaded = nullptr;
 }
 /**
@@ -277,14 +358,10 @@ int SteelPack_Load(MoTechVfs *vfs)
         status = load_png(vfs, "cap-middle.png", &l->mid);
     if (status == MOTECH_OK)
         status = load_png(vfs, "cap-right.png", &l->right);
-    if (status == MOTECH_OK && ((int)l->left.height != l->pack.cap_h || (int)l->mid.height != l->pack.cap_h ||
-                                (int)l->right.height != l->pack.cap_h))
+    if (status == MOTECH_OK && !pack_fits(l))
         status = MOTECH_ERR_FORMAT;
     if (status != MOTECH_OK) {
-        Loaded *keep = g_loaded;
-        g_loaded = l;
-        SteelPack_Unload();
-        g_loaded = keep;
+        loaded_free(l);
         return status;
     }
     l->pack.atlas = l->atlas.rgba;

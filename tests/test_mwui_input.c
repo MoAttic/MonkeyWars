@@ -4,6 +4,7 @@
 #include "ui/mwui_input.h"
 #include "test_check.h"
 
+#include "motech/status.h"
 #include <math.h>
 
 enum { YES = 986, NO = 987, VOLUME = 5, PLAY = 6 };
@@ -181,8 +182,39 @@ static void refusals_and_stale_focus(void)
     Test_Check(a.kind == MWUI_ACT_NONE, "accept with no focus does nothing");
 }
 
+/* The same page answers the same way on a wide, an odd and a tall target, and broken input makes no action. */
+static void sizes_and_broken_input(void)
+{
+    static const float sizes[][2] = {{20000, 10984}, {1337, 777}, {419, 1999}};
+    for (size_t i = 0; i < sizeof sizes / sizeof sizes[0]; ++i) {
+        MwuiBox b[8];
+        MwuiNav nav;
+        const float scale = sizes[i][1] / 240.0f;
+        const int n = mwui_layout(&k_confirm, mwui_theme_shared(), (MwuiRect){0, 0, sizes[i][0], sizes[i][1]}, scale, b, 8);
+        mwui_nav_init(&nav, b, n);
+        float x = 0, y = 0;
+        centre(b, n, NO, &x, &y);
+        MwuiAction a = mwui_nav_input(&nav, b, n, MWUI_IN_POINTER_PRESS, x, y);
+        Test_Check(a.kind == MWUI_ACT_ACTIVATE && a.id == NO, "a press lands on its button at every size");
+        Test_Check(mwui_nav_take_events(&nav) == MWUI_EVENT_MOVE_SOUND && mwui_nav_take_events(&nav) == 0,
+                   "the move sounds once");
+        a = mwui_nav_input(&nav, b, n, MWUI_IN_POINTER_PRESS, NAN, y);
+        Test_Check(a.kind == MWUI_ACT_NONE && nav.focus == NO, "a pointer that is no number presses nothing");
+        a = mwui_nav_input(&nav, b, n, MWUI_IN_POINTER_MOVE, x, INFINITY);
+        Test_Check(a.kind == MWUI_ACT_NONE && nav.focus == NO, "nor does one at infinity");
+        const MoTechPointerEvent event = {.kind = MOTECH_POINTER_MOVE};
+        MwuiAction out = {.kind = MWUI_ACT_BACK};
+        Test_Check(mwui_nav_pointer(&nav, b, n, mwui_theme_shared(), NAN, &event, &out) == MOTECH_ERR_INVALID &&
+                       out.kind == MWUI_ACT_NONE,
+                   "a scale that is no number is refused");
+    }
+    mwui_nav_init(NULL, NULL, 0);
+    Test_Check(mwui_nav_take_events(NULL) == 0, "no state has no events");
+}
+
 int main(void)
 {
+    sizes_and_broken_input();
     confirmation();
     pointer();
     slider();

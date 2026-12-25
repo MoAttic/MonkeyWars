@@ -11,7 +11,7 @@ static int g_failures;
 static void check(int cond, const char *msg) {
     ++g_checks;
     if (!cond) {
-        fprintf(stderr, "FAIL: %s\n", msg);
+        (void)fprintf(stderr, "FAIL: %s\n", msg);
         ++g_failures;
     }
 }
@@ -39,6 +39,9 @@ static void test_find_by_cart_language_and_id(void) {
     check(!prompt_mark_find(sets, "c", 0, 28, &mark), "a cart not in the list has none");
     check(!prompt_mark_find(sets, NULL, 0, 28, &mark), "no cart has none");
     check(!prompt_mark_find(NULL, "a", 0, 28, &mark), "no list has none");
+    static const PromptMarkSet hollow[] = {{"a", NULL, 3}, {NULL, NULL, 0}};
+    check(!prompt_mark_find(hollow, "a", 0, 28, &mark), "a cart with a count and no marks has none");
+    check(prompt_mark_find(sets, "a", 0, 28, NULL), "a find needs no destination");
 }
 
 /* The committed table names the carts the port installs, and every mark in it lies inside a string and names a glyph
@@ -54,7 +57,7 @@ static void test_generated_table(void) {
           "an empty row ends the table after the installable carts");
     for (size_t i = 0; i < sizeof carts / sizeof *carts; ++i) {
         const PromptMarkSet *set = prompt_mark_sets;
-        while (set->cart && strcmp(set->cart, carts[i]))
+        while (set->cart && strcmp(set->cart, carts[i]) != 0)
             ++set;
         check(set->cart != NULL, "the table lists every installable cart");
         if (!set->cart) continue;

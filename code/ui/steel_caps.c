@@ -1,8 +1,12 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "steel_caps.h"
 #include "steel_pack.h"
+#include <ctype.h>
+#include <limits.h>
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 /**
  * The pack in use.
@@ -13,24 +17,23 @@ static const SteelPack *need_pack(void)
 {
     const SteelPack *pack = SteelPack_Current();
     if (!pack) {
-        fputs("steel caps: the button pack is not loaded\n", stderr);
+        (void)fputs("steel caps: the button pack is not loaded\n", stderr);
         abort();
     }
     return pack;
 }
-#include <ctype.h>
-#include <stdio.h>
-#include <string.h>
 
 #define COUNT(a) ((int)(sizeof(a) / sizeof *(a)))
 
 /* ---- names ---- */
 static void set_icon(SteelCap *c, const char *name) {
     memset(c, 0, sizeof *c);
-    snprintf(c->icon, sizeof c->icon, "%s", name);
+    (void)snprintf(c->icon, sizeof c->icon, "%s", name); /* only a name the pack holds arrives, all fit */
 }
 
 int steel_icon_exists(const char *name) {
+    if (!name)
+        return 0;
     for (int i = 0; i < need_pack()->icon_count; ++i)
         if (!strcmp(need_pack()->icons[i].name, name))
             return 1;
@@ -46,6 +49,8 @@ static const SteelGlyphRec *glyph_of(char ch) {
 
 void steel_cap_blank(const char *text, SteelCap *out) {
     int n = 0;
+    if (!out)
+        return;
     memset(out, 0, sizeof *out);
     for (const char *p = text ? text : ""; *p && n < STEEL_CODE_MAX; ++p) {
         char ch = (char)toupper((unsigned char)*p);
@@ -57,6 +62,8 @@ void steel_cap_blank(const char *text, SteelCap *out) {
 
 /* A pack icon when the name is in the pack, else a blank cap with the fallback code. */
 static int icon_or_blank(SteelCap *out, const char *name, const char *fallback) {
+    if (!out)
+        return -1;
     if (name && steel_icon_exists(name)) {
         set_icon(out, name);
         return 1;
@@ -83,39 +90,37 @@ static const struct { int code; const char *icon; } k_keys[] = {
 int steel_cap_for_key(int sc, SteelCap *out) {
     char name[STEEL_NAME_MAX], code[16];
     if (sc >= 4 && sc <= 29) {
-        snprintf(name, sizeof name, "kb_%c", 'a' + (sc - 4));
+        (void)snprintf(name, sizeof name, "kb_%c", 'a' + (sc - 4));
         return icon_or_blank(out, name, name + 3);
     }
     if (sc >= 30 && sc <= 39) {
-        snprintf(name, sizeof name, "kb_%d", (sc - 29) % 10);
+        (void)snprintf(name, sizeof name, "kb_%d", (sc - 29) % 10);
         return icon_or_blank(out, name, name + 3);
     }
     if (sc >= 58 && sc <= 69) {
-        snprintf(name, sizeof name, "kb_f%d", sc - 57);
+        (void)snprintf(name, sizeof name, "kb_f%d", sc - 57);
         return icon_or_blank(out, name, name + 3);
     }
     if (sc >= 104 && sc <= 115) {
-        snprintf(name, sizeof name, "kb_f%d", sc - 91);
+        (void)snprintf(name, sizeof name, "kb_f%d", sc - 91);
         return icon_or_blank(out, name, name + 3);
     }
     if (sc >= 89 && sc <= 98) {
-        snprintf(name, sizeof name, "kb_kp_%d", sc == 98 ? 0 : sc - 88);
-        snprintf(code, sizeof code, "KP%d", sc == 98 ? 0 : sc - 88);
+        (void)snprintf(name, sizeof name, "kb_kp_%d", sc == 98 ? 0 : sc - 88);
+        (void)snprintf(code, sizeof code, "KP%d", sc == 98 ? 0 : sc - 88);
         return icon_or_blank(out, name, code);
     }
+    (void)snprintf(code, sizeof code, "K%d", sc);
     for (int i = 0; i < COUNT(k_keys); ++i)
-        if (k_keys[i].code == sc) {
-            snprintf(code, sizeof code, "K%d", sc);
+        if (k_keys[i].code == sc)
             return icon_or_blank(out, k_keys[i].icon, code);
-        }
-    snprintf(code, sizeof code, "K%d", sc);
     return icon_or_blank(out, NULL, code);
 }
 
 /* ---- mouse ---- */
 int steel_cap_for_mouse_button(int button, SteelCap *out) {
     char code[16];
-    snprintf(code, sizeof code, "M%d", button);
+    (void)snprintf(code, sizeof code, "M%d", button);
     switch (button) {
     case 1: return icon_or_blank(out, "mouse_left", code);
     case 2: return icon_or_blank(out, "mouse_middle", code);
@@ -155,7 +160,7 @@ static InputFamily pad_family(InputFamily family) {
 
 int steel_cap_for_pad_button(InputFamily family, int button, SteelCap *out) {
     char code[16];
-    snprintf(code, sizeof code, "B%d", button);
+    (void)snprintf(code, sizeof code, "B%d", button);
     family = pad_family(family);
     if (family == INPUT_FAMILY_GENERIC) {
         /* A generic joystick numbers its buttons and the pack has no art for them: a blank cap of MoTech's label. */
@@ -188,17 +193,19 @@ int steel_cap_for_pad_axis(InputFamily family, int axis, int dir, SteelCap *out)
                 return icon_or_blank(out, c_buttons[axis - 2][side], "C");
             return icon_or_blank(out, "legacy_stick", "LS");
         }
-        snprintf(code, sizeof code, "%s-%s", names[axis], sides[axis][side]);
-        snprintf(name, sizeof name, "pad_stick_%c_%s", axis < 2 ? 'l' : 'r',
-                 axis % 2 ? (side ? "down" : "up") : (side ? "right" : "left"));
+        (void)snprintf(code, sizeof code, "%s-%s", names[axis], sides[axis][side]);
+        (void)snprintf(name, sizeof name, "pad_stick_%c_%s", axis < 2 ? 'l' : 'r',
+                       axis % 2 ? (side ? "down" : "up") : (side ? "right" : "left"));
         return icon_or_blank(out, name, code);
     }
-    snprintf(code, sizeof code, "A%d%c", axis, dir > 0 ? '+' : '-');
+    (void)snprintf(code, sizeof code, "A%d%c", axis, dir > 0 ? '+' : '-');
     return icon_or_blank(out, NULL, code);
 }
 
 int steel_cap_for_key_name(const char *name, SteelCap *out) {
     char icon[STEEL_NAME_MAX];
+    if (!out)
+        return -1;
     memset(out, 0, sizeof *out);
     if (!name || !*name)
         return -1;
@@ -211,8 +218,9 @@ int steel_cap_for_key_name(const char *name, SteelCap *out) {
             button = 2;
         return steel_cap_for_mouse_button(button, out);
     }
-    snprintf(icon, sizeof icon, "kb_%s", name);
-    return icon_or_blank(out, icon, name);
+    const int n = snprintf(icon, sizeof icon, "kb_%s", name);
+    /* A name too long for any icon is never cut to one that might exist. */
+    return icon_or_blank(out, n > 0 && (size_t)n < sizeof icon ? icon : NULL, name);
 }
 
 void steel_cap_for_prompt(InputFamily family, PromptGlyph glyph, SteelCap *out) {
@@ -230,7 +238,7 @@ static int menu_target_for_glyph(PromptGlyph glyph) {
 
 int steel_cap_for_player(int present, InputFamily family, PromptGlyph glyph, const MoTechConfig *config,
                          SteelCap *out, PromptNoun *noun) {
-    if (!present)
+    if (!present || !out)
         return 0;
     const int keyboard = family == INPUT_FAMILY_KBM;
     const int target = keyboard && config ? menu_target_for_glyph(glyph) : -1;
@@ -270,6 +278,13 @@ static int text_width(const char *code) {
 }
 
 void steel_cap_size(const SteelCap *cap, int *w, int *h) {
+    if (!cap) {
+        if (w)
+            *w = 0;
+        if (h)
+            *h = 0;
+        return;
+    }
     const SteelIconRec *rec = cap->icon[0] ? icon_rec(cap->icon) : NULL;
     if (h)
         *h = STEEL_CAP_H;
@@ -334,11 +349,13 @@ static void render_base(const SteelCap *cap, uint8_t *px, int w) {
 void steel_cap_render(const SteelCap *cap, uint8_t *dst, int stride, int scale) {
     uint8_t base[STEEL_CAP_MAX_W * STEEL_CAP_H * 4];
     int w, h;
-    if (!cap || !dst || scale < 1)
+    if (!cap || !dst || scale < 1 || scale > INT_MAX / STEEL_CAP_MAX_W)
         return;
     steel_cap_size(cap, &w, &h);
     if (w > STEEL_CAP_MAX_W)
         w = STEEL_CAP_MAX_W;
+    if (stride < w * scale)
+        return; /* rows of the picture would run into each other */
     render_base(cap, base, w);
     for (int y = 0; y < h * scale; ++y)
         for (int x = 0; x < w * scale; ++x) {
@@ -358,12 +375,12 @@ int steel_cap_key(const SteelCap *cap, char key[STEEL_CAP_KEY_MAX]) {
     if (!cap || !key)
         return -1;
     if (cap->icon[0]) {
-        snprintf(key, STEEL_CAP_KEY_MAX, "cap/%s", cap->icon);
+        (void)snprintf(key, STEEL_CAP_KEY_MAX, "cap/%s", cap->icon); /* STEEL_CAP_KEY_MAX holds any icon name */
         return 0;
     }
     if (!cap->code[0])
         return -1;
-    snprintf(key, STEEL_CAP_KEY_MAX, "cap/%c%s", MWUI_LITERAL_PREFIX, cap->code);
+    (void)snprintf(key, STEEL_CAP_KEY_MAX, "cap/%c%s", MWUI_LITERAL_PREFIX, cap->code);
     return 0;
 }
 
@@ -380,7 +397,7 @@ int steel_cap_from_key(const char *key, SteelCap *out) {
     if (key[4] == MWUI_LITERAL_PREFIX) {
         if (!key[5] || strlen(key + 5) > STEEL_CODE_MAX)
             return -1;
-        snprintf(out->code, sizeof out->code, "%s", key + 5);
+        (void)snprintf(out->code, sizeof out->code, "%s", key + 5); /* the length was checked above */
         return 0;
     }
     if (strlen(key + 4) >= STEEL_NAME_MAX || !steel_icon_exists(key + 4))
@@ -396,6 +413,23 @@ static const char *const k_binding_pads[16] = {
     "xbox_lb", "xbox_rb", "pad_dpad_up", "pad_dpad_down", "pad_dpad_left", "pad_dpad_right", "xbox_guide", NULL,
 };
 
+/* Reads "pad" and decimal digits, nothing else: no sign, no space. A number past the table stops growing, so no count of
+ * digits wraps back into it. */
+static bool pad_number(const char *key, unsigned *number)
+{
+    if (strncmp(key, "pad", 3) != 0 || !key[3])
+        return false;
+    unsigned v = 0;
+    for (const char *p = key + 3; *p; ++p) {
+        if (*p < '0' || *p > '9')
+            return false;
+        if (v < 1000u)
+            v = v * 10u + (unsigned)(*p - '0');
+    }
+    *number = v;
+    return true;
+}
+
 /**
  * Resolves the cap of one binding key name.
  * @param binding_key the key as the Bindings editor lists it
@@ -405,28 +439,22 @@ static const char *const k_binding_pads[16] = {
 int steel_cap_for_binding(const char *binding_key, SteelCap *out)
 {
     unsigned pad = 0;
-    int used = 0;
     if (!out)
         return -1;
     memset(out, 0, sizeof *out);
     if (!binding_key || !*binding_key)
         return -1;
-    if (sscanf(binding_key, "pad%u%n", &pad, &used) == 1 && !binding_key[used]) {
-        char code[16];
-        if (pad < 16) {
-            snprintf(code, sizeof code, "PAD%u", pad);
-            return icon_or_blank(out, k_binding_pads[pad], pad == 15 ? "MISC" : code);
-        }
-        if (pad < 24) {
-            const int axis = (int)(pad - 16) / 2;
-            return steel_cap_for_pad_axis(INPUT_FAMILY_XBOX, axis, (pad & 1) ? 1 : -1, out);
-        }
-        if (pad < 26)
-            return steel_cap_for_pad_axis(INPUT_FAMILY_XBOX, (int)pad - 20, 1, out);
-        snprintf(code, sizeof code, "PAD%u", pad);
-        return icon_or_blank(out, NULL, code);
+    if (!pad_number(binding_key, &pad))
+        return steel_cap_for_key_name(binding_key, out);
+    if (pad < 16)
+        return icon_or_blank(out, k_binding_pads[pad], pad == 15 ? "MISC" : binding_key);
+    if (pad < 24) {
+        const int axis = (int)(pad - 16) / 2;
+        return steel_cap_for_pad_axis(INPUT_FAMILY_XBOX, axis, (pad & 1u) != 0 ? 1 : -1, out);
     }
-    return steel_cap_for_key_name(binding_key, out);
+    if (pad < 26)
+        return steel_cap_for_pad_axis(INPUT_FAMILY_XBOX, (int)pad - 20, 1, out);
+    return icon_or_blank(out, NULL, binding_key);
 }
 
 /* One composed cap the emitter keeps: its key, its pixels and the image the renderer is handed. */
@@ -448,7 +476,7 @@ static int emit_used;
  */
 static EmitSlot *emit_slot(const SteelCap *cap, int *status)
 {
-    char key[STEEL_CAP_KEY_MAX];
+    char key[STEEL_CAP_KEY_MAX] = {0};
     if (steel_cap_key(cap, key) != 0) {
         *status = MOTECH_ERR_INVALID;
         return NULL;
@@ -472,7 +500,7 @@ static EmitSlot *emit_slot(const SteelCap *cap, int *status)
     }
     steel_cap_render(cap, px, px_w, EMIT_SCALE);
     EmitSlot *slot = &emit_slots[emit_used++];
-    snprintf(slot->key, sizeof slot->key, "%s", key);
+    memcpy(slot->key, key, sizeof slot->key);
     slot->px = px;
     slot->image = (MoTechImage){(uint32_t)px_w, (uint32_t)px_h, px};
     return slot;
@@ -488,7 +516,8 @@ static EmitSlot *emit_slot(const SteelCap *cap, int *status)
  */
 int steel_cap_emit(const SteelCap *cap, const MoTechRendererApi *r, MoTechRect dst, MoTechColor tint)
 {
-    if (!cap || !r || !r->draw_quad || dst.w <= 0.0f || dst.h <= 0.0f)
+    if (!cap || !r || !r->draw_quad || !isfinite(dst.x) || !isfinite(dst.y) || !isfinite(dst.w) || !isfinite(dst.h) ||
+        dst.w <= 0.0f || dst.h <= 0.0f)
         return MOTECH_ERR_INVALID;
     int status = MOTECH_OK;
     EmitSlot *slot = emit_slot(cap, &status);

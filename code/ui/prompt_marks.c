@@ -8,8 +8,8 @@ int prompt_mark_find(const PromptMarkSet *sets, const char *cart, int language, 
 {
     if (!sets || !cart) return 0;
     for (; sets->cart; ++sets) {
-        if (strcmp(sets->cart, cart)) continue;
-        for (size_t i = 0; i < sets->count; ++i) {
+        if (strcmp(sets->cart, cart) != 0) continue;
+        for (size_t i = 0; sets->marks && i < sets->count; ++i) {
             if (sets->marks[i].language != language || sets->marks[i].string != string_id) continue;
             if (out) *out = sets->marks[i];
             return 1;

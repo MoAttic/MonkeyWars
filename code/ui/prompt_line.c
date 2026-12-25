@@ -17,6 +17,21 @@ enum { KEYS_READ = 8 };
 static const char k_unbound[] = "NO KEY BOUND TO CONFIRM";
 
 /**
+ * Judges a line snprintf wrote. A line that was cut is emptied: a caller never reads half a keycap.
+ * @param out the line
+ * @param capacity its size, above 0
+ * @param written what snprintf returned
+ * @return MOTECH_OK, or MOTECH_ERR_INVALID for a line that did not fit
+ */
+static int whole_line(char *out, size_t capacity, int written)
+{
+    if (written >= 0 && (size_t)written < capacity)
+        return MOTECH_OK;
+    out[0] = '\0';
+    return MOTECH_ERR_INVALID;
+}
+
+/**
  * Writes the inline keycap and the noun into out.
  * @param out the destination
  * @param capacity its size
@@ -29,8 +44,7 @@ static int write_input(char *out, size_t capacity, const SteelCap *cap, const ch
     char key[STEEL_CAP_KEY_MAX];
     if (steel_cap_key(cap, key) != 0)
         return MOTECH_ERR_INVALID;
-    const int n = snprintf(out, capacity, MWUI_CAP_MARK "%s" MWUI_CAP_MARK " %s", key, noun);
-    return n > 0 && (size_t)n < capacity ? MOTECH_OK : MOTECH_ERR_INVALID;
+    return whole_line(out, capacity, snprintf(out, capacity, MWUI_CAP_MARK "%s" MWUI_CAP_MARK " %s", key, noun));
 }
 
 int prompt_confirm_input(char *out, size_t capacity)
@@ -49,8 +63,8 @@ int prompt_confirm_input(char *out, size_t capacity)
     }
     const char *keys[KEYS_READ];
     if (UI_BindingMenuKeys(IN_MENU_CONFIRM, keys, KEYS_READ) == 0) {
-        status = snprintf(out, capacity, "%s", k_unbound) < (int)capacity ? MOTECH_ERR_NOT_FOUND : MOTECH_ERR_INVALID;
-        return status;
+        status = whole_line(out, capacity, snprintf(out, capacity, "%s", k_unbound));
+        return status == MOTECH_OK ? MOTECH_ERR_NOT_FOUND : status;
     }
     if (steel_cap_for_key_name(keys[0], &cap) < 0)
         return MOTECH_ERR_INVALID;
@@ -82,11 +96,10 @@ int prompt_strap(const char *words, char *out, size_t capacity)
     }
     char key[STEEL_CAP_KEY_MAX];
     if (found < 0)
-        return snprintf(out, capacity, "%s", words) < (int)capacity ? MOTECH_OK : MOTECH_ERR_INVALID;
+        return whole_line(out, capacity, snprintf(out, capacity, "%s", words));
     if (steel_cap_key(&cap, key) != 0)
         return MOTECH_ERR_INVALID;
-    return snprintf(out, capacity, "%s " MWUI_CAP_MARK "%s" MWUI_CAP_MARK, words, key) < (int)capacity ? MOTECH_OK
-                                                                                                       : MOTECH_ERR_INVALID;
+    return whole_line(out, capacity, snprintf(out, capacity, "%s " MWUI_CAP_MARK "%s" MWUI_CAP_MARK, words, key));
 }
 
 int prompt_press_confirm(char *out, size_t capacity)
@@ -96,9 +109,11 @@ int prompt_press_confirm(char *out, size_t capacity)
     if (!out || capacity == 0)
         return MOTECH_ERR_INVALID;
     out[0] = '\0';
-    if (status == MOTECH_ERR_NOT_FOUND)
-        return snprintf(out, capacity, "%s", input) < (int)capacity ? status : MOTECH_ERR_INVALID;
+    if (status == MOTECH_ERR_NOT_FOUND) {
+        const int fit = whole_line(out, capacity, snprintf(out, capacity, "%s", input));
+        return fit == MOTECH_OK ? status : fit;
+    }
     if (status != MOTECH_OK)
         return status;
-    return snprintf(out, capacity, "PRESS THE %s", input) < (int)capacity ? MOTECH_OK : MOTECH_ERR_INVALID;
+    return whole_line(out, capacity, snprintf(out, capacity, "PRESS THE %s", input));
 }

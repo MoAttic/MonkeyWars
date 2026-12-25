@@ -128,8 +128,33 @@ static void render_blend_is_continuous(void)
                "the phase is clamped and a bad one counts as 0");
 }
 
+/* A broken fraction never stalls a curve or reaches the picture. */
+static void broken_fractions_end(void)
+{
+    const float bad[] = {NAN, INFINITY, -INFINITY, 1e30f, -1e30f};
+    for (size_t i = 0; i < sizeof bad / sizeof bad[0]; ++i) {
+        for (int closing = 0; closing < 2; ++closing) {
+            MwuiTransition t = {closing ? MWUI_CLOSING : MWUI_OPENING, bad[i], bad[i]};
+            const MwuiTransition shown = mwui_transition_at(&t, &t, 0.5);
+            Test_Check(isfinite(shown.x) && isfinite(shown.y), "a blend of a broken state is a number");
+            int ticks = 0;
+            while (t.state != (closing ? MWUI_CLOSED : MWUI_OPEN) && ticks < 40) {
+                mwui_transition_step(&t);
+                ticks++;
+            }
+            Test_Check(ticks <= MWUI_OPEN_TICKS && isfinite(t.x) && isfinite(t.y), "the curve ends in its own ticks");
+        }
+    }
+    mwui_transition_init(NULL);
+    mwui_transition_show(NULL);
+    Test_Check(mwui_transition_open(NULL) == 0 && mwui_transition_close(NULL) == 0 && mwui_transition_step(NULL) == 0 &&
+                   !mwui_transition_visible(NULL) && mwui_transition_at(NULL, NULL, 0.5).state == MWUI_CLOSED,
+               "no panel does nothing");
+}
+
 int main(void)
 {
+    broken_fractions_end();
     render_blend_is_continuous();
     opening_curve();
     closing_curve();

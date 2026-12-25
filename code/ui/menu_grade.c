@@ -3,13 +3,16 @@
 
 #include <math.h>
 
+/* Clamps to 0 to 1. A value that is not a number is 0. */
 static float clamp01(float v)
 {
-    return v < 0.0f ? 0.0f : v > 1.0f ? 1.0f : v;
+    return !(v > 0.0f) ? 0.0f : v > 1.0f ? 1.0f : v;
 }
 
 void menu_grade_rgb(uint8_t rgb[3])
 {
+    if (!rgb)
+        return;
     const float r = (float)rgb[0] / 255.0f, g = (float)rgb[1] / 255.0f, b = (float)rgb[2] / 255.0f;
     const float hi = fmaxf(r, fmaxf(g, b)), lo = fminf(r, fminf(g, b)), span = hi - lo;
     float hue = 0.0f;
@@ -45,6 +48,8 @@ void menu_grade_rgb(uint8_t rgb[3])
 
 void menu_grade_image(uint8_t *rgba, size_t texels)
 {
+    if (!rgba || texels > SIZE_MAX / 4u)
+        return; /* no picture, or more texels than a buffer can hold */
     for (size_t i = 0; i < texels; i++)
         menu_grade_rgb(rgba + 4u * i);
 }
@@ -58,6 +63,8 @@ static float axis_lit(float edge_px, float band_px)
 
 float menu_shadow_light(float x, float y, float width, float height)
 {
+    if (!isfinite(x) || !isfinite(y) || !isfinite(width) || !isfinite(height))
+        return 1.0f; /* no window position to darken: a NaN or an infinity never reaches the picture */
     const float w = fmaxf(width, 1.0f), h = fmaxf(height, 1.0f);
     const float band = (float)MENU_SHADOW_BAND / 100.0f * fminf(w, h);
     const float lx = axis_lit(fminf(clamp01(x / w), 1.0f - clamp01(x / w)) * w, band);
@@ -68,6 +75,8 @@ float menu_shadow_light(float x, float y, float width, float height)
 void menu_shadow_image(uint8_t *rgba)
 {
     enum { SIZE = 2 * MENU_SHADOW_EDGE + MENU_SHADOW_CORE };
+    if (!rgba)
+        return;
     for (int y = 0; y < SIZE; y++) {
         const int dy = y < MENU_SHADOW_EDGE ? y : (y >= SIZE - MENU_SHADOW_EDGE ? SIZE - 1 - y : MENU_SHADOW_EDGE);
         const float ly = axis_lit((float)dy + 0.5f, (float)MENU_SHADOW_EDGE);

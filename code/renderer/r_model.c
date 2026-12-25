@@ -619,10 +619,12 @@ static bool part_build(const Pack_Model *model, const Pack_ModelPart *source, ui
             continue;
         }
         const float *a = model->normals[from[i]];
-        const float len = sqrtf(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]);
-        if (len > 1e-6f) {
+        /* In double, so a huge normal keeps its direction. One that is not finite counts as none. */
+        const double len =
+            all_finite(a, 3) ? sqrt((double)a[0] * a[0] + (double)a[1] * a[1] + (double)a[2] * a[2]) : 0.0;
+        if (len > 1e-6) {
             for (int axis = 0; axis < 3; ++axis)
-                part.shade_normals[i][axis] = a[axis] / len;
+                part.shade_normals[i][axis] = (float)(a[axis] / len);
             if (!faceted)
                 memcpy(part.normals[i], part.shade_normals[i], sizeof part.normals[i]);
         } else {

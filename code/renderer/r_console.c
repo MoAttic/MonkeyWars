@@ -231,6 +231,7 @@ struct R_Console {
     int glyph_language;
     R_TextureHandle glyph[GLYPH_COUNT];
     bool glyph_built[GLYPH_COUNT];
+    uint64_t glyph_print[GLYPH_COUNT]; /* of the ROM glyph last seen, which R_FontClear can replace */
     float progress;
     double last_time;
     bool timed;
@@ -396,6 +397,21 @@ static bool build_stroke(R_Console *con, unsigned code) {
 }
 
 /**
+ * Fingerprints a ROM glyph.
+ * @param glyph Glyph of the font cache.
+ * @return FNV-1a over its size and texels.
+ */
+static uint64_t rom_print(const R_FontGlyph *glyph) {
+    uint64_t hash = 1469598103934665603ull;
+    hash = (hash ^ (uint64_t)glyph->width) * 1099511628211ull;
+    hash = (hash ^ (uint64_t)glyph->height) * 1099511628211ull;
+    const size_t bytes = ((size_t)glyph->width * (size_t)glyph->height + 1u) / 2u;
+    for (size_t i = 0; i < bytes; ++i)
+        hash = (hash ^ glyph->texels[i]) * 1099511628211ull;
+    return hash;
+}
+
+/**
  * Draws the divider and the text rows: each character is its own centred quad in its column and row.
  * @param con Console holding the glyph textures.
  * @param lay Layout of this frame.
@@ -412,6 +428,11 @@ static int emit_text(R_Console *con, const R_ConsoleLayout *lay, float th) {
     for (unsigned code = GLYPH_FIRST; code <= GLYPH_LAST; ++code) {
         R_FontGlyph glyph;
         if (R_ConsoleGlyphFromRom(code) && R_FontLookup(language, code, &glyph)) {
+            const uint64_t print = rom_print(&glyph);
+            if (con->glyph_print[code] != print) {
+                con->glyph_print[code] = print;
+                con->glyph_built[code] = false;
+            }
             if (glyph.width > cell_w)
                 cell_w = glyph.width;
             if (glyph.height > cell_h)

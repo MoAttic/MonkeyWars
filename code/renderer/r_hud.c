@@ -38,6 +38,7 @@ typedef struct Segment {
 typedef struct {
     int language;
     unsigned code;
+    uint64_t print; /* of the glyph the texture was made from */
     R_TextureHandle texture;
 } GlyphTexture;
 
@@ -128,8 +129,12 @@ static void retired_free(void) {
 
 /**
  * Releases retired HUD segments from the previous frame. Called once per frame from R_FrameBegin and on shutdown.
+ * A pass still open belongs to a frame that is gone, so it is dropped unsubmitted.
  */
 void R_HudFrameBegin(void) {
+    segment_free(hud.current);
+    hud.current = NULL;
+    hud.open = false;
     retired_free();
 }
 
@@ -404,7 +409,22 @@ int R_HudImage(R_TextureHandle texture, const R_Quad *quad, const uint8_t rgba[4
 }
 
 /**
- * Finds or registers the texture of one font glyph. The cache follows the registry epoch.
+ * Fingerprints a glyph, so a texture made before R_FontClear is not drawn for the glyph remembered after it.
+ * @param glyph Glyph of the font cache.
+ * @return FNV-1a over its size and texels.
+ */
+static uint64_t glyph_print(const R_FontGlyph *glyph) {
+    uint64_t hash = 1469598103934665603ull;
+    hash = (hash ^ (uint64_t)glyph->width) * 1099511628211ull;
+    hash = (hash ^ (uint64_t)glyph->height) * 1099511628211ull;
+    const size_t bytes = ((size_t)glyph->width * (size_t)glyph->height + 1u) / 2u;
+    for (size_t i = 0; i < bytes; ++i)
+        hash = (hash ^ glyph->texels[i]) * 1099511628211ull;
+    return hash;
+}
+
+/**
+ * Finds or registers the texture of one font glyph. The cache follows the registry epoch and the glyph's contents.
  * @param language The game's text language.
  * @param code Unicode scalar value.
  * @param texture Receives the texture handle.
@@ -417,14 +437,17 @@ static int glyph_texture(int language, unsigned code, R_TextureHandle *texture) 
         hud.glyph_epoch = epoch;
         hud.have_epoch = true;
     }
-    for (size_t i = 0; i < hud.glyph_count; ++i)
-        if (hud.glyphs[i].language == language && hud.glyphs[i].code == code) {
-            *texture = hud.glyphs[i].texture;
-            return MOTECH_OK;
-        }
     R_FontGlyph glyph;
     if (!R_FontLookup(language, code, &glyph))
         return fail(MOTECH_ERR_NOT_FOUND, "the game never drew a glyph of the HUD text");
+    const uint64_t print = glyph_print(&glyph);
+    size_t at = 0;
+    while (at < hud.glyph_count && (hud.glyphs[at].language != language || hud.glyphs[at].code != code))
+        ++at;
+    if (at < hud.glyph_count && hud.glyphs[at].print == print) {
+        *texture = hud.glyphs[at].texture;
+        return MOTECH_OK;
+    }
     uint8_t *rgba = malloc((size_t)glyph.width * (size_t)glyph.height * 4u);
     if (!rgba || !R_GlyphExpandI4(glyph.texels, glyph.width, glyph.height, rgba)) {
         free(rgba);
@@ -435,7 +458,9 @@ static int glyph_texture(int language, unsigned code, R_TextureHandle *texture) 
     if (handle == R_TEXTURE_NONE ||
         !reserve((void **)&hud.glyphs, &hud.glyph_capacity, hud.glyph_count, 1, sizeof *hud.glyphs))
         return fail(MOTECH_ERR_NOMEM, "the renderer refused a glyph texture");
-    hud.glyphs[hud.glyph_count++] = (GlyphTexture){language, code, handle};
+    hud.glyphs[at] = (GlyphTexture){language, code, print, handle};
+    if (at == hud.glyph_count)
+        ++hud.glyph_count;
     *texture = handle;
     return MOTECH_OK;
 }

@@ -28,6 +28,8 @@ for exe in monkeywars.exe MonkeyWarsInstaller.exe; do
     i686-w64-mingw32-objdump -f "$b/$exe" | grep -q "file format pei-i386"
     i686-w64-mingw32-objdump -p "$b/$exe" | grep -Eq '^Magic[[:space:]].*010b'
 done
+# Direct3D 12's WARP overflows a thread stack under 1 MiB (cmake/game.cmake).
+i686-w64-mingw32-objdump -p "$b/monkeywars.exe" | grep -Eq '^SizeOfStackReserve[[:space:]]+00100000$'
 pkg_version=$(cat "$b/package-version.txt")
 exe_version=$(printf '%s\n' "$pkg_version" | awk '{ n = split($0, p, /[^0-9]+/); k = 0
     for (i = 1; i <= n; i++) if (p[i] != "") v[++k] = p[i]

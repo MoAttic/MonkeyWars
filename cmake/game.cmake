@@ -67,12 +67,11 @@ function(rage_game target install)
     if(ANDROID)
         target_link_options(${target} PRIVATE -Wl,--gc-sections -Wl,--no-undefined)
     elseif(WIN32)
-        set(win_link_arch_flags)
+        # Every thread takes this reserve. Direct3D 12's WARP compiles shaders on the game's threads and overflows less
+        # than the usual 1 MiB, as do Win32 and COM dialogs.
+        set(win_link_arch_flags -Wl,--stack,0x100000)
         if(CMAKE_SIZEOF_VOID_P EQUAL 4)
-            list(APPEND win_link_arch_flags -Wl,--large-address-aware -Wl,--stack,0x40000)
-        else()
-            # 64-bit Windows needs a 1 MiB stack for Win32 and COM dialogs.
-            list(APPEND win_link_arch_flags -Wl,--stack,0x100000)
+            list(APPEND win_link_arch_flags -Wl,--large-address-aware)
         endif()
         target_link_options(${target} PRIVATE -static -static-libstdc++ -static-libgcc -mwindows -Wl,--gc-sections
             ${win_link_arch_flags})

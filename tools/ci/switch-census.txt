@@ -1,4 +1,4 @@
-# Every environment switch the census (S4 switches.tsv) found. A name here must not appear in the release executable unless it is in switch-keep.txt.
+# Every environment switch the census found. A name here must not appear in the release executable unless it is in switch-keep.txt.
 HOME
 NATIVE_AMMO_LOG
 NATIVE_CALLS_FIRST

@@ -32,7 +32,7 @@ typedef struct {
 
 static Texel solid(uint32_t rgb, unsigned a)
 {
-    return (Texel){(rgb >> 16) & 0xFFu, (rgb >> 8) & 0xFFu, rgb & 0xFFu, a};
+    return (Texel){(rgb >> 16u) & 0xFFu, (rgb >> 8u) & 0xFFu, rgb & 0xFFu, a};
 }
 
 /* rgb over a texel at percent opacity. */
@@ -53,7 +53,7 @@ static int imin(int a, int b)
 static unsigned bayer(int x, int y)
 {
     static const unsigned char k[4][4] = {{0, 8, 2, 10}, {12, 4, 14, 6}, {3, 11, 1, 9}, {15, 7, 13, 5}};
-    return (unsigned)k[(y / 2) & 3][(x / 2) & 3] * 64u + 32u;
+    return (unsigned)k[(unsigned)(y / 2) & 3u][(unsigned)(x / 2) & 3u] * 64u + 32u;
 }
 
 /* The ramp entry at t (0 to 1024 along the whole ramp) chosen between its two neighbours by the Bayer threshold. */

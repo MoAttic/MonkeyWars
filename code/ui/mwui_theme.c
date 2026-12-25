@@ -13,7 +13,7 @@ static const MwuiTheme k_shared = {
         {
             /* Black glass in a cut corner gold rim with a ribbed grip rail down each side. */
             [MWUI_SKIN_PANEL] = {"textures/ui/frame.png", 64, 64, 8, 8, 8, 8, 0.5f,
-                                  MWUI_TILE_EDGES | MWUI_TILE_CENTRE_Y},
+                                  (int)((unsigned)MWUI_TILE_EDGES | (unsigned)MWUI_TILE_CENTRE_Y)},
             /* The console drawer: 14 texel side edges, a 15 texel lip, no top edge. */
             [MWUI_SKIN_CONSOLE] = {"textures/ui/console.png", 36, 40, 14, 14, 0, 15, MWUI_FRAME_TEXEL, 0},
             [MWUI_SKIN_CONSOLE_GRIP] = {"textures/ui/console_grip.png", 40, 3, 0, 0, 0, 0, MWUI_FRAME_TEXEL, 0},
@@ -148,10 +148,10 @@ int mwui_theme_audit(const MwuiTheme *theme, char *report, int capacity)
                 defect(&r, "skin %s: shares a pack path with %s\n", name, k_skin_names[j]);
     }
     for (int i = 0; i < MWUI_COLOR_COUNT; i++)
-        if ((theme->color[i] >> 24) == 0)
+        if ((theme->color[i] >> 24u) == 0)
             defect(&r, "color %s: fully transparent%s\n", k_color_names[i], "");
     /* The tint lies over a live match: opaque hides the match and clear is no tint, so both are refused. */
-    if ((theme->color[MWUI_COLOR_PAUSE_TINT] >> 24) == 0xFFu)
+    if ((theme->color[MWUI_COLOR_PAUSE_TINT] >> 24u) == 0xFFu)
         defect(&r, "color pause_tint: fully opaque%s%s\n", "", "");
     for (int i = MWUI_SKIN_PANEL; i < MWUI_SKIN_COUNT; i++)
         if (!(theme->skin_pad[i].x >= 0.0f) || !(theme->skin_pad[i].y >= 0.0f))

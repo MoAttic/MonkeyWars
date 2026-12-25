@@ -86,11 +86,14 @@ static void sizes(const MwuiTheme *theme, const MwuiSkinSpec *spec) {
 int main(void) {
     const MwuiTheme *theme = mwui_theme_shared();
     const MwuiSkinSpec *spec = mwui_theme_skin(theme, MWUI_SKIN_PANEL);
-    check(spec && spec->width == W && spec->height == H, "the panel skin is 64 by 64 texels");
+    if (!spec) {
+        check(0, "the theme has a panel skin");
+        return 1;
+    }
+    check(spec->width == W && spec->height == H, "the panel skin is 64 by 64 texels");
     check(skin_pixels(theme, MWUI_SKIN_PANEL, g_px, sizeof g_px) == sizeof g_px, "the panel renders");
 
-    check(spec && spec->inset_left == EDGE && spec->inset_right == EDGE && spec->inset_top == EDGE &&
-              spec->inset_bottom == EDGE,
+    check(spec->inset_left == EDGE && spec->inset_right == EDGE && spec->inset_top == EDGE && spec->inset_bottom == EDGE,
           "the corner and rail cells are 8 texels");
     cut_corners(theme->color[MWUI_COLOR_GOLD]);
     grip_rails();
@@ -110,8 +113,8 @@ int main(void) {
     /* The tint and the backing over a grey 100 match, as measured on a native frame: 61 outside the box, 48 at the top of the
      * box and 44 at its bottom. */
     const uint32_t tint = theme->color[MWUI_COLOR_PAUSE_TINT];
-    check((tint >> 24) == 0x63u && (tint & 0xFFFFFFu) == 0, "the tint is black at alpha 0x63");
-    const float outside = 100.0f * (1.0f - (float)(tint >> 24) / 255.0f);
+    check((tint >> 24u) == 0x63u && (tint & 0xFFFFFFu) == 0, "the tint is black at alpha 0x63");
+    const float outside = 100.0f * (1.0f - (float)(tint >> 24u) / 255.0f);
     check(fabsf(outside - 61.0f) <= 1.0f, "outside the box a grey 100 match reads 61");
     check(fabsf(outside * (1.0f - (float)two[3] / 255.0f) - 48.0f) <= 1.0f, "the top of the box reads 48");
     check(fabsf(outside * (1.0f - (float)two[7] / 255.0f) - 44.0f) <= 1.0f, "the bottom of the box reads 44");

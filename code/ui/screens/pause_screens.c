@@ -452,7 +452,7 @@ static void pause_register(const UI_ScreenDef *def) {
         status = UI_ScreenRegister(def);
     }
     if (status != MOTECH_OK) {
-        fprintf(stderr, "pause screen %d (%s) refused: status %d %s\n", def->owner, def->name, status, why);
+        (void)fprintf(stderr, "pause screen %d (%s) refused: status %d %s\n", def->owner, def->name, status, why);
         abort();
     }
 }

@@ -7,6 +7,7 @@
 #include <string.h>
 
 #include "assets/pack_pk3.h"
+#include "assets/pack_unlock.h"
 #include "motech/fs.h"
 #include "packaging/native/inst_zip.h"
 #include "tests/test_check.h"
@@ -32,9 +33,10 @@ static void pack(const char *user, const char *rel, const char *id, int arenas, 
     Test_Check(zip != nullptr, error);
     static char json[16384];
     int n = snprintf(json, sizeof json,
-                     "{\"schema\":\"motech.pack/1\",\"id\":\"%s\",\"kind\":\"rompack\",\"title\":\"Fixture\","
-                     "\"characters\":[{\"id\":\"scout\",\"title\":\"Scout\",\"model\":\"models/%s/scout.glb\","
-                     "\"icon\":\"images/%s/scout.png\"}],\"arenas\":[",
+                     "{\"schema\":\"motech.pack/2\",\"id\":\"%s\",\"kind\":\"rompack\",\"title\":\"Fixture\","
+                     "\"characters\":[{\"id\":\"scout\",\"title\":\"Scout\",\"order\":1,"
+                     "\"model\":\"models/%s/scout.glb\",\"moves\":[\"idle_breath\"],"
+                     "\"portrait\":\"images/%s/scout.png\"}],\"weapons\":[],\"arenas\":[",
                      id, id, id);
     for (int i = 0; i < arenas; ++i) {
         char arena[16] = "yard", level[128];
@@ -42,8 +44,8 @@ static void pack(const char *user, const char *rel, const char *id, int arenas, 
         (void)snprintf(level, sizeof level, "levels/%s/%s/level.json", id, arena);
         add(zip, level, "{}");
         n += snprintf(json + n, sizeof json - (size_t)n,
-                      "%s{\"id\":\"%s\",\"title\":\"Yard\",\"level\":\"%s\",\"modes\":[\"frag\"]}", i ? "," : "", arena,
-                      level);
+                      "%s{\"id\":\"%s\",\"title\":\"Yard\",\"order\":%d,\"level\":\"%s\",\"modes\":[\"frag\"]}",
+                      i ? "," : "", arena, i, level);
     }
     (void)snprintf(json + n, sizeof json - (size_t)n, "]}");
     char name[128];
@@ -72,9 +74,43 @@ static bool check(void *user, const MoTechVfs *vfs, const Pack_Additive *info, c
     return true;
 }
 
+static bool all_off(void *user, const char *id, Pack_List list, const char *entry)
+{
+    (void)user;
+    (void)id;
+    (void)list;
+    (void)entry;
+    return false;
+}
+
+static bool done(void *user, const char *id, const char *step)
+{
+    (void)id;
+    return !strcmp(step, user);
+}
+
+/** An entry is closed only while Unlock All is off and the step that opens it is not done. */
+static void unlock_question(void)
+{
+    static Pack_Opened opened[] = {{PACK_LIST_CHARACTERS, "brute"}};
+    static const Pack_Unlock steps[] = {{.id = "first", .count = 1, .opens = opened, .open_count = 1}};
+    const Pack_Additive info = {.id = "fixture", .unlocks = steps, .unlock_count = 1};
+    Test_Check(Pack_EntryOpen(&info, PACK_LIST_CHARACTERS, "brute"), "Unlock All is on until a source says otherwise");
+    Pack_UnlockSources(all_off, nullptr, nullptr);
+    Test_Check(!Pack_EntryOpen(&info, PACK_LIST_CHARACTERS, "brute") &&
+                   Pack_EntryOpen(&info, PACK_LIST_CHARACTERS, "scout") &&
+                   Pack_EntryOpen(&info, PACK_LIST_ARENAS, "brute"),
+               "only the entry that a step names is closed");
+    static char first[] = "first";
+    Pack_UnlockSources(all_off, done, first);
+    Test_Check(Pack_EntryOpen(&info, PACK_LIST_CHARACTERS, "brute"), "a done step opens it");
+    Pack_UnlockSources(nullptr, nullptr, nullptr);
+}
+
 int main(void)
 {
     (void)snprintf(root, sizeof root, "%s/pack_additive_XXXXXX", getenv("TMPDIR") ? getenv("TMPDIR") : "/tmp");
+    unlock_question();
     Test_Check(mkdtemp(root) != nullptr, "work folder");
     pack(root, "base.pk3", "edition", 0, "textures/clash/0000.png");
     pack(root, "mods/fixture/fixture.rompack", "fixture", 1, nullptr);

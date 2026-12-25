@@ -25,20 +25,55 @@ typedef struct Pack_Arena {
     char name[PACK_NAME_BYTES];     /* "<pack>:<id>" */
     char title[40];
     char directory[PACK_DIR_BYTES]; /* "levels/<pack>/<id>" */
+    char portrait[160];             /* empty when the pack brings none */
+    uint16_t order;                 /* the place in the menu */
 } Pack_Arena;
 
-/** One character of a pack, with the pack paths of its model and icon. */
+/** One character of a pack, with the pack paths of its model and, when it has one, its portrait. */
 typedef struct Pack_Character {
-    char pack[PACK_ID_BYTES], id[PACK_ID_BYTES], title[40], model[160], icon[160];
+    char pack[PACK_ID_BYTES], id[PACK_ID_BYTES], title[40], model[160], portrait[160];
+    uint16_t order; /* the place in the menu */
 } Pack_Character;
+
+/** One weapon of a pack. */
+typedef struct Pack_Weapon {
+    char pack[PACK_ID_BYTES], id[PACK_ID_BYTES], title[40], model[160], portrait[160];
+    uint16_t order; /* the place in the menu */
+} Pack_Weapon;
+
+/** The lists of a pack that an unlock step may name. */
+typedef enum Pack_List { PACK_LIST_CHARACTERS, PACK_LIST_ARENAS, PACK_LIST_WEAPONS, PACK_LIST_COUNT } Pack_List;
+
+/** What a step counts, in matches with a fighter or an arena of its pack. */
+typedef enum Pack_Need { PACK_NEED_WINS, PACK_NEED_FRAGS, PACK_NEED_MATCHES } Pack_Need;
+
+/** One entry that a step opens. */
+typedef struct Pack_Opened {
+    Pack_List list;
+    char id[PACK_ID_BYTES];
+} Pack_Opened;
+
+/** One unlock step of a pack. */
+typedef struct Pack_Unlock {
+    char id[PACK_ID_BYTES], after[PACK_ID_BYTES]; /* after is empty when the step follows none */
+    char title[72];
+    Pack_Need of;
+    uint32_t count;
+    Pack_Opened *opens;
+    size_t open_count;
+} Pack_Unlock;
 
 /** One accepted pack. */
 typedef struct Pack_Additive {
     char id[PACK_ID_BYTES], title[72];
     const Pack_Arena *arenas;
     size_t arena_count;
-    const Pack_Character *characters;
+    const Pack_Character *characters; /* each list stands in the order of its menu */
     size_t character_count;
+    const Pack_Weapon *weapons;
+    size_t weapon_count;
+    const Pack_Unlock *unlocks; /* none for a pack that is open as a whole */
+    size_t unlock_count;
 } Pack_Additive;
 
 /* A second look at a pack before it is mounted. False with a reason in why refuses the whole pack. */

@@ -34,7 +34,7 @@ target_include_directories(assets_test_pk3_vfs_inbox PRIVATE "${PROJECT_SOURCE_D
 target_link_libraries(assets_test_pk3_vfs_inbox PRIVATE rage_pk3 rage_install motech_pack Threads::Threads)
 
 # The catalog of the additive packs, on packs written by the test.
-assets_test(assets_test_pack_additive test_pack_additive.c ../pack_additive.c ../../qcommon/com_json.c)
+assets_test(assets_test_pack_additive test_pack_additive.c ../pack_additive.c ../pack_unlock.c ../../qcommon/com_json.c)
 target_include_directories(assets_test_pack_additive PRIVATE "${PROJECT_SOURCE_DIR}")
 target_link_libraries(assets_test_pack_additive PRIVATE rage_pk3 rage_install motech_pack)
 

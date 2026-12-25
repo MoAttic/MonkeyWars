@@ -4,6 +4,7 @@
  * The forms are those of motech.rig/1, motech.clips/1 and motech.ragdoll/1. Every defect refuses the character.
  */
 #include "assets/pack_fighter.h"
+#include "assets/pack_moves.h"
 
 #include <math.h>
 #include <stdarg.h>
@@ -241,34 +242,46 @@ static int store(Reader *r, const uint8_t *tracks, const size_t offsets[PACK_CLI
     return MOTECH_OK;
 }
 
-/** Reads the rows of clips.json against tracks of size bytes. */
+/** Reads the rows of clips.json against tracks of size bytes. A move that the fighter lacks takes its first row. */
 static int read_rows(Reader *r, const Com_Json *list, size_t size, size_t offsets[PACK_CLIP_COUNT])
 {
     static const char *const keys[] = {"name", "source_clip", "frames", "rate", "loop", "offset"};
     const size_t frame_bytes = (size_t)r->out->joint_count * KEY_BYTES;
+    Pack_Clip first = {0};
+    size_t first_offset = 0;
     for (size_t i = 0; i < Com_JsonSize(list); ++i) {
         const Com_Json *row = Com_JsonAt(list, i);
         const char *name = string(Com_JsonMember(row, "name"), 32);
-        size_t c = 0;
-        while (name && c < PACK_CLIP_COUNT && strcmp(name, clip_names[c]) != 0) ++c;
+        const int slot = name ? Pack_MoveSlot(name) : -1;
         long long source = 0, frames = 0, offset = 0;
         float rate = 0;
-        if (name && c == PACK_CLIP_COUNT) return refuse(r, "%s is no clip of a fighter", name);
+        if (name && slot < 0) return refuse(r, "%s is no clip of a fighter", name);
         if (!exactly(row, keys, 6) || !name || !Com_JsonIsBool(Com_JsonMember(row, "loop")) ||
             !integer(Com_JsonMember(row, "source_clip"), 0, INT32_MAX, &source) ||
             !integer(Com_JsonMember(row, "frames"), 1, INT32_MAX, &frames) ||
             !integer(Com_JsonMember(row, "offset"), TRACK_HEADER_BYTES, INT32_MAX, &offset) ||
             !number(Com_JsonMember(row, "rate"), 1, 240, &rate))
             return refuse(r, "clip %zu is malformed", i);
-        if (r->out->clips[c].frames) return refuse(r, "clip %s stands twice", clip_names[c]);
+        if (slot < PACK_CLIP_COUNT && r->out->clips[slot].frames) return refuse(r, "clip %s stands twice", name);
         if ((size_t)offset > size || (size_t)frames > (size - (size_t)offset) / frame_bytes)
-            return refuse(r, "clip %s has keys past the file", clip_names[c]);
-        r->out->clips[c] = (Pack_Clip){.frames = (uint32_t)frames, .rate = rate,
-                                       .loop = Com_JsonGetBool(Com_JsonMember(row, "loop"))};
-        offsets[c] = (size_t)offset;
+            return refuse(r, "clip %s has keys past the file", name);
+        const Pack_Clip clip = {.frames = (uint32_t)frames, .rate = rate,
+                                .loop = Com_JsonGetBool(Com_JsonMember(row, "loop"))};
+        if (i == 0) {
+            first = clip;
+            first_offset = (size_t)offset;
+        }
+        if (slot < PACK_CLIP_COUNT) {
+            r->out->clips[slot] = clip;
+            offsets[slot] = (size_t)offset;
+        }
     }
+    if (!first.frames) return refuse(r, "%s", "a fighter has at least one clip");
     for (size_t c = 0; c < PACK_CLIP_COUNT; ++c)
-        if (!r->out->clips[c].frames) return refuse(r, "clip %s is missing", clip_names[c]);
+        if (!r->out->clips[c].frames) {
+            r->out->clips[c] = first;
+            offsets[c] = first_offset;
+        }
     return MOTECH_OK;
 }
 

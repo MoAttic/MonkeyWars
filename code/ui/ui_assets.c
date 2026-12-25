@@ -495,7 +495,21 @@ static const char *image_path(const char *key, char menu[96])
     if (end == key + 5 || *end != '\0' || number < PACK_CHARACTER_FIRST || number >= PACK_CHARACTER_LIMIT)
         return nullptr;
     const Pack_Character *character = Pack_CastByNumber((int)number);
-    return character ? character->icon : nullptr;
+    return character ? character->portrait : nullptr;
+}
+
+/**
+ * The picture of a pack character that brings no portrait: one clear pixel, so the page draws what stands behind it.
+ * @param out receives the pixel
+ * @return MOTECH_OK or MOTECH_ERR_NOMEM
+ */
+static int clear_pixel(Pack_Image *out)
+{
+    uint8_t *rgba = calloc(4, 1);
+    if (!rgba)
+        return MOTECH_ERR_NOMEM;
+    *out = (Pack_Image){.width = 1, .height = 1, .rgba = rgba};
+    return MOTECH_OK;
 }
 
 /**
@@ -518,7 +532,10 @@ static int load_key(UI_Assets *assets, MoTechVfs *vfs, const char *key)
     } else {
         char menu[96];
         const char *path = image_path(key, menu);
-        status = path ? Pack_ImageLoad(vfs, path, &slot->pixels) : MOTECH_ERR_NOT_FOUND;
+        if (!path)
+            status = MOTECH_ERR_NOT_FOUND;
+        else
+            status = path[0] != '\0' ? Pack_ImageLoad(vfs, path, &slot->pixels) : clear_pixel(&slot->pixels);
         if (status == MOTECH_OK) {
             UI_AssetsEdgeFill(slot->pixels.rgba, slot->pixels.width, slot->pixels.height);
             slot->image = (MoTechImage){slot->pixels.width, slot->pixels.height, slot->pixels.rgba};

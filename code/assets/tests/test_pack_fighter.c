@@ -189,6 +189,15 @@ int main(void)
     refused(EDITED("clips", "\"climb\"", "\"crouch\""), "crouch is no clip of a fighter");
     refused(EDITED("clips", "\"joints\":3", "\"joints\":2"), "2 joints where the rig has 3");
     refused((Change){.cut = 4}, "clip death has keys past the file");
+    {
+        /* A source move with only a number is read over, and the move that lacks then takes the first row. */
+        Pack_Fighter out;
+        char why[256] = "";
+        CHECK(load(EDITED("clips", "\"climb\"", "\"move-0007\""), &out, why, sizeof why) == MOTECH_OK);
+        CHECK(out.clips[PACK_CLIP_CLIMB].frames == out.clips[PACK_CLIP_PORTRAIT].frames &&
+              out.clips[PACK_CLIP_CLIMB].loop == out.clips[PACK_CLIP_PORTRAIT].loop);
+        Pack_FighterFree(&out);
+    }
     refused((Change){.stretched = true}, "turn off unit length");
     refused(EDITED("model", "[0,1,2]", "[0,1]  "), "not a readable model");
     refused(EDITED("doll", "\"hips\"", "\"a_bone_name_of_thirty_two_bytes_\""), "bytes or more");

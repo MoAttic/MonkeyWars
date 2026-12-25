@@ -8,6 +8,7 @@
 #endif
 
 #include "assets/pack_additive.h"
+#include "assets/pack_moves.h"
 
 #include <dirent.h>
 #include <errno.h>
@@ -30,6 +31,8 @@ typedef struct {
     Pack_Pk3 *pk3;
     Pack_Arena *arenas;
     Pack_Character *characters;
+    Pack_Weapon *weapons;
+    Pack_Unlock *unlocks;
 } Loaded;
 
 static Loaded **packs;
@@ -52,6 +55,9 @@ static void loaded_free(Loaded *pack)
 {
     if (!pack) return;
     Pack_Pk3Close(pack->pk3);
+    for (size_t i = 0; pack->unlocks && i < pack->info.unlock_count; ++i) free(pack->unlocks[i].opens);
+    free(pack->unlocks);
+    free(pack->weapons);
     free(pack->arenas);
     free(pack->characters);
     free(pack);
@@ -59,12 +65,27 @@ static void loaded_free(Loaded *pack)
 
 /* ---- data/<pack>/pack.json ---- */
 
-/** True when the value is an object with exactly these members. */
-static bool exactly(const Com_Json *object, const char *const *keys, size_t count)
+/** True when the value is an object with every required member and, beside them, only optional ones. */
+static bool members(const Com_Json *object, const char *const *required, size_t need, const char *const *optional,
+                    size_t may)
 {
-    if (!Com_JsonIsObject(object) || Com_JsonSize(object) != count) return false;
-    for (size_t i = 0; i < count; ++i)
-        if (!Com_JsonContains(object, keys[i])) return false;
+    if (!Com_JsonIsObject(object)) return false;
+    size_t found = 0;
+    for (size_t i = 0; i < need; ++i, ++found)
+        if (!Com_JsonContains(object, required[i])) return false;
+    for (size_t i = 0; i < may; ++i)
+        if (Com_JsonContains(object, optional[i])) ++found;
+    return Com_JsonSize(object) == found;
+}
+
+/** Reads a whole number from low to high. */
+static bool whole(const Com_Json *object, const char *key, uint32_t low, uint32_t high, uint32_t *out)
+{
+    const Com_Json *value = Com_JsonMember(object, key);
+    if (!Com_JsonIsNumber(value)) return false;
+    const double number = Com_JsonGetNumber(value);
+    if (!(number >= low) || number > high || (double)(uint32_t)number != number) return false;
+    *out = (uint32_t)number;
     return true;
 }
 
@@ -98,12 +119,58 @@ static bool file_member(const Pack_Pk3 *pk3, const Com_Json *object, const char 
     return text(object, key, out, capacity) && motech_pack_classify(out) == kind && Pack_Pk3Exists(pk3, out);
 }
 
+/** The portrait of an entry, empty when the entry has none. */
+static bool portrait_member(const Pack_Pk3 *pk3, const Com_Json *item, char *out, size_t capacity)
+{
+    out[0] = '\0';
+    return !Com_JsonContains(item, "portrait") ||
+           file_member(pk3, item, "portrait", MOTECH_ASSET_IMAGE, out, capacity);
+}
+
+static bool order_member(const Com_Json *item, uint16_t *out)
+{
+    uint32_t order = 0;
+    if (!whole(item, "order", 0, UINT16_MAX, &order)) return false;
+    *out = (uint16_t)order;
+    return true;
+}
+
+/** The moves of a fighter: one or more different move names. */
+static bool moves_valid(const Com_Json *moves)
+{
+    if (!Com_JsonIsArray(moves) || !Com_JsonSize(moves)) return false;
+    for (size_t i = 0; i < Com_JsonSize(moves); ++i) {
+        size_t length = 0;
+        const char *name = Com_JsonGetString(Com_JsonAt(moves, i), &length);
+        if (!name || strlen(name) != length || Pack_MoveSlot(name) < 0) return false;
+        for (size_t k = 0; k < i; ++k)
+            if (!strcmp(name, Com_JsonGetString(Com_JsonAt(moves, k), nullptr))) return false;
+    }
+    return true;
+}
+
 static int read_character(const Pack_Pk3 *pk3, const Com_Json *item, const char *id, Pack_Character *out)
 {
-    static const char *const keys[] = {"id", "title", "model", "icon"};
-    if (!exactly(item, keys, 4) || !entry_id(item, out->id) || !text(item, "title", out->title, sizeof out->title) ||
+    static const char *const keys[] = {"id", "title", "order", "model", "moves"};
+    static const char *const may[] = {"portrait"};
+    if (!members(item, keys, 5, may, 1) || !entry_id(item, out->id) ||
+        !text(item, "title", out->title, sizeof out->title) || !order_member(item, &out->order) ||
         !file_member(pk3, item, "model", MOTECH_ASSET_MODEL, out->model, sizeof out->model) ||
-        !file_member(pk3, item, "icon", MOTECH_ASSET_IMAGE, out->icon, sizeof out->icon))
+        !moves_valid(Com_JsonMember(item, "moves")) ||
+        !portrait_member(pk3, item, out->portrait, sizeof out->portrait))
+        return MOTECH_ERR_FORMAT;
+    (void)snprintf(out->pack, sizeof out->pack, "%s", id);
+    return MOTECH_OK;
+}
+
+static int read_weapon(const Pack_Pk3 *pk3, const Com_Json *item, const char *id, Pack_Weapon *out)
+{
+    static const char *const keys[] = {"id", "title", "order", "model"};
+    static const char *const may[] = {"portrait"};
+    if (!members(item, keys, 4, may, 1) || !entry_id(item, out->id) ||
+        !text(item, "title", out->title, sizeof out->title) || !order_member(item, &out->order) ||
+        !file_member(pk3, item, "model", MOTECH_ASSET_MODEL, out->model, sizeof out->model) ||
+        !portrait_member(pk3, item, out->portrait, sizeof out->portrait))
         return MOTECH_ERR_FORMAT;
     (void)snprintf(out->pack, sizeof out->pack, "%s", id);
     return MOTECH_OK;
@@ -111,10 +178,13 @@ static int read_character(const Pack_Pk3 *pk3, const Com_Json *item, const char 
 
 static int read_arena(const Pack_Pk3 *pk3, const Com_Json *item, const char *id, Pack_Arena *out)
 {
-    static const char *const keys[] = {"id", "title", "level", "modes"};
+    static const char *const keys[] = {"id", "title", "order", "level", "modes"};
+    static const char *const may[] = {"portrait"};
     const Com_Json *modes = Com_JsonMember(item, "modes");
-    if (!exactly(item, keys, 4) || !entry_id(item, out->id) || !text(item, "title", out->title, sizeof out->title) ||
-        !Com_JsonIsArray(modes) || !Com_JsonSize(modes))
+    if (!members(item, keys, 5, may, 1) || !entry_id(item, out->id) ||
+        !text(item, "title", out->title, sizeof out->title) || !order_member(item, &out->order) ||
+        !portrait_member(pk3, item, out->portrait, sizeof out->portrait) || !Com_JsonIsArray(modes) ||
+        !Com_JsonSize(modes))
         return MOTECH_ERR_FORMAT;
     for (size_t i = 0; i < Com_JsonSize(modes); ++i) {
         size_t length = 0;
@@ -129,35 +199,193 @@ static int read_arena(const Pack_Pk3 *pk3, const Com_Json *item, const char *id,
     return is_text(item, "level", level) && Pack_Pk3Exists(pk3, level) ? MOTECH_OK : MOTECH_ERR_FORMAT;
 }
 
+/* ---- the unlock steps ---- */
+
+static const char *const LIST_NAMES[PACK_LIST_COUNT] = {"characters", "arenas", "weapons"};
+
+/** The id of one entry of a list of a pack. */
+static const char *entry_at(const Pack_Additive *info, Pack_List list, size_t i)
+{
+    if (list == PACK_LIST_CHARACTERS) return info->characters[i].id;
+    return list == PACK_LIST_ARENAS ? info->arenas[i].id : info->weapons[i].id;
+}
+
+static size_t entry_count(const Pack_Additive *info, Pack_List list)
+{
+    if (list == PACK_LIST_CHARACTERS) return info->character_count;
+    return list == PACK_LIST_ARENAS ? info->arena_count : info->weapon_count;
+}
+
+/** How many steps of the first ones open an entry. */
+static size_t openers(const Pack_Unlock *steps, size_t count, Pack_List list, const char *id)
+{
+    size_t found = 0;
+    for (size_t i = 0; i < count; ++i)
+        for (size_t k = 0; k < steps[i].open_count; ++k)
+            found += steps[i].opens[k].list == list && !strcmp(steps[i].opens[k].id, id);
+    return found;
+}
+
+/** Reads one entry that a step opens: it stands in its list of this pack. */
+static bool read_opened(const Pack_Additive *info, const Com_Json *item, Pack_Opened *out)
+{
+    static const char *const keys[] = {"list", "id"};
+    char list[16];
+    if (!members(item, keys, 2, nullptr, 0) || !text(item, "list", list, sizeof list) || !entry_id(item, out->id))
+        return false;
+    size_t l = 0;
+    while (l < PACK_LIST_COUNT && strcmp(list, LIST_NAMES[l]) != 0) ++l;
+    if (l == PACK_LIST_COUNT) return false;
+    out->list = (Pack_List)l;
+    for (size_t i = 0; i < entry_count(info, out->list); ++i)
+        if (!strcmp(entry_at(info, out->list, i), out->id)) return true;
+    return false;
+}
+
+/** Reads step number n. It follows only an earlier step and opens only entries that no step opens already. */
+static int read_step(const Pack_Additive *info, const Com_Json *item, Pack_Unlock *steps, size_t n)
+{
+    static const char *const keys[] = {"id", "title", "needs", "opens"};
+    static const char *const need_keys[] = {"of", "count"};
+    static const char *const may[] = {"after"};
+    static const char *const of_names[] = {"wins", "frags", "matches"};
+    Pack_Unlock *step = &steps[n];
+    const Com_Json *needs = Com_JsonMember(item, "needs"), *opens = Com_JsonMember(item, "opens");
+    char of[16];
+    if (!members(item, keys, 4, nullptr, 0) || !entry_id(item, step->id) ||
+        !text(item, "title", step->title, sizeof step->title) || !members(needs, need_keys, 2, may, 1) ||
+        !text(needs, "of", of, sizeof of) || !whole(needs, "count", 1, 10000, &step->count) ||
+        !Com_JsonIsArray(opens) || !Com_JsonSize(opens))
+        return MOTECH_ERR_FORMAT;
+    size_t o = 0;
+    while (o < 3 && strcmp(of, of_names[o]) != 0) ++o;
+    if (o == 3) return MOTECH_ERR_FORMAT;
+    step->of = (Pack_Need)o;
+    bool follows = !Com_JsonContains(needs, "after");
+    if (!follows && !text(needs, "after", step->after, sizeof step->after)) return MOTECH_ERR_FORMAT;
+    for (size_t i = 0; i < n; ++i) {
+        if (!strcmp(steps[i].id, step->id)) return MOTECH_ERR_FORMAT;
+        follows = follows || !strcmp(steps[i].id, step->after);
+    }
+    if (!follows) return MOTECH_ERR_FORMAT;
+    step->opens = calloc(Com_JsonSize(opens), sizeof *step->opens);
+    if (!step->opens) return MOTECH_ERR_NOMEM;
+    for (size_t i = 0; i < Com_JsonSize(opens); ++i) {
+        Pack_Opened *opened = &step->opens[i];
+        if (!read_opened(info, Com_JsonAt(opens, i), opened) || openers(steps, n + 1, opened->list, opened->id))
+            return MOTECH_ERR_FORMAT;
+        step->open_count = i + 1; /* counted once it is checked, so it never finds itself */
+    }
+    return MOTECH_OK;
+}
+
+/** Reads the optional steps. Each list keeps at least one entry open from the start. */
+static int read_unlocks(Loaded *pack, const Com_Json *root, const char *path, char *why, size_t capacity)
+{
+    if (!Com_JsonContains(root, "unlocks")) return MOTECH_OK;
+    const Com_Json *unlocks = Com_JsonMember(root, "unlocks");
+    Pack_Additive *info = &pack->info;
+    if (!Com_JsonIsArray(unlocks) || !Com_JsonSize(unlocks))
+        return refuse(why, capacity, "%s: unlocks is no list of steps", path);
+    pack->unlocks = calloc(Com_JsonSize(unlocks), sizeof *pack->unlocks);
+    if (!pack->unlocks) return MOTECH_ERR_NOMEM;
+    info->unlocks = pack->unlocks;
+    for (size_t i = 0; i < Com_JsonSize(unlocks); ++i) {
+        info->unlock_count = i + 1; /* so a refused step is freed too */
+        const int status = read_step(info, Com_JsonAt(unlocks, i), pack->unlocks, i);
+        if (status == MOTECH_ERR_NOMEM) return status;
+        if (status != MOTECH_OK)
+            return refuse(why, capacity, "%s: unlock step %u is malformed or names a wrong entry", path, (unsigned)i);
+    }
+    for (size_t l = 0; l < PACK_LIST_COUNT; ++l) {
+        size_t open = 0;
+        for (size_t i = 0; i < entry_count(info, (Pack_List)l); ++i)
+            open += !openers(pack->unlocks, info->unlock_count, (Pack_List)l, entry_at(info, (Pack_List)l, i));
+        if (entry_count(info, (Pack_List)l) && !open)
+            return refuse(why, capacity, "%s: every entry of %s is closed at the start", path, LIST_NAMES[l]);
+    }
+    return MOTECH_OK;
+}
+
+/* ---- the lists ---- */
+
+static int by_character_order(const void *a, const void *b)
+{
+    return ((const Pack_Character *)a)->order - ((const Pack_Character *)b)->order;
+}
+
+static int by_arena_order(const void *a, const void *b)
+{
+    return ((const Pack_Arena *)a)->order - ((const Pack_Arena *)b)->order;
+}
+
+static int by_weapon_order(const void *a, const void *b)
+{
+    return ((const Pack_Weapon *)a)->order - ((const Pack_Weapon *)b)->order;
+}
+
+/** Puts the three lists in menu order. An order is used once in its list, and so is the id of a weapon. */
+static int sort_lists(Loaded *pack, const char *path, char *why, size_t capacity)
+{
+    const Pack_Additive *info = &pack->info;
+    qsort(pack->characters, info->character_count, sizeof *pack->characters, by_character_order);
+    qsort(pack->arenas, info->arena_count, sizeof *pack->arenas, by_arena_order);
+    qsort(pack->weapons, info->weapon_count, sizeof *pack->weapons, by_weapon_order);
+    for (size_t i = 1; i < info->character_count; ++i)
+        if (pack->characters[i].order == pack->characters[i - 1].order)
+            return refuse(why, capacity, "%s: two characters share one order", path);
+    for (size_t i = 1; i < info->arena_count; ++i)
+        if (pack->arenas[i].order == pack->arenas[i - 1].order)
+            return refuse(why, capacity, "%s: two arenas share one order", path);
+    for (size_t i = 1; i < info->weapon_count; ++i) {
+        if (pack->weapons[i].order == pack->weapons[i - 1].order)
+            return refuse(why, capacity, "%s: two weapons share one order", path);
+        for (size_t k = 0; k < i; ++k)
+            if (!strcmp(pack->weapons[i].id, pack->weapons[k].id))
+                return refuse(why, capacity, "%s: two weapons share one id", path);
+    }
+    return MOTECH_OK;
+}
+
 /** Fills the pack from the parsed pack.json. */
 static int read_members(Loaded *pack, const Com_Json *root, const char *kind, const char *path, char *why, size_t capacity)
 {
-    static const char *const keys[] = {"schema", "id", "kind", "title", "characters", "arenas"};
+    static const char *const keys[] = {"schema", "id", "kind", "title", "characters", "arenas", "weapons"};
+    static const char *const may[] = {"unlocks"};
     const Com_Json *characters = Com_JsonMember(root, "characters"), *arenas = Com_JsonMember(root, "arenas");
+    const Com_Json *weapons = Com_JsonMember(root, "weapons");
     Pack_Additive *info = &pack->info;
-    if (!exactly(root, keys, 6) || !is_text(root, "schema", "motech.pack/1") || !is_text(root, "id", info->id) ||
+    if (!members(root, keys, 7, may, 1) || !is_text(root, "schema", "motech.pack/2") || !is_text(root, "id", info->id) ||
         !is_text(root, "kind", kind) || !text(root, "title", info->title, sizeof info->title) ||
-        !Com_JsonIsArray(characters) || !Com_JsonIsArray(arenas))
-        return refuse(why, capacity, "%s: not a motech.pack/1 %s named %s", path, kind, info->id);
+        !Com_JsonIsArray(characters) || !Com_JsonIsArray(arenas) || !Com_JsonIsArray(weapons))
+        return refuse(why, capacity, "%s: not a motech.pack/2 %s named %s", path, kind, info->id);
     info->character_count = Com_JsonSize(characters);
     info->arena_count = Com_JsonSize(arenas);
+    info->weapon_count = Com_JsonSize(weapons);
     if (info->arena_count > ARENA_LIMIT - arena_total)
         return refuse(why, capacity, "%s: %u arenas are too many, %u level numbers are free", path,
                       (unsigned)info->arena_count, (unsigned)(ARENA_LIMIT - arena_total));
     pack->characters = calloc(info->character_count + 1, sizeof *pack->characters);
     pack->arenas = calloc(info->arena_count + 1, sizeof *pack->arenas);
-    if (!pack->characters || !pack->arenas) return MOTECH_ERR_NOMEM;
+    pack->weapons = calloc(info->weapon_count + 1, sizeof *pack->weapons);
+    if (!pack->characters || !pack->arenas || !pack->weapons) return MOTECH_ERR_NOMEM;
     info->characters = pack->characters;
     info->arenas = pack->arenas;
+    info->weapons = pack->weapons;
     for (size_t i = 0; i < info->character_count; ++i)
         if (read_character(pack->pk3, Com_JsonAt(characters, i), info->id, &pack->characters[i]) != MOTECH_OK)
             return refuse(why, capacity, "%s: character %u is malformed or misses a file", path, (unsigned)i);
-    for (size_t i = 0; i < info->arena_count; ++i) {
+    for (size_t i = 0; i < info->arena_count; ++i)
         if (read_arena(pack->pk3, Com_JsonAt(arenas, i), info->id, &pack->arenas[i]) != MOTECH_OK)
             return refuse(why, capacity, "%s: arena %u is malformed or misses its level.json", path, (unsigned)i);
+    for (size_t i = 0; i < info->weapon_count; ++i)
+        if (read_weapon(pack->pk3, Com_JsonAt(weapons, i), info->id, &pack->weapons[i]) != MOTECH_OK)
+            return refuse(why, capacity, "%s: weapon %u is malformed or misses a file", path, (unsigned)i);
+    const int status = sort_lists(pack, path, why, capacity);
+    if (status != MOTECH_OK) return status;
+    for (size_t i = 0; i < info->arena_count; ++i)
         pack->arenas[i].level = (uint32_t)(PACK_LEVEL_FIRST + arena_total + i);
-    }
-    return MOTECH_OK;
+    return read_unlocks(pack, root, path, why, capacity);
 }
 
 static int read_manifest(Loaded *pack, const char *kind, char *why, size_t capacity)

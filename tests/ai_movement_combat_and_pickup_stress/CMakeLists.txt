@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# The pickup handlers and the movement, stun, targeting and weapon selection units of the real game library at and past
+# The pickup handlers and the movement, stun, targeting and animation pick units of the real game library at and past
 # the edges of their records.
 if(NOT TARGET rw_engine)
     return()

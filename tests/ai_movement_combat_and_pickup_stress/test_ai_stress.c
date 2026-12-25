@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* AI and player units under stress: nearest player search with hostile positions, stun amounts, the
- * climbing, wading and floating states at odd frame steps, impact slots,
- * weighted animation picks and the idle weapon selection. The calls each unit makes are stood in
+ * climbing, wading and floating states at odd frame steps, impact slots
+ * and weighted animation picks. The calls each unit makes are stood in
  * for here. */
 #include "COMMON/ACTOR_HEADER.H"
 #include "COMMON/AIPROFILE.H"
@@ -41,7 +41,7 @@ extern f32 g_playerDamageTimerDurationScale;
 enum { CROWD = 64 };
 
 static s32 s_state, s_states, s_motion, s_sounds, s_requests, s_action;
-static s32 s_missing_below;
+static s32 s_missing_below, s_random;
 
 s32 Player_SetPlayerState(SharedPlayer *player, void *body, s32 state) {
     (void)player;
@@ -87,6 +87,10 @@ void TeamSelect_EmptyWeaponWheelHook(void) {}
 f32 Graphu64_RandomFloat(f32 range) {
     (void)range;
     return 0.0f;
+}
+/** Stands in for the shared random draw. */
+s32 Graphu64_NextRandom(void) {
+    return s_random;
 }
 /** Animations below the limit are missing. */
 s32 Gobjinst_ChooseAnimationVariant(void *owner, s32 animation, s32 variant) {
@@ -401,14 +405,14 @@ static void check_weighted_animation(void) {
     static struct IntPair masked[] = {{1, 10}, {2, 20}, {0, 30}, {4, 40}, {-1, 0}};
     static struct IntPair crowded[101];
     reset();
-    Test_Check(Cbarrel_SelectWeightedAnimation(nullptr, 0, empty, ~0) == 41,
+    Test_Check(Cbarrel_SelectWeightedAnimation(nullptr, 0, empty, -1) == 41,
                "an empty table gives its first id");
     Test_Check(Cbarrel_SelectWeightedAnimation(nullptr, 0, masked, 2) == 20,
                "the flags pick the only match");
     Test_Check(Cbarrel_SelectWeightedAnimation(nullptr, 0, masked, 0) == 10,
                "no match gives the first id");
     s_missing_below = 1000;
-    Test_Check(Cbarrel_SelectWeightedAnimation(nullptr, 0, masked, ~0) == 10,
+    Test_Check(Cbarrel_SelectWeightedAnimation(nullptr, 0, masked, -1) == 10,
                "missing animations give the first id");
     s_missing_below = 0;
     for (int i = 0; i < 100; i++) {
@@ -416,10 +420,13 @@ static void check_weighted_animation(void) {
         crowded[i].second = i;
     }
     crowded[100].first = -1;
-    for (int draw = 0; draw < 200; draw++) {
+    for (s_random = 0; s_random < 240; s_random++) {
         const s32 pick = Cbarrel_SelectWeightedAnimation(nullptr, 0, crowded, 1);
         Test_Check(pick >= 0 && pick < 24, "a crowded table keeps its first 24 choices");
     }
+    s_random = 239;
+    Test_Check(Cbarrel_SelectWeightedAnimation(nullptr, 0, crowded, 1) == 23,
+               "the last kept choice can be drawn");
 }
 
 /**

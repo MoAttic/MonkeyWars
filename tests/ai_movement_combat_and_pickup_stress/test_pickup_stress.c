@@ -169,8 +169,8 @@ static void check_lock_ons(void) {
         SharedPlayer *taker = reset();
         SharedPlayer *listed = nullptr;
         for (int i = 0; i < crowds[c]; i++) {
-            players[i].projectiles[0] = (i & 1) ? (void *)&theirs : target;
-            players[i].projectiles[1] = (i & 1) ? target : (void *)&theirs;
+            players[i].projectiles[0] = (i % 2) ? (void *)&theirs : target;
+            players[i].projectiles[1] = (i % 2) ? target : (void *)&theirs;
             players[i].next = listed;
             listed = &players[i];
         }
@@ -183,9 +183,9 @@ static void check_lock_ons(void) {
         Test_Check(Pickup_DispatchHandler(taker, target, g_pickupAmmoDefinitions[0].head.id) == 1,
                    "a pack is taken");
         for (int i = 0; i < crowds[c]; i++) {
-            Test_Check((void *)players[i].projectiles[(i & 1)] == nullptr,
+            Test_Check((void *)players[i].projectiles[(i % 2)] == nullptr,
                        "the lock-on is dropped");
-            Test_Check((void *)players[i].projectiles[1 - (i & 1)] == &theirs,
+            Test_Check((void *)players[i].projectiles[1 - (i % 2)] == &theirs,
                        "another lock-on stays");
         }
     }
@@ -194,7 +194,7 @@ static void check_lock_ons(void) {
 
 static void check_health_range(void) {
     static const s32 starts[] = {1, MAX_HEALTH - 1, MAX_HEALTH, MAX_HEALTH + 1, INT32_MAX};
-    static const s32 amounts[] = {0, 1, 100, 1 << 20, INT32_MAX};
+    static const s32 amounts[] = {0, 1, 100, 1048576, INT32_MAX};
     for (size_t s = 0; s < sizeof starts / sizeof starts[0]; s++) {
         for (size_t a = 0; a < sizeof amounts / sizeof amounts[0]; a++) {
             SharedPlayer *player = reset();
@@ -270,7 +270,8 @@ static void check_feedback_and_toggle(void) {
         const PickupHeader head = {nullptr, 0, 7, 0};
         player->actor.position0.x = places[i];
         Pickup_ShowFeedback(player, &head);
-        Test_Check(s_sounds == 1 && memcmp(&s_sound_at.x, &places[i], sizeof(float)) == 0,
+        Test_Check(s_sounds == 1 &&
+                       (isnan(places[i]) ? isnan(s_sound_at.x) : s_sound_at.x == places[i]),
                    "the cue plays where the player is");
     }
     SharedPlayer *player = reset();

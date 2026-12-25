@@ -81,6 +81,24 @@ int main(void)
                "a start 1 unit inside the cylinder is within the slack");
     Test_Check(hit_cylinder(RADIUS - 1.05f) == 0 && motion.blend == 1.0f,
                "a start 1.05 units inside the cylinder is past the slack");
+    /* A motion of no length, a wall that faces away and a surface of no kind are never hit. */
+    start_motion();
+    surface.type = 1;
+    surface.vertexCount = 1;
+    surface.normal.x = -1.0f;
+    motion.end.x = 0.0f;
+    Test_Check(CCollision_TestOffsetPolygon(&motion, NULL, 0.0f, &surface, 1) == 0 && motion.blend == 1.0f,
+               "a motion of no length hits nothing");
+    motion.end.x = LENGTH;
+    surface.vertices[0].x = 40.0f;
+    surface.normal.x = 1.0f;
+    Test_Check(CCollision_TestOffsetPolygon(&motion, NULL, 0.0f, &surface, 1) == 0 && motion.blend == 1.0f,
+               "a wall that faces away is not hit");
+    surface.normal.x = -1.0f;
+    surface.kind = 0;
+    Test_Check(CCollision_TestOffsetPolygon(&motion, NULL, 0.0f, &surface, 1) == 0 && motion.blend == 1.0f,
+               "a surface of no kind is not hit");
+    Test_Check(hit_cylinder(__builtin_nanf("")) == 0 && motion.blend == 1.0f, "a cylinder that is nowhere is not hit");
     puts("collision_slack: ok");
     return 0;
 }

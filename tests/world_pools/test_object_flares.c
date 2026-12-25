@@ -13,7 +13,8 @@
 
 extern void Gsky_DrawObjectFlares(GameplayCamera *view);
 
-enum { VIEW = 1, SEEN = 8 << VIEW, SEEN_BY_OTHER = 8, SPRITES = 7, PARTICLES = 5 };
+/* A view sees a particle by the flag 8 shifted by its index. */
+enum { VIEW = 1, SEEN = 16, SEEN_BY_OTHER = 8, SPRITES = 7, PARTICLES = 5 };
 
 Shared_World g_world;
 s32 g_hudReferenceViewportWidth = 320;
@@ -36,9 +37,8 @@ void Graphu64_ProjectPoint(void *matrix, void *point, CVector3 *out)
     *out = (CVector3){-0.5f, 0.0f, 0.0f};
 }
 
-void OnScreen_DrawFlareSpriteNative(s32 resource, s16 x, s16 y, f32 scale_x, f32 scale_y, const u8 env[4])
+void OnScreen_DrawFlareSpriteNative(s32 resource, s16, s16, f32, f32, const u8 env[4])
 {
-    (void)x; (void)y; (void)scale_x; (void)scale_y;
     Test_Check(resource == 601, "a flare draws the flare sprite");
     alphas[sprites++] = env[3];
 }
@@ -61,7 +61,7 @@ int main(void)
     place(1, &flaring, SEEN, 255.0f);
     place(2, &flaring, SEEN_BY_OTHER, 255.0f);
     place(3, &flaring, SEEN, 0.0f);
-    place(4, &flaring, SEEN | SEEN_BY_OTHER, 127.5f);
+    place(4, &flaring, SEEN + SEEN_BY_OTHER, 127.5f);
     g_world.batchSlotPool.groups.head = particles;
     Gsky_DrawObjectFlares(&view);
     Test_Check(projections == 3 && projected[0] == &particles[1].inst.pos && projected[1] == &particles[3].inst.pos &&

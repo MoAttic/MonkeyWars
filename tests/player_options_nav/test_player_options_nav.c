@@ -4,6 +4,7 @@
  * Pause Menu, and a key is bound, replaced and reset from the page a player uses.
  */
 #include <SDL3/SDL_scancode.h>
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -227,6 +228,22 @@ static const char *no_credits(int index)
 }
 
 /**
+ * Refuses a negative seat and a pointer that is not a finite place, and moves no focus for them.
+ */
+static void hostile_input_is_refused(void)
+{
+    static const float bad[] = {NAN, INFINITY, -INFINITY};
+    const int focus = UI_SceneFocus(UI_LAYER_MENU);
+    TEST_CHECK(UI_ScreenInput(MWUI_IN_DOWN, -1, 0.0f, 0.0f) == MOTECH_ERR_INVALID);
+    for (size_t i = 0; i < sizeof bad / sizeof *bad; ++i) {
+        TEST_CHECK(UI_ScreenInput(MWUI_IN_ACCEPT, 0, bad[i], 0.0f) == MOTECH_ERR_INVALID);
+        TEST_CHECK(UI_ScreenInput(MWUI_IN_ACCEPT, 0, 0.0f, bad[i]) == MOTECH_ERR_INVALID);
+    }
+    settle();
+    TEST_CHECK(UI_ScreenTop(UI_LAYER_MENU) == OPTIONS && UI_SceneFocus(UI_LAYER_MENU) == focus);
+}
+
+/**
  * Runs both walks.
  * @return Zero when every check held.
  */
@@ -251,12 +268,14 @@ int main(void)
 
     TEST_CHECK(UI_ScreenOpen(OPTIONS) == MOTECH_OK);
     settle();
+    hostile_input_is_refused();
     down(2);
     walk_tree();
     down(2);
     rebind_and_reset();
     press(MWUI_IN_BACK);
     TEST_CHECK(UI_ScreenTop(UI_LAYER_MENU) < 0);
+    TEST_CHECK(UI_ScreenInput(MWUI_IN_ACCEPT, 0, 0.0f, 0.0f) == MOTECH_ERR_NOT_FOUND);
 
     in_match = true;
     TEST_CHECK(UI_ScreenOpen(PAUSE_SCREEN_ROOT) == MOTECH_OK);

@@ -2,6 +2,8 @@
 /* The idle pose step of a menu 3D preview (code/ui/preview_idle.h). */
 #include "ui/preview_idle.h"
 #include "test_check.h"
+#include "test_matrix.h"
+#include <math.h>
 #include <string.h>
 
 static void game_step_stands(void)
@@ -48,8 +50,36 @@ static void flag_lets_the_pose_run(void)
     Test_Check(preview_idle_flags(0x2000u) == 0x2000u, "the flag is added once");
 }
 
+/* A step that is not a positive time is no step of the game, so the ticks decide. */
+static void hostile_steps_fall_back_to_ticks(void)
+{
+    static const float hostile[] = {-1.0f, -INFINITY, NAN, -0.0f};
+    for (size_t i = 0; i < sizeof hostile / sizeof *hostile; ++i) {
+        PreviewIdle s;
+        memset(&s, 0, sizeof s);
+        Test_Check(preview_idle_step(&s, 7, 100, hostile[i]) == 1.0f, "a hostile step advances the first draw one tick");
+        Test_Check(preview_idle_step(&s, 7, 102, hostile[i]) == 2.0f, "and later draws by their ticks");
+        Test_Check(preview_idle_step(NULL, 7, 100, hostile[i]) == 0.0f, "no state holds still for a hostile step");
+    }
+}
+
+/* One second of draws at any rate advances the pose by the sixty ticks of that second, and by the first draw's one. */
+static int check_rate(const TestMatrixRate *rate, void *user)
+{
+    (void)user;
+    PreviewIdle s;
+    memset(&s, 0, sizeof s);
+    float total = 0.0f;
+    for (unsigned draw = 0; draw <= rate->hz; ++draw)
+        total += preview_idle_step(&s, 9, (int32_t)(draw * 60u / rate->hz), 0.0f);
+    Test_Check(total == 61.0f, rate->label);
+    return 0;
+}
+
 int main(void)
 {
+    hostile_steps_fall_back_to_ticks();
+    Test_Check(TestMatrix_EachRate(check_rate, NULL) == 0, "the breathing keeps its speed at every render rate");
     game_step_stands();
     paused_menu_still_breathes();
     each_preview_keeps_its_own_clock();

@@ -22,6 +22,7 @@
 #include "MENU/PAK/MENU_INITIALIZEMENU.H"
 #include "MENU/PAK/pak_menu_entries.H"
 #include "test_check.h"
+#include "test_matrix.h"
 
 int Runner_BotPilot(void);
 int Runner_BotPilot(void) { return 0; }
@@ -197,6 +198,26 @@ static void check_wait_dialog(void) {
     Test_Check(g_gameSettings.counters.m_GameOverTimer == 0.0f && s_seen.resets == 1, "the match ends when the timer is out");
 }
 
+/** The wait dialog ends the match after the same game time at any display rate, and never while time stands. */
+static int check_wait_rate(const TestMatrixRate *rate, void *user) {
+    (void)user;
+    const f32 elapsed = 30.0f / (f32)rate->hz;
+    MenuBuildState *menu = build(&g_playerRespawnDialog);
+    g_gameSettings.counters.m_GameOverTimer = 5.0f;
+    g_frameElapsedTime = 0.0f;
+    for (int tick = 0; tick < TICKS; ++tick)
+        Test_Check(Menu_UpdateMenuEntries(menu, &s_camera.messageList) == 0, rate->label);
+    Test_Check(g_gameSettings.counters.m_GameOverTimer == 5.0f && s_seen.resets == 0, "a paused match keeps its timer");
+    g_frameElapsedTime = elapsed;
+    int ticks = 0;
+    for (; ticks < 2000 && s_seen.resets == 0; ++ticks)
+        Test_Check(Menu_UpdateMenuEntries(menu, &s_camera.messageList) == 0, rate->label);
+    const f32 took = (f32)ticks * elapsed;
+    Test_Check(s_seen.resets == 1 && took >= 5.0f - 0.01f && took <= 5.0f + 2.0f * elapsed + 0.01f, rate->label);
+    g_frameElapsedTime = 1.0f;
+    return 0;
+}
+
 int main(void) {
     for (size_t i = 0; i < sizeof g_menuFontStyles / sizeof g_menuFontStyles[0]; ++i)
         g_menuFontStyles[i] = (TextBoundsFont){.width = 6.0f, .height = 8.4f, .scaleX = 0.25f, .scaleY = 0.25f};
@@ -206,6 +227,7 @@ int main(void) {
     check_death_dialog(&g_playerDeathDialogSlotFourth);
     check_continue_dialog();
     check_wait_dialog();
+    Test_Check(TestMatrix_EachRate(check_wait_rate, NULL) == 0, "every display rate ends the wait");
     free(s_menu);
     (void)puts("dialog_handlers: every handler of the six dialogs runs through its own field");
     return 0;

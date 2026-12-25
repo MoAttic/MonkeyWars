@@ -144,6 +144,7 @@ int main(void)
         Test_Check(draw(arenas[i].variation, &z) == arenas[i].variation, arenas[i].arena);
     Test_Check(z > 0.99f, "a face that is placed as modelled is lit from the side it faces");
     Test_Check(draw(28, &z) == 8 && draw(10, &z) == 0, "a variation past the images starts over");
+    Test_Check(draw(INT8_MAX, &z) == INT8_MAX % IMAGES, "the largest variation a record holds starts over too");
     g_gameLoopFrameCount = 7 * FRAME_TICKS;
     Test_Check(draw(R_VARIATION_CYCLE, &z) == 7, "variation -1 steps through the images by the game clock");
     g_gameLoopFrameCount = (256 + 4) * FRAME_TICKS;

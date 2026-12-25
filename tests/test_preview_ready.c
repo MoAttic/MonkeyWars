@@ -2,6 +2,7 @@
 /* When the Trial Catalog's bust and arena bay are drawn and asked for (code/ui/preview_ready.h). */
 #include "ui/preview_ready.h"
 #include "test_check.h"
+#include <limits.h>
 
 int main(void)
 {
@@ -23,5 +24,11 @@ int main(void)
         Test_Check(trial_preview_arena_due(first, 0), "the arena is asked for on the very first frame");
     }
     Test_Check(!trial_preview_arena_due(1, 0), "the arena waits for a drawn state");
+
+    /* Hostile states and frame counts draw nothing and ask for nothing. */
+    Test_Check(!trial_preview_drawn(INT_MIN) && !trial_preview_drawn(INT_MAX), "no preview for a state out of all range");
+    Test_Check(!trial_preview_arena_due(INT_MIN, 0) && !trial_preview_arena_due(INT_MAX, 0), "nor an arena request");
+    Test_Check(!trial_preview_arena_due(2, -1) && !trial_preview_arena_due(2, INT_MIN) && !trial_preview_arena_due(2, INT_MAX),
+               "only the first frame asks for the arena");
     return 0;
 }

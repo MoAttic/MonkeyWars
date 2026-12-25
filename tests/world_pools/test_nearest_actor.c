@@ -47,6 +47,14 @@ int main(void)
 
     actors[MIDDLE].behavior.health = actors[FAR].behavior.health = 0;
     Test_Check(nearest(ANY, ANY, true) == nullptr, "no live actor gives none");
+
+    actors[NEAR].position0.x = __builtin_nanf("");
+    actors[MIDDLE].position0.x = __builtin_inff();
+    Test_Check(nearest(ANY, ANY, false) == &actors[FAR], "an actor with no finite distance is never the nearest");
+    world.actorCount = 0;
+    Test_Check(nearest(ANY, ANY, false) == nullptr, "an empty world gives none");
+    world.actorCount = -1;
+    Test_Check(nearest(ANY, ANY, false) == nullptr, "a negative count gives none");
     puts("nearest_actor: ok");
     return 0;
 }

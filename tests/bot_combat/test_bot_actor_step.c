@@ -65,6 +65,11 @@ static void test_force_marker(void)
                "the shot points where it flies");
     memcpy(after, &shots[1], sizeof after);
     Test_Check(memcmp(before, after, sizeof before) == 0, "the next shot in the pool is untouched");
+
+    pool.m_ActiveList.head = nullptr;
+    Playerai_ApplyPlayerForces(&pool, &shots[0]);
+    const CVector3 kept = shots[0].inst.velocity;
+    Test_Check(kept.x == velocity.x && kept.y == velocity.y && kept.z == velocity.z, "a match with no player bends no shot");
 }
 
 static void test_input_reset(void)

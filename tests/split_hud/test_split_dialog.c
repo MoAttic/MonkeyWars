@@ -172,30 +172,40 @@ static void check_wheel(const SplitCombo *combo, const SplitFrame *frame, int in
            "the wheel stands in the middle of its view", combo, frame, index);
 }
 
-int main(void) {
+/** Checks the dialog and the wheel in every view of every combo on one frame and grid, and returns the views checked. */
+static int check_frame(const SplitGrid *grid, const SplitFrame *frame) {
     static GameplayCamera camera;
+    int views = 0;
+    const float px = frame->width / grid->width, py = frame->height / grid->height;
+    g_hudReferenceViewportWidth = (s32)grid->width;
+    g_hudReferenceViewportHeight = (s32)grid->height;
+    s_square = Hud_FitSquareWidth(px, py);
+    for (size_t c = 0; c < SPLIT_COMBO_COUNT; ++c) {
+        Com_ViewRect rects[SPLIT_COMBO_MAX_VIEWS];
+        Split_ComboRects(&split_combos[c], grid, rects);
+        for (int i = 0; i < split_combos[c].views; ++i, ++views) {
+            camera.viewLeft = rects[i].left;
+            camera.viewTop = rects[i].top;
+            camera.viewWidth = rects[i].width;
+            camera.viewHeight = rects[i].height;
+            check_dialog(&split_combos[c], frame, i, &camera);
+            check_wheel(&split_combos[c], frame, i, &camera, px, py);
+        }
+    }
+    return views;
+}
+
+int main(void) {
     int views = 0;
     /* Style 5 of g_menuFontStyles, the style of the FRAGGED BY caption. */
     g_menuFontStyles[5] = (TextBoundsFont){.width = 6.0f, .height = 8.4f, .scaleX = 0.25f, .scaleY = 0.25f};
     for (size_t g = 0; g < SPLIT_GRID_COUNT; ++g) {
-        for (size_t f = 0; f < SPLIT_FRAME_COUNT; ++f) {
-            const float px = split_frames[f].width / split_grids[g].width, py = split_frames[f].height / split_grids[g].height;
-            g_hudReferenceViewportWidth = (s32)split_grids[g].width;
-            g_hudReferenceViewportHeight = (s32)split_grids[g].height;
-            s_square = Hud_FitSquareWidth(px, py);
-            for (size_t c = 0; c < SPLIT_COMBO_COUNT; ++c) {
-                Com_ViewRect rects[SPLIT_COMBO_MAX_VIEWS];
-                Split_ComboRects(&split_combos[c], &split_grids[g], rects);
-                for (int i = 0; i < split_combos[c].views; ++i, ++views) {
-                    camera.viewLeft = rects[i].left;
-                    camera.viewTop = rects[i].top;
-                    camera.viewWidth = rects[i].width;
-                    camera.viewHeight = rects[i].height;
-                    check_dialog(&split_combos[c], &split_frames[f], i, &camera);
-                    check_wheel(&split_combos[c], &split_frames[f], i, &camera, px, py);
-                }
-            }
-        }
+        for (size_t f = 0; f < SPLIT_FRAME_COUNT; ++f)
+            views += check_frame(&split_grids[g], &split_frames[f]);
+        /* The HUD is authored for a frame at least as wide as its grid, so a narrower one is not asked to hold a line. */
+        for (size_t f = 0; f < sizeof split_dynamic_frames / sizeof *split_dynamic_frames; ++f)
+            if (split_dynamic_frames[f].width * split_grids[g].height >= split_dynamic_frames[f].height * split_grids[g].width)
+                views += check_frame(&split_grids[g], &split_dynamic_frames[f]);
     }
     printf("split_dialog: the dialog and the wheel stand in the middle of %d views\n", views);
     return 0;

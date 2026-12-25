@@ -37,7 +37,7 @@ extern ActorStateCallback Weaponai_UpdateAlternateFire, Weaponai_UpdateAnimatedF
 extern ActorPoseCallback Weapon_ApplyScaledSideYaw, Weapon_ApplySideDependentYaw, Weapon_TranslateEventSixByPitch;
 
 enum { WEAPONS = 22, SEATS = 4, FREE = -1, FULL = 100, PRIMARY = 1, ALTERNATE = 2 };
-enum { FIRE = 0x2000, MODE = 0x4000, SCOPED = 0x20, SHIELD = 0x18400 };
+enum : unsigned { FIRE = 0x2000u, MODE = 0x4000u, SCOPED = 0x20u, SHIELD = 0x18400u };
 enum { STATE_IDLE = 2, STATE_PRIMARY = 4, STATE_WIND_UP = 5, STATE_ALTERNATE = 8, STATE_HELD = 11 };
 enum { WARHAMMER, BOOMERANG, CROSSBOW, MAG60, SHOTGUN, RIFLE, MINIGUN, PLASMA, FREEZE, FLARE, GRENADES, SCORPION, NAPALM,
     EMACIATOR, INFLATOR, BURSTER, CLAW, BITE, BORE, MINE, IRON_CLAW, TURRET };
@@ -113,7 +113,7 @@ static bool bot;
 static void check(bool condition, const char *what)
 {
     if (condition) return;
-    fprintf(stderr, "%s, %s of seat %d, state %d, mode %d, ammunition %d %d %d: ", weapons[held].name,
+    (void)fprintf(stderr, "%s, %s of seat %d, state %d, mode %d, ammunition %d %d %d: ", weapons[held].name,
             bot ? "bot" : "player", (int)player.playerIndex, state->state, (int)state->fireMode, player.ammo[0],
             player.ammo[1], player.ammo[2]);
     Test_Check(false, what);
@@ -128,11 +128,11 @@ static const StateEntry *entry(void) { return state->entry; }
 
 /** Runs one frame of the held weapon with the buttons down, as the weapon actor does: its state, its draw callback and
  *  the pose of its parts. */
-static void tick(int buttons)
+static void tick(unsigned buttons)
 {
     const WeaponRecord *record = g_weaponInfoByType[held];
-    player.actionFlags = buttons & ~player.inputFlags;
-    player.inputFlags = buttons;
+    player.actionFlags = (s32)(buttons & ~(unsigned)player.inputFlags);
+    player.inputFlags = (s32)buttons;
     brain.fireRequested = (buttons & FIRE) != 0;
     if (state->chargeLevel > 0.0f) state->chargeLevel -= g_frameElapsedTime;
     if (state->chargeReserve > 0.0f) state->chargeReserve -= g_frameElapsedTime;
@@ -206,7 +206,7 @@ static void check_shot(const Rounds *rounds, int mode, int before)
 }
 
 /** Ends the running animation with the buttons down, which makes the state choose what comes next. */
-static void finish(int buttons)
+static void finish(unsigned buttons)
 {
     state->busy = 1;
     tick(buttons);
@@ -326,7 +326,7 @@ static void run_alternate(void)
         break;
     case SHIELDED:
         tick(MODE);
-        check((player.fxFlags & SHIELD) == SHIELD && player.fxTime == 25.0f, "the mode button raises the shield");
+        check(((unsigned)player.fxFlags & SHIELD) == SHIELD && player.fxTime == 25.0f, "the mode button raises the shield");
         check(state->fireMode == PRIMARY && player.ammo[0] == FULL, "the shield takes no bullets");
         return;
     case MARKED:
@@ -346,7 +346,8 @@ static void run_alternate(void)
     case NONE:
         for (int i = 0; i < 3; ++i) tick(i ? 0 : MODE);
         check(state->fireMode == PRIMARY && state->state == STATE_IDLE && player.zoomed == 0, "there is no mode to turn to");
-        check(player.ammo[weapon->primary.slot] == FULL && player.requestedWeapon == held, "the button costs nothing");
+        check(weapon->primary.slot != FREE && player.ammo[weapon->primary.slot] == FULL && player.requestedWeapon == held,
+              "the button costs nothing");
         return;
     }
     check_shot(rounds, ALTERNATE, rounds->slot == FREE ? 0 : FULL);
@@ -380,7 +381,7 @@ static void check_refused(const char *why)
     for (int i = 0; i < 8; ++i) {
         tick(i % 4 < 3 ? MODE : 0);
         check(state->fireMode == PRIMARY && state->state == STATE_IDLE, why);
-        check(player.marker == 0 && player.zoomed == 0 && player.zoom == 0.0f && !(player.fxFlags & SHIELD), why);
+        check(player.marker == 0 && player.zoomed == 0 && player.zoom == 0.0f && !((unsigned)player.fxFlags & SHIELD), why);
         check(state->triggered == 0 && state->alternate == 0 && player.actionState == 5, why);
         check(memcmp(ammo, player.ammo, sizeof ammo) == 0, "a refused mode takes no rounds");
     }

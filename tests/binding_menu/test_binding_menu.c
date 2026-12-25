@@ -4,6 +4,7 @@
  * unbind, factory reset, labels, and the refusals. The editor writes only the engine config.
  */
 #include <SDL3/SDL_scancode.h>
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -240,6 +241,27 @@ static void tuning_rows_edit_cvars(void)
  * @return Zero when every check held.
  */
 /**
+ * Seats, rows and targets far out of range read nothing and change nothing, and a label never passes its buffer.
+ */
+static void hostile_arguments_are_refused(void)
+{
+    const char *keys[8] = {nullptr};
+    TEST_CHECK(!UI_BindingCapture(INT_MIN, IN_ACT_A, nullptr) && !UI_BindingCapture(INT_MAX, IN_ACT_A, nullptr));
+    TEST_CHECK(!UI_BindingCapture(0, INT_MIN, nullptr) && !UI_BindingCapture(0, -1, nullptr));
+    TEST_CHECK(!UI_BindingCaptureMenu(-1, nullptr) && !UI_BindingCaptureMenu(INT_MAX, nullptr));
+    TEST_CHECK(UI_BindingTuneGet(INT_MIN, IN_TUNE_LOOK_SENSITIVITY) == 0 && UI_BindingTuneGet(0, INT_MAX) == 0 &&
+               UI_BindingTuneGet(0, -1) == 0);
+    TEST_CHECK(!UI_BindingTuneSet(INT_MIN, IN_TUNE_LOOK_SENSITIVITY, 1) && !UI_BindingTuneSet(0, INT_MAX, 1) &&
+               !UI_BindingTuneSet(0, IN_TUNE_LOOK_SENSITIVITY, INT_MIN) && UI_BindingError()[0] != '\0');
+    TEST_CHECK(UI_BindingKeys(0, IN_ACT_Z, keys, 0) == 0 && keys[0] == nullptr);
+    char label[4] = {'x', 'x', 'x', 'x'};
+    UI_BindingLabel("space", label, 1);
+    TEST_CHECK(label[0] == '\0' && label[1] == 'x');
+    UI_BindingLabel("pad4294967295", label, sizeof label);
+    TEST_CHECK(!strcmp(label, "PAD"));
+}
+
+/**
  * A bound key becomes a keycap node that carries the key and one cap of height; an empty key is refused.
  */
 static void cap_node_carries_the_key(void)
@@ -267,6 +289,7 @@ int main(void)
     bad_targets_are_refused();
     tuning_rows_edit_cvars();
     cap_node_carries_the_key();
+    hostile_arguments_are_refused();
     IN_Shutdown();
     InTest_Destroy();
     (void)printf("binding menu passed\n");

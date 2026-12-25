@@ -124,6 +124,29 @@ static int check_fit(const TestMatrixSize *size, void *user)
     return 0;
 }
 
+/** A hostile alpha, step count or size never takes the phase or the fit out of range. */
+static void check_hostile(void)
+{
+    Test_Check(Game_FramePhase(0u, (double)NAN) == 0.0 && Game_FramePhase(0u, -1.0) == 0.0 &&
+                   Game_FramePhase(0u, -(double)INFINITY) == 0.0,
+               "a negative or missing alpha stands at the build");
+    Test_Check(Game_FramePhase(0u, (double)INFINITY) == 0.5 && Game_FramePhase(0u, 1.0e9) == 0.5,
+               "an alpha past one is one tick");
+    Test_Check(Game_FramePhase(UINT32_MAX, 1.0) == 1.0, "a stalled frame stands at the next build");
+    HudFitFrame f = {1.0f, 2.0f, 3.0f, 4.0f};
+    Test_Check(!Hud_FitContain(0u, 480u, 640u, 480u, &f) && !Hud_FitContain(640u, 0u, 640u, 480u, &f) &&
+                   !Hud_FitContain(640u, 480u, 0u, 480u, &f) && !Hud_FitContain(640u, 480u, 640u, 0u, &f) &&
+                   !Hud_FitContain(640u, 480u, 640u, 480u, nullptr),
+               "an empty target, picture or out is refused");
+    Test_Check(f.x == 1.0f && f.y == 2.0f && f.width == 3.0f && f.height == 4.0f, "a refused fit writes nothing");
+    Test_Check(Hud_FitContain(UINT32_MAX, UINT32_MAX, 640u, 480u, &f) && isfinite(f.width) && isfinite(f.height) &&
+                   f.y > 0.0f,
+               "the largest target still fits");
+    Test_Check(Hud_FitSquareWidth(0.0f, 1.0f) == 1.0f && Hud_FitSquareWidth(-1.0f, 1.0f) == 1.0f &&
+                   Hud_FitSquareWidth(NAN, 1.0f) == 1.0f,
+               "a scale that is not above zero keeps the reference width");
+}
+
 /**
  * Runs the frame pace checks.
  *
@@ -131,6 +154,7 @@ static int check_fit(const TestMatrixSize *size, void *user)
  */
 int main(void)
 {
+    check_hostile();
     Test_Check(TestMatrix_EachRate(check_render_rate, nullptr) == 0, "every render rate keeps the pace");
     /* the layout of the picture holds at any shape */
     Test_Check(TestMatrix_EachSize(check_fit, nullptr) == 0, "every size fits");

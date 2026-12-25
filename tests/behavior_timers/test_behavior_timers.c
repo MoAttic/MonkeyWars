@@ -100,6 +100,10 @@ int main(void)
     Test_Check(flags_after(30.0f, 100.0f) == FLAGS_BEFORE,
                "the flags stay up to the threshold, whatever other timers hold");
     Test_Check(flags_after(30.5f, 0.0f) == FLAGS_DROPPED, "the two flags drop once the state has lasted longer");
+    Test_Check(flags_after(__builtin_nanf(""), 100.0f) == FLAGS_BEFORE && flags_after(-__builtin_inff(), 0.0f) == FLAGS_BEFORE &&
+                   flags_after(-1.0f, 0.0f) == FLAGS_BEFORE,
+               "a hostile timer drops no flag");
+    Test_Check(flags_after(__builtin_inff(), 0.0f) == FLAGS_DROPPED, "an endless state has lasted longer");
     check_turret_start();
     puts("behavior_timers: ok");
     return 0;

@@ -28,8 +28,8 @@ void Events_DeliverContactEffect(void *target, void *source, s32 effect, s32 del
     ++delivered;
 }
 
-/** Flies one projectile through the middle of a box and checks the bytes its speed leaves in the effect. */
-static void check_speed(u16 type, CVector3 speed, s8 red, s8 green, s8 blue) {
+/** Flies one projectile through the middle of a box and returns how many faces took it. */
+static s32 fly(u16 type, CVector3 speed, const void **lastHit, const void **target) {
     static CVector3 box[8] = {{-1, -1, -1}, {1, -1, -1}, {1, -1, 1}, {-1, -1, 1}, {-1, 1, -1}, {1, 1, -1}, {1, 1, 1}, {-1, 1, 1}};
     static Shared_Particle projectile;
     static LevelActor actor;
@@ -50,8 +50,17 @@ static void check_speed(u16 type, CVector3 speed, s8 red, s8 green, s8 blue) {
     ray.velocity = speed;
     ray.blend = 1.0f;
     delivered = 0;
-    Test_Check(CInstanceCollision_TestBoxFaces(&ray, &actor, &origin, box, NULL, -1) == 1, "the projectile touches the box");
-    Test_Check(delivered == 1 && projectile.lastHit == (void *)&actor, "one touch delivers one effect");
+    const s32 found = CInstanceCollision_TestBoxFaces(&ray, &actor, &origin, box, NULL, -1);
+    *lastHit = projectile.lastHit;
+    *target = &actor;
+    return found;
+}
+
+/** Checks the bytes the speed of a projectile leaves in the effect. */
+static void check_speed(u16 type, CVector3 speed, s8 red, s8 green, s8 blue) {
+    const void *lastHit, *actor;
+    Test_Check(fly(type, speed, &lastHit, &actor) == 1, "the projectile touches the box");
+    Test_Check(delivered == 1 && lastHit == actor, "one touch delivers one effect");
     Test_Check(seen.kind == 5 && seen.flags == 0x2300 && seen.mode == 5, "the effect keeps its kind, flags and mode");
     Test_Check(seen.red == red && seen.green == green && seen.blue == blue, "each speed is the low byte of its whole part");
 }
@@ -61,6 +70,14 @@ int main(void) {
     check_speed(1044, (CVector3){127.9f, -128.9f, 90.0f}, 127, -128, 90);
     check_speed(1069, (CVector3){300.9f, -200.9f, 130.5f}, 44, 56, -126);
     check_speed(1069, (CVector3){-1000.0f, 256.0f, 70000.0f}, 24, 0, 112);
+    /* A speed that is not a number, is endless or is zero touches nothing, so no byte is taken from it. */
+    static const CVector3 hostile[] = {
+        {0.0f, 0.0f, 0.0f}, {__builtin_nanf(""), 0.0f, 0.0f}, {__builtin_inff(), 0.0f, 0.0f}, {0.0f, 0.0f, -__builtin_inff()}};
+    for (size_t i = 0; i < sizeof hostile / sizeof *hostile; ++i) {
+        const void *lastHit, *actor;
+        Test_Check(fly(1069, hostile[i], &lastHit, &actor) == 0 && delivered == 0 && lastHit == NULL,
+                   "a hostile speed touches nothing");
+    }
     puts("contact_effect: ok");
     return 0;
 }

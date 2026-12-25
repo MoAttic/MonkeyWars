@@ -62,7 +62,8 @@ int main(void)
 
     spawn(TURRET);
     Test_Check(slot.actor.behavior.animation == &player, "a turret knows the player who set it");
-    Test_Check(memcmp(&slot.actor.behavior.tilt, &surface.normal, sizeof surface.normal) == 0,
+    Test_Check(slot.actor.behavior.tilt.x == surface.normal.x && slot.actor.behavior.tilt.y == surface.normal.y &&
+                   slot.actor.behavior.tilt.z == surface.normal.z,
                "a turret stands on the plane of the surface");
 
     player.actor.yaw = 1.25f;

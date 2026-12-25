@@ -200,6 +200,14 @@ static void check_draw(void)
     Test_Check(left_for(session, TITLE) && s_ends == 1, "a press ends the attract run on the title");
 
     session = start(MATCH_MODE, 1);
+    draw(session, __builtin_nanf(""), 1);
+    draw(session, -1.0f, 1);
+    Test_Check(session->mode == MATCH_MODE && g_gameSettings.counters.transitionActive == 1 && s_boots == 0,
+               "a time that is not a number or is negative ends no attract run");
+    draw(session, __builtin_inff(), 0);
+    Test_Check(left_for(session, FIRST_LOGO) && s_boots == 1, "an endless time is past the end");
+
+    session = start(MATCH_MODE, 1);
     draw(session, 676.0f, 0);
     Test_Check(left_for(session, FIRST_LOGO) && s_boots == 1, "the end of the attract run starts the boot over");
 }

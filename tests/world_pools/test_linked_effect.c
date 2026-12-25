@@ -36,6 +36,20 @@ static bool near(CVector3 a, f32 x, f32 y, f32 z)
     return fabsf(a.x - x) < 0.01f && fabsf(a.y - y) < 0.01f && fabsf(a.z - z) < 0.01f;
 }
 
+/** Whether every byte of a particle is still zero. */
+static bool untouched(const Shared_Particle *particle)
+{
+    const unsigned char *byte = (const unsigned char *)particle;
+    for (size_t i = 0; i < sizeof *particle; ++i)
+        if (byte[i] != 0) return false;
+    return true;
+}
+
+static bool rides(const Shared_Particle *particle)
+{
+    return ((u32)particle->flags & (u32)PARTICLE_FLAG_RIDING) != 0u;
+}
+
 /** Hits a bone of a player, or none of them for -1, with nothing but the pool's last effect to act on. */
 static void hit_player(Shared_Particle *last, int type, int bone_index)
 {
@@ -78,25 +92,23 @@ static void hit_player(Shared_Particle *last, int type, int bone_index)
 
 int main(void)
 {
-    static const Shared_Particle untouched;
-
     hit_player(&spawned, TYPE_STICKS, 0);
     Test_Check(near(spawned.rot, 4.0f, 5.0f, 6.0f), "the last effect takes the point of the hit");
-    Test_Check((spawned.flags & PARTICLE_FLAG_RIDING) != 0 && spawned.target == &struck.actor,
+    Test_Check(rides(&spawned) && spawned.target == &struck.actor,
                "the last effect rides the player it struck");
     Test_Check(near(spawned.attachmentPosition, 1.0f, -2.0f, -3.0f), "it sits on the bone, half a turn about its x axis");
-    Test_Check((hit.flags & PARTICLE_FLAG_RIDING) == 0, "the hit itself does not stick");
+    Test_Check(!rides(&hit), "the hit itself does not stick");
 
     hit_player(&spawned, TYPE_OTHER, 0);
     spawned.inst.type = 0;
-    Test_Check(memcmp(&spawned, &untouched, sizeof spawned) == 0, "another type of effect does not stick");
+    Test_Check(untouched(&spawned), "another type of effect does not stick");
 
     hit_player(&spawned, TYPE_STICKS, -1);
     spawned.inst.type = 0;
-    Test_Check(memcmp(&spawned, &untouched, sizeof spawned) == 0, "a hit that struck no bone sticks nothing");
+    Test_Check(untouched(&spawned), "a hit that struck no bone sticks nothing");
 
     hit_player(nullptr, TYPE_STICKS, 0);
-    Test_Check((hit.flags & PARTICLE_FLAG_RIDING) == 0, "a hit that spawned nothing sticks nothing");
+    Test_Check(!rides(&hit), "a hit that spawned nothing sticks nothing");
     puts("linked_effect: ok");
     return 0;
 }

@@ -6,6 +6,7 @@
 #include "COMMON/SESSIONHANDLERROW.H"
 #include "test_check.h"
 
+#include <stdint.h>
 #include <string.h>
 
 extern void Control_SaveControllerSetup(void);
@@ -53,8 +54,33 @@ static void check_start_at(CVector3 place)
     Test_Check(Control_IsStartPressed(&pad) != 0, "START is seen as a new press");
 }
 
+/** A held START is one press, a pad that is not plugged in gives none, and a stick at its extremes presses nothing. */
+static void check_hostile_pad(void)
+{
+    static ControllerProfile pad;
+    Shared_Input input;
+    memset(&pad, 0, sizeof pad);
+    pad.connected = 1;
+    ContPad_InitControllerInput(&input, &pad);
+    Control_UpdateControllerInput(&pad, 0, 0, PAD_START);
+    Control_CommitProfileInput(&pad);
+    Control_UpdateControllerInput(&pad, 0, 0, PAD_START);
+    Control_CommitProfileInput(&pad);
+    Test_Check(Control_IsStartPressed(&pad) == 0, "a held START is no new press");
+
+    Control_UpdateControllerInput(&pad, INT8_MIN, INT8_MAX, 0);
+    Control_CommitProfileInput(&pad);
+    Test_Check(Control_IsStartPressed(&pad) == 0, "a stick at its extremes is not START");
+
+    memset(&pad, 0, sizeof pad);
+    Control_UpdateControllerInput(&pad, 0, 0, UINT32_MAX);
+    Control_CommitProfileInput(&pad);
+    Test_Check(Control_IsStartPressed(&pad) == 0, "a pad that is not plugged in presses nothing");
+}
+
 int main(void)
 {
+    check_hostile_pad();
     /* The bits of -1228.8 hold the START bit, so a place written over the buttons would hide the press. */
     check_start_at((CVector3){0.0f, 0.0f, 0.0f});
     check_start_at((CVector3){-1228.8f, -1228.8f, -1228.8f});

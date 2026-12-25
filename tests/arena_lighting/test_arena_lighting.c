@@ -21,19 +21,21 @@ extern s8 g_lightAnimationOffsetTable[];
 
 enum { WALLS = 5, VERTICES = WALLS * 3, LIT = 12, TARGET = 64 };
 enum { BLUE, RED, GREEN, MIXED, KEPT };
+/* The first vertex of each wall. */
+enum { AT_BLUE = BLUE * 3, AT_RED = RED * 3, AT_GREEN = GREEN * 3, AT_MIXED = MIXED * 3 };
 
 static R_Vertex vertices[VERTICES];
 static float normals[VERTICES][3], baked[VERTICES][3];
 static uint32_t slots[VERTICES];
 static uint16_t indices[VERTICES];
-static Pack_ModelPart part = {.index_count = VERTICES, .flags = PACK_PART_CPU_LIT | 0x08u};
+static Pack_ModelPart part = {.index_count = VERTICES, .flags = (unsigned)PACK_PART_CPU_LIT | 0x08u};
 static R_MaterialDef material;
 static Pack_Model pack = {.vertices = vertices, .normals = normals, .baked = baked, .lit_slots = slots, .lit_count = LIT,
                           .vertex_count = VERTICES, .indices = indices, .index_count = VERTICES, .parts = &part,
                           .part_count = 1, .materials = &material, .material_count = 1};
 static SceneLightVolume volumes[2];
 static PackedMatrixWords placement;
-static union { LitModel lit; uint8_t bytes[sizeof(LitModel) + LIT * 7]; } block;
+static union { LitModel lit; uint8_t bytes[sizeof(LitModel) + (size_t)LIT * 7]; } block;
 
 /** Fills a box volume of one colour around a point, whose light runs along -z onto a wall that faces +z. */
 static void volume_fill(SceneLightVolume *volume, float x, float red, float green, float blue)
@@ -100,41 +102,41 @@ static void check_colours(void)
     LitModel *lit = light(0, 0, 2, 0);
     uint8_t(*colour)[3] = LitModel_Colors(lit);
     for (int k = 0; k < 3; ++k) {
-        Test_Check(is_colour(colour[BLUE * 3 + k], 5, 5, 200), "a wall in a blue volume is blue");
-        Test_Check(is_colour(colour[RED * 3 + k], 220, 5, 5), "a wall in a red volume is red");
-        Test_Check(is_colour(colour[GREEN * 3 + k], 5, 180, 5), "a baked green wall no volume reaches stays green");
-        Test_Check(is_colour(colour[MIXED * 3 + k], 90, 5, 140), "a baked colour adds to a volume and may take from it");
+        Test_Check(is_colour(colour[AT_BLUE + k], 5, 5, 200), "a wall in a blue volume is blue");
+        Test_Check(is_colour(colour[AT_RED + k], 220, 5, 5), "a wall in a red volume is red");
+        Test_Check(is_colour(colour[AT_GREEN + k], 5, 180, 5), "a baked green wall no volume reaches stays green");
+        Test_Check(is_colour(colour[AT_MIXED + k], 90, 5, 140), "a baked colour adds to a volume and may take from it");
     }
     Test_Check(!lit->animated, "steady volumes do not flicker");
 
     colour = LitModel_Colors(light(51, 0, 2, 0));
-    Test_Check(is_colour(colour[BLUE * 3], 55, 55, 211), "a fifth of brightness moves a colour a fifth of the way to white");
+    Test_Check(is_colour(colour[AT_BLUE], 55, 55, 211), "a fifth of brightness moves a colour a fifth of the way to white");
     colour = LitModel_Colors(light(1000, 0, 2, 0));
-    Test_Check(is_colour(colour[RED * 3], 255, 255, 255), "full brightness is white");
+    Test_Check(is_colour(colour[AT_RED], 255, 255, 255), "full brightness is white");
     colour = LitModel_Colors(light(0, 0x4000, 2, 0));
-    Test_Check(is_colour(colour[RED * 3], 0, 0, 0), "the black setting is black");
+    Test_Check(is_colour(colour[AT_RED], 0, 0, 0), "the black setting is black");
 
     volumes[1].flagB8 = 1;
     colour = LitModel_Colors(light(0, 0, 2, 0));
-    Test_Check(is_colour(colour[RED * 3], 5, 5, 5), "a negative volume takes light away");
+    Test_Check(is_colour(colour[AT_RED], 5, 5, 5), "a negative volume takes light away");
     volumes[1].flagB8 = 0;
 
     for (int i = 0; i < 3; ++i)
-        normals[RED * 3 + i][2] = -1.0f;
+        normals[AT_RED + i][2] = -1.0f;
     colour = LitModel_Colors(light(0, 0, 2, 0));
-    Test_Check(is_colour(colour[RED * 3], 5, 5, 5), "a wall facing away from the light of a volume takes none");
+    Test_Check(is_colour(colour[AT_RED], 5, 5, 5), "a wall facing away from the light of a volume takes none");
     volumes[1].value = 0.5f;
     colour = LitModel_Colors(light(0, 0, 2, 0));
-    Test_Check(is_colour(colour[RED * 3], 110, 5, 5), "the ambient share of a volume reaches it all the same");
+    Test_Check(is_colour(colour[AT_RED], 110, 5, 5), "the ambient share of a volume reaches it all the same");
     volumes[1].value = 0.0f;
     for (int i = 0; i < 3; ++i)
-        normals[RED * 3 + i][2] = 1.0f;
+        normals[AT_RED + i][2] = 1.0f;
 
     /* a level with no light volume keeps the level's own light, on top of the baked colours */
     const uint8_t before[3] = {g_sceneLightDirection[0], g_sceneLightDirection[1], g_sceneLightDirection[2]};
     g_sceneLightDirection[0] = 0, g_sceneLightDirection[1] = 0, g_sceneLightDirection[2] = 0x81; /* from behind */
     colour = LitModel_Colors(light(0, 0, 0, 1));
-    Test_Check(is_colour(colour[RED * 3], 56, 56, 56) && is_colour(colour[GREEN * 3], 56, 236, 56),
+    Test_Check(is_colour(colour[AT_RED], 56, 56, 56) && is_colour(colour[AT_GREEN], 56, 236, 56),
                "the ambient of the level's light is grey and leaves the baked green in place");
     memcpy(g_sceneLightDirection, before, sizeof before);
 }
@@ -144,16 +146,17 @@ static void check_flicker(void)
     volumes[1].animatedLight = 1;
     volumes[1].animationSeed = 3;
     LitModel *lit = light(0, 0, 2, 0);
-    Test_Check(lit->animated && LitModel_Pulse(lit)[RED * 3] == 0x40 && LitModel_Pulse(lit)[BLUE * 3] == 0,
+    Test_Check(lit->animated && LitModel_Pulse(lit)[AT_RED] == 0x40 && LitModel_Pulse(lit)[AT_BLUE] == 0,
                "only the vertices of a flickering volume pulse, by the seed of the volume");
     uint8_t(*colour)[3] = LitModel_Colors(lit);
     Lighting_AnimateModel(lit, 7);
-    Test_Check(is_colour(colour[RED * 3], 220, 5, 5), "an odd frame moves nothing");
+    Test_Check(is_colour(colour[AT_RED], 220, 5, 5), "an odd frame moves nothing");
     Lighting_AnimateModel(lit, 8);
-    const int offset = g_lightAnimationOffsetTable[(8 + 16) & 0x3F];
+    /* frame 8 and the seed 16, in the table of 64; the entries are signed */
+    const int offset = (int)(float)g_lightAnimationOffsetTable[(8u + 16u) % 64u];
     const int red = 220 + offset > 255 ? 255 : 220 + offset, other = 30 + offset < 0 ? 0 : 30 + offset;
-    Test_Check(is_colour(colour[RED * 3], red, other, other), "an even frame moves the colour around its resting colour");
-    Test_Check(is_colour(colour[BLUE * 3], 5, 5, 200), "a steady wall keeps its colour");
+    Test_Check(is_colour(colour[AT_RED], red, other, other), "an even frame moves the colour around its resting colour");
+    Test_Check(is_colour(colour[AT_BLUE], 5, 5, 200), "a steady wall keeps its colour");
     volumes[1].animatedLight = 0;
 }
 
@@ -189,6 +192,10 @@ static void check_rendered(void)
     state.vertex_light_count = lit->count - 1;
     Test_Check(R_ModelDraw(model, 0, (const float (*)[16])identity, 1, &state) == MOTECH_ERR_INVALID,
                "a light that does not cover the model is refused, never padded");
+    state.vertex_light_count = 0;
+    Test_Check(R_ModelDraw(model, 0, (const float (*)[16])identity, 1, &state) == MOTECH_ERR_INVALID, "an empty light");
+    state.vertex_light_count = lit->count + 1;
+    Test_Check(R_ModelDraw(model, 0, (const float (*)[16])identity, 1, &state) == MOTECH_ERR_INVALID, "a longer light");
     R_FramePacket packet = {0};
     Test_Check(R_FrameEnd(&packet) == MOTECH_OK && packet.list.pass_count == 1, "one pass is recorded");
     const R_Mesh *mesh = &packet.list.passes[0].mesh;

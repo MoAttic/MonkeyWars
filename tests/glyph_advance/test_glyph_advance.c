@@ -5,6 +5,7 @@
 
 #include "TYPES.H"
 #include "test_check.h"
+#include "test_matrix.h"
 
 extern f32 OnScreen_GetGlyphWidth(void);
 extern f32 OnScreen_FitLine(const u8 *text, s32 language, f32 limit, f32 *scale);
@@ -50,10 +51,37 @@ static void test_shrink(void) {
     Test_Check(near(scale, 0.5f), "the shrunk scale is the limit over the advances");
 }
 
+/* A missing line, a limit that holds nothing and a language with no font measure nothing and keep the scale. */
+static void test_hostile(void) {
+    static const float limits[] = {0.0f, -1.0f, -INFINITY};
+    float scale = 1.0f;
+    for (size_t i = 0; i < sizeof limits / sizeof *limits; ++i)
+        Test_Check(OnScreen_FitLine((const u8 *)"M", 0, limits[i], &scale) == 0.0f && scale == 1.0f, "an empty limit");
+    Test_Check(OnScreen_FitLine(nullptr, 0, 100.0f, &scale) == 0.0f && scale == 1.0f, "a missing line");
+    Test_Check(OnScreen_FitLine((const u8 *)"M", -1, 100.0f, &scale) == 0.0f &&
+                   OnScreen_FitLine((const u8 *)"M", INT32_MAX, 100.0f, &scale) == 0.0f && scale == 1.0f,
+               "a language with no font");
+    g_creditsTextDrawingEnabled = -1;
+    Test_Check(OnScreen_GetGlyphWidth() == 0.0f, "a font that does not exist has no step");
+    g_creditsTextDrawingEnabled = 0;
+}
+
+/* The advance of the large font follows the scale alone, whatever the reference viewport. */
+static int check_viewport(const TestMatrixSize *size, void *user) {
+    (void)user;
+    float scale = 1.0f;
+    g_hudReferenceViewportWidth = (s32)size->width;
+    Test_Check(near(OnScreen_FitLine((const u8 *)"ME", 0, 1000.0f, &scale), 2.2f * pen_unit) && scale == 1.0f, size->label);
+    g_hudReferenceViewportWidth = 480;
+    return 0;
+}
+
 int main(void) {
     Test_Check(OnScreen_GetGlyphWidth() == pen_unit, "the large font steps 24 units");
     test_factors();
     test_shrink();
+    test_hostile();
+    Test_Check(TestMatrix_EachSize(check_viewport, nullptr) == 0, "every viewport");
     puts("glyph_advance: ok");
     return 0;
 }

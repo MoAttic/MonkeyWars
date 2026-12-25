@@ -12,6 +12,7 @@
 #include "motech/status.h"
 #include "renderer/r_font.h"
 #include "test_check.h"
+#include "test_matrix.h"
 
 extern void OnScreen_DrawTextGlyphs(u8 *text, f32 x, f32 y, f32 width, f32 height, s32 shadow, s32 alpha, s32 language);
 
@@ -43,13 +44,7 @@ void Cache_UnlockResource(void *cache, CacheResourceNode *resource) {
     (void)cache;
     (void)resource;
 }
-void Text_RememberGlyphCell(void *handle, s32 index, int language, int code, int cellWidth) {
-    (void)handle;
-    (void)index;
-    (void)language;
-    (void)code;
-    (void)cellWidth;
-}
+void Text_RememberGlyphCell(void *, s32, int, int, int) {}
 float Menu_GetGlyphAdvance(int c, unsigned char next, float sx, float sy) {
     (void)c;
     (void)next;
@@ -84,7 +79,7 @@ int Hud_TextXY(const char *utf8, float x, float y, float scaleX, float scaleY, c
     return MOTECH_OK;
 }
 void G_Fatal(const char *format, ...) {
-    fprintf(stderr, "FAIL: the game stopped: %s\n", format);
+    (void)fprintf(stderr, "FAIL: the game stopped: %s\n", format);
     exit(EXIT_FAILURE);
 }
 
@@ -116,6 +111,31 @@ static void check_shadow(float width, float height, float pixels, const char *wh
                what);
 }
 
+/** The drop shadow stands to the right of its line on a reference viewport of any size. */
+static int check_viewport(const TestMatrixSize *size, void *user) {
+    (void)user;
+    static const int cream[3] = {255, 255, 200}, brown[3] = {86, 71, 47};
+    g_hudReferenceViewportWidth = (s32)size->width;
+    g_hudReferenceViewportHeight = (s32)size->height;
+    check_name(cream, brown, 1, 255, (const uint8_t[]){0, 0, 0}, size->label);
+    Test_Check(drawn_x[0] > 10.0f && isfinite(drawn_x[0]), size->label);
+    g_hudReferenceViewportWidth = REFERENCE_W;
+    g_hudReferenceViewportHeight = REFERENCE_H;
+    return 0;
+}
+
+/** No text, an empty line and a language with no font draw nothing. */
+static void check_hostile(void) {
+    static u8 name[] = "CYCLOPS", empty[] = "", next_line[] = "\nCYCLOPS";
+    lines = 0;
+    OnScreen_DrawTextGlyphs(nullptr, 10.0f, 20.0f, 1.0f, 1.0f, 0, 255, 0);
+    OnScreen_DrawTextGlyphs(empty, 10.0f, 20.0f, 1.0f, 1.0f, 0, 255, 0);
+    OnScreen_DrawTextGlyphs(next_line, 10.0f, 20.0f, 1.0f, 1.0f, 0, 255, 0);
+    OnScreen_DrawTextGlyphs(name, 10.0f, 20.0f, 1.0f, 1.0f, 0, 255, -1);
+    OnScreen_DrawTextGlyphs(name, 10.0f, 20.0f, 1.0f, 1.0f, 0, 255, INT32_MAX);
+    Test_Check(lines == 0, "a hostile line draws nothing");
+}
+
 int main(void) {
     static const int one[3] = {1, 1, 1}, black[3] = {0, 0, 0}, white[3] = {255, 255, 255}, red[3] = {255, 0, 0};
     static const int cream[3] = {255, 255, 200}, brown[3] = {86, 71, 47};
@@ -126,6 +146,9 @@ int main(void) {
     check_name(black, one, 0, 255, (const uint8_t[]){0, 0, 0}, "the backing of the name is black");
     check_name(cream, brown, 0, 255, (const uint8_t[]){255, 255, 200}, "menu text is cream");
     check_name(cream, brown, 1, 128, (const uint8_t[]){0, 0, 0}, "the drop shadow is black in any style");
+    Test_Check(drawn_x[0] > 10.0f, "the drop shadow stands to the right of the line");
+    Test_Check(TestMatrix_EachSize(check_viewport, nullptr) == 0, "every viewport");
+    check_hostile();
     /* Split screen panes are passes of one frame, so the frame alone sets the offset of 1 to 4 players. */
     check_shadow(1920.0f, 1080.0f, 2.0f, "1080p: two pixels, not two reference units");
     check_shadow(1280.0f, 720.0f, 1.0f, "720p: one pixel");

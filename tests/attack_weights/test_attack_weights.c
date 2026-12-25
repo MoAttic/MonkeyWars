@@ -35,7 +35,9 @@ int main(void)
     static const struct {
         f32 first, second, third;
         s32 behaviour;
-    } cases[] = {{1, 0, 0, 5}, {0, 1, 0, 4}, {0, 0, 1, 3}, {0, 0, 0, 3}};
+    } cases[] = {{1, 0, 0, 5}, {0, 1, 0, 4}, {0, 0, 1, 3}, {0, 0, 0, 3},
+                 /* negative weights, alone or cancelling the total, fall to the last behaviour */
+                 {-1, -1, -1, 3}, {5, -5, 0, 3}, {-5, 1, 0, 3}};
     static SharedPlayer player;
     static AiController brain;
 

@@ -46,11 +46,27 @@ static bool has_size(unsigned width, unsigned height) {
 }
 
 /**
+ * Counts one pair and stops the sweep at the third.
+ *
+ * @param rate Matrix rate.
+ * @param size Matrix size.
+ * @param user Pointer to the pair counter.
+ * @return Seven at the third pair, else zero.
+ */
+static int stop_at_third(const TestMatrixRate *rate, const TestMatrixSize *size, void *user) {
+    (void)rate;
+    (void)size;
+    return ++*(size_t *)user == 3 ? 7 : 0;
+}
+
+/**
  * Runs the matrix checks.
  *
  * @return Zero when every check held.
  */
 int main(void) {
+    size_t visited = 0;
+    Test_Check(TestMatrix_EachPair(stop_at_third, &visited) == 7 && visited == 3, "a failing pair stops the sweep");
     Test_Check(has_rate(60) && has_rate(144) && has_rate(240) && has_rate(500) && has_rate(1000) && has_rate(2000),
                "the display rates up to 2000 Hz");
     Test_Check(has_rate(37) && has_rate(984), "the awkward rates");

@@ -106,6 +106,14 @@ int main(void)
     Test_Check(requests == SPRITES && tiles == SPRITES - 1 && tile_x[0] == 135.0f,
                "the flare sprites are drawn in their places when the source sprite does not load");
 
+    requests = tiles = 0;
+    Sky_DrawLensFlare(&view, 80.0f, 120.0f, 0.0f, 0, 0);
+    Sky_DrawLensFlare(&view, 80.0f, 120.0f, -0.0f, 1, 0);
+    view.monochrome = 1;
+    Sky_DrawLensFlare(&view, 80.0f, 120.0f, 1.0f, 1, 0);
+    view.monochrome = 0;
+    Test_Check(requests == 0 && tiles == 0, "a flare with no light, or in a view with no colour, draws nothing");
+
     image.table.entries[0].tag = 0;
     draw_flare(0, 0);
     Test_Check(requests == SPRITES && tiles == 0, "a flare draws nothing when its sprite is no intensity grid");

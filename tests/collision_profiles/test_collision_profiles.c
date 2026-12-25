@@ -60,5 +60,16 @@ int main(void)
     Test_Check(fly->dwFlags == 16 && fly->GroundFriction == 0.7f && fly->WaterFriction == 0.0f, "the fly profile is whole");
     Test_Check(g_collisionProfiles[COLLISION_PROFILE_GROUND].GravityAcceleration < -2303.0f, "a walking player falls");
     Test_Check(g_collisionProfiles[COLLISION_PROFILE_SWIM].GravityAcceleration == 0.0f, "a swimming player does not fall");
+
+    /* A second setup over records left in any state gives the same profiles. */
+    static CCollisionInfo2_t first[COLLISION_PROFILE_COUNT];
+    memcpy(first, g_collisionProfiles, sizeof first);
+    memset(g_collisionProfiles, 0xFF, sizeof g_collisionProfiles);
+    CCollision_Initialize();
+    for (const CCollisionSetup_t *row = g_collisionSetupTable; row->m_pCollInfo != NULL; ++row)
+        Test_Check(holds_row(row->m_pCollInfo, row), "a second setup fills every row again");
+    Test_Check(g_collisionProfiles[COLLISION_PROFILE_FLY].dwFlags == first[COLLISION_PROFILE_FLY].dwFlags &&
+                   g_collisionCurrentActor == &g_currentActorInstance,
+               "and leaves the result in place");
     return 0;
 }

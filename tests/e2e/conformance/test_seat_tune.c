@@ -4,6 +4,7 @@
  * holds one table per seat, every row range must match the MoTech limit it feeds, a distinct value set on one seat must never
  * show on another, and each seat table must pass the MoTech validation.
  */
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -95,6 +96,15 @@ static void check_ranges(void)
     int lo;
     int hi;
     E2E_CHECK(!IN_TuneRange(-1, &lo, &hi) && !IN_TuneRange(IN_TUNE_COUNT, &lo, &hi), "a row out of range has no limits");
+    E2E_CHECK(!IN_TuneRange(INT_MIN, &lo, &hi) && !IN_TuneRange(INT_MAX, &lo, &hi) && !IN_TuneRange(0, nullptr, &hi) &&
+                  !IN_TuneRange(0, &lo, nullptr),
+              "a row far out of range or a missing out has no limits");
+    E2E_CHECK(!IN_TuneName(INT_MIN, IN_TUNE_LOOK_SENSITIVITY) && !IN_TuneName(INT_MAX, IN_TUNE_LOOK_SENSITIVITY) &&
+                  !IN_TuneName(0, INT_MIN) && !IN_TuneName(0, INT_MAX),
+              "a seat or a row far out of range has no name");
+    E2E_CHECK(IN_TuneGet(INT_MIN, IN_TUNE_LOOK_SENSITIVITY) == 0 && IN_TuneGet(0, INT_MIN) == 0 &&
+                  IN_TuneGet(0, INT_MAX) == 0,
+              "a seat or a row far out of range reads 0");
 }
 
 /**

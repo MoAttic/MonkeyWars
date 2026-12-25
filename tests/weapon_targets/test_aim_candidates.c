@@ -17,7 +17,8 @@
 
 extern CQuatern Playerai_ComputeAimRotation(SharedPlayer *player, SharedPlayer **target, CVector3 *targetPosition);
 
-enum { RAZOR_WIND = 1, CEREBRAL_BORE = 18, KIND_PROP = 0, KIND_CHARACTER = 11, PROP = 0, BEHIND, AHEAD, ACTORS };
+enum { RAZOR_WIND = 1, CEREBRAL_BORE = 18, KIND_PROP = 0, KIND_CHARACTER = 11 };
+enum { PROP, BEHIND, AHEAD, ACTORS };
 
 /* A definition is a pack record: its kind, then the sizes, here all zero so an actor's height is its position. */
 static union {
@@ -102,6 +103,15 @@ static void test_lock(int weapon, const char *name)
     target = &shooter;
     Playerai_ComputeAimRotation(&shooter, &target, &position);
     Test_Check(target == nullptr, "a dead actor does not lock");
+
+    static const int counts[] = {0, -1};
+    actors[AHEAD].actor.behavior.health = 100;
+    for (size_t i = 0; i < sizeof counts / sizeof *counts; ++i) {
+        g_world.registeredCount = counts[i];
+        target = &shooter;
+        Playerai_ComputeAimRotation(&shooter, &target, &position);
+        Test_Check(target == nullptr, "an empty or negative count has no candidate");
+    }
 }
 
 static void test_assisted_aim(void)

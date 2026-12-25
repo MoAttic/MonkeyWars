@@ -84,5 +84,19 @@ int main(void)
     settings.enabled = 0;
     Achieve_ApplyProfileWeaponUnlocks(&player);
     Test_Check(weapons_held() == 0, "an empty seat takes no weapon from a profile");
+
+    seat();
+    settings.slot = 4;
+    Achieve_ApplyProfileWeaponUnlocks(&player);
+    Test_Check(weapons_held() == 0, "a seat past the profiles takes no weapon");
+    seat();
+    player.actor.definition = NULL;
+    Achieve_ApplyProfileWeaponUnlocks(&player);
+    Test_Check(weapons_held() == 0, "a player with no character takes no weapon");
+    seat();
+    player.record = NULL;
+    Achieve_ApplyProfileWeaponUnlocks(&player);
+    Achieve_ApplyProfileWeaponUnlocks(NULL);
+    Test_Check(weapons_held() == 0, "a missing record or player is left alone");
     return 0;
 }

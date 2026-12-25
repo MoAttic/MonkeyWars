@@ -73,6 +73,10 @@ static void check_edges(void)
     }
     Test_Check(strcmp(Match_UpdateRankText(0), "NOVICE") == 0, "a flag past the fiftieth earns nothing");
     Test_Check(strcmp(Match_UpdateRankText(SEATS), "NOVICE") == 0, "a seat without a profile has the first title");
+    Test_Check(strcmp(Match_UpdateRankText(-1), "NOVICE") == 0 && strcmp(Match_UpdateRankText(INT32_MIN), "NOVICE") == 0 &&
+                   strcmp(Match_UpdateRankText(INT32_MAX), "NOVICE") == 0,
+               "a hostile seat has the first title");
+    Test_Check(g_localPlayerProfiles[0].rank == 0, "and changes no profile");
 }
 
 int main(void)

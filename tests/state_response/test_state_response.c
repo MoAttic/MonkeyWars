@@ -59,6 +59,8 @@ void Link_DispatchActorLinks(void *touched, s32 event, void *actor)
         seen.touched = touched;
 }
 
+static bool same_place(CVector3 a, CVector3 b) { return a.x == b.x && a.y == b.y && a.z == b.z; }
+
 static void state_enter(void) {}
 
 static void handle_contact(LevelActor *mover, struct Dest *behavior, void *response)
@@ -97,7 +99,7 @@ int main(void)
 
     move(row, &other_kind, 0, first_floor, first_floor);
     Test_Check(seen.moves == 1 && seen.response == &response, "an actor moves with the response of its state");
-    Test_Check(seen.gravity == -9.0f && memcmp(&seen.destination, &destination, sizeof destination) == 0,
+    Test_Check(seen.gravity == -9.0f && same_place(seen.destination, destination),
                "the solver gets the gravity and the destination");
     Test_Check(actor.behavior.previousModel == NULL, "an actor that stays on its floor left none");
 
@@ -133,7 +135,7 @@ int main(void)
     Test_Check(seen.handled == &response, "the contact handler gets the response of the state");
 
     move(NULL, &other_kind, 0, first_floor, first_floor);
-    Test_Check(seen.moves == 0 && memcmp(&actor.position0, &destination, sizeof destination) == 0,
+    Test_Check(seen.moves == 0 && same_place(actor.position0, destination),
                "an actor with no state goes straight to the destination");
     puts("state_response: ok");
     return 0;

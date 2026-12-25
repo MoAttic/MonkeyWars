@@ -6,6 +6,7 @@
 #include "SCENE/LEVEL_SECTIONS.H"
 #include "SCENE/SCENE_FINDTRACKEDACTORS.H"
 #include "test_check.h"
+#include "test_matrix.h"
 
 #include <setjmp.h>
 
@@ -53,6 +54,24 @@ static void frame(float step, float phase, int every)
     }
 }
 
+/* One second of frames at any display rate: an event fires on each frame that takes the phase past zero, and the phase
+ * never leaves the unit below zero. */
+static int check_rate(const TestMatrixRate *rate, void *user)
+{
+    (void)user;
+    const float step = 30.0f / (float)rate->hz;
+    g_world.eventPhase = 0.0f;
+    for (unsigned i = 0; i < rate->hz; ++i) {
+        const int fires = g_world.eventPhase + step > 0.0f;
+        dispatched = 0;
+        g_frameElapsedTime = step;
+        Scene_UpdateStaticEventInstances(&g_world);
+        Test_Check(g_world.eventPhase >= -1.0f && g_world.eventPhase <= 0.0f, rate->label);
+        Test_Check(dispatched == OBJECTS && all[0] == fires && all[1] == fires, rate->label);
+    }
+    return 0;
+}
+
 int main(void)
 {
     g_world.elapsed = 12.25f;
@@ -68,6 +87,11 @@ int main(void)
     /* The world clock may move between frames and the phase does not follow it. */
     g_world.elapsed += 40.0f;
     frame(0.25f, -0.5f, 0);
+    /* A negative frame time fires nothing. */
+    frame(-0.25f, -0.75f, 0);
+    frame(0.25f, -0.5f, 0);
+    Test_Check(TestMatrix_EachRate(check_rate, nullptr) == 0, "every display rate keeps the phase");
+    g_world.eventPhase = -0.5f;
     /* A scene with no queued object still keeps time. */
     g_world.queuedCount = 0;
     frame(0.25f, -0.25f, 0);

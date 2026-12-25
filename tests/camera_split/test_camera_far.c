@@ -19,7 +19,7 @@ float g_vectorNormalizeUnitScale = 1.0f;
 static int patch(int width, int height, float roll, float depth, float clip[4]) {
     GameplayCamera camera = {0};
     float projection[4][4];
-    float k = (float)width / height * .75f;
+    float k = (float)width / (float)height * .75f;
     float sx = fmaxf(1, k), sy = fmaxf(1, 1 / k);
     Camera_SetCullWidening(sx);
     Camera_SetCullHeightening(sy);
@@ -79,7 +79,9 @@ static int pane_misses(unsigned target_w, unsigned target_h, int widened) {
         camera.viewOrient[0] = camera.viewOrient[5] = camera.viewOrient[10] = camera.viewOrient[15] = 1;
         Camera_Perspective(&projection[0][0], NULL, camera.fovY, camera.aspect, 16, camera.farPlane, 1);
         Camera_UpdateFrustumBounds(&camera);
-        for (float depth = 64.0f; depth < 7000.0f; depth *= 1.7f) {
+        /* Nine depths from 64, each 1.7 times the last, reach most of the way to the far plane. */
+        float depth = 64.0f;
+        for (int step = 0; step < 9; ++step, depth *= 1.7f) {
             /* A point just inside the pane's edge, widened by the surface shape the renderer corrects for. */
             const float x = (float)side * .98f * depth * pane_px / projection[0][0];
             const float y = 0.0f;
@@ -116,21 +118,22 @@ static int menu_lens_misses(void) {
 
 int main(int argc, char **argv) {
     /* One tenth of the phone capture, other landscape ratios and portrait. */
-    const int sizes[][2] = {{240,108}, {234,108}, {192,108}, {144,108}, {108,240}};
     int failures = menu_lens_misses(); /* the lens of the menus on the wrong camera */
+    const int sizes[][2] = {{240,108}, {234,108}, {192,108}, {144,108}, {108,240}, {1337,777}, {419,1999}};
     /* 1920x1080 and other shapes: two stacked panes must keep every pixel of their width inside the frustum. */
-    static const unsigned targets[][2] = {{1920, 1080}, {2560, 1080}, {1280, 720}, {1600, 1200}};
+    static const unsigned targets[][2] = {{1920, 1080}, {2560, 1080}, {1280, 720}, {1600, 1200},
+                                          {20000, 10984}, {1337, 777}, {419, 1999}};
     for (unsigned i = 0; i < sizeof targets / sizeof *targets; ++i) {
         const int misses = pane_misses(targets[i][0], targets[i][1], 1);
         if (misses != 0) {
-            fprintf(stderr, "%ux%u 2P horizontal split pane edge culled at %d depths\n", targets[i][0], targets[i][1],
+            (void)fprintf(stderr, "%ux%u 2P horizontal split pane edge culled at %d depths\n", targets[i][0], targets[i][1],
                     misses);
             ++failures;
         }
     }
     /* A neutral cull cannot hold the 2560x1080 pane, so the pane shape is what holds it. */
     if (pane_misses(2560, 1080, 0) == 0) {
-        fprintf(stderr, "a neutral cull holds a 2560x1080 pane, so the test does not exercise the widening\n");
+        (void)fprintf(stderr, "a neutral cull holds a 2560x1080 pane, so the test does not exercise the widening\n");
         ++failures;
     }
     for (unsigned i = 0; i < sizeof sizes / sizeof *sizes; ++i) {
@@ -146,7 +149,7 @@ int main(int argc, char **argv) {
 #endif
         if (!visible || clip[2] >= clip[3] || patch(w, h, roll, 7200, clip) ||
             !patch(w, h, -roll, 7100, clip) || !patch(w, h, 0, 7100, clip)) {
-            fprintf(stderr, "%dx%d far patch visibility mismatch\n", w, h);
+            (void)fprintf(stderr, "%dx%d far patch visibility mismatch\n", w, h);
             ++failures;
         }
     }

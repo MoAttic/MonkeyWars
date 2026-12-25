@@ -319,7 +319,10 @@ bool R_ValidatePass(const R_Pass *pass) {
         const R_LightSet *set = pass->lights;
         if (!set || !pass->has_mesh || !pass->mesh.normals || !finite_array(pass->model, 16) ||
             set->world_light_count > set->light_count || (set->light_count && !set->lights) ||
-            (set->caster_count && !set->casters) || !finite_array(set->camera, 3))
+            (set->caster_count && !set->casters) || !finite_array(set->camera, 3) ||
+            set->rig_count > set->world_light_count || (pass->rig && !set->rig_on) ||
+            !finite_array(set->rig_ambient, 3) || !finite_array(set->rig_fog_color, 3) ||
+            !isfinite(set->rig_fog_near) || !isfinite(set->rig_fog_far))
             return false;
         for (size_t i = 0; i < pass->mesh.vertex_count; ++i)
             if (!finite_array(pass->mesh.normals[i], 3))
@@ -386,7 +389,7 @@ static bool is_joined(const PassBlock *block, const R_Pass *last) {
  * in its vertex colours and no backend reads it. */
 static bool joins(const PassBlock *block, const R_Pass *last, const R_Pass *next) {
     if (!last->has_mesh || !next->has_mesh || next->clear_flags != R_CLEAR_NONE || last->overlay != next->overlay ||
-        last->lit != next->lit || last->weapon_pass != next->weapon_pass ||
+        last->lit != next->lit || last->weapon_pass != next->weapon_pass || last->rig != next->rig || last->rig_inward != next->rig_inward ||
         last->texture_filter != next->texture_filter || last->mesh.textures != next->mesh.textures ||
         last->mesh.texture_count != next->mesh.texture_count ||
         (uint64_t)last->mesh.vertex_count + next->mesh.vertex_count > UINT32_MAX ||

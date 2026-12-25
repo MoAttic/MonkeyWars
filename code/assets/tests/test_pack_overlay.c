@@ -1,0 +1,108 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* The lighting overlay readers: every built in arena pair, the pack file that takes its place, and each refusal. */
+#include <stdio.h>
+#include <string.h>
+
+#include "assets/pack_overlay.h"
+#include "pack_fixture.h"
+
+#define SUN "{\"type\":\"directional\",\"color\":[1,1,1],\"intensity\":1,\"shadow\":true,\"direction\":[0,-2,0]}"
+#define LAMP                                                                                                        \
+    "{\"type\":\"point\",\"color\":[1,0.5,0],\"intensity\":2,\"shadow\":false,\"position\":[1,2,3],\"range\":4}"
+#define SPOT                                                                                                        \
+    "{\"type\":\"spot\",\"color\":[1,1,1],\"intensity\":1,\"shadow\":false,\"position\":[0,1,0],\"range\":2,"       \
+    "\"direction\":[0,-1,0],\"cone\":0.5}"
+#define RIG(lights) "{\"ambient\":[0.5,0.5,0.5],\"lights\":[" lights "]}"
+#define LIGHTS(dynamic)                                                                                             \
+    "{\"schema\":\"motech.lights/1\",\"authentic\":{\"ambient\":[1,1,1],\"lights\":[]},\"dynamic\":" dynamic "}"
+#define FOG "{\"color\":[0.1,0.2,0.3],\"near\":2,\"far\":10}"
+#define SKY "{\"top\":[0,0,1],\"horizon\":[1,0,0]}"
+#define AIR(fog, sky, sampling)                                                                                     \
+    "{\"schema\":\"motech.atmosphere/1\",\"fog\":" fog ",\"sky\":" sky ",\"sampling\":" sampling "}"
+
+static int lights_of(const char *text, R_Rig *rig) { return Pack_OverlayParseLights(text, strlen(text), rig); }
+
+static int air_of(const char *text, R_Rig *rig) { return Pack_OverlayParseAtmosphere(text, strlen(text), rig); }
+
+static void test_parse(void) {
+    R_Rig rig = {0};
+    CHECK(lights_of(LIGHTS(RIG(SUN "," LAMP "," SPOT)), &rig) == MOTECH_OK);
+    CHECK(rig.light_count == 3 && rig.lights[0].type == R_RIG_DIRECTIONAL && rig.lights[0].shadow &&
+                   rig.lights[0].direction[1] == -1.0f);
+    CHECK(rig.lights[1].position[2] == 150.0f && rig.lights[1].range == 200.0f && rig.lights[1].intensity == 2.0f);
+    CHECK(rig.lights[2].type == R_RIG_SPOT && rig.lights[2].cone == 0.5f);
+    CHECK(air_of(AIR(FOG, SKY, "\"bilinear\""), &rig) == MOTECH_OK && rig.fog_near == 100.0f &&
+                   rig.fog_far == 500.0f && rig.sky_top[2] == 1.0f && rig.sky_horizon[0] == 1.0f &&
+                   rig.sampling == R_RIG_BILINEAR);
+
+    static const char *const bad_lights[] = {
+        "",
+        "{}",
+        LIGHTS("{\"ambient\":[1,1,1]}"),
+        LIGHTS(RIG("{\"type\":\"area\",\"color\":[1,1,1],\"intensity\":1,\"shadow\":false}")),
+        LIGHTS(RIG("{\"type\":\"point\",\"color\":[1,1,1],\"intensity\":1,\"shadow\":false,\"position\":[0,0,0]}")),
+        LIGHTS(RIG("{\"type\":\"point\",\"color\":[1,1],\"intensity\":1,\"shadow\":false,\"position\":[0,0,0],"
+                   "\"range\":1}")),
+        LIGHTS(RIG("{\"type\":\"directional\",\"color\":[1,1,1],\"intensity\":-1,\"shadow\":false,"
+                   "\"direction\":[0,1,0]}")),
+        LIGHTS(RIG("{\"type\":\"directional\",\"color\":[1,1,1],\"intensity\":1,\"shadow\":false,"
+                   "\"direction\":[0,0,0]}")),
+        LIGHTS(RIG("{\"type\":\"directional\",\"color\":[1,1,1],\"intensity\":1,\"shadow\":false,"
+                   "\"direction\":[0,1,0],\"range\":3}")),
+        "{\"schema\":\"motech.lights/2\",\"authentic\":" RIG("") ",\"dynamic\":" RIG("") "}",
+        "{\"schema\":\"motech.lights/1\",\"dynamic\":" RIG("") "}",
+        "{\"schema\":\"motech.lights/1\",\"authentic\":" RIG("") ",\"dynamic\":" RIG("") ",\"extra\":1}",
+    };
+    for (size_t i = 0; i < sizeof bad_lights / sizeof *bad_lights; ++i)
+        CHECK(lights_of(bad_lights[i], &rig) == MOTECH_ERR_FORMAT);
+    static const char *const bad_air[] = {
+        AIR("{\"color\":[0,0,0],\"near\":5,\"far\":5}", SKY, "\"nearest\""),
+        AIR(FOG, "{\"top\":[0,0,1]}", "\"nearest\""),
+        AIR(FOG, SKY, "\"cubic\""),
+        AIR(FOG, SKY, "3"),
+        "{\"schema\":\"motech.atmosphere/1\",\"sky\":" SKY ",\"sampling\":\"nearest\"}",
+    };
+    for (size_t i = 0; i < sizeof bad_air / sizeof *bad_air; ++i)
+        CHECK(air_of(bad_air[i], &rig) == MOTECH_ERR_FORMAT);
+}
+
+/** Every arena carries a whole pair with a shadow casting sun and lamps, and a level past the arenas has none. */
+static void test_built_in(void) {
+    R_Rig rig;
+    for (uint32_t id = 0; id < 36; ++id) {
+        CHECK(Pack_OverlayLoad(nullptr, id, &rig) == MOTECH_OK);
+        uint32_t lamps = 0;
+        for (uint32_t i = 0; i < rig.light_count; ++i)
+            lamps += rig.lights[i].type == R_RIG_POINT ? 1u : 0u;
+        CHECK(rig.light_count > 2 && rig.lights[0].type == R_RIG_DIRECTIONAL && rig.lights[0].shadow && lamps > 0);
+    }
+    CHECK(Pack_OverlayLoad(nullptr, 36, &rig) == MOTECH_ERR_NOT_FOUND);
+}
+
+/** A pack's pair takes the built in one's place, and one file of a pair alone or a bad file is refused. */
+static void test_pack_pair(void) {
+    char root[64];
+    fx_tree(root, sizeof root);
+    const char *lights = LIGHTS(RIG(LAMP));
+    const char *air = AIR(FOG, SKY, "\"three-point\"");
+    fx_write(root, "base", "levels/0003/lights.json", lights, strlen(lights));
+    fx_write(root, "base", "levels/0003/atmosphere.json", air, strlen(air));
+    fx_write(root, "base", "levels/0004/lights.json", lights, strlen(lights));
+    fx_write(root, "base", "levels/0040/lights.json", "{}", 2);
+    fx_write(root, "base", "levels/0040/atmosphere.json", air, strlen(air));
+    MoTechVfs *vfs = fx_mount(root, nullptr);
+    R_Rig rig;
+    CHECK(Pack_OverlayLoad(vfs, 3, &rig) == MOTECH_OK && rig.light_count == 1); /* the pack's pair is read */
+    CHECK(Pack_OverlayLoad(vfs, 4, &rig) == MOTECH_ERR_FORMAT);                 /* half a pair is refused */
+    CHECK(Pack_OverlayLoad(vfs, 40, &rig) == MOTECH_ERR_FORMAT);                /* a bad file is refused */
+    CHECK(Pack_OverlayLoad(vfs, 5, &rig) == MOTECH_OK && rig.light_count > 2);  /* the built in pair stands in */
+    motech_vfs_destroy(vfs);
+    fx_drop(root);
+}
+
+int main(void) {
+    test_parse();
+    test_built_in();
+    test_pack_pair();
+    return failures ? 1 : 0;
+}

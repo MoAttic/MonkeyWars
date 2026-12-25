@@ -68,14 +68,11 @@ enum {
 /* Two casters of one body (it was drawn in two passes) lie closer than half the smaller radius. */
 #define R_CASTER_MERGE_FRACTION 0.5f
 
-/* The lighting mode setting (r_lightingMode). Classic keeps the game's baked vertex lighting alone and shows no dynamic
- * light. Hybrid adds the dynamic lights over the baked lighting. Enhanced also treats the static fixtures as
- * dynamic lights. The values are the menu's UI_LIGHTING_* values. */
+/* The level lighting setting (r_levelLighting). Authentic keeps the game's own baked lighting. Dynamic lights the level
+ * by its rig (r_rig.h). The dynamic point lights of combat have their own switch and show in both. */
 enum {
-    R_LIGHT_MODE_CLASSIC,
-    R_LIGHT_MODE_HYBRID,
-    R_LIGHT_MODE_ENHANCED,
-    R_LIGHT_MODES
+    R_LIGHT_MODE_AUTHENTIC,
+    R_LIGHT_MODE_DYNAMIC
 };
 /* The shadow quality setting (r_shadowQuality), the menu's UI_SHADOW_QUALITY_* values. */
 enum {
@@ -109,6 +106,7 @@ typedef struct R_LightFrame {
     int has_camera;
     int mode;           /* R_LIGHT_MODE_*, set in every snapshot */
     int shadow_quality; /* R_SHADOW_*,set in every snapshot */
+    int bump_maps;      /* r_bumpMaps, set in every snapshot */
 } R_LightFrame;
 
 /* Pure helpers, exposed for the unit test. */
@@ -121,8 +119,8 @@ int R_LightsEnabled(void);
 /* A value outside its span clamps to the nearest end. */
 int R_LightsClampMode(int mode);
 int R_LightsClampShadowQuality(int quality);
-/* Whether dynamic lights show: the Dynamic Lighting switch is on and the mode is not Classic. */
-int R_LightsDynamicActive(int switch_on, int mode);
+void R_LightsSetBumpMaps(int on);
+int R_LightsBumpMaps(void);
 void R_LightsSetMode(int mode);
 int R_LightsMode(void);
 void R_LightsSetShadowQuality(int quality);

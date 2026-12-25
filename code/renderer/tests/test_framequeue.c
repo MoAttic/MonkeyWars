@@ -40,7 +40,11 @@ static void build_scene(Scene *scene, float seed) {
     scene->lights[0].intensity = seed;
     scene->lights[1].intensity = seed + 1;
     scene->casters[0].radius = 3;
-    scene->light_set = (R_LightSet){scene->lights, 2, 1, scene->casters, 1, {0, 0, 0}};
+    scene->light_set = (R_LightSet){.lights = scene->lights,
+                                    .light_count = 2,
+                                    .world_light_count = 1,
+                                    .casters = scene->casters,
+                                    .caster_count = 1};
     const R_Mesh mesh = {scene->vertices, 3, scene->indices, 3, scene->textures, 1, scene->materials, 1,
                          scene->batches, 1, (const float (*)[3])scene->normals};
     for (int p = 0; p < 2; ++p) {

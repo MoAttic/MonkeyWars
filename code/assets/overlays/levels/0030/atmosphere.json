@@ -1,0 +1,25 @@
+{
+ "fog": {
+  "color": [
+   0.3,
+   0.24,
+   0.18
+  ],
+  "far": 147,
+  "near": 29
+ },
+ "sampling": "three-point",
+ "schema": "motech.atmosphere/1",
+ "sky": {
+  "horizon": [
+   1.0,
+   0.9,
+   0.74
+  ],
+  "top": [
+   0.92,
+   0.88,
+   0.8
+  ]
+ }
+}

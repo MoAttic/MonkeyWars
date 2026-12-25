@@ -9,7 +9,8 @@
 
 static pthread_mutex_t g_lock = PTHREAD_MUTEX_INITIALIZER;
 static int g_enabled = 1;
-static int g_mode = R_LIGHT_MODE_HYBRID;
+static int g_mode = R_LIGHT_MODE_AUTHENTIC;
+static int g_bump_maps = 1;
 static int g_shadow_quality = R_SHADOW_OFF;
 static int g_build_dirty = 0;
 static R_LightFrame g_build;
@@ -173,8 +174,8 @@ int R_LightsEnabled(void)
 
 int R_LightsClampMode(int mode)
 {
-    return mode < R_LIGHT_MODE_CLASSIC ? R_LIGHT_MODE_CLASSIC
-         : (mode > R_LIGHT_MODE_ENHANCED ? R_LIGHT_MODE_ENHANCED : mode);
+    return mode < R_LIGHT_MODE_AUTHENTIC ? R_LIGHT_MODE_AUTHENTIC
+         : (mode > R_LIGHT_MODE_DYNAMIC ? R_LIGHT_MODE_DYNAMIC : mode);
 }
 
 int R_LightsClampShadowQuality(int quality)
@@ -182,9 +183,19 @@ int R_LightsClampShadowQuality(int quality)
     return quality < R_SHADOW_OFF ? R_SHADOW_OFF : (quality > R_SHADOW_HIGH ? R_SHADOW_HIGH : quality);
 }
 
-int R_LightsDynamicActive(int switch_on, int mode)
+void R_LightsSetBumpMaps(int on)
 {
-    return switch_on && R_LightsClampMode(mode) != R_LIGHT_MODE_CLASSIC;
+    pthread_mutex_lock(&g_lock);
+    g_bump_maps = on ? 1 : 0;
+    pthread_mutex_unlock(&g_lock);
+}
+
+int R_LightsBumpMaps(void)
+{
+    pthread_mutex_lock(&g_lock);
+    const int on = g_bump_maps;
+    pthread_mutex_unlock(&g_lock);
+    return on;
 }
 
 void R_LightsSetMode(int mode)
@@ -223,7 +234,8 @@ void R_LightsReset(void)
     memset(&g_build, 0, sizeof g_build);
     memset(&g_committed, 0, sizeof g_committed);
     g_enabled = 1;
-    g_mode = R_LIGHT_MODE_HYBRID;
+    g_mode = R_LIGHT_MODE_AUTHENTIC;
+    g_bump_maps = 1;
     g_shadow_quality = R_SHADOW_OFF;
     g_build_dirty = 0;
     g_track_count = 0;
@@ -453,11 +465,17 @@ void R_LightsSnapshot(R_LightFrame *out)
     if (!g_enabled) {
         memset(out, 0, sizeof *out);
         out->enabled = 0;
+        /* The rig's sun still casts the bodies' shadows with the combat lights off. */
+        if (g_mode == R_LIGHT_MODE_DYNAMIC) {
+            out->caster_count = g_committed.caster_count;
+            memcpy(out->casters, g_committed.casters, sizeof out->casters);
+        }
     } else {
         *out = g_committed;
         out->enabled = 1;
     }
     out->mode = g_mode;
     out->shadow_quality = g_shadow_quality;
+    out->bump_maps = g_bump_maps;
     pthread_mutex_unlock(&g_lock);
 }

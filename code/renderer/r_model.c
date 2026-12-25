@@ -18,6 +18,7 @@
 #include "renderer/r_interp.h"
 #include "renderer/r_lights.h"
 #include "renderer/r_plugin.h"
+#include "renderer/r_rig.h"
 #include "sys/sys_engine.h"
 
 #include <math.h>
@@ -93,10 +94,13 @@ typedef struct Chunk {
     size_t used;
 } Chunk;
 
-/** The dynamic lights of the frame as the lit passes read them. */
+/** The angle between two faces up to which the dynamic lights see one smooth surface: cos 60 degrees. */
+static constexpr float CREASE_COSINE = 0.5f;
+
+/** The level rig's lights and the dynamic lights of the frame as the lit passes read them. */
 typedef struct FrameLights {
     R_LightSet set;
-    R_PointLight lights[R_MAX_DYNAMIC_LIGHTS];
+    R_PointLight lights[R_RIG_MAX_LIGHTS + R_MAX_DYNAMIC_LIGHTS];
     R_ShadowCaster casters[R_MAX_SHADOW_CASTERS];
     bool ready;
 } FrameLights;
@@ -112,6 +116,7 @@ typedef struct DrawArgs {
     const R_DrawState *base;
     bool sky;              /* the view keeps its rotation and loses its translation, and nothing writes depth */
     const R_ModelState *state;
+    bool inward; /* the normals are the turned round ones of a mirrored placement */
 } DrawArgs;
 
 static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
@@ -479,10 +484,67 @@ static void face_normal(const Pack_Model *model, const uint16_t corner[3], float
         normal[axis] = isfinite(len) && len > 1e-12f ? n[axis] / len : (axis == 1 ? 1.0f : 0.0f);
 }
 
+/** A vertex and where it stands, for finding the vertices a seam split apart. */
+typedef struct Weld {
+    float position[3];
+    uint32_t vertex;
+} Weld;
+
+static int weld_order(const void *left, const void *right) {
+    return memcmp(((const Weld *)left)->position, ((const Weld *)right)->position, sizeof(float[3]));
+}
+
+/**
+ * Smooths the normals of the vertices that share a position, across UV seams and split faces, where their faces meet at
+ * less than the crease angle. Harder edges stay hard.
+ *
+ * @param vertices Vertices of the mesh.
+ * @param count Number of vertices.
+ * @param normals Unit normals, one a vertex, rewritten in place.
+ * @return False when there was no memory.
+ */
+static bool crease_smooth(const R_Vertex *vertices, uint32_t count, float (*normals)[3]) {
+    Weld *welds = malloc((size_t)count * sizeof *welds);
+    float (*before)[3] = malloc((size_t)count * sizeof *before);
+    const bool ok = welds && before;
+    if (ok) {
+        memcpy(before, normals, (size_t)count * sizeof *before);
+        for (uint32_t i = 0; i < count; ++i) {
+            /* Adding zero turns -0 into +0, so both sides of an axis compare equal. */
+            for (int axis = 0; axis < 3; ++axis)
+                welds[i].position[axis] = vertices[i].position[axis] + 0.0f;
+            welds[i].vertex = i;
+        }
+        qsort(welds, count, sizeof *welds, weld_order);
+        for (uint32_t first = 0, end = 0; first < count; first = end) {
+            for (end = first + 1; end < count && weld_order(&welds[first], &welds[end]) == 0; ++end) {
+            }
+            for (uint32_t i = first; i < end; ++i) {
+                const float *own = before[welds[i].vertex];
+                float sum[3] = {0};
+                for (uint32_t j = first; j < end; ++j) {
+                    const float *other = before[welds[j].vertex];
+                    if (own[0] * other[0] + own[1] * other[1] + own[2] * other[2] > CREASE_COSINE)
+                        for (int axis = 0; axis < 3; ++axis)
+                            sum[axis] += other[axis];
+                }
+                const float length = sqrtf(sum[0] * sum[0] + sum[1] * sum[1] + sum[2] * sum[2]);
+                if (length > 1e-6f)
+                    for (int axis = 0; axis < 3; ++axis)
+                        normals[welds[i].vertex][axis] = sum[axis] / length;
+            }
+        }
+    }
+    free(welds);
+    free(before);
+    return ok;
+}
+
 /**
  * Copies one part of a pack model into a compact mesh with its own normals. The faces of a part the game lights itself,
  * or no light shades, keep their own flat normals: a vertex two such faces share is split unless the faces lie in one
- * plane. The faces of any other part share their vertices.
+ * plane. The faces of any other part share their vertices. The game's own shade reads those normals. The dynamic lights
+ * read them smoothed up to the crease angle, unless the part was authored with smooth normals.
  *
  * @param model Pack model.
  * @param source Part to copy.
@@ -543,16 +605,8 @@ static bool part_build(const Pack_Model *model, const Pack_ModelPart *source, ui
         for (uint32_t i = 0; i < used; ++i)
             part.bones[i] = model->vertex_bones[from[i]];
     }
-    if (faceted) {
-        part.mirrored = malloc((size_t)used * sizeof *part.mirrored);
-        if (!part.mirrored)
-            goto fail;
-        for (uint32_t i = 0; i < used; ++i)
-            for (int axis = 0; axis < 3; ++axis)
-                part.mirrored[i][axis] = -part.normals[i][axis];
-    } else {
+    if (!faceted)
         derive_normals(part.vertices, used, part.indices, part.index_count, part.normals);
-    }
     /* A vertex authored with a zero normal keeps its stored colour, unless the game lights it. */
     for (uint32_t i = 0; i < used; ++i) {
         part.lit[i] = 1;
@@ -570,6 +624,16 @@ static bool part_build(const Pack_Model *model, const Pack_ModelPart *source, ui
         } else {
             part.lit[i] = part.slots[i] != PACK_LIT_NONE;
         }
+    }
+    if ((faceted || !model->normals) && !crease_smooth(part.vertices, used, part.normals))
+        goto fail;
+    if (faceted) {
+        part.mirrored = malloc((size_t)used * sizeof *part.mirrored);
+        if (!part.mirrored)
+            goto fail;
+        for (uint32_t i = 0; i < used; ++i)
+            for (int axis = 0; axis < 3; ++axis)
+                part.mirrored[i][axis] = -part.normals[i][axis];
     }
     free(from);
     free(next);
@@ -849,8 +913,29 @@ int R_ViewGet(int player, float projection[16], float modelview[16]) {
 }
 
 /**
- * Packs the frame's dynamic lights and shadow casters once per frame, the world lights first and the viewmodel lights
- * after them, so a pass that is not the weapon pass takes the first world_light_count. The caller holds the lock.
+ * Packs one rig light the way the rig shading reads it (R_LightSet).
+ *
+ * @param light Rig light.
+ * @param out Receives the packed light.
+ */
+static void rig_light_pack(const R_RigLight *light, R_PointLight *out) {
+    const bool placed = light->type != R_RIG_DIRECTIONAL;
+    *out = (R_PointLight){.inv_radius = placed ? 1.0f / light->range : 0.0f,
+                          .intensity = light->shadow ? 1.0f : 0.0f,
+                          .falloff = light->direction[0],
+                          .shadow = light->direction[1],
+                          .wrap = light->direction[2],
+                          .spec_scale = light->type == R_RIG_SPOT ? cosf(light->cone) : -2.0f};
+    for (int axis = 0; axis < 3; ++axis) {
+        out->position[axis] = light->position[axis];
+        out->color[axis] = light->color[axis] * light->intensity;
+    }
+}
+
+/**
+ * Packs the frame's lights and shadow casters once per frame: the level rig's lights when Level Lighting is Dynamic,
+ * then the world's dynamic lights and the viewmodel lights, so a pass that is not the weapon pass takes the first
+ * world_light_count. The caller holds the lock.
  */
 static void lights_fill(void) {
     if (frame_lights.ready)
@@ -859,7 +944,21 @@ static void lights_fill(void) {
     memset(&frame_lights, 0, sizeof frame_lights);
     memset(&lf, 0, sizeof lf);
     R_LightsSnapshot(&lf);
-    size_t at = 0, world = 0;
+    size_t at = 0;
+    R_Rig rig;
+    if (lf.mode == R_LIGHT_MODE_DYNAMIC && R_RigSnapshot(&rig)) {
+        for (uint32_t i = 0; i < rig.light_count; ++i)
+            rig_light_pack(&rig.lights[i], &frame_lights.lights[at++]);
+        frame_lights.set.rig_on = true;
+        frame_lights.set.rig_count = at;
+        frame_lights.set.rig_bump = lf.bump_maps;
+        frame_lights.set.rig_shadows = lf.shadow_quality != R_SHADOW_OFF;
+        frame_lights.set.rig_fog_near = rig.fog_near;
+        frame_lights.set.rig_fog_far = rig.fog_far;
+        memcpy(frame_lights.set.rig_ambient, rig.ambient, sizeof frame_lights.set.rig_ambient);
+        memcpy(frame_lights.set.rig_fog_color, rig.fog_color, sizeof frame_lights.set.rig_fog_color);
+    }
+    size_t world = at;
     if (lf.enabled && lf.count > 0) {
         const size_t count = lf.count < R_MAX_DYNAMIC_LIGHTS ? (size_t)lf.count : (size_t)R_MAX_DYNAMIC_LIGHTS;
         for (int pass = 0; pass < 2; ++pass) {
@@ -890,7 +989,7 @@ static void lights_fill(void) {
     frame_lights.set.light_count = at;
     frame_lights.set.world_light_count = world;
     size_t casters = 0;
-    if (lf.enabled && lf.caster_count > 0) {
+    if (lf.caster_count > 0) {
         casters = lf.caster_count < R_MAX_SHADOW_CASTERS ? (size_t)lf.caster_count : (size_t)R_MAX_SHADOW_CASTERS;
         for (size_t i = 0; i < casters; ++i)
             frame_lights.casters[i] = lf.casters[i];
@@ -1089,7 +1188,10 @@ static int submit(const DrawArgs *args) {
     pass.draw_state_count = 1;
     if (args->normals) {
         lights_fill();
-        if (frame_lights.set.light_count > 0) {
+        /* The rig lights the level's world, not the menu's previews. */
+        pass.rig = frame_lights.set.rig_on && !s->overlay;
+        pass.rig_inward = pass.rig && args->inward;
+        if (frame_lights.set.light_count > 0 || pass.rig) {
             pass.lit = true;
             pass.weapon_pass = weapon_pass;
             pass.lights = &frame_lights.set;
@@ -1219,7 +1321,7 @@ typedef struct Placement {
 static int draw_placed(const Model *model, uint32_t part, const Placement *at, const R_ModelState *state) {
     const ModelPart *p = &model->parts[part];
     lights_fill();
-    const bool lit = frame_lights.set.light_count > 0;
+    const bool lit = frame_lights.set.light_count > 0 || frame_lights.set.rig_on;
     R_Vertex *placed = arena_alloc((size_t)p->vertex_count * sizeof *placed);
     float (*normals)[3] = lit ? arena_alloc((size_t)p->vertex_count * sizeof *normals) : nullptr;
     if (!placed || (lit && !normals))
@@ -1243,7 +1345,9 @@ static int draw_placed(const Model *model, uint32_t part, const Placement *at, c
                            .material = &material,
                            .base = &model->states[p->material],
                            .sky = false,
-                           .state = state};
+                           .state = state,
+                           /* The bones of one part share their handedness, so the first vertex speaks for all. */
+                           .inward = p->mirrored && at->mirrored[at->bones ? at->bones[0] : 0u]};
     return submit(&args);
 }
 
@@ -1461,6 +1565,25 @@ int R_RibbonDraw(const R_Vertex *vertices, uint32_t count, R_MaterialHandle mate
 }
 
 /**
+ * Tints a sky from the atmosphere's horizon colour to its top colour by how high each vertex stands.
+ *
+ * @param vertices Sky vertices around the eye.
+ * @param count Number of vertices.
+ */
+static void sky_tint(R_Vertex *vertices, uint32_t count) {
+    R_Rig rig;
+    if (R_LightsMode() != R_LIGHT_MODE_DYNAMIC || !R_RigSnapshot(&rig))
+        return;
+    for (uint32_t i = 0; i < count; ++i) {
+        const float *p = vertices[i].position;
+        const float length = sqrtf(p[0] * p[0] + p[1] * p[1] + p[2] * p[2]);
+        const float up = length > 1e-6f ? fminf(fmaxf(p[1] / length, 0.0f), 1.0f) : 0.0f;
+        for (int k = 0; k < 3; ++k)
+            vertices[i].color[k] *= rig.sky_horizon[k] + (rig.sky_top[k] - rig.sky_horizon[k]) * up;
+    }
+}
+
+/**
  * Draws a native sky fan with a registered sky texture. The sky keeps the rotation of the view and none of its
  * translation, and writes no depth, so draw it before the world.
  *
@@ -1489,6 +1612,7 @@ int R_SkyDraw(const R_Vertex *fan, uint32_t count, R_TextureHandle texture, cons
     if (!strip_copy(fan, count, true, &copy, &indices, &index_count))
         status = fail(MOTECH_ERR_NOMEM, "no memory for the sky");
     if (status == MOTECH_OK) {
+        sky_tint(copy, count);
         const DrawArgs args = {.vertices = copy, .normals = nullptr, .indices = indices, .vertex_count = count,
                                .index_count = index_count, .material = &surface, .base = &base, .sky = true,
                                .state = state};

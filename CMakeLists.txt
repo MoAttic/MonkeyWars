@@ -103,6 +103,7 @@ set(CMAKE_C_EXTENSIONS OFF)
 
 # The mesh shaders and the world seal's, compiled from shared bodies via cmake/shaders.cmake.
 include(cmake/shaders.cmake)
+include(cmake/overlays.cmake)
 
 add_library(rage_options INTERFACE)
 target_compile_features(rage_options INTERFACE c_std_23)

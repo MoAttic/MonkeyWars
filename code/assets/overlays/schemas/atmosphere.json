@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "motech.atmosphere/1",
+  "description": "The fog, sky tint and texture sampling of one level. Fog distances are in metres and near lies before far.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "fog", "sky", "sampling"],
+  "properties": {
+    "schema": { "const": "motech.atmosphere/1" },
+    "fog": { "$ref": "#/$defs/fog" },
+    "underwater": { "$ref": "#/$defs/fog" },
+    "sky": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["top", "horizon"],
+      "properties": { "top": { "$ref": "#/$defs/vec3" }, "horizon": { "$ref": "#/$defs/vec3" } }
+    },
+    "sampling": { "enum": ["three-point", "bilinear", "nearest"] }
+  },
+  "$defs": {
+    "vec3": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3 },
+    "fog": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["color", "near", "far"],
+      "properties": {
+        "color": { "$ref": "#/$defs/vec3" },
+        "near": { "type": "number", "minimum": 0 },
+        "far": { "type": "number", "minimum": 0 }
+      }
+    }
+  }
+}

@@ -597,35 +597,49 @@ static void test_modes_and_shadow_quality(void)
 {
     R_LightFrame snap;
     R_LightsReset();
-    CHECK(R_LightsMode() == R_LIGHT_MODE_HYBRID);
+    CHECK(R_LightsMode() == R_LIGHT_MODE_AUTHENTIC);
     CHECK(R_LightsShadowQuality() == R_SHADOW_OFF);
+    CHECK(R_LightsBumpMaps() == 1);
     R_LightsSnapshot(&snap);
-    CHECK(snap.mode == R_LIGHT_MODE_HYBRID && snap.shadow_quality == R_SHADOW_OFF);
+    CHECK(snap.mode == R_LIGHT_MODE_AUTHENTIC && snap.shadow_quality == R_SHADOW_OFF && snap.bump_maps == 1);
 
-    R_LightsSetMode(R_LIGHT_MODE_ENHANCED);
+    R_LightsSetMode(R_LIGHT_MODE_DYNAMIC);
     R_LightsSetShadowQuality(R_SHADOW_HIGH);
+    R_LightsSetBumpMaps(0);
     R_LightsSnapshot(&snap);
-    CHECK(snap.mode == R_LIGHT_MODE_ENHANCED && snap.shadow_quality == R_SHADOW_HIGH);
+    CHECK(snap.mode == R_LIGHT_MODE_DYNAMIC && snap.shadow_quality == R_SHADOW_HIGH && snap.bump_maps == 0);
     /* The mode and the quality ride a snapshot of a switched off sidecar too. */
     R_LightsSetEnabled(0);
     R_LightsSnapshot(&snap);
-    CHECK(snap.enabled == 0 && snap.mode == R_LIGHT_MODE_ENHANCED && snap.shadow_quality == R_SHADOW_HIGH);
+    CHECK(snap.enabled == 0 && snap.mode == R_LIGHT_MODE_DYNAMIC && snap.shadow_quality == R_SHADOW_HIGH);
 
-    CHECK(R_LightsClampMode(-4) == R_LIGHT_MODE_CLASSIC);
-    CHECK(R_LightsClampMode(9) == R_LIGHT_MODE_ENHANCED);
+    CHECK(R_LightsClampMode(-4) == R_LIGHT_MODE_AUTHENTIC);
+    CHECK(R_LightsClampMode(9) == R_LIGHT_MODE_DYNAMIC);
     CHECK(R_LightsClampShadowQuality(-1) == R_SHADOW_OFF);
     CHECK(R_LightsClampShadowQuality(77) == R_SHADOW_HIGH);
     R_LightsSetMode(500);
-    CHECK(R_LightsMode() == R_LIGHT_MODE_ENHANCED);
-
-    /* Classic shows no dynamic light whatever the switch says, and the switch still turns the others off. */
-    CHECK(!R_LightsDynamicActive(1, R_LIGHT_MODE_CLASSIC));
-    CHECK(R_LightsDynamicActive(1, R_LIGHT_MODE_HYBRID));
-    CHECK(R_LightsDynamicActive(1, R_LIGHT_MODE_ENHANCED));
-    CHECK(!R_LightsDynamicActive(0, R_LIGHT_MODE_HYBRID));
+    CHECK(R_LightsMode() == R_LIGHT_MODE_DYNAMIC);
 
     R_LightsReset();
-    CHECK(R_LightsMode() == R_LIGHT_MODE_HYBRID && R_LightsShadowQuality() == R_SHADOW_OFF);
+    CHECK(R_LightsMode() == R_LIGHT_MODE_AUTHENTIC && R_LightsShadowQuality() == R_SHADOW_OFF);
+    CHECK(R_LightsBumpMaps() == 1);
+}
+
+/* With the combat lights off, the rig's sun still gets the bodies that cast its shadows. */
+static void test_rig_keeps_casters_with_combat_lights_off(void)
+{
+    R_LightFrame snap;
+    R_LightsReset();
+    R_LightsBeginFrame();
+    R_LightsAddCaster(1.0f, 2.0f, 3.0f, 20.0f);
+    R_LightsCommitFrame();
+    R_LightsSetEnabled(0);
+    R_LightsSnapshot(&snap);
+    CHECK(snap.caster_count == 0);
+    R_LightsSetMode(R_LIGHT_MODE_DYNAMIC);
+    R_LightsSnapshot(&snap);
+    CHECK(snap.count == 0 && snap.caster_count == 1);
+    R_LightsReset();
 }
 
 /* A NaN or infinite color, camera or vertex never reaches a frame, and huge coordinates add no lava. */
@@ -701,6 +715,7 @@ int main(void)
     test_non_finite_input_is_refused();
     test_afterglow_across_frame_rates();
     test_modes_and_shadow_quality();
+    test_rig_keeps_casters_with_combat_lights_off();
     test_lava_clusters_and_budget();
     test_lava_selects_nearest_in_reach();
     test_lava_yields_to_combat();

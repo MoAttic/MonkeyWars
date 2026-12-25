@@ -18,6 +18,7 @@ set(RW_RENDERER_SOURCES
     code/renderer/r_particle_lights.c
     code/renderer/r_plugin.c
     code/renderer/r_present.c
+    code/renderer/r_rig.c
     code/renderer/r_smp.c
 )
 set(RW_RENDERER_PLATFORM_SOURCES

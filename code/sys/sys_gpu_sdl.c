@@ -734,7 +734,7 @@ static bool run_once(SDL_GPUGraphicsPipeline *pipeline, SDL_GPUSampler *sampler)
                                                           .stencil_store_op = SDL_GPU_STOREOP_DONT_CARE};
         SDL_GPURenderPass *pass = SDL_BeginGPURenderPass(buffer, &color_info, 1, &depth_info);
         if (pass) {
-            static const float zeros[56];
+            static const float zeros[68];
             SDL_PushGPUVertexUniformData(buffer, 0, zeros, 40 * sizeof(float));
             SDL_PushGPUFragmentUniformData(buffer, 0, zeros, sizeof(zeros));
             SDL_BindGPUGraphicsPipeline(pass, pipeline);
@@ -1419,7 +1419,7 @@ static bool gpu_draw(const R_CommandList *commands, const SysSealRange *seals, s
     SDL_GPUGraphicsPipeline *bound_pipeline = NULL;
     SDL_GPUTexture *bound_texture = NULL;
     SDL_GPUSampler *bound_sampler = NULL;
-    float bound_uniforms[56];
+    float bound_uniforms[68];
     bool have_uniforms = false;
     /* The pass state set last: a list pass that repeats it sets nothing. */
     SDL_GPUViewport set_viewport = {0};
@@ -1511,6 +1511,7 @@ static bool gpu_draw(const R_CommandList *commands, const SysSealRange *seals, s
         camera_uniforms[36] = light_set ? 1.0f : 0.0f;
         camera_uniforms[37] = (float)normal_lo[p];
         camera_uniforms[38] = (float)normal_hi[p];
+        camera_uniforms[39] = light_set && p_desc->rig ? 1.0f : 0.0f;
         /* Pushed uniforms stay with the command buffer, so a new render pass keeps them. Bindings do not. */
         uint32_t camera_bits[40];
         _Static_assert(sizeof(camera_bits) == sizeof(camera_uniforms), "one word for each camera float");
@@ -1559,7 +1560,7 @@ static bool gpu_draw(const R_CommandList *commands, const SysSealRange *seals, s
                     shift_s == 0 ? 1.0f : shift_s <= 10 ? ldexpf(1.0f, -(int)shift_s) : ldexpf(1.0f, 16 - (int)shift_s);
                 const float scale_t =
                     shift_t == 0 ? 1.0f : shift_t <= 10 ? ldexpf(1.0f, -(int)shift_t) : ldexpf(1.0f, 16 - (int)shift_t);
-                float uniforms[56] = {state.alpha_cutoff,
+                float uniforms[68] = {state.alpha_cutoff,
                                       (float)state.alpha_compare,
                                       p_desc->fog.near_plane,
                                       p_desc->fog.far_plane,
@@ -1593,6 +1594,16 @@ static bool gpu_draw(const R_CommandList *commands, const SysSealRange *seals, s
                     uniforms[36 + k] = (float)state.combine[k];
                 memcpy(uniforms + 52, state.tint_color, sizeof(state.tint_color));
                 uniforms[55] = state.tint_amount;
+                if (light_set) {
+                    memcpy(uniforms + 56, light_set->rig_ambient, sizeof(light_set->rig_ambient));
+                    uniforms[59] = (float)light_set->rig_count;
+                    memcpy(uniforms + 60, light_set->rig_fog_color, sizeof(light_set->rig_fog_color));
+                    uniforms[63] = !p_desc->rig ? 0.0f : p_desc->rig_inward ? -1.0f : 1.0f;
+                    uniforms[64] = light_set->rig_fog_near;
+                    uniforms[65] = light_set->rig_fog_far;
+                    uniforms[66] = light_set->rig_bump ? 1.0f : 0.0f;
+                    uniforms[67] = light_set->rig_shadows ? 1.0f : 0.0f;
+                }
                 /* A batch that repeats the last one's uniforms, pipeline, texture and sampler pushes and binds nothing,
                  * so a run of draws of one material costs the draw call alone. */
                 if (!have_uniforms || memcmp(bound_uniforms, uniforms, sizeof(uniforms)) != 0) {

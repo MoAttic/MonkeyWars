@@ -742,7 +742,7 @@ static bool draw_held(const R_CommandList *commands, const SysSealRange *seals, 
     const size_t seal_range_count = seal_on ? seal_count : 0;
     size_t next_seal = 0;
     GLuint bound_texture = 0, bound_sampler = 0;
-    float bound_uniforms[56];
+    float bound_uniforms[68];
     bool have_uniforms = false;
     for (size_t p = 0; p < pass_count; ++p) {
         const R_Pass *p_desc = &passes[p];
@@ -804,6 +804,7 @@ static bool draw_held(const R_CommandList *commands, const SysSealRange *seals, 
         camera_uniforms[19] = p_desc->fog.enabled ? 1.0f : 0.0f;
         memcpy(camera_uniforms + 20, p_desc->model, sizeof(p_desc->model));
         camera_uniforms[36] = light_set ? 1.0f : 0.0f;
+        camera_uniforms[39] = light_set && p_desc->rig ? 1.0f : 0.0f;
         glBindBuffer(GL_UNIFORM_BUFFER, camera_block);
         glBufferData(GL_UNIFORM_BUFFER, (GLsizeiptr)sizeof(camera_uniforms), camera_uniforms, GL_STREAM_DRAW);
         glBindBufferBase(GL_UNIFORM_BUFFER, 0, camera_block);
@@ -850,7 +851,7 @@ static bool draw_held(const R_CommandList *commands, const SysSealRange *seals, 
             const float scale_t =
                 shift_t == 0 ? 1.0f : shift_t <= 10 ? ldexpf(1.0f, -(int)shift_t) : ldexpf(1.0f, 16 - (int)shift_t);
             /* The material block, in the layout of the shared fragment body. */
-            float uniforms[56] = {state.alpha_cutoff,
+            float uniforms[68] = {state.alpha_cutoff,
                                   (float)state.alpha_compare,
                                   p_desc->fog.near_plane,
                                   p_desc->fog.far_plane,
@@ -884,6 +885,16 @@ static bool draw_held(const R_CommandList *commands, const SysSealRange *seals, 
                 uniforms[36 + k] = (float)state.combine[k];
             memcpy(uniforms + 52, state.tint_color, sizeof(state.tint_color));
             uniforms[55] = state.tint_amount;
+            if (light_set) {
+                memcpy(uniforms + 56, light_set->rig_ambient, sizeof(light_set->rig_ambient));
+                uniforms[59] = (float)light_set->rig_count;
+                memcpy(uniforms + 60, light_set->rig_fog_color, sizeof(light_set->rig_fog_color));
+                uniforms[63] = !p_desc->rig ? 0.0f : p_desc->rig_inward ? -1.0f : 1.0f;
+                uniforms[64] = light_set->rig_fog_near;
+                uniforms[65] = light_set->rig_fog_far;
+                uniforms[66] = light_set->rig_bump ? 1.0f : 0.0f;
+                uniforms[67] = light_set->rig_shadows ? 1.0f : 0.0f;
+            }
             /* A batch that repeats the last one's uniforms, texture and sampler sets nothing again. */
             if (!have_uniforms || memcmp(bound_uniforms, uniforms, sizeof(uniforms)) != 0) {
                 glBindBuffer(GL_UNIFORM_BUFFER, material_block);

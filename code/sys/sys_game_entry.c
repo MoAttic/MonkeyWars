@@ -1011,11 +1011,12 @@ static bool live_msaa(void *user, unsigned samples, char *error, size_t capacity
     return true;
 }
 
-static void live_lighting(void *user, bool enabled, int mode, int shadow) {
+static void live_lighting(void *user, bool enabled, int mode, int shadow, bool bump) {
     (void)user;
     R_LightsSetEnabled(enabled ? 1 : 0);
     R_LightsSetMode(mode);
     R_LightsSetShadowQuality(shadow);
+    R_LightsSetBumpMaps(bump ? 1 : 0);
 }
 
 static void live_fog(void *user, int level) {

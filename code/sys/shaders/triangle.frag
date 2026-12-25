@@ -50,6 +50,9 @@ RW_UNIFORM_BLOCK(3, 0) Material {
     vec4 env_color;
     vec4 comb[4];     /* the legacy combiner selectors A B C D: cycle 0 colour, cycle 0 alpha, cycle 1 colour, cycle 1 alpha */
     vec4 tint;        /* rgb the tint colour, a the amount: a constant mix of the colour after the combiner */
+    vec4 rig_ambient; /* rgb the level rig's ambient light, w the number of rig lights at the head of the light list */
+    vec4 rig_fog;     /* rgb the rig's fog colour, w 0 without the rig, else the sign that turns the normal outward */
+    vec4 rig_range;   /* x and y the view distances where the rig's fog starts and is full, z bump maps, w shadows */
 } material;
 RW_FRAG_OUT(0) vec4 output_color;
 #if RW_HAS_SURFACE
@@ -122,9 +125,11 @@ vec3 apply_lights(vec3 baseColor, vec3 worldPos, vec3 worldNrm) {
     int lightCount = int(material.counts.y) * 65536 + int(material.counts.x);
     int casterCount = int(material.counts.w) * 65536 + int(material.counts.z);
     bool weaponPass = material.light_info.w > 0.5;
+    int rigCount = int(material.rig_ambient.w);
+    if (lightCount <= rigCount) return baseColor;
     if (!weaponPass) {
         bool reached = false;
-        for (int i = 0; i < lightCount; ++i) {
+        for (int i = rigCount; i < lightCount; ++i) {
             vec4 posRad = light_at(i * 3);
             vec3 toLight = posRad.xyz - worldPos;
             float reach = posRad.w;
@@ -142,7 +147,7 @@ vec3 apply_lights(vec3 baseColor, vec3 worldPos, vec3 worldNrm) {
     vec3 litAdd = vec3(0.0);
     vec3 litFlash = vec3(0.0);
     float backShadow = 1.0;
-    for (int i = 0; i < lightCount; ++i) {
+    for (int i = rigCount; i < lightCount; ++i) {
         vec4 posRad = light_at(i * 3);
         vec4 colInt = light_at(i * 3 + 1);
         vec4 lp = light_at(i * 3 + 2);
@@ -235,6 +240,75 @@ vec3 apply_lights(vec3 baseColor, vec3 worldPos, vec3 worldNrm) {
         return clamp(baseColor * backShadow + (baseColor * 0.90 + vec3(0.08)) * (litAdd + litFlash), 0.0, 1.0);
     }
     return clamp(baseColor * backShadow + (baseColor * 0.85 + vec3(0.15)) * litAdd, 0.0, 1.0);
+}
+#endif
+#if RW_HAS_LIGHTS
+/* How much of a directional rig light reaches the surface past the bodies that stand toward it. */
+float rig_shadow(vec3 worldPos, vec3 toward) {
+    float shade = 1.0;
+#if RW_HAS_FULL
+    int casterCount = int(material.counts.w) * 65536 + int(material.counts.z);
+    for (int c = 0; c < casterCount; ++c) {
+        vec4 caster = caster_at(c);
+        vec3 oc = caster.xyz - worldPos;
+        float proj = dot(oc, toward);
+        if (proj > 2.0) {
+            float perp = sqrt(max(dot(oc, oc) - proj * proj, 0.0));
+            shade *= mix(0.35, 1.0, smoothstep(caster.w * 0.65, caster.w * 1.25, perp));
+        }
+    }
+#endif
+    return shade;
+}
+/* The light the level rig puts on a surface: its ambient and each of its lights, wrapped a quarter past the terminator so
+ * a low poly body shows no stair there. */
+vec3 rig_light(vec3 N, vec3 worldPos) {
+    vec3 total = material.rig_ambient.rgb;
+    int count = int(material.rig_ambient.w);
+    for (int i = 0; i < count; ++i) {
+        vec4 place = light_at(i * 3);
+        vec4 colour = light_at(i * 3 + 1);
+        vec4 aim = light_at(i * 3 + 2);
+        vec3 toward = -aim.xyz;
+        float att = 1.0;
+        if (place.w > 0.0) {
+            vec3 offset = place.xyz - worldPos;
+            float dist = length(offset);
+            if (dist * place.w >= 1.0) continue;
+            toward = offset / max(dist, 1e-3);
+            att = (1.0 - dist * place.w) * (1.0 - dist * place.w);
+            if (aim.w > -1.5) att *= smoothstep(aim.w, aim.w + 0.05, dot(-toward, aim.xyz));
+        } else if (colour.w > 0.5 && material.rig_range.w > 0.5) {
+            att = rig_shadow(worldPos, toward);
+        }
+        total += colour.rgb * (att * clamp(dot(N, toward) * 0.75 + 0.25, 0.0, 1.0));
+    }
+    return min(total, vec3(1.6));
+}
+/* Tilts the normal as if the texture's brightness were height (surface gradient from screen derivatives). */
+vec3 bump_normal(vec3 N, vec3 worldPos, float height) {
+    vec3 dpdx = dFdx(worldPos);
+    vec3 dpdy = dFdy(worldPos);
+    vec3 r1 = cross(dpdy, N);
+    vec3 r2 = cross(N, dpdx);
+    float det = dot(dpdx, r1);
+    vec3 gradient = sign(det) * (dFdx(height) * r1 + dFdy(height) * r2);
+    vec3 bumped = abs(det) * N - 4.0 * gradient;
+    float len2 = dot(bumped, bumped);
+    return len2 > 1e-12 ? bumped * inversesqrt(len2) : N;
+}
+/* A textured surface under the rig: the texture and the hue of its vertex colour, without the shade baked into it. */
+vec3 rig_surface(vec4 tex, vec3 shaded) {
+    vec3 albedo = shaded;
+    float nlen2 = dot(vertex_normal, vertex_normal);
+    if (nlen2 < 0.01) return shaded;
+    vec3 N = vertex_normal * (inversesqrt(nlen2) * material.rig_fog.w);
+    if (material.combiner.x < 0.5) {
+        float peak = max(vertex_color.r, max(vertex_color.g, vertex_color.b));
+        albedo = mix(tex.rgb * (vertex_color.rgb / max(peak, 0.004)), material.tint.rgb, material.tint.a);
+        if (material.rig_range.z > 0.5) N = bump_normal(N, vertex_world, dot(tex.rgb, vec3(0.299, 0.587, 0.114)));
+    }
+    return clamp(albedo * rig_light(N, vertex_world), 0.0, 1.0);
 }
 #endif
 #if RW_HAS_FULL
@@ -339,11 +413,25 @@ void main() {
             discard;
         }
     }
+    bool rig = false;
 #if RW_HAS_LIGHTS
+    rig = abs(material.rig_fog.w) > 0.5;
+    if (rig)
+        shaded.rgb = rig_surface(tex, shaded.rgb);
     if (material.light_info.x > 0.5)
         shaded.rgb = apply_lights(shaded.rgb, vertex_world, vertex_normal);
 #endif
-    if (material.fog_color.a > 0.5) {
+    if (rig) {
+        /* The rig's atmosphere takes the place of the game's fog, by the view distance. */
+        float span = max(material.rig_range.y - material.rig_range.x, 1e-3);
+        float factor = clamp((vertex_fog - material.rig_range.x) / span, 0.0, 1.0);
+        if (material.extra.x > 1.5)
+            shaded.a *= 1.0 - factor;
+        else if (material.extra.x > 0.5)
+            shaded.rgb *= 1.0 - factor;
+        else
+            shaded.rgb = mix(shaded.rgb, material.rig_fog.rgb, factor);
+    } else if (material.fog_color.a > 0.5) {
         float factor;
         vec3 fog_rgb = material.fog_color.rgb;
 #if RW_HAS_FULL
@@ -355,7 +443,8 @@ void main() {
             /* The dynamic lights near the surface light the haze a little. */
             int light_total = int(material.counts.y) * 65536 + int(material.counts.x);
             vec3 scatter = vec3(0.0);
-            for (int i = 0; i < min(light_total, 8); ++i) {
+            int rig_total = int(material.rig_ambient.w);
+            for (int i = rig_total; i < min(light_total, rig_total + 8); ++i) {
                 vec4 pos_rad = light_at(i * 3);
                 vec4 col_int = light_at(i * 3 + 1);
                 vec3 to_light = (pos_rad.xyz - vertex_world) * pos_rad.w;

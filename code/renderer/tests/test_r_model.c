@@ -7,6 +7,7 @@
  */
 #include "renderer/r_interp.h"
 #include "renderer/r_lights.h"
+#include "renderer/r_rig.h"
 #include "renderer/r_model.h"
 #include "renderer/r_plugin.h"
 #include "test_check.h"
@@ -949,6 +950,134 @@ static void test_mirrored_faces(void) {
 }
 
 /**
+ * Two faces that meet at 45 degrees light as one smooth surface, while the game's own shade of a part it lights keeps the
+ * flat faces.
+ */
+static void test_crease_smoothing(void) {
+    Fixture f;
+    fixture_init(&f);
+    const float bent[4][3] = {{0, 0, 0}, {1, 0, 0}, {0, 1, 0}, {0, -0.70710678f, 0.70710678f}};
+    const uint16_t index[6] = {0, 1, 2, 0, 3, 1};
+    for (int i = 0; i < 4; ++i)
+        memcpy(f.vertices[i].position, bent[i], sizeof bent[i]);
+    memcpy(f.indices, index, sizeof index);
+    f.model.part_count = 1;
+    f.parts[0].index_count = 6;
+    f.parts[0].flags = PACK_PART_CPU_LIT;
+    const R_ModelHandle model = R_ModelRegister(&f.model);
+    Test_Check(model != R_MODEL_INVALID, "the bend registers");
+    view_with(0, 0.0f, 0.0f);
+    float bones[2][16];
+    translation(bones[0], 0.0f, 0.0f, 0.0f);
+    translation(bones[1], 0.0f, 0.0f, 0.0f);
+    R_ModelState s = plain_state(0);
+    s.lights = (R_LightState){.enabled = true, .diffuse_color = {1.0f, 1.0f, 1.0f},
+                              .diffuse_direction = {0.0f, 0.0f, 1.0f}};
+    R_LightsReset();
+    R_LightsBeginFrame();
+    R_LightsAdd(0.0f, 1.0f, 1.0f, 100.0f, 1.0f, 0.2f, 0.1f, 1.0f, R_LIGHT_ROCKET);
+    R_LightsCommitFrame();
+    frame_open();
+    Test_Check(R_ModelDraw(model, 0, bones, 2, &s) == MOTECH_OK, "the bend draws");
+    R_FramePacket packet = {0};
+    frame_close(&packet);
+    const R_Mesh *mesh = &packet.list.passes[0].mesh;
+    const float *seam = mesh->normals[mesh->indices[0]];
+    Test_Check(near(seam[1], 0.38268343f) && near(seam[2], 0.92387953f), "the seam takes the mean of its faces");
+    Test_Check(near(mesh->vertices[mesh->indices[0]].color[0], 1.0f), "the game's shade keeps the flat face");
+    R_FramePacketFree(&packet);
+    R_ModelRelease(model);
+    R_LightsReset();
+}
+
+/**
+ * With Level Lighting Dynamic the level's rig lights the world passes, and no menu preview. Authentic draws no rig.
+ */
+static void test_level_rig(void) {
+    Fixture f;
+    fixture_init(&f);
+    const R_ModelHandle model = R_ModelRegister(&f.model);
+    view_with(0, 0.0f, 0.0f);
+    float bones[2][16];
+    translation(bones[0], 0.0f, 0.0f, 0.0f);
+    translation(bones[1], 0.0f, 0.0f, 0.0f);
+    R_Rig rig = {.ambient = {0.5f, 0.25f, 0.125f}, .light_count = 2, .fog_near = 10.0f, .fog_far = 90.0f};
+    rig.lights[0] = (R_RigLight){.type = R_RIG_DIRECTIONAL, .direction = {0.0f, -1.0f, 0.0f},
+                                 .color = {1.0f, 0.5f, 0.25f}, .intensity = 2.0f, .shadow = true};
+    rig.lights[1] = (R_RigLight){.type = R_RIG_POINT, .position = {1.0f, 2.0f, 3.0f}, .color = {1.0f, 1.0f, 1.0f},
+                                 .intensity = 1.0f, .range = 200.0f};
+    R_RigSet(&rig);
+    for (int mode = R_LIGHT_MODE_AUTHENTIC; mode <= R_LIGHT_MODE_DYNAMIC; ++mode) {
+        R_LightsReset();
+        R_LightsSetMode(mode);
+        R_LightsBeginFrame();
+        R_LightsAdd(0.0f, 0.0f, 3.0f, 100.0f, 1.0f, 1.0f, 1.0f, 1.0f, R_LIGHT_ROCKET);
+        R_LightsCommitFrame();
+        R_ModelState s = plain_state(0);
+        frame_open();
+        Test_Check(R_ModelDraw(model, 0, bones, 2, &s) == MOTECH_OK, "a world draw");
+        s.overlay = true;
+        Test_Check(R_ModelDraw(model, 0, bones, 2, &s) == MOTECH_OK, "a preview draw");
+        R_FramePacket packet = {0};
+        frame_close(&packet);
+        const R_Pass *world = &packet.list.passes[0], *preview = &packet.list.passes[packet.list.pass_count - 1];
+        const bool dynamic = mode == R_LIGHT_MODE_DYNAMIC;
+        Test_Check(world->rig == dynamic && !preview->rig, "only a Dynamic world pass takes the rig");
+        Test_Check(world->lights->rig_on == dynamic && world->lights->rig_count == (dynamic ? 2u : 0u) &&
+                       world->lights->light_count == (dynamic ? 3u : 1u),
+                   "the rig lights head the light list");
+        if (dynamic) {
+            const R_PointLight *sun = &world->lights->lights[0], *lamp = &world->lights->lights[1];
+            Test_Check(near(sun->inv_radius, 0.0f) && near(sun->color[0], 2.0f) && near(sun->shadow, -1.0f) &&
+                           near(sun->intensity, 1.0f),
+                       "a directional light has no range, its colour carries its strength");
+            Test_Check(near(lamp->inv_radius, 0.005f) && near(lamp->position[2], 3.0f) && near(lamp->spec_scale, -2.0f),
+                       "a point light is placed and is no spot");
+            Test_Check(near(world->lights->rig_ambient[1], 0.25f) && near(world->lights->rig_fog_far, 90.0f),
+                       "the ambient and the fog travel with the pass");
+        }
+        R_FramePacketFree(&packet);
+    }
+    R_RigClear();
+    R_ModelRelease(model);
+    R_LightsReset();
+}
+
+/**
+ * Under a mirrored placement the flat normals stay turned round for the dynamic lights, and the pass tells the rig to
+ * read them outward.
+ */
+static void test_rig_reads_mirrored_faces_outward(void) {
+    Fixture f;
+    fixture_init(&f);
+    f.parts[0].flags = PACK_PART_CPU_LIT;
+    const R_ModelHandle model = R_ModelRegister(&f.model);
+    view_with(0, 0.0f, 0.0f);
+    R_Rig rig = {.ambient = {1.0f, 1.0f, 1.0f}};
+    R_RigSet(&rig);
+    R_LightsReset();
+    R_LightsSetMode(R_LIGHT_MODE_DYNAMIC);
+    const R_ModelState s = plain_state(0);
+    for (int mirror = 0; mirror < 2; ++mirror) {
+        float bones[2][16];
+        translation(bones[0], 0.0f, 0.0f, 0.0f);
+        bones[0][0] = mirror ? -1.0f : 1.0f;
+        memcpy(bones[1], bones[0], sizeof bones[1]);
+        frame_open();
+        Test_Check(R_ModelDraw(model, 0, bones, 2, &s) == MOTECH_OK, "the face draws under the rig");
+        R_FramePacket packet = {0};
+        frame_close(&packet);
+        const R_Pass *pass = &packet.list.passes[0];
+        Test_Check(pass->rig && pass->rig_inward == (mirror != 0), "only a mirrored face is read the other way");
+        Test_Check(near(pass->mesh.normals[0][2], mirror ? -1.0f : 1.0f), "the dynamic lights' normal is unchanged");
+        R_FramePacketFree(&packet);
+    }
+    R_RigClear();
+    R_ModelRelease(model);
+    R_LightsReset();
+}
+
+/**
  * Runs every check against one binding of the plugin.
  *
  * @param smp True to draw on the render thread.
@@ -972,6 +1101,9 @@ static void run(bool smp) {
     test_vertex_lighting();
     test_sharp_corner();
     test_mirrored_faces();
+    test_crease_smoothing();
+    test_level_rig();
+    test_rig_reads_mirrored_faces_outward();
     test_owner_interpolation();
     test_sky_and_ribbon();
     R_ModelShutdown();

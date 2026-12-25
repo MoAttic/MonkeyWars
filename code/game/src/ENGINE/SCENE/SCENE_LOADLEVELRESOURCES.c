@@ -60,6 +60,9 @@ extern CNavData g_navigationGraph;
 #include "COMMON/PPDECOM_UNPACKRESOURCE.H"
 #include "COMMON/LEVEL_ACTOR.H"
 #include "COMMON/GAMEPLAY_CAMERA.H"
+#include "PORT/GAME_FAIL.H"
+#include "SCENE/LEVEL_SECTIONS.H"
+#include "assets/pack_overlay.h"
 #include "COMMON/SHARED_OPTIONSSCREEN.H"
 #include "COMMON/OBJRECAT5F14.H"
 
@@ -117,6 +120,20 @@ void Scene_CollectLevelSwitches(Shared_World *world) {
         }
     }
     world->count = found;
+}
+
+/* Hands the renderer the light rig of the level: the pack's or the built in overlay. A level that is no arena has none.
+ * A bad overlay stops the run. */
+static void Scene_LoadLevelRig(uint32_t id) {
+    R_Rig rig;
+    const int status = Pack_OverlayLoad(Scene_LevelsVfs(), id, &rig);
+    if (status == MOTECH_OK) {
+        R_RigSet(&rig);
+    } else if (status == MOTECH_ERR_NOT_FOUND) {
+        R_RigClear();
+    } else {
+        G_Fatal("the lighting overlay of level %u is not valid, status %d", (unsigned)id, status);
+    }
 }
 
 /* SCENE.CPP */
@@ -471,6 +488,7 @@ scene_size_done:
 #line 450
     /* The level opens through Pack_LevelOpen on Sys_Jobs. Its sections are mapped and closed with the scene. */
     levelSet = Cache_LevelOpen((uint32_t)levelSelection);
+    Scene_LoadLevelRig((uint32_t)levelSelection);
     (world->resources.levelIndexResourceHandle) = 0;
     ((world->sceneResources) = (levelSet));
     collisionHandle = Cache_RequestSection(levelSet, LEVEL_SECTION_COLLISION, table, &Scene_BuildCollisionGeometry, &s_collisionText);

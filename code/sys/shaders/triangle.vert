@@ -8,7 +8,7 @@ RW_UNIFORM_BLOCK(1, 0) Camera {
     mat4 view_projection;
     vec4 fog_params;
     mat4 model;      /* the matrix that writes the space the lights are in, for a lit pass */
-    vec4 light_info; /* x lit, y and z the low and high 16 bits of this pass's first normal, in floats */
+    vec4 light_info; /* x lit, y and z the low and high 16 bits of this pass's first normal, in floats, w rig */
 } camera;
 #if RW_SHADER_SPIRV
 /* Model space unit normals, three floats a vertex, for every lit pass of the frame back to back. A float array and
@@ -53,6 +53,10 @@ void main() {
         vertex_fog = clamp((ndc_depth - camera.fog_params.x) / span, 0.0, 1.0);
     } else {
         vertex_fog = 0.0;
+    }
+    if (camera.light_info.w > 0.5) {
+        /* The level rig fogs by the view distance. */
+        vertex_fog = max(clip.w, 0.0);
     }
     if (camera.light_info.x > 0.5 || volumetric) {
         vec4 world = camera.model * vec4(position, 1.0);

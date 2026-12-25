@@ -1,0 +1,210 @@
+{
+ "authentic": {
+  "ambient": [
+   1,
+   1,
+   1
+  ],
+  "lights": []
+ },
+ "dynamic": {
+  "ambient": [
+   0.36,
+   0.38,
+   0.42
+  ],
+  "lights": [
+   {
+    "color": [
+     0.86,
+     0.92,
+     1.0
+    ],
+    "direction": [
+     -0.29964,
+     -0.89892,
+     -0.31962
+    ],
+    "intensity": 0.55,
+    "shadow": true,
+    "type": "directional"
+   },
+   {
+    "color": [
+     0.62,
+     0.66,
+     0.74
+    ],
+    "direction": [
+     0.53461,
+     -0.62371,
+     0.57025
+    ],
+    "intensity": 0.25,
+    "shadow": false,
+    "type": "directional"
+   },
+   {
+    "color": [
+     0.82,
+     0.92,
+     1.0
+    ],
+    "intensity": 0.9,
+    "position": [
+     -10.5,
+     4.25,
+     -0.5
+    ],
+    "range": 12.0,
+    "shadow": false,
+    "type": "point"
+   },
+   {
+    "color": [
+     0.82,
+     0.92,
+     1.0
+    ],
+    "intensity": 0.9,
+    "position": [
+     17.25,
+     15.25,
+     -32.25
+    ],
+    "range": 12.0,
+    "shadow": false,
+    "type": "point"
+   },
+   {
+    "color": [
+     0.82,
+     0.92,
+     1.0
+    ],
+    "intensity": 0.9,
+    "position": [
+     1.5,
+     12.75,
+     32.25
+    ],
+    "range": 12.0,
+    "shadow": false,
+    "type": "point"
+   },
+   {
+    "color": [
+     0.82,
+     0.92,
+     1.0
+    ],
+    "intensity": 0.9,
+    "position": [
+     21.0,
+     6.5,
+     2.5
+    ],
+    "range": 12.0,
+    "shadow": false,
+    "type": "point"
+   },
+   {
+    "color": [
+     0.82,
+     0.92,
+     1.0
+    ],
+    "intensity": 0.9,
+    "position": [
+     -19.25,
+     15.25,
+     29.25
+    ],
+    "range": 12.0,
+    "shadow": false,
+    "type": "point"
+   },
+   {
+    "color": [
+     0.82,
+     0.92,
+     1.0
+    ],
+    "intensity": 0.9,
+    "position": [
+     -1.5,
+     11.75,
+     -25.75
+    ],
+    "range": 12.0,
+    "shadow": false,
+    "type": "point"
+   },
+   {
+    "color": [
+     0.82,
+     0.92,
+     1.0
+    ],
+    "intensity": 0.9,
+    "position": [
+     10.5,
+     4.25,
+     -10.0
+    ],
+    "range": 12.0,
+    "shadow": false,
+    "type": "point"
+   },
+   {
+    "color": [
+     0.82,
+     0.92,
+     1.0
+    ],
+    "intensity": 0.9,
+    "position": [
+     10.5,
+     4.25,
+     10.0
+    ],
+    "range": 12.0,
+    "shadow": false,
+    "type": "point"
+   },
+   {
+    "color": [
+     0.82,
+     0.92,
+     1.0
+    ],
+    "intensity": 0.9,
+    "position": [
+     -15.0,
+     6.5,
+     10.0
+    ],
+    "range": 12.0,
+    "shadow": false,
+    "type": "point"
+   },
+   {
+    "color": [
+     0.82,
+     0.92,
+     1.0
+    ],
+    "intensity": 0.9,
+    "position": [
+     -21.0,
+     6.5,
+     -2.5
+    ],
+    "range": 12.0,
+    "shadow": false,
+    "type": "point"
+   }
+  ]
+ },
+ "schema": "motech.lights/1"
+}

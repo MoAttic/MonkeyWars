@@ -121,6 +121,10 @@ Each string is named by the English text of the cartridge that holds it. A key a
 - `Crosshairs/default.json` with `{"texture":"Mint.png"}` and `Textures/Mint.png` (up to 128x128 PNG; pure magenta `#FF00FF` is transparent).
 - Raw cartridge bundles (`levels/<id>/arena.bin`, `characters/<id>/model.bin`, `weapons/<id>/model.bin`) continue to be supported when byte size and cartridge layout match.
 
+## Level lighting overlays
+
+Level Lighting set to Dynamic lights an arena by `levels/NNNN/lights.json` and `levels/NNNN/atmosphere.json`. The game holds a pair for each of the 36 arenas in `code/assets/overlays/levels`, and a mod file of the same path takes its place. Ship both files or neither. `code/assets/overlays/schemas` states the two formats. Lengths are in metres, at 50 world units a metre.
+
 ## Sample mod
 
 See `examples/mods/Arcade` for a working mod demonstrating a custom crosshair, match music, menu music, a weapon model override, and a character model override.

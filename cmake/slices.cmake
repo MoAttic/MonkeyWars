@@ -111,6 +111,8 @@ function(rage_define_slices sdl_target)
     add_dependencies(rw_renderer rage_shaders)
     target_include_directories(rw_sys PRIVATE "${CMAKE_BINARY_DIR}/generated")
     add_dependencies(rw_sys rage_shaders)
+    # The overlay table that cmake/overlays.cmake wrote.
+    target_include_directories(rw_assets PRIVATE "${CMAKE_BINARY_DIR}/generated")
     # The units of one slice call the other slices, so the group is scanned until nothing stays undefined.
     add_library(rw_engine INTERFACE)
     target_link_libraries(rw_engine INTERFACE

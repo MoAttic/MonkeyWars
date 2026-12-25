@@ -17,6 +17,7 @@
 #include "SCENE/CACHE_FREEMEMORY.H"
 #include "RENDER/GETPACKSECTION.H"
 #include "COMMON/GAME_SESSION.H"
+#include "renderer/r_rig.h"
 extern void Cache_ReleaseResource(void *cache, void *resource);
 extern struct Node75 *g_regionCachedEdgePolygon;
 extern struct Node75 *g_regionCachedNormalPolygon;
@@ -76,6 +77,7 @@ void Scene_FreeSceneResources(Shared_World *sceneToFree) {
         &level->navLinksResourceHandle, &level->navVisionResourceHandle
     };
     unsigned i;
+    R_RigClear();
     firstPlayer = Playerai_GetFirstPlayer(&g_gameSession.menu[0]);
     if (firstPlayer) Player_ReleaseObjectHandles(firstPlayer);
     G_SoundStopAll();

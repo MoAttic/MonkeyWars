@@ -219,6 +219,18 @@ typedef struct {
     const R_ShadowCaster *casters;
     size_t caster_count;
     float camera[3]; /* in the same space, for the weapon pass highlight */
+    /* The level rig. Its rig_count lights are the first of lights, packed for the rig: position, one over the range (zero
+     * for a directional light), colour times intensity, casts a shadow (1 or 0), the direction of travel and the cosine
+     * of the cone (-2 when the light is no spot). A pass with rig set is lit by them in place of its baked shade, and
+     * every other pass skips them. */
+    size_t rig_count;
+    float rig_ambient[3];
+    float rig_fog_color[3];
+    float rig_fog_near; /* view distance */
+    float rig_fog_far;
+    bool rig_on;
+    bool rig_bump;    /* perturb the normal from the texture's brightness */
+    bool rig_shadows; /* the shadow casters shade the rig's shadow casting directional lights */
 } R_LightSet;
 
 /* How a pass samples a material that asks for the linear filter. Zero is the hardware filter. The three point filter is
@@ -247,6 +259,11 @@ typedef struct R_Pass {
      * before the lights see them. weapon_pass shades the first person weapon by all the lights, with its own highlight. */
     bool lit;
     bool weapon_pass;
+    /* A pass of the level's world under the light set's rig. Only a lit pass may set it. */
+    bool rig;
+    /* The pass's normals point into its faces, as a mirrored placement turns a flat face normal: the rig reads them
+     * turned back. The dynamic lights read them as they are. */
+    bool rig_inward;
     /* A pass of the menu's 3D previews: the frame draws it over the 2D draws and not under them. */
     bool overlay;
     float model[16];

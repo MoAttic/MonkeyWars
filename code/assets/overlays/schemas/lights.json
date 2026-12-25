@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "motech.lights/1",
+  "description": "The light rigs of one level. Positions and ranges are in metres. A directional light has a direction, a point light a position and a range, a spot light all of these and a cone (half angle in radians).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "authentic", "dynamic"],
+  "properties": {
+    "schema": { "const": "motech.lights/1" },
+    "authentic": { "$ref": "#/$defs/rig" },
+    "dynamic": { "$ref": "#/$defs/rig" }
+  },
+  "$defs": {
+    "vec3": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3 },
+    "rig": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ambient", "lights"],
+      "properties": {
+        "ambient": { "$ref": "#/$defs/vec3" },
+        "lights": { "type": "array", "maxItems": 64, "items": { "$ref": "#/$defs/light" } }
+      }
+    },
+    "light": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "color", "intensity", "shadow"],
+      "properties": {
+        "type": { "enum": ["directional", "point", "spot"] },
+        "color": { "$ref": "#/$defs/vec3" },
+        "intensity": { "type": "number", "minimum": 0 },
+        "shadow": { "type": "boolean" },
+        "position": { "$ref": "#/$defs/vec3" },
+        "direction": { "$ref": "#/$defs/vec3" },
+        "range": { "type": "number", "exclusiveMinimum": 0 },
+        "cone": { "type": "number", "minimum": 0, "maximum": 1.5708 }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "type": { "const": "directional" } } },
+          "then": { "required": ["direction"], "not": { "anyOf": [{ "required": ["position"] }, { "required": ["range"] }, { "required": ["cone"] }] } }
+        },
+        {
+          "if": { "properties": { "type": { "const": "point" } } },
+          "then": { "required": ["position", "range"], "not": { "anyOf": [{ "required": ["direction"] }, { "required": ["cone"] }] } }
+        },
+        {
+          "if": { "properties": { "type": { "const": "spot" } } },
+          "then": { "required": ["position", "range", "direction", "cone"] }
+        }
+      ]
+    }
+  }
+}

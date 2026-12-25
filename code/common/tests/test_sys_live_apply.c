@@ -26,7 +26,7 @@ typedef struct Platform {
     SysPresentation presentation;
     int brightness, filter;
     unsigned msaa;
-    bool lights;
+    bool lights, bump;
     int light_mode, shadow;
     int fog_level;
     int fov_all, fov_player[COM_SEAT_MAX];
@@ -138,8 +138,9 @@ static bool p_msaa(void *user, unsigned samples, char *error, size_t capacity) {
     return true;
 }
 
-static void p_lighting(void *user, bool enabled, int mode, int shadow) {
+static void p_lighting(void *user, bool enabled, int mode, int shadow, bool bump) {
     Platform *p = user;
+    p->bump = bump;
     p->lights = enabled;
     p->light_mode = mode;
     p->shadow = shadow;
@@ -275,14 +276,16 @@ static void test_graphics_live(void) {
     set(&rig, "r_textureFilter", "2");
     set(&rig, "r_msaa", "4");
     set(&rig, "r_dynamicLighting", "0");
-    set(&rig, "r_lightingMode", "2");
+    set(&rig, "r_levelLighting", "1");
     set(&rig, "r_shadowQuality", "3");
+    set(&rig, "r_bumpMaps", "0");
     set(&rig, "r_fov", "95");
     set(&rig, "r_fov2", "80");
     Test_Check(SysLive_Reconcile(&rig.live) == 0, "applies");
     Test_Check(rig.platform.brightness == 70 && rig.platform.filter == 2 && rig.platform.msaa == 4,
                "the brightness, the sampler filter and the render target samples reached the platform");
-    Test_Check(!rig.platform.lights && rig.platform.light_mode == 2 && rig.platform.shadow == 3,
+    Test_Check(!rig.platform.lights && rig.platform.light_mode == 1 && rig.platform.shadow == 3 &&
+                   !rig.platform.bump,
                "the light uniforms reached the platform");
     Test_Check(rig.platform.fov_all == 95 && rig.platform.fov_player[0] == 95 && rig.platform.fov_player[1] == 80 &&
                    rig.platform.fov_player[2] == 95,

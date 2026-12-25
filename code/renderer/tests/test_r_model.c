@@ -591,9 +591,8 @@ static void test_lights(void) {
     R_FramePacketFree(&packet);
 
     /* The weapon switch alone lights the weapon pass with no light in the frame, for its key light. */
-    R_LightsSetWeaponLighting(1);
-    R_LightsBeginFrame();
-    R_LightsCommitFrame();
+    /* A reset drops the afterglow of the earlier lights, so the frame holds none. */
+    R_LightsReset();
     frame_open();
     Test_Check(R_ModelDraw(model, 0, bones, 2, &s) == MOTECH_OK, "a world draw with no light");
     R_ModelWeaponSet(true);

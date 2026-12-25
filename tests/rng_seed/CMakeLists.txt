@@ -21,7 +21,8 @@ set(skin_units "${game}/ENGINE/GRAPHU64/GRAPHU64_BUILDLOOKATMATRIX.c"
 set_source_files_properties(${skin_units} PROPERTIES
     INCLUDE_DIRECTORIES "${root}/code/game/include"
     COMPILE_OPTIONS "-w;${RAGE_ORIGINAL_C_WARNING_FLAGS}")
-add_executable(test_frag_tag_skin test_frag_tag_skin.c ${skin_units} "${root}/code/qcommon/com_rng.c")
+add_executable(test_frag_tag_skin test_frag_tag_skin.c ${skin_units} "${root}/code/qcommon/com_rng.c"
+    "${game}/FRONTEND/RANDOM/FIGHTER_SEAT.c" "${root}/tests/fighter_seat/cast_fake.c")
 target_compile_features(test_frag_tag_skin PRIVATE c_std_23)
 target_include_directories(test_frag_tag_skin PRIVATE "${root}/code" "${root}/tests")
 target_compile_definitions(test_frag_tag_skin PRIVATE NON_MATCHING VERSION_US_REV1 _LANGUAGE_C)

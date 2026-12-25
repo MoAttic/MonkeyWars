@@ -59,7 +59,7 @@ enum { RESULTS_SWEEP_FRAMES = 13 };
 typedef struct ResultsSeat {
     char name[RESULTS_NAME_CAPACITY];
     char title[RESULTS_TITLE_CAPACITY]; /* the profile rank of a human, the difficulty of a bot */
-    int portrait;    /* menu archive record, RESULTS_PORTRAIT_FIRST to RESULTS_PORTRAIT_LAST */
+    int portrait;    /* RESULTS_PORTRAIT_FIRST to RESULTS_PORTRAIT_LAST, or PACK_PORTRAIT_FIRST plus a pack number */
     int team;        /* 0 to RESULTS_TEAM_COUNT - 1, or RESULTS_TEAM_NONE */
     int frags;
     int deaths;

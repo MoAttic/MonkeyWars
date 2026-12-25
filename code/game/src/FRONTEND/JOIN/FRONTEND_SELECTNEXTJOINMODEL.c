@@ -8,6 +8,7 @@
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/REQUESTRECAT10.H"
 #include "TYPES.H"
+#include "assets/pack_cast.h"
 #include "motech/status.h"
 #include "ui/screens/select_state.h"
 
@@ -24,19 +25,53 @@ static int join_edit_row(void) {
     return row >= 0 && row < JOIN_REQUEST_COUNT ? row : -1;
 }
 
+/** Table models of one tier. A model place from here up is a pack character, in the order of the cast. */
+static constexpr s32 JOIN_TABLE_MODELS = 17;
+
 /**
- * Seats the table entry of one tier and model into one join request.
+ * Counts the model places of one tier: the table models and the pack characters.
+ * @return The count.
+ */
+static s32 join_places(void) {
+    return JOIN_TABLE_MODELS + (s32)Pack_CastCount();
+}
+
+/**
+ * Finds the model place of a request.
+ * @param variant Tier row of the table.
+ * @param id Character number of the request.
+ * @return The place.
+ */
+static s32 join_place(s32 variant, s32 id) {
+    return id >= PACK_CHARACTER_FIRST ? JOIN_TABLE_MODELS + id - PACK_CHARACTER_FIRST
+                                      : Join_FindJoinModelIndex(variant, id);
+}
+
+/**
+ * Reads the character number of a model place.
+ * @param variant Tier row of the table.
+ * @param place Model place.
+ * @return The number, -1 for an empty table entry.
+ */
+static s32 join_place_id(s32 variant, s32 place) {
+    return place >= JOIN_TABLE_MODELS ? PACK_CHARACTER_FIRST + place - JOIN_TABLE_MODELS
+                                      : g_rewardItemTiers[variant * JOIN_TABLE_MODELS + place].id;
+}
+
+/**
+ * Seats one tier and model place into one join request.
  * @param row Join request index.
  * @param variant Tier row of the table.
- * @param model Table entry index of the model within the tier.
+ * @param place Model place within the tier.
  */
-static void join_seat_model(int row, s32 variant, s32 model) {
-    const RewardTierRow *entry = &g_rewardItemTiers[variant * 17 + model];
+static void join_seat_model(int row, s32 variant, s32 place) {
+    const char *name = place >= JOIN_TABLE_MODELS
+                           ? Pack_CastAt((size_t)(place - JOIN_TABLE_MODELS))->title
+                           : g_rewardItemTiers[variant * JOIN_TABLE_MODELS + place].text[g_gameSettings.language];
 
     g_joinRequestEntries[row].variant = variant;
-    g_joinRequestEntries[row].id = entry->id;
-    (void)snprintf(g_joinRequestEntries[row].name, sizeof g_joinRequestEntries[row].name, "%s",
-                   entry->text[g_gameSettings.language]);
+    g_joinRequestEntries[row].id = join_place_id(variant, place);
+    (void)snprintf(g_joinRequestEntries[row].name, sizeof g_joinRequestEntries[row].name, "%s", name);
     g_joinRequestEntries[row].variantC = variant;
     Select_PlayCue(3713);
 }
@@ -62,17 +97,17 @@ s32 Frontend_SelectPreviousJoinModel(void *unused0, void *unused1, void *unused2
     if (variant < 0 || variant >= 3) {
         return MOTECH_ERR_INVALID;
     }
-    model = Join_FindJoinModelIndex(variant, g_joinRequestEntries[row].id);
+    model = join_place(variant, g_joinRequestEntries[row].id);
     do {
         variant--;
         if (variant < 0) {
             variant = 2;
             model--;
             if (model < 0) {
-                model = 16;
+                model = join_places() - 1;
             }
         }
-        id = g_rewardItemTiers[variant * 17 + model].id;
+        id = join_place_id(variant, model);
     } while (id == -1);
     join_seat_model(row, variant, model);
     return 0;
@@ -99,17 +134,17 @@ s32 Frontend_SelectNextJoinModel(void *unused0, void *unused1, void *unused2, s3
     if (variant < 0 || variant >= 3) {
         return MOTECH_ERR_INVALID;
     }
-    model = Join_FindJoinModelIndex(variant, g_joinRequestEntries[row].id);
+    model = join_place(variant, g_joinRequestEntries[row].id);
     do {
         variant++;
         if (variant >= 3) {
             variant = 0;
             model++;
-            if (model >= 17) {
+            if (model >= join_places()) {
                 model = 0;
             }
         }
-        id = g_rewardItemTiers[variant * 17 + model].id;
+        id = join_place_id(variant, model);
     } while (id == -1);
     join_seat_model(row, variant, model);
     return 0;

@@ -7,6 +7,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "PORT/FIGHTER_SEAT.H"
 #include "PORT/MENU_SEAM.H"
 #include "RESULTS_ACTION.h"
 
@@ -35,7 +36,6 @@
 
 extern char *Match_UpdateRankText(s32 index);
 extern void Match_UpdateMatchCounters(s32 playerIndex, s32 counterIndex);
-extern struct PlayerSettingsOptionRow g_characterPortraitRecords[];
 extern int g_resultAchievementBadgeImages[];
 extern s32 g_selectedLevelId;
 extern void ScenarioSetup_SetCupCategory(s32 value);
@@ -221,13 +221,15 @@ static bool results_seat(int slot, ResultsSeat *seat) {
             (void)fprintf(stderr, "results: bot in slot %d has difficulty %d\n", slot, record->team);
             return false;
         }
-        (void)snprintf(seat->name, sizeof seat->name, "%.*s", (int)sizeof record->name, (const char *)record->name);
+        /* The record name may fill its bytes with no terminator, a pack title ends. */
+        const size_t room = record->look ? sizeof seat->name - 1 : sizeof record->name;
+        (void)snprintf(seat->name, sizeof seat->name, "%.*s", (int)room, Fighter_Label(record));
         for (char *at = seat->name; *at != '\0'; at++) {
             *at = (char)toupper((unsigned char)*at);
         }
         (void)snprintf(seat->title, sizeof seat->title, "%s", resultsRankText(record->team));
     }
-    seat->portrait = g_characterPortraitRecords[Key_FindKeyIndex(record->character)].portrait;
+    seat->portrait = Fighter_Portrait(record);
     seat->team = record->rank < RESULTS_TEAM_COUNT ? record->rank : RESULTS_TEAM_NONE;
     seat->frags = record->score;
     seat->deaths = record->unknown02 + record->total;

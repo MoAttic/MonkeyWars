@@ -12,6 +12,7 @@
 #include "COMMON/RUNTIME_GLOBALS.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/WORLD.H"
+#include "assets/pack_cast.h"
 #include "test_check.h"
 #include "ui/screens/results_screens.h"
 
@@ -268,7 +269,18 @@ static void save_and_refusals(void) {
     Test_Check(view.seats == 1, "an unlocked seat past the profiles is a bot");
 }
 
+/** A pack character shows its title, cut to the room of the table, and its own picture. */
+static void pack_bot(void) {
+    ResultsView view;
+    match(RESULTS_GOAL_DEATHMATCH);
+    bot(7, "Scout Of", EASY, 3)->look = 1;
+    G_ResultsSnapshot(&view);
+    order(&view, (const char *const[]){"SCOUT OF THE YA", nullptr});
+    Test_Check(view.seat[0].portrait == PACK_PORTRAIT_FIRST + PACK_CHARACTER_FIRST, "the picture of the pack");
+}
+
 int main(void) {
+    pack_bot();
     quickmatch();
     frag_tag();
     teams();

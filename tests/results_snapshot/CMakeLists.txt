@@ -1,8 +1,10 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # The results snapshot: the real G_ResultsSnapshot reads one settings record, and the test fakes only the tables and the calls
-# it names. The row actions of the same unit are not reached and the linker drops them.
+# it names. The row actions of the same unit are not reached and the linker drops them. The real seats read a faked cast.
 add_executable(test_results_snapshot test_results_snapshot.c
-    "${PROJECT_SOURCE_DIR}/code/game/src/FRONTEND/RESULTS/RESULTS_ACTION.c")
+    "${PROJECT_SOURCE_DIR}/code/game/src/FRONTEND/RESULTS/RESULTS_ACTION.c"
+    "${PROJECT_SOURCE_DIR}/code/game/src/FRONTEND/RANDOM/FIGHTER_SEAT.c"
+    "${PROJECT_SOURCE_DIR}/tests/fighter_seat/cast_fake.c")
 target_include_directories(test_results_snapshot PRIVATE "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}/tests")
 target_compile_definitions(test_results_snapshot PRIVATE NON_MATCHING VERSION_US_REV1 _LANGUAGE_C)
 target_compile_options(test_results_snapshot PRIVATE -fno-strict-aliasing -ffunction-sections -fdata-sections -UNDEBUG

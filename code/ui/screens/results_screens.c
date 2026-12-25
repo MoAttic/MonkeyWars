@@ -18,7 +18,9 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "assets/pack_cast.h"
 #include "motech/status.h"
+#include "ui/portrait_key.h"
 #include "ui/screens/console_page.h"
 #include "ui/screens/rom_text.h"
 #include "ui/screens/results_screens.h"
@@ -34,8 +36,8 @@ enum { WORDS_NAME, WORDS_TITLE, WORDS_FRAGS, WORDS_DEATHS, WORDS_FIRST, WORDS_SE
 /** Children of the page: the glass, the headings, the players, the lines, the save line, the level name and the actions. */
 enum { RESULTS_MAX_CHILDREN = 1 + 1 + RESULTS_MAX_SEATS + 1 + 1 + 1 + 1, RESULTS_ACTIONS = 3 };
 
-/** Room of one cell's words, with the literal mark before them, and of the name of an archive picture. */
-enum { RESULTS_WORDS_CAPACITY = RESULTS_TITLE_CAPACITY + 1, RESULTS_KEY_CAPACITY = 12 };
+/** Room of one cell's words, with the literal mark before them, and of a picture's key as UI_PortraitKey writes it. */
+enum { RESULTS_WORDS_CAPACITY = RESULTS_TITLE_CAPACITY + 1, RESULTS_KEY_CAPACITY = 16 };
 
 /** The rows the table has room for at the spacing of the cartridge. */
 enum { TABLE_ROWS = 4 };
@@ -223,15 +225,15 @@ static MwuiNode small_label(const char *key, UI_FontStyle bank, MwuiAlign align,
 }
 
 /**
- * Builds a picture of the menu archive. The importer names a picture by its record in four digits.
+ * Builds a picture of the menu archive or the portrait of a pack character, under the key UI_PortraitKey gives.
  * @param out Room for the picture's name.
- * @param record The archive record.
+ * @param record The archive record, or PACK_PORTRAIT_FIRST plus the number of a pack character.
  * @param alpha Draw alpha of 255.
  * @param cells The box. A picture in a stack shares the box of the stack instead.
  * @return The picture.
  */
 static MwuiNode picture_cell(char out[RESULTS_KEY_CAPACITY], int record, int alpha, MwuiCells cells) {
-    (void)snprintf(out, RESULTS_KEY_CAPACITY, "%04d", record);
+    UI_PortraitKey(record, out);
     return (MwuiNode){.kind = MWUI_IMAGE, .text_key = out, .fit = MWUI_FIT_CONTAIN, .alpha = alpha, .weight = 1.0f,
                       .cells = cells};
 }
@@ -279,7 +281,10 @@ static bool seat_valid(int index) {
         (void)fprintf(stderr, "results: seat %d has a name or title that does not end\n", index);
         return false;
     }
-    if (seat->portrait < RESULTS_PORTRAIT_FIRST || seat->portrait > RESULTS_PORTRAIT_LAST) {
+    const bool portrait_known = seat->portrait >= PACK_PORTRAIT_FIRST
+                                    ? Pack_CastByNumber(seat->portrait - PACK_PORTRAIT_FIRST) != nullptr
+                                    : seat->portrait >= RESULTS_PORTRAIT_FIRST && seat->portrait <= RESULTS_PORTRAIT_LAST;
+    if (!portrait_known) {
         (void)fprintf(stderr, "results: seat %d portrait %d\n", index, seat->portrait);
         return false;
     }

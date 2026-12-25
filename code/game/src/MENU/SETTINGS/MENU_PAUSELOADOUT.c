@@ -13,8 +13,8 @@
 #include "COMMON/RUNTIME_GLOBALS.H"
 #include "FRONTEND/RESULTS_GETWEAPONICONVALUE.H"
 #include "MENU/PAUSELOADOUT.H"
+#include "PORT/FIGHTER_SEAT.H"
 
-extern struct PlayerSettingsOptionRow g_characterPortraitRecords[];
 extern struct Model *Scene_FindActorDefinition(Shared_World *, s32, s32);
 extern s32 Player_HasProfileUnlockFlag(char *, s32);
 
@@ -165,19 +165,12 @@ int Menu_TrialLoadout(int player, int *weapons_out, int max_weapons) {
  */
 int UI_Options_GetPauseLoadout(int *portrait_out, int *weapons_out, int max_weapons) {
     const int player = pause_loadout_player();
-    s32 character;
-    s32 row;
 
     if (portrait_out) {
-        *portrait_out = -1;
+        *portrait_out = Fighter_Portrait(&g_gameSettings.playerSettings[player]);
     }
     if (max_weapons < 0) {
         max_weapons = 0;
-    }
-    character = (s32)g_gameSettings.playerSettings[player].character;
-    row = Key_FindKeyIndex(character);
-    if (portrait_out && row >= 0) {
-        *portrait_out = g_characterPortraitRecords[row].portrait;
     }
     if (!weapons_out || max_weapons == 0) {
         return 0;

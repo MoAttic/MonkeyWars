@@ -6,6 +6,8 @@
 
 #include <stdio.h>
 
+#include "assets/pack_cast.h"
+#include "ui/portrait_key.h"
 #include "ui/screens/console_page.h"
 
 /** The slots of a rack, and the pages that can wear the console: every options page and every player page. */
@@ -26,6 +28,8 @@ static ConsoleFrame s_frame;
 static WrappedPage s_wrapped[WRAPPED_PAGES];
 /** The image keys of the archive pictures the bays show, by record. */
 static char s_keys[256][8];
+/** The image keys of the portraits of pack characters, by place in the cast. */
+static char s_pack_keys[PACK_CAST_MAX][16];
 
 /** The glass of the page and the steel around it. */
 static const MwuiNode k_glass[] = {PAGE_SCREEN_GLASS(90, 187)};
@@ -44,6 +48,23 @@ static const char *record_key(int record) {
     }
     (void)snprintf(s_keys[record], sizeof s_keys[record], "%04d", record);
     return s_keys[record];
+}
+
+/**
+ * Names the portrait of the fighter bay.
+ * @param portrait An archive record, or PACK_PORTRAIT_FIRST plus the number of a pack character.
+ * @return The image key, or nullptr for a number that is neither.
+ */
+static const char *portrait_key(int portrait) {
+    if (portrait < PACK_PORTRAIT_FIRST) {
+        return record_key(portrait);
+    }
+    const int place = portrait - PACK_PORTRAIT_FIRST - PACK_CHARACTER_FIRST;
+    if (place < 0 || place >= PACK_CAST_MAX) {
+        return nullptr;
+    }
+    UI_PortraitKey(portrait, s_pack_keys[place]);
+    return s_pack_keys[place];
 }
 
 /**
@@ -103,7 +124,7 @@ static int build_bays(MwuiNode out[BAY_NODES]) {
             out[count++] = glass[i];
         }
         if (s_frame.portrait >= 0) {
-            out[count++] = picture(record_key(s_frame.portrait), (MwuiCells){20, 38, 28, 33});
+            out[count++] = picture(portrait_key(s_frame.portrait),(MwuiCells){20, 38, 28, 33});
         }
         for (int i = 0; i < s_frame.badges && i < CONSOLE_FRAME_BADGES; i++) {
             out[count++] = picture(record_key(s_frame.badge[i]), (MwuiCells){52, (float)(19 + 14 * i), 27, 11});

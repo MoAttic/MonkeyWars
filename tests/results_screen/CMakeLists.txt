@@ -14,6 +14,7 @@ function(add_results_screen_program name)
         "${PROJECT_SOURCE_DIR}/code/qcommon/com_seat.c"
         "${PROJECT_SOURCE_DIR}/code/qcommon/com_viewport.c"
         "${PROJECT_SOURCE_DIR}/code/qcommon/com_surface.c"
+        "${PROJECT_SOURCE_DIR}/tests/fighter_seat/cast_fake.c"
         ${ARGN})
     target_include_directories(${name} PRIVATE "${PROJECT_SOURCE_DIR}" "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}/tests")
     target_compile_definitions(${name} PRIVATE RESULTS_SOURCE_ROOT="${PROJECT_SOURCE_DIR}")
@@ -30,7 +31,8 @@ foreach(test_case IN LISTS results_cases)
 endforeach()
 
 # The row actions of the game unit are not reached and the linker drops them.
-add_results_screen_program(test_results_screen_game "${PROJECT_SOURCE_DIR}/code/game/src/FRONTEND/RESULTS/RESULTS_ACTION.c")
+add_results_screen_program(test_results_screen_game "${PROJECT_SOURCE_DIR}/code/game/src/FRONTEND/RESULTS/RESULTS_ACTION.c"
+    "${PROJECT_SOURCE_DIR}/code/game/src/FRONTEND/RANDOM/FIGHTER_SEAT.c")
 target_compile_definitions(test_results_screen_game PRIVATE RESULTS_GAME_SNAPSHOT NON_MATCHING VERSION_US_REV1 _LANGUAGE_C)
 target_compile_options(test_results_screen_game PRIVATE -fno-strict-aliasing -ffunction-sections -fdata-sections
     -idirafter "${PROJECT_SOURCE_DIR}/code/game/include")

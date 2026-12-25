@@ -1,0 +1,54 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/**
+ * @module Who sits in a seat. See PORT/FIGHTER_SEAT.H.
+ */
+#include <stdio.h>
+
+#include "PORT/FIGHTER_SEAT.H"
+#include "PORT/GAME_FAIL.H"
+#include "COMMON/GAMEPLAY_SETTINGS.H"
+#include "COMMON/REQUESTRECAT10.H"
+#include "COMMON/RESULTSOPTIONSSCREEN.H"
+#include "assets/pack_cast.h"
+
+extern struct PlayerSettingsOptionRow g_characterPortraitRecords[];
+
+/** The last character number of the cartridge, and the bytes of a pack name a record takes. */
+enum { SEAT_CARTRIDGE_LAST = 18, SEAT_NAME_BYTES = 8 };
+
+void Fighter_Seat(Shared_PlayerSettingsRecord *record, int number) {
+    if (number >= 0 && number <= SEAT_CARTRIDGE_LAST) {
+        record->character = (s8)number;
+        record->look = 0;
+        return;
+    }
+    const Pack_Character *character = Pack_CastByNumber(number);
+    if (!character) {
+        G_Fatal("fighter: no character has the number %d", number);
+    }
+    record->character = FIGHTER_BODY_CHARACTER;
+    record->look = (u8)(number - PACK_CHARACTER_FIRST + 1);
+    (void)snprintf((char *)record->name, SEAT_NAME_BYTES + 1, "%s", character->title);
+}
+
+int Fighter_Number(const Shared_PlayerSettingsRecord *record) {
+    return record->look ? PACK_CHARACTER_FIRST + record->look - 1 : record->character;
+}
+
+const char *Fighter_Label(const Shared_PlayerSettingsRecord *record) {
+    if (!record->look) {
+        return (const char *)record->name;
+    }
+    const Pack_Character *character = Pack_CastByNumber(Fighter_Number(record));
+    if (!character) {
+        G_Fatal("fighter: no character has the look %d", record->look);
+    }
+    return character->title;
+}
+
+int Fighter_Portrait(const Shared_PlayerSettingsRecord *record) {
+    if (record->look) {
+        return PACK_PORTRAIT_FIRST + Fighter_Number(record);
+    }
+    return g_characterPortraitRecords[Key_FindKeyIndex(record->character)].portrait;
+}

@@ -6,7 +6,9 @@ if(NOT CMAKE_SIZEOF_VOID_P EQUAL 8 OR NOT TARGET motech_core)
 endif()
 add_executable(test_results_quit test_results_quit.c
     "${PROJECT_SOURCE_DIR}/code/game/src/FRONTEND/RESULTS/RESULTS_ACTION.c"
-    "${PROJECT_SOURCE_DIR}/code/game/src/MENU/OPTIONTRANSITION/OPTIONTRANSITION.c")
+    "${PROJECT_SOURCE_DIR}/code/game/src/MENU/OPTIONTRANSITION/OPTIONTRANSITION.c"
+    "${PROJECT_SOURCE_DIR}/code/game/src/FRONTEND/RANDOM/FIGHTER_SEAT.c"
+    "${PROJECT_SOURCE_DIR}/tests/fighter_seat/cast_fake.c")
 target_include_directories(test_results_quit PRIVATE "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}/tests")
 target_compile_definitions(test_results_quit PRIVATE NON_MATCHING VERSION_US_REV1 _LANGUAGE_C)
 target_compile_options(test_results_quit PRIVATE -fno-strict-aliasing -ffunction-sections -fdata-sections -UNDEBUG

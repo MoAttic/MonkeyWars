@@ -11,6 +11,7 @@
 #include "COMMON/HOST_LIBC.H"
 #include "COMMON/CHANNEL.H"
 #include "COMMON/KILL_LINE.H"
+#include "PORT/FIGHTER_SEAT.H"
 
 /** Start the actor effect and attach optional source-specific resources; the European cartridges pick
     each resource from a per-language table. */
@@ -58,7 +59,7 @@ void Player_StartSourceEffect(void *actor, void *effectSource) {
 
     payload = state->effectPayload;
     (void)snprintf((char *)payload, sizeof state->effectPayload, ((void *)(g_playerSourceEffectOwnerFormat)),
-                  (char *)((Shared_PlayerSettingsRecord *)(source->record))->name);
+                  Fighter_Label((Shared_PlayerSettingsRecord *)(source->record)));
     Player_CollapseKillSpaces((char *)payload);
 #line 107
     Camera_PostScreenMessage(g_gameSession.players, ((struct GameplayCamera *)(state->view)), payload);

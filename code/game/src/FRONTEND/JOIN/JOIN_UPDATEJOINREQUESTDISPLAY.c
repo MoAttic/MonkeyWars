@@ -8,6 +8,8 @@
 #include "COMMON/EFFECTRENDER.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "TYPES.H"
+#include "PORT/FIGHTER_SEAT.H"
+#include "assets/pack_cast.h"
 
 #include "COMMON/LONE/G_LANGUAGEINDEX.H"
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
@@ -34,11 +36,12 @@ void Join_SeatJoinRequests(void) {
                 player->locked = 1;
                 player->enabled = 1;
                 player->slot = slot;
-                player->character = (s8)g_joinRequestEntries[i].id;
                 player->team = g_joinRequestEntries[i].variant;
                 player->rank = g_joinRequestEntries[i].word8;
                 player->variant = g_joinRequestEntries[i].variantC;
                 (void)snprintf((char *)player->name, sizeof player->name, "%s", g_joinRequestEntries[i].name);
+                /* After the name: a pack character names its seat itself. */
+                Fighter_Seat(player, g_joinRequestEntries[i].id);
                 slot--;
             }
         }
@@ -50,7 +53,7 @@ void Join_SeatJoinRequests(void) {
 /* Gives a human the model and costume of the first join request. The request dealer only deals models the game offers. */
 void Join_TakeFirstJoinRequestModel(Shared_PlayerSettingsRecord *player) {
     if (g_joinRequestEntries[0].id >= 0) {
-        player->character = (s8)g_joinRequestEntries[0].id;
+        Fighter_Seat(player, g_joinRequestEntries[0].id);
         player->variant = g_joinRequestEntries[0].variantC;
     }
 }
@@ -65,11 +68,17 @@ void Join_ApplyQuickmatchBotCharacters(const int *characters, s32 count) {
     for (i = 0; i < count; i++) {
         s32 id = characters[i];
         s32 tier = Quickmatch_TierOrStop(g_joinRequestEntries[i].variant);
-        s32 col = Key_FindKeyIndex(id);
+        s32 col;
         if (tier < 0) {
             return;
         }
         g_joinRequestEntries[i].id = id;
+        /* A pack character has no row in the base table, and Fighter_Seat names its seat. */
+        if (id >= PACK_CHARACTER_FIRST) {
+            g_joinRequestEntries[i].name[0] = '\0';
+            continue;
+        }
+        col = Key_FindKeyIndex(id);
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
         (void)snprintf(g_joinRequestEntries[i].name, sizeof g_joinRequestEntries[i].name, "%s",
                        (const char *)((void **)g_joinPlayerNamesLocalized[tier * 17 + col].names)[g_gameSettings.language]);

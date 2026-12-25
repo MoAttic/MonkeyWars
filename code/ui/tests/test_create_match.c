@@ -19,6 +19,7 @@
 #include "motech/engine.h"
 #include "ui_test_pack.h"
 #include "../archive_art.h"
+#include "../preview_fit.h"
 #include "../screens/match_ids.h"
 #include "../screens/pause_ids.h"
 #include "../screens/select_state.h"
@@ -34,8 +35,11 @@ static struct {
     int picture[RECORDS]; /* the quads that drew each archive picture */
     int part[RECORDS];    /* the alpha of the last of them */
     int opaque[RECORDS];  /* those drawn at full alpha */
+    MwuiRect span[RECORDS]; /* the box around every quad of each archive picture */
+    MwuiRect rock;          /* the box around every quad of the rock */
 } s_drawn;
 
+static const uint8_t *s_rock; /* the pixels of the rock the backdrop draws */
 static uint8_t s_pictures[RECORDS][PICTURE * PICTURE * 4];
 static uint8_t s_font[(UI_FONT_COLUMNS * GLYPH_CELL) * (UI_FONT_ROWS * GLYPH_CELL) * 4];
 static UI_SelectState s_game;
@@ -84,6 +88,16 @@ static int r_camera(void *self, const MoTechCamera *camera) {
     (void)self, (void)camera;
     return MOTECH_OK;
 }
+/** Grows a box around a quad. A box with no area takes the quad's. */
+static void cover(MwuiRect *box, const MoTechQuad *quad) {
+    const MwuiRect at = {quad->dst.x, quad->dst.y, quad->dst.x + quad->dst.w, quad->dst.y + quad->dst.h};
+    if (box->x1 <= box->x0) {
+        *box = at;
+        return;
+    }
+    *box = (MwuiRect){fminf(box->x0, at.x0), fminf(box->y0, at.y0), fmaxf(box->x1, at.x1), fmaxf(box->y1, at.y1)};
+}
+
 static int r_quad(void *self, const MoTechQuad *quad) {
     (void)self;
     /* A letter of a line a few pixels long can round to no width. */
@@ -96,11 +110,14 @@ static int r_quad(void *self, const MoTechQuad *quad) {
     if (!quad->image)
         return MOTECH_OK;
     s_drawn.glyphs += quad->image->rgba == s_font;
+    if (quad->image->rgba == s_rock)
+        cover(&s_drawn.rock, quad);
     for (int i = 0; i < RECORDS; i++) {
         if (quad->image->rgba == s_pictures[i]) {
             s_drawn.picture[i]++;
             s_drawn.part[i] = quad->color.a;
             s_drawn.opaque[i] += quad->color.a == 255;
+            cover(&s_drawn.span[i], quad);
         }
     }
     return MOTECH_OK;
@@ -153,6 +170,7 @@ static UI_Assets *fixture_assets(void) {
         skins[i] = (MoTechImage){(uint32_t)spec->width, (uint32_t)spec->height, pixels};
     }
     Test_Check(UI_AssetsBorrow(skins, banks, &metrics, art, &assets) == MOTECH_OK, "the assets wrap the fixture");
+    s_rock = UI_AssetsRock(assets)->rgba;
     for (int i = 0; i < RECORDS; i++) {
         char key[8];
         (void)snprintf(key, sizeof key, "%04d", i);
@@ -329,7 +347,7 @@ static void check_paired_bays(void) {
 
 /**
  * At every size the bay of a seat, which is the scissor of its portrait, is whole pixels on the target, clear of the rack
- * beside it and the shape of the cartridge panel.
+ * beside it and stretched with the window, and the portrait fitted into it keeps the shape the camera draws.
  */
 static void check_bay_crop(void) {
     static const MwuiCells panels[UI_SELECT_PLAYERS] = {{18, 15, 34, 79}, {232, 15, 35, 79}, {18, 128, 34, 79}, {232, 128, 35, 79}};
@@ -344,12 +362,77 @@ static void check_bay_crop(void) {
                        "a bay is whole pixels on the target");
             const MwuiRect rack = mwui_page_box((MwuiRect){0.0f, 0.0f, w, h}, racks[i]);
             Test_Check(bay.x1 <= rack.x0 || bay.x0 >= rack.x1, "a bay stops at its rack");
-            /* a cell of the 284 by 222 page over the centred 4:3 rectangle; each edge is rounded to a pixel */
-            const float unit = fminf(w / 4.0f, h / 3.0f);
-            const float cell_w = 4.0f * unit / 284.0f, cell_h = 3.0f * unit / 222.0f;
-            Test_Check(fabsf((bay.x1 - bay.x0) - panels[i].w * cell_w) <= 1.0f &&
-                           fabsf((bay.y1 - bay.y0) - panels[i].h * cell_h) <= 1.0f,
-                       "a bay has the shape of the cartridge panel its camera is fitted from");
+            /* a cell of the 284 by 222 page over the whole window; each edge is rounded to a pixel */
+            const float cell_w = w / 284.0f, cell_h = h / 222.0f;
+            Test_Check(fabsf(bay.x0 - panels[i].x * cell_w) <= 0.5f && fabsf(bay.y0 - panels[i].y * cell_h) <= 0.5f &&
+                           fabsf(bay.x1 - (panels[i].x + panels[i].w) * cell_w) <= 0.5f &&
+                           fabsf(bay.y1 - (panels[i].y + panels[i].h) * cell_h) <= 0.5f,
+                       "a bay stretches with the window");
+            const MwuiRect panel = {panels[i].x, panels[i].y, panels[i].x + panels[i].w, panels[i].y + panels[i].h};
+            PreviewFit fit;
+            Test_Check(preview_fit(w, h, panel, bay, &fit) &&
+                           fabsf(fit.scale_x * w / (fit.scale_y * h) - 4.0f / 3.0f) < 1e-3f,
+                       "a stretched bay does not stretch its portrait");
+        }
+    }
+}
+
+/** Checks that a picture was drawn over exactly some cells of a page stretched to the window, to the pixel. */
+static void check_spans(const char *key, MwuiCells cells, float w, float h) {
+    const MwuiRect at = s_drawn.span[picture_of(key)];
+    const float cell_w = w / 284.0f, cell_h = h / 222.0f;
+    Test_Check(fabsf(at.x0 - cells.x * cell_w) <= 1.0f && fabsf(at.y0 - cells.y * cell_h) <= 1.0f &&
+                   fabsf(at.x1 - (cells.x + cells.w) * cell_w) <= 1.0f && fabsf(at.y1 - (cells.y + cells.h) * cell_h) <= 1.0f,
+               "a picture of the page stretches with the window");
+}
+
+/**
+ * Character select and weapon select with every seat taken on wide, odd and tall windows: the rock fills the window, the
+ * consoles stand at its two sides without meeting, what stands between them stays clear of the racks and no row leaves the
+ * window.
+ * @param assets The assets.
+ */
+static void check_widescreen(const UI_Assets *assets) {
+    static const float sizes[][2] = {{20000, 10984}, {1337, 777}, {419, 1999}, {1920, 1080}};
+    static const int owners[] = {UI_SELECT_OWNER_CHARACTER, UI_SELECT_OWNER_EQUIPMENT};
+    memset(&s_game, 0, sizeof s_game);
+    for (int i = 0; i < UI_SELECT_ROSTER; i++)
+        s_game.open[i] = true;
+    for (int i = 0; i < UI_SELECT_PLAYERS; i++) {
+        s_game.seat[i] = (UI_SelectSeat){.seated = true, .choosing = true, .cell = 4 * i, .costumes = 3};
+        s_game.loadout[i] = (UI_SelectLoadout){.seated = true, .choosing = true, .badge = {169, 171, 179, 154, 152}};
+    }
+    for (size_t p = 0; p < sizeof owners / sizeof owners[0]; p++) {
+        open_page(owners[p]);
+        for (size_t s = 0; s < sizeof sizes / sizeof sizes[0]; s++) {
+            const float w = sizes[s][0], h = sizes[s][1];
+            memset(&s_drawn, 0, sizeof s_drawn);
+            Test_Check(UI_SceneEmit(assets, &k_api, w, h) == MOTECH_OK, "the page draws");
+            Test_Check(s_drawn.rock.x0 <= 0.0f && s_drawn.rock.y0 <= 0.0f && s_drawn.rock.x1 >= w && s_drawn.rock.y1 >= h,
+                       "the rock fills the window");
+            check_spans(UI_ART_CONSOLE_LEFT, (MwuiCells){2, 2, 100, 217}, w, h);
+            check_spans(UI_ART_CONSOLE_RIGHT, (MwuiCells){182, 2, 100, 217}, w, h);
+            Test_Check(s_drawn.span[picture_of(UI_ART_CONSOLE_LEFT)].x1 < s_drawn.span[picture_of(UI_ART_CONSOLE_RIGHT)].x0,
+                       "the consoles do not meet");
+            /* the racks end at cell 85 on the left and start at cell 199 on the right */
+            const float inner_left = floorf(85.0f * w / 284.0f + 0.5f), inner_right = floorf(199.0f * w / 284.0f + 0.5f);
+            if (owners[p] == UI_SELECT_OWNER_CHARACTER) {
+                const MwuiRect grid = s_drawn.span[picture_of(UI_ART_CELL)];
+                Test_Check(grid.x0 > inner_left && grid.x1 < inner_right, "the portrait grid stands between the racks");
+            } else {
+                for (int i = 0; i < UI_SELECT_PLAYERS; i++) {
+                    MwuiRect item;
+                    Test_Check(UI_SelectViewportRect(UI_SELECT_ID_EQUIP_ITEM_VIEW + i, w, h, &item) == MOTECH_OK &&
+                                   item.x0 > inner_left && item.x1 < inner_right,
+                               "the item turns between the racks");
+                }
+            }
+            UI_SceneRow rows[MAX_IDS];
+            const int count = UI_SceneRows(UI_LAYER_MENU, rows, MAX_IDS);
+            Test_Check(count > 0, "the page lists its rows");
+            for (int i = 0; i < count; i++)
+                Test_Check(rows[i].x0 >= 0.0f && rows[i].y0 >= 0.0f && rows[i].x1 <= 1.0f && rows[i].y1 <= 1.0f,
+                           "no row is clipped off the window");
         }
     }
 }
@@ -585,6 +668,7 @@ int main(void) {
     check_characters(assets);
     check_paired_bays();
     check_bay_crop();
+    check_widescreen(assets);
     check_loadouts(assets);
     check_arenas(assets);
     check_options(assets);

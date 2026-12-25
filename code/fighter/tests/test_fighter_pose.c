@@ -1,0 +1,187 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/**
+ * @file test_fighter_pose.c
+ * @brief The pose over the real ozz table: rest, the motion layers, shoot and pain on the upper
+ * body, the aim, the portrait, the death clip, skinning and the refusals. The character is made in
+ * code.
+ */
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "fighter/fighter_pose.h"
+#include "fighter_fixture.h"
+#include "motech/status.h"
+#include "motech_ozz.h"
+
+#define CHECK(condition)                                                                           \
+    do {                                                                                           \
+        if (!(condition)) {                                                                        \
+            fprintf(stderr, "%s:%d: %s\n", __FILE__, __LINE__, #condition);                        \
+            exit(1);                                                                               \
+        }                                                                                          \
+    } while (0)
+
+constexpr float BLEND = 0.15f;
+static const FighterInput STANDING = {.grounded = true};
+
+static bool near(float a, float b) {
+    return fabsf(a - b) < 0.02f;
+}
+
+/* The turn of a rotation around x, y or z, for a rotation around that axis alone. */
+static float turn(MoTechQuat q, int axis) {
+    const float part = axis == 0 ? q.x : axis == 1 ? q.y : q.z;
+    return 2.0f * atan2f(q.w < 0.0f ? -part : part, fabsf(q.w));
+}
+
+/* How far up the facing of a tag points. */
+static float rise(const FighterRig *rig, const FighterPose *pose, Pack_TagId tag) {
+    MoTechPose at;
+    FighterRig_Tag(rig, FighterPose_Joints(pose), tag, &at);
+    return motech_quat_rotate(at.rotation, motech_vec3(0.0f, 0.0f, 1.0f)).y;
+}
+
+/* One step from a fresh reset at rest, then one step of the given input and length. */
+static const MoTechPose *after(FighterPose *pose, FighterInput input, float seconds) {
+    FighterPose_Reset(pose);
+    CHECK(FighterPose_Step(pose, &STANDING, 0.0f) == MOTECH_OK);
+    CHECK(FighterPose_Step(pose, &input, seconds) == MOTECH_OK);
+    return FighterPose_Joints(pose);
+}
+
+static void rest(const FighterFixture *f, const FighterRig *rig, FighterPose *pose) {
+    const MoTechPose *joints = after(pose, STANDING, 0.1f);
+    for (int j = 0; j < FIXTURE_JOINTS; j++) {
+        CHECK(motech_vec3_length(motech_vec3_sub(joints[j].position, f->bind[j].position)) < 0.01f);
+        CHECK(fabsf(motech_quat_dot(joints[j].rotation, f->bind[j].rotation)) > 0.999f);
+    }
+    float skin[FIXTURE_JOINTS][16];
+    FighterRig_Skin(rig, joints, skin);
+    for (int j = 0; j < FIXTURE_JOINTS; j++) {
+        for (int i = 0; i < 16; i++) {
+            CHECK(near(skin[j][i], i % 5 == 0 ? 1.0f : 0.0f));
+        }
+    }
+    MoTechPose muzzle;
+    FighterRig_Tag(rig, joints, PACK_TAG_MUZZLE, &muzzle);
+    CHECK(near(muzzle.position.x, -0.2f) && near(muzzle.position.y, 1.4f) &&
+          near(muzzle.position.z, 0.6f));
+}
+
+static void motion(FighterPose *pose) {
+    FighterInput input = STANDING;
+    input.along = 1.0f;
+    (void)after(pose, input, BLEND);
+    CHECK(FighterPose_Step(pose, &input, 0.075f) == MOTECH_OK);
+    CHECK(near(turn(FighterPose_Joints(pose)[FIXTURE_LEG_LEFT].rotation, 0), 0.12f));
+
+    input.along = -1.0f; /* backward: from the first frame down into the last one */
+    (void)after(pose, input, BLEND);
+    CHECK(FighterPose_Step(pose, &input, 0.0625f) == MOTECH_OK);
+    CHECK(near(turn(FighterPose_Joints(pose)[FIXTURE_LEG_LEFT].rotation, 0), 0.3f));
+
+    input = STANDING;
+    input.side = 1.0f;
+    CHECK(near(turn(after(pose, input, BLEND)[FIXTURE_LEG_LEFT].rotation, 2), -0.5f));
+    input.side = -1.0f;
+    CHECK(near(turn(after(pose, input, BLEND)[FIXTURE_LEG_LEFT].rotation, 2), 0.5f));
+
+    input = STANDING;
+    input.grounded = false;
+    CHECK(near(turn(after(pose, input, BLEND)[FIXTURE_LEG_LEFT].rotation, 0), -1.0f));
+
+    input = STANDING;
+    input.crouched = true;
+    CHECK(near(after(pose, input, BLEND / 2.0f)[FIXTURE_HIPS].position.y, 0.8f));
+    CHECK(near(FighterPose_Before(pose)[FIXTURE_HIPS].position.y, 1.0f));
+}
+
+static void upper_body(FighterPose *pose) {
+    FighterInput input = STANDING;
+    input.hurts = 1;
+    const MoTechPose *joints = after(pose, input, 0.01f);
+    /* the aim takes back 0.8 of the lean */
+    CHECK(turn(joints[FIXTURE_CHEST].rotation, 0) > 0.04f);
+    CHECK(turn(joints[FIXTURE_CHEST].rotation, 0) < 0.15f);
+    CHECK(near(turn(joints[FIXTURE_LEG_RIGHT].rotation, 0), 0.0f));
+    CHECK(FighterPose_Step(pose, &input, 1.0f) == MOTECH_OK);
+    CHECK(near(turn(joints[FIXTURE_CHEST].rotation, 0), 0.0f));
+
+    input = STANDING;
+    input.shots = 1;
+    joints = after(pose, input, 0.01f);
+    CHECK(near(turn(joints[FIXTURE_ARM].rotation, 0), -0.3f));
+    CHECK(near(turn(joints[FIXTURE_LEG_RIGHT].rotation, 0), 0.0f));
+
+    /* the first step after a reset takes the counters as they are */
+    FighterPose_Reset(pose);
+    CHECK(FighterPose_Step(pose, &input, 0.01f) == MOTECH_OK);
+    CHECK(near(turn(FighterPose_Joints(pose)[FIXTURE_ARM].rotation, 0), 0.0f));
+}
+
+static void aim_and_portrait(const FighterRig *rig, FighterPose *pose) {
+    FighterInput input = STANDING;
+    input.pitch = 0.5f;
+    (void)after(pose, input, 0.01f);
+    CHECK(rise(rig, pose, PACK_TAG_MUZZLE) > sinf(0.3f));
+    CHECK(rise(rig, pose, PACK_TAG_HEAD) > rise(rig, pose, PACK_TAG_CHEST));
+
+    MoTechPose most[FIXTURE_JOINTS];
+    input.pitch = 1.04719755f;
+    memcpy(most, after(pose, input, 0.01f), sizeof(most));
+    input.pitch = 1.5f;
+    CHECK(memcmp(most, after(pose, input, 0.01f), sizeof(most)) == 0);
+
+    input.portrait = true;
+    input.grounded = false;
+    const MoTechPose *joints = after(pose, input, 0.01f);
+    CHECK(near(turn(joints[FIXTURE_HEAD].rotation, 1), 0.5f));
+    CHECK(near(turn(joints[FIXTURE_CHEST].rotation, 0), 0.0f));
+    CHECK(near(turn(joints[FIXTURE_LEG_LEFT].rotation, 0), 0.0f));
+}
+
+static void death_and_refusals(const MoTechAnimationApi *api, FighterFixture *f,
+                               const FighterRig *rig, FighterPose *pose) {
+    MoTechQuat turns[FIXTURE_JOINTS];
+    CHECK(FighterRig_Death(rig, 0.0f, turns, FIXTURE_JOINTS) == MOTECH_OK);
+    CHECK(near(turn(turns[FIXTURE_HIPS], 2), 0.0f));
+    CHECK(FighterRig_Death(rig, 10.0f, turns, FIXTURE_JOINTS) == MOTECH_OK);
+    CHECK(near(turn(turns[FIXTURE_HIPS], 2), 0.9f));
+    CHECK(FighterRig_Death(rig, 0.0f, turns, FIXTURE_JOINTS - 1) == MOTECH_ERR_INVALID);
+    CHECK(FighterPose_Step(pose, &STANDING, -1.0f) == MOTECH_ERR_INVALID);
+
+    char why[128] = "";
+    FighterRig *refused = nullptr;
+    MoTechAnimationApi blind = *api;
+    blind.capabilities = MOTECH_ANIMATION_CAP_EQUAL_BITS;
+    CHECK(FighterRig_Create(&blind, &f->fighter, &refused, why, sizeof(why)) ==
+          MOTECH_ERR_CONTRACT);
+    CHECK(refused == nullptr && strstr(why, "no aim") != nullptr);
+    f->fighter.clips[PACK_CLIP_PAIN].frames = 0;
+    CHECK(FighterRig_Create(api, &f->fighter, &refused, why, sizeof(why)) == MOTECH_ERR_INVALID);
+    CHECK(refused == nullptr && strstr(why, "pain") != nullptr);
+}
+
+int main(void) {
+    MoTechOzz *ozz = nullptr;
+    CHECK(motech_ozz_create(&ozz) == MOTECH_OK);
+    const MoTechAnimationApi *api = motech_ozz_api(ozz);
+    static FighterFixture fixture;
+    FighterFixture_Make(&fixture);
+    char why[128] = "";
+    FighterRig *rig = nullptr;
+    CHECK(FighterRig_Create(api, &fixture.fighter, &rig, why, sizeof(why)) == MOTECH_OK);
+    FighterPose *pose = nullptr;
+    CHECK(FighterPose_Create(rig, &pose) == MOTECH_OK);
+    rest(&fixture, rig, pose);
+    motion(pose);
+    upper_body(pose);
+    aim_and_portrait(rig, pose);
+    death_and_refusals(api, &fixture, rig, pose);
+    FighterPose_Destroy(pose);
+    FighterRig_Destroy(rig);
+    motech_ozz_destroy(ozz);
+    return 0;
+}

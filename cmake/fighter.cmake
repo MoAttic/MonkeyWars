@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# The animation and physics plugins of pack characters, from the MoTech source that cmake/motech.cmake fetched.
+# ozz-animation and Jolt Physics are declared here first, with the pins of the plugin files, so that FetchContent in the
+# plugins takes the shared or offline source folder of rage_dep.
+rage_dep(ozz https://github.com/guillaumeblanc/ozz-animation.git 744eb9d99f606eda849acb0b1204f7a3dc20bca1
+    SOURCE_SUBDIR media)
+rage_dep(JoltPhysics https://github.com/jrouwe/JoltPhysics.git cf16769bb0ede9c45d57d06068ff0689e9702f5c
+    SOURCE_SUBDIR Build EXCLUDE_FROM_ALL SYSTEM)
+
+set(MOTECH_OZZ_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+set(MOTECH_JOLT_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+set(CMAKE_COMPILE_WARNING_AS_ERROR OFF)
+foreach(plugin ozz jolt)
+    add_subdirectory("${motech_SOURCE_DIR}/plugins/${plugin}" "${CMAKE_BINARY_DIR}/_deps/motech_${plugin}-build"
+        EXCLUDE_FROM_ALL)
+endforeach()
+unset(CMAKE_COMPILE_WARNING_AS_ERROR)

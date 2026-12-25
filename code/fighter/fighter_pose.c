@@ -1,0 +1,470 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/**
+ * @file fighter_pose.c
+ * @brief The pose of pack characters. The motion clips blend by weights that move with time, pain
+ * takes over the upper body once, shoot adds to it once, and two aim solves turn the chest and the
+ * head to the pitch of the look.
+ */
+#include "fighter/fighter_pose.h"
+
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "motech/status.h"
+
+enum { MOVE_IDLE, MOVE_RUN, MOVE_LEFT, MOVE_RIGHT, MOVE_JUMP, MOVE_CROUCH, MOVE_COUNT };
+/* The sample buffers: one for each motion, then these. */
+enum { SAMPLE_PAIN = MOVE_COUNT, SAMPLE_SHOOT, SAMPLE_RESULT, SAMPLE_COUNT };
+
+static const Pack_ClipId MOVE_CLIPS[MOVE_COUNT] = {PACK_CLIP_IDLE_BREATH, PACK_CLIP_RUN,
+                                                   PACK_CLIP_STRAFE_LEFT, PACK_CLIP_STRAFE_RIGHT,
+                                                   PACK_CLIP_JUMP,        PACK_CLIP_CROUCH};
+static const char *const CLIP_NAMES[PACK_CLIP_COUNT] = {
+    "portrait", "idle_breath", "run",   "strafe_left", "strafe_right",
+    "jump",     "crouch",      "shoot", "pain",        "death"};
+
+constexpr float BLEND_SECONDS = 0.15f;
+constexpr float RATE_LEAST = 0.4f;
+constexpr float AIM_METRES = 20.0f;
+constexpr float CHEST_WEIGHT = 0.8f;
+constexpr float HEAD_WEIGHT = 0.6f;
+constexpr float PITCH_MOST = 1.04719755f; /* 60 degrees */
+constexpr float STOPPED = -1.0f;          /* the time of a clip that does not play */
+
+struct FighterRig {
+    const MoTechAnimationApi *api;
+    const Pack_Fighter *source;
+    MoTechSkeletonId skeleton;
+    MoTechClipId clips[PACK_CLIP_COUNT];
+    float seconds[PACK_CLIP_COUNT];
+    float *under;             /* the weight of each joint below a layer of the upper body */
+    MoTechTransform *scratch; /* one pose for the death clip */
+};
+
+struct FighterPose {
+    const FighterRig *rig;
+    float weight[MOVE_COUNT], time[MOVE_COUNT];
+    float shoot, pain, portrait;
+    uint32_t shots, hurts;
+    bool fresh;               /* no step since the reset */
+    MoTechTransform *samples; /* SAMPLE_COUNT poses */
+    MoTechPose *joints, *before;
+};
+
+/* The place of b, given in the space of a, in the space that holds a. */
+static MoTechPose compose(MoTechPose a, MoTechPose b) {
+    return (MoTechPose){motech_vec3_add(a.position, motech_quat_rotate(a.rotation, b.position)),
+                        motech_quat_normalize(motech_quat_mul(a.rotation, b.rotation))};
+}
+
+static int refuse(char *why, size_t capacity, const char *reason, int status) {
+    if (why != nullptr && capacity > 0) {
+        (void)snprintf(why, capacity, "fighter pose: %s (%d)", reason, status);
+    }
+    return status;
+}
+
+/* A looping clip gets its first frame again at the end, so it closes without a jump. */
+static int make_clip(FighterRig *rig, int id) {
+    const Pack_Clip *clip = &rig->source->clips[id];
+    const size_t joints = rig->source->joint_count;
+    if (clip->frames == 0 || !(clip->rate > 0.0f) || clip->keys == nullptr) {
+        return MOTECH_ERR_INVALID;
+    }
+    const size_t count = (size_t)clip->frames + (clip->loop ? 1u : 0u);
+    MoTechClipTrack *tracks = calloc(joints, sizeof(*tracks));
+    MoTechVec3Key *positions = calloc(joints * count, sizeof(*positions));
+    MoTechQuatKey *rotations = calloc(joints * count, sizeof(*rotations));
+    int status = MOTECH_ERR_NOMEM;
+    if (tracks != nullptr && positions != nullptr && rotations != nullptr) {
+        for (size_t j = 0; j < joints; j++) {
+            for (size_t k = 0; k < count; k++) {
+                const float *row = clip->keys[(k % clip->frames) * joints + j];
+                const float at = (float)k / clip->rate;
+                positions[j * count + k] = (MoTechVec3Key){at, motech_vec3(row[0], row[1], row[2])};
+                rotations[j * count + k] = (MoTechQuatKey){
+                    at, motech_quat_normalize(motech_quat(row[3], row[4], row[5], row[6]))};
+            }
+            tracks[j] = (MoTechClipTrack){.positions = &positions[j * count],
+                                          .rotations = &rotations[j * count],
+                                          .position_count = (uint32_t)count,
+                                          .rotation_count = (uint32_t)count};
+        }
+        /* one frame that does not loop still lasts a frame */
+        rig->seconds[id] = (float)(count > 1 ? count - 1 : 1) / clip->rate;
+        const MoTechClipDesc desc = {rig->skeleton, rig->seconds[id], tracks, joints};
+        status = rig->api->clip_create(rig->api->self, &desc, &rig->clips[id]);
+    }
+    free(tracks);
+    free(positions);
+    free(rotations);
+    return status;
+}
+
+int FighterRig_Create(const MoTechAnimationApi *api, const Pack_Fighter *source, FighterRig **out,
+                      char *why, size_t capacity) {
+    if (out != nullptr) {
+        *out = nullptr;
+    }
+    if (api == nullptr || source == nullptr || out == nullptr) {
+        return refuse(why, capacity, "a null argument", MOTECH_ERR_INVALID);
+    }
+    if ((api->capabilities & MOTECH_ANIMATION_CAP_IK) == 0) {
+        return refuse(why, capacity, "the animation plugin has no aim", MOTECH_ERR_CONTRACT);
+    }
+    const uint32_t joints = source->joint_count;
+    if (joints == 0 || source->model.bone_count != joints) {
+        return refuse(why, capacity, "the model and the rig differ in bones", MOTECH_ERR_FORMAT);
+    }
+    for (int tag = 0; tag < PACK_TAG_COUNT; tag++) {
+        if (source->tags[tag].joint >= joints) {
+            return refuse(why, capacity, "a tag names no joint", MOTECH_ERR_FORMAT);
+        }
+    }
+    FighterRig *rig = calloc(1, sizeof(*rig));
+    if (rig == nullptr) {
+        return refuse(why, capacity, "no memory", MOTECH_ERR_NOMEM);
+    }
+    rig->api = api;
+    rig->source = source;
+    rig->under = calloc(joints, sizeof(*rig->under));
+    rig->scratch = calloc(joints, sizeof(*rig->scratch));
+    int status = MOTECH_ERR_NOMEM;
+    const char *reason = "no memory";
+    if (rig->under != nullptr && rig->scratch != nullptr) {
+        for (uint32_t j = 0; j < joints; j++) {
+            rig->under[j] = fmaxf(0.0f, 1.0f - source->upper[j]);
+        }
+        const MoTechSkeletonDesc desc = {source->joints, joints};
+        status = api->skeleton_create(api->self, &desc, &rig->skeleton);
+        reason = "the skeleton is refused";
+        for (int id = 0; status == MOTECH_OK && id < PACK_CLIP_COUNT; id++) {
+            status = make_clip(rig, id);
+            reason = CLIP_NAMES[id];
+        }
+    }
+    if (status != MOTECH_OK) {
+        FighterRig_Destroy(rig);
+        return refuse(why, capacity, reason, status);
+    }
+    *out = rig;
+    return MOTECH_OK;
+}
+
+void FighterRig_Destroy(FighterRig *rig) {
+    if (rig == nullptr) {
+        return;
+    }
+    for (int id = 0; id < PACK_CLIP_COUNT; id++) {
+        if (rig->clips[id] != 0) {
+            (void)rig->api->clip_destroy(rig->api->self, rig->clips[id]);
+        }
+    }
+    if (rig->skeleton != 0) {
+        (void)rig->api->skeleton_destroy(rig->api->self, rig->skeleton);
+    }
+    free(rig->under);
+    free(rig->scratch);
+    free(rig);
+}
+
+int FighterPose_Create(const FighterRig *rig, FighterPose **out) {
+    if (rig == nullptr || out == nullptr) {
+        return MOTECH_ERR_INVALID;
+    }
+    *out = nullptr;
+    const size_t joints = rig->source->joint_count;
+    FighterPose *pose = calloc(1, sizeof(*pose));
+    if (pose == nullptr) {
+        return MOTECH_ERR_NOMEM;
+    }
+    pose->rig = rig;
+    pose->samples = calloc(joints * SAMPLE_COUNT, sizeof(*pose->samples));
+    pose->joints = calloc(joints, sizeof(*pose->joints));
+    pose->before = calloc(joints, sizeof(*pose->before));
+    if (pose->samples == nullptr || pose->joints == nullptr || pose->before == nullptr) {
+        FighterPose_Destroy(pose);
+        return MOTECH_ERR_NOMEM;
+    }
+    FighterPose_Reset(pose);
+    *out = pose;
+    return MOTECH_OK;
+}
+
+void FighterPose_Destroy(FighterPose *pose) {
+    if (pose == nullptr) {
+        return;
+    }
+    free(pose->samples);
+    free(pose->joints);
+    free(pose->before);
+    free(pose);
+}
+
+static void stand_idle(FighterPose *pose) {
+    for (int i = 0; i < MOVE_COUNT; i++) {
+        pose->weight[i] = i == MOVE_IDLE ? 1.0f : 0.0f;
+        pose->time[i] = 0.0f;
+    }
+    pose->shoot = STOPPED;
+    pose->pain = STOPPED;
+}
+
+void FighterPose_Reset(FighterPose *pose) {
+    const Pack_Fighter *source = pose->rig->source;
+    stand_idle(pose);
+    pose->portrait = STOPPED;
+    pose->fresh = true;
+    memcpy(pose->joints, source->bind, source->joint_count * sizeof(*pose->joints));
+    memcpy(pose->before, source->bind, source->joint_count * sizeof(*pose->before));
+}
+
+/* A time folded into a looping clip, or held at the ends of one that plays once. */
+static float fold(const FighterRig *rig, Pack_ClipId id, float time) {
+    const float length = rig->seconds[id];
+    if (!rig->source->clips[id].loop) {
+        return fminf(fmaxf(time, 0.0f), length);
+    }
+    const float left = fmodf(time, length);
+    return left < 0.0f ? left + length : left;
+}
+
+static MoTechTransform *buffer(const FighterPose *pose, int sample) {
+    return &pose->samples[(size_t)sample * pose->rig->source->joint_count];
+}
+
+static int sample(const FighterPose *pose, Pack_ClipId id, float time, int into) {
+    const FighterRig *rig = pose->rig;
+    return rig->api->sample(rig->api->self, rig->clips[id], time, buffer(pose, into),
+                            rig->source->joint_count);
+}
+
+/* The share of each motion that the input asks for. */
+static void wanted(const FighterInput *input, float out[MOVE_COUNT]) {
+    memset(out, 0, MOVE_COUNT * sizeof(*out));
+    if (!input->grounded) {
+        out[MOVE_JUMP] = 1.0f;
+        return;
+    }
+    if (input->crouched) {
+        out[MOVE_CROUCH] = 1.0f;
+        return;
+    }
+    const float along = fabsf(input->along), side = fabsf(input->side);
+    const float move = fminf(hypotf(along, side), 1.0f);
+    out[MOVE_IDLE] = 1.0f - move;
+    if (move > 0.0f) {
+        const float share = move / (along + side);
+        out[MOVE_RUN] = along * share;
+        out[input->side > 0.0f ? MOVE_RIGHT : MOVE_LEFT] = side * share;
+    }
+}
+
+static void move_weights(FighterPose *pose, const FighterInput *input, float seconds) {
+    float target[MOVE_COUNT];
+    wanted(input, target);
+    const float step = seconds / BLEND_SECONDS;
+    const float pace = fmaxf(RATE_LEAST, fminf(hypotf(input->along, input->side), 1.0f));
+    for (int i = 0; i < MOVE_COUNT; i++) {
+        const bool silent = pose->weight[i] == 0.0f;
+        const float gap = target[i] - pose->weight[i];
+        pose->weight[i] = fabsf(gap) <= step ? target[i] : pose->weight[i] + copysignf(step, gap);
+        float rate = 1.0f;
+        if (i == MOVE_RUN) {
+            rate = input->along < 0.0f ? -pace : pace;
+        } else if (i == MOVE_LEFT || i == MOVE_RIGHT) {
+            rate = pace;
+        }
+        /* a motion that comes in starts at its first frame */
+        pose->time[i] =
+            silent ? 0.0f : fold(pose->rig, MOVE_CLIPS[i], pose->time[i] + seconds * rate);
+    }
+}
+
+/* shoot and pain play once from the step that sees their counter change. */
+static float once(const FighterPose *pose, Pack_ClipId id, float time, float seconds,
+                  bool started) {
+    if (started) {
+        return 0.0f;
+    }
+    if (time < 0.0f || time + seconds > pose->rig->seconds[id]) {
+        return STOPPED;
+    }
+    return time + seconds;
+}
+
+static int blend_body(FighterPose *pose) {
+    const FighterRig *rig = pose->rig;
+    const float *under = pose->pain >= 0.0f ? rig->under : nullptr;
+    MoTechBlendLayer layers[MOVE_COUNT + 2];
+    size_t count = 0;
+    for (int i = 0; i < MOVE_COUNT; i++) {
+        if (pose->weight[i] > 0.0f) {
+            const int status = sample(pose, MOVE_CLIPS[i], pose->time[i], i);
+            if (status != MOTECH_OK) {
+                return status;
+            }
+            layers[count++] = (MoTechBlendLayer){buffer(pose, i), under, pose->weight[i], 0};
+        }
+    }
+    if (pose->pain >= 0.0f) {
+        const int status = sample(pose, PACK_CLIP_PAIN, pose->pain, SAMPLE_PAIN);
+        if (status != MOTECH_OK) {
+            return status;
+        }
+        layers[count++] =
+            (MoTechBlendLayer){buffer(pose, SAMPLE_PAIN), rig->source->upper, 1.0f, 0};
+    }
+    if (pose->shoot >= 0.0f) {
+        const int status = sample(pose, PACK_CLIP_SHOOT, pose->shoot, SAMPLE_SHOOT);
+        if (status != MOTECH_OK) {
+            return status;
+        }
+        layers[count++] =
+            (MoTechBlendLayer){buffer(pose, SAMPLE_SHOOT), rig->source->upper, 1.0f, 1};
+    }
+    return rig->api->blend(rig->api->self, rig->skeleton, layers, count,
+                           buffer(pose, SAMPLE_RESULT), rig->source->joint_count);
+}
+
+/* The places in the space of the model from the places in the space of the parents. */
+static void place(FighterPose *pose) {
+    const Pack_Fighter *source = pose->rig->source;
+    const MoTechTransform *local = buffer(pose, SAMPLE_RESULT);
+    for (uint32_t j = 0; j < source->joint_count; j++) {
+        const MoTechPose own = {local[j].position, local[j].rotation};
+        const int32_t parent = source->joints[j].parent;
+        pose->joints[j] = parent < 0 ? own : compose(pose->joints[parent], own);
+    }
+}
+
+/* Turns the joint of a tag so that the line from the start tag along the facing of the joint runs
+ * at the pitch. The turn of the aimed tag holds the axes of the model at rest. */
+static int aim(FighterPose *pose, Pack_TagId aimed, Pack_TagId start, float weight, float pitch) {
+    const FighterRig *rig = pose->rig;
+    const Pack_Tag *tag = &rig->source->tags[aimed];
+    MoTechPose from;
+    FighterRig_Tag(rig, pose->joints, start, &from);
+    const MoTechPose joint = pose->joints[tag->joint];
+    const MoTechVec3 way = motech_vec3(0.0f, sinf(pitch), cosf(pitch));
+    const MoTechAimIk ik = {
+        .joint = tag->joint,
+        .target = motech_vec3_add(from.position, motech_vec3_scale(way, AIM_METRES)),
+        .pole = motech_vec3(0.0f, 1.0f, 0.0f),
+        .forward = motech_quat_rotate(tag->rotation, motech_vec3(0.0f, 0.0f, 1.0f)),
+        .up = motech_quat_rotate(tag->rotation, motech_vec3(0.0f, 1.0f, 0.0f)),
+        .offset = motech_quat_rotate(motech_quat_inverse(joint.rotation),
+                                     motech_vec3_sub(from.position, joint.position)),
+        .weight = weight};
+    const int status = rig->api->aim_ik(rig->api->self, rig->skeleton, &ik,
+                                        buffer(pose, SAMPLE_RESULT), rig->source->joint_count);
+    if (status < 0) {
+        return status;
+    }
+    place(pose);
+    return MOTECH_OK;
+}
+
+static int step_match(FighterPose *pose, const FighterInput *input, float seconds) {
+    pose->portrait = STOPPED;
+    move_weights(pose, input, seconds);
+    pose->shoot = once(pose, PACK_CLIP_SHOOT, pose->shoot, seconds,
+                       !pose->fresh && input->shots != pose->shots);
+    pose->pain = once(pose, PACK_CLIP_PAIN, pose->pain, seconds,
+                      !pose->fresh && input->hurts != pose->hurts);
+    int status = blend_body(pose);
+    if (status != MOTECH_OK) {
+        return status;
+    }
+    place(pose);
+    const float pitch = fminf(fmaxf(input->pitch, -PITCH_MOST), PITCH_MOST);
+    status = aim(pose, PACK_TAG_CHEST, PACK_TAG_MUZZLE, CHEST_WEIGHT, pitch);
+    return status != MOTECH_OK ? status
+                               : aim(pose, PACK_TAG_HEAD, PACK_TAG_HEAD, HEAD_WEIGHT, pitch);
+}
+
+/* portrait plays alone, with no aim. */
+static int step_portrait(FighterPose *pose, float seconds) {
+    pose->portrait = pose->portrait < 0.0f
+                         ? 0.0f
+                         : fold(pose->rig, PACK_CLIP_PORTRAIT, pose->portrait + seconds);
+    stand_idle(pose);
+    const int status = sample(pose, PACK_CLIP_PORTRAIT, pose->portrait, SAMPLE_RESULT);
+    if (status != MOTECH_OK) {
+        return status;
+    }
+    place(pose);
+    return MOTECH_OK;
+}
+
+int FighterPose_Step(FighterPose *pose, const FighterInput *input, float seconds) {
+    if (pose == nullptr || input == nullptr || !isfinite(seconds) || seconds < 0.0f ||
+        !isfinite(input->along) || !isfinite(input->side) || !isfinite(input->pitch)) {
+        return MOTECH_ERR_INVALID;
+    }
+    const size_t bytes = pose->rig->source->joint_count * sizeof(*pose->joints);
+    memcpy(pose->before, pose->joints, bytes);
+    const int status =
+        input->portrait ? step_portrait(pose, seconds) : step_match(pose, input, seconds);
+    if (status != MOTECH_OK) {
+        return status;
+    }
+    if (pose->fresh) {
+        memcpy(pose->before, pose->joints, bytes);
+        pose->fresh = false;
+    }
+    pose->shots = input->shots;
+    pose->hurts = input->hurts;
+    return MOTECH_OK;
+}
+
+const MoTechPose *FighterPose_Joints(const FighterPose *pose) {
+    return pose->joints;
+}
+
+const MoTechPose *FighterPose_Before(const FighterPose *pose) {
+    return pose->before;
+}
+
+int FighterRig_Death(const FighterRig *rig, float seconds, MoTechQuat *turns, size_t joint_count) {
+    if (rig == nullptr || turns == nullptr || joint_count != rig->source->joint_count ||
+        !isfinite(seconds) || seconds < 0.0f) {
+        return MOTECH_ERR_INVALID;
+    }
+    const int status =
+        rig->api->sample(rig->api->self, rig->clips[PACK_CLIP_DEATH],
+                         fminf(seconds, rig->seconds[PACK_CLIP_DEATH]), rig->scratch, joint_count);
+    if (status != MOTECH_OK) {
+        return status;
+    }
+    for (size_t j = 0; j < joint_count; j++) {
+        turns[j] = rig->scratch[j].rotation;
+    }
+    return MOTECH_OK;
+}
+
+void FighterRig_Skin(const FighterRig *rig, const MoTechPose *joints, float (*out)[16]) {
+    const Pack_Model *model = &rig->source->model;
+    for (uint32_t j = 0; j < rig->source->joint_count; j++) {
+        const float *bind = model->bind[j];
+        for (int column = 0; column < 4; column++) {
+            const float *in = &bind[column * 4];
+            const MoTechVec3 turned =
+                motech_quat_rotate(joints[j].rotation, motech_vec3(in[0], in[1], in[2]));
+            const MoTechVec3 moved =
+                motech_vec3_add(turned, motech_vec3_scale(joints[j].position, in[3]));
+            out[j][column * 4] = moved.x;
+            out[j][column * 4 + 1] = moved.y;
+            out[j][column * 4 + 2] = moved.z;
+            out[j][column * 4 + 3] = in[3];
+        }
+    }
+}
+
+void FighterRig_Tag(const FighterRig *rig, const MoTechPose *joints, Pack_TagId tag,
+                    MoTechPose *out) {
+    const Pack_Tag *at = &rig->source->tags[tag];
+    *out = compose(joints[at->joint], (MoTechPose){at->position, at->rotation});
+}

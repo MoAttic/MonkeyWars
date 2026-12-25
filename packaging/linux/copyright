@@ -13,3 +13,7 @@ Copyright: monkeywars contributors
 License: GPL-3.0-or-later
  On Debian systems, the complete text of the GNU General Public License
  version 3 can be found in /usr/share/common-licenses/GPL-3.
+Comment: ozz-animation and Jolt Physics are linked statically into the program.
+ Their licence texts are in
+ /usr/lib/games/monkeywars/licenses/ozz-animation/LICENSE and
+ /usr/lib/games/monkeywars/licenses/jolt-physics/LICENSE.

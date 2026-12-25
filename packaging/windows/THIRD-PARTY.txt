@@ -6,6 +6,8 @@ libultraship (Fast3D renderer sources, built without the grey bridge; see SOURCE
 Dear ImGui           MIT
 Monocypher           BSD-2-Clause / CC0
 stb                  MIT / public domain
+ozz-animation 0.17.0 MIT
+Jolt Physics 5.7.0   MIT
 prism-processor      MIT
 SoftRDP              MIT with BSD-3-Clause and MIT notices for derived material
 nlohmann_json 3.11.3 MIT

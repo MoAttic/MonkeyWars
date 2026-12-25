@@ -17,6 +17,8 @@ retain their original notices and licenses. See PROVENANCE.md for data origin.
 | SDL3 HIDAPI Autoconf macros | Unused by this CMake build | GPL-2.0-or-later with their stated exceptions; original notices retained |
 | Pixel Sagas Turok font (title wordmark) | Free font by Pixel Sagas, https://www.pixelsagas.com/; rendered into docs/assets/monkeywars-logo.png and the setup wizard (font files not redistributed) | SIL Open Font License 1.1; packaging/linux/licenses/pixel-sagas-turok/OFL.txt |
 | Monocypher | 4.0.2, unchanged in the UDP plugin of the engine source (`plugins/netudp/vendor/monocypher`), fetched by CMake | BSD-2-Clause or CC0-1.0; packaging/linux/licenses/monocypher/LICENCE.txt |
+| ozz-animation | 744eb9d99f606eda849acb0b1204f7a3dc20bca1 (0.17.0), fetched by CMake for the animation plugin of the engine source | MIT; packaging/linux/licenses/ozz-animation/LICENSE |
+| Jolt Physics | cf16769bb0ede9c45d57d06068ff0689e9702f5c (5.7.0), fetched by CMake for the physics plugin of the engine source | MIT; packaging/linux/licenses/jolt-physics/LICENSE |
 
 GPL-2.0-or-later permits selecting GPL version 3 when combining the audio
 primitives with the project. No GPL-2.0-only code was found in the tracked tree.
@@ -30,7 +32,8 @@ media and fonts are neither linked nor shipped here (the upstream test notices
 include public-domain/permissive test code, OFL-1.1 font data, and separately
 licensed sample media). These are not part of the project's GPL grant.
 
-Every build fetches, never copies: MoTech (the engine core and its UDP plugin, pinned in `cmake/motech.cmake`), SDL3,
+Every build fetches, never copies: MoTech (the engine core and its plugins, pinned in `cmake/motech.cmake`),
+ozz-animation and Jolt Physics (pinned in `cmake/fighter.cmake`), SDL3,
 the installer kit (MIT, pinned in `cmake/install.cmake`)
 and stb 0bc88af (MIT or public domain). The game source itself is owned code in code/game (PROVENANCE.md). The audio
 origin record is in PROVENANCE.md.
@@ -46,6 +49,8 @@ the Debian copyright files collected by `packaging/linux/bundle.cmake`).
 | SDL3 (pin above) | static in `monkeywars` | zlib | licenses/sdl3/LICENSE |
 | MoTech | static in `monkeywars` | see the MoTech repository | licenses/motech/LICENSE |
 | stb | static in `monkeywars` | MIT or public domain | licenses/stb/LICENSE |
+| ozz-animation (pin above) | static in `monkeywars` | MIT | licenses/ozz-animation/LICENSE |
+| Jolt Physics (pin above) | static in `monkeywars` | MIT | licenses/jolt-physics/LICENSE |
 | Monocypher | static in `monkeywars` | BSD-2-Clause or CC0-1.0 | licenses/monocypher/LICENCE.txt |
 | Pixel Sagas Turok (title wordmark) | rendered artwork in setup wizard and README | OFL-1.1 | licenses/pixel-sagas-turok/OFL.txt |
 | zlib | lib/libz.so.1 | zlib | licenses/libz/copyright |

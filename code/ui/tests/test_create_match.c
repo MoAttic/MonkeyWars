@@ -542,13 +542,13 @@ static void check_characters(const UI_Assets *assets) {
                "the steel bays stand on both sides of the glass");
     /* At 1920 by 1080 one column of squares stands on each side of the three of the grid, each 6 squares of 34 cells high.
      * The squares at the ends of the glass are drawn in bands, so their pixels are counted and not their quads. */
-    const int square = picture_of(UI_ART_CELL);
+    const long square = picture_of(UI_ART_CELL);
     const float side = 34.0f * 1080.0f / 222.0f;
     Test_Check(fabsf(s_drawn.area[square] / (side * side) - 30.0f) < 0.5f,
                "the grid has eighteen squares and a column beside it on each side");
     Test_Check(s_drawn.most[square] == 80 && s_drawn.alphas[square][80 * 38 / 100],
                "the squares beside the grid are fainter than its own");
-    Test_Check(s_drawn.alphas[square][3],"the squares clear with the glass at its ends");
+    Test_Check(s_drawn.alphas[square][3], "the squares clear with the glass at its ends");
     Test_Check(shows(UI_ART_MEDALLION_LEFT) && shows(UI_ART_MEDALLION_RIGHT), "each strap has its round button");
     Test_Check(shows("0035") && shows("0022") && shows("0032") && shows("0027") && shows(UI_ART_PORTRAIT_RANDOM) && !shows("0021"),
                "the unlocked characters and the question mark have their portraits and a locked one has none");

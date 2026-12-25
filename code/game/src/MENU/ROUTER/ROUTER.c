@@ -40,7 +40,8 @@ int G_MenuAction(int owner, const MwuiAction *action) {
     case 33:
         return G_MenuTitleAction(owner, action);
     case 20037:
-        return MOTECH_OK; /* the match start wipe takes every press and answers none */
+    case 20038:
+        return MOTECH_OK; /* the match start and results wipes take every press and answer none */
     case 1:
     case 11:
     case 14:

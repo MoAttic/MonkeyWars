@@ -20,6 +20,7 @@
 #include "ui/ui_screen.h"
 
 extern void Player_InitializeProfiles(void);
+extern void G_ResultsFrameTick(void);
 
 enum { MAP = 10, CHARACTER_SELECT = 7, SEATS = 4 };
 
@@ -63,8 +64,32 @@ int UI_ScreenOpen(int owner)
 int UI_ScreenClose(int owner)
 {
     s_closed = owner;
-    s_top = -1;
+    if (owner == s_top) {
+        s_top = -1;
+    }
     return MOTECH_OK;
+}
+
+int UI_ScreenCut(int owner, UI_CutHow how)
+{
+    (void)owner;
+    (void)how;
+    return MOTECH_OK;
+}
+
+int UI_ScreenRefresh(int owner)
+{
+    (void)owner;
+    return MOTECH_OK;
+}
+
+/** Ends the trial and steps the sweep over it until the results page opens. */
+static void open_results(void)
+{
+    Achieve_OpenResultsFrontend();
+    Test_Check(s_top != RESULTS_OWNER_PREVIEW, "no page opens under the sweep");
+    for (int frame = 0; frame < RESULTS_SWEEP_FRAMES; frame++)
+        G_ResultsFrameTick();
 }
 
 int G_MenuOpenCharacterSelect(void)
@@ -161,14 +186,14 @@ int main(void)
         won(1, 6);
         s_top = -1;
         s_releases = 0;
-        Achieve_OpenResultsFrontend();
+        open_results();
         Test_Check(s_top == RESULTS_OWNER_PREVIEW && s_saves == 1 && s_releases == 0, "the results open on a saved trial");
         Test_Check(G_MenuResultsAction(RESULTS_OWNER_PREVIEW, &leave[i]) == MOTECH_OK && s_closed == RESULTS_OWNER_PREVIEW &&
                        s_top == MAP && s_releases == 1,
                    "leaving the results ends the match and opens the trial map");
     }
     won(1, 35);
-    Achieve_OpenResultsFrontend();
+    open_results();
     Test_Check(G_MenuResultsAction(RESULTS_OWNER_PREVIEW, &leave[0]) == MOTECH_OK && s_top == CHARACTER_SELECT && s_selects == 1,
                "the last trial leads to character select");
     return 0;

@@ -80,6 +80,12 @@ void G_MenuClosed(int owner);
 void G_MenuFrameTick(void);
 
 /**
+ * Sweeps the finished match to black with the menu whoosh, then opens a results screen.
+ * @param owner Screen 17 or 18.
+ */
+void G_ResultsOpen(int owner);
+
+/**
  * Reports whether the native frontend currently owns the screen.
  * @return true while any frontend screen is active.
  */

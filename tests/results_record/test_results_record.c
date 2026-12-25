@@ -11,6 +11,7 @@
 #include "COMMON/RUNTIME_GLOBALS.H"
 #include "COMMON/SETTINGSRECAT24.H"
 #include "COMMON/SHARED_GAMESLOT.H"
+#include "audio/s_events.h"
 #include "input/in_pakfmt.h"
 #include "motech/status.h"
 #include "test_check.h"
@@ -19,6 +20,7 @@
 #include "ui/ui_screen.h"
 
 extern void Player_InitializeProfiles(void);
+extern void G_ResultsFrameTick(void);
 extern void Defs_SetBitValue(u8 *bitArray, s32 index, s32 value);
 
 enum { SLOTS = 8, ARENA = 6, BOSS_ARENA = 9, SHOTS = 80, CAP = 99999, NO_TEAM = 0xFF, MODE_TWO_PLAYER_TRIAL = 2 };
@@ -32,7 +34,7 @@ enum { PICTURE_ARENA = 113, PICTURE_SUICIDES = 146, PICTURE_KILLS = 148, PICTURE
 /** The first weapon level, in profile bytes counted from the first medal bit. Two medals raise it to 2. */
 enum { FIRST_WEAPON_LEVEL = 13 };
 
-static int s_top, s_opens, s_saves;
+static int s_top, s_opens, s_saves, s_cuts, s_cue;
 static Profile s_saved;
 
 int Pak_PlayerSave(int slot, int profile, const uint8_t record[IN_PAKFMT_PROFILE_BYTES])
@@ -58,9 +60,47 @@ int UI_ScreenOpen(int owner)
 
 int UI_ScreenClose(int owner)
 {
-    (void)owner;
-    s_top = -1;
+    if (owner == s_top) {
+        s_top = -1;
+    }
     return MOTECH_OK;
+}
+
+int UI_ScreenCut(int owner, UI_CutHow how)
+{
+    (void)how;
+    s_cuts += owner == RESULTS_OWNER_WIPE;
+    return MOTECH_OK;
+}
+
+int UI_ScreenRefresh(int owner)
+{
+    Test_Check(owner == RESULTS_OWNER_WIPE, "only the sweep is rebuilt");
+    return MOTECH_OK;
+}
+
+int S_EventPlay(uint32_t cue, const S_EventSource *source, uint32_t *voice)
+{
+    (void)source;
+    (void)voice;
+    s_cue = (int)cue;
+    return MOTECH_OK;
+}
+
+/** Ends the match and steps the sweep over it until the results page opens. */
+static void open_results(void)
+{
+    const int opens = s_opens;
+    const int cuts = s_cuts;
+    s_cue = 0;
+    Frontend_InitMatchResultsMenu();
+    Test_Check(s_cuts == cuts + 1 && s_cue == 3715, "the whoosh sweeps the finished match");
+    for (int frame = 1; frame < RESULTS_SWEEP_FRAMES; frame++) {
+        G_ResultsFrameTick();
+        Test_Check(s_opens == opens, "no page opens under the sweep");
+    }
+    G_ResultsFrameTick();
+    Test_Check(s_opens == opens + 1, "the page opens when the sweep ends");
 }
 
 /**
@@ -162,7 +202,7 @@ static void two_humans(void)
     g_localPlayerProfiles[0].player = 0;
     g_localPlayerProfiles[0].plays[ARENA] = 1;
     g_localPlayerProfiles[0].wins = 995;
-    Frontend_InitMatchResultsMenu();
+    open_results();
 
     Test_Check(s_top == RESULTS_OWNER_RESULTS && s_opens == 1, "the match results open");
     Test_Check(count_of(0, BADGES_STAT_KILLS) == 1007 && count_of(0, BADGES_STAT_DEATHS) == 3, "the kills and deaths are added");
@@ -186,7 +226,7 @@ static void two_humans(void)
     }
     Test_Check(s_saves == 0, "a match that is no trial writes no card");
 
-    Frontend_InitMatchResultsMenu();
+    open_results();
     row_medals(0, 0, 0);
     row_medals(1, 0, 0);
 }
@@ -200,7 +240,7 @@ static void tied_teams(void)
     seat(1, 0, 9, 2)->rank = 0;
     g_gameSettings.counters.scores[0] = 9;
     g_gameSettings.counters.scores[1] = 9;
-    Frontend_InitMatchResultsMenu();
+    open_results();
     Test_Check(count_of(0, BADGES_STAT_WINS) == 1 && count_of(1, BADGES_STAT_WINS) == 0, "the lower slot stands first in a tie");
 }
 
@@ -234,7 +274,7 @@ static void bot_wins(void)
     seat(0, 0, 4, 2);
     seat(1, 0, 3, 0);
     seat(6, 1, 20, 0);
-    Frontend_InitMatchResultsMenu();
+    open_results();
     for (int player = 0; player < BADGES_PLAYERS; player++) {
         Test_Check(count_of(player, BADGES_STAT_WINS) == 0, "no human wins a match a bot won");
     }
@@ -251,7 +291,7 @@ static void one_human(void)
     seat(0, 0, 9, 0)->total = 5;
     seat(6, 1, 1, 0);
     seat(7, 1, 1, 0);
-    Frontend_InitMatchResultsMenu();
+    open_results();
     Test_Check(count_of(0, BADGES_STAT_WINS) == 1, "a win against bots is a win");
     Test_Check(g_localPlayerProfiles[0].plays[ARENA] == 0 && count_of(0, BADGES_STAT_MEDALS) == 0,
                "a match of one human gives no arena and no medal");
@@ -268,7 +308,7 @@ static void trial(void)
         seat(0, 0, 12, 3);
         seat(1, 0, 5, 0);
         g_localPlayerProfiles[0].player = 0;
-        Frontend_InitMatchResultsMenu();
+        open_results();
         Test_Check(count_of(0, BADGES_STAT_KILLS) == 12 && count_of(0, BADGES_STAT_DEATHS) == 3, "a trial adds its kills and deaths");
         Test_Check(count_of(0, BADGES_STAT_WINS) == 0 && !medal(1, MEDAL_NO_DEATH), "a trial gives no match win and no match medal");
         row_medals(0, 0, 0);
@@ -287,12 +327,12 @@ static void limits(void)
     g_localPlayerProfiles[0].wins = CAP - 1;
     g_localPlayerProfiles[0].kills = CAP;
     g_localPlayerProfiles[0].deaths = CAP - 3;
-    Frontend_InitMatchResultsMenu();
+    open_results();
     Test_Check(count_of(0, BADGES_STAT_KILLS) == CAP && count_of(0, BADGES_STAT_WINS) == CAP && count_of(0, BADGES_STAT_DEATHS) == CAP,
                "each count stops at its cap");
 
     match();
-    Frontend_InitMatchResultsMenu();
+    open_results();
     for (int player = 0; player < BADGES_PLAYERS; player++) {
         Test_Check(count_of(player, BADGES_STAT_WINS) == 0 && count_of(player, BADGES_STAT_MEDALS) == 0, "no player, no record");
     }

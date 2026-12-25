@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
  * @module Results slice game side helpers: flat cue playback, the record a finished match leaves in the profiles and the per
- * frame step of the results sweep.
+ * frame step of the sweep that opens a results screen.
  */
 #ifndef FRONTEND_RESULTS_ACTION_H
 #define FRONTEND_RESULTS_ACTION_H
@@ -31,7 +31,7 @@ static inline int Results_PlayFlat(uint32_t cue) {
 void G_ResultsRecordMatch(void);
 
 /**
- * Steps the screen 17 opening sweep one built frame and refreshes the screen.
+ * Steps the results sweep one built frame, and opens the waiting screen once it ends.
  */
 void G_ResultsFrameTick(void);
 

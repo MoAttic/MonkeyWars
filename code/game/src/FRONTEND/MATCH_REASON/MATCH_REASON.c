@@ -2,6 +2,7 @@
 #include <stddef.h>
 #include "COMMON/SHARED_OPTIONSSCREEN.H"
 #include "PORT/SCREEN_SWITCH.H"
+#include "PORT/MENU_SEAM.H"
 #include "include_asm.h"
 #include "COMMON/LEVEL_GOAL.H"
 #include "RENDER/MATERIAL_COLOR_AND_FOG_VIEWS.H"
@@ -79,14 +80,13 @@ extern void Scene_LoadLevelResources(void *, s32, s32);
 
 
 /**
- * Records the finished match, then a won two player trial, and opens the match results screen over the menu layer. The match
+ * Records the finished match, then a won two player trial, and sweeps to the match results screen. The match
  * comes first because the trial writes each profile back to its card.
  */
 void Frontend_InitMatchResultsMenu(void) {
     G_ResultsRecordMatch();
     (void)Achieve_RecordTrialResult();
-    ResultsSweep_Start();
-    G_ScreenSwitch(17);
+    G_ResultsOpen(RESULTS_OWNER_RESULTS);
 }
 
 void Frontend_ContinueCupOrOpenResults(void) {

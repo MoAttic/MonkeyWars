@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
  * @module Game side of the declarative match results (17) and results model preview (18) screens: the snapshot of the
- * finished match, the row actions and the per frame step of the opening sweep.
+ * finished match, the row actions and the sweep over the match that opens either screen.
  */
 #include <ctype.h>
 #include <stdio.h>
@@ -24,6 +24,8 @@
 #include "FRONTEND/FRONTEND_ACCUMULATEPLAYERSTATISTICS.H"
 #include "FRONTEND/RESULTS_SCREEN_TEXT.H"
 #include "PORT/SCREEN_SWITCH.H"
+#include "PORT/GAME_FAIL.H"
+#include "PORT/MENU_WHOOSH_SOUND.H"
 #include "TYPES.H"
 #include "motech/status.h"
 #include "ui/screens/match_ids.h"
@@ -402,11 +404,40 @@ int G_MenuResultsAction(int owner, const MwuiAction *action) {
     return MOTECH_ERR_INVALID;
 }
 
+/** The results screen the running sweep opens. */
+static int s_swept_screen;
+
+/**
+ * Sounds the menu whoosh and sweeps the finished match to black, as the cartridge does while its results page is hidden.
+ * The page opens once the sweep ends.
+ * @param owner RESULTS_OWNER_RESULTS or RESULTS_OWNER_PREVIEW.
+ */
+void G_ResultsOpen(int owner) {
+    /* A run with no audio plugin answers MOTECH_ERR_CONTRACT and sweeps in silence. */
+    const int played = Results_PlayFlat(SOUND_MENU_WHOOSH);
+    if (played != MOTECH_OK && played != MOTECH_ERR_CONTRACT) {
+        G_Fatal("the results whoosh was refused: status %d", played);
+    }
+    s_swept_screen = owner;
+    ResultsSweep_Start();
+    const int cut = UI_ScreenCut(RESULTS_OWNER_WIPE, UI_CUT_SETTLED);
+    if (cut != MOTECH_OK) {
+        G_Fatal("the results wipe could not open: status %d", cut);
+    }
+}
+
 void G_ResultsFrameTick(void) {
-    if (ResultsSweep_Active()) {
-        (void)ResultsSweep_Step();
-        if (UI_ScreenRefresh(RESULTS_OWNER_RESULTS) != MOTECH_OK) {
-            ResultsSweep_Reset();
-        }
+    if (!ResultsSweep_Active()) {
+        return;
+    }
+    int status;
+    if (ResultsSweep_Step()) {
+        status = UI_ScreenRefresh(RESULTS_OWNER_WIPE);
+    } else {
+        G_ScreenSwitch(s_swept_screen);
+        status = UI_ScreenClose(RESULTS_OWNER_WIPE);
+    }
+    if (status != MOTECH_OK) {
+        G_Fatal("the results wipe failed: status %d", status);
     }
 }

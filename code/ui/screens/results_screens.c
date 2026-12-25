@@ -1,14 +1,14 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module Declarative UI_Scene trees for screens 17 (match results) and 18 (results model preview).
+ * @module Declarative UI_Scene trees for screens 17 (match results) and 18 (results model preview) and the sweep before them.
  *
  * Screen 17 is the cartridge results page on the menu grid of the archive: the glass panel with the score table, gold lines
  * between its columns, SAVE, CONTINUE and QUIT in one row in its foot and the level name in white under its right corner. The
  * table holds one row per player, bots included, best first: the character portrait, the name over the rank or difficulty,
  * FRAGS, DEATHS, two columns the goal of the match picks, HIT% and TAGS in a Quickmatch, and the new medals of the player, up
  * to two. SAVE is greyed while no player came from a Controller Pak, and always after a Quickmatch, which saves nothing.
- * Opening the page plays the image 103 sweep first:
- * one node a tick, twelve black pictures and a solid black fill.
+ * The image 103 sweep covers the finished match before either screen
+ * opens: one node a tick, twelve black pictures and a solid black fill.
  * The model preview transform {0.3, 0.009, 3.0, -5.0, -100, -30} and the fill {150, 255} belong to the game side render.
  * No pixel size is written here: every box of screen 17 is in cells of the menu grid, measured on a frame of the cartridge.
  */
@@ -158,6 +158,19 @@ static const MwuiNode *results_sweep_tree(void) {
     static MwuiNode cover;
     cover = (MwuiNode){.kind = MWUI_VBOX, .children = &sweep[s_sweep_frame], .child_count = 1};
     return &cover;
+}
+
+/**
+ * @param state Unused screen state.
+ * @param focus_id Receives no row: the sweep takes every press and answers none.
+ * @return The sweep frame.
+ */
+static const MwuiNode *wipe_build(void *state, int *focus_id) {
+    (void)state;
+    if (focus_id) {
+        *focus_id = 0;
+    }
+    return results_sweep_tree();
 }
 
 /**
@@ -404,10 +417,6 @@ static const MwuiNode *results_build(void *state, int *focus_id) {
     if (!focus_id) {
         return nullptr;
     }
-    if (s_sweep_active) {
-        *focus_id = 0;
-        return results_sweep_tree();
-    }
     G_ResultsSnapshot(&s_view);
     if (!view_valid()) {
         /* No draw of an open page may read a refused snapshot. */
@@ -496,7 +505,7 @@ static const char *results_text(void *state, const char *key) {
     return nullptr;
 }
 
-/** Registers the match results and results model preview screens. */
+/** Registers the match results, results model preview and results sweep screens. */
 void UI_ScreensResults(void) {
     const UI_ScreenDef results = {.owner = RESULTS_OWNER_RESULTS,
                                   .backdrop = UI_BACKDROP_ROCK,
@@ -510,6 +519,12 @@ void UI_ScreensResults(void) {
                                   .name = "results_preview",
                                   .build = preview_build,
                                   .text = results_text};
+    const UI_ScreenDef wipe = {.owner = RESULTS_OWNER_WIPE,
+                               .backdrop = UI_BACKDROP_CLEAR,
+                               .layer = UI_LAYER_COVER,
+                               .name = "Match results wipe",
+                               .build = wipe_build,
+                               .text = results_text};
     int status = UI_ScreenRegister(&results);
     if (status != MOTECH_OK) {
         (void)fprintf(stderr, "results: screen %d refused: %d\n", RESULTS_OWNER_RESULTS, status);
@@ -518,6 +533,11 @@ void UI_ScreensResults(void) {
     status = UI_ScreenRegister(&preview);
     if (status != MOTECH_OK) {
         (void)fprintf(stderr, "results: screen %d refused: %d\n", RESULTS_OWNER_PREVIEW, status);
+        abort();
+    }
+    status = UI_ScreenRegister(&wipe);
+    if (status != MOTECH_OK) {
+        (void)fprintf(stderr, "results: screen %d refused: %d\n", RESULTS_OWNER_WIPE, status);
         abort();
     }
 }

@@ -13,6 +13,8 @@ extern "C" {
 #define RESULTS_OWNER_RESULTS 17
 /** Screens.h owner id of the results model preview screen. */
 #define RESULTS_OWNER_PREVIEW 18
+/** The sweep over the finished match before either results screen opens. */
+#define RESULTS_OWNER_WIPE 20038
 
 /** Focusable row and viewport ids of the results screens, the ids G_MenuResultsAction receives. */
 enum {
@@ -91,7 +93,7 @@ void G_ResultsSnapshot(ResultsView *view);
  */
 int Results_BadgeRecord(int team);
 
-/** Starts the image 103 sweep that opens screen 17 on its first frame. */
+/** Starts the image 103 sweep over the finished match on its first frame. */
 void ResultsSweep_Start(void);
 
 /** Stops the sweep and forgets its frame. */

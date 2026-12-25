@@ -850,7 +850,7 @@ static void sweep_at_every_rate(void) {
             }
             if (ResultsSweep_Active()) {
                 int focus = 0;
-                (void)build(RESULTS_OWNER_RESULTS, &focus);
+                (void)build(RESULTS_OWNER_WIPE, &focus);
                 Test_Check(ResultsSweep_Frame() == (int)ticks, "a draw never moves the sweep");
             }
         }
@@ -859,16 +859,18 @@ static void sweep_at_every_rate(void) {
     }
 }
 
-/** The image 103 sweep covers the page one node a tick for 13 ticks, ends solid black, then the page shows. */
+/** The image 103 sweep covers the finished match one node a tick for 13 ticks and ends solid black. */
 static void sweep(void) {
     int focus = 0;
     seat(2);
-    Test_Check(ResultsSweep_Active() == 0, "no sweep before the page opens");
+    Test_Check(ResultsSweep_Active() == 0, "no sweep before the match ends");
+    const UI_ScreenDef *wipe = def_of(RESULTS_OWNER_WIPE);
+    Test_Check(wipe->backdrop == UI_BACKDROP_CLEAR && wipe->layer == UI_LAYER_COVER, "the sweep lies over the match");
     ResultsSweep_Start();
     Test_Check(RESULTS_SWEEP_FRAMES == 13, "the sweep runs 13 frames");
     for (int frame = 0; frame < RESULTS_SWEEP_FRAMES; frame++) {
         Test_Check(ResultsSweep_Active() == 1 && ResultsSweep_Frame() == frame, "the sweep shows its frame");
-        const MwuiNode *root = build(RESULTS_OWNER_RESULTS, &focus);
+        const MwuiNode *root = build(RESULTS_OWNER_WIPE, &focus);
         Test_Check(root->child_count == 1, "the sweep is one node");
         if (frame < RESULTS_SWEEP_FRAMES - 1) {
             const MwuiNode *image = &root->children[0];
@@ -885,7 +887,7 @@ static void sweep(void) {
     }
     Test_Check(ResultsSweep_Active() == 0, "the sweep ends after its last frame");
     const MwuiNode *page = build(RESULTS_OWNER_RESULTS, &focus);
-    Test_Check(find(page, RESULTS_ROW_CONTINUE) != nullptr, "the page shows after the sweep");
+    Test_Check(find(page, RESULTS_ROW_CONTINUE) != nullptr, "the page holds its rows");
     sweep_at_every_rate();
 }
 

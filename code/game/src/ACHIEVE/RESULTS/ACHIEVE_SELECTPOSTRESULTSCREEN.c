@@ -45,11 +45,11 @@ static void results_switch(int next) {
 }
 
 /**
- * Records the finished trial and opens the one player results screen, which says how the save of the player went.
+ * Records the finished trial and sweeps to the one player results screen, which says how the save of the player went.
  */
 void Achieve_OpenResultsFrontend(void) {
     (void)Achieve_RecordTrialResult();
-    results_switch(RESULTS_SCREEN);
+    G_ResultsOpen(RESULTS_SCREEN);
 }
 
 /**

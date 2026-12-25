@@ -1,4 +1,5 @@
 #include <string.h>
+#include "ui/screens/results_screens.h"
 #include "PORT/MENU_SEAM.H"
 #include <math.h>
 extern void ContPad_BuildControllerState(void *, void *);
@@ -110,7 +111,7 @@ void Player_UpdateWorldPlayers(CPlayerPool *world) {
 #line 100
                 if (Cinema_IsSequenceActive() != 0 || Cinema_HasSequenceResource() != 0) {
                     Cinema_RequestSequenceFade();
-                } else if (!G_FrontendActive() && Menu_CountLiveNodes(&g_gameSession.match.messages) == 0 && player->health != 0
+                } else if (!G_FrontendActive() && !ResultsSweep_Active() && Menu_CountLiveNodes(&g_gameSession.match.messages) == 0 && player->health != 0
                            && ((uintptr_t)(player->view))!= 0 && ((struct GameplayCamera *)(player->view))->messageList.list.count == 0
                            && (g_gameSettings.counters.state == 0 || g_gameSettings.local == 0)) {
                     g_gameSettings.gameplayMenuOpen = 1;

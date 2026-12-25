@@ -1,64 +1,52 @@
 # Movement and feel spec
 
-Baseline `6217116`. These are the measured constants and tests behind the
-preserved feel. None of them is a tuning knob.
+These are the constants behind the preserved feel. None of them is a tuning
+knob.
 
 ## Clock constants
 
 | name | value | source |
 | --- | --- | --- |
-| `OS_VI_GUEST_HZ` | 60 | the retired port layer |
-| NTSC wall rate | 60000/1001 Hz | `OS_VI_NTSC_HZ_NUM` and `OS_VI_NTSC_HZ_DEN` in the shim OS header |
-| game clock | 15 units per second | `UPDATEFRAMETIMING.c`, `g_frameTimingTicks * 15` |
-| tick step at 2 retraces | `2 * 15 / 60 = 0.5` | the retired port layer |
+| `GAME_TICK_HZ` | 60 simulation steps a second | `FIXED_STEP.H` |
+| `GAME_TICKS_PER_FRAME` | 2, so 30 game frames a second | `FIXED_STEP.H` |
+| `GAME_TIME_UNITS_PER_SECOND` | 15 | `FIXED_STEP.H` |
+| `GAME_FRAME_TIME_UNITS` | `2 * 15 / 60 = 0.5` | `FIXED_STEP.H` |
+| `SYS_ENGINE_TICK_RATE` | 60 ticks a second | `code/sys/sys_public.h` |
 | stick scale | 0.0125 per unit | `NATIVE_LOOK_STICK_FULL` is 80 |
 
-## Tick rule
+`FIXED_STEP.H` is `code/game/include/COMMON/FIXED_STEP.H`.
 
-- The simulation tick is one VI retrace of the guest virtual clock
-  (the shim VI source). The wall clock paces retraces at 60000/1001 Hz,
-  never at 60.
-- `Com_TickClock` (`code/qcommon/com_tick_core.h`) is the accumulator.
-  the retired port layer wraps it with anchoring, a stall clamp and a
-  step budget (`NATIVE_SIM_MAX_STEPS_DEFAULT`).
-- A 5 second stall yields at most `NATIVE_SIM_MAX_STEPS_DEFAULT` (8) ticks and
-  `elapsed_ns` at the shim simulation maximum (250000000). Time never runs
-  backwards into extra ticks.
-- the retired port layer holds the loop clock and the native
-  `Com_TickClock` bit identical.
+## Step rule
+
+- One engine tick is one simulation step. `Game_StepFrame` builds a game frame
+  every second step.
+- `Game_IsFixedStep` accepts only a tick of 1/60 of a second.
+- Nothing in the step reads a clock or a display rate, so the same ticks give
+  the same simulation on any host.
+- `UPDATEFRAMETIMING.c` sets `g_frameElapsedTime` to
+  `GAME_FRAME_TIME_UNITS` on every frame.
+- Test: `tests/test_sim_tick.c`.
 
 ## Render rate rule
 
-- Render rates tested: 24, 30, 50, 59.94, 60, 75, 90, 100, 120, 144, 165,
-  240, 360, 500 and 1000 per second, with jittered frame deltas.
-- Every rate gets the same whole number of ticks. Audio task and sample
-  cadence stay locked to 1.0x real time within 0.5 percent
-  (the retired port layer).
-- The renderer interpolates between ticks. It does not replay an interpolated
-  picture identical to the last one (`493ebbd`).
+- Every render presents a picture, so the simulation rate never caps the
+  pictures (`code/sys/sys_frame.c`).
+- With the unlock (`r_fpsUnlock`) the `r_fpsCap` choice decides the pace. Without
+  it the display rate does.
+- The renderer interpolates between ticks. `Game_FramePhase` gives the fraction
+  the menus and prompts use.
+- The authored 30 Hz cadence is swept over many render rates in
+  `tests/framerate/test_cadence.c`.
 
 ## Input rule
 
-- `code/qcommon/com_inputlatch.c` keeps every input sample since the last
-  tick, oldest first, and folds them into one command per tick. A press and
-  release inside one tick are both seen.
-- `IN_PadprocMove` output has magnitude 1 at 72 angles within 1e-4 and
-  keeps direction (dot above 0.9999). Port tuning never exceeds the cartridge
-  stick range.
-- Commit `52cc434` adds the latch. Commit `b0ed297` moves the press latch out
-  of the pad code and counts game frames.
+- A press of a pad button released before the next tick is latched and still
+  read (`code/input/in_pad.c`). A wheel notch is held the same way.
+- The renderer may add the mouse turn since the last tick to the camera, a late
+  latch that leaves the simulation alone (`code/input/in_look.h`).
 
-## Sacred sources
+## Pad defaults
 
-The test hashes the numeric literals of the movement, jump, swim, wade,
-gravity, drag and collision sources, and fails if port code appears in them
-(any shim call except guest pointer helpers, or any field of view or
-widescreen name). Recording a new hash is allowed only for a deliberate change
-to the original sources.
-
-## Camera
-
-- Widescreen is hor+: the vertical field of view is kept and more world shows
-  left and right (the retired port layer).
-- Camera split tests: `tests/camera_split`. Sky host view:
-  `tests/sky_host_view_guest64`.
+- Move and look dead zones default to 24 percent, radial
+  (`IN_PadprocDefaults` in `code/input/in_padproc.h`).
+- Move sensitivity 16 is a gain of 1.0.

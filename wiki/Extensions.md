@@ -23,7 +23,7 @@ In the original codebase, human players and AI bots take separate branches for s
 ### Background
 
 Turok: Rage Wars gates medals behind multi human checks in two places:
-* **Multiplayer match medals (`Frontend_AwardMatchAchievements` in `ACHIEVEMENT.c`)**: `Achieve_MatchQualifies()` in `achieve_match_setup.c` checks all 8 roster slots and requires `count >= 2` active **non bot** players (`slot->m_IsBot != 1`) who each fired at least 76 counted shots (`g_playerCountedShots[i] >= 76`). Solo play against bots fails that check (`count == 1`), so zero multiplayer medals can unlock in singleplayer.
+* **Multiplayer match medals (`Frontend_AwardMatchAchievements` in `ACHIEVEMENT.c`)**: `Achieve_MatchQualifies()` in `achieve_match_setup.c` checks all 8 roster slots and requires `count >= 2` active **non bot** players who each fired at least 76 counted shots (`g_playerCountedShots[i] >= 76`). Solo play against bots fails that check (`count == 1`), so zero multiplayer medals can unlock in singleplayer.
 * **2P Co op Team Trials**: Team Trials require two human controllers to play and earn the Team Trial unlocks.
 
 With 1 to 1 human and AI actors, putting an AI controller in Player 2 makes 2P Team Trials playable solo without special casing trial logic, and qualifying AI opponents or partners under an opt in rule lets solo players earn multiplayer medals fairly against bots.
@@ -46,7 +46,6 @@ A naive bot partner makes Team Trials either impossible (feeding kills to enemy 
 
 ## Phased rollout
 
-1. Complete Fast3D removal and native Quake 3 style renderer cutover.
-2. Refactor player and bot loops behind one unified `ActorController` and viewport binding layer.
-3. Enable `AI PARTNER` on 2P Team Trials with full single screen viewport and default tier matched bot skill.
-4. Expose arbitrary human plus bot viewport multiplexing across Quick Match, Arcade, spectator, and demo modes.
+1. Refactor player and bot loops behind one unified `ActorController` and viewport binding layer.
+2. Enable `AI PARTNER` on 2P Team Trials with full single screen viewport and default tier matched bot skill.
+3. Expose arbitrary human plus bot viewport multiplexing across Quick Match, Arcade, spectator, and demo modes.

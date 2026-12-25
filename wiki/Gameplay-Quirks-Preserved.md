@@ -1,73 +1,59 @@
 # Gameplay quirks preserved
 
-Baseline `6217116`. Preserved means no port code scales, bends or replaces
-the behavior. Each row names the file that locks it.
+Preserved means the port keeps the behavior the player feels. Each row names
+where it lives.
 
 ## Summary
 
-| quirk | lock |
+| quirk | where |
 | --- | --- |
-| movement, jump, swim, wade, gravity, drag, collision | the retired port layer |
-| stick acceleration and deadzone feel | the retired port layer, `code/input/in_padproc.h` |
-| turn and aim feel | `tests/turret_track/test_turret_track.c` |
-| 15 unit game clock, VI paced ticks | `code/game/src/ENGINE/GAMEFLOW/UPDATEFRAMETIMING.c` |
-| fixed tick, display rate interpolation | the retired port layer |
-| Three point texture filter | the retired Fast3D glue |
+| stick scale and dead zone feel | `code/input/in_look.h`, `code/input/in_padproc.h` |
+| 15 unit game clock, 30 game frames a second | `code/game/include/COMMON/FIXED_STEP.H` |
+| display rate interpolation between steps | `code/renderer/r_interp.h` |
+| three point texture filter | `code/sys/shaders/triangle.frag` |
+| empty high weapons show no first person model | `code/game/src/AI/WEAPON/WEAPON.c` |
 | weapon behavior | `code/game/src/AI/WEAPON/WEAPON.c` |
 | arena and Trials structure | `tests/trials_whoosh`, `docs/Runner.md` |
-| canonical game font | the retired port layer, `SOURCES.md` |
-| console framing aesthetic | the retired port layer |
+| canonical game font | `SOURCES.md` |
 
-## Movement
+## Stick input
 
-- The movement, jump, swim, wade, gravity, drag and collision sources carry no
-  port code. The numeric literals of each, in order, hash to recorded values.
-- A physics constant or formula term cannot change without the test failing.
-  Only a deliberate edit to the original sources may re-record the hashes.
+- A full deflection is `NATIVE_LOOK_STICK_FULL` (80). The game reads 0.0125 per
+  unit, so 80 is a value of exactly 1.
+- `IN_PadprocMove` applies the dead zones to the whole stick vector in the
+  radial shape, so direction is kept, and clamps the magnitude to 1.
+- Tests: `code/input/tests/test_padproc.c`.
 
-## Acceleration, turn and aim
+## Simulation step and interpolation
 
-- The stick bytes are read at 0.0125 per unit, so the arena full deflection of
-  80 is a forward speed of exactly 1 (`NATIVE_LOOK_STICK_FULL`).
-- `IN_PadprocMove` keeps direction (dot product above 0.9999) and never
-  exceeds magnitude 1 at any of 72 sampled angles.
-- Turret tracking keeps the cartridge response: `tests/turret_track`.
-
-## Simulation tick and interpolation
-
-- `g_frameElapsedTime = (g_frameTimingTicks * 15) / refresh` in
-  `UPDATEFRAMETIMING.c`. The game clock moves 15 units a second.
-- One tick is one VI retrace. For render rates from 24 to 1000 pictures a
-  second, the guest receives the same whole number of ticks.
-- The picture between ticks is interpolated by the renderer only. A picture
-  that repeats the last one is not replayed (commit `493ebbd`).
-- Detail: [Movement and Feel Spec](Movement-and-Feel-Spec).
+- One game frame is built every second simulation step. Detail:
+  [Movement and Feel Spec](Movement-and-Feel-Spec).
+- Pictures between steps are interpolated by the renderer only.
 
 ## Three point texture filter
 
-- The Fast3D glue lists `Fast::FILTER_THREE_POINT`, `FILTER_LINEAR` and
-  `FILTER_NONE` as the user choices. Three point is the cartridge look.
-- `f3d_tmem.h` reads a single texel where the blend weights are 0 or 1, so
-  2D rectangles stay sharp (commit `bb28cfd`).
+- `SYS_TEXTURE_FILTER_THREE_POINT` selects the cartridge look. The GPU backends
+  run it in the shader over a point sample.
+- Hardware and point filtering are the other choices (`Sys_TextureFilter`).
+
+## Empty weapon model
+
+- `Weapon_DrawWeaponLookupModel` draws no first person model for weapons 18 and
+  up while their ammunition slot is empty.
+- The source marks it as a gameplay feel quirk that stays.
 
 ## Weapon behavior
 
 - Fire state callbacks, charge rate and the secondary action stay as shipped:
   `Weapon_InitializeFireStateCallbacks` and the `g_weaponInfoByType` charge
-  scale in `WEAPON.c`.
-- Optional dynamic weapon lighting is a render option and does not touch
-  weapon logic (the retired port layer).
+  scale in the game source.
 
 ## Arena and Trials structure
 
 - Trials flow from Character Select through the trial catalog to a result.
-  The `trials-1p-win` and `trials-1p-cathedral-preview` runner runs hold it
-  (`docs/Runner.md`, `tests/trials_whoosh`).
+  See `docs/Runner.md` and `tests/trials_whoosh`.
 - Arena, character and cheat unlocks follow the cartridge profile.
 
-## Canonical game font and console framing
+## Canonical game font
 
-- Title wordmark uses the Pixel Sagas Turok font (`SOURCES.md`). Menu text is
-  drawn with the cartridge font span `kMenuFontBegin` to `kMenuFontEnd`.
-- Metal console framing stays: menus are black outside the bezel (`c2a369f`)
-  and the rock cover keeps the console pane (`6217116`).
+- The title wordmark uses the Pixel Sagas Turok font (`SOURCES.md`).

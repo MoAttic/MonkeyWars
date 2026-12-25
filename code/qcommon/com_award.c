@@ -25,7 +25,7 @@ int Com_AwardBankCount(Com_AwardBank bank) {
 
 static uint64_t full_mask(Com_AwardBank bank) {
     const int count = banks[bank].count;
-    return count >= 64 ? ~(uint64_t)0 : ((uint64_t)1 << count) - 1;
+    return count >= 64 ? ~(uint64_t)0 : ((uint64_t)1 << (unsigned)count) - 1;
 }
 
 uint64_t Com_AwardMask(const Com_AwardConsole *console, int profile, Com_AwardBank bank) {
@@ -34,7 +34,7 @@ uint64_t Com_AwardMask(const Com_AwardConsole *console, int profile, Com_AwardBa
         return 0;
     for (int i = 0; i < banks[bank].count; ++i)
         if (console->store.get(console->context, profile, bank, i))
-            mask |= (uint64_t)1 << i;
+            mask |= (uint64_t)1 << (unsigned)i;
     return mask;
 }
 
@@ -43,7 +43,7 @@ bool Com_AwardSetMask(const Com_AwardConsole *console, int profile, Com_AwardBan
         profile < 0 || profile >= COM_PROFILES || !console->store.present(console->context, profile))
         return false;
     for (int i = 0; i < banks[bank].count; ++i)
-        console->store.set(console->context, profile, bank, i, (mask >> i & 1) != 0);
+        console->store.set(console->context, profile, bank, i, (mask >> (unsigned)i & 1U) != 0);
     return true;
 }
 
@@ -59,7 +59,7 @@ static void say(Com_AwardConsole *console, const char *format, ...) {
     char line[COM_AWARD_LINE];
     va_list args;
     va_start(args, format);
-    vsnprintf(line, sizeof line, format, args);
+    (void)vsnprintf(line, sizeof line, format, args);
     va_end(args);
     motech_console_print(console->console, line);
 }
@@ -83,7 +83,7 @@ static bool parse_mask(const char *text, uint64_t *out) {
                         : c >= 'A' && c <= 'F' ? c - 'A' + 10 : -1;
         if (digit < 0 || digits >= 16)
             return false;
-        value = value << 4 | (uint64_t)digit;
+        value = value << 4U | (uint64_t)digit;
     }
     if (!digits)
         return false;
@@ -150,9 +150,9 @@ static bool for_profiles(Com_AwardConsole *console, Com_AwardBank bank, int firs
         else if (index < 0)
             mask = verb == 'g' ? full_mask(bank) : 0;
         else if (verb == 'g')
-            mask |= (uint64_t)1 << index;
+            mask |= (uint64_t)1 << (unsigned)index;
         else
-            mask &= ~((uint64_t)1 << index);
+            mask &= ~((uint64_t)1 << (unsigned)index);
         (void)Com_AwardSetMask(console, p, bank, mask);
         report(console, bank, p);
     }
@@ -213,7 +213,7 @@ static void award_command(MoTechConsole *console_unused, void *context, int argc
         profile_text = argv[used];
     if (!parse_profiles(console, profile_text, &first, &last))
         return;
-    (void)for_profiles(console, bank, first, last, profile_text && strcmp(profile_text, "all"), arg, index, code);
+    (void)for_profiles(console, bank, first, last, profile_text && strcmp(profile_text, "all") != 0, arg, index, code);
 }
 
 static const char *const award_help[COM_AWARD_BANKS] = {

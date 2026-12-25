@@ -41,8 +41,8 @@ bool Com_ThreadsStart(const Com_ThreadingSettings *settings) {
     const unsigned cpus = Sys_CpuCount();
     const unsigned workers = Sys_JobsResolveWorkers(settings->worker_threads, cpus);
     threads.jobs = Sys_JobsCreate(workers, SYS_JOBS_DEFAULT_CAPACITY);
-    fprintf(stderr, "threads: %u workers on %u processors, r_smp %d%s\n", workers, cpus, settings->smp ? 1 : 0,
-            threads.jobs ? "" : ", pool refused");
+    (void)fprintf(stderr, "threads: %u workers on %u processors, r_smp %d%s\n", workers, cpus, settings->smp ? 1 : 0,
+                  threads.jobs ? "" : ", pool refused");
     return threads.jobs != nullptr;
 }
 
@@ -65,15 +65,15 @@ bool Com_ThreadsReconfigure(const Com_ThreadingSettings *settings) {
     const unsigned workers = Sys_JobsResolveWorkers(settings->worker_threads, cpus);
     Sys_Jobs *next = Sys_JobsCreate(workers, SYS_JOBS_DEFAULT_CAPACITY);
     if (!next) {
-        fprintf(stderr, "threads: the %u worker pool was refused, the old pool stays\n", workers);
+        (void)fprintf(stderr, "threads: the %u worker pool was refused, the old pool stays\n", workers);
         return false;
     }
     Sys_Jobs *old = threads.jobs;
     threads.jobs = next;
     threads.settings = *settings;
     Sys_JobsDestroy(old);
-    fprintf(stderr, "threads: %u workers on %u processors, r_smp %d, switched live\n", workers, cpus,
-            settings->smp ? 1 : 0);
+    (void)fprintf(stderr, "threads: %u workers on %u processors, r_smp %d, switched live\n", workers, cpus,
+                  settings->smp ? 1 : 0);
     return true;
 }
 

@@ -1979,8 +1979,8 @@ static void check_consoles(const MwuiTheme *theme, const UI_Assets *assets, cons
     UI_SceneTick(&events);
     reset(-1);
     Test_Check(UI_SceneEmit(assets, api, tw, th) == MOTECH_OK && fills_of(middle, nullptr) == 0 && fills_of(side, &right) == 2 &&
-                   right > tw - side,
-               "a leaving door moves out past its side");
+                   near(right, tw - side + menu_door_offset(false, 0) * MENU_DOOR_TRAVEL * tw, 1.5f),
+               "a leaving door moves a third of the original's travel on its first tick");
     int ticks = 1;
     for (; ticks < 32 && !UI_SceneSettled(UI_LAYER_MENU); ++ticks)
         UI_SceneTick(&events);

@@ -183,7 +183,7 @@ static void apply_glass(MwuiBox *boxes, int n, MenuGlass glass)
  * the glass between the consoles and what stands on it show once the doors are shut.
  * @param boxes the solved boxes, parents before children
  * @param n the box count
- * @param shown how far the doors are in, 0 past the sides and 1 at rest
+ * @param shown how far the doors are in, 0 gone and 1 at rest
  * @param whole the whole target
  * @return the number of boxes kept, at the front of the array
  */
@@ -192,30 +192,21 @@ static int slide_doors(MwuiBox *boxes, int n, float shown, MwuiRect whole)
     MwuiHold held[UI_SCENE_MAX_BOXES];
     MwuiHold side[UI_SCENE_MAX_BOXES];
     int kept = 0;
-    float low[2] = {whole.x1, whole.x1}, high[2] = {whole.x0, whole.x0};
+    if (!(shown > 0.0f))
+        return 0;
+    /* Each side moves outward by the same share of the 4:3 picture, however wide the window is. */
+    const float travel = (1.0f - shown) * MENU_DOOR_TRAVEL * fminf(whole.x1 - whole.x0, (whole.y1 - whole.y0) * 4.0f / 3.0f);
     for (int i = 0; i < n; ++i) {
         const int depth = boxes[i].depth;
         const MwuiNode *node = boxes[i].node;
         held[depth] = node->hold != MWUI_HOLD_PAGE ? node->hold : depth > 0 ? held[depth - 1] : MWUI_HOLD_CENTRE;
         if (node->kind == MWUI_PAGE || node->pane || (held[depth] != MWUI_HOLD_LEFT && held[depth] != MWUI_HOLD_RIGHT))
             continue;
-        const int door = held[depth] == MWUI_HOLD_RIGHT;
-        low[door] = fminf(low[door], boxes[i].rect.x0);
-        high[door] = fmaxf(high[door], boxes[i].rect.x1);
         side[kept] = held[depth];
         boxes[kept++] = boxes[i];
     }
-    const MoTechRect screen = {whole.x0, whole.y0, whole.x1 - whole.x0, whole.y1 - whole.y0};
-    float by[2] = {0.0f, 0.0f};
-    for (int door = 0; door < 2; ++door) {
-        if (!(high[door] > low[door]))
-            continue;
-        const MoTechRect rest = {low[door], screen.y, high[door] - low[door], screen.h};
-        const MoTechUiEdge edge = door ? MOTECH_UI_EDGE_RIGHT : MOTECH_UI_EDGE_LEFT;
-        by[door] = motech_ui_slide_rect(rest, screen, edge, shown).x - rest.x;
-    }
     for (int i = 0; i < kept; ++i) {
-        const float x = by[side[i] == MWUI_HOLD_RIGHT];
+        const float x = side[i] == MWUI_HOLD_RIGHT ? travel : -travel;
         boxes[i].rect.x0 += x;
         boxes[i].rect.x1 += x;
     }

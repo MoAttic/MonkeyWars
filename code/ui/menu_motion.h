@@ -67,6 +67,9 @@ float menu_band_rise(MenuGlassKind kind, float pane_height, unsigned ticks);
 /* The strength of the band, 0 to 1, at a depth below its upper half strength point. */
 float menu_band_strength(float depth);
 
+/* The steel doors move this share of the 4:3 picture's width, each to its side. */
+#define MENU_DOOR_TRAVEL (0.287f)
+
 /* The sweeps to black. */
 typedef enum {
     MENU_SWEEP_MATCH = 0, /* a match start, and every other sweep but the two below: 22 frames */

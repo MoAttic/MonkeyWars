@@ -131,8 +131,9 @@ int main(void) {
                "gibs run from off (0) to high (3) and start high");
     for (int seat = 1; seat <= COM_SEAT_MAX; ++seat) {
         char fov[24], corners[24];
-        (void)snprintf(fov, sizeof fov, "r_fov%d", seat);
-        (void)snprintf(corners, sizeof corners, "r_hudCorners%d", seat);
+        Test_Check(snprintf(fov, sizeof fov, "r_fov%d", seat) < (int)sizeof fov &&
+                       snprintf(corners, sizeof corners, "r_hudCorners%d", seat) < (int)sizeof corners,
+                   "the names fit");
         int degrees = -1, on = -1;
         Test_Check(Sys_CvarInt(registry, fov, &degrees) == MOTECH_OK && degrees == 0 && takes(registry, fov, "110") &&
                        !takes(registry, fov, "111") && Sys_CvarInt(registry, corners, &on) == MOTECH_OK && on == 1,

@@ -263,7 +263,7 @@ static void check_default_names(void) {
             memcpy(expected.name, kind == 1 ? "player 2" : "player 1", sizeof expected.name);
         }
         Items_SetDefaultPlayerName((u8 *)&record);
-        Test_Check(memcmp(&record, &expected, sizeof record) == 0,
+        Test_Check(memcmp((const u8 *)&record, (const u8 *)&expected, sizeof record) == 0,
                    "a default name changes the name of a controller and nothing else");
     }
 }

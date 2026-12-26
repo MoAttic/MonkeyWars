@@ -39,14 +39,20 @@ An image `textures/world/<name>.png` can have a normal map beside it, `<name>_no
 the image, 128 128 255 for flat. A mod layer overrides one like any other file, and a material of a model can name its own
 as the glTF `normalTexture`. Maps show under Dynamic level lighting with bump maps on (`r_levelDynamicLighting`,
 `r_bumpMaps`) and leave every other picture as it was. A surface the level lights takes the mapped normal in that light. A
-preview or a pickup marks its pass `relief`: the shader scales its colour by what the light of the draw gives the mapped
+preview, or a clear part of a pickup, marks its pass `relief`: the shader scales its colour by what the light of the draw gives the mapped
 normal over what it gives the plain one, so a flat texel keeps its colour. There a vertex with no normal takes the mean of
 the faces around it, by area. The first person weapon shows no map.
 
 Lit passes carry the frame's lights, the level's first, then the world's, then those of the viewmodel. A draw with
 `state.caster` belongs to that body. `R_ModelFrameFinish` puts a box around each body and has MoTech plan one shadow tile
 for each light and body. The device then draws the body's own triangles into the tile, so a shadow has the shape of the
-body on every tier. Low has an atlas of 512 texels a side.
+body on every tier. Low has an atlas of 512 texels a side, and under Dynamic one of 1024 with eight tiles.
+
+Under Dynamic every body shades itself, pickups and menu previews too. The lookup steps along the normal without the relief of
+a normal map, or the bumps would speckle the body. A preview gets one light row of its own behind the lights of the frame
+(`preview_count`), which shines on nothing and names its tile. Its pass names that row as `own_shadow`, and the shader takes
+the light of the draw off the colour where the tile holds it. `state.pickup` marks an item to pick up: the level lights its
+solid parts, but never under a floor of light, and its outline shows in the tint of the light there.
  `R_ModelWeaponSet(true)` marks the draws that follow as the weapon pass, lit by every light.
 
 ## Conventions

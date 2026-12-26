@@ -248,7 +248,8 @@ bool R_FramePacketCapture(R_FramePacket *packet, const R_CommandList *source, R_
              note(&map, pass->lights, pass->lights ? 1 : 0, sizeof *pass->lights) &&
              note(&map, pass->body_light, pass->body_light ? 1 : 0, sizeof *pass->body_light);
         if (ok && pass->lights)
-            ok = note(&map, pass->lights->lights, pass->lights->light_count, sizeof *pass->lights->lights) &&
+            ok = note(&map, pass->lights->lights, pass->lights->light_count + pass->lights->preview_count,
+                      sizeof *pass->lights->lights) &&
                  note(&map, pass->lights->tiles, pass->lights->tile_count, sizeof *pass->lights->tiles);
     }
     size_t used = 0;

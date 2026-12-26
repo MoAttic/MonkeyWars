@@ -126,7 +126,15 @@ static struct {
     bool on;
     bool self_lit;
     bool casts; /* the first pass is the body that the shadow tiles name */
+    bool pickup;
+    const R_BodyLight *around;
 } rig_marks;
+
+/* The row that shades the lit passes of the next frame as previews, counted from 1, or 0, and the way to their light. */
+static struct {
+    uint32_t row;
+    float toward[3];
+} own_marks;
 
 /* The normal map of every pass of the next frames, counted from 1, or 0, and the light of a relief pass. */
 static struct {
@@ -150,6 +158,16 @@ static unsigned char *render(R_Build *build, const R_Draw *const *draws, size_t 
     for (size_t i = 0; ok && rig_marks.on && i < list.pass_count; ++i) {
         list.passes[i].rig = list.passes[i].lit;
         list.passes[i].self_lit = list.passes[i].lit && rig_marks.self_lit;
+        list.passes[i].pickup = list.passes[i].lit && rig_marks.pickup;
+        list.passes[i].body_light = rig_marks.around;
+    }
+    for (size_t i = 0; ok && own_marks.row && i < list.pass_count; ++i) {
+        R_Pass *pass = &list.passes[i];
+        if (!pass->lit)
+            continue;
+        pass->own_shadow = own_marks.row;
+        pass->lighting = (R_LightState){.enabled = true, .ambient = {0.2f, 0.2f, 0.2f}, .diffuse_color = {0.6f, 0.6f, 0.6f}};
+        memcpy(pass->lighting.diffuse_direction, own_marks.toward, sizeof own_marks.toward);
     }
     static R_Material mapped;
     for (size_t i = 0; ok && map_marks.map && i < list.pass_count; ++i) {
@@ -534,6 +552,34 @@ int main(int argc, char **argv) {
             free(pixels);
         }
     }
+    /* A preview shades itself by the light in its colours. The light is 0.2 from all sides and 0.6 from the way of the sun, at a
+     * cosine of 0.707: 0.624 in all. Where the body holds the sun off, the quad keeps 0.22 of 0.644 of its 0.4, which is 35. */
+    {
+        const MoTechShadowRequest request = {.lights = &slant, .casters = &triangle, .eyes = &eye, .light_count = 1,
+                                             .caster_count = 1, .eye_count = 1,
+                                             .budget = {.atlas_side = 1024, .tile_side_max = 256, .tile_side_min = 256,
+                                                        .tile_count = 8, .tiles_per_caster = 1, .throw_length = 300.0f}};
+        MoTechShadowPlan plan = {0};
+        MoTechLightRow row;
+        check(motech_shadow_plan(&request, &plan) == MOTECH_OK && plan.tile_count == 1 &&
+                  motech_light_pack(&slant, 0, NULL, &plan, &row) == MOTECH_OK,
+              "the preview has a tile");
+        const R_LightSet preview = {.lights = &row, .preview_count = 1, .tiles = plan.tiles, .tile_count = plan.tile_count,
+                                    .atlas_side = 1024, .shadow_quality = R_SHADOW_LOW, .soft = true};
+        R_BuildSetLights(&build, &preview);
+        own_marks.row = 1;
+        memcpy(own_marks.toward, (const float[3]){0.70710678f, 0.0f, 0.70710678f}, sizeof own_marks.toward);
+        rig_marks.casts = true;
+        check(motech_text_format(path, sizeof(path), "%s-preview-shadow.ppm", argv[1]) == MOTECH_OK, "the frame path fits");
+        pixels = render(&build, shadow_trio, 3, R_TEXFILTER_HARDWARE, path, &w, &h);
+        own_marks.row = 0;
+        rig_marks.casts = false;
+        if (pixels) {
+            expect_pixel(pixels, w, 96, 108, 35, 35, 35, 3, "a preview casts its shadow on itself");
+            expect_pixel(pixels, w, 57, 147, 102, 102, 102, 3, "and keeps its colour in the light");
+            free(pixels);
+        }
+    }
     /* A flash at arm's length, 30 times the lamp above, puts 5.2 on the quad. It bends under its ceiling and keeps the hue of
      * the surface, so an olive 0.30, 0.35, 0.15 becomes 213, 237, 121 and never clips to white. */
     const MoTechLightRow flash = {.position = {0, 0, 100}, .inverse_range = 0.005f, .radiance = {334800, 334800, 334800},
@@ -555,6 +601,42 @@ int main(int argc, char **argv) {
     if (pixels) {
         expect_pixel(pixels, w, 64, 128, 213, 237, 121, 3, "a surface keeps its colour under a close flash");
         free(pixels);
+    }
+    /* A pickup of 0.4 in a black corner takes a light of 0.25, which the screen shows as 0.537, so it reads 55 and never black.
+     * In a dim red room, 0.2 beside 0.05, that light turns red at the same brightness: 71 beside 49. Its outline adds 0.18 of
+     * linear light, which bends under the ceiling of 0.72 to 126. In a level with a light profile the light itself is linear,
+     * so 0.25 of 0.133 shows as 51. */
+    static const R_BodyLight dark_air = {.level = 1.0f};
+    static const struct {
+        float sky[3], camera[3];
+        bool linear;
+        int want[3];
+        const char *what;
+    } pickup_rows[] = {
+        {{0.0f, 0.0f, 0.0f}, {-49.6f, 0.0f, 300.0f}, false, {55, 55, 55}, "a pickup in a black corner stays readable"},
+        {{0.2f, 0.05f, 0.05f}, {-49.6f, 0.0f, 300.0f}, false, {71, 49, 49}, "its least light has the tint of the room"},
+        {{0.0f, 0.0f, 0.0f}, {950.0f, 0.0f, 0.0f}, false, {126, 126, 126}, "its outline shows"},
+        {{0.0f, 0.0f, 0.0f}, {-49.6f, 0.0f, 300.0f}, true, {51, 51, 51}, "so it does under a light profile"}};
+    make_quad(&skin, -0.9f, -0.5f, -0.1f, 0.5f, 0.0f, grey);
+    for (size_t i = 0; i < sizeof pickup_rows / sizeof pickup_rows[0]; ++i) {
+        R_LightSet corner = {.rig_ceiling = 1.0f, .rig_fog_near = 100000.0f, .rig_fog_far = 200000.0f, .rig_on = true,
+                             .linear = pickup_rows[i].linear, .exposure = 1.0f, .bake_scale = 1.0f};
+        memcpy(corner.camera, pickup_rows[i].camera, sizeof corner.camera);
+        memcpy(corner.rig_sky, pickup_rows[i].sky, sizeof corner.rig_sky);
+        memcpy(corner.rig_ground, pickup_rows[i].sky, sizeof corner.rig_ground);
+        R_BuildSetLights(&build, &corner);
+        rig_marks.on = rig_marks.pickup = true;
+        rig_marks.self_lit = false;
+        rig_marks.around = pickup_rows[i].linear ? &dark_air : NULL;
+        check(motech_text_format(path, sizeof(path), "%s-pickup%zu.ppm", argv[1], i) == MOTECH_OK, "the frame path fits");
+        pixels = render(&build, skin_only, 1, R_TEXFILTER_HARDWARE, path, &w, &h);
+        rig_marks.on = rig_marks.pickup = false;
+        rig_marks.around = NULL;
+        if (pixels) {
+            expect_pixel(pixels, w, 64, 128, pickup_rows[i].want[0], pickup_rows[i].want[1], pickup_rows[i].want[2], 3,
+                         pickup_rows[i].what);
+            free(pixels);
+        }
     }
     /* A normal map over a face toward +z, whose image is upright. A texel of red 228 leans the normal by 0.788 to the right
      * of the image and one of green 228 to its top. The light of the draw is 0.2 from all sides and 0.6 from one. Along the

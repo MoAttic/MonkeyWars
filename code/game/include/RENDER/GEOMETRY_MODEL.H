@@ -46,7 +46,7 @@ typedef struct GeometryDraw {
     bool blend_forced;      /* true to use blend, false to take it from the part flags */
     bool zbuffer;           /* depth test */
     uint64_t caster;        /* the body the part belongs to, which casts one shadow, or 0 to cast none */
-    bool bright;            /* shows its own colours at full under the light of a level */
+    bool pickup;            /* an item to pick up, which the light of a level never leaves dark */
     uint32_t bake;          /* piece of the level's baked light, counted from 1, or 0 */
     bool level;             /* a placed level prop, welded to the level lattice (renderer/r_weld.h) */
 } GeometryDraw;

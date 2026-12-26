@@ -80,7 +80,7 @@ void Simple_DrawCachedModel(StaticObject *obj) {
     Simpinst_BuildObjectTransform(obj);
     if (*((s32 *)(obj->type)) != 12) {
         Geometry_PoseOwner(obj);
-        if (*((s32 *)(obj->type)) == 8) { /* a pickup, which is bright itself and gives no light and no shadow */
+        if (*((s32 *)(obj->type)) == 8) { /* a pickup, which stays readable in the dark */
             Geometry_DrawPickupModel(resource, obj->matrices[g_lightingBufferIndex], obj->lights, obj->material);
         } else {
             Geometry_DrawModelResource(resource, obj->matrices[g_lightingBufferIndex], 0, obj->lights, 0, obj->material);

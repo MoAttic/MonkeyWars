@@ -144,7 +144,7 @@ void Geometry_QueueModelById(s32 modelIndex, void *matrix, void *lights, s32 tex
     Geometry_ModelKeyRegisterIndexedVariant((uint32_t)modelResourceKey, modelIndex, variantIndex);
     resource = (s32 **)Cache_RequestResource(0, modelResourceKey,modelResourceKey, modelResourceSize, 0, 0, &Geometry_ExpandModelWithSentinel, &s_simpModelText, direct);
     if (resource != 0) {
-        /* A model that is asked for directly is a sign, a shield or a picture of the menu and no body, so it casts nothing. */
+        /* A model that is asked for directly is a sign, a shield or a picture of the menu and no body of the level, so it casts nothing there. */
         Geometry_QueueKey(Geometry_ModelBlockKey(*resource), matrix, 0, lights, NULL, variation, false,
                           direct != 0 ? 0 : (uint64_t)(uintptr_t)matrix, 0);
         Cache_UnlockResource(0, (void *)resource);

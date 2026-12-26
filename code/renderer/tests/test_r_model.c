@@ -669,7 +669,7 @@ static void test_level_light(void) {
     Test_Check(near(packet.list.passes[0].mesh.vertices[0].color[0], 0.25f), "a preview keeps the light of the menu");
     R_FramePacketFree(&packet);
 
-    /* A pickup that turns shows its own colours in every picture, also between two built frames. */
+    /* A pickup that turns takes the light of the level with its paint in every picture, also between two built frames. */
     R_InterpGlobalReset();
     for (int tick = 0; tick < 2; ++tick) {
         R_InterpGlobalBeginTick();
@@ -677,17 +677,19 @@ static void test_level_light(void) {
         R_InterpGlobalRecord(4100, R_INTERP_ACTOR_BONE, 0, 1, 0, bones[0], R_INTERP_FLAG_NONE);
     }
     R_ModelState pickup = plain_state(4100);
-    pickup.bright = true;
+    pickup.pickup = true;
+    pickup.caster = 41;
     pickup.lights = bay.lights;
     frame_open();
     Test_Check(R_ViewSet(BOT, folded, identity) == MOTECH_OK, "the view of a pickup");
     Test_Check(R_ModelDraw(model, 0, bones, 2, &pickup) == MOTECH_OK, "a turning pickup under the light of the level");
     Test_Check(R_FramePhaseSet(0.5) == MOTECH_OK, "a picture between two frames");
     frame_close(&packet);
-    Test_Check(packet.list.passes[0].rig && packet.list.passes[0].moves &&
+    Test_Check(packet.list.passes[0].rig && packet.list.passes[0].pickup && !packet.list.passes[0].self_lit &&
+                   packet.list.passes[0].body_light && packet.list.passes[0].shadow_caster == 1 && packet.list.passes[0].moves &&
                    near(packet.list.passes[0].mesh.vertices[0].position[0], 0.5f) &&
                    near(packet.list.passes[0].mesh.vertices[0].color[0], 1.0f),
-               "the pickup is on its way with its own colours");
+               "the pickup is on its way, lit by the level over its own paint");
     R_FramePacketFree(&packet);
     R_InterpGlobalReset();
 
@@ -744,6 +746,81 @@ static void test_nearest_bodies_cast(void) {
     R_FramePacketFree(&packet);
     R_LightsReset();
     view_with(0, 0.0f, 0.0f);
+    R_ModelRelease(model);
+}
+
+/**
+ * Under Dynamic every preview shades itself in a row of its own, and a pickup is lit and takes its tile after the fighters. A
+ * clear part of a pickup glows by itself. Under Authentic a preview and a pickup have no tile and no mark.
+ */
+static void test_self_shadow(void) {
+    Fixture f;
+    fixture_init(&f);
+    const R_ModelHandle model = R_ModelRegister(&f.model);
+    view_with(0, 0.0f, 0.0f);
+    float bones[2][16];
+    translation(bones[0], 0.0f, 0.0f, 0.0f);
+    translation(bones[1], 0.0f, 0.0f, 0.0f);
+    const R_Rig rig = {.ambient = {0.5f, 0.5f, 0.5f},
+                       .lights = {{.type = R_RIG_DIRECTIONAL, .color = {1.0f, 1.0f, 1.0f}, .intensity = 1.0f,
+                                   .direction = {0.0f, -1.0f, 0.0f}, .shadow = true}},
+                       .light_count = 1};
+    R_ModelState bay = plain_state(0), item = plain_state(0), fighter = plain_state(0);
+    bay.preview = true;
+    bay.lights = (R_LightState){.enabled = true, .ambient = {0.2f, 0.2f, 0.2f}, .diffuse_color = {0.5f, 0.5f, 0.5f},
+                                .diffuse_direction = {0.0f, 0.6f, 0.8f}};
+    item.pickup = true;
+    item.caster = 600;
+    fighter.caster = 601;
+    for (int dynamic = 0; dynamic < 2; ++dynamic) {
+        R_LightsReset();
+        R_LightsSetMode(dynamic ? R_LIGHT_MODE_DYNAMIC : R_LIGHT_MODE_AUTHENTIC);
+        R_LightsSetShadowQuality(R_SHADOW_LOW);
+        R_RigSet(&rig);
+        frame_open();
+        for (uint64_t n = 0; n < 2; ++n) {
+            bay.caster = 500 + n;
+            Test_Check(R_ModelDraw(model, 0, bones, 2, &bay) == MOTECH_OK, "a preview");
+        }
+        Test_Check(R_ModelDraw(model, 0, bones, 2, &item) == MOTECH_OK, "a pickup");
+        Test_Check(R_ModelDraw(model, 0, bones, 2, &fighter) == MOTECH_OK, "a fighter");
+        item.blend = R_BLEND_ALPHA;
+        Test_Check(R_ModelDraw(model, 0, bones, 2, &item) == MOTECH_OK, "the glass of a pickup");
+        item.blend = R_BLEND_NONE;
+        R_FramePacket packet = {0};
+        frame_close(&packet);
+        const R_Pass *pass = packet.list.passes;
+        const R_LightSet *set = pass[0].lights;
+        if (!dynamic) {
+            Test_Check(set && set->preview_count == 0 && set->tile_count == 1 && set->atlas_side == 512 && !set->soft,
+                       "under Authentic the fighter alone casts");
+            for (size_t i = 0; i < packet.list.pass_count; ++i)
+                Test_Check(pass[i].own_shadow == 0 && !pass[i].pickup && !pass[i].self_lit, "and nothing else is marked");
+        } else {
+            Test_Check(packet.list.pass_count == 5 && set && set->light_count == 1 && set->preview_count == 2 && set->soft &&
+                           set->atlas_side == 1024 && set->tile_count == 4,
+                       "each body has a tile and each preview a row");
+            for (uint32_t n = 0; n < 2; ++n)
+                Test_Check(pass[n].lit && !pass[n].rig && pass[n].own_shadow == 2u + n && pass[n].shadow_caster == 1u + n &&
+                               set->tiles[2u + n].light == (float)(1u + n) && set->tiles[2u + n].caster == (float)(1u + n),
+                           "a preview reads the tile that holds itself and no other");
+            Test_Check(set->tiles[0].caster == 4.0f && set->tiles[1].caster == 3.0f, "the fighter comes before the pickup");
+            Test_Check(pass[2].rig && pass[2].pickup && !pass[2].self_lit && pass[2].body, "the level lights the pickup");
+            Test_Check(pass[4].rig && pass[4].self_lit && !pass[4].pickup && pass[4].shadow_caster == 0,
+                       "its glass glows and casts nothing");
+        }
+        R_FramePacketFree(&packet);
+    }
+    /* With the shadows off nothing shades itself. */
+    R_LightsSetShadowQuality(R_SHADOW_OFF);
+    frame_open();
+    Test_Check(R_ModelDraw(model, 0, bones, 2, &bay) == MOTECH_OK, "a preview with the shadows off");
+    R_FramePacket packet = {0};
+    frame_close(&packet);
+    Test_Check(packet.list.passes[0].own_shadow == 0, "a preview with the shadows off has no row");
+    R_FramePacketFree(&packet);
+    R_RigClear();
+    R_LightsReset();
     R_ModelRelease(model);
 }
 
@@ -1758,14 +1835,14 @@ static void test_normal_maps(void) {
     translation(bones[1], 0.0f, 0.0f, 0.0f);
     const R_Rig rig = {.ambient = {0.5f, 0.5f, 0.5f}};
     static const struct {
-        bool dynamic, bump, rig, preview, bright, weapon;
+        bool dynamic, bump, rig, preview, pickup, weapon;
         int which; /* 0 the mapped model, 1 the one with no map, 2 the one that names its map */
         bool map, relief;
         const char *what;
     } rows[] = {{true, true, false, true, false, false, 0, true, true, "a preview with no level takes relief"},
                 {true, true, true, true, false, false, 0, true, true, "a preview over a level takes relief"},
                 {true, true, true, true, false, false, 2, true, true, "so does one whose material names the map"},
-                {true, true, true, false, true, false, 0, true, true, "a pickup takes relief"},
+                {true, true, true, false, true, false, 0, true, false, "so does a pickup"},
                 {true, true, true, false, false, false, 0, true, false, "a surface the level lights takes the map in that light"},
                 {true, true, true, true, false, false, 1, false, false, "an image with no map draws as before"},
                 {true, false, true, true, false, false, 0, false, false, "bump maps off show none"},
@@ -1782,7 +1859,7 @@ static void test_normal_maps(void) {
             R_RigClear();
         R_ModelState s = plain_state(0);
         s.preview = rows[i].preview;
-        s.bright = rows[i].bright;
+        s.pickup = rows[i].pickup;
         s.lights = (R_LightState){.enabled = true, .ambient = {0.25f, 0.25f, 0.25f}, .diffuse_color = {0.5f, 0.5f, 0.5f},
                                   .diffuse_direction = {0.0f, 0.0f, 1.0f}};
         frame_open();
@@ -1904,6 +1981,7 @@ static void run(bool smp) {
     test_multibone_part();
     test_multibone_rotation();
     test_nearest_bodies_cast();
+    test_self_shadow();
     test_level_light();
     test_lights();
     test_vertex_lighting();

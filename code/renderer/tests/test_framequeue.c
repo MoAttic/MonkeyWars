@@ -16,7 +16,7 @@ typedef struct {
     R_Batch batches[1];
     float normals[3][3];
     R_DrawState draw_states[2];
-    MoTechLightRow lights[2];
+    MoTechLightRow lights[3];
     MoTechShadowTile tiles[1];
     R_LightSet light_set;
     R_Pass passes[3];
@@ -39,10 +39,12 @@ static void build_scene(Scene *scene, float seed) {
     scene->draw_states[1].blend_mode = R_BLEND_ALPHA;
     scene->lights[0].radiance[0] = seed;
     scene->lights[1].radiance[0] = seed + 1;
+    scene->lights[2].radiance[0] = seed + 2; /* the row of a preview, behind the lights */
     scene->tiles[0].caster = 3;
     scene->light_set = (R_LightSet){.lights = scene->lights,
                                     .light_count = 2,
                                     .world_light_count = 1,
+                                    .preview_count = 1,
                                     .tiles = scene->tiles,
                                     .tile_count = 1,
                                     .atlas_side = 64};
@@ -93,6 +95,7 @@ static void check_capture(void) {
     Test_Check(c->mesh.vertices == NULL && c->mesh.vertex_count == 0 && !c->has_mesh,
                "a pass without a mesh keeps no producer pointer");
     Test_Check(a->mesh.vertices[2].position[0] == 12 && a->lights->lights[1].radiance[0] == 11 &&
+                   a->lights->lights[2].radiance[0] == 12 &&
                    a->draw_states[1].blend_mode == R_BLEND_ALPHA && a->mesh.normals[1][2] == 1,
                "values copied");
 

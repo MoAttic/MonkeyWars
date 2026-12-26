@@ -222,6 +222,9 @@ typedef struct {
      * stands in the way of one, its shadow takes that lamp's light off a wall again. In the row of a level light, flags holds
      * how dark the shadows of its tiles are, from 0 to 1. */
     size_t room_count;
+    /* The preview_count rows after all lights shine on nothing. Each names the tile of one menu preview, which holds the light
+     * of the preview's own light state off the preview itself. */
+    size_t preview_count;
     float rig_sky[3];    /* light on a surface that faces up */
     float rig_ground[3]; /* light on a surface that faces down */
     float rig_shadow_tint[3];
@@ -236,6 +239,7 @@ typedef struct {
     bool body_sun;
     /* The R_SHADOW_* tier (r_lights.h), which sets how many texels a shadow edge reads. */
     uint32_t shadow_quality;
+    bool soft; /* a shadow edge reads four texels on the Low tier too */
     /* A level with a light profile adds its light as linear light, scaled by the exposure. Its walls take the baked light
      * and the visibility of each level light from two textures of the frame's table. */
     bool linear;
@@ -290,6 +294,9 @@ typedef struct R_Pass {
     bool body;
     /* A pass of the level's world under the light set's rig. Only a lit pass may set it. */
     bool rig;
+    /* A rig pass of an item to pick up: it never falls under a floor of light and shows an outline, both in the tint of the
+     * light around it, so it reads in a dark corner. */
+    bool pickup;
     /* The pass's normals point into its faces, as a mirrored placement turns a flat face normal: the rig reads them
      * turned back. The dynamic lights read them as they are. */
     bool rig_inward;
@@ -311,6 +318,9 @@ typedef struct R_Pass {
     const R_LightSet *lights;
     /* The body this pass draws a part of, which the shadow tiles name, or 0 for a pass that casts no shadow. */
     uint32_t shadow_caster;
+    /* The row of the light set, counted from 1, whose tile holds the light of lighting off this pass, or 0. The vertex colours
+     * hold that light already. Only a lit pass of a preview may set it. */
+    uint32_t own_shadow;
     /* A wall with baked light: red and green of its vertex colour hold its place in the images of the light set. */
     bool baked;
     /* The light around a body, for a rig pass of a linear light set that is not baked. */

@@ -738,7 +738,7 @@ static bool draw_held(const R_CommandList *commands) {
     }
     if (light_set_of_frame) {
         if (!upload_data_texture(light_texture, &light_rows, (const float *)light_set_of_frame->lights,
-                                 (uint64_t)light_set_of_frame->light_count * 4u) ||
+                                 (uint64_t)Sys_GpuLightRows(light_set_of_frame) * 4u) ||
             !upload_data_texture(tile_texture, &tile_rows, (const float *)light_set_of_frame->tiles,
                                  (uint64_t)light_set_of_frame->tile_count * 7u))
             return false;
@@ -904,7 +904,7 @@ static bool draw_held(const R_CommandList *commands) {
                                   sys_brightness,
                                   light_set ? 1.0f : 0.0f,
                                   noise_seed,
-                                  light_set && p_desc->body ? 1.0f : 0.0f,
+                                  light_set ? Sys_GpuBodyMark(p_desc) : 0.0f,
                                   light_set && p_desc->weapon_pass ? 1.0f : 0.0f,
                                   light_set ? light_set->camera[0] : 0.0f,
                                   light_set ? light_set->camera[1] : 0.0f,

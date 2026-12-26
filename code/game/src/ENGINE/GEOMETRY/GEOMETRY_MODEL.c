@@ -539,9 +539,10 @@ int Geometry_ModelDrawPart(uint32_t key, uint32_t part, const GeometryDraw *draw
     memcpy(state.env, look.env, sizeof state.env);
     state.zbuffer = draw->zbuffer;
     state.owner = s_pose_owner != 0 ? pose_key(key) : 0;
-    state.caster = draw->caster;
+    /* All parts of a preview are one body, whatever each draw names, so they shade each other. */
+    state.caster = s_owner_preview ? s_pose_owner : draw->caster;
     state.bake = draw->bake;
-    state.bright = draw->bright;
+    state.pickup = draw->pickup;
     state.level = draw->level;
     state.variation = draw->variation == GEOMETRY_VARIATION_FLICKER
                           ? flicker_image(&pack->materials[material], &entry->flicker[material])

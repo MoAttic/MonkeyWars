@@ -344,7 +344,7 @@ static bool pass_ok(const R_Pass *pass, R_Checked known) {
         !finite_array(pass->projection.matrix, 16) || !R_ValidateViewport(&pass->viewport) ||
         !R_ValidateScissor(&pass->scissor) || !R_ValidateFog(&pass->fog) ||
         !R_ValidateLight(&pass->lighting) || pass->texture_filter > R_TEXFILTER_POINT ||
-        (pass->relief && !pass->lit) ||
+        ((pass->relief || pass->own_shadow || pass->pickup) && !pass->lit) ||
         (pass->draw_state_count > 0 && !pass->draw_states))
         return false;
     for (size_t i = 0; known != R_CHECKED_ALL && i < pass->draw_state_count; ++i)
@@ -353,11 +353,13 @@ static bool pass_ok(const R_Pass *pass, R_Checked known) {
     if (pass->lit) {
         const R_LightSet *set = pass->lights;
         if (!set || !pass->has_mesh || !pass->mesh.normals || !finite_array(pass->model, 16) ||
-            set->world_light_count > set->light_count || (set->light_count && !set->lights) ||
+            set->world_light_count > set->light_count || ((set->light_count || set->preview_count) && !set->lights) ||
             (set->tile_count && (!set->tiles || !set->atlas_side)) || !finite_array(set->camera, 3) ||
             set->rig_count > set->world_light_count || set->room_count > set->world_light_count - set->rig_count ||
             set->rig_count + set->room_count > (set->linear ? (size_t)R_LEVEL_LIGHTS : set->world_light_count) ||
-            (pass->rig && !set->rig_on) ||
+            (pass->rig && !set->rig_on) || (pass->pickup && !pass->rig) ||
+            (pass->own_shadow && (pass->rig || !pass->lighting.enabled || pass->own_shadow <= set->light_count ||
+                                  pass->own_shadow > set->light_count + set->preview_count)) ||
             !finite_array(set->rig_sky, 3) || !finite_array(set->rig_ground, 3) ||
             !finite_array(set->rig_shadow_tint, 3) || !finite_array(set->rig_rim, 3) ||
             !finite_array(set->rig_rim_direction, 3) || !isfinite(set->rig_ceiling) ||
@@ -451,15 +453,16 @@ static bool light_equal(const R_LightState *a, const R_LightState *b) {
            floats_equal(a->diffuse_color, b->diffuse_color, 3) && floats_equal(a->diffuse_direction, b->diffuse_direction, 3);
 }
 
-/* True when next draws exactly as it would at the end of last. lighting is compared for relief alone: the light state of any
- * other pass is already in its vertex colours and no backend reads it. */
+/* True when next draws exactly as it would at the end of last. lighting is compared for relief and for
+ * a pass that shades itself: the light state of any other pass is already in its vertex colours and no backend reads it. */
 static bool joins(const R_Pass *last, const R_Pass *next) {
     if (!last->has_mesh || !next->has_mesh || last->moves || next->moves || next->clear_flags != R_CLEAR_NONE || last->overlay != next->overlay ||
         last->lit != next->lit || last->weapon_pass != next->weapon_pass || last->body != next->body ||
         last->shadow_caster != next->shadow_caster || last->baked != next->baked ||
         last->body_light != next->body_light ||
         last->rig != next->rig || last->rig_inward != next->rig_inward || last->self_lit != next->self_lit ||
-        last->relief != next->relief || (next->relief && !light_equal(&last->lighting, &next->lighting)) ||
+        last->pickup != next->pickup || last->own_shadow != next->own_shadow || last->relief != next->relief ||
+        ((next->relief || next->own_shadow) && !light_equal(&last->lighting, &next->lighting)) ||
         last->texture_filter != next->texture_filter || last->mesh.textures != next->mesh.textures ||
         last->mesh.texture_count != next->mesh.texture_count ||
         (uint64_t)last->mesh.vertex_count + next->mesh.vertex_count > UINT32_MAX ||

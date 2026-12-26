@@ -710,8 +710,10 @@ static FragVariant fragment_variant_of(const R_DrawState *state, const R_LightSe
     if (!lights)
         return FRAG_PLAIN;
     return lights->shadow_quality == R_SHADOW_HIGH     ? FRAG_LIT_HIGH
-           : lights->shadow_quality == R_SHADOW_MEDIUM ? FRAG_LIT_MEDIUM
-                                                       : FRAG_LIT_LOW;
+           : lights->shadow_quality == R_SHADOW_MEDIUM ||
+                   (lights->shadow_quality == R_SHADOW_LOW && lights->soft)
+               ? FRAG_LIT_MEDIUM
+               : FRAG_LIT_LOW;
 }
 
 /**
@@ -1263,7 +1265,7 @@ static bool upload_lighting(SDL_GPUCommandBuffer *buffer, const R_Pass *passes, 
         normal_floats += (uint64_t)passes[p].mesh.vertex_count * 3u;
     }
     const uint64_t normal_bytes = normal_floats * sizeof(float);
-    const uint64_t light_bytes = set ? (uint64_t)set->light_count * sizeof(MoTechLightRow) : 0;
+    const uint64_t light_bytes = (uint64_t)Sys_GpuLightRows(set) * sizeof(MoTechLightRow);
     const uint64_t tile_bytes = set ? (uint64_t)set->tile_count * sizeof(MoTechShadowTile) : 0;
     if (normal_bytes > UINT32_MAX || light_bytes > UINT32_MAX || tile_bytes > UINT32_MAX)
         return Sys_VideoFail("lighting upload larger than a GPU buffer");
@@ -1703,7 +1705,7 @@ static bool gpu_draw(const R_CommandList *commands) {
                                       sys_brightness,
                                       light_set ? 1.0f : 0.0f,
                                       noise_seed,
-                                      light_set && p_desc->body ? 1.0f : 0.0f,
+                                      light_set ? Sys_GpuBodyMark(p_desc) : 0.0f,
                                       light_set && p_desc->weapon_pass ? 1.0f : 0.0f,
                                       light_set ? light_set->camera[0] : 0.0f,
                                       light_set ? light_set->camera[1] : 0.0f,

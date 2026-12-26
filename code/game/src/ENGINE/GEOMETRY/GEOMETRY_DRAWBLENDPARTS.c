@@ -131,10 +131,11 @@ void Geometry_DrawModelResource(void **resource, void *matrix, s32 segment, void
 }
 
 /**
- * Draws every part of a pickup at once: it shows its own colours at full and casts no shadow.
+ * Draws every part of a pickup at once. Under Dynamic the light of the level falls on it and it casts a shadow.
  */
 void Geometry_DrawPickupModel(void **resource, void *matrix, void *lights, s32 variation) {
-    draw_resource(resource, (GeometryDraw){.matrix = matrix, .lights = lights, .variation = variation, .bright = true});
+    draw_resource(resource, (GeometryDraw){.matrix = matrix, .lights = lights, .variation = variation, .pickup = true,
+                                           .caster = (uint64_t)(uintptr_t)matrix});
 }
 
 void Geometry_DrawLevelModel(void **resource, void *matrix, struct LitModel *lit, s32 variation, u32 bake) {

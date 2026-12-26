@@ -356,6 +356,18 @@ int main(void) {
         crooked = light_set;
         crooked.atlas_side = 0;
         Test_Check(!R_ValidatePass(&bad), "shadow tiles without an atlas do not validate");
+        crooked = light_set;
+        crooked.preview_count = 1;
+        bad.lighting = (R_LightState){.enabled = true, .diffuse_direction = {0, 0, 1}};
+        bad.own_shadow = 3;
+        Test_Check(R_ValidatePass(&bad), "a preview names the row behind the lights");
+        bad.own_shadow = 2;
+        Test_Check(!R_ValidatePass(&bad), "a light of the frame is no row of a preview");
+        bad.own_shadow = 4;
+        Test_Check(!R_ValidatePass(&bad), "a row that does not exist does not validate");
+        bad = ll.passes[0];
+        bad.pickup = true;
+        Test_Check(!R_ValidatePass(&bad), "a pickup that no level lights does not validate");
         R_Free(&ll);
         R_BuildRelease(&lb);
     }

@@ -96,11 +96,15 @@ typedef struct R_ModelState {
     bool overlay; /* draws over the 2D of the frame, among parts that share a depth of their own */
     bool level;   /* a placed level prop, whose corners are welded to the level lattice (r_weld.h) */
     uint64_t owner;
-    /* The body the draw belongs to, which casts one shadow with all its draws and in every view, or 0 to cast none. */
+    /* The body the draw belongs to, which casts one shadow with all its draws and in every view, or 0 to cast none. A preview
+     * shades itself alone, and only under Dynamic. */
     uint64_t caster;
     /* The baked piece of a placed level prop, its index in the bake on screen counted from 1, or 0 for none. */
     uint32_t bake;
-    bool bright; /* under the light of a level the draw shows its own colours at full, such as a pickup */
+    /* An item to pick up. The light of a level lights its solid parts, never under a floor that keeps them readable, and they
+     * cast a shadow. Its clear parts and those with no shade glow by themselves. With no light of the level it is drawn as if
+     * this were false and casts nothing. */
+    bool pickup;
 } R_ModelState;
 
 /**

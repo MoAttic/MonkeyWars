@@ -18,22 +18,37 @@ static_assert(SYS_MATERIAL_RIG + 32 + R_LEVEL_LIGHTS + 24 + 4 == SYS_MATERIAL_OW
 static_assert(SYS_MATERIAL_OWN + 12 == SYS_MATERIAL_FLOATS);
 
 /**
- * Fills the normal map fields of the material block: whether the batch has a map and, for relief, the light of the draw.
+ * Gives how the shader tells the parts of bodies from walls.
+ * @param pass A lit pass.
+ * @return 2 for an item to pick up, 1 for any other body, else 0.
+ */
+static inline float Sys_GpuBodyMark(const R_Pass *pass) { return pass->pickup ? 2.0f : pass->body ? 1.0f : 0.0f; }
+
+/**
+ * Gives how many light rows a frame uploads: its lights and the rows of its previews.
+ * @param set Light set of the frame, or NULL.
+ * @return The number of rows.
+ */
+static inline size_t Sys_GpuLightRows(const R_LightSet *set) { return set ? set->light_count + set->preview_count : 0; }
+
+/**
+ * Fills the fields of the material block for the light of the draw: whether the batch has a normal map and, for relief or a
+ * preview that shades itself, that light and the row whose tile holds it off.
  * @param out The block, SYS_MATERIAL_FLOATS floats.
  * @param pass A lit pass.
  * @param material Material of the batch.
  */
 static inline void Sys_GpuOwnLightUniforms(float *out, const R_Pass *pass, const R_Material *material) {
-    if (material->normal_map == 0)
-        return;
+    const bool mapped = material->normal_map != 0;
     float *own = out + SYS_MATERIAL_OWN;
-    own[3] = 1.0f;
-    if (!pass->relief)
+    own[3] = mapped ? 1.0f : 0.0f;
+    if (pass->own_shadow == 0 && !(mapped && pass->relief))
         return;
     memcpy(own, pass->lighting.ambient, sizeof pass->lighting.ambient);
     memcpy(own + 4, pass->lighting.diffuse_color, sizeof pass->lighting.diffuse_color);
     own[7] = 1.0f;
     memcpy(own + 8, pass->lighting.diffuse_direction, sizeof pass->lighting.diffuse_direction);
+    own[11] = (float)pass->own_shadow;
 }
 
 /**

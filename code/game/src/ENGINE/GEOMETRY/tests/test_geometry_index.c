@@ -159,8 +159,9 @@ static void check_owners(void) {
     Pack_Model model = {.parts = &part, .part_count = 1, .materials = &material, .material_count = 1};
     const uint32_t key = key_of(MODELS + 1u);
     Geometry_ModelAdopt(key, &model);
-    const GeometryDraw draw = {.matrix = record, .lights = light, .look = &look};
-    Test_Check(Geometry_ModelDrawPart(key, 0, &draw) == MOTECH_OK && s_drawn.owner == 0 && !s_drawn.preview,
+    const GeometryDraw draw = {.matrix = record, .lights = light, .look = &look, .caster = 5};
+    Test_Check(Geometry_ModelDrawPart(key, 0, &draw) == MOTECH_OK && s_drawn.owner == 0 && !s_drawn.preview &&
+                   s_drawn.caster == 5,
                "a draw of nobody is one of the world");
     Geometry_PoseOwner(&thing);
     Test_Check(Geometry_ModelDrawPart(key, 0, &draw) == MOTECH_OK && s_drawn.owner != 0 && !s_drawn.preview,
@@ -168,8 +169,8 @@ static void check_owners(void) {
     const uint64_t owner = s_drawn.owner;
     Geometry_PreviewOwner(&thing);
     Test_Check(Geometry_ModelDrawPart(key, 0, &draw) == MOTECH_OK && s_drawn.owner == owner && s_drawn.preview &&
-                   !s_drawn.overlay,
-               "a model of a menu or a notice takes none of the level's light");
+                   !s_drawn.overlay && s_drawn.caster == (uint64_t)(uintptr_t)&thing,
+               "a model of a menu or a notice takes none of the level's light, and all its parts are one body");
     Geometry_PreviewOwner(nullptr);
     Test_Check(Geometry_ModelDrawPart(key, 0, &draw) == MOTECH_OK && s_drawn.owner == 0 && !s_drawn.preview,
                "and it ends with its owner");

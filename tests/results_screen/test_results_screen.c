@@ -13,6 +13,7 @@
 #include <string.h>
 
 #include "ui/menu_motion.h"
+#include "motech/gamemode.h"
 #include "motech/status.h"
 #include "split_combos.h"
 #include "test_check.h"
@@ -851,7 +852,8 @@ static void setup_words_bounds(void) {
     Test_Check(strcmp(def->text(def->state, "match.options.bots.value"), "-2147483648") == 0, "the bots are never cut");
     Test_Check(strcmp(def->text(def->state, "match.players.value"), "-2147483648") == 0, "the players are never cut");
     static const char *const strangers[] = {"match.options.value.4", "match.options.value.", "match.options.value.00",
-                                            "match.options.", "match.nothing", ""};
+                                            "match.options.", "match.nothing", "", "match.options.rule.0",
+                                            "match.options.rule.4", "match.options.set.0", "match.options.mode"};
     for (size_t i = 0; i < sizeof strangers / sizeof strangers[0]; i++) {
         Test_Check(def->text(def->state, strangers[i]) == nullptr, "a key that names no value has no words");
     }
@@ -860,6 +862,17 @@ static void setup_words_bounds(void) {
     Test_Check(def->text(def->state, "match.options.skill.value") == nullptr, "a skill past the last has no words");
     match->options.skill = -1;
     Test_Check(def->text(def->state, "match.options.skill.value") == nullptr, "a negative skill has no words");
+    match->options = (MatchOptions){.limit = {60, 570, 0}, .mode = "mode_golden_arrow",
+                                    .rule = {"mode_rule_rounds", "mode_rule_hold_time", "mode_rule_match_time"},
+                                    .rule_kind = {MOTECH_GAME_RULE_ROUNDS, MOTECH_GAME_RULE_HOLD_SECONDS, MOTECH_GAME_RULE_SECONDS}};
+    static const char *const ruled[][2] = {{"match.options.mode", "GOLDEN ARROW"}, {"match.options.rule.0", "ROUNDS:"},
+                                           {"match.options.rule.2", "TIME LIMIT:"}, {"match.options.set.0", "60"},
+                                           {"match.options.set.1", "9:30"},         {"match.options.set.2", "OFF"}};
+    for (size_t i = 0; i < sizeof ruled / sizeof ruled[0]; i++) {
+        const char *words = def->text(def->state, ruled[i][0]);
+        Test_Check(words && strcmp(words, ruled[i][1]) == 0, "a mode names its rules and shows a time in minutes and seconds");
+    }
+    Test_Check(def->text(def->state, "match.options.set.3") == nullptr, "a slot with no rule has no words");
     memset(match->arena, 'A', sizeof match->arena);
     Test_Check(def->text(def->state, "match.scenario.arena.value") == nullptr, "an arena name that does not end is refused");
     *match = (MatchState){.players = 1};

@@ -18,6 +18,7 @@
 #include "../screens/match_ids.h"
 #include "../screens/pause_ids.h"
 #include "../screens/select_state.h"
+#include "../screens/team_select.h"
 #include "../screens/title_state.h"
 #include "../ui_scene.h"
 #include "../ui_screen.h"
@@ -49,6 +50,11 @@ int Setup_Prepare(void) {
 int G_MenuAction(int owner, const MwuiAction *action) {
     (void)owner, (void)action;
     return MOTECH_OK;
+}
+
+/** No page here opens TEAMS. */
+void G_TeamSelectSnapshot(TeamSelectView *view) {
+    memset(view, 0, sizeof *view);
 }
 
 void G_MenuOpened(int owner) {

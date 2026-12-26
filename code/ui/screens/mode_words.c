@@ -25,6 +25,11 @@ static const struct {
     {"mode_rule_start_score", "LIVES:"},
 };
 
+/**
+ * Gives the words of a key.
+ * @param key The title of a mode or the label of a rule.
+ * @return The words, or nullptr.
+ */
 const char *ModeWords(const char *key) {
     for (size_t i = 0; key && i < sizeof k_words / sizeof k_words[0]; i++) {
         if (strcmp(key, k_words[i].key) == 0) {

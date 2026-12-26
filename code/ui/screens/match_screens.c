@@ -7,10 +7,13 @@
 #include <string.h>
 
 #include "match_ids.h"
+#include "motech/gamemode.h"
 #include "ui/prompt_line.h"
 #include "ui/screens/console_page.h"
 #include "ui/screens/match_heads.h"
+#include "ui/screens/mode_words.h"
 #include "ui/screens/rom_text.h"
+#include "ui/screens/team_select.h"
 #include "ui/ui_screen.h"
 
 static MatchState match_state = {.players = 1};
@@ -265,9 +268,17 @@ static MwuiNode pack_page(int chosen) {
         OPTION_WORDS(MATCH_ROW_LIMIT + (limit), value, MWUI_ALIGN_RIGHT, 194, y, 22),                                   \
         OPTION_WORDS(MATCH_ROW_LIMIT + (limit), unit, MWUI_ALIGN_LEFT, 221, y, 40)
 
+/** A limit slot that holds a rule of a mode. Its value is wider than a limit, as a time shows minutes and seconds. */
+#define OPTION_RULE(slot, y, label, value)                                                                              \
+    {OPTION_WORDS(MATCH_ROW_LIMIT + (slot), label, MWUI_ALIGN_RIGHT, 103, y, 82),                                       \
+     OPTION_WORDS(MATCH_ROW_LIMIT + (slot), value, MWUI_ALIGN_CENTRE, 190, y, 40)}
+/** An arrow beside a value that turns, as bright as the idle words of its row. It lights up with the row. */
+#define OPTION_ARROW(row, art, x, y)                                                                                    \
+    {.kind = MWUI_IMAGE, .id = (row), .text_key = (art), .fit = MWUI_FIT_STRETCH, .alpha = 100, .cells = {(x), (y) + 2, 3.5f, 7}}
+
 /* The build switches off the limits the match type does not use: the cursor skips them and they look as the others do. The
  * limits come first, in MatchLimit order. */
-static MwuiNode options_rows[] = {
+static const MwuiNode options_rows[] = {
     OPTION_ROW(MATCH_ROW_LIMIT + MATCH_LIMIT_FRAG, 43),
     OPTION_ROW(MATCH_ROW_LIMIT + MATCH_LIMIT_TIME, 58),
     OPTION_ROW(MATCH_ROW_LIMIT + MATCH_LIMIT_TAG, 73),
@@ -280,11 +291,38 @@ static MwuiNode options_rows[] = {
     OPTION_BUTTON(MATCH_ROW_BACK, 182),
 };
 
-static const MwuiNode options_words[] = {
+/* The four limits of the cartridge, and what stands in their slots for a mode past its four. */
+static const MwuiNode options_limits[] = {
     OPTION_LIMIT(MATCH_LIMIT_FRAG, 121, 43, "match.options.frag", "match.options.value.0", "match.options.frags"),
     OPTION_LIMIT(MATCH_LIMIT_TIME, 123, 58, "match.options.time", "match.options.value.1", "match.options.min"),
     OPTION_LIMIT(MATCH_LIMIT_TAG, 128, 73, "match.options.tag", "match.options.value.2", "match.options.tags"),
     OPTION_LIMIT(MATCH_LIMIT_FLAG, 121, 88, "match.options.flag", "match.options.value.3", "match.options.flags"),
+};
+static const MwuiNode options_rules[MATCH_LIMIT_COUNT][2] = {
+    OPTION_RULE(0, 43, "match.options.rule.0", "match.options.set.0"),
+    OPTION_RULE(1, 58, "match.options.rule.1", "match.options.set.1"),
+    OPTION_RULE(2, 73, "match.options.rule.2", "match.options.set.2"),
+    OPTION_RULE(3, 88, "match.options.rule.3", "match.options.set.3"),
+};
+
+/* The titles of the modes are too wide for the menu font on a 4:3 screen, where the glass ends at cell 277. */
+static const MwuiNode options_mode[] = {
+    OPTION_WORDS(MATCH_ROW_MODE, "=GAME MODE", MWUI_ALIGN_RIGHT, 99, 28, 82),
+    {.kind = MWUI_LABEL, .id = MATCH_ROW_MODE, .text_key = "match.options.mode", .bare = 1, .thin = 1,
+     .bank = UI_FONT_STYLE_THIN_GOLD, .align = MWUI_ALIGN_LEFT, .cells = {191, 28, 81, 12}},
+    OPTION_ARROW(MATCH_ROW_MODE, UI_ART_ARROW_LEFT, 185, 28), /* the arrows last: a mode that stands alone has none */
+    OPTION_ARROW(MATCH_ROW_MODE, UI_ART_ARROW_RIGHT, 273, 28),
+};
+static const MwuiNode options_teams[] = {
+    OPTION_WORDS(MATCH_ROW_TEAMS, "=TEAMS:", MWUI_ALIGN_RIGHT, 103, 88, 82),
+    OPTION_WORDS(MATCH_ROW_TEAMS, "match.options.teams", MWUI_ALIGN_CENTRE, 194, 88, 22),
+    OPTION_ARROW(MATCH_ROW_TEAMS, UI_ART_ARROW_LEFT, 189, 88),
+    OPTION_ARROW(MATCH_ROW_TEAMS, UI_ART_ARROW_RIGHT, 217, 88),
+};
+static const MwuiNode options_mode_row = OPTION_ROW(MATCH_ROW_MODE, 28);
+static const MwuiNode options_team_row = OPTION_ROW(MATCH_ROW_TEAMS, 88);
+
+static const MwuiNode options_words[] = {
     OPTION_WORDS(MATCH_ROW_KILL_FRIEND, "match.options.friend", MWUI_ALIGN_LEFT, 121, 103, 68),
     OPTION_WORDS(MATCH_ROW_KILL_FRIEND, "match.options.friend.value", MWUI_ALIGN_RIGHT, 195, 103, 22),
     OPTION_WORDS(MATCH_ROW_BOTS, "match.options.bots", MWUI_ALIGN_LEFT, 151, 117, 39),
@@ -410,6 +448,96 @@ static const MwuiNode *build_scenario(void *state, int *focus_id) {
     return &root;
 }
 
+/** The nodes of a table, and the most rows and words the options page has. */
+#define NODES_OF(table) ((int)(sizeof(table) / sizeof(table)[0]))
+enum {
+    OPTION_ROWS_MOST = NODES_OF(options_rows) + 1,
+    OPTION_WORDS_MOST = NODES_OF(options_limits) + NODES_OF(options_mode) + NODES_OF(options_teams) + NODES_OF(options_words) +
+                        TEAM_SELECT_OPTION_SWATCHES + 1
+};
+
+/**
+ * Adds nodes to a list.
+ * @param list The list, with room for them.
+ * @param count The nodes it holds, which grows.
+ * @param nodes The nodes to add.
+ * @param more How many.
+ */
+static void add_nodes(MwuiNode *list, int *count, const MwuiNode *nodes, int more) {
+    memcpy(&list[*count], nodes, (size_t)more * sizeof *nodes);
+    *count += more;
+}
+
+/**
+ * Builds the rows the cursor goes to. TEAMS stands in the last limit slot, which no mode with teams fills with a rule.
+ * @param options What the page shows.
+ * @return The page that holds them.
+ */
+static MwuiNode option_rows(const MatchOptions *options) {
+    static MwuiNode rows[OPTION_ROWS_MOST];
+    int count = 0;
+    add_nodes(rows, &count, options_rows, NODES_OF(options_rows));
+    for (int i = 0; i < MATCH_LIMIT_COUNT; i++) {
+        rows[i].disabled = options->limit_off[i];
+    }
+    for (int i = 0; i < count; i++) {
+        if (rows[i].id == MATCH_ROW_KILL_FRIEND) {
+            rows[i].disabled = options->friend_off;
+        }
+    }
+    if (options->team_row) {
+        rows[MATCH_LIMIT_FLAG] = options_team_row;
+    }
+    if (options->mode) {
+        rows[count] = options_mode_row;
+        rows[count++].disabled = options->modes < 2;
+    }
+    return (MwuiNode){.kind = MWUI_PAGE, .children = rows, .child_count = count};
+}
+
+/**
+ * Builds the words of the rows: the mode, its rules or the limits of the cartridge, the teams with their swatches, and the
+ * notice over a dim START GAME while one team holds everyone.
+ * @param options What the page shows.
+ * @return The page that holds them.
+ */
+static MwuiNode option_words(const MatchOptions *options) {
+    static MwuiNode words[OPTION_WORDS_MOST];
+    int count = 0;
+    bool ruled = false;
+
+    if (options->mode) {
+        add_nodes(words, &count, options_mode, NODES_OF(options_mode) - (options->modes < 2 ? 2 : 0));
+    }
+    for (int i = 0; i < MATCH_LIMIT_COUNT; i++) {
+        if (options->rule[i]) {
+            add_nodes(words, &count, options_rules[i], NODES_OF(options_rules[i]));
+            ruled = true;
+        }
+    }
+    if (!ruled) {
+        add_nodes(words, &count, options_limits, NODES_OF(options_limits));
+    }
+    if (options->team_row) {
+        MwuiNode swatches[TEAM_SELECT_OPTION_SWATCHES];
+        add_nodes(words, &count, options_teams, NODES_OF(options_teams));
+        add_nodes(words, &count, swatches, TeamSelect_OptionSwatches(swatches, options->teams));
+    }
+    for (int i = 0; i < NODES_OF(options_words); i++) {
+        MwuiNode *node = &words[count];
+        add_nodes(words, &count, &options_words[i], 1);
+        if (node->id == MATCH_ROW_KILL_FRIEND) {
+            node->disabled = options->friend_off;
+        } else if (node->id == MATCH_ROW_START && options->one_holds_all) {
+            node->alpha = TEAM_SELECT_REFUSED_ALPHA;
+        }
+    }
+    if (options->one_holds_all) {
+        words[count++] = TEAM_SELECT_OPTION_NOTICE;
+    }
+    return (MwuiNode){.kind = MWUI_PAGE, .children = words, .child_count = count};
+}
+
 /**
  * Builds the match options screen tree.
  * @param state The MatchState of the screens.
@@ -418,9 +546,6 @@ static const MwuiNode *build_scenario(void *state, int *focus_id) {
  */
 static const MwuiNode *build_options(void *state, int *focus_id) {
     const MatchState *match = state;
-    for (int i = 0; i < MATCH_LIMIT_COUNT; i++) {
-        options_rows[i].disabled = match->options.limit_off[i];
-    }
     static MwuiNode pages[4];
     static MwuiNode root;
     if (*focus_id == 0) {
@@ -428,8 +553,8 @@ static const MwuiNode *build_options(void *state, int *focus_id) {
     }
     pages[0] = console_page;
     pages[1] = bay_page();
-    pages[2] = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(options_rows)};
-    pages[3] = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(options_words)};
+    pages[2] = option_rows(&match->options);
+    pages[3] = option_words(&match->options);
     root = (MwuiNode)PAGE_SETUP_ROOT(MWUI_CHILDREN(pages));
     return &root;
 }
@@ -504,6 +629,45 @@ static const char *prompt_words(bool first) {
 }
 
 /**
+ * Reads the slot at the end of a key.
+ * @param key The key.
+ * @param head What stands before the slot.
+ * @return The slot, or -1 for another key or a slot the page does not have.
+ */
+static int slot_of(const char *key, const char *head) {
+    const size_t length = strlen(head);
+    if (strncmp(key, head, length) != 0) {
+        return -1;
+    }
+    const int slot = key[length] - '0';
+    return slot >= 0 && slot < MATCH_LIMIT_COUNT && key[length + 1] == '\0' ? slot : -1;
+}
+
+/**
+ * Answers the value of a rule of a mode: a time as minutes and seconds, where 0 is no limit, or the plain number.
+ * @param options The rules.
+ * @param slot The slot of the rule.
+ * @return The words, or nullptr for a slot with no rule.
+ */
+static const char *rule_value(const MatchOptions *options, int slot) {
+    static char values[MATCH_LIMIT_COUNT][24];
+    const int value = options->limit[slot];
+    const uint32_t kind = options->rule_kind[slot];
+
+    if (!options->rule[slot]) {
+        return nullptr;
+    }
+    if (kind != MOTECH_GAME_RULE_SECONDS && kind != MOTECH_GAME_RULE_HOLD_SECONDS) {
+        (void)snprintf(values[slot], sizeof values[slot], "%d", value);
+    } else if (value == 0) {
+        return "OFF";
+    } else {
+        (void)snprintf(values[slot], sizeof values[slot], "%d:%02d", value / 60, value % 60);
+    }
+    return values[slot];
+}
+
+/**
  * Answers the words of a value of the match options screen.
  * @param options The rules and bots.
  * @param key The text key after "match.options.".
@@ -516,13 +680,22 @@ static const char *option_value(const MatchOptions *options, const char *key) {
     static char limits[MATCH_LIMIT_COUNT][12];
     static char bots[12];
 
-    if (strncmp(key, "value.", 6) == 0) {
-        const int limit = key[6] - '0';
-        if (limit < 0 || limit >= MATCH_LIMIT_COUNT || key[7] != '\0') {
-            return nullptr;
-        }
+    const int limit = slot_of(key, "value."), rule = slot_of(key, "rule."), set = slot_of(key, "set.");
+    if (limit >= 0) {
         (void)snprintf(limits[limit], sizeof limits[limit], "%d", options->limit[limit]);
         return limits[limit];
+    }
+    if (rule >= 0) {
+        return ModeWords(options->rule[rule]);
+    }
+    if (set >= 0) {
+        return rule_value(options, set);
+    }
+    if (strcmp(key, "mode") == 0) {
+        return ModeWords(options->mode);
+    }
+    if (strcmp(key, "teams") == 0) {
+        return TeamSelect_OptionValue(options->teams);
     }
     if (strcmp(key, "friend.value") == 0) {
         return RomText(options->kill_friend ? ROM_TEXT_YES : ROM_TEXT_NO);

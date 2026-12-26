@@ -18,6 +18,7 @@
 #include "input/in_plugin.h"
 #include "input/tests/in_test_support.h"
 #include "motech/engine.h"
+#include "motech/gamemode.h"
 #include "ui_test_pack.h"
 #include "../archive_art.h"
 #include "../screens/console_frame.h"
@@ -27,6 +28,7 @@
 #include "../screens/match_ids.h"
 #include "../screens/pause_ids.h"
 #include "../screens/select_state.h"
+#include "../screens/team_select.h"
 #include "../ui_scene.h"
 #include "../ui_shade.h"
 #include "../ui_screen.h"
@@ -74,6 +76,11 @@ int G_MenuAction(int owner, const MwuiAction *action) {
     (void)owner;
     s_action = *action;
     return MOTECH_OK;
+}
+
+/** No page here opens TEAMS. */
+void G_TeamSelectSnapshot(TeamSelectView *view) {
+    memset(view, 0, sizeof *view);
 }
 
 void G_MenuOpened(int owner) {
@@ -967,9 +974,10 @@ static void check_arenas(const UI_Assets *assets) {
     check_reach(MATCH_ROW_ENTRY);
 }
 
-/** The options page: its eight settings, START GAME and GO BACK, and the cursor passes over the limits that do not count. */
+/** The options page: the mode, its eight settings, START GAME and GO BACK, and the cursor passes over the limits that do not count. */
 static void check_options(const UI_Assets *assets) {
-    static const int rows[] = {MATCH_ROW_LIMIT + MATCH_LIMIT_FRAG, MATCH_ROW_LIMIT + MATCH_LIMIT_TIME,
+    static const int rows[] = {MATCH_ROW_MODE,
+                               MATCH_ROW_LIMIT + MATCH_LIMIT_FRAG, MATCH_ROW_LIMIT + MATCH_LIMIT_TIME,
                                MATCH_ROW_LIMIT + MATCH_LIMIT_TAG,  MATCH_ROW_LIMIT + MATCH_LIMIT_FLAG,
                                MATCH_ROW_KILL_FRIEND,              MATCH_ROW_BOTS,
                                MATCH_ROW_BOT_SKILL,                MATCH_ROW_BOT_CONFIG,
@@ -978,14 +986,15 @@ static void check_options(const UI_Assets *assets) {
     match->selection = 1;
     for (int skill = 0; skill < MATCH_SKILL_COUNT; skill++) {
         match->options = (MatchOptions){.limit = {100, 100, 100, 100}, .limit_off = {0, 0, 1, 1}, .kill_friend = skill % 2,
-                                        .bots = 3, .bots_min = 1, .bots_max = 3, .skill = skill};
+                                        .bots = 3, .bots_min = 1, .bots_max = 3, .skill = skill,
+                                        .mode = "mode_capture_the_flag", .modes = 6};
         open_page(MATCH_SCREEN_OPTIONS);
         draw_everywhere(assets, "match options");
     }
     float last = -1.0f;
     for (size_t i = 0; i < sizeof rows / sizeof rows[0]; i++) {
         UI_SceneRow row;
-        Test_Check(row_of(rows[i], &row) && row.y0 > last, "the ten rows stand in the order of the page");
+        Test_Check(row_of(rows[i], &row) && row.y0 > last, "the eleven rows stand in the order of the page");
         Test_Check(row.focusable == (rows[i] != MATCH_ROW_LIMIT + MATCH_LIMIT_TAG && rows[i] != MATCH_ROW_LIMIT + MATCH_LIMIT_FLAG),
                    "the cursor takes the rows of the match type alone");
         last = row.y0;
@@ -996,6 +1005,54 @@ static void check_options(const UI_Assets *assets) {
                    s_action.id == MATCH_ROW_BOT_SKILL && UI_ScreenInput(MWUI_IN_LEFT, 0, 0.0f, 0.0f) == MOTECH_OK &&
                    s_action.kind == MWUI_ACT_ADJUST && s_action.delta == -1,
                "left turns the row under the cursor");
+}
+
+/** Gives the options of Last Stand with a number of teams. */
+static MatchOptions last_stand_of(uint32_t teams) {
+    return (MatchOptions){.limit = {20, 570}, .limit_off = {0, 0, 1, 1}, .bots = 3, .bots_min = 1, .bots_max = 3,
+                          .mode = "mode_last_stand", .modes = 6, .rule = {"mode_rule_rounds", "mode_rule_round_time"},
+                          .rule_kind = {MOTECH_GAME_RULE_ROUNDS, MOTECH_GAME_RULE_SECONDS}, .friend_off = teams == 0,
+                          .team_row = true, .teams = teams};
+}
+
+/** The options of a mode past the four of the cartridge: its rules, the TEAMS row and the refusal of the start. */
+static void check_mode_options(UI_Assets *assets) {
+    static uint8_t pixels[128 * 120 * 4]; /* as large as the page draws them */
+    static MoTechImage swatches[TEAM_SELECT_OPTION_SWATCHES];
+    MatchOptions *options = &Match_StateGet()->options;
+    UI_SceneRow row, friends;
+    for (int i = 0; i < TEAM_SELECT_OPTION_SWATCHES; i++) {
+        char key[16];
+        (void)snprintf(key, sizeof key, "team/%d", i);
+        swatches[i] = (MoTechImage){128, 120, pixels};
+        Test_Check(UI_AssetsAddImage(assets, key, &swatches[i]) == MOTECH_OK, "the swatches of the teams");
+    }
+    for (uint32_t teams = 0; teams < 8; teams += teams == 0 ? 2 : 1) {
+        *options = last_stand_of(teams);
+        open_page(MATCH_SCREEN_OPTIONS);
+        draw_everywhere(assets, "match options of a mode");
+        Test_Check(row_of(MATCH_ROW_TEAMS, &row) && row.focusable && row_of(MATCH_ROW_KILL_FRIEND, &friends) &&
+                       friends.y0 > row.y0 && (friends.focusable != 0) == (teams > 0),
+                   "TEAMS stands over KILL FRIEND, which the cursor skips without teams");
+        Test_Check(!row_of(MATCH_ROW_LIMIT + MATCH_LIMIT_FLAG, &row), "and in the slot of the last limit");
+        Test_Check(s_drawn.picture[picture_of(UI_ART_ARROW_LEFT)] == 2 && s_drawn.picture[picture_of(UI_ART_ARROW_RIGHT)] == 2,
+                   "the mode and the teams turn");
+        check_reach(MATCH_ROW_START);
+    }
+    const int words = s_drawn.glyphs;
+    options->one_holds_all = true;
+    open_page(MATCH_SCREEN_OPTIONS);
+    draw_everywhere(assets, "match options that may not start");
+    Test_Check(s_drawn.glyphs > words, "the notice of one team stands over START GAME");
+    Test_Check(row_of(MATCH_ROW_START, &row) && row.focusable, "which the cursor still reaches");
+
+    *options = (MatchOptions){.limit = {100, 100, 0, 0}, .limit_off = {0, 0, 1, 1}, .mode = "mode_blood_lust", .modes = 1};
+    open_page(MATCH_SCREEN_OPTIONS);
+    draw_everywhere(assets, "match options of a Gauntlet");
+    Test_Check(row_of(MATCH_ROW_MODE, &row) && !row.focusable && !shows(UI_ART_ARROW_LEFT) && !shows(UI_ART_ARROW_RIGHT),
+               "a mode that stands alone does not turn");
+    Test_Check(!row_of(MATCH_ROW_TEAMS, &row), "and a type of the cartridge has no TEAMS row");
+    *options = (MatchOptions){0};
 }
 
 static int s_notice;
@@ -1209,6 +1266,7 @@ int main(int argc, char **argv) {
     check_wide_bays(assets);
     check_widescreen(assets);
     check_arenas(assets);
+    check_mode_options(assets);
     check_options(assets);
     check_steel(assets);
     open_page(MATCH_SCREEN_SCENARIO);

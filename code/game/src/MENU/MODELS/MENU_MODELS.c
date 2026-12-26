@@ -39,6 +39,7 @@
 #include "ui/screens/match_ids.h"
 #include "ui/screens/pause_ids.h"
 #include "ui/screens/select_state.h"
+#include "ui/screens/team_select.h"
 #include "ui/screens/trials_screens.h"
 #include "ui/ui_assets.h"
 #include "ui/ui_screen.h"
@@ -242,7 +243,7 @@ static void draw_loadout_items(void) {
  * @return True for the arena page and the match options.
  */
 static bool setup_page(int owner) {
-    return owner == MATCH_SCREEN_SCENARIO || owner == MATCH_SCREEN_OPTIONS;
+    return owner == MATCH_SCREEN_SCENARIO || owner == MATCH_SCREEN_OPTIONS || owner == TEAM_SELECT_OWNER;
 }
 
 /**

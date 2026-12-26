@@ -9,6 +9,7 @@
 #include "MENU/MENU_MODELS.H"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "COMMON/GAME_SESSION.H"
@@ -97,10 +98,11 @@ static bool s_view_played;    /* the camera of the arena ran at the step before,
 static int s_view_level = -1; /* the arena the view was asked for, -1 for none */
 static int s_view_rest;
 
-/** The plans of the pack arenas, each drawn once in a run and kept, since the screens borrow their pixels. */
-enum { PLAN_SLOTS = PACK_LEVEL_LIMIT - PACK_LEVEL_FIRST, PLAN_BYTES = PACK_PLAN_SIDE * PACK_PLAN_SIDE * 4 };
-static uint8_t s_plans[PLAN_SLOTS][PLAN_BYTES];
-static bool s_plan_drawn[PLAN_SLOTS];
+/** The plans of the pack arenas, each drawn on first use and kept for the run, since the screens borrow their pixels.
+ * One place for each arena number seen, null until its plan is drawn. */
+enum { PLAN_BYTES = PACK_PLAN_SIDE * PACK_PLAN_SIDE * 4 };
+static uint8_t **s_plans;
+static size_t s_plan_slots;
 static uint32_t s_plan_level; /* the pack arena the cursor rests on, 0 for none */
 static int s_plan_rest;
 
@@ -380,7 +382,17 @@ static void step_plan(int top) {
         G_Fatal("the arena page names pack arena %d, which is not installed", match->selection);
     }
     const uint32_t slot = arena->level - PACK_LEVEL_FIRST;
-    if (!s_plan_drawn[slot]) {
+    if (slot >= s_plan_slots) {
+        uint8_t **grown = realloc(s_plans, ((size_t)slot + 1) * sizeof *grown);
+        if (!grown) {
+            G_Fatal("the plan of %s: no memory", arena->name);
+        }
+        while (s_plan_slots <= slot) {
+            grown[s_plan_slots++] = nullptr;
+        }
+        s_plans = grown;
+    }
+    if (!s_plans[slot]) {
         if (s_plan_level != arena->level) {
             s_plan_level = arena->level;
             s_plan_rest = 0;
@@ -388,8 +400,12 @@ static void step_plan(int top) {
         if (++s_plan_rest < ARENA_REST_FRAMES) {
             return;
         }
-        draw_plan(arena, s_plans[slot]);
-        s_plan_drawn[slot] = true;
+        uint8_t *plan = calloc(1, PLAN_BYTES);
+        if (!plan) {
+            G_Fatal("the plan of %s: no memory", arena->name);
+        }
+        draw_plan(arena, plan);
+        s_plans[slot] = plan;
     }
     (void)snprintf(match->plan, sizeof match->plan, "plan/%u", (unsigned)arena->level);
     const MoTechImage image = {PACK_PLAN_SIDE, PACK_PLAN_SIDE, s_plans[slot]};

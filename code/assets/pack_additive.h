@@ -16,11 +16,13 @@
 extern "C" {
 #endif
 
-enum { PACK_LEVEL_FIRST = 64, PACK_LEVEL_LIMIT = 96, PACK_ID_BYTES = 65, PACK_NAME_BYTES = 136, PACK_DIR_BYTES = 144 };
+/* Pack arenas take level numbers from PACK_LEVEL_FIRST on, without gaps, so the first number with no arena ends them.
+ * PACK_LEVEL_LAST is the last one the world data can hold: it writes a level number in 16 signed bits. */
+enum { PACK_LEVEL_FIRST = 64, PACK_LEVEL_LAST = INT16_MAX, PACK_ID_BYTES = 65, PACK_NAME_BYTES = 136, PACK_DIR_BYTES = 144 };
 
 /** One arena of a pack. */
 typedef struct Pack_Arena {
-    uint32_t level;                 /* PACK_LEVEL_FIRST to PACK_LEVEL_LIMIT - 1 */
+    uint32_t level;                 /* PACK_LEVEL_FIRST to PACK_LEVEL_LAST */
     char pack[PACK_ID_BYTES], id[PACK_ID_BYTES];
     char name[PACK_NAME_BYTES];     /* "<pack>:<id>" */
     char title[40];

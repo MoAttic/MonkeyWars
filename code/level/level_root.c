@@ -16,7 +16,6 @@
 constexpr float TIME_UNITS_PER_SECOND = 15.0f; /* GAME_TIME_UNITS_PER_SECOND, the unit of every actor timer */
 
 enum {
-    ARENAS = PACK_LEVEL_LIMIT - PACK_LEVEL_FIRST,
     LIFT_DEFINITION = 151,
     LIFT_BYTES = 120,
     ITEM_BYTES = 40,
@@ -34,9 +33,18 @@ typedef struct Arena {
     uint32_t lift_count;
 } Arena;
 
-static Arena *s_arenas[ARENAS];
+/* The parsed arenas by their place after PACK_LEVEL_FIRST, grown as they are asked for. */
+static Arena **s_arenas;
+static size_t s_arena_slots;
 static const MoTechVfs *s_vfs;
 static uint64_t s_generation;
+
+/* One past the last level number of the pack arenas. */
+static uint32_t level_end(void) {
+    uint32_t level = PACK_LEVEL_FIRST;
+    while (level <= PACK_LEVEL_LAST && Pack_ArenaByLevel(level)) level++;
+    return level;
+}
 
 static int refuse(char *why, size_t capacity, const char *where, const char *reason) {
     (void)snprintf(why, capacity, "%s: %s", where, reason);
@@ -169,12 +177,21 @@ static bool lift_values(const Pack_Lift *lift, Lift *out) {
 static int arena_of(MoTechVfs *vfs, const Pack_Arena *info, Arena **out, char *why, size_t capacity) {
     const uint32_t slot = info->level - PACK_LEVEL_FIRST;
     if (vfs != s_vfs || motech_vfs_generation(vfs) != s_generation) {
-        for (int i = 0; i < ARENAS; i++) {
+        for (size_t i = 0; i < s_arena_slots; i++) {
             free(s_arenas[i]);
             s_arenas[i] = nullptr;
         }
         s_vfs = vfs;
         s_generation = motech_vfs_generation(vfs);
+    }
+    if (slot >= s_arena_slots) {
+        Arena **grown = realloc(s_arenas, ((size_t)slot + 1) * sizeof *grown);
+        if (!grown) {
+            refuse(why, capacity, info->name, "no memory");
+            return MOTECH_ERR_NOMEM;
+        }
+        while (s_arena_slots <= slot) grown[s_arena_slots++] = nullptr;
+        s_arenas = grown;
     }
     *out = s_arenas[slot];
     if (*out) return MOTECH_OK;
@@ -226,17 +243,18 @@ static void put_floats(uint8_t *definition, size_t at, const float *values, size
 /* Group 1: the definitions of each arena after those of the base, items first and then lifts. */
 static const char *add_definitions(MoTechVfs *vfs, const uint8_t *data, size_t size, LevelBytes *out, char *why,
                                    size_t capacity) {
-    enum { LIMIT = 4096, ADDED = ARENAS * (LEVEL_ROOT_ITEMS + LEVEL_ROOT_LIFTS) };
-    LevelBytes *children = calloc(LIMIT + ADDED, sizeof *children);
+    enum { LIMIT = 4096 };
+    const uint32_t end = level_end();
+    const size_t added = (size_t)(end - PACK_LEVEL_FIRST) * (LEVEL_ROOT_ITEMS + LEVEL_ROOT_LIFTS);
+    LevelBytes *children = calloc(LIMIT + added, sizeof *children);
     if (!children) return "no memory";
     const int base = split(data, size, children, LIMIT);
     const char *fault = base <= LIFT_DEFINITION || children[LIFT_DEFINITION].size < LIFT_BYTES ? "is damaged" : nullptr;
     uint32_t count = fault ? 0 : (uint32_t)base;
-    for (uint32_t level = PACK_LEVEL_FIRST; !fault && level < PACK_LEVEL_LIMIT; level++) {
+    for (uint32_t level = PACK_LEVEL_FIRST; !fault && level < end; level++) {
         const Pack_Arena *info = Pack_ArenaByLevel(level);
         Arena *arena = nullptr;
         uint32_t turns[3] = {0};
-        if (!info) continue;
         if (arena_of(vfs, info, &arena, why, capacity) != MOTECH_OK) {
             fault = why;
             break;
@@ -294,13 +312,19 @@ static void bit_set(LevelBytes *out, uint32_t bits, bool ones_after_first) {
  * actors, instances and triggers. Group 7 has 1 set, one bit for each region triangle. */
 static const char *add_bit_sets(MoTechVfs *vfs, int group, const uint8_t *data, size_t size, LevelBytes *out,
                                 char *why, size_t capacity) {
-    LevelBytes top[2] = {0}, levels[PACK_LEVEL_LIMIT] = {0}, grown = {0};
+    LevelBytes top[2] = {0}, grown = {0};
     const uint32_t children = group == 6 ? 2 : 1, sets = group == 6 ? 3 : 1;
+    const uint32_t end = level_end();
     if (split(data, size, top, 2) != (int)children) return "is damaged";
+    LevelBytes *levels = calloc(end, sizeof *levels);
+    if (!levels) return "no memory";
     const int base = split(top[0].data, top[0].size, levels, PACK_LEVEL_FIRST);
-    if (base < 0) return "is damaged";
+    if (base < 0) {
+        free(levels);
+        return "is damaged";
+    }
     const char *fault = nullptr;
-    for (uint32_t level = (uint32_t)base; !fault && level < PACK_LEVEL_LIMIT; level++) {
+    for (uint32_t level = (uint32_t)base; !fault && level < end; level++) {
         const Pack_Arena *info = Pack_ArenaByLevel(level);
         Arena *arena = nullptr;
         LevelBytes set[3] = {0};
@@ -322,13 +346,14 @@ static const char *add_bit_sets(MoTechVfs *vfs, int group, const uint8_t *data, 
         if (levels[level].failed) fault = "no memory";
     }
     if (!fault) {
-        Level_Directory(&grown, levels, PACK_LEVEL_LIMIT);
+        Level_Directory(&grown, levels, end);
         const LevelBytes parts[2] = {grown, children == 2 ? top[1] : (LevelBytes){0}};
         Level_Directory(out, parts, children);
         if (grown.failed) fault = "no memory";
         Level_BytesFree(&grown);
     }
-    for (uint32_t level = (uint32_t)base; level < PACK_LEVEL_LIMIT; level++) Level_BytesFree(&levels[level]);
+    for (uint32_t level = (uint32_t)base; level < end; level++) Level_BytesFree(&levels[level]);
+    free(levels);
     return fault;
 }
 
@@ -343,17 +368,17 @@ static const char *add_warps(MoTechVfs *vfs, const uint8_t *data, size_t size, L
     if (count != row_count || 8 + 4 * (size_t)count > top[0].size || 8 + (size_t)WARP_BYTES * count > top[1].size) {
         return "is damaged";
     }
-    const size_t limit = count + (size_t)ARENAS * LEVEL_ROOT_STARTS;
+    const uint32_t last = level_end();
+    const size_t limit = count + (size_t)(last - PACK_LEVEL_FIRST) * LEVEL_ROOT_STARTS;
     int32_t *keys = malloc(limit * sizeof *keys);
     uint8_t *rows = malloc(limit * WARP_BYTES);
     const char *fault = keys && rows ? nullptr : "no memory";
     uint32_t taken = 0, total = 0;
-    for (uint32_t level = PACK_LEVEL_FIRST; !fault && level <= PACK_LEVEL_LIMIT; level++) {
-        const bool end = level == PACK_LEVEL_LIMIT;
+    for (uint32_t level = PACK_LEVEL_FIRST; !fault && level <= last; level++) {
+        const bool end = level == last;
         const Pack_Arena *info = end ? nullptr : Pack_ArenaByLevel(level);
         const int32_t key = (int32_t)level * 10 + 3010;
         Arena *arena = nullptr;
-        if (!end && !info) continue;
         for (; taken < count; taken++, total++) {
             memcpy(&keys[total], top[0].data + 8 + 4 * (size_t)taken, sizeof *keys);
             if (!end && keys[total] > key) break;
@@ -412,20 +437,18 @@ int LevelRoot_FirstDefinition(MoTechVfs *vfs, uint32_t level, uint32_t *out, cha
 }
 
 int LevelRoot_Extend(MoTechVfs *vfs, int group, void **bytes, size_t *size, char *why, size_t capacity) {
-    bool any = false;
-    for (uint32_t level = PACK_LEVEL_FIRST; level < PACK_LEVEL_LIMIT; level++) {
-        any = any || Pack_ArenaByLevel(level) != nullptr;
-    }
-    if (!any || (group != 1 && (group < 5 || group > 8))) return MOTECH_OK;
+    const uint32_t end = level_end();
+    if (end == PACK_LEVEL_FIRST ||(group != 1 && (group < 5 || group > 8))) return MOTECH_OK;
     LevelBytes out = {0};
     char inner[256] = "";
     const char *fault;
     if (group == 1) {
         fault = add_definitions(vfs, *bytes, *size, &out, inner, sizeof inner);
     } else if (group == 5) {
-        LevelBytes levels[PACK_LEVEL_LIMIT] = {0};
-        fault = split(*bytes, *size, levels, PACK_LEVEL_FIRST) < 0 ? "is damaged" : nullptr;
-        if (!fault) Level_Directory(&out, levels, PACK_LEVEL_LIMIT);
+        LevelBytes *levels = calloc(end, sizeof *levels);
+        fault = !levels ? "no memory" : split(*bytes, *size, levels, PACK_LEVEL_FIRST) < 0 ? "is damaged" : nullptr;
+        if (!fault) Level_Directory(&out, levels, end);
+        free(levels);
     } else if (group == 8) {
         fault = add_warps(vfs, *bytes, *size, &out, inner, sizeof inner);
     } else {

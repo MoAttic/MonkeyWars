@@ -23,7 +23,7 @@
 #include "motech/fs.h"
 #include "qcommon/com_json.h"
 
-enum { PATH_BYTES = 4096, WHY_BYTES = 256, ARENA_LIMIT = PACK_LEVEL_LIMIT - PACK_LEVEL_FIRST };
+enum { PATH_BYTES = 4096, WHY_BYTES = 256 };
 static const char CHECK_ROOT[] = "@pack";
 
 typedef struct {
@@ -362,9 +362,10 @@ static int read_members(Loaded *pack, const Com_Json *root, const char *kind, co
     info->character_count = Com_JsonSize(characters);
     info->arena_count = Com_JsonSize(arenas);
     info->weapon_count = Com_JsonSize(weapons);
-    if (info->arena_count > ARENA_LIMIT - arena_total)
+    const size_t numbers = PACK_LEVEL_LAST - PACK_LEVEL_FIRST + 1;
+    if (info->arena_count > numbers - arena_total)
         return refuse(why, capacity, "%s: %u arenas are too many, %u level numbers are free", path,
-                      (unsigned)info->arena_count, (unsigned)(ARENA_LIMIT - arena_total));
+                      (unsigned)info->arena_count, (unsigned)(numbers - arena_total));
     pack->characters = calloc(info->character_count + 1, sizeof *pack->characters);
     pack->arenas = calloc(info->arena_count + 1, sizeof *pack->arenas);
     pack->weapons = calloc(info->weapon_count + 1, sizeof *pack->weapons);

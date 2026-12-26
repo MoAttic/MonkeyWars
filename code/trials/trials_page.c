@@ -50,7 +50,7 @@ static bool is_boss_level(int level) {
  * @return True for a number in the range of the packs.
  */
 static bool is_pack_level(int level) {
-    return level >= PACK_LEVEL_FIRST && level < PACK_LEVEL_LIMIT;
+    return level >= PACK_LEVEL_FIRST && level <= PACK_LEVEL_LAST;
 }
 
 /**
@@ -60,7 +60,7 @@ static bool is_pack_level(int level) {
  */
 static bool is_bot(int character) {
     return (character >= 0 && character <= FIGHTER_LAST) || character == FIGHTER_RAPTOR || character == FIGHTER_MITES ||
-           (character >= PACK_CHARACTER_FIRST && character < PACK_CHARACTER_LIMIT);
+           (character >= PACK_CHARACTER_FIRST && character <= PACK_CHARACTER_LAST);
 }
 
 /**

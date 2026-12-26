@@ -26,7 +26,15 @@ typedef struct Things {
     LevelSpawnKill kills[LEVEL_ROOT_KILLS];
 } Things;
 
-static Things s_things[PACK_LEVEL_LIMIT - PACK_LEVEL_FIRST];
+/* One for each pack level number up to the highest registered one. */
+static Things *s_things;
+static size_t s_things_count;
+
+/* The things of a registered level, null for any other number. */
+static const Things *things_of(uint32_t level) {
+    return level >= PACK_LEVEL_FIRST && level - PACK_LEVEL_FIRST < s_things_count ? &s_things[level - PACK_LEVEL_FIRST]
+                                                                                  : nullptr;
+}
 static float s_offset[LEVEL_ROOT_LIFTS][3];
 static bool s_runs[LEVEL_ROOT_LIFTS];
 
@@ -83,22 +91,33 @@ int LevelThings_Build(const LevelSource *source, LevelBytes *actors, char *why, 
         (void)snprintf(why, capacity, "%s: no memory", source->arena->name);
         return MOTECH_ERR_NOMEM;
     }
-    LevelThings_Register(source->arena->level, spawns.item_count, lifts, spawns.kills, spawns.kill_count);
-    return MOTECH_OK;
+    status = LevelThings_Register(source->arena->level, spawns.item_count, lifts, spawns.kills, spawns.kill_count);
+    if (status != MOTECH_OK) (void)snprintf(why, capacity, "%s: no memory", source->arena->name);
+    return status;
 }
 
-void LevelThings_Register(uint32_t level, uint32_t items, uint32_t lifts, const LevelSpawnKill *kills,
-                          uint32_t kill_count) {
-    Things *things = &s_things[level - PACK_LEVEL_FIRST];
+int LevelThings_Register(uint32_t level, uint32_t items, uint32_t lifts, const LevelSpawnKill *kills,
+                         uint32_t kill_count) {
+    if (level < PACK_LEVEL_FIRST || level > PACK_LEVEL_LAST) return MOTECH_ERR_INVALID;
+    const size_t slot = level - PACK_LEVEL_FIRST;
+    if (slot >= s_things_count) {
+        Things *grown = realloc(s_things, (slot + 1) * sizeof *grown);
+        if (!grown) return MOTECH_ERR_NOMEM;
+        memset(grown + s_things_count, 0, (slot + 1 - s_things_count) * sizeof *grown);
+        s_things = grown;
+        s_things_count = slot + 1;
+    }
+    Things *things = &s_things[slot];
     *things = (Things){.items = items, .lifts = lifts, .kill_count = kill_count};
     if (kill_count) memcpy(things->kills, kills, kill_count * sizeof *kills);
     memset(s_offset, 0, sizeof s_offset);
     memset(s_runs, 0, sizeof s_runs);
+    return MOTECH_OK;
 }
 
 bool LevelThings_InBoxes(uint32_t level, const float feet[3]) {
-    if (level < PACK_LEVEL_FIRST || level >= PACK_LEVEL_LIMIT) return false;
-    const Things *things = &s_things[level - PACK_LEVEL_FIRST];
+    const Things *things = things_of(level);
+    if (!things) return false;
     for (uint32_t i = 0; i < things->kill_count; i++) {
         int k = 0;
         while (k < 3 && feet[k] >= things->kills[i].low[k] * LEVEL_UNITS_PER_METRE &&
@@ -118,7 +137,8 @@ bool LevelThings_Kills(const float feet[3]) {
 bool LevelThings_LiftOf(uint32_t actor, uint32_t *lift) {
     const Level *level = Level_InPlay();
     if (!level) return false;
-    const Things *things = &s_things[Level_ArenaOf(level)->level - PACK_LEVEL_FIRST];
+    const Things *things = things_of(Level_ArenaOf(level)->level);
+    if (!things) return false;
     const uint32_t first = 1 + things->items;
     if (actor < first || actor - first >= things->lifts) return false;
     *lift = actor - first;

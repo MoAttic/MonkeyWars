@@ -17,8 +17,11 @@ bool LevelThings_Kills(const float feet[3]);                    /* in the arena 
 void LevelThings_LiftSet(uint32_t lift, const float offset[3]); /* the platform glue writes how far a lift moved */
 void LevelThings_LiftGet(uint32_t lift, float offset[3]);       /* the draw reads it */
 
-/** Keeps the counts and the kill boxes of one arena and puts every lift back to rest. */
-void LevelThings_Register(uint32_t level, uint32_t items, uint32_t lifts, const LevelSpawnKill *kills,
+/**
+ * Keeps the counts and the kill boxes of one arena and puts every lift back to rest.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID for no pack level number, or MOTECH_ERR_NOMEM.
+ */
+int LevelThings_Register(uint32_t level, uint32_t items, uint32_t lifts, const LevelSpawnKill *kills,
                           uint32_t kill_count);
 /** True when the feet, in game units, are inside a kill box of the arena of this level id. */
 bool LevelThings_InBoxes(uint32_t level, const float feet[3]);

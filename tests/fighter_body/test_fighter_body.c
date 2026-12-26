@@ -257,7 +257,8 @@ void Geometry_DrawModelResource(void **resource, void *matrix, s32 segment, void
     Test_Check(s_owner != NULL, "the poses of a portrait have an owner");
     s_drawn = matrix;
 }
-Shared_ParticleLighting *Preview_StageLight(void) {
+Shared_ParticleLighting *Preview_StageLight(PreviewLightKind kind) {
+    Test_Check(kind == PREVIEW_LIGHT_BAY, "a fighter in a bay takes the bright light");
     return &s_light;
 }
 void Geometry_PreviewOwner(const void *owner) {

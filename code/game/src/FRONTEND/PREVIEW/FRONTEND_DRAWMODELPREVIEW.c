@@ -187,7 +187,7 @@ static void draw_preview(ModelPreview *self, ActorDrawCallback *drawer) {
         draw->behavior.previousPosition = local20;
         /* The draw reads the lights at once, where the cartridge read them when its display list ran. So the lights of the
          * menu stand before the draw, and the pose takes none from the level, which would light it as the spot it is in. */
-        draw->lighting[0] = draw->lighting[1] = *Preview_StageLight();
+        draw->lighting[0] = draw->lighting[1] = *Preview_StageLight(PREVIEW_LIGHT_BAY);
         draw->flags |= PREVIEW_OWN_LIGHTS;
         /* Over a paused match the drawer builds the transform of an actor again, which drops the tilt put on it above. */
         ActorStateCallback *const build = draw->behavior.callback11C;

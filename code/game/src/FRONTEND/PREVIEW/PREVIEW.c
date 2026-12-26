@@ -124,10 +124,10 @@ static void DrawMenuItem(MenuModelItem *item, uint32_t packKey) {
   Geometry_PreviewOwner(item);
   if (packKey != 0) {
    Geometry_BeginModelBatch();
-   Geometry_QueueKey(packKey,item->matrices+buffer,0,Preview_StageLight(),NULL,0,false,0,0);
+   Geometry_QueueKey(packKey,item->matrices+buffer,0,Preview_StageLight(PREVIEW_LIGHT_BAY),NULL,0,false,0,0);
   } else {
    model=Scene_GetIndexedModelResource(&g_world,item->model);Geometry_BeginModelBatch();
-   Geometry_QueueDirectModel(model,item->matrices+buffer,Preview_StageLight(),0,item->flags);
+   Geometry_QueueDirectModel(model,item->matrices+buffer,Preview_StageLight(PREVIEW_LIGHT_BAY),0,item->flags);
   }
   Geometry_FlushModelBatch();Geometry_PreviewOwner(NULL);
  }

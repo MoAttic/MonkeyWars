@@ -137,7 +137,7 @@ void Geometry_QueueKey(uint32_t key, const void *matrix, int segment, const void
 void Geometry_QueueDirectModel(s32 model, void *matrices, void *lighting, s32 mode, s32 flags) {
     (void)model;
     (void)matrices;
-    Test_Check(((const Shared_ParticleLighting *)lighting)->direction[1] < 0, "a page model is lit from below");
+    Test_Check(((const Shared_ParticleLighting *)lighting)->direction[1] > 0, "a page model is lit from above");
     (void)mode;
     (void)flags;
     ++queued;

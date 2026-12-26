@@ -6,16 +6,18 @@
  * the records of this game. No model of a level reads the light.
  */
 #include "COMMON/PARTICLE_LIGHTING.H"
+#include "ui/preview_light.h"
 #include "ui/preview_spin.h"
 
 /**
- * Gives the light record of every preview: the shared light from the lower left front.
+ * Gives the light record of a preview: the shared light from above, a little to the left and in front.
  *
  * The preset names the axes of the viewer. A preview stands at a negative z before the camera of the menu, so +z points at
  * the viewer here too. The game mirrors the picture after the lens, so the left of the picture is +x here.
+ * @param kind What the preview is, which sets how strong the light is.
  * @return The record, which lives as long as the game. A draw only reads it.
  */
-Shared_ParticleLighting *Preview_StageLight(void);
+Shared_ParticleLighting *Preview_StageLight(PreviewLightKind kind);
 
 /**
  * Gives where a model stands in its spin.

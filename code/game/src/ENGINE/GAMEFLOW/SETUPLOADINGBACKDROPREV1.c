@@ -30,9 +30,9 @@ extern void Camera_SetupViewportAndFog(void *);
 extern void Geometry_QueueDirectModel(s32, void *, void *, s32, s32);
 /** The sizes of the notice in radii of the model: the floor pool, the shadow and the gap under the model. */
 static constexpr f32 POOL_RADII = 2.4f, SHADOW_RADII = 1.0f, FLOOR_GAP = 0.1f;
-/** How far the shadow lies to the right of the picture and behind the model, in the same radii. The light stands at the lower
- * left front, and a shadow that fell straight away from it would hide behind the model. */
-static constexpr f32 SHADOW_RIGHT = 0.38f, SHADOW_BACK = 0.08f;
+/** How far the shadow lies to the right of the picture and behind the model, in the same radii. The light stands high at the left
+ * front, so the shadow is short and leaves the model to the right and the back. */
+static constexpr f32 SHADOW_RIGHT = 0.22f, SHADOW_BACK = 0.18f;
 /** The row of the 222 of the screen that the floor pool ends above. The text of the notice starts at row 190. */
 static constexpr f32 POOL_LAST_ROW = 182.0f;
 
@@ -75,7 +75,7 @@ void Session_SetupLoadingBackdropRev1(GameSession *state) {
         h2 = Scene_GetIndexedModelResource(&g_world, handle);
         Geometry_PreviewOwner(state);
         Geometry_BeginModelBatch();
-        Geometry_QueueDirectModel(h2, VIEW_MATRICES + (size_t)g_lightingBufferIndex * 64U, Preview_StageLight(), 0, -1);
+        Geometry_QueueDirectModel(h2, VIEW_MATRICES + (size_t)g_lightingBufferIndex * 64U, Preview_StageLight(PREVIEW_LIGHT_NOTICE), 0, -1);
         draw_floor(place, g_gameSession.players->rendering.viewProjection[5]);
         Geometry_FlushModelBatch();
         Geometry_PreviewOwner(NULL);

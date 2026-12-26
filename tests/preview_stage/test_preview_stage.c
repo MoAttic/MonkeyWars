@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /*
- * The light and the spin of the 3D previews. The defects this guards against are a key light from above or from the wrong
+ * The light and the spin of the 3D previews. The defects this guards against are a key light from below or from the wrong
  * side of the mirrored picture, a spin that depends on the rate of the ticks or the pictures, and an item that is placed
  * in another way than the pickups of a level.
  */
@@ -12,7 +12,6 @@
 #include "PORT/PREVIEW_STAGE.H"
 #include "RENDER/GEOMETRY_DRAWPARTS.H"
 #include "WORLD/SPINNING_ITEM.H"
-#include "ui/preview_light.h"
 
 #include "../test_check.h"
 #include "../test_matrix.h"
@@ -68,21 +67,28 @@ void Geometry_DrawSoftDisc(const void *matrix, const uint8_t color[4]) {
 /** The distance between two angles the short way round. */
 static double apart(double a, double b) { return fabs(remainder(a - b, PREVIEW_FULL_TURN)); }
 
-/** The key stands below, left and in front of the model as the viewer sees it. */
-static void check_light(void) {
-    const Shared_ParticleLighting *light = Preview_StageLight();
+/** The key stands above, left and in front of the model as the viewer sees it, in the strength of what the preview is. */
+static void check_light(PreviewLightKind kind, const u8 ambient[3], const u8 diffuse[3]) {
+    const Shared_ParticleLighting *light = Preview_StageLight(kind);
     /* The front of a model faces +z and the camera mirrors the picture, so its right in the picture is -x. */
     const float front = (float)light->direction[2] / 120.0f, up = (float)light->direction[1] / 120.0f;
     const float right = -(float)light->direction[0] / 120.0f;
-    Test_Check(fabsf(front - 0.73f) < 0.01f && fabsf(up + 0.55f) < 0.01f && fabsf(right + 0.40f) < 0.01f,
-               "the key comes from the lower left front");
-    Test_Check(light->direction[0] == 48 && light->direction[1] == -66 && light->direction[2] == 88, "the direction bytes");
-    static const u8 ambient[3] = {96, 102, 112}, diffuse[3] = {156, 148, 136};
+    Test_Check(fabsf(front - 0.58f) < 0.01f && fabsf(up - 0.76f) < 0.01f && fabsf(right + 0.28f) < 0.01f,
+               "the key comes from above at the left front");
+    Test_Check(light->direction[0] == 34 && light->direction[1] == 92 && light->direction[2] == 70, "the direction bytes");
     Test_Check(memcmp(light->ambient, ambient, 3) == 0 && memcmp(light->ambientCopy, ambient, 3) == 0, "the cool fill");
     Test_Check(memcmp(light->diffuse, diffuse, 3) == 0 && memcmp(light->diffuseCopy, diffuse, 3) == 0, "the warm key");
     for (int i = 0; i < 3; ++i)
         Test_Check(ambient[i] + diffuse[i] < 255, "a white face never clips");
-    Test_Check(fabsf(motech_vec3_length(preview_light().to_light) - 1.0f) < 1e-6f, "the preset has unit length");
+    Test_Check(fabsf(motech_vec3_length(preview_light(kind).to_light) - 1.0f) < 1e-6f, "the preset has unit length");
+}
+
+/** Both strengths have one direction, and asking for one leaves the record of the other alone. */
+static void check_lights(void) {
+    check_light(PREVIEW_LIGHT_BAY, (const u8[3]){96, 102, 112}, (const u8[3]){156, 148, 136});
+    const Shared_ParticleLighting *bay = Preview_StageLight(PREVIEW_LIGHT_BAY);
+    check_light(PREVIEW_LIGHT_NOTICE, (const u8[3]){44, 50, 62}, (const u8[3]){132, 128, 122});
+    Test_Check(bay != Preview_StageLight(PREVIEW_LIGHT_NOTICE) && bay->ambient[0] == 96, "a notice leaves the light of a bay");
 }
 
 /** Ticks of a rate stand after three seconds where one step of three seconds stands. */
@@ -160,7 +166,7 @@ static void check_item(void) {
 }
 
 int main(void) {
-    check_light();
+    check_lights();
     Test_Check(TestMatrix_EachRate(check_ticks, NULL) == 0 && TestMatrix_EachRate(check_pictures, NULL) == 0, "every rate");
     check_refusals();
     const PreviewSpinPose pose = Preview_StageSpin(k_rate, 100.0);

@@ -5,7 +5,18 @@
 #include "packaging/native/inst_zip.h"
 #include "support.h"
 
-#include <sys/wait.h>
+#include <errno.h>
+#include <setjmp.h>
+#include <signal.h>
+
+#if __has_feature(address_sanitizer)
+#include <sanitizer/lsan_interface.h>
+static void leaks_pause(void) { __lsan_disable(); }
+static void leaks_resume(void) { __lsan_enable(); }
+#else
+static void leaks_pause(void) {}
+static void leaks_resume(void) {}
+#endif
 
 static uint8_t plain[ROM_BYTES], recipe[ROM_BYTES], old[ROM_BYTES];
 static InstDump dumps[3];
@@ -183,19 +194,52 @@ static InstAssetsStatus check(const char *user, const char *prog, InstAssets *as
     return status;
 }
 
-/* Extracts in a child that dies at point, as a killed installer does. */
-static void extract_and_die(const char *user, const InstRom *rom, const char *point) {
-    const pid_t child = fork();
-    CHECK(child >= 0);
-    if (child == 0) {
-        char err[256];
-        if (setenv("RAGE_INSTALL_FAIL_AFTER", point, 1) == 0)
-            (void)inst_assets_extract(&game, user, rom, NULL, err, sizeof err);
-        _exit(1);
+/* The process ids the installer meets here. No process is started: the linker's --wrap answers for getpid, kill and
+ * _exit. DEAD_PID names an installer that was killed, LIVE_PID one that still runs. */
+enum { DEAD_PID = 0x7ffffff0, LIVE_PID = 0x7ffffff1 };
+
+static pid_t pid_now; /* what getpid gives, 0 for the real one */
+static jmp_buf killed;
+static int exit_status;
+
+pid_t real_getpid(void) __asm__("__real_getpid");
+pid_t fake_getpid(void) __asm__("__wrap_getpid");
+int real_kill(pid_t pid, int signal) __asm__("__real_kill");
+int fake_kill(pid_t pid, int signal) __asm__("__wrap_kill");
+[[noreturn]] void fake_exit(int status) __asm__("__wrap__exit");
+
+pid_t fake_getpid(void) { return pid_now ? pid_now : real_getpid(); }
+
+int fake_kill(pid_t pid, int signal) {
+    if (pid == LIVE_PID)
+        return 0;
+    if (pid == DEAD_PID) {
+        errno = ESRCH;
+        return -1;
     }
-    int status = 0;
-    CHECK(waitpid(child, &status, 0) == child);
-    CHECK(WIFEXITED(status) && WEXITSTATUS(status) == 9);
+    return real_kill(pid, signal);
+}
+
+void fake_exit(int status) {
+    exit_status = status;
+    longjmp(killed, 1);
+}
+
+/* Extracts in an installer that dies at point, as a killed one does: it returns to no caller and cleans nothing. */
+static void extract_and_die(const char *user, const InstRom *rom, const char *point) {
+    char err[256];
+    CHECK(setenv("RAGE_INSTALL_FAIL_AFTER", point, 1) == 0);
+    exit_status = 0;
+    pid_now = DEAD_PID;
+    leaks_pause(); /* what a killed process held is not a leak */
+    if (setjmp(killed) == 0) {
+        (void)inst_assets_extract(&game, user, rom, NULL, err, sizeof err);
+        CHECK(!"the extraction did not die");
+    }
+    leaks_resume();
+    pid_now = 0;
+    CHECK(unsetenv("RAGE_INSTALL_FAIL_AFTER") == 0);
+    CHECK(exit_status == 9);
 }
 
 static void interrupted_extractions(void) {
@@ -213,14 +257,9 @@ static void interrupted_extractions(void) {
 
     /* A partial pack of a running process is left alone, a dead one's folder goes with its
      * contents. */
-    const char *live = path_of("%s/.plain.pk3.tmp.%ld", games, (long)getppid());
+    const char *live = path_of("%s/.plain.pk3.tmp.%ld", games, (long)LIVE_PID);
     spill_text(live, "partial");
-    const pid_t child = fork();
-    CHECK(child >= 0);
-    if (child == 0)
-        _exit(0);
-    CHECK(waitpid(child, NULL, 0) == child);
-    const char *dead = folder(path_of("%s/.plain.pk3.tmp.%ld", games, (long)child));
+    const char *dead = folder(path_of("%s/.plain.pk3.tmp.%ld", games, (long)DEAD_PID));
     spill_text(path_of("%s/inside", dead), "partial");
     CHECK(check(user, NULL, &assets) == INST_ASSETS_MISSING);
     CHECK(exists(live) && !exists(dead));

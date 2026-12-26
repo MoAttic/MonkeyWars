@@ -25,6 +25,8 @@ packaging_edges_test(desktop)
 packaging_edges_test(shortcuts)
 packaging_edges_test(rom)
 packaging_edges_test(assets)
+# The interrupted extractions run in this process: the test answers for the installer's death and for other installers.
+target_link_options(test_packaging_edges_assets PRIVATE -Wl,--wrap=getpid -Wl,--wrap=kill -Wl,--wrap=_exit)
 packaging_edges_test(inbox)
 packaging_edges_test(determinism)
 

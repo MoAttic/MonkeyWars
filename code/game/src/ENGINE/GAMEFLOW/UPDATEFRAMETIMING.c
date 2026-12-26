@@ -62,12 +62,11 @@ static void noteBuiltFrame(int drawn) {
         (void)fprintf(stderr, "capture: %zu of %zu baked walls are known to the lamps\n", pieces - left, pieces);
         R_WeaponLight held;
         R_ModelWeaponLight(&held);
-        (void)fprintf(stderr, "capture: weapon eye %.3f %.3f %.3f wall %.3f seen", (double)(held.eye[0] * metre),
-                      (double)(held.eye[1] * metre), (double)(held.eye[2] * metre), (double)(held.reach * metre));
-        for (size_t i = 0; i < sizeof held.seen / sizeof held.seen[0]; ++i)
-            (void)fprintf(stderr, " %.4f", (double)held.seen[i]);
-        (void)fprintf(stderr, " amount %.4f lamps %.4f level %.4f\n", (double)held.amount, (double)held.lamps,
-                      (double)held.level);
+        (void)fprintf(stderr,
+                      "capture: weapon eye %.3f %.3f %.3f wall %.3f walls %u shown %.4f amount %.4f lamps %.4f level %.4f\n",
+                      (double)(held.eye[0] * metre), (double)(held.eye[1] * metre), (double)(held.eye[2] * metre),
+                      (double)(held.reach * metre), (unsigned)held.walls, (double)held.shown, (double)held.amount,
+                      (double)held.lamps, (double)held.level);
     }
 }
 /* Update the frame timestep, render the frame, and advance the session mode. */

@@ -533,7 +533,9 @@ static void test_level_light(void) {
     bake.corner_count = corners;
     if (bake.pieces)
         bake.pieces[0].corner_count = corners;
-    bake.light = (Pack_Image){.rgba = calloc(1, 4), .width = 1, .height = 1};
+    bake.light = (Pack_Image){.rgba = malloc(4), .width = 1, .height = 1};
+    if (bake.light.rgba)
+        memset(bake.light.rgba, 255, 4);
     bake.visibility = (Pack_Image){.rgba = calloc(1, 4), .width = 1, .height = 1};
     bake.air = (Pack_LightProbes){.step = {1.0f, 1.0f, 1.0f}, .count = {1, 1, 1}, .sky_scale = 0.05f, .bounce_scale = 0.05f};
     bake.air.probes = malloc(37);
@@ -599,6 +601,30 @@ static void test_level_light(void) {
     frame_close(&packet);
     R_ModelWeaponLight(&held);
     Test_Check(hidden > 0.0f && held.lamps > hidden * 1.2f, "a lamp counts on the side of the weapon that is in view");
+    Test_Check(held.walls == 0 && held.shown == 0.0f && held.amount > 0.0f, "with no wall in view the air lights the weapon");
+    R_FramePacketFree(&packet);
+
+    /* A wall fills the picture. It has a full light of 1 in the bake and a paint of half that, so it shows 0.5. */
+    const float dark = held.amount;
+    static const float wall_places[1][3][3] = {{{-9000.0f, -9000.0f, -400.0f}, {9000.0f, -9000.0f, -400.0f}, {0.0f, 18000.0f, -400.0f}}};
+    const R_WallSkin skin = {.paint = {0.5f, 0.5f, 0.5f}, .known = true};
+    Test_Check(R_LevelLightWallsAdd(1, wall_places, nullptr, 1) == MOTECH_ERR_INVALID, "a wall needs its skin");
+    Test_Check(R_LevelLightWallsAdd(1, wall_places, &skin, 1) == MOTECH_OK, "a wall before the eye");
+    const R_LevelLook look = R_LevelLightLook((const float[3]){0.0f, 0.0f, 40.0f}, (const float[3]){0.0f, 0.0f, -1.0f}, 3000.0f);
+    Test_Check(look.met && fabsf(look.distance - 440.0f) < 0.01f && fabsf(look.place[2] + 400.0f) < 0.01f && near(look.normal[2], 1.0f) &&
+                   near(look.baked[0], 1.0f) && near(look.open[0], 0.0f) && near(look.paint[1], 0.5f),
+               "a look tells what the wall shows");
+    const R_LevelLook sky = R_LevelLightLook((const float[3]){0.0f, 0.0f, 40.0f}, (const float[3]){0.0f, 0.0f, 1.0f}, 3000.0f);
+    Test_Check(!sky.met && near(sky.distance, 3000.0f), "a look the other way meets none");
+    frame_open();
+    Test_Check(R_ViewSet(BOT, turned, identity) == MOTECH_OK, "the view of a bot before a wall");
+    R_ModelWeaponSet(true);
+    Test_Check(R_ModelDraw(model, 0, bones, 2, &s) == MOTECH_OK, "the weapon before a bright wall");
+    R_ModelWeaponSet(false);
+    frame_close(&packet);
+    R_ModelWeaponLight(&held);
+    Test_Check(held.walls == 30 && near(held.shown, 0.5f), "every look meets the wall and measures it");
+    Test_Check(held.amount > dark * 2.0f, "a bright wall lights the weapon");
     R_FramePacketFree(&packet);
 
     /* Far from the lamp only the weak light is left, and the fighter casts from that. */

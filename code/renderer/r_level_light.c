@@ -45,6 +45,7 @@ void R_LevelLightClear(void) {
     if (s_present) {
         Pack_BakedLightFree(&s_light.bake);
         free(s_light.walls);
+        free(s_light.skins);
         free(s_light.walled);
     }
     s_light = (R_LevelLight){0};
@@ -69,8 +70,8 @@ size_t R_LevelLightWallsLeft(size_t *all) {
     return pieces - (s_present ? s_light.walled_count : 0u);
 }
 
-int R_LevelLightWallsAdd(uint32_t piece, const float (*triangles)[3][3], size_t count) {
-    if (!R_LevelLightWallsWanted(piece) || !triangles)
+int R_LevelLightWallsAdd(uint32_t piece, const float (*triangles)[3][3], const R_WallSkin *skins, size_t count) {
+    if (!R_LevelLightWallsWanted(piece) || !triangles || !skins)
         return MOTECH_ERR_INVALID;
     if (count > s_light.wall_capacity - s_light.wall_count) {
         size_t next = s_light.wall_capacity ? s_light.wall_capacity : 1024u;
@@ -80,9 +81,14 @@ int R_LevelLightWallsAdd(uint32_t piece, const float (*triangles)[3][3], size_t 
         if (!bigger)
             return MOTECH_ERR_NOMEM;
         s_light.walls = bigger;
+        R_WallSkin *wider = realloc(s_light.skins, next * sizeof *wider);
+        if (!wider)
+            return MOTECH_ERR_NOMEM;
+        s_light.skins = wider;
         s_light.wall_capacity = next;
     }
     memcpy(s_light.walls + s_light.wall_count, triangles, count * sizeof *triangles);
+    memcpy(s_light.skins + s_light.wall_count, skins, count * sizeof *skins);
     s_light.wall_count += count;
     s_light.walled[piece - 1u] = 1u;
     ++s_light.walled_count;
@@ -94,15 +100,22 @@ static MoTechVec3 between(const float a[3], const float b[3]) {
     return (MoTechVec3){a[0] - b[0], a[1] - b[1], a[2] - b[2]};
 }
 
+/** The wall that a line crosses first, and where on it. */
+typedef struct Meeting {
+    size_t wall;
+    float u, v; /* the shares of the second and the third corner */
+} Meeting;
+
 /**
  * Finds the nearest wall that a line crosses, from either side.
  * @param from Start of the line.
  * @param along The whole line.
  * @param first Where to begin, as a share of the line.
  * @param last Where to end.
+ * @param where Receives the wall when there is one. Null when it is not wanted.
  * @return The place of the wall as a share of the line, or last when there is none.
  */
-static float wall_meet(const float from[3], MoTechVec3 along, float first, float last) {
+static float wall_meet(const float from[3], MoTechVec3 along, float first, float last, Meeting *where) {
     float nearest = last;
     for (size_t i = 0; i < s_light.wall_count; ++i) {
         const float (*corner)[3] = (const float (*)[3])s_light.walls[i];
@@ -117,8 +130,11 @@ static float wall_meet(const float from[3], MoTechVec3 along, float first, float
             continue;
         const MoTechVec3 q = motech_vec3_cross(s, e1);
         const float v = motech_vec3_dot(along, q) / det, t = motech_vec3_dot(e2, q) / det;
-        if (v >= 0.0f && u + v <= 1.0f && t > first && t < nearest)
+        if (v >= 0.0f && u + v <= 1.0f && t > first && t < nearest) {
             nearest = t;
+            if (where)
+                *where = (Meeting){.wall = i, .u = u, .v = v};
+        }
     }
     return nearest;
 }
@@ -131,11 +147,64 @@ bool R_LevelLightBlocked(const float from[3], const float to[3]) {
     if (!s_present || !(length > NEAR_UNITS * 2.0f))
         return false;
     const float first = NEAR_UNITS / length, last = 1.0f - first;
-    return wall_meet(from, along, first, last) < last;
+    return wall_meet(from, along, first, last, nullptr) < last;
 }
 
-float R_LevelLightDistance(const float from[3], const float way[3], float limit) {
+/**
+ * Finds the texel of an image under a place.
+ * @param texture Registered image.
+ * @param x Place across it, from 0 to 1.
+ * @param y Place down it.
+ * @return Its four bytes, or null without the image.
+ */
+static const uint8_t *texel_at(R_TextureHandle texture, float x, float y) {
+    const R_Texture *image = R_TextureFromHandle(texture);
+    if (!image || !image->rgba8 || image->width == 0 || image->height == 0)
+        return nullptr;
+    const float across = fminf(fmaxf(x, 0.0f), 1.0f) * (float)image->width;
+    const float down = fminf(fmaxf(y, 0.0f), 1.0f) * (float)image->height;
+    const size_t column = across < (float)image->width ? (size_t)across : image->width - 1u;
+    const size_t row = down < (float)image->height ? (size_t)down : image->height - 1u;
+    return image->rgba8 + (row * image->width + column) * 4u;
+}
+
+R_LevelLook R_LevelLightLook(const float from[3], const float way[3], float limit) {
+    R_LevelLook look = {.distance = limit};
     if (!s_present)
-        return limit;
-    return limit * wall_meet(from, (MoTechVec3){way[0] * limit, way[1] * limit, way[2] * limit}, 0.0f, 1.0f);
+        return look;
+    const MoTechVec3 along = {way[0] * limit, way[1] * limit, way[2] * limit};
+    Meeting where = {0};
+    const float share = wall_meet(from, along, 0.0f, 1.0f, &where);
+    if (share >= 1.0f)
+        return look;
+    look.distance = limit * share;
+    const R_WallSkin *skin = &s_light.skins[where.wall];
+    if (!skin->known)
+        return look;
+    float at[2];
+    for (int k = 0; k < 2; ++k)
+        at[k] = skin->places[0][k] + where.u * (skin->places[1][k] - skin->places[0][k]) +
+                where.v * (skin->places[2][k] - skin->places[0][k]);
+    const uint8_t *light = texel_at(s_light.light_texture, at[0], at[1]);
+    const uint8_t *open = texel_at(s_light.visibility_texture, at[0], at[1]);
+    if (!light || !open)
+        return look;
+    const float (*corner)[3] = (const float (*)[3])s_light.walls[where.wall];
+    MoTechVec3 normal =
+        motech_vec3_normalize(motech_vec3_cross(between(corner[1], corner[0]), between(corner[2], corner[0])));
+    if (motech_vec3_dot(normal, along) > 0.0f)
+        normal = motech_vec3_scale(normal, -1.0f);
+    look.met = true;
+    look.normal[0] = normal.x;
+    look.normal[1] = normal.y;
+    look.normal[2] = normal.z;
+    for (int k = 0; k < 3; ++k) {
+        const float root = (float)light[k] / 255.0f;
+        look.place[k] = from[k] + way[k] * look.distance;
+        look.baked[k] = s_light.bake.light_scale * root * root;
+        look.paint[k] = skin->paint[k];
+    }
+    for (int k = 0; k < 4; ++k)
+        look.open[k] = (float)open[k] / 255.0f;
+    return look;
 }

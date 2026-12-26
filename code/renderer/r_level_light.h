@@ -17,6 +17,24 @@
 extern "C" {
 #endif
 
+/** What a wall shows: its place in the baked images and the mean colour of its texture. */
+typedef struct R_WallSkin {
+    float places[3][2]; /* of each corner in the images, from 0 to 1 */
+    float paint[3];     /* linear */
+    bool known;         /* false for a wall that is not drawn with the images */
+} R_WallSkin;
+
+/** What a look into the level meets. */
+typedef struct R_LevelLook {
+    float distance;  /* world units, the limit of the look without a wall */
+    bool met;        /* a wall whose light is known. The rest is only filled then */
+    float place[3];  /* world units */
+    float normal[3]; /* unit length, toward the eye */
+    float baked[3];  /* the light that the images hold there */
+    float open[4];   /* what the walls let through of the light of each channel */
+    float paint[3];  /* the mean colour of the texture, linear */
+} R_LevelLook;
+
 /** The light of one level, ready to draw with. */
 typedef struct R_LevelLight {
     Pack_LightProfile profile;
@@ -25,6 +43,7 @@ typedef struct R_LevelLight {
     R_TextureHandle light_texture, visibility_texture;
     /* The placed walls that were handed over, in world units, and one mark for each piece of the bake that is among them. */
     float (*walls)[3][3];
+    R_WallSkin *skins; /* one for each wall */
     size_t wall_count, wall_capacity;
     uint8_t *walled;
     size_t walled_count;
@@ -76,10 +95,11 @@ size_t R_LevelLightWallsLeft(size_t *all);
  * Hands over the triangles of one placed piece. They hold light off bodies from then on.
  * @param piece Index in the bake counted from 1.
  * @param triangles Corners in world units.
+ * @param skins What each triangle shows.
  * @param count Number of triangles.
  * @return MOTECH_OK, MOTECH_ERR_INVALID for a piece that is not wanted, or MOTECH_ERR_NOMEM.
  */
-int R_LevelLightWallsAdd(uint32_t piece, const float (*triangles)[3][3], size_t count);
+int R_LevelLightWallsAdd(uint32_t piece, const float (*triangles)[3][3], const R_WallSkin *skins, size_t count);
 
 /**
  * Tells whether a wall stands between two points. A wall within a hand's breadth of either point does not count, as a lamp
@@ -91,13 +111,13 @@ int R_LevelLightWallsAdd(uint32_t piece, const float (*triangles)[3][3], size_t 
 bool R_LevelLightBlocked(const float from[3], const float to[3]);
 
 /**
- * Measures how far a line runs before a wall that was handed over stops it.
+ * Looks along a line to the first wall that was handed over.
  * @param from Its start in world units.
  * @param way Its direction, unit length.
  * @param limit How far to look.
- * @return The distance, or limit when no wall is nearer.
+ * @return What the look meets.
  */
-float R_LevelLightDistance(const float from[3], const float way[3], float limit);
+R_LevelLook R_LevelLightLook(const float from[3], const float way[3], float limit);
 
 #ifdef __cplusplus
 }

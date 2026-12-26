@@ -199,7 +199,8 @@ void R_ModelFrameBegin(void);
 /** What the weapon in the hand measured in the last finished frame, for the log of a capture. */
 typedef struct R_WeaponLight {
     float eye[3];  /* world units */
-    float seen[9]; /* the light on the walls in view, rising */
+    float shown;   /* how bright the brightest third of the walls in view is, before the exposure */
+    uint32_t walls; /* how many of the thirty looks met a wall */
     float reach;   /* how far away the wall in the middle of the view is, world units */
     float amount;  /* the light the weapon gets */
     float lamps;   /* what the lamps would give it alone */

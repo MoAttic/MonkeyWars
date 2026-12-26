@@ -1433,24 +1433,63 @@ static float light_at(MoTechVec3 at, const float *share, const MoTechVec3 faces[
 }
 
 /**
- * Lights a weapon in the hand by the scene its player looks at. Nine looks over the view measure the light on the walls, and the
- * mean of the middle five sets the amount. The lamps that reach the weapon give it its shape: up to two fifths of the amount come
- * from them, and the rest is even light. So a lamp behind the weapon does not turn it black and one in front not white. The caller
- * holds the lock.
+ * Gives the brightness that a wall in view shows: its texture under the baked light and the live lamps, as the shader has it.
+ * The caller holds the lock.
+ *
+ * @param look A look that met a wall.
+ * @return The brightness before the exposure.
+ */
+static float wall_shown(const R_LevelLook *look) {
+    float light[3] = {look->baked[0], look->baked[1], look->baked[2]};
+    const MoTechVec3 at = {look->place[0], look->place[1], look->place[2]};
+    const MoTechVec3 normal = {look->normal[0], look->normal[1], look->normal[2]};
+    /* The images hold the light of every lamp that is not live. */
+    for (size_t i = 0; i < frame_lights.set.rig_count; ++i) {
+        const MoTechLight *lamp = &frame_lights.lights[i];
+        float arrives = lamp->intensity / PI * look->open[(size_t)frame_lights.set.channels[i] & 3u];
+        MoTechVec3 toward = motech_vec3_scale(lamp->direction, -1.0f);
+        if (lamp->type != MOTECH_LIGHT_DIRECTIONAL) {
+            const MoTechVec3 way = motech_vec3_sub(lamp->position, at);
+            const float square = motech_vec3_dot(way, way), range = lamp->attenuation.range;
+            const float part = square / (range * range), window = fmaxf(1.0f - part * part, 0.0f);
+            if (!(square > 0.0f) || part >= 1.0f)
+                continue;
+            toward = motech_vec3_normalize(way);
+            arrives *= window * window / (square + lamp->source_radius * lamp->source_radius);
+            if (lamp->type == MOTECH_LIGHT_SPOT) {
+                const float inner = cosf(lamp->inner_cone), outer = cosf(lamp->outer_cone);
+                const float beam = -motech_vec3_dot(toward, motech_vec3_normalize(lamp->direction));
+                arrives *= fminf(fmaxf((beam - outer) / fmaxf(inner - outer, 1e-4f), 0.0f), 1.0f);
+            }
+        }
+        arrives *= fmaxf(motech_vec3_dot(normal, toward), 0.0f);
+        light[0] += arrives * lamp->color.x;
+        light[1] += arrives * lamp->color.y;
+        light[2] += arrives * lamp->color.z;
+    }
+    return brightness(light[0] * look->paint[0], light[1] * look->paint[1], light[2] * look->paint[2]);
+}
+
+/**
+ * Lights a weapon in the hand by the scene its player looks at. Thirty looks over the picture above the weapon measure what
+ * the walls show, and the mean of the brightest third sets the amount, since the eye holds the weapon against the lit part.
+ * The lamps that reach the weapon give it its shape: up to two fifths of the amount come from them, and the rest is even
+ * light. So a lamp behind the weapon does not turn it black and one in front not white. The caller holds the lock.
  *
  * @param b The weapon. Receives its level and its even light.
  */
 static void weapon_light(ShadowBody *b) {
-    /* The light on the weapon as a share of that on the walls, set on the stills: the minigun then shows at about 0.8 of the
-     * scene around it. */
-    static constexpr float METAL = 0.42f;
+    /* The light on the weapon for each part of brightness that the walls show. The metal of a gun gives back less than half
+     * of it, and the weapon then shows at about 0.7 of the lit walls. */
+    static constexpr float BESIDE_WALLS = 2.2f;
+    static constexpr float BESIDE_AIR = 0.42f; /* with no wall in view, for each part of the even light */
     static constexpr float SHAPE = 0.4f;
     static constexpr float MOST = 4.0f; /* a far lamp is not blown up beyond this */
-    static constexpr float FAR_WALL = 3000.0f, OFF_WALL = 10.0f;
+    static constexpr float FAR_WALL = 3000.0f;
     static constexpr float EASE = 0.2f; /* a third of a second from room to room */
-    enum { LOOKS = 9 };
-    static const float looks[LOOKS][2] = {{0, 0}, {-0.6f, 0}, {0.6f, 0}, {0, -0.35f}, {0, 0.35f},
-                                          {-0.6f, -0.35f}, {0.6f, -0.35f}, {-0.6f, 0.35f}, {0.6f, 0.35f}};
+    /* The looks stand in rows over the picture, from -1 to 1, without the weapon below and the counters at the right. */
+    enum { COLUMNS = 6, ROWS = 5, LOOKS = COLUMNS * ROWS };
+    static constexpr float LEFT = -0.9f, COLUMN_STEP = 0.29f, LOW = -0.12f, ROW_STEP = 0.195f;
     const MoTechVec3 middle = {(b->low[0] + b->high[0]) * 0.5f, (b->low[1] + b->high[1]) * 0.5f,
                                (b->low[2] + b->high[2]) * 0.5f};
     const float metres[3] = {middle.x / (float)R_RIG_UNITS_PER_METRE, middle.y / (float)R_RIG_UNITS_PER_METRE,
@@ -1467,22 +1506,44 @@ static void weapon_light(ShadowBody *b) {
     const MoTechVec3 ahead = motech_vec3_normalize((MoTechVec3){m[3], m[7], m[11]});
     const MoTechVec3 side = motech_vec3_normalize(motech_vec3_cross(ahead, (MoTechVec3){0.0f, 1.0f, 0.0f}));
     const MoTechVec3 up = motech_vec3_cross(side, ahead);
-    float seen[LOOKS];
-    weapon_measured = (R_WeaponLight){.eye = {eye.x, eye.y, eye.z}};
+    /* The picture says where its right lies, for the world of the game has the other hand than a cross product. */
+    const MoTechVec3 across = {m[0], m[4], m[8]}, upright = {m[1], m[5], m[9]}, depth = {m[3], m[7], m[11]};
+    const MoTechVec3 right = motech_vec3_normalize(across), top = motech_vec3_normalize(upright);
+    const float half_wide = motech_vec3_length(depth) / fmaxf(motech_vec3_length(across), 1e-6f);
+    const float half_high = motech_vec3_length(depth) / fmaxf(motech_vec3_length(upright), 1e-6f);
+    const float from[3] = {eye.x, eye.y, eye.z};
+    const float exposure = frame_lights.set.exposure;
+    float shown[LOOKS];
+    size_t met = 0;
+    weapon_measured = (R_WeaponLight){
+        .eye = {eye.x, eye.y, eye.z},
+        .reach = R_LevelLightLook(from, (const float[3]){ahead.x, ahead.y, ahead.z}, FAR_WALL).distance};
     for (size_t i = 0; i < LOOKS; ++i) {
-        const MoTechVec3 way = motech_vec3_normalize(motech_vec3_add(
-            ahead, motech_vec3_add(motech_vec3_scale(side, looks[i][0]), motech_vec3_scale(up, looks[i][1]))));
-        const float reach = R_LevelLightDistance((const float[3]){eye.x, eye.y, eye.z},
-                                                 (const float[3]){way.x, way.y, way.z}, FAR_WALL);
-        if (i == 0)
-            weapon_measured.reach = reach;
-        const float light = light_at(motech_vec3_add(eye, motech_vec3_scale(way, fmaxf(reach - OFF_WALL, 0.0f))), nullptr, nullptr);
-        size_t at = i;
-        for (; at > 0 && seen[at - 1u] > light; --at)
-            seen[at] = seen[at - 1u];
-        seen[at] = light;
+        const float x = (LEFT + COLUMN_STEP * (float)(i % COLUMNS)) * half_wide;
+        const size_t row = i / COLUMNS;
+        const float y = (LOW + ROW_STEP * (float)row) * half_high;
+        const MoTechVec3 way = motech_vec3_normalize(
+            motech_vec3_add(ahead, motech_vec3_add(motech_vec3_scale(right, x), motech_vec3_scale(top, y))));
+        const R_LevelLook look = R_LevelLightLook(from, (const float[3]){way.x, way.y, way.z}, FAR_WALL);
+        if (!look.met)
+            continue; /* the sky */
+        /* A wall beside a lamp shows no more than the ceiling of the level. */
+        const float value = fminf(wall_shown(&look) * exposure, frame_lights.set.rig_ceiling) / exposure;
+        size_t at = met++;
+        for (; at > 0 && shown[at - 1u] < value; --at)
+            shown[at] = shown[at - 1u];
+        shown[at] = value;
     }
-    float amount = METAL * (seen[2] + seen[3] + seen[4] + seen[5] + seen[6]) / 5.0f;
+    const size_t brightest = met > 3u ? met / 3u : 1u;
+    float amount = 0.0f;
+    for (size_t i = 0; met > 0 && i < brightest; ++i)
+        weapon_measured.shown += shown[i] / (float)brightest;
+    weapon_measured.walls = (uint32_t)met;
+    if (met > 0)
+        amount = BESIDE_WALLS * weapon_measured.shown;
+    else
+        for (int face = 0; face < 6; ++face)
+            amount += BESIDE_AIR * brightness(b->air[face][0], b->air[face][1], b->air[face][2]) / 6.0f;
     if (number < WEAPON_VIEWS) {
         const float before = weapon_amount[1][number];
         amount = before > 0.0f ? before + (amount - before) * EASE : amount;
@@ -1490,14 +1551,11 @@ static void weapon_light(ShadowBody *b) {
     }
     if (!(amount > 0.0f))
         return;
-    /* The player sees the top of the weapon, its back and its left, since it is held at the right of the picture. The
-     * picture says where its right lies, for the world of the game has the other hand than a cross product. */
-    const MoTechVec3 right = motech_vec3_normalize((MoTechVec3){m[0], m[4], m[8]});
+    /* The player sees the top of the weapon, its back and its left, since it is held at the right of the picture. */
     const MoTechVec3 faces[3] = {up, motech_vec3_scale(ahead, -1.0f), motech_vec3_scale(right, -1.0f)};
     const float lamps = light_at(middle, b->share, faces);
     b->level = lamps * MOST > SHAPE * amount ? SHAPE * amount / lamps : MOST;
     const float even = amount - lamps * b->level;
-    memcpy(weapon_measured.seen, seen, sizeof seen);
     weapon_measured.amount = amount;
     weapon_measured.lamps = lamps;
     weapon_measured.level = b->level;
@@ -1808,29 +1866,80 @@ static int shadows_plan(void) {
     return status;
 }
 
+/**
+ * Measures the mean colour that an image shows.
+ *
+ * @param texture Registered texture, or R_TEXTURE_NONE.
+ * @param out Receives the mean of its parts that are not see through, linear, and white without an image.
+ */
+static void texture_paint(R_TextureHandle texture, float out[3]) {
+    static constexpr size_t SAMPLES = 4096;
+    out[0] = out[1] = out[2] = 1.0f;
+    const R_Texture *image = R_TextureFromHandle(texture);
+    if (!image || !image->rgba8)
+        return;
+    float linear[256], sum[3] = {0.0f, 0.0f, 0.0f}, solid = 0.0f;
+    for (int i = 0; i < 256; ++i) {
+        const float c = (float)i / 255.0f;
+        linear[i] = c <= 0.04045f ? c / 12.92f : powf((c + 0.055f) / 1.055f, 2.4f);
+    }
+    const size_t count = (size_t)image->width * image->height;
+    /* An odd step, so the samples of a wide image do not stand in one column. */
+    const size_t step = (count / SAMPLES) | 1u;
+    for (size_t i = 0; i < count; i += step) {
+        const uint8_t *texel = image->rgba8 + i * 4u;
+        for (int k = 0; k < 3; ++k)
+            sum[k] += linear[texel[k]] * (float)texel[3];
+        solid += (float)texel[3];
+    }
+    for (int k = 0; k < 3; ++k)
+        out[k] = solid > 0.0f ? sum[k] / solid : 0.0f;
+}
+
 int R_ModelWallsAdd(R_ModelHandle handle, const float world[16], uint32_t bake) {
     if (!world || !all_finite(world, 16))
         return fail(MOTECH_ERR_INVALID, "the walls of a prop need a finite matrix");
     pthread_mutex_lock(&lock);
     const Model *model = model_at(handle);
     size_t count = 0;
-    for (uint32_t i = 0; model && i < model->part_count; ++i)
+    uint32_t corners = 0;
+    for (uint32_t i = 0; model && i < model->part_count; ++i) {
+        corners += model->parts[i].index_count;
         if (model->states[model->parts[i].material].blend_mode == R_BLEND_NONE)
             count += model->parts[i].index_count / 3u;
+    }
+    /* A piece of another shape is drawn without the images, so its walls hold light off and show none that is known. */
+    const R_LevelLight *level = R_LevelLightGet();
+    const Pack_LightPiece *piece = level && bake > 0 && bake <= level->bake.piece_count ? &level->bake.pieces[bake - 1u] : nullptr;
+    if (piece && piece->corner_count != corners)
+        piece = nullptr;
     float (*triangles)[3][3] = malloc((count ? count : 1u) * sizeof *triangles);
+    R_WallSkin *skins = calloc(count ? count : 1u, sizeof *skins);
     size_t at = 0;
-    for (uint32_t i = 0; model && triangles && i < model->part_count; ++i) {
+    for (uint32_t i = 0; model && triangles && skins && i < model->part_count; ++i) {
         const ModelPart *p = &model->parts[i];
         /* Light passes a surface that the eye sees through. */
         if (model->states[p->material].blend_mode != R_BLEND_NONE)
             continue;
-        for (uint32_t k = 0; k + 2u < p->index_count; k += 3u, ++at)
-            for (uint32_t c = 0; c < 3u; ++c)
+        const Variations *images = &model->variations[p->material];
+        float paint[3];
+        texture_paint(images->count ? images->textures[0] : R_TEXTURE_NONE, paint);
+        const float (*places)[2] =
+            piece ? (const float (*)[2])level->bake.corners + piece->first_corner + p->first_index : nullptr;
+        for (uint32_t k = 0; k + 2u < p->index_count; k += 3u, ++at) {
+            skins[at].known = places != nullptr;
+            memcpy(skins[at].paint, paint, sizeof paint);
+            for (uint32_t c = 0; c < 3u; ++c) {
                 R_WeldPlace(world, p->vertices[p->indices[k + c]].position, triangles[at][c]);
+                if (places)
+                    memcpy(skins[at].places[c], places[k + c], sizeof skins[at].places[c]);
+            }
+        }
     }
     const int status = !model       ? fail(MOTECH_ERR_NOT_FOUND, "the model handle is not registered")
-                       : !triangles ? fail(MOTECH_ERR_NOMEM, "no memory for the walls of a prop")
-                                    : R_LevelLightWallsAdd(bake, (const float (*)[3][3])triangles, at);
+                       : !triangles || !skins ? fail(MOTECH_ERR_NOMEM, "no memory for the walls of a prop")
+                                              : R_LevelLightWallsAdd(bake, (const float (*)[3][3])triangles, skins, at);
+    free(skins);
     free(triangles);
     pthread_mutex_unlock(&lock);
     return status;

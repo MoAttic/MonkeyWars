@@ -40,9 +40,14 @@
 /** The wallpaper images a backdrop draws. */
 typedef enum { UI_ART_ROCK = 0, UI_ART_ROCK_INSET, UI_ART_COUNT } UI_AssetsArt;
 
-/** The most images, beyond the skins and the font, one asset set holds: the 201 pictures of the menu archive, the port's and
- * the portraits of the most pack characters. */
-constexpr int UI_ASSETS_MAX_IMAGES = 256 + 60;
+/** The portraits of pack characters one asset set keeps loaded: two pages of character select and the seats of a match. One
+ * more takes the place of the one that no tree named for the longest time. */
+constexpr int UI_ASSETS_PORTRAITS = 128;
+/** The plans of pack arenas the arena page keeps in one asset set. */
+constexpr int UI_ASSETS_PLANS = 12;
+/** The most images, beyond the skins and the font, one asset set holds: the 201 pictures of the menu archive, the port's, the
+ * portraits and the plans. */
+constexpr int UI_ASSETS_MAX_IMAGES = 256 + UI_ASSETS_PORTRAITS + UI_ASSETS_PLANS;
 
 /** The longest image key, with its NUL. */
 constexpr int UI_ASSETS_KEY_MAX = 64;
@@ -92,6 +97,14 @@ int UI_AssetsBorrow(const MoTechImage skins[MWUI_SKIN_COUNT], const MoTechImage 
 int UI_AssetsAddImage(UI_Assets *assets, const char *key, const MoTechImage *image);
 
 /**
+ * Lets an image go.
+ * @behavior Forgets the key, and frees the pixels when the assets loaded them.
+ * @invariant MOTECH_ERR_NOT_FOUND for a key that is not held, MOTECH_ERR_INVALID with no assets or no key. No tree on a layer
+ *            may name the key.
+ */
+int UI_AssetsRemoveImage(UI_Assets *assets, const char *key);
+
+/**
  * Gives the clear texels of a picture the colour of the picture beside them.
  * @behavior The archive keys its clear texels with a bright green, which a linear filter draws as a fringe along every edge.
  *           Each clear texel next to an inked one takes the mean colour of those, every other one turns black, and all of them
@@ -105,7 +118,10 @@ void UI_AssetsEdgeFill(uint8_t *rgba, uint32_t width, uint32_t height);
 /**
  * Loads every image a tree names.
  * @behavior Walks the tree. An MWUI_IMAGE node whose key is not held yet is read as images/ui/<key>.png through the VFS
- *           and its clear texels filled by UI_AssetsEdgeFill, or composed from the steel cap pack for a "cap/" key.
+ *           and its clear texels filled by UI_AssetsEdgeFill, or composed from the steel cap pack for a "cap/" key. An
+ *           "icon/<number>" key is the portrait of a pack character. At most UI_ASSETS_PORTRAITS of them stay loaded, and
+ *           none that this tree names is dropped. A portrait that does not decode hides its character with the reason and
+ *           leaves a clear picture.
  * @invariant A missing image is MOTECH_ERR_NOT_FOUND and nothing is substituted. The VFS may be nullptr only when every
  *            key is held already.
  */
@@ -128,7 +144,7 @@ const MoTechImage *UI_AssetsSkin(const UI_Assets *assets, MwuiSkin skin);
 /**
  * The image of a key.
  * @behavior Returns the image an MWUI_IMAGE node of that key draws, or nullptr when the key is not held.
- * @invariant The image lives as long as the assets.
+ * @invariant The image lives until the next change of the images.
  */
 const MoTechImage *UI_AssetsImage(const UI_Assets *assets, const char *key);
 

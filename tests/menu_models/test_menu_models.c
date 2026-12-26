@@ -65,10 +65,27 @@ static int s_previews;   /* how often a fighter was loaded */
 static bool s_no_model;  /* the world holds no model yet */
 static BayFighter s_upper, s_lower;
 
-static const Pack_Arena s_yard = {.level = PACK_LEVEL_FIRST + 1, .name = "fixture:yard", .directory = "levels/fixture/yard"};
+enum { ARENAS = 30 }; /* more arenas than plans are kept */
+static Pack_Arena s_arenas[ARENAS];
+static bool s_plan_held[ARENAS]; /* the plans the screens hold */
+static int s_removes;
 
 const Pack_Arena *Setup_PackArena(int index) {
-    return index == 0 ? &s_yard : nullptr;
+    if (index < 0 || index >= ARENAS) {
+        return nullptr;
+    }
+    s_arenas[index] = (Pack_Arena){
+        .level = (uint32_t)(PACK_LEVEL_FIRST + 1 + index), .name = "fixture:yard", .directory = "levels/fixture/yard"};
+    return &s_arenas[index];
+}
+
+/** The arena of a plan key. */
+static int plan_index(const char *key) {
+    char *end = nullptr;
+    const long level = strncmp(key, "plan/", 5) == 0 ? strtol(key + 5, &end, 10) : -1;
+    Test_Check(end != nullptr && *end == '\0' && level > PACK_LEVEL_FIRST && level <= PACK_LEVEL_FIRST + ARENAS,
+               "a plan has the key of its level");
+    return (int)level - PACK_LEVEL_FIRST - 1;
 }
 
 MoTechVfs *Geometry_ModelsVfs(void) {
@@ -79,7 +96,7 @@ int Pack_ArenaLoad(MoTechVfs *vfs, const char *directory, Pack_ArenaFile *out, c
     (void)vfs;
     (void)why;
     (void)capacity;
-    Test_Check(strcmp(directory, s_yard.directory) == 0, "the plan loads the arena of the row");
+    Test_Check(strcmp(directory, "levels/fixture/yard") == 0, "the plan loads the arena of the row");
     *out = (Pack_ArenaFile){0};
     ++s_loads;
     return MOTECH_OK;
@@ -96,9 +113,20 @@ int Pack_PlanDraw(const Pack_ArenaFile *file, uint8_t *rgba, size_t size) {
 }
 
 int UI_ScreenImageAdd(const char *key, const MoTechImage *image) {
-    Test_Check(strcmp(key, "plan/65") == 0 && image->width == PACK_PLAN_SIDE && image->rgba[0] == 255,
-               "the drawn plan goes to the screens under the key of its level");
-    return s_adds++ == 0 ? MOTECH_OK : MOTECH_ERR_EXISTS;
+    bool *held = &s_plan_held[plan_index(key)];
+    Test_Check(image->width == PACK_PLAN_SIDE && image->rgba[0] == 255, "the drawn plan goes to the screens");
+    ++s_adds;
+    const int status = *held ? MOTECH_ERR_EXISTS : MOTECH_OK;
+    *held = true;
+    return status;
+}
+
+int UI_ScreenImageRemove(const char *key) {
+    bool *held = &s_plan_held[plan_index(key)];
+    Test_Check(*held, "only a held plan is taken back");
+    *held = false;
+    ++s_removes;
+    return MOTECH_OK;
 }
 
 int UI_ScreenRefresh(int owner) {
@@ -322,6 +350,33 @@ static void check_plan(void) {
     Menu_StepArenaView();
     Test_Check(s_loads == 1 && s_adds == 2 && s_refreshes == 2 && s_match.plan[0] != '\0', "it is kept for the next visit");
     Test_Check(s_views == 0, "a pack arena asks for no live view");
+
+    /* A walk through more arenas than plans are kept: the longest unused leave, the last ones are there at once. */
+    for (int arena = 1; arena <= ARENAS; arena++) {
+        s_match.selection = arena;
+        s_match.plan[0] = '\0';
+        for (int frame = 0; frame < 30; frame++) {
+            Menu_StepArenaView();
+        }
+        Test_Check(plan_index(s_match.plan) == arena - 1 && s_plan_held[arena - 1], "the plan of the row shows");
+    }
+    int held = 0;
+    for (int i = 0; i < ARENAS; i++) {
+        held += s_plan_held[i];
+    }
+    Test_Check(held == 12 && s_removes == ARENAS - 12 && !s_plan_held[0] && s_plan_held[ARENAS - 12], "twelve plans are kept");
+    Test_Check(s_loads == ARENAS, "each arena was loaded once");
+    s_match.selection = ARENAS - 11;
+    s_match.plan[0] = '\0';
+    Menu_StepArenaView();
+    Test_Check(s_loads == ARENAS && s_match.plan[0] != '\0', "a kept plan is not drawn again");
+    s_match.selection = 1;
+    s_match.plan[0] = '\0';
+    for (int frame = 0; frame < 30; frame++) {
+        Menu_StepArenaView();
+    }
+    Test_Check(s_loads == ARENAS + 1 && s_plan_held[0] && s_plan_held[ARENAS - 12] && !s_plan_held[ARENAS - 11],
+               "a plan that left is drawn again in the place of the longest unused");
 }
 
 /** Steps the arena view and counts the arenas it asks for. */

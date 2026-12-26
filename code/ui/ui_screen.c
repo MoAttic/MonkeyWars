@@ -447,6 +447,19 @@ int UI_ScreenImageAdd(const char *key, const MoTechImage *image)
 }
 
 /**
+ * Takes a picture made at run time out of the bound assets.
+ * @param key the key
+ * @return the status of UI_AssetsRemoveImage, MOTECH_ERR_INVALID with no assets bound
+ */
+int UI_ScreenImageRemove(const char *key)
+{
+    pthread_mutex_lock(&g_lock);
+    const int status = UI_AssetsRemoveImage(g_assets, key);
+    pthread_mutex_unlock(&g_lock);
+    return status;
+}
+
+/**
  * Closes every open screen, newest layer and newest screen first, and leaves every layer empty.
  */
 void UI_ScreenReset(void)

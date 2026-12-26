@@ -206,7 +206,12 @@ static void check_chain(UI_Assets *assets) {
     (void)snprintf(match->plan, sizeof match->plan, "plan/64");
     draw_page(assets);
     Test_Check(s_plan_quads == 1, "the plan shows in the lower bay");
+    match->plan[0] = '\0';
+    draw_page(assets);
+    Test_Check(UI_ScreenImageRemove("plan/64") == MOTECH_OK && UI_ScreenImageRemove("plan/64") == MOTECH_ERR_NOT_FOUND,
+               "a plan that no page shows is taken back once");
     Test_Check(UI_ScreenBind(nullptr, nullptr) == MOTECH_OK, "the assets are let go");
+    Test_Check(UI_ScreenImageRemove("plan/64") == MOTECH_ERR_INVALID, "no menu assets give no picture back");
 }
 
 /**

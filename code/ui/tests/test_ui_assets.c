@@ -142,24 +142,36 @@ static void check_edge_fill(void)
     UI_AssetsEdgeFill(px, 0, 0);
 }
 
-/* A cast of one, fixture:scout, whose portrait is a picture of the port's own. All of the cast is faked, so none of the
- * real one is linked. */
+/* A cast whose first is fixture:scout, with a portrait that is a picture of the port's own. The last one names a portrait that
+ * is not there. All of the cast is faked, so none of the real one is linked. */
 static const Pack_Character g_scout = {
     .pack = "fixture", .id = "scout", .title = "SCOUT", .portrait = "textures/ui/button.png"};
+static const Pack_Character g_torn = {.pack = "fixture", .id = "torn", .title = "TORN", .portrait = "textures/ui/torn.png"};
+enum { CAST_MOST = UI_ASSETS_PORTRAITS + 20 };
+static size_t g_cast = 1;
+static int g_hidden; /* the number that was hidden last */
 
 size_t Pack_CastCount(void)
 {
-    return 1;
+    return g_cast;
 }
 
 const Pack_Character *Pack_CastAt(size_t index)
 {
-    return index == 0 ? &g_scout : nullptr;
+    if (index == CAST_MOST - 1 && index < g_cast)
+        return &g_torn;
+    return index < g_cast ? &g_scout : nullptr;
 }
 
 const Pack_Character *Pack_CastByNumber(int number)
 {
-    return number == PACK_CHARACTER_FIRST ? &g_scout : nullptr;
+    return number < PACK_CHARACTER_FIRST ? nullptr : Pack_CastAt((size_t)(number - PACK_CHARACTER_FIRST));
+}
+
+void Pack_CastHide(int number, const char *why)
+{
+    Test_Check(strcmp(why, "its portrait does not decode") == 0, "a hidden character has its reason");
+    g_hidden = number;
 }
 
 int Pack_CastFind(const char *name)
@@ -202,6 +214,67 @@ static void check_portraits(const Fixture *fixture)
 }
 
 /**
+ * Prepares a tree of two portraits.
+ * @param assets the assets
+ * @param vfs the vfs
+ * @param first the number of one character
+ * @param second the number of the other
+ */
+static void prepare_two(UI_Assets *assets, MoTechVfs *vfs, int first, int second)
+{
+    char keys[2][16];
+    UI_PortraitKey(PACK_PORTRAIT_FIRST + first, keys[0]);
+    UI_PortraitKey(PACK_PORTRAIT_FIRST + second, keys[1]);
+    const MwuiNode pair[] = {{.kind = MWUI_IMAGE, .text_key = keys[0]}, {.kind = MWUI_IMAGE, .text_key = keys[1]}};
+    const MwuiNode page = {.kind = MWUI_PAGE, MWUI_CHILDREN(pair)};
+    Test_Check(UI_AssetsPrepare(assets, vfs, &page) == MOTECH_OK && UI_AssetsImage(assets, keys[0]) &&
+                   UI_AssetsImage(assets, keys[1]),
+               "the portraits a tree names are there");
+}
+
+/**
+ * Checks that a walk through a large cast keeps a bounded number of portraits, that the ones in use stay and that a portrait
+ * that is not there hides its character and no page.
+ * @param fixture the pictures
+ */
+static void check_portrait_bound(const Fixture *fixture)
+{
+    const MoTechImage art[UI_ART_COUNT] = {{1, 1, g_one}, {1, 1, g_one}};
+    const MoTechImage plan = {1, 1, g_one};
+    UI_Assets *assets = nullptr;
+    MoTechVfs *vfs = motech_vfs_create();
+    motech_vfs_set_fs(vfs, motech_fs_host());
+    Test_Check(vfs && motech_vfs_add_layer(vfs, "ui", UI_ASSET_DIR) == MOTECH_OK &&
+                   UI_AssetsBorrow(fixture->skins, fixture->banks, &fixture->metrics, art, &assets) == MOTECH_OK,
+               "the cast fixture mounts");
+    Test_Check(UI_AssetsAddImage(assets, "plan/64", &plan) == MOTECH_OK, "a plan is held beside them");
+    g_cast = CAST_MOST;
+    for (int i = 1; i < CAST_MOST; i++)
+        prepare_two(assets, vfs, PACK_CHARACTER_FIRST, PACK_CHARACTER_FIRST + i);
+    int held = 0;
+    for (int i = 0; i < CAST_MOST; i++) {
+        char key[16];
+        UI_PortraitKey(PACK_PORTRAIT_FIRST + PACK_CHARACTER_FIRST + i, key);
+        held += UI_AssetsImage(assets, key) != nullptr;
+    }
+    Test_Check(held == UI_ASSETS_PORTRAITS, "the loaded portraits have a bound");
+    Test_Check(UI_AssetsImage(assets, "icon/64") && !UI_AssetsImage(assets, "icon/65"),
+               "the one in use stays and the longest unused leaves");
+    Test_Check(g_hidden == PACK_CHARACTER_FIRST + CAST_MOST - 1, "a character whose portrait is not there is hidden");
+    g_cast = 1;
+
+    Test_Check(UI_AssetsImage(assets, "plan/64") && UI_AssetsRemoveImage(assets, "plan/64") == MOTECH_OK &&
+                   !UI_AssetsImage(assets, "plan/64") && UI_AssetsImage(assets, "icon/64"),
+               "a plan is let go alone");
+    Test_Check(UI_AssetsRemoveImage(assets, "plan/64") == MOTECH_ERR_NOT_FOUND &&
+                   UI_AssetsRemoveImage(assets, nullptr) == MOTECH_ERR_INVALID &&
+                   UI_AssetsRemoveImage(nullptr, "plan/64") == MOTECH_ERR_INVALID,
+               "a key that is not held and no key are refused");
+    UI_AssetsFree(assets);
+    motech_vfs_destroy(vfs);
+}
+
+/**
  * Runs the asset size checks.
  * @return 0 when every check passes
  */
@@ -211,6 +284,7 @@ int main(void)
     fixture_fill(&fixture);
     check_refused_sizes(&fixture);
     check_portraits(&fixture);
+    check_portrait_bound(&fixture);
     check_edge_fill();
     /* A wide and a tall rock of odd sides, past the enlargement limit, thin so the healing of each texel stays quick. */
     check_rock(&fixture, 1337, 199);

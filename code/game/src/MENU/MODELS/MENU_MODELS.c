@@ -9,7 +9,6 @@
 #include "MENU/MENU_MODELS.H"
 
 #include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
 
 #include "COMMON/GAME_SESSION.H"
@@ -39,6 +38,7 @@
 #include "ui/screens/pause_ids.h"
 #include "ui/screens/select_state.h"
 #include "ui/screens/trials_screens.h"
+#include "ui/ui_assets.h"
 #include "ui/ui_screen.h"
 
 extern R_ModelState g_selectPreviewState;
@@ -98,11 +98,16 @@ static bool s_view_played;    /* the camera of the arena ran at the step before,
 static int s_view_level = -1; /* the arena the view was asked for, -1 for none */
 static int s_view_rest;
 
-/** The plans of the pack arenas, each drawn on first use and kept for the run, since the screens borrow their pixels.
- * One place for each arena number seen, null until its plan is drawn. */
-enum { PLAN_BYTES = PACK_PLAN_SIDE * PACK_PLAN_SIDE * 4 };
-static uint8_t **s_plans;
-static size_t s_plan_slots;
+/** The plans of the pack arenas last shown. The screens borrow their pixels, so a plan leaves them before its room is used
+ * again. */
+enum { PLAN_BYTES = PACK_PLAN_SIDE * PACK_PLAN_SIDE * 4, PLANS_KEPT = UI_ASSETS_PLANS };
+static struct Plan {
+    uint32_t level; /* 0 for a free place */
+    uint32_t used;  /* the turn it was last shown */
+    uint8_t pixels[PLAN_BYTES];
+} s_plans[PLANS_KEPT];
+static uint32_t s_plan_turn;
+enum { PLAN_KEY_BYTES = 16 };
 static uint32_t s_plan_level; /* the pack arena the cursor rests on, 0 for none */
 static int s_plan_rest;
 
@@ -368,6 +373,53 @@ static void draw_plan(const Pack_Arena *arena, uint8_t *pixels) {
 }
 
 /**
+ * Writes the picture key of a plan.
+ * @param level The level number of the arena.
+ * @param key Receives the key.
+ */
+static void plan_key(uint32_t level, char key[PLAN_KEY_BYTES]) {
+    (void)snprintf(key, PLAN_KEY_BYTES, "plan/%u", (unsigned)level);
+}
+
+/**
+ * Finds the plan of an arena.
+ * @param level The level number of the arena.
+ * @return The plan, nullptr while none is drawn.
+ */
+static struct Plan *plan_of(uint32_t level) {
+    for (int i = 0; i < PLANS_KEPT; i++) {
+        if (s_plans[i].level == level) {
+            return &s_plans[i];
+        }
+    }
+    return nullptr;
+}
+
+/**
+ * Makes room for one more plan. The plan that was not shown for the longest time leaves. The page shows none now, since the
+ * match has just moved to an arena without one.
+ * @return A free place.
+ */
+static struct Plan *plan_room(void) {
+    struct Plan *oldest = &s_plans[0];
+    for (int i = 1; i < PLANS_KEPT && oldest->level != 0; i++) {
+        if (s_plans[i].level == 0 || s_plan_turn - s_plans[i].used > s_plan_turn - oldest->used) {
+            oldest = &s_plans[i];
+        }
+    }
+    if (oldest->level != 0) {
+        char key[PLAN_KEY_BYTES];
+        plan_key(oldest->level, key);
+        const int status = UI_ScreenImageRemove(key);
+        if (status != MOTECH_OK && status != MOTECH_ERR_NOT_FOUND) { /* a reload of the assets drops it before */
+            G_Fatal("the plan %s does not leave the screens: %s", key, motech_status_name(status));
+        }
+        oldest->level = 0;
+    }
+    return oldest;
+}
+
+/**
  * Puts the plan of the pack arena the match is set to into the lower bay. A plan not drawn yet waits for the cursor to rest.
  * @param top The setup page on top.
  */
@@ -381,18 +433,8 @@ static void step_plan(int top) {
     if (!arena) {
         G_Fatal("the arena page names pack arena %d, which is not installed", match->selection);
     }
-    const uint32_t slot = arena->level - PACK_LEVEL_FIRST;
-    if (slot >= s_plan_slots) {
-        uint8_t **grown = (uint8_t **)realloc((void *)s_plans, ((size_t)slot + 1) * sizeof *grown);
-        if (!grown) {
-            G_Fatal("the plan of %s: no memory", arena->name);
-        }
-        while (s_plan_slots <= slot) {
-            grown[s_plan_slots++] = nullptr;
-        }
-        s_plans = grown;
-    }
-    if (!s_plans[slot]) {
+    struct Plan *plan = plan_of(arena->level);
+    if (!plan) {
         if (s_plan_level != arena->level) {
             s_plan_level = arena->level;
             s_plan_rest = 0;
@@ -400,15 +442,14 @@ static void step_plan(int top) {
         if (++s_plan_rest < ARENA_REST_FRAMES) {
             return;
         }
-        uint8_t *plan = calloc(1, PLAN_BYTES);
-        if (!plan) {
-            G_Fatal("the plan of %s: no memory", arena->name);
-        }
-        draw_plan(arena, plan);
-        s_plans[slot] = plan;
+        plan = plan_room();
+        draw_plan(arena, plan->pixels);
+        plan->level = arena->level;
     }
-    (void)snprintf(match->plan, sizeof match->plan, "plan/%u", (unsigned)arena->level);
-    const MoTechImage image = {PACK_PLAN_SIDE, PACK_PLAN_SIDE, s_plans[slot]};
+    plan->used = ++s_plan_turn;
+    static_assert(sizeof match->plan == PLAN_KEY_BYTES, "the match holds the key of a plan");
+    plan_key(arena->level, match->plan);
+    const MoTechImage image = {PACK_PLAN_SIDE, PACK_PLAN_SIDE, plan->pixels};
     int status = UI_ScreenImageAdd(match->plan, &image);
     if (status == MOTECH_OK || status == MOTECH_ERR_EXISTS) { /* the assets hold it from an earlier visit */
         status = UI_ScreenRefresh(top);

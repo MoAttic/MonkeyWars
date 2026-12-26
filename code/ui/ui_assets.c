@@ -29,6 +29,7 @@ typedef struct ImageSlot {
     Pack_Image pixels;
     uint8_t *composed;
     MoTechImage image;
+    uint32_t used; /* the turn of the last tree that named it */
 } ImageSlot;
 
 struct UI_Assets {
@@ -52,6 +53,7 @@ struct UI_Assets {
     MoTechImage vignette_image;
     ImageSlot images[UI_ASSETS_MAX_IMAGES];
     int image_count;
+    uint32_t turn; /* counts the trees prepared */
 };
 
 /**
@@ -66,6 +68,52 @@ static ImageSlot *slot_of(const UI_Assets *assets, const char *key)
         if (strcmp(assets->images[i].key, key) == 0)
             return (ImageSlot *)&assets->images[i];
     return nullptr;
+}
+
+/**
+ * Frees a slot. The last slot takes its place.
+ * @param assets the assets
+ * @param slot one of their slots
+ */
+static void slot_drop(UI_Assets *assets, ImageSlot *slot)
+{
+    Pack_ImageFree(&slot->pixels);
+    free(slot->composed);
+    ImageSlot *last = &assets->images[--assets->image_count];
+    if (slot != last)
+        *slot = *last;
+    memset(last, 0, sizeof *last);
+}
+
+/**
+ * Tells whether a key names the portrait of a pack character.
+ * @param key the key
+ * @return true for "icon/" and a number
+ */
+static bool is_portrait(const char *key)
+{
+    return strncmp(key, "icon/", 5) == 0;
+}
+
+/**
+ * Makes room for one more loaded portrait. The one that no tree named for the longest time leaves. One the tree of this turn
+ * names stays, so a tree of more portraits than the bound finds the slots full.
+ * @param assets the assets
+ */
+static void portrait_room(UI_Assets *assets)
+{
+    int loaded = 0;
+    ImageSlot *oldest = nullptr;
+    for (int i = 0; i < assets->image_count; i++) {
+        ImageSlot *slot = &assets->images[i];
+        if (!is_portrait(slot->key) || !slot->pixels.rgba)
+            continue;
+        ++loaded;
+        if (slot->used != assets->turn && (!oldest || assets->turn - slot->used > assets->turn - oldest->used))
+            oldest = slot;
+    }
+    if (loaded >= UI_ASSETS_PORTRAITS && oldest)
+        slot_drop(assets, oldest);
 }
 
 /**
@@ -92,6 +140,7 @@ static ImageSlot *slot_take(UI_Assets *assets, const char *key, int *status)
     ImageSlot *slot = &assets->images[assets->image_count];
     memset(slot, 0, sizeof *slot);
     memcpy(slot->key, key, strlen(key) + 1);
+    slot->used = assets->turn;
     *status = MOTECH_OK;
     return slot;
 }
@@ -435,6 +484,17 @@ int UI_AssetsAddImage(UI_Assets *assets, const char *key, const MoTechImage *ima
     return MOTECH_OK;
 }
 
+int UI_AssetsRemoveImage(UI_Assets *assets, const char *key)
+{
+    if (!assets || !key)
+        return MOTECH_ERR_INVALID;
+    ImageSlot *slot = slot_of(assets, key);
+    if (!slot)
+        return MOTECH_ERR_NOT_FOUND;
+    slot_drop(assets, slot);
+    return MOTECH_OK;
+}
+
 /**
  * Composes the picture of a steel cap key into a slot.
  * @param slot the slot
@@ -488,7 +548,7 @@ void UI_AssetsEdgeFill(uint8_t *rgba, uint32_t width, uint32_t height)
  */
 static const char *image_path(const char *key, char menu[96])
 {
-    if (strncmp(key, "icon/", 5) != 0)
+    if (!is_portrait(key))
         return snprintf(menu, 96, "textures/ui/%s.png", key) < 96 ? menu : nullptr;
     char *end = nullptr;
     const long number = strtol(key + 5, &end, 10);
@@ -513,6 +573,26 @@ static int clear_pixel(Pack_Image *out)
 }
 
 /**
+ * Loads the picture of a path. A portrait that does not decode hides its character and is a clear pixel, so one broken
+ * character never closes a page.
+ * @param vfs the vfs
+ * @param key the key
+ * @param path the pack path, empty for a pack character that brings no portrait
+ * @param out receives the pixels
+ * @return MOTECH_OK or a negative MoTechStatus
+ */
+static int load_picture(MoTechVfs *vfs, const char *key, const char *path, Pack_Image *out)
+{
+    if (path[0] == '\0')
+        return clear_pixel(out);
+    const int status = Pack_ImageLoad(vfs, path, out);
+    if (status == MOTECH_OK || status == MOTECH_ERR_NOMEM || !is_portrait(key))
+        return status;
+    Pack_CastHide((int)strtol(key + 5, nullptr, 10), "its portrait does not decode");
+    return clear_pixel(out);
+}
+
+/**
  * Loads one image key that is not held yet.
  * @param assets the assets
  * @param vfs the vfs
@@ -522,6 +602,8 @@ static int clear_pixel(Pack_Image *out)
 static int load_key(UI_Assets *assets, MoTechVfs *vfs, const char *key)
 {
     int status;
+    if (is_portrait(key))
+        portrait_room(assets);
     ImageSlot *slot = slot_take(assets, key, &status);
     if (!slot)
         return status;
@@ -532,10 +614,7 @@ static int load_key(UI_Assets *assets, MoTechVfs *vfs, const char *key)
     } else {
         char menu[96];
         const char *path = image_path(key, menu);
-        if (!path)
-            status = MOTECH_ERR_NOT_FOUND;
-        else
-            status = path[0] != '\0' ? Pack_ImageLoad(vfs, path, &slot->pixels) : clear_pixel(&slot->pixels);
+        status = path ? load_picture(vfs, key, path, &slot->pixels) : MOTECH_ERR_NOT_FOUND;
         if (status == MOTECH_OK) {
             UI_AssetsEdgeFill(slot->pixels.rgba, slot->pixels.width, slot->pixels.height);
             slot->image = (MoTechImage){slot->pixels.width, slot->pixels.height, slot->pixels.rgba};
@@ -567,7 +646,10 @@ static int prepare_node(UI_Assets *assets, MoTechVfs *vfs, const MwuiNode *node,
     if (node->kind == MWUI_IMAGE) {
         if (!node->text_key)
             return MOTECH_ERR_INVALID;
-        if (!slot_of(assets, node->text_key)) {
+        ImageSlot *held = slot_of(assets, node->text_key);
+        if (held) {
+            held->used = assets->turn;
+        } else {
             const int status = load_key(assets, vfs, node->text_key);
             if (status != MOTECH_OK)
                 return status;
@@ -602,6 +684,7 @@ int UI_AssetsPrepare(UI_Assets *assets, MoTechVfs *vfs, const MwuiNode *root)
 {
     if (!assets || !root)
         return MOTECH_ERR_INVALID;
+    assets->turn++;
     return prepare_node(assets, vfs, root, 0);
 }
 

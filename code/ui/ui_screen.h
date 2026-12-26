@@ -126,10 +126,17 @@ int UI_ScreenBind(UI_Assets *assets, MoTechVfs *vfs);
 /**
  * Adds a picture made at run time to the assets of the open menus, under a key a screen then names.
  * @param key The key.
- * @param image The picture, which must outlive the assets.
+ * @param image The picture, which must live until UI_ScreenImageRemove or the end of the assets.
  * @return The statuses of UI_AssetsAddImage: MOTECH_ERR_EXISTS for a key held already, MOTECH_ERR_INVALID with no assets.
  */
 int UI_ScreenImageAdd(const char *key, const MoTechImage *image);
+
+/**
+ * Takes a picture made at run time out of the assets, before its pixels change or go. No open screen may name it.
+ * @param key The key.
+ * @return The statuses of UI_AssetsRemoveImage: MOTECH_ERR_NOT_FOUND for a key not held, MOTECH_ERR_INVALID with no assets.
+ */
+int UI_ScreenImageRemove(const char *key);
 
 /** Closes every open screen, newest first, and leaves every layer empty. The registry keeps its definitions. */
 void UI_ScreenReset(void);

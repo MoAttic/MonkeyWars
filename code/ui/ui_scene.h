@@ -171,8 +171,9 @@ bool UI_SceneQueue(int layer, const UI_Scene *next);
 bool UI_SceneHeld(int layer);
 
 /**
- * Tells whether a layer still shows, or has only just taken down, the scene that a queued one follows.
- * @behavior True while a screen change waits behind the closing or the hold. False from the tick the next scene starts to open.
+ * Tells whether a layer still has to take down, or to hold after, the scene that a queued one follows.
+ * @behavior True while the closing or the hold runs. False once the next UI_SceneTick opens the queued scene, so a cover lifted
+ *           before that tick shows the whole opening.
  * @invariant False for an empty layer or a layer out of range. Changes nothing.
  */
 bool UI_SceneChanging(int layer);

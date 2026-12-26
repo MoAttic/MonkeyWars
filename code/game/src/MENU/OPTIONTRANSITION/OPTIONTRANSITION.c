@@ -2,7 +2,7 @@
  * @module The match start notice, screen 25, the Quickmatch origin of a match, and the menu sweeps inside a match session.
  *
  * Choosing OPTIONS on the pause bay sounds the same whoosh and sweeps the bay to black. The black last frame of the sweep stays
- * until the bay is gone and lifts on the frame the Options page starts to open, so its doors slide in over the rock in full view
+ * until the bay is gone and lifts just before the first step of the Options page, so its doors slide in over the rock in full view
  * and the match never shows between.
  *
  * Every entry to the notice (Quickmatch, Trials and Create Match) shows the same lines. Create Match and Trials show them in
@@ -172,7 +172,7 @@ void G_PauseStartTick(void) {
         }
         s_uncovering = false;
         status = UI_ScreenClose(TITLE_OWNER_MATCH_WIPE);
-        UI_SceneClear(UI_LAYER_COVER); /* the black goes at once, or it would hide the first frame of the doors */
+        UI_SceneClear(UI_LAYER_COVER); /* the black goes at once. The menus step after this, so the first step of the doors is in view */
     } else if (!MatchWipe_Active()) {
         return;
     } else if (!MatchWipe_Step()) {

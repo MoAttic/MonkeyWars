@@ -204,12 +204,12 @@ static void check_pause_options_whoosh(void) {
         Test_Check(UI_SceneTopLayer() == UI_LAYER_COVER && UI_SceneChanging(UI_LAYER_MENU),
                    "the sweep stays black until the pause bay is gone");
         UI_SceneTick(nullptr);
-        G_PauseStartTick();
+        G_PauseStartTick(); /* the game steps the sweep before the menus in every built frame */
     }
     Test_Check(UI_ScreenTop(UI_LAYER_COVER) == -1 && UI_SceneTopLayer() == UI_LAYER_MENU && !UI_SceneChanging(UI_LAYER_MENU) &&
                    !UI_SceneSettled(UI_LAYER_MENU),
-               "the sweep lifts at once on the frame the page starts to open, so the opening is in view");
-    (void)run_change();
+               "the sweep lifts at once when the pause bay is gone");
+    Test_Check(run_change().opens == 1, "the page takes its first step after the black is gone, so the whole opening is in view");
     Test_Check(UI_ScreenClose(PAUSE_PAGE_OPTIONS) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == PAUSE_SCREEN_ROOT &&
                    UI_SceneSettled(UI_LAYER_MENU),
                "Back stands the pause bay at once, with no bare match between");

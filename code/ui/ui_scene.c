@@ -600,16 +600,17 @@ bool UI_SceneHeld(int layer)
 }
 
 /**
- * Tells whether a queued scene of a layer has not started to open.
+ * Tells whether a queued scene of a layer still waits for more than the next tick.
  * @param layer the layer
- * @return true while a screen change waits behind the closing or the hold
+ * @return true while the closing or the hold runs, false once the next tick opens the queued scene
  */
 bool UI_SceneChanging(int layer)
 {
     if (layer < 0 || layer >= UI_LAYER_COUNT)
         return false;
     pthread_mutex_lock(&g_lock);
-    const bool changing = g_layer[layer].have && (g_layer[layer].queued || g_layer[layer].holding);
+    const Layer *l = &g_layer[layer];
+    const bool changing = l->have && (l->holding ? l->hold_left > 0 : l->queued);
     pthread_mutex_unlock(&g_lock);
     return changing;
 }

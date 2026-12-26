@@ -9,6 +9,7 @@
 #include <SDL3/SDL_scancode.h>
 #include <errno.h>
 #include <limits.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -17,6 +18,7 @@
 #include "in_actions.h"
 #include "in_keymap.h"
 #include "in_log.h"
+#include "in_runner.h"
 #include "in_sdl.h"
 
 enum { VPAD_SCRIPT_MAX = 512, KEY_SCRIPT_MAX = 64, VSCRIPT_PLUG = -1, VSCRIPT_UNPLUG = -2 };
@@ -48,23 +50,24 @@ static int key_count;
 static int key_next;
 static long rig_frame;
 
-/* A plug line may name the make of the pad: the pad then reports that make's name and USB ids, so SDL maps it to
- * the gamepad type and prompts of that family. Any other word is a plain pad. */
-static const struct {
-    const char *kind;
-    const char *name;
-    Uint16 vendor;
-    Uint16 product;
-} makes[] = {
-    {"xbox", "Virtual Xbox 360 pad", 0x045e, 0x028e},
-    {"ps5", "Virtual DualSense pad", 0x054c, 0x0ce6},
-    {"switch", "Virtual Switch Pro Controller", 0x057e, 0x2009},
-};
+/**
+ * Takes the rumble of a virtual pad, which has no motor, and names it on the log so a vibration test can read it.
+ * @param userdata The player number of the pad.
+ * @param low Low frequency motor speed.
+ * @param high High frequency motor speed.
+ * @return True.
+ */
+static bool SDLCALL vpad_rumble(void *userdata, Uint16 low, Uint16 high)
+{
+    IN_Log(MOTECH_LOG_INFO, "the virtual pad of player %d rumbles %u %u", (int)(intptr_t)userdata, (unsigned)low, (unsigned)high);
+    return true;
+}
 
 /**
  * Plugs a virtual pad into a player slot.
  * @param slot Zero based player.
- * @param kind Name of a make in the table, or nullptr for a plain pad.
+ * A plug line may name the make of the pad (in_runner.h). Any other word is a plain pad.
+ * @param kind The word of a make, or nullptr for a plain pad.
  */
 static void vpad_plug(int slot, const char *kind)
 {
@@ -74,12 +77,13 @@ static void vpad_plug(int slot, const char *kind)
     desc.naxes = SDL_GAMEPAD_AXIS_COUNT;
     desc.nbuttons = SDL_GAMEPAD_BUTTON_COUNT;
     desc.name = "virtual pad";
-    for (size_t i = 0; kind && i < sizeof makes / sizeof makes[0]; ++i) {
-        if (strcmp(kind, makes[i].kind) != 0)
-            continue;
-        desc.name = makes[i].name;
-        desc.vendor_id = makes[i].vendor;
-        desc.product_id = makes[i].product;
+    desc.userdata = (void *)(intptr_t)(slot + 1);
+    desc.Rumble = vpad_rumble;
+    const IN_VirtualMake *make = IN_RunnerMake(kind);
+    if (make) {
+        desc.name = make->name;
+        desc.vendor_id = make->vendor;
+        desc.product_id = make->product;
     }
     if (vpads[slot])
         return;

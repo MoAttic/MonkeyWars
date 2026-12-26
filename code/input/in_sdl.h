@@ -101,6 +101,13 @@ bool IN_SdlRumblePresent(int player);
 const char *IN_SdlPadName(int player);
 
 /**
+ * Tells whether the pad of a player slot may vibrate in an automatic run (in_runner.h).
+ * @param player Zero based player.
+ * @return True for the one virtual pad a vibration test named.
+ */
+bool IN_SdlRunnerVibrates(int player);
+
+/**
  * Starts or stops rumble on the pad of a player slot.
  * @param player Zero based player.
  * @param strength 0.0 to 1.0, 0 stops the motor.

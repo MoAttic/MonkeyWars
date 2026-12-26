@@ -19,6 +19,7 @@
 #include "in_pad.h"
 #include "in_plugin.h"
 #include "in_ranges.h"
+#include "in_runner.h"
 #include "in_seat.h"
 #include "in_touch.h"
 #include "in_tune.h"
@@ -162,10 +163,15 @@ static int slot_of(SDL_JoystickID id)
  * Opens a pad in an empty slot.
  * @param slot The player slot.
  * @param id The SDL joystick id.
- * @return MOTECH_OK, MOTECH_ERR_IO for a pad SDL cannot open, or the refusal of the seat.
+ * @return MOTECH_OK, MOTECH_ERR_UNSUPPORTED for a real controller in an automatic run, MOTECH_ERR_IO for a pad SDL cannot
+ * open, or the refusal of the seat.
  */
 static int open_pad_in(int slot, SDL_JoystickID id)
 {
+    if (IN_RunnerRefuses(id)) {
+        IN_Log(MOTECH_LOG_INFO, "the runner leaves the gamepad %u closed, it is not virtual", (unsigned)id);
+        return MOTECH_ERR_UNSUPPORTED;
+    }
     SDL_Gamepad *pad = SDL_OpenGamepad(id);
     if (!pad) {
         IN_Log(MOTECH_LOG_ERROR, "cannot open the gamepad %u: %s", (unsigned)id, SDL_GetError());
@@ -502,6 +508,24 @@ unsigned IN_SdlDropped(void)
 }
 
 /**
+ * Lists the connected gamepads a player may take.
+ * @param count Receives the number of ids.
+ * @return The ids, which the caller frees with SDL_free, or nullptr with the SDL error set.
+ */
+static SDL_JoystickID *pad_ids(int *count)
+{
+    SDL_JoystickID *ids = SDL_GetGamepads(count);
+    if (!ids)
+        return nullptr;
+    int kept = 0;
+    for (int i = 0; i < *count; ++i)
+        if (!IN_RunnerRefuses(ids[i]))
+            ids[kept++] = ids[i];
+    *count = kept;
+    return ids;
+}
+
+/**
  * Opens every connected gamepad that no slot holds yet.
  * @return The number of pads opened.
  */
@@ -510,7 +534,7 @@ int IN_SdlScan(void)
     if (!SDL_WasInit(SDL_INIT_GAMEPAD))
         return 0;
     int count = 0;
-    SDL_JoystickID *ids = SDL_GetGamepads(&count);
+    SDL_JoystickID *ids = pad_ids(&count);
     if (!ids) {
         IN_Log(MOTECH_LOG_ERROR, "cannot list the gamepads: %s", SDL_GetError());
         return 0;
@@ -564,7 +588,7 @@ int IN_SdlSeatPlug(int player, bool on)
         return close_gaps();
     }
     int count = 0;
-    SDL_JoystickID *ids = SDL_GetGamepads(&count);
+    SDL_JoystickID *ids = pad_ids(&count);
     if (!ids) {
         IN_Log(MOTECH_LOG_ERROR, "cannot list the gamepads: %s", SDL_GetError());
         return MOTECH_ERR_IO;
@@ -590,7 +614,7 @@ int IN_SdlSeatTurn(int player, int delta)
     if (player < 0 || player >= IN_PLAYERS || (delta != 1 && delta != -1))
         return MOTECH_ERR_INVALID;
     int count = 0;
-    SDL_JoystickID *ids = SDL_GetGamepads(&count);
+    SDL_JoystickID *ids = pad_ids(&count);
     if (!ids) {
         IN_Log(MOTECH_LOG_ERROR, "cannot list the gamepads: %s", SDL_GetError());
         return MOTECH_ERR_IO;
@@ -651,11 +675,37 @@ const char *IN_SdlPadName(int player)
 }
 
 /**
+ * Tells whether the pad of a slot is the one virtual pad a vibration test named.
+ * @param slot Player slot.
+ * @return True when the slot holds a pad of that name.
+ */
+static bool named_pad(int slot)
+{
+    return pads[slot].pad && IN_RunnerNames(slot, SDL_GetGamepadVendor(pads[slot].pad), SDL_GetGamepadProduct(pads[slot].pad));
+}
+
+/**
+ * Tells whether the pad of a player slot may vibrate in an automatic run. Of several pads of the named make only the first
+ * seated one does.
+ * @param player Zero based player.
+ * @return True for the named virtual pad.
+ */
+bool IN_SdlRunnerVibrates(int player)
+{
+    if (player < 0 || player >= IN_PLAYERS || !named_pad(player))
+        return false;
+    for (int below = 0; below < player; ++below)
+        if (named_pad(below))
+            return false;
+    return true;
+}
+
+/**
  * Starts or stops rumble on the pad of a player slot.
  * @param player Zero based player.
  * @param strength 0.0 to 1.0, 0 stops the motor.
  * @param milliseconds Duration.
- * @return MOTECH_OK, or a negative MoTechStatus.
+ * @return MOTECH_OK, also for a seat an automatic run keeps still, or a negative MoTechStatus.
  */
 int IN_SdlRumble(int player, float strength, uint32_t milliseconds)
 {
@@ -663,6 +713,8 @@ int IN_SdlRumble(int player, float strength, uint32_t milliseconds)
         return MOTECH_ERR_INVALID;
     if (!IN_SdlPadConnected(player))
         return MOTECH_ERR_NOT_FOUND;
+    if (IN_RunnerActive() && !IN_SdlRunnerVibrates(player))
+        return MOTECH_OK;
     if (!IN_SdlRumblePresent(player))
         return MOTECH_ERR_UNSUPPORTED;
     uint16_t motor;

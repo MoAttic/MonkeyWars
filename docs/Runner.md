@@ -38,6 +38,10 @@ Other commands:
 - The run logs every change of the game's screen size. `pause-4p` uses `mark` and `same` to catch a
   video mode that leaks past the options.
 - `--runner-speed 0` runs a scenario unpaced, as fast as the host runs it.
+- A run opens no real gamepad and no seat vibrates, whatever `in_vibration` or a seat's own row says.
+- `--runner-vibration-pad <pad>` turns vibration on for one virtual pad of a vibration test: its seat `1` to `4`, or
+  its make `xbox`, `ps5` or `switch` (the first seated one). Real gamepads stay closed. Any other word is refused. The
+  virtual pads need a build with `-DRAGE_DEBUG_SWITCHES=ON`, and each rumble they take is named on the log.
 - `weapon-fire-0-3` to `weapon-fire-20-21` give four players one weapon id each and fire both modes supplied, empty, one
   round short and locked. A weapon that breaks its rules fails the run by name. Run them with `ctest -L e2e_weapon_fire`.
 

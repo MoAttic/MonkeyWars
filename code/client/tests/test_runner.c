@@ -5,6 +5,7 @@
 #include "client/cl_runner.h"
 #include "client/cl_runner_rig.h"
 #include "game/include/PORT/RUNNER_MATCH.H"
+#include "input/in_runner.h"
 #include "input/in_script.h"
 #include "motech/status.h"
 #include "qcommon/com_rng.h"
@@ -135,6 +136,16 @@ int Com_RngSharedWrite(uint8_t *bytes) {
 }
 
 /**
+ * The faked device list: id 1 is virtual, every other id is a real controller.
+ *
+ * @param id The id asked about.
+ * @return True for id 1.
+ */
+bool SDL_IsJoystickVirtual(SDL_JoystickID id) {
+    return id == 1;
+}
+
+/**
  * Boots the runner with a command line.
  *
  * @param count Number of words.
@@ -170,6 +181,12 @@ static void refused_lines(void) {
         Test_Check(BOOT("--runner", "menus", "--runner-speed", speeds[i]) == 2, "no such speed");
     Test_Check(BOOT("--runner", "menus", "--runner-steps", "start nonsense") == 2, "no such step");
     Test_Check(BOOT("--runner", "menus", "--runner-arena", "nowhere") == 2, "no such arena");
+    Test_Check(BOOT("--runner-vibration-pad", "1") == 2, "a vibration pad needs a scenario");
+    Test_Check(BOOT("--runner", "menus", "--runner-vibration-pad") == 2, "a vibration pad needs a name");
+    static const char *const pads[] = {"", "0", "5", "12", "all", "XBOX", "-1"};
+    for (size_t i = 0; i < sizeof pads / sizeof pads[0]; ++i)
+        Test_Check(BOOT("--runner", "menus", "--runner-vibration-pad", pads[i]) == 2, "no such virtual pad");
+    Test_Check(!IN_RunnerActive() && !IN_RunnerRefuses(2), "a normal or refused line keeps every controller");
     Test_Check(RageRunner_Speed() == 1 && RageRunner_Exit(7) == 7, "no scenario runs");
 }
 
@@ -235,6 +252,20 @@ static void summaries(const char *folder) {
 }
 
 /**
+ * A run keeps real controllers closed and every seat still, and a vibration pad is one seat or one make.
+ */
+static void gamepad_rules(void) {
+    Test_Check(BOOT("--runner", "menus") == -1 && IN_RunnerActive(), "a run starts the rules");
+    Test_Check(IN_RunnerRefuses(2) && !IN_RunnerRefuses(1), "only a virtual pad opens");
+    for (int seat = 0; seat < 4; ++seat)
+        Test_Check(!IN_RunnerNames(seat, 0x045e, 0x028e), "no pad vibrates by default");
+    Test_Check(BOOT("--runner", "menus", "--runner-vibration-pad", "3") == -1, "a seat is named");
+    Test_Check(IN_RunnerNames(2, 0, 0) && !IN_RunnerNames(0, 0, 0) && IN_RunnerRefuses(2), "that seat alone");
+    Test_Check(BOOT("--runner", "menus", "--runner-vibration-pad", "ps5") == -1, "a make is named");
+    Test_Check(IN_RunnerNames(1, 0x054c, 0x0ce6) && !IN_RunnerNames(2, 0x045e, 0x028e), "that make alone");
+}
+
+/**
  * One measured run: 98 pictures at 984 Hz and 2 at 37 Hz, then the report and the quit.
  *
  * @param folder The scratch folder.
@@ -294,6 +325,7 @@ int main(int argc, char **argv) {
     refused_lines();
     Test_Check(!Runner_BotPilot(), "no scenario runs");
     summaries(argv[1]);
+    gamepad_rules();
     measured_run(argv[1]);
     bot_pilot();
     return 0;

@@ -9,6 +9,8 @@
 
 #include "in_log.h"
 #include "in_ranges.h"
+#include "in_runner.h"
+#include "in_sdl.h"
 
 #define SEAT_NAME_BYTES 40
 #define MIGRATED_CVAR "in_seatTuneMigrated"
@@ -151,13 +153,16 @@ int IN_TuneRegister(MoTechCvarRegistry *registry)
  * @param seat Zero based seat 0 to 3. A global row ignores it.
  * @param row An IN_Tune value.
  * @return The cvar value. A value outside the range of the row is reported once on the host log and clamped. A seat or
- * row out of range gives 0.
+ * row out of range gives 0. In an automatic run the vibration switch is not the cvar: it is on for the named virtual pad
+ * alone.
  */
 int IN_TuneGet(int seat, int row)
 {
     const int slot = cell_seat(seat, row);
     if (slot < 0 || !cvars[slot][row])
         return 0;
+    if (row == IN_TUNE_VIBRATION && IN_RunnerActive())
+        return IN_SdlRunnerVibrates(slot) ? 1 : 0;
     int value = cvars[slot][row]->integer;
     if (value < rows[row].minimum || value > rows[row].maximum) {
         if (!reported[slot][row]) {

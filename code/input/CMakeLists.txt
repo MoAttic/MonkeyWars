@@ -21,6 +21,7 @@ add_library(rw_input STATIC
     in_pfs.c
     in_plugin.c
     in_rig.c
+    in_runner.c
     in_script.c
     in_sdl.c
     in_seat.c

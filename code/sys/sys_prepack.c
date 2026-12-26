@@ -7,6 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "input/in_runner.h"
 #include "motech/font.h"
 #include "motech/rom_screen.h"
 #include "motech/status.h"
@@ -821,7 +822,7 @@ static void pad_add(SDL_Gamepad *pads[PAD_MAX], size_t *count, SDL_JoystickID id
     for (size_t i = 0; i < *count; ++i)
         if (SDL_GetGamepadID(pads[i]) == id)
             return;
-    if (*count == PAD_MAX)
+    if (*count == PAD_MAX || IN_RunnerRefuses(id))
         return;
     SDL_Gamepad *g = SDL_OpenGamepad(id);
     if (g)

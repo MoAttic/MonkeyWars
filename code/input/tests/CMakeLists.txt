@@ -16,7 +16,7 @@ endforeach()
 set(in_engine_tests actions cardfs padproc plugin pak rates refusals seat touch_bridge tune)
 # The seat changes run over faked pads: the linker hands each SDL gamepad call of the seat code to the test.
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
-    list(APPEND in_engine_tests seat_turn)
+    list(APPEND in_engine_tests seat_turn runner_pads)
 endif()
 foreach(module ${in_engine_tests})
     add_executable(in_test_${module} test_${module}.c in_test_support.c)
@@ -34,5 +34,12 @@ if(TARGET in_test_seat_turn)
     foreach(call WasInit GetGamepads OpenGamepad CloseGamepad SetGamepadPlayerIndex GetGamepadName GetGamepadType
             GetGamepadVendor GetGamepadProduct GetGamepadButtonLabel)
         target_link_options(in_test_seat_turn PRIVATE "-Wl,--wrap=SDL_${call}")
+    endforeach()
+endif()
+if(TARGET in_test_runner_pads)
+    foreach(call WasInit GetGamepads IsJoystickVirtual OpenGamepad CloseGamepad SetGamepadPlayerIndex GetGamepadName
+            GetGamepadType GetGamepadVendor GetGamepadProduct GetGamepadButtonLabel GamepadConnected GetGamepadProperties
+            GetBooleanProperty RumbleGamepad)
+        target_link_options(in_test_runner_pads PRIVATE "-Wl,--wrap=SDL_${call}")
     endforeach()
 endif()

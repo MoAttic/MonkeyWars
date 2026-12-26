@@ -12,6 +12,7 @@
 #include "cl_runner_stats.h"
 #include "cl_runner_render.h"
 #include "cl_runner_rig.h"
+#include "input/in_runner.h"
 #include "input/in_script.h"
 #include "qcommon/com_rng.h"
 #include "motech/status.h"
@@ -318,7 +319,7 @@ static int summarize(const char *dir)
 
 /* The --runner options of one command line. */
 typedef struct {
-    const char *scenario, *report, *floors, *speed, *steps;
+    const char *scenario, *report, *floors, *speed, *steps, *vibration_pad;
     const char *seeds[RUNNER_SEED_KINDS];
 } RunnerOptions;
 
@@ -337,6 +338,7 @@ static const char **option_slot(RunnerOptions *options, const char *arg)
     if (!strcmp(arg, "--runner-floors")) return &options->floors;
     if (!strcmp(arg, "--runner-speed")) return &options->speed;
     if (!strcmp(arg, "--runner-steps")) return &options->steps;
+    if (!strcmp(arg, "--runner-vibration-pad")) return &options->vibration_pad;
     for (int kind = 0; kind < RUNNER_SEED_KINDS; ++kind)
         if (!strcmp(arg, seed_names[kind])) return &options->seeds[kind];
     return NULL;
@@ -420,12 +422,21 @@ int RageRunner_Boot(int *argc, char ***argv)
     }
     if (!options.scenario) {
         free((void *)out);
-        return -1;
+        if (!options.vibration_pad) return -1;
+        say("runner: --runner-vibration-pad needs --runner <scenario>\n");
+        return 2;
     }
     const RunnerScenario *scenario = chosen_scenario(&options);
     int speed = scenario ? scenario->speed : 0;
     if (scenario && options.speed && !Com_MatchParseInt(options.speed, 0, SPEED_MAX, &speed)) {
         say("runner: --runner-speed takes 0 to %d, not %s\n", SPEED_MAX, options.speed);
+        scenario = NULL;
+    }
+    /* Last, so a refused command line starts no rule: from here no real controller opens and only a named virtual pad
+     * vibrates, whatever the saved config says. */
+    if (scenario && IN_RunnerBegin(options.vibration_pad) != MOTECH_OK) {
+        say("runner: --runner-vibration-pad takes a virtual pad, seat 1 to 4 or xbox, ps5 or switch, not %s\n",
+            options.vibration_pad);
         scenario = NULL;
     }
     if (!scenario) {

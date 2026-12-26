@@ -7,13 +7,15 @@
  *                     --user-dir <dir>      (run with SDL_VIDEODRIVER=offscreen for no window)
  *                     [--runner-speed <n>] [--runner-steps <words>] [--runner-bots|--runner-arena|--runner-characters|
  *                     --runner-loadouts|--runner-viewports <value>]     (cl_runner_script.h, cl_runner_catalog.h)
+ *                     [--runner-vibration-pad <1-4|xbox|ps5|switch>]    (input/in_runner.h)
  *   monkeywars_runner --runner-list [slice|permutation|all] [word]   the scenario ids one a line, those holding word
  *   monkeywars_runner --runner-catalog              the demo and scenario catalog as JSON
  *   monkeywars_runner --runner-summary <dir>        every <scenario>.json report of dir as one table and summary.json
  *
  * A scenario run skips the intro, unlocks every character, arena and cheat option, presents unlocked with no cap and no
  * vsync, plays its script on four pads and ends the program with 0 only when the script passed and the measured FPS met
- * the floor policy. */
+ * the floor policy. It opens no real gamepad and no seat vibrates, whatever the saved config says, unless
+ * --runner-vibration-pad names the one virtual pad of a vibration test. */
 #ifndef RAGE_RUNNER_H
 #define RAGE_RUNNER_H
 

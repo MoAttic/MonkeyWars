@@ -29,7 +29,8 @@ set(runner_scratch "${CMAKE_CURRENT_BINARY_DIR}/runner_scratch")
 file(MAKE_DIRECTORY "${runner_scratch}")
 set(client_test_args "${runner_scratch}")
 client_test(runner "${client}/cl_runner.c" "${client}/cl_runner_catalog.c" "${client}/cl_runner_script.c"
-    "${client}/cl_runner_stats.c" "${client}/cl_runner_match.c" "${qcommon}/com_matchspec.c")
+    "${client}/cl_runner_stats.c" "${client}/cl_runner_match.c" "${qcommon}/com_matchspec.c"
+    "${PROJECT_SOURCE_DIR}/code/input/in_runner.c")
 target_include_directories(client_test_runner PRIVATE
     "$<TARGET_PROPERTY:${RAGE_SDL_TARGET},INTERFACE_INCLUDE_DIRECTORIES>")
 target_link_libraries(client_test_runner PRIVATE Threads::Threads m)

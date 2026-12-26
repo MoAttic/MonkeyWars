@@ -151,10 +151,9 @@ static int r_quad(void *self, const MoTechQuad *quad) {
         s_drawn.alphas[i][quad->color.a] = true;
         cover(&s_drawn.span[i], quad);
     }
-    for (int i = 0; i < PORTRAITS; i++) {
-        if (quad->image->rgba == s_icons[i])
-            cover(&s_drawn.icon[i], quad);
-    }
+    const uintptr_t icon = (uintptr_t)quad->image->rgba - (uintptr_t)s_icons;
+    if (icon < sizeof s_icons)
+        cover(&s_drawn.icon[icon / sizeof s_icons[0]], quad);
     return MOTECH_OK;
 }
 static int r_slice(void *self, const MoTech9Slice *slice) {

@@ -53,20 +53,37 @@ struct UI_Assets {
     uint8_t *vignette_rgba;
     MoTechImage vignette_image;
     ImageSlot images[UI_ASSETS_MAX_IMAGES];
+    uint32_t image_hashes[UI_ASSETS_MAX_IMAGES]; /* of the key of each slot, side by side for the search */
     int image_count;
     uint32_t turn; /* counts the trees prepared */
 };
 
 /**
- * Finds the slot of a key.
+ * Hashes a key by FNV-1a.
+ * @param key the key
+ * @return the hash
+ */
+static uint32_t key_hash(const char *key)
+{
+    uint32_t hash = 2166136261u;
+    for (const char *at = key; *at; at++)
+        hash = (hash ^ (uint8_t)*at) * 16777619u;
+    return hash;
+}
+
+/**
+ * Finds the slot of a key. A frame asks for hundreds of pictures, so only a slot of the same hash has its key compared.
  * @param assets the assets
  * @param key the key
  * @return the slot, or nullptr when the key is not held
  */
 static ImageSlot *slot_of(const UI_Assets *assets, const char *key)
 {
-    for (int i = 0; assets && key && i < assets->image_count; i++)
-        if (strcmp(assets->images[i].key, key) == 0)
+    if (!assets || !key)
+        return nullptr;
+    const uint32_t hash = key_hash(key);
+    for (int i = 0; i < assets->image_count; i++)
+        if (assets->image_hashes[i] == hash && strcmp(assets->images[i].key, key) == 0)
             return (ImageSlot *)&assets->images[i];
     return nullptr;
 }
@@ -81,8 +98,10 @@ static void slot_drop(UI_Assets *assets, ImageSlot *slot)
     Pack_ImageFree(&slot->pixels);
     free(slot->composed);
     ImageSlot *last = &assets->images[--assets->image_count];
-    if (slot != last)
+    if (slot != last) {
         *slot = *last;
+        assets->image_hashes[slot - assets->images] = assets->image_hashes[assets->image_count];
+    }
     memset(last, 0, sizeof *last);
 }
 
@@ -141,6 +160,7 @@ static ImageSlot *slot_take(UI_Assets *assets, const char *key, int *status)
     ImageSlot *slot = &assets->images[assets->image_count];
     memset(slot, 0, sizeof *slot);
     memcpy(slot->key, key, strlen(key) + 1);
+    assets->image_hashes[assets->image_count] = key_hash(key);
     slot->used = assets->turn;
     *status = MOTECH_OK;
     return slot;

@@ -24,6 +24,7 @@
 #include "in_pakfmt.h"
 #include "in_plugin.h"
 #include "in_test_support.h"
+#include "ui/archive_art.h"
 #include "ui/mwui_menu.h"
 #include "ui/screens/pak_pages.h"
 #include "ui/screens/title_state.h"

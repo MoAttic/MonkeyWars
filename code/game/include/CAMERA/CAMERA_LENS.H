@@ -3,7 +3,23 @@
 /**
  * @module Native C23 camera projection, look-at, Hor+/Vert+ cull extents, FOV, and IEEE-754 float-to-u32 math.
  */
+#include <stdbool.h>
 #include <stdint.h>
+
+/** The vertical field of view of the menus in degrees: the lens the placements of the 3D fighters and heads are made for. */
+#define CAMERA_MENU_FOVY 45.0f
+
+/**
+ * Tells whether a camera looks through the lens of the menus.
+ * @param frontend A menu is up.
+ * @param menu_mode The menu before a match has the frontend: its mode flag is 1.
+ * @param paused A match stands paused under the menu.
+ * @param shared The camera is the shared one, which draws the 3D of the menus, and not the one of a player.
+ * @return True before a match for every camera, and over a paused match for the shared one alone: the players keep their view.
+ */
+static inline bool Camera_TakesMenuLens(bool frontend, bool menu_mode, bool paused, bool shared) {
+    return frontend && (menu_mode || (paused && shared));
+}
 
 /** The widest half angle of the cull pyramid in radians, about 80 degrees. */
 #define CAMERA_CULL_ANGLE_MAX 1.4f

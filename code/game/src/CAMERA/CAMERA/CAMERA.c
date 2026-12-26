@@ -1029,7 +1029,6 @@ void Camera_UpdateViewProjectionAndEffects(GameplayCamera *camera) {
     f32 bobRateBlend;
     f32 verticalStretch;
     s32 sequenceFarPlane;
-    s32 fovOverrideState;
     s32 captured_state;
     s32 kickStepOperand;
     s8 *viewProjectionMatrix;
@@ -1127,9 +1126,9 @@ actor_found:
     if (Cinema_IsSequenceInWindow() != 0) {
         fovy = Cinema_GetSequenceResponse();
     } else {
-        fovOverrideState = G_FrontendActive() ? 1 : 0;
-        if ((fovOverrideState == 1) && (G_FrontendModeOne() == fovOverrideState)) {
-            fovy = 45.0f;
+        if (Camera_TakesMenuLens(G_FrontendActive(), G_FrontendModeOne() == 1, g_gameSession.clockPaused != 0,
+                                 camera == &g_gameSession.players->rendering)) {
+            fovy = CAMERA_MENU_FOVY;
         } else if (zoomBlend != 0.0f) {
             fovy = (zoomBlend * (initial_zoom - 75.0f)) + 75.0f;
         } else {

@@ -96,10 +96,32 @@ static int pane_misses(unsigned target_w, unsigned target_h, int widened) {
 int render_patch(int es, int width, int height, int visible, const float clip[4]);
 #endif
 
+/* Which camera looks through the lens of the menus. The fighter of a paused bay stands at x 40, 100 before the shared camera:
+ * under the lens of a player it lands far from its bay, which cuts it off. */
+static int menu_lens_misses(void) {
+    static const struct {
+        bool frontend, menu_mode, paused, shared, menu_lens;
+    } cases[] = {
+        {false, false, false, true, false}, {false, true, false, false, false}, {true, true, false, true, true},
+        {true, true, false, false, true},   {true, false, false, true, false},  {true, false, true, true, true},
+        {true, false, true, false, false},
+    };
+    int misses = 0;
+    for (unsigned i = 0; i < sizeof cases / sizeof *cases; ++i) {
+        misses += Camera_TakesMenuLens(cases[i].frontend, cases[i].menu_mode, cases[i].paused, cases[i].shared) != cases[i].menu_lens;
+    }
+    const float menu = 40.0f / (100.0f * tanf(CAMERA_MENU_FOVY * .017453294f)), player = 40.0f / (100.0f * tanf(75.0f * .017453294f));
+    return misses + (menu < 3.0f * player);
+}
+
 int main(int argc, char **argv) {
     /* One tenth of the phone capture, other landscape ratios and portrait. */
     const int sizes[][2] = {{240,108}, {234,108}, {192,108}, {144,108}, {108,240}};
     int failures = 0;
+    if (menu_lens_misses() != 0) {
+        fprintf(stderr, "the lens of the menus is on the wrong camera\n");
+        ++failures;
+    }
     /* 1920x1080 and other shapes: two stacked panes must keep every pixel of their width inside the frustum. */
     static const unsigned targets[][2] = {{1920, 1080}, {2560, 1080}, {1280, 720}, {1600, 1200}};
     for (unsigned i = 0; i < sizeof targets / sizeof *targets; ++i) {

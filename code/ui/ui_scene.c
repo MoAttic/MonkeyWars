@@ -47,6 +47,7 @@ typedef struct Frame {
     bool holding;
     float dip; /* the depth of the static in its panes of glass, 0 at rest */
     float late; /* how far its late pictures are in, 0 to 1 */
+    float glass; /* how much of the glass over an arena that came in is left, 0 to 1 */
 } Frame;
 
 /** The wallpaper keeps this share of the rock's height overflow above the window: the rock is centred. */
@@ -63,7 +64,8 @@ static pthread_mutex_t g_lock = PTHREAD_MUTEX_INITIALIZER;
 static Layer g_layer[UI_LAYER_COUNT];
 static float g_target_w, g_target_h;
 static bool g_world_live;
-static _Atomic bool g_arena_waits; /* the arena of the menu has no picture yet */
+static _Atomic bool g_arena_waits;                  /* the arena of the menu has no picture yet */
+static _Atomic int g_arena_glass, g_arena_before; /* the ticks its glass still takes to clear, and the same a tick ago */
 static unsigned g_pulse_ticks;
 static double g_phase = 1.0;
 /** The static of each layer's panes. A scene that installs rests it, and its random stream runs on. */
@@ -137,8 +139,9 @@ static int solve_scene(const UI_Scene *scene, float target_w, float target_h, Mw
     if (n < 0)
         return -1;
     int kept = 0;
+    const bool waits = g_arena_waits, glass = waits || g_arena_glass > 0 || g_arena_before > 0;
     for (int i = 0; i < n; ++i)
-        if (!boxes[i].node->waits || g_arena_waits)
+        if (!boxes[i].node->waits || (boxes[i].node->kind == MWUI_LABEL ? waits : glass))
             boxes[kept++] = boxes[i];
     *count = kept;
     *scale_out = scale;
@@ -447,6 +450,9 @@ void UI_SceneTick(int *events)
         g_layer[i].pending = 0;
     }
     ++g_pulse_ticks;
+    g_arena_before = g_arena_glass;
+    if (!g_arena_waits && g_arena_glass > 0)
+        --g_arena_glass;
     for (int i = 0; i < UI_LAYER_COUNT; ++i) {
         Layer *l = &g_layer[i];
         if (!l->have)
@@ -977,6 +983,8 @@ void UI_SceneSetWorld(bool live)
  */
 void UI_SceneArenaWaits(bool waits)
 {
+    if (waits)
+        g_arena_glass = g_arena_before = MWUI_ARENA_TICKS;
     g_arena_waits = waits;
 }
 
@@ -1579,15 +1587,16 @@ static int place_pane(const MwuiBox *box, SoftPane *out)
  * @param n the n
  * @param lit the alpha of a lit image this frame
  * @param late how far the late pictures are in, 0 to 1
+ * @param glass how much is left of the glass over an arena that came in, 0 to 1
  * @param whole the whole target
  */
 static int draw_images(const UI_Assets *assets, const MoTechRendererApi *r, const UI_Scene *scene, const MwuiBox *boxes,
-                       int n, uint8_t lit, float late, MwuiRect whole)
+                       int n, uint8_t lit, float late, float glass, MwuiRect whole)
 {
     for (int i = 0; i < n; ++i) {
         if (boxes[i].node->kind != MWUI_FILL && boxes[i].node->kind != MWUI_IMAGE)
             continue;
-        const float in = boxes[i].node->late ? late : 1.0f;
+        const float in = boxes[i].node->late ? late : boxes[i].node->waits ? glass : 1.0f;
         if (!(in > 0.0f))
             continue;
         /* The drawing of one node asks its renderer for quads alone, so a layer of a pane takes a copy that cuts them. */
@@ -1603,8 +1612,13 @@ static int draw_images(const UI_Assets *assets, const MoTechRendererApi *r, cons
             to = &softened;
         }
         if (boxes[i].node->kind == MWUI_FILL) {
-            const int filled = boxes[i].node->rock ? draw_rock_in(assets, to, whole, boxes[i].rect)
-                                                   : draw_fill(to, scene->theme, &boxes[i]);
+            MwuiNode node = *boxes[i].node;
+            MwuiBox box = boxes[i];
+            node.alpha = (int)lroundf((float)node_alpha(&node) * in);
+            box.node = &node;
+            if (node.alpha == 0)
+                continue; /* an alpha of 0 would name an opaque node */
+            const int filled = node.rock ? draw_rock_in(assets, to, whole, box.rect) : draw_fill(to, scene->theme, &box);
             if (filled != MOTECH_OK)
                 return filled;
             continue;
@@ -2245,7 +2259,7 @@ static int emit_scene(const UI_Assets *assets, const MoTechRendererApi *renderer
     int status = draw_wallpaper_open(assets, renderer, scene, boxes, n, world_live, whole);
     const bool page = scene->root->kind == MWUI_PAGE;
     if (status == MOTECH_OK && page && words_up)
-        status = draw_images(assets, renderer, scene, boxes, n, lit, frame->late, whole);
+        status = draw_images(assets, renderer, scene, boxes, n, lit, frame->late, frame->glass, whole);
     if (status == MOTECH_OK)
         status = draw_skins(assets, renderer, scene, boxes, n, scale, pulse, frame->dip);
     if (status == MOTECH_OK && folded && frame->pose.x > 0.0f)
@@ -2253,7 +2267,7 @@ static int emit_scene(const UI_Assets *assets, const MoTechRendererApi *renderer
     if (status == MOTECH_OK && words_up)
         status = draw_bars(assets, renderer, scene, boxes, n, scale);
     if (status == MOTECH_OK && !page && words_up)
-        status = draw_images(assets, renderer, scene, boxes, n, lit, frame->late, whole);
+        status = draw_images(assets, renderer, scene, boxes, n, lit, frame->late, frame->glass, whole);
     if (status == MOTECH_OK && words_up)
         status = draw_caps(renderer, boxes, n, scale);
     if (status == MOTECH_OK && words_up)
@@ -2293,7 +2307,9 @@ int UI_SceneEmit(const UI_Assets *assets, const MoTechRendererApi *renderer, flo
         return MOTECH_ERR_INVALID;
     Frame frame[UI_LAYER_COUNT];
     pthread_mutex_lock(&g_lock);
+    const float glass_left = (float)g_arena_glass, glass_was = (float)g_arena_before;
     for (int l = 0; l < UI_LAYER_COUNT; ++l) {
+        frame[l].glass = (glass_was + (glass_left - glass_was) * (float)g_phase) / (float)MWUI_ARENA_TICKS;
         frame[l].have = g_layer[l].have;
         frame[l].scene = g_layer[l].scene;
         frame[l].scene.focus_id = g_layer[l].nav.focus;

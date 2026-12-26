@@ -855,8 +855,14 @@ static void check_notice(const UI_Assets *assets) {
     Test_Check(s_drawn.glyphs == glyphs + 4 && s_drawn.picture[scan] > scans,
                "the glass and the four dots of the empty bay stand in the window until the arena has a picture");
     UI_SceneArenaWaits(false);
+    for (int i = 0; i < MWUI_ARENA_TICKS; i++) {
+        draw_everywhere(assets, "the notice as its arena comes in");
+        Test_Check(s_drawn.glyphs == glyphs && s_drawn.picture[scan] > scans, "the dots go at once and the glass clears over the arena");
+        UI_SceneTick(nullptr);
+    }
+    UI_SceneTick(nullptr);
     draw_everywhere(assets, "the notice with its arena again");
-    Test_Check(s_drawn.glyphs == glyphs && s_drawn.picture[scan] == scans, "and go with no change of the page");
+    Test_Check(s_drawn.glyphs == glyphs && s_drawn.picture[scan] == scans, "then no glass is left");
     for (s_notice = PAUSE_NOTICE_ARENA; s_notice <= PAUSE_NOTICE_GAUNTLET; s_notice++) {
         open_page(MATCH_SCREEN_OPTIONS);
         Test_Check(UI_ScreenOpen(PAUSE_SCREEN_START) == MOTECH_OK, "the notice opens over the options");

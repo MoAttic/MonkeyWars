@@ -440,13 +440,13 @@ void Menu_StepArenaView(void) {
     s_view_fresh = false;
     const int level = view_level(tree, notice);
     if (level != s_view_level) {
-        /* A page that opens shows an arena no cursor moved to, so it is asked for at once and stands when the doors shut. The
-         * arena before stays while the cursor moves on, and goes when the next one loads. */
+        /* A page that opens shows an arena no cursor moved to, so it is asked for at once. The glass of the empty bay stands over
+         * the arena before from the frame the cursor moves on, as on the cartridge. */
+        UI_SceneArenaWaits(true);
         s_view_rest = fresh || notice ? ARENA_REST_FRAMES - 1 : 0;
         s_view_level = level;
         if (level < 0) {
             Cinema_ReleaseSequenceContext();
-            UI_SceneArenaWaits(true);
         }
         return;
     }
@@ -460,7 +460,6 @@ void Menu_StepArenaView(void) {
             place_view();
             Menu_SetOptionsSceneSelection(level + TRACK_FIRST_ARENA);
             s_view_played = false;
-            UI_SceneArenaWaits(true);
         }
         return;
     }

@@ -314,8 +314,8 @@ void UI_SceneSetWorld(bool live);
 
 /**
  * Tells the scene whether the arena the menu shows has no picture yet.
- * @behavior While it waits, each window on the arena is shut and holds the glass of an empty bay. The next drawn frame follows
- *           with no change of the screen.
+ * @behavior While it waits, each window on the arena is shut and holds the glass of an empty bay. Once it does not, the arena
+ *           comes through the glass over MWUI_ARENA_TICKS. The next drawn frame follows with no change of the screen.
  * @invariant Starts false.
  */
 void UI_SceneArenaWaits(bool waits);

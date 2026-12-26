@@ -333,7 +333,7 @@ static int arenas_in(int frames) {
     return s_views;
 }
 
-/** A page asks for its arena as it opens, and a cursor that moves on keeps the arena before until the next one is asked for. */
+/** A page asks for its arena as it opens, and the bay is glass from the frame a cursor moves on until the next arena stands. */
 static void check_arena(void) {
     s_top = -1;
     Menu_StepArenaView();
@@ -348,8 +348,8 @@ static void check_arena(void) {
     Test_Check(!s_waits, "then the arena stands");
     s_releases = 0;
     s_match.selection = 2;
-    Test_Check(arenas_in(20) == 0 && s_releases == 0 && !s_waits, "the arena before stays while the cursor may move on");
-    Test_Check(arenas_in(1) == 1 && s_releases == 1 && s_waits, "it goes when the next one is asked for");
+    Test_Check(arenas_in(20) == 0 && s_releases == 0 && s_waits, "the bay is glass from the frame the cursor moves on");
+    Test_Check(arenas_in(1) == 1 && s_releases == 1 && s_waits, "the arena before goes when the next one is asked for");
     s_match.selection = 0;
     Test_Check(arenas_in(30) == 0 && s_releases == 2 && s_waits, "a Gauntlet shows no arena and lets the last one go");
     s_match.selection = 1;

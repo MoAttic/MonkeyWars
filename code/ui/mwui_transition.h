@@ -46,7 +46,8 @@ enum {
     MWUI_CLOSE_TICKS = 6,
     MWUI_DOOR_OPEN_TICKS = 3,
     MWUI_DOOR_CLOSE_TICKS = 4,
-    MWUI_LATE_TICKS = 4 /* the late pictures of a page fade in over these, once its doors have shut */
+    MWUI_LATE_TICKS = 4, /* the late pictures of a page fade in over these, once its doors have shut */
+    MWUI_ARENA_TICKS = 8 /* the glass of an empty bay clears over these, 16 frames of the original, once its arena stands */
 };
 
 /* The seconds of one menu tick. */

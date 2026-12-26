@@ -137,11 +137,12 @@ enum { PAGE_CHROME_RACKS = 1, PAGE_CHROME_SETUP, PAGE_CHROME_BADGES };
          .align = MWUI_ALIGN_CENTRE, .waits = (wait), .cells = {18, 158, 66, 12}}
 
 /** The lower bay of the left console, a window on the arena the game draws under the page. The cartridge shows the empty bay
- * there until the arena has loaded. */
+ * there until the arena has loaded, and the arena then comes through its glass. The black under the glass clears with it. */
 #define PAGE_ARENA_BAY(view)                                                                                            \
-    {.kind = MWUI_VIEWPORT, .id = (view), .window = MWUI_WINDOW_ARENA, .cells = {18, 128, 66, 79}}, PAGE_EMPTY_BAY(1)
+    {.kind = MWUI_VIEWPORT, .id = (view), .window = MWUI_WINDOW_ARENA, .cells = {18, 128, 66, 79}},                     \
+        {.kind = MWUI_FILL, .waits = 1, .cells = {18, 128, 66, 79}}, PAGE_EMPTY_BAY(1)
 /** The nodes of PAGE_ARENA_BAY. */
-enum { PAGE_ARENA_BAY_NODES = 4 };
+enum { PAGE_ARENA_BAY_NODES = 5 };
 /** The lower bay for a Gauntlet, which has no one arena. */
 #define PAGE_GAUNTLET_BAY PAGE_EMPTY_BAY(0)
 

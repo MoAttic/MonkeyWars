@@ -115,7 +115,8 @@ struct MwuiNode {
     int silhouette;       /* an image: 1 draws it black through its own alpha, 0 draws the picture */
     int window;           /* a viewport: 1 leaves the wallpaper open over it, so the 3D drawn under the menu shows there, and
                              MWUI_WINDOW_ARENA does so while the arena has a picture */
-    int waits;            /* 1 for a part of the glass that stands in the window on the arena until the arena has a picture */
+    int waits;            /* 1 for a part of the glass that stands in the window on the arena until the arena has a picture. Its
+                             words go at once then, and its fills and pictures clear over MWUI_ARENA_TICKS */
     int caption;          /* a label or button: 1 draws a line of a notice, caption_h tall in the amber of an idle row at the
                              archive's one font scale, with no skin and no focus bar. A button keeps its focus and its press */
     int lead;             /* a label: 1 draws its words flush left, 0 centres them */

@@ -6,6 +6,7 @@ get_filename_component(root "../.." ABSOLUTE BASE_DIR "${CMAKE_CURRENT_SOURCE_DI
 set(units
     "${root}/code/game/src/MENU/CHARACTER_UNLOCKS/CHARACTER_UNLOCKS.c"
     "${root}/code/game/src/FRONTEND/KEY/KEY.c"
+    "${root}/code/ui/portrait_frame.c"
     "${root}/code/game/src/DATA/NATIVE/canonical_globals.c"
     "${root}/code/game/src/DATA/OVERLAYS/EIGHT/LINKTABLES/G_MENUPLAYERSCISSORRECTS.c"
     "${root}/code/game/src/FRONTEND/RANDOM/FIGHTER_SEAT.c"

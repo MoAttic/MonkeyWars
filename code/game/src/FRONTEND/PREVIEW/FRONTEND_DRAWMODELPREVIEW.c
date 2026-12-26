@@ -136,7 +136,13 @@ static void keep_transform(struct LevelActor *actor, struct Dest *behavior) {
     (void)actor;
     (void)behavior;
 }
-void Preview_DrawModelPreview(ModelPreview *self) {
+
+/**
+ * Poses a preview and draws it.
+ * @param self The preview.
+ * @param drawer The drawer that takes the place of its own, or nullptr to draw it into the view of its bay.
+ */
+static void draw_preview(ModelPreview *self, ActorDrawCallback *drawer) {
     CVector3 local10;
     CVector3 local20;
     GameplayCamera *view;
@@ -147,7 +153,9 @@ void Preview_DrawModelPreview(ModelPreview *self) {
     if (self->modelLoaded != 0) {
         saved = g_geometryFogEffectEnabled;
         g_geometryFogEffectEnabled = 0;
-        Preview_SetView(view->viewProjection);
+        if (drawer == NULL) {
+            Preview_SetView(view->viewProjection);
+        }
         local10 = self->facing;
         Graphu64_TransformPoint(view->viewOrient, &local10, &local20);
         if (Cache_GetResourceActivityState() == 0) {
@@ -183,12 +191,25 @@ void Preview_DrawModelPreview(ModelPreview *self) {
         /* Over a paused match the drawer builds the transform of an actor again, which drops the tilt put on it above. */
         ActorStateCallback *const build = draw->behavior.callback11C;
         draw->behavior.callback11C = keep_transform;
+        ActorDrawCallback *const own = draw->behavior.draw;
+        if (drawer != NULL) {
+            draw->behavior.draw = drawer;
+        }
         Geometry_BeginModelBatch();
         Gobjinst_DrawVisibleCachedActor(draw, view);
         Geometry_FlushModelBatch();
+        draw->behavior.draw = own;
         draw->behavior.callback11C = build;
         g_geometryFogEffectEnabled = saved;
     }
+}
+
+void Preview_DrawModelPreview(ModelPreview *self) {
+    draw_preview(self, NULL);
+}
+
+void Preview_DrawThrough(ModelPreview *self, ActorDrawCallback *drawer) {
+    draw_preview(self, drawer);
 }
 
 #include "COMMON/WORLD.H"
@@ -211,6 +232,7 @@ void *Preview_InitModelPreview(ModelPreview *self, s32 id, s32 modelKind, s32 pr
     memset(&local60, 0, sizeof(local60));
     view = &g_gameSession.players->rendering;
     self->updatePose = 1;
+    self->measured = false;
     self->pitchDegrees = pitchDegrees;
     draw = &self->sub190;
     source = Scene_FindActorDefinition(&g_world, id, modelKind);

@@ -109,6 +109,17 @@ void Hud_DepthClear(void) {
     s_clears++;
 }
 
+/** The line and the panel the last bust was measured on, and whether its model is there. */
+static f32 s_axis, s_panel;
+static bool s_no_shape;
+
+bool Preview_Measure(ModelPreview *self, f32 axis, f32 panel) {
+    (void)self;
+    s_axis = axis;
+    s_panel = panel;
+    return !s_no_shape;
+}
+
 void Preview_DrawModelPreview(ModelPreview *self) {
     Test_Check(s_portraits < UI_SELECT_PLAYERS, "no more portraits than players");
     s_portrait[s_portraits].model = self;
@@ -217,10 +228,9 @@ static void check_looks(void) {
     memset(&g_gameSettings, 0, sizeof g_gameSettings);
 }
 
-/** Gives a model the loader never saw its pull back. */
-static void frame(ModelPreview *model, float scale) {
-    model->pullScale = scale;
-    model->pullAnchor = 0.25f;
+/** Gives a model the loader never saw the shape of a bust, with a head of a size. */
+static void frame(ModelPreview *model, float head) {
+    model->shape = (PortraitShape){.top = 0.1f, .chin = 0.1f + 0.1f * head, .floor = 0.5f, .middle = 0.17f, .width = 0.06f * head};
 }
 
 /** Two seated players get a portrait each, cut to their bays and fitted to them, and every bay is backed in black. */
@@ -249,12 +259,10 @@ static void check_draw(void) {
                "each seated player has a portrait and an empty seat has none");
     for (int i = 0; i < 2; i++) {
         const MwuiRect bay = bay_of(seats[i]);
-        const MenuScissorRect *panel = &g_menuPlayerScissorRects[seats[i]];
-        const MwuiRect cells = {(float)panel->left, (float)panel->top, (float)panel->right, (float)panel->bottom};
         const R_Scissor cut = s_portrait[i].state.scissor;
         MoTechSubViewportFit fit;
         const MoTechViewportSize target = {(uint32_t)TARGET_W, (uint32_t)TARGET_H};
-        const MoTechSubViewportCamera camera = bay_camera(cells);
+        PortraitFrame frame_of_bust;
         Test_Check(s_portrait[i].state.preview && s_portrait[i].state.owner == (uint64_t)seats[i] + 1 && !s_portrait[i].state.view.enabled,
                    "a portrait draws in the whole target as its own player");
         Test_Check(cut.enabled && (float)cut.x == bay.x0 && (float)cut.y == bay.y0 && (float)cut.width == bay.x1 - bay.x0 &&
@@ -262,18 +270,25 @@ static void check_draw(void) {
                    "a portrait is cut to its bay");
         const MoTechSubViewportFit *drawn = &s_portrait[i].fit;
         const ModelPreview *model = &menu.players[seats[i]].model;
-        Test_Check(motech_viewport_embed_fit(target, bay_of_box(bay), &camera, &fit) == MOTECH_OK &&
-                       motech_viewport_embed_pull_back(target, bay_of_box(bay), model->pullScale, model->pullAnchor, &fit) ==
-                           MOTECH_OK &&
+        Test_Check(Portrait_Place(&model->shape, (bay.x1 - bay.x0) / (bay.y1 - bay.y0), &frame_of_bust) == MOTECH_OK &&
+                       bay_show(target, bay_of_box(bay), &frame_of_bust, &fit) == MOTECH_OK &&
                        fit.scale_x == drawn->scale_x && fit.scale_y == drawn->scale_y && fit.offset_x == drawn->offset_x &&
                        fit.offset_y == drawn->offset_y,
-                   "a portrait is fitted to its bay from its cartridge panel and pulled back as its model asks");
+                   "a portrait is framed by its own shape for the shape of its bay");
         Test_Check(s_portrait[i].clears == i + 1, "one depth clear precedes each portrait");
     }
     Test_Check(s_portrait[0].fill == 0 && s_portrait[1].fill == 3 && menu.players[2].tintFramesLeft == 0,
                "a choice just confirmed flashes for its frame");
     Test_Check(!g_selectPreviewState.preview && !g_selectPreviewState.scissor.enabled && g_menuModelFillEnabled == 0,
                "nothing of the preview state is left for the next draw");
+
+    Test_Check(fabsf(s_axis - 35.0f / 284.0f * 4.0f / 3.0f) < 1e-6f && fabsf(s_panel - 34.0f / 284.0f * 4.0f / 3.0f) < 1e-6f,
+               "a bust is measured on the middle of its cartridge panel");
+    s_no_shape = true;
+    reset();
+    Menu_DrawCharacterPreviews(true);
+    Test_Check(s_fills == 2 && s_portraits == 0, "a bust whose model is not there leaves its bay black");
+    s_no_shape = false;
 
     s_top = 3;
     reset();
@@ -342,9 +357,6 @@ static void check_load(void) {
                            s_load.position.y == spot->y && s_load.position.z == spot->z &&
                            s_load.angle == row->rotationY[player] && s_load.pitch == row->flags[player],
                        "the preview stands where the table puts it for the player's panel");
-            Test_Check(entry.model.pullScale > 0.0f && entry.model.pullScale <= 1.0f && entry.model.pullAnchor >= 0.0f &&
-                           entry.model.pullAnchor <= 1.5f,
-                       "every roster row has a pull back the bay accepts");
         }
     }
     reset();

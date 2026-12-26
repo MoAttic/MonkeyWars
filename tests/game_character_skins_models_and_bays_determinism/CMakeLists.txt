@@ -12,6 +12,7 @@ set(units
     "${game}/FRONTEND/KEY/KEY.c"
     "${game}/FRONTEND/MODEL/MODEL.c"
     "${game}/FRONTEND/PREVIEW/PREVIEW.c"
+    "${PROJECT_SOURCE_DIR}/code/ui/portrait_frame.c"
     "${game}/FRONTEND/PREVIEW/FRONTEND_DRAWMODELPREVIEW.c"
     "${game}/FRONTEND/EQUIP/EQUIP.c"
     "${game}/FRONTEND/EQUIP/EQUIP_ACTIVATEEQUIPMENTPANEL.c"

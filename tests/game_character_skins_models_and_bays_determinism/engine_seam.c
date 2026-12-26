@@ -463,6 +463,15 @@ void Gobjinst_UpdateActorRootDisplacement(LevelActor *actor) {
     Seam_MixInt(actor->flags);
 }
 
+/** The seam holds no points of a model, so every bust has one shape, on the line of its bay. */
+bool Preview_Measure(ModelPreview *self, f32 axis, f32 panel) {
+    Seam_MixFloat(axis);
+    Seam_MixFloat(panel);
+    self->shape = (PortraitShape){.top = 0.1f, .chin = 0.2f, .floor = 0.5f, .middle = axis, .width = 0.5f * panel};
+    self->measured = true;
+    return true;
+}
+
 void Gobjinst_DrawVisibleCachedActor(void *actor, void *view);
 void Gobjinst_DrawVisibleCachedActor(void *actor, void *view) {
     const LevelActor *draw = actor;

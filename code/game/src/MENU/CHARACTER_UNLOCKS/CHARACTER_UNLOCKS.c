@@ -133,18 +133,41 @@ static constexpr s32 SELECT_ROSTER = 17;
 static constexpr s32 SELECT_ROW_ALWAYS_OPEN = 1;
 
 /**
- * How the bay's camera is pulled back for each roster row, so that the whole head with its hat, horns or crest stands inside
- * the bay in every seat. The cartridge's placement cuts the heads of the rows that have a scale under 1. Measured on
- * captures of all four seats: the scale comes from the widest and the tallest seat, and the anchor keeps the top of the head
- * under the top of the bay. A model that ends inside the bay has a larger anchor, which lowers it over the gap.
+ * Lays the camera of the menu over the target for the bay of a fighter. A fighter of the cartridge is framed by his own bust. A
+ * pack character stands to its own size in the panel of the cartridge (FIGHTER_BODY.c), so the bay shows that panel.
+ * @param model The preview of the fighter.
+ * @param pack The number of a pack character, 0 for a fighter of the cartridge.
+ * @param seat The seat.
+ * @param target The target.
+ * @param bay The bay, in target pixels.
+ * @return True when g_selectPreviewFit holds the fit, false while the model of the fighter is not there or the bay has no pixel.
  */
-static const struct {
-    f32 scale, anchor;
-} k_portrait_pull[SELECT_ROSTER] = {
-    {1.00f, 0.00f}, {0.85f, 0.59f}, {0.94f, 0.44f}, {0.82f, 0.22f}, {0.52f, 0.45f}, {0.90f, 0.73f},
-    {0.85f, 0.41f}, {0.53f, 0.22f}, {0.64f, 0.30f}, {0.83f, 1.05f}, {0.78f, 0.34f}, {0.90f, 0.62f},
-    {1.00f, 0.00f}, {0.68f, 0.14f}, {0.59f, 0.24f}, {0.68f, 0.04f}, {0.55f, 0.40f},
-};
+static bool fit_bay(ModelPreview *model, int pack, int seat, MoTechViewportSize target, MoTechViewportRect bay) {
+    const MenuScissorRect *panel = &g_menuPlayerScissorRects[seat];
+    if (!(bay.w > 0.0f) || !(bay.h > 0.0f)) {
+        return false;
+    }
+    int status = MOTECH_OK;
+    if (pack != 0) {
+        const MwuiRect cells = {(float)panel->left, (float)panel->top, (float)panel->right, (float)panel->bottom};
+        const MoTechSubViewportCamera camera = bay_camera(cells);
+        status = motech_viewport_embed_fit(target, bay, &camera, &g_selectPreviewFit);
+    } else {
+        const f32 cell = BAY_PICTURE / BAY_GRID_COLUMNS;
+        if (!Preview_Measure(model, 0.5f * (f32)(panel->left + panel->right) * cell, (f32)(panel->right - panel->left) * cell)) {
+            return false;
+        }
+        PortraitFrame frame;
+        status = Portrait_Place(&model->shape, bay.w / bay.h, &frame);
+        if (status == MOTECH_OK) {
+            status = bay_show(target, bay, &frame, &g_selectPreviewFit);
+        }
+    }
+    if (status != MOTECH_OK) {
+        G_Fatal("the portrait of player %d has no framing: %s", seat, motech_status_name(status));
+    }
+    return true;
+}
 
 /** One portrait to draw: the model of a seated player, and the frames its flash has left. */
 typedef struct Portrait {
@@ -262,25 +285,13 @@ void Menu_DrawCharacterPreviews(bool fighters) {
         }
     }
     for (int i = 0; fighters && i < UI_SELECT_PLAYERS; i++) {
-        const MenuScissorRect *panel = &g_menuPlayerScissorRects[i];
-        const MwuiRect cells = {(float)panel->left, (float)panel->top, (float)panel->right, (float)panel->bottom};
         s32 *flash = portraits[i].flash;
 
         if (portraits[i].model == NULL) {
             continue;
         }
-        const MoTechViewportSize target = {target_w, target_h};
-        const MoTechViewportRect bay = bay_of_box(bays[i]);
-        const MoTechSubViewportCamera camera = bay_camera(cells);
-        if (motech_viewport_embed_fit(target, bay, &camera, &g_selectPreviewFit) != MOTECH_OK) {
-            continue; /* the target is so small that the bay holds no pixel */
-        }
-        /* A pack character is framed to its bay by its own size, so nothing pulls the camera back from it. */
-        const bool framed = portraits[i].pack != 0;
-        const f32 scale = framed ? 1.0f : portraits[i].model->pullScale;
-        const f32 anchor = framed ? 0.0f : portraits[i].model->pullAnchor;
-        if (motech_viewport_embed_pull_back(target, bay, scale, anchor, &g_selectPreviewFit) != MOTECH_OK) {
-            G_Fatal("the portrait of player %d has no framing: scale %f anchor %f", i, (double)scale, (double)anchor);
+        if (!fit_bay(portraits[i].model, portraits[i].pack, i, (MoTechViewportSize){target_w, target_h}, bay_of_box(bays[i]))) {
+            continue;
         }
         g_selectPreviewState.scissor =
             (R_Scissor){(int32_t)bays[i].x0, (int32_t)bays[i].y0, (uint32_t)(bays[i].x1 - bays[i].x0),
@@ -312,8 +323,6 @@ void Menu_DrawCharacterPreviews(bool fighters) {
  */
 static int load_portrait(ModelPreview *model, const CharacterRosterRow *row, s32 player) {
     const CVector3 scale = {row->scale[player], row->scale[player], row->scale[player]};
-    model->pullScale = k_portrait_pull[row - g_frontendKeyEntries].scale;
-    model->pullAnchor = k_portrait_pull[row - g_frontendKeyEntries].anchor;
     return Preview_InitModelPreview(model, 9, row->characterIndex + 911, 75, 24000, scale, row->position[player],
                                     row->rotationY[player], row->flags[player]) != NULL
                ? MOTECH_OK

@@ -627,6 +627,7 @@ static void test_level_light(void) {
     R_ModelWeaponLight(&held);
     Test_Check(held.walls == 30 && near(held.shown, 0.5f), "every look meets the wall and measures it");
     Test_Check(held.amount > dark * 2.0f, "a bright wall lights the weapon");
+    Test_Check(held.level > 0.0f && held.lamps * held.level <= held.amount, "the lamps give no more than the whole amount");
     R_FramePacketFree(&packet);
 
     /* Far from the lamp only the weak light is left, and the fighter casts from that. */

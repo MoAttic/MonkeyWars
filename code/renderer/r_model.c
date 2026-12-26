@@ -1479,9 +1479,9 @@ static float wall_shown(const R_LevelLook *look) {
  * @param b The weapon. Receives its level and its even light.
  */
 static void weapon_light(ShadowBody *b) {
-    /* The light on the weapon for each part of brightness that the walls show. The metal of a gun gives back less than half
-     * of it, and the weapon then shows at about 0.7 of the lit walls. */
-    static constexpr float BESIDE_WALLS = 2.2f;
+    /* The light on the weapon for each part of brightness that the walls show, set on stills of four levels. The minigun then
+     * shows on the screen at 0.4 to 1.2 of the lit walls. A black gun stays black under it. */
+    static constexpr float BESIDE_WALLS = 3.5f;
     static constexpr float BESIDE_AIR = 0.42f; /* with no wall in view, for each part of the even light */
     static constexpr float SHAPE = 0.4f;
     static constexpr float MOST = 4.0f; /* a far lamp is not blown up beyond this */
@@ -1555,6 +1555,11 @@ static void weapon_light(ShadowBody *b) {
     const MoTechVec3 faces[3] = {up, motech_vec3_scale(ahead, -1.0f), motech_vec3_scale(right, -1.0f)};
     const float lamps = light_at(middle, b->share, faces);
     b->level = lamps * MOST > SHAPE * amount ? SHAPE * amount / lamps : MOST;
+    /* A lamp may stand where none of the three faces looks and still shine on a part of the weapon. So a side that faces all
+     * of the lamps gets no more than the whole amount. */
+    const float full = 2.0f * light_at(middle, b->share, nullptr);
+    if (full * b->level > amount)
+        b->level = amount / full;
     const float even = amount - lamps * b->level;
     weapon_measured.amount = amount;
     weapon_measured.lamps = lamps;

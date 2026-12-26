@@ -232,8 +232,7 @@ static int ghosts_at(const UI_Assets *assets, float w, float h) {
  */
 static void check_layout(const UI_Assets *assets) {
     MatchState *match = Match_StateGet();
-    *match = (MatchState){.players = 1};
-    (void)snprintf(match->arena, sizeof match->arena, "GAUNTLET");
+    *match = (MatchState){.players = 1, .arena = "GAUNTLET"};
     draw_page(assets);
     /* The side chain of the first category holds its entries 11 and up, left of entry 1. */
     const float left = row_box(MATCH_ROW_ENTRY + 11).x0;

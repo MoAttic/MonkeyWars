@@ -1,0 +1,60 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* The registry of the modes: which match type is a mode, and how the values of its rules turn. */
+#include <string.h>
+
+#include "modes/modes.h"
+#include "test_check.h"
+
+/** Every table passes the checks of MoTech and has its own kind behind the four of the cartridge. */
+static void check_registry(void) {
+    const MoTechGameModes *modes = Modes_All();
+
+    Test_Check(modes->count > 0 && Modes_All() == modes, "the modes register once");
+    for (int kind = -1; kind < MODES_KIND_FIRST; kind++) {
+        Test_Check(Modes_OfKind(kind) == nullptr && Modes_Values(kind) == nullptr, "the cartridge kinds are no modes");
+    }
+    for (uint32_t i = 0; i < modes->count; i++) {
+        const int kind = MODES_KIND_FIRST + (int)i;
+        const MoTechGameModeDef *def = Modes_OfKind(kind);
+        Test_Check(def == modes->defs[i] && motech_game_mode_check(def) == MOTECH_OK, "a kind gives its mode");
+        Test_Check(Modes_KindOf(def->id) == kind, "an id gives its kind");
+        Test_Check(def->participants_max == MOTECH_GAME_UNCAPPED && def->teams_max == MOTECH_GAME_UNCAPPED,
+                   "no mode caps the players or the teams");
+        Test_Check(motech_game_mode_fits(def, MOTECH_GAME_MARKER_SPAWN_FFA, 4, 0),
+                   "an original arena with starts alone fits every mode");
+    }
+    Test_Check(Modes_OfKind(MODES_KIND_FIRST + (int)modes->count) == nullptr, "no mode past the last");
+    Test_Check(Modes_KindOf("blood-lust") == -1, "an unknown id has no kind");
+    Test_Check(strcmp(Modes_OfKind(Modes_KindOf("last-stand"))->id, "last-stand") == 0, "Last Stand is there");
+}
+
+/** A rule turns through its range in steps, around both ends. */
+static void check_values(void) {
+    const int kind = Modes_KindOf("last-stand");
+    const MoTechGameModeDef *def = Modes_OfKind(kind);
+    const int32_t *values = Modes_Values(kind);
+
+    for (uint32_t rule = 0; rule < def->rule_count; rule++) {
+        const MoTechGameRule *range = &def->rules[rule];
+        const int32_t turns = (range->max - range->min) / range->step + 1;
+        Test_Check(values[rule] == range->initial, "a rule starts at its initial value");
+        for (int32_t i = 0; i < turns; i++) {
+            Test_Check(Modes_StepValue(kind, rule, 1) == MOTECH_OK, "a rule steps up");
+            Test_Check(values[rule] >= range->min && values[rule] <= range->max, "a value stays in its range");
+        }
+        Test_Check(values[rule] == range->initial, "a whole turn up comes back");
+        while (values[rule] != range->min) {
+            Test_Check(Modes_StepValue(kind, rule, -1) == MOTECH_OK, "a rule steps down");
+        }
+        Test_Check(Modes_StepValue(kind, rule, -1) == MOTECH_OK && values[rule] == range->max, "below the least is the most");
+        Test_Check(Modes_StepValue(kind, rule, 1) == MOTECH_OK && values[rule] == range->min, "above the most is the least");
+    }
+    Test_Check(Modes_StepValue(kind, def->rule_count, 1) == MOTECH_ERR_NOT_FOUND, "no rule past the last");
+    Test_Check(Modes_StepValue(0, 0, 1) == MOTECH_ERR_NOT_FOUND, "a cartridge kind has no rules here");
+}
+
+int main(void) {
+    check_registry();
+    check_values();
+    return 0;
+}

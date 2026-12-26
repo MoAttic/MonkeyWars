@@ -1,0 +1,84 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/**
+ * @module The match of one mode as the game plays it. Each frame the game says who sits, who stands and who caused each fall.
+ * The host states that as facts, runs the ticks and answers who enters the world now. It knows no record of the game.
+ */
+#ifndef MODES_MODE_HOST_H
+#define MODES_MODE_HOST_H
+
+#include <stdint.h>
+
+#include "motech/gamemode.h"
+#include "motech/shared_random.h"
+
+enum {
+    MODE_HOST_SEATS = 8,   /* the player settings records of the game */
+    MODE_HOST_TICKS = 15,  /* ticks of a second, the unit of the frame time */
+    MODE_HOST_PAUSE = 45,  /* ticks between two rounds */
+    MODE_HOST_EFFECTS = 32 /* more than any callback of a mode asks for */
+};
+
+/** What the game sees of one seat in a frame. */
+typedef struct ModeHostSeat {
+    bool seated;       /* takes part in the match */
+    bool standing;     /* is in the world and alive */
+    uint32_t credited; /* who caused the fall of a seat that does not stand, itself for a suicide, or MOTECH_GAME_SEAT_NONE */
+} ModeHostSeat;
+
+/** What a match starts from. */
+typedef struct ModeHostSetup {
+    const MoTechGameModeDef *mode;
+    const int32_t *values; /* one for each rule of the mode */
+    uint32_t markers;      /* MoTechGameMarkers of the arena */
+    uint32_t teams;        /* 0 for off */
+    bool seated[MODE_HOST_SEATS];
+    uint32_t team[MODE_HOST_SEATS]; /* MOTECH_GAME_TEAM_NONE without one */
+    uint64_t seed;
+} ModeHostSetup;
+
+/** One match. A zeroed host has none. */
+typedef struct ModeHost {
+    MoTechGameMatch match;
+    MoTechGameSeat seats[MODE_HOST_SEATS];
+    MoTechGameTeam teams[MODE_HOST_SEATS];
+    MoTechSharedRandom random;
+    MoTechGameEffect effects[MODE_HOST_EFFECTS];
+    float clock;    /* the part of a tick that ran */
+    float pause;    /* ticks since the round ended */
+    uint32_t enter; /* one bit for each seat that the game places in the world after this frame */
+} ModeHost;
+
+/** What the display of a seat shows. */
+typedef struct ModeHostDisplay {
+    int32_t score;
+    float time; /* ticks left, or -1 without a limit */
+} ModeHostDisplay;
+
+/**
+ * Starts a match. The match points into the host, so the host stays in its place until the match is over.
+ * @return MOTECH_OK, or the refusal of MoTech, which leaves no running match.
+ */
+int ModeHost_Start(ModeHost *host, const ModeHostSetup *setup);
+
+/** Tells whether a match runs, its rounds and the time between them included. */
+bool ModeHost_Runs(const ModeHost *host);
+
+/** Tells whether the game may place a seat in the world. A standing seat, one that is out and all between rounds may not. */
+bool ModeHost_MayEnter(const ModeHost *host, uint32_t seat);
+
+/**
+ * Runs one frame and sets `enter`. The game then places those seats.
+ * @param host The host, with a match that runs.
+ * @param seats What the game sees of each seat.
+ * @param elapsed The time of the frame in ticks.
+ * @return MOTECH_OK, or a refusal that ended the match without a winner.
+ */
+int ModeHost_Frame(ModeHost *host, const ModeHostSeat seats[MODE_HOST_SEATS], float elapsed);
+
+/**
+ * Reads what a seat is shown.
+ * @return MOTECH_OK, or the refusal of the mode.
+ */
+int ModeHost_Display(const ModeHost *host, uint32_t seat, ModeHostDisplay *out);
+
+#endif

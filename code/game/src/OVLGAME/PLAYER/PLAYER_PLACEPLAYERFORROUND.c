@@ -1,6 +1,7 @@
 #include "COMMON/WORLD.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
+#include "PORT/GAMEMODE_BRIDGE.H"
 #include "PORT/HUMAN_SEAT.H"
 #include "include_asm.h"
 #include "COMMON/SHARED_GAMESLOT.H"
@@ -36,6 +37,9 @@ extern void Playerai_EndRound(void *);
 void Player_PlacePlayerForRound(SharedPlayer *player) {
     s32 scale;
 
+    if (!G_GameModeMayEnter(player)) {
+        return; /* the mode keeps it out until the next round */
+    }
     scale = (g_gameSession.menu[0].count >= 2) * 2;
     if (g_gameSettings.local != 0) {
         /* There are four local profiles. */

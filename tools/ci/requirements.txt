@@ -134,7 +134,7 @@ smoke apt zlib1g-dev
 
 # Pinned sources, fetched once into RAGE_DEPS_DIR for offline builds.
 source dep SDL3=https://github.com/libsdl-org/SDL.git@7f3ae3d57459e59943a4ecfefc8f6277ec6bf540
-source dep MoTech=https://github.com/MoAttic/MoTech.git@ca15d9e6a26bcc70f3f8ce7fe7e5914b34256e31
+source dep MoTech=https://github.com/MoAttic/MoTech.git@89d6f9e1fcd2a881e8b5ed12642559a7eea35907
 source dep shimmy=https://github.com/MoAttic/Shimmy.git@f85498dbb1f87c78aaff945b988a48ce6f9958be
 source dep spirv_cross=https://github.com/KhronosGroup/SPIRV-Cross.git@1a6169566c73d3da552748fc372fe2bbb856e46e
 source dep lus_stb=https://github.com/nothings/stb.git@0bc88af4de5fb022db643c2d8e549a0927749354

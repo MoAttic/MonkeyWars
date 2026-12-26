@@ -17,6 +17,7 @@
 
 #include <stdio.h>
 
+#include "PORT/GAMEMODE_BRIDGE.H"
 #include "PORT/GAME_FAIL.H"
 #include "PORT/MENU_SEAM.H"
 #include "PORT/SCREEN_SWITCH.H"
@@ -141,6 +142,8 @@ void Stage_StartConfiguredMatch(void) {
             status->controllerFlag = g_localPlayerProfiles[i].setting[4];
         }
     }
+    /* After both places above that clear the team of a person: a mode gives each seat the team it was dealt. */
+    G_GameModeStart(g_currentResultMode.kind);
     if (g_gameSettings.resolution == 2 && views >= 2) {
         Frontend_RequestScreenMode(1);
     } else {

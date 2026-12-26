@@ -1,0 +1,303 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* The real match start, team choice and player placement of the game with the bridge between them. The engine, the screens and
+ * the spawn itself are faked. A team, dealt or chosen, has to pass both places of the match start that clear it. */
+#include <stdarg.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "ACHIEVE/ACHIEVE.H"
+#include "COMMON/ACTIVE.H"
+#include "COMMON/GAME_SESSION.H"
+#include "COMMON/LEVEL_GOAL.H"
+#include "COMMON/PLAYER_CALLS.H"
+#include "COMMON/PROFILE_FIELDS.H"
+#include "COMMON/REQUESTRECAT10.H"
+#include "COMMON/RUNTIME_GLOBALS.H"
+#include "COMMON/SHAREDPLAYER.H"
+#include "COMMON/SHARED_GAMESLOT.H"
+#include "COMMON/STATERECAT91.H"
+#include "PORT/GAMEMODE_BRIDGE.H"
+#include "PORT/GAME_FAIL.H"
+#include "PORT/RUNNER_MATCH.H"
+#include "PORT/TEAM_ASSIGN.H"
+#include "audio/s_events.h"
+#include "modes/mode_host.h"
+#include "modes/modes.h"
+#include "motech/cvar.h"
+#include "motech/engine.h"
+#include "qcommon/com_rng.h"
+#include "sys/sys_cvars.h"
+#include "sys/sys_engine.h"
+#include "test_check.h"
+#include "ui/ui_screen.h"
+
+extern void Stage_StartConfiguredMatch(void);
+
+enum { PEOPLE = 2, BOTS = 2, FIGHTERS = PEOPLE + BOTS, HEALTH = 100, NO_TEAM = 0xFF, STANDARD_KIND = 2, TEAM_KIND = 3 };
+
+/** The seats of the match: people from 0 up, bots from 7 down, as Join_SeatJoinRequests seats them. */
+static const int k_seats[FIGHTERS] = {0, 1, 7, 6};
+
+struct Shared_Game g_gameSettings;
+GameSession g_gameSession;
+Shared_World g_world;
+LevelGoal g_currentResultMode;
+Preset *g_currentStagePreset;
+s32 g_selectedLevelId;
+struct Profile g_localPlayerProfiles[4];
+float g_frameElapsedTime = 1.0f;
+struct PlayerJoinRequestEntry g_joinRequestEntries[3];
+
+static SharedPlayer s_players[FIGHTERS];
+static int s_placed[FIGHTERS];
+static int s_ended;
+static int s_runner_end;
+
+/* ---- the game around the match ---- */
+
+unsigned char *SettingsStorage(void) { return (unsigned char *)&g_gameSettings; }
+s32 Join_CountUsedSlots(void) { return BOTS; }
+s32 Graphu64_NextRandom(void) { return 0; }
+uint32_t Com_RngSharedEvent(void) { return 0; }
+s32 Random_GetStageTransitionResource(void) { return 0; }
+void Match_StartMatchTransition(GameSession *session, s32 resource) {
+    (void)session;
+    (void)resource;
+}
+void Frontend_RequestScreenMode(s32 value) { (void)value; }
+int S_MusicTrack(uint32_t track, float gain, bool loop) {
+    (void)track;
+    (void)gain;
+    (void)loop;
+    return MOTECH_OK;
+}
+int UI_ScreenTop(int layer) {
+    (void)layer;
+    return -1;
+}
+int UI_ScreenOpen(int owner) {
+    (void)owner;
+    return MOTECH_OK;
+}
+int UI_ScreenClose(int owner) {
+    (void)owner;
+    return MOTECH_OK;
+}
+void G_FrontendRequestClose(void);
+void G_FrontendRequestClose(void) {}
+Preset *Achieve_CopyPreset(s32 key, s32 row, s32 column) {
+    (void)key;
+    (void)row;
+    (void)column;
+    return nullptr;
+}
+s32 Random_AddStageOpponent(u8 *request);
+s32 Random_AddStageOpponent(u8 *request) {
+    (void)request;
+    return -1;
+}
+void Runner_NoteStageOpponent(int kind, int control_mode, int shield) {
+    (void)kind;
+    (void)control_mode;
+    (void)shield;
+}
+void Runner_CancelRoundEnd(void) { s_runner_end = RUNNER_END_NONE; }
+int Runner_BotPilot(void) { return 0; }
+int Runner_TakeRoundEnd(int kind) {
+    const int taken = s_runner_end == kind;
+    s_runner_end = taken ? RUNNER_END_NONE : s_runner_end;
+    return taken;
+}
+s32 Menu_CountLiveNodes(void *head) {
+    (void)head;
+    return 0;
+}
+s32 Playerai_CountActivePlayers(char *object);
+s32 Playerai_CountActivePlayers(char *object) {
+    (void)object;
+    return FIGHTERS;
+}
+void Playerai_EndRound(void *roundContext);
+void Playerai_EndRound(void *roundContext) {
+    (void)roundContext;
+    g_gameSettings.counters.elapsed = 1;
+    s_ended++;
+}
+s32 Player_GetLevelProgress(Profile *profile, s32 index) {
+    (void)profile;
+    (void)index;
+    return 0;
+}
+void Player_ResetRespawnedPlayer(SharedPlayer *player) {
+    player->health = HEALTH;
+    player->record->counted = 0;
+}
+void Player_PlacePlayerAtSpawnPoint(struct SharedPlayer *player, s32 model, s32 scale, s32 reset);
+void Player_PlacePlayerAtSpawnPoint(struct SharedPlayer *player, s32 model, s32 scale, s32 reset) {
+    (void)model;
+    (void)scale;
+    (void)reset;
+    s_placed[player - s_players]++;
+}
+s32 Player_SetPlayerState(SharedPlayer *player, void *stateContext, s32 state) {
+    (void)player;
+    (void)stateContext;
+    (void)state;
+    return 0;
+}
+
+/* ---- the engine: one cvar, the seed ---- */
+
+static const MoTechCvar k_seed = {.name = MOTECH_CVAR_G_RNGSEED, .string = "0"};
+
+MoTechEngine *Sys_Engine(void) { return nullptr; }
+MoTechCvarRegistry *motech_engine_cvars(MoTechEngine *engine) {
+    (void)engine;
+    return nullptr;
+}
+int motech_engine_reset_rng(MoTechEngine *engine) {
+    (void)engine;
+    return MOTECH_OK;
+}
+const MoTechCvar *motech_cvar_find(const MoTechCvarRegistry *registry, const char *name) {
+    (void)registry;
+    return strcmp(name, k_seed.name) == 0 ? &k_seed : nullptr;
+}
+int Sys_CvarInt(const MoTechCvarRegistry *registry, const char *name, int *value) {
+    (void)registry;
+    (void)name;
+    *value = 0;
+    return MOTECH_OK;
+}
+void G_Fatal(const char *format, ...) {
+    va_list args;
+    va_start(args, format);
+    (void)vfprintf(stderr, format, args);
+    va_end(args);
+    (void)fputc('\n', stderr);
+    exit(EXIT_FAILURE);
+}
+
+/* ---- the checks ---- */
+
+/** Seats two people and two bots, links their players and starts the match of a kind. */
+static void start_match(int kind) {
+    IntrusiveList *active = &g_gameSession.menu[0].m_ActiveList;
+
+    g_gameSettings.local = 1;
+    for (int i = 0; i < FIGHTERS; i++) {
+        Shared_PlayerSettingsRecord *record = &g_gameSettings.playerSettings[k_seats[i]];
+        *record = (Shared_PlayerSettingsRecord){.enabled = 1, .locked = i >= PEOPLE, .rank = NO_TEAM};
+        s_players[i] = (SharedPlayer){.record = record, .health = HEALTH, .playerIndex = i};
+        s_players[i].next = i + 1 < FIGHTERS ? &s_players[i + 1] : nullptr;
+        s_placed[i] = 0;
+    }
+    active->head = &s_players[0];
+    g_gameSession.menu[0].count = FIGHTERS;
+    s_ended = 0;
+    g_currentResultMode.kind = kind;
+    Stage_StartConfiguredMatch();
+}
+
+/** One frame of the game. */
+static bool frame(void) {
+    return G_GameModeFrame(&g_gameSession.menu[0]);
+}
+
+/** A player falls by another, as the damage of the game records it. */
+static void fall(int victim, int killer) {
+    s_players[victim].health = 0;
+    s_players[victim].record->counted = 1;
+    s_players[victim].lastKiller = &s_players[killer];
+    Test_Check(frame(), "the mode runs");
+}
+
+/** The cartridge types start as before: no team for a person, the wheel gives it, and no call of the bridge changes them. */
+static void check_cartridge(void) {
+    start_match(TEAM_KIND);
+    Test_Check(g_gameSettings.playerSettings[0].rank == NO_TEAM && g_gameSettings.counters.teams != 0,
+               "Team Blood Lust still lets a person choose at the wheel");
+    Test_Check(!frame() && G_GameModeMayEnter(&s_players[0]), "no mode runs");
+    Player_PlacePlayerForRound(&s_players[0]);
+    Test_Check(s_placed[0] == 1, "the cartridge places its players");
+}
+
+/** Teams off: nobody has a team and the wheel stays closed. */
+static void check_solo(void) {
+    const int kind = Modes_KindOf("last-stand");
+
+    G_TeamsFollow();
+    Test_Check(G_TeamsCount() == 0, "teams start off");
+    start_match(kind);
+    Test_Check(g_gameSettings.counters.teams == 0 && g_gameSettings.counters.mode == 0, "no teams and no frag limit");
+    for (int i = 0; i < FIGHTERS; i++) {
+        Test_Check(s_players[i].record->rank == NO_TEAM, "a fighter alone has no team");
+    }
+    Test_Check(g_gameSettings.counters.timeLimit == (float)(Modes_Values(kind)[1] * MODE_HOST_TICKS),
+               "the clock of the game shows the round");
+}
+
+/** The team wheel opens for a rank of 0xFF in a team match. Each fighter has the team it was dealt or chose instead. */
+static void check_teams(void) {
+    const int kind = Modes_KindOf("last-stand");
+
+    G_TeamsFollow();
+    TeamAssign_TurnTeams(G_Teams(), 1);
+    Test_Check(G_TeamsCount() == 2, "two teams");
+    start_match(kind);
+    Test_Check(g_gameSettings.counters.teams != 0, "a team match");
+    for (int i = 0; i < FIGHTERS; i++) {
+        Test_Check(s_players[i].record->rank == i % 2, "a dealt team passes the start");
+    }
+    Test_Check(TeamAssign_TurnFighter(G_Teams(), 0, 1) == MOTECH_OK, "a person turns its team");
+    start_match(kind);
+    Test_Check(s_players[0].record->rank == 1 && s_players[1].record->rank == 1 && s_players[2].record->rank == 0,
+               "a chosen team passes the start");
+    TeamAssign_TurnTeams(G_Teams(), -1);
+    Test_Check(G_TeamsCount() == 0, "teams are off again");
+}
+
+/** A whole match: the fallen stay out against the respawn of the game, rounds follow each other and the match ends once. */
+static void check_match(void) {
+    const int kind = Modes_KindOf("last-stand");
+    const int32_t rounds = Modes_Values(kind)[0];
+
+    start_match(kind);
+    Test_Check(frame(), "the mode runs");
+    for (int32_t round = 1; round <= rounds; round++) {
+        fall(1, 0);
+        Player_PlacePlayerForRound(&s_players[1]);
+        Test_Check(s_players[1].health == 0, "the game cannot bring a fallen player back");
+        Player_PlacePlayerForRound(&s_players[0]);
+        fall(2, 0);
+        fall(3, 0);
+        Test_Check(s_players[0].record->score == round && s_players[1].record->score == 0, "the score is the rounds won");
+        Test_Check(s_ended == (round == rounds), "the last round ends the match");
+        for (int i = 0; round < rounds && i <= MODE_HOST_PAUSE; i++) {
+            Test_Check(frame(), "the mode waits for the next round");
+        }
+        for (int i = 0; round < rounds && i < FIGHTERS; i++) {
+            Test_Check(s_placed[i] == round && s_players[i].health == HEALTH, "each new round places every player once");
+        }
+    }
+    Test_Check(frame() && s_ended == 1, "an ended match does not end again");
+    start_match(STANDARD_KIND);
+    Test_Check(!frame(), "a match type of the cartridge forgets the mode");
+}
+
+/** The scenario runner can end a match of a mode as it ends one of the cartridge. */
+static void check_runner_end(void) {
+    start_match(Modes_KindOf("last-stand"));
+    s_runner_end = RUNNER_END_TIME_UP;
+    Test_Check(frame() && s_ended == 1, "the runner ends the match");
+}
+
+int main(void) {
+    check_cartridge();
+    check_solo();
+    check_teams();
+    check_match();
+    check_runner_end();
+    return 0;
+}

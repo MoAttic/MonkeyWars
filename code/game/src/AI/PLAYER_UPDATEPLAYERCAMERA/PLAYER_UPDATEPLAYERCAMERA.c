@@ -253,10 +253,13 @@ void Player_DrawHeadsUpDisplay(SharedPlayer *player, GameplayCamera *view) {
         }
         if (hudRules()->state == 0 && g_gameSettings.local != 0) {
             if (hudRules()->teams != 0) {
-                if (((Shared_PlayerSettingsRecord *)(((SharedPlayer *)player)->record))->rank != 0xFF) {
+                if (((Shared_PlayerSettingsRecord *)(((SharedPlayer *)player)->record))->rank < sizeof hudRules()->scores / sizeof hudRules()->scores[0]) {
 #line 261
                     score = hudRules()->scores[((Shared_PlayerSettingsRecord *)(((SharedPlayer *)player)->record))->rank];
 #line 262
+                } else if (((Shared_PlayerSettingsRecord *)(((SharedPlayer *)player)->record))->rank != 0xFF) {
+                    /* A mode has more teams than the table has rows, and gives each player the score of its team. */
+                    score = ((Shared_PlayerSettingsRecord *)(((SharedPlayer *)player)->record))->score;
                 } else {
                     score = 0;
                 }
@@ -430,7 +433,7 @@ void Player_DrawHeadsUpDisplay(SharedPlayer *player, GameplayCamera *view) {
                     } HUD_ANCHOR_END();
                 }
             } else if (hudRules()->m_bCTFOn != 0) {
-                if (((Shared_PlayerSettingsRecord *)(((SharedPlayer *)player)->record))->rank != 0xFF) {
+                if (((Shared_PlayerSettingsRecord *)(((SharedPlayer *)player)->record))->rank < sizeof hudRules()->counts / sizeof hudRules()->counts[0]) {
 #line 425
                     score = hudRules()->counts[((Shared_PlayerSettingsRecord *)(((SharedPlayer *)player)->record))->rank];
 #line 426

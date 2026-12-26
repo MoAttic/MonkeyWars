@@ -1,0 +1,46 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/**
+ * @module The game modes that play through the match of MoTech, beside the four match types of the cartridge.
+ *
+ * A mode is one file with one constant table. The game numbers its match types in g_currentResultMode.kind: 0 to 3 are those
+ * of the cartridge, and the modes follow from MODES_KIND_FIRST in the order of the registry.
+ */
+#ifndef MODES_MODES_H
+#define MODES_MODES_H
+
+#include <stdint.h>
+
+#include "motech/gamemode.h"
+
+/** The kind of the first mode. */
+enum { MODES_KIND_FIRST = 4 };
+
+/** Last Stand: a fighter that falls stays out until the next round, and the last side left wins the round. */
+extern const MoTechGameModeDef g_mode_last_stand;
+
+/** Gives the modes in the order of the menus. */
+const MoTechGameModes *Modes_All(void);
+
+/** Gives the mode of a match type, or nullptr for a type of the cartridge and for a number without a mode. */
+const MoTechGameModeDef *Modes_OfKind(int kind);
+
+/** Gives the kind of a mode by its id, or -1 when no mode has it. */
+int Modes_KindOf(const char *id);
+
+/**
+ * Gives the chosen values of the rules of a mode, one for each rule of its table and in that order. They start at the initial
+ * values and last until the game ends.
+ * @return The values, or nullptr for a kind without a mode.
+ */
+const int32_t *Modes_Values(int kind);
+
+/**
+ * Steps the value of a rule by its step and turns around both ends of its range.
+ * @param kind The match type.
+ * @param rule The place of the rule in the table of the mode.
+ * @param delta Below zero steps down, any other step up.
+ * @return MOTECH_OK, or MOTECH_ERR_NOT_FOUND for a kind without a mode or a place without a rule.
+ */
+int Modes_StepValue(int kind, uint32_t rule, int delta);
+
+#endif

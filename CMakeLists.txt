@@ -132,7 +132,7 @@ endif()
 
 include(cmake/slices.cmake)
 rage_define_slices(${RAGE_SDL_TARGET})
-foreach(slice rw_sys rw_assets rw_renderer rw_ui rw_input rw_audio rw_game rw_level rw_fighter rw_trials)
+foreach(slice rw_sys rw_assets rw_renderer rw_ui rw_input rw_audio rw_game rw_level rw_fighter rw_trials rw_modes)
     target_link_libraries(${slice} PUBLIC rage_options)
 endforeach()
 # stb_vorbis decodes the Ogg audio of mod packs (code/qcommon/pack_mods.c). It is a third party file, so the strict

@@ -72,7 +72,7 @@ static void snapshot_characters(UI_SelectState *state) {
     Menu_LeaveHiddenCharacters();
     Menu_OpenCharacters(state->open);
     state->packs = Menu_OfferedPacks();
-    if (state->page >= UI_SelectPackPages(state->packs)) {
+    if (state->page < 0 || state->page >= UI_SelectPackPages(state->packs)) {
         state->page = 0;
     }
     for (int i = 0; i < UI_SelectPackShown(state); i++) {

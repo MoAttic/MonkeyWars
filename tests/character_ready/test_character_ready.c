@@ -960,6 +960,11 @@ static void check_pack_character(void) {
 
     open_characters(1);
     const UI_SelectState *state = shown(UI_SELECT_OWNER_CHARACTER);
+    static const int strays[] = {-1, INT32_MIN, 1, INT32_MAX};
+    for (size_t i = 0; i < sizeof strays / sizeof strays[0]; i++) {
+        s_select.page = strays[i];
+        Test_Check(shown(UI_SELECT_OWNER_CHARACTER)->page == 0, "a page outside the cast shows the first one");
+    }
     Test_Check(state->packs == (int)Pack_CastCount() && state->named == -1 && strcmp(state->pack_title[0], title) == 0,
                "the page holds the cast and names nobody yet");
     Test_Check(act(MWUI_ACT_FOCUS, UI_SELECT_ID_PACK_CELL, 0) == MOTECH_OK && entry_of(0)->kind == MENU_KIND_PACK + number,

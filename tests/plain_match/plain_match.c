@@ -13,6 +13,8 @@ int G_ShowcaseIntroLoop(void);
 float G_ShowcaseIntroTime(float time, float step, float start, float end);
 int G_ShowcaseTitleAlpha(void);
 bool Fighter_PlayCue(struct SharedPlayer *player, const char *cue);
+bool Fighter_Ready(int number);
+bool Fighter_PortraitReady(int number, int seat);
 void Fighter_DrawPortrait(int number, int seat);
 void G_Fatal(const char *format, ...);
 
@@ -40,6 +42,16 @@ bool Fighter_PlayCue(struct SharedPlayer *player, const char *cue) {
     (void)player;
     (void)cue;
     return false;
+}
+
+bool Fighter_Ready(int number) {
+    (void)fprintf(stderr, "a match without packs asked for the look of character %d\n", number);
+    abort();
+}
+
+bool Fighter_PortraitReady(int number, int seat) {
+    (void)seat;
+    return Fighter_Ready(number);
 }
 
 void Fighter_DrawPortrait(int number, int seat) {

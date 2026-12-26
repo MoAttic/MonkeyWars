@@ -172,6 +172,7 @@ void Stage_PlaceStageOpponents(void) {
     s32 i;
     s32 slot;
     s32 on;
+    s32 seated = 0;
     Shared_Game *game;
 
     if (g_currentStagePreset == nullptr) {
@@ -186,6 +187,7 @@ void Stage_PlaceStageOpponents(void) {
             player->enabled = 0;
             player->locked = 0;
         }
+        seated += player->enabled == 1;
     }
     for (i = 0; i < 7; i++) {
         on = 1;
@@ -193,10 +195,14 @@ void Stage_PlaceStageOpponents(void) {
         if (g_currentStagePreset->opponents[i][0] == 0) {
             continue;
         }
+        if (seated == RUNNER_CARTRIDGE_SLOTS) {
+            break; /* a trial fights with the seats of the cartridge, so more players still meet fewer opponents */
+        }
         slot = Random_AddStageOpponent(g_currentStagePreset->opponents[i]);
         if (slot < 0) {
-            break; /* every seat is taken */
+            G_Fatal("stage start: opponent %d found no seat beside %d players", (int)i, (int)seated);
         }
+        seated++;
         switch (g_currentStagePreset->opponents[i][0]) {
         case 12:
             match->enabled = on;

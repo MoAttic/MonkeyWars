@@ -963,12 +963,12 @@ static void check_full_table(void) {
     g_currentStagePreset = &preset;
     Stage_PlaceStageOpponents();
     int bots = 0;
-    for (int i = 2; i < 8; i++) {
+    for (int i = 2; i < COM_SEAT_MAX; i++) {
         bots += g_gameSettings.playerSettings[i].enabled && g_gameSettings.playerSettings[i].locked;
     }
     Test_Check(bots == 6 && !g_gameSettings.playerSettings[0].locked && !g_gameSettings.playerSettings[1].locked &&
                    g_gameSettings.playerSettings[0].character == 3,
-               "seven opponents beside two players take the six free seats and no player's");
+               "seven opponents beside two players take the six free seats of the cartridge and no others");
     g_currentStagePreset = nullptr;
     Stage_PlaceStageOpponents();
     Join_ResetJoinRequestEntries();

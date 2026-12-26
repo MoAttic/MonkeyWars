@@ -82,7 +82,7 @@ const RunnerDemo *runner_demo(size_t index) { return index < runner_demo_count()
 #define DOWN PRESS(P1, RUNNER_DD, "next row")
 #define TURN PRESS(P1, RUNNER_DR, "next tab"), IDLE(10)
 
-/* Player Options from its row on the Options page through every page under it and back to Options: Select Players, the five
+/* Player Options from its row on the Options page through every page under it and back to Options: Select Players, the six
  * tabs of Game Bindings with the reset confirmation answered No, and Input Devices. The bindings page opens on its player
  * row over the tabs, and the longest tab has six rows between the tabs and Reset Defaults. */
 #define PLAYER_OPTIONS_TREE                                                         \
@@ -91,7 +91,7 @@ const RunnerDemo *runner_demo(size_t index) { return index < runner_demo_count()
     OPEN(RUNNER_B, RUNNER_OWNER_PLAYER_OPTIONS, "back to Player Options"),         \
     DOWN,                                                                         \
     OPEN(RUNNER_A, RUNNER_OWNER_BINDINGS, "Game Bindings"),                        \
-    DOWN, TURN, TURN, TURN, TURN, TURN,                                           \
+    DOWN, TURN, TURN, TURN, TURN, TURN, TURN,                                     \
     DOWN, DOWN, DOWN, DOWN, DOWN, DOWN, DOWN,                                     \
     OPEN(RUNNER_A, RUNNER_OWNER_RESET_BINDINGS, "Reset Bindings"),                 \
     OPEN(RUNNER_A, RUNNER_OWNER_BINDINGS, "No keeps the binds"),                   \

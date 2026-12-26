@@ -80,25 +80,34 @@ void R_BeginKeep(R_CommandList *list, const float clear[4]) {
 static _Thread_local const R_Texture *known_textures;
 static _Thread_local size_t known_texture_count;
 
-/* The arrays of a mesh, its texture table, its materials and its batches. It reads no vertex and no index. */
-static bool mesh_shape_ok(const R_Mesh *mesh) {
-    if (!mesh || !mesh->vertices || !mesh->indices || !mesh->vertex_count || !mesh->index_count ||
-        (uint64_t)mesh->vertex_count > UINT32_MAX || (uint64_t)mesh->index_count > UINT32_MAX ||
-        mesh->index_count % 3 || (mesh->texture_count && !mesh->textures) || !mesh->materials ||
-        !mesh->material_count || !mesh->batches || !mesh->batch_count)
+/* The texture table of a mesh. The passes of one list share one table. Once a pass of the list being checked has validated
+ * it, the following passes with the same table skip the walk over every texture. */
+static bool mesh_table_ok(const R_Mesh *mesh) {
+    if (mesh->texture_count && !mesh->textures)
         return false;
-
+    if (mesh->textures && mesh->textures == known_textures && mesh->texture_count == known_texture_count)
+        return true;
     size_t total_bytes = 0;
-    /* The passes of one list share one texture table. Once a pass of the list being checked has validated it, the
-     * following passes with the same table skip the walk over every texture. */
-    const bool table_known = mesh->textures && mesh->textures == known_textures && mesh->texture_count == known_texture_count;
-    for (size_t i = 0; !table_known && i < mesh->texture_count; ++i) {
+    for (size_t i = 0; i < mesh->texture_count; ++i) {
         const R_Texture *texture = &mesh->textures[i];
         if (!texture->rgba8 || !texture->width || !texture->height ||
             texture->width > (SIZE_MAX - total_bytes) / ((size_t)4 * texture->height))
             return false;
         total_bytes += (size_t)texture->width * texture->height * 4u;
     }
+    return true;
+}
+
+/* The arrays of a mesh, its texture table, its materials and its batches. It reads no vertex and no index. */
+static bool mesh_shape_ok(const R_Mesh *mesh) {
+    if (!mesh || !mesh->vertices || !mesh->indices || !mesh->vertex_count || !mesh->index_count ||
+        (uint64_t)mesh->vertex_count > UINT32_MAX || (uint64_t)mesh->index_count > UINT32_MAX ||
+        mesh->index_count % 3 || !mesh->materials ||
+        !mesh->material_count || !mesh->batches || !mesh->batch_count)
+        return false;
+
+    if (!mesh_table_ok(mesh))
+        return false;
     for (size_t i = 0; i < mesh->material_count; ++i) {
         const R_Material *material = &mesh->materials[i];
         if ((material->texture_index != R_TEXTURE_NONE &&
@@ -315,9 +324,10 @@ void R_LightShadeVertex(const R_LightState *light, const float normal[3], float 
     }
 }
 
-/* True when every material of a mesh names a texture of its table, which can change while the rest of a pass stays. */
+/* True for a sound texture table that every material of the mesh names a texture of. The table can change while the rest of a
+ * pass stays. */
 static bool mesh_textures_ok(const R_Mesh *mesh) {
-    if (mesh->texture_count && !mesh->textures)
+    if (!mesh_table_ok(mesh))
         return false;
     for (size_t i = 0; i < mesh->material_count; ++i)
         if (mesh->materials[i].texture_index != R_TEXTURE_NONE && mesh->materials[i].texture_index >= mesh->texture_count)
@@ -372,14 +382,19 @@ bool R_ValidatePass(const R_Pass *pass) {
     return pass && pass_ok(pass, R_CHECKED_NONE);
 }
 
+/* Validates what the checked mark of a pass leaves open. */
+static bool pass_open_ok(const R_Pass *pass) {
+    return pass->checked <= R_CHECKED_ALL && pass_ok(pass, (R_Checked)pass->checked);
+}
+
 bool R_CheckPass(R_Pass *pass, bool table_known) {
-    if (!pass || pass->checked > R_CHECKED_ALL)
+    if (!pass)
         return false;
     if (table_known && pass->has_mesh) {
         known_textures = pass->mesh.textures;
         known_texture_count = pass->mesh.texture_count;
     }
-    const bool ok = pass_ok(pass, (R_Checked)pass->checked);
+    const bool ok = pass_open_ok(pass);
     known_textures = NULL;
     known_texture_count = 0;
     if (ok)
@@ -567,14 +582,17 @@ bool R_SubmitPass(R_CommandList *list, const R_Pass *pass) {
         known_textures = list->passes[list->pass_count - 1].mesh.textures;
         known_texture_count = list->passes[list->pass_count - 1].mesh.texture_count;
     }
-    const bool valid = R_ValidatePass(pass);
+    const bool valid = pass_open_ok(pass);
     known_textures = NULL;
     known_texture_count = 0;
     if (!valid)
         return false;
     if (list->pass_count && joins(&list->passes[list->pass_count - 1], pass))
         return join_pass(list, pass);
-    return append_pass(list, pass);
+    if (!append_pass(list, pass))
+        return false;
+    list->passes[list->pass_count - 1].checked = R_CHECKED_ALL;
+    return true;
 }
 
 R_ListMark R_ListMarkGet(const R_CommandList *list) {
@@ -623,7 +641,7 @@ bool R_Validate(const R_CommandList *list) {
         return false;
     bool ok = true;
     for (size_t i = 0; ok && i < list->pass_count; ++i) {
-        ok = R_ValidatePass(&list->passes[i]);
+        ok = pass_open_ok(&list->passes[i]);
         if (ok && list->passes[i].has_mesh) {
             known_textures = list->passes[i].mesh.textures;
             known_texture_count = list->passes[i].mesh.texture_count;

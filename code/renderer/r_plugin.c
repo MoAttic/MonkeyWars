@@ -86,6 +86,8 @@ static struct {
     R_TextureHandle last_tex_handle;
     R_Pass *passes;
     size_t pass_count, pass_capacity;
+    R_CommandList native[2]; /* the recorded passes joined, the ones under the 2D draws and the overlays */
+    bool native_joined;      /* native holds what passes holds, so a replay joins nothing */
     R_Build build;
     const R_Texture *checked_table; /* the table of build once a pass validated it, nullptr after it changed */
     R_CommandList commands;
@@ -147,6 +149,7 @@ static void drop_recording(void) {
     frame.batch_active = false;
     frame.last_tex_rgba = nullptr;
     frame.pass_count = 0;
+    frame.native_joined = false;
     frame.replayable = false;
 }
 
@@ -271,6 +274,8 @@ void R_PluginShutdown(void) {
     free(frame.passes);
     R_BuildRelease(&frame.build);
     R_Free(&frame.commands);
+    R_Free(&frame.native[0]);
+    R_Free(&frame.native[1]);
     R_FramePacketFree(&frame.packet);
     if (frame.smp)
         (void)R_SmpSys(frame.sys, false);
@@ -671,6 +676,7 @@ int R_FramePass(const R_Pass *pass) {
     if (shared)
         frame.checked_table = frame.build.table;
     ++frame.pass_count;
+    frame.native_joined = false;
     return MOTECH_OK;
 }
 
@@ -703,29 +709,55 @@ static int sync_table(void) {
 }
 
 /**
- * Submits the recorded native passes of one kind in the order they were recorded. The overlays start on a clear depth, so
- * nothing of the world hides them.
+ * Joins the recorded native passes into the fewest passes, once for a recording: every picture that shows it, the first and
+ * each replay, draws from the joined lists.
+ *
+ * @return MOTECH_OK, or MOTECH_ERR_CONTRACT when a list refused a pass.
+ */
+static int join_native(void) {
+    static const float none[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+    if (frame.native_joined)
+        return MOTECH_OK;
+    R_BeginKeep(&frame.native[0], none);
+    R_BeginKeep(&frame.native[1], none);
+    for (size_t i = 0; i < frame.pass_count; ++i) {
+        R_Pass *pass = &frame.passes[i];
+        /* Passes recorded before the table grew name an older one. Only passes of one table join. */
+        if (pass->has_mesh) {
+            pass->mesh.textures = frame.build.table;
+            pass->mesh.texture_count = frame.build.table_count;
+        }
+        if (!R_SubmitPass(&frame.native[pass->overlay ? 1 : 0], pass))
+            return fail(MOTECH_ERR_CONTRACT, "a native pass was refused by the command list");
+    }
+    frame.native_joined = true;
+    return MOTECH_OK;
+}
+
+/**
+ * Submits the native passes of one kind in the order they were recorded. The overlays start on a clear depth, so nothing of
+ * the world hides them.
  *
  * @param overlay True for the passes that lie over the 2D draws, false for the ones under them.
  * @return MOTECH_OK, or MOTECH_ERR_CONTRACT when the command list refused a pass.
  */
 static int submit_native(bool overlay) {
-    bool first = true;
-    for (size_t i = 0; i < frame.pass_count; ++i) {
-        if (frame.passes[i].overlay != overlay)
-            continue;
-        if (frame.passes[i].has_mesh) {
-            frame.passes[i].mesh.textures = frame.build.table;
-            frame.passes[i].mesh.texture_count = frame.build.table_count;
+    const int joined = join_native();
+    if (joined != MOTECH_OK)
+        return joined;
+    const R_CommandList *native = &frame.native[overlay ? 1 : 0];
+    for (size_t i = 0; i < native->pass_count; ++i) {
+        /* The table and the late latch are the picture's own, so they go on a copy: the joined pass stays as built. An
+         * overlay belongs to the menu and holds the view as it was. */
+        R_Pass shown = native->passes[i];
+        if (shown.has_mesh) {
+            shown.mesh.textures = frame.build.table;
+            shown.mesh.texture_count = frame.build.table_count;
         }
-        /* The late latch shifts a copy: the recorded pass stays as built, so a replay latches its own offset. An overlay
-         * belongs to the menu and holds the view as it was. */
-        R_Pass shown = frame.passes[i];
         if (!overlay)
             latch_pass(&shown);
-        else if (first)
+        else if (i == 0)
             shown.clear_flags |= (uint32_t)R_CLEAR_DEPTH;
-        first = false;
         if (!R_SubmitPass(&frame.commands, &shown))
             return fail(MOTECH_ERR_CONTRACT, "a native pass was refused by the command list");
     }
@@ -1281,8 +1313,10 @@ static int api_end_frame(void *self) {
     drop_draws();
     /* A menu only frame has no native pass, and its replay draws the menus afresh over an empty world all the same. */
     frame.replayable = status == MOTECH_OK;
-    if (status != MOTECH_OK)
+    if (status != MOTECH_OK) {
         frame.pass_count = 0;
+        frame.native_joined = false;
+    }
     if (status == MOTECH_OK) {
         frame.have_picture = true;
         frame.picture_width = width;

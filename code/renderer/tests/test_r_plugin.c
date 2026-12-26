@@ -2,6 +2,7 @@
 /**
  * @module Test of the renderer plugin on a fake platform, with the r_smp 0 and r_smp 1 checks apart.
  */
+#include "renderer/r_draw.h"
 #include "renderer/r_plugin.h"
 #include "renderer/r_smp.h"
 #include "sys/sys_cvars.h"
@@ -552,6 +553,104 @@ static void startup_thread_failure(void) {
     R_PluginShutdown();
 }
 
+/** The pictures of the replay parity test: what the platform was asked to draw, laid out draw by draw. */
+static struct {
+    R_Vertex vertices[64];
+    float projection[64][16];
+    size_t count;
+    size_t passes;
+    bool clears_depth;
+} shown;
+
+/**
+ * Fake platform: validates a list and writes down its triangles in order, each corner with the matrix that draws it.
+ *
+ * @param commands List drawn.
+ * @return True when the list is valid.
+ */
+static bool fake_render_shown(const R_CommandList *commands) {
+    if (!R_Validate(commands))
+        return false;
+    shown.count = 0;
+    shown.passes = commands->pass_count;
+    shown.clears_depth = false;
+    for (size_t p = 0; p < commands->pass_count; ++p) {
+        const R_Pass *pass = &commands->passes[p];
+        shown.clears_depth = shown.clears_depth || (p > 0 && (pass->clear_flags & (uint32_t)R_CLEAR_DEPTH) != 0);
+        for (size_t i = 0; pass->has_mesh && i < pass->mesh.index_count; ++i, ++shown.count) {
+            Test_Check(shown.count < 64, "the parity picture fits");
+            shown.vertices[shown.count] = pass->mesh.vertices[pass->mesh.indices[i]];
+            memcpy(shown.projection[shown.count], pass->projection.matrix, sizeof shown.projection[0]);
+        }
+    }
+    return true;
+}
+
+/**
+ * Every replay of a frame draws the corners of its first picture in the same order, bit for bit: passes that join, passes
+ * that do not, an overlay over the 2D draws and a texture that joins the table between two replays. A late latch turns the
+ * world of its own picture and leaves the next one as built.
+ */
+static void replay_parity(void) {
+    const R_HostSys sys = {.present = fake_present,
+                           .capture_to_memory = fake_capture,
+                           .free_capture = fake_free_capture,
+                           .render_target_size = fake_render_target_size,
+                           .update_resources = fake_update_resources,
+                           .render = fake_render_shown,
+                           .set_render_size = fake_set_render_size};
+    Test_Check(R_PluginBind(&sys, false) == MOTECH_OK, "the parity platform binds");
+    const MoTechRendererApi *api = R_RendererApi();
+    const MoTechQuad dot = {{0, 0, 1, 1}, {0, 0, 0, 0}, nullptr, {1, 2, 3, 255}};
+    const uint32_t indices[3] = {0, 1, 2};
+    const R_Batch batch = {.index_count = 3};
+    const R_Material material = {.texture_index = R_TEXTURE_NONE};
+    static R_Vertex corners[6][3];
+    Test_Check(R_FrameBegin(TARGET, TARGET) == MOTECH_OK, "a frame begins");
+    for (int i = 0; i < 6; ++i) {
+        for (int k = 0; k < 3; ++k)
+            corners[i][k] = (R_Vertex){.position = {(float)i, (float)k, 0.5f}, .color = {1, 1, 1, 1}};
+        R_Pass pass;
+        R_PassInit(&pass);
+        /* A perspective matrix, so the latch turns it. Passes 0 to 2 and 3 to 4 join, pass 5 is an overlay. */
+        pass.projection.matrix[11] = 1.0f;
+        pass.projection.matrix[15] = i < 3 ? 0.0f : 0.5f;
+        pass.overlay = i == 5;
+        pass.has_mesh = true;
+        pass.mesh = (R_Mesh){.vertices = corners[i], .vertex_count = 3, .indices = indices, .index_count = 3,
+                             .materials = &material, .material_count = 1, .batches = &batch, .batch_count = 1};
+        Test_Check(R_FramePass(&pass) == MOTECH_OK, "a native pass is recorded");
+    }
+    Test_Check(api->draw_quad(api->self, &dot) == MOTECH_OK && api->end_frame(api->self) == MOTECH_OK, "the frame presents");
+    static typeof(shown) first;
+    first = shown;
+    Test_Check(first.passes == 4 && first.count == 18 + 6 && first.clears_depth,
+               "two joined worlds, the 2D and an overlay on a clear depth");
+    for (int i = 0; i < 40; ++i) {
+        const bool turned = i % 3 == 1;
+        Test_Check(R_FrameReplay(TARGET, TARGET) == MOTECH_OK && api->draw_quad(api->self, &dot) == MOTECH_OK, "a replay begins");
+        if (i == 20) {
+            const uint8_t texel[4] = {1, 2, 3, 4};
+            Test_Check(R_RegisterTexture(1, 1, texel) != R_TEXTURE_NONE, "a texture joins the table");
+        }
+        if (turned)
+            Test_Check(R_FrameLatch(0.1, 0.05) == MOTECH_OK, "a replay latches a turn");
+        Test_Check(api->end_frame(api->self) == MOTECH_OK, "a replay presents");
+        Test_Check(shown.passes == first.passes && shown.count == first.count && shown.clears_depth &&
+                       memcmp((const unsigned char *)shown.vertices, (const unsigned char *)first.vertices,
+                              sizeof first.vertices) == 0,
+                   "a replay draws the corners of the first picture, bit for bit");
+        const size_t world = 15, same = turned ? world : 0;
+        Test_Check(memcmp((const unsigned char *)shown.projection[same], (const unsigned char *)first.projection[same],
+                          (first.count - same) * sizeof first.projection[0]) == 0,
+                   "a picture that is not latched has the first picture's view, and a latch leaves the 2D and the overlay");
+        Test_Check(!turned || memcmp((const unsigned char *)shown.projection[0],
+                                     (const unsigned char *)first.projection[0], sizeof first.projection[0]) != 0,
+                   "a latch turns the world");
+    }
+    R_PluginShutdown();
+}
+
 /**
  * Replays the passes of a finished frame at any number of presents a second: every replay draws and presents once, the
  * 2D draws of each replay are its own, a changed target is refused and a frame ended into a packet keeps nothing.
@@ -837,6 +936,7 @@ int main(int argc, char **argv) {
     if (inline_half) {
         picture_settings(false);
         replay(false);
+        replay_parity();
         run(false);
         return 0;
     }

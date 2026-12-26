@@ -187,8 +187,8 @@ void Geometry_ModelAdopt(uint32_t key, struct Pack_Model *model) {
     (void)model;
 }
 
-void Geometry_QueueKey(uint32_t key, const void *matrix, int segment, const void *lights, struct LitModel *lit, int32_t variation,
-                       bool level) {
+void Geometry_QueueKey(uint32_t key, const void *matrix, int segment, const void *lights, struct LitModel *lit,
+                       int32_t variation, bool level, uint64_t caster, uint32_t bake) {
     (void)key;
     (void)matrix;
     (void)segment;
@@ -196,6 +196,8 @@ void Geometry_QueueKey(uint32_t key, const void *matrix, int segment, const void
     (void)lit;
     (void)variation;
     (void)level;
+    (void)caster;
+    (void)bake;
 }
 
 /** The picture of the loadout items: the middle half of the target. */

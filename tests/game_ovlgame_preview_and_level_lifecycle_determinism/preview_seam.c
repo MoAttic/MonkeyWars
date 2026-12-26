@@ -89,7 +89,7 @@ int32_t Scene_GetIndexedModelResource(void *world, int32_t model) {
 
 /** No case here draws a pack model. */
 void Geometry_QueueKey(uint32_t key, const void *matrix, int segment, const void *lights, struct LitModel *lit,
-                       int32_t variation, bool level) {
+                       int32_t variation, bool level, uint64_t caster, uint32_t bake) {
     (void)key;
     (void)matrix;
     (void)segment;
@@ -97,6 +97,8 @@ void Geometry_QueueKey(uint32_t key, const void *matrix, int segment, const void
     (void)lit;
     (void)variation;
     (void)level;
+    (void)caster;
+    (void)bake;
 }
 
 void Geometry_QueueDirectModel(int32_t resource, void *matrix, void *lighting, int32_t frame,

@@ -1,3 +1,4 @@
+#include <stdio.h>
 #include <string.h>
 #include "COMMON/SHAREDCALLBACK5.H"
 #include "COMMON/GAMEPLAY_TRANSITION.H"
@@ -156,6 +157,8 @@ static void Scene_LoadLevelLight(uint32_t id) {
     status = R_LevelLightSet(&profile, &bake);
     if (status != MOTECH_OK)
         G_Fatal("the baked light of level %u does not belong to its light profile, status %d", (unsigned)id, status);
+    /* A recording names the light it shows. */
+    (void)fprintf(stderr, "light: level %u has the profile %s\n", (unsigned)id, profile.digest);
 }
 
 /* SCENE.CPP */

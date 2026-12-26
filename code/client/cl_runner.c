@@ -332,6 +332,7 @@ static const char **option_slot(RunnerOptions *options, const char *arg)
         [RUNNER_SEED_CHARACTERS] = "--runner-characters",
         [RUNNER_SEED_LOADOUTS] = "--runner-loadouts",
         [RUNNER_SEED_VIEWPORTS] = "--runner-viewports",
+        [RUNNER_SEED_MODE] = "--runner-mode",
     };
     if (!strcmp(arg, "--runner")) return &options->scenario;
     if (!strcmp(arg, "--runner-report")) return &options->report;

@@ -845,6 +845,14 @@ int runner_seed_apply(RunnerMatch *match, RunnerSeedKind kind, const char *value
                                    err_size);
     case RUNNER_SEED_LOADOUTS:
         return Com_MatchParseSeats(value, Com_MatchWeaponFind, match->loadouts, "no such weapon list", err, err_size);
+    case RUNNER_SEED_MODE:
+        n = Com_MatchModeFind(value);
+        if (!n) {
+            seed_fail(err, err_size, "no such mode", value);
+            return 0;
+        }
+        match->kind = n;
+        return 1;
     case RUNNER_SEED_KINDS:
         break;
     }

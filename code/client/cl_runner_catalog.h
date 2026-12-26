@@ -185,15 +185,16 @@ enum { RUNNER_ARMS_REPEATS = 5 };
 /* The scenarios of the weapon check: four seats on one arena, each with the next weapon id, so every weapon is held once. */
 enum { RUNNER_ARMS_SCENARIOS = (RUNNER_WEAPONS + RUNNER_HUMANS - 1) / RUNNER_HUMANS };
 /* The seed options, shared by every command line flag that seeds a match (--runner-bots, --runner-arena,
- * --runner-characters, --runner-loadouts, --runner-viewports): each parses its value into the match. Lists are
+ * --runner-characters, --runner-loadouts, --runner-viewports, --runner-mode): each parses its value into the match. Lists are
  * comma separated, one entry per seat, and an entry of "-" or "random" keeps the cartridge's own pick. The arena is a
- * level id or name. Answers 0 and fills err (when given) with the reason for a value that is no seed. */
+ * level id or name, and the mode is one that the mode command takes. Answers 0 and fills err (when given) with the reason for a value that is no seed. */
 typedef enum {
     RUNNER_SEED_BOTS,
     RUNNER_SEED_ARENA,
     RUNNER_SEED_CHARACTERS,
     RUNNER_SEED_LOADOUTS,
     RUNNER_SEED_VIEWPORTS,
+    RUNNER_SEED_MODE,
     RUNNER_SEED_KINDS
 } RunnerSeedKind;
 int runner_seed_apply(RunnerMatch *match, RunnerSeedKind kind, const char *value, char *err, size_t err_size);

@@ -142,6 +142,22 @@ static void count_seeds(void) {
                "missing arguments");
 }
 
+/** A mode seed is a name the mode command takes, and a refusal keeps the mode of the scenario. */
+static void mode_seeds(void) {
+    static const struct {
+        const char *name;
+        int kind;
+    } modes[] = {{"fragtag", 1}, {"bloodlust", 2}, {"golden-arrow", 4}, {"last-stand", 5}, {"color-tag", 6}, {"arsenal-of-war", 7}};
+    RunnerMatch match = {.kind = 2};
+    char err[128] = "";
+    Test_Check(!runner_seed_apply(&match, RUNNER_SEED_MODE, "no-mode", err, sizeof err) && match.kind == 2 &&
+                   strstr(err, "no such mode"),
+               "an unknown mode is refused");
+    for (size_t i = 0; i < sizeof modes / sizeof modes[0]; ++i)
+        Test_Check(runner_seed_apply(&match, RUNNER_SEED_MODE, modes[i].name, err, sizeof err) && match.kind == modes[i].kind,
+                   modes[i].name);
+}
+
 /** Plays one combat step of a match and tells whether any pad was ever touched. */
 static int combat_presses(const RunnerStep *step, const RunnerMatch *match) {
     const RunnerStep steps[] = {*step, {.kind = RUNNER_STEP_END}};
@@ -205,6 +221,7 @@ int main(void) {
     pad_bounds();
     arms_without_a_check();
     count_seeds();
+    mode_seeds();
     one_player_combat_is_the_bots();
     return 0;
 }

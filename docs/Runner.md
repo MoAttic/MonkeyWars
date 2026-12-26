@@ -37,6 +37,7 @@ Other commands:
   `mark` keeps the game's screen size and `same` fails unless the size is the marked one again.
 - The run logs every change of the game's screen size. `pause-4p` uses `mark` and `same` to catch a
   video mode that leaks past the options.
+- `--runner-mode last-stand` plays the match of a scenario in another mode, by any name the `mode` command takes.
 - `--runner-speed 0` runs a scenario unpaced, as fast as the host runs it.
 - A run opens no real gamepad and no seat vibrates, whatever `in_vibration` or a seat's own row says.
 - `--runner-vibration-pad <pad>` turns vibration on for one virtual pad of a vibration test: its seat `1` to `4`, or

@@ -382,21 +382,10 @@ static void put5551(uint8_t *out, const uint8_t *entry, bool keepAlpha) {
     }
 }
 
-void Hud_Tile(const uint8_t *pixels, const uint8_t *opacity, int width, int height, float x, float y, float w, float h,
-              uint32_t rgba) {
-    uint8_t tint[4];
-    uint8_t *data;
-    size_t i;
-    R_Quad quad = {toViewX(x), toViewY(y), toViewX(x + w), toViewY(y + h), 0.0f, 0.0f, 1.0f, 1.0f};
-    if (pixels == NULL || width <= 0 || height <= 0 || !(w > 0.0f) || !(h > 0.0f) || (rgba & 255u) == 0) {
-        return;
-    }
-    data = malloc((size_t)width * (size_t)height * 4u);
-    if (data == NULL) {
-        G_Fatal("no memory for a %dx%d HUD tile", width, height);
-    }
-    for (i = 0; i < (size_t)width * (size_t)height; ++i) {
-        uint8_t *out = data + i * 4u;
+void Hud_TileDecode(uint8_t *rgba, size_t stride, const uint8_t *pixels, const uint8_t *opacity, int width,
+                    int height) {
+    for (size_t i = 0; i < (size_t)width * (size_t)height; ++i) {
+        uint8_t *out = rgba + (i / (size_t)width * stride + i % (size_t)width) * 4u;
         if (opacity == NULL) {
             const unsigned pair = pixels[i >> 1u];
             const uint8_t level = (uint8_t)((i & 1u ? pair & 15u : pair >> 4u) * 17u);
@@ -410,6 +399,21 @@ void Hud_Tile(const uint8_t *pixels, const uint8_t *opacity, int width, int heig
             }
         }
     }
+}
+
+void Hud_Tile(const uint8_t *pixels, const uint8_t *opacity, int width, int height, float x, float y, float w, float h,
+              uint32_t rgba) {
+    uint8_t tint[4];
+    uint8_t *data;
+    R_Quad quad = {toViewX(x), toViewY(y), toViewX(x + w), toViewY(y + h), 0.0f, 0.0f, 1.0f, 1.0f};
+    if (pixels == NULL || width <= 0 || height <= 0 || !(w > 0.0f) || !(h > 0.0f) || (rgba & 255u) == 0) {
+        return;
+    }
+    data = malloc((size_t)width * (size_t)height * 4u);
+    if (data == NULL) {
+        G_Fatal("no memory for a %dx%d HUD tile", width, height);
+    }
+    Hud_TileDecode(data, (size_t)width, pixels, opacity, width, height);
     tintBytes(rgba, tint);
     imageDraw(data, width, height, &quad, tint);
     free(data);

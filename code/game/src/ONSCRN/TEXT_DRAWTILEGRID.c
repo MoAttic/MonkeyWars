@@ -1,11 +1,14 @@
 #include "SCENE/CACHE_ALLOCATERESOURCEAT.H"
+#include <stdbool.h>
 #include <stddef.h>
+#include <stdlib.h>
 #include "TYPES.H"
 #include "COMMON/FONT_STYLE_AND_GLYPH_OPERATIONS.H"
 #include "GFX/TEXTURE_TILE_TYPES.H"
 #include "include_asm.h"
 
 #include "ONSCRN/HUD_DRAW.H"
+#include "PORT/GAME_FAIL.H"
 #include "renderer/r_font.h"
 #include "ui/hud.h"
 
@@ -45,40 +48,105 @@ typedef struct GridDraw {
     const HudCorner *corner;
 } GridDraw;
 
+/** The tile stored after one of its grid. */
+static const TextureTileBlock *next_tile(const TextureTileBlock *tile, bool intensity) {
+    const size_t area = (size_t)tile->width * (size_t)tile->height;
+    return (const TextureTileBlock *)((const u8 *)(tile + 1) + area / 2 + (intensity ? 0 : area * 2));
+}
+
+/**
+ * Walks the tiles of a grid to their places in the one image they were cut from.
+ * @param grid Tile grid.
+ * @param intensity True for four bit intensity tiles.
+ * @param picture Receives the decoded image, or NULL to measure it only.
+ * @param width In: texels in a row of the picture, unused while measuring. Out: width of the image.
+ * @param height Receives the height of the image.
+ */
+static void assemble(const TextureTileGrid *grid, bool intensity, u8 *picture, size_t *width, size_t *height) {
+    const TextureTileBlock *tile = (const TextureTileBlock *)grid->blocks;
+    const size_t stride = *width;
+    size_t widest = 0, tallest = 0, top = 0;
+    int row, col;
+    for (row = 0; row < grid->rows; ++row) {
+        size_t left = 0, rowHeight = 0;
+        for (col = 0; col < grid->columns; ++col) {
+            const size_t area = (size_t)tile->width * (size_t)tile->height;
+            if (picture)
+                Hud_TileDecode(picture + (top * stride + left) * 4u, stride, tile->pixels,
+                               intensity ? NULL : tile->pixels + area * 2, (int)tile->width, (int)tile->height);
+            left += tile->width;
+            rowHeight = tile->height;
+            if (top + rowHeight > tallest)
+                tallest = top + rowHeight;
+            tile = next_tile(tile, intensity);
+        }
+        if (left > widest)
+            widest = left;
+        top += rowHeight;
+    }
+    *width = widest;
+    *height = tallest;
+}
+
+/**
+ * Draws a grid as one picture. A texture per tile would clamp the linear filter at every tile edge and show the cuts on
+ * a scaled picture.
+ */
+static void draw_picture(const TextureTileGrid *grid, bool intensity, const GridDraw *draw) {
+    size_t width = 0, height = 0;
+    assemble(grid, intensity, NULL, &width, &height);
+    const float w = (float)width * draw->sx * Hud_TextAspectScale();
+    const float h = (float)height * draw->sy;
+    /* A picture with no texels, no size at its place or a clear tint draws nothing. */
+    if (!width || !height || !(draw->x + w > draw->x) || !(draw->y + h > draw->y) || !(draw->rgba & 255u))
+        return;
+    u8 *picture = calloc(width * height, 4u);
+    if (!picture)
+        G_Fatal("no memory for a %zux%zu HUD picture", width, height);
+    assemble(grid, intensity, picture, &width, &height);
+    Hud_Image(picture, (int)width, (int)height, draw->x, draw->y, draw->x + w, draw->y + h, 0.0f, 0.0f, 1.0f, 1.0f,
+              draw->rgba);
+    free(picture);
+}
+
+/** Draws the coverage tiles of a screen flash corner, each cropped to the corner's panel. */
+static void draw_flash(const TextureTileGrid *grid, bool intensity, const GridDraw *draw) {
+    const HudCorner *corner = draw->corner;
+    const TextureTileBlock *tile = (const TextureTileBlock *)grid->blocks;
+    float y = draw->y;
+    int row, col;
+    for (row = 0; row < grid->rows; ++row) {
+        float x = draw->x, h = 0;
+        for (col = 0; col < grid->columns; ++col) {
+            const int width = (int)tile->width, height = (int)tile->height;
+            const u8 *coverage = intensity ? tile->pixels : tile->pixels + (size_t)width * (size_t)height * 2;
+            Hud_FlashTile(coverage, width, height, x, y, corner->sx, corner->sy, corner->left, corner->top,
+                          corner->right, corner->bottom, draw->rgba);
+            x += (float)width * draw->sx;
+            h = (float)height * draw->sy;
+            tile = next_tile(tile, intensity);
+        }
+        y += h;
+    }
+}
+
 static void draw_grid(void *handle, s32 index, const GridDraw *draw) {
     void *resource = NULL;
     u8 intensity = 0;
     if (!handle)
         return;
     OnScreen_GetImageEntry((OnScreenImageTableView **)handle, index, &resource, &intensity);
-    TextureTileGrid *grid = resource;
+    const TextureTileGrid *grid = resource;
     if (!grid)
         return;
-    const HudCorner *corner = draw->corner;
-    TextureTileBlock *tile = (TextureTileBlock *)grid->blocks;
-    const float square = Hud_TextAspectScale();
-    float y = draw->y;
-    int row, col;
-    for (row = 0; row < grid->rows; ++row) {
-        float x = draw->x, h = 0;
-        for (col = 0; col < grid->columns; ++col) {
-            int width = (int)tile->width, height = (int)tile->height;
-            size_t area = (size_t)width * (size_t)height;
-            float w = (float)width * draw->sx * (corner ? 1.0f : square);
-            h = (float)height * draw->sy;
-            if (draw->language >= 0 && intensity && !row && !col)
-                R_FontRemember(draw->language, (unsigned)draw->code, tile->pixels, width, height);
-            const u8 *mask = intensity ? NULL : tile->pixels + area * 2;
-            if (corner)
-                Hud_FlashTile(intensity ? tile->pixels : mask, width, height, x, y, corner->sx, corner->sy,
-                              corner->left, corner->top, corner->right, corner->bottom, draw->rgba);
-            else
-                Hud_Tile(tile->pixels, mask, width, height, x, y, w, h, draw->rgba);
-            x += w;
-            tile = (TextureTileBlock *)((u8 *)(tile + 1) + area / 2 + (intensity ? 0 : area * 2));
-        }
-        y += h;
+    if (draw->language >= 0 && intensity && grid->rows && grid->columns) {
+        const TextureTileBlock *first = (const TextureTileBlock *)grid->blocks;
+        R_FontRemember(draw->language, (unsigned)draw->code, first->pixels, (int)first->width, (int)first->height);
     }
+    if (draw->corner)
+        draw_flash(grid, intensity != 0, draw);
+    else
+        draw_picture(grid, intensity != 0, draw);
 }
 
 void Text_DrawTileGridF(void *handle, s32 index, f32 start, f32 y, f32 sx, f32 sy, s32 scaled,

@@ -115,6 +115,10 @@ R_TextureHandle R_RegisterTexture(uint32_t width, uint32_t height, const uint8_t
         sum = sum + rgba8[i];
     }
     ++g_record.textures;
+    g_record.textureWidth = width;
+    g_record.textureHeight = height;
+    const size_t bytes = (size_t)width * height * 4u;
+    memcpy(g_record.texels, rgba8, bytes < sizeof g_record.texels ? bytes : sizeof g_record.texels);
     return 1;
 }
 

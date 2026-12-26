@@ -274,9 +274,10 @@ static void sprites(void) {
     OnScreen_GetImageDimensions(1, INT32_MAX, &width, &height);
     Test_Check(width == 8, "a huge frame index wraps into the table");
     Test_Check(OnScreen_DrawSpriteResource(1, 0, 0, 0, 2, 3, 0, 0xffffffffu) == 1 &&
-                   g_record.images == 2,
-               "an intensity sprite draws one quad a tile");
-    Test_Check(g_record.quad[0] == 4 && g_record.quad[2] == 8 && g_record.quad[3] == 2,
+                   g_record.images == 1,
+               "an intensity sprite draws its tiles as one picture");
+    Test_Check(g_record.quad[0] == 0 && g_record.quad[2] == 8 && g_record.quad[3] == 2 &&
+                   g_record.textureWidth == 8 && g_record.textureHeight == 2,
                "an unscaled sprite ignores its scale");
 
     Test_Reset();
@@ -298,16 +299,17 @@ static void sprites(void) {
     Text_DrawTileGrid(NULL, 0, 0, 0, 1, 1, 1);
     Text_RememberGlyph(handle, 0, 1, 'A');
     Text_RememberGlyphCell(NULL, 0, 1, 'A', 12);
-    Test_Check(g_record.images == 2 && g_record.cells == 1,
+    Test_Check(g_record.images == 1 && g_record.cells == 1,
                "a missing handle draws and remembers nothing");
 
     Test_Reset();
     g_resourceTable = colour->table;
     OnScreen_DrawSpriteResource(1, 0, 0, 0, 1, 1, 1, 0xffffffffu);
-    Test_Check(g_record.images == 4, "a colour sprite draws every tile of its rows and columns");
+    Test_Check(g_record.images == 1 && g_record.textureWidth == 8 && g_record.textureHeight == 4,
+               "a colour sprite draws its rows and columns as one picture");
     OnScreen_DrawFlareSpriteNative(1, 0, 0, 1, 1, env);
     Text_RememberGlyph(handle, 0, 1, 'A');
-    Test_Check(g_record.images == 4 && g_record.cells == 0,
+    Test_Check(g_record.images == 1 && g_record.cells == 0,
                "a colour image is neither a flare nor a glyph");
 
     TestImage *font = TestImage_Font();
@@ -322,6 +324,32 @@ static void sprites(void) {
     TestImage_Free(image);
     TestImage_Free(colour);
     TestImage_Free(font);
+}
+
+/* A two by two intensity grid whose tiles each hold one level of their own, so every texel of the picture names the
+ * tile it came from. */
+static void sprite_picture(void) {
+    TestImage *image = TestImage_Intensity(2, 2);
+    /* One table row and its count before the grid, then the grid header and each tile's size before its texels. */
+    uint8_t *tiles = image->table + 16 + 8;
+    for (int i = 0; i < 4; ++i) {
+        memset(tiles + (size_t)i * (8u + TILE_AREA / 2u) + 8, (i + 1) * 0x11, TILE_AREA / 2u);
+    }
+    g_resourceTable = image->table;
+    Test_Frame(480, 360);
+    Test_Reset();
+    OnScreen_DrawSpriteResource(1, 0, 0, 0, 1, 1, 1, 0xffffffffu);
+    Test_Check(g_record.images == 1 && g_record.textures == 1, "a grid uploads one texture");
+    for (int y = 0; y < 2 * TILE_H; ++y) {
+        for (int x = 0; x < 2 * TILE_W; ++x) {
+            const int tile = y / TILE_H * 2 + x / TILE_W;
+            Test_Check(g_record.texels[(y * 2 * TILE_W + x) * 4] == (tile + 1) * 17,
+                       "each tile lands at its place in the picture");
+        }
+    }
+    Test_FrameEnd();
+    g_resourceTable = NULL;
+    TestImage_Free(image);
 }
 
 static void sprite_numbers(void) {
@@ -498,6 +526,7 @@ void Test_Onscrn(void) {
     movers();
     status_bars();
     sprites();
+    sprite_picture();
     sprite_numbers();
     tile_grids();
     text();

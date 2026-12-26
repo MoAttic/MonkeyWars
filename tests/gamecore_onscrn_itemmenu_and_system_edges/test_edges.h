@@ -18,6 +18,8 @@ typedef struct Recording {
     char text[1100];
     float viewX, viewY, viewWidth, viewHeight;
     int resource;
+    uint32_t textureWidth, textureHeight;
+    uint8_t texels[256];
 } Recording;
 
 extern Recording g_record;

@@ -139,6 +139,30 @@ static bool order_member(const Com_Json *item, uint16_t *out)
     return true;
 }
 
+/** Reads an optional number from low to high and leaves the value as it is when there is none. */
+static bool share_member(const Com_Json *object, const char *key, double low, double high, float *out)
+{
+    if (!Com_JsonContains(object, key)) return true;
+    const Com_Json *value = Com_JsonMember(object, key);
+    if (!Com_JsonIsNumber(value)) return false;
+    const double number = Com_JsonGetNumber(value);
+    if (!(number >= low && number <= high)) return false;
+    *out = (float)number;
+    return true;
+}
+
+/** The preview of a character, its own crop when the entry has none. */
+static bool preview_member(const Com_Json *item, Pack_Preview *out)
+{
+    static const char *const may[] = {"yaw", "zoom", "right", "up"};
+    *out = (Pack_Preview){.zoom = 1.0f};
+    if (!Com_JsonContains(item, "preview")) return true;
+    const Com_Json *preview = Com_JsonMember(item, "preview");
+    return members(preview, nullptr, 0, may, 4) && share_member(preview, "yaw", -180, 180, &out->yaw) &&
+           share_member(preview, "zoom", 0.5, 3, &out->zoom) && share_member(preview, "right", -0.5, 0.5, &out->right) &&
+           share_member(preview, "up", -0.5, 0.5, &out->up);
+}
+
 /** The moves of a fighter: one or more different move names. */
 static bool moves_valid(const Com_Json *moves)
 {
@@ -156,8 +180,8 @@ static bool moves_valid(const Com_Json *moves)
 static int read_character(const Pack_Pk3 *pk3, const Com_Json *item, const char *id, Pack_Character *out)
 {
     static const char *const keys[] = {"id", "title", "order", "model", "moves"};
-    static const char *const may[] = {"portrait"};
-    if (!members(item, keys, 5, may, 1) || !entry_id(item, out->id) ||
+    static const char *const may[] = {"portrait", "preview"};
+    if (!members(item, keys, 5, may, 2) || !preview_member(item, &out->preview) || !entry_id(item, out->id) ||
         !text(item, "title", out->title, sizeof out->title) || !order_member(item, &out->order) ||
         !file_member(pk3, item, "model", MOTECH_ASSET_MODEL, out->model, sizeof out->model) ||
         !moves_valid(Com_JsonMember(item, "moves")) ||

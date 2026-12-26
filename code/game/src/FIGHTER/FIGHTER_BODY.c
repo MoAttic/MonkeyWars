@@ -62,10 +62,11 @@ static constexpr float DRIVE_SECONDS = 0.5f;  /* the death clip has let go of th
 static constexpr float LONGEST_STEP = 0.25f;  /* a fighter that was not drawn for a while does not rush to catch up */
 static constexpr float GROUND_REACH = 3.0f;   /* metres */
 static constexpr float HALF_TURN = 3.14159265f;
-/* A bay shows a fighter from over its head to its waist, whatever its size. The height of its head tag is the measure: this
- * share of it fills the bay from top to bottom, and the tag stands this share of the bay under its top. */
-static constexpr float PORTRAIT_SHOWN = 0.62f;
-static constexpr float PORTRAIT_HEAD = 0.22f;
+/* A bay shows the bust of a fighter, whatever its size: this share of the height of its head tag, and twice what stands over
+ * the tag, so a high feather gets its room. The top of the fighter stands this share of the bay under the top of it. */
+static constexpr float PORTRAIT_BUST = 0.21f;
+static constexpr float PORTRAIT_CROWN = 2.0f;
+static constexpr float PORTRAIT_ROOM = 0.05f;
 static constexpr float PORTRAIT_DEPTH = 100.0f; /* before the camera of the menu, as the portraits of the cartridge stand */
 
 typedef uint32_t Record[16];
@@ -75,6 +76,7 @@ typedef struct Look {
     Pack_Fighter fighter;
     FighterRig *rig;
     uint32_t used; /* the turn it was last asked for */
+    float top;     /* the highest vertex at rest, in metres */
 } Look;
 
 /* One wearer: a player of the match or a bay of the menu. */
@@ -110,8 +112,9 @@ static struct {
     int number;
     uint32_t since;
 } s_rest[BAYS];
-/* What each bay is centred on, in metres in the space of its fighter: the head tag, sideways halfway to the chest tag. */
-static MoTechVec3 s_middle[BAYS];
+/* The head tag of the fighter of each bay, in metres in the space of the fighter, and what stands over it. */
+static MoTechVec3 s_heads[BAYS];
+static float s_crowns[BAYS];
 static constexpr float LEAST_HEAD = 0.1f; /* metres, for a rig whose head tag lies at its feet */
 static FighterDolls *s_dolls;
 static uint32_t s_dolls_frame;
@@ -249,6 +252,9 @@ static const Look *look_of(int number) {
         Pack_CastHide(number, why);
         return NULL;
     }
+    look->top = 0.0f;
+    for (uint32_t v = 0; v < look->fighter.model.vertex_count; ++v)
+        look->top = fmaxf(look->top, look->fighter.model.vertices[v].position[1]);
     Geometry_ModelAdopt(key, &look->fighter.model);
     look->used = ++s_look_turn;
     s_looks_loaded++;
@@ -569,18 +575,22 @@ bool Fighter_PlayCue(SharedPlayer *player, const char *cue) {
 /* The place of a fighter that fills its bay. The bay is a panel of the menu grid, which the fit of the page lays over it, so
  * the place comes from the panel and the lens the camera has now. The cartridge has models of their own for its portraits, and
  * the scales and places of its roster table fit those alone. */
-static void frame_portrait(float world[16], const GameplayCamera *view, int seat, MoTechVec3 middle, float yaw) {
+static void frame_portrait(float world[16], const GameplayCamera *view, int seat, float yaw, const Pack_Preview *preview) {
+    const MoTechVec3 head = s_heads[seat];
+    const float shown = PORTRAIT_BUST * head.y + PORTRAIT_CROWN * s_crowns[seat]; /* metres in the height of the bay */
+    const float share = PORTRAIT_ROOM + s_crowns[seat] * preview->zoom / shown - preview->up; /* the head tag, from its top */
     const MenuScissorRect *panel = &g_menuPlayerScissorRects[seat];
     const float rows = (float)(panel->bottom - panel->top);
+    const float middle = 0.5f * (float)(panel->left + panel->right) + preview->right * (float)(panel->right - panel->left);
     const float picture = 2.0f * PORTRAIT_DEPTH * tanf(view->fovY * HALF_TURN / 360.0f); /* its height at that depth */
     const float row = picture / PREVIEW_GRID_ROWS, column = picture * view->aspect / PREVIEW_GRID_COLUMNS;
     /* The camera shows x mirrored. */
-    CVector3 local = {(0.5f * PREVIEW_GRID_COLUMNS - 0.5f * (float)(panel->left + panel->right)) * column,
-                      (0.5f * PREVIEW_GRID_ROWS - ((float)panel->top + PORTRAIT_HEAD * rows)) * row, -PORTRAIT_DEPTH};
+    CVector3 local = {(0.5f * PREVIEW_GRID_COLUMNS - middle) * column,
+                      (0.5f * PREVIEW_GRID_ROWS - ((float)panel->top + share * rows)) * row, -PORTRAIT_DEPTH};
     CVector3 at;
     Graphu64_TransformPoint((void *)view->viewOrient, &local, &at);
-    place_matrix(world, (CVector3){0, 0, 0}, yaw, rows * row / (PORTRAIT_SHOWN * middle.y));
-    const CVector3 off = apply(world, middle);
+    place_matrix(world, (CVector3){0, 0, 0}, yaw, rows * row * preview->zoom / shown);
+    const CVector3 off = apply(world, head);
     world[12] = at.x - off.x;
     world[13] = at.y - off.y;
     world[14] = at.z - off.z;
@@ -603,14 +613,13 @@ void Fighter_DrawPortrait(int number, int seat) {
         G_Fatal("Fighter_DrawPortrait: the pose of character %d did not step", number);
     bay->frame = g_gameFrameCounter;
     if (fresh) { /* measured once, so the camera stands still while the fighter breathes */
-        MoTechPose head, chest;
+        MoTechPose head;
         FighterRig_Tag(look->rig, FighterPose_Joints(bay->pose), PACK_TAG_HEAD, &head);
-        FighterRig_Tag(look->rig, FighterPose_Joints(bay->pose), PACK_TAG_CHEST, &chest);
-        s_middle[seat] = motech_vec3(0.5f * (head.position.x + chest.position.x), fmaxf(head.position.y, LEAST_HEAD),
-                                     0.5f * (head.position.z + chest.position.z));
+        s_heads[seat] = motech_vec3(head.position.x, fmaxf(head.position.y, LEAST_HEAD), head.position.z);
+        s_crowns[seat] = fmaxf(look->top - s_heads[seat].y, 0.0f);
     }
 
-    /* It turns as the base body it plays as turns in this bay, seen by the camera of the menu. */
+    /* It turns as the base body it plays as turns in this bay, and by what its pack adds, seen by the camera of the menu. */
     const CharacterRosterRow *row = &g_frontendKeyEntries[Key_FindKeyIndex(FIGHTER_BODY_CHARACTER)];
     const GameplayCamera *view = &g_gameSession.players->rendering;
     static const float identity[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
@@ -618,7 +627,8 @@ void Fighter_DrawPortrait(int number, int seat) {
     preview_fit_project(&g_selectPreviewFit, view->viewProjection, projection);
     if (R_ViewSet((int)g_selectPreviewState.owner - 1, projection, identity) != MOTECH_OK)
         G_Fatal("Fighter_DrawPortrait: the renderer refused the view of bay %d", seat);
-    frame_portrait(world, view, seat, s_middle[seat], row->rotationY[seat] * (HALF_TURN / 180.0f));
+    const Pack_Preview *preview = &Pack_CastByNumber(number)->preview;
+    frame_portrait(world, view, seat, (row->rotationY[seat] - preview->yaw) * (HALF_TURN / 180.0f), preview);
     write_body(bay->body, look, FighterPose_Joints(bay->pose), world);
     const int fog = g_geometryFogEffectEnabled;
     g_geometryFogEffectEnabled = 0;

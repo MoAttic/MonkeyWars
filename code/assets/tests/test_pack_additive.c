@@ -60,6 +60,10 @@ static void pack(const char *user, const char *rel, const char *id, int arenas, 
     Test_Check(inst_zip_writer_finish(zip, error, sizeof error) == 0, error);
 }
 
+/* A hand with a preview. */
+#define SEEN(id, order, preview)                                                                                       \
+    "{\"id\":\"" id "\",\"title\":\"Hand\",\"order\":" order ",\"model\":\"models/zest/scout.glb\","                    \
+    "\"moves\":[\"idle_breath\"],\"preview\":" preview "}"
 #define HAND(id, order, file)                                                                                          \
     "{\"id\":\"" id "\",\"title\":\"Hand\",\"order\":" order ",\"model\":\"models/zest/" file                             \
     ".glb\",\"moves\":[\"idle_breath\"]}"
@@ -74,7 +78,10 @@ static void patchy_pack(const char *user)
     static const char json[] =
         "{\"schema\":\"motech.pack/2\",\"id\":\"zest\",\"kind\":\"rompack\",\"title\":\"Zest\",\"characters\":["
         HAND("scout", "1", "scout") "," HAND("brute", "2", "gone") "," HAND("scout", "3", "scout") ","
-        HAND("late", "1", "scout") "," HAND("guard", "4", "scout") ",{\"id\":5}],\"weapons\":[],\"arenas\":["
+        HAND("late", "1", "scout") ","
+        SEEN("guard", "4", "{\"yaw\":-12.5,\"zoom\":1.25,\"up\":0.1}") ","
+        SEEN("far", "5", "{\"zoom\":9}") "," SEEN("odd", "6", "{\"tilt\":1}") "," SEEN("word", "7", "{\"yaw\":\"1\"}") ","
+        SEEN("list", "8", "[]") ",{\"id\":5}],\"weapons\":[],\"arenas\":["
         GROUND("yard", "0") "," GROUND("pit", "1") "," GROUND("dock", "2") "],\"unlocks\":["
         "{\"id\":\"first\",\"title\":\"First\",\"needs\":{\"of\":\"wins\",\"count\":1},"
         "\"opens\":[{\"list\":\"characters\",\"id\":\"brute\"},{\"list\":\"characters\",\"id\":\"guard\"}]},"
@@ -104,11 +111,14 @@ static void check_patchy(const Pack_Additive *zest)
     Test_Check(zest->arena_count == 1 && Pack_ArenaFind("zest:dock") == 100 && Pack_ArenaFind("zest:yard") == -1 &&
                    Pack_ArenaFind("zest:pit") == -1,
                "the arena that is left takes the first free number");
-    static const char *const hidden[] = {"brute", "scout", "late", "", "pit", "yard"};
+    const Pack_Preview own = zest->characters[0].preview, seen = zest->characters[1].preview;
+    Test_Check(own.yaw == 0 && own.zoom == 1 && own.right == 0 && own.up == 0, "a character without a preview has its own crop");
+    Test_Check(seen.yaw == -12.5f && seen.zoom == 1.25f && seen.right == 0 && seen.up == 0.1f, "a preview is read");
+    static const char *const hidden[] = {"brute", "scout", "late", "far", "odd", "word", "list", "", "pit", "yard"};
     Test_Check(zest->hidden_count == sizeof hidden / sizeof hidden[0], "every hidden entry is noted");
     for (size_t i = 0; i < zest->hidden_count; ++i)
         Test_Check(!strcmp(zest->hidden[i].id, hidden[i]) &&
-                       zest->hidden[i].list == (i < 4 ? PACK_LIST_CHARACTERS : PACK_LIST_ARENAS),
+                       zest->hidden[i].list == (i < 8 ? PACK_LIST_CHARACTERS : PACK_LIST_ARENAS),
                    "with its list and its id");
     Test_Check(zest->unlock_count == 2 && zest->unlocks[0].open_count == 1 &&
                    !strcmp(zest->unlocks[0].opens[0].id, "guard"),

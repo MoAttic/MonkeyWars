@@ -33,10 +33,18 @@ typedef struct Pack_Arena {
     bool hidden;                    /* it did not load. No menu offers it, and it keeps its number */
 } Pack_Arena;
 
+/** How the bay of character select shows a character, beside its own crop. */
+typedef struct Pack_Preview {
+    float yaw;       /* degrees, more turns the face to the right of the picture */
+    float zoom;      /* 1 for its own crop, more comes closer. The top of the character stays where it is */
+    float right, up; /* a move in shares of the width and the height of the bay */
+} Pack_Preview;
+
 /** One character of a pack, with the pack paths of its model and, when it has one, its portrait. */
 typedef struct Pack_Character {
     char pack[PACK_ID_BYTES], id[PACK_ID_BYTES], title[40], model[160], portrait[160];
     char name[PACK_NAME_BYTES]; /* "<pack>:<id>" */
+    Pack_Preview preview;
     uint16_t order;             /* the place in the menu */
     bool hidden;                /* as for an arena */
 } Pack_Character;

@@ -79,7 +79,8 @@ int Pack_FighterLoad(const MoTechVfs *vfs, const Pack_Character *character, Pack
         *out = (Pack_Fighter){0};
         return MOTECH_ERR_FORMAT;
     }
-    *out = (Pack_Fighter){.joint_count = JOINTS, .model = {.bone_count = JOINTS}};
+    static R_Vertex top = {.position = {0, 1.8f, 0}}; /* a feather over the head */
+    *out = (Pack_Fighter){.joint_count = JOINTS, .model = {.bone_count = JOINTS, .vertices = &top, .vertex_count = 1}};
     return MOTECH_OK;
 }
 void Pack_FighterFree(Pack_Fighter *fighter) {
@@ -254,7 +255,7 @@ static void pixel_of(const float *at, float width, float height, float *x, float
     *depth = clip[3];
 }
 
-/* Draws the first character into every bay and checks that the bay shows it from over its head down to its waist. A fighter
+/* Draws the first character into every bay and checks that the bay shows it from its feather down to its chest. A fighter
  * placed by the scale of a cartridge portrait stood under its bay, which cut all of it away. */
 static void check_bays(void) {
     static const float sizes[][2] = {{1920, 1080}, {1337, 777}, {419, 1999}, {20000, 10984}};
@@ -279,21 +280,63 @@ static void check_bays(void) {
         Fighter_DrawPortrait(PACK_CHARACTER_FIRST, seat);
         Test_Check(s_drawn != NULL && g_geometryFogEffectEnabled == 1, "the bay draws the fighter");
         const float *feet = &s_drawn[0][12], *nose = &s_drawn[1][12];
-        float top[3], waist[3], x, y, depth, feet_y, feet_depth;
+        float top[3], chest[3], waist[3], x, y, depth, feet_y, feet_depth;
         for (int k = 0; k < 3; k++) {
-            top[k] = feet[k] + (nose[k] - feet[k]) * (1.75f / 1.6f);
-            waist[k] = feet[k] + (nose[k] - feet[k]) * (0.8f / 1.6f);
+            top[k] = feet[k] + (nose[k] - feet[k]) * (1.8f / 1.6f);
+            chest[k] = feet[k] + (nose[k] - feet[k]) * (1.2f / 1.6f);
+            waist[k] = feet[k] + (nose[k] - feet[k]) * (0.9f / 1.6f);
         }
         pixel_of(nose, w, h, &x, &y, &depth);
         Test_Check(x > bay.x0 && x < bay.x1 && y > bay.y0 && y < 0.5f * (bay.y0 + bay.y1), "the head is in the upper half of its bay");
-        Test_Check(fabsf(x - 0.5f * (bay.x0 + bay.x1)) < 0.15f * (bay.x1 - bay.x0), "and in the middle of its width");
+        Test_Check(fabsf(x - 0.5f * (bay.x0 + bay.x1)) < 0.05f * (bay.x1 - bay.x0), "and in the middle of its width");
         pixel_of(feet, w, h, &x, &feet_y, &feet_depth);
         Test_Check(feet_y > bay.y1 && depth < feet_depth, "the feet are under the bay, and the face looks out of it");
         pixel_of(top, w, h, &x, &y, &depth);
-        Test_Check(y > bay.y0, "the top of the head is not cut");
+        Test_Check(y > bay.y0 && y < bay.y0 + 0.1f * (bay.y1 - bay.y0), "the feather has its room and no more");
+        pixel_of(chest, w, h, &x, &y, &depth);
+        Test_Check(y > 0.5f * (bay.y0 + bay.y1) && y < bay.y1, "the chest is in the lower half");
         pixel_of(waist, w, h, &x, &y, &depth);
-        Test_Check(y > 0.5f * (bay.y0 + bay.y1) && y < bay.y1 + 0.05f * (bay.y1 - bay.y0), "the bay ends near the waist");
+        Test_Check(y > bay.y1, "the bay ends over the waist");
     }
+}
+
+/* What a pack adds to the crop of its character: a turn, a zoom that keeps the feather in its place, and a move. */
+static void check_preview(void) {
+    const float w = 1920, h = 1080, cell = h / PREVIEW_GRID_ROWS;
+    const MenuScissorRect *panel = &g_menuPlayerScissorRects[0];
+    const MwuiRect cells = {(float)panel->left, (float)panel->top, (float)panel->right, (float)panel->bottom};
+    const MwuiRect bay = {cells.x0 * cell, cells.y0 * cell, cells.x1 * cell, cells.y1 * cell};
+    GameplayCamera *view = &g_gameSession.players->rendering;
+    view->fovY = CAMERA_MENU_FOVY;
+    view->aspect = 4.0f / 3.0f;
+    Camera_Perspective(view->viewProjection, NULL, view->fovY, view->aspect, 16.0f, 7168.0f, 1.0f);
+    view->viewProjection[0] = -view->viewProjection[0];
+    Test_Check(preview_fit(w, h, cells, bay, &g_selectPreviewFit), "the bay has pixels");
+    g_selectPreviewState.owner = 1;
+    static const Pack_Preview shown[] = {
+        {.zoom = 1}, {.zoom = 1.5f}, {.zoom = 1, .right = 0.25f, .up = 0.125f}, {.zoom = 1, .yaw = 30}};
+    float nose_x[4], nose_y[4], top_y[4], face[4];
+    for (int i = 0; i < 4; i++) {
+        float x, y, depth, top[3], side[3];
+        s_cast[0].preview = shown[i];
+        Fighter_DrawPortrait(PACK_CHARACTER_FIRST, 0);
+        const float *feet = &s_drawn[0][12], *nose = &s_drawn[1][12], *ahead = &s_drawn[0][8];
+        for (int k = 0; k < 3; k++) {
+            top[k] = feet[k] + s_drawn[0][4 + k] * 1.8f + ahead[k] * 0.1f; /* over the nose */
+            side[k] = nose[k] + ahead[k];                                 /* a metre before it */
+        }
+        pixel_of(nose, w, h, &nose_x[i], &nose_y[i], &depth);
+        pixel_of(top, w, h, &x, &top_y[i], &depth);
+        pixel_of(side, w, h, &face[i], &y, &depth);
+        face[i] -= nose_x[i];
+    }
+    s_cast[0].preview = shown[0];
+    const float bay_w = bay.x1 - bay.x0, bay_h = bay.y1 - bay.y0;
+    Test_Check(fabsf(top_y[1] - top_y[0]) < 1.0f && fabsf(nose_x[1] - nose_x[0]) < 1.0f, "a zoom keeps the top and the middle");
+    Test_Check(fabsf((nose_y[1] - top_y[1]) / (nose_y[0] - top_y[0]) - 1.5f) < 0.02f, "and draws the fighter larger");
+    Test_Check(fabsf(nose_x[2] - nose_x[0] - 0.25f * bay_w) < 1.0f, "a move to the right in shares of the width");
+    Test_Check(fabsf(nose_y[0] - nose_y[2] - 0.125f * bay_h) < 1.0f, "and up in shares of the height");
+    Test_Check(face[3] > face[0] && fabsf(nose_x[3] - nose_x[0]) < 1.0f, "a turn takes the face to the right, the head stays");
 }
 
 static bool stands_at(const float *matrix, float x, float y, float z) {
@@ -315,6 +358,8 @@ int main(void) {
     player.actor.animationMatrices = base;
     player.movementSpeed = 5.0f;
     player.sideSpeed = 20.0f;
+    for (int i = 0; i < CAST; i++)
+        s_cast[i].preview.zoom = 1.0f; /* as the reader of the packs leaves it */
     Fighter_Bind(&animation, &physics);
 
     Test_Check(!Fighter_BodyOf(&player, &body), "a base character has no look");
@@ -406,6 +451,7 @@ int main(void) {
     Test_Check(record.look == 0 && s_tries == 1, "a hidden character is not read again");
     Test_Check(Fighter_Ready(near), "a good look is ready");
     check_bays();
+    check_preview();
     Fighter_Shutdown();
     for (int i = 0; i < CAST; i++)
         Test_Check(!s_held[i], "shutdown releases every model");

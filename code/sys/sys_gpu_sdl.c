@@ -758,8 +758,8 @@ static bool run_once(SDL_GPUGraphicsPipeline *pipeline, SDL_GPUSampler *sampler)
             SDL_GPUBuffer *const storage[2] = {run_once_buffer, run_once_buffer};
             SDL_BindGPUFragmentStorageBuffers(pass, 0, storage, 2);
             const SDL_GPUTextureSamplerBinding white = {.texture = default_white, .sampler = sampler};
-            const SDL_GPUTextureSamplerBinding image[4] = {white, white, white, white};
-            SDL_BindGPUFragmentSamplers(pass, 0, image, 4);
+            const SDL_GPUTextureSamplerBinding image[5] = {white, white, white, white, white};
+            SDL_BindGPUFragmentSamplers(pass, 0, image, 5);
             SDL_DrawGPUPrimitives(pass, 3, 1, 0, 0);
             SDL_EndGPURenderPass(pass);
             SDL_GPUFence *fence = SDL_SubmitGPUCommandBufferAndAcquireFence(buffer);
@@ -1105,17 +1105,17 @@ static bool gpu_open(SDL_Window *win, bool headless, char *error, size_t size) {
                        ? SDL_GPU_TEXTUREFORMAT_D32_FLOAT
                        : SDL_GPU_TEXTUREFORMAT_D24_UNORM;
     vertex_shader = create_shader(triangle_vert, sizeof(triangle_vert), SDL_GPU_SHADERSTAGE_VERTEX, 1, 0, 1);
-    fragment_shaders[FRAG_FULL] = create_shader(triangle_frag, sizeof(triangle_frag), SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 4, 2);
+    fragment_shaders[FRAG_FULL] = create_shader(triangle_frag, sizeof(triangle_frag), SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 5, 2);
     fragment_shaders[FRAG_PLAIN] =
-        create_shader(triangle_plain_frag, sizeof(triangle_plain_frag), SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 4, 2);
+        create_shader(triangle_plain_frag, sizeof(triangle_plain_frag), SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 5, 2);
     fragment_shaders[FRAG_GLYPH] =
-        create_shader(triangle_glyph_frag, sizeof(triangle_glyph_frag), SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 4, 2);
+        create_shader(triangle_glyph_frag, sizeof(triangle_glyph_frag), SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 5, 2);
     fragment_shaders[FRAG_LIT_LOW] = create_shader(triangle_lit_low_frag, sizeof(triangle_lit_low_frag),
-                                                    SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 4, 2);
+                                                    SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 5, 2);
     fragment_shaders[FRAG_LIT_MEDIUM] = create_shader(triangle_lit_medium_frag, sizeof(triangle_lit_medium_frag),
-                                                    SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 4, 2);
+                                                    SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 5, 2);
     fragment_shaders[FRAG_LIT_HIGH] = create_shader(triangle_lit_high_frag, sizeof(triangle_lit_high_frag),
-                                                    SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 4, 2);
+                                                    SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 5, 2);
     bool shaders_ready = vertex_shader != NULL;
     for (size_t v = 0; v < FRAG_VARIANTS; ++v)
         shaders_ready = shaders_ready && fragment_shaders[v] != NULL;
@@ -1547,7 +1547,7 @@ static bool gpu_draw(const R_CommandList *commands) {
     SDL_GPURenderPass *pass = NULL;
     size_t group_end = 0;
     SDL_GPUGraphicsPipeline *bound_pipeline = NULL;
-    SDL_GPUTexture *bound_texture = NULL;
+    SDL_GPUTexture *bound_texture = NULL, *bound_normal = NULL;
     SDL_GPUSampler *bound_sampler = NULL;
     const R_LightSet *bound_lights = NULL;
     float bound_uniforms[SYS_MATERIAL_FLOATS];
@@ -1726,8 +1726,10 @@ static bool gpu_draw(const R_CommandList *commands) {
                     uniforms[36 + k] = (float)state.combine[k];
                 memcpy(uniforms + 52, state.tint_color, sizeof(state.tint_color));
                 uniforms[55] = state.tint_amount;
-                if (light_set)
+                if (light_set) {
                     Sys_GpuRigUniforms(uniforms, light_set, p_desc);
+                    Sys_GpuOwnLightUniforms(uniforms, p_desc, material);
+                }
                 /* A batch that repeats the last one's uniforms, pipeline, texture and sampler pushes and binds nothing,
                  * so a run of draws of one material costs the draw call alone. */
                 if (!have_uniforms || memcmp(bound_uniforms, uniforms, sizeof(uniforms)) != 0) {
@@ -1746,20 +1748,27 @@ static bool gpu_draw(const R_CommandList *commands) {
                                               ? default_white
                                               : resources.textures[material->texture_index];
                 SDL_GPUSampler *sampler = samplers[state.sampler.wrap_u][state.sampler.wrap_v][sampler_filter];
-                if (pipeline_changed || texture != bound_texture || sampler != bound_sampler || light_set != bound_lights) {
+                SDL_GPUTexture *normal = light_set && material->normal_map ? resources.textures[material->normal_map - 1u]
+                                                                           : default_white;
+                if (pipeline_changed || texture != bound_texture || normal != bound_normal || sampler != bound_sampler ||
+                    light_set != bound_lights) {
                     /* A frame with no shadow reads white, which is the depth of nothing in the way. */
                     const bool baked = light_set && light_set->linear;
                     SDL_GPUSampler *smooth = samplers[R_WRAP_CLAMP][R_WRAP_CLAMP][R_FILTER_LINEAR];
-                    const SDL_GPUTextureSamplerBinding bindings[4] = {
+                    const SDL_GPUTextureSamplerBinding bindings[5] = {
                         {.texture = texture, .sampler = sampler},
                         {.texture = light_set && light_set->tile_count ? shadow_atlas : default_white,
                          .sampler = samplers[R_WRAP_CLAMP][R_WRAP_CLAMP][R_FILTER_NEAREST]},
                         {.texture = baked ? resources.textures[light_set->bake_light] : default_white, .sampler = smooth},
                         {.texture = baked ? resources.textures[light_set->bake_visibility] : default_white,
-                         .sampler = smooth}};
-                    SDL_BindGPUFragmentSamplers(pass, 0, bindings, 4);
+                         .sampler = smooth},
+                        /* Smooth under every texture filter, or the light would jump at the edge of a texel. */
+                        {.texture = normal,
+                         .sampler = samplers[state.sampler.wrap_u][state.sampler.wrap_v][R_FILTER_LINEAR]}};
+                    SDL_BindGPUFragmentSamplers(pass, 0, bindings, 5);
                     ++frame_counts.sampler_binds;
                     bound_texture = texture;
+                    bound_normal = normal;
                     bound_sampler = sampler;
                     bound_lights = light_set;
                 }

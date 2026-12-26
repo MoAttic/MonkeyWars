@@ -272,8 +272,8 @@ static void test_register_and_views(void) {
     Pack_Model empty = {0};
     Test_Check(R_ModelRegister(&empty) == R_MODEL_INVALID, "an empty model is refused");
     Test_Check(R_ModelRegister(&f.model) == R_MODEL_INVALID, "a textured material with no image source is refused");
-    const R_ModelImageSource source = {image_load, image_release, nullptr};
-    Test_Check(R_ModelBindImages(&(R_ModelImageSource){nullptr, image_release, nullptr}) == MOTECH_ERR_INVALID,
+    const R_ModelImageSource source = {.load = image_load, .release = image_release, .user = nullptr};
+    Test_Check(R_ModelBindImages(&(R_ModelImageSource){.load = nullptr, .release = image_release, .user = nullptr}) == MOTECH_ERR_INVALID,
                "a source without load is refused");
     Test_Check(R_ModelBindImages(&source) == MOTECH_OK, "an image source binds");
     wall_name(&f, "images/world/missing.png");
@@ -1705,6 +1705,111 @@ static void test_rig_leaves_self_lit_surfaces(void) {
     R_LightsReset();
 }
 
+static int normal_loads;
+
+/**
+ * Image source: a map for images/world/mapped.png, a broken one for images/world/broken.png and none for the rest.
+ *
+ * @param user Unused.
+ * @param path Pack path of the image.
+ * @param out Receives the map.
+ * @return MOTECH_OK, MOTECH_ERR_FORMAT for the broken one or MOTECH_ERR_NOT_FOUND.
+ */
+static int normal_load(void *user, const char *path, Pack_Image *out) {
+    if (strcmp(path, "images/world/broken.png") == 0)
+        return MOTECH_ERR_FORMAT;
+    if (strcmp(path, "images/world/mapped.png") != 0)
+        return MOTECH_ERR_NOT_FOUND;
+    ++normal_loads;
+    return image_load(user, path, out);
+}
+
+/**
+ * A normal map shows under Dynamic level lighting with bump maps on and nowhere else. A preview and a pickup scale their
+ * own light by it, and a surface the level lights hands it to that light. A vertex with no normal then takes that of its faces.
+ */
+static void test_normal_maps(void) {
+    const R_ModelImageSource mapped = {.load = image_load, .release = image_release, .normal = normal_load};
+    const R_ModelImageSource plain = {.load = image_load, .release = image_release};
+    Test_Check(R_ModelBindImages(&mapped) == MOTECH_OK, "a source with maps binds");
+    Fixture f;
+    fixture_init(&f);
+    float authored[4][3] = {{0, 0, 1}, {0, 0, 0}, {0, 0, 1}, {0, 0, 1}};
+    f.model.normals = authored;
+    wall_name(&f, "images/world/broken.png");
+    Test_Check(R_ModelRegister(&f.model) == R_MODEL_INVALID, "a map that does not load is refused");
+    wall_name(&f, "images/world/wall.png");
+    const R_ModelHandle bare = R_ModelRegister(&f.model);
+    wall_name(&f, "images/world/mapped.png");
+    const R_ModelHandle model = R_ModelRegister(&f.model), twin = R_ModelRegister(&f.model);
+    Test_Check(bare != R_MODEL_INVALID && model != R_MODEL_INVALID && twin != R_MODEL_INVALID && normal_loads == 1,
+               "an image with a map loads it once, and one without needs none");
+    (void)snprintf(f.materials[1].normal_image, sizeof f.materials[1].normal_image, "images/world/named.png");
+    wall_name(&f, "images/world/wall.png");
+    const R_ModelHandle named = R_ModelRegister(&f.model);
+    Test_Check(named != R_MODEL_INVALID && normal_loads == 1, "a material names its own map");
+
+    view_with(0, 0.0f, 0.0f);
+    float bones[2][16];
+    translation(bones[0], 0.0f, 0.0f, 0.0f);
+    translation(bones[1], 0.0f, 0.0f, 0.0f);
+    const R_Rig rig = {.ambient = {0.5f, 0.5f, 0.5f}};
+    static const struct {
+        bool dynamic, bump, rig, preview, bright, weapon;
+        int which; /* 0 the mapped model, 1 the one with no map, 2 the one that names its map */
+        bool map, relief;
+        const char *what;
+    } rows[] = {{true, true, false, true, false, false, 0, true, true, "a preview with no level takes relief"},
+                {true, true, true, true, false, false, 0, true, true, "a preview over a level takes relief"},
+                {true, true, true, true, false, false, 2, true, true, "so does one whose material names the map"},
+                {true, true, true, false, true, false, 0, true, true, "a pickup takes relief"},
+                {true, true, true, false, false, false, 0, true, false, "a surface the level lights takes the map in that light"},
+                {true, true, true, true, false, false, 1, false, false, "an image with no map draws as before"},
+                {true, false, true, true, false, false, 0, false, false, "bump maps off show none"},
+                {false, true, false, true, false, false, 0, false, false, "without Dynamic none shows"},
+                {true, true, true, false, false, true, 0, false, false, "the weapon in the hand shows none"}};
+    for (size_t i = 0; i < sizeof rows / sizeof rows[0]; ++i) {
+        R_LightsReset();
+        R_LightsSetMode(rows[i].dynamic ? R_LIGHT_MODE_DYNAMIC : R_LIGHT_MODE_AUTHENTIC);
+        R_LightsSetBumpMaps(rows[i].bump);
+        R_LightsSetShadowQuality(R_SHADOW_OFF);
+        if (rows[i].rig)
+            R_RigSet(&rig);
+        else
+            R_RigClear();
+        R_ModelState s = plain_state(0);
+        s.preview = rows[i].preview;
+        s.bright = rows[i].bright;
+        s.lights = (R_LightState){.enabled = true, .ambient = {0.25f, 0.25f, 0.25f}, .diffuse_color = {0.5f, 0.5f, 0.5f},
+                                  .diffuse_direction = {0.0f, 0.0f, 1.0f}};
+        frame_open();
+        R_ModelWeaponSet(rows[i].weapon);
+        const R_ModelHandle handle = rows[i].which == 0 ? model : rows[i].which == 1 ? bare : named;
+        Test_Check(R_ModelDraw(handle, 1, bones, 2, &s) == MOTECH_OK, "a draw");
+        R_ModelWeaponSet(false);
+        R_FramePacket packet = {0};
+        frame_close(&packet);
+        const R_Pass *pass = &packet.list.passes[0];
+        Test_Check((pass->mesh.materials[0].normal_map != 0) == rows[i].map && pass->relief == rows[i].relief &&
+                       (!pass->relief || (pass->lit && pass->mesh.normals && pass->lighting.enabled)),
+                   rows[i].what);
+        if (rows[i].preview) {
+            /* The part draws the pack vertices 1, 3 and 2, and the first of them has no normal. */
+            const float want = rows[i].dynamic && rows[i].bump ? 0.75f : 0.25f;
+            Test_Check(near(pass->mesh.vertices[0].color[0], want) && near(pass->mesh.vertices[1].color[0], 0.75f),
+                       "a vertex with no normal takes that of its faces only where maps show");
+        }
+        R_FramePacketFree(&packet);
+    }
+    R_RigClear();
+    R_LightsReset();
+    R_ModelRelease(bare);
+    R_ModelRelease(model);
+    R_ModelRelease(twin);
+    R_ModelRelease(named);
+    Test_Check(R_ModelBindImages(&plain) == MOTECH_OK, "a source without maps binds");
+}
+
 /**
  * A picture between two built frames shows an owned draw between its last two poses, lit as it stands there, in the first
  * picture and in every replay. An untracked draw of the same frame stays where it was built, and so does a cut owner.
@@ -1805,6 +1910,7 @@ static void run(bool smp) {
     test_level_rig();
     test_rig_reads_mirrored_faces_outward();
     test_rig_leaves_self_lit_surfaces();
+    test_normal_maps();
     test_owner_poses();
     test_picture_phase();
     test_sky_and_ribbon();

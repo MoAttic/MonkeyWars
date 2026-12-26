@@ -28,12 +28,14 @@ RW_SAMPLER(2, 1) sampler2D shadow_atlas;
 /* The baked light of the level and the share of each of its lights that the walls let through. */
 RW_SAMPLER(2, 2) sampler2D bake_light;
 RW_SAMPLER(2, 3) sampler2D bake_visibility;
+/* The tangent space normal of the surface, linear, green up the image. */
+RW_SAMPLER(2, 4) sampler2D normal_map;
 /* The frame's lights, four vec4 each, and their shadow tiles, seven vec4 each (motech/shadow.h). Neither has a fixed count. */
 #if RW_SHADER_SPIRV
-layout(set = 2, binding = 4, std430) readonly buffer Lights {
+layout(set = 2, binding = 5, std430) readonly buffer Lights {
     vec4 data[];
 } lights;
-layout(set = 2, binding = 5, std430) readonly buffer Tiles {
+layout(set = 2, binding = 6, std430) readonly buffer Tiles {
     vec4 data[];
 } tiles;
 vec4 motech_light_at(int row) { return lights.data[row]; }
@@ -74,6 +76,9 @@ RW_UNIFORM_BLOCK(3, 0) Material {
     vec4 air[6];      /* rgb the weak light around a body from +x, -x, +y, -y, +z, -z */
     vec4 room;        /* x the number of lamps after the level lights whose light the baked walls hold already, y what a body
                          takes of the light of the level */
+    vec4 own_ambient;   /* rgb the even light of the draw, w the material has a normal map */
+    vec4 own_diffuse;   /* rgb the light of the draw from one side, w the colour takes relief under these two */
+    vec4 own_direction; /* xyz the way to that light */
 } material;
 /* The lights that a level has of its own: those that shine on its walls, and the lamps that its bake holds. */
 int level_total() { return int(material.rig_sky.w) + int(material.room.x); }
@@ -184,6 +189,38 @@ vec3 weapon_shots(int first, vec3 N, vec3 V, vec3 albedo, float exposure) {
 vec3 body_rim(vec3 N, vec3 V, vec3 albedo) {
     return motech_light_rim(N, V, material.rig_rim.rgb, material.rig_rim_aim.xyz) * albedo * 0.5;
 }
+/* The normal that the map gives a surface with the normal N. The tangents follow the texture on the screen, so a mirrored half
+ * needs none of its own and shows no seam. A flat texel, 128 128 255, gives N back. */
+vec3 surface_normal(vec3 N) {
+    if (material.own_ambient.w < 0.5) return N;
+    vec2 uv = vertex_uv * material.extra.zw;
+    vec3 tilt = (texture(normal_map, uv).xyz * 255.0 - vec3(128.0)) / 127.0;
+    vec3 dpdx = dFdx(vertex_world);
+    vec3 dpdy = dFdy(vertex_world);
+    vec3 r1 = cross(dpdy, N);
+    vec3 r2 = cross(N, dpdx);
+    float side = sign(dot(dpdx, r1));
+    vec2 duvdx = dFdx(uv);
+    vec2 duvdy = dFdy(uv);
+    vec3 right = side * (duvdx.x * r1 + duvdy.x * r2);
+    vec3 up = -side * (duvdx.y * r1 + duvdy.y * r2);
+    float longest = max(dot(right, right), dot(up, up));
+    if (longest < 1e-24) return N;
+    vec3 mapped = (right * tilt.x + up * tilt.y) * inversesqrt(longest) + N * tilt.z;
+    float len2 = dot(mapped, mapped);
+    return len2 > 1e-6 ? mapped * inversesqrt(len2) : N;
+}
+/* What the light of the draw gives a surface with the normal N, as R_LightShadeVertex has it. */
+vec3 own_light(vec3 N) {
+    return min(material.own_ambient.rgb + material.own_diffuse.rgb * max(dot(N, material.own_direction.xyz), 0.0), vec3(1.0));
+}
+/* The relief of a surface whose light is in its colour already. The small term keeps a face without light from flaring. */
+vec3 relief(vec3 shaded) {
+    float len2 = dot(vertex_normal, vertex_normal);
+    if (len2 < 0.01) return shaded;
+    vec3 N = vertex_normal * inversesqrt(len2);
+    return shaded * (own_light(surface_normal(N)) + vec3(0.02)) / (own_light(N) + vec3(0.02));
+}
 /* A surface that keeps its baked shade: bodies hold a share of it off, and the frame's other lights add to it. The sum bends
  * toward white and never reaches it, so no pool of light goes flat. */
 vec3 baked_surface(vec3 shaded, vec3 albedo) {
@@ -191,6 +228,7 @@ vec3 baked_surface(vec3 shaded, vec3 albedo) {
     if (len2 < 0.01) return shaded;
     vec3 N = vertex_normal * inversesqrt(len2);
     face_find(N);
+    N = surface_normal(N);
     vec3 V = eye_from(vertex_world);
     int level = int(material.rig_sky.w);
     bool weapon = material.light_info.w > 0.5;
@@ -300,6 +338,7 @@ vec3 level_surface(vec4 tex, vec3 shaded) {
     float len2 = dot(vertex_normal, vertex_normal);
     vec3 N = len2 < 0.01 ? vec3(0.0, 1.0, 0.0) : vertex_normal * (inversesqrt(len2) * material.rig_fog.w);
     face_find(N);
+    if (len2 >= 0.01) N = surface_normal(N);
     vec3 V = eye_from(vertex_world);
     vec3 around;
     if (wall) {
@@ -336,6 +375,7 @@ vec3 rig_surface(vec4 tex, vec3 shaded) {
     if (nlen2 < 0.01) return shaded;
     vec3 N = vertex_normal * (inversesqrt(nlen2) * material.rig_fog.w);
     face_find(N);
+    N = surface_normal(N);
     vec3 V = eye_from(vertex_world);
     float open = 1.0;
     bool weapon = material.light_info.w > 0.5;
@@ -346,8 +386,9 @@ vec3 rig_surface(vec4 tex, vec3 shaded) {
         if (weapon) hue = weapon_hue(hue);
         albedo = mix(tex.rgb * hue, material.tint.rgb, material.tint.a);
         open = mix(0.3, 1.0, smoothstep(0.0, 0.25, peak));
-        /* The weapon fills the view from a hand's length, where a bump from its texture reads as noise. */
-        if (material.rig_range.z > 0.5 && !weapon)
+        /* The weapon fills the view from a hand's length, where a bump from its texture reads as noise. A surface with a map
+         * has its relief from that. */
+        if (material.rig_range.z > 0.5 && !weapon && material.own_ambient.w < 0.5)
             N = bump_normal(N, vertex_world, dot(tex.rgb, vec3(0.299, 0.587, 0.114)));
     }
     vec3 color = albedo * motech_light_ambient(N, material.rig_sky.rgb, material.rig_ground.rgb) * open;
@@ -466,6 +507,7 @@ void main() {
     }
     bool rig = false;
 #if RW_HAS_LIGHTS
+    if (material.own_diffuse.w > 0.5) shaded.rgb = relief(shaded.rgb);
     rig = abs(material.rig_fog.w) > 0.5;
     if (rig && material.rig_fog.w < 1.5)
         shaded.rgb = material.level.x > 0.5 ? level_surface(tex, shaded.rgb) : rig_surface(tex, shaded.rgb);

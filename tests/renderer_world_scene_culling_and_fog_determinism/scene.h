@@ -128,7 +128,7 @@ static inline Scene scene_open(int fog_level) {
     scene_shutdown();
     Test_Check(R_FogSetLevel(fog_level), "the fog level is set");
     Test_Check(R_PluginBind(&scene_platform, false) == MOTECH_OK, "the platform binds");
-    const R_ModelImageSource source = {scene_image_load, scene_image_release, nullptr};
+    const R_ModelImageSource source = {.load = scene_image_load, .release = scene_image_release, .user = nullptr};
     Test_Check(R_ModelBindImages(&source) == MOTECH_OK, "the image source binds");
     Scene scene = {.solid = scene_model(R_ALPHA_OPAQUE),
                    .masked = scene_model(R_ALPHA_MASK),

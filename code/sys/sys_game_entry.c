@@ -857,6 +857,21 @@ static int model_image_load(void *user, const char *path, Pack_Image *out) {
 }
 
 /**
+ * Loads the normal map beside a model image from the mounted pack, where a mod layer overrides it.
+ *
+ * @param user The mounted file system.
+ * @param path Pack path of the image.
+ * @param out Receives the pixels.
+ * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for an image with no map, or the status of the failed load.
+ */
+static int model_normal_load(void *user, const char *path, Pack_Image *out) {
+    const int status = Pack_NormalLoad(user, path, out);
+    if (status != MOTECH_OK && status != MOTECH_ERR_NOT_FOUND)
+        (void)fprintf(stderr, "models: the normal map of %s did not load: %s\n", path, motech_status_name(status));
+    return status;
+}
+
+/**
  * Releases the pixels of an image model_image_load decoded.
  *
  * @param user Unused.
@@ -1569,7 +1584,8 @@ static void options_outputs(OptOutputs *out) {
  * @return MOTECH_OK, or the status of the first refused step with its name on stderr.
  */
 static int bind_assets(void) {
-    const R_ModelImageSource images = {.load = model_image_load, .release = model_image_release, .user = vfs};
+    const R_ModelImageSource images = {
+        .load = model_image_load, .release = model_image_release, .user = vfs, .normal = model_normal_load};
     int status = R_ModelBindImages(&images);
     if (status != MOTECH_OK) {
         (void)fprintf(stderr, "plugins: the model images were refused: %s\n", motech_status_name(status));

@@ -35,6 +35,14 @@ before the pass is built. A zero authored normal takes the ambient term alone, e
 light shades, where it keeps its stored colour. A draw with `state.vertex_light` gives the vertices the game lights itself the colours the game computed from its light volumes and baked light. The count
 must match the model's `lit_count`. Dynamic lights read flat face normals on parts the game lights or no light shades.
 
+An image `textures/world/<name>.png` can have a normal map beside it, `<name>_normal.png`: tangent space, linear, green up
+the image, 128 128 255 for flat. A mod layer overrides one like any other file, and a material of a model can name its own
+as the glTF `normalTexture`. Maps show under Dynamic level lighting with bump maps on (`r_levelDynamicLighting`,
+`r_bumpMaps`) and leave every other picture as it was. A surface the level lights takes the mapped normal in that light. A
+preview or a pickup marks its pass `relief`: the shader scales its colour by what the light of the draw gives the mapped
+normal over what it gives the plain one, so a flat texel keeps its colour. There a vertex with no normal takes the mean of
+the faces around it, by area. The first person weapon shows no map.
+
 Lit passes carry the frame's lights, the level's first, then the world's, then those of the viewmodel. A draw with
 `state.caster` belongs to that body. `R_ModelFrameFinish` puts a box around each body and has MoTech plan one shadow tile
 for each light and body. The device then draws the body's own triangles into the tile, so a shadow has the shape of the

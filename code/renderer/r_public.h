@@ -112,6 +112,9 @@ typedef struct {
     uint32_t filter;
     uint32_t alpha_mode;
     float alpha_cutoff;
+    /* The texture of the normal map, counted from 1 so that zero is a surface with none. It is read with the coordinates and
+     * the wrap of the image, by a lit pass only. */
+    uint32_t normal_map;
 } R_Material;
 typedef struct {
     uint32_t wrap_u;
@@ -293,6 +296,10 @@ typedef struct R_Pass {
     /* A rig pass whose surface is self lit, its colour has no shade term: it takes the rig's atmosphere and none of its
      * light or shadow, so it glows as bright as without the rig. */
     bool self_lit;
+    /* The vertex colours hold the shade of lighting, or paint that shows as if under it, and no light of the level. The
+     * normal map of a material then scales the colour by what lighting gives the mapped normal over what it gives the plain
+     * one, so a flat texel keeps its colour. Only a lit pass may set it. */
+    bool relief;
     /* A pass of the menu's 3D previews: the frame draws it over the 2D draws and not under them. */
     bool overlay;
     /* The vertices move between two pictures of one frame (R_ModelsPose). The pass joins no other, so a picture finds them

@@ -128,6 +128,13 @@ static struct {
     bool casts; /* the first pass is the body that the shadow tiles name */
 } rig_marks;
 
+/* The normal map of every pass of the next frames, counted from 1, or 0, and the light of a relief pass. */
+static struct {
+    uint32_t map;
+    bool relief;
+    float toward[3];
+} map_marks;
+
 /* Builds the passes for the draws, uploads the texture table when it changed, draws, and reads the frame back. */
 static unsigned char *render(R_Build *build, const R_Draw *const *draws, size_t count, uint32_t filter,
                              const char *path, unsigned *width, unsigned *height) {
@@ -143,6 +150,17 @@ static unsigned char *render(R_Build *build, const R_Draw *const *draws, size_t 
     for (size_t i = 0; ok && rig_marks.on && i < list.pass_count; ++i) {
         list.passes[i].rig = list.passes[i].lit;
         list.passes[i].self_lit = list.passes[i].lit && rig_marks.self_lit;
+    }
+    static R_Material mapped;
+    for (size_t i = 0; ok && map_marks.map && i < list.pass_count; ++i) {
+        R_Pass *pass = &list.passes[i];
+        check(pass->mesh.material_count == 1, "a mapped draw has one material");
+        mapped = pass->mesh.materials[0];
+        mapped.normal_map = map_marks.map;
+        pass->mesh.materials = &mapped;
+        pass->relief = map_marks.relief;
+        pass->lighting = (R_LightState){.enabled = true, .ambient = {0.2f, 0.2f, 0.2f}, .diffuse_color = {0.6f, 0.6f, 0.6f}};
+        memcpy(pass->lighting.diffuse_direction, map_marks.toward, sizeof map_marks.toward);
     }
     if (ok && build->table_changed) {
         R_Mesh resources = R_BuildResources(build);
@@ -538,6 +556,71 @@ int main(int argc, char **argv) {
         expect_pixel(pixels, w, 64, 128, 213, 237, 121, 3, "a surface keeps its colour under a close flash");
         free(pixels);
     }
+    /* A normal map over a face toward +z, whose image is upright. A texel of red 228 leans the normal by 0.788 to the right
+     * of the image and one of green 228 to its top. The light of the draw is 0.2 from all sides and 0.6 from one. Along the
+     * face it gives the plain normal 0.2 and the leaning one 0.673, so relief turns 0.2 into 0.2 * 0.693 / 0.22, which is
+     * 161. A light the normal leans away from adds nothing, 51, and a flat texel changes nothing at all. A mirrored image
+     * leans the other way. */
+    static const uint8_t lean_right[4] = {228, 128, 206, 255}, lean_up[4] = {128, 228, 206, 255},
+                         no_lean[4] = {128, 128, 255, 255};
+    const R_TextureHandle right_map = R_RegisterTexture(1, 1, lean_right), up_map = R_RegisterTexture(1, 1, lean_up),
+                          flat_map = R_RegisterTexture(1, 1, no_lean);
+    static const R_LightSet no_set = {0};
+    const float dim[4] = {0.2f, 0.2f, 0.2f, 1.0f};
+    const struct {
+        R_TextureHandle map;
+        bool mirrored;
+        float toward[3];
+        int level;
+        const char *what;
+    } relief_rows[] = {{right_map, false, {1, 0, 0}, 161, "red leans to the right of the image"},
+                       {right_map, false, {-1, 0, 0}, 51, "and not to its left"},
+                       {right_map, true, {1, 0, 0}, 51, "a mirrored image leans the other way"},
+                       {right_map, true, {-1, 0, 0}, 161, "with the same strength"},
+                       {up_map, false, {0, 1, 0}, 161, "green leans to the top of the image"},
+                       {up_map, false, {0, -1, 0}, 51, "and not to its foot"},
+                       {flat_map, false, {0.6f, 0, 0.8f}, 51, "a flat texel keeps the colour"}};
+    for (size_t i = 0; i < sizeof relief_rows / sizeof relief_rows[0]; ++i) {
+        make_quad(&skin, -0.9f, -0.4f, -0.1f, 0.4f, 0.0f, dim);
+        for (int v = 0; relief_rows[i].mirrored && v < 4; ++v)
+            skin.vertices[v].uv[0] = 1.0f - skin.vertices[v].uv[0];
+        map_marks.map = relief_rows[i].map + 1u;
+        map_marks.relief = true;
+        memcpy(map_marks.toward, relief_rows[i].toward, sizeof map_marks.toward);
+        R_BuildSetLights(&build, &no_set);
+        check(motech_text_format(path, sizeof(path), "%s-relief%zu.ppm", argv[1], i) == MOTECH_OK, "the frame path fits");
+        pixels = render(&build, skin_only, 1, R_TEXFILTER_HARDWARE, path, &w, &h);
+        if (pixels) {
+            expect_pixel(pixels, w, 64, 128, relief_rows[i].level, relief_rows[i].level, relief_rows[i].level, 3,
+                         relief_rows[i].what);
+            free(pixels);
+        }
+    }
+    /* Under the level's own sun the map leans the normal in that light. The sun of 0.6 stands at a cosine of 0.8 to the face
+     * and 0.965 to the leaning normal, over a sky of 0.2: 0.4 * 0.68 is 69 and 0.4 * 0.779 is 79. */
+    const MoTechLightRow low_sun = {.radiance = {1.8849556f, 1.8849556f, 1.8849556f}, .direction = {-0.6f, 0.0f, -0.8f},
+                                    .outer_cosine = -2.0f};
+    const R_LightSet sunny = {.lights = &low_sun, .light_count = 1, .world_light_count = 1, .rig_count = 1,
+                              .camera = {-49.6f, 0.0f, 300.0f}, .rig_sky = {0.2f, 0.2f, 0.2f},
+                              .rig_ground = {0.2f, 0.2f, 0.2f}, .rig_ceiling = 1.0f, .rig_fog_near = 100000.0f,
+                              .rig_fog_far = 200000.0f, .rig_on = true};
+    R_BuildSetLights(&build, &sunny);
+    make_quad(&skin, -0.9f, -0.4f, -0.1f, 0.4f, 0.0f, grey);
+    map_marks.relief = false;
+    rig_marks.on = true;
+    rig_marks.self_lit = false;
+    for (int lean = 0; lean < 2; ++lean) {
+        map_marks.map = (lean ? right_map : flat_map) + 1u;
+        check(motech_text_format(path, sizeof(path), "%s-mapped-rig%d.ppm", argv[1], lean) == MOTECH_OK, "the frame path fits");
+        pixels = render(&build, skin_only, 1, R_TEXFILTER_HARDWARE, path, &w, &h);
+        if (pixels) {
+            const int want = lean ? 79 : 69;
+            expect_pixel(pixels, w, 64, 128, want, want, want, 3, "the light of the level reads the mapped normal");
+            free(pixels);
+        }
+    }
+    rig_marks.on = false;
+    map_marks.map = 0;
     /* The first person weapon never shows darker than its floor. A black vertex colour on the untextured (white) quad
      * reads 0.26, which is 66, seen face on, and 0.56, which is 143, seen edge on, where the outline lift is full. The
      * world quad beside it stays black. */

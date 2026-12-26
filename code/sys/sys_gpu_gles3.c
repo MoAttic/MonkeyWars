@@ -50,7 +50,7 @@ enum { kDataWidth = 1024 };
 static GLuint *textures;
 static size_t texture_count;
 static GLint color_location, light_location, tile_location, atlas_location, shadow_color_location;
-static GLint bake_light_location, bake_visibility_location;
+static GLint bake_light_location, bake_visibility_location, normal_map_location;
 static int target_width, target_height, target_samples;
 static bool target_ready;
 static int max_texture_size = 4096, max_samples = 1;
@@ -448,6 +448,7 @@ static bool gpu_open(SDL_Window *win, bool headless, char *error, size_t size) {
     atlas_location = glGetUniformLocation(program, "shadow_atlas");
     bake_light_location = glGetUniformLocation(program, "bake_light");
     bake_visibility_location = glGetUniformLocation(program, "bake_visibility");
+    normal_map_location = glGetUniformLocation(program, "normal_map");
     shadow_program = link_program(shadow_vert, sizeof(shadow_vert), shadow_frag, sizeof(shadow_frag));
     if (!shadow_program)
         return Sys_VideoFail("compile and link the shadow program");
@@ -756,6 +757,7 @@ static bool draw_held(const R_CommandList *commands) {
     glUniform1i(atlas_location, 3);
     glUniform1i(bake_light_location, 4);
     glUniform1i(bake_visibility_location, 5);
+    glUniform1i(normal_map_location, 6);
     glBindBufferBase(GL_UNIFORM_BUFFER, 0, camera_block);
     glBindBufferBase(GL_UNIFORM_BUFFER, 1, material_block);
     glActiveTexture(GL_TEXTURE1);
@@ -778,7 +780,7 @@ static bool draw_held(const R_CommandList *commands) {
     glActiveTexture(GL_TEXTURE0);
     glBindFramebuffer(GL_FRAMEBUFFER, multisampled ? msaa_fbo : target_fbo);
     glEnable(GL_SCISSOR_TEST);
-    GLuint bound_texture = 0, bound_sampler = 0;
+    GLuint bound_texture = 0, bound_sampler = 0, bound_normal = 0, bound_normal_sampler = 0;
     /* The bytes of the last material block, compared as words so no float is compared through memory. */
     uint32_t bound_uniforms[SYS_MATERIAL_FLOATS];
     bool have_uniforms = false;
@@ -925,8 +927,10 @@ static bool draw_held(const R_CommandList *commands) {
                 uniforms[36 + k] = (float)state.combine[k];
             memcpy(uniforms + 52, state.tint_color, sizeof(state.tint_color));
             uniforms[55] = state.tint_amount;
-            if (light_set)
+            if (light_set) {
                 Sys_GpuRigUniforms(uniforms, light_set, p_desc);
+                Sys_GpuOwnLightUniforms(uniforms, p_desc, material);
+            }
             /* A batch that repeats the last one's uniforms, texture and sampler sets nothing again. */
             uint32_t words[SYS_MATERIAL_FLOATS];
             static_assert(sizeof words == sizeof uniforms, "one word per uniform");
@@ -948,6 +952,19 @@ static bool draw_held(const R_CommandList *commands) {
             if (sampler != bound_sampler) {
                 glBindSampler(0, sampler);
                 bound_sampler = sampler;
+            }
+            const GLuint normal = light_set && material->normal_map ? textures[material->normal_map - 1u] : white_texture;
+            /* Smooth under every texture filter, or the light would jump at the edge of a texel. */
+            const GLuint normal_sampler = samplers[state.sampler.wrap_u][state.sampler.wrap_v][R_FILTER_LINEAR];
+            if (normal != bound_normal) {
+                glActiveTexture(GL_TEXTURE6);
+                glBindTexture(GL_TEXTURE_2D, normal);
+                glActiveTexture(GL_TEXTURE0);
+                bound_normal = normal;
+            }
+            if (normal_sampler != bound_normal_sampler) {
+                glBindSampler(6, normal_sampler);
+                bound_normal_sampler = normal_sampler;
             }
             glDrawElements(GL_TRIANGLES, (GLsizei)batch->index_count, GL_UNSIGNED_INT,
                            (const void *)((size_t)index_offsets[p] + (size_t)batch->first_index * sizeof(uint32_t)));

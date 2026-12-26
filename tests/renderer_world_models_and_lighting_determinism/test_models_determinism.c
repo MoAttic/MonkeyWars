@@ -120,7 +120,7 @@ static R_ModelHandle register_model(void) {
                               .materials = materials,
                               .material_count = 2,
                               .bone_count = 2};
-    Test_Check(R_ModelBindImages(&(R_ModelImageSource){image_load, image_release, NULL}) ==
+    Test_Check(R_ModelBindImages(&(R_ModelImageSource){.load = image_load, .release = image_release, .user = NULL}) ==
                    MOTECH_OK,
                "the image source binds");
     const R_ModelHandle handle = R_ModelRegister(&model);

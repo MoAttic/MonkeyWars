@@ -34,8 +34,11 @@ typedef struct R_ModelImageSource {
     int (*load)(void *user, const char *path, Pack_Image *out);
     /** Releases the pixels load allocated. */
     void (*release)(void *user, Pack_Image *image);
-    /** Passed to both calls. */
+    /** Passed to every call. */
     void *user;
+    /** Loads the normal map that belongs to the pack image at path. Returns MOTECH_ERR_NOT_FOUND for an image with none. A
+     * source whose images have no maps leaves it null. */
+    int (*normal)(void *user, const char *path, Pack_Image *out);
 } R_ModelImageSource;
 
 /** The texture variation of a draw that steps through the images of a material by the game clock and names none. */

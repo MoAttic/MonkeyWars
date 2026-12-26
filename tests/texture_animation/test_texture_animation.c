@@ -423,7 +423,7 @@ int main(void)
                            .set_render_size = fake_size_set};
     Com_RngReseed(7);
     Test_Check(R_PluginBind(&sys, false) == MOTECH_OK, "the fake platform binds");
-    Test_Check(R_ModelBindImages(&(R_ModelImageSource){image_load, image_release, nullptr}) == MOTECH_OK, "images bind");
+    Test_Check(R_ModelBindImages(&(R_ModelImageSource){.load = image_load, .release = image_release, .user = nullptr}) == MOTECH_OK, "images bind");
     Test_Check(Com_ThreadsStart(&(Com_ThreadingSettings){.worker_threads = 0}), "the job pool starts");
     Geometry_ModelsBind(vfs);
     Geometry_ModelKeyRegister(BLADE_KEY, BLADE_MODEL);

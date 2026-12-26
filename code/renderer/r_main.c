@@ -112,6 +112,7 @@ static bool mesh_shape_ok(const R_Mesh *mesh) {
         const R_Material *material = &mesh->materials[i];
         if ((material->texture_index != R_TEXTURE_NONE &&
              material->texture_index >= mesh->texture_count) ||
+            material->normal_map > mesh->texture_count ||
             material->wrap_u > R_WRAP_MIRROR || material->wrap_v > R_WRAP_MIRROR ||
             material->filter > R_FILTER_LINEAR || material->alpha_mode > R_ALPHA_BLEND ||
             !isfinite(material->alpha_cutoff) || material->alpha_cutoff < 0.0f ||
@@ -330,7 +331,8 @@ static bool mesh_textures_ok(const R_Mesh *mesh) {
     if (!mesh_table_ok(mesh))
         return false;
     for (size_t i = 0; i < mesh->material_count; ++i)
-        if (mesh->materials[i].texture_index != R_TEXTURE_NONE && mesh->materials[i].texture_index >= mesh->texture_count)
+        if ((mesh->materials[i].texture_index != R_TEXTURE_NONE && mesh->materials[i].texture_index >= mesh->texture_count) ||
+            mesh->materials[i].normal_map > mesh->texture_count)
             return false;
     return true;
 }
@@ -342,6 +344,7 @@ static bool pass_ok(const R_Pass *pass, R_Checked known) {
         !finite_array(pass->projection.matrix, 16) || !R_ValidateViewport(&pass->viewport) ||
         !R_ValidateScissor(&pass->scissor) || !R_ValidateFog(&pass->fog) ||
         !R_ValidateLight(&pass->lighting) || pass->texture_filter > R_TEXFILTER_POINT ||
+        (pass->relief && !pass->lit) ||
         (pass->draw_state_count > 0 && !pass->draw_states))
         return false;
     for (size_t i = 0; known != R_CHECKED_ALL && i < pass->draw_state_count; ++i)
@@ -443,14 +446,20 @@ static bool is_joined(const PassBlock *block, const R_Pass *last) {
     return block->used && last->has_mesh && last->mesh.vertices == block->slots[block->used - 1].vertices;
 }
 
-/* True when next draws exactly as it would at the end of last. lighting is not compared: a pass's light state is already
- * in its vertex colours and no backend reads it. */
+static bool light_equal(const R_LightState *a, const R_LightState *b) {
+    return a->enabled == b->enabled && floats_equal(a->ambient, b->ambient, 3) &&
+           floats_equal(a->diffuse_color, b->diffuse_color, 3) && floats_equal(a->diffuse_direction, b->diffuse_direction, 3);
+}
+
+/* True when next draws exactly as it would at the end of last. lighting is compared for relief alone: the light state of any
+ * other pass is already in its vertex colours and no backend reads it. */
 static bool joins(const R_Pass *last, const R_Pass *next) {
     if (!last->has_mesh || !next->has_mesh || last->moves || next->moves || next->clear_flags != R_CLEAR_NONE || last->overlay != next->overlay ||
         last->lit != next->lit || last->weapon_pass != next->weapon_pass || last->body != next->body ||
         last->shadow_caster != next->shadow_caster || last->baked != next->baked ||
         last->body_light != next->body_light ||
         last->rig != next->rig || last->rig_inward != next->rig_inward || last->self_lit != next->self_lit ||
+        last->relief != next->relief || (next->relief && !light_equal(&last->lighting, &next->lighting)) ||
         last->texture_filter != next->texture_filter || last->mesh.textures != next->mesh.textures ||
         last->mesh.texture_count != next->mesh.texture_count ||
         (uint64_t)last->mesh.vertex_count + next->mesh.vertex_count > UINT32_MAX ||
@@ -516,6 +525,7 @@ static void joined_append(Joined *slot, R_Pass *into, const R_Pass *from) {
         const R_Material *material = &from->mesh.materials[batch->material_index];
         const R_DrawState state = batch_state(from, batch);
         if (count && slot->materials[count - 1].texture_index == material->texture_index &&
+            slot->materials[count - 1].normal_map == material->normal_map &&
             R_DrawStateEqual(&slot->states[count - 1], &state)) {
             slot->batches[count - 1].index_count += batch->index_count;
             continue;

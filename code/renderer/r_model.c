@@ -55,6 +55,7 @@ typedef struct ModelPart {
 /** The registered image of every texture variation of one material. */
 typedef struct Variations {
     R_TextureHandle *textures; /* nullptr for an untextured material */
+    uint32_t *normals;         /* the normal map of each image as R_Material.normal_map names it, 0 for none */
     uint32_t count;
     uint32_t frame_ticks;
 } Variations;
@@ -198,6 +199,7 @@ typedef struct FrameLights {
     const R_LevelLight *level; /* of a level with a light profile under Dynamic, else null */
     LightNote *notes;
     float fog[3]; /* the fog colour of the level before it follows the light */
+    bool relief;                /* surfaces with a normal map show it: Dynamic level lighting with bump maps on */
     float dark[R_LEVEL_LIGHTS]; /* how dark the shadow of each level light is */
     bool casting;         /* bodies cast shadows in this frame */
     bool weapon_lighting; /* off, the first person weapon takes no dynamic light and keeps its baked shade */
@@ -358,6 +360,17 @@ static void part_free(ModelPart *part) {
 }
 
 /**
+ * Frees the textures and maps named for one material.
+ *
+ * @param v Variations to empty.
+ */
+static void variations_free(Variations *v) {
+    free(v->textures);
+    free(v->normals);
+    *v = (Variations){0};
+}
+
+/**
  * Frees the storage of one model.
  *
  * @param model Model to empty. The slot becomes free.
@@ -367,7 +380,7 @@ static void model_free(Model *model) {
         part_free(&model->parts[i]);
     free(model->parts);
     for (uint32_t i = 0; model->variations && i < model->material_count; ++i)
-        free(model->variations[i].textures);
+        variations_free(&model->variations[i]);
     free(model->variations);
     free(model->materials);
     free(model->states);
@@ -425,7 +438,8 @@ static bool material_ok(const R_MaterialDef *material) {
     for (uint32_t i = 0; i < material->image_count; ++i)
         if (!material->images[i][0] || !memchr(material->images[i], '\0', sizeof material->images[i]))
             return false;
-    return material->wrap_u <= R_WRAP_MIRROR && material->wrap_v <= R_WRAP_MIRROR &&
+    return memchr(material->normal_image, '\0', sizeof material->normal_image) &&
+           material->wrap_u <= R_WRAP_MIRROR && material->wrap_v <= R_WRAP_MIRROR &&
            material->filter <= R_FILTER_LINEAR && material->alpha_mode <= R_ALPHA_BLEND &&
            material->blend_mode <= R_BLEND_SCREEN && material->cull_mode <= R_CULL_BACK &&
            isfinite(material->alpha_cutoff) && material->alpha_cutoff >= 0.0f && material->alpha_cutoff <= 1.0f;
@@ -492,6 +506,30 @@ static bool loaded_keep(const char *path, R_TextureHandle texture) {
 }
 
 /**
+ * Registers a loaded image, remembers it and releases its pixels.
+ *
+ * @param key What it is remembered as.
+ * @param loaded_image Image the source loaded.
+ * @param texture Receives the texture handle.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID for an image with no pixels, or MOTECH_ERR_NOMEM.
+ */
+static int image_register(const char *key, Pack_Image *loaded_image, R_TextureHandle *texture) {
+    const Pack_Image image = *loaded_image;
+    int result = MOTECH_OK;
+    if (!image.rgba || image.width == 0 || image.height == 0) {
+        result = fail(MOTECH_ERR_INVALID, "a material image has no pixels");
+    } else {
+        *texture = R_RegisterTexture(image.width, image.height, image.rgba);
+        if (*texture == R_TEXTURE_NONE)
+            result = fail(MOTECH_ERR_NOMEM, "the texture registry refused a material image");
+        else if (!loaded_keep(key, *texture))
+            result = fail(MOTECH_ERR_NOMEM, "no memory to remember a material image");
+    }
+    images.release(images.user, loaded_image);
+    return result;
+}
+
+/**
  * Loads and registers one image of a pack material. A path loads once: the models of a level share their images, and a
  * second decode of one costs a read of the pack.
  *
@@ -509,22 +547,49 @@ static int material_texture(const char *path, R_TextureHandle *texture) {
     const int status = images.load(images.user, path, &image);
     if (status != MOTECH_OK)
         return fail(status < 0 ? status : MOTECH_ERR_IO, "a material image could not be loaded");
-    int result = MOTECH_OK;
-    if (!image.rgba || image.width == 0 || image.height == 0) {
-        result = fail(MOTECH_ERR_INVALID, "a material image has no pixels");
-    } else {
-        *texture = R_RegisterTexture(image.width, image.height, image.rgba);
-        if (*texture == R_TEXTURE_NONE)
-            result = fail(MOTECH_ERR_NOMEM, "the texture registry refused a material image");
-        else if (!loaded_keep(path, *texture))
-            result = fail(MOTECH_ERR_NOMEM, "no memory to remember a material image");
-    }
-    images.release(images.user, &image);
-    return result;
+    return image_register(path, &image, texture);
 }
 
 /**
- * Loads and registers the image of every texture variation of a pack material.
+ * Finds the normal map of one image of a pack material: the one the material names, else the one beside the image.
+ *
+ * @param material Pack material that material_ok accepts.
+ * @param path Pack path of the image.
+ * @param map Receives the map as R_Material.normal_map names it, 0 for an image with none.
+ * @return MOTECH_OK, the failure of the load, or MOTECH_ERR_NOMEM.
+ */
+static int material_normal(const R_MaterialDef *material, const char *path, uint32_t *map) {
+    R_TextureHandle texture = R_TEXTURE_NONE;
+    *map = 0;
+    if (material->normal_image[0]) {
+        const int named = material_texture(material->normal_image, &texture);
+        if (named == MOTECH_OK)
+            *map = texture + 1u;
+        return named;
+    }
+    if (!images.normal)
+        return MOTECH_OK;
+    /* No pack path holds a colon, so the map never answers for an image. */
+    char key[PACK_IMAGE_PATH_BYTES + 8];
+    (void)snprintf(key, sizeof key, "normal:%s", path);
+    texture = loaded_find(key);
+    if (texture == R_TEXTURE_NONE) {
+        Pack_Image image = {0};
+        const int status = images.normal(images.user, path, &image);
+        if (status == MOTECH_ERR_NOT_FOUND)
+            return MOTECH_OK;
+        if (status != MOTECH_OK)
+            return fail(status < 0 ? status : MOTECH_ERR_IO, "a normal map could not be loaded");
+        const int kept = image_register(key, &image, &texture);
+        if (kept != MOTECH_OK)
+            return kept;
+    }
+    *map = texture + 1u;
+    return MOTECH_OK;
+}
+
+/**
+ * Loads and registers the image of every texture variation of a pack material, and their normal maps.
  *
  * @param material Pack material that material_ok accepts.
  * @param out Receives the variations, empty for an untextured material. The caller frees its textures, also on failure.
@@ -535,10 +600,14 @@ static int variations_load(const R_MaterialDef *material, Variations *out) {
     if (!material->image_count)
         return MOTECH_OK;
     out->textures = malloc((size_t)material->image_count * sizeof *out->textures);
-    if (!out->textures)
+    out->normals = calloc(material->image_count, sizeof *out->normals);
+    if (!out->textures || !out->normals)
         return MOTECH_ERR_NOMEM;
     for (; out->count < material->image_count; ++out->count) {
-        const int status = material_texture(material->images[out->count], &out->textures[out->count]);
+        const char *path = material->images[out->count];
+        int status = material_texture(path, &out->textures[out->count]);
+        if (status == MOTECH_OK)
+            status = material_normal(material, path, &out->normals[out->count]);
         if (status != MOTECH_OK)
             return status;
     }
@@ -548,18 +617,14 @@ static int variations_load(const R_MaterialDef *material, Variations *out) {
 /**
  * Picks the image a draw shows of a material.
  *
- * @param v Variations of the material.
+ * @param v Variations of a textured material.
  * @param state Draw state that names the variation, and the clock R_VARIATION_CYCLE steps by.
- * @return The texture, or R_TEXTURE_NONE for an untextured material.
+ * @return The number of the image, below v->count.
  */
-static R_TextureHandle variation_texture(const Variations *v, const R_ModelState *state) {
-    if (!v->count)
-        return R_TEXTURE_NONE;
+static uint32_t variation_pick(const Variations *v, const R_ModelState *state) {
     if (v->count == 1)
-        return v->textures[0];
-    if (state->variation >= 0)
-        return v->textures[(uint32_t)state->variation % v->count];
-    return v->textures[state->clock / v->frame_ticks % v->count];
+        return 0;
+    return (state->variation >= 0 ? (uint32_t)state->variation : state->clock / v->frame_ticks) % v->count;
 }
 
 /**
@@ -1183,6 +1248,7 @@ static void lights_fill(void) {
     R_Rig rig;
     set->rig_ceiling = 1.0f;
     set->exposure = 1.0f;
+    frame_lights.relief = lf.mode == R_LIGHT_MODE_DYNAMIC && lf.bump_maps;
     frame_lights.level = lf.mode == R_LIGHT_MODE_DYNAMIC ? R_LevelLightGet() : nullptr;
     if (frame_lights.level) {
         const R_LevelLight *on = frame_lights.level;
@@ -2239,8 +2305,12 @@ static int submit(const DrawArgs *args) {
         pass.rig = frame_lights.set.rig_on && !s->overlay && !s->preview;
         pass.rig_inward = pass.rig && args->inward;
         pass.self_lit = pass.rig && (s->bright || !mix_shaded(s->mix));
+        /* A preview has the shade of its own light in its colours, and a pickup shows its paint as if under it. A mapped
+         * surface that the level lights takes the map in that light instead. */
+        pass.relief = args->material->normal_map != 0 && s->lights.enabled && !s->vertex_light && mix_shaded(s->mix) &&
+                      (!pass.rig || pass.self_lit);
         /* The weapon keeps its key light with no light in the frame, so its shade does not jump with the first one. */
-        if (frame_lights.set.light_count > 0 || pass.rig || weapon_pass) {
+        if (frame_lights.set.light_count > 0 || pass.rig || weapon_pass || pass.relief) {
             pass.lit = true;
             pass.weapon_pass = weapon_pass;
             pass.body = args->body && !weapon_pass;
@@ -2291,6 +2361,10 @@ static void vertex_shade(const ModelPart *p, uint32_t v, const float m[16], cons
     if (!state->lights.enabled)
         return;
     const float *n = p->shade_normals[v];
+    /* The original gives a vertex with no normal the ambient light alone, which stands out as a dark corner beside a mapped
+     * face. Where maps show, it takes the mean of the faces around it, each by its area. */
+    if (frame_lights.relief && !state->level && n[0] == 0.0f && n[1] == 0.0f && n[2] == 0.0f)
+        n = p->normals[v];
     const float n_world[3] = {m[0] * n[0] + m[4] * n[1] + m[8] * n[2], m[1] * n[0] + m[5] * n[1] + m[9] * n[2],
                               m[2] * n[0] + m[6] * n[1] + m[10] * n[2]};
     R_LightShadeVertex(&state->lights, n_world, color);
@@ -2715,7 +2789,15 @@ static const R_BodyLight *body_light_of(const R_Vertex *vertices, uint32_t count
 static int draw_placed(const Model *model, uint32_t part, const Placement *at, const R_ModelState *state) {
     const ModelPart *p = &model->parts[part];
     lights_fill();
-    const bool lit = frame_lights.set.light_count > 0 || frame_lights.set.rig_on ||
+    R_Material material = model->materials[p->material];
+    const Variations *shown = &model->variations[p->material];
+    if (shown->count) {
+        const uint32_t pick = variation_pick(shown, state);
+        material.texture_index = shown->textures[pick];
+        /* The weapon fills the view from a hand's length, where relief from a small image reads as noise. */
+        material.normal_map = frame_lights.relief && !weapon_pass ? shown->normals[pick] : 0u;
+    }
+    const bool lit = frame_lights.set.light_count > 0 || frame_lights.set.rig_on || material.normal_map != 0 ||
                      (weapon_pass && frame_lights.weapon_lighting);
     const bool linear = frame_lights.level != nullptr && !state->overlay && !state->preview;
     const bool painted = frame_lights.set.rig_on && !state->overlay && !state->preview;
@@ -2739,8 +2821,6 @@ static int draw_placed(const Model *model, uint32_t part, const Placement *at, c
             view->has_world = true;
         }
     }
-    R_Material material = model->materials[p->material];
-    material.texture_index = variation_texture(&model->variations[p->material], state);
     /* A solid body of the world casts. The viewer's own weapon, a preview and a see through part do not. */
     uint32_t caster = 0;
     size_t body = 0;

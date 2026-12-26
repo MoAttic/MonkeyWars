@@ -10,10 +10,31 @@
 
 #include "renderer/r_public.h"
 
-/* The floats of the material block of triangle.frag, and where its rig fields start (rig_sky). */
-enum { SYS_MATERIAL_FLOATS = 184, SYS_MATERIAL_RIG = 56 };
+/* The floats of the material block of triangle.frag, and where its rig fields (rig_sky) and the light of the draw
+ * (own_ambient) start. */
+enum { SYS_MATERIAL_FLOATS = 196, SYS_MATERIAL_RIG = 56, SYS_MATERIAL_OWN = 184 };
 
-static_assert(SYS_MATERIAL_RIG + 32 + R_LEVEL_LIGHTS + 24 + 4 == SYS_MATERIAL_FLOATS);
+static_assert(SYS_MATERIAL_RIG + 32 + R_LEVEL_LIGHTS + 24 + 4 == SYS_MATERIAL_OWN);
+static_assert(SYS_MATERIAL_OWN + 12 == SYS_MATERIAL_FLOATS);
+
+/**
+ * Fills the normal map fields of the material block: whether the batch has a map and, for relief, the light of the draw.
+ * @param out The block, SYS_MATERIAL_FLOATS floats.
+ * @param pass A lit pass.
+ * @param material Material of the batch.
+ */
+static inline void Sys_GpuOwnLightUniforms(float *out, const R_Pass *pass, const R_Material *material) {
+    if (material->normal_map == 0)
+        return;
+    float *own = out + SYS_MATERIAL_OWN;
+    own[3] = 1.0f;
+    if (!pass->relief)
+        return;
+    memcpy(own, pass->lighting.ambient, sizeof pass->lighting.ambient);
+    memcpy(own + 4, pass->lighting.diffuse_color, sizeof pass->lighting.diffuse_color);
+    own[7] = 1.0f;
+    memcpy(own + 8, pass->lighting.diffuse_direction, sizeof pass->lighting.diffuse_direction);
+}
 
 /**
  * Fills the rig fields of the material block.

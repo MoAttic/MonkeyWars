@@ -154,7 +154,7 @@ void stage_open(bool smp) {
     R_RegistryClear();
     R_LightsReset();
     R_InterpGlobalReset();
-    const R_ModelImageSource source = {image_load, image_release, nullptr};
+    const R_ModelImageSource source = {.load = image_load, .release = image_release, .user = nullptr};
     Test_Check(R_ModelBindImages(&source) == MOTECH_OK, "the image source binds");
 }
 

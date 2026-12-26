@@ -56,6 +56,11 @@ int main(void) {
     materials[0].texture_index = 1;
     Test_Check(!R_ValidateMesh(&mesh), "invalid texture reference rejected");
     materials[0].texture_index = 0;
+    materials[0].normal_map = 2;
+    Test_Check(!R_ValidateMesh(&mesh), "a normal map past the table is rejected");
+    materials[0].normal_map = 1;
+    Test_Check(R_ValidateMesh(&mesh), "a normal map counts the textures from one");
+    materials[0].normal_map = 0;
     materials[0].alpha_cutoff = NAN;
     Test_Check(!R_ValidateMesh(&mesh), "nonfinite alpha cutoff rejected");
     materials[0].alpha_cutoff = 0;

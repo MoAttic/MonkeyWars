@@ -28,6 +28,7 @@
 #include "../screens/pause_ids.h"
 #include "../screens/select_state.h"
 #include "../ui_scene.h"
+#include "../ui_shade.h"
 #include "../ui_screen.h"
 
 /** The archive has 201 pictures. The fixture font is wider than any letter of the cartridge fonts: 9 pixels less 2 of spacing. */
@@ -47,9 +48,11 @@ static struct {
     MwuiRect span[RECORDS]; /* the box around every quad of each archive picture */
     MwuiRect rock;          /* the box around every quad of the rock */
     MwuiRect icon[PORTRAITS]; /* the box of the portrait of each pack character */
+    MwuiRect veil[2];         /* the box around every quad of the left and the right veil */
 } s_drawn;
 
 static const uint8_t *s_rock; /* the pixels of the rock the backdrop draws */
+static const uint8_t *s_veil[2]; /* the pixels of the two veils */
 static uint8_t s_pictures[RECORDS][PICTURE * PICTURE * 4];
 static uint8_t s_icons[PORTRAITS][PICTURE * PICTURE * 4];
 static uint8_t s_font[(UI_FONT_COLUMNS * GLYPH_CELL) * (UI_FONT_ROWS * GLYPH_CELL) * 4];
@@ -123,6 +126,10 @@ static int r_quad(void *self, const MoTechQuad *quad) {
     s_drawn.glyphs += quad->image->rgba == s_font;
     if (quad->image->rgba == s_rock)
         cover(&s_drawn.rock, quad);
+    for (int side = 0; side < 2; side++) {
+        if (quad->image->rgba == s_veil[side])
+            cover(&s_drawn.veil[side], quad);
+    }
     /* The record of a picture follows from where its pixels lie, so a frame of many quads is not searched. */
     const uintptr_t at = (uintptr_t)quad->image->rgba - (uintptr_t)s_pictures;
     if (at < sizeof s_pictures) {
@@ -190,6 +197,8 @@ static UI_Assets *fixture_assets(void) {
     }
     Test_Check(UI_AssetsBorrow(skins, banks, &metrics, art, &assets) == MOTECH_OK, "the assets wrap the fixture");
     s_rock = UI_AssetsRock(assets)->rgba;
+    s_veil[0] = UI_AssetsImage(assets, UI_SHADE_VEIL_LEFT)->rgba;
+    s_veil[1] = UI_AssetsImage(assets, UI_SHADE_VEIL_RIGHT)->rgba;
     for (int i = 0; i < RECORDS; i++) {
         char key[8];
         (void)snprintf(key, sizeof key, "%04d", i);
@@ -474,6 +483,23 @@ static void check_squares(int rings, float w, float h) {
 }
 
 /**
+ * A veil covers each side from the console to the grid and stops at the grid, so the three columns keep their light. A
+ * window with no room beside the grid draws none.
+ */
+static void check_veils(float w, float h) {
+    static const float edges[2] = {91.0f, 193.0f};
+    for (int side = 0; side < 2; side++) {
+        const MwuiRect middle = square_of((MwuiCells){edges[side], 8, 0, 204}, SIDE_MIDDLE, w, h);
+        const MwuiRect outer = square_of((MwuiCells){edges[side], 8, 0, 204}, side == 0 ? SIDE_LEFT : SIDE_RIGHT, w, h);
+        const MwuiRect want = side == 0 ? (MwuiRect){outer.x0, outer.y0, middle.x0, outer.y1}
+                                        : (MwuiRect){middle.x0, middle.y0, outer.x0, middle.y1};
+        const bool room = want.x1 - want.x0 >= 1.0f;
+        Test_Check(room ? same_box(s_drawn.veil[side], want, 1.0f) : s_drawn.veil[side].x1 <= s_drawn.veil[side].x0,
+                   "a veil runs from its console to the grid and no further");
+    }
+}
+
+/**
  * Character select and weapon select with every seat taken on wide, odd and tall windows: the rock shows in the pane between
  * the consoles and nowhere else, the consoles keep their shape at its two sides without meeting, what stands between them
  * stays clear of the racks and no row leaves the window.
@@ -512,6 +538,7 @@ static void check_widescreen(const UI_Assets *assets) {
                 const MwuiRect grid = s_drawn.span[picture_of(UI_ART_CELL)];
                 Test_Check(grid.x0 > inner_left && grid.x1 < inner_right, "the portrait grid stands between the racks");
                 check_squares(rings[s], w, h);
+                check_veils(w, h);
                 check_spans(UI_ART_MEDALLION_LEFT, (MwuiCells){63, 105, 13, 13}, SIDE_LEFT, w, h);
                 check_spans(UI_ART_MEDALLION_RIGHT, (MwuiCells){208, 105, 13, 13}, SIDE_RIGHT, w, h);
             } else {

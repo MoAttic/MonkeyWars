@@ -4,6 +4,7 @@
  * @brief Loads the menu skins, the font atlas and the named images through Pack_ImageLoad.
  */
 #include "ui_assets.h"
+#include "ui_shade.h"
 #include "archive_art.h"
 
 #include <math.h>
@@ -287,6 +288,29 @@ static int build_ink(UI_Assets *assets)
 }
 
 /**
+ * Makes the shade pictures the wide pages draw and holds them under their keys, so they are there with the set.
+ * @param assets the assets, which hold no image yet
+ * @return MOTECH_OK or a negative MoTechStatus
+ */
+static int build_shades(UI_Assets *assets)
+{
+    static const char *const keys[] = UI_SHADE_KEYS;
+    for (size_t i = 0; i < sizeof keys / sizeof keys[0]; i++) {
+        int status;
+        ImageSlot *slot = slot_take(assets, keys[i], &status);
+        if (!slot)
+            return status;
+        uint32_t width = 0, height = 0;
+        status = UI_ShadeCompose(keys[i], &slot->composed, &width, &height);
+        if (status != MOTECH_OK)
+            return status;
+        slot->image = (MoTechImage){width, height, slot->composed};
+        assets->image_count++;
+    }
+    return MOTECH_OK;
+}
+
+/**
  * Frees every pixel buffer.
  * @param assets the assets
  */
@@ -393,6 +417,8 @@ int UI_AssetsLoad(MoTechVfs *vfs, const MwuiTheme *theme, UI_Assets **out)
         status = build_backdrops(assets);
     if (status == MOTECH_OK)
         status = build_ink(assets);
+    if (status == MOTECH_OK)
+        status = build_shades(assets);
     if (status != MOTECH_OK) {
         UI_AssetsFree(assets);
         return status;
@@ -456,6 +482,8 @@ int UI_AssetsBorrow(const MoTechImage skins[MWUI_SKIN_COUNT], const MoTechImage 
         status = build_backdrops(assets);
     if (status == MOTECH_OK)
         status = build_ink(assets);
+    if (status == MOTECH_OK)
+        status = build_shades(assets);
     if (status != MOTECH_OK) {
         UI_AssetsFree(assets);
         return status;

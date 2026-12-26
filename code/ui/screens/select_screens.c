@@ -8,7 +8,8 @@
  *
  * Both pages are square pages: the consoles keep the shape of their pictures at every window shape. A wide window moves them
  * apart in whole columns of the portrait grid, so the grid keeps its three columns in the middle and the columns beside it
- * show empty squares, fainter the farther out they stand. What is left over at the two sides of the window is black.
+ * show empty squares, fainter the farther out they stand. What is left over at the two sides of the window is black. On
+ * character select a veil over those squares and the glass deepens from the grid out to each console.
  *
  * Pack characters fill squares beside the grid of character select, ring after ring, and the page is never narrower than
  * their rings: a window with less room shows the whole page smaller.
@@ -22,6 +23,7 @@
 #include "ui/portrait_key.h"
 #include "ui/ui_scene.h"
 #include "ui/ui_screen.h"
+#include "ui/ui_shade.h"
 #include "ui/screens/console_page.h"
 #include "ui/screens/rom_text.h"
 #include "ui/screens/select_state.h"
@@ -289,6 +291,26 @@ static MwuiCells portrait_cells(int column, int row) {
 }
 
 /**
+ * Veils the glass beside the grid on both sides, from the grid to the console. It is drawn under the portraits, so the pack
+ * characters that stand out there keep their light, and under the consoles, which clip it to the glass. A window with no
+ * room beside the grid gives it no width.
+ * @param page The page.
+ * @param ends The pane it is a layer of.
+ */
+static void add_veils(PageNodes *page, MwuiSoft ends) {
+    static const struct {
+        const char *key;
+        float x;
+        MwuiHold hold;
+    } veils[] = {{UI_SHADE_VEIL_LEFT, GRID_X, MWUI_HOLD_LEFT_CENTRE},
+                 {UI_SHADE_VEIL_RIGHT, GRID_X + GRID_CELL * GRID_COLUMNS, MWUI_HOLD_CENTRE_RIGHT}};
+    for (size_t i = 0; i < sizeof veils / sizeof veils[0]; i++) {
+        add(page, (MwuiNode){.kind = MWUI_IMAGE, .text_key = veils[i].key, .fit = MWUI_FIT_STRETCH, .hold = veils[i].hold,
+                             .cells = {veils[i].x, GLASS_TOP, 0, GLASS_END - GLASS_TOP}, .soft = ends});
+    }
+}
+
+/**
  * Builds the portrait grid: its empty squares, the fainter ones a wide window shows beside it, a portrait for every character
  * the player may choose, the question mark and the cursor of each seat, on its character or on the question mark.
  * @param state The select state.
@@ -315,6 +337,7 @@ static MwuiNode build_grid(const UI_SelectState *state) {
                                   .alpha = PageRingAlpha(ring, GRID_ALPHA), .cells = column, .soft = ends});
         }
     }
+    add_veils(&page, ends);
     for (int i = 0; i < UI_SELECT_ROSTER; i++) {
         if (!state->open[i]) {
             continue;

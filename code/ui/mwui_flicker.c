@@ -22,9 +22,11 @@ static int roll(MwuiFlicker *flicker, int limit) {
  * @param flicker The pane.
  */
 static void start_dip(MwuiFlicker *flicker) {
-    flicker->length = flicker->dips == flicker->slow ? MWUI_FLICKER_SLOW_LEAST + roll(flicker, MWUI_FLICKER_SLOW_SPAN)
-                                                     : MWUI_FLICKER_SHARP_LEAST + roll(flicker, 2);
-    flicker->peak = (float)(MWUI_FLICKER_DEPTH_LEAST + roll(flicker, 101 - MWUI_FLICKER_DEPTH_LEAST)) / 100.0f;
+    const bool slow = flicker->dips == flicker->slow;
+    const int least = slow ? MWUI_FLICKER_SLOW_DEPTH_LEAST : MWUI_FLICKER_SHARP_DEPTH_LEAST;
+    flicker->length = slow ? MWUI_FLICKER_SLOW_LEAST + roll(flicker, MWUI_FLICKER_SLOW_SPAN)
+                           : MWUI_FLICKER_SHARP_LEAST + roll(flicker, 2);
+    flicker->peak = (float)(least + roll(flicker, 101 - least)) / 100.0f;
     flicker->at = 0;
 }
 

@@ -24,6 +24,7 @@ static Run run_pane(uint32_t seed) {
         run.wrong += pane.depth < 0.0f || pane.depth > 1.0f || (sounds && !(pane.depth > 0.0f));
         if (sounds || !(pane.depth > 0.0f)) {
             run.sharp += dip == 1 || dip == 2;
+            run.wrong += (dip == 1 || dip == 2) && peak < 0.94f - 1e-6f;
             run.slow += dip >= MWUI_FLICKER_SLOW_LEAST;
             run.wrong += dip == MWUI_FLICKER_SLOW_LEAST - 1 || dip >= MWUI_FLICKER_SLOW_LEAST + MWUI_FLICKER_SLOW_SPAN;
             if (dip > 0) {
@@ -57,12 +58,12 @@ static Run run_pane(uint32_t seed) {
 /* The rhythm and the shape over many bursts: about one every three and a half seconds, sharp dips and slow ones mixed. */
 static void bursts_are_uneven(void) {
     const Run run = run_pane(7u);
-    Test_Check(run.wrong == 0, "a dip starts with a sound, stays inside its depth and its length, and a burst waits first");
+    Test_Check(run.wrong == 0, "a dip starts with a sound and keeps its length, a sharp one is close to the full depth, and a burst waits first");
     Test_Check(run.bursts > TICKS / 115 && run.bursts < TICKS / 95, "a burst comes about every 105 ticks, 3.5 seconds");
     Test_Check(2 * run.dips > 3 * run.bursts && 2 * run.dips < 5 * run.bursts, "a burst holds about two dips");
     Test_Check(run.longest <= LONGEST_BURST, "no burst is longer than 40 frames at 60 a second");
     Test_Check(run.sharp > run.slow && run.slow > run.bursts / 3, "sharp dips are the most, and slow ones are common");
-    Test_Check(run.deepest > 0.99f && run.shallowest > 0.34f && run.shallowest < 0.37f, "the dips differ in depth");
+    Test_Check(run.deepest > 0.99f && run.shallowest > 0.34f && run.shallowest < 0.37f, "the slow dips differ in depth");
 }
 
 /* A pane that arrives stands calm for its whole wait. */

@@ -4,7 +4,8 @@
  * @brief The static of a standing menu pane: uneven bursts of dips, one step a built menu frame.
  *
  * A pane rests. A wait of MWUI_FLICKER_WAIT_TICKS passes, then every tick has MWUI_FLICKER_CHANCE chances in a hundred to
- * start a burst of one to three dips. A sharp dip is there for one or two ticks. At most one dip of a burst is slow: it rises
+ * start a burst of one to three dips. A sharp dip is there for one or two ticks and close to the full depth, or the eye
+ * misses it. At most one dip of a burst is slow: it rises
  * fast to its own depth and dies away slower. After the last one the pane rests again and the wait starts over. A pane that
  * arrives waits first, so it stands calm. Measured on the original: 11 bursts of 7 to 25 frames at 60 a second, one about
  * every three and a half seconds. The depth steps with the ticks at every render rate, or a sharp dip would blur. Pure C, no
@@ -24,7 +25,8 @@ enum {
     MWUI_FLICKER_SLOW_LEAST = 4,  /* ticks of the shortest slow dip */
     MWUI_FLICKER_SLOW_SPAN = 5,   /* a slow dip takes the least and up to this many less one more */
     MWUI_FLICKER_GAP_SPAN = 3,    /* between two dips lie up to this many ticks less one */
-    MWUI_FLICKER_DEPTH_LEAST = 35 /* of 100: the shallowest dip. The deepest is 100 */
+    MWUI_FLICKER_SHARP_DEPTH_LEAST = 94, /* of 100: the shallowest sharp dip. The deepest dip is 100 */
+    MWUI_FLICKER_SLOW_DEPTH_LEAST = 35   /* of 100: the shallowest slow dip */
 };
 
 typedef struct {

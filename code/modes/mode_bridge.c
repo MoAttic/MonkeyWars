@@ -195,7 +195,8 @@ bool G_GameModeFrame(CPlayerPool *world) {
         Playerai_EndRound(world);
         return true;
     }
-    if (Menu_CountLiveNodes(&g_gameSession.match.messages.list.head) != 0 || g_gameSession.clockPaused != 0 ||
+    /* The match waits for a message on the screen, for the pause and for the flight over the arena. */
+    if (Menu_CountLiveNodes((void *)&g_gameSession.match.messages.list.head) != 0 || g_gameSession.clockPaused != 0 ||
         Playerai_CountActivePlayers((char *)world) == 0) {
         return true;
     }

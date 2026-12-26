@@ -28,10 +28,15 @@ The game packs show the layout. Some of the paths a mod can replace:
 | `models/NNNN.glb`, `models/NNNN_VV.glb` | a model and its variants |
 | `textures/ui/<name>.png` | menu and HUD pictures |
 | `textures/world/<frame>_<palette>.png` | world textures |
+| `textures/world/<frame>_<palette>_normal.png` | the normal map of that texture, which the game packs may lack |
 | `audio/sfx/<id>.wav` | sound effects, the id as eight hex digits |
 | `levels/NNNN/` | the files of one level |
 
 A replacement keeps the format of the file it replaces.
+
+A normal map adds relief to a world texture. It is a PNG with the shape of the texture, in tangent space with green up the image,
+and 128 128 255 is flat. It shows on level surfaces, items and menu models while level lighting is Dynamic and bump maps are
+on, and never on the weapon in the hand.
 
 ## Additive packs
 

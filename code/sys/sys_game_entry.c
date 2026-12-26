@@ -673,12 +673,16 @@ static int script_read(void *user, const char *path, char **text) {
 }
 
 /**
- * Runs config.cfg from the user folder once, before the plugins register, so fs_game and the other archived cvars are
- * known when the packs mount. A missing file is the first run and is no error.
+ * Binds the factory keys, then runs config.cfg from the user folder over them once, so a saved bind wins. It runs before
+ * the plugins register, so fs_game and the other archived cvars are known when the packs mount. A missing file is the
+ * first run and is no error.
  *
- * @return MOTECH_OK, or the status of the read or of the script.
+ * @return MOTECH_OK, or the status of the factory binds, of the read or of the script.
  */
 static int config_load(void) {
+    const int bound = IN_KeymapFactory(motech_engine_config(engine));
+    if (bound != MOTECH_OK)
+        return bound;
     const MoTechFs *fs = motech_engine_fs(engine);
     char path[INST_PATH + 32];
     (void)snprintf(path, sizeof path, "%s/%s", config_dir, SYS_CONFIG_FILE);

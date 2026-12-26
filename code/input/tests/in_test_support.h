@@ -20,8 +20,8 @@
     } while (0)
 
 /**
- * Creates the engine of the test on first use.
- * @return The engine, which owns an empty in memory file system.
+ * Creates the engine of the test on first use, with the factory binds, as the program does before config.cfg.
+ * @return The engine, which owns an empty in memory file system, or nullptr when it or its binds are refused.
  */
 MoTechEngine *InTest_Engine(void);
 

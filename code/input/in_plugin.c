@@ -245,14 +245,33 @@ static void menu_snapshot(uint32_t out[IN_PLAYERS])
 }
 
 /**
+ * Runs the bind of a gamepad button. The binds name a button of any pad, while the event also carries its player, so the
+ * engine finds no bind for it and the plugin hands the config the button alone. The menu copy of a press and a scripted
+ * press run nothing.
+ * @param event Any event. One that is no button of a pad changes nothing.
+ */
+static void run_pad_bind(const MoTechInputEvent *event)
+{
+    if (event->type != MOTECH_INPUT_BUTTON || event->device != MOTECH_DEVICE_GAMEPAD)
+        return;
+    const uint32_t owner = (event->code >> 8u) & 0xFFu, key = event->code & 0xFFu;
+    if (owner >= IN_PLAYERS || key >= IN_PAD_BUTTONS + IN_PAD_HALF_AXES)
+        return;
+    MoTechInputEvent button = *event;
+    button.code = key;
+    (void)motech_config_handle_input(config, &button);
+}
+
+/**
  * Feeds one event to the binding capture first, then to the map or, while the console is open, to its line editor.
  * @param event The event just taken from the ring.
+ * @return True when the capture took the event, so the engine must not see it and run the bind of the key.
  */
-static void feed(const MoTechInputEvent *event)
+static bool feed(const MoTechInputEvent *event)
 {
     menu_keys_follow(event, false); /* a key let go is let go, whoever takes the event */
     if (IN_CaptureFeed(event))
-        return;
+        return true;
     if (!motech_console_is_open(console)) {
         uint32_t before[IN_PLAYERS], after[IN_PLAYERS];
         menu_snapshot(before);
@@ -275,7 +294,8 @@ static void feed(const MoTechInputEvent *event)
             pointer_move_pending = true;
         }
         pointer_record(event);
-        return;
+        run_pad_bind(event);
+        return false;
     }
     if (event->type == MOTECH_INPUT_BUTTON && event->device == MOTECH_DEVICE_KEYBOARD && event->value != 0.0f) {
         if (event->code == KEY_ENTER)
@@ -283,6 +303,7 @@ static void feed(const MoTechInputEvent *event)
         else if (event->code == KEY_BACKSPACE)
             motech_console_input_backspace(console);
     }
+    return false;
 }
 
 /**
@@ -300,10 +321,9 @@ static int poll(void *self, MoTechInputEvent *event)
         frame_open = true;
         frame_begin();
     }
-    if (IN_SdlPop(event)) {
-        feed(event);
-        return 1;
-    }
+    while (IN_SdlPop(event))
+        if (!feed(event))
+            return 1;
     IN_PadEndFrame();
     frame_open = false;
     return 0;
@@ -312,7 +332,8 @@ static int poll(void *self, MoTechInputEvent *event)
 static const MoTechInputApi input_api = {.self = nullptr, .poll = poll};
 
 /**
- * Builds the MoTech Input plugin descriptor backed by SDL3 input polling.
+ * Builds the MoTech Input plugin descriptor backed by SDL3 input polling. The binds are the ones the config holds: the
+ * owner of the engine runs IN_KeymapFactory and config.cfg before.
  * @return Plugin descriptor ready for motech_engine_register_plugin, or a descriptor of kind none when the plugin
  * could not be built, which the registry refuses.
  */
@@ -347,8 +368,6 @@ MoTechPluginInfo IN_Plugin(void)
         status = IN_PakInit(motech_engine_cvars(engine), motech_engine_fs(engine));
     if (status >= 0)
         status = register_statements();
-    if (status >= 0)
-        status = IN_KeymapFactory(config);
     for (int player = 0; status >= 0 && player < IN_PLAYERS; ++player)
         if (!IN_LookScheme(player, 2))
             status = MOTECH_ERR_CONTRACT;

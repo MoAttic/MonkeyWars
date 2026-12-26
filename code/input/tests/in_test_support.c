@@ -9,6 +9,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "in_keymap.h"
 #include "in_plugin.h"
 #include "in_sdl.h"
 #include "sys/sys_engine.h"
@@ -157,8 +158,8 @@ static int mem_remove(void *self, const char *path)
 }
 
 /**
- * Creates the engine of the test on first use.
- * @return The engine, which owns an empty in memory file system.
+ * Creates the engine of the test on first use, with the factory binds, as the program does before config.cfg.
+ * @return The engine, which owns an empty in memory file system, or nullptr when it or its binds are refused.
  */
 MoTechEngine *InTest_Engine(void)
 {
@@ -170,6 +171,8 @@ MoTechEngine *InTest_Engine(void)
                                        .tick_rate = SYS_ENGINE_TICK_RATE,
                                        .fs = &memory_fs};
     engine = motech_engine_create(&config);
+    if (engine && IN_KeymapFactory(motech_engine_config(engine)) != MOTECH_OK)
+        InTest_Destroy();
     return engine;
 }
 

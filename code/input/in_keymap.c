@@ -5,6 +5,7 @@
 #include "in_keymap.h"
 
 #include <SDL3/SDL_scancode.h>
+#include <ctype.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -426,7 +427,8 @@ static int append_statement(Rebuild *rebuild, const char *statement)
 }
 
 /**
- * Appends one statement to the rebuilt command unless it is of the class being replaced.
+ * Appends one statement to the rebuilt command unless it is of the class being replaced: the menu target, or everything the
+ * key does in the game, which is its game target and its console commands.
  * @param user The Rebuild.
  * @param statement One trimmed statement.
  * @return 0, or MOTECH_ERR_FULL when the rebuilt command does not fit.
@@ -436,9 +438,8 @@ static int keep_statement(void *user, const char *statement)
     Rebuild *rebuild = user;
     int player = 0;
     int target = 0;
-    if (IN_CommandParse(statement, &player, &target) && (player == IN_PLAYER_MENU) == rebuild->menu_class)
-        return 0;
-    return append_statement(rebuild, statement);
+    const bool menu = IN_CommandParse(statement, &player, &target) && player == IN_PLAYER_MENU;
+    return menu == rebuild->menu_class ? 0 : append_statement(rebuild, statement);
 }
 
 /**
@@ -460,7 +461,7 @@ static int replace_statement(MoTechConfig *config, const char *key, const char *
 }
 
 /**
- * Binds one key to one game target. The statement of the key for a game target becomes this one, its menu statement stays.
+ * Binds one key to one game target. Everything the key does in the game becomes this target, its menu statement stays.
  * @param config The config that holds the binds.
  * @param key A MoTech key name.
  * @param player Zero based player, IN_PLAYER_ANY for the pad of every player.
@@ -501,7 +502,57 @@ int IN_KeymapAssignMenu(MoTechConfig *config, const char *key, int target)
     return replace_statement(config, key, command, true);
 }
 
+/**
+ * Checks that a text is one console command a key can run.
+ * @param console The console that runs the command.
+ * @param cvars The cvars the command may name.
+ * @param command The command text, with no space around it.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID for a text that is no single command, or MOTECH_ERR_NOT_FOUND for a command or a
+ * cvar nobody registered.
+ */
+int IN_KeymapCommandCheck(const MoTechConsole *console, const MoTechCvarRegistry *cvars, const char *command)
+{
+    if (!console || !cvars || !command || !command[0])
+        return MOTECH_ERR_INVALID;
+    const size_t length = strlen(command);
+    if (length >= IN_KEYMAP_COMMAND_MAX || isspace((unsigned char)command[0]) || isspace((unsigned char)command[length - 1]) ||
+        command[0] == '+' || command[0] == '-' || strpbrk(command, ";\"\r\n") || strstr(command, "//"))
+        return MOTECH_ERR_INVALID;
+    char name[IN_KEYMAP_COMMAND_MAX];
+    char argument[IN_KEYMAP_COMMAND_MAX];
+    char rest[2];
+    const int words = sscanf(command, "%200s %200s %1s", name, argument, rest);
+    if (words < 1)
+        return MOTECH_ERR_INVALID;
+    if (!strcmp(name, "toggle"))
+        return words != 2 ? MOTECH_ERR_INVALID : motech_cvar_find(cvars, argument) ? MOTECH_OK : MOTECH_ERR_NOT_FOUND;
+    if (motech_console_has_command(console, name))
+        return MOTECH_OK;
+    if (!motech_cvar_find(cvars, name))
+        return MOTECH_ERR_NOT_FOUND;
+    return words == 2 ? MOTECH_OK : MOTECH_ERR_INVALID;
+}
+
+/**
+ * Binds one key to one console command. Everything the key does in the game becomes this command, its menu statement
+ * stays.
+ * @param config The config that holds the binds.
+ * @param key A MoTech key name.
+ * @param command The command text.
+ * @return MOTECH_OK, or a negative status.
+ */
+int IN_KeymapAssignCommand(MoTechConfig *config, const char *key, const char *command)
+{
+    int player = 0;
+    int target = 0;
+    if (!command || !command[0] || strchr(command, ';') || IN_CommandParse(command, &player, &target))
+        return MOTECH_ERR_INVALID;
+    return replace_statement(config, key, command, false);
+}
+
+/** What find_statement looks for: a console command, or a target of a player. */
 typedef struct FindState {
+    const char *command; /* the command text, or nullptr to look for the target */
     int player;
     int target;
     bool pad;
@@ -509,14 +560,18 @@ typedef struct FindState {
 } FindState;
 
 /**
- * Tests one statement against the wanted target.
+ * Tests one statement against the wanted command or target.
  * @param user The FindState.
  * @param statement One trimmed statement.
- * @return 1 when the statement names the wanted target, else 0.
+ * @return 1 when the statement is the wanted one, else 0.
  */
 static int find_statement(void *user, const char *statement)
 {
     FindState *state = user;
+    if (state->command) {
+        state->found = !strcmp(statement, state->command);
+        return state->found ? 1 : 0;
+    }
     int player = 0;
     int target = 0;
     if (!IN_CommandParse(statement, &player, &target) || target != state->target)
@@ -533,7 +588,7 @@ typedef struct ReleaseState {
 } ReleaseState;
 
 /**
- * Appends one statement to the rebuilt command unless it names the target being released.
+ * Appends one statement to the rebuilt command unless it is the one being released.
  * @param user The ReleaseState.
  * @param statement One trimmed statement.
  * @return 0, or MOTECH_ERR_FULL when the rebuilt command does not fit.
@@ -550,6 +605,27 @@ static int release_statement(void *user, const char *statement)
 }
 
 /**
+ * Drops the wanted statement from one key and keeps the others. A key left with no statement is unbound.
+ * @param config The config that holds the binds.
+ * @param key A MoTech key name.
+ * @param wanted What to drop.
+ * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND when the key does not hold it, or a negative status from the config.
+ */
+static int release(MoTechConfig *config, const char *key, FindState wanted)
+{
+    const char *command = motech_config_binding(config, key);
+    if (!command)
+        return MOTECH_ERR_NOT_FOUND;
+    ReleaseState state = {.find = wanted};
+    const int status = each_statement(command, release_statement, &state);
+    if (status < 0)
+        return status;
+    if (!state.dropped)
+        return MOTECH_ERR_NOT_FOUND;
+    return state.rebuild.length ? motech_config_bind(config, key, state.rebuild.text) : motech_config_unbind(config, key);
+}
+
+/**
  * Drops one target from one key and keeps the other statements of the key. A key left with no statement is unbound.
  * @param config The config that holds the binds.
  * @param key A MoTech key name.
@@ -560,17 +636,44 @@ static int release_statement(void *user, const char *statement)
  */
 int IN_KeymapRelease(MoTechConfig *config, const char *key, int player, int target)
 {
-    const char *command = motech_config_binding(config, key);
-    if (!command)
-        return MOTECH_ERR_NOT_FOUND;
-    ReleaseState state = {.find = {.player = player, .target = target,
-                                   .pad = player != IN_PLAYER_MENU && !strncmp(key, "pad", 3)}};
-    const int status = each_statement(command, release_statement, &state);
-    if (status < 0)
-        return status;
-    if (!state.dropped)
-        return MOTECH_ERR_NOT_FOUND;
-    return state.rebuild.length ? motech_config_bind(config, key, state.rebuild.text) : motech_config_unbind(config, key);
+    return release(config, key, (FindState){.player = player, .target = target,
+                                            .pad = player != IN_PLAYER_MENU && !strncmp(key, "pad", 3)});
+}
+
+/**
+ * Drops one console command from one key and keeps the other statements of the key.
+ * @param config The config that holds the binds.
+ * @param key A MoTech key name.
+ * @param command The command text.
+ * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND when the key does not run the command, or a negative status from the config.
+ */
+int IN_KeymapReleaseCommand(MoTechConfig *config, const char *key, const char *command)
+{
+    return command ? release(config, key, (FindState){.command = command}) : MOTECH_ERR_INVALID;
+}
+
+/**
+ * Finds the keys that hold the wanted statement.
+ * @param config The config that holds the binds.
+ * @param wanted What to look for. A pad key also counts for the pad of every player.
+ * @param out Receives up to capacity key names.
+ * @param capacity Size of out.
+ * @return The number of keys written.
+ */
+static size_t keys_for(const MoTechConfig *config, FindState wanted, const char *out[], size_t capacity)
+{
+    size_t count = 0;
+    for (size_t i = 0; i < NAME_COUNT && count < capacity; ++i) {
+        const char *command = motech_config_binding(config, names[i]);
+        if (!command)
+            continue;
+        FindState state = wanted;
+        state.pad = !strncmp(names[i], "pad", 3);
+        each_statement(command, find_statement, &state);
+        if (state.found)
+            out[count++] = names[i];
+    }
+    return count;
 }
 
 /**
@@ -584,17 +687,20 @@ int IN_KeymapRelease(MoTechConfig *config, const char *key, int player, int targ
  */
 size_t IN_KeymapKeysFor(const MoTechConfig *config, int player, int target, const char *out[], size_t capacity)
 {
-    size_t count = 0;
-    for (size_t i = 0; i < NAME_COUNT && count < capacity; ++i) {
-        const char *command = motech_config_binding(config, names[i]);
-        if (!command)
-            continue;
-        FindState state = {.player = player, .target = target, .pad = !strncmp(names[i], "pad", 3)};
-        each_statement(command, find_statement, &state);
-        if (state.found)
-            out[count++] = names[i];
-    }
-    return count;
+    return keys_for(config, (FindState){.player = player, .target = target}, out, capacity);
+}
+
+/**
+ * Finds the keys that run a console command.
+ * @param config The config that holds the binds.
+ * @param command The command text.
+ * @param out Receives up to capacity key names.
+ * @param capacity Size of out.
+ * @return The number of keys written, 0 for no command.
+ */
+size_t IN_KeymapCommandKeysFor(const MoTechConfig *config, const char *command, const char *out[], size_t capacity)
+{
+    return command ? keys_for(config, (FindState){.command = command}, out, capacity) : 0;
 }
 
 /**

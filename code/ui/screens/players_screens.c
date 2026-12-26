@@ -361,6 +361,38 @@ static bool bind_row(int row, IN_BindRow *out)
 }
 
 /**
+ * Lists every key of a bindings row.
+ * @param row The row.
+ * @param keys Receives up to KEYS_READ key names.
+ * @return The number of keys written.
+ */
+static size_t bound_keys(IN_BindRow row, const char *keys[KEYS_READ])
+{
+    switch (row.kind) {
+    case IN_BIND_KIND_GAME: return UI_BindingKeys(player, row.target, keys, KEYS_READ);
+    case IN_BIND_KIND_MENU: return UI_BindingMenuKeys(row.target, keys, KEYS_READ);
+    case IN_BIND_KIND_COMMAND: return UI_BindingCommandKeys(IN_BindRowCommand(row), keys, KEYS_READ);
+    }
+    return 0;
+}
+
+/**
+ * Starts the capture of the key of a bindings row.
+ * @param row The row.
+ * @param replaced The key the caught one takes the place of, or nullptr.
+ * @return True when the capture started.
+ */
+static bool capture_for(IN_BindRow row, const char *replaced)
+{
+    switch (row.kind) {
+    case IN_BIND_KIND_GAME: return UI_BindingCapture(player, row.target, replaced);
+    case IN_BIND_KIND_MENU: return UI_BindingCaptureMenu(row.target, replaced);
+    case IN_BIND_KIND_COMMAND: return UI_BindingCaptureCommand(IN_BindRowCommand(row), replaced);
+    }
+    return false;
+}
+
+/**
  * Lists the keys of a bindings row that belong to the kind of device the player last used.
  * @param row The row.
  * @param keys Receives up to PLAYERS_SLOTS key names.
@@ -369,8 +401,7 @@ static bool bind_row(int row, IN_BindRow *out)
 static int row_keys(IN_BindRow row, const char *keys[PLAYERS_SLOTS])
 {
     const char *all[KEYS_READ];
-    const size_t count = row.menu ? UI_BindingMenuKeys(row.target, all, KEYS_READ)
-                                  : UI_BindingKeys(player, row.target, all, KEYS_READ);
+    const size_t count = bound_keys(row, all);
     const bool pad = IN_SeatFamily(player) != MOTECH_PROMPT_KEYBOARD;
     int written = 0;
     for (size_t i = 0; i < count && written < PLAYERS_SLOTS; ++i)
@@ -386,7 +417,7 @@ static int row_keys(IN_BindRow row, const char *keys[PLAYERS_SLOTS])
  */
 static const char *mouse_cap(IN_BindRow row)
 {
-    if (row.menu || player != 0 || IN_SeatFamily(player) != MOTECH_PROMPT_KEYBOARD)
+    if (row.kind != IN_BIND_KIND_GAME || player != 0 || IN_SeatFamily(player) != MOTECH_PROMPT_KEYBOARD)
         return nullptr;
     for (size_t i = 0; i < sizeof mouse_sources / sizeof mouse_sources[0]; ++i)
         if (mouse_sources[i].target == row.target)
@@ -890,7 +921,7 @@ bool Players_CaptureCell(int row, int slot)
     if (capture_row >= 0 || slot < 0 || slot >= PLAYERS_SLOTS || !bind_row(row, &bound))
         return false;
     const char *replaced = Players_CellKey(row, slot);
-    if (!(bound.menu ? UI_BindingCaptureMenu(bound.target, replaced) : UI_BindingCapture(player, bound.target, replaced)))
+    if (!capture_for(bound, replaced))
         return false;
     capture_row = row;
     capture_slot = slot;

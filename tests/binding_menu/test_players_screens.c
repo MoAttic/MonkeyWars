@@ -4,6 +4,7 @@
  * and value key has words, every focusable id is unique, the focus starts on a row, and the page state edits the binds, the
  * tuning cvars it names. The HUD layout of one player is a cvar and no row.
  */
+#include <SDL3/SDL_scancode.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -126,7 +127,7 @@ static void pages_register_and_build(void)
         TEST_CHECK(def != nullptr && UI_ScreenCheck(def, why, sizeof why) == MOTECH_OK);
         check_page(owners[i]);
     }
-    static const char *const tabs[] = {"MOVEMENT", "COMBAT", "CAMERA", "UI CONTROLS", "MENU ACTIONS"};
+    static const char *const tabs[] = {"MOVEMENT", "COMBAT", "CAMERA", "UI CONTROLS", "MENU ACTIONS", "COMMANDS"};
     for (int tab = 0; tab < IN_BIND_CATEGORY_COUNT; ++tab) {
         TEST_CHECK(Players_Category() == tab && !strcmp(words("bind.page"), tabs[tab]));
         check_page(PLAYERS_SCREEN_BINDINGS);
@@ -134,7 +135,7 @@ static void pages_register_and_build(void)
     }
     TEST_CHECK(Players_Category() == IN_BIND_MOVEMENT);
     Players_CategoryTurn(-1);
-    TEST_CHECK(Players_Category() == IN_BIND_MENU_ACTIONS);
+    TEST_CHECK(Players_Category() == IN_BIND_COMMANDS);
     Players_CategoryTurn(1);
     /* The retired tuning page and the separate menu bindings page are gone. */
     TEST_CHECK(Players_ScreenDef(20004) == nullptr && Players_ScreenDef(20017) == nullptr);
@@ -191,6 +192,7 @@ static void bindings_tabs(void)
         {"LOOK UP", "LOOK DOWN", "LOOK LEFT", "LOOK RIGHT", nullptr},
         {"MENU UP", "MENU DOWN", "MENU LEFT", "MENU RIGHT", nullptr},
         {"PAUSE", "MENU CONFIRM", "MENU BACK", "MENU OPTIONS", nullptr},
+        {"NEXT CHARACTER", "PREV CHARACTER", "DYNAMIC LIGHT", "SHOW FPS", nullptr},
     };
     const float tall = height_of(PLAYERS_SCREEN_BINDINGS);
     for (int tab = 0; tab < IN_BIND_CATEGORY_COUNT; ++tab) {
@@ -210,7 +212,19 @@ static void bindings_tabs(void)
     TEST_CHECK(IN_CategoryLabel(-1) == nullptr && IN_CategoryLabel(IN_BIND_CATEGORY_COUNT) == nullptr);
     IN_BindRow rows[IN_BINDING_PAGE_ROWS];
     TEST_CHECK(IN_CategoryRows(IN_BIND_CATEGORY_COUNT, rows) == 0);
-    TEST_CHECK(IN_BindRowLabel((IN_BindRow){.menu = true, .target = IN_MENU_COUNT}) == nullptr);
+    static const struct {
+        IN_BindKind kind;
+        int count;
+    } kinds[] = {{IN_BIND_KIND_GAME, IN_ACT_GAME_COUNT},
+                 {IN_BIND_KIND_MENU, IN_MENU_COUNT},
+                 {IN_BIND_KIND_COMMAND, IN_COMMAND_COUNT}};
+    for (size_t i = 0; i < sizeof kinds / sizeof kinds[0]; ++i)
+        TEST_CHECK(IN_BindRowLabel((IN_BindRow){.kind = kinds[i].kind, .target = kinds[i].count}) == nullptr &&
+                   IN_BindRowLabel((IN_BindRow){.kind = kinds[i].kind, .target = -1}) == nullptr);
+    const IN_BindRow next = {.kind = IN_BIND_KIND_COMMAND, .target = IN_COMMAND_VIEW_NEXT};
+    TEST_CHECK(!strcmp(IN_BindRowCommand(next), "view_next"));
+    TEST_CHECK(IN_BindRowCommand((IN_BindRow){.kind = IN_BIND_KIND_COMMAND, .target = IN_COMMAND_COUNT}) == nullptr &&
+               IN_BindRowCommand((IN_BindRow){.kind = IN_BIND_KIND_GAME, .target = IN_ACT_A}) == nullptr);
 }
 
 /**
@@ -236,6 +250,71 @@ static void bindings_cells(void)
     Players_CategoryTurn(1);
     TEST_CHECK(!strcmp(Players_CellKey(1, 0), "enter") && !strcmp(Players_CellKey(1, 1), "mouse1"));
     Players_CategoryTurn(1);
+    Players_CategoryTurn(1);
+}
+
+/**
+ * Stands in for a view command.
+ * @param console Unused.
+ * @param user Unused.
+ * @param argc Unused.
+ * @param argv Unused.
+ */
+static void view_command(MoTechConsole *console, void *user, int argc, const char *const *argv)
+{
+    (void)console;
+    (void)user;
+    (void)argc;
+    (void)argv;
+}
+
+/**
+ * Presses and releases a key for the running capture and applies it.
+ * @param scancode The key.
+ */
+static void capture_key(int scancode)
+{
+    InTest_Key(scancode, true);
+    (void)InTest_Frame();
+    Players_CapturePoll();
+    TEST_CHECK(!Players_Capturing());
+    InTest_Key(scancode, false);
+    (void)InTest_Frame();
+}
+
+/**
+ * The cells of the Commands tab bind the view commands and the cvar toggles. A command the console does not have starts no
+ * capture. Restores the factory binds.
+ */
+static void command_cells(void)
+{
+    while (Players_Category() != IN_BIND_COMMANDS)
+        Players_CategoryTurn(1);
+    TEST_CHECK(Players_CellKey(0, 0) == nullptr && !strcmp(words("bind.cell.0"), "NONE"));
+    TEST_CHECK(!Players_CaptureCell(0, 0) && !Players_Capturing() && strstr(UI_BindingError(), "view_next") != nullptr);
+    MoTechConsole *console = motech_engine_console(InTest_Engine());
+    for (int row = 0; row < 2; ++row) {
+        const char *name = IN_BindRowCommand((IN_BindRow){.kind = IN_BIND_KIND_COMMAND, .target = row});
+        TEST_CHECK(motech_console_register(console, name, view_command, nullptr, "") == MOTECH_OK);
+    }
+    static const struct {
+        int scancode;
+        const char *key, *bind;
+    } rows[] = {{SDL_SCANCODE_V, "v", "view_next"},
+                {SDL_SCANCODE_B, "b", "view_prev"},
+                {SDL_SCANCODE_L, "l", "toggle r_levelDynamicLighting"},
+                {SDL_SCANCODE_F3, "f3", "toggle r_showFps"}};
+    for (int row = 0; row < 4; ++row) {
+        TEST_CHECK(Players_CaptureCell(row, 0));
+        capture_key(rows[row].scancode);
+        TEST_CHECK(Players_CellKey(row, 0) && !strcmp(Players_CellKey(row, 0), rows[row].key) &&
+                   Players_CellKey(row, 1) == nullptr);
+        TEST_CHECK(!strcmp(motech_config_binding(IN_Config(), rows[row].key), rows[row].bind));
+    }
+    TEST_CHECK(!strcmp(words("bind.cell.0"), MWUI_CAP_MARK "cap/kb_v" MWUI_CAP_MARK));
+    TEST_CHECK(UI_BindingReset() && Players_CellKey(0, 0) == nullptr);
+    Players_CategoryTurn(1);
+    TEST_CHECK(Players_Category() == IN_BIND_MOVEMENT);
 }
 
 /**
@@ -382,6 +461,7 @@ int main(void)
     hub_and_reset_rows();
     bindings_tabs();
     bindings_cells();
+    command_cells();
     capture_starts_and_cancels();
     keyboard_rows();
     hud_layout_is_a_cvar();

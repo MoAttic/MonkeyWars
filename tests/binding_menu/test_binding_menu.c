@@ -188,6 +188,69 @@ static void modifier_capture(void)
     TEST_CHECK(UI_BindingReset());
 }
 
+static int command_runs;
+
+/**
+ * Stands in for a console command and counts its runs.
+ * @param console Unused.
+ * @param user Unused.
+ * @param argc Unused.
+ * @param argv Unused.
+ */
+static void count_run(MoTechConsole *console, void *user, int argc, const char *const *argv)
+{
+    (void)console;
+    (void)user;
+    (void)argc;
+    (void)argv;
+    ++command_runs;
+}
+
+/**
+ * A capture binds a key and a pad button to a console command and saves both. A caught key takes the place of the one it
+ * replaces, the menu use of a key stays, and the press that is caught runs nothing. Restores the factory binds.
+ */
+static void command_capture(void)
+{
+    MoTechConfig *config = IN_Config();
+    TEST_CHECK(!UI_BindingCaptureCommand("view_next", nullptr) && strstr(UI_BindingError(), "view_next") != nullptr);
+    TEST_CHECK(!UI_BindingCaptureCommand(nullptr, nullptr) && !UI_BindingCaptureCommand("", nullptr) &&
+               !UI_BindingCaptureCommand("toggle no_such_cvar", nullptr));
+    TEST_CHECK(motech_console_register(motech_engine_console(InTest_Engine()), "view_next", count_run, nullptr, "") == MOTECH_OK);
+    TEST_CHECK(UI_BindingCaptureCommand("view_next", nullptr) && !UI_BindingCaptureCommand("view_next", nullptr));
+    capture_key(SDL_SCANCODE_V);
+    const char *keys[8];
+    TEST_CHECK(UI_BindingCommandKeys("view_next", keys, 8) == 1 && !strcmp(keys[0], "v") && UI_BindingError()[0] == '\0');
+    char *text = saved_config();
+    TEST_CHECK(text && strstr(text, "bind v \"view_next\"") != nullptr);
+    free(text);
+    /* The caught key replaces v. Tab stops choosing a weapon and keeps its menu use. */
+    TEST_CHECK(UI_BindingCaptureCommand("view_next", "v"));
+    capture_key(SDL_SCANCODE_TAB);
+    TEST_CHECK(motech_config_binding(config, "v") == nullptr &&
+               !strcmp(motech_config_binding(config, "tab"), "+menu_options; view_next"));
+    /* A pad button adds a bind beside the key. */
+    TEST_CHECK(UI_BindingCaptureCommand("view_next", "tab"));
+    const MoTechInputEvent press = {.type = MOTECH_INPUT_BUTTON,
+                                    .device = MOTECH_DEVICE_GAMEPAD,
+                                    .code = IN_CODE_PAD(1, 4),
+                                    .value = 1.0f};
+    TEST_CHECK(IN_SdlPush(&press) == MOTECH_OK);
+    (void)InTest_Frame();
+    TEST_CHECK(UI_BindingPoll() == 1 && !strcmp(motech_config_binding(config, "pad4"), "view_next") &&
+               UI_BindingCommandKeys("view_next", keys, 8) == 2);
+    TEST_CHECK(command_runs == 0);
+    /* The next press runs it. */
+    TEST_CHECK(IN_SdlPush(&press) == MOTECH_OK);
+    (void)InTest_Frame();
+    TEST_CHECK(command_runs == 1);
+    /* A captured press of a button that already runs the command runs nothing. */
+    TEST_CHECK(UI_BindingCapture(0, IN_ACT_Z, nullptr) && IN_SdlPush(&press) == MOTECH_OK);
+    (void)InTest_Frame();
+    TEST_CHECK(UI_BindingPoll() == 1 && command_runs == 1 && !strcmp(motech_config_binding(config, "pad4"), "+z"));
+    TEST_CHECK(UI_BindingReset() && UI_BindingCommandKeys("view_next", keys, 8) == 0);
+}
+
 /**
  * Labels name pad buttons by position, mouse buttons by number and keys in capitals.
  */
@@ -285,6 +348,7 @@ int main(void)
     unbind_and_reset();
     replacing_a_key();
     modifier_capture();
+    command_capture();
     labels_are_display_text();
     bad_targets_are_refused();
     tuning_rows_edit_cvars();

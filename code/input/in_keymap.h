@@ -3,18 +3,24 @@
  * @module The bridge between config.cfg binds and the MoTech input map.
  *
  * A bind is `bind <key> "<statement>; <statement>"`. A statement is "+p<n>_<target>" for one player,
- * "+<target>" for the gamepad of every player, or "+menu_<target>". Keys are the MoTech key names.
- * The map is rebuilt from the binds by IN_KeymapApply, so config.cfg is the only store.
+ * "+<target>" for the gamepad of every player, "+menu_<target>", or any console command, such as "view_next" or
+ * "toggle r_showFps". Keys are the MoTech key names. The map is rebuilt from the "+" statements by IN_KeymapApply and
+ * MoTech runs the console commands when the key goes down, so config.cfg is the only store.
  */
 #ifndef IN_KEYMAP_H
 #define IN_KEYMAP_H
 
 #include "in_map.h"
 #include "motech/config.h"
+#include "motech/console.h"
+#include "motech/cvar.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
+
+/** The room for the text of one bound command: the longest command MoTech binds and its end. */
+enum { IN_KEYMAP_COMMAND_MAX = 201 };
 
 /**
  * Builds the scancode table from the MoTech key names.
@@ -73,7 +79,7 @@ uint64_t IN_KeymapSignature(const MoTechConfig *config);
 int IN_KeymapFactory(MoTechConfig *config);
 
 /**
- * Binds one key to one game target. The statement of the key for a game target becomes this one, its menu statement stays.
+ * Binds one key to one game target. Everything the key does in the game becomes this target, its menu statement stays.
  * @param config The config that holds the binds.
  * @param key A MoTech key name.
  * @param player Zero based player, IN_PLAYER_ANY for the pad of every player.
@@ -90,6 +96,47 @@ int IN_KeymapAssign(MoTechConfig *config, const char *key, int player, int targe
  * @return MOTECH_OK, or a negative status.
  */
 int IN_KeymapAssignMenu(MoTechConfig *config, const char *key, int target);
+
+/**
+ * Checks that a text is one console command a key can run: a registered command, "toggle" with a registered cvar, or a
+ * registered cvar with its new value. A "+" statement is a target and no command.
+ * @param console The console that runs the command.
+ * @param cvars The cvars the command may name.
+ * @param command The command text, with no space around it.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID for a text that is no single command, or MOTECH_ERR_NOT_FOUND for a command or a
+ * cvar nobody registered.
+ */
+int IN_KeymapCommandCheck(const MoTechConsole *console, const MoTechCvarRegistry *cvars, const char *command);
+
+/**
+ * Binds one key to one console command. Everything the key does in the game becomes this command, its menu statement
+ * stays. The caller checks the command with IN_KeymapCommandCheck.
+ * @param config The config that holds the binds.
+ * @param key A MoTech key name.
+ * @param command The command text.
+ * @return MOTECH_OK, or a negative status.
+ */
+int IN_KeymapAssignCommand(MoTechConfig *config, const char *key, const char *command);
+
+/**
+ * Drops one console command from one key and keeps the other statements of the key. A key left with no statement is
+ * unbound.
+ * @param config The config that holds the binds.
+ * @param key A MoTech key name.
+ * @param command The command text.
+ * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND when the key does not run the command, or a negative status from the config.
+ */
+int IN_KeymapReleaseCommand(MoTechConfig *config, const char *key, const char *command);
+
+/**
+ * Finds the keys that run a console command.
+ * @param config The config that holds the binds.
+ * @param command The command text.
+ * @param names Receives up to capacity key names.
+ * @param capacity Size of names.
+ * @return The number of keys written.
+ */
+size_t IN_KeymapCommandKeysFor(const MoTechConfig *config, const char *command, const char *names[], size_t capacity);
 
 /**
  * Drops one target from one key and keeps the other statements of the key. A key left with no statement is unbound.

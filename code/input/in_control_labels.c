@@ -4,8 +4,9 @@
  */
 #include "in_control_labels.h"
 
-#define GAME(value) {.menu = false, .target = (value)}
-#define MENU(value) {.menu = true, .target = (value)}
+#define GAME(value) {.kind = IN_BIND_KIND_GAME, .target = (value)}
+#define MENU(value) {.kind = IN_BIND_KIND_MENU, .target = (value)}
+#define COMMAND(value) {.kind = IN_BIND_KIND_COMMAND, .target = (value)}
 
 static const char *const category_labels[IN_BIND_CATEGORY_COUNT] = {
     [IN_BIND_MOVEMENT] = "MOVEMENT",
@@ -13,6 +14,7 @@ static const char *const category_labels[IN_BIND_CATEGORY_COUNT] = {
     [IN_BIND_CAMERA] = "CAMERA",
     [IN_BIND_MENU_NAV] = "UI CONTROLS",
     [IN_BIND_MENU_ACTIONS] = "MENU ACTIONS",
+    [IN_BIND_COMMANDS] = "COMMANDS",
 };
 
 static const char *const target_labels[IN_ACT_GAME_COUNT] = {
@@ -27,6 +29,16 @@ static const char *const menu_labels[IN_MENU_COUNT] = {"MENU UP",      "MENU DOW
                                                        "MENU CONFIRM", "MENU BACK", "MENU OPTIONS"};
 
 static const struct {
+    const char *label;
+    const char *command;
+} command_rows[IN_COMMAND_COUNT] = {
+    [IN_COMMAND_VIEW_NEXT] = {"NEXT CHARACTER", "view_next"},
+    [IN_COMMAND_VIEW_PREV] = {"PREV CHARACTER", "view_prev"},
+    [IN_COMMAND_LIGHTING] = {"DYNAMIC LIGHT", "toggle r_levelDynamicLighting"},
+    [IN_COMMAND_SHOW_FPS] = {"SHOW FPS", "toggle r_showFps"},
+};
+
+static const struct {
     int count;
     IN_BindRow rows[IN_BINDING_PAGE_ROWS];
 } categories[IN_BIND_CATEGORY_COUNT] = {
@@ -37,6 +49,8 @@ static const struct {
     [IN_BIND_CAMERA] = {4, {GAME(IN_ACT_LOOK_UP), GAME(IN_ACT_LOOK_DOWN), GAME(IN_ACT_LOOK_LEFT), GAME(IN_ACT_LOOK_RIGHT)}},
     [IN_BIND_MENU_NAV] = {4, {MENU(IN_MENU_UP), MENU(IN_MENU_DOWN), MENU(IN_MENU_LEFT), MENU(IN_MENU_RIGHT)}},
     [IN_BIND_MENU_ACTIONS] = {4, {GAME(IN_ACT_START), MENU(IN_MENU_CONFIRM), MENU(IN_MENU_BACK), MENU(IN_MENU_OPTIONS)}},
+    [IN_BIND_COMMANDS] = {4, {COMMAND(IN_COMMAND_VIEW_NEXT), COMMAND(IN_COMMAND_VIEW_PREV), COMMAND(IN_COMMAND_LIGHTING),
+                              COMMAND(IN_COMMAND_SHOW_FPS)}},
 };
 
 /**
@@ -56,9 +70,26 @@ const char *IN_CategoryLabel(int category)
  */
 const char *IN_BindRowLabel(IN_BindRow row)
 {
-    if (row.target < 0 || row.target >= (row.menu ? (int)IN_MENU_COUNT : (int)IN_ACT_GAME_COUNT))
+    if (row.target < 0)
         return nullptr;
-    return row.menu ? menu_labels[row.target] : target_labels[row.target];
+    switch (row.kind) {
+    case IN_BIND_KIND_GAME: return row.target < IN_ACT_GAME_COUNT ? target_labels[row.target] : nullptr;
+    case IN_BIND_KIND_MENU: return row.target < IN_MENU_COUNT ? menu_labels[row.target] : nullptr;
+    case IN_BIND_KIND_COMMAND: return row.target < IN_COMMAND_COUNT ? command_rows[row.target].label : nullptr;
+    }
+    return nullptr;
+}
+
+/**
+ * Gives the console command a row binds.
+ * @param row The row.
+ * @return The command text, or nullptr for a row that binds no command.
+ */
+const char *IN_BindRowCommand(IN_BindRow row)
+{
+    return row.kind == IN_BIND_KIND_COMMAND && row.target >= 0 && row.target < IN_COMMAND_COUNT
+               ? command_rows[row.target].command
+               : nullptr;
 }
 
 /**

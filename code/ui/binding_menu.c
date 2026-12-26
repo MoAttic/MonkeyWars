@@ -26,6 +26,7 @@ typedef struct Pending {
     bool menu;
     int player;
     int target;
+    char command[IN_KEYMAP_COMMAND_MAX]; /* the console command to bind, empty for a target */
     char replaced[IN_CAPTURE_NAME]; /* the key the caught one takes the place of, empty for none */
 } Pending;
 
@@ -99,6 +100,28 @@ bool UI_BindingCaptureMenu(int target, const char *replaced)
 }
 
 /**
+ * Starts capturing the next key, mouse button or gamepad button for a console command.
+ * @param command The command text.
+ * @param replaced The key name the caught key takes the place of, or nullptr to add a key.
+ * @return True when the capture started, false while another capture runs or for a command the console does not have.
+ */
+bool UI_BindingCaptureCommand(const char *command, const char *replaced)
+{
+    MoTechEngine *engine = Sys_Engine();
+    if (!IN_Config() || !engine)
+        return false;
+    const int status = IN_KeymapCommandCheck(motech_engine_console(engine), motech_engine_cvars(engine), command);
+    if (status < 0)
+        return refuse(command ? command : "command", status);
+    if (!IN_CaptureBegin())
+        return false;
+    pending = (Pending){0};
+    snprintf(pending.command, sizeof pending.command, "%s", command);
+    snprintf(pending.replaced, sizeof pending.replaced, "%s", replaced ? replaced : "");
+    return true;
+}
+
+/**
  * Drops the key the caught one takes the place of. A pad button never takes the place of a key, nor a key of a pad button,
  * so a press on the other device adds a bind.
  * @param key The key just bound.
@@ -109,7 +132,8 @@ static int drop_replaced(const char *key)
     const char *old = pending.replaced;
     if (!old[0] || !strcmp(old, key) || !strncmp(old, "pad", 3) != !strncmp(key, "pad", 3))
         return MOTECH_OK;
-    return IN_KeymapRelease(IN_Config(), old, pending.player, pending.target);
+    return pending.command[0] ? IN_KeymapReleaseCommand(IN_Config(), old, pending.command)
+                              : IN_KeymapRelease(IN_Config(), old, pending.player, pending.target);
 }
 
 /**
@@ -127,8 +151,11 @@ int UI_BindingPoll(void)
     int status = motech_config_key_parse(key, &source);
     if (status == MOTECH_OK) {
         const int player = source.device == MOTECH_DEVICE_GAMEPAD ? IN_PLAYER_ANY : pending.player;
-        status = pending.menu ? IN_KeymapAssignMenu(IN_Config(), key, pending.target)
-                              : IN_KeymapAssign(IN_Config(), key, player, pending.target);
+        if (pending.command[0])
+            status = IN_KeymapAssignCommand(IN_Config(), key, pending.command);
+        else
+            status = pending.menu ? IN_KeymapAssignMenu(IN_Config(), key, pending.target)
+                                  : IN_KeymapAssign(IN_Config(), key, player, pending.target);
     }
     if (status >= 0)
         status = drop_replaced(key);
@@ -200,6 +227,18 @@ size_t UI_BindingKeys(int player, int target, const char *names[], size_t capaci
 size_t UI_BindingMenuKeys(int target, const char *names[], size_t capacity)
 {
     return IN_Config() ? IN_KeymapMenuKeysFor(IN_Config(), target, names, capacity) : 0;
+}
+
+/**
+ * Lists the keys that run a console command.
+ * @param command The command text.
+ * @param names Receives up to capacity key names.
+ * @param capacity Size of names.
+ * @return The number of keys written.
+ */
+size_t UI_BindingCommandKeys(const char *command, const char *names[], size_t capacity)
+{
+    return IN_Config() ? IN_KeymapCommandKeysFor(IN_Config(), command, names, capacity) : 0;
 }
 
 /**

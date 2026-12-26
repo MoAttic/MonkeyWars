@@ -13,7 +13,7 @@ foreach(module keyboard look_math mouse)
 endforeach()
 
 # The plugin on a MoTech engine over an in memory file system: the grammar, the end to end input path and the card.
-set(in_engine_tests actions cardfs padproc plugin pak rates refusals seat touch_bridge tune)
+set(in_engine_tests actions cardfs command_binds padproc plugin pak rates refusals seat touch_bridge tune)
 # The seat changes run over faked pads: the linker hands each SDL gamepad call of the seat code to the test.
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     list(APPEND in_engine_tests seat_turn runner_pads)

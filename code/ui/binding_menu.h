@@ -39,6 +39,15 @@ bool UI_BindingCapture(int player, int target, const char *replaced);
 bool UI_BindingCaptureMenu(int target, const char *replaced);
 
 /**
+ * Starts capturing the next key, mouse button or gamepad button for a console command. The button runs it for every pad.
+ * @param command The command text, one IN_KeymapCommandCheck takes, such as "view_next" or "toggle r_showFps".
+ * @param replaced The key name the caught key takes the place of, or nullptr to add a key, as for UI_BindingCapture.
+ * @return True when the capture started, false while another capture runs or for a command the console does not have, which
+ * leaves its reason in UI_BindingError.
+ */
+bool UI_BindingCaptureCommand(const char *command, const char *replaced);
+
+/**
  * Polls the running capture and applies the key it caught.
  * @return 0 while waiting, 1 when the bind was applied and saved, -1 when the capture was cancelled or refused. A
  * refusal leaves its reason in UI_BindingError.
@@ -81,6 +90,15 @@ size_t UI_BindingKeys(int player, int target, const char *names[], size_t capaci
  * @return The number of keys written.
  */
 size_t UI_BindingMenuKeys(int target, const char *names[], size_t capacity);
+
+/**
+ * Lists the keys that run a console command.
+ * @param command The command text.
+ * @param names Receives up to capacity key names.
+ * @param capacity Size of names.
+ * @return The number of keys written.
+ */
+size_t UI_BindingCommandKeys(const char *command, const char *names[], size_t capacity);
 
 /**
  * Formats a key name for display, upper case with the pad buttons named by their position.

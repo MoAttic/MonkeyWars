@@ -20,7 +20,8 @@ extern "C" {
 #define IN_CODE_PAD(player, button) (0x10000u | (((uint32_t)(player) & 0xFFu) << 8u) | ((uint32_t)(button) & 0xFFu))
 
 /**
- * Builds the MoTech Input plugin descriptor backed by SDL3 input polling.
+ * Builds the MoTech Input plugin descriptor backed by SDL3 input polling. The binds are the ones the config holds: the
+ * owner of the engine runs IN_KeymapFactory and config.cfg before.
  * @return Plugin descriptor ready for motech_engine_register_plugin.
  */
 MoTechPluginInfo IN_Plugin(void);

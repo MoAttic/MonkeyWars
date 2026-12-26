@@ -15,6 +15,22 @@ function(rage_dep_publish name from dir)
     file(REMOVE_RECURSE "${from}")
 endfunction()
 
+# rage_dep_fetch(<repo> <pin> <dir>): lays the commit or tag <pin> of <repo> in the new directory <dir>. A remote repository
+# gives that one commit without its history. One on this machine is cloned whole: that costs no network, and git gives a
+# commit from there only when a branch or tag names it.
+function(rage_dep_fetch repo pin dir)
+    if(repo MATCHES "^https?://")
+        execute_process(COMMAND "${GIT_EXECUTABLE}" init --quiet "${dir}" COMMAND_ERROR_IS_FATAL ANY)
+        execute_process(COMMAND "${GIT_EXECUTABLE}" -C "${dir}" fetch --quiet --depth 1 "${repo}" "${pin}"
+            COMMAND_ERROR_IS_FATAL ANY)
+        set(pin FETCH_HEAD)
+    else()
+        execute_process(COMMAND "${GIT_EXECUTABLE}" clone --quiet "${repo}" "${dir}" COMMAND_ERROR_IS_FATAL ANY)
+    endif()
+    execute_process(COMMAND "${GIT_EXECUTABLE}" -C "${dir}" -c advice.detachedHead=false checkout --quiet "${pin}"
+        COMMAND_ERROR_IS_FATAL ANY)
+endfunction()
+
 # rage_dep_publish_archive(<name> <archive> <stage> <dir>): extracts <archive> under the empty <stage> and publishes the
 # result as <dir>, as FetchContent lays an archive: one top directory becomes <dir> itself, and an archive of several top
 # entries (mesa-dist-win's 7z holds x64/, x86/ and its scripts) becomes <dir> holding them all. An empty archive stops

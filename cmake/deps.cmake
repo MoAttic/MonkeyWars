@@ -3,7 +3,8 @@
 # With it, each dependency lives once at <RAGE_DEPS_DIR>/<name>-<pin>, cloned on first use and then only read, so a
 # fresh build tree configures without any clone. The key is the pin, so another pin of the same dependency gets
 # its own directory. Build outputs stay in each build tree (compiles are shared through the compiler launcher).
-set(RAGE_DEPS_DIR "" CACHE PATH "Directory of shared, read-only dependency sources keyed by pin (empty: fetch per build tree)")
+# A machine that has such a directory for every build names it in the environment variable SHARED_SOURCES.
+set(RAGE_DEPS_DIR "$ENV{SHARED_SOURCES}" CACHE PATH "Directory of shared, read-only dependency sources keyed by pin (empty: fetch per build tree)")
 option(RAGE_DEPS_OFFLINE "Use preseeded dependency sources without network access" OFF)
 if(RAGE_DEPS_OFFLINE AND NOT IS_DIRECTORY "${RAGE_DEPS_DIR}")
     message(FATAL_ERROR "Offline build requires the pinned RAGE_DEPS_DIR")
@@ -65,10 +66,7 @@ function(rage_dep name repo pin)
         string(RANDOM LENGTH 8 suffix)
         set(tmp "${RAGE_DEPS_DIR}/.${key}.${suffix}")
         file(MAKE_DIRECTORY "${RAGE_DEPS_DIR}")
-        execute_process(COMMAND "${GIT_EXECUTABLE}" clone --quiet "${repo}" "${tmp}"
-            COMMAND_ERROR_IS_FATAL ANY)
-        execute_process(COMMAND "${GIT_EXECUTABLE}" -C "${tmp}" -c advice.detachedHead=false checkout --quiet "${pin}"
-            COMMAND_ERROR_IS_FATAL ANY)
+        rage_dep_fetch("${repo}" "${pin}" "${tmp}")
         rage_dep_publish(${name} "${tmp}" "${dir}")
     endif()
     rage_dep_view(${name} "${dir}")

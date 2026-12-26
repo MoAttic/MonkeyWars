@@ -688,6 +688,32 @@ static void check_cast(const UI_Assets *assets) {
                    "and the page is as wide as the page of a small second page");
         Test_Check(row_of(UI_SELECT_ID_PACK_NEXT, &arrow) && UI_SceneFocus(UI_LAYER_MENU) == UI_SELECT_ID_PACK_NEXT,
                    "the cursor stands on the arrow");
+        static const struct {
+            int from;
+            MwuiInput input;
+            int to;
+        } moves[] = {{UI_SELECT_ID_PACK_NEXT, MWUI_IN_LEFT, UI_SELECT_ID_PACK_PREV},
+                     {UI_SELECT_ID_PACK_PREV, MWUI_IN_RIGHT, UI_SELECT_ID_PACK_NEXT},
+                     {UI_SELECT_ID_PACK_PREV, MWUI_IN_UP, UI_SELECT_ID_PACK_CELL + 10},
+                     {UI_SELECT_ID_PACK_NEXT, MWUI_IN_UP, UI_SELECT_ID_PACK_CELL + 11}};
+        for (size_t m = 0; m < sizeof moves / sizeof moves[0]; m++) {
+            const int to = moves[m].to < UI_SELECT_ID_PACK_CELL ? moves[m].to : moves[m].to + page * UI_SELECT_PACK_PAGE;
+            s_game.cursor[0] = moves[m].from;
+            Test_Check(UI_ScreenRefresh(UI_SELECT_OWNER_CHARACTER) == MOTECH_OK, "the page follows the cursor");
+            s_action = (MwuiAction){.kind = MWUI_ACT_NONE};
+            Test_Check(UI_ScreenInput(moves[m].input, 0, 0.0f, 0.0f) == MOTECH_OK && s_action.kind == MWUI_ACT_FOCUS &&
+                           s_action.id == to,
+                       "an arrow leads to the other one and up into the grid");
+        }
+        for (int tick = 0; tick < 60; tick++) { /* the light of the row under the cursor comes and goes in this time */
+            UI_SceneTick(nullptr);
+            if (tick % 6 != 0)
+                continue;
+            memset(&s_drawn, 0, sizeof s_drawn);
+            Test_Check(UI_SceneEmit(assets, &k_api, 1920.0f, 1080.0f) == MOTECH_OK &&
+                           s_drawn.part[picture_of(UI_ART_ARROW_RIGHT)] == 255 && s_drawn.part[picture_of(UI_ART_ARROW_LEFT)] == 255,
+                       "the arrow under the cursor stays as bright as the other one");
+        }
     }
     s_game.cursor[0] = UI_SELECT_ID_NONE;
 

@@ -368,18 +368,37 @@ static void pack_square(int place, int *column, int *row) {
 static int character_focus(void *state, int seat);
 
 /**
- * Adds the arrows between the pages of the cast and the page readout. The arrow a seat stands on is lit and wears the frame of
- * that seat.
+ * Finds the square over an arrow: the lowest one of the ring next to the grid on that side that shows a character.
+ * @param state The select state.
+ * @param side 0 for the left side, 1 for the right one.
+ * @return The id of its button, or that of the question mark when the side shows none.
+ */
+static int over_arrow(const UI_SelectState *state, int side) {
+    const int shown = UI_SelectPackShown(state);
+    for (int place = PACK_RING - 2 + side; place >= 0; place -= 2) {
+        if (place < shown && !state->pack_hidden[place]) {
+            return UI_SELECT_ID_PACK_CELL + state->page * UI_SELECT_PACK_PAGE + place;
+        }
+    }
+    return UI_SELECT_ID_CHARACTER_RANDOM;
+}
+
+/**
+ * Adds the arrows between the pages of the cast and the page readout. The arrow a seat stands on wears the frame of that seat.
+ * Each leads to the other one and up into the grid: the square nearest to an arrow is one of the grid, not the other arrow. The
+ * picture has no id, since the light of the row under the cursor runs down to half and would dim it.
  * @param page The page.
  * @param state The select state.
  */
 static void add_pages(PageNodes *page, const UI_SelectState *state) {
     static const char *const cursors[UI_SELECT_PLAYERS] = UI_ART_CURSORS;
+    static MwuiStep steps[sizeof k_pack_arrows / sizeof k_pack_arrows[0]];
+    steps[0] = (MwuiStep){.right = UI_SELECT_ID_PACK_NEXT, .up = over_arrow(state, 0)};
+    steps[1] = (MwuiStep){.left = UI_SELECT_ID_PACK_PREV, .up = over_arrow(state, 1)};
     for (size_t a = 0; a < sizeof k_pack_arrows / sizeof k_pack_arrows[0]; a++) {
-        MwuiNode arrow = grid_picture(k_pack_arrows[a].art, k_pack_arrows[a].arrow);
-        arrow.id = k_pack_arrows[a].id;
-        add(page, arrow);
-        add(page, (MwuiNode){.kind = MWUI_BUTTON, .id = k_pack_arrows[a].id, .bare = 1, .cells = k_pack_arrows[a].button});
+        add(page, grid_picture(k_pack_arrows[a].art, k_pack_arrows[a].arrow));
+        add(page, (MwuiNode){.kind = MWUI_BUTTON, .id = k_pack_arrows[a].id, .bare = 1, .cells = k_pack_arrows[a].button,
+                             .step = &steps[a]});
         for (int i = UI_SELECT_PLAYERS - 1; i >= 0; i--) {
             if (character_focus((void *)state, i) == k_pack_arrows[a].id) {
                 add(page, grid_picture(cursors[i], k_pack_arrows[a].frame));

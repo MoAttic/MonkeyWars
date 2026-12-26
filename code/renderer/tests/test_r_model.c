@@ -749,8 +749,8 @@ static void test_nearest_bodies_cast(void) {
 }
 
 /**
- * Under Dynamic every preview shades itself in a row of its own, and a pickup is lit and takes its tile after the fighters. A
- * clear part of a pickup glows by itself. Under Authentic a preview and a pickup have no tile and no mark.
+ * Every preview shades itself in a row of its own. Under Dynamic a pickup is lit and takes its tile after the fighters, and a
+ * clear part of it glows by itself. Under Authentic a pickup has no tile and no mark.
  */
 static void test_self_shadow(void) {
     Fixture f;
@@ -791,9 +791,15 @@ static void test_self_shadow(void) {
         const R_Pass *pass = packet.list.passes;
         const R_LightSet *set = pass[0].lights;
         if (!dynamic) {
-            Test_Check(set && set->preview_count == 0 && set->tile_count == 1 && set->atlas_side == 512 && !set->soft,
-                       "under Authentic the fighter alone casts");
-            for (size_t i = 0; i < packet.list.pass_count; ++i)
+            Test_Check(set && set->light_count == 1 && set->preview_count == 2 && set->tile_count == 3 &&
+                           set->atlas_side == 1024 && !set->soft,
+                       "under Authentic the fighter and each preview cast");
+            for (uint32_t n = 0; n < 2; ++n)
+                Test_Check(pass[n].lit && !pass[n].rig && pass[n].own_shadow == 2u + n && pass[n].shadow_caster == 1u + n &&
+                               set->tiles[1u + n].light == (float)(1u + n) && set->tiles[1u + n].caster == (float)(1u + n),
+                           "a preview reads the tile that holds itself and no other");
+            Test_Check(set->tiles[0].caster == 3.0f, "the fighter casts and the pickup does not");
+            for (size_t i = 2; i < packet.list.pass_count; ++i)
                 Test_Check(pass[i].own_shadow == 0 && !pass[i].pickup && !pass[i].self_lit, "and nothing else is marked");
         } else {
             Test_Check(packet.list.pass_count == 5 && set && set->light_count == 1 && set->preview_count == 2 && set->soft &&

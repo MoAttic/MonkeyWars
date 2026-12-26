@@ -2,22 +2,21 @@
 #ifndef PORT_PREVIEW_STAGE_H
 #define PORT_PREVIEW_STAGE_H
 /**
- * @module The light and the spin of every 3D model a menu or a notice shows: ui/preview_light.h and ui/preview_spin.h in
- * the records of this game. No model of a level reads the light.
+ * @module The light and the spin of every 3D model a menu or a notice shows: the preview light of MoTech and
+ * ui/preview_spin.h in the records of this game. No model of a level reads the light.
  */
 #include "COMMON/PARTICLE_LIGHTING.H"
-#include "ui/preview_light.h"
+#include "motech/light_style.h"
 #include "ui/preview_spin.h"
 
 /**
- * Gives the light record of a preview: the shared light from above, a little to the left and in front.
+ * Gives the light record of every preview: the light of motech_preview_light, seen through the mirror of this game.
  *
- * The preset names the axes of the viewer. A preview stands at a negative z before the camera of the menu, so +z points at
- * the viewer here too. The game mirrors the picture after the lens, so the left of the picture is +x here.
- * @param kind What the preview is, which sets how strong the light is.
+ * A preview stands at a negative z before the camera of the menu, so +z points at the viewer. The game mirrors the picture
+ * after the lens, so the right of the picture is -x here.
  * @return The record, which lives as long as the game. A draw only reads it.
  */
-Shared_ParticleLighting *Preview_StageLight(PreviewLightKind kind);
+Shared_ParticleLighting *Preview_StageLight(void);
 
 /**
  * Gives where a model stands in its spin.

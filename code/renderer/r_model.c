@@ -205,7 +205,7 @@ typedef struct FrameLights {
     bool relief;                /* surfaces with a normal map show it: Dynamic level lighting with bump maps on */
     float dark[R_LEVEL_LIGHTS]; /* how dark the shadow of each level light is */
     bool casting;         /* bodies cast shadows in this frame */
-    bool dynamic;         /* the level lighting is Dynamic, so previews and pickups shade themselves too */
+    bool dynamic;         /* the level lighting is Dynamic, so pickups shade themselves too */
     bool weapon_lighting; /* off, the first person weapon takes no dynamic light and keeps its baked shade */
     bool ready;
 } FrameLights;
@@ -221,9 +221,9 @@ static const MoTechShadowBudget shadow_budgets[R_SHADOW_LEVELS] = {
     [R_SHADOW_HIGH] = {.atlas_side = 2048, .tile_side_max = 256, .tile_side_min = 256, .tile_count = 24,
                        .tiles_per_caster = 4, .throw_length = 300.0f}};
 
-/** Low under Dynamic, where pickups and previews take tiles beside the fighters. */
-static const MoTechShadowBudget dynamic_low_budget = {.atlas_side = 1024, .tile_side_max = 256, .tile_side_min = 256,
-                                                      .tile_count = 8, .tiles_per_caster = 1, .throw_length = 250.0f};
+/** Low where pickups or previews take tiles beside the fighters. */
+static const MoTechShadowBudget shared_low_budget = {.atlas_side = 1024, .tile_side_max = 256, .tile_side_min = 256,
+                                                     .tile_count = 8, .tiles_per_caster = 1, .throw_length = 250.0f};
 
 /** The size of a lamp as a share of its reach, for a light that states no size of its own. A body nearer to a lamp than
  * its size casts no shadow, so it stays small: a fighter beside a blast has to cast one. */
@@ -287,7 +287,8 @@ static Motion *motions; /* the moving draws of the frame */
 /** Gives what the shadows of the frame may cost. */
 static const MoTechShadowBudget *shadow_budget(void) {
     const uint32_t tier = frame_lights.set.shadow_quality;
-    return tier == R_SHADOW_LOW && frame_lights.dynamic ? &dynamic_low_budget : &shadow_budgets[tier];
+    const bool shared = frame_lights.dynamic || frame_lights.set.preview_count > 0;
+    return tier == R_SHADOW_LOW && shared ? &shared_low_budget : &shadow_budgets[tier];
 }
 
 /**
@@ -2893,13 +2894,13 @@ static int draw_placed(const Model *model, uint32_t part, const Placement *at, c
             view->has_world = true;
         }
     }
-    /* A solid body of the world casts. The viewer's own weapon and a see through part do not. A preview casts on itself alone
-     * under Dynamic, and a pickup is a body only where the level lights it. */
+    /* A solid body of the world casts. The viewer's own weapon and a see through part do not. A preview casts on itself alone,
+     * and a pickup is a body only where the level lights it. */
     const bool bodily = state->caster != 0 && (!state->pickup || painted);
     uint32_t caster = 0, own_light = 0;
     size_t body = 0;
     const bool solid = state->blend == R_BLEND_NONE && model->states[p->material].blend_mode == R_BLEND_NONE;
-    if (lit && state->caster != 0 && state->preview && !weapon_pass && frame_lights.casting && frame_lights.dynamic) {
+    if (lit && state->caster != 0 && state->preview && !weapon_pass && frame_lights.casting) {
         if (!solid) {
             body = body_find(state->caster);
         } else {

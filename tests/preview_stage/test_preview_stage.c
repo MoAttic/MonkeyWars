@@ -67,9 +67,10 @@ void Geometry_DrawSoftDisc(const void *matrix, const uint8_t color[4]) {
 /** The distance between two angles the short way round. */
 static double apart(double a, double b) { return fabs(remainder(a - b, PREVIEW_FULL_TURN)); }
 
-/** The key stands above, left and in front of the model as the viewer sees it, in the strength of what the preview is. */
-static void check_light(PreviewLightKind kind, const u8 ambient[3], const u8 diffuse[3]) {
-    const Shared_ParticleLighting *light = Preview_StageLight(kind);
+/** The key stands above, left and in front of the model as the viewer sees it, in the colours of MoTech. */
+static void check_light(void) {
+    static const u8 ambient[3] = {64, 70, 82}, diffuse[3] = {182, 174, 162};
+    const Shared_ParticleLighting *light = Preview_StageLight();
     /* The front of a model faces +z and the camera mirrors the picture, so its right in the picture is -x. */
     const float front = (float)light->direction[2] / 120.0f, up = (float)light->direction[1] / 120.0f;
     const float right = -(float)light->direction[0] / 120.0f;
@@ -78,17 +79,7 @@ static void check_light(PreviewLightKind kind, const u8 ambient[3], const u8 dif
     Test_Check(light->direction[0] == 34 && light->direction[1] == 92 && light->direction[2] == 70, "the direction bytes");
     Test_Check(memcmp(light->ambient, ambient, 3) == 0 && memcmp(light->ambientCopy, ambient, 3) == 0, "the cool fill");
     Test_Check(memcmp(light->diffuse, diffuse, 3) == 0 && memcmp(light->diffuseCopy, diffuse, 3) == 0, "the warm key");
-    for (int i = 0; i < 3; ++i)
-        Test_Check(ambient[i] + diffuse[i] < 255, "a white face never clips");
-    Test_Check(fabsf(motech_vec3_length(preview_light(kind).to_light) - 1.0f) < 1e-6f, "the preset has unit length");
-}
-
-/** Both strengths have one direction, and asking for one leaves the record of the other alone. */
-static void check_lights(void) {
-    check_light(PREVIEW_LIGHT_BAY, (const u8[3]){96, 102, 112}, (const u8[3]){156, 148, 136});
-    const Shared_ParticleLighting *bay = Preview_StageLight(PREVIEW_LIGHT_BAY);
-    check_light(PREVIEW_LIGHT_NOTICE, (const u8[3]){44, 50, 62}, (const u8[3]){132, 128, 122});
-    Test_Check(bay != Preview_StageLight(PREVIEW_LIGHT_NOTICE) && bay->ambient[0] == 96, "a notice leaves the light of a bay");
+    Test_Check(Preview_StageLight() == light, "every preview reads one record");
 }
 
 /** Ticks of a rate stand after three seconds where one step of three seconds stands. */
@@ -166,7 +157,7 @@ static void check_item(void) {
 }
 
 int main(void) {
-    check_lights();
+    check_light();
     Test_Check(TestMatrix_EachRate(check_ticks, NULL) == 0 && TestMatrix_EachRate(check_pictures, NULL) == 0, "every rate");
     check_refusals();
     const PreviewSpinPose pose = Preview_StageSpin(k_rate, 100.0);

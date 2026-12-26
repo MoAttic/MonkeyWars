@@ -97,7 +97,7 @@ typedef struct R_ModelState {
     bool level;   /* a placed level prop, whose corners are welded to the level lattice (r_weld.h) */
     uint64_t owner;
     /* The body the draw belongs to, which casts one shadow with all its draws and in every view, or 0 to cast none. A preview
-     * shades itself alone, and only under Dynamic. */
+     * shades itself alone, under every level lighting. */
     uint64_t caster;
     /* The baked piece of a placed level prop, its index in the bake on screen counted from 1, or 0 for none. */
     uint32_t bake;

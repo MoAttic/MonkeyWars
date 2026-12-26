@@ -75,7 +75,7 @@ void Session_SetupLoadingBackdropRev1(GameSession *state) {
         h2 = Scene_GetIndexedModelResource(&g_world, handle);
         Geometry_PreviewOwner(state);
         Geometry_BeginModelBatch();
-        Geometry_QueueDirectModel(h2, VIEW_MATRICES + (size_t)g_lightingBufferIndex * 64U, Preview_StageLight(PREVIEW_LIGHT_NOTICE), 0, -1);
+        Geometry_QueueDirectModel(h2, VIEW_MATRICES + (size_t)g_lightingBufferIndex * 64U, Preview_StageLight(), 0, -1);
         draw_floor(place, g_gameSession.players->rendering.viewProjection[5]);
         Geometry_FlushModelBatch();
         Geometry_PreviewOwner(NULL);

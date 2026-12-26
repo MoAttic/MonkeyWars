@@ -13,6 +13,6 @@ target_include_directories(test_preview_stage PRIVATE "${PROJECT_SOURCE_DIR}/cod
 target_compile_definitions(test_preview_stage PRIVATE NON_MATCHING VERSION_US_REV1 _LANGUAGE_C)
 target_compile_options(test_preview_stage PRIVATE -fno-strict-aliasing ${RAGE_ORIGINAL_C_WARNING_FLAGS} -UNDEBUG
     -idirafter "${PROJECT_SOURCE_DIR}/code/game/include")
-target_link_libraries(test_preview_stage PRIVATE motech_core motech_interp m)
+target_link_libraries(test_preview_stage PRIVATE motech_core motech_interp motech_render m)
 add_test(NAME preview_stage COMMAND test_preview_stage)
 set_tests_properties(preview_stage PROPERTIES LABELS unit TIMEOUT 10)

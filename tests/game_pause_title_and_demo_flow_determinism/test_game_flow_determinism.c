@@ -218,9 +218,14 @@ void UI_FadeBuilt(uint8_t alpha) {
 }
 
 /* The 3D of a menu page draws at once. */
-bool UI_SceneSettled(int layer) {
+UI_SceneStage UI_SceneNextStage(int layer) {
     (void)layer;
-    return true;
+    return UI_STAGE_COMPLETE;
+}
+
+bool Cache_LoadAtOnce(bool at_once);
+bool Cache_LoadAtOnce(bool at_once) {
+    return !at_once;
 }
 
 /* The sweep over a finished match, which covers the screen for a few built frames. */

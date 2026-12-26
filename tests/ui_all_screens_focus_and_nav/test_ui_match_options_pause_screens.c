@@ -248,7 +248,7 @@ static void refused_state(void) {
                                     {.layout = -1},
                                     {.gamma = INT_MIN},
                                     {.gamma = PAUSE_GAMMA_MAX + 1},
-                                    {.notice = PAUSE_NOTICE_TRIAL + 1}};
+                                    {.notice = PAUSE_NOTICE_GAUNTLET + 1}};
     for (size_t i = 0; i < sizeof bad / sizeof bad[0]; ++i) {
         UI_ScreenReset();
         g_pause = bad[i];
@@ -260,7 +260,7 @@ static void refused_state(void) {
         .gamma = PAUSE_GAMMA_MAX, .laps = INT_MAX, .players = INT_MIN, .count = INT_MAX};
     (void)open_alone(PAUSE_SCREEN_MATCH);
     (void)open_alone(PAUSE_SCREEN_COMPACT);
-    for (int notice = PAUSE_NOTICE_BOX; notice <= PAUSE_NOTICE_TRIAL; ++notice) {
+    for (int notice = PAUSE_NOTICE_BOX; notice <= PAUSE_NOTICE_GAUNTLET; ++notice) {
         g_pause = (PauseView){.notice = notice};
         Test_Check(on_a_row(open_alone(PAUSE_SCREEN_START)), "each notice has its prompt row");
     }

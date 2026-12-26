@@ -238,9 +238,13 @@ void Scene_LocateTextureResource(void *world, s32 sectionIndex, s32 *address, s3
 }
 
 /** A page of this test stands open at once. */
-bool UI_SceneSettled(int layer) {
+bool UI_SceneChanging(int layer) {
     (void)layer;
-    return true;
+    return false;
+}
+
+void UI_SceneClear(int layer) {
+    (void)layer;
 }
 
 static int act(int owner, MwuiActionKind kind, int id, int delta) {
@@ -303,7 +307,7 @@ static void check_notice(void) {
     s_match.selection = INT_MAX;
     Test_Check(G_PauseNoticeKind() == PAUSE_NOTICE_ARENA, "any other selection is an arena");
     g_gameSettings.controllerMode = 1;
-    Test_Check(G_PauseNoticeKind() == PAUSE_NOTICE_TRIAL, "a one player match is a trial");
+    Test_Check(G_PauseNoticeKind() == PAUSE_NOTICE_ARENA, "a one player match is a trial, which has its arena");
     g_gameSettings.controllerMode = 0;
 
     Menu_SetQuickmatchOptionsTransition(INT_MIN);

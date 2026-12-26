@@ -40,7 +40,7 @@ extern void Achieve_ApplyProfileWeaponUnlocks(SharedPlayer *player);
 extern void Menu_OpenCharacters(bool open[]);
 extern s32 Menu_CountCostumes(s32 player, s32 key);
 extern int Menu_TrialLoadout(int player, int *weapons_out, int max_weapons);
-extern void Menu_DrawCharacterPreviews(void);
+extern void Menu_DrawCharacterPreviews(bool fighters);
 extern void Achieve_SelectPostResultScreen(void);
 extern void Achieve_AwardAllMilestoneAchievement(s32 player, s32 *award);
 

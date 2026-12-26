@@ -272,7 +272,7 @@ static void fresh_match(void) {
 
 /** Draws the pages of one frame. */
 static void draw_frame(void) {
-    Menu_DrawCharacterPreviews();
+    Menu_DrawCharacterPreviews(true);
     Menu_DrawModels();
 }
 

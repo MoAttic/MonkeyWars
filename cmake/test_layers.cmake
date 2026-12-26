@@ -3,7 +3,9 @@
 # (ctest -L '^(unit|install)$') stays quick on every build. Tests that need longer leave it here for a layer:
 #   slice: real runtime work, such as SDL or GPU frames, crashes, whole installs and long simulated sweeps
 #   audit: scanners of the whole repository and the self tests of the build and CI scripts
-# tools/ci/ci.sh runs both layers. A test keeps its other labels (crash, for one).
+# tools/ci/ci.sh runs both layers. A test keeps its other labels (crash, for one). A slice test that also carries the
+# sanitize label still runs under the sanitizers of tools/ci/sanitize-gate.sh.
+# tools/ci/unit-duration-gate.sh says how the 100 ms is measured.
 include_guard(GLOBAL)
 
 # Every test build compiles with Clang: a unit test result from gcc is not a result of the shipped compiler. Windows MSVC and
@@ -78,6 +80,13 @@ rage_test_layer(slice tests/ui_menus_options_and_hud_determinism ui_det_emission
     ui_det_emission_640x480)
 rage_test_layer(slice tests/ui_navigation_focus_and_layout_exhaustive ui_nav_graph)
 rage_test_layer(slice tests/ui_theme_widgets_and_screens_stress ui_stress_widgets ui_stress_screens)
+# Forked runs side by side, over 100 ms of CPU: quick only on idle cores.
+rage_test_layer("slice;sanitize" tests/input_controllers_pak_and_keymap_determinism input_determinism_keymap
+    input_determinism_pak input_determinism_touch input_determinism_seats)
+rage_test_layer("slice;sanitize" tests/frontend_screens_options_and_save_determinism frontend_options_determinism)
+# Every bit of the sound bank flipped, close to 100 ms of CPU alone.
+rage_test_layer("slice;sanitize" tests/packaging_cues_midi_model_and_sprites_determinism
+    packaging_codec_determinism_sound_bank_flips)
 # The section cache runs over faked level, job pool and fatal seams, so it belongs to the fast gate.
 rage_test_layer(unit code/game/src/ENGINE/CACHE/tests test_cache_sections)
 

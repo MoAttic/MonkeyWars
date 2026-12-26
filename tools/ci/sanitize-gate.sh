@@ -3,7 +3,7 @@
 # The strict Clang and sanitizer gate. Usage: sh tools/ci/sanitize-gate.sh <build dir> <jobs> [cmake arguments]
 # It configures a second tree with Clang only, every warning an error (CMAKE_COMPILE_WARNING_AS_ERROR) and AddressSanitizer
 # plus UndefinedBehaviorSanitizer (RAGE_SANITIZERS, which the test targets that build with the shim and the game glue take),
-# builds it, and runs the unit layer there. A sanitizer report stops the test (halt_on_error). The compiler is never gcc:
+# builds it, and runs the unit layer there, with the slice tests labelled sanitize (cmake/test_layers.cmake). A sanitizer report stops the test (halt_on_error). The compiler is never gcc:
 # a tree whose compiler is not Clang fails here, and so does a configure that turns the sanitizers or the warning errors off.
 # tools/ci/require-llvm.sh has already pinned the LLVM major.
 # tools/ci/sanitize-known.txt names the tests that report undefined behavior inside the original game code today. They are
@@ -24,7 +24,7 @@ names=$(sed -e 's/#.*//' -e 's/[[:space:]]*$//' "$known" | sed '/^$/d' | paste -
 export ASAN_OPTIONS=detect_leaks=0:abort_on_error=0:strict_string_checks=1:allocator_may_return_null=1
 export UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1
 echo "sanitize: unit tests under AddressSanitizer and UndefinedBehaviorSanitizer"
-ctest --test-dir "$build" -L '^unit$' -E "^($names)\$" --no-tests=error --output-on-failure -j "$jobs"
+ctest --test-dir "$build" -L '^(unit|sanitize)$' -E "^($names)\$" --no-tests=error --output-on-failure -j "$jobs"
 echo "sanitize: known findings must still fail"
 fixed=""
 gone=""

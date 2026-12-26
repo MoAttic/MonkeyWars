@@ -83,7 +83,7 @@ cmake --preset linux-x86_64-release -B "$build" -DRAGE_THIN_LTO=$lto -DRAGE_REQU
     -DCMAKE_EXPORT_COMPILE_COMMANDS=ON "$@"
 sh tools/ci/layer-audit.sh compiler "$build"
 cmake --build "$build" --parallel "$JOBS"
-# The fast layers hold a HARD 100 ms bar per test (tools/ci/unit-duration-gate.sh reads the ctest JUnit XML), and every
+# The fast layers hold a HARD 100 ms bar per test (tools/ci/unit-duration-gate.sh says how it is measured), and every
 # test of them mocks its ROM, hardware and disk seams (tools/ci/layer-audit.sh).
 echo "ci: unit and install tests within 100 ms, layer and mocking audit"
 sh tools/ci/layer-audit.sh mocking "$build"

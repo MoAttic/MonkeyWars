@@ -18,6 +18,8 @@ static void check_shipped(MoTechVfs *vfs)
     Test_Check(Builtin_ModelLoad(vfs, BUILTIN_MARK_MODEL, &model) == MOTECH_OK && model.index_count == 296 * 3 &&
                    model.vertex_count == 300,
                "the question mark has its 296 triangles");
+    Test_Check(model.part_count == 1 && (model.parts[0].flags & PACK_PART_UNSHADED) != 0,
+               "no light darkens the question mark, as none darkens the cartridge emblems");
     Pack_ModelFree(&model);
     Pack_Image picture;
     Test_Check(Builtin_ImageLoad(vfs, BUILTIN_MARK_PICTURE, &picture) == MOTECH_OK && picture.width == 128 &&

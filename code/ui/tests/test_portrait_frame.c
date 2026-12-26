@@ -1,0 +1,199 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/**
+ * @file test_portrait_frame.c
+ * @brief The bust of any fighter is framed by its head: a common build, a short bust, a head wider than the bay, a head under a
+ * raised weapon, a body with no head of its own and a whole body with legs, in the bay of the cartridge and in wider ones.
+ */
+#include <math.h>
+#include <string.h>
+
+#include "../../../tests/test_check.h"
+#include "../portrait_frame.h"
+#include "motech/status.h"
+
+/** The line and the panel of the first seat, in heights of the picture, and the shape of its bay. */
+static constexpr float AXIS = 0.164f, PANEL = 0.16f, NARROW = 0.444f;
+/** The free room over a head. */
+static constexpr float SKY = 0.04f;
+/** The bones of the busts. */
+enum { TORSO, HEAD, JAW, WEAPON, BOXES_MAX };
+
+/** A bust made of upright boxes, each on a bone. */
+typedef struct Boxes {
+    PortraitPoint points[4 * BOXES_MAX];
+    uint16_t indices[6 * BOXES_MAX];
+    uint32_t count, index_count;
+} Boxes;
+
+/**
+ * Adds a box to a bust.
+ * @param bust the bust
+ * @param bone the bone
+ * @param middle its middle across, from the axis
+ * @param width its width
+ * @param top its top
+ * @param bottom its bottom
+ */
+static void add(Boxes *bust, uint32_t bone, float middle, float width, float top, float bottom)
+{
+    static const uint16_t corners[6] = {0, 1, 2, 1, 3, 2};
+    const float x = AXIS + middle;
+    for (uint32_t i = 0; i < 6; ++i)
+        bust->indices[bust->index_count++] = (uint16_t)(bust->count + corners[i]);
+    for (uint32_t i = 0; i < 4; ++i)
+        bust->points[bust->count++] =
+            (PortraitPoint){.x = x + (i % 2 ? 0.5f : -0.5f) * width, .y = i / 2 ? bottom : top, .bone = bone};
+}
+
+/**
+ * Measures a bust and places it.
+ * @param bust the bust
+ * @param aspect the shape of the bay
+ * @param shape receives the shape
+ * @return the frame
+ */
+static PortraitFrame frame_of(const Boxes *bust, float aspect, PortraitShape *shape)
+{
+    PortraitFrame frame = {0};
+    Test_Check(Portrait_Measure(bust->points, bust->count, bust->indices, bust->index_count, AXIS, PANEL, shape) == MOTECH_OK &&
+                   Portrait_Place(shape, aspect, &frame) == MOTECH_OK,
+               "the bust is measured and placed");
+    return frame;
+}
+
+/** Tells whether two lengths are the same to a thousandth of the picture. */
+static bool near(float a, float b)
+{
+    return fabsf(a - b) < 1e-3f;
+}
+
+/** Checks what holds for every bust: the end of it never shows, and the free room over the head is there. */
+static void check_always(const PortraitShape *shape, PortraitFrame frame, const char *what)
+{
+    Test_Check(frame.y + 0.5f * frame.height <= shape->floor + 1e-4f, what);
+    Test_Check(shape->top - (frame.y - 0.5f * frame.height) >= SKY * frame.height - 1e-4f, what);
+    Test_Check(near(frame.x, shape->middle), what);
+}
+
+/** A common build: the bay is 2.4 heads tall, and the jaw is a part of the head. */
+static void check_common(void)
+{
+    Boxes bust = {0};
+    PortraitShape shape;
+    add(&bust, TORSO, 0.0f, 0.30f, 0.30f, 0.70f);
+    add(&bust, HEAD, 0.01f, 0.06f, 0.18f, 0.30f);
+    add(&bust, JAW, 0.03f, 0.04f, 0.26f, 0.29f);
+    const PortraitFrame frame = frame_of(&bust, NARROW, &shape);
+    Test_Check(near(shape.top, 0.18f) && near(shape.chin, 0.30f) && near(shape.floor, 0.70f), "the head is found on the torso");
+    Test_Check(near(shape.width, 0.07f) && near(shape.middle, AXIS + 0.015f), "the jaw widens the head");
+    Test_Check(near(frame.height, 2.4f * 0.12f), "a bay is 2.4 heads tall");
+    Test_Check(near(shape.top - (frame.y - 0.5f * frame.height), SKY * frame.height), "with the room over the head and no more");
+    check_always(&shape, frame, "a common build keeps the rules");
+}
+
+/** A bust that ends soon stands on the floor of the bay, whatever the width of the bay. */
+static void check_short(void)
+{
+    Boxes bust = {0};
+    PortraitShape shape;
+    add(&bust, TORSO, 0.0f, 0.12f, 0.30f, 0.36f);
+    add(&bust, HEAD, 0.0f, 0.10f, 0.18f, 0.30f);
+    const PortraitFrame narrow = frame_of(&bust, NARROW, &shape), wide = frame_of(&bust, 2.0f * NARROW, &shape);
+    Test_Check(near(narrow.y + 0.5f * narrow.height, 0.36f), "a short bust stands on the floor");
+    Test_Check(wide.height <= narrow.height && near(wide.height, 0.18f / (1.0f - SKY)), "a wider bay shows it as large as its height allows");
+    check_always(&shape, narrow, "a short bust keeps the rules");
+    check_always(&shape, wide, "and in a wider bay");
+}
+
+/** A head wider than the bay loses a little at each side, only where the bay would else stand empty. */
+static void check_wide_head(void)
+{
+    Boxes bust = {0};
+    PortraitShape shape;
+    add(&bust, TORSO, 0.0f, 0.10f, 0.30f, 0.34f);
+    add(&bust, HEAD, 0.0f, 0.40f, 0.18f, 0.30f);
+    const PortraitFrame narrow = frame_of(&bust, NARROW, &shape), wide = frame_of(&bust, 8.0f * NARROW, &shape);
+    Test_Check(near(narrow.height * NARROW, 0.7f * shape.width), "at most 15 percent goes at each side");
+    Test_Check(wide.height * 8.0f * NARROW >= shape.width, "a bay with the room for it shows the whole head");
+    check_always(&shape, narrow, "a wide head keeps the rules");
+
+    Boxes tall = {0};
+    add(&tall, TORSO, 0.0f, 0.10f, 0.30f, 0.60f);
+    add(&tall, HEAD, 0.0f, 0.18f, 0.18f, 0.30f);
+    const PortraitFrame whole = frame_of(&tall, NARROW, &shape);
+    Test_Check(whole.height * NARROW >= shape.width, "a head that leaves less than a third of the bay empty loses nothing");
+}
+
+/** A weapon beside the head is not the head, however high it stands. */
+static void check_weapon(void)
+{
+    Boxes bust = {0};
+    PortraitShape shape;
+    add(&bust, TORSO, 0.0f, 0.30f, 0.30f, 0.70f);
+    add(&bust, HEAD, 0.0f, 0.08f, 0.18f, 0.30f);
+    add(&bust, WEAPON, 0.12f, 0.06f, 0.02f, 0.40f);
+    (void)frame_of(&bust, NARROW, &shape);
+    Test_Check(near(shape.top, 0.18f) && near(shape.width, 0.08f), "the weapon beside it does not count");
+}
+
+/** A body with no head of its own takes its upper part for the head. */
+static void check_headless(void)
+{
+    Boxes bust = {0};
+    PortraitShape shape;
+    add(&bust, TORSO, 0.08f, 0.24f, 0.10f, 0.50f); /* its middle is beside the axis, and it covers the axis */
+    add(&bust, HEAD, 0.0f, 0.05f, 0.30f, 0.34f);   /* a mouth low on the body */
+    const PortraitFrame frame = frame_of(&bust, NARROW, &shape);
+    Test_Check(near(shape.top, 0.10f) && near(shape.chin, 0.10f + 0.38f * 0.40f), "the upper 38 percent are the head");
+    check_always(&shape, frame, "a body with no head keeps the rules");
+}
+
+/** Says what is refused, and that a refusal writes nothing. */
+static void check_refusals(void)
+{
+    Boxes bust = {0};
+    add(&bust, HEAD, 0.0f, 0.1f, 0.2f, 0.3f);
+    PortraitShape shape, kept;
+    memset(&shape, 7, sizeof shape);
+    memcpy(&kept, &shape, sizeof kept);
+    const PortraitPoint *points = bust.points;
+    const uint16_t *indices = bust.indices;
+    Test_Check(Portrait_Measure(nullptr, 4, indices, 6, AXIS, PANEL, &shape) == MOTECH_ERR_INVALID &&
+                   Portrait_Measure(points, 4, nullptr, 6, AXIS, PANEL, &shape) == MOTECH_ERR_INVALID &&
+                   Portrait_Measure(points, 4, indices, 2, AXIS, PANEL, &shape) == MOTECH_ERR_INVALID &&
+                   Portrait_Measure(points, 3, indices, 6, AXIS, PANEL, &shape) == MOTECH_ERR_INVALID &&
+                   Portrait_Measure(points, 4, indices, 6, NAN, PANEL, &shape) == MOTECH_ERR_INVALID &&
+                   Portrait_Measure(points, 4, indices, 6, AXIS, 0.0f, &shape) == MOTECH_ERR_INVALID &&
+                   Portrait_Measure(points, 4, indices, 6, AXIS, PANEL, nullptr) == MOTECH_ERR_INVALID,
+               "a bust that cannot be read is refused");
+    Test_Check(Portrait_Measure(points, 4, indices, 6, 9.0f, PANEL, &shape) == MOTECH_ERR_NOT_FOUND, "nothing near the axis is no bust");
+    bust.points[1].bone = PORTRAIT_BONES;
+    Test_Check(Portrait_Measure(points, 4, indices, 6, AXIS, PANEL, &shape) == MOTECH_ERR_INVALID, "a bone out of range is refused");
+    bust.points[1] = (PortraitPoint){.x = INFINITY, .bone = HEAD};
+    Test_Check(Portrait_Measure(points, 4, indices, 6, AXIS, PANEL, &shape) == MOTECH_ERR_INVALID, "a point at no place is refused");
+    Test_Check(shape.top == kept.top && shape.width == kept.width, "a refusal writes nothing");
+
+    const PortraitShape good = {.top = 0.1f, .chin = 0.2f, .floor = 0.4f, .middle = AXIS, .width = 0.1f};
+    PortraitFrame frame = {7.0f, 7.0f, 7.0f};
+    const PortraitShape flat = {.top = 0.1f, .chin = 0.1f, .floor = 0.4f, .middle = AXIS, .width = 0.1f};
+    Test_Check(Portrait_Place(&good, 0.0f, &frame) == MOTECH_ERR_INVALID && Portrait_Place(&good, NAN, &frame) == MOTECH_ERR_INVALID &&
+                   Portrait_Place(&flat, NARROW, &frame) == MOTECH_ERR_INVALID &&
+                   Portrait_Place(nullptr, NARROW, &frame) == MOTECH_ERR_INVALID &&
+                   Portrait_Place(&good, NARROW, nullptr) == MOTECH_ERR_INVALID && frame.height == 7.0f,
+               "a bay or a bust with no shape is refused");
+}
+
+/**
+ * Runs the checks.
+ * @return 0 when every check passed
+ */
+int main(void)
+{
+    check_common();
+    check_short();
+    check_wide_head();
+    check_weapon();
+    check_headless();
+    check_refusals();
+    return 0;
+}

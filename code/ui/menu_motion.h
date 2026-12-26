@@ -7,6 +7,8 @@
 #ifndef MENU_MOTION_H
 #define MENU_MOTION_H
 
+#include <stdbool.h>
+
 #ifdef __cplusplus
 extern "C" {
 #endif

@@ -31,8 +31,9 @@ static void draw_veil(uint8_t *rgba, bool left) {
     for (int i = 0; i < VEIL_TEXELS; i++) {
         const float across = ((float)i + 0.5f) / (float)VEIL_TEXELS;
         const float out = left ? 1.0f - across : across;
-        memcpy(rgba + 4 * i, k_veil_colour, 3);
-        rgba[4 * i + 3] = (uint8_t)lroundf(255.0f * UI_ShadeVeilAlpha(out));
+        uint8_t *texel = rgba + 4 * (size_t)i;
+        memcpy(texel, k_veil_colour, 3);
+        texel[3] = (uint8_t)lroundf(255.0f * UI_ShadeVeilAlpha(out));
     }
 }
 

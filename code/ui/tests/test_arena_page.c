@@ -252,8 +252,8 @@ static void check_layout(const UI_Assets *assets) {
         Test_Check(fabsf(s_ghost_centre[i] - centres[i]) <= 3.0f, "each ghost chain stands one pitch on");
     Test_Check(s_ghost_first_upright > s_ghost_first_link, "no upright stands above the first link of a ghost chain");
     Test_Check(s_bar_drawn && !s_ghost_over_bar, "the bar is drawn over the ghost chains");
-    for (float width = 1440.0f; width < 1920.0f; width += 7.0f)
-        (void)ghosts_at(assets, width, 1080.0f); /* whole chains at every width between */
+    for (int width = 1440; width < 1920; width += 7)
+        (void)ghosts_at(assets, (float)width, 1080.0f); /* whole chains at every width between */
     Test_Check(ghosts_at(assets, 1420.0f, 1110.0f) == 0, "the shape of the cartridge has no room for a ghost chain");
 
     MwuiRect head;

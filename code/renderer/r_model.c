@@ -1490,8 +1490,10 @@ static void weapon_light(ShadowBody *b) {
     }
     if (!(amount > 0.0f))
         return;
-    /* The player sees the top of the weapon, its back and the side toward the middle of the view. */
-    const MoTechVec3 faces[3] = {up, motech_vec3_scale(ahead, -1.0f), motech_vec3_scale(side, -1.0f)};
+    /* The player sees the top of the weapon, its back and its left, since it is held at the right of the picture. The
+     * picture says where its right lies, for the world of the game has the other hand than a cross product. */
+    const MoTechVec3 right = motech_vec3_normalize((MoTechVec3){m[0], m[4], m[8]});
+    const MoTechVec3 faces[3] = {up, motech_vec3_scale(ahead, -1.0f), motech_vec3_scale(right, -1.0f)};
     const float lamps = light_at(middle, b->share, faces);
     b->level = lamps * MOST > SHAPE * amount ? SHAPE * amount / lamps : MOST;
     const float even = amount - lamps * b->level;

@@ -587,6 +587,20 @@ static void test_level_light(void) {
                "and most of its light is even, so no side of it is black");
     R_FramePacketFree(&packet);
 
+    /* The same place in a picture that runs the other way, as the game has it. The lamp now stands at the left of the
+     * weapon, which the player sees, and before it stood at the right, which nobody sees. */
+    const float hidden = held.lamps;
+    const float turned[16] = {-1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, -1, 0, 0, 0, 40};
+    frame_open();
+    Test_Check(R_ViewSet(BOT, turned, identity) == MOTECH_OK, "the view of a bot in the hand of the game");
+    R_ModelWeaponSet(true);
+    Test_Check(R_ModelDraw(model, 0, bones, 2, &s) == MOTECH_OK, "the weapon with a lamp at its left");
+    R_ModelWeaponSet(false);
+    frame_close(&packet);
+    R_ModelWeaponLight(&held);
+    Test_Check(hidden > 0.0f && held.lamps > hidden * 1.2f, "a lamp counts on the side of the weapon that is in view");
+    R_FramePacketFree(&packet);
+
     /* Far from the lamp only the weak light is left, and the fighter casts from that. */
     translation(bones[0], 5000.0f, 0.0f, 0.0f);
     translation(bones[1], 5000.0f, 0.0f, 0.0f);

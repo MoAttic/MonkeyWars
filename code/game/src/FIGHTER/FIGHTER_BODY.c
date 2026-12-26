@@ -115,14 +115,16 @@ static void drop_seat(Seat *seat) {
 static Look *look_slot(int number) {
     const size_t slot = (size_t)(number - PACK_CHARACTER_FIRST);
     if (slot >= s_look_slots) {
-        Look **grown = realloc(s_looks, (slot + 1) * sizeof *grown);
+        Look **grown = (Look **)realloc((void *)s_looks, (slot + 1) * sizeof *grown);
         if (grown == NULL)
             G_Fatal("Fighter: no memory for the look of character %d", number);
         while (s_look_slots <= slot)
             grown[s_look_slots++] = NULL;
         s_looks = grown;
     }
-    if (s_looks[slot] == NULL && (s_looks[slot] = calloc(1, sizeof(Look))) == NULL)
+    if (s_looks[slot] == NULL)
+        s_looks[slot] = calloc(1, sizeof(Look));
+    if (s_looks[slot] == NULL)
         G_Fatal("Fighter: no memory for the look of character %d", number);
     return s_looks[slot];
 }
@@ -154,7 +156,7 @@ void Fighter_Shutdown(void) {
             drop_look(PACK_CHARACTER_FIRST + (int)i);
         free(s_looks[i]);
     }
-    free(s_looks);
+    free((void *)s_looks);
     s_looks = NULL;
     s_look_slots = 0;
     if (s_dolls != NULL)

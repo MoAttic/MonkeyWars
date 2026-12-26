@@ -220,7 +220,9 @@ static int select_character_action(const MwuiAction *action) {
     int *named = &UI_SelectStateGet()->named;
     const bool accept = action->kind == MWUI_ACT_ACTIVATE;
     const bool roster = id >= UI_SELECT_ID_CHARACTER_CELL && id < UI_SELECT_ID_CHARACTER_CELL + UI_SELECT_ROSTER;
-    const bool pack = id >= UI_SELECT_ID_PACK_CELL && id < UI_SELECT_ID_PACK_CELL + UI_SelectStateGet()->packs;
+    /* Any place a cast could have. Menu_ChoosePlayerCharacter refuses one that this cast lacks. */
+    const bool pack = id >= UI_SELECT_ID_PACK_CELL &&
+                      id <= UI_SELECT_ID_PACK_CELL + (PACK_CHARACTER_LAST - PACK_CHARACTER_FIRST);
     if (roster || pack) {
         *cursor = UI_SELECT_ID_NONE;
         const int chosen = Menu_ChoosePlayerCharacter(

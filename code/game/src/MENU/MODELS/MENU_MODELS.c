@@ -383,7 +383,7 @@ static void step_plan(int top) {
     }
     const uint32_t slot = arena->level - PACK_LEVEL_FIRST;
     if (slot >= s_plan_slots) {
-        uint8_t **grown = realloc(s_plans, ((size_t)slot + 1) * sizeof *grown);
+        uint8_t **grown = (uint8_t **)realloc((void *)s_plans, ((size_t)slot + 1) * sizeof *grown);
         if (!grown) {
             G_Fatal("the plan of %s: no memory", arena->name);
         }

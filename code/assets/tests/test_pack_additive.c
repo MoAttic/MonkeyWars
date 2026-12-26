@@ -116,7 +116,7 @@ int main(void)
     pack(root, "base.pk3", "edition", 0, "textures/clash/0000.png");
     pack(root, "mods/fixture/fixture.rompack", "fixture", 1, nullptr);
     pack(root, "mods/second/second.rompack", "second", 2, nullptr);
-    pack(root, "mods/big/big.rompack", "big", 33, nullptr);
+    pack(root, "mods/wide/wide.rompack", "wide", 33, nullptr); /* more arenas than any fixed table held */
     pack(root, "mods/clash/clash.rompack", "clash", 1, "textures/clash/0000.png");
     pack(root, "mods/stray/stray.rompack", "stray", 1, "textures/fixture/0000.png");
     pack(root, "mods/loose/loose.rompack", "loose", 1, nullptr);
@@ -140,11 +140,12 @@ int main(void)
     Pack_AdditiveSetCheck(check, nullptr);
     Test_Check(Pack_AdditiveOpen(root, editions, 1) == MOTECH_OK, "open");
     Test_Check(Pack_AdditiveOpen(root, editions, 1) == MOTECH_ERR_EXISTS, "the packs are read once");
-    Test_Check(Pack_AdditiveCount() == 2 && !strcmp(Pack_AdditiveAt(0)->id, "fixture") &&
-                   !strcmp(Pack_AdditiveAt(1)->id, "second") && !Pack_AdditiveAt(2),
+    Test_Check(Pack_AdditiveCount() == 3 && !strcmp(Pack_AdditiveAt(0)->id, "fixture") &&
+                   !strcmp(Pack_AdditiveAt(1)->id, "second") && !strcmp(Pack_AdditiveAt(2)->id, "wide") &&
+                   !Pack_AdditiveAt(3),
                "only the good packs, by id");
     Test_Check(taken_at_check == 1, "a check sees the packs taken before");
-    Test_Check(Pack_AdditiveArchive(0) && !Pack_AdditiveArchive(2), "archives");
+    Test_Check(Pack_AdditiveArchive(0) && !Pack_AdditiveArchive(3), "archives");
     const Pack_Additive *fixture = Pack_AdditiveAt(0);
     Test_Check(fixture->character_count == 1 && !strcmp(fixture->characters[0].id, "scout") &&
                    !strcmp(fixture->characters[0].model, "models/fixture/scout.glb"),
@@ -153,10 +154,10 @@ int main(void)
     Test_Check(yard && !strcmp(yard->name, "fixture:yard") && !strcmp(yard->directory, "levels/fixture/yard"),
                "the first arena");
     Test_Check(Pack_ArenaFind("fixture:yard") == 64 && Pack_ArenaFind("second:yard1") == 66 &&
-                   Pack_ArenaFind("big:yard") == -1,
+                   Pack_ArenaFind("wide:yard") == 67 && Pack_ArenaFind("wide:yard32") == 99,
                "level numbers follow the pack ids");
     Test_Check(!strcmp(Pack_ArenaName(65), "second:yard") && !Pack_ArenaName(0) && !Pack_ArenaName(-1) &&
-                   !Pack_ArenaByLevel(67),
+                   !Pack_ArenaByLevel(100),
                "names");
     Pack_AdditiveClose();
     Test_Check(!Pack_AdditiveCount() && Pack_ArenaFind("fixture:yard") == -1, "closed");

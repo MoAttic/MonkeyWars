@@ -185,7 +185,7 @@ static int arena_of(MoTechVfs *vfs, const Pack_Arena *info, Arena **out, char *w
         s_generation = motech_vfs_generation(vfs);
     }
     if (slot >= s_arena_slots) {
-        Arena **grown = realloc(s_arenas, ((size_t)slot + 1) * sizeof *grown);
+        Arena **grown = (Arena **)realloc((void *)s_arenas, ((size_t)slot + 1) * sizeof *grown);
         if (!grown) {
             refuse(why, capacity, info->name, "no memory");
             return MOTECH_ERR_NOMEM;

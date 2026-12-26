@@ -142,11 +142,12 @@ static void test_definitions(MoTechVfs *vfs) {
 
 static void test_level_tables(MoTechVfs *vfs) {
     uint8_t *index = extended(vfs, 5, "levels_index");
-    CHECK(word(index) == 96 && child(index, 36)[0] == 36 && word(index + 4 + (size_t)4 * 95) == word(index + 4 + (size_t)4 * 96));
+    /* The directory ends with the one pack arena, level 64. */
+    CHECK(word(index) == 65 && child(index, 36)[0] == 36 && word(index + 4 + (size_t)4 * 64) == word(index + 4 + (size_t)4 * 65));
     free(index);
     uint8_t *six = extended(vfs, 6, "section_06");
     const uint8_t *levels = child(six, 0);
-    CHECK(word(six) == 2 && word(levels) == 96 && child(six, 1)[0] == 7 && child(levels, 36)[0] == 36);
+    CHECK(word(six) == 2 && word(levels) == 65 && child(six, 1)[0] == 7 && child(levels, 36)[0] == 36);
     const uint8_t *yard = child(levels, 64);
     CHECK(word(yard) == 3);
     /* The start has no state bit, the 3 items and the lift have one. */

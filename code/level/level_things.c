@@ -92,7 +92,8 @@ int LevelThings_Build(const LevelSource *source, LevelBytes *actors, char *why, 
         return MOTECH_ERR_NOMEM;
     }
     status = LevelThings_Register(source->arena->level, spawns.item_count, lifts, spawns.kills, spawns.kill_count);
-    if (status != MOTECH_OK) (void)snprintf(why, capacity, "%s: no memory", source->arena->name);
+    if (status != MOTECH_OK && snprintf(why, capacity, "%s: no memory", source->arena->name) < 0 && capacity)
+        why[0] = '\0';
     return status;
 }
 

@@ -1,7 +1,6 @@
 clean.no-void-error-discard code/assets/pack_additive.c 10
 clean.no-void-error-discard code/assets/pack_arena.c 1
-clean.no-void-error-discard code/assets/pack_cast.c 1
-clean.no-void-error-discard code/assets/pack_fighter.c 8
+clean.no-void-error-discard code/assets/pack_fighter.c 7
 clean.no-void-error-discard code/assets/pack_overlay.c 2
 clean.no-void-error-discard code/assets/pack_pk3.c 2
 clean.no-void-error-discard code/assets/pack_plugin.c 2
@@ -9,7 +8,6 @@ clean.no-void-error-discard code/assets/pack_scene.c 1
 clean.no-void-error-discard code/assets/tests/pack_fixture.h 6
 clean.no-void-error-discard code/assets/tests/test_model_events_rom.c 1
 clean.no-void-error-discard code/assets/tests/test_pack_additive.c 11
-clean.no-void-error-discard code/assets/tests/test_pack_cast.c 2
 clean.no-void-error-discard code/assets/tests/test_pack_fighter.c 3
 clean.no-void-error-discard code/assets/tests/test_pack_model.c 2
 clean.no-void-error-discard code/assets/tests/test_pack_texture.c 3

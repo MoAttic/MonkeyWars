@@ -29,9 +29,10 @@ int main(void)
                    Pack_CastFind("fixture:scout") == -1,
                "no pack, no cast");
     for (int i = 0; i < MANY; ++i) {
-        (void)snprintf(many[i].pack, sizeof many[i].pack, "spare");
-        (void)snprintf(many[i].id, sizeof many[i].id, "hand%d", i);
-        (void)snprintf(many[i].name, sizeof many[i].name, "spare:hand%d", i);
+        Test_Check(snprintf(many[i].pack, sizeof many[i].pack, "spare") > 0 &&
+                       snprintf(many[i].id, sizeof many[i].id, "hand%d", i) > 0 &&
+                       snprintf(many[i].name, sizeof many[i].name, "spare:hand%d", i) > 0,
+                   "a character is named");
     }
     packs[0] = (Pack_Additive){.id = "fixture", .characters = scouts, .character_count = 1};
     packs[1] = (Pack_Additive){.id = "spare", .characters = many, .character_count = 2};

@@ -55,13 +55,13 @@ enum {
     BASE_GUN_BONE = 16,
     GUN_FIRING = 8,
     NODE_IN_USE = 0x600, /* both use flags of a cache node, so marking it in use does nothing */
-    UNITS_PER_METRE = 50
+    BAY_UNITS_PER_METRE = 100 /* the scale the portrait framing of the bays is set for */
 };
 static constexpr uint32_t CLIMB_BITS = 0x2000u; /* of the motion state */
 static constexpr uint32_t SWIM_BITS = 0x1000u;
 static constexpr float DRIVE_SECONDS = 0.5f;  /* the death clip has let go of the ragdoll by then */
 static constexpr float LONGEST_STEP = 0.25f;  /* a fighter that was not drawn for a while does not rush to catch up */
-static constexpr float GROUND_REACH = 6.0f;   /* metres */
+static constexpr float GROUND_REACH = 3.0f;   /* metres */
 static constexpr float HALF_TURN = 3.14159265f;
 
 typedef uint32_t Record[16];
@@ -295,7 +295,8 @@ static void step_dolls(void) {
 /* Joint places of the model, moved to where the player stands, in metres. */
 static void to_world(const MoTechPose *model, uint32_t count, CVector3 feet, float yaw, MoTechPose *out) {
     const MoTechQuat turn = motech_quat(0.0f, sinf((yaw + HALF_TURN) * 0.5f), 0.0f, cosf((yaw + HALF_TURN) * 0.5f));
-    const MoTechVec3 at = motech_vec3(feet.x / UNITS_PER_METRE, feet.y / UNITS_PER_METRE, feet.z / UNITS_PER_METRE);
+    const MoTechVec3 at = motech_vec3(feet.x / FIGHTER_UNITS_PER_METRE, feet.y / FIGHTER_UNITS_PER_METRE,
+                                      feet.z / FIGHTER_UNITS_PER_METRE);
     for (uint32_t j = 0; j < count; ++j) {
         out[j].position = motech_vec3_add(at, motech_quat_rotate(turn, model[j].position));
         out[j].rotation = motech_quat_mul(turn, model[j].rotation);
@@ -313,8 +314,8 @@ static void start_fall(Seat *seat, const Look *look) {
     const uint32_t count = look->fighter.joint_count;
     to_world(FighterPose_Before(seat->pose), count, actor->position0, actor->yaw, previous);
     to_world(FighterPose_Joints(seat->pose), count, actor->position0, actor->yaw, current);
-    const float feet[3] = {actor->position0.x / UNITS_PER_METRE, actor->position0.y / UNITS_PER_METRE,
-                           actor->position0.z / UNITS_PER_METRE};
+    const float feet[3] = {actor->position0.x / FIGHTER_UNITS_PER_METRE, actor->position0.y / FIGHTER_UNITS_PER_METRE,
+                           actor->position0.z / FIGHTER_UNITS_PER_METRE};
     float low[3], high[3];
     for (int k = 0; k < 3; ++k) {
         low[k] = feet[k] - GROUND_REACH;
@@ -364,12 +365,12 @@ static const MoTechPose *shown(Seat *seat, const Look *look, float world[16]) {
     static MoTechPose fallen[MOTECH_SKELETON_MAX_JOINTS];
     const LevelActor *actor = &seat->player->actor;
     if (seat->doll == NULL) {
-        place_matrix(world, actor->position0, actor->yaw, UNITS_PER_METRE);
+        place_matrix(world, actor->position0, actor->yaw, FIGHTER_UNITS_PER_METRE);
         return FighterPose_Joints(seat->pose);
     }
     if (FighterDoll_Joints(seat->doll, fallen, look->fighter.joint_count) != MOTECH_OK)
         G_Fatal("Fighter: the ragdoll of character %d has no joints", seat->number);
-    place_matrix(world, (CVector3){0, 0, 0}, -HALF_TURN, UNITS_PER_METRE); /* ragdoll places are world places already */
+    place_matrix(world, (CVector3){0, 0, 0}, -HALF_TURN, FIGHTER_UNITS_PER_METRE); /* ragdoll places are world places already */
     return fallen;
 }
 
@@ -455,8 +456,7 @@ void Fighter_DrawPortrait(int number, int seat) {
     preview_fit_project(&g_selectPreviewFit, view->viewProjection, projection);
     if (R_ViewSet((int)g_selectPreviewState.owner - 1, projection, identity) != MOTECH_OK)
         G_Fatal("Fighter_DrawPortrait: the renderer refused the view of bay %d", seat);
-    /* A base body at its match scale of one half stands for 50 units a metre. */
-    place_matrix(world, at, row->rotationY[seat] * (HALF_TURN / 180.0f), 2.0f * UNITS_PER_METRE * row->scale[seat]);
+    place_matrix(world, at, row->rotationY[seat] * (HALF_TURN / 180.0f), BAY_UNITS_PER_METRE * row->scale[seat]);
     write_body(bay->body, look, FighterPose_Joints(bay->pose), world);
     const int fog = g_geometryFogEffectEnabled;
     g_geometryFogEffectEnabled = 0;

@@ -11,6 +11,10 @@
 #include "motech/animation.h"
 #include "motech/physics.h"
 
+/* World units in one metre of a pack character, its ragdoll and the ground it falls on. The base characters stand 184.32
+ * units tall, so a pack character of 1.85 metres stands as tall as they do. */
+enum { FIGHTER_UNITS_PER_METRE = 100 };
+
 struct SharedPlayer;
 struct LevelActor;
 /* Both tables come from the plugins of the start. Bind comes before the first match and Fighter_Shutdown at the end. */

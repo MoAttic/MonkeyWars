@@ -42,6 +42,7 @@ static int s_falls, s_sounds;
 static uint64_t s_rate;
 static CVector3 s_heard;
 static bool s_held;
+static float s_low[3], s_high[3];
 
 _Noreturn void G_Fatal(const char *format, ...) {
     va_list args;
@@ -91,7 +92,7 @@ void FighterRig_Destroy(FighterRig *rig) {
 int FighterPose_Create(const FighterRig *rig, FighterPose **out) {
     (void)rig;
     s_pose.joints[0] = (MoTechPose){{0, 0, 0}, {0, 0, 0, 1}};
-    s_pose.joints[1] = (MoTechPose){{0, 1.6f, 0.1f}, {0, 0, 0, 1}};
+    s_pose.joints[1] = (MoTechPose){{0, 1.8432f, 0.1f}, {0, 0, 0, 1}};
     *out = &s_pose;
     return MOTECH_OK;
 }
@@ -163,7 +164,8 @@ int FighterDoll_Joints(const FighterDoll *doll, MoTechPose *joints, size_t joint
     return MOTECH_OK;
 }
 bool Fighter_Ground(const float low[3], const float high[3], MoTechLevelMesh *out) {
-    (void)low, (void)high;
+    memcpy(s_low, low, sizeof s_low);
+    memcpy(s_high, high, sizeof s_high);
     *out = (MoTechLevelMesh){0};
     return false;
 }
@@ -218,18 +220,19 @@ int main(void) {
     Test_Check(Fighter_BodyOf(&player, &body), "a pack character has a body");
     const float (*records)[16] = body.body;
     Test_Check(stands_at(records[0], 100, 200, 300), "the feet stand at position0");
-    Test_Check(stands_at(records[1], 100, 280, 295), "at yaw 0 the nose points to -z, 50 units in a metre");
+    Test_Check(stands_at(records[1], 100, 384.32f, 290), "at yaw 0 the nose points to -z, 100 units in a metre");
+    Test_Check(fabsf(records[1][13] - records[0][13] - 184.32f) < 0.01f, "1.8432 metres stand as tall as a base character");
     Test_Check(s_input.along == 0.5f && s_input.side == -1.0f, "speeds are shares of the limit, side to the right");
 
     const float (*gun)[16] = body.gun;
-    Test_Check(stands_at(gun[0], 85, 260, 275) && stands_at(gun[21], 85, 260, 275), "every gun record is at the gun tag");
+    Test_Check(stands_at(gun[0], 70, 320, 250) && stands_at(gun[21], 70, 320, 250), "every gun record is at the gun tag");
     Test_Check(gun[0][0] == 2.0f, "the gun keeps the turn and size of base bone 16");
     const CVector3 shift = Fighter_GunShift(&player.actor, 16);
-    Test_Check(fabsf(shift.x - 75) < 0.01f && fabsf(shift.y - 240) < 0.01f && fabsf(shift.z - 245) < 0.01f, "gun shift");
+    Test_Check(fabsf(shift.x - 60) < 0.01f && fabsf(shift.y - 300) < 0.01f && fabsf(shift.z - 220) < 0.01f, "gun shift");
     Test_Check(Fighter_GunShift(&player.actor, 9).x == 0, "no other bone moves");
 
     Test_Check(Fighter_PlayCue(&player, "pain") && s_sounds == 0, "a cue the pack lacks is silent");
-    Test_Check(Fighter_PlayCue(&player, "death") && s_sounds == 1 && fabsf(s_heard.y - 260) < 0.01f, "a cue at the chest");
+    Test_Check(Fighter_PlayCue(&player, "death") && s_sounds == 1 && fabsf(s_heard.y - 320) < 0.01f, "a cue at the chest");
 
     player.health = 60;
     g_gameFrameCounter++;
@@ -241,6 +244,9 @@ int main(void) {
     g_gameFrameCounter++;
     Fighter_BodyOf(&player, &body);
     Test_Check(s_falls == 1 && s_rate == 30, "one ragdoll starts at the death, at the built frame rate");
+    Test_Check(fabsf(s_low[0] + 2) < 0.001f && fabsf(s_low[1] + 1) < 0.001f && fabsf(s_low[2]) < 0.001f &&
+                   fabsf(s_high[0] - 4) < 0.001f && fabsf(s_high[1] - 5) < 0.001f && fabsf(s_high[2] - 6) < 0.001f,
+               "the ground under a ragdoll reaches three metres around its feet");
 
     player.health = 100;
     Fighter_Placed(&player);

@@ -2010,11 +2010,25 @@ static void check_consoles(const MwuiTheme *theme, const UI_Assets *assets, cons
         const int alpha = late_alpha(30.0f * 4.0f);
         Test_Check(alpha == (step > 0 ? (int)lroundf(255.0f * (float)step / (float)MWUI_LATE_TICKS) : -1),
                    "a late picture comes in by a fourth a tick once the doors have shut");
-        Test_Check(UI_SceneSettled(UI_LAYER_MENU) == (after >= 0) && UI_SceneArrived(UI_LAYER_MENU) == (after >= MWUI_LATE_TICKS),
-                   "the page has settled with its doors and arrived with its pictures");
+        const UI_SceneStage standing = after + 1 >= MWUI_LATE_TICKS ? UI_STAGE_COMPLETE : UI_STAGE_SHUT;
+        const UI_SceneStage next = after + 1 >= 0 ? standing : UI_STAGE_MOVING;
+        Test_Check(UI_SceneSettled(UI_LAYER_MENU) == (after >= 0) && UI_SceneNextStage(UI_LAYER_MENU) == next,
+                   "the stage of the next tick is known a tick before: shut with the doors, complete with the pictures");
     }
-    Test_Check(UI_SceneShow(UI_LAYER_MENU, &late) && UI_SceneArrived(UI_LAYER_MENU), "a page shown at once has everything on it");
-    Test_Check(!UI_SceneArrived(-1) && !UI_SceneArrived(UI_LAYER_COUNT), "a layer out of range never arrives");
+    Test_Check(UI_SceneShow(UI_LAYER_MENU, &late) && UI_SceneNextStage(UI_LAYER_MENU) == UI_STAGE_COMPLETE,
+               "a page shown at once has everything on it");
+    Test_Check(UI_SceneNextStage(-1) == UI_STAGE_MOVING && UI_SceneNextStage(UI_LAYER_COUNT) == UI_STAGE_MOVING,
+               "a layer out of range never stands");
+
+    /* A page with no late picture is complete with its doors, with no frame between. */
+    UI_SceneClearAll();
+    Test_Check(UI_SceneNextStage(UI_LAYER_MENU) == UI_STAGE_COMPLETE && UI_SceneSet(UI_LAYER_MENU, &first), "a page sets");
+    for (int tick = 1; tick <= MWUI_DOOR_OPEN_TICKS + 1; ++tick) {
+        const UI_SceneStage next = tick >= MWUI_DOOR_OPEN_TICKS ? UI_STAGE_COMPLETE : UI_STAGE_MOVING;
+        Test_Check(UI_SceneNextStage(UI_LAYER_MENU) == next, "the page is complete with the tick that shuts its doors");
+        UI_SceneTick(&events);
+        Test_Check(UI_SceneSettled(UI_LAYER_MENU) == (next == UI_STAGE_COMPLETE), "and that tick shuts them");
+    }
 
     static const MwuiNode pause_rows[] = {{.kind = MWUI_BUTTON, .id = 1, .text_key = "back"}};
     static const MwuiNode pause_root = {.kind = MWUI_PANEL, MWUI_CHILDREN(pause_rows)};

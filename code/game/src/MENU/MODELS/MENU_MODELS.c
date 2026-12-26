@@ -90,7 +90,8 @@ static constexpr int ARENA_REST_FRAMES = 20;
 
 static MenuModelItem s_heads[MATCH_CATEGORY_COUNT];
 static bool s_view_open;
-static bool s_view_tree;      /* the open view is the one of the mission tree, not of the match setup */
+static bool s_view_trial;     /* the open view is the one of the mission tree or of its notice, not of the match setup */
+static bool s_view_fresh;     /* the open view was not asked for an arena yet */
 static int s_view_level = -1; /* the arena the view was asked for, -1 for none */
 static int s_view_rest;
 
@@ -211,7 +212,7 @@ void Menu_DrawModels(void) {
         draw_loadout_items();
         return;
     }
-    if (!s_view_open || s_view_tree || top != MATCH_SCREEN_SCENARIO) {
+    if (!s_view_open || s_view_trial || top != MATCH_SCREEN_SCENARIO) {
         return;
     }
     for (int i = 0; i < MATCH_CATEGORY_COUNT; i++) {
@@ -250,6 +251,7 @@ static void open_view(void) {
         Cache_SetResourceActivityState(1);
     }
     s_view_open = true;
+    s_view_fresh = true;
     s_view_level = -1;
     s_view_rest = 0;
     s_plan_level = 0;
@@ -258,7 +260,7 @@ static void open_view(void) {
 void Menu_CloseArenaView(void) {
     if (s_view_open) {
         s_view_open = false;
-        s_view_tree = false;
+        s_view_trial = false;
         Menu_ShowTreeFighters((BayFighter){}, (BayFighter){});
         Menu_ReleaseOptionsScene();
     }
@@ -413,12 +415,14 @@ void Menu_StepArenaView(void) {
         }
         return;
     }
-    if (s_view_open && s_view_tree != tree) {
+    /* The notice of a trial keeps the view of the tree it opens over. */
+    const bool trial = tree || notice;
+    if (s_view_open && s_view_trial != trial) {
         Menu_CloseArenaView();
     }
     if (!s_view_open) {
         open_view();
-        s_view_tree = tree;
+        s_view_trial = trial;
         memset(s_fighter_loaded, 0, sizeof s_fighter_loaded);
     }
     if (notice) {
@@ -431,14 +435,20 @@ void Menu_StepArenaView(void) {
     }
     const int level = view_level(tree, notice);
     if (level != s_view_level) {
+        /* A page that opens shows an arena no cursor moved to, so it is asked for at once and stands when the doors shut. The
+         * arena before stays while the cursor moves on, and goes when the next one loads. */
+        s_view_rest = s_view_fresh || notice ? ARENA_REST_FRAMES - 1 : 0;
         s_view_level = level;
-        s_view_rest = 0;
-        Cinema_ReleaseSequenceContext();
+        s_view_fresh = false;
+        if (level < 0) {
+            Cinema_ReleaseSequenceContext();
+        }
         return;
     }
     if (level >= 0 && s_view_rest < ARENA_REST_FRAMES) {
         s_view_rest++;
         if (s_view_rest == ARENA_REST_FRAMES) {
+            Cinema_ReleaseSequenceContext();
             place_view();
             Menu_SetOptionsSceneSelection(level + TRACK_FIRST_ARENA);
         }

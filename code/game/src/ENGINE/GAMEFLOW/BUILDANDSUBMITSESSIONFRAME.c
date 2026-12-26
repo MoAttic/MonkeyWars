@@ -38,6 +38,7 @@ extern u32 osVirtualToPhysical(void *);
 #include "ONSCRN/HUD_DRAW.H"
 #include "PORT/BOOT_MODES.H"
 #include "PORT/GAME_FAIL.H"
+#include "PORT/LOAD_SOURCE.H"
 #include "COMMON/CHARACTERSELECTIONROOT.H"
 #include "MENU/MENU_MODELS.H"
 #include "ui/screens/pause_ids.h"
@@ -109,14 +110,18 @@ void BuildAndSubmitSessionFrame(GameSession *world) {
             Hud_FitEnd();
         }
     }
-    /* The 3D of a menu page waits for its consoles to shut and for the pictures that fade in after them. The bays of its
-     * fighters are black from the moment the consoles have shut. */
-    if (UI_SceneSettled(UI_LAYER_MENU)) {
-        const bool arrived = UI_SceneArrived(UI_LAYER_MENU);
-        Menu_DrawCharacterPreviews(arrived);
-        if (arrived) {
+    /* The 3D of a menu page is there on the frame its consoles shut. A page whose pictures fade in after that has the bays of
+     * its fighters black until they are in. The models are read at once: a queued read would leave a bay empty for the frames
+     * after the world has changed. */
+    const UI_SceneStage stage = UI_SceneNextStage(UI_LAYER_MENU);
+    if (stage != UI_STAGE_MOVING) {
+        const bool complete = stage == UI_STAGE_COMPLETE;
+        const bool before = Cache_LoadAtOnce(true);
+        Menu_DrawCharacterPreviews(complete);
+        if (complete) {
             Menu_DrawModels();
         }
+        (void)Cache_LoadAtOnce(before);
     }
 #line 77
     {

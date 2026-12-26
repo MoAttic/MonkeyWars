@@ -70,4 +70,11 @@ extern void Cache_PumpLoads(void);
  */
 extern void Cache_WaitForResourceLoads(void);
 
+/**
+ * Makes every request read its resource before it answers, or lets requests queue their reads again.
+ * @param at_once True to read at once.
+ * @return What it was before, for the caller to put back.
+ */
+extern bool Cache_LoadAtOnce(bool at_once);
+
 #endif

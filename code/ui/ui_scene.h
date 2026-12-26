@@ -185,12 +185,16 @@ bool UI_SceneChanging(int layer);
  */
 bool UI_SceneSettled(int layer);
 
+/** How far a page is: its doors or its panel move, it stands with pictures still to fade in, or it stands complete. */
+typedef enum { UI_STAGE_MOVING = 0, UI_STAGE_SHUT, UI_STAGE_COMPLETE } UI_SceneStage;
+
 /**
- * Tells whether a layer stands complete: it has finished moving and the late pictures of its page are in.
- * @behavior True when the layer is open with nothing left to fade in or holds no scene. The 3D of a page waits for it.
- * @invariant False for a layer out of range. Changes nothing.
+ * Tells how far a layer is once the next menu tick has run. The game builds the 3D of a frame before it steps the menus, so it
+ * asks for the stage the frame will show and no bay is empty on the frame its doors shut.
+ * @behavior UI_STAGE_SHUT only for a page with late pictures. UI_STAGE_COMPLETE for a layer with no scene.
+ * @invariant UI_STAGE_MOVING for a layer out of range. Changes nothing.
  */
-bool UI_SceneArrived(int layer);
+UI_SceneStage UI_SceneNextStage(int layer);
 
 /**
  * Applies one menu input to the topmost scene.

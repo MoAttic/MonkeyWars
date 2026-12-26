@@ -32,6 +32,7 @@
 #include "ui/screens/match_ids.h"
 #include "ui/screens/pause_ids.h"
 #include "ui/screens/select_state.h"
+#include "ui/screens/trials_screens.h"
 #include "ui/ui_screen.h"
 
 #include "../test_check.h"
@@ -56,6 +57,7 @@ static int s_top;
 static int s_draws;
 static MatchState s_match;
 static int s_loads, s_adds, s_refreshes, s_views;
+static int s_releases;   /* how often the camera of the arena view was let go */
 static int s_resets;     /* how often the actors of the world were taken down */
 static int s_previews;   /* how often a fighter was loaded */
 static bool s_no_model;  /* the world holds no model yet */
@@ -233,6 +235,7 @@ void Cinema_SetViewport(int, int, int, int) {
 }
 
 void Cinema_ReleaseSequenceContext(void) {
+    ++s_releases;
 }
 
 void Pools_ResetActorPools(void *players, s32 count) {
@@ -307,6 +310,47 @@ static void check_plan(void) {
     Menu_StepArenaView();
     Test_Check(s_loads == 1 && s_adds == 2 && s_refreshes == 2 && s_match.plan[0] != '\0', "it is kept for the next visit");
     Test_Check(s_views == 0, "a pack arena asks for no live view");
+}
+
+/** Steps the arena view and counts the arenas it asks for. */
+static int arenas_in(int frames) {
+    s_views = 0;
+    for (int frame = 0; frame < frames; frame++) {
+        Menu_StepArenaView();
+    }
+    return s_views;
+}
+
+/** A page asks for its arena as it opens, and a cursor that moves on keeps the arena before until the next one is asked for. */
+static void check_arena(void) {
+    s_top = -1;
+    Menu_StepArenaView();
+    s_match = (MatchState){.category = 0, .selection = 1};
+    s_top = MATCH_SCREEN_SCENARIO;
+    Test_Check(arenas_in(2) == 1, "the arena is asked for behind the doors that bring the page");
+    s_releases = 0;
+    s_match.selection = 2;
+    Test_Check(arenas_in(20) == 0 && s_releases == 0, "the arena before stays while the cursor may move on");
+    Test_Check(arenas_in(1) == 1 && s_releases == 1, "it goes when the next one is asked for");
+    s_match.selection = 0;
+    Test_Check(arenas_in(30) == 0 && s_releases == 2, "a Gauntlet shows no arena and lets the last one go");
+
+    s_top = -1;
+    Menu_StepArenaView();
+    g_gameSettings.controllerMode = 1;
+    g_trialCatalogue.selection = 3;
+    g_selectedLevelId = 3;
+    s_top = TRIALS_OWNER_CATALOG;
+    Test_Check(arenas_in(2) == 1, "the mission tree asks for its arena at once");
+    s_resets = 0;
+    s_top = PAUSE_SCREEN_START;
+    Test_Check(arenas_in(30) == 0 && s_resets == 0, "the notice of the trial keeps the arena of the tree");
+    s_top = TRIALS_OWNER_CATALOG;
+    Test_Check(arenas_in(30) == 0 && s_resets == 0, "and so does the way back");
+    g_gameSettings.controllerMode = 0;
+    s_match = (MatchState){0};
+    s_top = -1;
+    Menu_StepArenaView();
 }
 
 /** The options over a paused match show the fighter of the player who paused, and nothing of the match is taken down for it. */
@@ -388,6 +432,7 @@ int main(void) {
         }
     }
     check_plan();
+    check_arena();
     check_pause();
     s_match = (MatchState){0};
     static const uint32_t empty[][2] = {{0, 0}, {0, 1999}, {20000, 0}};

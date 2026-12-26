@@ -632,18 +632,43 @@ bool UI_SceneSettled(int layer)
 }
 
 /**
- * Tells whether a layer stands complete, its late pictures in.
- * @param layer the layer
- * @return true when the layer has settled and nothing is left to fade in
+ * Tells whether a tree has a picture that fades in once the doors have shut.
+ * @param node the root of the tree
+ * @return true when it has one
  */
-bool UI_SceneArrived(int layer)
+static bool has_late(const MwuiNode *node)
 {
-    if (!UI_SceneSettled(layer))
-        return false;
+    if (node->late)
+        return true;
+    for (int i = 0; i < node->child_count; ++i)
+        if (has_late(&node->children[i]))
+            return true;
+    return false;
+}
+
+/**
+ * Tells how far a layer is once the next menu tick has run.
+ * @param layer the layer
+ * @return the stage
+ */
+UI_SceneStage UI_SceneNextStage(int layer)
+{
+    if (layer < 0 || layer >= UI_LAYER_COUNT)
+        return UI_STAGE_MOVING;
     pthread_mutex_lock(&g_lock);
-    const bool arrived = g_layer[layer].late_left == 0;
+    const Layer *l = &g_layer[layer];
+    UI_SceneStage stage = UI_STAGE_COMPLETE;
+    if (l->have) {
+        MwuiTransition next = l->tr;
+        (void)!mwui_transition_step(&next);
+        const bool open = l->tr.page.phase == MOTECH_UI_OPEN;
+        if (l->queued || l->holding || next.page.phase != MOTECH_UI_OPEN)
+            stage = UI_STAGE_MOVING;
+        else if (has_late(l->scene.root) && !(open && l->late_left <= 1))
+            stage = UI_STAGE_SHUT;
+    }
     pthread_mutex_unlock(&g_lock);
-    return arrived;
+    return stage;
 }
 
 /**

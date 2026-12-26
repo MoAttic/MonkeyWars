@@ -95,6 +95,12 @@ static int is_queued(u32 key, u32 size) {
     return 0;
 }
 
+bool Cache_LoadAtOnce(bool at_once) {
+    const bool before = g_resourceRequestManager.mask != 0;
+    g_resourceRequestManager.mask = at_once ? 1 : 0;
+    return before;
+}
+
 void *Cache_RequestResource(s32 unused, u32 key, u32 source, u32 size,
                           u32 mode, uintptr_t owner, void *tag, const char *spare, u32 direct) {
     ResourceLoadRequest *request = find(key);

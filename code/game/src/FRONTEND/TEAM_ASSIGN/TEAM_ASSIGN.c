@@ -5,12 +5,15 @@
 #include <stddef.h>
 #include <string.h>
 
+#include "../MATCH/MATCH_INTERNAL.h"
 #include "COMMON/REQUESTRECAT10.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "PORT/FIGHTER_SEAT.H"
 #include "PORT/GAME_FAIL.H"
 #include "PORT/TEAM_ASSIGN.H"
 #include "motech/status.h"
+#include "ui/screens/team_select.h"
+#include "ui/ui_screen.h"
 
 /** The seats of the game, and those a person can take. The id of a person is its seat, that of bot n is TEAM_SEATS + n. */
 enum { TEAM_SEATS = sizeof g_gameSettings.playerSettings / sizeof g_gameSettings.playerSettings[0], TEAM_PEOPLE = 4 };
@@ -185,4 +188,105 @@ uint32_t G_TeamOfSeat(uint32_t seat) {
         bot += g_gameSettings.playerSettings[above].enabled == 1 && g_gameSettings.playerSettings[above].locked;
     }
     return TeamAssign_Find(&s_teams, TEAM_SEATS + bot);
+}
+
+/* ---- the TEAMS page ----------------------------------------------------------------------------------------------- */
+
+/** What the page keeps while it is open. */
+static struct {
+    uint32_t cursor, first;
+    char mode[TEAM_SELECT_MODE_BYTES];
+} s_page;
+
+/** Moves the cursor to a fighter and scrolls just as far as it takes to show it. */
+static void page_to(uint32_t place) {
+    s_page.cursor = place;
+    if (place < s_page.first) {
+        s_page.first = place;
+    } else if (place - s_page.first >= TEAM_SELECT_ROWS) {
+        s_page.first = place - TEAM_SELECT_ROWS + 1;
+    }
+}
+
+/**
+ * Shows the page as it is now, with the pictures it names.
+ * @param show UI_ScreenOpen or UI_ScreenRefresh.
+ * @return MOTECH_OK or the refusal of a picture or of the page.
+ */
+static int show_page(int (*show)(int owner)) {
+    TeamSelectView view;
+    G_TeamSelectSnapshot(&view);
+    const int held = TeamSelect_HoldPage(&view);
+    return held != MOTECH_OK ? held : show(TEAM_SELECT_OWNER);
+}
+
+int G_TeamSelectOpen(const char *mode) {
+    G_TeamsFollow();
+    const size_t length = mode ? strlen(mode) : sizeof s_page.mode;
+    if (s_teams.teams == 0 || length >= sizeof s_page.mode) {
+        return MOTECH_ERR_INVALID;
+    }
+    s_page.cursor = 0;
+    s_page.first = 0;
+    memcpy(s_page.mode, mode, length + 1);
+    return show_page(UI_ScreenOpen);
+}
+
+/** Tells the portrait of a fighter. A bot has no seat before the match starts, so its request stands in for one. */
+static int portrait_of(uint32_t id) {
+    if (id < TEAM_SEATS) {
+        return Fighter_Portrait(&g_gameSettings.playerSettings[id]);
+    }
+    Shared_PlayerSettingsRecord bot = {0};
+    Fighter_Seat(&bot, g_joinRequestEntries[id - TEAM_SEATS].id);
+    return Fighter_Portrait(&bot);
+}
+
+void G_TeamSelectSnapshot(TeamSelectView *view) {
+    *view = (TeamSelectView){.fighters = s_teams.count,
+                             .teams = s_teams.teams,
+                             .cursor = s_page.cursor,
+                             .first = s_page.first,
+                             .one_holds_all = TeamAssign_OneHoldsAll(&s_teams)};
+    memcpy(view->mode, s_page.mode, sizeof view->mode);
+    for (uint32_t at = 0; at < TEAM_SELECT_ROWS && view->first + at < s_teams.count; at++) {
+        const TeamFighter *fighter = &s_teams.fighters[view->first + at];
+        const bool bot = fighter->id >= TEAM_SEATS;
+        view->row[at] = (TeamSelectRow){.bot = bot,
+                                        .number = (bot ? fighter->id - TEAM_SEATS : fighter->id) + 1,
+                                        .portrait = portrait_of(fighter->id),
+                                        .team = fighter->team};
+    }
+}
+
+int G_TeamSelectAction(const MwuiAction *action) {
+    if (!action) {
+        return MOTECH_ERR_INVALID;
+    }
+    if (action->kind == MWUI_ACT_BACK) {
+        return UI_ScreenClose(TEAM_SELECT_OWNER);
+    }
+    if (action->id == TEAM_SELECT_ID_DEAL) {
+        if (action->kind != MWUI_ACT_ACTIVATE) {
+            return MOTECH_OK;
+        }
+        TeamAssign_Deal(&s_teams);
+    } else {
+        if (action->id < TEAM_SELECT_ID_ROW || (uint32_t)(action->id - TEAM_SELECT_ID_ROW) >= s_teams.count) {
+            return MOTECH_ERR_NOT_FOUND;
+        }
+        page_to((uint32_t)(action->id - TEAM_SELECT_ID_ROW));
+        if (action->kind == MWUI_ACT_ACTIVATE) {
+            return UI_ScreenClose(TEAM_SELECT_OWNER);
+        }
+        if (action->kind != MWUI_ACT_ADJUST) { /* the scene plays the cue of a cursor move itself */
+            return show_page(UI_ScreenRefresh);
+        }
+        const int team_status = TeamAssign_TurnFighter(&s_teams, s_page.cursor, action->delta);
+        if (team_status != MOTECH_OK) {
+            return team_status;
+        }
+    }
+    const int status = Match_CuePlay(MATCH_CUE_OPTION_STEP);
+    return status != MOTECH_OK ? status : show_page(UI_ScreenRefresh);
 }

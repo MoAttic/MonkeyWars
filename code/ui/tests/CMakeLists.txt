@@ -50,12 +50,13 @@ if(TARGET rw_ui)
     add_test(NAME ui_test_create_loadout COMMAND ui_test_create_match loadout)
     set_tests_properties(ui_test_create_loadout PROPERTIES TIMEOUT 10)
     ui_unit(arena_page test_arena_page.c)
+    ui_unit(team_select test_team_select.c)
     # The menu change rules run the notice sweep of the game beside the screens, so this test takes the game's headers.
     ui_unit(menu_transitions test_menu_transitions.c
         "${PROJECT_SOURCE_DIR}/code/game/src/MENU/OPTIONTRANSITION/OPTIONTRANSITION.c")
     target_compile_definitions(ui_test_menu_transitions PRIVATE NON_MATCHING VERSION_US _LANGUAGE_C)
     target_compile_options(ui_test_menu_transitions PRIVATE -UNDEBUG -idirafter "${PROJECT_SOURCE_DIR}/code/game/include")
-    foreach(name scene boot assets console text screen prompt_marks steel_caps button_icons prompt_line hud_flash cursor fade menu_parity players_options pause_overlay pak_boot create_match arena_page menu_transitions menu_motion)
+    foreach(name scene boot assets console text screen prompt_marks steel_caps button_icons prompt_line hud_flash cursor fade menu_parity players_options pause_overlay pak_boot create_match arena_page team_select menu_transitions menu_motion)
         target_link_libraries(ui_test_${name} PRIVATE "$<LINK_GROUP:RESCAN,rw_ui,rw_input,rw_assets,rw_sys>"
             Threads::Threads)
     endforeach()

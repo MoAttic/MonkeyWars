@@ -117,11 +117,7 @@ static int menu_lens_misses(void) {
 int main(int argc, char **argv) {
     /* One tenth of the phone capture, other landscape ratios and portrait. */
     const int sizes[][2] = {{240,108}, {234,108}, {192,108}, {144,108}, {108,240}};
-    int failures = 0;
-    if (menu_lens_misses() != 0) {
-        fprintf(stderr, "the lens of the menus is on the wrong camera\n");
-        ++failures;
-    }
+    int failures = menu_lens_misses(); /* the lens of the menus on the wrong camera */
     /* 1920x1080 and other shapes: two stacked panes must keep every pixel of their width inside the frustum. */
     static const unsigned targets[][2] = {{1920, 1080}, {2560, 1080}, {1280, 720}, {1600, 1200}};
     for (unsigned i = 0; i < sizeof targets / sizeof *targets; ++i) {

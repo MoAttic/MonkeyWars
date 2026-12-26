@@ -329,14 +329,23 @@ static void options_keeps_the_clock_stopped(void) {
 }
 
 /**
+ * Tells whether a node lies in a box.
+ * @param node The node.
+ * @param box The box.
+ * @return True for the same place and size.
+ */
+static bool lies_in(const MwuiNode *node, MwuiCells box) {
+    return node->cells.x == box.x && node->cells.y == box.y && node->cells.w == box.w && node->cells.h == box.h;
+}
+
+/**
  * Checks the left side of the console: a window on the turning fighter with a rack of framed slots, and one on the match.
  * @param bays The page of the bays.
  */
 static void check_bays(const MwuiNode *bays) {
-    static const MwuiCells fighter = CONSOLE_BAY_FIGHTER, arena = CONSOLE_BAY_ARENA;
     const MwuiNode *node = bays->children;
     Test_Check(bays->child_count == CONSOLE_RACK_NODES + 2, "the console holds the two bays and the rack");
-    Test_Check(node[0].kind == MWUI_VIEWPORT && node[0].window == 1 && memcmp(&node[0].cells, &fighter, sizeof fighter) == 0,
+    Test_Check(node[0].kind == MWUI_VIEWPORT && node[0].window == 1 && lies_in(&node[0], (MwuiCells)CONSOLE_BAY_FIGHTER),
                "the upper bay is a window on the turning fighter");
     Test_Check(strcmp(node[1].text_key, UI_ART_RACK_LEFT_UPPER) == 0 && strcmp(node[2].text_key, "0205") == 0 &&
                    strcmp(node[3].text_key, "0206") == 0,
@@ -345,7 +354,7 @@ static void check_bays(const MwuiNode *bays) {
         Test_Check(node[slot].kind == MWUI_IMAGE && node[slot].text_key != nullptr, "a steel plate covers every other slot");
     }
     Test_Check(node[CONSOLE_RACK_NODES + 1].kind == MWUI_VIEWPORT && node[CONSOLE_RACK_NODES + 1].window == 1 &&
-                   memcmp(&node[CONSOLE_RACK_NODES + 1].cells, &arena, sizeof arena) == 0,
+                   lies_in(&node[CONSOLE_RACK_NODES + 1], (MwuiCells)CONSOLE_BAY_ARENA),
                "the lower bay is a window on the match");
 }
 

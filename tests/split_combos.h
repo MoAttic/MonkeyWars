@@ -2,7 +2,7 @@
 /**
  * @module The seven ways a match splits the screen and the two frames each one is tested on, with the extreme frames and
  * frame rates a layout test may add. The rectangles come from the
- * division the camera uses, com_split.c and com_viewport.c, with the insets the game ships, so a layout test reads the same
+ * division the camera uses, com_split.c and com_surface.c, with the insets the game ships, so a layout test reads the same
  * panels the game draws in.
  */
 #ifndef SPLIT_COMBOS_H
@@ -11,7 +11,6 @@
 #include <stddef.h>
 
 #include "qcommon/com_split.h"
-#include "qcommon/com_viewport.h"
 #include "test_check.h"
 
 enum { SPLIT_COMBO_MAX_VIEWS = 4 };
@@ -65,15 +64,14 @@ static const SplitGrid split_grids[] = {{480.0f, 360.0f}, {284.0f, 222.0f}};
  * @param out Receives one rectangle for each view in reference pixels.
  */
 static inline void Split_ComboRects(const SplitCombo *combo, const SplitGrid *grid, Com_ViewRect out[SPLIT_COMBO_MAX_VIEWS]) {
-    Com_ViewportSpec spec = {.width = grid->width,
+    Com_SurfaceDivision spec = {.width = grid->width,
                              .height = grid->height,
                              .safe = {0.0f, 0.0f, 0.0f, 3.0f},
                              .ideal_cell_aspect = 4.0f / 3.0f,
                              .count = combo->views};
-    unsigned char cells[COM_VIEWPORT_MAX_CELLS];
     Test_Check(Com_SplitApplyLayout(combo->layout, combo->views, &spec) == COM_SPLIT_OK, "the combo names a layout");
-    Test_Check(Com_SplitApplyPlacement(combo->placement, &spec, cells) == COM_SPLIT_OK, "the combo names a placement");
-    Test_Check(Com_ViewportDivide(&spec, out) == COM_VIEWPORT_OK, "the combo divides the screen");
+    Test_Check(Com_SplitApplyPlacement(combo->placement, &spec) == COM_SPLIT_OK, "the combo names a placement");
+    Test_Check(Com_SurfaceDivide(&spec, NULL, out) == COM_SURFACE_OK, "the combo divides the screen");
 }
 
 #endif

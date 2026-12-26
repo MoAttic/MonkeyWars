@@ -4,36 +4,22 @@
 #include <math.h>
 #include <string.h>
 
-int Com_SplitApplyLayout(int layout, int views, Com_ViewportSpec *spec) {
-    if (spec == NULL || layout < 0 || layout >= COM_SPLIT_LAYOUT_COUNT) {
+int Com_SplitApplyLayout(int layout, int views, Com_SurfaceDivision *division) {
+    if (division == NULL || layout < 0 || layout >= COM_SPLIT_LAYOUT_COUNT) {
         return COM_SPLIT_ERR_LAYOUT;
     }
-    spec->prefer_columns = layout == COM_SPLIT_LAYOUT_COLUMNS;
-    spec->columns = views != 2 ? 0 : spec->prefer_columns ? 2 : 1;
+    division->prefer_columns = layout == COM_SPLIT_LAYOUT_COLUMNS;
+    division->columns = views != 2 ? 0 : division->prefer_columns ? 2 : 1;
     return COM_SPLIT_OK;
 }
 
-int Com_SplitApplyPlacement(int placement, Com_ViewportSpec *spec, unsigned char cells[COM_VIEWPORT_MAX_CELLS]) {
-    Com_ViewportGrid grid;
-    if (spec == NULL || cells == NULL || placement < 0 || placement >= COM_SPLIT_PLACE_COUNT) {
+int Com_SplitApplyPlacement(int placement, Com_SurfaceDivision *division) {
+    static const MoTechViewportLastRow rows[COM_SPLIT_PLACE_COUNT] = {
+        MOTECH_VIEWPORT_ROW_LEFT, MOTECH_VIEWPORT_ROW_CENTER, MOTECH_VIEWPORT_ROW_RIGHT};
+    if (division == NULL || placement < 0 || placement >= COM_SPLIT_PLACE_COUNT) {
         return COM_SPLIT_ERR_LAYOUT;
     }
-    if (Com_ViewportPlan(spec, &grid) != COM_VIEWPORT_OK) {
-        return COM_SPLIT_ERR_SURFACE;
-    }
-    spec->centre_last_row = placement == COM_SPLIT_PLACE_CENTER;
-    const int empty = grid.columns * grid.rows - spec->count;
-    if (placement != COM_SPLIT_PLACE_RIGHT || empty == 0) {
-        return COM_SPLIT_OK;
-    }
-    /* The views of the last row move right by the cells it leaves empty. */
-    const int last_row = (grid.rows - 1) * grid.columns;
-    for (int view = 0; view < spec->count; view++) {
-        cells[view] = (unsigned char)(view < last_row ? view : view + empty);
-    }
-    spec->columns = grid.columns;
-    spec->cell_count = grid.columns * grid.rows;
-    spec->cells = cells;
+    division->last_row = rows[placement];
     return COM_SPLIT_OK;
 }
 
@@ -75,7 +61,7 @@ float Com_SplitAspect(float width, float height) {
 }
 
 bool Com_SplitClamp(float left, float top, float width, float height, float surface_width, float surface_height,
-                    Com_ViewportSafe *out) {
+                    Com_SurfaceEdges *out) {
     float right = left + width;
     float bottom = top + height;
     if (out == NULL) {
@@ -84,18 +70,18 @@ bool Com_SplitClamp(float left, float top, float width, float height, float surf
     /* A NaN surface edge would pass every comparison below and leave the view unclamped. */
     if (!isfinite(left) || !isfinite(top) || !isfinite(width) || !isfinite(height) || !isfinite(surface_width) ||
         !isfinite(surface_height)) {
-        *out = (Com_ViewportSafe){0.0f, 0.0f, 0.0f, 0.0f};
+        *out = (Com_SurfaceEdges){0.0f, 0.0f, 0.0f, 0.0f};
         return false;
     }
     left = left < 0.0f ? 0.0f : left;
     top = top < 0.0f ? 0.0f : top;
     right = right > surface_width ? surface_width : right;
     bottom = bottom > surface_height ? surface_height : bottom;
-    *out = (Com_ViewportSafe){left, top, right, bottom};
+    *out = (Com_SurfaceEdges){left, top, right, bottom};
     return right > left && bottom > top;
 }
 
-int Com_SplitRouteViews(Com_SplitRoute *route, Com_ViewportSpec spec, const Com_SplitSeatSurface *surfaces,
+int Com_SplitRouteViews(Com_SplitRoute *route, Com_SurfaceDivision division, const Com_SplitSeatSurface *surfaces,
                         const int *ports, int views, float reference_width, float reference_height,
                         float base_aspect) {
     int shared = 0;
@@ -124,12 +110,12 @@ int Com_SplitRouteViews(Com_SplitRoute *route, Com_ViewportSpec spec, const Com_
         return COM_SPLIT_ERR_SURFACE;
     }
     if (shared > 0) {
-        spec.count = shared;
-        spec.width = reference_width;
-        spec.height = reference_height;
+        division.count = shared;
+        division.width = reference_width;
+        division.height = reference_height;
         if (Com_SurfaceMapAdd(&route->map, COM_SURFACE_SHARED, reference_width, reference_height, 0, &shared_surface) !=
                 COM_SURFACE_OK ||
-            Com_SurfaceMapSplit(&route->map, shared_surface, 0, &spec, base_aspect) != COM_SURFACE_OK) {
+            Com_SurfaceMapSplit(&route->map, shared_surface, 0, &division, base_aspect) != COM_SURFACE_OK) {
             return COM_SPLIT_ERR_SURFACE;
         }
     }

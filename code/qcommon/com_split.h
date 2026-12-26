@@ -11,7 +11,6 @@
 
 #include "qcommon/com_seat.h"
 #include "qcommon/com_surface.h"
-#include "qcommon/com_viewport.h"
 
 typedef enum {
     COM_SPLIT_OK = 0,
@@ -42,21 +41,19 @@ typedef struct {
  * shape of the surface. Any other count keeps the grid its shape asks for, and the layout only settles a tie.
  * @param layout g_twoPlayerLayout, 0 side by side or 1 stacked.
  * @param views Views that share the surface.
- * @param spec The division, whose columns and prefer_columns are set.
+ * @param division The division, whose columns and prefer_columns are set.
  * @return COM_SPLIT_OK, or COM_SPLIT_ERR_LAYOUT for a missing division or a value that names no layout.
  */
-int Com_SplitApplyLayout(int layout, int views, Com_ViewportSpec *spec);
+int Com_SplitApplyLayout(int layout, int views, Com_SurfaceDivision *division);
 
 /**
  * Places the views of a short last row, such as the third of three views, at the left, the centre or the right of
  * their row. A grid with no empty cell is the same for every placement.
  * @param placement g_threePlayerLayout, a Com_SplitPlacement.
- * @param spec The division, with its surface, count and two player layout already set.
- * @param cells Storage the spec may point into, which must live as long as the spec is used.
- * @return COM_SPLIT_OK, COM_SPLIT_ERR_LAYOUT for a missing argument or a value that names no placement, or
- * COM_SPLIT_ERR_SURFACE when the division itself is refused.
+ * @param division The division, whose last_row is set.
+ * @return COM_SPLIT_OK, or COM_SPLIT_ERR_LAYOUT for a missing division or a value that names no placement.
  */
-int Com_SplitApplyPlacement(int placement, Com_ViewportSpec *spec, unsigned char cells[COM_VIEWPORT_MAX_CELLS]);
+int Com_SplitApplyPlacement(int placement, Com_SurfaceDivision *division);
 
 /**
  * Gives the controller port a seat holds. An owner whose own device is a port inside the seat range keeps it. An owner
@@ -100,7 +97,7 @@ float Com_SplitAspect(float width, float height);
  * @return True when the clamped rectangle has an area.
  */
 bool Com_SplitClamp(float left, float top, float width, float height, float surface_width, float surface_height,
-                    Com_ViewportSafe *out);
+                    Com_SurfaceEdges *out);
 
 /** The most views a routing holds. */
 enum { COM_SPLIT_MAX = COM_SEAT_MAX };
@@ -115,9 +112,9 @@ typedef struct {
 
 /**
  * Routes every view to a surface target. A view whose seat holds a dedicated surface takes the whole of it. The other
- * views divide the reference surface by the spec, in list order, and come first in the map.
+ * views divide the reference surface by the division, in list order, and come first in the map.
  * @param route Receives the map and the map seat of each view.
- * @param spec The division of the shared views. Its count is replaced by the number of shared views.
+ * @param division How the shared views divide it. Its count is replaced by the number of shared views.
  * @param surfaces The surface of each seat of the contract.
  * @param ports Seat of each view in list order.
  * @param views Views, 1 to COM_SEAT_MAX.
@@ -126,7 +123,7 @@ typedef struct {
  * @param base_aspect Aspect the projection of the whole surface is built for.
  * @return COM_SPLIT_OK, COM_SPLIT_ERR_RANGE or COM_SPLIT_ERR_SURFACE.
  */
-int Com_SplitRouteViews(Com_SplitRoute *route, Com_ViewportSpec spec, const Com_SplitSeatSurface *surfaces,
+int Com_SplitRouteViews(Com_SplitRoute *route, Com_SurfaceDivision division, const Com_SplitSeatSurface *surfaces,
                         const int *ports, int views, float reference_width, float reference_height, float base_aspect);
 
 /**

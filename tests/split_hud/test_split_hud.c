@@ -155,33 +155,32 @@ static void check_rate(int rate) {
 
 /** A value that names no placement is refused and leaves no division behind. */
 static void check_refusals(void) {
-    Com_ViewportSpec spec = {.width = 480.0f, .height = 360.0f, .ideal_cell_aspect = 4.0f / 3.0f, .count = 3};
-    unsigned char cells[COM_VIEWPORT_MAX_CELLS];
-    Test_Check(Com_SplitApplyPlacement(-1, &spec, cells) == COM_SPLIT_ERR_LAYOUT &&
-                   Com_SplitApplyPlacement(COM_SPLIT_PLACE_COUNT, &spec, cells) == COM_SPLIT_ERR_LAYOUT &&
-                   Com_SplitApplyPlacement(COM_SPLIT_PLACE_RIGHT, NULL, cells) == COM_SPLIT_ERR_LAYOUT &&
-                   Com_SplitApplyPlacement(COM_SPLIT_PLACE_RIGHT, &spec, NULL) == COM_SPLIT_ERR_LAYOUT,
+    Com_SurfaceDivision spec = {.width = 480.0f, .height = 360.0f, .ideal_cell_aspect = 4.0f / 3.0f, .count = 3};
+    Com_ViewRect rects[COM_SEAT_MAX];
+    Test_Check(Com_SplitApplyPlacement(-1, &spec) == COM_SPLIT_ERR_LAYOUT &&
+                   Com_SplitApplyPlacement(COM_SPLIT_PLACE_COUNT, &spec) == COM_SPLIT_ERR_LAYOUT &&
+                   Com_SplitApplyPlacement(COM_SPLIT_PLACE_RIGHT, NULL) == COM_SPLIT_ERR_LAYOUT,
                "a missing argument or an unknown placement is refused");
     spec.count = 0;
-    Test_Check(Com_SplitApplyPlacement(COM_SPLIT_PLACE_RIGHT, &spec, cells) == COM_SPLIT_ERR_SURFACE,
+    Test_Check(Com_SurfaceDivide(&spec, NULL, rects) == COM_SURFACE_ERR_VIEWPORT,
                "a division of no views is refused");
-    Test_Check(Com_SplitApplyPlacement(INT_MIN, &spec, cells) == COM_SPLIT_ERR_LAYOUT &&
-                   Com_SplitApplyPlacement(INT_MAX, &spec, cells) == COM_SPLIT_ERR_LAYOUT &&
+    Test_Check(Com_SplitApplyPlacement(INT_MIN, &spec) == COM_SPLIT_ERR_LAYOUT &&
+                   Com_SplitApplyPlacement(INT_MAX, &spec) == COM_SPLIT_ERR_LAYOUT &&
                    Com_SplitApplyLayout(-1, 2, &spec) == COM_SPLIT_ERR_LAYOUT &&
                    Com_SplitApplyLayout(COM_SPLIT_LAYOUT_COUNT, 2, &spec) == COM_SPLIT_ERR_LAYOUT &&
                    Com_SplitApplyLayout(COM_SPLIT_LAYOUT_ROWS, 2, NULL) == COM_SPLIT_ERR_LAYOUT,
                "a layout value outside its range is refused");
-    static const int counts[] = {-1, COM_VIEWPORT_MAX_CELLS + 1, INT_MIN, INT_MAX};
+    static const int counts[] = {-1, COM_SEAT_MAX + 1, INT_MIN, INT_MAX};
     for (size_t i = 0; i < sizeof counts / sizeof *counts; ++i) {
         spec.count = counts[i];
-        Test_Check(Com_SplitApplyPlacement(COM_SPLIT_PLACE_RIGHT, &spec, cells) == COM_SPLIT_ERR_SURFACE,
+        Test_Check(Com_SurfaceDivide(&spec, NULL, rects) == COM_SURFACE_ERR_VIEWPORT,
                    "a count of views outside the contract is refused");
     }
     spec.count = 3;
     static const float sizes[] = {0.0f, -1.0f, NAN, INFINITY};
     for (size_t i = 0; i < sizeof sizes / sizeof *sizes; ++i) {
         spec.width = sizes[i];
-        Test_Check(Com_SplitApplyPlacement(COM_SPLIT_PLACE_RIGHT, &spec, cells) == COM_SPLIT_ERR_SURFACE,
+        Test_Check(Com_SurfaceDivide(&spec, NULL, rects) == COM_SURFACE_ERR_VIEWPORT,
                    "a viewport with no usable size is refused");
     }
 }

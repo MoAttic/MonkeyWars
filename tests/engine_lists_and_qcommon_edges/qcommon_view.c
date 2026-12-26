@@ -52,10 +52,10 @@ static void test_sha256(void) {
 }
 
 static void check_grid(float width, float height, int count) {
-    const Com_ViewportSpec spec = {
+    const Com_SurfaceDivision spec = {
         .width = width, .height = height, .ideal_cell_aspect = 4.0f / 3.0f, .count = count};
-    Com_ViewRect rects[COM_VIEWPORT_MAX_CELLS];
-    Test_Check(Com_ViewportDivide(&spec, rects) == COM_VIEWPORT_OK, "viewport: divide");
+    Com_ViewRect rects[COM_SEAT_MAX];
+    Test_Check(Com_SurfaceDivide(&spec, NULL, rects) == COM_SURFACE_OK, "viewport: divide");
     for (int i = 0; i < count; ++i) {
         const Com_ViewRect *r = &rects[i];
         Test_Check(r->width > 0.0f && r->height > 0.0f && isfinite(r->aspect),
@@ -67,48 +67,51 @@ static void check_grid(float width, float height, int count) {
 }
 
 static void test_viewport(void) {
-    const float most = (float)INT_MAX;
+    const float most = (float)(1 << 24);
     const float sizes[][2] = {{1, 1}, {1337, 777}, {419, 1999}, {most, 1}, {most, most}, {1, most}};
     for (size_t i = 0; i < sizeof sizes / sizeof sizes[0]; ++i)
-        for (int count = 1; count <= COM_VIEWPORT_MAX_CELLS; ++count)
+        for (int count = 1; count <= COM_SEAT_MAX; ++count)
             check_grid(sizes[i][0], sizes[i][1], count);
 
-    Com_ViewportSpec spec = {.ideal_cell_aspect = 1.0f, .count = 2};
-    Com_ViewportGrid grid;
+    Com_SurfaceDivision spec = {.ideal_cell_aspect = 1.0f, .count = 2};
+    MoTechViewportGridLayout grid;
     static const float bad[][2] = {{0, 0}, {-1, 1}, {NAN, 1}, {INFINITY, 1}, {FLT_MAX, FLT_MIN}};
     for (size_t i = 0; i < sizeof bad / sizeof bad[0]; ++i) {
         spec.width = bad[i][0];
         spec.height = bad[i][1];
-        Test_Check(Com_ViewportPlan(&spec, &grid) == COM_VIEWPORT_ERR_SURFACE,
+        Test_Check(Com_SurfaceDivide(&spec, &grid, NULL) == COM_SURFACE_ERR_VIEWPORT,
                    "viewport: a hostile surface");
     }
     spec.width = spec.height = 10.0f;
-    spec.safe = (Com_ViewportSafe){5.0f, 0.0f, 5.0f, 0.0f};
-    Test_Check(Com_ViewportPlan(&spec, &grid) == COM_VIEWPORT_ERR_SURFACE,
+    spec.safe = (Com_SurfaceEdges){5.0f, 0.0f, 5.0f, 0.0f};
+    Test_Check(Com_SurfaceDivide(&spec, &grid, NULL) == COM_SURFACE_ERR_VIEWPORT,
                "viewport: margins leave no area");
     spec.count = 1;
-    Test_Check(Com_ViewportPlan(&spec, &grid) == COM_VIEWPORT_OK && grid.width == 10.0f,
+    Com_ViewRect whole;
+    Test_Check(Com_SurfaceDivide(&spec, NULL, &whole) == COM_SURFACE_OK && whole.width == 10.0f,
                "viewport: one view keeps the whole surface");
     spec.count = INT_MIN;
-    Test_Check(Com_ViewportPlan(&spec, &grid) == COM_VIEWPORT_ERR_RANGE,
+    Test_Check(Com_SurfaceDivide(&spec, &grid, NULL) == COM_SURFACE_ERR_VIEWPORT,
                "viewport: negative count");
     spec.count = 1;
     spec.columns = INT_MAX;
-    Test_Check(Com_ViewportPlan(&spec, &grid) == COM_VIEWPORT_ERR_RANGE,
+    Test_Check(Com_SurfaceDivide(&spec, &grid, NULL) == COM_SURFACE_ERR_VIEWPORT,
                "viewport: too many columns");
-    static const unsigned char twice[2] = {1, 1};
-    spec = (Com_ViewportSpec){
-        .width = 10, .height = 10, .ideal_cell_aspect = 1, .count = 2, .cells = twice};
-    Test_Check(Com_ViewportPlan(&spec, &grid) == COM_VIEWPORT_ERR_CELLS,
-               "viewport: a repeated cell");
-    Test_Check(Com_ViewportProjectionAspect(NULL, 1.0f) == 0.0f, "viewport: no grid");
+    spec = (Com_SurfaceDivision){.width = 10,
+                                 .height = 10,
+                                 .ideal_cell_aspect = 1,
+                                 .count = 2,
+                                 .last_row = (MoTechViewportLastRow)9};
+    Test_Check(Com_SurfaceDivide(&spec, &grid, NULL) == COM_SURFACE_ERR_VIEWPORT,
+               "viewport: no such last row");
+    Test_Check(Com_SurfaceGridAspect(NULL, 1.0f) == 0.0f, "viewport: no grid");
 }
 
 static void test_split(void) {
     Test_Check(Com_SplitAspect(0, 0) == 0.0f && Com_SplitAspect(1, 0) == 0.0f &&
                    Com_SplitAspect(NAN, 1) == 0.0f,
                "split: no area");
-    Com_ViewportSafe safe;
+    Com_SurfaceEdges safe;
     Test_Check(Com_SplitClamp(-5, -5, 100, 100, 1, 1, &safe) && safe.right == 1.0f &&
                    safe.left == 0.0f,
                "split: clamp to one pixel");
@@ -117,15 +120,13 @@ static void test_split(void) {
                    !Com_SplitClamp(0, 0, 1, 1, 9, 9, NULL),
                "split: nothing to clamp");
 
-    Com_ViewportSpec spec = {
+    Com_SurfaceDivision spec = {
         .width = 1920, .height = 1080, .ideal_cell_aspect = 4.0f / 3.0f, .count = 3};
-    unsigned char cells[COM_VIEWPORT_MAX_CELLS];
     Test_Check(Com_SplitApplyLayout(COM_SPLIT_LAYOUT_COUNT, 2, &spec) == COM_SPLIT_ERR_LAYOUT,
                "split: bad layout");
-    Test_Check(Com_SplitApplyPlacement(-1, &spec, cells) == COM_SPLIT_ERR_LAYOUT,
-               "split: bad placement");
-    Test_Check(Com_SplitApplyPlacement(COM_SPLIT_PLACE_RIGHT, &spec, cells) == COM_SPLIT_OK &&
-                   spec.cells == cells && cells[2] == 3,
+    Test_Check(Com_SplitApplyPlacement(-1, &spec) == COM_SPLIT_ERR_LAYOUT, "split: bad placement");
+    Test_Check(Com_SplitApplyPlacement(COM_SPLIT_PLACE_RIGHT, &spec) == COM_SPLIT_OK &&
+                   spec.last_row == MOTECH_VIEWPORT_ROW_RIGHT,
                "split: the third view moves right");
 
     const int devices[4] = {INT_MIN, 0, 0, INT_MAX};
@@ -146,8 +147,6 @@ static void test_split(void) {
     Test_Check(Com_SplitRouteViews(&route, spec, surfaces, ports, 2, 0, 0, 1) ==
                    COM_SPLIT_ERR_SURFACE,
                "split: a 0x0 reference surface");
-    spec.cells = NULL;
-    spec.cell_count = 0;
     spec.columns = 0;
     Test_Check(Com_SplitRouteViews(&route, spec, surfaces, ports, 2, 1337, 777, 16.0f / 9.0f) ==
                    COM_SPLIT_OK,

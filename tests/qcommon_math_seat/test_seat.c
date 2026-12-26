@@ -171,11 +171,11 @@ typedef struct {
     int four_columns, four_rows;
 } Window;
 
-static Com_ViewportSpec window_spec(Window window, int players) {
-    return (Com_ViewportSpec){.width = window.width,
-                              .height = window.height,
-                              .ideal_cell_aspect = 4.0f / 3.0f,
-                              .count = players};
+static Com_SurfaceDivision window_spec(Window window, int players) {
+    return (Com_SurfaceDivision){.width = window.width,
+                                 .height = window.height,
+                                 .ideal_cell_aspect = 4.0f / 3.0f,
+                                 .count = players};
 }
 
 static void check_cells(Window window, const Com_ViewRect *rects, int players) {
@@ -212,15 +212,13 @@ static void test_layouts(void) {
         for (int players = 1; players <= PLAYERS; ++players) {
             for (int layout = 0; layout < COM_SPLIT_LAYOUT_COUNT; ++layout) {
                 for (int placement = 0; placement < COM_SPLIT_PLACE_COUNT; ++placement) {
-                    Com_ViewportSpec spec = window_spec(window, players);
-                    unsigned char cells[COM_VIEWPORT_MAX_CELLS];
-                    Com_ViewportGrid grid;
+                    Com_SurfaceDivision spec = window_spec(window, players);
+                    MoTechViewportGridLayout grid;
                     Com_ViewRect rects[PLAYERS];
                     Test_Check(Com_SplitApplyLayout(layout, players, &spec) == COM_SPLIT_OK &&
-                                   Com_SplitApplyPlacement(placement, &spec, cells) ==
-                                       COM_SPLIT_OK &&
-                                   Com_ViewportPlan(&spec, &grid) == COM_VIEWPORT_OK &&
-                                   Com_ViewportDivide(&spec, rects) == COM_VIEWPORT_OK,
+                                   Com_SplitApplyPlacement(placement, &spec) == COM_SPLIT_OK &&
+                                   Com_SurfaceDivide(&spec, &grid, NULL) == COM_SURFACE_OK &&
+                                   Com_SurfaceDivide(&spec, NULL, rects) == COM_SURFACE_OK,
                                "every window divides for one to four players");
                     int columns = 1;
                     int rows = 1;
@@ -234,7 +232,7 @@ static void test_layouts(void) {
                         columns = window.four_columns;
                         rows = window.four_rows;
                     }
-                    Test_Check(grid.columns == columns && grid.rows == rows,
+                    Test_Check(grid.columns == (uint32_t)columns && grid.rows == (uint32_t)rows,
                                "the grid follows the window shape");
                     check_cells(window, rects, players);
 
@@ -262,28 +260,25 @@ static void test_degenerate_windows(void) {
         {-1.0f, -1.0f}, {NAN, 777.0f},  {1337.0f, NAN},  {INFINITY, 777.0f}, {1337.0f, INFINITY}};
     for (size_t s = 0; s < sizeof sizes / sizeof sizes[0]; ++s) {
         for (int players = 2; players <= PLAYERS; ++players) {
-            Com_ViewportSpec spec =
+            Com_SurfaceDivision spec =
                 window_spec((Window){.width = sizes[s][0], .height = sizes[s][1]}, players);
-            unsigned char cells[COM_VIEWPORT_MAX_CELLS];
             Com_ViewRect rects[PLAYERS];
-            spec.centre_last_row = true;
-            Test_Check(Com_ViewportDivide(&spec, rects) == COM_VIEWPORT_ERR_SURFACE,
+            spec.last_row = MOTECH_VIEWPORT_ROW_CENTER;
+            Test_Check(Com_SurfaceDivide(&spec, NULL, rects) == COM_SURFACE_ERR_VIEWPORT,
                        "a window with no area is refused");
-            Test_Check(Com_SplitApplyPlacement(COM_SPLIT_PLACE_RIGHT, &spec, cells) ==
-                               COM_SPLIT_ERR_SURFACE &&
-                           spec.centre_last_row && spec.cells == nullptr && spec.columns == 0,
+            Test_Check(Com_SplitApplyPlacement(COM_SPLIT_PLACE_COUNT, &spec) ==
+                               COM_SPLIT_ERR_LAYOUT &&
+                           spec.last_row == MOTECH_VIEWPORT_ROW_CENTER,
                        "a refused placement leaves the division alone");
         }
     }
-    /* A subnormal width is still a positive size: the views stack in one column. */
+    /* A window thinner than the last unit of its height has no room for a view. */
     for (int players = 2; players <= PLAYERS; ++players) {
-        const Com_ViewportSpec sliver =
+        const Com_SurfaceDivision sliver =
             window_spec((Window){.width = FLT_TRUE_MIN, .height = 1.0f}, players);
         Com_ViewRect rects[PLAYERS];
-        Test_Check(Com_ViewportDivide(&sliver, rects) == COM_VIEWPORT_OK &&
-                       rects[players - 1].left == 0.0f &&
-                       near_to(rects[players - 1].height, 1.0f / (float)players),
-                   "the thinnest window stacks its views");
+        Test_Check(Com_SurfaceDivide(&sliver, NULL, rects) == COM_SURFACE_ERR_VIEWPORT,
+                   "the thinnest window is refused");
     }
 
     Test_Check(Com_SplitAspect(0.0f, 0.0f) == 0.0f && Com_SplitAspect(-1.0f, 1.0f) == 0.0f &&
@@ -291,22 +286,20 @@ static void test_degenerate_windows(void) {
                    Com_SplitAspect(1.0f, NAN) == 0.0f,
                "a surface with no area has no aspect");
 
-    Com_ViewportSpec spec = window_spec(windows[0], 3);
-    unsigned char cells[COM_VIEWPORT_MAX_CELLS];
-    Test_Check(Com_SplitApplyPlacement(-1, &spec, cells) == COM_SPLIT_ERR_LAYOUT &&
-                   Com_SplitApplyPlacement(COM_SPLIT_PLACE_COUNT, &spec, cells) ==
-                       COM_SPLIT_ERR_LAYOUT &&
-                   Com_SplitApplyPlacement(0, nullptr, cells) == COM_SPLIT_ERR_LAYOUT &&
-                   Com_SplitApplyPlacement(0, &spec, nullptr) == COM_SPLIT_ERR_LAYOUT,
+    Com_SurfaceDivision spec = window_spec(windows[0], 3);
+    Test_Check(Com_SplitApplyPlacement(-1, &spec) == COM_SPLIT_ERR_LAYOUT &&
+                   Com_SplitApplyPlacement(COM_SPLIT_PLACE_COUNT, &spec) == COM_SPLIT_ERR_LAYOUT &&
+                   Com_SplitApplyPlacement(0, nullptr) == COM_SPLIT_ERR_LAYOUT,
                "a placement that names none, or lacks an argument, is refused");
-    static const int counts[] = {INT_MIN, -1, 0, COM_VIEWPORT_MAX_CELLS + 1};
+    static const int counts[] = {INT_MIN, -1, 0, COM_SEAT_MAX + 1};
     for (size_t i = 0; i < sizeof counts / sizeof counts[0]; ++i) {
         spec = window_spec(windows[0], counts[i]);
-        Test_Check(Com_SplitApplyPlacement(0, &spec, cells) == COM_SPLIT_ERR_SURFACE,
+        Com_ViewRect rects[COM_SEAT_MAX];
+        Test_Check(Com_SurfaceDivide(&spec, NULL, rects) == COM_SURFACE_ERR_VIEWPORT,
                    "a bad player count is refused");
     }
 
-    Com_ViewportSafe out;
+    Com_SurfaceEdges out;
     Test_Check(!Com_SplitClamp(0.0f, 0.0f, 0.0f, 10.0f, 480.0f, 360.0f, &out) &&
                    !Com_SplitClamp(0.0f, 0.0f, 10.0f, -10.0f, 480.0f, 360.0f, &out) &&
                    !Com_SplitClamp(0.0f, 0.0f, 10.0f, 10.0f, 0.0f, 0.0f, &out) &&

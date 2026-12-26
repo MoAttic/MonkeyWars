@@ -63,7 +63,7 @@
 #include "qcommon/com_surface.h"
 #include "qcommon/com_split.h"
 #include "audio/s_events.h"
-#include "qcommon/com_viewport.h"
+#include "qcommon/com_surface.h"
 #include <stdbool.h>
 #include <string.h>
 #include "PORT/FRAME_RATE_HUD.H"
@@ -849,11 +849,11 @@ static CameraWeaponProjection weaponProjections[2][CAMERA_MAX_VIEWS];
 
 /* The viewport division of the views that share the reference surface. Two views divide as the 2 PLAYER SCREEN option
  * says, any other count follows the surface shape. */
-static Com_ViewportSpec Camera_ViewSpec(int views) {
-    Com_ViewportSpec spec = {0};
+static Com_SurfaceDivision Camera_ViewSpec(int views) {
+    Com_SurfaceDivision spec = {0};
     spec.width = (float)g_hudReferenceViewportWidth;
     spec.height = (float)g_hudReferenceViewportHeight;
-    spec.safe = (Com_ViewportSafe){g_cameraViewportLeftInset, g_cameraViewportTopInset, g_cameraViewportRightInset,
+    spec.safe = (Com_SurfaceEdges){g_cameraViewportLeftInset, g_cameraViewportTopInset, g_cameraViewportRightInset,
                                    g_cameraViewportBottomInset};
     spec.ideal_cell_aspect = CAMERA_BASE_ASPECT;
     if (Com_SplitApplyLayout(G_OptionInt("g_twoPlayerLayout"), views, &spec) != COM_SPLIT_OK) {
@@ -864,9 +864,9 @@ static Com_ViewportSpec Camera_ViewSpec(int views) {
 }
 
 /* Plans the grid of a view count. A count that does not divide its grid is a fault of the caller. */
-static void Camera_PlanViews(int views, Com_ViewportGrid *grid) {
-    const Com_ViewportSpec spec = Camera_ViewSpec(views);
-    if (Com_ViewportPlan(&spec, grid) != COM_VIEWPORT_OK) {
+static void Camera_PlanViews(int views, MoTechViewportGridLayout *grid) {
+    const Com_SurfaceDivision spec = Camera_ViewSpec(views);
+    if (Com_SurfaceDivide(&spec, grid, NULL) != COM_SURFACE_OK) {
         G_Fatal("the viewport division of %d views is refused", views);
     }
 }
@@ -874,22 +874,22 @@ static void Camera_PlanViews(int views, Com_ViewportGrid *grid) {
 /* The aspect the projection of each view is built for: the whole surface's for one view or none, and the grid's cell
  * shape for several. */
 static float Camera_ViewAspect(int views) {
-    Com_ViewportGrid grid;
+    MoTechViewportGridLayout grid;
     if (views < 2) {
         return CAMERA_BASE_ASPECT;
     }
     Camera_PlanViews(views, &grid);
-    return Com_ViewportProjectionAspect(&grid, CAMERA_BASE_ASPECT);
+    return Com_SurfaceGridAspect(&grid, CAMERA_BASE_ASPECT);
 }
 
 /* True while the views leave a cell of their grid empty, which the framing transition clears every frame. */
 static bool Camera_ViewsLeaveGap(int views) {
-    Com_ViewportGrid grid;
+    MoTechViewportGridLayout grid;
     if (views < 2) {
         return false;
     }
     Camera_PlanViews(views, &grid);
-    return grid.columns * grid.rows > views;
+    return grid.last_columns < grid.columns;
 }
 
 /* The views of the owner that divide the reference surface: every active view whose seat holds no surface of its own. */
@@ -946,8 +946,7 @@ static void Camera_SolveViewRects(struct ScreenMessageOwner *state) {
     Com_SplitRoute route;
     int ports[COM_SEAT_MAX];
     int shared = 0;
-    Com_ViewportSpec spec;
-    unsigned char cells[COM_VIEWPORT_MAX_CELLS];
+    Com_SurfaceDivision spec;
     GameplayCamera *view = (GameplayCamera *)state->active.head;
     if (views < 1) {
         return;
@@ -961,7 +960,7 @@ static void Camera_SolveViewRects(struct ScreenMessageOwner *state) {
     }
     view = (GameplayCamera *)state->active.head;
     spec = Camera_ViewSpec(shared);
-    if (shared >= 2 && Com_SplitApplyPlacement(G_OptionInt("g_threePlayerLayout"), &spec, cells) != COM_SPLIT_OK) {
+    if (shared >= 2 && Com_SplitApplyPlacement(G_OptionInt("g_threePlayerLayout"), &spec) != COM_SPLIT_OK) {
         G_Fatal("g_threePlayerLayout %d cannot place %d views", G_OptionInt("g_threePlayerLayout"), shared);
     }
     if (Com_SplitRouteViews(&route, spec, s_seatSurfaces, ports, views, (float)g_hudReferenceViewportWidth,
@@ -1415,7 +1414,7 @@ void Camera_SetupViewportAndFog(GameplayCamera *view) {
         if (targetW == 0 || targetH == 0) {
             G_Fatal("Camera_SetupViewportAndFog ran with no open native render target");
         }
-        Com_ViewportSafe clamped;
+        Com_SurfaceEdges clamped;
         (void)Com_SplitClamp(x, y, width, height, surfaceW, surfaceH, &clamped);
         /* The open HUD frame maps the view: the full target, or the contain frame of a boot screen. */
         const f32 vx0 = Hud_TargetX(clamped.left);
@@ -1493,7 +1492,7 @@ void Camera_SetupViewportAndFog(GameplayCamera *view) {
             }
         }
         if (view != (GameplayCamera *)&g_gameSession.players->rendering || g_gameSession.mode == 3) {
-            Com_ViewportSafe fill;
+            Com_SurfaceEdges fill;
             (void)Com_SplitClamp(x, y, width, height, surfaceW, surfaceH, &fill);
             const f32 fx0 = fill.left;
             const f32 fy0 = fill.top;

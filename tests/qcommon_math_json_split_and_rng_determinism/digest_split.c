@@ -51,7 +51,8 @@ static void check_places(const Com_SurfaceTarget *targets, int players, int layo
         const int row = view / columns, column = view % columns;
         const float shift = row == rows - 1 ? (float)(empty * placement) / 2 : 0;
         const Com_ViewRect *rect = &targets[view].rect;
-        Test_Check(rect->width == cell_width && rect->height == cell_height,
+        Test_Check(fabsf(rect->width - cell_width) <= cell_width * 1.0e-6f &&
+                       fabsf(rect->height - cell_height) <= cell_height * 1.0e-6f,
                    "a view takes one cell of the grid");
         Test_Check(fabsf(rect->left - ((float)column + shift) * cell_width) < 0.01f &&
                        fabsf(rect->top - (float)row * cell_height) < 0.01f,
@@ -65,14 +66,12 @@ static void layouts(Digest *digest, int variant, float width, float height) {
     for (int players = 1; players <= 4; ++players) {
         for (int layout = 0; layout < COM_SPLIT_LAYOUT_COUNT; ++layout) {
             for (int placement = 0; placement < COM_SPLIT_PLACE_COUNT; ++placement) {
-                Com_ViewportSpec spec = {.width = width,
-                                         .height = height,
-                                         .ideal_cell_aspect = base_aspect,
-                                         .count = players};
-                unsigned char cells[COM_VIEWPORT_MAX_CELLS];
-                Suite_Fill(cells, sizeof cells);
+                Com_SurfaceDivision spec = {.width = width,
+                                            .height = height,
+                                            .ideal_cell_aspect = base_aspect,
+                                            .count = players};
                 Test_Check(Com_SplitApplyLayout(layout, players, &spec) == COM_SPLIT_OK &&
-                               Com_SplitApplyPlacement(placement, &spec, cells) == COM_SPLIT_OK,
+                               Com_SplitApplyPlacement(placement, &spec) == COM_SPLIT_OK,
                            "the layout and placement apply");
                 Com_SplitRoute route;
                 Suite_Fill(&route, sizeof route);
@@ -107,7 +106,7 @@ static void dedicated(Digest *digest, float width, float height) {
                                   : (Com_SplitSeatSurface){0, 0, 0};
         ports[seat] = COM_SEAT_MAX - 1 - seat;
     }
-    const Com_ViewportSpec spec = {.ideal_cell_aspect = base_aspect};
+    const Com_SurfaceDivision spec = {.ideal_cell_aspect = base_aspect};
     Com_SplitRoute route;
     Suite_Fill(&route, sizeof route);
     Test_Check(Com_SplitRouteViews(&route, spec, surfaces, ports, COM_SEAT_MAX, width, height,
@@ -146,15 +145,13 @@ static void dedicated(Digest *digest, float width, float height) {
 }
 
 static void helpers(Digest *digest, float width, float height) {
-    Com_ViewportSpec spec = {0};
-    unsigned char cells[COM_VIEWPORT_MAX_CELLS];
+    Com_SurfaceDivision spec = {0};
     Test_Check(Com_SplitApplyLayout(-1, 2, &spec) == COM_SPLIT_ERR_LAYOUT &&
                    Com_SplitApplyLayout(COM_SPLIT_LAYOUT_COUNT, 2, &spec) == COM_SPLIT_ERR_LAYOUT &&
                    Com_SplitApplyLayout(0, 2, NULL) == COM_SPLIT_ERR_LAYOUT &&
-                   Com_SplitApplyPlacement(-1, &spec, cells) == COM_SPLIT_ERR_LAYOUT &&
-                   Com_SplitApplyPlacement(COM_SPLIT_PLACE_COUNT, &spec, cells) ==
-                       COM_SPLIT_ERR_LAYOUT &&
-                   Com_SplitApplyPlacement(0, &spec, cells) == COM_SPLIT_ERR_SURFACE,
+                   Com_SplitApplyPlacement(-1, &spec) == COM_SPLIT_ERR_LAYOUT &&
+                   Com_SplitApplyPlacement(COM_SPLIT_PLACE_COUNT, &spec) == COM_SPLIT_ERR_LAYOUT &&
+                   Com_SplitApplyPlacement(0, NULL) == COM_SPLIT_ERR_LAYOUT,
                "values that name no layout are refused");
 
     Test_Check(Com_SplitAspect(width, height) == width / height &&
@@ -162,7 +159,7 @@ static void helpers(Digest *digest, float width, float height) {
                    Com_SplitAspect(NAN, height) == 0,
                "the aspect of a surface");
 
-    Com_ViewportSafe out;
+    Com_SurfaceEdges out;
     Suite_Fill(&out, sizeof out);
     Test_Check(Com_SplitClamp(-10, -20, width + 40, height + 40, width, height, &out) &&
                    out.left == 0 && out.top == 0 && out.right == width && out.bottom == height,

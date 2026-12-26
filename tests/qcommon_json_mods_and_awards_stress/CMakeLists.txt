@@ -18,6 +18,6 @@ endfunction()
 qjm_test(json_stress SOURCES "${qcommon}/com_json.c" LIBRARIES m)
 qjm_test(mods_stress SOURCES "${qcommon}/pack_mods.c" "${qcommon}/com_json.c" LIBRARIES ${RAGE_SDL_TARGET} m)
 qjm_test(console_stress SOURCES "${qcommon}/com_award.c" "${qcommon}/com_matchcmd.c" "${qcommon}/com_matchspec.c")
-qjm_test(geometry_stress SOURCES "${qcommon}/com_split.c" "${qcommon}/com_seat.c" "${qcommon}/com_viewport.c"
+qjm_test(geometry_stress SOURCES "${qcommon}/com_split.c" "${qcommon}/com_seat.c"
     "${qcommon}/com_surface.c" "${qcommon}/com_math.c" "${qcommon}/com_badge_seed.c" "${qcommon}/com_matchspec.c"
-    LIBRARIES m)
+    LIBRARIES motech_viewport m)

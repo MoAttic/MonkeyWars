@@ -22,7 +22,7 @@ set_source_files_properties("${engine}/GRAPHU64/GRAPHU64_BUILDLOOKATMATRIX.c" PR
 
 add_executable(test_qcommon_parse_and_view test_qcommon_parse_and_view.c qcommon_json.c qcommon_match.c qcommon_view.c
     "${common}/com_json.c" "${common}/com_matchcmd.c" "${common}/com_matchspec.c" "${common}/com_sha256.c"
-    "${common}/com_split.c" "${common}/com_viewport.c" "${common}/com_surface.c" "${common}/com_tick_shot.c"
+    "${common}/com_split.c" "${common}/com_surface.c" "${common}/com_tick_shot.c"
     "${common}/com_badge_seed.c")
 add_executable(test_engine_lists_and_data test_engine_lists_and_data.c engine_lists.c engine_data.c engine_math.c
     ${engine_units} "${common}/com_rng.c")
@@ -40,7 +40,7 @@ foreach(target test_qcommon_parse_and_view test_engine_lists_and_data)
             -fno-omit-frame-pointer)
         target_link_options(${target} PRIVATE -fsanitize=address,undefined)
     endif()
-    target_link_libraries(${target} PRIVATE motech_core m)
+    target_link_libraries(${target} PRIVATE motech_viewport motech_core m)
     add_test(NAME ${target} COMMAND ${target})
     set_tests_properties(${target} PROPERTIES LABELS unit TIMEOUT 30)
 endforeach()

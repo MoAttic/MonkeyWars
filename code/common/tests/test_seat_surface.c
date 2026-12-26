@@ -3,7 +3,6 @@
  * 4:3, 16:9, 21:9 and portrait surfaces. */
 #include "qcommon/com_seat.h"
 #include "qcommon/com_surface.h"
-#include "qcommon/com_viewport.h"
 #include "test_check.h"
 #include <math.h>
 #include <stdio.h>
@@ -24,14 +23,14 @@ static const Shape shapes[] = {
     {"20000x10984", 20000.0f, 10984.0f},
 };
 static const int counts[] = {1, 2, 3, 4, 6, 8};
-static const Com_ViewportSafe safe = {12.0f, 8.0f, 12.0f, 8.0f};
+static const Com_SurfaceEdges safe = {12.0f, 8.0f, 12.0f, 8.0f};
 
 static bool near_to(float a, float b) {
     return fabsf(a - b) <= 0.01f;
 }
 
-static Com_ViewportSpec spec_of(const Shape *shape, int count) {
-    Com_ViewportSpec spec = {0};
+static Com_SurfaceDivision spec_of(const Shape *shape, int count) {
+    Com_SurfaceDivision spec = {0};
     spec.width = shape->width;
     spec.height = shape->height;
     spec.safe = safe;
@@ -47,7 +46,7 @@ static void check_message(bool condition, const char *what, const Shape *shape, 
 }
 
 /* The grid is the one nearest the ideal cell shape: no other column count scores lower. */
-static void check_best_grid(const Shape *shape, const Com_ViewportGrid *grid, int count) {
+static void check_best_grid(const Shape *shape, const MoTechViewportGridLayout *grid, int count) {
     const float aspect = shape->width / shape->height;
     const float own = fabsf(log2f(aspect * (float)grid->rows / (float)grid->columns / (4.0f / 3.0f)));
     for (int columns = 1; columns <= count; columns++) {
@@ -63,14 +62,14 @@ static void test_division(void) {
             const Shape *shape = &shapes[s];
             const int count = counts[c];
             for (int prefer = 0; prefer < 2; prefer++) {
-                Com_ViewportSpec spec = spec_of(shape, count);
-                Com_ViewportGrid grid;
-                Com_ViewRect rects[COM_VIEWPORT_MAX_CELLS];
+                Com_SurfaceDivision spec = spec_of(shape, count);
+                MoTechViewportGridLayout grid;
+                Com_ViewRect rects[COM_SEAT_MAX];
                 spec.prefer_columns = prefer != 0;
-                check_message(Com_ViewportPlan(&spec, &grid) == COM_VIEWPORT_OK, "the plan is made", shape, count);
-                check_message(Com_ViewportDivide(&spec, rects) == COM_VIEWPORT_OK, "the surface divides", shape, count);
-                check_message(grid.columns * grid.rows >= count, "the grid holds every view", shape, count);
-                check_message(grid.columns * grid.rows < count + grid.columns, "no row is empty", shape, count);
+                check_message(Com_SurfaceDivide(&spec, &grid, NULL) == COM_SURFACE_OK, "the plan is made", shape, count);
+                check_message(Com_SurfaceDivide(&spec, NULL, rects) == COM_SURFACE_OK, "the surface divides", shape, count);
+                check_message(grid.columns * grid.rows >= (uint32_t)count, "the grid holds every view", shape, count);
+                check_message(grid.columns * grid.rows < (uint32_t)count + grid.columns, "no row is empty", shape, count);
                 check_best_grid(shape, &grid, count);
                 const float left = count >= 2 ? safe.left : 0.0f;
                 const float top = count >= 2 ? safe.top : 0.0f;
@@ -93,7 +92,7 @@ static void test_division(void) {
                         check_message(apart, "two views never overlap", shape, count);
                     }
                 }
-                if (count * 1 == grid.columns * grid.rows) {
+                if (grid.last_columns == grid.columns) {
                     float area = 0.0f;
                     for (int i = 0; i < count; i++) {
                         area += rects[i].width * rects[i].height;
@@ -108,113 +107,102 @@ static void test_division(void) {
 }
 
 static void test_known_grids(void) {
-    Com_ViewportGrid grid;
-    Com_ViewportSpec spec = spec_of(&shapes[0], 1);
+    MoTechViewportGridLayout grid;
+    Com_SurfaceDivision spec = spec_of(&shapes[0], 1);
     Com_ViewRect rect;
-    Test_Check(Com_ViewportPlan(&spec, &grid) == COM_VIEWPORT_OK && Com_ViewportRect(&grid, 0, &rect) == COM_VIEWPORT_OK,
+    Test_Check(Com_SurfaceDivide(&spec, &grid, NULL) == COM_SURFACE_OK && Com_SurfaceDivide(&spec, NULL, &rect) == COM_SURFACE_OK,
                "one view plans");
     Test_Check(near_to(rect.left, 0) && near_to(rect.top, 0) && near_to(rect.width, 640) && near_to(rect.height, 480),
                "one view fills the surface with no safe zone");
-    Test_Check(near_to(Com_ViewportProjectionAspect(&grid, 4.0f / 3.0f), 4.0f / 3.0f), "one view keeps the base aspect");
+    Test_Check(near_to(Com_SurfaceGridAspect(&grid, 4.0f / 3.0f), 4.0f / 3.0f), "one view keeps the base aspect");
 
     spec = spec_of(&shapes[0], 2);
-    Test_Check(Com_ViewportPlan(&spec, &grid) == COM_VIEWPORT_OK && grid.columns == 1 && grid.rows == 2,
+    Test_Check(Com_SurfaceDivide(&spec, &grid, NULL) == COM_SURFACE_OK && grid.columns == 1 && grid.rows == 2,
                "two views on 4:3 stack when columns do not win the tie");
-    Test_Check(near_to(Com_ViewportProjectionAspect(&grid, 4.0f / 3.0f), 8.0f / 3.0f), "a stacked pair is built for 8:3");
+    Test_Check(near_to(Com_SurfaceGridAspect(&grid, 4.0f / 3.0f), 8.0f / 3.0f), "a stacked pair is built for 8:3");
     spec.prefer_columns = true;
-    Test_Check(Com_ViewportPlan(&spec, &grid) == COM_VIEWPORT_OK && grid.columns == 2 && grid.rows == 1,
+    Test_Check(Com_SurfaceDivide(&spec, &grid, NULL) == COM_SURFACE_OK && grid.columns == 2 && grid.rows == 1,
                "two views on 4:3 side by side when columns win the tie");
-    Test_Check(near_to(Com_ViewportProjectionAspect(&grid, 4.0f / 3.0f), 2.0f / 3.0f), "a side by side pair is built for 2:3");
+    Test_Check(near_to(Com_SurfaceGridAspect(&grid, 4.0f / 3.0f), 2.0f / 3.0f), "a side by side pair is built for 2:3");
     spec = spec_of(&shapes[1], 2);
-    Test_Check(Com_ViewportPlan(&spec, &grid) == COM_VIEWPORT_OK && grid.columns == 2, "two views on 16:9 side by side");
+    Test_Check(Com_SurfaceDivide(&spec, &grid, NULL) == COM_SURFACE_OK && grid.columns == 2, "two views on 16:9 side by side");
     spec = spec_of(&shapes[3], 2);
-    Test_Check(Com_ViewportPlan(&spec, &grid) == COM_VIEWPORT_OK && grid.rows == 2, "two views on portrait stacked");
+    Test_Check(Com_SurfaceDivide(&spec, &grid, NULL) == COM_SURFACE_OK && grid.rows == 2, "two views on portrait stacked");
     spec = spec_of(&shapes[0], 4);
-    Test_Check(Com_ViewportPlan(&spec, &grid) == COM_VIEWPORT_OK && grid.columns == 2 && grid.rows == 2,
+    Test_Check(Com_SurfaceDivide(&spec, &grid, NULL) == COM_SURFACE_OK && grid.columns == 2 && grid.rows == 2,
                "four views on 4:3 are a two by two grid");
     spec = spec_of(&shapes[0], 3);
-    Test_Check(Com_ViewportPlan(&spec, &grid) == COM_VIEWPORT_OK && grid.columns == 2 && grid.rows == 2,
+    Test_Check(Com_SurfaceDivide(&spec, &grid, NULL) == COM_SURFACE_OK && grid.columns == 2 && grid.rows == 2,
                "three views on 4:3 use a two by two grid");
 
     /* Three views centred: the third sits in the middle of the bottom row. */
     Com_ViewRect rects[3];
-    spec.centre_last_row = true;
-    Test_Check(Com_ViewportDivide(&spec, rects) == COM_VIEWPORT_OK, "three views centre");
+    spec.last_row = MOTECH_VIEWPORT_ROW_CENTER;
+    Test_Check(Com_SurfaceDivide(&spec, NULL, rects) == COM_SURFACE_OK, "three views centre");
     Test_Check(near_to(rects[2].left + rects[2].width * 0.5f, 320.0f) && near_to(rects[2].top, rects[0].top + rects[0].height),
                "the third view is centred on the bottom row");
     Test_Check(near_to(rects[0].top, rects[1].top) && rects[1].left > rects[0].left, "the first two views share the top row");
 
-    /* Three views on a four cell grid keep their slots: slots 0, 1 and 3 leave the bottom left cell empty. */
-    static const unsigned char slots[3] = {0, 1, 3};
-    spec.centre_last_row = false;
-    spec.columns = 2;
-    spec.cell_count = 4;
-    spec.cells = slots;
-    Test_Check(Com_ViewportDivide(&spec, rects) == COM_VIEWPORT_OK, "slot cells divide");
+    /* The third view at the right leaves the bottom left cell empty. */
+    spec.last_row = MOTECH_VIEWPORT_ROW_RIGHT;
+    Test_Check(Com_SurfaceDivide(&spec, NULL, rects) == COM_SURFACE_OK, "three views with the last at the right");
     Test_Check(near_to(rects[2].left, rects[1].left) && near_to(rects[2].top, rects[0].top + rects[0].height),
-               "slot 3 is the bottom right cell");
+               "the third view has the bottom right cell");
 
     /* A last row of six views at three columns is full, and eight views at three columns centre the short row. */
     spec = spec_of(&shapes[0], 8);
     spec.columns = 3;
-    spec.centre_last_row = true;
+    spec.last_row = MOTECH_VIEWPORT_ROW_CENTER;
     Com_ViewRect eight[8];
-    Test_Check(Com_ViewportDivide(&spec, eight) == COM_VIEWPORT_OK, "eight views at three columns divide");
+    Test_Check(Com_SurfaceDivide(&spec, NULL, eight) == COM_SURFACE_OK, "eight views at three columns divide");
     Test_Check(near_to(eight[6].left - safe.left, (eight[0].width) * 0.5f), "the short row of two is centred");
 }
 
 static void test_refusals(void) {
-    Com_ViewportGrid grid;
-    Com_ViewRect rect;
-    Com_ViewportSpec spec = spec_of(&shapes[0], 2);
-    Test_Check(Com_ViewportPlan(NULL, &grid) == COM_VIEWPORT_ERR_RANGE, "no spec is refused");
+    MoTechViewportGridLayout grid;
+    Com_SurfaceDivision spec = spec_of(&shapes[0], 2);
+    Test_Check(Com_SurfaceDivide(NULL, &grid, NULL) == COM_SURFACE_ERR_VIEWPORT, "no spec is refused");
     spec.count = 0;
-    Test_Check(Com_ViewportPlan(&spec, &grid) == COM_VIEWPORT_ERR_RANGE, "no views are refused");
-    spec.count = COM_VIEWPORT_MAX_CELLS + 1;
-    Test_Check(Com_ViewportPlan(&spec, &grid) == COM_VIEWPORT_ERR_RANGE, "too many views are refused");
+    Test_Check(Com_SurfaceDivide(&spec, &grid, NULL) == COM_SURFACE_ERR_VIEWPORT, "no views are refused");
+    spec.count = COM_SEAT_MAX + 1;
+    Test_Check(Com_SurfaceDivide(&spec, &grid, NULL) == COM_SURFACE_ERR_VIEWPORT, "too many views are refused");
     spec = spec_of(&shapes[0], 2);
     spec.width = 0.0f;
-    Test_Check(Com_ViewportPlan(&spec, &grid) == COM_VIEWPORT_ERR_SURFACE, "an empty surface is refused");
+    Test_Check(Com_SurfaceDivide(&spec, &grid, NULL) == COM_SURFACE_ERR_VIEWPORT, "an empty surface is refused");
     spec = spec_of(&shapes[0], 2);
     spec.safe.left = 400.0f;
     spec.safe.right = 400.0f;
-    Test_Check(Com_ViewportPlan(&spec, &grid) == COM_VIEWPORT_ERR_SURFACE, "a safe zone with no area is refused");
+    Test_Check(Com_SurfaceDivide(&spec, &grid, NULL) == COM_SURFACE_ERR_VIEWPORT, "a safe zone with no area is refused");
     spec = spec_of(&shapes[0], 2);
     spec.ideal_cell_aspect = 0.0f;
-    Test_Check(Com_ViewportPlan(&spec, &grid) == COM_VIEWPORT_ERR_SURFACE, "no ideal aspect is refused");
+    Test_Check(Com_SurfaceDivide(&spec, &grid, NULL) == COM_SURFACE_ERR_VIEWPORT, "no ideal aspect is refused");
     spec = spec_of(&shapes[0], 2);
-    static const unsigned char repeat[2] = {1, 1};
-    spec.cell_count = 4;
-    spec.cells = repeat;
-    Test_Check(Com_ViewportPlan(&spec, &grid) == COM_VIEWPORT_ERR_CELLS, "a repeated cell is refused");
-    static const unsigned char outside[2] = {0, 4};
-    spec.cells = outside;
-    Test_Check(Com_ViewportPlan(&spec, &grid) == COM_VIEWPORT_ERR_CELLS, "a cell outside the grid is refused");
+    spec.last_row = (MoTechViewportLastRow)9;
+    Test_Check(Com_SurfaceDivide(&spec, &grid, NULL) == COM_SURFACE_ERR_VIEWPORT, "a last row that names no place is refused");
     spec = spec_of(&shapes[0], 2);
     spec.columns = 3;
-    Test_Check(Com_ViewportPlan(&spec, &grid) == COM_VIEWPORT_ERR_RANGE, "more columns than cells are refused");
+    Test_Check(Com_SurfaceDivide(&spec, &grid, NULL) == COM_SURFACE_ERR_VIEWPORT, "more columns than cells are refused");
     spec = spec_of(&shapes[0], 2);
-    Test_Check(Com_ViewportPlan(&spec, &grid) == COM_VIEWPORT_OK, "a good spec plans");
-    Test_Check(Com_ViewportRect(&grid, 2, &rect) == COM_VIEWPORT_ERR_RANGE, "a view past the count is refused");
-    Test_Check(Com_ViewportRect(&grid, -1, &rect) == COM_VIEWPORT_ERR_RANGE, "a negative view is refused");
+    Test_Check(Com_SurfaceDivide(&spec, &grid, NULL) == COM_SURFACE_OK, "a good spec plans");
+    Test_Check(Com_SurfaceDivide(&spec, NULL, NULL) == COM_SURFACE_ERR_VIEWPORT, "a division with nothing to write is refused");
 }
 
 /* Non-finite and overflowing numbers are refused and write nothing. */
 static void test_non_finite(void) {
     static const float hostile[] = {NAN, INFINITY, -INFINITY, -1.0f};
-    Com_ViewportGrid grid = {0};
+    MoTechViewportGridLayout grid = {0};
     Com_SurfaceMap map;
     int surface = -1;
     Test_Check(Com_SurfaceMapInit(&map, 2) == COM_SURFACE_OK, "a map of two seats");
     for (size_t i = 0; i < sizeof hostile / sizeof *hostile; ++i) {
         const float value = hostile[i];
-        Com_ViewportSpec spec = spec_of(&shapes[0], 2);
+        Com_SurfaceDivision spec = spec_of(&shapes[0], 2);
         float *const fields[] = {&spec.width,     &spec.height,     &spec.ideal_cell_aspect, &spec.safe.left,
                                  &spec.safe.top, &spec.safe.right, &spec.safe.bottom};
         for (size_t f = 0; f < sizeof fields / sizeof *fields; ++f) {
             spec = spec_of(&shapes[0], 2);
             *fields[f] = value;
-            Test_Check(Com_ViewportPlan(&spec, &grid) == COM_VIEWPORT_ERR_SURFACE && grid.columns == 0,
+            Test_Check(Com_SurfaceDivide(&spec, &grid, NULL) == COM_SURFACE_ERR_VIEWPORT && grid.columns == 0,
                        "a hostile viewport number is refused");
         }
         Test_Check(Com_SurfaceMapAdd(&map, COM_SURFACE_SHARED, value, 480.0f, 0, &surface) == COM_SURFACE_ERR_RANGE &&
@@ -227,12 +215,11 @@ static void test_non_finite(void) {
     Test_Check(Com_SurfaceMapAdd(&map, COM_SURFACE_SHARED, 640.0f, 480.0f, -1, &surface) == COM_SURFACE_ERR_RANGE &&
                    Com_SurfaceMapAdd(&map, COM_SURFACE_SHARED, 640.0f, 480.0f, 0, NULL) == COM_SURFACE_ERR_RANGE,
                "a negative window and a missing result are refused");
-    const Com_ViewportSpec good = spec_of(&shapes[0], 2);
-    Test_Check(Com_ViewportDivide(&good, NULL) == COM_VIEWPORT_ERR_RANGE, "a division with no room is refused");
-    Test_Check(Com_ViewportPlan(&good, &grid) == COM_VIEWPORT_OK &&
-                   Com_ViewportProjectionAspect(&grid, NAN) == 0.0f &&
-                   Com_ViewportProjectionAspect(&grid, INFINITY) == 0.0f &&
-                   Com_ViewportProjectionAspect(NULL, 1.0f) == 0.0f,
+    const Com_SurfaceDivision good = spec_of(&shapes[0], 2);
+    Test_Check(Com_SurfaceDivide(&good, &grid, NULL) == COM_SURFACE_OK &&
+                   Com_SurfaceGridAspect(&grid, NAN) == 0.0f &&
+                   Com_SurfaceGridAspect(&grid, INFINITY) == 0.0f &&
+                   Com_SurfaceGridAspect(NULL, 1.0f) == 0.0f,
                "a hostile base aspect has no projection");
 }
 
@@ -311,7 +298,7 @@ static void test_surfaces(void) {
     Test_Check(Com_SurfaceMapAdd(&map, COM_SURFACE_SHARED, 0, 10, 0, &shared) == COM_SURFACE_ERR_RANGE, "an empty surface is refused");
 
     /* Seats 0 and 1 split the shared window, seat 2 and 3 float in windows of their own. */
-    Com_ViewportSpec spec = spec_of(&shapes[1], 2);
+    Com_SurfaceDivision spec = spec_of(&shapes[1], 2);
     spec.width = 1.0f;
     spec.height = 1.0f; /* the surface's size replaces these */
     Test_Check(Com_SurfaceMapSplit(&map, 0, 0, &spec, 4.0f / 3.0f) == COM_SURFACE_OK, "two seats split the shared window");
@@ -369,13 +356,13 @@ static void test_surface_matrix(void) {
             const Shape *shape = &shapes[s];
             const int count = counts[c];
             Com_SurfaceMap map;
-            Com_ViewportSpec spec = spec_of(shape, count);
-            Com_ViewRect rects[COM_VIEWPORT_MAX_CELLS];
+            Com_SurfaceDivision spec = spec_of(shape, count);
+            Com_ViewRect rects[COM_SEAT_MAX];
             int surface;
             check_message(Com_SurfaceMapInit(&map, count) == COM_SURFACE_OK &&
                               Com_SurfaceMapAdd(&map, COM_SURFACE_SHARED, shape->width, shape->height, 0, &surface) == COM_SURFACE_OK &&
                               Com_SurfaceMapSplit(&map, surface, 0, &spec, 4.0f / 3.0f) == COM_SURFACE_OK &&
-                              Com_ViewportDivide(&spec, rects) == COM_VIEWPORT_OK,
+                              Com_SurfaceDivide(&spec, NULL, rects) == COM_SURFACE_OK,
                           "the surface map is built", shape, count);
             for (int seat = 0; seat < count; seat++) {
                 Com_SurfaceTarget target;

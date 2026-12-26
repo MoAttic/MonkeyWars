@@ -17,7 +17,7 @@
 #include "determinism.h"
 #include "motech/status.h"
 #include "qcommon/com_rng.h"
-#include "qcommon/com_viewport.h"
+#include "qcommon/com_surface.h"
 #include "renderer/r_draw.h"
 #include "renderer/r_model.h"
 
@@ -133,13 +133,13 @@ static void lens(const DetConfig *config, Digest *digest) {
                "a seat takes a field of view");
 
     for (int views = 1; views <= VIEWS; ++views) {
-        const Com_ViewportSpec spec = {.width = (float)config->width,
-                                       .height = (float)config->height,
-                                       .ideal_cell_aspect = 4.0f / 3.0f,
-                                       .prefer_columns = true,
-                                       .count = views};
+        const Com_SurfaceDivision spec = {.width = (float)config->width,
+                                          .height = (float)config->height,
+                                          .ideal_cell_aspect = 4.0f / 3.0f,
+                                          .prefer_columns = true,
+                                          .count = views};
         Com_ViewRect rects[VIEWS];
-        Test_Check(Com_ViewportDivide(&spec, rects) == COM_VIEWPORT_OK,
+        Test_Check(Com_SurfaceDivide(&spec, NULL, rects) == COM_SURFACE_OK,
                    "a surface of any size divides");
         for (int view = 0; view < views; ++view) {
             const Com_ViewRect *rect = &rects[view];

@@ -458,7 +458,6 @@ code/qcommon/com_seat.h 1
 code/qcommon/com_sha256.c 7
 code/qcommon/com_split.h 1
 code/qcommon/com_threads.c 3
-code/qcommon/com_viewport.c 1
 code/qcommon/pack_mods.c 2
 code/renderer/r_console.c 10
 code/renderer/r_draw.c 17

@@ -3,12 +3,12 @@
 # test_split_hud reads the header only layout. test_split_dialog runs the real menu and weapon wheel units on recording draws,
 # test_dialog_handlers the handlers of the match dialogs.
 set(split_units "${PROJECT_SOURCE_DIR}/code/qcommon/com_split.c" "${PROJECT_SOURCE_DIR}/code/qcommon/com_seat.c"
-    "${PROJECT_SOURCE_DIR}/code/qcommon/com_viewport.c" "${PROJECT_SOURCE_DIR}/code/qcommon/com_surface.c")
+    "${PROJECT_SOURCE_DIR}/code/qcommon/com_surface.c")
 
 add_executable(test_split_hud test_split_hud.c ${split_units})
 target_include_directories(test_split_hud PRIVATE "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}/tests")
 target_compile_options(test_split_hud PRIVATE -idirafter "${PROJECT_SOURCE_DIR}/code/game/include" -Wall -Wextra -Werror)
-target_link_libraries(test_split_hud PRIVATE m)
+target_link_libraries(test_split_hud PRIVATE motech_viewport m)
 add_test(NAME split_hud COMMAND test_split_hud)
 set_tests_properties(split_hud PROPERTIES LABELS unit TIMEOUT 10)
 
@@ -48,7 +48,7 @@ if(RAGE_SANITIZERS)
     target_link_options(test_split_dialog PRIVATE -fsanitize=address,undefined)
 endif()
 target_link_options(test_split_dialog PRIVATE -Wl,--gc-sections)
-target_link_libraries(test_split_dialog PRIVATE motech_core motech_render m)
+target_link_libraries(test_split_dialog PRIVATE motech_viewport motech_core motech_render m)
 add_test(NAME split_dialog COMMAND test_split_dialog)
 set_tests_properties(split_dialog PROPERTIES LABELS unit TIMEOUT 10)
 

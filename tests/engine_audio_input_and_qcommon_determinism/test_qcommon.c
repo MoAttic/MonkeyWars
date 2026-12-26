@@ -94,20 +94,18 @@ static void split_scenario(Det *det, int poison, uint32_t index) {
     for (int views = 1; views <= COM_SEAT_MAX; ++views) {
         for (int layout = 0; layout < COM_SPLIT_LAYOUT_COUNT; ++layout) {
             for (int placement = 0; placement < COM_SPLIT_PLACE_COUNT; ++placement) {
-                Com_ViewportSpec spec = {.width = width,
-                                         .height = height,
-                                         .ideal_cell_aspect = 4.0f / 3.0f,
-                                         .prefer_columns = true,
-                                         .count = views};
-                unsigned char cells[COM_VIEWPORT_MAX_CELLS];
-                memset(cells, poison, sizeof cells);
+                Com_SurfaceDivision spec = {.width = width,
+                                            .height = height,
+                                            .ideal_cell_aspect = 4.0f / 3.0f,
+                                            .prefer_columns = true,
+                                            .count = views};
                 det_u64(det, (uint64_t)Com_SplitApplyLayout(layout, views, &spec));
-                det_u64(det, (uint64_t)Com_SplitApplyPlacement(placement, &spec, cells));
+                det_u64(det, (uint64_t)Com_SplitApplyPlacement(placement, &spec));
                 Com_ViewRect rects[COM_SEAT_MAX];
                 memset(rects, poison, sizeof rects);
-                const int divided = Com_ViewportDivide(&spec, rects);
+                const int divided = Com_SurfaceDivide(&spec, NULL, rects);
                 det_u64(det, (uint64_t)divided);
-                for (int v = 0; divided == COM_VIEWPORT_OK && v < views; ++v)
+                for (int v = 0; divided == COM_SURFACE_OK && v < views; ++v)
                     det_rect(det, &rects[v]);
                 Com_SplitSeatSurface surfaces[COM_SEAT_MAX];
                 int ports[COM_SEAT_MAX];
@@ -131,7 +129,7 @@ static void split_scenario(Det *det, int poison, uint32_t index) {
             }
         }
     }
-    Com_ViewportSafe clamped;
+    Com_SurfaceEdges clamped;
     memset(&clamped, poison, sizeof clamped);
     const bool area =
         Com_SplitClamp(-width * 0.25f, height * 0.5f, width, height, width, height, &clamped);

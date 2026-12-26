@@ -33,7 +33,7 @@ static void check_route(const Com_SplitRoute *route, int views, float width, flo
             continue;
         Test_Check(r.left + r.width <= width + slack && r.top + r.height <= height + slack,
                    "inside the surface");
-        Com_ViewportSafe clamped;
+        Com_SurfaceEdges clamped;
         Test_Check(Com_SplitClamp(r.left, r.top, r.width, r.height, width, height, &clamped) &&
                        near_to(clamped.right - clamped.left, r.width, slack) &&
                        near_to(clamped.bottom - clamped.top, r.height, slack),
@@ -67,16 +67,14 @@ static void layouts(void) {
                         if (dedicated >= 0)
                             surfaces[dedicated] = (Com_SplitSeatSurface){9, height, width};
                         const int shared = views - (dedicated >= 0);
-                        Com_ViewportSpec spec = {.width = width,
-                                                 .height = height,
-                                                 .ideal_cell_aspect = 4.0f / 3.0f,
-                                                 .count = shared};
-                        unsigned char cells[COM_VIEWPORT_MAX_CELLS];
+                        Com_SurfaceDivision spec = {.width = width,
+                                                    .height = height,
+                                                    .ideal_cell_aspect = 4.0f / 3.0f,
+                                                    .count = shared};
                         Test_Check(Com_SplitApplyLayout(layout, shared, &spec) == COM_SPLIT_OK,
                                    "layout");
                         if (shared >= 2)
-                            Test_Check(Com_SplitApplyPlacement(placement, &spec, cells) ==
-                                           COM_SPLIT_OK,
+                            Test_Check(Com_SplitApplyPlacement(placement, &spec) == COM_SPLIT_OK,
                                        "placement");
                         Com_SplitRoute route;
                         Test_Check(Com_SplitRouteViews(&route, spec, surfaces, ports, views, width,
@@ -117,17 +115,15 @@ static void layouts(void) {
 }
 
 static void split_refusals(void) {
-    Com_ViewportSpec spec = {.width = 1.0f, .height = 1.0f, .ideal_cell_aspect = 1.0f, .count = 2};
-    unsigned char cells[COM_VIEWPORT_MAX_CELLS];
+    Com_SurfaceDivision spec = {
+        .width = 1.0f, .height = 1.0f, .ideal_cell_aspect = 1.0f, .count = 2};
     Com_SplitSeatSurface surfaces[COM_SEAT_MAX] = {0};
     Com_SplitRoute route;
     const int good[COM_SPLIT_MAX + 1] = {0};
     const int low[] = {-1}, high[] = {COM_SEAT_MAX};
-    Test_Check(Com_SplitApplyPlacement(COM_SPLIT_PLACE_COUNT, &spec, cells) ==
-                       COM_SPLIT_ERR_LAYOUT &&
-                   Com_SplitApplyPlacement(-1, &spec, cells) == COM_SPLIT_ERR_LAYOUT &&
-                   Com_SplitApplyPlacement(0, NULL, cells) == COM_SPLIT_ERR_LAYOUT &&
-                   Com_SplitApplyPlacement(0, &spec, NULL) == COM_SPLIT_ERR_LAYOUT,
+    Test_Check(Com_SplitApplyPlacement(COM_SPLIT_PLACE_COUNT, &spec) == COM_SPLIT_ERR_LAYOUT &&
+                   Com_SplitApplyPlacement(-1, &spec) == COM_SPLIT_ERR_LAYOUT &&
+                   Com_SplitApplyPlacement(0, NULL) == COM_SPLIT_ERR_LAYOUT,
                "no such placement");
     Test_Check(
         Com_SplitRouteViews(&route, spec, surfaces, good, 0, 1, 1, 1) == COM_SPLIT_ERR_RANGE &&

@@ -4,7 +4,7 @@
  * range, pass targets on odd, huge and empty targets, letterboxed and pillarboxed views and the
  * split screen rectangles of one to four views.
  */
-#include "qcommon/com_viewport.h"
+#include "qcommon/com_surface.h"
 #include "renderer/r_present.h"
 #include "test_check.h"
 
@@ -183,7 +183,7 @@ static void split_screens(void) {
     for (size_t i = 0; i < SIZE_COUNT; ++i)
         for (int count = 1; count <= 4; ++count) {
             const uint32_t width = k_sizes[i][0], height = k_sizes[i][1];
-            const Com_ViewportSpec spec = {
+            const Com_SurfaceDivision spec = {
                 .width = (float)width,
                 .height = (float)height,
                 .ideal_cell_aspect = 4.0f / 3.0f,
@@ -191,7 +191,8 @@ static void split_screens(void) {
                 .columns = count == 4 ? 2 : 0,
                 .count = count};
             Com_ViewRect rects[4];
-            Test_Check(Com_ViewportDivide(&spec, rects) == COM_VIEWPORT_OK, "the surface divides");
+            Test_Check(Com_SurfaceDivide(&spec, NULL, rects) == COM_SURFACE_OK,
+                       "the surface divides");
             R_PassTarget targets[4];
             for (int v = 0; v < count; ++v) {
                 R_Pass pass = {0};

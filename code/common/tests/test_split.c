@@ -10,7 +10,7 @@ static bool near_to(float a, float b) {
 }
 
 static void test_layout(void) {
-    Com_ViewportSpec spec = {0};
+    Com_SurfaceDivision spec = {0};
     Test_Check(Com_SplitApplyLayout(0, 3, &spec) == COM_SPLIT_OK && spec.prefer_columns && spec.columns == 0,
                "layout 0 prefers columns and leaves three views to the shape of the surface");
     Test_Check(Com_SplitApplyLayout(1, 3, &spec) == COM_SPLIT_OK && !spec.prefer_columns && spec.columns == 0,
@@ -24,12 +24,12 @@ static void test_layout(void) {
      * 4:3, so the two grids do not tie there. A change applies on the next plan. */
     static const float shapes[][2] = {{640.0f, 480.0f}, {480.0f, 360.0f}, {284.0f, 222.0f}, {1920.0f, 1080.0f},
                                       {419.0f, 1999.0f},  {1337.0f, 777.0f},  {20000.0f, 10984.0f}};
-    Com_ViewportGrid grid;
+    MoTechViewportGridLayout grid;
     for (size_t s = 0; s < sizeof shapes / sizeof shapes[0]; ++s) {
-        spec = (Com_ViewportSpec){.width = shapes[s][0], .height = shapes[s][1], .ideal_cell_aspect = 4.0f / 3.0f, .count = 2};
+        spec = (Com_SurfaceDivision){.width = shapes[s][0], .height = shapes[s][1], .ideal_cell_aspect = 4.0f / 3.0f, .count = 2};
         for (int layout = 0; layout < COM_SPLIT_LAYOUT_COUNT; ++layout) {
             Test_Check(Com_SplitApplyLayout(layout, 2, &spec) == COM_SPLIT_OK, "layout accepted");
-            Test_Check(Com_ViewportPlan(&spec, &grid) == COM_VIEWPORT_OK, "plans");
+            Test_Check(Com_SurfaceDivide(&spec, &grid, NULL) == COM_SURFACE_OK, "plans");
             Test_Check(layout == 0 ? grid.columns == 2 && grid.rows == 1 : grid.columns == 1 && grid.rows == 2,
                        "two views divide as the layout says");
         }
@@ -62,12 +62,12 @@ static void test_aspect_and_clamp(void) {
     Test_Check(Com_SplitAspect(NAN, 240.0f) == 0.0f && Com_SplitAspect(320.0f, NAN) == 0.0f &&
                    Com_SplitAspect(-320.0f, 240.0f) == 0.0f,
                "a surface with a hostile side has no aspect");
-    Com_ViewportSafe clamped;
+    Com_SurfaceEdges clamped;
     Test_Check(!Com_SplitClamp(NAN, 0.0f, 10.0f, 10.0f, 427.0f, 240.0f, &clamped) &&
                    !Com_SplitClamp(0.0f, 0.0f, 10.0f, NAN, 427.0f, 240.0f, &clamped) &&
                    !Com_SplitClamp(0.0f, 0.0f, 10.0f, 10.0f, 427.0f, 240.0f, NULL),
                "a view with a hostile number or no result has no area");
-    Com_ViewportSafe out;
+    Com_SurfaceEdges out;
     Test_Check(Com_SplitClamp(-10.0f, -5.0f, 500.0f, 300.0f, 427.0f, 240.0f, &out) && near_to(out.left, 0.0f) &&
                    near_to(out.top, 0.0f) && near_to(out.right, 427.0f) && near_to(out.bottom, 240.0f),
                "a view clamps into the reference surface, not into 320 by 240");
@@ -76,7 +76,7 @@ static void test_aspect_and_clamp(void) {
 
 static void test_routing(void) {
     Com_SplitSeatSurface surfaces[COM_SEAT_MAX] = {0};
-    Com_ViewportSpec spec = {0};
+    Com_SurfaceDivision spec = {0};
     Com_SplitRoute route;
     Com_SurfaceTarget target;
     spec.ideal_cell_aspect = 4.0f / 3.0f;

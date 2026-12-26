@@ -7,8 +7,10 @@
  */
 #ifndef COM_SURFACE_H
 #define COM_SURFACE_H
+#include <stdbool.h>
+
+#include "motech/viewport.h"
 #include "qcommon/com_seat.h"
-#include "qcommon/com_viewport.h"
 
 enum { COM_SURFACE_MAX = COM_SEAT_MAX };
 
@@ -25,6 +27,27 @@ typedef enum {
     COM_SURFACE_SHARED = 0,   /* one surface that several seats divide */
     COM_SURFACE_DEDICATED = 1 /* one surface that belongs to one seat */
 } Com_SurfaceKind;
+
+/* Margins of a surface, or the edges of a view on it. */
+typedef struct {
+    float left, top, right, bottom;
+} Com_SurfaceEdges;
+
+typedef struct {
+    float left, top, width, height;
+    float aspect; /* width over height of this rectangle */
+} Com_ViewRect;
+
+/* How views divide a surface. */
+typedef struct {
+    float width, height;     /* the surface in its own units */
+    Com_SurfaceEdges safe;   /* margins kept clear, applied whenever more than one view shares the surface */
+    float ideal_cell_aspect; /* the cell shape the grid aims for, 4:3 for the cartridge */
+    bool prefer_columns;     /* a tie between two grids goes to the one with more columns */
+    MoTechViewportLastRow last_row; /* where a last row with fewer views than columns stands */
+    int columns;             /* a fixed column count, 0 to choose the grid by the shape of the surface */
+    int count;               /* views, 1 to COM_SEAT_MAX */
+} Com_SurfaceDivision;
 
 typedef struct {
     Com_SurfaceKind kind;
@@ -48,6 +71,24 @@ typedef struct {
     int seat_count;
 } Com_SurfaceMap;
 
+/**
+ * Divides a surface with the split screen grid of MoTech, in the units of the surface. The grid follows the shape of the
+ * whole surface, so a margin moves the views and never their number of columns.
+ * @param division The surface and the preferences.
+ * @param grid Receives the grid, or NULL.
+ * @param rects Receives the rectangle of every view, or NULL. It holds division->count rectangles.
+ * @return COM_SURFACE_OK, or COM_SURFACE_ERR_VIEWPORT with nothing written when there is nothing to divide, nothing to
+ * write or no grid fits.
+ */
+int Com_SurfaceDivide(const Com_SurfaceDivision *division, MoTechViewportGridLayout *grid, Com_ViewRect *rects);
+
+/**
+ * Gives the aspect a view renders with when the whole surface has the base aspect: base * rows / columns. It ignores the
+ * margins, so a view keeps one projection as they change. Gives 0 for no grid or a base aspect that is not positive and
+ * finite.
+ */
+float Com_SurfaceGridAspect(const MoTechViewportGridLayout *grid, float base_aspect);
+
 /** Starts a map for seat_count seats with no surfaces. */
 int Com_SurfaceMapInit(Com_SurfaceMap *map, int seat_count);
 
@@ -58,11 +99,11 @@ int Com_SurfaceMapInit(Com_SurfaceMap *map, int seat_count);
 int Com_SurfaceMapAdd(Com_SurfaceMap *map, Com_SurfaceKind kind, float width, float height, int window, int *out);
 
 /**
- * Divides a shared surface between seats first_seat to first_seat + spec->count - 1. The spec's width and height are
+ * Divides a shared surface between seats first_seat to first_seat + division->count - 1. Its width and height are
  * replaced by the surface's, so the division always follows the surface.
  * @param base_aspect Aspect of the whole surface the projection is built for.
  */
-int Com_SurfaceMapSplit(Com_SurfaceMap *map, int surface, int first_seat, const Com_ViewportSpec *spec,
+int Com_SurfaceMapSplit(Com_SurfaceMap *map, int surface, int first_seat, const Com_SurfaceDivision *division,
                         float base_aspect);
 
 /** Gives a seat the whole of a dedicated surface. */

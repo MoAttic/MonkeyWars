@@ -8,7 +8,7 @@ set_source_files_properties(${clock_units} PROPERTIES
     INCLUDE_DIRECTORIES "${PROJECT_SOURCE_DIR}/code/game/include"
     COMPILE_OPTIONS "-w;${RAGE_ORIGINAL_C_WARNING_FLAGS}")
 add_executable(test_match_clock test_match_clock.c ${clock_units} "${PROJECT_SOURCE_DIR}/code/qcommon/com_split.c"
-    "${PROJECT_SOURCE_DIR}/code/qcommon/com_seat.c" "${PROJECT_SOURCE_DIR}/code/qcommon/com_viewport.c"
+    "${PROJECT_SOURCE_DIR}/code/qcommon/com_seat.c"
     "${PROJECT_SOURCE_DIR}/code/qcommon/com_surface.c")
 target_include_directories(test_match_clock PRIVATE "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}/tests")
 target_compile_definitions(test_match_clock PRIVATE NON_MATCHING VERSION_US_REV1 _LANGUAGE_C)
@@ -19,6 +19,6 @@ if(RAGE_SANITIZERS)
     target_link_options(test_match_clock PRIVATE -fsanitize=address,undefined)
 endif()
 target_link_options(test_match_clock PRIVATE -Wl,--gc-sections)
-target_link_libraries(test_match_clock PRIVATE motech_core motech_render m)
+target_link_libraries(test_match_clock PRIVATE motech_viewport motech_core motech_render m)
 add_test(NAME match_clock COMMAND test_match_clock)
 set_tests_properties(match_clock PROPERTIES LABELS unit TIMEOUT 10)

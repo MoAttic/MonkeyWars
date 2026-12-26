@@ -22,13 +22,14 @@ static const float sizes[][2] = {{1, 1},         {1337, 777}, {419, 1999},
 
 static void viewports(void) {
     for (size_t s = 0; s < sizeof sizes / sizeof sizes[0]; ++s) {
-        for (int count = 1; count <= COM_VIEWPORT_MAX_CELLS; ++count) {
-            const Com_ViewportSpec spec = {.width = sizes[s][0],
-                                           .height = sizes[s][1],
-                                           .count = count,
-                                           .ideal_cell_aspect = 4.0f / 3.0f};
-            Com_ViewRect rects[COM_VIEWPORT_MAX_CELLS];
-            Test_Check(Com_ViewportDivide(&spec, rects) == COM_VIEWPORT_OK, "every size divides");
+        for (int count = 1; count <= COM_SEAT_MAX; ++count) {
+            const Com_SurfaceDivision spec = {.width = sizes[s][0],
+                                              .height = sizes[s][1],
+                                              .count = count,
+                                              .ideal_cell_aspect = 4.0f / 3.0f};
+            Com_ViewRect rects[COM_SEAT_MAX];
+            Test_Check(Com_SurfaceDivide(&spec, NULL, rects) == COM_SURFACE_OK,
+                       "every size divides");
             for (int view = 0; view < count; ++view) {
                 const Com_ViewRect *r = &rects[view];
                 Test_Check(r->left >= 0 && r->top >= 0 && r->width > 0 && r->height > 0 &&
@@ -39,34 +40,37 @@ static void viewports(void) {
         }
     }
     static const float hostile[] = {0.0f, -0.0f, -1.0f, NAN, INFINITY, -INFINITY};
-    Com_ViewportGrid grid;
+    MoTechViewportGridLayout grid;
     for (size_t i = 0; i < sizeof hostile / sizeof hostile[0]; ++i) {
-        Com_ViewportSpec spec = {
+        Com_SurfaceDivision spec = {
             .width = hostile[i], .height = 777, .count = 2, .ideal_cell_aspect = 1};
-        Test_Check(Com_ViewportPlan(&spec, &grid) == COM_VIEWPORT_ERR_SURFACE, "a hostile width");
+        Test_Check(Com_SurfaceDivide(&spec, &grid, NULL) == COM_SURFACE_ERR_VIEWPORT,
+                   "a hostile width");
         spec.width = 1337;
         spec.ideal_cell_aspect = hostile[i];
-        Test_Check(Com_ViewportPlan(&spec, &grid) == COM_VIEWPORT_ERR_SURFACE, "a hostile ideal");
+        Test_Check(Com_SurfaceDivide(&spec, &grid, NULL) == COM_SURFACE_ERR_VIEWPORT,
+                   "a hostile ideal");
     }
-    Com_ViewportSpec spec = {
+    Com_SurfaceDivision spec = {
         .width = FLT_MAX, .height = FLT_TRUE_MIN, .count = 2, .ideal_cell_aspect = 1};
-    Test_Check(Com_ViewportPlan(&spec, &grid) == COM_VIEWPORT_ERR_SURFACE,
+    Test_Check(Com_SurfaceDivide(&spec, &grid, NULL) == COM_SURFACE_ERR_VIEWPORT,
                "an aspect past the floats");
-    spec = (Com_ViewportSpec){.width = 1, .height = 1, .count = INT_MAX, .ideal_cell_aspect = 1};
-    Test_Check(Com_ViewportPlan(&spec, &grid) == COM_VIEWPORT_ERR_RANGE, "too many views");
+    spec = (Com_SurfaceDivision){.width = 1, .height = 1, .count = INT_MAX, .ideal_cell_aspect = 1};
+    Test_Check(Com_SurfaceDivide(&spec, &grid, NULL) == COM_SURFACE_ERR_VIEWPORT, "too many views");
     spec.count = INT_MIN;
-    Test_Check(Com_ViewportPlan(&spec, &grid) == COM_VIEWPORT_ERR_RANGE, "negative views");
+    Test_Check(Com_SurfaceDivide(&spec, &grid, NULL) == COM_SURFACE_ERR_VIEWPORT, "negative views");
     spec.count = 2;
     spec.columns = INT_MIN;
-    Test_Check(Com_ViewportPlan(&spec, &grid) == COM_VIEWPORT_ERR_RANGE, "negative columns");
-    Test_Check(Com_ViewportPlan(nullptr, &grid) == COM_VIEWPORT_ERR_RANGE &&
-                   Com_ViewportPlan(&spec, nullptr) == COM_VIEWPORT_ERR_RANGE &&
-                   Com_ViewportProjectionAspect(nullptr, 1) == 0.0f,
+    Test_Check(Com_SurfaceDivide(&spec, &grid, NULL) == COM_SURFACE_ERR_VIEWPORT,
+               "negative columns");
+    Test_Check(Com_SurfaceDivide(nullptr, &grid, NULL) == COM_SURFACE_ERR_VIEWPORT &&
+                   Com_SurfaceDivide(&spec, nullptr, nullptr) == COM_SURFACE_ERR_VIEWPORT &&
+                   Com_SurfaceGridAspect(nullptr, 1) == 0.0f,
                "missing arguments");
 }
 
 static void split_screen(void) {
-    Com_ViewportSafe safe = {0};
+    Com_SurfaceEdges safe = {0};
     Test_Check(!Com_SplitClamp(NAN, 0, 1, 1, 10, 10, &safe) &&
                    !Com_SplitClamp(0, 0, NAN, 1, 10, 10, &safe) &&
                    !Com_SplitClamp(0, 0, -5, 5, 10, 10, &safe) &&
@@ -102,13 +106,12 @@ static void split_screen(void) {
         "outside the contract");
     Test_Check(Com_SplitPortOf(devices, 5, 1, 1) == 0, "no port is free");
 
-    Com_ViewportSpec spec = {
+    Com_SurfaceDivision spec = {
         .width = 1337, .height = 777, .count = 3, .ideal_cell_aspect = 4.0f / 3.0f};
-    unsigned char cells[COM_VIEWPORT_MAX_CELLS];
     Test_Check(Com_SplitApplyLayout(INT_MIN, 2, &spec) == COM_SPLIT_ERR_LAYOUT &&
                    Com_SplitApplyLayout(INT_MAX, 2, &spec) == COM_SPLIT_ERR_LAYOUT &&
-                   Com_SplitApplyPlacement(-1, &spec, cells) == COM_SPLIT_ERR_LAYOUT &&
-                   Com_SplitApplyPlacement(0, &spec, nullptr) == COM_SPLIT_ERR_LAYOUT,
+                   Com_SplitApplyPlacement(-1, &spec) == COM_SPLIT_ERR_LAYOUT &&
+                   Com_SplitApplyPlacement(0, nullptr) == COM_SPLIT_ERR_LAYOUT,
                "no such layout");
 
     Com_SplitSeatSurface surfaces[COM_SEAT_MAX] = {0};

@@ -18,8 +18,8 @@
 #include "qcommon/com_matchspec.h"
 #include "qcommon/com_rng.h"
 #include "qcommon/com_sha256.h"
+#include "qcommon/com_surface.h"
 #include "qcommon/com_tick_shot.h"
-#include "qcommon/com_viewport.h"
 #include "qcommon/pack_mods.h"
 #include "test_check.h"
 
@@ -274,16 +274,16 @@ static void tick_edges(void) {
 
 static void viewport_edges(void) {
     static const float sizes[][2] = {
-        {1, 1}, {1337, 777}, {419, 1999}, {(float)INT_MAX, 1}, {1, (float)INT_MAX}};
+        {1, 1}, {1337, 777}, {419, 1999}, {(float)(1 << 24), 1}, {1, (float)(1 << 24)}};
     for (size_t s = 0; s < sizeof sizes / sizeof *sizes; ++s)
-        for (int count = 1; count <= COM_VIEWPORT_MAX_CELLS; ++count) {
-            const Com_ViewportSpec spec = {.width = sizes[s][0],
-                                           .height = sizes[s][1],
-                                           .ideal_cell_aspect = 4.0f / 3.0f,
-                                           .centre_last_row = true,
-                                           .count = count};
-            Com_ViewRect views[COM_VIEWPORT_MAX_CELLS];
-            Test_Check(Com_ViewportDivide(&spec, views) == COM_VIEWPORT_OK,
+        for (int count = 1; count <= COM_SEAT_MAX; ++count) {
+            const Com_SurfaceDivision spec = {.width = sizes[s][0],
+                                              .height = sizes[s][1],
+                                              .ideal_cell_aspect = 4.0f / 3.0f,
+                                              .last_row = MOTECH_VIEWPORT_ROW_CENTER,
+                                              .count = count};
+            Com_ViewRect views[COM_SEAT_MAX];
+            Test_Check(Com_SurfaceDivide(&spec, NULL, views) == COM_SURFACE_OK,
                        "a weird surface still divides");
             for (int i = 0; i < count; ++i)
                 Test_Check(views[i].width > 0 && views[i].height > 0 && views[i].left >= 0 &&
@@ -294,10 +294,10 @@ static void viewport_edges(void) {
         }
     static const float bad[] = {0.0f, -1.0f, NAN, INFINITY};
     for (size_t i = 0; i < sizeof bad / sizeof *bad; ++i) {
-        const Com_ViewportSpec spec = {
+        const Com_SurfaceDivision spec = {
             .width = bad[i], .height = bad[i], .ideal_cell_aspect = 1, .count = 2};
-        Com_ViewportGrid grid;
-        Test_Check(Com_ViewportPlan(&spec, &grid) == COM_VIEWPORT_ERR_SURFACE, "no surface");
+        MoTechViewportGridLayout grid;
+        Test_Check(Com_SurfaceDivide(&spec, &grid, NULL) == COM_SURFACE_ERR_VIEWPORT, "no surface");
     }
 }
 

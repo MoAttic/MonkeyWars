@@ -25,7 +25,7 @@ static void aspect_and_clamp_refuse_values_that_are_not_finite(void) {
     Test_Check(Com_SplitAspect(INFINITY, INFINITY) == 0.0f, "two infinite sides have no aspect");
     Test_Check(Com_SplitAspect(INFINITY, 240.0f) == 0.0f, "an infinite width has no aspect");
     Test_Check(Com_SplitAspect(3.0e38f, 1.0e-6f) == 0.0f, "an aspect that overflows is none");
-    Com_ViewportSafe out = {1.0f, 1.0f, 1.0f, 1.0f};
+    Com_SurfaceEdges out = {1.0f, 1.0f, 1.0f, 1.0f};
     Test_Check(!Com_SplitClamp(0.0f, 0.0f, 500.0f, 300.0f, NAN, 240.0f, &out) && out.right == 0.0f,
                "a NaN surface gives an empty rectangle");
     Test_Check(!Com_SplitClamp(0.0f, 0.0f, 10.0f, 10.0f, 427.0f, INFINITY, &out), "an infinite surface is refused");

@@ -8,7 +8,6 @@
 #include "qcommon/com_split.h"
 #include "qcommon/com_surface.h"
 #include "qcommon/com_tick_shot.h"
-#include "qcommon/com_viewport.h"
 #include "sys/sys_frame_ring.h"
 
 #include <float.h>
@@ -94,14 +93,14 @@ static void math(void) {
 }
 
 static void viewports(void) {
-    Com_ViewRect rects[COM_VIEWPORT_MAX_CELLS];
+    Com_ViewRect rects[COM_SEAT_MAX];
     for (int s = 0; s < SIZES; ++s) {
-        for (int count = 1; count <= COM_VIEWPORT_MAX_CELLS; ++count) {
-            Com_ViewportSpec spec = {.width = k_sizes[s][0],
-                                     .height = k_sizes[s][1],
-                                     .ideal_cell_aspect = 4.0f / 3.0f,
-                                     .count = count};
-            EXPECT(Com_ViewportDivide(&spec, rects) == COM_VIEWPORT_OK);
+        for (int count = 1; count <= COM_SEAT_MAX; ++count) {
+            Com_SurfaceDivision spec = {.width = k_sizes[s][0],
+                                        .height = k_sizes[s][1],
+                                        .ideal_cell_aspect = 4.0f / 3.0f,
+                                        .count = count};
+            EXPECT(Com_SurfaceDivide(&spec, NULL, rects) == COM_SURFACE_OK);
             for (int i = 0; i < count; ++i) {
                 EXPECT(rects[i].width > 0 && rects[i].height > 0 && rects[i].left >= 0 &&
                        rects[i].top >= 0);
@@ -110,49 +109,39 @@ static void viewports(void) {
             }
         }
     }
-    const Com_ViewportSpec good = {
+    const Com_SurfaceDivision good = {
         .width = 1337, .height = 777, .ideal_cell_aspect = 1, .count = 3};
-    Com_ViewportGrid grid;
-    static const int counts[] = {INT_MIN, -1, 0, COM_VIEWPORT_MAX_CELLS + 1, INT_MAX};
+    MoTechViewportGridLayout grid;
+    static const int counts[] = {INT_MIN, -1, 0, COM_SEAT_MAX + 1, INT_MAX};
     for (size_t i = 0; i < sizeof counts / sizeof *counts; ++i) {
-        Com_ViewportSpec spec = good;
+        Com_SurfaceDivision spec = good;
         spec.count = counts[i];
-        EXPECT(Com_ViewportPlan(&spec, &grid) == COM_VIEWPORT_ERR_RANGE);
-        spec = good;
-        spec.cell_count = counts[i];
-        EXPECT((Com_ViewportPlan(&spec, &grid) == COM_VIEWPORT_OK) == (counts[i] == 0));
+        EXPECT(Com_SurfaceDivide(&spec, &grid, NULL) == COM_SURFACE_ERR_VIEWPORT);
     }
     for (int i = 0; i < HOSTILE; ++i) {
-        Com_ViewportSpec spec = good;
+        Com_SurfaceDivision spec = good;
         spec.width = k_hostile[i];
-        EXPECT(Com_ViewportPlan(&spec, &grid) == COM_VIEWPORT_ERR_SURFACE);
+        EXPECT(Com_SurfaceDivide(&spec, &grid, NULL) == COM_SURFACE_ERR_VIEWPORT);
         spec = good;
         spec.ideal_cell_aspect = k_hostile[i];
-        EXPECT(Com_ViewportPlan(&spec, &grid) == COM_VIEWPORT_ERR_SURFACE);
+        EXPECT(Com_SurfaceDivide(&spec, &grid, NULL) == COM_SURFACE_ERR_VIEWPORT);
         spec = good;
         spec.safe.left = k_hostile[i];
-        EXPECT((Com_ViewportPlan(&spec, &grid) == COM_VIEWPORT_OK) == (k_hostile[i] == 0.0f));
+        EXPECT((Com_SurfaceDivide(&spec, &grid, NULL) == COM_SURFACE_OK) == (k_hostile[i] == 0.0f));
     }
-    Com_ViewportSpec spec = good;
+    Com_SurfaceDivision spec = good;
     spec.safe.left = 2000;
-    EXPECT(Com_ViewportPlan(&spec, &grid) == COM_VIEWPORT_ERR_SURFACE);
-    static const unsigned char twice[] = {0, 0, 1}, outside[] = {0, 1, 255};
+    EXPECT(Com_SurfaceDivide(&spec, &grid, NULL) == COM_SURFACE_ERR_VIEWPORT);
     spec = good;
-    spec.cells = twice;
-    EXPECT(Com_ViewportPlan(&spec, &grid) == COM_VIEWPORT_ERR_CELLS);
-    spec.cells = outside;
-    EXPECT(Com_ViewportPlan(&spec, &grid) == COM_VIEWPORT_ERR_CELLS);
+    spec.last_row = (MoTechViewportLastRow)9;
+    EXPECT(Com_SurfaceDivide(&spec, &grid, NULL) == COM_SURFACE_ERR_VIEWPORT);
     spec = good;
     spec.columns = -1;
-    EXPECT(Com_ViewportPlan(&spec, &grid) == COM_VIEWPORT_ERR_RANGE);
-    EXPECT(Com_ViewportPlan(NULL, &grid) == COM_VIEWPORT_ERR_RANGE);
-    EXPECT(Com_ViewportPlan(&good, NULL) == COM_VIEWPORT_ERR_RANGE);
-    EXPECT(Com_ViewportDivide(&good, NULL) == COM_VIEWPORT_ERR_RANGE);
-    EXPECT(Com_ViewportPlan(&good, &grid) == COM_VIEWPORT_OK);
-    EXPECT(Com_ViewportRect(&grid, -1, rects) == COM_VIEWPORT_ERR_RANGE);
-    EXPECT(Com_ViewportRect(&grid, 3, rects) == COM_VIEWPORT_ERR_RANGE);
-    EXPECT(Com_ViewportProjectionAspect(&grid, NAN) == 0.0f &&
-           Com_ViewportProjectionAspect(NULL, 1) == 0.0f);
+    EXPECT(Com_SurfaceDivide(&spec, &grid, NULL) == COM_SURFACE_ERR_VIEWPORT);
+    EXPECT(Com_SurfaceDivide(NULL, &grid, NULL) == COM_SURFACE_ERR_VIEWPORT);
+    EXPECT(Com_SurfaceDivide(&good, NULL, NULL) == COM_SURFACE_ERR_VIEWPORT);
+    EXPECT(Com_SurfaceDivide(&good, &grid, NULL) == COM_SURFACE_OK);
+    EXPECT(Com_SurfaceGridAspect(&grid, NAN) == 0.0f && Com_SurfaceGridAspect(NULL, 1) == 0.0f);
 }
 
 static void surfaces_and_split(void) {
@@ -170,7 +159,7 @@ static void surfaces_and_split(void) {
         EXPECT(Com_SurfaceMapAdd(&map, COM_SURFACE_SHARED, 419, 1999, 0, &surface) ==
                COM_SURFACE_OK);
     EXPECT(Com_SurfaceMapAdd(&map, COM_SURFACE_SHARED, 1, 1, 0, &surface) == COM_SURFACE_ERR_RANGE);
-    Com_ViewportSpec spec = {.ideal_cell_aspect = 1, .count = INT_MAX};
+    Com_SurfaceDivision spec = {.ideal_cell_aspect = 1, .count = INT_MAX};
     EXPECT(Com_SurfaceMapSplit(&map, 0, 1, &spec, 1) == COM_SURFACE_ERR_RANGE);
     spec.count = 2;
     EXPECT(Com_SurfaceMapSplit(&map, 0, INT_MAX, &spec, 1) == COM_SURFACE_ERR_RANGE);
@@ -185,7 +174,7 @@ static void surfaces_and_split(void) {
 
     const Com_SplitSeatSurface seats[COM_SEAT_MAX] = {{0}, {5, 20000, 10984}};
     const int ports[COM_SEAT_MAX] = {0, 1, 2, 3, 4, 5, 6, 7};
-    const Com_ViewportSpec division = {.ideal_cell_aspect = 4.0f / 3.0f};
+    const Com_SurfaceDivision division = {.ideal_cell_aspect = 4.0f / 3.0f};
     Com_SplitRoute route;
     for (int views = 1; views <= COM_SPLIT_MAX; ++views) {
         EXPECT(Com_SplitRouteViews(&route, division, seats, ports, views, 1337, 777, 4.0f / 3.0f) ==
@@ -200,13 +189,12 @@ static void surfaces_and_split(void) {
     const int wild[] = {INT_MAX};
     EXPECT(Com_SplitRouteViews(&route, division, seats, wild, 1, 1, 1, 1) == COM_SPLIT_ERR_RANGE);
 
-    unsigned char cells[COM_VIEWPORT_MAX_CELLS];
-    Com_ViewportSpec placed = {
+    Com_SurfaceDivision placed = {
         .width = 1337, .height = 777, .ideal_cell_aspect = 4.0f / 3.0f, .count = 3};
-    EXPECT(Com_SplitApplyPlacement(COM_SPLIT_PLACE_RIGHT, &placed, cells) == COM_SPLIT_OK);
-    EXPECT(placed.cells == cells && cells[2] == 3);
-    EXPECT(Com_SplitApplyPlacement(-1, &placed, cells) == COM_SPLIT_ERR_LAYOUT);
-    EXPECT(Com_SplitApplyPlacement(INT_MAX, &placed, cells) == COM_SPLIT_ERR_LAYOUT);
+    EXPECT(Com_SplitApplyPlacement(COM_SPLIT_PLACE_RIGHT, &placed) == COM_SPLIT_OK);
+    EXPECT(placed.last_row == MOTECH_VIEWPORT_ROW_RIGHT);
+    EXPECT(Com_SplitApplyPlacement(-1, &placed) == COM_SPLIT_ERR_LAYOUT);
+    EXPECT(Com_SplitApplyPlacement(INT_MAX, &placed) == COM_SPLIT_ERR_LAYOUT);
     EXPECT(Com_SplitApplyLayout(2, 2, &placed) == COM_SPLIT_ERR_LAYOUT);
     EXPECT(Com_SplitApplyLayout(0, 2, NULL) == COM_SPLIT_ERR_LAYOUT);
 
@@ -218,7 +206,7 @@ static void surfaces_and_split(void) {
     EXPECT(Com_SplitPortOf(NULL, 4, 0, 4) == 0 && Com_SplitPortOf(devices, 4, 4, 4) == 0);
     EXPECT(Com_SplitPortOf(devices, 4, 0, INT_MAX) == 0);
 
-    Com_ViewportSafe safe;
+    Com_SurfaceEdges safe;
     EXPECT(!Com_SplitClamp(NAN, 0, 10, 10, 100, 100, &safe));
     EXPECT(!Com_SplitClamp(200, 0, 10, 10, 100, 100, &safe));
     EXPECT(Com_SplitClamp(-INFINITY, -5, INFINITY, 50, 100, 100, &safe) == false);

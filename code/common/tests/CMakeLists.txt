@@ -21,9 +21,9 @@ set(sys "${PROJECT_SOURCE_DIR}/code/sys")
 set(client "${PROJECT_SOURCE_DIR}/code/client")
 
 com_test(math SOURCES "${qcommon}/com_math.c" LIBRARIES m)
-com_test(seat_surface SOURCES "${qcommon}/com_seat.c" "${qcommon}/com_viewport.c" "${qcommon}/com_surface.c" LIBRARIES m)
-com_test(split SOURCES "${qcommon}/com_split.c" "${qcommon}/com_seat.c" "${qcommon}/com_viewport.c"
-    "${qcommon}/com_surface.c" LIBRARIES m)
+com_test(seat_surface SOURCES "${qcommon}/com_seat.c" "${qcommon}/com_surface.c" LIBRARIES motech_viewport m)
+com_test(split SOURCES "${qcommon}/com_split.c" "${qcommon}/com_seat.c"
+    "${qcommon}/com_surface.c" LIBRARIES motech_viewport m)
 # The two random layers: Shared against the known answers of the MoTech contract, Local by module label.
 com_test(rng_layers SOURCES "${qcommon}/com_rng.c")
 com_test(library_random SOURCES "${qcommon}/com_rng.c")

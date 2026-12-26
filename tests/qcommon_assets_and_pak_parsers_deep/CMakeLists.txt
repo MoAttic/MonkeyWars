@@ -25,9 +25,9 @@ function(deep_test name)
 endfunction()
 
 deep_test(json SOURCES "${qcommon}/com_json.c" LIBRARIES m)
-deep_test(units SOURCES "${qcommon}/com_math.c" "${qcommon}/com_viewport.c" "${qcommon}/com_surface.c"
+deep_test(units SOURCES "${qcommon}/com_math.c" "${qcommon}/com_surface.c"
     "${qcommon}/com_split.c" "${qcommon}/com_seat.c" "${qcommon}/com_tick_shot.c" "${qcommon}/com_badge_seed.c"
-    "${qcommon}/com_sha256.c" LIBRARIES m)
+    "${qcommon}/com_sha256.c" LIBRARIES motech_viewport m)
 deep_test(console SOURCES "${qcommon}/com_award.c" "${qcommon}/com_matchcmd.c" "${qcommon}/com_matchspec.c"
     LIBRARIES motech_core)
 deep_test(mods SOURCES "${qcommon}/pack_mods.c" "${qcommon}/com_json.c"

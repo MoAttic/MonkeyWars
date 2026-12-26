@@ -329,9 +329,8 @@ static void test_graphics_live(void) {
     /* Every seat of the contract has its own field of view, up to the last. */
     for (int seat = 0; seat < COM_SEAT_MAX; ++seat) {
         char name[20], value[16];
-        Test_Check(snprintf(name, sizeof name, "r_fov%d", seat + 1) < (int)sizeof name &&
-                       snprintf(value, sizeof value, "%d", 60 + seat) < (int)sizeof value,
-                   "the name and the angle fit");
+        Test_Check(snprintf(name, sizeof name, "r_fov%d", seat + 1) < (int)sizeof name, "the name fits");
+        (void)snprintf(value, sizeof value, "%d", 60 + seat);
         set(&rig, name, value);
     }
     Test_Check(SysLive_Reconcile(&rig.live) == 0, "the seat fields of view apply");

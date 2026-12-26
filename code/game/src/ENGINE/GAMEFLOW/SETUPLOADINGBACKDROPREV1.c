@@ -7,6 +7,7 @@
 #include "TYPES.H"
 #include "PORT/PREVIEW_STAGE.H"
 #include "RENDER/GEOMETRY_DRAWPARTS.H"
+#include <math.h>
 #include "WORLD/SPINNING_ITEM.H"
 #include "COMMON/VIDEO_DIMENSIONS.H"
 #include "COMMON/SHAREDTRACKOBJECTPREFIX.H"
@@ -27,6 +28,35 @@ extern s32 Scene_FindModelIdIndex(void *, s32);
 extern s32 Scene_GetIndexedModelResource(void *, s32);
 extern void Camera_SetupViewportAndFog(void *);
 extern void Geometry_QueueDirectModel(s32, void *, void *, s32, s32);
+/** The sizes of the notice in radii of the model: the floor pool, the shadow, how far it leans away from the light and the
+ * gap under the model. */
+static constexpr f32 POOL_RADII = 2.4f, SHADOW_RADII = 1.25f, SHADOW_LEAN = 0.15f, FLOOR_GAP = 0.1f;
+/** The row of the 222 of the screen that the floor pool ends above. The text of the notice starts at row 190. */
+static constexpr f32 POOL_LAST_ROW = 182.0f;
+
+/**
+ * Draws the floor under the model queued last: a pool of light and the shadow of the model on it.
+ * @param place Where the model stands before the camera, which looks along -z from the origin.
+ * @param lens What the lens multiplies a height by, before it is divided by the depth.
+ */
+static void draw_floor(CVector3 place, f32 lens) {
+    float low[3], high[3];
+    if (!Geometry_QueuedExtent(low, high))
+        return;
+    /* The model is stored lying: its z is up and it turns in its x and y. */
+    const f32 radius = fmaxf(fmaxf(-low[0], high[0]), fmaxf(-low[1], high[1]));
+    const f32 gap = radius * FLOOR_GAP;
+    CVector3 floor = {place.x, place.y + low[2] - gap, place.z};
+    /* The front of the pool stands at this depth or behind it, so it stays above the text. */
+    const f32 nearest = -floor.y * lens / (POOL_LAST_ROW / 111.0f - 1.0f);
+    Item_DrawFloorPool(floor, fminf(radius * POOL_RADII, -floor.z - nearest));
+    const Shared_ParticleLighting *light = Preview_StageLight();
+    const f32 flat = hypotf(light->direction[0], light->direction[2]);
+    floor.x -= radius * SHADOW_LEAN * light->direction[0] / flat;
+    floor.z -= radius * SHADOW_LEAN * light->direction[2] / flat;
+    Item_DrawShadow(floor, radius * SHADOW_RADII, gap);
+}
+
 void Session_SetupLoadingBackdropRev1(GameSession *state) {
     s32 handle, h2;
 
@@ -46,6 +76,7 @@ void Session_SetupLoadingBackdropRev1(GameSession *state) {
         Geometry_PoseOwner(state);
         Geometry_BeginModelBatch();
         Geometry_QueueDirectModel(h2, VIEW_MATRICES + (size_t)g_lightingBufferIndex * 64U, Preview_StageLight(), 0, -1);
+        draw_floor(place, g_gameSession.players->rendering.viewProjection[5]);
         Geometry_FlushModelBatch();
         Geometry_PoseOwner(NULL);
         DrawTextLines(state, 0, g_backdropTextLines, g_hudReferenceViewportWidth / 2, 190, 10, g_backdropTextScalePair[0], g_backdropTextScalePair[1]);

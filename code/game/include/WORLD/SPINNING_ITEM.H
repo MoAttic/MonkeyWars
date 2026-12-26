@@ -20,14 +20,19 @@
 void Item_Place(void *record, CVector3 *position, f32 raised, f32 yaw, f32 scale);
 
 /**
- * Draws the round shadow of an item on the ground. It shrinks with the height of the item and is gone when the item floats
- * five radii up.
- * @param record Receives the packed matrix of the shadow, 64 bytes, which the frame keeps.
- * @param slope Turn of the ground it falls on.
- * @param ground Point of the ground under the item.
- * @param radius Radius of the item.
+ * Draws the soft round shadow of an item on level ground. It shrinks with the height of the item and is gone when the item
+ * floats ten radii up.
+ * @param ground Point of the ground the shadow is centred on.
+ * @param radius Radius of the shadow of an item that touches the ground.
  * @param height Units from the ground to the item.
  */
-void Item_DrawShadow(void *record, CQuatern slope, CVector3 ground, f32 radius, f32 height);
+void Item_DrawShadow(CVector3 ground, f32 radius, f32 height);
+
+/**
+ * Draws a soft pool of cool light on level ground, for an item in a room without one, so its shadow has a place to fall.
+ * @param ground Centre of the pool.
+ * @param radius Radius at which the light is gone.
+ */
+void Item_DrawFloorPool(CVector3 ground, f32 radius);
 
 #endif

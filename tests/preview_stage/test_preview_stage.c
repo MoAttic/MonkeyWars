@@ -10,6 +10,7 @@
 
 #include "PORT/GAME_FAIL.H"
 #include "PORT/PREVIEW_STAGE.H"
+#include "RENDER/GEOMETRY_DRAWPARTS.H"
 #include "WORLD/SPINNING_ITEM.H"
 #include "ui/preview_light.h"
 
@@ -22,6 +23,7 @@ static constexpr double DEGREE = PREVIEW_FULL_TURN / 360.0;
 static const PreviewSpinRate k_rate = {.turn = TURN * DEGREE, .wobble = WOBBLE * DEGREE};
 
 static f32 s_yaw, s_scale[3], s_place[3];
+static u8 s_color[4];
 static int s_masks;
 
 _Noreturn void G_Fatal(const char *format, ...) {
@@ -33,11 +35,6 @@ void BuildYawMatrix(void *matrix, f32 yaw);
 void BuildYawMatrix(void *matrix, f32 yaw) {
     memset(matrix, 0, 16 * sizeof(f32));
     s_yaw = yaw;
-}
-void MatrixFromQuaternion(void *quaternion, void *matrix);
-void MatrixFromQuaternion(void *quaternion, void *matrix) {
-    (void)quaternion;
-    memset(matrix, 0, 16 * sizeof(f32));
 }
 void ScaleMatrixLocal(void *matrix, f32 x, f32 y, f32 z);
 void ScaleMatrixLocal(void *matrix, f32 x, f32 y, f32 z) {
@@ -62,11 +59,9 @@ s32 Graphu64_LimitVectorLength(void *vector, f32 longest) {
     (void)longest;
     return 0;
 }
-void Geometry_DrawIntensityMask(void *record, s32 pass, u32 alpha);
-void Geometry_DrawIntensityMask(void *record, s32 pass, u32 alpha) {
-    (void)record;
-    (void)pass;
-    (void)alpha;
+void Geometry_DrawSoftDisc(const void *matrix, const uint8_t color[4]) {
+    (void)matrix;
+    memcpy(s_color, color, sizeof s_color);
     ++s_masks;
 }
 
@@ -146,16 +141,22 @@ static void check_item(void) {
     Item_Place(record, &place, 4.0f, 0.5f, 0.35f);
     Test_Check(s_yaw == 0.5f && s_scale[0] == 0.35f && s_scale[2] == 0.35f, "the item turns and scales");
     Test_Check(s_place[0] == 1.0f && s_place[1] == 6.0f && s_place[2] == 3.0f && place.y == 2.0f, "the item floats over its place");
-    const CQuatern level = {0.0f, 0.0f, 0.0f, 1.0f};
     float last = INFINITY;
-    for (int height = 0; height <= 60; height += 10) {
-        Item_DrawShadow(record, level, place, 10.0f, (f32)height);
-        Test_Check(s_scale[0] == s_scale[2] && s_scale[1] == 1.0f && s_scale[0] <= last && s_scale[0] >= 0.0f, "the shadow shrinks");
+    for (int height = 0; height < 100; height += 10) {
+        Item_DrawShadow(place, 10.0f, (f32)height);
+        Test_Check(s_scale[0] == s_scale[2] && s_scale[1] == 1.0f && s_scale[0] < last && s_scale[0] > 0.0f, "the shadow shrinks");
         last = s_scale[0];
     }
-    Test_Check(last == 0.0f && s_masks == 7, "a high item has no shadow");
-    Item_DrawShadow(record, level, place, 10.0f, -5.0f);
-    Test_Check(s_scale[0] == 5.0f, "an item under its ground casts the full shadow");
+    Test_Check(s_masks == 10 && s_color[0] == 6 && s_color[1] == 8 && s_color[2] == 10, "the core of the shadow");
+    Test_Check(s_color[3] >= 166 && s_color[3] <= 199, "the shadow is 0.65 to 0.78 dark");
+    Item_DrawShadow(place, 10.0f, 101.0f);
+    Test_Check(s_masks == 10, "a high item has no shadow");
+    Item_DrawShadow(place, 10.0f, -5.0f);
+    Test_Check(s_masks == 11 && s_scale[0] == 10.0f, "an item under its ground casts the full shadow");
+    Item_DrawFloorPool(place, 24.0f);
+    Test_Check(s_masks == 12 && s_scale[0] == 24.0f && s_color[0] == 46 && s_color[1] == 50 && s_color[2] == 58, "the floor pool");
+    Item_DrawFloorPool(place, -1.0f);
+    Test_Check(s_masks == 12, "a pool with no room is not drawn");
 }
 
 int main(void) {

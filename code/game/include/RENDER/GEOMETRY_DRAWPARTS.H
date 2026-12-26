@@ -61,6 +61,21 @@ void Geometry_DrawResourceParts(void **resource, void *matrix, int segment, void
 void Geometry_PoseOwner(const void *owner);
 
 /**
+ * Draws a round patch on the plane y = 0 of a matrix that fades from its middle to nothing before its rim.
+ * @param matrix Packed matrix record. It is read at once. The patch has a radius of 1 before it.
+ * @param color Red, green, blue and alpha of the middle.
+ */
+void Geometry_DrawSoftDisc(const void *matrix, const uint8_t color[4]);
+
+/**
+ * Measures the model queued last, in its own space.
+ * @param low Receives the smallest x, y and z.
+ * @param high Receives the largest x, y and z.
+ * @return False when no model is queued.
+ */
+bool Geometry_QueuedExtent(float low[3], float high[3]);
+
+/**
  * Empties the model queue.
  */
 void Geometry_QueueReset(void);

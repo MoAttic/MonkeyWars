@@ -11,6 +11,7 @@
 #include "RENDER/GETPACKSECTION.H"
 #include "RENDER/GEOMETRY_DRAWPARTS.H"
 #include "PORT/GAME_FAIL.H"
+#include "assets/pack_model.h"
 extern void Cache_MarkResourceInUse(s32 heap, void **resource);
 void Cache_UnlockResource(void *, void *);
 void **Cache_RequestWordCountedResource(s32, void **, s32, void *, s32);
@@ -83,6 +84,23 @@ void Geometry_DrawMaterialGroups(void) {
         }
     }
     s_queue_count = 0;
+}
+
+bool Geometry_QueuedExtent(float low[3], float high[3]) {
+    if (s_queue_count == 0)
+        return false;
+    const Pack_Model *pack = Geometry_ModelPack(s_queue[s_queue_count - 1].key);
+    if (pack->vertex_count == 0)
+        return false;
+    for (int axis = 0; axis < 3; ++axis) {
+        low[axis] = high[axis] = pack->vertices[0].position[axis];
+        for (uint32_t i = 1; i < pack->vertex_count; ++i) {
+            const float at = pack->vertices[i].position[axis];
+            low[axis] = at < low[axis] ? at : low[axis];
+            high[axis] = at > high[axis] ? at : high[axis];
+        }
+    }
+    return true;
 }
 
 void Geometry_ModelKeyRegisterIndexedVariant(uint32_t key, int32_t resource_key, uint32_t variant_index) {

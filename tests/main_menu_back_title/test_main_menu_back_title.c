@@ -162,7 +162,7 @@ static void fake_mode8_init(void) {
     TitleWhoosh_Reset();
 }
 
-/* Back starts the sweep and the sweep shows frames 0 to 12 once each. */
+/* Back starts the sweep and the sweep shows frames 0 to 11 once each. */
 static void test_back_sweeps_frame_by_frame(void) {
     reset_world();
     const MwuiAction action = back();
@@ -176,11 +176,11 @@ static void test_back_sweeps_frame_by_frame(void) {
     }
     G_MenuTitleTick();
     assert(menu_sweep_last(MENU_SWEEP_MATCH) == 11 && refreshes == 12);
-    for (int frame = 0; frame < 13; ++frame) {
+    for (int frame = 0; frame <= menu_sweep_last(MENU_SWEEP_MATCH); ++frame) {
         assert(shown[frame] == frame);
     }
     assert(opened_count == 0 && closed_count == 0 && boot_presses == 0);
-    puts("ok: back shows frames 0 to 12 once each");
+    puts("ok: back shows frames 0 to 11 once each");
 }
 
 /* The last frame enters the title fade and stands until mode 8 init cuts to the press page. */

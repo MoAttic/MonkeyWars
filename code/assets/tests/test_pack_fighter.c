@@ -180,9 +180,11 @@ static int check_real(int count, char **names, const char *folder)
     MoTechVfs *vfs = fx_mount(folder, nullptr);
     for (int i = 0; i + 1 < count; i += 2) {
         Pack_Character character = {0};
-        (void)snprintf(character.pack, sizeof character.pack, "%s", names[i]);
-        (void)snprintf(character.id, sizeof character.id, "%s", names[i + 1]);
-        (void)snprintf(character.model, sizeof character.model, "models/%s/%s.glb", names[i], names[i + 1]);
+        const int pack = snprintf(character.pack, sizeof character.pack, "%s", names[i]);
+        const int id = snprintf(character.id, sizeof character.id, "%s", names[i + 1]);
+        const int model = snprintf(character.model, sizeof character.model, "models/%s/%s.glb", names[i], names[i + 1]);
+        CHECK(pack > 0 && pack < (int)sizeof character.pack && id > 0 && id < (int)sizeof character.id &&
+              model > 0 && model < (int)sizeof character.model);
         Pack_Fighter f;
         char why[256] = "";
         if (Pack_FighterLoad(vfs, &character, &f, why, sizeof why) != MOTECH_OK) {

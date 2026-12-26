@@ -467,7 +467,7 @@ static void test_sweep_at_every_rate(void) {
             const unsigned frame = ticks < (unsigned)menu_sweep_last(MENU_SWEEP_MATCH) ? ticks : (unsigned)menu_sweep_last(MENU_SWEEP_MATCH);
             assert(TitleWhoosh_Frame() == (int)frame);
         }
-        assert(ticks == BUILT_HZ && fade_calls == 1 && refreshes == 13);
+        assert(ticks == BUILT_HZ && fade_calls == 1 && refreshes == menu_sweep_last(MENU_SWEEP_MATCH) + 1);
     }
     puts("ok: the sweep follows the game tick at every rate");
 }

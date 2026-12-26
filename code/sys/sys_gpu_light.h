@@ -49,13 +49,6 @@ static inline float Sys_GpuMaterialFog(const R_Pass *pass) {
     return pass->fog.mode == R_FOG_VERTEX_FACTOR ? 2.0f : 1.0f;
 }
 
-static inline float Sys_GpuTileScale(uint32_t shift) {
-    if (shift == 0)
-        return 1.0f;
-    const int exponent = shift <= 10 ? -(int)shift : 16 - (int)shift;
-    return ldexpf(1.0f, exponent);
-}
-
 /**
  * Gives how many light rows a frame uploads: its lights and the rows of its previews.
  * @param set Light set of the frame, or NULL.
@@ -153,7 +146,8 @@ static inline bool Sys_GpuFrameLights(const R_Pass *passes, size_t count, const 
 static inline float Sys_GpuTileScale(uint32_t shift) {
     if (shift == 0)
         return 1.0f;
-    return shift <= 10 ? 1.0f / (float)(1u << shift) : (float)(1u << (16u - shift));
+    const int exponent = shift <= 10 ? -(int)shift : 16 - (int)shift;
+    return ldexpf(1.0f, exponent);
 }
 
 /**

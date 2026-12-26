@@ -41,9 +41,8 @@ int Com_SurfaceDivide(const Com_SurfaceDivision *division, MoTechViewportGridLay
         !positive(division->width / division->height) || !margins_ok(&division->safe)) {
         return COM_SURFACE_ERR_VIEWPORT;
     }
-    int exponent;
-    (void)frexpf(fmaxf(division->width, division->height), &exponent);
-    const int shift = UNIT_BITS - exponent;
+    /* ilogbf and not frexpf: the Windows frexpf calls frexp, a name the release audit denies. */
+    const int shift = UNIT_BITS - 1 - ilogbf(fmaxf(division->width, division->height));
     MoTechViewportGridSpec spec = {.area = {.px_w = units_of(division->width, shift), .px_h = units_of(division->height, shift)},
                                    .count = (uint32_t)division->count,
                                    .cell_aspect = division->ideal_cell_aspect,

@@ -376,7 +376,7 @@ static void countInitialize(GameSession *session) {
 static void checkRoundAndModes(void) {
     s_session->selector = 7;
     Session_StartRound(s_session);
-    Test_Check(s_round_players == 8 && g_skyRotorSpinScale == 1.0f && g_roundTimerStep == 1.0f,
+    Test_Check(s_round_players == COM_SEAT_MAX &&g_skyRotorSpinScale == 1.0f && g_roundTimerStep == 1.0f,
                "round start");
     SelectSpawnAndStartSession(s_session, 7);
     Test_Check(s_session->selector == 7 && s_session->target == 13 && s_session->phase == 2,

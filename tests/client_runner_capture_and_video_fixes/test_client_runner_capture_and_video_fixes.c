@@ -77,7 +77,7 @@ static void hostile_words(void) {
         "level=-1",
         "boss=11",
         "boss=16",
-        "bots=8",
+        "bots=17",
         "match=2",
         "abcdefghijklmnop=1",
         "idle=00000000000000000000000000000000000000000000000000000000000000001",

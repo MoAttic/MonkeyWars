@@ -41,7 +41,7 @@ void Action_UpdateBreakableProximity(LevelActor *self, Dest *hit) {
 #line 45
     u16 kind = self->type;
     SharedPlayer *player;
-    u8 *profile;
+    Shared_PlayerSettingsRecord *profile;
     u8 *table;
     u8 *table2;
     u8 *record;
@@ -55,11 +55,11 @@ void Action_UpdateBreakableProximity(LevelActor *self, Dest *hit) {
         player = (SharedPlayer *)Playerai_FindTransientPlayer((u8 *)&g_gameSession.menu[0]);
         if (player != 0 && player->health != 0 && hit->requestedState != hit->state) {
             table = (u8 *)&g_gameSettings.counters;
-            profile = (u8 *)player->record;
+            profile = player->record;
             if (LV_FIELD(table, s32, 104) == 0 && hit->triggered == 0) {
-                if (LV_FIELD(profile, u8, 143) == 1) {
-                    LV_FIELD(profile, u8, 143) = 0;
-                    LV_FIELD(profile, u8, 144) = 1;
+                if (profile->fragTagEnabled == 1) {
+                    profile->fragTagEnabled = 0;
+                    profile->assigned = 1;
 #line 64
                     LV_FIELD(table, s32, 116) = 1;
                     hit->triggered = 1;
@@ -76,25 +76,25 @@ void Action_UpdateBreakableProximity(LevelActor *self, Dest *hit) {
             return;
         }
         player = (SharedPlayer *)Playerai_FindTransientPlayer((u8 *)&g_gameSession.menu[0]);
-        if (player == 0 || LV_FIELD((u8 *)player->record, u8, 143) == 0) {
+        if (player == 0 || player->record->fragTagEnabled == 0) {
 #line 80
             return;
         }
-        profile = (u8 *)player->record;
+        profile = player->record;
         d.x = player->actor.position0.x - self->position0.x;
         d.y = player->actor.position0.y - self->position0.y;
         d.z = player->actor.position0.z - self->position0.z;
         distance = sqrtf(d.x * d.x + d.y * d.y + d.z * d.z);
         if (distance < 123.0f) {
-            LV_FIELD(profile, u8, 143) = 0;
-            LV_FIELD(profile, u8, 144) = 1;
-            LV_FIELD(profile, u16, 8) += 1;
+            profile->fragTagEnabled = 0;
+            profile->assigned = 1;
+            profile->resultAlternate += 1;
 #line 90
             Playerai_UpdateTeamScore(player, player, 3);
             table2 = (u8 *)&g_gameSettings.counters;
             LV_FIELD(table2, s32, 132) = 0;
             LV_FIELD(table2, s32, 128) = 0;
-            switch (LV_FIELD(profile, u8, 146)) {
+            switch (profile->rank) {
 #line 95
             case 0:
                 G_SoundFlat(742);

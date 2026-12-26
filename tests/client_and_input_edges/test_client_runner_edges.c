@@ -64,7 +64,7 @@ static void table_and_word_limits(void)
     Test_Check(runner_steps_parse("idle=2147483647 owner=-2147483648", steps, 4, NULL) == 2 &&
                    steps[0].polls == INT32_MAX && steps[1].arg == INT32_MIN,
                "the ends of a count");
-    static const char *const refused[] = {"idle=2147483648", "owner=-2147483649", "bots=8",   "level=-1",
+    static const char *const refused[] = {"idle=2147483648", "owner=-2147483649", "bots=17",  "level=-1",
                                           "boss=11",         "measure=0",         "match=-1", "idle=-"};
     for (size_t i = 0; i < sizeof refused / sizeof refused[0]; ++i)
         Test_Check(runner_steps_parse(refused[i], steps, 4, &bad) == -1, refused[i]);

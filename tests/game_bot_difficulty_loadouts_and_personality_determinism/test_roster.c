@@ -5,6 +5,7 @@
 #include "support.h"
 
 #include "FRONTEND/JOIN_PLAYER_NAMES.H"
+#include "PORT/RUNNER_MATCH.H"
 #include "motech/status.h"
 
 enum { ROUNDS = 64 };
@@ -94,10 +95,11 @@ static void check_joining_players(void) {
         Fixture_Poison(0x5A);
         Com_RngReseed(seed);
         int uniques[2] = {0, 0};
-        for (int i = 0; i < SEATS; ++i) {
+        for (int i = 0; i < COM_SEAT_MAX; ++i) {
             u8 request[3] = {20, 3, (u8)(i % 4)};
             const int slot = Random_AddStageOpponent(request);
-            Test_Check(slot == SEATS - 1 - i, "players fill from the last slot down");
+            Test_Check(slot == (i < SEATS ? SEATS - 1 - i : i) && slot == Runner_JoinSlot(i),
+                       "players fill the cartridge's slots from the last down, then the new ones up");
             const Shared_PlayerSettingsRecord *seat = &g_gameSettings.playerSettings[slot];
             Test_Check(seat->team < TIERS && seat->variant == seat->team, "a dealt team");
             Test_Check(seat->rank == i % 4, "the requested color");
@@ -111,8 +113,8 @@ static void check_joining_players(void) {
                 "the name of the team and character");
         }
         Test_Check(uniques[0] <= 1 && uniques[1] <= 1, "characters 0 and 5 appear once");
-        u8 ninth[3] = {20, 3, 0};
-        Test_Check(Random_AddStageOpponent(ninth) == -1, "a full table seats nobody");
+        u8 extra[3] = {20, 3, 0};
+        Test_Check(Random_AddStageOpponent(extra) == -1, "a full table seats nobody");
     }
 
     static const u8 bad_teams[] = {4, 5, 127, 255};

@@ -20,7 +20,7 @@
 void Player_InitializePlayerPool(CPlayerPool *pool, s32 count, s32 forceActive);
 
 enum { CALL_INPUT = 1, CALL_RESET, CALL_STATE, CALL_MOVEMENT, CALL_ITEMS, CALL_RELEASE };
-enum { SEATS = 8, HUMANS = 4 };
+enum { SEATS = COM_SEAT_MAX, HUMANS = 4, DROP_ROWS = 16 };
 
 GameSession g_gameSession;
 struct Shared_Game g_gameSettings;
@@ -198,8 +198,8 @@ static void CheckMatch(int humans, int count) {
         Test_Check(player->computerControlled == bot, "bots are computer controlled");
         Test_Check(player->playerIndex == i, "a seat keeps its number");
         Test_Check(player->record == &g_gameSettings.playerSettings[i], "a seat owns its record");
-        Test_Check(player->projectileBase == i * 2 && player->projectileBase + 1 < 16,
-                   "both drop rows of a seat lie inside the sixteen");
+        Test_Check(player->projectileBase == i * 2 % DROP_ROWS && player->projectileBase + 1 < DROP_ROWS,
+                   "both drop rows of a seat lie inside the sixteen, shared past the eighth seat");
         Test_Check(player->killHistoryIndex == -1 && player->score == 0 && player->fxFlags == 0,
                    "a player starts clean");
     }

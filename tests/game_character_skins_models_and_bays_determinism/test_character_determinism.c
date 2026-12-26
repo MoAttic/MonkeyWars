@@ -433,7 +433,7 @@ static void mix_seats(void) {
 }
 
 /**
- * A joining player takes the highest free seat, the team color as its skin, and a team outside the
+ * A joining player takes the highest free seat of the cartridge, then the next one past them, the team color as its skin, and a team outside the
  * three the last. A request is the character plus one (20 for a random one), the team (3 for a
  * random one) and the rank. Character 18 stays off the third color: the joiner name table ends one
  * row before it.
@@ -454,6 +454,9 @@ static void check_joins(void) {
                    "a team outside the colors is the last one");
     }
     u8 extra[3] = {1, 0, 0};
+    for (int i = SEATS; i < COM_SEAT_MAX; i++) {
+        Test_Check(Random_AddStageOpponent(extra) == i, "the seats past the cartridge fill upward");
+    }
     Test_Check(Random_AddStageOpponent(extra) == -1, "a full match seats nobody more");
     mix_seats();
 }

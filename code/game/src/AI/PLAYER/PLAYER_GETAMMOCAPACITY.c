@@ -204,7 +204,7 @@ void Playerai_EndRound(void *roundContext) {
     node = (SharedPlayer *)(pool->m_ActiveList.head);
     while (node != 0) {
         node->roundResetWordA = 0;
-        ((u8 *)(node->record))[142] = 1;
+        node->record->roundEnded = 1;
         node = ((SharedPlayer *)(node->next));
     }
 }

@@ -57,7 +57,7 @@ set(runner_view_scenarios menus 2p-splitscreen-hopeless)
 add_executable(test_runner test_runner.c "${runner_dir}/cl_runner_catalog.c" "${runner_dir}/cl_runner_script.c"
     "${runner_dir}/cl_runner_stats.c" "${PROJECT_SOURCE_DIR}/code/qcommon/com_matchspec.c"
     "${runner_dir}/cl_runner_match.c")
-target_include_directories(test_runner PRIVATE "${runner_dir}" "${PROJECT_SOURCE_DIR}/code/sys")
+target_include_directories(test_runner PRIVATE "${runner_dir}" "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}/code/sys")
 find_package(Threads REQUIRED)
 target_link_libraries(test_runner PRIVATE motech_core Threads::Threads)
 rw_warnings(test_runner)

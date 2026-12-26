@@ -150,19 +150,6 @@ static void test_artistic_benchmarks(void)
     CHECK(shock_trap->tint[2] > shock_trap->tint[0]); /* electric blue-white */
     CHECK(R_ParticleLightFor(1034) == NULL && R_ParticleLightFor(34) == NULL && R_ParticleLightFor(1038) == NULL);
 
-    /* 4. Red Hammer (Warhammer, weapon 0): vivid rich red idle glow and stronger swing surge. */
-    const R_HeldWeaponLight *hammer = R_HeldWeaponLightFor(0);
-    REQUIRE(hammer != NULL);
-    const R_ParticleLight *hammer_idle = R_HeldWeaponLightProfile(hammer, 1);
-    const R_ParticleLight *hammer_swing = R_HeldWeaponLightProfile(hammer, 4);
-    REQUIRE(hammer_idle != NULL && hammer_swing != NULL);
-    CHECK(R_HeldWeaponLightFor(5) == NULL && R_HeldWeaponLightFor(6) == NULL && R_HeldWeaponLightFor(-1) == NULL);
-    CHECK(hammer_idle->tint[0] >= 0.95f && hammer_idle->tint[1] <= 0.15f && hammer_idle->tint[2] <= 0.10f);
-    CHECK(hammer_swing->tint[0] >= 0.95f && hammer_swing->tint[1] <= 0.16f && hammer_swing->tint[2] <= 0.10f);
-    CHECK(hammer_swing->intensity > hammer_idle->intensity + 0.75f);
-    CHECK(hammer_swing->radius > hammer_idle->radius + 80.0f);
-    CHECK((hammer_swing->flags & (R_LIGHT_MELEE | R_LIGHT_SHADOW)) == (R_LIGHT_MELEE | R_LIGHT_SHADOW));
-
     /* 5. Chromatic identity across all other weapon families. */
     const R_ParticleLight *shotgun_p = R_ParticleLightFor(7);
     const R_ParticleLight *shotgun_a = R_ParticleLightFor(1081);
@@ -228,6 +215,41 @@ static void test_rows_by_identity(void)
     CHECK(R_PickupLight(0) == NULL);
 }
 
+/* Every effect of the table has its row in the spec but those the artist left dark, and a burst fades as the spec says. */
+static void test_shots_of_the_spec(void)
+{
+    unsigned count = 0, dark = 0;
+    const R_ParticleLight *table = R_ParticleLightTable(&count);
+    for (unsigned i = 0; i < count; ++i)
+        dark += R_ShotFor(table[i].type) == NULL;
+    CHECK(dark == 3); /* dust 1010 and gas 1061 and 1226 */
+    CHECK(R_ShotFor(1010) == NULL && R_ShotFor(1061) == NULL && R_ShotFor(1226) == NULL && R_ShotFor(0) == NULL);
+    CHECK(R_ShotFor(1009) == R_ShotFor(1211) && near_f(R_ShotFor(1009)->strength, 3.0f) &&
+          near_f(R_ShotFor(1009)->size, 0.4f) && near_f(R_ShotFor(7)->strength, 6.0f));
+    CHECK(near_f(R_ShotFor(1004)->strength, 3.0f) && near_f(R_ShotFor(1004)->size, 0.6f));
+    CHECK(near_f(R_ShotFor(1025)->strength, 3.0f) && !R_ShotFor(1025)->own_color);
+    CHECK(near_f(R_ShotFor(1015)->range, 4.0f) && (R_ShotFor(1283)->flags & R_LIGHT_SHADOW) == 0);
+    const R_Shot *blast = R_ShotFor(1002);
+    CHECK(near_f(R_ShotShare(blast, 0.05f), 1.0f) && near_f(R_ShotShare(blast, 0.23f), 0.5f));
+    CHECK(R_ShotShare(blast, 0.4f) == 0.0f && R_ShotShare(R_ShotFor(1009), 9.0f) == 0.0f &&
+          near_f(R_ShotShare(R_ShotFor(1009), 0.025f), 0.5f) && R_ShotShare(R_ShotFor(1004), 9.0f) == 1.0f && R_ShotShare(NULL, 0.0f) == 0.0f);
+
+    R_LightFrame snap;
+    const float at[3] = {1.0f, 2.0f, 3.0f}, white[3] = {1.0f, 1.0f, 1.0f};
+    R_LightsReset();
+    R_LightsBeginFrame();
+    R_LightsAddShot(0x80203000u, at, blast, white, 1.0f);
+    R_LightsAddShot(0x80203000u, at, blast, white, 0.5f); /* the same source shines once */
+    R_LightsAddShot(0u, at, R_ShotFor(1283), white, 1.0f);
+    R_LightsAddShot(0u, (const float[3]){NAN, 0.0f, 0.0f}, blast, white, 1.0f);
+    R_LightsCommitFrame();
+    R_LightsSnapshot(&snap);
+    CHECK(snap.count == 2);
+    CHECK(near_f(snap.lights[0].intensity, 20.0f) && near_f(snap.lights[0].radius, 700.0f) && near_f(snap.lights[0].size, 30.0f));
+    CHECK(near_f(snap.lights[0].color[1], 0.62f) && (snap.lights[0].flags & R_LIGHT_SPEC) != 0);
+    R_LightsReset();
+}
+
 static void test_world_light_kinds(void)
 {
     /* Every kind has a profile, and nothing outside the kinds does. */
@@ -283,57 +305,6 @@ static void test_world_light_shape_ignores_colour(void)
         CHECK(snap.lights[i].flags == snap.lights[0].flags);
     }
     CHECK(snap.lights[0].source == 0x80203000u && snap.lights[1].source == 0x80203020u);
-}
-
-static void test_held_weapon_descriptors(void)
-{
-    const R_HeldWeaponLight *hammer = R_HeldWeaponLightFor(0);
-    CHECK(hammer != NULL);
-    if (hammer == NULL)
-        return;
-    CHECK(hammer->weapon_id == 0);
-    CHECK(hammer->attack_state_first == 3 && hammer->attack_state_last == 5);
-    CHECK(hammer->grip_eye_fraction > 0.0f && hammer->grip_eye_fraction <= 1.0f);
-
-    /* The ready, release and reset states rest. Each attack state swings. */
-    for (int state = 0; state <= 7; ++state) {
-        const int swinging = state >= 3 && state <= 5;
-        const R_ParticleLight *view = R_HeldWeaponLightProfile(hammer, state);
-        CHECK(view == (swinging ? &hammer->view_swing : &hammer->view_idle));
-        /* Every profile of the red hammer glows on the first person viewmodel alone, never on the character. */
-        CHECK(view != NULL && (view->flags & R_LIGHT_VIEWMODEL) != 0);
-    }
-    CHECK(R_HeldWeaponLightProfile(NULL, 4) == NULL);
-}
-
-/* The red hammer glow is scoped to the first person weapon viewmodel: the frame keeps its viewmodel flag, so the
- * renderer lights the weapon pass with it and leaves the world and the third person character holding it untouched
- * (test_f3d_dynamic_lights checks the renderer side). No other held weapon light lacks the flag. */
-static void test_held_weapon_glow_is_viewmodel_only(void)
-{
-    R_LightsReset();
-    R_LightsBeginFrame();
-    R_LightsSetCamera((const float[3]){0.0f, 0.0f, 0.0f}, (const float[3]){0.0f, 0.0f, 1.0f});
-    const R_HeldWeaponLight *hammer = R_HeldWeaponLightFor(0);
-    CHECK(hammer != NULL);
-    if (hammer == NULL)
-        return;
-    const R_ParticleLight *glow = R_HeldWeaponLightProfile(hammer, 1);
-    R_LightsAddEx(0.0f, 50.0f, 0.0f, glow->radius, glow->tint[0], glow->tint[1], glow->tint[2], glow->intensity,
-                       glow->falloff, glow->wrap, glow->spec_scale, glow->flags);
-    R_LightsCommitFrame();
-    R_LightFrame snap;
-    R_LightsSnapshot(&snap);
-    CHECK(snap.count == 1);
-    if (snap.count == 1)
-        CHECK((snap.lights[0].flags & R_LIGHT_VIEWMODEL) != 0);
-    for (int weapon = -1; weapon < 32; ++weapon) {
-        const R_HeldWeaponLight *held = R_HeldWeaponLightFor(weapon);
-        if (!held)
-            continue;
-        CHECK((held->view_idle.flags & R_LIGHT_VIEWMODEL) && (held->view_swing.flags & R_LIGHT_VIEWMODEL));
-    }
-    R_LightsReset();
 }
 
 static void test_flare_lifetime_fade_curve(void)
@@ -484,7 +455,6 @@ static void test_deployed_ordnance_is_dark(void)
     for (unsigned i = 0; i < sizeof k_dark_kinds / sizeof k_dark_kinds[0]; ++i) {
         CHECK(R_ParticleLightDark(k_dark_kinds[i]));
         CHECK(R_ParticleLightFor(k_dark_kinds[i]) == NULL);
-        CHECK(R_ViewmodelFlashLight(k_dark_kinds[i]) == NULL);
     }
     for (unsigned i = 0; i < sizeof k_triggered_and_flare_kinds / sizeof k_triggered_and_flare_kinds[0]; ++i) {
         const R_ParticleLight *r = R_ParticleLightFor(k_triggered_and_flare_kinds[i]);
@@ -548,55 +518,6 @@ static void test_deployed_ordnance_is_dark(void)
     R_LightsReset();
 }
 
-/* The Mag 60 shot lights its own first person gun with a strong close flash (viewmodel only), far brighter on the gun
- * than the world flash alone, while the room takes the same world flash as before. */
-static void test_mag60_viewmodel_flash(void)
-{
-    unsigned count = 0;
-    const R_ParticleLight *table = R_ViewmodelFlashLightTable(&count);
-    CHECK(count == 2);
-    for (unsigned i = 1; i < count; ++i)
-        CHECK(table[i - 1].type < table[i].type);
-    const unsigned shots[2] = {1009, 1073};
-    for (unsigned i = 0; i < 2; ++i) {
-        const R_ParticleLight *world = R_ParticleLightFor(shots[i]);
-        const R_ParticleLight *flash = R_ViewmodelFlashLight(shots[i]);
-        CHECK(world != NULL && flash != NULL);
-        if (!world || !flash)
-            continue;
-        CHECK((flash->flags & R_LIGHT_VIEWMODEL) != 0 && (flash->flags & R_LIGHT_MUZZLE) != 0);
-        CHECK((flash->flags & R_LIGHT_SHADOW) == 0);
-        CHECK((world->flags & R_LIGHT_VIEWMODEL) == 0); /* the room's flash is unchanged */
-        CHECK(flash->intensity >= world->intensity * 1.8f);
-        CHECK(flash->radius < world->radius); /* tight: the gun, not the room */
-        CHECK(flash->tint[0] >= flash->tint[1] && flash->tint[1] > flash->tint[2]); /* warm white */
-        CHECK(flash->spec_scale > world->spec_scale);
-    }
-    /* Bots have no first person gun, and no other weapon gains a viewmodel flash. */
-    CHECK(R_ViewmodelFlashLight(1211) == NULL && R_ViewmodelFlashLight(1212) == NULL);
-    CHECK(R_ViewmodelFlashLight(1017) == NULL && R_ViewmodelFlashLight(1065) == NULL);
-
-    /* The frame carries both: the world flash for every draw and the viewmodel flash for the gun alone. */
-    const R_ParticleLight *world = R_ParticleLightFor(1009);
-    const R_ParticleLight *flash = R_ViewmodelFlashLight(1009);
-    R_LightsReset();
-    R_LightsBeginFrame();
-    R_LightsSetCamera((const float[3]){0.0f, 0.0f, 0.0f}, (const float[3]){0.0f, 0.0f, -1.0f});
-    R_LightsAddEx(6.0f, -4.0f, -24.0f, world->radius, world->tint[0], world->tint[1], world->tint[2],
-                       world->intensity, world->falloff, world->wrap, world->spec_scale, world->flags);
-    R_LightsAddEx(6.0f, -4.0f, -24.0f, flash->radius, flash->tint[0], flash->tint[1], flash->tint[2],
-                       flash->intensity, flash->falloff, flash->wrap, flash->spec_scale, flash->flags);
-    R_LightsCommitFrame();
-    R_LightFrame snap;
-    R_LightsSnapshot(&snap);
-    CHECK(snap.count == 2);
-    int viewmodel = 0;
-    for (int i = 0; i < snap.count; ++i)
-        viewmodel += (snap.lights[i].flags & R_LIGHT_VIEWMODEL) != 0;
-    CHECK(viewmodel == 1);
-    R_LightsReset();
-}
-
 /* The third person Minigun flash is slightly lower than it was: 8 to 16 percent less intensity and less wall wrap, so
  * the model and its holder stop blowing out, while it stays the brightest rapid fire flash. The first person flash
  * (1065) keeps its strength. */
@@ -624,7 +545,7 @@ static void test_minigun_third_person_slightly_lower(void)
 static void test_refusals_and_decay_rates(void)
 {
     CHECK(R_ParticleLightTable(NULL) != NULL && R_ParticleLightDarkTable(NULL) != NULL);
-    CHECK(R_ViewmodelFlashLightTable(NULL) != NULL && R_PickupLightTable(NULL) != NULL);
+    CHECK(R_PickupLightTable(NULL) != NULL);
     R_FlareLifetimeDecay(0.0f, 180.0f, NULL, NULL);
 
     float scale = 0.0f, radius = 0.0f;
@@ -654,16 +575,14 @@ int main(void)
 {
     test_refusals_and_decay_rates();
     test_deployed_ordnance_is_dark();
-    test_mag60_viewmodel_flash();
     test_minigun_third_person_slightly_lower();
     test_table_shape_and_bounds();
     test_zero_flat_uniform_weapon_defaults();
     test_artistic_benchmarks();
     test_rows_by_identity();
+    test_shots_of_the_spec();
     test_world_light_kinds();
     test_world_light_shape_ignores_colour();
-    test_held_weapon_descriptors();
-    test_held_weapon_glow_is_viewmodel_only();
     test_flare_lifetime_fade_curve();
     test_on_versus_off();
     if (failures) return 1;

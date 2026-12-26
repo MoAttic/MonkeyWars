@@ -351,9 +351,17 @@ static bool pass_ok(const R_Pass *pass, R_Checked known) {
         const R_LightSet *set = pass->lights;
         if (!set || !pass->has_mesh || !pass->mesh.normals || !finite_array(pass->model, 16) ||
             set->world_light_count > set->light_count || (set->light_count && !set->lights) ||
-            (set->caster_count && !set->casters) || !finite_array(set->camera, 3) ||
-            set->rig_count > set->world_light_count || (pass->rig && !set->rig_on) ||
-            !finite_array(set->rig_ambient, 3) || !finite_array(set->rig_fog_color, 3) ||
+            (set->tile_count && (!set->tiles || !set->atlas_side)) || !finite_array(set->camera, 3) ||
+            set->rig_count > set->world_light_count || set->room_count > set->world_light_count - set->rig_count ||
+            set->rig_count + set->room_count > (set->linear ? (size_t)R_LEVEL_LIGHTS : set->world_light_count) ||
+            (pass->rig && !set->rig_on) ||
+            !finite_array(set->rig_sky, 3) || !finite_array(set->rig_ground, 3) ||
+            !finite_array(set->rig_shadow_tint, 3) || !finite_array(set->rig_rim, 3) ||
+            !finite_array(set->rig_rim_direction, 3) || !isfinite(set->rig_ceiling) ||
+            !finite_array(set->rig_fog_color, 3) || !isfinite(set->exposure) || !isfinite(set->bake_scale) ||
+            (pass->rig && set->linear && !pass->baked && !pass->body_light) ||
+            (pass->baked && (!set->linear || set->bake_light >= pass->mesh.texture_count ||
+                             set->bake_visibility >= pass->mesh.texture_count)) ||
             !isfinite(set->rig_fog_near) || !isfinite(set->rig_fog_far))
             return false;
         for (size_t i = 0; known == R_CHECKED_NONE && i < pass->mesh.vertex_count; ++i)
@@ -440,6 +448,8 @@ static bool is_joined(const PassBlock *block, const R_Pass *last) {
 static bool joins(const R_Pass *last, const R_Pass *next) {
     if (!last->has_mesh || !next->has_mesh || next->clear_flags != R_CLEAR_NONE || last->overlay != next->overlay ||
         last->lit != next->lit || last->weapon_pass != next->weapon_pass || last->body != next->body ||
+        last->shadow_caster != next->shadow_caster || last->baked != next->baked ||
+        last->body_light != next->body_light ||
         last->rig != next->rig || last->rig_inward != next->rig_inward || last->self_lit != next->self_lit ||
         last->texture_filter != next->texture_filter || last->mesh.textures != next->mesh.textures ||
         last->mesh.texture_count != next->mesh.texture_count ||

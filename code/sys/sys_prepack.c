@@ -123,7 +123,7 @@ static long draw_text(uint8_t *rgba, uint32_t w, uint32_t h, const char *text, f
         return -1;
     }
     size_t count = 0;
-    const int st = motech_font_layout(text, size, x, baseline, quads, cap, &count);
+    const int st = motech_font_layout(text, (MoTechFontPen){.size = size, .x = x, .baseline_y = baseline}, quads, cap, &count);
     if (st != MOTECH_OK) {
         (void)snprintf(err, err_cap, "font layout refused \"%.40s\" (status %d)", text, st);
         free(quads);

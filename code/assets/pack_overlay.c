@@ -8,74 +8,11 @@
 #include <string.h>
 
 #include "assets/pack_additive.h"
+#include "assets/pack_json.h"
 #include "overlay_table.h"
-#include "qcommon/com_json.h"
 
 /** Half a turn halved: the widest cone the contract takes. */
 static constexpr double CONE_LIMIT = 1.5708;
-
-/**
- * Tells whether an object holds only the named members.
- * @param object The object.
- * @param names The allowed member names, null terminated.
- * @return True for an object with no other member.
- */
-static bool only(const Com_Json *object, const char *const *names) {
-    if (!Com_JsonIsObject(object))
-        return false;
-    for (size_t i = 0; i < Com_JsonSize(object); ++i) {
-        const char *key = Com_JsonKeyAt(object, i, nullptr);
-        bool known = false;
-        for (const char *const *name = names; *name && !known; ++name)
-            known = strcmp(key, *name) == 0;
-        if (!known)
-            return false;
-    }
-    return true;
-}
-
-/**
- * Reads a finite number that is at least low.
- * @param value The value, or nullptr for a missing member.
- * @param low The smallest value taken.
- * @param out Receives the number.
- * @return True when the value is such a number.
- */
-static bool number(const Com_Json *value, double low, float *out) {
-    if (!Com_JsonIsNumber(value))
-        return false;
-    const double read = Com_JsonGetNumber(value);
-    if (!isfinite(read) || read < low)
-        return false;
-    *out = (float)read;
-    return isfinite(*out);
-}
-
-/**
- * Reads an array of three finite numbers.
- * @param value The value, or nullptr for a missing member.
- * @param out Receives the numbers.
- * @return True when the value is such an array.
- */
-static bool vec3(const Com_Json *value, float out[3]) {
-    if (!Com_JsonIsArray(value) || Com_JsonSize(value) != 3)
-        return false;
-    for (size_t i = 0; i < 3; ++i)
-        if (!number(Com_JsonAt(value, i), -HUGE_VAL, &out[i]))
-            return false;
-    return true;
-}
-
-/**
- * Tells whether a member is the named string.
- * @param value The value, or nullptr for a missing member.
- * @param text The string.
- * @return True on a match.
- */
-static bool is_string(const Com_Json *value, const char *text) {
-    const char *read = Com_JsonGetString(value, nullptr);
-    return read && strcmp(read, text) == 0;
-}
 
 /**
  * Reads one light of a rig, its lengths turned into world units.
@@ -90,15 +27,15 @@ static bool read_light(const Com_Json *value, R_RigLight *light) {
     *light = (R_RigLight){0};
     const Com_Json *type = Com_JsonMember(value, "type");
     const Com_Json *shadow = Com_JsonMember(value, "shadow");
-    if (!only(value, names) || !vec3(Com_JsonMember(value, "color"), light->color) ||
-        !number(Com_JsonMember(value, "intensity"), 0.0, &light->intensity) || !Com_JsonIsBool(shadow))
+    if (!Pack_JsonOnly(value, names) || !Pack_JsonVec3(Com_JsonMember(value, "color"), light->color) ||
+        !Pack_JsonFloat(Com_JsonMember(value, "intensity"), 0.0, &light->intensity) || !Com_JsonIsBool(shadow))
         return false;
     light->shadow = Com_JsonGetBool(shadow);
-    if (is_string(type, "directional"))
+    if (Pack_JsonIs(type, "directional"))
         light->type = R_RIG_DIRECTIONAL;
-    else if (is_string(type, "point"))
+    else if (Pack_JsonIs(type, "point"))
         light->type = R_RIG_POINT;
-    else if (is_string(type, "spot"))
+    else if (Pack_JsonIs(type, "spot"))
         light->type = R_RIG_SPOT;
     else
         return false;
@@ -109,15 +46,15 @@ static bool read_light(const Com_Json *value, R_RigLight *light) {
         aimed != Com_JsonContains(value, "direction") || coned != Com_JsonContains(value, "cone"))
         return false;
     if (placed) {
-        if (!vec3(Com_JsonMember(value, "position"), light->position) ||
-            !number(Com_JsonMember(value, "range"), 0.0, &light->range) || light->range <= 0.0f)
+        if (!Pack_JsonVec3(Com_JsonMember(value, "position"), light->position) ||
+            !Pack_JsonFloat(Com_JsonMember(value, "range"), 0.0, &light->range) || light->range <= 0.0f)
             return false;
         for (int axis = 0; axis < 3; ++axis)
             light->position[axis] *= (float)R_RIG_UNITS_PER_METRE;
         light->range *= (float)R_RIG_UNITS_PER_METRE;
     }
     if (aimed) {
-        if (!vec3(Com_JsonMember(value, "direction"), light->direction))
+        if (!Pack_JsonVec3(Com_JsonMember(value, "direction"), light->direction))
             return false;
         const float length = sqrtf(light->direction[0] * light->direction[0] +
                                    light->direction[1] * light->direction[1] +
@@ -127,7 +64,7 @@ static bool read_light(const Com_Json *value, R_RigLight *light) {
         for (int axis = 0; axis < 3; ++axis)
             light->direction[axis] /= length;
     }
-    if (coned && (!number(Com_JsonMember(value, "cone"), 0.0, &light->cone) || (double)light->cone > CONE_LIMIT))
+    if (coned && (!Pack_JsonFloat(Com_JsonMember(value, "cone"), 0.0, &light->cone) || (double)light->cone > CONE_LIMIT))
         return false;
     return true;
 }
@@ -143,7 +80,7 @@ static bool read_light(const Com_Json *value, R_RigLight *light) {
 static bool read_rig(const Com_Json *value, float ambient[3], R_RigLight *lights, uint32_t *count) {
     static const char *const names[] = {"ambient", "lights", nullptr};
     const Com_Json *list = Com_JsonMember(value, "lights");
-    if (!only(value, names) || !vec3(Com_JsonMember(value, "ambient"), ambient) || !Com_JsonIsArray(list) ||
+    if (!Pack_JsonOnly(value, names) || !Pack_JsonVec3(Com_JsonMember(value, "ambient"), ambient) || !Com_JsonIsArray(list) ||
         Com_JsonSize(list) > R_RIG_MAX_LIGHTS)
         return false;
     *count = (uint32_t)Com_JsonSize(list);
@@ -165,7 +102,7 @@ static int parse_lights(const void *text, size_t size, R_Rig *authentic, R_Rig *
     static const char *const names[] = {"schema", "authentic", "dynamic", nullptr};
     Com_Json *doc = size <= COM_JSON_MAX_DOCUMENT_BYTES ? Com_JsonParse(text, size) : nullptr;
     const bool ok =
-        only(doc, names) && is_string(Com_JsonMember(doc, "schema"), "motech.lights/1") &&
+        Pack_JsonOnly(doc, names) && Pack_JsonIs(Com_JsonMember(doc, "schema"), "motech.lights/1") &&
         read_rig(Com_JsonMember(doc, "authentic"), authentic->ambient, authentic->lights, &authentic->light_count) &&
         read_rig(Com_JsonMember(doc, "dynamic"), dynamic->ambient, dynamic->lights, &dynamic->light_count);
     Com_JsonFree(doc);
@@ -187,8 +124,8 @@ int Pack_OverlayParseLights(const void *text, size_t size, R_Rig *rig) {
  */
 static bool read_fog(const Com_Json *value, float color[3], float *near_at, float *far_at) {
     static const char *const names[] = {"color", "near", "far", nullptr};
-    if (!only(value, names) || !vec3(Com_JsonMember(value, "color"), color) ||
-        !number(Com_JsonMember(value, "near"), 0.0, near_at) || !number(Com_JsonMember(value, "far"), 0.0, far_at) ||
+    if (!Pack_JsonOnly(value, names) || !Pack_JsonVec3(Com_JsonMember(value, "color"), color) ||
+        !Pack_JsonFloat(Com_JsonMember(value, "near"), 0.0, near_at) || !Pack_JsonFloat(Com_JsonMember(value, "far"), 0.0, far_at) ||
         !(*near_at < *far_at))
         return false;
     *near_at *= (float)R_RIG_UNITS_PER_METRE;
@@ -205,17 +142,17 @@ int Pack_OverlayParseAtmosphere(const void *text, size_t size, R_Rig *rig) {
     rig->underwater = Com_JsonContains(doc, "underwater");
     memset(rig->underwater_color, 0, sizeof rig->underwater_color);
     rig->underwater_near = rig->underwater_far = 0.0f;
-    bool ok = only(doc, names) && is_string(Com_JsonMember(doc, "schema"), "motech.atmosphere/1") &&
+    bool ok = Pack_JsonOnly(doc, names) && Pack_JsonIs(Com_JsonMember(doc, "schema"), "motech.atmosphere/1") &&
               read_fog(Com_JsonMember(doc, "fog"), rig->fog_color, &rig->fog_near, &rig->fog_far) &&
               (!rig->underwater || read_fog(Com_JsonMember(doc, "underwater"), rig->underwater_color,
                                             &rig->underwater_near, &rig->underwater_far)) &&
-              only(sky, sky_names) && vec3(Com_JsonMember(sky, "top"), rig->sky_top) &&
-              vec3(Com_JsonMember(sky, "horizon"), rig->sky_horizon);
-    if (ok && is_string(sampling, "three-point"))
+              Pack_JsonOnly(sky, sky_names) && Pack_JsonVec3(Com_JsonMember(sky, "top"), rig->sky_top) &&
+              Pack_JsonVec3(Com_JsonMember(sky, "horizon"), rig->sky_horizon);
+    if (ok && Pack_JsonIs(sampling, "three-point"))
         rig->sampling = R_RIG_THREE_POINT;
-    else if (ok && is_string(sampling, "bilinear"))
+    else if (ok && Pack_JsonIs(sampling, "bilinear"))
         rig->sampling = R_RIG_BILINEAR;
-    else if (ok && is_string(sampling, "nearest"))
+    else if (ok && Pack_JsonIs(sampling, "nearest"))
         rig->sampling = R_RIG_NEAREST;
     else
         ok = false;

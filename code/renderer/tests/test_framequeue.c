@@ -16,8 +16,8 @@ typedef struct {
     R_Batch batches[1];
     float normals[3][3];
     R_DrawState draw_states[2];
-    R_PointLight lights[2];
-    R_ShadowCaster casters[1];
+    MoTechLightRow lights[2];
+    MoTechShadowTile tiles[1];
     R_LightSet light_set;
     R_Pass passes[3];
     R_CommandList list;
@@ -37,14 +37,15 @@ static void build_scene(Scene *scene, float seed) {
     scene->batches[0] = (R_Batch){0, 3, 0, 0};
     scene->draw_states[0].depth_test = true;
     scene->draw_states[1].blend_mode = R_BLEND_ALPHA;
-    scene->lights[0].intensity = seed;
-    scene->lights[1].intensity = seed + 1;
-    scene->casters[0].radius = 3;
+    scene->lights[0].radiance[0] = seed;
+    scene->lights[1].radiance[0] = seed + 1;
+    scene->tiles[0].caster = 3;
     scene->light_set = (R_LightSet){.lights = scene->lights,
                                     .light_count = 2,
                                     .world_light_count = 1,
-                                    .casters = scene->casters,
-                                    .caster_count = 1};
+                                    .tiles = scene->tiles,
+                                    .tile_count = 1,
+                                    .atlas_side = 64};
     const R_Mesh mesh = {scene->vertices, 3, scene->indices, 3, scene->textures, 1, scene->materials, 1,
                          scene->batches, 1, (const float (*)[3])scene->normals};
     for (int p = 0; p < 2; ++p) {
@@ -86,18 +87,18 @@ static void check_capture(void) {
     Test_Check(a->mesh.vertices == b->mesh.vertices && a->draw_states == b->draw_states && a->lights == b->lights,
                "shared arrays are copied once");
     Test_Check(inside(&packet, a->lights) && inside(&packet, a->lights->lights) &&
-                   inside(&packet, a->lights->casters) && a->lights->light_count == 2,
+                   inside(&packet, a->lights->tiles) && a->lights->tiles[0].caster == 3 && a->lights->light_count == 2,
                "light sets are rewritten");
     Test_Check(a->mesh.textures[0].rgba8 == scene.texels, "BORROW keeps the resource texels");
     Test_Check(c->mesh.vertices == NULL && c->mesh.vertex_count == 0 && !c->has_mesh,
                "a pass without a mesh keeps no producer pointer");
-    Test_Check(a->mesh.vertices[2].position[0] == 12 && a->lights->lights[1].intensity == 11 &&
+    Test_Check(a->mesh.vertices[2].position[0] == 12 && a->lights->lights[1].radiance[0] == 11 &&
                    a->draw_states[1].blend_mode == R_BLEND_ALPHA && a->mesh.normals[1][2] == 1,
                "values copied");
 
     unsigned char *storage = packet.storage;
     build_scene(&scene, 50);
-    Test_Check(a->mesh.vertices[2].position[0] == 12 && a->lights->lights[0].intensity == 10 &&
+    Test_Check(a->mesh.vertices[2].position[0] == 12 && a->lights->lights[0].radiance[0] == 10 &&
                    packet.list.clear[0] == 10,
                "the producer rewriting its arrays never reaches the packet");
 

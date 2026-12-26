@@ -276,19 +276,11 @@ static void mix_state(uint64_t *h, const R_DrawState *s) {
 static void mix_lights(uint64_t *h, const R_LightSet *set) {
     mix_word(h, set->light_count);
     mix_word(h, set->world_light_count);
-    mix_word(h, set->caster_count);
-    for (size_t i = 0; i < set->light_count; ++i) {
-        const R_PointLight *l = &set->lights[i];
-        mix_floats(h, l->position, 3);
-        mix_floats(h, l->color, 3);
-        const float rest[] = {l->inv_radius, l->intensity, l->falloff,
-                              l->shadow,     l->wrap,      l->spec_scale};
-        mix_floats(h, rest, 6);
-    }
-    for (size_t i = 0; i < set->caster_count; ++i) {
-        mix_floats(h, set->casters[i].position, 3);
-        mix_floats(h, &set->casters[i].radius, 1);
-    }
+    mix_word(h, set->tile_count);
+    mix_word(h, set->atlas_side);
+    /* Both records are plain floats, so their bytes are their values. */
+    mix_bytes(h, set->lights, set->light_count * sizeof *set->lights);
+    mix_bytes(h, set->tiles, set->tile_count * sizeof *set->tiles);
     mix_floats(h, set->camera, 3);
 }
 

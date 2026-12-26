@@ -50,6 +50,10 @@ endif()
 # The prologue is joined to a body when CMake configures, and CMake configures again when either changes.
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${shader_prologue}")
 file(READ "${shader_prologue}" shader_prologue_text)
+# The surface light and the shadow lookup are the engine's, one text for both devices.
+set(shader_light "${motech_SOURCE_DIR}/src/render/light_surface.glsl")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${shader_light}")
+file(READ "${shader_light}" shader_light_text)
 file(MAKE_DIRECTORY "${shader_gen}")
 
 # rage_shader(<symbol> <vert|frag> <body file> <define lines>): generated/<symbol>.h from the prologue, the defines and
@@ -59,6 +63,7 @@ function(rage_shader symbol stage body defines)
     set(output "${shader_gen}/${symbol}.h")
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${shader_dir}/${body}")
     file(READ "${shader_dir}/${body}" body_text)
+    string(REPLACE "/* MOTECH_LIGHT_SURFACE */" "${shader_light_text}" body_text "${body_text}")
     file(WRITE "${joined}" "${shader_prologue_text}\n${defines}${body_text}")
     set(commands)
     set(tools)
@@ -89,14 +94,17 @@ endfunction()
 
 foreach(stage vert frag)
     rage_shader(triangle_${stage} ${stage} triangle.${stage} "")
+    rage_shader(shadow_${stage} ${stage} shadow.${stage} "")
 endforeach()
 
-# The mesh fragment stage is also built as three smaller bodies, selected by RW_VARIANT (1 plain, 2 glyph, 3 lit). A draw
-# that needs no lights, no combiner program and no volumetric fog runs the plain body, a lit draw with no shadow casters
-# runs the lit body, and a glyph runs the glyph body, so a device with no hardware (a software rasterizer) neither compiles
-# nor steps the whole body for every pixel.
+# The mesh fragment stage is also built as smaller bodies, selected by RW_VARIANT (1 plain, 2 glyph, 3 lit). A draw that
+# needs no lights, no combiner program and no volumetric fog runs the plain body, a lit draw runs the lit body of its shadow
+# tier, and a glyph runs the glyph body, so a device with no hardware (a software rasterizer) neither compiles nor steps the
+# whole body for every pixel.
 rage_shader(triangle_plain_frag frag triangle.frag "#define RW_VARIANT 1\n")
 rage_shader(triangle_glyph_frag frag triangle.frag "#define RW_VARIANT 2\n")
-rage_shader(triangle_lit_frag frag triangle.frag "#define RW_VARIANT 3\n")
+rage_shader(triangle_lit_low_frag frag triangle.frag "#define RW_VARIANT 3\n#define MOTECH_SHADOW_TAPS 1\n")
+rage_shader(triangle_lit_medium_frag frag triangle.frag "#define RW_VARIANT 3\n#define MOTECH_SHADOW_TAPS 4\n")
+rage_shader(triangle_lit_high_frag frag triangle.frag "#define RW_VARIANT 3\n#define MOTECH_SHADOW_TAPS 9\n")
 
 add_custom_target(rage_shaders DEPENDS ${shader_headers})

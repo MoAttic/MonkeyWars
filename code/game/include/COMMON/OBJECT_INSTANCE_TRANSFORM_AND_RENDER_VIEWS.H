@@ -36,7 +36,6 @@ extern float g_actorRootMotionBlendCoefficients[2];
 struct Lookup;
 struct Lookup {
     s32 drawModel;
-    s32 drawShadow;
     void *camera;
     void *value;
     IntrusiveList recycled; /* 0x20 */
@@ -97,11 +96,8 @@ extern u8 s_actorModelAllocationTag[];
 /* Options passed with an actor render submission. */
 typedef struct ActorRenderSettings {
     s32 drawModel;
-    s32 drawShadow;
     void *camera;
     void **view;
-    void **second;
-    void *shadowOffset;
     s32 pad;
 #line 314
 } ActorRenderSettings;

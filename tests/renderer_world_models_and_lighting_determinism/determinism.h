@@ -113,19 +113,11 @@ static void det_state(Det *d, const R_DrawState *s) {
 static void det_lights(Det *d, const R_LightSet *set) {
     det_u64(d, set->light_count);
     det_u64(d, set->world_light_count);
-    for (size_t i = 0; i < set->light_count; ++i) {
-        const R_PointLight *l = &set->lights[i];
-        det_floats(d, l->position, 3);
-        det_floats(d, l->color, 3);
-        const float fields[6] = {l->inv_radius, l->intensity, l->falloff,
-                                 l->shadow,     l->wrap,      l->spec_scale};
-        det_floats(d, fields, 6);
-    }
-    det_u64(d, set->caster_count);
-    for (size_t i = 0; i < set->caster_count; ++i) {
-        det_floats(d, set->casters[i].position, 3);
-        det_floats(d, &set->casters[i].radius, 1);
-    }
+    /* Both records are plain floats, so their bytes are their values. */
+    det_bytes(d, set->lights, set->light_count * sizeof *set->lights);
+    det_u64(d, set->tile_count);
+    det_u64(d, set->atlas_side);
+    det_bytes(d, set->tiles, set->tile_count * sizeof *set->tiles);
     det_floats(d, set->camera, 3);
 }
 

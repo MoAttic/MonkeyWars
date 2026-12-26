@@ -293,7 +293,7 @@ static void command_cells(void)
     TEST_CHECK(Players_CellKey(0, 0) == nullptr && !strcmp(words("bind.cell.0"), "NONE"));
     TEST_CHECK(!Players_CaptureCell(0, 0) && !Players_Capturing() && strstr(UI_BindingError(), "view_next") != nullptr);
     MoTechConsole *console = motech_engine_console(InTest_Engine());
-    for (int row = 0; row < 2; ++row) {
+    for (int row = 0; row <= IN_COMMAND_LIGHTING; ++row) {
         const char *name = IN_BindRowCommand((IN_BindRow){.kind = IN_BIND_KIND_COMMAND, .target = row});
         TEST_CHECK(motech_console_register(console, name, view_command, nullptr, "") == MOTECH_OK);
     }
@@ -302,7 +302,7 @@ static void command_cells(void)
         const char *key, *bind;
     } rows[] = {{SDL_SCANCODE_V, "v", "view_next"},
                 {SDL_SCANCODE_B, "b", "view_prev"},
-                {SDL_SCANCODE_L, "l", "toggle r_levelDynamicLighting"},
+                {SDL_SCANCODE_L, "l", "dynamic_light"},
                 {SDL_SCANCODE_F3, "f3", "toggle r_showFps"}};
     for (int row = 0; row < 4; ++row) {
         TEST_CHECK(Players_CaptureCell(row, 0));

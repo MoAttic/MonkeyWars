@@ -11,6 +11,8 @@
 #include "LIGHTING/LIT_MODEL.H"
 #include "SCENE/RESOURCE_BINDING_AND_FADE_VIEWS.H"
 #include "RENDER/GETPACKSECTION.H"
+#include "RENDER/GEOMETRY_MODEL.H"
+#include "renderer/r_level_light.h"
 extern s32 g_gameFrameCounter;
 
 /* Returns the matching resource entry index, or minus one when absent. */
@@ -141,6 +143,20 @@ LitModel *Statinst_RequestLight(PlacedProp *owner, void **geometry) {
                                     Statinst_BuildLitGeometryResource);
 }
 
+/**
+ * Hands the walls of a placed prop to the light of the level the first time its sector is there.
+ * @param owner The prop.
+ */
+void Statinst_GiveWalls(PlacedProp *owner) {
+    if ((owner->flags & 0x40) != 0 || !R_LevelLightWallsWanted(owner->bake))
+        return;
+    void **instance = Statinst_AcquireGeometry(owner, owner->variant);
+    if (instance == 0)
+        return; /* its model is still on the way, so a later frame asks again */
+    Geometry_LevelWallsAdd(Geometry_ModelBlockKey(*instance), owner->transform, owner->bake);
+    Cache_UnlockResource(0, instance);
+}
+
 void Statinst_DrawGeometryVariant(PlacedProp *owner, s32 unused, s32 variation, s32 key) {
     void *instance;
     (void)unused;
@@ -151,9 +167,9 @@ void Statinst_DrawGeometryVariant(PlacedProp *owner, s32 unused, s32 variation, 
     }
     LitModel *light = Statinst_RequestLight(owner, instance);
     if (g_menuModelFillEnabled != 0) {
-        Geometry_DrawLevelModel(instance, owner->transform, light, variation);
+        Geometry_DrawLevelModel(instance, owner->transform, light, variation, owner->bake);
     } else {
-        Geometry_QueueLevelModel(instance, owner->transform, light, variation);
+        Geometry_QueueLevelModel(instance, owner->transform, light, variation, owner->bake);
     }
     Cache_UnlockResource(0, instance);
     owner->colorFrame = (u8)g_gameFrameCounter;

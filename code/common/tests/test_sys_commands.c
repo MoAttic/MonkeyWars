@@ -274,6 +274,32 @@ static void check_view_commands(MoTechEngine *engine, const SysCommandHooks *hoo
 }
 
 /**
+ * The light command turns all dynamic light on and off together, whatever each setting held before.
+ *
+ * @param engine The engine, with no command of its own registered.
+ * @param hooks Hooks of the commands.
+ */
+static void check_light_command(MoTechEngine *engine, const SysCommandHooks *hooks) {
+    MoTechConsole *console = motech_engine_console(engine);
+    MoTechCvarRegistry *cvars = motech_engine_cvars(engine);
+    static const char *const names[] = {"r_levelDynamicLighting", "r_weaponDynamicLighting", "r_propDynamicLighting"};
+    Test_Check(Sys_CommandsRegister(engine, hooks) == MOTECH_OK, "the commands register");
+    Test_Check(motech_console_exec(console, "dynamic_light") == MOTECH_OK && strstr(last, "refused"), "no settings, no switch");
+    for (size_t i = 0; i < 3; ++i)
+        Test_Check(motech_cvar_register(cvars, names[i], i ? "1" : "0", 0) != nullptr, names[i]);
+    for (int want = 1; want >= 0; --want) {
+        Test_Check(motech_console_exec(console, "dynamic_light") == MOTECH_OK, "the light switches");
+        for (size_t i = 0; i < 3; ++i)
+            Test_Check(motech_cvar_find(cvars, names[i])->integer == want, names[i]);
+        Test_Check(!strcmp(last, want ? "dynamic light on" : "dynamic light off"), "and says so");
+    }
+    Test_Check(motech_console_exec(console, "dynamic_light 1") == MOTECH_OK && !strcmp(last, "usage: dynamic_light") &&
+                   motech_cvar_find(cvars, names[0])->integer == 0,
+               "it takes no argument");
+    Sys_CommandsUnregister(engine);
+}
+
+/**
  * Keeps the last printed console line.
  *
  * @param user Unused.
@@ -315,8 +341,8 @@ int main(void) {
                    !(motech_cvar_find(cvars, SYS_CVAR_BOSS)->flags & MOTECH_CVAR_ARCHIVE),
                "they are never archived");
     Test_Check(Sys_CommandsRegister(engine, &hooks) == MOTECH_OK, "the commands register");
-    Test_Check(motech_console_command_count(console) == builtin + 1 + 3 + 1 + 16 + 4,
-               "quit, 3 view, cheat, 16 match and 4 award commands");
+    Test_Check(motech_console_command_count(console) == builtin + 1 + 3 + 1 + 1 + 16 + 4,
+               "quit, 3 view, light, cheat, 16 match and 4 award commands");
     Test_Check(Sys_CommandsRegister(engine, &hooks) == MOTECH_ERR_CONTRACT, "a second registration is refused");
 
     (void)motech_console_exec(console, "quit");
@@ -369,6 +395,7 @@ int main(void) {
     Sys_CommandsUnregister(engine);
 
     check_view_commands(engine, &hooks);
+    check_light_command(engine, &hooks);
 
     /* The +demo words run the same parser as the demo command and hand the match to the start hook. */
     SysCommandHooks live = hooks;

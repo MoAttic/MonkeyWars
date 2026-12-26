@@ -9,6 +9,7 @@
 #include "sys_crash.h"
 #include "sys_frame_ring.h"
 #include "sys_gpu.h"
+#include "sys_gpu_light.h"
 #include "sys_local.h"
 #include "sys_noise_seed.h"
 #include "sys_pipeline_states.h"
@@ -16,10 +17,16 @@
 #include "sys_video_policy.h"
 #include "sys_video_window.h"
 #include "renderer/r_present.h"
+#include "renderer/r_draw.h"
+#include "renderer/r_lights.h"
 #include "renderer/r_public.h"
+#include "shadow_frag.h"
+#include "shadow_vert.h"
 #include "triangle_frag.h"
 #include "triangle_glyph_frag.h"
-#include "triangle_lit_frag.h"
+#include "triangle_lit_high_frag.h"
+#include "triangle_lit_low_frag.h"
+#include "triangle_lit_medium_frag.h"
 #include "triangle_plain_frag.h"
 #include "triangle_vert.h"
 #define VK_NO_PROTOTYPES
@@ -45,8 +52,16 @@ static SDL_GPUDevice *device;
 static uint32_t max_edge;
 static SDL_GPUShader *vertex_shader;
 /* The mesh fragment stage in the four sizes of triangle.frag: the whole body, the plain body, the glyph body and the lit
- * body (lights without shadow casters). */
-typedef enum { FRAG_FULL = 0, FRAG_PLAIN = 1, FRAG_GLYPH = 2, FRAG_LIT = 3, FRAG_VARIANTS = 4 } FragVariant;
+ * bodies (lights and their shadows), one for each count of texels a shadow edge reads. */
+typedef enum {
+    FRAG_FULL = 0,
+    FRAG_PLAIN,
+    FRAG_GLYPH,
+    FRAG_LIT_LOW,
+    FRAG_LIT_MEDIUM,
+    FRAG_LIT_HIGH,
+    FRAG_VARIANTS
+} FragVariant;
 static SDL_GPUShader *fragment_shaders[FRAG_VARIANTS];
 /* A pipeline and the samplers it has run with, one bit for each sys_sampler_slot. */
 typedef struct {
@@ -93,17 +108,22 @@ static SDL_GPUTransferBuffer *vertex_transfer;
 static SDL_GPUTransferBuffer *index_transfer;
 static uint32_t vertex_capacity;
 static uint32_t index_capacity;
-/* The lit passes' normals, and the frame's lights and shadow casters, as storage buffers. They always exist, a few bytes
+/* The shadow atlas: the bodies of the frame as its lights see them, one square a light and body (motech/shadow.h). */
+static SDL_GPUTexture *shadow_atlas;
+static SDL_GPUTextureFormat shadow_format;
+static uint32_t shadow_side;
+static SDL_GPUGraphicsPipeline *shadow_pipeline;
+/* The lit passes' normals, and the frame's lights and shadow tiles, as storage buffers. They always exist, a few bytes
  * when nothing is lit, so every pass has something bound. None has a fixed count. */
 static SDL_GPUBuffer *normal_buffer;
 static SDL_GPUBuffer *light_buffer;
-static SDL_GPUBuffer *caster_buffer;
+static SDL_GPUBuffer *tile_buffer;
 static SDL_GPUTransferBuffer *normal_transfer;
 static SDL_GPUTransferBuffer *light_transfer;
-static SDL_GPUTransferBuffer *caster_transfer;
+static SDL_GPUTransferBuffer *tile_transfer;
 static uint32_t normal_capacity;
 static uint32_t light_capacity;
-static uint32_t caster_capacity;
+static uint32_t tile_capacity;
 static uint32_t target_width;
 static uint32_t target_height;
 static SDL_Window *window;
@@ -674,23 +694,24 @@ static SDL_GPUColorTargetBlendState blend_state_of(uint32_t blend_mode) {
 
 /**
  * Picks the smallest fragment body that holds what a draw asks for: the glyph body for a glyph, the plain body for a
- * draw with no combiner program, no lights and no volumetric fog, the lit body for such a draw with lights and no
- * shadow casters, and the whole body for the rest.
+ * draw with no combiner program, no lights and no volumetric fog, the lit body of the shadow tier for such a draw with
+ * lights, and the whole body for the rest.
  *
  * @param state The draw's state.
- * @param lit True when the pass carries lights for this draw.
- * @param casters The shadow casters that reach this draw.
+ * @param lights The lights of the pass, or NULL when it is not lit.
  * @param volumetric_fog True when the pass draws volumetric fog.
  * @return The body.
  */
-static FragVariant fragment_variant_of(const R_DrawState *state, bool lit, uint32_t casters, bool volumetric_fog) {
+static FragVariant fragment_variant_of(const R_DrawState *state, const R_LightSet *lights, bool volumetric_fog) {
     if (state->combiner_mode == R_COMBINER_GLYPH)
         return FRAG_GLYPH;
     if (state->combiner_mode > R_COMBINER_DECAL || volumetric_fog)
         return FRAG_FULL;
-    if (!lit)
+    if (!lights)
         return FRAG_PLAIN;
-    return casters == 0 ? FRAG_LIT : FRAG_FULL;
+    return lights->shadow_quality == R_SHADOW_HIGH     ? FRAG_LIT_HIGH
+           : lights->shadow_quality == R_SHADOW_MEDIUM ? FRAG_LIT_MEDIUM
+                                                       : FRAG_LIT_LOW;
 }
 
 /**
@@ -727,7 +748,7 @@ static bool run_once(SDL_GPUGraphicsPipeline *pipeline, SDL_GPUSampler *sampler)
                                                           .stencil_store_op = SDL_GPU_STOREOP_DONT_CARE};
         SDL_GPURenderPass *pass = SDL_BeginGPURenderPass(buffer, &color_info, 1, &depth_info);
         if (pass) {
-            static const float zeros[68];
+            static const float zeros[SYS_MATERIAL_FLOATS];
             SDL_PushGPUVertexUniformData(buffer, 0, zeros, 40 * sizeof(float));
             SDL_PushGPUFragmentUniformData(buffer, 0, zeros, sizeof(zeros));
             SDL_BindGPUGraphicsPipeline(pass, pipeline);
@@ -736,8 +757,9 @@ static bool run_once(SDL_GPUGraphicsPipeline *pipeline, SDL_GPUSampler *sampler)
             SDL_BindGPUVertexStorageBuffers(pass, 0, &run_once_buffer, 1);
             SDL_GPUBuffer *const storage[2] = {run_once_buffer, run_once_buffer};
             SDL_BindGPUFragmentStorageBuffers(pass, 0, storage, 2);
-            const SDL_GPUTextureSamplerBinding image = {.texture = default_white, .sampler = sampler};
-            SDL_BindGPUFragmentSamplers(pass, 0, &image, 1);
+            const SDL_GPUTextureSamplerBinding white = {.texture = default_white, .sampler = sampler};
+            const SDL_GPUTextureSamplerBinding image[4] = {white, white, white, white};
+            SDL_BindGPUFragmentSamplers(pass, 0, image, 4);
             SDL_DrawGPUPrimitives(pass, 3, 1, 0, 0);
             SDL_EndGPURenderPass(pass);
             SDL_GPUFence *fence = SDL_SubmitGPUCommandBufferAndAcquireFence(buffer);
@@ -934,6 +956,56 @@ static bool create_fixed_resources(void) {
 }
 
 /**
+ * Makes the pipeline that draws a body into the shadow atlas, depth only.
+ *
+ * @return True when it is ready.
+ */
+static bool create_shadow_pipeline(void) {
+    static const SDL_GPUTextureFormat formats[] = {SDL_GPU_TEXTUREFORMAT_D32_FLOAT, SDL_GPU_TEXTUREFORMAT_D24_UNORM,
+                                                   SDL_GPU_TEXTUREFORMAT_D16_UNORM};
+    shadow_format = SDL_GPU_TEXTUREFORMAT_INVALID;
+    for (size_t i = 0; i < SDL_arraysize(formats) && shadow_format == SDL_GPU_TEXTUREFORMAT_INVALID; ++i)
+        if (SDL_GPUTextureSupportsFormat(device, formats[i], SDL_GPU_TEXTURETYPE_2D, depth_usage | sampled_usage))
+            shadow_format = formats[i];
+    if (shadow_format == SDL_GPU_TEXTUREFORMAT_INVALID)
+        return Sys_VideoFail("find a depth format a shader can read");
+    SDL_GPUShader *vert = create_shader(shadow_vert, sizeof(shadow_vert), SDL_GPU_SHADERSTAGE_VERTEX, 1, 0, 0);
+    SDL_GPUShader *frag = create_shader(shadow_frag, sizeof(shadow_frag), SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 1, 0);
+    if (vert && frag) {
+        const SDL_GPUVertexBufferDescription buffer_description = {
+            .slot = 0, .pitch = sizeof(R_Vertex), .input_rate = SDL_GPU_VERTEXINPUTRATE_VERTEX};
+        const SDL_GPUVertexAttribute attributes[2] = {{.location = 0,
+                                                       .buffer_slot = 0,
+                                                       .format = SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3,
+                                                       .offset = offsetof(R_Vertex, position)},
+                                                      {.location = 2,
+                                                       .buffer_slot = 0,
+                                                       .format = SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2,
+                                                       .offset = offsetof(R_Vertex, uv)}};
+        /* Both sides of a face cast, so a thin or open part leaves no hole. */
+        const SDL_GPUGraphicsPipelineCreateInfo info = {
+            .vertex_shader = vert,
+            .fragment_shader = frag,
+            .vertex_input_state = {.vertex_buffer_descriptions = &buffer_description,
+                                   .num_vertex_buffers = 1,
+                                   .vertex_attributes = attributes,
+                                   .num_vertex_attributes = 2},
+            .primitive_type = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST,
+            .rasterizer_state = {.fill_mode = SDL_GPU_FILLMODE_FILL, .cull_mode = SDL_GPU_CULLMODE_NONE},
+            .depth_stencil_state = {.compare_op = SDL_GPU_COMPAREOP_LESS,
+                                    .enable_depth_test = true,
+                                    .enable_depth_write = true},
+            .target_info = {.depth_stencil_format = shadow_format, .has_depth_stencil_target = true}};
+        shadow_pipeline = SDL_CreateGPUGraphicsPipeline(device, &info);
+    }
+    if (vert)
+        SDL_ReleaseGPUShader(device, vert);
+    if (frag)
+        SDL_ReleaseGPUShader(device, frag);
+    return shadow_pipeline || Sys_VideoFail("create the shadow pipeline");
+}
+
+/**
  * Reads the image and framebuffer edge of the Vulkan devices the GPU layer may pick. SDL_GPU reports no limit, so the
  * loader it already holds is asked directly.
  *
@@ -1033,13 +1105,17 @@ static bool gpu_open(SDL_Window *win, bool headless, char *error, size_t size) {
                        ? SDL_GPU_TEXTUREFORMAT_D32_FLOAT
                        : SDL_GPU_TEXTUREFORMAT_D24_UNORM;
     vertex_shader = create_shader(triangle_vert, sizeof(triangle_vert), SDL_GPU_SHADERSTAGE_VERTEX, 1, 0, 1);
-    fragment_shaders[FRAG_FULL] = create_shader(triangle_frag, sizeof(triangle_frag), SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 1, 2);
+    fragment_shaders[FRAG_FULL] = create_shader(triangle_frag, sizeof(triangle_frag), SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 4, 2);
     fragment_shaders[FRAG_PLAIN] =
-        create_shader(triangle_plain_frag, sizeof(triangle_plain_frag), SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 1, 2);
+        create_shader(triangle_plain_frag, sizeof(triangle_plain_frag), SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 4, 2);
     fragment_shaders[FRAG_GLYPH] =
-        create_shader(triangle_glyph_frag, sizeof(triangle_glyph_frag), SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 1, 2);
-    fragment_shaders[FRAG_LIT] =
-        create_shader(triangle_lit_frag, sizeof(triangle_lit_frag), SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 1, 2);
+        create_shader(triangle_glyph_frag, sizeof(triangle_glyph_frag), SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 4, 2);
+    fragment_shaders[FRAG_LIT_LOW] = create_shader(triangle_lit_low_frag, sizeof(triangle_lit_low_frag),
+                                                    SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 4, 2);
+    fragment_shaders[FRAG_LIT_MEDIUM] = create_shader(triangle_lit_medium_frag, sizeof(triangle_lit_medium_frag),
+                                                    SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 4, 2);
+    fragment_shaders[FRAG_LIT_HIGH] = create_shader(triangle_lit_high_frag, sizeof(triangle_lit_high_frag),
+                                                    SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 4, 2);
     bool shaders_ready = vertex_shader != NULL;
     for (size_t v = 0; v < FRAG_VARIANTS; ++v)
         shaders_ready = shaders_ready && fragment_shaders[v] != NULL;
@@ -1056,7 +1132,7 @@ static bool gpu_open(SDL_Window *win, bool headless, char *error, size_t size) {
             }
         return false;
     }
-    if (!create_fixed_resources())
+    if (!create_fixed_resources() || !create_shadow_pipeline())
         return false;
     const SDL_GPUSamplerAddressMode address[3] = {SDL_GPU_SAMPLERADDRESSMODE_REPEAT,
                                                   SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE,
@@ -1175,32 +1251,31 @@ static bool upload_lighting(SDL_GPUCommandBuffer *buffer, const R_Pass *passes, 
                             uint32_t *normal_hi) {
     const R_LightSet *set = NULL;
     uint64_t normal_floats = 0;
+    if (!Sys_GpuFrameLights(passes, pass_count, &set))
+        return Sys_VideoFail("the lit passes of one frame must share one light set");
     for (size_t p = 0; p < pass_count; ++p) {
         normal_lo[p] = 0;
         normal_hi[p] = 0;
         if (!passes[p].lit || !passes[p].has_mesh)
             continue;
-        if (set && set != passes[p].lights)
-            return Sys_VideoFail("the lit passes of one frame must share one light set");
-        set = passes[p].lights;
         normal_lo[p] = (uint32_t)(normal_floats & 0xFFFFu);
         normal_hi[p] = (uint32_t)(normal_floats >> 16);
         normal_floats += (uint64_t)passes[p].mesh.vertex_count * 3u;
     }
     const uint64_t normal_bytes = normal_floats * sizeof(float);
-    const uint64_t light_bytes = set ? (uint64_t)set->light_count * sizeof(R_PointLight) : 0;
-    const uint64_t caster_bytes = set ? (uint64_t)set->caster_count * sizeof(R_ShadowCaster) : 0;
-    if (normal_bytes > UINT32_MAX || light_bytes > UINT32_MAX || caster_bytes > UINT32_MAX)
+    const uint64_t light_bytes = set ? (uint64_t)set->light_count * sizeof(MoTechLightRow) : 0;
+    const uint64_t tile_bytes = set ? (uint64_t)set->tile_count * sizeof(MoTechShadowTile) : 0;
+    if (normal_bytes > UINT32_MAX || light_bytes > UINT32_MAX || tile_bytes > UINT32_MAX)
         return Sys_VideoFail("lighting upload larger than a GPU buffer");
     /* A buffer is made even for nothing, so a pass that is not lit still has storage buffers to bind. */
     if (!grow_pair(&normal_buffer, &normal_transfer, &normal_capacity, normal_bytes > 64u ? (uint32_t)normal_bytes : 64u,
                    SDL_GPU_BUFFERUSAGE_GRAPHICS_STORAGE_READ) ||
         !grow_pair(&light_buffer, &light_transfer, &light_capacity, light_bytes > 64u ? (uint32_t)light_bytes : 64u,
                    SDL_GPU_BUFFERUSAGE_GRAPHICS_STORAGE_READ) ||
-        !grow_pair(&caster_buffer, &caster_transfer, &caster_capacity, caster_bytes > 64u ? (uint32_t)caster_bytes : 64u,
+        !grow_pair(&tile_buffer, &tile_transfer, &tile_capacity, tile_bytes > 64u ? (uint32_t)tile_bytes : 64u,
                    SDL_GPU_BUFFERUSAGE_GRAPHICS_STORAGE_READ))
         return false;
-    if (!normal_bytes && !light_bytes && !caster_bytes)
+    if (!normal_bytes && !light_bytes && !tile_bytes)
         return true;
     if (normal_bytes) {
         unsigned char *mapped = SDL_MapGPUTransferBuffer(device, normal_transfer, true);
@@ -1222,12 +1297,12 @@ static bool upload_lighting(SDL_GPUCommandBuffer *buffer, const R_Pass *passes, 
         memcpy(mapped, set->lights, (size_t)light_bytes);
         SDL_UnmapGPUTransferBuffer(device, light_transfer);
     }
-    if (caster_bytes) {
-        unsigned char *mapped = SDL_MapGPUTransferBuffer(device, caster_transfer, true);
+    if (tile_bytes) {
+        unsigned char *mapped = SDL_MapGPUTransferBuffer(device, tile_transfer, true);
         if (!mapped)
-            return Sys_VideoFail("map caster upload");
-        memcpy(mapped, set->casters, (size_t)caster_bytes);
-        SDL_UnmapGPUTransferBuffer(device, caster_transfer);
+            return Sys_VideoFail("map shadow tile upload");
+        memcpy(mapped, set->tiles, (size_t)tile_bytes);
+        SDL_UnmapGPUTransferBuffer(device, tile_transfer);
     }
     SDL_GPUCopyPass *copy = SDL_BeginGPUCopyPass(buffer);
     if (!copy)
@@ -1242,12 +1317,97 @@ static bool upload_lighting(SDL_GPUCommandBuffer *buffer, const R_Pass *passes, 
         const SDL_GPUBufferRegion to = {.buffer = light_buffer, .size = (uint32_t)light_bytes};
         SDL_UploadToGPUBuffer(copy, &from, &to, true);
     }
-    if (caster_bytes) {
-        const SDL_GPUTransferBufferLocation from = {.transfer_buffer = caster_transfer};
-        const SDL_GPUBufferRegion to = {.buffer = caster_buffer, .size = (uint32_t)caster_bytes};
+    if (tile_bytes) {
+        const SDL_GPUTransferBufferLocation from = {.transfer_buffer = tile_transfer};
+        const SDL_GPUBufferRegion to = {.buffer = tile_buffer, .size = (uint32_t)tile_bytes};
         SDL_UploadToGPUBuffer(copy, &from, &to, true);
     }
     SDL_EndGPUCopyPass(copy);
+    return true;
+}
+
+/**
+ * Draws the bodies of the frame into the shadow atlas, each tile as its light sees its body.
+ *
+ * @param buffer The command buffer the pass joins.
+ * @param passes The passes, whose vertices and indices are uploaded.
+ * @param pass_count Their count.
+ * @param vertex_offsets Each pass's byte offset in the vertex buffer.
+ * @param index_offsets Each pass's byte offset in the index buffer.
+ * @return True when drawn, or when the frame has no tile.
+ */
+static bool draw_shadows(SDL_GPUCommandBuffer *buffer, const R_Pass *passes, size_t pass_count,
+                         const uint32_t *vertex_offsets, const uint32_t *index_offsets) {
+    const R_LightSet *set = NULL;
+    if (!Sys_GpuFrameLights(passes, pass_count, &set) || !set || set->tile_count == 0)
+        return true;
+    if (shadow_side != set->atlas_side) {
+        const SDL_GPUTextureCreateInfo info = {.type = SDL_GPU_TEXTURETYPE_2D,
+                                               .format = shadow_format,
+                                               .usage = depth_usage | sampled_usage,
+                                               .width = set->atlas_side,
+                                               .height = set->atlas_side,
+                                               .layer_count_or_depth = 1,
+                                               .num_levels = 1,
+                                               .sample_count = SDL_GPU_SAMPLECOUNT_1};
+        SDL_GPUTexture *made = SDL_CreateGPUTexture(device, &info);
+        if (!made)
+            return Sys_VideoFail("create the shadow atlas");
+        if (shadow_atlas)
+            SDL_ReleaseGPUTexture(device, shadow_atlas);
+        shadow_atlas = made;
+        shadow_side = set->atlas_side;
+    }
+    const SDL_GPUDepthStencilTargetInfo depth = {.texture = shadow_atlas,
+                                                 .clear_depth = 1.0f,
+                                                 .load_op = SDL_GPU_LOADOP_CLEAR,
+                                                 .store_op = SDL_GPU_STOREOP_STORE,
+                                                 .stencil_load_op = SDL_GPU_LOADOP_DONT_CARE,
+                                                 .stencil_store_op = SDL_GPU_STOREOP_DONT_CARE,
+                                                 .cycle = true};
+    SDL_GPURenderPass *pass = SDL_BeginGPURenderPass(buffer, NULL, 0, &depth);
+    if (!pass)
+        return Sys_VideoFail("begin the shadow pass");
+    SDL_BindGPUGraphicsPipeline(pass, shadow_pipeline);
+    for (size_t t = 0; t < set->tile_count; ++t) {
+        const MoTechShadowTile *tile = &set->tiles[t];
+        const float side = (float)set->atlas_side;
+        const SDL_GPUViewport viewport = {.x = tile->offset[0] * side,
+                                          .y = tile->offset[1] * side,
+                                          .w = tile->scale[0] * side,
+                                          .h = tile->scale[1] * side,
+                                          .min_depth = 0.0f,
+                                          .max_depth = 1.0f};
+        const SDL_Rect scissor = {(int)viewport.x, (int)viewport.y, (int)viewport.w, (int)viewport.h};
+        SDL_SetGPUViewport(pass, &viewport);
+        SDL_SetGPUScissor(pass, &scissor);
+        for (size_t p = 0; p < pass_count; ++p) {
+            const R_Pass *body = &passes[p];
+            if (body->shadow_caster == 0 || !body->has_mesh || body->shadow_caster != (uint32_t)tile->caster)
+                continue;
+            float to_clip[16];
+            R_MatrixMultiply(to_clip, tile->world_to_clip, body->model);
+            SDL_PushGPUVertexUniformData(buffer, 0, to_clip, sizeof(to_clip));
+            const SDL_GPUBufferBinding vertices = {.buffer = vertex_buffer, .offset = vertex_offsets[p]};
+            const SDL_GPUBufferBinding indices = {.buffer = index_buffer, .offset = index_offsets[p]};
+            SDL_BindGPUVertexBuffers(pass, 0, &vertices, 1);
+            SDL_BindGPUIndexBuffer(pass, &indices, SDL_GPU_INDEXELEMENTSIZE_32BIT);
+            for (size_t i = 0; i < body->mesh.batch_count; ++i) {
+                const R_Batch *batch = &body->mesh.batches[i];
+                const uint32_t image = body->mesh.materials[batch->material_index].texture_index;
+                const R_DrawState state = Sys_GpuBatchState(body, batch);
+                const float cut[4] = {Sys_GpuCastCutoff(&state), 0.0f, Sys_GpuTileScale(state.tile_shift_s),
+                                      Sys_GpuTileScale(state.tile_shift_t)};
+                SDL_PushGPUFragmentUniformData(buffer, 0, cut, sizeof(cut));
+                const SDL_GPUTextureSamplerBinding binding = {
+                    .texture = image == R_TEXTURE_NONE ? default_white : resources.textures[image],
+                    .sampler = samplers[state.sampler.wrap_u][state.sampler.wrap_v][R_FILTER_NEAREST]};
+                SDL_BindGPUFragmentSamplers(pass, 0, &binding, 1);
+                SDL_DrawGPUIndexedPrimitives(pass, batch->index_count, 1, batch->first_index, 0, 0);
+            }
+        }
+    }
+    SDL_EndGPURenderPass(pass);
     return true;
 }
 
@@ -1271,7 +1431,7 @@ static SDL_GPUGraphicsPipeline *batch_pipeline(const R_Pass *pass, const R_Batch
                                              : R_DrawStateFromMaterial(&pass->mesh.materials[batch->material_index]);
     const R_LightSet *light_set = pass->lit ? pass->lights : NULL;
     const FragVariant variant =
-        fragment_variant_of(&plan->state, light_set != NULL, light_set ? (uint32_t)light_set->caster_count : 0u,
+        fragment_variant_of(&plan->state, light_set,
                             pass->fog.enabled && pass->fog.mode == R_FOG_VOLUMETRIC);
     /* A material that asks for the linear filter is sampled as the pass says: by the hardware filter, by the three point
      * filter in the shader over a point sample, or by point. */
@@ -1379,6 +1539,8 @@ static bool gpu_draw(const R_CommandList *commands) {
         return submit_after_acquire_failed(buffer, "upload mesh");
     if (!upload_lighting(buffer, passes, pass_count, normal_lo, normal_hi))
         return submit_after_acquire_failed(buffer, "upload lighting");
+    if (!draw_shadows(buffer, passes, pass_count, vertex_offsets, index_offsets))
+        return submit_after_acquire_failed(buffer, "draw shadows");
     /* One GPU render pass serves every list pass until one asks for a clear. Native lists make one pass per draw and only
      * the first clears, so a frame is one GPU render pass, not one per draw. Viewport, scissor and the per pass uniforms
      * are set for each list pass inside it. */
@@ -1387,7 +1549,8 @@ static bool gpu_draw(const R_CommandList *commands) {
     SDL_GPUGraphicsPipeline *bound_pipeline = NULL;
     SDL_GPUTexture *bound_texture = NULL;
     SDL_GPUSampler *bound_sampler = NULL;
-    float bound_uniforms[68];
+    const R_LightSet *bound_lights = NULL;
+    float bound_uniforms[SYS_MATERIAL_FLOATS];
     bool have_uniforms = false;
     /* The pass state set last: a list pass that repeats it sets nothing. */
     SDL_GPUViewport set_viewport = {0};
@@ -1467,7 +1630,6 @@ static bool gpu_draw(const R_CommandList *commands) {
         const R_LightSet *light_set = p_desc->lit && p_desc->has_mesh ? p_desc->lights : NULL;
         const uint32_t lights_used =
             light_set ? (uint32_t)(p_desc->weapon_pass ? light_set->light_count : light_set->world_light_count) : 0u;
-        const uint32_t casters_used = light_set ? (uint32_t)light_set->caster_count : 0u;
         float camera_uniforms[40] = {0};
         memcpy(camera_uniforms, p_desc->projection.matrix, sizeof(p_desc->projection.matrix));
         camera_uniforms[16] = p_desc->fog.near_plane;
@@ -1491,7 +1653,7 @@ static bool gpu_draw(const R_CommandList *commands) {
         }
         if (!have_storage) {
             SDL_BindGPUVertexStorageBuffers(pass, 0, &normal_buffer, 1);
-            SDL_GPUBuffer *const light_bindings[2] = {light_buffer, caster_buffer};
+            SDL_GPUBuffer *const light_bindings[2] = {light_buffer, tile_buffer};
             SDL_BindGPUFragmentStorageBuffers(pass, 0, light_bindings, 2);
             have_storage = true;
             ++frame_counts.state_sets;
@@ -1527,7 +1689,7 @@ static bool gpu_draw(const R_CommandList *commands) {
                     shift_s == 0 ? 1.0f : shift_s <= 10 ? ldexpf(1.0f, -(int)shift_s) : ldexpf(1.0f, 16 - (int)shift_s);
                 const float scale_t =
                     shift_t == 0 ? 1.0f : shift_t <= 10 ? ldexpf(1.0f, -(int)shift_t) : ldexpf(1.0f, 16 - (int)shift_t);
-                float uniforms[68] = {state.alpha_cutoff,
+                float uniforms[SYS_MATERIAL_FLOATS] = {state.alpha_cutoff,
                                       (float)state.alpha_compare,
                                       p_desc->fog.near_plane,
                                       p_desc->fog.far_plane,
@@ -1552,8 +1714,8 @@ static bool gpu_draw(const R_CommandList *commands) {
                                           : 0.0f,
                                       (float)(lights_used & 0xFFFFu),
                                       (float)(lights_used >> 16),
-                                      (float)(casters_used & 0xFFFFu),
-                                      (float)(casters_used >> 16),
+                                      0.0f,
+                                      0.0f,
                                       (float)p_desc->fog.mix,
                                       state.two_cycle ? 1.0f : 0.0f,
                                       scale_s,
@@ -1564,16 +1726,8 @@ static bool gpu_draw(const R_CommandList *commands) {
                     uniforms[36 + k] = (float)state.combine[k];
                 memcpy(uniforms + 52, state.tint_color, sizeof(state.tint_color));
                 uniforms[55] = state.tint_amount;
-                if (light_set) {
-                    memcpy(uniforms + 56, light_set->rig_ambient, sizeof(light_set->rig_ambient));
-                    uniforms[59] = (float)light_set->rig_count;
-                    memcpy(uniforms + 60, light_set->rig_fog_color, sizeof(light_set->rig_fog_color));
-                    uniforms[63] = !p_desc->rig ? 0.0f : p_desc->self_lit ? 2.0f : p_desc->rig_inward ? -1.0f : 1.0f;
-                    uniforms[64] = light_set->rig_fog_near;
-                    uniforms[65] = light_set->rig_fog_far;
-                    uniforms[66] = light_set->rig_bump ? 1.0f : 0.0f;
-                    uniforms[67] = (float)light_set->shadow_quality;
-                }
+                if (light_set)
+                    Sys_GpuRigUniforms(uniforms, light_set, p_desc);
                 /* A batch that repeats the last one's uniforms, pipeline, texture and sampler pushes and binds nothing,
                  * so a run of draws of one material costs the draw call alone. */
                 if (!have_uniforms || memcmp(bound_uniforms, uniforms, sizeof(uniforms)) != 0) {
@@ -1592,12 +1746,22 @@ static bool gpu_draw(const R_CommandList *commands) {
                                               ? default_white
                                               : resources.textures[material->texture_index];
                 SDL_GPUSampler *sampler = samplers[state.sampler.wrap_u][state.sampler.wrap_v][sampler_filter];
-                if (pipeline_changed || texture != bound_texture || sampler != bound_sampler) {
-                    const SDL_GPUTextureSamplerBinding binding = {.texture = texture, .sampler = sampler};
-                    SDL_BindGPUFragmentSamplers(pass, 0, &binding, 1);
+                if (pipeline_changed || texture != bound_texture || sampler != bound_sampler || light_set != bound_lights) {
+                    /* A frame with no shadow reads white, which is the depth of nothing in the way. */
+                    const bool baked = light_set && light_set->linear;
+                    SDL_GPUSampler *smooth = samplers[R_WRAP_CLAMP][R_WRAP_CLAMP][R_FILTER_LINEAR];
+                    const SDL_GPUTextureSamplerBinding bindings[4] = {
+                        {.texture = texture, .sampler = sampler},
+                        {.texture = light_set && light_set->tile_count ? shadow_atlas : default_white,
+                         .sampler = samplers[R_WRAP_CLAMP][R_WRAP_CLAMP][R_FILTER_NEAREST]},
+                        {.texture = baked ? resources.textures[light_set->bake_light] : default_white, .sampler = smooth},
+                        {.texture = baked ? resources.textures[light_set->bake_visibility] : default_white,
+                         .sampler = smooth}};
+                    SDL_BindGPUFragmentSamplers(pass, 0, bindings, 4);
                     ++frame_counts.sampler_binds;
                     bound_texture = texture;
                     bound_sampler = sampler;
+                    bound_lights = light_set;
                 }
                 SDL_DrawGPUIndexedPrimitives(pass, batch->index_count, 1, batch->first_index, 0, 0);
             }
@@ -2023,14 +2187,14 @@ static void gpu_close(void) {
             SDL_ReleaseGPUTransferBuffer(device, normal_transfer);
         if (light_transfer)
             SDL_ReleaseGPUTransferBuffer(device, light_transfer);
-        if (caster_transfer)
-            SDL_ReleaseGPUTransferBuffer(device, caster_transfer);
+        if (tile_transfer)
+            SDL_ReleaseGPUTransferBuffer(device, tile_transfer);
         if (normal_buffer)
             SDL_ReleaseGPUBuffer(device, normal_buffer);
         if (light_buffer)
             SDL_ReleaseGPUBuffer(device, light_buffer);
-        if (caster_buffer)
-            SDL_ReleaseGPUBuffer(device, caster_buffer);
+        if (tile_buffer)
+            SDL_ReleaseGPUBuffer(device, tile_buffer);
         if (color_target)
             SDL_ReleaseGPUTexture(device, color_target);
         if (depth_target)
@@ -2038,6 +2202,10 @@ static void gpu_close(void) {
         if (default_white)
             SDL_ReleaseGPUTexture(device, default_white);
         release_pipelines();
+        if (shadow_pipeline)
+            SDL_ReleaseGPUGraphicsPipeline(device, shadow_pipeline);
+        if (shadow_atlas)
+            SDL_ReleaseGPUTexture(device, shadow_atlas);
         if (run_once_buffer)
             SDL_ReleaseGPUBuffer(device, run_once_buffer);
         if (vertex_shader)
@@ -2062,6 +2230,9 @@ static void gpu_close(void) {
     memset((void *)fragment_shaders, 0, sizeof(fragment_shaders));
     default_white = NULL;
     run_once_buffer = NULL;
+    shadow_pipeline = NULL;
+    shadow_atlas = NULL;
+    shadow_side = 0;
     memset(samplers, 0, sizeof(samplers));
     depth_format = SDL_GPU_TEXTUREFORMAT_INVALID;
     color_target = NULL;
@@ -2073,12 +2244,12 @@ static void gpu_close(void) {
     index_transfer = NULL;
     normal_buffer = NULL;
     light_buffer = NULL;
-    caster_buffer = NULL;
+    tile_buffer = NULL;
     normal_transfer = NULL;
     light_transfer = NULL;
-    caster_transfer = NULL;
+    tile_transfer = NULL;
     vertex_capacity = index_capacity = 0;
-    normal_capacity = light_capacity = caster_capacity = 0;
+    normal_capacity = light_capacity = tile_capacity = 0;
     target_width = target_height = 0;
     target_msaa = 1;
     claimed = false;

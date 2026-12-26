@@ -20,6 +20,7 @@
 #include "RENDER/GETPACKSECTION.H"
 #include "RENDER/GEOMETRY_MODEL.H"
 #include "renderer/r_interp.h"
+#include "renderer/r_lights.h"
 
 _Static_assert(__builtin_offsetof(Shared_PosePartEntry, u.b.flags) == 0x65, "model part flag offset");
 
@@ -272,6 +273,51 @@ static inline void packMtx(u32 *out, PoseMatrix m) {
 
 }
 
+enum { SHADOW_POSES = 16, SHADOW_BONES = 128 };
+
+/** How far outside the view a fighter still casts a shadow into it, in world units. No shadow is thrown farther. */
+static constexpr f32 SHADOW_REACH = 300.0f;
+
+/** The bone matrices of the fighters that only cast, apart from the pool of the drawn ones, which they must not empty. */
+static struct {
+    const LevelActor *actor;
+    s32 frame;
+    _Alignas(16) u8 bones[2][SHADOW_BONES][64];
+} s_shadowPoses[SHADOW_POSES];
+
+/** The pose being built only casts: it draws no random number, spawns nothing and counts no twist down. */
+static bool s_shadowOnly;
+
+/**
+ * Finds the bone storage of a fighter that only casts.
+ *
+ * @param actor The fighter.
+ * @param count Its bones.
+ * @return The storage of this frame, or NULL when every place is taken.
+ */
+static void *shadow_bones(const LevelActor *actor, s32 count) {
+    s32 at = -1;
+
+    if (count <= 0 || count > SHADOW_BONES) {
+        return NULL;
+    }
+    for (s32 i = 0; i < SHADOW_POSES; i++) {
+        if (s_shadowPoses[i].actor == actor) {
+            at = i;
+            break;
+        }
+        if (at < 0 && (s_shadowPoses[i].actor == NULL || s_shadowPoses[i].frame != g_gameFrameCounter)) {
+            at = i;
+        }
+    }
+    if (at < 0) {
+        return NULL;
+    }
+    s_shadowPoses[at].actor = actor;
+    s_shadowPoses[at].frame = g_gameFrameCounter;
+    return s_shadowPoses[at].bones[g_lightingBufferIndex & 1];
+}
+
 s32 Gobjinst_BuildActorPose(LevelActor *actor, void *modelPack, void *model) {
     PoseMatrix mtx[129];
     CVector3 pos;
@@ -323,7 +369,7 @@ s32 Gobjinst_BuildActorPose(LevelActor *actor, void *modelPack, void *model) {
         return 0;
     }
 #line 297
-    actor->animationMatrices = Map_ReserveEntries(count);
+    actor->animationMatrices = s_shadowOnly ? shadow_bones(actor, count) : Map_ReserveEntries(count);
     if (actor->animationMatrices == 0) {
         return 0;
     }
@@ -481,7 +527,9 @@ s32 Gobjinst_BuildActorPose(LevelActor *actor, void *modelPack, void *model) {
                     actor->behavior.updateAngle(m, &ctx);
                 }
                 Graphu64_MultiplyAffineMatrices(*cur, m, *parent);
-                if (actor->behavior.state12) {
+                if (s_shadowOnly) {
+                    /* The twists of a hit count down and draw random numbers, so they wait for a drawn pose. */
+                } else if (actor->behavior.state12) {
                     s32 n = 0;
                     if (actor->behavior.state14[0] == i) {
                         n = 4;
@@ -592,7 +640,7 @@ s32 Gobjinst_BuildActorPose(LevelActor *actor, void *modelPack, void *model) {
                     actor->eyeHeight = 0.0f;
                     break;
             }
-            if (actor->renderFlags != 0) {
+            if (actor->renderFlags != 0 && !s_shadowOnly) {
                 s32 bit = 1 << actor->team;
 
                 if (actor->behavior.handle & bit) {
@@ -606,7 +654,7 @@ s32 Gobjinst_BuildActorPose(LevelActor *actor, void *modelPack, void *model) {
                     }
                 }
             }
-            if (actor->state13B) {
+            if (actor->state13B && !s_shadowOnly) {
                 Fx_AddActorRibbonSamples(&g_actorParticleScene, actor, &mtx[1]);
 #line 558
             }
@@ -633,14 +681,75 @@ extern char s_actorModelVariantResourceTag[];
 extern void *Gobjinst_RequestAnimatedModelVariant(LevelActor *, s32);
 extern s32 Visdata_TestBoxAgainstFrustum(void *, void *);
 extern void TextLoad_ResetTextureCache(void);
+/**
+ * Tells whether an actor outside the view can cast a shadow into it.
+ *
+ * @param object The actor.
+ * @param camera The view.
+ * @return True for a fighter no farther outside the view than a shadow is thrown.
+ */
+static bool casts_into_view(const LevelActor *object, GameplayCamera *camera) {
+    const s32 kind = ((Shared_PoseModel *)(object->definition))->kind;
+    CVector3 reach[2] = {object->bounds.min, object->bounds.max};
+
+    if ((kind != 1 && kind != 11) || R_LightsShadowQuality() == R_SHADOW_OFF) {
+        return false;
+    }
+    reach[0].x -= SHADOW_REACH;
+    reach[0].y -= SHADOW_REACH;
+    reach[0].z -= SHADOW_REACH;
+    reach[1].x += SHADOW_REACH;
+    reach[1].y += SHADOW_REACH;
+    reach[1].z += SHADOW_REACH;
+    return Visdata_TestBoxAgainstFrustum((char *)&camera->clipPlanes, reach) != 0;
+}
+
+/**
+ * Draws a fighter outside the view for its shadow alone. The view clips the body away, and the match reads the actor as
+ * if it had not been drawn.
+ *
+ * @param object The fighter.
+ * @param camera The view.
+ * @param model Its model section.
+ */
+static void draw_shadow_only(LevelActor *object, GameplayCamera *camera, void *model) {
+    void *const variant = Gobjinst_RequestAnimatedModelVariant(object, object->team);
+    ActorRenderSettings context;
+
+    if (variant == NULL) {
+        return;
+    }
+    const s32 flags = object->flags;
+    const f32 eye = object->eyeHeight;
+    void *const matrices = (void *)object->animationMatrices;
+    const s32 handle = object->behavior.handle;
+    const s8 team = object->team;
+
+    /* A split screen may have posed it for another view, which is then the pose of its shadow. */
+    s_shadowOnly = true;
+    if ((flags & 0x200) != 0 || Gobjinst_BuildActorPose(object, *(void **)variant, model) != 0) {
+        Geometry_InvalidateMaterialKeys();
+        TextLoad_ResetTextureCache();
+        context.drawModel = 1;
+        context.camera = camera;
+        context.view = variant;
+        context.pad = 0;
+        object->behavior.draw(object, &object->behavior, &context);
+    }
+    s_shadowOnly = false;
+    object->flags = flags;
+    object->eyeHeight = eye;
+    object->animationMatrices = matrices;
+    object->behavior.handle = handle;
+    object->team = team;
+    Cache_UnlockResource(0, variant);
+}
+
 void Gobjinst_DrawVisibleCachedActor(LevelActor *object, GameplayCamera *camera) {
     void **mem;
     void *model;
     void *first;
-    void *second;
     s32 visible;
-    s32 second_needed;
-    f32 offset[3];
     s32 spare[6];
     ActorRenderSettings context;
 
@@ -665,23 +774,20 @@ void Gobjinst_DrawVisibleCachedActor(LevelActor *object, GameplayCamera *camera)
     }
     visible = 1;
     if (!(object->flags & 0x200000)) {
-        second_needed = visible = 0;
+        visible = 0;
         if (object->model == NULL || (camera->floorSurface & ((Node75 *)(object->model))->mask)) {
             if (camera->clipBounds[1].x > object->bounds.min.x && camera->clipBounds[0].x < object->bounds.max.x &&
                 camera->clipBounds[1].z > object->bounds.min.z && camera->clipBounds[0].z < object->bounds.max.z &&
                 camera->clipBounds[1].y > object->bounds.min.y && camera->clipBounds[0].y < object->bounds.max.y &&
                 Visdata_TestBoxAgainstFrustum((char *)&((GameplayCamera *)camera)->clipPlanes, &object->bounds) != 0) {
                 visible = 1;
-                if (object->model != NULL) {
-                    goto sync;
-                }
             }
         }
-    } else {
-    sync:
-        second_needed = visible;
     }
-    if (visible == 0 && second_needed == 0) {
+    if (visible == 0) {
+        if (casts_into_view(object, camera)) {
+            draw_shadow_only(object, camera, model);
+        }
         Cache_UnlockResource(0, mem);
         return;
     }
@@ -699,27 +805,13 @@ void Gobjinst_DrawVisibleCachedActor(LevelActor *object, GameplayCamera *camera)
         Cache_UnlockResource(0, mem);
         return;
     }
-    offset[0] = offset[1] = offset[2] = 0.0f;
-    if (second_needed != 0) {
-        second = Gobjinst_RequestAnimatedModelVariant(object, (s8)object->modelVariant);
-        second_needed = second != 0;
-    } else {
-        second = 0;
-    }
-    context.drawShadow = second_needed;
     context.drawModel = visible;
     ((context.camera) = (camera));
     ((context.view) = (first));
-    ((context.second) = (second));
-
-    context.shadowOffset = offset;
     context.pad = 0;
     object->behavior.draw(object, &object->behavior, &context);
 #line 710
     Cache_UnlockResource(0, first);
-    if (second != 0) {
-        Cache_UnlockResource(0, second);
-    }
     Cache_UnlockResource(0, mem);
 }
 #if defined(__has_include)

@@ -447,10 +447,8 @@ static void test_particle_lights(void) {
     CHECK(frame.count == R_MAX_DYNAMIC_LIGHTS);
     check_lights(&frame);
     CHECK(R_ParticleLightFor(0) == nullptr && R_ParticleLightFor(UINT_MAX) == nullptr);
-    CHECK(R_PickupLight(UINT_MAX) == nullptr && R_ViewmodelFlashLight(UINT_MAX) == nullptr);
+    CHECK(R_PickupLight(UINT_MAX) == nullptr);
     CHECK(!R_ParticleLightDark(0) && !R_ParticleLightDark(UINT_MAX));
-    CHECK(R_HeldWeaponLightFor(INT_MIN) == nullptr);
-    CHECK(R_HeldWeaponLightProfile(nullptr, 0) == nullptr);
     CHECK(R_WorldLightProfileFor(R_WORLD_LIGHT_KIND_COUNT) == nullptr);
     CHECK(R_WorldLightProfileFor(UINT_MAX) == nullptr);
     static const float times[] = {NAN, INFINITY, -INFINITY, -5.0f, 0.0f, 1.0f, 2.0f, 1e38f};

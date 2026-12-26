@@ -102,6 +102,7 @@ struct PlacedProp {
     u8 colorFrame;
     s32 animationTimer;
     u8 fade;
+    u32 bake; /* its piece of the baked light, counted from 1, 0 for none */
 };
 
 struct PlacedProp;

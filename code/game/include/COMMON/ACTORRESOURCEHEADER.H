@@ -130,7 +130,6 @@ _Static_assert(sizeof(struct ActorFrameMetadata) == 0x6F, "actor frame resource 
 _Static_assert(offsetof(struct ActorFrameMetadata, renderMode) == 0x6E, "actor frame resource section 5 prefix");
 
 extern void Graphu64_MultiplyMatrices(f32 *, f32 *, f32 *);
-extern void Geometry_DrawResourceModel(s32, void **, void *, s32, void *, const void *, s32);
 
 extern CVector3 *Region_GetNodeEdgeCross(CVector3 *out, Node75 *node);
 

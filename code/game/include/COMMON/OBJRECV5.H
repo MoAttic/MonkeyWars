@@ -155,7 +155,7 @@ extern void Gobjinst_UpdateModelBounds(void *actorStorage, void *model);
 
 extern void Playerai_AddReactionReserve(struct SharedPlayer *actor, f32 amount, void *source);
 
-extern void Playerai_DrawCachedModelAndShadow(void *actorIn, s32 shadowMode);
+extern void Playerai_RefreshCachedModelBounds(void *actorIn);
 extern s32 Gobjinst_BuildAnimatedPose(void *actorStorage, s32 resourceRequestMode);
 struct WeaponMenuView;
 #if defined(__has_include)

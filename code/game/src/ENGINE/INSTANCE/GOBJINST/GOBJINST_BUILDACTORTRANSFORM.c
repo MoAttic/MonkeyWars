@@ -170,7 +170,6 @@ void Gobjinst_RotatePoseMatrixBuffers(void *actorRenderState) {
 }
 
 extern s32 g_lightingBufferIndex;
-extern void GameObject_DrawActorShadow(char *obj, void *unused, char *info);
 extern void Gobjinst_SpawnAnimatedModelViewEffect(void *actor, void *lookup);
 
 void Gobjinst_DrawMaskedModel(struct LevelActor *actor,
@@ -182,10 +181,6 @@ void Gobjinst_DrawMaskedModel(struct LevelActor *actor,
     /* The team is the bit of the part mask: no team (-1) and any other number without a bit draw nothing. */
     if (index >= 0 && index < 32) {
         ((struct LevelActor *)(actor))->behavior.handle = (s32)(1U << (u32)index);
-        if (((struct ActorRenderSettings *)(renderSettings))->drawShadow != 0) {
-            GameObject_DrawActorShadow(actor, NULL, renderSettings);
-#line 191
-        }
         if (*(s32 *)renderSettings != 0) {
             Geometry_DrawModelResource(((void **)(((struct ActorRenderSettings *)(renderSettings))->view)),
 #line 195
@@ -207,10 +202,6 @@ void Gobjinst_DrawMaskedModelWithLighting(void *actor, void *unusedShadowContext
     index = ((struct LevelActor *)(actor))->team;
     if (index >= 0 && index < 32) {
         ((struct LevelActor *)(actor))->behavior.handle = (s32)(1U << (u32)index);
-        if (((struct ActorRenderSettings *)(renderSettings))->drawShadow != 0) {
-            GameObject_DrawActorShadow(actor, NULL, renderSettings);
-#line 214
-        }
         if (*(s32 *)renderSettings != 0) {
             Geometry_DrawModelResource(((void **)(((struct ActorRenderSettings *)(renderSettings))->view)),
 #line 218

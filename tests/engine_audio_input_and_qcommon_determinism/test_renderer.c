@@ -72,11 +72,11 @@ static void passes_scenario(Det *det, int poison, uint32_t index) {
             indices[v] = (uint32_t)v;
         }
     }
-    const R_PointLight light = {.position = {10.0f, 20.0f, 30.0f},
-                                .inv_radius = 1.0f / 200.0f,
-                                .color = {1.0f, 0.5f, 0.25f},
-                                .intensity = 1.0f,
-                                .falloff = 2.0f};
+    const MoTechLightRow light = {.position = {10.0f, 20.0f, 30.0f},
+                                  .inverse_range = 1.0f / 200.0f,
+                                  .radiance = {1.0f, 0.5f, 0.25f},
+                                  .source_radius = 10.0f,
+                                  .outer_cosine = -2.0f};
     const R_LightSet lights = {.lights = &light, .light_count = 1, .world_light_count = 1};
 
     R_Draw draws[DRAWS];
@@ -141,12 +141,10 @@ static void lights_scenario(Det *det, int poison, uint32_t index) {
             R_LightsAdd(x * 900.0f, y * 90.0f, z * 900.0f, 100.0f + x * 90.0f, 1.0f, 0.5f, 0.25f,
                         1.0f + z, i % 2 ? R_LIGHT_SPARK : R_LIGHT_WORLD);
         }
-        R_LightsAddCaster(det_unit(&state) * 100.0f, 0.0f, 0.0f, 30.0f);
         R_LightsCommitFrame();
         memset(&frame, poison, sizeof frame);
         R_LightsSnapshot(&frame);
         DET(det, frame.count);
-        DET(det, frame.caster_count);
         DET(det, frame.mode);
         DET(det, frame.shadow_quality);
         for (int i = 0; i < frame.count; ++i) {
@@ -160,8 +158,6 @@ static void lights_scenario(Det *det, int poison, uint32_t index) {
             DET(det, light->spec_scale);
             DET(det, light->flags);
         }
-        for (int i = 0; i < frame.caster_count; ++i)
-            det_bytes(det, &frame.casters[i], sizeof frame.casters[i]);
     }
     R_LightsReset();
 }

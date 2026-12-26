@@ -210,7 +210,6 @@ static inline void scene_lights(bool on) {
     R_LightsBeginFrame();
     R_LightsSetCamera((const float[3]){0, 0, 10}, (const float[3]){0, 0, -1});
     R_LightsAdd(1.0f, 1.0f, 2.0f, 200.0f, 1.0f, 0.5f, 0.2f, 1.0f, R_LIGHT_ROCKET | R_LIGHT_SHADOW);
-    R_LightsAddCaster(0.5f, 0.5f, 0.0f, 32.0f);
     R_LightsCommitFrame();
 }
 
@@ -325,8 +324,8 @@ static inline void digest_lights(uint64_t *h, const R_LightSet *set) {
     DIGEST(h, set->light_count);
     DIGEST(h, set->world_light_count);
     digest_bytes(h, set->lights, set->light_count * sizeof *set->lights);
-    DIGEST(h, set->caster_count);
-    digest_bytes(h, set->casters, set->caster_count * sizeof *set->casters);
+    DIGEST(h, set->tile_count);
+    digest_bytes(h, set->tiles, set->tile_count * sizeof *set->tiles);
     DIGEST(h, set->camera);
 }
 

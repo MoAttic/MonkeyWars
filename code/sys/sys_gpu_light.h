@@ -1,0 +1,105 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/**
+ * @module The part of the material block that both GPU devices fill from a frame's light set, and the light set of a frame.
+ */
+#ifndef SYS_GPU_LIGHT_H
+#define SYS_GPU_LIGHT_H
+
+#include <stddef.h>
+#include <string.h>
+
+#include "renderer/r_public.h"
+
+/* The floats of the material block of triangle.frag, and where its rig fields start (rig_sky). */
+enum { SYS_MATERIAL_FLOATS = 184, SYS_MATERIAL_RIG = 56 };
+
+static_assert(SYS_MATERIAL_RIG + 32 + R_LEVEL_LIGHTS + 24 + 4 == SYS_MATERIAL_FLOATS);
+
+/**
+ * Fills the rig fields of the material block.
+ * @param out The block, SYS_MATERIAL_FLOATS floats.
+ * @param set Light set of the pass.
+ * @param pass A lit pass.
+ */
+static inline void Sys_GpuRigUniforms(float *out, const R_LightSet *set, const R_Pass *pass) {
+    float *rig = out + SYS_MATERIAL_RIG;
+    memcpy(rig, set->rig_sky, sizeof set->rig_sky);
+    rig[3] = (float)set->rig_count;
+    memcpy(rig + 4, set->rig_fog_color, sizeof set->rig_fog_color);
+    rig[7] = !pass->rig ? 0.0f : pass->self_lit ? 2.0f : pass->rig_inward ? -1.0f : 1.0f;
+    rig[8] = set->rig_fog_near;
+    rig[9] = set->rig_fog_far;
+    rig[10] = set->rig_bump ? 1.0f : 0.0f;
+    rig[11] = set->body_sun && !pass->overlay ? 1.0f : 0.0f;
+    memcpy(rig + 12, set->rig_ground, sizeof set->rig_ground);
+    rig[15] = set->rig_ceiling;
+    memcpy(rig + 16, set->rig_shadow_tint, sizeof set->rig_shadow_tint);
+    memcpy(rig + 20, set->rig_rim, sizeof set->rig_rim);
+    memcpy(rig + 24, set->rig_rim_direction, sizeof set->rig_rim_direction);
+    if (!set->linear || !pass->rig)
+        return;
+    rig[28] = 1.0f;
+    rig[29] = set->exposure;
+    rig[30] = set->bake_scale;
+    rig[31] = pass->baked ? 1.0f : 2.0f;
+    rig[124] = (float)set->room_count;
+    if (pass->baked) {
+        memcpy(rig + 32, set->channels, sizeof set->channels);
+    } else if (pass->body_light) {
+        memcpy(rig + 32, pass->body_light->share, sizeof pass->body_light->share);
+        memcpy(rig + 100, pass->body_light->air, sizeof pass->body_light->air);
+        rig[125] = pass->body_light->level;
+    }
+}
+
+/**
+ * Finds the light set the lit passes of a frame share.
+ * @param passes Passes.
+ * @param count Their number.
+ * @param out Receives the set, or NULL when no pass is lit.
+ * @return False when two lit passes name different sets.
+ */
+static inline bool Sys_GpuFrameLights(const R_Pass *passes, size_t count, const R_LightSet **out) {
+    *out = NULL;
+    for (size_t p = 0; p < count; ++p) {
+        if (!passes[p].lit || !passes[p].has_mesh)
+            continue;
+        if (*out && *out != passes[p].lights)
+            return false;
+        *out = passes[p].lights;
+    }
+    return true;
+}
+
+/**
+ * Gives the scale of a texture coordinate for the tile shift of the original tile.
+ * @param shift 1 to 10 shifts the coordinate right, 11 to 15 left by 16 minus it, 0 leaves it.
+ * @return The scale.
+ */
+static inline float Sys_GpuTileScale(uint32_t shift) {
+    if (shift == 0)
+        return 1.0f;
+    return shift <= 10 ? 1.0f / (float)(1u << shift) : (float)(1u << (16u - shift));
+}
+
+/**
+ * Gives the state a batch draws with.
+ * @param pass Pass of the batch.
+ * @param batch Batch.
+ * @return Its draw state.
+ */
+static inline R_DrawState Sys_GpuBatchState(const R_Pass *pass, const R_Batch *batch) {
+    return pass->draw_state_count > 0 ? pass->draw_states[batch->draw_state_index]
+                                      : R_DrawStateFromMaterial(&pass->mesh.materials[batch->material_index]);
+}
+
+/**
+ * Gives the least alpha of a texel that casts a shadow.
+ * @param state Draw state of the batch.
+ * @return The cutoff, 0 when every texel casts.
+ */
+static inline float Sys_GpuCastCutoff(const R_DrawState *state) {
+    return state->alpha_compare == R_ALPHA_COMPARE_THRESHOLD ? state->alpha_cutoff : 0.0f;
+}
+
+#endif

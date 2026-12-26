@@ -121,6 +121,7 @@ void Frontend_RequestScreenMode(s32 value) { (void)value; }
 void Scene_UpdateAndDrawWorld(void *world) { (void)world; }
 void Gsky_DrawPlayerListNoOp(void) {}
 void OnScreen_DrawStatusBars(void *hud) { (void)hud; }
+void G_ShowcaseDrawLightWord(void) {}
 void Tengine_UpdateArtsendTexturePreview(void) {}
 void DrawSessionFade(GameSession *session) { (void)session; }
 s32 Cinema_IsSequenceIdle(void) { return 0; }

@@ -2,6 +2,7 @@
 #include "COMMON/WORLD.H"
 #include "PORT/BOOT_SEQUENCE.H"
 #include "PORT/GAME_OPTIONS.H"
+#include "PORT/SHOWCASE.H"
 #include "qcommon/com_showcase.h"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "include_asm.h"
@@ -194,5 +195,6 @@ void Session_DrawSessionWithRoundTimeout(GameSession *session) {
 #ifdef VERSION_US_REV1
     Tengine_UpdateArtsendTexturePreview();
 #endif
+    G_ShowcaseDrawLightWord();
     DrawSessionFade(session);
 }

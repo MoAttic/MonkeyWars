@@ -774,6 +774,9 @@ static int build_commands(void) {
     const float clear[4] = {(float)frame.clear.r / 255.0f, (float)frame.clear.g / 255.0f,
                             (float)frame.clear.b / 255.0f, (float)frame.clear.a / 255.0f};
     R_BeginKeep(&frame.commands, clear);
+    const int lights = R_ModelFrameFinish();
+    if (lights != MOTECH_OK)
+        return lights;
     /* The table goes up to the registry first. A native pass recorded earlier in the frame may hold an older table, which
      * the sync can free, so every native pass is pointed at the final table before the list sees it. */
     int status = sync_table();

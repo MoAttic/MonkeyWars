@@ -37,8 +37,6 @@ static void lights_refuse_hostile_values(void) {
         R_LightsAdd(0, 0, 0, 100, v, 1, 1, 1, R_LIGHT_WORLD);
         R_LightsAdd(0, 0, 0, 100, 1, 1, 1, v, R_LIGHT_WORLD);
         R_LightsAddEx(0, 0, 0, 100, 1, 1, 1, 1, v, 0, 0, R_LIGHT_WORLD);
-        R_LightsAddCaster(v, 0, 0, 10);
-        R_LightsAddCaster(0, 0, 0, v);
     }
     R_LightsAdd(0, 0, 0, 0, 1, 1, 1, 1, 0);
     R_LightsAdd(0, 0, 0, -100, 1, 1, 1, 1, 0);
@@ -46,7 +44,7 @@ static void lights_refuse_hostile_values(void) {
     R_LightsAdd(0, 0, 0, 100, 1, 1, 1, FLT_TRUE_MIN, 0);
     R_LightsSetCamera(NULL, NULL);
     const R_LightFrame frame = committed();
-    Test_Check(frame.count == 0 && frame.caster_count == 0 && !frame.has_camera,
+    Test_Check(frame.count == 0 && !frame.has_camera,
                "nothing hostile is kept");
     R_LightsSnapshot(NULL);
     R_LightsBoost(NULL, NULL);
@@ -58,19 +56,15 @@ static void lights_clamp_and_cap(void) {
     R_LightsSetCamera((const float[3]){0, 0, 0}, (const float[3]){FLT_MAX, FLT_MAX, 0});
     for (int i = 0; i < 200; ++i) {
         R_LightsAdd((float)i * 10.0f, 0, 0, FLT_MAX, 9, 9, 9, FLT_MAX, R_LIGHT_WORLD);
-        R_LightsAddCaster((float)i * 1000.0f, 0, 0, FLT_MAX);
     }
     const R_LightFrame frame = committed();
-    Test_Check(frame.count == R_MAX_DYNAMIC_LIGHTS && frame.caster_count == R_MAX_SHADOW_CASTERS,
-               "the caps hold");
+    Test_Check(frame.count == R_MAX_DYNAMIC_LIGHTS, "the cap holds");
     Test_Check(frame.camera_fwd[2] == -1.0f, "a forward too long to normalize falls back");
     for (int i = 0; i < frame.count; ++i)
         Test_Check(frame.lights[i].radius == R_LIGHT_RADIUS_MAX &&
                        frame.lights[i].intensity == R_LIGHT_INTENSITY_MAX &&
                        frame.lights[i].color[0] == 1.0f,
                    "every span clamps");
-    for (int i = 0; i < frame.caster_count; ++i)
-        Test_Check(frame.casters[i].position[0] <= 3000.0f, "the nearest casters stay");
 }
 
 static void lights_settings_and_sources(void) {
@@ -141,10 +135,7 @@ static void lava_refuses_broken_geometry(void) {
 }
 
 static void particle_tables_out_of_range(void) {
-    Test_Check(!R_ParticleLightFor(UINT_MAX) && !R_PickupLight(UINT_MAX) &&
-                   !R_ViewmodelFlashLight(UINT_MAX),
-               "no type");
-    Test_Check(!R_HeldWeaponLightFor(INT_MIN) && !R_HeldWeaponLightProfile(NULL, 0), "no weapon");
+    Test_Check(!R_ParticleLightFor(UINT_MAX) && !R_PickupLight(UINT_MAX), "no type");
     Test_Check(!R_WorldLightProfileFor(R_WORLD_LIGHT_KIND_COUNT) &&
                    !R_WorldLightProfileFor(UINT_MAX),
                "no kind");

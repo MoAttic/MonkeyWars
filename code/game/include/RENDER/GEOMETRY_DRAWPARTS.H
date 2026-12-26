@@ -66,9 +66,11 @@ void Geometry_QueueReset(void);
  * @param lit Light of the placed model, which lives to the flush, or null.
  * @param variation Texture variation: from 0 up, or R_VARIATION_CYCLE or GEOMETRY_VARIATION_FLICKER.
  * @param level True for a placed level prop, welded to the level lattice.
+ * @param caster The body the model belongs to, which casts one shadow, or 0 to cast none.
+ * @param bake Its piece of the level's baked light, counted from 1, or 0 for none.
  */
 void Geometry_QueueKey(uint32_t key, const void *matrix, int segment, const void *lights, struct LitModel *lit,
-                       int32_t variation, bool level);
+                       int32_t variation, bool level, uint64_t caster, uint32_t bake);
 
 /**
  * Draws a character model, choosing each part by its mode bits and the owner's fade, bonus and glow state.

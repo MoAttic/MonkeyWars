@@ -17,7 +17,6 @@ extern s32 InstHdr_HasTypeOneFlagOne(void *actorStorage);
 extern int InstHdr_ReturnUnusedActorStatus(void);
 extern int InstHdr_ReturnUnusedActorStatusAlternate(void);
 extern int InstHdr_ReturnUnusedActorQuery(void);
-extern s32 InstHdr_CanActorCastShadow(void *);
 extern s32 InstHdr_IsActorControllerActive(char *actor);
 extern int InstHdr_IsDefinitionKindOne(LevelActor *actor);
 extern int InstHdr_UsesDefaultDefinitionHandling(LevelActor *source);

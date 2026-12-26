@@ -61,7 +61,9 @@ folder name. A mod whose `mod.json` is not valid is left out of the menu, and th
 
 ## Level lighting overlays
 
-Level Lighting set to Dynamic lights an arena by `levels/NNNN/lights.json` and `levels/NNNN/atmosphere.json`. The game holds a pair for each of the 36 arenas in `code/assets/overlays/levels`, and a mod file of the same path takes its place. Ship both files or neither. `code/assets/overlays/schemas` states the two formats. Lengths are in metres, at 50 world units a metre. The rig never lights a textured surface below its baked shade, so only a body's shadow takes it under that, and a surface baked near black takes less of the rig. A self lit surface, one whose colour has no shade term, takes only the atmosphere.
+Level Lighting set to Dynamic lights an arena by `levels/NNNN/lights.json` and `levels/NNNN/atmosphere.json`. The game holds a pair for each of the 36 arenas in `code/assets/overlays/levels`, and a mod file of the same path takes its place. Ship both files or neither. `code/assets/overlays/schemas` states the two formats. Lengths are in metres, at 50 world units a metre. Dynamic takes none of the light that the original baked into its vertices, so a level starts dark and shows the light of these files alone. A self lit surface, one whose colour has no shade term, takes only the atmosphere.
+
+A level with a light profile and baked light takes these in place of `lights.json`: `levels/ragewars-light/NNNN/` holds `light_profile.json`, `baked_light.json`, `baked_light.bin` and `light_probes.bin`, and `textures/ragewars-light/` the images they name. The bake belongs to one profile by its sha256, and the game stops at the load of a level whose two files do not fit. No lamp is drawn, so a lamp should stand at a source that the level shows.
 
 ## Sample mod
 

@@ -38,8 +38,6 @@ static void test_extremes(void) {
     add(0, INFINITY, 1, R_LIGHT_WORLD);
     add(0, 50, -FLT_MAX, R_LIGHT_WORLD);
     add(0, -FLT_MAX, 1, R_LIGHT_WORLD);
-    R_LightsAddCaster(FLT_MAX, FLT_MAX, FLT_MAX, FLT_MAX);
-    R_LightsAddCaster(0, 0, 0, NAN);
     R_LightsCommitFrame();
     R_LightFrame frame;
     R_LightsSnapshot(&frame);
@@ -47,8 +45,6 @@ static void test_extremes(void) {
                    frame.lights[0].intensity == R_LIGHT_INTENSITY_MAX &&
                    frame.lights[0].color[0] == 1.0f && frame.lights[0].color[2] == 0.0f,
                "a huge finite light is clamped and a broken one is refused");
-    Test_Check(frame.caster_count == 1 && frame.casters[0].radius == R_CASTER_RADIUS_MAX,
-               "a huge caster is clamped");
     Test_Check(frame.camera_fwd[2] == -1.0f && frame.camera_fwd[0] == 0.0f,
                "an endless forward takes the default");
 }

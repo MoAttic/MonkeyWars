@@ -63,6 +63,7 @@ extern CNavData g_navigationGraph;
 #include "PORT/GAME_FAIL.H"
 #include "SCENE/LEVEL_SECTIONS.H"
 #include "assets/pack_overlay.h"
+#include "renderer/r_level_light.h"
 #include "COMMON/SHARED_OPTIONSSCREEN.H"
 #include "COMMON/OBJRECAT5F14.H"
 #include "PORT/GAME_FAIL.H"
@@ -136,6 +137,25 @@ static void Scene_LoadLevelRig(uint32_t id) {
     } else {
         G_Fatal("the lighting overlay of level %u is not valid, status %d", (unsigned)id, status);
     }
+}
+
+/* Hands the renderer the light profile of the level with its baked light. A level without a profile keeps its rig. A profile
+ * without its bake, or either one broken, stops the run. */
+static void Scene_LoadLevelLight(uint32_t id) {
+    Pack_LightProfile profile;
+    Pack_BakedLight bake = {0};
+    char why[256];
+    R_LevelLightClear();
+    int status = Pack_LightProfileLoad(Scene_LevelsVfs(), id, &profile, why, sizeof why);
+    if (status == MOTECH_ERR_NOT_FOUND)
+        return;
+    if (status == MOTECH_OK)
+        status = Pack_BakedLightLoad(Scene_LevelsVfs(), id, &profile.level.style, &bake, why, sizeof why);
+    if (status != MOTECH_OK)
+        G_Fatal("the light of level %u is not valid, status %d: %s", (unsigned)id, status, why);
+    status = R_LevelLightSet(&profile, &bake);
+    if (status != MOTECH_OK)
+        G_Fatal("the baked light of level %u does not belong to its light profile, status %d", (unsigned)id, status);
 }
 
 /* SCENE.CPP */
@@ -492,6 +512,7 @@ scene_size_done:
     /* The level opens through Pack_LevelOpen on Sys_Jobs. Its sections are mapped and closed with the scene. */
     levelSet = Cache_LevelOpen((uint32_t)levelSelection);
     Scene_LoadLevelRig((uint32_t)levelSelection);
+    Scene_LoadLevelLight((uint32_t)levelSelection);
     (world->resources.levelIndexResourceHandle) = 0;
     ((world->sceneResources) = (levelSet));
     collisionHandle = Cache_RequestSection(levelSet, LEVEL_SECTION_COLLISION, table, &Scene_BuildCollisionGeometry, &s_collisionText);

@@ -171,6 +171,15 @@ void Capture_FrameBuilt(int flyover, float seconds, int playing, int drawn) {
 }
 
 /**
+ * Tells the game whether the frame just built leaves a still.
+ *
+ * @return 1 when it does.
+ */
+int Capture_StillDue(void) {
+    return capture.due != nullptr;
+}
+
+/**
  * Fills a new player profile from the badge seed.
  *
  * @param slot Zero based player.

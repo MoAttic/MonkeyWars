@@ -229,11 +229,53 @@ static void check_refusals(void) {
     follows(4, "and the press does not reach the next match");
 }
 
+/** Checks that all dynamic light shows one state. */
+static void all_lights(int want, const char *what) {
+    static const char *const names[] = {"r_levelDynamicLighting", "r_weaponDynamicLighting", "r_propDynamicLighting"};
+    for (size_t i = 0; i < sizeof names / sizeof names[0]; ++i)
+        Test_Check(motech_cvar_find(motech_engine_cvars(engine), names[i])->integer == want, what);
+}
+
+/** The cycle switches every kind of dynamic light together, the original first, and each switch is named for a second. */
+static void check_light(void) {
+    MoTechCvarRegistry *cvars = motech_engine_cvars(engine);
+    g_gameSession.mode = MENU;
+    G_ShowcaseFrame();
+    Test_Check(motech_cvar_set(cvars, "r_weaponDynamicLighting", "1") == MOTECH_OK &&
+                   motech_cvar_set(cvars, "g_lightingCycle", "3") == MOTECH_OK,
+               "a cycle of three seconds");
+    g_gameSession.mode = MATCH;
+    G_ShowcaseFrame();
+    all_lights(0, "the match starts in the original light alone");
+    Test_Check(G_ShowcaseLightWord() == NULL, "with no switch to name");
+    for (int i = 1; i < 3 * SECOND; ++i)
+        G_ShowcaseFrame();
+    all_lights(0, "for three seconds");
+    G_ShowcaseFrame();
+    all_lights(1, "then all of ours");
+    for (int i = 0; i < SECOND; ++i) {
+        Test_Check(G_ShowcaseLightWord() && !strcmp(G_ShowcaseLightWord(), "DYNAMIC"), "named for a second");
+        G_ShowcaseFrame();
+    }
+    Test_Check(G_ShowcaseLightWord() == NULL, "and no longer");
+    for (int i = SECOND; i < 3 * SECOND; ++i)
+        G_ShowcaseFrame();
+    all_lights(0, "and back");
+    Test_Check(G_ShowcaseLightWord() && !strcmp(G_ShowcaseLightWord(), "ORIGINAL"), "named as well");
+    Test_Check(motech_cvar_set(cvars, "g_lightingCycle", "0") == MOTECH_OK && motech_cvar_set(cvars, "r_levelDynamicLighting", "1") == MOTECH_OK,
+               "a switch by hand");
+    G_ShowcaseFrame();
+    Test_Check(G_ShowcaseLightWord() && !strcmp(G_ShowcaseLightWord(), "DYNAMIC"), "is named too");
+    g_gameSession.mode = MENU;
+    G_ShowcaseFrame();
+    Test_Check(G_ShowcaseLightWord() == NULL, "no name outside a match");
+}
+
 int main(void) {
     engine = motech_engine_create(NULL);
     Test_Check(engine != NULL, "engine");
     motech_console_set_output(motech_engine_console(engine), keep_line, NULL);
-    static const char *const names[] = {"g_introLoop", "g_lightingCycle", "g_viewCycle", "r_levelDynamicLighting"};
+    static const char *const names[] = {"g_introLoop", "g_lightingCycle", "g_viewCycle", "r_levelDynamicLighting", "r_weaponDynamicLighting", "r_propDynamicLighting"};
     for (size_t i = 0; i < sizeof names / sizeof names[0]; ++i)
         Test_Check(motech_cvar_register(motech_engine_cvars(engine), names[i], "0", 0) != NULL, names[i]);
     seat_match();
@@ -242,6 +284,7 @@ int main(void) {
     check_slots();
     check_cycle();
     check_refusals();
+    check_light();
     motech_engine_destroy(engine);
     return 0;
 }

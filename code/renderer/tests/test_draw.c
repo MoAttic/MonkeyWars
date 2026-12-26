@@ -325,11 +325,11 @@ int main(void) {
         ld.weapon_pass = true;
         ld.model[12] = 5.0f;
         const R_Draw *lp[1] = {&ld};
-        const R_PointLight lamps[2] = {{{0, 0, 1}, 0.5f, {1, 1, 1}, 1.0f, 2.0f, 0.0f, 0.22f, 0.42f},
-                                       {{4, 0, 1}, 0.5f, {1, 0, 0}, 1.0f, 2.0f, 0.0f, 0.22f, 0.42f}};
-        const R_ShadowCaster blockers[1] = {{{0, 0, 0.5f}, 8.0f}};
-        const R_LightSet light_set = {.lights = lamps, .light_count = 2, .world_light_count = 1, .casters = blockers,
-                                      .caster_count = 1, .camera = {0, 0, 10}};
+        const MoTechLightRow lamps[2] = {{.position = {0, 0, 1}, .inverse_range = 0.5f, .radiance = {1, 1, 1}},
+                                         {.position = {4, 0, 1}, .inverse_range = 0.5f, .radiance = {1, 0, 0}}};
+        const MoTechShadowTile shades[1] = {{.scale = {1, 1}, .caster = 1}};
+        const R_LightSet light_set = {.lights = lamps, .light_count = 2, .world_light_count = 1, .tiles = shades,
+                                      .tile_count = 1, .atlas_side = 64, .camera = {0, 0, 10}};
         R_CommandList ll = {0};
         R_Build lb = {0};
         R_Begin(&ll, NULL);
@@ -353,6 +353,9 @@ int main(void) {
         bad = ll.passes[0];
         bad.lights = &crooked;
         Test_Check(!R_ValidatePass(&bad), "more world lights than lights does not validate");
+        crooked = light_set;
+        crooked.atlas_side = 0;
+        Test_Check(!R_ValidatePass(&bad), "shadow tiles without an atlas do not validate");
         R_Free(&ll);
         R_BuildRelease(&lb);
     }
@@ -415,7 +418,8 @@ int main(void) {
         wd.material = world_material;
         wd.world_lit = true; /* no normals, lit false */
         const R_Draw *wp[1] = {&wd};
-        const R_PointLight glow[1] = {{{0.5f, 2, 0.5f}, 0.1f, {1.0f, 0.17f, 0.04f}, 1.0f, 2.0f, 0.0f, 0.22f, 0.42f}};
+        const MoTechLightRow glow[1] = {
+            {.position = {0.5f, 2, 0.5f}, .inverse_range = 0.1f, .radiance = {1.0f, 0.17f, 0.04f}, .outer_cosine = -2}};
         const R_LightSet world_set = {.lights = glow, .light_count = 1, .world_light_count = 1};
         const R_LightSet no_lights = {0};
         R_CommandList wl = {0};

@@ -10,6 +10,8 @@ int Capture_FixedStep(void);
 /* Once per built frame. flyover is 1 while an arena flyover runs and seconds the position of its camera. playing is 1
  * while a match runs with no flyover and no freeze. drawn is 0 for a frame that had nothing to draw. */
 void Capture_FrameBuilt(int flyover, float seconds, int playing, int drawn);
+/* 1 while the frame just built leaves a still. */
+int Capture_StillDue(void);
 /* Fills a new player profile (400 bytes) from the badge seed. */
 void Capture_SeedProfile(int slot, void *profile);
 

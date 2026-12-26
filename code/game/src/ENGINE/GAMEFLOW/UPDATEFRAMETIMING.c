@@ -1,4 +1,8 @@
+#include <stdio.h>
 #include "PORT/MENU_SEAM.H"
+#include "COMMON/GAMEPLAY_CAMERA.H"
+#include "renderer/r_level_light.h"
+#include "renderer/r_model.h"
 #include "TYPES.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/GAME_SESSION.H"
@@ -44,6 +48,27 @@ static void noteBuiltFrame(int drawn) {
     const int flyover = playing && Cinema_IsSequenceActive() != 0;
     Capture_FrameBuilt(flyover, flyover ? ((Shared_MenuContext *)g_cinemaSequenceState)->time : 0.0f,
                        playing && !flyover && g_world.frozen == 0, drawn);
+    const GameplayCamera *const view = g_gameSession.players->active.head;
+    if (Capture_StillDue() && view != nullptr) {
+        /* The first camera in metres, so another program can draw the same view. The row of w is the way it looks. */
+        const f32 *m = view->viewProjection;
+        const f32 metre = 1.0f / 50.0f;
+        (void)fprintf(stderr, "capture: camera at %.3f %.3f %.3f looks %.4f %.4f %.4f, %.2f degrees high, aspect %.4f\n",
+                      (double)(view->position.x * metre), (double)(view->position.y * metre),
+                      (double)(view->position.z * metre), (double)m[3], (double)m[7], (double)m[11], (double)view->fovY,
+                      (double)view->aspect);
+        size_t pieces = 0;
+        const size_t left = R_LevelLightWallsLeft(&pieces);
+        (void)fprintf(stderr, "capture: %zu of %zu baked walls are known to the lamps\n", pieces - left, pieces);
+        R_WeaponLight held;
+        R_ModelWeaponLight(&held);
+        (void)fprintf(stderr, "capture: weapon eye %.3f %.3f %.3f wall %.3f seen", (double)(held.eye[0] * metre),
+                      (double)(held.eye[1] * metre), (double)(held.eye[2] * metre), (double)(held.reach * metre));
+        for (size_t i = 0; i < sizeof held.seen / sizeof held.seen[0]; ++i)
+            (void)fprintf(stderr, " %.4f", (double)held.seen[i]);
+        (void)fprintf(stderr, " amount %.4f lamps %.4f level %.4f\n", (double)held.amount, (double)held.lamps,
+                      (double)held.level);
+    }
 }
 /* Update the frame timestep, render the frame, and advance the session mode. */
 void UpdateFrameTiming(GameSession *world) {

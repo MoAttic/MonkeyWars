@@ -27,6 +27,8 @@ typedef struct QueuedDraw {
     struct LitModel *lit;
     int8_t variation; /* the game queues it as one signed byte */
     bool level;       /* a placed level prop */
+    uint64_t caster;  /* the body the model belongs to, or 0 */
+    uint32_t bake;    /* its piece of the baked light, or 0 */
 } QueuedDraw;
 
 static QueuedDraw *s_queue;
@@ -47,9 +49,11 @@ void Geometry_QueueReset(void) { s_queue_count = 0; }
  * @param lit Light of the placed model, which lives to the flush, or null.
  * @param variation Texture variation: from 0 up, or R_VARIATION_CYCLE or GEOMETRY_VARIATION_FLICKER.
  * @param level True for a placed level prop, welded to the level lattice.
+ * @param caster The body the model belongs to, which casts one shadow, or 0 to cast none.
+ * @param bake Its piece of the level's baked light, counted from 1, or 0 for none.
  */
 void Geometry_QueueKey(uint32_t key, const void *matrix, int segment, const void *lights, struct LitModel *lit,
-                       int32_t variation, bool level) {
+                       int32_t variation, bool level, uint64_t caster, uint32_t bake) {
     /* A draw without a placement draws nothing, as Geometry_DrawModelResource has it. */
     if (matrix == NULL)
         return;
@@ -61,7 +65,7 @@ void Geometry_QueueKey(uint32_t key, const void *matrix, int segment, const void
         s_queue = moved;
         s_queue_capacity = grown;
     }
-    s_queue[s_queue_count++] = (QueuedDraw){key, matrix, segment, lights, lit, (int8_t)variation, level};
+    s_queue[s_queue_count++] = (QueuedDraw){key, matrix, segment, lights, lit, (int8_t)variation, level, caster, bake};
 }
 
 /**
@@ -73,7 +77,8 @@ void Geometry_DrawMaterialGroups(void) {
         for (size_t i = 0; i < s_queue_count; ++i) {
             const QueuedDraw *q = &s_queue[i];
             GeometryDraw draw = {.matrix = q->matrix, .bones = q->bones != 0, .lights = q->lights, .lit = q->lit,
-                                 .variation = q->variation, .owner = 0, .level = q->level};
+                                 .variation = q->variation, .owner = 0, .level = q->level, .caster = q->caster,
+                                 .bake = q->bake};
             Geometry_BlendCurrent(&draw);
             Geometry_DrawKeySweep(q->key, &draw, sweep, 0, 0);
         }
@@ -122,23 +127,9 @@ void Geometry_QueueModelById(s32 modelIndex, void *matrix, void *lights, s32 tex
     Geometry_ModelKeyRegisterIndexedVariant((uint32_t)modelResourceKey, modelIndex, variantIndex);
     resource = (s32 **)Cache_RequestResource(0, modelResourceKey,modelResourceKey, modelResourceSize, 0, 0, &Geometry_ExpandModelWithSentinel, &s_simpModelText, direct);
     if (resource != 0) {
-        Geometry_QueueKey(Geometry_ModelBlockKey(*resource), matrix, 0, lights, NULL, variation, false);
+        /* A model that is asked for directly is a sign, a shield or a picture of the menu and no body, so it casts nothing. */
+        Geometry_QueueKey(Geometry_ModelBlockKey(*resource), matrix, 0, lights, NULL, variation, false,
+                          direct != 0 ? 0 : (uint64_t)(uintptr_t)matrix, 0);
         Cache_UnlockResource(0, (void *)resource);
     }
-}
-
-/**
- * Draws every part of a model resource as a black translucent decal of the given alpha, whatever its texture.
- */
-void Geometry_DrawResourceModel(s32 alpha, void **resource, void *matrix,
-                     s32 segment, void *unusedLighting, const void *textureAddress, s32 variation) {
-    if (matrix == NULL)
-        return;
-    const GeometryLook look = {.mix = R_MIX_FLAT, .prim = {0, 0, 0, (uint8_t)((uint32_t)alpha & 255U)}};
-    const uint32_t key = Geometry_ModelBlockKey(*resource);
-    const GeometryDraw draw = {.matrix = matrix, .bones = segment != 0, .variation = variation, .look = &look,
-                               .blend = R_BLEND_ALPHA, .blend_forced = true, .zbuffer = true, .owner = 0};
-    Cache_MarkResourceInUse(0, resource);
-    for (int sweep = 0; sweep < 3; ++sweep)
-        Geometry_DrawKeySweep(key, &draw, sweep, 0, 0);
 }

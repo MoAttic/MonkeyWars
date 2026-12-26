@@ -1,0 +1,141 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* The light of the level on screen, held between the level loader and the model renderer. */
+#include "renderer/r_level_light.h"
+
+#include <math.h>
+#include <stdlib.h>
+#include <string.h>
+
+static R_LevelLight s_light;
+static bool s_present;
+
+int R_LevelLightSet(const Pack_LightProfile *profile, Pack_BakedLight *bake) {
+    if (!profile || !bake || !bake->light.rgba || !bake->visibility.rgba)
+        return MOTECH_ERR_INVALID;
+    if (strcmp(profile->digest, bake->profile) != 0)
+        return MOTECH_ERR_FORMAT;
+    R_LevelLight next = {.profile = *profile};
+    for (uint32_t i = 0; i < profile->light_count; ++i) {
+        const int channel = Pack_BakedLightChannel(bake, profile->names[i]);
+        if (channel < 0)
+            return MOTECH_ERR_FORMAT;
+        next.channels[i] = (uint32_t)channel;
+    }
+    next.light_texture = R_RegisterTexture(bake->light.width, bake->light.height, bake->light.rgba);
+    next.visibility_texture = R_RegisterTexture(bake->visibility.width, bake->visibility.height, bake->visibility.rgba);
+    if (next.light_texture == R_TEXTURE_NONE || next.visibility_texture == R_TEXTURE_NONE)
+        return MOTECH_ERR_NOMEM;
+    next.walled = calloc(bake->piece_count, sizeof *next.walled);
+    if (!next.walled)
+        return MOTECH_ERR_NOMEM;
+    /* The registry holds the pixels now. */
+    Pack_ImageFree(&bake->light);
+    Pack_ImageFree(&bake->visibility);
+    next.profile.level.exposure = bake->exposure;
+    next.profile.level.ceiling = bake->ceiling;
+    next.bake = *bake;
+    *bake = (Pack_BakedLight){0};
+    R_LevelLightClear();
+    s_light = next;
+    s_present = true;
+    return MOTECH_OK;
+}
+
+void R_LevelLightClear(void) {
+    if (s_present) {
+        Pack_BakedLightFree(&s_light.bake);
+        free(s_light.walls);
+        free(s_light.walled);
+    }
+    s_light = (R_LevelLight){0};
+    s_present = false;
+}
+
+const R_LevelLight *R_LevelLightGet(void) { return s_present ? &s_light : nullptr; }
+
+uint32_t R_LevelLightPiece(uint32_t sector, uint32_t prop) {
+    const Pack_LightPiece *piece = s_present ? Pack_BakedLightPiece(&s_light.bake, sector, prop) : nullptr;
+    return piece ? (uint32_t)(piece - s_light.bake.pieces) + 1u : 0u;
+}
+
+bool R_LevelLightWallsWanted(uint32_t piece) {
+    return s_present && piece > 0 && piece <= s_light.bake.piece_count && !s_light.walled[piece - 1u];
+}
+
+size_t R_LevelLightWallsLeft(size_t *all) {
+    const size_t pieces = s_present ? s_light.bake.piece_count : 0u;
+    if (all)
+        *all = pieces;
+    return pieces - (s_present ? s_light.walled_count : 0u);
+}
+
+int R_LevelLightWallsAdd(uint32_t piece, const float (*triangles)[3][3], size_t count) {
+    if (!R_LevelLightWallsWanted(piece) || !triangles)
+        return MOTECH_ERR_INVALID;
+    if (count > s_light.wall_capacity - s_light.wall_count) {
+        size_t next = s_light.wall_capacity ? s_light.wall_capacity : 1024u;
+        while (next - s_light.wall_count < count)
+            next *= 2u;
+        float (*bigger)[3][3] = realloc(s_light.walls, next * sizeof *bigger);
+        if (!bigger)
+            return MOTECH_ERR_NOMEM;
+        s_light.walls = bigger;
+        s_light.wall_capacity = next;
+    }
+    memcpy(s_light.walls + s_light.wall_count, triangles, count * sizeof *triangles);
+    s_light.wall_count += count;
+    s_light.walled[piece - 1u] = 1u;
+    ++s_light.walled_count;
+    return MOTECH_OK;
+}
+
+/** Subtracts b from a. */
+static MoTechVec3 between(const float a[3], const float b[3]) {
+    return (MoTechVec3){a[0] - b[0], a[1] - b[1], a[2] - b[2]};
+}
+
+/**
+ * Finds the nearest wall that a line crosses, from either side.
+ * @param from Start of the line.
+ * @param along The whole line.
+ * @param first Where to begin, as a share of the line.
+ * @param last Where to end.
+ * @return The place of the wall as a share of the line, or last when there is none.
+ */
+static float wall_meet(const float from[3], MoTechVec3 along, float first, float last) {
+    float nearest = last;
+    for (size_t i = 0; i < s_light.wall_count; ++i) {
+        const float (*corner)[3] = (const float (*)[3])s_light.walls[i];
+        const MoTechVec3 e1 = between(corner[1], corner[0]), e2 = between(corner[2], corner[0]);
+        const MoTechVec3 p = motech_vec3_cross(along, e2);
+        const float det = motech_vec3_dot(e1, p);
+        if (fabsf(det) < 1e-6f)
+            continue; /* the line runs along the wall, or the wall has no area */
+        const MoTechVec3 s = between(from, corner[0]);
+        const float u = motech_vec3_dot(s, p) / det;
+        if (u < 0.0f || u > 1.0f)
+            continue;
+        const MoTechVec3 q = motech_vec3_cross(s, e1);
+        const float v = motech_vec3_dot(along, q) / det, t = motech_vec3_dot(e2, q) / det;
+        if (v >= 0.0f && u + v <= 1.0f && t > first && t < nearest)
+            nearest = t;
+    }
+    return nearest;
+}
+
+bool R_LevelLightBlocked(const float from[3], const float to[3]) {
+    /* 5 units are 10 centimetres. */
+    static constexpr float NEAR_UNITS = 5.0f;
+    const MoTechVec3 along = between(to, from);
+    const float length = motech_vec3_length(along);
+    if (!s_present || !(length > NEAR_UNITS * 2.0f))
+        return false;
+    const float first = NEAR_UNITS / length, last = 1.0f - first;
+    return wall_meet(from, along, first, last) < last;
+}
+
+float R_LevelLightDistance(const float from[3], const float way[3], float limit) {
+    if (!s_present)
+        return limit;
+    return limit * wall_meet(from, (MoTechVec3){way[0] * limit, way[1] * limit, way[2] * limit}, 0.0f, 1.0f);
+}

@@ -745,7 +745,6 @@ extern void Gobjinst_UpdateActorController(void *base);
 
 extern void Gobjinst_UpdateActorRootDisplacement(char *);
 
-extern void GameObject_DrawBlobShadow(void *actor, CVector3 *offset, s32 raised);
 
 extern void Cache_UnlockResource(void *cache, void *resource);
 
@@ -985,26 +984,7 @@ void Playerai_UpdateViewModelBounds(void *game, void *view) {
                                 ((LevelActor *)(actor))->resourceFlags,
                                 4, 0, 0, g_playerModelResourceTag, 1);
                             if (resource != 0) {
-                                void *linked;
-                                void *linkedOwner;
-
-                                linked = ((void *)(((LevelActor *)(actor))->behavior.animation));
-#line 968
                                 Gobjinst_UpdateModelBounds(actor, GetPackSection(((void *)(*(void **)resource)), 0));
-#line 969
-                                linkedOwner = ((void *)(((SharedPlayer *)(linked))->view));
-#line 970
-                                if (linkedOwner != 0) {
-                                    CVector3 delta;
-
-                                    delta.x = ((GameplayCamera *)(linkedOwner))->position.x -
-                                              ((LevelActor *)(actor))->position0.x;
-                                    delta.y = 0.0f;
-                                    delta.z = ((GameplayCamera *)(linkedOwner))->position.z -
-#line 977
-                                              ((LevelActor *)(actor))->position0.z;
-                                    GameObject_DrawBlobShadow(actor, &delta, 1);
-                                }
                                 Cache_UnlockResource(0, resource);
 #line 981
                             }

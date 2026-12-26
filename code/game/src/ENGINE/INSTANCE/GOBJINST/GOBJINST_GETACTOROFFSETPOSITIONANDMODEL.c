@@ -20,17 +20,6 @@
 #include "renderer/r_interp.h"
 
 /* GOBJINST_12.CPP */
-/* Draws an actor's attached model: when the actor has one, allocates a matrix from the pool the actor matrix pool,
- * fills it with the given transform multiplied by the camera matrix (Graphu64_MultiplyMatrices, Graphu64_ClampMatrixToFixedRange,
- * GraphU64_PackFixedMatrix), loads it into the display list, draws the model through Geometry_DrawResourceModel with the
- * actor's per-frame state for the current frame, then reloads the camera's per-frame matrix. */
-
-extern void *Map_ReserveEntries(s32);
-
-extern void Graphu64_ClampMatrixToFixedRange(f32 *);
-
-extern void GraphU64_PackFixedMatrix(f32 *src, PackedMatrixWords *dst);
-
 /* Moves an actor toward a point given relative to it: the offset is turned by the actor's facing and added to its position (or, for a mirrored actor with a parent, negated in x and z and transformed by the parent's matrix at 0x160), then passed to InstHdr_CopyActorPositionAndModel with both final flags set. */
 
 extern void Graphu64_AddVec3(CVector3 *out, CVector3 *a, CVector3 *b);
@@ -40,35 +29,6 @@ extern void InstHdr_CopyActorPositionAndModel(void *actor, struct Triple target,
 #define InstHdr_CopyActorPositionAndModel(a, target, c, d, e, f) \
     InstHdr_CopyActorPositionAndModel(a, *(struct Triple *)&(target), c, d, e, f)
 #line 35
-
-void Gobjinst_DrawModelWithProjection(void *actor, ActorRenderSettings *settings, f32 *transform, u8 layer) {
-    struct LevelActor *object = actor;
-    f32 mf[16];
-    void *mtx;
-    GameplayCamera *camera = settings->camera;
-
-    if (((uintptr_t)(object->animationMatrices))!= 0) {
-#line 46
-        mtx = Map_ReserveEntries(1);
-        if (mtx != 0) {
-            Graphu64_MultiplyMatrices(mf, transform, camera->viewProjection);
-#line 50
-            Graphu64_ClampMatrixToFixedRange(mf);
-            GraphU64_PackFixedMatrix(mf, ((PackedMatrixWords *)(mtx)));
-            R_InterpGlobalRecord((uint64_t)(uintptr_t)actor, R_INTERP_ATTACHED,
-                                 (uint32_t)((uintptr_t)camera >> 3) ^ ((uint32_t)layer << 24), (uint64_t)layer,
-                                 (uintptr_t)((void *)(mtx)), mf, R_INTERP_FLAG_NONE);
-#line 52
-            if (Effect_ViewSet(camera->index, mf) < 0)
-                abort();
-            Geometry_DrawResourceModel(layer, settings->second, ((void *)(object->animationMatrices)), 1,
-#line 54
-                          &object->lighting[g_lightingBufferIndex], 0, object->renderPass);
-            if (Effect_ViewSet(camera->index, camera->viewProjection) < 0)
-                abort();
-        }
-    }
-}
 
 void Gobjinst_GetActorOffsetPositionAndModel(char *actor, CVector3 offset, void *positionOut, void **modelOut)
 {

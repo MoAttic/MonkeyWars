@@ -33,30 +33,6 @@ extern struct Shared_Particle *Particle_GetLastSpawnedEffect(void *system);
 
 extern f32 Gobjinst_GetActorRadius(StaticObject *actor);
 
-/* Places an actor's ground shadow: the shadow size is the smaller of half the vertical offset from
- * InstHdr_GetActorShadowRadius and that minus a tenth of the actor's height above its ground height at 0x40, vanishing
- * when negative; a transform is built from the actor's orientation, scaled flat by the shadow size,
- * positioned at the ground under the actor, stored as the actor's per-frame matrix and submitted through
- * Geometry_DrawIntensityMask. */
-
-
-extern CQuatern Insthdr_BuildActorGroundRotation(void *);
-
-extern void Graphu64_LimitVectorLength(CVector3 *, f32);
-
-extern void MatrixFromQuaternion(f32 *, f32 *);
-
-extern void ScaleMatrixLocal(f32 *, f32, f32, f32);
-
-extern void TranslateMatrix(void *, f32, f32, f32);
-
-extern void Graphu64_ConvertMatrixToFixed(void *, void *);
-
-extern void Geometry_DrawIntensityMask(void *, s32, unsigned int);
-
-
-
-
 extern s32 GetDirectoryEntry(s32 *, s32, s32);
 
 extern s32 LocatePackSection(void *, s32, s32, s32 *);
@@ -91,32 +67,6 @@ void Simpinst_SpawnModelEffect(StaticObject *actor, void **resource) {
             }
         }
     }
-}
-
-void Simpinst_DrawGroundShadow(void *actor) {
-    f32 matrix[16];
-    CVector3 position;
-    CQuatern rotation;
-    f32 ground;
-    f32 height;
-    f32 size;
-    ground = ((LevelActor *)actor)->floorHeight;
-    height = ((LevelActor *)actor)->position0.y - ground;
-    if (!(RW_MIN_LT(InstHdr_GetActorShadowRadius(actor) * 0.5f, InstHdr_GetActorShadowRadius(actor) * 0.5f - height * 0.1f) < 0.0f)) {
-        size = RW_MIN_LT(InstHdr_GetActorShadowRadius(actor) * 0.5f, InstHdr_GetActorShadowRadius(actor) * 0.5f - height * 0.1f);
-    } else {
-        size = 0.0f;
-    }
-    rotation = Insthdr_BuildActorGroundRotation(actor);
-    position.x = ((LevelActor *)actor)->position0.x;
-    position.z = ((LevelActor *)actor)->position0.z;
-    position.y = ground;
-    Graphu64_LimitVectorLength(&position, 20000.0f);
-    MatrixFromQuaternion(&rotation.x, matrix);
-    ScaleMatrixLocal(matrix, size, 1.0f, size);
-    TranslateMatrix(matrix, position.x, position.y, position.z);
-    Graphu64_ConvertMatrixToFixed(matrix, (char *)actor + ((size_t)g_lightingBufferIndex * 64U + offsetof(LevelActor, bounds)));
-    Geometry_DrawIntensityMask((char *)actor + ((size_t)g_lightingBufferIndex * 64U + offsetof(LevelActor, bounds)), 1, 150);
 }
 
 void Simpinst_RefreshModelResourceUsage(StaticObject *staticObject) {

@@ -256,18 +256,47 @@ static s32 particle_is_view_weapon_effect(const Shared_Particle *particle, const
     }
     return ((const GameplayCamera *)(((const struct SharedPlayer *)(owner->behavior.animation))->view)) == view;
 }
-/* A shot of the player whose first person camera is drawing: its flash belongs on that player's own viewmodel. */
-static s32 particle_is_shot_by_view(const Shared_Particle *particle, const GameplayCamera *view) {
-    const LevelActor *owner;
-    if (view == 0 || view->mode != 0) {
-        return 0;
+
+/** World units in a metre. */
+static constexpr f32 METRE = 50.0f;
+
+/**
+ * Gives a particle its light, when the light spec has a row for it and the light reaches the view. The particle itself
+ * may stand outside the view. Every view of a split screen names the same source, so one particle is one light.
+ *
+ * @param particle The particle.
+ * @param view The view being drawn.
+ */
+static void add_particle_light(const Shared_Particle *particle, GameplayCamera *view) {
+    const R_ParticleLight *light = R_ParticleLightFor((unsigned)particle->inst.type);
+    const R_Shot *shot = R_ShotFor((unsigned)particle->inst.type);
+
+    /* A particle with a light of the game's own pool, such as a missile, puts its row in the place of that light. */
+    if (light == NULL || shot == NULL) {
+        return;
     }
-    owner = ((const LevelActor *)(particle->owner));
-    if (owner == 0 || !(owner->flags & 0x300000) || owner->behavior.animation == 0) {
-        return 0;
+    const f32 reach = shot->range * METRE;
+    const CVector3 at = particle->inst.pos;
+    Box box = {.min = {at.x - reach, at.y - reach, at.z - reach}, .max = {at.x + reach, at.y + reach, at.z + reach}};
+    if (!Visdata_TestBoxAgainstFrustum(view->clipPlanes, &box)) {
+        return;
     }
-    return ((const GameplayCamera *)(((const struct SharedPlayer *)(owner->behavior.animation))->view)) == view;
+    /* The game counts fifteen units a second. */
+    f32 share = (f32)particle->opacity * (1.0f / 255.0f) * R_ShotShare(shot, particle->time * (1.0f / 15.0f));
+    f32 shown[3], color[3], decay = 1.0f, unused = 1.0f;
+    for (int k = 0; k < 3; ++k) {
+        const f32 own = (f32)(particle->prim[k] > particle->env[k] ? particle->prim[k] : particle->env[k]) * (1.0f / 255.0f);
+        shown[k] = own + (light->tint[k] - own) * light->tint_mix;
+    }
+    R_ShotLinear(shown, color);
+    if ((shot->flags & R_LIGHT_FLARE) != 0) {
+        R_FlareLifetimeDecay(particle->time, (f32)particle->life, &decay, &unused);
+        share *= decay;
+    }
+    R_LightsAddShot(particle->handle != NULL ? (uintptr_t)particle->handle : (uintptr_t)particle,
+                    (const f32[3]){at.x, at.y, at.z}, shot, color, share);
 }
+
 void Particle_DrawRenderListPass(EffectSystem *world, GameplayCamera *view, ParticlePass pass) {
     Box box;
     CVector3 transformed;
@@ -321,6 +350,8 @@ void Particle_DrawRenderListPass(EffectSystem *world, GameplayCamera *view, Part
                     }
                 } else visible = 1;
             }
+            /* A particle that a region hides gives no light. */
+            if (node->inst.region == NULL) add_particle_light(node, view);
             do {
                 if (visible) {
                     if (!built) {
@@ -337,56 +368,6 @@ void Particle_DrawRenderListPass(EffectSystem *world, GameplayCamera *view, Part
                     }
                     if (((EffectEntry *)(node->desc))->rangeModeFlag != 0) Particle_DrawModel(node, view);
                     else Particle_DrawSprite(node, view);
-                    {
-                        const Shared_Particle *sp = node;
-                        const R_ParticleLight *light = R_ParticleLightFor((unsigned)sp->inst.type);
-                        f32 lifeIntScale = 1.0f;
-                        f32 lifeRadScale = 1.0f;
-                        if (light != 0 && (sp->handle == NULL || light->upgrades_own != 0)) {
-                            const f32 alphaNorm = sp->opacity * (1.0f / 255.0f);
-                            const f32 pr = (f32)(sp->prim[0] > sp->env[0] ? sp->prim[0] : sp->env[0]) * (1.0f / 255.0f);
-                            const f32 pg = (f32)(sp->prim[1] > sp->env[1] ? sp->prim[1] : sp->env[1]) * (1.0f / 255.0f);
-                            const f32 pb = (f32)(sp->prim[2] > sp->env[2] ? sp->prim[2] : sp->env[2]) * (1.0f / 255.0f);
-                            const f32 m = light->tint_mix;
-                            const f32 inv = 1.0f - m;
-                            const f32 cr = pr * inv + light->tint[0] * m;
-                            const f32 cg = pg * inv + light->tint[1] * m;
-                            const f32 cb = pb * inv + light->tint[2] * m;
-                            if ((light->flags & R_LIGHT_FLARE) != 0) {
-                                R_FlareLifetimeDecay(sp->time, (f32)sp->life, &lifeIntScale, &lifeRadScale);
-                            }
-                            if (sp->handle != NULL) {
-                                R_LightsUpgradeSource((uintptr_t)sp->handle,
-                                                           sp->inst.pos.x, sp->inst.pos.y, sp->inst.pos.z,
-                                                           light->radius * lifeRadScale, cr, cg, cb,
-                                                           light->intensity * alphaNorm * lifeIntScale,
-                                                           light->falloff, light->wrap, light->spec_scale, light->flags);
-                            } else {
-                                R_LightsAddEx(sp->inst.pos.x, sp->inst.pos.y, sp->inst.pos.z,
-                                                   light->radius * lifeRadScale, cr, cg, cb,
-                                                   light->intensity * alphaNorm * lifeIntScale,
-                                                   light->falloff, light->wrap, light->spec_scale, light->flags);
-                            }
-                        }
-                        {
-                            const R_ParticleLight *flash = R_ViewmodelFlashLight((unsigned)sp->inst.type);
-                            if (flash != 0 && particle_is_shot_by_view(sp, view)) {
-                                const f32 alphaNorm = sp->opacity * (1.0f / 255.0f);
-                                const f32 pr = (f32)(sp->prim[0] > sp->env[0] ? sp->prim[0] : sp->env[0]) * (1.0f / 255.0f);
-                                const f32 pg = (f32)(sp->prim[1] > sp->env[1] ? sp->prim[1] : sp->env[1]) * (1.0f / 255.0f);
-                                const f32 pb = (f32)(sp->prim[2] > sp->env[2] ? sp->prim[2] : sp->env[2]) * (1.0f / 255.0f);
-                                const f32 m = flash->tint_mix;
-                                const f32 inv = 1.0f - m;
-                                R_LightsAddEx(sp->inst.pos.x, sp->inst.pos.y, sp->inst.pos.z, flash->radius,
-                                                   pr * inv + flash->tint[0] * m, pg * inv + flash->tint[1] * m,
-                                                   pb * inv + flash->tint[2] * m, flash->intensity * alphaNorm,
-                                                   flash->falloff, flash->wrap, flash->spec_scale, flash->flags);
-                            }
-                        }
-                    }
-                    if (((EffectEntry *)(node->desc))->flags & 0x100000) {
-                        Particle_DrawGroundShadow(node, view);
-                    }
                     if (!node->activeSwooshes || built) break;
                     skipAttached = ((EffectEntry *)(node->desc))->flags & 0x10000;
                 } else {

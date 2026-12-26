@@ -12,6 +12,7 @@ set(RW_RENDERER_SOURCES
     code/renderer/r_imagecache.c
     code/renderer/r_interp.c
     code/renderer/r_lava_lights.c
+    code/renderer/r_level_light.c
     code/renderer/r_lights.c
     code/renderer/r_main.c
     code/renderer/r_model.c
@@ -19,6 +20,7 @@ set(RW_RENDERER_SOURCES
     code/renderer/r_plugin.c
     code/renderer/r_present.c
     code/renderer/r_rig.c
+    code/renderer/r_shots.c
     code/renderer/r_smp.c
 )
 set(RW_RENDERER_PLATFORM_SOURCES

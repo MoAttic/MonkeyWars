@@ -119,13 +119,14 @@ static void unreached(void) {
     Test_Check(false, "no case draws a device or runs a level link of its table");
 }
 void Geometry_QueueModelInstance(void **view, void *matrices, s32 count, void *lighting,
-                                 struct LitModel *model, s32 flags) {
+                                 struct LitModel *model, s32 flags, uint64_t caster) {
     (void)view;
     (void)matrices;
     (void)count;
     (void)lighting;
     (void)model;
     (void)flags;
+    (void)caster;
     unreached();
 }
 void Link_CaptureActorTransform(void) {

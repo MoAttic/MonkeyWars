@@ -379,7 +379,7 @@ void Playerai_RotatePlayerPoseBuffers(struct CPlayerPool_t *playerPool) {
         do {
             Gobjinst_RotatePoseMatrixBuffers(node);
             Gobjinst_RotatePoseMatrixBuffers(&((struct SharedPlayer *)(node))->weapon);
-            Playerai_DrawCachedModelAndShadow(node, 0);
+            Playerai_RefreshCachedModelBounds(node);
             if (base[29] != 0) {
                 Gobjinst_BuildAnimatedPose(node, 1);
             }

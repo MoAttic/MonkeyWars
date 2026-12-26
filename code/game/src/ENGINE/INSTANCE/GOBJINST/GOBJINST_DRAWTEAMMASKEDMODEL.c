@@ -14,7 +14,6 @@ extern void GameObject_BuildLitActorResource(uintptr_t argument, struct Resource
 
 
 
-extern void GameObject_DrawActorShadow(char *obj, void *unused, char *info);
 
 extern void Cache_UnlockResource(void *, void *);
 extern s32 Geometry_GetViewEffect(void);
@@ -44,9 +43,6 @@ void Gobjinst_DrawTeamMaskedModel(LevelActor *actor,
 
     /* A team of -1 or past the mask's bits selects no team. */
     actor->behavior.handle = actor->team >= 0 && actor->team < 31 ? (s32)(1u << (u32)actor->team) : 0;
-    if (params->drawShadow != 0) {
-        GameObject_DrawActorShadow(actor, unusedShadowContext, params);
-    }
     if (params->drawModel == 0 || params->value == 0) {
         return;
     }

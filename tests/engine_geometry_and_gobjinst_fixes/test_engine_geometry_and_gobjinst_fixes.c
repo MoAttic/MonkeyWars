@@ -45,6 +45,7 @@ unsigned char g_gameSettings[4096];
 unsigned char g_world[65536];
 unsigned char g_actorParticleScene[65536];
 int g_lightingBufferIndex;
+int g_gameFrameCounter;
 char g_actorRotationBlendAndResourceTuning[16];
 
 /* The shipped curve holds 24 steps. The 25th word here stands for whatever follows it in memory. */

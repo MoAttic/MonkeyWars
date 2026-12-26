@@ -6,6 +6,7 @@
  * for 1 to 32 players with one view each, the freeze of a paused frame and the sky and ribbon draws.
  */
 #include "renderer/r_interp.h"
+#include "renderer/r_level_light.h"
 #include "renderer/r_lights.h"
 #include "renderer/r_rig.h"
 #include "renderer/r_model.h"
@@ -504,7 +505,171 @@ static void test_mixes(void) {
 }
 
 /**
- * The dynamic point lights and shadow casters of the frame reach lit passes, and the weapon pass sees every light.
+ * A level with a light profile, seen by a bot whose number is past the seats. A lamp that only the bake holds lights the
+ * fighter and throws its shadow, and the weapon in the hand takes its light from the scene in view.
+ */
+static void test_level_light(void) {
+    static constexpr int BOT = 17;
+    Fixture f;
+    fixture_init(&f);
+    f.model.part_count = 1;
+    f.parts[0].index_count = 6;
+    const uint32_t corners = 6;
+    const R_ModelHandle model = R_ModelRegister(&f.model);
+    Pack_LightProfile profile = {.baked_light_count = 1};
+    profile.baked_lights[0] = (MoTechLight){.type = MOTECH_LIGHT_POINT,
+                                            .flags = MOTECH_LIGHT_CAST_SHADOW,
+                                            .position = {200.0f, 250.0f, 0.0f},
+                                            .color = {1.0f, 1.0f, 1.0f},
+                                            .intensity = 200000.0f,
+                                            .attenuation = motech_attenuation_inverse_square(1000.0f),
+                                            .source_radius = 5.0f};
+    profile.level.exposure = profile.level.ceiling = 1.0f;
+    profile.level.rim_direction = (MoTechVec3){0.0f, -1.0f, 0.0f};
+    Test_Check(motech_light_style_find("clean-directional", &profile.level.style), "the style is known");
+    Pack_BakedLight bake = {.exposure = 1.0f, .ceiling = 1.0f, .piece_count = 1, .light_scale = 1.0f};
+    bake.pieces = calloc(1, sizeof *bake.pieces);
+    bake.corners = calloc(corners, sizeof *bake.corners);
+    bake.corner_count = corners;
+    if (bake.pieces)
+        bake.pieces[0].corner_count = corners;
+    bake.light = (Pack_Image){.rgba = calloc(1, 4), .width = 1, .height = 1};
+    bake.visibility = (Pack_Image){.rgba = calloc(1, 4), .width = 1, .height = 1};
+    bake.air = (Pack_LightProbes){.step = {1.0f, 1.0f, 1.0f}, .count = {1, 1, 1}, .sky_scale = 0.05f, .bounce_scale = 0.05f};
+    bake.air.probes = malloc(37);
+    Test_Check(bake.pieces && bake.light.rgba && bake.visibility.rgba && bake.air.probes, "memory for a small bake");
+    memset(bake.air.probes, 255, 37);
+    Test_Check(R_LevelLightSet(&profile, &bake) == MOTECH_OK, "the level takes its light");
+
+    R_LightsReset();
+    R_LightsSetMode(R_LIGHT_MODE_DYNAMIC);
+    R_LightsSetWeaponLighting(1);
+    R_LightsSetShadowQuality(R_SHADOW_HIGH);
+    /* An eye at 0, 0, 40 that looks along -z, folded into the projection as the game does it. */
+    const float folded[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, -1, 0, 0, 0, 40};
+    const float identity[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+    float bones[2][16];
+    translation(bones[0], 0.0f, 0.0f, 0.0f);
+    translation(bones[1], 0.0f, 0.0f, 0.0f);
+    R_ModelState s = plain_state(0);
+    s.caster = 7;
+    frame_open();
+    Test_Check(R_ViewSet(BOT, folded, identity) == MOTECH_OK, "the view of a bot");
+    R_ModelState room = plain_state(0);
+    room.level = true;
+    Test_Check(R_ModelDraw(model, 0, bones, 2, &room) == MOTECH_OK, "a wall of the level");
+    Test_Check(R_ModelDraw(model, 0, bones, 2, &s) == MOTECH_OK, "a fighter under a baked lamp");
+    R_ModelWeaponSet(true);
+    s.caster = 8;
+    Test_Check(R_ModelDraw(model, 0, bones, 2, &s) == MOTECH_OK, "the weapon of the bot");
+    R_ModelWeaponSet(false);
+    /* The display comes last and has a view of its own, far below the level, under the number of the same player. */
+    const float display[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, -1, 0, 9000, 0, 40};
+    Test_Check(R_ViewSet(BOT, display, identity) == MOTECH_OK, "the view of the display");
+    R_FramePacket packet = {0};
+    frame_close(&packet);
+    R_WeaponLight held;
+    R_ModelWeaponLight(&held);
+    Test_Check(near(held.eye[0], 0.0f) && near(held.eye[1], 0.0f) && near(held.eye[2], 40.0f),
+               "the weapon looks from the eye of its player and not from that of the display");
+    const R_Pass *body = &packet.list.passes[1], *weapon = &packet.list.passes[2];
+    const R_LightSet *set = body->lights;
+    Test_Check(set && set->linear && set->rig_count == 0 && set->room_count == 2,
+               "the baked lamp follows the level lights, and the weak light comes last");
+    Test_Check(set && set->tile_count == 1 && set->tiles[0].light == 0.0f && near(set->lights[0].flags, 1.0f),
+               "the fighter casts from the baked lamp at full");
+    Test_Check(body->body_light && near(body->body_light->share[0], 1.0f) && near(body->body_light->level, 1.0f),
+               "the lamp reaches the fighter, who takes all of it");
+    Test_Check(weapon->body_light && weapon->body_light->level > 0.0f && weapon->body_light->level < 0.9f,
+               "the weapon near a lamp is held to the darker scene in view");
+    Test_Check(weapon->body_light && weapon->body_light->air[2][0] * weapon->body_light->level > 0.01f &&
+                   weapon->body_light->air[2][0] * weapon->body_light->level < 0.05f,
+               "and most of its light is even, so no side of it is black");
+    R_FramePacketFree(&packet);
+
+    /* Far from the lamp only the weak light is left, and the fighter casts from that. */
+    translation(bones[0], 5000.0f, 0.0f, 0.0f);
+    translation(bones[1], 5000.0f, 0.0f, 0.0f);
+    s.caster = 9;
+    frame_open();
+    Test_Check(R_ViewSet(BOT, folded, identity) == MOTECH_OK, "the view of a bot again");
+    Test_Check(R_ModelDraw(model, 0, bones, 2, &s) == MOTECH_OK, "a fighter that no lamp reaches");
+    frame_close(&packet);
+    set = packet.list.passes[0].lights;
+    Test_Check(set && set->tile_count == 1 && set->tiles[0].light == 1.0f && near(set->lights[1].flags, 1.0f),
+               "the fighter casts from the weak light");
+    R_FramePacketFree(&packet);
+
+    /* A wall of the bake is one draw that reads its light from the baked images. */
+    R_ModelState wall = plain_state(0);
+    wall.level = true;
+    wall.bake = 1;
+    frame_open();
+    Test_Check(R_ViewSet(BOT, folded, identity) == MOTECH_OK, "a view of the wall");
+    Test_Check(R_ModelDraw(model, 0, bones, 2, &wall) == MOTECH_OK, "a wall of the bake");
+    frame_close(&packet);
+    Test_Check(packet.list.pass_count == 1 && packet.list.passes[0].baked && packet.list.passes[0].mesh.index_count == corners,
+               "the wall is one baked draw");
+    R_FramePacketFree(&packet);
+
+    R_LevelLightClear();
+    R_LightsSetMode(R_LIGHT_MODE_AUTHENTIC);
+    R_LightsReset();
+    view_with(0, 0.0f, 0.0f);
+    R_ModelRelease(model);
+}
+
+/**
+ * The four tiles of the Low tier go to the four bodies nearest to the eye, also when the camera is folded into the projection
+ * as the game does it, and no two tiles share a place.
+ */
+static void test_nearest_bodies_cast(void) {
+    enum { BODIES = 5, TILES = 4 };
+    Fixture f;
+    fixture_init(&f);
+    const R_ModelHandle model = R_ModelRegister(&f.model);
+    /* An eye at 4000, 0, 10 that looks along -z. */
+    const float folded[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, -1, -4000, 0, 0, 10};
+    const float identity[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+    R_LightsReset();
+    R_LightsSetShadowQuality(R_SHADOW_LOW);
+    frame_open();
+    Test_Check(R_ViewSet(0, folded, identity) == MOTECH_OK, "a camera in the projection");
+    float wall_bones[2][16];
+    translation(wall_bones[0], 0.0f, 0.0f, 0.0f);
+    translation(wall_bones[1], 0.0f, 0.0f, 0.0f);
+    R_ModelState room = plain_state(0);
+    room.level = true;
+    Test_Check(R_ModelDraw(model, 0, wall_bones, 2, &room) == MOTECH_OK, "a wall of the level");
+    for (int i = 0; i < BODIES; ++i) {
+        float bones[2][16];
+        translation(bones[0], 1000.0f * (float)i, 0.0f, 0.0f);
+        translation(bones[1], 1000.0f * (float)i, 0.0f, 0.0f);
+        R_ModelState s = plain_state(0);
+        s.caster = 100u + (uint64_t)i;
+        Test_Check(R_ModelDraw(model, 0, bones, 2, &s) == MOTECH_OK, "a body in a row");
+    }
+    /* The display stands at the first body, so its view would choose the wrong ones. */
+    const float display[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, -1, 0, 0, 0, 10};
+    Test_Check(R_ViewSet(0, display, identity) == MOTECH_OK, "the view of the display");
+    R_FramePacket packet = {0};
+    frame_close(&packet);
+    const R_LightSet *set = packet.list.passes[0].lights;
+    Test_Check(set && set->tile_count == TILES, "Low has four tiles");
+    for (size_t i = 0; set && i < set->tile_count; ++i) {
+        Test_Check(set->tiles[i].caster > 1.0f, "the farthest body has no tile");
+        for (size_t k = 0; k < i; ++k)
+            Test_Check(set->tiles[i].offset[0] != set->tiles[k].offset[0] || set->tiles[i].offset[1] != set->tiles[k].offset[1],
+                       "each tile has its own place");
+    }
+    R_FramePacketFree(&packet);
+    R_LightsReset();
+    view_with(0, 0.0f, 0.0f);
+    R_ModelRelease(model);
+}
+
+/**
+ * The lights of the frame and the shadow of a body reach lit passes, and the weapon pass sees every light.
  */
 static void test_lights(void) {
     Fixture f;
@@ -515,6 +680,8 @@ static void test_lights(void) {
     translation(bones[0], 0.0f, 0.0f, 0.0f);
     translation(bones[1], 0.0f, 0.0f, 0.0f);
     const R_ModelState s = plain_state(0);
+    R_ModelState casting = s;
+    casting.caster = 77;
 
     R_LightsReset();
     R_LightsSetShadowQuality(R_SHADOW_HIGH);
@@ -522,25 +689,26 @@ static void test_lights(void) {
     R_LightsSetCamera((const float[3]){0, 0, 10}, (const float[3]){0, 0, -1});
     R_LightsAdd(1.0f, 1.0f, 2.0f, 200.0f, 1.0f, 0.5f, 0.2f, 1.0f, R_LIGHT_ROCKET | R_LIGHT_SHADOW);
     R_LightsAdd(0.0f, 0.0f, 3.0f, 100.0f, 1.0f, 1.0f, 1.0f, 1.0f, R_LIGHT_VIEWMODEL | R_LIGHT_MUZZLE);
-    R_LightsAddCaster(0.5f, 0.5f, 0.0f, 32.0f);
     R_LightsCommitFrame();
 
     frame_open();
-    Test_Check(R_ModelDraw(model, 0, bones, 2, &s) == MOTECH_OK, "a world pass");
+    Test_Check(R_ModelDraw(model, 0, bones, 2, &casting) == MOTECH_OK, "a world pass");
     R_ModelWeaponSet(true);
-    Test_Check(R_ModelDraw(model, 1, bones, 2, &s) == MOTECH_OK, "a weapon pass");
+    Test_Check(R_ModelDraw(model, 1, bones, 2, &casting) == MOTECH_OK, "a weapon pass");
     R_ModelWeaponSet(false);
     R_FramePacket packet = {0};
     frame_close(&packet);
     Test_Check(packet.list.pass_count == 2, "two passes");
     const R_Pass *world = &packet.list.passes[0], *weapon = &packet.list.passes[1];
     Test_Check(world->lit && world->lights && world->mesh.normals && !world->weapon_pass, "the world pass is lit");
-    Test_Check(world->lights->light_count == 2 && world->lights->world_light_count == 1,
-               "the world light comes first and the viewmodel light after it");
-    Test_Check(world->lights->lights[0].shadow == 1.0f, "a shadow light casts");
-    Test_Check(world->lights->lights[1].shadow == 2.0f, "a viewmodel muzzle light is a gun flash");
-    Test_Check(world->lights->caster_count == 1 && near(world->lights->casters[0].radius, 32.0f),
-               "the shadow caster travels with the pass");
+    const R_LightSet *lit = world->lights;
+    Test_Check(lit->light_count == 3 && lit->world_light_count == 2 && lit->rig_count == 1 && lit->body_sun,
+               "the sun that bodies cast from comes first, then the world light and the viewmodel light");
+    Test_Check(((uint32_t)lit->lights[1].flags & (uint32_t)MOTECH_LIGHT_CAST_SHADOW) != 0, "a shadow light casts");
+    Test_Check(((uint32_t)lit->lights[2].flags & (uint32_t)MOTECH_LIGHT_CAST_SHADOW) == 0, "a viewmodel light casts nothing");
+    Test_Check(world->shadow_caster == 1 && weapon->shadow_caster == 0, "the body casts and the viewer's own weapon does not");
+    Test_Check(lit->tile_count >= 1 && lit->atlas_side == 2048 && lit->tiles[0].caster == 1.0f,
+               "the shadow of the body travels with the pass");
     Test_Check(near(world->lights->camera[2], 10.0f), "the camera of the highlight travels with the pass");
     Test_Check(weapon->lit && weapon->weapon_pass, "the weapon pass is lit by every light");
     Test_Check(world->body && !weapon->body, "a boned model rolls its light off and the weapon has its own highlight");
@@ -565,20 +733,22 @@ static void test_lights(void) {
     R_FramePacketFree(&packet);
     R_ModelRelease(item);
 
-    /* Each shadow tier reaches the passes, and Off sends no caster. */
+    /* Each shadow tier reaches the passes with a real map, and Off has none. */
     for (int tier = R_SHADOW_OFF; tier <= R_SHADOW_HIGH; ++tier) {
         R_LightsSetShadowQuality(tier);
         frame_open();
-        Test_Check(R_ModelDraw(model, 0, bones, 2, &s) == MOTECH_OK, "a draw at a shadow tier");
+        Test_Check(R_ModelDraw(model, 0, bones, 2, &casting) == MOTECH_OK, "a draw at a shadow tier");
         frame_close(&packet);
         const R_LightSet *set = packet.list.passes[0].lights;
         Test_Check(set && set->shadow_quality == (uint32_t)tier &&
-                       set->caster_count == (tier == R_SHADOW_OFF ? 0u : 1u),
+                       (set->tile_count > 0) == (tier != R_SHADOW_OFF) &&
+                       (set->atlas_side >= 512) == (tier != R_SHADOW_OFF),
                    "the tier travels with the pass");
         R_FramePacketFree(&packet);
     }
 
-    /* With the weapon and prop lights off a pass is not lit, the weapon pass among them. */
+    /* With the weapon and prop lights and the shadows off a pass is not lit, the weapon pass among them. */
+    R_LightsSetShadowQuality(R_SHADOW_OFF);
     R_LightsSetWeaponLighting(0);
     R_LightsSetPropLighting(0);
     frame_open();
@@ -620,6 +790,21 @@ static void test_lights(void) {
                    !packet.list.passes[1].rig,
                "the level switch does not light the weapon");
     R_FramePacketFree(&packet);
+
+    /* A wall is kept between frames. A switch of the light shades it anew at once: the light of the original, then the paint
+     * alone, then the light of the original again. */
+    R_ModelState wall = plain_state(0);
+    wall.level = true;
+    wall.lights = (R_LightState){.enabled = true, .ambient = {0.25f, 0.25f, 0.25f}};
+    for (int turn = 0; turn < 3; ++turn) {
+        R_LightsSetMode(turn == 1 ? R_LIGHT_MODE_DYNAMIC : R_LIGHT_MODE_AUTHENTIC);
+        frame_open();
+        Test_Check(R_ModelDraw(model, 0, bones, 2, &wall) == MOTECH_OK, "a wall");
+        frame_close(&packet);
+        const float shows = packet.list.passes[0].mesh.vertices[0].color[0];
+        Test_Check(packet.list.pass_count == 1 && near(shows, turn == 1 ? 1.0f : 0.25f), "the wall shows the light of its frame");
+        R_FramePacketFree(&packet);
+    }
     R_RigClear();
     R_LightsReset();
 }
@@ -1359,13 +1544,13 @@ static void test_level_rig(void) {
                        world->lights->light_count == (dynamic ? 3u : 1u),
                    "the rig lights head the light list");
         if (dynamic) {
-            const R_PointLight *sun = &world->lights->lights[0], *lamp = &world->lights->lights[1];
-            Test_Check(near(sun->inv_radius, 0.0f) && near(sun->color[0], 2.0f) && near(sun->shadow, -1.0f) &&
-                           near(sun->intensity, 1.0f),
+            const MoTechLightRow *sun = &world->lights->lights[0], *lamp = &world->lights->lights[1];
+            Test_Check(near(sun->inverse_range, 0.0f) && near(sun->radiance[0], 6.2831853f) && near(sun->direction[1], -1.0f),
                        "a directional light has no range, its colour carries its strength");
-            Test_Check(near(lamp->inv_radius, 0.005f) && near(lamp->position[2], 3.0f) && near(lamp->spec_scale, -2.0f),
+            Test_Check(near(lamp->inverse_range, 0.005f) && near(lamp->position[2], 3.0f) &&
+                           near(lamp->outer_cosine, -2.0f),
                        "a point light is placed and is no spot");
-            Test_Check(near(world->lights->rig_ambient[1], 0.25f) && near(world->lights->rig_fog_far, 90.0f),
+            Test_Check(near(world->lights->rig_sky[1], 0.25f) && near(world->lights->rig_fog_far, 90.0f),
                        "the ambient and the fog travel with the pass");
         }
         R_FramePacketFree(&packet);
@@ -1466,6 +1651,8 @@ static void run(bool smp) {
     test_checked_table();
     test_multibone_part();
     test_multibone_rotation();
+    test_nearest_bodies_cast();
+    test_level_light();
     test_lights();
     test_vertex_lighting();
     test_sharp_corner();

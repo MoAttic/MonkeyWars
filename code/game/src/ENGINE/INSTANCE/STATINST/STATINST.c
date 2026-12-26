@@ -164,9 +164,9 @@ void Statinst_DrawDistanceFadedModel(PlacedProp *owner) {
     if (instance != 0) {
         LitModel *light = Statinst_RequestLight(owner, instance);
         if (g_menuModelFillEnabled != 0) {
-            Geometry_DrawLevelModel(instance, owner->transform, light, variation);
+            Geometry_DrawLevelModel(instance, owner->transform, light, variation, owner->bake);
         } else {
-            Geometry_QueueLevelModel(instance, owner->transform, light, variation);
+            Geometry_QueueLevelModel(instance, owner->transform, light, variation, owner->bake);
         }
         Cache_UnlockResource(0, instance);
         owner->colorFrame = (u8)g_gameFrameCounter;
@@ -193,9 +193,9 @@ void Statinst_DrawModel(PlacedProp *owner) {
     }
     LitModel *light = Statinst_RequestLight(owner, instance);
     if (g_menuModelFillEnabled != 0) {
-        Geometry_DrawLevelModel(instance, owner->transform, light, variation);
+        Geometry_DrawLevelModel(instance, owner->transform, light, variation, owner->bake);
     } else {
-        Geometry_QueueLevelModel(instance, owner->transform, light, variation);
+        Geometry_QueueLevelModel(instance, owner->transform, light, variation, owner->bake);
     }
     Cache_UnlockResource(0, instance);
     owner->colorFrame = (u8)g_gameFrameCounter;

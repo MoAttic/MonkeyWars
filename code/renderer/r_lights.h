@@ -1,9 +1,10 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* Per-frame dynamic point light and shadow caster sidecar. */
+/* Per-frame dynamic point light sidecar. */
 #ifndef R_LIGHTS_H
 #define R_LIGHTS_H
 
 #include "r_public.h"
+#include "r_shots.h"
 #include <stdint.h>
 
 #ifdef __cplusplus
@@ -11,8 +12,7 @@ extern "C" {
 #endif
 
 enum {
-    R_MAX_DYNAMIC_LIGHTS = 16,
-    R_MAX_SHADOW_CASTERS = 4
+    R_MAX_DYNAMIC_LIGHTS = 16
 };
 
 #define R_LIGHT_WORLD (1u << 0u)
@@ -23,19 +23,20 @@ enum {
 #define R_LIGHT_PICKUP (1u << 5u)
 #define R_LIGHT_FLARE (1u << 6u)
 #define R_LIGHT_MINE (1u << 7u)
-#define R_LIGHT_MELEE (1u << 8u)
 /* Lights only the first person weapon viewmodel (the draws between the weapon markers), never the world, a
  * character or the player model holding the weapon. */
 #define R_LIGHT_VIEWMODEL (1u << 9u)
 /* A steady level glow (lava, r_lava_lights.h). It is the first light a full frame gives up, so it never
  * takes a slot from a combat light. */
 #define R_LIGHT_LAVA (1u << 10u)
+/* A light by the spec (r_shots.h): its intensity is the light one metre away, its colour is linear and it has a size. */
+#define R_LIGHT_SPEC (1u << 11u)
 
 /* Every dynamic light belongs to one of two switches. A light with any of these kinds comes from a weapon (muzzle
- * flashes, shots, blasts, mines, melee and the first person viewmodel) and follows r_weaponDynamicLighting. Every other
+ * flashes, shots, blasts, mines and the first person viewmodel) and follows r_weaponDynamicLighting. Every other
  * light (pickups, hazard glows and the lights actors carry) follows r_propDynamicLighting. */
 #define R_LIGHT_WEAPON_KINDS                                                                                          \
-    (R_LIGHT_SPARK | R_LIGHT_ROCKET | R_LIGHT_MUZZLE | R_LIGHT_FLARE | R_LIGHT_MINE | R_LIGHT_MELEE |                 \
+    (R_LIGHT_SPARK | R_LIGHT_ROCKET | R_LIGHT_MUZZLE | R_LIGHT_FLARE | R_LIGHT_MINE |                                 \
      R_LIGHT_VIEWMODEL)
 
 /* Dramatic Dynamic Lighting: render only boost applied to every light as it is added, plus an afterglow that holds a
@@ -70,10 +71,6 @@ enum {
 #define R_LIGHT_SPEC_DEFAULT 0.42f
 #define R_LIGHT_SPEC_MIN 0.0f
 #define R_LIGHT_SPEC_MAX 1.5f
-#define R_CASTER_RADIUS_MIN 6.0f
-#define R_CASTER_RADIUS_MAX 128.0f
-/* Two casters of one body (it was drawn in two passes) lie closer than half the smaller radius. */
-#define R_CASTER_MERGE_FRACTION 0.5f
 
 /* The level lighting setting (r_levelDynamicLighting). Authentic keeps the game's own baked lighting. Dynamic lights the
  * level by its rig (r_rig.h). The weapon and prop lights have their own switches and show in both. */
@@ -81,9 +78,9 @@ enum {
     R_LIGHT_MODE_AUTHENTIC,
     R_LIGHT_MODE_DYNAMIC
 };
-/* The shadow quality setting (r_shadowQuality), the menu's UI_SHADOW_QUALITY_* values. Off casts no dynamic shadow. Low
- * puts a round disc on the floor under each body. Medium casts a soft shadow on floors, leaning away from its light,
- * and lets the combat lights cast on floors. High casts on every surface. */
+/* The shadow quality setting (r_shadowQuality), the menu's UI_SHADOW_QUALITY_* values. Off casts no dynamic shadow. Every
+ * other tier draws the bodies into a shadow map. They differ in the size of the map, the number of shadows and the
+ * texels an edge reads (r_model.c). */
 enum {
     R_SHADOW_OFF,
     R_SHADOW_LOW,
@@ -100,6 +97,7 @@ typedef struct R_DynamicLight {
     float falloff;
     float wrap;
     float spec_scale;
+    float size; /* world units, of a light with R_LIGHT_SPEC */
     unsigned flags;
     uintptr_t source; /* the game's g_dynamicLightPool node that shines it, 0 for a sidecar light */
 } R_DynamicLight;
@@ -109,8 +107,6 @@ typedef struct R_LightFrame {
     int prop_lighting;   /* r_propDynamicLighting, set in every snapshot */
     int count;
     R_DynamicLight lights[R_MAX_DYNAMIC_LIGHTS];
-    int caster_count;
-    R_ShadowCaster casters[R_MAX_SHADOW_CASTERS];
     float camera_pos[3];
     float camera_fwd[3];
     int has_camera;
@@ -157,13 +153,12 @@ void R_LightsAddWorld(uintptr_t source, float x, float y, float z, float radius,
 void R_LightsUpgradeSource(uintptr_t source, float x, float y, float z, float radius,
                                 float r, float g, float b, float intensity,
                                 float falloff, float wrap, float spec_scale, unsigned flags);
+/* Adds a shot by its row of the spec, or puts it in place of the light added for source. color is linear and share scales the
+ * strength. A share that shows nothing removes the light of source. */
+void R_LightsAddShot(uintptr_t source, const float position[3], const R_Shot *shot, const float color[3], float share);
 /* Remove the light added for source from this frame, for a pool node whose owner shines no sidecar light (a deployed
  * mine or trap, untriggered napalm). A zero source matches nothing. */
 void R_LightsDropSource(uintptr_t source);
-void R_LightsAddCaster(float x, float y, float z, float radius);
-/* A body that only the level rig's shadows need: added as a caster with Level Lighting Dynamic and shadows on, and left
- * out otherwise, so the combat lights of Authentic fall as they did. */
-void R_LightsAddRigCaster(float x, float y, float z, float radius);
 void R_LightsCommitFrame(void);
 /* Commit an empty build frame when no gameplay camera ran (for example on menus), clearing stale gameplay lights. */
 void R_LightsFinishFrame(void);

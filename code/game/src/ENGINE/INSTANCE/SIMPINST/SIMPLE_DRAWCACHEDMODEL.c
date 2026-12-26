@@ -76,17 +76,6 @@ extern int InstHdr_GetActorType(void *prop);
 void Simple_DrawCachedModel(StaticObject *obj) {
     MatrixF matrix;
     void **resource;
-    {
-        const s32 *obj_type = ((const s32 *)(obj->type));
-        if (obj_type != 0 && *obj_type == 8) {
-            const R_ParticleLight *pl = R_PickupLight((unsigned)InstHdr_GetActorType(obj));
-            if (pl != 0) {
-                R_LightsAddEx(obj->position.x, obj->position.y + obj->height, obj->position.z,
-                                   pl->radius, pl->tint[0], pl->tint[1], pl->tint[2], pl->intensity,
-                                   pl->falloff, pl->wrap, pl->spec_scale, pl->flags);
-            }
-        }
-    }
     Geometry_InvalidateMaterialKeys();
     TextLoad_ResetTextureCache();
     resource = Simpinst_RequestModelVariant(obj, obj->model);
@@ -106,7 +95,11 @@ void Simple_DrawCachedModel(StaticObject *obj) {
     R_InterpGlobalRecord((uint64_t)(uintptr_t)obj, R_INTERP_SIMPLE, 0, (uint64_t)(uint32_t)obj->model,
                          (uintptr_t)obj->matrices[g_lightingBufferIndex], (const float *)&matrix, R_INTERP_FLAG_NONE);
     if (*((s32 *)(obj->type)) != 12) {
-        Geometry_DrawModelResource(resource, obj->matrices[g_lightingBufferIndex], 0, obj->lights, 0, obj->material);
+        if (*((s32 *)(obj->type)) == 8) { /* a pickup, which is bright itself and gives no light and no shadow */
+            Geometry_DrawPickupModel(resource, obj->matrices[g_lightingBufferIndex], obj->lights, obj->material);
+        } else {
+            Geometry_DrawModelResource(resource, obj->matrices[g_lightingBufferIndex], 0, obj->lights, 0, obj->material);
+        }
         if (!((uintptr_t)(obj->cached))) {
             Simpinst_SpawnModelEffect(obj, resource);
             ((obj->cached) = (void *)(uintptr_t)(1));

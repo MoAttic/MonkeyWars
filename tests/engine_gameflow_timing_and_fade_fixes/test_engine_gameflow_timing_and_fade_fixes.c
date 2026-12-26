@@ -164,6 +164,11 @@ s32 Menu_CountLiveNodes(void *head) {
 }
 void AdvanceGameClock(GameSession *session) {}
 void Capture_FrameBuilt(int, float, int, int) {}
+int Capture_StillDue(void) { return 0; }
+size_t R_LevelLightWallsLeft(size_t *all);
+size_t R_LevelLightWallsLeft(size_t *all) { return all ? *all = 0 : 0; }
+void R_ModelWeaponLight(void *out);
+void R_ModelWeaponLight(void *out) { (void)out; }
 s32 Cinema_GetPlaybackPauseState(void) {
     return 0;
 }

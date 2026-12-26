@@ -232,9 +232,10 @@ bool R_FramePacketCapture(R_FramePacket *packet, const R_CommandList *source, R_
         const size_t mesh = source->passes[i].has_mesh ? mesh_bound(&source->passes[i].mesh, texels) : 0;
         if (source->passes[i].has_mesh && mesh < 6)
             return false; /* the texture count wrapped the sum */
-        if (mesh > SIZE_MAX / 4 - 4 || bound > SIZE_MAX / 4 - (mesh + 4))
+        /* Beside its mesh a pass has its states, its light set with the lights and the tiles, and its body light. */
+        if (mesh > SIZE_MAX / 4 - 5 || bound > SIZE_MAX / 4 - (mesh + 5))
             return false;
-        bound += mesh + 4;
+        bound += mesh + 5;
     }
     CopyMap map;
     if (!prepare_map(packet, &map, bound))
@@ -244,10 +245,11 @@ bool R_FramePacketCapture(R_FramePacket *packet, const R_CommandList *source, R_
         const R_Pass *pass = &source->passes[i];
         ok = (!pass->has_mesh || note_mesh(&map, &pass->mesh, texels)) &&
              note(&map, pass->draw_states, pass->draw_state_count, sizeof *pass->draw_states) &&
-             note(&map, pass->lights, pass->lights ? 1 : 0, sizeof *pass->lights);
+             note(&map, pass->lights, pass->lights ? 1 : 0, sizeof *pass->lights) &&
+             note(&map, pass->body_light, pass->body_light ? 1 : 0, sizeof *pass->body_light);
         if (ok && pass->lights)
             ok = note(&map, pass->lights->lights, pass->lights->light_count, sizeof *pass->lights->lights) &&
-                 note(&map, pass->lights->casters, pass->lights->caster_count, sizeof *pass->lights->casters);
+                 note(&map, pass->lights->tiles, pass->lights->tile_count, sizeof *pass->lights->tiles);
     }
     size_t used = 0;
     for (size_t i = 0; ok && i < map.count; ++i) {
@@ -285,11 +287,12 @@ bool R_FramePacketCapture(R_FramePacket *packet, const R_CommandList *source, R_
             to->mesh = (R_Mesh){0}; /* a pass without a mesh keeps no pointer into the producer */
         to->draw_states = copy_of(&map, packet->storage, from->draw_states);
         to->lights = copy_of(&map, packet->storage, from->lights);
+        to->body_light = copy_of(&map, packet->storage, from->body_light);
         if (to->lights) {
             R_LightSet *lights = (R_LightSet *)to->lights;
             *lights = *from->lights;
             lights->lights = copy_of(&map, packet->storage, from->lights->lights);
-            lights->casters = copy_of(&map, packet->storage, from->lights->casters);
+            lights->tiles = copy_of(&map, packet->storage, from->lights->tiles);
         }
     }
     return true;

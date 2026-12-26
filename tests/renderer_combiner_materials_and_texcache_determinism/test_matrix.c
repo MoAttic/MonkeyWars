@@ -246,11 +246,11 @@ static uint64_t run(Size size, const Inputs *in, unsigned char fill) {
     preview->scissor_limit[2] = 100.5f;
     preview->scissor_limit[3] = 90.5f;
 
-    static const R_PointLight light = {.position = {0, 0, -3},
-                                       .inv_radius = 0.25f,
-                                       .color = {1, 1, 1},
-                                       .intensity = 1,
-                                       .falloff = 2};
+    static const MoTechLightRow light = {.position = {0, 0, -3},
+                                         .inverse_range = 0.25f,
+                                         .radiance = {1, 1, 1},
+                                         .source_radius = 0.1f,
+                                         .outer_cosine = -2};
     static const R_LightSet lights = {.lights = &light, .light_count = 1, .world_light_count = 1};
     const R_Draw *draws[] = {cloned, cloned, clear_depth, weapon, preview, flat, flat};
     R_CommandList list = {0};

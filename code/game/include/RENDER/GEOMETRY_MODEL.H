@@ -46,6 +46,9 @@ typedef struct GeometryDraw {
     bool blend_forced;      /* true to use blend, false to take it from the part flags */
     bool zbuffer;           /* depth test */
     uint64_t owner;         /* interpolation owner key */
+    uint64_t caster;        /* the body the part belongs to, which casts one shadow, or 0 to cast none */
+    bool bright;            /* shows its own colours at full under the light of a level */
+    uint32_t bake;          /* piece of the level's baked light, counted from 1, or 0 */
     bool level;             /* a placed level prop, welded to the level lattice (renderer/r_weld.h) */
 } GeometryDraw;
 
@@ -144,6 +147,14 @@ uint32_t Geometry_ModelPartFlags(uint32_t key, uint32_t part);
  * @return MOTECH_OK or a negative MoTechStatus code.
  */
 int Geometry_ModelDrawPart(uint32_t key, uint32_t part, const GeometryDraw *draw);
+
+/**
+ * Hands the walls of a placed level prop to the light of the level. Stops the game when they are refused.
+ * @param key Cartridge source key of the loaded model that the prop shows.
+ * @param matrix Packed matrix record that places it.
+ * @param bake Its piece of the baked light, which R_LevelLightWallsWanted asks for.
+ */
+void Geometry_LevelWallsAdd(uint32_t key, const void *matrix, uint32_t bake);
 
 /**
  * Stores a copy of the cartridge section 5 hit-box table for a loaded model key.

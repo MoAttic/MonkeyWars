@@ -26,7 +26,6 @@
 #include "test_check.h"
 #include "test_combiner.h"
 
-extern void Geometry_DrawIntensityMask(void *matrix, s32 pass, u32 alpha);
 extern void Graphu64_ConvertMatrixToFixed(void *, void *);
 extern void Weapon_DrawWeaponLookupModel(struct LevelActor *, struct Dest *, struct ActorRenderSettings *);
 extern void Particle_DrawSprite(Shared_Particle *, GameplayCamera *);
@@ -228,13 +227,13 @@ static void check_level_weld(void)
     Test_Check(kept > 0.19f && kept < 0.21f, "a model draw keeps the corner where the placement puts it");
 
     frame_open();
-    Geometry_DrawLevelModel((void **)&blade, &off, nullptr, 0);
+    Geometry_DrawLevelModel((void **)&blade, &off, nullptr, 0, 0);
     Test_Check(frame_close(1, "a level draw is one pass")->mesh.vertices[0].position[0] == 0.0f,
                "a level draw welds the corner to the lattice");
 
     frame_open();
     Geometry_BeginModelBatch();
-    Geometry_QueueLevelModel((void **)&blade, &off, nullptr, 0);
+    Geometry_QueueLevelModel((void **)&blade, &off, nullptr, 0, 0);
     Geometry_FlushModelBatch();
     Test_Check(frame_close(1, "a queued level draw is one pass")->mesh.vertices[0].position[0] == 0.0f,
                "a queued level draw welds the corner too");
@@ -404,18 +403,6 @@ static void check_ribbon(void)
                "a ribbon with no texture after a textured one shows its vertex colours alone");
 }
 
-/** The shadow mask is black, and its alpha is the texel by the alpha of the draw. */
-static void check_mask(void)
-{
-    frame_open();
-    Geometry_DrawIntensityMask(&placement, 1, 100);
-    const R_Pass *pass = frame_close(1, "a mask is one pass");
-    Test_Check(combiner_shows(&pass->draw_states[0], white, pass->mesh.vertices[0].color, (const float[4]){0, 0, 0, 100}) &&
-                   combiner_shows(&pass->draw_states[0], half_clear, pass->mesh.vertices[0].color,
-                                  (const float[4]){0, 0, 0, 50}),
-               "a shadow mask darkens by its texel and never paints it");
-}
-
 int main(void)
 {
     char root[64];
@@ -456,7 +443,6 @@ int main(void)
     check_flicker();
     check_sprite();
     check_ribbon();
-    check_mask();
 
     R_FramePacketFree(&packet);
     Geometry_ModelsRelease();

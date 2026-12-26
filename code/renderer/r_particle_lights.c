@@ -7,14 +7,14 @@
 #include <stddef.h>
 
 /* Art-directed per-use-case dynamic light profiles across the entire weapon, projectile, impact, explosion,
- * charge cue, flare, melee/red hammer, and arena pickup catalog.
+ * charge cue, flare, and arena pickup catalog.
  *
  * Deployed and waiting ordnance shines no dynamic light (g_dark_types below): mines, traps, turrets and napalm gel
  * that has not been set off. What they turn into when triggered (blasts, discharges, fire) keeps its light.
  *
  * Strictly sorted ascending by `type` (one row per type) for O(log N) binary search.
  * Weapon index mapping decoded from g_weaponInfoByType[0..21] and g_pickupLabelDirectory:
- *   0  WARHAMMER       (melee: held Red Hammer glow + swing surge in g_held_weapon_lights)
+ *   0  WARHAMMER       (melee: shines no light)
  *   1  BOOMERANG       (Razor Wind: P=1044 own, A=1069)
  *   2  TEK CROSSBOW    (Tek Bow: P=1000 own / AI 1200, A=1003 / AI 1201, stuck arrow 86/294)
  *   3  MAG 60          (Emag: P=1009 / AI 1211, A=1073 / AI 1212)
@@ -283,18 +283,6 @@ static const R_ParticleLight g_table[] = {
  * Their triggered forms stay lit: shock discharge 1039, mine clearing pulse 87, blasts 100, 1001, 1002 and 1006. */
 static const unsigned g_dark_types[] = {12, 15, 34, 205, 1007, 1026, 1028, 1034, 1035, 1036, 1038, 1054, 1078};
 
-/* First person shot flashes that light the shooter's own viewmodel (R_LIGHT_VIEWMODEL) on top of the world flash.
- * The weapon pass softens and caps the light a gun takes (f3d_dynamic_lights.h), so a sidearm flash alone barely
- * reaches its own gun. This one is close and strong enough to show on the gun and never lights the room. */
-static const R_ParticleLight g_viewmodel_flash_table[] = {
-    /* W3 Mag 60 primary: bright warm-white pop across the slide and grip */
-    {1009, 150.0f, 3.20f, 1.40f, 0.40f, 1.10f, {1.00f, 0.86f, 0.58f}, 0.80f,
-     R_LIGHT_MUZZLE | R_LIGHT_VIEWMODEL, 0},
-    /* W3 Mag 60 alt burst: matching gold-white strobe */
-    {1073, 156.0f, 3.40f, 1.40f, 0.40f, 1.10f, {1.00f, 0.82f, 0.46f}, 0.80f,
-     R_LIGHT_MUZZLE | R_LIGHT_VIEWMODEL, 0},
-};
-
 /* Subtle, individually color-coded arena pickup glows (sorted strictly ascending by InstHdr_GetActorType id).
  * Low-to-moderate intensity and tight falloff so pickups feel jewel-like and readable without overpowering combat. */
 static const R_ParticleLight g_pickup_table[] = {
@@ -366,21 +354,6 @@ static const R_ParticleLight g_pickup_table[] = {
     {0x1194u, 136.0f, 1.00f, 1.94f, 0.40f, 0.50f, {1.00f, 0.74f, 0.20f}, 1.0f, R_LIGHT_PICKUP, 0},
 };
 
-/* Held weapon lights, one named descriptor per weapon that shines one.
- * The weapon actor's states: 0 reset (PLAYER_RESETPLAYERFORROUND.c), 1 ready (PLAYERAI_RESPAWNFRAGTAGPLAYER.c),
- * 2 release (WEAPON.c, PLAYER_DEATH.c), and from 3 the attack states Weapon_UpdateSpecialFireAndAmmo requests from
- * g_weaponActionRecords. The Warhammer has three attacks, states 3 to 5. */
-static const R_HeldWeaponLight g_held_weapon_lights[] = {
-    /* Warhammer ("Red Hammer", weapon index 0): rich crimson-red energy aura at rest, surging during melee swings.
-     * The hammer head rides at 0.92 of the eye height in the first person view. The aura lights the first person
-     * hammer alone: the character holding it, seen by anyone, is never tinted. */
-    {0, 3, 5, 0.92f,
-     {0u, 205.0f, 1.52f, 1.52f, 0.46f, 0.74f, {1.00f, 0.10f, 0.06f}, 1.0f,
-      R_LIGHT_MELEE | R_LIGHT_SHADOW | R_LIGHT_VIEWMODEL, 0},
-     {0u, 305.0f, 2.42f, 1.38f, 0.54f, 0.88f, {1.00f, 0.13f, 0.08f}, 1.0f,
-      R_LIGHT_MELEE | R_LIGHT_SHADOW | R_LIGHT_VIEWMODEL, 0}},
-};
-
 /* Pool light kinds. An effect light keeps the renderer defaults, as every pool light did before kinds. The player's
  * range lights are a steady directional lamp: a softer curve with little wall wrap so corridors read cleanly without
  * washing out combat lights. The mode light is a wider glow with more wrap and gleam. */
@@ -430,18 +403,6 @@ const unsigned *R_ParticleLightDarkTable(unsigned *count)
     return g_dark_types;
 }
 
-const R_ParticleLight *R_ViewmodelFlashLight(unsigned type)
-{
-    return bsearch_table(g_viewmodel_flash_table, sizeof g_viewmodel_flash_table / sizeof g_viewmodel_flash_table[0],
-                         type);
-}
-
-const R_ParticleLight *R_ViewmodelFlashLightTable(unsigned *count)
-{
-    if (count) *count = (unsigned)(sizeof g_viewmodel_flash_table / sizeof g_viewmodel_flash_table[0]);
-    return g_viewmodel_flash_table;
-}
-
 const R_ParticleLight *R_PickupLightTable(unsigned *count)
 {
     if (count) *count = (unsigned)(sizeof g_pickup_table / sizeof g_pickup_table[0]);
@@ -451,23 +412,6 @@ const R_ParticleLight *R_PickupLightTable(unsigned *count)
 const R_ParticleLight *R_PickupLight(unsigned actor_type)
 {
     return bsearch_table(g_pickup_table, sizeof g_pickup_table / sizeof g_pickup_table[0], actor_type);
-}
-
-const R_HeldWeaponLight *R_HeldWeaponLightFor(int weapon_id)
-{
-    for (size_t i = 0; i < sizeof g_held_weapon_lights / sizeof g_held_weapon_lights[0]; ++i) {
-        if (g_held_weapon_lights[i].weapon_id == weapon_id)
-            return &g_held_weapon_lights[i];
-    }
-    return NULL;
-}
-
-const R_ParticleLight *R_HeldWeaponLightProfile(const R_HeldWeaponLight *weapon, int motion_state)
-{
-    if (weapon == NULL)
-        return NULL;
-    const int swinging = motion_state >= weapon->attack_state_first && motion_state <= weapon->attack_state_last;
-    return swinging ? &weapon->view_swing : &weapon->view_idle;
 }
 
 const R_WorldLightProfile *R_WorldLightProfileFor(unsigned kind)

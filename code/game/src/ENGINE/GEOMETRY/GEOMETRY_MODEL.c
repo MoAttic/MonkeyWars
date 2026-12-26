@@ -514,6 +514,9 @@ int Geometry_ModelDrawPart(uint32_t key, uint32_t part, const GeometryDraw *draw
     memcpy(state.env, look.env, sizeof state.env);
     state.zbuffer = draw->zbuffer;
     state.owner = draw->owner;
+    state.caster = draw->caster;
+    state.bake = draw->bake;
+    state.bright = draw->bright;
     state.level = draw->level;
     state.variation = draw->variation == GEOMETRY_VARIATION_FLICKER
                           ? flicker_image(&pack->materials[material], &entry->flicker[material])
@@ -566,4 +569,12 @@ uint32_t Geometry_ModelBlockKey(const void *pack) {
 void Geometry_ModelBlockWrite(void *pack, uint32_t key) {
     const uint32_t words[2] = {GEOMETRY_MODEL_BLOCK_MAGIC, key};
     memcpy(pack, words, sizeof words);
+}
+
+void Geometry_LevelWallsAdd(uint32_t key, const void *matrix, uint32_t bake) {
+    float world[16];
+    Graphu64_UnpackFixedMatrix(world, (void *)matrix);
+    const int status = R_ModelWallsAdd(loaded_entry(key)->handle, world, bake);
+    if (status != MOTECH_OK)
+        G_Fatal("Geometry: the walls of model key %u were refused, status %d", key, status);
 }

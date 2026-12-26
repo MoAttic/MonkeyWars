@@ -4,6 +4,7 @@
  * This unit includes no game header: a stand in that takes no argument and returns nothing is
  * enough for a direct call. The tuning values are the ones of code/game/src/DATA/NATIVE.
  */
+#include <stddef.h>
 #include <stdint.h>
 
 #define QUIET(name)                                                                                \
@@ -30,6 +31,12 @@ QUIET(Cache_SendCompletionMessage)
 QUIET(Cache_SetResourceActivityState)
 QUIET(Camera_UpdateViewportLayoutAndBounds)
 QUIET(Capture_FrameBuilt)
+int Capture_StillDue(void);
+int Capture_StillDue(void) { return 0; }
+size_t R_LevelLightWallsLeft(size_t *all);
+size_t R_LevelLightWallsLeft(size_t *all) { return all ? *all = 0 : 0; }
+void R_ModelWeaponLight(void *out);
+void R_ModelWeaponLight(void *out) { (void)out; }
 QUIET(Cinema_EndSequence)
 QUIET(Cinema_RequestSequenceFade)
 QUIET(ClearDepthRect)

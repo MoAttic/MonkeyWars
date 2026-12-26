@@ -101,7 +101,7 @@ static void test_full_light_pool_and_reuse(void) {
 
     R_LightsReset();
     R_LightsSnapshot(&frame);
-    Test_Check(frame.count == 0 && frame.caster_count == 0 && !frame.has_camera, "a reset empties the frame");
+    Test_Check(frame.count == 0 && !frame.has_camera, "a reset empties the frame");
     begin_at_origin();
     add_white(0.0f, 100.0f, 1.0f, R_LIGHT_WORLD);
     Test_Check(commit().count == 1, "the pool is used again, with no afterglow of the old lights");
@@ -138,44 +138,6 @@ static void test_camera_edges(void) {
                    "an unusable direction looks ahead");
     }
     R_LightsSnapshot(NULL);
-}
-
-static void test_casters(void) {
-    R_LightsReset();
-    R_LightsBeginFrame();
-    R_LightsAddCaster(NAN, 0.0f, 0.0f, 32.0f);
-    R_LightsAddCaster(0.0f, INFINITY, 0.0f, 32.0f);
-    R_LightsAddCaster(0.0f, 0.0f, -INFINITY, 32.0f);
-    R_LightsAddCaster(0.0f, 0.0f, 0.0f, NAN);
-    R_LightsAddCaster(0.0f, 0.0f, 0.0f, INFINITY);
-    R_LightsAddCaster(0.0f, 0.0f, 0.0f, -32.0f);
-    R_LightsAddCaster(0.0f, 0.0f, 0.0f, 3.9f);
-    Test_Check(commit().caster_count == 0, "no broken or tiny caster");
-
-    R_LightsBeginFrame();
-    for (int i = 0; i < R_MAX_SHADOW_CASTERS; ++i)
-        R_LightsAddCaster((float)(i + 1) * 1000.0f, 0.0f, 0.0f, 4.0f);
-    R_LightsAddCaster(1.0f, 0.0f, 0.0f, 32.0f);
-    R_LightFrame frame = commit();
-    Test_Check(frame.caster_count == R_MAX_SHADOW_CASTERS && frame.casters[0].position[0] == 1000.0f,
-               "with no camera a full list keeps what it has");
-    Test_Check(frame.casters[0].radius == R_CASTER_RADIUS_MIN, "a small caster grows to the least");
-
-    begin_at_origin();
-    for (int i = 0; i < R_MAX_SHADOW_CASTERS; ++i)
-        R_LightsAddCaster(FLT_MAX / (float)(i + 1), 0.0f, 0.0f, FLT_MAX);
-    for (int i = 0; i < R_MAX_SHADOW_CASTERS; ++i)
-        R_LightsAddCaster((float)(i + 1) * 1000.0f, 0.0f, 0.0f, 32.0f);
-    R_LightsAddCaster(FLT_MAX, 0.0f, 0.0f, 32.0f);
-    R_LightsAddCaster(1000.0f, 0.0f, 0.0f, 64.0f);
-    frame = commit();
-    Test_Check(frame.caster_count == R_MAX_SHADOW_CASTERS, "the list stays full");
-    for (int i = 0; i < frame.caster_count; ++i)
-        Test_Check(frame.casters[i].position[0] <= 4000.0f, "near casters replace the far ones");
-    float widest = 0.0f;
-    for (int i = 0; i < frame.caster_count; ++i)
-        widest = fmaxf(widest, frame.casters[i].radius);
-    Test_Check(widest == 64.0f, "a second pass of one body widens its caster");
 }
 
 static void test_sources(void) {
@@ -367,10 +329,7 @@ static void test_particle_tables(void) {
     table = R_PickupLightTable(&count);
     Test_Check(R_PickupLightTable(NULL) == table, "the pickup count is optional");
     check_table(table, count, R_PickupLight);
-    table = R_ViewmodelFlashLightTable(&count);
-    Test_Check(R_ViewmodelFlashLightTable(NULL) == table, "the flash count is optional");
-    check_table(table, count, R_ViewmodelFlashLight);
-    Test_Check(!R_ParticleLightFor(0u) && !R_PickupLight(0u) && !R_ViewmodelFlashLight(0u), "type zero shines none");
+    Test_Check(!R_ParticleLightFor(0u) && !R_PickupLight(0u), "type zero shines none");
 
     const unsigned *dark = R_ParticleLightDarkTable(&count);
     Test_Check(count > 0 && R_ParticleLightDarkTable(NULL) == dark, "the dark list");
@@ -381,20 +340,7 @@ static void test_particle_tables(void) {
     Test_Check(!R_ParticleLightDark(0u) && !R_ParticleLightDark(UINT_MAX), "outside the dark list");
 }
 
-static void test_held_and_world_profiles(void) {
-    Test_Check(!R_HeldWeaponLightFor(-1) && !R_HeldWeaponLightFor(INT_MIN) && !R_HeldWeaponLightFor(INT_MAX),
-               "no such weapon");
-    const R_HeldWeaponLight *hammer = R_HeldWeaponLightFor(0);
-    Test_Check(hammer != NULL, "the hammer glows");
-    if (hammer) {
-        Test_Check(R_HeldWeaponLightProfile(hammer, INT_MIN) == &hammer->view_idle &&
-                       R_HeldWeaponLightProfile(hammer, INT_MAX) == &hammer->view_idle,
-                   "a broken state rests");
-        Test_Check(R_HeldWeaponLightProfile(hammer, hammer->attack_state_first) == &hammer->view_swing &&
-                       R_HeldWeaponLightProfile(hammer, hammer->attack_state_last) == &hammer->view_swing,
-                   "both ends of the swing");
-    }
-    Test_Check(!R_HeldWeaponLightProfile(NULL, 3), "no weapon");
+static void test_world_profiles(void) {
     for (unsigned kind = 0; kind < R_WORLD_LIGHT_KIND_COUNT; ++kind)
         Test_Check(R_WorldLightProfileFor(kind) != NULL, "every kind has a profile");
     Test_Check(!R_WorldLightProfileFor(R_WORLD_LIGHT_KIND_COUNT) && !R_WorldLightProfileFor(UINT_MAX),
@@ -433,14 +379,13 @@ int main(void) {
     test_full_light_pool_and_reuse();
     test_spark_saturation();
     test_camera_edges();
-    test_casters();
     test_sources();
     test_settings_and_tail();
     test_lava_broken_polygons();
     test_lava_full_table_and_reuse();
     test_lava_light_profile();
     test_particle_tables();
-    test_held_and_world_profiles();
+    test_world_profiles();
     test_flare_decay();
     R_LightsReset();
     R_LavaReset();

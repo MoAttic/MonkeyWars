@@ -21,14 +21,12 @@ static void test_defaults_and_toggle(void)
     R_LightsBeginFrame();
     R_LightsSetCamera((const float[3]){10.0f, 20.0f, 30.0f}, (const float[3]){0.0f, 0.0f, -1.0f});
     R_LightsAdd(12.0f, 20.0f, 10.0f, 180.0f, 1.0f, 0.5f, 0.1f, 1.4f, R_LIGHT_ROCKET | R_LIGHT_SHADOW);
-    R_LightsAddCaster(15.0f, 20.0f, 0.0f, 32.0f);
     R_LightsCommitFrame();
 
     R_LightFrame snap;
     R_LightsSnapshot(&snap);
     CHECK(snap.weapon_lighting == 1 && snap.prop_lighting == 1);
     CHECK(snap.count == 1);
-    CHECK(snap.caster_count == 1);
     CHECK(near_enough(snap.lights[0].falloff, R_LIGHT_FALLOFF_DEFAULT));
     CHECK(near_enough(snap.lights[0].wrap, R_LIGHT_WRAP_DEFAULT));
     CHECK(near_enough(snap.lights[0].spec_scale, R_LIGHT_SPEC_DEFAULT));
@@ -51,7 +49,7 @@ static void test_defaults_and_toggle(void)
 static void test_layers_switch_independently(void)
 {
     static const unsigned weapon[] = {R_LIGHT_MUZZLE, R_LIGHT_SPARK, R_LIGHT_ROCKET, R_LIGHT_FLARE,
-                                      R_LIGHT_MINE, R_LIGHT_MELEE | R_LIGHT_VIEWMODEL,
+                                      R_LIGHT_MINE, R_LIGHT_VIEWMODEL,
                                       R_LIGHT_WORLD | R_LIGHT_ROCKET | R_LIGHT_SHADOW};
     static const unsigned prop[] = {R_LIGHT_PICKUP, R_LIGHT_LAVA, R_LIGHT_WORLD | R_LIGHT_SHADOW};
     for (size_t i = 0; i < sizeof weapon / sizeof weapon[0]; ++i)
@@ -128,10 +126,6 @@ static void test_capacity_and_priority(void)
     }
     /* Close bright muzzle flash must displace a weak distant world light. */
     R_LightsAdd(0.0f, 0.0f, -20.0f, 230.0f, 1.0f, 0.75f, 0.35f, 1.6f, R_LIGHT_MUZZLE | R_LIGHT_SHADOW);
-    /* Add 6 shadow casters: only the 4 closest to camera survive. */
-    for (int i = 0; i < 6; ++i) {
-        R_LightsAddCaster(0.0f, 0.0f, -100.0f * (float)(6 - i), 32.0f);
-    }
     R_LightsCommitFrame();
 
     R_LightFrame snap;
@@ -142,34 +136,29 @@ static void test_capacity_and_priority(void)
         if (snap.lights[i].flags & R_LIGHT_MUZZLE) found_muzzle = 1;
     }
     CHECK(found_muzzle == 1);
-    CHECK(snap.caster_count == R_MAX_SHADOW_CASTERS);
-    for (int i = 0; i < snap.caster_count; ++i) {
-        CHECK(fabsf(snap.casters[i].position[2]) <= 401.0f);
-    }
 }
 
 static void test_menu_frame_clears_stale_lights(void)
 {
     R_LightsReset();
-    /* Gameplay frame commits a light and a shadow caster. */
+    /* Gameplay frame commits a light. */
     R_LightsBeginFrame();
     R_LightsSetCamera((const float[3]){0.0f, 0.0f, 0.0f}, (const float[3]){0.0f, 0.0f, -1.0f});
     R_LightsAdd(0.0f, 0.0f, -50.0f, 120.0f, 1.0f, 0.5f, 0.2f, 1.0f, R_LIGHT_MUZZLE);
-    R_LightsAddCaster(0.0f, 0.0f, -80.0f, 24.0f);
     R_LightsCommitFrame();
     /* Finishing a frame that already committed must preserve gameplay lights. */
     R_LightsFinishFrame();
 
     R_LightFrame snap;
     R_LightsSnapshot(&snap);
-    CHECK(snap.count == 1 && snap.caster_count == 1);
+    CHECK(snap.count == 1);
 
     /* Menu frame runs begin_frame() without commit_frame() (no CAMERA.c): finish_frame() must
      * flush the empty build so stale gameplay lights cannot show over a menu. */
     R_LightsBeginFrame();
     R_LightsFinishFrame();
     R_LightsSnapshot(&snap);
-    CHECK(snap.count == 0 && snap.caster_count == 0);
+    CHECK(snap.count == 0);
 }
 
 /* The worth rule never reads a combat kind: two lights alike but for their flags are equal, and the nearer or stronger
@@ -214,21 +203,6 @@ static void test_spark_merge_by_radius(void)
     CHECK(snap.count == 3);
     /* Two lights of boosted intensity 1.5 add in power: sqrt(2) * 1.5. */
     CHECK(fabsf(snap.lights[0].intensity - 1.5f * sqrtf(2.0f)) < 1e-3f);
-}
-
-/* One body drawn twice is one caster, by the body's own size. */
-static void test_caster_merge_by_radius(void)
-{
-    R_LightsReset();
-    R_LightsBeginFrame();
-    R_LightsAddCaster(0.0f, 0.0f, 0.0f, 30.0f);
-    R_LightsAddCaster(10.0f, 0.0f, 0.0f, 40.0f);
-    R_LightsAddCaster(100.0f, 0.0f, 0.0f, 30.0f);
-    R_LightsCommitFrame();
-    R_LightFrame snap;
-    R_LightsSnapshot(&snap);
-    CHECK(snap.caster_count == 2);
-    CHECK(near_enough(snap.casters[0].radius, 40.0f));
 }
 
 static int near(float a, float b) { return fabsf(a - b) < 1e-3f; }
@@ -679,44 +653,6 @@ static void test_modes_and_shadow_quality(void)
     CHECK(R_LightsBumpMaps() == 1);
 }
 
-/* A rig caster joins the frame only with Level Lighting Dynamic and shadows on. */
-static void test_rig_caster_needs_dynamic_and_shadows(void)
-{
-    static const struct {
-        int mode, quality, casters;
-    } rows[] = {{R_LIGHT_MODE_AUTHENTIC, R_SHADOW_LOW, 0},
-                {R_LIGHT_MODE_DYNAMIC, R_SHADOW_OFF, 0},
-                {R_LIGHT_MODE_DYNAMIC, R_SHADOW_LOW, 1}};
-    for (size_t i = 0; i < sizeof rows / sizeof rows[0]; ++i) {
-        R_LightFrame snap;
-        R_LightsReset();
-        R_LightsSetMode(rows[i].mode);
-        R_LightsSetShadowQuality(rows[i].quality);
-        R_LightsBeginFrame();
-        R_LightsAddRigCaster(1.0f, 2.0f, 3.0f, 32.0f);
-        R_LightsCommitFrame();
-        R_LightsSnapshot(&snap);
-        CHECK(snap.caster_count == rows[i].casters);
-    }
-    R_LightsReset();
-}
-
-/* With the weapon and prop lights off, the rig's sun still gets the bodies that cast its shadows. */
-static void test_rig_keeps_casters_with_other_lights_off(void)
-{
-    R_LightFrame snap;
-    R_LightsReset();
-    R_LightsBeginFrame();
-    R_LightsAddCaster(1.0f, 2.0f, 3.0f, 20.0f);
-    R_LightsCommitFrame();
-    R_LightsSetWeaponLighting(0);
-    R_LightsSetPropLighting(0);
-    R_LightsSetMode(R_LIGHT_MODE_DYNAMIC);
-    R_LightsSnapshot(&snap);
-    CHECK(snap.count == 0 && snap.caster_count == 1);
-    R_LightsReset();
-}
-
 /* A NaN or infinite color, camera or vertex never reaches a frame, and huge coordinates add no lava. */
 static void test_non_finite_input_is_refused(void)
 {
@@ -790,8 +726,6 @@ int main(void)
     test_non_finite_input_is_refused();
     test_afterglow_across_frame_rates();
     test_modes_and_shadow_quality();
-    test_rig_caster_needs_dynamic_and_shadows();
-    test_rig_keeps_casters_with_other_lights_off();
     test_layers_switch_independently();
     test_lava_clusters_and_budget();
     test_lava_selects_nearest_in_reach();
@@ -808,7 +742,6 @@ int main(void)
     test_menu_frame_clears_stale_lights();
     test_worth_ignores_kind();
     test_spark_merge_by_radius();
-    test_caster_merge_by_radius();
     test_extended_params_and_clamping();
     test_upgrade_source_replaces_without_double_lighting();
     test_pickup_lights_have_no_phantom_afterglow();

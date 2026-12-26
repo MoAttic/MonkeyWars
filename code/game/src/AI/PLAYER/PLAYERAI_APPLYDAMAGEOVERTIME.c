@@ -40,7 +40,6 @@ extern int use_hd_actor_weapon_models(int computer, int player_weapon_class_mode
 
 
 
-extern void GameObject_DrawBlobShadow(void *actor, CVector3 *offset, s32 raised);
 
 
 
@@ -132,31 +131,15 @@ after:
 #line 114
 }
 
-void Playerai_DrawCachedModelAndShadow(void *actorIn, s32 shadowMode) {
-    CVector3 viewOffset;
+void Playerai_RefreshCachedModelBounds(void *actorIn) {
     void *animationResource;
-    SharedPlayer *actor;
-    GameplayCamera *message;
     LevelActor *object = actorIn;
 
     if ((u32)object->flags & 0x40000u) {
         animationResource = Cache_RequestResource(0, object->resource, object->resource, object->resourceFlags, 4, 0, 0, g_playerModelResourceTag, 1);
         if (animationResource != 0) {
-            actor = ((SharedPlayer *)(object->behavior.animation));
-#line 127
             Gobjinst_UpdateModelBounds(actorIn, GetPackSection(((void *)(*(void **)animationResource)), 0));
 #line 128
-            if (shadowMode != 0) {
-                message = ((GameplayCamera *)(actor->view));
-#line 130
-                if (message != 0) {
-                    viewOffset.x = message->position.x - object->position0.x;
-                    viewOffset.y = 0.0f;
-                    viewOffset.z = (((GameplayCamera *)(actor->view)))->position.z - object->position0.z;
-#line 134
-                    GameObject_DrawBlobShadow(actorIn, &viewOffset, shadowMode);
-                }
-            }
             Cache_UnlockResource(0, animationResource);
         }
     }

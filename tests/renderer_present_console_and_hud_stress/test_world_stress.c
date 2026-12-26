@@ -381,39 +381,6 @@ static void light_camera_and_casters(void) {
         Test_Check(f.has_camera && f.camera_fwd[0] == 0.0f && f.camera_fwd[2] == -1.0f,
                    "a forward without a length looks down -z");
     }
-
-    begin_lights();
-    R_LightsAddCaster(0, 0, 0, nextafterf(4.0f, 0.0f));
-    R_LightsAddCaster(NAN, 0, 0, 10);
-    R_LightsAddCaster(0, INFINITY, 0, 10);
-    R_LightsAddCaster(0, 0, 0, INFINITY);
-    Test_Check(commit_frame().caster_count == 0, "hostile casters are dropped");
-    begin_lights();
-    R_LightsAddCaster(0, 0, 0, 10);
-    R_LightsAddCaster(5.0f, 0, 0, 10); /* at half the radius: two bodies */
-    R_LightsAddCaster(100.0f, 0, 0, 4);
-    R_LightsAddCaster(102.0f, 0, 0, 1000.0f); /* one body, which takes the larger radius */
-    R_LightFrame f = commit_frame();
-    Test_Check(f.caster_count == 3 && f.casters[2].radius == R_CASTER_RADIUS_MAX,
-               "casters merge strictly inside");
-
-    begin_lights();
-    for (int i = 1; i <= 6; ++i)
-        R_LightsAddCaster((float)i * 100.0f, 0, 0, 10);
-    f = commit_frame();
-    Test_Check(f.caster_count == R_MAX_SHADOW_CASTERS && f.casters[3].position[0] == 400.0f,
-               "without a camera the first four stay");
-    begin_lights();
-    R_LightsSetCamera(eye, zero);
-    for (int i = 6; i >= 1; --i)
-        R_LightsAddCaster((float)i * 100.0f, 0, 0, 10);
-    R_LightsAddCaster(-400.0f, 0, 0, 10);
-    f = commit_frame();
-    float sum = 0.0f;
-    for (int i = 0; i < f.caster_count && i < R_MAX_SHADOW_CASTERS; ++i)
-        sum += f.casters[i].position[0];
-    Test_Check(f.caster_count == R_MAX_SHADOW_CASTERS && sum == 1000.0f,
-               "the nearest four stay, a tie changes none");
 }
 
 static void light_lifetimes(void) {

@@ -6,18 +6,22 @@
  * is the same picture as the SDL_GPU device draws. Textures keep UV (0,0) at the first row. Frames render into an
  * offscreen target of the window size times the render scale (or a fixed size), optionally multisampled, resolved into a
  * plain target, and filtered to the window. A capture reads the resolved target, so it is the same on every screen. GLES
- * 3.0 has no storage buffers, so the lights and shadow casters are RGBA32F data textures read with texelFetch, and the
+ * 3.0 has no storage buffers, so the lights and shadow tiles are RGBA32F data textures read with texelFetch, and the
  * normals of a lit pass are a vertex stream. Neither list has a fixed count.
  *
  * The GL context is current on one thread at a time. bind_thread and unbind_thread hand it over (r_smp), and a call
  * made on a thread that holds nothing takes the context for the length of the call and gives it back.
  */
 #include "sys_gpu.h"
+#include "sys_gpu_light.h"
 #include "sys_local.h"
 #include "sys_noise_seed.h"
 #include "sys_video_policy.h"
 #include "renderer/r_present.h"
+#include "renderer/r_draw.h"
 #include "renderer/r_public.h"
+#include "shadow_frag.h"
+#include "shadow_vert.h"
 #include "triangle_frag.h"
 #include "triangle_vert.h"
 #include <GLES3/gl3.h>
@@ -37,12 +41,16 @@ static GLuint samplers[3][3][2];
 static GLuint target_fbo, target_color, target_depth;
 static GLuint msaa_fbo, msaa_color_rb, msaa_depth_rb;
 static GLuint white_texture;
-static GLuint light_texture, caster_texture;
-static GLsizei light_rows, caster_rows;
+static GLuint light_texture, tile_texture;
+static GLsizei light_rows, tile_rows;
+/* The shadow atlas: the bodies of the frame as its lights see them, one square a light and body (motech/shadow.h). */
+static GLuint shadow_program, shadow_fbo, shadow_atlas, shadow_tile_block, shadow_cut_block;
+static uint32_t shadow_side;
 enum { kDataWidth = 1024 };
 static GLuint *textures;
 static size_t texture_count;
-static GLint color_location, light_location, caster_location;
+static GLint color_location, light_location, tile_location, atlas_location, shadow_color_location;
+static GLint bake_light_location, bake_visibility_location;
 static int target_width, target_height, target_samples;
 static bool target_ready;
 static int max_texture_size = 4096, max_samples = 1;
@@ -436,7 +444,23 @@ static bool gpu_open(SDL_Window *win, bool headless, char *error, size_t size) {
     glUniformBlockBinding(program, material_index, 1);
     color_location = glGetUniformLocation(program, "color_texture");
     light_location = glGetUniformLocation(program, "light_data");
-    caster_location = glGetUniformLocation(program, "caster_data");
+    tile_location = glGetUniformLocation(program, "tile_data");
+    atlas_location = glGetUniformLocation(program, "shadow_atlas");
+    bake_light_location = glGetUniformLocation(program, "bake_light");
+    bake_visibility_location = glGetUniformLocation(program, "bake_visibility");
+    shadow_program = link_program(shadow_vert, sizeof(shadow_vert), shadow_frag, sizeof(shadow_frag));
+    if (!shadow_program)
+        return Sys_VideoFail("compile and link the shadow program");
+    const GLuint tile_index = glGetUniformBlockIndex(shadow_program, "Tile");
+    const GLuint cut_index = glGetUniformBlockIndex(shadow_program, "Cut");
+    if (tile_index == GL_INVALID_INDEX || cut_index == GL_INVALID_INDEX)
+        return Sys_VideoFail("find the shadow uniform blocks");
+    glUniformBlockBinding(shadow_program, tile_index, 2);
+    glUniformBlockBinding(shadow_program, cut_index, 3);
+    shadow_color_location = glGetUniformLocation(shadow_program, "color_texture");
+    glGenBuffers(1, &shadow_tile_block);
+    glGenBuffers(1, &shadow_cut_block);
+    glGenFramebuffers(1, &shadow_fbo);
     glGenVertexArrays(1, &vao);
     glGenBuffers(1, &vertex_buffer);
     glGenBuffers(1, &index_buffer);
@@ -449,7 +473,7 @@ static bool gpu_open(SDL_Window *win, bool headless, char *error, size_t size) {
     glEnableVertexAttribArray(1);
     glEnableVertexAttribArray(2);
     light_texture = make_data_texture();
-    caster_texture = make_data_texture();
+    tile_texture = make_data_texture();
     static const GLint wrap[3] = {GL_REPEAT, GL_CLAMP_TO_EDGE, GL_MIRRORED_REPEAT};
     for (int u = 0; u < 3; ++u)
         for (int v = 0; v < 3; ++v)
@@ -545,6 +569,86 @@ static GLenum blend_factor_dst(uint32_t mode, bool color) {
 }
 
 /**
+ * Draws the bodies of the frame into the shadow atlas, each tile as its light sees its body. The vertex array is bound.
+ *
+ * @param passes The passes, whose vertices and indices are uploaded.
+ * @param pass_count Their count.
+ * @param vertex_offsets Each pass's byte offset in the vertex buffer.
+ * @param index_offsets Each pass's byte offset in the index buffer.
+ * @param set The light set of the frame, with at least one tile.
+ * @return True when drawn.
+ */
+static bool draw_shadows(const R_Pass *passes, size_t pass_count, const uint32_t *vertex_offsets,
+                         const uint32_t *index_offsets, const R_LightSet *set) {
+    glActiveTexture(GL_TEXTURE0);
+    glBindFramebuffer(GL_FRAMEBUFFER, shadow_fbo);
+    if (shadow_side != set->atlas_side) {
+        const GLsizei side = (GLsizei)set->atlas_side;
+        glDeleteTextures(1, &shadow_atlas);
+        shadow_atlas = make_data_texture();
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT24, side, side, 0, GL_DEPTH_COMPONENT, GL_UNSIGNED_INT, NULL);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, shadow_atlas, 0);
+        const GLenum none = GL_NONE;
+        glDrawBuffers(1, &none);
+        glReadBuffer(GL_NONE);
+        if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE)
+            return Sys_VideoFail("make the shadow atlas");
+        shadow_side = set->atlas_side;
+    }
+    glUseProgram(shadow_program);
+    glUniform1i(shadow_color_location, 0);
+    glDisable(GL_SCISSOR_TEST);
+    glDisable(GL_BLEND);
+    glDisable(GL_CULL_FACE); /* both sides of a face cast, so a thin or open part leaves no hole */
+    glEnable(GL_DEPTH_TEST);
+    glDepthFunc(GL_LESS);
+    glDepthMask(GL_TRUE);
+    glDepthRangef(0.0f, 1.0f);
+    glClearDepthf(1.0f);
+    glClear(GL_DEPTH_BUFFER_BIT);
+    for (size_t t = 0; t < set->tile_count; ++t) {
+        const MoTechShadowTile *tile = &set->tiles[t];
+        const float side = (float)set->atlas_side;
+        /* The prologue turns clip space over, so row 0 of the atlas is its top on this device too. */
+        glViewport((GLint)(tile->offset[0] * side), (GLint)(tile->offset[1] * side), (GLsizei)(tile->scale[0] * side),
+                   (GLsizei)(tile->scale[1] * side));
+        for (size_t p = 0; p < pass_count; ++p) {
+            const R_Pass *body = &passes[p];
+            if (body->shadow_caster == 0 || !body->has_mesh || body->shadow_caster != (uint32_t)tile->caster)
+                continue;
+            float to_clip[16];
+            R_MatrixMultiply(to_clip, tile->world_to_clip, body->model);
+            glBindBuffer(GL_UNIFORM_BUFFER, shadow_tile_block);
+            glBufferData(GL_UNIFORM_BUFFER, (GLsizeiptr)sizeof(to_clip), to_clip, GL_STREAM_DRAW);
+            glBindBufferBase(GL_UNIFORM_BUFFER, 2, shadow_tile_block);
+            glBindBuffer(GL_ARRAY_BUFFER, vertex_buffer);
+            glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(R_Vertex),
+                                  (const void *)((size_t)vertex_offsets[p] + offsetof(R_Vertex, position)));
+            glVertexAttribPointer(1, 4, GL_FLOAT, GL_FALSE, sizeof(R_Vertex),
+                                  (const void *)((size_t)vertex_offsets[p] + offsetof(R_Vertex, color)));
+            glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, sizeof(R_Vertex),
+                                  (const void *)((size_t)vertex_offsets[p] + offsetof(R_Vertex, uv)));
+            glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, index_buffer);
+            for (size_t i = 0; i < body->mesh.batch_count; ++i) {
+                const R_Batch *batch = &body->mesh.batches[i];
+                const uint32_t image = body->mesh.materials[batch->material_index].texture_index;
+                const R_DrawState state = Sys_GpuBatchState(body, batch);
+                const float cut[4] = {Sys_GpuCastCutoff(&state), 0.0f, Sys_GpuTileScale(state.tile_shift_s),
+                                      Sys_GpuTileScale(state.tile_shift_t)};
+                glBindBuffer(GL_UNIFORM_BUFFER, shadow_cut_block);
+                glBufferData(GL_UNIFORM_BUFFER, (GLsizeiptr)sizeof(cut), cut, GL_STREAM_DRAW);
+                glBindBufferBase(GL_UNIFORM_BUFFER, 3, shadow_cut_block);
+                glBindTexture(GL_TEXTURE_2D, image == R_TEXTURE_NONE ? white_texture : textures[image]);
+                glBindSampler(0, samplers[state.sampler.wrap_u][state.sampler.wrap_v][R_FILTER_NEAREST]);
+                glDrawElements(GL_TRIANGLES, (GLsizei)batch->index_count, GL_UNSIGNED_INT,
+                               (const void *)((size_t)index_offsets[p] + (size_t)batch->first_index * sizeof(uint32_t)));
+            }
+        }
+    }
+    return true;
+}
+
+/**
  * Draws the frame into the target under the context.
  *
  * @param commands The frame.
@@ -591,6 +695,8 @@ static bool draw_held(const R_CommandList *commands) {
     uint32_t *normal_offsets = offsets + pass_count * 2;
     uint64_t vertex_total = 0, index_total = 0, normal_total = 0;
     const R_LightSet *light_set_of_frame = NULL;
+    if (!Sys_GpuFrameLights(passes, pass_count, &light_set_of_frame))
+        return Sys_VideoFail("the lit passes of one frame must share one light set");
     for (size_t p = 0; p < pass_count; ++p) {
         vertex_offsets[p] = (uint32_t)vertex_total;
         index_offsets[p] = (uint32_t)index_total;
@@ -599,12 +705,8 @@ static bool draw_held(const R_CommandList *commands) {
             continue;
         vertex_total += (uint64_t)passes[p].mesh.vertex_count * sizeof(R_Vertex);
         index_total += (uint64_t)passes[p].mesh.index_count * sizeof(uint32_t);
-        if (passes[p].lit) {
-            if (light_set_of_frame && light_set_of_frame != passes[p].lights)
-                return Sys_VideoFail("the lit passes of one frame must share one light set");
-            light_set_of_frame = passes[p].lights;
+        if (passes[p].lit)
             normal_total += (uint64_t)passes[p].mesh.vertex_count * 3u * sizeof(float);
-        }
     }
     if (vertex_total > INT32_MAX || index_total > INT32_MAX || normal_total > INT32_MAX)
         return Sys_VideoFail("mesh upload larger than a GL buffer");
@@ -635,33 +737,50 @@ static bool draw_held(const R_CommandList *commands) {
     }
     if (light_set_of_frame) {
         if (!upload_data_texture(light_texture, &light_rows, (const float *)light_set_of_frame->lights,
-                                 (uint64_t)light_set_of_frame->light_count * 3u) ||
-            !upload_data_texture(caster_texture, &caster_rows, (const float *)light_set_of_frame->casters,
-                                 (uint64_t)light_set_of_frame->caster_count))
+                                 (uint64_t)light_set_of_frame->light_count * 4u) ||
+            !upload_data_texture(tile_texture, &tile_rows, (const float *)light_set_of_frame->tiles,
+                                 (uint64_t)light_set_of_frame->tile_count * 7u))
             return false;
-    } else if (!light_rows || !caster_rows) {
+        if (light_set_of_frame->tile_count &&
+            !draw_shadows(passes, pass_count, vertex_offsets, index_offsets, light_set_of_frame))
+            return false;
+    } else if (!light_rows || !tile_rows) {
         if (!upload_data_texture(light_texture, &light_rows, NULL, 0) ||
-            !upload_data_texture(caster_texture, &caster_rows, NULL, 0))
+            !upload_data_texture(tile_texture, &tile_rows, NULL, 0))
             return false;
     }
     glUseProgram(program);
     glUniform1i(color_location, 0);
     glUniform1i(light_location, 1);
-    glUniform1i(caster_location, 2);
+    glUniform1i(tile_location, 2);
+    glUniform1i(atlas_location, 3);
+    glUniform1i(bake_light_location, 4);
+    glUniform1i(bake_visibility_location, 5);
     glBindBufferBase(GL_UNIFORM_BUFFER, 0, camera_block);
     glBindBufferBase(GL_UNIFORM_BUFFER, 1, material_block);
     glActiveTexture(GL_TEXTURE1);
     glBindTexture(GL_TEXTURE_2D, light_texture);
     glBindSampler(1, 0);
     glActiveTexture(GL_TEXTURE2);
-    glBindTexture(GL_TEXTURE_2D, caster_texture);
+    glBindTexture(GL_TEXTURE_2D, tile_texture);
     glBindSampler(2, 0);
+    glActiveTexture(GL_TEXTURE3);
+    /* A frame with no shadow reads white, which is the depth of nothing in the way. */
+    glBindTexture(GL_TEXTURE_2D, light_set_of_frame && light_set_of_frame->tile_count ? shadow_atlas : white_texture);
+    glBindSampler(3, samplers[R_WRAP_CLAMP][R_WRAP_CLAMP][R_FILTER_NEAREST]);
+    const bool baked = light_set_of_frame && light_set_of_frame->linear;
+    glActiveTexture(GL_TEXTURE4);
+    glBindTexture(GL_TEXTURE_2D, baked ? textures[light_set_of_frame->bake_light] : white_texture);
+    glBindSampler(4, samplers[R_WRAP_CLAMP][R_WRAP_CLAMP][R_FILTER_LINEAR]);
+    glActiveTexture(GL_TEXTURE5);
+    glBindTexture(GL_TEXTURE_2D, baked ? textures[light_set_of_frame->bake_visibility] : white_texture);
+    glBindSampler(5, samplers[R_WRAP_CLAMP][R_WRAP_CLAMP][R_FILTER_LINEAR]);
     glActiveTexture(GL_TEXTURE0);
     glBindFramebuffer(GL_FRAMEBUFFER, multisampled ? msaa_fbo : target_fbo);
     glEnable(GL_SCISSOR_TEST);
     GLuint bound_texture = 0, bound_sampler = 0;
     /* The bytes of the last material block, compared as words so no float is compared through memory. */
-    uint32_t bound_uniforms[68];
+    uint32_t bound_uniforms[SYS_MATERIAL_FLOATS];
     bool have_uniforms = false;
     for (size_t p = 0; p < pass_count; ++p) {
         const R_Pass *p_desc = &passes[p];
@@ -696,7 +815,6 @@ static bool draw_held(const R_CommandList *commands) {
         const R_LightSet *light_set = p_desc->lit ? p_desc->lights : NULL;
         const uint32_t lights_used =
             light_set ? (uint32_t)(p_desc->weapon_pass ? light_set->light_count : light_set->world_light_count) : 0u;
-        const uint32_t casters_used = light_set ? (uint32_t)light_set->caster_count : 0u;
         glBindBuffer(GL_ARRAY_BUFFER, vertex_buffer);
         glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(R_Vertex),
                               (const void *)((size_t)vertex_offsets[p] + offsetof(R_Vertex, position)));
@@ -770,7 +888,7 @@ static bool draw_held(const R_CommandList *commands) {
             const float scale_t =
                 shift_t == 0 ? 1.0f : shift_t <= 10 ? ldexpf(1.0f, -(int)shift_t) : ldexpf(1.0f, 16 - (int)shift_t);
             /* The material block, in the layout of the shared fragment body. */
-            float uniforms[68] = {state.alpha_cutoff,
+            float uniforms[SYS_MATERIAL_FLOATS] = {state.alpha_cutoff,
                                   (float)state.alpha_compare,
                                   p_desc->fog.near_plane,
                                   p_desc->fog.far_plane,
@@ -795,8 +913,8 @@ static bool draw_held(const R_CommandList *commands) {
                                       : 0.0f,
                                   (float)(lights_used & 0xFFFFu),
                                   (float)(lights_used >> 16u),
-                                  (float)(casters_used & 0xFFFFu),
-                                  (float)(casters_used >> 16u),
+                                  0.0f,
+                                  0.0f,
                                   (float)p_desc->fog.mix,
                                   state.two_cycle ? 1.0f : 0.0f,
                                   scale_s,
@@ -807,18 +925,10 @@ static bool draw_held(const R_CommandList *commands) {
                 uniforms[36 + k] = (float)state.combine[k];
             memcpy(uniforms + 52, state.tint_color, sizeof(state.tint_color));
             uniforms[55] = state.tint_amount;
-            if (light_set) {
-                memcpy(uniforms + 56, light_set->rig_ambient, sizeof(light_set->rig_ambient));
-                uniforms[59] = (float)light_set->rig_count;
-                memcpy(uniforms + 60, light_set->rig_fog_color, sizeof(light_set->rig_fog_color));
-                uniforms[63] = !p_desc->rig ? 0.0f : p_desc->self_lit ? 2.0f : p_desc->rig_inward ? -1.0f : 1.0f;
-                uniforms[64] = light_set->rig_fog_near;
-                uniforms[65] = light_set->rig_fog_far;
-                uniforms[66] = light_set->rig_bump ? 1.0f : 0.0f;
-                uniforms[67] = (float)light_set->shadow_quality;
-            }
+            if (light_set)
+                Sys_GpuRigUniforms(uniforms, light_set, p_desc);
             /* A batch that repeats the last one's uniforms, texture and sampler sets nothing again. */
-            uint32_t words[68];
+            uint32_t words[SYS_MATERIAL_FLOATS];
             static_assert(sizeof words == sizeof uniforms, "one word per uniform");
             memcpy(words, uniforms, sizeof words);
             if (!have_uniforms || memcmp(bound_uniforms, words, sizeof words) != 0) {
@@ -1181,7 +1291,13 @@ static void gpu_close(void) {
             if (program)
                 glDeleteProgram(program);
             glDeleteTextures(1, &light_texture);
-            glDeleteTextures(1, &caster_texture);
+            glDeleteTextures(1, &tile_texture);
+            glDeleteTextures(1, &shadow_atlas);
+            glDeleteFramebuffers(1, &shadow_fbo);
+            glDeleteBuffers(1, &shadow_tile_block);
+            glDeleteBuffers(1, &shadow_cut_block);
+            if (shadow_program)
+                glDeleteProgram(shadow_program);
             delete_target();
             if (target_fbo)
                 glDeleteFramebuffers(1, &target_fbo);
@@ -1196,8 +1312,10 @@ static void gpu_close(void) {
     window = NULL;
     atomic_store(&context_owner, 0);
     program = vao = vertex_buffer = index_buffer = normal_buffer = camera_block = material_block = 0;
-    light_texture = caster_texture = 0;
-    light_rows = caster_rows = 0;
+    light_texture = tile_texture = 0;
+    light_rows = tile_rows = 0;
+    shadow_program = shadow_fbo = shadow_atlas = shadow_tile_block = shadow_cut_block = 0;
+    shadow_side = 0;
     target_fbo = target_color = target_depth = msaa_fbo = msaa_color_rb = msaa_depth_rb = 0;
     target_width = target_height = 0;
     target_samples = 0;

@@ -18,9 +18,7 @@
 #include "COMMON/WEAPON_MARKER_AND_PROFILE_VIEWS.H"
 #include "COMMON/SESSIONHANDLERROW.H"
 #include "ENGINE/SCENE_DRAWOPAQUEACTORS.H"
-#include "renderer/r_lights.h"
 #include "renderer/r_model.h"
-#include "renderer/r_particle_lights.h"
 
 
 
@@ -101,18 +99,5 @@ void Player_DrawHeldWeapon(void *player, GameplayCamera *camera) {
         Gobjinst_DrawVisibleCachedActor(&((SharedPlayer *)player)->weapon, camera);
         Geometry_FlushModelBatch();
         R_ModelWeaponSet(false);
-        {
-            /* The held weapon's light at the weapon's grip height. It lights the first person viewmodel alone
-             * (R_LIGHT_VIEWMODEL), never the character holding it. */
-            const SharedPlayer *av = (const SharedPlayer *)player;
-            const R_HeldWeaponLight *held = R_HeldWeaponLightFor((int)av->selectedWeapon);
-            const R_ParticleLight *wl = R_HeldWeaponLightProfile(held, (int)av->weapon.motionState);
-            if (wl != 0) {
-                const LevelActor *la = (const LevelActor *)player;
-                R_LightsAddEx(la->position0.x, la->position0.y + la->eyeHeight * held->grip_eye_fraction,
-                                   la->position0.z, wl->radius, wl->tint[0], wl->tint[1], wl->tint[2], wl->intensity,
-                                   wl->falloff, wl->wrap, wl->spec_scale, wl->flags);
-            }
-        }
     }
 }

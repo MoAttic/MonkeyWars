@@ -34,7 +34,7 @@ static const struct {
 } command_rows[IN_COMMAND_COUNT] = {
     [IN_COMMAND_VIEW_NEXT] = {"NEXT CHARACTER", "view_next"},
     [IN_COMMAND_VIEW_PREV] = {"PREV CHARACTER", "view_prev"},
-    [IN_COMMAND_LIGHTING] = {"DYNAMIC LIGHT", "toggle r_levelDynamicLighting"},
+    [IN_COMMAND_LIGHTING] = {"DYNAMIC LIGHT", "dynamic_light"},
     [IN_COMMAND_SHOW_FPS] = {"SHOW FPS", "toggle r_showFps"},
 };
 

@@ -415,7 +415,7 @@ static void build_derives_world_normals_from_hostile_triangles(void) {
     draw.vertices = vertices;
     draw.vertex_count = 4;
     draw.world_lit = true;
-    const R_PointLight light = {.inv_radius = 1.0f, .intensity = 1.0f};
+    const MoTechLightRow light = {.inverse_range = 1.0f, .radiance = {1.0f, 1.0f, 1.0f}, .outer_cosine = -2.0f};
     const R_LightSet set = {.lights = &light, .light_count = 1, .world_light_count = 1};
     R_Build build = {0};
     R_BuildSetLights(&build, &set);

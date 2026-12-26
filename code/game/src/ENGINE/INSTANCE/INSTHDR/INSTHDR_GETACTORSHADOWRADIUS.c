@@ -208,10 +208,6 @@ int InstHdr_GetActorMotionState(void *levelActor) {
     return 0;
 }
 
-f32 InstHdr_GetActorGroundHeight(LevelActor *actor) {
-    return actor->kind == 1 ? ((LevelActor *)actor)->floorHeight : actor->position0.y;
-}
-
 float InstHdr_GetShadowGroundHeight(LevelActor *object, s32 mode) {
     if (object->kind != 1) {
         return object->position0.y;
@@ -386,26 +382,6 @@ int InstHdr_ReturnUnusedActorStatusAlternate(void) {
 /** Return the empty result used by callers at VRAM 0x8024E140. */
 int InstHdr_ReturnUnusedActorQuery(void) {
     return 0;
-}
-
-/** Return whether this object is active for its current behavior class. */
-s32 InstHdr_CanActorCastShadow(void *actor) {
-    if (*(u8 *)actor == 1) {
-        if ((((LevelActor *)actor)->flags & 0x300000) != 0) {
-            return 1;
-        }
-    }
-    switch (((struct ActorDefinitionFlagsView *)(((LevelActor *)actor)->definition))->kind) {
-#line 419
-    case 1:
-    case 2:
-    case 5:
-    case 8:
-    case 9:
-        return 1;
-    default:
-        return 0;
-    }
 }
 
 s32 InstHdr_HasEnabledMotionHooks(void *actor) {

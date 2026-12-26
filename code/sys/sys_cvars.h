@@ -95,6 +95,23 @@ extern "C" {
  */
 [[nodiscard]] int Sys_CvarsRegister(MoTechCvarRegistry *registry);
 
+/** The settings that hold all dynamic light: the level, the shots and weapons, and the pickups. */
+static const char *const SYS_LIGHTING_CVARS[] = {"r_levelDynamicLighting", "r_weaponDynamicLighting", "r_propDynamicLighting"};
+enum { SYS_LIGHTING_CVAR_COUNT = sizeof SYS_LIGHTING_CVARS / sizeof SYS_LIGHTING_CVARS[0] };
+
+/**
+ * Switches all dynamic light at once, so the picture shows either the light of the original alone or all of ours.
+ * @param registry Registry owned by the engine.
+ * @param dynamic True for ours.
+ * @return MOTECH_OK, or the refusal of a setting.
+ */
+[[nodiscard]] static inline int Sys_LightingSet(MoTechCvarRegistry *registry, bool dynamic) {
+    int status = MOTECH_OK;
+    for (int i = 0; status == MOTECH_OK && i < SYS_LIGHTING_CVAR_COUNT; ++i)
+        status = motech_cvar_set(registry, SYS_LIGHTING_CVARS[i], dynamic ? "1" : "0");
+    return status;
+}
+
 /**
  * Reads the text of a cvar that registration created.
  * @param registry Registry owned by the engine.

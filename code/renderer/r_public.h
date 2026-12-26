@@ -5,6 +5,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "motech/shadow.h"
+
 /* Mesh arrays remain caller-owned through Sys_Render. Resource image arrays
  * remain immutable until the next successful Sys_SetRenderResources or shutdown.
  * UV (0,0) addresses the top-left RGBA8 texel. Matrix depth is SDL_GPU 0..1. */
@@ -194,45 +196,59 @@ typedef struct {
     float diffuse_color[3];
     float diffuse_direction[3];
 } R_LightState;
-/* The frame's dynamic point lights and shadow casters. They have no fixed count: the GPU backend reads them from storage
- * buffers. A light is packed the way the lighting shader reads it, three vec4 in a row. Position is in the space the
- * pass's model matrix writes. The world lights come first and the viewmodel lights after them: a pass that is not the
- * weapon pass is lit by the first world_light_count lights, and the weapon pass by all of them. */
+/* The frame's lights and the shadow tiles that shade them, as MoTech's light_surface.glsl reads them (motech/shadow.h).
+ * They have no fixed count: the GPU backend reads them from storage buffers. Positions are in the space the pass's model
+ * matrix writes. The world lights come first and the viewmodel lights after them: a pass that is not the weapon pass is
+ * lit by the first world_light_count lights, and the weapon pass by all of them. */
+enum { R_LEVEL_LIGHTS = 68 }; /* room for the two suns and 64 lamps of a profile, in whole vec4 */
 typedef struct {
-    float position[3];
-    float inv_radius; /* one over the sphere radius, at least one unit of radius */
-    float color[3];
-    float intensity;
-    float falloff;    /* the exponent of the linear attenuation, 2 by default */
-    float shadow;     /* 1 casts a shadow, plus 2 for a gun flash on the weapon pass */
-    float wrap;       /* the diffuse floor */
-    float spec_scale; /* weapon pass highlight scale */
-} R_PointLight;
-typedef struct {
-    float position[3];
-    float radius;
-} R_ShadowCaster;
-typedef struct {
-    const R_PointLight *lights;
+    const MoTechLightRow *lights;
     size_t light_count;
     size_t world_light_count; /* at most light_count */
-    const R_ShadowCaster *casters;
-    size_t caster_count;
-    float camera[3]; /* in the same space, for the weapon pass highlight */
-    /* The level rig. Its rig_count lights are the first of lights, packed for the rig: position, one over the range (zero
-     * for a directional light), colour times intensity, casts a shadow (1 or 0), the direction of travel and the cosine
-     * of the cone (-2 when the light is no spot). A pass with rig set is lit by them in place of its baked shade, and
-     * every other pass skips them. */
+    /* One tile holds one light and one body. The device draws the passes whose shadow_caster is the tile's caster into
+     * the square of the atlas that the tile names. */
+    const MoTechShadowTile *tiles;
+    size_t tile_count;
+    uint32_t atlas_side; /* in pixels, 0 without a tile */
+    float camera[3];     /* in the same space, for highlights and outlines */
+    /* The first rig_count lights are the level's own. With rig_on they light a pass that has rig set, in place of its baked
+     * shade, and every other pass skips them. With body_sun the one light there is a sun that shines on nothing: it only
+     * lets bodies shade a level that keeps its baked light. */
     size_t rig_count;
-    float rig_ambient[3];
+    /* The room_count lights after them are lamps whose light the baked walls hold already. They light bodies, and where a body
+     * stands in the way of one, its shadow takes that lamp's light off a wall again. In the row of a level light, flags holds
+     * how dark the shadows of its tiles are, from 0 to 1. */
+    size_t room_count;
+    float rig_sky[3];    /* light on a surface that faces up */
+    float rig_ground[3]; /* light on a surface that faces down */
+    float rig_shadow_tint[3];
+    float rig_rim[3];
+    float rig_rim_direction[3];
+    float rig_ceiling; /* the brightest a lit surface shows */
     float rig_fog_color[3];
     float rig_fog_near; /* view distance */
     float rig_fog_far;
     bool rig_on;
     bool rig_bump; /* perturb the normal from the texture's brightness */
-    /* The R_SHADOW_* tier (r_lights.h): how the casters shade the rig's shadow casting lights and the dynamic lights. */
+    bool body_sun;
+    /* The R_SHADOW_* tier (r_lights.h), which sets how many texels a shadow edge reads. */
     uint32_t shadow_quality;
+    /* A level with a light profile adds its light as linear light, scaled by the exposure. Its walls take the baked light
+     * and the visibility of each level light from two textures of the frame's table. */
+    bool linear;
+    float exposure;
+    float bake_scale;                     /* light = bake_scale * stored * stored */
+    uint32_t bake_light, bake_visibility; /* texture indices, read only for a baked pass */
+    float channels[R_LEVEL_LIGHTS];       /* the visibility channel of each level light, 0 to 3 */
 } R_LightSet;
+
+/* What reaches a body of a level with a light profile: the weak light from +x, -x, +y, -y, +z and -z, and the share of each
+ * level light that no wall holds off. */
+typedef struct {
+    float air[6][4];
+    float share[R_LEVEL_LIGHTS];
+    float level; /* what the body takes of all that light, 1 for a fighter */
+} R_BodyLight;
 
 /* How a pass samples a material that asks for the linear filter. Zero is the hardware filter. The three point filter is
  * the original's: it blends three texels and the texture is sampled by point. Point ignores the request. */
@@ -267,8 +283,7 @@ typedef struct R_Pass {
      * before the lights see them. weapon_pass shades the first person weapon by all the lights, with its own highlight. */
     bool lit;
     bool weapon_pass;
-    /* A lit pass of a boned body. It rolls its dynamic light off toward a ceiling, so a flash at arm's length warms the
-     * body and keeps its texture. A weapon pass has its own highlight and does not set it. */
+    /* A lit pass of a body that moves, which takes the level's rim light on its outline. */
     bool body;
     /* A pass of the level's world under the light set's rig. Only a lit pass may set it. */
     bool rig;
@@ -283,6 +298,12 @@ typedef struct R_Pass {
     uint8_t checked; /* R_Checked. Whoever sets it owns the arrays and changes none of them while the pass lives. */
     float model[16];
     const R_LightSet *lights;
+    /* The body this pass draws a part of, which the shadow tiles name, or 0 for a pass that casts no shadow. */
+    uint32_t shadow_caster;
+    /* A wall with baked light: red and green of its vertex colour hold its place in the images of the light set. */
+    bool baked;
+    /* The light around a body, for a rig pass of a linear light set that is not baked. */
+    const R_BodyLight *body_light;
 } R_Pass;
 typedef struct R_RenderStats {
     uint64_t frame_us;

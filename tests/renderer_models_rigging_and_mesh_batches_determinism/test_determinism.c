@@ -156,7 +156,6 @@ static uint64_t run_scene(const Input *in, uint8_t poison) {
         if (picture == 0)
             R_LightsAdd(0.0f, 0.0f, 3.0f, 100.0f, 1.0f, 1.0f, 1.0f, 1.0f,
                         R_LIGHT_VIEWMODEL | R_LIGHT_MUZZLE);
-        R_LightsAddCaster(0.5f, 0.5f, 0.0f, 32.0f);
         R_LightsCommitFrame();
         stack_fill(poison);
         frame_open(in->width, in->height);

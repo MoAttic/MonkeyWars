@@ -125,6 +125,7 @@ static void expect_clip(const unsigned char *pixels, unsigned width, unsigned he
 static struct {
     bool on;
     bool self_lit;
+    bool casts; /* the first pass is the body that the shadow tiles name */
 } rig_marks;
 
 /* Builds the passes for the draws, uploads the texture table when it changed, draws, and reads the frame back. */
@@ -137,6 +138,8 @@ static unsigned char *render(R_Build *build, const R_Draw *const *draws, size_t 
     uint32_t target_w = SIZE, target_h = SIZE;
     check(Sys_VideoSize(&target_w, &target_h), "read the window size");
     bool ok = R_BuildPasses(&list, build, draws, count, target_w, target_h, black, filter);
+    if (ok && rig_marks.casts)
+        list.passes[0].shadow_caster = 1;
     for (size_t i = 0; ok && rig_marks.on && i < list.pass_count; ++i) {
         list.passes[i].rig = list.passes[i].lit;
         list.passes[i].self_lit = list.passes[i].lit && rig_marks.self_lit;
@@ -417,10 +420,10 @@ int main(int argc, char **argv) {
         R_DrawFree(back_draw);
         R_DrawFree(glyph_draw);
     }
-    /* A lit quad. One point light 1 unit above the quad's middle, radius 2, falloff 2, over a grey surface of 0.4. At the
-     * pixel under x = -0.496 the light is 1.118 away and 0.894 along the normal: attenuation (1 - 1.118 / 2)^2 = 0.1945,
-     * diffuse 0.22 + 0.78 * 0.894 = 0.917, so the colour is 0.4 + (0.4 * 0.85 + 0.15) * 0.1945 * 0.917 = 0.487, which is 124.
-     * The unlit quad beside it stays 0.4, which is 102. */
+    /* A lit quad. One lamp 100 units above the quad's middle, reach 200, size 50, strength 11160, over a grey surface of
+     * 0.4. The pixel under x = -49.6 is 111.6 away and faces it by 0.896: the fade is (1 - (111.6 / 200)^4)^2 = 0.815, the
+     * light 11160 * 0.815 / (111.6^2 + 50^2) / pi * 0.896 = 0.1735, which the surface takes 0.4 of. The colour is
+     * 0.4 + 0.0694 * 0.6 = 0.442, which is 113. The unlit quad beside it stays 0.4, which is 102. */
     const float grey[4] = {0.4f, 0.4f, 0.4f, 1.0f};
     Quad lit_quad, plain_quad;
     make_quad(&lit_quad, -0.9f, -0.5f, -0.1f, 0.5f, 0.0f, grey);
@@ -435,93 +438,88 @@ int main(int argc, char **argv) {
      * shrinks it back, and every distance below is the earlier one times 100. The shadow margins are in those units. */
     lit_draw.model[0] = lit_draw.model[5] = lit_draw.model[10] = 100.0f;
     lit_draw.projection[0] = lit_draw.projection[5] = lit_draw.projection[10] = 0.01f;
-    const R_PointLight lamp = {{0, 0, 100}, 0.005f, {1, 1, 1}, 1.0f, 2.0f, 0.0f, 0.22f, 0.42f};
+    const MoTechLightRow lamp = {.position = {0, 0, 100}, .inverse_range = 0.005f, .radiance = {11160, 11160, 11160},
+                                 .source_radius = 50.0f, .outer_cosine = -2.0f};
     const R_LightSet lamps = {.lights = &lamp, .light_count = 1, .world_light_count = 1};
     R_BuildSetLights(&build, &lamps);
     const R_Draw *lit_pair[2] = {&lit_draw, &plain_draw};
     snprintf(path, sizeof(path), "%s-lit.ppm", argv[1]);
     pixels = render(&build, lit_pair, 2, R_TEXFILTER_HARDWARE, path, &w, &h);
     if (pixels) {
-        expect_pixel(pixels, w, 64, 128, 124, 124, 124, 3, "the lit quad is brighter near the light");
+        expect_pixel(pixels, w, 64, 128, 113, 113, 113, 3, "the lit quad is brighter near the light");
         expect_pixel(pixels, w, 190, 128, 102, 102, 102, 2, "the unlit quad beside it keeps its colour");
         free(pixels);
     }
-    /* A shadow caster between the light and the surface darkens a light that asks for shadows. */
-    const R_PointLight shadowing = {{0, 0, 100}, 0.005f, {1, 1, 1}, 1.0f, 2.0f, 1.0f, 0.22f, 0.42f};
-    /* A caster of radius 30 half way between the light and the pixel under x = -49.6, almost on the ray: it is inside the
-     * full shadow disc, so the light's share is cut to 0.22 and the colour falls from 124 to about 107. */
-    const R_ShadowCaster blocker = {{-25.0f, 0.0f, 50.0f}, 30.0f};
-    const R_LightSet shadowed = {.lights = &shadowing, .light_count = 1, .world_light_count = 1, .casters = &blocker,
-                                 .caster_count = 1, .shadow_quality = R_SHADOW_HIGH};
-    R_BuildSetLights(&build, &shadowed);
-    snprintf(path, sizeof(path), "%s-shadow.ppm", argv[1]);
-    pixels = render(&build, lit_pair, 2, R_TEXFILTER_HARDWARE, path, &w, &h);
-    if (pixels) {
-        const unsigned char *under = pixels + ((size_t)128 * w + 64) * 3u;
-        check(under[0] >= 104 && under[0] <= 110, "a shadow caster cuts the light's share of the lit quad to about a fifth");
-        expect_pixel(pixels, w, 190, 128, 102, 102, 102, 2, "the unlit quad is not shadowed");
-        free(pixels);
-    }
-    /* Low casts no combat light shadow: the same caster leaves the quad as bright as with no caster. */
-    R_LightSet frugal = shadowed;
-    frugal.shadow_quality = R_SHADOW_LOW;
-    R_BuildSetLights(&build, &frugal);
-    check(motech_text_format(path, sizeof(path), "%s-shadow-low.ppm", argv[1]) == MOTECH_OK, "the frame path fits");
-    pixels = render(&build, lit_pair, 2, R_TEXFILTER_HARDWARE, path, &w, &h);
-    if (pixels) {
-        expect_pixel(pixels, w, 64, 128, 124, 124, 124, 3, "Low casts no combat light shadow");
-        free(pixels);
-    }
-    /* The level rig on the same grey quad: ambient 0.2 and a sun of 0.6 slanting down, 0.8 along the normal and so 0.85
-     * wrapped. Lit, the quad is 0.4 * (0.2 + 0.6 * 0.85) = 0.284, which is 72. A body whose centre stands 92 units above
-     * the pixel along the sun's ray, as a standing fighter's does above its feet, leaves 0.35 of the sun: 0.151, which is
-     * 39. So does one whose ray passes only its shins, 20 units out from the pixel: the shadow starts at the feet. A body
-     * 193 units above, on the next ledge up, leaves no mark. A self lit quad keeps its 102.
-     * The last two rows put the post 20 units from the pixel, away from the sun's side. The quad with its normal up is
-     * ground: lit it is 63, and the rounded end of the shadow around the feet leaves 35. As a wall it stays lit. */
+    /* A real shadow has the shape of its body. The body is a triangle 80 units over the plane, beside the quad, and the sun
+     * slants by 45 degrees, so its shadow falls on the quad moved by 80. It covers the upper right of a box around
+     * (-40, 0). The points (-25, 15) and (-55, -15) are as far from that middle as each other, so no disc and no ball can
+     * darken the first and leave the second. Under the rig of sky 0.2 and sun 0.6 at a cosine of 0.707 the lit point is
+     * 0.4 * 0.624 = 0.250, which is 64, and the dark one 0.4 * 0.2, which is 20. A level that keeps its baked light shows
+     * 102 and 0.45 of it, 46. */
+    const MoTechLight slant = {.type = MOTECH_LIGHT_DIRECTIONAL,
+                               .flags = MOTECH_LIGHT_CAST_SHADOW,
+                               .direction = {-0.70710678f, 0.0f, -0.70710678f},
+                               .color = {1.0f, 1.0f, 1.0f},
+                               .intensity = 0.6f * 3.14159265f};
+    const MoTechShadowCaster triangle = {.center = {40.0f, 0.0f, 80.0f}, .radius = 45.0f, .id = 1};
+    const MoTechVec3 eye = {0.0f, 0.0f, 300.0f};
+    Quad body_quad;
+    make_quad(&body_quad, 0.1f, -0.3f, 0.7f, 0.3f, 0.8f, grey);
+    R_Draw body_draw = lit_draw;
+    body_draw.vertices = body_quad.vertices;
+    body_draw.indices = body_quad.indices;
+    body_draw.index_count = 3; /* the corners top left, top right and bottom right */
+    const R_Draw *shadow_trio[3] = {&body_draw, &plain_draw, &lit_draw};
     static const struct {
-        float above, out; /* the body's centre from the pixel: up, and toward the viewer */
-        bool self_lit, ground;
-        int level;
+        uint32_t tier, atlas, tile;
+        bool rig, self_lit;
+        int dark, bright;
         const char *what;
-        uint32_t tier;
-    } rig_rows[] = {
-        {92.0f, 92.0f / 0.6f * 0.8f, false, false, 72 - 33, "a standing fighter shadows its floor", R_SHADOW_HIGH},
-        {92.0f, 20.0f, false, false, 72 - 33, "a fighter's shadow starts at its feet", R_SHADOW_HIGH},
-        {193.0f, 193.0f / 0.6f * 0.8f, false, false, 72, "a body on a ledge leaves no mark on the floor under it",
-         R_SHADOW_HIGH},
-        {92.0f, 92.0f / 0.6f * 0.8f, true, false, 102, "a self lit surface takes neither the rig's light nor a shadow",
-         R_SHADOW_HIGH},
-        {65.0f, -20.0f, false, true, 35, "the shadow rounds off around the feet on the ground", R_SHADOW_HIGH},
-        {65.0f, -20.0f, false, false, 72, "a surface that is not ground stays lit on the sun's side of the post",
-         R_SHADOW_HIGH},
-        {65.0f, -20.0f, false, true, 45, "Medium softens the shadow around the feet", R_SHADOW_MEDIUM},
-        {65.0f, -20.0f, false, true, 40, "Low puts a round disc on the floor under the body", R_SHADOW_LOW},
-        {65.0f, -20.0f, false, true, 63, "Off leaves the floor under the body lit", R_SHADOW_OFF},
-        {92.0f, 20.0f, false, false, 72, "Low casts nothing on a surface that is not ground", R_SHADOW_LOW}};
-    static const float floor_up[4][3] = {{0, 1, 0}, {0, 1, 0}, {0, 1, 0}, {0, 1, 0}};
-    const R_PointLight sun = {{0, 0, 0}, 0.0f, {0.6f, 0.6f, 0.6f}, 1.0f, 0.0f, -0.6f, -0.8f, -2.0f};
-    for (size_t i = 0; i < sizeof rig_rows / sizeof rig_rows[0]; ++i) {
-        const R_ShadowCaster body = {{-49.6f, rig_rows[i].above, rig_rows[i].out}, 41.0f};
-        const R_LightSet rigged = {.lights = &sun, .light_count = 1, .world_light_count = 1, .casters = &body,
-                                   .caster_count = 1, .rig_count = 1, .rig_ambient = {0.2f, 0.2f, 0.2f},
-                                   .rig_fog_near = 100000.0f, .rig_fog_far = 200000.0f, .rig_on = true,
-                                   .shadow_quality = rig_rows[i].tier};
-        R_BuildSetLights(&build, &rigged);
-        rig_marks.on = true;
-        rig_marks.self_lit = rig_rows[i].self_lit;
-        lit_draw.normals = rig_rows[i].ground ? floor_up : up;
-        check(motech_text_format(path, sizeof(path), "%s-rig%zu.ppm", argv[1], i) == MOTECH_OK, "the frame path fits");
-        pixels = render(&build, lit_pair, 2, R_TEXFILTER_HARDWARE, path, &w, &h);
-        rig_marks.on = false;
+    } shadow_rows[] = {{R_SHADOW_LOW, 512, 256, true, false, 20, 64, "Low casts the shape of the body"},
+                       {R_SHADOW_MEDIUM, 1024, 256, true, false, 20, 64, "Medium casts the shape of the body"},
+                       {R_SHADOW_HIGH, 2048, 256, true, false, 20, 64, "High casts the shape of the body"},
+                       {R_SHADOW_OFF, 0, 0, true, false, 64, 64, "Off casts nothing"},
+                       {R_SHADOW_HIGH, 2048, 256, true, true, 102, 102, "a self lit surface takes no light and no shadow"},
+                       {R_SHADOW_LOW, 512, 256, false, false, 46, 102, "a body shades a level that keeps its baked light"}};
+    for (size_t i = 0; i < sizeof shadow_rows / sizeof shadow_rows[0]; ++i) {
+        MoTechShadowPlan plan = {0};
+        if (shadow_rows[i].tier != R_SHADOW_OFF) {
+            const MoTechShadowRequest request = {.lights = &slant, .casters = &triangle, .eyes = &eye, .light_count = 1,
+                                                 .caster_count = 1, .eye_count = 1,
+                                                 .budget = {.atlas_side = shadow_rows[i].atlas,
+                                                            .tile_side_max = shadow_rows[i].tile,
+                                                            .tile_side_min = shadow_rows[i].tile,
+                                                            .tile_count = 4,
+                                                            .tiles_per_caster = 1,
+                                                            .throw_length = 300.0f}};
+            check(motech_shadow_plan(&request, &plan) == MOTECH_OK && plan.tile_count == 1, "the shadow has a tile");
+        }
+        MoTechLightRow row;
+        check(motech_light_pack(&slant, 0, NULL, &plan, &row) == MOTECH_OK, "the sun packs");
+        const R_LightSet shaded = {.lights = &row, .light_count = 1, .world_light_count = 1, .tiles = plan.tiles,
+                                   .tile_count = plan.tile_count, .atlas_side = shadow_rows[i].atlas, .rig_count = 1,
+                                   .rig_sky = {0.2f, 0.2f, 0.2f}, .rig_ground = {0.2f, 0.2f, 0.2f}, .rig_ceiling = 1.0f,
+                                   .rig_fog_near = 100000.0f, .rig_fog_far = 200000.0f, .rig_on = shadow_rows[i].rig,
+                                   .body_sun = !shadow_rows[i].rig, .shadow_quality = shadow_rows[i].tier};
+        R_BuildSetLights(&build, &shaded);
+        rig_marks.on = shadow_rows[i].rig;
+        rig_marks.self_lit = shadow_rows[i].self_lit;
+        rig_marks.casts = true;
+        check(motech_text_format(path, sizeof(path), "%s-shadow%zu.ppm", argv[1], i) == MOTECH_OK, "the frame path fits");
+        pixels = render(&build, shadow_trio, 3, R_TEXFILTER_HARDWARE, path, &w, &h);
+        rig_marks.on = rig_marks.casts = false;
         if (pixels) {
-            expect_pixel(pixels, w, 64, 128, rig_rows[i].level, rig_rows[i].level, rig_rows[i].level, 3, rig_rows[i].what);
+            expect_pixel(pixels, w, 96, 108, shadow_rows[i].dark, shadow_rows[i].dark, shadow_rows[i].dark, 3,
+                         shadow_rows[i].what);
+            expect_pixel(pixels, w, 57, 147, shadow_rows[i].bright, shadow_rows[i].bright, shadow_rows[i].bright, 3,
+                         "the light passes beside the body");
             free(pixels);
         }
     }
-    /* A flash at arm's length, intensity 30, puts 5.354 on the quad. That clips a plain lit surface to white. A body rolls
-     * it off to 5.354 * 0.5 / 5.854 = 0.457, so an olive 0.30, 0.35, 0.15 becomes 124, 141, 71 and stays olive. */
-    const R_PointLight flash = {{0, 0, 100}, 0.005f, {1, 1, 1}, 30.0f, 2.0f, 0.0f, 0.22f, 0.42f};
+    /* A flash at arm's length, 30 times the lamp above, puts 5.2 on the quad. It bends under its ceiling and keeps the hue of
+     * the surface, so an olive 0.30, 0.35, 0.15 becomes 213, 237, 121 and never clips to white. */
+    const MoTechLightRow flash = {.position = {0, 0, 100}, .inverse_range = 0.005f, .radiance = {334800, 334800, 334800},
+                                  .source_radius = 50.0f, .outer_cosine = -2.0f};
     const R_LightSet flashed = {.lights = &flash, .light_count = 1, .world_light_count = 1};
     const float olive[4] = {0.30f, 0.35f, 0.15f, 1.0f};
     Quad skin;
@@ -537,14 +535,7 @@ int main(int argc, char **argv) {
     check(motech_text_format(path, sizeof(path), "%s-flash.ppm", argv[1]) == MOTECH_OK, "the frame path fits");
     pixels = render(&build, skin_only, 1, R_TEXFILTER_HARDWARE, path, &w, &h);
     if (pixels) {
-        expect_pixel(pixels, w, 64, 128, 255, 255, 255, 1, "a plain lit surface clips under a close flash");
-        free(pixels);
-    }
-    skin_draw.body = true;
-    check(motech_text_format(path, sizeof(path), "%s-body.ppm", argv[1]) == MOTECH_OK, "the frame path fits");
-    pixels = render(&build, skin_only, 1, R_TEXFILTER_HARDWARE, path, &w, &h);
-    if (pixels) {
-        expect_pixel(pixels, w, 64, 128, 124, 141, 71, 3, "a body keeps its colour under a close flash");
+        expect_pixel(pixels, w, 64, 128, 213, 237, 121, 3, "a surface keeps its colour under a close flash");
         free(pixels);
     }
     /* The first person weapon never shows darker than its floor. A black vertex colour on the untextured (white) quad
@@ -594,10 +585,9 @@ int main(int argc, char **argv) {
         expect_pixel(pixels, w, 64, 128, 20, 20, 20, 3, "a black texel of the weapon lifts too");
         free(pixels);
     }
-    /* Under the rig the weapon takes half the hue of a red vertex colour and rolls off its brightest channel: the sun and
-     * ambient give 0.71, the softened hue (0.761, 0.420, 0.420) reads (0.540, 0.298, 0.298), the roll off (0.516, 0.285,
-     * 0.285) and the key light 1.014 of that, (0.523, 0.289, 0.289). The floor takes the room's red too, (0.26, 0.175,
-     * 0.175), and eases green and blue up to 0.294: (133, 75, 75). The world takes the whole hue: (181, 58, 58). */
+    /* Under the rig the weapon takes half the hue of a red vertex colour and half the light: the sky of 0.2 and the sun of
+     * 0.6 at a cosine of 0.8 give 0.68, so the softened hue (0.761, 0.420, 0.420) reads (0.259, 0.143, 0.143), and no floor
+     * lifts it: (66, 36, 36). The world takes the whole hue, and its red bends a little under the ceiling: (171, 55, 55). */
     const float rust[4] = {0.4f, 0.1f, 0.1f, 1.0f};
     make_quad(&dark_weapon, -0.9f, -0.5f, -0.1f, 0.5f, 0.0f, rust);
     make_quad(&dark_world, 0.1f, -0.5f, 0.9f, 0.5f, 0.0f, rust);
@@ -610,8 +600,11 @@ int main(int argc, char **argv) {
     const R_MaterialSpec white_def = R_MaterialDefault(R_RegisterTexture(2, 2, white_texels));
     lit_draw.material = plain_draw.material = R_RegisterMaterial(&white_def);
     /* The camera faces the weapon quad, so no outline lift reaches it. */
+    const MoTechLightRow sun = {.radiance = {1.8849556f, 1.8849556f, 1.8849556f}, .direction = {0.0f, -0.6f, -0.8f},
+                                .outer_cosine = -2.0f};
     const R_LightSet weapon_rig = {.lights = &sun, .light_count = 1, .world_light_count = 1, .rig_count = 1,
-                                   .camera = {-49.6f, 0.0f, 100.0f}, .rig_ambient = {0.2f, 0.2f, 0.2f},
+                                   .camera = {-49.6f, 0.0f, 100.0f}, .rig_sky = {0.2f, 0.2f, 0.2f},
+                                   .rig_ground = {0.2f, 0.2f, 0.2f}, .rig_ceiling = 1.0f,
                                    .rig_fog_near = 100000.0f, .rig_fog_far = 200000.0f, .rig_on = true};
     R_BuildSetLights(&build, &weapon_rig);
     rig_marks.on = true;
@@ -620,8 +613,8 @@ int main(int argc, char **argv) {
     pixels = render(&build, lit_pair, 2, R_TEXFILTER_HARDWARE, path, &w, &h);
     rig_marks.on = false;
     if (pixels) {
-        expect_pixel(pixels, w, 64, 128, 133, 75, 75, 3, "the weapon under the rig keeps half its baked hue");
-        expect_pixel(pixels, w, 190, 128, 181, 58, 58, 3, "the world under the rig keeps its whole baked hue");
+        expect_pixel(pixels, w, 64, 128, 66, 36, 36, 3, "the weapon under the rig keeps half its baked hue and takes half the light");
+        expect_pixel(pixels, w, 190, 128, 171, 55, 55, 3, "the world under the rig keeps its whole baked hue");
         free(pixels);
     }
     R_BuildSetLights(&build, NULL);

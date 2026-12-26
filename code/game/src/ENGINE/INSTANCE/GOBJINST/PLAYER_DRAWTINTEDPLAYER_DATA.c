@@ -15,10 +15,9 @@
 #include "COMMON/SHARED_PARTICLEINSTANCE.H"
 
 /* GOBJINST_6.CPP */
-/* Refreshes the actor's animation from the lookup through GameObject_DrawActorShadow and Geometry_DrawModelResource and, when the lookup's third node carries flag 0x8000, spawns a 0x94 effect at the actor scaled by its size, then clears g_menuModelFillEnabled. Adapted from Gobjinst_SpawnAnimatedModelViewEffect with its body moved into a static inline helper, the Gobjinst_DrawMaskedModel update calls added before it, the g_actorModelViewEffectConstants scale constants and the trailing g_menuModelFillEnabled clear changed. */
+/* Refreshes the actor's animation from the lookup through Geometry_DrawModelResource and, when the lookup's third node carries flag 0x8000, spawns a 0x94 effect at the actor scaled by its size, then clears g_menuModelFillEnabled. Adapted from Gobjinst_SpawnAnimatedModelViewEffect with its body moved into a static inline helper, the Gobjinst_DrawMaskedModel update calls added before it, the g_actorModelViewEffectConstants scale constants and the trailing g_menuModelFillEnabled clear changed. */
 
 
-extern void GameObject_DrawActorShadow(char *obj, void *unused, char *info);
 
 extern s32 Geometry_GetViewEffect(void);
 
@@ -63,10 +62,6 @@ static inline void spawn(LevelActor *actor) {
 void Gobjinst_DrawActorModelWithViewEffects(LevelActor *actor, void *context, Lookup *lookup) {
     s32 one;
 
-    if (lookup->drawShadow != 0) {
-        GameObject_DrawActorShadow(actor, context, lookup);
-#line 66
-    }
     if (lookup->drawModel != 0) {
         one = 1;
         Geometry_DrawModelResource(((void **)(lookup->value)), ((void *)(actor->animationMatrices)), one,
@@ -83,9 +78,6 @@ void Gobjinst_DrawActorPartsWithViewEffects(LevelActor *actor, SharedPlayer *pla
     f32 scale;
     s32 *node;
 
-    if (params->drawShadow != 0) {
-        GameObject_DrawActorShadow(actor, animationContext, params);
-    }
     if (params->drawModel != 0) {
         Geometry_DrawActorModelParts(((void **)(params->value)), player, ((void *)(actor->animationMatrices)), 1, &actor->lighting[g_lightingBufferIndex], 0, actor->renderPass);
 #line 87

@@ -330,7 +330,7 @@ static void taken_names(MoTechConsole *console, MoTechEngine *engine) {
         "quit",  "cheat",     "map",       "mode",     "players",    "bots",  "weapons",   "views",
         "skill", "timelimit", "fraglimit", "taglimit", "characters", "demo",  "matchspec", "trial",
         "boss",  "endmatch",  "badge",     "medal",    "icon",       "unlock", "view_next", "view_prev",
-        "view_slot"};
+        "view_slot", "dynamic_light"};
     const size_t builtins = motech_console_command_count(console);
     for (size_t i = 0; i < sizeof names / sizeof *names; ++i) {
         Test_Check(motech_console_register(console, names[i], holder, nullptr, "") == MOTECH_OK,

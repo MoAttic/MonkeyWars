@@ -684,17 +684,6 @@ reaction_statistics_done:
 
 extern void **Gobjinst_RequestAnimatedModelVariant(LevelActor *, s32);
 extern void Cache_UnlockResource(void *, void *);
-extern f32 Gobjinst_GetActorHeight(void *actor);
-extern f32 InstHdr_GetActorShadowRadius(LevelActor *actor);
-
-/* A drawn fighter body casts the level rig's shadow: its centre is half its height above where it stands, and its radius
- * is the one the game draws its blob shadow with. */
-static void cast_body_shadow(LevelActor *actor) {
-    R_LightsAddRigCaster(actor->position0.x,
-                         actor->position0.y + actor->eyeHeight + Gobjinst_GetActorHeight(actor) * 0.5f,
-                         actor->position0.z, InstHdr_GetActorShadowRadius(actor));
-}
-
 /* Draws the body the lookup names and the held weapon. A pack character brings its own records for the weapon. */
 static void draw_body_and_weapon(LevelActor *actor,
                                  struct Dest *animationContext,
@@ -731,7 +720,6 @@ static void draw_body_and_weapon(LevelActor *actor,
         Geometry_DrawActorModelParts(((void **)(context->value)), player, ((void *)(actor->animationMatrices)), 1,
 #line 685
                        &actor->lighting[g_lightingBufferIndex], 0, actor->renderPass);
-        cast_body_shadow(actor);
         g_menuModelFillEnabled = 0;
         if (temporaryFlag) player->fxFlags = (s32)((u32)player->fxFlags & ~0x8000u);
         if ((u32)(player->slot - 17) < 2) return;
@@ -761,7 +749,6 @@ static void draw_body_and_weapon(LevelActor *actor,
             Geometry_DrawActorModelParts(((void **)(context->value)), player, ((void *)(actor->animationMatrices)), 1,
 #line 709
                            &actor->lighting[g_lightingBufferIndex], 0, actor->renderPass);
-            cast_body_shadow(actor);
             if (0.0f < player->fxLevel) {
                 Geometry_DrawTintedModelParts(((void **)(context->value)), player, ((void *)(actor->animationMatrices)), 1,
 #line 712

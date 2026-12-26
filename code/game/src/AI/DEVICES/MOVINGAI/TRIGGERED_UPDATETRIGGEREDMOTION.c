@@ -29,7 +29,6 @@ extern int g_lightingBufferIndex;
 
 extern void *Gobjinst_RequestAnimatedModelVariant(void *, int);
 
-extern void GameObject_DrawActorShadow(char *obj, void *unused, char *info);
 
 struct SharedTrackObject;
 extern void Track_RequestTrackByIds(LevelActor *owner, TrackRequestIds *obj);
@@ -109,12 +108,6 @@ void Triggered_DrawAnimatedVariants(struct LevelActor *levelActor,
     for (i = 0; i < n; i++) {
         child = Gobjinst_RequestAnimatedModelVariant(actor, i);
         if (child != 0) {
-            settings->view = child;
-#line 99
-            settings->second = child;
-#line 100
-            GameObject_DrawActorShadow(actor, renderContext, info);
-#line 101
             Geometry_DrawModelResource(child, ((void *)(((LevelActor *)actor)->animationMatrices)), 1, &((LevelActor *)actor)->lighting[g_lightingBufferIndex], 0, ((LevelActor *)actor)->renderPass);
 #line 102
         }

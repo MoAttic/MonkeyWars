@@ -93,6 +93,11 @@ typedef struct R_ModelState {
     bool overlay; /* draws over the 2D of the frame, among parts that share a depth of their own */
     bool level;   /* a placed level prop, whose corners are welded to the level lattice (r_weld.h) */
     uint64_t owner;
+    /* The body the draw belongs to, which casts one shadow with all its draws and in every view, or 0 to cast none. */
+    uint64_t caster;
+    /* The baked piece of a placed level prop, its index in the bake on screen counted from 1, or 0 for none. */
+    uint32_t bake;
+    bool bright; /* under the light of a level the draw shows its own colours at full, such as a pickup */
 } R_ModelState;
 
 /**
@@ -190,6 +195,38 @@ void R_ModelWeaponSet(bool weapon);
  * Starts a frame: releases the frame's draw storage and the models released during the last frame. Called by R_FrameBegin.
  */
 void R_ModelFrameBegin(void);
+
+/** What the weapon in the hand measured in the last finished frame, for the log of a capture. */
+typedef struct R_WeaponLight {
+    float eye[3];  /* world units */
+    float seen[9]; /* the light on the walls in view, rising */
+    float reach;   /* how far away the wall in the middle of the view is, world units */
+    float amount;  /* the light the weapon gets */
+    float lamps;   /* what the lamps would give it alone */
+    float level;   /* what it takes of them */
+} R_WeaponLight;
+
+/**
+ * Reads what the last weapon in the hand measured.
+ * @param out Receives it, zero when no weapon was lit by a light profile.
+ */
+void R_ModelWeaponLight(R_WeaponLight *out);
+
+/**
+ * Ends the draws of a frame: plans the shadow tiles of the bodies that were drawn and fills the lights that the passes
+ * of the frame point at. Calling it again gives the same result.
+ * @return MOTECH_OK, MOTECH_ERR_NOMEM, or the refusal of a light or of the shadow plan.
+ */
+int R_ModelFrameFinish(void);
+
+/**
+ * Hands the solid triangles of a placed level prop to the light of the level, so they hold lamps off bodies.
+ * @param handle Registered model that the prop shows.
+ * @param world Column major matrix that places it.
+ * @param bake Its piece, which R_LevelLightWallsWanted asks for.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID, MOTECH_ERR_NOT_FOUND for an unknown model, or MOTECH_ERR_NOMEM.
+ */
+int R_ModelWallsAdd(R_ModelHandle handle, const float world[16], uint32_t bake);
 
 /**
  * Releases every model, the stored views and the draw storage, and clears the bound image source.

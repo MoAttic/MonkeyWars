@@ -10,7 +10,7 @@ the open frame. Nothing here has a fixed count. Storage grows with the frame.
 - `r_model.h` registers a `Pack_Model` and draws parts, static models, ribbons and the sky. `r_model.c` implements it.
 - `r_plugin.h` is the frame: `R_FrameBegin`, `R_FramePass`, `R_FrameEnd` and the MoTech renderer table.
 - `r_interp.h` holds the poses the game publishes per owner and evaluates them at an alpha.
-- `r_lights.h` holds the frame's dynamic point lights and shadow casters.
+- `r_lights.h` holds the frame's dynamic point lights.
 - `r_hud.h` is the in match 2D layer. `r_host.h` is the platform host.
 
 ## Models
@@ -33,8 +33,11 @@ before the pass is built. A zero authored normal takes the ambient term alone, e
 light shades, where it keeps its stored colour. A draw with `state.vertex_light` gives the vertices the game lights itself the colours the game computed from its light volumes and baked light. The count
 must match the model's `lit_count`. Dynamic lights read flat face normals on parts the game lights or no light shades.
 
-Lit passes carry the frame's dynamic lights and shadow casters, the world lights first and the viewmodel lights after
-them. `R_ModelWeaponSet(true)` marks the draws that follow as the weapon pass, lit by every light.
+Lit passes carry the frame's lights, the level's first, then the world's, then those of the viewmodel. A draw with
+`state.caster` belongs to that body. `R_ModelFrameFinish` puts a box around each body and has MoTech plan one shadow tile
+for each light and body. The device then draws the body's own triangles into the tile, so a shadow has the shape of the
+body on every tier. Low has an atlas of 512 texels a side.
+ `R_ModelWeaponSet(true)` marks the draws that follow as the weapon pass, lit by every light.
 
 ## Conventions
 

@@ -28,6 +28,8 @@
 #include "CAMERA/CAMERA_VIEW.H"
 #include "PORT/GAME_FAIL.H"
 #include "level/level_draw.h"
+#include "renderer/r_level_light.h"
+extern void Statinst_GiveWalls(PlacedProp *owner);
 #include "motech/status.h"
 /* SCENE_3.CPP */
 /* Tag of the cell grid packs (the first .rodata of this unit; the items overlay reads it too). */
@@ -220,6 +222,8 @@ void Scene_BuildCachedGeometry(Shared_World *world) {
                                 prop = &objects[p];
                                 if (!((u32)prop->flags & 0x40u)) {
                                     ((prop->resource) = (resource));
+                                    prop->bake = R_LevelLightPiece((uint32_t)slot, (uint32_t)p);
+                                    Statinst_GiveWalls(prop);
                                     if (((u32)prop->flags & 4u) ||Statinst_GetPropModelIndex(prop) < 0) {
                                         ((*nextProp++) = (prop));
                                     } else {
@@ -285,6 +289,8 @@ void Scene_DrawCachedOpaqueGeometry(Shared_World *scene, void *camera) {
         Geometry_BeginModelBatch();
         while (((uintptr_t)(*gobjects)) != 0) {
             object = ((PlacedProp *)(*gobjects++));
+            /* A wall whose model was still on the way when the level was built is handed over here. */
+            Statinst_GiveWalls(object);
             if (pass == 0 ? !((u32)object->flags & 4u) : ((u32)object->flags & 4u) != 0u) {
                 Statinst_DrawModel(object);
             }
@@ -398,6 +404,9 @@ void Scene_DrawVisibleInstances(Shared_World *world, GameplayCamera *camera) {
     scene->drawableCount = 0;
     sectorCount = scene->sectorCount;
     sectors = scene->sectors;
+    /* An entry of the scene index is a cell of the streaming grid, row by row. */
+    const s32 gridColumns =
+        ((DraftStreamTable *)GetPackSection(((void *)(world->gridBoundsAndSections)), 0))->count;
     for (sectorIndex = 0; sectorIndex < sectorCount; sectorIndex++) {
         sector = &sectors[sectorIndex];
         if (!(((CBoundsRect_t *)(sector->bounds))->m_MaxX > camera->clipBounds[0].x && ((CBoundsRect_t *)(sector->bounds))->m_MinX < camera->clipBounds[1].x &&
@@ -417,6 +426,8 @@ void Scene_DrawVisibleInstances(Shared_World *world, GameplayCamera *camera) {
                 continue;
             }
             prop->resource = sector->resource;
+            prop->bake = R_LevelLightPiece((uint32_t)(sector->ids[0] + sector->ids[1] * gridColumns), (uint32_t)i);
+            Statinst_GiveWalls(prop);
             if (g_gameLoopFrameCount == 0) {
                 Statinst_RegisterGeometryResources(prop);
             }

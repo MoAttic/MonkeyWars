@@ -331,11 +331,21 @@ void Defs_SetupPointLights(char *view) {
                  * colour and intensity are the node's own. The descriptor the node was allocated with names its
                  * kind, which sets only the curve, wrap and gleam. The node's guest word is the handle a particle
                  * that owns this light holds, so that particle can replace it with its own profile. */
-                const R_WorldLightProfile *shape = R_WorldLightProfileFor((unsigned)Player_EffectLightKind(data));
-                R_LightsAddWorld((uintptr_t)node, position[0], position[1], position[2],
-                                      (f32)data->falloff, (f32)data->color[0] * (1.0f / 255.0f),
-                                      (f32)data->color[1] * (1.0f / 255.0f), (f32)data->color[2] * (1.0f / 255.0f),
-                                      node->m_ColorFade, shape->falloff, shape->wrap, shape->spec_scale, shape->flags);
+                const unsigned kind = (unsigned)Player_EffectLightKind(data);
+                const f32 shown[3] = {(f32)data->color[0] * (1.0f / 255.0f), (f32)data->color[1] * (1.0f / 255.0f),
+                                      (f32)data->color[2] * (1.0f / 255.0f)};
+                if (kind == R_WORLD_LIGHT_PLAYER_RANGE) {
+                    /* The flashlight that a player carries. */
+                    f32 color[3];
+                    R_ShotLinear(shown, color);
+                    R_LightsAddShot((uintptr_t)node, position, R_ShotCarriedLamp(), color, 1.0f);
+                } else if (kind != R_WORLD_LIGHT_PLAYER_MODE) {
+                    /* The mark of a mode lights nothing. */
+                    const R_WorldLightProfile *shape = R_WorldLightProfileFor(kind);
+                    R_LightsAddWorld((uintptr_t)node, position[0], position[1], position[2], (f32)data->falloff, shown[0],
+                                     shown[1], shown[2], node->m_ColorFade, shape->falloff, shape->wrap, shape->spec_scale,
+                                     shape->flags);
+                }
             }
         } else {
             g_pointLightBuffer[i + g_pointLightBufferOffset].falloff = -0x8000;

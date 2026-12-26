@@ -7,10 +7,15 @@
 
 #include "motech/console.h"
 #include "qcommon/com_showcase.h"
+#include "sys/sys_cvars.h"
 #include "sys/sys_public.h"
 
 #include "TYPES.H"
 #include "COMMON/FIXED_STEP.H"
+#include "COMMON/FONT_STYLE_AND_GLYPH_OPERATIONS.H"
+#include "COMMON/HUD_REFERENCE.H"
+#include "COMMON/LONE/HUD_REFERENCE_VIEWPORT_HEIGHT.H"
+#include "COMMON/SHAREDTRACKOBJECTPREFIX.H"
 #include "COMMON/VECTOR4F.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/GAME_SESSION.H"
@@ -33,6 +38,8 @@ static Com_Showcase s_clock;
 static Com_ViewAsk s_ask;
 static uint32_t s_viewCut;
 static int s_introDirection = 1;
+static int s_light = -1;       /* the light of the frame before, -1 before the first */
+static uint32_t s_lightFrames; /* frames its name still shows */
 
 /**
  * Reads what the frame just built shows.
@@ -166,17 +173,45 @@ int G_ShowcaseViewSlot(int slot, char *error, size_t capacity) {
 }
 
 /**
- * Sets the level lighting cvar when it differs, the same way the console does.
+ * Switches all dynamic light when it differs, the same way the console does.
  * @param lighting 0 baked or 1 dynamic.
  */
 static void show_lighting(int lighting) {
-    if (G_OptionInt("r_levelDynamicLighting") == lighting)
+    bool same = true;
+    for (int i = 0; i < SYS_LIGHTING_CVAR_COUNT; ++i)
+        same = same && G_OptionInt(SYS_LIGHTING_CVARS[i]) == lighting;
+    if (same)
         return;
-    if (motech_cvar_set(motech_engine_cvars(Sys_Engine()), "r_levelDynamicLighting", lighting ? "1" : "0") !=
-        MOTECH_OK) {
-        G_Fatal("the showcase could not set the level lighting to %d", lighting);
-    }
+    if (Sys_LightingSet(motech_engine_cvars(Sys_Engine()), lighting != 0) != MOTECH_OK)
+        G_Fatal("the showcase could not set the dynamic light to %d", lighting);
     (void)printf("showcase: lighting %d at frame %u\n", lighting, (unsigned)s_clock.frame);
+}
+
+/** Notes a switch of the light during a match, whoever made it, so its name shows for a second. */
+static void note_light(void) {
+    const int light = G_OptionInt("r_levelDynamicLighting");
+    if (s_light >= 0 && light != s_light && s_clock.scene == COM_SHOWCASE_PLAY)
+        s_lightFrames = FRAMES_PER_SECOND;
+    else if (s_clock.scene != COM_SHOWCASE_PLAY)
+        s_lightFrames = 0;
+    else if (s_lightFrames > 0)
+        --s_lightFrames;
+    s_light = light;
+}
+
+const char *G_ShowcaseLightWord(void) {
+    return s_lightFrames == 0 ? nullptr : s_light ? "DYNAMIC" : "ORIGINAL";
+}
+
+void G_ShowcaseDrawLightWord(void) {
+    const char *word = G_ShowcaseLightWord();
+    if (!word)
+        return;
+    const f32 across = (f32)g_hudReferenceViewportWidth * HUD_PER_REF_W, down = (f32)g_hudReferenceViewportHeight * HUD_PER_REF_H;
+    OnScreen_SetupTextRendering();
+    OnScreen_SetTextColors(0xFF, 0xFF, 0xFF, 200, 200, 200);
+    OnScreen_SetTextScale(0.8f * across, 0.6f * down);
+    Onscrn_DrawText((void *)word, g_hudReferenceViewportWidth / 2, g_hudReferenceViewportHeight / 8, 0xFF, 1, 1, 1.0f, 1.0f);
 }
 
 void G_ShowcaseFrame(void) {
@@ -193,6 +228,7 @@ void G_ShowcaseFrame(void) {
     }
     if (step.lighting >= 0)
         show_lighting(step.lighting);
+    note_light();
     const uint32_t cut = s_viewCut;
     take_view_asks(step.pass_view);
     if (step.started || s_viewCut != cut || step.lighting >= 0)

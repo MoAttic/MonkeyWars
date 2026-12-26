@@ -19,7 +19,7 @@
 #include "WEAPONS/ACTOR_REQUESTACTORSTATE.H"
 
 struct LitModel;
-extern void Geometry_QueueModelInstance(void **, void *, s32, void *, struct LitModel *, s32);
+extern void Geometry_QueueModelInstance(void **, void *, s32, void *, struct LitModel *, s32, uint64_t caster);
 
 
 
@@ -72,7 +72,8 @@ void Device_DrawSpawnedModel(LevelActor *actor, Dest *owner, ActorRenderSettings
     if (settings->drawModel != 0) {
         Geometry_QueueModelInstance(settings->view, ((void *)(actor->animationMatrices)), 1,
 #line 72
-                        &actor->lighting[g_lightingBufferIndex], 0, owner->actionDuration);
+                        &actor->lighting[g_lightingBufferIndex], 0, owner->actionDuration,
+                        (uint64_t)(uintptr_t)actor);
     }
 }
 

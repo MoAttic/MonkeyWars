@@ -31,11 +31,6 @@ static void det_frame(Det *d, const R_LightFrame *f) {
         det_u64(d, l->flags);
         det_u64(d, l->source);
     }
-    det_u64(d, (uint64_t)f->caster_count);
-    for (int i = 0; i < f->caster_count; ++i) {
-        det_floats(d, f->casters[i].position, 3);
-        det_floats(d, &f->casters[i].radius, 1);
-    }
     det_floats(d, f->camera_pos, 3);
     det_floats(d, f->camera_fwd, 3);
     det_u64(d, (uint64_t)f->has_camera);
@@ -64,20 +59,18 @@ static void add_lights(int count, float drift) {
 
 /* The snapshot as the records a lit pass carries: the world lights first, then the viewmodel ones.
  */
-static R_LightSet light_set(const R_LightFrame *f, R_PointLight lights[R_MAX_DYNAMIC_LIGHTS]) {
+static R_LightSet light_set(const R_LightFrame *f, MoTechLightRow lights[R_MAX_DYNAMIC_LIGHTS]) {
     size_t at = 0, world = 0;
     for (int pass = 0; pass < 2; ++pass) {
         for (int i = 0; i < f->count; ++i) {
             const R_DynamicLight *l = &f->lights[i];
             if (((l->flags & R_LIGHT_VIEWMODEL) != 0) != (pass == 1))
                 continue;
-            lights[at] = (R_PointLight){.position = {l->pos[0], l->pos[1], l->pos[2]},
-                                        .inv_radius = 1.0f / l->radius,
-                                        .color = {l->color[0], l->color[1], l->color[2]},
-                                        .intensity = l->intensity,
-                                        .falloff = l->falloff,
-                                        .wrap = l->wrap,
-                                        .spec_scale = l->spec_scale};
+            lights[at] = (MoTechLightRow){.position = {l->pos[0], l->pos[1], l->pos[2]},
+                                          .inverse_range = 1.0f / l->radius,
+                                          .radiance = {l->color[0] * l->intensity, l->color[1] * l->intensity,
+                                                       l->color[2] * l->intensity},
+                                          .outer_cosine = -2.0f};
             ++at;
         }
         if (pass == 0)
@@ -86,8 +79,6 @@ static R_LightSet light_set(const R_LightFrame *f, R_PointLight lights[R_MAX_DYN
     return (R_LightSet){.lights = lights,
                         .light_count = at,
                         .world_light_count = world,
-                        .casters = f->casters,
-                        .caster_count = (size_t)f->caster_count,
                         .camera = {f->camera_pos[0], f->camera_pos[1], f->camera_pos[2]}};
 }
 
@@ -146,20 +137,17 @@ static uint64_t lighting_scenario(const void *input) {
         const float forward[3] = {0.0f, 0.0f, frame % 2 ? -4.0f : 0.0f};
         R_LightsBeginFrame();
         R_LightsSetCamera(eye, forward);
-        if (frame < (frames + 1) / 2) {
+        if (frame < (frames + 1) / 2)
             add_lights(in->lights, time * 20.0f);
-            for (int c = 0; c < 6; ++c)
-                R_LightsAddCaster((float)c * 90.0f + time, 0, 0, 4.0f + (float)c * 40.0f);
-        }
         R_LightsCommitFrame();
         const R_LightFrame lf = snapshot();
         const int most = in->lights < R_MAX_DYNAMIC_LIGHTS ? in->lights : R_MAX_DYNAMIC_LIGHTS;
-        Test_Check(frame != 0 || (lf.count == most && lf.caster_count == R_MAX_SHADOW_CASTERS),
+        Test_Check(frame != 0 || lf.count == most,
                    "the frame holds the lights it was given, up to the budget");
         Test_Check(lf.count <= R_MAX_DYNAMIC_LIGHTS, "the budget holds");
         det_frame(&d, &lf);
         if (frame == 0 || frame == frames - 1) {
-            R_PointLight lights[R_MAX_DYNAMIC_LIGHTS];
+            MoTechLightRow lights[R_MAX_DYNAMIC_LIGHTS];
             const R_LightSet set = light_set(&lf, lights);
             world_lit_pass(&d, &set, &in->at);
         }
@@ -170,7 +158,7 @@ static uint64_t lighting_scenario(const void *input) {
     R_LightsBeginFrame();
     R_LightsFinishFrame();
     R_LightFrame lf = snapshot();
-    Test_Check(lf.count == 0 && lf.caster_count == 0, "a menu frame clears the gameplay lights");
+    Test_Check(lf.count == 0, "a menu frame clears the gameplay lights");
     R_LightsSetWeaponLighting(0);
     R_LightsSetPropLighting(0);
     lf = snapshot();

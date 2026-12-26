@@ -263,7 +263,6 @@ static uint64_t scene_scenario(const void *input) {
     R_LightsBeginFrame();
     R_LightsAdd(0.5f, 0.5f, 1.0f, 40, 1, 0.5f, 0.25f, 2, R_LIGHT_ROCKET | R_LIGHT_SHADOW);
     R_LightsAdd(9, 0, 0, 20, 1, 1, 1, 1, R_LIGHT_MUZZLE | R_LIGHT_VIEWMODEL);
-    R_LightsAddCaster(0, 0, 0, 12);
     R_LightsCommitFrame();
     for (uint32_t player = 0; player < s->players; ++player) {
         R_ModelWeaponSet(false);

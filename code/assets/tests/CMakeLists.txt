@@ -71,6 +71,15 @@ assets_test(assets_test_pack_overlay test_pack_overlay.c ../pack_overlay.c ../..
 target_include_directories(assets_test_pack_overlay PRIVATE "${CMAKE_BINARY_DIR}/generated")
 target_link_libraries(assets_test_pack_overlay PRIVATE motech_pack m)
 
+# The baked light of a level, over bakes that the test writes. The test answers for the catalog of the arenas.
+assets_test(assets_test_pack_light test_pack_light.c ../pack_light.c ../pack_texture.c ../pack_png.c
+    ../../qcommon/com_json.c)
+target_link_libraries(assets_test_pack_light PRIVATE rage_sha256 motech_pack motech_render m)
+
+# The light profile of a level, whose lights the game takes in its own units.
+assets_test(assets_test_pack_light_profile test_pack_light_profile.c ../pack_light_profile.c ../../qcommon/com_json.c)
+target_link_libraries(assets_test_pack_light_profile PRIVATE rage_sha256 motech_pack motech_render m)
+
 # Malformed and odd sized inputs of the same readers over a faked VFS: only the MoTech headers, none of its code.
 assets_test(assets_test_pack_bounds test_pack_bounds.c ../pack_png.c ../pack_texture.c ../pack_model.c ../pack_level.c
     ../../qcommon/com_json.c)

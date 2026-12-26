@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* Per-frame dynamic point light and shadow caster sidecar. */
+/* Per-frame dynamic point light sidecar. */
 #include "r_lights.h"
 
 #include <limits.h>
@@ -29,7 +29,7 @@ static LightTrack g_track[TRACK_MAX];
 static int g_track_count;
 #define TRACK_MATCH_DIST_SQ (48.0f * 48.0f)
 #define TRACK_KIND (R_LIGHT_WORLD | R_LIGHT_SPARK | R_LIGHT_ROCKET | R_LIGHT_MUZZLE | \
-                    R_LIGHT_PICKUP | R_LIGHT_FLARE | R_LIGHT_MINE | R_LIGHT_MELEE | R_LIGHT_LAVA)
+                    R_LIGHT_PICKUP | R_LIGHT_FLARE | R_LIGHT_MINE | R_LIGHT_LAVA)
 
 void R_LightsBoost(float *radius, float *intensity)
 {
@@ -64,15 +64,6 @@ static float light_score(const R_DynamicLight *l, const R_LightFrame *f)
         score *= r2 / (r2 + dx * dx + dy * dy + dz * dz);
     }
     return score;
-}
-
-static float caster_dist_sq(const R_ShadowCaster *c, const R_LightFrame *f)
-{
-    if (!f->has_camera) return 0.0f;
-    const float dx = c->position[0] - f->camera_pos[0];
-    const float dy = c->position[1] - f->camera_pos[1];
-    const float dz = c->position[2] - f->camera_pos[2];
-    return dx * dx + dy * dy + dz * dz;
 }
 
 static int build_candidate(R_DynamicLight *cand,
@@ -359,6 +350,47 @@ void R_LightsUpgradeSource(uintptr_t source, float x, float y, float z, float ra
     pthread_mutex_unlock(&g_lock);
 }
 
+void R_LightsAddShot(uintptr_t source, const float position[3], const R_Shot *shot, const float color[3], float share)
+{
+    static const float UNITS = 50.0f; /* world units in a metre */
+    if (!position || !shot || !color)
+        return;
+    const float *tint = shot->own_color ? shot->color : color;
+    R_DynamicLight cand = {.radius = shot->range * UNITS, .intensity = shot->strength * share, .size = shot->size * UNITS,
+                           .flags = shot->flags | R_LIGHT_SPEC, .source = source};
+    int valid = isfinite(cand.intensity) && cand.intensity > R_LIGHT_VISIBLE_STEP;
+    for (int k = 0; k < 3; ++k) {
+        valid = valid && isfinite(position[k]) && isfinite(tint[k]);
+        cand.pos[k] = position[k];
+        cand.color[k] = valid ? clampf(tint[k], 0.0f, 1.0f) : 0.0f;
+    }
+    valid = valid && cand.color[0] + cand.color[1] + cand.color[2] > R_LIGHT_VISIBLE_STEP;
+    if (!valid) {
+        R_LightsDropSource(source);
+        return;
+    }
+    pthread_mutex_lock(&g_lock);
+    int found = -1;
+    for (int i = 0; source != 0u && found < 0 && i < g_build.count; ++i)
+        if (g_build.lights[i].source == source)
+            found = i;
+    /* The flashes of one weapon lie within a metre. The brightest one shines for all, so quick fire does not add up to a lamp. */
+    for (int i = 0; shot->life > 0.0f && found < 0 && i < g_build.count; ++i) {
+        const R_DynamicLight *near = &g_build.lights[i];
+        const float x = near->pos[0] - cand.pos[0], y = near->pos[1] - cand.pos[1], z = near->pos[2] - cand.pos[2];
+        if (near->flags != cand.flags || near->size != cand.size || x * x + y * y + z * z > UNITS * UNITS)
+            continue;
+        found = i;
+        if (near->intensity > cand.intensity)
+            cand = *near;
+    }
+    if (found >= 0)
+        g_build.lights[found] = cand;
+    else
+        insert_candidate_locked(&cand);
+    pthread_mutex_unlock(&g_lock);
+}
+
 void R_LightsDropSource(uintptr_t source)
 {
     if (source == 0u)
@@ -371,58 +403,6 @@ void R_LightsDropSource(uintptr_t source)
         }
     }
     pthread_mutex_unlock(&g_lock);
-}
-
-void R_LightsAddCaster(float x, float y, float z, float radius)
-{
-    if (!isfinite(x) || !isfinite(y) || !isfinite(z) || !isfinite(radius) || radius < 4.0f)
-        return;
-
-    R_ShadowCaster cand;
-    cand.position[0] = x;
-    cand.position[1] = y;
-    cand.position[2] = z;
-    cand.radius = clampf(radius, R_CASTER_RADIUS_MIN, R_CASTER_RADIUS_MAX);
-
-    pthread_mutex_lock(&g_lock);
-    /* A body drawn in more than one pass is one caster. */
-    for (int i = 0; i < g_build.caster_count; ++i) {
-        const float dx = g_build.casters[i].position[0] - x;
-        const float dy = g_build.casters[i].position[1] - y;
-        const float dz = g_build.casters[i].position[2] - z;
-        const float smaller = g_build.casters[i].radius < cand.radius ? g_build.casters[i].radius : cand.radius;
-        const float merge_dist = smaller * R_CASTER_MERGE_FRACTION;
-        if (dx * dx + dy * dy + dz * dz < merge_dist * merge_dist) {
-            if (cand.radius > g_build.casters[i].radius)
-                g_build.casters[i].radius = cand.radius;
-            pthread_mutex_unlock(&g_lock);
-            return;
-        }
-    }
-    if (g_build.caster_count < R_MAX_SHADOW_CASTERS) {
-        g_build.casters[g_build.caster_count++] = cand;
-    } else if (g_build.has_camera) {
-        const float cand_d2 = caster_dist_sq(&cand, &g_build);
-        int farthest = 0;
-        float far_d2 = caster_dist_sq(&g_build.casters[0], &g_build);
-        for (int i = 1; i < R_MAX_SHADOW_CASTERS; ++i) {
-            const float d2 = caster_dist_sq(&g_build.casters[i], &g_build);
-            if (d2 > far_d2) {
-                far_d2 = d2;
-                farthest = i;
-            }
-        }
-        if (cand_d2 < far_d2)
-            g_build.casters[farthest] = cand;
-    }
-    pthread_mutex_unlock(&g_lock);
-}
-
-void R_LightsAddRigCaster(float x, float y, float z, float radius)
-{
-    if (R_LightsMode() != R_LIGHT_MODE_DYNAMIC || R_LightsShadowQuality() == R_SHADOW_OFF)
-        return;
-    R_LightsAddCaster(x, y, z, radius);
 }
 
 /* Called with g_lock held on a gameplay commit: ages the live lights and appends fading ghosts of lights that ended. */
@@ -450,7 +430,8 @@ static void track_step(void)
     for (int j = 0; j < g_track_count && next_count < TRACK_MAX; ++j) {
         if (used[j]) continue;
         LightTrack t = g_track[j];
-        if ((t.light.flags & R_LIGHT_PICKUP) || !switched_on_locked(t.light.flags)) continue;
+        /* A light of the spec states its own life, so it leaves no afterglow. */
+        if ((t.light.flags & (R_LIGHT_PICKUP | R_LIGHT_SPEC)) || !switched_on_locked(t.light.flags)) continue;
         if (t.ghost_total == 0) {
             t.ghost_total = R_LightsTailFrames(t.age);
             t.ghost_left = t.ghost_total;

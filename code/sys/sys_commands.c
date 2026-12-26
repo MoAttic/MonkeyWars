@@ -6,6 +6,7 @@
 #include <string.h>
 
 #include "qcommon/com_seat.h"
+#include "sys_cvars.h"
 #include "sys_frame.h"
 #include "sys_options.h"
 
@@ -19,6 +20,7 @@ static SysCheatOps cheat_ops;
 static SysViewFn step_view, show_slot;
 static void *view_context;
 static bool commands_live;
+static MoTechCvarRegistry *lighting_cvars; /* of the engine whose console holds the commands */
 
 [[gnu::format(printf, 2, 3)]] static void say(MoTechConsole *console, const char *format, ...);
 
@@ -104,6 +106,30 @@ static void view_slot_command(MoTechConsole *console, void *user, int argc, cons
         return;
     }
     pass_view(console, argv[0], show_slot, slot - 1);
+}
+
+/**
+ * The dynamic_light command: switches all dynamic light between the light of the original and ours.
+ *
+ * @param console Console that ran it.
+ * @param user Unused.
+ * @param argc Argument count.
+ * @param argv Unused.
+ */
+static void dynamic_light_command(MoTechConsole *console, void *user, int argc, const char *const *argv) {
+    (void)user;
+    (void)argv;
+    if (argc != 1) {
+        say(console, "usage: dynamic_light");
+        return;
+    }
+    const MoTechCvar *level = motech_cvar_find(lighting_cvars, SYS_LIGHTING_CVARS[0]);
+    const bool dynamic = level && level->integer == 0;
+    const int status = level ? Sys_LightingSet(lighting_cvars, dynamic) : MOTECH_ERR_NOT_FOUND;
+    if (status != MOTECH_OK)
+        say(console, "dynamic_light: the settings refused: %s", motech_status_name(status));
+    else
+        say(console, "dynamic light %s", dynamic ? "on" : "off");
 }
 
 /**
@@ -258,6 +284,7 @@ static const struct {
     {"view_next", view_step_command, &view_ahead, "view_next : follow the next bot of a bot match"},
     {"view_prev", view_step_command, &view_back, "view_prev : follow the previous bot of a bot match"},
     {"view_slot", view_slot_command, nullptr, "view_slot <1-8> : follow the bot of a player slot"},
+    {"dynamic_light", dynamic_light_command, nullptr, "dynamic_light : switch between the original light and all dynamic light"},
     {"cheat", cheat_command, nullptr, "cheat <list|on|off|toggle|unlock> [n|all] : the cartridge cheats"},
 };
 #define OWN_COMMANDS (sizeof own_commands / sizeof own_commands[0])
@@ -308,6 +335,7 @@ int Sys_CommandsRegister(MoTechEngine *engine, const SysCommandHooks *hooks) {
     if (!register_own(console))
         return MOTECH_ERR_EXISTS;
     cheat_ops = *cheats;
+    lighting_cvars = motech_engine_cvars(engine);
     step_view = hooks->step_view;
     show_slot = hooks->show_slot;
     view_context = hooks->match_context;

@@ -4,10 +4,9 @@
  */
 #include "trials/trials_graph.h"
 
-#include <stdio.h>
-
 #include "assets/pack_cast.h"
 #include "motech/status.h"
+#include "motech/text.h"
 
 /** The arenas of the cartridge, and the numbers of its fighters that are bots in a room. */
 enum { CARTRIDGE_LEVELS = 36, FIGHTER_LAST = 10, FIGHTER_RAPTOR = 17, FIGHTER_MITES = 18 };
@@ -181,9 +180,9 @@ static const char *place_fault(const TrialsPage *page, int index) {
 static int refuse(char *why, size_t capacity, const TrialsPage *page, TrialsRoomId room, const char *reason) {
     if (why != nullptr && capacity > 0) {
         if (room < 0) {
-            (void)snprintf(why, capacity, "page %d: %s", page->number, reason);
+            motech_text_message(why, capacity, "page %d: %s", page->number, reason);
         } else {
-            (void)snprintf(why, capacity, "floor %d column %d: %s", TrialsRoom_Floor(room), TrialsRoom_Column(room), reason);
+            motech_text_message(why, capacity, "floor %d column %d: %s", TrialsRoom_Floor(room), TrialsRoom_Column(room), reason);
         }
     }
     return MOTECH_ERR_FORMAT;

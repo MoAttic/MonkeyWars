@@ -320,9 +320,9 @@ static const MwuiNode options_rules[MATCH_LIMIT_COUNT][2] = {
 static const MwuiNode options_mode[] = {
     OPTION_WORDS(MATCH_ROW_MODE, "=GAME MODE", MWUI_ALIGN_RIGHT, 99, 28, 82),
     {.kind = MWUI_LABEL, .id = MATCH_ROW_MODE, .text_key = "match.options.mode", .bare = 1, .thin = 1,
-     .bank = UI_FONT_STYLE_THIN_GOLD, .align = MWUI_ALIGN_LEFT, .cells = {191, 28, 81, 12}},
-    OPTION_ARROW(MATCH_ROW_MODE, UI_ART_ARROW_LEFT, 185, 28), /* the arrows last: a mode that stands alone has none */
-    OPTION_ARROW(MATCH_ROW_MODE, UI_ART_ARROW_RIGHT, 273, 28),
+     .bank = UI_FONT_STYLE_THIN_GOLD, .align = MWUI_ALIGN_CENTRE, .cells = {186.25f, 28, 84.5f, 12}},
+    OPTION_ARROW(MATCH_ROW_MODE, UI_ART_ARROW_LEFT, 182.75f, 28), /* the arrows last: a mode that stands alone has none */
+    OPTION_ARROW(MATCH_ROW_MODE, UI_ART_ARROW_RIGHT, 270.75f, 28),
 };
 static const MwuiNode options_teams[] = {
     OPTION_WORDS(MATCH_ROW_TEAMS, "=TEAMS:", MWUI_ALIGN_RIGHT, 103, 88, 82),
@@ -527,7 +527,13 @@ static MwuiNode option_words(const MatchOptions *options) {
         }
     }
     if (!ruled) {
-        add_nodes(words, &count, options_limits, NODES_OF(options_limits));
+        /* Capture the Flag, the one type with a flag limit, shows no tag limit. */
+        const bool flags = !options->limit_off[MATCH_LIMIT_FLAG];
+        for (int i = 0; i < NODES_OF(options_limits); i++) {
+            if (!flags || options_limits[i].id != MATCH_ROW_LIMIT + MATCH_LIMIT_TAG) {
+                add_nodes(words, &count, &options_limits[i], 1);
+            }
+        }
     }
     if (options->team_row) {
         MwuiNode swatches[TEAM_SELECT_OPTION_SWATCHES];

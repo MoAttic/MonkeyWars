@@ -1045,6 +1045,24 @@ static void check_options(const UI_Assets *assets) {
                "left turns the row under the cursor");
 }
 
+/** Capture the Flag shows no tag limit, and the arrows of the mode stand 2.25 cells inside the glass on 4:3. */
+static void check_capture_options(const UI_Assets *assets) {
+    MatchOptions *options = &Match_StateGet()->options;
+    int words[2];
+    for (int capture = 0; capture < 2; capture++) {
+        *options = (MatchOptions){.limit = {10, 10, 10, 10}, .limit_off = {capture, 0, 1, !capture}, .bots = 1,
+                                  .bots_max = 3, .mode = "mode_capture_the_flag", .modes = 6};
+        open_page(MATCH_SCREEN_OPTIONS);
+        draw_everywhere(assets, "match options of the flag limit");
+        words[capture] = s_drawn.glyphs;
+    }
+    Test_Check(words[1] < words[0], "the words of the tag limit leave the page in Capture the Flag");
+    memset(&s_drawn, 0, sizeof s_drawn);
+    Test_Check(UI_SceneEmit(assets, &k_api, 1440.0f, 1080.0f) == MOTECH_OK, "the page draws on 4:3");
+    check_spans(UI_ART_ARROW_LEFT, (MwuiCells){182.75f, 30, 3.5f, 7}, SIDE_MIDDLE, 1440.0f, 1080.0f);
+    check_spans(UI_ART_ARROW_RIGHT, (MwuiCells){270.75f, 30, 3.5f, 7}, SIDE_MIDDLE, 1440.0f, 1080.0f);
+}
+
 /** Gives the options of Last Stand with a number of teams. */
 static MatchOptions last_stand_of(uint32_t teams) {
     return (MatchOptions){.limit = {20, 570}, .limit_off = {0, 0, 1, 1}, .bots = 3, .bots_min = 1, .bots_max = 3,
@@ -1306,6 +1324,7 @@ int main(int argc, char **argv) {
     check_arenas(assets);
     check_mode_options(assets);
     check_options(assets);
+    check_capture_options(assets);
     check_steel(assets);
     open_page(MATCH_SCREEN_SCENARIO);
     check_steel(assets);

@@ -1911,7 +1911,7 @@ int R_ModelWallsAdd(R_ModelHandle handle, const float world[16], uint32_t bake) 
     /* A piece of another shape is drawn without the images, so its walls hold light off and show none that is known. */
     const R_LevelLight *level = R_LevelLightGet();
     const Pack_LightPiece *piece = level && bake > 0 && bake <= level->bake.piece_count ? &level->bake.pieces[bake - 1u] : nullptr;
-    if (piece && piece->corner_count != corners)
+    if (piece && (piece->corner_count != corners || !level->bake.corners))
         piece = nullptr;
     float (*triangles)[3][3] = malloc((count ? count : 1u) * sizeof *triangles);
     R_WallSkin *skins = calloc(count ? count : 1u, sizeof *skins);
@@ -1926,7 +1926,7 @@ int R_ModelWallsAdd(R_ModelHandle handle, const float world[16], uint32_t bake) 
         texture_paint(images->count ? images->textures[0] : R_TEXTURE_NONE, paint);
         const float (*places)[2] =
             piece ? (const float (*)[2])level->bake.corners + piece->first_corner + p->first_index : nullptr;
-        for (uint32_t k = 0; k + 2u < p->index_count; k += 3u, ++at) {
+        for (uint32_t k = 0; k + 2u < p->index_count && at < count; k += 3u, ++at) {
             skins[at].known = places != nullptr;
             memcpy(skins[at].paint, paint, sizeof paint);
             for (uint32_t c = 0; c < 3u; ++c) {

@@ -149,10 +149,19 @@ int Com_MatchModeFind(const char *text) {
     if (!strcmp(slug, "2") || !strcmp(slug, "bloodlust") || !strcmp(slug, "blood-lust") ||
         !strcmp(slug, "individual"))
         return COM_MATCH_MODE_INDIVIDUAL;
-    return 0;
+    return !strcmp(slug, "last-stand") ? COM_MATCH_MODE_LAST_STAND : 0;
 }
 const char *Com_MatchModeName(int mode) {
-    return mode == COM_MATCH_MODE_FRAG_TAG ? "fragtag" : mode == COM_MATCH_MODE_INDIVIDUAL ? "bloodlust" : NULL;
+    switch (mode) {
+    case COM_MATCH_MODE_FRAG_TAG:
+        return "fragtag";
+    case COM_MATCH_MODE_INDIVIDUAL:
+        return "bloodlust";
+    case COM_MATCH_MODE_LAST_STAND:
+        return "last-stand";
+    default:
+        return NULL;
+    }
 }
 
 static void fail(char *err, size_t size, const char *what, const char *value) {
@@ -319,8 +328,8 @@ bool Com_MatchSpecValidate(const Com_MatchSpec *spec, char *err, size_t err_size
         return refuse(err, err_size, "no match spec");
     if (!Com_MatchLevelName(spec->map))
         return refuse(err, err_size, "arena %d is outside 0 to 35 and no pack holds it", spec->map);
-    if (spec->mode != COM_MATCH_MODE_FRAG_TAG && spec->mode != COM_MATCH_MODE_INDIVIDUAL)
-        return refuse(err, err_size, "mode %d is neither 1 nor 2", spec->mode);
+    if (!Com_MatchModeName(spec->mode))
+        return refuse(err, err_size, "no match plays mode %d", spec->mode);
     if (spec->players < 0 || spec->players > COM_MATCH_HUMANS)
         return refuse(err, err_size, "players %d is outside 0 to 4", spec->players);
     if (spec->players == 0 && (spec->bots < COM_MATCH_BOTS_MIN || spec->bots > COM_MATCH_SEATS))

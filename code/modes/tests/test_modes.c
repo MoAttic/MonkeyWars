@@ -3,6 +3,7 @@
 #include <string.h>
 
 #include "modes/modes.h"
+#include "qcommon/com_matchspec.h"
 #include "test_check.h"
 
 /** Every table passes the checks of MoTech and has its own kind behind the four of the cartridge. */
@@ -26,6 +27,17 @@ static void check_registry(void) {
     Test_Check(Modes_OfKind(MODES_KIND_FIRST + (int)modes->count) == nullptr, "no mode past the last");
     Test_Check(Modes_KindOf("blood-lust") == -1, "an unknown id has no kind");
     Test_Check(strcmp(Modes_OfKind(Modes_KindOf("last-stand"))->id, "last-stand") == 0, "Last Stand is there");
+}
+
+/** The console names each mode by its id and gives it the same number. */
+static void check_console(void) {
+    const MoTechGameModes *modes = Modes_All();
+    for (uint32_t i = 0; i < modes->count; i++) {
+        const char *id = modes->defs[i]->id;
+        const int kind = Modes_KindOf(id);
+        Test_Check(Com_MatchModeFind(id) == kind && strcmp(Com_MatchModeName(kind), id) == 0, "the console has the mode");
+    }
+    Test_Check(Com_MatchModeName(MODES_KIND_FIRST + (int)modes->count) == nullptr, "the console has no mode more");
 }
 
 /** A rule turns through its range in steps, around both ends. */
@@ -55,6 +67,7 @@ static void check_values(void) {
 
 int main(void) {
     check_registry();
+    check_console();
     check_values();
     return 0;
 }

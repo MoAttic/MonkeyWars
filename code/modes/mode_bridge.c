@@ -67,13 +67,33 @@ static void show_match(void) {
         if (code != MOTECH_OK) {
             G_Fatal("game mode %s: no display for seat %u, status %d", s_host.match.mode->id, i, code);
         }
-        const uint32_t team = s_host.seats[i].team;
+        /* A round that is over gives each seat back the team it began with, and the results name that one. */
+        const MoTechGameSeat *seat = &s_host.seats[i];
+        const uint32_t team = s_host.match.phase == MOTECH_GAME_PHASE_PLAY ? seat->team : seat->home_team;
         record->rank = team == MOTECH_GAME_TEAM_NONE ? BRIDGE_NO_TEAM : (u8)team;
         record->score = (s16)show.score;
         if (team < BRIDGE_TEAM_ROWS) {
             status->scores[team] = show.score;
         }
         status->timeLimit = show.time;
+    }
+}
+
+/**
+ * Seats the fighters with the teams of the menu. A match from the console seats fighters that the menu never saw, and then the
+ * match has no chosen teams.
+ * @param setup Receives the seats and teams.
+ */
+static void choose_teams(ModeHostSetup *setup) {
+    bool chosen = true;
+    for (uint32_t i = 0; i < MODE_HOST_SEATS; i++) {
+        setup->seated[i] = g_gameSettings.playerSettings[i].enabled == 1;
+        setup->team[i] = G_TeamOfSeat(i);
+        chosen = chosen && (!setup->seated[i] || setup->team[i] != TEAM_ASSIGN_NONE);
+    }
+    setup->teams = chosen ? G_TeamsCount() : 0;
+    for (uint32_t i = 0; !chosen && i < MODE_HOST_SEATS; i++) {
+        setup->team[i] = MOTECH_GAME_TEAM_NONE;
     }
 }
 
@@ -90,12 +110,8 @@ void G_GameModeStart(int kind) {
     ModeHostSetup setup = {.mode = mode,
                            .values = Modes_Values(kind),
                            .markers = MOTECH_GAME_MARKER_SPAWN_FFA,
-                           .teams = G_TeamsCount(),
                            .seed = G_PinnedSeed()};
-    for (uint32_t i = 0; i < MODE_HOST_SEATS; i++) {
-        setup.seated[i] = g_gameSettings.playerSettings[i].enabled == 1;
-        setup.team[i] = G_TeamOfSeat(i);
-    }
+    choose_teams(&setup);
     const int code = ModeHost_Start(&s_host, &setup);
     if (code != MOTECH_OK) {
         G_Fatal("game mode %s: the match did not start, status %d", mode->id, code);

@@ -43,6 +43,9 @@ extern void ScenarioSetup_SetCupCategory(s32 value);
 /** Screen id the match exit resolves from, and the trial page. */
 enum { RESULTS_SCREEN_SETUP = 20, RESULTS_SCREEN_TRIALS = 15 };
 
+/** The rank of a player without a team. */
+enum { RESULTS_RANK_NONE = 0xFF };
+
 /** The cup category of a match that plays no cup. */
 enum { RESULTS_NO_CUP = -1 };
 
@@ -67,11 +70,23 @@ static s32 s_new_medals[RESULTS_PROFILES][RESULTS_MAX_MEDALS] = {
 };
 
 /**
+ * The goal the table shows. A mode past the four match types of the cartridge scores by points, for teams when the match has
+ * them.
+ * @return The goal.
+ */
+static ResultsGoal results_goal(void) {
+    if (g_currentResultMode.kind < RESULTS_GOAL_COUNT) {
+        return (ResultsGoal)g_currentResultMode.kind;
+    }
+    return g_gameSettings.counters.teams != 0 ? RESULTS_GOAL_TEAM_FRAGS : RESULTS_GOAL_DEATHMATCH;
+}
+
+/**
  * Tells whether the match is scored by teams.
  * @return true for capture the flag and team frags.
  */
 static bool results_by_team(void) {
-    return g_currentResultMode.kind == RESULTS_GOAL_FLAGS || g_currentResultMode.kind == RESULTS_GOAL_TEAM_FRAGS;
+    return results_goal() == RESULTS_GOAL_FLAGS || results_goal() == RESULTS_GOAL_TEAM_FRAGS;
 }
 
 /**
@@ -82,7 +97,8 @@ static bool results_by_team(void) {
 static int results_team_total(const Shared_PlayerSettingsRecord *record) {
     const CGameStatus *status = &g_gameSettings.counters;
     if (record->rank >= RESULTS_TEAM_COUNT) {
-        return -1;
+        /* A mode has more teams than the table of totals, and gives each player the score of its team. */
+        return record->rank == RESULTS_RANK_NONE ? -1 : record->score;
     }
     return g_currentResultMode.kind == RESULTS_GOAL_FLAGS ? status->counts[record->rank] : status->scores[record->rank];
 }
@@ -143,7 +159,7 @@ static int results_compare_totals(const Shared_PlayerSettingsRecord *a, const Sh
  * @return Above zero when b stands before a, below zero when a stands before b, 0 to leave both.
  */
 static int results_compare_mates(const Shared_PlayerSettingsRecord *a, const Shared_PlayerSettingsRecord *b, int ranking) {
-    return a->rank == b->rank && a->rank < RESULTS_TEAM_COUNT ? results_compare_scores(a, b, ranking) : 0;
+    return a->rank == b->rank && a->rank != RESULTS_RANK_NONE ? results_compare_scores(a, b, ranking) : 0;
 }
 
 /**
@@ -251,7 +267,7 @@ void G_ResultsSnapshot(ResultsView *view) {
     const int seats = results_order(slots, ranking);
 
     memset(view, 0, sizeof *view);
-    view->goal = (ResultsGoal)g_currentResultMode.kind;
+    view->goal = results_goal();
     view->quick = Menu_IsQuickmatchMatch();
     view->can_save = Achieve_CanSavePlayers();
     (void)snprintf(view->save, sizeof view->save, "%s", Achieve_SaveText());

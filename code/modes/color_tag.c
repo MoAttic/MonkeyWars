@@ -113,7 +113,8 @@ static int color_tag_decide(MoTechGameStep *step) {
 }
 
 /**
- * Shows the rounds of the team the viewer began with, its recruits in this round, the teams left and the time left.
+ * Shows the rounds of the team of the viewer, its recruits in this round, the teams left and the time left. In a round that
+ * is the team it fights for, and after it the team it began with.
  * @param match The match.
  * @param viewer The seat that looks.
  * @param out Receives the lines.
@@ -127,7 +128,8 @@ static int color_tag_hud(const MoTechGameMatch *match, uint32_t viewer, MoTechGa
         return MOTECH_ERR_FULL;
     }
     const MoTechGameSeat *seat = &match->seats[viewer];
-    const uint32_t rounds = seat->home_team < match->team_count ? match->teams[seat->home_team].rounds : 0;
+    const uint32_t team = match->phase == MOTECH_GAME_PHASE_PLAY ? seat->team : seat->home_team;
+    const uint32_t rounds = team < match->team_count ? match->teams[team].rounds : 0;
     out[0] = (MoTechGameHudItem){.kind = MOTECH_GAME_HUD_SCORE,
                                  .value = (int32_t)rounds,
                                  .limit = motech_game_rule(match, MOTECH_GAME_RULE_ROUNDS)};

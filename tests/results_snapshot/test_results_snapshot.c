@@ -303,7 +303,28 @@ static void full_table(void) {
     Test_Check(strlen(view.level) == 63, "a level name of every byte still ends");
 }
 
+/** A mode past the cartridge kinds shows the goal its teams give, and ranks a team past the five totals by its players. */
+static void new_modes(void) {
+    ResultsView view;
+    match(RESULTS_GOAL_COUNT);
+    human(0, "ANA", 1);
+    human(1, "BEN", 3);
+    G_ResultsSnapshot(&view);
+    Test_Check(view.goal == RESULTS_GOAL_DEATHMATCH, "a mode without teams shows single players");
+    order(&view, (const char *const[]){"BEN", "ANA", nullptr});
+    match(RESULTS_GOAL_COUNT);
+    g_gameSettings.counters.teams = 1;
+    human(0, "ANA", 1)->rank = 0;
+    g_gameSettings.counters.scores[0] = 1;
+    human(1, "BEN", 3)->rank = 6;
+    human(2, "CAL", 2)->rank = 0xFF;
+    G_ResultsSnapshot(&view);
+    Test_Check(view.goal == RESULTS_GOAL_TEAM_FRAGS, "a mode with teams shows teams");
+    order(&view, (const char *const[]){"BEN", "ANA", "CAL", nullptr});
+}
+
 int main(void) {
+    new_modes();
     pack_bot();
     full_table();
     quickmatch();

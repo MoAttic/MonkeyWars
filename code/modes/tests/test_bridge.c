@@ -254,6 +254,12 @@ static void check_teams(void) {
     start_match(kind);
     Test_Check(s_players[0].record->rank == 1 && s_players[1].record->rank == 1 && s_players[2].record->rank == 0,
                "a chosen team passes the start");
+    g_gameSettings.playerSettings[5] = (Shared_PlayerSettingsRecord){.enabled = 1, .locked = 1, .rank = NO_TEAM};
+    g_currentResultMode.kind = kind;
+    Stage_StartConfiguredMatch();
+    Test_Check(g_gameSettings.counters.teams == 0 && s_players[0].record->rank == NO_TEAM,
+               "a fighter the menu never saw makes a match without teams");
+    g_gameSettings.playerSettings[5] = (Shared_PlayerSettingsRecord){0};
     TeamAssign_TurnTeams(G_Teams(), -1);
     Test_Check(G_TeamsCount() == 0, "teams are off again");
 }

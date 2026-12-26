@@ -16,6 +16,8 @@ foreach(source IN LISTS sources)
     set_tests_properties(${test} PROPERTIES TIMEOUT 10)
 endforeach()
 
+target_sources(modes_test_modes PRIVATE "${PROJECT_SOURCE_DIR}/code/qcommon/com_matchspec.c")
+
 set(game "${PROJECT_SOURCE_DIR}/code/game/src")
 set(bridge_units "${game}/FRONTEND/STAGE/STAGE.c" "${game}/FRONTEND/RANDOM/RANDOM_REPLACETEXTOCCURRENCES.c"
     "${game}/FRONTEND/TEAM_ASSIGN/TEAM_ASSIGN.c" "${game}/OVLGAME/PLAYER/PLAYER_PLACEPLAYERFORROUND.c")

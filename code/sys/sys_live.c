@@ -253,7 +253,8 @@ size_t SysLive_Collect(SysLive *live) {
  *
  * @param live The seam.
  * @param domain The dirty domain.
- * @return 0 when applied, 1 when refused and rolled back, -1 when the rollback was refused too.
+ * @return 0 when applied, 1 when refused and rolled back, -1 when the rollback was refused too. The display and the
+ * presentation give 1 then as well: the window keeps running as it is.
  */
 static int reconcile_one(SysLive *live, SysLiveDomain domain) {
     char error[SYS_LIVE_ERROR] = "";
@@ -276,6 +277,9 @@ static int reconcile_one(SysLive *live, SysLiveDomain domain) {
     char again[SYS_LIVE_ERROR] = "";
     if (!back || !live->apply(live->user, domain, live->cvars, again, sizeof again)) {
         (void)fprintf(stderr, "live: %s rollback refused: %s\n", SysLive_DomainName(domain), again[0] ? again : "no reason");
+        /* The last settings are back in the cvars, so a window that refuses them too costs nothing but the change. */
+        if (back && (domain == SYS_LIVE_DISPLAY || domain == SYS_LIVE_PRESENTATION))
+            return 1;
         live->failed = true;
         return -1;
     }

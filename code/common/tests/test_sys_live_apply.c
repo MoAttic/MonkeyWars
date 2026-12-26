@@ -444,12 +444,13 @@ static void test_refusals_roll_back(void) {
     Test_Check(rig.platform.display.width == 0 && rig.platform.display.height == 0, "the live window reverted");
     rig_close(&rig);
 
-    /* A platform that refuses the old mode too leaves an unknown state, which stops the seam. */
+    /* A platform that refuses the old mode too keeps its window, and the seam goes on with the old settings. */
     rig_open(&rig);
     rig.platform.refuse_display = "the window is gone";
     set(&rig, "r_windowWidth", "800");
     set(&rig, "r_windowHeight", "600");
-    Test_Check(SysLive_Reconcile(&rig.live) == -1 && rig.live.failed, "a refused rollback is fatal");
+    Test_Check(SysLive_Reconcile(&rig.live) == 1 && !rig.live.failed, "a refused display rollback is not fatal");
+    Test_Check(!strcmp(Sys_CvarText(rig.cvars, "r_windowWidth"), "0"), "the saved size is kept");
     rig_close(&rig);
 
     /* Swap mode the display cannot present. */

@@ -281,8 +281,9 @@ static void open_failed(bool offscreen, const char *what, const char *cause) {
 }
 
 /**
- * Opens the platform window and applies the display and presentation cvars to it. A refusal is shown in an error dialog
- * unless the window is offscreen.
+ * Opens the platform window and applies the display and presentation cvars to it. A window that cannot open is shown in an
+ * error dialog unless it is offscreen. A refused display or presentation setting is logged and the start goes on in the
+ * window as it is.
  *
  * @param engine Engine whose cvars hold the settings.
  * @param offscreen True to draw into the offscreen video driver.
@@ -324,16 +325,13 @@ int Sys_FrameOpen(MoTechEngine *engine, bool offscreen) {
     SysDisplay effective;
     /* Every display is applied, a plain window at its own size included: a compositor may hand a new window a size of
      * its own, and only the apply sets the requested size on the window and waits for the platform to take it. */
-    if (!offscreen && !Sys_FrameDisplayApply(&display, &effective, error, sizeof error)) {
-        Sys_FrameClose();
-        open_failed(offscreen, "the saved display is refused", error);
-        return MOTECH_ERR_UNSUPPORTED;
-    }
+    if (!offscreen && !Sys_FrameDisplayApply(&display, &effective, error, sizeof error))
+        (void)fprintf(stderr, "frame: the saved display is refused, keeping the current window: %s\n", error);
     SysPresentation applied;
     if (!Sys_FramePresentationApply(&presentation, &applied, error, sizeof error)) {
-        Sys_FrameClose();
-        open_failed(offscreen, "the saved presentation is refused", error);
-        return MOTECH_ERR_UNSUPPORTED;
+        /* A new window waits for the display, so the pacing follows that. */
+        present_now = (SysPresentation){.vsync = !offscreen};
+        (void)fprintf(stderr, "frame: the saved presentation is refused, keeping the current one: %s\n", error);
     }
     char renderer[64] = "";
     size_t monitors = 0;

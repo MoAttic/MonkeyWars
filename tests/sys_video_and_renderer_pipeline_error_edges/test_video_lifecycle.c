@@ -306,6 +306,14 @@ static void display_changes(void) {
     Sys_GetLastError(error, sizeof error);
     CHECK(strstr(error, "list displays"));
     Sys_VideoShutdown();
+
+    /* A start whose fullscreen is refused goes on in the window it made. */
+    harness_reset();
+    harness_fail.fullscreen = true;
+    CHECK(Sys_VideoInit("edges", 640, 480, SYS_WINDOW_BORDERLESS));
+    CHECK(draw_scene(0));
+    harness_fail.fullscreen = false;
+    Sys_VideoShutdown();
 }
 
 static void device_refusals(void) {

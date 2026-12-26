@@ -140,16 +140,23 @@ static void refused_open(void) {
     window.watch_ok = false;
     Test_Check(Sys_FrameOpen(engine, false) == MOTECH_ERR_IO && window.shutdowns == 1,
                "no watch closes the window");
-    window_reset();
-    window.apply_ok = false;
-    Test_Check(Sys_FrameOpen(engine, false) == MOTECH_ERR_UNSUPPORTED && window.shutdowns == 1,
-               "a refused display closes the window");
-    window_reset();
-    window.present_ok = false;
-    Test_Check(Sys_FrameOpen(engine, false) == MOTECH_ERR_UNSUPPORTED && window.shutdowns == 1,
-               "a refused presentation closes the window");
     SysFrameCaps caps;
     Test_Check(!Sys_FrameCaps(&caps), "the window stayed closed");
+    /* A fullscreen apply that fails or never settles leaves the game running in the window it has. */
+    window_reset();
+    window.apply_ok = false;
+    Test_Check(motech_cvar_set(motech_engine_cvars(engine), "r_fullscreen", "1") == MOTECH_OK, "a saved fullscreen");
+    Test_Check(Sys_FrameOpen(engine, false) == MOTECH_OK && window.shutdowns == 0 && Sys_FrameCaps(&caps),
+               "a refused display keeps the window");
+    Test_Check(!strcmp(Sys_CvarText(motech_engine_cvars(engine), "r_fullscreen"), "1"), "the saved setting stays");
+    Sys_FrameClose();
+    Test_Check(motech_cvar_set(motech_engine_cvars(engine), "r_fullscreen", "0") == MOTECH_OK, "windowed again");
+    window_reset();
+    window.present_ok = false;
+    Test_Check(Sys_FrameOpen(engine, false) == MOTECH_OK && window.shutdowns == 0,
+               "a refused presentation keeps the window");
+    Test_Check(Sys_FramePresentation().vsync && !Sys_FramePresentation().vrr, "pacing follows the new window");
+    Sys_FrameClose();
     motech_engine_destroy(engine);
 }
 

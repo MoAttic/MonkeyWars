@@ -1508,10 +1508,10 @@ static bool video_init_masked(const char *title, int width, int height, Sys_Wind
     if (!sys_window)
         return Sys_VideoFail("create window");
     if (plan.fullscreen) {
-        if (!window_enter_fullscreen(&plan))
-            return Sys_VideoFail("open the window fullscreen");
         /* The start frames are laid out for the size the window has, so wait for the platform to give it. */
-        if (!SDL_SyncWindow(sys_window))
+        if (!window_enter_fullscreen(&plan))
+            Sys_Log("video: fullscreen is refused, keeping the current window");
+        else if (!SDL_SyncWindow(sys_window))
             Sys_Log("video: the fullscreen window has not settled yet");
     }
     cache_window_size(width, height);

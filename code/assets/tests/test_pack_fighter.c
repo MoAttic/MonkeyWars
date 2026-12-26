@@ -110,7 +110,7 @@ static void write_model(const Change *change)
             memcpy(bin + 120 + j * 64 + i * 20, &one, sizeof one);
         }
     const float aside = -0.5f; /* the inverse bind matrix of the head moves it back in x */
-    memcpy(bin + 120 + (2 * 64) + (12 * 4), &aside, sizeof aside);
+    memcpy(bin + 296, &aside, sizeof aside); /* element 12 of the third matrix */
     static char json[2048];
     (void)snprintf(json, sizeof json, "%s", MODEL);
     const char *hit = change->file && !strcmp(change->file, "model") ? strstr(json, change->find) : nullptr;

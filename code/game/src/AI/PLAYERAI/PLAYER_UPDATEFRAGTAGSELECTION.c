@@ -3,6 +3,7 @@
 #include "PORT/HUMAN_SEAT.H"
 #include <stddef.h>
 #include "COMMON/GAMEPLAY_TRANSITION.H"
+#include "PORT/GAMEMODE_BRIDGE.H"
 #include "PORT/GAME_OPTIONS.H"
 #include "PORT/RUNNER_MATCH.H"
 #include "COMMON/VECTOR4F.H"
@@ -839,6 +840,9 @@ void Playerai_UpdateRoundLimits(CPlayerPool *world) {
     s32 special;
 
     if (Cinema_IsSequenceActive() == 0 && Cinema_IsSequenceInWindow() == 0) {
+        if (G_GameModeFrame(world)) {
+            return; /* a mode of code/modes decides this match */
+        }
         rules = gameStatus(); RUNNER_ROUND_CLOCK(rules->timeLimit);
         if (rules->elapsed != 0 || g_gameSettings.local == 0) {
             return;

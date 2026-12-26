@@ -57,6 +57,12 @@ void Playerai_EndRound(void *round) {
     rules->elapsed = 1;
     Trace(CALL_END, rules->humanWon, Float_Bits(rules->timeLimit), 0);
 }
+/* No mode runs here, so the limits of the cartridge count. */
+bool G_GameModeFrame(CPlayerPool *world);
+bool G_GameModeFrame(CPlayerPool *world) {
+    (void)world;
+    return false;
+}
 int Runner_TakeRoundEnd(int kind) {
     if (g_runnerRequest != kind) {
         return 0;

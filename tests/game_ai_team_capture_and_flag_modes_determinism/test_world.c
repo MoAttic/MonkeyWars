@@ -482,6 +482,12 @@ _Noreturn void G_Fatal(const char *format, ...) {
     exit(EXIT_FAILURE);
 }
 
+/* No mode runs here, so the limits of the cartridge count. */
+bool G_GameModeFrame(CPlayerPool *world);
+bool G_GameModeFrame(CPlayerPool *world) {
+    (void)world;
+    return false;
+}
 int Runner_TakeRoundEnd(int kind) {
     (void)kind;
     return 0;

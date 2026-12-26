@@ -139,8 +139,8 @@ static void check_trigger_delay(void)
 {
     Test_Check(delay_for(2) == 8.0f, "two players wait the authored delay");
     Test_Check(fabsf(delay_for(4) - 4.0f) < 0.001f, "four players wait half of it");
-    Test_Check(delay_for(6) == 0.0f, "six players do not wait");
-    Test_Check(delay_for(7) == 0.0f && delay_for(8) == 0.0f, "nor do seven or eight");
+    Test_Check(fabsf(delay_for(6) - 2.0f) < 0.001f, "six players wait the five player delay");
+    Test_Check(fabsf(delay_for(7) - 2.0f) < 0.001f && fabsf(delay_for(8) - 2.0f) < 0.001f, "and so do seven or eight");
 }
 
 static void check_damage_without_health(void)

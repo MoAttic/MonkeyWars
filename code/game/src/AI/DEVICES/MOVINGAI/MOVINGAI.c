@@ -50,9 +50,9 @@ void MovingAI_ChooseTriggerDelay(struct LevelActor *levelActor, struct Dest *act
         if ((u32) count >= 3) {
             count -= 2;
             scaled = result * k_triggerDelayPercentScale;
-            /* Six players take the whole delay away. A seventh must not turn the share negative, and as an
-             * unsigned word that would hold the trigger for ever. */
-            delayPercent = count < 4 ? 100 - count * 25 : 0;
+            /* Six or more players wait the five player delay. With no delay, a collected pickup returns under the
+             * player who took it and casts again at once. */
+            delayPercent = 100 - (count < 3 ? count : 3) * 25;
             motion->cueTimer = scaled * (f32) delayPercent;
         }
     }

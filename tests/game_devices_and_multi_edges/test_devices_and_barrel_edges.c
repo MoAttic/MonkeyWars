@@ -414,7 +414,7 @@ static void check_collision_flags(void)
 static void check_trigger_delay(void)
 {
     static const struct { s32 local, count; f32 delay; } crowds[] = {
-        {0, 4, 8.0f}, {1, 0, 8.0f}, {1, 2, 8.0f}, {1, 3, 6.0f}, {1, 4, 4.0f}, {1, 5, 2.0f}, {1, 6, 0.0f},
+        {0, 4, 8.0f}, {1, 0, 8.0f}, {1, 2, 8.0f}, {1, 3, 6.0f}, {1, 4, 4.0f}, {1, 5, 2.0f}, {1, 6, 2.0f},
     };
     static LevelActor actor;
     static AnimationTriggerResource resource;

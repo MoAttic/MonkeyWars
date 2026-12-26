@@ -10,18 +10,23 @@
 #include "COMMON/ACTIVE.H"
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/LEVEL_GOAL.H"
+#include "COMMON/LEVEL_TRACK.H"
 #include "COMMON/PLAYER_CALLS.H"
 #include "COMMON/PROFILE_FIELDS.H"
 #include "COMMON/REQUESTRECAT10.H"
+#include "COMMON/RESULTS.H"
 #include "COMMON/RUNTIME_GLOBALS.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/STATERECAT91.H"
+#include "COMMON/SCENE_CALLS.H"
+#include "GAMEFLOW/SPAWN_MODEL_EFFECT.H"
 #include "PORT/GAMEMODE_BRIDGE.H"
 #include "PORT/GAME_FAIL.H"
 #include "PORT/RUNNER_MATCH.H"
 #include "PORT/TEAM_ASSIGN.H"
 #include "audio/s_events.h"
+#include "modes/mode_arrow.h"
 #include "modes/mode_state.h"
 #include "modes/modes.h"
 #include "motech/cvar.h"
@@ -145,6 +150,41 @@ s32 Player_SetPlayerState(SharedPlayer *player, void *stateContext, s32 state) {
     (void)stateContext;
     (void)state;
     return 0;
+}
+
+/* ---- the arena: three start places on a line and one slot for a picture ---- */
+
+static SceneEffect s_picture;
+static int s_shown; /* how often a picture was put into the arena */
+
+s32 Scene_FindPlacedObjectsByKey(void *world, s32 kind, s32 key, Shared_Placed *out, s32 max) {
+    (void)world;
+    (void)kind;
+    (void)key;
+    Test_Check(max >= 3, "the search has room");
+    out[0] = (Shared_Placed){.pos = {.x = 0.0f}};
+    out[1] = (Shared_Placed){.pos = {.x = 9000.0f}};
+    out[2] = (Shared_Placed){.pos = {.x = 4000.0f}};
+    return 3;
+}
+s32 Scene_FindModelIdIndex(struct Shared_World *world, s32 modelId) {
+    (void)world;
+    return modelId == MODE_ARROW_MODEL ? 5 : -1;
+}
+struct SceneEffect *SpawnModelEffect(struct EffectSlotPool *pool, s32 *referenceCounter, s32 modelId, CVector3 rotation,
+                                     CVector3 position, struct Node75 *room, f32 initialLifetime) {
+    (void)rotation;
+    (void)room;
+    Test_Check(modelId == MODE_ARROW_MODEL && initialLifetime == 0.0f, "the picture of the arrow stays");
+    s_picture = (SceneEffect){.position = position, .counter = referenceCounter};
+    ++*referenceCounter;
+    pool->head = &s_picture;
+    s_shown++;
+    return &s_picture;
+}
+void RecycleGlobalEffectNode(SceneEffect *node) {
+    --*(s32 *)node->counter;
+    g_world.system11778.head = nullptr;
 }
 
 /* ---- the engine: one cvar, the seed ---- */
@@ -318,6 +358,30 @@ static void check_weapons(void) {
     Test_Check(G_GameModeWeapon(record) == -1 && G_GameModeMayTakeWeapons(&s_players[1]), "the cartridge kinds are free");
 }
 
+/** The arrow lies in the middle of the arena, follows its holder, falls with it and is no item to collect. */
+static void check_arrow(void) {
+    const int32_t shown = s_shown;
+
+    start_match(Modes_KindOf("golden-arrow"));
+    for (int i = 0; i < FIGHTERS; i++) {
+        s_players[i].actor.position0 = (CVector3){.x = 9000.0f, .y = 0.0f, .z = 500.0f * (float)i};
+    }
+    Test_Check(frame() && s_shown == shown + 1 && s_picture.position.x == 4000.0f, "the arrow lies at the middle start place");
+    Test_Check(G_GameModeOwnsItem(MODE_ARROW_MODEL) && !G_GameModeOwnsItem(1), "nobody collects its picture");
+    Test_Check(frame() && s_shown == shown + 1, "one picture is enough");
+    s_players[1].actor.position0 = (CVector3){.x = 4050.0f};
+    Test_Check(frame() && !G_GameModeMayAttack(&s_players[1]) && G_GameModeMayAttack(&s_players[0]),
+               "who reaches the arrow holds it and cannot shoot");
+    Test_Check(g_world.system11778.head == nullptr, "a held arrow lies nowhere");
+    s_players[1].actor.position0 = (CVector3){.x = 7000.0f};
+    Test_Check(frame(), "the holder walks on");
+    fall(1, 0);
+    Test_Check(s_shown == shown + 2 && s_picture.position.x == 7000.0f, "the arrow lies where its holder fell");
+    Test_Check(G_GameModeMayAttack(&s_players[1]), "the fallen holder is free");
+    start_match(STANDARD_KIND);
+    Test_Check(!G_GameModeOwnsItem(MODE_ARROW_MODEL), "Capture the Flag keeps its flag");
+}
+
 /** The scenario runner can end a match of a mode as it ends one of the cartridge. */
 static void check_runner_end(void) {
     start_match(Modes_KindOf("last-stand"));
@@ -331,6 +395,7 @@ int main(void) {
     check_teams();
     check_match();
     check_weapons();
+    check_arrow();
     check_runner_end();
     return 0;
 }

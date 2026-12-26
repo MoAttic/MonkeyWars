@@ -39,6 +39,9 @@ bool G_GameModeMayAttack(const struct SharedPlayer *player);
 /** Tells whether a player may take weapons and ammunition from the ground. In Arsenal of War nobody may. */
 bool G_GameModeMayTakeWeapons(const struct SharedPlayer *player);
 
+/** Tells whether an item of this model id is the picture of an object that the mode hands out, so nobody collects it. */
+bool G_GameModeOwnsItem(int model);
+
 /** Gives the weapon id that a mode chose for a player, or -1 when the player chooses. */
 int G_GameModeWeapon(const struct Shared_PlayerSettingsRecord *record);
 

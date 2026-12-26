@@ -16,6 +16,7 @@
 #include "PORT/GAME_OPTIONS.H"
 #include "PORT/RUNNER_MATCH.H"
 #include "PORT/TEAM_ASSIGN.H"
+#include "modes/mode_arrow.h"
 #include "modes/mode_state.h"
 #include "modes/modes.h"
 
@@ -116,6 +117,7 @@ void G_GameModeStart(int kind) {
     if (code != MOTECH_OK) {
         G_Fatal("game mode %s: the match did not start, status %d", mode->id, code);
     }
+    ModeArrow_Reset();
     if (has_teams()) {
         Random_StartTeamMatch();
     } else {
@@ -140,6 +142,7 @@ static void see_seats(const CPlayerPool *world, ModeHostSeat seats[MODE_HOST_SEA
     for (const SharedPlayer *player = world->m_ActiveList.head; player != nullptr; player = player->next) {
         ModeHostSeat *seat = &seats[seat_of(player)];
         seat->standing = player->health > 0;
+        seat->reaches = ModeArrow_Reaches(player) ? (uint32_t)MODE_ARROW_OBJECT : MODE_HOST_NOTHING;
         if (player->record->counted && player->lastKiller != nullptr) {
             seat->credited = seat_of(player->lastKiller);
         }
@@ -176,9 +179,25 @@ static void carry_out(const CPlayerPool *world, const MoTechGameEffect *effect) 
         break;
     case MOTECH_GAME_EFFECT_LOADOUT:
         break; /* the game asks G_GameModeWeapon whenever it hands out a weapon */
+    case MOTECH_GAME_EFFECT_OBJECT_HOME:
+    case MOTECH_GAME_EFFECT_OBJECT_GIVE:
+    case MOTECH_GAME_EFFECT_OBJECT_DROP:
+        break; /* follow_arrow reads the object itself, which also holds what the match start did */
     default:
         G_Fatal("game mode %s: the game has no effect %u", g_mode_host.match.mode->id, effect->kind);
     }
+}
+
+/**
+ * Moves the arrow of a mode that carries one.
+ * @param world The players.
+ */
+static void follow_arrow(const CPlayerPool *world) {
+    if ((g_mode_host.match.mode->traits & MOTECH_GAME_TRAIT_CARRY) == 0) {
+        return;
+    }
+    const MoTechGameObject *arrow = &g_mode_host.match.objects[MODE_ARROW_OBJECT];
+    ModeArrow_Follow(arrow, world, arrow->carrier == MOTECH_GAME_SEAT_NONE ? nullptr : player_of(world, arrow->carrier));
 }
 
 /** Writes one line to the log about the round or match that just ended: who won it, -1 for nobody, and the falls so far. */
@@ -234,5 +253,6 @@ bool G_GameModeFrame(CPlayerPool *world) {
     for (uint32_t i = 0; i < g_mode_host.effect_count; i++) {
         carry_out(world, &g_mode_host.effects[i]);
     }
+    follow_arrow(world);
     return true;
 }

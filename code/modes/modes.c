@@ -8,7 +8,8 @@
 #include <stdlib.h>
 
 /** The built in modes in the order of the menus. */
-static const MoTechGameModeDef *const s_built_in[] = {&g_mode_last_stand};
+static const MoTechGameModeDef *const s_built_in[] = {&g_mode_golden_arrow, &g_mode_last_stand, &g_mode_color_tag,
+                                                     &g_mode_arsenal_of_war};
 
 static MoTechGameModes s_modes;
 static int32_t s_values[MOTECH_GAME_MODES_MAX][MOTECH_GAME_RULES_MAX];

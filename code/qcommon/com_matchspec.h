@@ -33,7 +33,10 @@ enum {
     COM_MATCH_DEMO_ARGS = 4,   /* demo [players [cameras [arena [mode]]]] */
     COM_MATCH_MODE_FRAG_TAG = 1,
     COM_MATCH_MODE_INDIVIDUAL = 2, /* Blood Lust */
-    COM_MATCH_MODE_LAST_STAND = 4, /* the first of code/modes, whose test holds these numbers to its registry */
+    COM_MATCH_MODE_GOLDEN_ARROW = 4, /* the modes of code/modes, whose test holds these numbers to its registry */
+    COM_MATCH_MODE_LAST_STAND = 5,
+    COM_MATCH_MODE_COLOR_TAG = 6,
+    COM_MATCH_MODE_ARSENAL_OF_WAR = 7,
     COM_MATCH_SKILL_MAX = 4,       /* difficulty 0 easiest to 4 hardest */
     COM_MATCH_DEMO_LEVELS = 4,
     COM_MATCH_DEMO_CHARACTERS = 4,
@@ -84,7 +87,8 @@ const char *Com_MatchWeaponName(int weapon);
 int Com_MatchWeaponFind(const char *text);
 /* A character id 0..18 by decimal text, else the number the character source gives the name; -1 otherwise. */
 int Com_MatchCharacterFind(const char *text);
-/* A mode by 1, 2, "fragtag", "frag-tag", "bloodlust", "individual" or "last-stand"; 0 when none matches. */
+/* A mode by 1, 2, "fragtag", "frag-tag", "bloodlust", "individual" or the id of one of code/modes, such as "last-stand";
+ * 0 when none matches. */
 int Com_MatchModeFind(const char *text);
 const char *Com_MatchModeName(int mode);
 /* The whole decimal number text in lo..hi into *out; false otherwise, a blank or a plus sign included. */

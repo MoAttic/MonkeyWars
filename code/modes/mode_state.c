@@ -4,6 +4,7 @@
  * of the game, so every part of the game may ask.
  */
 #include "modes/mode_state.h"
+#include "modes/mode_arrow.h"
 
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/SHARED_GAMESLOT.H"
@@ -55,6 +56,16 @@ bool G_GameModeMayAttack(const SharedPlayer *player) {
 bool G_GameModeMayTakeWeapons(const SharedPlayer *player) {
     const MoTechGameSeat *seat = seat_of(player->record);
     return seat == nullptr || (seat->flags & MOTECH_GAME_SEAT_RESTRICT_PICKUP) == 0;
+}
+
+/**
+ * Tells whether an item on the ground is the picture of an object that the mode itself hands out.
+ * @param model The model id of the item.
+ * @return True for the arrow of Golden Arrow.
+ */
+bool G_GameModeOwnsItem(int model) {
+    return ModeHost_Runs(&g_mode_host) && (g_mode_host.match.mode->traits & MOTECH_GAME_TRAIT_CARRY) != 0 &&
+           model == MODE_ARROW_MODEL;
 }
 
 /**

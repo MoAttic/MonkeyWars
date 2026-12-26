@@ -149,7 +149,11 @@ int Com_MatchModeFind(const char *text) {
     if (!strcmp(slug, "2") || !strcmp(slug, "bloodlust") || !strcmp(slug, "blood-lust") ||
         !strcmp(slug, "individual"))
         return COM_MATCH_MODE_INDIVIDUAL;
-    return !strcmp(slug, "last-stand") ? COM_MATCH_MODE_LAST_STAND : 0;
+    for (int mode = COM_MATCH_MODE_GOLDEN_ARROW; mode <= COM_MATCH_MODE_ARSENAL_OF_WAR; ++mode) {
+        if (!strcmp(slug, Com_MatchModeName(mode)))
+            return mode;
+    }
+    return 0;
 }
 const char *Com_MatchModeName(int mode) {
     switch (mode) {
@@ -157,8 +161,14 @@ const char *Com_MatchModeName(int mode) {
         return "fragtag";
     case COM_MATCH_MODE_INDIVIDUAL:
         return "bloodlust";
+    case COM_MATCH_MODE_GOLDEN_ARROW:
+        return "golden-arrow";
     case COM_MATCH_MODE_LAST_STAND:
         return "last-stand";
+    case COM_MATCH_MODE_COLOR_TAG:
+        return "color-tag";
+    case COM_MATCH_MODE_ARSENAL_OF_WAR:
+        return "arsenal-of-war";
     default:
         return NULL;
     }

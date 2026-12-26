@@ -28,9 +28,11 @@ Shared_World g_world;
 
 static MoTechEngine *engine;
 static SharedPlayer players[PLAYERS]; /* the bots of slots 4 to 7, then a human in slot 0 */
-static GameplayCamera cameras[2];
+enum { VIEWS = 2 };
+static GameplayCamera cameras[VIEWS];
 static int cleared_messages, cleared_fades;
-static CCameraText lines[16]; /* the status lines posted to the full screen view, in order */
+static CCameraText lines[16]; /* the lines posted to the player views, in order */
+static const GameplayCamera *line_views[sizeof lines / sizeof lines[0]]; /* the view of each */
 static int posted;
 static char last[128];
 
@@ -49,10 +51,12 @@ void Gsky_ResetFadeState(void *camera) {
     ++cleared_fades;
 }
 CCameraText *Gsky_PostScaledScreenMessage(void *owner, void *pool, u8 *text, f32 size) {
-    GameplayCamera *const view = &g_gameSession.players->rendering;
-    Test_Check(owner == (void *)g_gameSession.players && pool == (void *)view, "posted to the full screen view");
+    GameplayCamera *const view = pool;
+    Test_Check(owner == (void *)g_gameSession.players && (view == &cameras[0] || view == &cameras[1]),
+               "posted to the view of a player, whose lines stack");
     Test_Check(size == 1.0f, "held for a second");
     Test_Check(posted < (int)(sizeof lines / sizeof lines[0]), "the lines fit");
+    line_views[posted] = view;
     CCameraText *const line = &lines[posted++];
     line->text = (void *)text;
     line->kind = 2;
@@ -104,6 +108,8 @@ static void seat_match(void) {
         players[i].next = i + 1 < PLAYERS ? (void *)&players[i + 1] : NULL;
     }
     cameras[1].index = 1;
+    cameras[0].next = (void *)&cameras[1];
+    g_gameSession.players->active.head = (void *)&cameras[0];
     players[0].view = (void *)&cameras[0];
     players[2].view = (void *)&cameras[1];
     g_gameSettings.playerSettings[4].watched = 1;
@@ -253,15 +259,25 @@ static void all_lights(int want, const char *what) {
         Test_Check(motech_cvar_find(motech_engine_cvars(engine), names[i])->integer == want, what);
 }
 
-/** Checks that the newest status line names the light and that it alone is live. */
-static void names_light(int count, const char *word, const char *what) {
-    Test_Check(posted == count, what);
-    Test_Check(!strcmp((const char *)lines[count - 1].text, word) && lines[count - 1].kind != 0, what);
-    for (int i = 0; i < count - 1; ++i)
+/**
+ * Checks that the newest switch names the light once on every view, and that only those lines are live.
+ * @param switches The switches so far.
+ * @param word The name of the light.
+ * @param what What is checked.
+ */
+static void names_light(int switches, const char *word, const char *what) {
+    const int newest = (switches - 1) * VIEWS;
+    Test_Check(posted == switches * VIEWS, what);
+    for (int i = 0; i < newest; ++i)
         Test_Check(lines[i].kind == 0, "the line before is retired");
+    for (int view = 0; view < VIEWS; ++view) {
+        const CCameraText *line = &lines[newest + view];
+        Test_Check(line_views[newest + view] == &cameras[view], "every view has its line");
+        Test_Check(!strcmp((const char *)line->text, word) && line->kind != 0, what);
+    }
 }
 
-/** The cycle switches every kind of dynamic light together, the original first, and each switch posts one status line. */
+/** The cycle switches every kind of dynamic light together, the original first, and each switch names it on every view. */
 static void check_light(void) {
     MoTechCvarRegistry *cvars = motech_engine_cvars(engine);
     g_gameSession.mode = MENU;
@@ -290,15 +306,19 @@ static void check_light(void) {
                "a switch by hand");
     G_ShowcaseFrame();
     names_light(3, "DYNAMIC LIGHTING", "is named too");
-    static u8 cheat[] = "new cheat enabled";
-    (void)Gsky_PostScaledScreenMessage(g_gameSession.players, &g_gameSession.players->rendering, cheat, 1.0f);
+    static u8 pickup[] = "ASSAULT RIFLE";
+    const CCameraText *const found = Gsky_PostScaledScreenMessage(g_gameSession.players, &cameras[0], pickup, 1.0f);
+    const int before = posted;
     Test_Check(motech_cvar_set(cvars, "r_levelDynamicLighting", "0") == MOTECH_OK, "another switch by hand");
     G_ShowcaseFrame();
-    Test_Check(posted == 5 && lines[3].kind != 0 && lines[2].kind == 0, "another line of the view stays");
+    Test_Check(posted == before + VIEWS && found->kind != 0, "a pickup line stays");
+    Test_Check(line_views[before] == &cameras[0], "and the light joins the stack of its view");
+    for (int i = 0; i < before - 1; ++i)
+        Test_Check(lines[i].kind == 0, "in place of the light before");
     g_gameSession.mode = MENU;
     Test_Check(motech_cvar_set(cvars, "r_levelDynamicLighting", "1") == MOTECH_OK, "a switch in a menu");
     G_ShowcaseFrame();
-    Test_Check(posted == 5, "no line outside a match");
+    Test_Check(posted == before + VIEWS, "no line outside a match");
 }
 
 int main(void) {

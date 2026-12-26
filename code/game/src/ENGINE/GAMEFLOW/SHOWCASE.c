@@ -188,25 +188,29 @@ static void show_lighting(int lighting) {
     (void)printf("showcase: lighting %d at frame %u\n", lighting, (unsigned)s_clock.frame);
 }
 
-/** Retires the status line of the switch before, which would draw over the next one. */
-static void retire_light_line(void) {
-    for (CCameraText *message = (CCameraText *)g_gameSession.players->rendering.objects.head; message;
-         message = (CCameraText *)message->next) {
-        if ((u8 *)message->text == s_originalLine || (u8 *)message->text == s_dynamicLine)
-            Gsky_ClearScreenMessage(message);
+/**
+ * Shows the name of the light on every player's view in place of the one before. A view stacks its lines, so the name takes a
+ * row of its own beside the pickup lines there. The full screen view would draw it over them.
+ * @param line The name of the light.
+ */
+static void show_light_line(u8 *line) {
+    for (GameplayCamera *view = (GameplayCamera *)g_gameSession.players->active.head; view; view = (GameplayCamera *)view->next) {
+        for (CCameraText *message = (CCameraText *)view->objects.head; message; message = (CCameraText *)message->next) {
+            if ((u8 *)message->text == s_originalLine || (u8 *)message->text == s_dynamicLine)
+                Gsky_ClearScreenMessage(message);
+        }
+        (void)Gsky_PostScaledScreenMessage(g_gameSession.players, view, line, 1.0f);
     }
 }
 
-/** Notes a switch of the light during a match, whoever made it, and posts its name where the new cheat line shows. */
+/** Notes a switch of the light during a match, whoever made it, and names it on the views. */
 static void note_light(void) {
     const int light = G_OptionInt("r_levelDynamicLighting");
     const bool switched = s_light >= 0 && light != s_light && s_clock.scene == COM_SHOWCASE_PLAY;
     s_light = light;
     if (!switched)
         return;
-    retire_light_line();
-    (void)Gsky_PostScaledScreenMessage(g_gameSession.players, &g_gameSession.players->rendering,
-                                       light ? s_dynamicLine : s_originalLine, 1.0f);
+    show_light_line(light ? s_dynamicLine : s_originalLine);
 }
 
 void G_ShowcaseFrame(void) {

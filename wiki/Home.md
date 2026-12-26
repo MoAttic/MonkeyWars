@@ -14,6 +14,7 @@ repository root.
 - [Movement and Feel Spec](Movement-and-Feel-Spec): the numbers behind the feel.
 - [Quake3 Clean Code Audit](Quake3-Clean-Code-Audit): the audit method and log.
 - [Source Console and Loader](Source-Console-and-Loader): console and loader.
+- [Control Bindings](Control-Bindings): keys and pad buttons on console commands.
 - [Extensions](Extensions): post parity 1 to 1 human and AI actors and solo 2P Team Trials.
 
 ## The boundary

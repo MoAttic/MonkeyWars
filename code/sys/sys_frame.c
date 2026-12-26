@@ -5,6 +5,7 @@
 #include <SDL3/SDL_events.h>
 #include <SDL3/SDL_messagebox.h>
 #include <SDL3/SDL_platform_defines.h>
+#include <SDL3/SDL_stdinc.h>
 #include <SDL3/SDL_video.h>
 #include <math.h>
 #include <stdatomic.h>
@@ -274,8 +275,13 @@ static void open_failed(bool offscreen, const char *what, const char *cause) {
     if (offscreen)
         return;
     char message[768];
-    (void)snprintf(message, sizeof message, "MonkeyWars could not start: %s.\n\n%s\n\n%s", what, cause, SYS_GPU_NEED);
-    if (!SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "MonkeyWars", message, nullptr))
+    const int length = snprintf(message, sizeof message, "MonkeyWars could not start: %s.\n\n%s\n\n%s",
+                                what, cause, SYS_GPU_NEED);
+    if (length < 0) {
+        (void)fprintf(stderr, "frame: cannot write the error dialog text\n");
+        return;
+    }
+    if(!SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "MonkeyWars", message, nullptr))
         (void)fprintf(stderr, "frame: cannot show the error dialog: %s\n", SDL_GetError());
 }
 
@@ -314,7 +320,7 @@ int Sys_FrameOpen(MoTechEngine *engine, bool offscreen) {
     atomic_store(&quit_requested, false);
     char error[256];
     if (!SDL_AddEventWatch(quit_watch, nullptr)) {
-        (void)snprintf(error, sizeof error, "%s", SDL_GetError());
+        SDL_strlcpy(error, SDL_GetError(), sizeof error);
         Sys_FrameClose();
         open_failed(offscreen, "cannot watch the window close", error);
         return MOTECH_ERR_IO;

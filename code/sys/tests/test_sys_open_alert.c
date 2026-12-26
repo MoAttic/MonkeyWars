@@ -8,6 +8,7 @@
 #include "test_check.h"
 
 #include <SDL3/SDL_messagebox.h>
+#include <SDL3/SDL_stdinc.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
@@ -28,7 +29,7 @@ FAKE(bool, Sys_Init, const Sys_Config *config) {
     return false;
 }
 FAKE(void, Sys_GetLastError, char *buffer, size_t size) {
-    (void)snprintf(buffer, size, "%s", cause_now);
+    SDL_strlcpy(buffer, cause_now, size);
 }
 FAKE(bool, SysLive_ReadDisplay, const MoTechCvarRegistry *cvars, SysDisplay *out) {
     (void)cvars;
@@ -49,8 +50,8 @@ FAKE(bool, SDL_ShowSimpleMessageBox, SDL_MessageBoxFlags flags, const char *titl
     (void)window;
     boxes++;
     box_flags = flags;
-    (void)snprintf(box_title, sizeof box_title, "%s", title);
-    (void)snprintf(box_message, sizeof box_message, "%s", message);
+    SDL_strlcpy(box_title, title, sizeof box_title);
+    SDL_strlcpy(box_message, message, sizeof box_message);
     return true;
 }
 

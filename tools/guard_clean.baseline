@@ -105,7 +105,6 @@ clean.no-void-error-discard code/renderer/r_plugin.c 2
 clean.no-void-error-discard code/renderer/tests/bench_draw_frames.c 1
 clean.no-void-error-discard code/renderer/tests/test_r_console.c 17
 clean.no-void-error-discard code/sys/android/android_game.c 6
-clean.no-void-error-discard code/sys/android/android_installer.c 7
 clean.no-void-error-discard code/sys/sys_boot_bar.h 1
 clean.no-void-error-discard code/sys/sys_commands.c 4
 clean.no-void-error-discard code/sys/sys_core.c 10

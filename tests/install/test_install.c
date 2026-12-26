@@ -2181,7 +2181,8 @@ static void shimmy_setup(void) {
 
     /* An upgrade over a release that drew through OpenGL deletes every library that release laid. */
     char software_dir[INST_PATH];
-    (void)snprintf(software_dir, sizeof software_dir, "%s", path(dir, "software"));
+    const int length = snprintf(software_dir, sizeof software_dir, "%s", path(dir, "software"));
+    Test_Check(length >= 0 && length < (int)sizeof software_dir, "the software folder path fits");
     Test_Check(shimmy_desktop_mkdir_p(software_dir, err, sizeof err), err);
     Test_Check(inst_shimmy_superseded_count == 8, "six libraries beside the game and two in the software folder");
     for (size_t i = 0; i < inst_shimmy_superseded_count; ++i)
@@ -2203,7 +2204,8 @@ static void shimmy_setup(void) {
 
     /* A library that cannot be deleted stops the install with its name: here a folder sits where the file was. */
     char stuck[INST_PATH];
-    (void)snprintf(stuck, sizeof stuck, "%s", path(dir, "opengl32.dll"));
+    Test_Check(snprintf(stuck, sizeof stuck, "%s", path(dir, "opengl32.dll")) < (int)sizeof stuck,
+               "the library path fits");
     Test_Check(shimmy_desktop_mkdir_p(stuck, err, sizeof err), err);
     spit(path(stuck, "inside"), "x");
     Test_Check(!inst_shimmy_install_binary(&desc, dir, err, sizeof err, (void *)&payload) &&

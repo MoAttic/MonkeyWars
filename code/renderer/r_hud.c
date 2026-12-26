@@ -187,7 +187,8 @@ static size_t material_index(Segment *segment, R_TextureHandle texture, int *sta
         return 0;
     }
     segment->materials[segment->material_count] =
-        (R_Material){slot, R_WRAP_CLAMP, R_WRAP_CLAMP, R_FILTER_LINEAR, R_ALPHA_BLEND, 0.0f};
+        (R_Material){.texture_index = slot, .wrap_u = R_WRAP_CLAMP, .wrap_v = R_WRAP_CLAMP, .filter = R_FILTER_LINEAR,
+                     .alpha_mode = R_ALPHA_BLEND};
     return segment->material_count++;
 }
 

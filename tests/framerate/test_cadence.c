@@ -231,7 +231,7 @@ static void check_latch(const MoTechRendererApi *api, double yaw, double pitch) 
                                          {{1.0f, 0.0f, 0.0f}, {1.0f, 1.0f, 1.0f, 1.0f}, {1.0f, 0.0f}},
                                          {{0.0f, 1.0f, 0.0f}, {1.0f, 1.0f, 1.0f, 1.0f}, {0.0f, 1.0f}}};
     static const uint32_t indices[3] = {0, 1, 2};
-    static const R_Material material = {R_TEXTURE_NONE, 0, 0, 0, 0, 0.0f};
+    static const R_Material material = {.texture_index = R_TEXTURE_NONE};
     static const R_Batch batch = {0, 3, 0, 0};
     R_Pass pass;
     R_PassInit(&pass);

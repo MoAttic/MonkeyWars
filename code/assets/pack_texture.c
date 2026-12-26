@@ -25,20 +25,32 @@ static void report_missing(const char *path)
     (void)fprintf(stderr, "pack: %s is not in the pack\n", path);
 }
 
-int Pack_ImageLoad(MoTechVfs *vfs, const char *path, Pack_Image *out)
+/**
+ * Reads and decodes one PNG image.
+ * @param vfs The mounted pack.
+ * @param path The pack path.
+ * @param optional True for a file that may be missing, which is then not reported.
+ * @param out Receives the pixels, empty on entry.
+ * @return MOTECH_OK or why the image could not be read.
+ */
+static int image_read(MoTechVfs *vfs, const char *path, bool optional, Pack_Image *out)
 {
-    if (!out) return MOTECH_ERR_INVALID;
-    *out = (Pack_Image){0};
-    if (!vfs || !path) return MOTECH_ERR_INVALID;
     void *bytes = nullptr;
     size_t size = 0;
     const int read = motech_vfs_read(vfs, path, &bytes, &size);
-    if (read == MOTECH_ERR_NOT_FOUND) report_missing(path);
+    if (read == MOTECH_ERR_NOT_FOUND && !optional) report_missing(path);
     if (read != MOTECH_OK) return read;
     const int status = size > PACK_PNG_LIMIT ? MOTECH_ERR_FORMAT : Pack_PngDecode(bytes, size, out);
     motech_vfs_free(bytes);
     if (status != MOTECH_OK) (void)fprintf(stderr,"pack: %s is not a readable PNG (%s)\n", path, motech_status_name(status));
     return status;
+}
+
+int Pack_ImageLoad(MoTechVfs *vfs, const char *path, Pack_Image *out)
+{
+    if (!out) return MOTECH_ERR_INVALID;
+    *out = (Pack_Image){0};
+    return vfs && path ? image_read(vfs, path, false, out) : MOTECH_ERR_INVALID;
 }
 
 int Pack_TextureLoad(MoTechVfs *vfs, uint64_t frame_key, uint64_t palette_key, Pack_Image *out)
@@ -63,7 +75,7 @@ int Pack_NormalLoad(MoTechVfs *vfs, const char *image, Pack_Image *out)
     char path[160];
     const int written = snprintf(path, sizeof path, "%.*s_normal.png", (int)(length - tail), image);
     if (written < 0 || (size_t)written >= sizeof path) return MOTECH_ERR_INVALID;
-    return motech_vfs_exists(vfs, path) ? Pack_ImageLoad(vfs, path, out) : MOTECH_ERR_NOT_FOUND;
+    return image_read(vfs, path, true, out);
 }
 
 void Pack_ImageFree(Pack_Image *image)

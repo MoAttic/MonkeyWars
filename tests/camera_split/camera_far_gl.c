@@ -48,7 +48,7 @@ int render_patch(int es, int width, int height, int visible, const float clip[4]
     glUniform4fv(glGetUniformLocation(program, "center"), 1, clip);
     if (visible) glDrawArrays(GL_POINTS, 0, 1);
     unsigned char pixel[4];
-    glReadPixels((int)((1 + clip[0]/clip[3]) * width * .5f), (int)((1 + clip[1]/clip[3]) * height * .5f),
+    glReadPixels((int)((1 + clip[0]/clip[3]) * (float)width * .5f), (int)((1 + clip[1]/clip[3]) * (float)height * .5f),
                  1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
     assert(glGetError() == GL_NO_ERROR);
     printf("%s %dx%d green=%u blue=%u\n", glGetString(GL_VERSION), width, height, pixel[1], pixel[2]);

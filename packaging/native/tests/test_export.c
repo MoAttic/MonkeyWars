@@ -1813,6 +1813,44 @@ static void synthetic_checks(void)
 }
 
 /**
+ * Checks which fighters' busts take a fill, by the vertex and index counts of their models.
+ *
+ * @param world The world slice.
+ * @param size Its length.
+ */
+static void fighter_fills(const uint8_t *world, size_t size)
+{
+    static const struct {
+        size_t object;
+        unsigned corners;
+        const char *what;
+    } rows[] = {{144, 3 * (563 + 20), "Turok's arms run on"},
+                {141, 3 * (446 + 5), "Syra's sleeve is closed"},
+                {137, 3 * (619 + 6), "the Lord of the Dead's shoulders are closed"},
+                {143, 3 * 686, "Tal Set is as the cartridge has him"},
+                {128, 3 * 490, "Adon is as the cartridge has her"}};
+    for (size_t i = 0; i < sizeof rows / sizeof *rows; ++i) {
+        uint8_t *glb = nullptr;
+        size_t glb_size = 0, bin_size;
+        char *json;
+        const uint8_t *bin;
+        Test_Check(!inst_model_build(world, size, rows[i].object, &glb, &glb_size), "a fighter's model");
+        glb_open(glb, glb_size, &json, &bin, &bin_size);
+        unsigned corners = 0, count;
+        for (const char *at = json; (at = strstr(at, "\"componentType\":5123,")) != nullptr; ++at) {
+            const char *field = strstr(at, "\"count\":");
+            int end = 0; /* set only when the whole accessor matches, so a vertex attribute is not counted */
+            if (field) (void)sscanf(field, "\"count\":%u,\"type\":\"SCALAR\"%n", &count, &end);
+            if (end) corners += count;
+        }
+        if (corners != rows[i].corners) fprintf(stderr, "object %zu draws %u corners\n", rows[i].object, corners);
+        Test_Check(corners == rows[i].corners, rows[i].what);
+        free(json);
+        free(glb);
+    }
+}
+
+/**
  * Checks the exporters on a real ROM.
  *
  * @param path The path of a big endian USA rev 1 ROM, or empty to use RAGE_TEST_ROM.
@@ -1835,6 +1873,7 @@ static int rom_checks(const char *path)
     fclose(f);
     real_world(rom + 0x50f768, 0x7a0ae8 - 0x50f768);
     material_colours(rom + 0x50f768, 0x7a0ae8 - 0x50f768);
+    fighter_fills(rom + 0x50f768, 0x7a0ae8 - 0x50f768);
     static const struct {
         size_t level;
         int variation;

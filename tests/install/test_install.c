@@ -635,7 +635,7 @@ static void legacy_media(const InstGame *game, const InstRom *rom, const InstPac
     InstManifest manifest;
     Test_Check(!inst_manifest_parse((char *)input, &manifest), "read source manifest");
     free(input);
-    snprintf(manifest.extracted, sizeof manifest.extracted, "%s", "ragewars-us-rev1-pack-6");
+    snprintf(manifest.extracted, sizeof manifest.extracted, "%s", "ragewars-us-rev1-pack-7");
     InstPackSlice slices[INST_MAX_FILES];
     for (size_t i = 0; i < manifest.file_count; ++i) {
         slices[i].name = manifest.files[i].path;
@@ -663,7 +663,7 @@ static void legacy_media(const InstGame *game, const InstRom *rom, const InstPac
 /* A pack made before the material colours holds models that name no prim and no env. Its version alone refuses it:
  * nothing else in the staged pack differs. */
 static void old_pack_version_refused(const InstGame *game, const char *stage) {
-    static const char current[] = "ragewars-us-rev1-pack-6";
+    static const char current[] = "ragewars-us-rev1-pack-7";
     size_t bytes;
     char *text = (char *)slurp(path(stage, "pack.json"), &bytes);
     char *version = strstr(text, current);
@@ -671,10 +671,10 @@ static void old_pack_version_refused(const InstGame *game, const char *stage) {
     version[sizeof current - 2] = '5';
     spit(path(stage, "pack.json"), text);
     Test_Check(!inst_ragewars_pack_open(game, stage), "an old pack-5 manifest is refused");
-    version[sizeof current - 2] = '6';
+    version[sizeof current - 2] = '7';
     spit(path(stage, "pack.json"), text);
     InstPack *pack = inst_ragewars_pack_open(game, stage);
-    Test_Check(pack != NULL, "the restored pack-6 manifest opens");
+    Test_Check(pack != NULL, "the restored pack-7 manifest opens");
     inst_pack_close(pack);
     free(text);
 }
@@ -690,8 +690,8 @@ static void old_pk3_refused(const InstGame *game) {
         {"2026-12-23T00:00:00Z monkeywars 1.1.0", INST_ASSETS_OLDER, "a pk3 with no pack version is refused as older"},
         {"ragewars-us-rev1-pack-5 2026-12-23T00:00:00Z monkeywars 1.1.0", INST_ASSETS_OLDER,
          "a pack-5 pk3 is refused as older"},
-        {"ragewars-us-rev1-pack-6 2026-12-23T00:00:00Z monkeywars 1.1.0", INST_ASSETS_DAMAGED,
-         "a pack-6 pk3 passes the version and is checked for its media"},
+        {"ragewars-us-rev1-pack-7 2026-12-23T00:00:00Z monkeywars 1.1.0", INST_ASSETS_DAMAGED,
+         "a pack-7 pk3 passes the version and is checked for its media"},
     };
     static InstManifest manifest;
     char pk3[INST_PATH], text[1024], error[256];
@@ -766,6 +766,9 @@ static void older_pack_fallback(const InstGame *real) {
     Test_Check(!unsetenv("RAGE_INSTALL_READS_SINCE"), "restore the floor");
 
     media_pk3(&game, pk3, INST_FORMAT, "ragewars-us-rev1-pack-6 2026-12-23T00:00:00Z monkeywars 1.1.0");
+    Test_Check(inst_assets_check(&a, &game, user, NULL) == INST_ASSETS_OLDER && a.runnable,
+               "a pack-6 pack, whose models lack the fills, plays on");
+    media_pk3(&game, pk3, INST_FORMAT, "ragewars-us-rev1-pack-7 2026-12-23T00:00:00Z monkeywars 1.1.0");
     Test_Check(inst_assets_check(&a, &game, user, NULL) == INST_ASSETS_OK && !a.runnable, "the current pack is current");
     Test_Check(inst_assets_pack_kept(&game, user, game.dumps->id), "a current pack is kept");
     media_pk3(&game, pk3, INST_FORMAT + 1, "ragewars-us-rev1-pack-9 2026-12-23T00:00:00Z monkeywars 9.0.0");

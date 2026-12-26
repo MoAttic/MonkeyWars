@@ -21,6 +21,95 @@ enum { VARIATIONS_MAX = 4096 };
 /* The N64 part flag bits the importer reads here. The addressing and scale bits are in inst_model_uv.h. */
 enum { FLAG_TRANSLUCENT = 0x700 };
 
+/** One added vertex: the record it copies, the record whose texture point it takes, its bone and its place on that bone. */
+typedef struct {
+    uint16_t record, texel, bone;
+    float position[3];
+} FillVertex;
+
+/** How far the vertices of one bone move, in the space of that bone. */
+typedef struct {
+    uint16_t bone;
+    float delta[3];
+} BoneShift;
+
+/**
+ * What closes the holes of one fighter's bust in the wide preview bay. It belongs to the model whose vertex records hash to
+ * records, so no other model can take it. The triangles draw with the texture of one part, after that part's own.
+ */
+typedef struct {
+    uint64_t records;
+    uint32_t part;
+    const FillVertex *vertices;
+    size_t vertex_count;
+    const uint8_t *corners; /* three indices into vertices for each triangle */
+    size_t corner_count;
+    const BoneShift *shifts;
+    size_t shift_count;
+} Fill;
+
+#define COUNT(a) (sizeof(a) / sizeof(a)[0])
+
+/* Turok's arms end at the biceps, so each runs on below the floor of the bay, and both move towards the chest. Syra has a
+ * web under the left sleeve and the Lord of the Dead one between each shoulder and the chest. */
+static const FillVertex TUROK_VERTICES[] = {
+    {125, 125, 10, {16.00f, 31.00f, -35.00f}},
+    {125, 123, 10, {42.25f, 0.20f, -141.47f}},
+    {124, 124, 10, {-3.00f, 35.00f, -34.00f}},
+    {124, 123, 10, {27.05f, 3.40f, -140.67f}},
+    {92, 126, 10, {-18.00f, 7.00f, -31.00f}},
+    {92, 127, 10, {15.05f, -19.00f, -138.27f}},
+    {91, 127, 10, {-5.00f, -11.00f, -22.00f}},
+    {91, 127, 10, {25.45f, -33.40f, -131.07f}},
+    {53, 125, 2, {-66.00f, 16.00f, 55.00f}},
+    {53, 123, 10, {42.05f, -30.84f, -124.98f}},
+    {133, 133, 12, {6.00f, 35.00f, -32.00f}},
+    {133, 131, 12, {-18.27f, -19.90f, -131.69f}},
+    {78, 136, 12, {21.00f, 7.00f, -30.00f}},
+    {78, 135, 12, {-6.27f, -42.30f, -130.09f}},
+    {77, 132, 12, {7.00f, -11.00f, -21.00f}},
+    {77, 132, 12, {-17.47f, -56.70f, -122.89f}},
+    {35, 134, 2, {66.00f, 16.00f, 55.00f}},
+    {35, 132, 12, {-33.52f, -56.08f, -115.82f}},
+    {134, 134, 12, {-13.00f, 31.00f, -33.00f}},
+    {134, 131, 12, {-33.47f, -23.10f, -132.49f}},
+};
+static const uint8_t TUROK_CORNERS[] = {0, 2, 1, 2, 3, 1, 2, 4, 3, 4, 5, 3, 4, 6, 5, 6, 7, 5, 6, 8, 7, 8, 9, 7, 8, 0, 9, 0, 1, 9, 10, 12, 11, 12, 13, 11, 12, 14, 13, 14, 15, 13, 14, 16, 15, 16, 17, 15, 16, 18, 17, 18, 19, 17, 18, 10, 19, 10, 11, 19};
+static const BoneShift TUROK_SHIFTS[] = {
+    {9, {8.96f, 0.58f, 0.67f}},
+    {10, {8.57f, 1.76f, 2.13f}},
+    {11, {-8.97f, -0.40f, 0.63f}},
+    {12, {-8.75f, 1.36f, 1.62f}},
+};
+static const FillVertex SYRA_VERTICES[] = {
+    {144, 144, 7, {-23.00f, -14.00f, -4.00f}},
+    {106, 106, 4, {-30.00f, -44.00f, -6.00f}},
+    {108, 108, 4, {-33.00f, -57.00f, -22.00f}},
+    {145, 145, 7, {-18.00f, -17.00f, -21.00f}},
+    {111, 111, 3, {-49.00f, -19.00f, 7.00f}},
+    {5, 143, 8, {-3.00f, -20.00f, -55.00f}},
+    {7, 141, 8, {-5.00f, -14.00f, -80.00f}},
+};
+static const uint8_t SYRA_CORNERS[] = {0, 1, 2, 0, 2, 3, 3, 2, 4, 3, 4, 5, 5, 4, 6};
+static const FillVertex LOTD_VERTICES[] = {
+    {184, 504, 10, {-127.00f, -128.00f, 794.00f}},
+    {501, 501, 1, {-55.00f, 4.00f, 60.00f}},
+    {188, 503, 10, {-89.00f, -201.00f, 743.00f}},
+    {180, 503, 9, {-100.00f, -201.00f, 665.00f}},
+    {37, 502, 1, {-55.00f, 12.00f, 38.00f}},
+    {116, 503, 9, {-129.00f, -200.00f, 606.00f}},
+    {500, 500, 1, {55.00f, 4.00f, 60.00f}},
+    {201, 504, 12, {-44.00f, 0.00f, -125.00f}},
+    {122, 503, 12, {-15.00f, 1.00f, -184.00f}},
+    {41, 499, 1, {55.00f, 12.00f, 38.00f}},
+};
+static const uint8_t LOTD_CORNERS[] = {0, 1, 2, 2, 1, 3, 3, 1, 4, 3, 4, 5, 6, 7, 8, 6, 8, 9};
+static const Fill FILLS[] = {
+    {0xF1D019690BF30ACEu, 2, TUROK_VERTICES, COUNT(TUROK_VERTICES), TUROK_CORNERS, COUNT(TUROK_CORNERS), TUROK_SHIFTS, COUNT(TUROK_SHIFTS)},
+    {0x7AECE18EE51101AAu, 3, SYRA_VERTICES, COUNT(SYRA_VERTICES), SYRA_CORNERS, COUNT(SYRA_CORNERS), nullptr, 0},
+    {0x4D7ABF81926AF77Du, 8, LOTD_VERTICES, COUNT(LOTD_VERTICES), LOTD_CORNERS, COUNT(LOTD_CORNERS), nullptr, 0},
+};
+
 /** What the decode collects. */
 typedef struct {
     InstGlbVertex *vertices;
@@ -34,6 +123,8 @@ typedef struct {
     uint32_t bones;
     size_t record;
     const uint8_t *baked; /* one packed word for each vertex record, nullptr for a model with no baked light */
+    const Fill *fill;     /* nullptr for a model that needs none */
+    uint32_t *loaded;     /* with a fill: for each record, one more than the index of the vertex that loaded it, or 0 */
 } Mesh;
 
 /**
@@ -67,6 +158,7 @@ static void mesh_free(Mesh *m)
     free(m->parts);
     for (uint32_t i = 0; m->materials && i < m->part_total; ++i) free(m->materials[i].images);
     free(m->materials);
+    free(m->loaded);
     *m = (Mesh){0};
 }
 
@@ -91,6 +183,26 @@ void inst_model_vertex_look(const uint8_t *record, uint32_t flags, uint8_t color
 }
 
 /**
+ * Appends one vertex.
+ * @param m The collection.
+ * @param vertex The vertex.
+ * @return The vertex index, -1 when memory is gone or the model has too many vertices.
+ */
+static int32_t push_vertex(Mesh *m, const InstGlbVertex *vertex)
+{
+    if (m->vertex_count >= 65535u) return -1;
+    if (m->vertex_count == m->vertex_capacity) {
+        const size_t capacity = m->vertex_capacity ? 2 * m->vertex_capacity : 256;
+        InstGlbVertex *grown = realloc(m->vertices, capacity * sizeof *grown);
+        if (!grown) return -1;
+        m->vertices = grown;
+        m->vertex_capacity = capacity;
+    }
+    m->vertices[m->vertex_count] = *vertex;
+    return (int32_t)m->vertex_count++;
+}
+
+/**
  * Appends one vertex built from a section 0 record.
  * @param m The collection.
  * @param record The 16 byte record.
@@ -106,16 +218,8 @@ void inst_model_vertex_look(const uint8_t *record, uint32_t flags, uint8_t color
 static int32_t add_vertex(Mesh *m, const uint8_t *record, uint16_t bone, const int16_t *st, uint32_t tex_w,
                           uint32_t tex_h, uint32_t scale_s, uint32_t scale_t, uint32_t flags)
 {
-    if (m->vertex_count >= 65535u) return -1;
-    if (m->vertex_count == m->vertex_capacity) {
-        const size_t capacity = m->vertex_capacity ? 2 * m->vertex_capacity : 256;
-        InstGlbVertex *grown = realloc(m->vertices, capacity * sizeof *grown);
-        if (!grown) return -1;
-        m->vertices = grown;
-        m->vertex_capacity = capacity;
-    }
-    InstGlbVertex *v = &m->vertices[m->vertex_count];
-    *v = (InstGlbVertex){0};
+    InstGlbVertex built = {0};
+    InstGlbVertex *v = &built;
     for (int k = 0; k < 3; ++k) v->position[k] = (float)(int16_t)be16(record + 2 * k);
     const int16_t s = st ? st[0] : (int16_t)be16(record + 8);
     const int16_t t = st ? st[1] : (int16_t)be16(record + 10);
@@ -128,7 +232,7 @@ static int32_t add_vertex(Mesh *m, const uint8_t *record, uint16_t bone, const i
                       : 0.0f;
     v->joints[0] = bone;
     v->weights[0] = 1.0f;
-    return (int32_t)m->vertex_count++;
+    return push_vertex(m, v);
 }
 
 /**
@@ -201,6 +305,7 @@ static int decode_part(Mesh *m, const uint8_t *in, size_t bytes, const uint8_t *
                     add_vertex(m, records + (m->record + k) * RECORD_BYTES, bone, nullptr, tex_w, tex_h, scale_s, scale_t, flags);
                 if (index < 0) goto nomem;
                 if (m->baked) inst_model_baked_light(be32(m->baked + (m->record + k) * 4), m->vertices[index].baked);
+                if (m->loaded) m->loaded[m->record + k] = (uint32_t)index + 1u;
                 slot[(first + k) % SLOTS] = index;
             }
             m->record += n;
@@ -311,6 +416,51 @@ done:
 }
 
 /**
+ * Finds the fill of a model.
+ * @param records The vertex records.
+ * @param record_count Their count.
+ * @return The fill, or nullptr for a model that has none.
+ */
+static const Fill *fill_of(const uint8_t *records, size_t record_count)
+{
+    uint64_t hash = 0xCBF29CE484222325u; /* FNV-1a */
+    for (size_t i = 0; i < record_count * RECORD_BYTES; ++i) hash = (hash ^ records[i]) * 0x100000001B3u;
+    for (size_t i = 0; i < COUNT(FILLS); ++i)
+        if (FILLS[i].records == hash) return &FILLS[i];
+    return nullptr;
+}
+
+/**
+ * Appends the triangles of the model's fill to the part being built.
+ * @param m The collection.
+ * @param record_count The count of the model's vertex records.
+ * @return 0 on success, -1 with errno EILSEQ for a record no part loaded and ENOMEM when memory is gone.
+ */
+static int add_fill(Mesh *m, size_t record_count)
+{
+    const Fill *fill = m->fill;
+    const uint32_t first = (uint32_t)m->vertex_count;
+    for (size_t i = 0; i < fill->vertex_count; ++i) {
+        const FillVertex *add = &fill->vertices[i];
+        if (add->record >= record_count || add->texel >= record_count || !m->loaded[add->record] || !m->loaded[add->texel]) {
+            errno = EILSEQ;
+            return -1;
+        }
+        InstGlbVertex v = m->vertices[m->loaded[add->record] - 1u];
+        memcpy(v.uv, m->vertices[m->loaded[add->texel] - 1u].uv, sizeof v.uv);
+        memcpy(v.position, add->position, sizeof v.position);
+        v.joints[0] = add->bone;
+        if (push_vertex(m, &v) < 0) goto nomem;
+    }
+    for (size_t i = 0; i < fill->corner_count; ++i)
+        if (add_index(m, first + fill->corners[i])) goto nomem;
+    return 0;
+nomem:
+    errno = ENOMEM;
+    return -1;
+}
+
+/**
  * Builds the material and part of one part pack.
  * @param m The collection.
  * @param world The world slice.
@@ -320,10 +470,11 @@ done:
  * @param commands_size Their length.
  * @param records The vertex records.
  * @param record_count Their count.
+ * @param number The number of the part pack.
  * @return 0 on success, -1 with errno set, EILSEQ for a material with a flag of INST_MODEL_FLAGS_UNSUPPORTED.
  */
 static int add_part(Mesh *m, const uint8_t *world, size_t size, const uint8_t *material, const uint8_t *commands,
-                    size_t commands_size, const uint8_t *records, size_t record_count)
+                    size_t commands_size, const uint8_t *records, size_t record_count, size_t number)
 {
     const int32_t texture = (int32_t)be32(material);
     const uint32_t flags = be32(material + 4);
@@ -354,6 +505,7 @@ static int add_part(Mesh *m, const uint8_t *world, size_t size, const uint8_t *m
     if (decode_part(m, commands, commands_size, records, record_count, shape.width, shape.height, eff_scale_s,
                     eff_scale_t, flags))
         return -1;
+    if (m->fill && m->fill->part == number && add_fill(m, record_count)) return -1;
     p->index_count = (uint32_t)(m->index_count - p->first_index);
     if (m->vertex_count > first_vertex) p->bone = m->vertices[first_vertex].joints[0];
     if (p->index_count) ++m->part_count; /* a part that draws no triangle is no primitive */
@@ -469,6 +621,14 @@ int inst_model_build_variant(const uint8_t *world, size_t size, size_t object, s
         if ((baked_bytes - BAKED_HEADER) / 4 < record_count) goto done;
         m.baked = baked + BAKED_HEADER;
     }
+    m.fill = fill_of(vertex_section + VERTEX_HEADER, record_count);
+    if (m.fill) {
+        m.loaded = calloc(record_count, sizeof *m.loaded);
+        if (!m.loaded) {
+            errno = ENOMEM;
+            goto done;
+        }
+    }
     m.parts = calloc(parts_n ? parts_n : 1, sizeof *m.parts);
     m.materials = calloc(parts_n ? parts_n : 1, sizeof *m.materials);
     m.part_total = (uint32_t)parts_n;
@@ -485,9 +645,13 @@ int inst_model_build_variant(const uint8_t *world, size_t size, size_t object, s
             errno = EILSEQ;
             goto done;
         }
-        if (add_part(&m, world, size, material, commands, commands_size, vertex_section + VERTEX_HEADER, record_count))
+        if (add_part(&m, world, size, material, commands, commands_size, vertex_section + VERTEX_HEADER, record_count, i))
             goto done;
     }
+    for (size_t s = 0; m.fill && s < m.fill->shift_count; ++s)
+        for (size_t i = 0; i < m.vertex_count; ++i)
+            if (m.vertices[i].joints[0] == m.fill->shifts[s].bone)
+                for (int k = 0; k < 3; ++k) m.vertices[i].position[k] += m.fill->shifts[s].delta[k];
     if (inst_world_pack_count(pack, pack_size) == 6) {
         const uint8_t *bones;
         size_t bones_size;

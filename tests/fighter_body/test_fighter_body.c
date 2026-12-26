@@ -6,7 +6,6 @@
 
 #include "TYPES.H"
 #include "CAMERA/CAMERA_LENS.H"
-#include "COMMON/CHANNEL.H"
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/MULTIPLAYEROPTIONS.H"
 #include "COMMON/RUNTIME_GLOBALS.H"
@@ -258,12 +257,10 @@ static void pixel_of(const float *at, float width, float height, float *x, float
 /* Draws the first character into every bay and checks that the bay shows it from over its head down to its waist. A fighter
  * placed by the scale of a cartridge portrait stood under its bay, which cut all of it away. */
 static void check_bays(void) {
-    static struct ScreenMessageOwner owner;
     static const float sizes[][2] = {{1920, 1080}, {1337, 777}, {419, 1999}, {20000, 10984}};
     static const float lenses[] = {CAMERA_MENU_FOVY, 75.0f}; /* a page with the lens of the menus and one without it */
     const float turns[4] = {160, 200, 160, 210};             /* as the roster table turns the base body */
     memcpy(g_frontendKeyEntries[FIGHTER_BODY_CHARACTER].rotationY, turns, sizeof turns);
-    g_gameSession.players = &owner;
     for (int i = 0; i < 4 * 2 * 4; i++) {
         const int seat = i % 4;
         const float w = sizes[i / 8][0], h = sizes[i / 8][1], lens = lenses[i / 4 % 2];
@@ -271,7 +268,7 @@ static void check_bays(void) {
         const MwuiRect cells = {(float)panel->left, (float)panel->top, (float)panel->right, (float)panel->bottom};
         const float cell = fminf(w / PREVIEW_GRID_COLUMNS, h / PREVIEW_GRID_ROWS);
         const MwuiRect bay = {cells.x0 * cell, cells.y0 * cell, cells.x1 * cell, cells.y1 * cell};
-        GameplayCamera *view = &owner.rendering;
+        GameplayCamera *view = &g_gameSession.players->rendering;
         view->fovY = lens;
         view->aspect = 4.0f / 3.0f;
         Camera_Perspective(view->viewProjection, NULL, lens, view->aspect, 16.0f, 7168.0f, 1.0f);

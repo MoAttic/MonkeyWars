@@ -113,8 +113,7 @@ static void test_mixed_order(void) {
     }
 }
 
-/* Depth write alone splits a batch. Depth test splits the pass, so a later pass never loses its
- * place. */
+/* A change of depth write or depth test splits a batch and never the pass. */
 static void test_depth_toggles(void) {
     static Draw draws[4];
     R_CommandList list = {0};
@@ -124,13 +123,12 @@ static void test_depth_toggles(void) {
     draws[2].state.depth_test = false;
     for (int i = 0; i < 4; ++i)
         Test_Check(R_SubmitPass(&list, &draws[i].pass), "a toggled draw is submitted");
-    Test_Check(list.pass_count == 3 && list.passes[0].mesh.batch_count == 2 &&
-                   list.passes[1].mesh.batch_count == 1 && list.passes[2].mesh.batch_count == 1,
-               "depth write splits batches and depth test splits passes");
+    Test_Check(list.pass_count == 1 && list.passes[0].mesh.batch_count == 4,
+               "depth write and depth test split batches and not passes");
     Test_Check(!scene_batch_state(&list.passes[0], 1)->depth_write &&
-                   !scene_batch_state(&list.passes[1], 0)->depth_test &&
-                   scene_batch_state(&list.passes[2], 0)->depth_test,
-               "each pass keeps its depth use");
+                   !scene_batch_state(&list.passes[0], 2)->depth_test &&
+                   scene_batch_state(&list.passes[0], 3)->depth_test,
+               "each batch keeps its depth use");
     R_Free(&list);
 }
 
@@ -141,24 +139,26 @@ static void test_world_draws(void) {
     R_FramePacket packet = {0};
     scene_record(&scene, &in);
     scene_end(&packet);
-    Test_Check(packet.list.pass_count == 4, "sky, world, HUD and overlay");
-    const R_Pass *sky = &packet.list.passes[0], *world = &packet.list.passes[1];
-    Test_Check(!scene_batch_state(sky, 0)->depth_test && !scene_batch_state(sky, 0)->depth_write,
+    Test_Check(packet.list.pass_count == 3, "sky with world, HUD and overlay");
+    const R_Pass *world = &packet.list.passes[0];
+    Test_Check(!scene_batch_state(world, 0)->depth_test &&
+                   !scene_batch_state(world, 0)->depth_write,
                "the sky neither tests nor writes depth");
     /* Flat and textured parts of the opaque, alpha tested and translucent models, the ribbon and
      * the actor. */
     enum { WORLD_BATCHES = 8 };
-    Test_Check(world->mesh.batch_count == WORLD_BATCHES, "one batch a run of the world");
+    Test_Check(world->mesh.batch_count == WORLD_BATCHES + 1,
+               "the sky, then one batch a run of the world");
     static const uint32_t blends[WORLD_BATCHES] = {R_BLEND_NONE,     R_BLEND_NONE, R_BLEND_NONE,
                                                    R_BLEND_NONE,     R_BLEND_NONE, R_BLEND_ALPHA,
                                                    R_BLEND_ADDITIVE, R_BLEND_NONE};
     for (size_t b = 0; b < WORLD_BATCHES; ++b)
-        Test_Check(scene_batch_state(world, b)->blend_mode == blends[b] &&
-                       scene_batch_state(world, b)->depth_test,
+        Test_Check(scene_batch_state(world, b + 1)->blend_mode == blends[b] &&
+                       scene_batch_state(world, b + 1)->depth_test,
                    "world batches keep submission order");
-    Test_Check(scene_batch_state(world, 3)->alpha_compare == R_ALPHA_COMPARE_THRESHOLD,
+    Test_Check(scene_batch_state(world, 4)->alpha_compare == R_ALPHA_COMPARE_THRESHOLD,
                "the alpha tested part keeps its compare");
-    Test_Check(!scene_batch_state(world, 6)->depth_write, "the additive draw writes no depth");
+    Test_Check(!scene_batch_state(world, 7)->depth_write, "the additive draw writes no depth");
     R_FramePacketFree(&packet);
     scene_shutdown();
 }

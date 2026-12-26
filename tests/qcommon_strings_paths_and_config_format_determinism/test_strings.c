@@ -78,27 +78,28 @@ static int measure(const char *entry) {
 static void check_seat_lists(void) {
     int seats[COM_MATCH_SEATS] = {9, 9, 9, 9, 9, 9};
     char err[64];
-    char entry[64];
+    enum { LONGEST = COM_MATCH_NAME_BYTES - 1 };
+    char entry[LONGEST + 2];
     memset(entry, 'w', sizeof entry);
-    entry[47] = '\0';
+    entry[LONGEST] = '\0';
     longest_seen = 0;
     Test_Check(Com_MatchParseSeats(entry, measure, seats, "list", err, sizeof err) &&
-                   longest_seen == 47,
-               "a 47 byte entry is passed whole");
-    entry[47] = 'w';
-    entry[48] = '\0';
+                   longest_seen == LONGEST,
+               "the longest entry is passed whole");
+    entry[LONGEST] = 'w';
+    entry[LONGEST + 1] = '\0';
     seats[0] = 9;
     longest_seen = 0;
     Suite_Poison(err, sizeof err);
     Test_Check(!Com_MatchParseSeats(entry, measure, seats, "list", err, 12) && !longest_seen &&
                    seats[0] == 9,
-               "a 48 byte entry is refused, not cut");
+               "an entry one byte longer is refused, not cut");
     Test_Check(!strcmp(err, "list: \"wwww"), "the refusal is cut and ends");
     Suite_Untouched(err, 12, sizeof err, "nothing past the refusal buffer");
     Suite_Note(err);
-    Test_Check(!Com_MatchParseSeats("1,2,3,4,5,6,7", Com_MatchCharacterFind, seats, "list", nullptr,
-                                    0),
-               "a seventh seat");
+    Test_Check(
+        !Com_MatchParseSeats("1,2,3,4,5,6,7", Com_MatchCharacterFind, seats, "list", nullptr, 0),
+        "a seventh seat");
     Test_Check(!Com_MatchParseSeats("1,,3", Com_MatchCharacterFind, seats, "list", nullptr, 0),
                "an empty entry");
     Test_Check(!Com_MatchParseSeats("1,", Com_MatchCharacterFind, seats, "list", nullptr, 0),

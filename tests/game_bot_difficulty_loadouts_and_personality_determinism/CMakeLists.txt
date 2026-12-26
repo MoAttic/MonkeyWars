@@ -20,6 +20,7 @@ set(original_units
     "${game}/FRONTEND/JOIN/JOIN_RANDOMIZEJOINREQUESTENTRIES.c"
     "${game}/FRONTEND/JOIN/JOIN_UPDATEJOINREQUESTDISPLAY.c"
     "${game}/FRONTEND/MENU_CHOICE/FRONTEND_INITPLAYMODEMENU.c"
+    "${game}/FRONTEND/RANDOM/FIGHTER_SEAT.c"
     "${game}/FRONTEND/RANDOM/RANDOM_CHOOSERANDOMCHARACTER.c"
     "${game}/FRONTEND/RANDOM/RANDOM_SETUPRANDOMTEAMS.c")
 set_source_files_properties(${original_units} PROPERTIES
@@ -36,6 +37,8 @@ set(units game_bot_setup_units)
 add_library(${units} STATIC support.c ${original_units}
     "${game}/FRONTEND/KEY/KEY.c"
     "${game}/FRONTEND/MATCH/MATCH_OPTIONS.c"
+    "${PROJECT_SOURCE_DIR}/tests/plain_match/plain_match.c"
+    "${PROJECT_SOURCE_DIR}/tests/plain_match/no_packs.c" "${PROJECT_SOURCE_DIR}/code/assets/pack_cast.c"
     "${PROJECT_SOURCE_DIR}/code/client/cl_quick_match.c"
     "${PROJECT_SOURCE_DIR}/code/qcommon/com_rng.c")
 target_compile_features(${units} PUBLIC c_std_23)

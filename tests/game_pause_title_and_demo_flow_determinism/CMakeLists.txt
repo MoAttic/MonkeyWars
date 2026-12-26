@@ -9,6 +9,9 @@ set(flow_src "${PROJECT_SOURCE_DIR}/code/game/src")
 add_executable(test_game_flow_determinism
     test_game_flow_determinism.c
     flow_stubs.c
+    "${PROJECT_SOURCE_DIR}/tests/plain_match/plain_match.c"
+    "${PROJECT_SOURCE_DIR}/tests/plain_match/no_packs.c" "${PROJECT_SOURCE_DIR}/code/assets/pack_cast.c"
+    "${flow_src}/FRONTEND/RANDOM/FIGHTER_SEAT.c"
     "${flow_src}/MENU/SETTINGS/MENU_PAUSELOADOUT.c"
     "${flow_src}/ENGINE/GAMEFLOW.c"
     "${flow_src}/ENGINE/GAMEFLOW/ADVANCEDISPLAYFRAME.c"

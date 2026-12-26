@@ -211,7 +211,9 @@ static uint64_t session(unsigned char poison) {
     Test_Check(engine != NULL, "engine");
     MoTechConsole *console = motech_engine_console(engine);
     MoTechCvarRegistry *cvars = motech_engine_cvars(engine);
-    Test_Check(Sys_CvarsRegister(cvars) == MOTECH_OK, "cvars");
+    Test_Check(Sys_CvarsRegister(cvars) == MOTECH_OK &&
+                   Sys_CommandCvarsRegister(cvars) == MOTECH_OK,
+               "cvars");
     motech_console_set_output(console, capture, NULL);
     Test_Check(motech_console_register(console, "probe", probe, NULL, "probe") == MOTECH_OK,
                "probe");
@@ -237,7 +239,7 @@ static uint64_t session(unsigned char poison) {
 
     Test_Check(Sys_CommandsRegister(engine, &hooks) == MOTECH_OK, "register");
     const size_t registered = motech_console_command_count(console);
-    Test_Check(registered == before + 20, "twenty game commands");
+    Test_Check(registered == before + 22, "twenty two game commands");
     Test_Check(Sys_CommandsRegister(engine, &hooks) == MOTECH_ERR_CONTRACT &&
                    motech_console_command_count(console) == registered,
                "a second registration is refused");
@@ -258,7 +260,9 @@ static uint64_t session(unsigned char poison) {
 static void quit_requests_the_end(void) {
     memset(&game, 0, sizeof game);
     MoTechEngine *engine = motech_engine_create(NULL);
-    Test_Check(engine && Sys_CommandsRegister(engine, &hooks) == MOTECH_OK, "register again");
+    Test_Check(engine && Sys_CommandCvarsRegister(motech_engine_cvars(engine)) == MOTECH_OK &&
+                   Sys_CommandsRegister(engine, &hooks) == MOTECH_OK,
+               "register again");
     MoTechConsole *console = motech_engine_console(engine);
     Test_Check(!Sys_FrameQuitRequested(), "no quit yet");
     (void)motech_console_exec(console, "quit");

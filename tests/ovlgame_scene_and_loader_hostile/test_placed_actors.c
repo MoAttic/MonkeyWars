@@ -96,7 +96,7 @@ void *Scene_FindFloorPolygon(Shared_World *scene, CVector3 *position) {
     (void)position;
     return NULL;
 }
-void Player_InitActorParts(SharedPlayer *player, LevelPlacedActorRecord *record, s32 mode,
+void Player_InitActorParts(SharedPlayer *player, LevelPlacedActorRecord *record, void *mode,
                            s32 index) {
     (void)player;
     (void)record;

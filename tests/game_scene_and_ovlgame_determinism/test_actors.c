@@ -62,11 +62,11 @@ void Graphu64_WrapPeriodicValue(f32 *value) {
     *value = remainderf(*value, 6.2831855f);
 }
 
-void Player_InitActorParts(SharedPlayer *player, LevelPlacedActorRecord *record, s32 mode,
+void Player_InitActorParts(SharedPlayer *player, LevelPlacedActorRecord *record, void *mode,
                            s32 index) {
     Run_Offset(g_stubRun, player, g_gameSession.menu[0].m_Players, PLAYERS * sizeof *player);
     Run_Bytes(g_stubRun, record, sizeof *record);
-    Run_Value(g_stubRun, mode);
+    Run_Value(g_stubRun, mode != NULL);
     Run_Value(g_stubRun, index);
 }
 

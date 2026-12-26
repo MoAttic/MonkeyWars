@@ -29,6 +29,7 @@ endfunction()
 set(join_units "${game}/FRONTEND/JOIN/FRONTEND_SELECTNEXTJOINMODEL.c"
     "${game}/FRONTEND/JOIN/JOIN_CYCLEJOINREQUESTRANK.c" "${game}/FRONTEND/JOIN/JOIN_GETJOINREQUESTRANK.c"
     "${game}/FRONTEND/JOIN/JOIN_RANDOMIZEJOINREQUESTENTRIES.c" "${game}/FRONTEND/JOIN/JOIN_UPDATEJOINREQUESTDISPLAY.c"
+    "${game}/FRONTEND/RANDOM/FIGHTER_SEAT.c"
     "${game}/DATA/FRONTEND/I/CONSTANTS/G_REWARDITEMTIERS.c" "${game}/DATA/NATIVE/resident.c"
     "${game}/DATA/NATIVE/runtime.c")
 set(preview_units "${game}/FRONTEND/PREVIEW/FRONTEND_DRAWMODELPREVIEW.c" "${game}/FRONTEND/PREVIEW/PREVIEW.c")
@@ -38,7 +39,8 @@ set_source_files_properties(${join_units} ${preview_units} ${native_units} PROPE
 
 native_edges_test(native_audio_options ${native_units})
 target_link_libraries(test_native_audio_options PRIVATE rage_options motech_core motech_render motech_audio m)
-native_edges_test(native_join ${join_units})
+native_edges_test(native_join ${join_units} "${PROJECT_SOURCE_DIR}/tests/plain_match/plain_match.c"
+    "${PROJECT_SOURCE_DIR}/tests/plain_match/no_packs.c" "${PROJECT_SOURCE_DIR}/code/assets/pack_cast.c")
 target_link_libraries(test_native_join PRIVATE rage_options motech_core motech_pack motech_ui motech_render
     motech_input m)
 native_edges_test(native_preview ${preview_units})

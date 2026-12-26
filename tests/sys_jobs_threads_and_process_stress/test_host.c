@@ -136,6 +136,8 @@ static void test_commands(void) {
     Test_Check(engine != nullptr, "engine");
     MoTechConsole *console = motech_engine_console(engine);
     motech_console_set_output(console, capture, nullptr);
+    Test_Check(Sys_CommandCvarsRegister(motech_engine_cvars(engine)) == MOTECH_OK,
+               "the launch cvars register");
     const size_t builtin = motech_console_command_count(console);
     const SysCheatOps cheats = {1,        no_cheat, set_cheat,     no_cheat,
                                 no_total, no_cheat, unlock_nothing};
@@ -233,9 +235,8 @@ static void test_cvar_values(void) {
     check_limit(cvars, SYS_CVAR_NET_NAME, SYS_NET_NAME_MAX);
     check_limit(cvars, SYS_CVAR_FS_GAME, 63);
     check_limit(cvars, "g_baseVersion", 15);
-    const char *const widths[] = {
-        "",    " 1",  "1 ",  "01",  "-1",     "+1",
-        "1.0", "1e3", "nan", "inf", "100001", "99999999999999999999"};
+    const char *const widths[] = {"",    " 1",  "1 ",  "01",  "-1",     "+1",
+                                  "1.0", "1e3", "nan", "inf", "100001", "99999999999999999999"};
     for (size_t i = 0; i < sizeof widths / sizeof *widths; ++i)
         Test_Check(!set(cvars, SYS_CVAR_WINDOW_WIDTH, widths[i]), "a damaged width is refused");
     Test_Check(!set(cvars, SYS_CVAR_NET_NAME, "a\"b") && !set(cvars, SYS_CVAR_NET_NAME, "a\nb") &&

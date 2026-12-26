@@ -20,6 +20,7 @@ set(platform_units ${math} ${faces}
     "${unicol}/PLTFMCOL/PLTFMCOL.c" "${unicol}/PLTFMCOL/CPLATFORMCOLLISION_APPLYMOVEMENT.c"
     "${unicol}/UNICOL/CCINEMA_RESETSEQUENCECONTEXT.c" "${unicol}/UNICOL/CCINEMA_UPDATESEQUENCE.c"
     "${unicol}/UNICOL/CCINEMA_DRAWMESSAGES.c" "${game}/ENGINE/CINEMA/CINEMA/CINEMA.c")
+set(platform_seams "${PROJECT_SOURCE_DIR}/tests/plain_match/plain_match.c")
 
 set_source_files_properties(${geometry_units} ${platform_units} PROPERTIES
     INCLUDE_DIRECTORIES "${PROJECT_SOURCE_DIR}/code/game/include"
@@ -51,4 +52,4 @@ function(add_edge_suite name units)
 endfunction()
 
 add_edge_suite(collision_geometry_and_profiles_edges "${geometry_units}")
-add_edge_suite(platform_and_cinema_edges "${platform_units}")
+add_edge_suite(platform_and_cinema_edges "${platform_units};${platform_seams}")

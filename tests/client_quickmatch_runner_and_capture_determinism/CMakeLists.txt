@@ -32,7 +32,8 @@ set(scratch "${CMAKE_CURRENT_BINARY_DIR}/scratch")
 file(MAKE_DIRECTORY "${scratch}")
 set(client_determinism_args "${scratch}")
 client_determinism_test(runner "${client}/cl_runner.c" "${client}/cl_runner_catalog.c" "${client}/cl_runner_script.c"
-    "${client}/cl_runner_stats.c" "${client}/cl_runner_match.c" "${qcommon}/com_matchspec.c")
+    "${client}/cl_runner_stats.c" "${client}/cl_runner_match.c" "${qcommon}/com_matchspec.c"
+    "${PROJECT_SOURCE_DIR}/code/input/in_runner.c")
 # The runner takes SDL's headers and none of its code.
 target_include_directories(test_client_determinism_runner PRIVATE
     "$<TARGET_PROPERTY:${RAGE_SDL_TARGET},INTERFACE_INCLUDE_DIRECTORIES>")

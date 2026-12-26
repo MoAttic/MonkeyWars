@@ -85,8 +85,8 @@ static void test_order_and_joining(bool smp) {
                    "each pass keeps its place and its view");
     R_FramePacketFree(&packet);
 
-    /* A draw without depth is its own pass. An overlay goes last, whatever the order of submission.
-     */
+    /* A draw without depth is its own batch. An overlay goes last, whatever the order of
+     * submission. */
     view_at(0, 0.0f, 0.0f);
     R_ModelState flat = s, over = s;
     flat.zbuffer = false;
@@ -97,16 +97,20 @@ static void test_order_and_joining(bool smp) {
     draw_at(red, 2.0f, &flat);
     draw_at(red, 3.0f, &s);
     packet = frame_close();
-    Test_Check(packet.list.pass_count == 4, "depth use splits passes");
-    const R_Pass *last = &packet.list.passes[3];
+    Test_Check(packet.list.pass_count == 2 && packet.list.passes[0].mesh.batch_count == 3,
+               "depth use splits batches and not passes");
+    const R_Pass *world = &packet.list.passes[0], *last = &packet.list.passes[1];
     Test_Check(last->overlay && (last->clear_flags & (uint32_t)R_CLEAR_DEPTH) &&
                    close_to(last->mesh.vertices[0].position[0], 0.0f),
                "the overlay lies over the world on a clear depth");
     for (size_t i = 0; i < 3; ++i)
         Test_Check(
-            !packet.list.passes[i].overlay &&
-                close_to(packet.list.passes[i].mesh.vertices[0].position[0], (float)i + 1.0f),
-            "world passes keep their order");
+            !world->overlay &&
+                close_to(
+                    world->mesh.vertices[world->mesh.indices[world->mesh.batches[i].first_index]]
+                        .position[0],
+                    (float)i + 1.0f),
+            "world draws keep their order");
     R_FramePacketFree(&packet);
     stage_close();
 }

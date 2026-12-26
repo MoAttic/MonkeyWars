@@ -22,20 +22,17 @@ static void test_split_views(void) {
             scene_record(&scene, &in);
             scene_end(&packet);
             const R_CommandList *list = &packet.list;
-            Test_Check(list->pass_count == (size_t)players * 4u,
-                       "a sky, a world, a HUD and an overlay pass for each player");
+            Test_Check(list->pass_count == (size_t)players * 3u,
+                       "a world with its sky, a HUD and an overlay pass for each player");
             for (uint32_t p = 0; p < players; ++p) {
                 const MoTechViewport rect = scene_split(&in, p);
-                const size_t first = (size_t)p * 2u;
-                const R_Pass *sky = &list->passes[first], *world = &list->passes[first + 1u];
-                const R_Pass *hud = &list->passes[(size_t)players * 2u + p];
-                const R_Pass *over = &list->passes[(size_t)players * 3u + p];
-                Test_Check(covers(sky, rect) && covers(world, rect) && covers(hud, rect) &&
-                               covers(over, rect),
+                const R_Pass *world = &list->passes[p];
+                const R_Pass *hud = &list->passes[(size_t)players + p];
+                const R_Pass *over = &list->passes[(size_t)players * 2u + p];
+                Test_Check(covers(world, rect) && covers(hud, rect) && covers(over, rect),
                            "every pass of a player stays in the player's rectangle");
-                Test_Check(!sky->overlay && !scene_batch_state(sky, 0)->depth_test &&
-                               !world->overlay && scene_batch_state(world, 0)->depth_test &&
-                               sky->fog.enabled && world->fog.enabled,
+                Test_Check(!world->overlay && !scene_batch_state(world, 0)->depth_test &&
+                               scene_batch_state(world, 1)->depth_test && world->fog.enabled,
                            "sky then world, under fog");
                 Test_Check(!hud->overlay && !scene_batch_state(hud, 0)->depth_test &&
                                !scene_batch_state(hud, 0)->depth_write && !hud->fog.enabled &&

@@ -33,7 +33,7 @@ static bool again(void) {
 }
 
 static void healthy(void) {
-    CHECK(Sys_VideoInit("prewarm", WIDTH, HEIGHT));
+    CHECK(Sys_VideoInit("prewarm", WIDTH, HEIGHT, SYS_WINDOW_WINDOWED));
     states_in_table_order(SYS_PIPELINE_STATES);
     CHECK(harness_logged("pipeline prewarm first frame took") &&
           harness_logged("pipeline prewarm took"));
@@ -151,7 +151,7 @@ static void init_survives_a_failed_prewarm(void) {
     Sys_VideoShutdown();
     harness_reset();
     harness_fail.draw = true;
-    CHECK(Sys_VideoInit("prewarm", WIDTH, HEIGHT));
+    CHECK(Sys_VideoInit("prewarm", WIDTH, HEIGHT, SYS_WINDOW_WINDOWED));
     CHECK(harness_logged("pipeline prewarm did not finish"));
 }
 

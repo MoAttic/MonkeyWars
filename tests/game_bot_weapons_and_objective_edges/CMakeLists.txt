@@ -21,7 +21,7 @@ set_source_files_properties("${game}/ENGINE/GRAPHU64/GRAPHU64_BUILDLOOKATMATRIX.
     COMPILE_DEFINITIONS "Graphu64_NextRandom=Graphu64_UnscriptedRandom;Graphu64_ArcCos=Graphu64_TableArcCos")
 foreach(name targets weapons turrets)
     set(target "test_edge_${name}")
-    add_executable(${target} "test_edge_${name}.c" ${edge_${name}_units})
+    add_executable(${target} "test_edge_${name}.c" "${PROJECT_SOURCE_DIR}/tests/plain_match/plain_match.c" ${edge_${name}_units})
     target_include_directories(${target} PRIVATE "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}/tests")
     target_compile_definitions(${target} PRIVATE NON_MATCHING VERSION_US_REV1 _LANGUAGE_C)
     # The game headers are older C than the test's own unit.

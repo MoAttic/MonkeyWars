@@ -30,7 +30,7 @@ endforeach()
 target_link_options(test_determinism_pickups_overlay PRIVATE -Wl,--allow-multiple-definition)
 
 # The round reset runs one real unit and records the calls it makes. The unit's other functions go with their sections.
-target_sources(test_determinism_round_reset PRIVATE ${respawn_unit})
+target_sources(test_determinism_round_reset PRIVATE ${respawn_unit} "${PROJECT_SOURCE_DIR}/tests/plain_match/plain_match.c")
 target_compile_options(test_determinism_round_reset PRIVATE -fno-strict-aliasing -ffunction-sections -fdata-sections)
 if(RAGE_SANITIZERS)
     target_compile_options(test_determinism_round_reset PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)

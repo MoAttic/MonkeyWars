@@ -238,7 +238,7 @@ void Case_Sweep(void) {
                    g_log.top == RESULTS_OWNER_RESULTS,
                "a finished sweep refreshes nothing");
     int focus = 0;
-    Test_Check(def->build(def->state, &focus) != nullptr && focus == RESULTS_ROW_CONTINUE,
+    Test_Check(def->build(def->state, &focus) != nullptr && focus == RESULTS_ROW_SAVE,
                "then the page takes the focus");
 
     /* A bot of no known difficulty leaves the page nothing to show. */

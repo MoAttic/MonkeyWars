@@ -363,21 +363,22 @@ static void match_start_and_end(Com_MatchConsole *match) {
 static void matches(void) {
     const size_t builtin = motech_console_command_count(console);
     Com_MatchConsole match, second;
-    Test_Check(!Com_MatchConsoleInit(NULL, console, fake_start, fake_end, NULL) &&
-                   !Com_MatchConsoleInit(&match, NULL, fake_start, fake_end, NULL),
+    Test_Check(!Com_MatchConsoleInit(NULL, console, fake_start, fake_end, NULL, NULL) &&
+                   !Com_MatchConsoleInit(&match, NULL, fake_start, fake_end, NULL, NULL),
                "a missing part");
     Test_Check(motech_console_register(console, "endmatch", other_command, NULL, "taken") ==
                    MOTECH_OK,
                "taken");
-    Test_Check(!Com_MatchConsoleInit(&match, console, fake_start, fake_end, NULL) &&
+    Test_Check(!Com_MatchConsoleInit(&match, console, fake_start, fake_end, NULL, NULL) &&
                    motech_console_command_count(console) == builtin + 1,
                "a taken last name registers none");
     Test_Check(motech_console_unregister(console, "endmatch") == MOTECH_OK, "free again");
 
-    Test_Check(Com_MatchConsoleInit(&match, console, fake_start, fake_end, NULL) &&
-                   motech_console_command_count(console) == builtin + 14,
-               "fourteen commands");
-    Test_Check(!Com_MatchConsoleInit(&second, console, fake_start, fake_end, NULL), "not twice");
+    Test_Check(Com_MatchConsoleInit(&match, console, fake_start, fake_end, NULL, NULL) &&
+                   motech_console_command_count(console) == builtin + 16,
+               "sixteen commands");
+    Test_Check(!Com_MatchConsoleInit(&second, console, fake_start, fake_end, NULL, NULL),
+               "not twice");
     match_fields(&match);
     Com_MatchSpecDefault(&match.spec);
     match_seats(&match);

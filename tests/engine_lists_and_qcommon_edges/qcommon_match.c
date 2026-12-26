@@ -123,8 +123,9 @@ static void test_console(void) {
     Capture capture = {0};
     Com_MatchConsole match, second;
     motech_console_set_output(console, on_output, &capture);
-    Test_Check(Com_MatchConsoleInit(&match, console, on_start, NULL, &capture), "match: init");
-    Test_Check(!Com_MatchConsoleInit(&second, console, on_start, NULL, &capture),
+    Test_Check(Com_MatchConsoleInit(&match, console, on_start, NULL, NULL, &capture),
+               "match: init");
+    Test_Check(!Com_MatchConsoleInit(&second, console, on_start, NULL, NULL, &capture),
                "match: names are taken");
 
     const Com_MatchSpec before = match.spec;

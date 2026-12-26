@@ -337,6 +337,9 @@ static CPlayerPool *start(const Scenario *scenario, int poison) {
     memset(s_searchNode, 0, sizeof s_searchNode);
     memset(&g_gameSettings, 0, sizeof g_gameSettings);
     memset(g_gameSettings.playerSettings, poison, sizeof g_gameSettings.playerSettings);
+    for (size_t i = 0;
+         i < sizeof g_gameSettings.playerSettings / sizeof g_gameSettings.playerSettings[0]; i++)
+        g_gameSettings.playerSettings[i].look = 0;
     memset(g_localPlayerProfiles, 0, sizeof g_localPlayerProfiles);
     memset(pool, 0, sizeof *pool);
     memset(g_playerHitCounts, 0, 8 * sizeof g_playerHitCounts[0]);

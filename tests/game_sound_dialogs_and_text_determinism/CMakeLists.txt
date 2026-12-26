@@ -22,7 +22,8 @@ set_source_files_properties(${sound_text_units} PROPERTIES
     INCLUDE_DIRECTORIES "${PROJECT_SOURCE_DIR}/code/game/include"
     COMPILE_OPTIONS "-w;${RAGE_ORIGINAL_C_WARNING_FLAGS}")
 add_executable(test_game_sound_dialogs_and_text_determinism
-    test_game_sound_dialogs_and_text_determinism.c ${sound_text_units})
+    test_game_sound_dialogs_and_text_determinism.c "${PROJECT_SOURCE_DIR}/tests/plain_match/plain_match.c"
+    ${sound_text_units})
 rw_warnings(test_game_sound_dialogs_and_text_determinism)
 target_include_directories(test_game_sound_dialogs_and_text_determinism PRIVATE
     "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}/tests")

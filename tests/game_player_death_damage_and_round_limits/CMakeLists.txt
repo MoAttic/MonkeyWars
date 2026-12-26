@@ -8,7 +8,8 @@ endif()
 
 set(game "${PROJECT_SOURCE_DIR}/code/game/src")
 set(list_unit "${game}/ENGINE/CACHE/LIST/LIST.c")
-set(death_units "${game}/AI/PLAYER/PLAYER_DEATH.c" "${list_unit}")
+set(death_units "${game}/AI/PLAYER/PLAYER_DEATH.c" "${game}/FRONTEND/STAGE/BOSS_STATE.c" "${list_unit}")
+set(death_seams "${PROJECT_SOURCE_DIR}/tests/plain_match/plain_match.c")
 set(damage_units "${game}/ENGINE/EVENTS/EVENTS_APPLYDAMAGEEVENT.c")
 set(limit_units "${game}/AI/PLAYERAI/PLAYER_UPDATEFRAGTAGSELECTION.c")
 set(pool_units "${game}/OVLGAME/PLAYER/OVLGAME_INITIALIZEPLAYERPOOL.c" "${list_unit}")
@@ -17,7 +18,7 @@ set_source_files_properties(${death_units} ${damage_units} ${limit_units} ${pool
 
 foreach(name death damage limit pool)
     set(target test_game_player_${name})
-    add_executable(${target} test_${name}.c ${${name}_units})
+    add_executable(${target} test_${name}.c ${${name}_units} ${${name}_seams})
     set_target_properties(${target} PROPERTIES C_STANDARD 23 C_STANDARD_REQUIRED ON)
     target_include_directories(${target} PRIVATE "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}/tests"
         "$<TARGET_PROPERTY:motech_core,INTERFACE_INCLUDE_DIRECTORIES>")

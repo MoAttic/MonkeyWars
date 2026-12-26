@@ -128,6 +128,8 @@ static void command_scenario(Digest *d, unsigned run) {
     Test_Check(engine != nullptr, "engine");
     MoTechConsole *console = motech_engine_console(engine);
     motech_console_set_output(console, print_line, nullptr);
+    Test_Check(Sys_CommandCvarsRegister(motech_engine_cvars(engine)) == MOTECH_OK,
+               "register the launch cvars");
     Test_Check(Sys_CommandsRegister(engine, &hooks) == MOTECH_OK, "register the commands");
     for (size_t i = 0; i < sizeof lines / sizeof lines[0]; ++i)
         digest_u64(d, (uint64_t)motech_console_exec(console, lines[i]));

@@ -325,10 +325,10 @@ static void holder(MoTechConsole *console, void *user, int argc, const char *con
 
 /* A taken name refuses the whole registration and leaves the console as it was. */
 static void taken_names(MoTechConsole *console, MoTechEngine *engine) {
-    static const char *const names[] = {"quit",      "cheat",    "map",        "mode",  "players",
-                                        "bots",      "weapons",  "views",      "skill", "timelimit",
-                                        "fraglimit", "taglimit", "characters", "demo",  "matchspec",
-                                        "endmatch",  "badge",    "medal",      "icon",  "unlock"};
+    static const char *const names[] = {
+        "quit",  "cheat",     "map",       "mode",     "players",    "bots",  "weapons",   "views",
+        "skill", "timelimit", "fraglimit", "taglimit", "characters", "demo",  "matchspec", "trial",
+        "boss",  "endmatch",  "badge",     "medal",    "icon",       "unlock"};
     const size_t builtins = motech_console_command_count(console);
     for (size_t i = 0; i < sizeof names / sizeof *names; ++i) {
         Test_Check(motech_console_register(console, names[i], holder, nullptr, "") == MOTECH_OK,
@@ -343,6 +343,8 @@ static void taken_names(MoTechConsole *console, MoTechEngine *engine) {
 static void commands(MoTechEngine *engine) {
     MoTechConsole *console = motech_engine_console(engine);
     motech_console_set_output(console, capture, nullptr);
+    Test_Check(Sys_CommandCvarsRegister(motech_engine_cvars(engine)) == MOTECH_OK,
+               "the launch cvars register");
     taken_names(console, engine);
     Test_Check(!Sys_CommandsDemo(0, nullptr, error, sizeof error) &&
                    strstr(error, "not registered"),

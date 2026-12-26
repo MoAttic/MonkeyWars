@@ -30,8 +30,8 @@ enum { HARNESS_STATE_LOG = 2 * SYS_PIPELINE_STATES };
 typedef struct {
     bool open, open_silent, target, upload, draw, present, read_pixels, window_create, fullscreen,
         window_size;
-    bool closest_mode, displays, dummy_driver, bind, thread_start, fence_init, realloc_seals,
-        state_calloc, info_software, window_move;
+    bool closest_mode, displays, dummy_driver, bind, thread_start, fence_init, state_calloc,
+        info_software, window_move;
     bool select_new;      /* select refuses every choice but auto */
     int open_after;       /* fail every open from this one on, counted from 1; 0 never */
     unsigned skip_frames; /* prewarm frames the device has no room for */
@@ -43,7 +43,7 @@ typedef struct {
 typedef struct {
     unsigned opens, closes, targets, uploads, draws, presents, binds, unbinds, waits;
     uint32_t target_width, target_height, target_msaa;
-    size_t textures, passes, seals;
+    size_t textures, passes;
     long live; /* device allocations not yet released */
     uint64_t digest;
     unsigned state_count; /* prewarm states drawn, in order */

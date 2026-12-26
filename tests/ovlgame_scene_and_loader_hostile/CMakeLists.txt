@@ -54,3 +54,4 @@ foreach(name visibility collision relocation placed_actors preview session_modes
     set_tests_properties(ovlgame_hostile_${name} PROPERTIES LABELS unit TIMEOUT 10)
 endforeach()
 target_sources(test_ovlgame_hostile_preview PRIVATE preview_buffers.c)
+target_sources(test_ovlgame_hostile_round_reset PRIVATE "${PROJECT_SOURCE_DIR}/tests/plain_match/plain_match.c")

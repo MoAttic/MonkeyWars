@@ -22,17 +22,14 @@ static int wizard_runs;
 int packaging_edges_installer_main(const ShimmyGameDescriptor *desc, int argc, char **argv) {
     wizard_runs++;
     CHECK(argc == 1 && !strcmp(argv[0], "setup"));
-    CHECK(desc->validate_media == inst_shimmy_validate_media);
-    CHECK(desc->extract_media_set == inst_shimmy_extract_media_set);
     CHECK(desc->install_binary == inst_shimmy_install_binary && desc->userdata != NULL);
     const InstShimmyPayload *payload = desc->userdata;
     CHECK(payload->game_size == strlen(GAME_TEXT) &&
           payload->defaults_size == strlen(DEFAULTS_TEXT));
-    CHECK(payload->software == NULL && payload->software_count == 0);
 
     char err[512] = "";
     const char *dir = folder(path_of("%s/install", work));
-    CHECK(desc->install_binary(desc, dir, "us-rev1", err, sizeof err, desc->userdata));
+    CHECK(desc->install_binary(desc, dir, err, sizeof err, desc->userdata));
     CHECK(holds(path_of("%s/%s", dir, desc->executable_name), GAME_TEXT, strlen(GAME_TEXT)));
     CHECK(holds(path_of("%s/default.cfg", dir), DEFAULTS_TEXT, strlen(DEFAULTS_TEXT)));
     CHECK(entries(dir) == 2);

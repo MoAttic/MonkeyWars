@@ -5,7 +5,7 @@
 #include <math.h>
 
 static bool start(int width, int height) {
-    return Sys_VideoInit("edges", width, height);
+    return Sys_VideoInit("edges", width, height, SYS_WINDOW_WINDOWED);
 }
 
 static bool draw_scene(size_t textures) {
@@ -110,7 +110,8 @@ static void odd_sizes(void) {
     CHECK(!harness_logged("pipeline prewarm did not finish"));
     CHECK(draw_scene(0));
     CHECK(harness_seen.target_width < 20000 && harness_seen.target_height < 10984);
-    CHECK(fabsf((float)harness_seen.target_width / (float)harness_seen.target_height - 20000.0f / 10984.0f) < 0.01f);
+    CHECK(fabsf((float)harness_seen.target_width / (float)harness_seen.target_height -
+                20000.0f / 10984.0f) < 0.01f);
     CHECK(Sys_SetWindowSize(640, 480));
     CHECK(draw_scene(0));
     CHECK(harness_seen.target_width == 640 && harness_seen.target_height == 480);
@@ -138,7 +139,8 @@ static void size_and_scale_limits(void) {
     CHECK(!Sys_SetRenderSize(UINT32_MAX, UINT32_MAX));
     CHECK(Sys_SetRenderSize(20000, 10984));
     char error[128];
-    CHECK(Sys_VideoTargetNow(error, sizeof error)); /* past the limit it takes a smaller target of its own shape */
+    CHECK(Sys_VideoTargetNow(
+        error, sizeof error)); /* past the limit it takes a smaller target of its own shape */
     CHECK(Sys_SetRenderSize(1200, 700));
     harness_fail.target = true;
     CHECK(!Sys_VideoTargetNow(error, sizeof error));
@@ -358,7 +360,6 @@ static void device_refusals(void) {
     CHECK(!strcmp(Sys_VideoStage(), "idle"));
     harness_fail.draw = false;
     CHECK(Sys_Render(&commands));
-    CHECK(harness_seen.seals == 2);
     harness_fail.present = true;
     CHECK(!Sys_Render(&commands) && !Sys_Present());
     harness_fail.present = false;
@@ -374,22 +375,9 @@ static void device_refusals(void) {
     CHECK(!Sys_ReadArmedCapture(NULL, &width, &height));
     CHECK(Sys_ArmCapture() && !Sys_CapturePending());
 
-    /* The seal list cannot grow: the frame is refused and the device not asked to draw it. */
-    Sys_VideoShutdown();
-    harness_fail.state_calloc = true; /* no prewarm, so no seal list is made yet */
-    CHECK(start(640, 480));
-    harness_fail.state_calloc = false;
-    CHECK(Sys_SetRenderResources(&mesh));
-    harness_fail.realloc_seals = true;
-    draws = harness_seen.draws;
-    CHECK(!Sys_Render(&commands) && harness_seen.draws == draws);
-    CHECK(harness_logged("find the world runs to seal"));
-    harness_fail.realloc_seals = false;
-    CHECK(Sys_Render(&commands));
-
     CHECK(!Sys_SetMsaa(0) && !Sys_SetMsaa(3) && !Sys_SetMsaa(8) && !Sys_SetMsaa(UINT32_MAX));
     CHECK(Sys_GetMsaa() == 1 && Sys_SetMsaa(4));
-    CHECK(Sys_Render(&commands) && harness_seen.target_msaa == 4 && harness_seen.seals == 0);
+    CHECK(Sys_Render(&commands) && harness_seen.target_msaa == 4);
     CHECK(!Sys_SetFramesInFlight(0) && !Sys_SetFramesInFlight(4) && Sys_SetFramesInFlight(3));
     const int no_mode = 99; /* copied as bytes: a value no mode names */
     Sys_PresentMode unknown;

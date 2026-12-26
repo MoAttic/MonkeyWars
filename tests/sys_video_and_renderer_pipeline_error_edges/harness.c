@@ -31,8 +31,6 @@ void *wrap_calloc(size_t count, size_t size) WRAP(calloc);
 void *wrap_realloc(void *memory, size_t size) WRAP(realloc);
 void *real_sdl_calloc(size_t count, size_t size) REAL(SDL_calloc);
 void *wrap_sdl_calloc(size_t count, size_t size) WRAP(SDL_calloc);
-void *real_sdl_realloc(void *memory, size_t size) REAL(SDL_realloc);
-void *wrap_sdl_realloc(void *memory, size_t size) WRAP(SDL_realloc);
 FILE *real_fopen(const char *path, const char *mode) REAL(fopen);
 FILE *wrap_fopen(const char *path, const char *mode) WRAP(fopen);
 SDL_Window *real_create_window(const char *title, int w, int h, SDL_WindowFlags flags)
@@ -99,9 +97,6 @@ void *wrap_sdl_calloc(size_t count, size_t size) {
         return NULL;
     return real_sdl_calloc(count, size);
 }
-void *wrap_sdl_realloc(void *memory, size_t size) {
-    return harness_fail.realloc_seals ? NULL : real_sdl_realloc(memory, size);
-}
 
 /* The memory report the prewarm reads, so its bound does not depend on the machine. */
 FILE *wrap_fopen(const char *path, const char *mode) {
@@ -111,7 +106,8 @@ FILE *wrap_fopen(const char *path, const char *mode) {
                        (unsigned long long)(harness_fail.available_kib ? harness_fail.available_kib
                                                                        : 16777216u));
     else if (!strcmp(path, "/proc/self/status"))
-        (void)snprintf(text, sizeof text, "Name:\ttest\nVmRSS:\t%llu kB\n", (unsigned long long)rss_pages * 4u);
+        (void)snprintf(text, sizeof text, "Name:\ttest\nVmRSS:\t%llu kB\n",
+                       (unsigned long long)rss_pages * 4u);
     else if (!strcmp(path, "/proc/self/cgroup"))
         (void)snprintf(text, sizeof text, "0::/\n");
     else if (!strncmp(path, "/sys/fs/cgroup", 14))
@@ -280,8 +276,7 @@ static void see_batch(const R_Pass *pass, const R_Batch *batch) {
         };
 }
 
-static bool device_draw(const R_CommandList *commands, const SysSealRange *seals,
-                        size_t seal_count) {
+static bool device_draw(const R_CommandList *commands) {
     ++harness_seen.draws;
     atomic_fetch_add(&clock_ns, harness_fail.frame_ns);
     rss_pages += harness_fail.rss_growth_pages;
@@ -293,14 +288,6 @@ static bool device_draw(const R_CommandList *commands, const SysSealRange *seals
         return true;
     }
     harness_seen.passes = commands->pass_count;
-    harness_seen.seals = seal_count;
-    for (size_t i = 0; i < seal_count; ++i) {
-        HASH(seals[i].last_pass);
-        HASH(seals[i].x0);
-        HASH(seals[i].y0);
-        HASH(seals[i].x1);
-        HASH(seals[i].y1);
-    }
     for (size_t p = 0; p < commands->pass_count; ++p) {
         const R_Pass *pass = &commands->passes[p];
         HASH(pass->clear_flags);

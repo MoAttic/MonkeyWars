@@ -18,6 +18,13 @@
 #include "motech/engine.h"
 #include "test_check.h"
 
+MoTechEngine *Sys_Engine(void);
+
+/** No engine runs, so nothing takes the keyboard. */
+MoTechEngine *Sys_Engine(void) {
+    return nullptr;
+}
+
 /* The host table of the engine, which this test does not build: the plugin log falls back to stderr. */
 const MoTechHost *Sys_Host(void);
 const MoTechHost *Sys_Host(void)

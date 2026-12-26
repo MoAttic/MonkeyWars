@@ -297,7 +297,7 @@ static void render_thread(void) {
 
 int main(void) {
     harness_begin();
-    CHECK(Sys_VideoInit("renderer", 640, 480));
+    CHECK(Sys_VideoInit("renderer", 640, 480, SYS_WINDOW_WINDOWED));
     bad_handles_and_limits();
     list_allocations();
     packets_and_queues();

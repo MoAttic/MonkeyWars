@@ -223,9 +223,9 @@ static void specs(void) {
 
 static void match_commands(MoTechConsole *console, World *world) {
     Com_MatchConsole match;
-    EXPECT(!Com_MatchConsoleInit(NULL, console, start, NULL, world));
-    EXPECT(!Com_MatchConsoleInit(&match, NULL, start, NULL, world));
-    EXPECT(Com_MatchConsoleInit(&match, console, start, NULL, world));
+    EXPECT(!Com_MatchConsoleInit(NULL, console, start, NULL, NULL, world));
+    EXPECT(!Com_MatchConsoleInit(&match, NULL, start, NULL, NULL, world));
+    EXPECT(Com_MatchConsoleInit(&match, console, start, NULL, NULL, world));
     static const char *const names[] = {"map",        "mode",  "players",   "bots",      "weapons",
                                         "views",      "skill", "timelimit", "fraglimit", "taglimit",
                                         "characters", "demo",  "matchspec", "endmatch"};

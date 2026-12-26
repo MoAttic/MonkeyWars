@@ -5,7 +5,7 @@ if(NOT CMAKE_SYSTEM_NAME STREQUAL "Linux")
     return()
 endif()
 
-set(wrapped malloc calloc realloc fopen SDL_calloc SDL_realloc SDL_CreateWindow SDL_SetWindowFullscreen
+set(wrapped malloc calloc realloc fopen SDL_calloc SDL_CreateWindow SDL_SetWindowFullscreen
     SDL_SetWindowPosition SDL_GetWindowSizeInPixels SDL_GetClosestFullscreenDisplayMode SDL_GetDisplays SDL_GetCurrentVideoDriver SDL_Delay
     Sys_Nanoseconds Sys_GpuBackend Sys_GpuWindowFlags Sys_ThreadStart Sys_FenceInit)
 

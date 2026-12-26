@@ -16,6 +16,7 @@ set(units
     "${game}/FRONTEND/EQUIP/EQUIP.c"
     "${game}/FRONTEND/EQUIP/EQUIP_ACTIVATEEQUIPMENTPANEL.c"
     "${game}/FRONTEND/EQUIP/EQUIP_SELECTION.c"
+    "${game}/FRONTEND/RANDOM/FIGHTER_SEAT.c"
     "${game}/FRONTEND/RANDOM/RANDOM_CHOOSERANDOMCHARACTER.c"
     "${game}/FRONTEND/RANDOM/RANDOM_SETUPRANDOMTEAMS.c"
     "${game}/AI/PLAYER/PLAYERAI_FINDTRANSIENTPLAYER.c"
@@ -35,7 +36,8 @@ set_source_files_properties(${units} PROPERTIES COMPILE_OPTIONS "-w")
 set(own test_character_determinism.c engine_seam.c)
 set_source_files_properties(${own} PROPERTIES COMPILE_OPTIONS "-Werror")
 set(target test_game_character_determinism)
-add_executable(${target} ${own} ${units})
+add_executable(${target} ${own} "${PROJECT_SOURCE_DIR}/tests/plain_match/plain_match.c"
+    "${PROJECT_SOURCE_DIR}/tests/plain_match/no_packs.c" "${PROJECT_SOURCE_DIR}/code/assets/pack_cast.c" ${units})
 target_compile_features(${target} PRIVATE c_std_23)
 target_include_directories(${target} PRIVATE "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}/tests")
 target_compile_definitions(${target} PRIVATE NON_MATCHING VERSION_US_REV1 _LANGUAGE_C _DEFAULT_SOURCE)

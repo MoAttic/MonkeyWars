@@ -24,7 +24,7 @@ static Outcome life(unsigned hz) {
     harness_font(&font, 3);
     Sys_VideoSetBootFont(&font);
     Sys_VideoSetStartupTask(loading, NULL);
-    CHECK(Sys_VideoInit("determinism", 1337, 777));
+    CHECK(Sys_VideoInit("determinism", 1337, 777, SYS_WINDOW_WINDOWED));
     CHECK(harness_seen.state_count == SYS_PIPELINE_STATES);
     Outcome outcome = {.states = UINT64_C(14695981039346656037)};
     for (unsigned i = 0; i < harness_seen.state_count; ++i) {

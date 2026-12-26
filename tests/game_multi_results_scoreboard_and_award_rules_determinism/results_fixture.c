@@ -107,8 +107,7 @@ Preset *Achieve_CopyPreset(s32 key, s32 row, s32 column) {
 }
 
 void Fixture_Match(ResultsGoal goal, int poison) {
-    g_log = (FixtureLog){
-        .top = NO_SCREEN, .cup = 99, .reason = MATCH_END_TIME_UP};
+    g_log = (FixtureLog){.top = NO_SCREEN, .cup = 99, .reason = MATCH_END_TIME_UP};
     g_preset = nullptr;
     memset(g_localPlayerProfiles, 0, sizeof g_localPlayerProfiles);
     Player_InitializeProfiles();
@@ -120,6 +119,7 @@ void Fixture_Match(ResultsGoal goal, int poison) {
     g_gameSettings.players = 20;
     for (int slot = 0; slot < SLOTS; slot++) {
         g_gameSettings.playerSettings[slot].enabled = 0;
+        g_gameSettings.playerSettings[slot].look = 0;
         g_playerCountedShots[slot] = 0;
         g_playerHitCounts[slot] = 0;
     }

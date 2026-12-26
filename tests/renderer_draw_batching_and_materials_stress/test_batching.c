@@ -218,16 +218,12 @@ static void test_states(void) {
         R_CommandList list = {0};
         alternate(4, pair, 2);
         Test_Check(build(&list, &frame, 4) && R_Validate(&list), "the four draws build");
-        if (changes[i] == change_depth_test) {
-            Test_Check(list.pass_count == 4, "a depth test change ends the pass");
-        } else {
-            Test_Check(list.pass_count == 1 && list.passes[0].mesh.batch_count == 4 &&
-                           covers_in_order(&list.passes[0]),
-                       "a state change ends the batch and not the pass");
-            Test_Check(R_DrawStateEqual(&list.passes[0].draw_states[1], &def.state) &&
-                           R_DrawStateEqual(&list.passes[0].draw_states[2], &base_def.state),
-                       "each batch keeps its state");
-        }
+        Test_Check(list.pass_count == 1 && list.passes[0].mesh.batch_count == 4 &&
+                       covers_in_order(&list.passes[0]),
+                   "a state change ends the batch and not the pass");
+        Test_Check(R_DrawStateEqual(&list.passes[0].draw_states[1], &def.state) &&
+                       R_DrawStateEqual(&list.passes[0].draw_states[2], &base_def.state),
+                   "each batch keeps its state");
         R_Free(&list);
     }
     R_BuildRelease(&frame);

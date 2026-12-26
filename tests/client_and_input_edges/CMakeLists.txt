@@ -3,7 +3,8 @@
 # statistics. No window, no device, no engine: each test finishes well within 50 ms.
 
 # The test stands in for Sys_Host, so the plugin log goes to stderr and rw_sys is not linked.
-add_executable(test_input_look_and_keymap test_input_look_and_keymap.c)
+add_executable(test_input_look_and_keymap test_input_look_and_keymap.c
+    "${PROJECT_SOURCE_DIR}/code/debug/dbg_switches.c")
 target_link_libraries(test_input_look_and_keymap PRIVATE rw_input)
 target_include_directories(test_input_look_and_keymap PRIVATE "${PROJECT_SOURCE_DIR}/code"
     "${PROJECT_SOURCE_DIR}/code/input" "${PROJECT_SOURCE_DIR}/tests")

@@ -1,0 +1,55 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* A plain match for the tests of game units: no scripted pilot, no showcase and no pack sounds or
+ * pictures. */
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+
+struct SharedPlayer;
+
+int Runner_BotPilot(void);
+void G_ShowcaseFrame(void);
+int G_ShowcaseIntroLoop(void);
+float G_ShowcaseIntroTime(float time, float step, float start, float end);
+int G_ShowcaseTitleAlpha(void);
+bool Fighter_PlayCue(struct SharedPlayer *player, const char *cue);
+void Fighter_DrawPortrait(int number, int seat);
+void G_Fatal(const char *format, ...);
+
+int Runner_BotPilot(void) {
+    return 0;
+}
+
+void G_ShowcaseFrame(void) {}
+
+int G_ShowcaseIntroLoop(void) {
+    return 0;
+}
+
+float G_ShowcaseIntroTime(float time, float step, float start, float end) {
+    (void)start;
+    (void)end;
+    return time + step;
+}
+
+int G_ShowcaseTitleAlpha(void) {
+    return UINT8_MAX;
+}
+
+bool Fighter_PlayCue(struct SharedPlayer *player, const char *cue) {
+    (void)player;
+    (void)cue;
+    return false;
+}
+
+void Fighter_DrawPortrait(int number, int seat) {
+    (void)fprintf(stderr, "a match without packs drew the picture of character %d for seat %d\n",
+                  number, seat);
+    abort();
+}
+
+/* Weak, so a test with its own fatal exit keeps it. */
+__attribute__((weak)) void G_Fatal(const char *format, ...) {
+    (void)fprintf(stderr, "fatal: %s\n", format);
+    abort();
+}

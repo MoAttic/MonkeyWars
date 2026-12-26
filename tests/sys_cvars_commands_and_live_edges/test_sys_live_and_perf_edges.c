@@ -1,7 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* State transitions of the live seam, odd rates and clocks in the performance log, odd viewports in
- * the boot bar and the first run screen, and broken input to the world seal and the prepack screen.
- */
+ * the boot bar and the first run screen, and broken input to the prepack screen. */
 #include "motech/status.h"
 #include "sys/sys_boot_font.h"
 #include "sys/sys_cvars.h"
@@ -10,7 +9,6 @@
 #include "sys/sys_live_apply.h"
 #include "sys/sys_perf.h"
 #include "sys/sys_prepack.h"
-#include "sys/sys_world_seal.h"
 #include "test_check.h"
 
 #include <math.h>
@@ -98,7 +96,8 @@ static void transitions(void) {
     Test_Check(SysLive_Reconcile(&live) == SYS_LIVE_DOMAIN_COUNT &&
                    live.refusal_count == SYS_LIVE_REFUSALS && !live.failed,
                "the refusal list holds every domain");
-    Test_Check(!strcmp(live.refusals[SYS_LIVE_REFUSALS - 1].error, "the platform refused the change without a reason"),
+    Test_Check(!strcmp(live.refusals[SYS_LIVE_REFUSALS - 1].error,
+                       "the platform refused the change without a reason"),
                "a silent refusal gets a reason");
     Test_Check(SysLive_Reconcile(&live) == 0 && live.refusal_count == 0,
                "the next call starts with no refusal");
@@ -339,49 +338,6 @@ static void prepack_events(void) {
                "a held key does nothing");
 }
 
-static void seal(void) {
-    static const R_Batch batch = {0};
-    static const R_DrawState state = {.depth_test = true};
-    R_Pass pass = {
-        .has_mesh = true, .mesh = {.batches = &batch, .batch_count = 1}, .draw_state_count = 1};
-    Test_Check(!Sys_SealPassIsWorld(&pass), "a count with no table");
-    pass.draw_states = &state;
-    pass.mesh.batch_count = 0;
-    Test_Check(!Sys_SealPassIsWorld(&pass), "no batch");
-    pass.mesh.batch_count = 1;
-
-    SysSealRange *ranges = nullptr;
-    size_t count = 5, capacity = 0;
-    Test_Check(Sys_WorldSealRanges(&pass, 0, 64, 64, &ranges, &count, &capacity, realloc) &&
-                   count == 0,
-               "no passes");
-    Test_Check(Sys_WorldSealRanges(&pass, 1, 0, 0, &ranges, &count, &capacity, realloc) &&
-                   count == 0,
-               "no target");
-    Test_Check(Sys_WorldSealRanges(&pass, 1, 64, 64, &ranges, &count, &capacity, nullptr) &&
-                   count == 0,
-               "no allocator");
-    Test_Check(Sys_WorldSealRanges(&pass, 1, 1, 1, &ranges, &count, &capacity, realloc) &&
-                   count == 1 && ranges[0].x1 == 1 && ranges[0].y1 == 1,
-               "a 1x1 target");
-    free(ranges);
-
-    uint8_t in[12] = {10, 10, 10, 10, 200, 200, 200, 200, 30, 30, 30, 30}, out[12];
-    const float broken[3] = {NAN, INFINITY, NAN};
-    Sys_SealImage(in, broken, 3, 1, 0, 0, 3, 1, out);
-    Test_Check(!memcmp(in, out, sizeof in), "depth that is no number seals nothing");
-    const float gap[3] = {0.5f, 0.9f, 0.5f};
-    memset(out, 0, sizeof out);
-    Sys_SealImage(in, gap, 3, 1, 3, 1, 0, 0, out);
-    Test_Check(!memcmp(in, out, sizeof in), "an inverted rectangle copies and seals nothing");
-    Sys_SealImage(in, gap, 1, 3, 0, 0, 1, 3, out);
-    Test_Check(out[4] == 20 && out[7] == UINT8_MAX, "a one pixel wide image seals down its height");
-    Sys_SealImage(nullptr, gap, 3, 1, 0, 0, 3, 1, out);
-    Sys_SealImage(in, nullptr, 3, 1, 0, 0, 3, 1, out);
-    Sys_SealImage(in, gap, 3, 1, 0, 0, 3, 1, nullptr);
-    Test_Check(out[4] == 20, "a missing image leaves the output alone");
-}
-
 int main(void) {
     transitions();
     reads_and_apply();
@@ -389,7 +345,6 @@ int main(void) {
     first_run();
     prepack_views();
     prepack_events();
-    seal();
     performance(); /* last: it takes stderr for its log */
     return 0;
 }

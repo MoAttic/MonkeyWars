@@ -2,7 +2,7 @@
 #define MENU_ITEMS_GAME_AND_PLAYER_OPTIONS_H
 #include "COMMON/GAMEPLAY_SETTINGS.H"
 #include "MENU/HOLDERRECAT1CV2.H"
-/* The SN debug records name the options record g_gameSettings COptions_t and its 0x98-byte player
+/* The SN debug records name the options record g_gameSettings COptions_t and its 0x9A-byte player
    records CPlayerOptions_t; these are views of them with the debug member names and types. */
 typedef struct CPlayerOptions {
     s16 totalSuicide;
@@ -76,8 +76,8 @@ typedef struct COptions {
     s8 multiTrainingLevel;
     s8 multiTrainingNoOfLaps;
     CPlayerOptions singlePlayerOptions; /* 0x3A */
-    CPlayerOptions multiPlayerOptions[8]; /* 0xD2 */
-    u8 resolution; /* 0x592 */
+    CPlayerOptions multiPlayerOptions[8]; /* 0xD4 */
+    u8 resolution; /* 0x5A4 */
     u8 language;
 } COptions;
 extern void Items_ResetGameOptions(COptions *options);

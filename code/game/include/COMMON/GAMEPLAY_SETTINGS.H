@@ -2,7 +2,7 @@
 #define COMMON_GAMEPLAY_SETTINGS_H
 #include <stddef.h>
 #include "TYPES.H"
-/* 0x98-byte player-settings records based at Game+0xD2.
+/* 0x9A-byte player-settings records based at Game+0xD4.
  * ROM joining-player stores (+0x78/+0x7F) and exact transition caller
  * reads (+0x80/+0x95) corroborate the shared record, watched follows them. */
 typedef struct Shared_PlayerSettingsRecord Shared_PlayerSettingsRecord;
@@ -50,8 +50,8 @@ struct Shared_PlayerSettingsRecord {
     u16 look; /* +0x98: 0 for none, else 1 plus the place of a pack character in the cast (PORT/FIGHTER_SEAT.H) */
 
 };
-#if defined(__i386__)
-_Static_assert(sizeof(Shared_PlayerSettingsRecord) == 0x9C, "player settings record size");
+/* The record holds no pointer, so every target lays it out alike. */
+_Static_assert(sizeof(Shared_PlayerSettingsRecord) == 0x9A, "player settings record size");
 _Static_assert(offsetof(Shared_PlayerSettingsRecord, watched) == 0x96, "player settings record");
 _Static_assert(offsetof(Shared_PlayerSettingsRecord, look) == 0x98, "player settings record");
 _Static_assert(offsetof(Shared_PlayerSettingsRecord, killsSpecial) == 0x0C, "player settings record");
@@ -71,7 +71,6 @@ _Static_assert(offsetof(Shared_PlayerSettingsRecord, counted) == 0x8D, "player s
 _Static_assert(offsetof(Shared_PlayerSettingsRecord, assigned) == 0x90, "player settings record");
 _Static_assert(offsetof(Shared_PlayerSettingsRecord, locked) == 0x91, "player settings record");
 _Static_assert(offsetof(Shared_PlayerSettingsRecord, active) == 0x95, "player settings record");
-#endif
 #if defined(__has_include)
 #endif
 #endif

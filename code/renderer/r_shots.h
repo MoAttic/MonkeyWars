@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The lights of combat by the light spec of Ruling 3110. Every effect that shines falls into one row, which states its
+ * @module The lights of combat by the dynamic light spec. Every effect that shines falls into one row, which states its
  * strength at one metre, its size, its reach and how it fades. Colours are linear.
  */
 #ifndef R_SHOTS_H

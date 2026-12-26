@@ -3,6 +3,7 @@
  * game header is read here, so a vector is three floats and a record is a pointer. What the units
  * hand to the engine goes into the test's digest. */
 #include "preview_seam.h"
+#include "RENDER/GEOMETRY_DRAWPARTS.H"
 
 #include <stdarg.h>
 #include <stddef.h>
@@ -84,6 +85,18 @@ void Graphu64_ConvertMatrixToFixed(const float *matrix, void *out) {
 int32_t Scene_GetIndexedModelResource(void *world, int32_t model) {
     (void)world;
     return model * 7 + 1;
+}
+
+/** No case here draws a pack model. */
+void Geometry_QueueKey(uint32_t key, const void *matrix, int segment, const void *lights, struct LitModel *lit,
+                       int32_t variation, bool level) {
+    (void)key;
+    (void)matrix;
+    (void)segment;
+    (void)lights;
+    (void)lit;
+    (void)variation;
+    (void)level;
 }
 
 void Geometry_QueueDirectModel(int32_t resource, void *matrix, void *lighting, int32_t frame,

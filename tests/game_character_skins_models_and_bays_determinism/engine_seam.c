@@ -17,6 +17,7 @@
 #include "FRONTEND/ENTRYRECAT4D4.H"
 #include "ONSCRN/HUD_DRAW.H"
 #include "PORT/GAME_FAIL.H"
+#include "RENDER/GEOMETRY_DRAWPARTS.H"
 #include "engine_seam.h"
 #include "motech/status.h"
 #include "renderer/r_model.h"
@@ -183,16 +184,14 @@ void Geometry_ModelAdopt(uint32_t key, struct Pack_Model *model) {
 }
 
 void Geometry_QueueKey(uint32_t key, const void *matrix, int segment, const void *lights, struct LitModel *lit, int32_t variation,
-                       bool deferred);
-void Geometry_QueueKey(uint32_t key, const void *matrix, int segment, const void *lights, struct LitModel *lit, int32_t variation,
-                       bool deferred) {
+                       bool level) {
     (void)key;
     (void)matrix;
     (void)segment;
     (void)lights;
     (void)lit;
     (void)variation;
-    (void)deferred;
+    (void)level;
 }
 
 /** The picture of the loadout items: the middle half of the target. */

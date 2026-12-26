@@ -12,6 +12,7 @@
 #include "renderer/r_model.h"
 #include "test_check.h"
 #include "motech/viewport.h"
+#include "RENDER/GEOMETRY_DRAWPARTS.H"
 
 #include <math.h>
 #include <limits.h>
@@ -117,6 +118,18 @@ void Graphu64_ConvertMatrixToFixed(void *matrix, void *fixed) {
 }
 s32 Scene_GetIndexedModelResource(void *world, s32 model) {
     return (void)world, model;
+}
+
+/** No case here draws a pack model. */
+void Geometry_QueueKey(uint32_t key, const void *matrix, int segment, const void *lights, struct LitModel *lit,
+                       int32_t variation, bool level) {
+    (void)key;
+    (void)matrix;
+    (void)segment;
+    (void)lights;
+    (void)lit;
+    (void)variation;
+    (void)level;
 }
 
 void Geometry_QueueDirectModel(s32 model, void *matrices, void *lighting, s32 mode, s32 flags) {

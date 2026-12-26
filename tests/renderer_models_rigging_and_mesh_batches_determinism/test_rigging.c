@@ -194,13 +194,12 @@ static void test_owner_poses(void) {
     Test_Check(R_ModelDrawStatic(model, bones[0], &s) == MOTECH_ERR_NOT_FOUND,
                "a static draw reads its own kind of pose, not the bones");
     R_FramePacket packet = frame_close();
-    Test_Check(packet.list.pass_count == 1 &&
-                   packet.list.passes[0].mesh.vertex_count == (size_t)(CHAIN - 1) * 3u,
-               "a refused part leaves nothing in the frame");
+    /* Every part moved since the tick before, so each is a pass of its own that a picture can move. */
+    Test_Check(packet.list.pass_count == CHAIN - 1, "a refused part leaves nothing in the frame");
     for (size_t part = 0; part < CHAIN - 1; ++part)
-        Test_Check(
-            vertex_at(&packet.list.passes[0].mesh.vertices[part * 3u], 2.0f, (float)part * 3.0f),
-            "each bone stands at its newest tick");
+        Test_Check(packet.list.passes[part].moves && packet.list.passes[part].mesh.vertex_count == 3u &&
+                       vertex_at(&packet.list.passes[part].mesh.vertices[0], 2.0f, (float)part * 3.0f),
+                   "each bone stands at its newest tick");
     R_FramePacketFree(&packet);
 
     publish(8, R_INTERP_SIMPLE, 1, 4.0f);
@@ -209,8 +208,9 @@ static void test_owner_poses(void) {
     frame_open(TARGET, TARGET);
     Test_Check(R_ModelDrawStatic(model, bones[0], &s) == MOTECH_OK, "a posed static model draws");
     packet = frame_close();
+    Test_Check(packet.list.pass_count == CHAIN, "a pass for each moving part");
     for (uint32_t part = 0; part < CHAIN; ++part)
-        Test_Check(vertex_at(&packet.list.passes[0].mesh.vertices[(size_t)part * 3u], 6.0f, 0.0f),
+        Test_Check(vertex_at(&packet.list.passes[part].mesh.vertices[0], 6.0f, 0.0f),
                    "a static draw places every part by the one pose");
     R_FramePacketFree(&packet);
     stage_close();

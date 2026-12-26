@@ -26,12 +26,14 @@ static void test_split_views(void) {
             char counted[96];
             Test_Text(counted, sizeof counted, "%zu passes for %u players at %ux%u",
                       list->pass_count, players, in.width, in.height);
-            /* The sky stays put when the camera moves, so only the first player's sky shares the view of its world. */
-            const size_t worlds = (size_t)players * 2u - 1u;
+            /* The sky stays put when the camera moves, so only the first player's sky shares the view of its world. The
+             * actor moves between two pictures, so it is a pass of its own after the world. */
+            const size_t worlds = (size_t)players * 3u - 1u;
             Test_Check(list->pass_count == worlds + (size_t)players * 2u, counted);
             for (uint32_t p = 0; p < players; ++p) {
                 const MoTechViewport rect = scene_split(&in, p);
-                const R_Pass *world = &list->passes[(size_t)p * 2u];
+                const R_Pass *world = &list->passes[(size_t)p * 3u];
+                const R_Pass *actor = world + 1;
                 const R_Pass *sky = p ? world - 1 : world;
                 const size_t first = p ? 0 : 1; /* the batch of the world after the sky */
                 const R_Pass *hud = &list->passes[worlds + p];
@@ -39,6 +41,9 @@ static void test_split_views(void) {
                 Test_Check(covers(sky, rect) && covers(world, rect) && covers(hud, rect) &&
                                covers(over, rect),
                            "every pass of a player stays in the player's rectangle");
+                Test_Check(covers(actor, rect) && actor->moves && !world->moves && !sky->moves && !actor->overlay &&
+                               scene_batch_state(actor, 0)->depth_test && actor->fog.enabled,
+                           "the actor after its world, under fog");
                 Test_Check(!sky->overlay && !scene_batch_state(sky, 0)->depth_test &&
                                !world->overlay && scene_batch_state(world, first)->depth_test &&
                                sky->fog.enabled && world->fog.enabled,

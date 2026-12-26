@@ -38,8 +38,6 @@
 
 #include "../test_check.h"
 
-/* Defined in the game's frontend data at this alignment, which the compiler must not assume to be wider. */
-
 R_ModelState g_selectPreviewState;
 MoTechSubViewportFit g_selectPreviewFit;
 Shared_Game g_gameSettings;

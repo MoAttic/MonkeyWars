@@ -16,6 +16,8 @@
 #include "PORT/FIGHTER_BODY.H"
 #include "PORT/FIGHTER_SEAT.H"
 #include "PORT/GAME_AUDIO.H"
+#include "PORT/PREVIEW_STAGE.H"
+#include "RENDER/GEOMETRY_DRAWPARTS.H"
 #include "RENDER/GEOMETRY_MODEL.H"
 #include "assets/pack_cast.h"
 #include "assets/pack_fighter.h"
@@ -224,7 +226,8 @@ static bool fit(float w, float h, MwuiRect cells, MwuiRect bay) {
            MOTECH_OK;
 }
 
-Box g_menuModelPreviewLighting;
+static Shared_ParticleLighting s_light;
+static const void *s_owner;
 /* The panels of the cartridge, in cells of the menu grid. */
 MenuScissorRect g_menuPlayerScissorRects[4] = {{18, 15, 52, 94}, {232, 15, 267, 94}, {18, 128, 52, 206}, {232, 128, 267, 206}};
 CharacterRosterRow g_frontendKeyEntries[17];
@@ -249,8 +252,16 @@ void Combine_ConfigurePrimitiveRenderFlags(s32 flags) {
 void Geometry_InitializeModelRenderState(void) {
 }
 void Geometry_DrawModelResource(void **resource, void *matrix, s32 segment, void *lights, struct LitModel *lit, s32 variation) {
-    (void)resource, (void)segment, (void)lights, (void)lit, (void)variation;
+    (void)resource, (void)segment, (void)lit, (void)variation;
+    Test_Check(lights == &s_light, "a portrait takes the light of the previews");
+    Test_Check(s_owner != NULL, "the poses of a portrait have an owner");
     s_drawn = matrix;
+}
+Shared_ParticleLighting *Preview_StageLight(void) {
+    return &s_light;
+}
+void Geometry_PoseOwner(const void *owner) {
+    s_owner = owner;
 }
 
 /* A point of the drawn model in pixels of the target, with its distance from the camera in depth. */

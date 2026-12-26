@@ -139,19 +139,22 @@ static void test_world_draws(void) {
     R_FramePacket packet = {0};
     scene_record(&scene, &in);
     scene_end(&packet);
-    Test_Check(packet.list.pass_count == 3, "sky with world, HUD and overlay");
+    Test_Check(packet.list.pass_count == 4, "sky with world, moving actor, HUD and overlay");
     const R_Pass *world = &packet.list.passes[0];
     Test_Check(!scene_batch_state(world, 0)->depth_test &&
                    !scene_batch_state(world, 0)->depth_write,
                "the sky neither tests nor writes depth");
-    /* Flat and textured parts of the opaque, alpha tested and translucent models, the ribbon and
-     * the actor. */
-    enum { WORLD_BATCHES = 8 };
+    /* Flat and textured parts of the opaque, alpha tested and translucent models and the ribbon. */
+    enum { WORLD_BATCHES = 7 };
     Test_Check(world->mesh.batch_count == WORLD_BATCHES + 1,
                "the sky, then one batch a run of the world");
     static const uint32_t blends[WORLD_BATCHES] = {R_BLEND_NONE,     R_BLEND_NONE, R_BLEND_NONE,
                                                    R_BLEND_NONE,     R_BLEND_NONE, R_BLEND_ALPHA,
-                                                   R_BLEND_ADDITIVE, R_BLEND_NONE};
+                                                   R_BLEND_ADDITIVE};
+    const R_Pass *actor = &packet.list.passes[1];
+    Test_Check(actor->moves && actor->mesh.batch_count == 1 && scene_batch_state(actor, 0)->blend_mode == R_BLEND_NONE &&
+                   scene_batch_state(actor, 0)->depth_test,
+               "the actor follows the world as a pass of its own");
     for (size_t b = 0; b < WORLD_BATCHES; ++b)
         Test_Check(scene_batch_state(world, b + 1)->blend_mode == blends[b] &&
                        scene_batch_state(world, b + 1)->depth_test,

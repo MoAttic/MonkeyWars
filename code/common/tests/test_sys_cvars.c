@@ -5,6 +5,7 @@
 #include "motech/audio_options.h"
 #include "motech/cvar.h"
 #include "motech/engine.h"
+#include "qcommon/com_seat.h"
 #include "qcommon/com_threads.h"
 #include "sys/sys_cvars.h"
 #include "test_check.h"
@@ -128,12 +129,15 @@ int main(void) {
                    takes(registry, "g_gibs", "1") && takes(registry, "g_gibs", "2") && takes(registry, "g_gibs", "3") &&
                    !takes(registry, "g_gibs", "4") && !takes(registry, "g_gibs", "-1") && !takes(registry, "g_gibs", ""),
                "gibs run from off (0) to high (3) and start high");
-    static const char *const seat_cvars[] = {"r_fov1", "r_fov2", "r_fov3", "r_fov4", "r_fov5", "r_fov6", "r_fov7",
-                                             "r_fov8", "r_hudCorners1", "r_hudCorners2", "r_hudCorners3",
-                                             "r_hudCorners4", "r_hudCorners5", "r_hudCorners6", "r_hudCorners7",
-                                             "r_hudCorners8"};
-    for (size_t i = 0; i < sizeof seat_cvars / sizeof *seat_cvars; ++i)
-        Test_Check(motech_cvar_find(registry, seat_cvars[i]) != nullptr, "every seat of the contract has its cvars");
+    for (int seat = 1; seat <= COM_SEAT_MAX; ++seat) {
+        char fov[24], corners[24];
+        (void)snprintf(fov, sizeof fov, "r_fov%d", seat);
+        (void)snprintf(corners, sizeof corners, "r_hudCorners%d", seat);
+        int degrees = -1, on = -1;
+        Test_Check(Sys_CvarInt(registry, fov, &degrees) == MOTECH_OK && degrees == 0 && takes(registry, fov, "110") &&
+                       !takes(registry, fov, "111") && Sys_CvarInt(registry, corners, &on) == MOTECH_OK && on == 1,
+                   "every seat of the contract has its cvars");
+    }
     Test_Check(takes(registry, SYS_CVAR_FS_GAME, "my-mod_1.2") && !takes(registry, SYS_CVAR_FS_GAME, "../escape") &&
                    takes(registry, SYS_CVAR_FS_GAME, ""),
                "a mod name is one folder name");

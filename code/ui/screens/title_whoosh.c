@@ -191,19 +191,25 @@ int TitlePrompt_Shown(void) {
 }
 
 /**
- * Current press prompt opacity: a triangle of TITLE_PROMPT_PERIOD_TICKS built frames that starts at its peak, as the
- * original's words fall for 36 frames and rise for 36.
- * @return Opacity factor in [50 / 255, 250 / 255].
+ * Current smooth press prompt opacity on the cartridge's cosine breathing curve, cos * 100 + 150 of 255, one tick a built
+ * cartridge frame of two 60 Hz retraces. Its period is TITLE_PROMPT_PERIOD_TICKS, as the original's footage runs.
+ * @return Opacity factor in [0.196, 0.980].
  */
 float TitlePrompt_Alpha(void) {
     const double smooth_ticks = prompt_ticks > 0 ? (double)prompt_ticks - 1.0 + prompt_phase : 0.0;
-    const double half = TITLE_PROMPT_PERIOD_TICKS / 2.0;
-    const double from_low = fabs(half - fmod(smooth_ticks, (double)TITLE_PROMPT_PERIOD_TICKS)) / half;
-    return (float)((50.0 + 200.0 * from_low) / 255.0);
+    /* Reduced to one turn in double, so the float cosine stays smooth however long the prompt has been up. */
+    const double turn = 6.28318530717958647692;
+    const float phase_rad = (float)fmod(smooth_ticks * (turn / TITLE_PROMPT_PERIOD_TICKS), turn);
+    const float alpha = (cosf(phase_rad) * 100.0f + 150.0f) / 255.0f;
+    if (alpha < 0.0f)
+        return 0.0f;
+    if (alpha > 1.0f)
+        return 1.0f;
+    return alpha;
 }
 
 /**
- * Advances the press prompt pulse one game tick.
+ * Advances the smooth press prompt cosine pulse one game tick.
  * @return 0 (no binary tree swap needed).
  */
 int TitlePrompt_Tick(void) {

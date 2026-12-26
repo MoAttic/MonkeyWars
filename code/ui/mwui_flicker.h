@@ -4,8 +4,8 @@
  * @brief The static of a standing menu pane: one even pulse at uneven gaps, one step a built menu frame.
  *
  * A pulse rises for MWUI_FLICKER_RISE_TICKS to its full depth and falls for as long, 8 frames each way at 60 a second.
- * From the start of one pulse to the start of the next lie 65 to 335 frames of the original. A pane that arrives waits a
- * whole gap first, so it stands calm. The depth steps with the ticks at every render rate. Pure C, no clock and no
+ * From the start of one pulse to the start of the next lie 237 to 335 frames of the original (10022 to 10259 and 10259 to
+ * 10509 on Options, 9130 to 9465 on the controller setup). A pane that arrives waits a whole gap first, so it stands calm. The depth steps with the ticks at every render rate. Pure C, no clock and no
  * renderer.
  */
 #ifndef MWUI_FLICKER_H
@@ -16,8 +16,8 @@
 
 enum {
     MWUI_FLICKER_RISE_TICKS = 4,   /* from rest to the peak, and from the peak to rest */
-    MWUI_FLICKER_GAP_LEAST = 33,   /* ticks from one start to the next, at least */
-    MWUI_FLICKER_GAP_MOST = 167    /* and at most */
+    MWUI_FLICKER_GAP_LEAST = 119,  /* ticks from one start to the next, at least */
+    MWUI_FLICKER_GAP_MOST = 168    /* and at most */
 };
 
 typedef struct {

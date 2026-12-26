@@ -58,8 +58,8 @@ typedef enum TitleWhooshPhase {
     TITLE_WHOOSH_DONE
 } TitleWhooshPhase;
 
-/** Game ticks of one fall and rise of the press prompt: 72 frames of the original. */
-enum { TITLE_PROMPT_PERIOD_TICKS = 36 };
+/** Game ticks of one breath of the press prompt: 73.1 frames of the original, the mean of 7 periods from frame 2156 to 2668. */
+#define TITLE_PROMPT_PERIOD_TICKS (73.1 / 2.0)
 
 /** Game ticks Press Any Button waits without a press before the demo starts: the cartridge's 20 seconds. */
 enum { TITLE_ATTRACT_IDLE_TICKS = 20 * 30 };
@@ -147,7 +147,7 @@ int MatchWipe_Picture(void);
 void TitlePrompt_Reset(void);
 
 /**
- * Advances the press prompt pulse one game tick.
+ * Advances the smooth press prompt cosine pulse one game tick.
  * @return 0 (continuous alpha modulation requires no layout rebuild).
  */
 int TitlePrompt_Tick(void);
@@ -165,7 +165,8 @@ int TitlePrompt_Idle(void);
 int TitlePrompt_Shown(void);
 
 /**
- * Current press prompt opacity in [0.196, 0.980], a triangle of TITLE_PROMPT_PERIOD_TICKS that starts at its peak.
+ * Current smooth press prompt opacity in [0.196, 0.980], the cartridge's cosine breathing
+ * curve over TITLE_PROMPT_PERIOD_TICKS.
  * @return Opacity factor in [0.0, 1.0].
  */
 float TitlePrompt_Alpha(void);

@@ -411,7 +411,7 @@ static void test_prompt_blink(void) {
             lowest = a;
         prev = a;
     }
-    assert(lowest < 0.25f); /* reached the low end (50/255) */
+    assert(lowest < 0.25f); /* reached cartridge cosine trough (~50/255) */
     for (int tick = 41; tick <= 73; ++tick) {
         G_MenuTitleTick();
     }
@@ -488,10 +488,10 @@ static void test_prompt_at_every_rate(void) {
             const double phase = (double)(draw * BUILT_HZ % hz) / (double)hz;
             TitlePrompt_PhaseSet(phase);
             const float alpha = TitlePrompt_Alpha();
-            /* The pulse shows the time one tick back: a fall and a rise every 36 ticks. */
+            /* The pulse shows the time one tick back: a breath every 73.1 frames of the original. */
             const double since = ticks > 0 ? (double)ticks - 1.0 + phase : 0.0;
-            assert(fabs((double)alpha - (50.0 + 200.0 * fabs(18.0 - fmod(since, 36.0)) / 18.0) / 255.0) < 1e-5);
-            assert(draw == 0 || fabsf(alpha - prev) <= (float)BUILT_HZ / (float)hz * (200.0f / 255.0f / 18.0f) + 1e-5f);
+            assert(fabs((double)alpha - (cos(since * 6.283185307179586 / TITLE_PROMPT_PERIOD_TICKS) * 100.0 + 150.0) / 255.0) < 1e-5);
+            assert(draw == 0 || fabsf(alpha - prev) <= (float)BUILT_HZ / (float)hz * (100.0f / 255.0f * (float)(6.283185307179586 / TITLE_PROMPT_PERIOD_TICKS)) + 1e-5f);
             prev = alpha;
         }
     }

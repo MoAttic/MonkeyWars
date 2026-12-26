@@ -202,8 +202,9 @@ static void test_prompt_rates(void) {
     enum { TICK_RATE = 30, SECONDS = 3 };
     for (size_t i = 0; i < sizeof rates / sizeof rates[0]; ++i) {
         const int rate = rates[i];
-        /* One tick moves the cosine by a sixth of a radian, which moves the opacity by at most this much. */
-        const float most = (100.0f / 255.0f) / 6.0f * (float)TICK_RATE / (float)rate + 1e-4f;
+        /* One tick moves the cosine by one share of its period, which moves the opacity by at most this much. */
+        const float most = (100.0f / 255.0f) * (float)(6.283185307179586 / TITLE_PROMPT_PERIOD_TICKS) * (float)TICK_RATE /
+                               (float)rate + 1e-4f;
         int ticks = 0;
         TitlePrompt_Reset();
         float last = TitlePrompt_Alpha();

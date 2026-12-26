@@ -28,7 +28,7 @@ static void pulses_are_even_and_gaps_are_not(void) {
     }
     Test_Check(wrong == 0, "a pulse rises in four ticks, falls in four and rests");
     Test_Check(least == MWUI_FLICKER_GAP_LEAST && most == MWUI_FLICKER_GAP_MOST,
-               "the gaps run from 65 to 335 frames of the original");
+               "the gaps run from 237 to 335 frames of the original");
     Test_Check(pulses > TICKS / MWUI_FLICKER_GAP_MOST, "pulses keep coming");
 }
 

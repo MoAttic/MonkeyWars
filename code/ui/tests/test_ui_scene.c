@@ -621,7 +621,7 @@ static void check_static(const MwuiTheme *theme, const UI_Assets *assets, const 
         UI_SceneTick(&events);
         reset(-1);
         Test_Check(UI_SceneEmit(assets, api, 1280, 720) == MOTECH_OK, "a standing pane draws");
-        const bool dips_now = pane_cover() > rest;
+        const bool dips_now = pane_cover() < rest;
         for (int i = 0; i < rec.count && i < MAX_DRAWS; ++i)
             wrong += rec.log[i].pixels == ink && rec.log[i].color[3] != 255;
         const bool sounds = ((unsigned)events & (unsigned)MWUI_EVENT_STATIC_SOUND) != 0u;
@@ -629,7 +629,7 @@ static void check_static(const MwuiTheme *theme, const UI_Assets *assets, const 
         dips += dips_now;
         wrong += sounds && !dips_now;
     }
-    Test_Check(crackles > 0 && dips >= crackles && wrong == 0, "every crackle starts a pulse that darkens the glass, and the words keep their light");
+    Test_Check(crackles > 0 && dips >= crackles && wrong == 0, "every crackle starts a dip of the glass, and the words keep their light");
 
     scene.root = &bare;
     UI_SceneClearAll();

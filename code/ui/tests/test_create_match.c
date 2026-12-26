@@ -663,6 +663,39 @@ static void check_cast(const UI_Assets *assets) {
                    turned.focusable,
                "a cast of two pages has both arrows");
     check_reach(UI_SELECT_ID_PACK_CELL + UI_SELECT_PACK_PAGE);
+    check_view(UI_SELECT_ID_CHARACTER_VIEW);
+    const MwuiRect console = s_drawn.span[picture_of(UI_ART_CONSOLE_LEFT)];
+    Test_Check(shows(UI_ART_ARROW_LEFT) && shows(UI_ART_ARROW_RIGHT), "both arrows are pictures");
+
+    /* Every page of a large cast is as wide as the others, the 3D boxes stand in it, and an arrow that a seat is on is framed. */
+    s_game.packs = 10 * UI_SELECT_PACK_PAGE;
+    for (int page = 0; page < 2; page++) {
+        s_game.page = page;
+        s_game.cursor[0] = UI_SELECT_ID_PACK_NEXT;
+        open_page(UI_SELECT_OWNER_CHARACTER);
+        UI_SceneRow view, arrow;
+        MwuiRect box;
+        Test_Check(row_of(UI_SELECT_ID_CHARACTER_VIEW, &view) &&
+                       UI_SelectViewportRect(UI_SELECT_ID_CHARACTER_VIEW, 1920.0f, 1080.0f, &box) == MOTECH_OK &&
+                       fabsf(view.x0 * 1920.0f - box.x0) < 1.5f && fabsf(view.y0 * 1080.0f - box.y0) < 1.5f &&
+                       fabsf(view.x1 * 1920.0f - box.x1) < 1.5f && fabsf(view.y1 * 1080.0f - box.y1) < 1.5f,
+                   "the 3D box of a page is the box the game draws into");
+        Test_Check(box.x0 >= console.x0 && box.x1 <= console.x1 && box.y1 - box.y0 > 0.3f * 1080.0f,
+                   "and the page is as wide as the page of a small second page");
+        Test_Check(row_of(UI_SELECT_ID_PACK_NEXT, &arrow) && UI_SceneFocus(UI_LAYER_MENU) == UI_SELECT_ID_PACK_NEXT,
+                   "the cursor stands on the arrow");
+    }
+    s_game.cursor[0] = UI_SELECT_ID_NONE;
+
+    /* A bay that waits for its fighter has the glass of a free seat and no 3D box. */
+    s_game.packs = 3;
+    s_game.page = 0;
+    s_game.seat[0].cell = UI_SELECT_ROSTER;
+    s_game.waiting[0] = true;
+    open_page(UI_SELECT_OWNER_CHARACTER);
+    draw_everywhere(assets, "character select with a bay that waits");
+    Test_Check(!row_of(UI_SELECT_ID_CHARACTER_VIEW, &turned), "a bay that waits is glass");
+    s_game.waiting[0] = false;
 
     /* A character that did not load leaves its square empty, and the ones beside it keep their places. */
     s_game.packs = 3;

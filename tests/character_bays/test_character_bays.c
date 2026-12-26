@@ -140,6 +140,22 @@ static struct {
 } s_looks;
 
 static bool s_resting; /* no bay has rested long enough */
+static UI_SelectState s_select;
+static int s_refreshes;
+
+UI_SelectState *UI_SelectStateGet(void) {
+    return &s_select;
+}
+
+/* The page is built again and takes over which bays wait, as G_SelectSnapshot does. */
+int UI_ScreenRefresh(int owner) {
+    Test_Check(owner == s_top && s_fills == 0, "the page is built again before a bay is drawn");
+    s_refreshes++;
+    for (int i = 0; i < UI_SELECT_PLAYERS; i++) {
+        s_select.waiting[i] = s_resting && i == 1;
+    }
+    return MOTECH_OK;
+}
 
 bool Fighter_PortraitReady(int number, int seat) {
     (void)number;
@@ -176,9 +192,17 @@ static void check_looks(void) {
                "a pack character is drawn from its look into the bay of its seat");
     s_resting = true;
     reset();
-    Menu_DrawCharacterPreviews();
-    Test_Check(s_looks.count == 0 && s_fills == 1, "a bay whose look is not ready is black and empty");
+    Menu_DrawCharacterPreviews(true);
+    Test_Check(s_looks.count == 0 && s_fills == 0 && s_refreshes == 1 && s_select.waiting[1],
+               "a bay whose look is not ready keeps the glass of the page and is not black");
+    reset();
+    Menu_DrawCharacterPreviews(true);
+    Test_Check(s_refreshes == 1 && s_fills == 0, "a page that shows the glass is not built again");
     s_resting = false;
+    reset();
+    Menu_DrawCharacterPreviews(true);
+    Test_Check(s_looks.count == 1 && s_fills == 1 && s_refreshes == 2 && !s_select.waiting[1],
+               "the fighter stands in its bay in the frame the glass goes");
     g_characterSelectionMenu = NULL;
 
     loadout.panels[3].state = EQUIP_PANEL_CHOOSING;

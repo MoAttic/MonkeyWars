@@ -12,9 +12,11 @@
 #include "COMMON/RESOURCELOADSTATE.H"
 #include "COMMON/RUNTIME_GLOBALS.H"
 #include "COMMON/SELECTIONSCREENSTATE.H"
+#include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/REQUESTRECAT10.H"
 #include "FRONTEND/ENTRYRECAT4D4.H"
 #include "SELECT_EVENTS.H"
+#include "PORT/FIGHTER_SEAT.H"
 #include "PORT/GAME_FAIL.H"
 #include "TYPES.H"
 #include "assets/pack_cast.h"
@@ -69,6 +71,7 @@ static void snapshot_characters(UI_SelectState *state) {
     const SelectionScreenState *menu = g_characterSelectionMenu;
 
     memset(state->seat, 0, sizeof state->seat);
+    memset(state->waiting, 0, sizeof state->waiting);
     Menu_LeaveHiddenCharacters();
     Menu_OpenCharacters(state->open);
     state->packs = Menu_OfferedPacks();
@@ -95,6 +98,9 @@ static void snapshot_characters(UI_SelectState *state) {
                                                                 : Key_FindCharacterPreviewRow(slot->kind),
                                               .costume = slot->choice,
                                               .costumes = costumes > UI_SELECT_COSTUMES ? UI_SELECT_COSTUMES : costumes};
+        /* The seats whose bay the game draws into: a player who chooses and one who is done. */
+        const bool drawn = slot->selectionState == 1 || slot->selectionState == 3;
+        state->waiting[player] = drawn && Menu_BayWaits(pack > 0 ? pack : 0, player);
     }
     keep_named(state);
 }
@@ -116,6 +122,7 @@ static void snapshot_loadouts(UI_SelectState *state) {
     const EquipmentScreen *screen = g_equipmentAndResultsScreen;
 
     memset(state->loadout, 0, sizeof state->loadout);
+    memset(state->waiting, 0, sizeof state->waiting);
     if (!screen) {
         return;
     }
@@ -129,6 +136,8 @@ static void snapshot_loadouts(UI_SelectState *state) {
         loadout->choosing = panel->state == EQUIP_PANEL_CHOOSING;
         loadout->fixed = panel->mode == EQUIP_MODE_FIXED;
         loadout->column = panel->selection;
+        const int number = Fighter_Number(&g_gameSettings.playerSettings[player]);
+        state->waiting[player] = Menu_BayWaits(number >= PACK_CHARACTER_FIRST ? number : 0, player);
         for (int column = 0; column < UI_SELECT_EQUIP_COLUMNS && !loadout->fixed; column++) {
             const EquipEntry *item = &column_items(column)[panel->values[column]];
             loadout->badge[column] = item->item;

@@ -25,8 +25,9 @@ enum {
 constexpr int UI_SELECT_PLAYERS = 4;
 /** Characters of the portrait grid, in roster order. */
 constexpr int UI_SELECT_ROSTER = 17;
-/** Pack characters of one page beside the grid. A larger cast has more pages, turned by the arrows under the grid. */
-constexpr int UI_SELECT_PACK_PAGE = 60;
+/** Pack characters of one page beside the grid: two columns on each side. A larger cast has more pages, turned by the arrows
+ * under the grid. */
+constexpr int UI_SELECT_PACK_PAGE = 24;
 /** Costumes of a character the rack of a seat has room for. */
 constexpr int UI_SELECT_COSTUMES = 3;
 /** Equipment columns a player turns: two of the first kind, two weapons and one of the last kind. */
@@ -115,6 +116,8 @@ typedef struct UI_SelectState {
     char pack_title[UI_SELECT_PACK_PAGE][40];  /* the titles of that page */
     bool pack_hidden[UI_SELECT_PACK_PAGE];     /* the characters of that page that did not load, whose squares stay empty */
     int named;                                 /* the pack character the last cursor move chose, -1 for none */
+    /* The seats whose bay waits for the look of a pack character, on the character and the equipment screen. */
+    bool waiting[UI_SELECT_PLAYERS];
 } UI_SelectState;
 
 /** The pages a cast of this many pack characters takes, at least 1. */

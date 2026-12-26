@@ -201,9 +201,36 @@ static int collect_portraits(Portrait out[UI_SELECT_PLAYERS]) {
     return UI_SELECT_ID_NONE;
 }
 
+bool Menu_BayWaits(int number, int seat) {
+    return number != 0 && !Fighter_PortraitReady(number, seat);
+}
+
+/**
+ * Takes the portraits out whose look is not there yet. Their bays show the glass of a free seat, so the page is built again in
+ * the frame a bay starts or ends to wait.
+ * @param portraits The portraits.
+ * @param view The id of the first player's 3D box on the page.
+ */
+static void leave_waiting(Portrait portraits[UI_SELECT_PLAYERS], int view) {
+    bool changed = false;
+    for (int i = 0; i < UI_SELECT_PLAYERS; i++) {
+        const bool waits = portraits[i].model != NULL && Menu_BayWaits(portraits[i].pack, i);
+        if (waits) {
+            portraits[i].model = NULL;
+        }
+        changed = changed || (view != UI_SELECT_ID_TREE_VIEW && UI_SelectStateGet()->waiting[i] != waits);
+    }
+    if (changed) {
+        const int status = UI_ScreenRefresh(UI_ScreenTop(UI_LAYER_MENU));
+        if (status != MOTECH_OK) {
+            G_Fatal("the select page does not build again: status %d", status);
+        }
+    }
+}
+
 /**
  * Draws the bays of the character and loadout pages into the open frame: the bay of each seated player black, then the
- * portrait inside it.
+ * portrait inside it. A bay that waits for its fighter keeps the glass of the page.
  * @param fighters True to draw the portraits, false for their black bays alone.
  */
 void Menu_DrawCharacterPreviews(bool fighters) {
@@ -216,6 +243,7 @@ void Menu_DrawCharacterPreviews(bool fighters) {
     if (view == UI_SELECT_ID_NONE) {
         return;
     }
+    leave_waiting(portraits, view);
     Hud_TargetSize(&target_w, &target_h);
     if (target_w == 0 || target_h == 0) {
         return; /* a minimized window has no bay */
@@ -263,9 +291,7 @@ void Menu_DrawCharacterPreviews(bool fighters) {
         /* The parts of a portrait share one depth, cleared of the world and of the portrait before. */
         Hud_DepthClear();
         if (portraits[i].pack != 0) {
-            if (Fighter_PortraitReady(portraits[i].pack, i)) {
-                Fighter_DrawPortrait(portraits[i].pack, i);
-            }
+            Fighter_DrawPortrait(portraits[i].pack, i);
         } else {
             Preview_DrawModelPreview(portraits[i].model);
         }

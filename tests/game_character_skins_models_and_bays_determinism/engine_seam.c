@@ -133,6 +133,17 @@ int UI_ScreenTop(int layer) {
     return layer == UI_LAYER_MENU ? g_seamScreenTop : -1;
 }
 
+/** No bay waits for a fighter: the matches of this test have no packs. */
+UI_SelectState *UI_SelectStateGet(void) {
+    static UI_SelectState state;
+    return &state;
+}
+
+int UI_ScreenRefresh(int owner) {
+    (void)fprintf(stderr, "page %d was built again with no bay that waits\n", owner);
+    abort();
+}
+
 /** Four bays in fractions of the target, two above two. */
 int UI_SelectViewportRect(int node_id, float target_w, float target_h, MwuiRect *out) {
     const int player = node_id - UI_SELECT_ID_CHARACTER_VIEW;

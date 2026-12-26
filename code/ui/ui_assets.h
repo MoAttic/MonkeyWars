@@ -40,7 +40,7 @@
 /** The wallpaper images a backdrop draws. */
 typedef enum { UI_ART_ROCK = 0, UI_ART_ROCK_INSET, UI_ART_COUNT } UI_AssetsArt;
 
-/** The portraits of pack characters one asset set keeps loaded: two pages of character select and the seats of a match. One
+/** The portraits of pack characters one asset set keeps loaded: five pages of character select and the seats of a match. One
  * more takes the place of the one that no tree named for the longest time. */
 constexpr int UI_ASSETS_PORTRAITS = 128;
 /** The plans of pack arenas the arena page keeps in one asset set. */

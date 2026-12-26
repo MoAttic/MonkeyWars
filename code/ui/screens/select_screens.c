@@ -66,14 +66,16 @@ enum { PACK_RING = 12 };
 static MwuiWiden s_character_widen;
 
 /**
- * Finds how character select takes a window: as equipment select does, and never narrower than the rings of the cast.
- * @param packs Pack characters shown.
+ * Finds how character select takes a window: as equipment select does, and never narrower than the rings of a full page of
+ * the cast. The width comes from the whole cast, so every page of it is alike and the 3D boxes stand where the page is built.
+ * @param packs Pack characters of the cast.
  * @return The widening.
  */
 static MwuiWiden character_widen(int packs) {
     MwuiWiden widen = k_widen;
     if (packs > 0) {
-        widen.least = (float)(PAGE_THREE_COLUMNS + PAGE_STEP * ((packs - 1) / PACK_RING + 1));
+        const int most = packs < UI_SELECT_PACK_PAGE ? packs : UI_SELECT_PACK_PAGE;
+        widen.least = (float)(PAGE_THREE_COLUMNS + PAGE_STEP * ((most - 1) / PACK_RING + 1));
     }
     return widen;
 }
@@ -192,14 +194,15 @@ static void add_plate(PageNodes *page, int seat, int slot) {
 }
 
 /**
- * Adds the bay of a seat: the box the game draws the character into, or the glass and the dots of a free seat.
+ * Adds the bay of a seat: the box the game draws the character into, or the glass and the dots of a free seat, which a seat
+ * shows too while its character is not there yet.
  * @param page The page.
  * @param seat The seat.
- * @param seated Whether a player has the seat.
+ * @param drawn Whether the game draws a character into the bay.
  * @param view The id of the 3D box of seat 0.
  */
-static void add_bay(PageNodes *page, int seat, bool seated, int view) {
-    if (seated) {
+static void add_bay(PageNodes *page, int seat, bool drawn, int view) {
+    if (drawn) {
         add_seat(page, seat, (MwuiNode){.kind = MWUI_VIEWPORT, .id = view + seat, .window = 1, .cells = k_bay[seat]});
         return;
     }
@@ -337,7 +340,18 @@ static MwuiNode build_grid(const UI_SelectState *state) {
 
 /** The title under the grid. It widens with the page, so a long title has room. */
 static const MwuiCells k_pack_title = {91, 212, 102, 10};
-static const MwuiCells k_pack_prev = {75, 212, 14, 10}, k_pack_next = {195, 212, 14, 10};
+/** The arrows beside the title: the picture, half again as tall as the letters, the box that takes the pointer and the frame of
+ * the cursor. */
+static const struct {
+    int id;
+    const char *art;
+    MwuiCells arrow, button, frame;
+} k_pack_arrows[] = {
+    {UI_SELECT_ID_PACK_PREV, UI_ART_ARROW_LEFT, {79, 211, 5, 11}, {72, 208, 19, 14}, {74, 208, 15, 14}},
+    {UI_SELECT_ID_PACK_NEXT, UI_ART_ARROW_RIGHT, {200, 211, 5, 11}, {193, 208, 19, 14}, {195, 208, 15, 14}},
+};
+/** The page readout, in the middle over the grid, where nothing else ever stands. */
+static const MwuiCells k_pack_readout = {112, 0, 60, 8};
 
 /**
  * Finds the square of a pack character beside the grid: ring after ring outward, row by row, left before right.
@@ -349,6 +363,31 @@ static void pack_square(int place, int *column, int *row) {
     const int ring = place / PACK_RING;
     *column = place % 2 == 0 ? -1 - ring : GRID_COLUMNS + ring;
     *row = place % PACK_RING / 2;
+}
+
+static int character_focus(void *state, int seat);
+
+/**
+ * Adds the arrows between the pages of the cast and the page readout. The arrow a seat stands on is lit and wears the frame of
+ * that seat.
+ * @param page The page.
+ * @param state The select state.
+ */
+static void add_pages(PageNodes *page, const UI_SelectState *state) {
+    static const char *const cursors[UI_SELECT_PLAYERS] = UI_ART_CURSORS;
+    for (size_t a = 0; a < sizeof k_pack_arrows / sizeof k_pack_arrows[0]; a++) {
+        MwuiNode arrow = grid_picture(k_pack_arrows[a].art, k_pack_arrows[a].arrow);
+        arrow.id = k_pack_arrows[a].id;
+        add(page, arrow);
+        add(page, (MwuiNode){.kind = MWUI_BUTTON, .id = k_pack_arrows[a].id, .bare = 1, .cells = k_pack_arrows[a].button});
+        for (int i = UI_SELECT_PLAYERS - 1; i >= 0; i--) {
+            if (character_focus((void *)state, i) == k_pack_arrows[a].id) {
+                add(page, grid_picture(cursors[i], k_pack_arrows[a].frame));
+            }
+        }
+    }
+    add(page, (MwuiNode){.kind = MWUI_LABEL, .text_key = "select.pack.page", .bare = 1, .thin = 1,
+                         .bank = UI_FONT_STYLE_THIN_GOLD, .align = MWUI_ALIGN_CENTRE, .cells = k_pack_readout});
 }
 
 /**
@@ -383,10 +422,7 @@ static MwuiNode build_cast(const UI_SelectState *state) {
         }
     }
     if (UI_SelectPackPages(state->packs) > 1) {
-        add(&page, (MwuiNode){.kind = MWUI_BUTTON, .id = UI_SELECT_ID_PACK_PREV, .text_key = "select.pack.prev",
-                              .align = MWUI_ALIGN_CENTRE, .cells = k_pack_prev});
-        add(&page, (MwuiNode){.kind = MWUI_BUTTON, .id = UI_SELECT_ID_PACK_NEXT, .text_key = "select.pack.next",
-                              .align = MWUI_ALIGN_CENTRE, .cells = k_pack_next});
+        add_pages(&page, state);
     }
     if (state->named >= first && state->named < first + shown) {
         add(&page, (MwuiNode){.kind = MWUI_LABEL, .text_key = "select.named", .bare = 1, .thin = 1,
@@ -408,7 +444,7 @@ static MwuiNode build_seats(const UI_SelectState *state) {
     page.count = 0;
     for (int i = 0; i < UI_SELECT_PLAYERS; i++) {
         const UI_SelectSeat *seat = &state->seat[i];
-        add_bay(&page, i, seat->seated, UI_SELECT_ID_CHARACTER_VIEW);
+        add_bay(&page, i, seat->seated && !state->waiting[i], UI_SELECT_ID_CHARACTER_VIEW);
         for (int slot = 0; slot < RACK_SLOTS; slot++) {
             const int costume = seat_is_lower(i) ? slot : RACK_SLOTS - 1 - slot;
             if (!seat->seated || costume >= seat->costumes || costume >= UI_SELECT_COSTUMES) {
@@ -461,7 +497,7 @@ static const MwuiNode *select_build_character(void *state, int *focus_id) {
     UI_SelectState *select = state;
     G_SelectSnapshot(UI_SELECT_OWNER_CHARACTER, select);
     *focus_id = character_focus(select, 0);
-    s_character_widen = character_widen(UI_SelectPackShown(select));
+    s_character_widen = character_widen(select->packs);
     pages[0] = (MwuiNode)SELECT_GLASS;
     pages[1] = build_grid(select);
     pages[2] = build_cast(select);
@@ -528,7 +564,7 @@ static MwuiNode build_racks(const UI_SelectState *state) {
     page.count = 0;
     for (int i = 0; i < UI_SELECT_PLAYERS; i++) {
         const UI_SelectLoadout *loadout = &state->loadout[i];
-        add_bay(&page, i, loadout->seated, UI_SELECT_ID_EQUIP_VIEW);
+        add_bay(&page, i, loadout->seated && !state->waiting[i], UI_SELECT_ID_EQUIP_VIEW);
         for (int slot = 0; slot < RACK_SLOTS; slot++) {
             const bool ok = slot == UI_SELECT_EQUIP_COLUMNS;
             if (!loadout->seated || (loadout->fixed && !ok)) {
@@ -803,11 +839,10 @@ static const char *select_text(void *user, const char *key) {
         const int place = state->named - state->page * UI_SELECT_PACK_PAGE;
         return state->named >= 0 && place >= 0 && place < UI_SELECT_PACK_PAGE ? state->pack_title[place] : nullptr;
     }
-    if (strcmp(key, "select.pack.prev") == 0) {
-        return "<";
-    }
-    if (strcmp(key, "select.pack.next") == 0) {
-        return ">";
+    if (strcmp(key, "select.pack.page") == 0) {
+        static char readout[32];
+        const int length = snprintf(readout, sizeof readout, "%d / %d", state->page + 1, UI_SelectPackPages(state->packs));
+        return length > 0 && length < (int)sizeof readout ? readout : nullptr;
     }
     static const char name[] = "select.bot.name.", tier[] = "select.bot.tier.";
     const bool named = strncmp(key, name, sizeof name - 1) == 0;

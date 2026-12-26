@@ -20,6 +20,7 @@ static const char *const k_blood[] = {"RED", "GREEN", "NONE", nullptr};
 static const char *const k_bodies[] = {"ORIGINAL", "10 SECONDS", "30 SECONDS", "1 MINUTE", "5 MINUTES", "10 MINUTES",
                                        "ALWAYS", nullptr};
 static const char *const k_bodies_values[] = {"0", "10", "30", "60", "300", "600", "-1", nullptr};
+static const char *const k_gibs[] = {"OFF", "ORIGINAL", "ENHANCED", "HIGH", nullptr};
 static const char *const k_two_player[] = {"SIDE BY SIDE", "STACKED", nullptr};
 static const char *const k_three_player[] = {"LEFT", "CENTER", "RIGHT", nullptr};
 static const char *const k_window[] = {"WINDOWED", "BORDERLESS", "FULLSCREEN", nullptr};
@@ -186,6 +187,7 @@ static const OptRow k_game_rows[] = {
     SEC_CHOICE(0, "3 PLAYER LAYOUT:", "g_threePlayerLayout", k_three_player),
     SEC_TOGGLE(0, "FRAG TAG BUG:", "g_fragTagBug"),
     SEC_TOGGLE(0, "RAGDOLLS:", "g_ragdoll"),
+    SEC_CHOICE(0, "GIBS:", "g_gibs", k_gibs),
     SEC_CHOICE_TEXT(0, "BODIES STAY:", "g_corpsefade", k_bodies, k_bodies_values),
     SEC_TOGGLE(0, "FOOT IK:", "g_footik"),
     /* Tab 1: GENERAL */

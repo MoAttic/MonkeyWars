@@ -647,6 +647,22 @@ static void check_menus(bool threaded) {
                    !strcmp(vid_tree->children[0].text_key, "DISPLAY"),
                "video options opens on the DISPLAY tab");
 
+    /* GIBS stands right after RAGDOLLS, starts HIGH and steps around its four levels. */
+    int ragdoll_id = 0, gibs_id = 0;
+    static const char *const gib_labels[] = {"HIGH", "OFF", "ORIGINAL", "ENHANCED"};
+    static const char *const gib_values[] = {"3", "0", "1", "2"};
+    const OptRow *ragdoll = row_named(20005, "RAGDOLLS:", &ragdoll_id);
+    const OptRow *gibs = row_named(20005, "GIBS:", &gibs_id);
+    Test_Check(ragdoll && gibs && gibs_id == ragdoll_id + 1 && gibs->section == ragdoll->section &&
+                   !strcmp(gibs->cvar, "g_gibs"),
+               "gibs has its row beside ragdolls");
+    for (int i = 0; i < 4; ++i) {
+        reads(gibs, gib_labels[i]);
+        holds(cvars, "g_gibs", gib_values[i]);
+        Test_Check(Options_RowAdjust(gibs, 1) == MOTECH_OK, "gibs steps");
+    }
+    reads(gibs, "HIGH");
+
     /* A toggle turns and wraps. */
     const OptRow *enhanced = row_named(20002, "ENHANCED MENUS:", &id);
     Test_Check(enhanced && enhanced->section == 3 && !strcmp(enhanced->cvar, SYS_CVAR_ENHANCED_MENUS) &&

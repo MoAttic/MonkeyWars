@@ -126,6 +126,8 @@ static const SysCvarRow table[] = {
     /* The bodies of the dead (game PORT/FIGHTER_FALLEN.H), by the names DutyFree2000 has for them: ragdolls on or off,
      * the seconds a body lies (0 until its player comes back, -1 for ever) and feet that stand on steps and slopes. */
     TOGGLE("g_ragdoll", "1"),
+    /* The gore of a death: 0 off, 1 original, 2 enhanced, 3 high. */
+    RANGE("g_gibs", "3", 0, 3),
     RANGE("g_corpsefade", "600", -1, 86400),
     TOGGLE("g_footik", "0"),
     /* The showcase controls (game PORT/SHOWCASE.H): hold the intro, cycle the lighting and the view in seconds, and

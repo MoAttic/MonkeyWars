@@ -123,6 +123,11 @@ int main(void) {
                    takes(registry, "g_twoPlayerLayout", "1") && !takes(registry, "g_twoPlayerLayout", "2") &&
                    !takes(registry, "g_twoPlayerLayout", ""),
                "the two player layout always holds side by side (0) or stacked (1)");
+    int gibs = -1;
+    Test_Check(Sys_CvarInt(registry, "g_gibs", &gibs) == MOTECH_OK && gibs == 3 && takes(registry, "g_gibs", "0") &&
+                   takes(registry, "g_gibs", "1") && takes(registry, "g_gibs", "2") && takes(registry, "g_gibs", "3") &&
+                   !takes(registry, "g_gibs", "4") && !takes(registry, "g_gibs", "-1") && !takes(registry, "g_gibs", ""),
+               "gibs run from off (0) to high (3) and start high");
     static const char *const seat_cvars[] = {"r_fov1", "r_fov2", "r_fov3", "r_fov4", "r_fov5", "r_fov6", "r_fov7",
                                              "r_fov8", "r_hudCorners1", "r_hudCorners2", "r_hudCorners3",
                                              "r_hudCorners4", "r_hudCorners5", "r_hudCorners6", "r_hudCorners7",

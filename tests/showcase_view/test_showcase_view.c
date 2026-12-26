@@ -30,6 +30,8 @@ static MoTechEngine *engine;
 static SharedPlayer players[PLAYERS]; /* the bots of slots 4 to 7, then a human in slot 0 */
 static GameplayCamera cameras[2];
 static int cleared_messages, cleared_fades;
+static CCameraText lines[16]; /* the status lines posted to the full screen view, in order */
+static int posted;
 static char last[128];
 
 int Cinema_IsSequenceActive(void) {
@@ -45,6 +47,21 @@ void Menu_InitMenuMessageList(void *list) {
 void Gsky_ResetFadeState(void *camera) {
     Test_Check(camera == (void *)&cameras[0], "the fades of the passed camera are cleared");
     ++cleared_fades;
+}
+CCameraText *Gsky_PostScaledScreenMessage(void *owner, void *pool, u8 *text, f32 size) {
+    GameplayCamera *const view = &g_gameSession.players->rendering;
+    Test_Check(owner == (void *)g_gameSession.players && pool == (void *)view, "posted to the full screen view");
+    Test_Check(size == 1.0f, "held for a second");
+    Test_Check(posted < (int)(sizeof lines / sizeof lines[0]), "the lines fit");
+    CCameraText *const line = &lines[posted++];
+    line->text = (void *)text;
+    line->kind = 2;
+    line->next = (void *)view->objects.head;
+    view->objects.head = (void *)line;
+    return line;
+}
+void Gsky_ClearScreenMessage(void *message) {
+    ((CCameraText *)message)->kind = 0;
 }
 bool Sys_WallMilliseconds(int64_t *milliseconds) {
     *milliseconds = 0;
@@ -236,39 +253,52 @@ static void all_lights(int want, const char *what) {
         Test_Check(motech_cvar_find(motech_engine_cvars(engine), names[i])->integer == want, what);
 }
 
-/** The cycle switches every kind of dynamic light together, the original first, and each switch is named for a second. */
+/** Checks that the newest status line names the light and that it alone is live. */
+static void names_light(int count, const char *word, const char *what) {
+    Test_Check(posted == count, what);
+    Test_Check(!strcmp((const char *)lines[count - 1].text, word) && lines[count - 1].kind != 0, what);
+    for (int i = 0; i < count - 1; ++i)
+        Test_Check(lines[i].kind == 0, "the line before is retired");
+}
+
+/** The cycle switches every kind of dynamic light together, the original first, and each switch posts one status line. */
 static void check_light(void) {
     MoTechCvarRegistry *cvars = motech_engine_cvars(engine);
     g_gameSession.mode = MENU;
     G_ShowcaseFrame();
     Test_Check(motech_cvar_set(cvars, "r_weaponDynamicLighting", "1") == MOTECH_OK &&
-                   motech_cvar_set(cvars, "g_lightingCycle", "3") == MOTECH_OK,
-               "a cycle of three seconds");
+                   motech_cvar_set(cvars, "g_lightingCycle", "1") == MOTECH_OK,
+               "a cycle of one second");
     g_gameSession.mode = MATCH;
     G_ShowcaseFrame();
     all_lights(0, "the match starts in the original light alone");
-    Test_Check(G_ShowcaseLightWord() == NULL, "with no switch to name");
-    for (int i = 1; i < 3 * SECOND; ++i)
+    Test_Check(posted == 0, "with no switch to name");
+    for (int i = 1; i < SECOND; ++i)
         G_ShowcaseFrame();
-    all_lights(0, "for three seconds");
+    all_lights(0, "for one second");
+    Test_Check(posted == 0, "and no line");
     G_ShowcaseFrame();
     all_lights(1, "then all of ours");
-    for (int i = 0; i < SECOND; ++i) {
-        Test_Check(G_ShowcaseLightWord() && !strcmp(G_ShowcaseLightWord(), "DYNAMIC"), "named for a second");
+    names_light(1, "DYNAMIC LIGHTING", "the switch is named");
+    for (int i = 1; i < SECOND; ++i)
         G_ShowcaseFrame();
-    }
-    Test_Check(G_ShowcaseLightWord() == NULL, "and no longer");
-    for (int i = SECOND; i < 3 * SECOND; ++i)
-        G_ShowcaseFrame();
+    names_light(1, "DYNAMIC LIGHTING", "once");
+    G_ShowcaseFrame();
     all_lights(0, "and back");
-    Test_Check(G_ShowcaseLightWord() && !strcmp(G_ShowcaseLightWord(), "ORIGINAL"), "named as well");
+    names_light(2, "ORIGINAL LIGHTING", "named as well");
     Test_Check(motech_cvar_set(cvars, "g_lightingCycle", "0") == MOTECH_OK && motech_cvar_set(cvars, "r_levelDynamicLighting", "1") == MOTECH_OK,
                "a switch by hand");
     G_ShowcaseFrame();
-    Test_Check(G_ShowcaseLightWord() && !strcmp(G_ShowcaseLightWord(), "DYNAMIC"), "is named too");
-    g_gameSession.mode = MENU;
+    names_light(3, "DYNAMIC LIGHTING", "is named too");
+    static u8 cheat[] = "new cheat enabled";
+    (void)Gsky_PostScaledScreenMessage(g_gameSession.players, &g_gameSession.players->rendering, cheat, 1.0f);
+    Test_Check(motech_cvar_set(cvars, "r_levelDynamicLighting", "0") == MOTECH_OK, "another switch by hand");
     G_ShowcaseFrame();
-    Test_Check(G_ShowcaseLightWord() == NULL, "no name outside a match");
+    Test_Check(posted == 5 && lines[3].kind != 0 && lines[2].kind == 0, "another line of the view stays");
+    g_gameSession.mode = MENU;
+    Test_Check(motech_cvar_set(cvars, "r_levelDynamicLighting", "1") == MOTECH_OK, "a switch in a menu");
+    G_ShowcaseFrame();
+    Test_Check(posted == 5, "no line outside a match");
 }
 
 int main(void) {

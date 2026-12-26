@@ -12,7 +12,6 @@ void G_ShowcaseFrame(void);
 int G_ShowcaseIntroLoop(void);
 float G_ShowcaseIntroTime(float time, float step, float start, float end);
 int G_ShowcaseTitleAlpha(void);
-void G_ShowcaseDrawLightWord(void);
 bool Fighter_PlayCue(struct SharedPlayer *player, const char *cue);
 bool Fighter_Ready(int number);
 bool Fighter_PortraitReady(int number, int seat);
@@ -25,7 +24,6 @@ int Runner_BotPilot(void) {
 }
 
 void G_ShowcaseFrame(void) {}
-void G_ShowcaseDrawLightWord(void) {}
 
 int G_ShowcaseIntroLoop(void) {
     return 0;

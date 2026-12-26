@@ -12,9 +12,6 @@
 
 #include "TYPES.H"
 #include "COMMON/FIXED_STEP.H"
-#include "COMMON/FONT_STYLE_AND_GLYPH_OPERATIONS.H"
-#include "COMMON/HUD_REFERENCE.H"
-#include "COMMON/LONE/HUD_REFERENCE_VIEWPORT_HEIGHT.H"
 #include "COMMON/SHAREDTRACKOBJECTPREFIX.H"
 #include "COMMON/VECTOR4F.H"
 #include "COMMON/SHAREDPLAYER.H"
@@ -31,6 +28,8 @@ extern s32 Cinema_IsSequenceActive(void);
 extern s32 Cinema_IsSequenceInWindow(void);
 extern void Menu_InitMenuMessageList(void *list);
 extern void Gsky_ResetFadeState(void *camera);
+extern CCameraText *Gsky_PostScaledScreenMessage(void *owner, void *pool, u8 *text, f32 size);
+extern void Gsky_ClearScreenMessage(void *message);
 
 enum { MATCH_MODE = 13, FRAMES_PER_SECOND = GAME_TICK_HZ / GAME_TICKS_PER_FRAME };
 
@@ -38,8 +37,10 @@ static Com_Showcase s_clock;
 static Com_ViewAsk s_ask;
 static uint32_t s_viewCut;
 static int s_introDirection = 1;
-static int s_light = -1;       /* the light of the frame before, -1 before the first */
-static uint32_t s_lightFrames; /* frames its name still shows */
+static int s_light = -1; /* the light of the frame before, -1 before the first */
+/* The status lines of the two lights. A posted message keeps a pointer to its text. */
+static u8 s_originalLine[] = "ORIGINAL LIGHTING";
+static u8 s_dynamicLine[] = "DYNAMIC LIGHTING";
 
 /**
  * Reads what the frame just built shows.
@@ -187,31 +188,25 @@ static void show_lighting(int lighting) {
     (void)printf("showcase: lighting %d at frame %u\n", lighting, (unsigned)s_clock.frame);
 }
 
-/** Notes a switch of the light during a match, whoever made it, so its name shows for a second. */
+/** Retires the status line of the switch before, which would draw over the next one. */
+static void retire_light_line(void) {
+    for (CCameraText *message = (CCameraText *)g_gameSession.players->rendering.objects.head; message;
+         message = (CCameraText *)message->next) {
+        if ((u8 *)message->text == s_originalLine || (u8 *)message->text == s_dynamicLine)
+            Gsky_ClearScreenMessage(message);
+    }
+}
+
+/** Notes a switch of the light during a match, whoever made it, and posts its name where the new cheat line shows. */
 static void note_light(void) {
     const int light = G_OptionInt("r_levelDynamicLighting");
-    if (s_light >= 0 && light != s_light && s_clock.scene == COM_SHOWCASE_PLAY)
-        s_lightFrames = FRAMES_PER_SECOND;
-    else if (s_clock.scene != COM_SHOWCASE_PLAY)
-        s_lightFrames = 0;
-    else if (s_lightFrames > 0)
-        --s_lightFrames;
+    const bool switched = s_light >= 0 && light != s_light && s_clock.scene == COM_SHOWCASE_PLAY;
     s_light = light;
-}
-
-const char *G_ShowcaseLightWord(void) {
-    return s_lightFrames == 0 ? nullptr : s_light ? "DYNAMIC" : "ORIGINAL";
-}
-
-void G_ShowcaseDrawLightWord(void) {
-    const char *word = G_ShowcaseLightWord();
-    if (!word)
+    if (!switched)
         return;
-    const f32 across = (f32)g_hudReferenceViewportWidth * HUD_PER_REF_W, down = (f32)g_hudReferenceViewportHeight * HUD_PER_REF_H;
-    OnScreen_SetupTextRendering();
-    OnScreen_SetTextColors(0xFF, 0xFF, 0xFF, 200, 200, 200);
-    OnScreen_SetTextScale(0.8f * across, 0.6f * down);
-    Onscrn_DrawText((void *)word, g_hudReferenceViewportWidth / 2, g_hudReferenceViewportHeight / 8, 0xFF, 1, 1, 1.0f, 1.0f);
+    retire_light_line();
+    (void)Gsky_PostScaledScreenMessage(g_gameSession.players, &g_gameSession.players->rendering,
+                                       light ? s_dynamicLine : s_originalLine, 1.0f);
 }
 
 void G_ShowcaseFrame(void) {

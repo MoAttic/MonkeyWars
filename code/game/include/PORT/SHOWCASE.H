@@ -7,7 +7,8 @@
  * ignores every button that would skip it, until it is 0. While it holds, no player is drawn and the level title fades
  * away after its first seconds.
  * g_lightingCycle N switches all dynamic light, of the level, the shots and the pickups, every N seconds of the intro or the
- * match, the original first. After each switch, by the cycle, a key or a menu, the match names the light it shows for a second.
+ * match, the original first. After each switch, by the cycle, a key or a menu, the match posts ORIGINAL LIGHTING or
+ * DYNAMIC LIGHTING as a status line, the way it posts the new cheat line.
  * g_viewCycle N passes the view of a bot match to the next bot every N seconds. 0 turns a cycle off.
  * g_demoSeconds N ends a bots only demo after N seconds. At 0 a demo with a g_viewCycle runs until a button ends it, and
  * any other demo ends after its usual 45 seconds.
@@ -58,15 +59,6 @@ float G_ShowcaseIntroTime(float time, float step, float start, float end);
 
 /** Gives the opacity of the level title, 0 to 255: full unless a looped intro has shown it long enough. */
 int G_ShowcaseTitleAlpha(void);
-
-/**
- * Names the light a match switched to within the last second.
- * @return DYNAMIC or ORIGINAL, or a null pointer when there is nothing to name.
- */
-const char *G_ShowcaseLightWord(void);
-
-/** Draws that name over the picture of a match. */
-void G_ShowcaseDrawLightWord(void);
 
 /** Counts the view passes, so the camera interpolation sees each one as a cut. */
 uint32_t G_ShowcaseViewCut(void);

@@ -55,6 +55,9 @@ done
 [ "$low" -eq 22 ] || fail "detail level 2 has not 22 weapons"
 [ "$sentries" -eq 2 ] || fail "weapon 21 is missing at a detail level"
 
+walks=$(sh "$CAPTURE" list 'walkthrough_*' | wc -l)
+[ "$walks" -eq 4 ] || fail "there are not 4 walkthrough scenes"
+
 wait "$patterns" || exit 1
 wait "$syntax" || fail "capture.sh does not parse"
 wait "$unknown" || exit 1

@@ -49,6 +49,13 @@ sh tools/capture/capture.sh record 'weapon_m1_*'   # the 22 weapons at g_weaponM
 sh tools/capture/capture.sh verify                 # H.264, AAC, faststart, black, sound and still sizes, with a manifest
 ```
 
+The `walkthrough_*` scenes show a bot match in play on four arenas and alternate Authentic and Dynamic light every second
+(`g_lightingCycle 1`). Each switch posts `ORIGINAL LIGHTING` or `DYNAMIC LIGHTING` as a status line.
+
+```sh
+sh tools/capture/capture.sh record 'walkthrough_*'
+```
+
 `g_weaponModels` picks the weapon detail, so a scene pairs with the reference scene of the same value:
 
 - 0 (high) always shows the detailed models.

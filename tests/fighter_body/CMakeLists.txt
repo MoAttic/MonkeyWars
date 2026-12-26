@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Where a pack character stands, in a match and in its bay of the menu, what it holds and hears and when it falls: the real
+# The bodies of the dead over the real ragdolls, and where a pack character stands, in a match and in its bay of the menu, what it holds and hears and when it falls: the real
 # glue and the real lens over a fake rig and renderer.
 set(lens "${PROJECT_SOURCE_DIR}/code/game/src/CAMERA/CAMERA/CAMERA_LENS.c")
 foreach(part body ground)
@@ -31,3 +31,28 @@ foreach(part body ground)
     add_test(NAME fighter_${part} COMMAND ${name})
     set_tests_properties(fighter_${part} PROPERTIES LABELS unit TIMEOUT 10)
 endforeach()
+
+# The bodies of the dead: the real glue, push table and physics over a fake model of the cartridge.
+if(TARGET motech_jolt)
+    set(unit "${PROJECT_SOURCE_DIR}/code/game/src/FIGHTER/FIGHTER_FALLEN.c")
+    set_source_files_properties("${unit}" PROPERTIES
+        INCLUDE_DIRECTORIES "${PROJECT_SOURCE_DIR}/code/game/include"
+        COMPILE_OPTIONS "-w;${RAGE_ORIGINAL_C_WARNING_FLAGS}")
+    add_executable(test_fighter_fallen test_fighter_fallen.c "${unit}")
+    target_include_directories(test_fighter_fallen PRIVATE "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}/tests")
+    target_compile_definitions(test_fighter_fallen PRIVATE NON_MATCHING VERSION_US_REV1 _LANGUAGE_C)
+    target_compile_options(test_fighter_fallen PRIVATE -w -Werror=incompatible-pointer-types -fno-strict-aliasing
+        -ffunction-sections -fdata-sections -UNDEBUG -idirafter "${PROJECT_SOURCE_DIR}/code/game/include")
+    if(RAGE_SANITIZERS)
+        target_compile_options(test_fighter_fallen PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+        target_link_options(test_fighter_fallen PRIVATE -fsanitize=address,undefined)
+    endif()
+    if(APPLE)
+        target_link_options(test_fighter_fallen PRIVATE -Wl,-dead_strip)
+    else()
+        target_link_options(test_fighter_fallen PRIVATE -Wl,--gc-sections)
+    endif()
+    target_link_libraries(test_fighter_fallen PRIVATE rw_fighter motech_core motech_render motech_viewport motech_ozz motech_jolt)
+    add_test(NAME fighter_fallen COMMAND test_fighter_fallen)
+    set_tests_properties(fighter_fallen PROPERTIES LABELS unit TIMEOUT 60)
+endif()

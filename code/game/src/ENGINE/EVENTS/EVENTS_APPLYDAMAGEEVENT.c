@@ -17,6 +17,7 @@
 #include "COMMON/ANIMATIONTRIGGERDEFINITION.H"
 #include "SYSTEM/EVENTS_APPLYDAMAGEEVENT.H"
 #include "COMMON/RUNTIME_GLOBALS.H"
+#include "PORT/FIGHTER_FALLEN.H"
 
 typedef struct DamageDefinition { s32 kind; } DamageDefinition;
 
@@ -334,6 +335,17 @@ have:
     return scale;
 }
 
+static constexpr f32 k_damageHealthPoint = 1.0f / 256.0f; /* the game counts health in 256ths of a point */
+
+/* A hit that reaches all around it also reaches the bodies of the dead. */
+void Events_PushFallen(void *damager, CVector3 position, ContactEffectStyle style) {
+    Shared_DamageParameters params;
+    __builtin_memcpy(&params, &style, sizeof params);
+    const FighterHit hit = {damager, position, (f32)params.damage * k_damageHealthPoint,
+                            (f32)params.radius * k_damageEventScaleConstants[1], true};
+    Fighter_PushFallen(&hit);
+}
+
 void Events_ApplyDamageEvent(LevelActor *source, LevelActor *target, s32 kind, CVector3 position, Shared_DamageParameters params, s32 falloff, s32 knockback, s32 flags) {
     s32 restored2;
     s32 restored;
@@ -472,6 +484,10 @@ void Events_ApplyDamageEvent(LevelActor *source, LevelActor *target, s32 kind, C
                 }
             }
             if (damage != 0.0f) {
+                if (attacker != NULL) {
+                    const FighterHit blow = {target, position, damage * k_damageHealthPoint, radius, falloff != 0};
+                    Fighter_NoteHit(attacker, &blow);
+                }
                 Barrel_RunDamageHook(source, &source->behavior, &hit);
                 Events_ApplyDamageReaction(source, target, adjusted, position, impulse, knockback, shield, flags);
             }

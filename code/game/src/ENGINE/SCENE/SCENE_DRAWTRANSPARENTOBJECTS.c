@@ -22,6 +22,8 @@
 #include "ENGINE/SCENE_GRID_AND_GEOMETRY_OPERATIONS.H"
 #include "WEAPONS/PLAYER_UPDATEFRAGTAGSELECTION.H"
 #include "RENDER/GETPACKSECTION.H"
+#include "PORT/FIGHTER_FALLEN.H"
+extern s32 IsModeThirteen(void);
 void Scene_UpdateAndDrawWorld(void *world) {
     Shared_World *state;
     Shared_Game *input;
@@ -65,6 +67,9 @@ void Scene_UpdateAndDrawWorld(void *world) {
         }
     }
     Particle_UpdateSystem(&state->batchSlotPool);
+    if ((state->frozen == 0) && (g_gameSession.clockPaused == 0) && IsModeThirteen()) {
+        Fighter_FallenStep();
+    }
     if (state->frozen == 0) {
         Playerai_StopInactivePlayerSounds((void *)g_gameSession.menu);
     }
@@ -77,7 +82,6 @@ void Scene_UpdateAndDrawWorld(void *world) {
 }
 extern void Gobjinst_UpdateActorController(void *base);
 extern void Gobjinst_UpdateActorRootDisplacement(char *);
-extern s32 IsModeThirteen(void);
 extern void Player_UpdateWorldPlayers(void *world);
 extern s32 Playerai_BeginRoundEnd(void *forcePlayerList);
 void Scene_UpdateActorsAndRoundState(void *world) {

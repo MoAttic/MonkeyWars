@@ -7,6 +7,7 @@
 #include "COMMON/LEVEL_ACTOR.H"
 #include "SYSTEM/CONTACT_EFFECT.H"
 #include "COMMON/RUNTIME_GLOBALS.H"
+extern void Events_PushFallen(void *damager, CVector3 position, ContactEffectStyle style);
 static inline void dispatchEffect(void *object, void *source, s32 effect, CVector3 position, ContactEffectStyle style) {
     if (((uintptr_t)(g_effectCallbackFlags[effect].handler))!= 0) {
 #line 17
@@ -37,6 +38,9 @@ void Events_DeliverContactEffect(void *target, void *source, s32 effect, s32 unu
     if (((u32)g_effectCallbackFlags[effect].flags & 2U) == 0U) {
         dispatchEffect(target, source, effect, position, style);
         return;
+    }
+    if (((u32)g_effectCallbackFlags[effect].flags & 4U) != 0U) { /* it hurts */
+        Events_PushFallen(source, position, style);
     }
     if (((u32)g_effectCallbackFlags[effect].flags & 8U) != 0U) {
         count = world->actorCount;

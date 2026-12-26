@@ -53,6 +53,7 @@
 #include "COMMON/SHAREDCALLBACK5.H"
 #include "AI/PLAYER_DRAWTINTEDPLAYER.H"
 #include "PORT/FIGHTER_BODY.H"
+#include "PORT/FIGHTER_FALLEN.H"
 #include "PORT/FIGHTER_SEAT.H"
 #include "RENDER/GEOMETRY_DRAWPARTS.H"
 
@@ -794,6 +795,8 @@ void Player_DrawPlayerBodyAndWeapon(LevelActor *actor,
     Lookup *context = (Lookup *)settings;
     SharedPlayer *player = ((SharedPlayer *)(actor->behavior.animation));
     FighterBody look;
+    if (Fighter_HasFallen(player))
+        return; /* Fighter_DrawFallen draws its body */
     if (!Fighter_BodyOf(player, &look)) {
         draw_body_and_weapon(actor, animationContext, settings, NULL);
         return;

@@ -170,6 +170,19 @@ static void aim_and_portrait(const FighterRig *rig, FighterPose *pose) {
     CHECK(near(turn(joints[FIXTURE_LEG_LEFT].rotation, 0), 0.0f));
 }
 
+/* A dead fighter without a ragdoll plays its death once, holds the end and stands up again alive. */
+static void dies(FighterPose *pose) {
+    FighterInput input = STANDING;
+    input.dead = true;
+    CHECK(near(turn(after(pose, input, 0.0f)[FIXTURE_HIPS].rotation, 2), 0.0f));
+    CHECK(FighterPose_Step(pose, &input, 0.2f) == MOTECH_OK);
+    CHECK(near(turn(FighterPose_Joints(pose)[FIXTURE_HIPS].rotation, 2), 0.48f));
+    CHECK(FighterPose_Step(pose, &input, 5.0f) == MOTECH_OK);
+    CHECK(near(turn(FighterPose_Joints(pose)[FIXTURE_HIPS].rotation, 2), 0.9f));
+    CHECK(FighterPose_Step(pose, &STANDING, 0.1f) == MOTECH_OK);
+    CHECK(near(turn(FighterPose_Joints(pose)[FIXTURE_HIPS].rotation, 2), 0.0f));
+}
+
 static void death_and_refusals(const MoTechAnimationApi *api, FighterFixture *f,
                                const FighterRig *rig, FighterPose *pose) {
     MoTechQuat turns[FIXTURE_JOINTS];
@@ -212,6 +225,7 @@ int main(void) {
     ladder_and_water(pose);
     upper_body(pose);
     aim_and_portrait(rig, pose);
+    dies(pose);
     death_and_refusals(api, &fixture, rig, pose);
     FighterPose_Destroy(pose);
     FighterRig_Destroy(rig);

@@ -1,0 +1,678 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/**
+ * @module The bodies of the dead: when one starts, what throws it, how long it lies and how it is drawn.
+ *
+ * A pack character falls with the ragdoll of its pack. A base character has none, so its ragdoll is made as it dies: the hit
+ * boxes of its cartridge model are the bones, and its own death animation pulls them.
+ */
+#include <math.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "TYPES.H"
+#include "COMMON/VECTOR4F.H"
+#include "COMMON/ITEMRECAT20V1.H"
+#include "COMMON/SHAREDPLAYER.H"
+#include "COMMON/ACTORRESOURCEHEADER.H"
+#include "COMMON/BOX_CONTACT.H"
+#include "COMMON/FIXED_STEP.H"
+#include "COMMON/GAMEPLAY_CAMERA.H"
+#include "COMMON/GAME_SESSION.H"
+#include "COMMON/LEVEL_ACTOR.H"
+#include "COMMON/RUNTIME_GLOBALS.H"
+#include "COMMON/SHARED_PARTICLEINSTANCE.H"
+#include "COMMON/WORLD.H"
+#include "PORT/FIGHTER_BODY.H"
+#include "PORT/FIGHTER_FALLEN.H"
+#include "PORT/GAME_FAIL.H"
+#include "PORT/GAME_OPTIONS.H"
+#include "RENDER/GEOMETRY_DRAWPARTS.H"
+#include "RENDER/GEOMETRY_MODEL.H"
+#include "fighter/fighter_force.h"
+#include "motech/status.h"
+#include "qcommon/com_seat.h"
+
+extern void GraphU64_PackFixedMatrix(float *source, void *record);
+extern void Graphu64_UnpackFixedMatrix(float *matrix, void *record);
+extern void **Gobjinst_RequestAnimatedModelVariant(void *actor, s32 variant);
+extern s32 Gobjinst_BuildAnimatedPose(void *actor, s32 mode);
+extern void Cache_UnlockResource(void *cache, void *resource);
+extern s32 Visdata_TestBoxAgainstFrustum(void *planes, void *bounds);
+extern void Scene_SampleWorldLighting(Shared_World *world, CVector3 *position, Shared_ParticleLighting *out);
+extern void Geometry_InvalidateMaterialKeys(void);
+extern void TextLoad_ResetTextureCache(void);
+
+enum {
+    SEATS = COM_SEAT_MAX,
+    BONES = MOTECH_RAGDOLL_MAX_JOINTS,
+    PLAYER_BITS = 0x300000, /* of the flags of an actor */
+    KIND_ACTOR = 1,
+    KIND_PARTICLE = 2,
+    STATE_BIG_SWING = 8,    /* of a weapon: its second attack. The first is 4 */
+    NODE_IN_USE = 0x600,    /* both use flags of a cache node, so marking it in use does nothing */
+    CHARACTER_TAL_SET = 14 /* he rises from his death again */
+};
+static constexpr float UNITS = FIGHTER_UNITS_PER_METRE;
+static constexpr float FRAME_SECONDS = (float)GAME_TICKS_PER_FRAME / GAME_TICK_HZ;
+static constexpr float SINK_SECONDS = 1.0f; /* a body sinks into the ground before it goes */
+static constexpr float SINK_METRES = 0.7f;
+static constexpr float LOST_METRES = 100.0f;  /* a body this far under its death fell out of the level */
+static constexpr float CULL_UNITS = 60.0f;    /* the skin around a joint */
+static constexpr float MIDDLE_METRES = 0.9f;  /* the middle of a fighter over its feet */
+static constexpr float BLAST_METRES = 4.0f;   /* the least reach of a blast on a body */
+static constexpr float BLAST_WIDER = 1.5f;    /* than the way to the one it killed */
+static constexpr float BLAST_SPREAD = 1.5f;   /* metres a body reaches around its middle */
+static constexpr float SHOT_WHOLE = 0.35f;    /* the share of a shot that moves a whole body */
+static constexpr float BLAST_SHOT = 0.25f;    /* a rocket pushes as it hits, its blast does the rest */
+/* The bones of a base character. A box of its model is wider than the limb in it. */
+static constexpr float BASE_LEAST = 0.03f; /* metres from the middle to a side */
+static constexpr float BASE_SWING = 0.7f;
+static constexpr float BASE_TWIST = 0.5f;
+static constexpr float BASE_LIGHTEST = 0.5f; /* kilograms */
+static constexpr float BASE_HEIGHT = 1.85f;  /* metres of the fighter that weighs the nominal mass */
+static constexpr float BASE_HEAVIEST = 6.0f; /* times the nominal mass, for a boss */
+
+typedef uint32_t Record[16];
+
+/* The ragdoll of a base character. The record of bone i is its place times shape[i], which holds the size of the model. */
+typedef struct Base {
+    Pack_Fighter source;
+    MoTechSkeletonJoint joints[BONES];
+    MoTechPose bind[BONES];
+    Pack_DollBone bones[BONES];
+    char names[BONES][8];
+    float shape[BONES][9];
+} Base;
+
+typedef struct Fallen {
+    SharedPlayer *player; /* who died, until he plays on */
+    FighterDoll *doll;
+    FighterDeath look; /* the rig is NULL for a base character */
+    Base *base;
+    Shared_PlayerSettingsRecord record; /* as it was, for the parts the model shows */
+    s32 variation;
+    uint32_t key;
+    uint32_t block[4];
+    CacheResourceNode node;
+    Record *records;
+    MoTechQuat *turns; /* the death animation now */
+    Shared_ParticleLighting lighting;
+    Box bounds;
+    float age, start_y;
+    bool still; /* it rests and its records show that */
+} Fallen;
+
+/* What a player was in the last frame, and what struck it in this one. */
+typedef struct Life {
+    const SharedPlayer *player;
+    s32 health;
+    CVector3 place;
+    bool hidden; /* its body lies apart from its actor */
+    bool struck;
+    MoTechVec3 where, velocity;
+    float most;
+    MoTechBlast blast; /* no impulse means none */
+} Life;
+
+static const MoTechPhysicsApi *s_physics;
+static FighterDolls *s_dolls;
+static Fallen *s_fallen[FIGHTER_DOLLS_MOST]; /* the oldest first */
+static size_t s_count;
+static Life s_lives[SEATS];
+
+static MoTechVec3 metres(CVector3 v) {
+    return motech_vec3(v.x / UNITS, v.y / UNITS, v.z / UNITS);
+}
+
+static CVector3 units(MoTechVec3 v) {
+    return (CVector3){v.x * UNITS, v.y * UNITS, v.z * UNITS};
+}
+
+static Life *life_of(const SharedPlayer *player) {
+    if (player->playerIndex < 0 || player->playerIndex >= SEATS)
+        G_Fatal("Fighter: player %d has no seat", player->playerIndex);
+    return &s_lives[player->playerIndex];
+}
+
+/* ---- the list of bodies ---- */
+
+static void end_fallen(size_t at) {
+    Fallen *fallen = s_fallen[at];
+    FighterDoll_End(fallen->doll);
+    free(fallen->base);
+    free(fallen->records);
+    free(fallen->turns);
+    free(fallen);
+    s_count--;
+    memmove((void *)&s_fallen[at], (void *)&s_fallen[at + 1], (s_count - at) * sizeof *s_fallen);
+}
+
+static void end_all(void) {
+    while (s_count > 0)
+        end_fallen(s_count - 1);
+    for (int i = 0; i < SEATS; ++i)
+        s_lives[i].hidden = false;
+}
+
+/* Makes room for one more: the oldest body that rests goes first, then the oldest. */
+static void end_oldest(void) {
+    for (size_t i = 0; i < s_count; ++i) {
+        if (FighterDoll_Rests(s_fallen[i]->doll)) {
+            end_fallen(i);
+            return;
+        }
+    }
+    end_fallen(0);
+}
+
+void Fighter_LevelLeft(void) {
+    end_all();
+    FighterDolls_Destroy(s_dolls);
+    s_dolls = NULL;
+    memset(s_lives, 0, sizeof s_lives);
+}
+
+void Fighter_FallenBind(const MoTechPhysicsApi *physics) {
+    Fighter_LevelLeft();
+    s_physics = physics;
+}
+
+FighterDolls *Fighter_FallenWorld(void) {
+    if (s_dolls == NULL && (s_physics == NULL || FighterDolls_Create(s_physics, Fighter_Ground, &s_dolls) != MOTECH_OK))
+        G_Fatal("Fighter: there is no ragdoll world");
+    return s_dolls;
+}
+
+void Fighter_FallenDropLook(int number) {
+    for (size_t i = s_count; i-- > 0;) {
+        if (s_fallen[i]->look.rig != NULL && s_fallen[i]->look.number == number)
+            end_fallen(i);
+    }
+}
+
+bool Fighter_HasFallen(const SharedPlayer *player) {
+    return life_of(player)->hidden && player->health == 0;
+}
+
+void Fighter_FallenLeave(SharedPlayer *player) {
+    life_of(player)->hidden = false;
+    life_of(player)->player = NULL;
+    for (size_t i = s_count; i-- > 0;) {
+        if (s_fallen[i]->player != player)
+            continue;
+        s_fallen[i]->player = NULL;
+        if (G_OptionInt("g_corpsefade") == 0)
+            end_fallen(i);
+    }
+}
+
+/* ---- the ragdoll of a base character ---- */
+
+/* The turn whose axes are the columns of a matrix, made square to each other. */
+static MoTechQuat turn_of(const float m[16]) {
+    const MoTechVec3 x = motech_vec3_normalize(motech_vec3(m[0], m[1], m[2]));
+    const MoTechVec3 second = motech_vec3(m[4], m[5], m[6]);
+    const MoTechVec3 y =
+        motech_vec3_normalize(motech_vec3_sub(second, motech_vec3_scale(x, motech_vec3_dot(x, second))));
+    const MoTechVec3 z = motech_vec3_cross(x, y);
+    const float trace = x.x + y.y + z.z;
+    if (trace > 0.0f) {
+        const float s = sqrtf(trace + 1.0f) * 2.0f;
+        return motech_quat_normalize(motech_quat((y.z - z.y) / s, (z.x - x.z) / s, (x.y - y.x) / s, 0.25f * s));
+    }
+    if (x.x > y.y && x.x > z.z) {
+        const float s = sqrtf(1.0f + x.x - y.y - z.z) * 2.0f;
+        return motech_quat_normalize(motech_quat(0.25f * s, (x.y + y.x) / s, (z.x + x.z) / s, (y.z - z.y) / s));
+    }
+    if (y.y > z.z) {
+        const float s = sqrtf(1.0f + y.y - x.x - z.z) * 2.0f;
+        return motech_quat_normalize(motech_quat((x.y + y.x) / s, 0.25f * s, (y.z + z.y) / s, (z.x - x.z) / s));
+    }
+    const float s = sqrtf(1.0f + z.z - x.x - y.y) * 2.0f;
+    return motech_quat_normalize(motech_quat((z.x + x.z) / s, (y.z + z.y) / s, 0.25f * s, (x.y - y.x) / s));
+}
+
+/* The bone table of the model a player shows, NULL for a model without one. */
+static const BoxContactPartTable *bones_of(SharedPlayer *player, uint32_t *key) {
+    void **resource = Gobjinst_RequestAnimatedModelVariant(&player->actor, player->actor.team);
+    if (resource == NULL)
+        return NULL;
+    *key = Geometry_ModelBlockKey(*resource);
+    const BoxContactPartTable *table = Geometry_ModelHitboxes(*key);
+    Cache_UnlockResource(0, (void *)resource);
+    return table != NULL && table->count > 0 && table->count <= BONES ? table : NULL;
+}
+
+/* The bone records a player was drawn with last. One outside every view was not drawn, so its pose is built now. */
+static const Record *records_of(SharedPlayer *player) {
+    LevelActor *actor = &player->actor;
+    if (actor->alternateAnimationMatrices != NULL)
+        return (const Record *)actor->alternateAnimationMatrices;
+    if (actor->animationMatrices == NULL)
+        (void)Gobjinst_BuildAnimatedPose(actor, 1);
+    return (const Record *)actor->animationMatrices;
+}
+
+static const BoxContactTransform *part_of(const BoxContactPartTable *table, uint32_t i) {
+    return (const BoxContactTransform *)((const uint8_t *)(table + 1) + (size_t)i * (size_t)table->stride);
+}
+
+/* The box around a bone in the space of its place, and how heavy it is before the fighter is weighed. */
+static float base_box(Base *base, uint32_t i, const BoxContactTransform *part) {
+    Pack_DollBone *bone = &base->bones[i];
+    const float *s = base->shape[i];
+    MoTechVec3 low = {INFINITY, INFINITY, INFINITY}, high = {-INFINITY, -INFINITY, -INFINITY};
+    for (int c = 0; c < 8; ++c) {
+        const CVector3 p = part->corners[c];
+        const MoTechVec3 at = {(s[0] * p.x + s[3] * p.y + s[6] * p.z) / UNITS, (s[1] * p.x + s[4] * p.y + s[7] * p.z) / UNITS,
+                               (s[2] * p.x + s[5] * p.y + s[8] * p.z) / UNITS};
+        low = motech_vec3(fminf(low.x, at.x), fminf(low.y, at.y), fminf(low.z, at.z));
+        high = motech_vec3(fmaxf(high.x, at.x), fmaxf(high.y, at.y), fmaxf(high.z, at.z));
+    }
+    bone->box = (MoTechPose){motech_vec3_scale(motech_vec3_add(low, high), 0.5f), motech_quat_identity()};
+    bone->half = motech_vec3(fmaxf(0.5f * (high.x - low.x), BASE_LEAST), fmaxf(0.5f * (high.y - low.y), BASE_LEAST),
+                             fmaxf(0.5f * (high.z - low.z), BASE_LEAST));
+    /* the joint twists around the line from the joint to the middle of the limb */
+    bone->end = motech_vec3_length(bone->box.position) > BASE_LEAST ? bone->box.position : motech_vec3(0.0f, 1.0f, 0.0f);
+    return bone->half.x * bone->half.y * bone->half.z;
+}
+
+/* Reads where bone i stands, and the size that is left once its place is taken out of the record. */
+static void base_place(const Record record, MoTechPose *place, float shape[9]) {
+    float m[16];
+    Graphu64_UnpackFixedMatrix(m, (void *)record);
+    *place = (MoTechPose){motech_vec3(m[12] / UNITS, m[13] / UNITS, m[14] / UNITS), turn_of(m)};
+    const MoTechQuat back = motech_quat_inverse(place->rotation);
+    for (int column = 0; column < 3; ++column) {
+        const MoTechVec3 at =
+            motech_quat_rotate(back, motech_vec3(m[column * 4], m[column * 4 + 1], m[column * 4 + 2]));
+        shape[column * 3] = at.x;
+        shape[column * 3 + 1] = at.y;
+        shape[column * 3 + 2] = at.z;
+    }
+}
+
+/* Weighs a fighter by its height and shares that among its bones by their size. */
+static void base_weigh(Base *base, const float *sizes, float whole) {
+    float low = INFINITY, high = -INFINITY;
+    for (uint32_t i = 0; i < base->source.bone_count; ++i) {
+        low = fminf(low, base->bind[i].position.y);
+        high = fmaxf(high, base->bind[i].position.y);
+    }
+    const float height = (high - low) / BASE_HEIGHT;
+    const float mass = FIGHTER_NOMINAL_MASS * fminf(fmaxf(height * height * height, 1.0f), BASE_HEAVIEST);
+    for (uint32_t i = 0; i < base->source.bone_count; ++i)
+        base->bones[i].mass = fmaxf(mass * sizes[i] / whole, BASE_LIGHTEST);
+}
+
+static Base *make_base(const BoxContactPartTable *table, const Record *records) {
+    Base *base = calloc(1, sizeof *base);
+    if (base == NULL)
+        G_Fatal("Fighter: no memory for a body");
+    float sizes[BONES], whole = 0.0f;
+    const uint32_t count = (uint32_t)table->count;
+    for (uint32_t i = 0; i < count; ++i) {
+        const BoxContactTransform *part = part_of(table, i);
+        const s32 above = ((const ModelBoneRecord *)part)->parent;
+        /* The game poses a bone whose parent does not come before it from the root, so it hangs on the first bone here. */
+        const int32_t parent = i == 0 ? -1 : above >= 0 && above < (s32)i ? above : 0;
+        (void)snprintf(base->names[i], sizeof base->names[i], "b%u", i);
+        base_place(records[i], &base->bind[i], base->shape[i]);
+        base->joints[i] = (MoTechSkeletonJoint){.name = base->names[i], .parent = parent};
+        base->bones[i] = (Pack_DollBone){.joint = i,
+                                         .parent = parent,
+                                         .kind = MOTECH_JOINT_BALL,
+                                         .swing = BASE_SWING,
+                                         .twist_min = -BASE_TWIST,
+                                         .twist_max = BASE_TWIST,
+                                         .strength = 1.0f};
+        sizes[i] = base_box(base, i, part);
+        whole += sizes[i];
+    }
+    base->source = (Pack_Fighter){.joints = base->joints, .joint_count = count, .bind = base->bind, .bones = base->bones,
+                                  .bone_count = count};
+    base_weigh(base, sizes, whole);
+    return base;
+}
+
+/* The turns of the death animation that the base body of a dead player still plays. */
+static void base_turns(Fallen *fallen) {
+    uint32_t key;
+    const Record *records = records_of(fallen->player);
+    if (records == NULL || bones_of(fallen->player, &key) == NULL || key != fallen->key)
+        return; /* it was drawn as something else, so the ragdoll keeps the last turns */
+    MoTechPose places[BONES];
+    float shape[9];
+    for (uint32_t i = 0; i < fallen->look.source->joint_count; ++i) {
+        const int32_t parent = fallen->look.source->joints[i].parent;
+        base_place(records[i], &places[i], shape);
+        fallen->turns[i] = parent < 0 ? places[i].rotation
+                                      : motech_quat_normalize(motech_quat_mul(
+                                            motech_quat_inverse(places[parent].rotation), places[i].rotation));
+    }
+}
+
+static void base_records(const Fallen *fallen, const MoTechPose *joints) {
+    for (uint32_t i = 0; i < fallen->look.source->joint_count; ++i) {
+        const float *s = fallen->base->shape[i];
+        const CVector3 at = units(joints[i].position);
+        float m[16] = {[12] = at.x, [13] = at.y, [14] = at.z, [15] = 1.0f};
+        for (int column = 0; column < 3; ++column) {
+            const MoTechVec3 axis = motech_quat_rotate(
+                joints[i].rotation, motech_vec3(s[column * 3], s[column * 3 + 1], s[column * 3 + 2]));
+            m[column * 4] = axis.x;
+            m[column * 4 + 1] = axis.y;
+            m[column * 4 + 2] = axis.z;
+        }
+        GraphU64_PackFixedMatrix(m, fallen->records[i]);
+    }
+}
+
+/* ---- what throws a body ---- */
+
+/* The player who strikes, or whose projectile does. NULL for a trap or a turret. */
+static const SharedPlayer *striker_of(const LevelActor *damager) {
+    const LevelActor *actor = damager->kind == KIND_PARTICLE ? ((const Shared_Particle *)damager)->owner : damager;
+    return actor != NULL && actor->kind == KIND_ACTOR && ((uint32_t)actor->flags & PLAYER_BITS) != 0
+               ? (const SharedPlayer *)actor->behavior.animation
+               : NULL;
+}
+
+static FighterForce force_of(const FighterHit *hit, bool *swing) {
+    *swing = false;
+    if (hit->damager->kind == KIND_PARTICLE) {
+        const FighterForceRow *row = FighterForce_OfEffect(((const Shared_Particle *)hit->damager)->inst.type);
+        if (row != NULL)
+            return row->force;
+    }
+    const SharedPlayer *striker = striker_of(hit->damager);
+    FighterForce force;
+    if (striker != NULL && FighterForce_OfSwing(striker->selectedWeapon,
+                                                (uint8_t)striker->weapon.behavior.state == STATE_BIG_SWING, &force)) {
+        *swing = true;
+        return force;
+    }
+    return FighterForce_OfDamage(hit->health, hit->blast);
+}
+
+/* The velocity a hit gives a fighter whose middle is at a place: along the flight of a projectile, and away from the one
+ * who swings. */
+static MoTechVec3 throw_of(const FighterHit *hit, const FighterForce *force, bool swing, MoTechVec3 middle) {
+    MoTechVec3 way = {0.0f, 0.0f, 0.0f};
+    if (hit->damager->kind == KIND_PARTICLE && !swing)
+        way = motech_vec3_normalize(metres(((const Shared_Particle *)hit->damager)->inst.velocity));
+    if (motech_vec3_length(way) == 0.0f) {
+        const SharedPlayer *striker = striker_of(hit->damager);
+        const MoTechVec3 from = metres(striker != NULL ? striker->actor.position0 : hit->place);
+        way = motech_vec3_normalize(motech_vec3(middle.x - from.x, 0.0f, middle.z - from.z));
+    }
+    way.y += force->lift;
+    return motech_vec3_scale(way, force->speed);
+}
+
+static MoTechBlast blast_of(const FighterHit *hit, const FighterForce *force, float reach) {
+    return (MoTechBlast){.center = metres(hit->place),
+                         .up = {0.0f, 1.0f, 0.0f},
+                         .radius = fmaxf(reach, BLAST_METRES),
+                         .impulse = force->speed,
+                         .lift = force->lift,
+                         .max_impulse = force->speed * (1.0f + force->lift)};
+}
+
+static MoTechVec3 middle_of(const SharedPlayer *player) {
+    MoTechVec3 middle = metres(player->actor.position0);
+    middle.y += MIDDLE_METRES;
+    return middle;
+}
+
+void Fighter_NoteHit(SharedPlayer *victim, const FighterHit *hit) {
+    Life *life = life_of(victim);
+    bool swing;
+    const FighterForce force = force_of(hit, &swing);
+    if (Fighter_HasFallen(victim) || !(force.speed > 0.0f))
+        return;
+    const MoTechVec3 middle = middle_of(victim);
+    life->struck = true;
+    life->where = metres(hit->place);
+    if (force.blast) {
+        const float away = motech_vec3_length(motech_vec3_sub(middle, life->where));
+        if (force.speed > life->blast.impulse)
+            life->blast = blast_of(hit, &force, away * BLAST_WIDER);
+        return;
+    }
+    life->most = fmaxf(life->most, force.most * (1.0f + force.lift));
+    life->velocity = motech_vec3_add(life->velocity, throw_of(hit, &force, swing, middle));
+}
+
+static MoTechVec3 limited(MoTechVec3 v, float most) {
+    const float length = motech_vec3_length(v);
+    return length > most ? motech_vec3_scale(v, most / length) : v;
+}
+
+static void check(int status, const char *what) {
+    if (status < 0)
+        G_Fatal("Fighter: %s of a body was refused (%s)", what, motech_status_name(status));
+}
+
+void Fighter_PushFallen(const FighterHit *hit) {
+    if (s_count == 0)
+        return;
+    bool swing;
+    const FighterForce force = force_of(hit, &swing);
+    const MoTechVec3 place = metres(hit->place);
+    if (!(force.speed > 0.0f))
+        return;
+    for (size_t i = 0; i < s_count; ++i) {
+        MoTechVec3 middle;
+        check(FighterDoll_Middle(s_fallen[i]->doll, &middle), "the place");
+        const float reach = hit->radius / UNITS + BLAST_SPREAD;
+        if (motech_vec3_length(motech_vec3_sub(middle, place)) > reach)
+            continue;
+        if (force.blast) {
+            const MoTechBlast blast = blast_of(hit, &force, reach);
+            check(FighterDoll_Blast(s_fallen[i]->doll, &blast), "the blast");
+        } else {
+            check(FighterDoll_Push(s_fallen[i]->doll, throw_of(hit, &force, swing, middle), &place), "the push");
+        }
+    }
+}
+
+bool Fighter_FallenStops(const Shared_Particle *shot, CVector3 from, CVector3 to, CVector3 *place) {
+    if (s_count == 0)
+        return false;
+    const FighterHit hit = {.damager = (const LevelActor *)shot, .place = to};
+    bool swing;
+    FighterForce force = force_of(&hit, &swing);
+    force.speed *= force.blast ? BLAST_SHOT : 1.0f;
+    FighterStruck struck;
+    const FighterShot flight = {metres(from), metres(to), force.speed};
+    const int found = FighterDolls_Shoot(s_dolls, &flight, &struck);
+    check(found, "the shot");
+    if (found == 0)
+        return false;
+    force.speed *= SHOT_WHOLE;
+    check(FighterDoll_Push(struck.doll, throw_of(&hit, &force, swing, struck.place), NULL), "the push");
+    *place = units(struck.place);
+    return true;
+}
+
+/* ---- the life of a body ---- */
+
+/* A gibbed fighter, one that carries the frag tag and one that rises again leave no body. */
+static bool leaves_body(const SharedPlayer *player) {
+    const Shared_PlayerSettingsRecord *record = player->record;
+    const u16 type = player->actor.type;
+    if (player->roundResetWordB != 0 || type == g_fragTagModelId || type == g_playerSpecialModelIds[1] ||
+        type == g_playerSpecialModelIds[2])
+        return false;
+    if (g_gameSettings.counters.enabled != 0 && record->character == CHARACTER_TAL_SET)
+        return false;
+    return record->fragTagEnabled == 0 || g_gameSettings.counters.m_bFragTagOn == 0;
+}
+
+/* Fills what a body falls with. False when the player shows no model that can. */
+static bool dress_fallen(Fallen *fallen, SharedPlayer *player, CVector3 before) {
+    if (player->record->look != 0) {
+        if (!Fighter_DeathOf(player, before, &fallen->look))
+            return false;
+        fallen->key = GEOMETRY_PACK_KEY + (uint32_t)fallen->look.number;
+        return true;
+    }
+    static MoTechPose previous[BONES];
+    const BoxContactPartTable *table = bones_of(player, &fallen->key);
+    const Record *records = records_of(player);
+    if (table == NULL || records == NULL)
+        return false;
+    fallen->base = make_base(table, records);
+    const MoTechVec3 moved = motech_vec3_sub(metres(player->actor.position0), metres(before));
+    for (int32_t i = 0; i < table->count; ++i)
+        previous[i] = (MoTechPose){motech_vec3_sub(fallen->base->bind[i].position, moved), fallen->base->bind[i].rotation};
+    fallen->look = (FighterDeath){.source = &fallen->base->source, .previous = previous, .current = fallen->base->bind};
+    return true;
+}
+
+static int start_doll(Fallen *fallen, const Life *life) {
+    const FighterFall fall = {.source = fallen->look.source,
+                              .previous = fallen->look.previous,
+                              .current = fallen->look.current,
+                              .rate = {GAME_TICK_HZ / GAME_TICKS_PER_FRAME, MOTECH_NS_PER_SECOND},
+                              .struck = life->struck ? &life->where : NULL};
+    int status = FighterDoll_Start(Fighter_FallenWorld(), &fall, &fallen->doll);
+    while (status == MOTECH_ERR_FULL && s_count > 0) {
+        end_oldest();
+        status = FighterDoll_Start(Fighter_FallenWorld(), &fall, &fallen->doll);
+    }
+    return status;
+}
+
+static void throw_fallen(const Fallen *fallen, const Life *life) {
+    if (life->blast.impulse > 0.0f)
+        check(FighterDoll_Blast(fallen->doll, &life->blast), "the blast");
+    if (motech_vec3_length(life->velocity) > 0.0f)
+        check(FighterDoll_Push(fallen->doll, limited(life->velocity, life->most), &life->where), "the push");
+}
+
+static void fall(SharedPlayer *player, Life *life) {
+    Fallen *fallen = calloc(1, sizeof *fallen);
+    if (fallen == NULL)
+        G_Fatal("Fighter: no memory for a body");
+    if (!dress_fallen(fallen, player, life->place)) {
+        free(fallen);
+        return; /* its actor plays the death alone */
+    }
+    const int status = start_doll(fallen, life);
+    if (status != MOTECH_OK)
+        G_Fatal("Fighter: the ragdoll of model %u did not start (%s)", fallen->key, motech_status_name(status));
+    const uint32_t count = fallen->look.source->joint_count;
+    fallen->player = player;
+    fallen->record = *player->record;
+    fallen->variation = player->actor.renderPass;
+    fallen->start_y = player->actor.position0.y;
+    fallen->records = calloc(count, sizeof *fallen->records);
+    fallen->turns = calloc(count, sizeof *fallen->turns);
+    if (fallen->records == NULL || fallen->turns == NULL)
+        G_Fatal("Fighter: no memory for a body of %u bones", count);
+    for (uint32_t i = 0; i < count; ++i)
+        fallen->turns[i] = motech_quat_identity();
+    Geometry_ModelBlockWrite(fallen->block, fallen->key);
+    fallen->node = (CacheResourceNode){.data = fallen->block, .references = 1, .flags = NODE_IN_USE};
+    s_fallen[s_count++] = fallen;
+    throw_fallen(fallen, life);
+    life->hidden = true;
+}
+
+static void drive_fallen(Fallen *fallen) {
+    if (FighterDoll_Limp(fallen->doll))
+        return;
+    const uint32_t count = fallen->look.source->joint_count;
+    if (fallen->look.rig != NULL)
+        check(FighterRig_Death(fallen->look.rig, fallen->age, fallen->turns, count), "the death animation");
+    else if (fallen->player != NULL)
+        base_turns(fallen);
+    check(FighterDoll_Drive(fallen->doll, fallen->turns, count), "the drive");
+}
+
+/* Writes what is drawn: the bone records, the box around them and the light of their place. */
+static void show_fallen(Fallen *fallen, float sunk) {
+    static MoTechPose joints[MOTECH_SKELETON_MAX_JOINTS];
+    const uint32_t count = fallen->look.source->joint_count;
+    check(FighterDoll_Joints(fallen->doll, joints, count), "the joints");
+    CVector3 low = {INFINITY, INFINITY, INFINITY}, high = {-INFINITY, -INFINITY, -INFINITY};
+    for (uint32_t i = 0; i < count; ++i) {
+        joints[i].position.y -= sunk;
+        const CVector3 at = units(joints[i].position);
+        low = (CVector3){fminf(low.x, at.x - CULL_UNITS), fminf(low.y, at.y - CULL_UNITS), fminf(low.z, at.z - CULL_UNITS)};
+        high = (CVector3){fmaxf(high.x, at.x + CULL_UNITS), fmaxf(high.y, at.y + CULL_UNITS), fmaxf(high.z, at.z + CULL_UNITS)};
+    }
+    fallen->bounds = (Box){low, high};
+    if (fallen->look.rig != NULL)
+        Fighter_LookRecords(&fallen->look, joints, fallen->records);
+    else
+        base_records(fallen, joints);
+    CVector3 middle = {0.5f * (low.x + high.x), 0.5f * (low.y + high.y), 0.5f * (low.z + high.z)};
+    Scene_SampleWorldLighting(&g_world, &middle, &fallen->lighting);
+}
+
+/* False once the body has to go: its time is over, it fell out of the level or a live reload took its model. */
+static bool keep_fallen(Fallen *fallen, int fade) {
+    MoTechVec3 middle;
+    check(FighterDoll_Middle(fallen->doll, &middle), "the place");
+    if (middle.y < fallen->start_y / UNITS - LOST_METRES || !Geometry_ModelHeld(fallen->key))
+        return false;
+    const float left = (float)fade - fallen->age;
+    const bool goes = fade > 0;
+    if (goes && left <= 0.0f)
+        return false;
+    const bool sinks = goes && left < SINK_SECONDS;
+    const bool rests = FighterDoll_Rests(fallen->doll);
+    if (!fallen->still || !rests || sinks)
+        show_fallen(fallen, sinks ? SINK_METRES * (1.0f - left / SINK_SECONDS) : 0.0f);
+    fallen->still = rests && !sinks;
+    return true;
+}
+
+/* Starts the bodies of those who died in this frame and keeps what the next one compares with. */
+static void watch_players(bool on) {
+    for (SharedPlayer *player = g_transientPlayerList; player != NULL; player = player->next) {
+        Life *life = life_of(player);
+        if (on && life->player == player && life->health > 0 && player->health == 0 && leaves_body(player))
+            fall(player, life);
+        *life = (Life){.player = player, .health = player->health, .place = player->actor.position0,
+                       .hidden = life->hidden && player->health == 0};
+    }
+}
+
+void Fighter_FallenStep(void) {
+    const bool on = G_OptionToggle("g_ragdoll");
+    const int fade = G_OptionInt("g_corpsefade");
+    if (!on)
+        end_all();
+    watch_players(on);
+    if (s_count == 0)
+        return;
+    for (size_t i = 0; i < s_count; ++i) {
+        drive_fallen(s_fallen[i]);
+        s_fallen[i]->age += FRAME_SECONDS;
+    }
+    check(FighterDolls_Step(s_dolls, FRAME_SECONDS), "the step");
+    for (size_t i = s_count; i-- > 0;) {
+        if (!keep_fallen(s_fallen[i], fade))
+            end_fallen(i);
+    }
+}
+
+void Fighter_DrawFallen(GameplayCamera *view) {
+    for (size_t i = 0; i < s_count; ++i) {
+        Fallen *fallen = s_fallen[i];
+        if (Visdata_TestBoxAgainstFrustum((void *)&view->clipPlanes, &fallen->bounds) == 0)
+            continue;
+        Geometry_InvalidateMaterialKeys();
+        TextLoad_ResetTextureCache();
+        Geometry_PoseOwner(fallen);
+        Geometry_DrawFallenParts((void **)&fallen->node, &fallen->record, fallen->records, &fallen->lighting,
+                                 fallen->variation);
+        Geometry_PoseOwner(NULL);
+    }
+}

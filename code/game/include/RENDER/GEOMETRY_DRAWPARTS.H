@@ -116,6 +116,18 @@ void Geometry_DrawCharacterParts(void **resource, struct SharedPlayer *owner, vo
                                  int32_t variation);
 
 /**
+ * Draws the body of a dead character with the parts its record asks for and none of a fade, a bonus or a glow.
+ * @param resource Cache handle of the model resource.
+ * @param record The settings record its player had as it died.
+ * @param matrix The bone records.
+ * @param lights Light record.
+ * @param variation Texture variation: from 0 up, or R_VARIATION_CYCLE or GEOMETRY_VARIATION_FLICKER.
+ */
+struct Shared_PlayerSettingsRecord;
+void Geometry_DrawFallenParts(void **resource, const struct Shared_PlayerSettingsRecord *record, void *matrix, void *lights,
+                              int32_t variation);
+
+/**
  * Draws one sweep of the parts of a model key.
  * @param key Cartridge source key of a loaded model.
  * @param draw Look and placement of the draw.

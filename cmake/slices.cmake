@@ -131,7 +131,7 @@ function(rage_define_slices sdl_target)
         EXCLUDE "code/game/src/.*/(tests|TESTS)/"
         RECURSE PLAIN)
     rage_slice_library(rw_level GLOB code/level/*.c)
-    rage_slice_library(rw_fighter GLOB code/fighter/*.c LINK motech_animation motech_physics)
+    rage_slice_library(rw_fighter GLOB code/fighter/*.c LINK motech_animation motech_physics motech_character_blend)
     rage_slice_library(rw_trials GLOB code/trials/*.c)
     rage_slice_library(rw_modes GLOB code/modes/*.c LINK motech_gamemode)
     # The bridge reads the records of the game. -idirafter makes their older headers system headers.

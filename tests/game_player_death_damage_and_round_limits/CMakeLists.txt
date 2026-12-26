@@ -11,6 +11,7 @@ set(list_unit "${game}/ENGINE/CACHE/LIST/LIST.c")
 set(death_units "${game}/AI/PLAYER/PLAYER_DEATH.c" "${game}/FRONTEND/STAGE/BOSS_STATE.c" "${list_unit}")
 set(death_seams "${PROJECT_SOURCE_DIR}/tests/plain_match/plain_match.c")
 set(damage_units "${game}/ENGINE/EVENTS/EVENTS_APPLYDAMAGEEVENT.c")
+set(damage_seams "${PROJECT_SOURCE_DIR}/tests/fighter_body/fallen_fake.c")
 set(limit_units "${game}/AI/PLAYERAI/PLAYER_UPDATEFRAGTAGSELECTION.c")
 set(pool_units "${game}/OVLGAME/PLAYER/OVLGAME_INITIALIZEPLAYERPOOL.c" "${list_unit}")
 set_source_files_properties(${death_units} ${damage_units} ${limit_units} ${pool_units}

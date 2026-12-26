@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The ragdolls of pack characters: one physics world, one ground mesh for each ragdoll. It
- * works in metres and belongs to the picture alone. A status is MOTECH_OK or a negative
- * MoTechStatus.
+ * @module The ragdolls of fallen fighters: one physics world holds them all and the level around
+ * them, so they touch each other and the level. It works in metres. A status is MOTECH_OK or a
+ * negative MoTechStatus.
  */
 #ifndef FIGHTER_DOLL_H
 #define FIGHTER_DOLL_H
@@ -10,29 +10,64 @@
 #include <stddef.h>
 
 #include "assets/pack_fighter.h"
+#include "motech/character_blend.h"
 #include "motech/physics.h"
 
-typedef struct FighterDolls FighterDolls; /* the world of all ragdolls, at most 8 */
+/* The ragdolls a world holds. A settled one sleeps and costs a step nothing. */
+enum { FIGHTER_DOLLS_MOST = 128 };
+/* The mass a push is meant for, in kilograms. A heavier fighter flies less far. */
+#define FIGHTER_NOMINAL_MASS 70.0f
+
+typedef struct FighterDolls FighterDolls;
 typedef struct FighterDoll FighterDoll;
-int FighterDolls_Create(const MoTechPhysicsApi *api, FighterDolls **out);
+/* Gives the solid triangles whose box meets a box, in world metres and counter clockwise from
+ * outside. The arrays live until the next call. False when there is none. */
+typedef bool (*FighterGround)(const float low[3], const float high[3], MoTechLevelMesh *out);
+int FighterDolls_Create(const MoTechPhysicsApi *api, FighterGround ground, FighterDolls **out);
 void FighterDolls_Destroy(FighterDolls *dolls); /* ends every ragdoll too */
+/* Whole steps of the world, the rest is kept. It lays the level under every ragdoll that moves. */
+int FighterDolls_Step(FighterDolls *dolls, float seconds);
+/* Lays the level around a place, for a ray that looks for it there. */
+int FighterDolls_Near(FighterDolls *dolls, MoTechVec3 place, float reach);
+/* The world for a ray at the level, and the collision group the level is in. */
+MoTechCharacterWorld FighterDolls_World(const FighterDolls *dolls);
+uint32_t FighterDolls_LevelGroup(void);
+
 typedef struct FighterFall {
     /* it outlives the ragdoll */
     const Pack_Fighter *source;
     /* world places of all joints in metres, one built frame apart */
     const MoTechPose *previous, *current;
     MoTechTickRate rate; /* of the built frames */
-    /* world metres. It is copied. No triangle means nothing lies below */
-    const MoTechLevelMesh *ground;
+    /* where the killing hit struck, or null. The limb there goes limp first */
+    const MoTechVec3 *struck;
 } FighterFall;
+/* MOTECH_ERR_FULL when the world has no room for one more. */
 int FighterDoll_Start(FighterDolls *dolls, const FighterFall *fall, FighterDoll **out);
 void FighterDoll_End(FighterDoll *doll);
-/* Pulls the bones toward turns, one for each joint in the space of its parent. share scales the
- * strengths, 0 is limp. */
-int FighterDoll_Drive(FighterDoll *doll, const MoTechQuat *turns, size_t joint_count, float share);
-/* Whole steps of the ragdoll world, the rest is kept. */
-int FighterDolls_Step(FighterDolls *dolls, float seconds);
+/* Pulls the bones toward the death animation, one turn for each joint in the space of its parent.
+ * Call it once for each built frame. The pull weakens with each call. Once it is gone the ragdoll is
+ * limp and a call does nothing. */
+int FighterDoll_Drive(FighterDoll *doll, const MoTechQuat *turns, size_t joint_count);
+bool FighterDoll_Limp(const FighterDoll *doll);
+bool FighterDoll_Rests(const FighterDoll *doll); /* it settled and nothing woke it */
+/* Gives a fighter of the nominal mass a velocity. The bone at a place takes more of it, and a null
+ * place spreads it evenly. */
+int FighterDoll_Push(FighterDoll *doll, MoTechVec3 velocity, const MoTechVec3 *place);
+/* An explosion. Its impulse and max_impulse are metres in a second for the nominal mass. */
+int FighterDoll_Blast(FighterDoll *doll, const MoTechBlast *blast);
+typedef struct FighterShot {
+    MoTechVec3 from, to;
+    float speed; /* what it gives a fighter of the nominal mass, in metres in a second */
+} FighterShot;
+typedef struct FighterStruck {
+    FighterDoll *doll;
+    MoTechVec3 place, normal;
+} FighterStruck;
+/* Pushes the first ragdoll between two places at the point of the hit. 1 for a hit, 0 for a miss. */
+int FighterDolls_Shoot(FighterDolls *dolls, const FighterShot *shot, FighterStruck *out);
 /* World places of all joints. */
 int FighterDoll_Joints(const FighterDoll *doll, MoTechPose *joints, size_t joint_count);
+int FighterDoll_Middle(const FighterDoll *doll, MoTechVec3 *out); /* the place of the root bone */
 
 #endif

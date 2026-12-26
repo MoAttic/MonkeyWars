@@ -1,0 +1,68 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+#ifndef PORT_FIGHTER_FALLEN_H
+#define PORT_FIGHTER_FALLEN_H
+/**
+ * @module The bodies of the dead. A fighter that dies leaves a body of its own behind: a ragdoll that starts in the death
+ * animation, flies as the killing hit threw it and lies where it lands, while its player plays on. It holds for the base
+ * characters and for pack characters. Bodies touch the level and each other, stop projectiles and take their push.
+ *
+ * Three settings rule it. g_ragdoll 0 leaves the death to the animation alone. g_corpsefade is the seconds a body lies, 0
+ * takes it away when its player comes back, as the cartridge does, and -1 leaves it. g_footik stands the feet of a living
+ * pack character on steps and slopes.
+ */
+#include <stdbool.h>
+#include <stdint.h>
+
+#include "COMMON/VECTOR3.H"
+#include "fighter/fighter_doll.h"
+#include "fighter/fighter_pose.h"
+
+struct GameplayCamera;
+struct LevelActor;
+struct Shared_Particle;
+struct SharedPlayer;
+
+/* The table of the physics plugin. NULL ends every body and the world they lie in. */
+void Fighter_FallenBind(const MoTechPhysicsApi *physics);
+/* Takes every body and the ground under them away. Each level load calls it. */
+void Fighter_LevelLeft(void);
+/* Once for each frame the match runs, after its players and its projectiles moved. */
+void Fighter_FallenStep(void);
+/* True while a dead player is drawn and hit as a body of its own, so its actor is neither. */
+bool Fighter_HasFallen(const struct SharedPlayer *player);
+/* Tells that a player was placed. Its body stays behind, or goes with g_corpsefade 0. */
+void Fighter_FallenLeave(struct SharedPlayer *player);
+
+typedef struct FighterHit {
+    const struct LevelActor *damager; /* the projectile, the blast or the weapon that strikes */
+    CVector3 place;                   /* world units */
+    float health;                     /* points of health it costs */
+    float radius;                     /* world units it reaches */
+    bool blast;                       /* it hurts less farther out */
+} FighterHit;
+/* A hit on a player who still stands. The one that kills throws the body. */
+void Fighter_NoteHit(struct SharedPlayer *victim, const FighterHit *hit);
+/* A hit that reaches every body around it. */
+void Fighter_PushFallen(const FighterHit *hit);
+/* A projectile flew between two places. True when a body stopped it, with the place. The body took its push. */
+bool Fighter_FallenStops(const struct Shared_Particle *shot, CVector3 from, CVector3 to, CVector3 *place);
+void Fighter_DrawFallen(struct GameplayCamera *view);
+
+/* ---- between this module and the looks of pack characters (FIGHTER_BODY.c) ---- */
+
+/* The world of the ragdolls, made on first use. */
+FighterDolls *Fighter_FallenWorld(void);
+/* Ends the bodies that wear a look, before the look leaves the memory. */
+void Fighter_FallenDropLook(int number);
+typedef struct FighterDeath {
+    const Pack_Fighter *source;
+    const FighterRig *rig;
+    int number;
+    const MoTechPose *previous, *current; /* world places in metres, which live until the next call */
+} FighterDeath;
+/* How a pack character stands as it dies. before is where its feet were a frame ago. False when its look does not load. */
+bool Fighter_DeathOf(struct SharedPlayer *player, CVector3 before, FighterDeath *out);
+/* The packed bone records of a look from world places in metres. */
+void Fighter_LookRecords(const FighterDeath *look, const MoTechPose *joints, uint32_t (*records)[16]);
+
+#endif

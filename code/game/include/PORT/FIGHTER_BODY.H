@@ -21,7 +21,7 @@ struct LevelActor;
 /* Both tables come from the plugins of the start. Bind comes before the first match and Fighter_Shutdown at the end. */
 void Fighter_Bind(const MoTechAnimationApi *animation, const MoTechPhysicsApi *physics);
 void Fighter_Shutdown(void);
-/* Loads the look of a player that was just placed, starts its pose afresh and ends its ragdoll. Nothing for a base character. */
+/* Loads the look of a player that was just placed, starts its pose afresh and leaves its dead body behind. */
 void Fighter_Placed(struct SharedPlayer *player);
 typedef struct FighterBody {
     void **resource; /* a model block as the cache hands out, for the draw passes */

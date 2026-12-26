@@ -17,6 +17,8 @@
 #include "COMMON/LONE/COLLISION_CURRENT_ACTOR.H"
 #include "SYSTEM/CONTACT_EFFECT.H"
 #include "PORT/GAME_FAIL.H"
+#include "PORT/FIGHTER_FALLEN.H"
+#include "COMMON/CCOLLISIONINFO2_T.H"
 
 /* Updates a particle for one frame: halves the frame step for particles owned by a slowed object, measures its bounding
  * box, kills it or bounces it off its target when its type's rule says so (the German cartridge has a gentler rule
@@ -117,6 +119,39 @@ extern void Particle_Release(void *, void *);
 extern s32 Region_TestPolygonSlopeFlag(struct Node75 *polygon);
 
 extern unsigned char Region_GetModelBlendByte58(const u16 *);
+
+/* Whether a particle is a projectile that hits actors, as InstCol_ProcessEntityContacts asks. */
+static bool hits_actors(const Shared_Particle *particle) {
+    const CCollisionInfo2_t *settings = (const CCollisionInfo2_t *)&particle->collisionFlags;
+    return BITS_HAS(particle->flags, 0x100U) && settings->InstanceBehavior != 0 && BITS_HAS(settings->dwFlags, 0x10000U);
+}
+
+/* A projectile ends in the body of a dead fighter with the effect, the sound and the blast it has for flesh. It costs
+ * nobody health but those its blast reaches. A boomerang flies on. */
+static bool ends_in_fallen(Shared_Particle *particle) {
+    enum { FLESH = 4, BOOMERANG = 1044, BOOMERANG_CHARGED = 1069 };
+    CVector3 place;
+    if (!hits_actors(particle) || !Fighter_FallenStops(particle, particle->prevPos, particle->inst.pos, &place) ||
+        particle->inst.type == BOOMERANG || particle->inst.type == BOOMERANG_CHARGED) {
+        return false;
+    }
+    const EffectEntry *desc = particle->desc;
+    const struct Shared_ParticleEvents *events = Effect_PackRef(g_world.batchSlotPool.resource, desc->impactRef);
+    const s32 effect = events->effects[FLESH], model = events->particles[FLESH], sound = events->sounds[FLESH];
+    particle->inst.pos = place;
+    if (effect != 0xFFFF && BITS_HAS(g_effectCallbackFlags[effect].flags, 2U)) {
+        Events_DeliverContactEffect(particle, particle, effect, -1, place, VALUE_BITS(ContactEffectStyle, events->parameters[FLESH]));
+    }
+    if (model != 0xFFFF) {
+        Particle_SpawnChildEffect(particle, model, -8, 1);
+    }
+    if (sound != 0xFFFF) {
+        G_SoundAt((s16)sound, place, (intptr_t)particle);
+    }
+    Particle_Release(&g_world.batchSlotPool, particle);
+    Particle_StopSound(particle);
+    return true;
+}
 
 /* Per-frame step of one live particle: sizes its culling box, resolves target hit and death, grows and spins it,
  * applies influence to nearby players, then runs the move and collision passes. */
@@ -327,6 +362,10 @@ void Particle_Update(Shared_Particle *particle) {
     }
     if (!BITS_HAS(particle->flags, 0x72000U)) {
         die = Unicol_MoveActorWithCollision(particle, particle->inst.pos, &particle->collisionFlags);
+        if (ends_in_fallen(particle)) {
+            g_frameElapsedTime = savedStep;
+            return;
+        }
         if (BITS_HAS(particle->inst.instanceFlags, 0x1000U)) {
             BITS_SET(particle->flags, 4U);
         } else {

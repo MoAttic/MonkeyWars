@@ -254,6 +254,8 @@ extern s32 g_gameLoopFrameCount;                          /* const */
 
 /* const */
 
+#include "PORT/FIGHTER_FALLEN.H"
+
 /* Initializes scene resources, actors, and game mode state. */
 void Scene_LoadLevelResources(void *table, s32 target, s32 allowTransition) {
     Shared_World *world = table;
@@ -358,6 +360,7 @@ void Scene_LoadLevelResources(void *table, s32 target, s32 allowTransition) {
     Scene_UnlockActiveSectionResources(table);
     (world->mode) = 0;
     Cache_WaitForResourceLoads(&g_resourceCacheWorker);
+    Fighter_LevelLeft();
     Scene_ReleaseCachedLevelData(table);
     Cache_DrainAndCompactResources(0);
     if ((world->level) != -1) {

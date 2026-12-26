@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The picture of pack characters: their loaded looks, one pose for each player, the ragdoll of a dead one and
- * the bone records the draw passes take. It reads the match and writes nothing back.
+ * @module The picture of pack characters: their loaded looks, one pose for each player and the bone records the draw
+ * passes take. It reads the match and writes nothing back. FIGHTER_FALLEN.c has the bodies of the dead.
  */
 #include <math.h>
 #include <stdint.h>
@@ -26,9 +26,11 @@
 #include "COMMON/WORLD.H"
 #include "MENU/GFX/COMBINE_CONFIGUREPRIMITIVERENDERFLAGS.H"
 #include "PORT/FIGHTER_BODY.H"
+#include "PORT/FIGHTER_FALLEN.H"
 #include "PORT/FIGHTER_SEAT.H"
 #include "PORT/GAME_AUDIO.H"
 #include "PORT/GAME_FAIL.H"
+#include "PORT/GAME_OPTIONS.H"
 #include "PORT/PREVIEW_STAGE.H"
 #include "RENDER/GEOMETRY_DRAWPARTS.H"
 #include "RENDER/GEOMETRY_MODEL.H"
@@ -38,6 +40,7 @@
 #include "fighter/fighter_doll.h"
 #include "fighter/fighter_pose.h"
 #include "motech/status.h"
+#include "qcommon/com_seat.h"
 #include "renderer/r_model.h"
 #include "ui/bay_fit.h"
 
@@ -50,7 +53,7 @@ extern R_ModelState g_selectPreviewState;
 extern MoTechSubViewportFit g_selectPreviewFit;
 
 enum {
-    SEATS = 8,
+    SEATS = COM_SEAT_MAX,
     BAYS = 4,
     PART_BONES = 22, /* the records a base gun or flag model may pick from */
     BASE_FLAG_BONE = 9,
@@ -60,9 +63,8 @@ enum {
 };
 static constexpr uint32_t CLIMB_BITS = 0x2000u; /* of the motion state */
 static constexpr uint32_t SWIM_BITS = 0x1000u;
-static constexpr float DRIVE_SECONDS = 0.5f;  /* the death clip has let go of the ragdoll by then */
 static constexpr float LONGEST_STEP = 0.25f;  /* a fighter that was not drawn for a while does not rush to catch up */
-static constexpr float GROUND_REACH = 3.0f;   /* metres */
+static constexpr float FEET_REACH = 1.0f;     /* metres around a fighter where a foot looks for ground */
 static constexpr float HALF_TURN = 3.14159265f;
 /* A bay shows the bust of a fighter, whatever its size: this share of the height of its head tag, and twice what stands over
  * the tag, so a high feather gets its room. The top of the fighter stands this share of the bay under the top of it. */
@@ -85,11 +87,9 @@ typedef struct Look {
 typedef struct Seat {
     SharedPlayer *player;
     FighterPose *pose;
-    FighterDoll *doll;
     Record *body;
     CacheResourceNode node;
     int number;
-    float fallen; /* seconds since the death */
     uint32_t frame;
     s32 health, gun_state, animation;
     uint32_t shots, hurts;
@@ -98,8 +98,7 @@ typedef struct Seat {
 } Seat;
 
 static const MoTechAnimationApi *s_animation;
-static const MoTechPhysicsApi *s_physics;
-/* By the place in the cast, grown as looks are asked for. Each look stays where it is, its rig and dolls point into it. */
+/* By the place in the cast, grown as looks are asked for. Each look stays where it is, its rig and the bodies of the dead point into it. */
 static Look **s_looks;
 static size_t s_look_slots;
 static Seat s_seats[SEATS], s_bays[BAYS];
@@ -118,17 +117,8 @@ static struct {
 static MoTechVec3 s_heads[BAYS];
 static float s_crowns[BAYS];
 static constexpr float LEAST_HEAD = 0.1f; /* metres, for a rig whose head tag lies at its feet */
-static FighterDolls *s_dolls;
-static uint32_t s_dolls_frame;
-
-static void end_doll(Seat *seat) {
-    if (seat->doll != NULL)
-        FighterDoll_End(seat->doll);
-    seat->doll = NULL;
-}
 
 static void drop_seat(Seat *seat) {
-    end_doll(seat);
     if (seat->pose != NULL)
         FighterPose_Destroy(seat->pose);
     free(seat->body);
@@ -155,6 +145,7 @@ static Look *look_slot(int number) {
 
 static void drop_look(int number) {
     Look *look = look_slot(number);
+    Fighter_FallenDropLook(number);
     for (int i = 0; i < SEATS + BAYS; ++i) {
         Seat *seat = i < SEATS ? &s_seats[i] : &s_bays[i - SEATS];
         if (seat->number == number)
@@ -201,7 +192,7 @@ void Fighter_Bind(const MoTechAnimationApi *animation, const MoTechPhysicsApi *p
     if (animation == NULL || physics == NULL)
         G_Fatal("Fighter_Bind: a plugin table is missing");
     s_animation = animation;
-    s_physics = physics;
+    Fighter_FallenBind(physics);
 }
 
 void Fighter_Shutdown(void) {
@@ -214,11 +205,8 @@ void Fighter_Shutdown(void) {
     s_looks = NULL;
     s_look_slots = 0;
     memset(s_rest, 0, sizeof s_rest);
-    if (s_dolls != NULL)
-        FighterDolls_Destroy(s_dolls);
-    s_dolls = NULL;
+    Fighter_FallenBind(NULL);
     s_animation = NULL;
-    s_physics = NULL;
 }
 
 /* The loaded look of a number, NULL for one that does not load, which is hidden then. A live reload releases the models, and
@@ -283,7 +271,6 @@ bool Fighter_PortraitReady(int number, int seat) {
 /* Makes a seat ready to wear a look, with a fresh pose. */
 static void dress(Seat *seat, int number, const Look *look) {
     if (seat->pose != NULL && seat->number == number) {
-        end_doll(seat);
         FighterPose_Reset(seat->pose);
         return;
     }
@@ -320,6 +307,7 @@ static void undress(SharedPlayer *player, Seat *seat) {
 
 void Fighter_Placed(SharedPlayer *player) {
     Seat *seat = seat_of(player);
+    Fighter_FallenLeave(player);
     if (player->record->look == 0) {
         drop_seat(seat);
         return;
@@ -360,10 +348,11 @@ static CVector3 apply(const float m[16], MoTechVec3 p) {
                       m[2] * p.x + m[6] * p.y + m[10] * p.z + m[14]};
 }
 
-static void write_body(Record *records, const Look *look, const MoTechPose *joints, const float world[16]) {
+static void write_records(Record *records, const FighterRig *rig, uint32_t count, const MoTechPose *joints,
+                          const float world[16]) {
     static float skin[MOTECH_SKELETON_MAX_JOINTS][16];
-    FighterRig_Skin(look->rig, joints, skin);
-    for (uint32_t j = 0; j < look->fighter.joint_count; ++j) {
+    FighterRig_Skin(rig, joints, skin);
+    for (uint32_t j = 0; j < count; ++j) {
         float out[16];
         for (int column = 0; column < 4; ++column) {
             for (int row = 0; row < 4; ++row) {
@@ -374,6 +363,16 @@ static void write_body(Record *records, const Look *look, const MoTechPose *join
         }
         GraphU64_PackFixedMatrix(out, records[j]);
     }
+}
+
+static void write_body(Record *records, const Look *look, const MoTechPose *joints, const float world[16]) {
+    write_records(records, look->rig, look->fighter.joint_count, joints, world);
+}
+
+void Fighter_LookRecords(const FighterDeath *look, const MoTechPose *joints, uint32_t (*records)[16]) {
+    float world[16];
+    place_matrix(world, (CVector3){0, 0, 0}, -HALF_TURN, FIGHTER_UNITS_PER_METRE); /* no turn, the places are world places */
+    write_records(records, look->rig, look->source->joint_count, joints, world);
 }
 
 static CVector3 tag_place(const Look *look, const MoTechPose *joints, const float world[16], Pack_TagId tag) {
@@ -403,33 +402,6 @@ static bool match_paused(void) {
     return g_world.frozen != 0 || g_gameSession.clockPaused != 0;
 }
 
-static void drive_doll(Seat *seat) {
-    static MoTechQuat turns[MOTECH_SKELETON_MAX_JOINTS];
-    const Look *look = s_looks[seat->number - PACK_CHARACTER_FIRST]; /* a dressed seat has its look */
-    const uint32_t count = look->fighter.joint_count;
-    const float share = seat->fallen < DRIVE_SECONDS ? 1.0f - seat->fallen / DRIVE_SECONDS : 0.0f;
-    if (FighterRig_Death(look->rig, seat->fallen, turns, count) != MOTECH_OK ||
-        FighterDoll_Drive(seat->doll, turns, count, share) != MOTECH_OK)
-        G_Fatal("Fighter: the ragdoll of character %d refused its drive", seat->number);
-}
-
-/* Once for each built frame, for all ragdolls together. */
-static void step_dolls(void) {
-    if (s_dolls == NULL || s_dolls_frame == g_gameFrameCounter)
-        return;
-    const float seconds = match_paused() ? 0.0f : seconds_since(s_dolls_frame);
-    s_dolls_frame = g_gameFrameCounter;
-    for (int i = 0; i < SEATS; ++i) {
-        Seat *seat = &s_seats[i];
-        if (seat->doll == NULL || seat->fallen > DRIVE_SECONDS)
-            continue; /* a ragdoll past its drive is limp */
-        seat->fallen += seconds;
-        drive_doll(seat);
-    }
-    if (FighterDolls_Step(s_dolls, seconds) != MOTECH_OK)
-        G_Fatal("Fighter: the ragdoll world did not step");
-}
-
 /* Joint places of the model, moved to where the player stands, in metres. */
 static void to_world(const MoTechPose *model, uint32_t count, CVector3 feet, float yaw, MoTechPose *out) {
     const MoTechQuat turn = motech_quat(0.0f, sinf((yaw + HALF_TURN) * 0.5f), 0.0f, cosf((yaw + HALF_TURN) * 0.5f));
@@ -441,32 +413,28 @@ static void to_world(const MoTechPose *model, uint32_t count, CVector3 feet, flo
     }
 }
 
-static void start_fall(Seat *seat, const Look *look) {
+bool Fighter_DeathOf(SharedPlayer *player, CVector3 before, FighterDeath *out) {
     static MoTechPose previous[MOTECH_SKELETON_MAX_JOINTS], current[MOTECH_SKELETON_MAX_JOINTS];
-    const LevelActor *actor = &seat->player->actor;
-    if (s_dolls == NULL) {
-        if (s_physics == NULL || FighterDolls_Create(s_physics, &s_dolls) != MOTECH_OK)
-            G_Fatal("Fighter: there is no ragdoll world");
-        s_dolls_frame = g_gameFrameCounter;
-    }
+    const Look *look;
+    Seat *seat = worn_by(player, &look);
+    if (seat == NULL)
+        return false;
     const uint32_t count = look->fighter.joint_count;
-    to_world(FighterPose_Before(seat->pose), count, actor->position0, actor->yaw, previous);
-    to_world(FighterPose_Joints(seat->pose), count, actor->position0, actor->yaw, current);
-    const float feet[3] = {actor->position0.x / FIGHTER_UNITS_PER_METRE, actor->position0.y / FIGHTER_UNITS_PER_METRE,
-                           actor->position0.z / FIGHTER_UNITS_PER_METRE};
-    float low[3], high[3];
-    for (int k = 0; k < 3; ++k) {
-        low[k] = feet[k] - GROUND_REACH;
-        high[k] = feet[k] + GROUND_REACH;
-    }
-    MoTechLevelMesh ground;
-    Fighter_Ground(low, high, &ground); /* no triangle means nothing lies below */
-    const FighterFall fall = {.source = &look->fighter, .previous = previous, .current = current,
-                              .rate = {GAME_TICK_HZ / GAME_TICKS_PER_FRAME, 1000000000u}, .ground = &ground};
-    if (FighterDoll_Start(s_dolls, &fall, &seat->doll) != MOTECH_OK)
-        G_Fatal("Fighter: the ragdoll of character %d did not start", seat->number);
-    seat->fallen = 0.0f;
-    drive_doll(seat);
+    to_world(FighterPose_Before(seat->pose), count, before, player->actor.yaw, previous);
+    to_world(FighterPose_Joints(seat->pose), count, player->actor.position0, player->actor.yaw, current);
+    *out = (FighterDeath){&look->fighter, look->rig, seat->number, previous, current};
+    return true;
+}
+
+/* Stands the feet of a walking fighter on the steps and slopes under them. */
+static void plant_feet(Seat *seat) {
+    const LevelActor *actor = &seat->player->actor;
+    const MoTechPose still = {{0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f, 1.0f}};
+    FighterDolls *dolls = Fighter_FallenWorld();
+    FighterStand stand = {.world = FighterDolls_World(dolls), .level = FighterDolls_LevelGroup()};
+    to_world(&still, 1, actor->position0, actor->yaw, &stand.model);
+    if (FighterDolls_Near(dolls, stand.model.position, FEET_REACH) != MOTECH_OK || FighterPose_Plant(seat->pose, &stand) < 0)
+        G_Fatal("Fighter: the feet of character %d found no ground to stand on", seat->number);
 }
 
 static float share_of(float speed) {
@@ -493,23 +461,18 @@ static void step_pose(Seat *seat, float seconds) {
                                 .pitch = player->pitch, .grounded = player->onGround != 0,
                                 .climbing = ((uint32_t)player->actor.motionState & CLIMB_BITS) != 0,
                                 .swimming = ((uint32_t)player->actor.motionState & SWIM_BITS) != 0,
-                                .shots = seat->shots, .hurts = seat->hurts};
+                                .dead = player->health == 0, .shots = seat->shots, .hurts = seat->hurts};
     if (FighterPose_Step(seat->pose, &input, seconds) != MOTECH_OK)
         G_Fatal("Fighter: the pose of character %d did not step", seat->number);
+    if (input.grounded && !input.climbing && !input.swimming && !input.dead && G_OptionToggle("g_footik"))
+        plant_feet(seat);
 }
 
-/* The joints and the world matrix that show the seat now: its ragdoll when it has one, else its pose. */
-static const MoTechPose *shown(Seat *seat, const Look *look, float world[16]) {
-    static MoTechPose fallen[MOTECH_SKELETON_MAX_JOINTS];
+/* The joints and the world matrix that show the seat now. */
+static const MoTechPose *shown(const Seat *seat, float world[16]) {
     const LevelActor *actor = &seat->player->actor;
-    if (seat->doll == NULL) {
-        place_matrix(world, actor->position0, actor->yaw, FIGHTER_UNITS_PER_METRE);
-        return FighterPose_Joints(seat->pose);
-    }
-    if (FighterDoll_Joints(seat->doll, fallen, look->fighter.joint_count) != MOTECH_OK)
-        G_Fatal("Fighter: the ragdoll of character %d has no joints", seat->number);
-    place_matrix(world, (CVector3){0, 0, 0}, -HALF_TURN, FIGHTER_UNITS_PER_METRE); /* ragdoll places are world places already */
-    return fallen;
+    place_matrix(world, actor->position0, actor->yaw, FIGHTER_UNITS_PER_METRE);
+    return FighterPose_Joints(seat->pose);
 }
 
 bool Fighter_BodyOf(SharedPlayer *player, FighterBody *out) {
@@ -519,18 +482,12 @@ bool Fighter_BodyOf(SharedPlayer *player, FighterBody *out) {
     Seat *seat = worn_by(player, &look);
     if (seat == NULL)
         return false;
-    step_dolls();
     const bool fresh = seat->frame != g_gameFrameCounter;
-    if (seat->doll == NULL) {
-        const bool died = player->health == 0 && seat->health > 0 && !player->roundResetWordB;
-        step_pose(seat, fresh && !match_paused() ? seconds_since(seat->frame) : 0.0f);
-        if (died)
-            start_fall(seat, look);
-    }
+    step_pose(seat, fresh && !match_paused() ? seconds_since(seat->frame) : 0.0f);
     seat->health = player->health;
     seat->frame = g_gameFrameCounter;
     float world[16];
-    const MoTechPose *joints = shown(seat, look, world);
+    const MoTechPose *joints = shown(seat, world);
     write_body(seat->body, look, joints, world);
     write_part(seat->gun, &player->actor, BASE_GUN_BONE, tag_place(look, joints, world, PACK_TAG_WEAPON));
     write_part(seat->flag, &player->actor, BASE_FLAG_BONE, tag_place(look, joints, world, PACK_TAG_FLAG));
@@ -549,7 +506,7 @@ CVector3 Fighter_GunShift(const LevelActor *actor, int bone) {
             continue;
         const Look *look = s_looks[seat->number - PACK_CHARACTER_FIRST];
         float world[16], base[16];
-        const MoTechPose *joints = shown(seat, look, world);
+        const MoTechPose *joints = shown(seat, world);
         const CVector3 gun = tag_place(look, joints, world, PACK_TAG_WEAPON);
         Graphu64_UnpackFixedMatrix(base, (uint8_t *)actor->animationMatrices + BASE_GUN_BONE * sizeof(Record));
         return (CVector3){gun.x - base[12], gun.y - base[13], gun.z - base[14]};
@@ -568,7 +525,7 @@ bool Fighter_PlayCue(SharedPlayer *player, const char *cue) {
     const uint32_t sound = S_PackCue(character->pack, S_OWNER_CHARACTER, character->id, cue);
     if (sound != 0) { /* a cue the pack lists as missing is silent */
         float world[16];
-        const MoTechPose *joints = shown(seat, look, world);
+        const MoTechPose *joints = shown(seat, world);
         G_SoundAt(sound, tag_place(look, joints, world, PACK_TAG_CHEST), -1);
     }
     return true;

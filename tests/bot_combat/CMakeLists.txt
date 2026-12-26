@@ -27,7 +27,8 @@ target_sources(test_bot_barrel_actors PRIVATE "${game}/AI/BARREL/BARREL_SPAWNACT
 target_sources(test_bot_child_effect PRIVATE "${game}/ENGINE/PARTICLE/PARTICLE_SPAWNCHILDEFFECT.c")
 target_sources(test_bot_close_combat PRIVATE "${game}/AI/NAV/COMBAT/COMBAT.c")
 target_sources(test_bot_fire_aim PRIVATE "${game}/AI/PLAYERAI/PLAYERAI.c" "${game}/FRONTEND/RANDOM/FIGHTER_SEAT.c"
-    "${PROJECT_SOURCE_DIR}/tests/fighter_seat/cast_fake.c" "${PROJECT_SOURCE_DIR}/tests/fighter_body/body_fake.c")
+    "${PROJECT_SOURCE_DIR}/tests/fighter_seat/cast_fake.c" "${PROJECT_SOURCE_DIR}/tests/fighter_body/body_fake.c"
+    "${PROJECT_SOURCE_DIR}/tests/fighter_body/fallen_fake.c")
 target_link_libraries(test_bot_fire_aim PRIVATE motech_core)
 foreach(target test_bot_child_effect test_bot_close_combat test_bot_fire_aim test_bot_barrel_actors)
     target_compile_options(${target} PRIVATE -fno-strict-aliasing -ffunction-sections -fdata-sections)

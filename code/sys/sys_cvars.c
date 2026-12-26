@@ -123,6 +123,11 @@ static const SysCvarRow table[] = {
     RANGE("in_controlScheme", "2", 0, 2),
     TOGGLE("g_fragTagBug", "0"),
     TOGGLE("g_flyoverRun", "0"),
+    /* The bodies of the dead (game PORT/FIGHTER_FALLEN.H), by the names DutyFree2000 has for them: ragdolls on or off,
+     * the seconds a body lies (0 until its player comes back, -1 for ever) and feet that stand on steps and slopes. */
+    TOGGLE("g_ragdoll", "1"),
+    RANGE("g_corpsefade", "600", -1, 86400),
+    TOGGLE("g_footik", "0"),
     /* The showcase controls (game PORT/SHOWCASE.H): hold the intro, cycle the lighting and the view in seconds, and
      * set the length of a bots only demo. */
     SESSION_RANGE("g_introLoop", 1),

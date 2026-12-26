@@ -40,7 +40,8 @@ set_source_files_properties(${units} PROPERTIES
     COMPILE_OPTIONS "-w;${RAGE_ORIGINAL_C_WARNING_FLAGS}")
 
 add_executable(test_game_ai_team_modes test_main.c test_world.c test_capture.c test_tag.c test_team_bot.c
-    test_determinism.c "${PROJECT_SOURCE_DIR}/tests/plain_match/plain_match.c" ${units})
+    test_determinism.c "${PROJECT_SOURCE_DIR}/tests/plain_match/plain_match.c"
+    "${PROJECT_SOURCE_DIR}/tests/fighter_body/fallen_fake.c" ${units})
 target_include_directories(test_game_ai_team_modes PRIVATE "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}/tests")
 target_compile_definitions(test_game_ai_team_modes PRIVATE NON_MATCHING VERSION_US_REV1 _LANGUAGE_C)
 # The game headers are older C than the test's own units.

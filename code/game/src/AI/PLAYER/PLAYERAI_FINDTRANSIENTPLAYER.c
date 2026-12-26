@@ -1,6 +1,7 @@
 #include "PORT/MENU_SEAM.H"
 #include "COMMON/GAMEPLAY_SETTINGS.H"
 #include "PORT/HUMAN_SEAT.H"
+#include "PORT/FIGHTER_FALLEN.H"
 #include "COMMON/OBJRECV5.H"
 #include <stddef.h>
 #include "abi.h"
@@ -399,7 +400,8 @@ void Playerai_UpdatePlayerRenderResources(void *pool, void *world) {
         ((SharedPlayer *)node)->weapon.eyeHeight = 0;
         if (!InstHdr_CanActorReceiveInteraction(node)) continue;
         if (scene->interactiveCount < 512) scene->interactive[scene->interactiveCount++] = node;
-        if (scene->moverCount < 128) scene->movers[scene->moverCount++] = node;
+        /* A dead player whose body fell is hit where the body lies, not where its actor still stands. */
+        if (scene->moverCount < 128 && !Fighter_HasFallen(node)) scene->movers[scene->moverCount++] = node;
     }
 }
 
@@ -430,6 +432,7 @@ void Playerai_DrawPlayersForView(void *world, void *view) {
 #line 435
         } while (cur != 0);
     }
+    Fighter_DrawFallen(view);
     Geometry_FlushModelBatch();
 }
 

@@ -14,6 +14,8 @@
 #include "COMMON/VECTOR4F.H"
 #include "COMMON/WORLD.H"
 #include "PORT/FIGHTER_BODY.H"
+#include "PORT/FIGHTER_FALLEN.H"
+#include "PORT/GAME_OPTIONS.H"
 #include "PORT/FIGHTER_SEAT.H"
 #include "PORT/GAME_AUDIO.H"
 #include "PORT/PREVIEW_STAGE.H"
@@ -45,15 +47,13 @@ struct FighterPose {
 static struct FighterRig s_rig;
 static struct FighterPose s_pose;
 static FighterInput s_input;
-static int s_falls, s_sounds;
-static uint64_t s_rate;
+static int s_sounds;
 static CVector3 s_heard;
 enum { CAST = 40 }; /* more characters than looks are kept loaded */
 static bool s_held[CAST];
 static Pack_Character s_cast[CAST];
 static int s_broken = -1; /* the place in the cast of a character that does not load */
 static int s_tries;       /* how often it was tried */
-static float s_low[3], s_high[3];
 
 _Noreturn void G_Fatal(const char *format, ...) {
     va_list args;
@@ -158,42 +158,50 @@ void FighterRig_Tag(const FighterRig *rig, const MoTechPose *joints, Pack_TagId 
     if (tag == PACK_TAG_HEAD)
         out->position = (MoTechVec3){0, 1.8432f, 0.1f}; /* the nose, the second joint */
 }
-int FighterDolls_Create(const MoTechPhysicsApi *api, FighterDolls **out) {
+/* The bodies of the dead are elsewhere. This one counts what they are told. */
+static int s_left, s_dropped, s_planted;
+static bool s_feet;
+void Fighter_FallenBind(const MoTechPhysicsApi *api) {
     (void)api;
-    *out = (FighterDolls *)&s_rig;
-    return MOTECH_OK;
 }
-void FighterDolls_Destroy(FighterDolls *dolls) {
+void Fighter_FallenLeave(SharedPlayer *player) {
+    (void)player;
+    s_left++;
+}
+void Fighter_FallenDropLook(int number) {
+    (void)number;
+    s_dropped++;
+}
+FighterDolls *Fighter_FallenWorld(void) {
+    return (FighterDolls *)&s_rig;
+}
+MoTechCharacterWorld FighterDolls_World(const FighterDolls *dolls) {
     (void)dolls;
+    return (MoTechCharacterWorld){0};
 }
-int FighterDoll_Start(FighterDolls *dolls, const FighterFall *fall, FighterDoll **out) {
-    (void)dolls;
-    s_falls++;
-    s_rate = fall->rate.ticks;
-    *out = (FighterDoll *)&s_pose;
+uint32_t FighterDolls_LevelGroup(void) {
+    return 2;
+}
+int FighterDolls_Near(FighterDolls *dolls, MoTechVec3 place, float reach) {
+    (void)dolls, (void)reach;
+    Test_Check(fabsf(place.x - 1) < 0.001f && fabsf(place.y - 2) < 0.001f && fabsf(place.z - 3) < 0.001f,
+               "the ground is asked for in metres where the fighter stands");
     return MOTECH_OK;
 }
-void FighterDoll_End(FighterDoll *doll) {
-    (void)doll;
+int FighterPose_Plant(FighterPose *pose, const FighterStand *stand) {
+    (void)pose;
+    Test_Check(stand->level == 2 && fabsf(stand->model.position.y - 2) < 0.001f, "the feet look for the level");
+    s_planted++;
+    return 2;
 }
-int FighterDoll_Drive(FighterDoll *doll, const MoTechQuat *turns, size_t joint_count, float share) {
-    (void)doll, (void)turns, (void)joint_count, (void)share;
+struct MoTechEngine *Sys_Engine(void) {
+    return NULL;
+}
+int Sys_CvarInt(const MoTechCvarRegistry *registry, const char *name, int *value) {
+    (void)registry;
+    Test_Check(strcmp(name, "g_footik") == 0, "one setting is read");
+    *value = s_feet;
     return MOTECH_OK;
-}
-int FighterDolls_Step(FighterDolls *dolls, float seconds) {
-    (void)dolls, (void)seconds;
-    return MOTECH_OK;
-}
-int FighterDoll_Joints(const FighterDoll *doll, MoTechPose *joints, size_t joint_count) {
-    (void)doll;
-    memcpy(joints, s_pose.joints, joint_count * sizeof *joints);
-    return MOTECH_OK;
-}
-bool Fighter_Ground(const float low[3], const float high[3], MoTechLevelMesh *out) {
-    memcpy(s_low, low, sizeof s_low);
-    memcpy(s_high, high, sizeof s_high);
-    *out = (MoTechLevelMesh){0};
-    return false;
 }
 uint32_t S_PackCue(const char *pack, S_CueOwner kind, const char *owner, const char *cue) {
     (void)pack, (void)kind, (void)owner;
@@ -413,24 +421,32 @@ int main(void) {
     player.health = 60;
     g_gameFrameCounter++;
     Fighter_BodyOf(&player, &body);
-    Test_Check(s_input.hurts == 1 && s_falls == 0, "lost health is a hurt");
+    Test_Check(s_input.hurts == 1 && !s_input.dead, "lost health is a hurt");
+    Test_Check(s_planted == 0, "feet follow the animation alone");
+    s_feet = true;
+    player.onGround = 1;
+    g_gameFrameCounter++;
+    Fighter_BodyOf(&player, &body);
+    Test_Check(s_planted == 1, "g_footik stands the feet on the level");
+    player.onGround = 0;
+    Fighter_BodyOf(&player, &body);
+    Test_Check(s_planted == 1, "but not in the air");
+    player.onGround = 1;
     player.health = 0;
     g_gameFrameCounter++;
     Fighter_BodyOf(&player, &body);
-    g_gameFrameCounter++;
-    Fighter_BodyOf(&player, &body);
-    Test_Check(s_falls == 1 && s_rate == 30, "one ragdoll starts at the death, at the built frame rate");
-    Test_Check(fabsf(s_low[0] + 2) < 0.001f && fabsf(s_low[1] + 1) < 0.001f && fabsf(s_low[2]) < 0.001f &&
-                   fabsf(s_high[0] - 4) < 0.001f && fabsf(s_high[1] - 5) < 0.001f && fabsf(s_high[2] - 6) < 0.001f,
-               "the ground under a ragdoll reaches three metres around its feet");
-
-    player.health = 100;
+    Test_Check(s_input.dead && s_planted == 1, "a dead fighter plays its death, and its feet stay as they are");
+    FighterDeath death;
+    Test_Check(Fighter_DeathOf(&player, (CVector3){0, 200, 300}, &death), "a pack character can leave a body");
+    Test_Check(fabsf(death.current[0].position.x - 1) < 0.001f && fabsf(death.previous[0].position.x) < 0.001f &&
+                   fabsf(death.current[1].position.y - 3.8432f) < 0.001f,
+               "it starts in world metres, with the way it went in the last frame");
+    float skinned[JOINTS][16];
+    Fighter_LookRecords(&death, death.current, (uint32_t (*)[16])skinned);
+    Test_Check(stands_at(skinned[0], 100, 200, 300), "its records are in world units");
+    const int left = s_left;
     Fighter_Placed(&player);
-    player.health = 0;
-    player.roundResetWordB = 1;
-    g_gameFrameCounter++;
-    Fighter_BodyOf(&player, &body);
-    Test_Check(s_falls == 1, "a gibbed fighter gets no ragdoll");
+    Test_Check(s_left == left + 1, "a player who comes back leaves the body behind");
 
     /* One seat goes through the whole cast, as a player who flicks through it. */
     player.health = 100;

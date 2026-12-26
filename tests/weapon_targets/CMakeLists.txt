@@ -24,7 +24,8 @@ set(extent_units "${game}/MENU/ITEMS/BATCH/BATCH.c" "${game}/ENGINE/PARTICLE/PAR
     "${game}/ENGINE/CACHE/LIST/LIST.c" "${game}/ENGINE/GRAPHU64/BUILDDIRECTIONMATRIX.c"
     "${game}/DATA/NATIVE/canonical_globals.c" "${game}/DATA/NATIVE/resident.c" "${game}/DATA/NATIVE/runtime.c"
     "${game}/FRONTEND/RANDOM/FIGHTER_SEAT.c" "${PROJECT_SOURCE_DIR}/tests/fighter_seat/cast_fake.c"
-    "${PROJECT_SOURCE_DIR}/tests/fighter_body/body_fake.c")
+    "${PROJECT_SOURCE_DIR}/tests/fighter_body/body_fake.c"
+    "${PROJECT_SOURCE_DIR}/tests/fighter_body/fallen_fake.c")
 # The scene effect test runs the real pool setup and the real readers, and defines the two shared definitions itself.
 set(effect_extent_units "${game}/OVLGAME/EFFECT/EFFECT.c" "${game}/ENGINE/INSTANCE/GOBJINST/GAMEOBJECT_GETACTORHEIGHT.c")
 set_source_files_properties(${extent_units} ${effect_extent_units} PROPERTIES

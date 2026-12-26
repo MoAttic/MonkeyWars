@@ -45,7 +45,7 @@ void Geometry_DrawOwnerFilteredPass(void **resource, void *owner, void *matrix, 
 
 /** Context of the character part filter: the owner's profile and the three flags its state computed. */
 typedef struct CharacterFilter {
-    Shared_PlayerSettingsRecord *state;
+    const Shared_PlayerSettingsRecord *state;
     s32 hide;
     s32 bonus;
     s32 glow;
@@ -96,6 +96,15 @@ static void character_flags(struct SharedPlayer *owner, CharacterFilter *out) {
         out->glow = 1;
     if (g_matchRoundCounters.m_bCTFOn != 0 && out->state->fragTagEnabled == 1)
         out->bonus = 1;
+}
+
+/**
+ * Draws the body of a dead character with the parts its record asks for and none of a fade, a bonus or a glow.
+ */
+void Geometry_DrawFallenParts(void **resource, const struct Shared_PlayerSettingsRecord *record, void *matrix, void *lights,
+                              int32_t variation) {
+    CharacterFilter filter = {.state = record};
+    Geometry_DrawResourceParts(resource, matrix, 1, lights, variation, 0, character_filter, &filter);
 }
 
 /**

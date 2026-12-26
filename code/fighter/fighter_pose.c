@@ -3,7 +3,7 @@
  * @file fighter_pose.c
  * @brief The pose of pack characters. The motion clips blend by weights that move with time, pain
  * takes over the upper body once, shoot adds to it once, and two aim solves turn the chest and the
- * head to the pitch of the look.
+ * head to the pitch of the look. The feet may stand on the level under them.
  */
 #include "fighter/fighter_pose.h"
 
@@ -19,7 +19,8 @@ enum {
     MOVE_SWIM_FORWARD, MOVE_COUNT
 };
 /* The sample buffers: one for each motion, then these. */
-enum { SAMPLE_PAIN = MOVE_COUNT, SAMPLE_SHOOT, SAMPLE_RESULT, SAMPLE_COUNT };
+enum { SAMPLE_PAIN = MOVE_COUNT, SAMPLE_SHOOT, SAMPLE_DEATH, SAMPLE_RESULT, SAMPLE_COUNT };
+enum { LEGS_MOST = 4 };
 
 static const Pack_ClipId MOVE_CLIPS[MOVE_COUNT] = {
     PACK_CLIP_IDLE_BREATH,  PACK_CLIP_RUN,  PACK_CLIP_RUN_BACK, PACK_CLIP_STRAFE_LEFT,
@@ -37,6 +38,15 @@ constexpr float CHEST_WEIGHT = 0.8f;
 constexpr float HEAD_WEIGHT = 0.6f;
 constexpr float PITCH_MOST = 1.04719755f; /* 60 degrees */
 constexpr float STOPPED = -1.0f;          /* the time of a clip that does not play */
+constexpr float FOOT_ABOVE = 0.6f;        /* metres a foot looks for ground above and below it */
+constexpr float FOOT_BELOW = 0.4f;
+constexpr float KNEE_SOFTEN = 0.97f;      /* the share of a straight leg where the knee starts to ease */
+
+/* One leg: thigh, shin and foot, and the axis in the space of the shin that opens the knee. */
+typedef struct Leg {
+    uint32_t hip, knee, foot;
+    MoTechVec3 axis;
+} Leg;
 
 struct FighterRig {
     const MoTechAnimationApi *api;
@@ -47,12 +57,15 @@ struct FighterRig {
     float *under;             /* the weight of each joint below a layer of the upper body */
     MoTechTransform *scratch; /* one pose for the death clip */
     float (*inverse)[16];     /* the inverse bind matrices. The model itself goes to the renderer */
+    int32_t *parents;
+    Leg legs[LEGS_MOST];
+    size_t leg_count;
 };
 
 struct FighterPose {
     const FighterRig *rig;
     float weight[MOVE_COUNT], time[MOVE_COUNT];
-    float shoot, pain, portrait;
+    float shoot, pain, portrait, death;
     uint32_t shots, hurts;
     bool fresh;               /* no step since the reset */
     MoTechTransform *samples; /* SAMPLE_COUNT poses */
@@ -109,6 +122,34 @@ static int make_clip(FighterRig *rig, int id) {
     return status;
 }
 
+/* The first joint below another, or the count of joints when there is none. */
+static uint32_t child_of(const Pack_Fighter *source, uint32_t joint) {
+    uint32_t j = joint + 1;
+    while (j < source->joint_count && source->joints[j].parent != (int32_t)joint) {
+        j++;
+    }
+    return j;
+}
+
+/* A hinge of the lower body with a joint above and below it is a knee. It bends the foot back, so the turn that opens
+ * it goes around -x of a fighter that faces +z. */
+static void find_legs(FighterRig *rig) {
+    const Pack_Fighter *source = rig->source;
+    for (uint32_t i = 0; i < source->bone_count && rig->leg_count < LEGS_MOST; i++) {
+        const Pack_DollBone *bone = &source->bones[i];
+        const int32_t hip = source->joints[bone->joint].parent;
+        const uint32_t foot = child_of(source, bone->joint);
+        if (bone->kind != MOTECH_JOINT_HINGE || source->upper[bone->joint] > 0.0f || hip < 0 ||
+            foot == source->joint_count) {
+            continue;
+        }
+        const MoTechVec3 hinge = motech_quat_rotate(source->bind[bone->joint].rotation, bone->hinge);
+        rig->legs[rig->leg_count++] =
+            (Leg){(uint32_t)hip, bone->joint, foot,
+                  motech_vec3_scale(bone->hinge, hinge.x > 0.0f ? -1.0f : 1.0f)};
+    }
+}
+
 int FighterRig_Create(const MoTechAnimationApi *api, const Pack_Fighter *source, FighterRig **out,
                       char *why, size_t capacity) {
     if (out != nullptr) {
@@ -138,13 +179,17 @@ int FighterRig_Create(const MoTechAnimationApi *api, const Pack_Fighter *source,
     rig->under = calloc(joints, sizeof(*rig->under));
     rig->scratch = calloc(joints, sizeof(*rig->scratch));
     rig->inverse = calloc(joints, sizeof(*rig->inverse));
+    rig->parents = calloc(joints, sizeof(*rig->parents));
     int status = MOTECH_ERR_NOMEM;
     const char *reason = "no memory";
-    if (rig->under != nullptr && rig->scratch != nullptr && rig->inverse != nullptr) {
+    if (rig->under != nullptr && rig->scratch != nullptr && rig->inverse != nullptr &&
+        rig->parents != nullptr) {
         memcpy(rig->inverse, source->model.bind, joints * sizeof(*rig->inverse));
         for (uint32_t j = 0; j < joints; j++) {
             rig->under[j] = fmaxf(0.0f, 1.0f - source->upper[j]);
+            rig->parents[j] = source->joints[j].parent;
         }
+        find_legs(rig);
         const MoTechSkeletonDesc desc = {source->joints, joints};
         status = api->skeleton_create(api->self, &desc, &rig->skeleton);
         reason = "the skeleton is refused";
@@ -176,6 +221,7 @@ void FighterRig_Destroy(FighterRig *rig) {
     free(rig->under);
     free(rig->scratch);
     free(rig->inverse);
+    free(rig->parents);
     free(rig);
 }
 
@@ -225,6 +271,7 @@ void FighterPose_Reset(FighterPose *pose) {
     const Pack_Fighter *source = pose->rig->source;
     stand_idle(pose);
     pose->portrait = STOPPED;
+    pose->death = STOPPED;
     pose->fresh = true;
     memcpy(pose->joints, source->bind, source->joint_count * sizeof(*pose->joints));
     memcpy(pose->before, source->bind, source->joint_count * sizeof(*pose->before));
@@ -409,6 +456,7 @@ static int aim(FighterPose *pose, const AimAt *at, float pitch) {
 
 static int step_match(FighterPose *pose, const FighterInput *input, float seconds) {
     pose->portrait = STOPPED;
+    pose->death = STOPPED;
     move_weights(pose, input, seconds);
     pose->shoot = once(pose, PACK_CLIP_SHOOT, pose->shoot, seconds,
                        !pose->fresh && input->shots != pose->shots);
@@ -423,6 +471,33 @@ static int step_match(FighterPose *pose, const FighterInput *input, float second
     status = aim(pose, &CHEST_AIM, pitch);
     return status != MOTECH_OK ? status
                                : aim(pose, &HEAD_AIM, pitch);
+}
+
+/* death takes over from the motions that ran, plays once and holds its last frame. */
+static int step_death(FighterPose *pose, float seconds) {
+    const FighterRig *rig = pose->rig;
+    pose->death = pose->death < 0.0f ? 0.0f : fold(rig, PACK_CLIP_DEATH, pose->death + seconds);
+    const float share = fminf(pose->death / BLEND_SECONDS, 1.0f);
+    MoTechBlendLayer layers[MOVE_COUNT + 1];
+    size_t count = 0;
+    int status = sample(pose, PACK_CLIP_DEATH, pose->death, SAMPLE_DEATH);
+    for (int i = 0; status == MOTECH_OK && i < MOVE_COUNT; i++) {
+        if (pose->weight[i] > 0.0f && share < 1.0f) {
+            status = sample(pose, MOVE_CLIPS[i], pose->time[i], i);
+            layers[count++] =
+                (MoTechBlendLayer){buffer(pose, i), nullptr, pose->weight[i] * (1.0f - share), 0};
+        }
+    }
+    if (status != MOTECH_OK) {
+        return status;
+    }
+    layers[count++] = (MoTechBlendLayer){buffer(pose, SAMPLE_DEATH), nullptr, share, 0};
+    status = rig->api->blend(rig->api->self, rig->skeleton, layers, count,
+                             buffer(pose, SAMPLE_RESULT), rig->source->joint_count);
+    if (status == MOTECH_OK) {
+        place(pose);
+    }
+    return status;
 }
 
 /* portrait plays alone, with no aim. */
@@ -446,8 +521,9 @@ int FighterPose_Step(FighterPose *pose, const FighterInput *input, float seconds
     }
     const size_t bytes = pose->rig->source->joint_count * sizeof(*pose->joints);
     memcpy(pose->before, pose->joints, bytes);
-    const int status =
-        input->portrait ? step_portrait(pose, seconds) : step_match(pose, input, seconds);
+    const int status = input->portrait ? step_portrait(pose, seconds)
+                       : input->dead   ? step_death(pose, seconds)
+                                       : step_match(pose, input, seconds);
     if (status != MOTECH_OK) {
         return status;
     }
@@ -458,6 +534,40 @@ int FighterPose_Step(FighterPose *pose, const FighterInput *input, float seconds
     pose->shots = input->shots;
     pose->hurts = input->hurts;
     return MOTECH_OK;
+}
+
+int FighterPose_Plant(FighterPose *pose, const FighterStand *stand) {
+    if (pose == nullptr || stand == nullptr) {
+        return MOTECH_ERR_INVALID;
+    }
+    const FighterRig *rig = pose->rig;
+    const MoTechCharacterFigure figure = {rig->parents, buffer(pose, SAMPLE_RESULT),
+                                          rig->source->joint_count};
+    MoTechCharacterBlend living;
+    int status = motech_character_blend_init(&living, 1);
+    int planted = 0;
+    for (size_t i = 0; status >= 0 && i < rig->leg_count; i++) {
+        const Leg *leg = &rig->legs[i];
+        const MoTechCharacterFoot foot = {.leg = {.start = leg->hip,
+                                                  .middle = leg->knee,
+                                                  .end = leg->foot,
+                                                  .pole = motech_vec3(0.0f, 0.0f, 1.0f),
+                                                  .middle_axis = leg->axis,
+                                                  .soften = KNEE_SOFTEN,
+                                                  .weight = 1.0f},
+                                          .model = stand->model,
+                                          .up = motech_vec3(0.0f, 1.0f, 0.0f),
+                                          .above = FOOT_ABOVE,
+                                          .below = FOOT_BELOW,
+                                          .mask = stand->level};
+        status = motech_character_blend_foot(&living, &figure, &foot, &stand->world);
+        planted += status == 1 ? 1 : 0;
+    }
+    if (status < 0) {
+        return status;
+    }
+    place(pose);
+    return planted;
 }
 
 const MoTechPose *FighterPose_Joints(const FighterPose *pose) {

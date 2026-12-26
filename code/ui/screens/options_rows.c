@@ -218,17 +218,19 @@ static const OptRow k_credits_rows[] = {
 };
 static_assert(sizeof k_credits_rows / sizeof k_credits_rows[0] == OPT_CREDITS_SHOWN + 1, "a row for each line shown");
 
-#define PAGE(id, label, width, rows) \
-    {id, label, nullptr, 0, (width), rows, (int)(sizeof(rows) / sizeof((rows)[0])), false, 0.0f, 0.0f, 0.0f}
+/* The number of entries of a table. */
+#define ENTRIES(table) ((int)(sizeof(table) / sizeof((table)[0])))
+#define PAGE(id, label, width, table) {.owner = (id), .name = (label), .min_w = (width), .rows = (table), .count = ENTRIES(table)}
 /* The first page of the options: a pane 1060 by 708 pixels large at 1080 lines, with larger words and GO BACK set apart. */
-#define ROOT_PAGE(id, label, rows) \
-    {id, label, nullptr, 0, 235.6f, rows, (int)(sizeof(rows) / sizeof((rows)[0])), false, 17.6f, 1.15f, 3.8f}
+#define ROOT_PAGE(id, label, table)                                                                      \
+    {.owner = (id), .name = (label), .min_w = 235.6f, .rows = (table), .count = ENTRIES(table), .row_h = 17.6f, \
+     .letters = 1.15f, .back_gap = 3.8f}
 /* A page whose cursor opens on GO BACK, its last row. */
-#define BACK_PAGE(id, label, width, rows) \
-    {id, label, nullptr, 0, (width), rows, (int)(sizeof(rows) / sizeof((rows)[0])), true, 0.0f, 0.0f, 0.0f}
-#define TAB_PAGE(id, label, tabs_arr, width, rows) \
-    {id, label, (tabs_arr), (int)(sizeof(tabs_arr) / sizeof((tabs_arr)[0])), (width), rows, \
-     (int)(sizeof(rows) / sizeof((rows)[0])), false, 0.0f, 0.0f, 0.0f}
+#define BACK_PAGE(id, label, width, table) \
+    {.owner = (id), .name = (label), .min_w = (width), .rows = (table), .count = ENTRIES(table), .start_on_back = true}
+#define TAB_PAGE(id, label, tab_table, width, table)                                                    \
+    {.owner = (id), .name = (label), .tabs = (tab_table), .tab_count = ENTRIES(tab_table), .min_w = (width), \
+     .rows = (table), .count = ENTRIES(table)}
 
 static const OptPage k_pages[] = {
     PAGE(4, "Archive options", 280.0f, k_archive_rows),

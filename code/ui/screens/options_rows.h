@@ -94,17 +94,17 @@ typedef struct OptRow {
 
 /** One options screen: its owner id, optional tabs and its rows. */
 typedef struct OptPage {
-    int owner;
     const char *name;
     const char *const *tabs;
+    const OptRow *rows;
+    int owner;
     int tab_count;
     float min_w;
-    const OptRow *rows;
     int count;
+    float row_h;                    /**< Height of a row in design units, 0 for the row height of the theme. */
+    float letters;                  /**< How many times larger the words are than the theme's, 0 for 1. */
+    float back_gap;                 /**< Room in design units that sets the last row apart, 0 for none. */
     bool start_on_back;             /**< The cursor opens on the last row, GO BACK, in place of the first. */
-    float row_h;                   /**< Height of a row in design units, 0 for the row height of the theme. */
-    float letters;                 /**< How many times larger the words are than the theme's, 0 for 1. */
-    float back_gap;                /**< Room in design units that sets the last row apart, 0 for none. */
 } OptPage;
 
 /** The outputs of the machine, as the rows show them. */

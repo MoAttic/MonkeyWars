@@ -186,8 +186,10 @@ static int draw_sides(const Pane *pane, const Rows *rows)
     const MwuiRect b = pane->box;
     int status = MOTECH_OK;
     for (int step = 0; step < SIDE_STEPS; ++step) {
-        const float y0 = (float)(rows->first + (rows->last - rows->first) * step / SIDE_STEPS);
-        const float y1 = (float)(rows->first + (rows->last - rows->first) * (step + 1) / SIDE_STEPS);
+        /* whole pixel rows, so the steps meet without a gap */
+        const int from = rows->first + (rows->last - rows->first) * step / SIDE_STEPS;
+        const int to = rows->first + (rows->last - rows->first) * (step + 1) / SIDE_STEPS;
+        const float y0 = (float)from, y1 = (float)to;
         const float t = ((y0 + y1) * 0.5f - b.y0) / (b.y1 - b.y0);
         for (int i = 0; status == MOTECH_OK && i < rows->side; ++i) {
             const MoTechColor color = color_at(pane, t, pane->look->dark, edge_share(pane, (float)i));

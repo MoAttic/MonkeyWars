@@ -942,7 +942,7 @@ static void check_rack_edges(void) {
 /** A full table seats no further player, and no computer player takes the first seat. */
 static void check_full_table(void) {
     fresh_game();
-    for (int i = 0; i < 8; i++) {
+    for (int i = 0; i < COM_SEAT_MAX; i++) {
         g_gameSettings.playerSettings[i].enabled = 1;
         g_gameSettings.playerSettings[i].character = 3;
     }

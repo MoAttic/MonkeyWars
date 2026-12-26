@@ -25,8 +25,6 @@ static SharedPlayer g_carrier;
 static Shared_PlayerSettingsRecord g_record;
 static int g_impactType;
 
-/* The bytes of the player record the flag stand reads and writes. */
-enum { RECORD_CARRYING = 143, RECORD_TEAM = 146 };
 
 s32 InstHdr_GetActorType(void *actor) {
     (void)actor;
@@ -174,9 +172,8 @@ static uint64_t homecoming_scenario(int hz, int variant, int fill) {
 
     memset(&g_carrier, fill, sizeof g_carrier);
     g_record = (Shared_PlayerSettingsRecord){0};
-    u8 *record = (u8 *)&g_record;
-    record[RECORD_CARRYING] = 1;
-    record[RECORD_TEAM] = (u8)variant;
+    g_record.fragTagEnabled = 1;
+    g_record.rank = (u8)variant;
     g_carrier.record = &g_record;
     g_carrier.view = nullptr;
     g_carrier.next = nullptr;
@@ -197,7 +194,7 @@ static uint64_t homecoming_scenario(int hz, int variant, int fill) {
         }
         Test_Check(g_outside.calls[CALL_SCORE] <= 1, "a flag scores once");
         Digest_Float(distance);
-        Digest_Int(record[RECORD_CARRYING]);
+        Digest_Int(g_record.fragTagEnabled);
     }
     Test_Check(scoredAt >= 0.0f && scoredAt < 123.0f &&
                    scoredAt >= 123.0f - inputs[variant].speed * dt - 0.01f,

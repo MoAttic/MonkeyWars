@@ -26,6 +26,7 @@
 #include "ui/screens/options_rows.h"
 #include "ui/screens/pause_ids.h"
 #include "ui/screens/title_state.h"
+#include "ui/ui_scene.h"
 #include "ui/ui_screen.h"
 #include "weapon_select.h"
 
@@ -236,6 +237,12 @@ void Scene_LocateTextureResource(void *world, s32 sectionIndex, s32 *address, s3
     *size = 22;
 }
 
+/** A page of this test stands open at once. */
+bool UI_SceneSettled(int layer) {
+    (void)layer;
+    return true;
+}
+
 static int act(int owner, MwuiActionKind kind, int id, int delta) {
     const MwuiAction action = {.kind = kind, .id = id, .delta = delta};
     return G_MenuOptionsAction(owner, &action);
@@ -295,6 +302,9 @@ static void check_notice(void) {
                "the first selection alone is the gauntlet");
     s_match.selection = INT_MAX;
     Test_Check(G_PauseNoticeKind() == PAUSE_NOTICE_ARENA, "any other selection is an arena");
+    g_gameSettings.controllerMode = 1;
+    Test_Check(G_PauseNoticeKind() == PAUSE_NOTICE_TRIAL, "a one player match is a trial");
+    g_gameSettings.controllerMode = 0;
 
     Menu_SetQuickmatchOptionsTransition(INT_MIN);
     Test_Check(G_PauseNoticeKind() == PAUSE_NOTICE_BOX, "any nonzero mark is Quickmatch");

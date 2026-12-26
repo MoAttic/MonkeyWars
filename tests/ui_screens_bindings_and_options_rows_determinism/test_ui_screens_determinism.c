@@ -770,7 +770,7 @@ static void dialog_churn(void) {
 
 static void notice_variants(void) {
     open_settled(PAUSE_SCREEN_ROOT);
-    for (int kind = PAUSE_NOTICE_BOX; kind <= PAUSE_NOTICE_GAUNTLET; ++kind) {
+    for (int kind = PAUSE_NOTICE_BOX; kind <= PAUSE_NOTICE_TRIAL; ++kind) {
         s_view.notice = kind;
         const UI_ScreenDef *def = def_of(PAUSE_SCREEN_START);
         int focus = 0;
@@ -784,9 +784,9 @@ static void notice_variants(void) {
             TEST_CHECK(UI_ScreenTick(play) == MOTECH_OK);
     }
     /* A snapshot no tree can show is refused and leaves the stack alone. */
-    s_view.notice = PAUSE_NOTICE_GAUNTLET + 1;
+    s_view.notice = PAUSE_NOTICE_TRIAL + 1;
     TEST_CHECK(UI_ScreenOpen(PAUSE_SCREEN_START) == MOTECH_ERR_CONTRACT &&
-               UI_ScreenTop(UI_LAYER_NOTICE) == -1);
+               UI_ScreenTop(UI_LAYER_MENU) == PAUSE_SCREEN_ROOT);
     TEST_CHECK(UI_ScreenOpen(PAUSE_SCREEN_QUIT) == MOTECH_ERR_CONTRACT &&
                UI_ScreenTop(UI_LAYER_MENU) == PAUSE_SCREEN_ROOT);
     s_view.notice = PAUSE_NOTICE_BOX;

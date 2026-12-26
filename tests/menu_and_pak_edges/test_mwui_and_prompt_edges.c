@@ -225,8 +225,9 @@ static void broken_dimensions(void)
 static void audit_report_is_bounded(void)
 {
     static const MwuiTheme empty;
-    /* The name, the design size, one path a skin, every colour, the equal text colours and 11 spacings. */
-    enum { DEFECTS = 2 + (MWUI_SKIN_COUNT - 1) + MWUI_COLOR_COUNT + 1 + 11 - 1, ROOM = 2048 };
+    /* The name, the design size, one path a skin, every colour, the equal text colours, 10 spacings, the
+     * steps of the glass and its band. */
+    enum { DEFECTS = 2 + (MWUI_SKIN_COUNT - 1) + MWUI_COLOR_COUNT + 1 + 10 - 1 + MWUI_GLASS_STEPS + 1, ROOM = 4096 };
     static const int capacities[] = {INT_MIN, -1, 0, 1, 2, 17, 64, ROOM};
     static char report[ROOM + 8];
     for (size_t i = 0; i < sizeof capacities / sizeof capacities[0]; ++i) {

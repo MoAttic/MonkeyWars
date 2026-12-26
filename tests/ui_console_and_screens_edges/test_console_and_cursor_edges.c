@@ -416,25 +416,23 @@ static void check_frame(void)
     Test_Check(ConsoleFrame_Wrap(&panel) == &panel && ConsoleFrame_Wrap(nullptr) == nullptr,
                "without a console a page is itself");
 
-    ConsoleFrame frame = {.up = true, .portrait = -1, .badges = -3};
+    ConsoleFrame frame = {.up = true, .badges = -3};
     ConsoleFrame_Set(&frame);
     frame.up = false;
     Test_Check(ConsoleFrame_Get()->up, "the frame is copied");
     Test_Check(ConsoleFrame_Wrap(nullptr) == nullptr, "no page stays no page");
-    /* two nodes of glass and the arena window */
-    Test_Check(check_wrapped(ConsoleFrame_Wrap(&panel)) == 3, "no portrait, badge or word adds no node");
-    Test_Check(check_wrapped(ConsoleFrame_Wrap(&empty)) == 3, "a panel with no rows wraps");
+    /* the window on the fighter, the rack beside it and the window on the arena */
+    enum { BAYS = 2 + CONSOLE_RACK_NODES };
+    Test_Check(check_wrapped(ConsoleFrame_Wrap(&panel)) == BAYS, "no badge or word adds no node");
+    Test_Check(check_wrapped(ConsoleFrame_Wrap(&empty)) == BAYS, "a panel with no rows wraps");
 
-    frame = (ConsoleFrame){.up = true, .portrait = 0, .badges = INT_MAX, .badge = {1, 2, 3, 4, 5}};
+    frame = (ConsoleFrame){.up = true, .badges = INT_MAX, .badge = {1, 2, 3, 4, 5}};
     Test_Text(frame.heading, sizeof frame.heading, "HEADING");
     Test_Text(frame.name, sizeof frame.name, "NAME");
     Test_Text(frame.strap, sizeof frame.strap, "STRAP");
     ConsoleFrame_Set(&frame);
-    Test_Check(check_wrapped(ConsoleFrame_Wrap(&panel)) == 3 + 1 + CONSOLE_FRAME_BADGES + 4,
+    Test_Check(check_wrapped(ConsoleFrame_Wrap(&panel)) == BAYS + 4,
                "badges past the bay are not shown");
-    frame.turning = true;
-    ConsoleFrame_Set(&frame);
-    Test_Check(check_wrapped(ConsoleFrame_Wrap(&panel)) == 1 + CONSOLE_RACK_NODES + 1 + 4, "a turning fighter and rack");
 
     /* The console keeps 32 pages: the two above and thirty more. */
     static MwuiNode pages[31];

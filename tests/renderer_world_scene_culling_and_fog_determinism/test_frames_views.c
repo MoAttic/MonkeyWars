@@ -26,16 +26,22 @@ static void test_split_views(void) {
             char counted[96];
             Test_Text(counted, sizeof counted, "%zu passes for %u players at %ux%u",
                       list->pass_count, players, in.width, in.height);
-            Test_Check(list->pass_count == (size_t)players * 3u, counted);
+            /* The sky stays put when the camera moves, so only the first player's sky shares the view of its world. */
+            const size_t worlds = (size_t)players * 2u - 1u;
+            Test_Check(list->pass_count == worlds + (size_t)players * 2u, counted);
             for (uint32_t p = 0; p < players; ++p) {
                 const MoTechViewport rect = scene_split(&in, p);
-                const R_Pass *world = &list->passes[p];
-                const R_Pass *hud = &list->passes[(size_t)players + p];
-                const R_Pass *over = &list->passes[(size_t)players * 2u + p];
-                Test_Check(covers(world, rect) && covers(hud, rect) && covers(over, rect),
+                const R_Pass *world = &list->passes[(size_t)p * 2u];
+                const R_Pass *sky = p ? world - 1 : world;
+                const size_t first = p ? 0 : 1; /* the batch of the world after the sky */
+                const R_Pass *hud = &list->passes[worlds + p];
+                const R_Pass *over = &list->passes[worlds + (size_t)players + p];
+                Test_Check(covers(sky, rect) && covers(world, rect) && covers(hud, rect) &&
+                               covers(over, rect),
                            "every pass of a player stays in the player's rectangle");
-                Test_Check(!world->overlay && !scene_batch_state(world, 0)->depth_test &&
-                               scene_batch_state(world, 1)->depth_test && world->fog.enabled,
+                Test_Check(!sky->overlay && !scene_batch_state(sky, 0)->depth_test &&
+                               !world->overlay && scene_batch_state(world, first)->depth_test &&
+                               sky->fog.enabled && world->fog.enabled,
                            "sky then world, under fog");
                 Test_Check(!hud->overlay && !scene_batch_state(hud, 0)->depth_test &&
                                !scene_batch_state(hud, 0)->depth_write && !hud->fog.enabled &&

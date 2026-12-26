@@ -304,10 +304,11 @@ void Sys_FrameRequestQuit(void) {
 
 /* The option reads ask the engine for its cvar registry and hand it to Sys_CvarInt, which never
  * looks at it: a zeroed block stands for the engine. */
-/** The fighter in the pause bay is a picture, which no check here reads. */
+static const void *s_pauseFighter; /* the record of the fighter in the pause bay */
+
 void Menu_ShowPauseFighter(const struct Shared_PlayerSettingsRecord *record);
 void Menu_ShowPauseFighter(const struct Shared_PlayerSettingsRecord *record) {
-    (void)record;
+    s_pauseFighter = record;
 }
 
 /** The sweep ends at once: the page it leads to opens. */
@@ -570,6 +571,7 @@ static void seat_players(void) {
         s_players[i].controller = &g_controllerProfiles[i];
         s_players[i].view = (void *)&s_cameras[i];
         s_players[i].health = 100;
+        s_players[i].record = (void *)&g_gameSettings.playerSettings[i];
     }
     g_gameSession.menu[0].m_ActiveList.head = (void *)&s_players[0];
     g_gameSession.menu[0].m_TriangleSpin = 0;
@@ -770,9 +772,8 @@ static void every_player_pauses(void) {
                    "any player's Start opens the one pause bay");
         Test_Check(g_gameSettings.gameplayMenuOpen == 1 && s_players[player].selection == -1,
                    "the pausing player's menu state is reset");
-        /* The bay shows the first human seat, not the seat that pressed Start. */
-        Test_Check(ConsoleFrame_Get()->up && ConsoleFrame_Get()->portrait == 100,
-                   "the console shows the first human seat");
+        Test_Check(ConsoleFrame_Get()->up && s_pauseFighter == s_players[player].record,
+                   "the console shows the player who paused");
         Test_Check(act_pause(PAUSE_SCREEN_ROOT, MWUI_ACT_BACK, 0) == MOTECH_OK &&
                        !G_MatchPaused() && !ConsoleFrame_Get()->up,
                    "Back resumes");

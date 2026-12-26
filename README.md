@@ -42,6 +42,10 @@ Runs natively on **Linux**, **Windows**, and **Android**.
 2. Run it and select your *Turok: Rage Wars* cartridge copy.
 3. Launch MonkeyWars and adjust **Options** in the game.
 
+MonkeyWars keeps your cartridge copy in the `roms` folder of your user folder and never deletes it. When an update
+needs new game data, it extracts it again from that copy by itself. To read copies you keep in another folder, set
+`RAGE_EXTRA_ROM_DIR` to it. MonkeyWars only reads that folder.
+
 For project milestones, see [ROADMAP.md](ROADMAP.md). For building from source, see [docs/Building.md](docs/Building.md).
 
 ## License

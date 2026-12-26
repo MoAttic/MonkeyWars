@@ -34,7 +34,7 @@ run_game "$u" +exec session.cfg +set r_runline_nonexistent 1 >"$WORK/runline/out
 [ "$(grep -v '^\[info\] ' "$WORK/runline/err")" = "runline: unknown cvar: r_runline_nonexistent" ]
 [ "$(cat "$u/config/config.cfg")" = 'seta r_fpsUnlock "0"' ]
 
-# 2. Extract to STORE .pk3 and verify fast path (consumed ROM deleted, no rom.z64 retained).
+# 2. Extract to STORE .pk3 and verify fast path (the staged ROM is retained).
 u="$WORK/extract/user"
 rm -rf -- "$WORK/extract"
 mkdir -p "$WORK/extract"
@@ -45,10 +45,28 @@ pk3="$u/games/ragewars/fake-good.pk3"
 grep -aFq '"size":8388608' "$pk3" || grep -aFq '"size": 8388608' "$pk3"
 grep -aFq '"source_order": "z64"' "$pk3"
 [ -f "$u/logs/monkeywars.log" ]
+cmp -s "$u/roms/good.z64" "$FIXTURES/good.z64"
 before=$(stat -c '%Y.%y' "$pk3")
 run_game "$u" +quit
 after=$(stat -c '%Y.%y' "$pk3")
 [ "$before" = "$after" ]
+# A pack that is gone or out of date comes back from the retained ROM with no option and no prompt.
+rm -f -- "$pk3"
+run_game "$u" +quit
+[ -f "$pk3" ]
+cmp -s "$u/roms/good.z64" "$FIXTURES/good.z64"
+
+# 2b. The read-only extra ROM folder installs a pack and stays as it was.
+u="$WORK/extra/user"
+rm -rf -- "$WORK/extra"
+mkdir -p "$WORK/extra/library"
+cp -- "$FIXTURES/good.z64" "$WORK/extra/library/good.z64"
+chmod a-w "$WORK/extra/library/good.z64" "$WORK/extra/library"
+RAGE_EXTRA_ROM_DIR="$WORK/extra/library" run_game "$u" +quit
+[ -f "$u/games/ragewars/fake-good.pk3" ]
+[ ! -e "$u/roms/good.z64" ]
+cmp -s "$WORK/extra/library/good.z64" "$FIXTURES/good.z64"
+chmod u+w "$WORK/extra/library" "$WORK/extra/library/good.z64"
 
 # 3. Zipped ROMs (deflated and stored) extract cleanly to fake-good.pk3.
 for kind in zip zipstored; do
@@ -109,7 +127,11 @@ printf '\377' | dd of="$pk3" bs=1 seek=60 count=1 conv=notrunc 2>/dev/null
 run_game "$u" +quit
 run_game "$u" --rom "$FIXTURES/good.z64" +quit
 [ "$(od -An -tx1 -j60 -N1 "$pk3" | tr -d ' ')" != ff ]
-# A pack cut short has lost its directory, which a launch does see.
+# A pack cut short has lost its directory, which a launch does see: the retained ROM replaces it.
+dd if=/dev/null of="$pk3" bs=1 seek=60 2>/dev/null
+run_game "$u" +quit
+# With no ROM left the launch says the data is damaged.
+rm -rf -- "$u/roms"
 dd if=/dev/null of="$pk3" bs=1 seek=60 2>/dev/null
 rc=0
 err=$(run_game "$u" +quit 2>&1) || rc=$?

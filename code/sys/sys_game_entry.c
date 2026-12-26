@@ -236,6 +236,37 @@ static int missing_data(bool dialogs, const char *user, const InstAssets *assets
     return EXIT_USER;
 }
 
+/* The optional folder of ROMs the player keeps elsewhere. It is only read. nullptr when unset. */
+static const char *extra_rom_dir(void) {
+    return getenv("RAGE_EXTRA_ROM_DIR");
+}
+
+/* The one line about a pack this build still plays but that is older than its own, shown for a while over the menus. */
+enum { PACK_NOTICE_SECONDS = 15 };
+static struct {
+    char line[SYS_BOOT_TEXT_MAX + 1];
+    uint64_t until_ns; /* zero until the first frame that shows it */
+} pack_notice;
+
+static void pack_notice_set(const InstAssets *assets) {
+    (void)snprintf(pack_notice.line, sizeof pack_notice.line, "OLD GAME DATA. ADD YOUR %s ROM TO UPDATE",
+                   assets->dump->label);
+    pack_notice.until_ns = 0;
+    (void)fprintf(stderr, "%s: playing the older pack %s. Add your %s ROM to %s/roms to update it\n", inst_game.game,
+                  assets->cart, assets->dump->label, user_dir);
+}
+
+static void pack_notice_frame(void) {
+    if (!pack_notice.line[0])
+        return;
+    const uint64_t now = Sys_Nanoseconds();
+    if (!pack_notice.until_ns)
+        pack_notice.until_ns = now + PACK_NOTICE_SECONDS * 1000000000ull;
+    if (now >= pack_notice.until_ns)
+        pack_notice.line[0] = '\0';
+    UI_NoticeSet(pack_notice.line);
+}
+
 /**
  * Stages the ROM named by --rom into <user>/roms/ and runs the unified MoTech inbox pipeline.
  * Validates the ROM before staging so an invalid CLI --rom exits cleanly without cluttering roms/rejected/.
@@ -247,16 +278,13 @@ static int stage_cli_rom(const SysOptions *options, const char *user) {
         inst_rom_free(&rom);
         return EXIT_USER;
     }
-    /* Fast path: if this exact edition's verified .pk3 is already installed, skip re-extracting. */
+    /* A pack with a damaged payload passes the quick check of the inbox, so it goes here and is extracted again. The
+     * inbox keeps a sound one. */
     char existing_pk3[INST_PATH];
-    const InstDump *verified = nullptr;
     if (snprintf(existing_pk3, sizeof existing_pk3, "%s/games/%s/%s.pk3", user, inst_game.game_id, rom.dump->id) <
             (int)sizeof existing_pk3 &&
-        inst_assets_verify_pk3(&inst_game, existing_pk3, &verified, nullptr, 0) == INST_ASSETS_OK &&
-        verified == rom.dump) {
-        inst_rom_free(&rom);
-        return 0;
-    }
+        inst_assets_verify_pk3(&inst_game, existing_pk3, nullptr, nullptr, 0) == INST_ASSETS_DAMAGED)
+        (void)remove(existing_pk3);
     inst_rom_free(&rom);
     char err[512] = "";
     if (inst_inbox_stage_rom(user, options->rom, nullptr, 0, err, sizeof err) != 0) {
@@ -358,13 +386,13 @@ static bool first_run_import_cb(const char *rom_path, char *err, size_t err_cap,
     StartupBarProgress bar = {.plan = sys_boot_plan(true)};
     InstInboxResult res = {0};
     inst_import_set_font_hook(startup_font_hook, &bar.plan);
-    const int rc = inst_inbox_process(user_dir, &importer, 1, startup_bar_progress, &bar, &res);
+    const int rc = inst_inbox_process(user_dir, nullptr, &importer, 1, startup_bar_progress, &bar, &res);
     inst_import_set_font_hook(nullptr, nullptr);
     if (rc != 0) {
         (void)snprintf(err, err_cap, "%s", res.error[0] ? res.error : "Extraction failed");
         return false;
     }
-    if (res.installed_count == 0) {
+    if (res.installed_count + res.current_count == 0) {
         (void)snprintf(err, err_cap, "%s",
                  res.rejected_count ? res.rejected[0].reason : "Selected file is not a supported ROM");
         return false;
@@ -383,24 +411,29 @@ static bool startup_inbox_task(void *ctx) {
     const MoTechPackImporter importer = inst_ragewars_importer(&inst_game);
     InstInboxResult res = {0};
     bool unpacked = false;
-    const bool candidates = inst_inbox_has_candidates(user_dir);
-    StartupBarProgress bar = {.plan = sys_boot_plan(candidates)};
+    const char *extra = extra_rom_dir();
+    const bool pending = inst_inbox_has_pending(user_dir, extra, &importer, 1);
+    StartupBarProgress bar = {.plan = sys_boot_plan(pending)};
 
     /* The text of the bar is in the prompt font from the first frame: an installed pack gives it now, and a ROM about to be
      * unpacked gives it as its import begins. Packs and ROM both missing show no bar, the first run screen follows. */
     InstAssets assets;
     InstAssetsStatus st = inst_assets_check(&assets, &inst_game, user_dir, s->base);
-    const bool font = st == INST_ASSETS_OK && startup_font_from_pack(assets.cart);
+    bool playable = st == INST_ASSETS_OK || assets.runnable;
+    const bool font = playable && startup_font_from_pack(assets.cart);
     if (font)
         (void)startup_bar_draw(&bar.plan, SYS_BOOT_STAGE_VERIFY, 0.0f);
-    if (candidates) {
+    if (pending) {
         inst_import_set_font_hook(startup_font_hook, &bar.plan);
-        const int rc = inst_inbox_process(user_dir, &importer, 1, startup_bar_progress, &bar, &res);
+        const int rc = inst_inbox_process(user_dir, extra, &importer, 1, startup_bar_progress, &bar, &res);
         inst_import_set_font_hook(nullptr, nullptr);
         if (rc != 0) {
             (void)fprintf(stderr, "%s: %s\n", inst_game.game, res.error);
-            s->exit_code = EXIT_RUNTIME;
-            return false;
+            /* A failed update leaves the installed pack whole, so a pack that plays still starts. */
+            if (!playable) {
+                s->exit_code = EXIT_RUNTIME;
+                return false;
+            }
         }
         unpacked = res.installed_count > 0;
         s->unpacked = unpacked;
@@ -409,9 +442,12 @@ static bool startup_inbox_task(void *ctx) {
         if (!unpacked)
             bar.plan = sys_boot_plan(false);
         st = inst_assets_check(&assets, &inst_game, user_dir, s->base);
+        playable = st == INST_ASSETS_OK || assets.runnable;
     }
 
-    if (st == INST_ASSETS_OK) {
+    if (playable) {
+        if (assets.runnable)
+            pack_notice_set(&assets);
         if (Sys_BootFontGet())
             (void)startup_bar_draw(&bar.plan, SYS_BOOT_STAGE_ASSETS, 0.0f);
         Sys_VideoSetPrewarmRange(bar.plan.start[SYS_BOOT_STAGE_SHADERS], 1.0f);
@@ -602,7 +638,9 @@ static bool prepare_assets(SysOptions *options, const char *user, const char *ba
         return false;
     }
     /* An archive install has no setup to run: a ROM in the program folder is staged on first launch. */
-    if (!options->rom && status == INST_ASSETS_MISSING && !inst_inbox_has_candidates(user) &&
+    const MoTechPackImporter importer = inst_ragewars_importer(&inst_game);
+    const char *extra = extra_rom_dir();
+    if (!options->rom && status == INST_ASSETS_MISSING && !inst_inbox_has_pending(user, extra, &importer, 1) &&
         inst_portable_auto_rom(base, false, auto_rom, sizeof auto_rom)) {
         (void)fprintf(stderr, "%s: first launch, staging %s\n", inst_game.game, auto_rom);
         options->rom = auto_rom;
@@ -614,9 +652,10 @@ static bool prepare_assets(SysOptions *options, const char *user, const char *ba
             return false;
         }
     }
-    /* A headless run with no ROMs in the inbox and missing or broken packs fails fast before the window opens. */
+    /* A headless run with no ROM to extract and no pack that plays fails fast before the window opens. */
     const bool headless = Sys_CrashDetectHeadless();
-    if (headless && !inst_inbox_has_candidates(user) && status != INST_ASSETS_OK) {
+    const bool playable = status == INST_ASSETS_OK || assets.runnable;
+    if (headless && !playable && !inst_inbox_has_pending(user, extra, &importer, 1)) {
         *exit_code = missing_data(false, user, &assets);
         return false;
     }
@@ -913,6 +952,7 @@ static void game_render(void *self, double alpha) {
     UI_ScenePhaseSet(phase);
     UI_FadePhaseSet(phase);
     TitlePrompt_PhaseSet(phase);
+    pack_notice_frame();
     if (!Hud_FrameIsOpen())
         (void)Hud_FrameReplay();
     if (Hud_FrameIsOpen() && R_FramePhaseSet(phase) != MOTECH_OK)
@@ -1309,9 +1349,9 @@ static int expansions_add_rom(void *ctx) {
     BackdropProgressState prog = {0};
     UI_ProgressOverlaySet(true, 0.0f, sys_boot_stage_label(SYS_BOOT_STAGE_UNPACK));
     InstInboxResult res = {0};
-    const int rc = inst_inbox_process(user_dir, &importer, 1, backdrop_progress_cb, &prog, &res);
+    const int rc = inst_inbox_process(user_dir, nullptr, &importer, 1, backdrop_progress_cb, &prog, &res);
     UI_ProgressOverlaySet(false, 0.0f, nullptr);
-    if (rc != 0 || res.installed_count == 0) {
+    if (rc != 0 || res.installed_count + res.current_count == 0) {
         (void)snprintf(expansion_notice, sizeof expansion_notice, "ROM EXTRACTION FAILED");
         return MOTECH_ERR_IO;
     }

@@ -244,6 +244,31 @@ static void check_bar_inputs(const UI_Assets *assets)
 }
 
 /**
+ * Checks the notice line: its glyphs in the font of the assets near the bottom of the target, nothing once it is taken
+ * down or the UI is shut down.
+ * @param assets the assets
+ */
+static void check_notice(const UI_Assets *assets)
+{
+    static Recorder rec;
+    UI_NoticeSet("add rom");
+    Test_Check(frame(assets, &rec, 640.0f, 480.0f) == MOTECH_OK && rec.quads == 2 * 6,
+               "the six glyphs of the line and their shadows draw");
+    for (int i = 0; i < rec.quads; ++i)
+        Test_Check(rec.quad[i].image == UI_AssetsPromptFont(assets)->banks[0] && rec.quad[i].dst.y > 480.0f * 0.9f &&
+                       rec.quad[i].dst.y + rec.quad[i].dst.h < 480.0f,
+                   "the line stands at the bottom in the font of the assets");
+    UI_NoticeSet("");
+    Test_Check(frame(assets, &rec, 640.0f, 480.0f) == MOTECH_OK && rec.quads == 0, "an empty line draws nothing");
+    UI_NoticeSet("add rom");
+    UI_NoticeSet(nullptr);
+    Test_Check(frame(assets, &rec, 640.0f, 480.0f) == MOTECH_OK && rec.quads == 0, "a line taken down draws nothing");
+    UI_NoticeSet("add rom");
+    UI_Shutdown();
+    Test_Check(frame(assets, &rec, 640.0f, 480.0f) == MOTECH_OK && rec.quads == 0, "shutdown drops the line");
+}
+
+/**
  * Checks the held bar of a start that unpacked a ROM: opaque black over the target, the bar full, its percentage and the
  * press prompt, and nothing once it is dropped or the UI is taken down.
  * @param assets the assets
@@ -291,6 +316,7 @@ int main(void)
     for (size_t i = 0; i < TEST_MATRIX_SIZE_COUNT; ++i)
         check_bar_at(assets, &test_matrix_sizes[i]);
     check_bar_inputs(assets);
+    check_notice(assets);
     check_hold(assets);
 
     UI_Shutdown();

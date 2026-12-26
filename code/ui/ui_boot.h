@@ -37,6 +37,12 @@ int UI_Reload(MoTechVfs *vfs);
 void UI_ProgressOverlaySet(bool active, float fraction, const char *stage);
 
 /**
+ * Shows one line of text near the bottom of every frame, in the boot font.
+ * @param line The text, cut to what the boot font lays out. nullptr or an empty string takes the line down.
+ */
+void UI_NoticeSet(const char *line);
+
+/**
  * Controls the held loading bar of a start that unpacked a ROM.
  * @behavior While active every frame draws, under the scenes, black with the boot bar at 100 percent and the press prompt.
  * @param active True to hold the bar, false to drop it.

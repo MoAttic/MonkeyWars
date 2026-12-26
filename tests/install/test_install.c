@@ -712,6 +712,68 @@ static void old_pk3_refused(const InstGame *game) {
     }
 }
 
+/* A .pk3 with the given pack line and every file a playable pack must hold. */
+static void media_pk3(const InstGame *game, const char *pk3, uint32_t format, const char *line) {
+    static const char *const required[] = {
+        "data/catalog.json", "data/audio/cues.json", "audio/music/0052.mid", "data/music/0052.json",
+        "textures/ui/0000.png", "fonts/menu_font.png", "fonts/prompt_font.png", "fonts/hud_font.png",
+        "data/ui/buttons/atlas.json", "data/ui_menu_font.bin", "data/ui_prompt_font.bin",
+        "data/ui_hud_font_widths.bin", "textures/ui/focus_bar.png", "textures/ui/cursor.png",
+        "textures/ui/cursor_hover.png", "textures/ui/logo.png", "textures/ui/rock.png",
+        "textures/ui/rock_inset.png", "textures/ui/whoosh_00.png", "textures/world/index.txt",
+        "levels/0000/level.json",
+    };
+    static InstManifest manifest;
+    char text[1024], error[256];
+    manifest = (InstManifest){.format = format};
+    snprintf(manifest.game, sizeof manifest.game, "%s", game->game);
+    snprintf(manifest.dump, sizeof manifest.dump, "%s", game->dumps->id);
+    snprintf(manifest.dump_sha256, sizeof manifest.dump_sha256, "%s", game->dumps->sha256);
+    snprintf(manifest.extracted, sizeof manifest.extracted, "%s", line);
+    const size_t length = inst_manifest_format(&manifest, text, sizeof text);
+    InstZipWriter *writer = inst_zip_writer_create(pk3, error, sizeof error);
+    Test_Check(length && writer && !inst_zip_writer_add(writer, INST_PACK_FILE, text, length), "start a media pack");
+    for (size_t i = 0; i < sizeof required / sizeof required[0]; ++i)
+        Test_Check(!inst_zip_writer_add(writer, required[i], "x", 1), required[i]);
+    Test_Check(!inst_zip_writer_finish(writer, error, sizeof error), error);
+}
+
+/* An older pack this build still reads plays on, a newer format is never extracted over and every other pack is
+ * extracted again. RAGE_INSTALL_READS_SINCE stands for a later bump that keeps pack-5 readable. */
+static void older_pack_fallback(const InstGame *real) {
+    InstGame game = *real;
+    game.dump_count = 1;
+    char user[INST_PATH], pk3[INST_PATH], leaf[256];
+    snprintf(user, sizeof user, "%s", path(work, "fallback"));
+    Test_Check(!inst_user_prepare_game(user, game.game_id), "fallback user tree");
+    snprintf(leaf, sizeof leaf, "games/%s/%s.pk3", game.game_id, game.dumps->id);
+    snprintf(pk3, sizeof pk3, "%s", path(user, leaf));
+    InstAssets a;
+
+    Test_Check(!inst_assets_pack_kept(&game, user, game.dumps->id), "no pack is not kept");
+    media_pk3(&game, pk3, INST_FORMAT, "ragewars-us-rev1-pack-5 2026-12-23T00:00:00Z monkeywars 1.1.0");
+    Test_Check(inst_assets_check(&a, &game, user, NULL) == INST_ASSETS_OLDER && !a.runnable,
+               "a pack the readers refuse does not play");
+    Test_Check(!inst_assets_pack_kept(&game, user, game.dumps->id), "an older pack is extracted again");
+    Test_Check(!setenv("RAGE_INSTALL_READS_SINCE", "5", 1), "readers that take pack-5");
+    Test_Check(inst_assets_check(&a, &game, user, NULL) == INST_ASSETS_OLDER && a.runnable &&
+                   !strcmp(a.cart, pk3) && a.dump == game.dumps,
+               "an older pack the readers take plays");
+    Test_Check(!inst_assets_pack_kept(&game, user, game.dumps->id), "a playable older pack is still extracted again");
+    media_pk3(&game, pk3, INST_FORMAT, "ragewars-us-rev1-pack-4 2026-12-23T00:00:00Z monkeywars 1.1.0");
+    Test_Check(inst_assets_check(&a, &game, user, NULL) == INST_ASSETS_OLDER && !a.runnable,
+               "a pack before the floor does not play");
+    Test_Check(!unsetenv("RAGE_INSTALL_READS_SINCE"), "restore the floor");
+
+    media_pk3(&game, pk3, INST_FORMAT, "ragewars-us-rev1-pack-6 2026-12-23T00:00:00Z monkeywars 1.1.0");
+    Test_Check(inst_assets_check(&a, &game, user, NULL) == INST_ASSETS_OK && !a.runnable, "the current pack is current");
+    Test_Check(inst_assets_pack_kept(&game, user, game.dumps->id), "a current pack is kept");
+    media_pk3(&game, pk3, INST_FORMAT + 1, "ragewars-us-rev1-pack-9 2026-12-23T00:00:00Z monkeywars 9.0.0");
+    Test_Check(inst_assets_check(&a, &game, user, NULL) == INST_ASSETS_NEWER && !a.runnable, "a newer format");
+    Test_Check(inst_assets_pack_kept(&game, user, game.dumps->id), "a newer format is never extracted over");
+    Test_Check(!remove(pk3), "drop the fallback pack");
+}
+
 static void extracted_slices(void) {
     InstRom rom;
     Test_Check(load("good", &rom) == INST_ROM_SUPPORTED, "fixture cart");
@@ -808,6 +870,7 @@ static void extracted_slices(void) {
     inst_pack_close(again);
     old_pack_version_refused(&game, stage);
     old_pk3_refused(&game);
+    older_pack_fallback(&game);
     size_t png_size;
     uint8_t *png = slurp(path(stage, "textures/ui/0000.png"), &png_size);
     spit(path(stage, "textures/ui/0000.png"), "not a png");

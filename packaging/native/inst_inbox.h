@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module MoTech generic pack importer plugin interface and launch-time <USER_DIR>/roms/ inbox scanner.
+ * @module MoTech generic pack importer plugin interface and launch-time ROM inbox scanner over <USER_DIR>/roms/ and an
+ * optional read-only extra folder. A player's ROM is never deleted: it stays, and a later build extracts from it again.
  *
  * Rage Wars registers itself as a MoTechPackImporter ("ragewars") so future game importers
  * plug into the exact same inbox -> .pk3 extraction -> VFS pipeline.
@@ -46,6 +47,14 @@ typedef struct MoTechPackImporter {
      */
     int (*verify_pk3)(const char *pk3_path, char *edition_id, size_t edition_cap, char *err, size_t err_cap, void *ctx);
 
+    /**
+     * Tells whether the installed pack of an edition stays as it is: present and current, or made by a newer build.
+     * @return true when its ROM must not be extracted again.
+     */
+    bool (*keeps_pack)(const char *user_dir, const char *edition_id, void *ctx);
+
+    const char *version; /**< Build version; a ROM remembered by another version is identified again. */
+
     void *ctx;
 } MoTechPackImporter;
 
@@ -66,6 +75,7 @@ typedef struct {
     size_t candidates_found;
     size_t installed_count;
     InstInboxInstalled installed[INST_INBOX_MAX_ITEMS];
+    size_t current_count; /**< ROMs whose installed pack was kept. */
     size_t cpak_installed_count;
     char last_cpak_path[INST_PATH];
     size_t rejected_count;
@@ -82,17 +92,22 @@ typedef struct {
 MoTechPackImporter inst_ragewars_importer(const InstGame *game);
 
 /**
- * Returns true if <user_dir>/roms/ contains at least one candidate ROM file
- * (.z64, .v64, .n64, .rom, .bin, .zip).
+ * Returns true when inst_inbox_process has work: a Controller Pak in <user_dir>/roms/, a ROM file not seen before, or a
+ * seen ROM whose pack is not kept. Reads no ROM.
  * @param user_dir User root directory.
- * @return true when candidates exist.
+ * @param extra_dir Read-only extra ROM folder, or NULL.
+ * @param importers Array of registered MoTech pack importers.
+ * @param importer_count Number of importers.
+ * @return true when work is pending.
  */
-bool inst_inbox_has_candidates(const char *user_dir);
+bool inst_inbox_has_pending(const char *user_dir, const char *extra_dir, const MoTechPackImporter *importers,
+                            size_t importer_count);
 
 /**
  * Copies an external ROM file into <user_dir>/roms/ so --rom and native OS file pickers
  * flow through the exact same inbox pipeline without modifying or deleting the caller's original file.
- * If src_path is already inside <user_dir>/roms/, no copy is made and staged_out receives src_path.
+ * If src_path is already inside <user_dir>/roms/, or a file there holds the same bytes, no copy is made. A different file
+ * of the same name is never overwritten: the copy takes a numbered name.
  * @param user_dir User root directory.
  * @param src_path Source ROM file path.
  * @param staged_out Optional buffer receiving the staged path inside <user_dir>/roms/.
@@ -104,20 +119,6 @@ bool inst_inbox_has_candidates(const char *user_dir);
 int inst_inbox_stage_rom(const char *user_dir, const char *src_path, char *staged_out, size_t staged_cap, char *err,
                          size_t err_cap);
 
-/**
- * Processes every candidate ROM in <user_dir>/roms/ using the registered importers:
- *   - Recognized ROMs are extracted atomically into <user_dir>/games/<game_id>/<edition>.pk3,
- *     verified, and then the consumed ROM in <user_dir>/roms/ is deleted.
- *   - Unrecognized or corrupt files are NEVER deleted: they are moved safely to <user_dir>/roms/rejected/
- *     with a clear logged reason.
- * @param user_dir User root directory.
- * @param importers Array of registered MoTech pack importers.
- * @param importer_count Number of importers.
- * @param progress Optional live progress callback spanning [0.0, 1.0].
- * @param progress_ctx Opaque callback context.
- * @param result Receives summary of installed and rejected items.
- * @return 0 on completion (even if some files were rejected), -1 on fatal I/O error.
- */
 /**
  * Validates that path is a valid 32 KiB N64 Controller Pak (32768 bytes) or DexDrive container
  * (36928 bytes beginning with "123-456-STD").
@@ -143,8 +144,26 @@ bool inst_inbox_validate_cpak(const char *path, bool *out_is_dex, char *err, siz
 int inst_inbox_import_cpak(const char *user_dir, const char *src_path, char *out_saved_path, size_t out_saved_cap,
                            char *err, size_t err_cap);
 
-int inst_inbox_process(const char *user_dir, const MoTechPackImporter *importers, size_t importer_count,
-                       InstImportProgressFn progress, void *progress_ctx, InstInboxResult *result);
+/**
+ * Processes every candidate ROM in <user_dir>/roms/ and then in extra_dir using the registered importers:
+ *   - A recognized ROM whose pack is not kept is extracted atomically into <user_dir>/games/<game_id>/<edition>.pk3 and
+ *     verified. The ROM is never deleted.
+ *   - An unrecognized or corrupt file in <user_dir>/roms/ is NEVER deleted: it is moved to <user_dir>/roms/rejected/
+ *     with a logged reason.
+ *   - extra_dir is only read: nothing in it is written, moved or deleted, and its Controller Paks are ignored.
+ *   - A Controller Pak in <user_dir>/roms/ is imported into <user_dir>/saves/ and consumed.
+ * @param user_dir User root directory.
+ * @param extra_dir Read-only extra ROM folder, or NULL.
+ * @param importers Array of registered MoTech pack importers.
+ * @param importer_count Number of importers.
+ * @param progress Optional live progress callback spanning [0.0, 1.0].
+ * @param progress_ctx Opaque callback context.
+ * @param result Receives summary of installed, kept and rejected items.
+ * @return 0 on completion (even if some files were rejected), -1 on fatal I/O error.
+ */
+int inst_inbox_process(const char *user_dir, const char *extra_dir, const MoTechPackImporter *importers,
+                       size_t importer_count, InstImportProgressFn progress, void *progress_ctx,
+                       InstInboxResult *result);
 
 #ifdef __cplusplus
 }

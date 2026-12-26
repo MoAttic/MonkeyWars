@@ -236,7 +236,7 @@ typedef enum {
     INST_ASSETS_MISSING,
     INST_ASSETS_DAMAGED,
     INST_ASSETS_NEWER,
-    INST_ASSETS_OLDER, /* extracted by an older build: supply the ROM again and extract it fresh */
+    INST_ASSETS_OLDER, /* extracted by an older build: it is extracted again from a ROM */
     INST_ASSETS_IO
 } InstAssetsStatus;
 typedef struct {
@@ -246,12 +246,13 @@ typedef struct {
     const InstDump *dump;
     bool repaired;       /* pack.json was rewritten from a verified cart */
     bool predistributed; /* running from <prog>/base */
+    bool runnable;       /* INST_ASSETS_OLDER only: this build still plays the pack named by cart and dump */
     char message[512];
 } InstAssets;
 /* Startup check (DESIGN 3.2/3.3): cleans interrupted extractions, takes the first usable pack in catalog
  * order by its central directory and pack.json alone (no payload checksum), and falls back to <prog>.
  * Data of another pack format is reported as INST_ASSETS_OLDER or INST_ASSETS_NEWER and left untouched.
- * prog may be NULL. */
+ * An older pack of the same format that this build still reads sets runnable. prog may be NULL. */
 InstAssetsStatus inst_assets_check(InstAssets *assets, const InstGame *game, const char *user,
                                    const char *prog);
 
@@ -282,6 +283,10 @@ int inst_assets_extract_pk3(const InstGame *game, const char *user, const InstRo
  * Returns INST_ASSETS_OK on full verification (setting *out_dump when non-NULL). */
 InstAssetsStatus inst_assets_verify_pk3(const InstGame *game, const char *pk3_path, const InstDump **out_dump,
                                         char *err, size_t err_cap);
+
+/* True when <user>/games/<game_id>/<edition_id>.pk3 stays as it is: a launch would take it as current, or a newer
+ * pack format made it. Reads the central directory and pack.json only. */
+bool inst_assets_pack_kept(const InstGame *game, const char *user, const char *edition_id);
 
 /* Test builds only (RAGE_INSTALL_TEST): RAGE_INSTALL_FAIL_AFTER=<bytes>|manifest|rename ends the
  * process with _exit(9) at that point of an extraction. */

@@ -321,17 +321,19 @@ static void test_layered_vfs_and_hotswap(const char *root) {
 }
 
 /* 3. Launch-time roms/ inbox scanner with a mocked MoTechPackImporter:
- *    - Consumes recognized ROM -> builds atomic .pk3 -> deletes ROM from roms/.
+ *    - Recognized ROM -> builds atomic .pk3 -> the ROM stays in roms/ and is not extracted again while its pack is kept.
  *    - Rejects unrecognized/corrupt file -> NEVER deletes -> moves safely to roms/rejected/.
  *    - Auto-imports valid 32 KiB and DexDrive Controller Paks into saves/ and deletes consumed inbox file,
  *      rejects invalid pak files to roms/rejected/, and stays silent with zero error when absent. */
 typedef struct {
     int calls;
+    int identified;
+    bool stale; /* the installed pack is of an older version */
 } FakePluginCtx;
 
 static bool fake_identify(const char *path, char *edition_id, size_t edition_cap, char *edition_label,
                           size_t label_cap, char *err, size_t err_cap, void *ctx) {
-    (void)ctx;
+    ((FakePluginCtx *)ctx)->identified++;
     FILE *f = fopen(path, "rb");
     if (!f) {
         if (err && err_cap) (void)snprintf(err, err_cap, "cannot open file");
@@ -380,6 +382,128 @@ static int fake_verify(const char *pk3_path, char *edition_id, size_t edition_ca
     return ok ? 0 : -1;
 }
 
+static bool fake_keeps(const char *user_dir, const char *edition_id, void *ctx) {
+    const FakePluginCtx *p = (const FakePluginCtx *)ctx;
+    char pk3[1100];
+    (void)snprintf(pk3, sizeof pk3, "%s/games/ragewars/%s.pk3", user_dir, edition_id);
+    return !p->stale && access(pk3, F_OK) == 0;
+}
+
+static MoTechPackImporter fake_importer(FakePluginCtx *ctx) {
+    return (MoTechPackImporter){
+        .game_id = "ragewars",
+        .display_name = "Turok: Rage Wars",
+        .identify = fake_identify,
+        .extract_pk3 = fake_extract,
+        .verify_pk3 = fake_verify,
+        .keeps_pack = fake_keeps,
+        .version = "1.0.0",
+        .ctx = ctx,
+    };
+}
+
+static bool holds(const char *path, const char *want) {
+    char got[64] = {0};
+    FILE *f = fopen(path, "rb");
+    if (!f)
+        return false;
+    const size_t n = fread(got, 1, sizeof got - 1, f);
+    return fclose(f) == 0 && n == strlen(want) && memcmp(got, want, n) == 0;
+}
+
+/* A retained ROM is read once, skipped while its pack is kept and extracted again, unasked, once it is not. */
+static void test_retained_rom(const char *root) {
+    char user[1024], rom[1100], pk3[1100];
+    (void)snprintf(user, sizeof user, "%s/retain_user", root);
+    expect(inst_user_prepare_game(user, "ragewars") == 0, "prepare retention user root");
+    (void)snprintf(rom, sizeof rom, "%s/roms/turok_rw.z64", user);
+    (void)snprintf(pk3, sizeof pk3, "%s/games/ragewars/us-rev1.pk3", user);
+    expect(write_text(rom, "RWUSREV1_PAYLOAD_DATA") == 0, "seed the retained ROM");
+
+    FakePluginCtx ctx = {0};
+    const MoTechPackImporter plugin = fake_importer(&ctx);
+    InstInboxResult res = {0};
+    expect(inst_inbox_has_pending(user, NULL, &plugin, 1), "a new ROM is pending");
+    expect(inst_inbox_process(user, NULL, &plugin, 1, NULL, NULL, &res) == 0, "first extraction");
+    expect(res.installed_count == 1 && holds(rom, "RWUSREV1_PAYLOAD_DATA"), "the ROM stays after extraction");
+
+    expect(!inst_inbox_has_pending(user, NULL, &plugin, 1), "a current pack leaves nothing pending");
+    expect(inst_inbox_process(user, NULL, &plugin, 1, NULL, NULL, &res) == 0, "launch with a current pack");
+    expect(res.installed_count == 0 && res.current_count == 1, "the current pack is kept");
+    expect(ctx.calls == 1 && ctx.identified == 1, "a seen ROM is neither read nor extracted again");
+
+    ctx.stale = true;
+    expect(inst_inbox_has_pending(user, NULL, &plugin, 1), "a version bump makes the retained ROM pending");
+    expect(inst_inbox_process(user, NULL, &plugin, 1, NULL, NULL, &res) == 0, "launch after a version bump");
+    expect(res.installed_count == 1 && ctx.calls == 2, "the pack is extracted again from the retained ROM");
+    expect(holds(rom, "RWUSREV1_PAYLOAD_DATA"), "the ROM stays after the second extraction");
+
+    ctx.stale = false;
+    expect(remove(pk3) == 0 && inst_inbox_has_pending(user, NULL, &plugin, 1), "a missing pack is pending");
+}
+
+/* The extra folder feeds the inbox and is never written: no file in it moves, changes or goes. */
+static void test_extra_rom_dir(const char *root) {
+    char user[1024], extra[1024], rom[1100], junk[1100], pak[1100], pk3[1100], rejected[1100];
+    (void)snprintf(user, sizeof user, "%s/extra_user", root);
+    (void)snprintf(extra, sizeof extra, "%s/library", root);
+    expect(inst_user_prepare_game(user, "ragewars") == 0 && mkdir_p(extra) == 0, "prepare the extra folder");
+    (void)snprintf(rom, sizeof rom, "%s/rage.z64", extra);
+    (void)snprintf(junk, sizeof junk, "%s/other.z64", extra);
+    (void)snprintf(pak, sizeof pak, "%s/save.mpk", extra);
+    (void)snprintf(pk3, sizeof pk3, "%s/games/ragewars/us-rev1.pk3", user);
+    (void)snprintf(rejected, sizeof rejected, "%s/roms/rejected", user);
+    uint8_t raw_pak[32768] = {0};
+    expect(write_text(rom, "RWUSREV1_LIBRARY") == 0 && write_text(junk, "SOME_OTHER_GAME") == 0 &&
+               write_bytes(pak, raw_pak, sizeof raw_pak) == 0,
+           "seed the extra folder");
+    expect(chmod(extra, 0555) == 0, "make the extra folder read only");
+
+    FakePluginCtx ctx = {0};
+    const MoTechPackImporter plugin = fake_importer(&ctx);
+    InstInboxResult res = {0};
+    expect(inst_inbox_has_pending(user, extra, &plugin, 1), "a ROM of the extra folder is pending");
+    expect(inst_inbox_process(user, extra, &plugin, 1, NULL, NULL, &res) == 0, "scan with an extra folder");
+    expect(res.installed_count == 1 && access(pk3, F_OK) == 0, "the extra folder's ROM is extracted");
+    expect(res.rejected_count == 0 && res.cpak_installed_count == 0, "nothing else of the extra folder is taken");
+    expect(holds(rom, "RWUSREV1_LIBRARY") && holds(junk, "SOME_OTHER_GAME") && access(pak, F_OK) == 0,
+           "the extra folder is unchanged");
+    expect(access(rejected, F_OK) != 0, "no file of the extra folder is rejected into roms/");
+    const int identified = ctx.identified;
+    expect(!inst_inbox_has_pending(user, extra, &plugin, 1), "the seen library leaves nothing pending");
+    expect(inst_inbox_process(user, extra, &plugin, 1, NULL, NULL, &res) == 0 && ctx.identified == identified &&
+               ctx.calls == 1,
+           "the seen library is not read again");
+    MoTechPackImporter next = plugin;
+    next.version = "2.0.0";
+    expect(inst_inbox_has_pending(user, extra, &next, 1), "another build identifies the files again");
+    expect(!inst_inbox_has_pending(user, NULL, &plugin, 1), "without the setting the folder is not scanned");
+    expect(chmod(extra, 0755) == 0, "restore the folder mode");
+}
+
+/* Staging never writes over another file of the same name. */
+static void test_stage_keeps_other_rom(const char *root) {
+    char user[1024], one[1100], two[1100], source_one[1100], source_two[1100], staged[1100], err[256];
+    (void)snprintf(user, sizeof user, "%s/stage_user", root);
+    (void)snprintf(source_one, sizeof source_one, "%s/from_one", root);
+    (void)snprintf(source_two, sizeof source_two, "%s/from_two", root);
+    expect(mkdir_p(source_one) == 0 && mkdir_p(source_two) == 0, "prepare two sources");
+    (void)snprintf(one, sizeof one, "%s/from_one/rom.z64", root);
+    (void)snprintf(two, sizeof two, "%s/from_two/rom.z64", root);
+    expect(write_text(one, "FIRST") == 0 && write_text(two, "SECOND") == 0, "seed two ROMs of one name");
+
+    char first[1100], second[1100];
+    (void)snprintf(first, sizeof first, "%s/roms/rom.z64", user);
+    (void)snprintf(second, sizeof second, "%s/roms/rom-1.z64", user);
+    expect(inst_inbox_stage_rom(user, one, staged, sizeof staged, err, sizeof err) == 0 && !strcmp(staged, first),
+           "the first ROM keeps its name");
+    expect(inst_inbox_stage_rom(user, two, staged, sizeof staged, err, sizeof err) == 0 && !strcmp(staged, second),
+           "the second ROM takes a numbered name");
+    expect(holds(first, "FIRST") && holds(second, "SECOND"), "neither ROM is written over");
+    expect(inst_inbox_stage_rom(user, one, staged, sizeof staged, err, sizeof err) == 0 && !strcmp(staged, first),
+           "the same ROM is not copied twice");
+}
+
 static void test_roms_inbox_scanner(const char *root) {
     char user[1024];
     (void)snprintf(user, sizeof user, "%s/inbox_user", root);
@@ -393,27 +517,20 @@ static void test_roms_inbox_scanner(const char *root) {
     expect(write_text(valid_rom, "RWUSREV1_PAYLOAD_DATA") == 0, "seed valid ROM in inbox");
     expect(write_text(junk_rom, "NOT_A_VALID_CARTRIDGE") == 0, "seed corrupt bin in inbox");
     expect(write_text(ignored_txt, "keep me") == 0, "seed non-ROM text file");
-    expect(inst_inbox_has_candidates(user), "inbox detects candidate ROMs");
 
     FakePluginCtx ctx = {0};
-    const MoTechPackImporter plugin = {
-        .game_id = "ragewars",
-        .display_name = "Turok: Rage Wars",
-        .identify = fake_identify,
-        .extract_pk3 = fake_extract,
-        .verify_pk3 = fake_verify,
-        .ctx = &ctx,
-    };
+    const MoTechPackImporter plugin = fake_importer(&ctx);
+    expect(inst_inbox_has_pending(user, NULL, &plugin, 1), "inbox detects candidate ROMs");
 
     InstInboxResult res = {0};
-    expect(inst_inbox_process(user, &plugin, 1, NULL, NULL, &res) == 0, "inbox scan completes");
+    expect(inst_inbox_process(user, NULL, &plugin, 1, NULL, NULL, &res) == 0, "inbox scan completes");
     expect(res.installed_count == 1, "one ROM extracted");
     expect(res.cpak_installed_count == 0 && res.last_cpak_path[0] == '\0', "absent Controller Pak causes zero error");
     expect(res.rejected_count == 1, "one corrupt file rejected");
     expect(ctx.calls == 1, "importer invoked once");
 
-    /* Consumed ROM was deleted; .pk3 was committed; zero rom.z64 inside. */
-    expect(access(valid_rom, F_OK) != 0, "consumed ROM deleted from roms/");
+    /* The ROM stays; .pk3 was committed; zero rom.z64 inside. */
+    expect(access(valid_rom, F_OK) == 0, "the extracted ROM stays in roms/");
     char pk3_out[1100];
     (void)snprintf(pk3_out, sizeof pk3_out, "%s/games/ragewars/us-rev1.pk3", user);
     expect(access(pk3_out, F_OK) == 0, "atomic us-rev1.pk3 exists");
@@ -426,12 +543,12 @@ static void test_roms_inbox_scanner(const char *root) {
 
     /* Non-candidate readme.txt stays untouched. */
     expect(access(ignored_txt, F_OK) == 0, "non-ROM readme untouched");
-    expect(!inst_inbox_has_candidates(user), "inbox now empty of candidate ROMs");
+    expect(!inst_inbox_has_pending(user, NULL, &plugin, 1), "nothing is pending after the scan");
 
     /* Dropping another file with the same rejected filename suffixes safely without overwriting. */
     expect(write_text(junk_rom, "SECOND_CORRUPT") == 0, "seed duplicate corrupt filename");
     memset(&res, 0, sizeof res);
-    expect(inst_inbox_process(user, &plugin, 1, NULL, NULL, &res) == 0, "second inbox scan completes");
+    expect(inst_inbox_process(user, NULL, &plugin, 1, NULL, NULL, &res) == 0, "second inbox scan completes");
     expect(res.rejected_count == 1, "second corrupt file rejected");
     char rejected_dup[1100];
     (void)snprintf(rejected_dup, sizeof rejected_dup, "%s/roms/rejected/corrupt_dump.bin.1", user);
@@ -451,10 +568,10 @@ static void test_roms_inbox_scanner(const char *root) {
     expect(write_bytes(raw_inbox, raw_pak, sizeof raw_pak) == 0, "seed valid 32 KiB Controller Pak");
     expect(write_bytes(dex_inbox, dex_pak, sizeof dex_pak) == 0, "seed valid DexDrive Controller Pak");
     expect(write_text(bad_inbox, "TOO_SHORT_PAK") == 0, "seed invalid Controller Pak");
-    expect(inst_inbox_has_candidates(user), "inbox detects Controller Pak drop-ins");
+    expect(inst_inbox_has_pending(user, NULL, &plugin, 1), "inbox detects Controller Pak drop-ins");
 
     memset(&res, 0, sizeof res);
-    expect(inst_inbox_process(user, &plugin, 1, NULL, NULL, &res) == 0, "cpak inbox scan completes");
+    expect(inst_inbox_process(user, NULL, &plugin, 1, NULL, NULL, &res) == 0, "cpak inbox scan completes");
     expect(res.cpak_installed_count == 2, "both valid Controller Paks imported");
     expect(res.rejected_count == 1, "invalid Controller Pak rejected");
     expect(access(raw_inbox, F_OK) != 0 && access(dex_inbox, F_OK) != 0, "consumed Controller Paks deleted from roms/");
@@ -481,6 +598,9 @@ int main(void) {
     test_store_archive(root);
     test_layered_vfs_and_hotswap(root);
     test_roms_inbox_scanner(root);
+    test_retained_rom(root);
+    test_extra_rom_dir(root);
+    test_stage_keeps_other_rom(root);
     rm_tree(root);
     (void)printf("test_pk3_vfs_inbox: %d checks, %d failures\n", g_checks, g_failures);
     return g_failures ? 1 : 0;

@@ -29,6 +29,8 @@ static struct {
     char stage[SYS_BOOT_TEXT_MAX + 1];
 } g_overlay;
 
+static char g_notice[SYS_BOOT_TEXT_MAX + 1];
+
 /* The held bar of a start that unpacked a ROM (ui_unpack_hold.h). */
 static bool g_hold;
 
@@ -109,6 +111,14 @@ void UI_ProgressOverlaySet(bool active, float fraction, const char *stage)
         g_overlay.stage[0] = '\0';
 }
 
+void UI_NoticeSet(const char *line)
+{
+    if (line)
+        caption_copy(g_notice, line);
+    else
+        g_notice[0] = '\0';
+}
+
 void UI_BootHoldSet(bool active)
 {
     g_hold = active;
@@ -119,6 +129,7 @@ void UI_Shutdown(void)
     g_hold = false;
     g_overlay.active = false;
     g_overlay.stage[0] = '\0';
+    g_notice[0] = '\0';
     UI_FadeReset();
     UI_ScreenReset();
     UI_SceneClearAll();
@@ -244,6 +255,31 @@ static int draw_progress_overlay(const UI_Assets *assets, const MoTechRendererAp
     return status;
 }
 
+/**
+ * Draws the notice line centred near the bottom of the target.
+ * @param assets the assets whose prompt font the line is set in
+ * @param renderer the renderer
+ * @param target_w the target width, checked by the caller
+ * @param target_h the target height, checked by the caller
+ * @return MOTECH_OK or the status the renderer refused with
+ */
+static int draw_notice(const UI_Assets *assets, const MoTechRendererApi *renderer, float target_w, float target_h)
+{
+    SysBootFont font;
+    SysBootText text;
+    if (!overlay_font(assets, &font) ||
+        !sys_boot_text_layout(&font, g_notice, target_w * 0.5f, target_h * 0.95f, target_w * 0.9f, target_h * 0.025f,
+                              &text)) {
+        static bool reported;
+        if (!reported)
+            (void)fprintf(stderr, "ui: the notice line cannot be laid out\n");
+        reported = true;
+        return MOTECH_OK;
+    }
+    return emit_boot_text(renderer, UI_AssetsPromptFont(assets)->banks[0], &font, &text,
+                          (MoTechColor){255, 208, 64, 255}, target_h);
+}
+
 /** True for a target side a frame can be drawn at: above zero and no larger than the renderer takes. */
 static bool frame_side(float side)
 {
@@ -267,6 +303,8 @@ int UI_FrameEmit(const UI_Assets *assets, const MoTechRendererApi *renderer, con
     if (status == MOTECH_OK && g_overlay.active)
         status = draw_progress_overlay(assets, renderer, target_w, target_h, 153, g_overlay.fraction,
                                        g_overlay.stage[0] ? g_overlay.stage : nullptr);
+    if (status == MOTECH_OK && g_notice[0])
+        status = draw_notice(assets, renderer, target_w, target_h);
     if (status == MOTECH_OK && console)
         status = UI_ConsoleEmit(assets, renderer, console, target_w, target_h, design_h);
     return status;

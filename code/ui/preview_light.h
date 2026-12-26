@@ -23,8 +23,8 @@ static inline PreviewLight preview_light(void)
     const float full = 255.0f;
     PreviewLight light;
     light.to_light = motech_vec3_normalize(motech_vec3(-0.40f, -0.55f, 0.73f));
-    light.ambient = motech_vec3(68.0f / full, 74.0f / full, 84.0f / full);
-    light.diffuse = motech_vec3(180.0f / full, 170.0f / full, 156.0f / full);
+    light.ambient = motech_vec3(96.0f / full, 102.0f / full, 112.0f / full);
+    light.diffuse = motech_vec3(156.0f / full, 148.0f / full, 136.0f / full);
     return light;
 }
 

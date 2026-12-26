@@ -77,7 +77,7 @@ static void check_light(void) {
     Test_Check(fabsf(front - 0.73f) < 0.01f && fabsf(up + 0.55f) < 0.01f && fabsf(right + 0.40f) < 0.01f,
                "the key comes from the lower left front");
     Test_Check(light->direction[0] == 48 && light->direction[1] == -66 && light->direction[2] == 88, "the direction bytes");
-    static const u8 ambient[3] = {68, 74, 84}, diffuse[3] = {180, 170, 156};
+    static const u8 ambient[3] = {96, 102, 112}, diffuse[3] = {156, 148, 136};
     Test_Check(memcmp(light->ambient, ambient, 3) == 0 && memcmp(light->ambientCopy, ambient, 3) == 0, "the cool fill");
     Test_Check(memcmp(light->diffuse, diffuse, 3) == 0 && memcmp(light->diffuseCopy, diffuse, 3) == 0, "the warm key");
     for (int i = 0; i < 3; ++i)
@@ -148,13 +148,13 @@ static void check_item(void) {
         last = s_scale[0];
     }
     Test_Check(s_masks == 10 && s_color[0] == 6 && s_color[1] == 8 && s_color[2] == 10, "the core of the shadow");
-    Test_Check(s_color[3] >= 166 && s_color[3] <= 199, "the shadow is 0.65 to 0.78 dark");
+    Test_Check(s_color[3] >= 123 && s_color[3] <= 140, "the shadow is 0.48 to 0.55 dark");
     Item_DrawShadow(place, 10.0f, 101.0f);
     Test_Check(s_masks == 10, "a high item has no shadow");
     Item_DrawShadow(place, 10.0f, -5.0f);
     Test_Check(s_masks == 11 && s_scale[0] == 10.0f, "an item under its ground casts the full shadow");
     Item_DrawFloorPool(place, 24.0f);
-    Test_Check(s_masks == 12 && s_scale[0] == 24.0f && s_color[0] == 46 && s_color[1] == 50 && s_color[2] == 58, "the floor pool");
+    Test_Check(s_masks == 12 && s_scale[0] == 24.0f && s_color[0] == 58 && s_color[1] == 63 && s_color[2] == 72, "the floor pool");
     Item_DrawFloorPool(place, -1.0f);
     Test_Check(s_masks == 12, "a pool with no room is not drawn");
 }

@@ -27,8 +27,8 @@ s32 g_geometryFogEffectEnabled = 1;
 float g_frameElapsedTime;
 s32 g_gameLoopFrameCount;
 
-static const unsigned char k_menu_lights[24] = {68,  74,  84,  0, 68, 74,           84, 0, 180, 170, 156, 0,
-                                                180, 170, 156, 0, 48, (u8)(s8)-66, 88, 0, 0,   0,   0,   0};
+static const unsigned char k_menu_lights[24] = {96,  102, 112, 0, 96, 102,          112, 0, 156, 148, 136, 0,
+                                                156, 148, 136, 0, 48, (u8)(s8)-66, 88, 0, 0,   0,   0,   0};
 static const void *s_owner;
 static int s_draws, s_built, s_tilted;
 

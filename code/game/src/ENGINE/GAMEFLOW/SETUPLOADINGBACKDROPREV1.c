@@ -30,7 +30,7 @@ extern void Camera_SetupViewportAndFog(void *);
 extern void Geometry_QueueDirectModel(s32, void *, void *, s32, s32);
 /** The sizes of the notice in radii of the model: the floor pool, the shadow, how far it leans away from the light and the
  * gap under the model. */
-static constexpr f32 POOL_RADII = 2.4f, SHADOW_RADII = 1.25f, SHADOW_LEAN = 0.15f, FLOOR_GAP = 0.1f;
+static constexpr f32 POOL_RADII = 2.4f, SHADOW_RADII = 1.0f, SHADOW_LEAN = 0.32f, FLOOR_GAP = 0.1f;
 /** The row of the 222 of the screen that the floor pool ends above. The text of the notice starts at row 190. */
 static constexpr f32 POOL_LAST_ROW = 182.0f;
 

@@ -18,8 +18,8 @@ static constexpr f32 POSITION_REACH = 20000.0f;
 /** What the shadow loses of its size for one unit of height. */
 static constexpr f32 SHADOW_SHRINK = 0.1f;
 /** The core of a shadow and the middle of a floor pool, as red, green, blue and alpha. */
-static const u8 k_shadow[4] = {6, 8, 10, 184};
-static const u8 k_pool[4] = {46, 50, 58, 255};
+static const u8 k_shadow[4] = {6, 8, 10, 132};
+static const u8 k_pool[4] = {58, 63, 72, 255};
 
 void Item_Place(void *record, CVector3 *position, f32 raised, f32 yaw, f32 scale) {
     f32 matrix[16];

@@ -92,7 +92,8 @@ static void test_refusals(void) {
         CHECK(at != nullptr);
         if (!at)
             continue;
-        (void)snprintf(text, sizeof text, "%.*s%s%s", (int)(at - document), document, rows[i].to, at + strlen(rows[i].from));
+        CHECK(snprintf(text, sizeof text, "%.*s%s%s", (int)(at - document), document, rows[i].to,
+                       at + strlen(rows[i].from)) < (int)sizeof text);
         Pack_LightProfile p;
         const int status = Pack_LightProfileParse(text, strlen(text), "ragewars:0000", &p, why, sizeof why);
         if (status != MOTECH_ERR_FORMAT)
@@ -114,14 +115,15 @@ static void test_live_limit(void) {
         size_t used = (size_t)snprintf(text, sizeof text, "%.*s", (int)(from - document), document);
         for (int i = 0; i < extra; ++i) {
             char name[16];
-            (void)snprintf(name, sizeof name, "none-l%d", i);
+            CHECK(snprintf(name, sizeof name, "none-l%d", i) < (int)sizeof name);
             used += (size_t)snprintf(text + used, sizeof text - used,
                                      "{\"name\":\"%s\",\"at\":{\"list\":\"level\",\"number\":0,\"move\":[0,0,0]},"
                                      "\"color\":[1,1,1],\"intensity\":1,\"radius\":0.1,\"range\":5,\"shadow\":true,"
                                      "\"live\":true}%s",
                                      name, i + 1 < extra ? "," : "");
         }
-        (void)snprintf(text + used, sizeof text - used, "%s", from + strlen(LAMP("none-still", "false")));
+        CHECK(snprintf(text + used, sizeof text - used, "%s", from + strlen(LAMP("none-still", "false"))) <
+              (int)(sizeof text - used));
         Pack_LightProfile p;
         char why[200];
         /* The document has two live lamps of its own. */

@@ -108,17 +108,18 @@ static void write_bake(const char *root, const char *folder, const char *name, c
     uint8_t scene[128];
     const size_t scene_size = fx_glb(scene, "{\"asset\":{\"version\":\"2.0\"}}", nullptr, 0);
     Com_SHA256(scene, scene_size, digest);
-    (void)snprintf(text, sizeof text, document, name, source, digest);
-    (void)snprintf(changed, sizeof changed, "%s", text);
+    CHECK(snprintf(text, sizeof text, document, name, source, digest) < (int)sizeof text);
+    CHECK(snprintf(changed, sizeof changed, "%s", text) < (int)sizeof changed);
     if (from) {
         const char *at = strstr(text, from);
         CHECK(at != nullptr);
         if (at)
-            (void)snprintf(changed, sizeof changed, "%.*s%s%s", (int)(at - text), text, to, at + strlen(from));
+            CHECK(snprintf(changed, sizeof changed, "%.*s%s%s", (int)(at - text), text, to, at + strlen(from)) <
+                  (int)sizeof changed);
     }
     const Bytes corners = corners_file(), probes = probes_file();
     fx_write(root, "base", source, scene, scene_size);
-    (void)snprintf(path, sizeof path, "%s/baked_light.json", folder);
+    CHECK(snprintf(path, sizeof path, "%s/baked_light.json", folder) < (int)sizeof path);
     fx_write(root, "base", path, changed, strlen(changed));
     fx_write(root, "base", "levels/room/corners.bin", corners.data, corners.size);
     fx_write(root, "base", "levels/room/probes.bin", probes.data, probes.size);
@@ -136,7 +137,7 @@ static int load(char *root, uint32_t level, const MoTechLightStyle *style, Pack_
     MoTechVfs *vfs = fx_mount(root, nullptr);
     const int status = Pack_BakedLightLoad(vfs, level, style, out, why, sizeof why);
     CHECK((status == MOTECH_OK) == (why[0] == '\0'));
-    (void)snprintf(last_why, sizeof last_why, "%s", why);
+    CHECK(snprintf(last_why, sizeof last_why, "%s", why) < (int)sizeof last_why);
     motech_vfs_destroy(vfs);
     fx_drop(root);
     return status;

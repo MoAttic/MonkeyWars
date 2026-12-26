@@ -50,7 +50,9 @@ typedef struct Load {
     if (load->why && load->capacity) {
         va_list list;
         va_start(list, format);
-        (void)vsnprintf(load->why, load->capacity, format, list);
+        /* A long reason may be cut. */
+        if (vsnprintf(load->why, load->capacity, format, list) < 0)
+            load->why[0] = '\0';
         va_end(list);
     }
     return status;
@@ -426,18 +428,21 @@ int Pack_BakedLightLoad(MoTechVfs *vfs, uint32_t level, const MoTechLightStyle *
     if (!vfs || !style || !motech_light_style_valid(style))
         return refuse(&load, MOTECH_ERR_INVALID, "a baked light needs a mounted pack and a valid style");
     char path[PATH_BYTES], source[PATH_BYTES], name[PATH_BYTES];
+    bool fits;
     if (level < PACK_LEVEL_FIRST) {
-        (void)snprintf(path, sizeof path, "levels/ragewars-light/%04" PRIu32 "/baked_light.json", level);
-        (void)snprintf(source, sizeof source, "levels/%04" PRIu32 "/scene_index.bin", level);
-        (void)snprintf(name, sizeof name, "ragewars:%04" PRIu32, level);
+        fits = snprintf(path, sizeof path, "levels/ragewars-light/%04" PRIu32 "/baked_light.json", level) < PATH_BYTES &&
+               snprintf(source, sizeof source, "levels/%04" PRIu32 "/scene_index.bin", level) < PATH_BYTES &&
+               snprintf(name, sizeof name, "ragewars:%04" PRIu32, level) < PATH_BYTES;
     } else {
         const Pack_Arena *arena = Pack_ArenaByLevel(level);
         if (!arena)
             return refuse(&load, MOTECH_ERR_NOT_FOUND, "level %" PRIu32 " is no arena of a pack", level);
-        (void)snprintf(path, sizeof path, "%s/baked_light.json", arena->directory);
-        (void)snprintf(source, sizeof source, "%s/level.glb", arena->directory);
-        (void)snprintf(name, sizeof name, "%s", arena->name);
+        fits = snprintf(path, sizeof path, "%s/baked_light.json", arena->directory) < PATH_BYTES &&
+               snprintf(source, sizeof source, "%s/level.glb", arena->directory) < PATH_BYTES &&
+               snprintf(name, sizeof name, "%s", arena->name) < PATH_BYTES;
     }
+    if (!fits)
+        return refuse(&load, MOTECH_ERR_INVALID, "the path of level %" PRIu32 " is too long", level);
     void *bytes = nullptr;
     size_t size = 0;
     int status = motech_vfs_read(vfs, path, &bytes, &size);

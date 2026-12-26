@@ -31,8 +31,10 @@ typedef struct Reading {
 
 /** Notes the first fault of a profile. Always false, so a check can return it. */
 static bool fault(Reading *in, const char *who, const char *what) {
-    if (in->why && in->capacity && !in->why[0])
-        (void)snprintf(in->why, in->capacity, "light profile: %s: %s", who, what);
+    /* A long reason may be cut. */
+    if (in->why && in->capacity && !in->why[0] &&
+        snprintf(in->why, in->capacity, "light profile: %s: %s", who, what) < 0)
+        in->why[0] = '\0';
     return false;
 }
 
@@ -312,22 +314,26 @@ int Pack_LightProfileLoad(MoTechVfs *vfs, uint32_t level, Pack_LightProfile *out
         return MOTECH_ERR_INVALID;
     *out = (Pack_LightProfile){0};
     char path[PACK_DIR_BYTES + 32], name[PACK_NAME_BYTES];
+    bool fits;
     if (level < PACK_LEVEL_FIRST) {
-        (void)snprintf(path, sizeof path, "levels/ragewars-light/%04" PRIu32 "/light_profile.json", level);
-        (void)snprintf(name, sizeof name, "ragewars:%04" PRIu32, level);
+        fits = snprintf(path, sizeof path, "levels/ragewars-light/%04" PRIu32 "/light_profile.json", level) <
+                   (int)sizeof path &&
+               snprintf(name, sizeof name, "ragewars:%04" PRIu32, level) < (int)sizeof name;
     } else {
         const Pack_Arena *arena = Pack_ArenaByLevel(level);
         if (!arena)
             return MOTECH_ERR_NOT_FOUND;
-        (void)snprintf(path, sizeof path, "%s/light_profile.json", arena->directory);
-        (void)snprintf(name, sizeof name, "%s", arena->name);
+        fits = snprintf(path, sizeof path, "%s/light_profile.json", arena->directory) < (int)sizeof path &&
+               snprintf(name, sizeof name, "%s", arena->name) < (int)sizeof name;
     }
+    if (!fits)
+        return MOTECH_ERR_INVALID;
     void *bytes = nullptr;
     size_t size = 0;
     int status = motech_vfs_read(vfs, path, &bytes, &size);
     if (status != MOTECH_OK) {
-        if (why && capacity)
-            (void)snprintf(why, capacity, "%s: the file cannot be read", path);
+        if (why && capacity && snprintf(why, capacity, "%s: the file cannot be read", path) < 0)
+            why[0] = '\0';
         return status;
     }
     status = Pack_LightProfileParse(bytes, size, name, out, why, capacity);

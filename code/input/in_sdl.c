@@ -411,10 +411,11 @@ void IN_SdlEvent(const SDL_Event *event)
     }
     case SDL_EVENT_MOUSE_MOTION: {
         /* A free pointer still moves the menus, which read its place, but it has no counts to turn the view by. */
-        const MoTechInputEvent motion = {.type = MOTECH_INPUT_MOTION,
-                                         .device = MOTECH_DEVICE_MOUSE,
-                                         .dx = mouse_captured ? event->motion.xrel : 0.0f,
-                                         .dy = mouse_captured ? event->motion.yrel : 0.0f};
+        MoTechInputEvent motion = {.type = MOTECH_INPUT_MOTION, .device = MOTECH_DEVICE_MOUSE};
+        if (mouse_captured) {
+            motion.dx = event->motion.xrel;
+            motion.dy = event->motion.yrel;
+        }
         IN_SeatInputKeyboard(0);
         (void)queue(&motion);
         return;

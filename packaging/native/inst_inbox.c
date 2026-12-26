@@ -736,9 +736,10 @@ static bool ragewars_keeps_pack(const char *user_dir, const char *edition_id, vo
 MoTechPackImporter inst_ragewars_importer(const InstGame *game)
 {
     const char *id = game && game->game_id && game->game_id[0] ? game->game_id : "ragewars";
+    const char *title = game && game->title ? game->title : "Turok: Rage Wars";
     return (MoTechPackImporter){
         .game_id = id,
-        .display_name = game && game->title ? game->title : "Turok: Rage Wars",
+        .display_name = title,
         .identify = ragewars_identify,
         .extract_pk3 = ragewars_extract_pk3,
         .verify_pk3 = ragewars_verify_pk3,

@@ -8,8 +8,11 @@
 
 #include "motech/status.h"
 
-/* The free room over a head and beside it, as shares of the bay. */
-static constexpr float SKY = 0.04f, SIDE = 0.03f;
+/* The free room over a head and beside it, as shares of the bay. A bust is measured in one pose, and the head of the liveliest
+ * one rises by 5 percent of the bay as it breathes, so the room over it is that and a little more. */
+static constexpr float SKY = 0.07f, SIDE = 0.03f;
+/* The share of a bust at its lower end that stays under the floor of the bay, since that end is ragged and moves too. */
+static constexpr float RIM = 0.04f;
 /* The most each side of a head may lose, and the share of a bay that may stay empty before it loses anything. */
 static constexpr float TRIM = 0.15f, EMPTY = 1.0f / 3.0f;
 /* The heads a bay is tall, as the cartridge frames a fighter of a common build. */
@@ -231,15 +234,15 @@ int Portrait_Place(const PortraitShape *shape, float aspect, PortraitFrame *out)
         !(shape->chin > shape->top) || !(shape->floor > shape->top) || !isfinite(shape->top) || !isfinite(shape->chin) ||
         !isfinite(shape->floor) || !isfinite(shape->middle))
         return MOTECH_ERR_INVALID;
-    const float body = shape->floor - shape->top;
+    const float body = (1.0f - RIM) * (shape->floor - shape->top);
     /* as tall as its heads, or less for a bust that ends sooner */
     const float tall = fminf(body / (1.0f - SKY), HEADS * (shape->chin - shape->top));
     /* as wide as the whole head, or less where that would leave too much of the bay empty */
     const float whole = shape->width / (1.0f - 2.0f * SIDE) / aspect;
     const float least = fmaxf((1.0f - 2.0f * TRIM) * shape->width / aspect, body / (1.0f - EMPTY));
     const float height = fmaxf(tall, fminf(whole, least));
-    /* the floor of the bay is at the end of the bust or over it, never under it */
-    const float bottom = fminf(shape->floor, shape->top + (1.0f - SKY) * height);
+    /* the floor of the bay is over the end of the bust, never under it */
+    const float bottom = shape->top + fminf(body, (1.0f - SKY) * height);
     *out = (PortraitFrame){.x = shape->middle, .y = bottom - 0.5f * height, .height = height};
     return MOTECH_OK;
 }

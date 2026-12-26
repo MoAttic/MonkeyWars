@@ -13,8 +13,8 @@
 
 /** The line and the panel of the first seat, in heights of the picture, and the shape of its bay. */
 static constexpr float AXIS = 0.164f, PANEL = 0.16f, NARROW = 0.444f;
-/** The free room over a head. */
-static constexpr float SKY = 0.04f;
+/** The free room over a head, and the share of a bust that stays under the floor of the bay. */
+static constexpr float SKY = 0.07f, RIM = 0.04f;
 /** The bones of the busts. */
 enum { TORSO, HEAD, JAW, WEAPON, BOXES_MAX };
 
@@ -70,7 +70,7 @@ static bool near(float a, float b)
 /** Checks what holds for every bust: the end of it never shows, and the free room over the head is there. */
 static void check_always(const PortraitShape *shape, PortraitFrame frame, const char *what)
 {
-    Test_Check(frame.y + 0.5f * frame.height <= shape->floor + 1e-4f, what);
+    Test_Check(frame.y + 0.5f * frame.height <= shape->floor - RIM * (shape->floor - shape->top) + 1e-4f, what);
     Test_Check(shape->top - (frame.y - 0.5f * frame.height) >= SKY * frame.height - 1e-4f, what);
     Test_Check(near(frame.x, shape->middle), what);
 }
@@ -99,8 +99,8 @@ static void check_short(void)
     add(&bust, TORSO, 0.0f, 0.12f, 0.30f, 0.36f);
     add(&bust, HEAD, 0.0f, 0.10f, 0.18f, 0.30f);
     const PortraitFrame narrow = frame_of(&bust, NARROW, &shape), wide = frame_of(&bust, 2.0f * NARROW, &shape);
-    Test_Check(near(narrow.y + 0.5f * narrow.height, 0.36f), "a short bust stands on the floor");
-    Test_Check(wide.height <= narrow.height && near(wide.height, 0.18f / (1.0f - SKY)), "a wider bay shows it as large as its height allows");
+    Test_Check(near(narrow.y + 0.5f * narrow.height, 0.36f - RIM * 0.18f), "a short bust stands on the floor, its ragged end under it");
+    Test_Check(wide.height <= narrow.height && near(wide.height, (1.0f - RIM) * 0.18f / (1.0f - SKY)), "a wider bay shows it as large as its height allows");
     check_always(&shape, narrow, "a short bust keeps the rules");
     check_always(&shape, wide, "and in a wider bay");
 }

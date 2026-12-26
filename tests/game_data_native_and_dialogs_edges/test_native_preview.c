@@ -13,6 +13,7 @@
 #include "test_check.h"
 #include "ui/preview_fit.h"
 
+#include <math.h>
 #include <limits.h>
 #include <string.h>
 
@@ -376,6 +377,21 @@ static void check_menu_item(void) {
                    "a page model is fitted to its page");
         Test_Check(g_geometryFogEffectEnabled == 9, "the fog switch is put back");
     }
+
+    /* The heads over the chains keep their size when the camera falls back from the lens of the menus to that of a player. */
+    GameplayCamera *view = &g_gameSession.players->rendering;
+    const float fovs[] = {43.8f, 74.4f};
+    float shown[2] = {0};
+    g_selectPreviewState.preview = true;
+    view->aspect = 4.0f / 3.0f;
+    for (int i = 0; i < 2; ++i) {
+        view->fovY = fovs[i];
+        view->viewProjection[0] = 1.0f / (tanf(fovs[i] * 0.0087266463f) * view->aspect);
+        Preview_DrawMenuModelItem(&item);
+        shown[i] = view_scale_x;
+    }
+    Test_Check(shown[0] > 0.0f && fabsf(shown[0] - shown[1]) < 0.005f * shown[0], "a page model keeps its size under any lens");
+    view->fovY = view->aspect = 0.0f;
     g_selectPreviewState.preview = false;
 }
 

@@ -116,9 +116,28 @@ static int menu_lens_misses(void) {
     return misses + (menu < 3.0f * player);
 }
 
+/* A model of a menu page lands on the same spot whatever lens the camera has, and nothing moves under the lens of the menus.
+ * The fields of view are turned into angles as Camera_UpdateViewProjectionAndEffects turns them. */
+static int menu_gain_misses(void) {
+    static const float shapes[] = {4.0f / 3.0f, 16.0f / 9.0f, 21.0f / 9.0f, 0.6f};
+    int misses = Camera_MenuLensGain(0.0f, 4.0f / 3.0f) != 1.0f || Camera_MenuLensGain(45.0f, 0.0f) != 1.0f;
+    for (unsigned i = 0; i < sizeof shapes / sizeof *shapes; ++i) {
+        float menu[16], player[16];
+        const float narrow = atanf(tanf(CAMERA_MENU_FOVY * .017453294f) * CAMERA_FOVY_SHAPE / shapes[i]) * 57.295776f;
+        const float wide = atanf(tanf(75.0f * .017453294f) * CAMERA_FOVY_SHAPE / shapes[i]) * 57.295776f;
+        Camera_Perspective(menu, NULL, narrow, shapes[i], 16, 7168, 1);
+        Camera_Perspective(player, NULL, wide, shapes[i], 16, 7168, 1);
+        const float gain = Camera_MenuLensGain(wide, shapes[i]);
+        misses += fabsf(Camera_MenuLensGain(narrow, shapes[i]) - 1.0f) > .001f;
+        misses += !(gain > 1.2f);
+        misses += fabsf(player[0] * gain - menu[0]) > .001f * menu[0] || fabsf(player[5] * gain - menu[5]) > .001f * menu[5];
+    }
+    return misses;
+}
+
 int main(int argc, char **argv) {
     /* One tenth of the phone capture, other landscape ratios and portrait. */
-    int failures = menu_lens_misses(); /* the lens of the menus on the wrong camera */
+    int failures = menu_lens_misses() + menu_gain_misses(); /* the lens of the menus on the wrong camera or model */
     const int sizes[][2] = {{240,108}, {234,108}, {192,108}, {144,108}, {108,240}, {1337,777}, {419,1999}};
     /* 1920x1080 and other shapes: two stacked panes must keep every pixel of their width inside the frustum. */
     static const unsigned targets[][2] = {{1920, 1080}, {2560, 1080}, {1280, 720}, {1600, 1200},

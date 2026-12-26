@@ -3,11 +3,14 @@
 /**
  * @module Native C23 camera projection, look-at, Hor+/Vert+ cull extents, FOV, and IEEE-754 float-to-u32 math.
  */
+#include <math.h>
 #include <stdbool.h>
 #include <stdint.h>
 
 /** The vertical field of view of the menus in degrees: the lens the placements of the 3D fighters and heads are made for. */
 #define CAMERA_MENU_FOVY 45.0f
+/** The shape of the picture a field of view of the cartridge is given for. A camera of another shape keeps its width. */
+#define CAMERA_FOVY_SHAPE 1.2792794f
 
 /**
  * Tells whether a camera looks through the lens of the menus.
@@ -19,6 +22,21 @@
  */
 static inline bool Camera_TakesMenuLens(bool frontend, bool menu_mode, bool paused, bool shared) {
     return frontend && (menu_mode || (paused && shared));
+}
+
+/**
+ * Tells how much larger a camera's picture has to be drawn to look as through the lens of the menus.
+ * @param fovy The vertical field of view the camera has now, in degrees.
+ * @param aspect The width of its picture over the height.
+ * @return 1 under the lens of the menus, more under a wider one, and 1 for a camera that was never set up.
+ */
+static inline float Camera_MenuLensGain(float fovy, float aspect) {
+    const float radians = .017453294f;
+    if (!(fovy > 0.0f) || !(fovy < 180.0f) || !(aspect > 0.0f)) {
+        return 1.0f;
+    }
+    const float menu = atanf(tanf(CAMERA_MENU_FOVY * radians) * CAMERA_FOVY_SHAPE / aspect);
+    return tanf(fovy * radians * 0.5f) / tanf(menu * 0.5f);
 }
 
 /** The widest half angle of the cull pyramid in radians, about 80 degrees. */

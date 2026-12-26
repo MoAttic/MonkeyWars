@@ -1145,7 +1145,7 @@ actor_found:
     fovy = fovy * 0.017453294f;
     fovSine = sinf(fovy);
     verticalSlope = fovSine / cosf(fovy);
-    baseHorizontalSlope = verticalSlope * 1.2792794f;
+    baseHorizontalSlope = verticalSlope * CAMERA_FOVY_SHAPE;
     verticalSlope = baseHorizontalSlope / aspect;
     neutralVerticalSlope = verticalSlope;
     verticalSlope = verticalSlope / camera->stretchY;

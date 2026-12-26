@@ -1,4 +1,5 @@
 #include <stddef.h>
+#include "CAMERA/CAMERA_LENS.H"
 #include "COMMON/GAMEPLAY_CAMERA.H"
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/LONE/HUD_REFERENCE_VIEWPORT_HEIGHT.H"
@@ -68,10 +69,21 @@ void Preview_DrawMenuModelItem(MenuModelItem *item) {
  if (item->model != -1 && g_hudReferenceViewportWidth > 0 && g_hudReferenceViewportHeight > 0) { /* the scale divides by both */
   Combine_ConfigurePrimitiveRenderFlags(0x33335);
   Geometry_InitializeModelRenderState();
-  const float *projection = g_gameSession.players->rendering.viewProjection;
+  const GameplayCamera *camera = &g_gameSession.players->rendering;
+  const float *projection = camera->viewProjection;
   float fitted[16];
   if (g_selectPreviewState.preview) { /* a model of a page stands on the grid of the page */
-   preview_fit_project(&g_selectPreviewFit, projection, fitted);
+   /* The camera has the lens of the menus only while a sequence runs or a select page is up. A page keeps that lens for its
+    * models, so they stay where they are when the page lets a sequence go. */
+   const float gain = Camera_MenuLensGain(camera->fovY, camera->aspect);
+   float lens[16];
+   for (int column = 0; column < 4; ++column) {
+    lens[column * 4 + 0] = projection[column * 4 + 0] * gain;
+    lens[column * 4 + 1] = projection[column * 4 + 1] * gain;
+    lens[column * 4 + 2] = projection[column * 4 + 2];
+    lens[column * 4 + 3] = projection[column * 4 + 3];
+   }
+   preview_fit_project(&g_selectPreviewFit, lens, fitted);
    projection = fitted;
   }
   const int status = R_ViewSet(0, projection, k_item_modelview);

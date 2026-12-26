@@ -62,10 +62,13 @@ typedef struct Com_Json Com_Json;
  * A draw asks for one by number (R_ModelState variation), so one wall model is stone in one arena and metal in another.
  * The first is the glTF base color image. frame_ticks is how many game frames each image shows when a draw cycles them.
  * prim and env are the two colours of the material in the cartridge. The part flags say how the draw mixes them.
+ * normal_image is the pack path of the glTF normalTexture, empty for a material that names none. It then takes the map beside
+ * each image, if there is one (Pack_NormalLoad).
  * blend_mode is the importer's own blend selector from the material extras, 0 when the extras name none.
  */
 typedef struct R_MaterialDef {
     char (*images)[PACK_IMAGE_PATH_BYTES];
+    char normal_image[PACK_IMAGE_PATH_BYTES];
     uint32_t image_count;
     uint32_t frame_ticks;
     uint32_t wrap_u;

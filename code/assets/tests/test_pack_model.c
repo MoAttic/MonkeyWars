@@ -157,7 +157,7 @@ static void test_joints(void)
 /**
  * Checks the texture variations of a material: a pack from before them, a first image that is not the base color image,
  * a list on an untextured material, images with no time to show and a colour that is missing or no four bytes are all
- * refused.
+ * refused. So is a normal map with a strength or coordinates of its own, with no texture behind it or on no image.
  */
 static void test_variation_refusals(void)
 {
@@ -173,7 +173,16 @@ static void test_variation_refusals(void)
         "{\"extras\":{\"prim\":[1,2,3,4],\"env\":[5,6,7,256]}}",
         "{\"extras\":{\"prim\":[1,2,3,4],\"env\":[5,6,-1,8]}}",
         "{\"extras\":{\"prim\":[1,2,3.5,4],\"env\":[5,6,7,8]}}",
-        "{\"pbrMetallicRoughness\":{\"baseColorTexture\":{\"index\":0}},\"extras\":{\"prim\":[1,2,3,4],\"env\":[5,6,7,8],\"frame_ticks\":0,"
+        "{\"pbrMetallicRoughness\":{\"baseColorTexture\":{\"index\":0}},\"normalTexture\":{\"index\":0,\"scale\":0.5},\"extras\":{\"prim\":[1,2,3,4],\"env\":[5,6,7,8],\"frame_ticks\":0,"
+        "\"variations\":[\"a.png\"]}}",
+        "{\"pbrMetallicRoughness\":{\"baseColorTexture\":{\"index\":0}},\"normalTexture\":{\"index\":0,\"texCoord\":1},\"extras\":{\"prim\":[1,2,3,4],\"env\":[5,6,7,8],\"frame_ticks\":0,"
+        "\"variations\":[\"a.png\"]}}",
+        "{\"pbrMetallicRoughness\":{\"baseColorTexture\":{\"index\":0}},\"normalTexture\":{\"index\":7},\"extras\":{\"prim\":[1,2,3,4],\"env\":[5,6,7,8],\"frame_ticks\":0,"
+        "\"variations\":[\"a.png\"]}}",
+        "{\"pbrMetallicRoughness\":{\"baseColorTexture\":{\"index\":0}},\"normalTexture\":{},\"extras\":{\"prim\":[1,2,3,4],\"env\":[5,6,7,8],\"frame_ticks\":0,"
+        "\"variations\":[\"a.png\"]}}",
+        "{\"normalTexture\":{\"index\":0},\"extras\":{\"prim\":[1,2,3,4],\"env\":[5,6,7,8]}}",
+        "{\"pbrMetallicRoughness\":{\"baseColorTexture\":{\"index\":0}},\"normalTexture\":{\"index\":0,\"scale\":1},\"extras\":{\"prim\":[1,2,3,4],\"env\":[5,6,7,8],\"frame_ticks\":0,"
         "\"variations\":[\"a.png\"]}}"};
     enum { CASES = sizeof materials / sizeof *materials };
     char root[64], path[32], json[2048];
@@ -199,6 +208,7 @@ static void test_variation_refusals(void)
     for (uint32_t i = 0; i + 1 < CASES; ++i) CHECK(Pack_ModelLoad(vfs, i, &model) == MOTECH_ERR_FORMAT);
     CHECK(Pack_ModelLoad(vfs, CASES - 1, &model) == MOTECH_OK); /* one image needs no time */
     CHECK(model.materials[0].image_count == 1);
+    CHECK(strcmp(model.materials[0].normal_image, "a.png") == 0);
     Pack_ModelFree(&model);
     motech_vfs_destroy(vfs);
     fx_drop(root);

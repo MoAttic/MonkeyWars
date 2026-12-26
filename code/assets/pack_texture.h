@@ -45,6 +45,17 @@ int Pack_ImageLoad(MoTechVfs *vfs, const char *path, Pack_Image *out);
 int Pack_TextureLoad(MoTechVfs *vfs, uint64_t frame_key, uint64_t palette_key, Pack_Image *out);
 
 /**
+ * Loads the normal map beside an imported world texture: <image>_normal.png next to <image>.png. It holds a tangent space
+ * normal in linear RGB with green up the image, and 128, 128, 255 is flat. A map is optional, so a missing one is no error
+ * and is not reported.
+ * @param vfs Mounted MoTech virtual file system.
+ * @param image Pack path of the texture the map belongs to.
+ * @param out Destination Pack_Image receiving allocated RGBA8 pixels.
+ * @return MOTECH_ERR_NOT_FOUND for an image with no map or outside textures/world, else the status of Pack_ImageLoad.
+ */
+int Pack_NormalLoad(MoTechVfs *vfs, const char *image, Pack_Image *out);
+
+/**
  * Releases pixel memory owned by a Pack_Image and zeros the struct.
  * @param image Image to release.
  */

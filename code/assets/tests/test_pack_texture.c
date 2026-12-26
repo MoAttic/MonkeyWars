@@ -35,6 +35,37 @@ static void test_load(void)
     fx_drop(root);
 }
 
+/** The map beside a texture is optional, a mod layer overrides it, and a broken one is an error. */
+static void test_normal(void)
+{
+    char root[64];
+    fx_tree(root, sizeof root);
+    uint8_t file[512];
+    size_t size = pixel(file, 21);
+    fx_write(root, "base", "textures/world/ab_00_normal.png", file, size);
+    fx_write(root, "base", "textures/world/ac_00_normal.png", "not a png at all, just text", 27);
+    fx_write(root, "base", "textures/ui/skin_normal.png", file, size);
+    size = pixel(file, 77);
+    fx_write(root, "mods/relief", "textures/world/ab_00_normal.png", file, size);
+    Pack_Image image;
+    for (int mod = 0; mod < 2; ++mod) {
+        MoTechVfs *vfs = fx_mount(root, mod ? "relief" : nullptr);
+        CHECK(Pack_NormalLoad(vfs, "textures/world/ab_00.png", &image) == MOTECH_OK);
+        CHECK(image.width == 1 && image.rgba[0] == (mod ? 77 : 21));
+        Pack_ImageFree(&image);
+        CHECK(Pack_NormalLoad(vfs, "textures/world/ad_00.png", &image) == MOTECH_ERR_NOT_FOUND && !image.rgba);
+        CHECK(Pack_NormalLoad(vfs, "textures/world/ac_00.png", &image) == MOTECH_ERR_FORMAT && !image.rgba);
+        CHECK(Pack_NormalLoad(vfs, "textures/ui/skin.png", &image) == MOTECH_ERR_NOT_FOUND);
+        CHECK(Pack_NormalLoad(vfs, "textures/world/ab_00", &image) == MOTECH_ERR_NOT_FOUND);
+        CHECK(Pack_NormalLoad(vfs, "", &image) == MOTECH_ERR_NOT_FOUND);
+        CHECK(Pack_NormalLoad(vfs, nullptr, &image) == MOTECH_ERR_INVALID);
+        CHECK(Pack_NormalLoad(nullptr, "textures/world/ab_00.png", &image) == MOTECH_ERR_INVALID);
+        CHECK(Pack_NormalLoad(vfs, "textures/world/ab_00.png", nullptr) == MOTECH_ERR_INVALID);
+        motech_vfs_destroy(vfs);
+    }
+    fx_drop(root);
+}
+
 static void test_mod_override(void)
 {
     char root[64];
@@ -71,6 +102,7 @@ static void test_mod_override(void)
 int main(void)
 {
     test_load();
+    test_normal();
     test_mod_override();
     return failures ? 1 : 0;
 }

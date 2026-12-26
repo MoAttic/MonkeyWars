@@ -412,6 +412,32 @@ static int read_material_image(const Com_Json *doc, const Com_Json *material, R_
 }
 
 /**
+ * Reads the normal map a textured material names. A map in a second set of coordinates or with a strength of its own is
+ * refused, since the renderer draws neither.
+ * @param doc The glTF document.
+ * @param material The glTF material object.
+ * @param def The material being filled, whose images are read.
+ * @return MOTECH_OK, also for a material with no map, or MOTECH_ERR_FORMAT.
+ */
+static int read_normal_image(const Com_Json *doc, const Com_Json *material, R_MaterialDef *def)
+{
+    if (!Com_JsonContains(material, "normalTexture")) return MOTECH_OK;
+    const Com_Json *normal = Com_JsonMember(material, "normalTexture");
+    const Com_Json *scale = Com_JsonMember(normal, "scale");
+    uint32_t index = 0, source = 0, set = 0;
+    if (!def->image_count || !get_uint(normal, "index", &index) || !get_uint_or(normal, "texCoord", 0, &set) || set != 0 ||
+        (Com_JsonContains(normal, "scale") && (!Com_JsonIsNumber(scale) || !(Com_JsonGetNumber(scale) == 1.0))))
+        return MOTECH_ERR_FORMAT;
+    const Com_Json *texture = item(Com_JsonMember(doc, "textures"), index);
+    if (!texture || !get_uint(texture, "source", &source)) return MOTECH_ERR_FORMAT;
+    size_t length = 0;
+    const char *uri = Com_JsonGetString(Com_JsonMember(item(Com_JsonMember(doc, "images"), source), "uri"), &length);
+    if (!uri || length >= sizeof def->normal_image || !motech_pack_path_valid(uri)) return MOTECH_ERR_FORMAT;
+    memcpy(def->normal_image, uri, length + 1);
+    return MOTECH_OK;
+}
+
+/**
  * Sets the glTF defaults of a material.
  * @param def The material.
  */
@@ -521,6 +547,7 @@ static int read_materials(const Com_Json *doc, Pack_Model *model)
             !read_color(material, "env", def->env))
             return MOTECH_ERR_FORMAT;
         int status = read_material_image(doc, material, def);
+        if (status == MOTECH_OK) status = read_normal_image(doc, material, def);
         if (status == MOTECH_OK) status = read_material_state(material, def);
         if (status != MOTECH_OK) return status;
         if (!get_uint_or(Com_JsonMember(material, "extras"), "blend_mode", 0, &def->blend_mode)) return MOTECH_ERR_FORMAT;

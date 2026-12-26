@@ -40,6 +40,7 @@ typedef struct Pack_DollBone {
     MoTechVec3 half;  /* half the sides of that box */
     MoTechVec3 hinge; /* the unit axis a hinge turns around, in the space of the joint */
 } Pack_DollBone;
+/* All of it is in the space of the game, the mirror of the pack in x: the character faces +z and its right is +x. */
 typedef struct Pack_Fighter {
     MoTechSkeletonJoint *joints; /* the rest pose, frame 0 of idle_breath */
     uint32_t joint_count;

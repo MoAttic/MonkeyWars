@@ -2,6 +2,9 @@
 /*
  * The reader of one pack character: data/<pack>/<id>/rig.json, clips.json, its tracks and ragdoll.json beside the model.
  * The forms are those of motech.rig/1, motech.clips/1 and motech.ragdoll/2. Every defect refuses the character.
+ *
+ * A pack is right handed, as glTF is: a character faces +z and its left is +x. The space of the game is the mirror of that,
+ * since its camera turns x over. So everything is read with x turned over, and the right hand stays the right hand.
  */
 #include "assets/pack_fighter.h"
 #include "assets/pack_moves.h"
@@ -91,6 +94,17 @@ static bool is_unit(const float q[4])
     return fabsf(norm - 1.0f) <= UNIT_SLACK;
 }
 
+/** A place and a turn of a pack in the space of the game. */
+static MoTechVec3 game_place(const float p[3])
+{
+    return motech_vec3(-p[0], p[1], p[2]);
+}
+
+static MoTechQuat game_turn(const float q[4])
+{
+    return motech_quat_normalize(motech_quat(q[0], -q[1], -q[2], q[3]));
+}
+
 /** An object that places something: its two own members, a position and a turn of unit length, and no other. */
 static bool place(const Com_Json *object, const char *first, const char *second, MoTechVec3 *position,
                   MoTechQuat *rotation)
@@ -100,8 +114,8 @@ static bool place(const Com_Json *object, const char *first, const char *second,
     if (!exactly(object, keys, 4) || !numbers(Com_JsonMember(object, "position"), p, 3) ||
         !numbers(Com_JsonMember(object, "rotation"), q, 4) || !is_unit(q))
         return false;
-    *position = motech_vec3(p[0], p[1], p[2]);
-    *rotation = motech_quat_normalize(motech_quat(q[0], q[1], q[2], q[3]));
+    *position = game_place(p);
+    *rotation = game_turn(q);
     return true;
 }
 
@@ -230,7 +244,9 @@ static int store(Reader *r, const uint8_t *tracks, const size_t offsets[PACK_CLI
             memcpy(key, tracks + offsets[c] + k * KEY_BYTES, KEY_BYTES);
             if (!isfinite(key[0]) || !isfinite(key[1]) || !isfinite(key[2]) || !is_unit(key + 3))
                 return refuse(r, "a key of %s has a turn off unit length", Pack_MoveNames[c]);
-            const MoTechQuat turn = motech_quat_normalize(motech_quat(key[3], key[4], key[5], key[6]));
+            const MoTechVec3 at = game_place(key);
+            const MoTechQuat turn = game_turn(key + 3);
+            memcpy(key, &at, sizeof at);
             memcpy(key + 3, &turn, sizeof turn);
         }
     }
@@ -406,6 +422,12 @@ static int read_bones(Reader *r, const Com_Json *list)
         bone->joint = (uint32_t)joint;
         bone->parent = (int32_t)parent;
         bone->kind = strcmp(kind, "hinge") == 0 ? MOTECH_JOINT_HINGE : MOTECH_JOINT_BALL;
+        /* A twist around the bone runs the other way in the mirror. The axis of a hinge turns over with it. */
+        if (bone->kind == MOTECH_JOINT_BALL) {
+            const float most = -bone->twist_min;
+            bone->twist_min = -bone->twist_max;
+            bone->twist_max = most;
+        }
     }
     return MOTECH_OK;
 }
@@ -511,6 +533,24 @@ static void shape_bones(Pack_Fighter *f)
 
 /* ---- the whole character ---- */
 
+/** Turns x of the model over. Its triangles turn around with it, so that they keep their front. */
+static void model_to_game(Pack_Model *model)
+{
+    for (uint32_t v = 0; v < model->vertex_count; ++v) {
+        model->vertices[v].position[0] = -model->vertices[v].position[0];
+        model->normals[v][0] = -model->normals[v][0];
+    }
+    for (uint32_t i = 0; i + 2 < model->index_count; i += 3) {
+        const uint16_t second = model->indices[i + 1];
+        model->indices[i + 1] = model->indices[i + 2];
+        model->indices[i + 2] = second;
+    }
+    static const int turned[] = {1, 2, 4, 8, 12}; /* what a column major matrix holds of x once, not twice */
+    for (uint32_t b = 0; b < model->bone_count; ++b)
+        for (size_t k = 0; k < sizeof turned / sizeof turned[0]; ++k)
+            model->bind[b][turned[k]] = -model->bind[b][turned[k]];
+}
+
 static int read_model(Reader *r, const char *path)
 {
     (void)snprintf(r->file, sizeof r->file, "%s", path);
@@ -522,6 +562,7 @@ static int read_model(Reader *r, const char *path)
     if (r->out->model.bone_count != r->out->joint_count || !r->out->model.vertex_bones)
         return refuse(r, "its skin has %u joints where the rig has %u", (unsigned)r->out->model.bone_count,
                       (unsigned)r->out->joint_count);
+    model_to_game(&r->out->model);
     return MOTECH_OK;
 }
 

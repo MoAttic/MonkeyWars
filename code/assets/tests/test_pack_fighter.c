@@ -12,10 +12,11 @@
 #define JOINT(name, parent, at) "{\"name\":\"" name "\",\"parent\":" parent ",\"position\":[" at "]," TURN "}"
 #define TAG(tag, joint) "{\"tag\":\"" tag "\",\"joint\":\"" joint "\",\"position\":[0,0,0]," TURN "}"
 #define BONE(name, parent, kind)                                                                                    \
-    "{\"bone\":\"" name "\",\"parent\":" parent ",\"kind\":\"" kind "\",\"mass\":1,\"swing\":0.8,\"twist_min\":-0.4,\"twist_max\":0.4,\"strength\":0.5}"
+    "{\"bone\":\"" name "\",\"parent\":" parent ",\"kind\":\"" kind "\",\"mass\":1,\"swing\":0.8,\"twist_min\":-0.4,\"twist_max\":0.3,\"strength\":0.5}"
 
 static const char RIG[] = "{\"schema\":\"motech.rig/1\",\"joints\":[" JOINT("hips", "-1", "0,1,0") "," JOINT(
-    "spine", "0", "0,0.5,0") "," JOINT("head", "1", "0.5,0,0") "],\"tags\":[" TAG("tag_weapon", "head") ","
+    "spine", "0", "0,0.5,0") "," JOINT("head", "1", "0.5,0,0") "],\"tags\":["
+    "{\"tag\":\"tag_weapon\",\"joint\":\"head\",\"position\":[0.1,0.2,0.3],\"rotation\":[0.5,0.5,0.5,0.5]},"
     TAG("tag_muzzle", "head") "," TAG("tag_head", "head") "," TAG("tag_chest", "spine") "," TAG("tag_flag", "spine")
     "],\"upper\":[\"spine\",\"head\"],\"lower\":[\"hips\"]}";
 static const char DOLL[] = "{\"schema\":\"motech.ragdoll/2\",\"joints\":[" BONE("hips", "-1", "ball") ","
@@ -108,6 +109,8 @@ static void write_model(const Change *change)
             const float one = 1.0f;
             memcpy(bin + 120 + j * 64 + i * 20, &one, sizeof one);
         }
+    const float aside = -0.5f; /* the inverse bind matrix of the head moves it back in x */
+    memcpy(bin + 120 + (2 * 64) + (12 * 4), &aside, sizeof aside);
     static char json[2048];
     (void)snprintf(json, sizeof json, "%s", MODEL);
     const char *hit = change->file && !strcmp(change->file, "model") ? strstr(json, change->find) : nullptr;
@@ -199,19 +202,28 @@ static void check_good(void)
         return;
     }
     CHECK(!strcmp(f.joints[2].name, "head") && f.joints[2].parent == 1 && NEAR(f.joints[1].rest.position.y, 0.5f));
-    CHECK(NEAR(f.bind[2].position.x, 0.5f) && NEAR(f.bind[2].position.y, 1.5f));
+    /* The game is the mirror of the pack in x. */
+    CHECK(NEAR(f.bind[2].position.x, -0.5f) && NEAR(f.bind[2].position.y, 1.5f));
+    const Pack_Tag *gun = &f.tags[PACK_TAG_WEAPON];
+    CHECK(NEAR(gun->position.x, -0.1f) && NEAR(gun->position.y, 0.2f) && NEAR(gun->position.z, 0.3f));
+    CHECK(NEAR(gun->rotation.x, 0.5f) && NEAR(gun->rotation.y, -0.5f) && NEAR(gun->rotation.z, -0.5f) &&
+          NEAR(gun->rotation.w, 0.5f));
+    CHECK(NEAR(f.model.vertices[2].position[0], -0.4f) && NEAR(f.model.bind[2][12], 0.5f) && NEAR(f.model.bind[2][0], 1));
+    CHECK(f.model.indices[0] == 2 && f.model.indices[1] == 4 && f.model.indices[2] == 3); /* the face keeps its front */
+    CHECK(NEAR(f.bones[0].twist_min, -0.3f) && NEAR(f.bones[0].twist_max, 0.4f));         /* a ball */
+    CHECK(NEAR(f.bones[1].twist_min, -0.4f) && NEAR(f.bones[1].twist_max, 0.3f));         /* a hinge */
     CHECK(f.upper[0] == 0.0f && f.upper[1] == 1.0f && f.upper[2] == 1.0f);
     CHECK(f.tags[PACK_TAG_WEAPON].joint == 2 && f.tags[PACK_TAG_FLAG].joint == 1);
     CHECK(f.clips[PACK_CLIP_RUN].frames == 3 && f.clips[PACK_CLIP_RUN].loop && !f.clips[PACK_CLIP_DEATH].loop);
     CHECK(NEAR(f.clips[PACK_CLIP_RUN].keys[3][0], 0) && NEAR(f.clips[PACK_CLIP_RUN].keys[6][0], 0));
     CHECK(NEAR(f.clips[PACK_CLIP_RUN_BACK].keys[0][2], 0) && NEAR(f.clips[PACK_CLIP_RUN_BACK].keys[3][2], 0));
-    CHECK(NEAR(f.clips[PACK_CLIP_DEATH].keys[3][0], 1)); /* a fall keeps its way */
+    CHECK(NEAR(f.clips[PACK_CLIP_DEATH].keys[3][0], -1)); /* a fall keeps its way */
     CHECK(f.bone_count == 3 && f.bones[1].parent == 0 && f.bones[1].kind == MOTECH_JOINT_HINGE);
-    CHECK(NEAR(f.bones[0].end.y, 0.5f) && NEAR(f.bones[1].end.x, 0.5f) && NEAR(f.bones[2].end.y, 0.2f));
-    CHECK(NEAR(f.bones[0].hinge.x, 1) && NEAR(f.bones[1].hinge.z, -1) && NEAR(f.bones[2].hinge.z, 1));
+    CHECK(NEAR(f.bones[0].end.y, 0.5f) && NEAR(f.bones[1].end.x, -0.5f) && NEAR(f.bones[2].end.y, 0.2f));
+    CHECK(NEAR(f.bones[0].hinge.x, 1) && NEAR(f.bones[1].hinge.z, 1) && NEAR(f.bones[2].hinge.z, -1));
     CHECK(f.model.bone_count == 3 && f.model.vertex_count == 5);
     CHECK(NEAR(f.bones[0].box.position.y, 0.25f) && NEAR(f.bones[0].half.y, 0.25f) && NEAR(f.bones[0].half.x, 0.02f));
-    CHECK(NEAR(f.bones[1].box.position.x, 0.25f) && NEAR(f.bones[1].half.y, 0.25f));
+    CHECK(NEAR(f.bones[1].box.position.x, -0.25f) && NEAR(f.bones[1].half.y, 0.25f));
     /* The head is flat and its box has a least side, so a box turned a little about the bone is the smallest one. */
     const MoTechVec3 head = f.bones[2].half;
     const float width = fmaxf(head.x, head.z);

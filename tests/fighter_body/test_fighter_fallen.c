@@ -105,7 +105,8 @@ void *Geometry_ModelHitboxes(uint32_t key) {
     return key == MODEL_KEY ? &s_table : NULL;
 }
 static bool is_part(uint32_t key) {
-    return key >= GEOMETRY_PACK_KEY + 0x200000u;
+    return key >= GEOMETRY_PACK_KEY + 0x200000u &&
+           key - (GEOMETRY_PACK_KEY + 0x200000u) < sizeof s_part_held / sizeof s_part_held[0];
 }
 bool Geometry_ModelHeld(uint32_t key) {
     if (is_part(key))
@@ -146,7 +147,7 @@ void Geometry_ModelAdopt(uint32_t key, Pack_Model *model) {
     s_adopted++;
 }
 void Geometry_ModelDrop(uint32_t key) {
-    Test_Check(Geometry_ModelHeld(key), "a part is dropped once");
+    Test_Check(is_part(key) && Geometry_ModelHeld(key), "a part is dropped once");
     s_part_held[key - (GEOMETRY_PACK_KEY + 0x200000u)] = false;
     s_dropped++;
 }

@@ -112,8 +112,8 @@ int Gib_LabelBones(const GibSkeleton *skeleton, const GibRig *rig, uint8_t *part
         const float across = (motech_vec3_dot(skeleton->middles[i], rig->right) - mid) / height;
         parts[i] = part_at(rig, up, across);
     }
-    for (uint8_t name = GIB_HEAD; name < GIB_PARTS; ++name) {
-        seams[name - 1] = seam_of(skeleton, rig, parts, name);
+    for (int name = GIB_HEAD; name < GIB_PARTS; ++name) {
+        seams[name - 1] = seam_of(skeleton, rig, parts, (uint8_t)name);
     }
     return MOTECH_OK;
 }
@@ -627,7 +627,12 @@ static uint64_t hash_bytes(uint64_t hash, const void *data, size_t bytes) {
     return hash;
 }
 
-static int weld_vertex(Weld *weld, Pack_Model *model, const R_Vertex *vertex, const float normal[3], uint16_t *out) {
+/* Two vertices weld only when they match to the bit, as their hash does. */
+static bool same_bytes(const void *a, const void *b, size_t bytes) {
+    return memcmp(a, b, bytes) == 0;
+}
+
+static int weld_vertex(Weld *weld,Pack_Model *model, const R_Vertex *vertex, const float normal[3], uint16_t *out) {
     uint64_t hash = hash_bytes(hash_bytes(0xcbf29ce484222325u, vertex, sizeof *vertex), normal, 3 * sizeof *normal);
     for (size_t slot = hash % weld->slots;; slot = (slot + 1) % weld->slots) {
         const uint32_t held = weld->table[slot];
@@ -641,8 +646,8 @@ static int weld_vertex(Weld *weld, Pack_Model *model, const R_Vertex *vertex, co
             *out = (uint16_t)model->vertex_count++;
             return MOTECH_OK;
         }
-        if (memcmp(&model->vertices[held - 1], vertex, sizeof *vertex) == 0 &&
-            memcmp(model->normals[held - 1], normal, 3 * sizeof *normal) == 0) {
+        if (same_bytes(&model->vertices[held - 1], vertex, sizeof *vertex) &&
+            same_bytes(model->normals[held - 1], normal, 3 * sizeof *normal)) {
             *out = (uint16_t)(held - 1);
             return MOTECH_OK;
         }

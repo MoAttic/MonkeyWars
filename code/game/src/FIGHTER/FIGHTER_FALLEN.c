@@ -1043,7 +1043,7 @@ static void watch_players(bool ragdoll) {
         if (life->player == player && life->health > 0 && player->health == 0)
             die(player, life, ragdoll);
         *life = (Life){.player = player, .health = player->health, .place = player->actor.position0,
-                       .hidden = life->hidden && player->health == 0};
+                       .hidden = life->hidden && player->health == 0, .reaction = GORE_ALONG};
     }
 }
 

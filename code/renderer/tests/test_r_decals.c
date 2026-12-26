@@ -51,8 +51,8 @@ static void check_wrap(void) {
         const float out = 0.70710678f, x = v->position.x - lift * out, y = v->position.y - lift * out;
         const bool slope = fabsf(x + y) < 0.001f && y >= -0.001f;
         Test_Check(floor || slope, "no vertex floats off a surface or hangs past the corner");
-        on_floor |= v->normal.y > 0.9f;
-        on_slope |= v->normal.x > 0.5f;
+        on_floor = on_floor || v->normal.y > 0.9f;
+        on_slope = on_slope || v->normal.x > 0.5f;
     }
     Test_Check(on_floor && on_slope, "the mark runs up the slope");
     const float along[3] = {1.0f, 0.0f, 0.0f}, on[3] = {100.0f, 0.0f, 0.0f};
@@ -100,11 +100,11 @@ static void check_masks(void) {
     for (uint32_t m = 0; m < R_DECAL_MASKS; ++m) {
         const uint8_t *mask = R_Decals_Mask(m);
         Test_Check(mask != nullptr, "a mask");
-        for (int i = 0; i < R_DECAL_MASK_SIZE; ++i)
-            Test_Check(!mask[i] && !mask[(R_DECAL_MASK_SIZE - 1) * R_DECAL_MASK_SIZE + i] &&
-                           !mask[i * R_DECAL_MASK_SIZE] && !mask[i * R_DECAL_MASK_SIZE + R_DECAL_MASK_SIZE - 1],
+        const size_t side = R_DECAL_MASK_SIZE;
+        for (size_t i = 0; i < side; ++i)
+            Test_Check(!mask[i] && !mask[(side - 1) * side + i] && !mask[i * side] && !mask[i * side + side - 1],
                        "a clear border");
-        Test_Check(mask[(R_DECAL_MASK_SIZE / 2) * (R_DECAL_MASK_SIZE + 1)] == 255, "a solid middle");
+        Test_Check(mask[(side / 2) * (side + 1)] == 255, "a solid middle");
     }
     Test_Check(R_Decals_Mask(R_DECAL_MASKS) == nullptr, "no mask past the last");
 }

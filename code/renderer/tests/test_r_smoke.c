@@ -10,14 +10,17 @@
 static constexpr float STEP = 1.0f / 30.0f;
 
 static void check_alpha(void) {
-    for (float life = 2.1f; life <= 4.0f; life += 0.1f) {
+    for (int tenths = 21; tenths <= 40; ++tenths) {
+        const float life = (float)tenths * 0.1f;
+        const int ticks = (int)(life / STEP) + 1;
         float last = 0.0f, peak = 0.0f;
         bool falling = false;
-        for (float age = 0.0f; age <= life + STEP; age += STEP) {
+        for (int tick = 0; tick <= ticks; ++tick) {
+            const float age = (float)tick * STEP;
             const float alpha = R_Smoke_Alpha(age, life);
             Test_Check(alpha >= 0.0f && alpha <= 1.0f && fabsf(alpha - last) < 0.1f, "no pop");
             Test_Check(!falling || alpha <= last, "once it falls it keeps falling");
-            falling |= alpha < last;
+            falling = falling || alpha < last;
             peak = fmaxf(peak, alpha);
             last = alpha;
         }
@@ -81,12 +84,11 @@ static void check_shape(void) {
     Test_Check(corners[0][0] == -1.0f && corners[0][1] == 4.0f && corners[2][0] == 3.0f && corners[2][1] == 0.0f,
                "a square that faces the view");
     const uint8_t *mask = R_Smoke_Mask();
-    for (int i = 0; i < R_SMOKE_MASK_SIZE; ++i)
-        Test_Check(!mask[i] && !mask[i * R_SMOKE_MASK_SIZE] &&
-                       !mask[i * R_SMOKE_MASK_SIZE + R_SMOKE_MASK_SIZE - 1] &&
-                       !mask[(R_SMOKE_MASK_SIZE - 1) * R_SMOKE_MASK_SIZE + i],
+    const size_t side = R_SMOKE_MASK_SIZE;
+    for (size_t i = 0; i < side; ++i)
+        Test_Check(!mask[i] && !mask[i * side] && !mask[i * side + side - 1] && !mask[(side - 1) * side + i],
                    "no hard edge");
-    Test_Check(mask[(R_SMOKE_MASK_SIZE / 2) * (R_SMOKE_MASK_SIZE + 1)] > 128, "a thick middle");
+    Test_Check(mask[(side / 2) * (side + 1)] > 128, "a thick middle");
 }
 
 int main(void) {

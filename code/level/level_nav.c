@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Turns the baked polygons and off mesh links of an arena into the point graph the game steers by.
  * The game walks straight from point to point, so two points are joined only where MoTech finds
- * such a straight way. */
+ * such a straight way. Where the mesh is walkable and the points still fall apart, they are joined
+ * along the polygons between them. */
 #include "level/level_nav.h"
 
 #include <math.h>
@@ -196,14 +197,15 @@ static bool point_space(Graph *g, uint32_t more) {
 }
 
 /**
- * Adds a point on the mesh. A point of the same part and area within the clearance takes it in,
- * unless both are items.
+ * Adds a point on the mesh. A point of the same part and area within the merge distance takes it
+ * in, unless both are items.
  * @param g The graph.
  * @param place The place on the mesh.
  * @param attributes Flags and object id.
+ * @param merge The merge distance.
  * @return The index of the point, or -1 after a refusal.
  */
-static int add_point(Graph *g, MoTechNavPoint place, uint32_t attributes) {
+static int add_point_within(Graph *g, MoTechNavPoint place, uint32_t attributes, float merge) {
     Point made = {.attributes = attributes,
                   .place = place,
                   .part = g->part[place.poly],
@@ -213,7 +215,7 @@ static int add_point(Graph *g, MoTechNavPoint place, uint32_t attributes) {
         made.attributes |= POINT_WATER;
     for (uint32_t i = 0; i < g->points; i++) {
         Point *p = &g->point[i];
-        if (p->part == made.part && p->area == made.area && distance(p->at, made.at) <= CLEARANCE &&
+        if (p->part == made.part && p->area == made.area && distance(p->at, made.at) <= merge &&
             (p->attributes & made.attributes & POINT_ITEM) == 0) {
             p->attributes |= made.attributes;
             return (int)i;
@@ -223,6 +225,33 @@ static int add_point(Graph *g, MoTechNavPoint place, uint32_t attributes) {
         return -1;
     g->point[g->points] = made;
     return (int)g->points++;
+}
+
+/**
+ * Adds a point on the mesh, taken in by a point within the clearance.
+ * @param g The graph.
+ * @param place The place on the mesh.
+ * @param attributes Flags and object id.
+ * @return The index of the point, or -1 after a refusal.
+ */
+static int add_point(Graph *g, MoTechNavPoint place, uint32_t attributes) {
+    return add_point_within(g, place, attributes, CLEARANCE);
+}
+
+/**
+ * Tells whether the way from one place to another is one straight walk or swim.
+ * @param g The graph.
+ * @param from One place.
+ * @param to The other.
+ * @return 1 for a straight way, 0 for none, MOTECH_ERR_NOMEM.
+ */
+static int straight(const Graph *g, const MoTechNavPoint *from, const MoTechNavPoint *to) {
+    MoTechNavWaypoint way[2];
+    MoTechNavPath path = {way, 2, 0};
+    const int found = motech_nav_find_path(g->nav, from, to, &path);
+    if (found == MOTECH_ERR_NOMEM)
+        return found;
+    return found == MOTECH_OK && path.count == 2 && way[0].link == MOTECH_NAV_LINK_NONE;
 }
 
 /**
@@ -584,19 +613,23 @@ static int add_places(Graph *g) {
 }
 
 /**
- * Adds polygon centres until each polygon has a point of its own part within eight metres.
+ * Adds polygon centres until each polygon has a point of its own part within eight metres that
+ * walks straight to its middle. A point behind a wall does not count.
  * @param g The graph.
  * @return MOTECH_OK or a negative status.
  */
 static int add_centres(Graph *g) {
     for (int p = 0; p < g->polys; p++) {
-        const MoTechVec3 middle = centre(motech_nav_poly(g->nav, p));
+        const MoTechNavPoint middle = {p, centre(motech_nav_poly(g->nav, p))};
         float at[3];
-        units(middle, at);
-        bool covered = false;
+        units(middle.position, at);
+        int covered = 0;
         for (uint32_t i = 0; i < g->points && !covered; i++)
-            covered = g->point[i].part == g->part[p] && distance(g->point[i].at, at) <= PART_REACH;
-        if (!covered && add_point(g, (MoTechNavPoint){p, middle}, 0) < 0)
+            if (g->point[i].part == g->part[p] && distance(g->point[i].at, at) <= PART_REACH)
+                covered = straight(g, &g->point[i].place, &middle);
+        if (covered < 0)
+            return covered;
+        if (!covered && add_point(g, middle, 0) < 0)
             return MOTECH_ERR_FORMAT;
     }
     return MOTECH_OK;
@@ -664,12 +697,10 @@ static int add_straight(Graph *g) {
             if (from->part < 0 || to->part < 0 || from->area != to->area || length > JOIN_REACH ||
                 crowded(g, a, b))
                 continue;
-            MoTechNavWaypoint way[2];
-            MoTechNavPath path = {way, 2, 0};
-            const int found = motech_nav_find_path(g->nav, &from->place, &to->place, &path);
-            if (found == MOTECH_ERR_NOMEM)
+            const int found = straight(g, &from->place, &to->place);
+            if (found < 0)
                 status = found;
-            else if (found == MOTECH_OK && path.count == 2 && way[0].link == MOTECH_NAV_LINK_NONE)
+            else if (found)
                 joins[count++] = (Join){length, (uint16_t)a, (uint16_t)b,
                                         from->area == MOTECH_NAV_SWIM ? SWIM : WALK};
         }
@@ -681,6 +712,186 @@ static int add_straight(Graph *g) {
             (void)add_link(g, j->first, j->second, j->kind);
     }
     free(joins);
+    return status;
+}
+
+/* What join_splits knows of a polygon: the point whose spread reached it first, and from where. */
+typedef struct Reached {
+    int point, from; /* -1 for not reached, and for the polygon the point stands on */
+} Reached;
+
+/**
+ * The root of the group of a point.
+ * @param group The group links.
+ * @param i The point.
+ * @return The root.
+ */
+static int group_of(int *group, int i) {
+    while (group[i] != i)
+        i = group[i] = group[group[i]];
+    return i;
+}
+
+/**
+ * The middle of the edge a polygon shares with its neighbour.
+ * @param poly The polygon.
+ * @param next The neighbour.
+ * @return The middle of the edge.
+ */
+static MoTechVec3 portal(const MoTechNavPoly *poly, int next) {
+    int e = 0;
+    while (poly->neighbours[e] != next)
+        e++;
+    return motech_vec3_scale(
+        motech_vec3_add(poly->verts[e], poly->verts[(e + 1) % poly->vert_count]), 0.5F);
+}
+
+/**
+ * Writes the places from the middle of a polygon back to the polygon of the point that reached it:
+ * middles and shared edges in turn, so that two neighbours in the list lie in one convex polygon.
+ * @param g The graph.
+ * @param reached The spread.
+ * @param p The polygon to start at.
+ * @param out Receives the places.
+ * @return Their count.
+ */
+static size_t way_back(const Graph *g, const Reached *reached, int p, MoTechNavPoint *out) {
+    size_t n = 0;
+    out[n++] = (MoTechNavPoint){p, centre(motech_nav_poly(g->nav, p))};
+    for (int from = reached[p].from; from >= 0; p = from, from = reached[p].from) {
+        const MoTechNavPoly *poly = motech_nav_poly(g->nav, from);
+        out[n++] = (MoTechNavPoint){from, portal(poly, p)};
+        out[n++] = (MoTechNavPoint){from, centre(poly)};
+    }
+    return n;
+}
+
+/**
+ * Links two points along a list of places, skipping every place that a straight way passes.
+ * @param g The graph.
+ * @param way The places, from the first point to the second, neighbours in one polygon.
+ * @param count Their count.
+ * @param ends The two points.
+ * @return MOTECH_OK or a negative status.
+ */
+static int link_way(Graph *g, const MoTechNavPoint *way, size_t count, const int ends[2]) {
+    const uint8_t kind = g->point[ends[0]].area == MOTECH_NAV_SWIM ? SWIM : WALK;
+    int last = ends[0];
+    for (size_t i = 0, j = 0; i + 1 < count; i = j) {
+        float from[3];
+        units(way[i].position, from);
+        for (j = count - 1; j > i + 1; j--) {
+            float to[3];
+            units(way[j].position, to);
+            const int seen = distance(from, to) <= JOIN_REACH ? straight(g, &way[i], &way[j]) : 0;
+            if (seen < 0)
+                return seen;
+            if (seen)
+                break;
+        }
+        /* No merge over the clearance: a point that near may stand behind the wall. */
+        const int next = j == count - 1 ? ends[1] : add_point_within(g, way[j], 0, 1.0F);
+        if (next < 0 || (next != last && !add_link(g, last, next, kind)))
+            return MOTECH_ERR_FORMAT;
+        last = next;
+    }
+    return MOTECH_OK;
+}
+
+/**
+ * Joins the groups of the points of a polygon pair along the polygons the spread came over.
+ * @param g The graph.
+ * @param reached The spread.
+ * @param group The group links.
+ * @param pair Two neighbour polygons of one area.
+ * @param way Room for the places of the longest way.
+ * @return MOTECH_OK or a negative status.
+ */
+static int join_pair(Graph *g, const Reached *reached, int *group, const int pair[2],
+                     MoTechNavPoint *way) {
+    const int ends[2] = {reached[pair[0]].point, reached[pair[1]].point};
+    if (group_of(group, ends[0]) == group_of(group, ends[1]))
+        return MOTECH_OK;
+    way[0] = g->point[ends[0]].place;
+    size_t n = 1 + way_back(g, reached, pair[0], way + 1);
+    for (size_t a = 1, b = n - 1; a < b; a++, b--) {
+        const MoTechNavPoint held = way[a];
+        way[a] = way[b];
+        way[b] = held;
+    }
+    way[n++] = (MoTechNavPoint){pair[0], portal(motech_nav_poly(g->nav, pair[0]), pair[1])};
+    n += way_back(g, reached, pair[1], way + n);
+    way[n++] = g->point[ends[1]].place;
+    group[group_of(group, ends[0])] = group_of(group, ends[1]);
+    return link_way(g, way, n, ends);
+}
+
+/**
+ * Joins the points that stand on connected polygons of one area but have no chain of straight
+ * links, as around a wall. Every point spreads over the mesh, and where two spreads of different
+ * groups meet, their points are linked.
+ * @param g The graph.
+ * @return MOTECH_OK or a negative status.
+ */
+static int join_splits(Graph *g) {
+    const size_t polys = (size_t)g->polys;
+    int *group = malloc(sizeof(*group) * POINT_MOST);
+    Reached *reached = malloc(sizeof(*reached) * polys);
+    int *queue = malloc(sizeof(*queue) * polys);
+    /* A way holds both points, one shared edge and two walks back of at most 2 places a polygon. */
+    MoTechNavPoint *way = malloc(sizeof(*way) * (4 * polys + 3));
+    int status = group && reached && queue && way ? MOTECH_OK : MOTECH_ERR_NOMEM;
+    const uint32_t placed = g->points;
+    size_t head = 0, tail = 0;
+    if (status == MOTECH_OK) {
+        for (int i = 0; i < POINT_MOST; i++)
+            group[i] = i;
+        for (uint32_t i = 0; i < g->links; i++)
+            if (g->link[i].kind == WALK || g->link[i].kind == SWIM)
+                group[group_of(group, g->link[i].first)] = group_of(group, g->link[i].second);
+        for (size_t p = 0; p < polys; p++)
+            reached[p] = (Reached){-1, -1};
+    }
+    for (uint32_t i = 0; status == MOTECH_OK && i < placed; i++) {
+        if (g->point[i].part < 0)
+            continue;
+        const int p = g->point[i].place.poly;
+        const int other = reached[p].point;
+        if (other < 0) {
+            reached[p].point = (int)i;
+            queue[tail++] = p;
+        } else if (group_of(group, (int)i) != group_of(group, other)) {
+            /* Two points of one convex polygon. */
+            const int ends[2] = {other, (int)i};
+            const MoTechNavPoint both[2] = {g->point[other].place, g->point[i].place};
+            group[group_of(group, other)] = group_of(group, (int)i);
+            status = link_way(g, both, 2, ends);
+        }
+    }
+    while (status == MOTECH_OK && head < tail) {
+        const int p = queue[head++];
+        const MoTechNavPoly *poly = motech_nav_poly(g->nav, p);
+        for (int e = 0; e < poly->vert_count; e++) {
+            const int n = poly->neighbours[e];
+            if (n >= 0 && reached[n].point < 0 && motech_nav_poly(g->nav, n)->area == poly->area) {
+                reached[n] = (Reached){reached[p].point, p};
+                queue[tail++] = n;
+            }
+        }
+    }
+    for (int p = 0; status == MOTECH_OK && p < g->polys; p++) {
+        const MoTechNavPoly *poly = motech_nav_poly(g->nav, p);
+        for (int e = 0; status == MOTECH_OK && e < poly->vert_count; e++) {
+            const int n = poly->neighbours[e];
+            if (n > p && reached[p].point >= 0 && reached[n].point >= 0 &&
+                motech_nav_poly(g->nav, n)->area == poly->area)
+                status = join_pair(g, reached, group, (const int[2]){p, n}, way);
+        }
+    }
+    free(group);
+    free(reached);
+    free(queue);
+    free(way);
     return status;
 }
 
@@ -829,8 +1040,9 @@ int LevelNav_Build(const LevelSource *source, const LevelMesh *mesh, LevelBytes 
     g->source = source;
     g->why = why;
     g->capacity = capacity;
-    static int (*const steps[])(Graph *) = {load_mesh,  find_parts,  add_links,    add_shallows,
-                                            add_places, add_centres, add_straight, check_starts};
+    static int (*const steps[])(Graph *) = {load_mesh,    find_parts,  add_links,
+                                            add_shallows, add_places,  add_centres,
+                                            add_straight, join_splits, check_starts};
     int status = MOTECH_OK;
     for (size_t i = 0; status == MOTECH_OK && i < sizeof(steps) / sizeof(steps[0]); i++)
         status = steps[i](g);

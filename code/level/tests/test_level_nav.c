@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The nav graph of a made up arena: two floors and a shallow pool, a ledge with a lift and a drop,
- * a step to jump on and two waters joined under a wall. The navmesh tile is written here byte for
- * byte. */
+ * a step to jump on and two waters joined under a wall. A second arena is a floor bent around a
+ * wall. The navmesh tile is written here byte for byte. */
 #include "level/level_nav.h"
 
 #include <math.h>
@@ -13,7 +13,7 @@
 #include "assets/tests/pack_fixture.h"
 #include "level/level_mesh.h"
 
-enum { BASE = 7, CONS = 4, VERTS = BASE * 4 };
+enum { BASE = 7, CONS = 4, BENT = 5 };
 
 typedef struct Floor {
     float x0, z0, x1, z1, y;
@@ -25,6 +25,13 @@ static const Floor FLOORS[BASE] = {
     {20, 0, 24, 10, -0.5F, 2, 3, 1, -1, -1},   {0, 14, 10, 20, 3, 1, -1, -1, -1, -1},
     {12, 12, 14, 14, 1, 1, -1, -1, -1, -1},    {30, 0, 34, 10, -0.5F, 2, -1, -1, -1, -1},
     {34, 0, 38, 10, -1.5F, 2, -1, -1, -1, -1},
+};
+
+/* Two legs of a floor, a wall between them, joined by a strip across their far ends. */
+static const Floor BEND[BENT] = {
+    {0, 0, 2, 6, 0, 1, 2, 2, -1, -1}, {3, 0, 5, 6, 0, 1, 2, 4, -1, -1},
+    {0, 6, 2, 8, 0, 1, 0, 0, 1, 3},   {2, 6, 3, 8, 0, 1, 3, 2, 1, 4},
+    {3, 6, 5, 8, 0, 1, 0, 1, 3, 3},
 };
 
 typedef struct Off {
@@ -51,9 +58,10 @@ static void put32(uint8_t *at, uint32_t value) {
     memcpy(at, &value, sizeof(value));
 }
 
-/* Writes navmesh.bin into out and returns its size. */
-static size_t navmesh(uint8_t *out, int cons) {
-    const size_t size = 100 + VERTS * 12 + (size_t)(BASE + cons) * 32 + (size_t)cons * 36;
+/* Writes navmesh.bin of these floors into out and returns its size. */
+static size_t navmesh(uint8_t *out, const Floor *floors, int count, int cons) {
+    const size_t vert_count = (size_t)count * 4;
+    const size_t size = 100 + vert_count * 12 + (size_t)(count + cons) * 32 + (size_t)cons * 36;
     memset(out, 0, 140 + size);
     memcpy(out, (const char[4]){'M', 'T', 'N', 'V'}, 4);
     put32(out + 4, 1);
@@ -66,15 +74,15 @@ static size_t navmesh(uint8_t *out, int cons) {
     uint8_t *tile = out + 140;
     put32(tile, 0x444E4156);
     put32(tile + 4, 7);
-    const uint32_t counts[9] = {(uint32_t)(BASE + cons), VERTS, 0, 0, 0, 0, 0,
-                                (uint32_t)cons,          BASE};
+    const uint32_t counts[9] = {(uint32_t)(count + cons), (uint32_t)vert_count, 0, 0, 0, 0, 0,
+                                (uint32_t)cons,           (uint32_t)count};
     for (int i = 0; i < 9; i++)
         put32(tile + 24 + (size_t)i * 4, counts[i]);
     uint8_t *verts = tile + 100;
-    uint8_t *polys = verts + (size_t)VERTS * 12;
-    uint8_t *links = polys + (size_t)(BASE + cons) * 32;
-    for (int p = 0; p < BASE; p++) {
-        const Floor *f = &FLOORS[p];
+    uint8_t *polys = verts + vert_count * 12;
+    uint8_t *links = polys + (size_t)(count + cons) * 32;
+    for (int p = 0; p < count; p++) {
+        const Floor *f = &floors[p];
         const float corner[4][3] = {
             {f->x0, f->y, f->z0}, {f->x1, f->y, f->z0}, {f->x1, f->y, f->z1}, {f->x0, f->y, f->z1}};
         uint8_t *row = polys + (size_t)p * 32;
@@ -91,13 +99,13 @@ static size_t navmesh(uint8_t *out, int cons) {
         row[31] = (uint8_t)f->area;
     }
     for (int c = 0; c < cons; c++) {
-        uint8_t *row = polys + (size_t)(BASE + c) * 32;
+        uint8_t *row = polys + (size_t)(count + c) * 32;
         put16(row + 28, 1U << (unsigned)(OFFS[c].kind - 1));
         row[31] = (uint8_t)((unsigned)OFFS[c].kind | 1U << 6U);
         uint8_t *link = links + (size_t)c * 36;
         memcpy(link, OFFS[c].from, 12);
         memcpy(link + 12, OFFS[c].to, 12);
-        put16(link + 28, (uint32_t)(BASE + c));
+        put16(link + 28, (uint32_t)(count + c));
         link[30] = OFFS[c].kind == MOTECH_NAV_LINK_DROP ? 0 : 1;
     }
     return 140 + size;
@@ -115,18 +123,20 @@ typedef struct Built {
     LevelBytes out[3];
 } Built;
 
-/* Writes the arena with this many off mesh links, this first item and these waypoints, then builds its graph. */
-static Built build_with(int cons, const char *kind, size_t collision_size, const char *waypoints) {
-    static uint8_t nav[2048]; /* the tile of this arena takes less than half */
-    char root[64], spawns[800];
-    (void)snprintf(
-        spawns, sizeof(spawns),
-        "{\"schema\":\"motech.spawns/1\",\"starts\":[{\"position\":[2,0,2]},{\"position\":[8,0,2]},"
-        "{\"position\":[5,3,17]}],\"items\":[{\"kind\":\"%s\",\"position\":[15,0,5]},"
-        "{\"kind\":\"ammo\",\"position\":[18,0,8]},{\"kind\":\"ammo\",\"position\":[12,0,2]}]}",
-        kind);
+typedef struct Arena {
+    const Floor *floors;
+    int count, cons;
+    const char *spawns, *waypoints;
+} Arena;
+
+/* Writes the arena, then builds its graph. */
+static Built build_arena(const Arena *made, size_t collision_size) {
+    static uint8_t nav[2048]; /* the tile of the larger arena takes less than half */
+    char root[64];
+    const char *spawns = made->spawns, *waypoints = made->waypoints;
     fx_tree(root, sizeof(root));
-    fx_write(root, "base", "levels/fixture/yard/navmesh.bin", nav, navmesh(nav, cons));
+    fx_write(root, "base", "levels/fixture/yard/navmesh.bin", nav,
+             navmesh(nav, made->floors, made->count, made->cons));
     fx_write(root, "base", "levels/fixture/yard/spawns.json", spawns, strlen(spawns));
     fx_write(root, "base", "levels/fixture/yard/waypoints.json", waypoints, strlen(waypoints));
     MoTechVfs *vfs = fx_mount(root, nullptr);
@@ -152,6 +162,19 @@ static Built build_with(int cons, const char *kind, size_t collision_size, const
     motech_vfs_destroy(vfs);
     fx_drop(root);
     return built;
+}
+
+/* The yard with this many off mesh links, this first item and these waypoints. */
+static Built build_with(int cons, const char *kind, size_t collision_size, const char *waypoints) {
+    char spawns[800];
+    (void)snprintf(
+        spawns, sizeof(spawns),
+        "{\"schema\":\"motech.spawns/1\",\"starts\":[{\"position\":[2,0,2]},{\"position\":[8,0,2]},"
+        "{\"position\":[5,3,17]}],\"items\":[{\"kind\":\"%s\",\"position\":[15,0,5]},"
+        "{\"kind\":\"ammo\",\"position\":[18,0,8]},{\"kind\":\"ammo\",\"position\":[12,0,2]}]}",
+        kind);
+    const Arena yard = {FLOORS, BASE, cons, spawns, waypoints};
+    return build_arena(&yard, collision_size);
 }
 
 static Built build(int cons, const char *kind, size_t collision_size) {
@@ -245,6 +268,29 @@ static void test_graph(void) {
     drop(&built);
 }
 
+/* The two starts are 3 metres apart with a wall between them, and each middle of the floor is
+ * within 8 metres of one of them. The strip at the far end still needs its own point, and the graph
+ * must lead around the wall. */
+static void test_bend(void) {
+    static const Arena bend = {
+        BEND, BENT, 0,
+        "{\"schema\":\"motech.spawns/1\",\"starts\":[{\"position\":[1,0,1]},{\"position\":[4,0,1]}],"
+        "\"items\":[]}",
+        "{\"schema\":\"motech.waypoints/1\",\"points\":[{\"kind\":\"roam\",\"position\":[1,0,1]}]}"};
+    Built built = build_arena(&bend, sizeof(collision_bytes));
+    CHECK(built.status == MOTECH_OK);
+    if (built.status != MOTECH_OK)
+        return;
+    uint32_t n = 0;
+    memcpy(&n, built.out[0].data + 4, sizeof(n));
+    const uint8_t *p = built.out[0].data + 8;
+    const int left = find(p, n, 1, 0, 1), right = find(p, n, 4, 0, 1);
+    const int far_end = find(p, n, 2.5F, 0, 7);
+    CHECK(left >= 0 && right >= 0 && far_end >= 0);
+    CHECK(!linked(&built.out[1], left, right, 1) && !linked(&built.out[1], right, left, 1));
+    drop(&built);
+}
+
 /* A dense arena: more points than one byte can number, each past the 0.8 metres that merge two. Every walk link must still join two near points. */
 static void test_dense(void) {
     static char waypoints[32768];
@@ -300,6 +346,7 @@ int main(int argc, char **argv) {
         test_dense();
     } else {
         test_graph();
+        test_bend();
         test_refusals();
     }
     return failures ? 1 : 0;

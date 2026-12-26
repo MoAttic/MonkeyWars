@@ -5,7 +5,6 @@
  *        transition that steps through them.
  */
 #include <math.h>
-#include <string.h>
 
 #include "../../../tests/test_check.h"
 #include "../menu_motion.h"
@@ -48,7 +47,7 @@ static void check_glass(void)
         const MenuGlass rest = menu_glass((MenuGlassKind)k, true, MENU_ENTER_TICKS - 1);
         const MenuGlass before = menu_glass((MenuGlassKind)k, false, -1);
         Test_Check(rest.x0 == 0.0f && rest.y0 == 0.0f && rest.x1 == 1.0f && rest.y1 == 1.0f &&
-                       memcmp(&rest, &before, sizeof rest) == 0,
+                       before.x0 == rest.x0 && before.y0 == rest.y0 && before.x1 == rest.x1 && before.y1 == rest.y1,
                    "a standing pane is its rest rect");
         const MenuGlass gone = menu_glass((MenuGlassKind)k, false, MENU_EXIT_TICKS);
         Test_Check(gone.x1 == gone.x0 && gone.y1 == gone.y0, "nothing is left after the exit");
@@ -133,7 +132,7 @@ static void check_transition(void)
         for (int tick = 0; tick < open; ++tick) {
             (void)mwui_transition_step(&t);
             const MwuiPose pose = mwui_transition_pose(&t), again = mwui_transition_pose(&t);
-            Test_Check(memcmp(&pose.rows, &again.rows, sizeof pose.rows) == 0, "a pose is held until the next tick");
+            Test_Check(pose.rows.x == again.rows.x && pose.rows.y == again.rows.y, "a pose is held until the next tick");
             if (doors)
                 Test_Check(near(pose.doors, 1.0f - menu_door_offset(true, tick)), "the doors stand at their step");
             else

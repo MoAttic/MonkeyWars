@@ -49,6 +49,7 @@ map_path() {
     code/renderer/* | code/sys/* | code/qcommon/* | code/common/*) touched="$touched $CORE" ;;
     code/audio/*) touched="$touched boot quickmatch_results pm_quit_yes" ;;
     code/assets/*) touched="$touched boot opt_av" ;;
+    code/modes/*) ;; # runs only in the modes past the four of the cartridge, which no scene records yet
     code/level/*) ;; # runs only for pack arenas, which no scene records
     code/fighter/*) ;; # runs only for pack characters, which no scene records
     code/trials/*) ;; # runs only in a Trials run, which no scene records yet

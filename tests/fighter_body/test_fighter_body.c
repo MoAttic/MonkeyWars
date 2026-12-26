@@ -331,7 +331,9 @@ static void check_preview(void) {
         face[i] -= nose_x[i];
     }
     s_cast[0].preview = shown[0];
-    const float bay_w = bay.x1 - bay.x0, bay_h = bay.y1 - bay.y0;
+    /* The picture of the camera is 4:3 and as wide as the grid, so it is a little lower than the rows of the grid. */
+    const float bay_w = bay.x1 - bay.x0;
+    const float bay_h = (bay.y1 - bay.y0) * (0.75f * PREVIEW_GRID_COLUMNS / PREVIEW_GRID_ROWS);
     Test_Check(fabsf(top_y[1] - top_y[0]) < 1.0f && fabsf(nose_x[1] - nose_x[0]) < 1.0f, "a zoom keeps the top and the middle");
     Test_Check(fabsf((nose_y[1] - top_y[1]) / (nose_y[0] - top_y[0]) - 1.5f) < 0.02f, "and draws the fighter larger");
     Test_Check(fabsf(nose_x[2] - nose_x[0] - 0.25f * bay_w) < 1.0f, "a move to the right in shares of the width");

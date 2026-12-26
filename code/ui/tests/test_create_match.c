@@ -673,6 +673,9 @@ static void check_cast(const UI_Assets *assets) {
         s_game.page = page;
         s_game.cursor[0] = UI_SELECT_ID_PACK_NEXT;
         open_page(UI_SELECT_OWNER_CHARACTER);
+        memset(&s_drawn, 0, sizeof s_drawn);
+        Test_Check(UI_SceneEmit(assets, &k_api, 1920.0f, 1080.0f) == MOTECH_OK, "a page of a large cast draws");
+        Test_Check(shows(cursors[0]), "the arrow under a seat wears its frame");
         UI_SceneRow view, arrow;
         MwuiRect box;
         Test_Check(row_of(UI_SELECT_ID_CHARACTER_VIEW, &view) &&

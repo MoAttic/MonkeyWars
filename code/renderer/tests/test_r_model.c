@@ -1745,7 +1745,9 @@ static void test_normal_maps(void) {
     const R_ModelHandle model = R_ModelRegister(&f.model), twin = R_ModelRegister(&f.model);
     Test_Check(bare != R_MODEL_INVALID && model != R_MODEL_INVALID && twin != R_MODEL_INVALID && normal_loads == 1,
                "an image with a map loads it once, and one without needs none");
-    (void)snprintf(f.materials[1].normal_image, sizeof f.materials[1].normal_image, "images/world/named.png");
+    const int length =
+        snprintf(f.materials[1].normal_image, sizeof f.materials[1].normal_image, "images/world/named.png");
+    Test_Check(length > 0 && (size_t)length < sizeof f.materials[1].normal_image, "the path of the map fits");
     wall_name(&f, "images/world/wall.png");
     const R_ModelHandle named = R_ModelRegister(&f.model);
     Test_Check(named != R_MODEL_INVALID && normal_loads == 1, "a material names its own map");

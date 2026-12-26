@@ -571,7 +571,9 @@ static int material_normal(const R_MaterialDef *material, const char *path, uint
         return MOTECH_OK;
     /* No pack path holds a colon, so the map never answers for an image. */
     char key[PACK_IMAGE_PATH_BYTES + 8];
-    (void)snprintf(key, sizeof key, "normal:%s", path);
+    const int length = snprintf(key, sizeof key, "normal:%s", path);
+    if (length < 0 || (size_t)length >= sizeof key)
+        return fail(MOTECH_ERR_INVALID, "the path of a material image is too long");
     texture = loaded_find(key);
     if (texture == R_TEXTURE_NONE) {
         Pack_Image image = {0};

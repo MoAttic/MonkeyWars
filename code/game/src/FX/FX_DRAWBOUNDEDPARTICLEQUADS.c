@@ -1,8 +1,11 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module Particle quads of impact marks, the per frame upkeep of the effect lists, and the ribbon vertex and segment
- * pools with the samples that feed them.
+ * @module The draw of the impact marks, the per frame upkeep of the effect lists, and the ribbon
+ * vertex and segment pools with the samples that feed them.
  */
+#include <math.h>
+#include "CAMERA/CAMERA_VIEW.H"
+#include "renderer/r_decals.h"
 #include "ENGINE/GRAPHU64_MATH.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/EFFECTCONTRIBUTION.H"
@@ -24,14 +27,18 @@ extern Box g_cameraVolumeBounds;
 #include "SYSTEM/TEXTLOAD_RESETTEXTURECACHE.H"
 #include "LISTS/LISTS.H"
 #include "SYSTEM/LIST.H"
-#include "renderer/r_interp.h"
 #include "COMMON/RUNTIME_GLOBALS.H"
 
-/* The number of particle quads, the number of surfaces that keep their own marks, and the vertices of one frame buffer. */
-enum { FX_MARK_RECORDS = 100, FX_MARK_SURFACES = 10, FX_RIBBON_VERTICES = 300 };
+/* The vertices of one frame buffer, and the number of mark records of a scene that holds no effect yet. */
+enum { FX_MARK_RECORDS = 100, FX_RIBBON_VERTICES = 300 };
+/* Vertex records hold positions in this share of a game unit, around the place of the thing drawn. */
+enum { FX_MARK_STEPS = 64, FX_UV_ONE = 32 };
+
+void Fx_ResetImpactEffects(void);
 
 void Fx_UpdateAttachedEffects(void *);
 extern void Fx_UpdateTimedCallbacks(void *owner);
+extern void Graphu64_ConvertMatrixToFixed(f32 *, PackedMatrixWords *);
 extern s32 g_particleQuadDisplayListState;
 extern u32 g_lightingBufferIndex;
 extern void CopyMatrix(void *, void *);
@@ -59,42 +66,103 @@ static void DrawParticleQuad(const void *matrix) {
     Effect_Check(Effect_DrawQuad(g_particleQuadVertices));
 }
 
-/* Draws every mark inside the camera volume and frees the marks that left it. */
-void Fx_DrawBoundedParticleQuads(RibbonWorld *scene) {
-    Particle *particle;
-    Particle *next;
-    IntrusiveList *list;
-    f32 pos[3];
-    s32 i;
+/* One vertex record of an effect draw, in host order. */
+typedef struct FxRecord {
+    s16 x, y, z;
+    u16 flag;
+    s16 s, t;
+    u8 r, g, b, a;
+} FxRecord;
 
-    if (scene == 0 || scene->recordList.count == FX_MARK_RECORDS) {
-        return;
+static u8 FxByte(f32 share) {
+    return (u8)(fminf(fmaxf(share, 0.0f), 1.0f) * 255.0f + 0.5f);
+}
+
+/* Places the following records around a point, in steps of a share of a game unit. */
+static void PlaceRecords(const f32 origin[3], s32 steps) {
+    const f32 scale = 1.0f / (f32)steps;
+    f32 matrix[16] = {scale, 0.0f, 0.0f, 0.0f, 0.0f, scale, 0.0f, 0.0f, 0.0f, 0.0f, scale, 0.0f,
+                      origin[0], origin[1], origin[2], 1.0f};
+    PackedMatrixWords packed;
+
+    Graphu64_ConvertMatrixToFixed(matrix, &packed);
+    Effect_SetModelview(&packed);
+}
+
+static FxRecord RecordAt(const f32 point[3], const f32 origin[3], s32 steps, f32 s, f32 t) {
+    return (FxRecord){(s16)lrintf((point[0] - origin[0]) * (f32)steps), (s16)lrintf((point[1] - origin[1]) * (f32)steps),
+                      (s16)lrintf((point[2] - origin[2]) * (f32)steps), 0, (s16)lrintf(s), (s16)lrintf(t),
+                      255, 255, 255, 255};
+}
+
+/* A tinted intensity image: one colour at both ends of the mix, so the image gives the coverage alone. */
+static void SetTint(const f32 color[3], f32 alpha) {
+    Effect_SetPrim(FxByte(color[0]), FxByte(color[1]), FxByte(color[2]), FxByte(alpha));
+    Effect_SetEnv(FxByte(color[0]), FxByte(color[1]), FxByte(color[2]), 255);
+}
+
+static void BeginTintedDraws(void) {
+    Effect_Begin();
+    Effect_SetBlend(R_BLEND_ALPHA);
+    Effect_SetMix(R_MIX_DUOTONE);
+}
+
+static bool InCameraVolume(const f32 pos[3]) {
+    return pos[0] < g_cameraVolumeBounds.max.x && pos[1] < g_cameraVolumeBounds.max.y &&
+           pos[2] < g_cameraVolumeBounds.max.z && g_cameraVolumeBounds.min.x <= pos[0] &&
+           g_cameraVolumeBounds.min.y <= pos[1] && g_cameraVolumeBounds.min.z <= pos[2];
+}
+
+static void DrawMark(const R_DecalMark *mark) {
+    static FxRecord records[R_DECAL_VERTICES];
+    static u16 indices[R_DECAL_VERTICES];
+    const f32 full = (f32)(R_DECAL_MASK_SIZE * FX_UV_ONE);
+    size_t i;
+
+    for (i = 0; i < mark->vertex_count; i++) {
+        const MoTechSceneVertex *vertex = &mark->vertices[i];
+        const f32 point[3] = {vertex->position.x, vertex->position.y, vertex->position.z};
+        records[i] = RecordAt(point, mark->center, FX_MARK_STEPS, vertex->u * full, vertex->v * full);
+        indices[i] = (u16)i;
     }
-    BeginParticleQuads((FxQuadColour){255, 255, 255, 200});
-    for (i = 0; i < FX_MARK_SURFACES; i++) {
-        list = &scene->cells[i];
-        for (particle = list->head; particle != 0; particle = next) {
-            PackedMatrixWords *transform = &particle->transform;
-            f32 matrix[16];
+    PlaceRecords(mark->center, FX_MARK_STEPS);
+    SetTint(mark->color, mark->color[3]);
+    Effect_Check(Effect_DrawTriangles(records, (u32)mark->vertex_count, indices, (u32)mark->vertex_count));
+}
 
-            next = particle->next;
-            Graphu64_ConvertMatrixToFloat(matrix, transform);
-            pos[0] = matrix[12];
-            pos[1] = matrix[13];
-            pos[2] = matrix[14];
-            if (!(pos[0] < g_cameraVolumeBounds.max.x && pos[1] < g_cameraVolumeBounds.max.y && pos[2] < g_cameraVolumeBounds.max.z && g_cameraVolumeBounds.min.x <= pos[0] &&
-                  g_cameraVolumeBounds.min.y <= pos[1] && g_cameraVolumeBounds.min.z <= pos[2])) {
-                List_RemoveIntrusive(list, particle);
-                List_AppendIntrusive(&scene->recordList, particle);
-            } else {
-                R_InterpGlobalRecordPackedFixed((uint64_t)(uintptr_t)particle, R_INTERP_FX_QUAD, (uint32_t)i, 0,
-                                                (uintptr_t)transform, transform, R_INTERP_FLAG_NONE);
-                DrawParticleQuad(transform);
+static bool DrawMarks(void) {
+    bool drew = false;
+    u32 mask;
+    u32 place;
+
+    for (mask = 0; mask < R_DECAL_MASKS; mask++) {
+        bool bound = false;
+        for (place = 0; place < R_DECAL_PLACES; place++) {
+            R_DecalMark mark;
+            if (!R_Decals_Get(place, &mark) || mark.mask != mask || !InCameraVolume(mark.center)) {
+                continue;
             }
+            if (!bound) {
+                BeginTintedDraws();
+                Effect_SetIntensity(R_Decals_Mask(mask), R_DECAL_MASK_SIZE, R_DECAL_MASK_SIZE);
+                bound = true;
+            }
+            DrawMark(&mark);
+            drew = true;
         }
     }
-    Geometry_InvalidateMaterialKeys();
-    TextLoad_ResetTextureCache();
+    return drew;
+}
+
+/* Draws the marks inside the camera volume. */
+void Fx_DrawBoundedParticleQuads(RibbonWorld *scene) {
+    if (scene == 0) {
+        return;
+    }
+    if (DrawMarks()) {
+        Geometry_InvalidateMaterialKeys();
+        TextLoad_ResetTextureCache();
+    }
 }
 
 void Fx_DrawRedParticleQuad(const void *matrixAddress) {
@@ -108,8 +176,15 @@ void Fx_DrawRedParticleQuad(const void *matrixAddress) {
 }
 
 void Fx_UpdateEffectLists(void *owner) {
+    const RibbonWorld *scene = owner;
+
     g_particleQuadDisplayListState = 0;
+    /* A scene with every record free is new, so what the last level left goes. */
+    if (scene != 0 && scene->recordList.count == FX_MARK_RECORDS) {
+        Fx_ResetImpactEffects();
+    }
     if (g_gameSession.clockPaused == 0) {
+        R_Decals_Advance();
         Fx_UpdateAttachedEffects(owner);
         Fx_UpdateTimedCallbacks(owner);
     }

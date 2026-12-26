@@ -12,6 +12,7 @@
 #include "fxdet_digest.h"
 
 #include <string.h>
+#include "SYSTEM/FX_SPAWNIMPACTMARK.H"
 
 struct Lists18;
 
@@ -24,8 +25,6 @@ extern void *Lists_MoveHeadToInactiveList(struct Lists18 *lists);
 extern void *Fx_AllocateRibbonVertices(void *vertexPool, s32 vertexCount);
 extern void Fx_ResetRibbonVertexPool(void *object);
 extern void *Fx_AppendRibbonSegment(void *effectSystem, void *ribbon, void *local);
-extern struct Particle *Fx_SpawnImpactMark(RibbonWorld *world, CVector3 position, CVector3 normal,
-                                           s32 surface, void *owner);
 extern void Fx_RecycleOwnerParticles(RibbonWorld *world, void *owner);
 extern void Fx_UpdateTimedCallbacks(void *owner);
 extern void Batch_InitSlotPool(SlotPool *pool, void *resource);
@@ -44,10 +43,26 @@ static void count_call(void *timer) {
     ++timer_calls;
 }
 
+/* A floor through the middle of the box asked for, that looks up. */
+static bool floor_ground(const float low[3], const float high[3], MoTechLevelMesh *out) {
+    static MoTechVec3 corners[4];
+    static uint32_t indices[6] = {0, 1, 2, 0, 2, 3};
+    static uint16_t surfaces[2];
+    const float y = 0.5f * (low[1] + high[1]);
+    corners[0] = motech_vec3(low[0], y, low[2]);
+    corners[1] = motech_vec3(low[0], y, high[2]);
+    corners[2] = motech_vec3(high[0], y, high[2]);
+    corners[3] = motech_vec3(high[0], y, low[2]);
+    *out = (MoTechLevelMesh){corners, indices, surfaces, 4, 2};
+    return true;
+}
+
+static const float ink[4] = {0.0f, 0.0f, 0.0f, 0.8f};
+
 /* Plays one round on whatever the world holds, after the game's own pool setup, and digests what a
  * player would see. */
 static uint64_t play_round(int marks) {
-    static int owner_a, owner_b;
+    static int owner;
     static struct CROMSwoosh_t record;
     uint64_t digest = FXDET_SEED;
     float place[4][4] = {{1, 0, 0, 0}, {0, 1, 0, 0}, {0, 0, 1, 0}, {5, 6, 7, 1}};
@@ -56,20 +71,19 @@ static uint64_t play_round(int marks) {
     Fx_ResetRibbonVertexPool(&world.vertexPool);
     Test_Check(world.recordList.count == MARKS, "a new round has every mark record free");
 
-    const char *first_mark = 0;
+    R_Decals_Reset(floor_ground);
     for (int i = 0; i < marks; ++i) {
         g_particleQuadDisplayListState = 0;
         const CVector3 at = {(f32)i, 2.0f, 3.0f};
-        const char *mark = (const char *)Fx_SpawnImpactMark(&world, at, (CVector3){0, 1, 0}, 0,
-                                                            i % 2 != 0 ? &owner_b : &owner_a);
-        Test_Check(mark != 0, "a mark is laid even past the pool size");
-        if (i == 0)
-            first_mark = mark;
-        if (i == MARKS)
-            Test_Check(mark == first_mark, "a full pool reuses the oldest mark");
-        Fxdet_FoldInt(&digest, mark - (const char *)&world);
+        Test_Check(Fx_SpawnImpactMark(&world, at, (CVector3){0, 1, 0}, R_DECAL_BULLET, ink),
+                   "a mark is laid even past the ring's places");
     }
-    Fx_RecycleOwnerParticles(&world, &owner_a);
+    for (uint32_t place = 0; place < R_DECAL_PLACES; ++place) {
+        R_DecalMark mark;
+        const bool shown = R_Decals_Get(place, &mark);
+        Fxdet_FoldInt(&digest, shown ? (int)mark.vertex_count * R_DECAL_MASKS + (int)mark.mask : -1);
+    }
+    Fx_RecycleOwnerParticles(&world, &owner);
     Fxdet_FoldInt(&digest, world.recordList.count);
 
     ItemMenuRenderNode *ribbon = Lists_MoveHeadToInactiveList((struct Lists18 *)&world.lists);

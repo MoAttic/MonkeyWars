@@ -22,8 +22,6 @@ extern void Fx_AddParticleRibbonSamples(RibbonWorld *world, Shared_Particle *par
 extern void Fx_DetachParticleSwooshes(RibbonWorld *world, Shared_Particle *particle);
 extern s32 Fx_SelectAnimationFrame(ItemMenuRenderNode *state, AnimationFrameDefinition *definition,
                                    s32 *frameCount);
-extern Particle *Fx_SpawnImpactMark(RibbonWorld *world, CVector3 position, CVector3 normal,
-                                    s32 surface, void *owner);
 extern void Fx_RecycleOwnerParticles(RibbonWorld *world, void *owner);
 extern void Graphu64_IdentityMatrix(void *matrix);
 extern void Graphu64_ConvertMatrixToFixed(void *source, void *destination);
@@ -56,24 +54,46 @@ static void reset(const DetRun *run) {
     Hud_InitializeWorldActorPools(&world);
 }
 
+/* A floor through the middle of the box asked for, that looks up. */
+static bool floor_ground(const float low[3], const float high[3], MoTechLevelMesh *out) {
+    static MoTechVec3 corners[4];
+    static uint32_t indices[6] = {0, 1, 2, 0, 2, 3};
+    static uint16_t surfaces[2];
+    const float y = 0.5f * (low[1] + high[1]);
+    corners[0] = motech_vec3(low[0], y, low[2]);
+    corners[1] = motech_vec3(low[0], y, high[2]);
+    corners[2] = motech_vec3(high[0], y, high[2]);
+    corners[3] = motech_vec3(high[0], y, low[2]);
+    *out = (MoTechLevelMesh){corners, indices, surfaces, 4, 2};
+    return true;
+}
+
+static const float ink[4] = {0.0f, 0.0f, 0.0f, 0.8f};
+
 static void add_marks(const DetRun *run, Digest *digest) {
+    R_Decals_Reset(floor_ground);
     for (int i = 0; i < 130; ++i) {
         const CVector3 at = {(f32)run->width * 0.5f - (f32)i, (f32)run->height * 0.25f, (f32)i};
-        const CVector3 normal = {(f32)(i % 3), (f32)run->height, (f32)run->width};
+        const CVector3 normal = {(f32)(i % 3), (f32)run->height, (f32)(i % 2)};
         g_particleQuadDisplayListState = 0;
-        Det_Int(digest, Fx_SpawnImpactMark(&world, at, normal, i % 3, &owners[i % 2]) != 0);
+        Det_Int(digest, Fx_SpawnImpactMark(&world, at, normal, (R_DecalKind)(i % R_DECAL_KINDS), ink));
         /* A second mark in the same frame is refused. */
-        Det_Int(digest, Fx_SpawnImpactMark(&world, at, normal, 0, &owners[0]) != 0);
+        Det_Int(digest, Fx_SpawnImpactMark(&world, at, normal, R_DECAL_BULLET, ink));
     }
     Fx_RecycleOwnerParticles(&world, &owners[1]);
-    for (int surface = 0; surface < SURFACES; ++surface) {
-        for (const Particle *mark = world.cells[surface].head; mark != 0; mark = mark->next) {
-            Det_Int(digest, ((const char *)mark - (const char *)world.records) /
-                                (long long)sizeof world.records[0]);
-            DET_ADD(digest, mark->transform);
-            Det_Int(digest, (const int *)mark->owner - owners);
+    for (uint32_t place = 0; place < R_DECAL_PLACES; ++place) {
+        R_DecalMark mark;
+        if (!R_Decals_Get(place, &mark)) {
+            continue;
         }
-        Det_Int(digest, world.cells[surface].count);
+        Det_Int(digest, place);
+        Det_Int(digest, mark.mask);
+        Det_Int(digest, (long long)mark.vertex_count);
+        for (size_t v = 0; v < mark.vertex_count; ++v) {
+            DET_ADD(digest, mark.vertices[v].position);
+            DET_ADD(digest, mark.vertices[v].u);
+            DET_ADD(digest, mark.vertices[v].v);
+        }
     }
     Det_Int(digest, world.recordList.count);
 }

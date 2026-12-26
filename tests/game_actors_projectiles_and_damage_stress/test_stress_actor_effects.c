@@ -21,6 +21,7 @@
 #include <limits.h>
 #include <math.h>
 #include <string.h>
+#include "SYSTEM/FX_SPAWNIMPACTMARK.H"
 
 extern void *Playerai_FindNearestPlayer(void *pool, CVector3 point);
 extern void *Playerai_FindNearestLivePlayer(CPlayerPool *pool, CVector3 point, void *excluded);
@@ -44,8 +45,6 @@ extern void Fx_UpdateAttachedEffects(RibbonWorld *world);
 extern void Fx_DetachEffectObject(ItemMenuRenderNode *ribbon);
 extern void Fx_UpdateTimedCallbacks(void *world);
 extern void Hud_InitializeWorldActorPools(RibbonWorld *world);
-extern struct Particle *Fx_SpawnImpactMark(RibbonWorld *world, CVector3 position, CVector3 normal,
-                                           s32 surface, void *owner);
 
 enum { PLAYERS = 4 };
 
@@ -342,9 +341,10 @@ static void test_effect_inputs(void) {
     const CVector3 at = {0.0f, 0.0f, 0.0f};
     const CVector3 up = {0.0f, 1.0f, 0.0f};
     g_particleQuadDisplayListState = 0;
-    Test_Check(Fx_SpawnImpactMark(&world, at, up, INT_MIN, &thing) == 0 &&
-                   Fx_SpawnImpactMark(&world, at, up, INT_MAX, &thing) == 0,
-               "a surface far off the list is refused");
+    static const float ink[4] = {0.0f, 0.0f, 0.0f, 0.8f};
+    Test_Check(!Fx_SpawnImpactMark(&world, at, up, (R_DecalKind)INT_MIN, ink) &&
+                   !Fx_SpawnImpactMark(&world, at, up, (R_DecalKind)INT_MAX, ink),
+               "a kind far off the table is refused");
     Test_Check(g_particleQuadDisplayListState == 0, "and uses nothing");
 }
 

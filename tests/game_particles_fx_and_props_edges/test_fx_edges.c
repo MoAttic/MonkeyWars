@@ -22,6 +22,7 @@
 #include <limits.h>
 #include <math.h>
 #include <string.h>
+#include "SYSTEM/FX_SPAWNIMPACTMARK.H"
 
 extern void Hud_InitializeWorldActorPools(RibbonWorld *world);
 extern void *Lists_MoveHeadToInactiveList(struct Lists18 *lists);
@@ -33,8 +34,6 @@ extern void Fx_FreeRibbonSegment(RibbonWorld *world, ItemMenuRenderNode *ribbon,
                                  RibbonSegment *segment);
 extern void Fx_DetachEffectObject(ItemMenuRenderNode *state);
 extern s32 Fx_UpdateRibbonLifetime(void *owner, ItemMenuRenderNode *state);
-extern struct Particle *Fx_SpawnImpactMark(RibbonWorld *world, CVector3 position, CVector3 normal,
-                                           s32 surface, void *owner);
 extern void Fx_RecycleOwnerParticles(RibbonWorld *world, void *owner);
 extern void Fx_UpdateTimedCallbacks(void *owner);
 extern void Fx_AddActorRibbonSamples(RibbonWorld *world, void *actor, char *boneMatrices);
@@ -345,6 +344,22 @@ static void test_double_detach(void) {
     Fx_DetachEffectObject(0);
 }
 
+/* A floor through the middle of the box asked for, that looks up. */
+static bool floor_ground(const float low[3], const float high[3], MoTechLevelMesh *out) {
+    static MoTechVec3 corners[4];
+    static uint32_t indices[6] = {0, 1, 2, 0, 2, 3};
+    static uint16_t surfaces[2];
+    const float y = 0.5f * (low[1] + high[1]);
+    corners[0] = motech_vec3(low[0], y, low[2]);
+    corners[1] = motech_vec3(low[0], y, high[2]);
+    corners[2] = motech_vec3(high[0], y, high[2]);
+    corners[3] = motech_vec3(high[0], y, low[2]);
+    *out = (MoTechLevelMesh){corners, indices, surfaces, 4, 2};
+    return true;
+}
+
+static const float ink[4] = {0.0f, 0.0f, 0.0f, 0.8f};
+
 static void test_marks(void) {
     static int owner;
     const CVector3 positions[] = {{NAN, NAN, NAN},
@@ -361,26 +376,24 @@ static void test_marks(void) {
                                 {0.0f, -1.0f, 0.0f}};
     const int count = sizeof positions / sizeof positions[0];
 
-    int laid = 0;
     reset_world();
+    R_Decals_Reset(floor_ground);
     for (int p = 0; p < count; ++p) {
         for (int n = 0; n < count; ++n) {
             g_particleQuadDisplayListState = 0;
             const CVector3 at = positions[p], up = normals[n];
             const bool finite = isfinite(at.x) && isfinite(at.y) && isfinite(at.z) && isfinite(up.x) && isfinite(up.y) && isfinite(up.z);
-            Test_Check((Fx_SpawnImpactMark(&world, at, up, n % SURFACES, &owner) != 0) == finite,
-                       "a mark is laid at every finite place and normal, and at no other");
-            laid += finite;
+            const bool laid = Fx_SpawnImpactMark(&world, at, up, R_DECAL_SCORCH, ink);
+            Test_Check(finite || !laid, "no mark is laid at a place that is not finite");
+            Test_Check(g_particleQuadDisplayListState == (laid ? 1 : 0), "a refusal uses nothing");
         }
     }
-    Test_Check(laid == 3 * count && world.recordList.count == MARKS - laid, "one record each");
     g_particleQuadDisplayListState = 0;
-    Test_Check(Fx_SpawnImpactMark(&world, positions[0], normals[0], INT_MIN, &owner) == 0 &&
-                   Fx_SpawnImpactMark(&world, positions[0], normals[0], INT_MAX, &owner) == 0,
-               "surfaces far outside the list are refused");
+    Test_Check(!Fx_SpawnImpactMark(&world, positions[0], normals[0], (R_DecalKind)INT_MIN, ink) &&
+                   !Fx_SpawnImpactMark(&world, positions[0], normals[0], (R_DecalKind)INT_MAX, ink),
+               "kinds far outside the table are refused");
     Fx_RecycleOwnerParticles(&world, &owner);
-    Fx_RecycleOwnerParticles(&world, &owner);
-    Test_Check(world.recordList.count == MARKS, "a second recycle returns nothing twice");
+    Fx_RecycleOwnerParticles(0, &owner);
 }
 
 static void test_ribbon_corners(void) {

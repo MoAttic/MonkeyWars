@@ -20,6 +20,7 @@
 #include <math.h>
 #include <stdint.h>
 #include <string.h>
+#include "SYSTEM/FX_SPAWNIMPACTMARK.H"
 
 extern void Gsky_StartFade(GameplayCamera *camera, s32 mode, s32 start, s32 end, s32 step, s32 red, s32 green,
                            s32 blue);
@@ -37,6 +38,7 @@ extern void *Fx_AllocateRibbonVertices(void *vertexPool, s32 vertexCount);
 extern void Fx_ResetRibbonVertexPool(void *object);
 extern void *Fx_AllocateRibbonSegment(RibbonWorld *world, void *ribbon);
 extern void Fx_DrawBoundedParticleQuads(RibbonWorld *world);
+extern s32 g_particleQuadDisplayListState;
 extern void GraphU64_PackFixedMatrix(f32 *matrix, void *packed);
 extern Box g_cameraVolumeBounds;
 extern u32 g_lightingBufferIndex;
@@ -46,6 +48,7 @@ extern s32 g_hudReferenceViewportHeight;
 enum { VERTICES = 300, MARKS = 100, SURFACES = 10 };
 
 static int s_quads;
+static int s_marks;
 static int s_flares;
 
 /* The effect draws and the flare sprite are counted, not rendered. */
@@ -56,6 +59,11 @@ void Effect_SetPrim(unsigned int r, unsigned int g, unsigned int b, unsigned int
 void Effect_SetIntensity(const uint8_t *texels, uint32_t width, uint32_t height) { (void)texels, (void)width, (void)height; }
 void Effect_SetUvScale(unsigned int s, unsigned int t) { (void)s, (void)t; }
 void Effect_SetModelview(const void *matrix) { (void)matrix; }
+int Effect_DrawTriangles(const void *records, uint32_t count, const uint16_t *indices, uint32_t index_count) {
+    (void)records, (void)count, (void)indices, (void)index_count;
+    s_marks++;
+    return 0;
+}
 int Effect_DrawQuad(const void *records) {
     (void)records;
     s_quads++;
@@ -345,15 +353,28 @@ static void check_ribbon_pools(void)
                "an empty segment pool gives nothing");
 }
 
-/* Moves a free mark record onto a surface at a place. */
-static void place_mark(int surface, float x, float y, float z)
+/* A floor through the middle of the box asked for, that looks up. */
+static bool floor_ground(const float low[3], const float high[3], MoTechLevelMesh *out) {
+    static MoTechVec3 corners[4];
+    static uint32_t indices[6] = {0, 1, 2, 0, 2, 3};
+    static uint16_t surfaces[2];
+    const float y = 0.5f * (low[1] + high[1]);
+    corners[0] = motech_vec3(low[0], y, low[2]);
+    corners[1] = motech_vec3(low[0], y, high[2]);
+    corners[2] = motech_vec3(high[0], y, high[2]);
+    corners[3] = motech_vec3(high[0], y, low[2]);
+    *out = (MoTechLevelMesh){corners, indices, surfaces, 4, 2};
+    return true;
+}
+
+static const float ink[4] = {0.0f, 0.0f, 0.0f, 0.8f};
+
+/* Lays a mark on the floor at a place. */
+static void place_mark(float x, float y, float z)
 {
-    struct Particle *mark = world.recordList.head;
-    float matrix[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1};
-    Test_Check(mark != nullptr, "a free mark record");
-    List_RemoveIntrusive(&world.recordList, mark);
-    GraphU64_PackFixedMatrix(matrix, &mark->transform);
-    List_AppendIntrusive(&world.cells[surface], mark);
+    g_particleQuadDisplayListState = 0;
+    Test_Check(Fx_SpawnImpactMark(&world, (CVector3){x, y, z}, (CVector3){0.0f, 1.0f, 0.0f}, R_DECAL_BULLET, ink),
+               "a mark");
 }
 
 static void check_particle_bounds(void)
@@ -361,29 +382,30 @@ static void check_particle_bounds(void)
     Fx_DrawBoundedParticleQuads(nullptr);
     memset(&world, 0, sizeof world);
     Hud_InitializeWorldActorPools(&world);
-    s_quads = 0;
+    R_Decals_Reset(floor_ground);
+    s_marks = 0;
     Fx_DrawBoundedParticleQuads(&world);
-    Test_Check(s_quads == 0 && world.recordList.count == MARKS, "an empty effect world draws nothing");
+    Test_Check(s_marks == 0 && world.recordList.count == MARKS, "an empty effect world draws nothing");
 
     g_cameraVolumeBounds.min = (CVector3){-64.0f, -32.0f, -16.0f};
     g_cameraVolumeBounds.max = (CVector3){64.0f, 32.0f, 16.0f};
-    place_mark(0, -64.0f, -32.0f, -16.0f);
-    place_mark(0, 0.0f, 0.0f, 0.0f);
-    place_mark(SURFACES - 1, 63.5f, 31.5f, 15.5f);
-    place_mark(1, 64.0f, 0.0f, 0.0f);
-    place_mark(2, 0.0f, 32.0f, 0.0f);
-    place_mark(3, 0.0f, 0.0f, 16.0f);
-    place_mark(4, -64.5f, 0.0f, 0.0f);
-    place_mark(5, 0.0f, -32.5f, 0.0f);
-    place_mark(6, 0.0f, 0.0f, -16.5f);
+    place_mark(-64.0f, -32.0f, -16.0f);
+    place_mark(0.0f, 0.0f, 0.0f);
+    place_mark(63.5f, 31.5f, 15.5f);
+    place_mark(64.0f, 0.0f, 0.0f);
+    place_mark(0.0f, 32.0f, 0.0f);
+    place_mark(0.0f, 0.0f, 16.0f);
+    place_mark(-64.5f, 0.0f, 0.0f);
+    place_mark(0.0f, -32.5f, 0.0f);
+    place_mark(0.0f, 0.0f, -16.5f);
     Fx_DrawBoundedParticleQuads(&world);
-    Test_Check(s_quads == 3, "the lower bound is inside the volume and the upper bound outside");
-    Test_Check(world.recordList.count == MARKS - 3, "a mark outside is freed");
+    Test_Check(s_marks == 3, "the lower bound is inside the volume and the upper bound outside");
 
-    s_quads = 0;
-    g_cameraVolumeBounds.min = g_cameraVolumeBounds.max = (CVector3){0.0f, 0.0f, 0.0f};
+    s_marks = 0;
+    g_cameraVolumeBounds.min = (CVector3){-128.0f, -64.0f, -32.0f};
+    g_cameraVolumeBounds.max = (CVector3){128.0f, 64.0f, 32.0f};
     Fx_DrawBoundedParticleQuads(&world);
-    Test_Check(s_quads == 0 && world.recordList.count == MARKS, "an empty volume frees every mark");
+    Test_Check(s_marks == 9, "a mark out of view comes back with it");
 }
 
 /**

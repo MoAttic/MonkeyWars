@@ -4,6 +4,7 @@
  * passes that draw them.
  */
 #include <math.h>
+#include <stdlib.h>
 #include <string.h>
 #include "COMMON/VECTOR4F.H"
 #include "RENDER/MATERIAL_COLOR_AND_FOG_VIEWS.H"
@@ -23,12 +24,11 @@
 #include "COMMON/SHARED_PARTICLEINSTANCE.H"
 #include "SYSTEM/FX_SPAWNIMPACTMARK.H"
 #include "include_asm.h"
+#include "PORT/FIGHTER_BODY.H"
 
-/* The number of particle quads and the number of surfaces that keep their own marks. */
+/* The number of mark records of a scene and the number of its surface lists. */
 enum { FX_MARK_RECORDS = 100, FX_MARK_SURFACES = 10 };
 
-void PitchMatrixLocal(void *, f32);
-extern void TranslateMatrix(void *, f32, f32, f32);
 void ScaleMatrixLocal(void *, f32, f32, f32);
 extern void Graphu64_ConvertMatrixToFixed(void *, void *);
 extern s32 Fx_UpdateRibbonLifetime(void *owner, ItemMenuRenderNode *state);
@@ -89,48 +89,62 @@ void Fx_AddTimedCallback(void *owner, void (*callback)(void *), void *data, s32 
     }
 }
 
-/* Lays one mark per frame on a surface, taking a free record first and the oldest mark of that surface after that. */
-Particle *Fx_SpawnImpactMark(RibbonWorld *scene, CVector3 position, CVector3 normal, s32 surface, void *owner) {
-    f32 matrix[16];
-    CQuatern rotation;
-    Particle *node;
-    IntrusiveList *list;
+/* The solid triangles of the level around a box, in game units. */
+static bool GroundInGameUnits(const float low[3], const float high[3], MoTechLevelMesh *out) {
+    static MoTechVec3 *scaled;
+    static size_t capacity;
+    float lowMetres[3];
+    float highMetres[3];
+    MoTechLevelMesh mesh;
+    size_t i;
 
-    if (scene == 0 || surface < 0 || surface >= FX_MARK_SURFACES) {
-        return 0;
+    for (i = 0; i < 3; i++) {
+        lowMetres[i] = low[i] / (float)FIGHTER_UNITS_PER_METRE;
+        highMetres[i] = high[i] / (float)FIGHTER_UNITS_PER_METRE;
     }
-    /* The arc cosine under the rotation reads outside its table for a value that is not finite. */
-    if (!isfinite(position.x) || !isfinite(position.y) || !isfinite(position.z) || !isfinite(normal.x) ||
-        !isfinite(normal.y) || !isfinite(normal.z)) {
-        return 0;
+    if (!Fighter_Ground(lowMetres, highMetres, &mesh)) {
+        return false;
     }
-    rotation = Graphu64_BuildDirectionQuaternion(&normal.x);
-    if (g_particleQuadDisplayListState != 0) {
-        return 0;
+    if (mesh.vertex_count > capacity) {
+        MoTechVec3 *grown = realloc(scaled, mesh.vertex_count * sizeof *grown);
+        if (grown == 0) {
+            return false;
+        }
+        scaled = grown;
+        capacity = mesh.vertex_count;
+    }
+    for (i = 0; i < mesh.vertex_count; i++) {
+        scaled[i] = motech_vec3_scale(mesh.vertices[i], (float)FIGHTER_UNITS_PER_METRE);
+    }
+    mesh.vertices = scaled;
+    *out = mesh;
+    return true;
+}
+
+void Fx_ResetImpactEffects(void) {
+    R_Decals_Reset(GroundInGameUnits);
+}
+
+/* Marks the scene as holding effects, which the next level clears: that one frees every record. */
+static void HoldEffects(RibbonWorld *scene) {
+    Particle *node = scene->recordList.head;
+
+    if (scene->recordList.count == FX_MARK_RECORDS && node != 0) {
+        List_RemoveIntrusive(&scene->recordList, node);
+    }
+}
+
+/* Lays one mark per frame on the level around a hit. */
+bool Fx_SpawnImpactMark(RibbonWorld *scene, CVector3 position, CVector3 normal, R_DecalKind kind, const float color[4]) {
+    if (scene == 0 || g_particleQuadDisplayListState != 0) {
+        return false;
+    }
+    if (!R_Decals_Add(&position.x, &normal.x, kind, color)) {
+        return false;
     }
     g_particleQuadDisplayListState = 1;
-    list = &scene->cells[surface];
-    node = scene->recordList.head;
-    if (node != 0) {
-        List_RemoveIntrusive(&scene->recordList, node);
-    } else {
-        node = list->head;
-        if (node == 0) {
-            return 0;
-        }
-        List_RemoveIntrusive(list, node);
-    }
-    List_AppendIntrusive(list, node);
-    node->owner = owner;
-    MatrixFromQuaternion(&rotation.x, matrix);
-    PitchMatrixLocal(matrix, 1.5707965f);
-    Graphu64_NormalizeVec3(&normal);
-    Graphu64_ScaleVector(&normal, &normal, 2.048f);
-    Graphu64_AddVec3(&position, &position, &normal);
-    TranslateMatrix(matrix, position.x, position.y, position.z);
-    ScaleMatrixLocal(matrix, g_impactMarkScaleConstants[0], 1.0f, g_impactMarkScaleConstants[0]);
-    Graphu64_ConvertMatrixToFixed(matrix, &node->transform);
-    return node;
+    HoldEffects(scene);
+    return true;
 }
 
 /* Returns every mark of one owner to the free records. */

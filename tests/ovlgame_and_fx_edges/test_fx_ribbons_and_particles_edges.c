@@ -17,6 +17,7 @@
 #include <limits.h>
 #include <math.h>
 #include <string.h>
+#include "SYSTEM/FX_SPAWNIMPACTMARK.H"
 
 extern void Hud_InitializeWorldActorPools(RibbonWorld *world);
 extern void *Lists_MoveHeadToInactiveList(struct Lists18 *lists);
@@ -26,8 +27,6 @@ extern void *Fx_AppendRibbonSegment(void *effectSystem, void *ribbon, void *loca
 extern s32 Fx_UpdateRibbonLifetime(void *owner, ItemMenuRenderNode *state);
 extern void Fx_UpdateAttachedEffects(RibbonWorld *world);
 extern void Fx_UpdateNodeFractions(void *ribbon);
-extern struct Particle *Fx_SpawnImpactMark(RibbonWorld *world, CVector3 position, CVector3 normal,
-                                           s32 surface, void *owner);
 extern void Fx_DrawBoundedParticleQuads(RibbonWorld *world);
 extern void Fx_UpdateTimedCallbacks(void *owner);
 extern void Fx_SetAnimatorScript(void *animator, f32 *script);
@@ -185,39 +184,52 @@ static void test_broken_rows(void) {
     }
 }
 
+/* A floor through the middle of the box asked for, that looks up. */
+static bool floor_ground(const float low[3], const float high[3], MoTechLevelMesh *out) {
+    static MoTechVec3 corners[4];
+    static uint32_t indices[6] = {0, 1, 2, 0, 2, 3};
+    static uint16_t surfaces[2];
+    const float y = 0.5f * (low[1] + high[1]);
+    corners[0] = motech_vec3(low[0], y, low[2]);
+    corners[1] = motech_vec3(low[0], y, high[2]);
+    corners[2] = motech_vec3(high[0], y, high[2]);
+    corners[3] = motech_vec3(high[0], y, low[2]);
+    *out = (MoTechLevelMesh){corners, indices, surfaces, 4, 2};
+    return true;
+}
+
+static const float ink[4] = {0.0f, 0.0f, 0.0f, 0.8f};
+
 static void test_particle_quads(void) {
-    static int owner;
     const CVector3 up = {0.0f, 1.0f, 0.0f};
     const CVector3 at = {1.0f, 2.0f, 3.0f};
+    R_DecalMark mark;
 
     Fx_DrawBoundedParticleQuads(0);
     reset_world();
+    R_Decals_Reset(floor_ground);
     Fx_DrawBoundedParticleQuads(&world);
     Test_Check(world.recordList.count == MARKS, "no mark, nothing to do");
 
-    /* One past the pool on every surface in turn, then a camera volume that holds nothing. */
-    for (int i = 0; i <= MARKS; ++i) {
+    /* Past the ring's places, then a camera volume that holds nothing. */
+    for (int i = 0; i <= R_DECAL_PLACES; ++i) {
         g_particleQuadDisplayListState = 0;
-        Test_Check(Fx_SpawnImpactMark(&world, at, up, i % SURFACES, &owner) != 0, "a mark");
+        Test_Check(Fx_SpawnImpactMark(&world, at, up, R_DECAL_BULLET, ink), "a mark");
     }
     int live = 0;
-    for (int i = 0; i < SURFACES; ++i)
-        live += world.cells[i].count;
-    Test_Check(live == MARKS && world.recordList.count == 0,
-               "the oldest mark of the surface is reused");
+    for (uint32_t place = 0; place < R_DECAL_PLACES; ++place)
+        live += R_Decals_Get(place, &mark);
+    Test_Check(live == R_DECAL_PLACES, "the oldest mark gives up its place");
     g_cameraVolumeBounds.min.x = g_cameraVolumeBounds.min.y = g_cameraVolumeBounds.min.z = NAN;
     g_cameraVolumeBounds.max = g_cameraVolumeBounds.min;
     Fx_DrawBoundedParticleQuads(&world);
-    Test_Check(world.recordList.count == MARKS, "every mark outside the volume is freed");
-    for (int i = 0; i < SURFACES; ++i)
-        Test_Check(world.cells[i].head == 0, "no surface keeps one");
+    Test_Check(R_Decals_Get(0, &mark), "a mark out of view stays");
 
     const CVector3 broken = {NAN, INFINITY, -INFINITY};
     const CVector3 zero = {0.0f, 0.0f, 0.0f};
     g_particleQuadDisplayListState = 0;
-    Test_Check(Fx_SpawnImpactMark(&world, broken, zero, SURFACES - 1, &owner) == 0,
-               "a broken place lays no mark");
-    Test_Check(world.recordList.count == MARKS, "and takes no record");
+    Test_Check(!Fx_SpawnImpactMark(&world, broken, zero, R_DECAL_BULLET, ink), "a broken place lays no mark");
+    Test_Check(g_particleQuadDisplayListState == 0, "and uses nothing");
 }
 
 static int calls;

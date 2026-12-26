@@ -15,6 +15,7 @@
 
 #include <math.h>
 #include <string.h>
+#include "SYSTEM/FX_SPAWNIMPACTMARK.H"
 
 extern void Hud_InitializeWorldActorPools(RibbonWorld *world);
 extern void *Lists_MoveHeadToInactiveList(struct Lists18 *lists);
@@ -28,7 +29,6 @@ extern void Fx_AddActorRibbonSamples(RibbonWorld *world, void *actor, char *bone
 extern void Fx_AddParticleRibbonSamples(RibbonWorld *world, Shared_Particle *particle, PackedMatrixWords *matrix);
 extern s32 Fx_UpdateRibbonLifetime(void *owner, ItemMenuRenderNode *state);
 extern s32 Fx_SelectAnimationFrame(ItemMenuRenderNode *state, AnimationFrameDefinition *definition, s32 *frameCount);
-extern struct Particle *Fx_SpawnImpactMark(RibbonWorld *world, CVector3 position, CVector3 normal, s32 surface, void *owner);
 extern void Fx_RecycleOwnerParticles(RibbonWorld *world, void *owner);
 extern void Fx_UpdateTimedCallbacks(void *owner);
 extern void Fx_DrawColoredRibbon(RibbonWorld *pool, ItemMenuRenderNode *actor, GameplayCamera *camera);
@@ -155,33 +155,38 @@ static void test_frames(void) {
     Test_Check(pick(3, 1e20f, 0x7FFFFFFF) >= 0, "the longest strip does not overflow");
 }
 
+/* A floor through the middle of the box asked for, that looks up. */
+static bool floor_ground(const float low[3], const float high[3], MoTechLevelMesh *out) {
+    static MoTechVec3 corners[4];
+    static uint32_t indices[6] = {0, 1, 2, 0, 2, 3};
+    static uint16_t surfaces[2];
+    const float y = 0.5f * (low[1] + high[1]);
+    corners[0] = motech_vec3(low[0], y, low[2]);
+    corners[1] = motech_vec3(low[0], y, high[2]);
+    corners[2] = motech_vec3(high[0], y, high[2]);
+    corners[3] = motech_vec3(high[0], y, low[2]);
+    *out = (MoTechLevelMesh){corners, indices, surfaces, 4, 2};
+    return true;
+}
+
+static const float ink[4] = {0.0f, 0.0f, 0.0f, 0.8f};
+
 static void test_marks(void) {
-    static int first_owner;
-    static int second_owner;
     const CVector3 at = {1.0f, 2.0f, 3.0f};
     const CVector3 up = {0.0f, 1.0f, 0.0f};
-    struct Particle *oldest = 0;
+    R_DecalMark mark;
 
     reset_world();
+    R_Decals_Reset(floor_ground);
     g_particleQuadDisplayListState = 0;
-    Test_Check(Fx_SpawnImpactMark(&world, at, up, -1, &first_owner) == 0, "a surface under the list is refused");
-    Test_Check(Fx_SpawnImpactMark(&world, at, up, SURFACES, &first_owner) == 0, "a surface past the list is refused");
-    Test_Check(Fx_SpawnImpactMark(0, at, up, 0, &first_owner) == 0, "no world");
+    Test_Check(!Fx_SpawnImpactMark(0, at, up, R_DECAL_BULLET, ink), "no world");
     Test_Check(g_particleQuadDisplayListState == 0 && world.recordList.count == MARKS, "a refusal uses nothing");
-    for (int i = 0; i < MARKS; ++i) {
-        g_particleQuadDisplayListState = 0;
-        struct Particle *mark = Fx_SpawnImpactMark(&world, at, up, 0, &first_owner);
-        Test_Check(mark != 0, "a free record becomes a mark");
-        if (i == 0) oldest = mark;
-    }
-    Test_Check(Fx_SpawnImpactMark(&world, at, up, 0, &first_owner) == 0, "one mark a frame");
-    g_particleQuadDisplayListState = 0;
-    Test_Check(Fx_SpawnImpactMark(&world, at, up, 1, &second_owner) == 0, "a surface with no mark has none to reuse");
-    g_particleQuadDisplayListState = 0;
-    Test_Check(Fx_SpawnImpactMark(&world, at, up, 0, &second_owner) == oldest, "a full pool reuses the oldest mark");
-    Fx_RecycleOwnerParticles(&world, &first_owner);
-    Test_Check(world.recordList.count == MARKS - 1, "an owner's marks come back and no others");
-    Fx_RecycleOwnerParticles(0, &first_owner);
+    Test_Check(Fx_SpawnImpactMark(&world, at, up, R_DECAL_BULLET, ink), "a mark is laid");
+    Test_Check(R_Decals_Get(0, &mark) && mark.vertex_count != 0, "on the floor");
+    Test_Check(world.recordList.count == MARKS - 1, "the scene is marked as holding effects");
+    Test_Check(!Fx_SpawnImpactMark(&world, at, up, R_DECAL_BULLET, ink), "one mark a frame");
+    Hud_InitializeWorldActorPools(&world);
+    Test_Check(!R_Decals_Get(0, &mark), "a scene set up anew holds no mark");
 }
 
 static int calls;

@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The console commands the engine owns: quit, the match commands, the award commands and the cheat command.
+ * @module The console commands the engine owns: quit, the view commands, the match commands, the award commands and the
+ * cheat command.
  * Every command registers through motech_console_register on the console of the engine.
  */
 #ifndef SYS_COMMANDS_H
@@ -32,13 +33,25 @@ typedef struct SysCheatOps {
 } SysCheatOps;
 
 /**
+ * Asks the game to pass the view of a bot match.
+ * @param context The match_context of the hooks.
+ * @param value Bots to go on for step_view, back below 0, or a player slot from 0 for show_slot.
+ * @param error Receives the reason of a refusal.
+ * @param capacity Size of error.
+ * @return True when the game takes the pass.
+ */
+typedef bool (*SysViewFn)(void *context, int value, char *error, size_t capacity);
+
+/**
  * What the game lends the commands. Every pointer must outlive the registration.
  */
 typedef struct SysCommandHooks {
     Com_MatchStartFn start_match;       /* starts a validated match, nullptr says no game is running */
     Com_MatchEndFn end_match;           /* ends the match in play, nullptr says no game is running */
     Com_TrialStartFn start_trial;       /* launches a one player trial, nullptr says no game is running */
-    void *match_context;                /* passed to the three match calls */
+    SysViewFn step_view;                /* passes the view by some bots, nullptr says no game is running */
+    SysViewFn show_slot;                /* passes the view to one player slot, nullptr says no game is running */
+    void *match_context;                /* passed to the match and view calls */
     const Com_AwardStore *awards;       /* the four player profiles */
     void *award_context;
     const SysCheatOps *cheats;          /* the cartridge cheats */
@@ -57,7 +70,8 @@ typedef struct SysCommandHooks {
 [[nodiscard]] int Sys_CommandCvarsRegister(MoTechCvarRegistry *registry);
 
 /**
- * Registers quit, map, mode, players, bots, weapons, views, skill, timelimit, fraglimit, taglimit, characters, demo,
+ * Registers quit, view_next, view_prev, view_slot, map, mode, players, bots, weapons, views, skill, timelimit, fraglimit,
+ * taglimit, characters, demo,
  * trial, boss, matchspec, endmatch, badge, medal, icon, unlock and cheat on the console of the engine, and watches
  * g_trial and g_boss. A name already taken or a cvar not registered refuses the call.
  * @param engine Engine whose console takes the commands.

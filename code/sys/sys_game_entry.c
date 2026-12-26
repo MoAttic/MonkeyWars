@@ -41,6 +41,7 @@
 #include "game/include/PORT/FIGHTER_BODY.H"
 #include "game/include/PORT/GAME_FAIL.H"
 #include "game/include/PORT/LOAD_SOURCE.H"
+#include "game/include/PORT/SHOWCASE.H"
 #include "game/include/RENDER/GEOMETRY_MODEL.H"
 #include "game/include/SCENE/LEVEL_SECTIONS.H"
 #include "input/in_keymap.h"
@@ -768,6 +769,34 @@ static bool console_start_trial(void *context, const Com_TrialSpec *spec, char *
 static bool console_end_match(void *context, char *error, size_t capacity) {
     (void)context;
     return Runner_RequestRoundEnd(Runner_MatchInPlay() != 0, error, capacity);
+}
+
+/**
+ * Passes the view of a bot match for the view_next and view_prev commands on the next built frame.
+ *
+ * @param context Unused.
+ * @param steps Bots to go on, back below 0.
+ * @param error Receives the refusal text.
+ * @param capacity Size of the error buffer.
+ * @return True when the pass is pending, false outside a match.
+ */
+static bool console_step_view(void *context, int steps, char *error, size_t capacity) {
+    (void)context;
+    return G_ShowcaseViewStep(steps, error, capacity) != 0;
+}
+
+/**
+ * Passes the view of a bot match to one player slot for the view_slot command on the next built frame.
+ *
+ * @param context Unused.
+ * @param slot The player slot, 0 for the first.
+ * @param error Receives the refusal text.
+ * @param capacity Size of the error buffer.
+ * @return True when the pass is pending, false outside a match.
+ */
+static bool console_show_slot(void *context, int slot, char *error, size_t capacity) {
+    (void)context;
+    return G_ShowcaseViewSlot(slot, error, capacity) != 0;
 }
 
 /**
@@ -1864,6 +1893,7 @@ static int run_engine(const SysOptions *options, const char *base) {
                                 Cheat_UnlockAll};
     const SysCommandHooks hooks = {.start_match = console_start_match, .end_match = console_end_match,
                                    .start_trial = console_start_trial,
+                                   .step_view = console_step_view, .show_slot = console_show_slot,
                                    .awards = &awards, .cheats = &cheats};
     if (Sys_CommandsRegister(engine, &hooks) != MOTECH_OK) {
         (void)fprintf(stderr, "console: cannot register the engine commands\n");

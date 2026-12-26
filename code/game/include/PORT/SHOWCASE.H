@@ -10,11 +10,34 @@
  * g_viewCycle N passes the view of a bot match to the next bot every N seconds. 0 turns a cycle off.
  * g_demoSeconds N ends a bots only demo after N seconds. At 0 a demo with a g_viewCycle runs until a button ends it, and
  * any other demo ends after its usual 45 seconds.
+ *
+ * The console commands view_next, view_prev and view_slot pass the same view by hand, so a key or a pad button can be
+ * bound to them.
  */
+#include <stddef.h>
 #include <stdint.h>
 
 /** Follows the frame just built: starts the scene clock, switches the lighting and passes the view when due. */
 void G_ShowcaseFrame(void);
+
+/**
+ * Asks for the view of a bot match to go on by some bots. The frame built next passes it, or names the reason it cannot on
+ * the console.
+ * @param steps Bots to go in slot order, back below 0. Bots another camera follows are left out.
+ * @param error Receives the reason of a refusal.
+ * @param capacity Size of error.
+ * @return 1 when the pass waits for the next frame, 0 with no match in play.
+ */
+int G_ShowcaseViewStep(int steps, char *error, size_t capacity);
+
+/**
+ * Asks for the view of a bot match to go to the bot of one player slot, as G_ShowcaseViewStep does.
+ * @param slot The player slot, 0 for the first.
+ * @param error Receives the reason of a refusal.
+ * @param capacity Size of error.
+ * @return 1 when the pass waits for the next frame, 0 with no match in play.
+ */
+int G_ShowcaseViewSlot(int slot, char *error, size_t capacity);
 
 /** Answers 1 while g_introLoop asks every match, a demo too, to fly its level camera. */
 int G_ShowcaseIntroAsked(void);

@@ -66,13 +66,51 @@ static void check_title(void) {
     check(Com_ShowcaseTitleAlpha(&clock, 30) == 255, "a match leaves its messages full");
 }
 
-/** Seats are visited in rising order and wrap. */
+/**
+ * Picks the seat some steps lead to.
+ * @param seats One bit for every seat.
+ * @param current The seat with the view.
+ * @param steps The steps asked for.
+ * @return The seat.
+ */
+static int after(uint32_t seats, int current, int steps) {
+    Com_ViewAsk ask = {0};
+    Com_ViewAskStep(&ask, steps);
+    return Com_ViewAskPick(seats, current, &ask);
+}
+
+/** Seats are visited in rising order ahead and in falling order back, and both wrap. */
 static void check_seats(void) {
     const uint32_t seats = (1U << 4U) | (1U << 5U) | (1U << 6U) | (1U << 7U);
-    check(Com_ShowcaseNextSeat(seats, 4) == 5 && Com_ShowcaseNextSeat(seats, 7) == 4, "four bots take turns");
-    check(Com_ShowcaseNextSeat(1U << 3U, 3) == 3, "a lone seat keeps the view");
-    check(Com_ShowcaseNextSeat(1U << 31U, 0) == 31, "the highest seat is found");
-    check(Com_ShowcaseNextSeat(0, 2) == -1, "no seat answers none");
+    check(after(seats, 4, 1) == 5 && after(seats, 7, 1) == 4, "four bots take turns");
+    check(after(seats, 5, -1) == 4 && after(seats, 4, -1) == 7, "and go back the same way");
+    check(after(seats, 4, 3) == 7 && after(seats, 4, 4) == 4 && after(seats, 4, -6) == 6, "several presses add up");
+    check(after(1U << 3U, 3, 1) == 3 && after(1U << 3U, 3, -1) == 3, "a lone seat keeps the view");
+    check(after((1U << 31U) | 1U, 0, 1) == 31 && after((1U << 31U) | 1U, 0, -1) == 31 &&
+              after((1U << 31U) | 1U, 31, 1) == 0,
+          "the highest seat is found both ways");
+    check(after(0, 2, 1) == -1 && after(1U << 3U, 2, 1) == -1, "a view on no seat goes nowhere");
+}
+
+/** A seat asked for by number replaces the steps before it, takes the ones after it and must be one of the seats. */
+static void check_asks(void) {
+    const uint32_t seats = (1U << 1U) | (1U << 2U) | (1U << 5U);
+    Com_ViewAsk ask = {0};
+    check(!Com_ViewAsked(&ask), "nothing is asked at first");
+    Com_ViewAskStep(&ask, 1);
+    check(Com_ViewAsked(&ask), "a step is asked");
+    Com_ViewAskStep(&ask, -1);
+    check(!Com_ViewAsked(&ask), "a step there and back asks nothing");
+    Com_ViewAskStep(&ask, 2);
+    Com_ViewAskSeat(&ask, 5);
+    check(Com_ViewAsked(&ask) && Com_ViewAskPick(seats, 1, &ask) == 5, "a seat replaces the steps before it");
+    Com_ViewAskStep(&ask, 1);
+    check(Com_ViewAskPick(seats, 2, &ask) == 1, "and the steps after it count from it");
+    static const int absent[] = {-1, 0, 4, 32, 1000};
+    for (size_t i = 0; i < sizeof absent / sizeof absent[0]; ++i) {
+        Com_ViewAskSeat(&ask, absent[i]);
+        check(Com_ViewAsked(&ask) && Com_ViewAskPick(seats, 1, &ask) == -1, "a seat with no bot is refused");
+    }
 }
 
 /** A demo ends at its usual time, at the length asked for, or never while the view passes from bot to bot. */
@@ -106,6 +144,7 @@ int main(void) {
     check_scenes();
     check_title();
     check_seats();
+    check_asks();
     check_demo();
     check_bounce();
     return failures ? 1 : 0;

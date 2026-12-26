@@ -53,6 +53,13 @@ Com_ShowcaseStep Com_ShowcaseAdvance(Com_Showcase *clock, Com_ShowcaseScene scen
  */
 int Com_ShowcaseTitleAlpha(const Com_Showcase *clock, uint32_t frames_per_second);
 
+/** The view passes asked for since the last built frame. Zeroed asks for none. */
+typedef struct Com_ViewAsk {
+    bool seated; /* seat was asked for, and the steps count from it */
+    int seat;
+    int steps; /* seats to go on from there, back below 0 */
+} Com_ViewAsk;
+
 /**
  * Says whether a bots only demo has run its time. A length asked for in seconds decides alone. Without one, a demo that
  * passes its view from bot to bot runs until someone leaves it, and any other demo ends at its usual time.
@@ -66,12 +73,34 @@ int Com_ShowcaseTitleAlpha(const Com_Showcase *clock, uint32_t frames_per_second
 bool Com_ShowcaseDemoEnds(float time, float usual_end, int demo_seconds, int view_seconds, float time_per_second);
 
 /**
- * Picks the seat after another in rising order, wrapping at the last.
- * @param seats One bit for every seat that can hold the view.
- * @param current The seat that holds it, 0 to 31.
- * @return The next seat, current itself when it is the only one, or -1 with no seat.
+ * Asks for a pass by some seats on top of what was asked before, so no press between two frames is lost.
+ * @param ask The passes asked for.
+ * @param steps Seats to go, back below 0.
  */
-int Com_ShowcaseNextSeat(uint32_t seats, int current);
+void Com_ViewAskStep(Com_ViewAsk *ask, int steps);
+
+/**
+ * Asks for the view of one seat in place of what was asked before.
+ * @param ask The passes asked for.
+ * @param seat The seat.
+ */
+void Com_ViewAskSeat(Com_ViewAsk *ask, int seat);
+
+/**
+ * Tells whether a pass is asked for.
+ * @param ask The passes asked for.
+ * @return True for a seat, or for steps that do not cancel out.
+ */
+bool Com_ViewAsked(const Com_ViewAsk *ask);
+
+/**
+ * Picks the seat the asked passes lead to, in rising order for steps ahead and falling for steps back, around the ends.
+ * @param seats One bit for every seat that can hold the view, the current one among them.
+ * @param current The seat that holds it, 0 to 31.
+ * @param ask The passes asked for.
+ * @return The seat, current itself when it is the only one, or -1 when the current or the asked seat is not in seats.
+ */
+int Com_ViewAskPick(uint32_t seats, int current, const Com_ViewAsk *ask);
 
 /**
  * Steps a track time back and forth between two ends, so a looped camera never jumps. A time short of the lower end runs

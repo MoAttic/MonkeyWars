@@ -1,0 +1,247 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* The view of a bot match passed by command and by the cycle: the camera goes to the asked bot on the next built frame, a
+ * bot another camera follows keeps its own, no press is lost and a refusal names its reason. The real showcase unit runs
+ * over fakes of the game calls it makes. */
+#include <stdarg.h>
+#include <stdio.h>
+#include <string.h>
+
+#include "motech/engine.h"
+
+#include "TYPES.H"
+#include "COMMON/FIXED_STEP.H"
+#include "COMMON/VECTOR4F.H"
+#include "COMMON/SHAREDPLAYER.H"
+#include "COMMON/GAME_SESSION.H"
+#include "COMMON/GAMEPLAY_CAMERA.H"
+#include "COMMON/GAMEPLAY_SETTINGS.H"
+#include "COMMON/SHARED_GAMESLOT.H"
+#include "COMMON/WORLD.H"
+#include "PORT/SHOWCASE.H"
+#include "test_check.h"
+
+enum { MATCH = 13, MENU = 11, BOTS = 4, FIRST_BOT = 4, HUMAN = BOTS, PLAYERS = BOTS + 1, SECOND = GAME_TICK_HZ / GAME_TICKS_PER_FRAME };
+
+GameSession g_gameSession;
+struct Shared_Game g_gameSettings;
+Shared_World g_world;
+
+static MoTechEngine *engine;
+static SharedPlayer players[PLAYERS]; /* the bots of slots 4 to 7, then a human in slot 0 */
+static GameplayCamera cameras[2];
+static int cleared_messages, cleared_fades;
+static char last[128];
+
+int Cinema_IsSequenceActive(void) {
+    return 0;
+}
+int Cinema_IsSequenceInWindow(void) {
+    return 0;
+}
+void Menu_InitMenuMessageList(void *list) {
+    Test_Check(list == (void *)&cameras[0].messageList, "the messages of the passed camera are cleared");
+    ++cleared_messages;
+}
+void Gsky_ResetFadeState(void *camera) {
+    Test_Check(camera == (void *)&cameras[0], "the fades of the passed camera are cleared");
+    ++cleared_fades;
+}
+bool Sys_WallMilliseconds(int64_t *milliseconds) {
+    *milliseconds = 0;
+    return true;
+}
+MoTechEngine *Sys_Engine(void) {
+    return engine;
+}
+int Sys_CvarInt(const MoTechCvarRegistry *registry, const char *name, int *value) {
+    const MoTechCvar *cvar = motech_cvar_find(registry, name);
+    Test_Check(cvar != NULL, name);
+    *value = cvar->integer;
+    return MOTECH_OK;
+}
+void G_Fatal(const char *format, ...) {
+    va_list args;
+    va_start(args, format);
+    (void)vfprintf(stderr, format, args);
+    va_end(args);
+    exit(EXIT_FAILURE);
+}
+
+/** Keeps the last line the console printed. */
+static void keep_line(void *user, const char *text) {
+    (void)user;
+    Test_Check(snprintf(last, sizeof last, "%s", text) < (int)sizeof last, "the line fits");
+}
+
+/** Seats four bots and a human. The first camera follows the bot of slot 4 and the second the bot of slot 6. */
+static void seat_match(void) {
+    memset(players, 0, sizeof players);
+    memset(cameras, 0, sizeof cameras);
+    memset(&g_gameSettings, 0, sizeof g_gameSettings);
+    memset(&g_world, 0, sizeof g_world);
+    memset(&g_gameSession, 0, sizeof g_gameSession);
+    for (int i = 0; i < PLAYERS; ++i) {
+        const int slot = i == HUMAN ? 0 : FIRST_BOT + i;
+        players[i].computerControlled = i != HUMAN;
+        players[i].record = (void *)&g_gameSettings.playerSettings[slot];
+        players[i].next = i + 1 < PLAYERS ? (void *)&players[i + 1] : NULL;
+    }
+    cameras[1].index = 1;
+    players[0].view = (void *)&cameras[0];
+    players[2].view = (void *)&cameras[1];
+    g_gameSettings.playerSettings[4].watched = 1;
+    g_gameSettings.playerSettings[6].watched = 1;
+    g_gameSession.menu->m_ActiveList.head = &players[0];
+    g_gameSession.mode = MATCH;
+}
+
+/**
+ * Checks that the first camera and its watched mark are on one slot alone, and that the second never moved.
+ * @param slot The slot.
+ * @param what What is checked.
+ */
+static void follows(int slot, const char *what) {
+    for (int i = 0; i < BOTS; ++i) {
+        const int own = FIRST_BOT + i;
+        void *const want = own == slot ? (void *)&cameras[0] : own == 6 ? (void *)&cameras[1] : NULL;
+        Test_Check((void *)players[i].view == want, what);
+        Test_Check(g_gameSettings.playerSettings[own].watched == (want != NULL), what);
+    }
+    Test_Check(players[HUMAN].view == NULL && g_gameSettings.playerSettings[0].watched == 0, "the human gets no camera");
+}
+
+/**
+ * Asks for a pass by steps that is taken, and builds the next frame.
+ * @param steps The steps.
+ */
+static void step(int steps) {
+    char error[64] = "";
+    Test_Check(G_ShowcaseViewStep(steps, error, sizeof error) && !error[0], "a step in a match is taken");
+    G_ShowcaseFrame();
+}
+
+/**
+ * Asks for the view of a slot, and builds the next frame.
+ * @param slot The slot, 0 for the first.
+ */
+static void show(int slot) {
+    char error[64] = "";
+    Test_Check(G_ShowcaseViewSlot(slot, error, sizeof error) && !error[0], "a slot in a match is taken");
+    G_ShowcaseFrame();
+}
+
+/** Outside a match both calls refuse at once and nothing waits for the next match. */
+static void check_no_match(void) {
+    char error[64] = "";
+    Test_Check(!G_ShowcaseViewStep(1, error, sizeof error) && !strcmp(error, "no match is in play"), "no match, no step");
+    error[0] = '\0';
+    Test_Check(!G_ShowcaseViewSlot(5, error, sizeof error) && !strcmp(error, "no match is in play"), "no match, no slot");
+    G_ShowcaseFrame();
+    follows(4, "a refused pass does not wait for the match");
+}
+
+/** Steps go both ways around the bots, past the one another camera follows, and wait for the frame. */
+static void check_steps(void) {
+    char error[64] = "";
+    const uint32_t cuts = G_ShowcaseViewCut();
+    Test_Check(G_ShowcaseViewStep(1, error, sizeof error), "a step is taken");
+    follows(4, "the view stays until the frame is built");
+    G_ShowcaseFrame();
+    follows(5, "the next bot has the view");
+    G_ShowcaseFrame();
+    follows(5, "one press passes it once");
+    step(1);
+    follows(7, "a bot with a camera of its own is passed over");
+    step(1);
+    follows(4, "the last bot hands on to the first");
+    step(-1);
+    follows(7, "and back");
+    step(-1);
+    follows(5, "back past the other camera too");
+    Test_Check(G_ShowcaseViewStep(1, error, sizeof error) && G_ShowcaseViewStep(1, error, sizeof error), "two presses in a frame");
+    G_ShowcaseFrame();
+    follows(4, "count as two");
+    Test_Check(G_ShowcaseViewCut() - cuts == 6 && cleared_messages == 6 && cleared_fades == 6, "every pass is one cut");
+    last[0] = '\0';
+    step(3);
+    follows(4, "a full round ends where it began");
+    Test_Check(!last[0], "and is no refusal");
+}
+
+/** A slot is shown when it holds a bot no camera follows, and is refused on the console otherwise. */
+static void check_slots(void) {
+    last[0] = '\0';
+    show(7);
+    follows(7, "the asked slot has the view");
+    show(7);
+    follows(7, "asked again it stays");
+    Test_Check(!last[0], "nothing was refused");
+    static const int absent[] = {0, 2, 6};
+    for (size_t i = 0; i < sizeof absent / sizeof absent[0]; ++i) {
+        last[0] = '\0';
+        show(absent[i]);
+        follows(7, "the view stays");
+        Test_Check(!strcmp(last, "view: that slot holds no bot to follow"), "the console names the reason");
+    }
+}
+
+/** The cycle passes the same view by the same path once a second and names no refusal. */
+static void check_cycle(void) {
+    MoTechCvarRegistry *cvars = motech_engine_cvars(engine);
+    g_gameSession.mode = MENU;
+    G_ShowcaseFrame();
+    seat_match();
+    Test_Check(motech_cvar_set(cvars, "g_viewCycle", "1") == MOTECH_OK, "the cycle turns on");
+    for (int frame = 0; frame < (int)SECOND; ++frame) {
+        G_ShowcaseFrame();
+        follows(4, "the view stays for a second");
+    }
+    G_ShowcaseFrame();
+    follows(5, "then goes to the next bot");
+    last[0] = '\0';
+    players[1].view = NULL;
+    players[2].view = NULL;
+    for (int frame = 0; frame < 2 * (int)SECOND; ++frame)
+        G_ShowcaseFrame();
+    Test_Check(!last[0], "a match with no watched bot is left alone");
+    Test_Check(motech_cvar_set(cvars, "g_viewCycle", "0") == MOTECH_OK, "the cycle turns off");
+}
+
+/** A command with no watched bot, with one lone bot, and one the match ended before, each say why. */
+static void check_refusals(void) {
+    char error[64] = "";
+    last[0] = '\0';
+    step(1);
+    Test_Check(!strcmp(last, "view: no camera follows a bot"), "no watched bot is named");
+    seat_match();
+    players[0].next = NULL;
+    step(1);
+    Test_Check((void *)players[0].view == (void *)&cameras[0] && !strcmp(last, "view: no other bot to follow"),
+               "a lone bot keeps the view");
+    seat_match();
+    Test_Check(G_ShowcaseViewStep(1, error, sizeof error), "a last press is taken");
+    g_gameSession.mode = MENU;
+    G_ShowcaseFrame();
+    Test_Check(!strcmp(last, "view: no match is in play"), "the match ended first");
+    g_gameSession.mode = MATCH;
+    G_ShowcaseFrame();
+    G_ShowcaseFrame();
+    follows(4, "and the press does not reach the next match");
+}
+
+int main(void) {
+    engine = motech_engine_create(NULL);
+    Test_Check(engine != NULL, "engine");
+    motech_console_set_output(motech_engine_console(engine), keep_line, NULL);
+    static const char *const names[] = {"g_introLoop", "g_lightingCycle", "g_viewCycle", "r_levelDynamicLighting"};
+    for (size_t i = 0; i < sizeof names / sizeof names[0]; ++i)
+        Test_Check(motech_cvar_register(motech_engine_cvars(engine), names[i], "0", 0) != NULL, names[i]);
+    seat_match();
+    check_no_match();
+    check_steps();
+    check_slots();
+    check_cycle();
+    check_refusals();
+    motech_engine_destroy(engine);
+    return 0;
+}

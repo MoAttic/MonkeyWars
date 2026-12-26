@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The engine commands over a MoTech console and fake game calls: quit, cheat, badge, medal, icon, unlock and the match
- * commands register through motech_console_register, answer on the console and leave nothing behind when removed. */
+/* The engine commands over a MoTech console and fake game calls: quit, the view commands, cheat, badge, medal, icon, unlock
+ * and the match commands register through motech_console_register, answer on the console and leave nothing behind when
+ * removed. */
 #include "motech/engine.h"
 #include "qcommon/com_award.h"
 #include "sys/sys_commands.h"
@@ -185,6 +186,93 @@ static bool fake_end(void *context, char *err, size_t err_size) {
     return true;
 }
 
+static int view_steps, view_slots, view_slot = -1;
+
+/**
+ * Fake view pass by steps: adds them up and refuses outside a match.
+ *
+ * @param context Unused.
+ * @param steps Bots to go on.
+ * @param err Receives the reason of a refusal.
+ * @param err_size Size of err.
+ * @return True while a match is in play.
+ */
+static bool fake_step_view(void *context, int steps, char *err, size_t err_size) {
+    (void)context;
+    if (!in_play) {
+        Test_Check(snprintf(err, err_size, "no match is in play") > 0, "the reason is written");
+        return false;
+    }
+    view_steps += steps;
+    return true;
+}
+
+/**
+ * Fake view pass to a slot: keeps the slot.
+ *
+ * @param context Unused.
+ * @param slot The slot.
+ * @param err Unused.
+ * @param err_size Unused.
+ * @return Always true.
+ */
+static bool fake_show_slot(void *context, int slot, char *err, size_t err_size) {
+    (void)context;
+    (void)err;
+    (void)err_size;
+    ++view_slots;
+    view_slot = slot;
+    return true;
+}
+
+/**
+ * The view commands say when no game or match runs, step both ways, name a slot from 1 to 8 and refuse every other word.
+ *
+ * @param engine The engine, with no command of its own registered.
+ * @param hooks Hooks with no view call.
+ */
+static void check_view_commands(MoTechEngine *engine, const SysCommandHooks *hooks) {
+    MoTechConsole *console = motech_engine_console(engine);
+    Test_Check(Sys_CommandsRegister(engine, hooks) == MOTECH_OK, "the commands register without a view");
+    static const char *const names[] = {"view_next", "view_prev", "view_slot 1"};
+    for (size_t i = 0; i < sizeof names / sizeof names[0]; ++i) {
+        Test_Check(motech_console_exec(console, names[i]) == MOTECH_OK && strstr(last, "no game is running"),
+                   "a view command with no game says so");
+    }
+    Sys_CommandsUnregister(engine);
+    Test_Check(!motech_console_has_command(console, "view_next") && !motech_console_has_command(console, "view_prev") &&
+                   !motech_console_has_command(console, "view_slot"),
+               "the view commands leave with the others");
+
+    SysCommandHooks live = *hooks;
+    live.step_view = fake_step_view;
+    live.show_slot = fake_show_slot;
+    Test_Check(Sys_CommandsRegister(engine, &live) == MOTECH_OK, "the commands register with a view");
+    in_play = false;
+    Test_Check(motech_console_exec(console, "view_next") == MOTECH_OK && view_steps == 0 &&
+                   !strcmp(last, "view_next: no match is in play"),
+               "view_next outside a match says why");
+    in_play = true;
+    Test_Check(motech_console_exec(console, "view_next; view_next") == MOTECH_OK && view_steps == 2, "view_next steps ahead");
+    Test_Check(motech_console_exec(console, "view_prev") == MOTECH_OK && view_steps == 1, "view_prev steps back");
+    Test_Check(motech_console_exec(console, "VIEW_PREV") == MOTECH_OK && view_steps == 0, "in any case of letters");
+    Test_Check(motech_console_exec(console, "view_next 2") == MOTECH_OK && view_steps == 0 &&
+                   !strcmp(last, "usage: view_next"),
+               "view_next takes no argument");
+    Test_Check(motech_console_exec(console, "view_slot 1") == MOTECH_OK && view_slot == 0 &&
+                   motech_console_exec(console, "view_slot 8") == MOTECH_OK && view_slot == 7 && view_slots == 2,
+               "view_slot counts from one");
+    static const char *const bad[] = {"view_slot", "view_slot 0", "view_slot 9", "view_slot two", "view_slot 1 2"};
+    for (size_t i = 0; i < sizeof bad / sizeof bad[0]; ++i) {
+        last[0] = '\0';
+        Test_Check(motech_console_exec(console, bad[i]) == MOTECH_OK && view_slots == 2 &&
+                       !strcmp(last, "usage: view_slot <1-8>"),
+                   "view_slot refuses every other word");
+    }
+    Sys_CommandsUnregister(engine);
+    in_play = false;
+}
+
 /**
  * Keeps the last printed console line.
  *
@@ -227,7 +315,8 @@ int main(void) {
                    !(motech_cvar_find(cvars, SYS_CVAR_BOSS)->flags & MOTECH_CVAR_ARCHIVE),
                "they are never archived");
     Test_Check(Sys_CommandsRegister(engine, &hooks) == MOTECH_OK, "the commands register");
-    Test_Check(motech_console_command_count(console) == builtin + 1 + 1 + 16 + 4, "quit, cheat, 16 match and 4 award commands");
+    Test_Check(motech_console_command_count(console) == builtin + 1 + 3 + 1 + 16 + 4,
+               "quit, 3 view, cheat, 16 match and 4 award commands");
     Test_Check(Sys_CommandsRegister(engine, &hooks) == MOTECH_ERR_CONTRACT, "a second registration is refused");
 
     (void)motech_console_exec(console, "quit");
@@ -278,6 +367,8 @@ int main(void) {
     Test_Check(!Sys_CommandsDemo(3, words, error, sizeof error) && strstr(error, "no game is running"),
                "+demo with no start hook says so");
     Sys_CommandsUnregister(engine);
+
+    check_view_commands(engine, &hooks);
 
     /* The +demo words run the same parser as the demo command and hand the match to the start hook. */
     SysCommandHooks live = hooks;

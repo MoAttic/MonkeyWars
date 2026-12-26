@@ -5,6 +5,7 @@
 #include <stdint.h>
 #include <stdio.h>
 
+#include "motech/console.h"
 #include "qcommon/com_showcase.h"
 #include "sys/sys_public.h"
 
@@ -29,6 +30,7 @@ extern void Gsky_ResetFadeState(void *camera);
 enum { MATCH_MODE = 13, FRAMES_PER_SECOND = GAME_TICK_HZ / GAME_TICKS_PER_FRAME };
 
 static Com_Showcase s_clock;
+static Com_ViewAsk s_ask;
 static uint32_t s_viewCut;
 static int s_introDirection = 1;
 
@@ -57,23 +59,42 @@ static int slot_of(const SharedPlayer *player) {
 }
 
 /**
- * Passes the one view of a bot match to the bot in the next slot. The camera moves as it is, without the messages and
- * fades of the bot it leaves. A match with no watched bot has no view to pass.
+ * Finds the bot the first camera on a bot follows. The camera decides and not the order of the bots, so every pass moves
+ * the same camera.
+ * @return The bot, or nullptr when no camera follows one.
  */
-static void pass_view(void) {
+static SharedPlayer *view_holder(void) {
     SharedPlayer *holder = nullptr;
+    for (SharedPlayer *player = (SharedPlayer *)g_gameSession.menu->m_ActiveList.head; player;
+         player = (SharedPlayer *)player->next) {
+        if (player->computerControlled && player->view &&
+            (!holder || ((GameplayCamera *)player->view)->index < ((GameplayCamera *)holder->view)->index))
+            holder = player;
+    }
+    return holder;
+}
+
+/**
+ * Passes the first view of a bot match to another bot. The camera moves as it is, without the messages and fades of the bot
+ * it leaves. A bot another camera follows keeps that camera and is no choice.
+ * @param ask Which bot takes the view.
+ * @return nullptr when the asked bot has the view, else the reason it does not.
+ */
+static const char *pass_view(const Com_ViewAsk *ask) {
+    SharedPlayer *const holder = view_holder();
+    if (!holder)
+        return "no camera follows a bot";
     uint32_t seats = 0;
     for (SharedPlayer *player = (SharedPlayer *)g_gameSession.menu->m_ActiveList.head; player;
          player = (SharedPlayer *)player->next) {
-        if (!player->computerControlled)
-            continue;
-        seats |= 1U << (unsigned)slot_of(player);
-        if (player->view && !holder)
-            holder = player;
+        if (player->computerControlled && (player == holder || !player->view))
+            seats |= 1U << (unsigned)slot_of(player);
     }
-    if (!holder)
-        return;
-    const int slot = Com_ShowcaseNextSeat(seats, slot_of(holder));
+    const int slot = Com_ViewAskPick(seats, slot_of(holder), ask);
+    if (slot < 0)
+        return "that slot holds no bot to follow";
+    if (slot == slot_of(holder)) /* asked for by its slot, or by a full round of several bots */
+        return ask->seated || (seats & (seats - 1U)) != 0 ? nullptr : "no other bot to follow";
     for (SharedPlayer *player = (SharedPlayer *)g_gameSession.menu->m_ActiveList.head; player;
          player = (SharedPlayer *)player->next) {
         if (player == holder || !player->computerControlled || slot_of(player) != slot)
@@ -88,9 +109,60 @@ static void pass_view(void) {
         camera->monochrome = 0;
         camera->effectArg = 0;
         ++s_viewCut;
-        (void)printf("showcase: view slot %d at frame %u\n", slot, (unsigned)s_clock.frame);
-        return;
+        (void)printf("showcase: view slot %d at frame %u\n", slot + 1, (unsigned)s_clock.frame);
+        return nullptr;
     }
+    return "that slot holds no bot to follow";
+}
+
+/**
+ * Passes the view as the console commands and the cycle ask. A command that cannot have its view is told why on the
+ * console. The cycle asks no question, so it waits for a match that has a view to pass.
+ * @param cycle True when the cycle is due.
+ */
+static void take_view_asks(bool cycle) {
+    const bool commanded = Com_ViewAsked(&s_ask);
+    if (cycle)
+        Com_ViewAskStep(&s_ask, 1);
+    const Com_ViewAsk ask = s_ask;
+    s_ask = (Com_ViewAsk){0};
+    if (!Com_ViewAsked(&ask))
+        return;
+    const char *reason = s_clock.scene == COM_SHOWCASE_PLAY ? pass_view(&ask) : "no match is in play";
+    if (!reason || !commanded)
+        return;
+    char line[96];
+    if (snprintf(line, sizeof line, "view: %s", reason) >= (int)sizeof line)
+        G_Fatal("the view refusal does not fit its line: %s", reason);
+    motech_console_print(motech_engine_console(Sys_Engine()), line);
+}
+
+/**
+ * Tells whether a view command can be taken now.
+ * @param error Receives the reason of a refusal.
+ * @param capacity Size of error.
+ * @return True while a match is in play.
+ */
+static bool view_open(char *error, size_t capacity) {
+    if (s_clock.scene == COM_SHOWCASE_PLAY)
+        return true;
+    if (snprintf(error, capacity, "no match is in play") < 0)
+        G_Fatal("the view refusal could not be written");
+    return false;
+}
+
+int G_ShowcaseViewStep(int steps, char *error, size_t capacity) {
+    if (!view_open(error, capacity))
+        return 0;
+    Com_ViewAskStep(&s_ask, steps);
+    return 1;
+}
+
+int G_ShowcaseViewSlot(int slot, char *error, size_t capacity) {
+    if (!view_open(error, capacity))
+        return 0;
+    Com_ViewAskSeat(&s_ask, slot);
+    return 1;
 }
 
 /**
@@ -121,9 +193,9 @@ void G_ShowcaseFrame(void) {
     }
     if (step.lighting >= 0)
         show_lighting(step.lighting);
-    if (step.pass_view)
-        pass_view();
-    if (step.started || step.pass_view || step.lighting >= 0)
+    const uint32_t cut = s_viewCut;
+    take_view_asks(step.pass_view);
+    if (step.started || s_viewCut != cut || step.lighting >= 0)
         (void)fflush(stdout);
 }
 

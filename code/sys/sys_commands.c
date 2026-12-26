@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "qcommon/com_seat.h"
 #include "sys_frame.h"
 #include "sys_options.h"
 
@@ -15,6 +16,8 @@ enum { LINE = 256 };
 static Com_MatchConsole match_console;
 static Com_AwardConsole award_console;
 static SysCheatOps cheat_ops;
+static SysViewFn step_view, show_slot;
+static void *view_context;
 static bool commands_live;
 
 [[gnu::format(printf, 2, 3)]] static void say(MoTechConsole *console, const char *format, ...);
@@ -50,6 +53,57 @@ static void quit_command(MoTechConsole *console, void *user, int argc, const cha
         return;
     }
     Sys_FrameRequestQuit();
+}
+
+/**
+ * Hands a view command to the game and prints its refusal.
+ *
+ * @param console Console that ran the command.
+ * @param name Name of the command.
+ * @param pass The game's call, or nullptr with no game.
+ * @param value What the call takes.
+ */
+static void pass_view(MoTechConsole *console, const char *name, SysViewFn pass, int value) {
+    char error[LINE] = "";
+    if (!pass)
+        say(console, "%s: no game is running", name);
+    else if (!pass(view_context, value, error, sizeof error))
+        say(console, "%s: %s", name, error[0] ? error : "the game refused");
+}
+
+/**
+ * The view_next and view_prev commands: the camera of a bot match goes to the next or the previous bot.
+ *
+ * @param console Console that ran it.
+ * @param user The bots to go on, an int.
+ * @param argc Argument count.
+ * @param argv Arguments.
+ */
+static void view_step_command(MoTechConsole *console, void *user, int argc, const char *const *argv) {
+    const int *steps = user;
+    if (argc != 1) {
+        say(console, "usage: %s", argv[0]);
+        return;
+    }
+    pass_view(console, argv[0], step_view, *steps);
+}
+
+/**
+ * The view_slot command: the camera of a bot match goes to the bot of a player slot.
+ *
+ * @param console Console that ran it.
+ * @param user Unused.
+ * @param argc Argument count.
+ * @param argv Arguments.
+ */
+static void view_slot_command(MoTechConsole *console, void *user, int argc, const char *const *argv) {
+    (void)user;
+    int slot = 0;
+    if (argc != 2 || !Com_MatchParseInt(argv[1], 1, COM_SEAT_MAX, &slot)) {
+        say(console, "usage: view_slot <1-%d>", COM_SEAT_MAX);
+        return;
+    }
+    pass_view(console, argv[0], show_slot, slot - 1);
 }
 
 /**
@@ -191,6 +245,51 @@ int Sys_CommandCvarsRegister(MoTechCvarRegistry *registry) {
     return MOTECH_OK;
 }
 
+static int view_ahead = 1, view_back = -1;
+
+/** The commands of this file, in the order they register. */
+static const struct {
+    const char *name;
+    MoTechCmdFn function;
+    int *user; /* passed to the function */
+    const char *help;
+} own_commands[] = {
+    {"quit", quit_command, nullptr, "quit : leave the game and save the settings"},
+    {"view_next", view_step_command, &view_ahead, "view_next : follow the next bot of a bot match"},
+    {"view_prev", view_step_command, &view_back, "view_prev : follow the previous bot of a bot match"},
+    {"view_slot", view_slot_command, nullptr, "view_slot <1-8> : follow the bot of a player slot"},
+    {"cheat", cheat_command, nullptr, "cheat <list|on|off|toggle|unlock> [n|all] : the cartridge cheats"},
+};
+#define OWN_COMMANDS (sizeof own_commands / sizeof own_commands[0])
+static_assert(COM_SEAT_MAX == 8, "the help of view_slot names every player slot");
+
+/**
+ * Removes the first commands of this file.
+ *
+ * @param console Console that took them.
+ * @param count Commands to remove.
+ */
+static void remove_own(MoTechConsole *console, size_t count) {
+    while (count--)
+        (void)motech_console_unregister(console, own_commands[count].name);
+}
+
+/**
+ * Registers the commands of this file.
+ *
+ * @param console Console that takes them.
+ * @return True when every command registered, false with none left otherwise.
+ */
+static bool register_own(MoTechConsole *console) {
+    for (size_t i = 0; i < OWN_COMMANDS; ++i)
+        if (motech_console_register(console, own_commands[i].name, own_commands[i].function, own_commands[i].user,
+                                    own_commands[i].help) != MOTECH_OK) {
+            remove_own(console, i);
+            return false;
+        }
+    return true;
+}
+
 /**
  * Registers the engine commands.
  *
@@ -206,25 +305,20 @@ int Sys_CommandsRegister(MoTechEngine *engine, const SysCommandHooks *hooks) {
     if (commands_live || !hooks || !hooks->awards || !cheats || cheats->count <= 0 || !cheats->is_on || !cheats->set ||
         !cheats->need || !cheats->total || !cheats->locked || !cheats->unlock_all)
         return MOTECH_ERR_CONTRACT;
-    if (motech_console_register(console, "quit", quit_command, nullptr, "quit : leave the game and save the settings") !=
-        MOTECH_OK)
+    if (!register_own(console))
         return MOTECH_ERR_EXISTS;
     cheat_ops = *cheats;
-    if (motech_console_register(console, "cheat", cheat_command, nullptr,
-                                "cheat <list|on|off|toggle|unlock> [n|all] : the cartridge cheats") != MOTECH_OK) {
-        (void)motech_console_unregister(console, "quit");
-        return MOTECH_ERR_EXISTS;
-    }
+    step_view = hooks->step_view;
+    show_slot = hooks->show_slot;
+    view_context = hooks->match_context;
     if (!Com_MatchConsoleInit(&match_console, console, hooks->start_match, hooks->end_match, hooks->start_trial,
                               hooks->match_context)) {
-        (void)motech_console_unregister(console, "cheat");
-        (void)motech_console_unregister(console, "quit");
+        remove_own(console, OWN_COMMANDS);
         return MOTECH_ERR_EXISTS;
     }
     if (!Com_AwardConsoleInit(&award_console, console, hooks->awards, hooks->award_context)) {
         Com_MatchConsoleShutdown(&match_console);
-        (void)motech_console_unregister(console, "cheat");
-        (void)motech_console_unregister(console, "quit");
+        remove_own(console, OWN_COMMANDS);
         return MOTECH_ERR_EXISTS;
     }
     commands_live = true;
@@ -285,7 +379,6 @@ void Sys_CommandsUnregister(MoTechEngine *engine) {
         (void)motech_cvar_unobserve(cvars, launch_cvars[i].name, launch_changed, cvars);
     Com_AwardConsoleShutdown(&award_console);
     Com_MatchConsoleShutdown(&match_console);
-    (void)motech_console_unregister(console, "cheat");
-    (void)motech_console_unregister(console, "quit");
+    remove_own(console, OWN_COMMANDS);
     commands_live = false;
 }

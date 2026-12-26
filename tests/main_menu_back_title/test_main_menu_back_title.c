@@ -464,7 +464,7 @@ static void test_sweep_at_every_rate(void) {
                 G_MenuTitleTick();
                 ++ticks;
             }
-            const unsigned frame = ticks < menu_sweep_last(MENU_SWEEP_MATCH) ? ticks : menu_sweep_last(MENU_SWEEP_MATCH);
+            const unsigned frame = ticks < (unsigned)menu_sweep_last(MENU_SWEEP_MATCH) ? ticks : (unsigned)menu_sweep_last(MENU_SWEEP_MATCH);
             assert(TitleWhoosh_Frame() == (int)frame);
         }
         assert(ticks == BUILT_HZ && fade_calls == 1 && refreshes == 13);

@@ -12,6 +12,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "ui/menu_motion.h"
 #include "motech/status.h"
 #include "split_combos.h"
 #include "test_check.h"
@@ -915,7 +916,7 @@ static void sweep_at_every_rate(void) {
     }
 }
 
-/** The image 103 sweep covers the finished match one node a tick for 13 ticks and ends solid black. */
+/** The image 103 sweep covers the finished match one node a tick for 12 ticks and ends solid black. */
 static void sweep(void) {
     int focus = 0;
     seat(2);
@@ -933,7 +934,7 @@ static void sweep(void) {
             Test_Check(image->kind == MWUI_IMAGE && image->silhouette == 1, "the sweep frame is a silhouette");
             Test_Check(image->fit == MWUI_FIT_COVER, "the sweep covers the target");
             char name[16];
-            (void)snprintf(name, sizeof name, "whoosh_%02d", frame);
+            (void)snprintf(name, sizeof name, "whoosh_%02d", menu_sweep_picture(MENU_SWEEP_MATCH, frame));
             Test_Check(strcmp(image->text_key, name) == 0, "the sweep names its frame image");
         } else {
             Test_Check(root->children[0].kind == MWUI_FILL, "the sweep ends solid black");

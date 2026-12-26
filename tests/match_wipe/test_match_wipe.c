@@ -147,7 +147,7 @@ static void wipe_at_every_rate(void) {
             }
             Test_Check(s_starts != 0 || MatchWipe_Frame() == (int)ticks, "a draw never moves the wipe");
         }
-        Test_Check(s_starts == 1 && ticks == menu_sweep_last(MENU_SWEEP_MATCH) + 1, "the same built frames start the match");
+        Test_Check(s_starts == 1 && ticks == (unsigned)menu_sweep_last(MENU_SWEEP_MATCH) + 1u, "the same built frames start the match");
         g_gameSession.mode = TRANSITION_MODE;
         G_PauseStartTick();
     }

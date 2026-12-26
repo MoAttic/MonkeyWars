@@ -580,10 +580,10 @@ static void check_whoosh_at_every_rate(void)
                 ++ticks;
             }
             Test_Check(UI_ScreenRefresh(TITLE_OWNER_MAIN) == MOTECH_OK, "the menu follows the sweep");
-            const unsigned shown = ticks < menu_sweep_last(MENU_SWEEP_MATCH) ? ticks : menu_sweep_last(MENU_SWEEP_MATCH);
+            const unsigned shown = ticks < (unsigned)menu_sweep_last(MENU_SWEEP_MATCH) ? ticks : (unsigned)menu_sweep_last(MENU_SWEEP_MATCH);
             Test_Check(TitleWhoosh_Frame() == (int)shown, "a draw never moves the sweep");
         }
-        Test_Check(ticks == menu_sweep_last(MENU_SWEEP_MATCH), "the sweep ends after the same ticks at every rate");
+        Test_Check(ticks == (unsigned)menu_sweep_last(MENU_SWEEP_MATCH), "the sweep ends after the same ticks at every rate");
     }
     TitleWhoosh_Reset();
 }

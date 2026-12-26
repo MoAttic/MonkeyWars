@@ -214,10 +214,6 @@ static void check_static(const MwuiGlass *look)
     Test_Check(spread[1] > 0.3f * spread[0] && spread[1] < 0.55f * spread[0], "its bands keep about 0.4 of their contrast");
 }
 
-/**
- * Runs the checks.
- * @return 0 when all of them hold.
- */
 /** The rising band draws rows of one warm colour, faint, clipped to the pane, and nothing below it. */
 static void check_band(void)
 {
@@ -230,6 +226,10 @@ static void check_band(void)
                "a band inside the pane draws a row a pixel");
 }
 
+/**
+ * Runs the checks.
+ * @return 0 when all of them hold.
+ */
 int main(void)
 {
     const MwuiGlass *look = &mwui_theme_shared()->glass;
@@ -238,6 +238,7 @@ int main(void)
         check_size(look, lines[i]);
     check_bands_stand(look);
     check_static(look);
+    check_band();
     /* a pane folded to a line is one flat quad, one of no size is none, and a refused draw is passed on */
     clear((MwuiRect){10.0f, 10.0f, 50.0f, 12.0f});
     Test_Check(UI_GlassDraw(&api, look, (MwuiRect){10.0f, 10.0f, 50.0f, 12.0f}, 4.5f, 0.0f) == MOTECH_OK && canvas.quads == 1,

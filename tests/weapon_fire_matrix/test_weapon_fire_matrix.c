@@ -112,11 +112,10 @@ static bool bot;
 static int drawn; /* the models that reached the renderer */
 
 /* The link option --wrap sends each model draw of the game here. */
-extern void __wrap_Geometry_DrawModelResource(void **resource, void *matrix, s32 segment, void *lights,
-    struct LitModel *lit, s32 variation);
+void count_draw(void **resource, void *matrix, s32 segment, void *lights, struct LitModel *lit,
+    s32 variation) __asm__("__wrap_Geometry_DrawModelResource");
 
-void __wrap_Geometry_DrawModelResource(void **resource, void *matrix, s32 segment, void *lights, struct LitModel *lit,
-    s32 variation)
+void count_draw(void **resource, void *matrix, s32 segment, void *lights, struct LitModel *lit, s32 variation)
 {
     (void)resource, (void)matrix, (void)segment, (void)lights, (void)lit, (void)variation;
     ++drawn;

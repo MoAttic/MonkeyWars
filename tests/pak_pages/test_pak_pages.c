@@ -834,7 +834,7 @@ static void one_pane_in_the_middle(void)
     TEST_CHECK(mwui_measure(root, theme, 4.5f, &w, &h) && w == 1170.0f);
     const MwuiRect pane = {(1920 - w) * 0.5f, (1080 - h) * 0.5f, (1920 + w) * 0.5f, (1080 + h) * 0.5f};
     const int count = mwui_layout(root, theme, pane, 4.5f, boxes, UI_SCENE_MAX_BOXES);
-    TEST_CHECK(count > 0 && focus == PAK_ID_PROFILE);
+    TEST_CHECK(count > 0 && focus == PAK_ID_PROFILE + 1); /* the player an earlier trial loaded */
     for (int i = 0; i < count; ++i)
         TEST_CHECK(boxes[i].rect.x0 + boxes[i].rect.x1 > 1919.0f && boxes[i].rect.x0 + boxes[i].rect.x1 < 1921.0f);
     static const int order[] = {PAK_ID_PLAYER, PAK_ID_PROFILE, PAK_ID_PROFILE + 1, PAK_ID_PROFILE + 2, PAK_ID_PROFILE + 3,

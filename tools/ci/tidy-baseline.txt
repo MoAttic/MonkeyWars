@@ -533,7 +533,6 @@ code/ui/button_icons.c 1
 code/ui/mwui_input.c 1
 code/ui/mwui_menu.c 2
 code/ui/name_entry.c 14
-code/ui/preview_fit.h 1
 code/ui/prompt_marks.c 1
 code/ui/screens/expansions_screen.c 6
 code/ui/screens/match_ids.h 1

@@ -54,7 +54,7 @@ foreach(name preview_lifecycle level_lifecycle world_pools)
         target_link_options(${target} PRIVATE -Wl,--gc-sections)
     endif()
     # For their headers: the engine calls these units make are faked in the seams.
-    target_link_libraries(${target} PRIVATE motech_core motech_pack motech_ui motech_render motech_input)
+    target_link_libraries(${target} PRIVATE motech_core motech_pack motech_ui motech_render motech_input motech_viewport)
     if(UNIX)
         target_link_libraries(${target} PRIVATE m)
     endif()

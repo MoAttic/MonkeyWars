@@ -49,7 +49,7 @@ if(APPLE)
 else()
     target_link_options(${target} PRIVATE -Wl,--gc-sections)
 endif()
-target_link_libraries(${target} PRIVATE motech_core motech_pack motech_ui motech_render motech_input m)
+target_link_libraries(${target} PRIVATE motech_core motech_pack motech_ui motech_render motech_input motech_viewport m)
 if(TARGET rage_options) # the sanitizer build flags
     target_link_libraries(${target} PRIVATE rage_options)
 endif()

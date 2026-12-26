@@ -15,12 +15,12 @@ extern s32 Graphu64_NextRandom(void);
 #include "ui/ui_screen.h"
 #include "motech/status.h"
 
-#include "ui/preview_fit.h"
+#include "ui/bay_fit.h"
 
 /** Model state the player preview draws with: its scissor is the solved MWUI_VIEWPORT box of the player being drawn. */
 R_ModelState g_selectPreviewState;
 /** How the menu camera is laid over the target for that box. */
-PreviewFit g_selectPreviewFit;
+MoTechSubViewportFit g_selectPreviewFit;
 #include "TYPES.H"
 #include "FRONTEND/ENTRYRECAT4D4.H"
 #include "FRONTEND/FRONTEND_DRAWMODELPREVIEW.H"
@@ -269,14 +269,17 @@ void Menu_DrawCharacterPreviews(bool fighters) {
         if (portraits[i].model == NULL) {
             continue;
         }
-        if (!preview_fit((float)target_w, (float)target_h, cells, bays[i], &g_selectPreviewFit)) {
+        const MoTechViewportSize target = {target_w, target_h};
+        const MoTechViewportRect bay = bay_of_box(bays[i]);
+        const MoTechSubViewportCamera camera = bay_camera(cells);
+        if (motech_viewport_embed_fit(target, bay, &camera, &g_selectPreviewFit) != MOTECH_OK) {
             continue; /* the target is so small that the bay holds no pixel */
         }
         /* A pack character is framed to its bay by its own size, so nothing pulls the camera back from it. */
         const bool framed = portraits[i].pack != 0;
         const f32 scale = framed ? 1.0f : portraits[i].model->pullScale;
         const f32 anchor = framed ? 0.0f : portraits[i].model->pullAnchor;
-        if (!preview_fit_pull_back(&g_selectPreviewFit, (float)target_w, (float)target_h, bays[i], scale, anchor)) {
+        if (motech_viewport_embed_pull_back(target, bay, scale, anchor, &g_selectPreviewFit) != MOTECH_OK) {
             G_Fatal("the portrait of player %d has no framing: scale %f anchor %f", i, (double)scale, (double)anchor);
         }
         g_selectPreviewState.scissor =

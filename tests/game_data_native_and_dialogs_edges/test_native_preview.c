@@ -11,7 +11,7 @@
 #include "motech/status.h"
 #include "renderer/r_model.h"
 #include "test_check.h"
-#include "ui/preview_fit.h"
+#include "motech/viewport.h"
 
 #include <math.h>
 #include <limits.h>
@@ -30,7 +30,7 @@ extern CVector3 Frontend_GetPreviewRotationSpeed(MenuModelItem *object);
 GameSession g_gameSession;
 Shared_World g_world;
 R_ModelState g_selectPreviewState;
-PreviewFit g_selectPreviewFit;
+MoTechSubViewportFit g_selectPreviewFit;
 s32 g_hudReferenceViewportWidth;
 s32 g_hudReferenceViewportHeight;
 s32 g_geometryFogEffectEnabled;
@@ -367,7 +367,7 @@ static void check_menu_item(void) {
         set_view(w, h);
         g_lightingBufferIndex = (s32)(i % 2);
         g_selectPreviewState.preview = i % 2 != 0;
-        g_selectPreviewFit = (PreviewFit){.scale_x = 0.5f, .scale_y = 0.5f};
+        g_selectPreviewFit = (MoTechSubViewportFit){.scale_x = 0.5f, .scale_y = 0.5f};
         Preview_DrawMenuModelItem(&item);
         Test_Check(queued == (int)i + 1, "the item draws");
         Test_Check(drawn_scale.x == w / 320.0f && drawn_scale.y == 2.0f * (h / 240.0f) &&

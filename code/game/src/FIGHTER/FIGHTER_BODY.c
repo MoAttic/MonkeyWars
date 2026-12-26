@@ -37,7 +37,7 @@
 #include "fighter/fighter_pose.h"
 #include "motech/status.h"
 #include "renderer/r_model.h"
-#include "ui/preview_fit.h"
+#include "motech/viewport.h"
 
 extern void GraphU64_PackFixedMatrix(float *source, void *record);
 extern void Graphu64_UnpackFixedMatrix(float *matrix, void *record);
@@ -45,7 +45,7 @@ extern void Graphu64_TransformPoint(void *matrix, void *inputPoint, void *transf
 extern uint32_t g_gameFrameCounter;
 extern int g_geometryFogEffectEnabled;
 extern R_ModelState g_selectPreviewState;
-extern PreviewFit g_selectPreviewFit;
+extern MoTechSubViewportFit g_selectPreviewFit;
 
 enum {
     SEATS = 8,
@@ -624,7 +624,8 @@ void Fighter_DrawPortrait(int number, int seat) {
     const GameplayCamera *view = &g_gameSession.players->rendering;
     static const float identity[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
     float projection[16], world[16];
-    preview_fit_project(&g_selectPreviewFit, view->viewProjection, projection);
+    if (motech_viewport_embed_project(&g_selectPreviewFit, view->viewProjection, projection) != MOTECH_OK)
+        G_Fatal("Fighter_DrawPortrait: the fit of bay %d is refused", seat);
     if (R_ViewSet((int)g_selectPreviewState.owner - 1, projection, identity) != MOTECH_OK)
         G_Fatal("Fighter_DrawPortrait: the renderer refused the view of bay %d", seat);
     const Pack_Preview *preview = &Pack_CastByNumber(number)->preview;

@@ -23,7 +23,7 @@
 #include "../screens/console_frame.h"
 #include "../screens/console_page.h"
 #include "../portrait_key.h"
-#include "../preview_fit.h"
+#include "../bay_fit.h"
 #include "../screens/match_ids.h"
 #include "../screens/pause_ids.h"
 #include "../screens/select_state.h"
@@ -440,8 +440,10 @@ static void check_bay_crop(void) {
             Test_Check(UI_SelectViewportRect(UI_SELECT_ID_TREE_VIEW + i, w, h, &tree) == MOTECH_OK && same_box(tree, held, 0.51f),
                        "a bay of the mission tree keeps its shape with the left console");
             const MwuiRect panel = {panels[i].x, panels[i].y, panels[i].x + panels[i].w, panels[i].y + panels[i].h};
-            PreviewFit fit;
-            Test_Check(preview_fit(w, h, panel, bay, &fit) &&
+            const MoTechSubViewportCamera camera = bay_camera(panel);
+            MoTechSubViewportFit fit;
+            Test_Check(motech_viewport_embed_fit((MoTechViewportSize){(uint32_t)w, (uint32_t)h}, bay_of_box(bay), &camera, &fit) ==
+                               MOTECH_OK &&
                            fabsf(fit.scale_x * w / (fit.scale_y * h) - 4.0f / 3.0f) < 1e-3f,
                        "a bay does not stretch its portrait");
         }

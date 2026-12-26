@@ -20,14 +20,14 @@
 #include "motech/status.h"
 #include "renderer/r_model.h"
 #include "test_check.h"
-#include "ui/preview_fit.h"
+#include "ui/bay_fit.h"
 #include "ui/screens/select_state.h"
 #include "ui/ui_screen.h"
 
 enum { TARGET_W = 1920, TARGET_H = 1080, GRID_W = 320, GRID_H = 240 };
 
 extern R_ModelState g_selectPreviewState;
-extern PreviewFit g_selectPreviewFit;
+extern MoTechSubViewportFit g_selectPreviewFit;
 
 void *g_characterSelectionMenu;
 EquipmentScreen *g_equipmentAndResultsScreen;
@@ -50,7 +50,7 @@ static MwuiRect s_fill[UI_SELECT_PLAYERS];
 static struct {
     const ModelPreview *model;
     R_ModelState state;
-    PreviewFit fit;
+    MoTechSubViewportFit fit;
     s32 fill;
     int clears;
 } s_portrait[UI_SELECT_PLAYERS];
@@ -252,16 +252,19 @@ static void check_draw(void) {
         const MenuScissorRect *panel = &g_menuPlayerScissorRects[seats[i]];
         const MwuiRect cells = {(float)panel->left, (float)panel->top, (float)panel->right, (float)panel->bottom};
         const R_Scissor cut = s_portrait[i].state.scissor;
-        PreviewFit fit;
+        MoTechSubViewportFit fit;
+        const MoTechViewportSize target = {(uint32_t)TARGET_W, (uint32_t)TARGET_H};
+        const MoTechSubViewportCamera camera = bay_camera(cells);
         Test_Check(s_portrait[i].state.preview && s_portrait[i].state.owner == (uint64_t)seats[i] + 1 && !s_portrait[i].state.view.enabled,
                    "a portrait draws in the whole target as its own player");
         Test_Check(cut.enabled && (float)cut.x == bay.x0 && (float)cut.y == bay.y0 && (float)cut.width == bay.x1 - bay.x0 &&
                        (float)cut.height == bay.y1 - bay.y0,
                    "a portrait is cut to its bay");
-        const PreviewFit *drawn = &s_portrait[i].fit;
+        const MoTechSubViewportFit *drawn = &s_portrait[i].fit;
         const ModelPreview *model = &menu.players[seats[i]].model;
-        Test_Check(preview_fit(TARGET_W, TARGET_H, cells, bay, &fit) &&
-                       preview_fit_pull_back(&fit, TARGET_W, TARGET_H, bay, model->pullScale, model->pullAnchor) &&
+        Test_Check(motech_viewport_embed_fit(target, bay_of_box(bay), &camera, &fit) == MOTECH_OK &&
+                       motech_viewport_embed_pull_back(target, bay_of_box(bay), model->pullScale, model->pullAnchor, &fit) ==
+                           MOTECH_OK &&
                        fit.scale_x == drawn->scale_x && fit.scale_y == drawn->scale_y && fit.offset_x == drawn->offset_x &&
                        fit.offset_y == drawn->offset_y,
                    "a portrait is fitted to its bay from its cartridge panel and pulled back as its model asks");

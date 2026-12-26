@@ -27,7 +27,7 @@
 #include "assets/pack_plan.h"
 #include "motech/status.h"
 #include "renderer/r_model.h"
-#include "ui/preview_fit.h"
+#include "motech/viewport.h"
 #include "ui/screens/console_frame.h"
 #include "ui/screens/match_heads.h"
 #include "ui/screens/match_ids.h"
@@ -42,7 +42,7 @@
 extern _Alignas(8) unsigned char g_menuModelPreviewLighting[24];
 
 R_ModelState g_selectPreviewState;
-PreviewFit g_selectPreviewFit;
+MoTechSubViewportFit g_selectPreviewFit;
 Shared_Game g_gameSettings;
 Shared_World g_world;
 GameSession g_gameSession;
@@ -208,7 +208,7 @@ void Preview_DrawMenuModelItem(MenuModelItem *item) {
 
     (void)item;
     Test_Check(g_selectPreviewState.preview && g_selectPreviewState.overlay, "a model is drawn in front of the page");
-    preview_fit_project(&g_selectPreviewFit, identity, m);
+    Test_Check(motech_viewport_embed_project(&g_selectPreviewFit, identity, m) == MOTECH_OK, "the fit folds into the projection");
     const float left = (m[12] - m[0] + 1.0f) * 0.5f * w, right = (m[12] + m[0] + 1.0f) * 0.5f * w;
     const float top = (1.0f - (m[13] + m[5])) * 0.5f * h, bottom = (1.0f - (m[13] - m[5])) * 0.5f * h;
     Test_Check(fabsf(left - page.x0) <= slack && fabsf(right - page.x1) <= slack, "the picture spans the page box across");

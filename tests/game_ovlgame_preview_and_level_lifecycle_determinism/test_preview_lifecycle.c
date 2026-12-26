@@ -13,7 +13,7 @@
 #include "digest.h"
 #include "preview_seam.h"
 #include "renderer/r_model.h"
-#include "ui/preview_fit.h"
+#include "ui/bay_fit.h"
 #include "ui/preview_idle.h"
 #include "ui/preview_ready.h"
 
@@ -25,7 +25,7 @@ extern float g_frameElapsedTime;
 Shared_World g_world;
 GameSession g_gameSession;
 R_ModelState g_selectPreviewState;
-PreviewFit g_selectPreviewFit;
+MoTechSubViewportFit g_selectPreviewFit;
 
 enum {
     CHARACTERS = 3,
@@ -112,7 +112,7 @@ static void reset_engine(const Case *input, unsigned char fill) {
     memset(&g_world, fill, sizeof g_world);
     memset(&g_gameSession, fill, sizeof g_gameSession);
     memset(&g_selectPreviewState, 0, sizeof g_selectPreviewState);
-    g_selectPreviewFit = (PreviewFit){.scale_x = 1.0f, .scale_y = 1.0f};
+    g_selectPreviewFit = (MoTechSubViewportFit){.scale_x = 1.0f, .scale_y = 1.0f};
     memset(view->viewOrient, 0, sizeof view->viewOrient);
     memset(view->viewProjection, 0, sizeof view->viewProjection);
     for (size_t i = 0; i < 4; i++) {
@@ -257,7 +257,9 @@ static void run_weapon(const Case *input, unsigned char fill) {
                    speed = {1.0f, 2.0f, 3.0f}, turn = {10.0f, 20.0f, 30.0f};
 
     memset(&item, fill, sizeof item);
-    Test_Check(preview_fit((f32)input->width, (f32)input->height, panel, bay, &g_selectPreviewFit),
+    const MoTechSubViewportCamera camera = bay_camera(panel);
+    Test_Check(motech_viewport_embed_fit((MoTechViewportSize){(uint32_t)input->width, (uint32_t)input->height},
+                                         bay_of_box(bay), &camera, &g_selectPreviewFit) == MOTECH_OK,
                "the bay takes a fit");
     g_selectPreviewState.preview = true;
     g_selectPreviewState.owner = 1;

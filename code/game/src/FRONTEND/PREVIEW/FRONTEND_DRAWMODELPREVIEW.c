@@ -83,7 +83,7 @@ void Preview_SelectMatchingPreviewModel(ModelPreview *preview, s32 id, s32 extra
 #include "renderer/r_model.h"
 #include "PORT/GAME_FAIL.H"
 #include "motech/status.h"
-#include "ui/preview_fit.h"
+#include "motech/viewport.h"
 
 /** Modelview of a menu preview: the model matrices already carry the camera, so the view is the identity. */
 static const float k_preview_modelview[16] = {1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f,
@@ -92,7 +92,7 @@ static const float k_preview_modelview[16] = {1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f
 /** The model state the select screens publish for the panel being drawn: the scissor and the owner key. */
 extern R_ModelState g_selectPreviewState;
 /** How the menu camera is laid over the target for that panel. */
-extern PreviewFit g_selectPreviewFit;
+extern MoTechSubViewportFit g_selectPreviewFit;
 
 /**
  * Sets the projection of the menu preview view. A panel drawn inside the select screens owns the player view its
@@ -103,7 +103,10 @@ static void Preview_SetView(const float projection[16]) {
     const int player = g_selectPreviewState.preview ? (int)g_selectPreviewState.owner - 1 : 0;
     float fitted[16];
     if (g_selectPreviewState.preview) {
-        preview_fit_project(&g_selectPreviewFit, projection, fitted);
+        const int folded = motech_viewport_embed_project(&g_selectPreviewFit, projection, fitted);
+        if (folded != MOTECH_OK) {
+            G_Fatal("Preview_SetView: the fit of player %d is refused with status %d", player, folded);
+        }
         projection = fitted;
     }
     const int status = R_ViewSet(player, projection, k_preview_modelview);

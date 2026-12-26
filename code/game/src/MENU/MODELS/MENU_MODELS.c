@@ -30,8 +30,8 @@
 #include "assets/pack_cast.h"
 #include "assets/pack_plan.h"
 #include "motech/status.h"
+#include "motech/viewport.h"
 #include "renderer/r_model.h"
-#include "ui/preview_fit.h"
 #include "ui/screens/console_frame.h"
 #include "ui/screens/console_page.h"
 #include "ui/screens/match_heads.h"
@@ -43,7 +43,7 @@
 #include "ui/ui_screen.h"
 
 extern R_ModelState g_selectPreviewState;
-extern PreviewFit g_selectPreviewFit;
+extern MoTechSubViewportFit g_selectPreviewFit;
 extern s32 g_hudReferenceViewportWidth;
 
 extern s32 Frontend_InitModelPreviewTransform(StateFrontendInitModelPreviewTransform *preview, s32 modelId, CVector3 scale,
@@ -157,10 +157,10 @@ static void draw_model_in(MenuModelItem *item, MwuiRect page, float w, float h) 
     if (!(page.x1 > page.x0) || !(page.y1 > page.y0)) {
         return; /* the target is so small that the page holds no pixel */
     }
-    g_selectPreviewFit = (PreviewFit){.scale_x = (page.x1 - page.x0) / w,
-                                      .scale_y = (page.y1 - page.y0) / h,
-                                      .offset_x = (page.x0 + page.x1) / w - 1.0f,
-                                      .offset_y = 1.0f - (page.y0 + page.y1) / h};
+    g_selectPreviewFit = (MoTechSubViewportFit){.scale_x = (page.x1 - page.x0) / w,
+                                                .scale_y = (page.y1 - page.y0) / h,
+                                                .offset_x = (page.x0 + page.x1) / w - 1.0f,
+                                                .offset_y = 1.0f - (page.y0 + page.y1) / h};
     g_selectPreviewState = (R_ModelState){.preview = true, .overlay = true, .owner = 1};
     Preview_DrawMenuModelItem(item);
     g_selectPreviewState = (R_ModelState){0};

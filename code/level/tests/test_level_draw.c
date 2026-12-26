@@ -15,6 +15,14 @@ static uint32_t s_refuse; /* the registration that fails, 0 for none */
 static uint32_t s_drawn[4];
 static float s_world[4][16];
 static R_ModelState s_state;
+static uint64_t s_caster[4];
+static bool s_elevated, s_marked[4];
+
+/**
+ * The platform seam of the renderer: keeps the mark for the draws.
+ * @param on The mark.
+ */
+void R_ModelElevated(bool on) { s_elevated = on; }
 
 /**
  * The arena seam: the fixture files.
@@ -84,6 +92,8 @@ int R_ModelDraw(R_ModelHandle model, uint32_t part, const float (*bones)[16], ui
     if (s_draws >= 4)
         return MOTECH_ERR_INVALID;
     s_drawn[s_draws] = model - 1;
+    s_caster[s_draws] = state->caster;
+    s_marked[s_draws] = s_elevated;
     memcpy(s_world[s_draws++], bones, sizeof s_world[0]);
     s_state = *state;
     return MOTECH_OK;
@@ -127,6 +137,12 @@ int main(void) {
     CHECK(s_state.lights.diffuse_color[0] == 1.0f && s_state.lights.ambient[0] == 0.2f);
     CHECK(s_state.lights.diffuse_direction[1] == 1.0f);
     CHECK(draw(0, 2000, 5000) == MOTECH_OK && s_registered == 2);
+    /* The lift casts as level geometry that moves. The floor casts nothing. */
+    CHECK(s_caster[0] == 0 && s_caster[1] != 0 && !s_marked[0] && s_marked[1] && !s_elevated);
+    /* Above the view it is still drawn, since its shadow falls into it. */
+    s_lift[1] = 2300;
+    CHECK(draw(0, 2000, 5000) == MOTECH_OK && s_draws == 2);
+    s_lift[1] = 0;
 
     /* A blended floor draws after the lift. */
     s_fixture.materials[0].alpha_mode = PACK_ALPHA_BLEND;
@@ -141,9 +157,12 @@ int main(void) {
     s_lift[0] = s_lift[1] = 0;
 
     /* Depth grows with z. The lift lies at depth 550 to 650 and the floor starts at depth 500, so a
-     * fog that ends at 700 keeps both and one that ends at 520 hides the lift alone. */
+     * fog that ends at 700 keeps both and one that ends at 520 hides the lift alone, once it and the reach of
+     * its shadow lie past it. */
     CHECK(draw(1, 1000, 700) == MOTECH_OK && s_draws == 2);
+    s_lift[2] = 400;
     CHECK(draw(1, 1000, 520) == MOTECH_OK && s_draws == 1 && s_drawn[0] == 0);
+    s_lift[2] = 0;
 
     LevelDraw_Release();
     CHECK(s_released == 3);

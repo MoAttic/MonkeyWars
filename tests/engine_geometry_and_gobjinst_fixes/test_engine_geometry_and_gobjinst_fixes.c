@@ -14,6 +14,8 @@
 #ifdef POSE_SUITE
 
 #include "game/include/COMMON/ACTORRESOURCEHEADER.H"
+#include "game/include/COMMON/GAMEPLAY_CAMERA.H"
+#include "game/include/COMMON/GAME_SESSION.H"
 
 /* The names the pose unit links against. The headers above declare none of them, so a stub that
  * only has to exist takes no argument. */
@@ -42,7 +44,7 @@ IDLE(Fx_AddActorRibbonSamples)
 IDLE(R_InterpGlobalRecord)
 
 unsigned char g_gameSettings[4096];
-unsigned char g_world[65536];
+Shared_World g_world;
 unsigned char g_actorParticleScene[65536];
 int g_lightingBufferIndex;
 int g_gameFrameCounter;
@@ -148,6 +150,71 @@ static void build(const signed char parents[PARTS], unsigned char twist_step) {
     Test_Check(s_multiplied == PARTS, "each part is posed");
 }
 
+/* The seams of the actor draw. The view holds what reaches under a height of 100. */
+IDLE(Geometry_InvalidateMaterialKeys)
+IDLE(TextLoad_ResetTextureCache)
+IDLE(Graphu64_TransformBoundingBox)
+
+GameSession g_gameSession;
+char s_actorModelVariantResourceTag[4];
+static int s_drawn;
+static int s_marked_draws;
+static bool s_elevated;
+
+void *GetPackSection(void *table, s32 index);
+void *GetPackSection(void *table, s32 index) {
+    (void)table;
+    (void)index;
+    return s_table;
+}
+void *Gobjinst_RequestAnimatedModelVariant(LevelActor *actor, s32 variant);
+void *Gobjinst_RequestAnimatedModelVariant(LevelActor *actor, s32 variant) {
+    static void *pack = s_table;
+    (void)actor;
+    (void)variant;
+    return &pack;
+}
+s32 Visdata_TestBoxAgainstFrustum(void *planes, void *box);
+s32 Visdata_TestBoxAgainstFrustum(void *planes, void *box) {
+    (void)planes;
+    return ((const f32 *)box)[1] < 100.0f;
+}
+int R_LightsShadowQuality(void);
+int R_LightsShadowQuality(void) {
+    return 1;
+}
+void R_ModelElevated(bool on);
+void R_ModelElevated(bool on) {
+    s_elevated = on;
+}
+
+static void counting_draw(LevelActor *actor, struct Dest *behavior, void *context) {
+    (void)actor;
+    (void)behavior;
+    (void)context;
+    ++s_drawn;
+    s_marked_draws += s_elevated ? 1 : 0;
+}
+
+extern void Gobjinst_DrawVisibleCachedActor(LevelActor *object, GameplayCamera *camera);
+
+static void draw_above_view(u16 type, f32 height) {
+    static s32 definition[0x80];
+    static LevelActor actor;
+    static GameplayCamera camera;
+    definition[0] = 2;
+    memset(&actor, 0, sizeof actor);
+    actor.definition = definition;
+    actor.type = type;
+    actor.flags = 0x42200; /* in play, shown, and posed already */
+    actor.bounds.min.y = height;
+    actor.bounds.max.y = height + 25.0f;
+    actor.behavior.draw = (__typeof__(actor.behavior.draw))counting_draw;
+    s_drawn = 0;
+    s_marked_draws = 0;
+    Gobjinst_DrawVisibleCachedActor(&actor, &camera);
+}
+
 int main(int argc, char **argv) {
     const char *name = argc > 1 ? argv[1] : "";
     const signed char chain[PARTS] = {-1, 0, 1};
@@ -171,6 +238,14 @@ int main(int argc, char **argv) {
         build(chain, 1);
         Test_Check(s_twists == 2 && s_angle == 0.0f,
                    "the last twist step reads nothing past the curve");
+    } else if (strcmp(name, "platform_casts") == 0) {
+        draw_above_view(1602, 550.0f);
+        Test_Check(s_drawn == 1 && s_marked_draws == 1 && !s_elevated,
+                   "a platform over the view casts into it, marked as elevated");
+        draw_above_view(1602, 700.0f);
+        Test_Check(s_drawn == 0, "a platform too high to reach the view is left out");
+        draw_above_view(1601, 550.0f);
+        Test_Check(s_drawn == 0, "another actor of that kind casts nothing from there");
     } else {
         Test_Check(0, "unknown case");
     }

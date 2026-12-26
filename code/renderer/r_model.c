@@ -165,6 +165,7 @@ typedef struct ShadowBody {
     uint64_t key; /* R_ModelState.caster */
     int player;   /* the view that drew it first. Its draws in other views would only fill the same tile again. */
     bool casts;   /* a draw of it goes into the shadow tiles */
+    bool elevated; /* level geometry that hangs or moves */
     float low[3], high[3];
     float share[R_LEVEL_LIGHTS]; /* of each light of the level, what no wall holds off it */
     bool weapon;                 /* the weapon in the hand of its player */
@@ -225,6 +226,9 @@ static const MoTechShadowBudget shadow_budgets[R_SHADOW_LEVELS] = {
 static const MoTechShadowBudget shared_low_budget = {.atlas_side = 1024, .tile_side_max = 256, .tile_side_min = 256,
                                                      .tile_count = 8, .tiles_per_caster = 1, .throw_length = 250.0f};
 
+/** How far the shadow of level geometry that hangs or moves reaches: full over 8 metres, as it fades over its last quarter. */
+static constexpr float ELEVATED_THROW = 540.0f;
+
 /** The size of a lamp as a share of its reach, for a light that states no size of its own. A body nearer to a lamp than
  * its size casts no shadow, so it stays small: a fighter beside a blast has to cast one. */
 static constexpr float LAMP_SIZE_SHARE = 0.05f;
@@ -276,6 +280,7 @@ static Loaded *loaded;
 static size_t loaded_count, loaded_capacity;
 static uint64_t loaded_epoch; /* the registry epoch the handles of loaded belong to */
 static bool weapon_pass;
+static bool elevated_draws; /* see R_ModelElevated */
 static Chunk *chunks;
 static size_t chunk_count, chunk_capacity, chunk_current;
 static FrameLights frame_lights;
@@ -1019,6 +1024,12 @@ static void placed_sweep(bool all) {
  * Starts a frame: the frame's draw storage and the lights of the last frame are dropped, and the models released since
  * are freed with their placed pieces.
  */
+void R_ModelElevated(bool on) {
+    pthread_mutex_lock(&lock);
+    elevated_draws = on;
+    pthread_mutex_unlock(&lock);
+}
+
 void R_ModelFrameBegin(void) {
     pthread_mutex_lock(&lock);
     ++frame_serial;
@@ -1927,6 +1938,7 @@ static int body_plan(const Turn *turn, const MoTechVec3 *eyes, size_t eye_count,
     const MoTechShadowCaster caster = {.center = motech_vec3_scale(motech_vec3_add(low, high), 0.5f),
                                        .radius = motech_vec3_length(motech_vec3_sub(high, low)) * 0.5f,
                                        .id = turn->number};
+    const float thrown = b->elevated ? fmaxf(budget->throw_length, ELEVATED_THROW) : budget->throw_length;
     if (b->own_light != 0) {
         /* Nothing behind a preview takes its shadow, so the tile ends close behind it and keeps its depth fine. */
         const uint32_t row = b->own_light - 1u;
@@ -1949,7 +1961,7 @@ static int body_plan(const Turn *turn, const MoTechVec3 *eyes, size_t eye_count,
             const bool weak = both[i] == level;
             if (weak)
                 light.direction = way;
-            status = tiles_plan(&caster, eyes, eye_count, &light, &number, 1, 1, weak ? SHORT_THROW : budget->throw_length);
+            status = tiles_plan(&caster, eyes, eye_count, &light, &number, 1, 1, weak && !b->elevated ? SHORT_THROW : thrown);
             frame_lights.dark[number] = fmaxf(frame_lights.dark[number], dark[i]);
         }
     }
@@ -1963,7 +1975,7 @@ static int body_plan(const Turn *turn, const MoTechVec3 *eyes, size_t eye_count,
     const uint32_t used = frame_lights.plan.tile_count - before;
     return status != MOTECH_OK ? status
                                : tiles_plan(&caster, eyes, eye_count, lights, numbers, count,
-                                            budget->tiles_per_caster - used, budget->throw_length);
+                                            budget->tiles_per_caster - used, thrown);
 }
 
 /**
@@ -2925,6 +2937,7 @@ static int draw_placed(const Model *model, uint32_t part, const Placement *at, c
             ShadowBody *own = &bodies[body - 1u];
             own->weapon = weapon_pass;
             own->pickup = state->pickup;
+            own->elevated = own->elevated || elevated_draws;
             if (frame_lights.casting && !weapon_pass && own->player == active_player) {
                 own->casts = true;
                 caster = (uint32_t)body;
@@ -2945,7 +2958,7 @@ static int draw_placed(const Model *model, uint32_t part, const Placement *at, c
                            .state = state,
                            /* The bones of one part share their handedness, so the first vertex speaks for all. */
                            .inward = inward,
-                           .body = model->bone_count != 0 || bodily,
+                           .body = model->bone_count != 0 || (bodily && !elevated_draws),
                            .moves = moves,
                            .known = kept ? &kept->known : nullptr};
     if (linear) {

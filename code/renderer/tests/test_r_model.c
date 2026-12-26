@@ -748,6 +748,45 @@ static void test_nearest_bodies_cast(void) {
     R_ModelRelease(model);
 }
 
+/** A caster that hangs or moves over a floor throws its shadow 8 metres down and more, a fighter as far as before. */
+static void test_elevated_throws_far(void) {
+    Fixture f;
+    fixture_init(&f);
+    const R_ModelHandle model = R_ModelRegister(&f.model);
+    const float folded[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, -1, 0, 0, 0, 10};
+    const float identity[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+    R_LightsReset();
+    R_LightsSetShadowQuality(R_SHADOW_LOW);
+    frame_open();
+    Test_Check(R_ViewSet(0, folded, identity) == MOTECH_OK, "a camera in the projection");
+    float bones[2][16];
+    translation(bones[0], 0.0f, 0.0f, 0.0f);
+    translation(bones[1], 0.0f, 0.0f, 0.0f);
+    R_ModelState room = plain_state(0);
+    room.level = true;
+    Test_Check(R_ModelDraw(model, 0, bones, 2, &room) == MOTECH_OK, "a wall of the level");
+    R_ModelState s = plain_state(0);
+    s.caster = 1;
+    Test_Check(R_ModelDraw(model, 0, bones, 2, &s) == MOTECH_OK, "a fighter");
+    s.caster = 2;
+    R_ModelElevated(true);
+    Test_Check(R_ModelDraw(model, 0, bones, 2, &s) == MOTECH_OK, "a lift");
+    R_ModelElevated(false);
+    R_FramePacket packet = {0};
+    frame_close(&packet);
+    const R_LightSet *set = packet.list.passes[0].lights;
+    Test_Check(set && set->tile_count == 2, "both take a tile");
+    for (size_t i = 0; set && i < set->tile_count; ++i) {
+        const bool lift = set->tiles[i].caster > 1.5f;
+        Test_Check(lift ? set->tiles[i].throw_length >= 540.0f : set->tiles[i].throw_length == 250.0f,
+                   "only the lift throws far");
+    }
+    R_FramePacketFree(&packet);
+    R_LightsReset();
+    view_with(0, 0.0f, 0.0f);
+    R_ModelRelease(model);
+}
+
 /**
  * Every preview shades itself in a row of its own. Under Dynamic a pickup is lit and takes its tile after the fighters, and a
  * clear part of it glows by itself. Under Authentic a pickup has no tile and no mark.
@@ -1986,6 +2025,7 @@ static void run(bool smp) {
     test_multibone_part();
     test_multibone_rotation();
     test_nearest_bodies_cast();
+    test_elevated_throws_far();
     test_self_shadow();
     test_level_light();
     test_lights();

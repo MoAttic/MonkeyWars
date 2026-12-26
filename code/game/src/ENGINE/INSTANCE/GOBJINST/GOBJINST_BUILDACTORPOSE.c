@@ -688,15 +688,35 @@ extern void TextLoad_ResetTextureCache(void);
  * @param camera The view.
  * @return True for a fighter no farther outside the view than a shadow is thrown.
  */
+/* A platform hangs or moves over a floor, so its shadow falls further down than that of a fighter. */
+enum { ACTOR_PLATFORM = 1602 };
+static constexpr f32 PLATFORM_THROW = 540.0f;
+
+extern void R_ModelElevated(bool on);
+
+/** Runs the drawer of an actor, with a platform marked as level geometry that moves. */
+static void draw_actor(LevelActor *object, ActorRenderSettings *context) {
+    const bool platform = object->type == ACTOR_PLATFORM;
+    if (platform) {
+        R_ModelElevated(true);
+    }
+    object->behavior.draw(object, &object->behavior, context);
+    if (platform) {
+        R_ModelElevated(false);
+    }
+}
+
 static bool casts_into_view(const LevelActor *object, GameplayCamera *camera) {
     const s32 kind = ((Shared_PoseModel *)(object->definition))->kind;
     CVector3 reach[2] = {object->bounds.min, object->bounds.max};
 
-    if ((kind != 1 && kind != 11) || R_LightsShadowQuality() == R_SHADOW_OFF) {
+    const bool platform = object->type == ACTOR_PLATFORM;
+
+    if ((kind != 1 && kind != 11 && !platform) || R_LightsShadowQuality() == R_SHADOW_OFF) {
         return false;
     }
     reach[0].x -= SHADOW_REACH;
-    reach[0].y -= SHADOW_REACH;
+    reach[0].y -= platform ? PLATFORM_THROW : SHADOW_REACH;
     reach[0].z -= SHADOW_REACH;
     reach[1].x += SHADOW_REACH;
     reach[1].y += SHADOW_REACH;
@@ -734,7 +754,7 @@ static void draw_shadow_only(LevelActor *object, GameplayCamera *camera, void *m
         context.camera = camera;
         context.view = variant;
         context.pad = 0;
-        object->behavior.draw(object, &object->behavior, &context);
+        draw_actor(object, &context);
     }
     s_shadowOnly = false;
     object->flags = flags;
@@ -809,7 +829,7 @@ void Gobjinst_DrawVisibleCachedActor(LevelActor *object, GameplayCamera *camera)
     ((context.camera) = (camera));
     ((context.view) = (first));
     context.pad = 0;
-    object->behavior.draw(object, &object->behavior, &context);
+    draw_actor(object, &context);
 #line 710
     Cache_UnlockResource(0, first);
     Cache_UnlockResource(0, mem);

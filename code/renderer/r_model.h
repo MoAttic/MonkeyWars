@@ -199,6 +199,13 @@ void R_ModelImagesForget(void);
 void R_ModelWeaponSet(bool weapon);
 
 /**
+ * Marks the following draws as level geometry that hangs or moves, such as a lift or a floating platform. A caster among them
+ * is lit as the level is and throws its shadow as far as the floor under it may lie.
+ * @param on True to start, false to end.
+ */
+void R_ModelElevated(bool on);
+
+/**
  * Starts a frame: releases the frame's draw storage and the models released during the last frame. Called by R_FrameBegin.
  */
 void R_ModelFrameBegin(void);

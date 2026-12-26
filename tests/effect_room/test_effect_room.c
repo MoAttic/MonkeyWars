@@ -18,6 +18,7 @@
 
 #include <stdint.h>
 
+int Runner_BotPilot(void);
 int Runner_BotPilot(void) { return 0; }
 
 enum { EFFECT = 2128, ROOM_MASK = 0x5A };

@@ -223,6 +223,11 @@ UI_SceneStage UI_SceneNextStage(int layer) {
     return UI_STAGE_COMPLETE;
 }
 
+bool UI_SceneSettled(int layer) {
+    (void)layer;
+    return true;
+}
+
 bool Cache_LoadAtOnce(bool at_once);
 bool Cache_LoadAtOnce(bool at_once) {
     return !at_once;

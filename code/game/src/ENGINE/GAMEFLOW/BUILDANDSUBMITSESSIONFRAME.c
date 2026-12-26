@@ -111,14 +111,15 @@ void BuildAndSubmitSessionFrame(GameSession *world) {
         }
     }
     /* The 3D of a menu page is there on the frame its consoles shut. A page whose pictures fade in after that has the bays of
-     * its fighters black until they are in. The models are read at once: a queued read would leave a bay empty for the frames
-     * after the world has changed. */
+     * its fighters black until they are in. The models that stand on the glass come with it, one frame after the bays, or they
+     * would hang over the bare rock. Every model is read at once: a queued read would leave a bay empty for the frames after the
+     * world has changed. */
     const UI_SceneStage stage = UI_SceneNextStage(UI_LAYER_MENU);
     if (stage != UI_STAGE_MOVING) {
         const bool complete = stage == UI_STAGE_COMPLETE;
         const bool before = Cache_LoadAtOnce(true);
         Menu_DrawCharacterPreviews(complete);
-        if (complete) {
+        if (complete && UI_SceneSettled(UI_LAYER_MENU)) {
             Menu_DrawModels();
         }
         (void)Cache_LoadAtOnce(before);

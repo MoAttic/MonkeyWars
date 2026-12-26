@@ -33,10 +33,13 @@ static void labels_refuse_what_no_page_lists(void) {
     }
     const int targets[] = {INT_MIN, -1, IN_ACT_GAME_COUNT, INT_MAX};
     for (size_t i = 0; i < 4; ++i) {
-        CHECK(IN_BindRowLabel((IN_BindRow){.menu = false, .target = targets[i]}) == nullptr);
-        CHECK(IN_BindRowLabel((IN_BindRow){.menu = true, .target = targets[i]}) == nullptr);
+        for (int kind = IN_BIND_KIND_GAME; kind <= IN_BIND_KIND_COMMAND; ++kind) {
+            const IN_BindRow row = {.kind = (IN_BindKind)kind, .target = targets[i]};
+            CHECK(IN_BindRowLabel(row) == nullptr && IN_BindRowCommand(row) == nullptr);
+        }
     }
-    CHECK(IN_BindRowLabel((IN_BindRow){.menu = true, .target = IN_MENU_COUNT}) == nullptr);
+    CHECK(IN_BindRowLabel((IN_BindRow){.kind = IN_BIND_KIND_MENU, .target = IN_MENU_COUNT}) == nullptr);
+    CHECK(IN_BindRowLabel((IN_BindRow){.kind = IN_BIND_KIND_COMMAND, .target = IN_COMMAND_COUNT}) == nullptr);
     for (int category = 0; category < IN_BIND_CATEGORY_COUNT; ++category) {
         const int count = IN_CategoryRows(category, rows);
         CHECK(count > 0 && count <= IN_BINDING_PAGE_ROWS);

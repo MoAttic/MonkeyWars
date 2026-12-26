@@ -124,8 +124,8 @@ static void hostile_names(void) {
 }
 
 /**
- * One key holds one game and one menu statement, a new one of a class replaces the old, and
- * releases drop only their own.
+ * One key holds one menu statement and one use in the game, a target or a console command. A new
+ * one of a class replaces the old, and releases drop only their own.
  */
 static void conflicts(void) {
     motech_config_unbind_all(config);
@@ -155,18 +155,21 @@ static void conflicts(void) {
     TEST_CHECK(IN_KeymapRelease(config, "pad7", 2, IN_ACT_Z) == MOTECH_OK &&
                bound("pad7", nullptr));
 
-    /* Statements of other modules stay, and a command that would not fit is refused and leaves the
-     * key as it was. */
+    /* A game target takes the place of the console commands of the key, a menu target leaves them,
+     * and a command that would not fit is refused and leaves the key as it was. */
     TEST_CHECK(motech_config_bind(config, "x", "  say hi ;;; +p1_a ;\t") == MOTECH_OK);
+    TEST_CHECK(IN_KeymapAssignMenu(config, "x", IN_MENU_UP) == MOTECH_OK &&
+               bound("x", "say hi; +p1_a; +menu_up"));
     TEST_CHECK(IN_KeymapAssign(config, "x", 1, IN_ACT_B) == MOTECH_OK &&
-               bound("x", "say hi; +p2_b"));
+               bound("x", "+menu_up; +p2_b"));
+    TEST_CHECK(IN_KeymapAssignCommand(config, "x", "say hi") == MOTECH_OK &&
+               bound("x", "+menu_up; say hi"));
     char longest[201];
     memset(longest, 'q', sizeof longest - 1);
     longest[sizeof longest - 1] = '\0';
     TEST_CHECK(motech_config_bind(config, "x", longest) == MOTECH_OK);
-    TEST_CHECK(IN_KeymapAssign(config, "x", 0, IN_ACT_A) < 0 &&
-               IN_KeymapAssignMenu(config, "x", IN_MENU_UP) < 0);
-    TEST_CHECK(bound("x", longest));
+    TEST_CHECK(IN_KeymapAssignMenu(config, "x", IN_MENU_UP) < 0 && bound("x", longest));
+    TEST_CHECK(IN_KeymapAssign(config, "x", 0, IN_ACT_A) == MOTECH_OK && bound("x", "+p1_a"));
     motech_config_unbind_all(config);
 }
 
@@ -296,38 +299,45 @@ static void labels(void) {
     static const int bad[] = {INT_MIN, -1, IN_BIND_CATEGORY_COUNT, INT_MAX};
     IN_BindRow rows[IN_BINDING_PAGE_ROWS];
     for (size_t i = 0; i < sizeof bad / sizeof *bad; ++i) {
-        rows[0] = (IN_BindRow){.menu = true, .target = 12345};
+        rows[0] = (IN_BindRow){.kind = IN_BIND_KIND_MENU, .target = 12345};
         TEST_CHECK(!IN_CategoryLabel(bad[i]) && IN_CategoryRows(bad[i], rows) == 0 &&
                    rows[0].target == 12345);
     }
     bool game_listed[IN_ACT_GAME_COUNT] = {false};
     bool menu_listed[IN_MENU_COUNT] = {false};
+    bool command_listed[IN_COMMAND_COUNT] = {false};
+    bool *const listed_of[] = {[IN_BIND_KIND_GAME] = game_listed,
+                               [IN_BIND_KIND_MENU] = menu_listed,
+                               [IN_BIND_KIND_COMMAND] = command_listed};
     for (int category = 0; category < IN_BIND_CATEGORY_COUNT; ++category) {
         TEST_CHECK(IN_CategoryLabel(category));
         const int count = IN_CategoryRows(category, rows);
         TEST_CHECK(count > 0 && count <= IN_BINDING_PAGE_ROWS);
         for (int i = 0; i < count; ++i) {
             TEST_CHECK(IN_BindRowLabel(rows[i]));
-            bool *listed =
-                rows[i].menu ? &menu_listed[rows[i].target] : &game_listed[rows[i].target];
+            bool *listed = &listed_of[rows[i].kind][rows[i].target];
             TEST_CHECK(!*listed);
             *listed = true;
         }
     }
     for (int target = 0; target < IN_ACT_GAME_COUNT; ++target)
         TEST_CHECK(!game_listed[target] ||
-                   IN_BindRowLabel((IN_BindRow){.menu = false, .target = target}));
+                   IN_BindRowLabel((IN_BindRow){.kind = IN_BIND_KIND_GAME, .target = target}));
     for (int target = 0; target < IN_MENU_COUNT; ++target)
         TEST_CHECK(menu_listed[target]);
-    TEST_CHECK(!IN_BindRowLabel((IN_BindRow){.menu = false, .target = IN_ACT_L}));
-    for (size_t i = 0; i < 2; ++i) {
-        const bool menu = i != 0;
-        TEST_CHECK(!IN_BindRowLabel((IN_BindRow){.menu = menu, .target = -1}));
-        TEST_CHECK(!IN_BindRowLabel((IN_BindRow){.menu = menu, .target = INT_MIN}));
-        TEST_CHECK(!IN_BindRowLabel((IN_BindRow){.menu = menu, .target = INT_MAX}));
+    for (int target = 0; target < IN_COMMAND_COUNT; ++target)
+        TEST_CHECK(command_listed[target]);
+    TEST_CHECK(!IN_BindRowLabel((IN_BindRow){.kind = IN_BIND_KIND_GAME, .target = IN_ACT_L}));
+    static const int counts[] = {[IN_BIND_KIND_GAME] = IN_ACT_GAME_COUNT,
+                                 [IN_BIND_KIND_MENU] = IN_MENU_COUNT,
+                                 [IN_BIND_KIND_COMMAND] = IN_COMMAND_COUNT};
+    for (int kind = IN_BIND_KIND_GAME; kind <= IN_BIND_KIND_COMMAND; ++kind) {
+        const int outside[] = {-1, INT_MIN, INT_MAX, counts[kind]};
+        for (size_t i = 0; i < sizeof outside / sizeof *outside; ++i) {
+            const IN_BindRow row = {.kind = (IN_BindKind)kind, .target = outside[i]};
+            TEST_CHECK(!IN_BindRowLabel(row) && !IN_BindRowCommand(row));
+        }
     }
-    TEST_CHECK(!IN_BindRowLabel((IN_BindRow){.menu = true, .target = IN_MENU_COUNT}));
-    TEST_CHECK(!IN_BindRowLabel((IN_BindRow){.menu = false, .target = IN_ACT_GAME_COUNT}));
 }
 
 /**

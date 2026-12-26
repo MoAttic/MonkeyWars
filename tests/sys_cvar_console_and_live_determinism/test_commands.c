@@ -221,7 +221,7 @@ static uint64_t session(unsigned char poison) {
     const size_t before = motech_console_command_count(console);
 
     /* A taken name refuses the whole set and leaves no command behind. */
-    static const char *const taken[] = {"quit", "cheat", "map", "endmatch", "badge", "unlock"};
+    static const char *const taken[] = {"quit", "view_next", "view_slot", "cheat", "map", "endmatch", "badge", "unlock"};
     for (size_t i = 0; i < sizeof taken / sizeof *taken; ++i) {
         Test_Check(motech_console_register(console, taken[i], squatter, NULL, "") == MOTECH_OK,
                    taken[i]);
@@ -240,7 +240,7 @@ static uint64_t session(unsigned char poison) {
 
     Test_Check(Sys_CommandsRegister(engine, &hooks) == MOTECH_OK, "register");
     const size_t registered = motech_console_command_count(console);
-    Test_Check(registered == before + 22, "twenty two game commands");
+    Test_Check(registered == before + 25, "twenty five game commands");
     Test_Check(Sys_CommandsRegister(engine, &hooks) == MOTECH_ERR_CONTRACT &&
                    motech_console_command_count(console) == registered,
                "a second registration is refused");

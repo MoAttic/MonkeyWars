@@ -264,27 +264,36 @@ static void labels(void)
         Test_Check(!IN_CategoryLabel(bad[i]) && IN_CategoryRows(bad[i], NULL) == 0, "no page");
     static const int targets[] = {INT_MIN, -1, IN_ACT_GAME_COUNT, INT_MAX};
     for (size_t i = 0; i < sizeof targets / sizeof targets[0]; ++i)
-        Test_Check(!IN_BindRowLabel((IN_BindRow){false, targets[i]}) && !IN_BindRowLabel((IN_BindRow){true, targets[i]}),
-                   "no label");
-    Test_Check(!IN_BindRowLabel((IN_BindRow){true, IN_MENU_COUNT}) && !IN_BindRowLabel((IN_BindRow){false, IN_ACT_L}),
-               "past the menu targets, and a button no page lists");
+        for (int kind = IN_BIND_KIND_GAME; kind <= IN_BIND_KIND_COMMAND; ++kind)
+            Test_Check(!IN_BindRowLabel((IN_BindRow){(IN_BindKind)kind, targets[i]}) &&
+                           !IN_BindRowCommand((IN_BindRow){(IN_BindKind)kind, targets[i]}),
+                       "no label and no command");
+    Test_Check(!IN_BindRowLabel((IN_BindRow){IN_BIND_KIND_MENU, IN_MENU_COUNT}) &&
+                   !IN_BindRowLabel((IN_BindRow){IN_BIND_KIND_COMMAND, IN_COMMAND_COUNT}) &&
+                   !IN_BindRowLabel((IN_BindRow){IN_BIND_KIND_GAME, IN_ACT_L}),
+               "past the menu targets and the commands, and a button no page lists");
 
-    int game[IN_ACT_GAME_COUNT] = {0}, menu[IN_MENU_COUNT] = {0};
+    int game[IN_ACT_GAME_COUNT] = {0}, menu[IN_MENU_COUNT] = {0}, command[IN_COMMAND_COUNT] = {0};
+    int *const listed[] = {[IN_BIND_KIND_GAME] = game, [IN_BIND_KIND_MENU] = menu, [IN_BIND_KIND_COMMAND] = command};
     for (int category = 0; category < IN_BIND_CATEGORY_COUNT; ++category) {
         IN_BindRow rows[IN_BINDING_PAGE_ROWS];
         for (int i = 0; i < IN_BINDING_PAGE_ROWS; ++i)
-            rows[i] = (IN_BindRow){false, -7};
+            rows[i] = (IN_BindRow){IN_BIND_KIND_GAME, -7};
         const int count = IN_CategoryRows(category, rows);
         Test_Check(IN_CategoryLabel(category) && count > 0 && count <= IN_BINDING_PAGE_ROWS, "a page");
         for (int i = 0; i < count; ++i) {
             Test_Check(IN_BindRowLabel(rows[i]) != NULL, "every row has a name");
-            ++(rows[i].menu ? menu : game)[rows[i].target];
+            Test_Check((IN_BindRowCommand(rows[i]) != NULL) == (rows[i].kind == IN_BIND_KIND_COMMAND),
+                       "a command row alone has a command");
+            ++listed[rows[i].kind][rows[i].target];
         }
         for (int i = count; i < IN_BINDING_PAGE_ROWS; ++i)
             Test_Check(rows[i].target == -7, "nothing is written past the count");
     }
     for (int i = 0; i < IN_MENU_COUNT; ++i)
         Test_Check(menu[i] == 1, "every menu target is on one row");
+    for (int i = 0; i < IN_COMMAND_COUNT; ++i)
+        Test_Check(command[i] == 1, "every offered command is on one row");
     for (int i = 0; i < IN_ACT_GAME_COUNT; ++i)
         Test_Check(game[i] <= 1, "no game target is listed twice");
 }
@@ -431,9 +440,12 @@ static void assign_refusals(void)
     memset(longest, 'x', sizeof longest - 1);
     longest[sizeof longest - 1] = '\0';
     Test_Check(motech_config_bind(keys.config, "j", longest) == MOTECH_OK, "the longest command");
-    Test_Check(IN_KeymapAssign(keys.config, "j", 0, IN_ACT_A) < 0 &&
+    Test_Check(IN_KeymapAssignMenu(keys.config, "j", IN_MENU_UP) < 0 &&
                    !strcmp(motech_config_binding(keys.config, "j"), longest),
-               "a command that does not fit is not cut");
+               "a command that does not fit beside the menu target is not cut");
+    Test_Check(IN_KeymapAssign(keys.config, "j", 0, IN_ACT_A) == MOTECH_OK &&
+                   !strcmp(motech_config_binding(keys.config, "j"), "+p1_a"),
+               "a game target takes the place of the command");
     keys_close(&keys);
 }
 

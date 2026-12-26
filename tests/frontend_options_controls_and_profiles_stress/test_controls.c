@@ -28,29 +28,35 @@ static void labels_cover_every_row(void) {
     IN_BindRow rows[IN_BINDING_PAGE_ROWS];
     bool game_seen[IN_ACT_GAME_COUNT] = {false};
     bool menu_seen[IN_MENU_COUNT] = {false};
+    bool command_seen[IN_COMMAND_COUNT] = {false};
+    bool *const seen_of[] = {[IN_BIND_KIND_GAME] = game_seen,
+                             [IN_BIND_KIND_MENU] = menu_seen,
+                             [IN_BIND_KIND_COMMAND] = command_seen};
     for (int category = 0; category < IN_BIND_CATEGORY_COUNT; ++category) {
         TEST_CHECK(IN_CategoryLabel(category) && IN_CategoryLabel(category)[0]);
         const int count = IN_CategoryRows(category, rows);
         TEST_CHECK(count > 0 && count <= IN_BINDING_PAGE_ROWS);
         for (int i = 0; i < count; ++i) {
             TEST_CHECK(IN_BindRowLabel(rows[i]) && IN_BindRowLabel(rows[i])[0]);
-            bool *seen = rows[i].menu ? &menu_seen[rows[i].target] : &game_seen[rows[i].target];
+            bool *seen = &seen_of[rows[i].kind][rows[i].target];
             TEST_CHECK(!*seen); /* no target is bound on two rows */
             *seen = true;
         }
     }
-    const IN_BindRow untouched = {.menu = true, .target = 12345};
+    const IN_BindRow untouched = {.kind = IN_BIND_KIND_MENU, .target = 12345};
     rows[0] = untouched;
     for (int i = 0; i < HOSTILE; ++i) {
         TEST_CHECK(!IN_CategoryLabel(hostile[i]) && IN_CategoryRows(hostile[i], rows) == 0);
-        TEST_CHECK(!IN_BindRowLabel((IN_BindRow){.menu = false, .target = hostile[i]}));
-        TEST_CHECK(!IN_BindRowLabel((IN_BindRow){.menu = true, .target = hostile[i]}));
+        for (int kind = IN_BIND_KIND_GAME; kind <= IN_BIND_KIND_COMMAND; ++kind) {
+            const IN_BindRow row = {.kind = (IN_BindKind)kind, .target = hostile[i]};
+            TEST_CHECK(!IN_BindRowLabel(row) && !IN_BindRowCommand(row));
+        }
         TEST_CHECK(!IN_TargetName(hostile[i]) && !IN_MenuTargetName(hostile[i]));
         TEST_CHECK(IN_KeymapMenuPadKeys(hostile[i]) == 0u);
     }
-    TEST_CHECK(rows[0].menu == untouched.menu && rows[0].target == untouched.target);
+    TEST_CHECK(rows[0].kind == untouched.kind && rows[0].target == untouched.target);
     TEST_CHECK(!IN_CategoryLabel(IN_BIND_CATEGORY_COUNT) &&
-               !IN_BindRowLabel((IN_BindRow){true, IN_MENU_COUNT}));
+               !IN_BindRowLabel((IN_BindRow){IN_BIND_KIND_MENU, IN_MENU_COUNT}));
 }
 
 /**

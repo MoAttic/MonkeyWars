@@ -31,6 +31,7 @@ add_executable(test_game_flow_determinism
     "${flow_src}/FRONTEND/RANDOM/RANDOM_SETUPRANDOMTEAMS.c"
     "${flow_src}/FRONTEND/RESULTS/RESULTS_ACTION.c"
     "${flow_src}/MENU/TITLE/MENU_TITLEACTION.c"
+    "${PROJECT_SOURCE_DIR}/code/qcommon/com_showcase.c"
     "${PROJECT_SOURCE_DIR}/code/ui/screens/console_frame.c"
     "${PROJECT_SOURCE_DIR}/code/ui/screens/title_whoosh.c")
 target_compile_features(test_game_flow_determinism PRIVATE c_std_23)

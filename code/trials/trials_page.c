@@ -77,8 +77,8 @@ static const char *room_fault(const TrialsRoom *room) {
     if (room->bots > TRIALS_ROOM_BOTS - (boss ? 1 : 0) || (!boss && room->bots == 0)) {
         return "the count of bots is out of range";
     }
-    if (room->opens > TRIALS_ROOM_OPENS || room->unlocks > TRIALS_ROOM_UNLOCKS) {
-        return "it opens or unlocks too much";
+    if (room->opens > TRIALS_ROOM_OPENS) {
+        return "it opens too many rooms";
     }
     if (room->minutes == 0 || room->minutes > MINUTES_MOST) {
         return "the minutes are out of range";

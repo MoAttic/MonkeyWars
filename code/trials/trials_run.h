@@ -159,9 +159,9 @@ typedef struct TrialsScore {
 enum { TRIALS_BOARD_ROWS = 10 };
 
 /**
- * Opens the store in a folder: run.json (motech.trials_run.v1), scores.json (motech.trials_scores.v1), unlocks.json
- * (motech.trials_unlocks.v1) and fighters.json (motech.trials_fighters.v1). A missing file is an empty one. A file that cannot be read is an error that names it: it is
- * never replaced by an empty one.
+ * Opens the store in a folder: run.json (motech.trials_run.v1), scores.json (motech.trials_scores.v1), steps.json
+ * (motech.trials_steps.v1) and fighters.json (motech.trials_fighters.v1). A missing file is an empty one. A file that cannot
+ * be read is an error that names it: it is never replaced by an empty one.
  * @param folder <data folder>/trials.
  */
 int TrialsStore_Open(const char *folder);
@@ -199,17 +199,22 @@ int TrialsStore_Fighter(const char *fighter, TrialsFighter *out);
 /** Writes the record of a mod fighter. @return MOTECH_OK, or MOTECH_ERR_INVALID for a name that is no pack character. */
 int TrialsStore_SetFighter(const char *fighter, const TrialsFighter *record);
 
-/** Keeps the unlocks of a won room. */
-int TrialsStore_Earn(const TrialsRoom *room);
+/**
+ * Keeps an unlock step as finished for good, after the first win of a room that names it.
+ * @param pack The id of the pack that holds the graph.
+ * @param step The step of the room.
+ * @return MOTECH_OK, also for a step that is finished already, or the status of the refused write.
+ */
+int TrialsStore_FinishStep(const char *pack, const char *step);
 
 /**
- * Sets who answers whether the player opened a whole pack with Unlock All. The Cheats and Content menu gives it. nullptr
- * stops the program at the first question, so a build without the menu names its own answer.
+ * Tells whether a room of a Trial finished an unlock step. It is a Pack_StepDoneFn (assets/pack_unlock.h). The progress of the
+ * packs asks it beside its own counts of wins, frags and matches, and no menu asks it: a menu asks Pack_EntryOpen.
+ * @param user Unused.
+ * @param pack The id of a pack.
+ * @param step The id of one of its steps.
  */
-void TrialsStore_SetUnlockAll(bool (*all)(const char *pack));
-
-/** Tells whether content may be chosen: it has no lock, the player earned it, or Unlock All opened its pack. */
-bool TrialsStore_IsOpen(TrialsContent type, const char *name);
+bool TrialsStore_StepDone(void *user, const char *pack, const char *step);
 
 #ifdef __cplusplus
 }

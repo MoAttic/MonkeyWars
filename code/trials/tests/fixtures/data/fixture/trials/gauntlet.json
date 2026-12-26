@@ -41,7 +41,7 @@
     },
     "silo-boss": {
       "kind": "boss", "column": 3, "floor": 3, "boss": "syra", "respawns": 3, "minutes": 10, "bots": [],
-      "reward": "none", "unlocks": [{"type": "character", "name": "fixture:scout"}], "opens": []
+      "reward": "none", "step": "gauntlet-won", "opens": []
     }
   }
 }

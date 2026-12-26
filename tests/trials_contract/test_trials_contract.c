@@ -2,6 +2,7 @@
 /* The four headers of the Trials contract stand together in one unit, and the numbers they share with the cartridge, the packs
  * and the menus agree. */
 #include "TRIALS/TRIALS_MATCH.H"
+#include "assets/pack_unlock.h"
 #include "test_check.h"
 #include "ui/screens/climb_screens.h"
 #include "ui/screens/console_frame.h"
@@ -22,6 +23,9 @@ static_assert(sizeof((TrialsClimb *)nullptr)->weapon / sizeof(int) == TRIALS_WEA
 static_assert((int)TRIALS_ROOM_BOTS + 2 == 8, "a room leaves a seat for the player and one for the ally");
 static_assert((int)TRIALS_ROOM_BOTS <= (int)(sizeof((Preset *)nullptr)->opponents / sizeof((Preset *)nullptr)->opponents[0]),
               "a preset holds every fighter of a room");
+
+static_assert(_Generic(&TrialsStore_StepDone, Pack_StepDoneFn: true, default: false),
+              "the progress of the packs takes the finished steps of the Trials as they are");
 
 /** The numbers of rooms and the wheel places of the weapon slots. */
 static void numbers_hold(void) {

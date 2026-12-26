@@ -15,7 +15,8 @@
  *   6. A bot is no boss. A boss room plays in the arena of its boss.
  *   7. A pack arena plays Bloodlust alone, as pack.json offers it.
  *   8. A page turn lands on a page that still leads to a finish. The endless graph has no finish and always has a gate.
- *   9. unlocks names content of the pack that holds the graph.
+ *   9. step names an unlock step in the pack.json of the pack that holds the graph. pack.json alone says what is locked, and
+ *      Pack_EntryOpen alone answers whether an entry is open. The endless graph names no step.
  */
 #ifndef TRIALS_GRAPH_H
 #define TRIALS_GRAPH_H
@@ -38,7 +39,6 @@ enum {
     TRIALS_PAGE_LINKS = 60,
     TRIALS_ROOM_OPENS = 7,
     TRIALS_ROOM_BOTS = 6,
-    TRIALS_ROOM_UNLOCKS = 4,
     TRIALS_GRAPH_ROOMS = 256,
     TRIALS_GRAPH_PAGES = 8,
     TRIALS_ID_BYTES = 33,
@@ -67,17 +67,11 @@ typedef enum TrialsBoss {
 } TrialsBoss;
 /** The values are the costume tiers a joining bot takes. */
 typedef enum TrialsTier { TRIALS_EASY, TRIALS_MEDIUM, TRIALS_HARD } TrialsTier;
-typedef enum TrialsContent { TRIALS_CHARACTER, TRIALS_ARENA, TRIALS_WEAPON } TrialsContent;
 
 typedef struct TrialsBot {
     int16_t character; /* 0 to 10, 17, 18, or a pack character of Pack_CastFind */
     uint8_t tier;      /* TrialsTier */
 } TrialsBot;
-
-typedef struct TrialsUnlock {
-    TrialsContent type;
-    char name[PACK_NAME_BYTES]; /* "<pack>:<id>" */
-} TrialsUnlock;
 
 /** One room, whole: the map, the launcher and the reward pages need nothing else. */
 typedef struct TrialsRoom {
@@ -90,11 +84,11 @@ typedef struct TrialsRoom {
     uint8_t goal;     /* frags or tags to win, 0 in a boss room, which ends when its bosses are down */
     uint8_t minutes;
     uint8_t respawns; /* the falls that lose a boss match, 0 for a match that never ends by falling */
-    uint8_t bots, opens, unlocks;
+    uint8_t bots, opens;
     bool finish;
     TrialsBot bot[TRIALS_ROOM_BOTS];
     TrialsRoomId open[TRIALS_ROOM_OPENS]; /* the rooms a win opens */
-    TrialsUnlock unlock[TRIALS_ROOM_UNLOCKS];
+    char step[PACK_ID_BYTES]; /* the unlock step of the pack that a win finishes, empty for none */
 } TrialsRoom;
 
 typedef struct TrialsPage {
@@ -180,9 +174,6 @@ size_t Trials_AuthoredCount(void);
 const TrialsProvider *Trials_AuthoredAt(size_t index);
 /** @return The graph of a key, or nullptr for a pack or a graph that is gone. */
 const TrialsProvider *Trials_AuthoredFind(const char *key);
-
-/** Tells whether any loaded graph names this content in unlocks. Content that no graph names has no lock. */
-bool Trials_ContentHasLock(TrialsContent type, const char *name);
 
 /**
  * Reads one graph. For the loader and its test.

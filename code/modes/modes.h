@@ -15,8 +15,17 @@
 /** The kind of the first mode. */
 enum { MODES_KIND_FIRST = 4 };
 
+/** Golden Arrow: the side that holds the arrow for the chosen time first wins, and its holder cannot shoot. */
+extern const MoTechGameModeDef g_mode_golden_arrow;
+
 /** Last Stand: a fighter that falls stays out until the next round, and the last side left wins the round. */
 extern const MoTechGameModeDef g_mode_last_stand;
+
+/** Color Tag: a fallen fighter returns on the team of its rival, and the last team left wins the round. */
+extern const MoTechGameModeDef g_mode_color_tag;
+
+/** Arsenal of War: a fall takes a point and gives a better weapon, and the last side with points wins. */
+extern const MoTechGameModeDef g_mode_arsenal_of_war;
 
 /** Gives the modes in the order of the menus. */
 const MoTechGameModes *Modes_All(void);

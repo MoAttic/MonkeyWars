@@ -42,7 +42,19 @@ static uint32_t seat_of(const SharedPlayer *player) {
     return (uint32_t)(player->record - g_gameSettings.playerSettings);
 }
 
-/** Copies the score and the clock of the match into the records that the display and the results read. */
+/**
+ * Tells whether the match has teams, chosen before it or given by the mode.
+ * @return True when any seat has one.
+ */
+static bool has_teams(void) {
+    bool teams = false;
+    for (uint32_t i = 0; i < MODE_HOST_SEATS; i++) {
+        teams = teams || s_host.seats[i].team != MOTECH_GAME_TEAM_NONE;
+    }
+    return teams;
+}
+
+/** Copies the teams, the score and the clock of the match into the records that the game reads. */
 static void show_match(void) {
     CGameStatus *status = &g_gameSettings.counters;
     for (uint32_t i = 0; i < MODE_HOST_SEATS; i++) {
@@ -55,9 +67,11 @@ static void show_match(void) {
         if (code != MOTECH_OK) {
             G_Fatal("game mode %s: no display for seat %u, status %d", s_host.match.mode->id, i, code);
         }
+        const uint32_t team = s_host.seats[i].team;
+        record->rank = team == MOTECH_GAME_TEAM_NONE ? BRIDGE_NO_TEAM : (u8)team;
         record->score = (s16)show.score;
-        if (s_host.seats[i].team < BRIDGE_TEAM_ROWS) {
-            status->scores[s_host.seats[i].team] = show.score;
+        if (team < BRIDGE_TEAM_ROWS) {
+            status->scores[team] = show.score;
         }
         status->timeLimit = show.time;
     }
@@ -78,24 +92,20 @@ void G_GameModeStart(int kind) {
                            .markers = MOTECH_GAME_MARKER_SPAWN_FFA,
                            .teams = G_TeamsCount(),
                            .seed = G_PinnedSeed()};
-    if (setup.teams > 0) {
-        Random_StartTeamMatch();
-    } else {
-        Random_StartIndividualMatch();
-    }
-    g_gameSettings.counters.mode = 0; /* the frag limit of the cartridge does not count */
     for (uint32_t i = 0; i < MODE_HOST_SEATS; i++) {
-        Shared_PlayerSettingsRecord *record = &g_gameSettings.playerSettings[i];
-        setup.seated[i] = record->enabled == 1;
+        setup.seated[i] = g_gameSettings.playerSettings[i].enabled == 1;
         setup.team[i] = G_TeamOfSeat(i);
-        if (setup.seated[i]) {
-            record->rank = setup.team[i] == TEAM_ASSIGN_NONE ? BRIDGE_NO_TEAM : (u8)setup.team[i];
-        }
     }
     const int code = ModeHost_Start(&s_host, &setup);
     if (code != MOTECH_OK) {
         G_Fatal("game mode %s: the match did not start, status %d", mode->id, code);
     }
+    if (has_teams()) {
+        Random_StartTeamMatch();
+    } else {
+        Random_StartIndividualMatch();
+    }
+    g_gameSettings.counters.mode = 0; /* the frag limit of the cartridge does not count */
     show_match();
 }
 
@@ -108,6 +118,7 @@ void G_GameModeStart(int kind) {
 static void see_seats(const CPlayerPool *world, ModeHostSeat seats[MODE_HOST_SEATS]) {
     for (uint32_t i = 0; i < MODE_HOST_SEATS; i++) {
         seats[i] = (ModeHostSeat){.seated = g_gameSettings.playerSettings[i].enabled == 1,
+                                  .reaches = MODE_HOST_NOTHING,
                                   .credited = MOTECH_GAME_SEAT_NONE};
     }
     for (const SharedPlayer *player = world->m_ActiveList.head; player != nullptr; player = player->next) {
@@ -116,6 +127,35 @@ static void see_seats(const CPlayerPool *world, ModeHostSeat seats[MODE_HOST_SEA
         if (player->record->counted && player->lastKiller != nullptr) {
             seat->credited = seat_of(player->lastKiller);
         }
+    }
+}
+
+/**
+ * Finds the player of a seat.
+ * @param world The players.
+ * @param seat The seat.
+ * @return The player, or nullptr for a seat that has none in the world.
+ */
+static SharedPlayer *player_of(const CPlayerPool *world, uint32_t seat) {
+    SharedPlayer *player = world->m_ActiveList.head;
+    while (player != nullptr && seat_of(player) != seat) {
+        player = player->next;
+    }
+    return player;
+}
+
+/**
+ * Carries out one effect of a mode.
+ * @param world The players.
+ * @param effect The effect.
+ */
+static void carry_out(const CPlayerPool *world, const MoTechGameEffect *effect) {
+    SharedPlayer *player = player_of(world, effect->seat);
+    if (effect->kind != MOTECH_GAME_EFFECT_RESPAWN) {
+        G_Fatal("game mode %s: the game has no effect %u", s_host.match.mode->id, effect->kind);
+    }
+    if (player != nullptr) {
+        Player_PlacePlayerForRound(player);
     }
 }
 
@@ -150,12 +190,8 @@ bool G_GameModeFrame(CPlayerPool *world) {
         Playerai_EndRound(world);
         return true;
     }
-    SharedPlayer *next = nullptr;
-    for (SharedPlayer *player = world->m_ActiveList.head; player != nullptr; player = next) {
-        next = player->next; /* a placed player may move in the list */
-        if ((s_host.enter & 1u << seat_of(player)) != 0) {
-            Player_PlacePlayerForRound(player);
-        }
+    for (uint32_t i = 0; i < s_host.effect_count; i++) {
+        carry_out(world, &s_host.effects[i]);
     }
     return true;
 }

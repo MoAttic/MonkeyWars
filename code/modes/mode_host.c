@@ -4,37 +4,30 @@
  */
 #include "modes/mode_host.h"
 
-static_assert(MODE_HOST_SEATS <= 32, "enter has a bit for each seat");
-
 /** States one fact about one seat. */
 typedef int (*StateFact)(ModeHost *host, const ModeHostSeat *now, uint32_t seat);
 
 /**
- * Makes the step for one call into MoTech, with no effect in it.
+ * Makes the step for one call into MoTech. Its effects follow those that the frame already has.
  * @param host The host.
  * @return The step.
  */
 static MoTechGameStep step_of(ModeHost *host) {
     return (MoTechGameStep){.match = &host->match,
                             .random = &host->random,
-                            .effects = host->effects,
-                            .effect_capacity = MODE_HOST_EFFECTS};
+                            .effects = &host->effects[host->effect_count],
+                            .effect_capacity = MODE_HOST_EFFECTS - host->effect_count};
 }
 
 /**
- * Carries out what a mode asked for in one call.
+ * Keeps the effects of one call.
  * @param host The host.
  * @param step The step of the call.
  * @param status What the call returned.
- * @return The status, or MOTECH_ERR_UNSUPPORTED for an effect the game does not have.
+ * @return The status.
  */
-static int carry_out(ModeHost *host, const MoTechGameStep *step, int status) {
-    for (uint32_t i = 0; status == MOTECH_OK && i < step->effect_count; i++) {
-        if (step->effects[i].kind != MOTECH_GAME_EFFECT_RESPAWN) {
-            return MOTECH_ERR_UNSUPPORTED;
-        }
-        host->enter |= 1u << step->effects[i].seat;
-    }
+static int keep(ModeHost *host, const MoTechGameStep *step, int status) {
+    host->effect_count += step->effect_count;
     return status;
 }
 
@@ -70,12 +63,12 @@ int ModeHost_Start(ModeHost *host, const ModeHostSetup *setup) {
                                    .teams = host->teams,
                                    .values = setup->values,
                                    .seat_count = MODE_HOST_SEATS,
-                                   .team_count = setup->teams,
+                                   .team_count = setup->teams > 0 ? setup->teams : MODE_HOST_SEATS,
                                    .value_count = setup->mode->rule_count,
                                    .ticks_per_second = MODE_HOST_TICKS,
                                    .markers = setup->markers};
     MoTechGameStep step = step_of(host);
-    return carry_out(host, &step, motech_game_match_start(&step, &match));
+    return keep(host, &step, motech_game_match_start(&step, &match));
 }
 
 /**
@@ -111,7 +104,7 @@ static int state_left(ModeHost *host, const ModeHostSeat *now, uint32_t seat) {
         return MOTECH_OK;
     }
     MoTechGameStep step = step_of(host);
-    return carry_out(host, &step, motech_game_match_left(&step, seat));
+    return keep(host, &step, motech_game_match_left(&step, seat));
 }
 
 /**
@@ -130,7 +123,7 @@ static int state_fall(ModeHost *host, const ModeHostSeat *now, uint32_t seat) {
         credited = MOTECH_GAME_SEAT_NONE; /* nobody, or one that has left */
     }
     MoTechGameStep step = step_of(host);
-    return carry_out(host, &step, motech_game_match_eliminated(&step, seat, credited));
+    return keep(host, &step, motech_game_match_eliminated(&step, seat, credited));
 }
 
 /**
@@ -145,7 +138,27 @@ static int state_entry(ModeHost *host, const ModeHostSeat *now, uint32_t seat) {
         return MOTECH_OK;
     }
     MoTechGameStep step = step_of(host);
-    return carry_out(host, &step, motech_game_match_spawned(&step, seat));
+    return keep(host, &step, motech_game_match_spawned(&step, seat));
+}
+
+/**
+ * States that a seat reached an object that somebody may take.
+ * @param host The host.
+ * @param now What the game sees.
+ * @param seat The seat.
+ * @return MOTECH_OK or the refusal.
+ */
+static int state_touch(ModeHost *host, const ModeHostSeat *now, uint32_t seat) {
+    const uint32_t object = now[seat].reaches;
+    if (object >= MOTECH_GAME_OBJECTS_MAX || !now[seat].standing || !seat_is(host, seat, MOTECH_GAME_SEAT_ALIVE)) {
+        return MOTECH_OK;
+    }
+    const uint32_t state = host->match.objects[object].state;
+    if (state != MOTECH_GAME_OBJECT_HOME && state != MOTECH_GAME_OBJECT_DROPPED) {
+        return MOTECH_OK;
+    }
+    MoTechGameStep step = step_of(host);
+    return keep(host, &step, motech_game_match_touched(&step, seat, object));
 }
 
 /**
@@ -183,12 +196,16 @@ static int wait_for_round(ModeHost *host, const ModeHostSeat *now, float elapsed
     host->pause = 0.0f;
     host->clock = 0.0f;
     MoTechGameStep step = step_of(host);
-    int status = carry_out(host, &step, motech_game_match_next_round(&step));
+    int status = keep(host, &step, motech_game_match_next_round(&step));
     if (status == MOTECH_OK) {
         status = state_all(host, now, state_left);
     }
     for (uint32_t i = 0; status == MOTECH_OK && i < MODE_HOST_SEATS; i++) {
-        host->enter |= ModeHost_MayEnter(host, i) ? 1u << i : 0u;
+        if (ModeHost_MayEnter(host, i)) {
+            const MoTechGameEffect respawn = {.kind = MOTECH_GAME_EFFECT_RESPAWN, .seat = i};
+            step = step_of(host);
+            status = keep(host, &step, motech_game_effect(&step, respawn));
+        }
     }
     return status;
 }
@@ -201,10 +218,10 @@ static int wait_for_round(ModeHost *host, const ModeHostSeat *now, float elapsed
  * @return MOTECH_OK or the refusal.
  */
 int ModeHost_Frame(ModeHost *host, const ModeHostSeat seats[MODE_HOST_SEATS], float elapsed) {
-    static const StateFact facts[] = {state_left, state_fall, state_entry};
+    static const StateFact facts[] = {state_left, state_fall, state_entry, state_touch};
     int status = MOTECH_OK;
 
-    host->enter = 0;
+    host->effect_count = 0;
     if (host->match.phase == MOTECH_GAME_PHASE_ROUND_OVER) {
         return wait_for_round(host, seats, elapsed);
     }
@@ -215,7 +232,7 @@ int ModeHost_Frame(ModeHost *host, const ModeHostSeat seats[MODE_HOST_SEATS], fl
     while (status == MOTECH_OK && host->clock >= 1.0f && host->match.phase == MOTECH_GAME_PHASE_PLAY) {
         host->clock -= 1.0f;
         MoTechGameStep step = step_of(host);
-        status = carry_out(host, &step, motech_game_match_tick(&step));
+        status = keep(host, &step, motech_game_match_tick(&step));
     }
     return status;
 }

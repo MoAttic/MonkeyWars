@@ -3,6 +3,7 @@
  * @module Last Stand of Turok 3. Nobody returns in a round. The last fighter or team left wins it, and a round that runs out of
  * time has no winner. The side that wins the chosen number of rounds first wins the match.
  */
+#include "modes/mode_hud.h"
 #include "modes/modes.h"
 
 static const MoTechGameRule s_rules[] = {
@@ -44,34 +45,6 @@ static int last_stand_decide(MoTechGameStep *step) {
 }
 
 /**
- * Tells whether a seat is still in the round.
- * @param seat The seat.
- * @return True for a seat that takes part and is not out.
- */
-static bool still_in(const MoTechGameSeat *seat) {
-    return (seat->flags & (MOTECH_GAME_SEAT_PRESENT | MOTECH_GAME_SEAT_OUT)) == MOTECH_GAME_SEAT_PRESENT;
-}
-
-/**
- * Counts the sides that are still in the round.
- * @param match The match.
- * @return Teams when the match has them, else seats.
- */
-static int32_t sides_left(const MoTechGameMatch *match) {
-    int32_t left = 0;
-    for (uint32_t i = 0; i < match->seat_count; i++) {
-        const MoTechGameSeat *seat = &match->seats[i];
-        bool counts = still_in(seat);
-        /* A team counts once, with its first seat. */
-        for (uint32_t k = 0; counts && seat->team != MOTECH_GAME_TEAM_NONE && k < i; k++) {
-            counts = match->seats[k].team != seat->team || !still_in(&match->seats[k]);
-        }
-        left += counts ? 1 : 0;
-    }
-    return left;
-}
-
-/**
  * Shows the rounds won by the side of the viewer, the sides left and the time left.
  * @param match The match.
  * @param viewer The seat that looks.
@@ -87,13 +60,11 @@ static int last_stand_hud(const MoTechGameMatch *match, uint32_t viewer, MoTechG
     }
     const MoTechGameSeat *seat = &match->seats[viewer];
     const uint32_t rounds = seat->team == MOTECH_GAME_TEAM_NONE ? seat->rounds : match->teams[seat->team].rounds;
-    const int32_t time = motech_game_rule(match, MOTECH_GAME_RULE_SECONDS);
     out[0] = (MoTechGameHudItem){.kind = MOTECH_GAME_HUD_SCORE,
                                  .value = (int32_t)rounds,
                                  .limit = motech_game_rule(match, MOTECH_GAME_RULE_ROUNDS)};
-    out[1] = (MoTechGameHudItem){.kind = MOTECH_GAME_HUD_REMAINING, .value = sides_left(match)};
-    out[2] = (MoTechGameHudItem){
-        .kind = MOTECH_GAME_HUD_CLOCK, .value = time > 0 ? time - (int32_t)match->round_ticks : 0, .limit = time};
+    out[1] = ModeHud_Remaining(match);
+    out[2] = ModeHud_Clock(match);
     *count = 3;
     return MOTECH_OK;
 }

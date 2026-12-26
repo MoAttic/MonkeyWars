@@ -18,7 +18,7 @@ static bool won_by(const ModePlay *play, int seat, int team) {
 /** Solo: a fallen fighter stays out, the last one wins the round, and the next round brings everybody back. */
 static void check_solo(void) {
     ModePlay play;
-    Play_Start(&play, "last-stand", (const int32_t[]){2, 0}, 4, 0);
+    Play_Start(&play, &g_mode_last_stand, (const int32_t[]){2, 0}, 4, 0);
     Test_Check(!ModeHost_MayEnter(&play.host, 0), "a standing seat is not placed again");
     Play_Fall(&play, 1, 0);
     Test_Check(!ModeHost_MayEnter(&play.host, 1), "a fallen seat stays out");
@@ -47,7 +47,7 @@ static void check_solo(void) {
 /** Teams: a round lasts until one team is left, and it belongs to the team. */
 static void check_teams(void) {
     ModePlay play;
-    Play_Start(&play, "last-stand", (const int32_t[]){1, 0}, 5, 2);
+    Play_Start(&play, &g_mode_last_stand, (const int32_t[]){1, 0}, 5, 2);
     Play_Fall(&play, 0, 1);
     Play_Fall(&play, 1, 2);
     Play_Fall(&play, 2, 3);
@@ -61,7 +61,7 @@ static void check_teams(void) {
 /** The clock counts one round, and a round that runs out of time has no winner. */
 static void check_time(void) {
     ModePlay play;
-    Play_Start(&play, "last-stand", (const int32_t[]){1, 30}, 2, 0);
+    Play_Start(&play, &g_mode_last_stand, (const int32_t[]){1, 30}, 2, 0);
     Test_Check(Play_Show(&play, 0).time == 30.0f * MODE_HOST_TICKS, "the clock starts full");
     Play_Ticks(&play, 10);
     Test_Check(Play_Show(&play, 1).time == 30.0f * MODE_HOST_TICKS - 10.0f, "the clock runs down");
@@ -72,15 +72,15 @@ static void check_time(void) {
     Play_Ticks(&play, MODE_HOST_PAUSE);
     Test_Check(play.host.match.round == 2 && Play_Show(&play, 0).time > 29.0f * MODE_HOST_TICKS,
                "the next round has its own time");
-    Play_Start(&play, "last-stand", (const int32_t[]){1, 0}, 2, 0);
+    Play_Start(&play, &g_mode_last_stand, (const int32_t[]){1, 0}, 2, 0);
     Test_Check(Play_Show(&play, 0).time == -1.0f, "a match without a limit shows no clock");
 }
 
 /** A seat that leaves is out for good, in a round and between two. */
 static void check_leaving(void) {
     ModePlay play;
-    Play_Start(&play, "last-stand", (const int32_t[]){5, 0}, 3, 0);
-    play.seats[2] = (ModeHostSeat){.credited = MOTECH_GAME_SEAT_NONE};
+    Play_Start(&play, &g_mode_last_stand, (const int32_t[]){5, 0}, 3, 0);
+    play.seats[2] = (ModeHostSeat){.reaches = MODE_HOST_NOTHING, .credited = MOTECH_GAME_SEAT_NONE};
     Play_Frame(&play, 0.5f);
     Test_Check(play.host.match.phase == MOTECH_GAME_PHASE_PLAY, "two are left");
     play.seats[0].credited = 2;
@@ -100,7 +100,7 @@ static void check_same_frame(void) {
     bool won[2] = {false, false};
     for (int32_t tick = 0; tick < MODE_HOST_SEATS; tick++) {
         ModePlay play;
-        Play_Start(&play, "last-stand", (const int32_t[]){1, 0}, 2, 0);
+        Play_Start(&play, &g_mode_last_stand, (const int32_t[]){1, 0}, 2, 0);
         Play_Ticks(&play, tick);
         play.seats[0].standing = play.seats[1].standing = false;
         play.seats[0].credited = 1;

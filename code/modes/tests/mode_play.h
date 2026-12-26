@@ -15,19 +15,26 @@ typedef struct ModePlay {
     ModeHostSeat seats[MODE_HOST_SEATS];
 } ModePlay;
 
+/** Puts a seat into the world. */
+static inline void Play_Stand(ModePlay *play, uint32_t seat) {
+    play->seats[seat] = (ModeHostSeat){
+        .seated = true, .standing = true, .reaches = MODE_HOST_NOTHING, .credited = MOTECH_GAME_SEAT_NONE};
+}
+
 /** Runs one frame, then places who may enter. */
 static inline void Play_Frame(ModePlay *play, float elapsed) {
     Test_Check(ModeHost_Frame(&play->host, play->seats, elapsed) == MOTECH_OK, "a frame runs");
-    for (uint32_t i = 0; i < MODE_HOST_SEATS; i++) {
-        if ((play->host.enter & 1u << i) != 0) {
-            play->seats[i] = (ModeHostSeat){.seated = true, .standing = true, .credited = MOTECH_GAME_SEAT_NONE};
+    for (uint32_t i = 0; i < play->host.effect_count; i++) {
+        if (play->host.effects[i].kind == MOTECH_GAME_EFFECT_RESPAWN) {
+            Play_Stand(play, play->host.effects[i].seat);
         }
     }
 }
 
 /** Starts a mode with the first `count` seats, in teams dealt in turn when `teams` is not 0, and stands them up. */
-static inline void Play_Start(ModePlay *play, const char *id, const int32_t *values, uint32_t count, uint32_t teams) {
-    ModeHostSetup setup = {.mode = Modes_OfKind(Modes_KindOf(id)),
+static inline void Play_Start(ModePlay *play, const MoTechGameModeDef *mode, const int32_t *values, uint32_t count,
+                              uint32_t teams) {
+    ModeHostSetup setup = {.mode = mode,
                            .values = values,
                            .markers = MOTECH_GAME_MARKER_SPAWN_FFA,
                            .teams = teams,
@@ -36,7 +43,10 @@ static inline void Play_Start(ModePlay *play, const char *id, const int32_t *val
     for (uint32_t i = 0; i < MODE_HOST_SEATS; i++) {
         setup.seated[i] = i < count;
         setup.team[i] = i < count && teams > 0 ? i % teams : MOTECH_GAME_TEAM_NONE;
-        play->seats[i] = (ModeHostSeat){.seated = i < count, .standing = i < count, .credited = MOTECH_GAME_SEAT_NONE};
+        play->seats[i] = (ModeHostSeat){.seated = i < count,
+                                        .standing = i < count,
+                                        .reaches = MODE_HOST_NOTHING,
+                                        .credited = MOTECH_GAME_SEAT_NONE};
     }
     Test_Check(ModeHost_Start(&play->host, &setup) == MOTECH_OK, "the match starts");
     Play_Frame(play, 0.5f);
@@ -46,6 +56,13 @@ static inline void Play_Start(ModePlay *play, const char *id, const int32_t *val
 static inline void Play_Fall(ModePlay *play, uint32_t victim, uint32_t credited) {
     play->seats[victim].standing = false;
     play->seats[victim].credited = credited;
+    Play_Frame(play, 0.5f);
+}
+
+/** The game brings a fallen seat back, when the mode lets it. */
+static inline void Play_Return(ModePlay *play, uint32_t seat) {
+    Test_Check(ModeHost_MayEnter(&play->host, seat), "the seat may return");
+    Play_Stand(play, seat);
     Play_Frame(play, 0.5f);
 }
 

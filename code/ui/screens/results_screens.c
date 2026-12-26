@@ -414,13 +414,14 @@ static MwuiNode seat_row(int index) {
 
 /**
  * Builds the row of actions in the foot of the panel: SAVE, CONTINUE and QUIT in three equal slots from left to right, as
- * the cartridge places them. SAVE keeps its slot when it is greyed.
+ * the cartridge places them. SAVE keeps its slot and the light of an idle action when nobody can be saved.
  * @param can_save Whether a player can be saved.
  * @return The row.
  */
 static MwuiNode action_row(bool can_save) {
     static MwuiNode actions[RESULTS_ACTIONS];
-    actions[0] = (MwuiNode){.id = RESULTS_ROW_SAVE, .text_key = "results.save.players", .disabled = !can_save};
+    actions[0] = (MwuiNode){.id = RESULTS_ROW_SAVE, .text_key = "results.save.players", .disabled = !can_save,
+                            .undimmed = 1};
     actions[1] = (MwuiNode){.id = RESULTS_ROW_CONTINUE, .text_key = "results.continue"};
     actions[2] = (MwuiNode){.id = RESULTS_ROW_QUIT, .text_key = "results.quit"};
     for (int i = 0; i < RESULTS_ACTIONS; i++) {

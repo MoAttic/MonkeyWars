@@ -1857,9 +1857,9 @@ static int draw_words(const UI_Assets *assets, const MoTechRendererApi *r, const
         } else if (boxes[i].focusable || node->disabled || (node->bare && node->id != 0)) {
             /* A bare label with the id of a row is a part of that row and lights up with it. */
             const bool focused = node->id != 0 && node->id == scene->focus_id;
-            color = color_of(scene->theme->color[node->disabled ? MWUI_COLOR_ROW_DISABLED
-                                                 : focused      ? MWUI_COLOR_ROW_FOCUS
-                                                                : MWUI_COLOR_ROW]);
+            color = color_of(scene->theme->color[node->disabled && !node->undimmed ? MWUI_COLOR_ROW_DISABLED
+                                                 : focused && !node->disabled      ? MWUI_COLOR_ROW_FOCUS
+                                                                                   : MWUI_COLOR_ROW]);
         }
         if (glass) {
             const bool focused = node->id != 0 && node->id == scene->focus_id;

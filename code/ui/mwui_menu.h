@@ -105,6 +105,7 @@ struct MwuiNode {
     float weight;         /* share of the free space along the parent's axis; 0 keeps the node at its size */
     int child_count;
     int disabled;         /* a row the screen greys: it keeps its place, its words take the disabled color and focus skips it */
+    int undimmed;         /* a disabled row on a page: 1 keeps the light of an idle row, 0 draws it at half of that */
     int columns;          /* a grid: the cells in a row, above zero. Any other kind keeps 0 */
     int stretch;          /* a panel in a box: 1 keeps the full cross size of the box, 0 takes its measured size, clamped and centred */
     MwuiFit fit;          /* an image: how it fills its box */

@@ -1624,6 +1624,9 @@ static void check_results_frame(const UI_Assets *assets, const MoTechRendererApi
         const float w = (float)test_matrix_sizes[s].width, h = (float)test_matrix_sizes[s].height;
         const MwuiRect glass = mwui_square_box((MwuiRect){0, 0, w, h}, &g_results_page,
                                                (MwuiCells){0, 13, MWUI_PAGE_COLUMNS, 195}, MWUI_HOLD_SPAN);
+        /* The banks of the test font share one sheet, so a heading is told by its place: it starts above the table. */
+        const float table = mwui_square_box((MwuiRect){0, 0, w, h}, &g_results_page, (MwuiCells){0, 36, 1, 1},
+                                            MWUI_HOLD_CENTRE).y0;
         reset(-1);
         Test_Check(UI_SceneEmit(assets, api, w, h) == MOTECH_OK && rec.count <= MAX_DRAWS, "the match results draw");
         Test_Check(rec.log[0].pixels == nullptr && memcmp(rec.log[0].color, black, 4) == 0 &&
@@ -1649,7 +1652,7 @@ static void check_results_frame(const UI_Assets *assets, const MoTechRendererApi
             if (d->pixels == white && y > glass.y1) {
                 ++level;
                 Test_Check(x < glass.x1 && x > (glass.x0 + glass.x1) * 0.5f, "the level name ends at the right corner");
-            } else if (d->pixels == white) {
+            } else if (d->pixels == white && d->dst.y < table) {
                 ++headings;
                 Test_Check(y > glass.y0, "the headings stand in the glass");
             }
@@ -1657,7 +1660,7 @@ static void check_results_frame(const UI_Assets *assets, const MoTechRendererApi
                 continue;
             ++lines;
             for (int k = 0; k < rec.count; ++k)
-                Test_Check(rec.log[k].pixels != white || rec.log[k].dst.y > glass.y1 ||
+                Test_Check(rec.log[k].pixels != white || rec.log[k].dst.y >= table ||
                                fabsf(rec.log[k].dst.x + rec.log[k].dst.w * 0.5f - x) > d->dst.w,
                            "no gold line runs under a letter of a heading");
         }

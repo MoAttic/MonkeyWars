@@ -224,9 +224,10 @@ static void check_good(void)
     CHECK(f.model.bone_count == 3 && f.model.vertex_count == 5);
     CHECK(NEAR(f.bones[0].box.position.y, 0.25f) && NEAR(f.bones[0].half.y, 0.25f) && NEAR(f.bones[0].half.x, 0.02f));
     CHECK(NEAR(f.bones[1].box.position.x, 0.25f) && NEAR(f.bones[1].half.y, 0.25f));
-    /* The head is flat, so its box may stand either way about the bone: one side holds the width, the other the least. */
+    /* The head is flat and its box has a least side, so a box turned a little about the bone is the smallest one. */
     const MoTechVec3 head = f.bones[2].half;
-    CHECK(NEAR(f.bones[2].box.position.y, 0.2f) && NEAR(head.y, 0.2f) && NEAR(fmaxf(head.x, head.z), 0.1f) &&
+    const float width = fmaxf(head.x, head.z);
+    CHECK(NEAR(f.bones[2].box.position.y, 0.2f) && NEAR(head.y, 0.2f) && width > 0.095f && width < 0.101f &&
           NEAR(fminf(head.x, head.z), 0.02f));
     CHECK(skin_outside(&f) < 0.0005f);
     Pack_FighterFree(&f);

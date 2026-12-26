@@ -223,8 +223,8 @@ static void walk_focus(int owner, int layer) {
         bool seen = false;
         for (int j = 0; j < n; ++j)
             seen = seen || reached[j] == rows[i].id;
-        /* Row 8 of the trial screens is the strap button, which the options input presses. */
-        check(seen || ((owner == 10 || owner == 15) && rows[i].id == 8),
+        /* Row 8 of the trial screens and row 310 of the bot page are strap buttons, which the options input presses. */
+        check(seen || ((owner == 10 || owner == 15) && rows[i].id == 8) || (owner == 12 && rows[i].id == 310),
               "the directions reach row %d of screen %d", rows[i].id, owner);
     }
 }

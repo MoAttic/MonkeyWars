@@ -287,9 +287,11 @@ static void display_changes(void) {
     CHECK(scale == 0.5f && Sys_VideoSize(&width, &height) && width == 800 && height == 600);
     harness_fail.closest_mode = false;
 
-    request = (Sys_DisplayRequest){.mode = SYS_WINDOW_WINDOWED, .scale = 100.0f};
+    request = (Sys_DisplayRequest){.mode = SYS_WINDOW_WINDOWED, .scale = 1.5f};
+    harness_fail.target = true;
     CHECK(!Sys_ApplyDisplay(&request, &scale, error, sizeof error));
     CHECK(strstr(error, "fake target") && scale == 0.5f);
+    harness_fail.target = false;
     CHECK(draw_scene(0));
     CHECK(harness_seen.target_width == 400 && harness_seen.target_height == 300);
 

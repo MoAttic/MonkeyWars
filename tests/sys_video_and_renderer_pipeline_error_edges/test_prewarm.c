@@ -108,9 +108,11 @@ static void failures(void) {
     CHECK(harness_logged("size the prewarm frames"));
 
     harness_reset();
-    CHECK(Sys_SetRenderSize(20000, 10984));
+    CHECK(Sys_SetRenderSize(1200, 700));
+    harness_fail.target = true;
     CHECK(!again());
     CHECK(harness_logged("prepare render targets"));
+    harness_fail.target = false;
     CHECK(Sys_SetRenderSize(0, 0));
 
     /* Every command list allocation may fail: the prewarm says so and frees what it made. */

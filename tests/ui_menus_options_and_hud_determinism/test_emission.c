@@ -79,7 +79,8 @@ static const MwuiNode k_notice_rows[] = {
     {.kind = MWUI_BUTTON, .id = 61, .text_key = "back"},
     {.kind = MWUI_BUTTON, .id = 62, .text_key = "back"},
 };
-static const MwuiNode k_notice = {.kind = MWUI_PANEL, .id = 60, MWUI_CHILDREN(k_notice_rows)};
+/* The pause pages stand on rock and never on a pane of glass, whose ink font has no white bank. */
+static const MwuiNode k_notice = {.kind = MWUI_VBOX, .id = 60, MWUI_CHILDREN(k_notice_rows)};
 
 static const char *words(void *user, const char *key) {
     (void)user;

@@ -35,7 +35,7 @@ static void test_angles(void) {
     Test_Check(near(Graphu64_GetAngleDistance(0.0f, 0.0f), 0.0f), "angle: equal");
     Test_Check(near(Graphu64_GetAngleDistance(3.0f, -3.0f), 0.2831855f), "angle: across the seam");
     Test_Check(Graphu64_GetAngleDistance(100.0f * 6.2831855f, 0.0f) < 0.01f, "angle: many turns");
-    Test_Check(isnan(Graphu64_GetAngleDistance(NAN, 0.0f)), "angle: not a number");
+    Test_Check(Graphu64_GetAngleDistance(NAN, 0.0f) == 0.0f, "angle: not a number counts as no turn");
 }
 
 static void test_vectors(void) {

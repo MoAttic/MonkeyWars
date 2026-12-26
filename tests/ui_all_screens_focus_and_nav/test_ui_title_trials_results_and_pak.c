@@ -329,20 +329,20 @@ static void results(void) {
     Test_Check(UI_SceneFocus(open_alone(RESULTS_OWNER_RESULTS)) == RESULTS_ROW_CONTINUE,
                "a quick match saves nothing");
 
+    /* The sweep is a screen of its own over the match, and the table opens once it ends. */
     ResultsSweep_Start();
-    const int layer = open_alone(RESULTS_OWNER_RESULTS);
+    const int cover = open_alone(RESULTS_OWNER_WIPE);
     int frames = 0;
     while (ResultsSweep_Step()) {
         ++frames;
-        Test_Check(UI_ScreenRefresh(RESULTS_OWNER_RESULTS) == MOTECH_OK &&
-                       UI_SceneFocus(layer) == 0,
+        Test_Check(UI_ScreenRefresh(RESULTS_OWNER_WIPE) == MOTECH_OK && UI_SceneFocus(cover) == 0 &&
+                       focusable_count(cover) == 0,
                    "the sweep has no row");
     }
     Test_Check(frames == RESULTS_SWEEP_FRAMES - 1 && ResultsSweep_Frame() == 0 &&
                    !ResultsSweep_Active(),
                "the sweep ends");
-    Test_Check(UI_ScreenRefresh(RESULTS_OWNER_RESULTS) == MOTECH_OK &&
-                   UI_SceneFocus(layer) == RESULTS_ROW_CONTINUE,
+    Test_Check(UI_SceneFocus(open_alone(RESULTS_OWNER_RESULTS)) == RESULTS_ROW_CONTINUE,
                "the table follows the sweep");
 
     for (int broken = 0; broken < 14; ++broken) {

@@ -87,6 +87,10 @@ target_link_libraries(assets_test_pack_light PRIVATE rage_sha256 motech_pack mot
 assets_test(assets_test_pack_light_profile test_pack_light_profile.c ../pack_light_profile.c ../../qcommon/com_json.c)
 target_link_libraries(assets_test_pack_light_profile PRIVATE rage_sha256 motech_pack motech_render m)
 
+# The cloud layers of a pack arena: the values and every refusal of sky.json.
+assets_test(assets_test_pack_sky test_pack_sky.c ../pack_sky.c ../../qcommon/com_json.c)
+target_link_libraries(assets_test_pack_sky PRIVATE motech_pack m)
+
 # Malformed and odd sized inputs of the same readers over a faked VFS: only the MoTech headers, none of its code.
 assets_test(assets_test_pack_bounds test_pack_bounds.c ../pack_png.c ../pack_texture.c ../pack_model.c ../pack_level.c
     ../../qcommon/com_json.c)

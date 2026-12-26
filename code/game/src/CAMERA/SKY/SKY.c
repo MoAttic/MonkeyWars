@@ -24,10 +24,14 @@
 #include "CAMERA/CAMERA_VIEW.H"
 #include "PORT/GAME_FAIL.H"
 #include "SCENE/LEVEL_SECTIONS.H"
+#include "COMMON/FIXED_STEP.H"
+#include "assets/pack_sky.h"
 #include "assets/pack_texture.h"
+#include "level/level_build.h"
 #include "motech/status.h"
 #include "renderer/r_draw.h"
 #include "renderer/r_model.h"
+#include <math.h>
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdlib.h>
@@ -164,6 +168,142 @@ static R_TextureHandle sky_texture(uint32_t texture, uint32_t frame, bool palett
     }
     s_skyTextures[s_skyTextureCount++] = (SkyTextureSlot){frame_key, palette_key, handle};
     return handle;
+}
+
+/* The cloud layers of a pack arena are a disc around the camera: rings whose alpha follows the fall of the opacity. */
+enum { PACK_SKY_RINGS = 8, PACK_SKY_SECTORS = 32, PACK_SKY_STRIP = PACK_SKY_RINGS * (2 * (PACK_SKY_SECTORS + 1) + 2) };
+
+/* The sky of the arena in play, read at its first draw, and the time its clouds have drifted. */
+static struct {
+    uint32_t level;
+    uint32_t generation;
+    bool read;
+    bool present;
+    Pack_Sky sky;
+    R_MaterialHandle material;
+    float seconds;
+} s_packSky;
+
+/** Registers the cloud picture of a sky, whose colour alone counts, as a repeating material. A fault stops the run. */
+static R_MaterialHandle sky_pack_material(const char *path) {
+    Pack_Image image;
+    const int status = Pack_ImageLoad(Scene_LevelsVfs(), path, &image);
+    if (status != MOTECH_OK) {
+        G_Fatal("sky picture %s did not load, status %d", path, status);
+    }
+    for (size_t i = 0; i < (size_t)image.width * image.height; i++) {
+        image.rgba[4 * i + 3] = 255;
+    }
+    R_MaterialSpec spec = R_MaterialDefault(R_RegisterTexture(image.width, image.height, image.rgba));
+    Pack_ImageFree(&image);
+    spec.state.sampler.wrap_u = R_WRAP_REPEAT;
+    spec.state.sampler.wrap_v = R_WRAP_REPEAT;
+    spec.state.sampler.filter = R_FILTER_LINEAR;
+    const R_MaterialHandle material = spec.texture == R_TEXTURE_NONE ? R_MATERIAL_NONE : R_RegisterMaterial(&spec);
+    if (material == R_MATERIAL_NONE) {
+        G_Fatal("sky picture %s did not register", path);
+    }
+    return material;
+}
+
+/**
+ * Reads the sky of an arena when another arena or another mount is in play than at the last call.
+ * @return True for an arena with a sky. A sky.json that breaks motech.sky/1 stops the run.
+ */
+static bool sky_pack_read(const Pack_Arena *arena) {
+    const uint32_t generation = motech_vfs_generation(Scene_LevelsVfs());
+    char why[200];
+    if (s_packSky.read && s_packSky.level == arena->level && s_packSky.generation == generation) {
+        return s_packSky.present;
+    }
+    const int status = Pack_SkyLoad(Scene_LevelsVfs(), arena->directory, &s_packSky.sky, why, sizeof why);
+    if (status != MOTECH_OK && status != MOTECH_ERR_NOT_FOUND) {
+        G_Fatal("%s/sky.json was refused with status %d: %s", arena->directory, status, why);
+    }
+    s_packSky.present = status == MOTECH_OK;
+    if (s_packSky.present) {
+        s_packSky.material = sky_pack_material(s_packSky.sky.texture);
+    }
+    s_packSky.level = arena->level;
+    s_packSky.generation = generation;
+    s_packSky.read = true;
+    return s_packSky.present;
+}
+
+/**
+ * Builds one cloud layer as a triangle strip in game units around the camera.
+ * @param eye Camera position in game units.
+ * @return Vertices written, none for a layer that does not show from this height.
+ */
+static uint32_t sky_pack_layer(const Pack_Sky *sky, const Pack_SkyLayer *layer, const CVector3 *eye, float seconds,
+                               R_Vertex out[PACK_SKY_STRIP]) {
+    const float eye_x = eye->x / LEVEL_UNITS_PER_METRE;
+    const float eye_y = eye->y / LEVEL_UNITS_PER_METRE;
+    const float eye_z = eye->z / LEVEL_UNITS_PER_METRE;
+    const float above = layer->height + sky->rise * eye_y - eye_y;
+    const float shown = fminf((above - sky->fade[0]) / (sky->fade[1] - sky->fade[0]), 1.0f);
+    uint32_t count = 0;
+    if (!(shown > 0.0f)) {
+        return 0;
+    }
+    /* The texture coordinates under the camera, kept below one repeat so a long drift keeps its precision. */
+    const float u = fmodf((eye_x * (1.0f - sky->slide) + sky->drift[0] * seconds) / layer->tile, 1.0f);
+    const float v = fmodf((eye_z * (1.0f - sky->slide) + sky->drift[1] * seconds) / layer->tile, 1.0f);
+    for (int ring = 0; ring < PACK_SKY_RINGS; ring++) {
+        for (int sector = 0; sector <= PACK_SKY_SECTORS; sector++) {
+            const float angle = (float)(sector % PACK_SKY_SECTORS) * (6.2831853f / (float)PACK_SKY_SECTORS);
+            for (int rim = 0; rim < 2; rim++) {
+                const float part = (float)(ring + rim) / (float)PACK_SKY_RINGS;
+                const float x = cosf(angle) * part * sky->reach;
+                const float z = sinf(angle) * part * sky->reach;
+                const R_Vertex corner = {
+                    .position = {eye->x + x * LEVEL_UNITS_PER_METRE, eye->y + above * LEVEL_UNITS_PER_METRE,
+                                 eye->z + z * LEVEL_UNITS_PER_METRE},
+                    .uv = {u + x / layer->tile, v + z / layer->tile},
+                    .color = {1.0f, 1.0f, 1.0f, layer->opacity * shown * (1.0f - part) * (1.0f - part)},
+                };
+                /* Two repeated corners join this ring to the one before with triangles of no area. */
+                if (ring != 0 && sector == 0 && rim == 0) {
+                    out[count] = out[count - 1];
+                    count++;
+                    out[count++] = corner;
+                }
+                out[count++] = corner;
+            }
+        }
+    }
+    return count;
+}
+
+/* Draws the clouds of a pack arena for one view, over the walls already drawn, which hide them by depth. */
+static void sky_pack_draw(const GameplayCamera *view) {
+    static R_Vertex strip[PACK_SKY_STRIP];
+    const Level *level = Level_InPlay();
+    if (level == NULL || !sky_pack_read(Level_ArenaOf(level))) {
+        return;
+    }
+    const int player = Camera_PlayerOf(view);
+    const CameraViewState *viewState = Camera_ViewState(player);
+    if (viewState == NULL) {
+        G_Fatal("pack sky drawn for player %d before the camera solved its view", player);
+    }
+    R_ModelState state = {0};
+    state.view = viewState->viewport;
+    state.scissor = viewState->scissor;
+    state.prim[0] = state.prim[1] = state.prim[2] = state.prim[3] = 255;
+    state.env[0] = state.env[1] = state.env[2] = state.env[3] = 255;
+    state.blend = R_BLEND_ALPHA;
+    state.zbuffer = true;
+    for (uint32_t i = 0; i < s_packSky.sky.layer_count; i++) {
+        const uint32_t count =
+            sky_pack_layer(&s_packSky.sky, &s_packSky.sky.layers[i], &view->corners[0], s_packSky.seconds, strip);
+        if (count != 0) {
+            const int status = R_RibbonDraw(strip, count, s_packSky.material, &state);
+            if (status != MOTECH_OK) {
+                G_Fatal("pack sky layer %u did not draw, status %d", (unsigned)i, status);
+            }
+        }
+    }
 }
 
 /* 8023A284_4.CPP */
@@ -395,6 +535,10 @@ void Sky_UpdateSceneEffects(Scene *scene, GameplayCamera *host) {
     if (g_world.frozen != 0) {
         return;
     }
+    /* One clock for every view: the first player's update advances it. */
+    if (Level_InPlay() != NULL && Camera_PlayerOf(host) == 0) {
+        s_packSky.seconds += g_frameElapsedTime / (float)GAME_TIME_UNITS_PER_SECOND;
+    }
     resource = ((void *)(host->floorPoly));
 #line 291
     if (resource == 0) {
@@ -489,7 +633,11 @@ void Sky_DrawDepthSortedSceneEffects(Scene *scene, GameplayCamera *view) {
     s32 farCount;
     s32 i;
 
-    if (scene->active.count == 0 || view->monochrome != 0) {
+    if (view->monochrome != 0) {
+        return;
+    }
+    sky_pack_draw(view);
+    if (scene->active.count == 0) {
         return;
     }
     nearCount = 0;

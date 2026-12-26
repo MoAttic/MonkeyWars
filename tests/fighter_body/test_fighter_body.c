@@ -26,6 +26,7 @@
 #include "audio/s_events.h"
 #include "fighter/fighter_doll.h"
 #include "fighter/fighter_pose.h"
+#include "qcommon/com_seat.h"
 #include "renderer/r_model.h"
 #include "ui/bay_fit.h"
 #include "test_check.h"
@@ -464,7 +465,7 @@ int main(void) {
         held += s_held[i];
     Test_Check(s_held[CAST - 1], "the look that is worn stays loaded");
     Test_Check(!s_held[1], "a look left long ago is dropped");
-    Test_Check(held <= 16, "the loaded looks have a bound");
+    Test_Check(held <= COM_SEAT_MAX + 8, "the loaded looks have a bound"); /* the seats, four bays and four more */
 
     /* A bay loads a look only once it rests on it, and shows a loaded one at once. */
     const int near = PACK_CHARACTER_FIRST + 1, far = PACK_CHARACTER_FIRST + 2;

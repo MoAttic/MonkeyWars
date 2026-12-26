@@ -16,7 +16,8 @@
 #include "motech/status.h"
 
 enum { CELLS_MOST = 1024, BODY_LIMIT = 4096 };
-constexpr uint16_t GROUP_DOLL = 1u, GROUP_LEVEL = 2u;
+/* The parts of a split fighter have a group of their own, so no ray that looks for a ragdoll finds one. */
+constexpr uint16_t GROUP_DOLL = 1u, GROUP_LEVEL = 2u, GROUP_PART = 4u;
 /* The ground has no thickness and a shin turns fast, so with 60 steps in a second limbs swing through it. */
 constexpr uint32_t STEPS = 240;
 constexpr double STEP_SECONDS = 1.0 / STEPS;
@@ -264,7 +265,7 @@ static int fill_cell(FighterDolls *dolls, Cell *cell) {
                                  .rotation = motech_quat_identity(),
                                  .friction = FRICTION,
                                  .group = GROUP_LEVEL,
-                                 .mask = GROUP_DOLL};
+                                 .mask = (uint16_t)((uint32_t)GROUP_DOLL | GROUP_PART)};
     status = dolls->api->body_create(dolls->world, &body, &cell->body);
     if (status != MOTECH_OK) {
         (void)dolls->api->mesh_destroy(dolls->world, cell->mesh);
@@ -316,6 +317,11 @@ MoTechCharacterWorld FighterDolls_World(const FighterDolls *dolls) {
 
 uint32_t FighterDolls_LevelGroup(void) {
     return GROUP_LEVEL;
+}
+
+void FighterDolls_PartBody(MoTechBodyDesc *body) {
+    body->group = GROUP_PART;
+    body->mask = GROUP_LEVEL;
 }
 
 int FighterDolls_Create(const MoTechPhysicsApi *api, FighterGround ground, FighterDolls **out) {

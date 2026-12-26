@@ -22,6 +22,8 @@
 #include "PORT/GAME_OPTIONS.H"
 #include "RENDER/GEOMETRY_DRAWPARTS.H"
 #include "RENDER/GEOMETRY_MODEL.H"
+#include "fighter/gib_split.h"
+#include "particle/PARTICLE_SPAWNEFFECTGROUP.H"
 #include "motech/status.h"
 #include "motech_jolt.h"
 #include "test_check.h"
@@ -39,6 +41,9 @@ static Shared_PlayerSettingsRecord s_records[PLAYERS];
 static float s_bones[PLAYERS][BONES][16];
 static int s_ragdoll = 1, s_fade = 600;
 static bool s_model_held = true;
+static int s_gibs = 1; /* ORIGINAL, so the bodies stay whole unless a test asks */
+static int s_adopted, s_dropped, s_bursts, s_sprays, s_gib_sounds, s_part_draws;
+static bool s_part_held[GIB_PARTS * 16];
 
 /* The table of the model as the pack holds it: the stride, the count, then the bones. */
 static struct {
@@ -62,8 +67,14 @@ MoTechCvarRegistry *motech_engine_cvars(struct MoTechEngine *engine) {
 }
 int Sys_CvarInt(const MoTechCvarRegistry *registry, const char *name, int *value) {
     (void)registry;
-    Test_Check(strcmp(name, "g_ragdoll") == 0 || strcmp(name, "g_corpsefade") == 0, "two settings are read");
-    *value = strcmp(name, "g_ragdoll") == 0 ? s_ragdoll : s_fade;
+    if (strcmp(name, "g_gibs") == 0) {
+        *value = s_gibs;
+    } else if (strcmp(name, "g_censoredModels") == 0) {
+        *value = 0;
+    } else {
+        Test_Check(strcmp(name, "g_ragdoll") == 0 || strcmp(name, "g_corpsefade") == 0, "four settings are read");
+        *value = strcmp(name, "g_ragdoll") == 0 ? s_ragdoll : s_fade;
+    }
     return MOTECH_OK;
 }
 /* The fake record of a matrix is its sixteen floats. */
@@ -93,8 +104,78 @@ uint32_t Geometry_ModelBlockKey(const void *pack) {
 void *Geometry_ModelHitboxes(uint32_t key) {
     return key == MODEL_KEY ? &s_table : NULL;
 }
+static bool is_part(uint32_t key) {
+    return key >= GEOMETRY_PACK_KEY + 0x200000u;
+}
 bool Geometry_ModelHeld(uint32_t key) {
+    if (is_part(key))
+        return s_part_held[key - (GEOMETRY_PACK_KEY + 0x200000u)];
     return key == MODEL_KEY && s_model_held;
+}
+/* The model of the three bones: one triangle pair on each, so the hip is the torso, the chest the head and the leg the legs. */
+const Pack_Model *Geometry_ModelPack(uint32_t key) {
+    static R_Vertex vertices[BONES * 4];
+    static uint16_t indices[BONES * 12];
+    static Pack_ModelPart parts[BONES];
+    static R_MaterialDef material;
+    static Pack_Model model = {.vertices = vertices, .indices = indices, .parts = parts, .materials = &material,
+                               .vertex_count = BONES * 4, .index_count = BONES * 12, .part_count = BONES,
+                               .material_count = 1, .bone_count = BONES};
+    static const uint16_t faces[12] = {0, 2, 1, 0, 1, 3, 0, 3, 2, 1, 2, 3};
+    static const float corners[4][3] = {{-4, -4, -4}, {4, -4, -4}, {0, 4, -4}, {0, 0, 4}};
+    static const float heights[BONES] = {0, 20, -40};
+    Test_Check(key == MODEL_KEY, "the parts are cut from the model it died in");
+    for (uint32_t b = 0; b < BONES; b++) {
+        for (uint32_t v = 0; v < 4; v++) {
+            memcpy(vertices[b * 4 + v].position, corners[v], sizeof corners[v]);
+            vertices[b * 4 + v].position[1] += heights[b];
+        }
+        for (uint32_t i = 0; i < 12; i++)
+            indices[b * 12 + i] = (uint16_t)(b * 4 + faces[i]);
+        parts[b] = (Pack_ModelPart){.first_index = b * 12, .index_count = 12, .bone = b};
+    }
+    return &model;
+}
+void Geometry_ModelAdopt(uint32_t key, Pack_Model *model) {
+    Test_Check(is_part(key) && !Geometry_ModelHeld(key) && model->vertex_count > 0, "a part gets a key of its own");
+    for (uint32_t i = 0; i < model->material_count; i++)
+        free(model->materials[i].images);
+    free(model->materials), free(model->vertices), free(model->normals), free(model->indices), free(model->parts);
+    *model = (Pack_Model){0};
+    s_part_held[key - (GEOMETRY_PACK_KEY + 0x200000u)] = true;
+    s_adopted++;
+}
+void Geometry_ModelDrop(uint32_t key) {
+    Test_Check(Geometry_ModelHeld(key), "a part is dropped once");
+    s_part_held[key - (GEOMETRY_PACK_KEY + 0x200000u)] = false;
+    s_dropped++;
+}
+s32 Player_GetMaxHealth(void *player) {
+    (void)player;
+    return 100 * 256;
+}
+s32 Gobjinst_GetModelRenderMode(void *actor) {
+    (void)actor;
+    return 0;
+}
+CQuatern Graphu64_BuildDirectionQuaternion(f32 *direction) {
+    (void)direction;
+    return (CQuatern){0};
+}
+s32 Particle_SpawnEffectGroup(struct EffectSystem *sys, void *source, void *owner, s32 *refCount, void *followTarget,
+                              s32 kind, CVector3 velocity, CQuatern rotation, CVector3 pos, CVector3 *aim, s32 mode,
+                              s32 flags) {
+    (void)sys, (void)owner, (void)refCount, (void)followTarget, (void)velocity, (void)rotation, (void)pos, (void)aim;
+    (void)mode;
+    Test_Check(source != NULL && flags == 1, "blood in its colour");
+    s_bursts += kind == 100;
+    s_sprays += kind == 233;
+    return 0;
+}
+uint32_t G_SoundAt(uint32_t cue, CVector3 position, intptr_t owner) {
+    (void)position, (void)owner;
+    s_gib_sounds += cue == 2555;
+    return 0;
 }
 void Geometry_ModelBlockWrite(void *pack, uint32_t key) {
     memcpy(pack, &key, sizeof key);
@@ -140,6 +221,12 @@ void Geometry_DrawFallenParts(void **resource, const struct Shared_PlayerSetting
                               int32_t variation) {
     const float *m = matrix;
     (void)record, (void)lights, (void)variation;
+    if (is_part(*(const uint32_t *)*resource)) {
+        Test_Check(Geometry_ModelHeld(*(const uint32_t *)*resource), "a part is drawn while its model is held");
+        Test_Check(fabsf(m[0] * m[0] + m[1] * m[1] + m[2] * m[2] - 1) < 0.01f, "a part keeps its size");
+        s_part_draws++;
+        return;
+    }
     Test_Check(*(const uint32_t *)*resource == MODEL_KEY, "a body is drawn with the model it died in");
     Test_Check(fabsf(m[0] * m[0] + m[1] * m[1] + m[2] * m[2] - 4) < 0.01f, "at the size it had");
     s_hips[s_drawn++] = motech_vec3(m[12] / 100, m[13] / 100, m[14] / 100);
@@ -148,6 +235,7 @@ void Geometry_DrawFallenParts(void **resource, const struct Shared_PlayerSetting
 static int draw(void) {
     static GameplayCamera view;
     s_drawn = 0;
+    s_part_draws = 0;
     Fighter_DrawFallen(&view);
     return s_drawn;
 }
@@ -196,7 +284,8 @@ static void begin(void) {
     for (int i = 0; i < PLAYERS; i++)
         stand(i, (float)i * 2000, 0);
     g_gameSession.menu[0].m_ActiveList.head = &s_players[0];
-    s_ragdoll = 1, s_fade = 600, s_model_held = true;
+    s_ragdoll = 1, s_fade = 600, s_model_held = true, s_gibs = 1;
+    s_adopted = s_dropped = s_bursts = s_sprays = s_gib_sounds = 0;
     step(1);
     Test_Check(draw() == 0 && !Fighter_HasFallen(&s_players[0]), "nobody lies while all live");
 }
@@ -352,6 +441,68 @@ static void check_none(void) {
     Test_Check(draw() == 1, "one outside every view falls too");
 }
 
+static void rocket_kill(void) {
+    static Shared_Particle rocket;
+    rocket = shot_of(1002, (CVector3){0, 0, 0});
+    const FighterHit blast = {(const LevelActor *)&rocket, {100, 30, 0}, 100, 500, true};
+    kill(0, &blast);
+}
+
+static void check_gibs(void) {
+    begin();
+    s_gibs = 3;
+    rocket_kill();
+    (void)draw();
+    Test_Check(Fighter_HasFallen(&s_players[0]) && s_drawn == 0 && s_part_draws == 3 && s_adopted == 3,
+               "blown up at HIGH, it lies in parts and in no whole body");
+    Test_Check(s_bursts == 2 && s_sprays >= 2 && s_gib_sounds == 1, "a burst, a jet from each wound and the sound");
+    const int sprayed = s_sprays;
+    step(90);
+    Test_Check(s_sprays > sprayed, "the parts trail and splat");
+    s_ragdoll = 0;
+    step(1);
+    (void)draw();
+    Test_Check(s_part_draws == 3 && Fighter_HasFallen(&s_players[0]), "parts stay without ragdolls");
+    stand(0, 500, 0);
+    Fighter_FallenLeave(&s_players[0]);
+    step(1);
+    (void)draw();
+    Test_Check(s_part_draws == 3 && !Fighter_HasFallen(&s_players[0]), "its player comes back and the parts stay");
+    s_fade = 1;
+    step(60);
+    (void)draw();
+    Test_Check(s_part_draws == 0 && s_dropped == 3, "their time is over and their models go");
+
+    begin();
+    s_gibs = 2;
+    const Shared_Particle bullet = shot_of(1009, (CVector3){0, 0, 5000});
+    const FighterHit weak = {(const LevelActor *)&bullet, {0, 130, -10}, 100.0f / 256.0f + 20, 0, false};
+    kill(0, &weak);
+    Test_Check(draw() == 1 && s_adopted == 0, "a small overkill leaves the body whole");
+    begin();
+    s_gibs = 2;
+    const FighterHit strong = {(const LevelActor *)&bullet, {0, 130, -10}, 80, 0, false};
+    kill(0, &strong);
+    (void)draw();
+    Test_Check(s_part_draws == 3 && s_bursts == 1, "a great one splits it, with one burst at ENHANCED");
+    Fighter_LevelLeft();
+    Test_Check(s_dropped == 3, "leaving the level takes the parts away");
+
+    begin();
+    s_gibs = 0;
+    s_players[0].roundResetWordB = 1;
+    rocket_kill();
+    Test_Check(draw() == 1 && s_adopted == 0 && !Fighter_KeepsGibBurst(&s_players[0]), "OFF leaves a whole body");
+    s_gibs = 1;
+    Test_Check(Fighter_KeepsGibBurst(&s_players[0]), "ORIGINAL keeps the burst of the cartridge");
+    s_gibs = 3;
+    Test_Check(!Fighter_KeepsGibBurst(&s_players[0]), "HIGH makes its own");
+    s_players[0].actor.type = FRAG_TAG;
+    Test_Check(Fighter_KeepsGibBurst(&s_players[0]), "one that never comes apart keeps it");
+    s_players[0].roundResetWordB = 0;
+    s_players[0].actor.type = 0;
+}
+
 /* More die than the world holds. The oldest body makes room, and nothing stops. */
 static void check_many(void) {
     begin();
@@ -379,6 +530,7 @@ int main(void) {
     check_blast_kill();
     check_life();
     check_none();
+    check_gibs();
     check_many();
     Fighter_FallenBind(NULL);
     motech_jolt_destroy(jolt);

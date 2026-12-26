@@ -1,5 +1,6 @@
 #include "PORT/GAME_AUDIO.H"
 #include "PORT/FIGHTER_BODY.H"
+#include "COMMON/PICKUP_DEFINITIONS.H"
 #include "COMMON/GAMEPLAY_SETTINGS.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/ACTOR_CALLS.H"
@@ -122,7 +123,7 @@ void Playerai_HandlePlayerDeath(struct SharedPlayer *player, void *attacker, s32
     PickupBundleRow *secondAmmoDropRecord;
     u16 ammoDropActorKind;
     u16 deathEffectActorKind;
-    u32 ammoPickupMode;
+    s32 ammoDropRow;
     struct EffectSlot *retiredAmmoPickup;
     void *roundPlayer;
     void *nearestSpawnPoint;
@@ -192,35 +193,10 @@ block_13:
 block_17:
         if (g_gameSettings.local != 0) {
             if ((((struct SharedPlayer *)player)->ammo[0] > 0) || (((struct SharedPlayer *)player)->ammo[1] > 0) || (((struct SharedPlayer *)player)->ammo[2] > 0)) {
-                ammoPickupMode = ((struct SharedPlayer *)player)->playerIndex;
                 hasAmmoDrop = 0;
-                switch (ammoPickupMode) {
-case 0:
-default:
-                    ammoPickupType = ((struct SharedPlayer *)player)->projectileIndex + 3033;
-                    break;
-case 1:
-                    ammoPickupType = ((struct SharedPlayer *)player)->projectileIndex + 3035;
-                    break;
-case 2:
-                    ammoPickupType = ((struct SharedPlayer *)player)->projectileIndex + 3037;
-                    break;
-case 3:
-                    ammoPickupType = ((struct SharedPlayer *)player)->projectileIndex + 3039;
-                    break;
-case 4:
-                    ammoPickupType = ((struct SharedPlayer *)player)->projectileIndex + 3041;
-                    break;
-case 5:
-                    ammoPickupType = ((struct SharedPlayer *)player)->projectileIndex + 3043;
-                    break;
-case 6:
-                    ammoPickupType = ((struct SharedPlayer *)player)->projectileIndex + 3045;
-                    break;
-case 7:
-                    ammoPickupType = ((struct SharedPlayer *)player)->projectileIndex + 3047;
-                    break;
-                }
+                /* The cartridge has 16 ammo packs, two for each of eight players, so more players share them. */
+                ammoPickupType = 3033 + 2 * (player->playerIndex % 8) + player->projectileIndex;
+                ammoDropRow = (player->projectileBase + player->projectileIndex) % PICKUP_BUNDLE_COUNT;
                 Scene_FindModelIdIndex(&g_world, ammoPickupType);
                 existingAmmoPickup = ((struct SharedPlayer *)player)->projectiles[((struct SharedPlayer *)player)->projectileIndex];
                 if (existingAmmoPickup != 0) {
@@ -247,7 +223,7 @@ case 7:
                         }
                         if (firstAmmoDrop != 0) {
                             hasAmmoDrop = 1;
-                            firstAmmoDropRecord = &g_pickupAmmoDefinitions[((struct SharedPlayer *)player)->projectileBase + ((struct SharedPlayer *)player)->projectileIndex];
+                            firstAmmoDropRecord = &g_pickupAmmoDefinitions[ammoDropRow];
                             firstAmmoDropRecord->ammo[0] = (s16) firstAmmoDrop;
                             firstAmmoDropRecord->ammo[1] = 0;
                             firstAmmoDropRecord->ammo[2] = 0;
@@ -262,7 +238,7 @@ case 7:
                         }
                         if (secondAmmoDrop != 0) {
                             hasAmmoDrop = 1;
-                            secondAmmoDropRecord = &g_pickupAmmoDefinitions[((struct SharedPlayer *)player)->projectileBase + ((struct SharedPlayer *)player)->projectileIndex];
+                            secondAmmoDropRecord = &g_pickupAmmoDefinitions[ammoDropRow];
                             secondAmmoDropRecord->ammo[1] = (s16) secondAmmoDrop;
                             secondAmmoDropRecord->ammo[0] = 0;
                             secondAmmoDropRecord->ammo[2] = 0;
@@ -277,7 +253,7 @@ case 7:
                         }
                         if (thirdAmmoDrop != 0) {
                             hasAmmoDrop = 1;
-                            thirdAmmoDropRecord = &g_pickupAmmoDefinitions[((struct SharedPlayer *)player)->projectileBase + ((struct SharedPlayer *)player)->projectileIndex];
+                            thirdAmmoDropRecord = &g_pickupAmmoDefinitions[ammoDropRow];
                             thirdAmmoDropRecord->ammo[2] = (s16) thirdAmmoDrop;
                             thirdAmmoDropRecord->ammo[0] = 0;
                             thirdAmmoDropRecord->ammo[1] = 0;
@@ -368,7 +344,7 @@ case 7:
         }
         G_SoundFlat(530);
         deathEffectActorKind = ((struct SharedPlayer *)player)->actor.type;
-        if ((((struct SharedPlayer *)player)->roundResetWordB != 0) || (deathEffectActorKind == g_playerSpecialModelIds[1]) || (deathEffectActorKind == g_playerSpecialModelIds[2])) {
+        if ((((struct SharedPlayer *)player)->roundResetWordB != 0 && Fighter_KeepsGibBurst(player)) || (deathEffectActorKind == g_playerSpecialModelIds[1]) || (deathEffectActorKind == g_playerSpecialModelIds[2])) {
             spawnVector.x = player->actor.position0.x;
             spawnVector.y = player->actor.position0.y + g_playerDeathHeightOffsets.projectile;
             deathEffectFlags = 1;

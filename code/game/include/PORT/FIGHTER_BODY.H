@@ -42,6 +42,9 @@ bool Fighter_PortraitReady(int number, int seat);
 void Fighter_LeavePortrait(int seat);
 /* Draws a pack character into the bay that g_selectPreviewState names, with its portrait clip. The bay is ready for it. */
 void Fighter_DrawPortrait(int number, int seat);
+/* True while a heavy overkill still shows the burst of the cartridge: g_gibs ORIGINAL, or a fighter that never comes apart
+ * at a level that splits. FIGHTER_FALLEN.c answers it. */
+bool Fighter_KeepsGibBurst(const struct SharedPlayer *player);
 /* Plays a character cue of the look at its chest. False for a base character, so the caller plays the sound of the game. */
 bool Fighter_PlayCue(struct SharedPlayer *player, const char *cue);
 /* The solid triangles whose box meets a box, in metres, counter clockwise from outside. The arrays live until the next call. */

@@ -4,6 +4,9 @@
  *
  * A pack character falls with the ragdoll of its pack. A base character has none, so its ragdoll is made as it dies: the hit
  * boxes of its cartridge model are the bones, and its own death animation pulls them.
+ *
+ * g_gibs at ENHANCED or HIGH splits a fighter that is blown up or killed far past death into five parts instead: each is a
+ * model of its own, cut from the one it showed, and flies as a box in the same world.
  */
 #include <math.h>
 #include <stdint.h>
@@ -26,11 +29,15 @@
 #include "COMMON/WORLD.H"
 #include "PORT/FIGHTER_BODY.H"
 #include "PORT/FIGHTER_FALLEN.H"
+#include "PORT/GAME_AUDIO.H"
 #include "PORT/GAME_FAIL.H"
 #include "PORT/GAME_OPTIONS.H"
 #include "RENDER/GEOMETRY_DRAWPARTS.H"
 #include "RENDER/GEOMETRY_MODEL.H"
 #include "fighter/fighter_force.h"
+#include "fighter/gib_split.h"
+#include "fighter/gore.h"
+#include "particle/PARTICLE_SPAWNEFFECTGROUP.H"
 #include "motech/status.h"
 #include "qcommon/com_seat.h"
 
@@ -44,6 +51,9 @@ extern void Scene_SampleWorldLighting(Shared_World *world, CVector3 *position, S
 extern void Geometry_InvalidateMaterialKeys(void);
 extern void TextLoad_ResetTextureCache(void);
 extern s32 g_playerSpecialModelIds[3];
+extern s32 Player_GetMaxHealth(void *player);
+extern s32 Gobjinst_GetModelRenderMode(void *actor);
+extern CQuatern Graphu64_BuildDirectionQuaternion(f32 *direction);
 
 enum {
     SEATS = COM_SEAT_MAX,
@@ -52,8 +62,25 @@ enum {
     KIND_PARTICLE = 2,
     STATE_BIG_SWING = 8,    /* of a weapon: its second attack. The first is 4 */
     NODE_IN_USE = 0x600,    /* both use flags of a cache node, so marking it in use does nothing */
-    CHARACTER_TAL_SET = 14 /* he rises from his death again */
+    CHARACTER_TAL_SET = 14, /* he rises from his death again */
+    FIGURES = 16,           /* split fighters that lie at once */
+    MODE_METAL = 5,         /* the render mode of a robot */
+    EFFECT_BURST = 100,     /* the burst of the cartridge for a gibbed fighter */
+    EFFECT_BLOOD = 233,     /* the spray of a hit */
+    SOUND_GIB = 2555
 };
+static constexpr uint32_t GIB_KEY = GEOMETRY_PACK_KEY + 0x200000u; /* model keys of the parts, above those of the menu */
+static constexpr float LEAST_THROW = 4.0f; /* metres in a second a part gets */
+static constexpr float MOST_THROW = 14.0f;
+static constexpr float PART_SIDE = 0.04f;   /* metres, the least half side of the box of a part */
+static constexpr float TRAIL_SPEED = 1.5f;  /* metres in a second a part sprays above */
+static constexpr float MARK_SPEED = 2.0f;   /* the least change of velocity that leaves a splat */
+static constexpr float MARK_REACH = 0.8f;   /* metres */
+static constexpr float LAID_AROUND = 2.5f;  /* metres of level under a flying part */
+static constexpr float BOUNDS_UNITS = 150.0f;
+static constexpr float FALL_PER_SECOND = 9.81f;
+static constexpr float SPRAY_SPEED = 300.0f; /* units in a second a puff inherits */
+static constexpr float FAR_METRES = 900.0f;  /* from the origin: no level reaches there */
 static constexpr uint32_t PLAYER_BITS = 0x300000u; /* of the flags of an actor */
 static constexpr float UNITS = FIGHTER_UNITS_PER_METRE;
 static constexpr float FRAME_SECONDS = (float)GAME_TICKS_PER_FRAME / GAME_TICK_HZ;
@@ -117,13 +144,41 @@ typedef struct Life {
     MoTechVec3 where, velocity;
     float most;
     MoTechBlast blast; /* no impulse means none */
+    float taken;       /* points of health all hits of the frame cost */
+    float worst;       /* of one hit, whose weapon says how the parts fly */
+    GoreReaction reaction;
 } Life;
+
+/* One part of a split fighter. No body means it is not there. */
+typedef struct Piece {
+    MoTechBodyId body;
+    uint32_t block[4];
+    CacheResourceNode node;
+    Record record;
+    MoTechVec3 wound, velocity;
+    Shared_ParticleLighting lighting;
+    Box bounds;
+} Piece;
+
+typedef struct Gibbed {
+    SharedPlayer *player; /* who died, until he plays on */
+    SharedPlayer *source; /* the seat its effects come from */
+    Shared_PlayerSettingsRecord record;
+    s8 variation;
+    GoreTier tier;
+    s32 blood; /* the flags of its blood effects */
+    uint32_t frames;
+    float age, start_y;
+    Piece piece[GIB_PARTS];
+} Gibbed;
 
 static const MoTechPhysicsApi *s_physics;
 static FighterDolls *s_dolls;
 static Fallen *s_fallen[FIGHTER_DOLLS_MOST]; /* the oldest first */
 static size_t s_count;
 static Life s_lives[SEATS];
+static Gibbed *s_gibbed[FIGURES];
+static MoTechRng s_rng; /* seeded anew for each level, so a replayed fight throws the same way */
 
 static MoTechVec3 metres(CVector3 v) {
     return motech_vec3(v.x / UNITS, v.y / UNITS, v.z / UNITS);
@@ -152,11 +207,37 @@ static void end_fallen(size_t at) {
     memmove((void *)&s_fallen[at], (void *)&s_fallen[at + 1], (s_count - at) * sizeof *s_fallen);
 }
 
-static void end_all(void) {
-    while (s_count > 0)
+static uint32_t key_of(size_t slot, size_t part) {
+    return GIB_KEY + (uint32_t)(slot * GIB_PARTS + part);
+}
+
+static void end_piece(size_t slot, size_t part) {
+    Piece *piece = &s_gibbed[slot]->piece[part];
+    if (piece->body == 0)
+        return;
+    const MoTechCharacterWorld world = FighterDolls_World(s_dolls);
+    if (world.api->body_destroy(world.world, piece->body) != MOTECH_OK)
+        G_Fatal("Fighter: a part of a body was not there to take away");
+    Geometry_ModelDrop(key_of(slot, part));
+    piece->body = 0;
+}
+
+static void end_gibbed(size_t slot) {
+    if (s_gibbed[slot] == NULL)
+        return;
+    for (size_t part = 0; part < GIB_PARTS; ++part)
+        end_piece(slot, part);
+    free(s_gibbed[slot]);
+    s_gibbed[slot] = NULL;
+}
+
+/* Takes the whole bodies away as ragdolls are switched off. Split fighters stay. */
+static void end_corpses(void) {
+    while (s_count > 0) {
+        if (s_fallen[s_count - 1]->player != NULL)
+            life_of(s_fallen[s_count - 1]->player)->hidden = false;
         end_fallen(s_count - 1);
-    for (int i = 0; i < SEATS; ++i)
-        s_lives[i].hidden = false;
+    }
 }
 
 /* Makes room for one more: the oldest body that rests goes first, then the oldest. */
@@ -171,7 +252,11 @@ static void end_oldest(void) {
 }
 
 void Fighter_LevelLeft(void) {
-    end_all();
+    while (s_count > 0)
+        end_fallen(s_count - 1);
+    for (size_t slot = 0; slot < FIGURES; ++slot)
+        end_gibbed(slot);
+    motech_rng_seed(&s_rng, 1, 1);
     FighterDolls_Destroy(s_dolls);
     s_dolls = NULL;
     memset(s_lives, 0, sizeof s_lives);
@@ -208,6 +293,13 @@ void Fighter_FallenLeave(SharedPlayer *player) {
         s_fallen[i]->player = NULL;
         if (G_OptionInt("g_corpsefade") == 0)
             end_fallen(i);
+    }
+    for (size_t slot = 0; slot < FIGURES; ++slot) {
+        if (s_gibbed[slot] == NULL || s_gibbed[slot]->player != player)
+            continue;
+        s_gibbed[slot]->player = NULL;
+        if (G_OptionInt("g_corpsefade") == 0)
+            end_gibbed(slot);
     }
 }
 
@@ -404,6 +496,21 @@ static FighterForce force_of(const FighterHit *hit, bool *swing) {
     return FighterForce_OfDamage(hit->health, hit->blast);
 }
 
+static GoreReaction reaction_of(const FighterHit *hit, const FighterForce *force, bool swing) {
+    uint32_t effect = 0;
+    int32_t weapon = -1;
+    if (hit->damager->kind == KIND_PARTICLE) {
+        effect = ((const Shared_Particle *)hit->damager)->inst.type;
+        const FighterForceRow *row = FighterForce_OfEffect(effect);
+        if (row != NULL)
+            weapon = row->weapon;
+    }
+    const SharedPlayer *striker = striker_of(hit->damager);
+    if (weapon < 0 && striker != NULL)
+        weapon = striker->selectedWeapon;
+    return Gore_ReactionOf(effect, weapon, swing, force->blast);
+}
+
 /* The velocity a hit gives a fighter whose middle is at a place: along the flight of a projectile, and away from the one
  * who swings. */
 static MoTechVec3 throw_of(const FighterHit *hit, const FighterForce *force, bool swing, MoTechVec3 middle) {
@@ -438,7 +545,14 @@ void Fighter_NoteHit(SharedPlayer *victim, const FighterHit *hit) {
     Life *life = life_of(victim);
     bool swing;
     const FighterForce force = force_of(hit, &swing);
-    if (Fighter_HasFallen(victim) || !(force.speed > 0.0f))
+    if (Fighter_HasFallen(victim))
+        return;
+    life->taken += hit->health;
+    if (hit->health >= life->worst) {
+        life->worst = hit->health;
+        life->reaction = reaction_of(hit, &force, swing);
+    }
+    if (!(force.speed > 0.0f))
         return;
     const MoTechVec3 middle = middle_of(victim);
     life->struck = true;
@@ -510,16 +624,29 @@ bool Fighter_FallenStops(const Shared_Particle *shot, CVector3 from, CVector3 to
 
 /* ---- the life of a body ---- */
 
-/* A gibbed fighter, one that carries the frag tag and one that rises again leave no body. */
-static bool leaves_body(const SharedPlayer *player) {
+static GoreTier tier_now(void) {
+    GoreTier tier;
+    const int level = G_OptionInt("g_gibs");
+    if (Gore_Tier(level, &tier) != MOTECH_OK)
+        G_Fatal("g_gibs holds %d, which is no gib level", level);
+    return tier;
+}
+
+/* One that carries the frag tag and one that rises again leave nothing behind. */
+static bool mortal_body(const SharedPlayer *player) {
     const Shared_PlayerSettingsRecord *record = player->record;
     const u16 type = player->actor.type;
-    if (player->roundResetWordB != 0 || type == g_fragTagModelId || type == g_playerSpecialModelIds[1] ||
+    if (type == g_fragTagModelId || type == g_playerSpecialModelIds[1] ||
         type == g_playerSpecialModelIds[2])
         return false;
     if (g_gameSettings.counters.enabled != 0 && record->character == CHARACTER_TAL_SET)
         return false;
     return record->fragTagEnabled == 0 || g_gameSettings.counters.m_bFragTagOn == 0;
+}
+
+bool Fighter_KeepsGibBurst(const SharedPlayer *player) {
+    const GoreTier tier = tier_now();
+    return tier.stock || (tier.split && !mortal_body(player));
 }
 
 /* Fills what a body falls with. False when the player shows no model that can. */
@@ -644,12 +771,277 @@ static bool keep_fallen(Fallen *fallen, int fade) {
     return true;
 }
 
+/* ---- split fighters ---- */
+
+static void spray(const Gibbed *gibbed, s32 kind, MoTechVec3 at, MoTechVec3 way) {
+    MoTechVec3 aim = {0.0f, 1.0f, 0.0f};
+    if (motech_vec3_length(way) > 0.0f)
+        aim = motech_vec3_normalize(way);
+    f32 direction[3] = {aim.x, aim.y, aim.z};
+    const CQuatern turn = Graphu64_BuildDirectionQuaternion(direction);
+    const CVector3 inherited = {aim.x * SPRAY_SPEED, aim.y * SPRAY_SPEED, aim.z * SPRAY_SPEED};
+    (void)Particle_SpawnEffectGroup((struct EffectSystem *)&g_world.batchSlotPool, gibbed->source, gibbed->source, 0, NULL,
+                                    kind, inherited, turn, units(at), 0, -1, gibbed->blood);
+}
+
+/* The colour of the cut flesh: BLOOD COLOR, and dark oil for a robot or with CENSORED MODELS. */
+static void paint_wounds(Gibbed *gibbed, SharedPlayer *player, float color[4]) {
+    static const float colors[4][4] = {
+        {0.45f, 0.02f, 0.02f, 1.0f}, {0.08f, 0.35f, 0.05f, 1.0f}, {0.22f, 0.2f, 0.2f, 1.0f}, {0.05f, 0.04f, 0.03f, 1.0f}};
+    const bool oil = G_OptionToggle("g_censoredModels") || Gobjinst_GetModelRenderMode(player) == MODE_METAL;
+    gibbed->blood = oil ? 3 : 1;
+    unsigned chosen = 3;
+    if (!oil)
+        chosen = g_gameSettings.bloodMode < 2 ? g_gameSettings.bloodMode : 2;
+    memcpy(color, colors[chosen], sizeof colors[chosen]);
+}
+
+/* The models of the parts, from the pose the fighter shows as it dies. */
+static void cut_fighter(const Fallen *shape, SharedPlayer *player, const float color[4], GibCut *cut) {
+    static float posed[MOTECH_SKELETON_MAX_JOINTS][16];
+    static Record records[MOTECH_SKELETON_MAX_JOINTS];
+    static int32_t parents[MOTECH_SKELETON_MAX_JOINTS];
+    static MoTechVec3 joints[MOTECH_SKELETON_MAX_JOINTS];
+    const uint32_t count = shape->look.source->joint_count;
+    const Record *shown = records;
+    if (shape->look.rig != NULL)
+        Fighter_LookRecords(&shape->look, shape->look.current, records);
+    else
+        shown = records_of(player);
+    for (uint32_t i = 0; i < count; ++i) {
+        Graphu64_UnpackFixedMatrix(posed[i], (void *)shown[i]);
+        parents[i] = shape->look.source->joints[i].parent;
+        joints[i] = shape->look.current[i].position;
+    }
+    const float yaw = player->actor.yaw + 3.14159265f;
+    GibSource source = {.model = Geometry_ModelPack(shape->key),
+                        .posed = (const float (*)[16])posed,
+                        .parents = parents,
+                        .joints = joints,
+                        .bone_count = count,
+                        .units = UNITS,
+                        .right = {cosf(yaw), 0.0f, -sinf(yaw)}};
+    memcpy(source.cap_color, color, sizeof source.cap_color);
+    check(Gib_Cut(&source, cut), "the cut");
+}
+
+static GoreBlow blow_of(const Life *life, const GoreTier *tier) {
+    GoreBlow blow = {.reaction = life->reaction != 0 ? life->reaction : GORE_ALONG,
+                     .direction = life->velocity,
+                     .origin = life->blast.center};
+    float speed = fmaxf(motech_vec3_length(life->velocity), life->blast.impulse);
+    speed = fminf(fmaxf(speed, LEAST_THROW), MOST_THROW);
+    blow.speed = tier->spray_every == 1 ? speed * 1.25f : speed; /* HIGH throws harder */
+    return blow;
+}
+
+/* Throws the parts that have a model and gives each its place in the draw. */
+static void throw_parts(size_t slot, GibCut *cut, const GoreBlow *blow) {
+    Gibbed *gibbed = s_gibbed[slot];
+    MoTechBodyDesc body = {.shape = MOTECH_SHAPE_BOX,
+                           .motion = MOTECH_MOTION_FREE,
+                           .size = {PART_SIDE, PART_SIDE, PART_SIDE},
+                           .rotation = motech_quat_identity(),
+                           .mass = FIGHTER_NOMINAL_MASS,
+                           .friction = 0.8f,
+                           .bounce = 0.35f,
+                           .damping = 0.05f,
+                           .spin_damping = 0.2f,
+                           .fast = 1};
+    FighterDolls_PartBody(&body);
+    GoreThrows throws;
+    check(Gore_Plan(blow, cut->boxes, &body, &s_rng, &throws), "the plan of the parts");
+    const MoTechCharacterWorld world = FighterDolls_World(Fighter_FallenWorld());
+    for (size_t i = 0; i < throws.count; ++i) {
+        const size_t part = throws.part[i];
+        Piece *piece = &gibbed->piece[part];
+        check(motech_gib_spawn(world.api, world.world, &throws.list[i], &piece->body), "the throw of a part");
+        piece->wound = cut->wounds[part];
+        piece->velocity = motech_vec3_scale(throws.list[i].impulse, 1.0f / throws.list[i].body.mass);
+        const uint32_t key = key_of(slot, part);
+        Geometry_ModelAdopt(key, &cut->models[part]);
+        Geometry_ModelBlockWrite(piece->block, key);
+        piece->node = (CacheResourceNode){.data = piece->block, .references = 1, .flags = NODE_IN_USE};
+    }
+}
+
+/* The exit burst where the hit left, and a jet out of every wound. */
+static void burst(const Gibbed *gibbed, const GibCut *cut, const GoreBlow *blow) {
+    const MoTechVec3 middle = cut->boxes[GIB_TORSO].center;
+    spray(gibbed, EFFECT_BURST, middle, blow->direction);
+    if (gibbed->tier.spray_every == 1)
+        spray(gibbed, EFFECT_BURST, middle, (MoTechVec3){0.0f, 1.0f, 0.0f});
+    for (size_t part = GIB_HEAD; part < GIB_PARTS; ++part) {
+        if (cut->boxes[part].drawn)
+            spray(gibbed, EFFECT_BLOOD, motech_vec3_add(cut->boxes[part].center, cut->wounds[part]), cut->wounds[part]);
+    }
+}
+
+/* A free place, or that of the oldest split fighter. */
+static size_t gib_slot(void) {
+    size_t oldest = 0;
+    for (size_t slot = 0; slot < FIGURES; ++slot) {
+        if (s_gibbed[slot] == NULL)
+            return slot;
+        if (s_gibbed[slot]->age > s_gibbed[oldest]->age)
+            oldest = slot;
+    }
+    end_gibbed(oldest);
+    return oldest;
+}
+
+/* False when the player shows no model that can come apart. */
+static bool come_apart(SharedPlayer *player, Life *life, const GoreTier *tier) {
+    Fallen shape = {0};
+    if (!dress_fallen(&shape, player, life->place))
+        return false;
+    const size_t slot = gib_slot();
+    Gibbed *gibbed = calloc(1, sizeof *gibbed);
+    if (gibbed == NULL)
+        G_Fatal("Fighter: no memory for the parts of a body");
+    *gibbed = (Gibbed){.player = player,
+                       .source = player,
+                       .record = *player->record,
+                       .variation = player->actor.renderPass,
+                       .tier = *tier,
+                       .start_y = player->actor.position0.y};
+    s_gibbed[slot] = gibbed;
+    float color[4];
+    paint_wounds(gibbed, player, color);
+    GibCut cut;
+    cut_fighter(&shape, player, color, &cut);
+    free(shape.base);
+    const GoreBlow blow = blow_of(life, tier);
+    throw_parts(slot, &cut, &blow);
+    burst(gibbed, &cut, &blow);
+    if (player->roundResetWordB == 0) /* the game played it already for a heavy overkill */
+        G_SoundAt(SOUND_GIB, player->actor.position0, -1);
+    life->hidden = true;
+    return true;
+}
+
+static bool splits(SharedPlayer *player, const Life *life, const GoreTier *tier) {
+    if (player->roundResetWordB != 0)
+        return tier->split;
+    const float past = life->taken * 256.0f - (float)life->health; /* health counts in 256ths of a point */
+    return Gore_Splits(tier, life->reaction, past / (float)Player_GetMaxHealth(player));
+}
+
+static void die(SharedPlayer *player, Life *life, bool ragdoll) {
+    if (!mortal_body(player))
+        return;
+    const GoreTier tier = tier_now();
+    if (splits(player, life, &tier) && come_apart(player, life, &tier))
+        return;
+    if (ragdoll && !(tier.stock && player->roundResetWordB != 0))
+        fall(player, life);
+}
+
+/* Lays the level under every part that moves, before the world steps. */
+static void lay_under_parts(void) {
+    const MoTechCharacterWorld world = FighterDolls_World(s_dolls);
+    for (size_t slot = 0; slot < FIGURES; ++slot) {
+        for (size_t part = 0; s_gibbed[slot] != NULL && part < GIB_PARTS; ++part) {
+            const MoTechBodyId body = s_gibbed[slot]->piece[part].body;
+            MoTechBodyState state;
+            if (body == 0)
+                continue;
+            check(world.api->body_state(world.world, body, &state), "the place of a part");
+            if (motech_vec3_largest(state.position) >= FAR_METRES)
+                end_piece(slot, part); /* it left every level */
+            else if (state.resting == 0)
+                check(FighterDolls_Near(s_dolls, state.position, LAID_AROUND), "the ground of a part");
+        }
+    }
+}
+
+/* The record the part is drawn with: the turn and place of its body. */
+static void show_piece(Piece *piece, const MoTechBodyState *state, float sunk) {
+    const CVector3 at = units(motech_vec3(state->position.x, state->position.y - sunk, state->position.z));
+    float m[16] = {[12] = at.x, [13] = at.y, [14] = at.z, [15] = 1.0f};
+    static const MoTechVec3 axes[3] = {{1.0f, 0.0f, 0.0f}, {0.0f, 1.0f, 0.0f}, {0.0f, 0.0f, 1.0f}};
+    for (size_t column = 0; column < 3; ++column) {
+        const MoTechVec3 axis = motech_quat_rotate(state->rotation, axes[column]);
+        m[column * 4] = axis.x;
+        m[column * 4 + 1] = axis.y;
+        m[column * 4 + 2] = axis.z;
+    }
+    GraphU64_PackFixedMatrix(m, piece->record);
+    piece->bounds = (Box){{at.x - BOUNDS_UNITS, at.y - BOUNDS_UNITS, at.z - BOUNDS_UNITS},
+                          {at.x + BOUNDS_UNITS, at.y + BOUNDS_UNITS, at.z + BOUNDS_UNITS}};
+    CVector3 middle = at;
+    Scene_SampleWorldLighting(&g_world, &middle, &piece->lighting);
+}
+
+/* The trail of a flying part and the splat where it strikes. */
+static void bleed(const Gibbed *gibbed, const Piece *piece, const MoTechBodyState *state) {
+    const bool sprays = gibbed->age < gibbed->tier.spray_seconds && gibbed->frames % gibbed->tier.spray_every == 0;
+    if (sprays && motech_vec3_length(state->velocity) > TRAIL_SPEED) {
+        const MoTechVec3 out = motech_quat_rotate(state->rotation, piece->wound);
+        spray(gibbed, EFFECT_BLOOD, motech_vec3_add(state->position, out), out);
+    }
+    const GoreBounce bounce = {.before = piece->velocity,
+                               .after = state->velocity,
+                               .position = state->position,
+                               .fall = FALL_PER_SECOND * FRAME_SECONDS,
+                               .min_speed = MARK_SPEED,
+                               .reach = MARK_REACH,
+                               .mask = FighterDolls_LevelGroup()};
+    const MoTechCharacterWorld world = FighterDolls_World(s_dolls);
+    MoTechRayHit hit;
+    const int struck = Gore_Splat(&world, &bounce, &hit);
+    check(struck, "the splat of a part");
+    if (struck == 1)
+        spray(gibbed, EFFECT_BLOOD, hit.point, hit.normal);
+}
+
+/* The parts lie as long as whole bodies do, and sink the same way. */
+static void keep_gibbed(size_t slot, int fade) {
+    Gibbed *gibbed = s_gibbed[slot];
+    gibbed->age += FRAME_SECONDS;
+    const float left = (float)fade - gibbed->age;
+    if (fade > 0 && left <= 0.0f) {
+        end_gibbed(slot);
+        return;
+    }
+    const float sunk = fade > 0 && left < SINK_SECONDS ? SINK_METRES * (1.0f - left / SINK_SECONDS) : 0.0f;
+    const MoTechCharacterWorld world = FighterDolls_World(s_dolls);
+    bool any = false;
+    for (size_t part = 0; part < GIB_PARTS; ++part) {
+        Piece *piece = &gibbed->piece[part];
+        if (piece->body == 0)
+            continue;
+        MoTechBodyState state;
+        check(world.api->body_state(world.world, piece->body, &state), "the place of a part");
+        if (state.position.y < gibbed->start_y / UNITS - LOST_METRES || !Geometry_ModelHeld(key_of(slot, part))) {
+            end_piece(slot, part);
+            continue;
+        }
+        if (state.resting == 0)
+            bleed(gibbed, piece, &state);
+        piece->velocity = state.velocity;
+        show_piece(piece, &state, sunk);
+        any = true;
+    }
+    ++gibbed->frames;
+    if (!any)
+        end_gibbed(slot);
+}
+
+static bool any_gibbed(void) {
+    for (size_t slot = 0; slot < FIGURES; ++slot) {
+        if (s_gibbed[slot] != NULL)
+            return true;
+    }
+    return false;
+}
+
 /* Starts the bodies of those who died in this frame and keeps what the next one compares with. */
-static void watch_players(bool on) {
+static void watch_players(bool ragdoll) {
     for (SharedPlayer *player = g_transientPlayerList; player != NULL; player = player->next) {
         Life *life = life_of(player);
-        if (on && life->player == player && life->health > 0 && player->health == 0 && leaves_body(player))
-            fall(player, life);
+        if (life->player == player && life->health > 0 && player->health == 0)
+            die(player, life, ragdoll);
         *life = (Life){.player = player, .health = player->health, .place = player->actor.position0,
                        .hidden = life->hidden && player->health == 0};
     }
@@ -659,19 +1051,38 @@ void Fighter_FallenStep(void) {
     const bool on = G_OptionToggle("g_ragdoll");
     const int fade = G_OptionInt("g_corpsefade");
     if (!on)
-        end_all();
+        end_corpses();
     watch_players(on);
-    if (s_count == 0)
+    if (s_count == 0 && !any_gibbed())
         return;
     for (size_t i = 0; i < s_count; ++i) {
         drive_fallen(s_fallen[i]);
         s_fallen[i]->age += FRAME_SECONDS;
         s_fallen[i]->quiet -= FRAME_SECONDS;
     }
+    lay_under_parts();
     check(FighterDolls_Step(s_dolls, FRAME_SECONDS), "the step");
     for (size_t i = s_count; i-- > 0;) {
         if (!keep_fallen(s_fallen[i], fade))
             end_fallen(i);
+    }
+    for (size_t slot = 0; slot < FIGURES; ++slot) {
+        if (s_gibbed[slot] != NULL)
+            keep_gibbed(slot, fade);
+    }
+}
+
+static void draw_gibbed(GameplayCamera *view, Gibbed *gibbed) {
+    for (size_t part = 0; part < GIB_PARTS; ++part) {
+        Piece *piece = &gibbed->piece[part];
+        if (piece->body == 0 || Visdata_TestBoxAgainstFrustum((void *)&view->clipPlanes, &piece->bounds) == 0)
+            continue;
+        Geometry_InvalidateMaterialKeys();
+        TextLoad_ResetTextureCache();
+        Geometry_PoseOwner(piece);
+        Geometry_DrawFallenParts((void **)&piece->node, &gibbed->record, piece->record, &piece->lighting,
+                                 gibbed->variation);
+        Geometry_PoseOwner(NULL);
     }
 }
 
@@ -686,5 +1097,9 @@ void Fighter_DrawFallen(GameplayCamera *view) {
         Geometry_DrawFallenParts((void **)&fallen->node, &fallen->record, fallen->records, &fallen->lighting,
                                  fallen->variation);
         Geometry_PoseOwner(NULL);
+    }
+    for (size_t slot = 0; slot < FIGURES; ++slot) {
+        if (s_gibbed[slot] != NULL)
+            draw_gibbed(view, s_gibbed[slot]);
     }
 }

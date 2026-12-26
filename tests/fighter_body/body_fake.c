@@ -28,6 +28,11 @@ CVector3 Fighter_GunShift(const struct LevelActor *actor, int bone) {
     return (CVector3){0, 0, 0};
 }
 
+__attribute__((weak)) bool Fighter_KeepsGibBurst(const struct SharedPlayer *player) {
+    (void)player;
+    return true;
+}
+
 /* Weak, so a test of a character that does not load has its own answer. */
 __attribute__((weak)) bool Fighter_Ready(int number) {
     (void)number;

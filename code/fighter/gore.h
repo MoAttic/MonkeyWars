@@ -1,0 +1,76 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/**
+ * @module Gore: what each level of the gib setting does, how a killing weapon throws the five parts of a fighter and where a
+ * bouncing part leaves a splat. Every draw comes from the generator of the caller, so the same fight throws the same way. It
+ * works in metres. A status is MOTECH_OK or a negative MoTechStatus.
+ */
+#ifndef GORE_H
+#define GORE_H
+
+#include <stdint.h>
+
+#include "fighter/gib_split.h"
+#include "motech/character_blend.h"
+#include "motech/gib.h"
+#include "motech/rng.h"
+
+/* The levels of g_gibs, in the order of its row in the options. */
+typedef enum GoreLevel { GORE_OFF, GORE_ORIGINAL, GORE_ENHANCED, GORE_HIGH, GORE_LEVELS } GoreLevel;
+
+typedef struct GoreTier {
+    bool stock;          /* the burst of the cartridge stays */
+    bool split;          /* a fighter comes apart */
+    float overkill;      /* the damage past death that splits, as a share of full health */
+    float spray_seconds; /* how long a severed joint sprays */
+    uint32_t spray_every; /* built frames from one puff of a trail to the next */
+} GoreTier;
+
+int Gore_Tier(int level, GoreTier *out);
+
+/* How a killing weapon throws the parts. */
+typedef enum GoreReaction {
+    GORE_ALONG = 1,  /* a bullet or a bolt: the way it flew */
+    GORE_SCATTER,    /* the shotgun: the way it flew, wide apart */
+    GORE_SLASH,      /* a blade or a hammer: up and turning */
+    GORE_BLAST,      /* an explosion: away from its middle */
+    GORE_HEAD_FIRST, /* the Cerebral Bore: the head bursts away and the rest drops */
+    GORE_SHATTER     /* the Freeze Gun: it breaks apart where it stands */
+} GoreReaction;
+
+/* effect is the number of the projectile, 0 without one. weapon is the index of the weapon, -1 when it is not known. */
+GoreReaction Gore_ReactionOf(uint32_t effect, int32_t weapon, bool swing, bool blast);
+/* An explosion and the Bore split a fighter at every level that splits. Any other kill splits once its damage past death
+ * reaches the share of the tier. */
+bool Gore_Splits(const GoreTier *tier, GoreReaction reaction, float overkill_share);
+
+typedef struct GoreBlow {
+    GoreReaction reaction;
+    MoTechVec3 direction; /* of the hit. Zero when it had none */
+    MoTechVec3 origin;    /* the middle of an explosion */
+    float speed;          /* what it gives a part, in metres in a second */
+} GoreBlow;
+
+typedef struct GoreThrows {
+    MoTechGibThrow list[GIB_PARTS];
+    uint8_t part[GIB_PARTS];
+    size_t count;
+} GoreThrows;
+
+/* The throws of the parts that have a triangle. body is a FREE box whose mass is that of the whole fighter and whose size is
+ * the least half side of a part. A refused call writes nothing and draws nothing. */
+int Gore_Plan(const GoreBlow *blow, const GibBox boxes[GIB_PARTS], const MoTechBodyDesc *body, MoTechRng *rng,
+              GoreThrows *out);
+
+typedef struct GoreBounce {
+    MoTechVec3 before, after; /* the velocity on both sides of one step */
+    MoTechVec3 position;
+    float fall;       /* what gravity added to the velocity downward in the step */
+    float min_speed;  /* the least change that marks */
+    float reach;      /* how far the surface is looked for */
+    uint32_t mask;    /* the collision group of the level */
+} GoreBounce;
+
+/* 1 and the point and normal of the surface when a part struck one in the step, 0 otherwise. */
+int Gore_Splat(const MoTechCharacterWorld *world, const GoreBounce *bounce, MoTechRayHit *out);
+
+#endif

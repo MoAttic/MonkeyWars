@@ -32,6 +32,8 @@ int FighterDolls_Near(FighterDolls *dolls, MoTechVec3 place, float reach);
 /* The world for a ray at the level, and the collision group the level is in. */
 MoTechCharacterWorld FighterDolls_World(const FighterDolls *dolls);
 uint32_t FighterDolls_LevelGroup(void);
+/* Sets the collision groups of a part of a split fighter: it touches the level alone. */
+void FighterDolls_PartBody(MoTechBodyDesc *body);
 
 typedef struct FighterFall {
     /* it outlives the ragdoll */

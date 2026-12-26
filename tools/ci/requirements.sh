@@ -33,9 +33,14 @@ LC_ALL=C awk -v kind="$kind" -v wanted="$*" '
     NF == 0 { next }
     NF != 3 { bad("expected role kind item"); next }
     $1 !~ /^[a-z][a-z0-9_-]*$/ { bad("bad role " $1); next }
-    $2 != "apt" && $2 != "llvm" && $2 != "toolchain" && $2 != "dep" { bad("unknown kind " $2); next }
+    $2 != "apt" && $2 != "llvm" && $2 != "toolchain" && $2 != "dep" && $2 != "tool" && $2 != "module" { bad("unknown kind " $2); next }
     ($1, $2, $3) in seen { bad("listed twice: " $1 " " $2 " " $3); next }
     { seen[$1, $2, $3] = 1; value = $3 }
+    # What a build machine must have is for whoever picks the machine: it is checked here and never printed.
+    $2 == "tool" || $2 == "module" {
+        if ($3 !~ /^[A-Za-z0-9][A-Za-z0-9._+-]*$/) bad("bad " $2 " name " $3)
+        next
+    }
     $2 == "apt" && $3 !~ /^[a-z0-9][a-z0-9+.-]+(:i386)?$/ { bad("bad package name " $3); next }
     $2 == "llvm" {
         value = carrier($3)

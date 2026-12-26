@@ -43,13 +43,17 @@ refuse_line 'base llvm lldb'
 refuse_line 'base toolchain llvm'
 refuse_line 'base toolchain llvm=24'
 refuse_line 'base dep SDL3=https://example.com/SDL.git@main'
+refuse_line 'base tool'
+refuse_line 'base tool cmake,ninja'
+refuse_line 'base module a/b'
+refuse_line 'base module zlib\nbase module zlib'
 printf 'base apt git\n' > "$tmp/fake/requirements.txt"
 if fake apt base > /dev/null; then bad "the helper accepts a file with no LLVM pin"; fi
-printf '# comment\n\n%s\nbase apt git # why\nmore apt git\nmore apt g++-x\nbase llvm clang\nbase llvm clang++\nbase llvm libclang-rt\n' \
+printf '# comment\n\n%s\nbase apt git # why\nmore apt git\nmore apt g++-x\nbase llvm clang\nbase llvm clang++\nbase llvm libclang-rt\nbase tool cmake\nbase module gtk+-3.0\n' \
     "$good" > "$tmp/fake/requirements.txt"
 [ "$(fake apt base more | tr '\n' ' ')" = 'git g++-x ' ] || bad "the helper does not print each package once, in order"
 [ "$(fake llvm base | tr '\n' ' ')" = 'clang-23 libclang-rt-23-dev ' ] || bad "the helper does not version the LLVM packages"
-for args in 'apt none' 'apt base none' 'llvm more' 'toolchain none' 'dep none' 'apt' 'pip base' 'toolchain llvm llvm'; do
+for args in 'apt none' 'apt base none' 'llvm more' 'toolchain none' 'dep none' 'apt' 'pip base' 'toolchain llvm llvm' 'tool base' 'module base'; do
     # shellcheck disable=SC2086
     if out=$(fake $args); then bad "the helper accepts: $args"; fi
     [ -z "$out" ] || bad "the helper prints packages for: $args"

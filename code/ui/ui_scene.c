@@ -1430,8 +1430,8 @@ static int draw_bars(const UI_Assets *assets, const MoTechRendererApi *r, const 
 }
 
 /**
- * Draws a fill: one rectangle of the fade color or of the gold, or for a fill that fades down one strip for each row of cells, each a step
- * clearer than the one above it.
+ * Draws a fill: one rectangle of the fade color, of the gold or of its own colour, or for a fill that fades down one strip for
+ * each row of cells, each a step clearer than the one above it.
  * @return a MoTechStatus
  * @param r the r
  * @param theme the theme
@@ -1440,7 +1440,8 @@ static int draw_bars(const UI_Assets *assets, const MoTechRendererApi *r, const 
 static int draw_fill(const MoTechRendererApi *r, const MwuiTheme *theme, const MwuiBox *box)
 {
     const MwuiRect rc = box->rect;
-    MoTechColor color = color_of(theme->color[box->node->gold ? MWUI_COLOR_GOLD : MWUI_COLOR_FADE]);
+    MoTechColor color = color_of(box->node->rgb ? 0xFF000000u | box->node->rgb
+                                                : theme->color[box->node->gold ? MWUI_COLOR_GOLD : MWUI_COLOR_FADE]);
     color.a = blend_alpha(color.a, box->node);
     if (!has_area(rc))
         return MOTECH_OK;

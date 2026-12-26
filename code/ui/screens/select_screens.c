@@ -252,6 +252,21 @@ static MwuiCells wide_bay(int seat, int percent) {
 
 /** The badge of a player: its side, how far it stands in from the top and the inner edge of the bay, and the pips under it. */
 enum { PLAYER_BADGE = 10, PLAYER_BADGE_IN = 4, PIP = 3, PIP_STEP = 4 };
+/** The widths of the rim of a badge and of its bar, in cells. */
+static const float k_badge_rim = 0.5f, k_badge_bar = 1.5f;
+
+/** The colours of the badge of a player, the bars by seat, as 0xRRGGBB, and the bank of the thin font of its number. */
+static const struct {
+    uint32_t plate;
+    uint32_t rim;
+    uint32_t bar[UI_SELECT_PLAYERS];
+    int number;
+} k_badge = {
+    .plate = 0x23272E,
+    .rim = 0x8A919C,
+    .bar = {0xE03A44, 0x2EC27E, 0x4092F5, 0xF2B830},
+    .number = UI_FONT_STYLE_THIN_WHITE,
+};
 
 /**
  * Finds the box of the badge of a player, in the corner of the bay at its top and on the side of the grid.
@@ -265,22 +280,21 @@ static MwuiCells player_badge_cells(int seat, MwuiCells bay) {
 }
 
 /**
- * Adds a tile in the colour of a player. The archive has the colour in the costume badges, whose left end is plain.
+ * Adds a solid box of one colour to a seat.
  * @param page The page.
  * @param seat The seat.
  * @param cells The box.
+ * @param rgb The colour.
  * @param alpha The draw alpha.
  */
-static void add_seat_colour(PageNodes *page, int seat, MwuiCells cells, int alpha) {
-    static const char *const badges[UI_SELECT_PLAYERS][UI_SELECT_COSTUMES] = UI_ART_COSTUMES;
-    MwuiNode tile = picture(badges[seat][0], cells, alpha);
-    tile.part = (MwuiCells){1, 1, 4, 6};
-    add_seat(page, seat, tile);
+static void add_colour(PageNodes *page, int seat, MwuiCells cells, uint32_t rgb, int alpha) {
+    add_seat(page, seat, (MwuiNode){.kind = MWUI_FILL, .rgb = rgb, .alpha = alpha, .cells = cells});
 }
 
 /**
- * Adds the badge of a player to its bay: the number of the player on its colour. The numbers of the archive's badges count
- * costumes and end at 3, so the number comes from the font.
+ * Adds the badge of a player to its bay: a dark metal plate in a rim, a thin bar in the colour of the player along the edge
+ * of the bay it is docked to and the number of the player beside the bar. The numbers of the archive's badges count costumes
+ * and end at 3, so the number comes from the font.
  * @param page The page.
  * @param seat The seat.
  * @param bay The bay.
@@ -288,9 +302,20 @@ static void add_seat_colour(PageNodes *page, int seat, MwuiCells cells, int alph
 static void add_player_badge(PageNodes *page, int seat, MwuiCells bay) {
     static const char *const numbers[UI_SELECT_PLAYERS] = {"=1", "=2", "=3", "=4"};
     const MwuiCells at = player_badge_cells(seat, bay);
-    add_seat_colour(page, seat, at, BADGE_ALPHA_CHOSEN);
+    const MwuiCells plate = {at.x + k_badge_rim, at.y + k_badge_rim, at.w - 2.0f * k_badge_rim, at.h - 2.0f * k_badge_rim};
+    MwuiCells bar = plate, number = plate;
+    bar.w = k_badge_bar;
+    number.w -= k_badge_bar;
+    if (seat_is_right(seat)) {
+        number.x += k_badge_bar;
+    } else {
+        bar.x += number.w;
+    }
+    add_colour(page, seat, at, k_badge.rim, BADGE_ALPHA_CHOSEN);
+    add_colour(page, seat, plate, k_badge.plate, BADGE_ALPHA_CHOSEN);
+    add_colour(page, seat, bar, k_badge.bar[seat], BADGE_ALPHA_CHOSEN);
     add_seat(page, seat, (MwuiNode){.kind = MWUI_LABEL, .text_key = numbers[seat], .bare = 1, .thin = 1,
-                                    .bank = UI_FONT_STYLE_THIN_WHITE, .align = MWUI_ALIGN_CENTRE, .cells = at});
+                                    .bank = k_badge.number, .align = MWUI_ALIGN_CENTRE, .cells = number});
 }
 
 /**
@@ -308,8 +333,8 @@ static void add_costume_pips(PageNodes *page, int seat, MwuiCells bay, int worn,
     for (int i = 0; count > 1 && i < count; i++) {
         const float x = seat_is_right(seat) ? badge.x + (float)(PIP_STEP * i)
                                             : badge.x + badge.w - PIP - (float)(PIP_STEP * (count - 1 - i));
-        add_seat_colour(page, seat, (MwuiCells){x, badge.y + badge.h + 1.0f, PIP, PIP},
-                        i == worn ? BADGE_ALPHA_CHOSEN : BADGE_ALPHA_IDLE);
+        add_colour(page, seat, (MwuiCells){x, badge.y + badge.h + 1.0f, PIP, PIP}, k_badge.bar[seat],
+                   i == worn ? BADGE_ALPHA_CHOSEN : BADGE_ALPHA_IDLE);
     }
 }
 

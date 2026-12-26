@@ -36,7 +36,7 @@
 #include "../ui_screen.h"
 
 /** The archive has 201 pictures. The fixture font is wider than any letter of the cartridge fonts: 9 pixels less 2 of spacing. */
-enum { RECORDS = 201, PICTURE = 8, GLYPH_W = 9, GLYPH_CELL = 12, FONT_LINE = 10, FONT_BANKS = 7, MAX_IDS = 512 };
+enum { RECORDS = 201, PICTURE = 8, GLYPH_W = 9, GLYPH_CELL = 12, FONT_LINE = 10, FONT_BANKS = 7, MAX_IDS = 512, MAX_FILLS = 2048 };
 enum { CAST = UI_SELECT_PACK_PAGE + 1 };      /* one pack character more than a page holds */
 enum { PORTRAITS = 2 * UI_SELECT_PACK_PAGE }; /* the pack portraits of two full pages */
 
@@ -53,6 +53,11 @@ static struct {
     MwuiRect rock;          /* the box around every quad of the rock */
     MwuiRect icon[PORTRAITS]; /* the box of the portrait of each pack character */
     MwuiRect veil[2];         /* the box around every quad of the left and the right veil */
+    struct {
+        MwuiRect at;
+        uint32_t rgb;
+    } fill[MAX_FILLS]; /* the solid quads, in draw order */
+    int fills;
 } s_drawn;
 
 static const uint8_t *s_rock; /* the pixels of the rock the backdrop draws */
@@ -130,8 +135,15 @@ static int r_quad(void *self, const MoTechQuad *quad) {
     Test_Check(glyph ? quad->dst.w >= 0.0f && quad->dst.h >= 0.0f : quad->dst.w > 0.0f && quad->dst.h > 0.0f,
                "every picture and fill has a size");
     s_drawn.quads++;
-    if (!quad->image)
+    if (!quad->image) {
+        if (s_drawn.fills < MAX_FILLS) {
+            s_drawn.fill[s_drawn.fills].at =
+                (MwuiRect){quad->dst.x, quad->dst.y, quad->dst.x + quad->dst.w, quad->dst.y + quad->dst.h};
+            s_drawn.fill[s_drawn.fills++].rgb =
+                (uint32_t)quad->color.r << 16 | (uint32_t)quad->color.g << 8 | quad->color.b;
+        }
         return MOTECH_OK;
+    }
     s_drawn.glyphs += quad->image->rgba == s_font;
     if (quad->image->rgba == s_rock)
         cover(&s_drawn.rock, quad);
@@ -465,6 +477,70 @@ static void check_bay_crop(void) {
     }
 }
 
+/** The plate, the rim and the bars by seat of the badges of the players. */
+enum { BADGE_PLATE = 0x23272E, BADGE_RIM = 0x8A919C };
+static const uint32_t k_bar[UI_SELECT_PLAYERS] = {0xE03A44, 0x2EC27E, 0x4092F5, 0xF2B830};
+
+/** Counts the fills of a colour that start in a box, and gives the first of them. */
+static int fills_in(MwuiRect box, uint32_t rgb, MwuiRect *first) {
+    int found = 0;
+    for (int i = 0; i < s_drawn.fills; i++) {
+        const MwuiRect at = s_drawn.fill[i].at;
+        if (s_drawn.fill[i].rgb != rgb || at.x0 < box.x0 || at.x0 >= box.x1 || at.y0 < box.y0 || at.y0 >= box.y1)
+            continue;
+        if (found++ == 0)
+            *first = at;
+    }
+    return found;
+}
+
+/**
+ * Every seated player of one to four wears a dark plate in a rim with a bar of its colour along the edge of the bay it is
+ * docked to, on both select pages at 4:3 and 16:9, and a free seat wears none.
+ */
+static void check_player_badges(const UI_Assets *assets) {
+    static const int owners[] = {UI_SELECT_OWNER_CHARACTER, UI_SELECT_OWNER_EQUIPMENT};
+    static const float windows[][2] = {{640.0f, 480.0f}, {1440.0f, 1080.0f}, {1280.0f, 720.0f}, {1920.0f, 1080.0f}};
+    for (int players = 1; players <= UI_SELECT_PLAYERS; players++) {
+        s_game = (UI_SelectState){0};
+        for (int i = 0; i < players; i++) {
+            s_game.seat[i] = (UI_SelectSeat){.seated = true, .costumes = 1};
+            s_game.loadout[i] = (UI_SelectLoadout){.seated = true, .choosing = true, .badge = {169, 171, 179, 154, 152}};
+        }
+        for (size_t o = 0; o < sizeof owners / sizeof owners[0]; o++) {
+            open_page(owners[o]);
+            for (size_t w = 0; w < sizeof windows / sizeof windows[0]; w++) {
+                const float wide = windows[w][0], high = windows[w][1], cell = high / 222.0f;
+                memset(&s_drawn, 0, sizeof s_drawn);
+                Test_Check(UI_SceneEmit(assets, &k_api, wide, high) == MOTECH_OK && s_drawn.fills < MAX_FILLS, "the page draws");
+                for (int i = 0; i < UI_SELECT_PLAYERS; i++) {
+                    MwuiRect bay, rim = {0}, plate = {0}, bar = {0};
+                    const int view = o == 0 ? UI_SELECT_ID_CHARACTER_VIEW : UI_SELECT_ID_EQUIP_VIEW;
+                    Test_Check(UI_SelectViewportRect(view + i, wide, high, &bay) == MOTECH_OK, "every seat has a bay");
+                    const int worn = i < players;
+                    Test_Check(fills_in(bay, BADGE_RIM, &rim) == worn && fills_in(bay, BADGE_PLATE, &plate) == worn &&
+                                   fills_in(bay, k_bar[i], &bar) == worn,
+                               "a seated player has one badge and a free seat none");
+                    if (!worn)
+                        continue;
+                    const float in = i % 2 ? rim.x0 - bay.x0 : bay.x1 - rim.x1;
+                    Test_Check(fabsf(in - 4.0f * cell) < 1.1f && fabsf(rim.y0 - bay.y0 - 4.0f * cell) < 1.1f,
+                               "the badge is docked in its corner");
+                    Test_Check(fabsf(rim.x1 - rim.x0 - 10.0f * cell) < 1.1f && fabsf(rim.y1 - rim.y0 - 10.0f * cell) < 1.1f,
+                               "and is square");
+                    Test_Check(plate.x0 > rim.x0 && plate.y0 > rim.y0 && plate.x1 < rim.x1 && plate.y1 < rim.y1,
+                               "the rim shows all round the plate");
+                    Test_Check(bar.x1 > bar.x0 && bar.x1 - bar.x0 < 0.3f * (plate.x1 - plate.x0) &&
+                                   (i % 2 ? bar.x0 == plate.x0 : bar.x1 == plate.x1),
+                               "the bar is thin and lies along the edge of the bay");
+                }
+            }
+        }
+    }
+    s_game = (UI_SelectState){0};
+    open_page(UI_SELECT_OWNER_CHARACTER);
+}
+
 /**
  * With the enhanced menus on the bays of character select stand twice as wide. They grow over their racks from the edge they
  * stand at, the steel is cut around them, and the player's badge stands in the corner of each bay on the side of the grid. The
@@ -472,7 +548,6 @@ static void check_bay_crop(void) {
  */
 static void check_wide_bays(const UI_Assets *assets) {
     static const bool enhanced[] = {false, true, false};
-    static const char *const badges[][3] = UI_ART_COSTUMES;
     s_game = (UI_SelectState){0};
     for (size_t k = 0; k < sizeof enhanced / sizeof enhanced[0]; k++) {
         const int percent = enhanced[k] ? BAY_WIDTH_WIDE : BAY_WIDTH_CLASSIC;
@@ -495,7 +570,8 @@ static void check_wide_bays(const UI_Assets *assets) {
             bays += i % 2 ? 0.0f : (bay.x1 - bay.x0) * (bay.y1 - bay.y0);
             if (percent == BAY_WIDTH_WIDE) {
                 /* four units in from the top and from the side of the grid */
-                const MwuiRect badge = s_drawn.span[picture_of(badges[i][0])];
+                MwuiRect badge = {0};
+                Test_Check(fills_in(bay, BADGE_RIM, &badge) == 1, "a wide bay has its badge");
                 const float in = i % 2 ? badge.x0 - bay.x0 : bay.x1 - badge.x1;
                 Test_Check(fabsf(in - 4.0f * cell) < 1.1f && fabsf(badge.y0 - bay.y0 - 4.0f * cell) < 1.1f, "the badge is docked in its corner");
                 Test_Check(fabsf(badge.x1 - badge.x0 - 10.0f * cell) < 1.1f && fabsf(badge.y1 - badge.y0 - 10.0f * cell) < 1.1f, "and is square");
@@ -532,7 +608,8 @@ static void check_wide_bays(const UI_Assets *assets) {
         slid += now.x1 - now.x0 > width;
         memset(&s_drawn, 0, sizeof s_drawn);
         Test_Check(UI_SceneEmit(assets, &k_api, 1920.0f, 1080.0f) == MOTECH_OK, "the page draws while it slides");
-        const MwuiRect badge = s_drawn.span[picture_of(badges[0][0])];
+        MwuiRect badge = {0};
+        Test_Check(fills_in(now, BADGE_RIM, &badge) == 1, "the sliding bay has its badge");
         Test_Check(badge.x1 < now.x1 && badge.x1 > now.x1 - 6.0f * 1080.0f / 222.0f, "the badge rides with the pillar");
     }
     Test_Check(slid >= 4 && fabsf((now.x1 - now.x0) / (before.x1 - before.x0) - 2.0f) < 0.02f, "it is a slide and ends twice as wide");
@@ -1320,6 +1397,7 @@ int main(int argc, char **argv) {
     check_paired_bays();
     check_bay_crop();
     check_wide_bays(assets);
+    check_player_badges(assets);
     check_widescreen(assets);
     check_arenas(assets);
     check_mode_options(assets);

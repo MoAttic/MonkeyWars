@@ -1224,6 +1224,16 @@ static void check_silhouette_and_fill(const MwuiTheme *theme, const UI_Assets *a
     Test_Check(UI_SceneEmit(assets, api, 640, 480) == MOTECH_OK && rec.count > 0 &&
                    memcmp(rec.log[rec.count - 1].color, gold, 4) == 0,
                "a gold line draws in the gold of the archive");
+    static const MwuiNode tinted = {.kind = MWUI_FILL, .rgb = 0x2EC27E, .gold = 1};
+    const UI_Scene tinted_scene = {.root = &tinted, .theme = theme, .design_w = theme->design_w,
+                                   .design_h = theme->design_h, .text = words};
+    UI_SceneClearAll();
+    Test_Check(open_scene(UI_LAYER_MENU, &tinted_scene), "a coloured fill sets");
+    reset(-1);
+    static const uint8_t own[4] = {0x2E, 0xC2, 0x7E, 255};
+    Test_Check(UI_SceneEmit(assets, api, 640, 480) == MOTECH_OK && rec.count > 0 &&
+                   memcmp(rec.log[rec.count - 1].color, own, 4) == 0,
+               "a fill with a colour of its own draws in it");
     UI_SceneClearAll();
 }
 

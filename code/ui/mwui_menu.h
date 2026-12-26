@@ -1,9 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The declarative menu framework. A screen is a constant tree of nodes in the style of Godot's Control scenes: a panel
  * wears a 9 rect skin, a vertical or horizontal box stacks its children, and a label, button or slider is a leaf. The
- * tree names ids, skins and text keys and holds no pixel position, no inset and no color: the theme table
- * (mwui_theme.h) holds those, and mwui_layout solves every rect from the window. A cartridge page is the one container that
- * places its children itself, in cells of the archive's menu grid.
+ * tree names ids, skins and text keys and holds no pixel position, no inset and, but for a fill with a colour of its own,
+ * no color: the theme table (mwui_theme.h) holds those, and mwui_layout solves every rect from the window. A cartridge page is
+ * the one container that places its children itself, in cells of the archive's menu grid.
  *
  * Pure C, no SDL, no GL, no file reads, no allocation. The caller passes the output array and the layout answers how many
  * boxes it wrote, or -1 when the array was too small, never a cut tree. A box wearing a skin is drawn with draw_9slice
@@ -38,7 +38,7 @@ typedef enum {
     MWUI_VIEWPORT,  /* reserves a box the game renders into: it draws only its skin, if any */
     MWUI_BAR,       /* a meter row: its caption left, a track filled to the scene level of its id and its value right */
     MWUI_CAP,       /* a keycap: value_key names the binding, drawn as the steel cap that binding shows, never focused */
-    MWUI_FILL,      /* a solid opaque rectangle of the fade color, never focused */
+    MWUI_FILL,      /* a solid rectangle of the fade color, the gold or its own rgb, never focused */
     MWUI_PAGE       /* a cartridge page: places each child at its cells of the archive's menu grid, never focused */
 } MwuiKind;
 
@@ -136,6 +136,7 @@ struct MwuiNode {
     int fade_down;        /* a fill: 1 fades it from its alpha at the top to clear at the bottom, a step for each row of cells,
                              and -1 from clear at the top to its alpha at the bottom */
     int gold;             /* a fill: 1 draws it in the gold of the archive's lines and boxes, 0 in the fade color */
+    uint32_t rgb;         /* a fill: its own colour as 0xRRGGBB in place of the two above, 0 for none */
     int strap;            /* a button: 1 makes it the button on the strap of a console, which the options input presses */
     MwuiHold hold;        /* a child of a square page: where its sides stay when the page is wide. A page in it: the hold its
                              children take */

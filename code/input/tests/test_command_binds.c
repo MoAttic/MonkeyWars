@@ -212,6 +212,9 @@ static void commands_share_a_key_with_the_menu(void)
                IN_KeymapAssign(config, "v", 0, IN_ACT_R) == MOTECH_OK && bound("v", "+p1_r"));
     TEST_CHECK(IN_KeymapAssignCommand(config, "v", "view_next") == MOTECH_OK &&
                IN_KeymapReleaseCommand(config, "v", "view_next") == MOTECH_OK && bound("v", nullptr));
+    TEST_CHECK(IN_KeymapRelease(config, nullptr, 0, IN_ACT_A) == MOTECH_ERR_NOT_FOUND &&
+               IN_KeymapReleaseCommand(config, nullptr, "view_next") == MOTECH_ERR_NOT_FOUND &&
+               IN_KeymapAssignCommand(config, nullptr, "view_next") < 0);
     TEST_CHECK(IN_KeymapAssignCommand(config, "no such key", "view_next") < 0 && IN_KeymapAssignCommand(config, "v", "+p1_a") < 0 &&
                IN_KeymapAssignCommand(config, "v", "view_next; quit") < 0 && IN_KeymapAssignCommand(config, "v", nullptr) < 0 &&
                bound("v", nullptr));

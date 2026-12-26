@@ -617,6 +617,7 @@ static int release(MoTechConfig *config, const char *key, FindState wanted)
     if (!command)
         return MOTECH_ERR_NOT_FOUND;
     ReleaseState state = {.find = wanted};
+    state.find.pad = wanted.player != IN_PLAYER_MENU && !strncmp(key, "pad", 3); /* a pad key also holds the bind of every player */
     const int status = each_statement(command, release_statement, &state);
     if (status < 0)
         return status;
@@ -636,8 +637,7 @@ static int release(MoTechConfig *config, const char *key, FindState wanted)
  */
 int IN_KeymapRelease(MoTechConfig *config, const char *key, int player, int target)
 {
-    return release(config, key, (FindState){.player = player, .target = target,
-                                            .pad = player != IN_PLAYER_MENU && !strncmp(key, "pad", 3)});
+    return release(config, key, (FindState){.player = player, .target = target});
 }
 
 /**

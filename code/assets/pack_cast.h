@@ -13,7 +13,9 @@
 extern "C" {
 #endif
 
-enum { PACK_CHARACTER_FIRST = 64, PACK_CHARACTER_LIMIT = 124, PACK_CAST_MAX = 60, PACK_PORTRAIT_FIRST = 10000 };
+/* Pack characters take numbers from PACK_CHARACTER_FIRST on. A player record holds 1 plus the place in 16 bits, which
+ * gives PACK_CHARACTER_LAST. */
+enum { PACK_CHARACTER_FIRST = 64, PACK_CHARACTER_LAST = PACK_CHARACTER_FIRST + UINT16_MAX - 1, PACK_PORTRAIT_FIRST = 10000 };
 /* All characters of all additive packs in one row, by pack id and then by their order in pack.json. */
 size_t Pack_CastCount(void);
 const Pack_Character *Pack_CastAt(size_t index);

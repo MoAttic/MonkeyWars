@@ -27,7 +27,7 @@ void Fighter_Seat(Shared_PlayerSettingsRecord *record, int number) {
         G_Fatal("fighter: no character has the number %d", number);
     }
     record->character = FIGHTER_BODY_CHARACTER;
-    record->look = (u8)(number - PACK_CHARACTER_FIRST + 1);
+    record->look = (u16)(number - PACK_CHARACTER_FIRST + 1);
     (void)snprintf((char *)record->name, SEAT_NAME_BYTES + 1, "%s", character->title);
 }
 

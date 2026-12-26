@@ -7,8 +7,9 @@
 
 #include "tests/test_check.h"
 
-static Pack_Character scouts[1] = {{.pack = "fixture", .id = "scout"}};
-static Pack_Character many[PACK_CAST_MAX];
+enum { MANY = 300 }; /* more than one byte numbers */
+static Pack_Character scouts[1] = {{.pack = "fixture", .id = "scout", .name = "fixture:scout"}};
+static Pack_Character many[MANY];
 static Pack_Additive packs[2];
 static size_t pack_count;
 
@@ -27,9 +28,10 @@ int main(void)
     Test_Check(!Pack_CastCount() && !Pack_CastAt(0) && !Pack_CastName(PACK_CHARACTER_FIRST) &&
                    Pack_CastFind("fixture:scout") == -1,
                "no pack, no cast");
-    for (int i = 0; i < PACK_CAST_MAX; ++i) {
+    for (int i = 0; i < MANY; ++i) {
         (void)snprintf(many[i].pack, sizeof many[i].pack, "spare");
         (void)snprintf(many[i].id, sizeof many[i].id, "hand%d", i);
+        (void)snprintf(many[i].name, sizeof many[i].name, "spare:hand%d", i);
     }
     packs[0] = (Pack_Additive){.id = "fixture", .characters = scouts, .character_count = 1};
     packs[1] = (Pack_Additive){.id = "spare", .characters = many, .character_count = 2};
@@ -46,9 +48,9 @@ int main(void)
     Test_Check(Pack_CastFind("spare:hand0") == 65 && Pack_CastFind("fixture:scout") == 64 &&
                    Pack_CastFind("fixture:hand0") == -1 && Pack_CastFind("scout") == -1 && Pack_CastFind(nullptr) == -1,
                "found by name");
-    packs[1].character_count = PACK_CAST_MAX;
-    Test_Check(Pack_CastCount() == PACK_CAST_MAX && Pack_CastByNumber(PACK_CHARACTER_LIMIT - 1) == &many[58] &&
-                   !Pack_CastByNumber(PACK_CHARACTER_LIMIT) && !Pack_CastAt(PACK_CAST_MAX),
-               "the row ends at number 123");
+    packs[1].character_count = MANY;
+    Test_Check(Pack_CastCount() == MANY + 1 && Pack_CastByNumber(364) == &many[299] && !Pack_CastByNumber(365) &&
+                   Pack_CastFind("spare:hand299") == 364,
+               "the row runs past one byte");
     return 0;
 }

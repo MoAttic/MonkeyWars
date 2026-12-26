@@ -25,8 +25,8 @@ enum {
 constexpr int UI_SELECT_PLAYERS = 4;
 /** Characters of the portrait grid, in roster order. */
 constexpr int UI_SELECT_ROSTER = 17;
-/** The most pack characters the page shows beside the grid. */
-constexpr int UI_SELECT_PACKS = 60;
+/** Pack characters of one page beside the grid. A larger cast has more pages, turned by the arrows under the grid. */
+constexpr int UI_SELECT_PACK_PAGE = 60;
 /** Costumes of a character the rack of a seat has room for. */
 constexpr int UI_SELECT_COSTUMES = 3;
 /** Equipment columns a player turns: two of the first kind, two weapons and one of the last kind. */
@@ -49,6 +49,8 @@ enum {
     UI_SELECT_ID_TREE_VIEW = 250,        /* + player: the same bay on the mission tree */
     UI_SELECT_ID_JOIN_ROW = 300,         /* + bot: its row, which left and right turn to another character */
     UI_SELECT_ID_JOIN_TEAM = 310,        /* the strap: turns the team of the bot under the cursor */
+    UI_SELECT_ID_PACK_PREV = 390,        /* the arrow to the page of pack characters before */
+    UI_SELECT_ID_PACK_NEXT = 391,        /* the arrow to the page after */
     UI_SELECT_ID_PACK_CELL = 400         /* + place in the cast: the portrait of a pack character */
 };
 
@@ -109,9 +111,21 @@ typedef struct UI_SelectState {
     UI_SelectBot join[UI_SELECT_BOTS];
     bool join_gauntlet; /* the match plays a Gauntlet, which has no one arena */
     int packs;                                 /* pack characters that may be chosen */
-    char pack_title[UI_SELECT_PACKS][40];
+    int page;                                  /* the page of pack characters shown, from 0 */
+    char pack_title[UI_SELECT_PACK_PAGE][40];  /* the titles of that page */
     int named;                                 /* the pack character the last cursor move chose, -1 for none */
 } UI_SelectState;
+
+/** The pages a cast of this many pack characters takes, at least 1. */
+static inline int UI_SelectPackPages(int packs) {
+    return packs > UI_SELECT_PACK_PAGE ? (packs + UI_SELECT_PACK_PAGE - 1) / UI_SELECT_PACK_PAGE : 1;
+}
+
+/** How many pack characters the shown page holds. */
+static inline int UI_SelectPackShown(const UI_SelectState *state) {
+    const int left = state->packs - state->page * UI_SELECT_PACK_PAGE;
+    return left < 0 ? 0 : left < UI_SELECT_PACK_PAGE ? left : UI_SELECT_PACK_PAGE;
+}
 
 /**
  * The one select state both sides share.

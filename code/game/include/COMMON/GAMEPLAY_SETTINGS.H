@@ -47,13 +47,13 @@ struct Shared_PlayerSettingsRecord {
     u8 controlMode; /* +0x94: set by opponent kind when stage opponents are placed */
     u8 active; /* +0x95: src/Playerai_HandlePlayerDeath_GameplaySettings.c */
     u8 watched; /* +0x96: a bot with a view of its own */
-    u8 look; /* +0x97: 0 for none, else 1 plus the place of a pack character in the cast (PORT/FIGHTER_SEAT.H) */
+    u16 look; /* +0x98: 0 for none, else 1 plus the place of a pack character in the cast (PORT/FIGHTER_SEAT.H) */
 
 };
 #if defined(__i386__)
-_Static_assert(sizeof(Shared_PlayerSettingsRecord) == 0x98, "player settings record size");
+_Static_assert(sizeof(Shared_PlayerSettingsRecord) == 0x9C, "player settings record size");
 _Static_assert(offsetof(Shared_PlayerSettingsRecord, watched) == 0x96, "player settings record");
-_Static_assert(offsetof(Shared_PlayerSettingsRecord, look) == 0x97, "player settings record");
+_Static_assert(offsetof(Shared_PlayerSettingsRecord, look) == 0x98, "player settings record");
 _Static_assert(offsetof(Shared_PlayerSettingsRecord, killsSpecial) == 0x0C, "player settings record");
 _Static_assert(offsetof(Shared_PlayerSettingsRecord, deathsSpecial) == 0x1C, "player settings record");
 _Static_assert(offsetof(Shared_PlayerSettingsRecord, killsNormal) == 0x2C, "player settings record");

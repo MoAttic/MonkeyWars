@@ -34,7 +34,8 @@ typedef struct Pack_Arena {
 /** One character of a pack, with the pack paths of its model and, when it has one, its portrait. */
 typedef struct Pack_Character {
     char pack[PACK_ID_BYTES], id[PACK_ID_BYTES], title[40], model[160], portrait[160];
-    uint16_t order; /* the place in the menu */
+    char name[PACK_NAME_BYTES]; /* "<pack>:<id>" */
+    uint16_t order;             /* the place in the menu */
 } Pack_Character;
 
 /** One weapon of a pack. */

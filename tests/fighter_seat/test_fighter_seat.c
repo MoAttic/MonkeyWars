@@ -53,7 +53,7 @@ static void pack(void) {
 
 /** A number that names nobody stops the game and leaves the seat as it was. */
 static void nobody(void) {
-    static const int numbers[] = {-1, 19, PACK_CHARACTER_FIRST - 1, PACK_CHARACTER_FIRST + 1, PACK_CHARACTER_LIMIT};
+    static const int numbers[] = {-1, 19, PACK_CHARACTER_FIRST - 1, PACK_CHARACTER_FIRST + 1, PACK_CHARACTER_LAST};
     for (size_t i = 0; i < sizeof numbers / sizeof numbers[0]; i++) {
         Shared_PlayerSettingsRecord record = {.character = 5};
         if (setjmp(s_fatal) == 0) {

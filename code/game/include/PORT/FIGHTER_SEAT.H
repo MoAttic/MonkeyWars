@@ -8,7 +8,7 @@
 struct Shared_PlayerSettingsRecord;
 /* The base character every pack character plays as. */
 enum { FIGHTER_BODY_CHARACTER = 1 };
-/* Gives a seat the character of a number: 0 to 18 of the cartridge, 64 to 123 of a pack. It sets character and look, and for a
+/* Gives a seat the character of a number: 0 to 18 of the cartridge, from 64 on of a pack. It sets character and look, and for a
  * pack character the name too, cut to 8 bytes. It stops the game on a number that names nobody. */
 void Fighter_Seat(struct Shared_PlayerSettingsRecord *record, int number);
 int Fighter_Number(const struct Shared_PlayerSettingsRecord *record);

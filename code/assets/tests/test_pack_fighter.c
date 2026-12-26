@@ -4,7 +4,6 @@
 
 #include <math.h>
 
-#include "assets/pack_cast.h"
 #include "pack_fixture.h"
 
 #define NEAR(a, b) (fabsf((a) - (b)) < 0.001f)
@@ -47,19 +46,6 @@ typedef struct {
 
 static char root[64];
 static Pack_Character scout = {.pack = "fixture", .id = "scout", .model = "models/fixture/scout.glb"};
-static Pack_Additive taken;
-static size_t taken_count;
-
-size_t Pack_AdditiveCount(void)
-{
-    return taken_count;
-}
-
-const Pack_Additive *Pack_AdditiveAt(size_t index)
-{
-    return index < taken_count ? &taken : nullptr;
-}
-
 static void write_text(const char *path, const char *name, const char *text, const Change *change)
 {
     static char edited[8192];
@@ -271,9 +257,6 @@ int main(int argc, char **argv)
     Pack_FighterFree(&f);
     Pack_Additive pack = {.id = "fixture", .characters = &scout, .character_count = 1};
     CHECK(Pack_FighterCheck(vfs, &pack, why, sizeof why));
-    taken = (Pack_Additive){.id = "spare", .character_count = PACK_CAST_MAX};
-    taken_count = 1;
-    CHECK(!Pack_FighterCheck(vfs, &pack, why, sizeof why) && strstr(why, "character scout") && strstr(why, "past 123"));
     motech_vfs_destroy(vfs);
     fx_drop(root);
     return failures ? 1 : 0;

@@ -160,6 +160,10 @@ static int read_character(const Pack_Pk3 *pk3, const Com_Json *item, const char 
         !portrait_member(pk3, item, out->portrait, sizeof out->portrait))
         return MOTECH_ERR_FORMAT;
     (void)snprintf(out->pack, sizeof out->pack, "%s", id);
+    const size_t prefix = strlen(id);
+    memcpy(out->name, id, prefix); /* two ids and the colon fit these bytes */
+    out->name[prefix] = ':';
+    memcpy(out->name + prefix + 1, out->id, strlen(out->id) + 1);
     return MOTECH_OK;
 }
 

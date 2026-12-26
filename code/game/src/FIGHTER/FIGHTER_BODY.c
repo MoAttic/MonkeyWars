@@ -90,7 +90,9 @@ typedef struct Seat {
 
 static const MoTechAnimationApi *s_animation;
 static const MoTechPhysicsApi *s_physics;
-static Look s_looks[PACK_CAST_MAX];
+/* By the place in the cast, grown as looks are asked for. Each look stays where it is, its rig and dolls point into it. */
+static Look **s_looks;
+static size_t s_look_slots;
 static Seat s_seats[SEATS], s_bays[BAYS];
 static FighterDolls *s_dolls;
 static uint32_t s_dolls_frame;
@@ -109,8 +111,24 @@ static void drop_seat(Seat *seat) {
     *seat = (Seat){0};
 }
 
+/* The place of a number that a cast record holds, made empty on first use. */
+static Look *look_slot(int number) {
+    const size_t slot = (size_t)(number - PACK_CHARACTER_FIRST);
+    if (slot >= s_look_slots) {
+        Look **grown = realloc(s_looks, (slot + 1) * sizeof *grown);
+        if (grown == NULL)
+            G_Fatal("Fighter: no memory for the look of character %d", number);
+        while (s_look_slots <= slot)
+            grown[s_look_slots++] = NULL;
+        s_looks = grown;
+    }
+    if (s_looks[slot] == NULL && (s_looks[slot] = calloc(1, sizeof(Look))) == NULL)
+        G_Fatal("Fighter: no memory for the look of character %d", number);
+    return s_looks[slot];
+}
+
 static void drop_look(int number) {
-    Look *look = &s_looks[number - PACK_CHARACTER_FIRST];
+    Look *look = look_slot(number);
     for (int i = 0; i < SEATS + BAYS; ++i) {
         Seat *seat = i < SEATS ? &s_seats[i] : &s_bays[i - SEATS];
         if (seat->number == number)
@@ -131,8 +149,14 @@ void Fighter_Bind(const MoTechAnimationApi *animation, const MoTechPhysicsApi *p
 }
 
 void Fighter_Shutdown(void) {
-    for (int i = 0; i < PACK_CAST_MAX; ++i)
-        drop_look(PACK_CHARACTER_FIRST + i);
+    for (size_t i = 0; i < s_look_slots; ++i) {
+        if (s_looks[i] != NULL)
+            drop_look(PACK_CHARACTER_FIRST + (int)i);
+        free(s_looks[i]);
+    }
+    free(s_looks);
+    s_looks = NULL;
+    s_look_slots = 0;
     if (s_dolls != NULL)
         FighterDolls_Destroy(s_dolls);
     s_dolls = NULL;
@@ -142,9 +166,9 @@ void Fighter_Shutdown(void) {
 
 /* The loaded look of a number. A live reload releases the models, and then the look is read again. */
 static const Look *look_of(int number) {
-    if (number < PACK_CHARACTER_FIRST || number >= PACK_CHARACTER_LIMIT)
+    if (number < PACK_CHARACTER_FIRST || number > PACK_CHARACTER_LAST)
         G_Fatal("Fighter: %d is no pack character", number);
-    Look *look = &s_looks[number - PACK_CHARACTER_FIRST];
+    Look *look = look_slot(number);
     const uint32_t key = GEOMETRY_PACK_KEY + (uint32_t)number;
     if (look->rig != NULL && Geometry_ModelHeld(key))
         return look;
@@ -267,7 +291,7 @@ static bool match_paused(void) {
 
 static void drive_doll(Seat *seat) {
     static MoTechQuat turns[MOTECH_SKELETON_MAX_JOINTS];
-    const Look *look = &s_looks[seat->number - PACK_CHARACTER_FIRST];
+    const Look *look = s_looks[seat->number - PACK_CHARACTER_FIRST]; /* a dressed seat has its look */
     const uint32_t count = look->fighter.joint_count;
     const float share = seat->fallen < DRIVE_SECONDS ? 1.0f - seat->fallen / DRIVE_SECONDS : 0.0f;
     if (FighterRig_Death(look->rig, seat->fallen, turns, count) != MOTECH_OK ||
@@ -407,7 +431,7 @@ CVector3 Fighter_GunShift(const LevelActor *actor, int bone) {
         if (seat->pose == NULL || &seat->player->actor != actor || seat->player->record->look == 0 ||
             actor->type == g_fragTagModelId)
             continue;
-        const Look *look = &s_looks[seat->number - PACK_CHARACTER_FIRST];
+        const Look *look = s_looks[seat->number - PACK_CHARACTER_FIRST];
         float world[16], base[16];
         const MoTechPose *joints = shown(seat, look, world);
         const CVector3 gun = tag_place(look, joints, world, PACK_TAG_WEAPON);

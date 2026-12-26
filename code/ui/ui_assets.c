@@ -492,7 +492,7 @@ static const char *image_path(const char *key, char menu[96])
         return snprintf(menu, 96, "textures/ui/%s.png", key) < 96 ? menu : nullptr;
     char *end = nullptr;
     const long number = strtol(key + 5, &end, 10);
-    if (end == key + 5 || *end != '\0' || number < PACK_CHARACTER_FIRST || number >= PACK_CHARACTER_LIMIT)
+    if (end == key + 5 || *end != '\0' || number < PACK_CHARACTER_FIRST || number > PACK_CHARACTER_LAST)
         return nullptr;
     const Pack_Character *character = Pack_CastByNumber((int)number);
     return character ? character->portrait : nullptr;

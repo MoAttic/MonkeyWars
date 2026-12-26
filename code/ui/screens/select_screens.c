@@ -337,6 +337,7 @@ static MwuiNode build_grid(const UI_SelectState *state) {
 
 /** The title under the grid. It widens with the page, so a long title has room. */
 static const MwuiCells k_pack_title = {91, 212, 102, 10};
+static const MwuiCells k_pack_prev = {75, 212, 14, 10}, k_pack_next = {195, 212, 14, 10};
 
 /**
  * Finds the square of a pack character beside the grid: ring after ring outward, row by row, left before right.
@@ -358,27 +359,33 @@ static void pack_square(int place, int *column, int *row) {
  */
 static MwuiNode build_cast(const UI_SelectState *state) {
     static const char *const cursors[UI_SELECT_PLAYERS] = UI_ART_CURSORS;
-    static char keys[UI_SELECT_PACKS][16];
+    static char keys[UI_SELECT_PACK_PAGE][16];
     static PageNodes page;
     page.count = 0;
-    const int packs = state->packs < UI_SELECT_PACKS ? state->packs : UI_SELECT_PACKS;
+    const int first = state->page * UI_SELECT_PACK_PAGE, shown = UI_SelectPackShown(state);
     int column = 0, row = 0;
-    for (int i = 0; i < packs; i++) {
+    for (int i = 0; i < shown; i++) {
         pack_square(i, &column, &row);
         const MwuiCells at = portrait_cells(column, row);
-        UI_PortraitKey(PACK_PORTRAIT_FIRST + PACK_CHARACTER_FIRST + i, keys[i]);
+        UI_PortraitKey(PACK_PORTRAIT_FIRST + PACK_CHARACTER_FIRST + first + i, keys[i]);
         add(&page, grid_picture(keys[i], at));
-        add(&page, (MwuiNode){.kind = MWUI_BUTTON, .id = UI_SELECT_ID_PACK_CELL + i, .bare = 1, .cells = at});
+        add(&page, (MwuiNode){.kind = MWUI_BUTTON, .id = UI_SELECT_ID_PACK_CELL + first + i, .bare = 1, .cells = at});
     }
     for (int i = UI_SELECT_PLAYERS - 1; i >= 0; i--) {
         const UI_SelectSeat *seat = &state->seat[i];
-        const int place = seat->cell - UI_SELECT_ROSTER;
-        if (seat->seated && state->cursor[i] != UI_SELECT_ID_CHARACTER_RANDOM && place >= 0 && place < packs) {
+        const int place = seat->cell - UI_SELECT_ROSTER - first;
+        if (seat->seated && state->cursor[i] == UI_SELECT_ID_NONE && place >= 0 && place < shown) {
             pack_square(place, &column, &row);
             add(&page, grid_picture(cursors[i], square_cells(column, row)));
         }
     }
-    if (state->named >= 0 && state->named < packs) {
+    if (UI_SelectPackPages(state->packs) > 1) {
+        add(&page, (MwuiNode){.kind = MWUI_BUTTON, .id = UI_SELECT_ID_PACK_PREV, .text_key = "select.pack.prev",
+                              .align = MWUI_ALIGN_CENTRE, .cells = k_pack_prev});
+        add(&page, (MwuiNode){.kind = MWUI_BUTTON, .id = UI_SELECT_ID_PACK_NEXT, .text_key = "select.pack.next",
+                              .align = MWUI_ALIGN_CENTRE, .cells = k_pack_next});
+    }
+    if (state->named >= first && state->named < first + shown) {
         add(&page, (MwuiNode){.kind = MWUI_LABEL, .text_key = "select.named", .bare = 1, .thin = 1,
                               .bank = UI_FONT_STYLE_THIN_GOLD, .align = MWUI_ALIGN_CENTRE, .hold = MWUI_HOLD_SPAN,
                               .cells = k_pack_title});
@@ -430,9 +437,13 @@ static int character_focus(void *state, int seat) {
     if (cell >= 0 && cell < UI_SELECT_ROSTER) {
         return UI_SELECT_ID_CHARACTER_CELL + cell;
     }
-    const int packs = select->packs < UI_SELECT_PACKS ? select->packs : UI_SELECT_PACKS;
-    return cell >= UI_SELECT_ROSTER && cell - UI_SELECT_ROSTER < packs ? UI_SELECT_ID_PACK_CELL + cell - UI_SELECT_ROSTER
-                                                                       : UI_SELECT_ID_NONE;
+    if (cell < 0 || cell - UI_SELECT_ROSTER >= select->packs) {
+        return UI_SELECT_ID_NONE;
+    }
+    const int place = cell - UI_SELECT_ROSTER - select->page * UI_SELECT_PACK_PAGE;
+    /* A player whose character is on another page rests on the arrow. */
+    return place >= 0 && place < UI_SelectPackShown(select) ? UI_SELECT_ID_PACK_CELL + cell - UI_SELECT_ROSTER
+                                                            : UI_SELECT_ID_PACK_NEXT;
 }
 
 /**
@@ -447,7 +458,7 @@ static const MwuiNode *select_build_character(void *state, int *focus_id) {
     UI_SelectState *select = state;
     G_SelectSnapshot(UI_SELECT_OWNER_CHARACTER, select);
     *focus_id = character_focus(select, 0);
-    s_character_widen = character_widen(select->packs);
+    s_character_widen = character_widen(UI_SelectPackShown(select));
     pages[0] = (MwuiNode)SELECT_GLASS;
     pages[1] = build_grid(select);
     pages[2] = build_cast(select);
@@ -786,7 +797,14 @@ static const char *select_text(void *user, const char *key) {
         return strap;
     }
     if (strcmp(key, "select.named") == 0) {
-        return state->named >= 0 && state->named < UI_SELECT_PACKS ? state->pack_title[state->named] : nullptr;
+        const int place = state->named - state->page * UI_SELECT_PACK_PAGE;
+        return state->named >= 0 && place >= 0 && place < UI_SELECT_PACK_PAGE ? state->pack_title[place] : nullptr;
+    }
+    if (strcmp(key, "select.pack.prev") == 0) {
+        return "<";
+    }
+    if (strcmp(key, "select.pack.next") == 0) {
+        return ">";
     }
     static const char name[] = "select.bot.name.", tier[] = "select.bot.tier.";
     const bool named = strncmp(key, name, sizeof name - 1) == 0;

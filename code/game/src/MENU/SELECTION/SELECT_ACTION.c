@@ -47,8 +47,6 @@ static constexpr int SELECT_NEXT_MAIN_MENU = 3;
 /** The tiers a bot of the reward table comes in, as the results name them. */
 static const char *const k_bot_tiers[] = {"EASY", "NORMAL", "HARD"};
 
-static_assert(UI_SELECT_PACKS == PACK_CAST_MAX, "the page has a square for every pack character");
-
 /**
  * Keeps the title under the grid while a seat stands on its pack character, else shows none.
  * @param state The select state with its seats set.
@@ -72,8 +70,12 @@ static void snapshot_characters(UI_SelectState *state) {
     memset(state->seat, 0, sizeof state->seat);
     Menu_OpenCharacters(state->open);
     state->packs = Menu_OfferedPacks();
-    for (int i = 0; i < state->packs; i++) {
-        (void)snprintf(state->pack_title[i], sizeof state->pack_title[i], "%s", Pack_CastAt((size_t)i)->title);
+    if (state->page >= UI_SelectPackPages(state->packs)) {
+        state->page = 0;
+    }
+    for (int i = 0; i < UI_SelectPackShown(state); i++) {
+        const size_t place = (size_t)state->page * UI_SELECT_PACK_PAGE + (size_t)i;
+        (void)snprintf(state->pack_title[i], sizeof state->pack_title[i], "%s", Pack_CastAt(place)->title);
     }
     if (!menu) {
         state->named = -1;
@@ -218,7 +220,7 @@ static int select_character_action(const MwuiAction *action) {
     int *named = &UI_SelectStateGet()->named;
     const bool accept = action->kind == MWUI_ACT_ACTIVATE;
     const bool roster = id >= UI_SELECT_ID_CHARACTER_CELL && id < UI_SELECT_ID_CHARACTER_CELL + UI_SELECT_ROSTER;
-    const bool pack = id >= UI_SELECT_ID_PACK_CELL && id < UI_SELECT_ID_PACK_CELL + UI_SELECT_PACKS;
+    const bool pack = id >= UI_SELECT_ID_PACK_CELL && id < UI_SELECT_ID_PACK_CELL + UI_SelectStateGet()->packs;
     if (roster || pack) {
         *cursor = UI_SELECT_ID_NONE;
         const int chosen = Menu_ChoosePlayerCharacter(
@@ -247,6 +249,17 @@ static int select_character_action(const MwuiAction *action) {
         if (accept) {
             (void)Select_PlayCue(SELECT_CUE_COSTUME);
             return Menu_StepPlayerCostume(player);
+        }
+        return MOTECH_OK;
+    }
+    if (id == UI_SELECT_ID_PACK_PREV || id == UI_SELECT_ID_PACK_NEXT) {
+        *cursor = id;
+        *named = -1;
+        if (accept) {
+            UI_SelectState *state = UI_SelectStateGet();
+            const int pages = UI_SelectPackPages(state->packs);
+            state->page = (state->page + (id == UI_SELECT_ID_PACK_NEXT ? 1 : pages - 1)) % pages;
+            (void)Select_PlayCue(SELECT_CUE_ACCEPT);
         }
         return MOTECH_OK;
     }

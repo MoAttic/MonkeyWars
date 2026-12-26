@@ -40,7 +40,7 @@ typedef struct CPlayerOptions {
     u8 isBoss; /* 0x94 */
     u8 talsetPosse;
     u8 watched; /* 0x96 */
-    u8 look; /* 0x97 */
+    u16 look; /* 0x98 */
 } CPlayerOptions;
 _Static_assert(sizeof(CPlayerOptions) == sizeof(Shared_PlayerSettingsRecord), "both player records have one size");
 typedef struct COptions {

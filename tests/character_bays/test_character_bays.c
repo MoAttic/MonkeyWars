@@ -319,7 +319,7 @@ static void check_load(void) {
     reset();
     entry.kind = MENU_KIND_PACK + PACK_CHARACTER_FIRST;
     Test_Check(Menu_LoadCharacterPreview(&entry, 0) == MOTECH_OK && s_loads == 0, "a pack character loads no preview model");
-    entry.kind = MENU_KIND_PACK + PACK_CHARACTER_LIMIT;
+    entry.kind = MENU_KIND_PACK + PACK_CHARACTER_LAST;
     Test_Check(Menu_LoadCharacterPreview(&entry, 0) == MOTECH_ERR_INVALID, "a pack character the cast lacks is refused");
 }
 

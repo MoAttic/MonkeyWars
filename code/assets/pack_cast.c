@@ -2,30 +2,26 @@
 /* The row of pack characters. It is read from the accepted packs on each call, so it cannot grow stale. */
 #include "assets/pack_cast.h"
 
-#include <stdio.h>
 #include <string.h>
 
-/* The character at a place in the row, whatever the limit of the row. */
-static const Pack_Character *at(size_t index)
+/* How many characters the last number that a record holds can name. */
+enum { ROW_MOST = PACK_CHARACTER_LAST - PACK_CHARACTER_FIRST + 1 };
+
+size_t Pack_CastCount(void)
 {
-    for (size_t p = 0; p < Pack_AdditiveCount(); ++p) {
+    size_t count = 0;
+    for (size_t p = 0; p < Pack_AdditiveCount(); ++p) count += Pack_AdditiveAt(p)->character_count;
+    return count < ROW_MOST ? count : ROW_MOST;
+}
+
+const Pack_Character *Pack_CastAt(size_t index)
+{
+    for (size_t p = 0; index < ROW_MOST && p < Pack_AdditiveCount(); ++p) {
         const Pack_Additive *pack = Pack_AdditiveAt(p);
         if (index < pack->character_count) return &pack->characters[index];
         index -= pack->character_count;
     }
     return nullptr;
-}
-
-size_t Pack_CastCount(void)
-{
-    size_t count = 0;
-    while (count < PACK_CAST_MAX && at(count)) ++count;
-    return count;
-}
-
-const Pack_Character *Pack_CastAt(size_t index)
-{
-    return index < PACK_CAST_MAX ? at(index) : nullptr;
 }
 
 const Pack_Character *Pack_CastByNumber(int number)
@@ -35,21 +31,18 @@ const Pack_Character *Pack_CastByNumber(int number)
 
 const char *Pack_CastName(int number)
 {
-    static char names[PACK_CAST_MAX][PACK_NAME_BYTES];
     const Pack_Character *character = Pack_CastByNumber(number);
-    if (!character) return nullptr;
-    char *name = names[number - PACK_CHARACTER_FIRST];
-    (void)snprintf(name, PACK_NAME_BYTES, "%s:%s", character->pack, character->id);
-    return name;
+    return character ? character->name : nullptr;
 }
 
 int Pack_CastFind(const char *name)
 {
     if (!name) return -1;
-    for (int number = PACK_CHARACTER_FIRST; number < PACK_CHARACTER_LIMIT; ++number) {
-        const char *held = Pack_CastName(number);
-        if (!held) break;
-        if (!strcmp(held, name)) return number;
+    int number = PACK_CHARACTER_FIRST;
+    for (size_t p = 0; p < Pack_AdditiveCount(); ++p) {
+        const Pack_Additive *pack = Pack_AdditiveAt(p);
+        for (size_t i = 0; i < pack->character_count && number <= PACK_CHARACTER_LAST; ++i, ++number)
+            if (!strcmp(pack->characters[i].name, name)) return number;
     }
     return -1;
 }

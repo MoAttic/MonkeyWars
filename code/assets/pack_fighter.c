@@ -12,7 +12,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "assets/pack_cast.h"
 #include "qcommon/com_json.h"
 
 enum { BOX_TURNS = 24 }; /* the turns about a bone that its box is tried in, over a quarter circle */
@@ -572,14 +571,6 @@ void Pack_FighterFree(Pack_Fighter *fighter)
 
 bool Pack_FighterCheck(const MoTechVfs *vfs, const Pack_Additive *pack, char *why, size_t capacity)
 {
-    size_t taken = 0; /* by the packs accepted before this one */
-    for (size_t i = 0; i < Pack_AdditiveCount(); ++i) taken += Pack_AdditiveAt(i)->character_count;
-    if (pack->character_count && taken + pack->character_count > PACK_CAST_MAX) {
-        const size_t past = taken < PACK_CAST_MAX ? PACK_CAST_MAX - taken : 0;
-        (void)snprintf(why, capacity, "data/%s/pack.json: character %s would take a number past %d", pack->id,
-                       pack->characters[past].id, PACK_CHARACTER_LIMIT - 1);
-        return false;
-    }
     for (size_t i = 0; i < pack->character_count; ++i) {
         Pack_Fighter fighter;
         if (Pack_FighterLoad(vfs, &pack->characters[i], &fighter, why, capacity) != MOTECH_OK) return false;

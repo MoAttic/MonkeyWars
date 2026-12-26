@@ -28,9 +28,11 @@ extern s32 Scene_FindModelIdIndex(void *, s32);
 extern s32 Scene_GetIndexedModelResource(void *, s32);
 extern void Camera_SetupViewportAndFog(void *);
 extern void Geometry_QueueDirectModel(s32, void *, void *, s32, s32);
-/** The sizes of the notice in radii of the model: the floor pool, the shadow, how far it leans away from the light and the
- * gap under the model. */
-static constexpr f32 POOL_RADII = 2.4f, SHADOW_RADII = 1.0f, SHADOW_LEAN = 0.32f, FLOOR_GAP = 0.1f;
+/** The sizes of the notice in radii of the model: the floor pool, the shadow and the gap under the model. */
+static constexpr f32 POOL_RADII = 2.4f, SHADOW_RADII = 1.0f, FLOOR_GAP = 0.1f;
+/** How far the shadow lies to the right of the picture and behind the model, in the same radii. The light stands at the lower
+ * left front, and a shadow that fell straight away from it would hide behind the model. */
+static constexpr f32 SHADOW_RIGHT = 0.38f, SHADOW_BACK = 0.08f;
 /** The row of the 222 of the screen that the floor pool ends above. The text of the notice starts at row 190. */
 static constexpr f32 POOL_LAST_ROW = 182.0f;
 
@@ -50,10 +52,8 @@ static void draw_floor(CVector3 place, f32 lens) {
     /* The front of the pool stands at this depth or behind it, so it stays above the text. */
     const f32 nearest = -floor.y * lens / (POOL_LAST_ROW / 111.0f - 1.0f);
     Item_DrawFloorPool(floor, fminf(radius * POOL_RADII, -floor.z - nearest));
-    const Shared_ParticleLighting *light = Preview_StageLight();
-    const f32 flat = hypotf(light->direction[0], light->direction[2]);
-    floor.x -= radius * SHADOW_LEAN * light->direction[0] / flat;
-    floor.z -= radius * SHADOW_LEAN * light->direction[2] / flat;
+    floor.x -= radius * SHADOW_RIGHT; /* the game mirrors the picture, so its right is -x */
+    floor.z -= radius * SHADOW_BACK;
     Item_DrawShadow(floor, radius * SHADOW_RADII, gap);
 }
 

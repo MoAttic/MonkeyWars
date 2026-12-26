@@ -97,7 +97,7 @@ static void shine(Reading *in, const char *name, const MoTechLight *light) {
 /** Reads a sun. It always casts shadows. */
 static bool read_sun(Reading *in, const Com_Json *value) {
     static const char *const names[] = {"name", "color", "intensity", "direction", "angle", nullptr};
-    MoTechLight sun = {.type = MOTECH_LIGHT_DIRECTIONAL, .flags = MOTECH_LIGHT_CAST_SHADOW};
+    MoTechLight sun = {.type = MOTECH_LIGHT_DIRECTIONAL};
     float angle;
     const char *name = named(in, value);
     if (!name)
@@ -161,7 +161,7 @@ static bool read_lamp(Reading *in, const Com_Json *value, bool spot, bool cartri
     }
     if (++in->lamp_count > LAMPS_MAX)
         return fault(in, name, "the level has more than 64 lamps");
-    lamp.flags = Com_JsonGetBool(shadow) ? (uint32_t)MOTECH_LIGHT_CAST_SHADOW : 0u;
+    lamp.flags = Com_JsonGetBool(shadow) ? 0u : (uint32_t)MOTECH_LIGHT_NO_SHADOW;
     lamp.position = (MoTechVec3){move[0] * UNITS, move[1] * UNITS, move[2] * UNITS};
     lamp.intensity *= PI * UNITS * UNITS;
     lamp.attenuation = motech_attenuation_inverse_square(range * UNITS);

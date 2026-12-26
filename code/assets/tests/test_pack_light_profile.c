@@ -45,7 +45,7 @@ static void test_whole_profile(void) {
     CHECK(strcmp(p.names[0], "sun") == 0 && strcmp(p.names[1], "caged-live") == 0 && strcmp(p.names[2], "oil-beam") == 0);
 
     CHECK(p.lights[0].type == MOTECH_LIGHT_DIRECTIONAL && near(p.lights[0].intensity, 2.0f * PI));
-    CHECK((p.lights[0].flags & (uint32_t)MOTECH_LIGHT_CAST_SHADOW) != 0);
+    CHECK((p.lights[0].flags & (uint32_t)MOTECH_LIGHT_NO_SHADOW) == 0);
     CHECK(near(p.lights[0].source_radius, tanf(0.25f * PI / 180.0f)) && near(p.level.exposure, 1.0f));
 
     /* 50 units a metre: lengths times 50, and a lamp's strength times its square and pi. */
@@ -53,7 +53,8 @@ static void test_whole_profile(void) {
           near(p.lights[1].position.z, -150.0f));
     CHECK(near(p.lights[1].intensity, 4.0f * PI * 2500.0f) && near(p.lights[1].attenuation.range, 500.0f) &&
           near(p.lights[1].source_radius, 5.0f));
-    CHECK(p.lights[2].type == MOTECH_LIGHT_SPOT && near(p.lights[2].outer_cone, PI / 3.0f) && p.lights[2].flags == 0);
+    CHECK(p.lights[2].type == MOTECH_LIGHT_SPOT && near(p.lights[2].outer_cone, PI / 3.0f) &&
+          p.lights[2].flags == MOTECH_LIGHT_NO_SHADOW);
 
     CHECK(near(p.level.sky.z, 0.1f) && near(p.level.ground.x, 0.02f) && near(p.level.shadow_tint.z, 0.5f * PI));
     CHECK(near(p.level.rim.x, 0.6f) && near(p.level.rim_direction.z, 1.0f) && near(p.level.ceiling, 0.9f));

@@ -1223,7 +1223,7 @@ static MoTechLight lamp_of(const float position[3], const float color[3], float 
  * @return The light.
  */
 static MoTechLight rig_light_of(const R_RigLight *light) {
-    const uint32_t flags = light->shadow ? (uint32_t)MOTECH_LIGHT_CAST_SHADOW : 0u;
+    const uint32_t flags = light->shadow ? 0u : (uint32_t)MOTECH_LIGHT_NO_SHADOW;
     const MoTechVec3 direction = {light->direction[0], light->direction[1], light->direction[2]};
     if (light->type == R_RIG_DIRECTIONAL)
         return (MoTechLight){.type = MOTECH_LIGHT_DIRECTIONAL,
@@ -1281,7 +1281,6 @@ static void lights_fill(void) {
         /* The last one stands for the weak light in the air. It gives none itself. A body that no lamp and no sun reaches casts
          * from it, along the way that most of that light comes. */
         frame_lights.lights[at++] = (MoTechLight){.type = MOTECH_LIGHT_DIRECTIONAL,
-                                                  .flags = MOTECH_LIGHT_CAST_SHADOW,
                                                   .direction = {0.0f, -1.0f, 0.0f},
                                                   .color = {1.0f, 1.0f, 1.0f},
                                                   .intensity = 1.0e-6f};
@@ -1322,7 +1321,6 @@ static void lights_fill(void) {
         /* A level with its baked light has no sun of its own to cast from, so one stands in for the shadows. It stands 15
          * degrees from straight up, so a shadow stays short and points at no lamp. */
         frame_lights.lights[at++] = (MoTechLight){.type = MOTECH_LIGHT_DIRECTIONAL,
-                                                  .flags = MOTECH_LIGHT_CAST_SHADOW,
                                                   .direction = {0.18301f, -0.96593f, 0.18301f},
                                                   .color = {1.0f, 1.0f, 1.0f},
                                                   .intensity = 1.0f};
@@ -1343,7 +1341,7 @@ static void lights_fill(void) {
             const bool casts = (light->flags & R_LIGHT_SHADOW) != 0 && !viewmodel;
             MoTechLight *made = &frame_lights.lights[at++];
             *made = lamp_of(light->pos, light->color, light->intensity, light->radius,
-                            (uint32_t)MOTECH_LIGHT_EFFECT | (casts ? (uint32_t)MOTECH_LIGHT_CAST_SHADOW : 0u));
+                            (uint32_t)MOTECH_LIGHT_EFFECT | (casts ? 0u : (uint32_t)MOTECH_LIGHT_NO_SHADOW));
             if ((light->flags & R_LIGHT_SPEC) != 0) {
                 /* The spec states the light one metre away. MoTech divides diffuse light by pi. */
                 made->intensity = light->intensity * PI * (float)(R_RIG_UNITS_PER_METRE * R_RIG_UNITS_PER_METRE);
@@ -1436,7 +1434,7 @@ static int preview_note(const R_ModelState *state, const R_Vertex *vertices, uin
     const size_t row = set->light_count + set->preview_count++;
     /* It only names the tile. The light itself is in the colours of the vertices. */
     frame_lights.lights[row] = (MoTechLight){.type = MOTECH_LIGHT_DIRECTIONAL,
-                                             .flags = (uint32_t)MOTECH_LIGHT_CAST_SHADOW | (uint32_t)MOTECH_LIGHT_EFFECT,
+                                             .flags = MOTECH_LIGHT_EFFECT,
                                              .direction = motech_vec3_scale(motech_vec3_normalize(toward), -1.0f),
                                              .color = {1.0f, 1.0f, 1.0f},
                                              .intensity = 1.0e-6f};
@@ -1464,7 +1462,7 @@ static void lamp_shares(const float low[3], const float high[3], float share[R_L
         const MoTechLight *light = &frame_lights.lights[i];
         if (i >= frame_lights.set.rig_count + frame_lights.set.room_count ||
             i + 1u == frame_lights.set.rig_count + frame_lights.set.room_count ||
-            (light->flags & (uint32_t)MOTECH_LIGHT_CAST_SHADOW) == 0)
+            (light->flags & (uint32_t)MOTECH_LIGHT_NO_SHADOW) != 0)
             continue;
         const float middle[3] = {(low[0] + high[0]) * 0.5f, (low[1] + high[1]) * 0.5f, (low[2] + high[2]) * 0.5f};
         const bool sun = light->type == MOTECH_LIGHT_DIRECTIONAL;
@@ -1575,7 +1573,7 @@ static float light_at(MoTechVec3 at, const float *share, const MoTechVec3 faces[
         arrives *= facing;
         if (share)
             sum += arrives * share[i];
-        else if ((light->flags & (uint32_t)MOTECH_LIGHT_CAST_SHADOW) == 0 ||
+        else if ((light->flags & (uint32_t)MOTECH_LIGHT_NO_SHADOW) != 0 ||
                  !R_LevelLightBlocked((const float[3]){from.x, from.y, from.z}, place))
             sum += arrives;
     }
@@ -1765,7 +1763,7 @@ typedef struct Turn {
  */
 static float lamp_rate(const MoTechLight *light, float share, MoTechVec3 middle) {
     static constexpr float STEEP = 0.25f, SLANTED = 0.6f; /* the sine of the angle from straight above */
-    if ((light->flags & (uint32_t)MOTECH_LIGHT_CAST_SHADOW) == 0 || !(share > 0.0f))
+    if ((light->flags & (uint32_t)MOTECH_LIGHT_NO_SHADOW) != 0 || !(share > 0.0f))
         return 0.0f;
     float arrives = motech_vec3_largest(light->color) * light->intensity * share;
     MoTechVec3 way = light->direction;
@@ -1956,7 +1954,7 @@ static int body_plan(const Turn *turn, const MoTechVec3 *eyes, size_t eye_count,
     }
     uint32_t count = 0;
     for (size_t i = level; i < frame_lights.set.world_light_count; ++i) {
-        if ((frame_lights.lights[i].flags & (uint32_t)MOTECH_LIGHT_CAST_SHADOW) == 0)
+        if ((frame_lights.lights[i].flags & (uint32_t)MOTECH_LIGHT_NO_SHADOW) != 0)
             continue;
         lights[count] = frame_lights.lights[i];
         numbers[count++] = (uint32_t)i;

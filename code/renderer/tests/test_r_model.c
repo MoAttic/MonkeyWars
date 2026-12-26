@@ -518,7 +518,6 @@ static void test_level_light(void) {
     const R_ModelHandle model = R_ModelRegister(&f.model);
     Pack_LightProfile profile = {.baked_light_count = 1};
     profile.baked_lights[0] = (MoTechLight){.type = MOTECH_LIGHT_POINT,
-                                            .flags = MOTECH_LIGHT_CAST_SHADOW,
                                             .position = {200.0f, 250.0f, 0.0f},
                                             .color = {1.0f, 1.0f, 1.0f},
                                             .intensity = 200000.0f,
@@ -860,8 +859,8 @@ static void test_lights(void) {
     const R_LightSet *lit = world->lights;
     Test_Check(lit->light_count == 3 && lit->world_light_count == 2 && lit->rig_count == 1 && lit->body_sun,
                "the sun that bodies cast from comes first, then the world light and the viewmodel light");
-    Test_Check(((uint32_t)lit->lights[1].flags & (uint32_t)MOTECH_LIGHT_CAST_SHADOW) != 0, "a shadow light casts");
-    Test_Check(((uint32_t)lit->lights[2].flags & (uint32_t)MOTECH_LIGHT_CAST_SHADOW) == 0, "a viewmodel light casts nothing");
+    Test_Check(((uint32_t)lit->lights[1].flags & (uint32_t)MOTECH_LIGHT_NO_SHADOW) == 0, "a shadow light casts");
+    Test_Check(((uint32_t)lit->lights[2].flags & (uint32_t)MOTECH_LIGHT_NO_SHADOW) != 0, "a viewmodel light casts nothing");
     Test_Check(world->shadow_caster == 1 && weapon->shadow_caster == 0, "the body casts and the viewer's own weapon does not");
     Test_Check(lit->tile_count >= 1 && lit->atlas_side == 2048 && lit->tiles[0].caster == 1.0f,
                "the shadow of the body travels with the pass");

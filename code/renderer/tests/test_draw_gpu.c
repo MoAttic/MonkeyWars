@@ -493,7 +493,6 @@ int main(int argc, char **argv) {
      * 0.4 * 0.624 = 0.250, which is 64, and the dark one 0.4 * 0.2, which is 20. A level that keeps its baked light shows
      * 102 and 0.45 of it, 46. */
     const MoTechLight slant = {.type = MOTECH_LIGHT_DIRECTIONAL,
-                               .flags = MOTECH_LIGHT_CAST_SHADOW,
                                .direction = {-0.70710678f, 0.0f, -0.70710678f},
                                .color = {1.0f, 1.0f, 1.0f},
                                .intensity = 0.6f * 3.14159265f};

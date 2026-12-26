@@ -274,7 +274,15 @@ static void live_apply(void) {
         "r_fov5",
         "r_fov6",
         "r_fov7",
-        "r_fov8"};
+        "r_fov8",
+        "r_fov9",
+        "r_fov10",
+        "r_fov11",
+        "r_fov12",
+        "r_fov13",
+        "r_fov14",
+        "r_fov15",
+        "r_fov16"};
     for (size_t i = 0; i < sizeof graphics / sizeof graphics[0]; ++i)
         set(cvars, graphics[i], "0");
     set(cvars, "r_msaa", "-2147483648");

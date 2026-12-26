@@ -287,6 +287,22 @@ static Seat *seat_of(const SharedPlayer *player) {
     return &s_seats[player->playerIndex];
 }
 
+/* Dresses the seat of a player that stands where it starts. */
+static void wear(SharedPlayer *player, Seat *seat, int number, const Look *look) {
+    dress(seat, number, look);
+    seat->player = player;
+    seat->frame = g_gameFrameCounter;
+    seat->health = player->health;
+    seat->gun_state = (uint8_t)player->weapon.behavior.state;
+    seat->animation = player->animationId;
+}
+
+/* Leaves the base body to a player whose look does not load. The character is hidden by then. */
+static void undress(SharedPlayer *player, Seat *seat) {
+    drop_seat(seat);
+    player->record->look = 0;
+}
+
 void Fighter_Placed(SharedPlayer *player) {
     Seat *seat = seat_of(player);
     if (player->record->look == 0) {
@@ -295,17 +311,10 @@ void Fighter_Placed(SharedPlayer *player) {
     }
     const int number = Fighter_Number(player->record);
     const Look *look = look_of(number);
-    if (look == NULL) { /* it is hidden now, and the base body is left */
-        drop_seat(seat);
-        player->record->look = 0;
-        return;
-    }
-    dress(seat, number, look);
-    seat->player = player;
-    seat->frame = g_gameFrameCounter;
-    seat->health = player->health;
-    seat->gun_state = (uint8_t)player->weapon.behavior.state;
-    seat->animation = player->animationId;
+    if (look == NULL)
+        undress(player, seat);
+    else
+        wear(player, seat, number, look);
 }
 
 /* The seat of a player that wears a look, dressed now when it was not placed with it or a reload took the look. NULL when the
@@ -315,11 +324,11 @@ static Seat *worn_by(SharedPlayer *player, const Look **look) {
     const int number = Fighter_Number(player->record);
     *look = look_of(number);
     if (*look == NULL) {
-        Fighter_Placed(player);
+        undress(player, seat);
         return NULL;
     }
     if (seat->pose == NULL || seat->player != player || seat->number != number)
-        Fighter_Placed(player);
+        wear(player, seat, number, *look);
     return seat;
 }
 

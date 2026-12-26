@@ -94,6 +94,8 @@ rage_test_layer("slice;sanitize" tests/ui_console_overlay_and_text_layout_determ
 # Every bit of the sound bank flipped, close to 100 ms of CPU alone.
 rage_test_layer("slice;sanitize" tests/packaging_cues_midi_model_and_sprites_determinism
     packaging_codec_determinism_sound_bank_flips)
+# Writes generated pk3 trees to disk: seconds of waiting under a busy disk.
+rage_test_layer("slice;sanitize" tests/assets_pk3_mods_and_vfs_determinism assets_vfs_determinism_pk3)
 # The section cache runs over faked level, job pool and fatal seams, so it belongs to the fast gate.
 rage_test_layer(unit code/game/src/ENGINE/CACHE/tests test_cache_sections)
 

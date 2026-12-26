@@ -167,7 +167,7 @@ for pair in \
     [ ! -f "$u/games/ragewars/fake-good.pk3" ]
 done
 
-# 9. A first run without game data points at MonkeyWars Setup and --rom.
+# 9. A first run without game data points at --rom and never at Setup, which takes no ROM.
 u="$WORK/nodlg/user"
 rm -rf -- "$WORK/nodlg"
 mkdir -p "$WORK/nodlg"
@@ -175,7 +175,10 @@ rc=0
 err=$(run_game "$u" 2>&1) || rc=$?
 [ "$rc" -eq 3 ]
 printf '%s\n' "$err" | grep -Fq "does not include any game data"
-printf '%s\n' "$err" | grep -Fq "Setup"
+if printf '%s\n' "$err" | grep -Fq "Setup"; then
+    echo "FAIL: the missing data message still sends the player to Setup: $err" >&2
+    exit 1
+fi
 printf '%s\n' "$err" | grep -Fq -- "--rom /path/to/rom.z64"
 
 # 10. XDG_DATA_HOME, portable.txt, RECOMPLAUNCHER_DATA, and --rom= / --user-dir= resolution.

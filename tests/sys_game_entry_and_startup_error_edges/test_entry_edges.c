@@ -220,6 +220,7 @@ static void rom_argument(void) {
 static void pack_states(void) {
     const char *user = user_folder("empty");
     expect(ARGS("--user-dir", user), 3, "needs your game cartridge data", "no pack at all");
+    Test_Check(strstr(output, "starting, checking the game packs in") != nullptr, "the start leaves a log line");
 
     user = user_folder("newer");
     pack(user, "us-rev1.pk3", newer_manifest);
@@ -477,6 +478,15 @@ static void erase_root(char *text) {
     }
 }
 
+/* Blanks the clock of each startup line: two runs may fall on different seconds. */
+static void erase_start_times(char *text) {
+    const size_t stamp = strlen("0000-00-00T00:00:00Z");
+    for (char *at = text; (at = strstr(at, " starting, checking")) != nullptr; ++at) {
+        Test_Check((size_t)(at - text) >= stamp, "the startup line carries a time");
+        memset(at - stamp, '#', stamp);
+    }
+}
+
 /* Exit code, everything said and what the inbox holds, of the same runs on a fresh folder. */
 static uint64_t digest(int pattern) {
     const char *user = user_folder("determinism");
@@ -493,6 +503,7 @@ static uint64_t digest(int pattern) {
         Program p = runs[i];
         const int code = edge_run(program, &p, pattern, output, sizeof output);
         erase_root(output);
+        erase_start_times(output);
         hash = edge_hash(hash, &code, sizeof code);
         hash = edge_hash(hash, output, strlen(output));
     }

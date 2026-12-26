@@ -104,6 +104,70 @@ static void damaged_packs(void) {
     verify(whole, INST_ASSETS_DAMAGED, "unreadable");
 }
 
+/* Flips the first byte of the "synthetic" payload, leaving its recorded CRC-32 behind. */
+static void flip_payload(const char *path) {
+    FILE *f = fopen(path, "r+b");
+    CHECK(f != NULL);
+    uint8_t bytes[4096];
+    const size_t size = fread(bytes, 1, sizeof bytes, f);
+    size_t at = 0;
+    while (at + 9 <= size && memcmp(bytes + at, "synthetic", 9) != 0)
+        at++;
+    CHECK(at + 9 <= size);
+    CHECK(fseek(f, (long)at, SEEK_SET) == 0 && fputc('S', f) == 'S' && fclose(f) == 0);
+}
+
+/* Puts a synthetic pack at to, holding text as its pack.json, or no pack.json for NULL. */
+static void install(const char *to, const char *name, const char *text) {
+    CHECK(rename(pack_with(name, text, text ? strlen(text) : 0), to) == 0);
+}
+
+static void launch_refuses(const char *user, InstAssetsStatus expect, const char *reason) {
+    InstAssets assets;
+    CHECK(inst_assets_check(&assets, &game, user, NULL) == expect);
+    CHECK(strstr(assets.message, reason) != NULL && assets.dump == NULL);
+}
+
+/* The launch check reads the directory and pack.json only, and stops at the first usable pack. */
+static void launch_checks(void) {
+    const char *user = path_of("%s/launch", work);
+    CHECK(inst_user_prepare_game(user, "ragewars") == 0);
+    const char *first = path_of("%s/games/ragewars/plain.pk3", user);
+    const char *second = path_of("%s/games/ragewars/us-rev1.pk3", user);
+    const InstDump *d = &dumps[0], *laid = &dumps[1];
+    char *good = manifest(INST_FORMAT, d, d->sha256, "x");
+    char *newer = manifest(INST_FORMAT + 1, d, d->sha256, "x");
+    char *hollow = manifest(INST_FORMAT, laid, laid->sha256, "ragewars-us-rev1-pack-6 x");
+
+    /* A payload that no longer matches its CRC-32 is not read at launch, and an import still refuses it. */
+    install(first, "launch-flip.pk3", good);
+    flip_payload(first);
+    InstAssets assets;
+    CHECK(inst_assets_check(&assets, &game, user, NULL) == INST_ASSETS_OK);
+    CHECK(assets.dump == d && !strcmp(assets.cart, first));
+    verify(first, INST_ASSETS_DAMAGED, "checksum mismatch");
+
+    /* A newer pack later in catalog order would decide the result if the check opened it. */
+    install(second, "launch-newer.pk3", newer);
+    CHECK(inst_assets_check(&assets, &game, user, NULL) == INST_ASSETS_OK && assets.dump == d);
+    install(first, "launch-newer-first.pk3", newer);
+    install(second, "launch-hollow.pk3", hollow);
+    launch_refuses(user, INST_ASSETS_NEWER, "newer version");
+
+    CHECK(remove(first) == 0);
+    launch_refuses(user, INST_ASSETS_DAMAGED, "lacks its audio");
+    CHECK(remove(second) == 0);
+    install(first, "launch-bare.pk3", NULL);
+    launch_refuses(user, INST_ASSETS_DAMAGED, "is missing pack.json");
+    install(first, "launch-words.pk3", "not json");
+    launch_refuses(user, INST_ASSETS_DAMAGED, "pack index");
+    spill_text(first, "no central directory");
+    launch_refuses(user, INST_ASSETS_DAMAGED, "unreadable");
+    free(good);
+    free(newer);
+    free(hollow);
+}
+
 static InstRom loaded(const uint8_t *image, const char *name) {
     const char *path = path_of("%s/%s.z64", work, name);
     spill(path, image, ROM_BYTES);
@@ -244,6 +308,7 @@ int main(int argc, char **argv) {
     dumps[1] = rom_dump("us-rev1", recipe, sizeof recipe, true, &hashes[1]);
     dumps[2] = rom_dump("unsupported", old, sizeof old, false, &hashes[2]);
     damaged_packs();
+    launch_checks();
     interrupted_extractions();
     refused_extractions();
     inst_pack_close(NULL);

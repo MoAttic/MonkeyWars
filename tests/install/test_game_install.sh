@@ -104,8 +104,13 @@ mkdir -p "$WORK/damage"
 run_game "$u" --rom "$FIXTURES/good.z64" +quit
 pk3="$u/games/ragewars/fake-good.pk3"
 [ -f "$pk3" ]
-# Flip a byte inside the .pk3 payload (past the 30-byte local header + filename) to trigger CRC failure.
+# A launch reads no payload, so a flipped byte past the first local header starts, and --rom extracts the pack again.
 printf '\377' | dd of="$pk3" bs=1 seek=60 count=1 conv=notrunc 2>/dev/null
+run_game "$u" +quit
+run_game "$u" --rom "$FIXTURES/good.z64" +quit
+[ "$(od -An -tx1 -j60 -N1 "$pk3" | tr -d ' ')" != ff ]
+# A pack cut short has lost its directory, which a launch does see.
+dd if=/dev/null of="$pk3" bs=1 seek=60 2>/dev/null
 rc=0
 err=$(run_game "$u" +quit 2>&1) || rc=$?
 [ "$rc" -eq 3 ]

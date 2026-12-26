@@ -12,7 +12,7 @@
 #include <SDL3/SDL_mouse.h>
 #include <SDL3/SDL_video.h>
 #include <SDL3/SDL_stdinc.h>
-#include <dirent.h>
+#include <SDL3/SDL_time.h>
 #include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -308,45 +308,29 @@ static void startup_font_hook(const uint8_t *rgba, uint32_t width, uint32_t heig
     (void)startup_bar_draw(plan, SYS_BOOT_STAGE_VERIFY, 0.0f);
 }
 
-/* Takes the prompt font from an installed pack, when a pack of the game is installed: the first .pk3 of the game folder
- * that holds it. */
-static bool startup_font_from_installed(void) {
-    char folder[INST_PATH];
-    if (snprintf(folder, sizeof folder, "%s/games/%s", user_dir, inst_game.game_id) >= (int)sizeof folder)
+/* Takes the prompt font from the installed pack that starts, when it holds one. */
+static bool startup_font_from_pack(const char *pk3) {
+    InstZip *zip = inst_zip_open(pk3, nullptr, 0);
+    if (!zip)
         return false;
-    DIR *dir = opendir(folder);
-    if (!dir)
-        return false;
-    bool found = false;
-    const struct dirent *entry;
-    while (!found && (entry = readdir(dir)) != nullptr) {
-        const size_t length = strlen(entry->d_name);
-        char pk3[INST_PATH];
-        if (length < 5 || strcmp(entry->d_name + length - 4, ".pk3") != 0 ||
-            snprintf(pk3, sizeof pk3, "%s/%s", folder, entry->d_name) >= (int)sizeof pk3)
-            continue;
-        InstZip *zip = inst_zip_open(pk3, nullptr, 0);
-        if (!zip)
-            continue;
-        size_t png_size = 0, widths_size = 0;
-        void *png = nullptr, *widths = nullptr;
-        for (size_t i = 0; i < inst_zip_count(zip); ++i) {
-            const char *name = inst_zip_name(zip, i);
-            if (!png && strcmp(name, "fonts/prompt_font.png") == 0)
-                png = inst_zip_extract(zip, i, 1u << 20u, &png_size, nullptr, 0);
-            else if (!widths && strcmp(name, "data/ui_prompt_font.bin") == 0)
-                widths = inst_zip_extract(zip, i, SYS_BOOT_FONT_METRICS_BYTES, &widths_size, nullptr, 0);
-        }
-        inst_zip_close(zip);
-        Pack_Image image = {0};
-        if (png && widths && widths_size == SYS_BOOT_FONT_METRICS_BYTES && Pack_PngDecode(png, png_size, &image) == MOTECH_OK) {
-            found = Sys_BootFontSet(image.rgba, image.width, image.height, widths);
-            Pack_ImageFree(&image);
-        }
-        free(png);
-        free(widths);
+    size_t png_size = 0, widths_size = 0;
+    void *png = nullptr, *widths = nullptr;
+    for (size_t i = 0; i < inst_zip_count(zip); ++i) {
+        const char *name = inst_zip_name(zip, i);
+        if (!png && strcmp(name, "fonts/prompt_font.png") == 0)
+            png = inst_zip_extract(zip, i, 1u << 20u, &png_size, nullptr, 0);
+        else if (!widths && strcmp(name, "data/ui_prompt_font.bin") == 0)
+            widths = inst_zip_extract(zip, i, SYS_BOOT_FONT_METRICS_BYTES, &widths_size, nullptr, 0);
     }
-    (void)closedir(dir);
+    inst_zip_close(zip);
+    bool found = false;
+    Pack_Image image = {0};
+    if (png && widths && widths_size == SYS_BOOT_FONT_METRICS_BYTES && Pack_PngDecode(png, png_size, &image) == MOTECH_OK) {
+        found = Sys_BootFontSet(image.rgba, image.width, image.height, widths);
+        Pack_ImageFree(&image);
+    }
+    free(png);
+    free(widths);
     if (found)
         Sys_VideoSetBootFont(Sys_BootFontGet());
     return found;
@@ -404,7 +388,9 @@ static bool startup_inbox_task(void *ctx) {
 
     /* The text of the bar is in the prompt font from the first frame: an installed pack gives it now, and a ROM about to be
      * unpacked gives it as its import begins. Packs and ROM both missing show no bar, the first run screen follows. */
-    const bool font = startup_font_from_installed();
+    InstAssets assets;
+    InstAssetsStatus st = inst_assets_check(&assets, &inst_game, user_dir, s->base);
+    const bool font = st == INST_ASSETS_OK && startup_font_from_pack(assets.cart);
     if (font)
         (void)startup_bar_draw(&bar.plan, SYS_BOOT_STAGE_VERIFY, 0.0f);
     if (candidates) {
@@ -422,10 +408,9 @@ static bool startup_inbox_task(void *ctx) {
             (void)snprintf(boot_cpak_path, sizeof boot_cpak_path, "%s", res.last_cpak_path);
         if (!unpacked)
             bar.plan = sys_boot_plan(false);
+        st = inst_assets_check(&assets, &inst_game, user_dir, s->base);
     }
 
-    InstAssets assets;
-    const InstAssetsStatus st = inst_assets_check(&assets, &inst_game, user_dir, s->base);
     if (st == INST_ASSETS_OK) {
         if (Sys_BootFontGet())
             (void)startup_bar_draw(&bar.plan, SYS_BOOT_STAGE_ASSETS, 0.0f);
@@ -2024,6 +2009,20 @@ done:
 }
 
 /**
+ * Writes the first line of the session log, so a start stalled on slow storage still leaves a trace.
+ *
+ * @param user User folder.
+ */
+static void log_start(const char *user) {
+    SDL_Time now = 0;
+    SDL_DateTime utc = {0};
+    if (SDL_GetCurrentTime(&now))
+        (void)SDL_TimeToDateTime(now, &utc, false);
+    (void)fprintf(stderr, "[info] %s: %04d-%02d-%02dT%02d:%02d:%02dZ starting, checking the game packs in %s\n",
+                  inst_game.game, utc.year, utc.month, utc.day, utc.hour, utc.minute, utc.second, user);
+}
+
+/**
  * Runs the whole program: command line, user folder, game data check, then the engine.
  *
  * @param argc Argument count.
@@ -2064,6 +2063,7 @@ int Sys_Main(int argc, char **argv) {
         inst_log_rotate(logs, inst_game.game, 5);
         Sys_TeeStderr(log_path);
     }
+    log_start(user_dir);
 #if !defined(__ANDROID__)
     install_crash_reporter(options.user_dir, Sys_CrashDetectHeadless());
 #endif

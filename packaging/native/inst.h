@@ -248,8 +248,8 @@ typedef struct {
     bool predistributed; /* running from <prog>/base */
     char message[512];
 } InstAssets;
-/* Startup check (DESIGN 3.2/3.3): cleans interrupted extractions, verifies pack.json and every file
- * in full, repairs a missing pack.json from a verified cart, and falls back to a valid <prog>/base.
+/* Startup check (DESIGN 3.2/3.3): cleans interrupted extractions, takes the first usable pack in catalog
+ * order by its central directory and pack.json alone (no payload checksum), and falls back to <prog>.
  * Data of another pack format is reported as INST_ASSETS_OLDER or INST_ASSETS_NEWER and left untouched.
  * prog may be NULL. */
 InstAssetsStatus inst_assets_check(InstAssets *assets, const InstGame *game, const char *user,
@@ -277,7 +277,8 @@ int inst_assets_extract_pk3(const InstGame *game, const char *user, const InstRo
                             InstExtractProgressFn cb, void *cb_ctx, char *out_pk3_path, size_t out_pk3_cap,
                             char *err, size_t capacity);
 
-/* Verifies one .pk3 archive against game's dump table, format version, checksums, and required assets.
+/* Verifies one .pk3 archive against game's dump table, format version, checksums, and required assets. Reads the
+ * whole archive: for an import or a repair, never for a launch.
  * Returns INST_ASSETS_OK on full verification (setting *out_dump when non-NULL). */
 InstAssetsStatus inst_assets_verify_pk3(const InstGame *game, const char *pk3_path, const InstDump **out_dump,
                                         char *err, size_t err_cap);

@@ -2065,8 +2065,10 @@ static bool pk3_media_complete(const Pack_Pk3 *pk3) {
 
 #define MEDIA_MISSING "the extracted game pack lacks its audio, music, fonts or textures. Re-select your ROM to extract it fresh"
 
-InstAssetsStatus inst_assets_verify_pk3(const InstGame *game, const char *pk3_path, const InstDump **out_dump,
-                                        char *err, size_t err_cap) {
+/* Checks one .pk3 through its central directory and pack.json. payload_crc also reads every byte of every entry against
+ * its CRC-32, which an import needs and a launch cannot afford on slow storage. */
+static InstAssetsStatus check_pk3(const InstGame *game, const char *pk3_path, bool payload_crc,
+                                  const InstDump **out_dump, char *err, size_t err_cap) {
     if (out_dump)
         *out_dump = NULL;
     char reason[256] = "";
@@ -2076,7 +2078,7 @@ InstAssetsStatus inst_assets_verify_pk3(const InstGame *game, const char *pk3_pa
             snprintf(err, err_cap, "the pack %s is unreadable (%s)", pk3_path, reason);
         return INST_ASSETS_DAMAGED;
     }
-    if (Pack_Pk3Verify(pk3, reason, sizeof reason) != MOTECH_OK) {
+    if (payload_crc && Pack_Pk3Verify(pk3, reason, sizeof reason) != MOTECH_OK) {
         Pack_Pk3Close(pk3);
         if (err && err_cap)
             snprintf(err, err_cap, "the pack %s is damaged (%s)", pk3_path, reason);
@@ -2150,6 +2152,11 @@ InstAssetsStatus inst_assets_verify_pk3(const InstGame *game, const char *pk3_pa
     return INST_ASSETS_OK;
 }
 
+InstAssetsStatus inst_assets_verify_pk3(const InstGame *game, const char *pk3_path, const InstDump **out_dump,
+                                        char *err, size_t err_cap) {
+    return check_pk3(game, pk3_path, true, out_dump, err, err_cap);
+}
+
 static char mod_name[65];
 
 int inst_set_fs_game(const char *fs_game) {
@@ -2159,7 +2166,8 @@ int inst_set_fs_game(const char *fs_game) {
     return 0;
 }
 
-/* Checks <root>/games/<game_id>/ .pk3 packs in catalog order (then any stray .pk3). */
+/* Checks <root>/games/<game_id>/ .pk3 packs in catalog order (then any stray .pk3) and stops at the first usable one. A
+ * newer pack met before it ends the check too, so it is never extracted over. */
 static InstAssetsStatus check_games_root(InstAssets *a, const InstGame *game, const char *root) {
     *a = (InstAssets){0};
     char games_dir[INST_PATH];
@@ -2174,7 +2182,6 @@ static InstAssetsStatus check_games_root(InstAssets *a, const InstGame *game, co
 
     InstAssetsStatus worst_non_ok = INST_ASSETS_MISSING;
     char worst_msg[512] = "no extracted game packs";
-    bool found_any_pk3 = false;
 
     /* Check catalog editions first in priority order. */
     for (size_t i = 0; i < game->dump_count; ++i) {
@@ -2185,57 +2192,52 @@ static InstAssetsStatus check_games_root(InstAssets *a, const InstGame *game, co
         struct stat st;
         if (stat(pk3, &st) != 0 || !S_ISREG(st.st_mode))
             continue;
-        found_any_pk3 = true;
-        const InstDump *verified_dump = NULL;
+        const InstDump *found = NULL;
         char msg[512] = "";
-        const InstAssetsStatus st_pk3 = inst_assets_verify_pk3(game, pk3, &verified_dump, msg, sizeof msg);
+        const InstAssetsStatus st_pk3 = check_pk3(game, pk3, false, &found, msg, sizeof msg);
         if (st_pk3 == INST_ASSETS_OK) {
-            if (!a->dump) {
-                a->dump = verified_dump;
-                snprintf(a->cart, sizeof a->cart, "%s", pk3);
-            }
-        } else {
-            if (st_pk3 == INST_ASSETS_NEWER ||
-                (worst_non_ok != INST_ASSETS_NEWER && st_pk3 == INST_ASSETS_OLDER) ||
-                worst_non_ok == INST_ASSETS_MISSING) {
-                worst_non_ok = st_pk3;
-                snprintf(worst_msg, sizeof worst_msg, "%s", msg);
-            }
+            a->dump = found;
+            snprintf(a->cart, sizeof a->cart, "%s", pk3);
+            return set(a, INST_ASSETS_OK, "verified");
+        }
+        if (st_pk3 == INST_ASSETS_NEWER)
+            return set(a, st_pk3, msg);
+        if (st_pk3 == INST_ASSETS_OLDER || worst_non_ok == INST_ASSETS_MISSING) {
+            worst_non_ok = st_pk3;
+            snprintf(worst_msg, sizeof worst_msg, "%s", msg);
         }
     }
 
     /* Check if any non-catalog .pk3 exists in games_dir. */
-    if (!a->dump) {
-        DIR *dir = opendir(games_dir);
-        if (dir) {
-            for (struct dirent *e; (e = readdir(dir));) {
-                const size_t n = strlen(e->d_name);
-                if (e->d_name[0] == '.' || n < 5 || strcmp(e->d_name + n - 4, ".pk3") != 0)
-                    continue;
-                char pk3[INST_PATH];
-                if (join(pk3, sizeof pk3, games_dir, e->d_name))
-                    continue;
-                found_any_pk3 = true;
-                const InstDump *verified_dump = NULL;
-                char msg[512] = "";
-                const InstAssetsStatus st_pk3 = inst_assets_verify_pk3(game, pk3, &verified_dump, msg, sizeof msg);
-                if (st_pk3 == INST_ASSETS_OK && !a->dump) {
-                    a->dump = verified_dump;
-                    snprintf(a->cart, sizeof a->cart, "%s", pk3);
-                } else if (st_pk3 != INST_ASSETS_OK && worst_non_ok == INST_ASSETS_MISSING) {
-                    worst_non_ok = st_pk3;
-                    snprintf(worst_msg, sizeof worst_msg, "%s", msg);
-                }
+    DIR *dir = opendir(games_dir);
+    if (dir) {
+        for (struct dirent *e; (e = readdir(dir));) {
+            const size_t n = strlen(e->d_name);
+            if (e->d_name[0] == '.' || n < 5 || strcmp(e->d_name + n - 4, ".pk3") != 0)
+                continue;
+            char pk3[INST_PATH];
+            if (join(pk3, sizeof pk3, games_dir, e->d_name))
+                continue;
+            const InstDump *found = NULL;
+            char msg[512] = "";
+            const InstAssetsStatus st_pk3 = check_pk3(game, pk3, false, &found, msg, sizeof msg);
+            if (st_pk3 == INST_ASSETS_OK) {
+                a->dump = found;
+                snprintf(a->cart, sizeof a->cart, "%s", pk3);
+                worst_non_ok = INST_ASSETS_OK;
+                snprintf(worst_msg, sizeof worst_msg, "verified");
+                break;
             }
-            closedir(dir);
+            if (worst_non_ok == INST_ASSETS_MISSING) {
+                worst_non_ok = st_pk3;
+                snprintf(worst_msg, sizeof worst_msg, "%s", msg);
+                if (st_pk3 == INST_ASSETS_NEWER)
+                    break;
+            }
         }
+        closedir(dir);
     }
-
-    if (a->dump && worst_non_ok != INST_ASSETS_NEWER)
-        return set(a, INST_ASSETS_OK, "verified");
-    if (found_any_pk3)
-        return set(a, worst_non_ok, worst_msg);
-    return set(a, INST_ASSETS_MISSING, "no extracted game packs");
+    return set(a, worst_non_ok, worst_msg);
 }
 
 InstAssetsStatus inst_assets_check(InstAssets *assets, const InstGame *game, const char *user,

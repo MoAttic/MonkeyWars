@@ -1538,13 +1538,14 @@ static void assets(void) {
     }
     Test_Check(found_order, "source order recorded");
     free(pk3_bytes);
-    /* damage: one flipped byte inside payload fails CRC verification */
+    /* damage: one flipped byte inside payload fails CRC verification, which a launch does not run */
     FILE *f = fopen(a.cart, "r+b");
     Test_Check(f && !fseek(f, 60, SEEK_SET), "open pk3");
     const int c = fgetc(f);
     Test_Check(c != EOF && !fseek(f, 60, SEEK_SET), "read the byte to damage");
     Test_Check(fputc((int)((unsigned)c ^ 1U), f) != EOF && !fclose(f), "damage pk3");
-    Test_Check(inst_assets_check(&a, &inst_game, user, NULL) == INST_ASSETS_DAMAGED,
+    Test_Check(inst_assets_check(&a, &inst_game, user, NULL) == INST_ASSETS_OK, "a launch reads no payload");
+    Test_Check(inst_assets_verify_pk3(&inst_game, a.cart, NULL, err, sizeof err) == INST_ASSETS_DAMAGED,
                "damage found");
     /* predistributed: a valid .pk3 under <prog>/games/<game> serves a user tree with no packs */
     char prog[INST_PATH], empty_user[INST_PATH];

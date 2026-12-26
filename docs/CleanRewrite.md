@@ -9,9 +9,9 @@ edits.
 A new module compiles one way. It has no `VERSION_*` split and no big-endian console macro, in source or in a CMake
 definition. `tools/ci/native-module-lint.sh` refuses both.
 
-## CakeUnbakeFramework documentation
+## CakeUnbake documentation
 
-This project follows the standard CakeUnbakeFramework documentation. It covers concise docblocks that state intent,
+This project follows the standard CakeUnbake documentation. It covers concise docblocks that state intent,
 canonical `@note` blocks, and the automated spec generation that reads them. Every function definition in a new `.c`
 file carries a docblock directly above it:
 

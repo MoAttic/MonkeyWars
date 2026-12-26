@@ -124,7 +124,7 @@ for sha in $commits; do
     done
 done
 if [ "$fail" -ne 0 ]; then
-    echo "javadoc-lint: CakeUnbakeFramework documentation wants /** summary, @param per parameter, @return and an optional @note */ above every function in a new C module" >&2
+    echo "javadoc-lint: CakeUnbake documentation wants /** summary, @param per parameter, @return and an optional @note */ above every function in a new C module" >&2
     exit 1
 fi
 echo "javadoc-lint: ok"

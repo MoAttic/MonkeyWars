@@ -643,8 +643,8 @@ void Fighter_DrawPortrait(int number, int seat) {
     g_geometryFogEffectEnabled = 0;
     Combine_ConfigurePrimitiveRenderFlags(0x33335);
     Geometry_InitializeModelRenderState();
-    Geometry_PoseOwner(bay);
+    Geometry_PreviewOwner(bay);
     Geometry_DrawModelResource((void **)&bay->node, bay->body, 1, Preview_StageLight(), NULL, 0);
-    Geometry_PoseOwner(NULL);
+    Geometry_PreviewOwner(NULL);
     g_geometryFogEffectEnabled = fog;
 }

@@ -196,11 +196,11 @@ static void draw_preview(ModelPreview *self, ActorDrawCallback *drawer) {
         if (drawer != NULL) {
             draw->behavior.draw = drawer;
         }
-        Geometry_PoseOwner(self);
+        Geometry_PreviewOwner(self);
         Geometry_BeginModelBatch();
         Gobjinst_DrawVisibleCachedActor(draw, view);
         Geometry_FlushModelBatch();
-        Geometry_PoseOwner(NULL);
+        Geometry_PreviewOwner(NULL);
         draw->behavior.draw = own;
         draw->behavior.callback11C = build;
         g_geometryFogEffectEnabled = saved;

@@ -73,12 +73,12 @@ void Session_SetupLoadingBackdropRev1(GameSession *state) {
         Item_Place(VIEW_MATRICES + (size_t)g_lightingBufferIndex * 64U, &place, 0.0f,
                    Preview_StageSpin((PreviewSpinRate){.turn = g_backdropYawRate}, state->transitionTime).turn, 1.0f);
         h2 = Scene_GetIndexedModelResource(&g_world, handle);
-        Geometry_PoseOwner(state);
+        Geometry_PreviewOwner(state);
         Geometry_BeginModelBatch();
         Geometry_QueueDirectModel(h2, VIEW_MATRICES + (size_t)g_lightingBufferIndex * 64U, Preview_StageLight(), 0, -1);
         draw_floor(place, g_gameSession.players->rendering.viewProjection[5]);
         Geometry_FlushModelBatch();
-        Geometry_PoseOwner(NULL);
+        Geometry_PreviewOwner(NULL);
         DrawTextLines(state, 0, g_backdropTextLines, g_hudReferenceViewportWidth / 2, 190, 10, g_backdropTextScalePair[0], g_backdropTextScalePair[1]);
 #line 56
     }

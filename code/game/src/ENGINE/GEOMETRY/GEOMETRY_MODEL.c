@@ -476,8 +476,18 @@ static bool part_look(const Pack_Model *pack, const Pack_ModelPart *part, Geomet
 
 /** What the draws show now, or 0. */
 static uint64_t s_pose_owner;
+/** Whether that is a model of a menu or a notice, which takes no light of the level. */
+static bool s_owner_preview;
 
-void Geometry_PoseOwner(const void *owner) { s_pose_owner = (uint64_t)(uintptr_t)owner; }
+void Geometry_PoseOwner(const void *owner) {
+    s_pose_owner = (uint64_t)(uintptr_t)owner;
+    s_owner_preview = false;
+}
+
+void Geometry_PreviewOwner(const void *owner) {
+    s_pose_owner = (uint64_t)(uintptr_t)owner;
+    s_owner_preview = owner != NULL;
+}
 
 /**
  * Gives the key the poses of one model of the owner are published under: an owner may wear several models at once.
@@ -512,6 +522,7 @@ int Geometry_ModelDrawPart(uint32_t key, uint32_t part, const GeometryDraw *draw
         state.overlay = g_selectPreviewState.overlay;
         state.preview = true; /* a bay over a paused match takes no light of the level behind it */
     } else {
+        state.preview = s_owner_preview;
         const CameraViewState *active = Camera_ActiveViewState();
         if (active != NULL) {
             state.view = active->viewport;

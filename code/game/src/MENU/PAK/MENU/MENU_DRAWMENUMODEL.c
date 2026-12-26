@@ -186,11 +186,11 @@ void Menu_DrawMenuModel(MenuBuildEntry *entry, CItemInfo *cursor, CItemInfo *unu
     draw->yaw = ((MenuModelScreen *)(context->context))->heading + RW_PI_F6 + spin.turn;
     draw->position0 = placed;
     draw->behavior.previousPosition = placed;
-    Geometry_PoseOwner(widget);
+    Geometry_PreviewOwner(widget);
     Geometry_BeginModelBatch();
     Gobjinst_DrawVisibleCachedActor(draw, ((MenuModelScreen *)(context->context)));
     Geometry_FlushModelBatch();
-    Geometry_PoseOwner(NULL);
+    Geometry_PreviewOwner(NULL);
 }
 
 #include "MENU/OBJECT1C8.H"

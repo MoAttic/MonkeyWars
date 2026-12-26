@@ -260,7 +260,7 @@ void Geometry_DrawModelResource(void **resource, void *matrix, s32 segment, void
 Shared_ParticleLighting *Preview_StageLight(void) {
     return &s_light;
 }
-void Geometry_PoseOwner(const void *owner) {
+void Geometry_PreviewOwner(const void *owner) {
     s_owner = owner;
 }
 

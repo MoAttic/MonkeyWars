@@ -2,7 +2,7 @@
 /**
  * @module Unit test of the index of the model registry: each of many adopted models is found by its key while the index
  * grows, a key nobody registered is not held, and a release empties the registry so the same keys can name other models.
- * The renderer and the pack are faked seams.
+ * A model a menu or a notice owns is drawn as a preview, and one of the world is not. The renderer and the pack are faked seams.
  */
 #include <setjmp.h>
 #include <stdarg.h>
@@ -10,8 +10,13 @@
 #include <stdlib.h>
 
 #include "assets/pack_model.h"
+#include "CAMERA/CAMERA_VIEW.H"
+#include "COMMON/PARTICLE_LIGHTING.H"
 #include "PORT/GAME_FAIL.H"
+#include "RENDER/GEOMETRY_DRAWPARTS.H"
 #include "RENDER/GEOMETRY_MODEL.H"
+#include "qcommon/com_rng.h"
+#include "renderer/r_interp.h"
 #include "renderer/r_model.h"
 #include "test_check.h"
 
@@ -101,6 +106,80 @@ static void check_all(uint32_t parts) {
     }
 }
 
+int g_geometryFogEffectEnabled;
+uint32_t g_gameLoopFrameCount;
+R_ModelState g_selectPreviewState;
+Shared_ParticleLighting g_playerModelLighting[4];
+u8 g_sceneLightDirection[8];
+static R_ModelState s_drawn;
+
+/** The camera seam: no view is active. */
+const CameraViewState *Camera_ActiveViewState(void) { return nullptr; }
+
+/** The colour seam: no tint. */
+void Geometry_TintCurrent(GeometryTint *tint) { *tint = (GeometryTint){0}; }
+
+/** The random seam: no draw of the test flickers. */
+MoTechRng *Com_RngLocal(Com_RngModule module) {
+    (void)module;
+    return nullptr;
+}
+
+/** The pose seam: keeps no pose. */
+void R_InterpGlobalRecord(uint64_t owner, uint32_t kind, uint32_t sub, uint64_t tag, uintptr_t addr,
+                          const float matrix[16], uint32_t flags) {
+    (void)owner, (void)kind, (void)sub, (void)tag, (void)addr, (void)matrix, (void)flags;
+}
+
+void Graphu64_UnpackFixedMatrix(float *matrix, void *record);
+/** The matrix seam: every record holds the identity. */
+void Graphu64_UnpackFixedMatrix(float *matrix, void *record) {
+    (void)record;
+    for (int i = 0; i < 16; ++i)
+        matrix[i] = i % 5 == 0 ? 1.0f : 0.0f;
+}
+
+/** The renderer seam: keeps the state of the last draw. */
+int R_ModelDraw(R_ModelHandle model, uint32_t part, const float (*bones)[16], uint32_t bone_count,
+                const R_ModelState *state) {
+    (void)model, (void)part, (void)bones, (void)bone_count;
+    s_drawn = *state;
+    return MOTECH_OK;
+}
+
+/**
+ * Draws one part under each kind of owner and reads what the renderer got.
+ */
+static void check_owners(void) {
+    static R_MaterialDef material;
+    static Pack_ModelPart part = {.index_count = 3};
+    static const uint8_t record[64], light[24];
+    static const GeometryLook look = {0};
+    static int thing;
+    Pack_Model model = {.parts = &part, .part_count = 1, .materials = &material, .material_count = 1};
+    const uint32_t key = key_of(MODELS + 1u);
+    Geometry_ModelAdopt(key, &model);
+    const GeometryDraw draw = {.matrix = record, .lights = light, .look = &look};
+    Test_Check(Geometry_ModelDrawPart(key, 0, &draw) == MOTECH_OK && s_drawn.owner == 0 && !s_drawn.preview,
+               "a draw of nobody is one of the world");
+    Geometry_PoseOwner(&thing);
+    Test_Check(Geometry_ModelDrawPart(key, 0, &draw) == MOTECH_OK && s_drawn.owner != 0 && !s_drawn.preview,
+               "so is one of a thing in the level");
+    const uint64_t owner = s_drawn.owner;
+    Geometry_PreviewOwner(&thing);
+    Test_Check(Geometry_ModelDrawPart(key, 0, &draw) == MOTECH_OK && s_drawn.owner == owner && s_drawn.preview &&
+                   !s_drawn.overlay,
+               "a model of a menu or a notice takes none of the level's light");
+    Geometry_PreviewOwner(nullptr);
+    Test_Check(Geometry_ModelDrawPart(key, 0, &draw) == MOTECH_OK && s_drawn.owner == 0 && !s_drawn.preview,
+               "and it ends with its owner");
+    Geometry_PreviewOwner(&thing);
+    Geometry_PoseOwner(&thing);
+    Test_Check(Geometry_ModelDrawPart(key, 0, &draw) == MOTECH_OK && !s_drawn.preview, "a thing of the level ends it too");
+    Geometry_PoseOwner(nullptr);
+    Geometry_ModelsRelease();
+}
+
 /**
  * Runs the checks.
  *
@@ -120,5 +199,6 @@ int main(void) {
     adopt_all(5000);
     check_all(5000);
     Geometry_ModelsRelease();
+    check_owners();
     return 0;
 }

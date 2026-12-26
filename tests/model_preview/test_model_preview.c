@@ -69,8 +69,8 @@ void Geometry_InitializeModelRenderState(void) {
 void Geometry_BeginModelBatch(void) {
 }
 
-void Geometry_PoseOwner(const void *owner);
-void Geometry_PoseOwner(const void *owner) {
+void Geometry_PreviewOwner(const void *owner);
+void Geometry_PreviewOwner(const void *owner) {
     s_owner = owner;
 }
 

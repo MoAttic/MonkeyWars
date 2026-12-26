@@ -121,7 +121,7 @@ static void DrawMenuItem(MenuModelItem *item, uint32_t packKey) {
   ScaleMatrixLocal(&matrix,scale.x,scale.y,scale.z);SwapMatrixUpForward(&matrix);
   const size_t buffer=(size_t)g_lightingBufferIndex*64u;
   Graphu64_ConvertMatrixToFixed(&matrix,item->matrices+buffer);
-  Geometry_PoseOwner(item);
+  Geometry_PreviewOwner(item);
   if (packKey != 0) {
    Geometry_BeginModelBatch();
    Geometry_QueueKey(packKey,item->matrices+buffer,0,Preview_StageLight(),NULL,0,false,0,0);
@@ -129,7 +129,7 @@ static void DrawMenuItem(MenuModelItem *item, uint32_t packKey) {
    model=Scene_GetIndexedModelResource(&g_world,item->model);Geometry_BeginModelBatch();
    Geometry_QueueDirectModel(model,item->matrices+buffer,Preview_StageLight(),0,item->flags);
   }
-  Geometry_FlushModelBatch();Geometry_PoseOwner(NULL);
+  Geometry_FlushModelBatch();Geometry_PreviewOwner(NULL);
  }
  g_geometryFogEffectEnabled=saved;
 }

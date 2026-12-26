@@ -9,6 +9,8 @@ extern void Fx_UpdateNodeFractions(void *node);
 /** Lays a mark of a colour on the level around a hit, one a frame at most. */
 extern bool Fx_SpawnImpactMark(RibbonWorld *scene, CVector3 position, CVector3 normal, R_DecalKind kind,
                                const float color[4]);
-/** Drops every mark, for a scene that was set up anew. */
+/** Starts a smoke plume at a blast. */
+extern void Fx_SpawnBlastSmoke(RibbonWorld *scene, CVector3 position, float scale);
+/** Drops every mark and plume, for a scene that was set up anew. */
 extern void Fx_ResetImpactEffects(void);
 #endif

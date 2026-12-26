@@ -1,11 +1,13 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The draw of the impact marks, the per frame upkeep of the effect lists, and the ribbon
+ * @module The draw of the impact marks and the blast smoke, the per frame upkeep of the effect lists, and the ribbon
  * vertex and segment pools with the samples that feed them.
  */
 #include <math.h>
 #include "CAMERA/CAMERA_VIEW.H"
+#include "COMMON/FIXED_STEP.H"
 #include "renderer/r_decals.h"
+#include "renderer/r_smoke.h"
 #include "ENGINE/GRAPHU64_MATH.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/EFFECTCONTRIBUTION.H"
@@ -32,12 +34,13 @@ extern Box g_cameraVolumeBounds;
 /* The vertices of one frame buffer, and the number of mark records of a scene that holds no effect yet. */
 enum { FX_MARK_RECORDS = 100, FX_RIBBON_VERTICES = 300 };
 /* Vertex records hold positions in this share of a game unit, around the place of the thing drawn. */
-enum { FX_MARK_STEPS = 64, FX_UV_ONE = 32 };
+enum { FX_MARK_STEPS = 64, FX_SMOKE_STEPS = 16, FX_UV_ONE = 32 };
 
 void Fx_ResetImpactEffects(void);
 
 void Fx_UpdateAttachedEffects(void *);
 extern void Fx_UpdateTimedCallbacks(void *owner);
+extern float g_frameElapsedTime;
 extern void Graphu64_ConvertMatrixToFixed(f32 *, PackedMatrixWords *);
 extern s32 g_particleQuadDisplayListState;
 extern u32 g_lightingBufferIndex;
@@ -154,12 +157,79 @@ static bool DrawMarks(void) {
     return drew;
 }
 
-/* Draws the marks inside the camera volume. */
+/* The right and up of the view being drawn, read from the gradients of its clip x and y. False outside a camera draw. */
+static bool ViewBasis(f32 right[3], f32 up[3]) {
+    const CameraViewState *active = Camera_ActiveViewState();
+    const CameraViewState *seat;
+    f32 projection[16];
+    s32 player = 0;
+    s32 k;
+
+    if (active == 0) {
+        return false;
+    }
+    while ((seat = Camera_ViewState(player)) != active) {
+        if (seat == 0 && player > 16) {
+            return false;
+        }
+        player++;
+    }
+    if (R_ViewGet(player, projection, 0) != MOTECH_OK) {
+        return false;
+    }
+    const f32 wide = sqrtf(projection[0] * projection[0] + projection[4] * projection[4] + projection[8] * projection[8]);
+    const f32 tall = sqrtf(projection[1] * projection[1] + projection[5] * projection[5] + projection[9] * projection[9]);
+    if (!(wide > 0.0f) || !(tall > 0.0f)) {
+        return false;
+    }
+    for (k = 0; k < 3; k++) {
+        right[k] = projection[4 * k] / wide;
+        up[k] = projection[4 * k + 1] / tall;
+    }
+    return true;
+}
+
+static bool DrawSmoke(void) {
+    static R_SmokePuff puffs[R_SMOKE_PLUMES * R_SMOKE_PUFFS];
+    static const u16 indices[6] = {0, 1, 2, 2, 3, 0};
+    static const f32 grey[3] = {0.42f, 0.40f, 0.38f};
+    const f32 full = (f32)(R_SMOKE_MASK_SIZE * FX_UV_ONE);
+    const f32 uv[4][2] = {{0.0f, 0.0f}, {full, 0.0f}, {full, full}, {0.0f, full}};
+    const size_t count = R_Smoke_Puffs(puffs, R_SMOKE_PLUMES * R_SMOKE_PUFFS);
+    f32 right[3];
+    f32 up[3];
+    size_t i;
+    s32 c;
+
+    if (count == 0 || !ViewBasis(right, up)) {
+        return false;
+    }
+    BeginTintedDraws();
+    Effect_SetIntensity(R_Smoke_Mask(), R_SMOKE_MASK_SIZE, R_SMOKE_MASK_SIZE);
+    for (i = 0; i < count; i++) {
+        f32 corners[4][3];
+        FxRecord records[4];
+        R_Smoke_Corners(&puffs[i], right, up, corners);
+        for (c = 0; c < 4; c++) {
+            records[c] = RecordAt(corners[c], puffs[i].position, FX_SMOKE_STEPS, uv[c][0], uv[c][1]);
+        }
+        PlaceRecords(puffs[i].position, FX_SMOKE_STEPS);
+        SetTint(grey, puffs[i].alpha);
+        Effect_Check(Effect_DrawTriangles(records, 4, indices, 6));
+    }
+    return true;
+}
+
+/* Draws the marks inside the camera volume and the smoke. */
 void Fx_DrawBoundedParticleQuads(RibbonWorld *scene) {
+    bool drew;
+
     if (scene == 0) {
         return;
     }
-    if (DrawMarks()) {
+    drew = DrawMarks();
+    drew = DrawSmoke() || drew;
+    if (drew) {
         Geometry_InvalidateMaterialKeys();
         TextLoad_ResetTextureCache();
     }
@@ -185,6 +255,7 @@ void Fx_UpdateEffectLists(void *owner) {
     }
     if (g_gameSession.clockPaused == 0) {
         R_Decals_Advance();
+        R_Smoke_Advance(g_frameElapsedTime / (f32)GAME_TIME_UNITS_PER_SECOND);
         Fx_UpdateAttachedEffects(owner);
         Fx_UpdateTimedCallbacks(owner);
     }

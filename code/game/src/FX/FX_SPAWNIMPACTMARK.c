@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module Effect world upkeep: impact marks, timed callbacks, the ribbons that follow an actor or a particle, and the
+ * @module Effect world upkeep: impact marks and blast smoke, timed callbacks, the ribbons that follow an actor or a particle, and the
  * passes that draw them.
  */
 #include <math.h>
@@ -25,6 +25,7 @@
 #include "SYSTEM/FX_SPAWNIMPACTMARK.H"
 #include "include_asm.h"
 #include "PORT/FIGHTER_BODY.H"
+#include "renderer/r_smoke.h"
 
 /* The number of mark records of a scene and the number of its surface lists. */
 enum { FX_MARK_RECORDS = 100, FX_MARK_SURFACES = 10 };
@@ -123,6 +124,7 @@ static bool GroundInGameUnits(const float low[3], const float high[3], MoTechLev
 
 void Fx_ResetImpactEffects(void) {
     R_Decals_Reset(GroundInGameUnits);
+    R_Smoke_Reset();
 }
 
 /* Marks the scene as holding effects, which the next level clears: that one frees every record. */
@@ -145,6 +147,12 @@ bool Fx_SpawnImpactMark(RibbonWorld *scene, CVector3 position, CVector3 normal, 
     g_particleQuadDisplayListState = 1;
     HoldEffects(scene);
     return true;
+}
+
+void Fx_SpawnBlastSmoke(RibbonWorld *scene, CVector3 position, float scale) {
+    if (scene != 0 && R_Smoke_Spawn(&position.x, scale)) {
+        HoldEffects(scene);
+    }
 }
 
 /* Returns every mark of one owner to the free records. */

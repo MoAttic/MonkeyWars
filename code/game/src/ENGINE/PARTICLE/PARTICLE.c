@@ -209,6 +209,11 @@ void Particle_Update(Shared_Particle *particle) {
     if (particle->time < 0.0f) {
         return;
     }
+    /* A blast leaves its smoke in the first step of its life. */
+    if (particle->time < savedStep && is_blast(particle)) {
+        Fx_SpawnBlastSmoke((RibbonWorld *)&g_actorParticleScene, particle->inst.pos,
+                           particle->inst.type == BLAST_SMALL ? 1.0f : 1.6f);
+    }
     if (owner != NULL && owner->kind == 1 && BITS_HAS(owner->flags, 0x300000U) && owner->behavior.animation != NULL &&
         BITS_HAS(((struct SharedPlayer *)(owner->behavior.animation))->fxFlags, 0x2000U)) {
         g_frameElapsedTime = savedStep * 0.25f;

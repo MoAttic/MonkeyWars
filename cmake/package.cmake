@@ -123,11 +123,11 @@ install(FILES "${package_dir}/${RAGE_PACKAGE}.png" DESTINATION share/icons/hicol
 install(FILES "${package_dir}/${RAGE_PACKAGE}.svg" DESTINATION share/icons/hicolor/scalable/apps COMPONENT deb)
 install(FILES "${package_dir}/copyright" DESTINATION "share/doc/${RAGE_PACKAGE}" COMPONENT deb)
 # Optional launcher declaration under share/${RAGE_SCREENCAST_APPS_DIR} and a 600x900 cover in /usr/share/pixmaps.
-# Set RAGE_SCREENCAST_APPS_DIR in the environment or CMake cache to override the default games/apps.d path.
+# Set RAGE_SCREENCAST_APPS_DIR in the environment or CMake cache to override the default mo-screencast/apps.d path.
 if(NOT "$ENV{RAGE_SCREENCAST_APPS_DIR}" STREQUAL "")
     set(RAGE_SCREENCAST_APPS_DIR "$ENV{RAGE_SCREENCAST_APPS_DIR}")
 elseif(NOT RAGE_SCREENCAST_APPS_DIR)
-    set(RAGE_SCREENCAST_APPS_DIR "games/apps.d")
+    set(RAGE_SCREENCAST_APPS_DIR "mo-screencast/apps.d")
 endif()
 install(FILES "${package_dir}/monkeywars.json" DESTINATION "share/${RAGE_SCREENCAST_APPS_DIR}" COMPONENT deb)
 install(FILES "${package_dir}/monkeywars-cover.png" DESTINATION share/pixmaps COMPONENT deb)

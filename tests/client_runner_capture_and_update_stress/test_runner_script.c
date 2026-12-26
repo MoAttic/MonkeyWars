@@ -162,7 +162,7 @@ static void trace_bounds(void) {
 }
 
 static void combat_pads(void) {
-    static const long polls[] = {0, 1, 37, 60, 984, INT_MAX, (long)INT_MAX + 1L};
+    static const long polls[] = {0, 1, 37, 60, 984, INT_MAX, LONG_MAX};
     static const int bad_pads[] = {INT_MIN, -1, RUNNER_PADS, INT_MAX};
     const RunnerPad neutral = {0};
     for (size_t i = 0; i < sizeof polls / sizeof polls[0]; ++i)

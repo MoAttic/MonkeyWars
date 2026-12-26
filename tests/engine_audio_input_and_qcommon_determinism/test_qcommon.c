@@ -229,7 +229,7 @@ static bool fence_wait(void *context, void *fence) {
 }
 
 static void fence_release(void *context, void *fence) {
-    det_u64(((Fences *)context)->det, (uintptr_t)fence << 32u);
+    det_u64(((Fences *)context)->det, (uint64_t)(uintptr_t)fence << 32u);
 }
 
 static bool fence_signaled(void *context, void *fence) {

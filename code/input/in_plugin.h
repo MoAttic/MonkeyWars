@@ -77,7 +77,8 @@ bool IN_ConsumePointerPress(void);
 bool IN_ConsumePointerMove(void);
 
 /**
- * Consumes a latched press of any keyboard, mouse, or gamepad button recorded during input polling.
+ * Consumes a latched press of any keyboard, mouse, or gamepad button recorded during input polling. A button bound to console
+ * commands alone does not count.
  * @return True if any button press occurred since the last consume.
  */
 bool IN_ConsumeAnyButtonPress(void);

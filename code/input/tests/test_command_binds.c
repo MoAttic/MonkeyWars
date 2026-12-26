@@ -306,6 +306,43 @@ static void binds_change_cvars(void)
 }
 
 /**
+ * A key, a mouse button and a pad button that only run a command are no "any button", so they leave a bot match alone. Every
+ * other press is one, a bound target beside the command among them.
+ */
+static void commands_are_no_any_button(void)
+{
+    MoTechConfig *config = IN_Config();
+    TEST_CHECK(IN_KeymapAssignCommand(config, "l", "toggle test_switch") == MOTECH_OK &&
+               IN_KeymapAssignCommand(config, "mouse4", "view_next") == MOTECH_OK &&
+               motech_config_bind(config, "pad4", "view_next; toggle test_switch") == MOTECH_OK &&
+               motech_config_bind(config, "pad3", "+dup; view_next") == MOTECH_OK);
+    route();
+    (void)IN_ConsumeAnyButtonPress();
+    runs = 0;
+    tap(SDL_SCANCODE_L);
+    SDL_Event click = {.button = {.type = SDL_EVENT_MOUSE_BUTTON_DOWN, .button = 4, .down = true}};
+    IN_SdlEvent(&click);
+    click.button.type = SDL_EVENT_MOUSE_BUTTON_UP;
+    click.button.down = false;
+    IN_SdlEvent(&click);
+    for (int player = 0; player < IN_PLAYERS; ++player) {
+        pad_button(player, PAD_BACK, true);
+        pad_button(player, PAD_BACK, false);
+    }
+    route();
+    TEST_CHECK(runs == 1 + IN_PLAYERS && !IN_ConsumeAnyButtonPress());
+    pad_button(0, PAD_NORTH, true);
+    pad_button(0, PAD_NORTH, false);
+    route();
+    TEST_CHECK(IN_ConsumeAnyButtonPress());
+    tap(SDL_SCANCODE_J); /* bound to nothing */
+    TEST_CHECK(IN_ConsumeAnyButtonPress());
+    tap(SDL_SCANCODE_W); /* a game target */
+    TEST_CHECK(IN_ConsumeAnyButtonPress() && !IN_ConsumeAnyButtonPress());
+    TEST_CHECK(motech_cvar_set(motech_engine_cvars(InTest_Engine()), "test_switch", "0") == MOTECH_OK);
+}
+
+/**
  * While the console is open, and while a capture waits for its key, a bound key or button runs nothing.
  */
 static void console_and_capture_come_first(void)
@@ -367,6 +404,7 @@ int main(void)
     keys_run_commands();
     pads_run_commands();
     binds_change_cvars();
+    commands_are_no_any_button();
     console_and_capture_come_first();
     binds_round_trip();
     IN_Shutdown();

@@ -56,6 +56,14 @@ size_t IN_KeymapNameCount(void);
 const char *IN_KeymapName(size_t index);
 
 /**
+ * Tells whether a key runs console commands and does nothing else, in the game or in a menu.
+ * @param config The config that holds the binds.
+ * @param source The key as the config names it. A pad button carries no player.
+ * @return True for a key with a command and no target.
+ */
+bool IN_KeymapCommandOnly(const MoTechConfig *config, MoTechInputSource source);
+
+/**
  * Rebuilds every binding of the map from the binds of the config.
  * @param config The config that holds the binds.
  * @param map The map to rebuild.

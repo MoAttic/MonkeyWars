@@ -550,6 +550,39 @@ int IN_KeymapAssignCommand(MoTechConfig *config, const char *key, const char *co
     return replace_statement(config, key, command, false);
 }
 
+/**
+ * Counts a statement, and stops at the first one that names a target.
+ * @param user The count, an int.
+ * @param statement One trimmed statement.
+ * @return 1 for a target, else 0.
+ */
+static int count_command(void *user, const char *statement)
+{
+    int player = 0;
+    int target = 0;
+    ++*(int *)user;
+    return IN_CommandParse(statement, &player, &target) ? 1 : 0;
+}
+
+/**
+ * Tells whether a key runs console commands and does nothing else, in the game or in a menu.
+ * @param config The config that holds the binds.
+ * @param source The key as the config names it. A pad button carries no player.
+ * @return True for a key with a command and no target.
+ */
+bool IN_KeymapCommandOnly(const MoTechConfig *config, MoTechInputSource source)
+{
+    for (size_t i = 0; i < IN_KeymapNameCount(); ++i) {
+        MoTechInputSource named;
+        if (motech_config_key_parse(names[i], &named) != MOTECH_OK || named.device != source.device || named.code != source.code)
+            continue;
+        const char *command = motech_config_binding(config, names[i]);
+        int commands = 0;
+        return command && each_statement(command, count_command, &commands) == 0 && commands > 0;
+    }
+    return false;
+}
+
 /** What find_statement looks for: a console command, or a target of a player. */
 typedef struct FindState {
     const char *command; /* the command text, or nullptr to look for the target */

@@ -19,6 +19,7 @@
 #include "in_rig.h"
 #include "in_script.h"
 #include "in_sdl.h"
+#include "in_seat.h"
 #include "in_tune.h"
 #include "motech/engine.h"
 #include "sys/sys_engine.h"
@@ -263,6 +264,25 @@ static void run_pad_bind(const MoTechInputEvent *event)
 }
 
 /**
+ * Tells whether a press only runs a console command. Such a press plays nothing and answers no prompt, so it does not end a bot
+ * match that any button ends.
+ * @param event A press.
+ * @return True when its key is bound to console commands alone.
+ */
+static bool runs_command_alone(const MoTechInputEvent *event)
+{
+    MoTechInputSource source = {.type = MOTECH_INPUT_BUTTON, .device = event->device, .code = event->code};
+    if (event->device == MOTECH_DEVICE_GAMEPAD) {
+        const uint32_t owner = (event->code >> 8u) & 0xFFu, key = event->code & 0xFFu;
+        source.code = key;
+        /* The menu copy names the button by its meaning. The bind belongs to the button under the thumb. */
+        if (owner >= IN_PAD_MENU_SEAT && owner < IN_PAD_MENU_SEAT + IN_PLAYERS)
+            source.code = (uint32_t)IN_SeatMenuIndex(IN_SeatLayout((int)owner - IN_PAD_MENU_SEAT), (int)key);
+    }
+    return IN_KeymapCommandOnly(config, source);
+}
+
+/**
  * Feeds one event to the binding capture first, then to the map or, while the console is open, to its line editor.
  * @param event The event just taken from the ring.
  * @return True when the capture took the event, so the engine must not see it and run the bind of the key.
@@ -284,7 +304,7 @@ static bool feed(const MoTechInputEvent *event)
         for (int seat = 0; seat < IN_PLAYERS; ++seat)
             menu_edges_pending[seat] |= after[seat] & ~before[seat];
         if (event->type == MOTECH_INPUT_BUTTON && event->value != 0.0f) {
-            any_button_pending = true;
+            any_button_pending |= !runs_command_alone(event);
             if (event->device == MOTECH_DEVICE_MOUSE && event->code == IN_KeymapMouseCode(SDL_BUTTON_LEFT))
                 pointer_press_pending = true;
             if (event->device == MOTECH_DEVICE_MOUSE &&

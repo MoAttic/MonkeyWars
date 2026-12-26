@@ -7,7 +7,9 @@
 #include "COMMON/FRUSTUM.H"
 #include "COMMON/GAMEPLAY_CAMERA.H"
 #include "CAMERA/CAMERA_VIEW.H"
+#include "assets/pack_sky.h"
 #include "assets/pack_texture.h"
+#include "level/level_build.h"
 #include "motech/status.h"
 #include "renderer/r_draw.h"
 #include "renderer/r_model.h"
@@ -111,6 +113,53 @@ int R_SkyDraw(const R_Vertex *fan, uint32_t count, R_TextureHandle texture, cons
     drawn[draws] = (const struct SkyLayerRuntimeView *)(uintptr_t)state->owner;
     for (int i = 0; i < FAN_VERTICES; i++) fans[draws][i] = fan[i];
     ++draws;
+    return MOTECH_OK;
+}
+
+/* No pack arena is in play, so the clouds of one are neither read nor drawn. */
+const Level *Level_InPlay(void)
+{
+    return nullptr;
+}
+
+const Pack_Arena *Level_ArenaOf(const Level *level)
+{
+    (void)level;
+    Test_Check(false, "no arena is asked for without a level in play");
+    return nullptr;
+}
+
+int Pack_SkyLoad(MoTechVfs *vfs, const char *directory, Pack_Sky *out, char *why, size_t capacity)
+{
+    (void)vfs; (void)directory; (void)out; (void)why; (void)capacity;
+    Test_Check(false, "no pack sky is read without a level in play");
+    return MOTECH_ERR_NOT_FOUND;
+}
+
+int Pack_ImageLoad(MoTechVfs *vfs, const char *path, Pack_Image *out)
+{
+    (void)vfs; (void)path; (void)out;
+    Test_Check(false, "no cloud picture is loaded without a level in play");
+    return MOTECH_ERR_NOT_FOUND;
+}
+
+R_MaterialSpec R_MaterialDefault(R_TextureHandle texture)
+{
+    Test_Check(false, "no cloud material is made without a level in play");
+    return (R_MaterialSpec){.texture = texture};
+}
+
+R_MaterialHandle R_RegisterMaterial(const R_MaterialSpec *def)
+{
+    (void)def;
+    Test_Check(false, "no cloud material is registered without a level in play");
+    return R_MATERIAL_NONE;
+}
+
+int R_RibbonDraw(const R_Vertex *vertices, uint32_t count, R_MaterialHandle material, const R_ModelState *state)
+{
+    (void)vertices; (void)count; (void)material; (void)state;
+    Test_Check(false, "no cloud layer is drawn without a level in play");
     return MOTECH_OK;
 }
 

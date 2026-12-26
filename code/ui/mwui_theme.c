@@ -81,7 +81,7 @@ static const MwuiTheme k_shared = {
      * the edge clears over one pixel of its 480 lines. Static halves the warm light and lets more stone through at the foot. */
     .glass = {.keep = {0.18f, 0.22f, 0.31f, 0.36f, 0.48f, 0.53f},
               .more = {0.045f, 0.087f, 0.128f, 0.154f, 0.147f, 0.212f},
-              .warm_left = 0.51f,
+              .warm_left = {0.465f, 0.539f, 0.507f, 0.489f, 0.532f, 0.541f},
               .light = {36.0f, 24.0f, 6.0f},
               .dim = {5.0f, 5.0f, 5.0f},
               .over = 0.1f,
@@ -196,10 +196,11 @@ int mwui_theme_audit(const MwuiTheme *theme, char *report, int capacity)
         defect(&r, "spacing glass_font_px: not above zero%s%s\n", "", "");
     const MwuiGlass *glass = &theme->glass;
     for (int i = 0; i < MWUI_GLASS_STEPS; i++)
-        if (!(glass->keep[i] > 0.0f) || !(glass->more[i] >= 0.0f) || !(glass->keep[i] + glass->more[i] < 1.0f))
-            defect(&r, "glass keep: not between none and all of the stone%s%s\n", "", "");
+        if (!(glass->keep[i] > 0.0f) || !(glass->more[i] >= 0.0f) || !(glass->keep[i] + glass->more[i] < 1.0f) ||
+            !(glass->warm_left[i] >= 0.0f) || !(glass->warm_left[i] <= 1.0f))
+            defect(&r, "glass keep: not between none and all of the light%s%s\n", "", "");
     if (!(glass->pitch > 0.0f) || !(glass->edge > 0.0f) || !(glass->dark > 0.0f) || !(glass->dark < 1.0f) ||
-        !(glass->over >= 0.0f) || !(glass->over < 1.0f) || !(glass->warm_left >= 0.0f) || !(glass->warm_left <= 1.0f))
+        !(glass->over >= 0.0f) || !(glass->over < 1.0f))
         defect(&r, "glass band: a share or a size out of range%s%s\n", "", "");
     return r.defects;
 }

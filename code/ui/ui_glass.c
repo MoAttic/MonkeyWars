@@ -115,7 +115,7 @@ static MoTechColor color_at(const Pane *pane, float t, float dark, float share)
     /* The dark part is drawn again over the words, so it is drawn lighter here by as much. */
     const float over = 1.0f - look->over * dark;
     const float keep = fminf((look_at(look->keep, t) + look_at(look->more, t) * pane->dip) / over, 0.99f);
-    const float warm = (1.0f - (1.0f - look->warm_left) * pane->dip) * (1.0f - dark);
+    const float warm = (1.0f - (1.0f - look_at(look->warm_left, t)) * pane->dip) * (1.0f - dark);
     const float cover = 1.0f - keep;
     float light[3];
     for (int i = 0; i < 3; ++i)

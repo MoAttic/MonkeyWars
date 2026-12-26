@@ -196,7 +196,7 @@ static void check_static(const MwuiGlass *look)
         red[dip][1] = mean(box, 0, 0.85f, 0.97f);
     }
     const float top = red[1][0] / red[0][0] - 1.0f, foot = red[1][1] / red[0][1] - 1.0f;
-    Test_Check(top < -0.18f && top > -0.32f, "the top of the pane gets darker, about a fourth in red");
+    Test_Check(top < -0.215f && top > -0.28f, "the top of the pane gets darker, about a fourth in red");
     Test_Check(foot > 0.10f && foot < 0.22f, "the foot gets brighter, about a sixth in red");
 }
 

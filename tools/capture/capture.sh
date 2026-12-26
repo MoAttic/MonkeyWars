@@ -12,6 +12,10 @@
 #   MW_EXE        the game (required to record)
 #   MW_USER       a user folder with the game data installed and the wanted config (required to record, never written)
 #   MW_OUT        the output folder (required)
+#   MW_RECORD     one shell command that records a scene (required to record). It reads REC_DIR, REC_SECONDS, REC_WIDTH,
+#                 REC_HEIGHT, REC_RATE, REC_RUNTIME (the runtime folder of the scene's compositor) and REC_SINK (its
+#                 sound sink). It writes in REC_DIR from its first picture on and ends by itself after REC_SECONDS.
+#                 TERM ends it early. Either way the whole clip stands at REC_DIR/clip.mkv in the end.
 #   MW_SEED       match and badge seed, default 7
 #   MW_CARD       a Controller Pak card for player 1 (tools/pak_fixture.c), copied for each scene
 #   MW_JOBS       scenes recorded at once, default 1
@@ -19,8 +23,8 @@
 #
 # record prints one line a scene as it ends, DONE, SAME or FAIL with the name, so a publisher can follow the run.
 # A scene is recorded again when the game binary, its row below, the seed, the card or this script changed.
-# Needs labwc, wlr-randr, wtype, grim, wf-recorder, pactl and ffmpeg. Recording, encoding and the clip check run on an
-# NVIDIA graphics card (h264_nvenc and cuda): a machine without one cannot record or verify.
+# Needs labwc, wlr-randr, wtype, grim, pactl and ffmpeg. Encoding and the clip check run on an NVIDIA graphics card
+# (h264_nvenc and cuda): a machine without one cannot record or verify.
 set -eu
 
 SELF=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd -P)/$(basename -- "$0")
@@ -29,6 +33,8 @@ HEIGHT=1080
 CLIP=1280:720
 MATCH_TICKS=30,150,300,450
 FLYOVER_TICKS=30,60,90,120,150,180,210,240
+# The longest scene ends well before this. A recorder that lost this script ends by it.
+MOST_SECONDS=600
 
 die() { echo "capture: $*" >&2; exit 2; }
 
@@ -119,8 +125,7 @@ lit() { # the mean brightness of the screen is above black
     [ "${luma:-0}" -ge 12 ]
 }
 captured() { grep -q -E '^capture: (complete|INCOMPLETE)' "$log"; }
-# The recorder names its output once the encoder is open. The file itself can stay empty for long on a black screen.
-recording() { grep -q '^Output #0' "$work/recorder.log"; }
+recording() { [ -n "$(find "$work/rec" -type f)" ]; }
 key() { wtype -s 150 -k "$1"; }
 console() { # LINE...: opens the console, types each line and closes it
     key grave; sleep 0.5
@@ -131,15 +136,29 @@ console() { # LINE...: opens the console, types each line and closes it
     key grave
 }
 rec_start() {
-    # TV range from the first file on: the encode on the card keeps the range it is given.
-    wf-recorder "-a$sink.monitor" -D -r 60 -c h264_nvenc -p preset=p4 -p rc=constqp -p qp=16 -p color_range=tv \
-        -x yuv420p -F scale=out_range=tv,format=yuv420p -f "$work/clip.mkv" > "$work/recorder.log" 2>&1 &
+    mkdir "$work/rec"
+    export REC_DIR="$work/rec" REC_SECONDS="$MOST_SECONDS" REC_WIDTH="$WIDTH" REC_HEIGHT="$HEIGHT" REC_RATE=60 \
+        REC_RUNTIME="$XDG_RUNTIME_DIR" REC_SINK="$sink"
+    # exec: the TERM of rec_stop must reach the recorder itself.
+    (eval "exec $MW_RECORD") > "$work/recorder.log" 2>&1 &
     recorder=$!
-    wait_for 10 recording || fail "the recorder did not start"
+    wait_for 30 recording || fail "the recorder did not start"
+}
+rec_stop() { # ends the recorder and waits until the whole clip stands. The compositor must still run.
+    [ -n "$recorder" ] || return 0
+    kill -TERM "$recorder" 2>/dev/null || true
+    wait "$recorder" 2>/dev/null || true
+    recorder=''
+    tries=50
+    while [ ! -s "$work/rec/clip.mkv" ]; do
+        tries=$((tries - 1))
+        [ "$tries" -gt 0 ] || return 1
+        sleep 0.2
+    done
 }
 
 cleanup() {
-    [ -z "$recorder" ] || { kill -INT "$recorder" 2>/dev/null || true; wait "$recorder" 2>/dev/null || true; }
+    rec_stop || true
     if [ -n "$game" ]; then
         kill -TERM "$game" 2>/dev/null || true
         tries=25
@@ -148,7 +167,7 @@ cleanup() {
     fi
     [ -z "$labwc" ] || kill -TERM "$labwc" 2>/dev/null || true
     [ -z "$sink_module" ] || pactl unload-module "$sink_module" || true
-    recorder=''; game=''; labwc=''; sink_module=''
+    game=''; labwc=''; sink_module=''
 }
 fail() {
     trap - EXIT
@@ -292,18 +311,20 @@ record_one() {
             [ "$shot" -le 60 ] || fail "the scenario did not end, see $log"
             grim -t ppm "$work/shots/$(printf '%02d' "$shot").ppm" || fail "no still $shot"
         done
-        wait "$game" || fail "the scenario failed, see $log" ;;
+        wait "$game" || fail "the scenario failed, see $log"
+        game='' ;;
     *) fail "unknown kind $kind" ;;
     esac
     [ "$kind" = runner ] || kill -0 "$game" 2>/dev/null || fail "the game died, see $log"
 
+    rec_stop || fail "the recorder left no clip"
     cleanup
     rm -f "$MW_OUT/stills/$name"_*.png
     for still in "$work/shots"/*.ppm; do
         base=${still##*/}
         ffmpeg -v error -y -i "$still" "$MW_OUT/stills/${name}_${base%.ppm}.png" || fail "cannot convert $base"
     done
-    ffmpeg -nostdin -v error -y -threads 1 -hwaccel cuda -hwaccel_output_format cuda -i "$work/clip.mkv" \
+    ffmpeg -nostdin -v error -y -threads 1 -hwaccel cuda -hwaccel_output_format cuda -i "$work/rec/clip.mkv" \
         -vf "scale_cuda=$CLIP" -r 60 -c:v h264_nvenc -preset p6 -tune hq -rc vbr -cq 31 -b:v 0 -spatial-aq 1 \
         -bsf:v h264_metadata=video_full_range_flag=0 \
         -c:a aac -b:a 128k -ar 48000 -ac 2 -movflags +faststart "$work/clip.mp4" ||
@@ -371,6 +392,7 @@ verify) need_out; verify "$@" ;;
 record)
     need_out
     [ -x "${MW_EXE:-}" ] || die "MW_EXE is no program"
+    [ -n "${MW_RECORD:-}" ] || die "MW_RECORD is not set"
     [ -s "${MW_USER:-}/config/config.cfg" ] && [ -d "$MW_USER/games" ] || die "MW_USER is no installed user folder"
     [ -z "${MW_CARD:-}" ] || [ -r "$MW_CARD" ] || die "MW_CARD cannot be read"
     MW_EXE_SUM=$(sha256sum < "$MW_EXE")

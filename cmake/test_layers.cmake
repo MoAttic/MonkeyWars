@@ -113,7 +113,7 @@ rage_test_layer(audit .
     motech_guard
     # Runs the scene rules over every tracked file under code/: a whole repository scanner.
     capture_scene_map
-    # Runs capture.sh verify three times over stand-in tools: a self test of a script, well over 100 ms.
-    capture_check_clip)
+    # Run capture.sh over stand-in tools: self tests of a script, well over 100 ms.
+    capture_check_clip capture_recorder)
 # The self test of the parallel runner script. tools/ci/ci.sh leaves names that start with runner_ out of the audit run.
 rage_test_layer(audit tests/e2e/runner ci_runner_parallel)

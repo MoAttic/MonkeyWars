@@ -40,10 +40,15 @@ One seed gives the same bytes on every platform.
 ## Recording the scenes
 
 `tools/capture/capture.sh` records one clip and its stills for each scene and only records again what changed. Its head
-lists the settings. Recording, encoding and the clip check run on an NVIDIA graphics card.
+lists the settings. Encoding and the clip check run on an NVIDIA graphics card.
+
+The script starts no recorder of its own. `MW_RECORD` is the shell command that records a scene, and it learns the scene
+from the `REC_` variables. It ends by itself after `REC_SECONDS`, ends early on `TERM`, and leaves the whole clip at
+`REC_DIR/clip.mkv`.
 
 ```sh
 export MW_EXE=/usr/games/monkeywars MW_USER=/path/to/installed-user MW_OUT=/path/to/captures MW_JOBS=2
+export MW_RECORD='/path/to/recorder "$REC_DIR" "$REC_SECONDS" "$REC_RUNTIME" "$REC_SINK"'
 sh tools/capture/capture.sh record                 # every scene that changed
 sh tools/capture/capture.sh record 'weapon_m1_*'   # the 22 weapons at g_weaponModels 1
 sh tools/capture/capture.sh verify                 # H.264, AAC, faststart, black, sound and still sizes, with a manifest

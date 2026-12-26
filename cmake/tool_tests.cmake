@@ -19,6 +19,7 @@ rage_script_test(test_labels cmake/test_test_labels.sh)
 rage_script_test(capture_scenes tools/capture/test_capture.sh)
 rage_script_test(capture_scene_map tools/capture/test_scene_map.sh)
 rage_script_test(capture_check_clip tools/capture/test_check_clip.sh)
+rage_script_test(capture_recorder tools/capture/test_recorder.sh)
 add_test(NAME dep_archive COMMAND "${CMAKE_COMMAND}" "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/dep-archive-test"
     -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/test_dep_archive.cmake")
 set_tests_properties(dep_archive PROPERTIES LABELS unit)

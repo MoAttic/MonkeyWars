@@ -312,6 +312,8 @@ static void check_weapons(void) {
     Test_Check(G_GameModeWeapon(record) == 3 && G_GameModeWeapon(s_players[0].record) == 0, "a step is of one seat");
     g_mode_host.seats[1].tier = 19;
     Test_Check(G_GameModeWeapon(record) == 18, "a seat past the last step keeps the last weapon");
+    g_mode_host.seats[1].flags |= MOTECH_GAME_SEAT_RESTRICT_ATTACK;
+    Test_Check(!G_GameModeMayAttack(&s_players[1]) && G_GameModeMayAttack(&s_players[0]), "a bound seat may not attack");
     start_match(STANDARD_KIND);
     Test_Check(G_GameModeWeapon(record) == -1 && G_GameModeMayTakeWeapons(&s_players[1]), "the cartridge kinds are free");
 }

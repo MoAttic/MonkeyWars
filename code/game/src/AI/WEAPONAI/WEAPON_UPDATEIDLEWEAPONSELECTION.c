@@ -1,4 +1,5 @@
 #include "PORT/FRAGTAG_CALL.H"
+#include "PORT/GAMEMODE_BRIDGE.H"
 #include "COMMON/GAMEPLAY_SETTINGS.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
@@ -52,7 +53,8 @@ void Weapon_UpdateIdleWeaponSelection(LevelActor *levelActor, struct Dest *weapo
             FragTag_Call((SharedPlayer *)actor);
         }
     } else if ((state != 1) && (state != 7) &&
-               ((s8)((Dest *)weaponFireState)->busy != 0)) {
+               ((s8)((Dest *)weaponFireState)->busy != 0) &&
+               G_GameModeMayAttack((SharedPlayer *)actor)) {
         Weaponai_InitializeSwitchAndRequestIdle(levelActor, weaponFireState);
     }
 }

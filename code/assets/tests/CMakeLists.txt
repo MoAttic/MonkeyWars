@@ -15,6 +15,13 @@ function(assets_test target)
     set_tests_properties(${target} PROPERTIES TIMEOUT 20)
 endfunction()
 
+# The art in the program, which the asset library carries.
+if(TARGET rw_assets)
+    assets_test(assets_test_builtin_art test_builtin_art.c)
+    target_link_libraries(assets_test_builtin_art PRIVATE "$<LINK_GROUP:RESCAN,rw_assets,rw_sys>" motech_pack
+        Threads::Threads m)
+endif()
+
 # The PNG decoder alone.
 assets_test(assets_test_pack_png test_pack_png.c ../pack_png.c ../pack_texture.c)
 target_link_libraries(assets_test_pack_png PRIVATE motech_pack)

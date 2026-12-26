@@ -91,6 +91,24 @@ function(rage_define_slices sdl_target)
             code/qcommon/com_json*.c
         EXCLUDE "code/assets/pack_pk3\\.c$"
         LINK rage_sha256 rage_pk3 ${sdl_target})
+    # The port's own art, carried in the program so that it needs no pack that holds it (code/assets/builtin_art.h).
+    set(builtin_dir "${PROJECT_BINARY_DIR}/builtin_art")
+    file(MAKE_DIRECTORY "${builtin_dir}")
+    set(builtin_sources "")
+    foreach(art mark_model:models/mystic_qmark.glb mark_picture:textures/ui/mystic_qmark.png)
+        string(REPLACE ":" ";" art_parts "${art}")
+        list(GET art_parts 0 art_symbol)
+        list(GET art_parts 1 art_file)
+        set(art_input "${PROJECT_SOURCE_DIR}/code/assets/ui/${art_file}")
+        set(art_c "${builtin_dir}/builtin_${art_symbol}.c")
+        add_custom_command(OUTPUT "${art_c}"
+            COMMAND "${RAGE_EMBED_BINARY}" --input "${art_input}" --output "${art_c}" --symbol builtin_${art_symbol}
+            DEPENDS "${art_input}" "${RAGE_EMBED_BINARY}"
+            COMMENT "Embedding the built in ${art_file}"
+            VERBATIM)
+        list(APPEND builtin_sources "${art_c}")
+    endforeach()
+    target_sources(rw_assets PRIVATE ${builtin_sources})
     # One sys_video.c body over one Sys_GpuDevice backend per platform (sys_gpu_sdl.c desktop, sys_gpu_gles3.c Android).
     if(ANDROID)
         set(gpu_backend code/sys/sys_gpu_gles3.c)

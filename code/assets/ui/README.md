@@ -8,6 +8,9 @@ This directory holds the committed menu art:
 
 - `textures/ui/`: the skins of the shared theme (`code/ui/mwui_theme.c`) and the menu cursors `cursor.png` and
   `cursor_hover.png`. A skin has the pixel size the theme table names. A file of another size is refused at load.
+- `models/mystic_qmark.glb` and `textures/ui/mystic_qmark.png`: the question mark that turns over the chain of the pack
+  arenas, the house's own model, 300 units tall with Z up. The program carries both (`../builtin_art.h`), so no pack
+  holds them unless a mod puts its own there.
 - `textures/ui/buttons/`: the steel cap pack (`atlas.png`, `font.png`, `cap-left.png`, `cap-middle.png`,
   `cap-right.png`). See [its README](textures/ui/buttons/README.md).
 - `data/ui/buttons/atlas.json`: the index of the steel cap pack.

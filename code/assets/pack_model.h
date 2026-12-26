@@ -168,6 +168,16 @@ int Pack_ModelLoadVariant(MoTechVfs *vfs, uint32_t id, uint32_t variant, Pack_Mo
 int Pack_ModelLoadPath(const MoTechVfs *vfs, const char *path, Pack_Model *out);
 
 /**
+ * Reads a model from the bytes of a .glb file already in memory.
+ * @param bytes The file.
+ * @param size Its length.
+ * @param name What a refusal calls it on stderr.
+ * @param out Destination Pack_Model populated on success.
+ * @return The statuses of Pack_ModelLoad.
+ */
+int Pack_ModelLoadBytes(const void *bytes, size_t size, const char *name, Pack_Model *out);
+
+/**
  * Builds one model for each mesh of a level GLB held in memory. A level material names its images in its extras and
  * has no prim, env or glTF texture: it gets white prim and black env, and a plain one puts its baseColorFactor into
  * the vertex colours.

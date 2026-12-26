@@ -823,9 +823,18 @@ int Pack_ModelLoadPath(const MoTechVfs *vfs, const char *path, Pack_Model *out)
     const int read = motech_vfs_read(vfs, path, &bytes, &size);
     if (read == MOTECH_ERR_NOT_FOUND) (void)fprintf(stderr,"pack: %s is not in the pack\n", path);
     if (read != MOTECH_OK) return read;
-    const int status = model_parse(bytes, size, out);
+    const int status = Pack_ModelLoadBytes(bytes, size, path, out);
     motech_vfs_free(bytes);
-    if (status != MOTECH_OK) (void)fprintf(stderr,"pack: %s is not a valid model (%s)\n", path, motech_status_name(status));
+    return status;
+}
+
+int Pack_ModelLoadBytes(const void *bytes, size_t size, const char *name, Pack_Model *out)
+{
+    if (!out) return MOTECH_ERR_INVALID;
+    *out = (Pack_Model){0};
+    if (!bytes || !name) return MOTECH_ERR_INVALID;
+    const int status = model_parse(bytes, size, out);
+    if (status != MOTECH_OK) (void)fprintf(stderr,"pack: %s is not a valid model (%s)\n", name, motech_status_name(status));
     return status;
 }
 

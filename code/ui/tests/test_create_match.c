@@ -224,7 +224,7 @@ static void open_page(int owner) {
     UI_ScreenReset();
     UI_SceneClearAll();
     Test_Check(UI_ScreenOpen(owner) == MOTECH_OK, "the page opens");
-    for (int i = 0; i < 2 * MWUI_OPEN_TICKS; i++)
+    for (int i = 0; i < 2 * MWUI_OPEN_TICKS + MWUI_LATE_TICKS; i++) /* until the late pictures are whole */
         UI_SceneTick(nullptr);
 }
 

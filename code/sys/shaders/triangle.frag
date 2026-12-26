@@ -353,9 +353,10 @@ vec3 rig_surface(vec4 tex, vec3 shaded) {
     vec3 color = albedo * motech_light_ambient(N, material.rig_sky.rgb, material.rig_ground.rgb) * open;
     int own = weapon ? int(material.rig_sky.w) : light_total();
     color += motech_light_surface(0, own, vertex_world, N, V, albedo, 1.0, 0.0, material.rig_tint.rgb);
-    /* The metal in the hand is brighter than most walls, so in a level without a light profile it takes half of the light. */
+    /* The metal in the hand is brighter than most walls, so in a level without a light profile it takes two fifths of the light
+     * and less of its own flash. */
     if (weapon)
-        color = color * 0.5 + weapon_shots(own, N, V, albedo, 1.0);
+        color = color * 0.4 + weapon_shots(own, N, V, albedo, 1.0) * 0.7;
     if (material.light_info.z > 0.5)
         color += body_rim(N, V, albedo);
     return motech_light_bend(color, weapon ? min(material.rig_ground.w, WEAPON_CEILING) : material.rig_ground.w);

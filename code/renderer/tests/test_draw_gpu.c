@@ -585,9 +585,9 @@ int main(int argc, char **argv) {
         expect_pixel(pixels, w, 64, 128, 20, 20, 20, 3, "a black texel of the weapon lifts too");
         free(pixels);
     }
-    /* Under the rig the weapon takes half the hue of a red vertex colour and half the light: the sky of 0.2 and the sun of
-     * 0.6 at a cosine of 0.8 give 0.68, so the softened hue (0.761, 0.420, 0.420) reads (0.259, 0.143, 0.143), and no floor
-     * lifts it: (66, 36, 36). The world takes the whole hue, and its red bends a little under the ceiling: (171, 55, 55). */
+    /* Under the rig the weapon takes half the hue of a red vertex colour and two fifths of the light: the sky of 0.2 and the sun of
+     * 0.6 at a cosine of 0.8 give 0.68, so the softened hue (0.761, 0.420, 0.420) reads (0.207, 0.114, 0.114), and no floor
+     * lifts it: (53, 29, 29). The world takes the whole hue, and its red bends a little under the ceiling: (171, 55, 55). */
     const float rust[4] = {0.4f, 0.1f, 0.1f, 1.0f};
     make_quad(&dark_weapon, -0.9f, -0.5f, -0.1f, 0.5f, 0.0f, rust);
     make_quad(&dark_world, 0.1f, -0.5f, 0.9f, 0.5f, 0.0f, rust);
@@ -613,7 +613,7 @@ int main(int argc, char **argv) {
     pixels = render(&build, lit_pair, 2, R_TEXFILTER_HARDWARE, path, &w, &h);
     rig_marks.on = false;
     if (pixels) {
-        expect_pixel(pixels, w, 64, 128, 66, 36, 36, 3, "the weapon under the rig keeps half its baked hue and takes half the light");
+        expect_pixel(pixels, w, 64, 128, 53, 29, 29, 3, "the weapon under the rig keeps half its baked hue and takes two fifths of the light");
         expect_pixel(pixels, w, 190, 128, 171, 55, 55, 3, "the world under the rig keeps its whole baked hue");
         free(pixels);
     }

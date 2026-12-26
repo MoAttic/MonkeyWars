@@ -14,7 +14,7 @@ static void states_in_table_order(unsigned count) {
         CHECK(sys_pipeline_state(i, &wanted));
         const SysPipelineState *seen = &harness_seen.states[i];
         CHECK(seen->depth_test == wanted.depth_test && seen->depth_write == wanted.depth_write);
-        CHECK(seen->cull == wanted.cull && seen->blend == wanted.blend);
+        CHECK(seen->cull == wanted.cull && seen->blend == wanted.blend && seen->lit == wanted.lit);
     }
 }
 

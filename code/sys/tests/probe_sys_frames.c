@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The GPU path on whatever Vulkan device SDL picks (a software one with SDL_VIDEODRIVER=offscreen): the init prepares
+/* The GPU path on whatever Vulkan device SDL picks (a software one with SDL_VIDEODRIVER=offscreen), started with an empty
+ * shader cache as on a player's first start (cmake/cold_probe.cmake): the init prepares
  * its pipeline states, so the first draw of each of them afterwards must be fast. It prints the stage times. It skips when
  * no device opens. */
 #include "renderer/r_public.h"
@@ -43,12 +44,14 @@ static bool ppm_number(FILE *file, unsigned *out) {
 
 /**
  * Draws one frame in each pipeline state.
- * @param mesh The quad every frame draws.
+ * @param mesh The quad every frame draws, of four vertices.
  * @param round Receives the times.
  * @return True when every frame was drawn.
  */
 static bool draw_states(const R_Mesh *mesh, Round *round) {
     static const float black[] = {0, 0, 0, 1};
+    static const float normals[4][3] = {{0, 0, 1}, {0, 0, 1}, {0, 0, 1}, {0, 0, 1}}; /* one for each corner of the quad */
+    static const R_LightSet no_lights = {0};
     bool ok = true;
     *round = (Round){0};
     for (unsigned index = 0; ok && index < SYS_PIPELINE_STATES; ++index) {
@@ -70,6 +73,11 @@ static bool draw_states(const R_Mesh *mesh, Round *round) {
         pass.has_mesh = true;
         pass.draw_states = &state;
         pass.draw_state_count = 1;
+        if (wanted.lit) {
+            pass.lit = true;
+            pass.lights = &no_lights;
+            pass.mesh.normals = normals;
+        }
         ok = R_SubmitPass(&commands, &pass);
         if (ok) {
             const uint64_t start = Sys_Nanoseconds();

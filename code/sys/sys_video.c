@@ -993,10 +993,14 @@ static bool prewarm_pipelines(void) {
         {.position = {-1.0f, 3.0f, 0.5f}, .color = {0, 0, 0, 1}},  {.position = {-1.0f, -1.0f, 0.5f}, .color = {0, 0, 0, 1}},
         {.position = {-1.0f, 3.0f, 0.5f}, .color = {0, 0, 0, 1}},  {.position = {3.0f, -1.0f, 0.5f}, .color = {0, 0, 0, 1}}};
     static const uint32_t indices[6] = {0, 1, 2, 3, 4, 5};
+    /* A lit state needs normals and a light set. The set has no light in it. */
+    static const float normals[6][3] = {{0, 0, 1}, {0, 0, 1}, {0, 0, 1}, {0, 0, 1}, {0, 0, 1}, {0, 0, 1}};
+    static const R_LightSet no_lights = {0};
     static const R_Material material = {.texture_index = R_TEXTURE_NONE, .alpha_mode = R_ALPHA_OPAQUE};
     static const R_Batch batch = {.first_index = 0, .index_count = 6, .material_index = 0, .draw_state_index = 0};
     const R_Mesh mesh = {.vertices = vertices, .vertex_count = 6, .indices = indices, .index_count = 6,
                          .materials = &material, .material_count = 1, .batches = &batch, .batch_count = 1};
+    bool lit[kStates];
     R_DrawState *states = SDL_calloc(kStates, sizeof(*states));
     if (!states)
         return Sys_VideoFail("allocate prewarm states");
@@ -1012,6 +1016,7 @@ static bool prewarm_pipelines(void) {
         states[i].depth_write = wanted.depth_write;
         states[i].cull_mode = wanted.cull;
         states[i].blend_mode = wanted.blend;
+        lit[i] = wanted.lit;
     }
     bool ok = true;
     const float black[4] = {0.0f, 0.0f, 0.0f, 1.0f};
@@ -1058,6 +1063,11 @@ static bool prewarm_pipelines(void) {
             pass.has_mesh = true;
             pass.draw_states = &states[drawn + i];
             pass.draw_state_count = 1;
+            if (lit[drawn + i]) {
+                pass.lit = true;
+                pass.lights = &no_lights;
+                pass.mesh.normals = normals;
+            }
             ok = R_SubmitPass(&commands, &pass);
         }
         ok = ok && boot_submit_scene(&commands, &scene, w, h);

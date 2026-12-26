@@ -3,8 +3,9 @@
  * prologue_es3.glsl) gives the version line and the placement macros. */
 /* RW_VARIANT picks how much of the body is built. 0 is the whole body. 1 (plain) has the modulate, untextured, texture only
  * and decal combiners, the tint, the alpha compare and linear or vertex factor fog, with no lights, no combiner program, no
- * glyph and no volumetric fog. 2 (glyph) draws only the glyph. 3 (lit) is plain with the lights and their shadows. The host
- * picks the smallest body that holds what a draw asks for, so a body never runs a branch the draw cannot take.
+ * glyph and no volumetric fog. 2 (glyph) draws only the glyph. 3 (lit) is plain with the lights and their shadows. 4 (program)
+ * is plain with the combiner program. The host picks the smallest body that holds what a draw asks for, so a body never runs a
+ * branch the draw cannot take.
  * MOTECH_SHADOW_TAPS is how many texels a shadow edge reads: 1, 4 or 9. */
 #ifndef MOTECH_SHADOW_TAPS
 #define MOTECH_SHADOW_TAPS 4
@@ -14,8 +15,9 @@
 #define RW_VARIANT 0
 #endif
 #define RW_HAS_GLYPH (RW_VARIANT == 0 || RW_VARIANT == 2)
-#define RW_HAS_SURFACE (RW_VARIANT == 0 || RW_VARIANT == 1 || RW_VARIANT == 3)
+#define RW_HAS_SURFACE (RW_VARIANT != 2)
 #define RW_HAS_LIGHTS (RW_VARIANT == 0 || RW_VARIANT == 3)
+#define RW_HAS_PROGRAM (RW_VARIANT == 0 || RW_VARIANT == 4)
 #define RW_HAS_FULL (RW_VARIANT == 0)
 RW_VARYING_IN(0) vec4 vertex_color;
 RW_VARYING_IN(1) vec2 vertex_uv;
@@ -179,10 +181,97 @@ vec3 eye_from(vec3 world) {
 /* The limits of the weapon in the hand, in linear light. The bend starts at six tenths of the ceiling, which is 0.43. */
 const float WEAPON_CEILING = 0.72;
 const float WEAPON_SHOTS = 0.35;
-/* The light of the shots on the weapon in the hand. The limit holds the light and not the lit colour, so a flash up close
- * leaves the metal its texture. */
-vec3 weapon_shots(int first, vec3 N, vec3 V, vec3 albedo, float exposure) {
-    vec3 light = motech_light_surface(first, light_total() - first, vertex_world, N, V, vec3(1.0), 1.0, 0.0, vec3(0.0));
+/* How a lit draw takes its light. */
+const int LIT_BAKED = 0; /* it keeps its baked shade: the frame's lights add to that, and bodies hold a share of it off */
+const int LIT_RIG = 1;   /* a textured surface under the rig: the texture and the hue of its vertex colour, lit by all lights */
+const int LIT_SELF = 2;  /* a self lit surface under the rig: no light adds to it, and its colour may take relief */
+const int LIT_LEVEL = 3; /* a surface of a level with a light profile (motech.baked-light/1, section 4) */
+const int LIT_WALL = 4;  /* a baked wall of such a level */
+/* The light of the draw's lights on a white surface. */
+struct Gathered {
+    vec3 own;    /* of the level's lights */
+    vec3 shots;  /* of the frame's others */
+    vec3 kept;   /* what bodies take of the level's shining lights on a wall */
+    vec3 held;   /* what bodies take of the lamps that the bake of a wall holds */
+    float dark;  /* the deepest shadow of a body on a wall */
+    float sun;   /* how much of the first light passes the bodies, on a surface that keeps its baked shade */
+    float open;  /* how much of the light of the draw passes the preview itself */
+};
+/* Adds up the lights on a surface with the normal N: as own up to own_end, and as shots from shots_first on. around is the baked
+ * light of a wall. N has the relief of the normal map and shades the surface. smooth_side has none, and a body looks the shadows
+ * of its own lights up along it, or each bump would push its lookup another way and the body would speckle itself. The last
+ * turn is no light: it reads the tile that holds the light of the draw off a preview. Every lit path takes its light and its
+ * shadows from this one loop: a device without hardware compiles the light and its shadow again for each place that calls them,
+ * which took seconds for each body. */
+Gathered gather_lights(int path, int own_end, int shots_first, vec3 N, vec3 smooth_side, vec3 around) {
+    Gathered sum = Gathered(vec3(0.0), vec3(0.0), vec3(0.0), vec3(0.0), 0.0, 1.0, 1.0);
+    bool weapon = material.light_info.w > 0.5;
+    bool wall = path == LIT_WALL;
+    bool baked = path == LIT_BAKED;
+    /* A surface that keeps its baked shade holds the level's lights already. Bodies shade it from the first light alone, also
+     * when no light is counted for the draw. */
+    bool shaded_sun = baked && material.rig_range.w > 0.5 && !weapon && dot(N, -motech_light_at(2).xyz) > 0.0;
+    int total = path == LIT_SELF ? 0 : max(light_total(), max(own_end, wall ? shots_first : shaded_sun ? 1 : 0));
+    int preview_row = int(material.own_direction.w);
+    bool preview = material.own_diffuse.w > 0.5 && preview_row > 0 && dot(vertex_normal, material.own_direction.xyz) > 0.0;
+    for (int turn = 0; turn < total + (preview ? 1 : 0); ++turn) {
+        bool itself = turn == total;
+        int light = itself ? preview_row - 1 : turn;
+        int row = light * MOTECH_LIGHT_ROWS;
+        bool sun = shaded_sun && turn == 0 && !itself;
+        bool shot = light >= shots_first && light < light_total();
+        if (!itself && baked && !shot && !sun) continue;
+        /* A lamp of the bake changes a wall only where a body casts from it. */
+        if (!itself && !baked && !shot && light >= own_end && motech_light_at(row + 3).z < 0.5) continue;
+        vec3 toward;
+        vec3 reach = motech_light_reach(light, vertex_world, toward);
+        bool shone = max(reach.r, max(reach.g, reach.b)) > 0.0 && dot(N, toward) > 0.0;
+        /* A point that no light reaches reads no tile. */
+        if (!shone && !sun && !itself) continue;
+        vec3 along = itself ? normalize(vertex_normal) : !shot && !wall && !baked ? smooth_side : N;
+        float visible = motech_shadow(light, vertex_world, along);
+        if (itself) {
+            sum.open = visible;
+            continue;
+        }
+        if (sun) sum.sun = visible;
+        if (!shone || (baked && !shot)) continue;
+        vec3 whole = reach * (dot(N, toward) / MOTECH_PI);
+        float reaches = motech_light_visibility(light);
+        vec4 last = motech_light_at(row + 3);
+        if (shot) {
+            float near = 1.0;
+            if (wall && !weapon) {
+                /* A wall nearer than a metre, 50 units, takes a shot as if it were a metre away, or the flash of the player's own
+                 * weapon would turn the wall beside its barrel white. */
+                vec3 offset = motech_light_at(row).xyz - vertex_world;
+                float size = motech_light_at(row + 1).w;
+                near = min((dot(offset, offset) + size * size) / (2500.0 + size * size), 1.0);
+            }
+            sum.shots += whole * (reaches * visible * near);
+            continue;
+        }
+        float shade = 1.0 - visible;
+        if (light < own_end) {
+            /* What a body leaves of a sun has the tint of the rig, and no lamp has any. */
+            float parallel = step(motech_light_at(row).w, 0.0);
+            sum.own += whole * (reaches * visible) +
+                       material.rig_tint.rgb * (parallel * shade * dot(N, toward) / MOTECH_PI);
+            sum.kept += whole * (shade * reaches);
+        } else {
+            if (dot(face_normal, toward) < 0.0) continue;
+            /* The bake holds no visibility of its lamps. Where it is darker than the lamp alone would make it, a wall is between. */
+            const vec3 EYE = vec3(0.2126, 0.7152, 0.0722);
+            reaches = smoothstep(0.4, 0.8, dot(around, EYE) / max(dot(whole, EYE), 1e-7));
+            sum.held += whole * (shade * last.w * reaches);
+        }
+        sum.dark = max(sum.dark, shade * last.w * reaches);
+    }
+    return sum;
+}
+/* What the shots leave on the weapon in the hand. The limit holds the light and not the lit colour, so a flash up close leaves
+ * the metal its texture. */
+vec3 weapon_shots(vec3 light, vec3 albedo, float exposure) {
     return albedo * motech_light_bend(light * exposure, WEAPON_SHOTS);
 }
 /* The rim multiplies the texture like all other light, so a black boot stays black, and shows half its strength. */
@@ -216,50 +305,10 @@ vec3 own_light(vec3 N, float open) {
     float facing = max(dot(N, material.own_direction.xyz), 0.0) * open;
     return min(material.own_ambient.rgb + material.own_diffuse.rgb * facing, vec3(1.0));
 }
-/* The relief of a surface whose light is in its colour already, and the shadow that a preview casts on itself. The small term
- * keeps a face without light from flaring. */
-vec3 relief(vec3 shaded) {
-    float len2 = dot(vertex_normal, vertex_normal);
-    if (len2 < 0.01) return shaded;
-    vec3 N = vertex_normal * inversesqrt(len2);
-    int row = int(material.own_direction.w);
-    float open = row > 0 && dot(N, material.own_direction.xyz) > 0.0 ? motech_shadow(row - 1, vertex_world, N) : 1.0;
+/* The relief of a surface whose light is in its colour already, and the shadow that a preview casts on itself: `open` is what
+ * passes it. The small term keeps a face without light from flaring. */
+vec3 relief(vec3 shaded, vec3 N, float open) {
     return shaded * (own_light(surface_normal(N), open) + vec3(0.02)) / (own_light(N, 1.0) + vec3(0.02));
-}
-/* The light of the lights on a body, as motech_light_surface has it. N has the relief of the normal map and shades it.
- * `smooth_side` has none, and the shadow is looked up along it, or each bump would push its lookup another way and the body
- * would speckle itself. */
-vec3 body_surface(int first, int count, vec3 N, vec3 smooth_side, vec3 V, vec3 albedo, vec3 shadow_tint) {
-    vec3 sum = vec3(0.0);
-    for (int light = first; light < first + count; ++light) {
-        vec3 toward;
-        vec3 reach = motech_light_reach(light, vertex_world, toward);
-        if (dot(N, toward) <= 0.0 || max(reach.r, max(reach.g, reach.b)) <= 0.0) continue;
-        reach *= motech_light_visibility(light);
-        float open = motech_shadow(light, vertex_world, smooth_side);
-        float sun = step(motech_light_at(light * MOTECH_LIGHT_ROWS).w, 0.0);
-        reach = reach * open + shadow_tint * (sun * (1.0 - open));
-        sum += reach * motech_light_shade(N, toward, V, albedo, 1.0, 0.0);
-    }
-    return sum;
-}
-/* A surface that keeps its baked shade: bodies hold a share of it off, and the frame's other lights add to it. The sum bends
- * toward white and never reaches it, so no pool of light goes flat. */
-vec3 baked_surface(vec3 shaded, vec3 albedo) {
-    float len2 = dot(vertex_normal, vertex_normal);
-    if (len2 < 0.01) return shaded;
-    vec3 N = vertex_normal * inversesqrt(len2);
-    face_find(N);
-    N = surface_normal(N);
-    vec3 V = eye_from(vertex_world);
-    int level = int(material.rig_sky.w);
-    bool weapon = material.light_info.w > 0.5;
-    if (material.rig_range.w > 0.5 && !weapon && dot(N, -motech_light_at(2).xyz) > 0.0)
-        shaded *= mix(0.45, 1.0, motech_shadow(0, vertex_world, N));
-    vec3 added = weapon ? weapon_shots(level, N, V, albedo, 1.0)
-                        : motech_light_bend(motech_light_surface(level, light_total() - level, vertex_world, N, V, albedo,
-                                                                 1.0, 0.0, vec3(0.0)), 0.9);
-    return shaded + added * (vec3(1.0) - shaded);
 }
 /* Tilts the normal as if the texture's brightness were height (surface gradient from screen derivatives). */
 vec3 bump_normal(vec3 N, vec3 worldPos, float height) {
@@ -326,18 +375,6 @@ vec3 air_light(vec3 N) {
     return weight.x * material.air[N.x < 0.0 ? 1 : 0].rgb + weight.y * material.air[N.y < 0.0 ? 3 : 2].rgb +
            weight.z * material.air[N.z < 0.0 ? 5 : 4].rgb;
 }
-/* The light of the shots on a wall. A wall nearer than a metre, 50 units, takes a shot as if it were a metre away, or the flash
- * of the player's own weapon would turn the wall beside its barrel white. */
-vec3 wall_shots(int first, vec3 N, vec3 V, vec3 albedo) {
-    vec3 sum = vec3(0.0);
-    for (int light = first; light < light_total(); ++light) {
-        vec3 offset = motech_light_at(light * MOTECH_LIGHT_ROWS).xyz - vertex_world;
-        float size = motech_light_at(light * MOTECH_LIGHT_ROWS + 1).w;
-        float near = min((dot(offset, offset) + size * size) / (2500.0 + size * size), 1.0);
-        sum += near * motech_light_surface(light, 1, vertex_world, N, V, albedo, 1.0, 0.0, vec3(0.0));
-    }
-    return sum;
-}
 /* The least part of all light on a wall that the shadow of a body takes, and the most of the baked light. */
 const float SHADOW_LEAST = 0.45;
 const float SHADOW_MOST = 0.55;
@@ -345,58 +382,65 @@ const float SHADOW_MOST = 0.55;
  * takes that lamp's own light, from the baked light when the bake holds the lamp. That can be little beside the other lamps, so
  * the shadow takes at least SHADOW_LEAST of the whole, and a fighter always stands on the floor. Where a wall holds the lamp
  * off already, the body takes nothing more, so no shadow lies in a shadow. */
-vec3 wall_light(vec3 N, vec3 V, vec3 around) {
-    int shining = int(material.rig_sky.w);
-    vec3 live = motech_light_surface(0, shining, vertex_world, N, V, vec3(1.0), 1.0, 0.0, material.rig_tint.rgb);
-    vec3 held = vec3(0.0), kept = vec3(0.0);
-    float dark = 0.0;
-    for (int light = 0; light < level_total(); ++light) {
-        vec4 last = motech_light_at(light * MOTECH_LIGHT_ROWS + 3);
-        if (last.z < 0.5) continue;
-        vec3 toward;
-        vec3 reach = motech_light_reach(light, vertex_world, toward);
-        float facing = dot(N, toward);
-        if (facing <= 0.0 || dot(face_normal, toward) < 0.0 || max(reach.r, max(reach.g, reach.b)) <= 0.0) continue;
-        float shade = 1.0 - motech_shadow(light, vertex_world, N);
-        vec3 own = reach * (facing / MOTECH_PI);
-        float reaches;
-        if (light < shining) {
-            reaches = motech_light_visibility(light);
-            kept += own * (shade * reaches);
-        } else {
-            /* The bake holds no visibility of its lamps. Where it is darker than the lamp alone would make it, a wall is between. */
-            const vec3 EYE = vec3(0.2126, 0.7152, 0.0722);
-            reaches = smoothstep(0.4, 0.8, dot(around, EYE) / max(dot(own, EYE), 1e-7));
-            held += own * (shade * last.w * reaches);
-        }
-        dark = max(dark, shade * last.w * reaches);
-    }
-    vec3 whole = around + live + kept;
-    return min(around - min(held, around * SHADOW_MOST) + live, whole * (1.0 - SHADOW_LEAST * dark));
+vec3 wall_light(Gathered light, vec3 around) {
+    vec3 whole = around + light.own + light.kept;
+    return min(around - min(light.held, around * SHADOW_MOST) + light.own, whole * (1.0 - SHADOW_LEAST * light.dark));
 }
-/* A surface of a level with a light profile (motech.baked-light/1, section 4). A baked wall keeps its place in the images
- * in the red and green of its vertex colour, and takes its colour from the texture alone. On any other surface the vertex
- * colour is paint. */
-vec3 level_surface(vec4 tex, vec3 shaded) {
-    bool wall = material.level.w < 1.5;
-    vec3 paint = material.combiner.x < 0.5 ? (wall ? tex.rgb : tex.rgb * vertex_color.rgb) : shaded;
-    vec3 albedo = to_linear(mix(paint, material.tint.rgb, material.tint.a));
+/* The colour of a lit surface. tex is its texel and shaded its colour before any light. */
+vec3 lit_surface(int path, vec4 tex, vec3 shaded) {
     float len2 = dot(vertex_normal, vertex_normal);
-    vec3 N = len2 < 0.01 ? vec3(0.0, 1.0, 0.0) : vertex_normal * (inversesqrt(len2) * material.rig_fog.w);
-    face_find(N);
+    bool flat_draw = len2 < 0.01;
+    if (flat_draw && path < LIT_LEVEL) return shaded;
+    bool weapon = material.light_info.w > 0.5;
+    bool pickup = is_pickup();
+    bool textured = material.combiner.x < 0.5;
+    /* A baked wall keeps its place in the images in the red and green of its vertex colour, and takes its colour from the
+     * texture alone. On any other surface the vertex colour is paint. */
+    bool wall = path == LIT_WALL;
+    vec3 N = vec3(0.0, 1.0, 0.0);
     vec3 smooth_side = N;
-    if (len2 >= 0.01) N = surface_normal(N);
+    if (!flat_draw) {
+        smooth_side = vertex_normal * (inversesqrt(len2) * (path < LIT_LEVEL && path != LIT_RIG ? 1.0 : material.rig_fog.w));
+        face_find(smooth_side);
+        N = surface_normal(smooth_side);
+    }
     vec3 V = eye_from(vertex_world);
     float exposure = material.level.y * (wall ? 1.0 : material.room.y);
-    bool pickup = is_pickup();
+    /* A body counts every light as its own: what a shadow leaves is a matter of suns, and no shot is one. */
+    int shining = int(material.rig_sky.w);
+    int own_end = shining, shots_first = shining;
+    vec3 albedo = tex.rgb;
+    vec3 around = vec3(0.0);
     vec3 tint = vec3(1.0);
-    vec3 around;
-    if (wall) {
+    if (path == LIT_RIG) {
+        /* The baked shade is no floor under the lights. It only tells how far a corner is closed to the light from all sides. */
+        float open = 1.0;
+        if (textured) {
+            float peak = max(vertex_color.r, max(vertex_color.g, vertex_color.b));
+            /* A near black colour states no hue: its low steps would read as a strong tint, so the hue fades to white. */
+            vec3 hue = (vertex_color.rgb + vec3(0.04)) / (peak + 0.04);
+            if (weapon) hue = weapon_hue(hue);
+            albedo = mix(tex.rgb * hue, material.tint.rgb, material.tint.a);
+            open = mix(0.3, 1.0, smoothstep(0.0, 0.25, peak));
+            /* The weapon fills the view from a hand's length, where a bump from its texture reads as noise. A surface with a map
+             * has its relief from that. */
+            if (material.rig_range.z > 0.5 && !weapon && material.own_ambient.w < 0.5)
+                N = bump_normal(N, vertex_world, dot(tex.rgb, vec3(0.299, 0.587, 0.114)));
+        }
+        if (!weapon) own_end = shots_first = light_total();
+        around = motech_light_ambient(N, material.rig_sky.rgb, material.rig_ground.rgb) * open;
+        if (pickup) {
+            /* This light is added as the screen has it, so the floor goes there and back. */
+            tint = pickup_tint(to_linear(material.rig_sky.rgb) + to_linear(material.rig_ground.rgb));
+            around = to_screen(pickup_floor(to_linear(around), N, tint));
+        }
+    } else if (wall) {
+        shots_first = level_total();
         vec3 stored = textureLod(bake_light, vertex_color.rg, 0.0).rgb;
         around = stored * stored * material.level.z;
         wall_visibility = textureLod(bake_visibility, vertex_color.rg, 0.0);
-        if (len2 >= 0.01) around = wall_light(N, V, around);
-    } else {
+    } else if (path == LIT_LEVEL) {
+        own_end = shots_first = weapon ? level_total() : light_total();
         around = air_light(N);
         if (pickup) {
             tint = pickup_tint(material.air[0].rgb + material.air[1].rgb + material.air[2].rgb + material.air[3].rgb +
@@ -404,72 +448,56 @@ vec3 level_surface(vec4 tex, vec3 shaded) {
             around = pickup_floor(around * exposure, N, tint) / max(exposure, 1e-6);
         }
     }
-    vec3 color = albedo * around;
-    vec3 shots = vec3(0.0);
-    bool weapon = material.light_info.w > 0.5;
-    int rest = level_total();
-    if (len2 >= 0.01) {
-        /* One loop for the level and the shots: what a shadow leaves is a matter of suns, and no shot is one. */
-        if (!wall) color += body_surface(0, weapon ? rest : light_total(), N, smooth_side, V, albedo, material.rig_tint.rgb);
-        if (weapon)
-            shots = weapon_shots(rest, N, V, albedo, material.level.y);
-        else if (wall)
-            color += wall_shots(rest, N, V, albedo);
-        if (pickup)
-            shots = pickup_rim(N, V, tint); /* like the shots on the weapon, it stands beside the exposure */
-        else if (material.light_info.z > 0.5)
-            color += body_rim(N, V, albedo);
+    Gathered light = Gathered(vec3(0.0), vec3(0.0), vec3(0.0), vec3(0.0), 0.0, 1.0, 1.0);
+    if (!flat_draw) {
+        light = gather_lights(path, own_end, shots_first, N, smooth_side, around);
+        if (material.own_diffuse.w > 0.5) shaded = relief(shaded, vertex_normal * inversesqrt(len2), light.open);
     }
-    color = color * exposure + shots;
-    return to_screen(motech_light_bend(color, surface_ceiling()));
-}
-/* A textured surface under the rig: the texture and the hue of its vertex colour, lit by the level's lights and the frame's.
- * The baked shade is no floor under them. It only tells how far a corner is closed to the light from all sides. */
-vec3 rig_surface(vec4 tex, vec3 shaded) {
-    vec3 albedo = shaded;
-    float nlen2 = dot(vertex_normal, vertex_normal);
-    if (nlen2 < 0.01) return shaded;
-    vec3 N = vertex_normal * (inversesqrt(nlen2) * material.rig_fog.w);
-    face_find(N);
-    vec3 smooth_side = N;
-    N = surface_normal(N);
-    vec3 V = eye_from(vertex_world);
-    float open = 1.0;
-    bool pickup = is_pickup();
-    bool weapon = material.light_info.w > 0.5;
-    if (material.combiner.x < 0.5) {
-        float peak = max(vertex_color.r, max(vertex_color.g, vertex_color.b));
-        /* A near black colour states no hue: its low steps would read as a strong tint, so the hue fades to white. */
-        vec3 hue = (vertex_color.rgb + vec3(0.04)) / (peak + 0.04);
-        if (weapon) hue = weapon_hue(hue);
-        albedo = mix(tex.rgb * hue, material.tint.rgb, material.tint.a);
-        open = mix(0.3, 1.0, smoothstep(0.0, 0.25, peak));
-        /* The weapon fills the view from a hand's length, where a bump from its texture reads as noise. A surface with a map
-         * has its relief from that. */
-        if (material.rig_range.z > 0.5 && !weapon && material.own_ambient.w < 0.5)
-            N = bump_normal(N, vertex_world, dot(tex.rgb, vec3(0.299, 0.587, 0.114)));
+    if (path == LIT_SELF) return shaded;
+    if (!textured) albedo = shaded;
+    if (path == LIT_BAKED) {
+        shaded *= mix(0.45, 1.0, light.sun);
+        /* The sum bends toward white and never reaches it, so no pool of light goes flat. */
+        vec3 added = weapon ? weapon_shots(light.shots, albedo, 1.0) : motech_light_bend(albedo * light.shots, 0.9);
+        return shaded + added * (vec3(1.0) - shaded);
     }
-    vec3 around = motech_light_ambient(N, material.rig_sky.rgb, material.rig_ground.rgb) * open;
-    vec3 tint = pickup ? pickup_tint(to_linear(material.rig_sky.rgb) + to_linear(material.rig_ground.rgb)) : vec3(1.0);
-    /* This light is added as the screen has it, so the floor goes there and back. */
-    if (pickup) around = to_screen(pickup_floor(to_linear(around), N, tint));
+    if (path >= LIT_LEVEL) {
+        if (textured && !wall) albedo *= vertex_color.rgb;
+        albedo = to_linear(mix(albedo, material.tint.rgb, material.tint.a));
+    }
+    around = wall ? wall_light(light, around) : around + light.own;
+    vec3 rim = vec3(0.0);
+    if (!flat_draw && pickup)
+        rim = pickup_rim(N, V, tint);
+    else if (!flat_draw && material.light_info.z > 0.5)
+        rim = body_rim(N, V, albedo);
     vec3 color = albedo * around;
-    int own = weapon ? int(material.rig_sky.w) : light_total();
-    color += body_surface(0, own, N, smooth_side, V, albedo, material.rig_tint.rgb);
-    /* The metal in the hand is brighter than most walls, so in a level without a light profile it takes two fifths of the light
-     * and less of its own flash. */
+    if (path == LIT_RIG) {
+        /* The metal in the hand is brighter than most walls, so in a level without a light profile it takes two fifths of the
+         * light and less of its own flash. */
+        if (weapon) color = color * 0.4 + weapon_shots(light.shots, albedo, 1.0) * 0.7;
+        if (pickup) {
+            color /= max(max(color.r, max(color.g, color.b)), 1.0);
+            color = to_screen(to_linear(color) + rim);
+        } else {
+            color += rim;
+        }
+        return motech_light_bend(color, surface_ceiling());
+    }
+    /* The shots on the weapon and the outline of a pickup stand beside the exposure. */
+    vec3 beside = vec3(0.0);
     if (weapon)
-        color = color * 0.4 + weapon_shots(own, N, V, albedo, 1.0) * 0.7;
-    if (pickup) {
-        color /= max(max(color.r, max(color.g, color.b)), 1.0);
-        color = to_screen(to_linear(color) + pickup_rim(N, V, tint));
-    } else if (material.light_info.z > 0.5) {
-        color += body_rim(N, V, albedo);
-    }
-    return motech_light_bend(color, surface_ceiling());
+        beside = weapon_shots(light.shots, albedo, material.level.y);
+    else
+        color += albedo * light.shots;
+    if (pickup)
+        beside = rim;
+    else
+        color += rim;
+    return to_screen(motech_light_bend(color * exposure + beside, surface_ceiling()));
 }
 #endif
-#if RW_HAS_FULL
+#if RW_HAS_PROGRAM
 /* The legacy combiner: per cycle and channel (A - B) * C + D over the selected inputs, clamped. The selectors are the
  * R_CombinerInput values. */
 vec3 combine_color_input(int sel, vec4 tex, vec4 shade, vec4 comb) {
@@ -553,7 +581,7 @@ void main() {
     } else if (material.combiner.x < 3.5) {
         shaded = vec4(mix(vertex_color.rgb, tex.rgb, tex.a), vertex_color.a);
     } else {
-#if RW_HAS_FULL
+#if RW_HAS_PROGRAM
         shaded = combine_modes(tex, vertex_color);
 #else
         shaded = tex * vertex_color;
@@ -573,12 +601,15 @@ void main() {
     }
     bool rig = false;
 #if RW_HAS_LIGHTS
-    if (material.own_diffuse.w > 0.5) shaded.rgb = relief(shaded.rgb);
     rig = abs(material.rig_fog.w) > 0.5;
-    if (rig && material.rig_fog.w < 1.5)
-        shaded.rgb = material.level.x > 0.5 ? level_surface(tex, shaded.rgb) : rig_surface(tex, shaded.rgb);
-    else if (!rig && material.light_info.x > 0.5)
-        shaded.rgb = baked_surface(shaded.rgb, material.combiner.x < 0.5 ? tex.rgb : shaded.rgb);
+    bool self_lit = material.rig_fog.w > 1.5;
+    if (self_lit ? material.own_diffuse.w > 0.5 : rig || material.light_info.x > 0.5)
+        shaded.rgb = lit_surface(self_lit                 ? LIT_SELF
+                                 : !rig                   ? LIT_BAKED
+                                 : material.level.x < 0.5 ? LIT_RIG
+                                 : material.level.w < 1.5 ? LIT_WALL
+                                                          : LIT_LEVEL,
+                                 tex, shaded.rgb);
     /* A part that adds its light onto the frame keeps its black clear. Under Dynamic the light of the level falls on the weapon as
      * well, with no floor. */
     if (material.light_info.w > 0.5 && material.camera_pos.w < 0.5 && !rig)

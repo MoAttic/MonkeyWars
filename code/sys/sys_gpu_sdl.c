@@ -28,6 +28,7 @@
 #include "triangle_lit_low_frag.h"
 #include "triangle_lit_medium_frag.h"
 #include "triangle_plain_frag.h"
+#include "triangle_program_frag.h"
 #include "triangle_vert.h"
 #define VK_NO_PROTOTYPES
 #include <vulkan/vulkan.h>
@@ -51,11 +52,12 @@ static SDL_GPUDevice *device;
 /* The largest image and framebuffer edge the open device makes. */
 static uint32_t max_edge;
 static SDL_GPUShader *vertex_shader;
-/* The mesh fragment stage in the four sizes of triangle.frag: the whole body, the plain body, the glyph body and the lit
- * bodies (lights and their shadows), one for each count of texels a shadow edge reads. */
+/* The mesh fragment stage in the five sizes of triangle.frag: the whole body, the plain body, the combiner program body, the
+ * glyph body and the lit bodies (lights and their shadows), one for each count of texels a shadow edge reads. */
 typedef enum {
     FRAG_FULL = 0,
     FRAG_PLAIN,
+    FRAG_PROGRAM,
     FRAG_GLYPH,
     FRAG_LIT_LOW,
     FRAG_LIT_MEDIUM,
@@ -694,8 +696,8 @@ static SDL_GPUColorTargetBlendState blend_state_of(uint32_t blend_mode) {
 
 /**
  * Picks the smallest fragment body that holds what a draw asks for: the glyph body for a glyph, the plain body for a
- * draw with no combiner program, no lights and no volumetric fog, the lit body of the shadow tier for such a draw with
- * lights, and the whole body for the rest.
+ * draw with no combiner program, no lights and no volumetric fog, the program body for a combiner program with neither, the
+ * lit body of the shadow tier for a draw with lights and no program, and the whole body for the rest.
  *
  * @param state The draw's state.
  * @param lights The lights of the pass, or NULL when it is not lit.
@@ -705,10 +707,11 @@ static SDL_GPUColorTargetBlendState blend_state_of(uint32_t blend_mode) {
 static FragVariant fragment_variant_of(const R_DrawState *state, const R_LightSet *lights, bool volumetric_fog) {
     if (state->combiner_mode == R_COMBINER_GLYPH)
         return FRAG_GLYPH;
-    if (state->combiner_mode > R_COMBINER_DECAL || volumetric_fog)
+    const bool program = state->combiner_mode > R_COMBINER_DECAL;
+    if (volumetric_fog || (program && lights))
         return FRAG_FULL;
     if (!lights)
-        return FRAG_PLAIN;
+        return program ? FRAG_PROGRAM : FRAG_PLAIN;
     return lights->shadow_quality == R_SHADOW_HIGH     ? FRAG_LIT_HIGH
            : lights->shadow_quality == R_SHADOW_MEDIUM ||
                    (lights->shadow_quality == R_SHADOW_LOW && lights->soft)
@@ -1110,6 +1113,8 @@ static bool gpu_open(SDL_Window *win, bool headless, char *error, size_t size) {
     fragment_shaders[FRAG_FULL] = create_shader(triangle_frag, sizeof(triangle_frag), SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 5, 2);
     fragment_shaders[FRAG_PLAIN] =
         create_shader(triangle_plain_frag, sizeof(triangle_plain_frag), SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 5, 2);
+    fragment_shaders[FRAG_PROGRAM] =
+        create_shader(triangle_program_frag, sizeof(triangle_program_frag), SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 5, 2);
     fragment_shaders[FRAG_GLYPH] =
         create_shader(triangle_glyph_frag, sizeof(triangle_glyph_frag), SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 5, 2);
     fragment_shaders[FRAG_LIT_LOW] = create_shader(triangle_lit_low_frag, sizeof(triangle_lit_low_frag),

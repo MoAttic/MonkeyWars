@@ -7,16 +7,17 @@
 /* What the draw path decides about GPU pipelines without a device: the states the prewarm builds and the slot of a
  * sampler.
  *
- * A pipeline differs by fragment body (which the combiner mode picks), depth test, depth write, cull mode and blend mode.
- * A software Vulkan holds megabytes for each one, so the prewarm builds only the states the renderer produces: the HUD and
- * the loading bar, the glyphs, and the opaque and alpha blended world draws in the plain and the whole fragment body.
+ * A pipeline differs by fragment body (which the combiner mode and the lights of the pass pick), depth test, depth write, cull
+ * mode and blend mode. A software Vulkan holds megabytes for each one, so the prewarm builds only the states the renderer
+ * produces: the HUD and the loading bar, the glyphs, and the opaque and alpha blended world draws in the plain body, the
+ * combiner program body and, with lights, the whole body.
  * Every other state is built when a draw first asks for it. */
 
 enum {
     SYS_PIPELINE_CULL_MODES = 3,  /* none, front, back */
     SYS_PIPELINE_BLEND_MODES = 7, /* none, alpha, additive, premultiplied, multiply, modulate 2x, screen */
     SYS_PIPELINE_SAMPLERS = 18,   /* 3 wraps across by 3 wraps down by 2 filters */
-    SYS_PIPELINE_STATES = 7       /* the states the prewarm builds */
+    SYS_PIPELINE_STATES = 9       /* the states the prewarm builds */
 };
 
 /* The values are the renderer's enums (R_COMBINER_*, R_CULL_*, R_BLEND_*), and a test holds them equal. */
@@ -24,6 +25,7 @@ typedef struct {
     uint32_t combiner;
     bool depth_test;
     bool depth_write;
+    bool lit; /* the pass has lights */
     uint32_t cull;
     uint32_t blend;
 } SysPipelineState;
@@ -32,13 +34,15 @@ typedef struct {
  * the states a game uses most. False past the end, with `out` untouched. */
 static inline bool sys_pipeline_state(uint32_t index, SysPipelineState *out) {
     static const SysPipelineState states[SYS_PIPELINE_STATES] = {
-        {5, true, true, 0, 0},   /* opaque world, combiner program */
-        {5, true, false, 0, 1},  /* alpha blended world, combiner program */
-        {0, true, true, 0, 0},   /* opaque world, modulate */
-        {0, true, false, 0, 1},  /* alpha blended world, modulate */
-        {0, false, false, 0, 1}, /* HUD images and fills */
-        {4, false, false, 0, 3}, /* HUD and menu glyphs */
-        {0, false, false, 0, 0}, /* the loading bar */
+        {5, true, true, true, 0, 0},    /* opaque world with lights, combiner program */
+        {5, true, false, true, 0, 1},   /* alpha blended world with lights, combiner program */
+        {5, true, true, false, 0, 0},   /* opaque world, combiner program */
+        {5, true, false, false, 0, 1},  /* alpha blended world, combiner program */
+        {0, true, true, false, 0, 0},   /* opaque world, modulate */
+        {0, true, false, false, 0, 1},  /* alpha blended world, modulate */
+        {0, false, false, false, 0, 1}, /* HUD images and fills */
+        {4, false, false, false, 0, 3}, /* HUD and menu glyphs */
+        {0, false, false, false, 0, 0}, /* the loading bar */
     };
     if (index >= SYS_PIPELINE_STATES)
         return false;

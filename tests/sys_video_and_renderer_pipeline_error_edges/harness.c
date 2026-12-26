@@ -274,6 +274,7 @@ static void see_batch(const R_Pass *pass, const R_Batch *batch) {
             .depth_write = state.depth_write,
             .cull = state.cull_mode,
             .blend = state.blend_mode,
+            .lit = pass->lit,
         };
 }
 

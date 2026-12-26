@@ -71,6 +71,8 @@ static pthread_mutex_t s_lock = PTHREAD_MUTEX_INITIALIZER;
 static GeometryEntry **s_entries;
 static size_t s_count;
 static size_t s_capacity;
+static GeometryEntry **s_slots; /* the entries by key, open addressing, at most half full */
+static size_t s_slot_count;     /* a power of two */
 static MoTechVfs *s_vfs;
 
 /**
@@ -94,16 +96,44 @@ MoTechVfs *Geometry_ModelsVfs(void) {
 }
 
 /**
+ * Finds the slot of a key: the one that holds its entry, or the empty one it goes to. The table has slots and the caller
+ * holds the lock.
+ * @param key Cartridge source key.
+ * @return The slot.
+ */
+static GeometryEntry **slot_of(uint32_t key) {
+    size_t at = ((size_t)key * 2654435769u >> 7u) & (s_slot_count - 1u);
+    while (s_slots[at] != NULL && s_slots[at]->key != key)
+        at = (at + 1u) & (s_slot_count - 1u);
+    return &s_slots[at];
+}
+
+/**
  * Finds the entry of a key. The caller holds the lock.
  * @param key Cartridge source key.
  * @return The entry or null.
  */
 static GeometryEntry *find_entry(uint32_t key) {
-    for (size_t i = 0; i < s_count; ++i) {
-        if (s_entries[i]->key == key)
-            return s_entries[i];
-    }
-    return NULL;
+    return s_slot_count == 0 ? NULL : *slot_of(key);
+}
+
+/**
+ * Puts every entry into a table of slots with room for one more. The caller holds the lock.
+ * @return True, or false when memory ran out.
+ */
+static bool slots_grow(void) {
+    if ((s_count + 1u) * 2u <= s_slot_count)
+        return true;
+    const size_t grown = s_slot_count ? s_slot_count * 2u : 128u;
+    GeometryEntry **slots = (GeometryEntry **)calloc(grown, sizeof *slots);
+    if (slots == NULL)
+        return false;
+    free((void *)s_slots);
+    s_slots = slots;
+    s_slot_count = grown;
+    for (size_t i = 0; i < s_count; ++i)
+        *slot_of(s_entries[i]->key) = s_entries[i];
+    return true;
 }
 
 /**
@@ -134,7 +164,7 @@ void Geometry_ModelKeyRegisterVariant(uint32_t key, uint32_t object_index, uint3
         s_capacity = grown;
     }
     entry = calloc(1, sizeof *entry);
-    if (entry == NULL) {
+    if (entry == NULL || !slots_grow()) {
         pthread_mutex_unlock(&s_lock);
         G_Fatal("Geometry_ModelKeyRegisterVariant: out of memory");
     }
@@ -142,6 +172,7 @@ void Geometry_ModelKeyRegisterVariant(uint32_t key, uint32_t object_index, uint3
     entry->object = object_index;
     entry->variant = variant_index;
     s_entries[s_count++] = entry;
+    *slot_of(key) = entry;
     pthread_mutex_unlock(&s_lock);
 }
 
@@ -254,7 +285,10 @@ void Geometry_ModelsRelease(void) {
         free(entry);
     }
     free((void *)s_entries);
+    free((void *)s_slots);
     s_entries = NULL;
+    s_slots = NULL;
+    s_slot_count = 0;
     s_count = 0;
     s_capacity = 0;
     pthread_mutex_unlock(&s_lock);
@@ -300,13 +334,6 @@ uint32_t Geometry_ModelPartFlags(uint32_t key, uint32_t part) {
     if (part >= entry->pack.part_count)
         G_Fatal("Geometry: model key %u has no part %u", key, part);
     return entry->pack.parts[part].flags;
-}
-
-uint32_t Geometry_ModelPartMode(uint32_t key, uint32_t part) {
-    const GeometryEntry *entry = loaded_entry(key);
-    if (part >= entry->pack.part_count)
-        G_Fatal("Geometry: model key %u has no part %u", key, part);
-    return entry->pack.parts[part].mode;
 }
 
 /** A hit-box table starts with the byte stride and the count of its parts. A part is one BoxContactTransform. */

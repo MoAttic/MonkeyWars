@@ -11,7 +11,8 @@
  * Every draw submits one R_Pass of the open frame with its vertices already placed in the world, so the draws of one view
  * share one camera matrix and the command list joins them. A draw whose owner is not zero draws the newest pose the game
  * published for that owner (R_InterpGlobalRecord), so the built frame is the same at any display rate and for any number
- * of viewports. The frame's dynamic point lights and shadow
+ * of viewports. A level piece stands still, so it is placed and welded once and every view of every frame draws the kept
+ * vertices (Placed). The frame's dynamic point lights and shadow
  * casters of r_lights.c travel with every lit pass. All storage a pass points at lives until the next R_FrameBegin.
  */
 #include "renderer/r_model.h"
@@ -80,7 +81,29 @@ typedef struct View {
     int player;
     float projection[16];
     float modelview[16];
+    float clip[16]; /* projection by modelview, with the depth range of the GPU */
 } View;
+
+/**
+ * One part of a level piece as it stands in the world: the level is placed once and drawn from here for every view of
+ * every frame. The colours follow the light of the piece, the positions and the normals never change.
+ */
+typedef struct Placed {
+    struct Placed *next; /* the next one of its bucket */
+    uint64_t hash;
+    uint64_t frame; /* the last frame that drew it */
+    size_t model;
+    uint32_t part;
+    float matrix[16];
+    R_Vertex *vertices;
+    float (*normals)[3];       /* nullptr until a light reaches the piece */
+    uint8_t (*vertex_light)[3]; /* the light the colours were made with */
+    uint32_t vertex_light_count;
+    bool vertex_lit;
+    R_LightState lights;
+    bool shaded;
+    bool known; /* a frame validated the arrays */
+} Placed;
 
 /** The storage a pass of the frame points at, besides the arena of the frame. */
 typedef struct DrawSlot {
@@ -121,7 +144,11 @@ typedef struct DrawArgs {
     const R_ModelState *state;
     bool inward; /* the normals are the turned round ones of a mirrored placement */
     bool body;   /* the mesh is a part of a boned model */
+    bool *known; /* for arrays kept between frames, whether a frame validated them, else nullptr */
 } DrawArgs;
+
+/** Frames a placed level piece is kept without being drawn, and how often the kept ones are looked through. */
+enum { PLACED_KEEP_FRAMES = 90, PLACED_SWEEP_FRAMES = 32 };
 
 static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
 static Model *models;
@@ -137,6 +164,9 @@ static bool weapon_pass;
 static Chunk *chunks;
 static size_t chunk_count, chunk_capacity, chunk_current;
 static FrameLights frame_lights;
+static Placed **placed_table; /* buckets by hash, a power of two of them */
+static size_t placed_buckets, placed_count;
+static uint64_t frame_serial = 1;
 
 /**
  * Reports a failure through the host log and returns its status.
@@ -759,11 +789,55 @@ void R_ModelRelease(R_ModelHandle model) {
 }
 
 /**
+ * Frees a placed level piece.
+ *
+ * @param at Piece to free.
+ */
+static void placed_free(Placed *at) {
+    free(at->vertices);
+    free(at->normals);
+    free(at->vertex_light);
+    free(at);
+}
+
+/**
+ * Frees the placed level pieces no frame needs: those of a released model and those that were not drawn for a while, as
+ * a door that moved on leaves them. The caller holds the lock.
+ *
+ * @param all True to free every one.
+ */
+static void placed_sweep(bool all) {
+    for (size_t i = 0; i < placed_buckets; ++i) {
+        for (Placed **link = &placed_table[i]; *link;) {
+            Placed *at = *link;
+            if (!all && !models[at->model].retired && at->frame + PLACED_KEEP_FRAMES >= frame_serial) {
+                link = &at->next;
+                continue;
+            }
+            *link = at->next;
+            placed_free(at);
+            --placed_count;
+        }
+    }
+    if (all) {
+        free((void *)placed_table);
+        placed_table = nullptr;
+        placed_buckets = 0;
+    }
+}
+
+/**
  * Starts a frame: the frame's draw storage and the lights of the last frame are dropped, and the models released since
- * are freed.
+ * are freed with their placed pieces.
  */
 void R_ModelFrameBegin(void) {
     pthread_mutex_lock(&lock);
+    ++frame_serial;
+    bool sweep = frame_serial % PLACED_SWEEP_FRAMES == 0;
+    for (size_t i = 0; !sweep && i < model_count; ++i)
+        sweep = models[i].used && models[i].retired;
+    if (sweep)
+        placed_sweep(false);
     for (size_t i = 0; i < chunk_count; ++i)
         chunks[i].used = 0;
     chunk_current = 0;
@@ -779,6 +853,7 @@ void R_ModelFrameBegin(void) {
  */
 void R_ModelShutdown(void) {
     pthread_mutex_lock(&lock);
+    placed_sweep(true);
     for (size_t i = 0; i < model_count; ++i)
         if (models[i].used)
             model_free(&models[i]);
@@ -848,6 +923,23 @@ static View *view_of(int player) {
 }
 
 /**
+ * Folds a view into the one matrix its draws are placed on the screen with.
+ *
+ * @param projection Column-major projection.
+ * @param modelview Column-major modelview.
+ * @param clip Receives the matrix.
+ */
+static void view_fold(const float projection[16], const float modelview[16], float clip[16]) {
+    float fix[16], unfixed[16];
+    R_MatrixMultiply(unfixed, projection, modelview);
+    /* GL clip depth runs from -w to w. The GPU backend's runs from 0 to w. */
+    R_MatrixIdentity(fix);
+    fix[10] = 0.5f;
+    fix[14] = 0.5f;
+    R_MatrixMultiply(clip, fix, unfixed);
+}
+
+/**
  * Sets the projection and modelview of one player view, and makes that player the active view of the draws.
  *
  * @param player Zero-based player viewport index.
@@ -876,6 +968,7 @@ int R_ViewSet(int player, const float projection[16], const float modelview[16])
     }
     memcpy(view->projection, projection, sizeof view->projection);
     memcpy(view->modelview, modelview, sizeof view->modelview);
+    view_fold(projection, modelview, view->clip);
     active_player = player;
     pthread_mutex_unlock(&lock);
     return MOTECH_OK;
@@ -1155,27 +1248,23 @@ static int submit(const DrawArgs *args) {
     }
     mix_set(s, args->material->texture_index != R_TEXTURE_NONE, ds);
 
-    float modelview[16], clip[16], fix[16], folded[16];
-    memcpy(modelview, view->modelview, sizeof modelview);
-    if (args->sky) {
-        modelview[12] = modelview[13] = modelview[14] = 0.0f;
-    }
-    R_MatrixMultiply(clip, view->projection, modelview);
-    /* GL clip depth runs from -w to w. The GPU backend's runs from 0 to w. */
-    R_MatrixIdentity(fix);
-    fix[10] = 0.5f;
-    fix[14] = 0.5f;
-    R_MatrixMultiply(folded, fix, clip);
-
     R_Pass pass;
     R_PassInit(&pass);
+    if (args->sky) {
+        float modelview[16];
+        memcpy(modelview, view->modelview, sizeof modelview);
+        modelview[12] = modelview[13] = modelview[14] = 0.0f;
+        view_fold(view->projection, modelview, pass.projection.matrix);
+    } else {
+        memcpy(pass.projection.matrix, view->clip, sizeof view->clip);
+    }
+    pass.checked = args->known && *args->known ? R_CHECKED_MESH : R_CHECKED_NONE;
     pass.viewport = s->view;
     pass.scissor = s->scissor;
     pass.fog = R_FogResolve(&s->fog);
     pass.lighting = s->lights;
     pass.clear_flags = R_CLEAR_NONE;
     pass.overlay = s->overlay;
-    memcpy(pass.projection.matrix, folded, sizeof folded);
     pass.mesh = (R_Mesh){.vertices = args->vertices,
                          .vertex_count = args->vertex_count,
                          .indices = args->indices,
@@ -1207,6 +1296,8 @@ static int submit(const DrawArgs *args) {
         }
     }
     status = R_FramePass(&pass);
+    if (status == MOTECH_OK && args->known)
+        *args->known = true;
     return status;
 }
 
@@ -1318,7 +1409,172 @@ typedef struct Placement {
 } Placement;
 
 /**
- * Places the vertices of one part in the world, shades them and draws them. The caller holds the lock.
+ * Hashes where a part of a level piece stands.
+ *
+ * @param model Slot of the model.
+ * @param part Index of the part.
+ * @param m Matrix the part is placed with.
+ * @return The hash.
+ */
+static uint64_t placed_hash(size_t model, uint32_t part, const float m[16]) {
+    uint64_t words[8], hash = (uint64_t)model << 32u ^ part;
+    static_assert(sizeof words == 16 * sizeof(float), "the matrix fills the words");
+    memcpy(words, m, sizeof words);
+    for (int i = 0; i < 8; ++i) {
+        hash = (hash ^ words[i]) * UINT64_C(0x9E3779B97F4A7C15);
+        hash ^= hash >> 32u;
+    }
+    return hash;
+}
+
+/**
+ * Tells whether a placed piece was shaded with the light of a draw.
+ *
+ * @param at Placed piece.
+ * @param state Draw state.
+ * @return True when its colours are the ones the draw asks for.
+ */
+static bool placed_shade_same(const Placed *at, const R_ModelState *state) {
+    const bool lit = state->vertex_light != nullptr;
+    if (!at->shaded || at->vertex_lit != lit || at->lights.enabled != state->lights.enabled)
+        return false;
+    if (lit && (at->vertex_light_count != state->vertex_light_count ||
+                memcmp(at->vertex_light, state->vertex_light, (size_t)at->vertex_light_count * sizeof *at->vertex_light) != 0))
+        return false;
+    return !at->lights.enabled ||
+           (memcmp(at->lights.ambient, state->lights.ambient, sizeof at->lights.ambient) == 0 &&
+            memcmp(at->lights.diffuse_color, state->lights.diffuse_color, sizeof at->lights.diffuse_color) == 0 &&
+            memcmp(at->lights.diffuse_direction, state->lights.diffuse_direction, sizeof at->lights.diffuse_direction) == 0);
+}
+
+/**
+ * Shades a placed piece with the light of a draw and remembers that light.
+ *
+ * @param at Placed piece.
+ * @param p Its part.
+ * @param state Draw state.
+ * @return True, or false when memory ran out. The piece then has no shade.
+ */
+static bool placed_shade(Placed *at, const ModelPart *p, const R_ModelState *state) {
+    at->shaded = false;
+    at->known = false;
+    at->vertex_lit = state->vertex_light != nullptr;
+    at->lights = state->lights;
+    if (at->vertex_lit) {
+        const size_t bytes = (size_t)state->vertex_light_count * sizeof *at->vertex_light;
+        if (at->vertex_light_count != state->vertex_light_count || !at->vertex_light) {
+            free(at->vertex_light);
+            at->vertex_light = malloc(bytes ? bytes : 1u);
+            at->vertex_light_count = at->vertex_light ? state->vertex_light_count : 0u;
+            if (!at->vertex_light)
+                return false;
+        }
+        memcpy(at->vertex_light, state->vertex_light, bytes);
+    }
+    for (uint32_t v = 0; v < p->vertex_count; ++v) {
+        memcpy(at->vertices[v].color, p->vertices[v].color, sizeof at->vertices[v].color);
+        vertex_shade(p, v, at->matrix, state, at->vertices[v].color);
+    }
+    at->shaded = true;
+    return true;
+}
+
+/**
+ * Doubles the buckets when the placed pieces fill them.
+ *
+ * @return True when a piece can be added.
+ */
+static bool placed_room(void) {
+    if (placed_count < placed_buckets)
+        return true;
+    const size_t buckets = placed_buckets ? placed_buckets * 2u : 256u;
+    Placed **grown = (Placed **)calloc(buckets, sizeof *grown);
+    if (!grown)
+        return false;
+    for (size_t i = 0; i < placed_buckets; ++i)
+        for (Placed *at = placed_table[i], *next; at; at = next) {
+            next = at->next;
+            at->next = grown[at->hash & (buckets - 1u)];
+            grown[at->hash & (buckets - 1u)] = at;
+        }
+    free((void *)placed_table);
+    placed_table = grown;
+    placed_buckets = buckets;
+    return true;
+}
+
+/**
+ * Places a part of a level piece in the world, welded to the level lattice, and keeps it.
+ *
+ * @param model Slot of the model.
+ * @param part Index of the part.
+ * @param m Matrix the part is placed with.
+ * @param hash Hash of the three.
+ * @return The piece without a shade, or nullptr when memory ran out.
+ */
+static Placed *placed_add(size_t model, uint32_t part, const float m[16], uint64_t hash) {
+    const ModelPart *p = &models[model].parts[part];
+    Placed *at = placed_room() ? calloc(1, sizeof *at) : nullptr;
+    R_Vertex *vertices = at ? malloc((size_t)p->vertex_count * sizeof *vertices) : nullptr;
+    if (!vertices) {
+        free(at);
+        return nullptr;
+    }
+    for (uint32_t v = 0; v < p->vertex_count; ++v) {
+        vertices[v] = p->vertices[v];
+        R_WeldPlace(m, p->vertices[v].position, vertices[v].position);
+    }
+    at->hash = hash;
+    at->model = model;
+    at->part = part;
+    memcpy(at->matrix, m, sizeof at->matrix);
+    at->vertices = vertices;
+    at->next = placed_table[hash & (placed_buckets - 1u)];
+    placed_table[hash & (placed_buckets - 1u)] = at;
+    ++placed_count;
+    return at;
+}
+
+/**
+ * Finds a part of a level piece as it stands in the world, or places it.
+ *
+ * @param model Live model.
+ * @param part Index of the part.
+ * @param at The placement of a part with one matrix.
+ * @param state Draw state.
+ * @param lit True when the draw needs normals.
+ * @return The piece in the shade of the draw, or nullptr when memory ran out or the open frame already shows the piece in
+ *         another shade. The draw then places its own vertices.
+ */
+static Placed *placed_level(const Model *model, uint32_t part, const Placement *at, const R_ModelState *state, bool lit) {
+    const ModelPart *p = &model->parts[part];
+    const float *m = at->matrices[0];
+    const size_t slot = (size_t)(model - models);
+    const uint64_t hash = placed_hash(slot, part, m);
+    Placed *found = placed_buckets ? placed_table[hash & (placed_buckets - 1u)] : nullptr;
+    while (found && (found->hash != hash || found->model != slot || found->part != part ||
+                     memcmp(found->matrix, m, sizeof found->matrix) != 0))
+        found = found->next;
+    if (!found)
+        found = placed_add(slot, part, m, hash);
+    if (!found)
+        return nullptr;
+    if (!placed_shade_same(found, state) && ((found->shaded && found->frame == frame_serial) || !placed_shade(found, p, state)))
+        return nullptr;
+    if (lit && !found->normals) {
+        found->normals = malloc((size_t)p->vertex_count * sizeof *found->normals);
+        if (!found->normals)
+            return nullptr;
+        for (uint32_t v = 0; v < p->vertex_count; ++v) /* turn writes a finite normal whatever it reads */
+            turn(m, p->mirrored && at->mirrored[0] ? p->mirrored[v] : p->normals[v], found->normals[v]);
+    }
+    found->frame = frame_serial;
+    return found;
+}
+
+/**
+ * Places the vertices of one part in the world, shades them and draws them. A level piece is drawn from its kept
+ * placement. The caller holds the lock.
  *
  * @param model Live model.
  * @param part Index of the part.
@@ -1331,25 +1587,28 @@ static int draw_placed(const Model *model, uint32_t part, const Placement *at, c
     lights_fill();
     const bool lit = frame_lights.set.light_count > 0 || frame_lights.set.rig_on ||
                      (weapon_pass && frame_lights.weapon_lighting);
-    R_Vertex *placed = arena_alloc((size_t)p->vertex_count * sizeof *placed);
-    float (*normals)[3] = lit ? arena_alloc((size_t)p->vertex_count * sizeof *normals) : nullptr;
-    if (!placed || (lit && !normals))
+    Placed *kept = state->level && !at->bones ? placed_level(model, part, at, state, lit) : nullptr;
+    R_Vertex *vertices = kept ? kept->vertices : arena_alloc((size_t)p->vertex_count * sizeof *vertices);
+    float (*normals)[3] = !lit   ? nullptr
+                          : kept ? kept->normals
+                                 : arena_alloc((size_t)p->vertex_count * sizeof *normals);
+    if (!vertices || (lit && !normals))
         return fail(MOTECH_ERR_NOMEM, "no memory for the placed vertices");
-    for (uint32_t v = 0; v < p->vertex_count; ++v) {
+    for (uint32_t v = 0; !kept && v < p->vertex_count; ++v) {
         const uint32_t b = at->bones ? at->bones[v] : 0u;
         const float *m = at->matrices[b];
-        placed[v] = p->vertices[v];
+        vertices[v] = p->vertices[v];
         if (state->level)
-            R_WeldPlace(m, p->vertices[v].position, placed[v].position);
+            R_WeldPlace(m, p->vertices[v].position, vertices[v].position);
         else
-            place(m, p->vertices[v].position, placed[v].position);
+            place(m, p->vertices[v].position, vertices[v].position);
         if (lit)
             turn(m, p->mirrored && at->mirrored[b] ? p->mirrored[v] : p->normals[v], normals[v]);
-        vertex_shade(p, v, m, state, placed[v].color);
+        vertex_shade(p, v, m, state, vertices[v].color);
     }
     R_Material material = model->materials[p->material];
     material.texture_index = variation_texture(&model->variations[p->material], state);
-    const DrawArgs args = {.vertices = placed,
+    const DrawArgs args = {.vertices = vertices,
                            .normals = (const float(*)[3])normals,
                            .indices = p->indices,
                            .vertex_count = p->vertex_count,
@@ -1360,7 +1619,8 @@ static int draw_placed(const Model *model, uint32_t part, const Placement *at, c
                            .state = state,
                            /* The bones of one part share their handedness, so the first vertex speaks for all. */
                            .inward = p->mirrored && at->mirrored[at->bones ? at->bones[0] : 0u],
-                           .body = model->bone_count != 0};
+                           .body = model->bone_count != 0,
+                           .known = kept ? &kept->known : nullptr};
     return submit(&args);
 }
 

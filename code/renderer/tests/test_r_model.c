@@ -10,6 +10,7 @@
 #include "renderer/r_rig.h"
 #include "renderer/r_model.h"
 #include "renderer/r_plugin.h"
+#include "renderer/r_weld.h"
 #include "test_check.h"
 #include "test_combiner.h"
 
@@ -951,6 +952,173 @@ static void test_level_weld_turned(void) {
     R_ModelRelease(model);
 }
 
+/** A piece of the kept level test: where it stands and the light it asks for. */
+typedef struct LevelPiece {
+    float bones[1][16];
+    uint8_t light[4][3];
+} LevelPiece;
+
+/**
+ * Checks one drawn level piece against the arithmetic of a piece placed and shaded for this draw alone, bit for bit.
+ *
+ * @param f Fixture the model came from.
+ * @param piece The piece.
+ * @param v The three drawn vertices of part 0.
+ */
+static void level_piece_check(const Fixture *f, const LevelPiece *piece, const R_Vertex *v) {
+    for (int i = 0; i < 3; ++i) {
+        R_Vertex want = f->vertices[i];
+        R_WeldPlace(piece->bones[0], f->vertices[i].position, want.position);
+        for (int k = 0; k < 3; ++k)
+            want.color[k] *= (float)piece->light[i][k] / 255.0f;
+        Test_Check(memcmp(&want, &v[i], sizeof want) == 0, "a kept level piece is the piece placed for the draw, bit for bit");
+    }
+}
+
+/**
+ * Level pieces over many frames and four views: pieces that stand, pieces that move, light that flickers, one piece in two
+ * lights in one frame and frames that show no level. Every draw shows what placing it afresh would show.
+ */
+static void test_level_kept(void) {
+    /* More pieces than the renderer has buckets at first, and an absence past the frames it keeps a piece for. */
+    enum { PIECES = 300, FRAMES = 145, VIEWS = 4, LEAVE = 8, RETURN = 137 };
+    Fixture f;
+    fixture_init(&f);
+    uint32_t slots[4] = {0, 1, 2, 3};
+    f.model.lit_slots = slots;
+    f.model.lit_count = 4;
+    f.parts[0].flags = PACK_PART_CPU_LIT;
+    f.vertices[1].position[0] = 146.0f;
+    f.vertices[2].position[1] = 77.0f;
+    const R_ModelHandle model = R_ModelRegister(&f.model);
+    Test_Check(model != R_MODEL_INVALID, "the level piece registers");
+    static LevelPiece pieces[PIECES];
+    for (int i = 0; i < PIECES; ++i) {
+        translation(pieces[i].bones[0], (float)i * 25.6f, (float)(i % 7) * 5.12f, 0.1f);
+        pieces[i].bones[0][0] = pieces[i].bones[0][5] = 0.35f;
+        memset(pieces[i].light, 10 + i % 200, sizeof pieces[i].light);
+    }
+    for (int frame = 0; frame < FRAMES; ++frame) {
+        const bool away = frame >= LEAVE && frame < RETURN;
+        pieces[3].bones[0][12] = (float)frame;
+        pieces[4].light[1][2] = (uint8_t)frame;
+        frame_open();
+        for (int view = 0; view < VIEWS; ++view) {
+            view_with(view, (float)view, 0.0f);
+            for (int i = 0; i < (away ? 1 : PIECES); ++i) {
+                R_ModelState s = plain_state(0);
+                s.level = true;
+                s.vertex_light = (const uint8_t(*)[3])pieces[i].light;
+                s.vertex_light_count = 4;
+                Test_Check(R_ModelDraw(model, 0, pieces[i].bones, 1, &s) == MOTECH_OK, "a level piece draws");
+            }
+        }
+        LevelPiece other = pieces[5];
+        memset(other.light, 200, sizeof other.light);
+        R_ModelState s = plain_state(0);
+        s.level = true;
+        s.vertex_light = (const uint8_t(*)[3])other.light;
+        s.vertex_light_count = 4;
+        Test_Check(R_ModelDraw(model, 0, other.bones, 1, &s) == MOTECH_OK, "a piece draws in a second light");
+        R_FramePacket packet = {0};
+        frame_close(&packet);
+        const int each = away ? 1 : PIECES;
+        Test_Check(packet.list.pass_count == VIEWS, "each view is one pass");
+        for (int view = 0; view < VIEWS; ++view) {
+            const R_Mesh *mesh = &packet.list.passes[view].mesh;
+            Test_Check(mesh->vertex_count == (size_t)(each + (view == VIEWS - 1)) * 3u, "every piece is in its view");
+            for (int i = 0; i < each; ++i)
+                level_piece_check(&f, &pieces[i], &mesh->vertices[(size_t)i * 3u]);
+        }
+        level_piece_check(&f, &other, &packet.list.passes[VIEWS - 1].mesh.vertices[(size_t)each * 3u]);
+        R_FramePacketFree(&packet);
+    }
+    R_ModelRelease(model);
+}
+
+/**
+ * A released level model takes its kept pieces along: a new model in its slot, at the same place, shows its own vertices.
+ * A dynamic light that comes on gives a piece kept without normals its normals.
+ */
+static void test_level_kept_model(void) {
+    LevelPiece piece = {0};
+    translation(piece.bones[0], 51.0f, 0.0f, 0.0f);
+    memset(piece.light, 255, sizeof piece.light);
+    view_with(0, 0.0f, 0.0f);
+    for (int round = 0; round < 3; ++round) {
+        Fixture f;
+        fixture_init(&f);
+        f.vertices[1].position[0] = (float)(round + 2);
+        const R_ModelHandle model = R_ModelRegister(&f.model);
+        Test_Check(model != R_MODEL_INVALID, "a level model registers");
+        R_ModelState s = plain_state(0);
+        s.level = true;
+        for (int lit = 0; lit < 2; ++lit) {
+            R_LightsReset();
+            R_LightsBeginFrame();
+            if (lit)
+                R_LightsAdd(51.0f, 0.0f, 5.0f, 100.0f, 1.0f, 1.0f, 1.0f, 1.0f, R_LIGHT_ROCKET);
+            R_LightsCommitFrame();
+            frame_open();
+            Test_Check(R_ModelDraw(model, 0, piece.bones, 1, &s) == MOTECH_OK, "the piece draws");
+            R_FramePacket packet = {0};
+            frame_close(&packet);
+            const R_Pass *pass = &packet.list.passes[0];
+            level_piece_check(&f, &piece, pass->mesh.vertices);
+            Test_Check(pass->lit == (lit == 1), "the light decides whether the pass is lit");
+            if (lit)
+                Test_Check(near(fabsf(pass->mesh.normals[0][2]), 1.0f), "and a lit piece has its normals");
+            R_FramePacketFree(&packet);
+        }
+        R_ModelRelease(model);
+    }
+    R_LightsReset();
+    R_LightsBeginFrame();
+    R_LightsCommitFrame();
+}
+
+/**
+ * A pass that names no texture of the table or holds a value that is not finite is refused also after a pass of the same
+ * frame validated the table.
+ */
+static void test_checked_table(void) {
+    Fixture f;
+    fixture_init(&f);
+    const R_ModelHandle model = R_ModelRegister(&f.model);
+    view_with(0, 0.0f, 0.0f);
+    float bones[2][16];
+    R_MatrixIdentity(bones[0]);
+    R_MatrixIdentity(bones[1]);
+    const R_ModelState s = plain_state(0);
+    frame_open();
+    Test_Check(R_ModelDraw(model, 1, bones, 2, &s) == MOTECH_OK, "a textured pass validates the table");
+    const R_Texture *table = nullptr;
+    size_t count = 0;
+    Test_Check(R_FrameTextures(&table, &count) == MOTECH_OK && count > 0, "the frame has a texture table");
+    R_Vertex corners[3] = {{.color = {1, 1, 1, 1}}, {.position = {1, 0, 0}}, {.position = {0, 1, 0}}};
+    const uint32_t indices[3] = {0, 1, 2};
+    R_Material material = {.texture_index = 0};
+    const R_Batch batch = {.index_count = 3};
+    R_Pass pass;
+    R_PassInit(&pass);
+    pass.has_mesh = true;
+    pass.mesh = (R_Mesh){.vertices = corners, .vertex_count = 3, .indices = indices, .index_count = 3, .textures = table,
+                         .texture_count = count, .materials = &material, .material_count = 1, .batches = &batch,
+                         .batch_count = 1};
+    Test_Check(R_FramePass(&pass) == MOTECH_OK, "a sound pass of the same table is taken");
+    material.texture_index = (uint32_t)count;
+    Test_Check(R_FramePass(&pass) != MOTECH_OK, "a texture past the table is refused");
+    material.texture_index = 0;
+    corners[2].uv[1] = NAN;
+    Test_Check(R_FramePass(&pass) != MOTECH_OK, "a vertex that is not finite is refused");
+    corners[2].uv[1] = 0.0f;
+    Test_Check(R_FramePass(nullptr) != MOTECH_OK, "no pass is refused");
+    R_FramePacket packet = {0};
+    frame_close(&packet);
+    R_FramePacketFree(&packet);
+    R_ModelRelease(model);
+}
+
 /**
  * Fills a column major bone: a quarter turn about z, then a translation.
  *
@@ -1293,6 +1461,9 @@ static void run(bool smp) {
     test_mixes();
     test_level_weld();
     test_level_weld_turned();
+    test_level_kept();
+    test_level_kept_model();
+    test_checked_table();
     test_multibone_part();
     test_multibone_rotation();
     test_lights();

@@ -135,14 +135,6 @@ const struct Pack_Model *Geometry_ModelPack(uint32_t key);
 uint32_t Geometry_ModelPartFlags(uint32_t key, uint32_t part);
 
 /**
- * Returns the byte 6 mode selector of one part: 0x38 fade/shield, 0x30 bonus/CTF flag, 0x10 glow, low bits owner flags.
- * @param key Cartridge source key of a loaded model.
- * @param part Part index.
- * @return Mode byte of the part.
- */
-uint32_t Geometry_ModelPartMode(uint32_t key, uint32_t part);
-
-/**
  * Draws one part of a loaded model through R_ModelDraw.
  * @param key Cartridge source key of a loaded model.
  * @param part Part index.

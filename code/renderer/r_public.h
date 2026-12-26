@@ -241,6 +241,12 @@ typedef enum {
     R_TEXFILTER_THREE_POINT = 1,
     R_TEXFILTER_POINT = 2
 } R_TextureFilterMode;
+/* How much of a pass was validated before and did not change since, so it is not walked again. */
+typedef enum {
+    R_CHECKED_NONE = 0,
+    R_CHECKED_MESH = 1, /* the values of the vertices, normals and indices */
+    R_CHECKED_ALL = 2   /* and the draw states, the materials and the batches */
+} R_Checked;
 typedef struct R_Pass {
     R_Viewport viewport;
     R_Scissor scissor;
@@ -274,6 +280,7 @@ typedef struct R_Pass {
     bool self_lit;
     /* A pass of the menu's 3D previews: the frame draws it over the 2D draws and not under them. */
     bool overlay;
+    uint8_t checked; /* R_Checked. Whoever sets it owns the arrays and changes none of them while the pass lives. */
     float model[16];
     const R_LightSet *lights;
 } R_Pass;
@@ -323,6 +330,9 @@ bool R_ValidateLight(const R_LightState *light);
  * diffuse_direction, which points at the light. A normal of zero length gets the ambient term alone. */
 void R_LightShadeVertex(const R_LightState *light, const float normal[3], float color[4]);
 bool R_ValidatePass(const R_Pass *pass);
+/* Validates what the pass's checked mark leaves open and marks it R_CHECKED_ALL. table_known says that the caller validated
+ * the texture table of the pass's mesh before, so no pass of a frame walks it but the first. */
+bool R_CheckPass(R_Pass *pass, bool table_known);
 bool R_ValidateMesh(const R_Mesh *mesh);
 bool R_Validate(const R_CommandList *list);
 void R_ComputeStats(const R_CommandList *list, R_RenderStats *stats);

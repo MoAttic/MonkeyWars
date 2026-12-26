@@ -80,7 +80,8 @@ void R_BeginKeep(R_CommandList *list, const float clear[4]) {
 static _Thread_local const R_Texture *known_textures;
 static _Thread_local size_t known_texture_count;
 
-bool R_ValidateMesh(const R_Mesh *mesh) {
+/* The arrays of a mesh, its texture table, its materials and its batches. It reads no vertex and no index. */
+static bool mesh_shape_ok(const R_Mesh *mesh) {
     if (!mesh || !mesh->vertices || !mesh->indices || !mesh->vertex_count || !mesh->index_count ||
         (uint64_t)mesh->vertex_count > UINT32_MAX || (uint64_t)mesh->index_count > UINT32_MAX ||
         mesh->index_count % 3 || (mesh->texture_count && !mesh->textures) || !mesh->materials ||
@@ -117,8 +118,11 @@ bool R_ValidateMesh(const R_Mesh *mesh) {
             return false;
         cursor += batch->index_count;
     }
-    if (cursor != mesh->index_count)
-        return false;
+    return cursor == mesh->index_count;
+}
+
+/* The values of the vertices and the indices of a mesh whose shape is right. */
+static bool mesh_values_ok(const R_Mesh *mesh) {
     for (size_t i = 0; i < mesh->vertex_count; ++i)
         if (!finite_array(mesh->vertices[i].position, 3) ||
             !finite_array(mesh->vertices[i].color, 4) || !finite_array(mesh->vertices[i].uv, 2))
@@ -127,6 +131,10 @@ bool R_ValidateMesh(const R_Mesh *mesh) {
         if (mesh->indices[i] >= mesh->vertex_count)
             return false;
     return true;
+}
+
+bool R_ValidateMesh(const R_Mesh *mesh) {
+    return mesh_shape_ok(mesh) && mesh_values_ok(mesh);
 }
 
 void R_PassInit(R_Pass *pass) {
@@ -307,9 +315,18 @@ void R_LightShadeVertex(const R_LightState *light, const float normal[3], float 
     }
 }
 
-bool R_ValidatePass(const R_Pass *pass) {
-    if (!pass)
+/* True when every material of a mesh names a texture of its table, which can change while the rest of a pass stays. */
+static bool mesh_textures_ok(const R_Mesh *mesh) {
+    if (mesh->texture_count && !mesh->textures)
         return false;
+    for (size_t i = 0; i < mesh->material_count; ++i)
+        if (mesh->materials[i].texture_index != R_TEXTURE_NONE && mesh->materials[i].texture_index >= mesh->texture_count)
+            return false;
+    return true;
+}
+
+/* Validates a pass but for what known says was validated before. */
+static bool pass_ok(const R_Pass *pass, R_Checked known) {
     if ((pass->clear_flags & ~(uint32_t)R_CLEAR_ALL) != 0 || !finite_array(pass->clear_color, 4) ||
         !isfinite(pass->clear_depth) || pass->clear_depth < 0.0f || pass->clear_depth > 1.0f ||
         !finite_array(pass->projection.matrix, 16) || !R_ValidateViewport(&pass->viewport) ||
@@ -317,7 +334,7 @@ bool R_ValidatePass(const R_Pass *pass) {
         !R_ValidateLight(&pass->lighting) || pass->texture_filter > R_TEXFILTER_POINT ||
         (pass->draw_state_count > 0 && !pass->draw_states))
         return false;
-    for (size_t i = 0; i < pass->draw_state_count; ++i)
+    for (size_t i = 0; known != R_CHECKED_ALL && i < pass->draw_state_count; ++i)
         if (!R_ValidateDrawState(&pass->draw_states[i]))
             return false;
     if (pass->lit) {
@@ -329,12 +346,14 @@ bool R_ValidatePass(const R_Pass *pass) {
             !finite_array(set->rig_ambient, 3) || !finite_array(set->rig_fog_color, 3) ||
             !isfinite(set->rig_fog_near) || !isfinite(set->rig_fog_far))
             return false;
-        for (size_t i = 0; i < pass->mesh.vertex_count; ++i)
+        for (size_t i = 0; known == R_CHECKED_NONE && i < pass->mesh.vertex_count; ++i)
             if (!finite_array(pass->mesh.normals[i], 3))
                 return false;
     }
     if (pass->has_mesh) {
-        if (!R_ValidateMesh(&pass->mesh))
+        if (known == R_CHECKED_ALL)
+            return mesh_textures_ok(&pass->mesh);
+        if (!mesh_shape_ok(&pass->mesh) || (known == R_CHECKED_NONE && !mesh_values_ok(&pass->mesh)))
             return false;
         for (size_t i = 0; i < pass->mesh.batch_count; ++i) {
             const R_Batch *batch = &pass->mesh.batches[i];
@@ -347,6 +366,25 @@ bool R_ValidatePass(const R_Pass *pass) {
         }
     }
     return true;
+}
+
+bool R_ValidatePass(const R_Pass *pass) {
+    return pass && pass_ok(pass, R_CHECKED_NONE);
+}
+
+bool R_CheckPass(R_Pass *pass, bool table_known) {
+    if (!pass || pass->checked > R_CHECKED_ALL)
+        return false;
+    if (table_known && pass->has_mesh) {
+        known_textures = pass->mesh.textures;
+        known_texture_count = pass->mesh.texture_count;
+    }
+    const bool ok = pass_ok(pass, (R_Checked)pass->checked);
+    known_textures = NULL;
+    known_texture_count = 0;
+    if (ok)
+        pass->checked = R_CHECKED_ALL;
+    return ok;
 }
 
 static bool floats_equal(const float *a, const float *b, size_t count) {

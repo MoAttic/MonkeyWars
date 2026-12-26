@@ -7,6 +7,7 @@
 
 #include "RENDER/GEOMETRY_DRAWPARTS.H"
 #include "PORT/GAME_FAIL.H"
+#include "assets/pack_model.h"
 #include "motech/status.h"
 
 extern int g_geometryViewEffect;
@@ -66,18 +67,16 @@ static int sweep_of(uint32_t flags) {
  * @param context Filter context.
  */
 void Geometry_DrawKeySweep(uint32_t key, const GeometryDraw *draw, int sweep, GeometryPartFilter filter, void *context) {
-    const uint32_t count = Geometry_ModelPartCount(key);
+    const Pack_Model *pack = Geometry_ModelPack(key);
     GeometryDraw local = *draw;
     if (sweep == 1) {
         local.blend = R_BLEND_ALPHA;
         local.blend_forced = true;
     }
-    for (uint32_t part = 0; part < count; ++part) {
-        const uint32_t flags = Geometry_ModelPartFlags(key, part);
-        if (sweep_of(flags) != sweep)
+    for (uint32_t part = 0; part < pack->part_count; ++part) {
+        if (sweep_of(pack->parts[part].flags) != sweep)
             continue;
-        const uint32_t mode = Geometry_ModelPartMode(key, part);
-        if (filter != NULL && !filter(mode, part, context))
+        if (filter != NULL && !filter(pack->parts[part].mode, part, context))
             continue;
         if (Geometry_ModelDrawPart(key, part, &local) < 0)
             G_Fatal("Geometry: R_ModelDraw refused part %u of model key %u", part, key);

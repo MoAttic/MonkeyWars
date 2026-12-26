@@ -87,6 +87,7 @@ static struct {
     R_Pass *passes;
     size_t pass_count, pass_capacity;
     R_Build build;
+    const R_Texture *checked_table; /* the table of build once a pass validated it, nullptr after it changed */
     R_CommandList commands;
     R_FramePacket packet;
     bool replayable; /* the last frame finished through end_frame, with or without native passes, for R_FrameReplay */
@@ -657,11 +658,19 @@ int R_FramePass(const R_Pass *pass) {
         return MOTECH_ERR_INVALID;
     if (frame.draw_count != 0 || frame.batch_active)
         return fail(MOTECH_ERR_INVALID, "native passes must come before the 2D draws of a frame");
-    if (!pass || !R_ValidatePass(pass))
-        return fail(MOTECH_ERR_INVALID, "the pass is not valid");
+    if (!pass)
+        return fail(MOTECH_ERR_INVALID, "no pass to record");
     if (!grow((void **)&frame.passes, &frame.pass_capacity, frame.pass_count, sizeof *frame.passes))
         return fail(MOTECH_ERR_NOMEM, "no memory to record the pass");
-    frame.passes[frame.pass_count++] = *pass;
+    R_Pass *recorded = &frame.passes[frame.pass_count];
+    *recorded = *pass;
+    const bool shared = pass->has_mesh && pass->mesh.textures == frame.build.table &&
+                        pass->mesh.texture_count == frame.build.table_count;
+    if (!R_CheckPass(recorded, shared && frame.checked_table == frame.build.table && frame.checked_table))
+        return fail(MOTECH_ERR_INVALID, "the pass is not valid");
+    if (shared)
+        frame.checked_table = frame.build.table;
+    ++frame.pass_count;
     return MOTECH_OK;
 }
 
@@ -672,6 +681,7 @@ int R_FramePass(const R_Pass *pass) {
 static void note_table_change(void) {
     if (!frame.build.table_changed)
         return;
+    frame.checked_table = nullptr;
     frame.upload_first = frame.upload_pending && frame.upload_first < frame.build.first_new ? frame.upload_first
                                                                                               : frame.build.first_new;
     frame.upload_pending = true;
@@ -684,8 +694,10 @@ static void note_table_change(void) {
  */
 static int sync_table(void) {
     R_CommandList none = {0};
-    if (!R_BuildPasses(&none, &frame.build, nullptr, 0, frame.width, frame.height, nullptr, R_TEXFILTER_HARDWARE))
+    if (!R_BuildPasses(&none, &frame.build, nullptr, 0, frame.width, frame.height, nullptr, R_TEXFILTER_HARDWARE)) {
+        frame.checked_table = nullptr;
         return fail(MOTECH_ERR_NOMEM, "the texture table could not be built");
+    }
     note_table_change();
     return MOTECH_OK;
 }

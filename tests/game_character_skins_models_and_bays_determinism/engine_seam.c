@@ -173,6 +173,10 @@ int Builtin_ModelLoad(const MoTechVfs *vfs, const char *path, struct Pack_Model 
     return MOTECH_ERR_NOT_FOUND;
 }
 
+MoTechVfs *Geometry_ModelsVfs(void) {
+    return nullptr;
+}
+
 bool Geometry_ModelHeld(uint32_t key) {
     (void)key;
     return false;

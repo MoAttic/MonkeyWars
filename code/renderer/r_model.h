@@ -230,6 +230,14 @@ int R_ModelFrameFinish(void);
 int R_ModelWallsAdd(R_ModelHandle handle, const float world[16], uint32_t bake);
 
 /**
+ * Places every model draw of the frame whose owner published a new pose between its last two poses, with its light as it
+ * falls there. The passes of the draws point at the same vertices as before. A ribbon, a level prop and a draw with
+ * vertex_light keep the pose they were drawn in. Called by the renderer plugin for each picture.
+ * @param phase How far the picture stands from the tick before, 0, to the newest tick, 1.
+ */
+void R_ModelsPose(float phase);
+
+/**
  * Releases every model, the stored views and the draw storage, and clears the bound image source.
  */
 void R_ModelShutdown(void);

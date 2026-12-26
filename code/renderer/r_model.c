@@ -11,9 +11,10 @@
  * Every draw submits one R_Pass of the open frame with its vertices already placed in the world, so the draws of one view
  * share one camera matrix and the command list joins them. A draw whose owner is not zero draws the newest pose the game
  * published for that owner (R_InterpGlobalRecord), so the built frame is the same at any display rate and for any number
- * of viewports. A level piece stands still, so it is placed and welded once and every view of every frame draws the kept
- * vertices (Placed). The frame's lights and the shadow tiles of its bodies travel with every lit pass. All storage a pass
- * points at lives until the next R_FrameBegin.
+ * of viewports. When that pose moved since the tick before, the draw is kept (Motion) and R_ModelsPose places its vertices
+ * again for each picture between two built frames. A level piece stands still, so it is placed and welded once and every
+ * view of every frame draws the kept vertices (Placed). The frame's lights and the shadow tiles of its bodies travel with
+ * every lit pass. All storage a pass points at lives until the next R_FrameBegin.
  */
 #include "renderer/r_model.h"
 
@@ -112,6 +113,35 @@ typedef struct Placed {
     bool known; /* a frame validated the arrays */
 } Placed;
 
+/** A pose an owner published, and the one before it. */
+typedef struct Pose {
+    float prev[16];
+    float curr[16];
+    bool moved; /* the two differ and the owner was not cut between them */
+} Pose;
+
+/** The matrices that place the vertices of a part. */
+typedef struct Placement {
+    const uint16_t *bones;       /* the matrix of each vertex, or nullptr when the first matrix places them all */
+    const float (*matrices)[16];
+    const float (*before)[16];   /* where the matrices stood a tick ago, or nullptr for a draw that stands still */
+    uint32_t count;              /* matrices in each array */
+    const uint8_t *mirrored;     /* for each matrix, 1 when it turns the face normals round */
+} Placement;
+
+/** A draw of the open frame whose pose moved since the tick before. Its arrays live in the arena of the frame. */
+typedef struct Motion {
+    struct Motion *next;
+    const ModelPart *part;
+    Placement at;
+    R_ModelState state;
+    bool painted;        /* the draw takes no light of the original */
+    float (*now)[16];    /* the matrices of the picture */
+    R_Vertex *vertices;  /* the vertices the pass of the draw points at */
+    float (*normals)[3]; /* its normals, or nullptr */
+    float phase;         /* where the vertices stand now */
+} Motion;
+
 /** The storage a pass of the frame points at, besides the arena of the frame. */
 typedef struct DrawSlot {
     R_Material material;
@@ -204,6 +234,7 @@ typedef struct DrawArgs {
     bool sky;              /* the view keeps its rotation and loses its translation, and nothing writes depth */
     const R_ModelState *state;
     bool inward; /* the normals are the turned round ones of a mirrored placement */
+    bool moves;  /* R_ModelsPose places the vertices again */
     bool *known; /* for arrays kept between frames, whether a frame validated them, else nullptr */
     bool body;   /* the mesh is a part of a body that moves, in every view */
     uint32_t caster; /* the body the mesh belongs to, counted from 1, or 0 when it casts nothing */
@@ -240,6 +271,7 @@ static FrameLights frame_lights;
 static Placed **placed_table; /* buckets by hash, a power of two of them */
 static size_t placed_buckets, placed_count;
 static uint64_t frame_serial = 1;
+static Motion *motions; /* the moving draws of the frame */
 
 /**
  * Reports a failure through the host log and returns its status.
@@ -915,6 +947,7 @@ void R_ModelFrameBegin(void) {
     for (size_t i = 0; i < chunk_count; ++i)
         chunks[i].used = 0;
     chunk_current = 0;
+    motions = nullptr;
     frame_lights.ready = false;
     body_count = 0;
     for (size_t i = 0; i < view_count; ++i)
@@ -951,6 +984,7 @@ void R_ModelShutdown(void) {
     free(chunks);
     chunks = nullptr;
     chunk_count = chunk_capacity = chunk_current = 0;
+    motions = nullptr;
     images = (R_ModelImageSource){0};
     loaded_drop();
     weapon_pass = false;
@@ -2000,26 +2034,30 @@ int R_ModelFrameFinish(void) {
 }
 
 /**
- * Turns a pose into the matrix to draw with. An owner of zero draws the given matrix as it is. A tracked owner draws the
- * newest pose it published, so the given matrix is not read. A frame is built once and shown until the next one, so no
- * pose in it depends on a picture's place between two ticks.
+ * Finds the poses to draw with. An owner of zero draws the given matrix as it is, in every picture. A tracked owner draws
+ * the newest pose it published, so the given matrix is not read. A frame is built once, on that pose, and R_ModelsPose
+ * alone moves it for a picture between two ticks.
  *
  * @param owner Engine identity of the draw, or zero for an untracked draw.
  * @param kind R_InterpKind the owner published the pose under.
  * @param sub Sub index the owner published the pose under.
  * @param given Matrix the caller passed, column major.
- * @param out Receives the matrix to draw with.
+ * @param out Receives the matrix to draw with and the one of the tick before.
  * @return MOTECH_OK, or MOTECH_ERR_NOT_FOUND when a tracked owner published no such pose.
  */
-static int pose_for(uint64_t owner, uint32_t kind, uint32_t sub, const float given[16], float out[16]) {
+static int pose_for(uint64_t owner, uint32_t kind, uint32_t sub, const float given[16], Pose *out) {
+    out->moved = false;
     if (owner == 0) {
-        memcpy(out, given, 16u * sizeof(float));
+        memcpy(out->curr, given, sizeof out->curr);
+        memcpy(out->prev, given, sizeof out->prev);
         return MOTECH_OK;
     }
     R_InterpSample sample;
     if (!R_InterpGlobalLookupOwner(owner, kind, sub, &sample))
         return fail(MOTECH_ERR_NOT_FOUND, "the owner of a model draw published no pose");
-    memcpy(out, sample.curr, sizeof sample.curr);
+    memcpy(out->curr, sample.curr, sizeof out->curr);
+    memcpy(out->prev, sample.prev, sizeof out->prev);
+    out->moved = sample.moved != 0;
     return MOTECH_OK;
 }
 
@@ -2179,6 +2217,7 @@ static int submit(const DrawArgs *args) {
     pass.lighting = s->lights;
     pass.clear_flags = R_CLEAR_NONE;
     pass.overlay = s->overlay;
+    pass.moves = args->moves;
     pass.mesh = (R_Mesh){.vertices = args->vertices,
                          .vertex_count = args->vertex_count,
                          .indices = args->indices,
@@ -2318,12 +2357,91 @@ static void turn(const float m[16], const float n[3], float out[3]) {
         out[axis] = isfinite(len) && len > 1e-12f ? r[axis] / len : (axis == 2 ? 1.0f : 0.0f);
 }
 
-/** The matrices that place the vertices of a part. */
-typedef struct Placement {
-    const uint16_t *bones;       /* the matrix of each vertex, or nullptr when the first matrix places them all */
-    const float (*matrices)[16];
-    const uint8_t *mirrored;     /* for each matrix, 1 when it turns the face normals round */
-} Placement;
+/**
+ * Places, turns and shades the vertices of one part.
+ *
+ * @param p Part to place.
+ * @param at The placement, which covers every bone it names.
+ * @param state Draw state.
+ * @param painted True when the colour of a vertex is paint and all light comes from the level. The light that the original
+ *        baked into its vertices then stays out of the world, so a level starts dark.
+ * @param vertices Receives the vertices.
+ * @param normals Receives the normals the dynamic lights read, or nullptr.
+ */
+static void part_place(const ModelPart *p, const Placement *at, const R_ModelState *state, bool painted, R_Vertex *vertices,
+                       float (*normals)[3]) {
+    for (uint32_t v = 0; v < p->vertex_count; ++v) {
+        const uint32_t b = at->bones ? at->bones[v] : 0u;
+        const float *m = at->matrices[b];
+        vertices[v] = p->vertices[v];
+        if (state->level)
+            R_WeldPlace(m, p->vertices[v].position, vertices[v].position);
+        else
+            place(m, p->vertices[v].position, vertices[v].position);
+        if (normals)
+            turn(m, p->mirrored && at->mirrored[b] ? p->mirrored[v] : p->normals[v], normals[v]);
+        if (!painted)
+            vertex_shade(p, v, m, state, vertices[v].color);
+    }
+}
+
+/**
+ * Copies bytes into the frame arena.
+ *
+ * @param from Bytes to copy.
+ * @param bytes How many.
+ * @return The copy, or nullptr when memory ran out.
+ */
+static void *arena_copy(const void *from, size_t bytes) {
+    void *copy = arena_alloc(bytes);
+    if (copy)
+        memcpy(copy, from, bytes);
+    return copy;
+}
+
+/**
+ * Keeps a draw whose pose moved, so R_ModelsPose can place its vertices again.
+ *
+ * @param p Part drawn. Its model outlives the frame, released or not.
+ * @param at The placement of the draw, with the matrices of the tick before.
+ * @param state Draw state.
+ * @param painted True when the draw takes no light of the original.
+ * @param vertices Vertices of the pass.
+ * @param normals Normals of the pass, or nullptr.
+ * @return True, or false when memory ran out.
+ */
+static bool motion_keep(const ModelPart *p, const Placement *at, const R_ModelState *state, bool painted, R_Vertex *vertices,
+                        float (*normals)[3]) {
+    const size_t bytes = (size_t)at->count * sizeof *at->matrices;
+    Motion *motion = arena_alloc(sizeof *motion);
+    if (!motion)
+        return false;
+    *motion = (Motion){.next = motions, .part = p, .at = *at, .state = *state, .painted = painted, .vertices = vertices,
+                       .normals = normals, .phase = 1.0f};
+    motion->at.matrices = arena_copy(at->matrices, bytes);
+    motion->at.before = arena_copy(at->before, bytes);
+    motion->at.mirrored = arena_copy(at->mirrored, at->count);
+    motion->now = arena_alloc(bytes);
+    if (!motion->at.matrices || !motion->at.before || !motion->at.mirrored || !motion->now)
+        return false;
+    motions = motion;
+    return true;
+}
+
+void R_ModelsPose(float phase) {
+    pthread_mutex_lock(&lock);
+    for (Motion *motion = motions; motion; motion = motion->next) {
+        if (motion->phase == phase)
+            continue;
+        for (uint32_t b = 0; b < motion->at.count; ++b)
+            R_InterpEvalMatrix(motion->at.before[b], motion->at.matrices[b], phase, R_INTERP_ACTOR_BONE, motion->now[b]);
+        Placement at = motion->at;
+        at.matrices = (const float(*)[16])motion->now;
+        part_place(motion->part, &at, &motion->state, motion->painted, motion->vertices, motion->normals);
+        motion->phase = phase;
+    }
+    pthread_mutex_unlock(&lock);
+}
 
 /**
  * Hashes where a part of a level piece stands.
@@ -2608,21 +2726,12 @@ static int draw_placed(const Model *model, uint32_t part, const Placement *at, c
                                  : arena_alloc((size_t)p->vertex_count * sizeof *normals);
     if (!vertices || (lit && !normals))
         return fail(MOTECH_ERR_NOMEM, "no memory for the placed vertices");
-    for (uint32_t v = 0; !kept && v < p->vertex_count; ++v) {
-        const uint32_t b = at->bones ? at->bones[v] : 0u;
-        const float *m = at->matrices[b];
-        vertices[v] = p->vertices[v];
-        if (state->level)
-            R_WeldPlace(m, p->vertices[v].position, vertices[v].position);
-        else
-            place(m, p->vertices[v].position, vertices[v].position);
-        if (lit)
-            turn(m, p->mirrored && at->mirrored[b] ? p->mirrored[v] : p->normals[v], normals[v]);
-        /* Under Dynamic the colour of a vertex is paint, and all light comes from the profile or the rig of the level. The light
-         * that the original baked into its vertices stays out of the world, so a level starts dark. */
-        if (!painted)
-            vertex_shade(p, v, m, state, vertices[v].color);
-    }
+    if (!kept)
+        part_place(p, at, state, painted, vertices, normals);
+    /* A level prop stands still, and so does a model whose vertex light the game computed for the place it stands in. */
+    const bool moves = at->before && !state->level && !state->vertex_light;
+    if (moves && !motion_keep(p, at, state, painted, vertices, normals))
+        return fail(MOTECH_ERR_NOMEM, "no memory for the motion of the draw");
     if (state->level && !state->overlay && !state->preview && active_player >= 0) {
         View *view = view_of(active_player);
         if (view) {
@@ -2666,6 +2775,7 @@ static int draw_placed(const Model *model, uint32_t part, const Placement *at, c
                            /* The bones of one part share their handedness, so the first vertex speaks for all. */
                            .inward = p->mirrored && at->mirrored[at->bones ? at->bones[0] : 0u],
                            .body = model->bone_count != 0 || state->caster != 0,
+                           .moves = moves,
                            .known = kept ? &kept->known : nullptr};
     if (linear) {
         const Pack_LightPiece *piece = baked_piece(model, state);
@@ -2682,15 +2792,14 @@ static int draw_placed(const Model *model, uint32_t part, const Placement *at, c
  *
  * @param model Live model.
  * @param part Index of the part.
- * @param world Matrix the part is drawn with, column major.
+ * @param pose Matrix the part is drawn with, column major, and the one of the tick before.
  * @param state Draw state.
  * @return MOTECH_OK or the failure of draw_placed.
  */
-static int draw_part(const Model *model, uint32_t part, const float world[16], const R_ModelState *state) {
-    float matrix[1][16];
-    memcpy(matrix[0], world, sizeof matrix[0]);
-    const uint8_t mirrored = mirrors(world) ? 1u : 0u;
-    const Placement at = {.bones = nullptr, .matrices = (const float(*)[16])matrix, .mirrored = &mirrored};
+static int draw_part(const Model *model, uint32_t part, const Pose *pose, const R_ModelState *state) {
+    const uint8_t mirrored = mirrors(pose->curr) ? 1u : 0u;
+    const Placement at = {.bones = nullptr, .matrices = &pose->curr, .before = pose->moved ? &pose->prev : nullptr, .count = 1,
+                          .mirrored = &mirrored};
     return draw_placed(model, part, &at, state);
 }
 
@@ -2710,12 +2819,19 @@ static int draw_part(const Model *model, uint32_t part, const float world[16], c
 static int draw_part_skinned(const Model *model, uint32_t part, const float (*bones)[16], uint32_t bone_count,
                              const R_ModelState *state) {
     const ModelPart *p = &model->parts[part];
-    float (*world_bones)[16] = arena_alloc((size_t)bone_count * sizeof *world_bones);
+    const size_t bytes = (size_t)bone_count * sizeof(float[16]);
+    float (*world_bones)[16] = arena_alloc(bytes);
+    float (*before)[16] = arena_alloc(bytes);
     uint8_t *ready = arena_alloc((size_t)bone_count);
     uint8_t *mirrored = arena_alloc((size_t)bone_count);
-    if (!world_bones || !ready || !mirrored)
+    if (!world_bones || !before || !ready || !mirrored)
         return fail(MOTECH_ERR_NOMEM, "no memory for the bone matrices");
+    /* A bone no vertex of the part names keeps zeros. */
+    memset(world_bones, 0, bytes);
+    memset(before, 0, bytes);
     memset(ready, 0, (size_t)bone_count);
+    memset(mirrored, 0, (size_t)bone_count);
+    bool moved = false;
     for (uint32_t v = 0; v < p->vertex_count; ++v) {
         const uint32_t b = p->bones[v];
         if (b >= bone_count)
@@ -2724,13 +2840,18 @@ static int draw_part_skinned(const Model *model, uint32_t part, const float (*bo
             continue;
         if (!all_finite(bones[b], 16))
             return fail(MOTECH_ERR_INVALID, "a bone matrix is not finite");
-        const int status = pose_for(state->owner, R_INTERP_ACTOR_BONE, b, bones[b], world_bones[b]);
+        Pose pose;
+        const int status = pose_for(state->owner, R_INTERP_ACTOR_BONE, b, bones[b], &pose);
         if (status != MOTECH_OK)
             return status;
+        memcpy(world_bones[b], pose.curr, sizeof world_bones[b]);
+        memcpy(before[b], pose.moved ? pose.prev : pose.curr, sizeof before[b]);
+        moved = moved || pose.moved;
         mirrored[b] = mirrors(world_bones[b]) ? 1u : 0u;
         ready[b] = 1u;
     }
-    const Placement at = {.bones = p->bones, .matrices = (const float(*)[16])world_bones, .mirrored = mirrored};
+    const Placement at = {.bones = p->bones, .matrices = (const float(*)[16])world_bones,
+                          .before = moved ? (const float(*)[16])before : nullptr, .count = bone_count, .mirrored = mirrored};
     return draw_placed(model, part, &at, state);
 }
 
@@ -2754,10 +2875,10 @@ int R_ModelDraw(R_ModelHandle model, uint32_t part, const float (*bones)[16], ui
     } else if (!all_finite(bones[m->parts[part].bone], 16)) {
         status = fail(MOTECH_ERR_INVALID, "a bone matrix is not finite");
     } else {
-        float world[16];
-        status = pose_for(state->owner, R_INTERP_ACTOR_BONE, m->parts[part].bone, bones[m->parts[part].bone], world);
+        Pose pose;
+        status = pose_for(state->owner, R_INTERP_ACTOR_BONE, m->parts[part].bone, bones[m->parts[part].bone], &pose);
         if (status == MOTECH_OK)
-            status = draw_part(m, part, world, state);
+            status = draw_part(m, part, &pose, state);
     }
     pthread_mutex_unlock(&lock);
     return status;
@@ -2779,15 +2900,15 @@ int R_ModelDrawStatic(R_ModelHandle model, const float world[16], const R_ModelS
     pthread_mutex_lock(&lock);
     const Model *m = model_at(model);
     int status = MOTECH_OK;
-    float pose[16] = {0};
+    Pose pose = {0};
     if (!m)
         status = fail(MOTECH_ERR_NOT_FOUND, "the model handle is not registered");
     else if (!vertex_light_ok(m, state))
         status = fail(MOTECH_ERR_INVALID, "the vertex light does not cover the lit vertices of the model");
     else
-        status = pose_for(state->owner, R_INTERP_SIMPLE, 0, world, pose);
+        status = pose_for(state->owner, R_INTERP_SIMPLE, 0, world, &pose);
     for (uint32_t i = 0; status == MOTECH_OK && m && i < m->part_count; ++i)
-        status = draw_part(m, i, pose, state);
+        status = draw_part(m, i, &pose, state);
     pthread_mutex_unlock(&lock);
     return status;
 }
@@ -2873,14 +2994,15 @@ int R_RibbonDraw(const R_Vertex *vertices, uint32_t count, R_MaterialHandle mate
     R_Vertex *copy = nullptr;
     uint32_t *indices = nullptr;
     uint32_t index_count = 0;
-    float identity[16], pose[16];
+    float identity[16];
+    Pose pose;
     R_MatrixIdentity(identity);
-    int status = pose_for(state->owner, R_INTERP_RIBBON, 0, identity, pose);
+    int status = pose_for(state->owner, R_INTERP_RIBBON, 0, identity, &pose);
     if (status == MOTECH_OK && !strip_copy(vertices, count, false, &copy, &indices, &index_count))
         status = fail(MOTECH_ERR_NOMEM, "no memory for the ribbon");
     if (status == MOTECH_OK) {
         for (uint32_t i = 0; i < count; ++i)
-            place(pose, copy[i].position, copy[i].position);
+            place(pose.curr, copy[i].position, copy[i].position);
         const DrawArgs args = {.vertices = copy, .normals = nullptr, .indices = indices, .vertex_count = count,
                                .index_count = index_count, .material = &surface, .base = &spec.state, .sky = false,
                                .state = state};

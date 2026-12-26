@@ -1670,6 +1670,71 @@ static void test_rig_leaves_self_lit_surfaces(void) {
 }
 
 /**
+ * A picture between two built frames shows an owned draw between its last two poses, lit as it stands there, in the first
+ * picture and in every replay. An untracked draw of the same frame stays where it was built, and so does a cut owner.
+ */
+static void test_picture_phase(void) {
+    enum { OWNER = 4001, STEPS = 11 };
+    Fixture f;
+    fixture_init(&f);
+    float authored[4][3] = {{0, 0, 1}, {0, 0, 1}, {0, 0, 1}, {0, 0, 1}};
+    f.model.normals = authored;
+    const R_ModelHandle model = R_ModelRegister(&f.model);
+    const MoTechRendererApi *api = R_RendererApi();
+    float bones[2][16], given[2][16];
+    view_with(0, 0.0f, 0.0f);
+    translation(given[0], 7.0f, 0.0f, 0.0f);
+    translation(given[1], 7.0f, 0.0f, 0.0f);
+    R_ModelState owned = plain_state(OWNER), still = plain_state(0);
+    owned.lights = (R_LightState){.enabled = true, .diffuse_color = {1.0f, 1.0f, 1.0f}, .diffuse_direction = {0.0f, 0.0f, 1.0f}};
+    R_InterpGlobalReset();
+    for (int cut = 0; cut < 2; ++cut) {
+        /* The model moves by ten and turns by 60 degrees about y in the tick. */
+        for (int tick = 0; tick < 2; ++tick) {
+            const float angle = (float)tick * 3.14159265f / 3.0f;
+            R_InterpGlobalBeginTick();
+            for (uint32_t b = 0; b < 2; ++b) {
+                translation(bones[b], (float)tick * 10.0f, 0.0f, 0.0f);
+                bones[b][0] = bones[b][10] = cosf(angle);
+                bones[b][8] = sinf(angle);
+                bones[b][2] = -sinf(angle);
+                R_InterpGlobalRecord(OWNER, R_INTERP_ACTOR_BONE, b, 1, 0, bones[b],
+                                     cut != 0 && tick == 1 ? R_INTERP_FLAG_SNAP : R_INTERP_FLAG_NONE);
+            }
+        }
+        for (int i = 0; i < STEPS; ++i) {
+            const float phase = (float)i / (float)(STEPS - 1), shown = cut != 0 ? 1.0f : phase;
+            R_FramePacket packet = {0};
+            frame_open();
+            Test_Check(R_ModelDraw(model, 0, given, 2, &owned) == MOTECH_OK && R_ModelDraw(model, 0, given, 2, &still) == MOTECH_OK,
+                       "an owned and an untracked draw");
+            Test_Check(R_FramePhaseSet(1.0 - (double)phase) == MOTECH_OK && api->end_frame(api->self) == MOTECH_OK, "a first picture");
+            Test_Check(R_FrameReplay(TARGET, TARGET) == MOTECH_OK && R_FramePhaseSet((double)phase) == MOTECH_OK, "a replay at a phase");
+            frame_close(&packet);
+            const R_Vertex *at = packet.list.passes[0].mesh.vertices;
+            const float turned = shown * 3.14159265f / 3.0f;
+            /* The second corner of the part stands one unit along x. */
+            Test_Check(near(at[1].position[0], shown * 10.0f + cosf(turned)) && near(at[1].position[2], -sinf(turned)),
+                       "the vertex is on its way");
+            Test_Check(near(at[1].color[0], cosf(turned)), "the light falls as the model stands");
+            const R_CommandList *list = &packet.list;
+            const R_Mesh *last = &list->passes[list->pass_count - 1].mesh;
+            Test_Check(near(last->vertices[last->vertex_count - 3].position[0], 7.0f), "an untracked draw stands still");
+            R_FramePacketFree(&packet);
+        }
+    }
+    Test_Check(R_FramePhaseSet(0.5) == MOTECH_ERR_INVALID, "no phase outside a frame");
+    frame_open();
+    Test_Check(R_FramePhaseSet(-0.1) == MOTECH_ERR_INVALID && R_FramePhaseSet(1.1) == MOTECH_ERR_INVALID &&
+                   R_FramePhaseSet(NAN) == MOTECH_ERR_INVALID,
+               "a phase outside 0 to 1 is refused");
+    R_FramePacket packet = {0};
+    frame_close(&packet);
+    R_FramePacketFree(&packet);
+    R_ModelRelease(model);
+}
+
+/**
  * Runs every check against one binding of the plugin.
  *
  * @param smp True to draw on the render thread.
@@ -1705,6 +1770,7 @@ static void run(bool smp) {
     test_rig_reads_mirrored_faces_outward();
     test_rig_leaves_self_lit_surfaces();
     test_owner_poses();
+    test_picture_phase();
     test_sky_and_ribbon();
     R_ModelShutdown();
     R_PluginShutdown();

@@ -96,6 +96,7 @@ static struct {
     bool msaa_suppressed; /* supersampling holds the platform at one sample */
     bool latched; /* the open frame holds a late latch camera offset */
     double latch_yaw, latch_pitch; /* the offset in radians, spent when the frame ends */
+    float phase; /* where the picture stands between the last two ticks */
 } frame;
 
 /**
@@ -588,7 +589,17 @@ int R_FrameBegin(uint32_t width, uint32_t height) {
     frame.viewport = (MoTechViewport){0, 0, 0, 0};
     frame.camera = (MoTechCamera){0.0f, 0.0f, 1.0f};
     frame.latched = false;
+    frame.phase = 1.0f;
     frame.in_frame = true;
+    return MOTECH_OK;
+}
+
+int R_FramePhaseSet(double phase) {
+    if (need_frame() != MOTECH_OK)
+        return MOTECH_ERR_INVALID;
+    if (!(phase >= 0.0 && phase <= 1.0))
+        return fail(MOTECH_ERR_INVALID, "the phase of a picture is outside 0 to 1");
+    frame.phase = (float)phase;
     return MOTECH_OK;
 }
 
@@ -647,6 +658,7 @@ int R_FrameReplay(uint32_t width, uint32_t height) {
     frame.viewport = (MoTechViewport){0, 0, 0, 0};
     frame.camera = (MoTechCamera){0.0f, 0.0f, 1.0f};
     frame.latched = false;
+    frame.phase = 1.0f;
     frame.in_frame = true;
     return MOTECH_OK;
 }
@@ -710,7 +722,7 @@ static int sync_table(void) {
 
 /**
  * Joins the recorded native passes into the fewest passes, once for a recording: every picture that shows it, the first and
- * each replay, draws from the joined lists.
+ * each replay, draws from the joined lists. A moving pass joins no other.
  *
  * @return MOTECH_OK, or MOTECH_ERR_CONTRACT when a list refused a pass.
  */
@@ -782,6 +794,7 @@ static int build_commands(void) {
     int status = sync_table();
     if (status != MOTECH_OK)
         return status;
+    R_ModelsPose(frame.phase);
     status = submit_native(false);
     if (status != MOTECH_OK)
         return status;

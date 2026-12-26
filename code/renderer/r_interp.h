@@ -84,7 +84,7 @@ size_t R_InterpActiveCameraCount(const R_InterpState *state);
 size_t R_InterpBindingCount(const R_InterpState *state);
 
 /* Evaluate interpolated 4x4 matrix at alpha in [0, 1]. Exact endpoints at 0 and 1.
- * Orthonormal/uniformly-scaled affine modelview transforms interpolate rotation via shortest-arc
+ * Orthonormal/uniformly-scaled affine modelview transforms, mirrored or not, interpolate rotation via shortest-arc
  * quaternion slerp, scale linearly, and translation linearly. Camera view projections are split into rotation,
  * world position and lens, and each part is blended on its own, so a camera and the world pose of anything held
  * to it stay locked at every subframe (original quirk erased: the cartridge showed each pose for a whole tick; the feel

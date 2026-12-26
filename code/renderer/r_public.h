@@ -295,7 +295,11 @@ typedef struct R_Pass {
     bool self_lit;
     /* A pass of the menu's 3D previews: the frame draws it over the 2D draws and not under them. */
     bool overlay;
-    uint8_t checked; /* R_Checked. Whoever sets it owns the arrays and changes none of them while the pass lives. */
+    /* The vertices move between two pictures of one frame (R_ModelsPose). The pass joins no other, so a picture finds them
+     * where the pass was recorded and nothing else is copied again. */
+    bool moves;
+    uint8_t checked; /* R_Checked. Whoever sets it owns the arrays and changes none of them while the pass
+                      * lives, but for R_ModelsPose, which moves vertices between two checked poses. */
     float model[16];
     const R_LightSet *lights;
     /* The body this pass draws a part of, which the shadow tiles name, or 0 for a pass that casts no shadow. */

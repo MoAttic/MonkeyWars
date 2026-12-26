@@ -48,6 +48,15 @@ int R_FrameBegin(uint32_t width, uint32_t height);
 int R_FrameReplay(uint32_t width, uint32_t height);
 
 /**
+ * Sets where the picture of the open frame stands between the last two ticks. The model draws with an owner are placed
+ * there when the frame is finished (R_ModelsPose), so the same passes show them on the way in every replay. A frame begun
+ * or replayed starts at 1, the newest tick.
+ * @param phase 0 for the tick before to 1 for the newest tick.
+ * @return MOTECH_OK, or MOTECH_ERR_INVALID outside a frame or for a phase outside 0 to 1.
+ */
+int R_FramePhaseSet(double phase);
+
+/**
  * Sets the late latch camera offset of the open frame: the turn of the view since the world of the frame was built. The
  * offset is applied when the frame is finished, to a copy of every perspective pass that is not the weapon pass, as a shift
  * of the clip space by the focal scale of that pass, so the recorded world and the passes a replay keeps stay as they were

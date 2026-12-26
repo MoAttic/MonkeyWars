@@ -733,7 +733,8 @@ size_t R_InterpBindingCount(const R_InterpState *state)
 }
 
 /* Split the upper 3x3 into a unit quaternion and one scale per row (a bone scaled along one axis keeps its rotation
- * through a blend instead of falling to the entry by entry blend). Shear and mirrors have no such split. */
+ * through a blend instead of falling to the entry by entry blend). Shear and mirrors have no such split. A blend turns the
+ * first row of two mirrored matrices round before it splits them. */
 static bool extract_rigid_trs(const float m[16], float q[4], float scale_out[3])
 {
     if (fabsf(m[3]) > 1e-4f || fabsf(m[7]) > 1e-4f || fabsf(m[11]) > 1e-4f || fabsf(m[15] - 1.0f) > 1e-3f) {
@@ -806,6 +807,14 @@ static bool extract_rigid_trs(const float m[16], float q[4], float scale_out[3])
     scale_out[1] = sy;
     scale_out[2] = sz;
     return true;
+}
+
+/* True when the upper 3x3 turns a right hand into a left one. */
+static bool mirrors(const float m[16])
+{
+    return m[0] * (m[5] * m[10] - m[6] * m[9]) - m[1] * (m[4] * m[10] - m[6] * m[8]) +
+               m[2] * (m[4] * m[9] - m[5] * m[8]) <
+           0.0f;
 }
 
 static void slerp_quat(const float a[4], const float b_in[4], float t, float out[4])
@@ -1065,13 +1074,20 @@ void R_InterpEvalMatrix(const float prev[16], const float curr[16], float alpha,
         }
     }
     if (is_affine_world_kind(kind)) {
-        float q0[4], q1[4], s0[3], s1[3];
-        if (extract_rigid_trs(prev, q0, s0) && extract_rigid_trs(curr, q1, s1)) {
+        float q0[4], q1[4], s0[3], s1[3], a[16], b[16];
+        const bool mirrored = mirrors(prev) && mirrors(curr);
+        memcpy(a, prev, sizeof a);
+        memcpy(b, curr, sizeof b);
+        for (int column = 0; mirrored && column < 3; ++column) {
+            a[column] = -a[column];
+            b[column] = -b[column];
+        }
+        if (extract_rigid_trs(a, q0, s0) && extract_rigid_trs(b, q1, s1)) {
             float q[4];
             slerp_quat(q0, q1, alpha, q);
             rotation_from_quat(q, 1.0f, out);
             for (int row = 0; row < 3; ++row) {
-                const float s = s0[row] + (s1[row] - s0[row]) * alpha;
+                const float s = (s0[row] + (s1[row] - s0[row]) * alpha) * (mirrored && row == 0 ? -1.0f : 1.0f);
                 out[row * 4 + 0] *= s;
                 out[row * 4 + 1] *= s;
                 out[row * 4 + 2] *= s;
@@ -1085,8 +1101,8 @@ void R_InterpEvalMatrix(const float prev[16], const float curr[16], float alpha,
             return;
         }
     }
-    /* Only a sheared or mirrored transform, or a lens that is no view projection, reaches here: it has no rotation to
-     * follow, so blending its entries is the one continuous path left. */
+    /* Only a sheared transform, one that turns into its mirror image, or a lens that is no view projection, reaches here:
+     * it has no rotation to follow, so blending its entries is the one continuous path left. */
     const float inv_a = 1.0f - alpha;
     for (int i = 0; i < 16; ++i) {
         out[i] = prev[i] * inv_a + curr[i] * alpha;

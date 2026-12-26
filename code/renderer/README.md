@@ -26,7 +26,9 @@ R_ModelDrawStatic(m, world, &state);
 A draw with `state.owner` zero draws the matrices it was given. A draw with an owner draws the newest pose that owner
 published with `R_InterpGlobalRecord` (kind actor bone and the bone as sub for a part, kind simple for a static model,
 kind ribbon for a ribbon), so the built frame is the same at any display rate and for 1 to 32 viewports. An owner that
-published nothing is refused. A paused game replays the same bytes.
+published nothing is refused. `R_FramePhaseSet` names where a picture stands between the last two ticks: the model draws
+with an owner are placed and lit there, in the first picture and in every replay, and nothing else moves. A paused game
+replays the same bytes.
 
 A draw whose state carries an `R_LightState` shades the model's lit vertices by ambient plus diffuse (`R_LightShadeVertex`)
 before the pass is built. A zero authored normal takes the ambient term alone, except in a part the game lights or no

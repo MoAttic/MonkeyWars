@@ -446,7 +446,7 @@ static bool is_joined(const PassBlock *block, const R_Pass *last) {
 /* True when next draws exactly as it would at the end of last. lighting is not compared: a pass's light state is already
  * in its vertex colours and no backend reads it. */
 static bool joins(const R_Pass *last, const R_Pass *next) {
-    if (!last->has_mesh || !next->has_mesh || next->clear_flags != R_CLEAR_NONE || last->overlay != next->overlay ||
+    if (!last->has_mesh || !next->has_mesh || last->moves || next->moves || next->clear_flags != R_CLEAR_NONE || last->overlay != next->overlay ||
         last->lit != next->lit || last->weapon_pass != next->weapon_pass || last->body != next->body ||
         last->shadow_caster != next->shadow_caster || last->baked != next->baked ||
         last->body_light != next->body_light ||

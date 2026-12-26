@@ -411,6 +411,29 @@ static void test_nonuniform_scale_keeps_rotating(void)
     }
 }
 
+/* A menu model has two axes swapped, which mirrors it. It turns evenly and keeps its size at every subframe. */
+static void test_mirrored_pose_keeps_rotating(void)
+{
+    float a[16], b[16], out[16];
+    make_translation_yaw((Pose){0.0f, 0.0f, 0.0f, 0.0f, 0.5f}, a);
+    make_translation_yaw((Pose){8.0f, 0.0f, 0.0f, 90.0f, 0.5f}, b);
+    for (int i = 0; i < 3; ++i) {
+        const float up_a = a[4 + i], up_b = b[4 + i];
+        a[4 + i] = a[8 + i];
+        a[8 + i] = up_a;
+        b[4 + i] = b[8 + i];
+        b[8 + i] = up_b;
+    }
+    for (int k = 0; k <= 8; ++k) {
+        const float alpha = (float)k / 8.0f;
+        R_InterpEvalMatrix(a, b, alpha, R_INTERP_ACTOR_BONE, out);
+        const float row0 = sqrtf(out[0] * out[0] + out[1] * out[1] + out[2] * out[2]);
+        const float turned = acosf(fminf((out[0] * a[0] + out[1] * a[1] + out[2] * a[2]) / 0.25f, 1.0f));
+        CHECK(fabsf(row0 - 0.5f) < 1e-4f && fabsf(turned - alpha * 1.5707963f) < 2e-3f && fabsf(out[12] - 8.0f * alpha) < 1e-4f);
+        CHECK(fabsf(out[8] - a[8]) < 1e-4f && fabsf(out[9] - a[9]) < 1e-4f && fabsf(out[10] - a[10]) < 1e-4f);
+    }
+}
+
 /* Evaluation depends on alpha alone. Frame rates from 60 to 100 thousand steps across one tick give the same matrices at
  * the same alpha, rise without a step back, and reach both ends exactly. */
 static void test_evaluation_is_rate_independent(void)
@@ -512,6 +535,7 @@ int main(void)
     test_same_tick_double_update_and_reclamation();
     test_camera_and_held_weapon_stay_locked_between_ticks();
     test_nonuniform_scale_keeps_rotating();
+    test_mirrored_pose_keeps_rotating();
     (void)printf("test_interp: %s (%d checks, %d failures)\n", failures ? "FAIL" : "ok", checks, failures);
     return failures ? 1 : 0;
 }

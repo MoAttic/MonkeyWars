@@ -158,6 +158,20 @@ static void check_page(const UI_Assets *assets, const MwuiTheme *theme, float wi
     }
 }
 
+/**
+ * Checks that room stands between the last setting of Input Devices and GO BACK.
+ */
+static void check_margin(void)
+{
+    int focus = 0;
+    const MwuiNode *root = g_def->build(g_def->state, &focus);
+    Test_Check(root && root->child_count > 2, "the Input Devices tree builds");
+    const MwuiNode *back = &root->children[root->child_count - 1];
+    const MwuiNode *gap = &root->children[root->child_count - 2];
+    Test_Check(back->id == PLAYERS_ID_BACK && gap->kind == MWUI_SPACER && gap->min_h > 0.0f,
+               "a bottom margin stands above GO BACK");
+}
+
 int main(void)
 {
     static uint8_t font_px[(UI_FONT_COLUMNS * CELL_W) * (UI_FONT_ROWS * CELL_H) * 4];
@@ -194,11 +208,13 @@ int main(void)
     Test_Check(g_def != nullptr, "the Input Devices screen is registered");
     Test_Check(Players_Device() == PLAYERS_DEVICE_KEYBOARD, "the first player starts on the keyboard and mouse");
     check_page(assets, theme, PLAYERS_DEVICE_PANEL_W);
+    check_margin();
     /* The second player plays on a pad, whose page has the slider and the longest labels. */
     Test_Check(IN_ScriptPad(1, 0, 0, 0) == MOTECH_OK, "the second player has a pad");
     Players_PlayerTurn(PLAYERS_SCREEN_DEVICES, 1);
     Test_Check(Players_Device() == PLAYERS_DEVICE_PAD, "the page shows the pad of the second player");
     check_page(assets, theme, PLAYERS_DEVICE_PANEL_W);
+    check_margin();
     /* The question of the reset confirmation is as tall as its two answers. */
     g_def = Players_ScreenDef(PLAYERS_SCREEN_RESET);
     Test_Check(g_def != nullptr, "the reset confirmation is registered");

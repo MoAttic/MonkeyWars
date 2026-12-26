@@ -35,7 +35,7 @@ enum {
     BIND_CELLS = 1 + PLAYERS_SLOTS, /* the caption and the keys of a bindings row */
     BIND_NODES = IN_BINDING_PAGE_ROWS + 6,
     DEVICE_ROWS_MAX = 11,
-    DEVICE_NODES = DEVICE_ROWS_MAX + 4,
+    DEVICE_NODES = DEVICE_ROWS_MAX + 5,
     SELECT_NODES = 7,
     VIBRATION_TEST_MS = 400,
     SCREEN_COUNT = 5
@@ -587,6 +587,9 @@ static const MwuiNode *build_select(void)
     return &select_root;
 }
 
+/* Room in design units that sets GO BACK apart from the last setting of Input Devices. */
+static constexpr float DEVICE_BACK_GAP = 3.8f;
+
 /**
  * Builds the Input Devices page for the device on show.
  * @return The root of the tree.
@@ -609,6 +612,7 @@ static const MwuiNode *build_devices(void)
                                            .id = PLAYERS_ID_ROW_FIRST + i, .text_key = device_keys[i][0],
                                            .value_key = device_keys[i][1]};
     }
+    device_nodes[count++] = (MwuiNode){.kind = MWUI_SPACER, .min_h = DEVICE_BACK_GAP};
     device_nodes[count++] = back_row;
     device_root = (MwuiNode){.kind = MWUI_PANEL, .min_w = PLAYERS_DEVICE_PANEL_W,
                              .children = device_nodes, .child_count = count};

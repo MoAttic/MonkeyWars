@@ -231,16 +231,18 @@ static_assert(sizeof k_credits_rows / sizeof k_credits_rows[0] == OPT_CREDITS_SH
 /* The number of entries of a table. */
 #define ENTRIES(table) ((int)(sizeof(table) / sizeof((table)[0])))
 #define PAGE(id, label, width, table) {.owner = (id), .name = (label), .min_w = (width), .rows = (table), .count = ENTRIES(table)}
+/* Room in design units that sets GO BACK apart from the row above it. */
+#define BACK_GAP 3.8f
 /* The first page of the options: a pane 1060 by 708 pixels large at 1080 lines, with larger words and GO BACK set apart. */
 #define ROOT_PAGE(id, label, table)                                                                      \
     {.owner = (id), .name = (label), .min_w = 235.6f, .rows = (table), .count = ENTRIES(table), .row_h = 17.6f, \
-     .letters = 1.15f, .back_gap = 3.8f}
+     .letters = 1.15f, .back_gap = BACK_GAP}
 /* A page whose cursor opens on GO BACK, its last row. */
 #define BACK_PAGE(id, label, width, table) \
     {.owner = (id), .name = (label), .min_w = (width), .rows = (table), .count = ENTRIES(table), .start_on_back = true}
-#define TAB_PAGE(id, label, tab_table, width, table)                                                    \
+#define TAB_PAGE(id, label, tab_table, width, table, gap)                                               \
     {.owner = (id), .name = (label), .tabs = (tab_table), .tab_count = ENTRIES(tab_table), .min_w = (width), \
-     .rows = (table), .count = ENTRIES(table)}
+     .rows = (table), .count = ENTRIES(table), .back_gap = (gap)}
 
 static const OptPage k_pages[] = {
     PAGE(4, "Archive options", 280.0f, k_archive_rows),
@@ -248,8 +250,8 @@ static const OptPage k_pages[] = {
     PAGE(13, "Volume sliders", 260.0f, k_popup_rows),
     BACK_PAGE(28, "Cheats archive", 240.0f, k_cheat_rows),
     ROOT_PAGE(20001, "Options", k_options_rows),
-    TAB_PAGE(20002, "Video options", k_video_tabs, 300.0f, k_video_rows),
-    TAB_PAGE(20005, "Game options", k_game_tabs, 290.0f, k_game_rows),
+    TAB_PAGE(20002, "Video options", k_video_tabs, 300.0f, k_video_rows, BACK_GAP),
+    TAB_PAGE(20005, "Game options", k_game_tabs, 290.0f, k_game_rows, 0.0f),
     PAGE(20028, "Sound options", 260.0f, k_sound_rows),
     PAGE(20029, "Sound apply confirmation", 260.0f, k_popup_rows),
     PAGE(20030, "Apply changes confirmation", 260.0f, k_popup_rows),

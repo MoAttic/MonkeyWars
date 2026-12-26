@@ -647,6 +647,17 @@ static void check_menus(bool threaded) {
                    !strcmp(vid_tree->children[0].text_key, "DISPLAY"),
                "video options opens on the DISPLAY tab");
 
+    /* The Video pages set GO BACK apart from the row above it on every tab. */
+    for (int t = 0; t < video->tab_count; ++t) {
+        Test_Check(Options_TabSet(video, t) == MOTECH_OK, "the tab shows");
+        const MwuiNode *tree = Options_PageBuild(video, &focus);
+        const MwuiNode *back = &tree->children[tree->child_count - 1];
+        const MwuiNode *gap = &tree->children[tree->child_count - 2];
+        Test_Check(back->id == video->count && gap->kind == MWUI_SPACER && gap->min_h > 0.0f,
+                   "a bottom margin stands above GO BACK");
+    }
+    Options_TabReset(video);
+
     /* GIBS stands right after RAGDOLLS, starts HIGH and steps around its four levels. */
     int ragdoll_id = 0, gibs_id = 0;
     static const char *const gib_labels[] = {"HIGH", "OFF", "ORIGINAL", "ENHANCED"};

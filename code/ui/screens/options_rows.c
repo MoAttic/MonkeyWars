@@ -45,17 +45,22 @@ static const char *const k_shadow[] = {"OFF", "LOW", "MEDIUM", "HIGH", nullptr};
 static const char *const k_weapons[] = {"HIGH", "ORIGINAL", "LOW", nullptr};
 /* Tab names of the Video options (20002) and Game options (20005) pages: port words, the cartridge has no tab strings. */
 static const char *const k_video_tabs[] = {"DISPLAY", "GRAPHICS", "PICTURE", "INTERFACE"};
-static const char *const k_game_tabs[] = {"MATCH", "GENERAL", "N64"};
+static const char *const k_game_tabs[] = {"MATCH", "GENERAL"};
 /* The window sizes RESOLUTION steps through: the automatic size (0 by 0), then the fixed ones, smallest first. */
 static const struct {
     long width, height;
 } k_sizes[] = {{0, 0}, {640, 480}, {960, 720}, {1280, 720}, {1600, 900}, {1920, 1080}, {2560, 1440}, {3840, 2160}};
 enum { SIZE_COUNT = sizeof k_sizes / sizeof k_sizes[0] };
-/* The FRAME RATE entries and the cap each one writes. The cartridge drew at most 30 pictures a second. */
-static const char *const k_rates[] = {"AUTO", "30 FPS (ORIGINAL)", "60 FPS", "120 FPS", "UNLIMITED"};
-static const char *const k_rate_caps[] = {"auto", "30", "60", "120", "max"};
-enum { RATE_COUNT = sizeof k_rates / sizeof k_rates[0], RATE_AUTO = 0, RATE_UNLIMITED = RATE_COUNT - 1 };
-static_assert(sizeof k_rates == sizeof k_rate_caps, "a cap for each frame rate");
+/* The FRAME LIMIT entries and the cap each one writes. The cartridge drew at most 30 pictures a second. */
+static const char *const k_limits[] = {"AUTO", "30 FPS (ORIGINAL)", "60 FPS", "120 FPS", "UNLIMITED"};
+static const char *const k_limit_caps[] = {"auto", "30", "60", "120", "max"};
+enum { LIMIT_COUNT = sizeof k_limits / sizeof k_limits[0], LIMIT_AUTO = 0, LIMIT_NONE = LIMIT_COUNT - 1 };
+static_assert(sizeof k_limits == sizeof k_limit_caps, "a cap for each frame limit");
+/* The SYNC entries: how a picture waits for the display. Each writes both cvars, so no pair the display refuses is ever set. */
+static const struct {
+    const char *label, *vsync, *vrr;
+} k_syncs[] = {{"OFF", "0", "0"}, {"VSYNC", "1", "0"}, {"VARIABLE", "1", "1"}};
+enum { SYNC_COUNT = sizeof k_syncs / sizeof k_syncs[0] };
 /** Most characters of a monitor or audio device name a row shows. A longer name ends in three dots. */
 enum { OUTPUT_SHOWN = 20 };
 
@@ -85,6 +90,9 @@ enum { OUTPUT_SHOWN = 20 };
     {.kind = OPT_ROW_CHOICE, .caption = {text}, .cvar = (name), .labels = (list), .section = (sec)}
 #define SEC_CHOICE_TEXT(sec, text, name, list, texts) \
     {.kind = OPT_ROW_CHOICE, .caption = {text}, .cvar = (name), .labels = (list), .values = (texts), .section = (sec)}
+/* A list drawn as a bar, which stops at its ends as every bar does. */
+#define SEC_CHOICE_BAR(sec, text, name, list, texts) \
+    {.kind = OPT_ROW_CHOICE, .caption = {text}, .cvar = (name), .labels = (list), .values = (texts), .section = (sec), .bar = true}
 #define SEC_PRESET(sec, text, list) {.kind = OPT_ROW_CHOICE, .caption = {text}, .preset = (list), .section = (sec)}
 #define CHEAT(text, index) {.kind = OPT_ROW_CHEAT, .caption = {text}, .target = (index), .labels = k_onoff, .section = -1}
 #define LINK(text, owner) {.kind = OPT_ROW_LINK, .caption = {text}, .target = (owner), .section = -1}
@@ -102,7 +110,6 @@ static const OptRow k_archive_rows[] = {
     OPT_CHOICE("TWO PLAYER SCREEN:", "g_twoPlayerLayout", k_two_player),
     {.kind = OPT_ROW_RANGE, .caption = {"GAMMA:"}, .cvar = "r_brightness", .min = 0, .max = 100, .step = 5,
      .section = -1, .percent = true},
-    OPT_TOGGLE("EXPANSION PAK:", SYS_CVAR_EXPANSION_PAK),
     BACK,
 };
 static const OptRow k_volume_rows[] = {
@@ -137,12 +144,11 @@ static const OptRow k_video_rows[] = {
     /* Tab 0: DISPLAY */
     SEC_CHOICE(0, "DISPLAY MODE:", SYS_CVAR_FULLSCREEN, k_window),
     SEC_OUTPUT(0, OPT_ROW_RESOLUTION, ROM(ROM_TEXT_RESOLUTION), SYS_CVAR_WINDOW_WIDTH),
-    SEC_RANGE(0, "RENDER SCALE:", SYS_CVAR_RENDER_SCALE, 1, 200, 5, true),
+    SEC_CHOICE_TEXT(0, "RENDER RESOLUTION:", "r_renderLines", k_lines, k_lines_values),
     SEC_CHOICE(0, "ASPECT RATIO:", SYS_CVAR_ASPECT_RATIO, k_aspect),
-    SEC_CHOICE_TEXT(0, "FIELD OF VIEW:", "r_fov", k_fov, k_fov_values),
-    SEC_OUTPUT(0, OPT_ROW_FRAME_RATE, "FRAME RATE:", SYS_CVAR_FPS_CAP),
-    SEC_TOGGLE(0, "VSYNC:", SYS_CVAR_VSYNC),
-    SEC_TOGGLE(0, "VARIABLE REFRESH:", SYS_CVAR_VRR),
+    SEC_CHOICE_BAR(0, "FIELD OF VIEW:", "r_fov", k_fov, k_fov_values),
+    SEC_OUTPUT(0, OPT_ROW_FRAME_LIMIT, "FRAME LIMIT:", SYS_CVAR_FPS_CAP),
+    SEC_OUTPUT(0, OPT_ROW_SYNC, "SYNC:", SYS_CVAR_VSYNC),
     SEC_OUTPUT(0, OPT_ROW_MONITOR, "MONITOR:", SYS_CVAR_DISPLAY),
     SEC_CHOICE_TEXT(0, "RENDERER:", SYS_CVAR_RENDERER, k_renderer, k_renderer_values),
     /* Tab 1: GRAPHICS */
@@ -159,7 +165,6 @@ static const OptRow k_video_rows[] = {
      .labels = k_onoff, .section = 1, .experimental = true},
     /* Tab 2: PICTURE */
     SEC_PRESET(2, "ORIGINAL PRESET", k_original_preset),
-    SEC_CHOICE_TEXT(2, "RENDER RESOLUTION:", "r_renderLines", k_lines, k_lines_values),
     SEC_CHOICE_TEXT(2, "AA METHOD:", "r_aaMethod", k_aa_method, k_aa_method_values),
     SEC_CHOICE_TEXT(2, "AA LEVEL:", "r_msaa", k_aa_level, k_aa_level_values),
     SEC_CHOICE(2, "TEXTURE FILTER:", "r_textureFilter", k_filter),
@@ -168,7 +173,7 @@ static const OptRow k_video_rows[] = {
     SEC_TOGGLE(3, "FPS COUNTER:", "r_showFps"),
     SEC_TOGGLE(3, "HUD CORNERS:", "r_hudCorners"),
     SEC_TOGGLE(3, "MENU CURSOR:", "ui_menuCursor"),
-    SEC_TOGGLE(3, "SMOOTH MENU FILTER:", "ui_smoothFilter"),
+    SEC_TOGGLE(3, "ENHANCED MENUS:", SYS_CVAR_ENHANCED_MENUS),
     BACK,
 };
 static const OptRow k_game_rows[] = {
@@ -181,9 +186,6 @@ static const OptRow k_game_rows[] = {
     SEC_TOGGLE(1, "SKIP INTRO:", "g_skipIntro"),
     SEC_TOGGLE(1, "FLYOVER RUN:", "g_flyoverRun"),
     SEC_TOGGLE(1, "CENSORED MODELS:", "g_censoredModels"),
-    SEC_CHOICE(1, "WEAPON MODELS:", "g_weaponModels", k_weapons),
-    /* Tab 2: the console hardware */
-    SEC_TOGGLE(2, "EXPANSION PAK:", SYS_CVAR_EXPANSION_PAK),
     BACK,
 };
 static const OptRow k_sound_rows[] = {
@@ -369,10 +371,11 @@ static int choice_index(const OptRow *row, const char *text) {
 /**
  * Tells whether a row steps through a list the machine or the port gives, not through labels of its table.
  * @param row Row table entry.
- * @return True for the resolution, frame rate and monitor rows.
+ * @return True for the resolution, frame limit, sync and monitor rows.
  */
 static bool is_output(const OptRow *row) {
-    return row->kind == OPT_ROW_RESOLUTION || row->kind == OPT_ROW_FRAME_RATE || row->kind == OPT_ROW_MONITOR;
+    return row->kind == OPT_ROW_RESOLUTION || row->kind == OPT_ROW_FRAME_LIMIT || row->kind == OPT_ROW_SYNC ||
+           row->kind == OPT_ROW_MONITOR;
 }
 
 /**
@@ -424,17 +427,13 @@ static void outputs_read(void) {
 
 /**
  * Tells whether a row is greyed: a cheat the profiles have not earned, the resolution outside a window, whose size is then
- * the display's own, the monitor in a window or with no second one to move to, and the render scale while a fixed render
- * resolution is chosen, which the scale of the window does not reach. A greyed setting keeps its value.
+ * the display's own, and the monitor in a window or with no second one to move to. A greyed setting keeps its value.
  * @param row Row table entry.
  * @return True for a greyed row.
  */
 static bool row_disabled(const OptRow *row) {
-    long lines;
     if (!s_bound)
         return false;
-    if (row->cvar && !strcmp(row->cvar, SYS_CVAR_RENDER_SCALE))
-        return cvar_whole("r_renderLines", &lines) && lines != 0;
     switch (row->kind) {
     case OPT_ROW_CHEAT:
         return s_bind.cheat_is_locked(row->target) != 0;
@@ -461,8 +460,10 @@ static int output_count(const OptRow *row) {
     switch (row->kind) {
     case OPT_ROW_RESOLUTION:
         return SIZE_COUNT;
-    case OPT_ROW_FRAME_RATE:
-        return RATE_COUNT;
+    case OPT_ROW_FRAME_LIMIT:
+        return LIMIT_COUNT;
+    case OPT_ROW_SYNC:
+        return SYNC_COUNT;
     default:
         return s_outputs.monitor_count;
     }
@@ -483,14 +484,21 @@ static int output_index(const OptRow *row, const char *text) {
                 k_sizes[i].width == number && k_sizes[i].height == height)
                 return i;
         return -1;
-    case OPT_ROW_FRAME_RATE:
+    case OPT_ROW_SYNC: {
+        const MoTechCvar *vrr = motech_cvar_find(s_bind.cvars, SYS_CVAR_VRR);
+        for (int i = 0; vrr && i < SYNC_COUNT; ++i)
+            if (!strcmp(text, k_syncs[i].vsync) && !strcmp(vrr->string, k_syncs[i].vrr))
+                return i;
+        return -1;
+    }
+    case OPT_ROW_FRAME_LIMIT:
         /* With the unlock off the display paces the pictures, which is what AUTO does. A cap of 0 is no cap. */
         if (cvar_whole(SYS_CVAR_FPS_UNLOCK, &number) && number == 0)
-            return RATE_AUTO;
-        for (int i = 0; i < RATE_COUNT; ++i)
-            if (!strcmp(text, k_rate_caps[i]))
+            return LIMIT_AUTO;
+        for (int i = 0; i < LIMIT_COUNT; ++i)
+            if (!strcmp(text, k_limit_caps[i]))
                 return i;
-        return strcmp(text, "0") ? -1 : RATE_UNLIMITED;
+        return strcmp(text, "0") ? -1 : LIMIT_NONE;
     default:
         return parse_whole(text, &number) && number >= 0 && number < s_outputs.monitor_count ? (int)number : -1;
     }
@@ -513,9 +521,12 @@ static int output_store(const OptRow *row, int index) {
             return status;
         snprintf(text, sizeof text, "%ld", k_sizes[index].height);
         return motech_cvar_set(s_bind.cvars, SYS_CVAR_WINDOW_HEIGHT, text);
-    case OPT_ROW_FRAME_RATE:
+    case OPT_ROW_SYNC:
+        status = motech_cvar_set(s_bind.cvars, SYS_CVAR_VSYNC, k_syncs[index].vsync);
+        return status != MOTECH_OK ? status : motech_cvar_set(s_bind.cvars, SYS_CVAR_VRR, k_syncs[index].vrr);
+    case OPT_ROW_FRAME_LIMIT:
         status = motech_cvar_set(s_bind.cvars, SYS_CVAR_FPS_UNLOCK, "1"); /* a cap holds only with the unlock on */
-        return status != MOTECH_OK ? status : motech_cvar_set(s_bind.cvars, SYS_CVAR_FPS_CAP, k_rate_caps[index]);
+        return status != MOTECH_OK ? status : motech_cvar_set(s_bind.cvars, SYS_CVAR_FPS_CAP, k_limit_caps[index]);
     default:
         snprintf(text, sizeof text, "%d", index);
         return motech_cvar_set(s_bind.cvars, SYS_CVAR_DISPLAY, text);
@@ -594,9 +605,14 @@ static int output_value(const OptRow *row, const char *set, char *out, size_t ca
         }
         snprintf(out, capacity, "%ldX%ld", number, height);
         return MOTECH_OK;
-    case OPT_ROW_FRAME_RATE:
+    case OPT_ROW_SYNC:
+        if (index < 0)
+            return MOTECH_ERR_INVALID; /* to follow a variable display without waiting for it is no setting */
+        snprintf(out, capacity, "%s", k_syncs[index].label);
+        return MOTECH_OK;
+    case OPT_ROW_FRAME_LIMIT:
         if (index >= 0)
-            snprintf(out, capacity, "%s", k_rates[index]);
+            snprintf(out, capacity, "%s", k_limits[index]);
         else
             snprintf(out, capacity, "%s FPS", set); /* a cap set outside the menu */
         return MOTECH_OK;
@@ -725,6 +741,18 @@ int Options_RowValue(const OptRow *row, char *out, size_t capacity) {
     return MOTECH_OK;
 }
 
+/**
+ * Counts the labels of a choice row.
+ * @param row Toggle or choice row.
+ * @return The count.
+ */
+static int choice_count(const OptRow *row) {
+    int count = 0;
+    while (row->labels[count])
+        ++count;
+    return count;
+}
+
 float Options_RowLevel(const OptRow *row) {
     if (row->kind == OPT_ROW_AUDIO_LEVEL) {
         MoTechAudioOptions *table;
@@ -737,6 +765,10 @@ float Options_RowLevel(const OptRow *row) {
     const MoTechCvar *var = row_cvar(row);
     if (!var)
         return 0.0f;
+    if (row->bar) {
+        const int index = choice_index(row, var->string), last = choice_count(row) - 1;
+        return index > 0 && last > 0 ? (float)index / (float)last : 0.0f;
+    }
     long number;
     if (row->kind != OPT_ROW_RANGE || row->max <= row->min || !parse_whole(var->string, &number))
         return 0.0f;
@@ -814,14 +846,17 @@ int Options_RowAdjust(const OptRow *row, int delta) {
     }
     if (row->kind != OPT_ROW_TOGGLE && row->kind != OPT_ROW_CHOICE)
         return MOTECH_ERR_INVALID;
-    int count = 0;
-    while (row->labels[count])
-        ++count;
+    const int count = choice_count(row);
     if (!count)
         return MOTECH_ERR_INVALID;
     int index = choice_index(row, var->string);
     /* A choice cvar that holds no choice yet starts at its first label. */
-    index = index < 0 ? 0 : (index + delta + count) % count;
+    if (index < 0)
+        index = 0;
+    else if (row->bar)
+        index = index + delta < 0 ? 0 : index + delta >= count ? count - 1 : index + delta;
+    else
+        index = (index + delta + count) % count;
     if (row->values)
         return row_store(row, row->values[index]);
     snprintf(text, sizeof text, "%d", index);
@@ -864,9 +899,7 @@ int Options_RowSetLevel(const OptRow *row, float level) {
         snprintf(text, sizeof text, "%ld", number);
         return row_store(row, text);
     }
-    int count = 0;
-    while (row->labels[count])
-        ++count;
+    const int count = choice_count(row);
     if (!count)
         return MOTECH_ERR_INVALID;
     const int index = (int)(level * (float)(count - 1) + 0.5f);
@@ -949,10 +982,11 @@ const MwuiNode *Options_PageBuild(const OptPage *page, int *focus_id) {
         case OPT_ROW_CHOICE:
         case OPT_ROW_CHEAT:
         case OPT_ROW_RESOLUTION:
-        case OPT_ROW_FRAME_RATE:
+        case OPT_ROW_FRAME_LIMIT:
+        case OPT_ROW_SYNC:
         case OPT_ROW_MONITOR:
         case OPT_ROW_AUDIO:
-            node->kind = row->preset ? MWUI_BUTTON : MWUI_CHOICE;
+            node->kind = row->preset ? MWUI_BUTTON : row->bar ? MWUI_SLIDER : MWUI_CHOICE;
             node->value_key = row->preset ? nullptr : built->vkey[i];
             break;
         default:

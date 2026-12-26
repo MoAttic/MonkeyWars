@@ -87,8 +87,7 @@ static void test_window_modes(void) {
     check(SYS_WINDOW_WINDOWED == 0 && SYS_WINDOW_BORDERLESS == 1 && SYS_WINDOW_FULLSCREEN == 2, "mode values");
     Sys_DisplayRequest request = {.mode = SYS_WINDOW_BORDERLESS};
     char error[128];
-    float scale = 0.0f;
-    check(!Sys_ApplyDisplay(&request, &scale, error, sizeof error) && error[0], "no window refuses a display change with its text");
+    check(!Sys_ApplyDisplay(&request, error, sizeof error) && error[0], "no window refuses a display change with its text");
 }
 
 typedef struct {
@@ -167,17 +166,6 @@ static void test_cursor_policy(void) {
     check(Sys_PadAxisUsed(SYS_PAD_USE_AXIS + 1) && Sys_PadAxisUsed(-32768), "a pushed stick is use");
 }
 
-static void test_scaled_target(void) {
-    uint32_t w = 0, h = 0;
-    check(Sys_ScaledTargetSize(320, 240, 1.0, &w, &h) && w == 320 && h == 240, "a tiny window renders at its size");
-    check(Sys_ScaledTargetSize(1, 1, 0.01, &w, &h) && w == 1 && h == 1, "a tiny scale never gives an empty target");
-    check(Sys_ScaledTargetSize(641, 479, 0.5, &w, &h) && w == 321 && h == 240, "odd sizes round to whole pixels");
-    check(Sys_ScaledTargetSize(1920, 1080, 2.0, &w, &h) && w == 3840 && h == 2160, "a larger scale grows the target");
-    check(!Sys_ScaledTargetSize(0, 480, 1.0, &w, &h) && !Sys_ScaledTargetSize(640, 480, 0.0, &w, &h) &&
-              !Sys_ScaledTargetSize(640, 480, -1.0, &w, &h) && !Sys_ScaledTargetSize(UINT32_MAX, 480, 4.0, &w, &h),
-          "an empty window, no scale or an overflow is refused");
-}
-
 /** An offscreen start plays on SDL's silent device, and on the driver the environment names when it names one. */
 static void test_offscreen_audio(void) {
     const Sys_Config config = {
@@ -199,7 +187,6 @@ int main(void) {
     test_offscreen_audio();
     test_auto_window_size();
     test_cursor_policy();
-    test_scaled_target();
     test_brightness();
     test_filters();
     test_window_modes();

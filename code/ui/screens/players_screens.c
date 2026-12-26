@@ -77,7 +77,7 @@ static const struct {
 static const int player_words[IN_PLAYERS] = {ROM_TEXT_PLAYER_1, ROM_TEXT_PLAYER_2, ROM_TEXT_PLAYER_3, ROM_TEXT_PLAYER_4};
 
 /** How a device row shows its value. */
-typedef enum DeviceFormat { FORMAT_NUMBER, FORMAT_TENTHS, FORMAT_PERCENT, FORMAT_BAR, FORMAT_CHOICE } DeviceFormat;
+typedef enum DeviceFormat { FORMAT_NUMBER, FORMAT_TENTHS, FORMAT_BAR, FORMAT_CHOICE } DeviceFormat;
 
 /** One setting row of the Input Devices page. */
 typedef struct DeviceRow {
@@ -96,8 +96,8 @@ static const DeviceRow keyboard_rows[] = {
     {"MOUSE SENSITIVITY", IN_TUNE_MOUSE_SENSITIVITY, FORMAT_TENTHS, 1, {nullptr}},
     {"RAW INPUT", IN_TUNE_MOUSE_RAW, FORMAT_CHOICE, 1, SWITCH_WORDS},
     {"ACCELERATION", IN_TUNE_MOUSE_ACCEL, FORMAT_CHOICE, 1, SWITCH_WORDS},
-    {"ACCEL STRENGTH", IN_TUNE_MOUSE_ACCEL_STRENGTH, FORMAT_PERCENT, 5, {nullptr}},
-    {"SMOOTHING", IN_TUNE_MOUSE_SMOOTHING, FORMAT_PERCENT, 5, {nullptr}},
+    {"ACCEL STRENGTH", IN_TUNE_MOUSE_ACCEL_STRENGTH, FORMAT_BAR, 5, {nullptr}},
+    {"SMOOTHING", IN_TUNE_MOUSE_SMOOTHING, FORMAT_BAR, 5, {nullptr}},
     {"INVERT Y", IN_TUNE_MOUSE_INVERT, FORMAT_CHOICE, 1, SWITCH_WORDS},
     {"WALK MODE", IN_TUNE_WALK_MODE, FORMAT_CHOICE, 1, {"HOLD", "TOGGLE"}},
     {"WEAPON WHEEL", IN_TUNE_WHEEL_KEY, FORMAT_CHOICE, 1, {"HOLD", "TOGGLE", "OFF"}},
@@ -110,10 +110,10 @@ static const DeviceRow pad_rows[] = {
     {"INVERT LOOK", IN_TUNE_LOOK_INVERT_Y, FORMAT_CHOICE, 1, SWITCH_WORDS},
     {"INVERT LOOK X", IN_TUNE_LOOK_INVERT_X, FORMAT_CHOICE, 1, SWITCH_WORDS},
     {"LOOK CURVE", IN_TUNE_LOOK_CURVE, FORMAT_CHOICE, 1, {"LINEAR", "PRECISE", "DYNAMIC"}},
-    {"MOVE DEAD ZONE", IN_TUNE_MOVE_DEAD_ZONE, FORMAT_PERCENT, 1, {nullptr}},
-    {"LOOK DEAD ZONE", IN_TUNE_LOOK_DEAD_ZONE, FORMAT_PERCENT, 1, {nullptr}},
+    {"MOVE DEAD ZONE", IN_TUNE_MOVE_DEAD_ZONE, FORMAT_BAR, 1, {nullptr}},
+    {"LOOK DEAD ZONE", IN_TUNE_LOOK_DEAD_ZONE, FORMAT_BAR, 1, {nullptr}},
     {"STICK LAYOUT", IN_TUNE_STICK_LAYOUT, FORMAT_CHOICE, 1, {"DEFAULT", "SOUTHPAW"}},
-    {"TRIGGER THRESHOLD", IN_TUNE_TRIGGER_THRESHOLD, FORMAT_PERCENT, 5, {nullptr}},
+    {"TRIGGER THRESHOLD", IN_TUNE_TRIGGER_THRESHOLD, FORMAT_BAR, 5, {nullptr}},
     {"RUMBLE", IN_TUNE_VIBRATION, FORMAT_CHOICE, 1, SWITCH_WORDS},
     {"RUMBLE POWER", IN_TUNE_VIBRATION_STRENGTH, FORMAT_BAR, 10, {nullptr}},
     {"CONFIRM BUTTON", PLAYERS_TUNE_LAYOUT, FORMAT_CHOICE, 1, {"SOUTH", "EAST"}},
@@ -299,7 +299,6 @@ static const char *device_value_text(const DeviceRow *row)
     switch (row->format) {
     case FORMAT_CHOICE: return row->choices[value - minimum];
     case FORMAT_TENTHS: (void)snprintf(text, TEXT_BYTES, "%d.%d", value / 10, value % 10); break;
-    case FORMAT_PERCENT:
     case FORMAT_BAR: (void)snprintf(text, TEXT_BYTES, "%d%%", value); break;
     case FORMAT_NUMBER: (void)snprintf(text, TEXT_BYTES, "%d", value); break;
     }
@@ -590,14 +589,13 @@ static const MwuiNode *build_select(void)
 static const MwuiNode *build_devices(void)
 {
     settle_device();
-    const bool pad = shown_device == PLAYERS_DEVICE_PAD;
     const bool both = player == 0 && has_pad();
     int rows = 0;
     const DeviceRow *row = device_rows(&rows);
     int count = 0;
     device_nodes[count++] = player_row(PLAYERS_SCREEN_DEVICES);
     device_nodes[count++] = (MwuiNode){.kind = both ? MWUI_TABS : MWUI_BUTTON, .id = PLAYERS_ID_DEVICE, .text_key = "device.name"};
-    if (pad)
+    if (shown_device == PLAYERS_DEVICE_PAD)
         device_nodes[count++] = (MwuiNode){.kind = MWUI_BUTTON, .id = PLAYERS_ID_VIBRATE, .text_key = "device.vibrate"};
     for (int i = 0; i < rows; ++i) {
         (void)snprintf(device_keys[i][0], sizeof device_keys[i][0], "device.row.%d", i);
@@ -607,7 +605,7 @@ static const MwuiNode *build_devices(void)
                                            .value_key = device_keys[i][1]};
     }
     device_nodes[count++] = back_row;
-    device_root = (MwuiNode){.kind = MWUI_PANEL, .min_w = pad ? PLAYERS_PAD_PANEL_W : PLAYERS_HUB_PANEL_W,
+    device_root = (MwuiNode){.kind = MWUI_PANEL, .min_w = PLAYERS_DEVICE_PANEL_W,
                              .children = device_nodes, .child_count = count};
     return &device_root;
 }
@@ -844,7 +842,7 @@ int Players_DeviceTune(int row)
 }
 
 /**
- * Turns one setting row of the device on show by its step.
+ * Changes one setting row of the device on show by its step. A choice goes around its ends, a number or a bar stops there.
  * @param row Zero based row.
  * @param delta Minus one or one.
  * @return True when the setting took the value, false and the reason in UI_BindingError otherwise.
@@ -859,7 +857,7 @@ bool Players_DeviceAdjust(int row, int delta)
     const int now = device_value(found, &minimum, &maximum);
     int next = now + (delta < 0 ? -found->step : found->step);
     if (next > maximum)
-        next = minimum;
+        next = found->format == FORMAT_CHOICE ? minimum : maximum;
     else if (next < minimum)
         next = found->format == FORMAT_CHOICE ? maximum : minimum;
     if (found->tune == PLAYERS_TUNE_LAYOUT)

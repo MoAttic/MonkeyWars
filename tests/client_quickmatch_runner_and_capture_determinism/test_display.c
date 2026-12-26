@@ -54,15 +54,15 @@ static void console_line(void *context, const char *text) {
 
 static bool same_display(const CL_Resolution *a, const CL_Resolution *b) {
     return a->width == b->width && a->height == b->height && a->fullscreen == b->fullscreen &&
-           a->render_scale == b->render_scale && a->aspect_ratio == b->aspect_ratio;
+           a->aspect_ratio == b->aspect_ratio;
 }
 
 static void resolution(MoTechEngine *engine, Host *host, const Cell *cell) {
     CL_ResolutionSettings settings;
     memset(&settings, cell->poison, sizeof settings);
     Test_Check(CL_ResolutionInit(&settings, engine, apply_window, host), "init");
-    const CL_Resolution start = {640, 480, CL_WIN_BORDERLESS, 100, CL_ASPECT_AUTO};
-    const CL_Resolution wanted = {cell->width, cell->height, CL_WIN_WINDOWED, 100, CL_ASPECT_AUTO};
+    const CL_Resolution start = {640, 480, CL_WIN_BORDERLESS, CL_ASPECT_AUTO};
+    const CL_Resolution wanted = {cell->width, cell->height, CL_WIN_WINDOWED, CL_ASPECT_AUTO};
     Test_Check(CL_ResolutionConfirm(&settings, &start) && CL_ResolutionApply(&settings, &wanted),
                "apply");
     CL_Resolution read;

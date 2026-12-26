@@ -252,7 +252,7 @@ static void walk_page(int seats)
             Test_Check(s_action.seat == seat, "the action carries its seat");
             Test_Check(s_action.kind == MWUI_ACT_ADJUST ? s_action.delta == -1 || s_action.delta == 1
                                                         : s_action.kind == MWUI_ACT_FOCUS && row_focusable(s_action.id),
-                       "a move turns a row or lands on one");
+                       "a move changes a setting or lands on a row");
         }
     }
 }

@@ -94,23 +94,23 @@
       ]
     },
     {
-      "id": "render_scale",
-      "label": "Render Scale",
+      "id": "render_resolution",
+      "label": "Render Resolution",
       "group": "Display",
-      "help": "Internal 3D resolution relative to the window size.",
+      "help": "Lines the picture is drawn at, where Window draws at the size of the window.",
       "in": "args",
       "choices": [
         {"label": "Game's option", "args": []},
-        {"label": "50%", "args": ["+set", "r_renderScale", "50"]},
-        {"label": "75%", "args": ["+set", "r_renderScale", "75"]},
-        {"label": "100% (Native)", "args": ["+set", "r_renderScale", "100"]},
-        {"label": "150%", "args": ["+set", "r_renderScale", "150"]},
-        {"label": "200%", "args": ["+set", "r_renderScale", "200"]}
+        {"label": "Window", "args": ["+set", "r_renderLines", "0"]},
+        {"label": "240p (Original)", "args": ["+set", "r_renderLines", "240"]},
+        {"label": "480p", "args": ["+set", "r_renderLines", "480"]},
+        {"label": "720p", "args": ["+set", "r_renderLines", "720"]},
+        {"label": "1080p", "args": ["+set", "r_renderLines", "1080"]}
       ]
     },
     {
-      "id": "frame_rate",
-      "label": "Frame Rate",
+      "id": "frame_limit",
+      "label": "Frame Limit",
       "group": "Display",
       "help": "Match your monitor refresh rate, set a cap, or lock to the original 30 FPS pace.",
       "in": "args",
@@ -124,15 +124,16 @@
       ]
     },
     {
-      "id": "vsync",
-      "label": "V-Sync",
+      "id": "sync",
+      "label": "Sync",
       "group": "Display",
-      "help": "Prevents screen tearing by syncing frames with your display.",
+      "help": "How frames wait for your display, where Variable follows a variable refresh display.",
       "in": "args",
       "choices": [
         {"label": "Game's option", "args": []},
-        {"label": "On", "args": ["+set", "r_vsync", "1"]},
-        {"label": "Off", "args": ["+set", "r_vsync", "0"]}
+        {"label": "Off", "args": ["+set", "r_vrr", "0", "+set", "r_vsync", "0"]},
+        {"label": "VSync", "args": ["+set", "r_vrr", "0", "+set", "r_vsync", "1"]},
+        {"label": "Variable", "args": ["+set", "r_vsync", "1", "+set", "r_vrr", "1"]}
       ]
     },
     {

@@ -1,0 +1,93 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+#ifndef UI_BAY_MOTION_H
+#define UI_BAY_MOTION_H
+/* How the fighter bays of a menu change from the width of the menu before to their own.
+ *
+ * Every menu with bays names the width it wants and how it gets there. One width is in force at a time and the steel, the rack,
+ * the badge and the scissor and the camera of the 3D picture all follow it. Time is counted in menu ticks of 1/30 s, as every
+ * motion of the menus is, and a width is held for its whole tick.
+ * Pure C: nothing reads a clock or a screen. */
+#include <stdbool.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/* The widths of a bay in percent of the cartridge's. */
+enum { BAY_WIDTH_CLASSIC = 100, BAY_WIDTH_WIDE = 200 };
+
+/* How a menu takes the bays over from the menu before. */
+typedef enum BayTransition {
+    BAY_SNAP,       /* at once, for a menu that stands beside pages that never move */
+    BAY_DOOR_SLIDE, /* the inner pillar slides, and the 3D picture opens or closes with it */
+    BAY_CROSSFADE   /* the pillars stand still and the picture comes up from black, for a menu as wide as the one before */
+} BayTransition;
+
+/* The ticks of each: 200 ms to open, 167 ms to close and 133 ms to fade. */
+enum { BAY_OPEN_TICKS = 6, BAY_CLOSE_TICKS = 5, BAY_FADE_TICKS = 4 };
+
+/* The bays of the menus. A zeroed value stands for no menu yet, whose bays are as wide as the cartridge's. */
+typedef struct BayMotion {
+    int menu;          /* the menu whose bays these are, 0 for none yet */
+    int from, to;      /* the widths the slide runs between, 0 for the cartridge's */
+    int tick, ticks;   /* how far it is and how long it takes, equal at rest */
+    bool fades;        /* the picture comes up from black */
+} BayMotion;
+
+/* The width in force, in percent. */
+static inline int bay_motion_width(const BayMotion *bay)
+{
+    const int from = bay->from ? bay->from : BAY_WIDTH_CLASSIC, to = bay->to ? bay->to : BAY_WIDTH_CLASSIC;
+    if (bay->tick >= bay->ticks)
+        return to;
+    const float t = (float)bay->tick / (float)bay->ticks, left = 1.0f - t;
+    /* opening starts fast and settles, closing starts and ends soft */
+    const float eased = to > from ? 1.0f - left * left * left : t * t * (3.0f - 2.0f * t);
+    return from + (int)((float)(to - from) * eased + (to > from ? 0.5f : -0.5f));
+}
+
+/* The black over the picture, 255 for none of the picture and 0 for all of it. */
+static inline int bay_motion_black(const BayMotion *bay)
+{
+    return bay->fades && bay->tick < bay->ticks ? 255 - 255 * bay->tick / bay->ticks : 0;
+}
+
+/* True while a tick would change what the bays show. */
+static inline bool bay_motion_moves(const BayMotion *bay)
+{
+    return bay->tick < bay->ticks;
+}
+
+/* Hands the bays to a menu that wants a width. The same menu with the same width changes nothing, so every build of a page may
+ * call it. A slide that is under way goes on from the width in force. */
+static inline void bay_motion_aim(BayMotion *bay, int menu, int width, BayTransition how)
+{
+    const int now = bay_motion_width(bay), to = bay->to ? bay->to : BAY_WIDTH_CLASSIC;
+    const bool entered = bay->menu != menu;
+    if (!entered && width == to)
+        return;
+    const bool first = bay->menu == 0;
+    *bay = (BayMotion){.menu = menu, .from = now, .to = width};
+    if (how == BAY_SNAP)
+        return;
+    if (width != now) {
+        bay->ticks = width > now ? BAY_OPEN_TICKS : BAY_CLOSE_TICKS;
+    } else if (how == BAY_CROSSFADE && !first) {
+        bay->fades = true;
+        bay->ticks = BAY_FADE_TICKS;
+    }
+}
+
+/* One menu tick. True when the bays changed, so the page is built again. */
+static inline bool bay_motion_step(BayMotion *bay)
+{
+    if (!bay_motion_moves(bay))
+        return false;
+    ++bay->tick;
+    return true;
+}
+
+#ifdef __cplusplus
+}
+#endif
+#endif

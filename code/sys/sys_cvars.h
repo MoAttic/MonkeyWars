@@ -19,8 +19,6 @@ extern "C" {
 
 /** The Controller Pak card file or off, set with seta in config.cfg. */
 #define SYS_CVAR_CONTROLLER_PAK "com_controllerPak"
-/** The Expansion Pak game flag: 1 for the 8 MB version, 0 for the 4 MB one. */
-#define SYS_CVAR_EXPANSION_PAK "com_expansionPak"
 /** The active mod folder name, empty for the base game. */
 #define SYS_CVAR_FS_GAME "fs_game"
 /** Worker pool size: -1 selects automatic, 0 runs jobs on the caller, otherwise a thread count. */
@@ -33,8 +31,6 @@ extern "C" {
 #define SYS_CVAR_WINDOW_HEIGHT "r_windowHeight"
 /** Window mode: 0 windowed, 1 borderless, 2 fullscreen. */
 #define SYS_CVAR_FULLSCREEN "r_fullscreen"
-/** Render scale in percent. */
-#define SYS_CVAR_RENDER_SCALE "r_renderScale"
 /** Aspect ratio choice: 0 auto, then the fixed ratios in menu order. */
 #define SYS_CVAR_ASPECT_RATIO "r_aspectRatio"
 /** 1 draws extra interpolated pictures between simulation ticks. */
@@ -51,6 +47,8 @@ extern "C" {
 #define SYS_CVAR_ADAPTER "r_adapter"
 /** Monitor index that fullscreen and borderless modes cover. */
 #define SYS_CVAR_DISPLAY "r_display"
+/** 1 shows the enhanced menus, such as the wide fighter bays of character select, 0 the menus of the cartridge. */
+#define SYS_CVAR_ENHANCED_MENUS "ui_enhancedMenus"
 /** Seconds of silence from the frame loop before the crash watchdog reports a hang, 0 turns it off. */
 #define SYS_CVAR_HANG_SECONDS "com_hangSeconds"
 

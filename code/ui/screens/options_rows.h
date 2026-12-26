@@ -26,7 +26,7 @@ extern "C" {
 #define OPT_TAB_ID 100
 /** Most bytes of one row value text. */
 #define OPT_VALUE_BYTES 48
-/** Cue played when a slider row turns. */
+/** Cue played when a slider row changes. */
 #define OPT_CUE_TICK 1120u
 /** Owner of the credits roll the Cheats page opens. */
 #define OPT_PAGE_CREDITS 20033
@@ -50,7 +50,8 @@ typedef enum OptRowKind {
     OPT_ROW_CHOICE,    /**< A cvar that takes one of the labels, by index or by the matching values text. */
     OPT_ROW_CHEAT,     /**< One of the game cheats, read and written through the bound cheat hooks. */
     OPT_ROW_RESOLUTION, /**< The window size over the two size cvars, greyed with the display's size outside a window. */
-    OPT_ROW_FRAME_RATE, /**< The frame cap over its cvar and the unlock that lets it hold. */
+    OPT_ROW_FRAME_LIMIT, /**< The frame cap over its cvar and the unlock that lets it hold. */
+    OPT_ROW_SYNC,       /**< How a picture waits for the display, over the vsync and the variable refresh cvars. */
     OPT_ROW_MONITOR,    /**< The monitor by number and name, greyed in a window and with one monitor. */
     OPT_ROW_AUDIO,      /**< A toggle or choice of the audio options table. */
     OPT_ROW_CREDIT,    /**< One line of the credits roll, target lines below its top. Never focused. */
@@ -89,6 +90,7 @@ typedef struct OptRow {
     int target;                     /**< Screen owner a link opens, the cheat index or the credits line. */
     int section;                    /**< Tab index on a tabbed page, or -1 to show on every tab. */
     bool percent;                   /**< Format a whole range value with a trailing percent sign. */
+    bool bar;                       /**< A choice drawn as a slider that stops at its first and last label. */
     bool experimental;              /**< The row is marked Experimental in its caption. */
 } OptRow;
 
@@ -190,7 +192,7 @@ int Options_RowValue(const OptRow *row, char *out, size_t capacity);
 float Options_RowLevel(const OptRow *row);
 
 /**
- * Turns one row by a step. A preset row writes every one of its settings, or none when one of them is not registered.
+ * Changes one row by a step. A bar stops at its ends and any other list goes around. A preset row writes every one of its settings, or none when one of them is not registered.
  * @param row Row table entry.
  * @param delta Minus one or one.
  * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for a missing cvar, MOTECH_ERR_UNSUPPORTED for a greyed output row, or the

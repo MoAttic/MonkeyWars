@@ -52,13 +52,12 @@ EDGE_STUB(bool, Sys_VideoSize, uint32_t *width, uint32_t *height) {
     return window.width && window.height;
 }
 
-EDGE_STUB(bool, Sys_ApplyDisplay, const Sys_DisplayRequest *request, float *applied, char *error,
-          size_t capacity) {
+EDGE_STUB(bool, Sys_ApplyDisplay, const Sys_DisplayRequest *request, char *error, size_t capacity) {
+    (void)request;
     if (!window.apply_ok) {
         Test_Text(error, capacity, "stub display refused");
         return false;
     }
-    *applied = request->scale;
     return true;
 }
 
@@ -97,7 +96,7 @@ static MoTechEngine *make_engine(bool with_cvars) {
 
 static void closed_window(void) {
     char error[256] = "";
-    SysDisplay display = {.width = 640, .height = 480, .render_scale = 100}, got;
+    SysDisplay display = {.width = 640, .height = 480}, got;
     SysPresentation presentation = {0}, applied;
     SysFrameCaps caps;
     memset(&caps, 0xA5, sizeof caps);
@@ -162,15 +161,11 @@ static void tiny_drawable(void) {
         window.width = window.height = side;
         Test_Check(Sys_FrameOpen(engine, false) == MOTECH_OK, "a tiny window opens");
         char error[256] = "";
-        SysDisplay want = {.width = 1, .height = 1, .render_scale = 100}, got;
+        SysDisplay want = {.width = 1, .height = 1}, got;
         memset(&got, 0x5A, sizeof got);
         Test_Check(Sys_FrameDisplayApply(&want, &got, error, sizeof error),
                    "a tiny display applies");
         Test_Check(got.width == side && got.height == side, "what the window realized is reported");
-        want.render_scale = 0;
-        Test_Check(!Sys_FrameDisplayApply(&want, &got, error, sizeof error),
-                   "a zero render scale is refused");
-        want.render_scale = 100;
         want.mode = SYS_FRAME_FULLSCREEN + 1;
         Test_Check(!Sys_FrameDisplayApply(&want, &got, error, sizeof error),
                    "an unknown mode is refused");

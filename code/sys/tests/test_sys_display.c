@@ -48,9 +48,8 @@ static void measure(const char *step, int *w, int *h) {
 
 static bool apply(Sys_WindowMode mode, uint32_t width, uint32_t height) {
     const Sys_DisplayRequest request = {.mode = mode, .width = width, .height = height};
-    float scale = 0.0f;
     char error[256];
-    const bool ok = Sys_ApplyDisplay(&request, &scale, error, sizeof error);
+    const bool ok = Sys_ApplyDisplay(&request, error, sizeof error);
     if (!ok)
         (void)fprintf(stderr, "apply mode %d: %s\n", (int)mode, error);
     return ok;
@@ -75,7 +74,7 @@ static bool SDLCALL count_leaves(void *context, SDL_Event *event) {
     return true;
 }
 
-/* A borderless start is fullscreen before the startup task runs, and a new render scale leaves it there. */
+/* A borderless start is fullscreen before the startup task runs, and a repeated request leaves it there. */
 static void borderless_start(void) {
     const Sys_Config config = {.application_id = "test-sys-display", .window_title = "display",
                                .mode = SYS_WINDOW_BORDERLESS};
@@ -90,12 +89,11 @@ static void borderless_start(void) {
     check(desktop && seen.w == desktop->w && seen.h == desktop->h, "the startup task sees the desktop size");
     int left = 0;
     check(SDL_AddEventWatch(count_leaves, &left), "the window events are watched");
-    const Sys_DisplayRequest scaled = {.mode = SYS_WINDOW_BORDERLESS, .scale = 0.5f};
-    float scale = 0.0f;
+    const Sys_DisplayRequest again = {.mode = SYS_WINDOW_BORDERLESS};
     char error[256];
-    check(Sys_ApplyDisplay(&scaled, &scale, error, sizeof error) && scale == 0.5f, "a new render scale applies");
+    check(Sys_ApplyDisplay(&again, error, sizeof error), "the same mode applies again");
     SDL_PumpEvents();
-    check(left == 0, "a new render scale does not leave fullscreen");
+    check(left == 0, "the same mode does not leave fullscreen");
     SDL_RemoveEventWatch(count_leaves, &left);
     Sys_Shutdown();
 }

@@ -32,7 +32,6 @@ enum {
     IN_RANGE_WALK_SPEED_MAX = 90,
     IN_RANGE_TRIGGER_MIN = 5,      /* trigger threshold, percent */
     IN_RANGE_TRIGGER_MAX = 95,
-    IN_RANGE_RENDER_SCALE_MAX = 200, /* render scale, percent: the Enhanced edition's top */
     IN_WHEEL_KEY_MAX = 2,          /* hold, toggle, off */
     IN_LOOK_CURVE_MAX = 2          /* linear, precise, dynamic */
 };

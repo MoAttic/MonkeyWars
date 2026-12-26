@@ -21,14 +21,13 @@ static bool sys_world_smooth(int on) {
     return true;
 }
 
-/* A window mode alone: the size and the render scale stay as they are (zero keeps them). */
+/* A window mode alone: the size stays as it is (zero keeps it). */
 static bool sys_window_mode(int mode) {
     if (mode < SYS_WINDOW_WINDOWED || mode > SYS_WINDOW_FULLSCREEN)
         return false;
-    const Sys_DisplayRequest request = {.mode = (Sys_WindowMode)mode, .width = 0, .height = 0, .scale = 0.0f};
-    float applied = 0.0f;
+    const Sys_DisplayRequest request = {.mode = (Sys_WindowMode)mode, .width = 0, .height = 0};
     char error[128];
-    return Sys_ApplyDisplay(&request, &applied, error, sizeof error);
+    return Sys_ApplyDisplay(&request, error, sizeof error);
 }
 
 /* The platform's hook takes the SDL event by its own type. The host hands it on as the platform made it. */

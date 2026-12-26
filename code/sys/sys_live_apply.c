@@ -30,16 +30,14 @@ static bool refuse(char *error, size_t capacity, const char *what, const char *c
  * @return True when every cvar is registered and the window size is positive on both sides or 0 on both (automatic).
  */
 bool SysLive_ReadDisplay(const MoTechCvarRegistry *cvars, SysDisplay *out) {
-    int width, height, mode, scale, aspect;
+    int width, height, mode, aspect;
     if (!cvars || !out || Sys_CvarInt(cvars, SYS_CVAR_WINDOW_WIDTH, &width) ||
         Sys_CvarInt(cvars, SYS_CVAR_WINDOW_HEIGHT, &height) || Sys_CvarInt(cvars, SYS_CVAR_FULLSCREEN, &mode) ||
-        Sys_CvarInt(cvars, SYS_CVAR_RENDER_SCALE, &scale) || Sys_CvarInt(cvars, SYS_CVAR_ASPECT_RATIO, &aspect) ||
-        width < 0 || height < 0 || (width == 0) != (height == 0))
+        Sys_CvarInt(cvars, SYS_CVAR_ASPECT_RATIO, &aspect) || width < 0 || height < 0 || (width == 0) != (height == 0))
         return false;
     *out = (SysDisplay){.width = (unsigned)width,
                         .height = (unsigned)height,
                         .mode = mode,
-                        .render_scale = scale,
                         .aspect_ratio = aspect};
     return true;
 }
@@ -117,7 +115,7 @@ static bool apply_backend(const SysLivePlatform *platform, const MoTechCvarRegis
 }
 
 /**
- * Applies the display domain: the monitor, the window mode, the size, the render scale and its filter.
+ * Applies the display domain: the monitor, the window mode, the size and the output filter.
  *
  * @param platform The platform calls.
  * @param cvars Registry that holds the settings.
@@ -139,10 +137,8 @@ static bool apply_display(const SysLivePlatform *platform, const MoTechCvarRegis
         return refuse(error, capacity, what, cause);
     }
     if (!platform->display(platform->user, &want, &got, cause, sizeof cause)) {
-        (void)snprintf(what, sizeof what, "display %s %ux%u scale %d", want.mode == 0 ? "windowed"
-                                                                      : want.mode == 1 ? "borderless"
-                                                                                       : "fullscreen",
-                       want.width, want.height, want.render_scale);
+        (void)snprintf(what, sizeof what, "display %s %ux%u",
+                       want.mode == 0 ? "windowed" : want.mode == 1 ? "borderless" : "fullscreen", want.width, want.height);
         return refuse(error, capacity, what, cause);
     }
     platform->scale_smooth(platform->user, smooth != 0);

@@ -26,6 +26,7 @@
 #include "../screens/console_page.h"
 #include "../portrait_key.h"
 #include "../bay_fit.h"
+#include "../bay_motion.h"
 #include "../screens/match_ids.h"
 #include "../screens/pause_ids.h"
 #include "../screens/select_state.h"
@@ -234,6 +235,8 @@ static void open_page(int owner) {
     Test_Check(UI_ScreenOpen(owner) == MOTECH_OK, "the page opens");
     for (int i = 0; i < 2 * MWUI_OPEN_TICKS + MWUI_LATE_TICKS; i++) /* until the late pictures are whole */
         UI_SceneTick(nullptr);
+    for (int i = 0; i < 2 * BAY_OPEN_TICKS; i++) /* until the bays stand */
+        Test_Check(UI_SelectTick() == MOTECH_OK, "the bays move");
 }
 
 /**
@@ -464,16 +467,17 @@ static void check_bay_crop(void) {
 }
 
 /**
- * A wider bay of character select grows over its rack from the edge it stands at. The steel is cut around it, so the page draws
- * nothing in it, and the bays of the other pages keep their width.
+ * With the enhanced menus on the bays of character select stand twice as wide. They grow over their racks from the edge they
+ * stand at, the steel is cut around them, and the player's badge stands in the corner of each bay on the side of the grid. The
+ * change is a slide from the menu before, and with the option off every bay is the cartridge's.
  */
 static void check_wide_bays(const UI_Assets *assets) {
-    static const int widths[] = {0, 100, 150, 200};
+    static const bool enhanced[] = {false, true, false};
     static const char *const badges[][3] = UI_ART_COSTUMES;
     s_game = (UI_SelectState){0};
-    for (size_t k = 0; k < sizeof widths / sizeof widths[0]; k++) {
-        const int percent = widths[k] > 100 ? widths[k] : 100;
-        s_game.bay_width = widths[k];
+    for (size_t k = 0; k < sizeof enhanced / sizeof enhanced[0]; k++) {
+        const int percent = enhanced[k] ? BAY_WIDTH_WIDE : BAY_WIDTH_CLASSIC;
+        s_game.enhanced = enhanced[k];
         for (int i = 0; i < UI_SELECT_PLAYERS; i++) {
             s_game.seat[i].seated = true;
             s_game.seat[i].costumes = 1;
@@ -483,24 +487,58 @@ static void check_wide_bays(const UI_Assets *assets) {
         const float cell = 1080.0f / 222.0f;
         float bays = 0.0f;
         for (int i = 0; i < UI_SELECT_PLAYERS; i++) {
-            MwuiRect bay, loadout;
+            MwuiRect bay, tree;
             Test_Check(UI_SelectViewportRect(UI_SELECT_ID_CHARACTER_VIEW + i, 1920.0f, 1080.0f, &bay) == MOTECH_OK &&
-                           UI_SelectViewportRect(UI_SELECT_ID_EQUIP_VIEW + i, 1920.0f, 1080.0f, &loadout) == MOTECH_OK,
+                           UI_SelectViewportRect(UI_SELECT_ID_TREE_VIEW + i, 1920.0f, 1080.0f, &tree) == MOTECH_OK,
                        "both pages have their bays");
-            Test_Check(i % 2 ? bay.x1 == loadout.x1 : bay.x0 == loadout.x0, "a bay stays at its edge of the page");
-            Test_Check(bay.y0 == loadout.y0 && bay.y1 == loadout.y1, "and as tall as it was");
-            Test_Check(fabsf((bay.x1 - bay.x0) / (loadout.x1 - loadout.x0) - (float)percent / 100.0f) < 0.02f, "and is as wide as asked");
+            Test_Check(bay.y0 == tree.y0 && bay.y1 == tree.y1, "a bay is as tall as it was");
+            Test_Check(fabsf((bay.x1 - bay.x0) / (tree.x1 - tree.x0) - (float)percent / 100.0f) < 0.02f, "and is as wide as asked");
             bays += i % 2 ? 0.0f : (bay.x1 - bay.x0) * (bay.y1 - bay.y0);
-            const MwuiRect badge = s_drawn.span[picture_of(badges[i][0])];
-            const MwuiRect console = s_drawn.span[picture_of(i % 2 ? UI_ART_CONSOLE_RIGHT : UI_ART_CONSOLE_LEFT)];
-            Test_Check(i % 2 ? badge.x1 <= bay.x0 : badge.x0 >= bay.x1, "the badge stands beside the bay and never on it");
-            Test_Check(badge.x0 >= console.x0 && badge.x1 <= console.x1, "and on the steel");
+            if (percent == BAY_WIDTH_WIDE) {
+                /* four units in from the top and from the side of the grid */
+                const MwuiRect badge = s_drawn.span[picture_of(badges[i][0])];
+                const float in = i % 2 ? badge.x0 - bay.x0 : bay.x1 - badge.x1;
+                Test_Check(fabsf(in - 4.0f * cell) < 1.1f && fabsf(badge.y0 - bay.y0 - 4.0f * cell) < 1.1f, "the badge is docked in its corner");
+                Test_Check(fabsf(badge.x1 - badge.x0 - 10.0f * cell) < 1.1f && fabsf(badge.y1 - badge.y0 - 10.0f * cell) < 1.1f, "and is square");
+            }
         }
         const float steel = s_drawn.area[picture_of(UI_ART_CONSOLE_LEFT)], whole = 100.0f * 217.0f * cell * cell;
         Test_Check(fabsf(steel - (percent > 100 ? whole - bays : whole)) < 0.01f * whole, "the steel is cut around a wider bay and nowhere else");
         Test_Check((s_drawn.picture[picture_of(UI_ART_RACK_LEFT_UPPER)] == 0) == (percent > 100), "which has no rack beside it");
     }
+
+    /* From weapon select to character select the bays slide open once the doors have shut, and the badge goes with them. */
+    s_game.enhanced = true;
+    for (int i = 0; i < UI_SELECT_PLAYERS; i++) {
+        s_game.seat[i].costumes = 3;
+        s_game.loadout[i] = (UI_SelectLoadout){.seated = true, .choosing = true, .badge = {169, 171, 179, 154, 152}};
+    }
+    open_page(UI_SELECT_OWNER_EQUIPMENT);
+    MwuiRect before, now;
+    Test_Check(UI_SelectViewportRect(UI_SELECT_ID_EQUIP_VIEW, 1920.0f, 1080.0f, &before) == MOTECH_OK, "weapon select has its bays");
+    UI_ScreenReset();
+    UI_SceneClearAll();
+    Test_Check(UI_ScreenOpen(UI_SELECT_OWNER_CHARACTER) == MOTECH_OK && UI_SelectTick() == MOTECH_OK &&
+                   UI_SelectViewportRect(UI_SELECT_ID_CHARACTER_VIEW, 1920.0f, 1080.0f, &now) == MOTECH_OK &&
+                   now.x1 - now.x0 == before.x1 - before.x0,
+               "the bays wait for the doors");
+    for (int i = 0; i < 2 * MWUI_OPEN_TICKS + MWUI_LATE_TICKS; i++)
+        UI_SceneTick(nullptr);
+    int slid = 0;
+    for (int i = 0; i < 2 * BAY_OPEN_TICKS; i++) {
+        const float width = now.x1 - now.x0;
+        Test_Check(UI_SelectTick() == MOTECH_OK && UI_SelectViewportRect(UI_SELECT_ID_CHARACTER_VIEW, 1920.0f, 1080.0f, &now) == MOTECH_OK &&
+                       now.x1 - now.x0 >= width,
+                   "a bay only opens");
+        slid += now.x1 - now.x0 > width;
+        memset(&s_drawn, 0, sizeof s_drawn);
+        Test_Check(UI_SceneEmit(assets, &k_api, 1920.0f, 1080.0f) == MOTECH_OK, "the page draws while it slides");
+        const MwuiRect badge = s_drawn.span[picture_of(badges[0][0])];
+        Test_Check(badge.x1 < now.x1 && badge.x1 > now.x1 - 6.0f * 1080.0f / 222.0f, "the badge rides with the pillar");
+    }
+    Test_Check(slid >= 4 && fabsf((now.x1 - now.x0) / (before.x1 - before.x0) - 2.0f) < 0.02f, "it is a slide and ends twice as wide");
     s_game = (UI_SelectState){0};
+    open_page(UI_SELECT_OWNER_CHARACTER);
 }
 
 /** Checks that a picture was drawn over exactly some cells of a select page, to the pixel. */
@@ -632,7 +670,7 @@ static void check_characters(const UI_Assets *assets) {
     Test_Check(shows("0035") && shows("0022") && shows("0032") && shows("0027") && shows(UI_ART_PORTRAIT_RANDOM) && !shows("0021"),
                "the unlocked characters and the question mark have their portraits and a locked one has none");
     Test_Check(shows(cursors[0]) && !shows(cursors[1]), "each seated player has a cursor");
-    Test_Check(s_drawn.part[160] == 35 && s_drawn.part[161] == 255 && s_drawn.part[156] == 35, "the worn costume is lit");
+    Test_Check(s_drawn.alphas[160][35] && s_drawn.part[161] == 255 && s_drawn.part[156] == 35, "the worn costume is lit");
     check_view(UI_SELECT_ID_CHARACTER_VIEW);
     UI_SceneRow row;
     Test_Check(!row_of(UI_SELECT_ID_CHARACTER_VIEW + 1, &row), "a free seat has glass and no 3D");

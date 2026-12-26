@@ -40,11 +40,6 @@ enum { PAGE_SPARE_RIGHT = 12 };
 #define PAGE_PICTURE(key, bx, by, bw, bh)                                                                               \
     {.kind = MWUI_IMAGE, .text_key = (key), .fit = MWUI_FIT_STRETCH, .cells = {(bx), (by), (bw), (bh)}}
 
-/** The glow on an edge of a box. It carries scanlines of its own, so it is blended as they are and runs on into them. */
-#define PAGE_GLOW(key, bx, by, bw, bh)                                                                                  \
-    {.kind = MWUI_IMAGE, .text_key = (key), .fit = MWUI_FIT_STRETCH, .alpha = PAGE_SCAN_ALPHA,                          \
-     .cells = {(bx), (by), (bw), (bh)}}
-
 /** The dark glass of a bay: a shade with scanlines over it. */
 #define PAGE_BAY_GLASS(bx, by, bw, bh)                                                                                  \
     {.kind = MWUI_FILL, .alpha = PAGE_GLASS_ALPHA, .cells = {(bx), (by), (bw), (bh)}},                                  \

@@ -43,13 +43,13 @@ static int pak_leave(int (*next)(void))
 /**
  * Tells whether a row is a player of the card that a one player trial can load.
  * @param id Row id.
- * @return True for a profile with a name on the profile list of a trial. An empty profile opens the name entry instead.
+ * @return True for a player of the card whose row shows LOAD. Any other option is an action of the page.
  */
 static bool pak_loads_player(int id)
 {
     const PakState *state = Pak_State();
-    return state->trials && state->page == PAK_PAGE_PROFILES && state->profile_ok && id >= PAK_ID_PROFILE &&
-           id < PAK_ID_PROFILE + PAK_PROFILES && state->profile_names[id - PAK_ID_PROFILE][0] != 0;
+    return state->page == PAK_PAGE_CARD && state->profile_ok && id >= PAK_ID_PROFILE && id < PAK_ID_PROFILE + PAK_PROFILES &&
+           Pak_Option(id - PAK_ID_PROFILE) == PAK_OPTION_LOAD;
 }
 
 /**
@@ -74,6 +74,32 @@ static int pak_load_player(int profile)
 }
 
 /**
+ * Tells whether an action comes from a controller the page listens to.
+ * @param action The action.
+ * @return False for another controller while a name or a question is up.
+ */
+static bool pak_hears(const MwuiAction *action)
+{
+    const PakState *state = Pak_State();
+    return state->seat == PAK_ANY_SEAT || state->seat == action->seat;
+}
+
+/**
+ * Does an action of a page, and keeps a name or a question it opens to the controller that opened it.
+ * @param action The action.
+ * @param delta Plus or minus one for a turned row, zero for a press.
+ * @return The status of the action.
+ */
+static int pak_act(const MwuiAction *action, int delta)
+{
+    const int status = Pak_Act(action->id, delta);
+    PakState *state = Pak_State();
+    if (state->seat == PAK_ANY_SEAT && (state->page == PAK_PAGE_NAME || state->page == PAK_PAGE_ASK))
+        state->seat = action->seat;
+    return status;
+}
+
+/**
  * Handles one declarative action of the Controller Pak pages.
  * @param owner Screen owner identifier, 19 or 29.
  * @param action Solved menu action from UI_ScreenInput.
@@ -85,20 +111,23 @@ int G_MenuPakAction(int owner, const MwuiAction *action)
         return MOTECH_ERR_INVALID;
     if (owner != PAK_OWNER_PAGES && owner != PAK_OWNER_DIALOG)
         return MOTECH_ERR_NOT_FOUND;
+    if (!pak_hears(action))
+        return MOTECH_OK;
     switch (action->kind) {
     case MWUI_ACT_NONE:
         return MOTECH_OK;
     case MWUI_ACT_FOCUS:
-        Pak_State()->focus = action->id;
+        Pak_Focus(action->id);
         return MOTECH_OK;
     case MWUI_ACT_ACTIVATE:
-        if (action->id == PAK_ID_CONTINUE && Pak_State()->trials && Pak_State()->page == PAK_PAGE_SLOTS)
+        if (action->id == PAK_ID_CONTINUE && Pak_State()->trials && Pak_State()->page == PAK_PAGE_CARD)
             return pak_leave(G_MenuOpenCharacterSelect);
+        Pak_Focus(action->id); /* a press of the pointer lands on a row the cursor was not on */
         if (pak_loads_player(action->id))
             return pak_load_player(action->id - PAK_ID_PROFILE);
-        return Pak_Act(action->id, 0);
+        return pak_act(action, 0);
     case MWUI_ACT_ADJUST:
-        return Pak_Act(action->id, action->delta);
+        return pak_act(action, action->delta);
     case MWUI_ACT_BACK:
         return Pak_Back();
     case MWUI_ACT_LEVEL:

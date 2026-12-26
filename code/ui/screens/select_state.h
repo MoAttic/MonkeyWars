@@ -104,9 +104,7 @@ typedef struct UI_SelectState {
     int bot; /* the bot the join page edits */
     bool open[UI_SELECT_ROSTER]; /* the characters the profiles unlocked */
     UI_SelectSeat seat[UI_SELECT_PLAYERS];
-    /* The width of the fighter bays of the character screen in percent of the cartridge's, up to 200. Anything under 100 is the
-     * cartridge's own. The bay, its scissor, its camera and the framing of the fighter all follow it. */
-    int bay_width;
+    bool enhanced; /* the enhanced menus are on, which make the fighter bays of the character screen twice as wide */
     /* Where the cursor of each player stands on the character screen when it is not on that player's character:
      * UI_SELECT_ID_CHARACTER_RANDOM or UI_SELECT_ID_CHARACTER_COSTUME, else UI_SELECT_ID_NONE. The game side keeps it. */
     int cursor[UI_SELECT_PLAYERS];
@@ -139,6 +137,18 @@ static inline int UI_SelectPackShown(const UI_SelectState *state) {
  * @return The state, never null.
  */
 UI_SelectState *UI_SelectStateGet(void);
+
+/**
+ * Hands the fighter bays to a menu, which sets their width and how they get there. Every build of a menu with bays calls it.
+ * @param owner UI_SELECT_OWNER_CHARACTER or UI_SELECT_OWNER_EQUIPMENT.
+ */
+void UI_SelectBaysTake(int owner);
+
+/**
+ * Moves the fighter bays by one menu tick once the doors of their menu have shut, and builds the menu again while they move.
+ * @return MOTECH_OK, or the refusal of the refresh.
+ */
+int UI_SelectTick(void);
 
 /**
  * Copies the game state a select screen shows. The game side defines it and every build of a select tree calls it, so a tree

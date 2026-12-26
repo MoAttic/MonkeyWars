@@ -101,9 +101,8 @@ int main(void) {
 
     /* Display. */
     char error[64];
-    float applied = 0.0f;
-    const Sys_DisplayRequest ask = {.mode = SYS_WINDOW_WINDOWED, .width = 1280, .height = 720, .scale = 1.5f};
-    check(R_HostDisplay(host, &ask, &applied, error, sizeof error) && applied == 1.5f, "a display change applies");
+    const Sys_DisplayRequest ask = {.mode = SYS_WINDOW_WINDOWED, .width = 1280, .height = 720};
+    check(R_HostDisplay(host, &ask, error, sizeof error), "a display change applies");
     R_HostTarget(host, &w, &h);
     check(w == 1280 && h == 720, "the target follows the window");
     uint32_t ww = 0, wh = 0, rw = 0, rh = 0;
@@ -113,7 +112,7 @@ int main(void) {
           "the window and the render target sizes are told apart");
     host_fake.render_w = host_fake.render_h = 0;
     const Sys_DisplayRequest bad = {.width = 1};
-    check(!R_HostDisplay(host, &bad, &applied, error, sizeof error) && !strcmp(error, "refused"),
+    check(!R_HostDisplay(host, &bad, error, sizeof error) && !strcmp(error, "refused"),
           "a refused change says why");
     Sys_DisplayInfo info;
     check(R_HostInfo(host, &info) && info.refresh_hz == 144.0f, "the display info is the platform's");

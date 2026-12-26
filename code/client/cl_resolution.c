@@ -1,21 +1,19 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "cl_resolution.h"
-#include "input/in_ranges.h"
 #include <limits.h>
 #include <stdio.h>
 #include <string.h>
 
 static const char *const names[] = {
-    "r_windowWidth", "r_windowHeight", "r_fullscreen", "r_renderScale", CL_ASPECT_RATIO
+    "r_windowWidth", "r_windowHeight", "r_fullscreen", CL_ASPECT_RATIO
 };
 /* The display fields, in the order of names. */
-enum { FIELD_WIDTH, FIELD_HEIGHT, FIELD_FULLSCREEN, FIELD_RENDER_SCALE, FIELD_ASPECT_RATIO, DISPLAY_FIELDS };
+enum { FIELD_WIDTH, FIELD_HEIGHT, FIELD_FULLSCREEN, FIELD_ASPECT_RATIO, DISPLAY_FIELDS };
 _Static_assert(DISPLAY_FIELDS == sizeof names / sizeof names[0], "a name for each display field");
 static const int minimum[DISPLAY_FIELDS] = {[FIELD_WIDTH] = 1, [FIELD_HEIGHT] = 1, [FIELD_FULLSCREEN] = CL_WIN_WINDOWED,
-                                            [FIELD_RENDER_SCALE] = 1, [FIELD_ASPECT_RATIO] = CL_ASPECT_AUTO};
+                                            [FIELD_ASPECT_RATIO] = CL_ASPECT_AUTO};
 static const int maximum[DISPLAY_FIELDS] = {[FIELD_WIDTH] = INT_MAX, [FIELD_HEIGHT] = INT_MAX,
                                             [FIELD_FULLSCREEN] = CL_WIN_FULLSCREEN,
-                                            [FIELD_RENDER_SCALE] = IN_RANGE_RENDER_SCALE_MAX,
                                             [FIELD_ASPECT_RATIO] = CL_ASPECT_MAX};
 
 /* Decimal integers only: no whitespace, signs, trailing text, NaN or overflow. */
@@ -51,21 +49,21 @@ static bool validate_cvar(void *context, const char *value) {
 static bool valid(const CL_Resolution *value) {
     if (!value)
         return false;
-    const int fields[] = {value->width, value->height, value->fullscreen, value->render_scale, value->aspect_ratio};
+    const int fields[] = {value->width, value->height, value->fullscreen, value->aspect_ratio};
     for (size_t i = 0; i < DISPLAY_FIELDS; ++i)
         if (fields[i] < minimum[i] || fields[i] > maximum[i])
             return false;
     return true;
 }
 
-/* Mode is a semantic choice; drawable dimensions and scale are host readbacks. */
+/* Mode is a semantic choice; drawable dimensions are host readbacks. */
 static bool realized(const CL_Resolution *requested, const CL_Resolution *effective) {
     return valid(effective) && effective->fullscreen == requested->fullscreen &&
            effective->aspect_ratio == requested->aspect_ratio;
 }
 
 static bool restored_display(const CL_Resolution *prior, const CL_Resolution *actual) {
-    return realized(prior, actual) && actual->render_scale == prior->render_scale &&
+    return realized(prior, actual) &&
            (prior->fullscreen != CL_WIN_WINDOWED ||
             (actual->width == prior->width && actual->height == prior->height));
 }
@@ -76,7 +74,7 @@ static void failure(CL_ResolutionSettings *settings, const char *message) {
 }
 
 static void archive(CL_ResolutionSettings *settings, const CL_Resolution *value) {
-    const int fields[] = {value->width, value->height, value->fullscreen, value->render_scale, value->aspect_ratio};
+    const int fields[] = {value->width, value->height, value->fullscreen, value->aspect_ratio};
     for (size_t i = 0; i < DISPLAY_FIELDS; ++i) {
         char text[16];
         (void)snprintf(text, sizeof text, "%d", fields[i]);
@@ -98,7 +96,7 @@ bool CL_ResolutionRead(CL_ResolutionSettings *settings, CL_Resolution *requested
             return false;
         }
     }
-    *requested = (CL_Resolution){fields[0], fields[1], fields[2], fields[3], fields[4]};
+    *requested = (CL_Resolution){fields[0], fields[1], fields[2], fields[3]};
     return true;
 }
 
@@ -163,8 +161,8 @@ bool CL_ResolutionApply(CL_ResolutionSettings *settings, const CL_Resolution *re
     settings->working = effective;
     settings->error[0] = '\0';
     char message[CL_RESOLUTION_MESSAGE];
-    (void)snprintf(message, sizeof message, "resolution: applied window=%dx%d fullscreen=%d renderScale=%d",
-                   effective.width, effective.height, effective.fullscreen, effective.render_scale);
+    (void)snprintf(message, sizeof message, "resolution: applied window=%dx%d fullscreen=%d",
+                   effective.width, effective.height, effective.fullscreen);
     motech_console_print(settings->console, message);
     return true;
 }
@@ -187,7 +185,8 @@ bool CL_ResolutionInit(CL_ResolutionSettings *settings, MoTechEngine *engine,
                                         .console = motech_engine_console(engine),
                                         .config = motech_engine_config(engine),
                                         .apply = apply, .context = context};
-    static const char *const defaults[] = {"640", "480", "2", "100", "0"};
+    static const char *const defaults[] = {"640", "480", "2", "0"};
+    static_assert(sizeof defaults == sizeof names, "a default for each display field");
     for (size_t i = 0; i < DISPLAY_FIELDS; ++i) {
         const MoTechCvar *var = motech_cvar_register(settings->cvars, names[i], defaults[i], MOTECH_CVAR_ARCHIVE);
         if (!var || (var->flags & MOTECH_CVAR_READONLY) ||

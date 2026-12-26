@@ -1,10 +1,11 @@
 /**
- * @module Option reads the game code shares: the weapon model detail and the frame rate counter.
+ * @module Option reads the game code shares: the weapon model detail, the censored models and the frame rate counter.
  */
 #include "PORT/GAME_OPTIONS.H"
 
 #include <stdint.h>
 
+#include "PORT/CENSORED_EFFECTS.H"
 #include "PORT/GAME_LOOP.H"
 
 enum { WEAPON_MODELS_HIGH = 0, WEAPON_MODELS_ORIGINAL = 1, WEAPON_MODELS_LOW = 2 };
@@ -27,6 +28,10 @@ int use_hd_actor_weapon_models(int computer, int player_weapon_class_mode) {
         return use_hd_weapon_models(player_weapon_class_mode);
     }
     return G_OptionInt("g_weaponModels") == WEAPON_MODELS_HIGH;
+}
+
+int G_CensorsEffect(int kind) {
+    return (Censored_IsAttachedEffect(kind) || Censored_IsAnimationVariant(kind)) && G_OptionToggle("g_censoredModels");
 }
 
 int G_HudFrameRate(void) {

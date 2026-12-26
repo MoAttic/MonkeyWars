@@ -108,13 +108,12 @@ void R_HostQuit(R_Host *host) {
         host->quit = true;
 }
 
-bool R_HostDisplay(R_Host *host, const Sys_DisplayRequest *request, float *applied_scale, char *error,
-                              size_t error_size) {
+bool R_HostDisplay(R_Host *host, const Sys_DisplayRequest *request, char *error, size_t error_size) {
     if (error && error_size)
         error[0] = '\0';
     if (!host || !request || !host->sys.apply_display)
         return false;
-    return host->sys.apply_display(request, applied_scale, error, error_size);
+    return host->sys.apply_display(request, error, error_size);
 }
 
 bool R_HostInfo(R_Host *host, Sys_DisplayInfo *info) {

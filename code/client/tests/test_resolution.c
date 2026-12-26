@@ -55,7 +55,7 @@ static void capture(void *user, const char *text) {
     (void)snprintf(host->last, sizeof host->last, "%s", text);
 }
 
-static const CL_Resolution start = {640, 480, CL_WIN_WINDOWED, 100, CL_ASPECT_AUTO};
+static const CL_Resolution start = {640, 480, CL_WIN_WINDOWED, CL_ASPECT_AUTO};
 
 static void open_rig(Rig *rig) {
     *rig = (Rig){.engine = motech_engine_create(nullptr)};
@@ -80,7 +80,7 @@ static void set(const Rig *rig, const char *name, const char *text) {
 
 static bool same(const CL_Resolution *a, const CL_Resolution *b) {
     return a->width == b->width && a->height == b->height && a->fullscreen == b->fullscreen &&
-           a->render_scale == b->render_scale && a->aspect_ratio == b->aspect_ratio;
+           a->aspect_ratio == b->aspect_ratio;
 }
 
 static void refused_init(void) {
@@ -96,10 +96,10 @@ static void refused_init(void) {
 
 static void any_size(void) {
     static const CL_Resolution sizes[] = {
-        {20000, 10984, CL_WIN_WINDOWED, 100, CL_ASPECT_AUTO},
-        {1337, 777, CL_WIN_BORDERLESS, 37, CL_ASPECT_16_9},
-        {419, 1999, CL_WIN_FULLSCREEN, 200, CL_ASPECT_21_9},
-        {INT_MAX, 1, CL_WIN_WINDOWED, 1, CL_ASPECT_4_3},
+        {20000, 10984, CL_WIN_WINDOWED, CL_ASPECT_AUTO},
+        {1337, 777, CL_WIN_BORDERLESS, CL_ASPECT_16_9},
+        {419, 1999, CL_WIN_FULLSCREEN, CL_ASPECT_21_9},
+        {INT_MAX, 1, CL_WIN_WINDOWED, CL_ASPECT_4_3},
     };
     Rig rig;
     open_rig(&rig);
@@ -135,8 +135,6 @@ static void invalid_input(void) {
     for (size_t i = 0; i < sizeof bad / sizeof bad[0]; ++i)
         Test_Check(!CL_ResolutionValidate("r_windowWidth", bad[i]), "a bad width is refused");
     Test_Check(CL_ResolutionValidate("r_windowWidth", "2147483647"), "the largest int is a width");
-    Test_Check(CL_ResolutionValidate("r_renderScale", "200") && !CL_ResolutionValidate("r_renderScale", "201"),
-               "the render scale stops at 200");
     Test_Check(CL_ResolutionValidate("r_fullscreen", "2") && !CL_ResolutionValidate("r_fullscreen", "3"),
                "three window modes");
     Test_Check(CL_ResolutionValidate(CL_ASPECT_RATIO, "4") && !CL_ResolutionValidate(CL_ASPECT_RATIO, "5"),
@@ -147,7 +145,7 @@ static void invalid_input(void) {
 
     Rig rig;
     open_rig(&rig);
-    const CL_Resolution zero = {0, 480, CL_WIN_WINDOWED, 100, CL_ASPECT_AUTO};
+    const CL_Resolution zero = {0, 480, CL_WIN_WINDOWED, CL_ASPECT_AUTO};
     Test_Check(!CL_ResolutionApply(&rig.settings, &zero) && rig.host.applies == 0, "a zero width applies nothing");
     Test_Check(motech_cvar_set(motech_engine_cvars(rig.engine), "r_windowHeight", "0") != MOTECH_OK,
                "the cvar refuses a zero height");
@@ -164,7 +162,7 @@ static void invalid_input(void) {
 }
 
 static void failures(void) {
-    const CL_Resolution wanted = {1337, 777, CL_WIN_WINDOWED, 100, CL_ASPECT_AUTO};
+    const CL_Resolution wanted = {1337, 777, CL_WIN_WINDOWED, CL_ASPECT_AUTO};
     Rig rig;
 
     open_rig(&rig);

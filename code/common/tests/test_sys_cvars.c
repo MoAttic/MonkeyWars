@@ -108,12 +108,14 @@ int main(void) {
     Test_Check(takes(registry, "g_weaponModels", "0") && takes(registry, "g_weaponModels", "1") &&
                    takes(registry, "g_weaponModels", "2") && !takes(registry, "g_weaponModels", "3"),
                "weapon models accept high (0), original (1) and low (2)");
-    int bay_width = 0;
-    Test_Check(Sys_CvarInt(registry, "g_selectBayWidth", &bay_width) == MOTECH_OK && bay_width == 200,
-               "a bay of character select is twice as wide as the cartridge's by default");
-    Test_Check(takes(registry, "g_selectBayWidth", "100") &&takes(registry, "g_selectBayWidth", "200") &&
-                   !takes(registry, "g_selectBayWidth", "99") && !takes(registry, "g_selectBayWidth", "201"),
-               "a bay of character select is as wide as the cartridge's or up to twice as wide");
+    int enhanced = 0;
+    Test_Check(Sys_CvarInt(registry, SYS_CVAR_ENHANCED_MENUS, &enhanced) == MOTECH_OK && enhanced == 1,
+               "the enhanced menus are on by default");
+    Test_Check(takes(registry, SYS_CVAR_ENHANCED_MENUS, "0") && !takes(registry, SYS_CVAR_ENHANCED_MENUS, "2"),
+               "the enhanced menus are a toggle");
+    static const char *const gone[] = {"r_renderScale", "com_expansionPak", "ui_smoothFilter", "g_selectBayWidth"};
+    for (size_t i = 0; i < sizeof gone / sizeof gone[0]; ++i)
+        Test_Check(motech_cvar_find(registry, gone[i]) == nullptr, gone[i]);
     Test_Check(takes(registry, "g_bloodColor", "2") && takes(registry, "g_bloodColor", "") && !takes(registry, "g_bloodColor", "3"),
                "a game setting is empty or in range");
     int layout = -1;

@@ -162,7 +162,6 @@ static void window_sizes(void) {
     for (size_t i = 0; i < sizeof refused / sizeof refused[0]; ++i)
         Test_Check(!CL_ResolutionValidate("r_windowWidth", refused[i]), refused[i]);
     Test_Check(!CL_ResolutionValidate("r_fullscreen", "9") &&
-                   !CL_ResolutionValidate("r_renderScale", "0") &&
                    !CL_ResolutionValidate(NULL, "1") &&
                    !CL_ResolutionValidate("r_windowWidth", NULL),
                "other fields");

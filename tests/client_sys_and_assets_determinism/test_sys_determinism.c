@@ -17,7 +17,7 @@
 
 static void cvar_scenario(Digest *d, unsigned run) {
     static const char *const names[] = {"r_windowWidth", "r_windowHeight", "r_fpsCap",
-                                        "r_fpsUnlock",   "r_renderScale",  "r_renderer",
+                                        "r_fpsUnlock",   "r_renderLines",  "r_renderer",
                                         "r_fov",         "g_language",     "fs_game",
                                         "net_name",      "net_port",       "com_workerThreads"};
     static const char *const values[] = {"0",    "1",     "37",   "60",    "419",    "777",

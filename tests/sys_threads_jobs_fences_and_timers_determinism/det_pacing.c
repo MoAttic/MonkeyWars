@@ -76,7 +76,7 @@ FAKE(void, Sys_CrashSetGraphics, const char *driver, const char *renderer) {
 FAKE(void, Sys_CrashFrame, void) {}
 FAKE(bool, SysLive_ReadDisplay, const MoTechCvarRegistry *cvars, SysDisplay *out) {
     (void)cvars;
-    *out = (SysDisplay){.width = 1337, .height = 777, .render_scale = 100};
+    *out = (SysDisplay){.width = 1337, .height = 777};
     return true;
 }
 FAKE(bool, SysLive_ReadPresentation, const MoTechCvarRegistry *cvars, SysPresentation *out) {

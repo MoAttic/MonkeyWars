@@ -415,17 +415,17 @@ static void resolution_hostile(void) {
     Test_Check(!CL_ResolutionApply(&settings, nullptr) && resolution_calls == 0,
                "nothing confirmed yet");
     Test_Check(!CL_ResolutionConfirm(&settings, nullptr), "no display to confirm");
-    const CL_Resolution odd = {1337, 777, CL_WIN_WINDOWED, 100, CL_ASPECT_AUTO};
+    const CL_Resolution odd = {1337, 777, CL_WIN_WINDOWED, CL_ASPECT_AUTO};
     Test_Check(CL_ResolutionConfirm(&settings, &odd), "an odd size");
     CL_Resolution hostile = odd;
     hostile.width = INT_MIN;
     Test_Check(!CL_ResolutionApply(&settings, &hostile) && resolution_calls == 0,
                "a negative width");
     hostile = odd;
-    hostile.render_scale = INT_MAX;
+    hostile.aspect_ratio = INT_MAX;
     Test_Check(!CL_ResolutionApply(&settings, &hostile) && resolution_calls == 0,
-               "a scale past the top");
-    const CL_Resolution tall = {419, 1999, CL_WIN_WINDOWED, 1, CL_ASPECT_MAX};
+               "an aspect ratio past the top");
+    const CL_Resolution tall = {419, 1999, CL_WIN_WINDOWED, CL_ASPECT_MAX};
     Test_Check(!CL_ResolutionApply(&settings, &tall) && resolution_calls == 1 &&
                    strlen(settings.error) == sizeof settings.error - 1 &&
                    settings.working.width == 1337,

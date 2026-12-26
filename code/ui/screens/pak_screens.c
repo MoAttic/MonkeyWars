@@ -1,10 +1,10 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The five Controller Pak page trees of screens 19 and 29, built over the per player Controller Pak model.
+ * @module The Controller Pak pages of screens 19 and 29, built over the per player Controller Pak model.
  *
- * Every page is the cartridge's page 19: the rock in the dark, the steel band with its box in the middle and one quarter of
- * the screen for each player, where the list, the name and the questions of that player's card stand. Every box is in cells
- * of the menu grid, read from page 19 of the menu resource archive.
+ * Every page is one pane of glass in the middle of the scaled rock, in the look of the options, and every page has the same size,
+ * so the pane never jumps. The card page shows the card of one player at a time and a selector over it reaches the others, so
+ * nothing in it counts on four of them.
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -12,28 +12,24 @@
 
 #include "input/in_pak.h"
 #include "motech/status.h"
-#include "ui/prompt_line.h"
-#include "ui/screens/console_page.h"
 #include "ui/screens/pak_boot.h"
 #include "ui/screens/pak_pages.h"
 #include "ui/screens/rom_text.h"
 #include "ui/ui_screen.h"
 
-enum { MAX_NODES = 56, TEXT_RING = 48, TEXT_BYTES = 96, MESSAGE_LINES = 5, MESSAGE_LINE_CHARS = 16 };
+enum { MAX_NODES = 12, TEXT_RING = 24, TEXT_BYTES = 96, MESSAGE_LINES = 3, MESSAGE_LINE_CHARS = 26, NAME_NODES = 1 + 2 * PAK_NAME_CHARS };
 
-/** The size of a quarter's column of words, a row of it and the room its words take. */
-#define QUARTER_W 70.0f
-#define ROW_H 8.0f
-
-/** The fills, scanlines and band reach this far past the page on both sides, so a wide window has no bare rock beside it. */
-#define WIDE_X (-160.0f)
-#define WIDE_W 604.0f
+/** The pane, the room that sets GO BACK apart and the row of the name, in design units. */
+#define PANE_W 260.0f
+#define PANE_H 172.8f
+#define BACK_GAP 3.8f
+#define NAME_H 20.0f
 
 /** The nodes of one page. A page that closes and the one that follows it are drawn at once, so each keeps its own. */
 typedef struct PageNodes {
     MwuiNode node[MAX_NODES];
     int count;
-    MwuiNode pages[2];
+    MwuiNode name[NAME_NODES];
     MwuiNode root;
 } PageNodes;
 
@@ -41,32 +37,6 @@ static PageNodes s_pages[PAK_PAGE_COUNT];
 static PageNodes *s_page;
 static char ring[TEXT_RING][TEXT_BYTES];
 static int ring_at;
-
-/** The rock in the dark, the glow of the middle box, the scanlines and the steel band over all of it. */
-static const MwuiNode k_frame[] = {
-    {.kind = MWUI_FILL, .alpha = 235, .fade_down = 1, .cells = {WIDE_X, 0, WIDE_W, 109}},
-    {.kind = MWUI_FILL, .alpha = 235, .fade_down = -1, .cells = {WIDE_X, 109, WIDE_W, 113}},
-    /* The scanlines stand around the glow, which carries its own. */
-    PAGE_SCANLINES(WIDE_X, 0, 92 - WIDE_X, 222),
-    PAGE_SCANLINES(92, 0, 22, 54),
-    PAGE_SCANLINES(92, 166, 22, 56),
-    PAGE_SCANLINES(114, 0, 58, 222),
-    PAGE_SCANLINES(172, 0, 22, 52),
-    PAGE_SCANLINES(172, 164, 22, 58),
-    PAGE_SCANLINES(194, 0, WIDE_X + WIDE_W - 194, 222),
-    PAGE_GLOW(UI_ART_BAND_GLOW_LEFT, 92, 54, 22, 111),
-    PAGE_GLOW(UI_ART_BAND_GLOW_RIGHT, 172, 52, 22, 111),
-    PAGE_PICTURE(UI_ART_BAND_LEFT, -2, 52, 150, 114),
-    PAGE_PICTURE(UI_ART_BAND_RIGHT, 138, 52, 150, 114),
-    /* The band runs on to the sides of a wide window from the outer column of each half. */
-    {.kind = MWUI_IMAGE, .text_key = UI_ART_BAND_LEFT, .fit = MWUI_FIT_STRETCH, .part = {0, 0, 1, 114},
-     .cells = {WIDE_X, 52, -2 - WIDE_X, 114}},
-    {.kind = MWUI_IMAGE, .text_key = UI_ART_BAND_RIGHT, .fit = MWUI_FIT_STRETCH, .part = {149, 0, 1, 114},
-     .cells = {288, 52, WIDE_X + WIDE_W - 288, 114}},
-};
-
-/** The corner of each player's quarter. */
-static const MwuiCells k_quarter[PAK_SLOTS] = {{12, 19, 0, 0}, {204, 19, 0, 0}, {12, 122, 0, 0}, {204, 122, 0, 0}};
 
 /**
  * Appends one node to the page.
@@ -82,40 +52,28 @@ static void add(MwuiNode node)
 }
 
 /**
- * Appends words of the thin gold font.
+ * Appends a line of words.
  * @param key The text key.
- * @param id The row the words are a part of and light up with, 0 for none.
- * @param place Where the words stand in the box.
- * @param cells The box.
  */
-static void add_words(const char *key, int id, MwuiAlign place, MwuiCells cells)
+static void add_words(const char *key)
 {
-    add((MwuiNode){.kind = MWUI_LABEL, .id = id, .text_key = key, .bare = 1, .thin = 1, .bank = UI_FONT_STYLE_THIN_GOLD,
-                   .align = place, .cells = cells});
+    add((MwuiNode){.kind = MWUI_LABEL, .text_key = key});
 }
 
 /**
- * Appends a focusable row with centred words.
+ * Appends a row with one press.
  * @param id The row id.
  * @param key The text key.
- * @param cells The box.
- * @param step The rows around it, nullptr to take the nearest.
  */
-static void add_row(int id, const char *key, MwuiCells cells, const MwuiStep *step)
+static void add_row(int id, const char *key)
 {
-    add((MwuiNode){.kind = MWUI_BUTTON, .id = id, .cells = cells, .step = step});
-    add_words(key, id, MWUI_ALIGN_CENTRE, cells);
+    add((MwuiNode){.kind = MWUI_BUTTON, .id = id, .text_key = key});
 }
 
-/**
- * Gives a box of the quarter of the card now shown.
- * @param box The box in cells from the corner of the quarter.
- * @return The box on the page.
- */
-static MwuiCells at(MwuiCells box)
+/** Appends the room the page has left, which keeps the rows under it at the foot of the pane. */
+static void add_rest(void)
 {
-    const MwuiCells corner = k_quarter[Pak_State()->slot];
-    return (MwuiCells){corner.x + box.x, corner.y + box.y, box.w, box.h};
+    add((MwuiNode){.kind = MWUI_SPACER, .weight = 1.0f});
 }
 
 /**
@@ -137,37 +95,48 @@ static bool state_valid(const PakState *s)
 }
 
 /**
- * Appends a gold line or box.
- * @param cells The box.
+ * Finds the row the card page opens on: the loaded player, else the first one with a name, else the first empty one.
+ * @return The row, or 0 for a card with no such rows.
  */
-static void add_gold(MwuiCells cells)
+static int first_player(void)
 {
-    add((MwuiNode){.kind = MWUI_FILL, .gold = 1, .cells = cells});
+    const PakState *s = Pak_State();
+    if (!s->present || s->damaged || s->full)
+        return 0;
+    int named = 0;
+    for (int i = PAK_PROFILES - 1; i >= 0; --i)
+        named = s->profile_names[i][0] ? PAK_ID_PROFILE + i : named;
+    for (int i = 0; i < PAK_PROFILES; ++i)
+        if (s->profile_names[i][0] && Pak_Ticked(i))
+            return PAK_ID_PROFILE + i;
+    return named ? named : PAK_ID_PROFILE;
 }
 
 /**
  * Seals the page.
- * @param focus_id Receives the row the focus starts on: the one it stood on, or the first.
+ * @param opens The row the cursor opens on, or 0 for the first one.
+ * @param focus_id Receives the row the focus starts on: the one it stood on, or the one the page opens on.
  * @return The root.
  */
-static const MwuiNode *page_end(int *focus_id)
+static const MwuiNode *page_end(int opens, int *focus_id)
 {
     int first = 0;
     int chosen = 0;
     for (int i = 0; i < s_page->count; ++i) {
         const MwuiNode *node = &s_page->node[i];
-        if (node->kind == MWUI_LABEL || node->id == 0)
+        if (node->id == 0 || node->disabled)
             continue;
         if (first == 0)
             first = node->id;
         if (node->id == Pak_State()->focus)
             chosen = node->id;
     }
-    s_page->pages[0] = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(k_frame)};
-    s_page->pages[1] = (MwuiNode){.kind = MWUI_PAGE, .children = s_page->node, .child_count = s_page->count};
-    s_page->root = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(s_page->pages)};
-    if (focus_id)
-        *focus_id = chosen != 0 ? chosen : first;
+    s_page->root = (MwuiNode){.kind = MWUI_PANEL, .min_w = PANE_W, .min_h = PANE_H, .children = s_page->node,
+                              .child_count = s_page->count};
+    if (focus_id) {
+        *focus_id = chosen ? chosen : opens ? opens : first;
+        Pak_Focus(*focus_id); /* the option of a row follows the cursor, also to the row a page opens on */
+    }
     return &s_page->root;
 }
 
@@ -182,80 +151,32 @@ static char *ring_next(void)
     return text;
 }
 
-/** The light of the button of an empty seat while the cursor is elsewhere, a little over that of its words. */
-enum { BUTTON_ALPHA = 130 };
-
 /**
- * Appends the button of an empty seat, lit while the cursor is on the seat: the button between its rays, 35 cells tall.
- * @param slot The seat.
- * @param x The middle of it.
- * @param y Its top.
+ * Builds the card page: the player, how the card is, its four players with what a press does to each, and the ways on.
  */
-static void add_button(int slot, float x, float y)
+static void page_card(void)
 {
-    const struct {
-        const char *key;
-        MwuiCells cells;
-    } parts[] = {{UI_ART_PAK_RAYS_OVER, {x - 13, y, 26, 9}},
-                 {UI_ART_PAK_BUTTON, {x - 7, y + 12, 14, 12}},
-                 {UI_ART_PAK_RAYS_UNDER, {x - 13, y + 26, 26, 9}}};
-    for (size_t i = 0; i < sizeof parts / sizeof parts[0]; ++i)
-        add((MwuiNode){.kind = MWUI_IMAGE, .id = PAK_ID_SLOT + slot, .text_key = parts[i].key, .fit = MWUI_FIT_STRETCH,
-                       .alpha = BUTTON_ALPHA, .cells = parts[i].cells});
-}
-
-/**
- * Builds the slot list: each player in its own quarter, and the ways on and back in the middle box.
- */
-static void page_slots(void)
-{
-    static const char *const names[PAK_SLOTS] = {"pak.player.0", "pak.player.1", "pak.player.2", "pak.player.3"};
-    static const char *const cards[PAK_SLOTS] = {"pak.slot.0", "pak.slot.1", "pak.slot.2", "pak.slot.3"};
-    /* Up and down run through the players in order and on into the box. Left and right cross to the player beside. */
-    static const MwuiStep across[PAK_SLOTS] = {{.right = PAK_ID_SLOT + 1, .down = PAK_ID_SLOT + 1},
-                                               {.left = PAK_ID_SLOT, .up = PAK_ID_SLOT, .down = PAK_ID_SLOT + 2},
-                                               {.right = PAK_ID_SLOT + 3, .up = PAK_ID_SLOT + 1, .down = PAK_ID_SLOT + 3},
-                                               {.left = PAK_ID_SLOT + 2, .up = PAK_ID_SLOT + 2}};
-    static MwuiStep steps[PAK_SLOTS];
-    static const MwuiStep go_on = {.left = PAK_ID_SLOT, .right = PAK_ID_SLOT + 1, .up = PAK_ID_SLOT + 3, .down = PAK_ID_BACK};
-    static MwuiStep back;
-    const bool trials = Pak_State()->trials;
-    memcpy(steps, across, sizeof steps);
-    steps[PAK_SLOTS - 1].down = trials ? PAK_ID_CONTINUE : PAK_ID_BACK;
-    back = (MwuiStep){.left = PAK_ID_SLOT + 2, .right = PAK_ID_SLOT + 3, .up = trials ? PAK_ID_CONTINUE : PAK_ID_SLOT + 3};
-    for (int i = 0; i < PAK_SLOTS; ++i) {
-        const float x = k_quarter[i].x, y = k_quarter[i].y;
-        add((MwuiNode){.kind = MWUI_BUTTON, .id = PAK_ID_SLOT + i, .cells = {x, y + 38, QUARTER_W, 24}, .step = &steps[i]});
-        if (!IN_PakPresent(i))
-            add_button(i, x + QUARTER_W / 2, y);
-        add_words(names[i], PAK_ID_SLOT + i, MWUI_ALIGN_CENTRE, (MwuiCells){x, y + 41, QUARTER_W, ROW_H});
-        add_words(cards[i], PAK_ID_SLOT + i, MWUI_ALIGN_CENTRE, (MwuiCells){x, y + 51, QUARTER_W, ROW_H});
+    static const char *const names[PAK_PROFILES] = {"pak.profile.0", "pak.profile.1", "pak.profile.2", "pak.profile.3"};
+    static const char *const options[PAK_PROFILES] = {"pak.option.0", "pak.option.1", "pak.option.2", "pak.option.3"};
+    const PakState *s = Pak_State();
+    add((MwuiNode){.kind = Pak_PlayerTurns() ? MWUI_TABS : MWUI_BUTTON, .id = PAK_ID_PLAYER, .text_key = "pak.player"});
+    add_words("pak.status");
+    if (s->present && s->damaged) {
+        add_words("pak.damaged.0");
+        add_words("pak.damaged.1");
+    } else if (s->present && s->full) {
+        add_words("pak.full");
+        add((MwuiNode){.kind = MWUI_BUTTON, .id = PAK_ID_CREATE, .text_key = "pak.create", .disabled = 1});
+    } else if (s->present) {
+        for (int i = 0; i < PAK_PROFILES; ++i)
+            add((MwuiNode){.kind = MWUI_CHOICE, .id = PAK_ID_PROFILE + i, .text_key = names[i], .value_key = options[i]});
     }
-    if (trials)
-        add_row(PAK_ID_CONTINUE, "pak.continue", (MwuiCells){100, 95, 86, 10}, &go_on);
-    add_row(PAK_ID_BACK, "pak.back", (MwuiCells){100, trials ? 113 : 104, 86, 10}, &back);
-}
-
-/**
- * Builds the profile list: a tick box and a name for each player of the card, and DONE.
- */
-static void page_profiles(void)
-{
-    static const char *const keys[PAK_PROFILES] = {"pak.profile.0", "pak.profile.1", "pak.profile.2", "pak.profile.3"};
-    static const float tops[PAK_PROFILES] = {0, 15, 29, 43};
-    for (int i = 0; i < PAK_PROFILES; ++i) {
-        const int id = PAK_ID_PROFILE + i;
-        const float y = tops[i];
-        add((MwuiNode){.kind = MWUI_BUTTON, .id = id, .cells = at((MwuiCells){0, y, QUARTER_W, ROW_H})});
-        add_gold(at((MwuiCells){4, y, 2, 8}));
-        add_gold(at((MwuiCells){11, y, 2, 8}));
-        add_gold(at((MwuiCells){6, y, 5, 2}));
-        add_gold(at((MwuiCells){6, y + 6, 5, 2}));
-        if (Pak_Ticked(i))
-            add_gold(at((MwuiCells){6, y + 2, 5, 4}));
-        add_words(keys[i], id, MWUI_ALIGN_LEFT, at((MwuiCells){18, y, QUARTER_W - 18, ROW_H}));
-    }
-    add_row(PAK_ID_BACK, "pak.done", at((MwuiCells){17, 61, 36, 9}), nullptr);
+    add_row(PAK_ID_IMPORT, "pak.import");
+    add_rest();
+    if (s->trials)
+        add_row(PAK_ID_CONTINUE, "pak.continue");
+    add((MwuiNode){.kind = MWUI_SPACER, .min_h = BACK_GAP});
+    add_row(PAK_ID_BACK, "pak.back");
 }
 
 /**
@@ -265,27 +186,34 @@ static void page_name(void)
 {
     static const char *const letters[PAK_NAME_CHARS] = {"pak.char.0", "pak.char.1", "pak.char.2", "pak.char.3",
                                                         "pak.char.4", "pak.char.5", "pak.char.6", "pak.char.7"};
-    add_words("pak.title.name", 0, MWUI_ALIGN_CENTRE, at((MwuiCells){0, 0, QUARTER_W, ROW_H}));
-    add((MwuiNode){.kind = MWUI_TEXT_ENTRY, .id = PAK_ID_NAME_FIELD, .bare = 1,
-                   .cells = at((MwuiCells){0, 12, QUARTER_W + 5, 16})});
+    /* The letters stand on a page of their own in the pane, whose cells are shares of the row. */
+    static const float letter_w = 20.0f, line_w = 16.0f, line_y = 190.0f;
+    const float left = 0.5f * ((float)MWUI_PAGE_COLUMNS - letter_w * (float)PAK_NAME_CHARS);
+    MwuiNode *name = s_page->name;
+    int count = 0;
+    name[count++] = (MwuiNode){.kind = MWUI_TEXT_ENTRY, .id = PAK_ID_NAME_FIELD, .bare = 1,
+                               .cells = {left, 0, letter_w * (float)PAK_NAME_CHARS, (float)MWUI_PAGE_ROWS}};
     for (int i = 0; i < PAK_NAME_CHARS; ++i) {
-        const float x = 2.0f + 9.0f * (float)i;
-        add((MwuiNode){.kind = MWUI_LABEL, .id = PAK_ID_NAME_FIELD, .text_key = letters[i], .bare = 1,
-                       .align = MWUI_ALIGN_CENTRE, .cells = at((MwuiCells){x - 1, 13, 10, 11})});
+        const float x = left + letter_w * (float)i;
+        name[count++] = (MwuiNode){.kind = MWUI_LABEL, .id = PAK_ID_NAME_FIELD, .text_key = letters[i],
+                                   .cells = {x, 0, letter_w, line_y - 10.0f}};
         /* The letter that is typed next stands on a heavy line. */
-        add_gold(at((MwuiCells){x, 25, 8, i == Pak_State()->cursor ? 3 : 1}));
+        name[count++] = (MwuiNode){.kind = MWUI_FILL, .gold = 1,
+                                   .cells = {x + 0.5f * (letter_w - line_w), line_y, line_w,
+                                             i == Pak_State()->cursor ? 32.0f : 11.0f}};
     }
-    add_gold(at((MwuiCells){0, 33, 75, 2}));
-    add((MwuiNode){.kind = MWUI_CHOICE, .id = PAK_ID_NAME_LETTER, .cells = at((MwuiCells){0, 38, QUARTER_W, ROW_H})});
-    add_words("pak.letter", PAK_ID_NAME_LETTER, MWUI_ALIGN_CENTRE, at((MwuiCells){0, 38, QUARTER_W, ROW_H}));
-    add_row(PAK_ID_NAME_NEXT, "pak.name.next", at((MwuiCells){0, 46, QUARTER_W, ROW_H}), nullptr);
-    add_row(PAK_ID_NAME_DELETE, "pak.name.delete", at((MwuiCells){0, 54, QUARTER_W, ROW_H}), nullptr);
-    add_row(PAK_ID_NAME_OK, "pak.done", at((MwuiCells){0, 62, QUARTER_W, ROW_H}), nullptr);
-    add_row(PAK_ID_BACK, "pak.back", at((MwuiCells){0, 70, QUARTER_W, ROW_H}), nullptr);
+    add_words("pak.title.name");
+    add((MwuiNode){.kind = MWUI_PAGE, .min_h = NAME_H, .children = name, .child_count = count});
+    add((MwuiNode){.kind = MWUI_CHOICE, .id = PAK_ID_NAME_LETTER, .text_key = "pak.name.letter", .value_key = "pak.letter"});
+    add_row(PAK_ID_NAME_NEXT, "pak.name.next");
+    add_row(PAK_ID_NAME_DELETE, "pak.name.delete");
+    add_row(PAK_ID_NAME_OK, "pak.done");
+    add_rest();
+    add_row(PAK_ID_BACK, "pak.back");
 }
 
 /**
- * Finds a line of the message as it breaks in the narrow quarter.
+ * Finds a line of the message as it breaks in the pane.
  * @param index The line.
  * @param length Receives its length.
  * @return The start of the line in the message, or nullptr past the last one.
@@ -316,34 +244,42 @@ static const char *message_line(int index, int *length)
 }
 
 /**
- * Builds the result notice.
+ * Builds the result notice: the message in the middle and OK.
  */
 static void page_result(void)
 {
-    static const char *const keys[MESSAGE_LINES] = {"pak.line.0", "pak.line.1", "pak.line.2", "pak.line.3", "pak.line.4"};
+    static const char *const keys[MESSAGE_LINES] = {"pak.line.0", "pak.line.1", "pak.line.2"};
     int length = 0;
-    float y = 6;
-    for (int i = 0; message_line(i, &length); ++i, y += 10) {
+    add_rest();
+    for (int i = 0; message_line(i, &length); ++i) {
         if (i >= MESSAGE_LINES) {
             (void)fprintf(stderr, "pak page: the message \"%s\" has more than %d lines\n", Pak_State()->message, MESSAGE_LINES);
             abort();
         }
-        add_words(keys[i], 0, MWUI_ALIGN_CENTRE, at((MwuiCells){-4, y, QUARTER_W + 8, ROW_H}));
+        add_words(keys[i]);
     }
-    add_row(PAK_ID_OK, "pak.ok", at((MwuiCells){17, 62, 36, 9}), nullptr);
-    add_words("pak.prompt", 0, MWUI_ALIGN_CENTRE, (MwuiCells){42, 206, 200, 11});
+    add_rest();
+    add_row(PAK_ID_OK, "pak.ok");
 }
 
 /**
- * Builds the no players page: the notice over Create Player and Import Player.
+ * Builds the question before a player is deleted or the card is changed for another. The cursor opens on NO.
  */
-static void page_noplayers(void)
+static void page_ask(void)
 {
-    add_words("pak.none.0", 0, MWUI_ALIGN_CENTRE, at((MwuiCells){-4, 0, QUARTER_W + 8, ROW_H}));
-    add_words("pak.none.1", 0, MWUI_ALIGN_CENTRE, at((MwuiCells){-4, 10, QUARTER_W + 8, ROW_H}));
-    add_words("pak.none.2", 0, MWUI_ALIGN_CENTRE, at((MwuiCells){-4, 20, QUARTER_W + 8, ROW_H}));
-    add_row(PAK_ID_CREATE, "pak.create", at((MwuiCells){-2, 37, QUARTER_W + 4, 10}), nullptr);
-    add_row(PAK_ID_IMPORT, "pak.import", at((MwuiCells){-2, 51, QUARTER_W + 4, 10}), nullptr);
+    if (Pak_State()->ask == PAK_ASK_DELETE) {
+        add_words("pak.delete.0");
+        add_words("pak.delete.name");
+        add_words("pak.delete.1");
+        add_words("pak.delete.2");
+    } else {
+        add_words("pak.replace.0");
+        add_words("pak.replace.1");
+    }
+    add_rest();
+    add_row(PAK_ID_NO, "pak.no");
+    add_row(PAK_ID_YES, "pak.yes");
+    add_rest();
 }
 
 /**
@@ -361,25 +297,21 @@ const MwuiNode *Pak_PageBuild(void *state, int *focus_id)
     s_page = &s_pages[page];
     s_page->count = 0;
     switch (page) {
-    case PAK_PAGE_SLOTS:
-        page_slots();
-        break;
-    case PAK_PAGE_PROFILES:
-        page_profiles();
-        break;
+    case PAK_PAGE_CARD:
+        page_card();
+        return page_end(first_player(), focus_id);
     case PAK_PAGE_NAME:
         page_name();
-        break;
+        return page_end(PAK_ID_NAME_LETTER, focus_id);
     case PAK_PAGE_RESULT:
         page_result();
-        break;
-    case PAK_PAGE_NOPLAYERS:
-        page_noplayers();
-        break;
+        return page_end(0, focus_id);
+    case PAK_PAGE_ASK:
+        page_ask();
+        return page_end(0, focus_id);
     default:
         return nullptr;
     }
-    return page_end(focus_id);
 }
 
 /**
@@ -390,23 +322,31 @@ const MwuiNode *Pak_PageBuild(void *state, int *focus_id)
 static const char *fixed_text(const char *key)
 {
     /* A row with rom_id 0 is a port word on the Controller Pak pages (19 and 29). The cartridge steps the letters with the
-     * stick alone and reads no card file, so it has no NEXT LETTER, CLEAR LETTER or IMPORT PLAYER string. */
+     * stick alone, reads no card file and lists its players with a tick box, so it has none of these words. */
     static const struct {
         const char *key;
         int rom_id;
         const char *text;
     } table[] = {
-        {"pak.back", ROM_TEXT_BACK, nullptr},
+        {"pak.back", ROM_TEXT_GO_BACK, nullptr},
         {"pak.continue", ROM_TEXT_CONTINUE, nullptr},
         {"pak.done", ROM_TEXT_DONE, nullptr},
+        {"pak.name.letter", 0, "LETTER"},
         {"pak.name.next", 0, "NEXT LETTER"},
         {"pak.name.delete", 0, "CLEAR LETTER"},
         {"pak.ok", ROM_TEXT_OK, nullptr},
-        {"pak.none.0", ROM_TEXT_NO_RAGE_WARS, nullptr},
-        {"pak.none.1", ROM_TEXT_PLAYERS, nullptr},
-        {"pak.none.2", ROM_TEXT_DETECTED, nullptr},
+        {"pak.no", ROM_TEXT_NO, nullptr},
+        {"pak.yes", ROM_TEXT_YES, nullptr},
         {"pak.create", ROM_TEXT_CREATE_PLAYER, nullptr},
         {"pak.import", 0, "IMPORT PLAYER"},
+        {"pak.damaged.0", 0, "THE PLAYERS ON THIS PAK"},
+        {"pak.damaged.1", 0, "CANNOT BE READ"},
+        {"pak.full", 0, "NO ROOM FOR A PLAYER"},
+        {"pak.delete.0", 0, "DELETE PLAYER"},
+        {"pak.delete.1", 0, "ALL PROGRESS OF THIS"},
+        {"pak.delete.2", 0, "PLAYER WILL BE LOST"},
+        {"pak.replace.0", 0, "USE ANOTHER PAK HERE"},
+        {"pak.replace.1", 0, "AND LEAVE THIS ONE OUT"},
     };
     for (size_t i = 0; i < sizeof table / sizeof table[0]; ++i) {
         if (strcmp(key, table[i].key) != 0)
@@ -432,6 +372,27 @@ static int key_number(const char *key, const char *prefix, int limit)
 }
 
 /**
+ * Gives the word of what a press on a profile does.
+ * @param profile Zero based profile.
+ * @return The word.
+ */
+static const char *option_word(int profile)
+{
+    switch (Pak_Option(profile)) {
+    case PAK_OPTION_CREATE:
+        return "CREATE";
+    case PAK_OPTION_RENAME:
+        return "RENAME";
+    case PAK_OPTION_DELETE:
+        return "DELETE";
+    case PAK_OPTION_FIRST:
+    case PAK_OPTION_LOAD:
+        break;
+    }
+    return Pak_Ticked(profile) ? "LOADED" : "LOAD";
+}
+
+/**
  * Gives the words of a key that follows the state of the card.
  * @param key The key.
  * @return The words, or nullptr for a key that is not dynamic.
@@ -442,17 +403,18 @@ static const char *dynamic_text(const char *key)
     if (!state_valid(s))
         return nullptr;
     char *out = ring_next();
-    const int player = key_number(key, "pak.player.", PAK_SLOTS);
-    const int slot = key_number(key, "pak.slot.", PAK_SLOTS);
     const int profile = key_number(key, "pak.profile.", PAK_PROFILES);
+    const int option = key_number(key, "pak.option.", PAK_PROFILES);
     const int letter = key_number(key, "pak.char.", PAK_NAME_CHARS);
     const int row = key_number(key, "pak.line.", MESSAGE_LINES);
-    if (player >= 0) {
-        (void)snprintf(out, TEXT_BYTES, "PLAYER %d", player + 1);
-    } else if (slot >= 0) {
-        (void)snprintf(out, TEXT_BYTES, "%s", IN_PakPresent(slot) ? "PAK READY" : "NO PAK");
+    if (strcmp(key, "pak.player") == 0) {
+        (void)snprintf(out, TEXT_BYTES, "PLAYER %d", s->slot + 1);
+    } else if (strcmp(key, "pak.status") == 0) {
+        (void)snprintf(out, TEXT_BYTES, "%s", !s->present ? "NO PAK" : s->damaged ? "PAK DAMAGED" : "PAK READY");
     } else if (profile >= 0) {
-        return s->profile_names[profile][0] ? s->profile_names[profile] : RomText(ROM_TEXT_EMPTY);
+        (void)snprintf(out, TEXT_BYTES, "%d. %s", profile + 1, s->profile_names[profile][0] ? s->profile_names[profile] : "EMPTY");
+    } else if (option >= 0) {
+        return option_word(option);
     } else if (letter >= 0) {
         (void)snprintf(out, TEXT_BYTES, "%c", s->name[letter] ? s->name[letter] : ' ');
     } else if (row >= 0) {
@@ -461,15 +423,10 @@ static const char *dynamic_text(const char *key)
         (void)snprintf(out, TEXT_BYTES, "%.*s", line ? length : 0, line ? line : "");
     } else if (strcmp(key, "pak.title.name") == 0) {
         return s->profile_names[s->profile][0] ? "ENTER A NAME" : RomText(ROM_TEXT_NEW_PLAYER);
+    } else if (strcmp(key, "pak.delete.name") == 0) {
+        return s->profile_names[s->profile];
     } else if (strcmp(key, "pak.letter") == 0) {
-        (void)snprintf(out, TEXT_BYTES, "LETTER  %c", s->name[s->cursor] ? s->name[s->cursor] : ' ');
-    } else if (strcmp(key, "pak.prompt") == 0) {
-        /* The confirm input of Player 1 as it is bound now, read at every draw. */
-        char line[PROMPT_LINE_BYTES];
-        const int status = prompt_press_confirm(line, sizeof line);
-        if (status != MOTECH_OK && status != MOTECH_ERR_NOT_FOUND)
-            return nullptr;
-        (void)snprintf(out, TEXT_BYTES, "%s%s", line, status == MOTECH_OK ? " TO CONTINUE" : "");
+        (void)snprintf(out, TEXT_BYTES, "%c", s->name[s->cursor] ? s->name[s->cursor] : ' ');
     } else {
         return nullptr;
     }

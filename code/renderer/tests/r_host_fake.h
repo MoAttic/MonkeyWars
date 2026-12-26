@@ -51,7 +51,7 @@ static bool fake_poll(Sys_Input *input) {
     input->quit = host_fake.quit_next;
     return true;
 }
-static bool fake_apply(const Sys_DisplayRequest *request, float *applied, char *error, size_t error_size) {
+static bool fake_apply(const Sys_DisplayRequest *request, char *error, size_t error_size) {
     ++host_fake.applies;
     if (request->width == 1) {
         snprintf(error, error_size, "refused");
@@ -61,8 +61,6 @@ static bool fake_apply(const Sys_DisplayRequest *request, float *applied, char *
         host_fake.width = request->width;
         host_fake.height = request->height;
     }
-    if (applied)
-        *applied = request->scale;
     return true;
 }
 static bool fake_info(Sys_DisplayInfo *info) {

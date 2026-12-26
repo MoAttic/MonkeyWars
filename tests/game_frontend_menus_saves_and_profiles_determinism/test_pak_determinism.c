@@ -117,13 +117,13 @@ static void scenario(const DetInput *input, Det *det) {
     Pak_Begin();
     Test_Check(UI_ScreenOpen(PAK_OWNER_PAGES) == MOTECH_OK, "the pages open");
     record_layout(det, input);
-    click(det, input, PAK_ID_SLOT + SLOT);
+    click(det, input, PAK_ID_PLAYER);
     record_layout(det, input);
-    click(det, input, PAK_ID_CREATE);
-    Test_Check(Pak_State()->page == PAK_PAGE_PROFILES, "Create Player lists the profiles");
+    Test_Check(Pak_State()->slot == SLOT && Pak_State()->present, "the selector reaches the card");
 
     /* The seed picks the profile and how far the letters turn. */
     click(det, input, PAK_ID_PROFILE + input->seed);
+    Test_Check(Pak_State()->page == PAK_PAGE_NAME, "an empty row makes a player and asks for a name");
     record_layout(det, input);
     for (int letter = 0; letter < 3; letter++) {
         for (int step = 0; step <= input->seed * 2 + letter; step++) {
@@ -133,18 +133,16 @@ static void scenario(const DetInput *input, Det *det) {
     }
     click(det, input, PAK_ID_NAME_DELETE);
     click(det, input, PAK_ID_NAME_OK);
-    Test_Check(Pak_State()->page == PAK_PAGE_PROFILES, "the name is saved");
+    Test_Check(Pak_State()->page == PAK_PAGE_CARD, "the name is saved");
     record_layout(det, input);
     record_card(det, input->fill);
-    click(det, input, PAK_ID_BACK);
     click(det, input, PAK_ID_BACK);
     Test_Check(Pak_State()->finished, "back leaves the pages");
 
     /* A one player trial loads the saved player and writes it back with its progress. */
     UI_ScreensTitle();
-    Pak_BeginTrials();
+    Pak_BeginTrials(SLOT);
     Test_Check(UI_ScreenOpen(PAK_OWNER_PAGES) == MOTECH_OK, "the pages of a trial open");
-    click(det, input, PAK_ID_SLOT + SLOT);
     click(det, input, PAK_ID_PROFILE + input->seed);
     Profile *player = &g_localPlayerProfiles[0];
     Test_Check(player->player == SLOT && player->owner == input->seed,

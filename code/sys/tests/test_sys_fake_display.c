@@ -75,11 +75,11 @@ static bool cut_to(uint32_t width, uint32_t height, uint32_t edge, uint32_t *out
  *
  * @param display The fake display.
  * @param edge The device limit, 0 for none.
- * @param scale The render scale.
+ * @param multiply How many times the window's size the picture is drawn at.
  */
-static void target_fits_the_device_and_fills_the_window(const Display *display, uint32_t edge, double scale) {
-    uint32_t w = 0, h = 0, tw = 0, th = 0, again_w = 0, again_h = 0;
-    check(Sys_ScaledTargetSize(display->width, display->height, scale, &w, &h), display, edge, "the size scales");
+static void target_fits_the_device_and_fills_the_window(const Display *display, uint32_t edge, uint32_t multiply) {
+    const uint32_t w = display->width * multiply, h = display->height * multiply;
+    uint32_t tw = 0, th = 0, again_w = 0, again_h = 0;
     check(cut_to(w, h, edge, &tw, &th), display, edge, "the size is cut");
     check(tw >= 1 && th >= 1 && (!edge || (tw <= edge && th <= edge)), display, edge, "no side passes the limit");
     check((uint64_t)tw * th * 4u <= INT32_MAX, display, edge, "the bytes stay inside 32 bits");
@@ -176,8 +176,8 @@ int main(void) {
     uint32_t w = 0, h = 0;
     for (size_t d = 0; d < sizeof displays / sizeof displays[0]; ++d) {
         for (size_t e = 0; e < sizeof edges / sizeof edges[0]; ++e) {
-            target_fits_the_device_and_fills_the_window(&displays[d], edges[e], 1.0);
-            target_fits_the_device_and_fills_the_window(&displays[d], edges[e], 2.0);
+            target_fits_the_device_and_fills_the_window(&displays[d], edges[e], 1);
+            target_fits_the_device_and_fills_the_window(&displays[d], edges[e], 2);
         }
         hud_stays_whole_and_square(&displays[d], 320, 240);
         hud_stays_whole_and_square(&displays[d], 284, 222);

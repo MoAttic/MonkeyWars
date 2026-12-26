@@ -311,13 +311,14 @@ static void clamp_choice(const OptRow *row) {
     const int count = label_count(row);
     TEST_CHECK(count > 1);
     TEST_CHECK(Options_RowSetLevel(row, 0.0f) == MOTECH_OK && Options_RowIndex(row) == 0);
-    TEST_CHECK(Options_RowAdjust(row, -1) == MOTECH_OK && Options_RowIndex(row) == count - 1);
-    TEST_CHECK(Options_RowAdjust(row, 1) == MOTECH_OK && Options_RowIndex(row) == 0);
+    /* A list goes around its ends, a bar stops there. */
+    TEST_CHECK(Options_RowAdjust(row, -1) == MOTECH_OK && Options_RowIndex(row) == (row->bar ? 0 : count - 1));
+    TEST_CHECK(row->bar || (Options_RowAdjust(row, 1) == MOTECH_OK && Options_RowIndex(row) == 0));
     for (int i = 1; i <= count; ++i) {
         char text[OPT_VALUE_BYTES];
-        TEST_CHECK(Options_RowAdjust(row, 1) == MOTECH_OK && Options_RowIndex(row) == i % count);
-        TEST_CHECK(Options_RowValue(row, text, sizeof text) == MOTECH_OK &&
-                   !strcmp(text, row->labels[i % count]));
+        const int want = row->bar && i == count ? count - 1 : i % count;
+        TEST_CHECK(Options_RowAdjust(row, 1) == MOTECH_OK && Options_RowIndex(row) == want);
+        TEST_CHECK(Options_RowValue(row, text, sizeof text) == MOTECH_OK && !strcmp(text, row->labels[want]));
     }
     TEST_CHECK(Options_RowSetLevel(row, 1.0f) == MOTECH_OK && Options_RowIndex(row) == count - 1);
 }
@@ -359,7 +360,7 @@ static void rows_clamping(void) {
             }
         }
     }
-    TEST_CHECK(ranges >= 3 && levels >= 8 && outputs_seen == 5 && choices >= 20 && cheats == 8);
+    TEST_CHECK(ranges >= 2 && levels >= 8 && outputs_seen == 5 && choices >= 20 && cheats == 8);
 }
 
 static void rows_visibility(void) {
@@ -398,26 +399,24 @@ static void rows_visibility(void) {
     }
 
     const OptPage *video = Options_PageFind(PAGE_VIDEO);
-    int scale_id = 0, size_id = 0, monitor_id = 0;
-    (void)row_on(PAGE_VIDEO, SYS_CVAR_RENDER_SCALE, &scale_id);
+    int size_id = 0, monitor_id = 0;
     (void)row_on(PAGE_VIDEO, SYS_CVAR_WINDOW_WIDTH, &size_id);
     (void)row_on(PAGE_VIDEO, SYS_CVAR_DISPLAY, &monitor_id);
     static const struct {
         const char *mode, *lines;
         int monitors;
-        bool scale_off, size_off, monitor_off;
-    } states[] = {{"0", "0", 2, false, false, true},
-                  {"1", "0", 2, false, true, false},
-                  {"2", "480", 2, true, true, false},
-                  {"2", "0", 1, false, true, true},
-                  {"0", "240", 0, true, false, true}};
+        bool size_off, monitor_off;
+    } states[] = {{"0", "0", 2, false, true},
+                  {"1", "0", 2, true, false},
+                  {"2", "480", 2, true, false},
+                  {"2", "0", 1, true, true},
+                  {"0", "240", 0, false, true}};
     for (size_t i = 0; i < sizeof states / sizeof states[0]; ++i) {
         cvar_put(SYS_CVAR_FULLSCREEN, states[i].mode);
         cvar_put("r_renderLines", states[i].lines);
         s_machine.monitor_count = states[i].monitors;
         int focus = monitor_id;
         const MwuiNode *root = Options_PageBuild(video, &focus);
-        TEST_CHECK(find(root, scale_id)->disabled == states[i].scale_off);
         TEST_CHECK(find(root, size_id)->disabled == states[i].size_off);
         TEST_CHECK(find(root, monitor_id)->disabled == states[i].monitor_off);
         /* A kept cursor on a row that greys moves to a row that takes it. */

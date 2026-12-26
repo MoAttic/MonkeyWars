@@ -418,9 +418,29 @@ static void players_offered(void)
         const float level = def->level(def->state, PLAYERS_ID_ROW_FIRST + row);
         TEST_CHECK(level >= 0.0f && level <= 1.0f);
     }
-    /* Rumble power stood at its top, so the step past it starts again at the bottom. */
-    TEST_CHECK(UI_BindingTuneGet(1, IN_TUNE_VIBRATION_STRENGTH) == 0 && UI_BindingTuneGet(0, IN_TUNE_VIBRATION_STRENGTH) == 100);
+    /* Rumble power stood at its top, and the step past it stays there. */
+    TEST_CHECK(UI_BindingTuneGet(1, IN_TUNE_VIBRATION_STRENGTH) == 100 && UI_BindingTuneGet(0, IN_TUNE_VIBRATION_STRENGTH) == 100);
     TEST_CHECK(!strcmp(words("device.value.10"), "EAST"));
+    /* Every setting in percent is a bar that stops at both ends. */
+    root = build(PLAYERS_SCREEN_DEVICES, &focus);
+    int bars = 0;
+    for (int row = 0; row < Players_DeviceRows(); ++row) {
+        char key[24];
+        TEST_CHECK(snprintf(key, sizeof key, "device.value.%d", row) < (int)sizeof key);
+        const int id = PLAYERS_ID_ROW_FIRST + row;
+        const bool percent = strchr(words(key), '%') != nullptr;
+        TEST_CHECK((find(root, id)->kind == MWUI_SLIDER) == percent);
+        if (!percent)
+            continue;
+        ++bars;
+        for (int step = 0; step < 55; ++step)
+            TEST_CHECK(Players_DeviceAdjust(row, 1));
+        TEST_CHECK(def->level(def->state, id) == 1.0f);
+        for (int step = 0; step < 55; ++step)
+            TEST_CHECK(Players_DeviceAdjust(row, -1));
+        TEST_CHECK(def->level(def->state, id) == 0.0f);
+    }
+    TEST_CHECK(bars == 4);
     /* The next player takes the turn past the ones plugged in on Select Players, never past it. */
     Players_PlayerTurn(PLAYERS_SCREEN_SELECT, 1);
     TEST_CHECK(Players_Player() == 2);

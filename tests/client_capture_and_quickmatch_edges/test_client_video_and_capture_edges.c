@@ -54,7 +54,7 @@ static void window_sizes(void) {
     Test_Check(engine != nullptr, "engine");
     motech_config_set_writer(motech_engine_config(engine), write_config, nullptr);
     Test_Check(CL_ResolutionInit(&settings, engine, apply_window, &display), "init");
-    const CL_Resolution start = {640, 480, CL_WIN_WINDOWED, 100, CL_ASPECT_AUTO};
+    const CL_Resolution start = {640, 480, CL_WIN_WINDOWED, CL_ASPECT_AUTO};
     Test_Check(!CL_ResolutionApply(&settings, &start) && display.applies == 0,
                "no apply before confirmation");
     Test_Check(CL_ResolutionConfirm(&settings, &start), "confirm");
@@ -62,7 +62,7 @@ static void window_sizes(void) {
     static const int sizes[][2] = {{1, 1},       {1337, 777},  {419, 1999},
                                    {1, INT_MAX}, {INT_MAX, 1}, {INT_MAX, INT_MAX}};
     for (size_t i = 0; i < COUNT(sizes); ++i) {
-        const CL_Resolution odd = {sizes[i][0], sizes[i][1], CL_WIN_WINDOWED, 1, CL_ASPECT_21_9};
+        const CL_Resolution odd = {sizes[i][0], sizes[i][1], CL_WIN_WINDOWED, CL_ASPECT_21_9};
         char width[16], height[16];
         Test_Text(width, sizeof width, "%d", odd.width);
         Test_Text(height, sizeof height, "%d", odd.height);
@@ -74,17 +74,16 @@ static void window_sizes(void) {
 
     const CL_Resolution kept = settings.working;
     static const CL_Resolution bad[] = {
-        {0, 0, 0, 100, 0},
-        {0, 480, 0, 100, 0},
-        {640, 0, 0, 100, 0},
-        {-1, -1, 0, 100, 0},
-        {INT_MIN, 480, 0, 100, 0},
-        {640, 480, -1, 100, 0},
-        {640, 480, 3, 100, 0},
-        {640, 480, 0, 0, 0},
-        {640, 480, 0, INT_MAX, 0},
-        {640, 480, 0, 100, -1},
-        {640, 480, 0, 100, CL_ASPECT_MAX + 1},
+        {0, 0, 0, 0},
+        {0, 480, 0, 0},
+        {640, 0, 0, 0},
+        {-1, -1, 0, 0},
+        {INT_MIN, 480, 0, 0},
+        {640, 480, -1, 0},
+        {640, 480, 3, 0},
+        {640, 480, 0, INT_MAX},
+        {640, 480, 0, -1},
+        {640, 480, 0, CL_ASPECT_MAX + 1},
     };
     const unsigned applies = display.applies;
     for (size_t i = 0; i < COUNT(bad); ++i)
@@ -118,7 +117,7 @@ static void window_sizes(void) {
                    read.height == INT_MAX,
                "the archive reads back");
 
-    display.readback = (CL_Resolution){-5, 480, CL_WIN_WINDOWED, 100, CL_ASPECT_AUTO};
+    display.readback = (CL_Resolution){-5, 480, CL_WIN_WINDOWED, CL_ASPECT_AUTO};
     Test_Check(!CL_ResolutionApply(&settings, &start) && settings.working_valid &&
                    settings.working.width == kept.width,
                "a negative readback restores the display");

@@ -47,11 +47,11 @@ enum {
 /** The keys a bindings row shows: the primary and the secondary one. */
 enum { PLAYERS_SLOTS = 2 };
 
-/** The widths of the pages in design units. The gamepad page asks for more room, so its longest slider label, its level and
- * its track stand side by side. */
+/** The widths of the pages in design units. The device pages ask for more room, so their longest slider label, its level
+ * and its track stand side by side. */
 #define PLAYERS_HUB_PANEL_W 220.0f
 #define PLAYERS_SELECT_PANEL_W 244.0f
-#define PLAYERS_PAD_PANEL_W 250.0f
+#define PLAYERS_DEVICE_PANEL_W 300.0f
 
 /** What a device row edits when it is no tuning cvar: the confirm button layout of the seat. */
 enum { PLAYERS_TUNE_LAYOUT = -2 };

@@ -28,7 +28,7 @@ game registers its own commands and settings on them.
 
 - `code/sys/sys_cvars.h` names the settings the player archives. They are saved
   in `config.cfg` under the user folder.
-- Examples: `r_renderScale`, `r_fpsUnlock`, `r_fpsCap`, `r_vsync`,
+- Examples: `r_renderLines`, `r_fpsUnlock`, `r_fpsCap`, `r_vsync`,
   `r_renderer`, `s_device`, `fs_game`, `com_workerThreads`.
 
 ## Match seed

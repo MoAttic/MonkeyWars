@@ -200,29 +200,6 @@ static void test_window_modes(void) {
     Test_Check(Sys_WindowModeOf(false, true) == SYS_WINDOW_WINDOWED, "a window is never exclusive");
 }
 
-static void test_scaled_target(void) {
-    uint32_t w = 9;
-    uint32_t h = 9;
-    Test_Check(Sys_ScaledTargetSize(1337, 777, 1.0, &w, &h) && w == 1337 && h == 777, "full scale");
-    Test_Check(Sys_ScaledTargetSize(419, 1999, 0.5, &w, &h) && w == 210 && h == 1000, "halves round up");
-    Test_Check(Sys_ScaledTargetSize(20000, 10984, 2.0, &w, &h) && w == 40000 && h == 21968, "double");
-    Test_Check(Sys_ScaledTargetSize(1, 1, DBL_MIN, &w, &h) && w == 1 && h == 1, "never under a pixel");
-    Test_Check(Sys_ScaledTargetSize(UINT32_MAX, 1, 1.0, &w, &h) && w == UINT32_MAX, "the largest width");
-
-    w = 9;
-    h = 9;
-    Test_Check(!Sys_ScaledTargetSize(UINT32_MAX, 1, 2.0, &w, &h), "a width past 32 bits");
-    Test_Check(!Sys_ScaledTargetSize(1, UINT32_MAX, 2.0, &w, &h), "a height past 32 bits");
-    Test_Check(!Sys_ScaledTargetSize(0, 777, 1.0, &w, &h) && !Sys_ScaledTargetSize(1337, 0, 1.0, &w, &h),
-               "an empty swapchain");
-    Test_Check(!Sys_ScaledTargetSize(1337, 777, 0.0, &w, &h) && !Sys_ScaledTargetSize(1337, 777, -1.0, &w, &h),
-               "no or negative scale");
-    Test_Check(!Sys_ScaledTargetSize(1337, 777, (double)NAN, &w, &h), "NaN scale");
-    Test_Check(!Sys_ScaledTargetSize(1337, 777, (double)INFINITY, &w, &h), "infinite scale");
-    Test_Check(!Sys_ScaledTargetSize(1337, 777, -(double)INFINITY, &w, &h), "negative infinite scale");
-    Test_Check(w == 9 && h == 9, "a refusal leaves the size");
-}
-
 static void test_progress_clamp_and_bar(void) {
     Test_Check(sys_progress_clamp(NAN) == 0.0f && sys_progress_clamp(-INFINITY) == 0.0f, "nothing");
     Test_Check(sys_progress_clamp(-1.0f) == 0.0f && sys_progress_clamp(0.0f) == 0.0f, "empty");
@@ -282,7 +259,6 @@ int main(void) {
     test_brightness_and_filters();
     test_present_fit();
     test_window_modes();
-    test_scaled_target();
     test_progress_clamp_and_bar();
     test_boot_track();
     return 0;

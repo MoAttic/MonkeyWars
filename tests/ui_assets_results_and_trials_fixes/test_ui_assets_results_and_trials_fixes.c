@@ -19,7 +19,6 @@
 #include "ui/steel_caps.h"
 #include "ui/tests/ui_test_pack.h"
 #include "ui/ui_assets.h"
-#include "ui/ui_filter.h"
 #include "ui/screens/team_select.h"
 #include "ui/ui_screen.h"
 #include "../test_text.h"
@@ -219,14 +218,7 @@ static void check_tree(void) {
     }
 }
 
-static void check_filter_and_reason(void) {
-    UI_FilterSet(INT_MIN);
-    Test_Check(UI_FilterGet() == UI_FILTER_SMOOTH && UI_FilterLinear(),
-               "an unknown filter is smooth");
-    UI_FilterSet(UI_FILTER_SHARP);
-    Test_Check(!UI_FilterLinear(), "sharp is not linear");
-    UI_FilterSet(UI_FILTER_SMOOTH);
-
+static void check_reason(void) {
     char why[4] = "xxx";
     Test_Check(UI_ScreenCheck(nullptr, why, 0) == MOTECH_ERR_INVALID && why[0] == 'x',
                "no room takes no reason");
@@ -321,7 +313,7 @@ int main(void) {
     check_focus_kept();
     check_results_bounds();
     check_tree();
-    check_filter_and_reason();
+    check_reason();
     check_marks();
     check_icons();
     check_assets_reload();

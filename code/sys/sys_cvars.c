@@ -46,7 +46,7 @@ static const char *const renderer_choices[] = {"auto", "opengl", "vulkan", "soft
 static const char *const speaker_choices[] = {"auto", "headphones", "stereo", "surround51", "surround71", nullptr};
 static const char *const latency_choices[] = {"low", "balanced", "safe", nullptr};
 static const char *const scope_choices[] = {"lan", "direct", nullptr};
-/* The lines the picture is rendered at, 0 for the window's own size times r_renderScale. */
+/* The lines the picture is rendered at, 0 for the window's own size. */
 static const char *const render_lines_choices[] = {"0", "240", "480", "720", "1080", nullptr};
 static const char *const aa_method_choices[] = {"msaa", "ssaa", nullptr};
 /* The anti-aliasing level: 0 off, else the samples of each pixel. */
@@ -67,7 +67,6 @@ static const SysCvarRow table[] = {
     RANGE(SYS_CVAR_WINDOW_WIDTH, "0", 0, 100000),
     RANGE(SYS_CVAR_WINDOW_HEIGHT, "0", 0, 100000),
     RANGE(SYS_CVAR_FULLSCREEN, "1", 0, 2),
-    RANGE(SYS_CVAR_RENDER_SCALE, "100", 1, 200),
     RANGE(SYS_CVAR_ASPECT_RATIO, "0", 0, 4),
     TOGGLE(SYS_CVAR_FPS_UNLOCK, "1"),
     {SYS_CVAR_FPS_CAP, "auto", ARCHIVE, SYS_KIND_FPS_CAP, 0, 0, nullptr},
@@ -120,7 +119,7 @@ static const SysCvarRow table[] = {
     TOGGLE("r_hudCorners8", "1"),
     TOGGLE("r_menuRemasteredLook", "1"),
     TOGGLE("ui_menuCursor", "1"),
-    TOGGLE("ui_smoothFilter", "1"),
+    TOGGLE(SYS_CVAR_ENHANCED_MENUS, "1"),
     RANGE("in_controlScheme", "2", 0, 2),
     TOGGLE("g_fragTagBug", "0"),
     TOGGLE("g_flyoverRun", "0"),
@@ -137,11 +136,9 @@ static const SysCvarRow table[] = {
     TOGGLE("g_enableAllCheats", "0"),
     TOGGLE("g_enableAllUnlocks", "0"),
     RANGE("g_weaponModels", "0", 0, 2),
-    RANGE("g_selectBayWidth", "200", 100, 200),
     RANGE("g_threePlayerLayout", "0", 0, 2),
     CHOSEN("g_bloodColor", 2),
     RANGE("g_twoPlayerLayout", "0", 0, 1),
-    TOGGLE(SYS_CVAR_EXPANSION_PAK, "1"),
     {SYS_CVAR_CONTROLLER_PAK, "default", ARCHIVE, SYS_KIND_ANY, 0, 0, nullptr},
     {SYS_CVAR_FS_GAME, "", ARCHIVE, SYS_KIND_MOD_NAME, 0, 0, nullptr},
     RANGE(SYS_CVAR_WORKER_THREADS, "-1", -1, 16),

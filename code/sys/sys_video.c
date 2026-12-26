@@ -38,7 +38,6 @@ static bool gpu_ready;
 /* The largest target edge the open device makes, 0 when there is none. */
 static uint32_t device_edge;
 /* Render scale and MSAA. The render target is the window times the scale, or the fixed size. */
-static float render_scale = 1.0f;
 static uint32_t fixed_width, fixed_height;
 static uint32_t msaa_samples = 1;
 /* The target the device holds now, and the one size it could not make: a loop at 10000 frames a second neither retries
@@ -218,8 +217,8 @@ static void window_within(int *width, int *height) {
 }
 
 /**
- * Gives the render target size for a swapchain of width by height. Done in double and cut to the API's 32 bit edge, so a
- * scale that overflows is refused and never wraps. A size past the device limit is cut to it with its aspect kept.
+ * Gives the render target size for a swapchain of width by height: the fixed size when one is set, else the size of the
+ * window. A size past the device limit is cut to it with its aspect kept.
  *
  * @param width The window width in pixels.
  * @param height The window height in pixels.
@@ -233,10 +232,8 @@ static bool render_size_for(uint32_t width, uint32_t height, uint32_t *out_w, ui
         *out_h = fixed_height;
         return true;
     }
-    uint32_t w = 0, h = 0;
     MoTechViewportSize cut;
-    if (!Sys_ScaledTargetSize(width, height, (double)render_scale, &w, &h) ||
-        motech_viewport_clamp((MoTechViewportSize){w, h}, Sys_TargetLimit(device_edge), &cut) != MOTECH_OK)
+    if (motech_viewport_clamp((MoTechViewportSize){width, height}, Sys_TargetLimit(device_edge), &cut) != MOTECH_OK)
         return false;
     *out_w = cut.width;
     *out_h = cut.height;
@@ -465,16 +462,6 @@ bool Sys_RenderTargetSize(uint32_t *width, uint32_t *height) {
         return false;
     return render_size_for(w, h, width, height);
 }
-
-bool Sys_SetRenderScale(float scale) {
-    if (!isfinite(scale) || scale <= 0.0f || scale > 1024.0f)
-        return false;
-    render_scale = scale;
-    fixed_width = fixed_height = 0;
-    failed_width = 0;
-    return true;
-}
-float Sys_GetRenderScale(void) { return render_scale; }
 
 bool Sys_SetRenderSize(uint32_t width, uint32_t height) {
     if ((width == 0) != (height == 0))
@@ -1311,7 +1298,7 @@ static bool window_enter_fullscreen(const Sys_WindowPlan *plan) {
            SDL_SetWindowFullscreen(sys_window, true);
 }
 
-bool Sys_ApplyDisplay(const Sys_DisplayRequest *request, float *applied_scale, char *error, size_t error_size) {
+bool Sys_ApplyDisplay(const Sys_DisplayRequest *request, char *error, size_t error_size) {
     if (error && error_size)
         error[0] = '\0';
     bool ok = true;
@@ -1320,9 +1307,6 @@ bool Sys_ApplyDisplay(const Sys_DisplayRequest *request, float *applied_scale, c
         ok = false;
     } else if (!Sys_WindowPlanFor(request->mode, &(Sys_WindowPlan){0})) {
         (void)snprintf(last_error, sizeof(last_error), "video: apply display: no such window mode");
-        ok = false;
-    } else if (request->scale != 0.0f && (!isfinite(request->scale) || request->scale < 0.0f || request->scale > 1024.0f)) {
-        (void)snprintf(last_error, sizeof(last_error), "video: apply display: scale out of range");
         ok = false;
     }
     if (ok) {
@@ -1336,9 +1320,8 @@ bool Sys_ApplyDisplay(const Sys_DisplayRequest *request, float *applied_scale, c
         (void)Sys_WindowPlanFor(request->mode, &plan);
         int old_w = 0, old_h = 0;
         (void)SDL_GetWindowSize(sys_window, &old_w, &old_h);
-        const float old_scale = render_scale;
         const uint32_t old_fixed_w = fixed_width, old_fixed_h = fixed_height;
-        /* A window already in the fullscreen state asked for stays in it: a new render scale never shows the desktop. */
+        /* A window already in the fullscreen state asked for stays in it: a repeated request never shows the desktop. */
         const bool keeps_window = plan.fullscreen && was_fullscreen && plan.exclusive == was_exclusive;
         /* A window size only takes while windowed, so leave fullscreen first and enter it last. */
         ok = keeps_window || (SDL_SetWindowFullscreen(sys_window, false) && SDL_SyncWindow(sys_window));
@@ -1352,17 +1335,14 @@ bool Sys_ApplyDisplay(const Sys_DisplayRequest *request, float *applied_scale, c
             ok = window_enter_fullscreen(&plan) && SDL_SyncWindow(sys_window);
         if (!ok)
             (void)Sys_VideoFail("apply display window");
-        if (ok && request->scale != 0.0f) {
-            render_scale = request->scale;
+        if (ok)
             fixed_width = fixed_height = 0;
-        }
         /* Make the render target the new state asks for now, so a size the device cannot make fails here. */
         uint32_t pixel_w = 0, pixel_h = 0, target_w = 0, target_h = 0;
         if (ok && gpu_ready && Sys_VideoSize(&pixel_w, &pixel_h))
             ok = render_size_for(pixel_w, pixel_h, &target_w, &target_h) ? ensure_target(target_w, target_h)
                                                                          : Sys_VideoFail("apply display render size");
         if (!ok) {
-            render_scale = old_scale;
             fixed_width = old_fixed_w;
             fixed_height = old_fixed_h;
             if (!keeps_window) {
@@ -1383,8 +1363,6 @@ bool Sys_ApplyDisplay(const Sys_DisplayRequest *request, float *applied_scale, c
     if (!ok && error && error_size)
         (void)snprintf(error, error_size, "%s", last_error);
     cache_window_size(0, 0);
-    if (applied_scale)
-        *applied_scale = render_scale;
     return ok;
 }
 
@@ -1452,7 +1430,6 @@ void Sys_VideoShutdown(void) {
     target_width = target_height = 0;
     target_msaa = 1;
     msaa_samples = 1;
-    render_scale = 1.0f;
     device_edge = 0;
     fixed_width = fixed_height = 0;
     failed_width = 0;

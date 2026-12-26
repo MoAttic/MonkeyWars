@@ -222,16 +222,14 @@ static void test_display_live(void) {
     set(&rig, "r_fullscreen", "0");
     set(&rig, "r_windowWidth", "1280");
     set(&rig, "r_windowHeight", "720");
-    set(&rig, "r_renderScale", "75");
     set(&rig, "r_aspectRatio", "2");
     set(&rig, "r_display", "1");
     set(&rig, "r_renderScaleSmooth", "1");
     Test_Check(SysLive_Reconcile(&rig.live) == 0, "applies");
     Test_Check(rig.platform.display.mode == 0 && rig.platform.display.width == 1280 &&
-                   rig.platform.display.height == 720 && rig.platform.display.render_scale == 75 &&
-                   rig.platform.display.aspect_ratio == 2,
-               "the window mode, size, scale and aspect reached the platform");
-    Test_Check(rig.platform.monitor == 1 && rig.platform.smooth, "the monitor and scale filter reached the platform");
+                   rig.platform.display.height == 720 && rig.platform.display.aspect_ratio == 2,
+               "the window mode, size and aspect reached the platform");
+    Test_Check(rig.platform.monitor == 1 && rig.platform.smooth, "the monitor and the output filter reached the platform");
     Test_Check(rig.platform.backend_swaps == 0 && rig.platform.drains == 1, "only the display work ran, in place");
     rig_close(&rig);
 }
@@ -437,7 +435,7 @@ static void test_refusals_roll_back(void) {
     set(&rig, "r_windowWidth", "3840");
     set(&rig, "r_windowHeight", "2160");
     Test_Check(SysLive_Reconcile(&rig.live) == 1, "the display mode is refused");
-    Test_Check(!strcmp(rig.live.refusals[0].error, "display windowed 3840x2160 scale 100: the device cannot make a "
+    Test_Check(!strcmp(rig.live.refusals[0].error, "display windowed 3840x2160: the device cannot make a "
                                                    "3840x2160 render target with 2 samples"),
                "the exact display refusal");
     Test_Check(!strcmp(Sys_CvarText(rig.cvars, "r_windowWidth"), "0") &&
@@ -513,7 +511,7 @@ static void test_refusal_text_for_each_domain(void) {
     rig.platform.refuse_display = "the window did not take fullscreen";
     set(&rig, "r_display", "0");
     Test_Check(!SysLive_Apply(&rig.table, SYS_LIVE_DISPLAY, rig.cvars, error, sizeof error), "display refused");
-    Test_Check(!strcmp(error, "display borderless 0x0 scale 100: the window did not take fullscreen"),
+    Test_Check(!strcmp(error, "display borderless 0x0: the window did not take fullscreen"),
                "the exact display refusal");
     rig.platform.refuse_threading = "the render thread did not start";
     Test_Check(!SysLive_Apply(&rig.table, SYS_LIVE_THREADING, rig.cvars, error, sizeof error), "threading refused");
@@ -538,7 +536,7 @@ static void test_readers(void) {
     SysDisplay display;
     SysPresentation presentation;
     Test_Check(SysLive_ReadDisplay(cvars, &display) && display.width == 0 && display.height == 0 &&
-                   display.mode == SYS_FRAME_BORDERLESS && display.render_scale == 100,
+                   display.mode == SYS_FRAME_BORDERLESS,
                "display defaults");
     (void)motech_cvar_set(cvars, "r_windowWidth", "800");
     Test_Check(!SysLive_ReadDisplay(cvars, &display), "a width with an automatic height is refused");

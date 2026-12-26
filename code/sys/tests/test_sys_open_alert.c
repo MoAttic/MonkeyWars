@@ -33,7 +33,7 @@ FAKE(void, Sys_GetLastError, char *buffer, size_t size) {
 }
 FAKE(bool, SysLive_ReadDisplay, const MoTechCvarRegistry *cvars, SysDisplay *out) {
     (void)cvars;
-    *out = (SysDisplay){.width = 640, .height = 480, .render_scale = 100};
+    *out = (SysDisplay){.width = 640, .height = 480};
     return true;
 }
 FAKE(bool, SysLive_ReadPresentation, const MoTechCvarRegistry *cvars, SysPresentation *out) {

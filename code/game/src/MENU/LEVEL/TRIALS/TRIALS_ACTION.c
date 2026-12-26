@@ -255,7 +255,7 @@ static int trials_submenu(const MwuiAction *action) {
     }
     if (action->kind == MWUI_ACT_ACTIVATE && action->id == TRIALS_ID_ONE_PLAYER) {
         g_gameSettings.controllerMode = TRIALS_MODE_ONE_PLAYER;
-        Pak_BeginTrials(); /* a player of a card, or its Continue row, leads on to character select */
+        Pak_BeginTrials(action->seat); /* a player of a card, or its Continue row, leads on to character select */
         return trials_go(TRIALS_OWNER_SUBMENU, TRIALS_NEXT_PAK_PROFILE);
     }
     if (action->kind == MWUI_ACT_ACTIVATE && action->id == TRIALS_ID_TWO_PLAYER) {

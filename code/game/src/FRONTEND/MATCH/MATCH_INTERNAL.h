@@ -66,7 +66,7 @@ int Setup_Choose(int row);
 int MatchOptions_Open(void);
 
 /**
- * Turns a row of the match options screen by one and refreshes it. Every number wraps at its ends.
+ * Changes a setting of the match options screen by one and refreshes it. Every number wraps at its ends.
  * @param row MATCH_ROW_MODE, MATCH_ROW_LIMIT + a MatchLimit, MATCH_ROW_TEAMS, MATCH_ROW_KILL_FRIEND, MATCH_ROW_BOTS or
  *        MATCH_ROW_BOT_SKILL.
  * @param delta Below zero turns back, any other value turns forward.

@@ -161,21 +161,6 @@ static inline bool Sys_SystemCursorShown(bool capture_shows, bool fullscreen, bo
     return capture_shows && !(fullscreen && pad_used_last);
 }
 
-/* The render target for a swapchain of width by height at a scale, rounded to whole pixels and never under one pixel
- * on an axis, so a tiny window at a small scale still has a target. False when the size overflows 32 bits. */
-static inline bool Sys_ScaledTargetSize(uint32_t width, uint32_t height, double scale, uint32_t *out_w, uint32_t *out_h) {
-    double w = floor((double)width * scale + 0.5);
-    double h = floor((double)height * scale + 0.5);
-    if (!(w <= 4294967295.0 && h <= 4294967295.0) || !(scale > 0.0) || !width || !height)
-        return false;
-    if (w < 1.0)
-        w = 1.0;
-    if (h < 1.0)
-        h = 1.0;
-    *out_w = (uint32_t)w;
-    *out_h = (uint32_t)h;
-    return true;
-}
 /* The mode a window is in, read back from SDL: whether it is fullscreen and whether it holds a display mode of its own. */
 static inline Sys_WindowMode Sys_WindowModeOf(bool fullscreen, bool exclusive) {
     return !fullscreen ? SYS_WINDOW_WINDOWED : exclusive ? SYS_WINDOW_FULLSCREEN : SYS_WINDOW_BORDERLESS;

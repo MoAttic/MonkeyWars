@@ -40,7 +40,7 @@ static Outcome life(unsigned hz) {
     CHECK(harness_scene(&commands, &mesh));
     for (int frame = 0; frame < 3; ++frame)
         CHECK(Sys_Render(&commands));
-    CHECK(Sys_SetRenderScale(0.5f) && Sys_Render(&commands));
+    CHECK(Sys_SetRenderSize(669, 389) && Sys_Render(&commands));
     R_Free(&commands);
     unsigned char *rgb = NULL;
     uint32_t width = 0, height = 0;

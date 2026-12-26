@@ -90,6 +90,7 @@
 #include "ui/screens/expansions_screen.h"
 #include "ui/screens/options_rows.h"
 #include "ui/screens/pak_pages.h"
+#include "ui/screens/select_state.h"
 #include "ui/screens/title_state.h"
 #include "ui/ui_boot.h"
 #include "ui/ui_fade.h"
@@ -1436,6 +1437,9 @@ static void game_tick(void *self, double fixed_dt) {
     const int status = UI_ScreenTick(menu_cue_play);
     if (status != MOTECH_OK)
         (void)fprintf(stderr, "tick: the menus were refused: %s\n", motech_status_name(status));
+    const int moved = UI_SelectTick();
+    if (moved != MOTECH_OK)
+        (void)fprintf(stderr, "tick: the fighter bays were refused: %s\n", motech_status_name(moved));
 }
 
 /** The menu input each menu action of the Input plugin sends. */

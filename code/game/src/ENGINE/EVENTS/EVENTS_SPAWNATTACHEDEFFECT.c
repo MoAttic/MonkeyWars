@@ -53,6 +53,9 @@ void Events_SpawnAttachedEffect(void *sourceArg, void *hostArg, s32 unused, CVec
     spawn.position = position;
     spawn.kind = spawnParams.id;
     spawn.size = spawnParams.scale;
+    if (G_CensorsEffect(spawn.kind)) {
+        return;
+    }
 
     if (source->kind == 0) {
         velocity.x = 0;

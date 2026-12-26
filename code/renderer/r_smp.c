@@ -115,10 +115,9 @@ static bool smp_poll_input(Sys_Input *input) {
     R_SmpDrain();
     return smp.inner->poll_input(input);
 }
-static bool smp_apply_display(const Sys_DisplayRequest *request, float *applied_scale, char *error,
-                              size_t error_size) {
+static bool smp_apply_display(const Sys_DisplayRequest *request, char *error, size_t error_size) {
     R_SmpDrain();
-    return smp.inner->apply_display(request, applied_scale, error, error_size);
+    return smp.inner->apply_display(request, error, error_size);
 }
 static bool smp_get_display_info(Sys_DisplayInfo *info) {
     R_SmpDrain();

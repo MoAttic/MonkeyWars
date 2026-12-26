@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Events_SpawnAttachedEffect sets up the actor it spawns in the world's pool: a turret learns its owner and the plane it
- * stands on, an attachment turns with the player who wears it. The real unit runs, its calls are recorded here. */
+ * stands on, an attachment turns with the player who wears it, and a censored effect is never spawned. The real unit runs, its
+ * calls are recorded here. */
 #include "COMMON/BOX_CONTACT.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/LEVEL_ACTOR.H"
@@ -22,7 +23,10 @@ static CollisionResult surface = {.point = {1.0f, 2.0f, 3.0f}, .normal = {0.6f, 
 static SceneActor slot;
 static SharedPlayer player;
 static LevelActor source, host;
-static int region, releases;
+static int region, releases, spawns;
+static int censored_kind; /* the kind the option drops, 0 for none */
+
+int G_CensorsEffect(int kind) { return censored_kind != 0 && kind == censored_kind; }
 
 SceneActor *Animpool_SpawnAnimationObject(struct CAnimPool *scene, s32 variant, void *owner, CVector3 position, f32 scale,
                                           CVector3 direction, CVector3 color, s32 *ref)
@@ -33,6 +37,7 @@ SceneActor *Animpool_SpawnAnimationObject(struct CAnimPool *scene, s32 variant, 
     Test_Check(variant != TURRET || (position.x == 1.0f && position.y == 2.0f && position.z == 3.0f),
                "a turret stands where the hit landed");
     memset(&slot, 0, sizeof slot);
+    ++spawns;
     return &slot;
 }
 void *Particle_GetEffectResource(void *effect)
@@ -77,6 +82,18 @@ int main(void)
     host.flags = 0;
     spawn(ATTACHMENT);
     Test_Check(releases == 1, "an attachment nobody wears is released");
+
+    const int before = spawns;
+    player.attachedEffect = nullptr;
+    host.flags = PLAYER_ACTOR;
+    censored_kind = ATTACHMENT;
+    spawn(ATTACHMENT);
+    Test_Check(spawns == before && player.attachedEffect == nullptr && releases == 1, "a censored effect is never spawned");
+    spawn(TURRET);
+    Test_Check(spawns == before + 1, "another effect still is");
+    censored_kind = 0;
+    spawn(ATTACHMENT);
+    Test_Check(spawns == before + 2 && player.attachedEffect == &slot, "with the option off the effect is back");
     puts("attached_effect: ok");
     return 0;
 }

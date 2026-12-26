@@ -405,11 +405,11 @@ static void resolutions_keep_to_their_ranges(void) {
         CHECK(!CL_ResolutionInit(&settings, nullptr, fake_apply, nullptr));
         CHECK(!CL_ResolutionInit(&settings, engine, nullptr, nullptr));
         CHECK(CL_ResolutionInit(&settings, engine, fake_apply, nullptr));
-        const CL_Resolution odd[] = {{1, 1, 0, 1, 0},
-                                     {1337, 777, 0, 200, 4},
-                                     {419, 1999, 1, 100, 1},
-                                     {20000, 10984, 2, 1, 2},
-                                     {INT_MAX, INT_MAX, 0, 200, 3}};
+        const CL_Resolution odd[] = {{1, 1, 0, 0},
+                                     {1337, 777, 0, 4},
+                                     {419, 1999, 1, 1},
+                                     {20000, 10984, 2, 2},
+                                     {INT_MAX, INT_MAX, 0, 3}};
         CHECK(!CL_ResolutionApply(&settings, &odd[0])); /* nothing confirmed yet */
         CHECK(!CL_ResolutionConfirm(&settings, nullptr));
         CHECK(CL_ResolutionConfirm(&settings, &odd[0]));
@@ -417,8 +417,7 @@ static void resolutions_keep_to_their_ranges(void) {
         const int before = applies;
         CHECK(!CL_ResolutionApply(&settings, &odd[1]) && applies == before + 1);
         CHECK(memchr(settings.error, '\0', sizeof settings.error) != nullptr);
-        const CL_Resolution bad[] = {{0, 1, 0, 1, 0},   {1, -1, 0, 1, 0}, {1, 1, 3, 1, 0},
-                                     {1, 1, 0, 201, 0}, {1, 1, 0, 1, 5},  {INT_MIN, 1, 0, 1, 0}};
+        const CL_Resolution bad[] = {{0, 1, 0, 0}, {1, -1, 0, 0}, {1, 1, 3, 0}, {1, 1, 0, 5}, {INT_MIN, 1, 0, 0}};
         for (size_t i = 0; i < sizeof bad / sizeof *bad; ++i)
             CHECK(!CL_ResolutionApply(&settings, &bad[i]) && applies == before + 1);
         for (size_t i = 0; i < sizeof odd / sizeof *odd; ++i) {

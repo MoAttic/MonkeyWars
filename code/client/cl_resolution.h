@@ -25,12 +25,11 @@ enum {
 typedef struct {
     int width, height;
     int fullscreen; /* 0 windowed, 1 borderless desktop, 2 desktop fullscreen */
-    int render_scale; /* integer percent of the window size, 1 to IN_RANGE_RENDER_SCALE_MAX */
     int aspect_ratio; /* CL_ASPECT_*: 0 AUTO, 1 4:3, 2 16:9, 3 16:10, 4 21:9 */
 } CL_Resolution;
 
 /* The window owner applies all fields together. On failure it leaves the working display intact
- * and supplies a visible reason. Success returns actual dimensions, mode and scale.
+ * and supplies a visible reason. Success returns actual dimensions and mode.
  * Fullscreen dimensions may be normalized to a supported desktop/exclusive mode. */
 typedef bool (*CL_ResolutionApplyFn)(void *context, const CL_Resolution *requested,
                                      CL_Resolution *effective, char *error, size_t capacity);

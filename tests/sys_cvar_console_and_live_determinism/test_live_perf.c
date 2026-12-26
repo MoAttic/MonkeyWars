@@ -76,7 +76,6 @@ static bool display(void *user, const SysDisplay *want, SysDisplay *got, char *e
     fake->display = *want;
     *got = *want;
     digest_number(&fake->digest, (uint64_t)(int64_t)want->mode);
-    digest_number(&fake->digest, (uint64_t)(int64_t)want->render_scale);
     digest_number(&fake->digest, (uint64_t)(int64_t)want->aspect_ratio);
     return record(fake, DISPLAY, want->width, want->height, error, capacity);
 }

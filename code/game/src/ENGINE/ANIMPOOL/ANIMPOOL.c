@@ -64,7 +64,6 @@ static inline SceneActor *spawn_effect(struct CAnimPool *scene, s32 id, s32 vari
     Gobjinst_DispatchActorTypeUpdate(&effect->actor);
     return effect;
 }
-#include "PORT/CENSORED_EFFECTS.H"
 #include "PORT/ANIM_CLIP.H"
 
 /* The two reads of the animation object's resources go through bounded decoders (code/assets/anim_clip.h): the

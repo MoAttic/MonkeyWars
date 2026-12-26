@@ -105,7 +105,7 @@ SysPresentation Sys_FramePresentation(void) {
 }
 
 /**
- * Reads what the window really is: its drawable size, its mode and the render scale it holds.
+ * Reads what the window really is: its drawable size and its mode.
  *
  * @param out Receives the realized display.
  */
@@ -117,12 +117,11 @@ static void display_realized(SysDisplay *out) {
     *out = (SysDisplay){.width = width,
                         .height = height,
                         .mode = (int)info.mode,
-                        .render_scale = (int)lroundf(Sys_GetRenderScale() * 100.0f),
                         .aspect_ratio = aspect_now};
 }
 
 /**
- * Applies a window mode, size and render scale.
+ * Applies a window mode and size.
  *
  * @param requested Wanted display.
  * @param effective Receives what the window realized.
@@ -143,8 +142,8 @@ bool Sys_FrameDisplayApply(const SysDisplay *requested, SysDisplay *effective, c
         (void)snprintf(error, capacity, "settings: invalid %s", SYS_CVAR_ASPECT_RATIO);
         return false;
     }
-    if (requested->mode < SYS_FRAME_WINDOWED || requested->mode > SYS_FRAME_FULLSCREEN || requested->render_scale < 1) {
-        (void)snprintf(error, capacity, "settings: invalid display mode or render scale");
+    if (requested->mode < SYS_FRAME_WINDOWED || requested->mode > SYS_FRAME_FULLSCREEN) {
+        (void)snprintf(error, capacity, "settings: invalid display mode");
         return false;
     }
     SysDisplay current;
@@ -155,21 +154,17 @@ bool Sys_FrameDisplayApply(const SysDisplay *requested, SysDisplay *effective, c
         return false;
     }
     const bool resize = requested->mode == SYS_FRAME_WINDOWED && (width != current.width || height != current.height);
-    if (requested->mode != current.mode || resize || requested->render_scale != current.render_scale) {
-        const Sys_DisplayRequest change = {.mode = (Sys_WindowMode)requested->mode,
-                                           .width = width,
-                                           .height = height,
-                                           .scale = (float)requested->render_scale / 100.0f};
-        float applied = change.scale;
-        if (!Sys_ApplyDisplay(&change, &applied, error, capacity))
+    if (requested->mode != current.mode || resize) {
+        const Sys_DisplayRequest change = {.mode = (Sys_WindowMode)requested->mode, .width = width, .height = height};
+        if (!Sys_ApplyDisplay(&change, error, capacity))
             return false;
     }
     aspect_now = requested->aspect_ratio;
     display_realized(effective);
     char step[128];
     static const char *const modes[] = {"windowed", "borderless", "fullscreen"};
-    (void)snprintf(step, sizeof step, "Changed display (%s %ux%u, scale %d%%)", modes[effective->mode % 3], effective->width,
-             effective->height, effective->render_scale);
+    (void)snprintf(step, sizeof step, "Changed display (%s %ux%u)", modes[effective->mode % 3], effective->width,
+                   effective->height);
     Sys_CrashRecordStep(step);
     return true;
 }

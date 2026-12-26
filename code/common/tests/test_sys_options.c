@@ -104,18 +104,18 @@ int main(void) {
     Test_Check(Sys_CvarsRegister(cvars) == MOTECH_OK, "cvars register");
 
     char *run[] = {"mw",    "+set", "r_windowWidth", "1024", "+set", "r_windowHeight", "768",
-                   "+set", "com_expansionPak", "0", "+set", "r_fov", "90"};
+                   "+set", "r_vsync", "0", "+set", "r_fov", "90"};
     Test_Check(parse(&options, error, 13, run) && Sys_OptionsApply(engine, &options, error, sizeof error), "the run line applies");
     int value = 0;
     Test_Check(Sys_CvarInt(cvars, SYS_CVAR_WINDOW_WIDTH, &value) == MOTECH_OK && value == 1024 &&
-                   Sys_CvarInt(cvars, SYS_CVAR_EXPANSION_PAK, &value) == MOTECH_OK && value == 0 &&
+                   Sys_CvarInt(cvars, SYS_CVAR_VSYNC, &value) == MOTECH_OK && value == 0 &&
                    Sys_CvarInt(cvars, "r_fov", &value) == MOTECH_OK && value == 90,
                "the flags and +set values are in force");
 
     Test_Check(motech_cvar_set(cvars, "r_fov", "100") == MOTECH_OK, "the player changes r_fov after the run line");
     Sys_OptionsRelease(cvars);
     Test_Check(Sys_CvarInt(cvars, SYS_CVAR_WINDOW_WIDTH, &value) == MOTECH_OK && value == 0 &&
-                   Sys_CvarInt(cvars, SYS_CVAR_EXPANSION_PAK, &value) == MOTECH_OK && value == 1,
+                   Sys_CvarInt(cvars, SYS_CVAR_VSYNC, &value) == MOTECH_OK && value == 1,
                "release puts the archived values back");
     Test_Check(Sys_CvarInt(cvars, "r_fov", &value) == MOTECH_OK && value == 100, "release keeps a value the player chose");
 

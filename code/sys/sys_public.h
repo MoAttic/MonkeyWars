@@ -122,17 +122,13 @@ struct SDL_Window *Sys_Window(void);
 /* Asks the window for a size in pixels and waits for it to take effect. False when the window refuses. */
 bool Sys_SetWindowSize(uint32_t width, uint32_t height);
 /* The size of the render target in pixels: what Sys_Render draws into and Sys_CaptureFrame reads back. It is the window
- * size times the render scale, or the fixed size when one is set. A caller builds its passes against it, so nothing is
+ * size, or the fixed size when one is set. A caller builds its passes against it, so nothing is
  * fixed to a resolution. False with no window. */
 bool Sys_RenderTargetSize(uint32_t *width, uint32_t *height);
-/* Resolution scaling. The scene renders at the window size times scale and is then filtered to the window, so a scale
- * above one supersamples (a 4K window at 2 draws 8K) and one below one saves fill rate. Scale is finite and above zero.
- * It takes effect with the next frame and keeps following a resize. Setting it clears a fixed render size. A target the
- * device cannot make makes the frame fail and leaves the last good frame in place, so a caller reads the size back. */
-bool Sys_SetRenderScale(float scale);
-float Sys_GetRenderScale(void);
 /* A fixed render size in pixels, whatever the window is. Width and height are nonzero and the product of the two with
- * four bytes a pixel has to fit 64 bits, which holds far past 100000 by 100000. Zero for both goes back to the scale. */
+ * four bytes a pixel has to fit 64 bits, which holds far past 100000 by 100000. Zero for both goes back to
+ * the size of the window. A target the device cannot make makes the frame fail and leaves the last good frame in place, so a
+ * caller reads the size back. */
 bool Sys_SetRenderSize(uint32_t width, uint32_t height);
 /* Multisampling of the render target: 1 for off, or 2, 4 or 8. Support is the device's. A count it cannot do is
  * refused and the count stays as it was. The result is resolved into the target, so capture reads a resolved frame. */
@@ -204,16 +200,15 @@ typedef struct {
 } Sys_MonitorInfo;
 bool Sys_GetTopology(Sys_MonitorInfo *monitors, size_t capacity, size_t *count, char *renderer, size_t renderer_size,
                      char *adapter, size_t adapter_size);
-/* One step display change. The window mode, a window size (zero keeps the current one) and a render scale (zero keeps it) are
- * applied together. On any failure the window, its size, fullscreen state and render scale go back to what they were,
- * the error text says why, and the call returns false. applied_scale gets the render scale now in force. The new render
- * target is made before the change is kept, so a size the device cannot make fails here and not in the next frame. */
+/* One step display change. The window mode and a window size (zero keeps the current one) are applied together and a fixed
+ * render size is given up. On any failure the window, its size, its fullscreen state and the render size go back to what they
+ * were, the error text says why, and the call returns false. The new render target is made before the change is kept, so a size
+ * the device cannot make fails here and not in the next frame. */
 typedef struct {
     Sys_WindowMode mode;
     uint32_t width, height;
-    float scale;
 } Sys_DisplayRequest;
-bool Sys_ApplyDisplay(const Sys_DisplayRequest *request, float *applied_scale, char *error, size_t error_size);
+bool Sys_ApplyDisplay(const Sys_DisplayRequest *request, char *error, size_t error_size);
 /* The automatic window size on the window's display, in window coordinates: 4:3 within three quarters of the usable
  * desktop. False with no window or when the display gives no usable bounds. */
 bool Sys_WindowAutoSize(uint32_t *width, uint32_t *height);

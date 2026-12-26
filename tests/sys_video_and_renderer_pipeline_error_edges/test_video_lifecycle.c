@@ -118,7 +118,7 @@ static void odd_sizes(void) {
     Sys_VideoShutdown();
 }
 
-static void size_and_scale_limits(void) {
+static void size_limits(void) {
     harness_reset();
     CHECK(start(640, 480));
     CHECK(!Sys_SetWindowSize(0, 0) && !Sys_SetWindowSize(0, 480) && !Sys_SetWindowSize(640, 0));
@@ -127,13 +127,6 @@ static void size_and_scale_limits(void) {
     uint32_t width = 0, height = 0;
     CHECK(Sys_RenderTargetSize(&width, &height) && width == 419 && height == 1999);
     CHECK(!Sys_RenderTargetSize(NULL, &height) && !Sys_VideoSize(&width, NULL));
-
-    static const float bad_scales[] = {0.0f, -1.0f, NAN, INFINITY, 1024.5f};
-    for (size_t i = 0; i < sizeof bad_scales / sizeof bad_scales[0]; ++i)
-        CHECK(!Sys_SetRenderScale(bad_scales[i]));
-    CHECK(Sys_GetRenderScale() == 1.0f);
-    CHECK(Sys_SetRenderScale(0.0001f));
-    CHECK(Sys_RenderTargetSize(&width, &height) && width == 1 && height == 1);
 
     CHECK(!Sys_SetRenderSize(0, 480) && !Sys_SetRenderSize(480, 0));
     CHECK(!Sys_SetRenderSize(UINT32_MAX, UINT32_MAX));
@@ -151,7 +144,7 @@ static void size_and_scale_limits(void) {
         CHECK(!draw_scene(0));
     CHECK(harness_seen.targets == targets && harness_seen.draws == draws);
     harness_fail.target = false;
-    CHECK(Sys_SetRenderSize(0, 0) && Sys_SetRenderScale(1.0f));
+    CHECK(Sys_SetRenderSize(0, 0));
     CHECK(draw_scene(0));
 
     harness_fail.window_size = true;
@@ -247,58 +240,49 @@ static void events(void) {
 }
 
 static void display_changes(void) {
-    float scale = 0.0f;
     char error[512];
     harness_reset();
     Sys_DisplayRequest request = {.mode = SYS_WINDOW_WINDOWED, .width = 800, .height = 600};
-    CHECK(!Sys_ApplyDisplay(&request, &scale, error, sizeof error));
+    CHECK(!Sys_ApplyDisplay(&request, error, sizeof error));
     CHECK(strstr(error, "no window"));
     CHECK(!Sys_SetFullscreen(true) && !Sys_SetMonitor(0));
     CHECK(start(640, 480));
-    CHECK(!Sys_ApplyDisplay(NULL, &scale, error, sizeof error));
+    CHECK(!Sys_ApplyDisplay(NULL, error, sizeof error));
     const int no_mode = 7; /* copied as bytes: a value no mode names */
     memcpy(&request.mode, &no_mode, sizeof request.mode);
-    CHECK(!Sys_ApplyDisplay(&request, &scale, error, sizeof error));
-    CHECK(strstr(error, "no such window mode") && scale == 1.0f);
+    CHECK(!Sys_ApplyDisplay(&request, error, sizeof error));
+    CHECK(strstr(error, "no such window mode"));
     request.mode = SYS_WINDOW_WINDOWED;
-    static const float bad_scales[] = {-1.0f, NAN, 2000.0f};
-    for (size_t i = 0; i < 3; ++i) {
-        request.scale = bad_scales[i];
-        CHECK(!Sys_ApplyDisplay(&request, &scale, error, sizeof error));
-        CHECK(strstr(error, "scale out of range") && scale == 1.0f);
-    }
-    request.scale = 0.5f;
-    CHECK(Sys_ApplyDisplay(&request, &scale, error, sizeof error));
-    CHECK(scale == 0.5f && !error[0] && harness_seen.target_width == 400 &&
-          harness_seen.target_height == 300);
+    CHECK(Sys_SetRenderSize(400, 300)); /* a display change gives the fixed size up */
+    CHECK(Sys_ApplyDisplay(&request, error, sizeof error));
+    CHECK(!error[0] && harness_seen.target_width == 800 && harness_seen.target_height == 600);
 
-    /* Each refusal puts the window size and the scale back. */
+    /* Each refusal puts the window size and the target back. */
     uint32_t width = 0, height = 0;
     harness_fail.fullscreen = true;
-    request = (Sys_DisplayRequest){
-        .mode = SYS_WINDOW_BORDERLESS, .width = 1024, .height = 768, .scale = 2.0f};
-    CHECK(!Sys_ApplyDisplay(&request, &scale, error, sizeof error));
-    CHECK(strstr(error, "apply display window: no fullscreen") && scale == 0.5f);
+    request = (Sys_DisplayRequest){.mode = SYS_WINDOW_BORDERLESS, .width = 1024, .height = 768};
+    CHECK(!Sys_ApplyDisplay(&request, error, sizeof error));
+    CHECK(strstr(error, "apply display window: no fullscreen"));
     CHECK(Sys_VideoSize(&width, &height) && width == 800 && height == 600);
     CHECK(!Sys_SetFullscreen(true));
     harness_fail.fullscreen = false;
 
     harness_fail.closest_mode = true;
     request.mode = SYS_WINDOW_FULLSCREEN;
-    CHECK(!Sys_ApplyDisplay(&request, &scale, error, sizeof error));
-    CHECK(scale == 0.5f && Sys_VideoSize(&width, &height) && width == 800 && height == 600);
+    CHECK(!Sys_ApplyDisplay(&request, error, sizeof error));
+    CHECK(Sys_VideoSize(&width, &height) && width == 800 && height == 600);
     harness_fail.closest_mode = false;
 
-    request = (Sys_DisplayRequest){.mode = SYS_WINDOW_WINDOWED, .scale = 1.5f};
+    request = (Sys_DisplayRequest){.mode = SYS_WINDOW_WINDOWED, .width = 1000, .height = 500};
     harness_fail.target = true;
-    CHECK(!Sys_ApplyDisplay(&request, &scale, error, sizeof error));
-    CHECK(strstr(error, "fake target") && scale == 0.5f);
+    CHECK(!Sys_ApplyDisplay(&request, error, sizeof error));
+    CHECK(strstr(error, "fake target") && Sys_VideoSize(&width, &height) && width == 800 && height == 600);
     harness_fail.target = false;
     CHECK(draw_scene(0));
-    CHECK(harness_seen.target_width == 400 && harness_seen.target_height == 300);
+    CHECK(harness_seen.target_width == 800 && harness_seen.target_height == 600);
 
     request = (Sys_DisplayRequest){.mode = SYS_WINDOW_BORDERLESS};
-    CHECK(Sys_ApplyDisplay(&request, &scale, error, sizeof error));
+    CHECK(Sys_ApplyDisplay(&request, error, sizeof error));
     Sys_DisplayInfo info;
     CHECK(Sys_GetDisplayInfo(&info) && info.fullscreen && info.mode == SYS_WINDOW_BORDERLESS);
     CHECK(info.max_texture == 16384 && info.vsync_available && info.vrr_available);
@@ -353,7 +337,7 @@ static void device_refusals(void) {
 
     /* A new render target holds no frame until one is drawn. */
     char refusal[128];
-    CHECK(Sys_SetRenderScale(0.5f) && Sys_VideoTargetNow(refusal, sizeof refusal));
+    CHECK(Sys_SetRenderSize(320, 240) && Sys_VideoTargetNow(refusal, sizeof refusal));
     CHECK(!Sys_Present() && !Sys_CaptureFrameToMemory(&rgb, &width, &height));
     harness_fail.draw = true;
     CHECK(!Sys_Render(&commands) && !Sys_Present());
@@ -451,11 +435,11 @@ static void shutdown_and_init_again(void) {
     for (int i = 0; i < 8; ++i) {
         harness_reset();
         CHECK(start(320, 240));
-        CHECK(Sys_SetRenderScale(2.0f) && Sys_SetMsaa(2) && draw_scene(2));
+        CHECK(Sys_SetRenderSize(640, 480) && Sys_SetMsaa(2) && draw_scene(2));
         Sys_VideoShutdown();
         Sys_VideoShutdown();
         CHECK(harness_seen.live == 0 && !Sys_Window());
-        CHECK(Sys_GetRenderScale() == 1.0f && Sys_GetMsaa() == 1);
+        CHECK(Sys_GetMsaa() == 1);
     }
 }
 
@@ -464,7 +448,7 @@ int main(void) {
     init_failures();
     startup_task_and_dummy_driver();
     odd_sizes();
-    size_and_scale_limits();
+    size_limits();
     events();
     display_changes();
     device_refusals();

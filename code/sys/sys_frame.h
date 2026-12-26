@@ -34,7 +34,6 @@ typedef struct SysDisplay {
     unsigned width;       /* window width in pixels */
     unsigned height;      /* window height in pixels */
     int mode;             /* SysWindowKind */
-    int render_scale;     /* percent of the window size */
     int aspect_ratio;     /* 0 auto, then 1 to 4 for the fixed ratios in menu order */
 } SysDisplay;
 

@@ -118,7 +118,7 @@ clean.no-void-error-discard code/sys/sys_options.c 11
 clean.no-void-error-discard code/sys/sys_perf.c 3
 clean.no-void-error-discard code/sys/sys_prepack.c 16
 clean.no-void-error-discard code/sys/sys_process.c 5
-clean.no-void-error-discard code/sys/sys_video.c 34
+clean.no-void-error-discard code/sys/sys_video.c 33
 clean.no-void-error-discard code/sys/tests/probe_sys_frames.c 3
 clean.no-void-error-discard code/sys/tests/test_config_io.c 3
 clean.no-void-error-discard code/sys/tests/test_sys_boot_bar.c 1
@@ -173,7 +173,7 @@ clean.no-void-error-discard tests/match_clock/test_match_clock.c 1
 clean.no-void-error-discard tests/menu_stack_preview/test_menu_stack_preview.c 1
 clean.no-void-error-discard tests/options_pages/test_navigation.c 1
 clean.no-void-error-discard tests/pack_arena_page/test_pack_arena_page.c 2
-clean.no-void-error-discard tests/pak_pages/test_pak_pages.c 14
+clean.no-void-error-discard tests/pak_pages/test_pak_pages.c 11
 clean.no-void-error-discard tests/pak_pfs_state_fixes/test_pak_pfs_state_fixes.c 1
 clean.no-void-error-discard tests/pause_actions/test_pause_actions.c 1
 clean.no-void-error-discard tests/pause_options/test_pause_options.c 1

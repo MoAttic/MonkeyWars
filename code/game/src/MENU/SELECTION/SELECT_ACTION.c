@@ -184,9 +184,9 @@ static void snapshot_bots(UI_SelectState *state) {
 }
 
 void G_SelectSnapshot(int owner, UI_SelectState *state) {
+    state->enhanced = G_OptionToggle(SYS_CVAR_ENHANCED_MENUS);
     switch (owner) {
     case UI_SELECT_OWNER_CHARACTER:
-        state->bay_width = G_OptionInt("g_selectBayWidth");
         snapshot_characters(state);
         break;
     case UI_SELECT_OWNER_EQUIPMENT:

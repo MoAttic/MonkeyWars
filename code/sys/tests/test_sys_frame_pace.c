@@ -77,7 +77,7 @@ FAKE(void, Sys_CrashFrame, void) {
 }
 FAKE(bool, SysLive_ReadDisplay, const MoTechCvarRegistry *cvars, SysDisplay *out) {
     (void)cvars;
-    *out = (SysDisplay){.width = 1337, .height = 777, .render_scale = 100};
+    *out = (SysDisplay){.width = 1337, .height = 777};
     return true;
 }
 FAKE(bool, SysLive_ReadPresentation, const MoTechCvarRegistry *cvars, SysPresentation *out) {
@@ -206,7 +206,7 @@ int main(void) {
     Sys_FrameHooksSet(nullptr);
 
     char error[64] = "";
-    SysDisplay display = {.width = 419, .height = 1999, .render_scale = 100};
+    SysDisplay display = {.width = 419, .height = 1999};
     SysDisplay got;
     SysPresentation present = {0};
     SysPresentation applied;
@@ -226,8 +226,8 @@ int main(void) {
     Test_Check(!Sys_FramePresentationApply(&present, &applied, error, sizeof error) &&
                    Sys_FramePresentation().cap_hz == 984,
                "a cap under the range keeps the one in force");
-    display.render_scale = 0;
-    Test_Check(!Sys_FrameDisplayApply(&display, &got, error, sizeof error), "an empty render scale is refused");
+    display.mode = SYS_FRAME_FULLSCREEN + 1;
+    Test_Check(!Sys_FrameDisplayApply(&display, &got, error, sizeof error), "a mode that does not exist is refused");
     Sys_FrameClose();
     return 0;
 }

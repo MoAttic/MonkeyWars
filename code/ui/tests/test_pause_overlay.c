@@ -691,13 +691,13 @@ static void check_pak_state_bounds(void)
     Test_Check(Pak_PageBuild(nullptr, &focus) == nullptr, "a message that does not end refuses the page");
     *state = good;
     memset(state->profile_names[PAK_PROFILES - 1], 'A', sizeof state->profile_names[0]);
-    state->page = PAK_PAGE_PROFILES;
+    state->page = PAK_PAGE_CARD;
     Test_Check(Pak_PageBuild(nullptr, &focus) == nullptr, "a name that does not end refuses the page");
     *state = good;
     state->page = PAK_PAGE_COUNT;
     Test_Check(Pak_PageBuild(nullptr, &focus) == nullptr, "a page past the last refuses");
-    Test_Check(Pak_PageText(nullptr, nullptr) == nullptr && Pak_PageText(nullptr, "pak.player.4") == nullptr &&
-                   Pak_PageText(nullptr, "pak.char.8") == nullptr && Pak_PageText(nullptr, "pak.line.5") == nullptr,
+    Test_Check(Pak_PageText(nullptr, nullptr) == nullptr && Pak_PageText(nullptr, "pak.profile.4") == nullptr &&
+                   Pak_PageText(nullptr, "pak.char.8") == nullptr && Pak_PageText(nullptr, "pak.line.3") == nullptr,
                "no key and a number past its table have no words");
     *state = good;
 }

@@ -62,7 +62,7 @@ static void test_every_cvar_owner(void) {
         SysLiveDomain domain;
     } expected[] = {
         {"r_fullscreen", SYS_LIVE_DISPLAY},       {"r_windowWidth", SYS_LIVE_DISPLAY},
-        {"r_windowHeight", SYS_LIVE_DISPLAY},     {"r_renderScale", SYS_LIVE_DISPLAY},
+        {"r_windowHeight", SYS_LIVE_DISPLAY},
         {"r_aspectRatio", SYS_LIVE_DISPLAY},      {"r_display", SYS_LIVE_DISPLAY},
         {"r_vsync", SYS_LIVE_PRESENTATION},       {"r_vrr", SYS_LIVE_PRESENTATION},
         {"r_fpsUnlock", SYS_LIVE_PRESENTATION},   {"r_fpsCap", SYS_LIVE_PRESENTATION},
@@ -94,7 +94,7 @@ static void test_write_marks_domain_and_applies(void) {
         SysLiveDomain domain;
     } writes[] = {
         {"r_fullscreen", "0", SYS_LIVE_DISPLAY},     {"r_windowWidth", "800", SYS_LIVE_DISPLAY},
-        {"r_windowHeight", "600", SYS_LIVE_DISPLAY}, {"r_renderScale", "50", SYS_LIVE_DISPLAY},
+        {"r_windowHeight", "600", SYS_LIVE_DISPLAY},
         {"r_aspectRatio", "2", SYS_LIVE_DISPLAY},    {"r_display", "1", SYS_LIVE_DISPLAY},
         {"r_vsync", "0", SYS_LIVE_PRESENTATION},     {"r_vrr", "1", SYS_LIVE_PRESENTATION},
         {"r_fpsUnlock", "0", SYS_LIVE_PRESENTATION}, {"r_fpsCap", "120", SYS_LIVE_PRESENTATION},
@@ -301,7 +301,7 @@ static void test_domain_lists(void) {
         }
         total += count;
     }
-    Test_Check(total == 34, "thirty four cvars are owned, one field of view per seat of the contract");
+    Test_Check(total == 33, "thirty three cvars are owned, one field of view per seat of the contract");
     motech_cvar_registry_destroy(registry);
 }
 

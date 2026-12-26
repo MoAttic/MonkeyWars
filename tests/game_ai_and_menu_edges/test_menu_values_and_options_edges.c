@@ -9,6 +9,7 @@
 #include "MENU/PAK/pak_menu_entries.H"
 #include "MULTI/MULTI_COMPLETEGAMEOVERDELAY.H"
 #include "OVLGAME/MENU_HANDLESESSIONOPTIONPAGE.H"
+#include "PORT/CENSORED_EFFECTS.H"
 #include "PORT/GAME_OPTIONS.H"
 #include "test_check.h"
 
@@ -109,6 +110,21 @@ static void test_weapon_models(void) {
         const int value = G_OptionInt("g_weaponModels");
         Test_Check(value >= 0 && value <= 2, "the option stays in its range");
     }
+}
+
+/** The censored models option drops the five kinds the German cartridge leaves out, and nothing while it is off. */
+static void test_censored_effects(void) {
+    static const int kinds[] = {801, 1140, 1141, 1142, 1143}, kept[] = {INT_MIN, 0, 800, 802, 1036, 1139, 1144, INT_MAX};
+    for (int on = 0; on < 2; ++on) {
+        set_option("g_censoredModels", on ? "1" : "0");
+        for (size_t i = 0; i < sizeof kinds / sizeof kinds[0]; ++i) {
+            Test_Check(G_CensorsEffect(kinds[i]) == on, "a censored effect follows the option");
+        }
+        for (size_t i = 0; i < sizeof kept / sizeof kept[0]; ++i) {
+            Test_Check(!G_CensorsEffect(kept[i]), "any other effect stays");
+        }
+    }
+    set_option("g_censoredModels", "0");
 }
 
 /**
@@ -228,6 +244,7 @@ int main(void) {
     s_cvars = motech_engine_cvars(s_engine);
     Test_Check(Sys_CvarsRegister(s_cvars) == MOTECH_OK, "the cvar table registers");
     test_weapon_models();
+    test_censored_effects();
     test_frame_rate();
     test_menu_values();
     test_steering();

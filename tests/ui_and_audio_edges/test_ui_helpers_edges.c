@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* Edge cases of the texture filter switch, the menu strings, the mission tree and the steel caps.
+/* Edge cases of the menu strings, the mission tree and the steel caps.
  */
 #include <limits.h>
 #include <math.h>
@@ -11,25 +11,12 @@
 #include "ui/screens/trial_tree.h"
 #include "ui/steel_caps.h"
 #include "ui/tests/ui_test_pack.h"
-#include "ui/ui_filter.h"
 
 #define CHECK(cond) Test_Check((cond), #cond)
 #define COUNT(a) (sizeof(a) / sizeof((a)[0]))
 
 /* The pieces the whole tree draws: the pictures of its stages and of its links. */
 enum { ALL_STAGE_PIECES = 75, ALL_LINK_PIECES = 107 };
-
-static void filter_takes_any_int(void) {
-    static const int smooth[] = {1, 2, -1, 37, 984, INT_MIN, INT_MAX};
-    for (size_t i = 0; i < COUNT(smooth); i++) {
-        UI_FilterSet(UI_FILTER_SHARP);
-        CHECK(UI_FilterGet() == UI_FILTER_SHARP && UI_FilterLinear() == 0);
-        UI_FilterSet(smooth[i]);
-        CHECK(UI_FilterGet() == UI_FILTER_SMOOTH && UI_FilterLinear() == 1);
-        UI_FilterSet(smooth[i]);
-        CHECK(UI_FilterGet() == UI_FILTER_SMOOTH);
-    }
-}
 
 static void strings_answer_only_their_ids(void) {
     static const int ids[] = {
@@ -288,7 +275,6 @@ static void cap_fits_any_rect(void) {
 }
 
 int main(void) {
-    filter_takes_any_int();
     strings_answer_only_their_ids();
     tree_draws_what_is_met();
     tree_drops_neighbours_off_the_tree();

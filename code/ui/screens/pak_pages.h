@@ -1,11 +1,13 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The Controller Pak pages: five UI_Scene trees for screens 19 and 29 over the per player card store of the Input
+ * @module The Controller Pak pages: four UI_Scene trees for screens 19 and 29 over the per player card store of the Input
  * plugin.
  *
- * Screen 19 holds the slot list, the profile list and the name entry. Screen 29 is the dialog layer over it: the result
- * notice and the no players page with Create Player and Import Player. The model under the pages reads and writes the
- * card only through IN_PakRead and IN_PakWrite. It shows no note, no card file and no file name.
+ * Screen 19 holds the card of one player at a time, with a selector for the player and a row for each of the four players the
+ * card holds, and the name entry. Screen 29 is the dialog layer over it: the result notice and the question before a player is
+ * deleted or a card is changed for another. One cursor serves every controller, but only the one that opened a name or a
+ * question is heard until it closes. The model under the pages reads and writes the card only through IN_PakRead and
+ * IN_PakWrite. It shows no note, no card file and no file name.
  */
 #ifndef PAK_PAGES_H
 #define PAK_PAGES_H
@@ -25,15 +27,26 @@ extern "C" {
 /** The screen owner ids of the Controller Pak. */
 enum { PAK_OWNER_PAGES = 19, PAK_OWNER_DIALOG = 29 };
 
-/** The five pages. */
+/** The four pages. */
 typedef enum PakPage {
-    PAK_PAGE_SLOTS = 0,   /* screen 19: one row per controller slot and Back */
-    PAK_PAGE_PROFILES,    /* screen 19: the four player profiles of the card */
+    PAK_PAGE_CARD = 0,    /* screen 19: the card of one player and the players it holds */
     PAK_PAGE_NAME,        /* screen 19: the name entry of one profile */
-    PAK_PAGE_RESULT,      /* screen 29: the outcome of the last action */
-    PAK_PAGE_NOPLAYERS,   /* screen 29: no players detected, with Create Player and Import Player */
+    PAK_PAGE_RESULT,      /* screen 29: what went wrong with the last action */
+    PAK_PAGE_ASK,         /* screen 29: a question before something is lost */
     PAK_PAGE_COUNT
 } PakPage;
+
+/** What a press on a profile does. */
+typedef enum PakOption {
+    PAK_OPTION_FIRST = 0, /* the first one the visit offers, which a row shows until it is turned */
+    PAK_OPTION_LOAD,      /* a one player trial plays on with the player */
+    PAK_OPTION_RENAME,
+    PAK_OPTION_DELETE,    /* asks first */
+    PAK_OPTION_CREATE     /* the one option of an empty profile */
+} PakOption;
+
+/** What a question is about. */
+typedef enum PakAsk { PAK_ASK_DELETE = 0, PAK_ASK_IMPORT } PakAsk;
 
 /** Counts of the card. */
 enum {
@@ -41,15 +54,16 @@ enum {
     PAK_PROFILES = IN_PAKFMT_PROFILES,
     PAK_NAME_CHARS = 8,
     PAK_NAME_BYTES = 17,
-    PAK_PLAYER_NOTE_PAGES = 7
+    PAK_PLAYER_NOTE_PAGES = 7,
+    PAK_ANY_SEAT = -1 /* no name and no question is up, so every controller is heard */
 };
 
 /** The ids of the focusable rows. Each is unique across the pages so one action handler reads them all. */
 enum {
     PAK_ID_NONE = 0,
     PAK_ID_BACK = 1,
-    PAK_ID_CONTINUE = 2,     /* the slot list of a one player trial: on to character select */
-    PAK_ID_SLOT = 10,        /* + slot, 4 ids */
+    PAK_ID_CONTINUE = 2,     /* a one player trial: on to character select with no player loaded */
+    PAK_ID_PLAYER = 3,       /* the player whose card is shown */
     PAK_ID_PROFILE = 30,     /* + profile, 4 ids */
     PAK_ID_NAME_FIELD = 50,
     PAK_ID_NAME_LETTER = 51,
@@ -57,8 +71,10 @@ enum {
     PAK_ID_NAME_DELETE = 53,
     PAK_ID_NAME_OK = 54,
     PAK_ID_OK = 92,
-    PAK_ID_CREATE = 93,
-    PAK_ID_IMPORT = 94
+    PAK_ID_CREATE = 93,      /* shown greyed on a card with no room */
+    PAK_ID_IMPORT = 94,
+    PAK_ID_NO = 95,
+    PAK_ID_YES = 96
 };
 
 /** The state the pages show. */
@@ -70,14 +86,20 @@ typedef struct PakState {
     bool present;
     char profile_names[PAK_PROFILES][PAK_NAME_BYTES];
     bool profile_ok;
+    bool damaged; /* the card or its players cannot be read */
+    bool full;    /* the card has no player note and no room for one */
     int players;
     int players_note; /* the card note that holds the profiles, or a negative status */
     char name[PAK_NAME_BYTES];
     int cursor;
     int focus;
+    int row;          /* the row the card page was left from, which has the cursor when it comes back */
+    PakOption option; /* what the profile under the cursor was turned to */
+    PakAsk ask;
+    int seat;         /* the one controller a name or a question listens to, or PAK_ANY_SEAT */
     char message[96];
     bool finished;
-    bool trials; /* a one player trial opened the pages, so the slot list offers Continue */
+    bool trials; /* a one player trial opened the pages, so they load a player and offer Continue */
 } PakState;
 
 /**
@@ -159,25 +181,25 @@ void Pak_NameStep(char name[PAK_NAME_BYTES], int cursor, int delta);
 PakState *Pak_State(void);
 
 /**
- * Starts the pages at the slot list.
+ * Starts the pages at the card of the first player.
  */
 void Pak_Begin(void);
 
 /**
- * Starts the pages at the slot list for a one player trial, which goes on to character select with the player chosen on a
- * profile list, or with a new one from the Continue row.
+ * Starts the pages for a one player trial, which goes on with the player chosen on a card, or with a new one from Continue.
+ * @param seat Zero based seat that asked for the trial, whose card is shown first.
  */
-void Pak_BeginTrials(void);
+void Pak_BeginTrials(int seat);
 
 /**
- * Reads the card of a slot into the state: its profiles.
+ * Reads the card of a slot into the state: its players, whether they can be read and whether it has room for one.
  * @param slot Zero based slot.
  * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for a slot with no card, or the error of the read.
  */
 int Pak_Load(int slot);
 
 /**
- * Reads the record of a player of the card now shown. A refused card opens the result page, which leads back to the slots.
+ * Reads the record of a player of the card now shown. A refused card opens the result page, which leads back to the card.
  * @param profile Zero based profile.
  * @param record Receives IN_PAKFMT_PROFILE_BYTES bytes in host order.
  * @return MOTECH_OK, MOTECH_ERR_INVALID for a bad argument, or the error of the card.
@@ -185,7 +207,7 @@ int Pak_Load(int slot);
 int Pak_ProfileRead(int profile, uint8_t record[IN_PAKFMT_PROFILE_BYTES]);
 
 /**
- * Ticks the player of the card now shown that the game has loaded. One player is ticked at a time.
+ * Marks the player of the card now shown that the game has loaded. One player is loaded at a time.
  * @param profile Zero based profile.
  */
 void Pak_Tick(int profile);
@@ -209,6 +231,25 @@ bool Pak_Ticked(int profile);
 int Pak_PlayerSave(int slot, int profile, const uint8_t record[IN_PAKFMT_PROFILE_BYTES]);
 
 /**
+ * Tells whether the player selector has another player to turn to. It skips a player with no controller and no card.
+ * @return True for more than one player.
+ */
+bool Pak_PlayerTurns(void);
+
+/**
+ * Gives what a press on a profile of the card now shown does.
+ * @param profile Zero based profile.
+ * @return Any option but PAK_OPTION_FIRST.
+ */
+PakOption Pak_Option(int profile);
+
+/**
+ * Takes the move of the cursor to a row, which puts the option of the row it left back to the first.
+ * @param id The row.
+ */
+void Pak_Focus(int id);
+
+/**
  * Takes one action of a page and moves to the next page.
  * @param id A PAK_ID value.
  * @param delta Plus or minus one for a turned row, zero otherwise.
@@ -223,7 +264,7 @@ int Pak_Act(int id, int delta);
 int Pak_Keys(void);
 
 /**
- * Takes the back action of the page now up.
+ * Takes the back action of the page now up. Back from a question means no.
  * @return MOTECH_OK.
  */
 int Pak_Back(void);

@@ -85,7 +85,6 @@ static void sizes_and_rates(void) {
     Test_Check(bare && motech_cvar_register(bare, SYS_CVAR_WINDOW_WIDTH, "-1", 0) &&
                    motech_cvar_register(bare, SYS_CVAR_WINDOW_HEIGHT, "777", 0) &&
                    motech_cvar_register(bare, SYS_CVAR_FULLSCREEN, "0", 0) &&
-                   motech_cvar_register(bare, SYS_CVAR_RENDER_SCALE, "100", 0) &&
                    motech_cvar_register(bare, SYS_CVAR_ASPECT_RATIO, "0", 0),
                "an unchecked registry");
     SysDisplay display;

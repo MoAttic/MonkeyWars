@@ -3,7 +3,7 @@
  * fogged quads into its own viewport of the frame, as a split screen does. It prints the frame rate over the run, at the
  * 99th percentile and at the slowest frame (the p100 minimum), for the CPU cost of building and submitting a frame and
  * for the whole run with the GPU drained at the end. It is a measurement, not a pass or fail test.
- * usage: bench_draw_frames PLAYERS QUADS_PER_PLAYER FRAMES [RENDER_SCALE] */
+ * usage: bench_draw_frames PLAYERS QUADS_PER_PLAYER FRAMES */
 #include "renderer/r_draw.h"
 #include "sys/sys_public.h"
 #include <stdio.h>
@@ -65,18 +65,17 @@ static bool time_texture_uploads(R_Build *build, R_CommandList *list, const R_Dr
 
 int main(int argc, char **argv) {
     if (argc < 4) {
-        (void)fprintf(stderr, "usage: bench_draw_frames PLAYERS QUADS_PER_PLAYER FRAMES [RENDER_SCALE]\n");
+        (void)fprintf(stderr, "usage: bench_draw_frames PLAYERS QUADS_PER_PLAYER FRAMES\n");
         return EXIT_FAILURE;
     }
     const unsigned players = (unsigned)strtoul(argv[1], NULL, 10);
     const size_t quads = (size_t)strtoull(argv[2], NULL, 10);
     const size_t frames = (size_t)strtoull(argv[3], NULL, 10);
-    const float scale = argc > 4 ? strtof(argv[4], NULL) : 1.0f;
     if (players < 1 || players > 4 || !quads || frames < 10)
         return EXIT_FAILURE;
     const Sys_Config config = {.application_id = "rage-renderer-bench", .window_title = "Native frame bench", .width = 1280,
                                .height = 720};
-    if (!Sys_Init(&config) || !Sys_SetRenderScale(scale))
+    if (!Sys_Init(&config))
         return EXIT_FAILURE;
     R_RegistryClear();
     uint8_t texels[64 * 64 * 4];

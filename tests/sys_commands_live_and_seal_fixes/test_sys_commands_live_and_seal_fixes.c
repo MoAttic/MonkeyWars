@@ -435,7 +435,7 @@ static void boot_font_seed_and_frame(void) {
     Sys_NoiseSeedSet(UINT32_MAX);
     check(Sys_NoiseSeed() == SYS_NOISE_SEED_RANGE - 1, "the seed stays below its range");
 
-    SysDisplay display = {.width = 419, .height = 1999, .render_scale = 100}, effective;
+    SysDisplay display = {.width = 419, .height = 1999}, effective;
     SysPresentation presentation = {0}, applied;
     SysFrameCaps caps;
     char error[64] = "";

@@ -5,7 +5,6 @@
 1 code/renderer/tests/glyph_golden.h
 1 code/sys/shaders/triangle.frag
 1 code/sys/sys_first_run.c
-1 code/ui/screens/options_rows.c
 2 packaging/native/inst_glb.h
 3 packaging/native/inst_inbox.c
 1 packaging/native/inst_inbox.h
@@ -15,6 +14,5 @@
 7 tests/packaging_cues_midi_model_and_sprites_determinism/suite_text_inbox.c
 2 tests/packaging_inbox_cues_and_text_edges/test_inbox.c
 6 tests/packaging_zip_rom_png_and_manifest_determinism/det_rom.c
-1 tests/test_ui_options.c
 5 tools/ci/sdk-deny.txt
 2 tools/gen_prompt_marks.c

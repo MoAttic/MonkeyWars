@@ -243,7 +243,6 @@ static void live_apply(void) {
     set(cvars, SYS_CVAR_WINDOW_WIDTH, "20000");
     set(cvars, SYS_CVAR_WINDOW_HEIGHT, "10984");
     set(cvars, SYS_CVAR_FULLSCREEN, "0");
-    set(cvars, SYS_CVAR_RENDER_SCALE, "100");
     set(cvars, SYS_CVAR_ASPECT_RATIO, "0");
     set(cvars, SYS_CVAR_DISPLAY, "0");
     set(cvars, "r_renderScaleSmooth", "0");

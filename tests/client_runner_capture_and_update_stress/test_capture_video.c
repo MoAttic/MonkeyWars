@@ -184,8 +184,8 @@ static void window_sizes(void) {
         motech_console_set_output(motech_engine_console(engine), quiet, NULL);
         motech_config_set_writer(motech_engine_config(engine), write_config, &window);
         Test_Check(CL_ResolutionInit(&settings, engine, apply_window, &window), "init");
-        const CL_Resolution start = {640, 480, CL_WIN_WINDOWED, 100, CL_ASPECT_AUTO};
-        CL_Resolution next = {sizes[i][0], sizes[i][1], CL_WIN_WINDOWED, 1, CL_ASPECT_21_9};
+        const CL_Resolution start = {640, 480, CL_WIN_WINDOWED, CL_ASPECT_AUTO};
+        CL_Resolution next = {sizes[i][0], sizes[i][1], CL_WIN_WINDOWED, CL_ASPECT_21_9};
         Test_Check(!CL_ResolutionApply(&settings, &next) && window.applies == 0, "unconfirmed");
         Test_Check(CL_ResolutionConfirm(&settings, &start), "confirm");
         CL_Resolution read;
@@ -208,7 +208,7 @@ static void window_sizes(void) {
         motech_engine_destroy(engine);
     }
     static const char *const names[] = {"r_windowWidth", "r_windowHeight", "r_fullscreen",
-                                        "r_renderScale", CL_ASPECT_RATIO};
+                                        CL_ASPECT_RATIO};
     static const char *const text[] = {"",    "-1",  "+1",  " 1",         "1 ",
                                        "nan", "inf", "1e3", "2147483648", "99999999999999999999"};
     for (size_t n = 0; n < sizeof names / sizeof names[0]; ++n)

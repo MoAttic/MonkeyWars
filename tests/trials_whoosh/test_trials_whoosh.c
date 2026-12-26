@@ -58,7 +58,7 @@ void Random_SetSelectedStage(s32 kind, s32 level) {
     stage_kind = kind;
     stage_level = level;
 }
-void Pak_BeginTrials(void) { ++pak_trials; }
+void Pak_BeginTrials(int seat) { (void)seat; ++pak_trials; }
 
 /* The option g_enableAllUnlocks, the only one these screens read. */
 MoTechEngine *Sys_Engine(void) { return nullptr; }

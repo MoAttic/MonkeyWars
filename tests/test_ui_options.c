@@ -124,7 +124,7 @@ static void holds(MoTechCvarRegistry *cvars, const char *name, const char *want)
 }
 
 /**
- * Turns a row through the options action.
+ * Changes a setting through the options action.
  * @param owner Page owner id.
  * @param id Row id.
  * @param delta Minus one or one.
@@ -135,16 +135,19 @@ static int turn(int owner, int id, int delta) {
 }
 
 /**
- * RESOLUTION, FRAME RATE and MONITOR on the Display tab.
+ * RESOLUTION, FRAME LIMIT, SYNC and MONITOR on the Display tab.
  * @param cvars Registry.
  */
 static void check_display(MoTechCvarRegistry *cvars) {
-    int size_id = 0, rate_id = 0, monitor_id = 0, focus = 0;
+    char past[OPT_VALUE_BYTES];
+    int size_id = 0, limit_id = 0, sync_id = 0, monitor_id = 0, focus = 0;
     const OptRow *size = row_named(20002, "RESOLUTION:", &size_id);
-    const OptRow *rate = row_named(20002, "FRAME RATE:", &rate_id);
+    const OptRow *limit = row_named(20002, "FRAME LIMIT:", &limit_id);
+    const OptRow *sync = row_named(20002, "SYNC:", &sync_id);
     const OptRow *monitor = row_named(20002, "MONITOR:", &monitor_id);
-    Test_Check(size && rate && monitor && size->section == 0 && rate->section == 0 && monitor->section == 0,
-               "the Display tab shows the resolution, the frame rate and the monitor");
+    Test_Check(size && limit && sync && monitor && size->section == 0 && limit->section == 0 && sync->section == 0 &&
+                   monitor->section == 0,
+               "the Display tab shows the resolution, the frame limit, the sync and the monitor");
     Options_TabReset(Options_PageFind(20002));
 
     /* Outside a window the resolution is the display's own: shown, greyed and refused. */
@@ -210,24 +213,46 @@ static void check_display(MoTechCvarRegistry *cvars) {
     Test_Check(Options_RowSetLevel(size, 0.0f) == MOTECH_OK, "a level picks a size");
     reads(size, "AUTO");
 
-    /* The frame rate names each cap and turns the unlock on, since a cap holds only with it. */
+    /* The frame limit names each cap and turns the unlock on, since a cap holds only with it. */
     static const char *const names[] = {"AUTO", "30 FPS (ORIGINAL)", "60 FPS", "120 FPS", "UNLIMITED"};
     static const char *const caps[] = {"auto", "30", "60", "120", "max"};
     Test_Check(motech_cvar_set(cvars, SYS_CVAR_FPS_CAP, "60") == MOTECH_OK &&
                    motech_cvar_set(cvars, SYS_CVAR_FPS_UNLOCK, "0") == MOTECH_OK,
                "a cap that does not hold sets");
     for (int i = 0; i < 5; ++i) {
-        reads(rate, names[i]);
-        Test_Check(turn(20002, rate_id, 1) == MOTECH_OK, "the frame rate turns");
+        reads(limit, names[i]);
+        Test_Check(turn(20002, limit_id, 1) == MOTECH_OK, "the frame limit turns");
         holds(cvars, SYS_CVAR_FPS_CAP, caps[(i + 1) % 5]);
         holds(cvars, SYS_CVAR_FPS_UNLOCK, "1");
     }
     Test_Check(motech_cvar_set(cvars, SYS_CVAR_FPS_CAP, "144") == MOTECH_OK, "a cap of no entry sets");
-    reads(rate, "144 FPS");
+    reads(limit, "144 FPS");
     Test_Check(motech_cvar_set(cvars, SYS_CVAR_FPS_CAP, "0") == MOTECH_OK, "a cap of zero sets");
-    reads(rate, "UNLIMITED");
-    Test_Check(turn(20002, rate_id, 1) == MOTECH_OK, "unlimited wraps");
-    reads(rate, "AUTO");
+    reads(limit, "UNLIMITED");
+    Test_Check(turn(20002, limit_id, 1) == MOTECH_OK, "unlimited wraps");
+    reads(limit, "AUTO");
+
+    /* SYNC is one row over the vsync and the variable refresh cvars and never writes a pair the display refuses. */
+    static const char *const syncs[][3] = {{"OFF", "0", "0"}, {"VSYNC", "1", "0"}, {"VARIABLE", "1", "1"}};
+    Test_Check(!row_named(20002, "VSYNC:", &(int){0}) && !row_named(20002, "VARIABLE REFRESH:", &(int){0}),
+               "vsync and variable refresh have no row of their own");
+    Test_Check(motech_cvar_set(cvars, SYS_CVAR_VSYNC, "0") == MOTECH_OK && motech_cvar_set(cvars, SYS_CVAR_VRR, "0") == MOTECH_OK,
+               "no wait sets");
+    for (int i = 0; i < 6; ++i) {
+        reads(sync, syncs[i % 3][0]);
+        holds(cvars, SYS_CVAR_VSYNC, syncs[i % 3][1]);
+        holds(cvars, SYS_CVAR_VRR, syncs[i % 3][2]);
+        Test_Check(turn(20002, sync_id, 1) == MOTECH_OK, "the sync turns");
+    }
+    Test_Check(turn(20002, sync_id, -1) == MOTECH_OK, "it turns back past off");
+    reads(sync, "VARIABLE");
+    Test_Check(Options_RowSetLevel(sync, 0.5f) == MOTECH_OK, "a level picks a sync");
+    reads(sync, "VSYNC");
+    Test_Check(motech_cvar_set(cvars, SYS_CVAR_VSYNC, "0") == MOTECH_OK && motech_cvar_set(cvars, SYS_CVAR_VRR, "1") == MOTECH_OK,
+               "a pair of no entry sets on the console");
+    Test_Check(Options_RowValue(sync, past, sizeof past) == MOTECH_ERR_INVALID, "it is no sync");
+    Test_Check(turn(20002, sync_id, 1) == MOTECH_OK, "it turns to the first entry");
+    reads(sync, "OFF");
 
     /* Every rate of the matrix holds as a cap and reads on the row. */
     for (size_t i = 0; i < TEST_MATRIX_RATE_COUNT; ++i) {
@@ -236,11 +261,10 @@ static void check_display(MoTechCvarRegistry *cvars) {
         (void)snprintf(cap, sizeof cap, "%u", hz);
         (void)snprintf(want, sizeof want, hz == 30 ? "%u FPS (ORIGINAL)" : "%u FPS", hz);
         Test_Check(motech_cvar_set(cvars, SYS_CVAR_FPS_CAP, cap) == MOTECH_OK, "a matrix rate sets");
-        reads(rate, want);
+        reads(limit, want);
     }
 
     /* Every size of the matrix reads on the row. A side past the window limit is refused and changes nothing. */
-    char past[16];
     (void)snprintf(past, sizeof past, "%d", WINDOW_SIDE_MAX + 1);
     Test_Check(motech_cvar_set(cvars, SYS_CVAR_WINDOW_WIDTH, past) != MOTECH_OK, "a side too long is refused");
     for (size_t i = 0; i < TEST_MATRIX_SIZE_COUNT; ++i) {
@@ -273,27 +297,28 @@ static void picture_read(const MoTechCvarRegistry *cvars, char out[PICTURE_CVARS
 }
 
 /**
- * The original preset and the five picture rows of the Picture tab.
+ * The original preset, the render resolution beside the resolution and the picture rows of the Picture tab.
  * @param cvars Registry.
  */
 static void check_picture(MoTechCvarRegistry *cvars) {
     static const struct {
         const char *caption;
         const char *cvar;
+        int tab;
         int count;
         const char *values[5];
         const char *labels[5];
     } rows[] = {
-        {"RENDER RESOLUTION:", "r_renderLines", 5, {"0", "240", "480", "720", "1080"},
+        {"RENDER RESOLUTION:", "r_renderLines", 0, 5, {"0", "240", "480", "720", "1080"},
          {"WINDOW", "240P (ORIGINAL)", "480P", "720P", "1080P"}},
-        {"AA METHOD:", "r_aaMethod", 2, {"msaa", "ssaa"}, {"MSAA", "SUPERSAMPLE"}},
-        {"AA LEVEL:", "r_msaa", 4, {"0", "2", "4", "8"}, {"OFF", "2X", "4X", "8X"}},
-        {"TEXTURE FILTER:", "r_textureFilter", 3, {"0", "1", "2"},
+        {"AA METHOD:", "r_aaMethod", 2, 2, {"msaa", "ssaa"}, {"MSAA", "SUPERSAMPLE"}},
+        {"AA LEVEL:", "r_msaa", 2, 4, {"0", "2", "4", "8"}, {"OFF", "2X", "4X", "8X"}},
+        {"TEXTURE FILTER:", "r_textureFilter", 2, 3, {"0", "1", "2"},
          {"N64 3-POINT", "SMOOTH (BILINEAR)", "SHARP (NEAREST)"}},
-        {"VI BLUR:", "r_renderScaleSmooth", 2, {"0", "1"}, {"OFF", "ON"}},
+        {"VI BLUR:", "r_renderScaleSmooth", 2, 2, {"0", "1"}, {"OFF", "ON"}},
     };
     static const char *const want[PICTURE_CVARS] = {"240", "msaa", "4", "1", "0"};
-    int preset_id = 0, scale_id = 0, id = 0, focus = 0;
+    int preset_id = 0, lines_id = 0, id = 0, focus = 0;
     const OptRow *preset = row_named(20002, "ORIGINAL PRESET", &preset_id);
     Test_Check(preset && preset->section == 2 && preset->preset && !preset->cvar, "the preset is a button with no cvar");
     Test_Check(Options_TabSet(Options_PageFind(20002), 2) == MOTECH_OK, "the Picture tab shows");
@@ -303,7 +328,7 @@ static void check_picture(MoTechCvarRegistry *cvars) {
     /* Each row turns through every value both ways and moves no other setting. */
     for (size_t r = 0; r < sizeof rows / sizeof rows[0]; ++r) {
         const OptRow *row = row_named(20002, rows[r].caption, &id);
-        Test_Check(row && row->section == 2 && !strcmp(row->cvar, rows[r].cvar), "the row stands on the Picture tab");
+        Test_Check(row && row->section == rows[r].tab && !strcmp(row->cvar, rows[r].cvar), "the row stands on its tab");
         Test_Check(motech_cvar_set(cvars, rows[r].cvar, rows[r].values[0]) == MOTECH_OK, "the row starts at its first");
         char before[PICTURE_CVARS][16], after[PICTURE_CVARS][16];
         picture_read(cvars, before);
@@ -325,22 +350,22 @@ static void check_picture(MoTechCvarRegistry *cvars) {
     static const char *const messy[PICTURE_CVARS] = {"1080", "ssaa", "8", "0", "2"};
     for (int i = 0; i < PICTURE_CVARS; ++i)
         Test_Check(motech_cvar_set(cvars, k_picture_cvars[i], messy[i]) == MOTECH_OK, "other settings stand");
-    Test_Check(motech_cvar_set(cvars, SYS_CVAR_RENDER_SCALE, "75") == MOTECH_OK, "a render scale stands");
     const int refreshed = s_refreshed;
     Test_Check(G_MenuOptionsAction(20002, &(MwuiAction){MWUI_ACT_ACTIVATE, preset_id, 0, 0, 0}) == MOTECH_OK &&
                    s_refreshed == refreshed + 1,
                "the preset applies and the page refreshes");
     for (int i = 0; i < PICTURE_CVARS; ++i)
         holds(cvars, k_picture_cvars[i], want[i]);
-    holds(cvars, SYS_CVAR_RENDER_SCALE, "75");
     Test_Check(turn(20002, preset_id, 1) == MOTECH_OK, "a second press holds the same values");
     for (int i = 0; i < PICTURE_CVARS; ++i)
         holds(cvars, k_picture_cvars[i], want[i]);
 
-    /* The render scale is greyed, not changed, while the lines are fixed. */
-    const OptRow *scale = row_named(20002, "RENDER SCALE:", &scale_id);
-    Test_Check(Options_TabSet(Options_PageFind(20002), 0) == MOTECH_OK, "the Display tab shows");
-    Test_Check(scale && node_of(20002, scale_id, &focus)->disabled, "fixed lines grey the render scale");
+    /* One row sets the size of the picture. It stands under the size of the window. */
+    Test_Check(!row_named(20002, "RENDER SCALE:", &id), "the render scale is gone");
+    Test_Check(row_named(20002, "RENDER RESOLUTION:", &lines_id) && row_named(20002, "RESOLUTION:", &id) && lines_id == id + 1,
+               "the render resolution stands under the resolution");
+    Test_Check(Options_TabSet(Options_PageFind(20002), 0) == MOTECH_OK && !node_of(20002, lines_id, &focus)->disabled,
+               "fixed lines grey nothing");
 
     /* The settings stay ordinary rows after the preset. */
     const OptRow *level = row_named(20002, "AA LEVEL:", &id);
@@ -348,10 +373,7 @@ static void check_picture(MoTechCvarRegistry *cvars) {
     reads(level, "2X");
     holds(cvars, "r_renderLines", "240");
     holds(cvars, "r_renderScaleSmooth", "1");
-    Test_Check(motech_cvar_set(cvars, "r_renderLines", "0") == MOTECH_OK &&
-                   !node_of(20002, scale_id, &focus)->disabled,
-               "the window's own lines free the render scale");
-    holds(cvars, SYS_CVAR_RENDER_SCALE, "75");
+    Test_Check(motech_cvar_set(cvars, "r_renderLines", "0") == MOTECH_OK, "the lines of the window set");
 
     /* A value outside a setting is refused and the setting stays. */
     static const struct {
@@ -489,14 +511,19 @@ static void check_cheats_page(void) {
 }
 
 /**
- * The menu style switch no code read is gone from the rows and from the cvar table.
+ * ENHANCED MENUS is the one row of its cvar, on the Interface tab.
  * @param cvars Registry.
  */
-static void check_no_menu_style(const MoTechCvarRegistry *cvars) {
-    int id = 0;
-    Test_Check(!motech_cvar_find(cvars, "ui_enhancedMenus"), "the menu style cvar is gone");
+static void check_enhanced_menus(const MoTechCvarRegistry *cvars) {
+    int rows = 0;
+    Test_Check(motech_cvar_find(cvars, SYS_CVAR_ENHANCED_MENUS) != nullptr, "the enhanced menus have a cvar");
     for (int p = 0; p < Options_PageCount(); ++p)
-        Test_Check(!row_named(Options_PageAt(p)->owner, "ENHANCED MENUS:", &id), "no page shows ENHANCED MENUS");
+        for (int r = 0; r < Options_PageAt(p)->count; ++r) {
+            const OptRow *row = &Options_PageAt(p)->rows[r];
+            if (row->cvar && !strcmp(row->cvar, SYS_CVAR_ENHANCED_MENUS))
+                rows += Options_PageAt(p)->owner == 20002 && row->section == 3 ? 1 : 100;
+        }
+    Test_Check(rows == 1, "one row changes them");
 }
 
 /**
@@ -621,20 +648,57 @@ static void check_menus(bool threaded) {
                "video options opens on the DISPLAY tab");
 
     /* A toggle turns and wraps. */
-    const OptRow *vsync = row_named(20002, "VSYNC:", &id);
-    Test_Check(vsync && Options_RowValue(vsync, text, sizeof text) == MOTECH_OK && !strcmp(text, "ON"), "vsync starts on");
-    Test_Check(G_MenuOptionsAction(20002, &(MwuiAction){MWUI_ACT_ACTIVATE, id, 0, 0, 0}) == MOTECH_OK, "accept turns vsync");
-    Test_Check(!strcmp(motech_cvar_find(cvars, SYS_CVAR_VSYNC)->string, "0"), "vsync is off");
+    const OptRow *enhanced = row_named(20002, "ENHANCED MENUS:", &id);
+    Test_Check(enhanced && enhanced->section == 3 && !strcmp(enhanced->cvar, SYS_CVAR_ENHANCED_MENUS) &&
+                   Options_RowValue(enhanced, text, sizeof text) == MOTECH_OK && !strcmp(text, "ON"),
+               "the enhanced menus start on");
+    Test_Check(!row_named(20002, "SMOOTH MENU FILTER:", &(int){0}), "the menu filter is gone");
+    Test_Check(G_MenuOptionsAction(20002, &(MwuiAction){MWUI_ACT_ACTIVATE, id, 0, 0, 0}) == MOTECH_OK, "accept turns the row");
+    Test_Check(!strcmp(motech_cvar_find(cvars, SYS_CVAR_ENHANCED_MENUS)->string, "0"), "the enhanced menus are off");
     Test_Check(s_refreshed == 1, "a turned row refreshes its page once");
 
     /* A range clamps at its end and formats percent when marked. */
-    const OptRow *scale = row_named(20002, "RENDER SCALE:", &id);
-    for (int i = 0; i < 40; ++i)
-        Test_Check(G_MenuOptionsAction(20002, &(MwuiAction){MWUI_ACT_ADJUST, id, 1, 0, 0}) == MOTECH_OK, "a range turns");
-    Test_Check(!strcmp(motech_cvar_find(cvars, SYS_CVAR_RENDER_SCALE)->string, "200"), "render scale clamps at 200");
-    Test_Check(Options_RowValue(scale, text, sizeof text) == MOTECH_OK && !strcmp(text, "200%"),
-               "render scale displays a percent sign");
-    Test_Check(Options_RowLevel(scale) == 1.0f, "the slider level is full");
+    const OptRow *gamma = row_named(4, "GAMMA:", &id);
+    for (int i = 0; i < 12; ++i)
+        Test_Check(G_MenuOptionsAction(4, &(MwuiAction){MWUI_ACT_ADJUST, id, 1, 0, 0}) == MOTECH_OK, "a range turns");
+    Test_Check(!strcmp(motech_cvar_find(cvars, "r_brightness")->string, "100"), "the brightness clamps at 100");
+    Test_Check(Options_RowValue(gamma, text, sizeof text) == MOTECH_OK && !strcmp(text, "100%"),
+               "the brightness displays a percent sign");
+    Test_Check(Options_RowLevel(gamma) == 1.0f, "the slider level is full");
+    Test_Check(Options_RowSetLevel(gamma, 0.5f) == MOTECH_OK, "the brightness goes back to its middle");
+
+    /* The field of view is a bar over its list: ten stops, the first the lens of the cartridge, and it stops at both ends. */
+    const OptRow *fov = row_named(20002, "FIELD OF VIEW:", &id);
+    static const char *const stops[] = {"ORIGINAL", "70", "75", "80", "85", "90", "95", "100", "105", "110"};
+    Test_Check(fov && node_of(20002, id, &focus)->kind == MWUI_SLIDER, "the field of view is a bar");
+    Test_Check(turn(20002, id, -1) == MOTECH_OK && Options_RowLevel(fov) == 0.0f, "a step under the original stays there");
+    for (int i = 0; i < 10; ++i) {
+        reads(fov, stops[i]);
+        holds(cvars, "r_fov", i == 0 ? "0" : stops[i]);
+        const float level = Options_RowLevel(fov);
+        Test_Check(level > (float)i / 9.0f - 0.001f && level < (float)i / 9.0f + 0.001f, "the bar fills by a ninth a stop");
+        Test_Check(turn(20002, id, 1) == MOTECH_OK, "the field of view steps up");
+    }
+    reads(fov, "110");
+    Test_Check(Options_RowSetLevel(fov, 0.0f) == MOTECH_OK, "a press at the left end is the original");
+    reads(fov, "ORIGINAL");
+
+    /* Every setting shown in percent is a bar. */
+    for (int p = 0; p < Options_PageCount(); ++p) {
+        const OptPage *any = Options_PageAt(p);
+        for (int t = 0; t < (any->tab_count > 0 ? any->tab_count : 1); ++t) {
+            Test_Check(any->tab_count <= 0 || Options_TabSet(any, t) == MOTECH_OK, "the tab shows");
+            const MwuiNode *root = Options_PageBuild(any, &focus);
+            for (int i = 0; i < root->child_count; ++i) {
+                const MwuiNode *row = &root->children[i];
+                if (row->id < 1 || row->id > any->count || !row->value_key)
+                    continue;
+                Test_Check(Options_RowValue(&any->rows[row->id - 1], text, sizeof text) == MOTECH_OK, "the row reads");
+                Test_Check(!strchr(text, '%') || row->kind == MWUI_SLIDER, "a percentage is a bar");
+            }
+        }
+        Options_TabReset(any);
+    }
 
     /* Switch to GRAPHICS tab and check brightness, the anti-aliasing level and r_smp. */
     Test_Check(G_MenuOptionsAction(20002, &(MwuiAction){MWUI_ACT_ADJUST, OPT_TAB_ID, 1, 0, 0}) == MOTECH_OK,
@@ -691,14 +755,13 @@ static void check_menus(bool threaded) {
                    !strcmp(motech_cvar_find(cvars, "r_fog")->string, "0"),
                "fog steps back to OFF");
 
-    /* WEAPON DETAIL starts HIGH at g_weaponModels 0 and steps to ORIGINAL (1) and LOW (2). Game Options shows the same. */
+    /* WEAPON DETAIL starts HIGH at g_weaponModels 0 and steps to ORIGINAL (1) and LOW (2). It is the one row of the setting. */
     static const char *const weapon_labels[] = {"HIGH", "ORIGINAL", "LOW"};
     static const char *const weapon_values[] = {"0", "1", "2"};
     int models_id = 0;
     const OptRow *detail = row_named(20002, "WEAPON DETAIL:", &id);
-    const OptRow *models = row_named(20005, "WEAPON MODELS:", &models_id);
-    Test_Check(detail && models && !strcmp(detail->cvar, "g_weaponModels") && !strcmp(models->cvar, "g_weaponModels"),
-               "both weapon rows turn g_weaponModels");
+    Test_Check(detail && !strcmp(detail->cvar, "g_weaponModels") && !row_named(20005, "WEAPON MODELS:", &models_id),
+               "one weapon row turns g_weaponModels");
     for (int i = 0; i < 3; ++i) {
         Test_Check(i == 0 || G_MenuOptionsAction(20002, &(MwuiAction){MWUI_ACT_ADJUST, id, 1, 0, 0}) == MOTECH_OK,
                    "weapon detail steps");
@@ -706,8 +769,6 @@ static void check_menus(bool threaded) {
                    "weapon detail counts 0, 1, 2");
         Test_Check(Options_RowValue(detail, text, sizeof text) == MOTECH_OK && !strcmp(text, weapon_labels[i]),
                    "weapon detail reads HIGH, ORIGINAL, LOW");
-        Test_Check(Options_RowValue(models, text, sizeof text) == MOTECH_OK && !strcmp(text, weapon_labels[i]),
-                   "weapon models reads HIGH, ORIGINAL, LOW");
     }
 
     /* r_smp is the one Experimental toggle under Enhanced Options on Graphics. */
@@ -723,11 +784,15 @@ static void check_menus(bool threaded) {
             if (Options_PageAt(p)->rows[r].cvar && !strcmp(Options_PageAt(p)->rows[r].cvar, "r_smp"))
                 Test_Check(Options_PageAt(p)->owner == 20002, "r_smp lives on Video Options Graphics only");
 
-    /* Game Options has a match, a general and a console hardware tab. */
+    /* Game Options has a match and a general tab, and no page has the Expansion Pak. */
     const OptPage *game = Options_PageFind(20005);
-    Test_Check(game->tab_count == 3 && !strcmp(game->tabs[0], "MATCH") &&
-                   !strcmp(game->tabs[1], "GENERAL") && !strcmp(game->tabs[2], "N64"),
-               "game options uses the three native tabs");
+    Test_Check(game->tab_count == 2 && !strcmp(game->tabs[0], "MATCH") && !strcmp(game->tabs[1], "GENERAL"),
+               "game options uses the two native tabs");
+    for (int p = 0; p < Options_PageCount(); ++p)
+        Test_Check(!row_named(Options_PageAt(p)->owner, "EXPANSION PAK:", &(int){0}), "no page has the Expansion Pak");
+    const OptRow *censored = row_named(20005, "CENSORED MODELS:", &id);
+    Test_Check(censored && censored->section == 1 && !strcmp(censored->cvar, "g_censoredModels"),
+               "the censored models stay on the general tab");
 
     /* Sound Options links to Audio Output (20034). */
     row_named(20028, "AUDIO OUTPUT", &id);
@@ -780,7 +845,7 @@ static void check_menus(bool threaded) {
     check_audio_device(cvars);
     check_audio_rows(cvars);
     check_cheats_page();
-    check_no_menu_style(cvars);
+    check_enhanced_menus(cvars);
 
     /* An unregistered cvar fails fast. */
     static const char *const ghost_labels[] = {"OFF", "ON", nullptr};

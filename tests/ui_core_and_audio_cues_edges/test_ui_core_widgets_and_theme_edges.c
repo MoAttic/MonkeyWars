@@ -21,7 +21,6 @@
 #include "ui/steel_caps.h"
 #include "ui/steel_pack.h"
 #include "ui/ui_fade.h"
-#include "ui/ui_filter.h"
 #include "ui/ui_screen.h"
 #include "ui/ui_text.h"
 
@@ -504,16 +503,6 @@ static void check_theme(void) {
     CHECK(mwui_theme_audit(nullptr, report, (int)sizeof report) == 1);
 }
 
-static void check_filter(void) {
-    static const int modes[] = {INT_MIN, -1, 2, INT_MAX};
-    for (size_t i = 0; i < COUNT(modes); i++) {
-        UI_FilterSet(UI_FILTER_SHARP);
-        CHECK(!UI_FilterLinear());
-        UI_FilterSet(modes[i]);
-        CHECK(UI_FilterGet() == UI_FILTER_SMOOTH && UI_FilterLinear());
-    }
-}
-
 static void check_screens(void) {
     static const int owners[] = {INT_MIN, -1, 0, INT_MAX};
     for (size_t i = 0; i < COUNT(owners); i++) {
@@ -544,7 +533,6 @@ int main(void) {
     check_steel_caps();
     check_menu();
     check_theme();
-    check_filter();
     check_screens();
     return 0;
 }

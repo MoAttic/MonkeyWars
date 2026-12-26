@@ -37,7 +37,7 @@ static int volume_changed(const OptRow *row) {
 }
 
 /**
- * Turns a row and refreshes the page that shows it.
+ * Changes the setting of a row and refreshes the page that shows it.
  * @param owner Screen owner id.
  * @param row Row table entry.
  * @param delta Minus one or one.
@@ -132,7 +132,8 @@ int G_MenuOptionsAction(int owner, const MwuiAction *action) {
     case OPT_ROW_CHOICE:
     case OPT_ROW_CHEAT:
     case OPT_ROW_RESOLUTION:
-    case OPT_ROW_FRAME_RATE:
+    case OPT_ROW_FRAME_LIMIT:
+    case OPT_ROW_SYNC:
     case OPT_ROW_MONITOR:
     case OPT_ROW_AUDIO:
         return row_turn(owner, row, action->kind == MWUI_ACT_ADJUST ? action->delta : 1);

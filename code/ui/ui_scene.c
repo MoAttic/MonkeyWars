@@ -1406,11 +1406,13 @@ static int draw_bars(const UI_Assets *assets, const MoTechRendererApi *r, const 
         const float y0 = (boxes[i].rect.y0 + boxes[i].rect.y1 - bar_h) * 0.5f;
         if (!(x1 > x0))
             continue;
+        /* the bar of a greyed row is as faint as its words */
+        const uint8_t alpha = boxes[i].node->disabled ? color_of(scene->theme->color[MWUI_COLOR_GLASS_TEXT_DISABLED]).a : 255;
         int status = draw_skin(assets, r, scene->theme, MWUI_SKIN_SLIDER_TRACK, (MwuiRect){x0, y0, x1, y0 + bar_h}, scale,
-                               255);
+                               alpha);
         if (status == MOTECH_OK && level > 0.0f)
             status = draw_skin(assets, r, scene->theme, MWUI_SKIN_SLIDER_FILL,
-                               (MwuiRect){x0, y0, x0 + track_w * level, y0 + bar_h}, scale, 255);
+                               (MwuiRect){x0, y0, x0 + track_w * level, y0 + bar_h}, scale, alpha);
         if (status != MOTECH_OK)
             return status;
     }

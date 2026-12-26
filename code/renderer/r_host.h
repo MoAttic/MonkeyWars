@@ -27,7 +27,7 @@ typedef struct R_HostSys {
     bool (*init)(const Sys_Config *config);
     void (*shutdown)(void);
     bool (*poll_input)(Sys_Input *input);
-    bool (*apply_display)(const Sys_DisplayRequest *request, float *applied_scale, char *error, size_t error_size);
+    bool (*apply_display)(const Sys_DisplayRequest *request, char *error, size_t error_size);
     bool (*get_display_info)(Sys_DisplayInfo *info);
     bool (*get_topology)(Sys_MonitorInfo *monitors, size_t capacity, size_t *count, char *renderer,
                          size_t renderer_size, char *adapter, size_t adapter_size);
@@ -82,8 +82,7 @@ uint64_t R_HostLifecycleEpoch(const R_Host *host);
 void R_HostQuit(R_Host *host);
 
 /* Display. False with the reason in error, and the window as it was. */
-bool R_HostDisplay(R_Host *host, const Sys_DisplayRequest *request, float *applied_scale, char *error,
-                              size_t error_size);
+bool R_HostDisplay(R_Host *host, const Sys_DisplayRequest *request, char *error, size_t error_size);
 bool R_HostInfo(R_Host *host, Sys_DisplayInfo *info);
 bool R_HostTopology(R_Host *host, Sys_MonitorInfo *monitors, size_t capacity, size_t *count,
                                char *renderer, size_t renderer_size);

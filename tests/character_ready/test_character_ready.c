@@ -296,7 +296,8 @@ s32 Graphu64_NextRandom(void) {
     return s_random++;
 }
 
-void Pak_BeginTrials(void) {
+void Pak_BeginTrials(int seat) {
+    (void)seat;
 }
 
 uint8_t IN_PadPresence(void);

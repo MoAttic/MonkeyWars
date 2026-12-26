@@ -193,12 +193,12 @@ int main(void)
     g_def = Players_ScreenDef(PLAYERS_SCREEN_DEVICES);
     Test_Check(g_def != nullptr, "the Input Devices screen is registered");
     Test_Check(Players_Device() == PLAYERS_DEVICE_KEYBOARD, "the first player starts on the keyboard and mouse");
-    check_page(assets, theme, PLAYERS_HUB_PANEL_W);
+    check_page(assets, theme, PLAYERS_DEVICE_PANEL_W);
     /* The second player plays on a pad, whose page has the slider and the longest labels. */
     Test_Check(IN_ScriptPad(1, 0, 0, 0) == MOTECH_OK, "the second player has a pad");
     Players_PlayerTurn(PLAYERS_SCREEN_DEVICES, 1);
     Test_Check(Players_Device() == PLAYERS_DEVICE_PAD, "the page shows the pad of the second player");
-    check_page(assets, theme, PLAYERS_PAD_PANEL_W);
+    check_page(assets, theme, PLAYERS_DEVICE_PANEL_W);
     /* The question of the reset confirmation is as tall as its two answers. */
     g_def = Players_ScreenDef(PLAYERS_SCREEN_RESET);
     Test_Check(g_def != nullptr, "the reset confirmation is registered");

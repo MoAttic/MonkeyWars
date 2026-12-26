@@ -134,8 +134,8 @@ int main(void) {
     }
 
     /* A range slider lands on the nearest step of a level. */
-    const OptRow *scale = row_of(20002, SYS_CVAR_RENDER_SCALE);
-    Test_Check(scale != nullptr, "the render scale row exists");
+    const OptRow *scale = row_of(20002, "r_brightness");
+    Test_Check(scale != nullptr, "the brightness row exists");
     Test_Check(Options_RowSetLevel(scale, 1.0f) == MOTECH_OK && Options_RowLevel(scale) == 1.0f, "level one is the top");
     Test_Check(Options_RowSetLevel(scale, 0.0f) == MOTECH_OK && Options_RowLevel(scale) == 0.0f, "level zero is the bottom");
     Test_Check(Options_RowSetLevel(scale, 0.5f) == MOTECH_OK && Options_RowLevel(scale) > 0.47f &&
@@ -172,13 +172,18 @@ int main(void) {
     Test_Check(Options_RowSetLevel(fog, 0.0f) == MOTECH_OK && Options_RowAdjust(fog, -1) == MOTECH_OK &&
                    Options_RowValue(fog, text, sizeof text) == MOTECH_OK && !strcmp(text, "VOLUMETRIC"),
                "a choice turns back past its first label");
-    const OptRow *vsync = row_of(20002, SYS_CVAR_VSYNC);
-    Test_Check(vsync && Options_RowSetLevel(vsync, 1.0f) == MOTECH_OK && Options_RowAdjust(vsync, -1) == MOTECH_OK &&
-                   Options_RowValue(vsync, text, sizeof text) == MOTECH_OK && !strcmp(text, "OFF"),
+    const OptRow *cursor = row_of(20002, "ui_menuCursor");
+    Test_Check(cursor && Options_RowSetLevel(cursor, 1.0f) == MOTECH_OK && Options_RowAdjust(cursor, -1) == MOTECH_OK &&
+                   Options_RowValue(cursor, text, sizeof text) == MOTECH_OK && !strcmp(text, "OFF"),
                "a toggle turns back");
     Test_Check(Options_RowSetLevel(scale, 0.0f) == MOTECH_OK && Options_RowAdjust(scale, -1) == MOTECH_OK &&
                    Options_RowLevel(scale) == 0.0f,
                "a slider stops at its floor on a reverse turn");
+    const OptRow *fov = row_of(20002, "r_fov");
+    Test_Check(fov && fov->bar && Options_RowSetLevel(fov, 1.0f) == MOTECH_OK && Options_RowAdjust(fov, 1) == MOTECH_OK &&
+                   Options_RowLevel(fov) == 1.0f && Options_RowSetLevel(fov, 0.0f) == MOTECH_OK &&
+                   Options_RowAdjust(fov, -1) == MOTECH_OK && Options_RowLevel(fov) == 0.0f,
+               "a list drawn as a bar stops at both ends");
     Test_Check(Options_RowAdjust(fog, 2) == MOTECH_ERR_INVALID, "a turn of two is refused");
 
     /* Tabs turn back by one, wrap, and set directly. */

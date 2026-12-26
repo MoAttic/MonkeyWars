@@ -29,6 +29,7 @@
 #include "renderer/r_model.h"
 #include "ui/preview_fit.h"
 #include "ui/screens/console_frame.h"
+#include "ui/screens/match_heads.h"
 #include "ui/screens/match_ids.h"
 #include "ui/screens/pause_ids.h"
 #include "ui/screens/select_state.h"
@@ -174,6 +175,15 @@ MwuiRect mwui_square_box(MwuiRect page, const MwuiWiden *widen, MwuiCells cells,
 /** The box of the picture of the loadout items: a 4:3 one beside the middle, so it is never the page box. */
 static MwuiRect item_picture(void) {
     return (MwuiRect){10.0f, 20.0f, 10.0f + (float)s_height * 0.4f, 20.0f + (float)s_height * 0.3f};
+}
+
+/** The picture of the arena heads: the page box of the case. Where it stands on a window is the arena page's test. */
+int UI_MatchHeadPicture(float target_w, float target_h, MwuiRect *out) {
+    if (!(target_w > 0.0f) || !(target_h > 0.0f)) {
+        return MOTECH_ERR_INVALID;
+    }
+    *out = page_of_window();
+    return MOTECH_OK;
 }
 
 int UI_SelectItemPicture(float target_w, float target_h, MwuiRect *out) {

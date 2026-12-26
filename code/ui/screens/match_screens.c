@@ -9,6 +9,7 @@
 #include "match_ids.h"
 #include "ui/prompt_line.h"
 #include "ui/screens/console_page.h"
+#include "ui/screens/match_heads.h"
 #include "ui/screens/rom_text.h"
 #include "ui/ui_screen.h"
 
@@ -55,6 +56,20 @@ static const int entry_count[MATCH_CATEGORY_COUNT] = {17, 11, 7, 5};
 enum { CHAIN_COLUMN_LINKS = 10, CHAIN_LINKS_MAX = 16, LINK_PARTS = 4, HEAD_PARTS = 9 };
 /** The alpha of a chain and of the entry the cursor is on. */
 enum { CHAIN_ALPHA = 65, CHAIN_ALPHA_CHOSEN = 250 };
+/* The chains and their heads stay with the left console, TREE_SHIFT cells left of where the cartridge hangs them, which
+ * leaves 64 pixels of 1920 between the console and the first chain. With pack arenas their chain stands left of the four,
+ * so the five keep the places of the cartridge. */
+enum { TREE_SHIFT = -8 };
+/** The cells from one chain to the next, and the link of the first entry of the last chain before the shift. */
+enum { CHAIN_PITCH_X = 34, CHAIN_LAST_X = 133 + CHAIN_PITCH_X * (MATCH_CATEGORY_COUNT - 1) };
+
+/**
+ * Gives how far the four chains are moved from where the cartridge hangs them.
+ * @return The cells, below 0 to the left.
+ */
+static float tree_shift(void) {
+    return match_state.packs > 0 ? 0.0f : (float)TREE_SHIFT;
+}
 
 /** The chrome of the arena and match options pages: the glass, the left console and the narrow bar. */
 static const MwuiNode match_left[] = {PAGE_SETUP_LEFT("match.strap")};
@@ -88,10 +103,20 @@ static const MwuiNode words_gauntlet[] = {
 };
 static const MwuiNode words_pages[2] = {{.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, MWUI_CHILDREN(words_arena)},
                                         {.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, MWUI_CHILDREN(words_gauntlet)}};
-static const MwuiNode scenario_words[] = {
-    PAGE_WORDS("match.scenario.arena.value", UI_FONT_STYLE_THIN_WHITE, MWUI_ALIGN_LEFT, 107, 203, 160, 10),
-    {.kind = MWUI_BUTTON, .id = MATCH_ROW_CONFIRM, .bare = 1, .hold = MWUI_HOLD_LEFT, .cells = {17, 104, 60, 14}},
-};
+/**
+ * Builds the name of the arena, centred under the four chains, and the button on the strap.
+ * @return The page that holds them.
+ */
+static MwuiNode words_under_chains(void) {
+    static MwuiNode nodes[2];
+    nodes[0] = (MwuiNode)PAGE_WORDS("match.scenario.arena.value", UI_FONT_STYLE_THIN_WHITE, MWUI_ALIGN_CENTRE,
+                                    103 + tree_shift(), 203, 160, 10);
+    nodes[0].hold = MWUI_HOLD_LEFT;
+    nodes[0].pane = 1;
+    nodes[1] = (MwuiNode){.kind = MWUI_BUTTON, .id = MATCH_ROW_CONFIRM, .bare = 1, .hold = MWUI_HOLD_LEFT,
+                          .cells = {17, 104, 60, 14}};
+    return (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(nodes)};
+}
 
 /**
  * Places the link of an entry.
@@ -100,7 +125,7 @@ static const MwuiNode scenario_words[] = {
  * @return The box of the link in cells.
  */
 static MwuiCells link_cells(int category, int entry) {
-    const float x = (float)(133 + 34 * category);
+    const float x = (float)(133 + CHAIN_PITCH_X * category) + tree_shift();
     const int link = entry - 1;
     if (link < CHAIN_COLUMN_LINKS) {
         return (MwuiCells){x, (float)(58 + 14 * link), 16, 12};
@@ -131,7 +156,7 @@ static MwuiNode chain_page(int category, int chosen) {
     MwuiNode *out = nodes[category];
     int count = 0;
     const int first = MATCH_ROW_ENTRY + category * MATCH_ENTRY_STRIDE;
-    const float head = (float)(124 + 34 * category);
+    const float head = (float)(124 + CHAIN_PITCH_X * category) + tree_shift();
     /* The two strokes of each corner, from the corner of the head's box. */
     static const MwuiCells marks[HEAD_PARTS - 1] = {{0, 0, 1, 5},   {1, 0, 4, 1},   {33, 0, 1, 5},  {29, 0, 4, 1},
                                                     {0, 30, 1, 5},  {1, 34, 4, 1},  {33, 29, 1, 5}, {30, 34, 4, 1}};
@@ -154,7 +179,42 @@ static MwuiNode chain_page(int category, int chosen) {
         out[count++] = chain_picture(UI_ART_LINK_LEFT, (MwuiCells){at.x, at.y, 7, 12}, alpha);
         out[count++] = chain_picture(UI_ART_LINK_RIGHT, (MwuiCells){at.x + 9, at.y, 7, 12}, alpha);
     }
-    return (MwuiNode){.kind = MWUI_PAGE, .children = out, .child_count = count};
+    for (int i = 0; i < count; i++) {
+        out[i].pane = 1; /* on the glass: hidden while the doors move, though held to their side */
+    }
+    return (MwuiNode){.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, .children = out, .child_count = count};
+}
+
+/** The links of a ghost chain, the column of its box and the nodes of one: two halves a link and an upright between two. */
+enum { GHOST_LINKS = CHAIN_COLUMN_LINKS, GHOST_W = 16, GHOST_NODES = GHOST_LINKS * 3 - 1 };
+
+/**
+ * Builds the ghost chains that carry the four on toward the right edge, from the pictures of a live chain with no head and no
+ * upright above the first link. A window gets those it has room for, each whole.
+ * @return The page that holds them.
+ */
+static MwuiNode ghost_page(void) {
+    static MwuiNode nodes[PAGE_GHOSTS * GHOST_NODES];
+    int count = 0;
+    for (int column = 0; column < PAGE_GHOSTS; column++) {
+        const float x = (float)(CHAIN_LAST_X + CHAIN_PITCH_X * (column + 1)) + tree_shift();
+        const int alpha = PageGhostAlpha(column, CHAIN_ALPHA);
+        for (int link = 0; link < GHOST_LINKS; link++) {
+            const float y = (float)(58 + 14 * link);
+            const int first = count;
+            if (link > 0) {
+                nodes[count++] = chain_picture(UI_ART_LINK_UPRIGHT, (MwuiCells){x + 6, y - 4, 3, 6}, alpha);
+            }
+            nodes[count++] = chain_picture(UI_ART_LINK_LEFT, (MwuiCells){x, y, 7, 12}, alpha);
+            nodes[count++] = chain_picture(UI_ART_LINK_RIGHT, (MwuiCells){x + 9, y, 7, 12}, alpha);
+            for (int i = first; i < count; i++) {
+                nodes[i].spare = 1;
+                nodes[i].pane = 1;
+                nodes[i].reach = x + GHOST_W - nodes[i].cells.x - nodes[i].cells.w;
+            }
+        }
+    }
+    return (MwuiNode){.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, .children = nodes, .child_count = count};
 }
 
 /** The links the chain of the pack arenas shows at once, and its column. */
@@ -185,7 +245,10 @@ static MwuiNode pack_page(int chosen) {
         nodes[count++] = chain_picture(UI_ART_LINK_LEFT, (MwuiCells){at.x, at.y, 7, 12}, alpha);
         nodes[count++] = chain_picture(UI_ART_LINK_RIGHT, (MwuiCells){at.x + 9, at.y, 7, 12}, alpha);
     }
-    return (MwuiNode){.kind = MWUI_PAGE, .children = nodes, .child_count = count};
+    for (int i = 0; i < count; i++) {
+        nodes[i].pane = 1;
+    }
+    return (MwuiNode){.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, .children = nodes, .child_count = count};
 }
 
 /* ---- match options, screen 21 ----------------------------------------------------------------------------------- */
@@ -320,7 +383,7 @@ static const MwuiNode *build_scenario(void *state, int *focus_id) {
     if (Setup_Prepare() != MOTECH_OK || !selection_valid()) {
         return nullptr;
     }
-    static MwuiNode pages[MATCH_CATEGORY_COUNT + 5];
+    static MwuiNode pages[MATCH_CATEGORY_COUNT + 6];
     static MwuiNode root;
     const int chosen = match_state.category == MATCH_CATEGORY_PACK
                            ? MATCH_ROW_PACK + match_state.selection - 1
@@ -331,6 +394,7 @@ static const MwuiNode *build_scenario(void *state, int *focus_id) {
     int count = 0;
     pages[count++] = console_page;
     pages[count++] = bay_page();
+    pages[count++] = ghost_page();
     for (int i = 0; i < MATCH_CATEGORY_COUNT; i++) {
         pages[count++] = chain_page(i, chosen);
     }
@@ -338,7 +402,7 @@ static const MwuiNode *build_scenario(void *state, int *focus_id) {
         pages[count++] = pack_page(chosen);
     }
     pages[count++] = words_pages[is_gauntlet()];
-    pages[count++] = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(scenario_words)};
+    pages[count++] = words_under_chains();
     root = (MwuiNode)PAGE_SETUP_ROOT(.children = pages, .child_count = count);
     return &root;
 }
@@ -512,6 +576,16 @@ static const char *match_text(void *state, const char *key) {
         }
     }
     return nullptr;
+}
+
+int UI_MatchHeadPicture(float target_w, float target_h, MwuiRect *out) {
+    if (!out || !(target_w > 0.0f) || !(target_h > 0.0f)) {
+        return MOTECH_ERR_INVALID;
+    }
+    /* The camera's picture is 4:3 and as tall as the page, so it is 12 cells wider than the grid. */
+    const MwuiCells picture = {-6 + tree_shift(), 0, MWUI_PAGE_ROWS * 4 / 3, MWUI_PAGE_ROWS};
+    *out = mwui_square_box((MwuiRect){0.0f, 0.0f, target_w, target_h}, &k_console_widen, picture, MWUI_HOLD_LEFT);
+    return MOTECH_OK;
 }
 
 /**

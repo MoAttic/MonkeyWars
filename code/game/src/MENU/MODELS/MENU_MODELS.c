@@ -34,6 +34,7 @@
 #include "ui/preview_fit.h"
 #include "ui/screens/console_frame.h"
 #include "ui/screens/console_page.h"
+#include "ui/screens/match_heads.h"
 #include "ui/screens/match_ids.h"
 #include "ui/screens/pause_ids.h"
 #include "ui/screens/select_state.h"
@@ -166,17 +167,18 @@ static void draw_model_in(MenuModelItem *item, MwuiRect page, float w, float h) 
 }
 
 /**
- * Draws a model in front of a console page, in the middle of the window. The camera's picture is 4:3 and as tall as the page,
- * so it is 12 cells wider than the grid.
+ * Draws the head of a category over its chain on the arena page.
  * @param item The model.
  */
-static void draw_model(MenuModelItem *item) {
-    static const MwuiCells picture = {-6, 0, MWUI_PAGE_ROWS * 4 / 3, MWUI_PAGE_ROWS};
+static void draw_head(MenuModelItem *item) {
     uint32_t target_w = 0, target_h = 0;
+    MwuiRect picture;
 
     Hud_TargetSize(&target_w, &target_h);
-    const float w = (float)target_w, h = (float)target_h;
-    draw_model_in(item, mwui_square_box((MwuiRect){0.0f, 0.0f, w, h}, &k_console_widen, picture, MWUI_HOLD_CENTRE), w, h);
+    if (UI_MatchHeadPicture((float)target_w, (float)target_h, &picture) != MOTECH_OK) {
+        return; /* a target with no pixels shows no head */
+    }
+    draw_model_in(item, picture, (float)target_w, (float)target_h);
 }
 
 /** Draws the item under the cursor of every player who still chooses a loadout. */
@@ -225,7 +227,7 @@ void Menu_DrawModels(void) {
         return;
     }
     for (int i = 0; i < MATCH_CATEGORY_COUNT; i++) {
-        draw_model(&s_heads[i]);
+        draw_head(&s_heads[i]);
     }
 }
 

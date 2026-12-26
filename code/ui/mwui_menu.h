@@ -138,6 +138,8 @@ struct MwuiNode {
     MwuiHold hold;        /* a child of a square page: where its sides stay when the page is wide. A page in it: the hold its
                              children take */
     int spare;            /* a child of a square page: 1 gives it no area while it does not fit between the two edges */
+    float reach;          /* a spare box: the cells past its right side that must fit too, so the parts of one picture that
+                             stands in several boxes come and go together */
     int rock;             /* a fill: 1 draws the healed rock of the wallpaper in its box, at the place it has in the window */
     int chrome;          /* the root page of a screen: the set of steel consoles it wears, 0 for none. Its boxes held to a
                              side slide as doors when the set changes, and two screens of one set change in place */

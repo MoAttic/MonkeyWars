@@ -269,7 +269,7 @@ static MwuiRect square_child(MwuiRect page, const MwuiWiden *widen, const MwuiNo
 {
     const SquarePage at = square_page(page, widen);
     MwuiCells cells = held_cells(at.columns, child->cells, child->hold != MWUI_HOLD_PAGE ? child->hold : hold);
-    if (child->spare && (cells.x < widen->left - SPARE_SLACK || cells.x + cells.w > at.columns - widen->right + SPARE_SLACK))
+    if (child->spare && (cells.x < widen->left - SPARE_SLACK || cells.x + cells.w + child->reach > at.columns - widen->right + SPARE_SLACK))
         cells.w = cells.h = 0.0f;
     return square_rect(&at, cells);
 }

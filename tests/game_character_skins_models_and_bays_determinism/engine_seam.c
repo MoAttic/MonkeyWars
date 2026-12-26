@@ -20,6 +20,7 @@
 #include "engine_seam.h"
 #include "motech/status.h"
 #include "renderer/r_model.h"
+#include "ui/screens/match_heads.h"
 #include "ui/screens/match_ids.h"
 #include "ui/screens/select_state.h"
 #include "ui/ui_screen.h"
@@ -150,6 +151,12 @@ int UI_SelectViewportRect(int node_id, float target_w, float target_h, MwuiRect 
     const float x = target_w * (player % 2 ? 0.6537f : 0.1729f);
     const float y = target_h * (player / 2 ? 0.5815f : 0.0556f);
     *out = (MwuiRect){x, y, x + target_w * 0.1729f, y + target_h * 0.3704f};
+    return MOTECH_OK;
+}
+
+/** The picture of the arena heads: the whole target. */
+int UI_MatchHeadPicture(float target_w, float target_h, MwuiRect *out) {
+    *out = (MwuiRect){0.0f, 0.0f, target_w, target_h};
     return MOTECH_OK;
 }
 

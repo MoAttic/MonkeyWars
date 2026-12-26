@@ -907,8 +907,11 @@ static void check_arenas(const UI_Assets *assets) {
             draw_everywhere(assets, "arena select");
             Test_Check(shows(UI_ART_CONSOLE_LEFT) && shows(UI_ART_CONSOLE_BAR) && !shows(UI_ART_CONSOLE_RIGHT),
                        "one console and the narrow bar frame the chains");
-            Test_Check(s_drawn.picture[picture_of(UI_ART_LINK_LEFT)] == 36 && s_drawn.picture[picture_of(UI_ART_LINK_RIGHT)] == 36,
-                       "the chains have a link for each of the 36 arenas");
+            /* draw_everywhere ends at 1920 by 1080, where all four ghost chains of ten links stand beside the arenas. */
+            const int links = 36 + 10 * PAGE_GHOSTS;
+            Test_Check(s_drawn.picture[picture_of(UI_ART_LINK_LEFT)] == links &&
+                           s_drawn.picture[picture_of(UI_ART_LINK_RIGHT)] == links,
+                       "the chains have a link for each of the 36 arenas and the ghost chains theirs");
             Test_Check(UI_SceneFocus(UI_LAYER_MENU) == MATCH_ROW_ENTRY + category * MATCH_ENTRY_STRIDE + entry,
                        "the cursor stands on the chosen entry");
             Test_Check(row_of(MATCH_VIEW_ARENA, &row) == (entry != 0), "one arena shows live and a Gauntlet shows glass");

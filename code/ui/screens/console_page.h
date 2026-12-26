@@ -18,8 +18,9 @@
 #define PAGE_SCAN_ALPHA 128
 
 /** A console page keeps its cells square. The left console stays at the left edge, the bar at the right one and the glass
- * widens between them up to 16:9. A wider window leaves the rest free on both sides. */
-[[maybe_unused]] static const MwuiWiden k_console_widen = {.from = MWUI_PAGE_COLUMNS, .most = MWUI_PAGE_ROWS * 16.0f / 9.0f};
+ * widens between them up to 16:9. A wider window leaves the rest free on both sides. A spare box keeps clear of the bar. */
+[[maybe_unused]] static const MwuiWiden k_console_widen = {.from = MWUI_PAGE_COLUMNS, .most = MWUI_PAGE_ROWS * 16.0f / 9.0f,
+                                                          .right = 12};
 
 /** The cell rows over which each end of a pane of glass clears into what is behind it. */
 #define PAGE_SOFT_ROWS 10
@@ -85,6 +86,24 @@ static const int k_page_ring_share[] = {38, 25, 16, 13, 10, 8, 6, 5};
 static inline int PageRingAlpha(int ring, int full) {
     const int last = (int)(sizeof k_page_ring_share / sizeof k_page_ring_share[0]) - 1;
     const int alpha = full * k_page_ring_share[ring < last ? ring : last] / 100;
+    return alpha > 1 ? alpha : 1;
+}
+
+/** The ghost chains that carry the arena chains on to the right, the nearest first: how much of the contrast of a live chain
+ * each keeps against the rock, out of 1000. */
+static const int k_page_ghost_share[] = {278, 154, 78, 12};
+
+/** The ghost chains of a page. */
+enum { PAGE_GHOSTS = (int)(sizeof k_page_ghost_share / sizeof k_page_ghost_share[0]) };
+
+/**
+ * Gives the alpha of the links of a ghost chain.
+ * @param column The ghost chain, 0 for the one next to the live chains, under PAGE_GHOSTS.
+ * @param full The alpha of the links of a live chain.
+ * @return The alpha, at least 1.
+ */
+static inline int PageGhostAlpha(int column, int full) {
+    const int alpha = (full * k_page_ghost_share[column] + 500) / 1000;
     return alpha > 1 ? alpha : 1;
 }
 

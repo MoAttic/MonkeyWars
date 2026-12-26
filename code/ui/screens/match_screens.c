@@ -75,6 +75,10 @@ static float tree_shift(void) {
 static const MwuiNode match_left[] = {PAGE_SETUP_LEFT("match.strap")};
 static const MwuiNode match_console[] = {PAGE_SETUP_CONSOLE(match_left)};
 static const MwuiNode console_page = {.kind = MWUI_PAGE, MWUI_CHILDREN(match_console)};
+/* The arena page builds the same chrome in two parts, so that the bar is drawn over the ghost chains and they tint no pixel of
+ * its bevel. */
+static const MwuiNode arena_glass[] = {PAGE_SETUP_GLASS, {.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, MWUI_CHILDREN(match_left)}};
+static const MwuiNode arena_bar[] = {PAGE_CONSOLE_BAR};
 
 /* The lower bay is a window on the arena the game draws, or for a Gauntlet, which has no one arena, empty glass. */
 static const MwuiNode bay_arena[] = {PAGE_ARENA_BAY(MATCH_VIEW_ARENA)};
@@ -383,7 +387,7 @@ static const MwuiNode *build_scenario(void *state, int *focus_id) {
     if (Setup_Prepare() != MOTECH_OK || !selection_valid()) {
         return nullptr;
     }
-    static MwuiNode pages[MATCH_CATEGORY_COUNT + 6];
+    static MwuiNode pages[MATCH_CATEGORY_COUNT + 7];
     static MwuiNode root;
     const int chosen = match_state.category == MATCH_CATEGORY_PACK
                            ? MATCH_ROW_PACK + match_state.selection - 1
@@ -392,9 +396,10 @@ static const MwuiNode *build_scenario(void *state, int *focus_id) {
         *focus_id = chosen;
     }
     int count = 0;
-    pages[count++] = console_page;
+    pages[count++] = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(arena_glass)};
     pages[count++] = bay_page();
     pages[count++] = ghost_page();
+    pages[count++] = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(arena_bar)};
     for (int i = 0; i < MATCH_CATEGORY_COUNT; i++) {
         pages[count++] = chain_page(i, chosen);
     }

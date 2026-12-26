@@ -26,12 +26,14 @@ static void check_veil_curve(void) {
     Test_Check(UI_ShadeVeilAlpha(0.0f) == 0.0f && UI_ShadeVeilAlpha(-1.0f) == 0.0f, "the veil is clear at the grid");
     Test_Check(UI_ShadeVeilAlpha(2.0f) == UI_ShadeVeilAlpha(1.0f), "a way past the console is the console");
     for (int i = 1; i <= 100; i++)
-        Test_Check(UI_ShadeVeilAlpha((float)i / 100.0f) > UI_ShadeVeilAlpha((float)(i - 1) / 100.0f),
-                   "the veil deepens all the way out");
+        Test_Check(UI_ShadeVeilAlpha((float)i / 100.0f) >= UI_ShadeVeilAlpha((float)(i - 1) / 100.0f),
+                   "the veil never lightens on the way out");
     /* The amber bars the mockup was measured on: the middle of the bay and beside each console. */
     Test_Check(fabsf(change(51.2f, 0.26f) + 33.0f) <= 2.0f, "mid bay drops 33 in 100");
     Test_Check(change(47.3f, 0.82f) <= -49.0f && change(47.3f, 0.82f) >= -56.0f, "beside the left console drops 52 to 55");
     Test_Check(change(50.8f, 0.82f) <= -51.0f && change(50.8f, 0.82f) >= -56.0f, "beside the right console drops 52 to 55");
+    Test_Check(veiled(47.3f, 1.0f) >= 0.45f * 47.3f && veiled(50.8f, 1.0f) >= 0.44f * 50.8f,
+               "an amber border keeps 45 in 100 at the console itself");
 }
 
 static void check_pictures(void) {

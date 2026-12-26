@@ -21,8 +21,9 @@ static float unit(float value) {
 
 float UI_ShadeVeilAlpha(float u) {
     const float out = unit(u);
-    /* It eases out of the border it shares with the grid over the first 6 in 100 of the way. */
-    return unit(out / 0.06f) * (0.38f + 0.53f * powf(out, 1.25f));
+    /* It eases out of the border it shares with the grid over the first 6 in 100 of the way, and stops at 0.83, which leaves
+     * 45 in 100 of an amber border at the console. */
+    return unit(out / 0.06f) * fminf(0.38f + 0.53f * powf(out, 1.25f), 0.83f);
 }
 
 /** Draws a veil, clear at the side of the grid. */

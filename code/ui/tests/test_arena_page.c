@@ -35,6 +35,7 @@ static int s_ghost_links[PAGE_GHOSTS];
 static float s_ghost_centre[PAGE_GHOSTS], s_ghost_first_link, s_ghost_first_upright;
 /* The alpha of a live chain link, as the screen draws it. */
 enum { LIVE_ALPHA = 65 };
+static bool s_bar_drawn, s_ghost_over_bar;
 
 int Setup_Prepare(void) {
     return MOTECH_OK;
@@ -76,9 +77,11 @@ static int r_quad(void *self, const MoTechQuad *quad) {
     s_plan_quads += quad->image && quad->image->rgba == s_plan;
     s_link_quads += quad->image && quad->image->rgba == s_pictures[link];
     const long upright = strtol(UI_ART_LINK_UPRIGHT, nullptr, 10);
+    s_bar_drawn = s_bar_drawn || (quad->image && quad->image->rgba == s_pictures[strtol(UI_ART_CONSOLE_BAR, nullptr, 10)]);
     for (int i = 0; i < PAGE_GHOSTS && quad->image; i++) {
         if (quad->color.a != PageGhostAlpha(i, LIVE_ALPHA))
             continue;
+        s_ghost_over_bar = s_ghost_over_bar || (s_bar_drawn && quad->image->rgba == s_pictures[link]);
         if (quad->image->rgba == s_pictures[link]) {
             s_ghost_links[i]++;
             s_ghost_centre[i] = quad->dst.x + quad->dst.w * 8.0f / 7.0f; /* 8 of the 16 cells, the half being 7 */
@@ -205,6 +208,7 @@ static MwuiRect row_box(int id) {
 static int ghosts_at(const UI_Assets *assets, float w, float h) {
     memset(s_ghost_links, 0, sizeof s_ghost_links);
     s_ghost_first_link = s_ghost_first_upright = 1e9f;
+    s_bar_drawn = s_ghost_over_bar = false;
     Test_Check(UI_SceneEmit(assets, &k_api, w, h) == MOTECH_OK, "the page draws");
     int shown = 0;
     for (int i = 0; i < PAGE_GHOSTS; i++) {
@@ -239,13 +243,14 @@ static void check_layout(const UI_Assets *assets) {
     Test_Check(named, "the name of the arena centres under the chains");
 
     static const float centres[PAGE_GHOSTS] = {1307.0f, 1473.0f, 1638.0f, 1804.0f};
-    Test_Check(PageGhostAlpha(0, LIVE_ALPHA) == 18 && PageGhostAlpha(1, LIVE_ALPHA) == 10 &&
-                   PageGhostAlpha(2, LIVE_ALPHA) == 5 && PageGhostAlpha(3, LIVE_ALPHA) == 1 && PageGhostAlpha(3, 1) == 1,
-               "the ghost chains keep 27.8, 15.4, 7.8 and 1.2 in 100 of a live link");
+    Test_Check(PageGhostAlpha(0, LIVE_ALPHA) == 18 && PageGhostAlpha(1, LIVE_ALPHA) == 9 &&
+                   PageGhostAlpha(2, LIVE_ALPHA) == 4 && PageGhostAlpha(3, LIVE_ALPHA) == 1 && PageGhostAlpha(3, 1) == 1,
+               "the ghost chains keep 27.5, 14.5, 6.7 and 0.5 in 100 of a live link, as near as a whole alpha goes");
     Test_Check(ghosts_at(assets, 1920.0f, 1080.0f) == PAGE_GHOSTS, "a 16:9 window shows four ghost chains");
     for (int i = 0; i < PAGE_GHOSTS; i++)
         Test_Check(fabsf(s_ghost_centre[i] - centres[i]) <= 3.0f, "each ghost chain stands one pitch on");
     Test_Check(s_ghost_first_upright > s_ghost_first_link, "no upright stands above the first link of a ghost chain");
+    Test_Check(s_bar_drawn && !s_ghost_over_bar, "the bar is drawn over the ghost chains");
     for (float width = 1440.0f; width < 1920.0f; width += 7.0f)
         (void)ghosts_at(assets, width, 1080.0f); /* whole chains at every width between */
     Test_Check(ghosts_at(assets, 1420.0f, 1110.0f) == 0, "the shape of the cartridge has no room for a ghost chain");

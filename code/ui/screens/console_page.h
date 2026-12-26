@@ -91,7 +91,7 @@ static inline int PageRingAlpha(int ring, int full) {
 
 /** The ghost chains that carry the arena chains on to the right, the nearest first: how much of the contrast of a live chain
  * each keeps against the rock, out of 1000. */
-static const int k_page_ghost_share[] = {278, 154, 78, 12};
+static const int k_page_ghost_share[] = {275, 145, 67, 5};
 
 /** The ghost chains of a page. */
 enum { PAGE_GHOSTS = (int)(sizeof k_page_ghost_share / sizeof k_page_ghost_share[0]) };

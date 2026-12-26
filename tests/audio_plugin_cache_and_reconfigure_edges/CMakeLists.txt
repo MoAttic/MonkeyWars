@@ -25,7 +25,7 @@ target_link_options(audio_edges_determinism PRIVATE "LINKER:--wrap=malloc")
 add_executable(audio_edges_out_sdl test_out_sdl_refusals.c "${PROJECT_SOURCE_DIR}/code/audio/s_out_sdl.c")
 target_include_directories(audio_edges_out_sdl PRIVATE "${audio_tests}" "${PROJECT_SOURCE_DIR}/code"
     $<TARGET_PROPERTY:${RAGE_SDL_TARGET},INTERFACE_INCLUDE_DIRECTORIES>)
-target_link_libraries(audio_edges_out_sdl PRIVATE rage_options motech_core m)
+target_link_libraries(audio_edges_out_sdl PRIVATE rage_options motech_audio m)
 target_link_options(audio_edges_out_sdl PRIVATE "LINKER:--wrap=calloc")
 rw_warnings(audio_edges_out_sdl)
 add_test(NAME audio_edges_out_sdl COMMAND audio_edges_out_sdl)

@@ -130,21 +130,19 @@ static void cue_scenario(Det *det, int poison, uint32_t index) {
     MoTechRng rng;
     motech_rng_seed(&rng, index, 1);
     uint32_t state = 37u;
-    const float listener[3] = {0.0f, 0.0f, 0.0f}, forward[3] = {0.6f, 0.0f, 0.8f};
+    const MoTechSpatialListener ears = {.forward = {0.6f, 0.0f, 0.8f}, .up = {0.0f, 1.0f, 0.0f}};
     for (uint32_t tick = 0; tick < hz; ++tick) {
         const float x = det_unit(&state), y = det_unit(&state), z = det_unit(&state);
         const float position[3] = {x * 4000.0f, y * 400.0f, z * 4000.0f};
-        const float pan = S_EventPan(listener, forward, position);
-        float gain = 0.0f, balance = 0.0f;
-        S_EventBalance(pan, &gain, &balance);
         const float cents = S_EventCents(cue, &rng);
-        DET(det, pan);
-        DET(det, gain);
-        DET(det, balance);
         DET(det, cents);
         for (int kind = 0; kind < S_FALLOFF_COUNT; ++kind) {
-            const float falloff = S_EventFalloff(x * 3100.0f + 3100.0f, (S_CueFalloff)kind);
-            DET(det, falloff);
+            float gain = 0.0f, pan = 0.0f;
+            Test_Check(S_EventPlace(&ears, 1, position, 1.0f, (S_CueFalloff)kind, &gain, &pan) ==
+                           MOTECH_OK,
+                       "a sound is placed");
+            DET(det, gain);
+            DET(det, pan);
         }
     }
     S_CuesFree(&table);

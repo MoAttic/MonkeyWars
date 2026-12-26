@@ -367,29 +367,24 @@ static void cue_tables_survive_cuts_and_bad_rows(void) {
 }
 
 static void event_math_stays_bounded(void) {
-    const float distances[] = {-INFINITY, -1.0f, 0.0f, FLT_TRUE_MIN, 3072.0f, FLT_MAX, INFINITY};
+    const MoTechSpatialListener ears = {.forward = {0.0f, 0.0f, 1.0f}, .up = {0.0f, 1.0f, 0.0f}};
+    const float distances[] = {-FLT_MAX, -1.0f, 0.0f, FLT_TRUE_MIN, 3072.0f, FLT_MAX};
     for (int kind = 0; kind < S_FALLOFF_COUNT; ++kind)
         for (size_t i = 0; i < sizeof distances / sizeof *distances; ++i) {
-            const float factor = S_EventFalloff(distances[i], (S_CueFalloff)kind);
-            CHECK(factor >= 0.0f && factor <= 1.0f);
+            const float at[3] = {distances[i], 0.0f, 0.0f};
+            float gain = -1.0f;
+            float pan = -2.0f;
+            CHECK(S_EventPlace(&ears, 1, at, 1.0f, (S_CueFalloff)kind, &gain, &pan) == MOTECH_OK);
+            CHECK(gain >= 0.0f && gain <= 1.0f && pan >= -1.0f && pan <= 1.0f);
         }
-    const float pans[] = {-INFINITY,    -2.0f, -1.0f, -FLT_TRUE_MIN, 0.0f,
-                          FLT_TRUE_MIN, 1.0f,  2.0f,  INFINITY,      NAN};
-    for (size_t i = 0; i < sizeof pans / sizeof *pans; ++i) {
+    const float lost[] = {-INFINITY, INFINITY, NAN};
+    for (size_t i = 0; i < sizeof lost / sizeof *lost; ++i) {
+        const float at[3] = {lost[i], 0.0f, 0.0f};
         float gain = -1.0f;
-        float balance = -2.0f;
-        S_EventBalance(pans[i], &gain, &balance);
-        CHECK(gain >= 0.0f && gain <= 1.0f && balance >= -1.0f && balance <= 1.0f);
+        float pan = -2.0f;
+        CHECK(S_EventPlace(&ears, 1, at, 1.0f, S_FALLOFF_NONE, &gain, &pan) == MOTECH_ERR_INVALID);
+        CHECK(gain == -1.0f && pan == -2.0f);
     }
-    const float origin[3] = {0.0f, 0.0f, 0.0f};
-    const float ahead[3] = {0.0f, 0.0f, 1.0f};
-    const float up[3] = {0.0f, 1.0f, 0.0f};
-    const float tiny[3] = {FLT_TRUE_MIN, 0.0f, FLT_TRUE_MIN};
-    const float side[3] = {100.0f, 0.0f, 0.0f};
-    CHECK(S_EventPan(origin, ahead, origin) == 0.0f);
-    CHECK(S_EventPan(origin, up, side) == 0.0f);
-    CHECK(S_EventPan(origin, tiny, side) == 0.0f);
-    CHECK(S_EventPan(origin, ahead, side) == -1.0f);
 }
 
 static void events_without_a_host_refuse(void) {

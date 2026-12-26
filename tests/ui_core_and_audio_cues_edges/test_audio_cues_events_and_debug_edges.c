@@ -114,24 +114,18 @@ static void check_cue_table(void) {
 }
 
 static void check_maths(void) {
-    CHECK(S_EventFalloff(-1.0e9f, S_FALLOFF_STEEP) == 1.0f &&
-          S_EventFalloff(0.0f, S_FALLOFF_PLAIN) == 1.0f);
-    CHECK(S_EventFalloff(INFINITY, S_FALLOFF_SQUARE) == 0.0f &&
-          S_EventFalloff(FLT_MAX, S_FALLOFF_PLAIN) == 0.0f);
-    CHECK(S_EventFalloff(FLT_MAX, S_FALLOFF_NONE) == 1.0f &&
-          S_EventFalloff(0.0f, (S_CueFalloff)hostile(255)) == 0.0f);
-
-    const float origin[3] = {0, 0, 0}, forward[3] = {0, 0, 1}, flat[3] = {0, 1, 0},
-                side[3] = {-5, 0, 0};
-    CHECK(S_EventPan(origin, forward, origin) == 0.0f && S_EventPan(origin, flat, side) == 0.0f);
-    CHECK(S_EventPan(origin, forward, side) == 1.0f);
-
-    static const float pans[] = {-FLT_MAX, -1.0f, 0.0f, 1.0f, FLT_MAX};
-    for (size_t i = 0; i < COUNT(pans); i++) {
-        float gain = 0.0f, balance = 2.0f;
-        S_EventBalance(pans[i], &gain, &balance);
-        CHECK(gain > 0.7f && gain <= 1.0f && balance >= -1.0f && balance <= 1.0f);
-    }
+    const MoTechSpatialListener ears = {.forward = {0, 0, 1}, .up = {0, 1, 0}};
+    const float behind[3] = {0, 0, -1.0e9f}, off[3] = {1.0e18f, 0, 0}, side[3] = {-5, 0, 0};
+    float gain = -1.0f, pan = -2.0f;
+    CHECK(S_EventPlace(&ears, 1, behind, 1.0f, S_FALLOFF_STEEP, &gain, &pan) == MOTECH_OK &&
+          gain == 0.0f);
+    CHECK(S_EventPlace(&ears, 1, off, 1.0f, S_FALLOFF_PLAIN, &gain, &pan) == MOTECH_OK &&
+          gain == 0.0f);
+    CHECK(S_EventPlace(&ears, 1, off, 1.0f, S_FALLOFF_NONE, &gain, &pan) == MOTECH_OK &&
+          gain == 1.0f && pan == -1.0f);
+    CHECK(S_EventPlace(&ears, 1, side, 1.0f, (S_CueFalloff)hostile(255), &gain, &pan) ==
+              MOTECH_OK &&
+          gain == 0.0f && pan == 1.0f);
 
     MoTechRng rng;
     motech_rng_seed(&rng, 1, 2);

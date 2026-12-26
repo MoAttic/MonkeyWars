@@ -160,20 +160,22 @@ static void check_table(void) {
 }
 
 static void check_maths(int i) {
-    const float listener[3] = {coordinate(i / 3), coordinate(i / 5), coordinate(i / 7)};
-    const float forward[3] = {coordinate(i + 3), 0.0f, coordinate(i * 3 + 1)};
+    const float angle = coordinate(i + 3);
+    const MoTechSpatialListener ears = {
+        .position = {coordinate(i / 3), coordinate(i / 5), coordinate(i / 7)},
+        .forward = {sinf(angle), 0.0f, cosf(angle)},
+        .up = {0.0f, 1.0f, 0.0f}};
     const float position[3] = {coordinate(i), coordinate(i + 1), coordinate(i * 5 + 2)};
-    const float pan = S_EventPan(listener, forward, position);
-    float gain = 0.0f;
-    float balance = 0.0f;
 
-    Test_Check(pan >= -1.0f && pan <= 1.0f, "a pan of finite coordinates stays in range");
-    S_EventBalance(pan, &gain, &balance);
-    digest_f32(pan);
-    digest_f32(gain);
-    digest_f32(balance);
     for (unsigned kind = 0; kind < S_FALLOFF_COUNT; ++kind) {
-        digest_f32(S_EventFalloff(coordinate(i), (S_CueFalloff)kind));
+        float gain = 0.0f;
+        float pan = 0.0f;
+        Test_Check(S_EventPlace(&ears, 1, position, 1.0f, (S_CueFalloff)kind, &gain, &pan) ==
+                       MOTECH_OK,
+                   "a sound of finite coordinates is placed");
+        Test_Check(pan >= -1.0f && pan <= 1.0f, "a pan of finite coordinates stays in range");
+        digest_f32(gain);
+        digest_f32(pan);
     }
 }
 

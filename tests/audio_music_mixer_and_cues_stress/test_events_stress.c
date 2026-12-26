@@ -306,39 +306,27 @@ static void check_cue_documents(void) {
  * Checks the spatial arithmetic over its whole argument range.
  */
 static void check_spatial_maths(void) {
-    static const float distances[] = {-INFINITY, -FLT_MAX, -1.0f,   0.0f,    FLT_TRUE_MIN,
-                                      1.0f,      984.0f,   3071.0f, 3072.0f, 4096.0f,
-                                      1e19f,     FLT_MAX,  INFINITY};
+    const MoTechSpatialListener ears = {.forward = {0, 0, 1}, .up = {0, 1, 0}};
+    static const float distances[] = {0.0f,    FLT_TRUE_MIN, 1.0f,  984.0f, 3071.0f,
+                                      3072.0f, 4096.0f,      1e19f, FLT_MAX};
     for (int kind = 0; kind <= UINT8_MAX; kind++) {
         float last = 1.0f;
         for (size_t i = 0; i < sizeof distances / sizeof distances[0]; i++) {
-            const float f = S_EventFalloff(distances[i], (S_CueFalloff)kind);
-            CHECK(f >= 0.0f && f <= last);
-            last = f;
+            const float at[3] = {0, 0, distances[i]};
+            float gain = NAN;
+            float pan = NAN;
+            CHECK(S_EventPlace(&ears, 1, at, 1.0f, (S_CueFalloff)kind, &gain, &pan) == MOTECH_OK);
+            CHECK(gain >= 0.0f && gain <= last && pan == 0.0f);
+            last = gain;
         }
-        CHECK(S_EventFalloff(0.0f, (S_CueFalloff)kind) == (kind < S_FALLOFF_SILENT ? 1.0f : 0.0f));
     }
-    static const float pans[] = {-INFINITY, -FLT_MAX, -2.0f, -1.0f,   -0.5f,    -0.0f, FLT_TRUE_MIN,
-                                 0.5f,      1.0f,     2.0f,  FLT_MAX, INFINITY, NAN};
-    for (size_t i = 0; i < sizeof pans / sizeof pans[0]; i++) {
-        float gain = NAN;
-        float balance = NAN;
-        S_EventBalance(pans[i], &gain, &balance);
-        CHECK(gain >= 0.707f && gain <= 1.0f && balance >= -1.0f && balance <= 1.0f);
-    }
-    const float origin[3] = {0, 0, 0};
-    const float forward[3] = {0, 0, 1};
-    const float up[3] = {0, 1, 0};
-    const float tiny[3] = {FLT_TRUE_MIN, 0, FLT_TRUE_MIN};
-    CHECK(S_EventPan(origin, forward, origin) == 0.0f);
-    CHECK(S_EventPan(origin, forward, tiny) == 0.0f);
-    const float side[3] = {100, 0, 0};
-    CHECK(S_EventPan(origin, up, side) == 0.0f && S_EventPan(origin, tiny, side) == 0.0f);
     for (int i = 0; i < 3600; i++) {
         const float turn = (float)i * 0.0017453293f;
         const float at[3] = {cosf(turn) * 500.0f, 7.0f, sinf(turn) * 500.0f};
-        const float pan = S_EventPan(origin, forward, at);
-        CHECK(pan >= -1.0f && pan <= 1.0f);
+        float gain = NAN;
+        float pan = NAN;
+        CHECK(S_EventPlace(&ears, 1, at, 1.0f, S_FALLOFF_NONE, &gain, &pan) == MOTECH_OK);
+        CHECK(gain >= 0.707f && gain <= 1.0f && pan >= -1.0f && pan <= 1.0f);
     }
 
     static const int32_t pairs[][2] = {

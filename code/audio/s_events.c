@@ -11,14 +11,14 @@
 
 constexpr char CUES_PATH[] = "data/audio/cues.json";
 constexpr size_t VOICE_RECORDS = 64;
+constexpr float HEADING_MIN = 1e-6f;
 constexpr float CENTS_MAX = 1200.0f;
 constexpr float CENTS_MIN = -6000.0f;
 constexpr uint64_t SWING_KEY = 0x5377696e67u; /* the pitch swing's own stream: what it draws is heard and never played on */
 
 typedef struct Listener {
     bool set;
-    float position[3];
-    float forward[3];
+    MoTechSpatialListener ears;
 } Listener;
 
 typedef struct VoiceRecord {
@@ -274,81 +274,18 @@ void S_ListenerSet(int player, const float position[3], const float forward[3])
             return;
         }
     }
-    Listener *l = &events.listeners[player];
-    memcpy(l->position, position, sizeof l->position);
-    memcpy(l->forward, forward, sizeof l->forward);
-    l->set = true;
-}
-
-/**
- * Computes the pan of a source.
- *
- * @param listener The listener position.
- * @param forward The listener forward direction.
- * @param position The source position.
- * @return The pan from -1 to 1.
- */
-float S_EventPan(const float listener[3], const float forward[3], const float position[3])
-{
-    const float dx = position[0] - listener[0];
-    const float dz = position[2] - listener[2];
-    const float distance = sqrtf(dx * dx + dz * dz);
-    const float fl = sqrtf(forward[0] * forward[0] + forward[2] * forward[2]);
-    if (distance < 1e-3f || fl < 1e-6f)
-        return 0.0f;
-    /* right = forward x up with up = +Y gives (-fz, 0, fx) */
-    const float pan = (dx * -forward[2] + dz * forward[0]) / (distance * fl);
-    /* vectors that are not finite, or so far apart that the sums overflow, leave no side */
-    if (isnan(pan))
-        return 0.0f;
-    if (pan < -1.0f)
-        return -1.0f;
-    return pan > 1.0f ? 1.0f : pan;
-}
-
-/**
- * Computes the distance falloff.
- *
- * @param distance The distance from the listener.
- * @param kind The falloff of the cue.
- * @return The factor, 0 to 1.
- */
-float S_EventFalloff(float distance, S_CueFalloff kind)
-{
-    if (kind == S_FALLOFF_NONE)
-        return 1.0f;
-    if (kind >= S_FALLOFF_SILENT || isnan(distance))
-        return 0.0f;
-    float range = S_EVENT_RANGE * S_EVENT_RANGE;
-    float scale = 1.5f;
-    if (kind != S_FALLOFF_PLAIN)
-        scale = kind == S_FALLOFF_SQUARE ? 1.25f : 1.0f;
-    range *= scale;
-    const float squared = distance > 0.0f ? distance * distance : 0.0f;
-    float closeness = squared < range ? 1.0f - squared / range : 0.0f;
-    if (kind == S_FALLOFF_STEEP) {
-        closeness *= closeness;
-        closeness *= closeness;
+    /* a sound pans by heading alone, so the listener is level however the camera tilts */
+    const float level = hypotf(forward[0], forward[2]);
+    if (!(level >= HEADING_MIN)) {
+        log_line(MOTECH_LOG_ERROR, "audio: S_ListenerSet got a forward with no heading");
+        return;
     }
-    return kind == S_FALLOFF_PLAIN ? closeness : closeness * closeness;
-}
-
-/**
- * Splits a pan between the channels along a quarter circle.
- *
- * @param pan The pan from -1 to 1.
- * @param gain Receives the gain of the louder channel.
- * @param balance Receives the mixer pan.
- */
-void S_EventBalance(float pan, float *gain, float *balance)
-{
-    constexpr float EIGHTH_TURN = 0.78539816340f;
-    /* fminf takes the number over a NaN, so the NaN is named first: it is the centre, not a side */
-    const float side = isnan(pan) ? 0.0f : fminf(fabsf(pan), 1.0f);
-    const float loud = sinf((1.0f + side) * EIGHTH_TURN);
-    const float quiet = side == 1.0f ? 0.0f : cosf((1.0f + side) * EIGHTH_TURN);
-    *gain = loud;
-    *balance = side == 0.0f ? 0.0f : copysignf(1.0f - quiet / loud, pan);
+    events.listeners[player] = (Listener){
+        .set = true,
+        .ears = {.position = {position[0], position[1], position[2]},
+                 .forward = {forward[0] / level, 0.0f, forward[2] / level},
+                 .up = {0.0f, 1.0f, 0.0f}},
+    };
 }
 
 /**
@@ -388,58 +325,73 @@ static bool source_valid(const S_EventSource *source)
             isfinite(source->position[1]) && isfinite(source->position[2]));
 }
 
-/**
- * Finds the listener that hears a positioned sound.
- *
- * @param source The source.
- * @param distance Receives how far the sound is from it.
- * @return The listener, or null when the one named, or every one, was never set.
- */
-static const Listener *hearer(const S_EventSource *source, float *distance)
+int S_EventPlace(const MoTechSpatialListener *listeners, size_t count, const float position[3], float volume,
+                 S_CueFalloff falloff, float *gain, float *pan)
 {
-    const Listener *best = nullptr;
-    for (int i = 0; i < S_EVENT_PLAYERS; i++) {
-        const Listener *l = &events.listeners[i];
-        if (!l->set || (source->player != S_EVENT_NEAREST && source->player != i))
-            continue;
-        const float dx = source->position[0] - l->position[0];
-        const float dy = source->position[1] - l->position[1];
-        const float dz = source->position[2] - l->position[2];
-        const float away = sqrtf(dx * dx + dy * dy + dz * dz);
-        if (!best || away < *distance) {
-            best = l;
-            *distance = away;
-        }
+    /* The cartridge takes each kind's power of the closeness and stretches its range. MoTech takes the square of the
+     * distance over the range, so the stretch is applied by its root. */
+    static const struct {
+        float stretch;
+        float power;
+    } fades[] = {
+        [S_FALLOFF_STEEP] = {1.0f, 8.0f},
+        [S_FALLOFF_SQUARE] = {1.11803398875f, 2.0f},
+        [S_FALLOFF_PLAIN] = {1.22474487139f, 1.0f},
+    };
+    if (!position || !gain || !pan)
+        return MOTECH_ERR_INVALID;
+    MoTechSpatialEmitter emitter = {.position = {position[0], position[1], position[2]},
+                                    .gain = volume,
+                                    .curve = MOTECH_SPATIAL_CURVE_NONE};
+    if (falloff < S_FALLOFF_NONE) {
+        emitter.curve = MOTECH_SPATIAL_CURVE_RANGE;
+        emitter.distance = S_EVENT_RANGE * fades[falloff].stretch;
+        emitter.power = fades[falloff].power;
     }
-    return best;
+    const MoTechSpatialScene scene = {.listeners = listeners, .count = count};
+    MoTechSpatialPlacement placed;
+    const int rc = motech_spatial_place(&scene, &emitter, &placed);
+    if (rc != MOTECH_OK)
+        return rc;
+    const float heard = falloff > S_FALLOFF_NONE ? 0.0f : placed.attenuation;
+    *gain = fmaxf(placed.left, placed.right) * heard * heard;
+    *pan = placed.pan;
+    return MOTECH_OK;
 }
 
 /**
- * Computes the voice gain and pan of a source.
+ * Computes the voice gain and pan of a source. A sound with no place is heard dead ahead.
  *
  * @param source A valid source.
  * @param base The gain of the cue.
  * @param falloff The falloff of the cue.
  * @param gain Receives the voice gain.
  * @param pan Receives the mixer pan.
- * @return MOTECH_OK or MOTECH_ERR_CONTRACT for a positioned sound with no listener set.
+ * @return MOTECH_OK, MOTECH_ERR_CONTRACT for a positioned sound with no listener set, or the refusal of S_EventPlace.
  */
 static int resolve(const S_EventSource *source, float base, S_CueFalloff falloff, float *gain, float *pan)
 {
-    float volume = source->gain;
-    float side = 0.0f;
+    static const float here[3] = {0.0f, 0.0f, 0.0f};
+    MoTechSpatialListener ears[S_EVENT_PLAYERS] = {{.forward = {0.0f, 0.0f, 1.0f}, .up = {0.0f, 1.0f, 0.0f}}};
+    size_t count = 1;
+    const float *position = here;
+    S_CueFalloff fade = S_FALLOFF_NONE;
     if (source->spatial) {
-        float distance = 0.0f;
-        const Listener *l = hearer(source, &distance);
-        if (!l)
+        position = source->position;
+        fade = falloff;
+        count = 0;
+        for (int i = 0; i < S_EVENT_PLAYERS; i++) {
+            if (events.listeners[i].set && (source->player == S_EVENT_NEAREST || source->player == i))
+                ears[count++] = events.listeners[i].ears;
+        }
+        if (count == 0)
             return MOTECH_ERR_CONTRACT;
-        volume *= S_EventFalloff(distance, falloff);
-        side = S_EventPan(l->position, l->forward, source->position);
     }
     float loud;
-    S_EventBalance(side, &loud, pan);
-    *gain = base * volume * volume * loud;
-    return MOTECH_OK;
+    const int rc = S_EventPlace(ears, count, position, source->gain, fade, &loud, pan);
+    if (rc == MOTECH_OK)
+        *gain = base * loud;
+    return rc;
 }
 
 /**

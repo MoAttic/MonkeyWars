@@ -172,53 +172,39 @@ static void parser_takes_arguments_and_lookups_at_the_edges(void) {
 }
 
 static void maths_stays_in_range(void) {
-    static const float origin[3] = {0.0f, 0.0f, 0.0f};
-    static const float ahead[3] = {0.0f, 0.0f, 1.0f};
-    static const float long_ahead[3] = {0.0f, 0.0f, 984.0f};
-    static const float up[3] = {0.0f, 1.0f, 0.0f};
-    static const float still[3] = {0.0f, 0.0f, 0.0f};
+    static const MoTechSpatialListener ears = {.forward = {0.0f, 0.0f, 1.0f},
+                                               .up = {0.0f, 1.0f, 0.0f}};
     static const float overhead[3] = {0.0f, 1e30f, 0.0f};
     static const float touching[3] = {1e-4f, 0.0f, 0.0f};
     static const float side[3] = {-37.0f, 0.0f, 0.0f};
     static const float far_side[3] = {-1e30f, 0.0f, 0.0f};
-    CHECK(S_EventPan(origin, ahead, overhead) == 0.0f);
-    CHECK(S_EventPan(origin, ahead, touching) == 0.0f);
-    CHECK(S_EventPan(origin, still, side) == 0.0f && S_EventPan(origin, up, side) == 0.0f);
-    CHECK(S_EventPan(origin, ahead, side) == 1.0f && S_EventPan(origin, long_ahead, side) == 1.0f);
-    const float huge = S_EventPan(origin, ahead, far_side);
-    CHECK(isfinite(huge) && huge >= -1.0f && huge <= 1.0f);
+    float gain = -1.0f, pan = -37.0f;
+    CHECK(S_EventPlace(&ears, 1, overhead, 1.0f, S_FALLOFF_NONE, &gain, &pan) == MOTECH_OK &&
+          pan == 0.0f);
+    CHECK(S_EventPlace(&ears, 1, touching, 1.0f, S_FALLOFF_NONE, &gain, &pan) == MOTECH_OK &&
+          pan >= -1.0f && pan <= 1.0f);
+    CHECK(S_EventPlace(&ears, 1, side, 1.0f, S_FALLOFF_NONE, &gain, &pan) == MOTECH_OK &&
+          pan == 1.0f && gain == 1.0f);
+    CHECK(S_EventPlace(&ears, 1, far_side, 1.0f, S_FALLOFF_NONE, &gain, &pan) == MOTECH_OK &&
+          pan >= -1.0f && pan <= 1.0f);
 
     static const float distances[] = {0.0f,    1.0f,    37.0f,   984.0f,  3071.0f, 3072.0f,
                                       3434.0f, 3435.0f, 3762.0f, 3763.0f, 1e30f,   FLT_MAX};
     for (int kind = 0; kind < S_FALLOFF_COUNT; kind++) {
         float last = 1.0f;
         for (size_t i = 0; i < COUNT(distances); i++) {
-            const float factor = S_EventFalloff(distances[i], (S_CueFalloff)kind);
-            CHECK(factor >= 0.0f && factor <= last);
-            last = factor;
+            const float at[3] = {0.0f, 0.0f, distances[i]};
+            CHECK(S_EventPlace(&ears, 1, at, 1.0f, (S_CueFalloff)kind, &gain, &pan) == MOTECH_OK);
+            CHECK(gain >= 0.0f && gain <= last);
+            last = gain;
         }
-        const float unmeasured = S_EventFalloff(NAN, (S_CueFalloff)kind);
-        CHECK(unmeasured >= 0.0f && unmeasured <= 1.0f);
-        CHECK(S_EventFalloff(INFINITY, (S_CueFalloff)kind) ==
-              (kind == S_FALLOFF_NONE ? 1.0f : 0.0f));
-        CHECK(S_EventFalloff(-INFINITY, (S_CueFalloff)kind) ==
-              (kind == S_FALLOFF_SILENT ? 0.0f : 1.0f));
     }
-    CHECK(S_EventFalloff(0.0f, S_FALLOFF_COUNT) == 0.0f);
-    CHECK(S_EventFalloff(0.0f, (S_CueFalloff)UINT8_MAX) == 0.0f);
-
-    static const float pans[] = {-INFINITY, -FLT_MAX, -37.0f, -1.0f,   -0.5f,    -0.0f, 0.0f,
-                                 0.5f,      1.0f,     984.0f, FLT_MAX, INFINITY, NAN};
-    for (size_t i = 0; i < COUNT(pans); i++) {
-        float gain = -1.0f, balance = -37.0f;
-        S_EventBalance(pans[i], &gain, &balance);
-        CHECK(gain >= 0.7071f && gain <= 1.0f);
-        CHECK(balance >= -1.0f && balance <= 1.0f);
-        if (pans[i] >= 1.0f)
-            CHECK(gain == 1.0f && balance == 1.0f);
-        if (pans[i] <= -1.0f)
-            CHECK(gain == 1.0f && balance == -1.0f);
-    }
+    const float unmeasured[3] = {0.0f, 0.0f, NAN};
+    CHECK(S_EventPlace(&ears, 1, unmeasured, 1.0f, S_FALLOFF_PLAIN, &gain, &pan) ==
+          MOTECH_ERR_INVALID);
+    const float here[3] = {0.0f, 0.0f, 0.0f};
+    CHECK(S_EventPlace(&ears, 1, here, 1.0f, (S_CueFalloff)UINT8_MAX, &gain, &pan) == MOTECH_OK &&
+          gain == 0.0f);
 
     MoTechRng rng;
     motech_rng_seed(&rng, 37, 984);

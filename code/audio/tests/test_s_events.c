@@ -22,6 +22,67 @@ static bool near(float a, float b)
 
 static int errors; /* the error lines the event layer logged */
 
+/* a head at the origin that looks along +Z */
+static const MoTechSpatialListener EARS = {.forward = {0.0f, 0.0f, 1.0f}, .up = {0.0f, 1.0f, 0.0f}};
+static const float CENTRE = 0.70710678f; /* the share of each channel for a sound dead ahead */
+
+/**
+ * Places a sound for that head.
+ *
+ * @param x Sideways, positive to the left.
+ * @param z Ahead.
+ * @param volume The volume control.
+ * @param falloff The falloff of the cue.
+ * @param pan Receives the mixer pan.
+ * @return The gain of the louder channel.
+ */
+static float placed(float x, float z, float volume, S_CueFalloff falloff, float *pan)
+{
+    const float position[3] = {x, 0.0f, z};
+    float gain = -1.0f;
+    CHECK(S_EventPlace(&EARS, 1, position, volume, falloff, &gain, pan) == MOTECH_OK);
+    return gain;
+}
+
+/**
+ * Checks the pan, the fade of every kind of cue and the choice of the nearest listener.
+ */
+static void check_placing(void)
+{
+    float pan = 9.0f;
+    CHECK(near(placed(-10.0f, 0.0f, 1.0f, S_FALLOFF_NONE, &pan), 1.0f) && near(pan, 1.0f));
+    CHECK(near(placed(10.0f, 0.0f, 1.0f, S_FALLOFF_NONE, &pan), 1.0f) && near(pan, -1.0f));
+    CHECK(near(placed(0.0f, 10.0f, 1.0f, S_FALLOFF_NONE, &pan), CENTRE) && pan == 0.0f);
+    CHECK(near(placed(0.0f, 0.0f, 1.0f, S_FALLOFF_STEEP, &pan), CENTRE) && pan == 0.0f);
+
+    /* at half the range the closeness is 1 - 1/4, each kind takes its own power and range of it and the volume squares */
+    const float half = S_EVENT_RANGE * 0.5f;
+    const float steep = powf(0.75f, 8.0f);
+    const float square = powf(1.0f - 0.25f / 1.25f, 2.0f);
+    const float plain = 1.0f - 0.25f / 1.5f;
+    CHECK(near(placed(0.0f, half, 1.0f, S_FALLOFF_STEEP, &pan), CENTRE * steep * steep));
+    CHECK(near(placed(0.0f, half, 1.0f, S_FALLOFF_SQUARE, &pan), CENTRE * square * square));
+    CHECK(near(placed(0.0f, half, 1.0f, S_FALLOFF_PLAIN, &pan), CENTRE * plain * plain));
+    CHECK(near(placed(0.0f, half, 0.5f, S_FALLOFF_NONE, &pan), CENTRE * 0.25f));
+    CHECK(placed(0.0f, S_EVENT_RANGE, 1.0f, S_FALLOFF_STEEP, &pan) == 0.0f);
+    CHECK(placed(0.0f, S_EVENT_RANGE * 4.0f, 1.0f, S_FALLOFF_PLAIN, &pan) == 0.0f);
+    CHECK(placed(0.0f, 0.0f, 1.0f, S_FALLOFF_SILENT, &pan) == 0.0f);
+    CHECK(placed(0.0f, 0.0f, 1.0f, S_FALLOFF_COUNT, &pan) == 0.0f);
+
+    /* the nearest of the listeners hears the sound */
+    MoTechSpatialListener two[2] = {EARS, EARS};
+    two[1].position.x = 1000.0f;
+    const float beside[3] = {990.0f, 0.0f, 0.0f};
+    float gain = -1.0f;
+    CHECK(S_EventPlace(two, 2, beside, 1.0f, S_FALLOFF_NONE, &gain, &pan) == MOTECH_OK && near(pan, 1.0f));
+
+    gain = 7.0f;
+    CHECK(S_EventPlace(&EARS, 0, beside, 1.0f, S_FALLOFF_NONE, &gain, &pan) == MOTECH_ERR_INVALID);
+    CHECK(S_EventPlace(&EARS, 1, nullptr, 1.0f, S_FALLOFF_NONE, &gain, &pan) == MOTECH_ERR_INVALID);
+    CHECK(S_EventPlace(&EARS, 1, beside, NAN, S_FALLOFF_NONE, &gain, &pan) == MOTECH_ERR_INVALID);
+    CHECK(gain == 7.0f);
+}
+
 /**
  * Counts an error line.
  *
@@ -184,19 +245,11 @@ static void check_hostile(void)
     CHECK(S_EventSet(UINT32_MAX, &flat) == MOTECH_ERR_NOT_FOUND);
     CHECK(S_EventSet(0, &flat) == MOTECH_ERR_NOT_FOUND);
 
-    static const float pans[] = {2.0f, -2.0f, INFINITY, -INFINITY};
-    float loud = NAN, balance = NAN;
-    for (size_t i = 0; i < sizeof pans / sizeof pans[0]; i++) {
-        S_EventBalance(pans[i], &loud, &balance);
-        CHECK(near(loud, 1.0f) && near(fabsf(balance), 1.0f));
-    }
-    S_EventBalance(NAN, &loud, &balance);
-    CHECK(near(loud, sinf(0.78539816f)) && balance == 0.0f);
-    CHECK(near(S_EventFalloff(INFINITY, S_FALLOFF_PLAIN), 0.0f));
-    CHECK(near(S_EventFalloff(-INFINITY, S_FALLOFF_PLAIN), 1.0f));
-    CHECK(near(S_EventFalloff(0.0f, S_FALLOFF_COUNT), 0.0f));
-    const float above[3] = {0, 10, 0};
-    CHECK(near(S_EventPan(origin, forward, above), 0.0f));
+    errors = 0;
+    const float overhead[3] = {0, 1, 0};
+    S_ListenerSet(0, origin, overhead);
+    S_ListenerSet(0, origin, origin);
+    CHECK(errors == 2);
     S_EventsDetach();
 }
 
@@ -210,38 +263,7 @@ int main(void)
     const float origin[3] = {0, 0, 0};
     const float forward[3] = {0, 0, 1};
 
-    /* right is forward turned a quarter turn about +Y, so +Z forward has -X on the right */
-    const float right[3] = {-10, 0, 0};
-    const float left[3] = {10, 0, 0};
-    const float ahead[3] = {0, 0, 10};
-    CHECK(near(S_EventPan(origin, forward, right), 1.0f));
-    CHECK(near(S_EventPan(origin, forward, left), -1.0f));
-    CHECK(near(S_EventPan(origin, forward, ahead), 0.0f));
-    CHECK(near(S_EventPan(origin, forward, origin), 0.0f));
-    const float zero_forward[3] = {0, 1, 0};
-    CHECK(near(S_EventPan(origin, zero_forward, right), 0.0f));
-
-    CHECK(near(S_EventFalloff(0.0f, S_FALLOFF_STEEP), 1.0f));
-    CHECK(near(S_EventFalloff(-5.0f, S_FALLOFF_STEEP), 1.0f));
-    /* at half the range the closeness is 1 - 1/4, and each kind takes its own power and range of it */
-    CHECK(near(S_EventFalloff(S_EVENT_RANGE * 0.5f, S_FALLOFF_STEEP), powf(0.75f, 8.0f)));
-    CHECK(near(S_EventFalloff(S_EVENT_RANGE * 0.5f, S_FALLOFF_SQUARE), powf(1.0f - 0.25f / 1.25f, 2.0f)));
-    CHECK(near(S_EventFalloff(S_EVENT_RANGE * 0.5f, S_FALLOFF_PLAIN), 1.0f - 0.25f / 1.5f));
-    CHECK(near(S_EventFalloff(S_EVENT_RANGE, S_FALLOFF_STEEP), 0.0f));
-    CHECK(near(S_EventFalloff(S_EVENT_RANGE * 4.0f, S_FALLOFF_PLAIN), 0.0f));
-    CHECK(near(S_EventFalloff(S_EVENT_RANGE * 4.0f, S_FALLOFF_NONE), 1.0f));
-    CHECK(near(S_EventFalloff(0.0f, S_FALLOFF_SILENT), 0.0f));
-
-    /* a pan keeps its power: the two channels are a sine and a cosine at every place */
-    for (int i = -4; i <= 4; i++) {
-        float loud, balance;
-        const float pan = (float)i / 4.0f;
-        S_EventBalance(pan, &loud, &balance);
-        const float l = loud * (balance > 0.0f ? 1.0f - balance : 1.0f);
-        const float r = loud * (balance < 0.0f ? 1.0f + balance : 1.0f);
-        CHECK(near(l * l + r * r, 1.0f));
-        CHECK(near(r, sinf((1.0f + pan) * 0.78539816f)));
-    }
+    check_placing();
 
     /* the pitch of a cue: its cents, a swing that stays inside its reach, and the cartridge's limits */
     MoTechRng rng;

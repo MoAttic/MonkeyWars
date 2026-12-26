@@ -9,6 +9,7 @@
 #include <stdint.h>
 
 #include "audio/s_cues.h"
+#include "motech/audio_spatial.h"
 #include "motech/engine.h"
 #include "motech/rng.h"
 #include "motech/status.h"
@@ -17,7 +18,7 @@
 extern "C" {
 #endif
 
-constexpr int S_EVENT_PLAYERS = 8;
+constexpr int S_EVENT_PLAYERS = 16;
 /** The player of a positioned sound that every seat hears: the listener nearest to the sound takes it. */
 constexpr int S_EVENT_NEAREST = -1;
 /** How far a positioned sound carries with the steep falloff. */
@@ -138,7 +139,8 @@ int S_MusicFade(float gain, uint32_t milliseconds);
  * Sets one player listener position and forward direction for spatial panning.
  * @param player Zero-based player index.
  * @param position World-space listener XYZ position.
- * @param forward Unit-length world-space forward direction.
+ * @param forward World-space forward direction. Only its heading is kept, and one with no heading is refused with a host
+ * log line.
  */
 void S_ListenerSet(int player, const float position[3], const float forward[3]);
 
@@ -161,30 +163,19 @@ void S_EventsDetach(void);
 void S_EventsReload(void);
 
 /**
- * Computes the stereo pan of a source for a listener. The right axis is forward turned a quarter turn about +Y.
- * @param listener Listener position.
- * @param forward Listener forward direction.
+ * Places a sound for the nearest of some listeners through the MoTech spatial contract, with the fade of its cue.
+ * @param listeners The listeners, each with a level forward and +Y up.
+ * @param count How many, above 0.
  * @param position Source position.
- * @return Pan from -1 left to 1 right, 0 for a source on the listener.
+ * @param volume The volume control of the sound before the fade.
+ * @param falloff The falloff of the cue.
+ * @param gain Receives the gain of the louder channel: the volume times the fade, squared as every volume of the
+ * cartridge is, times the share of that channel. S_FALLOFF_SILENT and any unknown kind give 0.
+ * @param pan Receives the mixer pan from -1 left to 1 right.
+ * @return MOTECH_OK, or MOTECH_ERR_INVALID as motech_spatial_place refuses, with gain and pan unchanged.
  */
-float S_EventPan(const float listener[3], const float forward[3], const float position[3]);
-
-/**
- * Computes the distance falloff of a volume control. The closeness is 1 less the squared distance over the squared range,
- * and the kind of the cue shapes it and stretches the range.
- * @param distance Distance from the listener.
- * @param kind The falloff of the cue.
- * @return Factor from 0 to 1, always 1 for S_FALLOFF_NONE and 0 for S_FALLOFF_SILENT.
- */
-float S_EventFalloff(float distance, S_CueFalloff kind);
-
-/**
- * Splits a pan between the channels along a quarter circle, so a sound keeps its power as it moves.
- * @param pan Pan from -1 left to 1 right.
- * @param gain Receives the gain of the louder channel, 0.7071 at the centre and 1 at a side.
- * @param balance Receives the mixer pan that gives the other channel its share.
- */
-void S_EventBalance(float pan, float *gain, float *balance);
+[[nodiscard]] int S_EventPlace(const MoTechSpatialListener *listeners, size_t count, const float position[3],
+                               float volume, S_CueFalloff falloff, float *gain, float *pan);
 
 /**
  * Draws the pitch of one start of a cue: its cents plus the base of its swing plus a random part of its reach, never over

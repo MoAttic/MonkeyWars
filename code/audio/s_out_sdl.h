@@ -26,8 +26,8 @@ typedef struct S_OutSdl S_OutSdl;
 typedef struct S_OutSdlConfig {
     const char *device; /* a playback device name, or auto for the default device */
     int channels;       /* 0 for the device's own layout, else 1, 2, 6 or 8 that the device must have at least */
-    /* Spatial audio: a crossfeed of the far ear for a stereo layout, the stereo spread over the speakers of a 5.1 or 7.1
-     * layout. Any other layout refuses it. */
+    /* Spatial audio: the MoTech output stage, headphones for a stereo layout and surround for a 5.1 or 7.1 layout. Any
+     * other layout refuses it. */
     bool spatial;
     int frames; /* the device's buffer in sample frames, 0 for the system's own */
 } S_OutSdlConfig;

@@ -37,7 +37,7 @@
 #include "fighter/fighter_pose.h"
 #include "motech/status.h"
 #include "renderer/r_model.h"
-#include "motech/viewport.h"
+#include "ui/bay_fit.h"
 
 extern void GraphU64_PackFixedMatrix(float *source, void *record);
 extern void Graphu64_UnpackFixedMatrix(float *matrix, void *record);
@@ -583,10 +583,10 @@ static void frame_portrait(float world[16], const GameplayCamera *view, int seat
     const float rows = (float)(panel->bottom - panel->top);
     const float middle = 0.5f * (float)(panel->left + panel->right) + preview->right * (float)(panel->right - panel->left);
     const float picture = 2.0f * PORTRAIT_DEPTH * tanf(view->fovY * HALF_TURN / 360.0f); /* its height at that depth */
-    const float row = picture / PREVIEW_GRID_ROWS, column = picture * view->aspect / PREVIEW_GRID_COLUMNS;
+    const float row = picture / BAY_GRID_ROWS, column = picture * view->aspect / BAY_GRID_COLUMNS;
     /* The camera shows x mirrored. */
-    CVector3 local = {(0.5f * PREVIEW_GRID_COLUMNS - middle) * column,
-                      (0.5f * PREVIEW_GRID_ROWS - ((float)panel->top + share * rows)) * row, -PORTRAIT_DEPTH};
+    CVector3 local = {(0.5f * BAY_GRID_COLUMNS - middle) * column,
+                      (0.5f * BAY_GRID_ROWS - ((float)panel->top + share * rows)) * row, -PORTRAIT_DEPTH};
     CVector3 at;
     Graphu64_TransformPoint((void *)view->viewOrient, &local, &at);
     place_matrix(world, (CVector3){0, 0, 0}, yaw, rows * row * preview->zoom / shown);

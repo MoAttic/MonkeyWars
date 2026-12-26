@@ -5,6 +5,7 @@ if(NOT RAGE_INSTALL_TEST OR NOT CMAKE_SYSTEM_NAME STREQUAL "Linux")
     return()
 endif()
 
+rage_test_scratch(scratch)
 add_custom_target(packaging_edges_tests)
 
 function(packaging_edges_test name)
@@ -14,7 +15,7 @@ function(packaging_edges_test name)
     target_compile_definitions(${target} PRIVATE _XOPEN_SOURCE=700)
     rw_warnings(${target})
     add_dependencies(packaging_edges_tests ${target})
-    add_test(NAME packaging_edges_${name} COMMAND ${target} "${CMAKE_CURRENT_BINARY_DIR}")
+    add_test(NAME packaging_edges_${name} COMMAND ${target} "${scratch}")
     set_tests_properties(packaging_edges_${name} PROPERTIES LABELS "install;unit" TIMEOUT 30)
 endfunction()
 

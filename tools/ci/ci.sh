@@ -65,9 +65,11 @@ echo "ci: build, unit and install tests"
 # must be on PATH.
 # From the environment: RAGE_DEPS_DIR (pinned dependency sources, read in place) and RAGE_DEPS_OFFLINE, RAGE_DECOMP_ROM
 # (a USA v1.1 ROM) with RAGE_RUN_ROOT (the runner's shared packs and run folders) and RAGE_INSTALL_ROM_DIR
-# (baserom.<id>.z64 files) for the real ROM tests, which skip without them.
+# (baserom.<id>.z64 files) for the real ROM tests, which skip without them. RAGE_TEST_SCRATCH, a folder in memory, takes the
+# files the installer and packaging tests write and sync.
 . tools/ci/require-llvm.sh
-set -- -DRAGE_DECOMP_ROM="${RAGE_DECOMP_ROM:-}" -DRAGE_RUN_ROOT="${RAGE_RUN_ROOT:-}" -DRAGE_INSTALL_ROM_DIR="${RAGE_INSTALL_ROM_DIR:-}" "$@"
+set -- -DRAGE_DECOMP_ROM="${RAGE_DECOMP_ROM:-}" -DRAGE_RUN_ROOT="${RAGE_RUN_ROOT:-}" -DRAGE_INSTALL_ROM_DIR="${RAGE_INSTALL_ROM_DIR:-}" \
+    -DRAGE_TEST_SCRATCH="${RAGE_TEST_SCRATCH:-}" "$@"
 if [ -n "${RAGE_DEPS_DIR:-}" ]; then
     set -- -DRAGE_DEPS_DIR="$RAGE_DEPS_DIR" "$@"
 fi

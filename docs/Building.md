@@ -44,6 +44,7 @@ ThinLTO in its own build tree, `build/ci-x86_64-lto`. With ccache installed ever
 (`CCACHE_DIR`, or ccache's own default). These environment variables reach the build when they are set:
 `RAGE_DEPS_DIR` and `RAGE_DEPS_OFFLINE` for pinned dependency sources read in place, `RAGE_DECOMP_ROM` for a USA v1.1
 ROM and `RAGE_INSTALL_ROM_DIR` for a folder of `baserom.<id>.z64` files. Without the ROMs the real ROM tests skip.
+`RAGE_TEST_SCRATCH` names a folder, best one in memory, for the files the installer and packaging tests write.
 
 ## Release (no tests)
 

@@ -140,6 +140,19 @@ endif()
 if(BUILD_TESTING OR RAGE_INSTALL_TEST)
     rage_host_tool(RAGE_FIXTURES make_fixtures tests/install/make_fixtures.c -lz)
 endif()
+# The installer and packaging tests write many small files and the game syncs each one, which takes seconds on a busy shared
+# disk. RAGE_TEST_SCRATCH may name a folder in memory for them.
+set(RAGE_TEST_SCRATCH "" CACHE PATH "Folder for the files the installer and packaging tests write, instead of the build tree")
+# rage_test_scratch(<out>): the folder of this directory's tests. With RAGE_TEST_SCRATCH it is one of this build's own.
+function(rage_test_scratch out)
+    set(dir "${CMAKE_CURRENT_BINARY_DIR}")
+    if(RAGE_TEST_SCRATCH)
+        string(MD5 id "${dir}")
+        set(dir "${RAGE_TEST_SCRATCH}/${id}")
+        file(MAKE_DIRECTORY "${dir}")
+    endif()
+    set(${out} "${dir}" PARENT_SCOPE)
+endfunction()
 # The installer M (Pixel Sagas Turok font, OFL 1.1) on every platform. inst_shimmy.c styles it with its floating glow
 # once for the Shimmy descriptor: the setup and uninstaller window icons and headers.
 set(installer_m_source "${CMAKE_CURRENT_SOURCE_DIR}/packaging/icons/monkeywars-installer-m.png")

@@ -595,6 +595,7 @@ static void test_level_light(void) {
     const float turned[16] = {-1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, -1, 0, 0, 0, 40};
     frame_open();
     Test_Check(R_ViewSet(BOT, turned, identity) == MOTECH_OK, "the view of a bot in the hand of the game");
+    Test_Check(R_ModelDraw(model, 0, bones, 2, &room) == MOTECH_OK, "a wall drawn with that view");
     R_ModelWeaponSet(true);
     Test_Check(R_ModelDraw(model, 0, bones, 2, &s) == MOTECH_OK, "the weapon with a lamp at its left");
     R_ModelWeaponSet(false);
@@ -618,6 +619,7 @@ static void test_level_light(void) {
     Test_Check(!sky.met && near(sky.distance, 3000.0f), "a look the other way meets none");
     frame_open();
     Test_Check(R_ViewSet(BOT, turned, identity) == MOTECH_OK, "the view of a bot before a wall");
+    Test_Check(R_ModelDraw(model, 0, bones, 2, &room) == MOTECH_OK, "a wall drawn with that view");
     R_ModelWeaponSet(true);
     Test_Check(R_ModelDraw(model, 0, bones, 2, &s) == MOTECH_OK, "the weapon before a bright wall");
     R_ModelWeaponSet(false);

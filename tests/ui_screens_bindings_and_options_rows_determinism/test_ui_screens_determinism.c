@@ -381,7 +381,7 @@ static void rows_visibility(void) {
             const MwuiNode *root = Options_PageBuild(page, &focus);
             TEST_CHECK(root && focus == OPT_TAB_ID &&
                        !strcmp(root->children[0].text_key, page->tabs[tab]));
-            int shown = 1;
+            int shown = page->back_gap > 0.0f ? 2 : 1; /* the tabs, and the room above GO BACK where a page has it */
             for (int i = 0; i < page->count; ++i)
                 shown += page->rows[i].section < 0 || page->rows[i].section == tab;
             TEST_CHECK(root->child_count == shown);

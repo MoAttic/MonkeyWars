@@ -5,8 +5,8 @@
 
 #include <unistd.h>
 
-#include "assets/pack_pk3.h"
 #include "../test_text.h"
+#include "assets/pack_pk3.h"
 
 static const FxEntry k_entries[] = {
     {.name = "textures/world/rock.txt", .body = "ROCK"},

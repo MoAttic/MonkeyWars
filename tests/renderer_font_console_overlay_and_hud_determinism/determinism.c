@@ -1,11 +1,11 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The determinism matrix: each scenario runs in fresh processes poisoned with 0xA5 and with 0x5A.
  * The two digests of one input must be bit identical, and the digests of two inputs must differ. */
+#include "../test_text.h"
 #include "det.h"
 #include "renderer/r_font.h"
 #include "renderer/r_plugin.h"
 #include "test_check.h"
-#include "../test_text.h"
 
 #include <malloc.h>
 #include <string.h>

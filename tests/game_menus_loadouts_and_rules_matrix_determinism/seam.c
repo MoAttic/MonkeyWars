@@ -8,9 +8,9 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "../test_text.h"
 #include "harness.h"
 #include "sys/sys_engine.h"
-#include "../test_text.h"
 
 enum { STACK_DEPTH = 8, WEAPON_BASE = 1219 };
 

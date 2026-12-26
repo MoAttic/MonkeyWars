@@ -2,6 +2,7 @@
 /* Stress of the still capture, the display settings and the runner frame statistics: odd tick
  * rates, NaN and infinite camera positions, hostile tick lists and folders, odd window sizes, open
  * and close churn and extreme frame times. */
+#include "../test_text.h"
 #include "client/cl_capture.h"
 #include "client/cl_framerate.h"
 #include "client/cl_resolution.h"
@@ -9,7 +10,6 @@
 #include "game/include/PORT/CAPTURE.H"
 #include "qcommon/com_badge_seed.h"
 #include "test_check.h"
-#include "../test_text.h"
 #include <float.h>
 #include <limits.h>
 #include <math.h>

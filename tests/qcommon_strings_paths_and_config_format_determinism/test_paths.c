@@ -8,6 +8,7 @@
 #include <string.h>
 #include <unistd.h>
 
+#include "../test_text.h"
 #include "motech/config.h"
 #include "motech/engine.h"
 #include "motech/fs.h"
@@ -17,7 +18,6 @@
 #include "sys/sys_cvars.h"
 #include "sys/sys_local.h"
 #include "sys/sys_options.h"
-#include "../test_text.h"
 
 /* Each ctest entry runs in the same folder, maybe at once, so each process owns a folder below it.
  */

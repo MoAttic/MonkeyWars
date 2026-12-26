@@ -9,6 +9,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "../test_text.h"
 #include "COMMON/CONTROL.H"
 #include "COMMON/ENTRYRECAT8V4.H"
 #include "COMMON/GAMEPLAY_CAMERA.H"
@@ -40,7 +41,6 @@
 #include "test_check.h"
 #include "ui/screens/select_state.h"
 #include "ui/screens/trials_screens.h"
-#include "../test_text.h"
 
 extern FrontendVideoDimensions g_frontendRegionVideoModes[2][5];
 extern void *g_cinemaSequenceState;

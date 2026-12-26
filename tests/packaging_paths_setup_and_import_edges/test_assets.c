@@ -1,9 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* inst_assets.c refusals: damaged packs and manifests, interrupted extractions, cancel and repeated
  * teardown. usage: test_assets WORK_DIR */
+#include "../test_text.h"
 #include "packaging/native/inst_zip.h"
 #include "support.h"
-#include "../test_text.h"
 
 #include <sys/wait.h>
 

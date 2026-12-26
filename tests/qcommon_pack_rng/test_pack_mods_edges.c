@@ -1,11 +1,11 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Hostile input to the mod list (pack_mods.h) over real folders, the MoTech POSIX file system and
  * its mod name rule. The test runs on the main thread, so SDL stores a choice at once. */
+#include "../test_text.h"
 #include "motech/fs.h"
 #include "motech/status.h"
 #include "qcommon/pack_mods.h"
 #include "test_check.h"
-#include "../test_text.h"
 
 #include <stdio.h>
 #include <stdlib.h>

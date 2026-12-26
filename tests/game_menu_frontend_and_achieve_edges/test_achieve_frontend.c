@@ -2,6 +2,7 @@
 /* Result texts, match qualification, trial recording, cups, rule starts, text replacement, player
  * statistics and the match setup actions, each with ids, counts and texts at and past their limits.
  */
+#include "../test_text.h"
 #include "ACHIEVE/ACHIEVE_RECORDTRIAL.H"
 #include "COMMON/CONTROL.H"
 #include "COMMON/GAME_SESSION.H"
@@ -17,7 +18,6 @@
 #include "ui/mwui_input.h"
 #include "ui/screens/match_ids.h"
 #include "ui/screens/trials_screens.h"
-#include "../test_text.h"
 
 #include <limits.h>
 #include <signal.h>

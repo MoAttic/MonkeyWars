@@ -8,13 +8,13 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "../test_text.h"
 #include "in_cpak.h"
 #include "in_pak.h"
 #include "in_pak_seed.h"
 #include "in_pakfmt.h"
 #include "in_pfs.h"
 #include "in_test_support.h"
-#include "../test_text.h"
 
 static const int hostile[] = {INT_MIN, INT_MIN + 1, -1000000, -33, -32, -1, INT_MAX - 31, INT_MAX};
 enum { HOSTILE = sizeof hostile / sizeof hostile[0] };

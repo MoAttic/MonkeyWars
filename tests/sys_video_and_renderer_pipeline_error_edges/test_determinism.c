@@ -2,8 +2,8 @@
 /* One whole video life in two fresh processes, their memory poisoned 0xA5 and 0x5A, at the tick
  * rate given: the device sees the same bytes in both. Each process exits normally, so LeakSanitizer
  * checks it. */
-#include "harness.h"
 #include "../test_text.h"
+#include "harness.h"
 #include <sys/wait.h>
 #include <unistd.h>
 

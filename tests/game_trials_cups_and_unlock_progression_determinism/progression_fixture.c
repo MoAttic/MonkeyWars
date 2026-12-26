@@ -4,10 +4,10 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "../test_text.h"
 #include "input/in_cpak.h"
 #include "motech/engine.h"
 #include "sys/sys_public.h"
-#include "../test_text.h"
 
 enum {
     PRESET_HEADER = 22,

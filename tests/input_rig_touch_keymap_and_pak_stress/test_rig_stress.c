@@ -8,6 +8,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "../test_text.h"
 #include "debug/dbg_switches.h"
 #include "in_actions.h"
 #include "in_keymap.h"
@@ -15,7 +16,6 @@
 #include "in_sdl.h"
 #include "in_test_support.h"
 #include "in_tune.h"
-#include "../test_text.h"
 
 enum { BUTTONS = 15, DRAIN_MAX = 1023, PAD_LINES = 512, KEY_LINES = 64 };
 
@@ -326,8 +326,7 @@ static void axes_and_unplug(void) {
 static void key_script(void) {
     char script[256];
     Test_Text(script, sizeof script, "37 %d 1\n60 %d 1\n60 %d 0\n984 %d 0\n985 %d 1\n",
-                   SDL_SCANCODE_A, SDL_SCANCODE_LGUI, SDL_SCANCODE_A, SDL_SCANCODE_A,
-                   SDL_SCANCODE_A);
+              SDL_SCANCODE_A, SDL_SCANCODE_LGUI, SDL_SCANCODE_A, SDL_SCANCODE_A, SDL_SCANCODE_A);
     TEST_CHECK(load_key(script) == MOTECH_OK);
     const uint32_t a = IN_KeymapKeyCode(SDL_SCANCODE_A);
     TEST_CHECK(a != 0 && IN_KeymapKeyCode(SDL_SCANCODE_LGUI) == 0);

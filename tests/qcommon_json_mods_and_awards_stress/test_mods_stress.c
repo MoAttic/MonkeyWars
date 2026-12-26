@@ -2,11 +2,11 @@
 /* The mod list (pack_mods.h): ordering of many folders, what a mod.json may say and the edges of
  * the user path. This file stands in for the MoTech file system, the MoTech mod name rule and the
  * SDL main thread call. */
+#include "../test_text.h"
 #include "motech/fs.h"
 #include "motech/pack.h"
 #include "qcommon/pack_mods.h"
 #include "test_check.h"
-#include "../test_text.h"
 
 #include <SDL3/SDL.h>
 #include <stdlib.h>

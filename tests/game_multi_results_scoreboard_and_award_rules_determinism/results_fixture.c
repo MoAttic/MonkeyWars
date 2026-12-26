@@ -3,11 +3,11 @@
  * calls that leave the results. */
 #include <string.h>
 
+#include "../test_text.h"
 #include "audio/s_events.h"
 #include "input/in_pakfmt.h"
 #include "motech/status.h"
 #include "results_fixture.h"
-#include "../test_text.h"
 
 extern void Player_InitializeProfiles(void);
 
@@ -127,8 +127,8 @@ void Fixture_Match(ResultsGoal goal, int poison) {
     memset(&g_currentResultMode, poison, sizeof g_currentResultMode);
     g_currentResultMode.kind = goal;
     memset(g_world.resources.levelNameBuffer, poison, sizeof g_world.resources.levelNameBuffer);
-    Test_Text((char *)g_world.resources.levelNameBuffer,
-                   sizeof g_world.resources.levelNameBuffer, "Bomb Shelter");
+    Test_Text((char *)g_world.resources.levelNameBuffer, sizeof g_world.resources.levelNameBuffer,
+              "Bomb Shelter");
     g_selectedLevelId = ARENA;
 }
 

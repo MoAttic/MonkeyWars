@@ -8,11 +8,11 @@
 #include <string.h>
 #include <unistd.h>
 
+#include "../test_text.h"
 #include "sys/sys_perf.h"
 #include "sys/sys_public.h"
 #include "sys/sys_thread.h"
 #include "test_check.h"
-#include "../test_text.h"
 
 static int answer(void *context) {
     return *(const int *)context;

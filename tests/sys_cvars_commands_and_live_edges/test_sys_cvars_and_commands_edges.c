@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Hostile names, values, run lines, console lines and config text against sys_cvars.c,
  * sys_options.c and sys_commands.c. */
+#include "../test_text.h"
 #include "audio/s_mixer.h"
 #include "motech/audio_options.h"
 #include "motech/config.h"
@@ -11,7 +12,6 @@
 #include "sys/sys_cvars.h"
 #include "sys/sys_options.h"
 #include "test_check.h"
-#include "../test_text.h"
 
 #include <limits.h>
 #include <stdint.h>

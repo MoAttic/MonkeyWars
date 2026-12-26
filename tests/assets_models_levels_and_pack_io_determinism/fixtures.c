@@ -6,8 +6,8 @@
 #include <string.h>
 #include <unistd.h>
 
-#include "support.h"
 #include "../test_text.h"
+#include "support.h"
 
 const char *const FX_MODEL_JSON =
     "{\"asset\":{\"version\":\"2.0\"},"
@@ -133,7 +133,7 @@ size_t Fx_ModelWith(uint8_t out[static FX_GLB_CAP], const char *needle, const ch
     if (!found)
         return Fx_Model(out);
     Test_Text(json, sizeof json, "%.*s%s%s", (int)(found - FX_MODEL_JSON), FX_MODEL_JSON,
-                   replacement, found + strlen(needle));
+              replacement, found + strlen(needle));
     uint8_t bin[FX_BIN_BYTES];
     Fx_ModelBin(bin);
     return Fx_Glb(out, json, bin, sizeof bin);

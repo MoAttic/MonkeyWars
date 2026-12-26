@@ -6,6 +6,7 @@
 #include <string.h>
 
 #include "../../code/game/include/PORT/MENU_SEAM.H"
+#include "../test_text.h"
 #include "motech/pointer.h"
 #include "motech/viewport.h"
 #include "test_check.h"
@@ -13,7 +14,6 @@
 #include "ui/mwui_theme.h"
 #include "ui/screens/expansions_screen.h"
 #include "ui/ui_screen.h"
-#include "../test_text.h"
 
 /* The row ids of the page. */
 enum { ROW_MOD = 1, ROW_ADD_ROM = 2, ROW_REFRESH = 3, ROW_BACK = 4 };

@@ -2,6 +2,7 @@
 /* The pacing math of the frame loop (sys/sys_frame.h), its frame statistics (sys/sys_perf.h), the
  * authored cadence and the prewarm pace at 37, 60, 144 and 984 Hz, on a faked clock so every number
  * is exact. The fakes are linked over the real calls with --wrap. */
+#include "../test_text.h"
 #include "det_support.h"
 #include "motech/interp.h"
 #include "motech/status.h"
@@ -10,7 +11,6 @@
 #include "sys/sys_perf.h"
 #include "sys/sys_prewarm_pace.h"
 #include "sys/sys_public.h"
-#include "../test_text.h"
 
 #include <stdint.h>
 #include <stdio.h>

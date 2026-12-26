@@ -10,10 +10,10 @@
 #include "renderer/r_plugin.h"
 #include "sys/sys_public.h"
 
+#include "../test_text.h"
 #include "ONSCRN/HUD_DRAW.H"
 #include "PORT/GAME_FAIL.H"
 #include "test_edges.h"
-#include "../test_text.h"
 
 Recording g_record;
 uint32_t g_targetWidth, g_targetHeight;

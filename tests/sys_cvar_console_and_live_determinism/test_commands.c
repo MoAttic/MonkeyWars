@@ -8,8 +8,8 @@
 #include "sys/sys_frame.h"
 #include "sys/sys_options.h"
 
-#include "motech/status.h"
 #include "../test_text.h"
+#include "motech/status.h"
 
 #include <stdio.h>
 

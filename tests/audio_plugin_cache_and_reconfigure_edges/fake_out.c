@@ -6,8 +6,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-#include "motech/status.h"
 #include "../test_text.h"
+#include "motech/status.h"
 
 struct S_OutSdl {
     int channels;

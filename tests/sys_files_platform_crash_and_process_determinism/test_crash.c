@@ -1,10 +1,10 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* sys_crash.c with no crash raised: the settings dump at every capacity, the session context lines,
  * refused installs, the helper entry and a watchdog that never fires. */
+#include "../test_text.h"
 #include "sys/sys_crash.h"
 #include "test_check.h"
 #include "test_harness.h"
-#include "../test_text.h"
 
 #include <SDL3/SDL.h>
 

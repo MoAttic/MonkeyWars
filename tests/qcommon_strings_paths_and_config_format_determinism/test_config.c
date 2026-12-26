@@ -7,11 +7,11 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "../test_text.h"
 #include "motech/audio.h"
 #include "motech/config.h"
 #include "motech/status.h"
 #include "sys/sys_cvars.h"
-#include "../test_text.h"
 
 typedef struct Store {
     MoTechCvarRegistry *cvars;

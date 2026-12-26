@@ -9,12 +9,12 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "../test_text.h"
 #include "in_actions.h"
 #include "in_cpak.h"
 #include "in_pak.h"
 #include "in_pfs.h"
 #include "in_test_support.h"
-#include "../test_text.h"
 
 enum { FILES = 16, DATA_PAGES = IN_CPAK_PAGES - IN_CPAK_FIRST_DATA_PAGE, COMPANY = 0x4131 };
 

@@ -2,6 +2,7 @@
 /* Repeat runs of the asset units give bit identical digests: the layered .pk3 and mod mount (its
  * files written in a different order each run), directory listings, and the model event and
  * particle sound repairs of built packs. */
+#include "../test_text.h"
 #include "assets/model_events.h"
 #include "assets/pack_pk3.h"
 #include "assets/pack_plugin.h"
@@ -10,7 +11,6 @@
 #include "motech/pack.h"
 #include "motech/status.h"
 #include "packaging/native/inst_zip.h"
-#include "../test_text.h"
 
 #include <ftw.h>
 #include <sys/stat.h>

@@ -7,11 +7,11 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+#include "../test_text.h"
 #include "fixture.h"
 #include "ui/hud.h"
 #include "ui/steel_caps.h"
 #include "ui/ui_scene.h"
-#include "../test_text.h"
 
 enum { MENU_HZ = 30, TICKS = 20, PULSE_TICKS = 60, ROWS = 64 };
 
@@ -124,8 +124,8 @@ static UI_Assets *setup(void) {
     Test_Check(steel_cap_for_binding("return", &cap) >= 0, "enter has a cap");
     char key[STEEL_CAP_KEY_MAX];
     Test_Check(steel_cap_key(&cap, key) == 0, "the cap has a key");
-    Test_Text(g_cap_line, sizeof g_cap_line,
-                   "PRESS " MWUI_CAP_MARK "%s" MWUI_CAP_MARK " TO GO", key);
+    Test_Text(g_cap_line, sizeof g_cap_line, "PRESS " MWUI_CAP_MARK "%s" MWUI_CAP_MARK " TO GO",
+              key);
     fixture_add_images(assets, &k_hud);
     fixture_add_images(assets, &k_menu);
     fixture_add_images(assets, &k_next);

@@ -9,12 +9,12 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
+#include "../test_text.h"
 #include "COMMON/ACTORRESOURCEHEADER.H"
 #include "COMMON/ANIMATION_TRACK.H"
 #include "COMMON/LEVEL_ACTOR.H"
 #include "PORT/ANIM_CLIP.H"
 #include "deep_check.h"
-#include "../test_text.h"
 
 extern f32 g_frameElapsedTime;
 extern void Gastate_PrepareAnimationFrames(struct Anim *state, AnimInfo *frames);

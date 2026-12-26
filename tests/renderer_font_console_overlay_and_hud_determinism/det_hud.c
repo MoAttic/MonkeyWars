@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The HUD of one to four players on odd targets: split text takes one scale for both axes, a tile
  * keeps square pixels, and the contain frame stays inside the target. */
+#include "../test_text.h"
 #include "COMMON/HUD_FIT.H"
 #include "COMMON/HUD_REFERENCE.H"
 #include "PORT/SPLIT_TEXT_SCALE.H"
@@ -10,7 +11,6 @@
 #include "renderer/r_hud.h"
 #include "renderer/r_plugin.h"
 #include "test_check.h"
-#include "../test_text.h"
 
 #include <math.h>
 #include <string.h>

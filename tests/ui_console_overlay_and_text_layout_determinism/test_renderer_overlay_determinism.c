@@ -5,12 +5,12 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "../test_text.h"
 #include "renderer/r_console.h"
 #include "renderer/r_font.h"
 #include "renderer/r_hud.h"
 #include "renderer/r_plugin.h"
 #include "uco_support.h"
-#include "../test_text.h"
 
 enum { SKIN_QUADS = 6 };
 

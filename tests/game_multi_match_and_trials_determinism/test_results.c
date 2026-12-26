@@ -7,6 +7,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "../test_text.h"
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/LEVEL_GOAL.H"
 #include "COMMON/MENU_OPTIONS_AND_RESULTS.H"
@@ -20,7 +21,6 @@
 #include "motech/status.h"
 #include "ui/screens/results_screens.h"
 #include "ui/screens/trials_screens.h"
-#include "../test_text.h"
 
 extern void Player_InitializeProfiles(void);
 extern void G_ResultsRecordMatch(void);
@@ -47,8 +47,8 @@ static void seat_table(ResultsGoal goal, int players) {
         Test_Text((char *)record->name, sizeof record->name, "bot%d", i);
         if (i < HUMANS) {
             /* A card player, whose totals accumulate. */
-            Test_Text((char *)g_localPlayerProfiles[i].name,
-                           sizeof g_localPlayerProfiles[i].name, "P%d", i);
+            Test_Text((char *)g_localPlayerProfiles[i].name, sizeof g_localPlayerProfiles[i].name,
+                      "P%d", i);
             g_localPlayerProfiles[i].player = 0;
         }
         /* Pairs of one score, so every table has ties. */

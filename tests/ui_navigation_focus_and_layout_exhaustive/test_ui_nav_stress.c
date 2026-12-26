@@ -9,6 +9,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "../test_text.h"
 #include "in_test_support.h"
 #include "input/in_actions.h"
 #include "input/in_keymap.h"
@@ -27,7 +28,6 @@
 #include "ui/tests/ui_test_pack.h"
 #include "ui/ui_assets.h"
 #include "ui/ui_console.h"
-#include "../test_text.h"
 
 enum { CELL_W = 4, CELL_H = 8, PLAYERS = 4 };
 
@@ -254,8 +254,7 @@ static void stress_console_lines(MoTechConsole *console) {
                "the history is bounded");
     for (size_t i = 0; i < MOTECH_CONSOLE_HISTORY_LINES; ++i) {
         char want[32];
-        Test_Text(want, sizeof want, "echo %d",
-                       total - (int)MOTECH_CONSOLE_HISTORY_LINES + (int)i);
+        Test_Text(want, sizeof want, "echo %d", total - (int)MOTECH_CONSOLE_HISTORY_LINES + (int)i);
         Test_Check(!strcmp(motech_console_history_line(console, i), want),
                    "the history keeps the newest in order");
     }

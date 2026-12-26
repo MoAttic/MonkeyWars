@@ -2,12 +2,12 @@
 /* Hostile input for the archive texture and title readers, the world texture and sprite exporters
  * and the level exporter. The exporters get a writer that only records, so the folders they make
  * are the only thing they leave. */
+#include "../test_text.h"
 #include "fixtures.h"
 #include "packaging/native/inst_images.h"
 #include "packaging/native/inst_level.h"
 #include "packaging/native/inst_title.h"
 #include "packaging/native/inst_world.h"
-#include "../test_text.h"
 
 #include <errno.h>
 #include <stdio.h>

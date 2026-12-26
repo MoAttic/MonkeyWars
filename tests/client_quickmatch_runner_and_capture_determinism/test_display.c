@@ -1,10 +1,10 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The resolution and frame rate transactions at every odd size and rate: the config.cfg bytes, the
  * console lines and the refusals. The window owner and the disk are fakes. */
+#include "../test_text.h"
 #include "client/cl_framerate.h"
 #include "client/cl_resolution.h"
 #include "poisoned.h"
-#include "../test_text.h"
 
 typedef struct {
     Digest *digest;

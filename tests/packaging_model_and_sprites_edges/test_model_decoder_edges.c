@@ -1,11 +1,11 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Hostile and boundary input for the ROM model decoder, its texture coordinate rules and the GLB
  * writer it feeds. */
+#include "../test_text.h"
 #include "fixtures.h"
 #include "packaging/native/inst_glb.h"
 #include "packaging/native/inst_model.h"
 #include "packaging/native/inst_model_uv.h"
-#include "../test_text.h"
 
 #include <errno.h>
 #include <float.h>

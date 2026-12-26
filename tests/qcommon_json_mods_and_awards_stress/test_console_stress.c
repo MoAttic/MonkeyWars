@@ -2,11 +2,11 @@
 /* The award commands (com_award.h) over every award of every profile, and the match commands
  * (com_matchcmd.c) with their refusals, on a real MoTech console with a fake profile store and a
  * fake game. */
+#include "../test_text.h"
 #include "motech/engine.h"
 #include "qcommon/com_award.h"
 #include "qcommon/com_matchspec.h"
 #include "test_check.h"
-#include "../test_text.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -72,7 +72,7 @@ static void every_award(void) {
             for (int award = 0; award < count; ++award) {
                 Test_Text(command, sizeof command, "%s grant %d %d", name, award, profile);
                 Test_Text(expected, sizeof expected, "%s profile %d: 0x%llx (1 of %d)", name,
-                               profile, 1ULL << (unsigned)award, count);
+                          profile, 1ULL << (unsigned)award, count);
                 Test_Check(says(command, expected), "one award granted");
                 Test_Check(bank_bits[profile][bank] == 1ULL << (unsigned)award &&
                                bank_bits[(profile + 1) % COM_PROFILES][bank] == 0,
@@ -83,8 +83,8 @@ static void every_award(void) {
             }
         const unsigned long long full = (1ULL << (unsigned)count) - 1;
         Test_Text(command, sizeof command, "%s mask ffffffffffffffff", name);
-        Test_Text(expected, sizeof expected, "%s profile 3: 0x%llx (%d of %d)", name, full,
-                       count, count);
+        Test_Text(expected, sizeof expected, "%s profile 3: 0x%llx (%d of %d)", name, full, count,
+                  count);
         Test_Check(says(command, expected), "bits past the bank are dropped");
         for (int profile = 0; profile < COM_PROFILES; ++profile)
             Test_Check(bank_bits[profile][bank] == full, "all profiles by default");
@@ -238,8 +238,7 @@ static void match_fields(const Com_MatchConsole *match) {
         (void)motech_console_exec(console, command);
         Test_Check(started == map + 1 && started_spec.map == map && match->spec.map == map,
                    "each arena starts");
-        Test_Text(expected, sizeof expected, "\"map\" is \"%d %s\"", map,
-                       Com_MatchLevelName(map));
+        Test_Text(expected, sizeof expected, "\"map\" is \"%d %s\"", map, Com_MatchLevelName(map));
         Test_Check(says("map", expected), "and is reported");
     }
     static const struct {
@@ -256,8 +255,7 @@ static void match_fields(const Com_MatchConsole *match) {
     for (size_t i = 0; i < sizeof numbers / sizeof *numbers; ++i) {
         Test_Text(command, sizeof command, "%s %d", numbers[i].name, numbers[i].top);
         (void)motech_console_exec(console, command);
-        Test_Text(expected, sizeof expected, "\"%s\" is \"%d\"", numbers[i].name,
-                       numbers[i].top);
+        Test_Text(expected, sizeof expected, "\"%s\" is \"%d\"", numbers[i].name, numbers[i].top);
         Test_Check(says(numbers[i].name, expected), "the top value holds");
         const Com_MatchSpec before = match->spec;
         Test_Text(command, sizeof command, "%s %d", numbers[i].name, numbers[i].top + 1);

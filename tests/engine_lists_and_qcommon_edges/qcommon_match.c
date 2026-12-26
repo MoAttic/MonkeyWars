@@ -3,10 +3,10 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "../test_text.h"
 #include "motech/cvar.h"
 #include "qcommon/com_matchspec.h"
 #include "test_check.h"
-#include "../test_text.h"
 
 void Test_Match(void);
 

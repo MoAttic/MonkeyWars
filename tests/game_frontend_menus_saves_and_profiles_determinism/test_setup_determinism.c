@@ -8,6 +8,7 @@
  */
 #include <stdarg.h>
 
+#include "../test_text.h"
 #include "COMMON/CHARACTERSELECTIONROOT.H"
 #include "COMMON/CONTROL.H"
 #include "COMMON/GAMEPLAY_SETTINGS.H"
@@ -33,7 +34,6 @@
 #include "ui/screens/select_state.h"
 #include "ui/screens/trials_screens.h"
 #include "ui/ui_screen.h"
-#include "../test_text.h"
 
 enum { STACK_DEPTH = 8, WEAPON_BASE = 1219, SEATS = 8, TEAM_ACCEPT = 0x8000 };
 

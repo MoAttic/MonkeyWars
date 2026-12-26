@@ -6,6 +6,7 @@
  * These reads of the game take any index and are called here only in range:
  * Playerai_GetWeaponClassId, Playerai_GetWeaponFireMode and Playerai_GetWeaponAmmo (weapon),
  * Player_GetAmmoCapacity (class, only -1 is refused) and Credits_Line (past the last line). */
+#include "../test_text.h"
 #include "COMMON/PICKUP_DEFINITIONS.H"
 #include "COMMON/PLAYERPROFILES.H"
 #include "COMMON/PROFILE_RANK_TITLES.H"
@@ -19,7 +20,6 @@
 #include "PORT/CHEATS.H"
 #include "PORT/QUICKMATCH.H"
 #include "test_check.h"
-#include "../test_text.h"
 
 #include <math.h>
 #include <stdint.h>

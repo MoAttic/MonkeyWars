@@ -8,6 +8,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "../test_text.h"
 #include "motech/fs.h"
 #include "motech/pack.h"
 #include "test_check.h"
@@ -23,7 +24,6 @@
 #include "ui/ui_filter.h"
 #include "ui/ui_screen.h"
 #include "ui/ui_text.h"
-#include "../test_text.h"
 
 #define CHECK(condition) Test_Check((condition), #condition)
 #define COUNT(a) (sizeof(a) / sizeof *(a))

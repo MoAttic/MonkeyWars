@@ -6,8 +6,8 @@
 
 #include <limits.h>
 
-#include "deep_check.h"
 #include "../test_text.h"
+#include "deep_check.h"
 
 typedef struct {
     bool present[COM_PROFILES];

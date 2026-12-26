@@ -17,8 +17,8 @@
 #include "sys/sys_process.h"
 #include "sys/sys_thread.h"
 
-#include "hostile.h"
 #include "../test_text.h"
+#include "hostile.h"
 
 static void cvars_keep_their_value_under_hostile_text(void) {
     static const char *const names[] = {

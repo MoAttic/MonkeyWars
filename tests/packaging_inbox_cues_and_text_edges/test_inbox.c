@@ -7,8 +7,8 @@
 #include "packaging/native/inst_sha1.h"
 #include "qcommon/com_sha256.h"
 
-#include "fixtures.h"
 #include "../test_text.h"
+#include "fixtures.h"
 
 enum { PAK = 32768, DEX = PAK + 4160, TINY_ROM = 4096 };
 

@@ -6,6 +6,7 @@
 #include <SDL3/SDL_events.h>
 #include <SDL3/SDL_scancode.h>
 
+#include "../test_text.h"
 #include "in_actions.h"
 #include "in_keymap.h"
 #include "in_life.h"
@@ -16,7 +17,6 @@
 #include "in_sdl.h"
 #include "in_test_support.h"
 #include "in_touch.h"
-#include "../test_text.h"
 
 static const int keys[] = {SDL_SCANCODE_W,    SDL_SCANCODE_A,      SDL_SCANCODE_S,
                            SDL_SCANCODE_D,    SDL_SCANCODE_SPACE,  SDL_SCANCODE_TAB,

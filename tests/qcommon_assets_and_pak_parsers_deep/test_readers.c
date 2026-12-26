@@ -6,10 +6,10 @@
 #include "assets/pack_png.h"
 #include "assets/pack_texture.h"
 
+#include "../test_text.h"
 #include "deep_check.h"
 #include "pack_fixture.h"
 #include "pack_model_fixture.h"
-#include "../test_text.h"
 
 typedef struct {
     const char *path;

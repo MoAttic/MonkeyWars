@@ -4,8 +4,8 @@
 #include "digest.h"
 #include "sys/sys_cvars.h"
 
-#include "motech/status.h"
 #include "../test_text.h"
+#include "motech/status.h"
 
 #include <limits.h>
 #include <stdio.h>

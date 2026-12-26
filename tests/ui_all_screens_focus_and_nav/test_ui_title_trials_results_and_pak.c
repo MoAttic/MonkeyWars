@@ -7,6 +7,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "../test_text.h"
 #include "game/include/PORT/MENU_SEAM.H"
 #include "test_check.h"
 #include "ui/screens/pak_boot.h"
@@ -17,7 +18,6 @@
 #include "ui/screens/trial_tree.h"
 #include "ui/screens/trials_screens.h"
 #include "ui/ui_screen.h"
-#include "../test_text.h"
 
 static ResultsView g_results;
 static TrialsCatalog g_catalog;
@@ -431,7 +431,7 @@ static void pak(void) {
                     memset(state->name, 'W', PAK_NAME_CHARS);
                     state->cursor = PAK_NAME_CHARS - 1;
                     Test_Text(state->message, sizeof state->message,
-                                   "A MESSAGE OF MORE THAN ONE LINE");
+                              "A MESSAGE OF MORE THAN ONE LINE");
                 }
                 const int owner = p < PAK_PAGE_RESULT ? PAK_OWNER_PAGES : PAK_OWNER_DIALOG;
                 const int layer = open_alone(owner);

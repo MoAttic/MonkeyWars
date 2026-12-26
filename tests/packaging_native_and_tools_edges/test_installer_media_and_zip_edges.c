@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Hostile and odd sized PNG, WAV, MIDI, ZIP, texture, world and pack.json input. Every damaged
  * buffer is an exact size heap copy, so a read past its end is seen by the address sanitizer. */
+#include "../test_text.h"
 #include "packaging/native/inst.h"
 #include "packaging/native/inst_midi.h"
 #include "packaging/native/inst_png.h"
@@ -9,7 +10,6 @@
 #include "packaging/native/inst_world.h"
 #include "packaging/native/inst_zip.h"
 #include "test_check.h"
-#include "../test_text.h"
 
 #include <stdio.h>
 #include <stdlib.h>

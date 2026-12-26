@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* inst_inbox.c: what the first launch refuses, keeps and consumes. usage: test_inbox WORK_DIR */
+#include "../test_text.h"
 #include "packaging/native/inst_inbox.h"
 #include "support.h"
-#include "../test_text.h"
 
 static uint8_t plain[ROM_BYTES], recipe[ROM_BYTES];
 static InstDump dumps[2];

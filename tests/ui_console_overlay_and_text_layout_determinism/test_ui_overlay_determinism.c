@@ -4,6 +4,7 @@
  * and 0x5A. */
 #include <stdio.h>
 
+#include "../test_text.h"
 #include "PORT/MENU_SEAM.H"
 #include "motech/console.h"
 #include "uco_recorder.h"
@@ -11,7 +12,6 @@
 #include "ui/ui_fade.h"
 #include "ui/ui_scene.h"
 #include "ui_test_pack.h"
-#include "../test_text.h"
 
 enum { BUILT_HZ = 30 };
 

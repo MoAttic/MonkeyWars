@@ -9,8 +9,8 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
-#include "determinism.h"
 #include "../test_text.h"
+#include "determinism.h"
 
 enum { STACK_BYTES = 256 * 1024, HEAP_BLOCKS = 8, HEAP_STEP = 4096 };
 

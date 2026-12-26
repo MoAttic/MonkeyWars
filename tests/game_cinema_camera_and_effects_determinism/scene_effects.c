@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Rumble sources that decay and are recycled, the session screen fade, the camera tint and fog
  * blend, the fade and flash starters and the screen message queue with its expiry. */
+#include "../test_text.h"
 #include "CAMERA/CAMERA.H"
 #include "CAMERA/FADE_AND_COLOR_BLEND_VIEWS.H"
 #include "COMMON/ACTORRECAT5E0.H"
@@ -20,7 +21,6 @@
 #include "SYSTEM/LIST.H"
 #include "TYPES.H"
 #include "determinism.h"
-#include "../test_text.h"
 #include <stddef.h>
 #include <stdio.h>
 

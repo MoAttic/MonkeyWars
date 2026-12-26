@@ -6,6 +6,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+#include "../test_text.h"
 #include "PORT/MENU_SEAM.H"
 #include "fixture.h"
 #include "in_keymap.h"
@@ -26,7 +27,6 @@
 #include "ui/screens/pak_pages.h"
 #include "ui/steel_caps.h"
 #include "ui/ui_screen.h"
-#include "../test_text.h"
 
 enum { FLOW_STEPS = 24 };
 

@@ -5,10 +5,10 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "../test_text.h"
 #include "motech/console.h"
 #include "uco_recorder.h"
 #include "ui/ui_console.h"
-#include "../test_text.h"
 
 typedef struct Fixture {
     MoTechCvarRegistry *cvars;

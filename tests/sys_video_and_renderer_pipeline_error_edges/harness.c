@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "harness.h"
+#include "../test_text.h"
 #include "sys/sys_progress_bar.h"
 #include "sys/sys_thread.h"
-#include "../test_text.h"
 #include <malloc.h>
 #include <stdatomic.h>
 
@@ -104,11 +104,11 @@ FILE *wrap_fopen(const char *path, const char *mode) {
     static char text[160];
     if (!strcmp(path, "/proc/meminfo"))
         Test_Text(text, sizeof text, "MemTotal: 33554432 kB\nMemAvailable: %llu kB\n",
-                       (unsigned long long)(harness_fail.available_kib ? harness_fail.available_kib
-                                                                       : 16777216u));
+                  (unsigned long long)(harness_fail.available_kib ? harness_fail.available_kib
+                                                                  : 16777216u));
     else if (!strcmp(path, "/proc/self/status"))
         Test_Text(text, sizeof text, "Name:\ttest\nVmRSS:\t%llu kB\n",
-                       (unsigned long long)rss_pages * 4u);
+                  (unsigned long long)rss_pages * 4u);
     else if (!strcmp(path, "/proc/self/cgroup"))
         Test_Text(text, sizeof text, "0::/\n");
     else if (!strncmp(path, "/sys/fs/cgroup", 14))

@@ -6,8 +6,8 @@
 #ifndef CLIENT_DETERMINISM_POISONED_H
 #define CLIENT_DETERMINISM_POISONED_H
 
-#include "test_check.h"
 #include "../test_text.h"
+#include "test_check.h"
 #include <stddef.h>
 #include <stdint.h>
 #include <string.h>

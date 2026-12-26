@@ -5,8 +5,8 @@
 
 #include "packaging/native/inst.h"
 
-#include "fixtures.h"
 #include "../test_text.h"
+#include "fixtures.h"
 
 static char g_work[FIXTURE_PATH], g_zip[FIXTURE_PATH];
 

@@ -2,12 +2,12 @@
 /* Odd window sizes and refresh rates, and hostile capture setups. The cvar table, console and
  * config are the real ones; the window, the presentation and the still writer are fakes, so nothing
  * is drawn or written. */
+#include "../test_text.h"
 #include "client/cl_capture.h"
 #include "client/cl_framerate.h"
 #include "client/cl_resolution.h"
 #include "game/include/PORT/CAPTURE.H"
 #include "test_check.h"
-#include "../test_text.h"
 #include <float.h>
 #include <limits.h>
 #include <stdio.h>

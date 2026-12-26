@@ -19,8 +19,8 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
-#include "test_check.h"
 #include "../test_text.h"
+#include "test_check.h"
 
 /** The inputs of one run. */
 typedef struct DetInput {

@@ -9,6 +9,7 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
+#include "../test_text.h"
 #include "COMMON/AIPROFILE.H"
 #include "COMMON/BOX_CONTACT.H"
 #include "COMMON/CALLBACK_TYPES.H"
@@ -32,7 +33,6 @@
 #include "motech/status.h"
 #include "renderer/r_font.h"
 #include "test_check.h"
-#include "../test_text.h"
 
 extern void Cinema_AddMessage(const char *goal);
 extern void Cinema_ClearMessageCount(void);

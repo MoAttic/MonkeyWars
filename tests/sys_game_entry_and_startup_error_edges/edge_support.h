@@ -15,8 +15,8 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
-#include "test_check.h"
 #include "../test_text.h"
+#include "test_check.h"
 
 enum { EDGE_PATH = 512, EDGE_OUTPUT = 32768, EDGE_LEAKED_FD = 120 };
 
@@ -49,8 +49,7 @@ static void edge_cleanup(void) {
  */
 static inline void edge_begin(void) {
     const char *base = getenv("TMPDIR");
-    Test_Text(edge_root, sizeof edge_root, "%s/mw-edges-XXXXXX",
-                   base && base[0] ? base : "/tmp");
+    Test_Text(edge_root, sizeof edge_root, "%s/mw-edges-XXXXXX", base && base[0] ? base : "/tmp");
     Test_Check(mkdtemp(edge_root) != nullptr, "scratch folder");
     Test_Check(!unsetenv("DISPLAY") && !unsetenv("WAYLAND_DISPLAY") &&
                    !unsetenv("RECOMPLAUNCHER_DATA") && !unsetenv("SDL_VIDEODRIVER") &&

@@ -3,10 +3,10 @@
  * the precedence. */
 #include "fixture.h"
 
+#include "../test_text.h"
 #include "assets/pack_plugin.h"
 #include "motech/pack.h"
 #include "qcommon/pack_mods.h"
-#include "../test_text.h"
 
 static char saved[64];
 static bool save_refuses;

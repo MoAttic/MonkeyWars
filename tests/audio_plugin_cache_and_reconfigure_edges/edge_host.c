@@ -10,8 +10,8 @@
 
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wunused-function"
-#include "test_bank.h"
 #include "../test_text.h"
+#include "test_bank.h"
 #pragma GCC diagnostic pop
 
 constexpr size_t ASSETS = 320;

@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "../test_text.h"
 #include "COMMON/CHANNEL.H"
 #include "COMMON/FONT_STYLE_AND_GLYPH_OPERATIONS.H"
 #include "COMMON/GAMEPLAY_CAMERA.H"
@@ -17,7 +18,6 @@
 #include "test_edges.h"
 #include "test_onscrn_data.h"
 #include "ui/hud.h"
-#include "../test_text.h"
 
 s32 g_hudReferenceViewportWidth = 480;
 s32 g_hudReferenceViewportHeight = 360;

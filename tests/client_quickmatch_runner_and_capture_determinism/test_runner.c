@@ -2,6 +2,7 @@
 /* The runner's options, seeds, script, match requests, frame statistics, measured run and early
  * shutdown at every odd size and rate, with fakes at the game, pad, screen and SDL seams. argv[1]
  * is a scratch folder. No window opens. */
+#include "../test_text.h"
 #include "client/cl_runner.h"
 #include "client/cl_runner_catalog.h"
 #include "client/cl_runner_match.h"
@@ -14,7 +15,6 @@
 #include "poisoned.h"
 #include "qcommon/com_rng.h"
 #include "ui/ui_screen.h"
-#include "../test_text.h"
 #include <SDL3/SDL.h>
 #include <math.h>
 #include <stdlib.h>

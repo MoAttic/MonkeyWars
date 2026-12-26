@@ -4,6 +4,7 @@
 #ifndef ASSETS_ROUNDTRIP_FIXTURE_H
 #define ASSETS_ROUNDTRIP_FIXTURE_H
 
+#include "../test_text.h"
 #include <ftw.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -11,7 +12,6 @@
 #include <string.h>
 #include <sys/stat.h>
 #include <unistd.h>
-#include "../test_text.h"
 
 static int failures;
 static int checks;

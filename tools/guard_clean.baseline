@@ -22,7 +22,6 @@ clean.no-void-error-discard code/audio/s_out_sdl.c 6
 clean.no-void-error-discard code/audio/s_output.c 1
 clean.no-void-error-discard code/audio/s_pack_cues.c 4
 clean.no-void-error-discard code/audio/s_plugin.c 3
-clean.no-void-error-discard code/audio/tests/test_s_cues.c 1
 clean.no-void-error-discard code/audio/tests/test_s_options.c 1
 clean.no-void-error-discard code/client/cl_capture.c 4
 clean.no-void-error-discard code/client/cl_framerate.c 4
@@ -166,7 +165,6 @@ clean.no-void-error-discard tests/binding_menu/test_players_screens.c 2
 clean.no-void-error-discard tests/camera_split/test_camera_split.c 3
 clean.no-void-error-discard tests/character_ready/test_character_ready.c 2
 clean.no-void-error-discard tests/client_runner_capture_and_video_fixes/test_client_runner_capture_and_video_fixes.c 1
-clean.no-void-error-discard tests/e2e/boot_pack/test_boot_pack.c 2
 clean.no-void-error-discard tests/e2e/conformance/test_conformance.c 15
 clean.no-void-error-discard tests/e2e/conformance/test_seat_tune.c 1
 clean.no-void-error-discard tests/game_menu_router_items_and_actions_fixes/test_game_menu_router_items_and_actions_fixes.c 1

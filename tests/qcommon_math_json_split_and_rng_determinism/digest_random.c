@@ -2,12 +2,12 @@
 /* com_rng.c, com_badge_seed.c and com_award.c. The award store is the only fake. */
 #include <stdio.h>
 
+#include "../test_text.h"
 #include "motech/status.h"
 #include "qcommon/com_award.h"
 #include "qcommon/com_badge_seed.h"
 #include "qcommon/com_rng.h"
 #include "suite.h"
-#include "../test_text.h"
 
 enum { STREAM_KEYED, STREAM_AUTHORITY, STREAM_EVENT, STREAM_LOCAL };
 enum { STREAMS = STREAM_LOCAL + (int)COM_RNG_MODULE_COUNT };

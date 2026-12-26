@@ -2,6 +2,7 @@
 /* Repeat runs of the client units give bit identical digests: the runner script and catalog, the
  * match specs and Quickmatch draw, the still capture, the frame statistics and the version check.
  */
+#include "../test_text.h"
 #include "client/cl_capture.h"
 #include "client/cl_framerate.h"
 #include "client/cl_quick_match.h"
@@ -13,7 +14,6 @@
 #include "digest.h"
 #include "game/include/PORT/CAPTURE.H"
 #include "qcommon/com_rng.h"
-#include "../test_text.h"
 
 static void digest_match(Digest *d, const RunnerMatch *m) {
     const int fields[] = {m->start,   m->humans,     m->bots,      m->level, m->kind,

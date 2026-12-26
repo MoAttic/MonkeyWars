@@ -5,10 +5,10 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "../test_text.h"
 #include "assets/pack_model.h"
 #include "fixtures.h"
 #include "support.h"
-#include "../test_text.h"
 
 /* Whether the last load reached its failed allocation, and the digest of what it parsed. */
 static bool injected;

@@ -9,11 +9,11 @@
 #include "motech/status.h"
 
 #include "../test_check.h"
+#include "../test_text.h"
 #include "ui/prompt_line.h"
 #include "ui/screens/match_ids.h"
 #include "ui/screens/pause_ids.h"
 #include "ui/ui_screen.h"
-#include "../test_text.h"
 
 enum { MAX_DEFS = 16, STALE_ID = 9999 };
 

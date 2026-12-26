@@ -5,8 +5,8 @@
  * zips. */
 #undef main
 
-#include "edge_support.h"
 #include "../test_text.h"
+#include "edge_support.h"
 
 /* ---- Link time stubs. Each one is off until a scenario asks for it. ---- */
 

@@ -1,12 +1,12 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* PNG, texture, GLB model and level readers: round trips through a mod layer and hostile files
  * through the real VFS. */
+#include "../test_text.h"
 #include "assets/pack_level.h"
 #include "assets/pack_model.h"
 #include "assets/pack_png.h"
 #include "assets/pack_texture.h"
 #include "fixture.h"
-#include "../test_text.h"
 
 #include <math.h>
 

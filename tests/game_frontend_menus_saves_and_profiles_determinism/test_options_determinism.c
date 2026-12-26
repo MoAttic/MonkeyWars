@@ -6,6 +6,7 @@
  * the credits roll at the tick rate and a save of config.cfg that loads back to the same bytes. The
  * cheats, the outputs and the credits text are stand ins.
  */
+#include "../test_text.h"
 #include "PORT/MENU_SEAM.H"
 #include "det.h"
 #include "in_life.h"
@@ -17,7 +18,6 @@
 #include "test_audio_table.h"
 #include "ui/screens/options_rows.h"
 #include "ui/ui_screen.h"
-#include "../test_text.h"
 
 enum {
     BOXES = 256,

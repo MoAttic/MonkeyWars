@@ -18,8 +18,8 @@
 #include "motech/status.h"
 #include "qcommon/com_rng.h"
 
-#include "hostile.h"
 #include "../test_text.h"
+#include "hostile.h"
 
 static void step_words_refuse_damage(void) {
     RunnerStep steps[8];

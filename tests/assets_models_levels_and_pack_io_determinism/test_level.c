@@ -7,10 +7,10 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+#include "../test_text.h"
 #include "assets/pack_level.h"
 #include "fixtures.h"
 #include "support.h"
-#include "../test_text.h"
 
 #define GOOD_JSON                                                                                  \
     "{\"id\":1,\"geometry\":\"levels/0001/level.glb\",\"sections\":[\"cols\",\"empty\",\"nav\"]}"
@@ -168,8 +168,7 @@ static void test_refusals(void) {
     static const int lengths[] = {63, 64, 65};
     static const int statuses[] = {MOTECH_ERR_NOT_FOUND, MOTECH_ERR_INVALID, MOTECH_ERR_FORMAT};
     for (size_t i = 0; i < 3; ++i) {
-        Test_Text(json, sizeof json, "{\"id\":1,\"sections\":[\"cols\",\"%0*d\"]}", lengths[i],
-                       0);
+        Test_Text(json, sizeof json, "{\"id\":1,\"sections\":[\"cols\",\"%0*d\"]}", lengths[i], 0);
         CHECK(open_text(json) == statuses[i]);
     }
 

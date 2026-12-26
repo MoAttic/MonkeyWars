@@ -5,8 +5,8 @@
 #include "packaging/native/inst.h"
 #include "qcommon/com_sha256.h"
 
-#include "fixtures.h"
 #include "../test_text.h"
+#include "fixtures.h"
 
 #define HEX "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 #define OTHER "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210"

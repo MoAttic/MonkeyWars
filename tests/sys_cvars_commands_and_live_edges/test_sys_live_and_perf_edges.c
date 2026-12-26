@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* State transitions of the live seam, odd rates and clocks in the performance log, odd viewports in
  * the boot bar and the first run screen, and broken input to the prepack screen. */
+#include "../test_text.h"
 #include "motech/status.h"
 #include "sys/sys_boot_font.h"
 #include "sys/sys_cvars.h"
@@ -10,7 +11,6 @@
 #include "sys/sys_perf.h"
 #include "sys/sys_prepack.h"
 #include "test_check.h"
-#include "../test_text.h"
 
 #include <math.h>
 #include <stdint.h>

@@ -2,6 +2,7 @@
 /* Repeat runs of the sys units give bit identical digests: the cvar table, the console commands, an
  * indexed reduction on the job pool at several worker counts and the per second performance lines.
  */
+#include "../test_text.h"
 #include "digest.h"
 #include "motech/console.h"
 #include "motech/cvar.h"
@@ -11,7 +12,6 @@
 #include "sys/sys_cvars.h"
 #include "sys/sys_jobs.h"
 #include "sys/sys_perf.h"
-#include "../test_text.h"
 
 #include <unistd.h>
 

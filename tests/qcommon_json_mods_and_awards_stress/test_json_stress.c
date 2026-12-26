@@ -2,9 +2,9 @@
 /* The JSON reader and writer (com_json.h) at its limits: nesting, escapes and surrogates, duplicate
  * keys, numbers at the ends of their ranges, a cut at every byte and the bytes around a document.
  * Every parse reads a buffer of the exact size, so a sanitizer sees a read past the end. */
+#include "../test_text.h"
 #include "qcommon/com_json.h"
 #include "test_check.h"
-#include "../test_text.h"
 
 #include <float.h>
 #include <limits.h>

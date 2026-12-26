@@ -1,9 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The update check over boundary, malformed and truncated version files with a fake HTTP seam and
  * clock. No test opens a socket. */
+#include "../test_text.h"
 #include "client/cl_update_check.h"
 #include "poisoned.h"
-#include "../test_text.h"
 #include <SDL3/SDL_mutex.h>
 
 enum { TEXT = 64 };

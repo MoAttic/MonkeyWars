@@ -19,6 +19,7 @@
 
 #include <SDL3/SDL_scancode.h>
 
+#include "../test_text.h"
 #include "PORT/MENU_SEAM.H"
 #include "in_test_support.h"
 #include "input/in_keymap.h"
@@ -50,7 +51,6 @@
 #include "ui/ui_screen.h"
 #include "ui/ui_text.h"
 #include "ui_test_pack.h"
-#include "../test_text.h"
 
 enum { RUNS = 3, CELL_W = 4, CELL_H = 8, IMAGES_SEEN = 512, BOXES = MWUI_HIT_MAX_BOXES };
 

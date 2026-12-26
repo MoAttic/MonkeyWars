@@ -16,7 +16,8 @@ static inline void Test_TextList(char *out, size_t size, const char *format, va_
 }
 
 /** Formats text as snprintf does. The text must fit whole. */
-__attribute__((format(printf, 3, 4))) static inline void Test_Text(char *out, size_t size, const char *format, ...) {
+__attribute__((format(printf, 3, 4))) static inline void Test_Text(char *out, size_t size,
+                                                                   const char *format, ...) {
     va_list values;
     va_start(values, format);
     Test_TextList(out, size, format, values);

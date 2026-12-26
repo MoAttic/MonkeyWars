@@ -9,6 +9,7 @@
 #include <stdint.h>
 #include <string.h>
 
+#include "../test_text.h"
 #include "motech/audio_options.h"
 #include "motech/engine.h"
 #include "motech/status.h"
@@ -20,7 +21,6 @@
 #include "sys/sys_public.h"
 #include "sys/sys_thread.h"
 #include "test_check.h"
-#include "../test_text.h"
 
 static int wake_later(void *context) {
     (void)context;

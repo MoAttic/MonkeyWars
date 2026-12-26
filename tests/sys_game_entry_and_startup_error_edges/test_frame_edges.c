@@ -3,6 +3,7 @@
  * is a set of link time stubs, so no display is opened. */
 #include <SDL3/SDL.h>
 
+#include "../test_text.h"
 #include "edge_support.h"
 #include "motech/config.h"
 #include "motech/engine.h"
@@ -12,7 +13,6 @@
 #include "sys/sys_engine.h"
 #include "sys/sys_frame.h"
 #include "sys/sys_public.h"
-#include "../test_text.h"
 
 static struct {
     bool init_ok, apply_ok, present_ok, watch_ok, paused;

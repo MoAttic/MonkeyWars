@@ -19,8 +19,8 @@
 #include "in_touch.h"
 #include "motech/status.h"
 
-#include "hostile.h"
 #include "../test_text.h"
+#include "hostile.h"
 
 enum { COMPANY = 0x3031, GAME = 0x4E525745 };
 

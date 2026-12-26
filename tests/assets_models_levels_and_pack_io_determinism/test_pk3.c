@@ -8,11 +8,11 @@
 #include <string.h>
 #include <unistd.h>
 
+#include "../test_text.h"
 #include "assets/pack_level.h"
 #include "assets/pack_pk3.h"
 #include "fixtures.h"
 #include "support.h"
-#include "../test_text.h"
 
 typedef Pack_Pk3 *(*OpenFn)(const char *, char *, size_t);
 static const OpenFn OPENERS[] = {Pack_Pk3Open, Pack_Pk3OpenPread};

@@ -15,8 +15,8 @@
 #include <limits.h>
 #include <math.h>
 
-#include "deep_check.h"
 #include "../test_text.h"
+#include "deep_check.h"
 
 static const float k_hostile[] = {0.0f, -0.0f, -1.0f, NAN, INFINITY, -INFINITY};
 enum { HOSTILE = sizeof k_hostile / sizeof *k_hostile };

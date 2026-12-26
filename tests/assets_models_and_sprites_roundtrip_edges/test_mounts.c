@@ -1,12 +1,12 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The .pk3 reader, the layered mount over the real MoTech VFS and the mod list, on trees built on
  * disk. */
+#include "../test_text.h"
 #include "assets/pack_pk3.h"
 #include "assets/pack_plugin.h"
 #include "fixture.h"
 #include "motech/fs.h"
 #include "qcommon/pack_mods.h"
-#include "../test_text.h"
 
 #include <dirent.h>
 #include <pthread.h>

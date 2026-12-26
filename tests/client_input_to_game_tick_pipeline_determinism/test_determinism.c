@@ -15,10 +15,10 @@
 #include <malloc.h>
 #endif
 
+#include "../test_text.h"
 #include "in_plugin.h"
 #include "in_script.h"
 #include "pipeline.h"
-#include "../test_text.h"
 
 enum { PICTURES = 96, PICTURE_HZ = 144, POISON_STACK = 64 * 1024 };
 

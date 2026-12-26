@@ -9,8 +9,8 @@
 #include <stdint.h>
 #include <string.h>
 
-#include "test_check.h"
 #include "../test_text.h"
+#include "test_check.h"
 
 typedef struct DetConfig {
     int width;
@@ -83,7 +83,7 @@ static inline void Det_Check(const char *name, DetScenario scenario, int distinc
         const Digest second = det_run(scenario, &config, 0xA5);
 
         Test_Text(text, sizeof text, "%s repeats bit for bit at %dx%d and %d Hz", name,
-                       config.width, config.height, config.hz);
+                  config.width, config.height, config.hz);
         Test_Check(first.bytes > 0 && first.bytes == second.bytes && first.hash == second.hash,
                    text);
         bool known = false;
@@ -92,8 +92,8 @@ static inline void Det_Check(const char *name, DetScenario scenario, int distinc
         if (!known)
             seen[different++] = first.hash;
     }
-    Test_Text(text, sizeof text, "%s: %d distinct digests, at least %d wanted", name,
-                   different, distinct);
+    Test_Text(text, sizeof text, "%s: %d distinct digests, at least %d wanted", name, different,
+              distinct);
     Test_Check(different >= distinct, text);
 }
 #endif

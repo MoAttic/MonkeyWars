@@ -11,11 +11,11 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
+#include "../test_text.h"
 #include "assets/pack_pk3.h"
 #include "assets/pack_plugin.h"
 #include "motech/pack.h"
 #include "qcommon/pack_mods.h"
-#include "../test_text.h"
 
 /* The link option --wrap sends each malloc and realloc of the linked units to the symbol in the
  * quotes. */

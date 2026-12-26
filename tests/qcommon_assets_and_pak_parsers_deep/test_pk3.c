@@ -8,9 +8,9 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+#include "../test_text.h"
 #include "deep_check.h"
 #include "motech/status.h"
-#include "../test_text.h"
 
 enum { ENTRIES = 5, ARCHIVE_MAX = 2048 };
 

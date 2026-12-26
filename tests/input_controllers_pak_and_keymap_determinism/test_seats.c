@@ -11,6 +11,7 @@
 #include <string.h>
 #include <unistd.h>
 
+#include "../test_text.h"
 #include "det_support.h"
 #include "in_actions.h"
 #include "in_pad.h"
@@ -18,7 +19,6 @@
 #include "in_rig.h"
 #include "in_sdl.h"
 #include "in_seat.h"
-#include "../test_text.h"
 
 enum { PADS = 8, FIRST_ID = 21, DURATION_MS = 600, SWEEP_STEP = 1024 };
 
@@ -292,8 +292,7 @@ static void sweep(DetHash *hash, int player, int dead_raw) {
 static void plug_in(DetHash *hash, const DetRun *run) {
     const char *third = run->variant == 1 ? "1 3 plug xbox\n" : "1 3 plug switch\n";
     char script[256];
-    Test_Text(script, sizeof script, "# pads\n\n1 1 plug xbox\n1 2 plug ps5\n%s1 4 plug\n",
-                   third);
+    Test_Text(script, sizeof script, "# pads\n\n1 1 plug xbox\n1 2 plug ps5\n%s1 4 plug\n", third);
     char keys[64];
     Test_Text(keys, sizeof keys, "2 %d 1\n4 %d 0\n", SDL_SCANCODE_W, SDL_SCANCODE_W);
     TEST_CHECK(load_rig(script, keys) == MOTECH_OK);

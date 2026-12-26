@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Hostile input and lifecycle churn of the capture, the runner's statistics and script, and the
  * display settings. */
+#include "../test_text.h"
 #include "client/cl_capture.h"
 #include "client/cl_framerate.h"
 #include "client/cl_resolution.h"
@@ -9,7 +10,6 @@
 #include "game/include/PORT/CAPTURE.H"
 #include "qcommon/com_badge_seed.h"
 #include "test_check.h"
-#include "../test_text.h"
 
 #include <float.h>
 #include <limits.h>

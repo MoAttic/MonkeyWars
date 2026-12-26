@@ -4,8 +4,8 @@
  * The second pass must leave no more open descriptors and no more live SDL allocations than the
  * first. LeakSanitizer checks the rest when the child exits. */
 #include "test_harness.h"
-#include "test_check.h"
 #include "../test_text.h"
+#include "test_check.h"
 
 #include <SDL3/SDL.h>
 

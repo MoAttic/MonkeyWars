@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* One to four player views in one frame: the order of sky, world, HUD and overlay passes, depth
  * clears between them, and that a frame carries nothing of the frame before it. */
-#include "scene.h"
 #include "../test_text.h"
+#include "scene.h"
 
 static bool covers(const R_Pass *pass, MoTechViewport rect) {
     return pass->viewport.enabled && pass->viewport.x == (float)rect.x &&
@@ -24,8 +24,8 @@ static void test_split_views(void) {
             scene_end(&packet);
             const R_CommandList *list = &packet.list;
             char counted[96];
-            Test_Text(counted, sizeof counted, "%zu passes for %u players at %ux%u", list->pass_count, players, in.width,
-                      in.height);
+            Test_Text(counted, sizeof counted, "%zu passes for %u players at %ux%u",
+                      list->pass_count, players, in.width, in.height);
             Test_Check(list->pass_count == (size_t)players * 3u, counted);
             for (uint32_t p = 0; p < players; ++p) {
                 const MoTechViewport rect = scene_split(&in, p);

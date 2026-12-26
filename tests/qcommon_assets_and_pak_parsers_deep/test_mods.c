@@ -7,9 +7,9 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+#include "../test_text.h"
 #include "deep_check.h"
 #include "motech/pack.h"
-#include "../test_text.h"
 
 static char root[] = "deep_mods_XXXXXX";
 

@@ -1,13 +1,13 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Edge cases of the random layers (com_rng.h), SHA-256 (com_sha256.h) and the award console
  * (com_award.h). */
+#include "../test_text.h"
 #include "motech/engine.h"
 #include "motech/status.h"
 #include "qcommon/com_award.h"
 #include "qcommon/com_rng.h"
 #include "qcommon/com_sha256.h"
 #include "test_check.h"
-#include "../test_text.h"
 
 #include <signal.h>
 #include <stdint.h>

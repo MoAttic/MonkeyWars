@@ -7,8 +7,8 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
-#include "uco_support.h"
 #include "../test_text.h"
+#include "uco_support.h"
 
 static int g_fill = -1;
 

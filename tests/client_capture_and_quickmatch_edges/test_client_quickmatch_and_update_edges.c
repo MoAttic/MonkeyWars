@@ -1,11 +1,11 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Hostile Quickmatch settings, hostile version strings, and the platform HTTP fetch against a
  * loopback server that answers with canned bytes. Nothing leaves the machine. */
+#include "../test_text.h"
 #include "client/cl_quick_match.h"
 #include "client/cl_update_check.h"
 #include "qcommon/com_rng.h"
 #include "test_check.h"
-#include "../test_text.h"
 #include <limits.h>
 #include <stdio.h>
 #include <string.h>

@@ -12,10 +12,10 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "../test_text.h"
 #include "motech/render.h"
 #include "test_matrix.h"
 #include "ui/ui_assets.h"
-#include "../test_text.h"
 
 static long g_checks;
 static long g_failures;

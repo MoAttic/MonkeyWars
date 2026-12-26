@@ -5,6 +5,7 @@
 
 #include <stdalign.h>
 
+#include "PORT/FIGHTER_BODY.H"
 #include "PORT/GAME_AUDIO.H"
 
 extern void Playerai_ApplyDamagePacket(struct LevelActor *levelActor, struct Dest *behavior,
@@ -20,6 +21,11 @@ static alignas(16) unsigned char s_definition[1024];
 static GameplayCamera s_view;
 static unsigned s_random;
 
+/* The harness registers no options, so a gibbed player always bursts as on the cartridge. */
+bool Fighter_KeepsGibBurst(const struct SharedPlayer *player) {
+    (void)player;
+    return true;
+}
 s32 Cinema_IsSequenceActive(void) {
     return 0;
 }

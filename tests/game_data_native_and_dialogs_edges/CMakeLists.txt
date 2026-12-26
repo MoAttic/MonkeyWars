@@ -32,7 +32,8 @@ set(join_units "${game}/FRONTEND/JOIN/FRONTEND_SELECTNEXTJOINMODEL.c"
     "${game}/FRONTEND/RANDOM/FIGHTER_SEAT.c"
     "${game}/DATA/FRONTEND/I/CONSTANTS/G_REWARDITEMTIERS.c" "${game}/DATA/NATIVE/resident.c"
     "${game}/DATA/NATIVE/runtime.c")
-set(preview_units "${game}/FRONTEND/PREVIEW/FRONTEND_DRAWMODELPREVIEW.c" "${game}/FRONTEND/PREVIEW/PREVIEW.c")
+set(preview_units "${game}/FRONTEND/PREVIEW/FRONTEND_DRAWMODELPREVIEW.c" "${game}/FRONTEND/PREVIEW/PREVIEW.c"
+    "${game}/FRONTEND/PREVIEW/PREVIEW_STAGE.c")
 set(native_units "${game}/DATA/NATIVE/audio.c" "${game}/DATA/NATIVE/options.c")
 # The game units are older C than the tests.
 set_source_files_properties(${join_units} ${preview_units} ${native_units} PROPERTIES COMPILE_OPTIONS "-w")
@@ -45,6 +46,6 @@ target_link_libraries(test_native_join PRIVATE rage_options motech_core motech_p
     motech_input m)
 native_edges_test(native_preview ${preview_units})
 target_link_libraries(test_native_preview PRIVATE rage_options motech_core motech_pack motech_ui motech_render
-    motech_input motech_viewport m)
+    motech_input motech_viewport motech_interp m)
 native_edges_test(native_tables video_modes.c)
 target_link_libraries(test_native_tables PRIVATE rw_engine rw_crash_deps)

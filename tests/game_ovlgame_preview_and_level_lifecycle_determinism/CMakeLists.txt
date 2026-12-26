@@ -4,7 +4,8 @@
 set(game "${PROJECT_SOURCE_DIR}/code/game/src")
 set(preview_lifecycle_units
     "${game}/FRONTEND/PREVIEW/FRONTEND_DRAWMODELPREVIEW.c"
-    "${game}/FRONTEND/PREVIEW/PREVIEW.c")
+    "${game}/FRONTEND/PREVIEW/PREVIEW.c"
+    "${game}/FRONTEND/PREVIEW/PREVIEW_STAGE.c")
 set(level_lifecycle_units
     "${game}/AI/PLAYER/PLAYER_BUILDPLAYERVIEWTRANSFORM.c"
     "${game}/CAMERA/GSKY/GSKY_GETFLOORSURFACESHAKE.c"
@@ -54,7 +55,7 @@ foreach(name preview_lifecycle level_lifecycle world_pools)
         target_link_options(${target} PRIVATE -Wl,--gc-sections)
     endif()
     # For their headers: the engine calls these units make are faked in the seams.
-    target_link_libraries(${target} PRIVATE motech_core motech_pack motech_ui motech_render motech_input motech_viewport)
+    target_link_libraries(${target} PRIVATE motech_core motech_pack motech_ui motech_render motech_input motech_viewport motech_interp)
     if(UNIX)
         target_link_libraries(${target} PRIVATE m)
     endif()

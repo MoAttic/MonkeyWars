@@ -29,6 +29,8 @@
 #include "PORT/FIGHTER_SEAT.H"
 #include "PORT/GAME_AUDIO.H"
 #include "PORT/GAME_FAIL.H"
+#include "PORT/PREVIEW_STAGE.H"
+#include "RENDER/GEOMETRY_DRAWPARTS.H"
 #include "RENDER/GEOMETRY_MODEL.H"
 #include "assets/pack_cast.h"
 #include "assets/pack_fighter.h"
@@ -641,6 +643,8 @@ void Fighter_DrawPortrait(int number, int seat) {
     g_geometryFogEffectEnabled = 0;
     Combine_ConfigurePrimitiveRenderFlags(0x33335);
     Geometry_InitializeModelRenderState();
-    Geometry_DrawModelResource((void **)&bay->node, bay->body, 1, &g_menuModelPreviewLighting, NULL, 0);
+    Geometry_PoseOwner(bay);
+    Geometry_DrawModelResource((void **)&bay->node, bay->body, 1, Preview_StageLight(), NULL, 0);
+    Geometry_PoseOwner(NULL);
     g_geometryFogEffectEnabled = fog;
 }

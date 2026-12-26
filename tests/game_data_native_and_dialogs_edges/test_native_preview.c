@@ -41,8 +41,6 @@ float g_frameElapsedTime;
 float g_menuModelPreviewPitchSpeedScale = 1.0f;
 float g_menuModelPreviewYawSpeedScale = 1.0f;
 float g_menuModelPreviewRollAndRotationScales[4] = {1.0f, 1.0f, 1.0f, 1.0f};
-_Alignas(8) unsigned char g_menuModelPreviewLighting[24];
-Shared_ParticleLighting g_defaultParticleLighting;
 
 static CVector3 drawn_scale;
 static float view_scale_x;
@@ -69,6 +67,10 @@ void Combine_ConfigurePrimitiveRenderFlags(s32 flags) {
 }
 void Geometry_InitializeModelRenderState(void) {}
 void Geometry_BeginModelBatch(void) {}
+void Geometry_PoseOwner(const void *owner);
+void Geometry_PoseOwner(const void *owner) {
+    (void)owner;
+}
 void Geometry_FlushModelBatch(void) {}
 int Cache_GetResourceActivityState(void) {
     return 0;
@@ -120,7 +122,7 @@ s32 Scene_GetIndexedModelResource(void *world, s32 model) {
 void Geometry_QueueDirectModel(s32 model, void *matrices, void *lighting, s32 mode, s32 flags) {
     (void)model;
     (void)matrices;
-    (void)lighting;
+    Test_Check(((const Shared_ParticleLighting *)lighting)->direction[1] < 0, "a page model is lit from below");
     (void)mode;
     (void)flags;
     ++queued;

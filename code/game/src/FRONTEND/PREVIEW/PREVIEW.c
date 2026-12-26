@@ -6,7 +6,6 @@
 #include "COMMON/WORLD.H"
 #include "COMMON/INTEGERSTATEB0.H"
 #include "include_asm.h"
-#include "COMMON/PARTICLE_LIGHTING.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/GEOMETRY_BLEND_AND_INSTANCE_VIEWS.H"
@@ -15,6 +14,8 @@
 #include "abi.h"
 #include "TYPES.H"
 #include "PORT/GAME_FAIL.H"
+#include "PORT/PREVIEW_STAGE.H"
+#include "RENDER/GEOMETRY_DRAWPARTS.H"
 #include "motech/status.h"
 #include "renderer/r_model.h"
 #include "motech/viewport.h"
@@ -59,12 +60,20 @@ const unsigned int g_menuModelPreviewAngleScale[1] = {
     0x3C8EFA36,
 };
 #endif
+/**
+ * Gives how far an axis of a turning model has turned.
+ * @param speed Radians in one built frame.
+ * @return The angle in radians.
+ */
+static f32 turned(f32 speed) {
+ return Preview_StageSpin((PreviewSpinRate){.turn=speed},(u32)g_gameLoopFrameCount).turn;
+}
 void Preview_DrawMenuModelItem(MenuModelItem *item) {
  Matrix matrix;
  CVector3 position, transformed, scale;
  s32 model;
  s32 saved;
- f32 time, ratio;
+ f32 ratio;
  saved=g_geometryFogEffectEnabled; g_geometryFogEffectEnabled=0;
  if (item->model != -1 && g_hudReferenceViewportWidth > 0 && g_hudReferenceViewportHeight > 0) { /* the scale divides by both */
   Combine_ConfigurePrimitiveRenderFlags(0x33335);
@@ -93,20 +102,9 @@ void Preview_DrawMenuModelItem(MenuModelItem *item) {
   position=item->position;
   Graphu64_TransformPoint(g_gameSession.players->rendering.viewOrient,&position,&transformed);
   Graphu64_BuildTranslationMatrix(&matrix, transformed.x, transformed.y, transformed.z);
-  time=(f32)g_gameLoopFrameCount;
-  if(item->speed.x!=0.0f)PitchMatrixLocal(&matrix,time*item->speed.x*g_menuModelPreviewPitchSpeedScale);
-#if defined(VERSION_DE)
-  if(item->speed.y!=0.0f)YawMatrixLocal(&matrix,time*item->speed.y*(0.01745329424738884f));
-#elif defined(VERSION_EU)
-  if(item->speed.y!=0.0f)YawMatrixLocal(&matrix,time*item->speed.y*(0.01745329424738884f));
-#elif defined(VERSION_EU_X)
-  if(item->speed.y!=0.0f)YawMatrixLocal(&matrix,time*item->speed.y*(0.01745329424738884f));
-#elif defined(VERSION_US)
-  if(item->speed.y!=0.0f)YawMatrixLocal(&matrix,time*item->speed.y*(0.01745329424738884f));
-#elif defined(VERSION_US_REV1)
-  if(item->speed.y!=0.0f)YawMatrixLocal(&matrix,time*item->speed.y*g_menuModelPreviewYawSpeedScale);
-#endif
-  if(item->speed.z!=0.0f)RollMatrixLocal(&matrix,time*item->speed.z*g_menuModelPreviewRollAndRotationScales[0]);
+  if(item->speed.x!=0.0f)PitchMatrixLocal(&matrix,turned(item->speed.x*g_menuModelPreviewPitchSpeedScale));
+  if(item->speed.y!=0.0f)YawMatrixLocal(&matrix,turned(item->speed.y*g_menuModelPreviewYawSpeedScale));
+  if(item->speed.z!=0.0f)RollMatrixLocal(&matrix,turned(item->speed.z*g_menuModelPreviewRollAndRotationScales[0]));
   if(item->rotation.x!=0.0f)PitchMatrixLocal(&matrix,item->rotation.x*(g_menuModelPreviewRollAndRotationScales[1]));
   if(item->rotation.y!=0.0f)YawMatrixLocal(&matrix,item->rotation.y*(g_menuModelPreviewRollAndRotationScales[2]));
   if(item->rotation.z!=0.0f)RollMatrixLocal(&matrix,item->rotation.z*(g_menuModelPreviewRollAndRotationScales[3]));
@@ -117,9 +115,9 @@ void Preview_DrawMenuModelItem(MenuModelItem *item) {
   ScaleMatrixLocal(&matrix,scale.x,scale.y,scale.z);SwapMatrixUpForward(&matrix);
   const size_t buffer=(size_t)g_lightingBufferIndex*64u;
   Graphu64_ConvertMatrixToFixed(&matrix,item->matrices+buffer);
-  model=Scene_GetIndexedModelResource(&g_world,item->model);Geometry_BeginModelBatch();
-  Geometry_QueueDirectModel(model,item->matrices+buffer,&g_defaultParticleLighting,0,item->flags);
-  Geometry_FlushModelBatch();
+  model=Scene_GetIndexedModelResource(&g_world,item->model);Geometry_PoseOwner(item);Geometry_BeginModelBatch();
+  Geometry_QueueDirectModel(model,item->matrices+buffer,Preview_StageLight(),0,item->flags);
+  Geometry_FlushModelBatch();Geometry_PoseOwner(NULL);
  }
  g_geometryFogEffectEnabled=saved;
 }

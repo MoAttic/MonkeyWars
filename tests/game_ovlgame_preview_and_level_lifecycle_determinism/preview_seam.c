@@ -18,8 +18,6 @@ int g_defaultCameraSurfaceType = 3;
 float g_menuModelPreviewPitchSpeedScale = 0.5f;
 float g_menuModelPreviewYawSpeedScale = 0.25f;
 float g_menuModelPreviewRollAndRotationScales[4] = {0.125f, 0.5f, 0.25f, 0.0625f};
-_Alignas(16) unsigned char g_menuModelPreviewLighting[512];
-_Alignas(16) unsigned char g_defaultParticleLighting[512];
 
 _Noreturn void G_Fatal(const char *format, ...) {
     va_list args;
@@ -113,6 +111,11 @@ void Combine_ConfigurePrimitiveRenderFlags(int32_t flags) {
 void Geometry_InitializeModelRenderState(void) {}
 
 void Geometry_BeginModelBatch(void) {}
+
+void Geometry_PoseOwner(const void *owner);
+void Geometry_PoseOwner(const void *owner) {
+    (void)owner;
+}
 
 void Geometry_FlushModelBatch(void) {}
 

@@ -99,33 +99,16 @@ void Simpinst_UpdateAnimationFrameDelta(StaticObject *staticObject) {
     staticObject->frameDelta = (g_frameElapsedTime) * (((PropGeometry *)(p))->speed);
 }
 
-extern void ScaleMatrixLocal(void *matrix, f32 sx, f32 sy, f32 sz);
-extern s32 Graphu64_LimitVectorLength(f32 *vectorComponents, f32 maximumLength);
-extern void TranslateMatrix(void *, f32, f32, f32);
-extern void SwapMatrixUpForward(void *object);
-extern void Graphu64_ConvertMatrixToFixed(void *, void *);
+#include "WORLD/SPINNING_ITEM.H"
 
+/** The type of a pickup, which turns by the clock of the world. */
+enum { PICKUP_TYPE = 8 };
 
+/** Places a simple model of the level. */
 void Simpinst_BuildObjectTransform(void *staticObject) {
-    char *o = (char *) staticObject;
-    f32 matrix[16];
-
-    if (*((s32 *)(((StaticObject *)o)->type)) == 8) {
-#line 111
-        BuildYawMatrix(matrix, g_world.elapsed);
-    } else {
-        BuildYawMatrix(matrix, ((StaticObject *)o)->angle);
-    }
-
-    ScaleMatrixLocal(matrix, ((StaticObject *)(o))->scale, ((StaticObject *)(o))->scale, ((StaticObject *)(o))->scale);
-
-    Graphu64_LimitVectorLength(&((StaticObject *)(o))->position.x, 20000.0f);
-
-    TranslateMatrix((char *) matrix, ((StaticObject *)(o))->position.x, ((StaticObject *)(o))->position.y + ((StaticObject *)(o))->height, ((StaticObject *)(o))->position.z);
-
-    SwapMatrixUpForward(matrix);
-
-    Graphu64_ConvertMatrixToFixed(matrix, &((StaticObject *)o)->matrices[g_lightingBufferIndex]);
+    StaticObject *object = staticObject;
+    const f32 yaw = *(const s32 *)object->type == PICKUP_TYPE ? g_world.elapsed : object->angle;
+    Item_Place(&object->matrices[g_lightingBufferIndex], &object->position, object->height, yaw, object->scale);
 }
 
 extern s32 GetDirectoryEntry(s32 *, s32, s32);

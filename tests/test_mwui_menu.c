@@ -7,9 +7,6 @@
 #include <math.h>
 #include <string.h>
 
-/* Defined in the game's frontend data at this alignment, which the compiler must not assume to be wider. */
-extern _Alignas(8) unsigned char g_menuModelPreviewLighting[24];
-
 static int near(float a, float b)
 {
     return fabsf(a - b) < 1e-3f;
@@ -572,19 +569,8 @@ static void glass_panel(void)
                "glass never passes the widest a panel grows");
 }
 
-/** The lights of the 3D character preview: two ambient greys, two brighter light colours and the direction that shades the
- * bottom right of the model. */
-static void preview_lighting(void)
-{
-    static const unsigned char want[24] = {150, 150, 150, 0, 150, 150, 150, 0, 200, 200, 200, 0,
-                                           200, 200, 200, 0, 0,   0,   50,  0, 0,   0,   0,   0};
-    Test_Check(memcmp(g_menuModelPreviewLighting, want, sizeof want) == 0,
-               "the character preview keeps its subtle bottom right shading");
-}
-
 int main(void)
 {
-    preview_lighting();
     page_cells();
     square_page();
     glass_panel();

@@ -53,6 +53,14 @@ void Geometry_DrawResourceParts(void **resource, void *matrix, int segment, void
                                 const GeometryLook *look, GeometryPartFilter filter, void *context);
 
 /**
+ * Names the thing the following model draws show, so every picture between two built frames shows its bones between their
+ * last two poses. A draw with no owner stands in the pose of its built frame until the next one. An owner draws a model at
+ * one place in a frame, never the same model at two.
+ * @param owner Any address that stays with the thing, or null to end.
+ */
+void Geometry_PoseOwner(const void *owner);
+
+/**
  * Empties the model queue.
  */
 void Geometry_QueueReset(void);

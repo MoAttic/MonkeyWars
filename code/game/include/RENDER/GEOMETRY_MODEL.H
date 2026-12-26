@@ -45,7 +45,6 @@ typedef struct GeometryDraw {
     R_BlendMode blend;      /* blend of the part */
     bool blend_forced;      /* true to use blend, false to take it from the part flags */
     bool zbuffer;           /* depth test */
-    uint64_t owner;         /* interpolation owner key */
     uint64_t caster;        /* the body the part belongs to, which casts one shadow, or 0 to cast none */
     bool bright;            /* shows its own colours at full under the light of a level */
     uint32_t bake;          /* piece of the level's baked light, counted from 1, or 0 */

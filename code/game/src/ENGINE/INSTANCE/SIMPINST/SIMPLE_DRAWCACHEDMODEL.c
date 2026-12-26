@@ -63,18 +63,13 @@ void Simple_InitSimpleInstance(StaticObject *inst, CROMSimpleInstance *rec, s32 
     inst->cached = 0;
 }
 extern void **Simpinst_RequestModelVariant(StaticObject *, s32);
-extern void ScaleMatrixLocal(MatrixF *, f32, f32, f32);
-extern s32 Graphu64_LimitVectorLength(CVector3 *, f32);
-extern void TranslateMatrix(void *, f32, f32, f32);
-extern void SwapMatrixUpForward(MatrixF *);
-extern void Graphu64_ConvertMatrixToFixed(void *, void *);
 extern void Simpinst_SpawnModelEffect(StaticObject *, void **);
 #include "renderer/r_lights.h"
 #include "renderer/r_particle_lights.h"
-#include "renderer/r_interp.h"
+#include "RENDER/GEOMETRY_DRAWPARTS.H"
+#include "WORLD/BARREL_SPAWNACTOREFFECT_DATA.H"
 extern int InstHdr_GetActorType(void *prop);
 void Simple_DrawCachedModel(StaticObject *obj) {
-    MatrixF matrix;
     void **resource;
     Geometry_InvalidateMaterialKeys();
     TextLoad_ResetTextureCache();
@@ -82,24 +77,15 @@ void Simple_DrawCachedModel(StaticObject *obj) {
     if (resource == 0) {
         return;
     }
-    if (*((s32 *)(obj->type)) == 8) {
-        BuildYawMatrix(&matrix, g_world.elapsed);
-    } else {
-        BuildYawMatrix(&matrix, obj->angle);
-    }
-    ScaleMatrixLocal(&matrix, obj->scale, obj->scale, obj->scale);
-    Graphu64_LimitVectorLength(&obj->position, 20000.0f);
-    TranslateMatrix(&matrix, obj->position.x, obj->position.y + obj->height, obj->position.z);
-    SwapMatrixUpForward(&matrix);
-    Graphu64_ConvertMatrixToFixed(&matrix, obj->matrices[g_lightingBufferIndex]);
-    R_InterpGlobalRecord((uint64_t)(uintptr_t)obj, R_INTERP_SIMPLE, 0, (uint64_t)(uint32_t)obj->model,
-                         (uintptr_t)obj->matrices[g_lightingBufferIndex], (const float *)&matrix, R_INTERP_FLAG_NONE);
+    Simpinst_BuildObjectTransform(obj);
     if (*((s32 *)(obj->type)) != 12) {
+        Geometry_PoseOwner(obj);
         if (*((s32 *)(obj->type)) == 8) { /* a pickup, which is bright itself and gives no light and no shadow */
             Geometry_DrawPickupModel(resource, obj->matrices[g_lightingBufferIndex], obj->lights, obj->material);
         } else {
             Geometry_DrawModelResource(resource, obj->matrices[g_lightingBufferIndex], 0, obj->lights, 0, obj->material);
         }
+        Geometry_PoseOwner(NULL);
         if (!((uintptr_t)(obj->cached))) {
             Simpinst_SpawnModelEffect(obj, resource);
             ((obj->cached) = (void *)(uintptr_t)(1));

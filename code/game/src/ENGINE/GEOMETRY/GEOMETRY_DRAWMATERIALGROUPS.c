@@ -77,8 +77,7 @@ void Geometry_DrawMaterialGroups(void) {
         for (size_t i = 0; i < s_queue_count; ++i) {
             const QueuedDraw *q = &s_queue[i];
             GeometryDraw draw = {.matrix = q->matrix, .bones = q->bones != 0, .lights = q->lights, .lit = q->lit,
-                                 .variation = q->variation, .owner = 0, .level = q->level, .caster = q->caster,
-                                 .bake = q->bake};
+                                 .variation = q->variation, .level = q->level, .caster = q->caster, .bake = q->bake};
             Geometry_BlendCurrent(&draw);
             Geometry_DrawKeySweep(q->key, &draw, sweep, 0, 0);
         }

@@ -82,6 +82,8 @@ void Preview_SelectMatchingPreviewModel(ModelPreview *preview, s32 id, s32 extra
 #include "TYPES.H"
 #include "renderer/r_model.h"
 #include "PORT/GAME_FAIL.H"
+#include "PORT/PREVIEW_STAGE.H"
+#include "RENDER/GEOMETRY_DRAWPARTS.H"
 #include "motech/status.h"
 #include "motech/viewport.h"
 
@@ -185,8 +187,7 @@ static void draw_preview(ModelPreview *self, ActorDrawCallback *drawer) {
         draw->behavior.previousPosition = local20;
         /* The draw reads the lights at once, where the cartridge read them when its display list ran. So the lights of the
          * menu stand before the draw, and the pose takes none from the level, which would light it as the spot it is in. */
-        __builtin_memcpy(&draw->lighting[0], &g_menuModelPreviewLighting, sizeof(draw->lighting[0]));
-        __builtin_memcpy(&draw->lighting[1], &g_menuModelPreviewLighting, sizeof(draw->lighting[1]));
+        draw->lighting[0] = draw->lighting[1] = *Preview_StageLight();
         draw->flags |= PREVIEW_OWN_LIGHTS;
         /* Over a paused match the drawer builds the transform of an actor again, which drops the tilt put on it above. */
         ActorStateCallback *const build = draw->behavior.callback11C;
@@ -195,9 +196,11 @@ static void draw_preview(ModelPreview *self, ActorDrawCallback *drawer) {
         if (drawer != NULL) {
             draw->behavior.draw = drawer;
         }
+        Geometry_PoseOwner(self);
         Geometry_BeginModelBatch();
         Gobjinst_DrawVisibleCachedActor(draw, view);
         Geometry_FlushModelBatch();
+        Geometry_PoseOwner(NULL);
         draw->behavior.draw = own;
         draw->behavior.callback11C = build;
         g_geometryFogEffectEnabled = saved;

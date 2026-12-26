@@ -27,6 +27,7 @@ extern Shared_ParticleLighting g_playerModelLighting[];
 #include "motech/status.h"
 #include "qcommon/com_rng.h"
 #include "qcommon/com_threads.h"
+#include "renderer/r_interp.h"
 #include "renderer/r_model.h"
 #include "sys/sys_crash.h"
 #include "sys/sys_jobs.h"
@@ -473,6 +474,18 @@ static bool part_look(const Pack_Model *pack, const Pack_ModelPart *part, Geomet
     return result == GEOMETRY_LOOK_DRAW;
 }
 
+/** What the draws show now, or 0. */
+static uint64_t s_pose_owner;
+
+void Geometry_PoseOwner(const void *owner) { s_pose_owner = (uint64_t)(uintptr_t)owner; }
+
+/**
+ * Gives the key the poses of one model of the owner are published under: an owner may wear several models at once.
+ * @param key Cartridge source key of the model.
+ * @return The key, never 0.
+ */
+static uint64_t pose_key(uint32_t key) { return (s_pose_owner ^ (key * UINT64_C(0x9E3779B97F4A7C15))) | 1u; }
+
 /**
  * Draws one part of a loaded model through R_ModelDraw.
  * @param key Cartridge source key of a loaded model.
@@ -497,6 +510,7 @@ int Geometry_ModelDrawPart(uint32_t key, uint32_t part, const GeometryDraw *draw
         /* A portrait draws in the whole target, cut to its bay. Its parts keep one depth: the caller cleared it once. */
         state.scissor = g_selectPreviewState.scissor;
         state.overlay = g_selectPreviewState.overlay;
+        state.preview = true; /* a bay over a paused match takes no light of the level behind it */
     } else {
         const CameraViewState *active = Camera_ActiveViewState();
         if (active != NULL) {
@@ -513,7 +527,7 @@ int Geometry_ModelDrawPart(uint32_t key, uint32_t part, const GeometryDraw *draw
     memcpy(state.prim, look.prim, sizeof state.prim);
     memcpy(state.env, look.env, sizeof state.env);
     state.zbuffer = draw->zbuffer;
-    state.owner = draw->owner;
+    state.owner = s_pose_owner != 0 ? pose_key(key) : 0;
     state.caster = draw->caster;
     state.bake = draw->bake;
     state.bright = draw->bright;
@@ -544,6 +558,8 @@ int Geometry_ModelDrawPart(uint32_t key, uint32_t part, const GeometryDraw *draw
     for (uint32_t i = 0; i < wanted; ++i) {
         const uint8_t *record = (const uint8_t *)draw->matrix + (size_t)i * GEOMETRY_MATRIX_RECORD_BYTES;
         Graphu64_UnpackFixedMatrix(bones[i], (void *)record);
+        if (state.owner != 0)
+            R_InterpGlobalRecord(state.owner, R_INTERP_ACTOR_BONE, i, wanted, (uintptr_t)record, bones[i], R_INTERP_FLAG_NONE);
     }
     return R_ModelDraw(entry->handle, part, (const float (*)[16])bones, wanted, &state);
 }

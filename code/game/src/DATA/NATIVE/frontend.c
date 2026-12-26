@@ -11,11 +11,6 @@ int g_controllerPakChannelStatuses[4];
 
 float g_matchResult5027TextEu = 0.00350000011f;
 float g_matchResult5011TextEu = 12.0f;
-_Alignas(8) unsigned char g_menuModelPreviewLighting[24] = {
-    150, 150, 150, 0, 150, 150, 150, 0,
-    200, 200, 200, 0, 200, 200, 200, 0,
-    0, 0, 50, 0, 0, 0, 0, 0,
-};
 struct TextEntry g_focusUnlockEntries[] = {
     {513, (void *)&(const char *){"ACHIEVEMENT ON PROVING GROUNDS"}},
     {514, (void *)&(const char *){"ACHIEVEMENT ON BASIC TRAINING"}},

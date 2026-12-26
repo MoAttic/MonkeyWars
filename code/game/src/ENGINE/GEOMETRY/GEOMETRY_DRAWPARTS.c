@@ -100,7 +100,7 @@ void Geometry_DrawResourceParts(void **resource, void *matrix, int segment, void
         return;
     const uint32_t key = Geometry_ModelBlockKey(*resource);
     GeometryDraw draw = {.matrix = matrix, .bones = segment != 0, .lights = lights, .variation = variation,
-                         .look = look, .owner = 0, .caster = (uint64_t)(uintptr_t)matrix};
+                         .look = look, .caster = (uint64_t)(uintptr_t)matrix};
     Geometry_BlendCurrent(&draw);
     for (int sweep = 0; sweep < 3; ++sweep)
         Geometry_DrawKeySweep(key, &draw, sweep, filter, context);

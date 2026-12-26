@@ -1,12 +1,12 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# A menu fighter is drawn under the lights of the menu, over a paused match too. The real preview unit and the real frontend
-# data run. The actor and the renderer are faked.
+# A menu fighter is drawn under the lights of the menu, over a paused match too. The real preview unit and the real light
+# run. The actor and the renderer are faked.
 if(NOT CMAKE_SIZEOF_VOID_P EQUAL 8 OR NOT TARGET motech_core)
     return()
 endif()
 set(units
     "${PROJECT_SOURCE_DIR}/code/game/src/FRONTEND/PREVIEW/FRONTEND_DRAWMODELPREVIEW.c"
-    "${PROJECT_SOURCE_DIR}/code/game/src/DATA/NATIVE/frontend.c")
+    "${PROJECT_SOURCE_DIR}/code/game/src/FRONTEND/PREVIEW/PREVIEW_STAGE.c")
 set_source_files_properties(${units} PROPERTIES COMPILE_OPTIONS "-w")
 add_executable(test_model_preview test_model_preview.c ${units})
 target_compile_features(test_model_preview PRIVATE c_std_23)
@@ -20,6 +20,6 @@ if(APPLE)
 else()
     target_link_options(test_model_preview PRIVATE -Wl,--gc-sections)
 endif()
-target_link_libraries(test_model_preview PRIVATE motech_core motech_pack motech_ui motech_render motech_input motech_viewport m)
+target_link_libraries(test_model_preview PRIVATE motech_core motech_pack motech_ui motech_render motech_input motech_viewport motech_interp m)
 add_test(NAME model_preview COMMAND test_model_preview)
 set_tests_properties(model_preview PROPERTIES LABELS unit TIMEOUT 10)

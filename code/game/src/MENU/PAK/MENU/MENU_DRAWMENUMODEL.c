@@ -51,6 +51,11 @@ void Menu_DrawLayeredMenuText(MenuBuildEntry *entry, CItemInfo *placed, CItemInf
 #include "COMMON/OBJECTRECAT28.H"
 #include "renderer/r_model.h"
 #include "COMMON/MATH_HELPERS.H"
+#include "PORT/PREVIEW_STAGE.H"
+#include "RENDER/GEOMETRY_DRAWPARTS.H"
+
+/** Radians the pulse of the selected model moves on in one built frame. */
+static constexpr f32 PULSE_RATE = 10.0f * RW_PI_F6 / 180.0f;
 typedef struct PakModelDefinition {
     s32 kind, model, variant;
     CVector3 offset, scale;
@@ -59,7 +64,6 @@ typedef struct PakModelDefinition {
 #include "MENU/MENU_BUILD_STATE.H"
 #include "COMMON/MENU_ITEM_METRICS.H"
 extern s32 g_lightingBufferIndex, g_hudReferenceViewportWidth, g_gameLoopFrameCount;
-extern f32 literals_Scene_GetPlatformRoutePoint;
 extern void Bound_DrawActorWithRedMenuEffect(struct LevelActor *levelActor,
                                              struct Dest *behavior,
                                              struct ActorRenderSettings *settings);
@@ -109,7 +113,7 @@ void Menu_DrawMenuModel(MenuBuildEntry *entry, CItemInfo *cursor, CItemInfo *unu
     PreviewWidget *link;
     f32 ratioX;
     f32 ratioY;
-    f32 wobble, opacity;
+    f32 opacity;
     memset(&zero, 0, 12);
     selectedWidget = ((MenuCharacterPreviewState *)(entry->extra));
     if (selectedWidget == 0) return;
@@ -146,11 +150,15 @@ void Menu_DrawMenuModel(MenuBuildEntry *entry, CItemInfo *cursor, CItemInfo *unu
                          ((MenuModelScreen *)(context->context))->heading + RW_PI_F6, placed, 0,
                          def->scale, zero);
         Gobjinst_DispatchActorTypeUpdate(draw);
+        widget->spinStart = (u32)g_gameLoopFrameCount;
         entry->flags |= 0x2000000u;
     }
-    wobble = sinf((f32)(u32)((u32)g_gameLoopFrameCount * 10U) * (RW_PI_F6 / 180.0f)) + 1.0f;
+    /* The first picture of the model has turned one step. */
+    const PreviewSpinPose spin = Preview_StageSpin((PreviewSpinRate){.turn = def->rotationSpeed},
+                                                   (u32)g_gameLoopFrameCount - widget->spinStart + 1.0);
+    const f32 pulse = Preview_StageSpin((PreviewSpinRate){.wobble = PULSE_RATE}, (u32)g_gameLoopFrameCount).wave + 1.0f;
     opacity = context->openA * context->openB;
-    g_menuTintAlpha = (s32)(opacity * (wobble * 50.0f + 50.0f));
+    g_menuTintAlpha = (s32)(opacity * (pulse * 50.0f + 50.0f));
     if (context->selected == cursor->entryIndex) {
         ((draw->behavior.draw) = (Bound_DrawActorWithRedMenuEffect));
 #line 211
@@ -175,12 +183,14 @@ void Menu_DrawMenuModel(MenuBuildEntry *entry, CItemInfo *cursor, CItemInfo *unu
     draw->position0 = placed;
     draw->behavior.previousPosition = placed;
     Gobjinst_UpdateActorRootDisplacement(draw);
-    draw->yaw = draw->yaw + def->rotationSpeed * literals_Scene_GetPlatformRoutePoint;
+    draw->yaw = ((MenuModelScreen *)(context->context))->heading + RW_PI_F6 + spin.turn;
     draw->position0 = placed;
     draw->behavior.previousPosition = placed;
+    Geometry_PoseOwner(widget);
     Geometry_BeginModelBatch();
     Gobjinst_DrawVisibleCachedActor(draw, ((MenuModelScreen *)(context->context)));
     Geometry_FlushModelBatch();
+    Geometry_PoseOwner(NULL);
 }
 
 #include "MENU/OBJECT1C8.H"

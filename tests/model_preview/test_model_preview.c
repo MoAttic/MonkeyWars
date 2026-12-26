@@ -27,8 +27,9 @@ s32 g_geometryFogEffectEnabled = 1;
 float g_frameElapsedTime;
 s32 g_gameLoopFrameCount;
 
-static const unsigned char k_menu_lights[24] = {150, 150, 150, 0, 150, 150, 150, 0, 200, 200, 200, 0,
-                                                200, 200, 200, 0, 0,   0,   50,  0, 0,   0,   0,   0};
+static const unsigned char k_menu_lights[24] = {68,  74,  84,  0, 68, 74,           84, 0, 180, 170, 156, 0,
+                                                180, 170, 156, 0, 48, (u8)(s8)-66, 88, 0, 0,   0,   0,   0};
+static const void *s_owner;
 static int s_draws, s_built, s_tilted;
 
 _Noreturn void G_Fatal(const char *format, ...) {
@@ -66,6 +67,11 @@ void Geometry_InitializeModelRenderState(void) {
 }
 
 void Geometry_BeginModelBatch(void) {
+}
+
+void Geometry_PoseOwner(const void *owner);
+void Geometry_PoseOwner(const void *owner) {
+    s_owner = owner;
 }
 
 void Geometry_FlushModelBatch(void) {
@@ -109,6 +115,7 @@ s32 Gobjinst_DrawVisibleCachedActor(void *actor, void *camera) {
         model->behavior.callback11C(model, (struct Dest *)&model->behavior);
     }
     Test_Check(s_tilted == 1, "the fighter keeps its tilt");
+    Test_Check(s_owner != NULL, "the poses of the fighter have an owner");
     Test_Check(((u32)model->flags & (u32)OWN_LIGHTS) != 0u, "the pose samples no light from the level");
     for (int i = 0; i < 2; i++) {
         Test_Check(memcmp(&model->lighting[i], k_menu_lights, sizeof k_menu_lights) == 0, "the lights of the menu stand before the draw");
@@ -135,6 +142,7 @@ int main(void) {
             s_draws = s_built = 0;
             Preview_DrawModelPreview(&fighter);
             Test_Check(s_draws == 1 && s_built == 1, "one draw, and its transform is built once");
+            Test_Check(s_owner == NULL, "the owner ends with the draw");
             Test_Check(g_gameSession.clockPaused == paused && g_frameElapsedTime == 0.0f, "the clock of the match is left alone");
             Test_Check(fighter.sub190.behavior.callback11C == build && g_geometryFogEffectEnabled == 1, "the actor gets its builder back");
         }

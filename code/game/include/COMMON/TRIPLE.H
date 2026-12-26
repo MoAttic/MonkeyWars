@@ -678,7 +678,6 @@ extern float g_menuPanelCloseRate;
 extern const float g_menuCenterFraction;
 extern int g_secondaryDisplayListCapacity;
 extern int g_combineBoundImagePixelType;
-extern Box g_menuModelPreviewLighting;
 extern int g_resultAchievementBadgeImages[];
 extern float k_setupPulsePhaseScale;
 extern float k_setupPulseAlphaAmplitude;

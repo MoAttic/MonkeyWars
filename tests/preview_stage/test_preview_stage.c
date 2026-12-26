@@ -1,0 +1,169 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/*
+ * The light and the spin of the 3D previews. The defects this guards against are a key light from above or from the wrong
+ * side of the mirrored picture, a spin that depends on the rate of the ticks or the pictures, and an item that is placed
+ * in another way than the pickups of a level.
+ */
+#include <math.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "PORT/GAME_FAIL.H"
+#include "PORT/PREVIEW_STAGE.H"
+#include "WORLD/SPINNING_ITEM.H"
+#include "ui/preview_light.h"
+
+#include "../test_check.h"
+#include "../test_matrix.h"
+
+/** Degrees the spin turns and wobbles in a second. */
+static constexpr double TURN = 150.0, WOBBLE = 300.0;
+static constexpr double DEGREE = PREVIEW_FULL_TURN / 360.0;
+static const PreviewSpinRate k_rate = {.turn = TURN * DEGREE, .wobble = WOBBLE * DEGREE};
+
+static f32 s_yaw, s_scale[3], s_place[3];
+static int s_masks;
+
+_Noreturn void G_Fatal(const char *format, ...) {
+    Test_Check(false, format);
+    abort();
+}
+
+void BuildYawMatrix(void *matrix, f32 yaw);
+void BuildYawMatrix(void *matrix, f32 yaw) {
+    memset(matrix, 0, 16 * sizeof(f32));
+    s_yaw = yaw;
+}
+void MatrixFromQuaternion(void *quaternion, void *matrix);
+void MatrixFromQuaternion(void *quaternion, void *matrix) {
+    (void)quaternion;
+    memset(matrix, 0, 16 * sizeof(f32));
+}
+void ScaleMatrixLocal(void *matrix, f32 x, f32 y, f32 z);
+void ScaleMatrixLocal(void *matrix, f32 x, f32 y, f32 z) {
+    (void)matrix;
+    s_scale[0] = x, s_scale[1] = y, s_scale[2] = z;
+}
+void TranslateMatrix(void *matrix, f32 x, f32 y, f32 z);
+void TranslateMatrix(void *matrix, f32 x, f32 y, f32 z) {
+    (void)matrix;
+    s_place[0] = x, s_place[1] = y, s_place[2] = z;
+}
+void SwapMatrixUpForward(void *matrix);
+void SwapMatrixUpForward(void *matrix) { (void)matrix; }
+void Graphu64_ConvertMatrixToFixed(void *matrix, void *record);
+void Graphu64_ConvertMatrixToFixed(void *matrix, void *record) {
+    (void)matrix;
+    (void)record;
+}
+s32 Graphu64_LimitVectorLength(void *vector, f32 longest);
+s32 Graphu64_LimitVectorLength(void *vector, f32 longest) {
+    (void)vector;
+    (void)longest;
+    return 0;
+}
+void Geometry_DrawIntensityMask(void *record, s32 pass, u32 alpha);
+void Geometry_DrawIntensityMask(void *record, s32 pass, u32 alpha) {
+    (void)record;
+    (void)pass;
+    (void)alpha;
+    ++s_masks;
+}
+
+/** The distance between two angles the short way round. */
+static double apart(double a, double b) { return fabs(remainder(a - b, PREVIEW_FULL_TURN)); }
+
+/** The key stands below, left and in front of the model as the viewer sees it. */
+static void check_light(void) {
+    const Shared_ParticleLighting *light = Preview_StageLight();
+    /* The front of a model faces +z and the camera mirrors the picture, so its right in the picture is -x. */
+    const float front = (float)light->direction[2] / 120.0f, up = (float)light->direction[1] / 120.0f;
+    const float right = -(float)light->direction[0] / 120.0f;
+    Test_Check(fabsf(front - 0.73f) < 0.01f && fabsf(up + 0.55f) < 0.01f && fabsf(right + 0.40f) < 0.01f,
+               "the key comes from the lower left front");
+    Test_Check(light->direction[0] == 48 && light->direction[1] == -66 && light->direction[2] == 88, "the direction bytes");
+    static const u8 ambient[3] = {68, 74, 84}, diffuse[3] = {180, 170, 156};
+    Test_Check(memcmp(light->ambient, ambient, 3) == 0 && memcmp(light->ambientCopy, ambient, 3) == 0, "the cool fill");
+    Test_Check(memcmp(light->diffuse, diffuse, 3) == 0 && memcmp(light->diffuseCopy, diffuse, 3) == 0, "the warm key");
+    for (int i = 0; i < 3; ++i)
+        Test_Check(ambient[i] + diffuse[i] < 255, "a white face never clips");
+    Test_Check(fabsf(motech_vec3_length(preview_light().to_light) - 1.0f) < 1e-6f, "the preset has unit length");
+}
+
+/** Ticks of a rate stand after three seconds where one step of three seconds stands. */
+static int check_ticks(const TestMatrixRate *rate, void *user) {
+    PreviewSpinState state = {0};
+    (void)user;
+    const int hz = (int)rate->hz;
+    for (int tick = 0; tick < 3 * hz; ++tick)
+        Test_Check(preview_spin_step(&state, &k_rate, 1.0 / hz), "a tick steps");
+    Test_Check(apart(state.turn, 3.0 * k_rate.turn) < 1e-8 && apart(state.wobble, 3.0 * k_rate.wobble) < 1e-8,
+               "the spin does not depend on the tick rate");
+    return 0;
+}
+
+/** Pictures at every rate over the built frames of the game turn evenly, over the wrap of the angle too. */
+static int check_pictures(const TestMatrixRate *rate, void *user) {
+    const double dt = 1.0 / 30.0;
+    PreviewSpinState prev = {0}, curr = {0};
+    (void)user;
+    Test_Check(preview_spin_step(&curr, &k_rate, dt), "the first tick steps");
+    int tick = 0;
+    for (int picture = 0; picture < (int)rate->hz; ++picture) {
+        const double now = (double)picture / (double)rate->hz;
+        while (now >= (tick + 1) * dt) {
+            ++tick;
+            prev = curr;
+            Test_Check(preview_spin_step(&curr, &k_rate, dt), "a tick steps");
+        }
+        PreviewSpinPose pose;
+        Test_Check(preview_spin_sample(&prev, &curr, fmin(now / dt - tick, 1.0), &pose), "a picture samples");
+        Test_Check(apart((double)pose.turn, now * k_rate.turn) < 1e-5, "the turn is even");
+        Test_Check(fabs((double)pose.wave - sin(now * k_rate.wobble)) < 1e-5, "the wobble is even");
+    }
+    return 0;
+}
+
+/** What a spin refuses leaves its result alone. */
+static void check_refusals(void) {
+    PreviewSpinState state = {.turn = 1.0, .wobble = 2.0};
+    PreviewSpinPose pose = {.turn = 5.0f, .wave = 6.0f};
+    const PreviewSpinRate bad = {.turn = NAN};
+    Test_Check(!preview_spin_step(&state, &k_rate, -0.1) && !preview_spin_step(&state, &k_rate, NAN) &&
+                   !preview_spin_step(&state, &bad, 1.0) && !preview_spin_step(NULL, &k_rate, 1.0) &&
+                   !preview_spin_step(&state, NULL, 1.0) && state.turn == 1.0 && state.wobble == 2.0,
+               "a bad step is refused");
+    Test_Check(!preview_spin_sample(&state, &state, 1.5, &pose) && !preview_spin_sample(NULL, &state, 0.5, &pose) &&
+                   !preview_spin_sample(&state, NULL, 0.5, &pose) && !preview_spin_sample(&state, &state, 0.5, NULL) &&
+                   pose.turn == 5.0f && pose.wave == 6.0f,
+               "a bad sample is refused");
+}
+
+/** An item stands where it is told, and its shadow shrinks to nothing with its height. */
+static void check_item(void) {
+    char record[64];
+    CVector3 place = {1.0f, 2.0f, 3.0f};
+    Item_Place(record, &place, 4.0f, 0.5f, 0.35f);
+    Test_Check(s_yaw == 0.5f && s_scale[0] == 0.35f && s_scale[2] == 0.35f, "the item turns and scales");
+    Test_Check(s_place[0] == 1.0f && s_place[1] == 6.0f && s_place[2] == 3.0f && place.y == 2.0f, "the item floats over its place");
+    const CQuatern level = {0.0f, 0.0f, 0.0f, 1.0f};
+    float last = INFINITY;
+    for (int height = 0; height <= 60; height += 10) {
+        Item_DrawShadow(record, level, place, 10.0f, (f32)height);
+        Test_Check(s_scale[0] == s_scale[2] && s_scale[1] == 1.0f && s_scale[0] <= last && s_scale[0] >= 0.0f, "the shadow shrinks");
+        last = s_scale[0];
+    }
+    Test_Check(last == 0.0f && s_masks == 7, "a high item has no shadow");
+    Item_DrawShadow(record, level, place, 10.0f, -5.0f);
+    Test_Check(s_scale[0] == 5.0f, "an item under its ground casts the full shadow");
+}
+
+int main(void) {
+    check_light();
+    Test_Check(TestMatrix_EachRate(check_ticks, NULL) == 0 && TestMatrix_EachRate(check_pictures, NULL) == 0, "every rate");
+    check_refusals();
+    const PreviewSpinPose pose = Preview_StageSpin(k_rate, 100.0);
+    Test_Check(apart((double)pose.turn, 100.0 * k_rate.turn) < 1e-5, "the spin of the stage is the shared one");
+    check_item();
+    return 0;
+}

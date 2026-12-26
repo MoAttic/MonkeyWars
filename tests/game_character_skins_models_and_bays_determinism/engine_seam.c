@@ -502,6 +502,11 @@ void Geometry_InitializeModelRenderState(void) {}
 void Geometry_BeginModelBatch(void);
 void Geometry_BeginModelBatch(void) {}
 
+void Geometry_PoseOwner(const void *owner);
+void Geometry_PoseOwner(const void *owner) {
+    (void)owner;
+}
+
 void Geometry_FlushModelBatch(void);
 void Geometry_FlushModelBatch(void) {}
 

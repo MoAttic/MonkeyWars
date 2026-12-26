@@ -3,7 +3,8 @@
 # with their sections.
 set(game "${PROJECT_SOURCE_DIR}/code/game/src")
 set(effect_room_units "${game}/ENGINE/GAMEFLOW/GAMEFLOW.c" "${game}/ENGINE/INSTANCE/INSTHDR/INSTHDR.c"
-    "${game}/ENGINE/INSTANCE/SIMPINST/BARREL_SPAWNACTOREFFECT_DATA.c" "${game}/AI/PLAYER/PLAYER_GETAMMOCAPACITY.c")
+    "${game}/ENGINE/INSTANCE/SIMPINST/BARREL_SPAWNACTOREFFECT_DATA.c"
+    "${game}/ENGINE/INSTANCE/SIMPINST/SPINNING_ITEM.c" "${game}/AI/PLAYER/PLAYER_GETAMMOCAPACITY.c")
 set_source_files_properties(${effect_room_units} PROPERTIES
     INCLUDE_DIRECTORIES "${PROJECT_SOURCE_DIR}/code/game/include")
 add_executable(test_effect_room test_effect_room.c ${effect_room_units})

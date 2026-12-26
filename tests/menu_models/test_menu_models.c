@@ -39,7 +39,6 @@
 #include "../test_check.h"
 
 /* Defined in the game's frontend data at this alignment, which the compiler must not assume to be wider. */
-extern _Alignas(8) unsigned char g_menuModelPreviewLighting[24];
 
 R_ModelState g_selectPreviewState;
 MoTechSubViewportFit g_selectPreviewFit;
@@ -509,8 +508,6 @@ static void check_window(void) {
  * @return 0 when every check passed
  */
 int main(void) {
-    static const unsigned char lighting[24] = {150, 150, 150, 0, 150, 150, 150, 0, 200, 200, 200, 0,
-                                               200, 200, 200, 0, 0,   0,   50,  0, 0,   0,   0,   0};
     static const uint32_t sizes[][2] = {{20000, 10984}, {1337, 777}, {419, 1999}, {1920, 1080}};
 
     for (int wide = 0; wide < 2; wide++) {
@@ -536,7 +533,5 @@ int main(void) {
         Menu_DrawModels();
         Test_Check(s_draws == 0, "a window with no pixel on a side draws no model");
     }
-    Test_Check(memcmp(g_menuModelPreviewLighting, lighting, sizeof lighting) == 0,
-               "the menu preview lights keep their shading from the bottom right");
     return 0;
 }

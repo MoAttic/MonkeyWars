@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
  * @file fighter_doll.c
- * @brief The ragdolls of pack characters. Each bone of the doll is a capsule from its joint to its
- * end. The joint frames come from the rest pose, so the limits of ragdoll.json are measured from
+ * @brief The ragdolls of pack characters. Each bone of the doll is the box around the skin it
+ * carries. The joint frames come from the rest pose, so the limits of ragdoll.json are measured from
  * rest and not from the pose of death. Ragdoll i has group bit i and its ground group bit 8 + i,
  * and each has only the other in its mask.
  */
@@ -83,14 +83,6 @@ static MoTechQuat turn_between(MoTechVec3 from, MoTechVec3 to, MoTechVec3 side) 
         motech_quat(axis.x, axis.y, axis.z, 1.0f + motech_vec3_dot(from, to)));
 }
 
-/* The body of a bone in the space of its joint: the middle of the capsule, with y along it. */
-static MoTechPose bone_body(const Pack_DollBone *bone) {
-    const MoTechQuat turn =
-        turn_between(motech_vec3(0.0f, 1.0f, 0.0f), motech_vec3_normalize(bone->end),
-                     motech_vec3(1.0f, 0.0f, 0.0f));
-    return (MoTechPose){motech_vec3_scale(bone->end, 0.5f), turn};
-}
-
 /* The joint between a bone and its parent, taken from the rest pose into the space of both bodies.
  */
 static void joint_frames(const Pack_Fighter *source, const Pack_DollBone *bone,
@@ -101,8 +93,8 @@ static void joint_frames(const Pack_Fighter *source, const Pack_DollBone *bone,
     const MoTechVec3 axis = motech_vec3_normalize(motech_quat_rotate(rest.rotation, local));
     const MoTechPose frame = {rest.position, turn_between(motech_vec3(1.0f, 0.0f, 0.0f), axis,
                                                           motech_vec3(0.0f, 1.0f, 0.0f))};
-    out->parent_frame = relative(compose(source->bind[parent->joint], bone_body(parent)), frame);
-    out->child_frame = relative(compose(rest, bone_body(bone)), frame);
+    out->parent_frame = relative(compose(source->bind[parent->joint], parent->box), frame);
+    out->child_frame = relative(compose(rest, bone->box), frame);
 }
 
 static bool source_ok(const Pack_Fighter *source) {
@@ -127,9 +119,8 @@ static int describe(const FighterFall *fall, size_t slot, MoTechRagdollJoint *jo
     MoTechPose previous[MOTECH_RAGDOLL_MAX_JOINTS], current[MOTECH_RAGDOLL_MAX_JOINTS];
     for (uint32_t i = 0; i < source->bone_count; i++) {
         const Pack_DollBone *bone = &source->bones[i];
-        const MoTechPose body = bone_body(bone);
-        previous[i] = compose(fall->previous[bone->joint], body);
-        current[i] = compose(fall->current[bone->joint], body);
+        previous[i] = compose(fall->previous[bone->joint], bone->box);
+        current[i] = compose(fall->current[bone->joint], bone->box);
         joints[i] = (MoTechRagdollJoint){
             .bone = source->joints[bone->joint].name,
             .parent = bone->parent,
@@ -138,10 +129,9 @@ static int describe(const FighterFall *fall, size_t slot, MoTechRagdollJoint *jo
             .twist_min = bone->twist_min,
             .twist_max = bone->twist_max,
             .friction_torque = JOINT_FRICTION,
-            /* a bone no longer than it is thick has no middle part, and a capsule needs one */
-            .body = {.shape = bone->half_length > 0.0f ? MOTECH_SHAPE_CAPSULE : MOTECH_SHAPE_SPHERE,
+            .body = {.shape = MOTECH_SHAPE_BOX,
                      .motion = MOTECH_MOTION_FREE,
-                     .size = {bone->radius, bone->half_length, 0.0f},
+                     .size = bone->half,
                      .rotation = motech_quat_identity(),
                      .mass = bone->mass,
                      .friction = FRICTION,
@@ -164,28 +154,15 @@ static int describe(const FighterFall *fall, size_t slot, MoTechRagdollJoint *jo
     return motech_ragdoll_validate(&desc);
 }
 
-/* A joint without a bone follows the nearest bone above it, and one above the whole doll follows
- * the root bone. */
+/* Each joint of the skeleton follows the bone that carries it. */
 static void seat_riders(FighterDoll *doll, const FighterFall *fall) {
     const Pack_Fighter *source = fall->source;
-    int own[MOTECH_SKELETON_MAX_JOINTS];
+    uint32_t carriers[MOTECH_SKELETON_MAX_JOINTS];
+    Pack_FighterCarriers(source, carriers);
     for (uint32_t j = 0; j < source->joint_count; j++) {
-        own[j] = -1;
-    }
-    for (uint32_t i = 0; i < source->bone_count; i++) {
-        own[source->bones[i].joint] = (int)i;
-    }
-    for (uint32_t j = 0; j < source->joint_count; j++) {
-        const int32_t parent = source->joints[j].parent;
-        if (own[j] < 0 && parent >= 0) {
-            own[j] = own[parent];
-        }
-    }
-    for (uint32_t j = 0; j < source->joint_count; j++) {
-        const uint32_t bone = own[j] < 0 ? 0u : (uint32_t)own[j];
-        const Pack_DollBone *ridden = &source->bones[bone];
-        const MoTechPose body = compose(fall->current[ridden->joint], bone_body(ridden));
-        doll->riders[j] = (Rider){relative(body, fall->current[j]), bone};
+        const Pack_DollBone *ridden = &source->bones[carriers[j]];
+        const MoTechPose body = compose(fall->current[ridden->joint], ridden->box);
+        doll->riders[j] = (Rider){relative(body, fall->current[j]), carriers[j]};
     }
 }
 
@@ -344,8 +321,8 @@ int FighterDoll_Drive(FighterDoll *doll, const MoTechQuat *turns, size_t joint_c
             continue;
         }
         const Pack_DollBone *parent = &source->bones[bone->parent];
-        const MoTechQuat up = motech_quat_mul(whole[parent->joint], bone_body(parent).rotation);
-        const MoTechQuat down = motech_quat_mul(whole[bone->joint], bone_body(bone).rotation);
+        const MoTechQuat up = motech_quat_mul(whole[parent->joint], parent->box.rotation);
+        const MoTechQuat down = motech_quat_mul(whole[bone->joint], bone->box.rotation);
         targets[i] = motech_quat_normalize(motech_quat_mul(motech_quat_inverse(up), down));
     }
     const MoTechRagdollDrive drive = {targets,     strengths,     source->bone_count,

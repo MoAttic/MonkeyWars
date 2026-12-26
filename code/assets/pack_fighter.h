@@ -34,8 +34,10 @@ typedef struct Pack_DollBone {
     uint32_t joint; /* index into joints */
     int32_t parent; /* index into bones, -1 for the root */
     uint32_t kind;  /* MoTechJointKind */
-    float radius, half_length, mass, swing, twist_min, twist_max, strength;
-    MoTechVec3 end;   /* the other end of the capsule, in the space of the joint. The first end is the joint itself */
+    float mass, swing, twist_min, twist_max, strength;
+    MoTechVec3 end;   /* the far end of the bone, in the space of the joint. The near end is the joint itself */
+    MoTechPose box;   /* the box around the bone and all the skin it carries, in the space of the joint */
+    MoTechVec3 half;  /* half the sides of that box */
     MoTechVec3 hinge; /* the unit axis a hinge turns around, in the space of the joint */
 } Pack_DollBone;
 typedef struct Pack_Fighter {
@@ -50,6 +52,23 @@ typedef struct Pack_Fighter {
     Pack_Model model;   /* its bind holds the inverse bind matrices */
     void *storage;      /* names and keys, one block */
 } Pack_Fighter;
+/**
+ * Finds the bone that carries each joint: the nearest one at or above it, and the root bone for a joint above the doll.
+ * @param fighter The fighter, with its joints and bones.
+ * @param out Receives an index into bones for each joint, room for joint_count.
+ */
+static inline void Pack_FighterCarriers(const Pack_Fighter *fighter, uint32_t *out)
+{
+    const uint32_t none = fighter->bone_count;
+    for (uint32_t j = 0; j < fighter->joint_count; ++j) out[j] = none;
+    for (uint32_t i = 0; i < fighter->bone_count; ++i) out[fighter->bones[i].joint] = i;
+    for (uint32_t j = 0; j < fighter->joint_count; ++j) {
+        const int32_t parent = fighter->joints[j].parent;
+        if (out[j] == none && parent >= 0) out[j] = out[parent];
+    }
+    for (uint32_t j = 0; j < fighter->joint_count; ++j)
+        if (out[j] == none) out[j] = 0;
+}
 int Pack_FighterLoad(const MoTechVfs *vfs, const Pack_Character *character, Pack_Fighter *out, char *why, size_t capacity);
 void Pack_FighterFree(Pack_Fighter *fighter);
 /* The part of a Pack_AdditiveCheckFn that looks at characters. It loads each one of the pack and frees it. */

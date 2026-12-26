@@ -111,18 +111,18 @@ static inline void FighterFixture_Clips(FighterFixture *f) {
 }
 
 static inline Pack_DollBone FighterFixture_Bone(uint32_t joint, int32_t parent, uint32_t kind,
-                                                float end, float radius, float mass) {
+                                                float end, float thick, float mass) {
     return (Pack_DollBone){.joint = joint,
                            .parent = parent,
                            .kind = kind,
-                           .radius = radius,
-                           .half_length = fabsf(end) / 2.0f,
                            .mass = mass,
                            .swing = 0.6f,
                            .twist_min = -1.0f,
                            .twist_max = 1.0f,
                            .strength = 1.0f,
                            .end = {0.0f, end, 0.0f},
+                           .box = {{0.0f, end / 2.0f, 0.0f}, {0.0f, 0.0f, 0.0f, 1.0f}},
+                           .half = {thick, fabsf(end) / 2.0f, thick},
                            .hinge = {1.0f, 0.0f, 0.0f}};
 }
 

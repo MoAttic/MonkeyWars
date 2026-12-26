@@ -40,19 +40,19 @@ typedef struct Scout {
     Pack_Fighter fighter;
 } Scout;
 
-static Pack_DollBone bone(uint32_t joint, int32_t parent, uint32_t kind, float end, float radius,
+static Pack_DollBone bone(uint32_t joint, int32_t parent, uint32_t kind, float end, float thick,
                           float mass) {
     return (Pack_DollBone){.joint = joint,
                            .parent = parent,
                            .kind = kind,
-                           .radius = radius,
-                           .half_length = fabsf(end) / 2.0f,
                            .mass = mass,
                            .swing = 0.6f,
                            .twist_min = -1.0f,
                            .twist_max = 1.0f,
                            .strength = 1.0f,
                            .end = {0.0f, end, 0.0f},
+                           .box = {{0.0f, end / 2.0f, 0.0f}, {0.0f, 0.0f, 0.0f, 1.0f}},
+                           .half = {thick, fabsf(end) / 2.0f, thick},
                            .hinge = {1.0f, 0.0f, 0.0f}};
 }
 
@@ -72,9 +72,6 @@ static void make_scout(Scout *scout) {
     scout->bones[2] = bone(HEAD, 1, MOTECH_JOINT_BALL, 0.2f, 0.09f, 5.0f);
     scout->bones[3] = bone(LEG_LEFT, 0, MOTECH_JOINT_HINGE, -0.8f, 0.08f, 8.0f);
     scout->bones[4] = bone(LEG_RIGHT, 0, MOTECH_JOINT_BALL, -0.8f, 0.08f, 8.0f);
-    /* a pack may give a bone no middle part, as it does for a pelvis, a head, a hand or a foot */
-    scout->bones[2].half_length = 0.0f;
-    scout->bones[0].half_length = 0.0f;
     scout->fighter.joints = scout->joints;
     scout->fighter.joint_count = JOINTS;
     scout->fighter.bind = scout->bind;
@@ -123,6 +120,24 @@ static bool same_places(const MoTechPose *a, const MoTechPose *b) {
     return true;
 }
 
+/* The boxes hold all the skin, so a fighter lies on the floor when its lowest corner does. */
+static void lies_on_the_floor(const Scout *scout, const MoTechPose joints[JOINTS]) {
+    float lowest = INFINITY;
+    for (int i = 0; i < BONES; i++) {
+        const Pack_DollBone *part = &scout->bones[i];
+        const MoTechPose *joint = &joints[part->joint];
+        for (unsigned c = 0; c < 8; c++) {
+            const MoTechVec3 corner = motech_vec3((c & 1u) != 0 ? part->half.x : -part->half.x,
+                                                  (c & 2u) != 0 ? part->half.y : -part->half.y,
+                                                  (c & 4u) != 0 ? part->half.z : -part->half.z);
+            const MoTechVec3 local = motech_vec3_add(
+                part->box.position, motech_quat_rotate(part->box.rotation, corner));
+            lowest = fminf(lowest, joint->position.y + motech_quat_rotate(joint->rotation, local).y);
+        }
+    }
+    CHECK(lowest > -0.03f && lowest < 0.03f);
+}
+
 /* Three seconds of a fall: half a second driven, then limp. */
 static void fall_to_rest(const MoTechPhysicsApi *api, const Scout *scout, MoTechPose out[JOINTS]) {
     FighterDolls *dolls = nullptr;
@@ -144,6 +159,7 @@ static void fall_to_rest(const MoTechPhysicsApi *api, const Scout *scout, MoTech
         CHECK(out[j].position.y > 0.0f);
         CHECK(between(out[j].position, before[j].position) / TICK < 0.1f);
     }
+    lies_on_the_floor(scout, out);
     /* a joint without a bone rides on the bone above it, the root on the root bone */
     CHECK(fabsf(between(out[ROOT].position, out[HIPS].position) - 1.0f) < 0.001f);
     CHECK(fabsf(between(out[FOOT_LEFT].position, out[LEG_LEFT].position) - 0.8f) < 0.001f);

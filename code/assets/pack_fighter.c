@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /*
  * The reader of one pack character: data/<pack>/<id>/rig.json, clips.json, its tracks and ragdoll.json beside the model.
- * The forms are those of motech.rig/1, motech.clips/1 and motech.ragdoll/1. Every defect refuses the character.
+ * The forms are those of motech.rig/1, motech.clips/1 and motech.ragdoll/2. Every defect refuses the character.
  */
 #include "assets/pack_fighter.h"
 #include "assets/pack_moves.h"
@@ -15,11 +15,12 @@
 #include "assets/pack_cast.h"
 #include "qcommon/com_json.h"
 
+enum { BOX_TURNS = 24 }; /* the turns about a bone that its box is tried in, over a quarter circle */
 enum { KEY_FLOATS = 7, KEY_BYTES = KEY_FLOATS * 4, TRACK_HEADER_BYTES = 16, FILE_BYTES = 256 };
 
 #define UNIT_SLACK 0.001f
-#define LENGTH_SLACK 0.001f
 #define HINGE_LEAST_SINE 0.052336f /* 3 degrees */
+#define BOX_LEAST_HALF 0.02f        /* metres, so a flat piece of skin still gets a solid box */
 
 static_assert((int)PACK_CLIP_COUNT == (int)PACK_MOVE_NAMES, "a clip for each named move");
 static const char *const tag_names[PACK_TAG_COUNT] = {"tag_weapon", "tag_muzzle", "tag_head", "tag_chest", "tag_flag"};
@@ -120,7 +121,9 @@ static int document(Reader *r, const char *directory, const char *name, const ch
     *out = Com_JsonParse(bytes, size);
     motech_vfs_free(bytes);
     const char *held = string(Com_JsonMember(*out, "schema"), 64);
-    if (!exactly(*out, keys, count) || !held || strcmp(held, schema) != 0)
+    if (held && strcmp(held, schema) != 0)
+        return refuse(r, "is %s and the game reads %s, install the pack again", held, schema);
+    if (!exactly(*out, keys, count) || !held)
         return refuse(r, "not a %s document with its members and no other", schema);
     return MOTECH_OK;
 }
@@ -370,8 +373,8 @@ static void still(Pack_Fighter *f)
 
 static int read_bones(Reader *r, const Com_Json *list)
 {
-    static const char *const keys[] = {"bone",  "parent",    "kind",      "radius",   "half_length",
-                                       "mass",  "swing",     "twist_min", "twist_max", "strength"};
+    static const char *const keys[] = {"bone",  "parent",    "kind",      "mass",
+                                       "swing", "twist_min", "twist_max", "strength"};
     Pack_Fighter *f = r->out;
     const size_t listed = Com_JsonIsArray(list) ? Com_JsonSize(list) : 0;
     if (!listed || listed > MOTECH_RAGDOLL_MAX_JOINTS) return refuse(r, "needs 1 to %d bones", MOTECH_RAGDOLL_MAX_JOINTS);
@@ -387,10 +390,8 @@ static int read_bones(Reader *r, const Com_Json *list)
             return refuse(r, "the bone name %s has %d bytes or more", name, MOTECH_RAGDOLL_BONE_BYTES);
         const int joint = joint_index(f, Com_JsonMember(item, "bone"));
         long long parent = 0;
-        if (!exactly(item, keys, 10) || joint < 0 || !kind || (strcmp(kind, "ball") != 0 && strcmp(kind, "hinge") != 0) ||
+        if (!exactly(item, keys, 8) || joint < 0 || !kind || (strcmp(kind, "ball") != 0 && strcmp(kind, "hinge") != 0) ||
             !integer(Com_JsonMember(item, "parent"), -1, MOTECH_RAGDOLL_MAX_JOINTS - 1, &parent) ||
-            !number(Com_JsonMember(item, "radius"), 0.001, 1e3, &bone->radius) ||
-            !number(Com_JsonMember(item, "half_length"), 0, 1e3, &bone->half_length) ||
             !number(Com_JsonMember(item, "mass"), 0.001, 1e6, &bone->mass) ||
             !number(Com_JsonMember(item, "swing"), 0, 3.1416, &bone->swing) ||
             !number(Com_JsonMember(item, "twist_min"), -3.1416, 0, &bone->twist_min) ||
@@ -423,10 +424,68 @@ static MoTechVec3 middle(const Pack_Fighter *f, uint32_t joint)
     return motech_vec3((low[0] + high[0]) / 2, (low[1] + high[1]) / 2, (low[2] + high[2]) / 2);
 }
 
-/** Sets end and hinge of every bone. A parent stands before its bones, so its axis is known to them. */
-static int shape_bones(Reader *r)
+/** The turn that lays the y axis along a bone. A bone without length keeps the axes of its joint. */
+static MoTechQuat lengthwise(MoTechVec3 end)
 {
-    Pack_Fighter *f = r->out;
+    const MoTechVec3 up = motech_vec3(0.0f, 1.0f, 0.0f), along = motech_vec3_normalize(end);
+    if (motech_vec3_length(along) == 0.0f) return motech_quat_identity();
+    const float cosine = motech_vec3_dot(up, along);
+    if (cosine < -0.9999f) return motech_quat(1.0f, 0.0f, 0.0f, 0.0f);
+    const MoTechVec3 axis = motech_vec3_cross(up, along);
+    return motech_quat_normalize(motech_quat(axis.x, axis.y, axis.z, 1.0f + cosine));
+}
+
+typedef struct {
+    MoTechVec3 low, high;
+} Span;
+
+static void widen(Span *span, MoTechVec3 p)
+{
+    span->low = motech_vec3(fminf(span->low.x, p.x), fminf(span->low.y, p.y), fminf(span->low.z, p.z));
+    span->high = motech_vec3(fmaxf(span->high.x, p.x), fmaxf(span->high.y, p.y), fmaxf(span->high.z, p.z));
+}
+
+/** The span of a bone and the skin it carries, in axes that stand turned in the space of its joint. */
+static Span span_of(const Pack_Fighter *f, const uint32_t *carriers, uint32_t index, MoTechQuat turn)
+{
+    const Pack_DollBone *bone = &f->bones[index];
+    const MoTechPose *start = &f->bind[bone->joint];
+    const MoTechQuat back = motech_quat_inverse(motech_quat_mul(start->rotation, turn));
+    Span span = {0}; /* the joint itself */
+    widen(&span, motech_quat_rotate(motech_quat_inverse(turn), bone->end));
+    for (uint32_t v = 0; v < f->model.vertex_count; ++v) {
+        if (carriers[f->model.vertex_bones[v]] != index) continue;
+        const float *at = f->model.vertices[v].position;
+        widen(&span, motech_quat_rotate(back, motech_vec3_sub(motech_vec3(at[0], at[1], at[2]), start->position)));
+    }
+    return span;
+}
+
+/** Gives a bone the smallest box along it that holds the bone and its skin, so no skin can sink into the ground. */
+static void box_bone(Pack_Fighter *f, const uint32_t *carriers, uint32_t index)
+{
+    Pack_DollBone *bone = &f->bones[index];
+    const MoTechQuat along = lengthwise(bone->end);
+    float least = INFINITY;
+    for (int i = 0; i < BOX_TURNS; ++i) {
+        const float angle = (float)i * (3.14159265f / 4.0f) / (float)BOX_TURNS; /* half of the turn */
+        const MoTechQuat turn = motech_quat_normalize(motech_quat_mul(along, motech_quat(0.0f, sinf(angle), 0.0f, cosf(angle))));
+        const Span span = span_of(f, carriers, index, turn);
+        const MoTechVec3 size = motech_vec3_scale(motech_vec3_sub(span.high, span.low), 0.5f);
+        const MoTechVec3 half = motech_vec3(fmaxf(size.x, BOX_LEAST_HALF), fmaxf(size.y, BOX_LEAST_HALF), fmaxf(size.z, BOX_LEAST_HALF));
+        const float volume = half.x * half.y * half.z;
+        if (!(volume < least)) continue;
+        least = volume;
+        bone->half = half;
+        bone->box = (MoTechPose){motech_quat_rotate(turn, motech_vec3_scale(motech_vec3_add(span.low, span.high), 0.5f)), turn};
+    }
+}
+
+/** Sets end, hinge and box of every bone. A parent stands before its bones, so its axis is known to them. */
+static void shape_bones(Pack_Fighter *f)
+{
+    uint32_t carriers[MOTECH_SKELETON_MAX_JOINTS];
+    Pack_FighterCarriers(f, carriers);
     MoTechVec3 along[MOTECH_RAGDOLL_MAX_JOINTS];
     for (uint32_t i = 0; i < f->bone_count; ++i) {
         Pack_DollBone *bone = &f->bones[i];
@@ -437,10 +496,7 @@ static int shape_bones(Reader *r)
         along[i] = motech_vec3_sub(end, start->position);
         const MoTechQuat back = motech_quat_inverse(start->rotation);
         bone->end = motech_quat_rotate(back, along[i]);
-        const float half = fmaxf(motech_vec3_length(along[i]) / 2 - bone->radius, 0.0f);
-        if (fabsf(half - bone->half_length) > LENGTH_SLACK)
-            return refuse(r, "half_length of %s is %g, its capsule gives %g", f->joints[bone->joint].name,
-                          (double)bone->half_length, (double)half);
+        box_bone(f, carriers, i);
         MoTechVec3 axis = motech_vec3(1.0f, 0.0f, 0.0f);
         if (bone->parent >= 0) {
             const MoTechVec3 normal = motech_vec3_cross(along[bone->parent], along[i]);
@@ -450,7 +506,6 @@ static int shape_bones(Reader *r)
         }
         bone->hinge = motech_quat_rotate(back, axis);
     }
-    return MOTECH_OK;
 }
 
 /* ---- the whole character ---- */
@@ -487,10 +542,12 @@ int Pack_FighterLoad(const MoTechVfs *vfs, const Pack_Character *character, Pack
     if (status == MOTECH_OK) status = read_clips(&r, clips);
     if (status == MOTECH_OK) status = read_rest(&r);
     if (status == MOTECH_OK) status = read_model(&r, character->model);
-    if (status == MOTECH_OK) status = document(&r, directory, "ragdoll.json", "motech.ragdoll/1", doll_keys, 2, &doll);
+    if (status == MOTECH_OK) status = document(&r, directory, "ragdoll.json", "motech.ragdoll/2", doll_keys, 2, &doll);
     if (status == MOTECH_OK) status = read_bones(&r, Com_JsonMember(doll, "joints"));
-    if (status == MOTECH_OK) status = shape_bones(&r);
-    if (status == MOTECH_OK) still(out);
+    if (status == MOTECH_OK) {
+        shape_bones(out);
+        still(out);
+    }
     Com_JsonFree(rig);
     Com_JsonFree(clips);
     Com_JsonFree(doll);

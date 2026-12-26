@@ -12,16 +12,15 @@
 #define TURN "\"rotation\":[0,0,0,1]"
 #define JOINT(name, parent, at) "{\"name\":\"" name "\",\"parent\":" parent ",\"position\":[" at "]," TURN "}"
 #define TAG(tag, joint) "{\"tag\":\"" tag "\",\"joint\":\"" joint "\",\"position\":[0,0,0]," TURN "}"
-#define BONE(name, parent, kind, half)                                                                              \
-    "{\"bone\":\"" name "\",\"parent\":" parent ",\"kind\":\"" kind "\",\"radius\":0.1,\"half_length\":" half       \
-    ",\"mass\":1,\"swing\":0.8,\"twist_min\":-0.4,\"twist_max\":0.4,\"strength\":0.5}"
+#define BONE(name, parent, kind)                                                                                    \
+    "{\"bone\":\"" name "\",\"parent\":" parent ",\"kind\":\"" kind "\",\"mass\":1,\"swing\":0.8,\"twist_min\":-0.4,\"twist_max\":0.4,\"strength\":0.5}"
 
 static const char RIG[] = "{\"schema\":\"motech.rig/1\",\"joints\":[" JOINT("hips", "-1", "0,1,0") "," JOINT(
     "spine", "0", "0,0.5,0") "," JOINT("head", "1", "0.5,0,0") "],\"tags\":[" TAG("tag_weapon", "head") ","
     TAG("tag_muzzle", "head") "," TAG("tag_head", "head") "," TAG("tag_chest", "spine") "," TAG("tag_flag", "spine")
     "],\"upper\":[\"spine\",\"head\"],\"lower\":[\"hips\"]}";
-static const char DOLL[] = "{\"schema\":\"motech.ragdoll/1\",\"joints\":[" BONE("hips", "-1", "ball", "0.15") ","
-    BONE("spine", "0", "hinge", "0.15") "," BONE("head", "1", "hinge", "0") "]}";
+static const char DOLL[] = "{\"schema\":\"motech.ragdoll/2\",\"joints\":[" BONE("hips", "-1", "ball") ","
+    BONE("spine", "0", "hinge") "," BONE("head", "1", "hinge") "]}";
 static const char MODEL[] =
     "{\"asset\":{\"version\":\"2.0\"},\"buffers\":[{\"byteLength\":312}],"
     "\"bufferViews\":[{\"buffer\":0,\"byteLength\":60},{\"buffer\":0,\"byteOffset\":60,\"byteLength\":40},"
@@ -154,6 +153,52 @@ static void refused(Change change, const char *reason)
     Pack_FighterFree(&out);
 }
 
+/* How far the skin of a fighter stands out of the boxes that carry it, in metres. 0 or less keeps all of it inside. */
+static float skin_outside(const Pack_Fighter *f)
+{
+    uint32_t carriers[MOTECH_SKELETON_MAX_JOINTS];
+    Pack_FighterCarriers(f, carriers);
+    float most = -INFINITY;
+    for (uint32_t v = 0; v < f->model.vertex_count; ++v) {
+        const Pack_DollBone *bone = &f->bones[carriers[f->model.vertex_bones[v]]];
+        const MoTechPose *joint = &f->bind[bone->joint];
+        const float *at = f->model.vertices[v].position;
+        const MoTechVec3 local = motech_quat_rotate(motech_quat_inverse(joint->rotation),
+                                                    motech_vec3_sub(motech_vec3(at[0], at[1], at[2]), joint->position));
+        const MoTechVec3 in_box = motech_quat_rotate(motech_quat_inverse(bone->box.rotation),
+                                                     motech_vec3_sub(local, bone->box.position));
+        most = fmaxf(most, fmaxf(fabsf(in_box.x) - bone->half.x,
+                                 fmaxf(fabsf(in_box.y) - bone->half.y, fabsf(in_box.z) - bone->half.z)));
+    }
+    return most;
+}
+
+/* Loads fighters of real packs, unpacked to <root>/base, and says whether their boxes hold all of their skin. */
+static int check_real(int count, char **names, const char *folder)
+{
+    MoTechVfs *vfs = fx_mount(folder, nullptr);
+    for (int i = 0; i + 1 < count; i += 2) {
+        Pack_Character character = {0};
+        (void)snprintf(character.pack, sizeof character.pack, "%s", names[i]);
+        (void)snprintf(character.id, sizeof character.id, "%s", names[i + 1]);
+        (void)snprintf(character.model, sizeof character.model, "models/%s/%s.glb", names[i], names[i + 1]);
+        Pack_Fighter f;
+        char why[256] = "";
+        if (Pack_FighterLoad(vfs, &character, &f, why, sizeof why) != MOTECH_OK) {
+            (void)fprintf(stderr, "%s\n", why);
+            ++failures;
+            continue;
+        }
+        const float out = skin_outside(&f);
+        (void)printf("%s %s: %u corners in %u boxes, the farthest one stands %.4f m out\n", names[i], names[i + 1],
+                     (unsigned)f.model.vertex_count, (unsigned)f.bone_count, (double)out);
+        CHECK(out < 0.0005f);
+        Pack_FighterFree(&f);
+    }
+    motech_vfs_destroy(vfs);
+    return failures ? 1 : 0;
+}
+
 static void check_good(void)
 {
     Pack_Fighter f;
@@ -175,11 +220,16 @@ static void check_good(void)
     CHECK(NEAR(f.bones[0].end.y, 0.5f) && NEAR(f.bones[1].end.x, 0.5f) && NEAR(f.bones[2].end.y, 0.2f));
     CHECK(NEAR(f.bones[0].hinge.x, 1) && NEAR(f.bones[1].hinge.z, -1) && NEAR(f.bones[2].hinge.z, 1));
     CHECK(f.model.bone_count == 3 && f.model.vertex_count == 5);
+    CHECK(NEAR(f.bones[0].box.position.y, 0.25f) && NEAR(f.bones[0].half.y, 0.25f) && NEAR(f.bones[0].half.x, 0.02f));
+    CHECK(NEAR(f.bones[1].box.position.x, 0.25f) && NEAR(f.bones[1].half.y, 0.25f));
+    CHECK(NEAR(f.bones[2].box.position.y, 0.2f) && NEAR(f.bones[2].half.x, 0.1f) && NEAR(f.bones[2].half.y, 0.2f));
+    CHECK(skin_outside(&f) < 0.0005f);
     Pack_FighterFree(&f);
 }
 
-int main(void)
+int main(int argc, char **argv)
 {
+    if (argc > 1) return check_real(argc - 2, argv + 2, argv[1]);
     fx_tree(root, sizeof root);
     check_good();
     refused(EDITED("rig", "\"schema\"", "\"extra\":1,\"schema\""), "rig.json: not a motech.rig/1");
@@ -202,7 +252,9 @@ int main(void)
     refused(EDITED("model", "[0,1,2]", "[0,1]  "), "not a readable model");
     refused(EDITED("doll", "\"hips\"", "\"a_bone_name_of_thirty_two_bytes_\""), "bytes or more");
     refused(EDITED("doll", "\"parent\":0", "\"parent\":-1"), "two roots");
-    refused(EDITED("doll", "\"half_length\":0.15", "\"half_length\":0.152"), "half_length of hips");
+    refused(EDITED("doll", "motech.ragdoll/2", "motech.ragdoll/1"),
+            "ragdoll.json: is motech.ragdoll/1 and the game reads motech.ragdoll/2, install the pack again");
+    refused(EDITED("doll", "\"mass\":1", "\"radius\":0.1,\"mass\":1"), "bone 0 is malformed");
 
     MoTechVfs *vfs = fx_mount(root, nullptr);
     char why[256] = "";

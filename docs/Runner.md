@@ -86,6 +86,8 @@ The default set leads with the trouble level HOPELESS.
 - `4p-splitscreen-stronghold`: four views on STRONGHOLD in pad combat, measured.
 - `menus`: every main menu entry and Options page and back.
 - `charselect-4p-sweep`: four cursors sweeping Character Select, each move loading a preview model, measured.
+- `arenaselect-1p-sweep`: one cursor flicking through every arena of Arena Select, then resting on each one until its live
+  view shows, measured.
 - `create-match-1p`: one player through Character Select, Weapon Select, Arena Select with its live view, Match Options
   and the Rumble Pak notice into a match with one bot, then Match Results and Continue back to Arena Select.
 - `create-match-2p`: two players on Character Select and Weapon Select at once, each pad with its own cursor and confirm.

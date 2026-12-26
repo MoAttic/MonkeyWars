@@ -335,6 +335,27 @@ static const RunnerStep charselect_steps[] = {
     END,
 };
 
+/* One player on Arena Select: the cursor flicks through every arena, then rests on each one until its live view shows. */
+static const RunnerStep arenaselect_steps[] = {
+    TO_MAIN_MENU,
+    DOWN,
+    OPEN(RUNNER_A, RUNNER_OWNER_MULTIPLAYER, "Multiplayer"),
+    DOWN,
+    OPEN(RUNNER_A, RUNNER_OWNER_PLAYER_COUNT, "Create Match player count"),
+    OPEN(RUNNER_A, RUNNER_OWNER_CHARACTER_SELECT, "1 player Character Select"),
+    IDLE(60),
+    OPEN(RUNNER_A, RUNNER_OWNER_WEAPON_SELECT, "Weapon Select"),
+    IDLE(60),
+    DOWN, IDLE(30), DOWN, IDLE(30), DOWN, IDLE(30), DOWN, IDLE(30), DOWN, IDLE(30), /* the five items, then OK */
+    OPEN(RUNNER_A, RUNNER_OWNER_SCENARIO_SETUP, "Arena Select on the Gauntlet"),
+    IDLE(60),
+    DOWN, IDLE(30),
+    {RUNNER_STEP_MEASURE, P1, RUNNER_DD, RUNNER_MEASURE_TAP, 36 * RUNNER_TAP_POLLS, "the cursor flicks through the arenas"},
+    {RUNNER_STEP_MEASURE, P1, RUNNER_DD, RUNNER_MEASURE_REST, 36 * RUNNER_REST_POLLS, "the cursor rests on every arena"},
+    OWNER(RUNNER_OWNER_SCENARIO_SETUP, "still on Arena Select"),
+    END,
+};
+
 /* Player Options and every page under it from the Pause Menu, then play goes on. The first press of Start may land in the
  * flight over the arena, which it only cuts short, so Start is tapped until the Pause Menu is up. */
 static const RunnerStep pause_player_options_steps[] = {
@@ -537,6 +558,9 @@ static const RunnerScenario scenarios[] = {
     {"charselect-4p-sweep", "Character Select with 4 Players", "4 players sweeping Character Select", RUNNER_SUITE_MENU, 1, 1, 1,
      QUICK(4, 0, NO_LIMIT, SEATS(-1, -1, -1, -1)), charselect_steps,
      "Multiplayer, Create Match player count, Character Select previews"},
+    {"arenaselect-1p-sweep", "Arena Select with 1 Player", "1 player sweeping Arena Select", RUNNER_SUITE_MENU, 1, 0, 1,
+     QUICK(1, 0, NO_LIMIT, SEATS(-1, -1, -1, -1)), arenaselect_steps,
+     "Create Match player count, Character Select, Weapon Select, Arena Select live views"},
     {"create-match-1p", "Create Match with 1 Player", "1 player creating a match page by page", RUNNER_SUITE_MENU, 0, 0, 1,
      QUICK(1, 0, NO_LIMIT, SEATS(-1, -1, -1, -1)), create_match_steps,
      "Create Match player count, Character Select, Weapon Select, Arena Select, Match Options, Rumble Pak notice, the match "

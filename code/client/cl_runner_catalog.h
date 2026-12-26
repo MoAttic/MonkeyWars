@@ -76,7 +76,9 @@ enum {
     RUNNER_OWNER_CHEATS = 20032,
 };
 
-enum { RUNNER_MEASURE_NEUTRAL = 0, RUNNER_MEASURE_COMBAT = 1, RUNNER_MEASURE_TAP = 2, RUNNER_TAP_POLLS = 16 };
+/* A rest is long enough for the live view of Arena Select to load and show the arena under the cursor. */
+enum { RUNNER_MEASURE_NEUTRAL = 0, RUNNER_MEASURE_COMBAT = 1, RUNNER_MEASURE_TAP = 2, RUNNER_MEASURE_REST = 3,
+       RUNNER_TAP_POLLS = 16, RUNNER_REST_POLLS = 120 };
 
 /* The cartridge pad word bits, as IN_PadFrame.buttons holds them (input/in_pad.h). */
 enum {
@@ -96,7 +98,8 @@ typedef enum {
     RUNNER_STEP_COMBAT,    /* every masked pad plays active combat for polls: run, turn, strafe, fire, jump, switch. In a
                                one human match the pads stay neutral and the bot AI plays */
     RUNNER_STEP_MEASURE,   /* while the frame times count for polls: neutral pads (arg 0), active combat (arg 1), or the
-                               step's buttons tapped every RUNNER_TAP_POLLS on the masked pads (arg 2) */
+                               step's buttons tapped every RUNNER_TAP_POLLS on the masked pads (arg 2), or every
+                               RUNNER_REST_POLLS (arg 3) */
     RUNNER_STEP_START,     /* ask the frontend for the scenario's match (attract demo or Quickmatch) */
     RUNNER_STEP_CHEATS,    /* ask the frontend to enter every cartridge cheat code */
     RUNNER_STEP_END_ROUND, /* ask the round to end (arg RUNNER_END_TIME_UP or _WIN) through its own path */

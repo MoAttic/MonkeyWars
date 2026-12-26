@@ -485,9 +485,10 @@ void runner_script_poll(RunnerScript *script, const RunnerView *view, RunnerPad 
                 continue;
             }
             if (step->kind == RUNNER_STEP_MEASURE) script->measuring = 1;
-            if (step->kind == RUNNER_STEP_MEASURE && step->arg == RUNNER_MEASURE_TAP) {
+            if (step->kind == RUNNER_STEP_MEASURE && (step->arg == RUNNER_MEASURE_TAP || step->arg == RUNNER_MEASURE_REST)) {
                 /* A press, then a release, so each tap is a new press to the screen. */
-                if (script->step_poll % RUNNER_TAP_POLLS < RUNNER_TAP_POLLS / 4)
+                const int period = step->arg == RUNNER_MEASURE_REST ? RUNNER_REST_POLLS : RUNNER_TAP_POLLS;
+                if (script->step_poll % period < RUNNER_TAP_POLLS / 4)
                     for (int p = 0; p < RUNNER_PADS; ++p)
                         if (plays(step, p)) pads[p].buttons = step->buttons;
                 ++script->step_poll;

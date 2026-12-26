@@ -342,6 +342,31 @@ static void test_script(void)
     }
     CHECK(script.status == RUNNER_PASSED && taps == 2 && after == 0, "advance %d taps, %d after", taps, after);
 
+    /* A measured sweep taps in quick order or rests between its taps, and counts every frame of both. */
+    const RunnerStep sweep_steps[] = {
+        {RUNNER_STEP_MEASURE, 1, RUNNER_DD, RUNNER_MEASURE_TAP, 5 * RUNNER_TAP_POLLS, "flick"},
+        {RUNNER_STEP_MEASURE, 1, RUNNER_DD, RUNNER_MEASURE_REST, 3 * RUNNER_REST_POLLS, "rest"},
+        {RUNNER_STEP_END, 0, 0, 0, 0, "end"},
+    };
+    RunnerScenario sweep = *results;
+    sweep.steps = sweep_steps;
+    int swept = 0, longest = 0, gap = 0;
+    held = 0;
+    taps = 0;
+    runner_script_begin(&script, &sweep);
+    for (int i = 0; i < 1000 && script.status == RUNNER_RUNNING; ++i) {
+        runner_script_poll(&script, &prompt, pads);
+        swept += script.measuring;
+        const int tapped = (pads[0].buttons & ~held & (unsigned)RUNNER_DD) != 0;
+        taps += tapped;
+        gap = tapped ? 0 : gap + 1;
+        longest = gap > longest && script.status == RUNNER_RUNNING ? gap : longest;
+        held = pads[0].buttons;
+    }
+    CHECK(script.status == RUNNER_PASSED && taps == 8 && longest == RUNNER_REST_POLLS - 1 &&
+              swept >= 5 * RUNNER_TAP_POLLS + 3 * RUNNER_REST_POLLS - 1,
+          "sweep %d taps, longest rest %d, %d polls measured", taps, longest, swept);
+
     /* Steps as words. */
     RunnerStep steps[32];
     int bad = -1;

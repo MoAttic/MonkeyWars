@@ -49,15 +49,18 @@ sh tools/capture/capture.sh record 'weapon_m1_*'   # the 22 weapons at g_weaponM
 sh tools/capture/capture.sh verify                 # H.264, AAC, faststart, black, sound and still sizes, with a manifest
 ```
 
-The `walkthrough_*` scenes show a bot match in play on four arenas and alternate Authentic and Dynamic light every second
-(`g_lightingCycle 1`). Each switch posts `ORIGINAL LIGHTING` or `DYNAMIC LIGHTING` as a status line.
-
-```sh
-sh tools/capture/capture.sh record 'walkthrough_*'
-```
-
 `g_weaponModels` picks the weapon detail, so a scene pairs with the reference scene of the same value:
 
 - 0 (high) always shows the detailed models.
 - 1 (original) shows the detailed models with one camera only, as on the cartridge.
 - 2 (low) always shows the simple models.
+
+## Lighting walkthrough
+
+`tools/capture/walkthrough.sh` starts a bot match on one arena with one camera and alternates Authentic and Dynamic light
+every second (`g_lightingCycle 1`). Each switch posts `ORIGINAL LIGHTING` or `DYNAMIC LIGHTING` as a status line. It
+records nothing. TestBench records the screen it runs on.
+
+```sh
+MW_EXE=/usr/games/monkeywars sh tools/capture/walkthrough.sh 27   # also 0, 8 and 12
+```

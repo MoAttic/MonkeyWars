@@ -55,8 +55,13 @@ done
 [ "$low" -eq 22 ] || fail "detail level 2 has not 22 weapons"
 [ "$sentries" -eq 2 ] || fail "weapon 21 is missing at a detail level"
 
-walks=$(sh "$CAPTURE" list 'walkthrough_*' | wc -l)
-[ "$walks" -eq 4 ] || fail "there are not 4 walkthrough scenes"
+# The walkthrough only starts the game: a stand-in prints what it was asked for.
+WALK=${CAPTURE%/*}/walkthrough.sh
+asked=$(MW_EXE=/bin/echo sh "$WALK" 27 --portable) || fail "the walkthrough does not start the game"
+[ "$asked" = "--portable +set g_skipIntro 1 +set g_lightingCycle 1 +demo 2 1 27" ] ||
+    fail "the walkthrough asks for another scenario: $asked"
+if MW_EXE=/bin/echo sh "$WALK" >/dev/null 2>&1; then fail "a walkthrough without an arena starts"; fi
+if MW_EXE=/nonexistent sh "$WALK" 27 >/dev/null 2>&1; then fail "a walkthrough without a game starts"; fi
 
 wait "$patterns" || exit 1
 wait "$syntax" || fail "capture.sh does not parse"

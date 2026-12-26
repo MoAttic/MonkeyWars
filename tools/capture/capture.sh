@@ -37,8 +37,6 @@ die() { echo "capture: $*" >&2; exit 2; }
 #   weapon ID MODELS                            four bots that hold one weapon, one camera, g_weaponModels MODELS
 #                                               (0 high, 1 original, 2 low)
 #   flyover ARENA                               the camera flight before a match
-#   walk ARENA SECONDS                          a bot match in play, one camera, that alternates Authentic and Dynamic
-#                                               light every second, recorded for SECONDS from the start of play
 #   menu STEP...                                KEY pressed, =STILL taken, @SECONDS waited, from the main menu
 #   boot STEP...                                the same steps from the start of the game, the intro played
 #   runner SCENARIO SECONDS                     a scripted scenario of the game, one still every SECONDS until it ends
@@ -58,10 +56,6 @@ flyover_map27_hopeless flyover 27
 flyover_map00_proving_grounds flyover 0
 flyover_map08_prey flyover 8
 flyover_map12_tempered flyover 12
-walkthrough_map27_hopeless walk 27 12
-walkthrough_map00_proving_grounds walk 0 12
-walkthrough_map08_prey walk 8 12
-walkthrough_map12_tempered walk 12 12
 badges menu Down Down =main Return @3 =grid Right =grid_right Down =grid_down
 EOF
     for models in 1 2; do
@@ -206,23 +200,6 @@ run_steps() { # STEP...
     done
 }
 
-playing() { grep -q '^showcase: play started' "$log"; }
-
-# walk_scene ARENA SECONDS: recording starts with play, so no menu or console is in the clip. The two stills are one
-# second apart, so they show one light each.
-walk_scene() {
-    game_start +set g_lightingCycle 1
-    key BackSpace; sleep 6
-    console "demo 2 1 $1"
-    wait_for 60 playing || fail "the match did not start, see $log"
-    rec_start
-    for still in 01 02; do
-        sleep 1
-        grim -t ppm "$work/shots/$still.ppm" || fail "no still $still"
-    done
-    sleep "$(($2 - 2))"
-}
-
 # match_scene TICK_CVAR TICKS LINE... -- ARGUMENT...: types the lines at the title and waits until every still is written.
 match_scene() {
     cvar=$1; ticks=$2; shift 2
@@ -295,8 +272,6 @@ record_one() {
             +set g_threePlayerLayout "$5" ;;
     weapon)
         match_scene cl_matchShots "$MATCH_TICKS" "weapons $1,$1,$1,$1" "demo 4 1 8 1" -- +set g_weaponModels "$2" ;;
-    walk)
-        walk_scene "$1" "$2" ;;
     flyover)
         match_scene cl_flyoverShots "$FLYOVER_TICKS" "players 1" "map $1" -- ;;
     menu)

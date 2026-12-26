@@ -33,6 +33,16 @@ foreach(group cli rom packs engine task steps inbox determinism)
     set_tests_properties(sys_edges_entry_${group} PROPERTIES LABELS unit TIMEOUT 20)
 endforeach()
 
+sys_edge_test(test_entry_routes LINK rage_install WRAP inst_shimmy_game shimmy_uninstall_main shimmy_crash_helper_main
+    inst_shimmy_paths SDL_GetBasePath)
+target_compile_definitions(test_entry_routes PRIVATE UI_BINDING_TAKE=1 main=Test_EntryMain)
+target_compile_options(test_entry_routes PRIVATE
+    "SHELL:-include \"${PROJECT_SOURCE_DIR}/code/sys/sys_game_entry.c\"")
+target_include_directories(test_entry_routes SYSTEM PRIVATE "${PROJECT_SOURCE_DIR}/code/game/include"
+    "${PROJECT_SOURCE_DIR}/code/game")
+add_test(NAME sys_edges_entry_routes COMMAND test_entry_routes)
+set_tests_properties(sys_edges_entry_routes PROPERTIES LABELS unit TIMEOUT 10)
+
 sys_edge_test(test_frame_edges WRAP Sys_Init Sys_Shutdown Sys_GetDisplayInfo Sys_VideoSize Sys_ApplyDisplay
     Sys_VideoPaused Sys_SetPresentMode Sys_PollInput Sys_SleepUntil SDL_AddEventWatch)
 add_test(NAME sys_edges_frame COMMAND test_frame_edges)

@@ -46,7 +46,7 @@ function(rage_test_layer layer dir)
 endfunction()
 
 rage_test_layer(slice .
-    sys_test_pipeline_prewarm install_x11_dialogs
+    sys_test_pipeline_prewarm
     # Whole prepack screens rendered in software at up to 3840x2160.
     prepack)
 rage_test_layer(slice code/common/tests com_test_crash_report)

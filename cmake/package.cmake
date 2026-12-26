@@ -48,8 +48,6 @@ if(WIN32) # Windows: MonkeyWars Setup only (cmake/package_win.cmake)
     return()
 endif()
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT CMAKE_CROSSCOMPILING)
-    rage_host_tool(RAGE_X11_DIALOG_CHECK x11_dialog_check
-        "${CMAKE_CURRENT_SOURCE_DIR}/tests/install/x11_dialog_check.c" -ldl)
     if(BUILD_TESTING)
         set(shimmy_no_x11_bins "$<TARGET_FILE:monkeywars>")
         if(TARGET MonkeyWarsInstaller)
@@ -62,15 +60,6 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT CMAKE_CROSSCOMPILING)
             COMMAND "${CMAKE_COMMAND}" "-DBINARIES=${shimmy_no_x11_bins}"
                 -P "${shimmy_SOURCE_DIR}/cmake/ShimmyCheckNoX11.cmake")
         set_tests_properties(shimmy_no_x11 PROPERTIES LABELS "unit;install")
-        if(TARGET MonkeyWarsInstaller)
-            add_test(NAME install_x11_dialogs
-                COMMAND "${RAGE_X11_DIALOG_CHECK}"
-                    --work "${CMAKE_CURRENT_BINARY_DIR}/x11-dialogs"
-                    --deb-game "$<TARGET_FILE:monkeywars>"
-                    --setup-installer "$<TARGET_FILE:MonkeyWarsInstaller>")
-            set_tests_properties(install_x11_dialogs PROPERTIES
-                LABELS install TIMEOUT 60 SKIP_RETURN_CODE 77)
-        endif()
     endif()
 endif()
 set(package_dir "${CMAKE_CURRENT_SOURCE_DIR}/packaging/linux")

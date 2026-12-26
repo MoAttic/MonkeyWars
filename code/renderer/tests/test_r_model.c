@@ -1731,6 +1731,7 @@ static int normal_load(void *user, const char *path, Pack_Image *out) {
 static void test_normal_maps(void) {
     const R_ModelImageSource mapped = {.load = image_load, .release = image_release, .normal = normal_load};
     const R_ModelImageSource plain = {.load = image_load, .release = image_release};
+    normal_loads = 0;
     Test_Check(R_ModelBindImages(&mapped) == MOTECH_OK, "a source with maps binds");
     Fixture f;
     fixture_init(&f);

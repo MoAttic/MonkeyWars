@@ -374,8 +374,9 @@ void R_LightsAddShot(uintptr_t source, const float position[3], const R_Shot *sh
     for (int i = 0; source != 0u && found < 0 && i < g_build.count; ++i)
         if (g_build.lights[i].source == source)
             found = i;
-    /* The flashes of one weapon lie within a metre. The brightest one shines for all, so quick fire does not add up to a lamp. */
-    for (int i = 0; shot->life > 0.0f && found < 0 && i < g_build.count; ++i) {
+    /* The flashes of one weapon lie within a metre, and so do the effects that make up one blast. The brightest one shines
+     * for all, so neither adds up to a lamp. */
+    for (int i = 0; (shot->life > 0.0f || shot->burst) && found < 0 && i < g_build.count; ++i) {
         const R_DynamicLight *near = &g_build.lights[i];
         const float x = near->pos[0] - cand.pos[0], y = near->pos[1] - cand.pos[1], z = near->pos[2] - cand.pos[2];
         if (near->flags != cand.flags || near->size != cand.size || x * x + y * y + z * z > UNITS * UNITS)

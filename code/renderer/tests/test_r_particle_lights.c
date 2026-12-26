@@ -17,20 +17,20 @@ static int failures;
 static const unsigned k_all_weapon_fire_kinds[] = {
     7, 297,
     1000, 1003, 1004, 1009, 1013, 1015, 1017, 1019, 1022, 1023, 1025, 1027, 1029, 1032,
-    1044, 1046, 1049, 1051, 1061, 1069, 1073, 1074, 1075, 1079, 1081,
+    1044, 1046, 1049, 1051, 1061, 1069, 1070, 1072, 1073, 1074, 1075, 1079, 1081,
     1200, 1201, 1204, 1211, 1212, 1217, 1218, 1220, 1221, 1225, 1226, 1227, 1229, 1232,
     1233, 1235, 1242, 1245, 1248, 1251,
 };
 
 /* Own-light kinds that carry a legacy pool handle and must upgrade in place (upgrades_own == 1). */
-static const unsigned k_own_light_kinds[] = {1000, 1001, 1002, 1006, 1019, 1022, 1027, 1032, 1044};
+static const unsigned k_own_light_kinds[] = {1000, 1001, 1002, 1006, 1019, 1022, 1027, 1032, 1044, 1070, 1072};
 
 /* Deployed mines, traps, turrets and waiting napalm gel: no dynamic light, not even their own pool light. */
-static const unsigned k_dark_kinds[] = {12, 15, 34, 205, 1007, 1026, 1028, 1034, 1035, 1036, 1038, 1054, 1078};
+static const unsigned k_dark_kinds[] = {12, 15, 34, 205, 1007, 1026, 1028, 1034, 1035, 1036, 1038, 1054, 1078, 1084};
 
 /* What those turn into when set off, and the flares, all stay lit: shock discharge, mine clearing pulse, blast flashes,
  * flare shots and stuck flares. */
-static const unsigned k_triggered_and_flare_kinds[] = {1039, 87, 100, 1001, 1002, 1006, 1025, 1027, 86, 294};
+static const unsigned k_triggered_and_flare_kinds[] = {1039, 87, 100, 1001, 1002, 1006, 1070, 1072, 1025, 1027, 86, 294};
 
 /* The Minigun world flash before it was held lower for the third person model (intensity, wrap). */
 #define MINIGUN_PRIOR_INTENSITY 2.58f
@@ -230,6 +230,9 @@ static void test_shots_of_the_spec(void)
     CHECK(near_f(R_ShotFor(1025)->strength, 3.0f) && !R_ShotFor(1025)->own_color);
     CHECK(near_f(R_ShotFor(1015)->range, 4.0f) && (R_ShotFor(1283)->flags & R_LIGHT_SHADOW) == 0);
     const R_Shot *blast = R_ShotFor(1002);
+    /* These two kept the light of the cartridge, pale and 160 metres wide, and it took the colour of a whole room. */
+    CHECK(R_ShotFor(1070) == blast && R_ShotFor(1072) == blast && blast->burst && blast->range < 8.0f);
+    CHECK(blast->own_color && blast->color[0] > 4.0f * blast->color[2]);
     CHECK(near_f(R_ShotShare(blast, 0.05f), 1.0f) && near_f(R_ShotShare(blast, 0.23f), 0.5f));
     CHECK(R_ShotShare(blast, 0.4f) == 0.0f && R_ShotShare(R_ShotFor(1009), 9.0f) == 0.0f &&
           near_f(R_ShotShare(R_ShotFor(1009), 0.025f), 0.5f) && R_ShotShare(R_ShotFor(1004), 9.0f) == 1.0f && R_ShotShare(NULL, 0.0f) == 0.0f);
@@ -245,8 +248,20 @@ static void test_shots_of_the_spec(void)
     R_LightsCommitFrame();
     R_LightsSnapshot(&snap);
     CHECK(snap.count == 2);
-    CHECK(near_f(snap.lights[0].intensity, 20.0f) && near_f(snap.lights[0].radius, 700.0f) && near_f(snap.lights[0].size, 30.0f));
-    CHECK(near_f(snap.lights[0].color[1], 0.62f) && (snap.lights[0].flags & R_LIGHT_SPEC) != 0);
+    CHECK(near_f(snap.lights[0].intensity, 10.0f) && near_f(snap.lights[0].radius, 350.0f) && near_f(snap.lights[0].size, 30.0f));
+    CHECK(near_f(snap.lights[0].color[1], 0.55f) && (snap.lights[0].flags & R_LIGHT_SPEC) != 0);
+    R_LightsReset();
+
+    /* One blast is made of several effects in one place and shines once, as its brightest. Another blast shines too. */
+    const float beside[3] = {21.0f, 2.0f, 3.0f}, away[3] = {201.0f, 2.0f, 3.0f};
+    R_LightsBeginFrame();
+    R_LightsAddShot(0x80203000u, at, blast, white, 0.5f);
+    R_LightsAddShot(0x80203100u, beside, blast, white, 1.0f);
+    R_LightsAddShot(0x80203200u, at, blast, white, 0.25f);
+    R_LightsAddShot(0x80203300u, away, blast, white, 0.125f);
+    R_LightsCommitFrame();
+    R_LightsSnapshot(&snap);
+    CHECK(snap.count == 2 && near_f(snap.lights[0].intensity + snap.lights[1].intensity, 22.5f));
     R_LightsReset();
 }
 

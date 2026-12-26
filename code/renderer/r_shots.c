@@ -28,7 +28,8 @@ static const R_Shot k_rows[SHOT_ROWS] = {
     [SHOT_BOLT] = {2.0f, 0.50f, 7.0f, {0}, false, false, R_LIGHT_MUZZLE | R_LIGHT_SHADOW, 0.0f},
     [SHOT_ROCKET] = {3.0f, 0.60f, 9.0f, {1.00f, 0.55f, 0.22f}, true, false, R_LIGHT_ROCKET | R_LIGHT_SHADOW, 0.0f},
     [SHOT_FLARE] = {3.0f, 0.60f, 9.0f, {0}, false, false, R_LIGHT_FLARE | R_LIGHT_SHADOW, 0.0f},
-    [SHOT_BLAST] = {40.0f, 0.60f, 14.0f, {1.00f, 0.62f, 0.28f}, true, true, R_LIGHT_ROCKET | R_LIGHT_SHADOW, 0.0f},
+    /* Its reach is short, so a room keeps its colour behind the fire. */
+    [SHOT_BLAST] = {20.0f, 0.60f, 7.0f, {1.00f, 0.55f, 0.22f}, true, true, R_LIGHT_ROCKET | R_LIGHT_SHADOW, 0.0f},
     [SHOT_COLORED_BURST] = {20.0f, 0.60f, 14.0f, {0}, false, true, R_LIGHT_ROCKET | R_LIGHT_SHADOW, 0.0f},
     [SHOT_GRENADE] = {1.0f, 0.40f, 4.0f, {1.00f, 0.55f, 0.22f}, true, false, R_LIGHT_ROCKET | R_LIGHT_SHADOW, 0.0f},
     [SHOT_SPARK] = {0.5f, 0.10f, 2.0f, {0}, false, false, R_LIGHT_SPARK, 0.0f},
@@ -70,6 +71,8 @@ static const struct {
     {1051, SHOT_COLORED_BURST}, /* freeze gun, the burst */
     {1065, SHOT_BULLET},        /* flash of the weapon in the hand */
     {1069, SHOT_BOLT},          /* Razor Wind, charged */
+    {1070, SHOT_BLAST},         /* a blast as 1006, in its fire and its sound */
+    {1072, SHOT_BLAST},         /* the same with a ring */
     {1073, SHOT_BULLET},        /* Mag 60, the burst */
     {1074, SHOT_COLORED_BURST}, /* Inflator, the burst */
     {1075, SHOT_BULLET},        /* assault rifle */

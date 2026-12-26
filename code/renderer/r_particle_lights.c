@@ -172,6 +172,12 @@ static const R_ParticleLight g_table[] = {
     {1069, 232.0f, 1.70f, 1.64f, 0.34f, 0.80f, {1.00f, 0.34f, 0.56f}, 0.78f,
      R_LIGHT_MUZZLE | R_LIGHT_SHADOW, 0},
 
+    /* Two more blasts with the fire, the sound and the own light of 1006 (own-light upgrade) */
+    {1070, 375.0f, 2.78f, 1.28f, 0.52f, 0.70f, {1.00f, 0.44f, 0.14f}, 0.70f,
+     R_LIGHT_ROCKET | R_LIGHT_SHADOW, 1},
+    {1072, 375.0f, 2.78f, 1.28f, 0.52f, 0.70f, {1.00f, 0.44f, 0.14f}, 0.70f,
+     R_LIGHT_ROCKET | R_LIGHT_SHADOW, 1},
+
     /* W3 Mag 60 alt burst: hotter gold-white rapid burst strobe */
     {1073, 226.0f, 1.80f, 1.74f, 0.28f, 0.76f, {1.00f, 0.82f, 0.44f}, 0.72f,
      R_LIGHT_MUZZLE | R_LIGHT_SHADOW, 0},
@@ -275,13 +281,15 @@ static const R_ParticleLight g_table[] = {
  *   15, 205    mines stuck to a wall (PARTICLE.c stick list; 205 sticks to the world alone)
  *   1007       napalm gel, set off with 1054 by its owner (Particle_RetireOwnedActors)
  *   1026, 1028 deployed devices the AI avoids and weapons can destroy (PICKUPGOAL.c, EVENTS_APPLYDAMAGEEVENT.c)
+ *   1084       the same device as 1028 in another flight, with the same red light of its own
  *   1034       PFM wall mine
  *   1035, 1078 deployed turret and device models (inside out models in PARTICLE_BUILDMATRIX.c, AI avoids 1035)
  *   1036       sentry turret
  *   1038       Iron Claw trap mine
  *   1054       napalm gel stuck to a surface, waiting for its owner (Particle_ReleaseOwnerEmitters)
- * Their triggered forms stay lit: shock discharge 1039, mine clearing pulse 87, blasts 100, 1001, 1002 and 1006. */
-static const unsigned g_dark_types[] = {12, 15, 34, 205, 1007, 1026, 1028, 1034, 1035, 1036, 1038, 1054, 1078};
+ * Their triggered forms stay lit: shock discharge 1039, mine clearing pulse 87, blasts 100, 1001, 1002, 1006, 1070 and
+ * 1072. */
+static const unsigned g_dark_types[] = {12, 15, 34, 205, 1007, 1026, 1028, 1034, 1035, 1036, 1038, 1054, 1078, 1084};
 
 /* Subtle, individually color-coded arena pickup glows (sorted strictly ascending by InstHdr_GetActorType id).
  * Low-to-moderate intensity and tight falloff so pickups feel jewel-like and readable without overpowering combat. */

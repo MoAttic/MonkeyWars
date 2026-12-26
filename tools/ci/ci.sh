@@ -106,11 +106,11 @@ cmake --build "$build" --parallel "$JOBS" --target rage_shaders
 sh tools/ci/tidy-gate.sh "$build" "$tidy_base" "$JOBS"
 echo "ci: full build"
 cmake --build "$build" --parallel "$JOBS"
-# The fast layers report a test over 100 ms and fail on a hang or a regression (tools/ci/unit-duration-gate.sh), and every
+# The fast layers fail a test over 100 ms of CPU time (tools/ci/unit-duration-gate.sh), and every
 # test of them mocks its ROM, hardware and disk seams (tools/ci/layer-audit.sh).
 echo "ci: unit and install tests, duration gate, layer and mocking audit"
 sh tools/ci/layer-audit.sh mocking "$build"
-sh tools/ci/unit-duration-gate.sh "$build" "$JOBS"
+sh tools/ci/unit-duration-gate.sh "$build"
 # The unit layer again under Clang with every warning an error, AddressSanitizer and UndefinedBehaviorSanitizer, in its own tree.
 echo "ci: Clang strict warnings and sanitizers"
 sh tools/ci/sanitize-gate.sh "${CI_SANITIZE_BUILD_DIR:-build/ci-x86_64-san}" "$JOBS" "$@"

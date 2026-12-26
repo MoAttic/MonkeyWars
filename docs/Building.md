@@ -30,11 +30,11 @@ With your own cartridge copy configured as `-DRAGE_DECOMP_ROM=<rom>`, `ctest -L 
 demos, split screen matches and menu walks of the scenario runner and checks their frame rates
 ([Runner.md](Runner.md)).
 
-Each `unit` test aims to finish within 100 ms. Longer tests carry `slice` (real frames, crashes, whole installs, long
+Each `unit` and `install` test takes at most 100 ms of CPU time, setup and teardown included. Longer tests carry `slice` (real frames, crashes, whole installs, long
 sweeps) or `audit` (whole repository scanners and script self tests) instead. `cmake/test_layers.cmake` holds that
-table, and `ctest -L audit` and `ctest -L slice` run those layers. `tools/ci/unit-duration-gate.sh` reports a test
-over that bar as `SLOW` and still passes. It fails on a test that hangs or sleeps past 2000 ms, and, when
-`DURATION_BASELINE` names a file of `name ms` lines from `main`, on one that regressed past its baseline.
+table, and `ctest -L audit` and `ctest -L slice` run those layers. `tools/ci/unit-duration-gate.sh <build dir>` runs
+every `unit` and `install` test alone and fails one that stays over that bar in three runs. Wall time never fails it: a
+test over 100 ms of wall time only gets a hint.
 
 ## The CI script
 

@@ -1,7 +1,10 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The window modes on a real SDL window, on whatever video driver the environment names: the automatic window takes its
- * size from the usable desktop, and fullscreen takes the display's desktop mode while a small window size is asked for.
- * A driver that lists no display mode refuses fullscreen. Each step prints the sizes it measured. */
+/* The window modes of sys_video.c over a faked display: the automatic window takes its size from
+ * the usable desktop, fullscreen takes the display's desktop mode while a small window size is
+ * asked for, a display that lists no mode refuses fullscreen, and a borderless start is fullscreen
+ * before the startup task runs. SDL's window and display calls, the GPU device and the path and
+ * input layers are fakes linked over the real calls with --wrap. */
+#include "sys/sys_gpu.h"
 #include "sys/sys_local.h"
 #include "sys/sys_video_policy.h"
 #include <stdio.h>
@@ -15,44 +18,225 @@ static void check(bool ok, const char *what) {
     }
 }
 
-/* Presents some black frames as the game loop does: a Wayland window takes a new state only with a frame. The dummy
- * driver has no device to draw with. */
-static void frames(void) {
-    const char *driver = SDL_GetCurrentVideoDriver();
-    if (!driver || !strcmp(driver, "dummy"))
-        return;
-    const float black[4] = {0.0f, 0.0f, 0.0f, 1.0f};
-    for (int i = 0; i < 8; ++i) {
-        R_CommandList commands;
-        R_Begin(&commands, black);
-        R_Pass clear;
-        R_PassInit(&clear);
-        clear.clear_flags = R_CLEAR_ALL;
-        check(R_SubmitPass(&commands, &clear) && Sys_Render(&commands), "a frame presents");
-        R_Free(&commands);
-        SDL_PumpEvents();
-    }
+/* Defines fake_<symbol> under the name the linker gives the wrapped symbol, so no C identifier here
+ * is reserved. */
+#define FAKE(type, symbol, ...)                                                                    \
+    type fake_##symbol(__VA_ARGS__) __asm__("__wrap_" #symbol);                                    \
+    type fake_##symbol(__VA_ARGS__)
+
+enum { DESKTOP_W = 1920, DESKTOP_H = 1080, USABLE_H = 1050, DISPLAY = 1 };
+
+/* The one fake window on the one fake display. */
+static struct {
+    int w, h; /* the size asked for, which a fullscreen window does not have */
+    bool fullscreen, exclusive;
+    int leaves; /* how often it left fullscreen */
+} window;
+static SDL_DisplayMode desktop_mode = {
+    .displayID = DISPLAY, .w = DESKTOP_W, .h = DESKTOP_H, .refresh_rate = 60.0f};
+/* How many fullscreen modes the display lists. */
+static int listed_modes;
+
+static SDL_Window *fake_window(void) {
+    return (SDL_Window *)&window;
 }
 
-/* The window's size in window coordinates, printed with its pixel size and mode. */
-static void measure(const char *step, int *w, int *h) {
-    int pixel_w = 0, pixel_h = 0;
-    frames();
-    Sys_DisplayInfo info = {0};
-    check(SDL_SyncWindow(sys_window) && SDL_GetWindowSize(sys_window, w, h) &&
-              SDL_GetWindowSizeInPixels(sys_window, &pixel_w, &pixel_h) && Sys_GetDisplayInfo(&info),
-          "the window reads back");
-    printf("%s: window %dx%d, pixels %dx%d, mode %d, desktop %ux%u\n", step, *w, *h, pixel_w, pixel_h, (int)info.mode,
-           info.desktop_width, info.desktop_height);
+FAKE(bool, SDL_Init, SDL_InitFlags flags) {
+    return flags != 0;
+}
+FAKE(void, SDL_Quit, void) {}
+FAKE(const char *, SDL_GetCurrentVideoDriver, void) {
+    return "dummy";
+}
+FAKE(SDL_DisplayID, SDL_GetPrimaryDisplay, void) {
+    return DISPLAY;
+}
+FAKE(SDL_DisplayID, SDL_GetDisplayForWindow, SDL_Window *handle) {
+    return handle ? DISPLAY : 0;
+}
+FAKE(SDL_DisplayID *, SDL_GetDisplays, int *count) {
+    SDL_DisplayID *displays = SDL_calloc(2, sizeof *displays);
+    if (displays)
+        displays[0] = DISPLAY;
+    *count = displays ? 1 : 0;
+    return displays;
+}
+FAKE(bool, SDL_GetDisplayUsableBounds, SDL_DisplayID display, SDL_Rect *rect) {
+    *rect = (SDL_Rect){0, 0, DESKTOP_W, USABLE_H};
+    return display == DISPLAY;
+}
+FAKE(const SDL_DisplayMode *, SDL_GetDesktopDisplayMode, SDL_DisplayID display) {
+    return display == DISPLAY ? &desktop_mode : NULL;
+}
+FAKE(const SDL_DisplayMode *, SDL_GetCurrentDisplayMode, SDL_DisplayID display) {
+    return display == DISPLAY ? &desktop_mode : NULL;
+}
+/* NOLINTNEXTLINE(bugprone-easily-swappable-parameters): the fake takes SDL's own signature. */
+FAKE(bool, SDL_GetClosestFullscreenDisplayMode, SDL_DisplayID display, int w, int h,
+     float refresh_rate, bool include_high_density_modes, SDL_DisplayMode *closest) {
+    (void)w;
+    (void)h;
+    (void)refresh_rate;
+    (void)include_high_density_modes;
+    *closest = desktop_mode;
+    return display == DISPLAY && listed_modes > 0;
+}
+FAKE(SDL_Window *, SDL_CreateWindow, const char *title, int w, int h, SDL_WindowFlags flags) {
+    (void)title;
+    window.w = w;
+    window.h = h;
+    window.fullscreen = (flags & SDL_WINDOW_FULLSCREEN) != 0;
+    window.exclusive = false;
+    return fake_window();
+}
+FAKE(void, SDL_DestroyWindow, SDL_Window *handle) {
+    (void)handle;
+}
+FAKE(bool, SDL_SyncWindow, SDL_Window *handle) {
+    return handle != NULL;
+}
+FAKE(bool, SDL_SetWindowSize, SDL_Window *handle, int w, int h) {
+    window.w = w;
+    window.h = h;
+    return handle != NULL;
+}
+FAKE(bool, SDL_GetWindowSize, SDL_Window *handle, int *w, int *h) {
+    *w = window.fullscreen ? DESKTOP_W : window.w;
+    *h = window.fullscreen ? DESKTOP_H : window.h;
+    return handle != NULL;
+}
+FAKE(bool, SDL_GetWindowSizeInPixels, SDL_Window *handle, int *w, int *h) {
+    return fake_SDL_GetWindowSize(handle, w, h);
+}
+FAKE(bool, SDL_SetWindowFullscreen, SDL_Window *handle, bool fullscreen) {
+    if (window.fullscreen && !fullscreen)
+        ++window.leaves;
+    window.fullscreen = fullscreen;
+    return handle != NULL;
+}
+FAKE(bool, SDL_SetWindowFullscreenMode, SDL_Window *handle, const SDL_DisplayMode *mode) {
+    window.exclusive = mode != NULL;
+    return handle != NULL;
+}
+FAKE(const SDL_DisplayMode *, SDL_GetWindowFullscreenMode, SDL_Window *handle) {
+    return handle && window.exclusive ? &desktop_mode : NULL;
+}
+FAKE(SDL_WindowFlags, SDL_GetWindowFlags, SDL_Window *handle) {
+    return handle && window.fullscreen ? SDL_WINDOW_FULLSCREEN : 0;
+}
+FAKE(bool, SDL_AddEventWatch, SDL_EventFilter filter, void *userdata) {
+    (void)userdata;
+    return filter != NULL;
+}
+FAKE(void, SDL_RemoveEventWatch, SDL_EventFilter filter, void *userdata) {
+    (void)filter;
+    (void)userdata;
+}
+
+/* The device opens on any window and makes nothing. */
+static bool device_open(struct SDL_Window *handle, bool headless, char *error, size_t size) {
+    (void)error;
+    (void)size;
+    return handle && headless;
+}
+static void device_close(void) {}
+static bool device_select(const char *renderer, const char *adapter, char *error, size_t size) {
+    (void)error;
+    (void)size;
+    return renderer && adapter;
+}
+static bool device_info(Sys_GpuInfo *out) {
+    *out = (Sys_GpuInfo){0};
+    return true;
+}
+static const Sys_GpuDevice device = {
+    .open = device_open, .close = device_close, .select = device_select, .info = device_info};
+FAKE(const Sys_GpuDevice *, Sys_GpuBackend, void) {
+    return &device;
+}
+FAKE(uint64_t, Sys_GpuWindowFlags, void) {
+    return 0;
+}
+
+FAKE(bool, Sys_PathsInit, const char *application_id) {
+    return application_id != NULL;
+}
+FAKE(void, Sys_PathsShutdown, void) {}
+FAKE(const char *, Sys_UserPath, Sys_PathKind kind) {
+    (void)kind;
+    return "fake";
+}
+FAKE(void, Sys_InputShutdown, void) {}
+
+/* Starts on a fresh window of the automatic size. */
+static bool start(Sys_WindowMode mode, int modes) {
+    const Sys_Config config = {
+        .application_id = "test-sys-display", .window_title = "display", .mode = mode};
+    memset(&window, 0, sizeof window);
+    listed_modes = modes;
+    const bool ok = Sys_Init(&config);
+    check(ok, "a start opens a window");
+    return ok;
+}
+
+/* The size Sys_AutoWindowSize gives the usable desktop. */
+static bool is_automatic(void) {
+    uint32_t auto_w = 0, auto_h = 0;
+    return Sys_AutoWindowSize(DESKTOP_W, USABLE_H, &auto_w, &auto_h) && window.w == (int)auto_w &&
+           window.h == (int)auto_h;
 }
 
 static bool apply(Sys_WindowMode mode, uint32_t width, uint32_t height) {
     const Sys_DisplayRequest request = {.mode = mode, .width = width, .height = height};
     char error[256];
-    const bool ok = Sys_ApplyDisplay(&request, error, sizeof error);
-    if (!ok)
-        (void)fprintf(stderr, "apply mode %d: %s\n", (int)mode, error);
-    return ok;
+    return Sys_ApplyDisplay(&request, error, sizeof error);
+}
+
+/* The mode the display report names. */
+static Sys_WindowMode reported_mode(void) {
+    Sys_DisplayInfo info = {0};
+    check(Sys_GetDisplayInfo(&info) && info.desktop_width == DESKTOP_W &&
+              info.desktop_height == DESKTOP_H,
+          "the display reads back");
+    return info.mode;
+}
+
+static void a_start_takes_the_automatic_window(void) {
+    if (!start(SYS_WINDOW_WINDOWED, 1))
+        return;
+    check(is_automatic() && !window.fullscreen, "a start with no size takes the automatic window");
+    check(reported_mode() == SYS_WINDOW_WINDOWED, "the report names windowed");
+    Sys_Shutdown();
+}
+
+static void fullscreen_fills_the_desktop_mode(void) {
+    if (!start(SYS_WINDOW_WINDOWED, 1))
+        return;
+    check(apply(SYS_WINDOW_FULLSCREEN, 640, 480), "fullscreen applies");
+    check(window.fullscreen && window.exclusive, "fullscreen holds the desktop mode");
+    check(reported_mode() == SYS_WINDOW_FULLSCREEN, "the report names fullscreen");
+    Sys_Shutdown();
+}
+
+static void fullscreen_with_no_mode_is_refused_whole(void) {
+    if (!start(SYS_WINDOW_WINDOWED, 0))
+        return;
+    check(!apply(SYS_WINDOW_FULLSCREEN, 640, 480), "fullscreen with no display mode is refused");
+    check(is_automatic() && !window.fullscreen, "a refused fullscreen keeps the window");
+    Sys_Shutdown();
+}
+
+static void borderless_fills_the_desktop_and_windowed_comes_back(void) {
+    if (!start(SYS_WINDOW_WINDOWED, 1))
+        return;
+    uint32_t auto_w = (uint32_t)window.w, auto_h = (uint32_t)window.h;
+    check(apply(SYS_WINDOW_BORDERLESS, 0, 0), "borderless applies");
+    check(window.fullscreen && !window.exclusive, "borderless is fullscreen with no display mode");
+    check(reported_mode() == SYS_WINDOW_BORDERLESS, "the report names borderless");
+    check(apply(SYS_WINDOW_WINDOWED, auto_w, auto_h), "windowed applies after borderless");
+    check(!window.fullscreen && is_automatic(),
+          "windowed after borderless takes the automatic size");
+    Sys_Shutdown();
 }
 
 /* What the startup task, where the ROM is unpacked, finds the window to be. */
@@ -64,87 +248,30 @@ typedef struct {
 static bool note_window(void *context) {
     AtStart *seen = context;
     seen->ran = true;
-    seen->fullscreen = (SDL_GetWindowFlags(sys_window) & SDL_WINDOW_FULLSCREEN) != 0;
+    seen->fullscreen = window.fullscreen;
     return SDL_GetWindowSize(sys_window, &seen->w, &seen->h);
 }
 
-static bool SDLCALL count_leaves(void *context, SDL_Event *event) {
-    if (event->type == SDL_EVENT_WINDOW_LEAVE_FULLSCREEN)
-        ++*(int *)context;
-    return true;
-}
-
-/* A borderless start is fullscreen before the startup task runs, and a repeated request leaves it there. */
-static void borderless_start(void) {
-    const Sys_Config config = {.application_id = "test-sys-display", .window_title = "display",
-                               .mode = SYS_WINDOW_BORDERLESS};
+/* A borderless start is fullscreen before the startup task runs, and a repeated request leaves it
+ * there. */
+static void a_borderless_start_is_fullscreen_from_the_first_frame(void) {
     AtStart seen = {0};
     Sys_VideoSetStartupTask(note_window, &seen);
-    if (!Sys_Init(&config)) {
-        check(false, "a borderless start opens");
+    if (!start(SYS_WINDOW_BORDERLESS, 1))
         return;
-    }
-    const SDL_DisplayMode *desktop = SDL_GetDesktopDisplayMode(SDL_GetDisplayForWindow(sys_window));
     check(seen.ran && seen.fullscreen, "the startup task runs in a fullscreen window");
-    check(desktop && seen.w == desktop->w && seen.h == desktop->h, "the startup task sees the desktop size");
-    int left = 0;
-    check(SDL_AddEventWatch(count_leaves, &left), "the window events are watched");
-    const Sys_DisplayRequest again = {.mode = SYS_WINDOW_BORDERLESS};
-    char error[256];
-    check(Sys_ApplyDisplay(&again, error, sizeof error), "the same mode applies again");
-    SDL_PumpEvents();
-    check(left == 0, "the same mode does not leave fullscreen");
-    SDL_RemoveEventWatch(count_leaves, &left);
+    check(seen.w == DESKTOP_W && seen.h == DESKTOP_H, "the startup task sees the desktop size");
+    check(apply(SYS_WINDOW_BORDERLESS, 0, 0), "the same mode applies again");
+    check(window.leaves == 0, "the same mode does not leave fullscreen");
     Sys_Shutdown();
 }
 
 int main(void) {
-    const Sys_Config config = {.application_id = "test-sys-display", .window_title = "display"};
-    if (!Sys_Init(&config)) {
-        (void)fprintf(stderr, "FAIL: no window on this video driver: %s\n", SDL_GetError());
-        return 1;
-    }
-    printf("video driver %s\n", SDL_GetCurrentVideoDriver());
-    const SDL_DisplayID display = SDL_GetDisplayForWindow(sys_window);
-    const SDL_DisplayMode *desktop = SDL_GetDesktopDisplayMode(display);
-    SDL_Rect usable = {0};
-    uint32_t auto_w = 0, auto_h = 0;
-    check(desktop && SDL_GetDisplayUsableBounds(display, &usable) &&
-              Sys_AutoWindowSize((uint32_t)usable.w, (uint32_t)usable.h, &auto_w, &auto_h),
-          "the display has a desktop mode and usable bounds");
-    int w = 0, h = 0;
-    measure("start", &w, &h);
-    check(w == (int)auto_w && h == (int)auto_h, "a start with no size takes the automatic window");
-
-    int modes = 0;
-    SDL_DisplayMode **listed = SDL_GetFullscreenDisplayModes(display, &modes);
-    SDL_free((void *)listed);
-    printf("display modes listed: %d\n", modes);
-    if (modes) {
-        check(apply(SYS_WINDOW_FULLSCREEN, 640, 480), "fullscreen applies");
-        measure("fullscreen asked with 640x480", &w, &h);
-        check(desktop && w == desktop->w && h == desktop->h, "fullscreen fills the desktop mode");
-    } else {
-        /* The dummy driver lists none, so there is no mode to take: the change is refused whole. */
-        check(!apply(SYS_WINDOW_FULLSCREEN, 640, 480), "fullscreen with no display mode is refused");
-        measure("fullscreen refused", &w, &h);
-        check(w == (int)auto_w && h == (int)auto_h, "a refused fullscreen keeps the window");
-    }
-
-    check(apply(SYS_WINDOW_WINDOWED, auto_w, auto_h), "windowed applies");
-    measure("windowed", &w, &h);
-    check(w == (int)auto_w && h == (int)auto_h, "windowed takes the automatic size");
-
-    check(apply(SYS_WINDOW_BORDERLESS, 0, 0), "borderless applies");
-    measure("borderless", &w, &h);
-    check(desktop && w == desktop->w && h == desktop->h, "borderless fills the desktop");
-
-    check(apply(SYS_WINDOW_WINDOWED, auto_w, auto_h), "windowed applies after borderless");
-    measure("windowed again", &w, &h);
-    check(w == (int)auto_w && h == (int)auto_h, "windowed after borderless takes the automatic size");
-
-    Sys_Shutdown();
-    borderless_start();
+    a_start_takes_the_automatic_window();
+    fullscreen_fills_the_desktop_mode();
+    fullscreen_with_no_mode_is_refused_whole();
+    borderless_fills_the_desktop_and_windowed_comes_back();
+    a_borderless_start_is_fullscreen_from_the_first_frame();
     if (failures)
         (void)fprintf(stderr, "%d checks failed\n", failures);
     else

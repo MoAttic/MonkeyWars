@@ -24,9 +24,23 @@ function(rage_engine_test name source)
     endif()
 endfunction()
 
-rage_engine_test(sys_test_hooks code/sys/tests/test_sys_hooks.c ENVIRONMENT SDL_VIDEODRIVER=dummy)
-rage_engine_test(sys_test_display code/sys/tests/test_sys_display.c
-    ENVIRONMENT SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy)
+rage_engine_test(sys_test_hooks code/sys/tests/test_sys_hooks.c)
+rage_engine_test(sys_test_display code/sys/tests/test_sys_display.c)
+# Both run over a faked SDL, so no video, audio or input driver starts.
+function(rage_wrap_calls target)
+    foreach(symbol IN LISTS ARGN)
+        target_link_options(${target} PRIVATE "LINKER:--wrap=${symbol}")
+    endforeach()
+endfunction()
+rage_wrap_calls(sys_test_hooks SDL_Init SDL_Quit SDL_PollEvent SDL_GetKeyboardFocus SDL_GetWindowFlags SDL_HasMouse
+    SDL_ShowCursor SDL_HideCursor SDL_SetWindowRelativeMouseMode Sys_PathsInit Sys_PathsShutdown Sys_UserPath
+    Sys_VideoInit Sys_VideoShutdown Sys_InputShutdown)
+rage_wrap_calls(sys_test_display SDL_Init SDL_Quit SDL_GetCurrentVideoDriver SDL_GetPrimaryDisplay
+    SDL_GetDisplayForWindow SDL_GetDisplays SDL_GetDisplayUsableBounds SDL_GetDesktopDisplayMode
+    SDL_GetCurrentDisplayMode SDL_GetClosestFullscreenDisplayMode SDL_CreateWindow SDL_DestroyWindow SDL_SyncWindow
+    SDL_SetWindowSize SDL_GetWindowSize SDL_GetWindowSizeInPixels SDL_SetWindowFullscreen SDL_SetWindowFullscreenMode
+    SDL_GetWindowFullscreenMode SDL_GetWindowFlags SDL_AddEventWatch SDL_RemoveEventWatch Sys_GpuBackend
+    Sys_GpuWindowFlags Sys_PathsInit Sys_PathsShutdown Sys_UserPath Sys_InputShutdown)
 rage_engine_test(sys_test_probe_frames code/sys/tests/probe_sys_frames.c NO_TEST)
 # Fake displays and device limits: the sizing, present, HUD fit and cull rules with no window and no GPU.
 rage_engine_test(sys_test_fake_display code/sys/tests/test_sys_fake_display.c)

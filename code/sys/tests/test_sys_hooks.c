@@ -1,8 +1,10 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The Sys video settings and the event hook, with no window and no device: the brightness range and its getter, the
- * texture filter a pass is sampled with, the render target scale filter, the three window modes as SDL is told them, and
- * Sys_SetEventHook seeing every event Sys_PollInput pumps, in order, until it is removed. An offscreen start picks its
- * audio driver too. */
+/* The Sys video settings and the event hook, with no window and no device: the brightness range and
+ * its getter, the texture filter a pass is sampled with, the render target scale filter, the three
+ * window modes as SDL is told them, and Sys_SetEventHook seeing every event Sys_PollInput pumps, in
+ * order, until it is removed. An offscreen start picks its video and audio drivers too. SDL's start
+ * and event queue, and the video, input and path layers under Sys_Init, are fakes linked over the
+ * real calls with --wrap. */
 #include "sys/sys_local.h"
 #include "sys/sys_video_policy.h"
 #include <math.h>
@@ -16,6 +18,74 @@ static void check(bool ok, const char *what) {
         ++failures;
     }
 }
+
+/* Defines fake_<symbol> under the name the linker gives the wrapped symbol, so no C identifier here
+ * is reserved. */
+#define FAKE(type, symbol, ...)                                                                    \
+    type fake_##symbol(__VA_ARGS__) __asm__("__wrap_" #symbol);                                    \
+    type fake_##symbol(__VA_ARGS__)
+
+/* What the fake SDL_Init was asked for, and the drivers that were chosen by then. */
+static SDL_InitFlags init_flags;
+static char init_video[16], init_audio[16];
+/* The fake event queue. */
+static Uint32 queued[16];
+static int queued_count, queued_next;
+
+FAKE(bool, SDL_Init, SDL_InitFlags flags) {
+    const char *video = SDL_GetHint(SDL_HINT_VIDEO_DRIVER);
+    const char *audio = SDL_GetHint(SDL_HINT_AUDIO_DRIVER);
+    init_flags = flags;
+    (void)snprintf(init_video, sizeof init_video, "%s", video ? video : "");
+    (void)snprintf(init_audio, sizeof init_audio, "%s", audio ? audio : "");
+    return true;
+}
+FAKE(void, SDL_Quit, void) {}
+FAKE(bool, SDL_PollEvent, SDL_Event *event) {
+    if (queued_next == queued_count)
+        return false;
+    memset(event, 0, sizeof *event);
+    event->type = queued[queued_next++];
+    return true;
+}
+FAKE(SDL_Window *, SDL_GetKeyboardFocus, void) {
+    return NULL;
+}
+FAKE(SDL_WindowFlags, SDL_GetWindowFlags, SDL_Window *window) {
+    (void)window;
+    return 0;
+}
+FAKE(bool, SDL_HasMouse, void) {
+    return false;
+}
+FAKE(bool, SDL_ShowCursor, void) {
+    return true;
+}
+FAKE(bool, SDL_HideCursor, void) {
+    return true;
+}
+FAKE(bool, SDL_SetWindowRelativeMouseMode, SDL_Window *window, bool enabled) {
+    (void)window;
+    (void)enabled;
+    return true;
+}
+FAKE(bool, Sys_PathsInit, const char *application_id) {
+    return application_id != NULL;
+}
+FAKE(void, Sys_PathsShutdown, void) {}
+FAKE(const char *, Sys_UserPath, Sys_PathKind kind) {
+    (void)kind;
+    return "fake";
+}
+FAKE(bool, Sys_VideoInit, const char *title, int width, int height, Sys_WindowMode mode) {
+    (void)title;
+    (void)width;
+    (void)height;
+    (void)mode;
+    return true;
+}
+FAKE(void, Sys_VideoShutdown, void) {}
+FAKE(void, Sys_InputShutdown, void) {}
 
 /* Values that name no enumerator, to prove that the setters refuse them. */
 static Sys_TextureFilter filter_of(int value) {
@@ -33,11 +103,14 @@ static Sys_WindowMode window_mode_of(int value) {
 
 static void test_brightness(void) {
     check(Sys_GetBrightness() == 1.0f, "brightness starts neutral");
-    check(Sys_SetBrightness(0.0f) && Sys_GetBrightness() == 0.0f, "zero brightness is black and taken");
+    check(Sys_SetBrightness(0.0f) && Sys_GetBrightness() == 0.0f,
+          "zero brightness is black and taken");
     check(Sys_SetBrightness(4.0f) && Sys_GetBrightness() == 4.0f, "the top of the range is taken");
     check(Sys_SetBrightness(1.5f) && Sys_GetBrightness() == 1.5f, "1.5 taken");
-    check(!Sys_SetBrightness(4.01f) && Sys_GetBrightness() == 1.5f, "above the range is refused and keeps the value");
-    check(!Sys_SetBrightness(-0.01f) && Sys_GetBrightness() == 1.5f, "below zero is refused and keeps the value");
+    check(!Sys_SetBrightness(4.01f) && Sys_GetBrightness() == 1.5f,
+          "above the range is refused and keeps the value");
+    check(!Sys_SetBrightness(-0.01f) && Sys_GetBrightness() == 1.5f,
+          "below zero is refused and keeps the value");
     check(!Sys_SetBrightness(NAN) && !Sys_SetBrightness(INFINITY) && Sys_GetBrightness() == 1.5f,
           "not finite is refused and keeps the value");
     check(Sys_SetBrightness(1.0f) && Sys_GetBrightness() == 1.0f, "back to neutral");
@@ -45,25 +118,31 @@ static void test_brightness(void) {
 
 static void test_filters(void) {
     check(Sys_GetTextureFilter() == SYS_TEXTURE_FILTER_HARDWARE, "the filter starts on hardware");
-    check(Sys_SetTextureFilter(SYS_TEXTURE_FILTER_THREE_POINT) && Sys_GetTextureFilter() == SYS_TEXTURE_FILTER_THREE_POINT,
+    check(Sys_SetTextureFilter(SYS_TEXTURE_FILTER_THREE_POINT) &&
+              Sys_GetTextureFilter() == SYS_TEXTURE_FILTER_THREE_POINT,
           "three point taken");
     check(!Sys_SetTextureFilter(filter_of(3)) && !Sys_SetTextureFilter(filter_of(-1)) &&
               Sys_GetTextureFilter() == SYS_TEXTURE_FILTER_THREE_POINT,
           "a value that is no filter is refused and keeps the setting");
-    check(Sys_EffectiveTextureFilter(SYS_TEXTURE_FILTER_THREE_POINT, R_TEXFILTER_HARDWARE) == R_TEXFILTER_THREE_POINT,
+    check(Sys_EffectiveTextureFilter(SYS_TEXTURE_FILTER_THREE_POINT, R_TEXFILTER_HARDWARE) ==
+              R_TEXFILTER_THREE_POINT,
           "a pass on hardware takes the chosen filter");
-    check(Sys_EffectiveTextureFilter(SYS_TEXTURE_FILTER_THREE_POINT, R_TEXFILTER_POINT) == R_TEXFILTER_POINT,
+    check(Sys_EffectiveTextureFilter(SYS_TEXTURE_FILTER_THREE_POINT, R_TEXFILTER_POINT) ==
+              R_TEXFILTER_POINT,
           "a pass that names point keeps it");
-    check(Sys_EffectiveTextureFilter(SYS_TEXTURE_FILTER_POINT, R_TEXFILTER_THREE_POINT) == R_TEXFILTER_THREE_POINT,
+    check(Sys_EffectiveTextureFilter(SYS_TEXTURE_FILTER_POINT, R_TEXFILTER_THREE_POINT) ==
+              R_TEXFILTER_THREE_POINT,
           "a pass that names three point keeps it");
-    check(Sys_EffectiveTextureFilter(SYS_TEXTURE_FILTER_HARDWARE, R_TEXFILTER_HARDWARE) == R_TEXFILTER_HARDWARE,
+    check(Sys_EffectiveTextureFilter(SYS_TEXTURE_FILTER_HARDWARE, R_TEXFILTER_HARDWARE) ==
+              R_TEXFILTER_HARDWARE,
           "hardware on both stays hardware");
     check(Sys_SetTextureFilter(SYS_TEXTURE_FILTER_HARDWARE), "back to hardware");
 
     check(Sys_GetWorldSmooth(), "the world starts smooth");
     check(Sys_ScaleLinear(false, true), "a scaled target is linear when smooth");
     check(!Sys_ScaleLinear(false, false), "a scaled target keeps hard pixels when not smooth");
-    check(!Sys_ScaleLinear(true, true) && !Sys_ScaleLinear(true, false), "an equal size is copied as it is");
+    check(!Sys_ScaleLinear(true, true) && !Sys_ScaleLinear(true, false),
+          "an equal size is copied as it is");
     Sys_SetWorldSmooth(false);
     check(!Sys_GetWorldSmooth(), "world smooth off is read back");
     Sys_SetWorldSmooth(true);
@@ -72,22 +151,30 @@ static void test_filters(void) {
 
 static void test_window_modes(void) {
     Sys_WindowPlan plan;
-    check(Sys_WindowPlanFor(SYS_WINDOW_WINDOWED, &plan) && !plan.fullscreen && !plan.exclusive, "windowed leaves fullscreen");
+    check(Sys_WindowPlanFor(SYS_WINDOW_WINDOWED, &plan) && !plan.fullscreen && !plan.exclusive,
+          "windowed leaves fullscreen");
     check(Sys_WindowPlanFor(SYS_WINDOW_BORDERLESS, &plan) && plan.fullscreen && !plan.exclusive,
           "borderless is the desktop fullscreen with no display mode of its own");
     check(Sys_WindowPlanFor(SYS_WINDOW_FULLSCREEN, &plan) && plan.fullscreen && plan.exclusive,
           "fullscreen holds a display mode");
-    check(!Sys_WindowPlanFor(window_mode_of(3), &plan) && !Sys_WindowPlanFor(window_mode_of(-1), &plan),
+    check(!Sys_WindowPlanFor(window_mode_of(3), &plan) &&
+              !Sys_WindowPlanFor(window_mode_of(-1), &plan),
           "a value that is no mode has no plan");
-    check(Sys_WindowModeOf(false, false) == SYS_WINDOW_WINDOWED && Sys_WindowModeOf(false, true) == SYS_WINDOW_WINDOWED,
+    check(Sys_WindowModeOf(false, false) == SYS_WINDOW_WINDOWED &&
+              Sys_WindowModeOf(false, true) == SYS_WINDOW_WINDOWED,
           "not fullscreen reads as windowed");
-    check(Sys_WindowModeOf(true, false) == SYS_WINDOW_BORDERLESS, "fullscreen with no mode reads as borderless");
-    check(Sys_WindowModeOf(true, true) == SYS_WINDOW_FULLSCREEN, "fullscreen with a mode reads as fullscreen");
-    /* The three modes keep the order of the options screen (WIN_WINDOWED, UI_WIN_BORDERLESS, WIN_FULLSCREEN). */
-    check(SYS_WINDOW_WINDOWED == 0 && SYS_WINDOW_BORDERLESS == 1 && SYS_WINDOW_FULLSCREEN == 2, "mode values");
+    check(Sys_WindowModeOf(true, false) == SYS_WINDOW_BORDERLESS,
+          "fullscreen with no mode reads as borderless");
+    check(Sys_WindowModeOf(true, true) == SYS_WINDOW_FULLSCREEN,
+          "fullscreen with a mode reads as fullscreen");
+    /* The three modes keep the order of the options screen (WIN_WINDOWED, UI_WIN_BORDERLESS,
+     * WIN_FULLSCREEN). */
+    check(SYS_WINDOW_WINDOWED == 0 && SYS_WINDOW_BORDERLESS == 1 && SYS_WINDOW_FULLSCREEN == 2,
+          "mode values");
     Sys_DisplayRequest request = {.mode = SYS_WINDOW_BORDERLESS};
     char error[128];
-    check(!Sys_ApplyDisplay(&request, error, sizeof error) && error[0], "no window refuses a display change with its text");
+    check(!Sys_ApplyDisplay(&request, error, sizeof error) && error[0],
+          "no window refuses a display change with its text");
 }
 
 typedef struct {
@@ -101,22 +188,12 @@ static void hook(void *context, const SDL_Event *event) {
     ++seen->count;
 }
 static void push(Uint32 type) {
-    SDL_Event event;
-    memset(&event, 0, sizeof event);
-    event.type = type;
-    if (!SDL_PushEvent(&event))
-        (void)fprintf(stderr, "push %u: %s\n", (unsigned)type, SDL_GetError());
+    queued[queued_count++] = type;
 }
 
 static void test_event_hook(void) {
-    if (!SDL_Init(SDL_INIT_EVENTS)) {
-        check(false, "SDL events start");
-        return;
-    }
-    sys_window = (SDL_Window *)(uintptr_t)8; /* never touched: the keyboard focus is none */
+    sys_window = (SDL_Window *)(uintptr_t)8; /* never touched: every call that takes it is a fake */
     Sys_Input input;
-    while (SDL_PollEvent(&(SDL_Event){0})) {
-    }
     Seen seen = {0};
     Sys_SetEventHook(hook, &seen);
     push(SDL_EVENT_KEY_DOWN);
@@ -127,8 +204,8 @@ static void test_event_hook(void) {
     check(Sys_PollInput(&input), "poll answers");
     check(seen.count == 5, "the hook sees every pumped event");
     check(seen.types[0] == SDL_EVENT_KEY_DOWN && seen.types[1] == SDL_EVENT_MOUSE_BUTTON_DOWN &&
-              seen.types[2] == SDL_EVENT_GAMEPAD_BUTTON_DOWN && seen.types[3] == SDL_EVENT_WINDOW_RESIZED &&
-              seen.types[4] == SDL_EVENT_QUIT,
+              seen.types[2] == SDL_EVENT_GAMEPAD_BUTTON_DOWN &&
+              seen.types[3] == SDL_EVENT_WINDOW_RESIZED && seen.types[4] == SDL_EVENT_QUIT,
           "in the order they were raised");
     check(input.quit, "the poll still acts on the event the hook saw");
     Sys_SetEventHook(NULL, NULL);
@@ -137,19 +214,25 @@ static void test_event_hook(void) {
     Sys_SetEventHook(hook, &seen);
     sys_headless = true;
     push(SDL_EVENT_KEY_UP);
-    check(Sys_PollInput(&input) && seen.count == 5, "a headless poll pumps nothing and calls no hook");
+    check(Sys_PollInput(&input) && seen.count == 5,
+          "a headless poll pumps nothing and calls no hook");
     sys_headless = false;
     Sys_SetEventHook(NULL, NULL);
-    SDL_Quit();
+    sys_window = NULL;
 }
 
 static void test_auto_window_size(void) {
     uint32_t w = 0, h = 0;
-    check(Sys_AutoWindowSize(3840, 2160, &w, &h) && w == 2160 && h == 1620, "a 4K desktop takes 2160x1620");
-    check(Sys_AutoWindowSize(1920, 1080, &w, &h) && w == 1080 && h == 810, "a 1080p desktop takes 1080x810");
-    check(Sys_AutoWindowSize(1024, 768, &w, &h) && w == 768 && h == 576, "a 4:3 desktop takes three quarters of it");
-    check(Sys_AutoWindowSize(1080, 1920, &w, &h) && w == 808 && h == 606, "a tall desktop is bound by its width");
-    check(Sys_AutoWindowSize(UINT32_MAX, 1080, &w, &h) && w == 1080 && h == 810, "a very wide desktop does not overflow");
+    check(Sys_AutoWindowSize(3840, 2160, &w, &h) && w == 2160 && h == 1620,
+          "a 4K desktop takes 2160x1620");
+    check(Sys_AutoWindowSize(1920, 1080, &w, &h) && w == 1080 && h == 810,
+          "a 1080p desktop takes 1080x810");
+    check(Sys_AutoWindowSize(1024, 768, &w, &h) && w == 768 && h == 576,
+          "a 4:3 desktop takes three quarters of it");
+    check(Sys_AutoWindowSize(1080, 1920, &w, &h) && w == 808 && h == 606,
+          "a tall desktop is bound by its width");
+    check(Sys_AutoWindowSize(UINT32_MAX, 1080, &w, &h) && w == 1080 && h == 810,
+          "a very wide desktop does not overflow");
     check(!Sys_AutoWindowSize(0, 1080, &w, &h) && !Sys_AutoWindowSize(1920, 0, &w, &h) &&
               !Sys_AutoWindowSize(3, 3, &w, &h),
           "an unknown or too small desktop is refused");
@@ -161,29 +244,51 @@ static void test_cursor_policy(void) {
     check(Sys_SystemCursorShown(true, false, true), "a plain window shows it whatever was used");
     check(!Sys_SystemCursorShown(false, false, false) && !Sys_SystemCursorShown(false, true, false),
           "a captured or missing mouse never shows it");
-    check(!Sys_PadAxisUsed(0) && !Sys_PadAxisUsed(SYS_PAD_USE_AXIS) && !Sys_PadAxisUsed(-SYS_PAD_USE_AXIS),
+    check(!Sys_PadAxisUsed(0) && !Sys_PadAxisUsed(SYS_PAD_USE_AXIS) &&
+              !Sys_PadAxisUsed(-SYS_PAD_USE_AXIS),
           "a resting stick that drifts is not use");
-    check(Sys_PadAxisUsed(SYS_PAD_USE_AXIS + 1) && Sys_PadAxisUsed(-32768), "a pushed stick is use");
+    check(Sys_PadAxisUsed(SYS_PAD_USE_AXIS + 1) && Sys_PadAxisUsed(-32768),
+          "a pushed stick is use");
 }
 
-/** An offscreen start plays on SDL's silent device, and on the driver the environment names when it names one. */
+/* Starts offscreen with no driver hint held and the environment naming audio, or no audio driver
+ * when NULL. */
+static void start_offscreen(const char *audio) {
+    const Sys_Config config = {.application_id = "test-sys-hooks",
+                               .window_title = "hooks",
+                               .width = 64,
+                               .height = 48,
+                               .offscreen = true};
+    SDL_Environment *environment = SDL_GetEnvironment();
+    check(SDL_UnsetEnvironmentVariable(environment, "SDL_VIDEODRIVER") &&
+              (audio ? SDL_SetEnvironmentVariable(environment, "SDL_AUDIODRIVER", audio, true)
+                     : SDL_UnsetEnvironmentVariable(environment, "SDL_AUDIODRIVER")),
+          "the environment is set");
+    (void)SDL_ResetHint(SDL_HINT_VIDEO_DRIVER);
+    (void)SDL_ResetHint(SDL_HINT_AUDIO_DRIVER);
+    check(Sys_Init(&config), "an offscreen start");
+    Sys_Shutdown();
+}
+
+/** An offscreen start opens the offscreen video driver and asks for video, audio and gamepads. */
+static void test_offscreen_video(void) {
+    start_offscreen(NULL);
+    check(init_flags == (SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMEPAD),
+          "an offscreen start asks for its devices");
+    check(!strcmp(init_video, "offscreen"), "an offscreen start takes the offscreen video driver");
+}
+
+/** An offscreen start plays on SDL's silent device, and on the driver the environment names when it
+ * names one. */
 static void test_offscreen_audio(void) {
-    const Sys_Config config = {
-        .application_id = "test-sys-hooks", .window_title = "hooks", .width = 64, .height = 48, .offscreen = true};
-    static const char *const wanted[] = {"disk", "dummy"};
-    for (size_t i = 0; i < SDL_arraysize(wanted); ++i) {
-        SDL_Environment *environment = SDL_GetEnvironment();
-        check(i == 0 ? SDL_SetEnvironmentVariable(environment, "SDL_AUDIODRIVER", wanted[i], true)
-                     : SDL_UnsetEnvironmentVariable(environment, "SDL_AUDIODRIVER"),
-              "the environment is set");
-        check(Sys_Init(&config), "an offscreen start");
-        const char *driver = SDL_GetCurrentAudioDriver();
-        check(driver && !strcmp(driver, wanted[i]), "an offscreen start has its audio driver");
-        Sys_Shutdown();
-    }
+    start_offscreen("disk");
+    check(!strcmp(init_audio, "disk"), "the driver the environment names is kept");
+    start_offscreen(NULL);
+    check(!strcmp(init_audio, "dummy"), "with none named the silent driver is taken");
 }
 
 int main(void) {
+    test_offscreen_video();
     test_offscreen_audio();
     test_auto_window_size();
     test_cursor_policy();

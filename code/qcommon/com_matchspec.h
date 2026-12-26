@@ -9,11 +9,13 @@
 #include <stddef.h>
 
 #include "motech/console.h"
+#include "qcommon/com_seat.h"
 
 enum {
-    COM_MATCH_SEATS = 6,  /* fighters of a match, and the length of characters and weapons */
+    COM_MATCH_SEATS = COM_SEAT_MAX, /* fighters of a match, and the length of characters and weapons */
     COM_MATCH_HUMANS = 4,
-    COM_MATCH_VIEWS = 4,
+    COM_MATCH_VIEWS = COM_SEAT_MAX, /* the most views, one for each fighter */
+    COM_MATCH_VIEWS_UNASKED = 4,    /* a match that names no view count shows at most this many bots */
     COM_MATCH_FILL = 4    /* the players command fills up to this many fighters */
 };
 
@@ -29,7 +31,7 @@ enum {
     COM_MATCH_WEAPONS = 22,    /* weapon ids 0 to 21; -1 keeps the cartridge's own loadout */
     COM_MATCH_BOTS_MIN = 2,    /* the bots of a demo with no human seat: 2 to COM_MATCH_BOTS_MAX */
     COM_MATCH_BOTS_MAX = COM_MATCH_SEATS,
-    COM_MATCH_CAMERAS_MIN = 1, /* a demo renders at least one camera, at most one per bot and COM_MATCH_VIEWS */
+    COM_MATCH_CAMERAS_MIN = 1, /* a demo renders at least one camera, at most one per bot */
     COM_MATCH_DEMO_ARGS = 4,   /* demo [players [cameras [arena [mode]]]] */
     COM_MATCH_MODE_FRAG_TAG = 1,
     COM_MATCH_MODE_INDIVIDUAL = 2, /* Blood Lust */
@@ -44,18 +46,20 @@ enum {
     COM_MATCH_MINUTES_MAX = 120,
     COM_MATCH_LIMIT_MAX = 999,
     COM_MATCH_NAME_BYTES = 136, /* one seat list entry with its end, "<pack>:<character>" included */
-    COM_MATCH_TEXT_BYTES = 1024 /* room for the text form of any spec */
+    /* Room for the text form of any spec: the arena and every character by name, a weapon number with its comma for each
+     * seat, and the other numbers with their keys. */
+    COM_MATCH_TEXT_BYTES = 256 + (COM_MATCH_SEATS + 1) * COM_MATCH_NAME_BYTES + COM_MATCH_SEATS * 4
 };
 
 typedef struct {
     int map;        /* cartridge arena id 0..35, or a level the arena source names */
     int mode;       /* COM_MATCH_MODE_FRAG_TAG, COM_MATCH_MODE_INDIVIDUAL or a mode of code/modes */
     int players;    /* human seats: 0 is the bots only demo, 1 to 4 a Quickmatch match */
-    int bots;       /* demo: 2 to 6. Quickmatch: 0 to 6 minus players */
+    int bots;       /* demo: 2 to COM_MATCH_SEATS. Quickmatch: 0 to COM_MATCH_SEATS minus players */
     int difficulty; /* bot rank 0..4 */
     int minutes;    /* time limit, 0 for none */
     int frag_limit, tag_limit; /* 0 for none */
-    int viewports;  /* the view count, 1 to 4. A demo follows its first bots, and a Quickmatch match gives the views past
+    int viewports;  /* the view count, 1 to COM_MATCH_VIEWS. A demo follows its first bots, and a Quickmatch match gives the views past
                        the humans to its first bots. 0 is unset and means one per bot in a demo (Com_MatchCameras) */
     int characters[COM_MATCH_SEATS]; /* one per seat, humans first: 0..18, a number the character source names, or -1
                                         for the random pick */
@@ -111,18 +115,21 @@ bool Com_MatchSpecDemo(size_t index, Com_MatchSpec *spec);
 int Com_MatchDemoCharacter(int index); /* the demo character list {0, 3, 8, 5}, index 0..3, -1 outside */
 /* Parses one field's text into spec without the cross field rules. False, with the reason in err, and spec unchanged. */
 bool Com_MatchSpecSet(Com_MatchSpec *spec, Com_MatchField field, const char *value, char *err, size_t err_size);
-/* The cameras a spec renders: its viewports when set, else one per bot up to 4, else 1. 0 for no spec. */
+/* The cameras a spec renders: its viewports when set, else one per bot up to COM_MATCH_VIEWS_UNASKED, else 1. 0 for no
+ * spec. */
 int Com_MatchCameras(const Com_MatchSpec *spec);
 /* Reads the arguments of the demo command, [players [cameras [arena [mode]]]], onto a copy of *spec and validates it:
- * players is the bot count 2 to 6, cameras is 1 to that count or 4 and defaults to the smaller, arena and mode go
- * through the same lookups as the map and mode commands. With no argument the spec runs as a demo with its own bots (4
+ * players is the bot count 2 to COM_MATCH_SEATS, cameras is 1 to that count and defaults as Com_MatchCameras says, arena
+ * and mode go through the same lookups as the map and mode commands. With no argument the spec runs as a demo with its own bots (4
  * when it has fewer than 2) and cameras. The result has no human seat and an explicit camera count. False, with the
  * reason in err and *spec unchanged, on a refusal. */
 bool Com_MatchSpecDemoArgs(Com_MatchSpec *spec, int argc, const char *const *argv, char *err, size_t err_size);
-/* The whole descriptor: every range and the seat rules (a demo seats 2 to 6 bots, Quickmatch 0 to 6 minus players). */
+/* The whole descriptor: every range and the seat rules (a demo seats 2 to COM_MATCH_SEATS bots, and
+ * Quickmatch 0 to COM_MATCH_SEATS minus players). */
 bool Com_MatchSpecValidate(const Com_MatchSpec *spec, char *err, size_t err_size);
 /* The one line text form, always every field in one order, so equal specs give equal bytes:
- *   map=27 mode=2 players=0 bots=4 skill=2 min=0 frags=0 tags=0 views=0 chars=0,3,8,5,-,- weapons=-,-,-,-,-,-
+ *   map=27 mode=2 players=0 bots=4 skill=2 min=0 frags=0 tags=0 views=0 chars=0,3,8,5,-,... weapons=-,-,-,...
+ * Both lists name every seat.
  * A map or a character outside the cartridge is written by its name. Returns the length, or 0 when it does not fit. */
 size_t Com_MatchSpecFormat(const Com_MatchSpec *spec, char *out, size_t capacity);
 /* Reads that text form back, starting from the default spec so a short text may name some fields only. The result is

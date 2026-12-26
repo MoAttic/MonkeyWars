@@ -63,8 +63,9 @@ static void spec_text(void) {
                                       "bots=2147483647",
                                       "players=-2147483648",
                                       "chars=,",
-                                      "chars=1,2,3,4,5,6,7",
-                                      "weapons=random,random,random,random,random,random,random",
+                                      "chars=1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17",
+                                      "weapons=random,random,random,random,random,random,random,random,random,"
+                                      "random,random,random,random,random,random,random,random",
                                       "mapx=1",
                                       "ma=1",
                                       "\tmap=1",

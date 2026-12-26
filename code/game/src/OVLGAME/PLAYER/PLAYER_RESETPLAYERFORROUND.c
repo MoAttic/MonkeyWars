@@ -23,9 +23,9 @@
 #include <string.h>
 
 enum {
-    SCOREBOARD_SEATS = 8, /* g_playerHitCounts */
-    LOCAL_PROFILES = 4,   /* g_localPlayerProfiles */
-    DIALOG_GROUPS = 8     /* g_playerStateDialogGroups */
+    SCOREBOARD_SEATS = COM_SEAT_MAX, /* g_playerHitCounts */
+    LOCAL_PROFILES = 4,              /* g_localPlayerProfiles */
+    DIALOG_GROUPS = 8                /* g_playerStateDialogGroups */
 };
 
 static inline int hasLocalProfile(const SharedPlayer *player) {
@@ -146,24 +146,35 @@ void Player_InitActorParts(SharedPlayer *player, LevelPlacedActorRecord *rec, vo
     view->flags = (s32)((u32)view->flags & ~4U);
 }
 
-#define FIELD(type, base, off) (*(type *)((char *)(base) + (off)))
 #include "COMMON/LONE/g_currentStagePreset.H"
-/* Resets a player/actor record for a new run: marks it active, stores the character, picks up the HUD
- * object, clears the per-slot counters and weapon tables, selects the start mode from the multiplayer setting
- * and zeroes the per-player entries of the two global tables. */
-typedef struct PlayerRoundStats {
-    s16 totals[6];
-    s16 counts[4][8];
-} PlayerRoundStats;
 
-
-
+/**
+ * Clears what the round before counted for a player: the totals, the kills and deaths by opponent and the end marks.
+ * @param record The settings record of the player.
+ */
+static void clear_round_counts(Shared_PlayerSettingsRecord *record) {
+    record->total = 0;
+    record->unknown02 = 0;
+    record->score = 0;
+    record->resultScore = 0;
+    record->resultAlternate = 0;
+    record->rewardStatistic = 0;
+    memset(record->killsSpecial, 0, sizeof record->killsSpecial);
+    memset(record->deathsSpecial, 0, sizeof record->deathsSpecial);
+    memset(record->killsNormal, 0, sizeof record->killsNormal);
+    memset(record->deathsNormal, 0, sizeof record->deathsNormal);
+    record->counted = 0;
+    record->roundEnded = 0;
+    record->fragTagEnabled = 0;
+    record->assigned = 0;
+}
 
 #include "COMMON/PROFILE_FIELDS.H"
 #define g_gameControllerMode (*((u8 *)(SettingsStorage() + 0xd)))
- /* MIXED Player_ResetPlayerForRound */
+/* Resets a player/actor record for a new run: marks it active, stores the character, picks up the HUD
+ * object, clears the per-slot counters and weapon tables, selects the start mode from the multiplayer setting
+ * and zeroes the per-player entries of the two global tables. */
 void Player_ResetPlayerForRound(void *actor, s32 character) {
-    s32 i;
     Control_IsSnapshotActive();
     ((SharedPlayer *)actor)->controlKind = 1;
     ((SharedPlayer *)actor)->slot = character;
@@ -181,7 +192,7 @@ void Player_ResetPlayerForRound(void *actor, s32 character) {
     TeamSelect_ResetWeaponWheel(&((SharedPlayer *)actor)->weaponWheel);
     TeamSelect_ResetTeamWheel(&((SharedPlayer *)actor)->teamWheel);
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
-    for (i = 1; i < 22; i++) {
+    for (s32 i = 1; i < 22; i++) {
         ((SharedPlayer *)actor)->slots[i].kind = 0;
         ((SharedPlayer *)actor)->slots[i].category = -1;
     }
@@ -219,22 +230,7 @@ void Player_ResetPlayerForRound(void *actor, s32 character) {
     ((SharedPlayer *)actor)->secondEffectTime = 0;
     ((SharedPlayer *)actor)->animationId = -1;
     ((SharedPlayer *)actor)->previousAnimationId = -1;
-    for (i = 0; i < 8; i++) {
-        ((PlayerRoundStats *)((SharedPlayer *)actor)->record)->counts[2][i] = 0;
-        ((PlayerRoundStats *)((SharedPlayer *)actor)->record)->counts[3][i] = 0;
-        ((PlayerRoundStats *)((SharedPlayer *)actor)->record)->counts[0][i] = 0;
-        ((PlayerRoundStats *)((SharedPlayer *)actor)->record)->counts[1][i] = 0;
-    }
-    ((PlayerRoundStats *)((SharedPlayer *)actor)->record)->totals[0] = 0;
-    ((PlayerRoundStats *)((SharedPlayer *)actor)->record)->totals[1] = 0;
-    ((PlayerRoundStats *)((SharedPlayer *)actor)->record)->totals[2] = 0;
-    ((PlayerRoundStats *)((SharedPlayer *)actor)->record)->totals[3] = 0;
-    ((PlayerRoundStats *)((SharedPlayer *)actor)->record)->totals[5] = 0;
-    ((PlayerRoundStats *)((SharedPlayer *)actor)->record)->totals[4] = 0;
-    FIELD(u8, ((SharedPlayer *)actor)->record, 141) = 0;
-    FIELD(u8, ((SharedPlayer *)actor)->record, 142) = 0;
-    ((Shared_PlayerSettingsRecord *)(((SharedPlayer *)actor)->record))->fragTagEnabled = 0;
-    ((Shared_PlayerSettingsRecord *)(((SharedPlayer *)actor)->record))->assigned = 0;
+    clear_round_counts(((SharedPlayer *)actor)->record);
     ((SharedPlayer *)actor)->trackEventBits = 0;
     Player_ResetRespawnedPlayer((SharedPlayer *)actor);
     if (g_gameSettings.local != 0) {
@@ -248,9 +244,6 @@ void Player_ResetPlayerForRound(void *actor, s32 character) {
 
 }
 
-#ifndef FIELD
-#define FIELD(type, base, off) (*(type *)((char *)(base) + (off)))
-#endif
 extern char g_hudStatusWidgetMoverScriptOne[], g_hudStatusWidgetMoverScriptTwo[], g_hudStatusWidgetMoverScriptThree[], g_hudStatusWidgetMoverScriptFour[], g_hudLivesInitialMoverScript[];
 extern char k_PlaceplayerlightEncodedWords[], g_hudScoreInitialMoverScript[], g_hudCountInitialMoverScript[], g_hudSquadInitialMoverScript[];
 /* Prepares an actor's per-run HUD state: runs the mode-specific setup when the session byte is set, resets
@@ -263,7 +256,7 @@ void Player_InitActorHudState(SharedPlayer *actor) {
     if (g_gameSettings.local != 0) {
         Playerai_LoadActorModel(actor);
         Playerai_UpdateCharacterModel(actor);
-        if (FIELD(u8, ((SharedPlayer *)actor)->record, 145) == 0 && g_gameSettings.controllerMode == 1) {
+        if (actor->record->locked == 0 &&g_gameSettings.controllerMode == 1) {
             Achieve_ApplyProfileWeaponUnlocks(actor);
         }
     }

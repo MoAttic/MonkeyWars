@@ -121,7 +121,7 @@ void Session_StartRound(GameSession *session) {
     counters->m_FragTagSelectionType = 3;
     game = &g_gameSettings;
     game->local = 1;
-    game->mode1E = 8;
+    game->mode1E = COM_SEAT_MAX;
     ResetSessionPlayerPools(session, game->mode1E, 0);
     if (Control_IsSnapshotActive() != 0) {
         Control_RestoreActorSnapshot();

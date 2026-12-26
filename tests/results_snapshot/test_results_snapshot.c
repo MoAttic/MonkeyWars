@@ -25,7 +25,7 @@ struct Shared_Game g_gameSettings;
 LevelGoal g_currentResultMode;
 struct Profile g_localPlayerProfiles[4];
 struct PlayerSettingsOptionRow g_characterPortraitRecords[ROSTER];
-int g_playerHitCounts[8];
+int g_playerHitCounts[COM_SEAT_MAX];
 int g_playerCountedShots[28];
 int g_resultAchievementBadgeImages[52];
 
@@ -297,10 +297,24 @@ static void full_table(void) {
     memset(g_world.resources.levelNameBuffer, 'A', sizeof g_world.resources.levelNameBuffer);
     G_ResultsSnapshot(&view);
     order(&view, (const char *const[]){"CAL", "FOX", "HOG", "EEL", "BEN", "DEE", "ANA", "GNU", nullptr});
-    Test_Check(view.seats == RESULTS_MAX_SEATS && view.seat[0].frags == INT16_MAX && view.seat[7].frags == INT16_MIN,
+    Test_Check(view.seats == 8 && view.seat[0].frags == INT16_MAX && view.seat[7].frags == INT16_MIN,
                "eight seats hold frags of the whole range");
     Test_Check(view.seat[0].hit_percent == 100, "every shot a hit is 100");
     Test_Check(strlen(view.level) == 63, "a level name of every byte still ends");
+}
+
+/** A match with every seat taken shows every fighter, the best first. */
+static void every_seat(void) {
+    ResultsView view;
+    match(RESULTS_GOAL_DEATHMATCH);
+    for (int i = 0; i < RESULTS_MAX_SEATS; i++) {
+        bot(i, "Syra", EASY, i);
+    }
+    G_ResultsSnapshot(&view);
+    Test_Check(view.seats == RESULTS_MAX_SEATS, "the table holds every seat of a match");
+    for (int i = 0; i < RESULTS_MAX_SEATS; i++) {
+        Test_Check(view.seat[i].frags == RESULTS_MAX_SEATS - 1 - i, "the most frags stand first");
+    }
 }
 
 /** A mode past the cartridge kinds shows the goal its teams give, and ranks a team past the five totals by its players. */
@@ -327,6 +341,7 @@ int main(void) {
     new_modes();
     pack_bot();
     full_table();
+    every_seat();
     quickmatch();
     frag_tag();
     teams();

@@ -26,7 +26,7 @@ extern void Player_InitializeProfiles(void);
 extern void G_ResultsRecordMatch(void);
 extern s32 Frontend_GetMatchEndReason(void);
 extern s32 Player_CheckScoreLimit(CPlayerPool *pool);
-extern int g_playerHitCounts[8];
+extern int g_playerHitCounts[COM_SEAT_MAX];
 extern int g_playerCountedShots[];
 
 enum { SEATS = 8, HUMANS = 4, TOTAL_CAP = 99999 };

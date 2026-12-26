@@ -69,7 +69,7 @@ s32 Achieve_MatchQualifies(void) {
     }
     result = 1;
     count = 0;
-    for (i = 0; i < 8; i++) {
+    for (i = 0; i < COM_SEAT_MAX; i++) {
         slot = &g_gameSettings.playerSettings[i];
         if (slot->enabled == 1 && slot->locked != slot->enabled && g_playerCountedShots[i] >= 76) {
             count++;

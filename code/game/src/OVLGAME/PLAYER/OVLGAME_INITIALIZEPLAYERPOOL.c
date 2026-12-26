@@ -3,6 +3,7 @@
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/GAMEPLAY_SETTINGS.H"
 #include "COMMON/VECTOR4F.H"
+#include "COMMON/PICKUP_DEFINITIONS.H"
 #include "MENU/ITEMS/GAME_AND_PLAYER_OPTIONS.H"
 #include "COMMON/PLAYER_POOL_AND_INODE_CACHE_VIEWS.H"
 #include "COMMON/GAME_SESSION.H"
@@ -27,9 +28,18 @@ extern void Cache_ReleaseResource(void *cache, void *resource);
 
 enum { PLAYER_POOL_LIMIT = sizeof(g_gameSettings.playerSettings) / sizeof(g_gameSettings.playerSettings[0]) };
 
+/* The two ammo packs a player leaves behind take turns in two rows of the bundle table. */
+enum { AMMO_ROWS_EACH = 2 };
 
-
-
+/**
+ * Gives the first ammo pack row of a player. The cartridge has pack items for eight players, so each player past them
+ * shares the rows of one of the first eight.
+ * @param slot The place of the player in the pool.
+ * @return The row in g_pickupAmmoDefinitions.
+ */
+static s32 first_ammo_row(s32 slot) {
+    return slot * AMMO_ROWS_EACH % PICKUP_BUNDLE_COUNT;
+}
 
 extern void Cache_DrainAndCompactResources(s32);
 
@@ -78,7 +88,6 @@ void Player_InitializePlayerPool(CPlayerPool *pool, s32 count, s32 force_active)
     s32 i;
     s32 j;
     s32 attribute_offset;
-    s32 player_index;
     s32 object_offset;
     s32 roster_index;
     u8 object_id;
@@ -131,7 +140,6 @@ void Player_InitializePlayerPool(CPlayerPool *pool, s32 count, s32 force_active)
             goto initialized;
         }
         i = 0;
-        player_index = i;
         attribute_offset = i;
         object_offset = i;
 initialize_object:
@@ -162,7 +170,7 @@ initialize_object:
             Scaled_InitPlayerState(owner, object);
 #line 152
             ((SharedPlayer *)(object))->roundResetWordB = 0;
-            ((SharedPlayer *)(object))->projectileBase = player_index;
+            ((SharedPlayer *)(object))->projectileBase = first_ammo_row(i);
             ((SharedPlayer *)(object))->projectileIndex = 0;
             ((SharedPlayer *)(object))->fxFlags = 0;
             ((SharedPlayer *)(object))->scoreFrame = 0;
@@ -186,7 +194,6 @@ initialize_object:
                 List_RemoveIntrusive(&pool->m_FreeList, object);
                 List_PrependIntrusive(&pool->m_ActiveList, object);
             }
-            player_index += 2;
             attribute_offset += sizeof(ControllerProfile);
             object_offset += sizeof(SharedPlayer);
             if (++i < pool->count) {
@@ -220,7 +227,7 @@ initialize_object:
         Scaled_InitPlayerState(owner, object);
 #line 208
         ((SharedPlayer *)(object))->roundResetWordB = 0;
-        ((SharedPlayer *)(object))->projectileBase = roster_index * 2;
+        ((SharedPlayer *)(object))->projectileBase = first_ammo_row(roster_index);
         ((SharedPlayer *)(object))->projectileIndex = 0;
         ((SharedPlayer *)(object))->fxFlags = 0;
         ((SharedPlayer *)(object))->scoreFrame = 0;
@@ -324,7 +331,7 @@ void Player_InitializePlayerFromRecord(char *player, s32 slot, Shared_PlayerSett
     Scaled_InitPlayerState(((SharedPlayer *)player)->aiController, player);
 #line 311
     ((SharedPlayer *)player)->roundResetWordB = 0;
-    ((SharedPlayer *)player)->projectileBase = slot * 2;
+    ((SharedPlayer *)player)->projectileBase = first_ammo_row(slot);
     ((SharedPlayer *)player)->projectileIndex = 0;
     ((SharedPlayer *)player)->fxFlags = 0;
     ((SharedPlayer *)player)->scoreFrame = 0;

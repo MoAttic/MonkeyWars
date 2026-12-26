@@ -3,6 +3,8 @@
 
 #include <stdint.h>
 
+#include "qcommon/com_seat.h"
+
 /* The round end the runner asks for, each through the cartridge's own path: the clock runs out (the time limit path of
  * Playerai_UpdateRoundLimits), or the first human reaches the score limit (Player_CheckScoreLimit, the win a trial needs). */
 enum { RUNNER_END_NONE, RUNNER_END_TIME_UP, RUNNER_END_WIN };
@@ -42,7 +44,7 @@ void Runner_NoteStageOpponent(int kind, int control_mode, int shield);
  * the game's units and the host's read the same struct. */
 
 enum {
-    RUNNER_SEATS = 6,  /* fighters of a match */
+    RUNNER_SEATS = COM_SEAT_MAX, /* fighters of a match */
     RUNNER_HUMANS = 4,
     /* The ways a match starts without a player building it. */
     RUNNER_ATTRACT = 0,  /* Random_SetupRandomTeams then Stage_StartConfiguredMatch: bots only, the title demo */
@@ -53,7 +55,7 @@ enum {
 typedef struct RunnerMatch {
     int start;   /* RUNNER_ATTRACT, RUNNER_QUICKMATCH or RUNNER_TRIAL */
     int humans;  /* 0 for the attract demo, 1 to 4 for Quickmatch */
-    int bots;    /* attract: 2 to 6 seated bots. Quickmatch: 0 to 6 minus humans */
+    int bots;    /* attract: 2 to RUNNER_SEATS seated bots. Quickmatch: 0 to RUNNER_SEATS minus humans */
     int level;   /* the level id g_selectedLevelId holds (0 PROVING GROUNDS to 35 STARLIGHT, or a pack arena) */
     int kind;    /* g_currentResultMode.kind: 1 frag tag, 2 individual (Blood Lust) */
     int minutes; /* the time limit, 0 for none */
@@ -71,17 +73,30 @@ typedef struct RunnerMatch {
  * Answers 1 when the trial started, 0 after saying why not. */
 int Frontend_StartTrial(int trial, int character, int boss);
 
-/* The player settings slots, and the slot of the first attract seat. */
-enum { RUNNER_SLOTS = 8, RUNNER_ATTRACT_SLOT = 4 };
+/* The player settings slots, how many of them the cartridge has, the slot of the first attract seat, and the seats of the
+ * cartridge's own demo. */
+enum {
+    RUNNER_SLOTS = COM_SEAT_MAX,
+    RUNNER_CARTRIDGE_SLOTS = 8,
+    RUNNER_ATTRACT_SLOT = 4,
+    RUNNER_ATTRACT_SEATS = RUNNER_CARTRIDGE_SLOTS - RUNNER_ATTRACT_SLOT
+};
 
-/* The player settings slot of attract seat 0 to 5: seats 0 to 3 are the cartridge's demo slots 4 to 7, seats 4 and 5
- * take the highest slots still free, 3 and 2. */
-static inline int Runner_AttractSlot(int seat)
+/* The order in which bots take the player settings slots: the cartridge's own from 7 down to 0, then the ones past them
+ * upward, so a match the cartridge could seat keeps the slots it always had. */
+static inline int Runner_JoinSlot(int order)
 {
-    return seat < RUNNER_SLOTS - RUNNER_ATTRACT_SLOT ? RUNNER_ATTRACT_SLOT + seat : RUNNER_SLOTS - 1 - seat;
+    return order < RUNNER_CARTRIDGE_SLOTS ? RUNNER_CARTRIDGE_SLOTS - 1 - order : order;
 }
 
-/* The weapon id a runner match pins the player settings slot 0 to 7 to, or -1 for none. The attract demo seats its bots
+/* The player settings slot of an attract seat: seats 0 to 3 are the cartridge's demo slots 4 to 7, and every later seat
+ * takes the next free slot of the join order, 3 for seat 4. */
+static inline int Runner_AttractSlot(int seat)
+{
+    return seat < RUNNER_ATTRACT_SEATS ? RUNNER_ATTRACT_SLOT + seat : Runner_JoinSlot(seat);
+}
+
+/* The weapon id a runner match pins a player settings slot to, or -1 for none. The attract demo seats its bots
  * as Runner_AttractSlot says, so loadouts[i] pins that slot. A Quickmatch match seats its humans first in slots 0 to
  * humans - 1, so loadouts[i] pins human seat i (seat 0 is the player a promo capture follows, which then holds the
  * weapon on screen). A Quickmatch bot seat is never pinned. */
@@ -115,7 +130,7 @@ int Runner_PinnedWeapon(const void *record);
 int Weapon_HoldPinned(void *player);
 /* Game side (RANDOM_SETUPRANDOMTEAMS.c): tells the runner which weapon a pinned seat holds. */
 void Random_NoteRunnerWeapon(const void *record, int selected, const char *name);
-/* The runner records it (seat 0..7 of the player settings, the pinned weapon with the name the cartridge gives it, and
+/* The runner records it (a slot of the player settings, the pinned weapon with the name the cartridge gives it, and
  * the weapon the seat has selected). */
 void Runner_NoteWeapon(int seat, int pinned, int selected, const char *name);
 

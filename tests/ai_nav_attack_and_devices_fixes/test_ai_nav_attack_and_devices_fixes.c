@@ -2,6 +2,7 @@
 /* Edge cases of the bot attack, close attack, behaviour, combat start and level device units. The
  * flag capture must not read a position that is not a number, infinite or huge as being at the
  * flag. */
+#include "COMMON/GAMEPLAY_SETTINGS.H"
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/LEVEL_ACTOR.H"
 #include "COMMON/NAVIGATION_GRAPH.H"
@@ -153,15 +154,15 @@ static int captures(float distance) {
     static SharedPlayer player;
     static LevelActor flag;
     static struct Dest behavior;
-    static _Alignas(16) u8 record[256];
+    static Shared_PlayerSettingsRecord record;
     static _Alignas(16) u8 definition[256];
 
     memset(&player, 0, sizeof player);
     memset(&flag, 0, sizeof flag);
     memset(&behavior, 0, sizeof behavior);
-    memset(record, 0, sizeof record);
-    record[143] = 1;
-    player.record = (void *)record;
+    memset(&record, 0, sizeof record);
+    record.fragTagEnabled = 1;
+    player.record = &record;
     player.actor.position0.x = distance;
     flag.definition = (void *)definition;
     flag.type = 1619;
@@ -169,7 +170,7 @@ static int captures(float distance) {
     flag_carrier = &player;
     score_calls = 0;
     Action_UpdateBreakableProximity(&flag, &behavior);
-    Test_Check(score_calls == (record[143] == 0), "a capture scores once and takes the flag");
+    Test_Check(score_calls == (record.fragTagEnabled == 0), "a capture scores once and takes the flag");
     return score_calls;
 }
 

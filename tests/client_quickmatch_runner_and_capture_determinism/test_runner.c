@@ -145,8 +145,8 @@ static void catalog_and_seeds(Digest *digest, const Cell *cell) {
         int taken;
     } seeds[] = {
         {"4", RUNNER_SEED_BOTS, 1},
-        {"6", RUNNER_SEED_BOTS, 1},
-        {"7", RUNNER_SEED_BOTS, 0},
+        {"16", RUNNER_SEED_BOTS, 1},
+        {"17", RUNNER_SEED_BOTS, 0},
         {"35", RUNNER_SEED_ARENA, 1},
         {"36", RUNNER_SEED_ARENA, 0},
         {"0,-,random,18", RUNNER_SEED_CHARACTERS, 1},

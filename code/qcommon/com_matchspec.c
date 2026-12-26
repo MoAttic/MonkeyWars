@@ -272,7 +272,7 @@ bool Com_MatchSpecSet(Com_MatchSpec *spec, Com_MatchField field, const char *val
         return true;
     case COM_MATCH_FIELD_BOTS:
         if (!Com_MatchParseInt(value, 0, COM_MATCH_SEATS, &n)) {
-            fail(err, err_size, "bots take 0 to 6", value);
+            fail(err, err_size, "bots take 0 to " COM_SEAT_MAX_TEXT, value);
             return false;
         }
         spec->bots = n;
@@ -304,7 +304,7 @@ bool Com_MatchSpecSet(Com_MatchSpec *spec, Com_MatchField field, const char *val
         return true;
     case COM_MATCH_FIELD_VIEWPORTS:
         if (!Com_MatchParseInt(value, 0, COM_MATCH_VIEWS, &n)) {
-            fail(err, err_size, "viewports take 0 to 4", value);
+            fail(err, err_size, "viewports take 0 to " COM_SEAT_MAX_TEXT, value);
             return false;
         }
         spec->viewports = n;
@@ -343,7 +343,8 @@ bool Com_MatchSpecValidate(const Com_MatchSpec *spec, char *err, size_t err_size
     if (spec->players < 0 || spec->players > COM_MATCH_HUMANS)
         return refuse(err, err_size, "players %d is outside 0 to 4", spec->players);
     if (spec->players == 0 && (spec->bots < COM_MATCH_BOTS_MIN || spec->bots > COM_MATCH_SEATS))
-        return refuse(err, err_size, "a demo seats 2 to 6 bots, not %d", spec->bots);
+        return refuse(err, err_size, "a demo seats %d to %d bots, not %d", COM_MATCH_BOTS_MIN, COM_MATCH_BOTS_MAX,
+                      spec->bots);
     if (spec->players > 0 && (spec->bots < 0 || spec->bots > COM_MATCH_SEATS - spec->players))
         return refuse(err, err_size, "%d players seat 0 to %d bots, not %d", spec->players,
                       COM_MATCH_SEATS - spec->players, spec->bots);
@@ -355,7 +356,7 @@ bool Com_MatchSpecValidate(const Com_MatchSpec *spec, char *err, size_t err_size
         spec->tag_limit > COM_MATCH_LIMIT_MAX)
         return refuse(err, err_size, "a limit is outside 0 to 999");
     if (spec->viewports < 0 || spec->viewports > COM_MATCH_VIEWS)
-        return refuse(err, err_size, "viewports %d is outside 0 to 4", spec->viewports);
+        return refuse(err, err_size, "viewports %d is outside 0 to %d", spec->viewports, COM_MATCH_VIEWS);
     if (spec->players == 0 && spec->viewports > spec->bots)
         return refuse(err, err_size, "%d cameras need %d bots, a demo has %d", spec->viewports, spec->viewports,
                       spec->bots);
@@ -379,7 +380,7 @@ int Com_MatchCameras(const Com_MatchSpec *spec) {
         return spec->viewports;
     if (spec->bots <= 0)
         return COM_MATCH_CAMERAS_MIN;
-    return spec->bots < COM_MATCH_VIEWS ? spec->bots : COM_MATCH_VIEWS;
+    return spec->bots < COM_MATCH_VIEWS_UNASKED ? spec->bots : COM_MATCH_VIEWS_UNASKED;
 }
 
 bool Com_MatchSpecDemoArgs(Com_MatchSpec *spec, int argc, const char *const *argv, char *err, size_t err_size) {
@@ -397,14 +398,13 @@ bool Com_MatchSpecDemoArgs(Com_MatchSpec *spec, int argc, const char *const *arg
             return refuse(err, err_size, "players take %d to %d: \"%s\"", COM_MATCH_BOTS_MIN, COM_MATCH_BOTS_MAX,
                           argv[0]);
         work.bots = n;
-        work.viewports = n < COM_MATCH_VIEWS ? n : COM_MATCH_VIEWS; /* cameras left out: one per bot */
+        work.viewports = 0; /* cameras left out: Com_MatchCameras counts them */
     } else if (work.bots < COM_MATCH_BOTS_MIN) {
         work.bots = COM_MATCH_FILL;
     }
     if (argc >= 2) {
-        const int cameras = work.bots < COM_MATCH_VIEWS ? work.bots : COM_MATCH_VIEWS;
-        if (!Com_MatchParseInt(argv[1], COM_MATCH_CAMERAS_MIN, cameras, &n))
-            return refuse(err, err_size, "cameras take %d to %d: \"%s\"", COM_MATCH_CAMERAS_MIN, cameras, argv[1]);
+        if (!Com_MatchParseInt(argv[1], COM_MATCH_CAMERAS_MIN, work.bots, &n))
+            return refuse(err, err_size, "cameras take %d to %d: \"%s\"", COM_MATCH_CAMERAS_MIN, work.bots, argv[1]);
         work.viewports = n;
     }
     if (argc >= 3) {
@@ -461,7 +461,7 @@ size_t Com_MatchCharactersFormat(const int *characters, char *out, size_t capaci
     return seats_format(characters, true, out, capacity);
 }
 size_t Com_MatchSpecFormat(const Com_MatchSpec *spec, char *out, size_t capacity) {
-    char chars[COM_MATCH_SEATS * COM_MATCH_NAME_BYTES], weapons[32];
+    char chars[COM_MATCH_SEATS * COM_MATCH_NAME_BYTES], weapons[COM_MATCH_SEATS * 4];
     if (!out || !capacity)
         return 0;
     out[0] = '\0';

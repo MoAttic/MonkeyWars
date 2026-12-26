@@ -725,8 +725,8 @@ static void test_seat_weapon(void)
     for (int i = 0; i < RUNNER_SEATS; ++i) quick.loadouts[i] = demo.loadouts[i] = -1;
 
     CHECK(Runner_SeatWeapon(NULL, 0) == -1, "no match pins nothing");
-    CHECK(Runner_SeatWeapon(&quick, -1) == -1 && Runner_SeatWeapon(&quick, 8) == -1, "slots outside 0 to 7");
-    for (int s = 0; s < 8; ++s)
+    CHECK(Runner_SeatWeapon(&quick, -1) == -1 && Runner_SeatWeapon(&quick, RUNNER_SLOTS) == -1, "slots outside the table");
+    for (int s = 0; s < RUNNER_SLOTS; ++s)
         CHECK(Runner_SeatWeapon(&quick, s) == -1 && Runner_SeatWeapon(&demo, s) == -1, "unpinned slot %d", s);
 
     /* Quickmatch: seat 0 pinned to the shotgun (4), human seat 1 pinned, a bot seat never pinned. */
@@ -787,7 +787,8 @@ static void test_seeds(void)
     CHECK(!runner_seed_apply(&m, RUNNER_SEED_LOADOUTS, "minigun,nothing", err, sizeof err) && strstr(err, "nothing"),
           "a bad weapon is refused and named: %s", err);
     CHECK(m.loadouts[0] == 6 && m.loadouts[1] == -1, "a refused list changes nothing");
-    CHECK(!runner_seed_apply(&m, RUNNER_SEED_LOADOUTS, "1,2,3,4,5,6,7", err, sizeof err), "seven seats are too many");
+    CHECK(!runner_seed_apply(&m, RUNNER_SEED_LOADOUTS, "1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17", err, sizeof err),
+          "seventeen seats are too many");
 
     CHECK(runner_seed_apply(&m, RUNNER_SEED_CHARACTERS, "0,3,random,5", err, sizeof err), "characters: %s", err);
     CHECK(m.characters[0] == 0 && m.characters[1] == 3 && m.characters[2] == -1 && m.characters[3] == 5, "characters");
@@ -803,10 +804,10 @@ static void test_seeds(void)
 
     CHECK(runner_seed_apply(&m, RUNNER_SEED_BOTS, "3", err, sizeof err) && m.bots == 3, "bots");
     CHECK(!runner_seed_apply(&m, RUNNER_SEED_BOTS, "1", err, sizeof err) && m.bots == 3, "bots below the demo's two");
-    CHECK(!runner_seed_apply(&m, RUNNER_SEED_BOTS, "7", err, sizeof err), "bots above six");
+    CHECK(!runner_seed_apply(&m, RUNNER_SEED_BOTS, "17", err, sizeof err), "bots above the seats");
     CHECK(runner_seed_apply(&m, RUNNER_SEED_VIEWPORTS, "4", err, sizeof err) && m.viewports == 4, "viewports");
     CHECK(runner_seed_apply(&m, RUNNER_SEED_VIEWPORTS, "0", err, sizeof err) && m.viewports == 0, "viewports back to the draw");
-    CHECK(!runner_seed_apply(&m, RUNNER_SEED_VIEWPORTS, "5", err, sizeof err), "viewports above four");
+    CHECK(!runner_seed_apply(&m, RUNNER_SEED_VIEWPORTS, "17", err, sizeof err), "viewports above the seats");
     CHECK(!runner_seed_apply(&m, RUNNER_SEED_VIEWPORTS, "x", err, sizeof err), "viewports not a number");
     CHECK(!runner_seed_apply(&m, RUNNER_SEED_BOTS, "", err, sizeof err), "an empty seed");
     CHECK(!runner_seed_apply(NULL, RUNNER_SEED_BOTS, "3", err, sizeof err), "no match");

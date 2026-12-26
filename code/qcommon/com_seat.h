@@ -11,7 +11,14 @@
 #include <stddef.h>
 #include <stdio.h>
 
-enum { COM_SEAT_MAX = 8, COM_SEAT_PROFILE_BYTES = 32, COM_SEAT_NO_DEVICE = -1 };
+/** The seats of a match, people and bots. Every table of seats, views and player records takes its length from this number.
+ * It is a macro so that a help text can hold it, as COM_SEAT_MAX_TEXT. */
+#define COM_SEAT_MAX 16
+#define COM_SEAT_QUOTE(number) #number
+#define COM_SEAT_TEXT(number) COM_SEAT_QUOTE(number)
+#define COM_SEAT_MAX_TEXT COM_SEAT_TEXT(COM_SEAT_MAX)
+
+enum { COM_SEAT_PROFILE_BYTES = 32, COM_SEAT_NO_DEVICE = -1 };
 
 typedef enum {
     COM_SEAT_OK = 0,

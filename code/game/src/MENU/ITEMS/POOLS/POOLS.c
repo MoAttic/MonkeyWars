@@ -12,6 +12,7 @@
 #include "COMMON/SHAREDPLAYER.H"
 #include "SYSTEM/LIST.H"
 #include "PORT/GAME_FAIL.H"
+#include "qcommon/com_seat.h"
 
 /* Initializes camera transforms, viewport state, clipping records, and resource lists. */
 
@@ -127,7 +128,7 @@ void Pools_ResetPlayers(struct ScreenMessageOwner *owner) {
 
 void Pools_ResetActorPools(struct ScreenMessageOwner *owner, s32 actorCount) {
     s32 i;
-    if (actorCount > 4) actorCount = 4;
+    if (actorCount > COM_SEAT_MAX) actorCount = COM_SEAT_MAX;
     if (actorCount < 0) actorCount = 0;
     owner->word34 = 0;
     owner->word38 = 2;

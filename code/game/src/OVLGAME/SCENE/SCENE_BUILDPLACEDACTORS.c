@@ -103,7 +103,7 @@ static s16 Scene_SpawnHeading(f32 *heading) {
 void Scene_BuildPlacedActors(uintptr_t argument, struct ResourceLoadRequest *loadRequest) {
     Shared_World *world = (Shared_World *)argument;
     struct CacheResourceBlockView **handle = (struct CacheResourceBlockView **)loadRequest;
-    Shared_Placed spawns[8];
+    Shared_Placed spawns[COM_SEAT_MAX];
     Shared_Placed extra;
     s32 n;
     LevelActor *objects;
@@ -160,7 +160,7 @@ void Scene_BuildPlacedActors(uintptr_t argument, struct ResourceLoadRequest *loa
             }
             nspawns = 0;
             if (world->selectionFlags != 0) {
-                nspawns = Scene_FindPlacedObjectsByKey(world, world->level, world->selectionValues[0], spawns, 8);
+                nspawns = Scene_FindPlacedObjectsByKey(world, world->level, world->selectionValues[0], spawns, COM_SEAT_MAX);
             }
             ((world->actors) = (objects));
 #line 127

@@ -62,7 +62,7 @@ static void check_places(const Com_SurfaceTarget *targets, int players, int layo
 
 static void layouts(Digest *digest, int variant, float width, float height) {
     static const Com_SplitSeatSurface shared[COM_SEAT_MAX] = {{0, 0, 0}};
-    static const int ports[COM_SEAT_MAX] = {0, 1, 2, 3, 4, 5, 6, 7};
+    static const int ports[] = {0, 1, 2, 3};
     for (int players = 1; players <= 4; ++players) {
         for (int layout = 0; layout < COM_SPLIT_LAYOUT_COUNT; ++layout) {
             for (int placement = 0; placement < COM_SPLIT_PLACE_COUNT; ++placement) {
@@ -97,7 +97,7 @@ static void layouts(Digest *digest, int variant, float width, float height) {
     }
 }
 
-/* Eight views, every second seat with a window of its own. */
+/* A view for every seat, every second seat with a window of its own. */
 static void dedicated(Digest *digest, float width, float height) {
     Com_SplitSeatSurface surfaces[COM_SEAT_MAX];
     int ports[COM_SEAT_MAX];
@@ -112,7 +112,7 @@ static void dedicated(Digest *digest, float width, float height) {
     Test_Check(Com_SplitRouteViews(&route, spec, surfaces, ports, COM_SEAT_MAX, width, height,
                                    base_aspect) == COM_SPLIT_OK &&
                    route.shared == COM_SEAT_MAX / 2,
-               "eight views route to five surfaces");
+               "half the views share one surface and the others have their own");
     for (int view = 0; view < COM_SEAT_MAX; ++view) {
         Com_SurfaceTarget target;
         Suite_Fill(&target, sizeof target);

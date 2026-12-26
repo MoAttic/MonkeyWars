@@ -64,7 +64,7 @@ struct Shared_Game g_gameSettings;
 LevelGoal g_currentResultMode;
 struct Profile g_localPlayerProfiles[4];
 struct PlayerSettingsOptionRow g_characterPortraitRecords[4];
-int g_playerHitCounts[8];
+int g_playerHitCounts[COM_SEAT_MAX];
 int g_playerCountedShots[28];
 int g_resultAchievementBadgeImages[52];
 s32 g_selectedLevelId;

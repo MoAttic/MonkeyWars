@@ -10,9 +10,10 @@
 
 #include "motech/gamemode.h"
 #include "motech/shared_random.h"
+#include "qcommon/com_seat.h"
 
 enum {
-    MODE_HOST_SEATS = 8,   /* the player settings records of the game */
+    MODE_HOST_SEATS = COM_SEAT_MAX, /* the player settings records of the game */
     MODE_HOST_TICKS = 15,  /* ticks of a second, the unit of the frame time */
     MODE_HOST_PAUSE = 45,  /* ticks between two rounds */
     MODE_HOST_EFFECTS = 64 /* more than the modes ask for in one frame */

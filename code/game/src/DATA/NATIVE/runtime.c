@@ -19,10 +19,11 @@
 #include "CAMERA/FADE_AND_COLOR_BLEND_VIEWS.H"
 #include "OVLGAME/RENDER_BUFFER_RESOURCES.H"
 #include "SCHED/SKY_POSTSCREENMESSAGE.H"
+#include "qcommon/com_seat.h"
 
 u64 g_sceneCollisionStorage[0x5000 / 8];
 u64 g_worldSnapshotNoteData[22528 / 8];
-int g_playerHitCounts[8];
+int g_playerHitCounts[COM_SEAT_MAX];
 int g_playerCountedShots[28];
 Box g_cameraVolumeBounds;
 Box g_cameraClipBounds;

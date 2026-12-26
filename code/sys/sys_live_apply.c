@@ -187,8 +187,9 @@ static bool apply_graphics(const SysLivePlatform *platform, const MoTechCvarRegi
                            size_t capacity) {
     int brightness, filter, msaa, weapon, prop, mode, shadow, bump, fov, fog;
     int player_fov[COM_SEAT_MAX];
-    static const char *const player_names[] = {"r_fov1", "r_fov2", "r_fov3", "r_fov4",
-                                               "r_fov5", "r_fov6", "r_fov7", "r_fov8"};
+    static const char *const player_names[] = {"r_fov1",  "r_fov2",  "r_fov3",  "r_fov4",  "r_fov5",  "r_fov6",
+                                               "r_fov7",  "r_fov8",  "r_fov9",  "r_fov10", "r_fov11", "r_fov12",
+                                               "r_fov13", "r_fov14", "r_fov15", "r_fov16"};
     static_assert(sizeof player_names / sizeof *player_names == COM_SEAT_MAX, "one field of view cvar per seat");
     if (Sys_CvarInt(cvars, "r_brightness", &brightness) || Sys_CvarInt(cvars, "r_textureFilter", &filter) ||
         Sys_CvarInt(cvars, "r_msaa", &msaa) || Sys_CvarInt(cvars, "r_levelDynamicLighting", &mode) ||

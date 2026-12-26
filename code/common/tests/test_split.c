@@ -34,13 +34,21 @@ static void test_layout(void) {
                        "two views divide as the layout says");
         }
     }
+    /* Six views stand three across and two down, on the 4:3 frame and on a wide one. */
+    static const float frames[][2] = {{640.0f, 480.0f}, {1920.0f, 1080.0f}};
+    for (size_t f = 0; f < sizeof frames / sizeof frames[0]; ++f) {
+        spec = (Com_SurfaceDivision){.width = frames[f][0], .height = frames[f][1], .ideal_cell_aspect = 4.0f / 3.0f, .count = 6};
+        Test_Check(Com_SplitApplyLayout(COM_SPLIT_LAYOUT_COLUMNS, 6, &spec) == COM_SPLIT_OK &&
+                       Com_SurfaceDivide(&spec, &grid, NULL) == COM_SURFACE_OK && grid.columns == 3 && grid.rows == 2,
+                   "six views make a grid of three by two");
+    }
 }
 
 static void test_ports(void) {
     /* More than four seats: the seventh controller port keeps its seat. */
     const int seven[] = {6, 5, 4};
     Test_Check(Com_SplitPortOf(seven, 3, 0, COM_SEAT_MAX) == 6 && Com_SplitPortOf(seven, 3, 2, COM_SEAT_MAX) == 4,
-               "a port inside the eight seats is kept");
+               "a port inside the seats is kept");
     /* Owners with no port take the lowest free ports in list order. */
     const int none[] = {-1, 1, -1, 0};
     Test_Check(Com_SplitPortOf(none, 4, 0, COM_SEAT_MAX) == 2 && Com_SplitPortOf(none, 4, 2, COM_SEAT_MAX) == 3,
@@ -50,7 +58,7 @@ static void test_ports(void) {
         crowded[i] = -1;
     Test_Check(Com_SplitPortOf(crowded, COM_SEAT_MAX + 1, COM_SEAT_MAX, COM_SEAT_MAX) == 0 &&
                    Com_SplitPortOf(crowded, COM_SEAT_MAX + 1, COM_SEAT_MAX - 1, COM_SEAT_MAX) == COM_SEAT_MAX - 1,
-               "the eighth seat is free and a ninth owner has none");
+               "the last seat is free and an owner past it has none");
     Test_Check(Com_SplitPortOf(none, 4, 4, COM_SEAT_MAX) == 0 && Com_SplitPortOf(none, 0, 0, COM_SEAT_MAX) == 0,
                "an owner outside the list has no port");
 }
@@ -99,13 +107,15 @@ static void test_routing(void) {
                "the second shared seat reads the right half");
     Test_Check(Com_SplitTarget(&route, 3, &target) == COM_SPLIT_ERR_RANGE, "a view outside the routing is refused");
 
-    /* No dedicated surface: eight seats all share one surface. */
+    /* No dedicated surface: every seat shares one surface. */
     Com_SplitSeatSurface shared[COM_SEAT_MAX] = {0};
-    const int eight[] = {0, 1, 2, 3, 4, 5, 6, 7};
-    Test_Check(Com_SplitRouteViews(&route, spec, shared, eight, 8, 320.0f, 240.0f, 4.0f / 3.0f) == COM_SPLIT_OK &&
-                   route.shared == 8,
-               "eight views share one surface");
-    for (int view = 0; view < 8; ++view)
+    int every[COM_SEAT_MAX];
+    for (int i = 0; i < COM_SEAT_MAX; ++i)
+        every[i] = i;
+    Test_Check(Com_SplitRouteViews(&route, spec, shared, every, COM_SEAT_MAX, 320.0f, 240.0f, 4.0f / 3.0f) == COM_SPLIT_OK &&
+                   route.shared == COM_SEAT_MAX,
+               "a view for every seat shares one surface");
+    for (int view = 0; view < COM_SEAT_MAX; ++view)
         Test_Check(Com_SplitTarget(&route, view, &target) == COM_SPLIT_OK && target.kind == COM_SURFACE_SHARED,
                    "each seat reads a shared target");
 
@@ -113,12 +123,12 @@ static void test_routing(void) {
     Com_SplitSeatSurface own[COM_SEAT_MAX];
     for (int i = 0; i < COM_SEAT_MAX; ++i)
         own[i] = (Com_SplitSeatSurface){i + 1, 640.0f, 480.0f};
-    Test_Check(Com_SplitRouteViews(&route, spec, own, eight, 8, 320.0f, 240.0f, 4.0f / 3.0f) == COM_SPLIT_OK &&
+    Test_Check(Com_SplitRouteViews(&route, spec, own, every, COM_SEAT_MAX, 320.0f, 240.0f, 4.0f / 3.0f) == COM_SPLIT_OK &&
                    route.shared == 0,
-               "eight dedicated surfaces route");
-    const int bad[] = {0, 9};
+               "a dedicated surface for every seat routes");
+    const int bad[] = {0, COM_SEAT_MAX};
     Test_Check(Com_SplitRouteViews(&route, spec, shared, bad, 2, 320.0f, 240.0f, 4.0f / 3.0f) == COM_SPLIT_ERR_RANGE &&
-                   Com_SplitRouteViews(&route, spec, shared, eight, 9, 320.0f, 240.0f, 4.0f / 3.0f) ==
+                   Com_SplitRouteViews(&route, spec, shared, every, COM_SEAT_MAX + 1, 320.0f, 240.0f, 4.0f / 3.0f) ==
                        COM_SPLIT_ERR_RANGE,
                "a seat or a view count outside the contract is refused");
 }

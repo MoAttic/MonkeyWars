@@ -10,6 +10,7 @@
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/TEXTLAYERMETRICS.H"
+#include "MENU/ITEMS/GAME_AND_PLAYER_OPTIONS.H"
 #include "MENU/MENU_BUILD_STATE.H"
 #include "MENU/OPTION_AND_TEXT_LAYER_VIEWS.H"
 #include "PORT/CHEATS.H"
@@ -303,16 +304,17 @@ static void check_option_values(void) {
     }
     g_combinedControllerProfile.buttonState = 0;
 
-    enum { RECORD = 141 }; /* the name of eight letters and its end mark close it */
-    u8 *record = calloc(1, RECORD);
+    CPlayerOptions *record = calloc(1, sizeof *record);
+    Test_Check(record != NULL, "memory");
     for (int kind = INT8_MIN; kind <= INT8_MAX; ++kind) {
-        memset(record, 0, RECORD);
-        record[127] = (u8)kind;
-        Items_SetDefaultPlayerName(record);
-        if (kind >= 4 && kind <= 7)
-            Test_Check(record[132] == 0 && record[139] == 0, "those kinds keep their name");
+        memset(record, 0, sizeof *record);
+        record->controller = (s8)kind;
+        Items_SetDefaultPlayerName((u8 *)record);
+        if (kind >= 4)
+            Test_Check(record->name[0] == 0 && record->name[7] == 0,
+                       "a seat past the controllers keeps its name");
         else
-            Test_Check(record[132] == 'p' && record[139] != 0 && record[140] == 0,
+            Test_Check(record->name[0] == 'p' && record->name[7] != 0 && record->name[8] == 0,
                        "every other kind takes a preset of eight");
     }
     free(record);

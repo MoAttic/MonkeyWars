@@ -33,7 +33,7 @@ struct Shared_Game {
     u8 menuToggles[9]; /* on/off rows 2..9 of the options list */
     u8 trainingLevelAndLapOptions[4];
     Shared_PlayerSettingsRecord defaults; /* the record a new player starts from */
-    Shared_PlayerSettingsRecord playerSettings[8];
+    Shared_PlayerSettingsRecord playerSettings[COM_SEAT_MAX];
     u8 resolution;
     u8 language;
     s32 state;

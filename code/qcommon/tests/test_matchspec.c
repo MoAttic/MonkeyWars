@@ -53,7 +53,7 @@ static void refusals(void) {
     Test_Check(!Com_MatchParseSeats(NULL, Com_MatchCharacterFind, seats, "list", err, sizeof err) &&
                    !Com_MatchParseSeats("1", NULL, seats, "list", err, sizeof err) &&
                    !Com_MatchParseSeats("1", Com_MatchCharacterFind, NULL, "list", err, sizeof err) &&
-                   !Com_MatchParseSeats("1,2,3,4,5,6,7", Com_MatchCharacterFind, seats, "list", err, sizeof err) &&
+                   !Com_MatchParseSeats("1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17", Com_MatchCharacterFind, seats, "list", err, sizeof err) &&
                    !Com_MatchParseSeats("1,", Com_MatchCharacterFind, seats, "list", err, sizeof err) && seats[0] == 1,
                "a refused seat list changes nothing");
 

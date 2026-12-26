@@ -5,6 +5,8 @@
 #ifndef RESULTS_SCREENS_H
 #define RESULTS_SCREENS_H
 
+#include "qcommon/com_seat.h"
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -26,8 +28,8 @@ enum {
     RESULTS_PREVIEW_VIEW_MODEL = 1803
 };
 
-/** Limits of the snapshot. The game settings hold eight players, humans and bots. */
-enum { RESULTS_MAX_SEATS = 8, RESULTS_NAME_CAPACITY = 16, RESULTS_TITLE_CAPACITY = 32, RESULTS_LEVEL_CAPACITY = 64,
+/** Limits of the snapshot. The table has a row for every seat of a match, humans and bots. */
+enum { RESULTS_MAX_SEATS = COM_SEAT_MAX,RESULTS_NAME_CAPACITY = 16, RESULTS_TITLE_CAPACITY = 32, RESULTS_LEVEL_CAPACITY = 64,
        RESULTS_SAVE_CAPACITY = 32, RESULTS_MAX_MEDALS = 2 };
 
 /** Draw alphas of the cartridge results page, of 255, as ScenarioSetup_FillResultRows sets them. */

@@ -59,7 +59,7 @@ extern void Player_DrawHeadsUpDisplay(void *player, void *view);
 
 
 /* Returns the leading team: for each player in the list from 0x20 it adds the player's kills of the
-   seven other players (the shorts at 0x3C of its stats at 0x5D8) to the total of its team byte at
+   other players (deathsNormal of its record) to the total of its team byte at
    0x92, returning 0 at once for a player without a team (0xFF), then returns the first team 0 to 4
    with the highest total. */
 s32 Playerai_FindHighestScoringPlayerIndex(struct CPlayerPool_t *game) {
@@ -84,7 +84,7 @@ s32 Playerai_FindHighestScoringPlayerIndex(struct CPlayerPool_t *game) {
 #line 86
         self = (s32)((SharedPlayer *)player - (SharedPlayer *)game->m_Players);
 #line 87
-        for (other = 0; other < 8; other++) {
+        for (other = 0; other < COM_SEAT_MAX; other++) {
             if (other == self) {
                 continue;
             }

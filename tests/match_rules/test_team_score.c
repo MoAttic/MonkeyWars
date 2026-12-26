@@ -32,7 +32,7 @@ Shared_World g_world;
 GameSession g_gameSession;
 struct Shared_Game g_gameSettings;
 struct CNavData_t g_navigationGraph;
-int g_playerHitCounts[8];
+int g_playerHitCounts[COM_SEAT_MAX];
 
 static SharedPlayer s_players[PLAYERS];
 static AiController s_controllers[PLAYERS];

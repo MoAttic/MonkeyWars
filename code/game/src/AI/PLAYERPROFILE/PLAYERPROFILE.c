@@ -146,7 +146,7 @@ void Player_InitializeProfile(void *profileStorage);
 void Player_InitializeProfileSlot(s32 profileSlot) {
     s32 offset;
     u8 *entry;
-    u8 *config;
+    const Shared_PlayerSettingsRecord *config;
 
     offset = profileSlot * (s32)sizeof(Profile);
     entry = (u8 *)g_localPlayerProfiles + offset;
@@ -160,12 +160,12 @@ void Player_InitializeProfileSlot(s32 profileSlot) {
         (void)snprintf(profileName, sizeof profileName, "PLAYER%d", profileSlot + 1);
         memcpy(entry, profileName, 8);
     }
-    config = (u8 *)&g_gameSettings.playerSettings[profileSlot];
-    g_profileSlotSettingsByte7B[offset] = (s8)config[123];
-    g_profileSlotSettingsByte7D[offset] = (s8)config[125];
-    g_profileSlotSettingsByte79[offset] = (s8)config[121];
-    g_profileSlotSettingsByte7A[offset] = (s8)config[122];
-    g_profileSlotSettingsByte82[offset] = (s8)config[130];
+    config = &g_gameSettings.playerSettings[profileSlot];
+    g_profileSlotSettingsByte7B[offset] = config->profileMode;
+    g_profileSlotSettingsByte7D[offset] = (s8)config->pitchMode;
+    g_profileSlotSettingsByte79[offset] = (s8)config->yawSensitivity;
+    g_profileSlotSettingsByte7A[offset] = (s8)config->sensitivity;
+    g_profileSlotSettingsByte82[offset] = (s8)config->controllerFlag;
     Capture_SeedProfile(profileSlot, entry);
 }
 

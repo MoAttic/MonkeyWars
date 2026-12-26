@@ -115,7 +115,9 @@ static void split_screen(void) {
                "no such layout");
 
     Com_SplitSeatSurface surfaces[COM_SEAT_MAX] = {0};
-    int ports[COM_SPLIT_MAX] = {0, 1, 2, 3, 4, 5, 6, 7};
+    int ports[COM_SPLIT_MAX];
+    for (int i = 0; i < COM_SPLIT_MAX; ++i)
+        ports[i] = i;
     Com_SplitRoute route;
     for (int i = 0; i < 200; ++i) {
         const int views = 1 + i % COM_SPLIT_MAX;

@@ -61,7 +61,7 @@ void Stage_StartConfiguredMatch(void) {
     G_ScreenSwitch(STAGE_GAME_SCREEN);
     views = 0;
     settings = (u8 *)&g_gameSettings;
-    for (i = 0; i < 8; i++) {
+    for (i = 0; i < COM_SEAT_MAX; i++) {
         status = &g_gameSettings.playerSettings[i];
         status->controlMode = 0;
         status->active = 0;
@@ -78,10 +78,10 @@ void Stage_StartConfiguredMatch(void) {
     ((g_currentStagePreset) = (0));
     if (settings[13] != 0) {
         first = 0;
-        while (first < 8 && g_gameSettings.playerSettings[first].enabled == 0) {
+        while (first < COM_SEAT_MAX && g_gameSettings.playerSettings[first].enabled == 0) {
             first++;
         }
-        if (first == 8) {
+        if (first == COM_SEAT_MAX) {
             G_Fatal("stage start: no player is seated for play mode %d", (int)settings[13]);
         }
         status = &g_gameSettings.playerSettings[first];
@@ -180,7 +180,7 @@ void Stage_PlaceStageOpponents(void) {
     boss = 0;
     escorted = 0;
     match = &g_gameSettings.counters;
-    for (i = 0; i < 8; i++) {
+    for (i = 0; i < COM_SEAT_MAX; i++) {
         player = &g_gameSettings.playerSettings[i];
         if (player->enabled == 1 && player->locked == player->enabled) {
             player->enabled = 0;

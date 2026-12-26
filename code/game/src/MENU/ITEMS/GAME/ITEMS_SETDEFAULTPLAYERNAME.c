@@ -1,3 +1,5 @@
+#include <string.h>
+
 #include "include_asm.h"
 #include "MENU/HOLDERRECAT1CV2.H"
 #include "TYPES.H"
@@ -45,7 +47,7 @@ void Items_ResetGameOptions(COptions *options) {
     options->singleTrainingNoOfLaps = 3;
     options->multiTrainingLevel = 0;
     options->multiTrainingNoOfLaps = 3;
-    for (i = 0; i < 8; i++) {
+    for (i = 0; i < COM_SEAT_MAX; i++) {
         PlayerOptions_Reset(&options->multiPlayerOptions[i], (s8)i);
     }
     PlayerOptions_Reset(&options->singlePlayerOptions, 0);
@@ -64,42 +66,22 @@ void Items_ResetPlayerSettings(CPlayerOptions *player, s8 controller) {
 #if !(defined(VERSION_EU) || defined(VERSION_EU_X))
 #include "TYPES.H"
 
-/* Copies an eight-byte preset into offset 0x84 of a record, choosing the preset table by the record's kind byte at 0x7F: kinds 1 to 3 use their own tables, kinds 4 to 7 leave the record unchanged, and any other kind uses the default table. */
+/* Gives a record the default name of its controller. Controllers 1 to 3 have their own, a seat past the four controllers
+   keeps the name it has, and any other value takes the first. */
 extern void *g_defaultPlayerNameOne;
 extern void *g_defaultPlayerNameTwo;
 extern void *g_defaultPlayerNameThree;
 extern void *g_defaultPlayerNameFour;
 
 void Items_SetDefaultPlayerName(u8 *record) {
-    s32 i;
+    enum { CONTROLLERS = 4 };
+    CPlayerOptions *player = (CPlayerOptions *)record;
+    const void *const names[CONTROLLERS] = {g_defaultPlayerNameOne, g_defaultPlayerNameTwo, g_defaultPlayerNameThree,
+                                            g_defaultPlayerNameFour};
 
-    switch ((signed char)record[127]) {
-    case 0:
-    default:
-        for (i = 0; i < 9; i++) {
-            (record + i)[132] = ((u8 *)(g_defaultPlayerNameOne))[i];
-        }
-        return;
-    case 1:
-        for (i = 0; i < 9; i++) {
-            (record + i)[132] = ((u8 *)(g_defaultPlayerNameTwo))[i];
-        }
-        return;
-    case 2:
-        for (i = 0; i < 9; i++) {
-            (record + i)[132] = ((u8 *)(g_defaultPlayerNameThree))[i];
-        }
-        return;
-    case 3:
-        for (i = 0; i < 9; i++) {
-            (record + i)[132] = ((u8 *)(g_defaultPlayerNameFour))[i];
-        }
-        return;
-    case 4:
-    case 5:
-    case 6:
-    case 7:
+    if (player->controller >= CONTROLLERS) {
         return;
     }
+    memcpy(player->name, names[player->controller > 0 ? player->controller : 0], sizeof player->name);
 }
 #endif

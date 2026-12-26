@@ -2,7 +2,7 @@
 #define MENU_ITEMS_GAME_AND_PLAYER_OPTIONS_H
 #include "COMMON/GAMEPLAY_SETTINGS.H"
 #include "MENU/HOLDERRECAT1CV2.H"
-/* The SN debug records name the options record g_gameSettings COptions_t and its 0x9A-byte player
+/* The SN debug records name the options record g_gameSettings COptions_t and its player
    records CPlayerOptions_t; these are views of them with the debug member names and types. */
 typedef struct CPlayerOptions {
     s16 totalSuicide;
@@ -11,13 +11,13 @@ typedef struct CPlayerOptions {
     s16 totalTags;
     s16 totalCaptures;
     s16 totalSnipes;
-    s16 whoTaggedMe[8];
-    s16 whoITagged[8];
-    s16 whoKilledMe[8];
-    s16 whoIKilled[8];
+    s16 whoTaggedMe[COM_SEAT_MAX];
+    s16 whoITagged[COM_SEAT_MAX];
+    s16 whoKilledMe[COM_SEAT_MAX];
+    s16 whoIKilled[COM_SEAT_MAX];
     u8 weaponList[22];
     u8 weaponListSlot[22];
-    u8 active; /* 0x78 */
+    u8 active; /* 0x78 of the cartridge, as the offsets below */
     u8 horizAnalog;
     u8 vertAnalog;
     s8 controlType;
@@ -43,6 +43,20 @@ typedef struct CPlayerOptions {
     u16 look; /* 0x98 */
 } CPlayerOptions;
 _Static_assert(sizeof(CPlayerOptions) == sizeof(Shared_PlayerSettingsRecord), "both player records have one size");
+/* The two views read one record, so their fields stand at the same places. */
+#define PLAYER_FIELD_AT(option, setting) \
+    _Static_assert(offsetof(CPlayerOptions, option) == offsetof(Shared_PlayerSettingsRecord, setting), "both player records have one layout")
+PLAYER_FIELD_AT(whoTaggedMe, killsSpecial);
+PLAYER_FIELD_AT(whoIKilled, deathsNormal);
+PLAYER_FIELD_AT(weaponList, weapons);
+PLAYER_FIELD_AT(active, enabled);
+PLAYER_FIELD_AT(controller, slot);
+PLAYER_FIELD_AT(name, name);
+PLAYER_FIELD_AT(statsChanged, counted);
+PLAYER_FIELD_AT(isBot, locked);
+PLAYER_FIELD_AT(talsetPosse, active);
+PLAYER_FIELD_AT(look, look);
+#undef PLAYER_FIELD_AT
 typedef struct COptions {
     u32 cheatFlags;
     u32 cheatEnabledFlags;
@@ -76,8 +90,8 @@ typedef struct COptions {
     s8 multiTrainingLevel;
     s8 multiTrainingNoOfLaps;
     CPlayerOptions singlePlayerOptions; /* 0x3A */
-    CPlayerOptions multiPlayerOptions[8]; /* 0xD4 */
-    u8 resolution; /* 0x5A4 */
+    CPlayerOptions multiPlayerOptions[COM_SEAT_MAX]; /* 0xD4 */
+    u8 resolution;
     u8 language;
 } COptions;
 extern void Items_ResetGameOptions(COptions *options);

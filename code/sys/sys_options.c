@@ -7,6 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "qcommon/com_seat.h"
 #include "sys_cvars.h"
 
 /** One cvar a run line item changed: what to put back and what the item stored. */
@@ -123,7 +124,8 @@ void Sys_OptionsUsage(FILE *out, const char *program) {
             "  --help, -h        print this text and exit\n"
             "  +set NAME VALUE   set a variable for this run only, never archived (r_windowWidth, r_fpsUnlock, ...)\n"
             "  +exec FILE        run a script of console commands after config.cfg\n"
-            "  +demo [PLAYERS [CAMERAS [ARENA [MODE]]]]   start an AI attract demo: 2-6 bots, up to 4 cameras\n"
+            "  +demo [PLAYERS [CAMERAS [ARENA [MODE]]]]   start an AI attract demo: 2-" COM_SEAT_MAX_TEXT
+            " bots, up to one camera each\n"
             "  +quit             start up, install any ROM in the roms inbox, then exit 0 without playing\n"
             "exit: 0 ok, 1 runtime failure, 2 usage, 3 game data missing or ROM refused, 4 broken install\n",
             program);

@@ -235,7 +235,7 @@ static void seats_command(Com_MatchConsole *match, int argc, const char *const *
 static void bots_command(MoTechConsole *console, void *user, int argc, const char *const *argv) {
     (void)console;
     Com_MatchConsole *match = user;
-    number_command(match, argc, argv, "bots", "bots <0-6>", COM_MATCH_FIELD_BOTS, match->spec.bots);
+    number_command(match, argc, argv, "bots", "bots <0-" COM_SEAT_MAX_TEXT ">", COM_MATCH_FIELD_BOTS, match->spec.bots);
 }
 
 /**
@@ -278,7 +278,8 @@ static void characters_command(MoTechConsole *console, void *user, int argc, con
 static void views_command(MoTechConsole *console, void *user, int argc, const char *const *argv) {
     (void)console;
     Com_MatchConsole *match = user;
-    number_command(match, argc, argv, "views", "views <0-4>", COM_MATCH_FIELD_VIEWPORTS, match->spec.viewports);
+    number_command(match, argc, argv, "views", "views <0-" COM_SEAT_MAX_TEXT ">", COM_MATCH_FIELD_VIEWPORTS,
+                   match->spec.viewports);
 }
 
 /**
@@ -483,15 +484,20 @@ static const struct {
     {"map", "map <arena> : set the match arena by id or name", map_command},
     {"mode", "mode <fragtag|bloodlust> : set the match mode", mode_command},
     {"players", "players <0-4> : set human players, bots fill up to four fighters", players_command},
-    {"bots", "bots <0-6> : set bot count, at most 6 fighters, a demo needs 2-6", bots_command},
+    {"bots",
+     "bots <0-" COM_SEAT_MAX_TEXT "> : set bot count, at most " COM_SEAT_MAX_TEXT
+     " fighters, a demo needs 2-" COM_SEAT_MAX_TEXT,
+     bots_command},
     {"weapons", "weapons <weapon,...> : set one weapon per seat, - for default", weapons_command},
-    {"views", "views <0-4> : set the camera count, 0 for one per bot of a demo", views_command},
+    {"views", "views <0-" COM_SEAT_MAX_TEXT "> : set the camera count, 0 for one per bot of a demo, up to 4", views_command},
     {"skill", "skill <0-4> : set bot skill, 0 easiest, 4 hardest", skill_command},
     {"timelimit", "timelimit <0-120> : set the match time limit in minutes, 0 for none", timelimit_command},
     {"fraglimit", "fraglimit <0-999> : set the frags that win a Blood Lust match, 0 for none", fraglimit_command},
     {"taglimit", "taglimit <0-999> : set the tags that win a Frag Tag match, 0 for none", taglimit_command},
     {"characters", "characters <id,...> : set one character per seat, 0-18 or pack:character, - for random", characters_command},
-    {"demo", "demo [players [cameras [arena [mode]]]] : start a bots only demo, players 2-6 bots, cameras 1 to players or 4",
+    {"demo",
+     "demo [players [cameras [arena [mode]]]] : start a bots only demo, players 2-" COM_SEAT_MAX_TEXT
+     " bots, cameras 1 to players",
      demo_command},
     {"trial", "trial <0-35> [character] : start a one player trial", trial_command},
     {"boss", "boss <bastille|mantid|symbiont|talset> [character] : start a boss fight", boss_command},

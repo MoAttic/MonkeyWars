@@ -15,7 +15,7 @@
 #include "PORT/GAME_AUDIO.H"
 #include "PORT/GAME_FAIL.H"
 
-enum { PLAYERS = 8 };
+enum { PLAYERS = COM_SEAT_MAX };
 
 extern u32 g_gameFrameCounter;
 

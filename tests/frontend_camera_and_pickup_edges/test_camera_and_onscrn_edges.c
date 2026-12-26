@@ -12,6 +12,7 @@
 #include "ENGINE/SCENE_MODEL_RECORD.H"
 #include "PORT/HUD_COUNTER.H"
 #include "SYSTEM/LIST.H"
+#include "qcommon/com_seat.h"
 #include "test_check.h"
 
 #include <math.h>
@@ -94,13 +95,15 @@ static void check_cull_and_fov(void) {
     Camera_SetFov(0);
     Test_Check(!Camera_GameplayFovy(0, 1.0f, 30.0f, &fovy) && fovy == -1.0f,
                "no custom angle keeps the scene's");
-    Test_Check(Camera_SetPlayerFov(-1, 90) != 0 && Camera_SetPlayerFov(4, 90) != 0 &&
+    Test_Check(Camera_SetPlayerFov(-1, 90) != 0 && Camera_SetPlayerFov(COM_SEAT_MAX, 90) != 0 &&
                    Camera_SetPlayerFov(0, 180) != 0 && Camera_SetPlayerFov(0, -1) != 0,
                "a seat or angle out of range is refused");
     Camera_SetFov(179);
     Test_Check(!Camera_GameplayFovy(-1, 0.0f, 30.0f, &fovy) &&
-                   !Camera_GameplayFovy(4, 0.0f, 30.0f, &fovy),
-               "a seat outside the four has no angle");
+                   !Camera_GameplayFovy(COM_SEAT_MAX, 0.0f, 30.0f, &fovy),
+               "a seat outside the contract has no angle");
+    Test_Check(Camera_GameplayFovy(COM_SEAT_MAX - 1, 0.0f, 30.0f, &fovy) && fovy == 179.0f,
+               "the last seat has its angle");
     const float blends[] = {NAN, INFINITY, -INFINITY, 1000.0f, -1000.0f};
     for (size_t i = 0; i < sizeof blends / sizeof blends[0]; i++)
         Test_Check(Camera_GameplayFovy(3, blends[i], 30.0f, &fovy) && fovy >= 1.0f &&

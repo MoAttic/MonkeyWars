@@ -530,8 +530,9 @@ static const RunnerStep console_demo_steps[] = {
 };
 
 #define NO_LIMIT 0
-/* The four seats a scenario names, then the two past them left to the cartridge. */
-#define SEATS(a, b, c, d) {a, b, c, d, -1, -1}
+/* The four seats a scenario names, then the ones past them left to the cartridge. */
+#define SEATS(a, b, c, d) {a, b, c, d, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1}
+static_assert(sizeof((int[])SEATS(0, 0, 0, 0)) == sizeof(int[RUNNER_SEATS]), "SEATS gives every seat a value");
 #define ATTRACT(bots, level) {RUNNER_ATTRACT, 0, bots, level, RUNNER_DEMO_KIND, 0, 0, 0, 2, SEATS(-1, -1, -1, -1), 0, SEATS(-1, -1, -1, -1), 0}
 #define QUICK(humans, level, minutes, chars) {RUNNER_QUICKMATCH, humans, 4 - (humans), level, 2, minutes, 0, 0, 2, chars, 0, SEATS(-1, -1, -1, -1), 0}
 #define QUICK_KIND(humans, level, kind) {RUNNER_QUICKMATCH, humans, 4 - (humans), level, kind, 0, 0, 0, 2, SEATS(-1, -1, -1, -1), 0, SEATS(-1, -1, -1, -1), 0}
@@ -828,7 +829,8 @@ int runner_seed_apply(RunnerMatch *match, RunnerSeedKind kind, const char *value
         const int min = bots ? RUNNER_DEMO_BOTS_MIN : 0;
         const int max = bots ? (int)RUNNER_SEATS : (int)COM_MATCH_VIEWS;
         if (!Com_MatchParseInt(value, min, max, &n)) {
-            seed_fail(err, err_size, kind == RUNNER_SEED_BOTS ? "bots take 2 to 6" : "viewports take 0 to 4", value);
+            seed_fail(err, err_size,
+                      bots ? "bots take 2 to " COM_SEAT_MAX_TEXT : "viewports take 0 to " COM_SEAT_MAX_TEXT, value);
             return 0;
         }
         if (kind == RUNNER_SEED_BOTS) match->bots = n;

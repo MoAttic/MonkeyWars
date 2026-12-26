@@ -175,9 +175,11 @@ static void specs(void) {
         EXPECT(!Com_MatchSpecSet(NULL, (Com_MatchField)field, "1", err, sizeof err));
     }
 
-    int seats[COM_MATCH_SEATS] = {7, 7, 7, 7, 7, 7};
-    static const char *const bad_seats[] = {"",   ",",  "0,",  ",0", "0,1,2,3,4,5,6",
-                                            "19", "-2", "0,,1"};
+    int seats[COM_MATCH_SEATS];
+    for (int i = 0; i < COM_MATCH_SEATS; ++i)
+        seats[i] = 7;
+    static const char *const bad_seats[] = {
+        "", ",", "0,", ",0", "0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16", "19", "-2", "0,,1"};
     for (size_t i = 0; i < sizeof bad_seats / sizeof *bad_seats; ++i)
         EXPECT(!Com_MatchParseSeats(bad_seats[i], Com_MatchCharacterFind, seats, NULL, err,
                                     sizeof err));

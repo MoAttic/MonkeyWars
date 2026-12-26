@@ -260,13 +260,13 @@ static void check_view_commands(MoTechEngine *engine, const SysCommandHooks *hoo
                    !strcmp(last, "usage: view_next"),
                "view_next takes no argument");
     Test_Check(motech_console_exec(console, "view_slot 1") == MOTECH_OK && view_slot == 0 &&
-                   motech_console_exec(console, "view_slot 8") == MOTECH_OK && view_slot == 7 && view_slots == 2,
+                   motech_console_exec(console, "view_slot 16") == MOTECH_OK && view_slot == 15 && view_slots == 2,
                "view_slot counts from one");
-    static const char *const bad[] = {"view_slot", "view_slot 0", "view_slot 9", "view_slot two", "view_slot 1 2"};
+    static const char *const bad[] = {"view_slot", "view_slot 0", "view_slot 17", "view_slot two", "view_slot 1 2"};
     for (size_t i = 0; i < sizeof bad / sizeof bad[0]; ++i) {
         last[0] = '\0';
         Test_Check(motech_console_exec(console, bad[i]) == MOTECH_OK && view_slots == 2 &&
-                       !strcmp(last, "usage: view_slot <1-8>"),
+                       !strcmp(last, "usage: view_slot <1-16>"),
                    "view_slot refuses every other word");
     }
     Sys_CommandsUnregister(engine);

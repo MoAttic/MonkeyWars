@@ -51,7 +51,7 @@ void Match_UpdateMatchCounters(s32 playerIndex, s32 counterIndex) {
     } else {
         eligible = 1;
         count = 0;
-        for (i = 0; i < 8; i++) {
+        for (i = 0; i < COM_SEAT_MAX; i++) {
             rec = &g_gameSettings.playerSettings[i];
             if (rec->enabled == 1) {
                 if (rec->locked != rec->enabled) {

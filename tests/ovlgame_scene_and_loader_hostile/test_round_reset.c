@@ -18,8 +18,8 @@ GameSession g_gameSession;
 struct Profile g_localPlayerProfiles[4];
 struct Preset *g_currentStagePreset;
 short g_playerStateDialogGroups[8];
-int g_playerHitCounts[8];
-int g_playerCountedShots[8];
+int g_playerHitCounts[COM_SEAT_MAX];
+int g_playerCountedShots[COM_SEAT_MAX];
 float g_respawnPlayerInitialFade, g_respawnPlayerInitialBob;
 unsigned int g_gameLoopFrameCount = 984;
 
@@ -85,7 +85,7 @@ void Animpool_ReleaseSceneEffect(LevelActor *effect) {
 }
 
 int main(void) {
-    static const s32 indexes[] = {0, 3, 4, 7, 8, -1, 1337, INT_MAX, INT_MIN};
+    static const s32 indexes[] = {0, 3, 4, 7, 8, COM_SEAT_MAX - 1, COM_SEAT_MAX, -1, 1337, INT_MAX, INT_MIN};
     static const int modes[] = {0, 1, 4, 255};
     SharedPlayer *player = malloc(sizeof *player);
     Shared_PlayerSettingsRecord *record = malloc(sizeof *record);
@@ -105,17 +105,23 @@ int main(void) {
                 player->laps = -5;
                 progress_reads = 0;
                 Player_ResetPlayerForRound(player, INT_MAX);
-                const int seat = indexes[i] >= 0 && indexes[i] < 8;
+                const int seat = indexes[i] >= 0 && indexes[i] < COM_SEAT_MAX;
                 const int profiled = local && modes[m] == 1 && indexes[i] >= 0 && indexes[i] < 4;
                 Test_Check(progress_reads == profiled, "progress is read for a local profile only");
                 Test_Check(player->laps == (profiled ? 128 : -5),
                            "a missing stage preset changes no lives");
-                for (int s = 0; s < 8; s++) {
+                for (int s = 0; s < COM_SEAT_MAX; s++) {
                     const int expected = seat && s == indexes[i] ? 0 : -1;
                     Test_Check(g_playerHitCounts[s] == expected &&
                                    g_playerCountedShots[s] == expected,
                                "only the seat of the player is cleared");
+                    Test_Check(record->killsSpecial[s] == 0 && record->deathsSpecial[s] == 0 &&
+                                   record->killsNormal[s] == 0 && record->deathsNormal[s] == 0,
+                               "the kills and deaths by every opponent are cleared");
                 }
+                Test_Check(record->weapons[0] == 0xFF && record->enabled == 0xFF &&
+                               record->locked == 0xFF && record->total == 0 && record->counted == 0,
+                           "the settings beside them stay");
                 Test_Check(player->runType == (local ? 1 : 3) && player->animationId == -1 &&
                                record->assigned == 0 && record->fragTagEnabled == 0,
                            "the round starts clean");

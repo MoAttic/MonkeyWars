@@ -6,6 +6,7 @@
 #include "COMMON/PROFILE_FIELDS.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/SHARED_OPTIONSSCREEN.H"
+#include "MENU/ITEMS/GAME_AND_PLAYER_OPTIONS.H"
 #include "MENU/TRACK_DRAWLETTERBOXBANDS.H"
 #include "MENU/TRACK_EVALUATETRACKCOLOR.H"
 #include "MENU/TRACK_EVALUATETRACKOPACITY.H"
@@ -247,27 +248,23 @@ static void check_cameras(void) {
 }
 
 static void check_default_names(void) {
-    u8 record[160];
-    u8 untouched[160];
+    CPlayerOptions record;
+    CPlayerOptions expected;
 
     for (int kind = INT8_MIN; kind <= INT8_MAX; kind++) {
         if (kind == 2 || kind == 3) {
             continue;
         }
-        memset(record, 0x5A, sizeof record);
-        record[127] = (u8)kind;
-        memcpy(untouched, record, sizeof record);
-        Items_SetDefaultPlayerName(record);
-        if (kind >= 4 && kind <= 7) {
-            Test_Check(memcmp(record, untouched, sizeof record) == 0,
-                       "kinds four to seven keep their name");
-        } else {
-            Test_Check(memcmp(record + 132, kind == 1 ? "player 2" : "player 1", 8) == 0,
-                       "a default name is copied");
-            Test_Check(memcmp(record, untouched, 132) == 0 &&
-                           record[140] == 0 && memcmp(record + 141, untouched + 141, 19) == 0,
-                       "and only its eight letters and their end change");
+        memset(&record, 0x5A, sizeof record);
+        record.controller = (s8)kind;
+        memcpy(&expected, &record, sizeof record);
+        /* A seat past the four controllers keeps its name. Any other takes eight letters and their end. */
+        if (kind < 4) {
+            memcpy(expected.name, kind == 1 ? "player 2" : "player 1", sizeof expected.name);
         }
+        Items_SetDefaultPlayerName((u8 *)&record);
+        Test_Check(memcmp(&record, &expected, sizeof record) == 0,
+                   "a default name changes the name of a controller and nothing else");
     }
 }
 

@@ -732,7 +732,7 @@ void Runner_NoteMatch(const RunnerMatch *seated)
     if (!run.scenario || !seated) return;
     run.seated = *seated;
     run.seated_known = 1;
-    char characters[80], loadouts[80];
+    char characters[RUNNER_SEATS * 12], loadouts[RUNNER_SEATS * 12];
     say("runner: match seated: %d humans, %d bots, level %s, characters %s, %d viewports, loadouts %s\n",
         seated->humans, seated->bots, level_label(seated->level),
         seat_list(seated->characters, characters, sizeof characters), seated->viewports,
@@ -742,9 +742,14 @@ void Runner_NoteMatch(const RunnerMatch *seated)
 /* A pinned seat's weapon, logged when the one it has selected changes. */
 void Runner_NoteWeapon(int seat, int pinned, int selected, const char *name)
 {
-    static int last[8] = {-2, -2, -2, -2, -2, -2, -2, -2};
-    if (!run.scenario || seat < 0 || seat >= 8 || last[seat] == selected) return;
-    last[seat] = selected;
+    static struct {
+        bool noted;
+        int selected;
+    } last[RUNNER_SLOTS];
+    if (!run.scenario || seat < 0 || seat >= RUNNER_SLOTS) return;
+    if (last[seat].noted && last[seat].selected == selected) return;
+    last[seat].noted = true;
+    last[seat].selected = selected;
     say("runner: seat %d pinned to weapon %d (%.24s), has %d selected\n", seat, pinned, name ? name : "?", selected);
 }
 

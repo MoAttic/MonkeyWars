@@ -71,7 +71,7 @@ void Playerai_ResetPlayerAfterDeath(SharedPlayer *player, LevelActor *body) {
             active = 0;
             out = 0;
             leader = 0;
-            for (i = 0; i < 8; i++) {
+            for (i = 0; i < COM_SEAT_MAX; i++) {
                 other = Playerai_GetPlayerByIndex(g_gameSession.menu, i);
                 if (other != 0) {
                     if (((Shared_PlayerSettingsRecord *)(other->record))->active != 0) {
@@ -89,7 +89,7 @@ void Playerai_ResetPlayerAfterDeath(SharedPlayer *player, LevelActor *body) {
             }
             if (out == active) {
                 if (g_gameSettings.counters.m_nTalsetLives == 2 && leader != 0 && leader->health == 0) {
-                    for (i = 0; i < 8; i++) {
+                    for (i = 0; i < COM_SEAT_MAX; i++) {
                         other = Playerai_GetPlayerByIndex(g_gameSession.menu, i);
                         if (other != 0 && ((Shared_PlayerSettingsRecord *)(other->record))->active != 0) {
 #line 87

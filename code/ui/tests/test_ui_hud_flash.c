@@ -63,9 +63,9 @@ int main(void) {
               near_to(corner.bottom, 240),
           "the corner names the view it sits in");
     /* The seat cvars: one per seat of the contract, the global switch gates them all. */
-    check(strcmp(hud_corners_cvar(0), "r_hudCorners1") == 0 && strcmp(hud_corners_cvar(7), "r_hudCorners8") == 0 &&
-              hud_corners_cvar(8) == 0 && hud_corners_cvar(-1) == 0,
-          "r_hudCorners1 to r_hudCorners8 name the seats and nothing else");
+    check(strcmp(hud_corners_cvar(0), "r_hudCorners1") == 0 && strcmp(hud_corners_cvar(15), "r_hudCorners16") == 0 &&
+              hud_corners_cvar(HUD_CORNER_SEATS) == 0 && hud_corners_cvar(-1) == 0,
+          "r_hudCorners1 to r_hudCorners16 name the seats and nothing else");
     check(hud_corners_on(1, 1) && !hud_corners_on(0, 1) && !hud_corners_on(1, 0) && !hud_corners_on(0, 0),
           "a seat draws corners only while the global and the seat switch are on");
     /* Corners off insets a wide view to 4:3, centred, so the flash sits inside the cartridge frame. */

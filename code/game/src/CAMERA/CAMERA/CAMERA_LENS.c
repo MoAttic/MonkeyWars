@@ -14,14 +14,13 @@
 
 #include "qcommon/com_seat.h"
 
-enum { CAMERA_LENS_PLAYERS = 4 };
 /* The field of view of a player belongs to its seat. */
 static Com_SeatTable seats;
 static pthread_once_t seats_once = PTHREAD_ONCE_INIT;
 
 static void seats_init(void)
 {
-    (void)Com_SeatTableInit(&seats, CAMERA_LENS_PLAYERS);
+    (void)Com_SeatTableInit(&seats, COM_SEAT_MAX);
 }
 
 static Com_SeatTable *seat_table(void)
@@ -117,13 +116,13 @@ void Camera_AnchorWeapon(float mf[16], float surface_aspect)
  */
 void Camera_SetFov(int degrees)
 {
-    for (int i = 0; i < CAMERA_LENS_PLAYERS; ++i)
+    for (int i = 0; i < COM_SEAT_MAX; ++i)
         (void)Com_SeatSetFov(seat_table(), i, degrees);
 }
 
 /**
  * Sets the gameplay field of view of one player.
- * @param player Seat index below the four players.
+ * @param player Seat index below COM_SEAT_MAX.
  * @param degrees Vertical field of view in degrees, zero for the scene default.
  * @return COM_SEAT_OK, COM_SEAT_ERR_RANGE for a seat that does not exist or COM_SEAT_ERR_INVALID for a bad angle.
  */
@@ -134,7 +133,7 @@ int Camera_SetPlayerFov(int player, int degrees)
 
 /**
  * Computes the gameplay vertical field of view of a player with the zoom blended in.
- * @param player Seat index, a seat outside the four players has no custom field of view.
+ * @param player Seat index, a seat outside the contract has no custom field of view.
  * @param zoom_blend Zoom blend from zero to one.
  * @param zoom_fov Field of view at full zoom in degrees.
  * @param fovy Receives the field of view in degrees, clamped to one through 179.

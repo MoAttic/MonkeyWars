@@ -98,9 +98,9 @@ static void check_seat_lists(void) {
     Test_Check(!strcmp(err, "list: \"wwww"), "the refusal is cut and ends");
     Suite_Untouched(err, 12, sizeof err, "nothing past the refusal buffer");
     Suite_Note(err);
-    Test_Check(
-        !Com_MatchParseSeats("1,2,3,4,5,6,7", Com_MatchCharacterFind, seats, "list", nullptr, 0),
-        "a seventh seat");
+    Test_Check(!Com_MatchParseSeats("1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17",
+                                    Com_MatchCharacterFind, seats, "list", nullptr, 0),
+               "a seventeenth seat");
     Test_Check(!Com_MatchParseSeats("1,,3", Com_MatchCharacterFind, seats, "list", nullptr, 0),
                "an empty entry");
     Test_Check(!Com_MatchParseSeats("1,", Com_MatchCharacterFind, seats, "list", nullptr, 0),
@@ -132,13 +132,15 @@ static void check_format_bounds(void) {
             Test_Check(!written && (!capacity || !out[0]), "a short buffer holds an empty text");
         Suite_Untouched(out, capacity, sizeof out, "nothing past the seed buffer");
     }
-    const int seats[COM_MATCH_SEATS] = {18, -1, 0, 21, -1, -1};
-    for (size_t capacity = 0; capacity <= 14; ++capacity) {
-        char out[32];
+    static const int seats[COM_MATCH_SEATS] = {18, -1, 0,  21, -1, -1, -1, -1,
+                                               -1, -1, -1, -1, -1, -1, -1, -1};
+    static const char list[] = "18,-,0,21,-,-,-,-,-,-,-,-,-,-,-,-";
+    for (size_t capacity = 0; capacity <= sizeof list; ++capacity) {
+        char out[64];
         Suite_Poison(out, sizeof out);
         const size_t written = Com_MatchSeatsFormat(seats, out, capacity);
-        Test_Check(capacity >= 14 ? written == 13 && !strcmp(out, "18,-,0,21,-,-")
-                                  : !written && (!capacity || !out[0]),
+        Test_Check(capacity >= sizeof list ? written == sizeof list - 1 && !strcmp(out, list)
+                                           : !written && (!capacity || !out[0]),
                    "the seat list is whole or empty");
         Suite_Untouched(out, capacity, sizeof out, "nothing past the seat list buffer");
     }

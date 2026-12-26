@@ -133,7 +133,7 @@ static void test_cull_extents(void) {
 
 static void test_fov(void) {
     float fovy = -1.0f;
-    const int seats[] = {-1, 4, 1000, -2147483647 - 1, 2147483647};
+    const int seats[] = {-1, COM_SEAT_MAX, 1000, -2147483647 - 1, 2147483647};
     for (size_t i = 0; i < COUNT(seats); i++) {
         Test_Check(Camera_SetPlayerFov(seats[i], 90) == COM_SEAT_ERR_RANGE,
                    "a seat that does not exist is refused");

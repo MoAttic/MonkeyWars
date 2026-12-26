@@ -529,7 +529,7 @@ void Player_UpdateFragTagSelection(s8 *world) {
                             }
                         }
                         playerIndex += 1;
-                    } while ((s32) playerIndex < 8);
+                    } while ((s32) playerIndex < COM_SEAT_MAX);
                     g_gameSettings.counters.m_FragTagMode = 7;
                     return;
                 }
@@ -777,7 +777,7 @@ s32 Player_CheckTotalScoreWin(CPlayerPool *root) {
     for (; node; node = ((SharedPlayer *)(node->next))) {
         skip = Player_GetPlayerIndex(root, node);
         sum = 0;
-        for (i = 0; i < 8; i++) {
+        for (i = 0; i < COM_SEAT_MAX; i++) {
             if (i != skip) {
                 sum += ((Shared_PlayerSettingsRecord *)(node->record))->deathsSpecial[i];
                 if (sum >= state->m_FragTagLimit) {
@@ -876,7 +876,7 @@ void Playerai_UpdateRoundLimits(CPlayerPool *world) {
             active = 0;
             out = 0;
             special = 0;
-            for (i = 0; i < 8; i++) {
+            for (i = 0; i < COM_SEAT_MAX; i++) {
                 player = player_at(world, i);
                 if (player != 0 && ((Shared_PlayerSettingsRecord *)(player->record))->controlMode != 0) {
                     active++;

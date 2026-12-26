@@ -167,13 +167,15 @@ static void surfaces_and_split(void) {
     EXPECT(Com_SurfaceMapSplit(&map, 0, 0, &spec, 1) == COM_SURFACE_OK);
     EXPECT(Com_SurfaceMapSplit(&map, 0, 1, &spec, 1) == COM_SURFACE_ERR_BOUND);
     Com_SurfaceTarget target;
-    EXPECT(Com_SurfaceMapTarget(&map, 7, &target) == COM_SURFACE_ERR_UNBOUND);
-    EXPECT(Com_SurfaceMapTarget(&map, 8, &target) == COM_SURFACE_ERR_RANGE);
+    EXPECT(Com_SurfaceMapTarget(&map, COM_SEAT_MAX - 1, &target) == COM_SURFACE_ERR_UNBOUND);
+    EXPECT(Com_SurfaceMapTarget(&map, COM_SEAT_MAX, &target) == COM_SURFACE_ERR_RANGE);
     EXPECT(Com_SurfaceMapReset(&map, 0) == COM_SURFACE_OK);
     EXPECT(Com_SurfaceMapTarget(&map, 0, &target) == COM_SURFACE_ERR_UNBOUND);
 
     const Com_SplitSeatSurface seats[COM_SEAT_MAX] = {{0}, {5, 20000, 10984}};
-    const int ports[COM_SEAT_MAX] = {0, 1, 2, 3, 4, 5, 6, 7};
+    int ports[COM_SEAT_MAX];
+    for (int i = 0; i < COM_SEAT_MAX; ++i)
+        ports[i] = i;
     const Com_SurfaceDivision division = {.ideal_cell_aspect = 4.0f / 3.0f};
     Com_SplitRoute route;
     for (int views = 1; views <= COM_SPLIT_MAX; ++views) {
@@ -183,7 +185,8 @@ static void surfaces_and_split(void) {
             EXPECT(Com_SplitTarget(&route, v, &target) == COM_SPLIT_OK);
         EXPECT(Com_SplitTarget(&route, views, &target) == COM_SPLIT_ERR_RANGE);
     }
-    EXPECT(Com_SplitRouteViews(&route, division, seats, ports, 9, 1, 1, 1) == COM_SPLIT_ERR_RANGE);
+    EXPECT(Com_SplitRouteViews(&route, division, seats, ports, COM_SEAT_MAX + 1, 1, 1, 1) ==
+           COM_SPLIT_ERR_RANGE);
     EXPECT(Com_SplitRouteViews(&route, division, seats, ports, 2, NAN, 1, 1) ==
            COM_SPLIT_ERR_SURFACE);
     const int wild[] = {INT_MAX};
@@ -225,7 +228,7 @@ static void seats(void) {
     EXPECT(Com_SeatTableInit(NULL, 1) == COM_SEAT_ERR_RANGE);
     EXPECT(Com_SeatTableInit(&table, INT_MAX) == COM_SEAT_ERR_RANGE);
     EXPECT(Com_SeatTableInit(&table, COM_SEAT_MAX) == COM_SEAT_OK);
-    EXPECT(Com_SeatGet(&table, -1) == NULL && Com_SeatGet(&table, 8) == NULL &&
+    EXPECT(Com_SeatGet(&table, -1) == NULL && Com_SeatGet(&table, COM_SEAT_MAX) == NULL &&
            Com_SeatGet(NULL, 0) == NULL);
     EXPECT(Com_SeatBindDevice(&table, 0, INT_MIN) == COM_SEAT_ERR_RANGE);
     EXPECT(Com_SeatBindDevice(&table, 0, INT_MAX) == COM_SEAT_OK);

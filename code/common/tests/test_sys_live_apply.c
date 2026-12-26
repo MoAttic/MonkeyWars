@@ -326,13 +326,12 @@ static void test_graphics_live(void) {
                "the field of view and the player override reached the platform");
     set(&rig, "r_msaa", "0");
     Test_Check(SysLive_Reconcile(&rig.live) == 0 && rig.platform.msaa == 1, "msaa 0 is one sample, off");
-    /* Every seat of the contract has its own field of view, up to the eighth. */
-    static const char *const seat_names[COM_SEAT_MAX] = {"r_fov1", "r_fov2", "r_fov3", "r_fov4",
-                                                         "r_fov5", "r_fov6", "r_fov7", "r_fov8"};
+    /* Every seat of the contract has its own field of view, up to the last. */
     for (int seat = 0; seat < COM_SEAT_MAX; ++seat) {
-        char value[8];
+        char name[20], value[16];
+        (void)snprintf(name, sizeof name, "r_fov%d", seat + 1);
         (void)snprintf(value, sizeof value, "%d", 60 + seat);
-        set(&rig, seat_names[seat], value);
+        set(&rig, name, value);
     }
     Test_Check(SysLive_Reconcile(&rig.live) == 0, "the seat fields of view apply");
     for (int seat = 0; seat < COM_SEAT_MAX; ++seat)

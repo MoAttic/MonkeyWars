@@ -283,12 +283,11 @@ static const struct {
     {"quit", quit_command, nullptr, "quit : leave the game and save the settings"},
     {"view_next", view_step_command, &view_ahead, "view_next : follow the next bot of a bot match"},
     {"view_prev", view_step_command, &view_back, "view_prev : follow the previous bot of a bot match"},
-    {"view_slot", view_slot_command, nullptr, "view_slot <1-8> : follow the bot of a player slot"},
+    {"view_slot", view_slot_command, nullptr, "view_slot <1-" COM_SEAT_MAX_TEXT "> : follow the bot of a player slot"},
     {"dynamic_light", dynamic_light_command, nullptr, "dynamic_light : switch between the original light and all dynamic light"},
     {"cheat", cheat_command, nullptr, "cheat <list|on|off|toggle|unlock> [n|all] : the cartridge cheats"},
 };
 #define OWN_COMMANDS (sizeof own_commands / sizeof own_commands[0])
-static_assert(COM_SEAT_MAX == 8, "the help of view_slot names every player slot");
 
 /**
  * Removes the first commands of this file.

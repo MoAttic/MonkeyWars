@@ -30,13 +30,13 @@ s32 Random_GetStageTransitionResource(void) {
 
 
 
-/* Characters 0 and 5 may appear only once among the eight enabled players. */
+/* Characters 0 and 5 may appear only once among the enabled players. */
 static inline s32 characterAvailable(s32 character, s32 firstUniqueCharacter, s32 secondUniqueCharacter) {
     s32 available;
     s32 i;
     Shared_PlayerSettingsRecord *players = g_gameSettings.playerSettings;
     if (character == firstUniqueCharacter || character == secondUniqueCharacter) {
-        for (available = 1, i = 0; i < 8; i++) {
+        for (available = 1, i = 0; i < COM_SEAT_MAX; i++) {
             if (players[i].enabled && players[i].character == character) {
                 available = 0;
             }

@@ -145,8 +145,9 @@ static void check_fov(void)
     float fovy = -1.0f;
 
     Camera_SetFov(0);
-    Test_Check(Camera_SetPlayerFov(-1, 90) == COM_SEAT_ERR_RANGE && Camera_SetPlayerFov(4, 90) == COM_SEAT_ERR_RANGE,
-               "a seat outside the four is refused");
+    Test_Check(Camera_SetPlayerFov(-1, 90) == COM_SEAT_ERR_RANGE &&
+                   Camera_SetPlayerFov(COM_SEAT_MAX, 90) == COM_SEAT_ERR_RANGE,
+               "a seat outside the contract is refused");
     Test_Check(Camera_SetPlayerFov(0, -1) == COM_SEAT_ERR_INVALID &&
                    Camera_SetPlayerFov(0, 180) == COM_SEAT_ERR_INVALID,
                "an angle outside 0 to 179 is refused");
@@ -156,8 +157,9 @@ static void check_fov(void)
                "the widest angle");
     Test_Check(Camera_GameplayFovy(3, 1.0f, -FLT_MAX / 2, &fovy) == 1 && fovy == 1.0f, "a zoom clamps at one degree");
     Test_Check(Camera_GameplayFovy(3, 1.0f, FLT_MAX / 2, &fovy) == 1 && fovy == 179.0f, "a zoom clamps at 179");
-    Test_Check(Camera_GameplayFovy(-1, 0.0f, 10.0f, &fovy) == 0 && Camera_GameplayFovy(4, 0.0f, 10.0f, &fovy) == 0,
-               "a seat outside the four has no custom angle");
+    Test_Check(Camera_GameplayFovy(-1, 0.0f, 10.0f, &fovy) == 0 &&
+                   Camera_GameplayFovy(COM_SEAT_MAX, 0.0f, 10.0f, &fovy) == 0,
+               "a seat outside the contract has no custom angle");
     Camera_SetFov(0);
 
     float vertical = 1.0f, horizontal = 2.0f;

@@ -38,7 +38,7 @@ extern struct Model *Scene_FindActorDefinition(Shared_World *, s32, s32);
 extern void Stage_StartConfiguredMatch(void);
 
 
-/* g_playerSettings_Achieve is the hub's player settings array: eight 0x96-byte records at Game+0xD0.
+/* g_playerSettings_Achieve is the hub's player settings array, one record for each seat.
    This unit reaches them only as settings->playerSettings and declares nothing here. */
 
 extern void Player_InitializeProfile(char *);
@@ -68,7 +68,7 @@ void G_MenuTitleEnter(void) {
     counters->humanWon = 0;
     g_gameSettings.local = 1;
 
-    for (i = 0; i < 8; i++) {
+    for (i = 0; i < COM_SEAT_MAX; i++) {
         { Shared_PlayerSettingsRecord *entry = &g_gameSettings.playerSettings[i];
         entry->enabled = 0;
         entry->locked = 0;
@@ -181,7 +181,7 @@ static int quickmatch_seat_setup(int humans, CL_QuickMatchSetup *setup_in, int l
     joined = setup.bots < QUICKMATCH_PLAYERS - humans ? setup.bots : QUICKMATCH_PLAYERS - humans;
     g_gameSettings.controllerMode = 0;
     g_gameSettings.local = 1;
-    for (i = 0; i < 8; i++) {
+    for (i = 0; i < COM_SEAT_MAX; i++) {
         g_gameSettings.playerSettings[i].enabled = 0;
         g_gameSettings.playerSettings[i].locked = 0;
         g_gameSettings.playerSettings[i].watched = 0;
@@ -224,10 +224,10 @@ static int quickmatch_seat_setup(int humans, CL_QuickMatchSetup *setup_in, int l
     if (runner) {
         quickmatch_seat_extra_bots(runner, humans + joined, setup.bots - joined, setup.skill);
     }
-    /* The views past the humans go to the first bots, which hold the highest slots. */
+    /* The views past the humans go to the first bots, which hold the first slots of the join order. */
     watched = runner ? runner->viewports - humans : 0;
-    for (i = 7; i >= 0 && watched > 0; i--) {
-        Shared_PlayerSettingsRecord *bot = &g_gameSettings.playerSettings[i];
+    for (i = 0; i < RUNNER_SLOTS && watched > 0; i++) {
+        Shared_PlayerSettingsRecord *bot = &g_gameSettings.playerSettings[Runner_JoinSlot(i)];
         if (bot->enabled == 1 && bot->locked != 0) {
             bot->watched = 1;
             watched--;

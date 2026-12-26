@@ -15,6 +15,7 @@
 #include "COMMON/SELECTIONSCREENSTATE.H"
 #include "PORT/GAME_FAIL.H"
 #include "PORT/FIGHTER_SEAT.H"
+#include "PORT/RUNNER_MATCH.H"
 
 /**
  * Copies a seat name.
@@ -25,7 +26,7 @@ static void copy_name(u8 *dst, const u8 *name) {
     (void)snprintf((char *)dst, sizeof ((Shared_PlayerSettingsRecord *)nullptr)->name, "%s", (const char *)name);
 }
 
-/* Seats a joining player (request: kind+1, team, rank) in the highest free player slot, filling its index, kind (random for 20), team (random for 3, at most 2), rank and name (per language on the European cartridges); returns the slot or -1 when all are taken. */
+/* Seats a joining player (request: kind+1, team, rank) in the first free player slot of the join order, filling its index, kind (random for 20), team (random for 3, at most 2), rank and name (per language on the European cartridges); returns the slot or -1 when all are taken. */
 s32 Random_AddStageOpponent(u8 *request) {
     s32 i;
     s32 kind;
@@ -33,12 +34,11 @@ s32 Random_AddStageOpponent(u8 *request) {
     u8 *name;
     s32 result;
     Shared_PlayerSettingsRecord *player;
-    Shared_Game *settings;
 
-    for (i = 7; i >= 0; i--) {
-        settings = &g_gameSettings;
-        if (settings->playerSettings[i].enabled != 1) {
-            break;
+    i = -1;
+    for (s32 order = 0; order < RUNNER_SLOTS && i < 0; order++) {
+        if (g_gameSettings.playerSettings[Runner_JoinSlot(order)].enabled != 1) {
+            i = Runner_JoinSlot(order);
         }
     }
     result = -1;
@@ -112,7 +112,7 @@ void Random_SetupRandomTeams(void) {
         unlockedCount = 2;
     }
     game = &g_gameSettings;
-    for (i = 0; i < 8; i++) {
+    for (i = 0; i < RUNNER_SLOTS; i++) {
         player = &game->playerSettings[i];
         player->controlMode = 0;
         player->active = 0;
@@ -140,7 +140,7 @@ void Random_SetupRandomTeams(void) {
     }
     g_gameSettings.counters.transitionActive = 1;
     game->local = 1;
-    game->mode1E = 8;
+    game->mode1E = RUNNER_SLOTS;
     game->controllerMode = 0;
     game->laps = 0;
     game->players = 0;
@@ -149,7 +149,6 @@ void Random_SetupRandomTeams(void) {
     levelGoal->goal = arenas[Graphu64_NextRandom() % 4];
 }
 
-#include "PORT/RUNNER_MATCH.H"
 /* The seat's name as the cartridge names a joining player of that character and costume (Random_AddStageOpponent). */
 static void Random_NameRunnerSeat(Shared_PlayerSettingsRecord *player) {
     u8 *name;
@@ -199,15 +198,15 @@ static s32 Random_UnseatedDemoCharacter(s32 seat) {
     return character;
 }
 
-/* The weapon each player settings slot is pinned to by the last runner match, -1 for none. */
-static s32 runnerPinnedWeapon[8] = {-1, -1, -1, -1, -1, -1, -1, -1};
+/* The weapon each player settings slot is pinned to by the last runner match, as its id plus one, 0 for none. */
+static s32 runnerPinnedWeapon[RUNNER_SLOTS];
 
 int Runner_PinnedWeapon(const void *record) {
     s32 i;
 
-    for (i = 0; i < 8; i++) {
+    for (i = 0; i < RUNNER_SLOTS; i++) {
         if ((const void *)&g_gameSettings.playerSettings[i] == record) {
-            return runnerPinnedWeapon[i];
+            return runnerPinnedWeapon[i] - 1;
         }
     }
     return -1;
@@ -216,29 +215,29 @@ int Runner_PinnedWeapon(const void *record) {
 void Random_PinRunnerWeapons(const RunnerMatch *match) {
     s32 i;
 
-    for (i = 0; i < 8; i++) {
-        runnerPinnedWeapon[i] = Runner_SeatWeapon(match, i);
+    for (i = 0; i < RUNNER_SLOTS; i++) {
+        runnerPinnedWeapon[i] = Runner_SeatWeapon(match, i) + 1;
     }
 }
 
 void Random_NoteRunnerWeapon(const void *record, int selected, const char *name) {
     s32 i;
 
-    for (i = 0; i < 8; i++) {
+    for (i = 0; i < RUNNER_SLOTS; i++) {
         if ((const void *)&g_gameSettings.playerSettings[i] == record) {
-            Runner_NoteWeapon(i, runnerPinnedWeapon[i], selected, name);
+            Runner_NoteWeapon(i, runnerPinnedWeapon[i] - 1, selected, name);
             return;
         }
     }
 }
 
-/* Seats attract seat 0 to 5 as the draw seats its later players: locked, team 2, costume by seat. Seats 4 and 5 go to
- * the highest free slot through the join path, which is the slot Runner_AttractSlot names. */
+/* Seats an attract seat as the draw seats its later players: locked, team 2, costume by seat. A seat past the ones of the
+ * cartridge's demo goes through the join path, whose next free slot is the one Runner_AttractSlot names. */
 static void Random_SeatAttractBot(s32 seat) {
     const s32 character = Random_UnseatedDemoCharacter(seat);
     Shared_PlayerSettingsRecord *player = &g_gameSettings.playerSettings[Runner_AttractSlot(seat)];
 
-    if (Runner_AttractSlot(seat) >= RUNNER_ATTRACT_SLOT) {
+    if (seat < RUNNER_ATTRACT_SEATS) {
         player->enabled = 1;
         player->locked = 1;
         player->team = 2;

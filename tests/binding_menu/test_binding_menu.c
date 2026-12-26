@@ -217,6 +217,7 @@ static void command_capture(void)
     TEST_CHECK(!UI_BindingCaptureCommand(nullptr, nullptr) && !UI_BindingCaptureCommand("", nullptr) &&
                !UI_BindingCaptureCommand("toggle no_such_cvar", nullptr));
     TEST_CHECK(motech_console_register(motech_engine_console(InTest_Engine()), "view_next", count_run, nullptr, "") == MOTECH_OK);
+    TEST_CHECK(!UI_BindingCaptureCommand("view_next", "a key name no key has") && UI_BindingPoll() == -1);
     TEST_CHECK(UI_BindingCaptureCommand("view_next", nullptr) && !UI_BindingCaptureCommand("view_next", nullptr));
     capture_key(SDL_SCANCODE_V);
     const char *keys[8];

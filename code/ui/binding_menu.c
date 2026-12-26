@@ -113,11 +113,13 @@ bool UI_BindingCaptureCommand(const char *command, const char *replaced)
     const int status = IN_KeymapCommandCheck(motech_engine_console(engine), motech_engine_cvars(engine), command);
     if (status < 0)
         return refuse(command ? command : "command", status);
+    Pending asked = {0};
+    if (snprintf(asked.command, sizeof asked.command, "%s", command) >= (int)sizeof asked.command ||
+        snprintf(asked.replaced, sizeof asked.replaced, "%s", replaced ? replaced : "") >= (int)sizeof asked.replaced)
+        return refuse(command, MOTECH_ERR_FULL);
     if (!IN_CaptureBegin())
         return false;
-    pending = (Pending){0};
-    snprintf(pending.command, sizeof pending.command, "%s", command);
-    snprintf(pending.replaced, sizeof pending.replaced, "%s", replaced ? replaced : "");
+    pending = asked;
     return true;
 }
 

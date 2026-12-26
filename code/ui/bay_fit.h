@@ -6,8 +6,6 @@
  * The cartridge drew every preview through the one full screen camera of the menu and cut each to its panel, so the model
  * positions of its tables only stand inside a panel under that camera. motech_viewport_embed_fit keeps that camera and lays the
  * panel over a bay. This turns the panels and the boxes of the menu into what it takes. */
-#include <math.h>
-
 #include "motech/status.h"
 #include "motech/viewport.h"
 
@@ -38,30 +36,19 @@ static inline MoTechSubViewportCamera bay_camera(MwuiRect panel)
 }
 
 /* Lays the camera of the menu over a target so that a bay shows a part of its picture. The part may reach past the picture on
- * any side, as a wide bay at the edge of the screen does, so the fit is made for as much of it as the picture holds and drawn
- * back to the whole. Answers as motech_viewport_embed_fit, and MOTECH_ERR_INVALID for a part whose middle is outside the
- * picture. */
+ * any side or lie wholly beside it, as the part of a wide bay at the edge of the screen or of a short bust at its top does: the
+ * whole picture is laid where it belongs, and the bay cuts it. Answers as motech_viewport_embed_fit. */
 static inline int bay_show(MoTechViewportSize target, MoTechViewportRect bay, const PortraitFrame *frame, MoTechSubViewportFit *out)
 {
-    if (!frame || !(bay.h > 0.0f) || !(frame->height > 0.0f))
+    if (!frame || !(bay.w > 0.0f) || !(bay.h > 0.0f) || !(frame->height > 0.0f))
         return MOTECH_ERR_INVALID;
-    const float width = frame->height * bay.w / bay.h;
-    const float across = 2.0f * fminf(frame->x, BAY_PICTURE - frame->x) / width;
-    const float down = 2.0f * fminf(frame->y, 1.0f - frame->y) / frame->height;
-    const float held = 0.99f * fminf(1.0f, fminf(across, down));
-    if (!(held > 0.0f))
-        return MOTECH_ERR_INVALID;
-    const MoTechSubViewportCamera camera = {
-        .panel = {(frame->x - 0.5f * held * width) / BAY_PICTURE, frame->y - 0.5f * held * frame->height,
-                  held * width / BAY_PICTURE, held * frame->height},
-        .aspect = BAY_PICTURE};
-    MoTechSubViewportFit fit;
-    int status = motech_viewport_embed_fit(target, bay, &camera, &fit);
-    if (status == MOTECH_OK)
-        status = motech_viewport_embed_pull_back(target, bay, held, 0.5f, &fit);
-    if (status == MOTECH_OK)
-        *out = fit;
-    return status;
+    const float tall = bay.h / frame->height; /* the whole picture, in target pixels */
+    const MoTechViewportRect picture = {.x = bay.x + 0.5f * bay.w - frame->x * tall,
+                                        .y = bay.y + 0.5f * bay.h - frame->y * tall,
+                                        .w = BAY_PICTURE * tall,
+                                        .h = tall};
+    const MoTechSubViewportCamera whole = {.panel = {0.0f, 0.0f, 1.0f, 1.0f}, .aspect = BAY_PICTURE};
+    return motech_viewport_embed_fit(target, picture, &whole, out);
 }
 
 #ifdef __cplusplus

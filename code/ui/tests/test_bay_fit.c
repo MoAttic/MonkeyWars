@@ -73,14 +73,14 @@ static void check_size(uint32_t width, uint32_t height, float share)
 
 /**
  * Checks that a bay shows the part of the picture it is given, also a part that reaches past the picture, as the part of a wide
- * bay at the edge of the screen does.
+ * bay at the edge of the screen or of a short and wide bust does.
  */
 static void check_show(void)
 {
     static const float identity[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
     const MoTechViewportSize target = {1920, 1080};
     static const MoTechViewportRect bays[] = {{138, 85, 165, 372}, {138, 85, 330, 372}, {138, 85, 744, 372}};
-    static const PortraitFrame frames[] = {{0.164f, 0.25f, 0.3f}, {0.164f, 0.1f, 0.4f}, {1.2f, 0.9f, 0.5f}};
+    static const PortraitFrame frames[] = {{0.164f, 0.25f, 0.3f}, {0.164f, 0.1f, 0.4f}, {1.2f, 0.9f, 0.5f}, {0.164f, -0.05f, 0.9f}, {-0.3f, 0.5f, 0.2f}};
     for (size_t b = 0; b < sizeof bays / sizeof bays[0]; ++b) {
         for (size_t f = 0; f < sizeof frames / sizeof frames[0]; ++f) {
             const MoTechViewportRect bay = bays[b];
@@ -88,7 +88,7 @@ static void check_show(void)
             MoTechSubViewportFit fit;
             float m[16];
             Test_Check(bay_show(target, bay, &part, &fit) == MOTECH_OK && motech_viewport_embed_project(&fit, identity, m) == MOTECH_OK,
-                       "a bay shows any part whose middle is in the picture");
+                       "a bay shows any part, also one with its middle outside the picture");
             const float width = part.height * bay.w / bay.h;
             const float corner[4] = {(part.x - 0.5f * width) / BAY_PICTURE * 2.0f - 1.0f, 1.0f - 2.0f * (part.y - 0.5f * part.height), 0, 1};
             const float middle[4] = {part.x / BAY_PICTURE * 2.0f - 1.0f, 1.0f - 2.0f * part.y, 0, 1};
@@ -99,11 +99,11 @@ static void check_show(void)
         }
     }
     MoTechSubViewportFit kept = {7, 7, 7, 7};
-    Test_Check(bay_show(target, bays[0], &(PortraitFrame){-0.1f, 0.5f, 0.2f}, &kept) == MOTECH_ERR_INVALID &&
+    Test_Check(bay_show(target, bays[0], &(PortraitFrame){NAN, 0.5f, 0.2f}, &kept) == MOTECH_ERR_INVALID &&
                    bay_show(target, bays[0], &(PortraitFrame){0.2f, 0.5f, 0.0f}, &kept) == MOTECH_ERR_INVALID &&
                    bay_show(target, (MoTechViewportRect){0, 0, 10, 0}, &frames[0], &kept) == MOTECH_ERR_INVALID &&
                    bay_show(target, bays[0], nullptr, &kept) == MOTECH_ERR_INVALID && kept.scale_x == 7.0f,
-               "a part outside the picture or with no size is refused and writes nothing");
+               "a part at no place or with no size is refused and writes nothing");
 }
 
 /**

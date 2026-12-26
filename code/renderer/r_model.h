@@ -89,7 +89,7 @@ typedef struct R_ModelState {
     R_FogState fog;
     R_BlendMode blend;
     bool zbuffer;
-    bool preview; /* the game's mark of a menu portrait or model, which the renderer draws as any other */
+    bool preview; /* a menu portrait or model: it takes its own lights and none of the level behind it */
     bool overlay; /* draws over the 2D of the frame, among parts that share a depth of their own */
     bool level;   /* a placed level prop, whose corners are welded to the level lattice (r_weld.h) */
     uint64_t owner;

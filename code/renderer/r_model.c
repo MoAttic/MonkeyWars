@@ -2236,7 +2236,7 @@ static int submit(const DrawArgs *args) {
     }
     if (args->normals && (!weapon_pass || frame_lights.weapon_lighting)) {
         /* The rig lights the level's world, not the menu's previews. */
-        pass.rig = frame_lights.set.rig_on && !s->overlay;
+        pass.rig = frame_lights.set.rig_on && !s->overlay && !s->preview;
         pass.rig_inward = pass.rig && args->inward;
         pass.self_lit = pass.rig && (s->bright || !mix_shaded(s->mix));
         /* The weapon keeps its key light with no light in the frame, so its shade does not jump with the first one. */

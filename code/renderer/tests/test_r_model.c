@@ -655,6 +655,42 @@ static void test_level_light(void) {
                "the wall is one baked draw");
     R_FramePacketFree(&packet);
 
+    /* The bay of a paused match stands in front of the lit level and keeps the light of the menu. */
+    R_ModelState bay = plain_state(0);
+    bay.preview = true;
+    bay.lights = (R_LightState){.enabled = true, .ambient = {0.25f, 0.25f, 0.25f}, .diffuse_direction = {0.0f, 0.0f, 1.0f}};
+    translation(bones[0], 0.0f, 0.0f, 0.0f);
+    translation(bones[1], 0.0f, 0.0f, 0.0f);
+    frame_open();
+    Test_Check(R_ViewSet(BOT, folded, identity) == MOTECH_OK, "the view of a bay");
+    Test_Check(R_ModelDraw(model, 0, bones, 2, &bay) == MOTECH_OK, "a preview over a lit level draws");
+    frame_close(&packet);
+    Test_Check(!packet.list.passes[0].rig && !packet.list.passes[0].body_light, "the level gives a preview no light");
+    Test_Check(near(packet.list.passes[0].mesh.vertices[0].color[0], 0.25f), "a preview keeps the light of the menu");
+    R_FramePacketFree(&packet);
+
+    /* A pickup that turns shows its own colours in every picture, also between two built frames. */
+    R_InterpGlobalReset();
+    for (int tick = 0; tick < 2; ++tick) {
+        R_InterpGlobalBeginTick();
+        translation(bones[0], (float)tick, 0.0f, 0.0f);
+        R_InterpGlobalRecord(4100, R_INTERP_ACTOR_BONE, 0, 1, 0, bones[0], R_INTERP_FLAG_NONE);
+    }
+    R_ModelState pickup = plain_state(4100);
+    pickup.bright = true;
+    pickup.lights = bay.lights;
+    frame_open();
+    Test_Check(R_ViewSet(BOT, folded, identity) == MOTECH_OK, "the view of a pickup");
+    Test_Check(R_ModelDraw(model, 0, bones, 2, &pickup) == MOTECH_OK, "a turning pickup under the light of the level");
+    Test_Check(R_FramePhaseSet(0.5) == MOTECH_OK, "a picture between two frames");
+    frame_close(&packet);
+    Test_Check(packet.list.passes[0].rig && packet.list.passes[0].moves &&
+                   near(packet.list.passes[0].mesh.vertices[0].position[0], 0.5f) &&
+                   near(packet.list.passes[0].mesh.vertices[0].color[0], 1.0f),
+               "the pickup is on its way with its own colours");
+    R_FramePacketFree(&packet);
+    R_InterpGlobalReset();
+
     R_LevelLightClear();
     R_LightsSetMode(R_LIGHT_MODE_AUTHENTIC);
     R_LightsReset();

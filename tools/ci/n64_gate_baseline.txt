@@ -7,7 +7,6 @@
 1 code/sys/sys_first_run.c
 2 packaging/native/inst_glb.h
 3 packaging/native/inst_inbox.c
-1 packaging/native/inst_inbox.h
 1 packaging/native/inst_model.c
 4 recomplauncher.json
 3 tests/frontend_options_controls_and_profiles_stress/test_cards.c

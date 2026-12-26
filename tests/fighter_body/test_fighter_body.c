@@ -197,6 +197,10 @@ int FighterPose_Plant(FighterPose *pose, const FighterStand *stand) {
 struct MoTechEngine *Sys_Engine(void) {
     return NULL;
 }
+MoTechCvarRegistry *motech_engine_cvars(struct MoTechEngine *engine) {
+    (void)engine;
+    return NULL;
+}
 int Sys_CvarInt(const MoTechCvarRegistry *registry, const char *name, int *value) {
     (void)registry;
     Test_Check(strcmp(name, "g_footik") == 0, "one setting is read");

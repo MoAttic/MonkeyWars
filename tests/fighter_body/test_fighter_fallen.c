@@ -56,6 +56,10 @@ _Noreturn void G_Fatal(const char *format, ...) {
 struct MoTechEngine *Sys_Engine(void) {
     return NULL;
 }
+MoTechCvarRegistry *motech_engine_cvars(struct MoTechEngine *engine) {
+    (void)engine;
+    return NULL;
+}
 int Sys_CvarInt(const MoTechCvarRegistry *registry, const char *name, int *value) {
     (void)registry;
     Test_Check(strcmp(name, "g_ragdoll") == 0 || strcmp(name, "g_corpsefade") == 0, "two settings are read");
@@ -190,7 +194,7 @@ static void begin(void) {
     Fighter_LevelLeft();
     memset(s_records, 0, sizeof s_records);
     for (int i = 0; i < PLAYERS; i++)
-        stand(i, i * 2000.0f, 0);
+        stand(i, (float)i * 2000, 0);
     g_gameSession.menu[0].m_ActiveList.head = &s_players[0];
     s_ragdoll = 1, s_fade = 600, s_model_held = true;
     step(1);
@@ -213,7 +217,11 @@ static float swing(int weapon, int state) {
     striker->weapon.behavior.state = (s8)state;
     const FighterHit hit = {&striker->weapon, {-20, 100, 0}, 50, 200, true};
     kill(0, &hit);
-    step(120);
+    for (int i = 0; i < 4; i++) { /* the same swing strikes on for a few frames and throws no harder */
+        Fighter_PushFallen(&hit);
+        step(1);
+    }
+    step(116);
     Test_Check(draw() == 1 && fabsf(s_hips[0].z) < 0.5f * fabsf(s_hips[0].x) + 0.5f, "it flies away from who struck it");
     return s_hips[0].x;
 }
@@ -349,7 +357,8 @@ static void check_many(void) {
     begin();
     s_fade = -1;
     for (int i = 0; i < FIGHTER_DOLLS_MOST + 5; i++) {
-        stand(0, (float)(i % 12) * 250 - 1500, (float)(i / 12) * 250 - 1500);
+        const int column = i % 12, row = i / 12;
+        stand(0, (float)column * 250 - 1500, (float)row * 250 - 1500);
         Fighter_FallenLeave(&s_players[0]);
         step(1);
         kill(0, NULL);

@@ -40,7 +40,7 @@ constexpr float PITCH_MOST = 1.04719755f; /* 60 degrees */
 constexpr float STOPPED = -1.0f;          /* the time of a clip that does not play */
 constexpr float FOOT_ABOVE = 0.6f;        /* metres a foot looks for ground above and below it */
 constexpr float FOOT_BELOW = 0.4f;
-constexpr float KNEE_SOFTEN = 0.97f;      /* the share of a straight leg where the knee starts to ease */
+constexpr float KNEE_SOFTEN = 1.0f;       /* a fighter stands on straight legs, so no knee eases before that */
 
 /* One leg: thigh, shin and foot, and the axis in the space of the shin that opens the knee. */
 typedef struct Leg {

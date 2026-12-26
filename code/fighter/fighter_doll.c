@@ -16,7 +16,7 @@
 #include "motech/status.h"
 
 enum { CELLS_MOST = 1024, BODY_LIMIT = 4096 };
-enum { GROUP_DOLL = 1, GROUP_LEVEL = 2 };
+constexpr uint16_t GROUP_DOLL = 1u, GROUP_LEVEL = 2u;
 /* The ground has no thickness and a shin turns fast, so with 60 steps in a second limbs swing through it. */
 constexpr uint32_t STEPS = 240;
 constexpr double STEP_SECONDS = 1.0 / STEPS;
@@ -217,7 +217,7 @@ static int describe(const FighterDolls *dolls, const FighterFall *fall,
                      .damping = DAMPING,
                      .spin_damping = SPIN_DAMPING,
                      .group = GROUP_DOLL,
-                     .mask = GROUP_DOLL | GROUP_LEVEL,
+                     .mask = (uint16_t)((uint32_t)GROUP_DOLL | GROUP_LEVEL),
                      .fast = 1}, /* a limb at full speed must not skip through the floor */
         };
         if (bone->parent >= 0) {

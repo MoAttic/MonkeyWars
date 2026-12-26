@@ -43,17 +43,18 @@ extern s32 Visdata_TestBoxAgainstFrustum(void *planes, void *bounds);
 extern void Scene_SampleWorldLighting(Shared_World *world, CVector3 *position, Shared_ParticleLighting *out);
 extern void Geometry_InvalidateMaterialKeys(void);
 extern void TextLoad_ResetTextureCache(void);
+extern s32 g_playerSpecialModelIds[3];
 
 enum {
     SEATS = COM_SEAT_MAX,
     BONES = MOTECH_RAGDOLL_MAX_JOINTS,
-    PLAYER_BITS = 0x300000, /* of the flags of an actor */
     KIND_ACTOR = 1,
     KIND_PARTICLE = 2,
     STATE_BIG_SWING = 8,    /* of a weapon: its second attack. The first is 4 */
     NODE_IN_USE = 0x600,    /* both use flags of a cache node, so marking it in use does nothing */
     CHARACTER_TAL_SET = 14 /* he rises from his death again */
 };
+static constexpr uint32_t PLAYER_BITS = 0x300000u; /* of the flags of an actor */
 static constexpr float UNITS = FIGHTER_UNITS_PER_METRE;
 static constexpr float FRAME_SECONDS = (float)GAME_TICKS_PER_FRAME / GAME_TICK_HZ;
 static constexpr float SINK_SECONDS = 1.0f; /* a body sinks into the ground before it goes */
@@ -64,6 +65,7 @@ static constexpr float MIDDLE_METRES = 0.9f;  /* the middle of a fighter over it
 static constexpr float BLAST_METRES = 4.0f;   /* the least reach of a blast on a body */
 static constexpr float BLAST_WIDER = 1.5f;    /* than the way to the one it killed */
 static constexpr float BLAST_SPREAD = 1.5f;   /* metres a body reaches around its middle */
+static constexpr float QUIET_SECONDS = 0.3f;  /* a swing strikes in several frames and throws once */
 static constexpr float SHOT_WHOLE = 0.35f;    /* the share of a shot that moves a whole body */
 static constexpr float BLAST_SHOT = 0.25f;    /* a rocket pushes as it hits, its blast does the rest */
 /* The bones of a base character. A box of its model is wider than the limb in it. */
@@ -92,7 +94,7 @@ typedef struct Fallen {
     FighterDeath look; /* the rig is NULL for a base character */
     Base *base;
     Shared_PlayerSettingsRecord record; /* as it was, for the parts the model shows */
-    s32 variation;
+    s8 variation;
     uint32_t key;
     uint32_t block[4];
     CacheResourceNode node;
@@ -101,6 +103,7 @@ typedef struct Fallen {
     Shared_ParticleLighting lighting;
     Box bounds;
     float age, start_y;
+    float quiet; /* seconds until a hit around it throws it again */
     bool still; /* it rests and its records show that */
 } Fallen;
 
@@ -285,7 +288,7 @@ static void base_place(const Record record, MoTechPose *place, float shape[9]) {
     Graphu64_UnpackFixedMatrix(m, (void *)record);
     *place = (MoTechPose){motech_vec3(m[12] / UNITS, m[13] / UNITS, m[14] / UNITS), turn_of(m)};
     const MoTechQuat back = motech_quat_inverse(place->rotation);
-    for (int column = 0; column < 3; ++column) {
+    for (size_t column = 0; column < 3; ++column) {
         const MoTechVec3 at =
             motech_quat_rotate(back, motech_vec3(m[column * 4], m[column * 4 + 1], m[column * 4 + 2]));
         shape[column * 3] = at.x;
@@ -315,9 +318,9 @@ static Base *make_base(const BoxContactPartTable *table, const Record *records) 
     const uint32_t count = (uint32_t)table->count;
     for (uint32_t i = 0; i < count; ++i) {
         const BoxContactTransform *part = part_of(table, i);
-        const s32 above = ((const ModelBoneRecord *)part)->parent;
+        const s8 above = ((const ModelBoneRecord *)part)->parent;
         /* The game poses a bone whose parent does not come before it from the root, so it hangs on the first bone here. */
-        const int32_t parent = i == 0 ? -1 : above >= 0 && above < (s32)i ? above : 0;
+        const int32_t parent = i == 0 ? -1 : above >= 0 && (uint8_t)above < i ? (int32_t)(uint8_t)above : 0;
         (void)snprintf(base->names[i], sizeof base->names[i], "b%u", i);
         base_place(records[i], &base->bind[i], base->shape[i]);
         base->joints[i] = (MoTechSkeletonJoint){.name = base->names[i], .parent = parent};
@@ -359,7 +362,7 @@ static void base_records(const Fallen *fallen, const MoTechPose *joints) {
         const float *s = fallen->base->shape[i];
         const CVector3 at = units(joints[i].position);
         float m[16] = {[12] = at.x, [13] = at.y, [14] = at.z, [15] = 1.0f};
-        for (int column = 0; column < 3; ++column) {
+        for (size_t column = 0; column < 3; ++column) {
             const MoTechVec3 axis = motech_quat_rotate(
                 joints[i].rotation, motech_vec3(s[column * 3], s[column * 3 + 1], s[column * 3 + 2]));
             m[column * 4] = axis.x;
@@ -466,10 +469,13 @@ void Fighter_PushFallen(const FighterHit *hit) {
         return;
     for (size_t i = 0; i < s_count; ++i) {
         MoTechVec3 middle;
+        if (s_fallen[i]->quiet > 0.0f)
+            continue;
         check(FighterDoll_Middle(s_fallen[i]->doll, &middle), "the place");
         const float reach = hit->radius / UNITS + BLAST_SPREAD;
         if (motech_vec3_length(motech_vec3_sub(middle, place)) > reach)
             continue;
+        s_fallen[i]->quiet = QUIET_SECONDS;
         if (force.blast) {
             const MoTechBlast blast = blast_of(hit, &force, reach);
             check(FighterDoll_Blast(s_fallen[i]->doll, &blast), "the blast");
@@ -570,6 +576,7 @@ static void fall(SharedPlayer *player, Life *life) {
     fallen->record = *player->record;
     fallen->variation = player->actor.renderPass;
     fallen->start_y = player->actor.position0.y;
+    fallen->quiet = life->struck ? QUIET_SECONDS : 0.0f;
     fallen->records = calloc(count, sizeof *fallen->records);
     fallen->turns = calloc(count, sizeof *fallen->turns);
     if (fallen->records == NULL || fallen->turns == NULL)
@@ -655,6 +662,7 @@ void Fighter_FallenStep(void) {
     for (size_t i = 0; i < s_count; ++i) {
         drive_fallen(s_fallen[i]);
         s_fallen[i]->age += FRAME_SECONDS;
+        s_fallen[i]->quiet -= FRAME_SECONDS;
     }
     check(FighterDolls_Step(s_dolls, FRAME_SECONDS), "the step");
     for (size_t i = s_count; i-- > 0;) {

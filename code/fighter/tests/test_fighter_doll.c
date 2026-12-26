@@ -298,11 +298,12 @@ static void push_and_wall(const MoTechPhysicsApi *api, const Scout *scout) {
 /* A second fighter lands on the first and not in it. */
 static void pile(const MoTechPhysicsApi *api, const Scout *scout) {
     FighterDolls *dolls = make_world(api, &FLOOR);
-    FighterDoll *first = drop(dolls, scout, 0.0f, 0.0f);
+    FighterDoll *first = drop(dolls, scout, 2.0f, 0.0f);
     run(dolls, 300);
     CHECK(FighterDoll_Rests(first) && FighterDoll_Limp(first) == false); /* nobody drove it */
     const MoTechVec3 lies = middle(first);
-    FighterDoll *second = drop(dolls, scout, 0.0f, lies.y + 0.6f);
+    CHECK(lies.y < 0.4f);
+    FighterDoll *second = drop_at(dolls, scout, motech_vec3(lies.x, lies.y + 0.6f, lies.z), 0.0f);
     bool woke = false, touched = false;
     for (int t = 0; t < 360; t++) {
         run(dolls, 1);
@@ -319,9 +320,9 @@ static void pile(const MoTechPhysicsApi *api, const Scout *scout) {
 /* A shot stops at the body, moves it and wakes it. A blast throws it up and away. */
 static void shot_and_blast(const MoTechPhysicsApi *api, const Scout *scout) {
     FighterDolls *dolls = make_world(api, &FLOOR);
-    FighterDoll *doll = drop(dolls, scout, 0.0f, 0.0f);
+    FighterDoll *doll = drop(dolls, scout, 2.0f, 0.0f); /* one that stands still could stay on its feet */
     run(dolls, 300);
-    CHECK(FighterDoll_Rests(doll));
+    CHECK(FighterDoll_Rests(doll) && middle(doll).y < 0.4f);
     const MoTechVec3 at = middle(doll);
     const FighterShot over = {{at.x - 5.0f, at.y + 3.0f, at.z}, {at.x + 5.0f, at.y + 3.0f, at.z}, 5.0f};
     const FighterShot into = {{at.x, at.y + 3.0f, at.z}, {at.x, at.y - 0.5f, at.z}, 5.0f};
@@ -365,7 +366,8 @@ static void room(const MoTechPhysicsApi *api, const Scout *scout) {
     FighterDolls *dolls = make_world(api, &FLOOR);
     FighterDoll *last = nullptr;
     for (int i = 0; i < FIGHTER_DOLLS_MOST; i++) {
-        last = drop_at(dolls, scout, motech_vec3((float)(i % 16) * 2.0f - 16.0f, 0.0f, (float)(i / 16) * 2.0f - 8.0f), 0.0f);
+        const int column = i % 16, row = i / 16;
+        last = drop_at(dolls, scout, motech_vec3((float)column * 2.0f - 16.0f, 0.0f, (float)row * 2.0f - 8.0f), 0.0f);
     }
     run(dolls, 4);
     CHECK(middle(last).y > 0.5f);

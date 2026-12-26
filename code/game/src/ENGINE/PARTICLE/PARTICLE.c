@@ -120,6 +120,8 @@ extern s32 Region_TestPolygonSlopeFlag(struct Node75 *polygon);
 
 extern unsigned char Region_GetModelBlendByte58(const u16 *);
 
+extern void Particle_SpawnChildEffect(void *, s32, s32, s32);
+
 /* Whether a particle is a projectile that hits actors, as InstCol_ProcessEntityContacts asks. */
 static bool hits_actors(const Shared_Particle *particle) {
     const CCollisionInfo2_t *settings = (const CCollisionInfo2_t *)&particle->collisionFlags;
@@ -711,7 +713,6 @@ extern char g_actorParticleScene;
 extern s32 Barrel_GetImpactSlot(void *);
 extern void Particle_UpdateMatrix(void *);
 extern void Fx_DetachParticleSwooshes(void *, void *);
-extern void Particle_SpawnChildEffect(void *, s32, s32, s32);
 #include "FX/PARTICLE_LIFECYCLE.H"
 #include "SYSTEM/EVENTS_APPLYDAMAGEEVENT.H"
 /* A damage effect's value (g_effectCallbackFlags flags & 4) is Shared_DamageParameters; the hit scales its damage. */

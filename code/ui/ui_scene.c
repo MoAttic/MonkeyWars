@@ -63,6 +63,7 @@ static pthread_mutex_t g_lock = PTHREAD_MUTEX_INITIALIZER;
 static Layer g_layer[UI_LAYER_COUNT];
 static float g_target_w, g_target_h;
 static bool g_world_live;
+static _Atomic bool g_arena_waits; /* the arena of the menu has no picture yet */
 static unsigned g_pulse_ticks;
 static double g_phase = 1.0;
 /** The static of each layer's panes. A scene that installs rests it, and its random stream runs on. */
@@ -135,7 +136,11 @@ static int solve_scene(const UI_Scene *scene, float target_w, float target_h, Mw
     const int n = mwui_layout(scene->root, scene->theme, (MwuiRect){x, y, x + w, y + h}, scale, boxes, UI_SCENE_MAX_BOXES);
     if (n < 0)
         return -1;
-    *count = n;
+    int kept = 0;
+    for (int i = 0; i < n; ++i)
+        if (!boxes[i].node->waits || g_arena_waits)
+            boxes[kept++] = boxes[i];
+    *count = kept;
     *scale_out = scale;
     return 1;
 }
@@ -967,6 +972,15 @@ void UI_SceneSetWorld(bool live)
 }
 
 /**
+ * Holds whether the arena of the menu has no picture yet.
+ * @param waits true while it loads
+ */
+void UI_SceneArenaWaits(bool waits)
+{
+    g_arena_waits = waits;
+}
+
+/**
  * Splits a double into the tiles of one cell along an axis.
  * @return the tile count, at least 1
  * @param span the span
@@ -1272,6 +1286,8 @@ static int find_windows(const MwuiBox *boxes, int n, PixelBox target, PixelBox o
     for (int i = 0; i < n; ++i) {
         if (boxes[i].node->kind != MWUI_VIEWPORT || !boxes[i].node->window || !has_area(boxes[i].rect))
             continue;
+        if (boxes[i].node->window == MWUI_WINDOW_ARENA && g_arena_waits)
+            continue; /* it is shut: the glass of the empty bay stands in it */
         PixelBox box = {(int32_t)lroundf(boxes[i].rect.x0), (int32_t)lroundf(boxes[i].rect.y0),
                         (int32_t)lroundf(boxes[i].rect.x1), (int32_t)lroundf(boxes[i].rect.y1)};
         box.x0 = box.x0 > target.x0 ? box.x0 : target.x0;

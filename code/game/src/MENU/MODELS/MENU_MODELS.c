@@ -59,6 +59,7 @@ extern void Cinema_ReleaseSequenceContext(void);
 extern s32 Cache_GetResourceActivityState(void);
 extern void Cache_SetResourceActivityState(unsigned int);
 extern void Menu_ReleaseOptionsScene(void);
+extern s32 Cinema_IsSequenceActive(void);
 extern void Menu_SetOptionsSceneSelection(int key);
 extern const Pack_Arena *Setup_PackArena(int index);
 
@@ -91,7 +92,8 @@ static constexpr int ARENA_REST_FRAMES = 20;
 static MenuModelItem s_heads[MATCH_CATEGORY_COUNT];
 static bool s_view_open;
 static bool s_view_trial;     /* the open view is the one of the mission tree or of its notice, not of the match setup */
-static bool s_view_fresh;     /* the open view was not asked for an arena yet */
+static bool s_view_fresh;     /* the open view was not stepped yet */
+static bool s_view_played;    /* the camera of the arena ran at the step before, so the last built frame is its picture */
 static int s_view_level = -1; /* the arena the view was asked for, -1 for none */
 static int s_view_rest;
 
@@ -252,6 +254,7 @@ static void open_view(void) {
     }
     s_view_open = true;
     s_view_fresh = true;
+    UI_SceneArenaWaits(true);
     s_view_level = -1;
     s_view_rest = 0;
     s_plan_level = 0;
@@ -263,6 +266,7 @@ void Menu_CloseArenaView(void) {
         s_view_trial = false;
         Menu_ShowTreeFighters((BayFighter){}, (BayFighter){});
         Menu_ReleaseOptionsScene();
+        UI_SceneArenaWaits(false); /* a paused match stands in the same bay */
     }
 }
 
@@ -304,8 +308,10 @@ static void step_pause(int top) {
 /**
  * Shows the fighters of the mission tree: the first seated player in the upper bay, and in a two player trial the second one
  * in the lower.
+ * @param notice True under the notice of the trial. Its upper bay is glass, which hides the fighter until the tree is back,
+ *               and its lower one shows the arena.
  */
-static void show_fighters(void) {
+static void show_fighters(bool notice) {
     const int wanted = g_gameSettings.controllerMode == 2 ? TRIALS_FIGHTERS : 1;
     BayFighter fighters[TRIALS_FIGHTERS] = {};
     int shown = 0;
@@ -317,7 +323,7 @@ static void show_fighters(void) {
                                         k_fighter_placement[shown]);
         shown++;
     }
-    Menu_ShowTreeFighters(fighters[0], fighters[1]);
+    Menu_ShowTreeFighters(fighters[0], notice ? (BayFighter){} : fighters[1]);
 }
 
 /**
@@ -425,32 +431,43 @@ void Menu_StepArenaView(void) {
         s_view_trial = trial;
         memset(s_fighter_loaded, 0, sizeof s_fighter_loaded);
     }
-    if (notice) {
-        Menu_ShowTreeFighters((BayFighter){}, (BayFighter){}); /* the notice of a trial has glass where the tree has its fighter */
-    } else if (tree) {
-        show_fighters();
-    }
-    if (!tree && !notice) {
+    if (trial) {
+        show_fighters(notice);
+    } else {
         step_plan(top);
     }
+    const bool fresh = s_view_fresh;
+    s_view_fresh = false;
     const int level = view_level(tree, notice);
     if (level != s_view_level) {
         /* A page that opens shows an arena no cursor moved to, so it is asked for at once and stands when the doors shut. The
          * arena before stays while the cursor moves on, and goes when the next one loads. */
-        s_view_rest = s_view_fresh || notice ? ARENA_REST_FRAMES - 1 : 0;
+        s_view_rest = fresh || notice ? ARENA_REST_FRAMES - 1 : 0;
         s_view_level = level;
-        s_view_fresh = false;
         if (level < 0) {
             Cinema_ReleaseSequenceContext();
+            UI_SceneArenaWaits(true);
         }
         return;
     }
-    if (level >= 0 && s_view_rest < ARENA_REST_FRAMES) {
+    if (level < 0) {
+        return;
+    }
+    if (s_view_rest < ARENA_REST_FRAMES) {
         s_view_rest++;
         if (s_view_rest == ARENA_REST_FRAMES) {
             Cinema_ReleaseSequenceContext();
             place_view();
             Menu_SetOptionsSceneSelection(level + TRACK_FIRST_ARENA);
+            s_view_played = false;
+            UI_SceneArenaWaits(true);
         }
+        return;
     }
+    /* The camera starts at the end of a built frame, so the first frame it runs has no picture of its own yet. */
+    const bool plays = Cinema_IsSequenceActive() != 0;
+    if (plays && s_view_played) {
+        UI_SceneArenaWaits(false);
+    }
+    s_view_played = plays;
 }

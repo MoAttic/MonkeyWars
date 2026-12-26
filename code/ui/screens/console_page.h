@@ -128,11 +128,21 @@ enum { PAGE_CHROME_RACKS = 1, PAGE_CHROME_SETUP, PAGE_CHROME_BADGES };
 #define PAGE_SETUP_ROOT(...)                                                                                            \
     {.kind = MWUI_PAGE, .square = &k_console_widen, .chrome = PAGE_CHROME_SETUP, .black_surround = 1, __VA_ARGS__}
 
-/** The lower bay of the left console, a window on the arena the game draws under the page. */
-#define PAGE_ARENA_BAY(view) {.kind = MWUI_VIEWPORT, .id = (view), .window = 1, .cells = {18, 128, 66, 79}}
-/** The lower bay for a Gauntlet, which has no one arena: glass with the four dots of an empty bay. */
-#define PAGE_GAUNTLET_BAY                                                                                               \
-    PAGE_BAY_GLASS(18, 128, 66, 79),                                                                                    \
-        PAGE_WORDS("=. . . .", UI_FONT_STYLE_THIN_GOLD, MWUI_ALIGN_CENTRE, 18, 158, 66, 12)
+/** The glass of an empty lower bay with its four dots. The wait is 1 for a bay that shows it only until its arena stands. */
+#define PAGE_EMPTY_BAY(wait)                                                                                            \
+    {.kind = MWUI_FILL, .alpha = PAGE_GLASS_ALPHA, .waits = (wait), .cells = {18, 128, 66, 79}},                        \
+        {.kind = MWUI_IMAGE, .text_key = UI_ART_SCANLINE, .fit = MWUI_FIT_TILE_DOWN, .alpha = PAGE_SCAN_ALPHA,          \
+         .waits = (wait), .cells = {18, 128, 66, 79}},                                                                  \
+        {.kind = MWUI_LABEL, .text_key = "=. . . .", .bare = 1, .thin = 1, .bank = UI_FONT_STYLE_THIN_GOLD,             \
+         .align = MWUI_ALIGN_CENTRE, .waits = (wait), .cells = {18, 158, 66, 12}}
+
+/** The lower bay of the left console, a window on the arena the game draws under the page. The cartridge shows the empty bay
+ * there until the arena has loaded. */
+#define PAGE_ARENA_BAY(view)                                                                                            \
+    {.kind = MWUI_VIEWPORT, .id = (view), .window = MWUI_WINDOW_ARENA, .cells = {18, 128, 66, 79}}, PAGE_EMPTY_BAY(1)
+/** The nodes of PAGE_ARENA_BAY. */
+enum { PAGE_ARENA_BAY_NODES = 4 };
+/** The lower bay for a Gauntlet, which has no one arena. */
+#define PAGE_GAUNTLET_BAY PAGE_EMPTY_BAY(0)
 
 #endif

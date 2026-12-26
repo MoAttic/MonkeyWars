@@ -58,7 +58,7 @@ enum {
  * @return The root, or nullptr when the game holds no mission tree.
  */
 static const MwuiNode *trials_build_catalog(void *state, int *focus_id) {
-    static MwuiNode bays[2 + 2 * CONSOLE_RACK_NODES], pages[TREE_PAGES], root;
+    static MwuiNode bays[1 + PAGE_ARENA_BAY_NODES + 2 * CONSOLE_RACK_NODES], pages[TREE_PAGES], root;
     TrialsCatalog catalog;
     int count = 0;
     (void)state;
@@ -76,7 +76,10 @@ static const MwuiNode *trials_build_catalog(void *state, int *focus_id) {
         bays[count++] = (MwuiNode){.kind = MWUI_VIEWPORT, .id = TRIALS_ID_VIEW_LOWER, .window = 1, .cells = {18, 128, 34, 79}};
         count = ConsoleFrame_Rack(bays, count, true, catalog.loadout[1].badge, catalog.loadout[1].badges);
     } else {
-        bays[count++] = (MwuiNode){.kind = MWUI_VIEWPORT, .id = TRIALS_ID_VIEW_LOWER, .window = 1, .cells = CONSOLE_BAY_ARENA};
+        static const MwuiNode arena[] = {PAGE_ARENA_BAY(TRIALS_ID_VIEW_LOWER)};
+        static_assert(sizeof arena / sizeof arena[0] == PAGE_ARENA_BAY_NODES);
+        memcpy(&bays[count], arena, sizeof arena);
+        count += PAGE_ARENA_BAY_NODES;
     }
     pages[0] = k_console_page;
     pages[TREE_BAYS] = (MwuiNode){.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, .children = bays, .child_count = count};

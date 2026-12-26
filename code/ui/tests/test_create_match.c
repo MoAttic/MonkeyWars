@@ -841,6 +841,22 @@ void G_PauseSnapshot(PauseView *view) {
 /** The match start notice over the options: the steel console, the arena in its bay and the lines, with no page showing through. */
 static void check_notice(const UI_Assets *assets) {
     UI_SceneRow rows[MAX_IDS];
+    /* The bay of an arena that loads has the three parts of the empty bay, which are not there once it stands. */
+    s_notice = PAUSE_NOTICE_ARENA;
+    open_page(MATCH_SCREEN_OPTIONS);
+    Test_Check(UI_ScreenOpen(PAUSE_SCREEN_START) == MOTECH_OK, "the notice opens over the options");
+    for (int i = 0; i < 2 * MWUI_OPEN_TICKS; i++)
+        UI_SceneTick(nullptr);
+    const long scan = strtol(UI_ART_SCANLINE, nullptr, 10);
+    draw_everywhere(assets, "the notice with its arena");
+    const int glyphs = s_drawn.glyphs, scans = s_drawn.picture[scan];
+    UI_SceneArenaWaits(true);
+    draw_everywhere(assets, "the notice while its arena loads");
+    Test_Check(s_drawn.glyphs == glyphs + 4 && s_drawn.picture[scan] > scans,
+               "the glass and the four dots of the empty bay stand in the window until the arena has a picture");
+    UI_SceneArenaWaits(false);
+    draw_everywhere(assets, "the notice with its arena again");
+    Test_Check(s_drawn.glyphs == glyphs && s_drawn.picture[scan] == scans, "and go with no change of the page");
     for (s_notice = PAUSE_NOTICE_ARENA; s_notice <= PAUSE_NOTICE_GAUNTLET; s_notice++) {
         open_page(MATCH_SCREEN_OPTIONS);
         Test_Check(UI_ScreenOpen(PAUSE_SCREEN_START) == MOTECH_OK, "the notice opens over the options");

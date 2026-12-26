@@ -313,6 +313,14 @@ bool UI_SceneActive(void);
 void UI_SceneSetWorld(bool live);
 
 /**
+ * Tells the scene whether the arena the menu shows has no picture yet.
+ * @behavior While it waits, each window on the arena is shut and holds the glass of an empty bay. The next drawn frame follows
+ *           with no change of the screen.
+ * @invariant Starts false.
+ */
+void UI_SceneArenaWaits(bool waits);
+
+/**
  * Draws the scenes.
  * @behavior Emits the backdrop, the skins, the bars, the images, the keycaps and the words of each layer's scene from the
  *           HUD up through the renderer table, inside a begin_frame and end_frame the caller owns. A scene with a window

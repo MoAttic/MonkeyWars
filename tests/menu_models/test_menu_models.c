@@ -57,6 +57,8 @@ static int s_top;
 static int s_draws;
 static MatchState s_match;
 static int s_loads, s_adds, s_refreshes, s_views;
+static bool s_waits;     /* the bay holds the glass of an arena that loads */
+static bool s_plays;     /* the camera of the arena runs */
 static int s_releases;   /* how often the camera of the arena view was let go */
 static int s_resets;     /* how often the actors of the world were taken down */
 static int s_previews;   /* how often a fighter was loaded */
@@ -234,7 +236,17 @@ void Cinema_SetResponse(float responseValue) {
 void Cinema_SetViewport(int, int, int, int) {
 }
 
+s32 Cinema_IsSequenceActive(void);
+s32 Cinema_IsSequenceActive(void) {
+    return s_plays;
+}
+
+void UI_SceneArenaWaits(bool waits) {
+    s_waits = waits;
+}
+
 void Cinema_ReleaseSequenceContext(void) {
+    s_plays = false;
     ++s_releases;
 }
 
@@ -327,13 +339,21 @@ static void check_arena(void) {
     Menu_StepArenaView();
     s_match = (MatchState){.category = 0, .selection = 1};
     s_top = MATCH_SCREEN_SCENARIO;
-    Test_Check(arenas_in(2) == 1, "the arena is asked for behind the doors that bring the page");
+    Test_Check(arenas_in(2) == 1 && s_waits, "the arena is asked for behind the doors that bring the page");
+    Test_Check(arenas_in(3) == 0 && s_waits, "the bay is glass while the arena has no camera");
+    s_plays = true;
+    Menu_StepArenaView();
+    Test_Check(s_waits, "and in the frame that was built before the camera ran");
+    Menu_StepArenaView();
+    Test_Check(!s_waits, "then the arena stands");
     s_releases = 0;
     s_match.selection = 2;
-    Test_Check(arenas_in(20) == 0 && s_releases == 0, "the arena before stays while the cursor may move on");
-    Test_Check(arenas_in(1) == 1 && s_releases == 1, "it goes when the next one is asked for");
+    Test_Check(arenas_in(20) == 0 && s_releases == 0 && !s_waits, "the arena before stays while the cursor may move on");
+    Test_Check(arenas_in(1) == 1 && s_releases == 1 && s_waits, "it goes when the next one is asked for");
     s_match.selection = 0;
-    Test_Check(arenas_in(30) == 0 && s_releases == 2, "a Gauntlet shows no arena and lets the last one go");
+    Test_Check(arenas_in(30) == 0 && s_releases == 2 && s_waits, "a Gauntlet shows no arena and lets the last one go");
+    s_match.selection = 1;
+    Test_Check(arenas_in(20) == 0 && s_waits, "from there the bay stays glass until the cursor has rested and the arena stands");
 
     s_top = -1;
     Menu_StepArenaView();
@@ -344,13 +364,18 @@ static void check_arena(void) {
     Test_Check(arenas_in(2) == 1, "the mission tree asks for its arena at once");
     s_resets = 0;
     s_top = PAUSE_SCREEN_START;
+    g_gameSettings.playerSettings[0].enabled = 1;
+    g_gameSettings.playerSettings[0].character = 7;
     Test_Check(arenas_in(30) == 0 && s_resets == 0, "the notice of the trial keeps the arena of the tree");
+    Test_Check(s_upper.model != nullptr && s_lower.model == nullptr, "and its fighter, so no bay is empty on the way back");
+    g_gameSettings.playerSettings[0].enabled = 0;
     s_top = TRIALS_OWNER_CATALOG;
     Test_Check(arenas_in(30) == 0 && s_resets == 0, "and so does the way back");
     g_gameSettings.controllerMode = 0;
     s_match = (MatchState){0};
     s_top = -1;
     Menu_StepArenaView();
+    Test_Check(!s_waits, "no page, no glass: a paused match has the bay next");
 }
 
 /** The options over a paused match show the fighter of the player who paused, and nothing of the match is taken down for it. */

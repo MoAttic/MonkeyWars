@@ -113,7 +113,9 @@ struct MwuiNode {
     float pixel_aspect;   /* an image: display width per height of one source texel, 0 for 1 */
     int alpha;            /* the draw alpha of 255 of this node's skin, image and words: 0 draws opaque, 1 to 254 blend, 255 is opaque */
     int silhouette;       /* an image: 1 draws it black through its own alpha, 0 draws the picture */
-    int window;           /* a viewport: 1 leaves the wallpaper open over it, so the 3D drawn under the menu shows there */
+    int window;           /* a viewport: 1 leaves the wallpaper open over it, so the 3D drawn under the menu shows there, and
+                             MWUI_WINDOW_ARENA does so while the arena has a picture */
+    int waits;            /* 1 for a part of the glass that stands in the window on the arena until the arena has a picture */
     int caption;          /* a label or button: 1 draws a line of a notice, caption_h tall in the amber of an idle row at the
                              archive's one font scale, with no skin and no focus bar. A button keeps its focus and its press */
     int lead;             /* a label: 1 draws its words flush left, 0 centres them */
@@ -146,6 +148,9 @@ struct MwuiNode {
     MwuiCells part;       /* a stretched image: the part of the picture to draw in its own pixels, no width for the whole */
     MwuiSoft soft;        /* a fill or an image on a page: the pane it is a layer of, whose ends clear into what is behind */
 };
+
+/* The window of a viewport on the arena, which is shut while the arena loads. */
+enum { MWUI_WINDOW_ARENA = 2 };
 
 /* A text key that begins with '=' is literal text: the words after the '=' are drawn as they are and the scene's text
  * callback is not asked. */

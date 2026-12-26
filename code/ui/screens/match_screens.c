@@ -72,6 +72,14 @@ enum { PICTURE_W = MWUI_PAGE_ROWS * 4 / 3 };
 enum { PACK_CHAIN_X = 245, PACK_CHAIN_GAP = 2, CHAIN_W = 16 };
 /** The cells past its own right side a ghost chain must keep free while the chain of the pack arenas stands there. */
 enum { PACK_CHAIN_ROOM = MWUI_PAGE_COLUMNS - PACK_CHAIN_X + PACK_CHAIN_GAP - PAGE_SPARE_RIGHT };
+/** The cells the chain of the pack arenas and its mark stand further right on a page narrower than 16:9, so the last of the
+ * four heads does not reach the mark as it turns. */
+enum { PACK_CHAIN_NUDGE = 5 };
+/** The page of that chain and of its mark. It stops widening twice the nudge short of the other pages and stands in the
+ * middle of the window, so on a 16:9 page or a wider one the chain is where the other pages would put it. */
+static const MwuiWiden k_pack_widen = {.from = MWUI_PAGE_COLUMNS,
+                                       .most = MWUI_PAGE_ROWS * 16.0f / 9.0f - 2 * PACK_CHAIN_NUDGE,
+                                       .right = PAGE_SPARE_RIGHT};
 
 /** The chrome of the arena and match options pages: the glass, the left console and the narrow bar. */
 static const MwuiNode match_left[] = {PAGE_SETUP_LEFT("match.strap")};
@@ -241,7 +249,7 @@ static MwuiNode pack_page(int chosen) {
     int count = 0;
 
     for (int i = 0; i < PACK_CHAIN_LINKS && first + i < match_state.packs; i++) {
-        const MwuiCells at = {PACK_CHAIN_X, (float)(58 + 14 * i), 16, 12};
+        const MwuiCells at = {PACK_CHAIN_X + PACK_CHAIN_NUDGE, (float)(58 + 14 * i), 16, 12};
         const int row = MATCH_ROW_PACK + first + i;
         const int alpha = chosen == row ? CHAIN_ALPHA_CHOSEN : CHAIN_ALPHA;
         nodes[count++] = (MwuiNode){.kind = MWUI_BUTTON, .id = row, .bare = 1, .cells = at};
@@ -253,7 +261,8 @@ static MwuiNode pack_page(int chosen) {
     for (int i = 0; i < count; i++) {
         nodes[i].pane = 1;
     }
-    return (MwuiNode){.kind = MWUI_PAGE, .hold = MWUI_HOLD_RIGHT, .children = nodes, .child_count = count};
+    return (MwuiNode){
+        .kind = MWUI_PAGE, .square = &k_pack_widen, .hold = MWUI_HOLD_RIGHT, .children = nodes, .child_count = count};
 }
 
 /* ---- match options, screen 21 ----------------------------------------------------------------------------------- */
@@ -757,26 +766,28 @@ static const char *match_text(void *state, const char *key) {
  * @param target_h Height of the target in pixels.
  * @param x The left of the picture in cells.
  * @param hold The side of the page it stays with.
+ * @param widen How the page of the column widens.
  * @param out Receives the box.
  * @return MOTECH_OK, or MOTECH_ERR_INVALID for a null box or a target with no pixels.
  */
-static int column_picture(float target_w, float target_h, float x, MwuiHold hold, MwuiRect *out) {
+static int column_picture(float target_w, float target_h, float x, MwuiHold hold, const MwuiWiden *widen, MwuiRect *out) {
     if (!out || !(target_w > 0.0f) || !(target_h > 0.0f)) {
         return MOTECH_ERR_INVALID;
     }
     /* The camera's picture is 4:3 and as tall as the page, so it is 12 cells wider than the grid. */
     const MwuiCells picture = {x, 0, PICTURE_W, MWUI_PAGE_ROWS};
-    *out = mwui_square_box((MwuiRect){0.0f, 0.0f, target_w, target_h}, &k_console_widen, picture, hold);
+    *out = mwui_square_box((MwuiRect){0.0f, 0.0f, target_w, target_h}, widen, picture, hold);
     return MOTECH_OK;
 }
 
 int UI_MatchHeadPicture(float target_w, float target_h, MwuiRect *out) {
-    return column_picture(target_w, target_h, -6 + TREE_SHIFT, MWUI_HOLD_LEFT, out);
+    return column_picture(target_w, target_h, -6 + TREE_SHIFT, MWUI_HOLD_LEFT, &k_console_widen, out);
 }
 
 int UI_MatchMarkPicture(float target_w, float target_h, MwuiRect *out) {
     /* The middle of the picture is the middle of the chain. */
-    return column_picture(target_w, target_h, PACK_CHAIN_X + (CHAIN_W - PICTURE_W) / 2, MWUI_HOLD_RIGHT, out);
+    return column_picture(target_w, target_h, PACK_CHAIN_X + PACK_CHAIN_NUDGE + (CHAIN_W - PICTURE_W) / 2, MWUI_HOLD_RIGHT,
+                          &k_pack_widen, out);
 }
 
 /**

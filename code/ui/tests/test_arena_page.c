@@ -289,6 +289,23 @@ static void check_layout(const UI_Assets *assets) {
     Test_Check(UI_MatchMarkPicture(1920.0f, 0.0f, &mark) == MOTECH_ERR_INVALID &&
                    UI_MatchMarkPicture(1920.0f, 1080.0f, nullptr) == MOTECH_ERR_INVALID,
                "a picture of the mark needs a target and a box");
+    /* A page narrower than 16:9 keeps the fifth chain and its mark 5 cells further right, clear of the fourth head. A 16:9
+     * page and a wider one do not. */
+    const float full = 222.0f * 16.0f / 9.0f; /* the cells of a 16:9 page */
+    const struct {
+        float width, column; /* the target width, and the cells of the window left of the chain */
+    } columns[] = {{1440.0f, 245.0f + 12.0f + 5.0f},
+                   {1920.0f, 245.0f + wider},
+                   {2520.0f, 245.0f + wider + (2520.0f / cell - full) * 0.5f}};
+    for (size_t i = 0; i < sizeof columns / sizeof columns[0]; i++) {
+        const float width = columns[i].width;
+        (void)ghosts_at(assets, width, 1080.0f);
+        const float chain = row_box(MATCH_ROW_PACK).x0 * width / 1920.0f; /* row_box answers on a frame 1920 wide */
+        Test_Check(fabsf(chain - columns[i].column * cell) <= 1.0f, "the chain of the pack arenas stands in its column");
+        Test_Check(UI_MatchMarkPicture(width, 1080.0f, &mark) == MOTECH_OK &&
+                       fabsf((mark.x0 + mark.x1) * 0.5f - (chain + 8.0f * cell)) <= 1.0f,
+                   "the mark stays over its chain");
+    }
     *match = (MatchState){.players = 1};
 }
 

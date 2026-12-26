@@ -147,6 +147,7 @@ struct MwuiNode {
                              side slide as doors when the set changes, and two screens of one set change in place */
     int black_surround;  /* the root page of a screen: 1 puts black behind it in place of the screen's backdrop */
     int late;            /* a picture on a page: 1 fades it in once the doors of the page have shut */
+    int refusal;         /* a label from a white bank: 1 draws its words in the red of a refusal */
     int pane;            /* a picture of the glass held to a side of a wide page: 1 keeps it with the glass, hidden while the
                              doors move, and not with the console on that side */
     MwuiCells cells;      /* a child of a page: its box. A page inside a page groups children on the same grid and has none */

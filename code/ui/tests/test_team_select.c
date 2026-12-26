@@ -25,7 +25,7 @@ enum { MAX_QUADS = 4096 };
 static uint8_t s_pictures[RECORDS][PICTURE * PICTURE * 4];
 static uint8_t s_font[(UI_FONT_COLUMNS * GLYPH_CELL) * (UI_FONT_ROWS * GLYPH_CELL) * 4];
 static MoTechQuad s_quads[MAX_QUADS];
-static int s_count, s_glyphs;
+static int s_count, s_glyphs, s_red;
 static TeamSelectView s_game;
 static MwuiAction s_action;
 static UI_Assets *s_assets;
@@ -76,6 +76,7 @@ static int r_quad(void *self, const MoTechQuad *quad) {
     (void)self;
     const bool glyph = quad->image && quad->image->rgba == s_font;
     s_glyphs += glyph;
+    s_red += glyph && quad->color.r == 255 && quad->color.g == 0x43 && quad->color.b == 0x22 && quad->color.a == 255;
     if (!glyph) {
         Test_Check(s_count < MAX_QUADS, "a frame of the page has room");
         s_quads[s_count++] = *quad;
@@ -168,6 +169,7 @@ static void draw_page(void) {
         const float h = table ? (float)test_matrix_sizes[i].height : odd[i - TEST_MATRIX_SIZE_COUNT][1];
         s_count = 0;
         s_glyphs = 0;
+        s_red = 0;
         Test_Check(UI_SceneEmit(s_assets, &k_api, w, h) == MOTECH_OK, "the page draws at every size");
     }
 }
@@ -275,11 +277,11 @@ static void check_notice(void) {
     s_game.one_holds_all = true;
     Test_Check(UI_ScreenRefresh(TEAM_SELECT_OWNER) == MOTECH_OK, "the page refreshes");
     draw_page();
-    Test_Check(s_glyphs == without + 20, "the page says that one team holds everyone");
+    Test_Check(s_glyphs == without + 20 && s_red == 20, "the page says in red that one team holds everyone");
     s_game.one_holds_all = false;
     Test_Check(UI_ScreenRefresh(TEAM_SELECT_OWNER) == MOTECH_OK, "the page refreshes");
     draw_page();
-    Test_Check(s_glyphs == without, "the notice goes with its cause");
+    Test_Check(s_glyphs == without && s_red == 0, "the notice goes with its cause, and nothing else is red");
 }
 
 /** A long list shows eight rows and the fighter before and after them, and every step stays on the list. */

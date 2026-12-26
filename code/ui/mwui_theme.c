@@ -62,6 +62,7 @@ static const MwuiTheme k_shared = {
             [MWUI_COLOR_GLASS_TEXT_FOCUS] = 0xFFC28209u,
             /* A greyed row of the archive draws half as strong as an idle one. */
             [MWUI_COLOR_GLASS_TEXT_DISABLED] = 0x687F5612u,
+            [MWUI_COLOR_REFUSAL] = 0xFFFF4322u,
         },
     /* Spacing in design units of the page: panel padding, row slot, row gap, the notice line (14.25 with the gap, the 64
      * pixel pitch of a native frame at 1920 by 1080), the slider frame width, the scroll bar, the
@@ -141,7 +142,7 @@ static const char *const k_color_names[MWUI_COLOR_COUNT] = {"text", "text_focus"
                                                             "row", "row_focus", "row_disabled",
                                                             "pause_tint", "pause_text", "pause_text_disabled",
                                                             "pause_focus", "gold", "glass_text", "glass_text_focus",
-                                                            "glass_text_disabled"};
+                                                            "glass_text_disabled", "refusal"};
 
 int mwui_theme_audit(const MwuiTheme *theme, char *report, int capacity)
 {

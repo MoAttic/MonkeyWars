@@ -339,7 +339,8 @@ static void add_mark(int mark, uint32_t place) {
 /** The words of the notice, on the page and over START GAME. */
 #define NOTICE_WORDS "=ONE TEAM HOLDS EVERYONE"
 #define NOTICE(middle)                                                                                                  \
-    PAGE_WORDS(NOTICE_WORDS, UI_FONT_STYLE_THIN_WHITE, MWUI_ALIGN_CENTRE, PX_X(1158) - 85, WORDS_Y(middle), 170, WORDS_H)
+    {.kind = MWUI_LABEL, .text_key = NOTICE_WORDS, .bare = 1, .thin = 1, .bank = UI_FONT_STYLE_THIN_WHITE, .refusal = 1, \
+     .align = MWUI_ALIGN_CENTRE, .cells = {PX_X(1158) - 85, WORDS_Y(middle), 170, WORDS_H}}
 
 /** One line of the upper bay. */
 #define BAY_LINE(words, y) PAGE_WORDS(words, UI_FONT_STYLE_THIN_GOLD, MWUI_ALIGN_CENTRE, 18, y, 66, 10)

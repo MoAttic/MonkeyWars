@@ -1979,6 +1979,8 @@ static int draw_words(const UI_Assets *assets, const MoTechRendererApi *r, const
             color = color_of(scene->theme->color[MWUI_COLOR_TEXT_SUBTLE]);
             color.a = (uint8_t)lroundf((float)color.a * fade);
         }
+        if (node->refusal)
+            color = color_of(scene->theme->color[MWUI_COLOR_REFUSAL]);
         /* Every pause row is the white bank at full opacity, focused or not: the focus shows as a bar under the words. A
          * disabled row keeps the normal glyphs under its own tint. No row of any scene draws a shadow. */
         if (pause) {

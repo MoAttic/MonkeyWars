@@ -54,6 +54,7 @@ typedef enum {
     MWUI_COLOR_GLASS_TEXT,       /* the words of a row of glass */
     MWUI_COLOR_GLASS_TEXT_FOCUS, /* the words of the focused row of glass */
     MWUI_COLOR_GLASS_TEXT_DISABLED, /* the words of a row of glass the screen greys */
+    MWUI_COLOR_REFUSAL, /* the tint of white glyphs that say why a page refuses to go on */
     MWUI_COLOR_COUNT
 } MwuiColor;
 

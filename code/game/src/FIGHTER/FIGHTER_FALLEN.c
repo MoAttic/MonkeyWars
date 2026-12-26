@@ -321,7 +321,9 @@ static Base *make_base(const BoxContactPartTable *table, const Record *records) 
         const s8 above = ((const ModelBoneRecord *)part)->parent;
         /* The game poses a bone whose parent does not come before it from the root, so it hangs on the first bone here. */
         const int32_t parent = i == 0 ? -1 : above >= 0 && (uint8_t)above < i ? (int32_t)(uint8_t)above : 0;
-        (void)snprintf(base->names[i], sizeof base->names[i], "b%u", i);
+        const int length = snprintf(base->names[i], sizeof base->names[i], "b%u", i);
+        if (length < 0 || (size_t)length >= sizeof base->names[i])
+            G_Fatal("Fighter: bone %u has no room for its name", i);
         base_place(records[i], &base->bind[i], base->shape[i]);
         base->joints[i] = (MoTechSkeletonJoint){.name = base->names[i], .parent = parent};
         base->bones[i] = (Pack_DollBone){.joint = i,

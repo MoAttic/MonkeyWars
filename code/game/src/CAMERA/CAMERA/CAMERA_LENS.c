@@ -5,6 +5,8 @@
  */
 #include "CAMERA/CAMERA_LENS.H"
 
+#include "client/cl_resolution.h"
+
 #include <math.h>
 #include <pthread.h>
 #include <stdatomic.h>
@@ -73,6 +75,40 @@ void Camera_SetCullPane(float width, float height, float projection_aspect)
     }
     Camera_SetCullWidening(widening);
     Camera_SetCullHeightening(heightening);
+}
+
+float Camera_SurfaceAspect(int choice, float width, float height)
+{
+    switch (choice) {
+    case CL_ASPECT_AUTO:
+        return width > 0.0f && height > 0.0f ? width / height : 0.0f;
+    case CL_ASPECT_4_3:
+        return 4.0f / 3.0f;
+    case CL_ASPECT_16_9:
+        return 16.0f / 9.0f;
+    case CL_ASPECT_16_10:
+        return 16.0f / 10.0f;
+    case CL_ASPECT_21_9:
+        return 21.0f / 9.0f;
+    default:
+        return 0.0f;
+    }
+}
+
+void Camera_FitSlopes(float surface_aspect, float *vertical_slope, float *horizontal_slope)
+{
+    const float wider = surface_aspect / CAMERA_BASE_ASPECT;
+    if (wider > 1.0f) *horizontal_slope *= wider;
+    else *vertical_slope /= wider;
+}
+
+void Camera_AnchorWeapon(float mf[16], float surface_aspect)
+{
+    const float wider = surface_aspect / CAMERA_BASE_ASPECT;
+    /* Each adds a multiple of clip w to clip x or y, so the edge the weapon is held at stays where it was. */
+    const int row = wider > 1.0f ? 0 : 1;
+    const float shift = wider > 1.0f ? 1.0f - 1.0f / wider : wider - 1.0f;
+    for (int column = 0; column < 4; ++column) mf[column * 4 + row] += shift * mf[column * 4 + 3];
 }
 
 /**

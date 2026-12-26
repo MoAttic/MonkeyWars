@@ -54,6 +54,8 @@
 #include "renderer/r_model.h"
 #include "renderer/r_hud.h"
 #include "renderer/r_present.h"
+#include "sys/sys_cvars.h"
+#include "sys/sys_public.h"
 #include "CAMERA/CAMERA_VIEW.H"
 #include "CAMERA/CAMERA_LENS.H"
 #include "PORT/GAME_FAIL.H"
@@ -845,10 +847,6 @@ typedef struct CameraWeaponProjection {
 #define CAMERA_MAX_VIEWS 32
 static CameraWeaponProjection weaponProjections[2][CAMERA_MAX_VIEWS];
 
-/* The cartridge projection is built for a surface of this shape, and every view scales it by its grid's rows over
- * columns. */
-#define CAMERA_BASE_ASPECT (4.0f / 3.0f)
-
 /* The viewport division of the views that share the reference surface. Two views divide as the 2 PLAYER SCREEN option
  * says, any other count follows the surface shape. */
 static Com_ViewportSpec Camera_ViewSpec(int views) {
@@ -912,6 +910,32 @@ static float Camera_SeatAspect(const GameplayCamera *camera) {
         return CAMERA_BASE_ASPECT;
     }
     return Camera_ViewAspect(Camera_SharedViews(g_gameSession.players));
+}
+
+/* The aspect of the surface a camera's picture fills. A player camera takes r_aspectRatio over its seat's own window or
+ * the render target. The ownerless rendering camera draws the menu previews, which are laid out on the authored 4:3
+ * frame, so it keeps the base aspect. */
+static float Camera_FilledAspect(const GameplayCamera *camera) {
+    if (camera == &g_gameSession.players->rendering) {
+        return CAMERA_BASE_ASPECT;
+    }
+    const int seat = camera_owner_port(find_owner((GameplayCamera *)camera));
+    float width = s_seatSurfaces[seat].width;
+    float height = s_seatSurfaces[seat].height;
+    if (s_seatSurfaces[seat].window == 0) {
+        uint32_t targetW = 0, targetH = 0;
+        if (!Sys_RenderTargetSize(&targetW, &targetH)) {
+            G_Fatal("the camera has no render target to take its aspect from");
+        }
+        width = (float)targetW;
+        height = (float)targetH;
+    }
+    const int choice = G_OptionInt(SYS_CVAR_ASPECT_RATIO);
+    const float aspect = Camera_SurfaceAspect(choice, width, height);
+    if (!(aspect > 0.0f)) {
+        G_Fatal("%s %d gives no aspect on a %g by %g surface", SYS_CVAR_ASPECT_RATIO, choice, width, height);
+    }
+    return aspect;
 }
 
 /* Solves the rectangle of every active view through the seat and surface contract: one shared surface of the
@@ -1148,6 +1172,8 @@ actor_found:
     baseHorizontalSlope = verticalSlope * CAMERA_FOVY_SHAPE;
     verticalSlope = baseHorizontalSlope / aspect;
     neutralVerticalSlope = verticalSlope;
+    const float filledAspect = Camera_FilledAspect(camera);
+    Camera_FitSlopes(filledAspect, &verticalSlope, &baseHorizontalSlope);
     verticalSlope = verticalSlope / camera->stretchY;
     horizontalSlope = baseHorizontalSlope / camera->stretchX;
     projectionOrFloorScale = 1.0f;
@@ -1165,13 +1191,14 @@ actor_found:
                            Camera_GameplayFovy(camera_owner_port(cameraOwner), zoomBlend, initial_zoom, &custom_fovy);
     CameraWeaponProjection *weaponProjection = Camera_GetWeaponProjection(camera);
     if (weaponProjection != 0) {
-        if (custom_fov) {
-            /* Keep the cartridge's zoom, bob and kick on the held weapon. Both
+        if (custom_fov || filledAspect != CAMERA_BASE_ASPECT) {
+            /* Keep the cartridge's zoom, bob and kick on the held weapon, at its edge of the picture. Both
              * lenses use the same depth terms, so they share perspNorm. */
             Camera_Perspective(right, 0, fovy, aspect, 16.0f, camera->farPlane, 1.0f - (zoomBlend * 0.95f));
             Graphu64_BuildScaleMatrix(horizontalFlipMatrix, -1.0f, 1.0f, 1.0f);
             Graphu64_MultiplyMatrices(composedViewMatrix, worldToViewMatrix, right);
             Graphu64_MultiplyMatrices(weaponProjection->matrix, composedViewMatrix, horizontalFlipMatrix);
+            Camera_AnchorWeapon(weaponProjection->matrix, filledAspect);
             Graphu64_ClampMatrixToFixedRange(weaponProjection->matrix);
             weaponProjection->fovy = fovy;
             weaponProjection->camera = camera;

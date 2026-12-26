@@ -117,9 +117,105 @@ static void test_aspect_compensation(void) {
     }
 }
 
+/* The clip point of a camera space position under a column major matrix. */
+static void clip_of(const float m[16], float x, float y, float z, float out[4]) {
+    for (int row = 0; row < 4; row++)
+        out[row] = m[row] * x + m[4 + row] * y + m[8 + row] * z + m[12 + row];
+}
+
+/* The width over height a camera's lens draws, read from the matrix it hands the renderer. */
+static float projected_aspect(const GameplayCamera *camera) {
+    const float *m = camera->viewProjection;
+    const float x = sqrtf(m[0] * m[0] + m[4] * m[4] + m[8] * m[8]);
+    const float y = sqrtf(m[1] * m[1] + m[5] * m[5] + m[9] * m[9]);
+    return y / x;
+}
+
+static void check_surface(const char *choice, uint32_t width, uint32_t height, int count,
+                          float want) {
+    EXPECT(motech_cvar_set(motech_engine_cvars(view_engine), SYS_CVAR_ASPECT_RATIO, choice) ==
+               MOTECH_OK,
+           "r_aspectRatio %s is refused", choice);
+    view_target_width = width;
+    view_target_height = height;
+    view_world(count, (ViewSurface){320, 240}, 1.0f);
+    frame();
+    for (int i = 0; i < count; i++) {
+        EXPECT(close_to(view_cams[i].aspect, want, 1e-4f),
+               "choice %s on %ux%u, %d views: aspect %g, want %g", choice, width, height, count,
+               view_cams[i].aspect, want);
+        EXPECT(close_to(projected_aspect(&view_cams[i]), want, 2e-3f),
+               "choice %s on %ux%u, %d views: matrix draws %g, want %g", choice, width, height,
+               count, projected_aspect(&view_cams[i]), want);
+    }
+}
+
+static void test_surface_aspect(void) {
+    check_surface("0", 1024, 768, 1, 4.0f / 3.0f);
+    check_surface("0", 1920, 1080, 1, 16.0f / 9.0f);
+    check_surface("0", 1000, 1000, 1, 1.0f);
+    check_surface("1", 1920, 1080, 1, 4.0f / 3.0f);
+    check_surface("2", 1920, 1080, 1, 16.0f / 9.0f);
+    check_surface("2", 1024, 768, 1, 16.0f / 9.0f);
+    check_surface("3", 1920, 1080, 1, 16.0f / 10.0f);
+    check_surface("4", 1920, 1080, 1, 21.0f / 9.0f);
+    /* Two views divide the 4:3 frame into columns of 2:3, or with the stacked layout into rows of
+     * 8:3. */
+    check_surface("0", 1024, 768, 2, 2.0f / 3.0f);
+    check_surface("0", 1920, 1080, 2, 8.0f / 9.0f);
+    EXPECT(motech_cvar_set(motech_engine_cvars(view_engine), "g_twoPlayerLayout", "1") == MOTECH_OK,
+           "the stacked layout is refused");
+    check_surface("0", 1024, 768, 2, 8.0f / 3.0f);
+    check_surface("0", 1920, 1080, 2, 32.0f / 9.0f);
+    EXPECT(motech_cvar_set(motech_engine_cvars(view_engine), "g_twoPlayerLayout", "0") == MOTECH_OK,
+           "the column layout is refused");
+    check_surface("0", 1920, 1080, 4, 16.0f / 9.0f);
+
+    /* The preview camera has no owner and stays on the authored frame whatever the surface is. */
+    view_world(1, (ViewSurface){320, 240}, 1.0f);
+    Camera_UpdateViewProjectionAndEffects(&g_gameSession.players[0].rendering);
+    EXPECT(close_to(g_gameSession.players[0].rendering.aspect, 4.0f / 3.0f, 1e-4f),
+           "the preview camera is %g", g_gameSession.players[0].rendering.aspect);
+    EXPECT(motech_cvar_set(motech_engine_cvars(view_engine), SYS_CVAR_ASPECT_RATIO, "0") ==
+               MOTECH_OK,
+           "r_aspectRatio 0 is refused");
+    view_target_width = 640;
+    view_target_height = 480;
+}
+
+/* A fitted weapon keeps its distance from the right edge of a wide picture and the bottom edge of a
+ * tall one. */
+static void test_weapon_anchor(void) {
+    static const float surfaces[] = {16.0f / 9.0f, 1.0f, 4.0f / 3.0f};
+    for (size_t s = 0; s < sizeof surfaces / sizeof *surfaces; s++) {
+        float authored[16], fitted[16], a[4], b[4];
+        float vertical = 0.75f, horizontal = 1.0f;
+        Camera_Perspective(authored, nullptr, 2.0f * atanf(vertical) * 57.295776f,
+                           horizontal / vertical, 16.0f, 7168.0f, 1.0f);
+        Camera_FitSlopes(surfaces[s], &vertical, &horizontal);
+        Camera_Perspective(fitted, nullptr, 2.0f * atanf(vertical) * 57.295776f,
+                           horizontal / vertical, 16.0f, 7168.0f, 1.0f);
+        Camera_AnchorWeapon(fitted, surfaces[s]);
+        clip_of(authored, 20.0f, -15.0f, -40.0f, a);
+        clip_of(fitted, 20.0f, -15.0f, -40.0f, b);
+        const float wider = surfaces[s] / (4.0f / 3.0f);
+        const float x = a[0] / a[3], y = a[1] / a[3];
+        const float want_x = wider > 1.0f ? 1.0f - (1.0f - x) / wider : x;
+        const float want_y = wider < 1.0f ? (1.0f + y) * wider - 1.0f : y;
+        EXPECT(close_to(b[0] / b[3], want_x, 1e-4f) && close_to(b[1] / b[3], want_y, 1e-4f),
+               "surface %g: weapon point at %g,%g, want %g,%g", surfaces[s], b[0] / b[3],
+               b[1] / b[3], want_x, want_y);
+    }
+    EXPECT(Camera_SurfaceAspect(5, 640.0f, 480.0f) == 0.0f &&
+               Camera_SurfaceAspect(0, 0.0f, 480.0f) == 0.0f,
+           "an unknown choice or an empty surface has an aspect");
+}
+
 int main(void) {
     view_boot();
     test_layouts();
     test_aspect_compensation();
+    test_surface_aspect();
+    test_weapon_anchor();
     return view_finish("camera split views");
 }

@@ -83,6 +83,18 @@ static inline bool finite_point(CVector3 point) {
     return isfinite(point.x) && isfinite(point.y) && isfinite(point.z);
 }
 
+/* The render target the camera takes AUTO's aspect from: 4:3 unless a test sets another. No window
+ * is open here, so this definition stands in for the video layer's. */
+static uint32_t view_target_width = 640;
+static uint32_t view_target_height = 480;
+
+bool Sys_RenderTargetSize(uint32_t *width, uint32_t *height);
+bool Sys_RenderTargetSize(uint32_t *width, uint32_t *height) {
+    *width = view_target_width;
+    *height = view_target_height;
+    return true;
+}
+
 static inline void view_boot(void) {
     view_engine = motech_engine_create(nullptr);
     assert(view_engine != nullptr);

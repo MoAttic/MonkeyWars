@@ -62,6 +62,35 @@ void Camera_SetCullHeightening(float heightening);
  */
 void Camera_SetCullPane(float width, float height, float projection_aspect);
 
+/** Width over height of the picture the cartridge's lenses and pane shapes are authored for. */
+#define CAMERA_BASE_ASPECT (4.0f / 3.0f)
+
+/**
+ * Gives the aspect of the surface a world view is projected for under an r_aspectRatio choice.
+ * @param choice CL_ASPECT_AUTO follows the surface's own pixels, every other choice names its ratio.
+ * @param width Surface width in pixels, read by AUTO.
+ * @param height Surface height in pixels, read by AUTO.
+ * @return Width over height, or 0 for an unknown choice or an AUTO surface with no size.
+ */
+float Camera_SurfaceAspect(int choice, float width, float height);
+
+/**
+ * Fits the projection slopes of a lens authored for CAMERA_BASE_ASPECT to a surface. A wider surface widens the
+ * horizontal slope (Hor+) and a taller one the vertical slope (Vert+), so split screen panes keep their cell shape.
+ * @param surface_aspect Width over height of the surface, positive.
+ * @param vertical_slope In/out vertical slope.
+ * @param horizontal_slope In/out horizontal slope.
+ */
+void Camera_FitSlopes(float surface_aspect, float *vertical_slope, float *horizontal_slope);
+
+/**
+ * Holds the first person weapon at the right edge of a wider surface and at the bottom edge of a taller one, after its
+ * projection was fitted with Camera_FitSlopes.
+ * @param mf Column-major 4x4 weapon projection, changed in place.
+ * @param surface_aspect Width over height of the surface, positive.
+ */
+void Camera_AnchorWeapon(float mf[16], float surface_aspect);
+
 /**
  * Sets a shared custom gameplay vertical FOV in degrees for all players (0 disables).
  * @param degrees Vertical FOV in degrees, or 0 for default.

@@ -249,8 +249,10 @@ static struct {
 } pack_notice;
 
 static void pack_notice_set(const InstAssets *assets) {
-    (void)snprintf(pack_notice.line, sizeof pack_notice.line, "OLD GAME DATA. ADD YOUR %s ROM TO UPDATE",
-                   assets->dump->label);
+    /* A cut line still shows, only a formatting error leaves none. */
+    if (snprintf(pack_notice.line, sizeof pack_notice.line, "OLD GAME DATA. ADD YOUR %s ROM TO UPDATE",
+                 assets->dump->label) < 0)
+        pack_notice.line[0] = '\0';
     pack_notice.until_ns = 0;
     (void)fprintf(stderr, "%s: playing the older pack %s. Add your %s ROM to %s/roms to update it\n", inst_game.game,
                   assets->cart, assets->dump->label, user_dir);
@@ -283,8 +285,11 @@ static int stage_cli_rom(const SysOptions *options, const char *user) {
     char existing_pk3[INST_PATH];
     if (snprintf(existing_pk3, sizeof existing_pk3, "%s/games/%s/%s.pk3", user, inst_game.game_id, rom.dump->id) <
             (int)sizeof existing_pk3 &&
-        inst_assets_verify_pk3(&inst_game, existing_pk3, nullptr, nullptr, 0) == INST_ASSETS_DAMAGED)
-        (void)remove(existing_pk3);
+        inst_assets_verify_pk3(&inst_game, existing_pk3, nullptr, nullptr, 0) == INST_ASSETS_DAMAGED) {
+        /* A missing pack reads as damaged too, and there is nothing to remove then. */
+        if (remove(existing_pk3) != 0 && errno != ENOENT)
+            (void)fprintf(stderr, "%s: cannot replace %s: %s\n", inst_game.game, existing_pk3, strerror(errno));
+    }
     inst_rom_free(&rom);
     char err[512] = "";
     if (inst_inbox_stage_rom(user, options->rom, nullptr, 0, err, sizeof err) != 0) {

@@ -382,10 +382,18 @@ static int fake_verify(const char *pk3_path, char *edition_id, size_t edition_ca
     return ok ? 0 : -1;
 }
 
+/* dir/leaf, checked to fit. */
+static void join_path(char *out, size_t cap, const char *dir, const char *leaf) {
+    const int wrote = snprintf(out, cap, "%s/%s", dir, leaf);
+    expect(wrote > 0 && (size_t)wrote < cap, "a fixture path fits");
+}
+
 static bool fake_keeps(const char *user_dir, const char *edition_id, void *ctx) {
     const FakePluginCtx *p = (const FakePluginCtx *)ctx;
-    char pk3[1100];
-    (void)snprintf(pk3, sizeof pk3, "%s/games/ragewars/%s.pk3", user_dir, edition_id);
+    char leaf[128], pk3[1100];
+    const int wrote = snprintf(leaf, sizeof leaf, "games/ragewars/%s.pk3", edition_id);
+    expect(wrote > 0 && (size_t)wrote < sizeof leaf, "a pack name fits");
+    join_path(pk3, sizeof pk3, user_dir, leaf);
     return !p->stale && access(pk3, F_OK) == 0;
 }
 
@@ -414,10 +422,10 @@ static bool holds(const char *path, const char *want) {
 /* A retained ROM is read once, skipped while its pack is kept and extracted again, unasked, once it is not. */
 static void test_retained_rom(const char *root) {
     char user[1024], rom[1100], pk3[1100];
-    (void)snprintf(user, sizeof user, "%s/retain_user", root);
+    join_path(user, sizeof user, root, "retain_user");
     expect(inst_user_prepare_game(user, "ragewars") == 0, "prepare retention user root");
-    (void)snprintf(rom, sizeof rom, "%s/roms/turok_rw.z64", user);
-    (void)snprintf(pk3, sizeof pk3, "%s/games/ragewars/us-rev1.pk3", user);
+    join_path(rom, sizeof rom, user, "roms/turok_rw.z64");
+    join_path(pk3, sizeof pk3, user, "games/ragewars/us-rev1.pk3");
     expect(write_text(rom, "RWUSREV1_PAYLOAD_DATA") == 0, "seed the retained ROM");
 
     FakePluginCtx ctx = {0};
@@ -445,14 +453,14 @@ static void test_retained_rom(const char *root) {
 /* The extra folder feeds the inbox and is never written: no file in it moves, changes or goes. */
 static void test_extra_rom_dir(const char *root) {
     char user[1024], extra[1024], rom[1100], junk[1100], pak[1100], pk3[1100], rejected[1100];
-    (void)snprintf(user, sizeof user, "%s/extra_user", root);
-    (void)snprintf(extra, sizeof extra, "%s/library", root);
+    join_path(user, sizeof user, root, "extra_user");
+    join_path(extra, sizeof extra, root, "library");
     expect(inst_user_prepare_game(user, "ragewars") == 0 && mkdir_p(extra) == 0, "prepare the extra folder");
-    (void)snprintf(rom, sizeof rom, "%s/rage.z64", extra);
-    (void)snprintf(junk, sizeof junk, "%s/other.z64", extra);
-    (void)snprintf(pak, sizeof pak, "%s/save.mpk", extra);
-    (void)snprintf(pk3, sizeof pk3, "%s/games/ragewars/us-rev1.pk3", user);
-    (void)snprintf(rejected, sizeof rejected, "%s/roms/rejected", user);
+    join_path(rom, sizeof rom, extra, "rage.z64");
+    join_path(junk, sizeof junk, extra, "other.z64");
+    join_path(pak, sizeof pak, extra, "save.mpk");
+    join_path(pk3, sizeof pk3, user, "games/ragewars/us-rev1.pk3");
+    join_path(rejected, sizeof rejected, user, "roms/rejected");
     uint8_t raw_pak[32768] = {0};
     expect(write_text(rom, "RWUSREV1_LIBRARY") == 0 && write_text(junk, "SOME_OTHER_GAME") == 0 &&
                write_bytes(pak, raw_pak, sizeof raw_pak) == 0,
@@ -484,17 +492,17 @@ static void test_extra_rom_dir(const char *root) {
 /* Staging never writes over another file of the same name. */
 static void test_stage_keeps_other_rom(const char *root) {
     char user[1024], one[1100], two[1100], source_one[1100], source_two[1100], staged[1100], err[256];
-    (void)snprintf(user, sizeof user, "%s/stage_user", root);
-    (void)snprintf(source_one, sizeof source_one, "%s/from_one", root);
-    (void)snprintf(source_two, sizeof source_two, "%s/from_two", root);
+    join_path(user, sizeof user, root, "stage_user");
+    join_path(source_one, sizeof source_one, root, "from_one");
+    join_path(source_two, sizeof source_two, root, "from_two");
     expect(mkdir_p(source_one) == 0 && mkdir_p(source_two) == 0, "prepare two sources");
-    (void)snprintf(one, sizeof one, "%s/from_one/rom.z64", root);
-    (void)snprintf(two, sizeof two, "%s/from_two/rom.z64", root);
+    join_path(one, sizeof one, root, "from_one/rom.z64");
+    join_path(two, sizeof two, root, "from_two/rom.z64");
     expect(write_text(one, "FIRST") == 0 && write_text(two, "SECOND") == 0, "seed two ROMs of one name");
 
     char first[1100], second[1100];
-    (void)snprintf(first, sizeof first, "%s/roms/rom.z64", user);
-    (void)snprintf(second, sizeof second, "%s/roms/rom-1.z64", user);
+    join_path(first, sizeof first, user, "roms/rom.z64");
+    join_path(second, sizeof second, user, "roms/rom-1.z64");
     expect(inst_inbox_stage_rom(user, one, staged, sizeof staged, err, sizeof err) == 0 && !strcmp(staged, first),
            "the first ROM keeps its name");
     expect(inst_inbox_stage_rom(user, two, staged, sizeof staged, err, sizeof err) == 0 && !strcmp(staged, second),

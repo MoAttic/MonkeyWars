@@ -407,9 +407,10 @@ static void seen_put(const char *user_dir, const char *path, const MoTechPackImp
     bool ok = !ferror(out);
     if (fclose(out) != 0) ok = false;
 #ifdef _WIN32
-    if (ok) (void)remove(record);
+    if (ok && remove(record) != 0 && errno != ENOENT) ok = false;
 #endif
-    if (!ok || rename(tmp, record) != 0) (void)remove(tmp);
+    if (ok && rename(tmp, record) != 0) ok = false;
+    if (!ok && remove(tmp) != 0) fprintf(stderr, "inbox: warning: could not remove %s: %s\n", tmp, strerror(errno));
 }
 
 static bool is_cpak_drop(const char *filename, const char *path)

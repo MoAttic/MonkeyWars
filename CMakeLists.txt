@@ -107,10 +107,20 @@ set(CMAKE_C_EXTENSIONS OFF)
 include(cmake/shaders.cmake)
 include(cmake/overlays.cmake)
 
+# The gate trees link some 800 programs on a shared disk, and full debug information was half of those bytes. Line tables,
+# compressed, still give the file and line of a sanitizer or crash trace. Shipped builds leave the option off.
+option(RAGE_SMALL_DEBUG_INFO "Release debug information as compressed line tables only, for the gate trees" OFF)
+if(RAGE_SMALL_DEBUG_INFO AND NOT MSVC)
+    set(RAGE_DEBUG_INFO_FLAG -gline-tables-only)
+    add_link_options(LINKER:--compress-debug-sections=zstd)
+else()
+    set(RAGE_DEBUG_INFO_FLAG -g)
+endif()
+
 add_library(rage_options INTERFACE)
 target_compile_features(rage_options INTERFACE c_std_23)
 if(NOT MSVC)
-    target_compile_options(rage_options INTERFACE $<$<CONFIG:Release>:-g>)
+    target_compile_options(rage_options INTERFACE $<$<CONFIG:Release>:${RAGE_DEBUG_INFO_FLAG}>)
 endif()
 if(RAGE_SANITIZERS AND NOT MSVC)
     target_compile_options(rage_options INTERFACE -fsanitize=address,undefined -fno-omit-frame-pointer -fno-pie)

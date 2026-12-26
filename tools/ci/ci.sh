@@ -82,7 +82,7 @@ case ${RAGE_DEPS_OFFLINE:-} in
     *) set -- -DRAGE_DEPS_OFFLINE=ON -DFETCHCONTENT_FULLY_DISCONNECTED=ON "$@" ;;
 esac
 cmake --preset linux-x86_64-release -B "$build" -DRAGE_THIN_LTO=$lto -DRAGE_REQUIRE_LLD=ON -DRAGE_INSTALL_TEST=ON -DRAGE_DEBUG_SWITCHES=OFF \
-    -DCMAKE_EXPORT_COMPILE_COMMANDS=ON "$@"
+    -DRAGE_SMALL_DEBUG_INFO=ON -DCMAKE_EXPORT_COMPILE_COMMANDS=ON "$@"
 sh tools/ci/layer-audit.sh compiler "$build"
 cmake --build "$build" --parallel "$JOBS"
 # The fast layers hold a HARD 100 ms bar per test (tools/ci/unit-duration-gate.sh says how it is measured), and every

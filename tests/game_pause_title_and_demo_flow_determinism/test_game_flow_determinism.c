@@ -304,6 +304,17 @@ void Sys_FrameRequestQuit(void) {
 
 /* The option reads ask the engine for its cvar registry and hand it to Sys_CvarInt, which never
  * looks at it: a zeroed block stands for the engine. */
+/** The fighter in the pause bay is a picture, which no check here reads. */
+void Menu_ShowPauseFighter(const struct Shared_PlayerSettingsRecord *record);
+void Menu_ShowPauseFighter(const struct Shared_PlayerSettingsRecord *record) {
+    (void)record;
+}
+
+/** The sweep ends at once: the page it leads to opens. */
+int G_PauseSweepTo(int page) {
+    return UI_ScreenOpen(page);
+}
+
 MoTechEngine *Sys_Engine(void) {
     static max_align_t engine[1024];
     return (MoTechEngine *)(void *)engine;

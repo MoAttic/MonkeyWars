@@ -46,11 +46,23 @@ _Noreturn void G_Fatal(const char *format, ...) {
     exit(EXIT_FAILURE);
 }
 
-int UI_Options_GetPauseLoadout(int *portrait_out, int *weapons_out, int max_weapons) {
+int UI_Options_GetPauseLoadout(const struct Shared_PlayerSettingsRecord *record, int *weapons_out,
+                               int max_weapons) {
+    (void)record;
     (void)weapons_out;
     (void)max_weapons;
-    *portrait_out = -1;
     return 0;
+}
+
+/** The fighter in the pause bay is a picture, which no check here reads. */
+void Menu_ShowPauseFighter(const struct Shared_PlayerSettingsRecord *record);
+void Menu_ShowPauseFighter(const struct Shared_PlayerSettingsRecord *record) {
+    (void)record;
+}
+
+/** The sweep ends at once: the page it leads to opens. */
+int G_PauseSweepTo(int page) {
+    return UI_ScreenOpen(page);
 }
 
 int S_MusicFade(float gain, uint32_t milliseconds) {

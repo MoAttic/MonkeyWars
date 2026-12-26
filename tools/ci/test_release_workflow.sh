@@ -74,6 +74,14 @@ refuse .github/workflows/release.yml 'LLVM_VERSION|install-llvm\.sh +[0-9]' 'an 
 awk '/^  build-linux:$/ { on = 1; next } on && /^  [a-z][a-z0-9-]*:$/ { exit } on' .github/workflows/release.yml |
     grep -q 'requirements\.sh llvm ci' || bad "release.yml: job build-linux does not install clang-tidy"
 
+# A newer push waits behind the running release and never cancels it or one already waiting.
+need .github/workflows/release.yml '^  cancel-in-progress: false$' 'cancel-in-progress: false'
+need .github/workflows/release.yml '^  queue: max$' 'the queue of every waiting release'
+
+# Releases run on GitHub. Another server has no runner for these jobs and must skip them, not leave them waiting.
+awk '/^  prepare:$/ { on = 1; next } on && /^  [a-z][a-z0-9-]*:$/ { exit } on' .github/workflows/release.yml |
+    grep -q "^    if: github\.server_url == 'https://github\.com'\$" || bad "release.yml: job prepare is not limited to github.com"
+
 # A push to main publishes the rolling nightly as a prerelease, and only nightly tags are prereleases.
 need .github/workflows/release.yml '^    branches: \[main\]$' 'the main push trigger'
 need .github/workflows/release.yml 'release_tag="nightly"' 'the nightly tag of a main push'

@@ -17,6 +17,8 @@ permissions:
 concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false
+  # Without this a newer push cancels the run already waiting, so that commit is never released.
+  queue: max
 
 env:
   # Keep a single v1.0.0 release while rebasing in pre-release mode; set to "false" in release mode.
@@ -28,6 +30,8 @@ env:
 
 jobs:
   prepare:
+    # Releases run on GitHub. Another server has no ubuntu-24.04 runner, so there every job is skipped.
+    if: github.server_url == 'https://github.com'
     runs-on: ubuntu-24.04
     container:
       image: debian:trixie

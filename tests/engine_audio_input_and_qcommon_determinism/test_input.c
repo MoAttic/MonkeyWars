@@ -94,6 +94,7 @@ static void ticks_scenario(Det *det, int poison, uint32_t index) {
         const float dx = det_unit(&state) * 20.0f, dy = det_unit(&state) * 20.0f;
         const SDL_Event motion = {
             .motion = {.type = SDL_EVENT_MOUSE_MOTION, .xrel = dx, .yrel = dy}};
+        IN_SdlMouseCaptured(true);
         IN_SdlEvent(&motion);
         det_u64(det, (uint64_t)InTest_Frame());
         for (int player = 0; player < IN_PLAYERS; ++player) {

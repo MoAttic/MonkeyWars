@@ -161,6 +161,7 @@ int main(void)
     const MoTechPluginInfo info = IN_Plugin();
     TEST_CHECK(info.kind == MOTECH_PLUGIN_INPUT);
     (void)InTest_Frame();
+    IN_SdlMouseCaptured(true);
     rate_loses_nothing(984);
     rate_loses_nothing(37);
     a_notch_waits_for_its_tick();

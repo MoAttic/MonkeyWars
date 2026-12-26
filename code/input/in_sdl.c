@@ -324,6 +324,12 @@ static bool console_open(void)
 }
 
 static IN_TypingFn typing;
+static bool mouse_captured; /* the window holds the mouse in relative mode, so its motion is look */
+
+void IN_SdlMouseCaptured(bool captured)
+{
+    mouse_captured = captured;
+}
 
 void IN_TypingSet(IN_TypingFn take)
 {
@@ -404,7 +410,11 @@ void IN_SdlEvent(const SDL_Event *event)
         return;
     }
     case SDL_EVENT_MOUSE_MOTION: {
-        const MoTechInputEvent motion = {.type = MOTECH_INPUT_MOTION, .device = MOTECH_DEVICE_MOUSE, .dx = event->motion.xrel, .dy = event->motion.yrel};
+        /* A free pointer still moves the menus, which read its place, but it has no counts to turn the view by. */
+        const MoTechInputEvent motion = {.type = MOTECH_INPUT_MOTION,
+                                         .device = MOTECH_DEVICE_MOUSE,
+                                         .dx = mouse_captured ? event->motion.xrel : 0.0f,
+                                         .dy = mouse_captured ? event->motion.yrel : 0.0f};
         IN_SeatInputKeyboard(0);
         (void)queue(&motion);
         return;

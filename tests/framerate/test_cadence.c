@@ -276,6 +276,15 @@ static void check_latch(const MoTechRendererApi *api, double yaw, double pitch) 
     for (int i = 0; i < 16; ++i)
         Test_Check(fabsf(shown_matrix[i] - expected[i]) <= 1e-5f, "the presented pass holds the latched projection");
 
+    /* a turn too wide for a shift, here the jump of a pointer from the middle of the screen, shows the view as built */
+    Test_Check(R_FrameReplay(TARGET, TARGET) == MOTECH_OK && R_FrameLatch(yaw, pitch) == MOTECH_OK &&
+                   R_FrameLatch(-2.234021, 1.047198) == MOTECH_ERR_UNSUPPORTED,
+               "a wide turn is refused after a small one");
+    atomic_store(&shown_set, false);
+    Test_Check(api->end_frame(api->self) == MOTECH_OK, "the frame of the refused turn presents");
+    R_SmpDrain();
+    Test_Check(atomic_load(&shown_set) && same_matrix(shown_matrix, built), "a refused turn leaves the frame unlatched");
+
     /* the replay keeps the pass as it was built: no latch, no shift, and its own latch is its own */
     Test_Check(R_FrameReplay(TARGET, TARGET) == MOTECH_OK, "the world replays");
     atomic_store(&shown_set, false);

@@ -8,6 +8,7 @@
 #ifndef IN_SDL_H
 #define IN_SDL_H
 
+#include <stdbool.h>
 #include <stddef.h>
 
 #include "motech/input.h"
@@ -23,6 +24,13 @@ extern "C" {
  * @param event The event as SDL delivered it.
  */
 void IN_SdlEvent(const union SDL_Event *event);
+
+/**
+ * States whether the window holds the mouse in relative mode. Motion turns the view only while it does. The motion of a free
+ * pointer is a place on the screen, such as the jump to the middle of a new window, so it moves the menu pointer alone.
+ * @param captured True while SDL holds the relative mode.
+ */
+void IN_SdlMouseCaptured(bool captured);
 
 /**
  * Queues one event made by the plugin, such as a scripted press of the scenario runner.

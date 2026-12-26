@@ -12,6 +12,7 @@ static struct {
     IN_ModernInput input;
     NativeMouseLook step;
     MoTechLook late;
+    bool read; /* the game read the mouse since the last built frame */
 } look[IN_PLAYERS];
 /* The game thread alone writes these. The window owner and the game state set them between polls. */
 static struct {
@@ -71,9 +72,23 @@ IN_ModernInput IN_ModernInputRead(int player)
         /* The frame this read builds holds every count so far and is not interpolated, so nothing of the offset shown
          * before stays on the pictures after it. */
         look[player].late = (MoTechLook){0};
+        look[player].read = true;
         pthread_mutex_unlock(&look_lock);
     }
     return input;
+}
+
+void IN_LookFrameBuilt(void)
+{
+    pthread_mutex_lock(&look_lock);
+    for (int player = 0; player < IN_PLAYERS; ++player) {
+        if (!look[player].read) {
+            look[player].input.mouse = (NativeMouseLook){0};
+            look[player].late = (MoTechLook){0};
+        }
+        look[player].read = false;
+    }
+    pthread_mutex_unlock(&look_lock);
 }
 
 void IN_LookDeferMouse(int player, NativeMouseLook mouse)

@@ -45,6 +45,7 @@ typedef struct GameModule {
     double fixedDt;  /* seconds of one engine tick, from the last tick */
     double lastPictureSeconds; /* engine clock at the last render call, or the first when none ran */
     bool havePicture;          /* a render call has read the clock */
+    bool saidUnlatched;        /* the log names the first turn the renderer refused */
 } GameModule;
 
 static GameModule s_module;
@@ -137,6 +138,7 @@ void G_Tick(void *self, double fixed_dt) {
     /* the frontend steps once a built frame, never once a simulation step. The alpha compare
      * noise moves with these frames too, at most 30 a second at any render rate. */
     if (module->builtFrame) {
+        IN_LookFrameBuilt();
         Sys_NoiseSeedSet(motech_rng_next_u32(Com_RngLocal(COM_RNG_NOISE)));
         G_MenuFrameTick();
     }
@@ -180,12 +182,20 @@ void G_Render(void *self, double alpha) {
     if (!Hud_FrameIsOpen()) {
         return;
     }
-    /* Late latch: the turn the built frame lacks is put on it at present, on top of the world as built. */
+    /* Late latch: the turn the built frame lacks is put on it at present, on top of the world as built. A turn the renderer
+     * refuses leaves the picture as built: the next built frame holds the whole turn, so no motion is lost. */
     NativeMouseLook turn;
     if (IN_LookLatePrimary(&turn) != 0) {
         const int latched = R_FrameLatch(turn.x, turn.y);
-        if (latched != MOTECH_OK) {
-            G_Fatal("the late latch turn %.6f, %.6f was refused with status %d", turn.x, turn.y, latched);
+        if (latched != MOTECH_OK && !module->saidUnlatched) {
+            module->saidUnlatched = true;
+            char message[160];
+            const int length = snprintf(message, sizeof message, "late latch refused (%s), the picture stays as built: %.6f, %.6f",
+                                        motech_status_name(latched), turn.x, turn.y);
+            /* The numbers come last, so a turn too long to print is cut and the reason still stands. */
+            if (length > 0) {
+                module->host->log(module->host, MOTECH_LOG_INFO, message);
+            }
         }
     }
     Hud_FramePublish(++module->renderedFrames, window.alpha);

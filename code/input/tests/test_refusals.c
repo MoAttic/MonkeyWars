@@ -90,7 +90,9 @@ static void ring_refuses_and_recovers(void)
     bad = (MoTechInputEvent){.type = MOTECH_INPUT_MOTION, .device = MOTECH_DEVICE_MOUSE, .dx = NAN};
     TEST_CHECK(IN_SdlPush(&bad) == MOTECH_ERR_INVALID);
     const SDL_Event motion = {.motion = {.type = SDL_EVENT_MOUSE_MOTION, .yrel = NAN}};
+    IN_SdlMouseCaptured(true);
     IN_SdlEvent(&motion);
+    IN_SdlMouseCaptured(false);
     const SDL_Event endless = {.wheel = {.type = SDL_EVENT_MOUSE_WHEEL, .y = INFINITY}};
     IN_SdlEvent(&endless);
     IN_SdlEvent(nullptr);

@@ -79,9 +79,11 @@ void Pipe_Start(uint64_t hz, Pipe_TickFn tick, void *user) {
     forwarded = 0;
     TEST_CHECK(motech_engine_register_plugin(engine, &game) == MOTECH_OK);
     TEST_CHECK(motech_engine_boot(engine) == MOTECH_OK);
+    IN_SdlMouseCaptured(true); /* no window here can take the mouse, so the test states the capture */
 }
 
 void Pipe_Stop(void) {
+    IN_SdlMouseCaptured(false);
     IN_Shutdown();
     InTest_Destroy();
     SDL_FlushEvents(SDL_EVENT_FIRST, SDL_EVENT_LAST);

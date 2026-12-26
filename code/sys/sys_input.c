@@ -69,6 +69,7 @@ static bool set_relative(bool captured)
         return false;
     }
     mouse_captured = captured;
+    IN_SdlMouseCaptured(captured);
     return true;
 }
 
@@ -232,6 +233,7 @@ void Sys_InputShutdown(void)
     IN_Shutdown();
     /* The window goes away next, so a later start must not read this one's capture state. */
     mouse_captured = false;
+    IN_SdlMouseCaptured(false);
     cursor_shown = true;
     last_decision = (MoTechCaptureDecision){0};
 }

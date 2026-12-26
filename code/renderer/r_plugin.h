@@ -64,7 +64,9 @@ int R_FramePhaseSet(double phase);
  * a frame begun or replayed starts with none, and the offset is spent when the frame ends.
  * @param yaw Turn to the right in radians. The world moves left on screen.
  * @param pitch Turn up in radians. The world moves down on screen.
- * @return MOTECH_OK, or MOTECH_ERR_INVALID outside a frame, for a value that is not finite or a turn of 1.5 radians or more.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID outside a frame or for a value that is not finite, or MOTECH_ERR_UNSUPPORTED for a
+ * turn of 1.5 radians or more, which a fast flick reaches and a shift cannot show. A refused turn leaves the frame with no
+ * offset, so it shows the view as built.
  */
 int R_FrameLatch(double yaw, double pitch);
 

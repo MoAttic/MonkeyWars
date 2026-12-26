@@ -6,7 +6,7 @@ if(NOT TARGET rw_engine OR NOT CMAKE_SYSTEM_NAME STREQUAL "Linux")
 endif()
 
 set(input_tests "${PROJECT_SOURCE_DIR}/code/input/tests")
-foreach(module routing seats determinism)
+foreach(module routing seats determinism late_latch)
     set(target test_input_tick_${module})
     add_executable(${target} test_${module}.c pipeline.c "${input_tests}/in_test_support.c")
     target_include_directories(${target} PRIVATE "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}/code/input"
@@ -16,7 +16,13 @@ foreach(module routing seats determinism)
     rw_warnings(${target})
 endforeach()
 
-foreach(module routing seats)
+# The late latch runs the game's own tick and render over a faked game step.
+foreach(symbol Cache_LoadStart Cache_PumpLoads Game_Boot Game_Tick ItemMenu_RestoreBootMemory Hud_FrameIsOpen
+        Hud_FramePublish G_MenuFrameTick R_FrameLatch)
+    target_link_options(test_input_tick_late_latch PRIVATE "LINKER:--wrap=${symbol}")
+endforeach()
+
+foreach(module routing seats late_latch)
     add_test(NAME input_tick_${module} COMMAND test_input_tick_${module})
     set_tests_properties(input_tick_${module} PROPERTIES LABELS unit TIMEOUT 20)
 endforeach()

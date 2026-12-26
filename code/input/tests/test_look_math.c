@@ -181,6 +181,30 @@ static void a_blocked_tick_keeps_the_mouse(void)
     IN_LookDeferMouse(99, (NativeMouseLook){1.0, 1.0});
 }
 
+/* A frame built with no view that read the mouse drops what the mouse moved, in the picture and in the next read. A frame
+ * whose view read it keeps the counts that came after the read, and a turn handed back waits as long as the view reads. */
+static void a_frame_no_view_read_drops_the_counts(void)
+{
+    const IN_Stick still = {0};
+    IN_LookClear(0);
+    IN_LookFrameBuilt();
+    IN_ModernInputSample(0, still, still, (NativeMouseLook){-5120.0, -2400.0});
+    NativeMouseLook any;
+    Test_Check(IN_LookLatePrimary(&any) == 1, "the counts wait for the frame");
+    IN_LookFrameBuilt();
+    Test_Check(IN_LookLatePrimary(&any) == 0 && any.x == 0.0 && any.y == 0.0, "no view read them, so no picture turns");
+    const IN_ModernInput first = IN_ModernInputRead(0);
+    Test_Check(first.mouse.x == 0.0 && first.mouse.y == 0.0, "and the first view does not start with a turn");
+
+    IN_ModernInputSample(0, still, still, (NativeMouseLook){7.0, 0.0});
+    IN_LookFrameBuilt();
+    Test_Check(NEAR(IN_LookLateOffset(0).x, 7.0 * DEG(IN_LOOK_MOUSE_DEGREES_PER_UNIT)), "counts after the read stay on the picture");
+    const IN_ModernInput blocked = IN_ModernInputRead(0);
+    IN_LookDeferMouse(0, blocked.mouse);
+    IN_LookFrameBuilt();
+    Test_Check(NEAR(IN_ModernInputRead(0).mouse.x, 7.0), "a turn handed back waits for the next read");
+}
+
 int main(void)
 {
     latch_shows_the_newest_count_on_every_picture();
@@ -189,5 +213,6 @@ int main(void)
     state_hands_the_picture_the_count_before_the_tick();
     counts_flow_linearly_at_every_rate();
     a_blocked_tick_keeps_the_mouse();
+    a_frame_no_view_read_drops_the_counts();
     return 0;
 }

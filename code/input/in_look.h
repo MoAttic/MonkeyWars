@@ -57,6 +57,10 @@ void IN_LookDeferMouse(int player, NativeMouseLook mouse);
  * the MoTech look tune and nothing else. A count that is not finite turns nothing, after saying so on stderr. */
 NativeMouseLook IN_LookMouseAngles(NativeMouseLook units);
 
+/* The game built a frame. A player whose view did not read the mouse since the frame before has no view to turn, as in a
+ * boot screen, a demo or a death, so the counts it holds are dropped and never reach a later picture or view. */
+void IN_LookFrameBuilt(void);
+
 /* Late latch, for the renderer. The mouse turn in radians sampled since the game last read the mouse for a frame it builds:
  * yaw (right is positive) in x, pitch (up is positive) in y. It is an offset from the pose of the built frame, which is not
  * interpolated, so it is exactly the counts that frame lacks at any picture rate and a turn is never doubled. */

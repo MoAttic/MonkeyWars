@@ -606,8 +606,11 @@ int R_FramePhaseSet(double phase) {
 int R_FrameLatch(double yaw, double pitch) {
     if (need_frame() != MOTECH_OK)
         return MOTECH_ERR_INVALID;
-    if (!isfinite(yaw) || !isfinite(pitch) || fabs(yaw) >= R_PLUGIN_LATCH_LIMIT || fabs(pitch) >= R_PLUGIN_LATCH_LIMIT)
-        return fail(MOTECH_ERR_INVALID, "the late latch offset is not a finite turn under 1.5 radians");
+    frame.latched = false;
+    if (!isfinite(yaw) || !isfinite(pitch))
+        return fail(MOTECH_ERR_INVALID, "the late latch offset is not a finite turn");
+    if (fabs(yaw) >= R_PLUGIN_LATCH_LIMIT || fabs(pitch) >= R_PLUGIN_LATCH_LIMIT)
+        return MOTECH_ERR_UNSUPPORTED;
     frame.latched = true;
     frame.latch_yaw = yaw;
     frame.latch_pitch = pitch;

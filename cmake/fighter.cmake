@@ -15,3 +15,8 @@ foreach(plugin ozz jolt)
         EXCLUDE_FROM_ALL)
 endforeach()
 unset(CMAKE_COMPILE_WARNING_AS_ERROR)
+# The intrin.h of mingw includes mm3dnow.h, which Clang keeps only to warn that 3dNow is gone, and the plugin makes every
+# warning an error. The guard of that header leaves it out. The plugin uses nothing of it.
+if(MINGW)
+    target_compile_definitions(motech_jolt PRIVATE _MM3DNOW_H_INCLUDED)
+endif()

@@ -56,7 +56,8 @@ EDGE_STUB(InstAssetsStatus, inst_assets_verify_pk3, const InstGame *game, const 
           const InstDump **dump, char *err, size_t capacity) {
     if (!stub_pack_verified)
         return real_inst_assets_verify_pk3(game, path, dump, err, capacity);
-    *dump = &game->dumps[0];
+    if (dump)
+        *dump = &game->dumps[0];
     return INST_ASSETS_OK;
 }
 
@@ -336,9 +337,10 @@ static int assets_step(void *context) {
                "a staged ROM goes on to the window");
     Test_Check(edge_exists(step->user, "roms/dump.z64"), "the ROM was copied into the inbox");
     stub_pack_verified = true;
-    options.rom = absent;
-    Test_Check(stage_cli_rom(&options, step->user) == 0,
-               "an installed edition is not staged again");
+    options.rom = step->file;
+    Test_Check(stage_cli_rom(&options, step->user) == 0 && edge_exists(step->user, "roms/dump.z64") &&
+                   !edge_exists(step->user, "roms/dump-1.z64"),
+               "an installed edition keeps one copy of its ROM");
     return 0;
 }
 

@@ -17,7 +17,7 @@ static InstInboxResult result;
 
 static int scan(const char *user, const MoTechPackImporter *importer) {
     memset(&result, 0xA5, sizeof result);
-    return inst_inbox_process(user, importer, 1, NULL, NULL, &result);
+    return inst_inbox_process(user, NULL, importer, 1, NULL, NULL, &result);
 }
 
 static int refuse_pack(const char *pk3, char *id, size_t id_cap, char *err, size_t err_cap,
@@ -30,12 +30,13 @@ static int refuse_pack(const char *pk3, char *id, size_t id_cap, char *err, size
 static void refused_arguments(const MoTechPackImporter *importer) {
     char err[512] = "", staged[INST_PATH] = "";
     CHECK(scan(NULL, importer) == -1 && result.io_error);
-    CHECK(inst_inbox_process(work, NULL, 1, NULL, NULL, NULL) == -1);
-    CHECK(inst_inbox_process(work, importer, 0, NULL, NULL, NULL) == -1);
+    CHECK(inst_inbox_process(work, NULL, NULL, 1, NULL, NULL, NULL) == -1);
+    CHECK(inst_inbox_process(work, NULL, importer, 0, NULL, NULL, NULL) == -1);
     const char *file = path_of("%s/user_is_a_file", work);
     spill_text(file, "x");
     CHECK(scan(file, importer) == -1 && strstr(result.error, "cannot prepare user folder"));
-    CHECK(!inst_inbox_has_candidates(NULL) && !inst_inbox_has_candidates(file));
+    CHECK(!inst_inbox_has_pending(NULL, NULL, importer, 1) &&
+          !inst_inbox_has_pending(file, NULL, importer, 1));
 
     CHECK(inst_inbox_stage_rom(NULL, file, staged, sizeof staged, err, sizeof err) == -1);
     CHECK(inst_inbox_stage_rom(work, "", staged, sizeof staged, err, sizeof err) == -1);
@@ -47,7 +48,7 @@ static void refused_arguments(const MoTechPackImporter *importer) {
     CHECK(strstr(err, "cannot open") != NULL && entries(roms) == 0);
     CHECK(inst_inbox_stage_rom(user, work, staged, sizeof staged, err, sizeof err) == -1);
     CHECK(strstr(err, "cannot stage ROM") != NULL && entries(roms) == 0);
-    CHECK(!inst_inbox_has_candidates(user));
+    CHECK(!inst_inbox_has_pending(user, NULL, importer, 1));
 
     /* A file without a ROM extension is staged under one, the original stays, and a staged file is
      * not copied again. */
@@ -56,7 +57,8 @@ static void refused_arguments(const MoTechPackImporter *importer) {
           exists(file));
     char again[INST_PATH] = "";
     CHECK(inst_inbox_stage_rom(user, staged, again, sizeof again, err, sizeof err) == 0);
-    CHECK(!strcmp(again, staged) && entries(roms) == 1 && inst_inbox_has_candidates(user));
+    CHECK(!strcmp(again, staged) && entries(roms) == 1 &&
+          inst_inbox_has_pending(user, NULL, importer, 1));
 }
 
 static void controller_paks(void) {
@@ -123,9 +125,9 @@ static void rejected_and_consumed(const MoTechPackImporter *importer) {
     CHECK(holds(good, plain, sizeof plain) && entries(path_of("%s/games/ragewars", user)) == 0);
 
     CHECK(scan(user, importer) == 0 && result.installed_count == 1 && !result.io_error);
-    CHECK(!strcmp(result.installed[0].edition_id, "plain") && !exists(good));
+    CHECK(!strcmp(result.installed[0].edition_id, "plain") && holds(good, plain, sizeof plain));
     CHECK(exists(path_of("%s/games/ragewars/plain.pk3", user)));
-    CHECK(scan(user, importer) == 0 && result.candidates_found == 0 && result.installed_count == 0);
+    CHECK(scan(user, importer) == 0 && result.current_count == 1 && result.installed_count == 0);
 }
 
 int main(int argc, char **argv) {

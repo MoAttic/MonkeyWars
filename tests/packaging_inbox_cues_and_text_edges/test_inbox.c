@@ -46,14 +46,14 @@ static void rom_bytes(uint8_t rom[TINY_ROM], const char *cart) {
     memcpy(rom + 0x3b, cart, 4);
 }
 
-static void scanning(void) {
+static void scanning(const MoTechPackImporter *importer) {
     char user[FIXTURE_PATH], path[FIXTURE_PATH];
     join_path(user, g_work, "absent");
-    CHECK(!inst_inbox_has_candidates(user));
-    CHECK(!inst_inbox_has_candidates(nullptr) && !inst_inbox_has_candidates(""));
+    CHECK(!inst_inbox_has_pending(user, nullptr, importer, 1));
+    CHECK(!inst_inbox_has_pending(nullptr, nullptr, importer, 1) && !inst_inbox_has_pending("", nullptr, importer, 1));
     static char longest[INST_PATH + 8];
     memset(longest, 'u', sizeof longest - 1);
-    CHECK(!inst_inbox_has_candidates(longest));
+    CHECK(!inst_inbox_has_pending(longest, nullptr, importer, 1));
 
     user_folder(user, "scan");
     static const char *const ignored[] = {"roms/.hidden.z64", "roms/notes.txt", "roms/.z64",
@@ -64,9 +64,9 @@ static void scanning(void) {
     CHECK(mkdir(path, 0755) == 0);
     join_path(path, user, "roms/dangling.z64");
     CHECK(symlink("nowhere", path) == 0);
-    CHECK(!inst_inbox_has_candidates(user));
+    CHECK(!inst_inbox_has_pending(user, nullptr, importer, 1));
     drop(user, "roms/upper.ZIP", "x", 1);
-    CHECK(inst_inbox_has_candidates(user));
+    CHECK(inst_inbox_has_pending(user, nullptr, importer, 1));
 }
 
 static void validation(void) {
@@ -123,17 +123,17 @@ static void staging(void) {
 
 static void arguments(const MoTechPackImporter *importer) {
     static InstInboxResult r;
-    CHECK(inst_inbox_process(nullptr, importer, 1, nullptr, nullptr, &r) == -1 && r.io_error);
-    CHECK(inst_inbox_process("", importer, 1, nullptr, nullptr, &r) == -1);
-    CHECK(inst_inbox_process(g_work, nullptr, 1, nullptr, nullptr, &r) == -1);
-    CHECK(inst_inbox_process(g_work, importer, 0, nullptr, nullptr, nullptr) == -1);
+    CHECK(inst_inbox_process(nullptr, nullptr, importer, 1, nullptr, nullptr, &r) == -1 && r.io_error);
+    CHECK(inst_inbox_process("", nullptr, importer, 1, nullptr, nullptr, &r) == -1);
+    CHECK(inst_inbox_process(g_work, nullptr, nullptr, 1, nullptr, nullptr, &r) == -1);
+    CHECK(inst_inbox_process(g_work, nullptr, importer, 0, nullptr, nullptr, nullptr) == -1);
     char path[FIXTURE_PATH];
     join_path(path, g_work, "a-file");
     write_file(path, "x", 1);
-    CHECK(inst_inbox_process(path, importer, 1, nullptr, nullptr, &r) == -1 && r.error[0]);
+    CHECK(inst_inbox_process(path, nullptr, importer, 1, nullptr, nullptr, &r) == -1 && r.error[0]);
     char user[FIXTURE_PATH];
     user_folder(user, "empty");
-    CHECK(inst_inbox_process(user, importer, 1, nullptr, nullptr, &r) == 0);
+    CHECK(inst_inbox_process(user, nullptr, importer, 1, nullptr, nullptr, &r) == 0);
     CHECK(!r.candidates_found && !r.io_error && !has(user, "roms/rejected"));
 }
 
@@ -161,7 +161,7 @@ static void controller_paks(const MoTechPackImporter *importer) {
     drop(user, "roms/foxtrot.dex", g_blank, DEX);
     g_calls = 0;
     g_last = 0;
-    CHECK(inst_inbox_process(user, importer, 1, progress, nullptr, &r) == 0);
+    CHECK(inst_inbox_process(user, nullptr, importer, 1, progress, nullptr, &r) == 0);
     CHECK(r.candidates_found == 6 && r.cpak_installed_count == 3 && r.rejected_count == 3);
     CHECK(!r.installed_count && !r.io_error && g_calls == 6);
     CHECK(has(user, "saves/alpha.mpk") && has(user, "saves/bravo.mpk"));
@@ -170,11 +170,11 @@ static void controller_paks(const MoTechPackImporter *importer) {
     CHECK(has(user, "roms/rejected/delta.mpk") && has(user, "roms/rejected/echo.pak"));
     CHECK(has(user, "roms/rejected/foxtrot.dex") && !has(user, "roms/foxtrot.dex"));
     CHECK(rejection(&r, "delta.mpk") && rejection(&r, "delta.mpk")->reason[0]);
-    CHECK(!inst_inbox_has_candidates(user));
+    CHECK(!inst_inbox_has_pending(user, nullptr, importer, 1));
 
     /* a second bad file of a name never replaces the first one */
     drop(user, "roms/delta.mpk", "second", 6);
-    CHECK(inst_inbox_process(user, importer, 1, nullptr, nullptr, &r) == 0);
+    CHECK(inst_inbox_process(user, nullptr, importer, 1, nullptr, nullptr, &r) == 0);
     CHECK(has(user, "roms/rejected/delta.mpk") && has(user, "roms/rejected/delta.mpk.1"));
 }
 
@@ -209,7 +209,7 @@ static void rejected_roms(const MoTechPackImporter *importer) {
     int fd = open(path, O_WRONLY | O_CREAT, 0644);
     CHECK(fd >= 0 && ftruncate(fd, (off_t)INST_ROM_LIMIT + 1) == 0 && close(fd) == 0); /* sparse */
 
-    CHECK(inst_inbox_process(user, importer, 1, nullptr, nullptr, &r) == 0);
+    CHECK(inst_inbox_process(user, nullptr, importer, 1, nullptr, nullptr, &r) == 0);
     CHECK(r.candidates_found == 10 && r.rejected_count == 10 && !r.installed_count && !r.io_error);
     for (size_t i = 0; i < r.rejected_count; ++i) {
         CHECK(r.rejected[i].reason[0] && exists(r.rejected[i].rejected_path));
@@ -233,9 +233,9 @@ static void more_than_reported(const MoTechPackImporter *importer) {
         Test_Text(name, sizeof name, "roms/junk%02d.z64", i);
         drop(user, name, "junk", 4);
     }
-    CHECK(inst_inbox_process(user, importer, 1, nullptr, nullptr, &r) == 0);
+    CHECK(inst_inbox_process(user, nullptr, importer, 1, nullptr, nullptr, &r) == 0);
     CHECK(r.candidates_found == (size_t)files && r.rejected_count == INST_INBOX_MAX_ITEMS);
-    CHECK(!inst_inbox_has_candidates(user) && has(user, "roms/rejected/junk34.z64"));
+    CHECK(!inst_inbox_has_pending(user, nullptr, importer, 1) && has(user, "roms/rejected/junk34.z64"));
 }
 
 static void install(const MoTechPackImporter *importer, const uint8_t rom[TINY_ROM]) {
@@ -245,18 +245,25 @@ static void install(const MoTechPackImporter *importer, const uint8_t rom[TINY_R
     drop(user, "roms/good.z64", rom, TINY_ROM);
     g_calls = 0;
     g_last = 0;
-    CHECK(inst_inbox_process(user, importer, 1, progress, nullptr, &r) == 0);
+    CHECK(inst_inbox_process(user, nullptr, importer, 1, progress, nullptr, &r) == 0);
     CHECK(r.installed_count == 1 && !r.rejected_count && !r.io_error && g_calls > 0);
     CHECK(!strcmp(r.installed[0].edition_id, "edge") && !strcmp(r.installed[0].game_id, "edges"));
-    CHECK(has(user, "games/edges/edge.pk3") && !has(user, "roms/good.z64"));
+    CHECK(has(user, "games/edges/edge.pk3") && has(user, "roms/good.z64"));
 
     static Zip z; /* the same cartridge, zipped beside a macOS dropping */
     const ZipMember members[] = {{"__MACOSX/._good.z64", "x", 1, 0, 0},
                                  {"good.z64", rom, TINY_ROM, 0, 0}};
     zip_make(&z, members, 2);
     drop(user, "roms/zipped.zip", z.bytes, z.size);
-    CHECK(inst_inbox_process(user, importer, 1, nullptr, nullptr, &r) == 0);
-    CHECK(r.installed_count == 1 && !has(user, "roms/zipped.zip"));
+    CHECK(inst_inbox_process(user, nullptr, importer, 1, nullptr, nullptr, &r) == 0);
+    CHECK(!r.installed_count && r.current_count == 2 && has(user, "roms/zipped.zip"));
+    char path[FIXTURE_PATH]; /* with the pack and the plain ROM gone, the zip alone makes it */
+    join_path(path, user, "roms/good.z64");
+    CHECK(unlink(path) == 0);
+    join_path(path, user, "games/edges/edge.pk3");
+    CHECK(unlink(path) == 0);
+    CHECK(inst_inbox_process(user, nullptr, importer, 1, nullptr, nullptr, &r) == 0);
+    CHECK(r.installed_count == 1 && has(user, "roms/zipped.zip") && has(user, "games/edges/edge.pk3"));
 }
 
 /* An importer whose extraction or verification fails: the dropped file stays where the player put
@@ -289,17 +296,28 @@ static int verify(const char *pk3, char *id, size_t id_cap, char *err, size_t er
     return -1;
 }
 
+static bool never_kept(const char *user, const char *id, void *ctx) {
+    (void)user, (void)id, (void)ctx;
+    return false;
+}
+
 static void failing_importer(void) {
     char user[FIXTURE_PATH];
     static InstInboxResult r;
     user_folder(user, "failing");
     drop(user, "roms/keep.z64", "keep", 4);
     int mode = 0;
-    const MoTechPackImporter fake = {"fake", "Fake", yes, extract, verify, &mode};
-    CHECK(inst_inbox_process(user, &fake, 1, nullptr, nullptr, &r) == -1);
+    const MoTechPackImporter fake = {.game_id = "fake",
+                                     .display_name = "Fake",
+                                     .identify = yes,
+                                     .extract_pk3 = extract,
+                                     .verify_pk3 = verify,
+                                     .keeps_pack = never_kept,
+                                     .ctx = &mode};
+    CHECK(inst_inbox_process(user, nullptr, &fake, 1, nullptr, nullptr, &r) == -1);
     CHECK(r.io_error && !strcmp(r.error, "disk full") && has(user, "roms/keep.z64"));
     mode = 1;
-    CHECK(inst_inbox_process(user, &fake, 1, nullptr, nullptr, &r) == -1);
+    CHECK(inst_inbox_process(user, nullptr, &fake, 1, nullptr, nullptr, &r) == -1);
     CHECK(r.io_error && strstr(r.error, "bad checksum") && has(user, "roms/keep.z64"));
     CHECK(!has(user, "games/fake/fake.pk3"));
 }
@@ -329,7 +347,7 @@ int main(int argc, char **argv) {
     CHECK(!strcmp(importer.game_id, "edges") && !strcmp(importer.display_name, "Edges"));
     CHECK(!strcmp(inst_ragewars_importer(nullptr).game_id, "ragewars"));
 
-    scanning();
+    scanning(&importer);
     validation();
     staging();
     arguments(&importer);

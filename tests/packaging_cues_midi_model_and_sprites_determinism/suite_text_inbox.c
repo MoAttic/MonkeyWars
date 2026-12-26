@@ -281,6 +281,14 @@ static int fake_verify(const char *pk3_path, char *edition_id, size_t edition_ca
     return 0;
 }
 
+static bool fake_keeps(const char *user_dir, const char *edition_id, void *ctx) {
+    (void)edition_id;
+    (void)ctx;
+    char pk3[INST_PATH];
+    CHECK(snprintf(pk3, sizeof pk3, "%s/games/synthetic/syn.pk3", user_dir) < (int)sizeof pk3);
+    return exists(pk3);
+}
+
 static void fold_progress(float fraction, const char *stage, void *ctx) {
     ++*(unsigned *)ctx;
     fold(&fraction, sizeof fraction);
@@ -291,6 +299,7 @@ static void fold_result(int rc, const InstInboxResult *result) {
     fold_number((uint64_t)rc);
     fold_number(result->candidates_found);
     fold_number(result->installed_count);
+    fold_number(result->current_count);
     fold_number(result->cpak_installed_count);
     fold_number(result->rejected_count);
     fold_number(result->io_error);
@@ -378,23 +387,23 @@ static void refusal_tests(void) {
     CHECK(!mkfifo(under("user/roms/trap.z64"), 0600));
     write_file(under("user/roms/bad.mpk"), "short", 5);
     scribble_stack();
-    int rc = inst_inbox_process(user, &real, 1, fold_progress, &ticks, result);
+    int rc = inst_inbox_process(user, nullptr, &real, 1, fold_progress, &ticks, result);
     fold_result(rc, result);
     CHECK(!rc && result->candidates_found == 3 && result->rejected_count == 3);
     CHECK(exists(under("user/roms/rejected/outside.z64")));
     CHECK(exists(under("user/roms/rejected/noext.rom")));
     CHECK(exists(under("user/roms/rejected/bad.mpk")));
-    CHECK(!exists(under("user/roms/outside.z64")) && !inst_inbox_has_candidates(user));
+    CHECK(!exists(under("user/roms/outside.z64")) && !inst_inbox_has_pending(user, nullptr, &real, 1));
     CHECK(exists(under("user/roms/trap.z64")));
     /* a second file of the same name does not replace the first */
     write_file(under("user/roms/bad.mpk"), "other", 5);
-    CHECK(inst_inbox_has_candidates(user));
-    rc = inst_inbox_process(user, &real, 1, nullptr, nullptr, result);
+    CHECK(inst_inbox_has_pending(user, nullptr, &real, 1));
+    rc = inst_inbox_process(user, nullptr, &real, 1, nullptr, nullptr, result);
     fold_result(rc, result);
     CHECK(!rc && exists(under("user/roms/rejected/bad.mpk.1")));
 
-    CHECK(inst_inbox_process(user, nullptr, 0, nullptr, nullptr, result) == -1 && result->io_error);
-    CHECK(inst_inbox_process("", &real, 1, nullptr, nullptr, nullptr) == -1);
+    CHECK(inst_inbox_process(user, nullptr, nullptr, 0, nullptr, nullptr, result) == -1 && result->io_error);
+    CHECK(inst_inbox_process("", nullptr, &real, 1, nullptr, nullptr, nullptr) == -1);
     free(result);
 }
 
@@ -405,6 +414,8 @@ static void install_tests(void) {
                                      .identify = fake_identify,
                                      .extract_pk3 = fake_extract,
                                      .verify_pk3 = fake_verify,
+                                     .keeps_pack = fake_keeps,
+                                     .version = "1.0.0",
                                      .ctx = &outcome};
     InstInboxResult *result = malloc(sizeof *result);
     CHECK(result);
@@ -414,13 +425,13 @@ static void install_tests(void) {
     write_file(under("user/roms/save.n64"), pak, 32768);
 
     outcome.extract = -1;
-    int rc = inst_inbox_process(user, &fake, 1, nullptr, nullptr, result);
+    int rc = inst_inbox_process(user, nullptr, &fake, 1, nullptr, nullptr, result);
     fold_result(rc, result);
     CHECK(rc == -1 && result->io_error && exists(under("user/roms/good.z64")));
     CHECK(!strcmp(result->error, "synthetic extraction failure"));
 
     outcome = (Outcome){.verify = 1};
-    rc = inst_inbox_process(user, &fake, 1, nullptr, nullptr, result);
+    rc = inst_inbox_process(user, nullptr, &fake, 1, nullptr, nullptr, result);
     fold_result(rc, result);
     CHECK(rc == -1 && exists(under("user/roms/good.z64")));
     CHECK(!exists(under("user/games/synthetic/syn.pk3")));
@@ -429,11 +440,11 @@ static void install_tests(void) {
     unsigned ticks = 0;
     write_file(under("user/roms/save.n64"), pak, 32768);
     scribble_stack();
-    rc = inst_inbox_process(user, &fake, 1, fold_progress, &ticks, result);
+    rc = inst_inbox_process(user, nullptr, &fake, 1, fold_progress, &ticks, result);
     fold_result(rc, result);
     CHECK(!rc && result->installed_count == 1 && result->cpak_installed_count == 1 && ticks == 2);
     CHECK(!strcmp(result->installed[0].edition_id, "syn-verified"));
-    CHECK(!exists(under("user/roms/good.z64")) && !exists(under("user/roms/save.n64")));
+    CHECK(exists(under("user/roms/good.z64")) && !exists(under("user/roms/save.n64")));
     CHECK(exists(under("user/saves/save.mpk")) && exists(under("user/games/synthetic/syn.pk3")));
     free(pak);
     free(result);
@@ -445,7 +456,9 @@ static void inbox_tests(void) {
           (int)sizeof root);
     CHECK(mkdtemp(root));
     CHECK(snprintf(user, sizeof user, "%s/user", root) < (int)sizeof user);
-    CHECK(!inst_inbox_has_candidates(user) && !inst_inbox_has_candidates(nullptr));
+    const MoTechPackImporter real = inst_ragewars_importer(&inst_game);
+    CHECK(!inst_inbox_has_pending(user, nullptr, &real, 1) &&
+          !inst_inbox_has_pending(nullptr, nullptr, &real, 1));
     cpak_tests();
     stage_tests();
     refusal_tests();

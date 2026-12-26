@@ -123,12 +123,13 @@ static void run(Transcript *t) {
     memset(&result, t->poison, sizeof result);
     const MoTechPackImporter importer = inst_ragewars_importer(&game);
     poison_stack(t->poison);
-    note(t, "inbox", inst_inbox_process(user, &importer, 1, NULL, NULL, &result), "");
+    note(t, "inbox", inst_inbox_process(user, NULL, &importer, 1, NULL, NULL, &result), "");
     note(t, "found", (long long)result.candidates_found, "");
-    CHECK(result.rejected_count == 1 && result.installed_count == 1);
+    /* The pack was extracted above, so the inbox keeps it. */
+    CHECK(result.rejected_count == 1 && !result.installed_count && result.current_count == 1);
     note(t, "rejected", (long long)result.rejected_count, result.rejected[0].reason);
     note(t, "rejected_path", 0, result.rejected[0].rejected_path);
-    note(t, "installed", (long long)result.installed_count, result.installed[0].pk3_path);
+    note(t, "current", (long long)result.current_count, "");
 
     memset(&assets, t->poison, sizeof assets);
     poison_stack(t->poison);

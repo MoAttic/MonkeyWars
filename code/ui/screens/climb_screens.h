@@ -18,7 +18,7 @@ extern "C" {
 /** Screen owner ids. 20020, the Trials submenu, becomes the list. */
 enum {
     CLIMB_OWNER_LIST = 20020,
-    CLIMB_OWNER_OFFER = 20039,
+    CLIMB_OWNER_OFFER = 20044,
     CLIMB_OWNER_SWAP = 20040,
     CLIMB_OWNER_LOST = 20041,
     CLIMB_OWNER_OVER = 20042

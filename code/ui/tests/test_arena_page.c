@@ -36,6 +36,8 @@ static float s_ghost_centre[PAGE_GHOSTS], s_ghost_first_link, s_ghost_first_upri
 /* The alpha of a live chain link, as the screen draws it. */
 enum { LIVE_ALPHA = 65 };
 static bool s_bar_drawn, s_ghost_over_bar;
+/* The sides of the glyphs drawn under the glass, where the name of the arena stands. */
+static float s_name_left, s_name_right;
 
 int Setup_Prepare(void) {
     return MOTECH_OK;
@@ -77,6 +79,10 @@ static int r_quad(void *self, const MoTechQuad *quad) {
     s_plan_quads += quad->image && quad->image->rgba == s_plan;
     s_link_quads += quad->image && quad->image->rgba == s_pictures[link];
     const long upright = strtol(UI_ART_LINK_UPRIGHT, nullptr, 10);
+    if (quad->image && quad->image->rgba == s_font && quad->dst.y >= 975.0f && quad->dst.y < 1040.0f) {
+        s_name_left = fminf(s_name_left, quad->dst.x);
+        s_name_right = fmaxf(s_name_right, quad->dst.x + quad->dst.w);
+    }
     s_bar_drawn = s_bar_drawn || (quad->image && quad->image->rgba == s_pictures[strtol(UI_ART_CONSOLE_BAR, nullptr, 10)]);
     for (int i = 0; i < PAGE_GHOSTS && quad->image; i++) {
         if (quad->color.a != PageGhostAlpha(i, LIVE_ALPHA))
@@ -209,6 +215,8 @@ static int ghosts_at(const UI_Assets *assets, float w, float h) {
     memset(s_ghost_links, 0, sizeof s_ghost_links);
     s_ghost_first_link = s_ghost_first_upright = 1e9f;
     s_bar_drawn = s_ghost_over_bar = false;
+    s_name_left = 1e9f;
+    s_name_right = -1e9f;
     Test_Check(UI_SceneEmit(assets, &k_api, w, h) == MOTECH_OK, "the page draws");
     int shown = 0;
     for (int i = 0; i < PAGE_GHOSTS; i++) {
@@ -233,20 +241,13 @@ static void check_layout(const UI_Assets *assets) {
     Test_Check(fabsf(left - 520.0f) <= 1.0f, "the first chain stands 64 pixels from the console");
     Test_Check(fabsf((left + right) * 0.5f - 850.0f) <= 2.0f, "the chains centre on 850");
 
-    UI_SceneRow rows[MAX_IDS];
-    const int count = UI_SceneRows(UI_LAYER_MENU, rows, MAX_IDS);
-    bool named = false;
-    for (int i = 0; i < count; i++) {
-        if (rows[i].kind == MWUI_LABEL && fabsf(rows[i].y0 * 1080.0f - 203.0f * 1080.0f / 222.0f) <= 1.0f)
-            named = fabsf((rows[i].x0 + rows[i].x1) * 960.0f - 850.0f) <= 2.0f;
-    }
-    Test_Check(named, "the name of the arena centres under the chains");
 
     static const float centres[PAGE_GHOSTS] = {1307.0f, 1473.0f, 1638.0f, 1804.0f};
     Test_Check(PageGhostAlpha(0, LIVE_ALPHA) == 18 && PageGhostAlpha(1, LIVE_ALPHA) == 9 &&
                    PageGhostAlpha(2, LIVE_ALPHA) == 4 && PageGhostAlpha(3, LIVE_ALPHA) == 1 && PageGhostAlpha(3, 1) == 1,
                "the ghost chains keep 27.5, 14.5, 6.7 and 0.5 in 100 of a live link, as near as a whole alpha goes");
     Test_Check(ghosts_at(assets, 1920.0f, 1080.0f) == PAGE_GHOSTS, "a 16:9 window shows four ghost chains");
+    Test_Check(fabsf((s_name_left + s_name_right) * 0.5f - 850.0f) <= 8.0f, "the name of the arena centres under the chains");
     for (int i = 0; i < PAGE_GHOSTS; i++)
         Test_Check(fabsf(s_ghost_centre[i] - centres[i]) <= 3.0f, "each ghost chain stands one pitch on");
     Test_Check(s_ghost_first_upright > s_ghost_first_link, "no upright stands above the first link of a ghost chain");

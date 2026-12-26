@@ -29,6 +29,7 @@ typedef struct PortraitShape {
     float floor;  /* where the bust ends */
     float middle; /* the middle of the head across */
     float width;  /* the width of the head */
+    float left, right; /* the sides of the bust as far down as a bay shows it */
 } PortraitShape;
 
 /* The part of the picture a bay shows. */

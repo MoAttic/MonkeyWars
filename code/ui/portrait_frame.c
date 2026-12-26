@@ -17,6 +17,9 @@ static constexpr float RIM = 0.04f;
 static constexpr float TRIM = 0.15f, EMPTY = 1.0f / 3.0f;
 /* The heads a bay is tall, as the cartridge frames a fighter of a common build. */
 static constexpr float HEADS = 2.4f;
+/* A bust up to this many times as wide as its bay stands in the middle of it. A wider one is cut at the sides anyway, and there
+ * the head stands in the middle. */
+static constexpr float FITS = 1.15f;
 /* The share of the surface of a bust its head has at least, and how far from the axis its middle is at most, in panels. */
 static constexpr float HEAD_SHARE = 0.04f, HEAD_REACH = 1.0f / 3.0f;
 /* A bust that stands higher than its head by this share of its own height has no head of its own. Then this upper share of it
@@ -174,6 +177,23 @@ static bool read_edges(const Bust *bust, float left, float right, float *top, fl
 }
 
 /**
+ * Finds the sides of a bust as far down as a bay shows it.
+ * @param bust The bust.
+ * @param shape The shape, whose sides it writes.
+ */
+static void find_sides(const Bust *bust, PortraitShape *shape) {
+    const float end = fminf(shape->floor, shape->top + HEADS * (shape->chin - shape->top));
+    shape->left = shape->middle - 0.5f * shape->width;
+    shape->right = shape->middle + 0.5f * shape->width;
+    for (uint32_t i = 0; i < bust->count; ++i) {
+        if (bust->points[i].y <= end) {
+            shape->left = fminf(shape->left, bust->points[i].x);
+            shape->right = fmaxf(shape->right, bust->points[i].x);
+        }
+    }
+}
+
+/**
  * Takes the upper part of a bust for its head.
  * @param bust The bust.
  * @param axis The axis.
@@ -225,6 +245,7 @@ int Portrait_Measure(const PortraitPoint *points, uint32_t count, const uint16_t
         return MOTECH_ERR_NOT_FOUND;
     if (!(shape.width > 0.0f) || !(shape.chin > shape.top) || !(shape.floor > shape.top))
         return MOTECH_ERR_NOT_FOUND;
+    find_sides(&bust, &shape);
     *out = shape;
     return MOTECH_OK;
 }
@@ -232,7 +253,7 @@ int Portrait_Measure(const PortraitPoint *points, uint32_t count, const uint16_t
 int Portrait_Place(const PortraitShape *shape, float aspect, PortraitFrame *out) {
     if (!shape || !out || !isfinite(aspect) || !(aspect > 0.0f) || !(shape->width > 0.0f) || !isfinite(shape->width) ||
         !(shape->chin > shape->top) || !(shape->floor > shape->top) || !isfinite(shape->top) || !isfinite(shape->chin) ||
-        !isfinite(shape->floor) || !isfinite(shape->middle))
+        !isfinite(shape->floor) || !isfinite(shape->middle) || !isfinite(shape->left) || !isfinite(shape->right))
         return MOTECH_ERR_INVALID;
     const float body = (1.0f - RIM) * (shape->floor - shape->top);
     /* as tall as its heads, or less for a bust that ends sooner */
@@ -243,6 +264,13 @@ int Portrait_Place(const PortraitShape *shape, float aspect, PortraitFrame *out)
     const float height = fmaxf(tall, fminf(whole, least));
     /* the floor of the bay is over the end of the bust, never under it */
     const float bottom = shape->top + fminf(body, (1.0f - SKY) * height);
-    *out = (PortraitFrame){.x = shape->middle, .y = bottom - 0.5f * height, .height = height};
+    float middle = shape->middle;
+    const float across = height * aspect;
+    if (shape->right > shape->left && shape->right - shape->left <= FITS * across) {
+        /* on the middle of the bust, as far as the whole head stays inside */
+        const float room = fmaxf(0.5f * (across - shape->width) - SIDE * across, 0.0f);
+        middle += fminf(fmaxf(0.5f * (shape->left + shape->right) - middle, -room), room);
+    }
+    *out = (PortraitFrame){.x = middle, .y = bottom - 0.5f * height, .height = height};
     return MOTECH_OK;
 }

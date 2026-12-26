@@ -68,11 +68,11 @@ static bool near(float a, float b)
 }
 
 /** Checks what holds for every bust: the end of it never shows, and the free room over the head is there. */
-static void check_always(const PortraitShape *shape, PortraitFrame frame, const char *what)
+static void check_always(const PortraitShape *shape, PortraitFrame frame, float aspect, const char *what)
 {
     Test_Check(frame.y + 0.5f * frame.height <= shape->floor - RIM * (shape->floor - shape->top) + 1e-4f, what);
     Test_Check(shape->top - (frame.y - 0.5f * frame.height) >= SKY * frame.height - 1e-4f, what);
-    Test_Check(near(frame.x, shape->middle), what);
+    Test_Check(fabsf(frame.x - shape->middle) <= 0.5f * fmaxf(frame.height * aspect - shape->width, 0.0f) + 1e-4f, what);
 }
 
 /** A common build: the bay is 2.4 heads tall, and the jaw is a part of the head. */
@@ -88,7 +88,7 @@ static void check_common(void)
     Test_Check(near(shape.width, 0.07f) && near(shape.middle, AXIS + 0.015f), "the jaw widens the head");
     Test_Check(near(frame.height, 2.4f * 0.12f), "a bay is 2.4 heads tall");
     Test_Check(near(shape.top - (frame.y - 0.5f * frame.height), SKY * frame.height), "with the room over the head and no more");
-    check_always(&shape, frame, "a common build keeps the rules");
+    check_always(&shape, frame, NARROW, "a common build keeps the rules");
 }
 
 /** A bust that ends soon stands on the floor of the bay, whatever the width of the bay. */
@@ -101,8 +101,8 @@ static void check_short(void)
     const PortraitFrame narrow = frame_of(&bust, NARROW, &shape), wide = frame_of(&bust, 2.0f * NARROW, &shape);
     Test_Check(near(narrow.y + 0.5f * narrow.height, 0.36f - RIM * 0.18f), "a short bust stands on the floor, its ragged end under it");
     Test_Check(wide.height <= narrow.height && near(wide.height, (1.0f - RIM) * 0.18f / (1.0f - SKY)), "a wider bay shows it as large as its height allows");
-    check_always(&shape, narrow, "a short bust keeps the rules");
-    check_always(&shape, wide, "and in a wider bay");
+    check_always(&shape, narrow, NARROW, "a short bust keeps the rules");
+    check_always(&shape, wide, 2.0f * NARROW, "and in a wider bay");
 }
 
 /** A head wider than the bay loses a little at each side, only where the bay would else stand empty. */
@@ -115,7 +115,7 @@ static void check_wide_head(void)
     const PortraitFrame narrow = frame_of(&bust, NARROW, &shape), wide = frame_of(&bust, 8.0f * NARROW, &shape);
     Test_Check(near(narrow.height * NARROW, 0.7f * shape.width), "at most 15 percent goes at each side");
     Test_Check(wide.height * 8.0f * NARROW >= shape.width, "a bay with the room for it shows the whole head");
-    check_always(&shape, narrow, "a wide head keeps the rules");
+    check_always(&shape, narrow, NARROW, "a wide head keeps the rules");
 
     Boxes tall = {0};
     add(&tall, TORSO, 0.0f, 0.10f, 0.30f, 0.60f);
@@ -136,6 +136,20 @@ static void check_weapon(void)
     Test_Check(near(shape.top, 0.18f) && near(shape.width, 0.08f), "the weapon beside it does not count");
 }
 
+/** A bust that leans to one side stands in the middle of a bay that nearly holds it, and by its head in a narrower one. */
+static void check_lean(void)
+{
+    Boxes bust = {0};
+    PortraitShape shape;
+    add(&bust, TORSO, -0.03f, 0.24f, 0.30f, 0.70f);
+    add(&bust, HEAD, 0.0f, 0.06f, 0.18f, 0.30f);
+    const PortraitFrame narrow = frame_of(&bust, NARROW, &shape), wide = frame_of(&bust, 2.0f * NARROW, &shape);
+    Test_Check(near(shape.left, AXIS - 0.15f) && near(shape.right, AXIS + 0.09f), "the sides of the bust are found");
+    Test_Check(near(narrow.x, AXIS), "a bay it is far too wide for stands on the head");
+    Test_Check(near(wide.x, AXIS - 0.03f), "a bay that holds it stands on the whole");
+    check_always(&shape, wide, 2.0f * NARROW, "and the head stays inside");
+}
+
 /** A body with no head of its own takes its upper part for the head. */
 static void check_headless(void)
 {
@@ -145,7 +159,7 @@ static void check_headless(void)
     add(&bust, HEAD, 0.0f, 0.08f, 0.30f, 0.36f);   /* a mouth low on the body */
     const PortraitFrame frame = frame_of(&bust, NARROW, &shape);
     Test_Check(near(shape.top, 0.10f) && near(shape.chin, 0.10f + 0.38f * 0.40f), "the upper 38 percent are the head");
-    check_always(&shape, frame, "a body with no head keeps the rules");
+    check_always(&shape, frame, NARROW, "a body with no head keeps the rules");
 }
 
 /** Says what is refused, and that a refusal writes nothing. */
@@ -193,6 +207,7 @@ int main(void)
     check_short();
     check_wide_head();
     check_weapon();
+    check_lean();
     check_headless();
     check_refusals();
     return 0;

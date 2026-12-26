@@ -35,9 +35,7 @@ lint does not require one. Static functions follow the same rule.
 
 - Unit tests sit beside the code in `code/<subsys>/tests`, one `CMakeLists.txt` per subsystem, label `unit`. The
   template is `code/renderer/tests/CMakeLists.txt`.
-- End to end suites sit in `tests/e2e/<suite>`, label `e2e`. The runner suite adds the slice labels `e2e_menus`,
-  `e2e_gameplay`, `e2e_aspect`, `e2e_resolution`, `e2e_weapon_fire` and `e2e_weapon_detail`. Each but the last also has
-  a target, such as `e2e-menus`.
+- End to end suites sit in `tests/e2e/<suite>`, label `e2e`.
 - A test directory declares tests with `add_test` and sets no gate label. `cmake/test_discovery.cmake` adds the
   directory and appends the label.
 

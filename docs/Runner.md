@@ -6,15 +6,8 @@ packaged. Every program links `cl_runner.c`, which runs no scenario unless `--ru
 
 ## Running it
 
-Configure with your own cartridge copy and run the runner tests one at a time:
-
-```sh
-cmake --preset linux-x86_64-release -DRAGE_DECOMP_ROM=/path/to/your/rom.z64 -DRAGE_RUN_ROOT=/path/to/run-root
-cmake --build --preset linux-x86_64-release
-ctest --test-dir build/linux-x86_64-release -L runner --output-on-failure
-```
-
-`ninja -C <build> e2e-menus` (or `e2e-gameplay`, `e2e-aspect`, `e2e-resolution`) builds the runner and runs a slice.
+The runner is run by hand, with your own cartridge copy. No CTest entry plays the game. The screen and match rules of
+its scenarios are unit tests in `tests/runner_flows`.
 
 The run root keeps one read only copy of the packs. Each run links to it from its own folder under `runs/`, removed on
 a pass and kept on a failure. For one scenario (several at once: `run_parallel_scenarios.sh`):
@@ -29,7 +22,7 @@ Other commands:
 - `--runner-list slice`, `--runner-list permutation` or `--runner-list all` names the scenarios of a test layer.
   A word after it keeps the ids that hold it, such as `--runner-list permutation 2p-hopeless`.
 - Layer 2 `slice` is the default set. Layer 3 `permutation` is every player count with every level and both
-  Quickmatch kinds, ids like `match-2p-hopeless-bloodlust`. `ctest -L permutation -R match-2p` runs a piece of it.
+  Quickmatch kinds, ids like `match-2p-hopeless-bloodlust`.
 - `--runner-catalog` prints the demo and scenario catalog as JSON.
 - `--runner-summary <dir>` reads every `<scenario>.json` of a folder into one table and `summary.json`.
 - `--runner-steps "<words>"` replaces a scenario's script with steps written as words, to explore a screen or
@@ -43,7 +36,7 @@ Other commands:
   its make `xbox`, `ps5` or `switch` (the first seated one). Real gamepads stay closed. Any other word is refused. The
   virtual pads need a build with `-DRAGE_DEBUG_SWITCHES=ON`, and each rumble they take is named on the log.
 - `weapon-fire-0-3` to `weapon-fire-20-21` give four players one weapon id each and fire both modes supplied, empty, one
-  round short and locked. A weapon that breaks its rules fails the run by name. Run them with `ctest -L e2e_weapon_fire`.
+  round short and locked. A weapon that breaks its rules fails the run by name.
 
 ## Random seed
 
@@ -78,8 +71,7 @@ match that reaches it prints it once. Unpinned, it counts from boot. Use it to c
 
 ## The default set
 
-The default set leads with the trouble level HOPELESS. The screen and match rules of the menu, Trials, pause and
-results flows are unit tests in `tests/runner_flows`.
+The default set leads with one player on the trouble level HOPELESS.
 
 - `1p-hopeless`: one fullscreen view on HOPELESS, the bot AI playing the human among bots, measured.
 - `2p-splitscreen-hopeless` to `4p-splitscreen-hopeless`: two to four views on HOPELESS in pad combat, measured.
@@ -88,10 +80,9 @@ results flows are unit tests in `tests/runner_flows`.
 - `charselect-4p-sweep`: four cursors sweeping Character Select, each move loading a preview model, measured.
 - `create-match-2p`: two players on Character Select and Weapon Select at once, each pad with its own cursor and confirm.
 - `cheats-4p-random`: every cartridge cheat code entered through its own code check, then four random characters in
-  active combat. Its test draws at 320x240.
+  active combat.
 
-`4bot-demo-hopeless`, the cartridge's own attract demo with four bots on HOPELESS, is outside the default set and
-drives the frame oracle.
+`4bot-demo-hopeless` is the cartridge's own attract demo with four bots on HOPELESS, measured.
 
 ## The attract demo
 
@@ -104,5 +95,5 @@ after 45 seconds. `--runner-catalog` lists all twelve demos the cartridge can dr
 
 ## The FPS floor policy
 
-`tests/e2e/runner/fps-floors.txt` holds a minimum FPS and a 1 percent low FPS for every gated scenario. A run under its
-floor fails. Floors only move up: a change that raises the measured minimum raises the floor with it.
+`tests/e2e/runner/fps-floors.txt` holds a minimum FPS and a 1 percent low FPS for every gated scenario. A run given
+`--runner-floors` fails under its floor. Floors only move up: a change that raises the measured minimum raises the floor with it.

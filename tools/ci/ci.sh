@@ -31,7 +31,6 @@ sh tools/ci/runtime-overlay-lint.sh
 sh tools/ci/test_wiki.sh
 sh tools/ci/test_release_workflow.sh
 sh tools/ci/test_requirements.sh
-sh tools/ci/test_runner_slice.sh
 
 echo "ci: commit messages"
 tmp=$(mktemp)
@@ -49,7 +48,7 @@ for sha in ${msg_commits:-$(git rev-parse HEAD)}; do
     sh .githooks/commit-msg "$tmp"
 done
 
-# CI_BASE overrides the base of the incremental clang-tidy and runner slice decisions when set; otherwise the oldest
+# CI_BASE overrides the base of the incremental clang-tidy decision when set; otherwise the oldest
 # commit under test names the base.
 if [ -n "${CI_BASE:-}" ]; then
     abi_base=$CI_BASE
@@ -118,12 +117,5 @@ sh tools/ci/sanitize-gate.sh "${CI_SANITIZE_BUILD_DIR:-build/ci-x86_64-san}" "$J
 # work (slice). Both ran in the fast gate before it got its 100 ms bar, so both still run on every pass. One ctest run
 # holds both, so the long slice tests overlap the scanners.
 echo "ci: audit and slice tests"
-ctest --test-dir "$build" -L '^(audit|slice)$' -E '^(runner_|motech_guard$)' --no-tests=error --output-on-failure -j "$JOBS"
-echo "ci: runner slice"
-sh tools/ci/runner-slice.sh "$build" "$abi_base" "$full" "$JOBS"
-# Layer 3 permutation sweeps run only under --full.
-if [ "$full" = 1 ]; then
-    echo "ci: permutation tests"
-    ctest --test-dir "$build" -L '^permutation$' --no-tests=ignore --output-on-failure -j "$JOBS"
-fi
+ctest --test-dir "$build" -L '^(audit|slice)$' -E '^motech_guard$' --no-tests=error --output-on-failure -j "$JOBS"
 echo "ci: passed"

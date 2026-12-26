@@ -1,9 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The scenario runner's pure parts (code/client): the catalog against the cartridge's demo tables, the frame time
  * statistics and the floor policy, and the script player against a fake game that shows the screens a script waits on.
- *   test_runner <fps-floors.txt> <default scenario id>...
- * The ids are the ones tests/e2e/runner/CMakeLists.txt runs: they must be exactly the catalog's default set, and the policy
- * must hold a floor for each gated one. */
+ *   test_runner <fps-floors.txt>
+ * The policy must hold a floor for each gated scenario of the default set. */
 #include "cl_runner_catalog.h"
 #include "cl_runner_match.h"
 #include "cl_runner_script.h"
@@ -530,14 +529,8 @@ static void test_boss_step(void)
           "boss word outside kinds 12 to 15");
 }
 
-static void test_runner_list(const char *floors_path, int argc, char **ids)
+static void test_floors(const char *floors_path)
 {
-    int defaults = 0;
-    for (size_t i = 0; i < runner_scenario_count(); ++i) defaults += runner_scenario(i)->priority == 1;
-    CHECK(argc == defaults, "the runner list has %d ids, the catalog's default set %d", argc, defaults);
-    for (int i = 0; i < argc && i < defaults; ++i)
-        CHECK(!strcmp(ids[i], runner_scenario((size_t)i)->id), "runner id %d is %s, catalog %s", i, ids[i],
-              runner_scenario((size_t)i)->id);
     FILE *f = fopen(floors_path, "rb");
     CHECK(f != NULL, "floors %s", floors_path);
     if (!f) return;
@@ -659,7 +652,7 @@ static void test_seeds(void)
 
 /* Layer 3: the ids CMake registers are the catalog's permutation scenarios, in order, each a Quickmatch match of one
  * player count, level and kind, and none in the default set. */
-static void test_permutations(int argc, char **ids)
+static void test_permutations(void)
 {
     int perms = 0;
     int demos = 0;
@@ -670,22 +663,18 @@ static void test_permutations(int argc, char **ids)
             if (strncmp(s->id, "match-", 6) != 0) ++demos;
         }
     }
-    CHECK(argc == perms - demos, "CMake lists %d permutations, the catalog has %d", argc, perms - demos);
-    int seen = 0;
-    for (int i = 0; i < argc; ++i) {
-        const RunnerScenario *s = runner_scenario_find(ids[i]);
-        CHECK(s != NULL, "permutation %s is in the catalog", ids[i]);
-        if (!s) continue;
-        ++seen;
-        CHECK(runner_scenario_layer(s) == RUNNER_LAYER_PERMUTATION && !s->gated, "%s is a permutation", ids[i]);
+    CHECK(perms - demos == RUNNER_LEVELS * 2 * 4, "the catalog has %d permutations", perms - demos);
+    for (size_t i = 0; i < runner_scenario_count(); ++i) {
+        const RunnerScenario *s = runner_scenario(i);
+        if (runner_scenario_layer(s) != RUNNER_LAYER_PERMUTATION || strncmp(s->id, "match-", 6) != 0) continue;
+        CHECK(runner_scenario_find(s->id) == s && !s->gated, "%s is a permutation", s->id);
         CHECK(s->match.start == RUNNER_QUICKMATCH && s->match.humans >= 1 && s->match.humans <= 4 &&
                   (s->match.kind == 1 || s->match.kind == 2),
-              "%s match", ids[i]);
+              "%s match", s->id);
         char want[32];
         snprintf(want, sizeof want, "match-%dp", s->match.humans);
-        CHECK(!strncmp(ids[i], want, strlen(want)), "%s id names its player count", ids[i]);
+        CHECK(!strncmp(s->id, want, strlen(want)), "%s id names its player count", s->id);
     }
-    CHECK(seen == argc, "every permutation id found");
     /* Every level, player count and kind appears once. */
     int combos[RUNNER_LEVELS][5][3] = {{{0}}};
     for (size_t i = 0; i < runner_scenario_count(); ++i) {
@@ -895,23 +884,24 @@ static int play_arms(const RunnerScenario *s, int break_at, int seat, const Runn
 }
 
 /* The weapon check holds every weapon once, passes a game that keeps the rules and names the weapon that breaks one. */
-static void test_weapon_fire(int argc, char **ids)
+static void test_weapon_fire(void)
 {
     unsigned held = 0;
     RunnerScript script;
-    CHECK(argc == RUNNER_ARMS_SCENARIOS, "CMake lists %d weapon checks, the catalog has %d", argc, RUNNER_ARMS_SCENARIOS);
-    for (int i = 0; i < argc; ++i) {
-        const RunnerScenario *s = runner_scenario_find(ids[i]);
-        CHECK(s != NULL, "weapon check %s is in the catalog", ids[i]);
-        if (!s) continue;
-        CHECK(s->match.humans == RUNNER_HUMANS && !s->gated && s->priority == 2, "%s seats four players", ids[i]);
+    int checks = 0;
+    for (size_t i = 0; i < runner_scenario_count(); ++i) {
+        const RunnerScenario *s = runner_scenario(i);
+        if (strncmp(s->id, "weapon-fire-", 12) != 0) continue;
+        ++checks;
+        CHECK(s->match.humans == RUNNER_HUMANS && !s->gated && s->priority == 2, "%s seats four players", s->id);
         for (int seat = 0; seat < RUNNER_HUMANS; ++seat) {
             const int weapon = s->match.loadouts[seat];
-            CHECK(weapon >= 0 && weapon < RUNNER_WEAPONS, "%s seat %d weapon %d", ids[i], seat, weapon);
+            CHECK(weapon >= 0 && weapon < RUNNER_WEAPONS, "%s seat %d weapon %d", s->id, seat, weapon);
             if (weapon >= 0 && weapon < RUNNER_WEAPONS) held |= 1u << (unsigned)weapon;
         }
-        CHECK(play_arms(s, -1, 0, NULL, &script), "%s: %s", ids[i], script.failure);
+        CHECK(play_arms(s, -1, 0, NULL, &script), "%s: %s", s->id, script.failure);
     }
+    CHECK(checks == RUNNER_ARMS_SCENARIOS, "the catalog has %d weapon checks", checks);
     CHECK(held == (1u << (unsigned)RUNNER_WEAPONS) - 1, "every weapon is held, 0x%x", held);
     CHECK(!runner_weapon_needs(-1) && !runner_weapon_needs(RUNNER_WEAPONS), "no needs outside the weapons");
 
@@ -967,8 +957,8 @@ static void test_weapon_fire(int argc, char **ids)
 
 int main(int argc, char **argv)
 {
-    if (argc < 2) {
-        (void)fprintf(stderr, "usage: test_runner <fps-floors.txt> <default scenario id>...\n");
+    if (argc != 2) {
+        (void)fprintf(stderr, "usage: test_runner <fps-floors.txt>\n");
         return 2;
     }
     test_catalog();
@@ -981,18 +971,9 @@ int main(int argc, char **argv)
     test_script();
     test_screen_size_steps();
     test_boss_step();
-    /* The default ids, then the weapon checks after their word and the permutations after theirs. */
-    int fire = argc, perms = argc;
-    for (int i = 2; i < argc; ++i) {
-        if (!strcmp(argv[i], "--weapon-fire")) fire = i;
-        if (!strcmp(argv[i], "--permutations")) perms = i;
-    }
-    CHECK(fire < perms && perms < argc, "the weapon checks come before the permutations");
-    test_runner_list(argv[1], fire - 2, argv + 2);
-    if (fire < perms && perms < argc) {
-        test_weapon_fire(perms - fire - 1, argv + fire + 1);
-        test_permutations(argc - perms - 1, argv + perms + 1);
-    }
+    test_floors(argv[1]);
+    test_weapon_fire();
+    test_permutations();
     if (failures) (void)fprintf(stderr, "%d checks failed\n", failures);
     return failures != 0;
 }

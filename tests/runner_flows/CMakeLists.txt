@@ -22,3 +22,18 @@ foreach(flow create_match_one_bot create_match_options_back create_match_arena_b
     add_test(NAME flow_${flow} COMMAND test_runner_flows ${flow})
     set_tests_properties(flow_${flow} PROPERTIES LABELS unit TIMEOUT 10)
 endforeach()
+add_executable(test_match_flows test_match_flows.c)
+rw_warnings(test_match_flows)
+target_include_directories(test_match_flows PRIVATE "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}/tests")
+target_compile_definitions(test_match_flows PRIVATE NON_MATCHING VERSION_US_REV1 _LANGUAGE_C)
+target_compile_options(test_match_flows PRIVATE -w -Werror=incompatible-pointer-types -UNDEBUG
+    -idirafter "${PROJECT_SOURCE_DIR}/code/game/include")
+target_link_libraries(test_match_flows PRIVATE rw_engine m)
+target_link_options(test_match_flows PRIVATE -Wl,--allow-multiple-definition)
+foreach(flow match_1p_hopeless match_2p_hopeless match_3p_hopeless match_4p_hopeless match_4p_stronghold
+        console_2p_hopeless console_3p_cathedral demo_3bot_stronghold match_random_cast cheats_all_open levels_1p
+        levels_2p levels_3p levels_4p select_cursors select_take_back options_back options_links player_options_back
+        split_views)
+    add_test(NAME flow_${flow} COMMAND test_match_flows ${flow})
+    set_tests_properties(flow_${flow} PROPERTIES LABELS unit TIMEOUT 10)
+endforeach()

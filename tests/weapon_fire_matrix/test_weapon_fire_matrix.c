@@ -512,32 +512,57 @@ static void test_trigger_release(void)
     check(!Weapon_IsTriggerReleasedOrBlocked(&player.weapon, state, &player), "a held trigger with rounds");
 }
 
-int main(void)
+static void fires(int weapon)
 {
+    const Rounds *primary = &weapons[weapon].primary;
+    for (int computer = 0; computer < 2; ++computer) {
+        test_primary(weapon, computer, primary->slot == FREE ? 0 : FULL);
+        test_primary(weapon, computer, primary->need);
+    }
+}
+
+static void dry(int weapon)
+{
+    const Rounds *primary = &weapons[weapon].primary;
+    if (primary->slot == FREE) return; /* a blade needs no rounds */
+    for (int computer = 0; computer < 2; ++computer) {
+        test_dry_primary(weapon, computer, 0);
+        test_dry_primary(weapon, computer, primary->need - 1);
+    }
+}
+
+static void spun(int weapon)
+{
+    if (weapon == MINIGUN || weapon == EMACIATOR) test_spun_primary(weapon);
+}
+
+static void trigger(int weapon)
+{
+    if (weapon == RIFLE) test_trigger_release();
+}
+
+/** The behaviours, each run over every weapon. */
+static const struct {
+    const char *name;
+    void (*run)(int weapon);
+} behaviours[] = {
+    {"primary", fires},           {"dry", dry},         {"alternate", test_alternate}, {"locked", test_locked},
+    {"short", test_short},        {"stunned", test_stunned},
+    {"hidden_model", test_hidden_model},                {"spun", spun},                {"trigger", trigger},
+};
+
+int main(int argc, char **argv)
+{
+    Test_Check(argc == 2, "one behaviour is named");
     MoTechEngine *engine = motech_engine_create(nullptr);
     Test_Check(engine && Sys_CvarsRegister(motech_engine_cvars(engine)) == MOTECH_OK, "the options the weapons read");
     Sys_EngineBind(engine);
     test_inventory();
-    for (int weapon = 0; weapon < WEAPONS; ++weapon) {
-        const Rounds *primary = &weapons[weapon].primary;
-        for (int computer = 0; computer < 2; ++computer) {
-            test_primary(weapon, computer, primary->slot == FREE ? 0 : FULL);
-            test_primary(weapon, computer, primary->need);
-            if (primary->slot == FREE) continue; /* a blade needs no rounds */
-            test_dry_primary(weapon, computer, 0);
-            test_dry_primary(weapon, computer, primary->need - 1);
-        }
-        test_alternate(weapon);
-        test_locked(weapon);
-        test_short(weapon);
-        test_stunned(weapon);
-        test_hidden_model(weapon);
-    }
-    test_spun_primary(MINIGUN);
-    test_spun_primary(EMACIATOR);
-    test_trigger_release();
+    size_t at = 0;
+    while (at < sizeof behaviours / sizeof behaviours[0] && strcmp(argv[1], behaviours[at].name)) ++at;
+    Test_Check(at < sizeof behaviours / sizeof behaviours[0], "no behaviour of that name");
+    for (int weapon = 0; weapon < WEAPONS; ++weapon) behaviours[at].run(weapon);
     Sys_EngineBind(nullptr);
     motech_engine_destroy(engine);
-    printf("weapon_fire_matrix: ok, %d weapons\n", (int)WEAPONS);
     return 0;
 }

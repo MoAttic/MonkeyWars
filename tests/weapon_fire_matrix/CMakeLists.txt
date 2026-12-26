@@ -8,5 +8,7 @@ target_compile_definitions(test_weapon_fire_matrix PRIVATE NON_MATCHING VERSION_
 target_compile_options(test_weapon_fire_matrix PRIVATE -w -Werror=incompatible-pointer-types -UNDEBUG
     -idirafter "${PROJECT_SOURCE_DIR}/code/game/include")
 target_link_libraries(test_weapon_fire_matrix PRIVATE rw_engine)
-add_test(NAME weapon_fire_matrix COMMAND test_weapon_fire_matrix)
-set_tests_properties(weapon_fire_matrix PROPERTIES LABELS unit TIMEOUT 10)
+foreach(behaviour primary dry alternate locked short stunned hidden_model spun trigger)
+    add_test(NAME weapon_fire_${behaviour} COMMAND test_weapon_fire_matrix ${behaviour})
+    set_tests_properties(weapon_fire_${behaviour} PROPERTIES LABELS unit TIMEOUT 10)
+endforeach()

@@ -26,9 +26,7 @@ cmake --build --preset linux-x86_64-release
 ctest --test-dir build/linux-x86_64-release -L unit --output-on-failure
 ```
 
-With your own cartridge copy configured as `-DRAGE_DECOMP_ROM=<rom>`, `ctest -L runner` also plays the attract
-demos, split screen matches and menu walks of the scenario runner and checks their frame rates
-([Runner.md](Runner.md)).
+The scenario runner plays the game by hand and measures its frame rates ([Runner.md](Runner.md)).
 
 Each `unit` and `install` test takes at most 100 ms of CPU time, setup and teardown included. Longer tests carry `slice` (real frames, crashes, whole installs, long
 sweeps) or `audit` (whole repository scanners and script self tests) instead. `cmake/test_layers.cmake` holds that

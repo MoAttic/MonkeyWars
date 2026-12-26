@@ -1,0 +1,354 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* What a match seats and what the menu pages do on back, over the real game library: Quickmatch and the attract demo as
+ * a request seats them, the cursor and confirm of each seat on Character Select, the Options and Player Options pages, the
+ * cheats and the division of a window into two views. The screen stack, the sounds, the request queue, the match start and
+ * the character previews are stand ins that note their use. One behaviour a case. */
+#include <math.h>
+#include <string.h>
+
+#include "COMMON/LEVEL_GOAL.H"
+#include "COMMON/RUNTIME_DECLARATIONS.H"
+#include "COMMON/RUNTIME_GLOBALS.H"
+#include "COMMON/SHARED_GAMESLOT.H"
+#include "PORT/CHEATS.H"
+#include "PORT/FIGHTER_SEAT.H"
+#include "PORT/RUNNER_MATCH.H"
+#include "motech/status.h"
+#include "qcommon/com_rng.h"
+#include "qcommon/com_split.h"
+#include "sys/sys_cvars.h"
+#include "sys/sys_engine.h"
+#include "test_check.h"
+#include "ui/screens/options_rows.h"
+#include "ui/screens/players_state.h"
+#include "ui/screens/select_state.h"
+#include "ui/ui_screen.h"
+
+extern void Player_InitializeProfiles(void);
+extern int G_MenuOptionsAction(int owner, const MwuiAction *action);
+extern int G_MenuPlayersAction(int owner, const MwuiAction *action);
+extern int G_MenuSelectAction(int owner, const MwuiAction *action);
+extern void *g_characterSelectionMenu;
+
+enum { NOTICE_SCREEN = 25, LEVELS = 36 };
+
+/* ---- the stand ins */
+
+static int s_top = -1, s_opened = -1, s_closed = -1;
+static RunnerMatch s_request, s_seated;
+static int s_pending, s_noted, s_started, s_cheats, s_cheats_matched;
+static int s_chosen[UI_SELECT_PLAYERS], s_reopened = -1;
+
+int UI_ScreenTop(int layer) { return layer == UI_LAYER_MENU ? s_top : -1; }
+int UI_ScreenOpen(int owner)
+{
+    s_opened = owner;
+    return MOTECH_OK;
+}
+int UI_ScreenClose(int owner)
+{
+    s_closed = owner;
+    return MOTECH_OK;
+}
+int UI_ScreenRefresh(int owner)
+{
+    (void)owner;
+    return MOTECH_OK;
+}
+int S_EventPlay(uint32_t cue, const void *source, uint32_t *voice)
+{
+    (void)cue, (void)source, (void)voice;
+    return MOTECH_OK;
+}
+int Runner_TakeCheats(void) { return s_cheats; }
+void Runner_NoteCheats(int matched, int flags)
+{
+    (void)flags;
+    s_cheats_matched = matched;
+}
+int Runner_TakeMatch(int owner, RunnerMatch *match)
+{
+    (void)owner;
+    if (!s_pending) return 0;
+    s_pending = 0;
+    *match = s_request;
+    return 1;
+}
+void Runner_NoteMatch(const RunnerMatch *seated)
+{
+    s_seated = *seated;
+    ++s_noted;
+}
+void Stage_StartConfiguredMatch(void) { ++s_started; }
+int Options_Save(void) { return MOTECH_OK; }
+/* No level is loaded, so no character model stands in the world. */
+void *Scene_FindActorDefinition(void *world, int selection, int kind)
+{
+    (void)world, (void)selection, (void)kind;
+    return NULL;
+}
+void Players_CaptureCancel(void) {}
+bool Menu_PlayerIsChoosing(s32 player)
+{
+    (void)player;
+    return true;
+}
+int Menu_ChoosePlayerCharacter(s32 player, s32 character)
+{
+    s_chosen[player] = character;
+    return MOTECH_OK;
+}
+int Menu_ReopenPlayerCharacter(s32 player)
+{
+    s_reopened = player;
+    return MOTECH_OK;
+}
+
+/* ---- a request for a match, seated as the frontend seats it */
+
+static void game_up(void)
+{
+    static MoTechEngine *engine;
+    engine = motech_engine_create(nullptr);
+    Test_Check(engine && Sys_CvarsRegister(motech_engine_cvars(engine)) == MOTECH_OK, "the options a match reads");
+    Sys_EngineBind(engine);
+    Com_RngReseed(7);
+    Player_InitializeProfiles();
+    memset(&g_gameSettings, 0, sizeof g_gameSettings);
+}
+
+/* A request for humans people and the rest of four bots. A character of -1 is left to the draw. */
+static RunnerMatch quickmatch(int humans, int level, int kind)
+{
+    RunnerMatch match = {.start = RUNNER_QUICKMATCH, .humans = humans, .bots = 4 - humans, .level = level, .kind = kind, .skill = 2};
+    for (int i = 0; i < RUNNER_SEATS; ++i) match.characters[i] = match.loadouts[i] = -1;
+    return match;
+}
+
+static void request(const RunnerMatch *match)
+{
+    s_request = *match;
+    s_pending = 1;
+    s_noted = 0;
+    (void)Frontend_RunRunnerRequest(3);
+}
+
+static int seats(int locked)
+{
+    int count = 0;
+    for (int i = 0; i < RUNNER_SLOTS; ++i) {
+        const Shared_PlayerSettingsRecord *seat = &g_gameSettings.playerSettings[i];
+        count += seat->enabled == 1 && (seat->locked != 0) == locked;
+    }
+    return count;
+}
+
+static int seated_as(int humans, int bots, int level, int kind)
+{
+    return s_noted == 1 && seats(0) == humans && seats(1) == bots && g_selectedLevelId == level && g_currentResultMode.kind == kind;
+}
+
+static void seats_quickmatch(int humans, int level, int kind, const char *what)
+{
+    game_up();
+    const RunnerMatch match = quickmatch(humans, level, kind);
+    request(&match);
+    Test_Check(seated_as(humans, 4 - humans, level, kind), what);
+}
+
+static void match_1p_hopeless(void) { seats_quickmatch(1, 27, 2, "one person and three bots on Hopeless"); }
+static void match_2p_hopeless(void) { seats_quickmatch(2, 27, 2, "two people and two bots on Hopeless"); }
+static void match_3p_hopeless(void) { seats_quickmatch(3, 27, 2, "three people and one bot on Hopeless"); }
+static void match_4p_hopeless(void) { seats_quickmatch(4, 27, 2, "four people on Hopeless"); }
+static void console_2p_hopeless(void) { seats_quickmatch(2, 27, 2, "the Blood Lust match the console asked for"); }
+static void console_3p_cathedral(void) { seats_quickmatch(3, 4, 1, "the Frag Tag match the console asked for"); }
+
+static void match_4p_stronghold(void)
+{
+    game_up();
+    static const int cast[] = {1, 2, 4, 6};
+    RunnerMatch match = quickmatch(4, 33, 2);
+    memcpy(match.characters, cast, sizeof cast);
+    request(&match);
+    int right = seated_as(4, 0, 33, 2);
+    for (int i = 0; i < 4; ++i) right = right && Fighter_Number(&g_gameSettings.playerSettings[i]) == cast[i];
+    Test_Check(right, "four people on Stronghold as the characters asked for");
+}
+
+static void demo_3bot_stronghold(void)
+{
+    game_up();
+    RunnerMatch match = quickmatch(0, 33, 2);
+    match.start = RUNNER_ATTRACT;
+    match.bots = 3;
+    request(&match);
+    Test_Check(seats(0) + seats(1) == 3 && g_selectedLevelId == 33 && s_started == 1, "a three bot demo starts on Stronghold");
+}
+
+static void match_random_cast(void)
+{
+    game_up();
+    const RunnerMatch match = quickmatch(4, 27, 2);
+    request(&match);
+    int twins = 0;
+    for (int i = 0; i < 4; ++i)
+        for (int j = i + 1; j < 4; ++j) twins += s_seated.characters[i] == s_seated.characters[j];
+    Test_Check(s_noted == 1 && twins == 0, "four drawn characters are all different");
+}
+
+static void cheats_all_open(void)
+{
+    game_up();
+    s_cheats = 1;
+    (void)Frontend_RunRunnerRequest(3);
+    Test_Check(s_cheats_matched == CHEAT_COUNT, "every cheat of the game opens");
+}
+
+/* Every level and both Quickmatch kinds seat the match asked for. */
+static void every_level(int humans)
+{
+    game_up();
+    int wrong = 0;
+    for (int level = 0; level < LEVELS; ++level) {
+        for (int kind = 1; kind <= 2; ++kind) {
+            const RunnerMatch match = quickmatch(humans, level, kind);
+            request(&match);
+            wrong += !seated_as(humans, 4 - humans, level, kind);
+        }
+    }
+    Test_Check(wrong == 0, "every level and kind seats as asked");
+}
+
+static void levels_1p(void) { every_level(1); }
+static void levels_2p(void) { every_level(2); }
+static void levels_3p(void) { every_level(3); }
+static void levels_4p(void) { every_level(4); }
+
+/* ---- Character Select with several seats */
+
+static void select_up(void)
+{
+    static int page;
+    g_characterSelectionMenu = &page;
+}
+
+static void select_cursors(void)
+{
+    select_up();
+    for (int seat = 0; seat < UI_SELECT_PLAYERS; ++seat) {
+        const MwuiAction focus = {.kind = MWUI_ACT_FOCUS, .id = UI_SELECT_ID_CHARACTER_CELL + seat + 1, .seat = seat};
+        (void)G_MenuSelectAction(UI_SELECT_OWNER_CHARACTER, &focus);
+    }
+    int right = 1;
+    for (int seat = 0; seat < UI_SELECT_PLAYERS; ++seat) right = right && s_chosen[seat] == seat + 1;
+    Test_Check(right, "each cursor chooses the character of its own seat");
+}
+
+static void select_take_back(void)
+{
+    select_up();
+    const MwuiAction back = {.kind = MWUI_ACT_BACK, .seat = 1};
+    (void)G_MenuSelectAction(UI_SELECT_OWNER_CHARACTER, &back);
+    Test_Check(s_reopened == 1 && s_closed == -1, "back takes back the confirm of its own seat and keeps the page");
+}
+
+/* ---- the Options and Player Options pages */
+
+static const MwuiAction back = {.kind = MWUI_ACT_BACK};
+
+static void options_back(void)
+{
+    game_up();
+    int pages = 0, wrong = 0;
+    for (int owner = 0; owner < 30000; ++owner) {
+        if (!Options_PageFind(owner)) continue;
+        ++pages;
+        s_closed = -1;
+        wrong += G_MenuOptionsAction(owner, &back) != MOTECH_OK || s_closed != owner;
+    }
+    Test_Check(pages >= 5 && wrong == 0, "back closes every Options page");
+}
+
+static void options_links(void)
+{
+    game_up();
+    int links = 0, wrong = 0;
+    for (int owner = 0; owner < 30000; ++owner) {
+        const OptPage *page = Options_PageFind(owner);
+        for (int i = 0; page && i < page->count; ++i) {
+            if (page->rows[i].kind != OPT_ROW_LINK) continue;
+            const MwuiAction open = {.kind = MWUI_ACT_ACTIVATE, .id = i + 1};
+            ++links;
+            s_opened = -1;
+            wrong += G_MenuOptionsAction(owner, &open) != MOTECH_OK || s_opened != page->rows[i].target;
+        }
+    }
+    Test_Check(links > 0 && wrong == 0, "every link row opens its page");
+}
+
+static void player_options_back(void)
+{
+    static const int owners[] = {PLAYERS_SCREEN_HUB, PLAYERS_SCREEN_SELECT, PLAYERS_SCREEN_BINDINGS, PLAYERS_SCREEN_RESET,
+                                 PLAYERS_SCREEN_DEVICES};
+    int wrong = 0;
+    for (size_t i = 0; i < sizeof owners / sizeof owners[0]; ++i) {
+        s_closed = -1;
+        wrong += G_MenuPlayersAction(owners[i], &back) != MOTECH_OK || s_closed != owners[i];
+    }
+    Test_Check(wrong == 0, "back closes every Player Options page");
+}
+
+/* ---- two views share a window at every picture size */
+
+static void split_views(void)
+{
+    static const int sizes[][2] = {{2560, 1080}, {5120, 1440}, {1024, 768}, {1000, 1000}, {800, 1280},
+                                   {320, 240},   {1920, 1080}, {2560, 1440}, {3840, 2160}, {7680, 4320}};
+    static const int ports[] = {0, 1};
+    int wrong = 0;
+    for (size_t i = 0; i < sizeof sizes / sizeof sizes[0]; ++i) {
+        const float w = (float)sizes[i][0], h = (float)sizes[i][1];
+        Com_SplitSeatSurface surfaces[COM_SEAT_MAX] = {0};
+        for (int seat = 0; seat < COM_SEAT_MAX; ++seat) surfaces[seat] = (Com_SplitSeatSurface){0, w, h};
+        Com_SurfaceDivision division = {.width = w, .height = h, .ideal_cell_aspect = 4.0f / 3.0f, .count = 2};
+        Com_SplitRoute route;
+        Com_SurfaceTarget a, b;
+        if (Com_SplitApplyLayout(COM_SPLIT_LAYOUT_COLUMNS, 2, &division) != COM_SPLIT_OK ||
+            Com_SplitRouteViews(&route, division, surfaces, ports, 2, w, h, 4.0f / 3.0f) != COM_SPLIT_OK ||
+            Com_SplitTarget(&route, 0, &a) != COM_SPLIT_OK || Com_SplitTarget(&route, 1, &b) != COM_SPLIT_OK) {
+            ++wrong;
+            continue;
+        }
+        const float area = a.rect.width * a.rect.height + b.rect.width * b.rect.height;
+        wrong += a.rect.left < 0.0f || a.rect.top < 0.0f || b.rect.left + b.rect.width > w + 1.0f ||
+                 b.rect.top + b.rect.height > h + 1.0f || b.rect.left + 1.0f < a.rect.left + a.rect.width ||
+                 fabsf(area - w * h) > w + h;
+    }
+    Test_Check(wrong == 0, "two columns fill every window without overlap");
+}
+
+static const struct {
+    const char *name;
+    void (*run)(void);
+} flows[] = {
+#define FLOW(name) {#name, name}
+    FLOW(match_1p_hopeless), FLOW(match_2p_hopeless), FLOW(match_3p_hopeless), FLOW(match_4p_hopeless),
+    FLOW(match_4p_stronghold), FLOW(console_2p_hopeless), FLOW(console_3p_cathedral), FLOW(demo_3bot_stronghold),
+    FLOW(match_random_cast), FLOW(cheats_all_open), FLOW(levels_1p), FLOW(levels_2p), FLOW(levels_3p), FLOW(levels_4p),
+    FLOW(select_cursors), FLOW(select_take_back), FLOW(options_back), FLOW(options_links), FLOW(player_options_back),
+    FLOW(split_views),
+#undef FLOW
+};
+
+int main(int argc, char **argv)
+{
+    Test_Check(argc == 2, "one flow is named");
+    for (size_t i = 0; i < sizeof flows / sizeof flows[0]; ++i) {
+        if (!strcmp(argv[1], flows[i].name)) {
+            flows[i].run();
+            return 0;
+        }
+    }
+    Test_Check(false, "no flow of that name");
+    return 1;
+}

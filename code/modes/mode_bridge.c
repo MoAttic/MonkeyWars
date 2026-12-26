@@ -177,12 +177,13 @@ static void carry_out(const CPlayerPool *world, const MoTechGameEffect *effect) 
             Player_PlacePlayerForRound(player);
         }
         break;
+    /* The game asks G_GameModeWeapon whenever it hands out a weapon. */
     case MOTECH_GAME_EFFECT_LOADOUT:
-        break; /* the game asks G_GameModeWeapon whenever it hands out a weapon */
+    /* follow_arrow reads the object itself, which also holds what the match start did. */
     case MOTECH_GAME_EFFECT_OBJECT_HOME:
     case MOTECH_GAME_EFFECT_OBJECT_GIVE:
     case MOTECH_GAME_EFFECT_OBJECT_DROP:
-        break; /* follow_arrow reads the object itself, which also holds what the match start did */
+        break;
     default:
         G_Fatal("game mode %s: the game has no effect %u", g_mode_host.match.mode->id, effect->kind);
     }

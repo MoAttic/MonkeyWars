@@ -1496,7 +1496,7 @@ static bool video_init_masked(const char *title, int width, int height, Sys_Wind
     Sys_Log("video: creating the window");
     Sys_WindowPlan plan = {0};
     if (!Sys_WindowPlanFor(mode, &plan)) {
-        (void)snprintf(last_error, sizeof(last_error), "video: create window: no such window mode");
+        SDL_strlcpy(last_error, "video: create window: no such window mode", sizeof(last_error));
         return false;
     }
     if (!width && !height) {

@@ -12,6 +12,7 @@
 
 #include "../../../tests/test_check.h"
 #include "../../../tests/test_matrix.h"
+#include "../../../tests/test_text.h"
 #include "input/in_actions.h"
 #include "input/in_keymap.h"
 #include "input/in_life.h"
@@ -1023,7 +1024,7 @@ static void check_mode_options(UI_Assets *assets) {
     UI_SceneRow row, friends;
     for (int i = 0; i < TEAM_SELECT_OPTION_SWATCHES; i++) {
         char key[16];
-        (void)snprintf(key, sizeof key, "team/%d", i);
+        Test_Text(key, sizeof key, "team/%d", i);
         swatches[i] = (MoTechImage){128, 120, pixels};
         Test_Check(UI_AssetsAddImage(assets, key, &swatches[i]) == MOTECH_OK, "the swatches of the teams");
     }

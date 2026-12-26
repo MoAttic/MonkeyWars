@@ -647,7 +647,7 @@ static int slot_of(const char *key, const char *head) {
  * Answers the value of a rule of a mode: a time as minutes and seconds, where 0 is no limit, or the plain number.
  * @param options The rules.
  * @param slot The slot of the rule.
- * @return The words, or nullptr for a slot with no rule.
+ * @return The words, or nullptr for a slot with no rule or a value that does not fit.
  */
 static const char *rule_value(const MatchOptions *options, int slot) {
     static char values[MATCH_LIMIT_COUNT][24];
@@ -657,14 +657,13 @@ static const char *rule_value(const MatchOptions *options, int slot) {
     if (!options->rule[slot]) {
         return nullptr;
     }
-    if (kind != MOTECH_GAME_RULE_SECONDS && kind != MOTECH_GAME_RULE_HOLD_SECONDS) {
-        (void)snprintf(values[slot], sizeof values[slot], "%d", value);
-    } else if (value == 0) {
+    const bool time = kind == MOTECH_GAME_RULE_SECONDS || kind == MOTECH_GAME_RULE_HOLD_SECONDS;
+    if (time && value == 0) {
         return "OFF";
-    } else {
-        (void)snprintf(values[slot], sizeof values[slot], "%d:%02d", value / 60, value % 60);
     }
-    return values[slot];
+    const int length = time ? snprintf(values[slot], sizeof values[slot], "%d:%02d", value / 60, value % 60)
+                            : snprintf(values[slot], sizeof values[slot], "%d", value);
+    return length > 0 && (size_t)length < sizeof values[slot] ? values[slot] : nullptr;
 }
 
 /**

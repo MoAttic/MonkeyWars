@@ -18,6 +18,7 @@
 #include "../../code/ui/mwui_theme.h"
 #include "../../code/ui/screens/results_screens.h"
 #include "../../code/ui/screens/select_state.h"
+#include "../../code/ui/screens/team_select.h"
 #include "../../code/ui/screens/trials_screens.h"
 #include "../../code/ui/ui_screen.h"
 #include "in_test_support.h"
@@ -88,6 +89,17 @@ void G_SelectSnapshot(int owner, UI_SelectState *state) {
         state->open[i] = true;
         state->seat[i] = (UI_SelectSeat){.seated = true, .choosing = true, .costumes = 1};
         state->loadout[i] = (UI_SelectLoadout){.seated = true, .choosing = true};
+    }
+}
+
+/** Every player and three bots, dealt out to two teams. */
+void G_TeamSelectSnapshot(TeamSelectView *view) {
+    *view = (TeamSelectView){.fighters = (uint32_t)g_players + 3u, .teams = 2, .mode = "LAST STAND"};
+    for (uint32_t i = 0; i < view->fighters; ++i) {
+        const bool bot = i >= (uint32_t)g_players;
+        view->row[i] = (TeamSelectRow){.bot = bot,
+                                       .number = (bot ? i - (uint32_t)g_players : i) + 1u,
+                                       .team = i % 2u};
     }
 }
 

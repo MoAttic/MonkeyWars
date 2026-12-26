@@ -260,6 +260,21 @@ void Geometry_ModelAdopt(uint32_t key, Pack_Model *model) {
     *model = (Pack_Model){0};
 }
 
+void Geometry_ModelDrop(uint32_t key) {
+    pthread_mutex_lock(&s_lock);
+    GeometryEntry *entry = find_entry(key);
+    if (entry != NULL && entry->loaded) {
+        R_ModelRelease(entry->handle);
+        entry->handle = R_MODEL_INVALID;
+        Pack_ModelFree(&entry->pack);
+        entry->pack = (Pack_Model){0};
+        free(entry->flicker);
+        entry->flicker = NULL;
+        entry->loaded = false;
+    }
+    pthread_mutex_unlock(&s_lock);
+}
+
 bool Geometry_ModelHeld(uint32_t key) {
     pthread_mutex_lock(&s_lock);
     const GeometryEntry *entry = find_entry(key);

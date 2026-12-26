@@ -41,7 +41,8 @@ static FighterInput s_input;
 static int s_falls, s_sounds;
 static uint64_t s_rate;
 static CVector3 s_heard;
-static bool s_held;
+enum { CAST = 40 }; /* more characters than looks are kept loaded */
+static bool s_held[CAST];
 static float s_low[3], s_high[3];
 
 _Noreturn void G_Fatal(const char *format, ...) {
@@ -52,12 +53,11 @@ _Noreturn void G_Fatal(const char *format, ...) {
     exit(EXIT_FAILURE);
 }
 int Fighter_Number(const struct Shared_PlayerSettingsRecord *record) {
-    (void)record;
-    return PACK_CHARACTER_FIRST;
+    return PACK_CHARACTER_FIRST + record->look - 1;
 }
 const Pack_Character *Pack_CastByNumber(int number) {
     static const Pack_Character scout = {.pack = "fixture", .id = "scout"};
-    return number == PACK_CHARACTER_FIRST ? &scout : NULL;
+    return number >= PACK_CHARACTER_FIRST && number < PACK_CHARACTER_FIRST + CAST ? &scout : NULL;
 }
 int Pack_FighterLoad(const MoTechVfs *vfs, const Pack_Character *character, Pack_Fighter *out, char *why, size_t capacity) {
     (void)vfs, (void)character, (void)why, (void)capacity;
@@ -71,12 +71,15 @@ MoTechVfs *Geometry_ModelsVfs(void) {
     return NULL;
 }
 void Geometry_ModelAdopt(uint32_t key, struct Pack_Model *model) {
-    Test_Check(key == GEOMETRY_PACK_KEY + PACK_CHARACTER_FIRST && model != NULL, "the look takes its own model key");
-    s_held = true;
+    const uint32_t place = key - (GEOMETRY_PACK_KEY + PACK_CHARACTER_FIRST);
+    Test_Check(place < CAST && !s_held[place] && model != NULL, "the look takes its own model key");
+    s_held[place] = true;
 }
 bool Geometry_ModelHeld(uint32_t key) {
-    (void)key;
-    return s_held;
+    return s_held[key - (GEOMETRY_PACK_KEY + PACK_CHARACTER_FIRST)];
+}
+void Geometry_ModelDrop(uint32_t key) {
+    s_held[key - (GEOMETRY_PACK_KEY + PACK_CHARACTER_FIRST)] = false;
 }
 void Geometry_ModelBlockWrite(void *pack, uint32_t key) {
     memcpy(pack, &key, sizeof key);
@@ -255,6 +258,22 @@ int main(void) {
     g_gameFrameCounter++;
     Fighter_BodyOf(&player, &body);
     Test_Check(s_falls == 1, "a gibbed fighter gets no ragdoll");
+
+    /* One seat goes through the whole cast, as a player who flicks through it. */
+    player.health = 100;
+    player.roundResetWordB = 0;
+    for (int look = 2; look <= CAST; look++) {
+        record.look = (u16)look;
+        Fighter_Placed(&player);
+    }
+    int held = 0;
+    for (int i = 0; i < CAST; i++)
+        held += s_held[i];
+    Test_Check(s_held[CAST - 1], "the look that is worn stays loaded");
+    Test_Check(!s_held[1], "a look left long ago is dropped");
+    Test_Check(held <= 16, "the loaded looks have a bound");
     Fighter_Shutdown();
+    for (int i = 0; i < CAST; i++)
+        Test_Check(!s_held[i], "shutdown releases every model");
     return 0;
 }

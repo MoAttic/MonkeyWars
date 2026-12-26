@@ -70,6 +70,7 @@ typedef uint32_t Record[16];
 typedef struct Look {
     Pack_Fighter fighter;
     FighterRig *rig;
+    uint32_t used; /* the turn it was last asked for */
 } Look;
 
 /* One wearer: a player of the match or a bay of the menu. */
@@ -94,6 +95,10 @@ static const MoTechPhysicsApi *s_physics;
 static Look **s_looks;
 static size_t s_look_slots;
 static Seat s_seats[SEATS], s_bays[BAYS];
+/* The looks held loaded: one for every wearer and a few more, so a player who steps back does not wait for a load. */
+enum { LOOKS_KEPT = SEATS + BAYS + 4 };
+static size_t s_looks_loaded;
+static uint32_t s_look_turn;
 static FighterDolls *s_dolls;
 static uint32_t s_dolls_frame;
 
@@ -137,10 +142,40 @@ static void drop_look(int number) {
             drop_seat(seat);
     }
     if (look->rig != NULL) {
+        Geometry_ModelDrop(GEOMETRY_PACK_KEY + (uint32_t)number);
         FighterRig_Destroy(look->rig);
         Pack_FighterFree(&look->fighter);
+        s_looks_loaded--;
     }
     *look = (Look){0};
+}
+
+static bool worn(int number) {
+    for (int i = 0; i < SEATS + BAYS; ++i) {
+        const Seat *seat = i < SEATS ? &s_seats[i] : &s_bays[i - SEATS];
+        if (seat->pose != NULL && seat->number == number)
+            return true;
+    }
+    return false;
+}
+
+/* Drops the looks that nobody wears, the longest unused first, until one more fits. */
+static void make_room(void) {
+    while (s_looks_loaded >= LOOKS_KEPT) {
+        int oldest = -1;
+        uint32_t idle = 0;
+        for (size_t i = 0; i < s_look_slots; ++i) {
+            const Look *look = s_looks[i];
+            const int number = PACK_CHARACTER_FIRST + (int)i;
+            if (look != NULL && look->rig != NULL && !worn(number) && (oldest < 0 || s_look_turn - look->used > idle)) {
+                oldest = number;
+                idle = s_look_turn - look->used;
+            }
+        }
+        if (oldest < 0)
+            G_Fatal("Fighter: %zu looks are all worn", s_looks_loaded);
+        drop_look(oldest);
+    }
 }
 
 void Fighter_Bind(const MoTechAnimationApi *animation, const MoTechPhysicsApi *physics) {
@@ -172,9 +207,12 @@ static const Look *look_of(int number) {
         G_Fatal("Fighter: %d is no pack character", number);
     Look *look = look_slot(number);
     const uint32_t key = GEOMETRY_PACK_KEY + (uint32_t)number;
-    if (look->rig != NULL && Geometry_ModelHeld(key))
+    if (look->rig != NULL && Geometry_ModelHeld(key)) {
+        look->used = ++s_look_turn;
         return look;
+    }
     drop_look(number);
+    make_room();
     const Pack_Character *character = Pack_CastByNumber(number);
     if (character == NULL || s_animation == NULL)
         G_Fatal("Fighter: character %d has no pack or no animation plugin", number);
@@ -185,6 +223,8 @@ static const Look *look_of(int number) {
     if (look->fighter.joint_count > MOTECH_SKELETON_MAX_JOINTS || look->fighter.model.bone_count > look->fighter.joint_count)
         G_Fatal("Fighter: %s:%s has more bones than joints", character->pack, character->id);
     Geometry_ModelAdopt(key, &look->fighter.model);
+    look->used = ++s_look_turn;
+    s_looks_loaded++;
     return look;
 }
 

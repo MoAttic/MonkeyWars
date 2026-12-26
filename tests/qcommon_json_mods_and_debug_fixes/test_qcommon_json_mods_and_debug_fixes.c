@@ -274,7 +274,7 @@ static void tick_edges(void) {
 
 static void viewport_edges(void) {
     static const float sizes[][2] = {
-        {1, 1}, {1337, 777}, {419, 1999}, {(float)(1 << 24), 1}, {1, (float)(1 << 24)}};
+        {1, 1}, {1337, 777}, {419, 1999}, {16777216.0f, 1}, {1, 16777216.0f}};
     for (size_t s = 0; s < sizeof sizes / sizeof *sizes; ++s)
         for (int count = 1; count <= COM_SEAT_MAX; ++count) {
             const Com_SurfaceDivision spec = {.width = sizes[s][0],

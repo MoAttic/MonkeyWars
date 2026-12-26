@@ -67,7 +67,7 @@ static void check_grid(float width, float height, int count) {
 }
 
 static void test_viewport(void) {
-    const float most = (float)(1 << 24);
+    const float most = 16777216.0f;
     const float sizes[][2] = {{1, 1}, {1337, 777}, {419, 1999}, {most, 1}, {most, most}, {1, most}};
     for (size_t i = 0; i < sizeof sizes / sizeof sizes[0]; ++i)
         for (int count = 1; count <= COM_SEAT_MAX; ++count)

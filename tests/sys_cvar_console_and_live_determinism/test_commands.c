@@ -240,7 +240,7 @@ static uint64_t session(unsigned char poison) {
 
     Test_Check(Sys_CommandsRegister(engine, &hooks) == MOTECH_OK, "register");
     const size_t registered = motech_console_command_count(console);
-    Test_Check(registered == before + 25, "twenty five game commands");
+    Test_Check(registered == before + 26, "twenty six game commands");
     Test_Check(Sys_CommandsRegister(engine, &hooks) == MOTECH_ERR_CONTRACT &&
                    motech_console_command_count(console) == registered,
                "a second registration is refused");

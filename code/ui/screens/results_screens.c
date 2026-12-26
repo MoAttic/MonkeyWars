@@ -57,7 +57,7 @@ static constexpr float TABLE_Y = 36.0f;
 static constexpr float TABLE_H = 144.0f;
 static constexpr float STATUS_Y = 181.0f;
 static constexpr float STATUS_H = 9.0f;
-static constexpr float ACTION_Y = 190.0f;
+static constexpr float ACTION_Y = 187.0f;
 static constexpr float ACTION_H = 15.0f;
 static constexpr float LEVEL_Y = 211.0f;
 /** The words and pictures keep clear of both sides of the glass. */

@@ -2097,14 +2097,18 @@ int main(void)
     const MoTechImage picture = {8, 4, image_px};
     Test_Check(UI_AssetsAddImage(assets, "portrait", &picture) == MOTECH_OK, "a borrowed image is added under its key");
     Test_Check(UI_AssetsAddImage(assets, "portrait", &picture) == MOTECH_ERR_EXISTS, "a second add of a key is refused");
-    /* The pictures of the menu archive, which the mission tree and Badges draw. The medal socket has pixels of its own. */
+    /* The pictures of the menu archive, which the mission tree and Badges draw. The medal socket and the glow at the
+     * sides of a console's glass have pixels of their own. */
     static uint8_t socket_px[sizeof image_px];
     const MoTechImage socket = {8, 4, socket_px};
+    static uint8_t glow_px[sizeof image_px];
+    const MoTechImage glow = {8, 4, glow_px};
     for (int i = 0; i < 220; ++i) {
         char key[8];
         (void)snprintf(key, sizeof key, "%04d", i);
-        Test_Check(UI_AssetsAddImage(assets, key, strcmp(key, UI_ART_SOCKET) == 0 ? &socket : &picture) == MOTECH_OK,
-                   "a picture of the archive is added");
+        const bool side = strcmp(key, UI_ART_GLASS_LEFT) == 0 || strcmp(key, UI_ART_GLASS_RIGHT) == 0;
+        const MoTechImage *art_of_key = strcmp(key, UI_ART_SOCKET) == 0 ? &socket : side ? &glow : &picture;
+        Test_Check(UI_AssetsAddImage(assets, key, art_of_key) == MOTECH_OK, "a picture of the archive is added");
     }
     Test_Check(UI_AssetsImage(assets, "portrait") != nullptr && UI_AssetsImage(assets, "missing") == nullptr,
                "an image is found by its key");

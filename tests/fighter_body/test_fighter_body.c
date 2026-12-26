@@ -79,7 +79,7 @@ int Pack_FighterLoad(const MoTechVfs *vfs, const Pack_Character *character, Pack
         *out = (Pack_Fighter){0};
         return MOTECH_ERR_FORMAT;
     }
-    static R_Vertex top = {.position = {0, 1.8f, 0}}; /* a feather over the head */
+    static R_Vertex top = {.position = {0, 2.0432f, 0}}; /* a feather over the head */
     *out = (Pack_Fighter){.joint_count = JOINTS, .model = {.bone_count = JOINTS, .vertices = &top, .vertex_count = 1}};
     return MOTECH_OK;
 }
@@ -154,7 +154,7 @@ void FighterRig_Tag(const FighterRig *rig, const MoTechPose *joints, Pack_TagId 
     if (tag == PACK_TAG_WEAPON)
         out->position = (MoTechVec3){0.3f, 1.2f, 0.5f};
     if (tag == PACK_TAG_HEAD)
-        out->position = (MoTechVec3){0, 1.6f, 0.1f}; /* the nose, the second joint */
+        out->position = (MoTechVec3){0, 1.8432f, 0.1f}; /* the nose, the second joint */
 }
 int FighterDolls_Create(const MoTechPhysicsApi *api, FighterDolls **out) {
     (void)api;
@@ -282,7 +282,7 @@ static void check_bays(void) {
         const float *feet = &s_drawn[0][12], *nose = &s_drawn[1][12];
         float top[3], chest[3], waist[3], x, y, depth, feet_y, feet_depth;
         for (int k = 0; k < 3; k++) {
-            top[k] = feet[k] + (nose[k] - feet[k]) * (1.8f / 1.6f);
+            top[k] = feet[k] + (nose[k] - feet[k]) * (2.0432f / 1.8432f);
             chest[k] = feet[k] + (nose[k] - feet[k]) * (1.2f / 1.6f);
             waist[k] = feet[k] + (nose[k] - feet[k]) * (0.9f / 1.6f);
         }
@@ -322,7 +322,7 @@ static void check_preview(void) {
         Fighter_DrawPortrait(PACK_CHARACTER_FIRST, 0);
         const float *feet = &s_drawn[0][12], *nose = &s_drawn[1][12], *ahead = &s_drawn[0][8];
         for (int k = 0; k < 3; k++) {
-            top[k] = feet[k] + s_drawn[0][4 + k] * 1.8f + ahead[k] * 0.1f; /* over the nose */
+            top[k] = feet[k] + s_drawn[0][4 + k] * 2.0432f + ahead[k] * 0.1f; /* over the nose */
             side[k] = nose[k] + ahead[k];                                 /* a metre before it */
         }
         pixel_of(nose, w, h, &nose_x[i], &nose_y[i], &depth);

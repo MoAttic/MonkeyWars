@@ -2047,11 +2047,23 @@ static int draw_skins(const UI_Assets *assets, const MoTechRendererApi *r, const
     return MOTECH_OK;
 }
 
-/** The renderer the words of a folding pane draw through: every quad shrinks about the middle of the pane. */
+/** The renderer the bars and the words of a folding pane draw through: every draw shrinks about the middle of the pane. */
 typedef struct FoldedPane {
     const MoTechRendererApi *r;
     float cx, cy, x, y;
 } FoldedPane;
+
+/**
+ * Shrinks a rectangle about the middle of its pane.
+ * @return the rectangle in the fold
+ * @param pane the pane
+ * @param rect the rectangle at its full size
+ */
+static MoTechRect folded_rect(const FoldedPane *pane, MoTechRect rect)
+{
+    return (MoTechRect){pane->cx + (rect.x - pane->cx) * pane->x, pane->cy + (rect.y - pane->cy) * pane->y, rect.w * pane->x,
+                        rect.h * pane->y};
+}
 
 /**
  * Draws a quad where the fold of its pane puts it.
@@ -2063,11 +2075,24 @@ static int draw_folded_quad(void *self, const MoTechQuad *quad)
 {
     const FoldedPane *pane = self;
     MoTechQuad put = *quad;
-    put.dst.x = pane->cx + (quad->dst.x - pane->cx) * pane->x;
-    put.dst.y = pane->cy + (quad->dst.y - pane->cy) * pane->y;
-    put.dst.w = quad->dst.w * pane->x;
-    put.dst.h = quad->dst.h * pane->y;
+    put.dst = folded_rect(pane, quad->dst);
     return pane->r->draw_quad(pane->r->self, &put);
+}
+
+/**
+ * Draws a picture in nine parts where the fold of its pane puts it. Its borders fold with it.
+ * @return a MoTechStatus
+ * @param self the FoldedPane
+ * @param slice the picture
+ */
+static int draw_folded_slice(void *self, const MoTech9Slice *slice)
+{
+    const FoldedPane *pane = self;
+    MoTech9Slice put = *slice;
+    put.dst = folded_rect(pane, slice->dst);
+    put.dst_border = (MoTechInsets){slice->dst_border.left * pane->x, slice->dst_border.top * pane->y,
+                                    slice->dst_border.right * pane->x, slice->dst_border.bottom * pane->y};
+    return pane->r->draw_9slice(pane->r->self, &put);
 }
 
 /**
@@ -2097,6 +2122,7 @@ static int draw_folded(const UI_Assets *assets, const MoTechRendererApi *r, cons
         MoTechRendererApi through = *r;
         through.self = &pane;
         through.draw_quad = draw_folded_quad;
+        through.draw_9slice = draw_folded_slice;
         int status = draw_bars(assets, &through, scene, &boxes[i], end - i, scale);
         if (status == MOTECH_OK)
             status = draw_words(assets, &through, scene, &boxes[i], end - i, scale);

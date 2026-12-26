@@ -16,6 +16,10 @@ typedef struct {
 } Capture;
 
 static void test_parse_refusals(void) {
+    /* longer than any seat list entry may be */
+    static const char long_entry[] = "weapons=000000000000000000000000000000000000000000000000"
+                                     "000000000000000000000000000000000000000000000000"
+                                     "0000000000000000000000000000000000000000000000001";
     static const char *const bad[] = {
         "map",
         "=1",
@@ -41,10 +45,7 @@ static void test_parse_refusals(void) {
         "chars=,",
         "chars=19",
         "weapons=22",
-        /* longer than any seat list entry may be */
-        "weapons=000000000000000000000000000000000000000000000000"
-        "000000000000000000000000000000000000000000000000"
-        "0000000000000000000000000000000000000000000000001",
+        long_entry,
         "map=1\tmode=1",
     };
     Com_MatchSpec spec, before;

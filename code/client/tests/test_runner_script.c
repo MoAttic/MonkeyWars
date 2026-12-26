@@ -192,14 +192,7 @@ static void one_player_combat_is_the_bots(void) {
         }
     }
     Test_Check(piloted && scripted, "both kinds of combat ran");
-    static const char *const named[] = {"1p-hopeless",
-                                        "match-results-1p",
-                                        "trials-1p-win",
-                                        "trials-1p-cathedral-preview",
-                                        "trials-1p-boss-bastille",
-                                        "trials-1p-boss-mantid",
-                                        "trials-1p-boss-fight",
-                                        "trials-1p-boss-talset"};
+    static const char *const named[] = {"1p-hopeless", "menus"};
     for (size_t i = 0; i < sizeof named / sizeof named[0]; ++i) {
         const RunnerScenario *s = runner_scenario_find(named[i]);
         Test_Check(s && runner_match_bot_pilot(&s->match), named[i]);

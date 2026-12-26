@@ -56,7 +56,6 @@ const RunnerDemo *runner_demo(size_t index) { return index < runner_demo_count()
 #define TAP_A(note) {RUNNER_STEP_PRESS, P1, RUNNER_A, 0, 2, note}
 #define OWNER(owner, note) {RUNNER_STEP_OWNER, P1, 0, owner, WAIT, note}
 #define MATCH_ON(note) {RUNNER_STEP_MATCH, P1, 0, 1, LOAD, note}
-#define MATCH_OFF(note) {RUNNER_STEP_MATCH, P1, 0, 0, LOAD, note}
 #define IDLE(polls) {RUNNER_STEP_IDLE, P1, 0, 0, polls, "settle"}
 #define COMBAT(mask, polls, note) {RUNNER_STEP_COMBAT, mask, 0, 0, polls, note}
 #define MEASURE(combat, polls) {RUNNER_STEP_MEASURE, ALL, 0, combat, polls, "frame times"}
@@ -67,11 +66,6 @@ const RunnerDemo *runner_demo(size_t index) { return index < runner_demo_count()
  * game seated is the scenario's. The console takes the place of the runner's own START request. */
 #define CONSOLE(line) {RUNNER_STEP_CONSOLE, P1, 0, 0, 600, line}
 #define SEATED {RUNNER_STEP_SEATED, P1, 0, 0, LOAD, "the seated match is what the console asked for"}
-/* The size of the game's screen, remembered and then required again. The cartridge has a video mode switch of 20 frames,
- * so a screen that restores the mode through it has that long and a settle to be back. */
-#define SCREEN_MARK(note) {RUNNER_STEP_SCREEN_MARK, P1, 0, 0, 0, note}
-#define SCREEN_SAME(note) {RUNNER_STEP_SCREEN_SAME, P1, 0, 0, 240, note}
-
 /* The skipped intro boots straight to the main menu; its rows take input once its whoosh has played. */
 #define TO_MAIN_MENU                                                              \
     OWNER(RUNNER_OWNER_MAIN_MENU, "Main Menu"),                                  \
@@ -128,199 +122,6 @@ static const RunnerStep split_steps[] = {
     END,
 };
 
-/* Active combat, then the clock runs out through the cartridge's own time limit path, then the results and player stats
- * screens and back to the menu. */
-static const RunnerStep results_steps[] = {
-    TO_MAIN_MENU,
-    START_QUICKMATCH("Quickmatch match with a time limit"),
-    COMBAT(ALL, 300, "active combat"),
-    {RUNNER_STEP_END_ROUND, P1, 0, RUNNER_END_TIME_UP, 0, "the clock runs out"},
-    {RUNNER_STEP_COMBAT, ALL, 0, RUNNER_OWNER_RESULTS, LOAD, "until the time up ends the match"},
-    OWNER(RUNNER_OWNER_RESULTS, "Match Results"),
-    IDLE(60),
-    /* The focus starts on CONTINUE, which opens another match. QUIT stands to its right and returns immediately, so
-     * release A before the main menu takes input. */
-    PRESS(P1, RUNNER_DR, "from Continue to Quit"),
-    TAP_A("leave the results"),
-    MATCH_OFF("back to the frontend"),
-    OWNER(RUNNER_OWNER_MAIN_MENU, "a Quickmatch match returns to the Main Menu"),
-    IDLE(60),
-    PRESS(P1, RUNNER_DD, "to Multiplayer"),
-    PRESS(P1, RUNNER_DD, "to Player Stats"),
-    PRESS(P1, RUNNER_A, "open Player Stats"),
-    OWNER(RUNNER_OWNER_PLAYER_STATS, "Player Stats with this match counted"),
-    IDLE(60),
-    PRESS(P1, RUNNER_B, "leave the player stats"),
-    OWNER(RUNNER_OWNER_MAIN_MENU, "Main Menu"),
-    END,
-};
-
-/* Pause, resume from the pause menu, pause again into its options and back, then the confirmation it guards, whose
- * default answer keeps the match. The pause rows are Resume, Options, Next Match (the Skip Map row) and the confirmation,
- * because the Quickmatch match is a Quickmatch match and keeps that row. The options run in the
- * frontend's small video mode: the Pause Menu they return to, the match resumed from it and the next pause must all be
- * back at the match's screen size, or the pause panel and the match are drawn blown up. */
-static const RunnerStep pause_steps[] = {
-    TO_MAIN_MENU,
-    START_QUICKMATCH("Quickmatch match"),
-    COMBAT(ALL, 300, "active combat"),
-    PRESS(P1, RUNNER_START, "pause"),
-    OWNER(RUNNER_OWNER_PAUSE_ROOT, "Pause Menu"),
-    IDLE(40),
-    MEASURE(0, 300),
-    SCREEN_MARK("the match's screen size under the first Pause Menu"),
-    PRESS(P1, RUNNER_A, "Resume"),
-    MATCH_ON("play resumes"),
-    COMBAT(ALL, 200, "active combat after resume"),
-    PRESS(P1, RUNNER_START, "pause again"),
-    OWNER(RUNNER_OWNER_PAUSE_ROOT, "Pause Menu"),
-    IDLE(40),
-    DOWN,
-    OPEN(RUNNER_A, RUNNER_OWNER_OPTIONS, "Pause Options"),
-    IDLE(30),
-    OPEN(RUNNER_B, RUNNER_OWNER_PAUSE_ROOT, "back to the Pause Menu"),
-    SCREEN_SAME("the Pause Menu after its options, at the match's screen size"),
-    PRESS(P1, RUNNER_A, "Resume"),
-    OWNER(RUNNER_OWNER_NONE, "play resumes after the options"),
-    COMBAT(ALL, 200, "active combat after the options"),
-    SCREEN_SAME("the resumed match, at its own screen size"),
-    PRESS(P1, RUNNER_START, "pause a third time"),
-    OWNER(RUNNER_OWNER_PAUSE_ROOT, "Pause Menu"),
-    IDLE(40),
-    SCREEN_SAME("the next Pause Menu, at the match's screen size"),
-    DOWN, DOWN, DOWN,
-    TAP_A("open the pause menu confirmation"),
-    OWNER(RUNNER_OWNER_CONFIRM, "the pause menu confirmation"),
-    IDLE(40),
-    PRESS(P1, RUNNER_A, "its default answer keeps the match"),
-    MATCH_ON("still in the match"),
-    COMBAT(ALL, 200, "active combat after the pause menu"),
-    END,
-};
-
-/* One player Trials from the main menu through the profile (played without saving) and Character Select to the trial
- * catalog, whose rows are the level ids. */
-#define TO_TRIAL_CHARACTER_SELECT                                                                                  \
-    TO_MAIN_MENU,                                                                                                  \
-    IDLE(30),                                                                                                      \
-    OPEN(RUNNER_A, RUNNER_OWNER_TRIALS, "Trials"),                                                               \
-    OPEN(RUNNER_A, RUNNER_OWNER_PROFILE, "1 Player Trials profile"),                                             \
-    IDLE(60),                                                                                                      \
-    DOWN, IDLE(10), DOWN, IDLE(10), DOWN, IDLE(10), DOWN, IDLE(10), /* past the four slots to Continue */          \
-    PRESS(P1, RUNNER_A, "play without saving"),                                                                    \
-    OWNER(RUNNER_OWNER_CHARACTER_SELECT, "Trials Character Select"),                                              \
-    IDLE(40)
-#define TO_TRIAL_CATALOG                                                                                           \
-    TO_TRIAL_CHARACTER_SELECT,                                                                                     \
-    OPEN(RUNNER_A, RUNNER_OWNER_TRIAL_CATALOG, "Trial catalog")
-/* The presets of a trial differ by character, and the first character of the roster meets no boss on rows 9 and 22. The
- * second one meets every boss but the one of row 22, which the third one meets. The cursor starts on the portrait of the
- * first one. The second stands to its left and one down, the third above it. */
-#define TO_BOSS_CATALOG                                                                                            \
-    TO_TRIAL_CHARACTER_SELECT,                                                                                     \
-    PRESS(P1, RUNNER_DL, "left of the first character"), IDLE(20),                                                 \
-    PRESS(P1, RUNNER_DD, "down to the second character"), IDLE(20),                                                \
-    OPEN(RUNNER_A, RUNNER_OWNER_TRIAL_CATALOG, "Trial catalog")
-#define TO_AMPHITHEATER_CATALOG                                                                                    \
-    TO_TRIAL_CHARACTER_SELECT,                                                                                     \
-    PRESS(P1, RUNNER_DU, "up to the third character"), IDLE(20),                                                   \
-    OPEN(RUNNER_A, RUNNER_OWNER_TRIAL_CATALOG, "Trial catalog")
-/* The chosen trial opens its match notice (screen 25), and a press there starts it. */
-#define START_TRIAL(note)                                                                                          \
-    PRESS(P1, RUNNER_A, note),                                                                                     \
-    OWNER(RUNNER_OWNER_OPTIONS_TRANSITION, "Trial match notice"),                                                  \
-    IDLE(40),                                                                                                      \
-    PRESS(P1, RUNNER_A, "start the match")
-/* A step on the mission tree, whose cursor follows the links between the trials from the first one at the bottom. */
-#define TREE_UP PRESS(P1, RUNNER_DU, "the trial above"), IDLE(20)
-#define TREE_LEFT PRESS(P1, RUNNER_DL, "the trial on the left"), IDLE(20)
-#define TREE_RIGHT PRESS(P1, RUNNER_DR, "the trial on the right"), IDLE(20)
-/* The way to trial 9 up the middle of the tree: trials 2, 4, 13, 14 and 9. */
-#define TREE_TO_WAREHOUSE TREE_UP, TREE_UP, TREE_UP, TREE_UP, TREE_UP
-/* A boss trial: the level starts, the preset's boss opponent kind is placed, the boss fight runs in measured combat,
- * the first human wins the boss trial and the trial results open, then the results are left. */
-#define BOSS_FIGHT(level, kind)                                                                                    \
-    {RUNNER_STEP_LEVEL, P1, 0, level, LOAD, "the boss trial in play"},                                            \
-    {RUNNER_STEP_BOSS, P1, 0, kind, WAIT, "the boss encounter's opponent was placed"},                            \
-    COMBAT(P1, 200, "active combat against the boss"),                                                             \
-    {RUNNER_STEP_MEASURE, P1, 0, RUNNER_MEASURE_COMBAT, 300, "frame times against the boss"},                    \
-    {RUNNER_STEP_END_ROUND, P1, 0, RUNNER_END_WIN, 0, "the first human wins the trial"},        \
-    {RUNNER_STEP_COMBAT, P1, 0, RUNNER_OWNER_TRIAL_RESULTS, LOAD, "until the win ends the trial"},               \
-    OWNER(RUNNER_OWNER_TRIAL_RESULTS, "Trial Results"),                                                           \
-    IDLE(60),                                                                                                      \
-    PRESS(P1, RUNNER_A, "leave the results"),                                                                     \
-    MATCH_OFF("back to the frontend"),                                                                             \
-    IDLE(120),                                                                                                     \
-    END
-
-/* CATHEDRAL (row 4): the Bastille shield opponent, kind 12. */
-static const RunnerStep boss_bastille_steps[] = {
-    TO_BOSS_CATALOG,
-    TREE_UP, TREE_UP,
-    START_TRIAL("the CATHEDRAL trial"),
-    BOSS_FIGHT(RUNNER_LEVEL_CATHEDRAL, RUNNER_BOSS_BASTILLE),
-};
-
-/* WAREHOUSE (row 9): the Mantid, kind 13. */
-static const RunnerStep boss_mantid_steps[] = {
-    TO_BOSS_CATALOG,
-    TREE_TO_WAREHOUSE,
-    START_TRIAL("the WAREHOUSE trial"),
-    BOSS_FIGHT(RUNNER_LEVEL_WAREHOUSE, RUNNER_BOSS_MANTID),
-};
-
-/* AMPHITHEATER (row 22): the boss, kind 14. */
-static const RunnerStep boss_boss_steps[] = {
-    TO_AMPHITHEATER_CATALOG,
-    TREE_TO_WAREHOUSE, TREE_RIGHT, TREE_UP, TREE_UP, TREE_UP, TREE_LEFT,
-    START_TRIAL("the AMPHITHEATER trial"),
-    BOSS_FIGHT(RUNNER_LEVEL_AMPHITHEATER, RUNNER_BOSS_BOSS),
-};
-
-/* STARLIGHT (row 35): the Tal Set escort, kind 15. */
-static const RunnerStep boss_talset_steps[] = {
-    TO_BOSS_CATALOG,
-    TREE_TO_WAREHOUSE, TREE_LEFT, TREE_LEFT, TREE_UP, TREE_UP, TREE_UP, TREE_UP,
-    START_TRIAL("the STARLIGHT trial"),
-    BOSS_FIGHT(RUNNER_LEVEL_STARLIGHT, RUNNER_BOSS_TALSET),
-};
-
-/* The trial match, which the first human wins through the cartridge's score limit path, and the trial results. */
-static const RunnerStep trials_steps[] = {
-    TO_TRIAL_CATALOG,
-    START_TRIAL("the first trial"),
-    MATCH_ON("trial in play"),
-    COMBAT(P1, 200, "active combat"),
-    {RUNNER_STEP_END_ROUND, P1, 0, RUNNER_END_WIN, 0, "the first human wins the trial"},
-    {RUNNER_STEP_COMBAT, P1, 0, RUNNER_OWNER_TRIAL_RESULTS, LOAD, "until the win ends the trial"},
-    OWNER(RUNNER_OWNER_TRIAL_RESULTS, "Trial Results"),
-    IDLE(60),
-    PRESS(P1, RUNNER_A, "leave the results"),
-    MATCH_OFF("back to the frontend"),
-    OWNER(RUNNER_OWNER_TRIAL_CATALOG, "back on the trial map"),
-    IDLE(120),
-    END,
-};
-
-/* The CATHEDRAL trial on a fresh profile: its results open on the Results model preview (screen 18), which stays up until
- * it is left. Leaving it ends the match. Continue is already focused. */
-static const RunnerStep trials_cathedral_steps[] = {
-    TO_TRIAL_CATALOG,
-    TREE_UP, TREE_UP,
-    START_TRIAL("the CATHEDRAL trial"),
-    {RUNNER_STEP_LEVEL, P1, 0, RUNNER_LEVEL_CATHEDRAL, LOAD, "CATHEDRAL in play"},
-    COMBAT(P1, 200, "active combat"),
-    {RUNNER_STEP_END_ROUND, P1, 0, RUNNER_END_WIN, 0, "the first human wins the trial"},
-    {RUNNER_STEP_COMBAT, P1, 0, RUNNER_OWNER_TRIAL_RESULTS, LOAD, "until the win ends the trial"},
-    OWNER(RUNNER_OWNER_TRIAL_RESULTS, "Results model preview"),
-    IDLE(600),
-    OWNER(RUNNER_OWNER_TRIAL_RESULTS, "the reward model preview still drawn"),
-    TAP_A("continue to the trial catalog"),
-    MATCH_OFF("the match ends with its results"),
-    OWNER(RUNNER_OWNER_TRIAL_CATALOG, "back to the trial catalog"),
-    END,
-};
-
 /* Four players on Character Select, every cursor sweeping the roster: each move loads the next preview model. */
 static const RunnerStep charselect_steps[] = {
     TO_MAIN_MENU,
@@ -332,89 +133,6 @@ static const RunnerStep charselect_steps[] = {
     OPEN(RUNNER_A, RUNNER_OWNER_CHARACTER_SELECT, "4 player Character Select"),
     {RUNNER_STEP_MEASURE, ALL, RUNNER_DR, RUNNER_MEASURE_TAP, 600, "every cursor sweeps the roster"},
     OWNER(RUNNER_OWNER_CHARACTER_SELECT, "still on Character Select"),
-    END,
-};
-
-/* One player on Arena Select: the cursor flicks through every arena, then rests on each one until its live view shows. */
-static const RunnerStep arenaselect_steps[] = {
-    TO_MAIN_MENU,
-    DOWN,
-    OPEN(RUNNER_A, RUNNER_OWNER_MULTIPLAYER, "Multiplayer"),
-    DOWN,
-    OPEN(RUNNER_A, RUNNER_OWNER_PLAYER_COUNT, "Create Match player count"),
-    OPEN(RUNNER_A, RUNNER_OWNER_CHARACTER_SELECT, "1 player Character Select"),
-    IDLE(60),
-    OPEN(RUNNER_A, RUNNER_OWNER_WEAPON_SELECT, "Weapon Select"),
-    IDLE(60),
-    DOWN, IDLE(30), DOWN, IDLE(30), DOWN, IDLE(30), DOWN, IDLE(30), DOWN, IDLE(30), /* the five items, then OK */
-    OPEN(RUNNER_A, RUNNER_OWNER_SCENARIO_SETUP, "Arena Select on the Gauntlet"),
-    IDLE(60),
-    DOWN, IDLE(30),
-    {RUNNER_STEP_MEASURE, P1, RUNNER_DD, RUNNER_MEASURE_TAP, 36 * RUNNER_TAP_POLLS, "the cursor flicks through the arenas"},
-    {RUNNER_STEP_MEASURE, P1, RUNNER_DD, RUNNER_MEASURE_REST, 36 * RUNNER_REST_POLLS, "the cursor rests on every arena"},
-    OWNER(RUNNER_OWNER_SCENARIO_SETUP, "still on Arena Select"),
-    END,
-};
-
-/* Player Options and every page under it from the Pause Menu, then play goes on. The first press of Start may land in the
- * flight over the arena, which it only cuts short, so Start is tapped until the Pause Menu is up. */
-static const RunnerStep pause_player_options_steps[] = {
-    TO_MAIN_MENU,
-    START_QUICKMATCH("Quickmatch match"),
-    {RUNNER_STEP_ADVANCE, P1, RUNNER_START, RUNNER_OWNER_PAUSE_ROOT, WAIT, "Pause Menu"},
-    IDLE(40),
-    DOWN,
-    OPEN(RUNNER_A, RUNNER_OWNER_OPTIONS, "Pause Options"),
-    DOWN, DOWN,
-    PLAYER_OPTIONS_TREE,
-    OPEN(RUNNER_B, RUNNER_OWNER_PAUSE_ROOT, "back to the Pause Menu"),
-    PRESS(P1, RUNNER_A, "Resume"),
-    OWNER(RUNNER_OWNER_NONE, "play resumes"),
-    COMBAT(P1, 120, "active combat after Player Options"),
-    END,
-};
-
-/* Create Match for one player from the player count to a running match and back: a character, the weapons with the cursor on
- * each item, a Gauntlet head and then an arena with its live view, the options with the one bot made better, the Rumble Pak
- * notice, the match with that one bot, its results, and Continue to Arena Select, which leads back to the main menu. */
-static const RunnerStep create_match_steps[] = {
-    TO_MAIN_MENU,
-    DOWN,
-    OPEN(RUNNER_A, RUNNER_OWNER_MULTIPLAYER, "Multiplayer"),
-    DOWN,
-    OPEN(RUNNER_A, RUNNER_OWNER_PLAYER_COUNT, "Create Match player count"),
-    OPEN(RUNNER_A, RUNNER_OWNER_CHARACTER_SELECT, "1 player Character Select"),
-    PRESS(P1, RUNNER_DL, "another character"), IDLE(60),
-    OPEN(RUNNER_A, RUNNER_OWNER_WEAPON_SELECT, "Weapon Select"),
-    PRESS(P1, RUNNER_DR, "another item"), IDLE(60),
-    DOWN, IDLE(30), DOWN, IDLE(30), DOWN, IDLE(30), DOWN, IDLE(30), DOWN, IDLE(30), /* the four other items, then OK */
-    OPEN(RUNNER_A, RUNNER_OWNER_SCENARIO_SETUP, "Arena Select on the Gauntlet"),
-    IDLE(60),
-    DOWN, IDLE(30),
-    PRESS(P1, RUNNER_DD, "the second arena"),
-    IDLE(300), /* the live view loads its arena once the cursor rests */
-    OPEN(RUNNER_A, RUNNER_OWNER_MATCH_OPTIONS, "Match Options"),
-    PRESS(P1, RUNNER_DU, "to Bot Configuration"), IDLE(10),
-    PRESS(P1, RUNNER_DU, "to Bot Skill"), IDLE(10),
-    PRESS(P1, RUNNER_DR, "a better bot"), IDLE(30),
-    DOWN, IDLE(10), DOWN, IDLE(10),
-    OPEN(RUNNER_A, RUNNER_OWNER_OPTIONS_TRANSITION, "the Rumble Pak notice over Match Options"),
-    OPEN(RUNNER_B, RUNNER_OWNER_MATCH_OPTIONS, "back to Match Options"),
-    OPEN(RUNNER_A, RUNNER_OWNER_OPTIONS_TRANSITION, "the notice again"),
-    PRESS(P1, RUNNER_A, "start the match"),
-    MATCH_ON("the created match in play"),
-    {RUNNER_STEP_BOTS, P1, 0, 1, 0, "one bot, as Create Match deals it"},
-    COMBAT(P1, 200, "active combat"),
-    {RUNNER_STEP_END_ROUND, P1, 0, RUNNER_END_TIME_UP, 0, "the clock runs out"},
-    {RUNNER_STEP_COMBAT, P1, 0, RUNNER_OWNER_RESULTS, LOAD, "until the time up ends the match"},
-    OWNER(RUNNER_OWNER_RESULTS, "Match Results"),
-    IDLE(60),
-    TAP_A("Continue"),
-    MATCH_OFF("back to the frontend"),
-    OWNER(RUNNER_OWNER_SCENARIO_SETUP, "Continue returns to Arena Select"),
-    IDLE(120),
-    OPEN(RUNNER_B, RUNNER_OWNER_CHARACTER_SELECT, "back to Character Select"),
-    OPEN(RUNNER_B, RUNNER_OWNER_MAIN_MENU, "back to the Main Menu"),
     END,
 };
 
@@ -539,8 +257,6 @@ static_assert(sizeof((int[])SEATS(0, 0, 0, 0)) == sizeof(int[RUNNER_SEATS]), "SE
 
 static const RunnerScenario scenarios[] = {
     /* Default set: the trouble level first, the heaviest load of each player count. */
-    {"4bot-demo-hopeless", "Attract Demo with 4 Bots on Hopeless", "Cartridge attract demo, 4 bots on HOPELESS", RUNNER_SUITE_DEMO, 1, 1, 1,
-     ATTRACT(4, RUNNER_LEVEL_HOPELESS), demo_steps, "Main Menu, attract demo"},
     {"1p-hopeless", "1 Player Fullscreen on Hopeless", "1 player and 3 bots on HOPELESS, active combat", RUNNER_SUITE_DEMO, 1, 1, 1,
      QUICK(1, RUNNER_LEVEL_HOPELESS, NO_LIMIT, SEATS(0, 3, 8, 5)), split_steps, "Main Menu, 1 view"},
     {"2p-splitscreen-hopeless", "2 Player Split Screen on Hopeless", "2 players and 2 bots on HOPELESS, active combat", RUNNER_SUITE_DEMO, 1, 1, 1,
@@ -559,46 +275,9 @@ static const RunnerScenario scenarios[] = {
     {"charselect-4p-sweep", "Character Select with 4 Players", "4 players sweeping Character Select", RUNNER_SUITE_MENU, 1, 1, 1,
      QUICK(4, 0, NO_LIMIT, SEATS(-1, -1, -1, -1)), charselect_steps,
      "Multiplayer, Create Match player count, Character Select previews"},
-    {"arenaselect-1p-sweep", "Arena Select with 1 Player", "1 player sweeping Arena Select", RUNNER_SUITE_MENU, 1, 0, 1,
-     QUICK(1, 0, NO_LIMIT, SEATS(-1, -1, -1, -1)), arenaselect_steps,
-     "Create Match player count, Character Select, Weapon Select, Arena Select live views"},
-    {"create-match-1p", "Create Match with 1 Player", "1 player creating a match page by page", RUNNER_SUITE_MENU, 0, 0, 1,
-     QUICK(1, 0, NO_LIMIT, SEATS(-1, -1, -1, -1)), create_match_steps,
-     "Create Match player count, Character Select, Weapon Select, Arena Select, Match Options, Rumble Pak notice, the match "
-     "with one bot, Match Results, Arena Select"},
     {"create-match-2p", "Create Match with 2 Players", "2 players choosing at once, each with the own cursor", RUNNER_SUITE_MENU, 0, 0, 1,
      QUICK(2, 0, NO_LIMIT, SEATS(-1, -1, -1, -1)), create_match_2p_steps,
      "2 player Character Select and Weapon Select, Arena Select"},
-    {"match-results-1p", "Match Results and Player Stats", "1 player match to its time limit, Results and Player Stats", RUNNER_SUITE_GAMEPLAY, 0, 0, 1,
-     QUICK(1, 0, 1, SEATS(-1, -1, -1, -1)), results_steps, "time up, Match Results, Player Stats"},
-    {"trials-1p-win", "1 Player Trials Win", "1 Player Trials won through the score limit", RUNNER_SUITE_GAMEPLAY, 0, 0, 1,
-     QUICK(1, 0, NO_LIMIT, SEATS(-1, -1, -1, -1)), trials_steps,
-     "Trials, profile, Trials Character Select, trial catalog, trial win, Trial Results"},
-    {"trials-1p-cathedral-preview", "1 Player Trials Win on Cathedral with Results Model",
-     "1 Player Trials won on CATHEDRAL, its Results model preview", RUNNER_SUITE_GAMEPLAY,
-     0, 0, 1, QUICK(1, RUNNER_LEVEL_CATHEDRAL, NO_LIMIT, SEATS(-1, -1, -1, -1)), trials_cathedral_steps,
-     "trial catalog row 4, CATHEDRAL win, Results model preview with its reward model and badge after the match ends"},
-    {"trials-1p-boss-bastille", "1 Player Trials Boss Battle with the Bastille Shield on Cathedral",
-     "1 Player Trials CATHEDRAL, Bastille shield opponent (kind 12), boss combat and win", RUNNER_SUITE_GAMEPLAY, 1, 1, 1,
-     QUICK(1, RUNNER_LEVEL_CATHEDRAL, NO_LIMIT, SEATS(-1, -1, -1, -1)), boss_bastille_steps,
-     "trial catalog row 4, Bastille shield opponent, boss combat, trial win, Trial Results"},
-    {"trials-1p-boss-mantid", "1 Player Trials Boss Battle with the Mantid on Warehouse",
-     "1 Player Trials WAREHOUSE, Mantid opponent (kind 13), boss combat and win", RUNNER_SUITE_GAMEPLAY, 1, 1, 1,
-     QUICK(1, RUNNER_LEVEL_WAREHOUSE, NO_LIMIT, SEATS(-1, -1, -1, -1)), boss_mantid_steps,
-     "trial catalog row 9, Mantid opponent, boss combat, trial win, Trial Results"},
-    {"trials-1p-boss-fight", "1 Player Trials Boss Battle on Amphitheater",
-     "1 Player Trials AMPHITHEATER, boss opponent (kind 14), boss combat and win", RUNNER_SUITE_GAMEPLAY, 1, 1, 1,
-     QUICK(1, RUNNER_LEVEL_AMPHITHEATER, NO_LIMIT, SEATS(-1, -1, -1, -1)), boss_boss_steps,
-     "trial catalog row 22, boss opponent, boss combat, trial win, Trial Results"},
-    {"trials-1p-boss-talset", "1 Player Trials Boss Battle with the Tal Set Escort on Starlight",
-     "1 Player Trials STARLIGHT, Tal Set escort (kind 15), boss combat and win", RUNNER_SUITE_GAMEPLAY, 1, 1, 1,
-     QUICK(1, RUNNER_LEVEL_STARLIGHT, NO_LIMIT, SEATS(-1, -1, -1, -1)), boss_talset_steps,
-     "trial catalog row 35, Tal Set escort, boss combat, trial win, Trial Results"},
-    {"pause-4p", "Pause Menu and Pause Options with 4 Players", "4 player match, pause, resume, options and the confirmation", RUNNER_SUITE_GAMEPLAY, 1, 0, 1,
-     QUICK(4, 3, NO_LIMIT, SEATS(-1, -1, -1, -1)), pause_steps, "Pause Menu, Pause Options, confirmation"},
-    {"pause-player-options", "Player Options from the Pause Menu", "1 player match, pause, every page under Player Options",
-     RUNNER_SUITE_MENU, 0, 0, 1, QUICK(1, 3, NO_LIMIT, SEATS(-1, -1, -1, -1)), pause_player_options_steps,
-     "Pause Menu, Pause Options, Player Options, Select Players, Game Bindings, Reset Bindings, Input Devices"},
     {"cheats-4p-random", "Every Cheat Code with 4 Random Characters", "Every cheat code, 4 random characters", RUNNER_SUITE_GAMEPLAY, 1, 0, 1,
      QUICK(4, RUNNER_LEVEL_HOPELESS, NO_LIMIT, SEATS(-1, -1, -1, -1)), cheat_steps,
      "every cheat code, random characters, active combat"},
@@ -612,7 +291,9 @@ static const RunnerScenario scenarios[] = {
     {"console-demo-3bot-stronghold", "Console Demo with 3 Bots on Stronghold",
      "players 0, bots 3, map stronghold typed at the console", RUNNER_SUITE_DEMO, 0, 0, 1,
      ATTRACT(3, 33), console_demo_steps, "Main Menu, console, attract demo"},
-    /* The rest of the cartridge's demo space. */
+    /* The rest of the cartridge's demo space. The first one drives the frame oracle. */
+    {"4bot-demo-hopeless", "Attract Demo with 4 Bots on Hopeless", "Cartridge attract demo, 4 bots on HOPELESS", RUNNER_SUITE_DEMO, 1, 0, 2,
+     ATTRACT(4, RUNNER_LEVEL_HOPELESS), demo_steps, "Main Menu, attract demo"},
     {"demo-2bot-proving-grounds", "Attract Demo with 2 Bots on Proving Grounds", "Cartridge attract demo, 2 bots on PROVING GROUNDS", RUNNER_SUITE_DEMO, 1, 1, 2,
      ATTRACT(2, 0), demo_steps, "attract demo"},
     {"demo-3bot-grim-retreat", "Attract Demo with 3 Bots on Grim Retreat", "Cartridge attract demo, 3 bots on GRIM RETREAT", RUNNER_SUITE_DEMO, 1, 1, 2,

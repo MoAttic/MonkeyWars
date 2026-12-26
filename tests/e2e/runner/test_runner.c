@@ -95,7 +95,7 @@ static void test_catalog(void)
     }
     CHECK(!runner_scenario_find("no-such-scenario"), "unknown id");
     /* The trouble level leads, with every player count. */
-    CHECK(!strcmp(runner_scenario(0)->id, "4bot-demo-hopeless"), "first scenario");
+    CHECK(!strcmp(runner_scenario(0)->id, "1p-hopeless"), "first scenario");
     for (int humans = 1; humans <= 4; ++humans) {
         char id[40];
         if (humans == 1)
@@ -271,14 +271,29 @@ static void test_bots_step(void)
 
 static void test_script(void)
 {
-    /* The results scenario against the fake game runs to its end with one START and one match. */
-    const RunnerScenario *results = runner_scenario_find("match-results-1p");
-    CHECK(results != NULL, "results scenario");
-    if (!results) return;
+    /* A match run to its time limit and left from the results: one match asked for and no pause on the way. */
+    static const RunnerStep results_steps[] = {
+        {RUNNER_STEP_OWNER, 1, 0, RUNNER_OWNER_MAIN_MENU, 2400, "Main Menu"},
+        {RUNNER_STEP_START, 1, 0, 0, 0, "Quickmatch"},
+        {RUNNER_STEP_OWNER, 1, 0, RUNNER_OWNER_OPTIONS_TRANSITION, 2400, "match notice"},
+        {RUNNER_STEP_PRESS, 1, RUNNER_A, 12, 4, "start the match"},
+        {RUNNER_STEP_MATCH, 1, 0, 1, 6000, "match in play"},
+        {RUNNER_STEP_END_ROUND, 1, 0, RUNNER_END_TIME_UP, 0, "the clock runs out"},
+        {RUNNER_STEP_COMBAT, 0xF, 0, RUNNER_OWNER_RESULTS, 6000, "until the time up ends the match"},
+        {RUNNER_STEP_PRESS, 1, RUNNER_DR, 12, 4, "from Continue to Quit"},
+        {RUNNER_STEP_PRESS, 1, RUNNER_A, 0, 2, "leave the results"},
+        {RUNNER_STEP_OWNER, 1, 0, RUNNER_OWNER_MAIN_MENU, 2400, "Main Menu"},
+        {RUNNER_STEP_END, 0, 0, 0, 0, "end"},
+    };
+    const RunnerScenario *menus = runner_scenario_find("menus");
+    CHECK(menus != NULL, "menus scenario");
+    if (!menus) return;
+    RunnerScenario results = *menus;
+    results.steps = results_steps;
     RunnerScript script;
     RunnerPad pads[RUNNER_PADS];
     FakeGame game = {.view = {.owner = RUNNER_OWNER_MAIN_MENU, .match = 0, .level = -1}, .row = 1};
-    runner_script_begin(&script, results);
+    runner_script_begin(&script, &results);
     int starts_in_match = 0;
     for (int i = 0; i < 100000 && script.status == RUNNER_RUNNING; ++i) {
         runner_script_poll(&script, &game.view, pads);
@@ -289,13 +304,12 @@ static void test_script(void)
     CHECK(game.start_presses == 0 && game.requested == 1, "no title press %d, one match %d", game.start_presses,
           game.requested);
     CHECK(starts_in_match == 0, "combat never pauses");
-    CHECK(runner_script_visited(&script, RUNNER_OWNER_RESULTS) && runner_script_visited(&script, RUNNER_OWNER_PLAYER_STATS),
-          "results and stats visited");
+    CHECK(runner_script_visited(&script, RUNNER_OWNER_RESULTS), "results visited");
     CHECK(script.traced >= 5, "trace %zu", script.traced);
 
     /* A screen that never comes is a failure naming the step, not a hang. */
     FakeGame stuck = {.view = {.owner = RUNNER_OWNER_NONE, .match = 0, .level = -1}, .row = 1};
-    runner_script_begin(&script, results);
+    runner_script_begin(&script, &results);
     for (int i = 0; i < 100000 && script.status == RUNNER_RUNNING; ++i) runner_script_poll(&script, &stuck.view, pads);
     CHECK(script.status == RUNNER_FAILED && strstr(script.failure, "step 1") && strstr(script.failure, "timed out"),
           "timeout: %s", script.failure);
@@ -327,7 +341,7 @@ static void test_script(void)
         {RUNNER_STEP_ADVANCE, 1, RUNNER_A, RUNNER_OWNER_CHARACTER_SELECT, 400, "advance"},
         {RUNNER_STEP_END, 0, 0, 0, 0, "end"},
     };
-    RunnerScenario advance = *results;
+    RunnerScenario advance = results;
     advance.steps = advance_steps;
     RunnerView prompt = {.owner = RUNNER_OWNER_CHOICE, .level = -1};
     unsigned held = 0;
@@ -348,7 +362,7 @@ static void test_script(void)
         {RUNNER_STEP_MEASURE, 1, RUNNER_DD, RUNNER_MEASURE_REST, 3 * RUNNER_REST_POLLS, "rest"},
         {RUNNER_STEP_END, 0, 0, 0, 0, "end"},
     };
-    RunnerScenario sweep = *results;
+    RunnerScenario sweep = results;
     sweep.steps = sweep_steps;
     int swept = 0, longest = 0, gap = 0;
     held = 0;
@@ -398,7 +412,7 @@ static void test_script(void)
         {RUNNER_STEP_LEVEL, 1, 0, RUNNER_LEVEL_CATHEDRAL, 50, "CATHEDRAL"},
         {RUNNER_STEP_END, 0, 0, 0, 0, "end"},
     };
-    RunnerScenario level = *results;
+    RunnerScenario level = results;
     level.steps = level_steps;
     RunnerView playing = {.owner = RUNNER_OWNER_NONE, .match = 1};
     runner_script_begin(&script, &level);
@@ -415,24 +429,6 @@ static void test_script(void)
     runner_script_begin(&script, &level);
     for (int i = 0; i < 100 && script.status == RUNNER_RUNNING; ++i) runner_script_poll(&script, &playing, pads);
     CHECK(script.status == RUNNER_FAILED && strstr(script.failure, "timed out"), "level timeout: %s", script.failure);
-
-    /* The CATHEDRAL results scenario checks its level, waits on the Results model preview, and leaving it ends the match
-     * and opens the trial catalog. */
-    const RunnerScenario *cathedral = runner_scenario_find("trials-1p-cathedral-preview");
-    CHECK(cathedral && cathedral->priority == 1, "cathedral scenario in the default set");
-    if (cathedral) {
-        int level_step = 0, preview_waits = 0, match_off = 0, catalog_after = 0;
-        for (size_t k = 0; k < runner_scenario_steps(cathedral); ++k) {
-            const RunnerStep *st = &cathedral->steps[k];
-            level_step += st->kind == RUNNER_STEP_LEVEL && st->arg == RUNNER_LEVEL_CATHEDRAL;
-            preview_waits += st->kind == RUNNER_STEP_OWNER && st->arg == RUNNER_OWNER_TRIAL_RESULTS;
-            match_off += st->kind == RUNNER_STEP_MATCH && st->arg == 0 && preview_waits == 2;
-            catalog_after += st->kind == RUNNER_STEP_OWNER && st->arg == RUNNER_OWNER_TRIAL_CATALOG && preview_waits == 2;
-        }
-        CHECK(level_step == 1 && preview_waits == 2 && match_off == 1 && catalog_after == 1,
-              "cathedral steps: level %d, preview %d, match off %d, catalog %d", level_step, preview_waits, match_off,
-              catalog_after);
-    }
 
     /* Combat pads move, fire and differ from pad to pad, and never press START. */
     RunnerPad a, b;
@@ -453,123 +449,20 @@ static void test_script(void)
     CHECK(pitch == 0 && forward > 1000, "combat look polls %d, forward polls %d", pitch, forward);
 }
 
-/* A fake match with the cartridge's pause screens and video modes: an Expansion Pak match runs at 480x360, the tabbed
- * options switch to the frontend's 284x222, and a game that leaks leaves that mode behind when B goes back to the Pause
- * Menu, so the pause panel, the resumed match and every later pause are drawn at the small mode's scale. */
-typedef struct {
-    RunnerView view;
-    unsigned held;
-    int row;    /* the Pause Menu's focused row, 1 based: Resume, Options, Skip Map, the confirmation */
-    int leaks;  /* B out of the tabbed options keeps the small mode */
-    int opened; /* times the tabbed options opened */
-} FakePause;
-
-static void fake_pause_step(FakePause *g, RunnerScript *s, const RunnerPad pads[RUNNER_PADS])
+/* The screen size steps: a size marked, then required again, such as after the cartridge's own video mode switch. */
+static void test_screen_size_steps(void)
 {
-    const unsigned pressed = pads[0].buttons & ~g->held;
-    g->held = pads[0].buttons;
-    if (!g->view.match) {
-        if (s->match_requested && g->view.owner == RUNNER_OWNER_MAIN_MENU) {
-            s->match_requested = 0;
-            g->view.owner = RUNNER_OWNER_OPTIONS_TRANSITION;
-        } else if (g->view.owner == RUNNER_OWNER_OPTIONS_TRANSITION && bits_of(pressed, RUNNER_A)) {
-            g->view =(RunnerView){.owner = RUNNER_OWNER_NONE, .match = 1, .level = 3, .screen_w = 480, .screen_h = 360};
-        }
-        return;
-    }
-    switch (g->view.owner) {
-    case RUNNER_OWNER_NONE:
-        if (bits_of(pressed, RUNNER_START)) g->view.owner = RUNNER_OWNER_PAUSE_ROOT, g->row = 1;
-        break;
-    case RUNNER_OWNER_PAUSE_ROOT:
-        if (bits_of(pressed, RUNNER_DD)) ++g->row;
-        if (bits_of(pressed, RUNNER_A) && g->row == 1) g->view.owner = RUNNER_OWNER_NONE;
-        if (bits_of(pressed, RUNNER_A) && g->row == 2) {
-            g->view.owner = RUNNER_OWNER_OPTIONS;
-            g->view.screen_w = 284, g->view.screen_h = 222;
-            ++g->opened;
-        }
-        if (bits_of(pressed, RUNNER_A) && g->row == 4) g->view.owner = RUNNER_OWNER_CONFIRM;
-        break;
-    case RUNNER_OWNER_OPTIONS:
-        if (bits_of(pressed, RUNNER_B)) {
-            g->view.owner = RUNNER_OWNER_PAUSE_ROOT, g->row = 1;
-            if (!g->leaks) g->view.screen_w = 480, g->view.screen_h = 360;
-        }
-        break;
-    case RUNNER_OWNER_CONFIRM:
-        if (bits_of(pressed, RUNNER_A)) g->view.owner = RUNNER_OWNER_NONE;
-        break;
-    default:
-        break;
-    }
-}
-
-static void test_pause_screen_size(void)
-{
-    const RunnerScenario *pause = runner_scenario_find("pause-4p");
-    CHECK(pause && pause->priority == 1, "pause scenario in the default set");
-    if (!pause) return;
-    /* Its pictures are timed, and a run paced as fast as the host runs it presents almost none. */
-    CHECK(pause->speed == 1, "pause paced in real time, speed %d", pause->speed);
-    RunnerScript script;
-    RunnerPad pads[RUNNER_PADS];
-
-    /* A game that restores the match's video mode passes, through the tabbed options, a resume and a third pause. */
-    FakePause sound = {.view = {.owner = RUNNER_OWNER_MAIN_MENU, .match = 0, .level = -1, .screen_w = 284, .screen_h = 222}};
-    runner_script_begin(&script, pause);
-    int measured_polls = 0, measured_owner = -1;
-    for (int i = 0; i < 100000 && script.status == RUNNER_RUNNING; ++i) {
-        runner_script_poll(&script, &sound.view, pads);
-        fake_pause_step(&sound, &script, pads);
-        if (script.measuring) {
-            ++measured_polls;
-            measured_owner = sound.view.owner;
-        }
-    }
-    CHECK(script.status == RUNNER_PASSED, "pause with the mode restored: %s", script.failure);
-    /* The pause pictures are timed: a window opens while the Pause Menu holds. */
-    CHECK(measured_polls > 0 && measured_owner == RUNNER_OWNER_PAUSE_ROOT, "pause measured %d polls under owner %d",
-          measured_polls, measured_owner);
-    CHECK(sound.opened == 1 && runner_script_visited(&script, RUNNER_OWNER_OPTIONS) &&
-              runner_script_visited(&script, RUNNER_OWNER_CONFIRM),
-          "options opened %d", sound.opened);
-    CHECK(script.marked_w == 480 && script.marked_h == 360, "marked %dx%d", script.marked_w, script.marked_h);
-
-    /* A game that leaves the small mode behind fails on the Pause Menu it returns to, and the failure names both sizes. */
-    FakePause leaky = {.view = {.owner = RUNNER_OWNER_MAIN_MENU, .match = 0, .level = -1, .screen_w = 284, .screen_h = 222}, .leaks = 1};
-    runner_script_begin(&script, pause);
-    for (int i = 0; i < 100000 && script.status == RUNNER_RUNNING; ++i) {
-        runner_script_poll(&script, &leaky.view, pads);
-        fake_pause_step(&leaky, &script, pads);
-    }
-    CHECK(script.status == RUNNER_FAILED && leaky.opened == 1, "a leaked mode fails the scenario");
-    CHECK(strstr(script.failure, "284x222") && strstr(script.failure, "480x360") &&
-              strstr(script.failure, "after its options"),
-          "leak failure: %s", script.failure);
-    CHECK(leaky.view.owner == RUNNER_OWNER_PAUSE_ROOT, "it fails on the Pause Menu, owner %d", leaky.view.owner);
-
-    /* The scenario checks the size on the returned Pause Menu, in the resumed match and on the pause after it. */
-    int marks = 0, sames = 0, after_tabs = 0, tabs_seen = 0;
-    for (size_t k = 0; k < runner_scenario_steps(pause); ++k) {
-        const RunnerStep *st = &pause->steps[k];
-        tabs_seen += st->kind == RUNNER_STEP_OWNER && st->arg == RUNNER_OWNER_OPTIONS;
-        marks += st->kind == RUNNER_STEP_SCREEN_MARK && !tabs_seen;
-        sames += st->kind == RUNNER_STEP_SCREEN_SAME;
-        after_tabs += st->kind == RUNNER_STEP_SCREEN_SAME && tabs_seen;
-    }
-    CHECK(marks == 1 && sames == 3 && after_tabs == 3, "marks %d, sames %d, after the tabs %d", marks, sames, after_tabs);
-
-    /* A late restore inside the step's bound passes: the cartridge's own mode switch takes 20 frames. */
     static const RunnerStep late_steps[] = {
         {RUNNER_STEP_SCREEN_MARK, 1, 0, 0, 0, "mark"},
         {RUNNER_STEP_IDLE, 1, 0, 0, 5, "settle"},
         {RUNNER_STEP_SCREEN_SAME, 1, 0, 0, 30, "same"},
         {RUNNER_STEP_END, 0, 0, 0, 0, "end"},
     };
-    RunnerScenario late = *pause;
-    late.steps = late_steps;
+    static const RunnerScenario late = {.id = "late", .steps = late_steps};
+    RunnerScript script;
+    RunnerPad pads[RUNNER_PADS];
     RunnerView view = {.owner = RUNNER_OWNER_PAUSE_ROOT, .match = 1, .level = 3, .screen_w = 480, .screen_h = 360};
+    /* A late restore inside the step's bound passes: the cartridge's own mode switch takes 20 frames. */
     runner_script_begin(&script, &late);
     for (int i = 0; i < 100 && script.status == RUNNER_RUNNING; ++i) {
         view.screen_w = i >= 2 && i < 25 ? 284 : 480;
@@ -577,6 +470,15 @@ static void test_pause_screen_size(void)
         runner_script_poll(&script, &view, pads);
     }
     CHECK(script.status == RUNNER_PASSED && script.poll >= 25, "late restore: %s at poll %ld", script.failure, script.poll);
+    /* A size never restored fails, naming both. */
+    runner_script_begin(&script, &late);
+    for (int i = 0; i < 100 && script.status == RUNNER_RUNNING; ++i) {
+        view.screen_w = i >= 2 ? 284 : 480;
+        view.screen_h = i >= 2 ? 222 : 360;
+        runner_script_poll(&script, &view, pads);
+    }
+    CHECK(script.status == RUNNER_FAILED && strstr(script.failure, "284x222") && strstr(script.failure, "480x360"),
+          "leak failure: %s", script.failure);
 
     RunnerStep steps[8];
     int bad = -1;
@@ -594,7 +496,7 @@ static void test_boss_step(void)
         {RUNNER_STEP_BOSS, 1, 0, RUNNER_BOSS_BOSS, 50, "boss"},
         {RUNNER_STEP_END, 0, 0, 0, 0, "end"},
     };
-    const RunnerScenario *base = runner_scenario_find("trials-1p-win");
+    const RunnerScenario *base = runner_scenario_find("menus");
     CHECK(base != NULL, "base scenario");
     if (!base) return;
     RunnerScenario scenario = *base;
@@ -618,64 +520,6 @@ static void test_boss_step(void)
     runner_script_begin(&script, &scenario);
     for (int i = 0; i < 100 && script.status == RUNNER_RUNNING; ++i) runner_script_poll(&script, &view, pads);
     CHECK(script.status == RUNNER_FAILED && strstr(script.failure, "never came"), "boss timeout: %s", script.failure);
-
-    /* The four Trials boss scenarios: each starts its own level, waits for its opponent kind, measures the fight, wins
-     * through the score limit path and reaches the trial results, in that order. */
-    static const struct {
-        const char *id;
-        int level, kind;
-    } bosses[] = {
-        {"trials-1p-boss-bastille", RUNNER_LEVEL_CATHEDRAL, RUNNER_BOSS_BASTILLE},
-        {"trials-1p-boss-mantid", RUNNER_LEVEL_WAREHOUSE, RUNNER_BOSS_MANTID},
-        {"trials-1p-boss-fight", RUNNER_LEVEL_AMPHITHEATER, RUNNER_BOSS_BOSS},
-        {"trials-1p-boss-talset", RUNNER_LEVEL_STARLIGHT, RUNNER_BOSS_TALSET},
-    };
-    for (size_t b = 0; b < sizeof bosses / sizeof bosses[0]; ++b) {
-        const RunnerScenario *s = runner_scenario_find(bosses[b].id);
-        CHECK(s && s->priority == 1 && s->gated && s->suite == RUNNER_SUITE_GAMEPLAY, "%s in the default set", bosses[b].id);
-        if (!s) continue;
-        CHECK(s->match.level == bosses[b].level && s->match.humans == 1, "%s match", s->id);
-        int level_at = -1, boss_at = -1, measure_at = -1, win_at = -1, results_at = -1, boss_steps = 0;
-        const int count = (int)runner_scenario_steps(s);
-        for (int i = 0; i < count; ++i) {
-            const RunnerStep *step = &s->steps[i];
-            if (step->kind == RUNNER_STEP_LEVEL && step->arg == bosses[b].level) level_at = i;
-            if (step->kind == RUNNER_STEP_BOSS) {
-                boss_at = i;
-                boss_steps += step->arg == bosses[b].kind;
-            }
-            if (step->kind == RUNNER_STEP_MEASURE) measure_at = i;
-            if (step->kind == RUNNER_STEP_END_ROUND && step->arg == RUNNER_END_WIN) win_at = i;
-            if (step->kind == RUNNER_STEP_OWNER && step->arg == RUNNER_OWNER_TRIAL_RESULTS) results_at = i;
-        }
-        CHECK(boss_steps == 1, "%s waits for its kind %d", s->id, bosses[b].kind);
-        /* The presses on the mission tree follow the cartridge's links between the trials to the trial of the level. */
-        static const struct {
-            int from;
-            unsigned button;
-            int to;
-        } links[] = {
-            {0, RUNNER_DU, 2},   {2, RUNNER_DU, 4},   {4, RUNNER_DU, 13},  {13, RUNNER_DU, 14}, {14, RUNNER_DU, 9},
-            {9, RUNNER_DR, 15},  {15, RUNNER_DU, 16}, {16, RUNNER_DU, 19}, {19, RUNNER_DU, 20}, {20, RUNNER_DL, 22},
-            {9, RUNNER_DL, 27},  {27, RUNNER_DL, 31}, {31, RUNNER_DU, 32}, {32, RUNNER_DU, 33}, {33, RUNNER_DU, 34},
-            {34, RUNNER_DU, 35},
-        };
-        int trial = -1;
-        for (int i = 0; i < count; ++i) {
-            const RunnerStep *step = &s->steps[i];
-            if (step->kind == RUNNER_STEP_OWNER && step->arg == RUNNER_OWNER_TRIAL_CATALOG) trial = 0;
-            if (step->kind != RUNNER_STEP_PRESS || trial < 0) continue;
-            if (step->buttons == RUNNER_A) break;
-            int next = 1000; /* a press that follows no link */
-            for (size_t l = 0; l < sizeof links / sizeof links[0]; ++l)
-                if (links[l].from == trial && links[l].button == step->buttons) next = links[l].to;
-            trial = next;
-        }
-        CHECK(trial == bosses[b].level, "%s picks trial %d", s->id, trial);
-        CHECK(level_at >= 0 && level_at < boss_at && boss_at < measure_at && measure_at < win_at && win_at < results_at,
-              "%s order level %d boss %d measure %d win %d results %d", s->id, level_at, boss_at, measure_at, win_at,
-              results_at);
-    }
 
     RunnerStep steps[8];
     int bad = -1;
@@ -1135,7 +979,7 @@ int main(int argc, char **argv)
     test_stats();
     test_bots_step();
     test_script();
-    test_pause_screen_size();
+    test_screen_size_steps();
     test_boss_step();
     /* The default ids, then the weapon checks after their word and the permutations after theirs. */
     int fire = argc, perms = argc;

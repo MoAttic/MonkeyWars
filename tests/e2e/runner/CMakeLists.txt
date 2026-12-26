@@ -8,13 +8,10 @@ set(runner_dir "${PROJECT_SOURCE_DIR}/code/client")
 set(runner_floors "${CMAKE_CURRENT_SOURCE_DIR}/fps-floors.txt")
 # The catalog's default set in its own order; test_runner fails when the two differ.
 set(runner_default_scenarios
-    4bot-demo-hopeless 1p-hopeless 2p-splitscreen-hopeless 3p-splitscreen-hopeless 4p-splitscreen-hopeless
+    1p-hopeless 2p-splitscreen-hopeless 3p-splitscreen-hopeless 4p-splitscreen-hopeless
     4p-splitscreen-stronghold
-    menus charselect-4p-sweep arenaselect-1p-sweep create-match-1p create-match-2p match-results-1p trials-1p-win
-    trials-1p-cathedral-preview
-    trials-1p-boss-bastille trials-1p-boss-mantid trials-1p-boss-fight trials-1p-boss-talset
-    pause-4p pause-player-options cheats-4p-random console-quickmatch-2p-hopeless console-quickmatch-3p-cathedral
-    console-demo-3bot-stronghold)
+    menus charselect-4p-sweep create-match-2p cheats-4p-random console-quickmatch-2p-hopeless
+    console-quickmatch-3p-cathedral console-demo-3bot-stronghold)
 
 # Layer 3, permutation: every player count with every level and both Quickmatch kinds, ids match-<n>p-<level>-<kind>.
 # test_runner fails when this list and the catalog differ.
@@ -45,8 +42,7 @@ if(NOT TARGET monkeywars_runner)
     return()
 endif()
 # Slices of the default scenarios by what they exercise, as CTest labels e2e_menus and e2e_gameplay.
-set(runner_menu_scenarios menus charselect-4p-sweep arenaselect-1p-sweep create-match-1p create-match-2p pause-4p
-    pause-player-options cheats-4p-random
+set(runner_menu_scenarios menus charselect-4p-sweep create-match-2p cheats-4p-random
     console-quickmatch-2p-hopeless console-quickmatch-3p-cathedral)
 # Layer 2b, view: a menu run and a split screen match at unusual aspect ratios and at high resolution, as
 # <slug>:<width>x<height>. The picture size comes from the window, so these catch layout and scaling faults.
@@ -152,7 +148,7 @@ if(RAGE_DECOMP_ROM AND TARGET monkeywars_runner)
         endforeach()
     endforeach()
     # Layer 2c: low detail weapon model combinations alongside the high detail default.
-    foreach(scenario 1p-hopeless 4p-splitscreen-hopeless 4bot-demo-hopeless)
+    foreach(scenario 1p-hopeless 4p-splitscreen-hopeless)
         set(name runner_lowres_weapons_${scenario})
         add_test(NAME ${name} COMMAND ${runner_launch} --name ${name} --timeout 120 --
             --runner ${scenario} --runner-report "${runner_work}/${name}.json" --runner-floors "${runner_floors}"

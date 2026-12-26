@@ -6,14 +6,9 @@
 # host whose load moves single frame times a lot. A minimum floor of 1 FPS fails any frame over one second, and each
 # 1 percent low floor sits near half the slowest of four loaded runs, so host jitter does not fail a run and a stall
 # or a real slowdown does.
-4bot-demo-hopeless 1 2
 1p-hopeless 1 1.5
 2p-splitscreen-hopeless 1 2
 3p-splitscreen-hopeless 1 2
 4p-splitscreen-hopeless 0.5 1
 4p-splitscreen-stronghold 1 1.5
 charselect-4p-sweep 2 2.5
-trials-1p-boss-bastille 1 1
-trials-1p-boss-mantid 1 1
-trials-1p-boss-fight 1 1
-trials-1p-boss-talset 1 1

@@ -309,7 +309,7 @@ static void measured_run(const char *folder) {
 static void bot_pilot(void) {
     Test_Check(BOOT("--runner", "4p-splitscreen-hopeless") == -1 && !Runner_BotPilot(), "four humans");
     Test_Check(BOOT("--runner", "4bot-demo-hopeless") == -1 && !Runner_BotPilot(), "an attract demo");
-    Test_Check(BOOT("--runner", "trials-1p-boss-fight") == -1 && Runner_BotPilot(), "a one player boss trial");
+    Test_Check(BOOT("--runner", "menus") == -1 && Runner_BotPilot(), "a one player scenario");
     Test_Check(BOOT("--runner", "1p-hopeless") == -1 && Runner_BotPilot(), "one player");
 }
 

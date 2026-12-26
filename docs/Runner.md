@@ -35,8 +35,7 @@ Other commands:
 - `--runner-steps "<words>"` replaces a scenario's script with steps written as words, to explore a screen or
   author a new script without a rebuild. The words are listed in `cl_runner_script.h`.
   `mark` keeps the game's screen size and `same` fails unless the size is the marked one again.
-- The run logs every change of the game's screen size. `pause-4p` uses `mark` and `same` to catch a
-  video mode that leaks past the options.
+- The run logs every change of the game's screen size, which `mark` and `same` check.
 - `--runner-mode last-stand` plays the match of a scenario in another mode, by any name the `mode` command takes.
 - `--runner-speed 0` runs a scenario unpaced, as fast as the host runs it.
 - A run opens no real gamepad and no seat vibrates, whatever `in_vibration` or a seat's own row says.
@@ -79,32 +78,20 @@ match that reaches it prints it once. Unpinned, it counts from boot. Use it to c
 
 ## The default set
 
-The default set leads with the trouble level HOPELESS.
+The default set leads with the trouble level HOPELESS. The screen and match rules of the menu, Trials, pause and
+results flows are unit tests in `tests/runner_flows`.
 
-- `4bot-demo-hopeless`: the cartridge's own attract demo with four bots on HOPELESS, measured.
 - `1p-hopeless`: one fullscreen view on HOPELESS, the bot AI playing the human among bots, measured.
 - `2p-splitscreen-hopeless` to `4p-splitscreen-hopeless`: two to four views on HOPELESS in pad combat, measured.
 - `4p-splitscreen-stronghold`: four views on STRONGHOLD in pad combat, measured.
 - `menus`: every main menu entry and Options page and back.
 - `charselect-4p-sweep`: four cursors sweeping Character Select, each move loading a preview model, measured.
-- `arenaselect-1p-sweep`: one cursor flicking through every arena of Arena Select, then resting on each one until its live
-  view shows, measured.
-- `create-match-1p`: one player through Character Select, Weapon Select, Arena Select with its live view, Match Options
-  and the Rumble Pak notice into a match with one bot, then Match Results and Continue back to Arena Select.
 - `create-match-2p`: two players on Character Select and Weapon Select at once, each pad with its own cursor and confirm.
-- `match-results-1p`: the clock runs out, then Match Results, Quit to the Main Menu and Player Stats.
-- `trials-1p-win`: 1 Player Trials through the profile, Character Select and the trial catalog to a trial won through
-  the score limit and its results.
-- `trials-1p-cathedral-preview`: the CATHEDRAL trial (cell 5 of the trial map) won on a fresh profile, so its results open on the
-  Results model preview with the reward model and badge. The preview stays up until it is left, which ends the match
-  and opens the trial catalog.
-- `trials-1p-boss-bastille`, `-mantid`, `-fight` and `-talset`: the boss trials on CATHEDRAL, WAREHOUSE, AMPHITHEATER
-  and STARLIGHT (stage opponent kinds 12 to 15, placed by Stage_PlaceStageOpponents). Each waits for its kind, fights
-  measured, wins and leaves the results. The report's `boss` entry lists the kinds placed.
-- `pause-4p`: pause, resume, the pause tabbed options and the pause confirmation in a four player match.
-- `pause-player-options`: Player Options and every page under it from the Pause Menu of a one player match.
 - `cheats-4p-random`: every cartridge cheat code entered through its own code check, then four random characters in
   active combat. Its test draws at 320x240.
+
+`4bot-demo-hopeless`, the cartridge's own attract demo with four bots on HOPELESS, is outside the default set and
+drives the frame oracle.
 
 ## The attract demo
 

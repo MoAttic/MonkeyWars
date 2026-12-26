@@ -37,7 +37,7 @@ proof_build() {
         echo "proof_build: $arch configure unchanged, skipped"
     else
         launcher=
-        if command -v ccache >/dev/null 2>&1; then
+        if [ -z "${CMAKE_C_COMPILER_LAUNCHER:-}" ] && command -v ccache >/dev/null 2>&1; then
             launcher="-DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache"
         fi
         # A configure that fails leaves no stamp of an older one behind.

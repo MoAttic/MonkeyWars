@@ -244,14 +244,10 @@ void Menu_DrawCharacterPreviews(bool fighters) {
         if (!preview_fit((float)target_w, (float)target_h, cells, bays[i], &g_selectPreviewFit)) {
             continue; /* the target is so small that the bay holds no pixel */
         }
-        /* A pack character stands where the base body it plays as stands, so it takes the pull back of that row. */
-        f32 scale = portraits[i].model->pullScale;
-        f32 anchor = portraits[i].model->pullAnchor;
-        if (portraits[i].pack != 0) {
-            const s32 row = Key_FindKeyIndex(FIGHTER_BODY_CHARACTER);
-            scale = k_portrait_pull[row].scale;
-            anchor = k_portrait_pull[row].anchor;
-        }
+        /* A pack character is framed to its bay by its own size, so nothing pulls the camera back from it. */
+        const bool framed = portraits[i].pack != 0;
+        const f32 scale = framed ? 1.0f : portraits[i].model->pullScale;
+        const f32 anchor = framed ? 0.0f : portraits[i].model->pullAnchor;
         if (!preview_fit_pull_back(&g_selectPreviewFit, (float)target_w, (float)target_h, bays[i], scale, anchor)) {
             G_Fatal("the portrait of player %d has no framing: scale %f anchor %f", i, (double)scale, (double)anchor);
         }

@@ -5,9 +5,13 @@
 #include <string.h>
 
 #include "TYPES.H"
+#include "CAMERA/CAMERA_LENS.H"
+#include "COMMON/CHANNEL.H"
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/MULTIPLAYEROPTIONS.H"
+#include "COMMON/RUNTIME_GLOBALS.H"
 #include "COMMON/SHAREDPLAYER.H"
+#include "COMMON/TRIPLE.H"
 #include "COMMON/VECTOR4F.H"
 #include "COMMON/WORLD.H"
 #include "PORT/FIGHTER_BODY.H"
@@ -19,6 +23,8 @@
 #include "audio/s_events.h"
 #include "fighter/fighter_doll.h"
 #include "fighter/fighter_pose.h"
+#include "renderer/r_model.h"
+#include "ui/preview_fit.h"
 #include "test_check.h"
 
 enum { JOINTS = 2, DEATH_CUE = 70001 };
@@ -147,6 +153,8 @@ void FighterRig_Tag(const FighterRig *rig, const MoTechPose *joints, Pack_TagId 
     *out = (MoTechPose){{0, 1.2f, 0}, {0, 0, 0, 1}}; /* the chest */
     if (tag == PACK_TAG_WEAPON)
         out->position = (MoTechVec3){0.3f, 1.2f, 0.5f};
+    if (tag == PACK_TAG_HEAD)
+        out->position = (MoTechVec3){0, 1.6f, 0.1f}; /* the nose, the second joint */
 }
 int FighterDolls_Create(const MoTechPhysicsApi *api, FighterDolls **out) {
     (void)api;
@@ -201,6 +209,94 @@ void GraphU64_PackFixedMatrix(float *source, void *record) {
 }
 void Graphu64_UnpackFixedMatrix(float *matrix, void *record) {
     memcpy(matrix, record, 16 * sizeof *matrix);
+}
+
+/* ---- the bay of the menu: the real lens, a camera that looks along -z and a renderer that keeps what it is given ---- */
+
+int g_geometryFogEffectEnabled = 1;
+R_ModelState g_selectPreviewState;
+PreviewFit g_selectPreviewFit;
+Box g_menuModelPreviewLighting;
+/* The panels of the cartridge, in cells of the menu grid. */
+MenuScissorRect g_menuPlayerScissorRects[4] = {{18, 15, 52, 94}, {232, 15, 267, 94}, {18, 128, 52, 206}, {232, 128, 267, 206}};
+CharacterRosterRow g_frontendKeyEntries[17];
+static float s_view[16];
+static const float (*s_drawn)[16];
+
+s32 Key_FindKeyIndex(s32 key) {
+    return key;
+}
+void Graphu64_TransformPoint(void *matrix, void *inputPoint, void *transformedPoint) {
+    (void)matrix; /* the camera of the menu looks along -z */
+    memcpy(transformedPoint, inputPoint, sizeof(CVector3));
+}
+int R_ViewSet(int player, const float projection[16], const float modelview[16]) {
+    (void)player, (void)modelview;
+    memcpy(s_view, projection, sizeof s_view);
+    return MOTECH_OK;
+}
+void Combine_ConfigurePrimitiveRenderFlags(s32 flags) {
+    (void)flags;
+}
+void Geometry_InitializeModelRenderState(void) {
+}
+void Geometry_DrawModelResource(void **resource, void *matrix, s32 segment, void *lights, struct LitModel *lit, s32 variation) {
+    (void)resource, (void)segment, (void)lights, (void)lit, (void)variation;
+    s_drawn = matrix;
+}
+
+/* A point of the drawn model in pixels of the target, with its distance from the camera in depth. */
+static void pixel_of(const float *at, float width, float height, float *x, float *y, float *depth) {
+    float clip[4];
+    for (int k = 0; k < 4; k++)
+        clip[k] = s_view[k] * at[0] + s_view[4 + k] * at[1] + s_view[8 + k] * at[2] + s_view[12 + k];
+    *x = (clip[0] / clip[3] + 1.0f) * 0.5f * width;
+    *y = (1.0f - clip[1] / clip[3]) * 0.5f * height;
+    *depth = clip[3];
+}
+
+/* Draws the first character into every bay and checks that the bay shows it from over its head down to its waist. A fighter
+ * placed by the scale of a cartridge portrait stood under its bay, which cut all of it away. */
+static void check_bays(void) {
+    static struct ScreenMessageOwner owner;
+    static const float sizes[][2] = {{1920, 1080}, {1337, 777}, {419, 1999}, {20000, 10984}};
+    static const float lenses[] = {CAMERA_MENU_FOVY, 75.0f}; /* a page with the lens of the menus and one without it */
+    const float turns[4] = {160, 200, 160, 210};             /* as the roster table turns the base body */
+    memcpy(g_frontendKeyEntries[FIGHTER_BODY_CHARACTER].rotationY, turns, sizeof turns);
+    g_gameSession.players = &owner;
+    for (int i = 0; i < 4 * 2 * 4; i++) {
+        const int seat = i % 4;
+        const float w = sizes[i / 8][0], h = sizes[i / 8][1], lens = lenses[i / 4 % 2];
+        const MenuScissorRect *panel = &g_menuPlayerScissorRects[seat];
+        const MwuiRect cells = {(float)panel->left, (float)panel->top, (float)panel->right, (float)panel->bottom};
+        const float cell = fminf(w / PREVIEW_GRID_COLUMNS, h / PREVIEW_GRID_ROWS);
+        const MwuiRect bay = {cells.x0 * cell, cells.y0 * cell, cells.x1 * cell, cells.y1 * cell};
+        GameplayCamera *view = &owner.rendering;
+        view->fovY = lens;
+        view->aspect = 4.0f / 3.0f;
+        Camera_Perspective(view->viewProjection, NULL, lens, view->aspect, 16.0f, 7168.0f, 1.0f);
+        view->viewProjection[0] = -view->viewProjection[0]; /* the game shows x mirrored */
+        Test_Check(preview_fit(w, h, cells, bay, &g_selectPreviewFit), "the bay has pixels");
+        g_selectPreviewState.owner = (uint64_t)seat + 1;
+        s_drawn = NULL;
+        Fighter_DrawPortrait(PACK_CHARACTER_FIRST, seat);
+        Test_Check(s_drawn != NULL && g_geometryFogEffectEnabled == 1, "the bay draws the fighter");
+        const float *feet = &s_drawn[0][12], *nose = &s_drawn[1][12];
+        float top[3], waist[3], x, y, depth, feet_y, feet_depth;
+        for (int k = 0; k < 3; k++) {
+            top[k] = feet[k] + (nose[k] - feet[k]) * (1.75f / 1.6f);
+            waist[k] = feet[k] + (nose[k] - feet[k]) * (0.8f / 1.6f);
+        }
+        pixel_of(nose, w, h, &x, &y, &depth);
+        Test_Check(x > bay.x0 && x < bay.x1 && y > bay.y0 && y < 0.5f * (bay.y0 + bay.y1), "the head is in the upper half of its bay");
+        Test_Check(fabsf(x - 0.5f * (bay.x0 + bay.x1)) < 0.15f * (bay.x1 - bay.x0), "and in the middle of its width");
+        pixel_of(feet, w, h, &x, &feet_y, &feet_depth);
+        Test_Check(feet_y > bay.y1 && depth < feet_depth, "the feet are under the bay, and the face looks out of it");
+        pixel_of(top, w, h, &x, &y, &depth);
+        Test_Check(y > bay.y0, "the top of the head is not cut");
+        pixel_of(waist, w, h, &x, &y, &depth);
+        Test_Check(y > 0.5f * (bay.y0 + bay.y1) && y < bay.y1 + 0.05f * (bay.y1 - bay.y0), "the bay ends near the waist");
+    }
 }
 
 static bool stands_at(const float *matrix, float x, float y, float z) {
@@ -312,6 +408,7 @@ int main(void) {
     Fighter_Placed(&player);
     Test_Check(record.look == 0 && s_tries == 1, "a hidden character is not read again");
     Test_Check(Fighter_Ready(near), "a good look is ready");
+    check_bays();
     Fighter_Shutdown();
     for (int i = 0; i < CAST; i++)
         Test_Check(!s_held[i], "shutdown releases every model");

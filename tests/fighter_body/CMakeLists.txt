@@ -1,16 +1,18 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Where a pack character stands, what it holds and hears and when it falls: the real glue over a fake rig and renderer.
+# Where a pack character stands, in a match and in its bay of the menu, what it holds and hears and when it falls: the real
+# glue and the real lens over a fake rig and renderer.
+set(lens "${PROJECT_SOURCE_DIR}/code/game/src/CAMERA/CAMERA/CAMERA_LENS.c")
 foreach(part body ground)
     string(TOUPPER ${part} file)
     set(unit "${PROJECT_SOURCE_DIR}/code/game/src/FIGHTER/FIGHTER_${file}.c")
-    set_source_files_properties("${unit}" PROPERTIES
+    set_source_files_properties("${unit}" "${lens}" PROPERTIES
         INCLUDE_DIRECTORIES "${PROJECT_SOURCE_DIR}/code/game/include"
         COMPILE_OPTIONS "-w;${RAGE_ORIGINAL_C_WARNING_FLAGS}")
     set(name test_fighter_${part})
-    add_executable(${name} ${name}.c "${unit}")
+    add_executable(${name} ${name}.c "${unit}" "${lens}")
     target_include_directories(${name} PRIVATE "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}/tests")
     target_compile_definitions(${name} PRIVATE NON_MATCHING VERSION_US_REV1 _LANGUAGE_C)
-    # The game headers are older C than the test's own unit. The portrait is dropped with its section.
+    # The game headers are older C than the test's own unit. What a test does not call is dropped with its section.
     target_compile_options(${name} PRIVATE -w -Werror=incompatible-pointer-types -fno-strict-aliasing
         -ffunction-sections -fdata-sections -UNDEBUG -idirafter "${PROJECT_SOURCE_DIR}/code/game/include")
     if(RAGE_SANITIZERS)

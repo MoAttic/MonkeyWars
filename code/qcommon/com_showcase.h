@@ -54,6 +54,18 @@ Com_ShowcaseStep Com_ShowcaseAdvance(Com_Showcase *clock, Com_ShowcaseScene scen
 int Com_ShowcaseTitleAlpha(const Com_Showcase *clock, uint32_t frames_per_second);
 
 /**
+ * Says whether a bots only demo has run its time. A length asked for in seconds decides alone. Without one, a demo that
+ * passes its view from bot to bot runs until someone leaves it, and any other demo ends at its usual time.
+ * @param time Session time the demo has run.
+ * @param usual_end Session time the demo ends at when nothing is asked for.
+ * @param demo_seconds Seconds the demo lasts, or 0 when no length is asked for.
+ * @param view_seconds Seconds the view stays with one bot, or 0 when the view never passes.
+ * @param time_per_second Session time that passes in one second.
+ * @return true once the demo is over.
+ */
+bool Com_ShowcaseDemoEnds(float time, float usual_end, int demo_seconds, int view_seconds, float time_per_second);
+
+/**
  * Picks the seat after another in rising order, wrapping at the last.
  * @param seats One bit for every seat that can hold the view.
  * @param current The seat that holds it, 0 to 31.

@@ -13,13 +13,16 @@
 #include "COMMON/STATERECAT91.H"
 #include "COMMON/WORLD.H"
 #include "PORT/BOOT_MODES.H"
+#include "PORT/GAME_OPTIONS.H"
 #include "PORT/HUMAN_SEAT.H"
 #include "test_check.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 extern void DrawSessionWithAttractTimeout(void *session);
+extern void Session_DrawSessionWithRoundTimeout(GameSession *session);
 extern void HandleSessionTransitionInput(GameSession *session, s32 cancelTarget, s32 target);
 extern void UpdateGameMode(void *session);
 extern void Player_ResetPlayerForRound(void *player, s32 character);
@@ -51,8 +54,34 @@ short g_playerStateDialogGroups[8];
 static struct GameplayCamera s_view;
 static bool s_press, s_enter, s_skip;
 static int s_boots, s_ends, s_updates, s_brains, s_pilot;
+static int s_demoSeconds, s_viewCycle; /* g_demoSeconds and g_viewCycle */
+float g_gameClockTicksPerSecond = 15.0f;
 
 int Runner_BotPilot(void) { return s_pilot; }
+
+/* No engine runs. The two options the end of a demo reads come from the test, and any other name is refused. */
+MoTechEngine *Sys_Engine(void) { return nullptr; }
+MoTechCvarRegistry *motech_engine_cvars(MoTechEngine *engine)
+{
+    (void)engine;
+    return nullptr;
+}
+int Sys_CvarInt(const MoTechCvarRegistry *registry, const char *name, int *value)
+{
+    (void)registry;
+    if (strcmp(name, "g_demoSeconds") == 0)
+        *value = s_demoSeconds;
+    else if (strcmp(name, "g_viewCycle") == 0)
+        *value = s_viewCycle;
+    else
+        return MOTECH_ERR_NOT_FOUND;
+    return MOTECH_OK;
+}
+_Noreturn void G_Fatal(const char *format, ...)
+{
+    (void)fprintf(stderr, "settings_attract: the game stopped: %s\n", format);
+    exit(1);
+}
 
 unsigned char *SettingsStorage(void) { return (unsigned char *)&g_gameSettings; }
 
@@ -212,6 +241,36 @@ static void check_draw(void)
     Test_Check(left_for(session, FIRST_LOGO) && s_boots == 1, "the end of the attract run starts the boot over");
 }
 
+/** Draws the demo in play after a number of seconds and says whether it still runs. */
+static bool demo_runs(GameSession *session, f32 seconds, s32 buttons)
+{
+    session->transitionTime = seconds * g_gameClockTicksPerSecond;
+    g_combinedControllerProfile.buttons = buttons;
+    Session_DrawSessionWithRoundTimeout(session);
+    return session->mode == MATCH_MODE && g_gameSettings.counters.transitionActive == 1;
+}
+
+/** A demo in play ends after 45 seconds, one that passes its view runs on, and a length asked for decides alone. */
+static void check_demo(void)
+{
+    GameSession *session = start(MATCH_MODE, 1);
+    Test_Check(demo_runs(session, 45.0f, 0), "a plain demo runs for 45 seconds");
+    Test_Check(!demo_runs(session, 45.1f, 0) && left_for(session, FIRST_LOGO) && s_boots == 1,
+               "a plain demo starts the boot over after 45 seconds");
+
+    s_viewCycle = 10;
+    session = start(MATCH_MODE, 1);
+    Test_Check(demo_runs(session, 45.1f, 0) && demo_runs(session, 61.0f, 0) && demo_runs(session, 3600.0f, 0) && s_boots == 0,
+               "a demo that passes its view shows six bots for ten seconds each and runs on");
+    Test_Check(!demo_runs(session, 3600.0f, 1) && left_for(session, TITLE), "a button still ends it on the title");
+
+    s_demoSeconds = 60;
+    session = start(MATCH_MODE, 1);
+    Test_Check(demo_runs(session, 60.0f, 0), "a demo of 60 seconds runs its length");
+    Test_Check(!demo_runs(session, 60.1f, 0) && left_for(session, FIRST_LOGO), "a demo of 60 seconds ends after it");
+    s_demoSeconds = s_viewCycle = 0;
+}
+
 /** The enter press of a played match is taken and the one of an attract run is left. */
 static void check_input(void)
 {
@@ -320,6 +379,7 @@ static void check_pilot(void)
 int main(void)
 {
     check_draw();
+    check_demo();
     check_input();
     check_update();
     check_players();

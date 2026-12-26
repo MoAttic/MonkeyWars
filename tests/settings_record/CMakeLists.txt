@@ -13,7 +13,8 @@ set(attract_units "${game}/ENGINE/GAMEFLOW/DRAWSESSIONWITHATTRACTTIMEOUT.c" "${g
 set_source_files_properties(${attract_units} PROPERTIES
     INCLUDE_DIRECTORIES "${PROJECT_SOURCE_DIR}/code/game/include"
     COMPILE_OPTIONS "-w;${RAGE_ORIGINAL_C_WARNING_FLAGS}")
-add_executable(test_settings_attract test_settings_attract.c ${attract_units})
+add_executable(test_settings_attract test_settings_attract.c ${attract_units}
+    "${PROJECT_SOURCE_DIR}/code/qcommon/com_showcase.c")
 target_link_libraries(test_settings_attract PRIVATE motech_core motech_render m)
 target_compile_options(test_settings_attract PRIVATE -fno-strict-aliasing -ffunction-sections -fdata-sections)
 target_link_options(test_settings_attract PRIVATE -Wl,--gc-sections)

@@ -75,6 +75,19 @@ static void check_seats(void) {
     check(Com_ShowcaseNextSeat(0, 2) == -1, "no seat answers none");
 }
 
+/** A demo ends at its usual time, at the length asked for, or never while the view passes from bot to bot. */
+static void check_demo(void) {
+    check(!Com_ShowcaseDemoEnds(675.0f, 675.0f, 0, 0, 15.0f) && Com_ShowcaseDemoEnds(675.5f, 675.0f, 0, 0, 15.0f),
+          "a plain demo ends after its usual 45 seconds");
+    check(!Com_ShowcaseDemoEnds(900.5f, 675.0f, 0, 10, 15.0f) && !Com_ShowcaseDemoEnds(54000.0f, 675.0f, 0, 10, 15.0f),
+          "a demo that passes its view has no end of its own");
+    check(!Com_ShowcaseDemoEnds(900.0f, 675.0f, 60, 0, 15.0f) && Com_ShowcaseDemoEnds(900.5f, 675.0f, 60, 0, 15.0f),
+          "a longer demo runs its own length");
+    check(!Com_ShowcaseDemoEnds(150.0f, 675.0f, 10, 0, 15.0f) && Com_ShowcaseDemoEnds(150.5f, 675.0f, 10, 0, 15.0f),
+          "a shorter demo runs its own length");
+    check(Com_ShowcaseDemoEnds(900.5f, 675.0f, 60, 10, 15.0f), "the length ends a demo that passes its view too");
+}
+
 /** The looped track runs in, turns at both ends and never leaves them. */
 static void check_bounce(void) {
     int direction = 0;
@@ -93,6 +106,7 @@ int main(void) {
     check_scenes();
     check_title();
     check_seats();
+    check_demo();
     check_bounce();
     return failures ? 1 : 0;
 }

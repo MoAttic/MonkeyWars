@@ -30,6 +30,12 @@ Com_ShowcaseStep Com_ShowcaseAdvance(Com_Showcase *clock, Com_ShowcaseScene scen
     return step;
 }
 
+bool Com_ShowcaseDemoEnds(float time, float usual_end, int demo_seconds, int view_seconds, float time_per_second) {
+    if (demo_seconds > 0)
+        return time > (float)demo_seconds * time_per_second;
+    return view_seconds <= 0 && time > usual_end;
+}
+
 int Com_ShowcaseNextSeat(uint32_t seats, int current) {
     for (int past = 1; past <= 32; ++past) {
         const int seat = (current + past) % 32;

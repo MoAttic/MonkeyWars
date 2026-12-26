@@ -8,6 +8,8 @@
  * away after its first seconds.
  * g_lightingCycle N switches r_levelDynamicLighting every N seconds of the intro or the match, baked first.
  * g_viewCycle N passes the view of a bot match to the next bot every N seconds. 0 turns a cycle off.
+ * g_demoSeconds N ends a bots only demo after N seconds. At 0 a demo with a g_viewCycle runs until a button ends it, and
+ * any other demo ends after its usual 45 seconds.
  */
 #include <stdint.h>
 

@@ -1,6 +1,8 @@
 #include "PORT/SCREEN_SWITCH.H"
 #include "COMMON/WORLD.H"
 #include "PORT/BOOT_SEQUENCE.H"
+#include "PORT/GAME_OPTIONS.H"
+#include "qcommon/com_showcase.h"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "include_asm.h"
 #include "COMMON/VECTOR4F.H"
@@ -169,7 +171,8 @@ void Session_DrawSessionWithRoundTimeout(GameSession *session) {
     if (counters->transitionActive == 1) {
         time = session->transitionTime;
         if (g_roundTimeoutBegin < time) {
-            if (g_roundTimeoutFinish < time) {
+            if (Com_ShowcaseDemoEnds(time, g_roundTimeoutFinish, G_OptionInt("g_demoSeconds"),
+                                     G_OptionInt("g_viewCycle"), g_gameClockTicksPerSecond)) {
                 counters->transitionActive = 0;
                 G_BootStart();
 #line 158

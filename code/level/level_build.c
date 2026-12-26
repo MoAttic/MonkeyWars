@@ -322,8 +322,9 @@ static int build(Level *level, MoTechVfs *vfs, char *why, size_t capacity) {
 int Level_Open(MoTechVfs *vfs, uint32_t id, Level **out, char *why, size_t capacity) {
     *out = nullptr;
     const Pack_Arena *arena = Pack_ArenaByLevel(id);
-    if (!arena) {
-        (void)snprintf(why, capacity, "level %u: no pack holds this arena", (unsigned)id);
+    if (!arena || arena->hidden) {
+        (void)snprintf(why, capacity, "level %u: %s", (unsigned)id,
+                       arena ? "the arena is hidden, it did not load" : "no pack holds this arena");
         return MOTECH_ERR_NOT_FOUND;
     }
     Level *level = calloc(1, sizeof *level);

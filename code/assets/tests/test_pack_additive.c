@@ -60,6 +60,68 @@ static void pack(const char *user, const char *rel, const char *id, int arenas, 
     Test_Check(inst_zip_writer_finish(zip, error, sizeof error) == 0, error);
 }
 
+#define HAND(id, order, file)                                                                                          \
+    "{\"id\":\"" id "\",\"title\":\"Hand\",\"order\":" order ",\"model\":\"models/zest/" file                             \
+    ".glb\",\"moves\":[\"idle_breath\"]}"
+#define GROUND(id, order)                                                                                              \
+    "{\"id\":\"" id "\",\"title\":\"Ground\",\"order\":" order ",\"level\":\"levels/zest/" id                             \
+    "/level.json\",\"modes\":[\"frag\"]}"
+
+/* A pack in which one entry after the other does not fit. Its first step opens a missing character and a good one, its second
+ * a missing arena and the one that is left when the check hides the yard. */
+static void patchy_pack(const char *user)
+{
+    static const char json[] =
+        "{\"schema\":\"motech.pack/2\",\"id\":\"zest\",\"kind\":\"rompack\",\"title\":\"Zest\",\"characters\":["
+        HAND("scout", "1", "scout") "," HAND("brute", "2", "gone") "," HAND("scout", "3", "scout") ","
+        HAND("late", "1", "scout") "," HAND("guard", "4", "scout") ",{\"id\":5}],\"weapons\":[],\"arenas\":["
+        GROUND("yard", "0") "," GROUND("pit", "1") "," GROUND("dock", "2") "],\"unlocks\":["
+        "{\"id\":\"first\",\"title\":\"First\",\"needs\":{\"of\":\"wins\",\"count\":1},"
+        "\"opens\":[{\"list\":\"characters\",\"id\":\"brute\"},{\"list\":\"characters\",\"id\":\"guard\"}]},"
+        "{\"id\":\"next\",\"title\":\"Next\",\"needs\":{\"of\":\"wins\",\"count\":2,\"after\":\"first\"},"
+        "\"opens\":[{\"list\":\"arenas\",\"id\":\"dock\"},{\"list\":\"arenas\",\"id\":\"pit\"}]}]}";
+    char path[1024], error[160] = "";
+    Test_Check(snprintf(path, sizeof path, "%s/mods/zest", user) > 0 &&
+                   motech_fs_mkdirs(motech_fs_host(), path) == MOTECH_OK &&
+                   snprintf(path, sizeof path, "%s/mods/zest/zest.rompack", user) > 0,
+               "the folder of the patchy pack");
+    InstZipWriter *zip = inst_zip_writer_create(path, error, sizeof error);
+    Test_Check(zip != nullptr, error);
+    add(zip, "data/zest/pack.json", json);
+    add(zip, "models/zest/scout.glb", "glb");
+    add(zip, "levels/zest/yard/level.json", "{}");
+    add(zip, "levels/zest/dock/level.json", "{}");
+    Test_Check(inst_zip_writer_finish(zip, error, sizeof error) == 0, error);
+}
+
+/** Every entry that does not fit is hidden alone, and the numbers and the steps are those of the entries that are left. */
+static void check_patchy(const Pack_Additive *zest)
+{
+    Test_Check(zest && !strcmp(zest->id, "zest") && zest->character_count == 2 &&
+                   !strcmp(zest->characters[0].id, "scout") && zest->characters[0].order == 1 &&
+                   !strcmp(zest->characters[1].id, "guard"),
+               "a missing file, a second id, a second order and a malformed entry are hidden, the good characters stay");
+    Test_Check(zest->arena_count == 1 && Pack_ArenaFind("zest:dock") == 100 && Pack_ArenaFind("zest:yard") == -1 &&
+                   Pack_ArenaFind("zest:pit") == -1,
+               "the arena that is left takes the first free number");
+    static const char *const hidden[] = {"brute", "scout", "late", "", "pit", "yard"};
+    Test_Check(zest->hidden_count == sizeof hidden / sizeof hidden[0], "every hidden entry is noted");
+    for (size_t i = 0; i < zest->hidden_count; ++i)
+        Test_Check(!strcmp(zest->hidden[i].id, hidden[i]) &&
+                       zest->hidden[i].list == (i < 4 ? PACK_LIST_CHARACTERS : PACK_LIST_ARENAS),
+                   "with its list and its id");
+    Test_Check(zest->unlock_count == 2 && zest->unlocks[0].open_count == 1 &&
+                   !strcmp(zest->unlocks[0].opens[0].id, "guard"),
+               "a step opens no hidden entry");
+    Test_Check(zest->unlocks[1].open_count == 0, "a list whose open entry is hidden opens its first one");
+
+    Pack_EntryHide("zest", PACK_LIST_CHARACTERS, "guard", "the test says so");
+    Pack_EntryHide("zest", PACK_LIST_CHARACTERS, "nobody", "the test says so");
+    Test_Check(zest->character_count == 2 && zest->characters[1].hidden && !zest->characters[0].hidden &&
+                   zest->hidden_count == sizeof hidden / sizeof hidden[0],
+               "an entry hidden later is marked and keeps its place");
+}
+
 static bool check(void *user, const MoTechVfs *vfs, const Pack_Additive *info, char *why, size_t capacity)
 {
     (void)user;
@@ -72,6 +134,7 @@ static bool check(void *user, const MoTechVfs *vfs, const Pack_Additive *info, c
         return false;
     }
     if (!strcmp(info->id, "second")) taken_at_check = Pack_AdditiveCount();
+    if (!strcmp(info->id, "zest")) Pack_EntryHide("zest", PACK_LIST_ARENAS, "yard", "the check does not want it");
     return true;
 }
 
@@ -127,6 +190,7 @@ int main(void)
     pack(root, "mods/disc/disc.modpak", "disc", 1, nullptr); /* its pack.json calls it a rompack */
     pack(root, "mods/picky/picky.rompack", "picky", 1, nullptr);
     pack(root, "mods/plain/plain.pk3", "plain", 0, nullptr); /* an override mod */
+    patchy_pack(root);
     schema = "motech.pack/1"; /* the version before is refused, never read as it was */
     pack(root, "mods/old/old.rompack", "old", 1, nullptr);
     schema = "motech.pack/2";
@@ -140,12 +204,12 @@ int main(void)
     Pack_AdditiveSetCheck(check, nullptr);
     Test_Check(Pack_AdditiveOpen(root, editions, 1) == MOTECH_OK, "open");
     Test_Check(Pack_AdditiveOpen(root, editions, 1) == MOTECH_ERR_EXISTS, "the packs are read once");
-    Test_Check(Pack_AdditiveCount() == 3 && !strcmp(Pack_AdditiveAt(0)->id, "fixture") &&
+    Test_Check(Pack_AdditiveCount() == 4 && !strcmp(Pack_AdditiveAt(0)->id, "fixture") &&
                    !strcmp(Pack_AdditiveAt(1)->id, "second") && !strcmp(Pack_AdditiveAt(2)->id, "wide") &&
-                   !Pack_AdditiveAt(3),
+                   !Pack_AdditiveAt(4),
                "only the good packs, by id");
     Test_Check(taken_at_check == 1, "a check sees the packs taken before");
-    Test_Check(Pack_AdditiveArchive(0) && !Pack_AdditiveArchive(3), "archives");
+    Test_Check(Pack_AdditiveArchive(0) && !Pack_AdditiveArchive(4), "archives");
     const Pack_Additive *fixture = Pack_AdditiveAt(0);
     Test_Check(fixture->character_count == 1 && !strcmp(fixture->characters[0].id, "scout") &&
                    !strcmp(fixture->characters[0].model, "models/fixture/scout.glb"),
@@ -157,8 +221,9 @@ int main(void)
                    Pack_ArenaFind("wide:yard") == 67 && Pack_ArenaFind("wide:yard32") == 99,
                "level numbers follow the pack ids");
     Test_Check(!strcmp(Pack_ArenaName(65), "second:yard") && !Pack_ArenaName(0) && !Pack_ArenaName(-1) &&
-                   !Pack_ArenaByLevel(100),
+                   !Pack_ArenaByLevel(101),
                "names");
+    check_patchy(Pack_AdditiveAt(3));
     Pack_AdditiveClose();
     Test_Check(!Pack_AdditiveCount() && Pack_ArenaFind("fixture:yard") == -1, "closed");
     Test_Check(Pack_AdditiveOpen(path, nullptr, 0) == MOTECH_ERR_IO, "a user folder that is a file");

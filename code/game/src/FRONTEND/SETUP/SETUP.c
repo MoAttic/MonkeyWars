@@ -29,17 +29,18 @@ static constexpr s32 SETUP_NO_CUP = -1;
 static constexpr s32 SETUP_PACK_LIST = 2;
 
 /**
- * Gives a pack arena, in the order of the packs and of the arenas of each.
+ * Gives a pack arena, in the order of the packs and of the arenas of each. A hidden arena is left out.
  * @param index From 0.
  * @return The arena, nullptr outside the list.
  */
 const Pack_Arena *Setup_PackArena(int index) {
     for (size_t i = 0; index >= 0 && i < Pack_AdditiveCount(); i++) {
         const Pack_Additive *pack = Pack_AdditiveAt(i);
-        if ((size_t)index < pack->arena_count) {
-            return &pack->arenas[index];
+        for (size_t a = 0; a < pack->arena_count; a++) {
+            if (!pack->arenas[a].hidden && index-- == 0) {
+                return &pack->arenas[a];
+            }
         }
-        index -= (int)pack->arena_count;
     }
     return nullptr;
 }

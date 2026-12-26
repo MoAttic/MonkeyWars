@@ -28,6 +28,7 @@
 #include "FRONTEND/RESULTSOPTIONSSCREEN.H"
 #include "MENU/MENU_MODELS.H"
 #include "MENU/PAUSELOADOUT.H"
+#include "PORT/FIGHTER_BODY.H"
 #include "PORT/FIGHTER_SEAT.H"
 #include "PORT/GAME_FAIL.H"
 #include "PORT/MENU_SEAM.H"
@@ -61,6 +62,7 @@ extern void Join_RandomizeJoinRequestEntries(s32 count, s32 level);
 extern s32 Join_GetJoinRankThreshold(s32 column, s32 row);
 extern s32 Join_FindJoinModelIndex(s32 row, s32 id);
 extern s32 Frontend_SelectNextJoinModel(void *unused0, void *unused1, void *unused2, s32 event);
+extern s32 Frontend_SelectPreviousJoinModel(void *unused0, void *unused1, void *unused2, s32 event);
 extern s32 ScenarioSetup_ResolveArenaFromSelection(s32 gameMode, s32 arenaSelection);
 extern void Random_ReplaceTextOccurrences(char *text, char *find, char *replacement);
 extern s32 Random_AddStageOpponent(u8 *request);
@@ -86,6 +88,7 @@ static int s_audio_status = MOTECH_OK;
 static int s_refreshes;
 static bool s_unlocked[CHARACTERS];
 static bool s_world_empty;
+static bool s_look_broken; /* no pack character loads */
 
 _Noreturn void G_Fatal(const char *format, ...) {
     va_list args;
@@ -93,6 +96,13 @@ _Noreturn void G_Fatal(const char *format, ...) {
     (void)vfprintf(stderr, format, args);
     va_end(args);
     abort();
+}
+
+bool Fighter_Ready(int number) {
+    if (s_look_broken) {
+        Pack_CastHide(number, "torn");
+    }
+    return !s_look_broken;
 }
 
 /* ---- the screen stack ------------------------------------------------------------------------------------------- */
@@ -1019,6 +1029,33 @@ static void check_hostile_actions(void) {
                "back releases both pages");
 }
 
+/** A pack character that does not load is hidden at the confirm, its player goes to the open character of the cartridge and no
+ * bot can take it. The cast fake keeps it hidden, so this check runs last. */
+static void check_broken_character(void) {
+    open_characters(1);
+    Test_Check(act(MWUI_ACT_FOCUS, UI_SELECT_ID_PACK_CELL, 0) == MOTECH_OK && !shown(UI_SELECT_OWNER_CHARACTER)->pack_hidden[0],
+               "nobody knows yet that it is broken");
+    s_look_broken = true;
+    Test_Check(act(MWUI_ACT_ACTIVATE, UI_SELECT_ID_PACK_CELL, 0) == MOTECH_OK &&
+                   UI_ScreenTop(UI_LAYER_MENU) == UI_SELECT_OWNER_CHARACTER,
+               "the confirm of a broken character leaves the page open");
+    const UI_SelectState *state = shown(UI_SELECT_OWNER_CHARACTER);
+    Test_Check(state->pack_hidden[0] && state->named == -1 && state->seat[0].choosing && state->seat[0].cell == ROW_SECOND,
+               "it is hidden and its player stands on the character that is always open");
+    Test_Check(act(MWUI_ACT_FOCUS, UI_SELECT_ID_PACK_CELL, 0) == MOTECH_OK && entry_of(0)->kind == KEY_SECOND,
+               "a cursor cannot choose it again");
+    Test_Check(act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK, "the page closes");
+
+    const struct PlayerJoinRequestEntry bot = g_joinRequestEntries[0];
+    s_select.bot = 0;
+    g_joinRequestEntries[0].variant = 0;
+    g_joinRequestEntries[0].id = g_rewardItemTiers[0].id;
+    Test_Check(Frontend_SelectPreviousJoinModel(nullptr, nullptr, nullptr, 0) == 0 &&
+                   g_joinRequestEntries[0].id < PACK_CHARACTER_FIRST,
+               "a bot steps over it");
+    g_joinRequestEntries[0] = bot;
+}
+
 /**
  * Runs the Create Match checks.
  * @return 0 when every check passed
@@ -1043,5 +1080,6 @@ int main(void) {
     check_medals();
     check_pack_character();
     check_hostile_actions();
+    check_broken_character();
     return 0;
 }

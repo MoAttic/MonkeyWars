@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /*
  * The catalog of the additive packs. Every pack below <user>/mods is read once, judged by its paths, its
- * data/<pack>/pack.json and motech_catalog_merge, then by the check that the game set. A pack is taken whole or not at all.
+ * data/<pack>/pack.json and motech_catalog_merge, then by the check that the game set. An entry that does not fit is hidden
+ * and the rest of its pack is taken.
  */
 #if !defined(_WIN32)
 #define _POSIX_C_SOURCE 200809L /* NOLINT(bugprone-reserved-identifier,cert-dcl37-c,cert-dcl51-cpp) */
@@ -33,9 +34,11 @@ typedef struct {
     Pack_Character *characters;
     Pack_Weapon *weapons;
     Pack_Unlock *unlocks;
+    Pack_Hidden *hidden; /* room for every entry that pack.json names */
 } Loaded;
 
 static Loaded **packs;
+static Loaded *judged; /* the pack that the second look has in hand */
 static size_t pack_count, arena_total;
 static bool opened;
 static Pack_AdditiveCheckFn second_look;
@@ -57,6 +60,7 @@ static void loaded_free(Loaded *pack)
     Pack_Pk3Close(pack->pk3);
     for (size_t i = 0; pack->unlocks && i < pack->info.unlock_count; ++i) free(pack->unlocks[i].opens);
     free(pack->unlocks);
+    free(pack->hidden);
     free(pack->weapons);
     free(pack->arenas);
     free(pack->characters);
@@ -203,9 +207,10 @@ static int read_arena(const Pack_Pk3 *pk3, const Com_Json *item, const char *id,
     return is_text(item, "level", level) && Pack_Pk3Exists(pk3, level) ? MOTECH_OK : MOTECH_ERR_FORMAT;
 }
 
-/* ---- the unlock steps ---- */
+/* ---- the entries of the three lists ---- */
 
 static const char *const LIST_NAMES[PACK_LIST_COUNT] = {"characters", "arenas", "weapons"};
+static const char *const ENTRY_NAMES[PACK_LIST_COUNT] = {"character", "arena", "weapon"};
 
 /** The id of one entry of a list of a pack. */
 static const char *entry_at(const Pack_Additive *info, Pack_List list, size_t i)
@@ -220,6 +225,78 @@ static size_t entry_count(const Pack_Additive *info, Pack_List list)
     return list == PACK_LIST_ARENAS ? info->arena_count : info->weapon_count;
 }
 
+static int order_at(const Pack_Additive *info, Pack_List list, size_t i)
+{
+    if (list == PACK_LIST_CHARACTERS) return info->characters[i].order;
+    return list == PACK_LIST_ARENAS ? info->arenas[i].order : info->weapons[i].order;
+}
+
+static bool *hidden_at(Loaded *pack, Pack_List list, size_t i)
+{
+    if (list == PACK_LIST_CHARACTERS) return &pack->characters[i].hidden;
+    return list == PACK_LIST_ARENAS ? &pack->arenas[i].hidden : &pack->weapons[i].hidden;
+}
+
+/** True when a list of the pack holds an entry of this id. */
+static bool listed(const Pack_Additive *info, Pack_List list, const char *id)
+{
+    for (size_t i = 0; i < entry_count(info, list); ++i)
+        if (!strcmp(entry_at(info, list, i), id)) return true;
+    return false;
+}
+
+/** Tells the player which entry is hidden and why. */
+static void report(const char *pack, Pack_List list, const char *id, const char *why)
+{
+    (void)fprintf(stderr, "pack: %s hides the %s %s: %s\n", pack, ENTRY_NAMES[list], id[0] ? id : "with no id", why);
+}
+
+/** Notes an entry that the lists of the pack do not get, and says why. */
+static void leave_out(Loaded *pack, Pack_List list, const char *id, const char *why)
+{
+    Pack_Hidden *hidden = &pack->hidden[pack->info.hidden_count++];
+    hidden->list = list;
+    memcpy(hidden->id, id, strlen(id) + 1); /* it was read into as many bytes */
+    report(pack->info.id, list, id, why);
+}
+
+void Pack_EntryHide(const char *pack, Pack_List list, const char *id, const char *why)
+{
+    Loaded *found = judged && !strcmp(judged->info.id, pack) ? judged : nullptr;
+    for (size_t i = 0; !found && i < pack_count; ++i)
+        if (!strcmp(packs[i]->info.id, pack)) found = packs[i];
+    for (size_t i = 0; found && i < entry_count(&found->info, list); ++i) {
+        bool *hidden = hidden_at(found, list, i);
+        if (*hidden || strcmp(entry_at(&found->info, list, i), id) != 0) continue;
+        *hidden = true;
+        if (found == judged)
+            leave_out(found, list, id, why);
+        else
+            report(pack, list, id, why);
+        return;
+    }
+}
+
+/** Takes the entries out of the lists that the second look hid. */
+static void drop_hidden(Loaded *pack)
+{
+    Pack_Additive *info = &pack->info;
+    size_t kept = 0;
+    for (size_t i = 0; i < info->character_count; ++i)
+        if (!pack->characters[i].hidden) pack->characters[kept++] = pack->characters[i];
+    info->character_count = kept;
+    kept = 0;
+    for (size_t i = 0; i < info->arena_count; ++i)
+        if (!pack->arenas[i].hidden) pack->arenas[kept++] = pack->arenas[i];
+    info->arena_count = kept;
+    kept = 0;
+    for (size_t i = 0; i < info->weapon_count; ++i)
+        if (!pack->weapons[i].hidden) pack->weapons[kept++] = pack->weapons[i];
+    info->weapon_count = kept;
+}
+
+/* ---- the unlock steps ---- */
+
 /** How many steps of the first ones open an entry. */
 static size_t openers(const Pack_Unlock *steps, size_t count, Pack_List list, const char *id)
 {
@@ -230,7 +307,7 @@ static size_t openers(const Pack_Unlock *steps, size_t count, Pack_List list, co
     return found;
 }
 
-/** Reads one entry that a step opens: it stands in its list of this pack. */
+/** Reads one entry that a step opens: pack.json names it in its list. It may be a hidden one. */
 static bool read_opened(const Pack_Additive *info, const Com_Json *item, Pack_Opened *out)
 {
     static const char *const keys[] = {"list", "id"};
@@ -241,9 +318,9 @@ static bool read_opened(const Pack_Additive *info, const Com_Json *item, Pack_Op
     while (l < PACK_LIST_COUNT && strcmp(list, LIST_NAMES[l]) != 0) ++l;
     if (l == PACK_LIST_COUNT) return false;
     out->list = (Pack_List)l;
-    for (size_t i = 0; i < entry_count(info, out->list); ++i)
-        if (!strcmp(entry_at(info, out->list, i), out->id)) return true;
-    return false;
+    for (size_t i = 0; i < info->hidden_count; ++i)
+        if (info->hidden[i].list == out->list && !strcmp(info->hidden[i].id, out->id)) return true;
+    return listed(info, out->list, out->id);
 }
 
 /** Reads step number n. It follows only an earlier step and opens only entries that no step opens already. */
@@ -283,7 +360,54 @@ static int read_step(const Pack_Additive *info, const Com_Json *item, Pack_Unloc
     return MOTECH_OK;
 }
 
-/** Reads the optional steps. Each list keeps at least one entry open from the start. */
+/** Counts the entries left in a list that stay closed until a step opens them. */
+static size_t closed_entries(const Pack_Additive *info, Pack_List list)
+{
+    size_t closed = 0;
+    for (size_t i = 0; i < entry_count(info, list); ++i)
+        closed += openers(info->unlocks, info->unlock_count, list, entry_at(info, list, i)) != 0;
+    return closed;
+}
+
+/** True when pack.json leaves an entry of a list open from the start, hidden ones among them, or when it names none. */
+static bool starts_open(const Pack_Additive *info, Pack_List list)
+{
+    size_t named = entry_count(info, list), closed = closed_entries(info, list);
+    for (size_t i = 0; i < info->hidden_count; ++i) {
+        if (info->hidden[i].list != list) continue;
+        ++named;
+        closed += openers(info->unlocks, info->unlock_count, list, info->hidden[i].id) != 0;
+    }
+    return !named || closed < named;
+}
+
+/** Takes an entry out of the steps that open it. */
+static void forget_opened(Loaded *pack, Pack_List list, const char *id)
+{
+    for (size_t i = 0; i < pack->info.unlock_count; ++i) {
+        Pack_Unlock *step = &pack->unlocks[i];
+        size_t kept = 0;
+        for (size_t k = 0; k < step->open_count; ++k)
+            if (step->opens[k].list != list || strcmp(step->opens[k].id, id) != 0) step->opens[kept++] = step->opens[k];
+        step->open_count = kept;
+    }
+}
+
+/** Fits the steps to the entries that are left: none opens a hidden one, and each list still has an entry open at the start. */
+static void settle_unlocks(Loaded *pack)
+{
+    const Pack_Additive *info = &pack->info;
+    for (size_t i = 0; i < info->hidden_count; ++i)
+        if (!listed(info, info->hidden[i].list, info->hidden[i].id))
+            forget_opened(pack, info->hidden[i].list, info->hidden[i].id);
+    for (size_t l = 0; l < PACK_LIST_COUNT; ++l) {
+        const Pack_List list = (Pack_List)l;
+        if (entry_count(info, list) && closed_entries(info, list) == entry_count(info, list))
+            forget_opened(pack, list, entry_at(info, list, 0));
+    }
+}
+
+/** Reads the optional steps. Each list of pack.json keeps at least one entry open from the start. */
 static int read_unlocks(Loaded *pack, const Com_Json *root, const char *path, char *why, size_t capacity)
 {
     if (!Com_JsonContains(root, "unlocks")) return MOTECH_OK;
@@ -301,13 +425,9 @@ static int read_unlocks(Loaded *pack, const Com_Json *root, const char *path, ch
         if (status != MOTECH_OK)
             return refuse(why, capacity, "%s: unlock step %u is malformed or names a wrong entry", path, (unsigned)i);
     }
-    for (size_t l = 0; l < PACK_LIST_COUNT; ++l) {
-        size_t open = 0;
-        for (size_t i = 0; i < entry_count(info, (Pack_List)l); ++i)
-            open += !openers(pack->unlocks, info->unlock_count, (Pack_List)l, entry_at(info, (Pack_List)l, i));
-        if (entry_count(info, (Pack_List)l) && !open)
+    for (size_t l = 0; l < PACK_LIST_COUNT; ++l)
+        if (!starts_open(info, (Pack_List)l))
             return refuse(why, capacity, "%s: every entry of %s is closed at the start", path, LIST_NAMES[l]);
-    }
     return MOTECH_OK;
 }
 
@@ -328,27 +448,50 @@ static int by_weapon_order(const void *a, const void *b)
     return ((const Pack_Weapon *)a)->order - ((const Pack_Weapon *)b)->order;
 }
 
-/** Puts the three lists in menu order. An order is used once in its list, and so is the id of a weapon. */
-static int sort_lists(Loaded *pack, const char *path, char *why, size_t capacity)
+/** Puts the three lists in menu order. No two entries of a list have one order. */
+static void sort_lists(Loaded *pack)
 {
     const Pack_Additive *info = &pack->info;
     qsort(pack->characters, info->character_count, sizeof *pack->characters, by_character_order);
     qsort(pack->arenas, info->arena_count, sizeof *pack->arenas, by_arena_order);
     qsort(pack->weapons, info->weapon_count, sizeof *pack->weapons, by_weapon_order);
-    for (size_t i = 1; i < info->character_count; ++i)
-        if (pack->characters[i].order == pack->characters[i - 1].order)
-            return refuse(why, capacity, "%s: two characters share one order", path);
-    for (size_t i = 1; i < info->arena_count; ++i)
-        if (pack->arenas[i].order == pack->arenas[i - 1].order)
-            return refuse(why, capacity, "%s: two arenas share one order", path);
-    for (size_t i = 1; i < info->weapon_count; ++i) {
-        if (pack->weapons[i].order == pack->weapons[i - 1].order)
-            return refuse(why, capacity, "%s: two weapons share one order", path);
-        for (size_t k = 0; k < i; ++k)
-            if (!strcmp(pack->weapons[i].id, pack->weapons[k].id))
-                return refuse(why, capacity, "%s: two weapons share one id", path);
+}
+
+/** Why the entry at a place cannot stand beside the ones before it, nullptr when it can. */
+static const char *clash(const Pack_Additive *info, Pack_List list, size_t place)
+{
+    for (size_t i = 0; i < place; ++i) {
+        if (!strcmp(entry_at(info, list, i), entry_at(info, list, place))) return "an entry before it has the same id";
+        if (order_at(info, list, i) == order_at(info, list, place)) return "an entry before it has the same order";
     }
-    return MOTECH_OK;
+    return nullptr;
+}
+
+/** Reads one list of pack.json. An entry that is malformed or clashes with one before it is hidden. */
+static void read_list(Loaded *pack, const Com_Json *items, Pack_List list)
+{
+    static const char *const bad[PACK_LIST_COUNT] = {"it is malformed in pack.json or misses a file",
+                                                     "it is malformed in pack.json or misses its level.json",
+                                                     "it is malformed in pack.json or misses a file"};
+    Pack_Additive *info = &pack->info;
+    size_t *count = list == PACK_LIST_CHARACTERS ? &info->character_count
+                    : list == PACK_LIST_ARENAS   ? &info->arena_count
+                                                 : &info->weapon_count;
+    for (size_t i = 0; i < Com_JsonSize(items); ++i) {
+        const Com_Json *item = Com_JsonAt(items, i);
+        const int status = list == PACK_LIST_CHARACTERS
+                               ? read_character(pack->pk3, item, info->id, &pack->characters[*count])
+                           : list == PACK_LIST_ARENAS ? read_arena(pack->pk3, item, info->id, &pack->arenas[*count])
+                                                      : read_weapon(pack->pk3, item, info->id, &pack->weapons[*count]);
+        const char *why = status == MOTECH_OK ? clash(info, list, *count) : bad[list];
+        if (!why) {
+            ++*count;
+            continue;
+        }
+        char id[PACK_ID_BYTES] = "";
+        if (!text(item, "id", id, sizeof id)) id[0] = '\0';
+        leave_out(pack, list, id, why);
+    }
 }
 
 /** Fills the pack from the parsed pack.json. */
@@ -363,33 +506,25 @@ static int read_members(Loaded *pack, const Com_Json *root, const char *kind, co
         !is_text(root, "kind", kind) || !text(root, "title", info->title, sizeof info->title) ||
         !Com_JsonIsArray(characters) || !Com_JsonIsArray(arenas) || !Com_JsonIsArray(weapons))
         return refuse(why, capacity, "%s: not a motech.pack/2 %s named %s", path, kind, info->id);
-    info->character_count = Com_JsonSize(characters);
-    info->arena_count = Com_JsonSize(arenas);
-    info->weapon_count = Com_JsonSize(weapons);
+    const size_t most[PACK_LIST_COUNT] = {Com_JsonSize(characters), Com_JsonSize(arenas), Com_JsonSize(weapons)};
     const size_t numbers = PACK_LEVEL_LAST - PACK_LEVEL_FIRST + 1;
-    if (info->arena_count > numbers - arena_total)
+    if (most[PACK_LIST_ARENAS] > numbers - arena_total)
         return refuse(why, capacity, "%s: %u arenas are too many, %u level numbers are free", path,
-                      (unsigned)info->arena_count, (unsigned)(numbers - arena_total));
-    pack->characters = calloc(info->character_count + 1, sizeof *pack->characters);
-    pack->arenas = calloc(info->arena_count + 1, sizeof *pack->arenas);
-    pack->weapons = calloc(info->weapon_count + 1, sizeof *pack->weapons);
-    if (!pack->characters || !pack->arenas || !pack->weapons) return MOTECH_ERR_NOMEM;
+                      (unsigned)most[PACK_LIST_ARENAS], (unsigned)(numbers - arena_total));
+    pack->characters = calloc(most[PACK_LIST_CHARACTERS] + 1, sizeof *pack->characters);
+    pack->arenas = calloc(most[PACK_LIST_ARENAS] + 1, sizeof *pack->arenas);
+    pack->weapons = calloc(most[PACK_LIST_WEAPONS] + 1, sizeof *pack->weapons);
+    pack->hidden = calloc(most[PACK_LIST_CHARACTERS] + most[PACK_LIST_ARENAS] + most[PACK_LIST_WEAPONS] + 1,
+                          sizeof *pack->hidden);
+    if (!pack->characters || !pack->arenas || !pack->weapons || !pack->hidden) return MOTECH_ERR_NOMEM;
     info->characters = pack->characters;
     info->arenas = pack->arenas;
     info->weapons = pack->weapons;
-    for (size_t i = 0; i < info->character_count; ++i)
-        if (read_character(pack->pk3, Com_JsonAt(characters, i), info->id, &pack->characters[i]) != MOTECH_OK)
-            return refuse(why, capacity, "%s: character %u is malformed or misses a file", path, (unsigned)i);
-    for (size_t i = 0; i < info->arena_count; ++i)
-        if (read_arena(pack->pk3, Com_JsonAt(arenas, i), info->id, &pack->arenas[i]) != MOTECH_OK)
-            return refuse(why, capacity, "%s: arena %u is malformed or misses its level.json", path, (unsigned)i);
-    for (size_t i = 0; i < info->weapon_count; ++i)
-        if (read_weapon(pack->pk3, Com_JsonAt(weapons, i), info->id, &pack->weapons[i]) != MOTECH_OK)
-            return refuse(why, capacity, "%s: weapon %u is malformed or misses a file", path, (unsigned)i);
-    const int status = sort_lists(pack, path, why, capacity);
-    if (status != MOTECH_OK) return status;
-    for (size_t i = 0; i < info->arena_count; ++i)
-        pack->arenas[i].level = (uint32_t)(PACK_LEVEL_FIRST + arena_total + i);
+    info->hidden = pack->hidden;
+    read_list(pack, characters, PACK_LIST_CHARACTERS);
+    read_list(pack, arenas, PACK_LIST_ARENAS);
+    read_list(pack, weapons, PACK_LIST_WEAPONS);
+    sort_lists(pack);
     return read_unlocks(pack, root, path, why, capacity);
 }
 
@@ -432,8 +567,7 @@ static int merge(const Loaded *pack, const Pack_Pk3 *const *editions, size_t edi
     const size_t total = files + pack->info.arena_count + pack->info.character_count;
     MoTechEntry *entries = calloc(total + files + 1, sizeof *entries);
     MoTechMergedEntry *merged = calloc(total + files + 1, sizeof *merged);
-    char (*characters)[PACK_NAME_BYTES] = calloc(pack->info.character_count + 1, sizeof *characters);
-    int status = entries && merged && characters ? MOTECH_OK : MOTECH_ERR_NOMEM;
+    int status = entries && merged ? MOTECH_OK : MOTECH_ERR_NOMEM;
     if (status == MOTECH_OK) {
         size_t n = 0, held = 0;
         MoTechEntry *base = entries + total;
@@ -448,10 +582,8 @@ static int merge(const Loaded *pack, const Pack_Pk3 *const *editions, size_t edi
         }
         for (size_t i = 0; i < pack->info.arena_count; ++i)
             entries[n++] = (MoTechEntry){.kind = MOTECH_ENTRY_ARENA, .id = pack->arenas[i].name};
-        for (size_t i = 0; i < pack->info.character_count; ++i) {
-            (void)snprintf(characters[i], sizeof characters[i], "%s:%s", pack->info.id, pack->characters[i].id);
-            entries[n++] = (MoTechEntry){.kind = MOTECH_ENTRY_ROSTER, .id = characters[i]};
-        }
+        for (size_t i = 0; i < pack->info.character_count; ++i)
+            entries[n++] = (MoTechEntry){.kind = MOTECH_ENTRY_ROSTER, .id = pack->characters[i].name};
         static const MoTechModpackDecl decl = {.capabilities = MOTECH_MOD_ADDITIVE};
         const MoTechEntryTable below = {base, held}, own = {entries, n};
         const MoTechMergeInput input = {.decl = &decl, .base = &below, .mods = &own, .mod_count = 1};
@@ -464,7 +596,6 @@ static int merge(const Loaded *pack, const Pack_Pk3 *const *editions, size_t edi
     }
     free(entries);
     free(merged);
-    free(characters);
     return status;
 }
 
@@ -498,7 +629,7 @@ static int one_list(void *self, const char *dir, MoTechFsNameFn fn, void *user)
     return rel ? Pack_Pk3ListDir(self, rel, fn, user) : MOTECH_ERR_NOT_FOUND;
 }
 
-static int look_again(const Loaded *pack, char *why, size_t capacity)
+static int look_again(Loaded *pack, char *why, size_t capacity)
 {
     if (!second_look) return MOTECH_OK;
     const MoTechFs fs = {.self = pack->pk3, .kind = one_kind, .read = one_read, .list = one_list};
@@ -506,7 +637,9 @@ static int look_again(const Loaded *pack, char *why, size_t capacity)
     if (!vfs) return MOTECH_ERR_NOMEM;
     motech_vfs_set_fs(vfs, &fs);
     int status = motech_vfs_add_layer(vfs, pack->info.id, CHECK_ROOT);
+    judged = pack;
     if (status == MOTECH_OK && !second_look(second_user, vfs, &pack->info, why, capacity)) status = MOTECH_ERR_FORMAT;
+    judged = nullptr;
     motech_vfs_destroy(vfs);
     return status;
 }
@@ -589,6 +722,10 @@ static int load(const char *directory, const char *id, const Pack_Pk3 *const *ed
         loaded_free(pack);
         return status;
     }
+    drop_hidden(pack);
+    settle_unlocks(pack);
+    for (size_t i = 0; i < pack->info.arena_count; ++i)
+        pack->arenas[i].level = (uint32_t)(PACK_LEVEL_FIRST + arena_total + i);
     packs[pack_count++] = pack;
     arena_total += pack->info.arena_count;
     return MOTECH_OK;

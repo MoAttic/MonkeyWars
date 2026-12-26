@@ -135,7 +135,7 @@ void S_EventsPacks(const S_PackSource *list, size_t count)
     for (size_t i = 0; i < count; i++) {
         S_PackOwner *owners = copy_room(list[i].owner_count + 1, sizeof *owners);
         for (size_t j = 0; j < list[i].owner_count; j++)
-            owners[j] = (S_PackOwner){list[i].owners[j].kind, copy_id(list[i].owners[j].id)};
+            owners[j] = (S_PackOwner){list[i].owners[j].kind, copy_id(list[i].owners[j].id), list[i].owners[j].hidden};
         packs[i] = (S_PackSource){copy_id(list[i].id), owners, list[i].owner_count};
     }
     pack_count = count;

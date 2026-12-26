@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The reader of data/<pack>/cue-table.json (motech.cues/1). A table is taken whole or refused whole.
+ * @module The reader of data/<pack>/cue-table.json (motech.cues/1). A table is taken whole or refused whole. What it says
+ * about a hidden owner is read over.
  */
 #include <stdarg.h>
 #include <stdio.h>
@@ -28,6 +29,7 @@ typedef struct Reader {
     char *why;
     size_t capacity;
     Seen *seen; /* one for each owner of the pack */
+    int fault;  /* the owner that is read now, -1 between owners */
 } Reader;
 
 /**
@@ -107,13 +109,16 @@ static int owner_of(const Reader *reader, const Com_Json *owner)
 }
 
 /** Reads the owners array: who is listed and which cues are missing by intent. */
-static int read_owners(const Reader *reader, const Com_Json *owners)
+static int read_owners(Reader *reader, const Com_Json *owners)
 {
     static const char *const members[] = {"owner", "missing", nullptr};
     for (size_t i = 0; i < Com_JsonSize(owners); i++) {
         const Com_Json *entry = Com_JsonAt(owners, i);
         const Com_Json *missing = Com_JsonMember(entry, "missing");
         const int at = owner_of(reader, Com_JsonMember(entry, "owner"));
+        if (at >= 0 && reader->pack->owners[at].hidden)
+            continue;
+        reader->fault = at;
         if (!only(entry, members) || !Com_JsonIsArray(missing) || at < 0)
             return refuse(reader, "owners[%zu] is malformed or names an owner that pack.json does not hold", i);
         const S_PackOwner *owner = &reader->pack->owners[at];
@@ -129,6 +134,7 @@ static int read_owners(const Reader *reader, const Com_Json *owners)
             seen->missing |= 1u << (unsigned)cue;
         }
     }
+    reader->fault = -1;
     return MOTECH_OK;
 }
 
@@ -141,9 +147,10 @@ static bool inside(const char *path, const char *pack)
            !strchr(path, '\\') && path[strlen(path) - 1] != '/';
 }
 
-/** Reads one row. before holds the rows of this table read so far, for the pick rule of an owner and cue. */
-static int read_row(const Reader *reader, const Com_Json *row, const S_PackRow *before, size_t count, S_PackRow *out)
+/** Reads the row at a place of the document behind the kept rows of this table, whose pick rules it has to share. */
+static int read_row(const Reader *reader, const Com_Json *row, size_t at_row, S_PackRow *rows, size_t kept)
 {
+    S_PackRow *out = &rows[kept];
     static const char *const members[] = {"owner", "cue",        "tag",      "pick",  "path",       "gain",
                                           "falloff", "loop",     "loop_start", "loop_end", "cents", "swing_base",
                                           "swing_reach", nullptr};
@@ -151,11 +158,11 @@ static int read_row(const Reader *reader, const Com_Json *row, const S_PackRow *
     static const char *const picks[] = {"random", "cycle", nullptr};
     const int at = owner_of(reader, Com_JsonMember(row, "owner"));
     if (!only(row, members) || at < 0 || !reader->seen[at].listed)
-        return refuse(reader, "cues[%zu] is malformed or its owner has no entry in owners", count);
+        return refuse(reader, "cues[%zu] is malformed or its owner has no entry in owners", at_row);
     const S_PackOwner *owner = &reader->pack->owners[at];
     const int cue = place(cue_list(owner->kind), text_of(row, "cue"));
     if (cue < 0)
-        return refuse(reader, "owner %s: cues[%zu] names no cue of its kind", owner->id, count);
+        return refuse(reader, "owner %s: cues[%zu] names no cue of its kind", owner->id, at_row);
     const char *name = cue_list(owner->kind)[cue];
     const int pick = place(picks, text_of(row, "pick"));
     const char *bad = S_CuesReadSound(row, &out->cue);
@@ -174,9 +181,9 @@ static int read_row(const Reader *reader, const Com_Json *row, const S_PackRow *
                       reader->pack->id);
     if (reader->has && !reader->has(reader->user, out->cue.path))
         return refuse(reader, "owner %s, cue %s: %s is not there", owner->id, name, out->cue.path);
-    for (size_t i = 0; i < count; i++) {
-        if (before[i].kind == owner->kind && before[i].name == name && strcmp(before[i].owner, owner->id) == 0 &&
-            before[i].cycle != (pick == 1))
+    for (size_t i = 0; i < kept; i++) {
+        if (rows[i].kind == owner->kind && rows[i].name == name && strcmp(rows[i].owner, owner->id) == 0 &&
+            rows[i].cycle != (pick == 1))
             return refuse(reader, "owner %s, cue %s has two pick rules", owner->id, name);
     }
     (void)snprintf(out->pack, sizeof out->pack, "%s", reader->pack->id);
@@ -189,11 +196,14 @@ static int read_row(const Reader *reader, const Com_Json *row, const S_PackRow *
 }
 
 /** Every owner of pack.json has an entry, and each of its cues is in the rows or in missing, never in both. */
-static int covered(const Reader *reader)
+static int covered(Reader *reader)
 {
     for (size_t i = 0; i < reader->pack->owner_count; i++) {
         const S_PackOwner *owner = &reader->pack->owners[i];
         const Seen *seen = &reader->seen[i];
+        if (owner->hidden)
+            continue;
+        reader->fault = (int)i;
         if (!seen->listed)
             return refuse(reader, "owner %s has no entry", owner->id);
         const char *const *list = cue_list(owner->kind);
@@ -204,11 +214,12 @@ static int covered(const Reader *reader)
                               used ? "in cues and in missing" : "in neither cues nor missing");
         }
     }
+    reader->fault = -1;
     return MOTECH_OK;
 }
 
 /** Reads a parsed table and appends its rows. */
-static int read_table(const Reader *reader, const Com_Json *doc, S_PackTable *table)
+static int read_table(Reader *reader, const Com_Json *doc, S_PackTable *table)
 {
     static const char *const members[] = {"schema", "pack", "owners", "cues", nullptr};
     const char *schema = text_of(doc, "schema");
@@ -228,44 +239,62 @@ static int read_table(const Reader *reader, const Com_Json *doc, S_PackTable *ta
             return MOTECH_ERR_NOMEM;
         table->rows = rows;
     }
+    size_t kept = 0;
     for (size_t i = 0; i < added; i++) {
-        S_PackRow *out = &table->rows[table->count + i];
-        *out = (S_PackRow){.cue.id = S_CUE_PACK_FIRST + (uint32_t)(table->count + i)};
-        status = read_row(reader, Com_JsonAt(cues, i), table->rows + table->count, i, out);
+        const Com_Json *row = Com_JsonAt(cues, i);
+        const int at = owner_of(reader, Com_JsonMember(row, "owner"));
+        if (at >= 0 && reader->pack->owners[at].hidden)
+            continue;
+        reader->fault = at;
+        table->rows[table->count + kept] = (S_PackRow){.cue.id = S_CUE_PACK_FIRST + (uint32_t)(table->count + kept)};
+        status = read_row(reader, row, i, table->rows + table->count, kept);
         if (status != MOTECH_OK)
             return status;
+        kept++;
     }
+    reader->fault = -1;
     status = covered(reader);
     if (status == MOTECH_OK)
-        table->count += added; /* only now do the rows count, so a refusal leaves the table as it was */
+        table->count += kept; /* only now do the rows count, so a refusal leaves the table as it was */
+    return status;
+}
+
+/** Reads one document into a table. The reader holds the pack and where the reason goes, and receives the owner at fault. */
+static int read_document(Reader *reader, const char *json, size_t size, S_PackTable *table)
+{
+    const S_PackSource *pack = reader->pack;
+    reader->fault = -1;
+    if (reader->why && reader->capacity)
+        reader->why[0] = '\0';
+    if (!json || !pack || !pack->id || (pack->owner_count && !pack->owners) || !table)
+        return MOTECH_ERR_INVALID;
+    reader->seen = calloc(pack->owner_count + 1, sizeof *reader->seen);
+    if (!reader->seen)
+        return MOTECH_ERR_NOMEM;
+    Com_Json *doc = Com_JsonParse(json, size);
+    const int status = read_table(reader, doc, table);
+    Com_JsonFree(doc);
+    free(reader->seen);
+    reader->seen = nullptr;
     return status;
 }
 
 int S_PackCuesAdd(const char *json, size_t size, const S_PackSource *pack, S_PackHasFn has, void *user, S_PackTable *table,
                   char *why, size_t capacity)
 {
-    if (why && capacity)
-        why[0] = '\0';
-    if (!json || !pack || !pack->id || (pack->owner_count && !pack->owners) || !table)
-        return MOTECH_ERR_INVALID;
     Reader reader = {.pack = pack, .has = has, .user = user, .why = why, .capacity = capacity};
-    reader.seen = calloc(pack->owner_count + 1, sizeof *reader.seen);
-    if (!reader.seen)
-        return MOTECH_ERR_NOMEM;
-    Com_Json *doc = Com_JsonParse(json, size);
-    const int status = read_table(&reader, doc, table);
-    Com_JsonFree(doc);
-    free(reader.seen);
-    return status;
+    return read_document(&reader, json, size, table);
 }
 
 int S_PackCuesCheck(const char *json, size_t size, const S_PackSource *pack, S_PackHasFn has, void *user, char *why,
-                    size_t capacity)
+                    size_t capacity, int *fault)
 {
-    if (!has)
+    if (!has || !fault)
         return MOTECH_ERR_INVALID;
     S_PackTable table = {0};
-    const int status = S_PackCuesAdd(json, size, pack, has, user, &table, why, capacity);
+    Reader reader = {.pack = pack, .has = has, .user = user, .why = why, .capacity = capacity};
+    const int status = read_document(&reader, json, size, &table);
+    *fault = reader.fault;
     S_PackCuesFree(&table);
     return status;
 }

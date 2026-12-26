@@ -23,7 +23,7 @@ static const char good[] = TABLE(REST, ROW("pickup", "cycle", "audio/fixture/a.w
                                        ROW("lift", "random", "audio/fixture/b.wav") ","
                                        ROW("pickup", "cycle", "audio/fixture/c.wav"));
 
-static const S_PackOwner owners[] = {{S_OWNER_LEVEL, "yard"}};
+static const S_PackOwner owners[] = {{S_OWNER_LEVEL, "yard", false}};
 static const S_PackSource fixture = {"fixture", owners, 1};
 
 /** Holds every WAV but the one user names. */
@@ -36,7 +36,8 @@ static bool has(void *user, const char *path)
 static bool refused(const char *json, const S_PackSource *pack, const char *word)
 {
     char why[320];
-    return S_PackCuesCheck(json, strlen(json), pack, has, "audio/fixture/gone.wav", why, sizeof why) ==
+    int fault = 0;
+    return S_PackCuesCheck(json, strlen(json), pack, has, "audio/fixture/gone.wav", why, sizeof why, &fault) ==
                MOTECH_ERR_FORMAT &&
            strstr(why, "data/fixture/cue-table.json") && strstr(why, word);
 }
@@ -74,8 +75,9 @@ static void count_error(const MoTechHost *host, int level, const char *message)
 static void check_refusals(void)
 {
     char why[320];
-    CHECK(S_PackCuesCheck(good, strlen(good), &fixture, has, nullptr, why, sizeof why) == MOTECH_OK);
-    CHECK(S_PackCuesCheck(good, strlen(good), &fixture, nullptr, nullptr, why, sizeof why) == MOTECH_ERR_INVALID);
+    int fault = 0;
+    CHECK(S_PackCuesCheck(good, strlen(good), &fixture, has, nullptr, why, sizeof why, &fault) == MOTECH_OK && fault == -1);
+    CHECK(S_PackCuesCheck(good, strlen(good), &fixture, nullptr, nullptr, why, sizeof why, &fault) == MOTECH_ERR_INVALID);
     CHECK(refused("[]", &fixture, "motech.cues/1"));
     CHECK(refused(TABLE(REST ",\"lift\"", ""), &fixture, "cue pickup is in neither"));
     CHECK(refused(TABLE(REST ",\"lift\",\"pickup\"", ROW("lift", "random", "audio/fixture/a.wav")), &fixture,
@@ -88,17 +90,41 @@ static void check_refusals(void)
     CHECK(refused(TABLE(REST, ROW("lift", "random", "audio/fixture/a.wav") ","
                               ROW("lift", "cycle", "audio/fixture/b.wav")),
                   &fixture, "two pick rules"));
-    static const S_PackOwner two[] = {{S_OWNER_LEVEL, "yard"}, {S_OWNER_CHARACTER, "scout"}};
+    static const S_PackOwner two[] = {{S_OWNER_LEVEL, "yard", false}, {S_OWNER_CHARACTER, "scout", false}};
     const S_PackSource more = {"fixture", two, 2};
     CHECK(refused(good, &more, "owner scout has no entry"));
     const S_PackSource none = {"fixture", nullptr, 0};
     CHECK(refused(good, &none, "does not hold"));
 }
 
+/** Checks that a refusal names the one owner it is about, and that the table is read over that owner once it is hidden. */
+static void check_faults(void)
+{
+    char why[320];
+    int fault = 0;
+    S_PackOwner two[] = {{S_OWNER_LEVEL, "yard", false}, {S_OWNER_CHARACTER, "scout", false}};
+    const S_PackSource pack = {"fixture", two, 2};
+    static const char lost[] = TABLE(REST ",\"pickup\"", ROW("lift", "random", "audio/fixture/gone.wav"));
+    static char gone[] = "audio/fixture/gone.wav";
+    CHECK(S_PackCuesCheck("[]", 2, &pack, has, nullptr, why, sizeof why, &fault) == MOTECH_ERR_FORMAT && fault == -1);
+    CHECK(S_PackCuesCheck(lost, strlen(lost), &pack, has, gone, why, sizeof why, &fault) == MOTECH_ERR_FORMAT &&
+          fault == 0 && strstr(why, "is not there"));
+    two[0].hidden = true;
+    CHECK(S_PackCuesCheck(lost, strlen(lost), &pack, has, gone, why, sizeof why, &fault) == MOTECH_ERR_FORMAT &&
+          fault == 1 && strstr(why, "owner scout has no entry"));
+    two[1].hidden = true;
+    CHECK(S_PackCuesCheck(lost, strlen(lost), &pack, has, gone, why, sizeof why, &fault) == MOTECH_OK && fault == -1);
+    S_PackTable table = {0};
+    CHECK(S_PackCuesAdd(lost, strlen(lost), &pack, nullptr, nullptr, &table, why, sizeof why) == MOTECH_OK &&
+          table.count == 0);
+    S_PackCuesFree(&table);
+}
+
 /** @return 0 when every check passes. */
 int main(void)
 {
     check_refusals();
+    check_faults();
 
     /* a second table goes on with the numbers of the first */
     S_PackTable table = {0};

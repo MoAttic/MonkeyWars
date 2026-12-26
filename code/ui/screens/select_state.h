@@ -113,6 +113,7 @@ typedef struct UI_SelectState {
     int packs;                                 /* pack characters that may be chosen */
     int page;                                  /* the page of pack characters shown, from 0 */
     char pack_title[UI_SELECT_PACK_PAGE][40];  /* the titles of that page */
+    bool pack_hidden[UI_SELECT_PACK_PAGE];     /* the characters of that page that did not load, whose squares stay empty */
     int named;                                 /* the pack character the last cursor move chose, -1 for none */
 } UI_SelectState;
 

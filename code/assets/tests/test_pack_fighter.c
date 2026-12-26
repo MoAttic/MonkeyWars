@@ -255,8 +255,9 @@ int main(int argc, char **argv)
     Pack_Fighter f;
     CHECK(load((Change){0}, &f, why, sizeof why) == MOTECH_OK);
     Pack_FighterFree(&f);
-    Pack_Additive pack = {.id = "fixture", .characters = &scout, .character_count = 1};
-    CHECK(Pack_FighterCheck(vfs, &pack, why, sizeof why));
+    CHECK(Pack_FighterThere(vfs, &scout, why, sizeof why));
+    const Pack_Character lost = {.pack = "fixture", .id = "lost", .model = "models/fixture/scout.glb"};
+    CHECK(!Pack_FighterThere(vfs, &lost, why, sizeof why) && !strcmp(why, "data/fixture/lost/rig.json: is not there"));
     motech_vfs_destroy(vfs);
     fx_drop(root);
     return failures ? 1 : 0;

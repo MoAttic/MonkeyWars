@@ -20,10 +20,23 @@ static int failures;
 
 static const Pack_Arena s_yard = {.level = 64, .pack = "fixture", .id = "yard", .name = "fixture:yard",
                                   .directory = "levels/fixture/yard"};
-static bool s_installed;
+/* An arena with no spawns.json. */
+static const Pack_Arena s_pit = {.level = 65, .pack = "fixture", .id = "pit", .name = "fixture:pit",
+                                 .directory = "levels/fixture/pit"};
+static bool s_installed, s_broken;
+static int s_hides;
 static float s_deck[2][3] = {{-1, -0.5f, -2}, {1, 0, 2}};
 
-const Pack_Arena *Pack_ArenaByLevel(uint32_t level) { return s_installed && level == 64 ? &s_yard : nullptr; }
+const Pack_Arena *Pack_ArenaByLevel(uint32_t level) {
+    if (s_broken && level == 65) return &s_pit;
+    return s_installed && level == 64 ? &s_yard : nullptr;
+}
+
+void Pack_EntryHide(const char *pack, Pack_List list, const char *id, const char *why) {
+    CHECK(!strcmp(pack, "fixture") && list == PACK_LIST_ARENAS && !strcmp(id, "pit"));
+    CHECK(strstr(why, "levels/fixture/pit/spawns.json") != nullptr);
+    s_hides++;
+}
 
 int Pack_ArenaLoad(MoTechVfs *vfs, const char *directory, Pack_ArenaFile *out, char *why, size_t capacity) {
     static Pack_Lift lift = {.stops = {{0, 0, 0}, {3, 4, 0}}, .speed = 1, .rest = {2, 4}};
@@ -172,6 +185,26 @@ static void test_warps(MoTechVfs *vfs) {
     free(out);
 }
 
+/* An arena that does not read is hidden once and adds no row, and the one before it keeps all of its own. */
+static void test_broken(MoTechVfs *vfs) {
+    s_broken = true;
+    uint8_t *definitions = extended(vfs, 1, "scene_geometry");
+    CHECK(s_hides == 1 && word(definitions) == 156);
+    free(definitions);
+    uint8_t *six = extended(vfs, 6, "section_06");
+    const uint8_t *levels = child(six, 0);
+    CHECK(word(levels) == 66 && word(child(levels, 64)) == 3 && word(child(levels, 65)) == 3);
+    free(six);
+    uint8_t *warps = extended(vfs, 8, "warp_dests");
+    CHECK(word(child(warps, 0) + 4) == 9);
+    free(warps);
+    uint32_t first = 0;
+    char why[256] = "";
+    CHECK(LevelRoot_FirstDefinition(vfs, 66, &first, why, sizeof why) == MOTECH_OK && first == 156);
+    CHECK(s_hides == 1);
+    s_broken = false;
+}
+
 static void test_refusals(MoTechVfs *vfs, const char *root) {
     char why[256] = "", text[sizeof k_spawns];
     LevelSpawns spawns;
@@ -202,6 +235,7 @@ int main(void) {
     test_definitions(vfs);
     test_level_tables(vfs);
     test_warps(vfs);
+    test_broken(vfs);
     test_refusals(vfs, root);
     motech_vfs_destroy(vfs);
     return failures != 0;

@@ -663,6 +663,18 @@ static void check_cast(const UI_Assets *assets) {
                    turned.focusable,
                "a cast of two pages has both arrows");
     check_reach(UI_SELECT_ID_PACK_CELL + UI_SELECT_PACK_PAGE);
+
+    /* A character that did not load leaves its square empty, and the ones beside it keep their places. */
+    s_game.packs = 3;
+    s_game.page = 0;
+    s_game.pack_hidden[1] = true;
+    s_game.seat[0].cell = UI_SELECT_ROSTER;
+    open_page(UI_SELECT_OWNER_CHARACTER);
+    draw_everywhere(assets, "character select with a hidden character");
+    Test_Check(row_of(UI_SELECT_ID_PACK_CELL, &turned) && !row_of(UI_SELECT_ID_PACK_CELL + 1, &turned) &&
+                   row_of(UI_SELECT_ID_PACK_CELL + 2, &turned) && s_drawn.icon[1].x1 <= s_drawn.icon[1].x0,
+               "a hidden character has no square");
+    check_reach(UI_SELECT_ID_PACK_CELL);
     memset(&s_game, 0, sizeof s_game);
 }
 

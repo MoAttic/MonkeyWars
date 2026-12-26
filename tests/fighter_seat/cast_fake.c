@@ -8,18 +8,18 @@
 /* By its place under code/, since screen tests link this fake without the game include path. */
 #include "game/include/PORT/GAME_FAIL.H"
 
-static const Pack_Character k_scout = {.pack = "fixture", .id = "scout", .title = "Scout Of The Yard"};
+static Pack_Character s_scout = {.pack = "fixture", .id = "scout", .title = "Scout Of The Yard"};
 
 size_t Pack_CastCount(void) {
     return 1;
 }
 
 const Pack_Character *Pack_CastAt(size_t index) {
-    return index == 0 ? &k_scout : nullptr;
+    return index == 0 ? &s_scout : nullptr;
 }
 
 const Pack_Character *Pack_CastByNumber(int number) {
-    return number == PACK_CHARACTER_FIRST ? &k_scout : nullptr;
+    return number == PACK_CHARACTER_FIRST ? &s_scout : nullptr;
 }
 
 int Pack_CastFind(const char *name) {
@@ -28,6 +28,13 @@ int Pack_CastFind(const char *name) {
 
 const char *Pack_CastName(int number) {
     return number == PACK_CHARACTER_FIRST ? "fixture:scout" : nullptr;
+}
+
+void Pack_CastHide(int number, const char *why) {
+    (void)why;
+    if (number == PACK_CHARACTER_FIRST) {
+        s_scout.hidden = true;
+    }
 }
 
 /* Weak, so a test with its own fatal exit keeps it. */

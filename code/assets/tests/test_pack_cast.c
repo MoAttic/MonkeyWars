@@ -23,6 +23,15 @@ const Pack_Additive *Pack_AdditiveAt(size_t index)
     return index < pack_count ? &packs[index] : nullptr;
 }
 
+static int hides;
+
+void Pack_EntryHide(const char *pack, Pack_List list, const char *id, const char *why)
+{
+    Test_Check(!strcmp(pack, "spare") && list == PACK_LIST_CHARACTERS && !strcmp(id, "hand1") && !strcmp(why, "broken"),
+               "the pack is told which character to hide");
+    ++hides;
+}
+
 int main(void)
 {
     Test_Check(!Pack_CastCount() && !Pack_CastAt(0) && !Pack_CastName(PACK_CHARACTER_FIRST) &&
@@ -49,6 +58,9 @@ int main(void)
     Test_Check(Pack_CastFind("spare:hand0") == 65 && Pack_CastFind("fixture:scout") == 64 &&
                    Pack_CastFind("fixture:hand0") == -1 && Pack_CastFind("scout") == -1 && Pack_CastFind(nullptr) == -1,
                "found by name");
+    Pack_CastHide(66, "broken");
+    Pack_CastHide(67, "broken");
+    Test_Check(hides == 1, "a number that names nobody hides nobody");
     packs[1].character_count = MANY;
     Test_Check(Pack_CastCount() == MANY + 1 && Pack_CastByNumber(364) == &many[299] && !Pack_CastByNumber(365) &&
                    Pack_CastFind("spare:hand299") == 364,

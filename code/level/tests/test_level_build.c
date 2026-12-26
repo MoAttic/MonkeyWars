@@ -41,6 +41,14 @@ const Pack_Arena *Pack_ArenaByLevel(uint32_t level) {
     return level == PACK_LEVEL_FIRST ? &s_fixture.arena : nullptr;
 }
 
+/** The hiding seam: no arena of this test is hidden. */
+void Pack_EntryHide(const char *pack, Pack_List list, const char *id, const char *why) {
+    (void)pack;
+    (void)list;
+    (void)id;
+    (void)why;
+}
+
 /**
  * The arena reader seam: hands out the fixture files.
  * @param vfs The mounted pack.

@@ -22,6 +22,8 @@ const Pack_Character *Pack_CastAt(size_t index);
 const Pack_Character *Pack_CastByNumber(int number); /* null for a cartridge number */
 int Pack_CastFind(const char *name);                 /* the number of "<pack>:<id>", -1 for none */
 const char *Pack_CastName(int number);               /* null for none */
+/* Hides a character that does not load, with the reason on stderr. It keeps its number, and no menu offers it. */
+void Pack_CastHide(int number, const char *why);
 
 #ifdef __cplusplus
 }

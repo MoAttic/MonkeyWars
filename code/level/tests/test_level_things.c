@@ -22,6 +22,10 @@ static const Pack_Arena s_yard = {.level = 64, .pack = "fixture", .id = "yard", 
 
 const Pack_Arena *Pack_ArenaByLevel(uint32_t level) { return level == 64 ? &s_yard : nullptr; }
 
+void Pack_EntryHide(const char *pack, Pack_List list, const char *id, const char *why) {
+    (void)pack; (void)list; (void)id; (void)why;
+}
+
 int Pack_ArenaLoad(MoTechVfs *vfs, const char *directory, Pack_ArenaFile *out, char *why, size_t capacity) {
     (void)vfs; (void)directory; (void)out; (void)why; (void)capacity;
     return MOTECH_ERR_NOT_FOUND;

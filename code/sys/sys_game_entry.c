@@ -1630,28 +1630,32 @@ static bool pack_holds(void *user, const char *path) {
 }
 
 /**
- * Names the owners of cues in a pack: its characters, then its arenas.
+ * Names the owners of cues in a pack: its characters, its arenas and then the hidden ones, whose rows are read over.
  *
  * @param pack The pack.
  * @param out Receives the source, whose owners point into the pack.
  * @return The owner array to free after the source, or null when memory is gone.
  */
 static S_PackOwner *pack_cue_owners(const Pack_Additive *pack, S_PackSource *out) {
-    S_PackOwner *owners = calloc(pack->character_count + pack->arena_count + 1, sizeof *owners);
+    S_PackOwner *owners = calloc(pack->character_count + pack->arena_count + pack->hidden_count + 1, sizeof *owners);
     if (!owners)
         return nullptr;
     size_t n = 0;
     for (size_t i = 0; i < pack->character_count; ++i)
-        owners[n++] = (S_PackOwner){S_OWNER_CHARACTER, pack->characters[i].id};
+        owners[n++] = (S_PackOwner){S_OWNER_CHARACTER, pack->characters[i].id, false};
     for (size_t i = 0; i < pack->arena_count; ++i)
-        owners[n++] = (S_PackOwner){S_OWNER_LEVEL, pack->arenas[i].id};
+        owners[n++] = (S_PackOwner){S_OWNER_LEVEL, pack->arenas[i].id, false};
+    for (size_t i = 0; i < pack->hidden_count; ++i)
+        if (pack->hidden[i].list != PACK_LIST_WEAPONS)
+            owners[n++] = (S_PackOwner){pack->hidden[i].list == PACK_LIST_ARENAS ? S_OWNER_LEVEL : S_OWNER_CHARACTER,
+                                        pack->hidden[i].id, true};
     *out = (S_PackSource){pack->id, owners, n};
     return owners;
 }
 
-/** Refuses an additive pack whose data/<pack>/cue-table.json does not answer for its owners, or whose characters do
- * not fit. */
-static bool check_pack_cues(void *user, const MoTechVfs *packed, const Pack_Additive *pack, char *why, size_t capacity) {
+/** Hides each owner that data/<pack>/cue-table.json does not answer for and each character that misses a document. A table
+ * that is wrong as a whole refuses the pack. No character is loaded here: its first use does that. */
+static bool check_pack_entries(void *user, const MoTechVfs *packed, const Pack_Additive *pack, char *why, size_t capacity) {
     (void)user;
     char path[PACK_DIR_BYTES];
     (void)snprintf(path, sizeof path, "data/%s/cue-table.json", pack->id);
@@ -1663,13 +1667,24 @@ static bool check_pack_cues(void *user, const MoTechVfs *packed, const Pack_Addi
     }
     S_PackSource source;
     S_PackOwner *owners = pack_cue_owners(pack, &source);
-    const bool good = owners && S_PackCuesCheck(json, size, &source, pack_holds, (void *)(uintptr_t)packed, why,
-                                                capacity) == MOTECH_OK;
+    bool good = false;
     if (!owners)
         (void)snprintf(why, capacity, "%s: no memory to check it", path);
+    /* Every turn but the last hides one more owner. */
+    for (int fault = 0; owners && !good && fault >= 0;) {
+        good = S_PackCuesCheck(json, size, &source, pack_holds, (void *)(uintptr_t)packed, why, capacity, &fault) == MOTECH_OK;
+        if (!good && fault >= 0) {
+            owners[fault].hidden = true;
+            Pack_EntryHide(pack->id, owners[fault].kind == S_OWNER_LEVEL ? PACK_LIST_ARENAS : PACK_LIST_CHARACTERS,
+                           owners[fault].id, why);
+        }
+    }
     free(owners);
     motech_vfs_free(json);
-    return good && Pack_FighterCheck(packed, pack, why, capacity);
+    for (size_t i = 0; good && i < pack->character_count; ++i)
+        if (!pack->characters[i].hidden && !Pack_FighterThere(packed, &pack->characters[i], why, capacity))
+            Pack_EntryHide(pack->id, PACK_LIST_CHARACTERS, pack->characters[i].id, why);
+    return good;
 }
 
 /**
@@ -1732,7 +1747,7 @@ static int register_plugins(const char *fs_game) {
     if (!vfs)
         return MOTECH_ERR_NOMEM;
     (void)snprintf(active_fs_game, sizeof active_fs_game, "%s", fs_game ? fs_game : "");
-    Pack_AdditiveSetCheck(check_pack_cues, nullptr);
+    Pack_AdditiveSetCheck(check_pack_entries, nullptr);
     Com_MatchArenasSet(Pack_ArenaFind, Pack_ArenaName);
     Com_MatchCharactersSet(Pack_CastFind, Pack_CastName);
     status = Pack_MountGame(vfs, user_dir, inst_game.game_id, fs_game[0] ? fs_game : nullptr);

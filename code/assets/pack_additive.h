@@ -1,12 +1,13 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
  * @module The additive packs: <user>/mods/<pack>/<pack>.rompack or <pack>.modpak, a stored ZIP that adds arenas,
- * characters and files beside the game. A bad pack is refused as a whole with its name, the file and the reason on
- * stderr.
+ * characters and files beside the game. A pack whose archive, paths or documents are wrong is refused as a whole, with
+ * its name, the file and the reason on stderr. One entry that does not fit is hidden alone, with its reason there too.
  */
 #ifndef PACK_ADDITIVE_H
 #define PACK_ADDITIVE_H
 
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 
@@ -29,6 +30,7 @@ typedef struct Pack_Arena {
     char directory[PACK_DIR_BYTES]; /* "levels/<pack>/<id>" */
     char portrait[160];             /* empty when the pack brings none */
     uint16_t order;                 /* the place in the menu */
+    bool hidden;                    /* it did not load. No menu offers it, and it keeps its number */
 } Pack_Arena;
 
 /** One character of a pack, with the pack paths of its model and, when it has one, its portrait. */
@@ -36,12 +38,14 @@ typedef struct Pack_Character {
     char pack[PACK_ID_BYTES], id[PACK_ID_BYTES], title[40], model[160], portrait[160];
     char name[PACK_NAME_BYTES]; /* "<pack>:<id>" */
     uint16_t order;             /* the place in the menu */
+    bool hidden;                /* as for an arena */
 } Pack_Character;
 
 /** One weapon of a pack. */
 typedef struct Pack_Weapon {
     char pack[PACK_ID_BYTES], id[PACK_ID_BYTES], title[40], model[160], portrait[160];
     uint16_t order; /* the place in the menu */
+    bool hidden;    /* as for an arena */
 } Pack_Weapon;
 
 /** The lists of a pack that an unlock step may name. */
@@ -66,6 +70,12 @@ typedef struct Pack_Unlock {
     size_t open_count;
 } Pack_Unlock;
 
+/** One entry that was left out of its list before the pack was accepted. */
+typedef struct Pack_Hidden {
+    Pack_List list;
+    char id[PACK_ID_BYTES]; /* empty when the entry has no readable id */
+} Pack_Hidden;
+
 /** One accepted pack. */
 typedef struct Pack_Additive {
     char id[PACK_ID_BYTES], title[72];
@@ -77,9 +87,12 @@ typedef struct Pack_Additive {
     size_t weapon_count;
     const Pack_Unlock *unlocks; /* none for a pack that is open as a whole */
     size_t unlock_count;
+    const Pack_Hidden *hidden; /* what pack.json names and the lists lack */
+    size_t hidden_count;
 } Pack_Additive;
 
-/* A second look at a pack before it is mounted. False with a reason in why refuses the whole pack. */
+/* A second look at a pack before it is mounted. It hides an entry that does not fit with Pack_EntryHide. False with a reason
+ * in why refuses the whole pack. */
 typedef bool (*Pack_AdditiveCheckFn)(void *user, const MoTechVfs *vfs, const Pack_Additive *pack, char *why, size_t capacity);
 
 /**
@@ -88,6 +101,16 @@ typedef bool (*Pack_AdditiveCheckFn)(void *user, const MoTechVfs *vfs, const Pac
  * @param user Handed to check.
  */
 void Pack_AdditiveSetCheck(Pack_AdditiveCheckFn check, void *user); /* before Pack_MountGame */
+
+/**
+ * Hides one entry and writes the reason to stderr. During the second look the entry leaves its list. In an accepted pack it
+ * keeps its place and its number and is marked, so that no menu offers it. An entry hidden already is left as it is.
+ * @param pack The id of the pack.
+ * @param list The list the entry stands in.
+ * @param id Its id.
+ * @param why The reason.
+ */
+void Pack_EntryHide(const char *pack, Pack_List list, const char *id, const char *why);
 
 /**
  * Counts the accepted packs. While a check runs these are the packs taken before the one it looks at.

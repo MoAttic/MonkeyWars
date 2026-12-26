@@ -128,8 +128,9 @@ static void preview_fill(bool flash) {
     }
 }
 
-/** Characters of the roster table. */
+/** Characters of the roster table, and the row of the one that every play mode with pack characters keeps open. */
 static constexpr s32 SELECT_ROSTER = 17;
+static constexpr s32 SELECT_ROW_ALWAYS_OPEN = 1;
 
 /**
  * How the bay's camera is pulled back for each roster row, so that the whole head with its hat, horns or crest stands inside
@@ -266,7 +267,9 @@ void Menu_DrawCharacterPreviews(bool fighters) {
         /* The parts of a portrait share one depth, cleared of the world and of the portrait before. */
         Hud_DepthClear();
         if (portraits[i].pack != 0) {
-            Fighter_DrawPortrait(portraits[i].pack, i);
+            if (Fighter_PortraitReady(portraits[i].pack, i)) {
+                Fighter_DrawPortrait(portraits[i].pack, i);
+            }
         } else {
             Preview_DrawModelPreview(portraits[i].model);
         }
@@ -354,7 +357,7 @@ static void character_unlock_bits(u8 bits[4]) {
         Defs_SetBitValue(bits, 14, 0);
     }
     if (g_gameSettings.controllerMode == 0 || g_gameSettings.controllerMode == 2) {
-        Defs_SetBitValue(bits, 1, 1);
+        Defs_SetBitValue(bits, SELECT_ROW_ALWAYS_OPEN, 1);
     }
 }
 
@@ -416,6 +419,9 @@ int Menu_ChoosePlayerCharacter(s32 player, s32 row) {
         }
         kind = g_frontendKeyEntries[row].key;
     } else {
+        if (Pack_CastAt((size_t)(row - SELECT_ROSTER))->hidden) {
+            return MOTECH_ERR_INVALID;
+        }
         kind = MENU_KIND_PACK + PACK_CHARACTER_FIRST + (row - SELECT_ROSTER);
     }
     if (entry->kind == kind) {
@@ -424,6 +430,22 @@ int Menu_ChoosePlayerCharacter(s32 player, s32 row) {
     entry->kind = kind;
     entry->choice = 0;
     return Menu_LoadCharacterPreview(entry, player);
+}
+
+void Menu_LeaveHiddenCharacters(void) {
+    for (s32 player = 0; player < UI_SELECT_PLAYERS; player++) {
+        SelectionScreenPlayer *entry = choosing_entry(player);
+        const Pack_Character *pack = entry != nullptr ? Pack_CastByNumber(Menu_PackNumber(entry->kind)) : nullptr;
+        if (pack == nullptr || !pack->hidden) {
+            continue;
+        }
+        entry->kind = g_frontendKeyEntries[SELECT_ROW_ALWAYS_OPEN].key;
+        entry->choice = 0;
+        const int status = Menu_LoadCharacterPreview(entry, player);
+        if (status != MOTECH_OK) {
+            G_Fatal("no preview model for the character of player %d: status %d", (int)player, status);
+        }
+    }
 }
 
 s32 Menu_CountCostumes(s32 player, s32 key) {
@@ -493,7 +515,7 @@ int Menu_ConfirmPlayerCharacter(s32 player) {
     }
     const int pack = Menu_PackNumber(entry->kind);
     if (pack >= 0) {
-        if (pack - PACK_CHARACTER_FIRST >= Menu_OfferedPacks()) {
+        if (pack - PACK_CHARACTER_FIRST >= Menu_OfferedPacks() || !Fighter_Ready(pack)) {
             return MOTECH_ERR_INVALID;
         }
     } else {

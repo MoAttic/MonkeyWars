@@ -28,6 +28,18 @@ CVector3 Fighter_GunShift(const struct LevelActor *actor, int bone) {
     return (CVector3){0, 0, 0};
 }
 
+/* Weak, so a test of a character that does not load has its own answer. */
+__attribute__((weak)) bool Fighter_Ready(int number) {
+    (void)number;
+    return true;
+}
+
+bool Fighter_PortraitReady(int number, int seat) {
+    (void)number;
+    (void)seat;
+    return true;
+}
+
 void Fighter_DrawPortrait(int number, int seat) {
     (void)number;
     (void)seat;

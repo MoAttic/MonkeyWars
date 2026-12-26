@@ -569,12 +569,16 @@ void Pack_FighterFree(Pack_Fighter *fighter)
     *fighter = (Pack_Fighter){0};
 }
 
-bool Pack_FighterCheck(const MoTechVfs *vfs, const Pack_Additive *pack, char *why, size_t capacity)
+bool Pack_FighterThere(const MoTechVfs *vfs, const Pack_Character *character, char *why, size_t capacity)
 {
-    for (size_t i = 0; i < pack->character_count; ++i) {
-        Pack_Fighter fighter;
-        if (Pack_FighterLoad(vfs, &pack->characters[i], &fighter, why, capacity) != MOTECH_OK) return false;
-        Pack_FighterFree(&fighter);
+    static const char *const names[] = {"rig.json", "clips.json", "ragdoll.json"};
+    Reader r = {.vfs = vfs, .why = why, .capacity = capacity};
+    for (size_t i = 0; i < sizeof names / sizeof names[0]; ++i) {
+        const int length = snprintf(r.file, sizeof r.file, "data/%s/%s/%s", character->pack, character->id, names[i]);
+        if (length < 0 || length >= FILE_BYTES || !motech_vfs_exists(vfs, r.file)) {
+            (void)refuse(&r, "is not there");
+            return false;
+        }
     }
     return true;
 }

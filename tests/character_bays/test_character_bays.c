@@ -139,6 +139,14 @@ static struct {
     R_ModelState state;
 } s_looks;
 
+static bool s_resting; /* no bay has rested long enough */
+
+bool Fighter_PortraitReady(int number, int seat) {
+    (void)number;
+    (void)seat;
+    return !s_resting;
+}
+
 void Fighter_DrawPortrait(int number, int seat) {
     s_looks.count++;
     s_looks.number = number;
@@ -166,6 +174,11 @@ static void check_looks(void) {
     Test_Check(s_looks.count == 1 && s_looks.number == PACK_CHARACTER_FIRST && s_looks.seat == 1 && s_portraits == 0 &&
                    s_fills == 1 && s_looks.state.preview && s_looks.state.owner == 2 && s_looks.state.scissor.enabled,
                "a pack character is drawn from its look into the bay of its seat");
+    s_resting = true;
+    reset();
+    Menu_DrawCharacterPreviews();
+    Test_Check(s_looks.count == 0 && s_fills == 1, "a bay whose look is not ready is black and empty");
+    s_resting = false;
     g_characterSelectionMenu = NULL;
 
     loadout.panels[3].state = EQUIP_PANEL_CHOOSING;

@@ -132,6 +132,7 @@ typedef enum S_CueOwner : uint8_t { S_OWNER_CHARACTER, S_OWNER_LEVEL } S_CueOwne
 typedef struct S_PackOwner {
     S_CueOwner kind;
     const char *id;
+    bool hidden; /* it is left out of the game, so what the table says about it is read over */
 } S_PackOwner;
 
 /** One pack and the owners its cue table must cover. */
@@ -169,10 +170,11 @@ typedef struct S_PackTable {
  * @param user Passed to has.
  * @param why Receives the file and the reason as one line, may be null.
  * @param capacity The size of why.
+ * @param fault Receives the place of the one owner a refusal is about, -1 when it is about the table as a whole.
  * @return MOTECH_OK, MOTECH_ERR_INVALID for a null argument, MOTECH_ERR_FORMAT or MOTECH_ERR_NOMEM.
  */
 int S_PackCuesCheck(const char *json, size_t size, const S_PackSource *pack, S_PackHasFn has, void *user, char *why,
-                    size_t capacity);
+                    size_t capacity, int *fault);
 
 /**
  * Checks one cue-table.json and appends its rows in file order.

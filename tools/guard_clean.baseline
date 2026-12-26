@@ -1,4 +1,4 @@
-clean.no-void-error-discard code/assets/pack_additive.c 10
+clean.no-void-error-discard code/assets/pack_additive.c 9
 clean.no-void-error-discard code/assets/pack_arena.c 1
 clean.no-void-error-discard code/assets/pack_fighter.c 7
 clean.no-void-error-discard code/assets/pack_overlay.c 2

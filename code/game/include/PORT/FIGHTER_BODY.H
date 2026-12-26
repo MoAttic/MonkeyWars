@@ -3,7 +3,8 @@
 #define PORT_FIGHTER_BODY_H
 /**
  * @module What a player with the look of a pack character is drawn and heard with. The base body stays for every rule of
- * the game. Nothing here writes to the match.
+ * the game. A look is read on its first use. One that does not load is hidden with its reason, and its player keeps the base
+ * body alone. Nothing else here writes to the match.
  */
 #include <stdbool.h>
 
@@ -32,7 +33,12 @@ typedef struct FighterBody {
 bool Fighter_BodyOf(struct SharedPlayer *player, FighterBody *out);
 /* How far the gun of the look stands from bone 16 of the base body. Zero for any other bone and for a base character. */
 CVector3 Fighter_GunShift(const struct LevelActor *actor, int bone);
-/* Draws a pack character into the bay that g_selectPreviewState names, with its portrait clip. */
+/* Loads the look of a pack character now. False when it does not load, and then it is hidden. */
+bool Fighter_Ready(int number);
+/* Asked in each frame a bay shows a pack character. True once its look can be drawn. A look that is not loaded yet waits for
+ * the bay to rest on it, so that a player who flicks through the cast loads nothing on the way. False for a hidden one. */
+bool Fighter_PortraitReady(int number, int seat);
+/* Draws a pack character into the bay that g_selectPreviewState names, with its portrait clip. The bay is ready for it. */
 void Fighter_DrawPortrait(int number, int seat);
 /* Plays a character cue of the look at its chest. False for a base character, so the caller plays the sound of the game. */
 bool Fighter_PlayCue(struct SharedPlayer *player, const char *cue);

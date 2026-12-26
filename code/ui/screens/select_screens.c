@@ -365,6 +365,9 @@ static MwuiNode build_cast(const UI_SelectState *state) {
     const int first = state->page * UI_SELECT_PACK_PAGE, shown = UI_SelectPackShown(state);
     int column = 0, row = 0;
     for (int i = 0; i < shown; i++) {
+        if (state->pack_hidden[i]) {
+            continue;
+        }
         pack_square(i, &column, &row);
         const MwuiCells at = portrait_cells(column, row);
         UI_PortraitKey(PACK_PORTRAIT_FIRST + PACK_CHARACTER_FIRST + first + i, keys[i]);

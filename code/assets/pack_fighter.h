@@ -71,8 +71,8 @@ static inline void Pack_FighterCarriers(const Pack_Fighter *fighter, uint32_t *o
 }
 int Pack_FighterLoad(const MoTechVfs *vfs, const Pack_Character *character, Pack_Fighter *out, char *why, size_t capacity);
 void Pack_FighterFree(Pack_Fighter *fighter);
-/* The part of a Pack_AdditiveCheckFn that looks at characters. It loads each one of the pack and frees it. */
-bool Pack_FighterCheck(const MoTechVfs *vfs, const Pack_Additive *pack, char *why, size_t capacity);
+/* Looks whether the documents of a character are there, and reads none of them. The first use of the character reads them. */
+bool Pack_FighterThere(const MoTechVfs *vfs, const Pack_Character *character, char *why, size_t capacity);
 
 #ifdef __cplusplus
 }

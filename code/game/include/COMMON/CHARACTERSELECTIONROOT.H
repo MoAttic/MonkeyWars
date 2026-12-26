@@ -57,9 +57,12 @@ void Menu_OpenCharacters(bool open[]);
  * @param player Player slot 0 to 3.
  * @param row Row of the roster table, or 17 plus the place of a pack character in the cast.
  * @return MOTECH_OK, MOTECH_ERR_INVALID for a player who is not choosing, a row out of range, a locked character or a pack
- *         character the play mode does not offer, or the refusal of the preview.
+ *         character that is hidden or that the play mode does not offer, or the refusal of the preview.
  */
 int Menu_ChoosePlayerCharacter(s32 player, s32 row);
+
+/** Moves each choosing player off a pack character that is hidden, to the character of the cartridge that is always open. */
+void Menu_LeaveHiddenCharacters(void);
 
 /**
  * Counts the pack characters the play mode in force offers. A one player trial offers none.
@@ -98,8 +101,8 @@ int Menu_StepPlayerCostume(s32 player);
  * Confirms a player's character. The last confirm seats the match roster and opens the page that follows: the trial catalog
  * in a one player trial, else the weapon loadout.
  * @param player Player slot 0 to 3.
- * @return MOTECH_OK, MOTECH_ERR_INVALID for a player who is not choosing or a locked character, or the refusal of the
- *         loadout state, in which case the character page stays open.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID for a player who is not choosing, a locked character or a pack character that does
+ *         not load, or the refusal of the loadout state, in which case the character page stays open.
  */
 int Menu_ConfirmPlayerCharacter(s32 player);
 

@@ -16,6 +16,13 @@ const Pack_Additive *Pack_AdditiveAt(size_t index) {
     return nullptr;
 }
 
+void Pack_EntryHide(const char *pack, Pack_List list, const char *id, const char *why) {
+    (void)pack;
+    (void)list;
+    (void)id;
+    (void)why;
+}
+
 const Pack_Arena *Pack_ArenaByLevel(uint32_t level) {
     (void)level;
     return nullptr;

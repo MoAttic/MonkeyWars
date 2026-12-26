@@ -24,7 +24,7 @@ static MatchState s_match;
 static size_t s_packs = 2;
 static s32 s_cup, s_stages, s_kind, s_level;
 
-static const Pack_Arena s_yard[] = {{.level = 64, .title = "yard"}, {.level = 65, .title = "Back Yard"}};
+static Pack_Arena s_yard[] = {{.level = 64, .title = "yard"}, {.level = 65, .title = "Back Yard"}};
 static const Pack_Arena s_spare[] = {{.level = 66, .title = "shed"}};
 static const Pack_Additive s_additive[] = {{.id = "fixture", .arenas = s_yard, .arena_count = 2},
                                            {.id = "spare", .arenas = s_spare, .arena_count = 1}};
@@ -35,6 +35,13 @@ size_t Pack_AdditiveCount(void) {
 
 const Pack_Additive *Pack_AdditiveAt(size_t index) {
     return index < s_packs ? &s_additive[index] : nullptr;
+}
+
+void Pack_EntryHide(const char *pack, Pack_List list, const char *id, const char *why) {
+    (void)pack;
+    (void)list;
+    (void)id;
+    (void)why;
 }
 
 MatchState *Match_StateGet(void) {
@@ -112,6 +119,11 @@ int main(void) {
     Test_Check(Setup_Choose(MATCH_ROW_ENTRY + 1) == MOTECH_OK && s_match.category == 0 && strcmp(s_match.arena, "BASE") == 0,
                "the chains of the cartridge are as before");
 
+    Setup_Release();
+    s_yard[0].hidden = true;
+    Test_Check(Setup_Prepare() == MOTECH_OK && s_match.packs == 2 && Setup_PackArena(0) == &s_yard[1] &&
+                   Setup_PackArena(1) == &s_spare[0] && !Setup_PackArena(2),
+               "a hidden arena has no row");
     Setup_Release();
     s_packs = 0;
     Test_Check(Setup_Prepare() == MOTECH_OK && s_match.packs == 0 && Setup_Choose(MATCH_ROW_PACK) == MOTECH_ERR_NOT_FOUND,

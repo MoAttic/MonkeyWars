@@ -46,3 +46,9 @@ int Pack_CastFind(const char *name)
     }
     return -1;
 }
+
+void Pack_CastHide(int number, const char *why)
+{
+    const Pack_Character *character = Pack_CastByNumber(number);
+    if (character) Pack_EntryHide(character->pack, PACK_LIST_CHARACTERS, character->id, why);
+}

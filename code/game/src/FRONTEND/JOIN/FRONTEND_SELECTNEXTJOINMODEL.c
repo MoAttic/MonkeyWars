@@ -61,6 +61,16 @@ static s32 join_place_id(s32 variant, s32 place) {
 }
 
 /**
+ * Tells whether a model place holds nobody a bot can play: an empty table entry or a hidden pack character.
+ * @param id Character number of the place.
+ * @return True for a place the cursor steps over.
+ */
+static bool join_skips(s32 id) {
+    const Pack_Character *pack = id >= PACK_CHARACTER_FIRST ? Pack_CastByNumber((int)id) : nullptr;
+    return id == -1 || (pack && pack->hidden);
+}
+
+/**
  * Seats one tier and model place into one join request.
  * @param row Join request index.
  * @param variant Tier row of the table.
@@ -79,7 +89,7 @@ static void join_seat_model(int row, s32 variant, s32 place) {
 }
 
 /**
- * Steps the model of the edited join request back, skipping empty table entries.
+ * Steps the model of the edited join request back, skipping empty table entries and hidden pack characters.
  * @return 0 on success, MOTECH_ERR_INVALID when the select state names no request.
  */
 s32 Frontend_SelectPreviousJoinModel(void *unused0, void *unused1, void *unused2, s32 event) {
@@ -110,13 +120,13 @@ s32 Frontend_SelectPreviousJoinModel(void *unused0, void *unused1, void *unused2
             }
         }
         id = join_place_id(variant, model);
-    } while (id == -1);
+    } while (join_skips(id));
     join_seat_model(row, variant, model);
     return 0;
 }
 
 /**
- * Steps the model of the edited join request forward, skipping empty table entries.
+ * Steps the model of the edited join request forward, skipping empty table entries and hidden pack characters.
  * @return 0 on success, MOTECH_ERR_INVALID when the select state names no request.
  */
 s32 Frontend_SelectNextJoinModel(void *unused0, void *unused1, void *unused2, s32 event) {
@@ -147,7 +157,7 @@ s32 Frontend_SelectNextJoinModel(void *unused0, void *unused1, void *unused2, s3
             }
         }
         id = join_place_id(variant, model);
-    } while (id == -1);
+    } while (join_skips(id));
     join_seat_model(row, variant, model);
     return 0;
 }

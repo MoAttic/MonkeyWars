@@ -173,7 +173,8 @@ static bool lift_values(const Pack_Lift *lift, Lift *out) {
     return length > 0 && out->width > 0 && out->height > 0 && out->depth > 0;
 }
 
-/* The parsed arena of one level, read once for each state of the vfs. */
+/* The parsed arena of one level, read once for each state of the vfs. An arena that does not read is hidden with its reason
+ * and stands as one with no item, no lift and no start, so the numbers of the others stay. */
 static int arena_of(MoTechVfs *vfs, const Pack_Arena *info, Arena **out, char *why, size_t capacity) {
     const uint32_t slot = info->level - PACK_LEVEL_FIRST;
     if (vfs != s_vfs || motech_vfs_generation(vfs) != s_generation) {
@@ -213,9 +214,13 @@ static int arena_of(MoTechVfs *vfs, const Pack_Arena *info, Arena **out, char *w
         }
         Pack_ArenaFree(&file);
     }
-    if (status != MOTECH_OK) {
+    if (status == MOTECH_ERR_NOMEM) {
         free(arena);
         return status;
+    }
+    if (status != MOTECH_OK) {
+        Pack_EntryHide(info->pack, PACK_LIST_ARENAS, info->id, why);
+        memset(arena, 0, sizeof *arena);
     }
     *out = s_arenas[slot] = arena;
     return MOTECH_OK;
@@ -438,7 +443,7 @@ int LevelRoot_FirstDefinition(MoTechVfs *vfs, uint32_t level, uint32_t *out, cha
 
 int LevelRoot_Extend(MoTechVfs *vfs, int group, void **bytes, size_t *size, char *why, size_t capacity) {
     const uint32_t end = level_end();
-    if (end == PACK_LEVEL_FIRST ||(group != 1 && (group < 5 || group > 8))) return MOTECH_OK;
+    if (end == PACK_LEVEL_FIRST || (group != 1 && (group < 5 || group > 8))) return MOTECH_OK;
     LevelBytes out = {0};
     char inner[256] = "";
     const char *fault;

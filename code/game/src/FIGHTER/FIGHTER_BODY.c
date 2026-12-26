@@ -99,6 +99,13 @@ static Seat s_seats[SEATS], s_bays[BAYS];
 enum { LOOKS_KEPT = SEATS + BAYS + 4 };
 static size_t s_looks_loaded;
 static uint32_t s_look_turn;
+/* The built frames a bay rests on a character before its look is loaded: a third of a second. */
+enum { PORTRAIT_REST_FRAMES = 10 };
+/* What each bay was last asked for, and since which built frame. */
+static struct {
+    int number;
+    uint32_t since;
+} s_rest[BAYS];
 static FighterDolls *s_dolls;
 static uint32_t s_dolls_frame;
 
@@ -194,6 +201,7 @@ void Fighter_Shutdown(void) {
     free((void *)s_looks);
     s_looks = NULL;
     s_look_slots = 0;
+    memset(s_rest, 0, sizeof s_rest);
     if (s_dolls != NULL)
         FighterDolls_Destroy(s_dolls);
     s_dolls = NULL;
@@ -201,7 +209,8 @@ void Fighter_Shutdown(void) {
     s_physics = NULL;
 }
 
-/* The loaded look of a number. A live reload releases the models, and then the look is read again. */
+/* The loaded look of a number, NULL for one that does not load, which is hidden then. A live reload releases the models, and
+ * then the look is read again. */
 static const Look *look_of(int number) {
     if (number < PACK_CHARACTER_FIRST || number > PACK_CHARACTER_LAST)
         G_Fatal("Fighter: %d is no pack character", number);
@@ -216,16 +225,44 @@ static const Look *look_of(int number) {
     const Pack_Character *character = Pack_CastByNumber(number);
     if (character == NULL || s_animation == NULL)
         G_Fatal("Fighter: character %d has no pack or no animation plugin", number);
-    char why[256] = "";
-    if (Pack_FighterLoad(Geometry_ModelsVfs(), character, &look->fighter, why, sizeof why) != MOTECH_OK ||
-        FighterRig_Create(s_animation, &look->fighter, &look->rig, why, sizeof why) != MOTECH_OK)
-        G_Fatal("Fighter: %s:%s does not load: %s", character->pack, character->id, why);
-    if (look->fighter.joint_count > MOTECH_SKELETON_MAX_JOINTS || look->fighter.model.bone_count > look->fighter.joint_count)
-        G_Fatal("Fighter: %s:%s has more bones than joints", character->pack, character->id);
+    if (character->hidden)
+        return NULL;
+    char why[256] = "it has more bones than joints";
+    int status = Pack_FighterLoad(Geometry_ModelsVfs(), character, &look->fighter, why, sizeof why);
+    if (status == MOTECH_OK && (look->fighter.joint_count > MOTECH_SKELETON_MAX_JOINTS ||
+                                look->fighter.model.bone_count > look->fighter.joint_count))
+        status = MOTECH_ERR_FORMAT;
+    else if (status == MOTECH_OK)
+        status = FighterRig_Create(s_animation, &look->fighter, &look->rig, why, sizeof why);
+    if (status == MOTECH_ERR_NOMEM)
+        G_Fatal("Fighter: no memory for %s:%s", character->pack, character->id);
+    if (status != MOTECH_OK) {
+        Pack_FighterFree(&look->fighter);
+        *look = (Look){0};
+        Pack_CastHide(number, why);
+        return NULL;
+    }
     Geometry_ModelAdopt(key, &look->fighter.model);
     look->used = ++s_look_turn;
     s_looks_loaded++;
     return look;
+}
+
+bool Fighter_Ready(int number) {
+    return look_of(number) != NULL;
+}
+
+bool Fighter_PortraitReady(int number, int seat) {
+    if (seat < 0 || seat >= BAYS)
+        G_Fatal("Fighter_PortraitReady: there is no bay %d", seat);
+    if (s_rest[seat].number != number) {
+        s_rest[seat].number = number;
+        s_rest[seat].since = g_gameFrameCounter;
+    }
+    const size_t slot = (size_t)(number - PACK_CHARACTER_FIRST);
+    const bool loaded = number >= PACK_CHARACTER_FIRST && slot < s_look_slots && s_looks[slot] != NULL &&
+                        s_looks[slot]->rig != NULL;
+    return (loaded || g_gameFrameCounter - s_rest[seat].since >= PORTRAIT_REST_FRAMES) && look_of(number) != NULL;
 }
 
 /* Makes a seat ready to wear a look, with a fresh pose. */
@@ -257,7 +294,13 @@ void Fighter_Placed(SharedPlayer *player) {
         return;
     }
     const int number = Fighter_Number(player->record);
-    dress(seat, number, look_of(number));
+    const Look *look = look_of(number);
+    if (look == NULL) { /* it is hidden now, and the base body is left */
+        drop_seat(seat);
+        player->record->look = 0;
+        return;
+    }
+    dress(seat, number, look);
     seat->player = player;
     seat->frame = g_gameFrameCounter;
     seat->health = player->health;
@@ -265,11 +308,16 @@ void Fighter_Placed(SharedPlayer *player) {
     seat->animation = player->animationId;
 }
 
-/* The seat of a player that wears a look, dressed now when it was not placed with it or a reload took the look. */
+/* The seat of a player that wears a look, dressed now when it was not placed with it or a reload took the look. NULL when the
+ * look does not load again. */
 static Seat *worn_by(SharedPlayer *player, const Look **look) {
     Seat *seat = seat_of(player);
     const int number = Fighter_Number(player->record);
     *look = look_of(number);
+    if (*look == NULL) {
+        Fighter_Placed(player);
+        return NULL;
+    }
     if (seat->pose == NULL || seat->player != player || seat->number != number)
         Fighter_Placed(player);
     return seat;
@@ -445,6 +493,8 @@ bool Fighter_BodyOf(SharedPlayer *player, FighterBody *out) {
         return false;
     const Look *look;
     Seat *seat = worn_by(player, &look);
+    if (seat == NULL)
+        return false;
     step_dolls();
     const bool fresh = seat->frame != g_gameFrameCounter;
     if (seat->doll == NULL) {
@@ -488,6 +538,8 @@ bool Fighter_PlayCue(SharedPlayer *player, const char *cue) {
         return false;
     const Look *look;
     Seat *seat = worn_by(player, &look);
+    if (seat == NULL)
+        return false;
     const Pack_Character *character = Pack_CastByNumber(seat->number);
     const uint32_t sound = S_PackCue(character->pack, S_OWNER_CHARACTER, character->id, cue);
     if (sound != 0) { /* a cue the pack lists as missing is silent */
@@ -503,6 +555,8 @@ void Fighter_DrawPortrait(int number, int seat) {
         G_Fatal("Fighter_DrawPortrait: there is no bay %d", seat);
     Seat *bay = &s_bays[seat];
     const Look *look = look_of(number);
+    if (look == NULL)
+        G_Fatal("Fighter_DrawPortrait: character %d is not ready", number);
     if (bay->pose == NULL || bay->number != number) {
         dress(bay, number, look);
         bay->frame = g_gameFrameCounter;

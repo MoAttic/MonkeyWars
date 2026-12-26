@@ -61,13 +61,15 @@ static void keep_named(UI_SelectState *state) {
 }
 
 /**
- * Copies the seats of the character page, the characters that may be chosen and the titles of the pack characters.
+ * Copies the seats of the character page, the characters that may be chosen and the titles of the pack characters. A player
+ * whose pack character got hidden is moved off it first.
  * @param state Receives them.
  */
 static void snapshot_characters(UI_SelectState *state) {
     const SelectionScreenState *menu = g_characterSelectionMenu;
 
     memset(state->seat, 0, sizeof state->seat);
+    Menu_LeaveHiddenCharacters();
     Menu_OpenCharacters(state->open);
     state->packs = Menu_OfferedPacks();
     if (state->page >= UI_SelectPackPages(state->packs)) {
@@ -75,7 +77,9 @@ static void snapshot_characters(UI_SelectState *state) {
     }
     for (int i = 0; i < UI_SelectPackShown(state); i++) {
         const size_t place = (size_t)state->page * UI_SELECT_PACK_PAGE + (size_t)i;
-        (void)snprintf(state->pack_title[i], sizeof state->pack_title[i], "%s", Pack_CastAt(place)->title);
+        const Pack_Character *character = Pack_CastAt(place);
+        state->pack_hidden[i] = character->hidden;
+        (void)snprintf(state->pack_title[i], sizeof state->pack_title[i], "%s", character->title);
     }
     if (!menu) {
         state->named = -1;
@@ -225,16 +229,23 @@ static int select_character_action(const MwuiAction *action) {
                       id <= UI_SELECT_ID_PACK_CELL + (PACK_CHARACTER_LAST - PACK_CHARACTER_FIRST);
     if (roster || pack) {
         *cursor = UI_SELECT_ID_NONE;
+        const Pack_Character *character =
+            pack ? Pack_CastByNumber(PACK_CHARACTER_FIRST + id - UI_SELECT_ID_PACK_CELL) : nullptr;
         const int chosen = Menu_ChoosePlayerCharacter(
             player, pack ? UI_SELECT_ROSTER + id - UI_SELECT_ID_PACK_CELL : id - UI_SELECT_ID_CHARACTER_CELL);
         if (chosen == MOTECH_OK) {
             *named = pack ? id - UI_SELECT_ID_PACK_CELL : -1;
         }
-        if (chosen != MOTECH_OK || !accept) {
-            return chosen;
+        int status = chosen;
+        if (chosen == MOTECH_OK && accept) {
+            (void)Select_PlayCue(SELECT_CUE_ACCEPT);
+            status = Menu_ConfirmPlayerCharacter(player);
         }
-        (void)Select_PlayCue(SELECT_CUE_ACCEPT);
-        return Menu_ConfirmPlayerCharacter(player);
+        if (status != MOTECH_OK && character && character->hidden) {
+            *named = -1;
+            return MOTECH_OK; /* it did not load: the page is built again without it */
+        }
+        return status;
     }
     if (id == UI_SELECT_ID_CHARACTER_RANDOM) {
         *cursor = id;

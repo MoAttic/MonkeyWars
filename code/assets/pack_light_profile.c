@@ -68,18 +68,21 @@ static bool direction(const Com_Json *object, MoTechVec3 *out) {
     return fabsf(motech_vec3_length(*out) - 1.0f) < 1e-3f;
 }
 
-/** Reads the name of a sun or lamp, which no other light of the level may have. */
-static bool named(Reading *in, const Com_Json *object, const char **out) {
+/** Reads the name of a sun or lamp, which no other light of the level may have. Returns nullptr after a fault. */
+static const char *named(Reading *in, const Com_Json *object) {
     const char *name = Com_JsonGetString(Com_JsonMember(object, "name"), nullptr);
     if (!name || !name[0] || strlen(name) >= PACK_LIGHT_NAME_BYTES ||
-        strspn(name, "abcdefghijklmnopqrstuvwxyz0123456789_-") != strlen(name) || in->name_count == NAMES_MAX)
-        return fault(in, "a light", "it has no name of the form");
+        strspn(name, "abcdefghijklmnopqrstuvwxyz0123456789_-") != strlen(name) || in->name_count == NAMES_MAX) {
+        (void)fault(in, "a light", "it has no name of the form");
+        return nullptr;
+    }
     for (uint32_t i = 0; i < in->name_count; ++i)
-        if (strcmp(in->names[i], name) == 0)
-            return fault(in, name, "two lights have this name");
+        if (strcmp(in->names[i], name) == 0) {
+            (void)fault(in, name, "two lights have this name");
+            return nullptr;
+        }
     in->names[in->name_count++] = name;
-    *out = name;
-    return true;
+    return name;
 }
 
 /** Adds a light that shines while the game runs. */
@@ -93,9 +96,9 @@ static void shine(Reading *in, const char *name, const MoTechLight *light) {
 static bool read_sun(Reading *in, const Com_Json *value) {
     static const char *const names[] = {"name", "color", "intensity", "direction", "angle", nullptr};
     MoTechLight sun = {.type = MOTECH_LIGHT_DIRECTIONAL, .flags = MOTECH_LIGHT_CAST_SHADOW};
-    const char *name;
     float angle;
-    if (!named(in, value, &name))
+    const char *name = named(in, value);
+    if (!name)
         return false;
     if (!Pack_JsonOnly(value, names) || !color(value, &sun.color) ||
         !between(value, "intensity", 0.001, 100.0, &sun.intensity) || !direction(value, &sun.direction) ||
@@ -136,9 +139,9 @@ static bool read_lamp(Reading *in, const Com_Json *value, bool spot, bool cartri
                                              "shadow", "live", "direction", "inner",     "outer",  nullptr};
     const Com_Json *shadow = Com_JsonMember(value, "shadow"), *live = Com_JsonMember(value, "live");
     MoTechLight lamp = {.type = spot ? MOTECH_LIGHT_SPOT : MOTECH_LIGHT_POINT};
-    const char *name;
     float move[3], radius, range;
-    if (!named(in, value, &name))
+    const char *name = named(in, value);
+    if (!name)
         return false;
     if (!Pack_JsonOnly(value, spot ? spot_names : point_names) || !placed(Com_JsonMember(value, "at"), cartridge, move) ||
         !color(value, &lamp.color) || !between(value, "intensity", 0.001, 10000.0, &lamp.intensity) ||

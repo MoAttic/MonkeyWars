@@ -1305,6 +1305,7 @@ static int body_note(uint64_t key, const R_Vertex *vertices, uint32_t count, siz
  */
 static void lamp_shares(const float low[3], const float high[3], float share[R_LEVEL_LIGHTS]) {
     static constexpr float HEIGHTS[] = {-0.7f, -0.35f, 0.0f, 0.35f, 0.7f};
+    static constexpr size_t LINES = sizeof HEIGHTS / sizeof HEIGHTS[0];
     /* A sun stands far outside of any level. */
     static constexpr float SUN_UNITS = 20000.0f;
     const float half = motech_vec3_length((MoTechVec3){high[0] - low[0], high[1] - low[1], high[2] - low[2]}) * 0.5f;
@@ -1323,14 +1324,14 @@ static void lamp_shares(const float low[3], const float high[3], float share[R_L
             continue;
         }
         int open = 0;
-        for (size_t h = 0; h < sizeof HEIGHTS / sizeof HEIGHTS[0]; ++h) {
+        for (size_t h = 0; h < LINES; ++h) {
             const float body[3] = {middle[0], middle[1] + HEIGHTS[h] * (high[1] - low[1]) * 0.5f, middle[2]};
             const float lamp[3] = {sun ? body[0] - light->direction.x * SUN_UNITS : light->position.x,
                                    sun ? body[1] - light->direction.y * SUN_UNITS : light->position.y,
                                    sun ? body[2] - light->direction.z * SUN_UNITS : light->position.z};
             open += !R_LevelLightBlocked(lamp, body);
         }
-        share[i] = (float)open / (float)(sizeof HEIGHTS / sizeof HEIGHTS[0]);
+        share[i] = (float)open / (float)LINES;
     }
 }
 
@@ -1653,11 +1654,12 @@ static int tiles_plan(const MoTechShadowCaster *caster, const MoTechVec3 *eyes, 
         return fail(status, "the shadows of the frame were refused");
     /* Every tile of a tier has one side, so the tiles of all bodies stand in one grid. */
     for (uint32_t t = 0; t < own.tile_count; ++t) {
+        const uint32_t column = plan->tile_count % across, row = plan->tile_count / across;
         MoTechShadowTile *tile = &plan->tiles[plan->tile_count];
         *tile = own.tiles[t];
         tile->light = (float)numbers[(uint32_t)own.tiles[t].light];
-        tile->offset[0] = (float)(plan->tile_count % across) * side;
-        tile->offset[1] = (float)(plan->tile_count / across) * side;
+        tile->offset[0] = (float)column * side;
+        tile->offset[1] = (float)row * side;
         ++plan->tile_count;
     }
     return MOTECH_OK;
@@ -2551,7 +2553,9 @@ static int draw_placed(const Model *model, uint32_t part, const Placement *at, c
                            .known = kept ? &kept->known : nullptr};
     if (linear) {
         const Pack_LightPiece *piece = baked_piece(model, state);
-        if (piece ? !corners_split(p, piece, &args) : !(args.body_light = body_light_of(vertices, p->vertex_count, body)))
+        if (!piece)
+            args.body_light = body_light_of(vertices, p->vertex_count, body);
+        if (piece ? !corners_split(p, piece, &args) : !args.body_light)
             return fail(MOTECH_ERR_NOMEM, "no memory for the light of a draw");
     }
     return submit(&args);

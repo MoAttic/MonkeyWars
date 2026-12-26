@@ -148,13 +148,13 @@ LitModel *Statinst_RequestLight(PlacedProp *owner, void **geometry) {
  * @param owner The prop.
  */
 void Statinst_GiveWalls(PlacedProp *owner) {
-    if ((owner->flags & 0x40) != 0 || !R_LevelLightWallsWanted(owner->bake))
+    if (((u32)owner->flags & 0x40u) != 0 || !R_LevelLightWallsWanted(owner->bake))
         return;
-    void **instance = Statinst_AcquireGeometry(owner, owner->variant);
+    void **instance = (void **)Statinst_AcquireGeometry(owner, owner->variant);
     if (instance == 0)
         return; /* its model is still on the way, so a later frame asks again */
     Geometry_LevelWallsAdd(Geometry_ModelBlockKey(*instance), owner->transform, owner->bake);
-    Cache_UnlockResource(0, instance);
+    Cache_UnlockResource(0, (void *)instance);
 }
 
 void Statinst_DrawGeometryVariant(PlacedProp *owner, s32 unused, s32 variation, s32 key) {

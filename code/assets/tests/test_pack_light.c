@@ -85,9 +85,9 @@ static Bytes probes_file(void) {
 /** Writes an RGBA image of 2 by 2 texels of one colour. */
 static void write_image(const char *root, const char *path, const uint8_t color[4]) {
     uint8_t scan[2 * 9], file[256];
-    for (int y = 0; y < 2; ++y) {
+    for (size_t y = 0; y < 2; ++y) {
         scan[y * 9] = 0;
-        for (int x = 0; x < 2; ++x)
+        for (size_t x = 0; x < 2; ++x)
             memcpy(scan + y * 9 + 1 + x * 4, color, 4);
     }
     fx_write(root, "base", path, file, fx_png(file, 2, 2, 8, 6, 0, nullptr, 0, scan, sizeof scan));

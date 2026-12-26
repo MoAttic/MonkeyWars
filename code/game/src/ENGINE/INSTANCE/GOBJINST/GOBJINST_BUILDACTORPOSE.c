@@ -315,7 +315,7 @@ static void *shadow_bones(const LevelActor *actor, s32 count) {
     }
     s_shadowPoses[at].actor = actor;
     s_shadowPoses[at].frame = g_gameFrameCounter;
-    return s_shadowPoses[at].bones[g_lightingBufferIndex & 1];
+    return s_shadowPoses[at].bones[(u32)g_lightingBufferIndex & 1u];
 }
 
 s32 Gobjinst_BuildActorPose(LevelActor *actor, void *modelPack, void *model) {
@@ -727,7 +727,7 @@ static void draw_shadow_only(LevelActor *object, GameplayCamera *camera, void *m
 
     /* A split screen may have posed it for another view, which is then the pose of its shadow. */
     s_shadowOnly = true;
-    if ((flags & 0x200) != 0 || Gobjinst_BuildActorPose(object, *(void **)variant, model) != 0) {
+    if (((u32)flags & 0x200u) != 0 || Gobjinst_BuildActorPose(object, *(void **)variant, model) != 0) {
         Geometry_InvalidateMaterialKeys();
         TextLoad_ResetTextureCache();
         context.drawModel = 1;

@@ -304,7 +304,8 @@ static bool feed(const MoTechInputEvent *event)
         for (int seat = 0; seat < IN_PLAYERS; ++seat)
             menu_edges_pending[seat] |= after[seat] & ~before[seat];
         if (event->type == MOTECH_INPUT_BUTTON && event->value != 0.0f) {
-            any_button_pending |= !runs_command_alone(event);
+            if (!runs_command_alone(event))
+                any_button_pending = true;
             if (event->device == MOTECH_DEVICE_MOUSE && event->code == IN_KeymapMouseCode(SDL_BUTTON_LEFT))
                 pointer_press_pending = true;
             if (event->device == MOTECH_DEVICE_MOUSE &&

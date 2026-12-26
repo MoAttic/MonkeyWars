@@ -128,7 +128,27 @@ printf '#define UP 2\n' > "$repo/code/a/UP.H"
 run HEAD 2 || die "clean uppercase header run failed"
 [ "$(cat "$FAKE_LOG")" = code/a/upper.c ] || { cat "$FAKE_LOG"; die "an uppercase header did not select its unit"; }
 
-# 9. A missing database stops the run.
+# 9. A launcher stands before the program and may leave out a unit it knows. A space in one of its words stays in that word.
+cat > "$tmp/a launcher" <<'EOF'
+#!/bin/sh
+[ "$1" = first ] && [ "$2" = --tally ] || exit 9
+tally=$3
+shift 3
+for last; do :; done
+if [ "$last" = code/a/a.c ]; then echo stored >> "$tally"; else echo ran >> "$tally"; "$@"; fi
+EOF
+chmod +x "$tmp/a launcher"
+printf 'code/a/upper.c 1\n' > "$FAKE_FINDINGS"
+: > "$FAKE_LOG"
+if (cd "$repo" && CLANG_TIDY_LAUNCHER="$tmp/a launcher;first" sh tools/ci/tidy-gate.sh build FULL 2) > "$tmp/out" 2>&1; then
+    die "a finding behind the launcher passed"
+fi
+grep -q '1 unit(s) ran, 1 came from the store' "$tmp/out" || die "the units left out are not counted"
+[ "$(cat "$FAKE_LOG")" = code/a/upper.c ] || { cat "$FAKE_LOG"; die "the unit the launcher knew ran"; }
+grep -q 'code/a/upper.c has 1 finding' "$tmp/out" || die "the finding behind the launcher is not named"
+: > "$FAKE_FINDINGS"
+
+# 10. A missing database stops the run.
 rm -f -- "$repo/build/compile_commands.json"
 if run FULL 2; then die "a missing database passed"; fi
 echo "tidy-gate: ok"

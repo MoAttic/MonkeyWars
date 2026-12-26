@@ -10,6 +10,9 @@
 # fails when a file has more findings than its line (no line means none): new code is clean, and a count only goes down.
 # TIDY_UPDATE=1 with FULL rewrites the baseline from a scan: lower it when a file gets cleaner, never to admit new findings.
 # CLANG_TIDY names the program (default clang-tidy). A missing program or database stops the run.
+# CLANG_TIDY_LAUNCHER names a program that is started before it, its words parted by semicolons as in
+# CMAKE_C_COMPILER_LAUNCHER. It may leave out a unit that it knows to be clean. It takes --tally and a file, and adds the
+# line stored there for each unit it left out.
 set -eu
 [ "$#" -eq 3 ] || { echo "usage: tidy-gate.sh <build dir> <base commit | FULL> <jobs>" >&2; exit 2; }
 build=$1
@@ -53,9 +56,13 @@ fi
 echo "tidy: $count unit(s)"
 mkdir -p "$work/out"
 # One output file per unit. A finding makes the program exit nonzero, so the exit status is not the verdict: the findings are.
-export tidy build work
+: > "$work/tally"
+launcher=${CLANG_TIDY_LAUNCHER:+"$CLANG_TIDY_LAUNCHER;--tally;$work/tally"}
+export tidy build work launcher
 tr '\n' '\0' < "$work/units" | xargs -0 -n 1 -P "$jobs" sh -c \
-    '"$tidy" -p "$build" --quiet "$1" > "$work/out/$(printf %s "$1" | tr / _)" 2>&1 || true' sh
+    'IFS=";"; set -f; $launcher "$tidy" -p "$build" --quiet "$1" > "$work/out/$(printf %s "$1" | tr / _)" 2>&1 || true' sh
+stored=$(grep -c '^stored$' "$work/tally" || true)
+echo "tidy: $((count - stored)) unit(s) ran, $stored came from the store"
 
 # Each diagnostic once (a header reaches several units), as "path:line:col check", paths relative to the root.
 cat "$work"/out/* 2> /dev/null | grep -E '^[^ ]+:[0-9]+:[0-9]+: (error|warning): .*\[[^]]*\]$' |

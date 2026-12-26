@@ -40,9 +40,9 @@ extern s32 g_screenImageResourcesEnabled;
 extern void Player_DrawPulsingMenuSprite(MenuBuildEntry *sprite, CItemInfo *caption,
                                          CItemInfo *unused, MenuBuildState *style);
 
-enum { PLAYERS = 8, CHARACTERS = 19, ENTRIES = 16, DEATH_ENTRIES = 3, SHOWN = 0x01800000 };
+enum { PLAYERS = COM_SEAT_MAX, CHARACTERS = 19, ENTRIES = 16, DEATH_ENTRIES = 3, SHOWN = 0x01800000 };
 
-/** One past the eight players, so that a pointer to it is a real address with an index out of
+/** One past the players of every seat, so that a pointer to it is a real address with an index out of
  * range. */
 static SharedPlayer s_players[PLAYERS + 1];
 static Shared_PlayerSettingsRecord s_record;

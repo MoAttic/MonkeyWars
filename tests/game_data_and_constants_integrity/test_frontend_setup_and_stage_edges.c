@@ -159,7 +159,7 @@ static void check_random_seats(void) {
     }
 
     u8 request[3] = {16, 255, 7};
-    for (int i = 0; i < 8; i++) {
+    for (int i = 0; i < COM_SEAT_MAX; i++) {
         g_gameSettings.playerSettings[i].enabled = 1;
     }
     Test_Check(Random_AddStageOpponent(request) == -1, "a full roster seats no one");

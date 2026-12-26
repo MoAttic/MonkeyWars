@@ -714,15 +714,15 @@ static void case_random_teams(void) {
         MIX((u8)g_gameSettings.players);
         MIX(g_currentResultMode.kind);
         MIX(g_currentResultMode.goal);
-        for (int i = 0; i < 8; i++) {
+        for (int i = 0; i < COM_SEAT_MAX; i++) {
             g_gameSettings.playerSettings[i].enabled = 0;
             g_gameSettings.playerSettings[i].character = 1;
         }
-        for (int join = 0; join < 9; join++) {
+        for (int join = 0; join <= COM_SEAT_MAX; join++) {
             u8 request[3] = {(u8)(join == 2 ? 20 : join + 1), (u8)(join % 4), (u8)(join % 5)};
             const s32 slot = Random_AddStageOpponent(request);
             MIX(slot);
-            Test_Check((slot < 0) == (join == 8), "eight seats and no ninth");
+            Test_Check((slot < 0) == (join == COM_SEAT_MAX), "every seat is taken and no more");
             if (slot >= 0) {
                 mix_seat(&g_gameSettings.playerSettings[slot]);
                 MIX(g_gameSettings.playerSettings[slot].rank);

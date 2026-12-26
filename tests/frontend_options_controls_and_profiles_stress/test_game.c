@@ -329,15 +329,16 @@ static void check_team_setup(void) {
     for (size_t t = 0; t < sizeof teams; t++) {
         u8 request[3] = {20, teams[t], 255};
         memset(g_gameSettings.playerSettings, 0, sizeof g_gameSettings.playerSettings);
-        for (int seat = 7; seat >= 0; seat--) {
+        for (int join = 0; join < COM_SEAT_MAX; join++) {
+            const int seat = join < 8 ? 7 - join : join;
             Test_Check(Random_AddStageOpponent(request) == seat,
-                       "the highest free seat fills first");
+                       "the seats of the cartridge fill from the highest, then the ones past them");
             const Shared_PlayerSettingsRecord *player = &g_gameSettings.playerSettings[seat];
             Test_Check((u8)player->team < 3 && player->character >= 0 && player->character < 11 &&
                            memchr(player->name, 0, sizeof player->name),
                        "a random opponent is a real one");
         }
-        Shared_PlayerSettingsRecord before[8];
+        Shared_PlayerSettingsRecord before[COM_SEAT_MAX];
         memcpy(before, g_gameSettings.playerSettings, sizeof before);
         Test_Check(Random_AddStageOpponent(request) == -1 &&
                        memcmp((const u8 *)before, (const u8 *)g_gameSettings.playerSettings, sizeof before) == 0,

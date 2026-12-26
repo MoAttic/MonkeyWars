@@ -85,8 +85,11 @@ static void check_opponent_teams(void) {
     }
     Test_Check(teams[0] == 2 && teams[1] == 2 && teams[2] == 2,
                "drawn teams come out even over an even stream");
-    Test_Check(Random_AddStageOpponent(request) == -1 && Harness_BotSeats() == SEATS - 2,
-               "a full table takes no more");
+    Test_Check(Harness_BotSeats() == SEATS - 2, "the seats of the cartridge are full");
+    for (int seat = SEATS; seat < COM_SEAT_MAX; seat++) {
+        Test_Check(Random_AddStageOpponent(request) == seat, "the seats past them fill upward");
+    }
+    Test_Check(Random_AddStageOpponent(request) == -1, "a full table takes no more");
 
     static const u8 asked[] = {0, 1, 2, 4, 255};
     static const u8 given[] = {0, 1, 2, 2, 2};

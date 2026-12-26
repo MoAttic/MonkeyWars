@@ -40,11 +40,13 @@ static s32 join_places(void) {
  * Finds the model place of a request.
  * @param variant Tier row of the table.
  * @param id Character number of the request.
- * @return The place.
+ * @return The place, the first one for a number that nothing names, such as a character of a pack that is gone.
  */
 static s32 join_place(s32 variant, s32 id) {
-    return id >= PACK_CHARACTER_FIRST ? JOIN_TABLE_MODELS + id - PACK_CHARACTER_FIRST
-                                      : Join_FindJoinModelIndex(variant, id);
+    if (id < PACK_CHARACTER_FIRST) {
+        return Join_FindJoinModelIndex(variant, id);
+    }
+    return id - PACK_CHARACTER_FIRST < (s32)Pack_CastCount() ? JOIN_TABLE_MODELS + id - PACK_CHARACTER_FIRST : 0;
 }
 
 /**

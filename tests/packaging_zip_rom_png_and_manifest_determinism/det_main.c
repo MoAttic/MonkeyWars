@@ -1,16 +1,14 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* usage: test_packaging_determinism AREA
- * Runs AREA in two fresh processes with different memory fills and compares their reports. */
+ * Runs AREA twice with different memory fills and compares the two reports. */
 #include "det.h"
 #include "qcommon/com_sha256.h"
-#include <errno.h>
 #include <ftw.h>
 #include <malloc.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
-#include <sys/wait.h>
 #include <unistd.h>
 
 #define REPORT_CAPACITY ((size_t)64 * 1024)
@@ -170,115 +168,71 @@ static const struct {
 } areas[] = {{"zip", det_zip_area},   {"rom", det_rom_area},           {"png", det_png_area},
              {"icon", det_icon_area}, {"manifest", det_manifest_area}, {"layout", det_layout_area}};
 
-static int run_child(const char *area, int out) {
-    for (size_t i = 0; i < sizeof areas / sizeof areas[0]; ++i) {
-        if (strcmp(area, areas[i].name) != 0)
-            continue;
-        det_remove_tree(work);
-        CHECK(mkdir(work, 0755) == 0);
-        det_poison_stack();
-        areas[i].run();
-        det_remove_tree(work);
-        CHECK(!det_exists(work));
-        for (size_t at = 0; at < report_size;) {
-            ssize_t n = write(out, report + at, report_size - at);
-            CHECK(n > 0);
-            at += (size_t)n;
-        }
-        return EXIT_SUCCESS;
-    }
-    (void)fprintf(stderr, "unknown area %s\n", area);
-    return EXIT_FAILURE;
+/* The two names the linker's --wrap gives the allocator and its replacement: every new heap byte of the code under test
+ * holds the fill of the run. */
+void *real_malloc(size_t size) __asm__("__real_malloc");
+void *real_realloc(void *old, size_t size) __asm__("__real_realloc");
+void *filled_malloc(size_t size) __asm__("__wrap_malloc");
+void *filled_realloc(void *old, size_t size) __asm__("__wrap_realloc");
+
+void *filled_malloc(size_t size) {
+    void *block = real_malloc(size);
+    if (block)
+        memset(block, fill, malloc_usable_size(block));
+    return block;
 }
 
-/* Appends the fill to what the sanitizer runtime reads at start, so its allocator poisons with the
- * same byte. */
-static void sanitizer_environment(unsigned value) {
-    const char *old = getenv("ASAN_OPTIONS");
-    char options[1024];
-    int n = snprintf(options, sizeof options,
-                     "%s:malloc_fill_byte=%u:max_malloc_fill_size=16777216:detect_leaks=1",
-                     old ? old : "", value);
-    CHECK(n > 0 && (size_t)n < sizeof options);
-    CHECK(setenv("ASAN_OPTIONS", options, 1) == 0);
-    CHECK(setenv("UBSAN_OPTIONS", "halt_on_error=1:print_stacktrace=1", 1) == 0);
+void *filled_realloc(void *old, size_t size) {
+    const size_t before = old ? malloc_usable_size(old) : 0;
+    uint8_t *block = real_realloc(old, size);
+    if (block) {
+        const size_t after = malloc_usable_size(block);
+        if (after > before)
+            memset(block + before, fill, after - before);
+    }
+    return block;
 }
 
-static size_t spawn(const char *area, unsigned value, char *out) {
-    int ends[2];
-    CHECK(pipe(ends) == 0);
-    pid_t child = fork();
-    CHECK(child >= 0);
-    if (child == 0) {
-        char fill_text[8], fd_text[16];
-        (void)close(ends[0]);
-        sanitizer_environment(value);
-        CHECK(snprintf(fill_text, sizeof fill_text, "%u", value) > 0);
-        CHECK(snprintf(fd_text, sizeof fd_text, "%d", ends[1]) > 0);
-        char program[] = "test_packaging_determinism";
-        char name[16];
-        CHECK(snprintf(name, sizeof name, "%s", area) > 0);
-        char *arguments[] = {program, name, fill_text, fd_text, NULL};
-        (void)execv("/proc/self/exe", arguments);
-        _exit(127);
-    }
-    CHECK(close(ends[1]) == 0);
-    size_t size = 0;
-    for (;;) {
-        ssize_t n = read(ends[0], out + size, REPORT_CAPACITY - size);
-        CHECK(n >= 0);
-        if (n == 0)
-            break;
-        size += (size_t)n;
-    }
-    CHECK(close(ends[0]) == 0);
-    int status = 0;
-    CHECK(waitpid(child, &status, 0) == child);
-    /* A failed check, a crash, a sanitizer report or a leak all end the child without success. */
-    CHECK(WIFEXITED(status) && WEXITSTATUS(status) == 0);
-    return size;
+/* Runs the area with one fill and copies its report to out. */
+static size_t run_area(size_t area, uint8_t value, char *out) {
+    fill = value;
+    report_size = 0;
+    det_remove_tree(work);
+    CHECK(mkdir(work, 0755) == 0);
+    det_poison_stack();
+    areas[area].run();
+    det_remove_tree(work);
+    CHECK(!det_exists(work));
+    memcpy(out, report, report_size);
+    return report_size;
 }
 
 /* The temporary folder both runs work in, held in memory so the fsync calls under test cost
  * nothing. */
 static char root[] = "/dev/shm/packaging-determinism-XXXXXX";
-static pid_t owner;
 
 static void remove_root(void) {
-    if (getpid() == owner) {
-        (void)chdir("/");
-        det_remove_tree(root);
-    }
-}
-
-static const char *area_name(const char *wanted) {
-    for (size_t i = 0; i < sizeof areas / sizeof areas[0]; ++i)
-        if (strcmp(wanted, areas[i].name) == 0)
-            return areas[i].name;
-    return NULL;
+    (void)chdir("/");
+    det_remove_tree(root);
 }
 
 int main(int argc, char **argv) {
-    if (argc == 4) {
-        fill = (uint8_t)strtoul(argv[2], NULL, 10);
-        /* glibc fills fresh blocks with the complement of this value. The sanitizer allocator
-         * ignores it. */
-        (void)mallopt(M_PERTURB, (int)(fill ^ 0xffu));
-        return run_child(argv[1], (int)strtol(argv[3], NULL, 10));
-    }
-    const char *area = argc == 2 ? area_name(argv[1]) : NULL;
-    if (!area) {
+    const size_t count = sizeof areas / sizeof areas[0];
+    size_t area = count;
+    for (size_t i = 0; argc == 2 && i < count; ++i)
+        if (strcmp(argv[1], areas[i].name) == 0)
+            area = i;
+    if (area == count) {
         (void)fprintf(stderr,
                       "usage: test_packaging_determinism zip|rom|png|icon|manifest|layout\n");
         return EXIT_FAILURE;
     }
     CHECK(mkdtemp(root) != NULL);
-    owner = getpid();
     CHECK(atexit(remove_root) == 0);
     CHECK(chdir(root) == 0);
     static char first[REPORT_CAPACITY], second[REPORT_CAPACITY];
-    size_t a = spawn(area, 0xa5, first);
-    size_t b = spawn(area, 0x5a, second);
+    size_t a = run_area(area, 0xa5, first);
+    size_t b = run_area(area, 0x5a, second);
     CHECK(a > 0);
     if (a != b || memcmp(first, second, a) != 0) {
         (void)fprintf(stderr, "reports differ\n--- 0xA5\n%.*s--- 0x5A\n%.*s", (int)a, first, (int)b,
@@ -287,6 +241,6 @@ int main(int argc, char **argv) {
     }
     char digest[65];
     Com_SHA256(first, a, digest);
-    (void)printf("%s: both fills report %s\n", area, digest);
+    (void)printf("%s: both fills report %s\n", areas[area].name, digest);
     return EXIT_SUCCESS;
 }

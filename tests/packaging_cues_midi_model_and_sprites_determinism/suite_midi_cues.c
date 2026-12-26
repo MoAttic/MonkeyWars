@@ -504,6 +504,7 @@ static void bank_tests(bool flips) {
 
     char stage[] = "/tmp/rw-cues-XXXXXX";
     CHECK(mkdtemp(stage));
+    staged_writes = 0;
     CHECK(!inst_cues_write(stage, &cues, &tracks, staged_write) && staged_writes == 1);
     CHECK(inst_cues_write(nullptr, &cues, &tracks, staged_write) == -1 && errno == EINVAL);
     char below[64];

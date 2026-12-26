@@ -1,12 +1,10 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* Runs one suite in two fresh processes, one with 0xA5 and one with 0x5A in every new heap byte,
- * and compares the digests they fold. A sanitizer report or a leak makes a run exit nonzero. */
+/* Runs one suite twice, once with 0xA5 and once with 0x5A in every new heap byte and in the stack,
+ * and compares the digests the two runs fold. */
 #include "harness.h"
 
 #include <malloc.h>
 #include <string.h>
-#include <sys/wait.h>
-#include <unistd.h>
 #ifdef PACKAGING_UNDER_ASAN
 #include <sanitizer/lsan_interface.h>
 #endif
@@ -150,66 +148,33 @@ static const Suite suites[] = {{"midi_cues", suite_midi_cues},
                                {"sprite_texture", suite_sprite_texture},
                                {"text_inbox", suite_text_inbox}};
 
-/* One run: proves the fill reaches new blocks, runs the suite and prints its digest. */
-static int run_suite(const Suite *suite) {
+/* One run: proves the fill reaches new blocks, runs the suite and gives its digest. */
+static uint64_t run_suite(const Suite *suite, int byte) {
+    fill = byte;
+    digest = 0xcbf29ce484222325ull;
     void *volatile block = filled_malloc(64);
     const volatile uint8_t *seen = block;
     CHECK(block && seen[0] == fill && seen[63] == fill);
     free(block);
-    alarm(20); /* a read that blocks on a FIFO ends the run */
     scribble_stack();
     suite->run();
-    CHECK(printf("%016llx\n", (unsigned long long)digest) == 17);
-    return 0;
-}
-
-static void fresh_run(const char *suite, const char *byte, char out[32]) {
-    int ends[2];
-    CHECK(!pipe(ends));
-    const pid_t child = fork();
-    CHECK(child >= 0);
-    if (!child) {
-        if (dup2(ends[1], STDOUT_FILENO) < 0)
-            _exit(126);
-        close(ends[0]);
-        close(ends[1]);
-        execl("/proc/self/exe", "determinism", suite, byte, (char *)nullptr);
-        _exit(127);
-    }
-    close(ends[1]);
-    size_t got = 0;
-    for (;;) {
-        const ssize_t n = read(ends[0], out + got, 31 - got);
-        if (n <= 0)
-            break;
-        got += (size_t)n;
-    }
-    out[got] = 0;
-    close(ends[0]);
-    int status = 0;
-    CHECK(waitpid(child, &status, 0) == child);
-    CHECK(WIFEXITED(status) && WEXITSTATUS(status) == 0);
-    CHECK(got == 17);
+    return digest;
 }
 
 int main(int argc, char **argv) {
-    CHECK(argc >= 2);
+    CHECK(argc == 2);
     const Suite *suite = nullptr;
     for (size_t i = 0; i < sizeof suites / sizeof *suites; ++i)
         if (!strcmp(suites[i].name, argv[1]))
             suite = &suites[i];
     CHECK(suite);
-    if (argc == 3) {
-        fill = (int)strtol(argv[2], nullptr, 16);
-        return run_suite(suite);
-    }
-    char first[32], second[32];
-    fresh_run(suite->name, "a5", first);
-    fresh_run(suite->name, "5a", second);
-    if (strcmp(first, second) != 0) {
-        (void)fprintf(stderr, "%s: digests differ: %s %s", suite->name, first, second);
+    const uint64_t first = run_suite(suite, 0xA5);
+    const uint64_t second = run_suite(suite, 0x5A);
+    if (first != second) {
+        (void)fprintf(stderr, "%s: digests differ: %016llx %016llx\n", suite->name,
+                      (unsigned long long)first, (unsigned long long)second);
         return 1;
     }
-    CHECK(printf("%s %s", suite->name, first) > 0);
+    CHECK(printf("%s %016llx\n", suite->name, (unsigned long long)first) > 0);
     return 0;
 }

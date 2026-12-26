@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# The pack codecs and the ROM inbox over synthetic inputs: each suite runs in two fresh processes whose heap and stack are
-# filled with 0xA5 and 0x5A, and both must fold the same digest. No ROM data anywhere.
-# The fill wraps malloc with the GNU linker and each run is this program again through /proc/self/exe.
+# The pack codecs and the ROM inbox over synthetic inputs: each suite runs twice, with the heap and stack filled with 0xA5
+# and then 0x5A, and both runs must fold the same digest. No ROM data anywhere.
+# The fill wraps malloc with the GNU linker.
 if(NOT CMAKE_SYSTEM_NAME STREQUAL "Linux" OR NOT TARGET rage_install)
     return()
 endif()

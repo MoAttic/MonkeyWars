@@ -101,6 +101,9 @@ void UI_FadeBuilt(u8 alpha) {
 bool UI_SceneSettled(int) {
     return true;
 }
+bool UI_SceneArrived(int) {
+    return true;
+}
 int G_PauseStartBlack(void) {
     return 0;
 }
@@ -129,7 +132,7 @@ void Camera_UpdateViewportLayoutAndBounds(void *players) {}
 void Control_TrackControllerPakChanges(void) {}
 void Defs_ToggleSavedFlag(void) {}
 void Geometry_InitializeModelRenderState(void) {}
-void Menu_DrawCharacterPreviews(void) {}
+void Menu_DrawCharacterPreviews(bool) {}
 void Menu_DrawModels(void) {}
 void Onscrn_WarmFontCache(f32 width, f32 height) {}
 void R_InterpGlobalBeginTick(void) {}

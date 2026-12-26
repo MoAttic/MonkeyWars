@@ -253,6 +253,18 @@ static const MwuiNode k_character_strap_right[] = {
 };
 
 /**
+ * Builds a picture that stands on the grid. It fades in once the doors have shut, as the portraits and the cursors do.
+ * @param key The image key.
+ * @param cells Its box.
+ * @return The node.
+ */
+static MwuiNode grid_picture(const char *key, MwuiCells cells) {
+    MwuiNode node = picture(key, cells, 0);
+    node.late = 1;
+    return node;
+}
+
+/**
  * Finds a square of the portrait grid.
  * @param column The column, 0 to 2 in the grid itself, less on its left and more on its right.
  * @param row The row.
@@ -305,11 +317,11 @@ static MwuiNode build_grid(const UI_SelectState *state) {
             continue;
         }
         const MwuiCells at = portrait_cells(k_roster[i].column, k_roster[i].row);
-        add(&page, picture(k_roster[i].portrait, at, 0));
+        add(&page, grid_picture(k_roster[i].portrait, at));
         add(&page, (MwuiNode){.kind = MWUI_BUTTON, .id = UI_SELECT_ID_CHARACTER_CELL + i, .bare = 1, .cells = at});
     }
     const MwuiCells random = portrait_cells(RANDOM_COLUMN, RANDOM_ROW);
-    add(&page, picture(UI_ART_PORTRAIT_RANDOM, random, 0));
+    add(&page, grid_picture(UI_ART_PORTRAIT_RANDOM, random));
     add(&page, (MwuiNode){.kind = MWUI_BUTTON, .id = UI_SELECT_ID_CHARACTER_RANDOM, .bare = 1, .cells = random});
     for (int i = UI_SELECT_PLAYERS - 1; i >= 0; i--) {
         const UI_SelectSeat *seat = &state->seat[i];
@@ -317,7 +329,7 @@ static MwuiNode build_grid(const UI_SelectState *state) {
         if (seat->seated && seat->cell >= 0 && (asks || seat->cell < UI_SELECT_ROSTER)) {
             const int column = asks ? RANDOM_COLUMN : k_roster[seat->cell].column;
             const int row = asks ? RANDOM_ROW : k_roster[seat->cell].row;
-            add(&page, picture(cursors[i], square_cells(column, row), 0));
+            add(&page, grid_picture(cursors[i], square_cells(column, row)));
         }
     }
     return page_of(&page);
@@ -355,7 +367,7 @@ static MwuiNode build_cast(const UI_SelectState *state) {
         pack_square(i, &column, &row);
         const MwuiCells at = portrait_cells(column, row);
         UI_PortraitKey(PACK_PORTRAIT_FIRST + PACK_CHARACTER_FIRST + i, keys[i]);
-        add(&page, picture(keys[i], at, 0));
+        add(&page, grid_picture(keys[i], at));
         add(&page, (MwuiNode){.kind = MWUI_BUTTON, .id = UI_SELECT_ID_PACK_CELL + i, .bare = 1, .cells = at});
     }
     for (int i = UI_SELECT_PLAYERS - 1; i >= 0; i--) {
@@ -363,7 +375,7 @@ static MwuiNode build_cast(const UI_SelectState *state) {
         const int place = seat->cell - UI_SELECT_ROSTER;
         if (seat->seated && state->cursor[i] != UI_SELECT_ID_CHARACTER_RANDOM && place >= 0 && place < packs) {
             pack_square(place, &column, &row);
-            add(&page, picture(cursors[i], square_cells(column, row), 0));
+            add(&page, grid_picture(cursors[i], square_cells(column, row)));
         }
     }
     if (state->named >= 0 && state->named < packs) {

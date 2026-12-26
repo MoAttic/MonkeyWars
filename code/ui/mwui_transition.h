@@ -45,7 +45,8 @@ enum {
     MWUI_UNFOLD_TICKS = 5,
     MWUI_CLOSE_TICKS = 6,
     MWUI_DOOR_OPEN_TICKS = 3,
-    MWUI_DOOR_CLOSE_TICKS = 4
+    MWUI_DOOR_CLOSE_TICKS = 4,
+    MWUI_LATE_TICKS = 4 /* the late pictures of a page fade in over these, once its doors have shut */
 };
 
 /* The seconds of one menu tick. */

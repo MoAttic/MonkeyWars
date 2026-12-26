@@ -178,6 +178,13 @@ bool UI_SceneHeld(int layer);
 bool UI_SceneSettled(int layer);
 
 /**
+ * Tells whether a layer stands complete: it has finished moving and the late pictures of its page are in.
+ * @behavior True when the layer is open with nothing left to fade in or holds no scene. The 3D of a page waits for it.
+ * @invariant False for a layer out of range. Changes nothing.
+ */
+bool UI_SceneArrived(int layer);
+
+/**
  * Applies one menu input to the topmost scene.
  * @behavior Moves the focus or answers the action in *out. (x, y) is the pointer in target pixels.
  * @invariant False when no scene is up or its tree does not solve. A scene that closes, holds or waits for a queued change

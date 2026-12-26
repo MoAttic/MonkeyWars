@@ -162,7 +162,7 @@ static void check_looks(void) {
     g_characterSelectionMenu = &menu;
     s_top = UI_SELECT_OWNER_CHARACTER;
     reset();
-    Menu_DrawCharacterPreviews();
+    Menu_DrawCharacterPreviews(true);
     Test_Check(s_looks.count == 1 && s_looks.number == PACK_CHARACTER_FIRST && s_looks.seat == 1 && s_portraits == 0 &&
                    s_fills == 1 && s_looks.state.preview && s_looks.state.owner == 2 && s_looks.state.scissor.enabled,
                "a pack character is drawn from its look into the bay of its seat");
@@ -173,7 +173,7 @@ static void check_looks(void) {
     g_equipmentAndResultsScreen = &loadout;
     s_top = UI_SELECT_OWNER_EQUIPMENT;
     reset();
-    Menu_DrawCharacterPreviews();
+    Menu_DrawCharacterPreviews(true);
     Test_Check(s_looks.count == 1 && s_looks.number == PACK_CHARACTER_FIRST && s_looks.seat == 3 && s_portraits == 0,
                "the loadout page draws the look too");
     g_equipmentAndResultsScreen = NULL;
@@ -199,7 +199,7 @@ static void check_draw(void) {
     g_characterSelectionMenu = &menu;
     s_top = UI_SELECT_OWNER_CHARACTER;
     reset();
-    Menu_DrawCharacterPreviews();
+    Menu_DrawCharacterPreviews(true);
     static const int seats[2] = {0, 2};
     Test_Check(s_view == UI_SELECT_ID_CHARACTER_VIEW, "character select asks for its own bays");
     Test_Check(s_fills == 2, "the bays of the seated players are backed and a free seat keeps its glass");
@@ -237,10 +237,10 @@ static void check_draw(void) {
 
     s_top = 3;
     reset();
-    Menu_DrawCharacterPreviews();
+    Menu_DrawCharacterPreviews(true);
     g_characterSelectionMenu = NULL;
     s_top = UI_SELECT_OWNER_CHARACTER;
-    Menu_DrawCharacterPreviews();
+    Menu_DrawCharacterPreviews(true);
     Test_Check(s_fills == 0 && s_portraits == 0, "another screen or no selection draws nothing");
 
     /* The loadout page shows the same portraits: the player who still chooses and the one who is done. */
@@ -253,14 +253,14 @@ static void check_draw(void) {
     g_equipmentAndResultsScreen = &loadout;
     s_top = UI_SELECT_OWNER_EQUIPMENT;
     reset();
-    Menu_DrawCharacterPreviews();
+    Menu_DrawCharacterPreviews(true);
     Test_Check(s_fills == 2 && s_portraits == 2 && s_portrait[0].model == &loadout.panels[1].preview &&
                    s_portrait[1].model == &loadout.panels[3].preview && s_portrait[0].fill == 0,
                "the loadout page draws the portrait of every seated player");
     Test_Check(s_view == UI_SELECT_ID_EQUIP_VIEW, "the loadout page asks for its own bays");
     g_equipmentAndResultsScreen = NULL;
     reset();
-    Menu_DrawCharacterPreviews();
+    Menu_DrawCharacterPreviews(true);
     Test_Check(s_fills == 0 && s_portraits == 0, "a loadout page with no state draws nothing");
 
     /* The fighters of the mission tree stand in the bays of the first and the third player, which stretch with its page. */
@@ -270,17 +270,20 @@ static void check_draw(void) {
     Menu_ShowTreeFighters((BayFighter){&upper, 0}, (BayFighter){&lower, 0});
     s_top = 3;
     reset();
-    Menu_DrawCharacterPreviews();
+    Menu_DrawCharacterPreviews(true);
     Test_Check(s_portraits == 2 && s_portrait[0].model == &upper && s_portrait[1].model == &lower && s_view == UI_SELECT_ID_TREE_VIEW,
                "the mission tree asks for its own bays");
+    reset();
+    Menu_DrawCharacterPreviews(false);
+    Test_Check(s_fills == 2 && s_portraits == 0, "the bays are black while the pictures of the page still fade in");
     Menu_ShowTreeFighters((BayFighter){&upper, PACK_CHARACTER_FIRST}, (BayFighter){0});
     reset();
-    Menu_DrawCharacterPreviews();
+    Menu_DrawCharacterPreviews(true);
     Test_Check(s_looks.count == 1 && s_looks.number == PACK_CHARACTER_FIRST && s_looks.seat == 0 && s_portraits == 0 && s_fills == 1,
                "a pack character of a bay is drawn from its look and the empty bay keeps what is under it");
     Menu_ShowTreeFighters((BayFighter){0}, (BayFighter){0});
     reset();
-    Menu_DrawCharacterPreviews();
+    Menu_DrawCharacterPreviews(true);
     Test_Check(s_looks.count == 0 && s_portraits == 0 && s_fills == 0, "bays with no fighter draw nothing");
 }
 

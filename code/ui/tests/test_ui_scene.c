@@ -1924,6 +1924,19 @@ static int fills_of(float width, float *x)
 }
 
 /**
+ * Finds the picture of a width among the draws of the frame.
+ * @param width the width in pixels
+ * @return its alpha, or -1 when no such picture is drawn
+ */
+static int late_alpha(float width)
+{
+    for (int i = 0; i < rec.count && i < MAX_DRAWS; ++i)
+        if (rec.log[i].pixels && fabsf(rec.log[i].dst.w - width) < 0.5f)
+            return rec.log[i].color[3];
+    return -1;
+}
+
+/**
  * Checks the console doors: the sides of a page that names its consoles slide in from past the screen with the middle
  * hidden, a page of the same consoles changes in place, another set closes and opens them, and a pause panel is up and
  * gone in one frame.
@@ -1939,6 +1952,11 @@ static void check_consoles(const MwuiTheme *theme, const UI_Assets *assets, cons
         {.kind = MWUI_FILL, .gold = 1, .cells = {100, 50, 40, 100}},
         {.kind = MWUI_FILL, .gold = 1, .hold = MWUI_HOLD_LEFT, .pane = 1, .cells = {71, 0, 22, 222}},
     };
+    static const MwuiNode late_body[] = {
+        {.kind = MWUI_FILL, .gold = 1, .hold = MWUI_HOLD_LEFT, .cells = {0, 0, 71, 222}},
+        {.kind = MWUI_IMAGE, .text_key = "portrait", .fit = MWUI_FIT_STRETCH, .late = 1, .cells = {100, 50, 30, 30}},
+    };
+    static const MwuiNode late_root = {.kind = MWUI_PAGE, .chrome = 3, MWUI_CHILDREN(late_body)};
     static const MwuiNode first_root = {.kind = MWUI_PAGE, .chrome = 1, MWUI_CHILDREN(body)};
     static const MwuiNode same_root = {.kind = MWUI_PAGE, .chrome = 1, MWUI_CHILDREN(body)};
     static const MwuiNode other_root = {.kind = MWUI_PAGE, .chrome = 2, MWUI_CHILDREN(body)};
@@ -1984,6 +2002,25 @@ static void check_consoles(const MwuiTheme *theme, const UI_Assets *assets, cons
     for (; ticks < 32 && !UI_SceneSettled(UI_LAYER_MENU); ++ticks)
         UI_SceneTick(&events);
     Test_Check(ticks == MWUI_DOOR_CLOSE_TICKS + MWUI_DOOR_OPEN_TICKS, "doors part and shut again with no hold");
+
+    /* A late picture is not there while the doors move, fades in over four ticks after them and stays. */
+    UI_Scene late = first;
+    late.root = &late_root;
+    UI_SceneClearAll();
+    Test_Check(UI_SceneSet(UI_LAYER_MENU, &late), "a page with a late picture sets");
+    for (int tick = 1; tick <= MWUI_DOOR_OPEN_TICKS + MWUI_LATE_TICKS + 2; ++tick) {
+        UI_SceneTick(&events);
+        reset(-1);
+        Test_Check(UI_SceneEmit(assets, api, tw, th) == MOTECH_OK, "the page draws at every tick");
+        const int after = tick - MWUI_DOOR_OPEN_TICKS, step = after < MWUI_LATE_TICKS ? after : MWUI_LATE_TICKS;
+        const int alpha = late_alpha(30.0f * 4.0f);
+        Test_Check(alpha == (step > 0 ? (int)lroundf(255.0f * (float)step / (float)MWUI_LATE_TICKS) : -1),
+                   "a late picture comes in by a fourth a tick once the doors have shut");
+        Test_Check(UI_SceneSettled(UI_LAYER_MENU) == (after >= 0) && UI_SceneArrived(UI_LAYER_MENU) == (after >= MWUI_LATE_TICKS),
+                   "the page has settled with its doors and arrived with its pictures");
+    }
+    Test_Check(UI_SceneShow(UI_LAYER_MENU, &late) && UI_SceneArrived(UI_LAYER_MENU), "a page shown at once has everything on it");
+    Test_Check(!UI_SceneArrived(-1) && !UI_SceneArrived(UI_LAYER_COUNT), "a layer out of range never arrives");
 
     static const MwuiNode pause_rows[] = {{.kind = MWUI_BUTTON, .id = 1, .text_key = "back"}};
     static const MwuiNode pause_root = {.kind = MWUI_PANEL, MWUI_CHILDREN(pause_rows)};

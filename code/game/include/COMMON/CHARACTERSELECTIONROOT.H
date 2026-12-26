@@ -128,8 +128,9 @@ void Menu_ShowTreeFighters(BayFighter upper, BayFighter lower);
 /**
  * Draws the bays of the character and loadout pages into the open frame: the bay of each seated player black, then the
  * portrait inside it. Draws the fighters of the mission tree the same way, and nothing while another screen is on top. Call it once a built frame, after the world.
+ * @param fighters True to draw the portraits, false for their black bays alone.
  */
-void Menu_DrawCharacterPreviews(void);
+void Menu_DrawCharacterPreviews(bool fighters);
 
 struct StateFlags;
 

@@ -203,8 +203,9 @@ static int collect_portraits(Portrait out[UI_SELECT_PLAYERS]) {
 /**
  * Draws the bays of the character and loadout pages into the open frame: the bay of each seated player black, then the
  * portrait inside it.
+ * @param fighters True to draw the portraits, false for their black bays alone.
  */
-void Menu_DrawCharacterPreviews(void) {
+void Menu_DrawCharacterPreviews(bool fighters) {
     Portrait portraits[UI_SELECT_PLAYERS];
     MwuiRect bays[UI_SELECT_PLAYERS];
     uint32_t target_w = 0;
@@ -231,7 +232,7 @@ void Menu_DrawCharacterPreviews(void) {
                      255);
         }
     }
-    for (int i = 0; i < UI_SELECT_PLAYERS; i++) {
+    for (int i = 0; fighters && i < UI_SELECT_PLAYERS; i++) {
         const MenuScissorRect *panel = &g_menuPlayerScissorRects[i];
         const MwuiRect cells = {(float)panel->left, (float)panel->top, (float)panel->right, (float)panel->bottom};
         s32 *flash = portraits[i].flash;

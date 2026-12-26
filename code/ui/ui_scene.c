@@ -27,6 +27,8 @@ typedef struct Layer {
     UI_Scene scene;
     UI_Scene next;         /* the scene that installs once the closing and the hold end */
     int hold_left;         /* built frames of hold still to wait */
+    int late_left;         /* built frames until the late pictures are in, counted from the frame the doors have shut */
+    int late_before;       /* the same one menu tick ago */
     unsigned pending;      /* MWUI_EVENT_* bits raised since the last tick, reported by the next one */
     MwuiTransition tr;
     MwuiTransition before; /* the lifecycle one menu tick ago, which a render blends toward tr */
@@ -44,6 +46,7 @@ typedef struct Frame {
     bool have;
     bool holding;
     float dip; /* the depth of the static in its panes of glass, 0 at rest */
+    float late; /* how far its late pictures are in, 0 to 1 */
 } Frame;
 
 /** The wallpaper keeps this share of the rock's height overflow above the window: the rock is centred. */
@@ -445,6 +448,9 @@ void UI_SceneTick(int *events)
             continue;
         l->before = l->tr;
         l->close_unstepped = false;
+        l->late_before = l->late_left;
+        if (l->late_left > 0 && l->tr.page.phase == MOTECH_UI_OPEN)
+            --l->late_left;
         if (l->holding) {
             if (l->hold_left > 0) {
                 --l->hold_left;
@@ -456,6 +462,7 @@ void UI_SceneTick(int *events)
             l->nav.focus = l->scene.focus_id;
             l->queued = false;
             l->holding = false;
+            l->late_left = l->late_before = 0;
             (void)!mwui_transition_init(&l->tr, motion_of(&l->scene));
             rest_static_locked(i);
             raised |= audible(l, mwui_transition_open(&l->tr));
@@ -465,6 +472,8 @@ void UI_SceneTick(int *events)
         }
         const unsigned stepped = (unsigned)mwui_transition_step(&l->tr);
         raised |= stepped;
+        if ((stepped & (unsigned)MWUI_EVENT_OPENED) != 0 && l->tr.motion == MWUI_MOTION_DOORS)
+            l->late_left = l->late_before = MWUI_LATE_TICKS;
         /* A pane crackles only while it stands open, and it arrives calm. */
         if (l->tr.page.phase != MOTECH_UI_OPEN || !has_glass(l->scene.root))
             rest_static_locked(i);
@@ -604,6 +613,21 @@ bool UI_SceneSettled(int layer)
         !g_layer[layer].have || (g_layer[layer].tr.page.phase == MOTECH_UI_OPEN && !g_layer[layer].queued);
     pthread_mutex_unlock(&g_lock);
     return settled;
+}
+
+/**
+ * Tells whether a layer stands complete, its late pictures in.
+ * @param layer the layer
+ * @return true when the layer has settled and nothing is left to fade in
+ */
+bool UI_SceneArrived(int layer)
+{
+    if (!UI_SceneSettled(layer))
+        return false;
+    pthread_mutex_lock(&g_lock);
+    const bool arrived = g_layer[layer].late_left == 0;
+    pthread_mutex_unlock(&g_lock);
+    return arrived;
 }
 
 /**
@@ -1519,13 +1543,17 @@ static int place_pane(const MwuiBox *box, SoftPane *out)
  * @param boxes the boxes
  * @param n the n
  * @param lit the alpha of a lit image this frame
+ * @param late how far the late pictures are in, 0 to 1
  * @param whole the whole target
  */
 static int draw_images(const UI_Assets *assets, const MoTechRendererApi *r, const UI_Scene *scene, const MwuiBox *boxes,
-                       int n, uint8_t lit, MwuiRect whole)
+                       int n, uint8_t lit, float late, MwuiRect whole)
 {
     for (int i = 0; i < n; ++i) {
         if (boxes[i].node->kind != MWUI_FILL && boxes[i].node->kind != MWUI_IMAGE)
+            continue;
+        const float in = boxes[i].node->late ? late : 1.0f;
+        if (!(in > 0.0f))
             continue;
         /* The drawing of one node asks its renderer for quads alone, so a layer of a pane takes a copy that cuts them. */
         SoftPane pane = {.r = r};
@@ -1554,7 +1582,8 @@ static int draw_images(const UI_Assets *assets, const MoTechRendererApi *r, cons
             continue;
         const uint8_t tone = boxes[i].node->silhouette ? 0 : 255;
         const bool focused = boxes[i].node->id != 0 && boxes[i].node->id == scene->focus_id;
-        const MoTechColor tint = {tone, tone, tone, focused ? lit : node_alpha(boxes[i].node)};
+        const uint8_t alpha = focused ? lit : node_alpha(boxes[i].node);
+        const MoTechColor tint = {tone, tone, tone, (uint8_t)lroundf((float)alpha * in)};
         int status;
         if (boxes[i].node->fit == MWUI_FIT_COVER) {
             status = draw_part(to, image, cover_part((float)image->width, (float)image->height, bw, bh, 0.5f), boxes[i].rect,
@@ -2183,7 +2212,7 @@ static int emit_scene(const UI_Assets *assets, const MoTechRendererApi *renderer
         status = draw_overlay(assets, renderer, scene->theme, scene->backdrop, whole, scale);
     const bool page = scene->root->kind == MWUI_PAGE;
     if (status == MOTECH_OK && page && words_up)
-        status = draw_images(assets, renderer, scene, boxes, n, lit, whole);
+        status = draw_images(assets, renderer, scene, boxes, n, lit, frame->late, whole);
     if (status == MOTECH_OK)
         status = draw_skins(assets, renderer, scene, boxes, n, scale, pulse, frame->dip);
     if (status == MOTECH_OK && folded && frame->pose.x > 0.0f)
@@ -2191,7 +2220,7 @@ static int emit_scene(const UI_Assets *assets, const MoTechRendererApi *renderer
     if (status == MOTECH_OK && words_up)
         status = draw_bars(assets, renderer, scene, boxes, n, scale);
     if (status == MOTECH_OK && !page && words_up)
-        status = draw_images(assets, renderer, scene, boxes, n, lit, whole);
+        status = draw_images(assets, renderer, scene, boxes, n, lit, frame->late, whole);
     if (status == MOTECH_OK && words_up)
         status = draw_caps(renderer, boxes, n, scale);
     if (status == MOTECH_OK && words_up)
@@ -2239,6 +2268,8 @@ int UI_SceneEmit(const UI_Assets *assets, const MoTechRendererApi *renderer, flo
         frame[l].pose = mwui_transition_at(&g_layer[l].before, &g_layer[l].tr, g_phase);
         frame[l].motion = g_layer[l].tr.motion;
         frame[l].dip = g_static[l].depth;
+        const float left = (float)g_layer[l].late_left, was = (float)g_layer[l].late_before;
+        frame[l].late = 1.0f - (was + (left - was) * (float)g_phase) / (float)MWUI_LATE_TICKS;
     }
     const bool world_live = g_world_live;
     /* the menu ticks the render stands at: the newest tick, less the share of the step the render has not reached */

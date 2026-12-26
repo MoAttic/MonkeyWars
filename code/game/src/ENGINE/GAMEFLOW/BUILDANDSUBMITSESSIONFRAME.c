@@ -109,10 +109,14 @@ void BuildAndSubmitSessionFrame(GameSession *world) {
             Hud_FitEnd();
         }
     }
-    /* The 3D of a menu page waits for its consoles to shut: a layer that moves shows none. */
+    /* The 3D of a menu page waits for its consoles to shut and for the pictures that fade in after them. The bays of its
+     * fighters are black from the moment the consoles have shut. */
     if (UI_SceneSettled(UI_LAYER_MENU)) {
-        Menu_DrawCharacterPreviews();
-        Menu_DrawModels();
+        const bool arrived = UI_SceneArrived(UI_LAYER_MENU);
+        Menu_DrawCharacterPreviews(arrived);
+        if (arrived) {
+            Menu_DrawModels();
+        }
     }
 #line 77
     {

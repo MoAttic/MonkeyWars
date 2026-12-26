@@ -258,13 +258,13 @@ static void trees(void) {
     }
 }
 
-/* The input notice sits over the live match and the other pages stand on the rock. Badges is black around its steel and
-   shows the rock in its glass alone. */
+/* The input notice sits over the live match and the other pages stand on the rock. The mission tree, its options and Badges
+   are black around their steel and show the rock in their glass alone. */
 static void backdrops(void) {
     for (int i = 0; i < def_count; ++i) {
-        const int want = defs[i].owner == TRIALS_OWNER_NOTICE ? UI_BACKDROP_LIVE
-                         : defs[i].owner == BADGES_OWNER      ? UI_BACKDROP_BLACK
-                                                              : UI_BACKDROP_ROCK;
+        const int owner = defs[i].owner;
+        const bool black = owner == TRIALS_OWNER_CATALOG || owner == TRIALS_OWNER_OPTIONS || owner == BADGES_OWNER;
+        const int want = owner == TRIALS_OWNER_NOTICE ? UI_BACKDROP_LIVE : black ? UI_BACKDROP_BLACK : UI_BACKDROP_ROCK;
         char line[96];
         (void)snprintf(line, sizeof line, "screen %d backdrop is %s", defs[i].owner,
                        want == UI_BACKDROP_LIVE ? "live" : want == UI_BACKDROP_BLACK ? "black" : "rock");

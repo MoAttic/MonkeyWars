@@ -48,7 +48,8 @@ typedef struct UI_Scene {
 /**
  * What a scene lays behind its tree, edge to edge of the target.
  * BLACK is opaque black. TITLE is the healed rock zoomed to cover under a smooth vignette. ROCK is the healed rock zoomed
- * to cover with one uniform scale and centred, with nothing over it. LOADOUT is the dark steel of a loadout bay. LIVE dims the match behind the menu, or is ROCK when no world is behind it. PAUSE lays the
+ * to cover with one uniform scale and centred, with nothing over it. LIVE dims the match behind the menu, or is ROCK when
+ * no world is behind it. PAUSE lays the
  * measured tint of the cartridge's pause panel over the whole target and over the match, never the rock. A pause scene
  * draws no skin but its panels, its rows draw from the white bank and the focused row sits on a flat bar.
  */
@@ -56,7 +57,6 @@ enum {
     UI_BACKDROP_BLACK = 0,
     UI_BACKDROP_TITLE,
     UI_BACKDROP_ROCK,
-    UI_BACKDROP_LOADOUT,
     UI_BACKDROP_LIVE,
     UI_BACKDROP_PAUSE,
     UI_BACKDROP_CLEAR, /* nothing: what lies below shows through */
@@ -169,6 +169,13 @@ bool UI_SceneQueue(int layer, const UI_Scene *next);
  * @invariant False for a layer out of range. Changes nothing.
  */
 bool UI_SceneHeld(int layer);
+
+/**
+ * Tells whether a layer still shows, or has only just taken down, the scene that a queued one follows.
+ * @behavior True while a screen change waits behind the closing or the hold. False from the tick the next scene starts to open.
+ * @invariant False for an empty layer or a layer out of range. Changes nothing.
+ */
+bool UI_SceneChanging(int layer);
 
 /**
  * Tells whether a layer has finished moving.

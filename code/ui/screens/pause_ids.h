@@ -78,9 +78,8 @@ enum { PAUSE_GAMMA_MAX = 255, PAUSE_GAMMA_STEP = 17 };
 enum { PAUSE_MATCH_VALUE_MAX = 100 };
 
 /** What the match start notice stands in: a box on the rock for a Quickmatch, which has no setup page, or the steel console of
- * the setup pages with the arena or the glass of a Gauntlet in its lower bay. Around the console stands what stood around
- * the setup page it follows: black for a match set up by hand, the rock for a trial. */
-enum { PAUSE_NOTICE_BOX = 0, PAUSE_NOTICE_ARENA, PAUSE_NOTICE_GAUNTLET, PAUSE_NOTICE_TRIAL };
+ * the setup pages with the arena of the match or the trial, or the glass of a Gauntlet, in its lower bay. */
+enum { PAUSE_NOTICE_BOX = 0, PAUSE_NOTICE_ARENA, PAUSE_NOTICE_GAUNTLET };
 
 /** The node id of the arena view of the match start notice. */
 enum { PAUSE_VIEW_NOTICE_ARENA = 181 };
@@ -138,7 +137,7 @@ int G_PauseOpenMatchStart(void);
 
 /**
  * Tells what the match start notice stands in for the match it is about to start.
- * @return PAUSE_NOTICE_BOX, PAUSE_NOTICE_ARENA, PAUSE_NOTICE_GAUNTLET or PAUSE_NOTICE_TRIAL.
+ * @return PAUSE_NOTICE_BOX, PAUSE_NOTICE_ARENA or PAUSE_NOTICE_GAUNTLET.
  */
 int G_PauseNoticeKind(void);
 

@@ -2,7 +2,8 @@
 /**
  * @module The steel console an options page wears when it opens over a page that has one: the pause of a running match and
  * the mission tree of the Trials. The rows of the page stand on the glass, the player's fighter turns in the upper bay beside a
- * rack with the loadout, and the arena shows through the lower bay. An options page opened from the main menu wears no console.
+ * rack with the loadout, and the arena shows through the lower bay. Nothing of the match shows anywhere else: the rock stands
+ * behind the glass and black around it. An options page opened from the main menu wears no console.
  */
 #ifndef UI_SCREENS_CONSOLE_FRAME_H
 #define UI_SCREENS_CONSOLE_FRAME_H

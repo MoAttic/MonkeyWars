@@ -129,7 +129,7 @@ static float expansions_level(void *state, int id) {
 void UI_ScreensExpansions(void) {
     const UI_ScreenDef def = {
         .owner = EXPANSIONS_SCREEN_OWNER,
-        .backdrop = UI_BACKDROP_LIVE,
+        .backdrop = UI_BACKDROP_ROCK,
         .layer = UI_LAYER_MENU,
         .name = "Expansions",
         .type = &UI_SCREEN_MENU,

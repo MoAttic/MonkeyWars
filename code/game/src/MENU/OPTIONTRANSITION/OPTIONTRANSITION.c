@@ -1,8 +1,9 @@
 /**
  * @module The match start notice, screen 25, the Quickmatch origin of a match, and the menu sweeps inside a match session.
  *
- * Choosing OPTIONS on the pause bay sounds the same whoosh and sweeps the bay to black. The Options page opens behind the
- * last frame of the sweep, which lifts once the page stands open, so the page appears in one frame.
+ * Choosing OPTIONS on the pause bay sounds the same whoosh and sweeps the bay to black. The black last frame of the sweep stays
+ * until the bay is gone and lifts on the frame the Options page starts to open, so its doors slide in over the rock in full view
+ * and the match never shows between.
  *
  * Every entry to the notice (Quickmatch, Trials and Create Match) shows the same lines. Create Match and Trials show them in
  * the steel console of the setup pages, with the arena of the match in the lower bay. Accepting the notice sounds the
@@ -82,10 +83,9 @@ int G_PauseNoticeKind(void) {
     if (s_quickmatch_start) {
         return PAUSE_NOTICE_BOX;
     }
-    if (g_gameSettings.controllerMode != 0) {
-        return PAUSE_NOTICE_TRIAL;
-    }
-    return Match_StateGet()->selection == 0 ? PAUSE_NOTICE_GAUNTLET : PAUSE_NOTICE_ARENA;
+    /* A trial has its arena, whatever Create Match chose last. */
+    const bool gauntlet = g_gameSettings.controllerMode == 0 && Match_StateGet()->selection == 0;
+    return gauntlet ? PAUSE_NOTICE_GAUNTLET : PAUSE_NOTICE_ARENA;
 }
 
 /**
@@ -102,7 +102,7 @@ enum { NO_PAGE = -1 };
 /** The page the running wipe opens, NO_PAGE for the wipe over the match start notice. */
 static int s_wipe_page = NO_PAGE;
 
-/** Set while the page a sweep leads to opens under the black last frame of the sweep. */
+/** Set while the screen a sweep covered still gives way, under the black last frame of the sweep, to the page it leads to. */
 static bool s_uncovering;
 
 /**
@@ -167,11 +167,12 @@ void G_PauseStartTick(void) {
     }
     int status;
     if (s_uncovering) {
-        if (!UI_SceneSettled(UI_LAYER_MENU)) {
+        if (UI_SceneChanging(UI_LAYER_MENU)) {
             return;
         }
         s_uncovering = false;
         status = UI_ScreenClose(TITLE_OWNER_MATCH_WIPE);
+        UI_SceneClear(UI_LAYER_COVER); /* the black goes at once, or it would hide the first frame of the doors */
     } else if (!MatchWipe_Active()) {
         return;
     } else if (!MatchWipe_Step()) {

@@ -66,7 +66,11 @@ int UI_ScreenClose(int owner) {
 }
 
 /* Only a sweep that leads to a page asks this, and these walks start none. */
-bool UI_SceneSettled(int layer) {
+void UI_SceneClear(int layer) {
+    (void)layer;
+}
+
+bool UI_SceneChanging(int layer) {
     (void)layer;
     Test_Check(false, "no sweep waits for a page");
     return true;

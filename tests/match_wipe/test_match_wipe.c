@@ -53,7 +53,11 @@ int UI_ScreenOpen(int owner) {
 }
 
 /* Only a sweep that leads to a page asks this, and the accept of the notice leads to none. */
-bool UI_SceneSettled(int layer) {
+void UI_SceneClear(int layer) {
+    (void)layer;
+}
+
+bool UI_SceneChanging(int layer) {
     (void)layer;
     Test_Check(false, "the wipe over the notice waits for no page");
     return true;
@@ -208,7 +212,7 @@ int main(void) {
     Test_Check(G_PauseNoticeKind() == PAUSE_NOTICE_ARENA, "a match shows its arena");
     s_match.selection = 0;
     g_gameSettings.controllerMode = 1;
-    Test_Check(G_PauseNoticeKind() == PAUSE_NOTICE_TRIAL, "a trial is told apart, whatever Create Match chose last");
+    Test_Check(G_PauseNoticeKind() == PAUSE_NOTICE_ARENA, "a trial shows its arena, whatever Create Match chose last");
     Menu_SetQuickmatchOptionsTransition(1);
     Test_Check(G_PauseNoticeKind() == PAUSE_NOTICE_BOX, "a Quickmatch has no setup page and shows the box");
     puts("match wipe: ok");

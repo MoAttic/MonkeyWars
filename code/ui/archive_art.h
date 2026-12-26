@@ -21,6 +21,10 @@
 #define UI_ART_BAND_LEFT "0005"
 #define UI_ART_BAND_GLOW_RIGHT "0015"
 #define UI_ART_BAND_GLOW_LEFT "0016"
+/* The button to press for a seat with no card: the button and the rays above and under it. */
+#define UI_ART_PAK_BUTTON "0185"
+#define UI_ART_PAK_RAYS_OVER "0182"
+#define UI_ART_PAK_RAYS_UNDER "0181"
 
 /* The racks beside the bays, six slots each, and the plates that cover the slots of an unused rack, top to bottom. */
 #define UI_ART_RACK_RIGHT_UPPER "0011"

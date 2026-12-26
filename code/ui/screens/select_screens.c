@@ -720,7 +720,7 @@ static const MwuiNode *select_build_join(void *state, int *focus_id) {
     pages[3] = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(k_join_bar)};
     pages[4] = page_of(&rows);
     /* Bot configuration belongs to the match options page, which the cartridge changes it for in place. */
-    root = (MwuiNode){.kind = MWUI_PAGE, .square = &k_console_widen, .chrome = PAGE_CHROME_SETUP, MWUI_CHILDREN(pages)};
+    root = (MwuiNode)PAGE_SETUP_ROOT(MWUI_CHILDREN(pages));
     return &root;
 }
 

@@ -576,8 +576,8 @@ static void check_menus(bool threaded) {
     for (int i = 0; i < 13; ++i) {
         const OptPage *page = Options_PageFind(owners[i]);
         Test_Check(page && s_defs[i].owner == owners[i], "each owner has a page and a screen");
-        Test_Check(s_defs[i].backdrop == UI_BACKDROP_LIVE && s_defs[i].layer == UI_LAYER_MENU,
-                   "each options page is on the menu layer over the match, or over rock with no match under it");
+        Test_Check(s_defs[i].backdrop == UI_BACKDROP_ROCK && s_defs[i].layer == UI_LAYER_MENU,
+                   "each options page is on the menu layer over solid rock, so a paused match never shows");
         focus = 0;
         const MwuiNode *root = s_defs[i].build(s_defs[i].state, &focus);
         Test_Check(root && root->child_count >= 1 && focus >= 1, "each page builds a tree with a focus");

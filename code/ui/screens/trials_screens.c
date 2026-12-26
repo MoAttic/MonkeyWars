@@ -23,7 +23,7 @@ constexpr int TRIALS_TEXT_SLOTS = 12;
 constexpr int TRIALS_TEXT_SIZE = 64;
 
 /** The glass and the steel of the mission tree, with a narrow bar on its right. */
-static const MwuiNode k_console[] = {PAGE_SCREEN_GLASS(90, 187), PAGE_CONSOLE_LEFT, PAGE_CONSOLE_BAR};
+static const MwuiNode k_console[] = {PAGE_SETUP_GLASS, PAGE_CONSOLE_LEFT, PAGE_CONSOLE_BAR};
 static const MwuiNode k_console_page = {.kind = MWUI_PAGE, MWUI_CHILDREN(k_console)};
 
 /** The strap: its words and the button the options input presses. */
@@ -83,7 +83,7 @@ static const MwuiNode *trials_build_catalog(void *state, int *focus_id) {
     TrialTree_Build(&catalog, &pages[TREE_FIRST]);
     pages[TREE_WORDS] = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(k_tree_words)};
     pages[TREE_STRAP] = (MwuiNode){.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, MWUI_CHILDREN(k_tree_strap)};
-    root = (MwuiNode){.kind = MWUI_PAGE, .square = &k_console_widen, .chrome = PAGE_CHROME_SETUP, MWUI_CHILDREN(pages)};
+    root = (MwuiNode)PAGE_SETUP_ROOT(MWUI_CHILDREN(pages));
     *focus_id = TRIALS_ID_LEVEL_FIRST + catalog.focus;
     return &root;
 }
@@ -406,10 +406,10 @@ static const char *trials_text(void *state, const char *key) {
 
 /** The five screens of this slice, registered in owner order. */
 static const UI_ScreenDef trials_defs[] = {
-    {.owner = TRIALS_OWNER_CATALOG, .backdrop = UI_BACKDROP_ROCK, .layer = UI_LAYER_MENU, .name = "Trial catalog",
+    {.owner = TRIALS_OWNER_CATALOG, .backdrop = UI_BACKDROP_BLACK, .layer = UI_LAYER_MENU, .name = "Trial catalog",
      .type = &UI_SCREEN_CONSOLE,
      .build = trials_build_catalog, .text = trials_text},
-    {.owner = TRIALS_OWNER_OPTIONS, .backdrop = UI_BACKDROP_ROCK, .layer = UI_LAYER_MENU,
+    {.owner = TRIALS_OWNER_OPTIONS, .backdrop = UI_BACKDROP_BLACK, .layer = UI_LAYER_MENU,
      .name = "Trial map",
      .type = &UI_SCREEN_CONSOLE, .build = trials_build_catalog, .text = trials_text},
     {.owner = BADGES_OWNER, .backdrop = UI_BACKDROP_BLACK, .layer = UI_LAYER_MENU, .name = "Badges",

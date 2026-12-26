@@ -182,6 +182,28 @@ static char *ring_next(void)
     return text;
 }
 
+/** The light of the button of an empty seat while the cursor is elsewhere, a little over that of its words. */
+enum { BUTTON_ALPHA = 130 };
+
+/**
+ * Appends the button of an empty seat, lit while the cursor is on the seat: the button between its rays, 35 cells tall.
+ * @param slot The seat.
+ * @param x The middle of it.
+ * @param y Its top.
+ */
+static void add_button(int slot, float x, float y)
+{
+    const struct {
+        const char *key;
+        MwuiCells cells;
+    } parts[] = {{UI_ART_PAK_RAYS_OVER, {x - 13, y, 26, 9}},
+                 {UI_ART_PAK_BUTTON, {x - 7, y + 12, 14, 12}},
+                 {UI_ART_PAK_RAYS_UNDER, {x - 13, y + 26, 26, 9}}};
+    for (size_t i = 0; i < sizeof parts / sizeof parts[0]; ++i)
+        add((MwuiNode){.kind = MWUI_IMAGE, .id = PAK_ID_SLOT + slot, .text_key = parts[i].key, .fit = MWUI_FIT_STRETCH,
+                       .alpha = BUTTON_ALPHA, .cells = parts[i].cells});
+}
+
 /**
  * Builds the slot list: each player in its own quarter, and the ways on and back in the middle box.
  */
@@ -203,9 +225,11 @@ static void page_slots(void)
     back = (MwuiStep){.left = PAK_ID_SLOT + 2, .right = PAK_ID_SLOT + 3, .up = trials ? PAK_ID_CONTINUE : PAK_ID_SLOT + 3};
     for (int i = 0; i < PAK_SLOTS; ++i) {
         const float x = k_quarter[i].x, y = k_quarter[i].y;
-        add((MwuiNode){.kind = MWUI_BUTTON, .id = PAK_ID_SLOT + i, .cells = {x, y + 22, QUARTER_W, 24}, .step = &steps[i]});
-        add_words(names[i], PAK_ID_SLOT + i, MWUI_ALIGN_CENTRE, (MwuiCells){x, y + 25, QUARTER_W, ROW_H});
-        add_words(cards[i], PAK_ID_SLOT + i, MWUI_ALIGN_CENTRE, (MwuiCells){x, y + 35, QUARTER_W, ROW_H});
+        add((MwuiNode){.kind = MWUI_BUTTON, .id = PAK_ID_SLOT + i, .cells = {x, y + 38, QUARTER_W, 24}, .step = &steps[i]});
+        if (!IN_PakPresent(i))
+            add_button(i, x + QUARTER_W / 2, y);
+        add_words(names[i], PAK_ID_SLOT + i, MWUI_ALIGN_CENTRE, (MwuiCells){x, y + 41, QUARTER_W, ROW_H});
+        add_words(cards[i], PAK_ID_SLOT + i, MWUI_ALIGN_CENTRE, (MwuiCells){x, y + 51, QUARTER_W, ROW_H});
     }
     if (trials)
         add_row(PAK_ID_CONTINUE, "pak.continue", (MwuiCells){100, 95, 86, 10}, &go_on);

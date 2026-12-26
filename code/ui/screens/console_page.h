@@ -122,6 +122,12 @@ enum { PAGE_CHROME_RACKS = 1, PAGE_CHROME_SETUP, PAGE_CHROME_BADGES };
 #define PAGE_SETUP_CONSOLE(left)                                                                                        \
     PAGE_SETUP_GLASS, {.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, MWUI_CHILDREN(left)}, PAGE_CONSOLE_BAR
 
+/** The root of every page in the setup console: Arena Select, Match Options, the bot configuration, the match start notice, the
+ * mission tree and the options over a match or over the tree. It is black above and under its glass, and the rock stands behind
+ * the glass alone, so nothing behind the menu shows past it. Takes the children, as MWUI_CHILDREN or by hand. */
+#define PAGE_SETUP_ROOT(...)                                                                                            \
+    {.kind = MWUI_PAGE, .square = &k_console_widen, .chrome = PAGE_CHROME_SETUP, .black_surround = 1, __VA_ARGS__}
+
 /** The lower bay of the left console, a window on the arena the game draws under the page. */
 #define PAGE_ARENA_BAY(view) {.kind = MWUI_VIEWPORT, .id = (view), .window = 1, .cells = {18, 128, 66, 79}}
 /** The lower bay for a Gauntlet, which has no one arena: glass with the four dots of an empty bay. */

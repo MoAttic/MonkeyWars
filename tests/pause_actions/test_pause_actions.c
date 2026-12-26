@@ -369,11 +369,11 @@ static void check_bays(const MwuiNode *bays) {
  */
 static void check_glass_ends(const MwuiNode *glass) {
     static const MwuiNode setup[] = {PAGE_SETUP_GLASS};
-    const int layers = (int)(sizeof setup / sizeof setup[0]) - 1; /* the setup pages have a pane of the rock under theirs */
-    Test_Check(glass->child_count == layers, "the glass has the layers of a setup page");
+    const int layers = (int)(sizeof setup / sizeof setup[0]);
+    Test_Check(glass->child_count == layers && glass->children[0].rock == 1, "the glass has the layers of a setup page, the rock first");
     for (int i = 0; i < layers; i++) {
         const MwuiSoft ends = glass->children[i].soft;
-        Test_Check(ends.rows == (float)PAGE_SOFT_ROWS && ends.top == setup[i + 1].soft.top && ends.bottom == setup[i + 1].soft.bottom,
+        Test_Check(ends.rows == (float)PAGE_SOFT_ROWS && ends.top == setup[i].soft.top && ends.bottom == setup[i].soft.bottom,
                    "a layer is soft at both ends over the rows of the other consoles");
         Test_Check(glass->children[i].cells.y >= ends.top && glass->children[i].cells.y + glass->children[i].cells.h <= ends.bottom,
                    "no layer reaches past the soft ends");
@@ -395,6 +395,7 @@ static void the_console_stands_with_the_pause(void) {
     const MwuiNode *framed = ConsoleFrame_Wrap(&panel);
     Test_Check(framed && framed != &panel && framed->kind == MWUI_PAGE && ConsoleFrame_Wrap(&panel) == framed,
                "a page of the pause stands on the glass and keeps its nodes over a rebuild");
+    Test_Check(framed->black_surround == 1 && framed->chrome == PAGE_CHROME_SETUP, "it stands in the frame of the setup pages, black around");
     check_glass_ends(&framed->children[0]);
     check_bays(&framed->children[2]);
     Test_Check(act(PAUSE_SCREEN_ROOT, MWUI_ACT_BACK, 0, 0) == MOTECH_OK && !ConsoleFrame_Get()->up && s_fighter == nullptr,

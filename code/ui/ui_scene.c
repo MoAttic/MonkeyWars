@@ -600,6 +600,21 @@ bool UI_SceneHeld(int layer)
 }
 
 /**
+ * Tells whether a queued scene of a layer has not started to open.
+ * @param layer the layer
+ * @return true while a screen change waits behind the closing or the hold
+ */
+bool UI_SceneChanging(int layer)
+{
+    if (layer < 0 || layer >= UI_LAYER_COUNT)
+        return false;
+    pthread_mutex_lock(&g_lock);
+    const bool changing = g_layer[layer].have && (g_layer[layer].queued || g_layer[layer].holding);
+    pthread_mutex_unlock(&g_lock);
+    return changing;
+}
+
+/**
  * Tells whether a layer has finished moving.
  * @param layer the layer
  * @return true when the layer is open with no screen change queued or holds no scene
@@ -1186,10 +1201,9 @@ static int draw_title(const UI_Assets *assets, const MoTechRendererApi *r, MwuiR
  * @param backdrop the backdrop
  * @param world_live whether a match runs behind the menu
  * @param whole the whole target
- * @param scale the scale
  */
 static int draw_wallpaper(const UI_Assets *assets, const MoTechRendererApi *r, const MwuiTheme *theme, int backdrop,
-                          bool world_live, MwuiRect whole, float scale)
+                          bool world_live, MwuiRect whole)
 {
     switch (backdrop) {
     case UI_BACKDROP_BLACK:
@@ -1198,8 +1212,6 @@ static int draw_wallpaper(const UI_Assets *assets, const MoTechRendererApi *r, c
         return draw_title(assets, r, whole);
     case UI_BACKDROP_ROCK:
         return draw_rock(assets, r, whole);
-    case UI_BACKDROP_LOADOUT:
-        return draw_skin(assets, r, theme, MWUI_SKIN_BACKDROP, whole, scale, 255);
     case UI_BACKDROP_LIVE:
         return world_live ? draw_solid(r, whole, color_of(theme->color[MWUI_COLOR_BACKDROP_DIM]))
                           : draw_rock(assets, r, whole);
@@ -1298,10 +1310,9 @@ static int cut_windows(PixelBox target, const PixelBox *windows, int count,
  * @param n the n
  * @param world_live whether a match runs behind the menu
  * @param whole the whole target
- * @param scale the scale
  */
 static int draw_wallpaper_open(const UI_Assets *assets, const MoTechRendererApi *r, const UI_Scene *scene,
-                               const MwuiBox *boxes, int n, bool world_live, MwuiRect whole, float scale)
+                               const MwuiBox *boxes, int n, bool world_live, MwuiRect whole)
 {
     const PixelBox target = {0, 0, (int32_t)whole.x1, (int32_t)whole.y1};
     PixelBox windows[WINDOWS_MAX];
@@ -1309,7 +1320,7 @@ static int draw_wallpaper_open(const UI_Assets *assets, const MoTechRendererApi 
     if (count < 0)
         return MOTECH_ERR_CONTRACT;
     if (count == 0)
-        return draw_wallpaper(assets, r, scene->theme, scene->backdrop, world_live, whole, scale);
+        return draw_wallpaper(assets, r, scene->theme, scene->backdrop, world_live, whole);
     PixelBox parts[(2 * WINDOWS_MAX + 1) * (WINDOWS_MAX + 1)];
     const int part_count = cut_windows(target, windows, count, parts);
     int status = MOTECH_OK;
@@ -1320,30 +1331,12 @@ static int draw_wallpaper_open(const UI_Assets *assets, const MoTechRendererApi 
         if (status == MOTECH_OK)
             status = r->set_camera(r->self, &camera);
         if (status == MOTECH_OK)
-            status = draw_wallpaper(assets, r, scene->theme, scene->backdrop, world_live, whole, scale);
+            status = draw_wallpaper(assets, r, scene->theme, scene->backdrop, world_live, whole);
     }
     const MoTechCamera still = {0.0f, 0.0f, 1.0f};
     const int viewport = r->set_viewport(r->self, (MoTechViewport){0, 0, 0, 0});
     const int looked = r->set_camera(r->self, &still);
     return status != MOTECH_OK ? status : viewport != MOTECH_OK ? viewport : looked;
-}
-
-/**
- * Draws what a backdrop lays over the art of its screen: the inset frame of a loadout bay.
- * @return a MoTechStatus
- * @param assets the assets
- * @param r the r
- * @param theme the theme
- * @param backdrop the backdrop
- * @param whole the whole target
- * @param scale the scale
- */
-static int draw_overlay(const UI_Assets *assets, const MoTechRendererApi *r, const MwuiTheme *theme, int backdrop,
-                        MwuiRect whole, float scale)
-{
-    if (backdrop == UI_BACKDROP_LOADOUT)
-        return draw_skin(assets, r, theme, MWUI_SKIN_FRAME_INSET, whole, scale, 255);
-    return MOTECH_OK;
 }
 
 /**
@@ -2207,9 +2200,7 @@ static int emit_scene(const UI_Assets *assets, const MoTechRendererApi *renderer
             apply_open(boxes, n, frame->pose.x, frame->pose.y);
         }
     }
-    int status = draw_wallpaper_open(assets, renderer, scene, boxes, n, world_live, whole, scale);
-    if (status == MOTECH_OK)
-        status = draw_overlay(assets, renderer, scene->theme, scene->backdrop, whole, scale);
+    int status = draw_wallpaper_open(assets, renderer, scene, boxes, n, world_live, whole);
     const bool page = scene->root->kind == MWUI_PAGE;
     if (status == MOTECH_OK && page && words_up)
         status = draw_images(assets, renderer, scene, boxes, n, lit, frame->late, whole);

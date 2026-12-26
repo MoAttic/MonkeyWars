@@ -173,7 +173,7 @@ static bool pause_snapshot(PauseTree *tree) {
     G_PauseSnapshot(&view);
     if (view.skip_row < PAUSE_SKIP_HIDDEN || view.skip_row > PAUSE_SKIP_SHUFFLE || view.blood < 0 || view.blood > 1 ||
         view.layout < 0 || view.layout > 1 || view.gamma < 0 || view.gamma > PAUSE_GAMMA_MAX ||
-        view.notice < PAUSE_NOTICE_BOX || view.notice > PAUSE_NOTICE_TRIAL) {
+        view.notice < PAUSE_NOTICE_BOX || view.notice > PAUSE_NOTICE_GAUNTLET) {
         (void)fprintf(stderr, "pause: snapshot skip %d blood %d layout %d gamma %d notice %d\n", view.skip_row, view.blood,
                       view.layout, view.gamma, view.notice);
         return false;
@@ -344,9 +344,10 @@ static const MwuiNode *pause_build_rules(void *state, int *focus_id) {
 static const char *const k_rumble_keys[PAUSE_NOTICE_LINES] = {"rumble.line0", "rumble.line1", "rumble.line2",
                                                               "rumble.line3", "rumble.line4"};
 
-/** One line of the notice on its cartridge page, from the corner of its words to the narrow bar. */
+/** One line of the notice on its cartridge page, from the corner of its words to the narrow bar, at the light of an idle row. */
 #define NOTICE_LINE(node_kind, row, key, x, y)                                                                          \
-    {.kind = (node_kind), .id = (row), .text_key = (key), .bare = 1, .align = MWUI_ALIGN_LEFT, .cells = {(x), (y), 262 - (x), 12}}
+    {.kind = (node_kind), .id = (row), .text_key = (key), .bare = 1, .caption = 1, .align = MWUI_ALIGN_LEFT,                    \
+     .cells = {(x), (y), 262 - (x), 12}}
 
 static const MwuiNode notice_left[] = {PAGE_SETUP_LEFT("rumble.strap")};
 static const MwuiNode notice_console[] = {PAGE_SETUP_CONSOLE(notice_left)};
@@ -364,12 +365,8 @@ static const MwuiNode notice_arena_pages[] = {{.kind = MWUI_PAGE, MWUI_CHILDREN(
 static const MwuiNode notice_gauntlet_pages[] = {{.kind = MWUI_PAGE, MWUI_CHILDREN(notice_console)},
                                                  {.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, MWUI_CHILDREN(notice_gauntlet)},
                                                  {.kind = MWUI_PAGE, MWUI_CHILDREN(notice_lines)}};
-static const MwuiNode notice_arena_root = {.kind = MWUI_PAGE, .square = &k_console_widen, .chrome = PAGE_CHROME_SETUP,
-                                           .black_surround = 1, MWUI_CHILDREN(notice_arena_pages)};
-static const MwuiNode notice_gauntlet_root = {.kind = MWUI_PAGE, .square = &k_console_widen, .chrome = PAGE_CHROME_SETUP,
-                                              .black_surround = 1, MWUI_CHILDREN(notice_gauntlet_pages)};
-static const MwuiNode notice_trial_root = {
-    .kind = MWUI_PAGE, .square = &k_console_widen, .chrome = PAGE_CHROME_SETUP, MWUI_CHILDREN(notice_arena_pages)};
+static const MwuiNode notice_arena_root = PAGE_SETUP_ROOT(MWUI_CHILDREN(notice_arena_pages));
+static const MwuiNode notice_gauntlet_root = PAGE_SETUP_ROOT(MWUI_CHILDREN(notice_gauntlet_pages));
 
 /**
  * Builds the Rumble Pak notice, screen 25: the cartridge's five lines, a blank, then its press the A button prompt over to
@@ -392,8 +389,6 @@ static const MwuiNode *pause_build_start(void *state, int *focus_id) {
         return &notice_arena_root;
     case PAUSE_NOTICE_GAUNTLET:
         return &notice_gauntlet_root;
-    case PAUSE_NOTICE_TRIAL:
-        return &notice_trial_root;
     default:
         break;
     }

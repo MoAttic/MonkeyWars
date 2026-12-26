@@ -201,12 +201,14 @@ static void check_pause_options_whoosh(void) {
                    !G_PauseStartBlack(),
                "the Options page opens under the sweep, and the match is not held black");
     for (int tick = 0; tick < MOST_TICKS && UI_ScreenTop(UI_LAYER_COVER) != -1; tick++) {
-        Test_Check(UI_SceneTopLayer() == UI_LAYER_COVER, "the sweep stays over the page while it opens");
+        Test_Check(UI_SceneTopLayer() == UI_LAYER_COVER && UI_SceneChanging(UI_LAYER_MENU),
+                   "the sweep stays black until the pause bay is gone");
         UI_SceneTick(nullptr);
         G_PauseStartTick();
     }
-    Test_Check(UI_ScreenTop(UI_LAYER_COVER) == -1 && UI_SceneSettled(UI_LAYER_MENU),
-               "the sweep lifts once the page stands open");
+    Test_Check(UI_ScreenTop(UI_LAYER_COVER) == -1 && UI_SceneTopLayer() == UI_LAYER_MENU && !UI_SceneChanging(UI_LAYER_MENU) &&
+                   !UI_SceneSettled(UI_LAYER_MENU),
+               "the sweep lifts at once on the frame the page starts to open, so the opening is in view");
     (void)run_change();
     Test_Check(UI_ScreenClose(PAUSE_PAGE_OPTIONS) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == PAUSE_SCREEN_ROOT &&
                    UI_SceneSettled(UI_LAYER_MENU),
@@ -217,7 +219,7 @@ int main(void) {
     UI_ScreensPause();
     UI_ScreensTitle();
     UI_ScreensMatch();
-    const UI_ScreenDef options = {.owner = PAUSE_PAGE_OPTIONS, .backdrop = UI_BACKDROP_LIVE, .layer = UI_LAYER_MENU,
+    const UI_ScreenDef options = {.owner = PAUSE_PAGE_OPTIONS, .backdrop = UI_BACKDROP_ROCK, .layer = UI_LAYER_MENU,
                                   .name = "options", .build = build_options, .text = no_text, .type = &UI_SCREEN_MENU};
     Test_Check(UI_ScreenRegister(&options) == MOTECH_OK, "the Options page registers");
     check_rumble_notice_change();

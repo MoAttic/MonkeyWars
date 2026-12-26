@@ -585,6 +585,32 @@ static void seat_empty(int slot)
 }
 
 /**
+ * Counts the pictures of a page with an archive record.
+ * @param node Root of the tree.
+ * @param key Archive record.
+ * @return The count.
+ */
+static int pictures(const MwuiNode *node, const char *key)
+{
+    int count = node->kind == MWUI_IMAGE && node->text_key && !strcmp(node->text_key, key);
+    for (int i = 0; i < node->child_count; ++i)
+        count += pictures(&node->children[i], key);
+    return count;
+}
+
+/** The slot page shows the button of the pak once for each seat with no pak in it, and never for a seat that has one. */
+static void empty_seats_show_the_button(void)
+{
+    int empty = 0, focus = 0;
+    seat_empty(3);
+    for (int slot = 0; slot < PAK_SLOTS; ++slot)
+        empty += !IN_PakPresent(slot);
+    Pak_BeginTrials();
+    const MwuiNode *root = Pak_PageBuild(nullptr, &focus);
+    TEST_CHECK(empty > 0 && root && pictures(root, UI_ART_PAK_BUTTON) == empty);
+}
+
+/**
  * Import Player on a seat with no players: a cancel, a pak with players, an unrecognized file and an empty pak.
  */
 static void import_player_outcomes(void)
@@ -864,6 +890,7 @@ int main(void)
     player_saves_to_its_card();
     created_player_is_a_new_player();
     import_player_outcomes();
+    empty_seats_show_the_button();
     four_slots_are_independent();
     messages_break_into_lines();
     pages_wear_the_steel_band();

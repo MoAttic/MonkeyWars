@@ -339,8 +339,7 @@ static const MwuiNode *build_scenario(void *state, int *focus_id) {
     }
     pages[count++] = words_pages[is_gauntlet()];
     pages[count++] = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(scenario_words)};
-    root = (MwuiNode){.kind = MWUI_PAGE, .square = &k_console_widen, .chrome = PAGE_CHROME_SETUP, .children = pages,
-                      .child_count = count};
+    root = (MwuiNode)PAGE_SETUP_ROOT(.children = pages, .child_count = count);
     return &root;
 }
 
@@ -364,7 +363,7 @@ static const MwuiNode *build_options(void *state, int *focus_id) {
     pages[1] = bay_page();
     pages[2] = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(options_rows)};
     pages[3] = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(options_words)};
-    root = (MwuiNode){.kind = MWUI_PAGE, .square = &k_console_widen, .chrome = PAGE_CHROME_SETUP, MWUI_CHILDREN(pages)};
+    root = (MwuiNode)PAGE_SETUP_ROOT(MWUI_CHILDREN(pages));
     return &root;
 }
 

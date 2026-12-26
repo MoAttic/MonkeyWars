@@ -62,7 +62,7 @@ void UI_ScreensOptions(void) {
         const OptPage *page = Options_PageAt(i);
         UI_ScreenDef def = {
             .owner = page->owner,
-            .backdrop = UI_BACKDROP_LIVE, /* the paused match, or the rock when none stands behind the page */
+            .backdrop = UI_BACKDROP_ROCK, /* never the paused match */
             .layer = UI_LAYER_MENU,
             .name = page->name,
             .type = &UI_SCREEN_MENU,

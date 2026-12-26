@@ -793,12 +793,6 @@ static void check_wallpapers(const MwuiTheme *theme, const UI_Assets *assets, co
             Test_Check(max_alpha > 200 && min_alpha > 20 && min_alpha < 60,
                        "the title vignette is dark at the corners and leaves calm stone in the middle");
         }
-        if (b == UI_BACKDROP_LOADOUT) {
-            Test_Check(drawn(rock_px) == 0, "a loadout bay wears no rock");
-            Test_Check(drawn(UI_AssetsSkin(assets, MWUI_SKIN_BACKDROP)->rgba) > 0 &&
-                           drawn(UI_AssetsSkin(assets, MWUI_SKIN_FRAME_INSET)->rgba) > 0,
-                       "a loadout bay draws its steel and its inset frame");
-        }
     }
     Test_Check(draws_by_backdrop[UI_BACKDROP_TITLE] == draws_by_backdrop[UI_BACKDROP_ROCK] + 1,
                "the title lays one vignette quad over the rock and a rock screen lays nothing");

@@ -1,5 +1,6 @@
 #include "COMMON/WORLD.H"
 #include "PORT/GAME_AUDIO.H"
+#include "PORT/FRAGTAG_CALL.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/INTEGERSTATE244.H"
 #include "COMMON/VECTOR4F.H"
@@ -109,8 +110,6 @@ void Player_BeginJump(SharedPlayer *player, struct LevelActor *bodyActor) {
     f32 scale;
     u8 *result;
     u8 state;
-    s32 mode;
-    CGameStatus *audio;
 
     scale = g_playerJumpInitialSpeedScale;
     if (g_world.selectionValues[0] == 7601) {
@@ -128,27 +127,8 @@ void Player_BeginJump(SharedPlayer *player, struct LevelActor *bodyActor) {
 
     state = ((Shared_PlayerSettingsRecord *)(player->record))->fragTagEnabled;
 #line 125
-    if (state == 1) {
-        audio = &g_gameSettings.counters;
-        if (audio->m_bFragTagOn != 0) {
-            mode = audio->m_nFragTagSkin;
-            switch (mode) {
-        case 0:
-            G_SoundAt(6305, player->actor.position0, -1);
-#line 134
-            break;
-        case 1:
-            G_SoundAt(6505, player->actor.position0, -1);
-#line 139
-            break;
-        case 2:
-            G_SoundAt(6405, player->actor.position0, -1);
-#line 144
-            break;
-        default:
-            break;
-            }
-        }
+    if (state == 1 && g_gameSettings.counters.m_bFragTagOn != 0) {
+        FragTag_Call(player);
     }
 }
 

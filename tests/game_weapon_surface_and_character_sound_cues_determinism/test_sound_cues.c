@@ -19,6 +19,7 @@
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/SHARED_PARTICLEINSTANCE.H"
 #include "COMMON/WORLD.H"
+#include "PORT/FRAGTAG_CALL.H"
 #include "PORT/GAME_AUDIO.H"
 #include "RENDER/PLAYER_CONTROLLER_RESET_VIEWS.H"
 #include "audio/s_events.h"
@@ -48,6 +49,8 @@ extern void Events_PlayTeamClip(void *, void *, s32, CVector3, ContactEffectStyl
 extern void Events_PostGameplayMessage(void *, void *, s32, CVector3, ContactEffectStyle);
 extern void Player_AbsorbImpact(struct SharedPlayer *, LevelActor *);
 extern void Player_BeginJump(SharedPlayer *, struct LevelActor *);
+extern void Weapon_UpdateIdleWeaponSelection(struct LevelActor *, struct Dest *);
+extern u32 g_gameFrameCounter;
 extern void Player_UpdateFloatingState(SharedPlayer *, LevelActor *);
 extern void Player_UpdateWadingState(SharedPlayer *, LevelActor *);
 extern void Player_UpdateSwimmingState(SharedPlayer *, struct LevelActor *);
@@ -223,6 +226,8 @@ static SharedPlayer *fresh_player(void) {
     s_slope = 0;
     s_random = 1;
     s_requestedState = 0;
+    /* Past the gap of any frag tag call an earlier case gave. */
+    g_gameFrameCounter += 10 * FRAGTAG_CALL_GAP_FRAMES;
 
     SharedPlayer *player = &s_rig.player;
     memset(&s_rig.definition, 0, sizeof s_rig.definition);
@@ -597,6 +602,38 @@ static void landing_and_jump(void) {
     }
 }
 
+/* A monkey that jumps or presses the weapon button over and over calls once in two seconds. */
+static void frag_tag_call_gap(void) {
+    static const uint32_t calls[] = {6305, 6505, 6405};
+    for (s32 skin = 0; skin < 3; skin++) {
+        SharedPlayer *player = fresh_player();
+        s_rig.record.fragTagEnabled = 1;
+        g_gameSettings.counters.m_bFragTagOn = 1;
+        g_gameSettings.counters.m_nFragTagSkin = skin;
+        player->controller = 0;
+        memset(&s_rig.attack, 0, sizeof s_rig.attack);
+        clear_log();
+        /* Four seconds of a jump and a press in every built frame. */
+        for (int frame = 0; frame < 2 * FRAGTAG_CALL_GAP_FRAMES; frame++, g_gameFrameCounter++) {
+            Player_BeginJump(player, (struct LevelActor *)&player->actor);
+            player->actionFlags = 0x2000;
+            Weapon_UpdateIdleWeaponSelection((struct LevelActor *)&player->actor, &s_rig.attack);
+        }
+        Test_Check(s_count == 2 && s_log[0].cue == calls[skin] && s_log[1].cue == calls[skin],
+                   "four seconds of jumps and presses give two calls");
+
+        clear_log();
+        Weapon_UpdateIdleWeaponSelection((struct LevelActor *)&player->actor, &s_rig.attack);
+        Test_Check(s_count == 1, "the weapon button calls once the gap is over");
+        g_gameFrameCounter += FRAGTAG_CALL_GAP_FRAMES - 1;
+        Player_BeginJump(player, (struct LevelActor *)&player->actor);
+        Test_Check(s_count == 1, "a jump within the gap of a press is silent");
+        player->playerIndex = 1;
+        Player_BeginJump(player, (struct LevelActor *)&player->actor);
+        Test_Check(s_count == 2, "each player has a gap of its own");
+    }
+}
+
 static void water_exit(void) {
     for (int shallow = 0; shallow < 2; shallow++) {
         SharedPlayer *player = fresh_player();
@@ -831,6 +868,7 @@ static void cue_tour(void) {
     surface_contacts();
     explosions_and_alerts();
     landing_and_jump();
+    frag_tag_call_gap();
     water_exit();
     footsteps();
     character_voices();

@@ -1,4 +1,4 @@
-#include "PORT/GAME_AUDIO.H"
+#include "PORT/FRAGTAG_CALL.H"
 #include "COMMON/GAMEPLAY_SETTINGS.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
@@ -22,7 +22,6 @@ void Weapon_UpdateIdleWeaponSelection(LevelActor *levelActor, struct Dest *weapo
     s32 state;
     void *actor;
     CGameStatus *audio;
-    s32 mode;
 
     actor = ((void *)(levelActor->behavior.animation));
 #line 31
@@ -50,23 +49,7 @@ void Weapon_UpdateIdleWeaponSelection(LevelActor *levelActor, struct Dest *weapo
         (((Shared_PlayerSettingsRecord *)(((SharedPlayer *)actor)->record))->fragTagEnabled != 0)) {
 #line 50
         if ((u32)((SharedPlayer *)actor)->actionFlags & 0x2000u) {
-            mode = audio->m_nFragTagSkin;
-            switch (mode) {
-            case 0:
-                G_SoundAt(6305, ((SharedPlayer *)actor)->actor.position0, -1);
-#line 57
-                break;
-            case 1:
-                G_SoundAt(6505, ((SharedPlayer *)actor)->actor.position0, -1);
-#line 62
-                break;
-            case 2:
-                G_SoundAt(6405, ((SharedPlayer *)actor)->actor.position0, -1);
-#line 67
-                break;
-            default:
-                break;
-            }
+            FragTag_Call((SharedPlayer *)actor);
         }
     } else if ((state != 1) && (state != 7) &&
                ((s8)((Dest *)weaponFireState)->busy != 0)) {

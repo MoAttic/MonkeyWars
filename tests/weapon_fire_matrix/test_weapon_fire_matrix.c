@@ -108,6 +108,18 @@ static _Alignas(16) u8 definition[1024]; /* a character record of zeros: its val
 static struct Dest *const state = &player.weapon.behavior;
 static int held; /* the weapon the player holds */
 static bool bot;
+static int drawn; /* the models that reached the renderer */
+
+/* The link option --wrap sends each model draw of the game here. */
+extern void __wrap_Geometry_DrawModelResource(void **resource, void *matrix, s32 segment, void *lights,
+    struct LitModel *lit, s32 variation);
+
+void __wrap_Geometry_DrawModelResource(void **resource, void *matrix, s32 segment, void *lights, struct LitModel *lit,
+    s32 variation)
+{
+    (void)resource, (void)matrix, (void)segment, (void)lights, (void)lit, (void)variation;
+    ++drawn;
+}
 
 /** Fails with the weapon, the seat and the mode in the message. */
 static void check(bool condition, const char *what)
@@ -484,18 +496,29 @@ static void test_stunned(int weapon)
     check(state->state == STATE_IDLE, "a stunned player fires nothing");
 }
 
-/** The held model is not drawn when there is nothing to show: a missing model here would be read. */
+/** Draws the held model once and returns how many models reached the renderer. */
+static int draws(void)
+{
+    static u8 lookup[256]; /* a model lookup of zeros: the faked renderer reads none of it */
+    drawn = 0;
+    Weapon_DrawWeaponLookupModel(&player.weapon, state, (struct ActorRenderSettings *)lookup);
+    return drawn;
+}
+
+/** The held model is drawn only when there is something to show: a view, the boomerang in the hand, and ammunition for
+ *  the weapons from the bore up. */
 static void test_hidden_model(int weapon)
 {
     static GameplayCamera view;
-    static u8 nothing[256];
     raise_weapon(weapon, 0, false);
     player.view = NULL;
-    Weapon_DrawWeaponLookupModel(&player.weapon, state, (struct ActorRenderSettings *)nothing);
+    check(draws() == 0, "a seat with no view draws no model");
     player.view = &view;
-    if (weapon == BOOMERANG) state->fireEnabled = 0;
-    if (weapon == BOOMERANG || weapon >= BORE)
-        Weapon_DrawWeaponLookupModel(&player.weapon, state, (struct ActorRenderSettings *)nothing);
+    check(draws() == (weapon >= BORE ? 0 : 1), "an empty weapon from the bore up shows no model");
+    arm(&weapons[weapon].primary, FULL);
+    check(draws() == 1, "a supplied weapon shows its model");
+    state->fireEnabled = 0;
+    check(draws() == (weapon == BOOMERANG ? 0 : 1), "only a thrown boomerang leaves the hand");
 }
 
 static void test_trigger_release(void)

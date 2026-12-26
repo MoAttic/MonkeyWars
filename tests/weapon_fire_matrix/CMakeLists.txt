@@ -8,6 +8,8 @@ target_compile_definitions(test_weapon_fire_matrix PRIVATE NON_MATCHING VERSION_
 target_compile_options(test_weapon_fire_matrix PRIVATE -w -Werror=incompatible-pointer-types -UNDEBUG
     -idirafter "${PROJECT_SOURCE_DIR}/code/game/include")
 target_link_libraries(test_weapon_fire_matrix PRIVATE rw_engine)
+# The test counts the models the game hands to the renderer.
+target_link_options(test_weapon_fire_matrix PRIVATE "LINKER:--wrap=Geometry_DrawModelResource")
 foreach(behaviour primary dry alternate locked short stunned hidden_model spun trigger)
     add_test(NAME weapon_fire_${behaviour} COMMAND test_weapon_fire_matrix ${behaviour})
     set_tests_properties(weapon_fire_${behaviour} PROPERTIES LABELS unit TIMEOUT 10)

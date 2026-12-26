@@ -224,7 +224,9 @@ bool Sys_FramePresentationApply(const SysPresentation *requested, SysPresentatio
     }
     SysPresentation out = *requested;
     if (!window_offscreen) {
-        const int mode = requested->vsync ? (requested->vrr ? 2 : 1) : 0;
+        int mode = 0;
+        if (requested->vsync)
+            mode = requested->vrr ? 2 : 1;
         if (set_swap(mode) != mode) {
             (void)snprintf(error, capacity, "Unsupported: %s %d and %s %d on this display", SYS_CVAR_VSYNC, requested->vsync,
                      SYS_CVAR_VRR, requested->vrr);
@@ -478,7 +480,10 @@ int Sys_FrameRun(MoTechEngine *engine) {
                 hooks.simulated(0);
         }
         Sys_CrashFrame();
-        deadline = speed == 0u ? 0 : pace(deadline, lockstep ? (unsigned)lround(fixed_hz) : cap_hz());
+        if (speed == 0u)
+            deadline = 0;
+        else
+            deadline = pace(deadline, lockstep ? (unsigned)lround(fixed_hz) : cap_hz());
         Sys_PerfFrame(Sys_Nanoseconds());
     }
     Sys_PerfSet(false);

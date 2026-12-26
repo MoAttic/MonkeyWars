@@ -16,7 +16,9 @@
 
 /* The three vertices of a region polygon in guest order. */
 static inline CVector3 *region_vertex(Node75 *polygon, s32 index) {
-    return (CVector3 *)(index == 0 ? polygon->prev : index == 1 ? polygon->cur : polygon->next);
+    if (index == 0)
+        return (CVector3 *)polygon->prev;
+    return (CVector3 *)(index == 1 ? polygon->cur : polygon->next);
 }
 
 /* 8027451C_2.CPP */

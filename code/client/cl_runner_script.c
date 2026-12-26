@@ -365,9 +365,13 @@ void runner_script_poll(RunnerScript *script, const RunnerView *view, RunnerPad 
         case RUNNER_STEP_OWNER:
         case RUNNER_STEP_MATCH:
         case RUNNER_STEP_LEVEL: {
-            const int reached = step->kind == RUNNER_STEP_OWNER   ? view->owner == step->arg
-                                : step->kind == RUNNER_STEP_MATCH ? view->match == step->arg
-                                                                   : view->match && view->level == step->arg;
+            bool reached;
+            if (step->kind == RUNNER_STEP_OWNER)
+                reached = view->owner == step->arg;
+            else if (step->kind == RUNNER_STEP_MATCH)
+                reached = view->match == step->arg;
+            else
+                reached = view->match && view->level == step->arg;
             if (reached) {
                 next(script);
                 continue;

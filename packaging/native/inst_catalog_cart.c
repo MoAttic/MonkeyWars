@@ -148,9 +148,11 @@ static int menu_fonts(const Walk *w)
         for (size_t k = 0; k < FONT_GLYPHS; ++k) {
             const uint8_t *g = glyphs + (first + k) * GLYPH_BYTES;
             const bool inked = (int8_t)g[4] > 0 && (int8_t)g[5] > 0;
+            const size_t bytes = inked ? (size_t)g[5] * (g[6] / 2u) : 0;
+            const unsigned width = inked ? g[4] : 0;
             if (inst_catalog_add(w->catalog, glyph_table,
                                  &(InstCatalogRow){.index = first + k, .kind = "glyph", .rom = rom_at(w, bitmaps) + be32(g),
-                                                   .size = inked ? (size_t)g[5] * (g[6] / 2u) : 0, .width = inked ? g[4] : 0,
+                                                   .size = bytes, .width = width,
                                                    .height = inked ? g[5] : 0, .within = true, .path = path}))
                 return -1;
         }
@@ -183,8 +185,9 @@ static int text_rows(const Walk *w, const char *prefix, InstTextKind kind, const
         const InstTextRow *row = &text->rows[i];
         size_t size = 0;
         for (size_t k = 0; k < row->count; ++k) size += text->strings[row->first + k].size;
+        const char *kind = row->list ? "strings" : "string";
         if (inst_catalog_add(w->catalog, table,
-                             &(InstCatalogRow){.index = i, .kind = row->list ? "strings" : "string",
+                             &(InstCatalogRow){.index = i, .kind = kind,
                                                .rom = row->count ? base + text->strings[row->first].at : 0, .size = size,
                                                .path = path}))
             goto done;
@@ -495,8 +498,10 @@ static int world_models(const Walk *w)
                 if (inst_world_pack_section(list, list_size, p, &part, &part_size) || inst_model_path(path, sizeof path, i, p))
                     return refuse();
                 const bool model = section == VARIANTS;
-                InstCatalogRow row = {.index = model ? i : clips++, .part = {(unsigned)p}, .part_count = 1,
-                                      .kind = model ? "model" : "animation", .rom = rom_at(w, part), .size = part_size,
+                const size_t index = model ? i : clips++;
+                const char *kind = model ? "model" : "animation";
+                InstCatalogRow row = {.index = index, .part = {(unsigned)p}, .part_count = 1,
+                                      .kind = kind, .rom = rom_at(w, part), .size = part_size,
                                       .path = model ? path : clip_path};
                 if (!model) row.part[0] = (unsigned)i, row.part[1] = (unsigned)p, row.part_count = 2;
                 if (inst_catalog_add(w->catalog, model ? models : animations, &row)) return -1;

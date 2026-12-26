@@ -245,7 +245,9 @@ static MwuiNode pack_page(int chosen) {
     static MwuiNode nodes[PACK_CHAIN_LINKS * LINK_PARTS];
     const int most = match_state.packs > PACK_CHAIN_LINKS ? match_state.packs - PACK_CHAIN_LINKS : 0;
     const int around = chosen >= MATCH_ROW_PACK ? chosen - MATCH_ROW_PACK - PACK_CHAIN_LINKS / 2 : 0;
-    const int first = around < 0 ? 0 : around > most ? most : around;
+    int first = 0;
+    if (around >= 0)
+        first = around > most ? most : around;
     int count = 0;
 
     for (int i = 0; i < PACK_CHAIN_LINKS && first + i < match_state.packs; i++) {

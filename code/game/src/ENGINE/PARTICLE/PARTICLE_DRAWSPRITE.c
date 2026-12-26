@@ -85,7 +85,9 @@ static inline s32 Particle_GetNonnegativeScaledSpriteSize(f32 value, f32 div) {
 static inline u8 Particle_BlendChannel(u8 from, u8 to, f32 ratio) {
     const f32 value = (f32)(to - from) * ratio + (f32)from;
 
-    return (u8)(u32)(value > 255.0f ? 255.0f : value < 0.0f ? 0.0f : value);
+    if (value > 255.0f)
+        return 255;
+    return (u8)(u32)(value < 0.0f ? 0.0f : value);
 }
 
 /* The share of its life a particle has lived, up to all of it. A particle with no lifetime has lived it. */
@@ -351,7 +353,10 @@ void Particle_DrawSprite(Shared_Particle *particle, GameplayCamera *view) {
                 break;
         }
     }
-    alpha = (alpha > 255 ? 255 : alpha) < 0 ? 0 : (alpha > 255 ? 255 : alpha);
+    if (alpha > 255)
+        alpha = 255;
+    else if (alpha < 0)
+        alpha = 0;
     particle->alpha = (f32)((u32)(alpha * particle->opacity) >> 8U);
     switch (mode) {
         case 0:

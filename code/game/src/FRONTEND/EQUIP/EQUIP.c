@@ -36,10 +36,12 @@ void Equip_LoadEquipmentSelections(s32 player) {
         return;
     }
     const bool shortRack = panel->mode == LOAD_MODE_SHORT;
+    const int step = shortRack ? 1 : 2;
+    const int lastColumn = shortRack ? 2 : 4;
     const LoadGroup groups[3] = {
-        {g_loadoutColumnOneItems, 4, 0, shortRack ? 1 : 2},
-        {g_loadoutColumnFourItems, 3, shortRack ? 2 : 4, 1},
-        {g_loadoutWeaponItems, 8, shortRack ? 1 : 2, shortRack ? 1 : 2},
+        {g_loadoutColumnOneItems, 4, 0, step},
+        {g_loadoutColumnFourItems, 3, lastColumn, 1},
+        {g_loadoutWeaponItems, 8, step, step},
     };
     const u8 *owned = g_gameSettings.playerSettings[player].weapons;
 

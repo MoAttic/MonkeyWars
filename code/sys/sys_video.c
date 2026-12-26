@@ -183,12 +183,14 @@ static bool SDLCALL video_event_watch(void *userdata, SDL_Event *event) {
     case SDL_EVENT_AUDIO_DEVICE_ADDED:
     case SDL_EVENT_AUDIO_DEVICE_REMOVED:
     case SDL_EVENT_AUDIO_DEVICE_FORMAT_CHANGED:
-        if (audio_device_hook && !event->adevice.recording)
-            audio_device_hook(audio_device_context,
-                              event->type == SDL_EVENT_AUDIO_DEVICE_ADDED     ? SYS_AUDIO_DEVICE_ADDED
-                              : event->type == SDL_EVENT_AUDIO_DEVICE_REMOVED ? SYS_AUDIO_DEVICE_REMOVED
-                                                                              : SYS_AUDIO_DEVICE_CHANGED,
-                              (uint32_t)event->adevice.which);
+        if (audio_device_hook && !event->adevice.recording) {
+            Sys_AudioDeviceEvent kind;
+            if (event->type == SDL_EVENT_AUDIO_DEVICE_ADDED)
+                kind = SYS_AUDIO_DEVICE_ADDED;
+            else
+                kind = event->type == SDL_EVENT_AUDIO_DEVICE_REMOVED ? SYS_AUDIO_DEVICE_REMOVED : SYS_AUDIO_DEVICE_CHANGED;
+            audio_device_hook(audio_device_context, kind, (uint32_t)event->adevice.which);
+        }
         break;
     case SDL_EVENT_WILL_ENTER_BACKGROUND:
         SDL_SetAtomicInt(&window_paused, 1);
@@ -1028,7 +1030,7 @@ static bool prewarm_pipelines(void) {
         const uint32_t count =
             first || out_of_time ? 0 : sys_prewarm_batch(SYS_PREWARM_STEP_NS, took_ns, in_frame, prepared - drawn);
         last = !first && count == 0;
-        const float raw_shown = last ? 1.0f : prepared ? (float)drawn / (float)prepared : 1.0f;
+        const float raw_shown = !last && prepared ? (float)drawn / (float)prepared : 1.0f;
         const float shown = prewarm_range_start + raw_shown * (prewarm_range_end - prewarm_range_start);
         SysBootScene scene;
         if (!boot_scene(&scene, w, h, shown, sys_boot_stage_label(SYS_BOOT_STAGE_SHADERS))) {
@@ -1327,7 +1329,8 @@ bool Sys_ApplyDisplay(const Sys_DisplayRequest *request, char *error, size_t err
         ok = keeps_window || (SDL_SetWindowFullscreen(sys_window, false) && SDL_SyncWindow(sys_window));
         if (ok && !keeps_window && request->width && request->height) {
             ok = request->width <= INT32_MAX && request->height <= INT32_MAX;
-            int wanted_w = ok ? (int)request->width : 0, wanted_h = ok ? (int)request->height : 0;
+            int wanted_w = ok ? (int)request->width : 0;
+            int wanted_h = ok ? (int)request->height : 0;
             window_within(&wanted_w, &wanted_h);
             ok = ok && SDL_SetWindowSize(sys_window, wanted_w, wanted_h) && SDL_SyncWindow(sys_window);
         }

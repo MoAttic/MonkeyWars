@@ -134,7 +134,10 @@ static const MwuiNode *page_end(int opens, int *focus_id)
     s_page->root = (MwuiNode){.kind = MWUI_PANEL, .min_w = PANE_W, .min_h = PANE_H, .children = s_page->node,
                               .child_count = s_page->count};
     if (focus_id) {
-        *focus_id = chosen ? chosen : opens ? opens : first;
+        if (chosen)
+            *focus_id = chosen;
+        else
+            *focus_id = opens ? opens : first;
         Pak_Focus(*focus_id); /* the option of a row follows the cursor, also to the row a page opens on */
     }
     return &s_page->root;
@@ -410,7 +413,10 @@ static const char *dynamic_text(const char *key)
     if (strcmp(key, "pak.player") == 0) {
         (void)snprintf(out, TEXT_BYTES, "PLAYER %d", s->slot + 1);
     } else if (strcmp(key, "pak.status") == 0) {
-        (void)snprintf(out, TEXT_BYTES, "%s", !s->present ? "NO PAK" : s->damaged ? "PAK DAMAGED" : "PAK READY");
+        const char *status = "NO PAK";
+        if (s->present)
+            status = s->damaged ? "PAK DAMAGED" : "PAK READY";
+        (void)snprintf(out, TEXT_BYTES, "%s", status);
     } else if (profile >= 0) {
         (void)snprintf(out, TEXT_BYTES, "%d. %s", profile + 1, s->profile_names[profile][0] ? s->profile_names[profile] : "EMPTY");
     } else if (option >= 0) {
@@ -420,7 +426,8 @@ static const char *dynamic_text(const char *key)
     } else if (row >= 0) {
         int length = 0;
         const char *line = message_line(row, &length);
-        (void)snprintf(out, TEXT_BYTES, "%.*s", line ? length : 0, line ? line : "");
+        const int shown = line ? length : 0;
+        (void)snprintf(out, TEXT_BYTES, "%.*s", shown, line ? line : "");
     } else if (strcmp(key, "pak.title.name") == 0) {
         return s->profile_names[s->profile][0] ? "ENTER A NAME" : RomText(ROM_TEXT_NEW_PLAYER);
     } else if (strcmp(key, "pak.delete.name") == 0) {

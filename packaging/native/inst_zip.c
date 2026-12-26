@@ -196,7 +196,10 @@ static int dynamic_block(Inflate *s)
             if (!i) return -1;
             value = lengths[i - 1];
         }
-        const int extra = need(s, sym == 16 ? 2 : sym == 17 ? 3 : 7);
+        int bits = 2;
+        if (sym != 16)
+            bits = sym == 17 ? 3 : 7;
+        const int extra = need(s, bits);
         if (extra < 0) return -1;
         int repeat = extra + (sym == 18 ? 11 : 3);
         if (i + repeat > nlen + ndist) return -1;
@@ -622,7 +625,8 @@ InstZipWriter *inst_zip_writer_create(const char *path, char *error, size_t capa
         errno = ENOMEM;
         return nullptr;
     }
-    w->path = malloc(strlen(path) + 1u);
+    const size_t path_size = strlen(path) + 1u;
+    w->path = malloc(path_size);
     w->io_buf = malloc(ZIP_WRITER_IOBUF);
     if (!w->path || !w->io_buf || !writer_rehash(w, 1024u)) {
         writer_free_inner(w);
@@ -630,7 +634,7 @@ InstZipWriter *inst_zip_writer_create(const char *path, char *error, size_t capa
         errno = ENOMEM;
         return nullptr;
     }
-    strcpy(w->path, path);
+    memcpy(w->path, path, path_size);
     w->file = fopen(path, "wb");
     if (!w->file) {
         const int saved = errno;

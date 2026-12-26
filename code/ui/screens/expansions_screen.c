@@ -52,7 +52,8 @@ static void refresh_snapshot(void) {
     }
     if (s_status.extra_pk3_count > 0) {
         const size_t used = strlen(list);
-        (void)snprintf(list + used, sizeof list - used, "%s+%zu PACK%s", used ? ", " : "",
+        const char *separator = used ? ", " : "";
+        (void)snprintf(list + used, sizeof list - used, "%s+%zu PACK%s", separator,
                        s_status.extra_pk3_count, s_status.extra_pk3_count == 1 ? "" : "S");
     }
     (void)snprintf(s_editions_line, sizeof s_editions_line, "PACKS: %s", list[0] ? list : "NONE");

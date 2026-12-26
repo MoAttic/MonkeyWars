@@ -54,7 +54,10 @@ void UI_SelectBaysTake(int owner) {
         const int width = s_state.enhanced ? k_menu_bays[i].enhanced : BAY_WIDTH_CLASSIC;
         /* a menu as wide as the one before keeps its pillars still and only the picture changes */
         const bool still = k_menu_bays[i].how == BAY_DOOR_SLIDE && s_state.enhanced && width == bay_motion_width(&s_bays);
-        bay_motion_aim(&s_bays, owner, width, still ? BAY_CROSSFADE : s_state.enhanced ? k_menu_bays[i].how : BAY_SNAP);
+        BayTransition transition = BAY_CROSSFADE;
+        if (!still)
+            transition = s_state.enhanced ? k_menu_bays[i].how : BAY_SNAP;
+        bay_motion_aim(&s_bays, owner, width, transition);
         return;
     }
 }
@@ -320,10 +323,13 @@ static void add_cut_racks(PageNodes *page, int side, int percent) {
     static const char *const art[UI_SELECT_PLAYERS] = {UI_ART_RACK_LEFT_UPPER, UI_ART_RACK_RIGHT_UPPER, UI_ART_RACK_LEFT_LOWER,
                                                        UI_ART_RACK_RIGHT_LOWER};
     for (int seat = side; seat < UI_SELECT_PLAYERS; seat += 2) {
-        const MwuiCells rack = {seat_is_right(seat) ? 199.0f : 52.0f, seat_is_lower(seat) ? 126.0f : 13.0f, 33,
-                                seat_is_lower(seat) ? 81.0f : 83.0f};
+        const bool lower = seat_is_lower(seat);
+        const float rack_x = seat_is_right(seat) ? 199.0f : 52.0f;
+        const float rack_y = lower ? 126.0f : 13.0f;
+        const MwuiCells rack = {rack_x, rack_y, 33, lower ? 81.0f : 83.0f};
         const MwuiCells bay = wide_bay(seat, percent);
-        const float from = seat_is_right(seat) ? rack.x : bay.x + bay.w, to = seat_is_right(seat) ? bay.x : rack.x + rack.w;
+        const float from = seat_is_right(seat) ? rack.x : bay.x + bay.w;
+        const float to = seat_is_right(seat) ? bay.x : rack.x + rack.w;
         if (to <= from) {
             continue;
         }
@@ -951,7 +957,8 @@ static void add_bot(PageNodes *page, const UI_SelectState *state, int bot) {
     const float y = (float)(JOIN_ROW_Y + JOIN_ROW_PITCH * bot);
     const int alpha = bot == state->bot ? 255 : JOIN_IDLE_ALPHA;
 
-    steps[bot] = (MwuiStep){.up = bot > 0 ? UI_SELECT_ID_JOIN_ROW + bot - 1 : 0,
+    const int up = bot > 0 ? UI_SELECT_ID_JOIN_ROW + bot - 1 : 0;
+    steps[bot] = (MwuiStep){.up = up,
                             .down = bot + 1 < state->bots ? UI_SELECT_ID_JOIN_ROW + bot + 1 : 0};
     static char icons[UI_SELECT_BOTS][16];
     const char *portrait = nullptr;
@@ -1123,11 +1130,11 @@ int UI_SelectViewportRect(int node_id, float target_w, float target_h, MwuiRect 
         const MwuiWiden widen = character ? character_widen(s_state.packs) : k_widen;
         const bool moves = character || views[i].first == UI_SELECT_ID_EQUIP_VIEW;
         const MwuiCells cells = moves ? wide_bay(player, bay_motion_width(&s_bays)) : views[i].cells[player];
-        *out = views[i].first == UI_SELECT_ID_TREE_VIEW
-                   ? mwui_square_box(target, &k_console_widen, cells, MWUI_HOLD_LEFT)
-                   : mwui_square_box(target, &widen, cells,
-                                     views[i].first == UI_SELECT_ID_EQUIP_ITEM_VIEW ? MWUI_HOLD_CENTRE
-                                                                                    : seat_hold(player));
+        if (views[i].first == UI_SELECT_ID_TREE_VIEW)
+            *out = mwui_square_box(target, &k_console_widen, cells, MWUI_HOLD_LEFT);
+        else
+            *out = mwui_square_box(target, &widen, cells, views[i].first == UI_SELECT_ID_EQUIP_ITEM_VIEW
+                                                           ? MWUI_HOLD_CENTRE : seat_hold(player));
         return MOTECH_OK;
     }
     return MOTECH_ERR_NOT_FOUND;

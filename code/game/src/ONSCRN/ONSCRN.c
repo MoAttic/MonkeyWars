@@ -215,7 +215,8 @@ void OnScreen_UpdateMoverScript(COverlay *m) {
             dy = (m->targetY - m->y) * m->rate;
             m->x += dx;
             m->y += dy;
-            if ((dx < 0.0f ? -dx < 0.25f : dx < 0.25f) && (dy < 0.0f ? -dy < 0.25f : dy < 0.25f)) {
+            const bool nearX = dx < 0.0f ? -dx < 0.25f : dx < 0.25f;
+            if (nearX && (dy < 0.0f ? -dy < 0.25f : dy < 0.25f)) {
                 m->x = m->targetX;
                 m->y = m->targetY;
                 next = 1;

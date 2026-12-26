@@ -815,8 +815,7 @@ static bool draw_held(const R_CommandList *commands) {
             continue;
         const R_Mesh *mesh = &p_desc->mesh;
         const R_LightSet *light_set = p_desc->lit ? p_desc->lights : NULL;
-        const uint32_t lights_used =
-            light_set ? (uint32_t)(p_desc->weapon_pass ? light_set->light_count : light_set->world_light_count) : 0u;
+        const uint32_t lights_used = Sys_GpuLightsUsed(light_set, p_desc->weapon_pass);
         glBindBuffer(GL_ARRAY_BUFFER, vertex_buffer);
         glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(R_Vertex),
                               (const void *)((size_t)vertex_offsets[p] + offsetof(R_Vertex, position)));
@@ -839,7 +838,7 @@ static bool draw_held(const R_CommandList *commands) {
         memcpy(camera_uniforms, p_desc->projection.matrix, sizeof(p_desc->projection.matrix));
         camera_uniforms[16] = p_desc->fog.near_plane;
         camera_uniforms[17] = p_desc->fog.far_plane;
-        camera_uniforms[18] = p_desc->fog.mode == R_FOG_VOLUMETRIC ? 2.0f : p_desc->fog.mode == R_FOG_VERTEX_FACTOR ? 1.0f : 0.0f;
+        camera_uniforms[18] = Sys_GpuCameraFog(p_desc);
         camera_uniforms[19] = p_desc->fog.enabled ? 1.0f : 0.0f;
         memcpy(camera_uniforms + 20, p_desc->model, sizeof(p_desc->model));
         camera_uniforms[36] = light_set ? 1.0f : 0.0f;
@@ -880,15 +879,14 @@ static bool draw_held(const R_CommandList *commands) {
             } else if (pass_filter == R_TEXFILTER_POINT) {
                 sampler_filter = R_FILTER_NEAREST;
             }
-            const float fog_mode_flag =
-                !p_desc->fog.enabled ? 0.0f
-                : p_desc->fog.mode == R_FOG_VOLUMETRIC ? 3.0f
-                : (p_desc->fog.mode == R_FOG_VERTEX_FACTOR ? 2.0f : 1.0f);
+            const float fog_mode_flag = Sys_GpuMaterialFog(p_desc);
             const uint32_t shift_s = state.tile_shift_s, shift_t = state.tile_shift_t;
-            const float scale_s =
-                shift_s == 0 ? 1.0f : shift_s <= 10 ? ldexpf(1.0f, -(int)shift_s) : ldexpf(1.0f, 16 - (int)shift_s);
-            const float scale_t =
-                shift_t == 0 ? 1.0f : shift_t <= 10 ? ldexpf(1.0f, -(int)shift_t) : ldexpf(1.0f, 16 - (int)shift_t);
+            const float scale_s = Sys_GpuTileScale(shift_s);
+            const float scale_t = Sys_GpuTileScale(shift_t);
+            const float body_mark = light_set ? Sys_GpuBodyMark(p_desc) : 0.0f;
+            const float *camera = light_set ? light_set->camera : (const float[3]){0};
+            const bool additive_fog = state.blend_mode == R_BLEND_ADDITIVE || state.blend_mode == R_BLEND_SCREEN ||
+                                      state.blend_mode == R_BLEND_PREMULTIPLIED;
             /* The material block, in the layout of the shared fragment body. */
             float uniforms[SYS_MATERIAL_FLOATS] = {state.alpha_cutoff,
                                   (float)state.alpha_compare,
@@ -902,23 +900,20 @@ static bool draw_held(const R_CommandList *commands) {
                                   three_point,
                                   state.glyph_shadow_strength,
                                   sys_brightness,
-                                  light_set ? 1.0f : 0.0f,
+                                  (float)(light_set != nullptr),
                                   noise_seed,
-                                  light_set ? Sys_GpuBodyMark(p_desc) : 0.0f,
-                                  light_set && p_desc->weapon_pass ? 1.0f : 0.0f,
-                                  light_set ? light_set->camera[0] : 0.0f,
-                                  light_set ? light_set->camera[1] : 0.0f,
-                                  light_set ? light_set->camera[2] : 0.0f,
-                                  state.blend_mode == R_BLEND_ADDITIVE || state.blend_mode == R_BLEND_SCREEN ||
-                                          state.blend_mode == R_BLEND_PREMULTIPLIED
-                                      ? 1.0f
-                                      : 0.0f,
+                                  body_mark,
+                                  (float)(light_set && p_desc->weapon_pass),
+                                  camera[0],
+                                  camera[1],
+                                  camera[2],
+                                  (float)additive_fog,
                                   (float)(lights_used & 0xFFFFu),
                                   (float)(lights_used >> 16u),
                                   0.0f,
                                   0.0f,
                                   (float)p_desc->fog.mix,
-                                  state.two_cycle ? 1.0f : 0.0f,
+                                  (float)(state.two_cycle != 0),
                                   scale_s,
                                   scale_t};
             memcpy(uniforms + 28, state.prim_color, sizeof(state.prim_color));

@@ -125,9 +125,9 @@ static bool read_node(const Com_Json *doc, const uint32_t *parent, uint32_t inde
 
     const Com_Json *extras = Com_JsonMember(node, "extras");
     const Com_Json *pick = Com_JsonMember(extras, "variation");
-    const long long variation = !Com_JsonContains(extras, "variation") ? 0
-                                : Com_JsonIsInteger(pick)              ? Com_JsonGetInteger(pick)
-                                                                       : -1;
+    long long variation = 0;
+    if (Com_JsonContains(extras, "variation"))
+        variation = Com_JsonIsInteger(pick) ? Com_JsonGetInteger(pick) : -1;
     if (variation < 0 || variation > INT32_MAX) return false;
     /* Without a material to pick from, the draw cycles the frames. */
     out->variation = mesh_picks(doc, out->model) ? (int32_t)variation : R_VARIATION_CYCLE;

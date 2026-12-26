@@ -631,9 +631,12 @@ enum { MENU_FONT_INDEX = 0, PROMPT_FONT_INDEX = 1, FONT_BANKS_MAX = 16 };
 /* Names an archive font: the menu font, the prompt font, or a font no screen of the port draws by its number. */
 static int font_stem(char *out, size_t capacity, unsigned font)
 {
-    const int n = font == MENU_FONT_INDEX     ? snprintf(out, capacity, "menu_font")
-                  : font == PROMPT_FONT_INDEX ? snprintf(out, capacity, "prompt_font")
-                                              : snprintf(out, capacity, "font_%u", font);
+    int n;
+    if (font == MENU_FONT_INDEX)
+        n = snprintf(out, capacity, "menu_font");
+    else
+        n = font == PROMPT_FONT_INDEX ? snprintf(out, capacity, "prompt_font")
+                                      : snprintf(out, capacity, "font_%u", font);
     return n < 0 || (size_t)n >= capacity ? -1 : 0;
 }
 

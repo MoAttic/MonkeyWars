@@ -49,7 +49,9 @@ void Track_DrawLetterboxBands(void) {
     const s32 h = g_hudReferenceViewportHeight;
     /* A broken aspect ratio gives bands of any height: they never pass the middle of the screen. */
     const s32 half = h / 2;
-    const s32 inset = !(height > 0) ? 0 : height < (f32)half ? (s32)height : half;
+    s32 inset = 0;
+    if (height > 0)
+        inset = height < (f32)half ? (s32)height : half;
     if (inset > 0) {
         fill_black(0, 0, w, inset);
         fill_black(0, h - inset, w, h);

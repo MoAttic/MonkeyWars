@@ -125,7 +125,9 @@ void Equip_ShowEquipChoice(s32 player, s32 category, s32 choice) {
     }
     /* The three column rack shows columns 0, 2 and 4 of the free one. */
     const bool inRack = category >= 0 && category < RACK_COLUMNS;
-    const s32 column = !inRack ? -1 : panel->mode == RACK_MODE_SHORT ? category * 2 : category;
+    s32 column = -1;
+    if (inRack)
+        column = panel->mode == RACK_MODE_SHORT ? category * 2 : category;
     if (column == 0 || column == 1) {
         table = g_loadoutColumnOneItems;
         count = 4;

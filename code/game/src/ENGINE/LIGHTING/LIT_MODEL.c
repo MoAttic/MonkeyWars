@@ -54,7 +54,9 @@ static const f32 k_directionalAmbient = 0.2196078598f;
  * @return The byte.
  */
 static u8 channel(f32 value, f32 low, f32 high) {
-    return (u8)(value < low ? low : value > high ? high : value);
+    if (value < low)
+        return (u8)low;
+    return (u8)(value > high ? high : value);
 }
 
 /**
@@ -110,7 +112,9 @@ static u8 volumes_add(SceneLightVolume **lights, s32 lightCount, CVector3 positi
     const u32 seed = flicker->animatedLight == LIT_FLICKER_BY_PLACE
                          ? Game_F32ToU32(position.x) / 10 + Game_F32ToU32(position.y) / 10 + Game_F32ToU32(position.z) / 10
                          : flicker->animationSeed;
-    const u32 level = strength < 0.3f ? 2u : strength < 0.6f ? 1u : 0u;
+    u32 level = 2u;
+    if (!(strength < 0.3f))
+        level = strength < 0.6f ? 1u : 0u;
     return (u8)(((seed % 7u + 1u) << 4u) | (level << (u32)LIT_PULSE_LEVEL_SHIFT));
 }
 
@@ -155,7 +159,8 @@ void Lighting_LightModel(const struct Pack_Model *pack, PackedMatrixWords *matri
         lit->animated = lit->animated || pulse[slot] != 0;
         const f32 channels[3] = {sum.x, sum.y, sum.z};
         for (s32 k = 0; k < 3; ++k) {
-            const f32 clamped = channels[k] > 255.0f ? 255.0f : channels[k] < 5.0f ? 5.0f : channels[k];
+            const f32 capped = channels[k] > 255.0f ? 255.0f : channels[k];
+            const f32 clamped = capped < 5.0f ? 5.0f : capped;
             const f32 shown = g_gameSettings.flags & (u32)LIT_SETTING_BLACK ? 0.0f : clamped * (1.0f - white) + white * 255.0f;
             colors[slot][k] = channel(shown, 0.0f, 255.0f);
             resting[slot][k] = channel(shown, LIT_RESTING_LOW, LIT_RESTING_HIGH);

@@ -22,7 +22,8 @@ void runner_frames_add(RunnerFrames *frames, uint64_t interval_ns)
     }
     /* Rounded without adding first, which would wrap at the top of the range. */
     const uint64_t us = interval_ns / 1000 + (interval_ns % 1000 >= 500);
-    frames->us[frames->count++] = us > UINT32_MAX ? UINT32_MAX : us ? (uint32_t)us : 1;
+    const uint32_t stored = us ? (uint32_t)us : 1;
+    frames->us[frames->count++] = us > UINT32_MAX ? UINT32_MAX : stored;
 }
 
 void runner_series_init(RunnerSeries *series, float *storage, size_t capacity)

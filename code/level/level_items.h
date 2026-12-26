@@ -21,7 +21,9 @@ static inline LevelPickup LevelPickup_Of(LevelPickupKind kind, uint32_t turn) {
     static const LevelPickup health = {149, 1722};
     static const LevelPickup ammo[] = {{147, 3014}, {146, 3012}, {148, 3016}};
     static const LevelPickup weapon[] = {{141, 2123}, {142, 2127}, {143, 2124}, {140, 2125}};
-    return kind == LEVEL_PICKUP_HEALTH ? health : kind == LEVEL_PICKUP_AMMO ? ammo[turn % 3] : weapon[turn % 4];
+    if (kind == LEVEL_PICKUP_HEALTH)
+        return health;
+    return kind == LEVEL_PICKUP_AMMO ? ammo[turn % 3] : weapon[turn % 4];
 }
 
 #endif

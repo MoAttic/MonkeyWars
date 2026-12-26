@@ -502,7 +502,9 @@ static int read_level_material(const Com_Json *material, R_MaterialDef *def, flo
     if (factor && (!Com_JsonIsArray(factor) || Com_JsonSize(factor) != 4)) return MOTECH_ERR_FORMAT;
     for (size_t c = 0; c < 4; ++c) {
         const Com_Json *channel = Com_JsonAt(factor, c);
-        const double value = !factor ? 1.0 : Com_JsonIsNumber(channel) ? Com_JsonGetNumber(channel) : -1.0;
+        double value = 1.0;
+        if (factor)
+            value = Com_JsonIsNumber(channel) ? Com_JsonGetNumber(channel) : -1.0;
         if (!(value >= 0.0 && value <= 1.0)) return MOTECH_ERR_FORMAT;
         tint[c] = (float)value;
     }
@@ -667,7 +669,7 @@ static int add_primitive(const Com_Json *doc, const Glb *glb, const Com_Json *pr
         R_Vertex *vertex = &model->vertices[model->vertex_count + i];
         for (uint32_t c = 0; c < 3; ++c) vertex->position[c] = accessor_float(&position, i, c);
         for (uint32_t c = 0; c < 4; ++c)
-            vertex->color[c] = color.data ? (c < color.components ? accessor_float(&color, i, c) : 1.0f) : 1.0f;
+            vertex->color[c] = color.data && c < color.components ? accessor_float(&color, i, c) : 1.0f;
         for (uint32_t c = 0; c < 2; ++c) vertex->uv[c] = uv.data ? accessor_float(&uv, i, c) : 0.0f;
         for (uint32_t c = 0; c < 3; ++c)
             model->normals[model->vertex_count + i][c] = normal.data ? accessor_float(&normal, i, c) : 0.0f;

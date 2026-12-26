@@ -129,7 +129,9 @@ static inline int UI_SelectPackPages(int packs) {
 /** How many pack characters the shown page holds. */
 static inline int UI_SelectPackShown(const UI_SelectState *state) {
     const int left = state->packs - state->page * UI_SELECT_PACK_PAGE;
-    return left < 0 ? 0 : left < UI_SELECT_PACK_PAGE ? left : UI_SELECT_PACK_PAGE;
+    if (left < 0)
+        return 0;
+    return left < UI_SELECT_PACK_PAGE ? left : UI_SELECT_PACK_PAGE;
 }
 
 /**

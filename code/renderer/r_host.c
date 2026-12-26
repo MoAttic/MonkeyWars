@@ -291,7 +291,10 @@ bool R_HostEventHook(R_Host *host, R_HostEventHookFn hook, void *context) {
         return false;
     host->event = hook;
     host->event_user = context;
-    host->sys.set_event_hook(hook ? on_event : NULL, hook ? host : NULL);
+    if (hook)
+        host->sys.set_event_hook(on_event, host);
+    else
+        host->sys.set_event_hook(NULL, NULL);
     return true;
 }
 

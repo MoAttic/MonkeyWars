@@ -65,7 +65,9 @@ static bool character_filter(uint32_t mode, uint32_t part, void *context) {
     const uint32_t bits = mode & (uint32_t)GEOMETRY_PART_MODE_MASK;
     (void)part;
     if (c->state->character == 18 && (g_matchRoundCounters.m_bFragTagOn == 0 || c->state->fragTagEnabled == 0)) {
-        const uint32_t wanted = c->state->variant == 0 ? 40u : c->state->variant == 1 ? 32u : 24u;
+        uint32_t wanted = 40u;
+        if (c->state->variant != 0)
+            wanted = c->state->variant == 1 ? 32u : 24u;
         return bits == wanted || (bits == 0x38 && c->hide != 0) || (bits == 0x30 && c->bonus != 0);
     }
     if (bits == 0x38 && c->hide == 0)

@@ -128,7 +128,7 @@ void IN_PadEndFrame(void)
         return;
     motion_add(&pending_dx, motech_input_axis_value(map, ids->mouse_x));
     motion_add(&pending_dy, motech_input_axis_value(map, ids->mouse_y));
-    wheel_notches = (wheel_up ? 1 : 0) - (wheel_down ? 1 : 0);
+    wheel_notches = (int)wheel_up - (int)wheel_down;
     if (wheel_notches)
         wheel_latched = wheel_notches;
 }
@@ -388,9 +388,13 @@ void IN_PadStatusAll(IN_ContStatus status[IN_PLAYERS])
         return;
     for (int player = 0; player < IN_PLAYERS; ++player) {
         const bool present = has_controller(player);
+        const uint16_t type = present ? IN_CONT_TYPE_STANDARD : 0;
+        uint8_t card = 0;
+        if (present)
+            card = IN_PakPresent(player) || IN_SdlRumblePresent(player) ? IN_CONT_CARD_ON : IN_CONT_CARD_PULL;
         status[player] = (IN_ContStatus){
-            .type = present ? IN_CONT_TYPE_STANDARD : 0,
-            .status = !present ? 0 : (IN_PakPresent(player) || IN_SdlRumblePresent(player)) ? IN_CONT_CARD_ON : IN_CONT_CARD_PULL,
+            .type = type,
+            .status = card,
             .errno_ = present ? 0 : IN_CONT_NO_CONTROLLER,
         };
     }

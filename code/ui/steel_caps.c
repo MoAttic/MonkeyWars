@@ -59,7 +59,12 @@ void steel_cap_blank(const char *text, SteelCap *out) {
             --follow;
             continue;
         }
-        follow = byte >= 0xF0u ? 3 : byte >= 0xE0u ? 2 : byte >= 0xC0u ? 1 : 0;
+        if (byte >= 0xF0u)
+            follow = 3;
+        else if (byte >= 0xE0u)
+            follow = 2;
+        else
+            follow = byte >= 0xC0u ? 1 : 0;
         char ch = (char)toupper(byte);
         out->code[n++] = glyph_of(ch) ? ch : '?';
     }
@@ -201,8 +206,12 @@ int steel_cap_for_pad_axis(InputFamily family, int axis, int dir, SteelCap *out)
             return icon_or_blank(out, "legacy_stick", "LS");
         }
         (void)snprintf(code, sizeof code, "%s-%s", names[axis], sides[axis][side]);
-        (void)snprintf(name, sizeof name, "pad_stick_%c_%s", axis < 2 ? 'l' : 'r',
-                       axis % 2 ? (side ? "down" : "up") : (side ? "right" : "left"));
+        const char *direction;
+        if (axis % 2)
+            direction = side ? "down" : "up";
+        else
+            direction = side ? "right" : "left";
+        (void)snprintf(name, sizeof name, "pad_stick_%c_%s", axis < 2 ? 'l' : 'r', direction);
         return icon_or_blank(out, name, code);
     }
     (void)snprintf(code, sizeof code, "A%d%c", axis, dir > 0 ? '+' : '-');

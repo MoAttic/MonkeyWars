@@ -320,7 +320,9 @@ static Base *make_base(const BoxContactPartTable *table, const Record *records) 
         const BoxContactTransform *part = part_of(table, i);
         const s8 above = ((const ModelBoneRecord *)part)->parent;
         /* The game poses a bone whose parent does not come before it from the root, so it hangs on the first bone here. */
-        const int32_t parent = i == 0 ? -1 : above >= 0 && (uint8_t)above < i ? (int32_t)(uint8_t)above : 0;
+        int32_t parent = -1;
+        if (i != 0)
+            parent = above >= 0 && (uint8_t)above < i ? (int32_t)(uint8_t)above : 0;
         const int length = snprintf(base->names[i], sizeof base->names[i], "b%u", i);
         if (length < 0 || (size_t)length >= sizeof base->names[i])
             G_Fatal("Fighter: bone %u has no room for its name", i);

@@ -74,7 +74,10 @@ s32 Player_FormatPlayerResultScore(LayeredText *field, struct MenuRules *holder)
     if (length < 4) {
         return 0;
     }
-    value = value > 9999 ? 9999 : (value < -999 ? -999 : value);
+    if (value > 9999)
+        value = 9999;
+    else if (value < -999)
+        value = -999;
 
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
     Defs_FormatIntegerValue(text + (length - 4), g_playerMenuValueFormat, value);

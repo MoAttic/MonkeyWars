@@ -394,7 +394,9 @@ static int visit(const InstCartLayout *layout, InstCartTypeId id, unsigned depth
         return 0;
     case INST_CART_VARIANT:
     case INST_CART_DIRECTORY_TAGGED: {
-        const int inner = t->kind == INST_CART_DIRECTORY_TAGGED ? (packed[id] ? BASE_NONE : BASE_DIRECTORY) : base;
+        int inner = base;
+        if (t->kind == INST_CART_DIRECTORY_TAGGED)
+            inner = packed[id] ? BASE_NONE : BASE_DIRECTORY;
         for (unsigned i = 0; i < t->select.case_count; ++i)
             if (visit(layout, t->select.cases[i].type, depth + 1, inner, packed)) return -1;
         return 0;

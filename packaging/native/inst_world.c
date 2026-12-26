@@ -438,7 +438,8 @@ static int sprite_frame_import(const InstWorldFile *file, unsigned tag, uint8_t 
         goto done;
     for (size_t c = 0; c < nc; ++c)
         tiled += wd[c];
-    size_t pad_width = tiled - width, pad_unit = tag ? 1 : 3, pad_bytes = pad_width * height * pad_unit, channels = image.type == INST_PNG_RGBA ? 4 : 3;
+    size_t pad_width = tiled - width, pad_unit = tag ? 1 : 3, pad_bytes = pad_width * height * pad_unit;
+    size_t channels = image.type == INST_PNG_RGBA ? 4 : 3;
     size_t zero_count = 0;
     const uint8_t *pad = NULL;
     flags = calloc((size_t)width * height / 8 + 1, 1);

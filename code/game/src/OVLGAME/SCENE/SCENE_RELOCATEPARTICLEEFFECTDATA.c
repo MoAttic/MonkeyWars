@@ -125,9 +125,10 @@ void Scene_ScaleDefinitionFields(uintptr_t unusedArgument, struct ResourceLoadRe
                 G_Fatal("actor definition %d starts past the %d bytes of the definitions", i, packSize);
             }
             ent = GetPackSection(obj, i);
-            fields = ent->kind == 1    ? offsetof(struct Ent, scaledValueF) + sizeof(f32)
-                     : ent->kind == 11 ? offsetof(struct Ent, scaledKind11ValueB) + sizeof(f32)
-                                       : sizeof(ent->kind);
+            if (ent->kind == 1)
+                fields = offsetof(struct Ent, scaledValueF) + sizeof(f32);
+            else
+                fields = ent->kind == 11 ? offsetof(struct Ent, scaledKind11ValueB) + sizeof(f32) : sizeof(ent->kind);
             if (fields > (size_t)((u32)packSize - offset)) {
                 G_Fatal("actor definition %d ends past the %d bytes of the definitions", i, packSize);
             }

@@ -209,8 +209,9 @@ static int build_vignette(UI_Assets *assets)
             const float round = 1.0f - radial_max * (rad_t * rad_t * (3.0f - 2.0f * rad_t));
             const float light = top * bottom * round * stone_light;
             const long alpha = lroundf(255.0f * (1.0f - light));
+            const int nonnegative = alpha < 0 ? 0 : alpha;
             rgba[((size_t)y * (size_t)VIGNETTE_W + (size_t)x) * 4u + 3u] =
-                (uint8_t)(alpha < 0 ? 0 : (alpha > 255 ? 255 : alpha));
+                (uint8_t)(nonnegative > 255 ? 255 : nonnegative);
         }
     }
     assets->vignette_rgba = rgba;
@@ -296,7 +297,8 @@ static int build_ink(UI_Assets *assets)
                 brightest = bank->rgba[4u * i + c];
     for (size_t i = 0; i < texels; ++i) {
         const uint8_t *px = bank->rgba + 4u * i;
-        const int light = px[0] > px[1] ? (px[0] > px[2] ? px[0] : px[2]) : (px[1] > px[2] ? px[1] : px[2]);
+        const int red_green = px[0] > px[1] ? px[0] : px[1];
+        const int light = red_green > px[2] ? red_green : px[2];
         rgba[4u * i] = rgba[4u * i + 1u] = rgba[4u * i + 2u] = 255;
         rgba[4u * i + 3u] = (uint8_t)(px[3] * light / brightest);
     }

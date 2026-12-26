@@ -14,7 +14,9 @@
 #include <unistd.h>
 
 const char *inst_order_name(InstOrder order) {
-    return order == INST_ORDER_V64 ? "v64" : order == INST_ORDER_N64 ? "n64" : "z64";
+    if (order == INST_ORDER_V64)
+        return "v64";
+    return order == INST_ORDER_N64 ? "n64" : "z64";
 }
 
 int inst_normalise(uint8_t *bytes, size_t size, InstOrder *order) {

@@ -298,7 +298,9 @@ float Control_SampleEffectCurve(SampledEffectCurveState *p) {
         }
         const f32 position = p->time * 16.0f / c->length;
         const int last = (int)(sizeof c->samples / sizeof c->samples[0]) - 1;
-        const int index = !(position > 0.0f) ? 0 : position < (f32)last ? (int)position : last;
+        int index = 0;
+        if (position > 0.0f)
+            index = position < (f32)last ? (int)position : last;
         return (f32)c->samples[index] * (1.0f / 255.0f);
     }
     case 1:

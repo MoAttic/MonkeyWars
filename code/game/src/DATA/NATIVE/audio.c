@@ -153,7 +153,8 @@ uint32_t G_MusicCurrent(void) {
 void G_EffectMix(float level) {
     /* the cartridge adds 40 of the 127 steps of a sound's effect mix at the full level (0x800C3E24) */
     constexpr float FULL_LEVEL = 40.0f / 127.0f;
-    const float clamped = level < 0.0f ? 0.0f : level > 1.0f ? 1.0f : level;
+    const float nonnegative = level < 0.0f ? 0.0f : level;
+    const float clamped = nonnegative > 1.0f ? 1.0f : nonnegative;
 
     (void)S_EffectMix(clamped * FULL_LEVEL);
 }

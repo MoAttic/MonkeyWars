@@ -117,8 +117,15 @@ static inline size_t inst_world_frame_bytes(const uint8_t info[4]) {
     static const uint8_t bits[6] = {8, 4, 32, 4, 16, 4};
     if (info[0] > 5)
         return 0;
-    const unsigned log2_w = info[0] == 4 ? 5u : info[0] == 5 ? 6u : info[2] < 9 ? info[2] : 9u;
-    const unsigned log2_h = info[0] == 4 ? 5u : info[0] == 5 ? 6u : info[3] < 9 ? info[3] : 9u;
+    unsigned log2_w, log2_h;
+    if (info[0] == 4) {
+        log2_w = log2_h = 5u;
+    } else if (info[0] == 5) {
+        log2_w = log2_h = 6u;
+    } else {
+        log2_w = info[2] < 9 ? info[2] : 9u;
+        log2_h = info[3] < 9 ? info[3] : 9u;
+    }
     return ((size_t)bits[info[0]] * ((size_t)1 << log2_w) + 7) / 8 * ((size_t)1 << log2_h);
 }
 static inline uint64_t inst_world_frame_key(const uint8_t info[4], const uint8_t *frame, size_t size) {

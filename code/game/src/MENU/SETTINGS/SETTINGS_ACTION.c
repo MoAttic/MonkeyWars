@@ -128,7 +128,9 @@ static int pause_cvar_level(const char *cvar, float level) {
  * @return The value inside the range.
  */
 static int pause_clamp(int value, int low, int high) {
-    return value < low ? low : (value > high ? high : value);
+    if (value < low)
+        return low;
+    return value > high ? high : value;
 }
 
 /**

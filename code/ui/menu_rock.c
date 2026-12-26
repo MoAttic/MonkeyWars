@@ -86,7 +86,11 @@ static void heal_edge(uint8_t *rgba, const SeamEdge *edge, float *steps)
     for (int i = 0; i < edge->length; ++i) {
         float mean[3] = {0.0f, 0.0f, 0.0f};
         for (int j = i - SEAM_ALONG; j <= i + SEAM_ALONG; ++j) {
-            const int at = j < 0 ? 0 : j >= edge->length ? edge->length - 1 : j;
+            int at = j;
+            if (at < 0)
+                at = 0;
+            else if (at >= edge->length)
+                at = edge->length - 1;
             for (int c = 0; c < 3; ++c)
                 mean[c] += steps[3 * (size_t)at + (size_t)c] / (float)(2 * SEAM_ALONG + 1);
         }
@@ -162,7 +166,11 @@ int menu_rock_smooth(uint8_t *rgba, int width, int height)
             float sum[3] = {0.0f, 0.0f, 0.0f}, total = 0.0f;
             for (int dy = 0; dy < 3; ++dy) {
                 for (int dx = -1; dx <= 1; ++dx) {
-                    const int at = x + dx < 0 ? 0 : x + dx >= width ? width - 1 : x + dx;
+                    int at = x + dx;
+                    if (at < 0)
+                        at = 0;
+                    else if (at >= width)
+                        at = width - 1;
                     const uint8_t *px = rows[dy] + 4 * (size_t)at;
                     const float weight = near[abs(brightness(px) - middle)] * place[(dy != 1) + (dx != 0)];
                     for (int c = 0; c < 3; ++c)
@@ -240,7 +248,9 @@ static CubicTap cubic_tap(int at, int zoom, const float weights[MENU_ROCK_ZOOM][
  */
 static int held(int at, int side)
 {
-    return at < 0 ? 0 : at >= side ? side - 1 : at;
+    if (at < 0)
+        return 0;
+    return at >= side ? side - 1 : at;
 }
 
 uint8_t *menu_rock_enlarge(const uint8_t *rgba, int width, int height, int zoom)

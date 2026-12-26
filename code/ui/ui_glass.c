@@ -77,7 +77,9 @@ static float dark_of(const Pane *pane, float y)
     if (pane->pitch < k_least_pitch)
         return pane->look->dark;
     const float share = dark_above(pane, y + 1.0f) - dark_above(pane, y);
-    return share < 0.01f ? 0.0f : share > 0.99f ? 1.0f : share;
+    if (share < 0.01f)
+        return 0.0f;
+    return share > 0.99f ? 1.0f : share;
 }
 
 /**

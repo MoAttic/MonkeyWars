@@ -126,8 +126,13 @@ MwuiAction mwui_nav_input(MwuiNav *nav, const MwuiBox *boxes, int count, MwuiInp
     case MWUI_IN_RIGHT:
     case MWUI_IN_UP:
     case MWUI_IN_DOWN: {
-        const MwuiDir dir = input == MWUI_IN_UP ? MWUI_DIR_UP : input == MWUI_IN_DOWN ? MWUI_DIR_DOWN
-                            : input == MWUI_IN_LEFT ? MWUI_DIR_LEFT : MWUI_DIR_RIGHT;
+        MwuiDir dir;
+        if (input == MWUI_IN_UP)
+            dir = MWUI_DIR_UP;
+        else if (input == MWUI_IN_DOWN)
+            dir = MWUI_DIR_DOWN;
+        else
+            dir = input == MWUI_IN_LEFT ? MWUI_DIR_LEFT : MWUI_DIR_RIGHT;
         const int next = mwui_focus_step(boxes, count, nav->focus, dir);
         if (next == nav->focus)
             return act(MWUI_ACT_NONE, nav->focus, 0);

@@ -51,7 +51,9 @@ void Wheel_MeasureWheelReach(SharedPlayer *player, s32 wheel) {
                 ((struct AiController *)(player->aiController))->reach[wheel] = ((delta.x) < (delta.y) ? -(delta.x) : (delta.x));
 #line 48
             } else {
-                ((struct AiController *)(player->aiController))->reach[wheel] = (((delta.x) < (delta.y) ? -(delta.x) : (delta.x)) + ((delta.z) < (delta.y) ? -(delta.z) : (delta.z))) * 0.70710677f;
+                const f32 x = delta.x < delta.y ? -delta.x : delta.x;
+                const f32 z = delta.z < delta.y ? -delta.z : delta.z;
+                ((struct AiController *)(player->aiController))->reach[wheel] = (x + z) * 0.70710677f;
 #line 50
             }
         } else if (delta.z != delta.y) {

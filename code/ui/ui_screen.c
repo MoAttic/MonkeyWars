@@ -96,10 +96,15 @@ static int install_locked(const UI_ScreenDef *def, int focus, InstallHow how)
                             .mute = UI_ScreenTypeMuted(def->type)};
     if (how == INSTALL_CUT_OPENING)
         UI_SceneClear(def->layer);
-    const bool taken = how == INSTALL_QUEUE          ? UI_SceneQueue(def->layer, &scene)
-                     : how == INSTALL_UPDATE       ? UI_SceneUpdate(def->layer, &scene)
-                     : how == INSTALL_CUT_SETTLED ? UI_SceneShow(def->layer, &scene)
-                                                   : UI_SceneSet(def->layer, &scene);
+    bool taken;
+    if (how == INSTALL_QUEUE)
+        taken = UI_SceneQueue(def->layer, &scene);
+    else if (how == INSTALL_UPDATE)
+        taken = UI_SceneUpdate(def->layer, &scene);
+    else if (how == INSTALL_CUT_SETTLED)
+        taken = UI_SceneShow(def->layer, &scene);
+    else
+        taken = UI_SceneSet(def->layer, &scene);
     return taken ? MOTECH_OK : MOTECH_ERR_CONTRACT;
 }
 
@@ -372,7 +377,7 @@ static int apply_level(int owner, const UI_ScreenDef *def, int id, float target)
     int last = 0;
     for (int step = 0; step < UI_SCREEN_LEVEL_STEPS_MAX; ++step) {
         const float gap = target - now;
-        const int dir = gap > 0.0f ? 1 : gap < 0.0f ? -1 : 0;
+        const int dir = (gap > 0.0f) - (gap < 0.0f);
         if (dir == 0 || (last != 0 && dir != last))
             return MOTECH_OK;
         const MwuiAction adjust = {.kind = MWUI_ACT_ADJUST, .id = id, .delta = dir};

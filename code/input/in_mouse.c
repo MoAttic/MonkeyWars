@@ -26,7 +26,10 @@ double IN_MouseAccelGain(int strength, double speed)
 
 double IN_MouseSmoothWindow(int percent)
 {
-    return (double)(percent < 0 ? 0 : percent > 100 ? 100 : percent) / 100.0 * k_smooth_window;
+    if (percent < 0)
+        percent = 0;
+    const int bounded = percent > 100 ? 100 : percent;
+    return (double)bounded / 100.0 * k_smooth_window;
 }
 
 NativeMouseLook IN_MouseShape(IN_MouseFilter *filter, const IN_MouseTune *tune, double dx, double dy, double seconds)

@@ -51,7 +51,10 @@ s32 Player_FormatPlayerRewardScore(LayeredText *field, MenuBuildState *holder) {
     if (length < 4) {
         return 0;
     }
-    value = value > 9999 ? 9999 : (value < -999 ? -999 : value);
+    if (value > 9999)
+        value = 9999;
+    else if (value < -999)
+        value = -999;
     Defs_FormatIntegerValue(text + (length - 4), g_fmtDec4Pad, value);
     return 0;
 }

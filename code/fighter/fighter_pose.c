@@ -521,9 +521,12 @@ int FighterPose_Step(FighterPose *pose, const FighterInput *input, float seconds
     }
     const size_t bytes = pose->rig->source->joint_count * sizeof(*pose->joints);
     memcpy(pose->before, pose->joints, bytes);
-    const int status = input->portrait ? step_portrait(pose, seconds)
-                       : input->dead   ? step_death(pose, seconds)
-                                       : step_match(pose, input, seconds);
+    int status;
+    if (input->portrait) {
+        status = step_portrait(pose, seconds);
+    } else {
+        status = input->dead ? step_death(pose, seconds) : step_match(pose, input, seconds);
+    }
     if (status != MOTECH_OK) {
         return status;
     }

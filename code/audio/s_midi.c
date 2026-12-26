@@ -859,7 +859,10 @@ static uint32_t time_frames(const S_MidiPlayer *p, int32_t microseconds)
  */
 static void ramp_to(Voice *v, float level, uint32_t frames)
 {
-    v->target = level > 0.0f ? (level < 1.0f ? level : 1.0f) : 0.0f;
+    float target = 0.0f;
+    if (level > 0.0f)
+        target = level < 1.0f ? level : 1.0f;
+    v->target = target;
     v->ramp = frames;
     if (frames)
         v->gain_step = (v->target - v->gain) / (float)frames;
@@ -896,7 +899,9 @@ static float voice_level(const S_MidiPlayer *p, const Voice *v)
 static int32_t add_pan(int32_t a, int32_t b)
 {
     const int32_t pan = a + b - CENTRE_PAN;
-    return pan < 0 ? 0 : (pan > 127 ? 127 : pan);
+    if (pan < 0)
+        return 0;
+    return pan > 127 ? 127 : pan;
 }
 
 /**

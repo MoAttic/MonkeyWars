@@ -500,7 +500,8 @@ static void inbox_progress_cb(float frac, const char *stage, void *ctx)
     if (!b || !b->outer || b->total == 0) return;
     const float overall = ((float)b->index + frac) / (float)b->total;
     char text[256];
-    snprintf(text, sizeof text, "%s: %s", b->label[0] ? b->label : "Unpacking", stage ? stage : "");
+    const char *label = b->label[0] ? b->label : "Unpacking";
+    snprintf(text, sizeof text, "%s: %s", label, stage ? stage : "");
     b->outer(overall, text, b->outer_ctx);
 }
 
@@ -734,8 +735,9 @@ static bool ragewars_keeps_pack(const char *user_dir, const char *edition_id, vo
 
 MoTechPackImporter inst_ragewars_importer(const InstGame *game)
 {
+    const char *id = game && game->game_id && game->game_id[0] ? game->game_id : "ragewars";
     return (MoTechPackImporter){
-        .game_id = game && game->game_id && game->game_id[0] ? game->game_id : "ragewars",
+        .game_id = id,
         .display_name = game && game->title ? game->title : "Turok: Rage Wars",
         .identify = ragewars_identify,
         .extract_pk3 = ragewars_extract_pk3,

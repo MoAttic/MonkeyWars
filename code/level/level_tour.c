@@ -60,8 +60,12 @@ static const char *read_keys(const Com_Json *keys, LevelTour *tour) {
         key->seconds = (float)Com_JsonGetNumber(seconds);
         if (!isfinite(key->seconds))
             return "seconds is not finite";
-        if (i == 0 ? (cut || key->seconds != 0.0f)
-                   : (cut ? key->seconds != key[-1].seconds : key->seconds <= key[-1].seconds))
+        bool invalid_time;
+        if (i == 0)
+            invalid_time = cut || key->seconds != 0.0f;
+        else
+            invalid_time = cut ? key->seconds != key[-1].seconds : key->seconds <= key[-1].seconds;
+        if (invalid_time)
             return "the keys start at 0, go forward and a cut keeps the seconds before it";
     }
     return tour->keys[tour->count - 1].seconds > 0.0f ? nullptr : "the tour takes no time";

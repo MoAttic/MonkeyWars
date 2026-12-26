@@ -1998,7 +1998,10 @@ void Player_UpdateViewAngles(SharedPlayer *player, LevelActor *body, ViewTuning 
             const f32 high = full_pitch * tuning->upScale;
             /* The range of the view, not a limit on the mouse: the angle of the counts is added whole. */
             const double want = (double)player->pitch + angles.y;
-            player->pitch = (f32)(want < (double)low ? (double)low : want > (double)high ? (double)high : want);
+            if (want < (double)low)
+                player->pitch = low;
+            else
+                player->pitch = (f32)(want > (double)high ? (double)high : want);
             const f32 limit = player->pitch < 0.0f ? -low : high;
             player->pitchInput = limit > 0.0f ? -player->pitch / limit : 0.0f;
             return;

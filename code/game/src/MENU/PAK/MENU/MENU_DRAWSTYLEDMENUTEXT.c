@@ -156,9 +156,11 @@ block_5:
     if (scaledShadowRed < 256) {
         shadowRed = scaledShadowRed;
     }
-    OnScreen_SetTextColors(red, green, blue, shadowRed,
-        (s32)((f32)fontInfo->color4 * colorScale) > 0xFF ? 0xFF : (s32)((f32)fontInfo->color4 * colorScale),
-        (s32)((f32)fontInfo->color5 * colorScale) > 0xFF ? 0xFF : (s32)((f32)fontInfo->color5 * colorScale));
+    const s32 scaledShadowGreen = (s32)((f32)fontInfo->color4 * colorScale);
+    const s32 scaledShadowBlue = (s32)((f32)fontInfo->color5 * colorScale);
+    const s32 shadowGreen = scaledShadowGreen > 0xFF ? 0xFF : scaledShadowGreen;
+    OnScreen_SetTextColors(red, green, blue, shadowRed, shadowGreen,
+                           scaledShadowBlue > 0xFF ? 0xFF : scaledShadowBlue);
     OnScreen_SetTextScale(fontInfo->scaleX * (f32) (g_hudReferenceViewportWidth) * HUD_PER_REF_W, fontInfo->scaleY * (f32) (g_hudReferenceViewportHeight) * HUD_PER_REF_H);
     if (drawShadow != 0) {
         drawShadow = fontInfo->shadow;

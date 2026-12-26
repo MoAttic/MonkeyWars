@@ -60,9 +60,11 @@ static inline float inst_uv_coord(int16_t coordinate, uint32_t scale, uint32_t s
  */
 static inline void inst_uv_wrap(uint32_t flags, uint32_t *wrap_s, uint32_t *wrap_t)
 {
-    const uint32_t wrap = (flags & INST_UV_FLAG_CLAMP)    ? INST_GLB_CLAMP
-                          : (flags & INST_UV_FLAG_MIRROR) ? INST_GLB_MIRROR
-                                                          : INST_GLB_REPEAT;
+    uint32_t wrap;
+    if (flags & INST_UV_FLAG_CLAMP)
+        wrap = INST_GLB_CLAMP;
+    else
+        wrap = (flags & INST_UV_FLAG_MIRROR) ? INST_GLB_MIRROR : INST_GLB_REPEAT;
     *wrap_s = *wrap_t = wrap;
 }
 #endif

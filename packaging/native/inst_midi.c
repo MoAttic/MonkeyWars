@@ -259,16 +259,18 @@ static void put_var(Buf *b, uint32_t v, bool escape) {
 
 /* ---- compact to MIDI ---- */
 
+static int event_priority(const Ev *event) {
+    if (event->type == EV_OFF)
+        return 0;
+    return event->type == EV_END ? 2 : 1;
+}
+
 static int by_time(const void *a, const void *b) {
     const Ev *x = a, *y = b;
     if (x->tick != y->tick)
         return x->tick < y->tick ? -1 : 1;
-    int px = x->type == EV_OFF   ? 0
-             : x->type == EV_END ? 2
-                                 : 1,
-        py = y->type == EV_OFF   ? 0
-             : y->type == EV_END ? 2
-                                 : 1;
+    const int px = event_priority(x);
+    const int py = event_priority(y);
     if (px != py)
         return px < py ? -1 : 1;
     return x->order < y->order ? -1 : x->order > y->order;

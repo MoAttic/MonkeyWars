@@ -41,7 +41,7 @@ int inst_cue_add(InstCueList *list, uint32_t id, const char *path, float gain, b
     }
     InstCue *row = &list->rows[list->count++];
     *row = (InstCue){.id = id, .gain = gain, .loop = loop};
-    strcpy(row->path, path);
+    memcpy(row->path, path, strlen(path) + 1);
     return 0;
 }
 
@@ -93,7 +93,8 @@ static int append_rows(char **text, size_t *size, size_t *capacity, const char *
                          "\"loop_start\":%u,\"loop_end\":%u,\"cents\":%d,\"swing_base\":%d,\"swing_reach\":%d,\"falloff\":%d",
                          r->loop_start, r->loop_end, r->cents, r->swing_base, r->swing_reach, r->falloff);
             else snprintf(rest, sizeof rest, "\"fade_ms\":%u", r->fade_ms);
-            n = snprintf(piece, sizeof piece, "%s{\"id\":%u,\"path\":\"%s\",\"gain\":%s,\"loop\":%s,%s}", i > 1 ? "," : "",
+            const char *separator = i > 1 ? "," : "";
+            n = snprintf(piece, sizeof piece, "%s{\"id\":%u,\"path\":\"%s\",\"gain\":%s,\"loop\":%s,%s}", separator,
                          r->id, r->path, gain, r->loop ? "true" : "false", rest);
         }
         if (n < 0 || (size_t)n >= sizeof piece) return -1;
@@ -365,7 +366,10 @@ int inst_cue_voice(const uint8_t *record, const uint8_t *volume_presets, uint32_
     cue->cents = (int32_t)lroundf(cents);
     cue->swing_base = s16(record + 18);
     cue->swing_reach = s16(record + 20);
-    cue->falloff = flags & FLAT_FLAG ? INST_FALLOFF_NONE : kind == 3 ? INST_FALLOFF_SILENT : (int)kind;
+    if (flags & FLAT_FLAG)
+        cue->falloff = INST_FALLOFF_NONE;
+    else
+        cue->falloff = kind == 3 ? INST_FALLOFF_SILENT : (int)kind;
     return 0;
 }
 
@@ -640,8 +644,9 @@ static int bank_voice(BankText *t, Reader *r, const InstCue *row, size_t at, siz
 {
     char gain[48];
     gain_text(gain, row->gain);
+    const char *loop = row->loop ? "true" : "false";
     return bank_put(t, "{\"sound\":%u,\"path\":\"%s\",\"gain\":%s,\"loop\":%s,\"loop_start\":%u,\"loop_end\":%u,", get16(r, at),
-                    row->path, gain, row->loop ? "true" : "false", row->loop_start, row->loop_end) ||
+                    row->path, gain, loop, row->loop_start, row->loop_end) ||
                    bank_put(t, "\"cents\":%d,\"swing_base\":%d,\"swing_reach\":%d,\"falloff\":%d,\"record\":", row->cents,
                             row->swing_base, row->swing_reach, row->falloff) ||
                    bank_hex(t, r, at, stride) || bank_put(t, "}")

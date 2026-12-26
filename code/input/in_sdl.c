@@ -637,7 +637,15 @@ int IN_SdlSeatTurn(int player, int delta)
     for (int i = 0; own && i < count; ++i)
         if (ids[i] == own)
             at = i + first_pad;
-    const int next = choices == 0 ? at : at < 0 ? (delta < 0 ? choices - 1 : 0) : (at + (delta < 0 ? choices - 1 : 1)) % choices;
+    int next = at;
+    if (choices != 0) {
+        if (at < 0) {
+            next = delta < 0 ? choices - 1 : 0;
+        } else {
+            const int offset = delta < 0 ? choices - 1 : 1;
+            next = (at + offset) % choices;
+        }
+    }
     const SDL_JoystickID wanted = next >= first_pad && next < choices ? ids[next - first_pad] : 0;
     SDL_free(ids);
     if (next == at)

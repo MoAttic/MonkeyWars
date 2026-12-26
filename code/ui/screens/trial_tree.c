@@ -140,9 +140,9 @@ static const char *art_key(int art) {
  * @return The alpha.
  */
 static int alpha_of(TrialStage stage) {
-    return stage == TRIAL_STAGE_FINISHED  ? TRIAL_TREE_ALPHA_FINISHED
-           : stage == TRIAL_STAGE_PENDING ? TRIAL_TREE_ALPHA_PENDING
-                                          : TRIAL_TREE_ALPHA_SHUT;
+    if (stage == TRIAL_STAGE_FINISHED)
+        return TRIAL_TREE_ALPHA_FINISHED;
+    return stage == TRIAL_STAGE_PENDING ? TRIAL_TREE_ALPHA_PENDING : TRIAL_TREE_ALPHA_SHUT;
 }
 
 /**

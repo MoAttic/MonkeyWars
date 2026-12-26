@@ -823,15 +823,18 @@ int runner_seed_apply(RunnerMatch *match, RunnerSeedKind kind, const char *value
     }
     switch (kind) {
     case RUNNER_SEED_BOTS:
-    case RUNNER_SEED_VIEWPORTS:
-        if (!Com_MatchParseInt(value, kind == RUNNER_SEED_BOTS ? RUNNER_DEMO_BOTS_MIN : 0,
-                               kind == RUNNER_SEED_BOTS ? (int)RUNNER_SEATS : (int)COM_MATCH_VIEWS, &n)) {
+    case RUNNER_SEED_VIEWPORTS: {
+        const bool bots = kind == RUNNER_SEED_BOTS;
+        const int min = bots ? RUNNER_DEMO_BOTS_MIN : 0;
+        const int max = bots ? (int)RUNNER_SEATS : (int)COM_MATCH_VIEWS;
+        if (!Com_MatchParseInt(value, min, max, &n)) {
             seed_fail(err, err_size, kind == RUNNER_SEED_BOTS ? "bots take 2 to 6" : "viewports take 0 to 4", value);
             return 0;
         }
         if (kind == RUNNER_SEED_BOTS) match->bots = n;
         else match->viewports = n;
         return 1;
+    }
     case RUNNER_SEED_ARENA:
         n = Com_MatchLevelFind(value);
         if (n < 0) {

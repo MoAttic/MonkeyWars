@@ -49,10 +49,22 @@ float Sys_PrepackSdfAlpha(float sample, float range) {
         return sample >= 128.0f ? 1.0f : 0.0f;
     const float distance = (sample - 128.0f) / 127.0f * range; /* screen pixels, positive inside the glyph */
     const float a = distance + 0.5f;
-    return !(a > 0.0f) ? 0.0f : (a > 1.0f ? 1.0f : a); /* a NaN covers nothing */
+    if (!(a > 0.0f))
+        return 0.0f; /* a NaN covers nothing */
+    return a > 1.0f ? 1.0f : a;
 }
 
-static float clamp01(float v) { return v < 0.0f ? 0.0f : (v > 1.0f ? 1.0f : v); }
+static float clamp01(float v) {
+    if (v < 0.0f)
+        return 0.0f;
+    return v > 1.0f ? 1.0f : v;
+}
+
+static int clamp_atlas_index(int value, int end) {
+    if (value < 0)
+        return 0;
+    return value > end ? end : value;
+}
 
 /** Blends a color over one pixel with a coverage 0..1. */
 static void blend(uint8_t *rgba, uint32_t w, uint32_t h, int x, int y, Rgb c, float a) {
@@ -104,10 +116,10 @@ static float sample_atlas(const uint8_t *atlas, float ax, float ay) {
     int x0 = (int)fx, y0 = (int)fy;
     int x1 = x0 + 1, y1 = y0 + 1;
     const int maxx = (int)MOTECH_FONT_ATLAS_W - 1, maxy = (int)MOTECH_FONT_ATLAS_H - 1;
-    x0 = x0 < 0 ? 0 : (x0 > maxx ? maxx : x0);
-    x1 = x1 < 0 ? 0 : (x1 > maxx ? maxx : x1);
-    y0 = y0 < 0 ? 0 : (y0 > maxy ? maxy : y0);
-    y1 = y1 < 0 ? 0 : (y1 > maxy ? maxy : y1);
+    x0 = clamp_atlas_index(x0, maxx);
+    x1 = clamp_atlas_index(x1, maxx);
+    y0 = clamp_atlas_index(y0, maxy);
+    y1 = clamp_atlas_index(y1, maxy);
     const float a = atlas[y0 * MOTECH_FONT_ATLAS_W + x0], b = atlas[y0 * MOTECH_FONT_ATLAS_W + x1];
     const float c = atlas[y1 * MOTECH_FONT_ATLAS_W + x0], d = atlas[y1 * MOTECH_FONT_ATLAS_W + x1];
     return (a + (b - a) * tx) * (1.0f - ty) + (c + (d - c) * tx) * ty;
@@ -286,7 +298,8 @@ static bool wrap_text(const char *text, float size, float maxw, Lines *out, char
 /** Signed distance of a point to a rounded box centered at c. Negative inside. */
 static float round_box(float px, float py, float cx, float cy, float hw, float hh, float r) {
     const float qx = fabsf(px - cx) - (hw - r), qy = fabsf(py - cy) - (hh - r);
-    const float ox = qx > 0.0f ? qx : 0.0f, oy = qy > 0.0f ? qy : 0.0f;
+    const float ox = qx > 0.0f ? qx : 0.0f;
+    const float oy = qy > 0.0f ? qy : 0.0f;
     const float inner = qx > qy ? qx : qy;
     return sqrtf(ox * ox + oy * oy) + (inner < 0.0f ? inner : 0.0f) - r;
 }
@@ -296,7 +309,9 @@ static void draw_button(uint8_t *rgba, uint32_t w, uint32_t h, SysPrepackRect r,
     const float hw = (float)r.w * 0.5f, hh = (float)r.h * 0.5f, rad = hh * 0.5f;
     const float border = 2.0f * s > 1.5f ? 2.0f * s : 1.5f;
     const Rgb edge = focused || hover ? k_gold : k_gold_dim;
-    const Rgb fill = focused ? k_gold : (hover ? k_button_hover : k_button_fill);
+    Rgb fill = k_gold;
+    if (!focused)
+        fill = hover ? k_button_hover : k_button_fill;
     for (int y = r.y - 2; y < r.y + r.h + 2; ++y) {
         for (int x = r.x - 2; x < r.x + r.w + 2; ++x) {
             const float d = round_box((float)x + 0.5f, (float)y + 0.5f, cx, cy, hw, hh, rad);

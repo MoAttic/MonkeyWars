@@ -174,9 +174,13 @@ static void settings_command(MoTechConsole *console, void *context, int argc, co
     char line[CL_FRAMERATE_MESSAGE];
     const MoTechCvar *cap = motech_cvar_find(settings->cvars, CL_FPS_CAP);
     const MoTechCvar *vsync = motech_cvar_find(settings->cvars, CL_VSYNC);
+    const char *effective = "unknown";
+    if (settings->effective_known)
+        effective = settings->effective ? "1" : "0";
+    const char *cap_text = cap ? cap->string : "unsupported";
+    const char *vsync_text = vsync ? vsync->string : "unsupported";
     (void)snprintf(line, sizeof(line), "fps: requested unlock=%s effective unlock=%s cap=%.16s vsync=%.16s",
-                   var->string, settings->effective_known ? (settings->effective ? "1" : "0") : "unknown",
-             cap ? cap->string : "unsupported", vsync ? vsync->string : "unsupported");
+                   var->string, effective, cap_text, vsync_text);
     motech_console_print(console, line);
 }
 
@@ -206,8 +210,13 @@ bool CL_FramerateInit(CL_FramerateSettings *settings, MoTechEngine *engine,
         return false;
     if (motech_console_has_command(console, "fps_apply") || motech_console_has_command(console, "fps_settings"))
         return false;
-    const char *initial = cl_unlock ? (*cl_unlock ? "1" : "0") :
-                          old ? old->string : (observed_unlock ? "1" : "0");
+    const char *initial;
+    if (cl_unlock)
+        initial = *cl_unlock ? "1" : "0";
+    else if (old)
+        initial = old->string;
+    else
+        initial = observed_unlock ? "1" : "0";
     char selected[2] = {initial[0], '\0'};
     const MoTechCvar *var = motech_cvar_register(cvars, CL_FPS_UNLOCK, selected, MOTECH_CVAR_ARCHIVE);
     if (!var || motech_cvar_set_validator(cvars, CL_FPS_UNLOCK, validate_unlock, nullptr) < 0)

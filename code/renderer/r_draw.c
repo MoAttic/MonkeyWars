@@ -768,7 +768,9 @@ static void open_edges_i(int32_t *pos, uint32_t *size, float ref) {
 }
 
 static double scissor_pixel(double value) {
-    return value < 0.0 ? 0.0 : value > (double)INT32_MAX ? (double)INT32_MAX : value;
+    if (value < 0.0)
+        return 0.0;
+    return value > (double)INT32_MAX ? (double)INT32_MAX : value;
 }
 
 bool R_BuildPasses(R_CommandList *list, R_Build *build, const R_Draw *const *draws, size_t count,
@@ -910,24 +912,21 @@ bool R_BuildPasses(R_CommandList *list, R_Build *build, const R_Draw *const *dra
              * rounds inward: its bay's own art covers the box exactly, so a pixel taken outward shows as a hairline box
              * around the picture. Every other draw rounds outward so no pixel of it is lost. A scissor limit cuts the
              * scissor first and always rounds inward, so the draw stays strictly inside it. */
-            double lo_x = clip.enabled
-                              ? (draw->ref_width > 0.0f ? (double)clip.x * dfw / (double)draw->ref_width + dfx
-                                                        : (double)clip.x + dfx)
-                              : dfx;
-            double lo_y = clip.enabled
-                              ? (draw->ref_height > 0.0f ? (double)clip.y * dfh / (double)draw->ref_height + dfy
-                                                         : (double)clip.y + dfy)
-                              : dfy;
-            double hi_x = clip.enabled
-                              ? (draw->ref_width > 0.0f
-                                     ? ((double)clip.x + clip.width) * dfw / (double)draw->ref_width + dfx
-                                     : ((double)clip.x + clip.width) + dfx)
-                              : dfx + dfw;
-            double hi_y = clip.enabled
-                              ? (draw->ref_height > 0.0f
-                                     ? ((double)clip.y + clip.height) * dfh / (double)draw->ref_height + dfy
-                                     : ((double)clip.y + clip.height) + dfy)
-                              : dfy + dfh;
+            double lo_x = dfx, lo_y = dfy;
+            double hi_x, hi_y;
+            if (clip.enabled) {
+                lo_x = draw->ref_width > 0.0f ? (double)clip.x * dfw / (double)draw->ref_width + dfx
+                                              : (double)clip.x + dfx;
+                lo_y = draw->ref_height > 0.0f ? (double)clip.y * dfh / (double)draw->ref_height + dfy
+                                               : (double)clip.y + dfy;
+                const double right = (double)clip.x + clip.width;
+                const double bottom = (double)clip.y + clip.height;
+                hi_x = draw->ref_width > 0.0f ? right * dfw / (double)draw->ref_width + dfx : right + dfx;
+                hi_y = draw->ref_height > 0.0f ? bottom * dfh / (double)draw->ref_height + dfy : bottom + dfy;
+            } else {
+                hi_x = dfx + dfw;
+                hi_y = dfy + dfh;
+            }
             if (draw->has_scissor_limit) {
                 lo_x = lo_x > draw->scissor_limit[0] ? lo_x : (double)draw->scissor_limit[0];
                 lo_y = lo_y > draw->scissor_limit[1] ? lo_y : (double)draw->scissor_limit[1];
@@ -935,10 +934,10 @@ bool R_BuildPasses(R_CommandList *list, R_Build *build, const R_Draw *const *dra
                 hi_y = hi_y < draw->scissor_limit[3] ? hi_y : (double)draw->scissor_limit[3];
             }
             const bool inward = framed || draw->has_scissor_limit;
-            const double x0 = scissor_pixel(inward ? ceil(lo_x) : floor(lo_x)),
-                         y0 = scissor_pixel(inward ? ceil(lo_y) : floor(lo_y));
-            const double x1 = scissor_pixel(inward ? floor(hi_x) : ceil(hi_x)),
-                         y1 = scissor_pixel(inward ? floor(hi_y) : ceil(hi_y));
+            const double x0 = scissor_pixel(inward ? ceil(lo_x) : floor(lo_x));
+            const double y0 = scissor_pixel(inward ? ceil(lo_y) : floor(lo_y));
+            const double x1 = scissor_pixel(inward ? floor(hi_x) : ceil(hi_x));
+            const double y1 = scissor_pixel(inward ? floor(hi_y) : ceil(hi_y));
             if (!(x1 > x0 && y1 > y0))
                 continue; /* the scissor lies outside the surface, so the draw shows nothing */
             pass.scissor = (R_Scissor){.x = (int32_t)x0, .y = (int32_t)y0, .width = (uint32_t)(x1 - x0),

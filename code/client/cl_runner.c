@@ -156,7 +156,9 @@ static void print_match(FILE *f, const RunnerMatch *m)
 
 static const char *suite_name(RunnerSuite suite)
 {
-    return suite == RUNNER_SUITE_DEMO ? "demo" : suite == RUNNER_SUITE_MENU ? "menu" : "gameplay";
+    if (suite == RUNNER_SUITE_DEMO)
+        return "demo";
+    return suite == RUNNER_SUITE_MENU ? "menu" : "gameplay";
 }
 
 static void print_catalog(void)
@@ -175,8 +177,9 @@ static void print_catalog(void)
         const RunnerScenario *s = runner_scenario(i);
         put(stdout, "    {\"id\": \"%s\", \"name\": ", s->id);
         runner_json_string(stdout, s->name);
+        const char *is_default = s->priority == 1 ? "true" : "false";
         put(stdout, ", \"suite\": \"%s\", \"default\": %s, \"gated\": %s, \"speed\": %d, \"steps\": %zu, \"title\": ",
-            suite_name(s->suite), s->priority == 1 ? "true" : "false", s->gated ? "true" : "false", s->speed,
+            suite_name(s->suite), is_default, s->gated ? "true" : "false", s->speed,
             runner_scenario_steps(s));
         runner_json_string(stdout, s->title);
         put(stdout, ", \"covers\": ");
@@ -826,11 +829,13 @@ static void write_report(void)
     atomic_store(&run.status, passed ? 0 : 1);
     const double wall = (double)(SDL_GetTicksNS() - run.start_ns) / 1e9;
     const long rss = peak_rss_kib();
+    const char *result = passed ? "passed" : "FAILED";
+    const char *separator = passed ? "" : ": ";
     say("runner: %s %s in %.1f s, %ld polls: %zu frames, min %.1f max %.1f p1 %.1f p5 %.1f median %.1f mean %.1f "
         "FPS, p99 %.2f ms, peak RSS %.1f MiB%s%s\n",
-        run.scenario->id, passed ? "passed" : "FAILED", wall, script->poll, stats.frames, stats.min_fps, stats.max_fps,
+        run.scenario->id, result, wall, script->poll, stats.frames, stats.min_fps, stats.max_fps,
         stats.p1_fps, stats.p5_fps, stats.median_fps, stats.mean_fps, stats.p99_ms, (double)rss / 1024.0,
-        passed ? "" : ": ", passed ? "" : why);
+        separator, passed ? "" : why);
     if (!run.report_path) return;
     FILE *f = fopen(run.report_path, "w");
     if (!f) {
@@ -868,7 +873,11 @@ static void write_report(void)
     const double pictures = stats.frames ? (double)stats.frames : 1.0;
     /* The CPU the process spent over the same window, by picture and by game frame: the cost of one picture that
      * does not move with the load on the host. */
-    const double cpu_ms = run.window_began ? (run.window_ended ? run.cpu_end : process_cpu_ms()) - run.cpu_begin : 0.0;
+    double cpu_ms = 0.0;
+    if (run.window_began) {
+        const double cpu_end = run.window_ended ? run.cpu_end : process_cpu_ms();
+        cpu_ms = cpu_end - run.cpu_begin;
+    }
     const unsigned long long frames_now =
         run.window_ended ? run.frames_end : atomic_load_explicit(&run.game_frames, memory_order_relaxed);
     const unsigned long long game_frames = run.window_began ? frames_now - run.frames_begin : 0;

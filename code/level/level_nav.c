@@ -639,7 +639,9 @@ static int by_length(const void *left, const void *right) {
     const Join *a = left;
     const Join *b = right;
     const int ends = a->first != b->first ? a->first - b->first : a->second - b->second;
-    return a->length != b->length ? (a->length < b->length ? -1 : 1) : ends;
+    if (a->length != b->length)
+        return a->length < b->length ? -1 : 1;
+    return ends;
 }
 
 /**

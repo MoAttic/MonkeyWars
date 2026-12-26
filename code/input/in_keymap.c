@@ -475,10 +475,10 @@ int IN_KeymapAssign(MoTechConfig *config, const char *key, int player, int targe
     if (parsed != MOTECH_OK)
         return parsed;
     char command[40];
-    const bool pad = source.device == MOTECH_DEVICE_GAMEPAD;
-    if (pad ? !(player == IN_PLAYER_ANY ? IN_PadTargetCommand(target, command, sizeof command)
-                                         : IN_TargetCommand(player, target, command, sizeof command))
-            : !IN_TargetCommand(player, target, command, sizeof command))
+    const bool global_pad = source.device == MOTECH_DEVICE_GAMEPAD && player == IN_PLAYER_ANY;
+    const bool valid = global_pad ? IN_PadTargetCommand(target, command, sizeof command)
+                                  : IN_TargetCommand(player, target, command, sizeof command);
+    if (!valid)
         return MOTECH_ERR_INVALID;
     return replace_statement(config, key, command, false);
 }
@@ -524,8 +524,11 @@ int IN_KeymapCommandCheck(const MoTechConsole *console, const MoTechCvarRegistry
     const int words = sscanf(command, "%200s %200s %1s", name, argument, rest);
     if (words < 1)
         return MOTECH_ERR_INVALID;
-    if (!strcmp(name, "toggle"))
-        return words != 2 ? MOTECH_ERR_INVALID : motech_cvar_find(cvars, argument) ? MOTECH_OK : MOTECH_ERR_NOT_FOUND;
+    if (!strcmp(name, "toggle")) {
+        if (words != 2)
+            return MOTECH_ERR_INVALID;
+        return motech_cvar_find(cvars, argument) ? MOTECH_OK : MOTECH_ERR_NOT_FOUND;
+    }
     if (motech_console_has_command(console, name))
         return MOTECH_OK;
     if (!motech_cvar_find(cvars, name))

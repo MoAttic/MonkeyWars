@@ -340,7 +340,9 @@ static const char *pad_name(void)
  */
 static const char *device_name(PlayersDevice device, const char *none)
 {
-    return device == PLAYERS_DEVICE_PAD ? pad_name() : device == PLAYERS_DEVICE_KEYBOARD ? "KEYBOARD AND MOUSE" : none;
+    if (device == PLAYERS_DEVICE_PAD)
+        return pad_name();
+    return device == PLAYERS_DEVICE_KEYBOARD ? "KEYBOARD AND MOUSE" : none;
 }
 
 /**
@@ -473,8 +475,11 @@ static const char *text_of(void *state, const char *key)
         return RomText(player_words[player]);
     if (!strcmp(key, "select.plugged.value"))
         return plugged(player) ? "ON" : "OFF";
-    if (!strcmp(key, "select.input.value"))
-        return device_name(has_pad() ? PLAYERS_DEVICE_PAD : player == 0 ? PLAYERS_DEVICE_KEYBOARD : PLAYERS_DEVICE_NONE, "NONE");
+    if (!strcmp(key, "select.input.value")) {
+        if (has_pad())
+            return device_name(PLAYERS_DEVICE_PAD, "NONE");
+        return device_name(player == 0 ? PLAYERS_DEVICE_KEYBOARD : PLAYERS_DEVICE_NONE, "NONE");
+    }
     if (!strcmp(key, "device.name"))
         return device_name(shown_device, "NO DEVICE ASSIGNED");
     if (!strcmp(key, "bind.page"))

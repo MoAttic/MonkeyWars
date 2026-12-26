@@ -701,7 +701,7 @@ static void face_normal(const Pack_Model *model, const uint16_t corner[3], float
     const float n[3] = {e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]};
     const float len = sqrtf(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
     for (int axis = 0; axis < 3; ++axis)
-        normal[axis] = isfinite(len) && len > 1e-12f ? n[axis] / len : (axis == 1 ? 1.0f : 0.0f);
+        normal[axis] = isfinite(len) && len > 1e-12f ? n[axis] / len : (float)(axis == 1);
 }
 
 /** A vertex and where it stands, for finding the vertices a seam split apart. */
@@ -1476,9 +1476,9 @@ static void lamp_shares(const float low[3], const float high[3], float share[R_L
         int open = 0;
         for (size_t h = 0; h < LINES; ++h) {
             const float body[3] = {middle[0], middle[1] + HEIGHTS[h] * (high[1] - low[1]) * 0.5f, middle[2]};
-            const float lamp[3] = {sun ? body[0] - light->direction.x * SUN_UNITS : light->position.x,
-                                   sun ? body[1] - light->direction.y * SUN_UNITS : light->position.y,
-                                   sun ? body[2] - light->direction.z * SUN_UNITS : light->position.z};
+            const float lamp_x = sun ? body[0] - light->direction.x * SUN_UNITS : light->position.x;
+            const float lamp_y = sun ? body[1] - light->direction.y * SUN_UNITS : light->position.y;
+            const float lamp[3] = {lamp_x, lamp_y, sun ? body[2] - light->direction.z * SUN_UNITS : light->position.z};
             open += !R_LevelLightBlocked(lamp, body);
         }
         share[i] = (float)open / (float)LINES;
@@ -1810,8 +1810,11 @@ static BodyLamp lamp_choose(const ShadowBody *b, MoTechVec3 middle, float air) {
     const uint32_t level = (uint32_t)(frame_lights.set.rig_count + frame_lights.set.room_count);
     BodyLamp lamp = before ? *before : (BodyLamp){.moved = 1.0f};
     lamp.place = middle;
-    const float kept = lamp.light == level ? air : lamp.light && lamp.light < level
-                           ? lamp_rate(&frame_lights.lights[lamp.light - 1u], b->share[lamp.light - 1u], middle) : 0.0f;
+    float kept = 0.0f;
+    if (lamp.light == level)
+        kept = air;
+    else if (lamp.light && lamp.light < level)
+        kept = lamp_rate(&frame_lights.lights[lamp.light - 1u], b->share[lamp.light - 1u], middle);
     uint32_t best = level;
     float most = air;
     for (uint32_t i = 0; i + 1u < level; ++i) {
@@ -2004,7 +2007,8 @@ static int shadows_plan(void) {
         const float across = motech_vec3_length(motech_vec3_sub(high, low));
         if (!b->casts || !isfinite(across) || !(across > 0.0f))
             continue;
-        Turn turn = {.body = b, .number = (uint32_t)i + 1u, .rank = b->own_light != 0 ? 0 : b->pickup ? 2 : 1,
+        const int unlit_rank = b->pickup ? 2 : 1;
+        Turn turn = {.body = b, .number = (uint32_t)i + 1u, .rank = b->own_light != 0 ? 0 : unlit_rank,
                      .away = INFINITY};
         for (size_t e = 0; e < eye_count; ++e) {
             const MoTechVec3 way = motech_vec3_sub(motech_vec3_scale(motech_vec3_add(low, high), 0.5f), eyes[e]);
@@ -2101,9 +2105,13 @@ int R_ModelWallsAdd(R_ModelHandle handle, const float world[16], uint32_t bake) 
             }
         }
     }
-    const int status = !model       ? fail(MOTECH_ERR_NOT_FOUND, "the model handle is not registered")
-                       : !triangles || !skins ? fail(MOTECH_ERR_NOMEM, "no memory for the walls of a prop")
-                                              : R_LevelLightWallsAdd(bake, (const float (*)[3][3])triangles, skins, at);
+    int status;
+    if (!model)
+        status = fail(MOTECH_ERR_NOT_FOUND, "the model handle is not registered");
+    else if (!triangles || !skins)
+        status = fail(MOTECH_ERR_NOMEM, "no memory for the walls of a prop");
+    else
+        status = R_LevelLightWallsAdd(bake, (const float (*)[3][3])triangles, skins, at);
     free(skins);
     free(triangles);
     pthread_mutex_unlock(&lock);
@@ -2289,10 +2297,12 @@ static void mix_set(const R_ModelState *s, bool textured, R_DrawState *ds) {
     ds->combiner_mode = R_COMBINER_GUEST;
     ds->two_cycle = true;
     cycle_set(ds, 0, &mix_first[s->mix], textured);
-    cycle_set(ds, 1, s->mix == R_MIX_MODULATE      ? &by_prim
-                     : s->mix == R_MIX_DUOTONE_LIT ? &by_shade
-                                                   : &fill_second[s->fill],
-              textured);
+    const Cycle *second;
+    if (s->mix == R_MIX_MODULATE)
+        second = &by_prim;
+    else
+        second = s->mix == R_MIX_DUOTONE_LIT ? &by_shade : &fill_second[s->fill];
+    cycle_set(ds, 1, second, textured);
 }
 
 /**
@@ -2492,7 +2502,7 @@ static void turn(const float m[16], const float n[3], float out[3]) {
                         m[2] * n[0] + m[6] * n[1] + m[10] * n[2]};
     const float len = sqrtf(r[0] * r[0] + r[1] * r[1] + r[2] * r[2]);
     for (int axis = 0; axis < 3; ++axis)
-        out[axis] = isfinite(len) && len > 1e-12f ? r[axis] / len : (axis == 2 ? 1.0f : 0.0f);
+        out[axis] = isfinite(len) && len > 1e-12f ? r[axis] / len : (float)(axis == 2);
 }
 
 /**
@@ -2867,9 +2877,9 @@ static int draw_placed(const Model *model, uint32_t part, const Placement *at, c
     const bool painted = frame_lights.set.rig_on && !state->overlay && !state->preview;
     Placed *kept = state->level && !at->bones ? placed_level(model, part, at, state, lit, painted) : nullptr;
     R_Vertex *vertices = kept ? kept->vertices : arena_alloc((size_t)p->vertex_count * sizeof *vertices);
-    float (*normals)[3] = !lit   ? nullptr
-                          : kept ? kept->normals
-                                 : arena_alloc((size_t)p->vertex_count * sizeof *normals);
+    float (*normals)[3] = nullptr;
+    if (lit)
+        normals = kept ? kept->normals : arena_alloc((size_t)p->vertex_count * sizeof *normals);
     if (!vertices || (lit && !normals))
         return fail(MOTECH_ERR_NOMEM, "no memory for the placed vertices");
     if (!kept)
@@ -2922,6 +2932,7 @@ static int draw_placed(const Model *model, uint32_t part, const Placement *at, c
             }
         }
     }
+    const bool inward = p->mirrored && at->mirrored[at->bones ? at->bones[0] : 0u];
     DrawArgs args = {.vertices = vertices,
                            .caster = caster,
                            .own_light = own_light,
@@ -2934,7 +2945,7 @@ static int draw_placed(const Model *model, uint32_t part, const Placement *at, c
                            .sky = false,
                            .state = state,
                            /* The bones of one part share their handedness, so the first vertex speaks for all. */
-                           .inward = p->mirrored && at->mirrored[at->bones ? at->bones[0] : 0u],
+                           .inward = inward,
                            .body = model->bone_count != 0 || bodily,
                            .moves = moves,
                            .known = kept ? &kept->known : nullptr};

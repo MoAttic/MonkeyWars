@@ -39,7 +39,9 @@ static int by_id(const void *a, const void *b)
 {
     const uint32_t x = ((const S_Cue *)a)->id;
     const uint32_t y = ((const S_Cue *)b)->id;
-    return x < y ? -1 : (x > y ? 1 : 0);
+    if (x < y)
+        return -1;
+    return x > y ? 1 : 0;
 }
 
 /**

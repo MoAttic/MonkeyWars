@@ -28,7 +28,9 @@ extern void Rumble_FreeAllPoolNodes(void *);
 s8 Control_CombineStick(s32 sum);
 s8 Control_CombineStick(s32 sum) {
     const s32 scaled = (s32)((f32)sum * g_controllerInputScale);
-    return (s8)(scaled < -80 ? -80 : scaled > 80 ? 80 : scaled);
+    if (scaled < -80)
+        return -80;
+    return (s8)(scaled > 80 ? 80 : scaled);
 }
 
 /* The rumble motor runs for this long after each tick that asks for it, so a lost tick lets it stop by itself. */
@@ -54,7 +56,8 @@ void Control_UpdateControllerRumble(ControllerProfile *profile) {
     }
     /* The controller without a rumble motor answers MOTECH_ERR_UNSUPPORTED and a missing one NOT_FOUND:
        a player without haptics is not a fault of the tick. */
-    const int status = IN_Rumble(profile->port, level > 1.0f ? 1.0f : level,
+    const float strength = level > 1.0f ? 1.0f : level;
+    const int status = IN_Rumble(profile->port, strength,
                                  level > 0.0f ? CONTROL_RUMBLE_MILLISECONDS : 0u);
     if (status != MOTECH_OK && status != MOTECH_ERR_UNSUPPORTED && status != MOTECH_ERR_NOT_FOUND) {
         Sys_Log("rumble: the motor request was refused");

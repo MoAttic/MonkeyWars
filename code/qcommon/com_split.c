@@ -9,7 +9,9 @@ int Com_SplitApplyLayout(int layout, int views, Com_SurfaceDivision *division) {
         return COM_SPLIT_ERR_LAYOUT;
     }
     division->prefer_columns = layout == COM_SPLIT_LAYOUT_COLUMNS;
-    division->columns = views != 2 ? 0 : division->prefer_columns ? 2 : 1;
+    division->columns = 0;
+    if (views == 2)
+        division->columns = division->prefer_columns ? 2 : 1;
     return COM_SPLIT_OK;
 }
 

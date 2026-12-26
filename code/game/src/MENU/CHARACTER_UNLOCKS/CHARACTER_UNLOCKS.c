@@ -242,8 +242,8 @@ static int collect_portraits(Portrait out[UI_SELECT_PLAYERS]) {
             SelectionScreenPlayer *entry = &menu->players[i];
             if (entry->selectionState == 1 || entry->selectionState == 3) {
                 const int number = Menu_PackNumber(entry->kind);
-                out[i] = (Portrait){&entry->model, &entry->tintFramesLeft, number > 0 ? number : 0,
-                                    number > 0 ? -1 : Key_FindCharacterPreviewRow(entry->kind)};
+                const int row = number > 0 ? -1 : Key_FindCharacterPreviewRow(entry->kind);
+                out[i] = (Portrait){&entry->model, &entry->tintFramesLeft, number > 0 ? number : 0, row};
             }
         }
         return UI_SELECT_ID_CHARACTER_VIEW;
@@ -302,7 +302,10 @@ static void step_bays(Portrait portraits[UI_SELECT_PLAYERS], int view) {
     for (int i = 0; i < UI_SELECT_PLAYERS; i++) {
         MoTechViewportBay *bay = &s_bays[i];
         const int pack = portraits[i].model != NULL ? portraits[i].pack : 0;
-        const MoTechBayContent wanted = {.id = portraits[i].model == NULL ? 0 : pack != 0 ? (uint64_t)pack : BAY_MODEL};
+        uint64_t content = 0;
+        if (portraits[i].model != NULL)
+            content = pack != 0 ? (uint64_t)pack : BAY_MODEL;
+        const MoTechBayContent wanted = {.id = content};
         forget_lost(i, view);
         const bool ready = pack == 0 || Fighter_PortraitReady(pack, i);
         uint64_t released = 0;

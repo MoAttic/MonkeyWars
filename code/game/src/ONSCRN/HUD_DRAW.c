@@ -506,9 +506,10 @@ uint8_t *Hud_ImageDecode(const uint8_t *pixels, const uint8_t *palette, int pixe
     }
     /* The cartridge stores each row rounded up to 8 bytes, and a large image holds its odd rows with the two words of
      * every 8 byte group swapped. */
-    unpadded = pixelType == HUD_PIXEL_CI4 ? ((size_t)stride + 1u) / 2u
-               : pixelType == HUD_PIXEL_CI8 ? (size_t)stride
-                                            : (size_t)stride * 2u;
+    if (pixelType == HUD_PIXEL_CI4)
+        unpadded = ((size_t)stride + 1u) / 2u;
+    else
+        unpadded = pixelType == HUD_PIXEL_CI8 ? (size_t)stride : (size_t)stride * 2u;
     rowBytes = (unpadded + 7u) / 8u * 8u;
     for (y = 0; y < height; ++y) {
         const uint8_t *row = pixels + (size_t)y * rowBytes;
@@ -520,9 +521,9 @@ uint8_t *Hud_ImageDecode(const uint8_t *pixels, const uint8_t *palette, int pixe
                 put5551(out, entry, keepAlpha);
             } else {
                 const size_t at = (pixelType == HUD_PIXEL_CI8 ? (size_t)x : (size_t)((unsigned)x >> 1u)) ^ flip;
-                const unsigned index = pixelType == HUD_PIXEL_CI8 ? row[at]
-                                       : ((unsigned)x & 1u)       ? ((unsigned)row[at] & 15u)
-                                                                  : ((unsigned)row[at] >> 4u);
+                unsigned index = row[at];
+                if (pixelType != HUD_PIXEL_CI8)
+                    index = (unsigned)x & 1u ? index & 15u : index >> 4u;
                 put5551(out, palette + (size_t)index * 2u, keepAlpha);
             }
         }

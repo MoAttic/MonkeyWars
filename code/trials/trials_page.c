@@ -89,10 +89,11 @@ static const char *room_fault(const TrialsRoom *room) {
         }
     }
     if (boss) {
-        return room->level != boss_level(room->boss) || room->level < 0           ? "a boss fights in its own arena"
-               : room->mode != TRIALS_TEAM || room->goal != 0                     ? "a boss room has no goal"
-               : room->respawns == 0 || room->respawns > RESPAWNS_MOST            ? "the respawns are out of range"
-                                                                                  : nullptr;
+        if (room->level != boss_level(room->boss) || room->level < 0)
+            return "a boss fights in its own arena";
+        if (room->mode != TRIALS_TEAM || room->goal != 0)
+            return "a boss room has no goal";
+        return room->respawns == 0 || room->respawns > RESPAWNS_MOST ? "the respawns are out of range" : nullptr;
     }
     if (room->boss != TRIALS_NO_BOSS || room->respawns != 0) {
         return "a room with no boss names one or counts falls";
@@ -260,7 +261,11 @@ TrialsRoomId TrialsPage_Step(const TrialsPage *page, uint64_t open, TrialsRoomId
         const int right = TrialsRoom_Column(id) - TrialsRoom_Column(from);
         const int up = TrialsRoom_Floor(id) - TrialsRoom_Floor(from);
         const bool sideways = step == TRIALS_STEP_RIGHT || step == TRIALS_STEP_LEFT;
-        const int along = step == TRIALS_STEP_RIGHT ? right : step == TRIALS_STEP_LEFT ? -right : step == TRIALS_STEP_UP ? up : -up;
+        int along;
+        if (sideways)
+            along = step == TRIALS_STEP_RIGHT ? right : -right;
+        else
+            along = step == TRIALS_STEP_UP ? up : -up;
         const int off = sideways ? up : right;
         const int cost = along * along + off * off + (off != 0 ? OFF_LINE : 0);
 

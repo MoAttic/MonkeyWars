@@ -58,10 +58,13 @@ bool SysLive_ReadPresentation(const MoTechCvarRegistry *cvars, SysPresentation *
     if (!cap || Sys_CvarInt(cvars, SYS_CVAR_FPS_UNLOCK, &unlock) || Sys_CvarInt(cvars, SYS_CVAR_VSYNC, &vsync) ||
         Sys_CvarInt(cvars, SYS_CVAR_VRR, &vrr) || !Sys_FpsCapParse(cap, &hz))
         return false;
+    int policy = SYS_CAP_AUTO;
+    if (strcmp(cap, "auto"))
+        policy = hz ? SYS_CAP_FIXED : SYS_CAP_MAX;
     *out = (SysPresentation){.unlock = unlock != 0,
                              .vsync = vsync != 0,
                              .vrr = vrr != 0,
-                             .cap_policy = !strcmp(cap, "auto") ? SYS_CAP_AUTO : hz ? SYS_CAP_FIXED : SYS_CAP_MAX,
+                             .cap_policy = policy,
                              .cap_hz = hz};
     return true;
 }
@@ -137,8 +140,10 @@ static bool apply_display(const SysLivePlatform *platform, const MoTechCvarRegis
         return refuse(error, capacity, what, cause);
     }
     if (!platform->display(platform->user, &want, &got, cause, sizeof cause)) {
-        (void)snprintf(what, sizeof what, "display %s %ux%u",
-                       want.mode == 0 ? "windowed" : want.mode == 1 ? "borderless" : "fullscreen", want.width, want.height);
+        const char *mode = "windowed";
+        if (want.mode != 0)
+            mode = want.mode == 1 ? "borderless" : "fullscreen";
+        (void)snprintf(what, sizeof what, "display %s %ux%u", mode, want.width, want.height);
         return refuse(error, capacity, what, cause);
     }
     platform->scale_smooth(platform->user, smooth != 0);

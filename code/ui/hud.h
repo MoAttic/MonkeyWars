@@ -73,8 +73,10 @@ static inline HudCorner hud_flash_corner(float x, float y, float width, float he
     const float sx = scale * ref_w / 320.0f, sy = scale * ref_h / 240.0f;
     const float left = dx < 0 ? x : x + width;
     const float top = dy < 0 ? y : y + height;
-    HudCorner corner = {left + (dx < 0 ? dx + 160 : dx - 160) * sx,
-                        top + (dy < 0 ? dy + 120 : dy - 120) * sy,
+    const float offset_x = dx < 0 ? dx + 160 : dx - 160;
+    const float offset_y = dy < 0 ? dy + 120 : dy - 120;
+    HudCorner corner = {left + offset_x * sx,
+                        top + offset_y * sy,
                         sx, sy * 1.5f, x, y, x + width, y + height};
     return corner;
 }

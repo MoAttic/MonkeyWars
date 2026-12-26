@@ -110,9 +110,10 @@ int inst_png_write(const InstPng *png, uint8_t **out, size_t *size) {
     }
     put32(q, adler32_of(flat, raw));
     free(flat);
-    size_t total = 8 + 25 + (png->palette_count ? 12 + 3 * png->palette_count : 0) +
-                   (png->alpha_count ? 12 + png->alpha_count : 0) + (png->extra_size ? 12 + png->extra_size : 0) +
-                   12 + z + 12;
+    const size_t palette_bytes = png->palette_count ? 12 + 3 * png->palette_count : 0;
+    const size_t alpha_bytes = png->alpha_count ? 12 + png->alpha_count : 0;
+    const size_t extra_bytes = png->extra_size ? 12 + png->extra_size : 0;
+    size_t total = 8 + 25 + palette_bytes + alpha_bytes + extra_bytes + 12 + z + 12;
     uint8_t *file = malloc(total);
     if (!file) {
         free(zlib);
@@ -365,7 +366,13 @@ static int inflate_zlib(const uint8_t *in, size_t in_size, uint8_t *out, size_t 
         int type = bits(&s, 2);
         if (last < 0 || type < 0)
             return -1;
-        int error = type == 0 ? stored(&s) : type == 1 ? fixed(&s) : type == 2 ? dynamic(&s) : -1;
+        int error;
+        if (type == 0)
+            error = stored(&s);
+        else if (type == 1)
+            error = fixed(&s);
+        else
+            error = type == 2 ? dynamic(&s) : -1;
         if (error)
             return -1;
     } while (!last);
@@ -376,7 +383,9 @@ static int inflate_zlib(const uint8_t *in, size_t in_size, uint8_t *out, size_t 
 
 static int paeth(int a, int b, int c) {
     int p = a + b - c, pa = abs(p - a), pb = abs(p - b), pc = abs(p - c);
-    return pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
+    if (pa <= pb && pa <= pc)
+        return a;
+    return pb <= pc ? b : c;
 }
 
 /* Undoes the filters in place: rows of 1 filter byte then stride bytes, into the rows of the image. */
@@ -388,9 +397,27 @@ static int unfilter(const uint8_t *raw, uint8_t *rows, size_t stride, uint32_t h
         if (in[0] > 4)
             return -1;
         for (size_t x = 0; x < stride; ++x) {
-            int left = x >= bpp ? row[x - bpp] : 0, above = up ? up[x] : 0, corner = up && x >= bpp ? up[x - bpp] : 0;
-            int predictor = in[0] == 0 ? 0 : in[0] == 1 ? left : in[0] == 2 ? above : in[0] == 3 ? (left + above) / 2
-                                                                                                  : paeth(left, above, corner);
+            const int left = x >= bpp ? row[x - bpp] : 0;
+            const int above = up ? up[x] : 0;
+            const int corner = up && x >= bpp ? up[x - bpp] : 0;
+            int predictor;
+            switch (in[0]) {
+            case 0:
+                predictor = 0;
+                break;
+            case 1:
+                predictor = left;
+                break;
+            case 2:
+                predictor = above;
+                break;
+            case 3:
+                predictor = (left + above) / 2;
+                break;
+            default:
+                predictor = paeth(left, above, corner);
+                break;
+            }
             row[x] = (uint8_t)(in[x + 1] + predictor);
         }
     }
@@ -482,9 +509,11 @@ int inst_png_read(const uint8_t *bytes, size_t size, InstPng *png) {
     size_t raw_size = (png->stride + 1) * png->height;
     raw = malloc(raw_size);
     png->rows = malloc(png->stride * png->height);
+    unsigned bpp = 1;
+    if (png->type != INST_PNG_INDEXED && png->type != INST_PNG_GRAY)
+        bpp = png->type == INST_PNG_RGB ? 3 : 4;
     if (!raw || !png->rows || inflate_zlib(idat, idat_size, raw, raw_size) ||
-        unfilter(raw, png->rows, png->stride, png->height, png->type == INST_PNG_INDEXED || png->type == INST_PNG_GRAY ? 1
-                                                         : png->type == INST_PNG_RGB ? 3 : 4))
+        unfilter(raw, png->rows, png->stride, png->height, bpp))
         goto done;
     result = 0;
 done:

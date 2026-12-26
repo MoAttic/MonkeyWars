@@ -301,7 +301,9 @@ float S_EventPan(const float listener[3], const float forward[3], const float po
     /* vectors that are not finite, or so far apart that the sums overflow, leave no side */
     if (isnan(pan))
         return 0.0f;
-    return pan < -1.0f ? -1.0f : (pan > 1.0f ? 1.0f : pan);
+    if (pan < -1.0f)
+        return -1.0f;
+    return pan > 1.0f ? 1.0f : pan;
 }
 
 /**
@@ -318,7 +320,10 @@ float S_EventFalloff(float distance, S_CueFalloff kind)
     if (kind >= S_FALLOFF_SILENT || isnan(distance))
         return 0.0f;
     float range = S_EVENT_RANGE * S_EVENT_RANGE;
-    range *= kind == S_FALLOFF_PLAIN ? 1.5f : (kind == S_FALLOFF_SQUARE ? 1.25f : 1.0f);
+    float scale = 1.5f;
+    if (kind != S_FALLOFF_PLAIN)
+        scale = kind == S_FALLOFF_SQUARE ? 1.25f : 1.0f;
+    range *= scale;
     const float squared = distance > 0.0f ? distance * distance : 0.0f;
     float closeness = squared < range ? 1.0f - squared / range : 0.0f;
     if (kind == S_FALLOFF_STEEP) {
@@ -363,7 +368,9 @@ float S_EventCents(const S_Cue *cue, MoTechRng *rng)
     /* the cartridge draws once for the sign and again for the size, so the size may keep a sign of its own */
     const float swing = truncf((float)cue->swing_base + (draw[0] < 0.0f ? -draw[1] : draw[2]));
     const float cents = (float)cue->cents + swing;
-    return cents > CENTS_MAX ? CENTS_MAX : (cents < CENTS_MIN ? CENTS_MIN : cents);
+    if (cents > CENTS_MAX)
+        return CENTS_MAX;
+    return cents < CENTS_MIN ? CENTS_MIN : cents;
 }
 
 /**

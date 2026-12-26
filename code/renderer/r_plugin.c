@@ -489,7 +489,8 @@ static int push_draw(const R_Vertex *vertices, size_t vertex_count, const uint32
     }
     const R_Viewport vp = {(float)viewport.x, (float)viewport.y, (float)viewport.width, (float)viewport.height,
                            0.0f, 1.0f, true};
-    const int64_t x0 = viewport.x > 0 ? viewport.x : 0, y0 = viewport.y > 0 ? viewport.y : 0;
+    const int64_t x0 = viewport.x > 0 ? viewport.x : 0;
+    const int64_t y0 = viewport.y > 0 ? viewport.y : 0;
     const int64_t x1 = (int64_t)viewport.x + viewport.width < (int64_t)frame.width ? (int64_t)viewport.x + viewport.width
                                                                                    : (int64_t)frame.width;
     const int64_t y1 = (int64_t)viewport.y + viewport.height < (int64_t)frame.height

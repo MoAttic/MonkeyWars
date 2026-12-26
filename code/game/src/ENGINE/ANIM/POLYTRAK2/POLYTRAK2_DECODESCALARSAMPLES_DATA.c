@@ -36,7 +36,12 @@ void Polytrak2_WriteQuantizedFloatAtAddress(uintptr_t bitAddress, Polytrak2Quant
     u32 code = 0U;
 
     if (isfinite(scaled) && scaled > 0.0f) {
-        code = scaled < limit ? (u32)scaled : (u32)((1ULL << (range.value < 32U ? range.value : 32U)) - 1ULL);
+        if (scaled < limit) {
+            code = (u32)scaled;
+        } else {
+            const u32 bits = range.value < 32U ? range.value : 32U;
+            code = (u32)((1ULL << bits) - 1ULL);
+        }
     }
     Polytrak2_WriteBitsAtAddress(bitAddress, range.value, code);
 }

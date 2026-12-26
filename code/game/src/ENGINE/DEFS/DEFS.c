@@ -105,7 +105,7 @@ s32 Defs_CompareMemory(u8 *leftBytes, u8 *rightBytes, s32 byteCount) {
         return 0;
     }
     const int order = memcmp(leftBytes, rightBytes, (size_t)byteCount);
-    return order < 0 ? -1 : order > 0 ? 1 : 0;
+    return (order > 0) - (order < 0);
 }
 
 s32 Defs_FindSortedValue(void *entries, s32 entryCount, s32 value) {

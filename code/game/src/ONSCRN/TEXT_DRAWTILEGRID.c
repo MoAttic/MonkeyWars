@@ -151,7 +151,8 @@ static void draw_grid(void *handle, s32 index, const GridDraw *draw) {
 
 void Text_DrawTileGridF(void *handle, s32 index, f32 start, f32 y, f32 sx, f32 sy, s32 scaled,
                         u32 rgba, int language, int code) {
-    const GridDraw draw = {start, y, scaled ? sx : 1.0f, scaled ? sy : 1.0f, rgba, language, code, NULL};
+    const f32 scaleX = scaled ? sx : 1.0f;
+    const GridDraw draw = {start, y, scaleX, scaled ? sy : 1.0f, rgba, language, code, NULL};
     draw_grid(handle, index, &draw);
 }
 

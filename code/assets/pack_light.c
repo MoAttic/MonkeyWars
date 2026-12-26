@@ -120,7 +120,8 @@ static int read_corners(const Load *load, const char *path, Pack_BakedLight *out
         return status;
     const uint8_t *file = bytes;
     const bool headed = size >= CORNERS_HEADER && memcmp(file, "MTBL", 4) == 0 && word(file + 4) == 1;
-    const uint32_t pieces = headed ? word(file + 8) : 0, corners = headed ? word(file + 12) : 0;
+    const uint32_t pieces = headed ? word(file + 8) : 0;
+    const uint32_t corners = headed ? word(file + 12) : 0;
     if (!headed || pieces == 0 || corners == 0 ||
         (uint64_t)CORNERS_HEADER + (uint64_t)pieces * PIECE_BYTES + (uint64_t)corners * CORNER_BYTES != size) {
         motech_vfs_free(bytes);

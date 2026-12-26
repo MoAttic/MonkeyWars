@@ -396,8 +396,9 @@ void Scene_LevelsUnbind(void) {
 static s32 section_checked(const CacheSectionSet *set, s32 index) {
     const char *name = set->is_level ? Cache_LevelSectionName(index) : Cache_RootSectionName(index);
     if (name == NULL || index >= set->count || set->base[index] == 0) {
-        G_Fatal("%s section %d%s%s is not in the pack", set->is_level ? "level" : "root world", index,
-                name != NULL ? " " : "", name != NULL ? name : "");
+        const char *world_label = set->is_level ? "level" : "root world";
+        const char *space = name != NULL ? " " : "";
+        G_Fatal("%s section %d%s%s is not in the pack", world_label, index, space, name != NULL ? name : "");
     }
     return index;
 }
@@ -436,7 +437,8 @@ void **Cache_RequestSection(const CacheSectionSet *set, s32 index, void *world, 
     const u32 size = (u32)Cache_SectionSize(set, index);
     void **node = (void **)Cache_RequestResource(0, key, key, size, REQUEST_MODE_SECTION, (uintptr_t)world, decoder, tag, 1);
     if (node == NULL) {
-        G_Fatal("%s section %d (%s) at %#x of %u bytes did not load", set->is_level ? "level" : "root world", (int)index,
+        const char *world_label = set->is_level ? "level" : "root world";
+        G_Fatal("%s section %d (%s) at %#x of %u bytes did not load", world_label, (int)index,
                 set->is_level ? Cache_LevelSectionName(index) : Cache_RootSectionName(index), (unsigned)key, (unsigned)size);
     }
     return node;

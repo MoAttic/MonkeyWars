@@ -153,9 +153,14 @@ static InstPayload *samples(const uint8_t *p, size_t available, const InstPackSl
         int16_t book[256];
         int np;
         const bool wav = w->type == INST_AL_ADPCM_WAVE && w->len % 9 == 0 && read_book(bank, tbl - ctl, w->book, book, &np);
+        const char *kind;
+        if (wav)
+            kind = "adpcm";
+        else
+            kind = w->type == INST_AL_ADPCM_WAVE ? "adpcm_raw" : "pcm16";
         list[(*count)++] = (InstPayload){.start = tbl - slice->offset + w->base,
                                          .size = w->len,
-                                         .kind = wav ? "adpcm" : w->type == INST_AL_ADPCM_WAVE ? "adpcm_raw" : "pcm16",
+                                         .kind = kind,
                                          .ctl = ctl - slice->offset,
                                          .ctl_size = tbl - ctl,
                                          .book = w->book};

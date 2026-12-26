@@ -239,8 +239,11 @@ static SDL_GPUShader *create_shader(const unsigned char *bytes, size_t size, SDL
  * @return The enum.
  */
 static SDL_GPUSampleCount sample_count_enum(uint32_t samples) {
-    return samples == 8 ? SDL_GPU_SAMPLECOUNT_8 : samples == 4 ? SDL_GPU_SAMPLECOUNT_4
-           : samples == 2 ? SDL_GPU_SAMPLECOUNT_2 : SDL_GPU_SAMPLECOUNT_1;
+    if (samples == 8)
+        return SDL_GPU_SAMPLECOUNT_8;
+    if (samples == 4)
+        return SDL_GPU_SAMPLECOUNT_4;
+    return samples == 2 ? SDL_GPU_SAMPLECOUNT_2 : SDL_GPU_SAMPLECOUNT_1;
 }
 
 /**
@@ -712,11 +715,10 @@ static FragVariant fragment_variant_of(const R_DrawState *state, const R_LightSe
         return FRAG_FULL;
     if (!lights)
         return program ? FRAG_PROGRAM : FRAG_PLAIN;
-    return lights->shadow_quality == R_SHADOW_HIGH     ? FRAG_LIT_HIGH
-           : lights->shadow_quality == R_SHADOW_MEDIUM ||
-                   (lights->shadow_quality == R_SHADOW_LOW && lights->soft)
-               ? FRAG_LIT_MEDIUM
-               : FRAG_LIT_LOW;
+    if (lights->shadow_quality == R_SHADOW_HIGH)
+        return FRAG_LIT_HIGH;
+    const bool soft_low = lights->shadow_quality == R_SHADOW_LOW && lights->soft;
+    return lights->shadow_quality == R_SHADOW_MEDIUM || soft_low ? FRAG_LIT_MEDIUM : FRAG_LIT_LOW;
 }
 
 /**
@@ -1149,15 +1151,18 @@ static bool gpu_open(SDL_Window *win, bool headless, char *error, size_t size) {
             for (uint32_t filter = 0; filter < 2; ++filter) {
                 const bool linear = filter == R_FILTER_LINEAR;
                 const SDL_GPUFilter quality = linear ? SDL_GPU_FILTER_LINEAR : SDL_GPU_FILTER_NEAREST;
+                const SDL_GPUSamplerMipmapMode mipmap =
+                    linear ? SDL_GPU_SAMPLERMIPMAPMODE_LINEAR : SDL_GPU_SAMPLERMIPMAPMODE_NEAREST;
+                const float max_lod = linear ? 1000.0f : 0.0f;
                 SDL_GPUSamplerCreateInfo sampler_info = {
                     .min_filter = quality,
                     .mag_filter = quality,
-                    .mipmap_mode = linear ? SDL_GPU_SAMPLERMIPMAPMODE_LINEAR : SDL_GPU_SAMPLERMIPMAPMODE_NEAREST,
+                    .mipmap_mode = mipmap,
                     .address_mode_u = address[u],
                     .address_mode_v = address[v],
                     .address_mode_w = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE,
                     .min_lod = 0.0f,
-                    .max_lod = linear ? 1000.0f : 0.0f,
+                    .max_lod = max_lod,
                     .enable_anisotropy = linear,
                     .max_anisotropy = linear ? 16.0f : 1.0f};
                 samplers[u][v][filter] = SDL_CreateGPUSampler(device, &sampler_info);
@@ -1275,9 +1280,11 @@ static bool upload_lighting(SDL_GPUCommandBuffer *buffer, const R_Pass *passes, 
     if (normal_bytes > UINT32_MAX || light_bytes > UINT32_MAX || tile_bytes > UINT32_MAX)
         return Sys_VideoFail("lighting upload larger than a GPU buffer");
     /* A buffer is made even for nothing, so a pass that is not lit still has storage buffers to bind. */
-    if (!grow_pair(&normal_buffer, &normal_transfer, &normal_capacity, normal_bytes > 64u ? (uint32_t)normal_bytes : 64u,
+    const uint32_t normal_needed = normal_bytes > 64u ? (uint32_t)normal_bytes : 64u;
+    const uint32_t light_needed = light_bytes > 64u ? (uint32_t)light_bytes : 64u;
+    if (!grow_pair(&normal_buffer, &normal_transfer, &normal_capacity, normal_needed,
                    SDL_GPU_BUFFERUSAGE_GRAPHICS_STORAGE_READ) ||
-        !grow_pair(&light_buffer, &light_transfer, &light_capacity, light_bytes > 64u ? (uint32_t)light_bytes : 64u,
+        !grow_pair(&light_buffer, &light_transfer, &light_capacity, light_needed,
                    SDL_GPU_BUFFERUSAGE_GRAPHICS_STORAGE_READ) ||
         !grow_pair(&tile_buffer, &tile_transfer, &tile_capacity, tile_bytes > 64u ? (uint32_t)tile_bytes : 64u,
                    SDL_GPU_BUFFERUSAGE_GRAPHICS_STORAGE_READ))
@@ -1586,23 +1593,27 @@ static bool gpu_draw(const R_CommandList *commands) {
             /* With MSAA the passes draw into the multisampled texture and resolve into color_target. A later pass loads
              * the multisampled samples back, so every pass but the last stores them as well as resolving. */
             const bool multisampled = msaa_color != NULL;
+            SDL_GPUStoreOp color_store = SDL_GPU_STOREOP_STORE;
+            if (multisampled)
+                color_store = group_end < pass_count ? SDL_GPU_STOREOP_RESOLVE_AND_STORE : SDL_GPU_STOREOP_RESOLVE;
+            const SDL_GPULoadOp color_load = clear_color ? SDL_GPU_LOADOP_CLEAR : SDL_GPU_LOADOP_LOAD;
+            const SDL_GPULoadOp depth_load = clear_depth ? SDL_GPU_LOADOP_CLEAR : SDL_GPU_LOADOP_LOAD;
+            SDL_GPUTexture *color_texture = multisampled ? msaa_color : color_target;
             const SDL_GPUColorTargetInfo color = {
-                .texture = multisampled ? msaa_color : color_target,
+                .texture = color_texture,
                 .resolve_texture = multisampled ? color_target : NULL,
                 .clear_color = {.r = plan.color[0] * sys_brightness,
                                 .g = plan.color[1] * sys_brightness,
                                 .b = plan.color[2] * sys_brightness,
                                 .a = plan.color[3]},
-                .load_op = clear_color ? SDL_GPU_LOADOP_CLEAR : SDL_GPU_LOADOP_LOAD,
-                .store_op = !multisampled              ? SDL_GPU_STOREOP_STORE
-                            : group_end < pass_count ? SDL_GPU_STOREOP_RESOLVE_AND_STORE
-                                                     : SDL_GPU_STOREOP_RESOLVE,
+                .load_op = color_load,
+                .store_op = color_store,
                 .cycle = p == 0 && clear_color,
                 .cycle_resolve_texture = multisampled && p == 0 && clear_color};
             const SDL_GPUDepthStencilTargetInfo depth = {
                 .texture = depth_target,
                 .clear_depth = p_desc->clear_depth,
-                .load_op = clear_depth ? SDL_GPU_LOADOP_CLEAR : SDL_GPU_LOADOP_LOAD,
+                .load_op = depth_load,
                 .store_op = group_end < pass_count ? SDL_GPU_STOREOP_STORE : SDL_GPU_STOREOP_DONT_CARE,
                 .stencil_load_op = SDL_GPU_LOADOP_DONT_CARE,
                 .stencil_store_op = SDL_GPU_STOREOP_DONT_CARE,
@@ -1635,13 +1646,12 @@ static bool gpu_draw(const R_CommandList *commands) {
         /* A lit pass: the light set it shares and how much of it shines on this pass. The weapon pass takes every light
          * and the others the world lights. A pass that is not lit binds the same buffers and never reads them. */
         const R_LightSet *light_set = p_desc->lit && p_desc->has_mesh ? p_desc->lights : NULL;
-        const uint32_t lights_used =
-            light_set ? (uint32_t)(p_desc->weapon_pass ? light_set->light_count : light_set->world_light_count) : 0u;
+        const uint32_t lights_used = Sys_GpuLightsUsed(light_set, p_desc->weapon_pass);
         float camera_uniforms[40] = {0};
         memcpy(camera_uniforms, p_desc->projection.matrix, sizeof(p_desc->projection.matrix));
         camera_uniforms[16] = p_desc->fog.near_plane;
         camera_uniforms[17] = p_desc->fog.far_plane;
-        camera_uniforms[18] = p_desc->fog.mode == R_FOG_VOLUMETRIC ? 2.0f : p_desc->fog.mode == R_FOG_VERTEX_FACTOR ? 1.0f : 0.0f;
+        camera_uniforms[18] = Sys_GpuCameraFog(p_desc);
         camera_uniforms[19] = p_desc->fog.enabled ? 1.0f : 0.0f;
         memcpy(camera_uniforms + 20, p_desc->model, sizeof(p_desc->model));
         camera_uniforms[36] = light_set ? 1.0f : 0.0f;
@@ -1686,16 +1696,16 @@ static bool gpu_draw(const R_CommandList *commands) {
                 const R_DrawState state = plan_of_batch.state;
                 const uint32_t sampler_filter = plan_of_batch.sampler_filter;
                 const float three_point = plan_of_batch.three_point;
-                const float fog_mode_flag =
-                    !p_desc->fog.enabled ? 0.0f
-                    : p_desc->fog.mode == R_FOG_VOLUMETRIC ? 3.0f
-                    : (p_desc->fog.mode == R_FOG_VERTEX_FACTOR ? 2.0f : 1.0f);
+                const float fog_mode_flag = Sys_GpuMaterialFog(p_desc);
                 /* The tile shift of the guest tile: 1 to 10 shifts the coordinate right, 11 to 15 left by 16 minus it. */
                 const uint32_t shift_s = state.tile_shift_s, shift_t = state.tile_shift_t;
-                const float scale_s =
-                    shift_s == 0 ? 1.0f : shift_s <= 10 ? ldexpf(1.0f, -(int)shift_s) : ldexpf(1.0f, 16 - (int)shift_s);
-                const float scale_t =
-                    shift_t == 0 ? 1.0f : shift_t <= 10 ? ldexpf(1.0f, -(int)shift_t) : ldexpf(1.0f, 16 - (int)shift_t);
+                const float scale_s = Sys_GpuTileScale(shift_s);
+                const float scale_t = Sys_GpuTileScale(shift_t);
+                const float body_mark = light_set ? Sys_GpuBodyMark(p_desc) : 0.0f;
+                const float light_enabled = (float)(light_set != nullptr);
+                const float *camera = light_set ? light_set->camera : (const float[3]){0};
+                const bool additive_fog = state.blend_mode == R_BLEND_ADDITIVE || state.blend_mode == R_BLEND_SCREEN ||
+                                          state.blend_mode == R_BLEND_PREMULTIPLIED;
                 float uniforms[SYS_MATERIAL_FLOATS] = {state.alpha_cutoff,
                                       (float)state.alpha_compare,
                                       p_desc->fog.near_plane,
@@ -1708,23 +1718,20 @@ static bool gpu_draw(const R_CommandList *commands) {
                                       three_point,
                                       state.glyph_shadow_strength,
                                       sys_brightness,
-                                      light_set ? 1.0f : 0.0f,
+                                      light_enabled,
                                       noise_seed,
-                                      light_set ? Sys_GpuBodyMark(p_desc) : 0.0f,
-                                      light_set && p_desc->weapon_pass ? 1.0f : 0.0f,
-                                      light_set ? light_set->camera[0] : 0.0f,
-                                      light_set ? light_set->camera[1] : 0.0f,
-                                      light_set ? light_set->camera[2] : 0.0f,
-                                      state.blend_mode == R_BLEND_ADDITIVE || state.blend_mode == R_BLEND_SCREEN ||
-                                              state.blend_mode == R_BLEND_PREMULTIPLIED
-                                          ? 1.0f
-                                          : 0.0f,
+                                      body_mark,
+                                      (float)(light_set && p_desc->weapon_pass),
+                                      camera[0],
+                                      camera[1],
+                                      camera[2],
+                                      (float)additive_fog,
                                       (float)(lights_used & 0xFFFFu),
                                       (float)(lights_used >> 16),
                                       0.0f,
                                       0.0f,
                                       (float)p_desc->fog.mix,
-                                      state.two_cycle ? 1.0f : 0.0f,
+                                      (float)(state.two_cycle != 0),
                                       scale_s,
                                       scale_t};
                 memcpy(uniforms + 28, state.prim_color, sizeof(state.prim_color));
@@ -1761,12 +1768,14 @@ static bool gpu_draw(const R_CommandList *commands) {
                     light_set != bound_lights) {
                     /* A frame with no shadow reads white, which is the depth of nothing in the way. */
                     const bool baked = light_set && light_set->linear;
+                    SDL_GPUTexture *shadow = light_set && light_set->tile_count ? shadow_atlas : default_white;
+                    SDL_GPUTexture *bake_light = baked ? resources.textures[light_set->bake_light] : default_white;
                     SDL_GPUSampler *smooth = samplers[R_WRAP_CLAMP][R_WRAP_CLAMP][R_FILTER_LINEAR];
                     const SDL_GPUTextureSamplerBinding bindings[5] = {
                         {.texture = texture, .sampler = sampler},
-                        {.texture = light_set && light_set->tile_count ? shadow_atlas : default_white,
+                        {.texture = shadow,
                          .sampler = samplers[R_WRAP_CLAMP][R_WRAP_CLAMP][R_FILTER_NEAREST]},
-                        {.texture = baked ? resources.textures[light_set->bake_light] : default_white, .sampler = smooth},
+                        {.texture = bake_light, .sampler = smooth},
                         {.texture = baked ? resources.textures[light_set->bake_visibility] : default_white,
                          .sampler = smooth},
                         /* Smooth under every texture filter, or the light would jump at the edge of a texel. */
@@ -1926,9 +1935,9 @@ static bool gpu_read_pixels(unsigned char **out_rgb, uint32_t *out_w, uint32_t *
  * @return The SDL present mode.
  */
 static SDL_GPUPresentMode gpu_present_mode(Sys_PresentMode mode) {
-    return mode == SYS_PRESENT_MAILBOX     ? SDL_GPU_PRESENTMODE_MAILBOX
-           : mode == SYS_PRESENT_IMMEDIATE ? SDL_GPU_PRESENTMODE_IMMEDIATE
-                                           : SDL_GPU_PRESENTMODE_VSYNC;
+    if (mode == SYS_PRESENT_MAILBOX)
+        return SDL_GPU_PRESENTMODE_MAILBOX;
+    return mode == SYS_PRESENT_IMMEDIATE ? SDL_GPU_PRESENTMODE_IMMEDIATE : SDL_GPU_PRESENTMODE_VSYNC;
 }
 
 /**
@@ -1993,14 +2002,15 @@ static bool gpu_present(Sys_PresentMode mode) {
             return Sys_VideoFail("fit the target to the swapchain of an empty size");
         }
         const bool whole = fit.width == width && fit.height == height;
+        const bool exact_size = target_width == fit.width && target_height == fit.height;
+        const SDL_GPUFilter filter = Sys_ScaleLinear(exact_size, sys_world_smooth) ? SDL_GPU_FILTER_LINEAR
+                                                                                  : SDL_GPU_FILTER_NEAREST;
         const SDL_GPUBlitInfo blit = {
             .source = {.texture = color_target, .w = target_width, .h = target_height},
             .destination = {.texture = swapchain, .x = fit.x, .y = fit.y, .w = fit.width, .h = fit.height},
             .load_op = whole ? SDL_GPU_LOADOP_DONT_CARE : SDL_GPU_LOADOP_CLEAR,
             .clear_color = {0.0f, 0.0f, 0.0f, 1.0f},
-            .filter = Sys_ScaleLinear(target_width == fit.width && target_height == fit.height, sys_world_smooth)
-                          ? SDL_GPU_FILTER_LINEAR
-                          : SDL_GPU_FILTER_NEAREST};
+            .filter = filter};
         SDL_BlitGPUTexture(buffer, &blit);
     }
     if (!SDL_SubmitGPUCommandBuffer(buffer))

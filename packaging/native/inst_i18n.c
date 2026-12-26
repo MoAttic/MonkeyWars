@@ -382,9 +382,17 @@ static void read_mark(Cursor *c, InstI18nMark *mark)
             c->bad = true;
             return;
         }
-        int *number = !strcmp(name, "glyph") ? &mark->glyph : !strcmp(name, "from") ? &mark->from :
-                      !strcmp(name, "to") ? &mark->to : !strcmp(name, "word_from") ? &mark->word_from :
-                      !strcmp(name, "word_to") ? &mark->word_to : NULL;
+        int *number = NULL;
+        if (!strcmp(name, "glyph"))
+            number = &mark->glyph;
+        else if (!strcmp(name, "from"))
+            number = &mark->from;
+        else if (!strcmp(name, "to"))
+            number = &mark->to;
+        else if (!strcmp(name, "word_from"))
+            number = &mark->word_from;
+        else if (!strcmp(name, "word_to"))
+            number = &mark->word_to;
         if (number) {
             read_number(c, number);
         } else if (!strcmp(name, "key_word")) {
@@ -657,8 +665,11 @@ static bool table_read(InstI18nRead read, void *context, size_t strings, size_t 
 /* A string the cartridges keep outside the archive: the Expansion Pak screen's prompt. */
 static const char *resident_text(const char *code)
 {
-    return !strcmp(code, "en") ? "PRESS ANY BUTTON" : !strcmp(code, "fr") ? "APPUYEZ SUR UN BOUTON" :
-           !strcmp(code, "it") ? "PREMI UN BOTTONE" : NULL;
+    if (!strcmp(code, "en"))
+        return "PRESS ANY BUTTON";
+    if (!strcmp(code, "fr"))
+        return "APPUYEZ SUR UN BOUTON";
+    return !strcmp(code, "it") ? "PREMI UN BOTTONE" : NULL;
 }
 
 /* The game text of the screen message overlay, which the European carts keep in English and Spanish outside the menu

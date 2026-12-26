@@ -199,7 +199,10 @@ static int slide_doors(MwuiBox *boxes, int n, float shown, MwuiRect whole)
     for (int i = 0; i < n; ++i) {
         const int depth = boxes[i].depth;
         const MwuiNode *node = boxes[i].node;
-        held[depth] = node->hold != MWUI_HOLD_PAGE ? node->hold : depth > 0 ? held[depth - 1] : MWUI_HOLD_CENTRE;
+        if (node->hold != MWUI_HOLD_PAGE)
+            held[depth] = node->hold;
+        else
+            held[depth] = depth > 0 ? held[depth - 1] : MWUI_HOLD_CENTRE;
         if (node->kind == MWUI_PAGE || node->pane || (held[depth] != MWUI_HOLD_LEFT && held[depth] != MWUI_HOLD_RIGHT))
             continue;
         side[kept] = held[depth];
@@ -243,7 +246,9 @@ static MwuiMotion motion_of(const UI_Scene *scene)
     if (scene->root->chrome != 0)
         return MWUI_MOTION_DOORS;
     const MenuGlassKind kind = glass_kind_of(scene->root);
-    return kind == MENU_GLASS_MAIN ? MWUI_MOTION_MAIN : kind == MENU_GLASS_CALM ? MWUI_MOTION_CALM : MWUI_MOTION_SPRING;
+    if (kind == MENU_GLASS_MAIN)
+        return MWUI_MOTION_MAIN;
+    return kind == MENU_GLASS_CALM ? MWUI_MOTION_CALM : MWUI_MOTION_SPRING;
 }
 
 /**
@@ -1376,7 +1381,9 @@ static int draw_wallpaper_open(const UI_Assets *assets, const MoTechRendererApi 
     const MoTechCamera still = {0.0f, 0.0f, 1.0f};
     const int viewport = r->set_viewport(r->self, (MoTechViewport){0, 0, 0, 0});
     const int looked = r->set_camera(r->self, &still);
-    return status != MOTECH_OK ? status : viewport != MOTECH_OK ? viewport : looked;
+    if (status != MOTECH_OK)
+        return status;
+    return viewport != MOTECH_OK ? viewport : looked;
 }
 
 /**
@@ -1400,7 +1407,10 @@ static int draw_bars(const UI_Assets *assets, const MoTechRendererApi *r, const 
         if (!scene->level)
             return MOTECH_ERR_CONTRACT;
         float level = scene->level(scene->user, boxes[i].node->id);
-        level = level < 0.0f ? 0.0f : level > 1.0f ? 1.0f : level;
+        if (level < 0.0f)
+            level = 0.0f;
+        else if (level > 1.0f)
+            level = 1.0f;
         const float bar_h = scene->theme->spacing.row_h * scale * 0.62f;
         const float x1 = boxes[i].rect.x1 - pad, x0 = x1 - track_w;
         const float y0 = (boxes[i].rect.y0 + boxes[i].rect.y1 - bar_h) * 0.5f;
@@ -1515,7 +1525,8 @@ static int draw_softened(void *self, const MoTechQuad *quad)
         const float from = pane->cut[i], to = pane->cut[i + 1];
         if (to <= y0)
             continue;
-        const float a = from > y0 ? from : y0, b = to < y1 ? to : y1;
+        const float a = from > y0 ? from : y0;
+        const float b = to < y1 ? to : y1;
         if (!(b > a))
             continue;
         const int step = i < SOFT_STEPS ? i : 2 * SOFT_STEPS - i;
@@ -1588,7 +1599,9 @@ static int draw_images(const UI_Assets *assets, const MoTechRendererApi *r, cons
     for (int i = 0; i < n; ++i) {
         if (boxes[i].node->kind != MWUI_FILL && boxes[i].node->kind != MWUI_IMAGE)
             continue;
-        const float in = boxes[i].node->late ? late : boxes[i].node->waits ? glass : 1.0f;
+        float in = late;
+        if (!boxes[i].node->late)
+            in = boxes[i].node->waits ? glass : 1.0f;
         if (!(in > 0.0f))
             continue;
         /* The drawing of one node asks its renderer for quads alone, so a layer of a pane takes a copy that cuts them. */
@@ -1804,9 +1817,12 @@ static int emit_line(const UI_Font *font, const MoTechRendererApi *r, const char
     const float h = box.y1 - box.y0, width = measure_cut(font, &cut, h, &spans);
     if (width < 0.0f)
         return MOTECH_ERR_FORMAT;
-    const float left = roundf(align == UI_TEXT_CENTRE  ? (box.x0 + box.x1 - width) * 0.5f
-                              : align == UI_TEXT_RIGHT ? box.x1 - width
-                                                       : box.x0);
+    float start;
+    if (align == UI_TEXT_CENTRE)
+        start = (box.x0 + box.x1 - width) * 0.5f;
+    else
+        start = align == UI_TEXT_RIGHT ? box.x1 - width : box.x0;
+    const float left = roundf(start);
     const float cap_x = left + spans.head + spans.lead, tail_x = cap_x + spans.cap + spans.trail;
     /* a pixel of room past the words: the layout refuses a box a rounding error too narrow */
     int status = UI_TextEmitStyle(font, r, cut.head, (UI_TextBox){left, box.y0, left + spans.head + 1.0f, box.y1},
@@ -1904,9 +1920,11 @@ static int draw_words(const UI_Assets *assets, const MoTechRendererApi *r, const
         const bool pause = scene->backdrop == UI_BACKDROP_PAUSE && !node->plain;
         /* A caption keeps the amber and the font scale of a notice's line, and a plain or thin line its own font. */
         const bool glass = boxes[i].glass && !node->plain && !node->thin && !node->caption;
-        const UI_Font *font = glass                       ? UI_AssetsInkFont(assets)
-                              : node->plain || node->thin ? UI_AssetsPromptFont(assets)
-                                                          : UI_AssetsFont(assets);
+        const UI_Font *font;
+        if (glass)
+            font = UI_AssetsInkFont(assets);
+        else
+            font = node->plain || node->thin ? UI_AssetsPromptFont(assets) : UI_AssetsFont(assets);
         /* Every line draws at the archive's one font scale, as the cartridge draws every page, or in the middle eight tenths
          * of a row too low for it. A line of a notice or of a page is as low as its words, so it has no such middle and takes
          * up to its whole height. */
@@ -1916,14 +1934,17 @@ static int draw_words(const UI_Assets *assets, const MoTechRendererApi *r, const
         const float over = row_h - (float)font->metrics.line_height * font_px * scale;
         const float inset_y = fmaxf(over, node->caption || node->bare || glass ? 0.0f : row_h * 0.20f) * 0.5f;
         const float y0 = rc.y0 + inset_y, y1 = rc.y1 - inset_y;
-        const float x_left = row ? rc.x0 + pad : rc.x0, x_right = row ? rc.x1 - pad : rc.x1;
+        const float x_left = row ? rc.x0 + pad : rc.x0;
+        const float x_right = row ? rc.x1 - pad : rc.x1;
         const float gutter = row ? 4.0f * scale : 0.0f;
-        const char *label_line = node->text_key
-            ? (node->text_key[0] == MWUI_LITERAL_PREFIX ? node->text_key + 1 : scene->text(scene->user, node->text_key))
-            : nullptr;
-        const char *value_line = node->value_key
-            ? (node->value_key[0] == MWUI_LITERAL_PREFIX ? node->value_key + 1 : scene->text(scene->user, node->value_key))
-            : nullptr;
+        const char *label_line = nullptr;
+        if (node->text_key)
+            label_line = node->text_key[0] == MWUI_LITERAL_PREFIX ? node->text_key + 1
+                                                                : scene->text(scene->user, node->text_key);
+        const char *value_line = nullptr;
+        if (node->value_key)
+            value_line = node->value_key[0] == MWUI_LITERAL_PREFIX ? node->value_key + 1
+                                                                 : scene->text(scene->user, node->value_key);
         if (node->text_key && !label_line)
             return MOTECH_ERR_NOT_FOUND;
         if (node->value_key && !value_line)
@@ -1964,15 +1985,19 @@ static int draw_words(const UI_Assets *assets, const MoTechRendererApi *r, const
         } else if (boxes[i].focusable || node->disabled || (node->bare && node->id != 0)) {
             /* A bare label with the id of a row is a part of that row and lights up with it. */
             const bool focused = node->id != 0 && node->id == scene->focus_id;
-            color = color_of(scene->theme->color[node->disabled && !node->undimmed ? MWUI_COLOR_ROW_DISABLED
-                                                 : focused && !node->disabled      ? MWUI_COLOR_ROW_FOCUS
-                                                                                   : MWUI_COLOR_ROW]);
+            int color_index;
+            if (node->disabled && !node->undimmed)
+                color_index = MWUI_COLOR_ROW_DISABLED;
+            else
+                color_index = focused && !node->disabled ? MWUI_COLOR_ROW_FOCUS : MWUI_COLOR_ROW;
+            color = color_of(scene->theme->color[color_index]);
         }
         if (glass) {
             const bool focused = node->id != 0 && node->id == scene->focus_id;
-            color = color_of(scene->theme->color[node->disabled ? MWUI_COLOR_GLASS_TEXT_DISABLED
-                                                 : focused      ? MWUI_COLOR_GLASS_TEXT_FOCUS
-                                                                : MWUI_COLOR_GLASS_TEXT]);
+            int color_index = MWUI_COLOR_GLASS_TEXT_DISABLED;
+            if (!node->disabled)
+                color_index = focused ? MWUI_COLOR_GLASS_TEXT_FOCUS : MWUI_COLOR_GLASS_TEXT;
+            color = color_of(scene->theme->color[color_index]);
         }
         if (node->plain) {
             float fade = (scene->level && node->id != 0) ? scene->level(scene->user, node->id) : 1.0f;
@@ -1997,8 +2022,11 @@ static int draw_words(const UI_Assets *assets, const MoTechRendererApi *r, const
             UI_TextBox box;
             UI_TextAlign align;
             if (part == 0) {
-                const float lx1 = meter ? fmaxf(x_left + scale, mid - 2.0f * gutter - meter_vw)
-                                  : row ? fmaxf(x_left + scale, mid - gutter) : x_right;
+                float lx1;
+                if (meter)
+                    lx1 = fmaxf(x_left + scale, mid - 2.0f * gutter - meter_vw);
+                else
+                    lx1 = row ? fmaxf(x_left + scale, mid - gutter) : x_right;
                 box = (UI_TextBox){x_left, y0, lx1, y1};
                 align = !row && !node->lead &&
                                 (node->kind == MWUI_LABEL || node->kind == MWUI_BUTTON || node->kind == MWUI_TABS)
@@ -2008,10 +2036,10 @@ static int draw_words(const UI_Assets *assets, const MoTechRendererApi *r, const
                     box.x0 += k_ink_trail * 0.5f * font_px * scale;
                     box.x1 += k_ink_trail * 0.5f * font_px * scale;
                 }
-                if (node->align != MWUI_ALIGN_AUTO)
-                    align = node->align == MWUI_ALIGN_LEFT    ? UI_TEXT_LEFT
-                            : node->align == MWUI_ALIGN_RIGHT ? UI_TEXT_RIGHT
-                                                              : UI_TEXT_CENTRE;
+                if (node->align == MWUI_ALIGN_LEFT)
+                    align = UI_TEXT_LEFT;
+                else if (node->align != MWUI_ALIGN_AUTO)
+                    align = node->align == MWUI_ALIGN_RIGHT ? UI_TEXT_RIGHT : UI_TEXT_CENTRE;
             } else if (meter) { /* the level reads in the gap before the track, flush against it */
                 box = (UI_TextBox){fmaxf(x_left + scale, mid - gutter - meter_vw), y0, mid - gutter, y1};
                 align = UI_TEXT_RIGHT;

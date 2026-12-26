@@ -318,7 +318,8 @@ static void bit_set(LevelBytes *out, uint32_t bits, bool ones_after_first) {
 static const char *add_bit_sets(MoTechVfs *vfs, int group, const uint8_t *data, size_t size, LevelBytes *out,
                                 char *why, size_t capacity) {
     LevelBytes top[2] = {0}, grown = {0};
-    const uint32_t children = group == 6 ? 2 : 1, sets = group == 6 ? 3 : 1;
+    const uint32_t children = group == 6 ? 2 : 1;
+    const uint32_t sets = group == 6 ? 3 : 1;
     const uint32_t end = level_end();
     if (split(data, size, top, 2) != (int)children) return "is damaged";
     LevelBytes *levels = calloc(end, sizeof *levels);
@@ -451,7 +452,10 @@ int LevelRoot_Extend(MoTechVfs *vfs, int group, void **bytes, size_t *size, char
         fault = add_definitions(vfs, *bytes, *size, &out, inner, sizeof inner);
     } else if (group == 5) {
         LevelBytes *levels = calloc(end, sizeof *levels);
-        fault = !levels ? "no memory" : split(*bytes, *size, levels, PACK_LEVEL_FIRST) < 0 ? "is damaged" : nullptr;
+        if (!levels)
+            fault = "no memory";
+        else
+            fault = split(*bytes, *size, levels, PACK_LEVEL_FIRST) < 0 ? "is damaged" : nullptr;
         if (!fault) Level_Directory(&out, levels, end);
         free(levels);
     } else if (group == 8) {

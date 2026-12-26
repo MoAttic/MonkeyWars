@@ -44,7 +44,8 @@ static s32 onscrn_format_frame_rate(s32 rate, u8 *out) {
     u8 digits[8];
     s32 n = 0;
     s32 i = 0;
-    s32 value = rate < 0 ? 0 : (rate > 9999 ? 9999 : rate);
+    const s32 nonnegative = rate < 0 ? 0 : rate;
+    s32 value = nonnegative > 9999 ? 9999 : nonnegative;
 
     do {
         digits[n++] = (u8)('0' + (value % 10));

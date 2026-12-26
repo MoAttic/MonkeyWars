@@ -150,9 +150,13 @@ void Player_DrawPulsingMenuSprite(MenuBuildEntry *spriteState, CItemInfo *captio
             break;
         }
         g_multiplayerItemRenderState = fontInfo->kind;
-        OnScreen_SetTextColors(red > 255 ? 255 : red, green > 255 ? 255 : green, blue > 255 ? 255 : blue,
-                               shadowRed > 255 ? 255 : shadowRed, shadowGreen > 255 ? 255 : shadowGreen,
-                               shadowBlue > 255 ? 255 : shadowBlue);
+        if (red > 255) red = 255;
+        if (green > 255) green = 255;
+        if (blue > 255) blue = 255;
+        if (shadowRed > 255) shadowRed = 255;
+        if (shadowGreen > 255) shadowGreen = 255;
+        if (shadowBlue > 255) shadowBlue = 255;
+        OnScreen_SetTextColors(red, green, blue, shadowRed, shadowGreen, shadowBlue);
         OnScreen_SetTextScale(fontInfo->scaleX * (f32)g_hudReferenceViewportWidth * HUD_PER_REF_W,
                               fontInfo->scaleY * (f32)g_hudReferenceViewportHeight * HUD_PER_REF_H);
         Onscrn_DrawText(prompt, centerX, textTop, Player_RespawnPromptAlpha(amount), 1,

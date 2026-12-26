@@ -403,7 +403,9 @@ int inst_al_book(const uint8_t *ctl, int32_t len, uint32_t offset, int32_t *orde
  */
 static int16_t sat(int32_t x)
 {
-    return (int16_t)(x > 32767 ? 32767 : x < -32768 ? -32768 : x);
+    if (x > 32767)
+        return 32767;
+    return (int16_t)(x < -32768 ? -32768 : x);
 }
 
 /**

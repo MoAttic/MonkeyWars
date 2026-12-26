@@ -836,9 +836,11 @@ int Options_RowAdjust(const OptRow *row, int delta) {
         const int entries = output_count(row);
         const int at = output_index(row, var->string);
         /* A setting that is no entry, such as a device unplugged since, turns to the first one. */
-        const int next = row->kind == OPT_ROW_RESOLUTION ? size_next(delta)
-                         : at < 0                        ? 0
-                                                         : (at + delta + entries) % entries;
+        int next;
+        if (row->kind == OPT_ROW_RESOLUTION)
+            next = size_next(delta);
+        else
+            next = at < 0 ? 0 : (at + delta + entries) % entries;
         return next < 0 ? MOTECH_ERR_INVALID : output_store(row, next);
     }
     if (row->kind == OPT_ROW_RANGE) {
@@ -846,7 +848,10 @@ int Options_RowAdjust(const OptRow *row, int delta) {
         if (!parse_whole(var->string, &number))
             return MOTECH_ERR_INVALID;
         number += (long)delta * row->step;
-        number = number < row->min ? row->min : number > row->max ? row->max : number;
+        if (number < row->min)
+            number = row->min;
+        else if (number > row->max)
+            number = row->max;
         snprintf(text, sizeof text, "%ld", number);
         return row_store(row, text);
     }
@@ -859,9 +864,13 @@ int Options_RowAdjust(const OptRow *row, int delta) {
     /* A choice cvar that holds no choice yet starts at its first label. */
     if (index < 0)
         index = 0;
-    else if (row->bar)
-        index = index + delta < 0 ? 0 : index + delta >= count ? count - 1 : index + delta;
-    else
+    else if (row->bar) {
+        index += delta;
+        if (index < 0)
+            index = 0;
+        else if (index >= count)
+            index = count - 1;
+    } else
         index = (index + delta + count) % count;
     if (row->values)
         return row_store(row, row->values[index]);
@@ -992,7 +1001,10 @@ const MwuiNode *Options_PageBuild(const OptPage *page, int *focus_id) {
         case OPT_ROW_SYNC:
         case OPT_ROW_MONITOR:
         case OPT_ROW_AUDIO:
-            node->kind = row->preset ? MWUI_BUTTON : row->bar ? MWUI_SLIDER : MWUI_CHOICE;
+            if (row->preset)
+                node->kind = MWUI_BUTTON;
+            else
+                node->kind = row->bar ? MWUI_SLIDER : MWUI_CHOICE;
             node->value_key = row->preset ? nullptr : built->vkey[i];
             break;
         default:
@@ -1006,10 +1018,15 @@ const MwuiNode *Options_PageBuild(const OptPage *page, int *focus_id) {
         keep = keep || node->id == kept;
     }
     built->root = (MwuiNode){.kind = MWUI_PANEL, .min_w = page->min_w, .children = built->kids, .child_count = written};
-    if (focus_id)
-        *focus_id = keep                  ? kept
-                    : page->start_on_back ? last
-                    : first               ? first
-                                          : (page->tab_count > 0 ? OPT_TAB_ID : 0);
+    if (focus_id) {
+        if (keep)
+            *focus_id = kept;
+        else if (page->start_on_back)
+            *focus_id = last;
+        else if (first)
+            *focus_id = first;
+        else
+            *focus_id = page->tab_count > 0 ? OPT_TAB_ID : 0;
+    }
     return &built->root;
 }

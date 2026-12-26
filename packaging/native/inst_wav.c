@@ -70,7 +70,9 @@ int inst_wav_write(const uint8_t *adpcm, size_t frames, const int16_t *book, int
 /* ---- the encoder: the cheapest frame that the decoder turns back into the nearest samples ---- */
 
 static int16_t sat(int32_t x) {
-    return (int16_t)(x > 32767 ? 32767 : x < -32768 ? -32768 : x);
+    if (x > 32767)
+        return 32767;
+    return (int16_t)(x < -32768 ? -32768 : x);
 }
 
 /* One half frame of eight samples, as the decoder makes them, choosing each residual nibble that

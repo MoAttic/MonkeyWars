@@ -145,9 +145,10 @@ bool Sys_FirstRunPromptRom(const char *user_dir, const char *initial_notice, Sys
     if (initial_notice && initial_notice[0]) Sys_PrepackAscii(notice, sizeof notice, initial_notice);
 
     for (;;) {
+        const char *detail = folder[0] ? folder : nullptr;
         const SysPrepackScreen screen = {
             .rom_loader = true,
-            .detail = folder[0] ? folder : nullptr,
+            .detail = detail,
             .notice = notice[0] ? notice : nullptr,
             .hint = "Enter, click or A to select    Esc or B to quit",
         };

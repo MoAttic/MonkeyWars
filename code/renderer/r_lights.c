@@ -46,7 +46,9 @@ int R_LightsTailFrames(int age_frames)
 
 static float clampf(float v, float lo, float hi)
 {
-    return v < lo ? lo : (v > hi ? hi : v);
+    if (v < lo)
+        return lo;
+    return v > hi ? hi : v;
 }
 
 /* The light's illuminance at the camera (the budget model in r_lights.h). */
@@ -190,13 +192,16 @@ int R_LightsPropLighting(void)
 
 int R_LightsClampMode(int mode)
 {
-    return mode < R_LIGHT_MODE_AUTHENTIC ? R_LIGHT_MODE_AUTHENTIC
-         : (mode > R_LIGHT_MODE_DYNAMIC ? R_LIGHT_MODE_DYNAMIC : mode);
+    if (mode < R_LIGHT_MODE_AUTHENTIC)
+        return R_LIGHT_MODE_AUTHENTIC;
+    return mode > R_LIGHT_MODE_DYNAMIC ? R_LIGHT_MODE_DYNAMIC : mode;
 }
 
 int R_LightsClampShadowQuality(int quality)
 {
-    return quality < R_SHADOW_OFF ? R_SHADOW_OFF : (quality > R_SHADOW_HIGH ? R_SHADOW_HIGH : quality);
+    if (quality < R_SHADOW_OFF)
+        return R_SHADOW_OFF;
+    return quality > R_SHADOW_HIGH ? R_SHADOW_HIGH : quality;
 }
 
 void R_LightsSetBumpMaps(int on)

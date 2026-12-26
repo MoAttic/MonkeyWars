@@ -164,7 +164,10 @@ static void read_rules(MatchOptions *options) {
         options->rule_kind[i] = ruled ? mode->rules[i].kind : 0;
     }
     G_TeamsFollow();
-    options->mode = mode ? mode->title : type >= 0 && type <= MATCH_TYPE_TEAM_BLOOD_LUST ? k_type_words[type] : nullptr;
+    if (mode)
+        options->mode = mode->title;
+    else
+        options->mode = type >= 0 && type <= MATCH_TYPE_TEAM_BLOOD_LUST ? k_type_words[type] : nullptr;
     options->modes = arena_types(types);
     options->team_row = mode && (mode->traits & MOTECH_GAME_TRAIT_TEAMS) != 0;
     options->teams = options->team_row ? G_TeamsCount() : 0;

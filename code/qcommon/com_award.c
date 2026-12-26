@@ -79,8 +79,13 @@ static bool parse_mask(const char *text, uint64_t *out) {
         text += 2;
     for (; text[digits]; ++digits) {
         const char c = text[digits];
-        const int digit = c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10
-                        : c >= 'A' && c <= 'F' ? c - 'A' + 10 : -1;
+        int digit;
+        if (c >= '0' && c <= '9')
+            digit = c - '0';
+        else if (c >= 'a' && c <= 'f')
+            digit = c - 'a' + 10;
+        else
+            digit = c >= 'A' && c <= 'F' ? c - 'A' + 10 : -1;
         if (digit < 0 || digits >= 16)
             return false;
         value = value << 4U | (uint64_t)digit;

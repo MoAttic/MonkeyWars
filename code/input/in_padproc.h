@@ -93,7 +93,8 @@ static inline IN_PadVec IN_PadprocStick(float x, float y, float dead, float oute
         const float ax = fabsf(x), ay = fabsf(y);
         const float vx = IN_PadprocCurve(IN_PadprocRescale(ax > 1.0f ? 1.0f : ax, dead, outer), curve);
         const float vy = IN_PadprocCurve(IN_PadprocRescale(ay > 1.0f ? 1.0f : ay, dead, outer), curve);
-        return (IN_PadVec){x < 0 ? -vx : vx, y < 0 ? -vy : vy};
+        const float signed_x = x < 0 ? -vx : vx;
+        return (IN_PadVec){signed_x, y < 0 ? -vy : vy};
     }
     const float length = sqrtf(x * x + y * y);
     if (length <= 0.0f) return (IN_PadVec){0.0f, 0.0f};

@@ -391,10 +391,10 @@ int G_TrialsCatalog(TrialsCatalog *catalog) {
     for (int i = 0; i < TRIALS_LEVEL_COUNT; i++) {
         const s32 *next = g_trialCatalogueStages[i].neighbors;
         /* An open stage is drawn whatever the presets say: the cursor may stand on it. */
-        catalog->stage[i] = Defs_TestBit(map->owned, i) ? all || Defs_TestBit(finished, i) ? TRIAL_STAGE_FINISHED
-                                                                                           : TRIAL_STAGE_PENDING
-                            : drawn[i]                  ? TRIAL_STAGE_SHUT
-                                                        : TRIAL_STAGE_HIDDEN;
+        if (Defs_TestBit(map->owned, i))
+            catalog->stage[i] = all || Defs_TestBit(finished, i) ? TRIAL_STAGE_FINISHED : TRIAL_STAGE_PENDING;
+        else
+            catalog->stage[i] = drawn[i] ? TRIAL_STAGE_SHUT : TRIAL_STAGE_HIDDEN;
         catalog->next[i] = (TrialNeighbours){next[STAGE_RIGHT], next[STAGE_LEFT], next[STAGE_UP], next[STAGE_DOWN]};
     }
     int seats[TRIALS_FIGHTERS];

@@ -129,9 +129,9 @@ int G_PauseSweepTo(int page) {
         return MOTECH_OK;
     }
     /* A notice's start is a trial's while a trial mode stands, as its arena view reads it. */
-    const MenuSweep sweep = page != NO_PAGE                                              ? MENU_SWEEP_PAUSE
-                            : !s_quickmatch_start && g_gameSettings.controllerMode != 0 ? MENU_SWEEP_TRIALS
-                                                                                        : MENU_SWEEP_MATCH;
+    MenuSweep sweep = MENU_SWEEP_PAUSE;
+    if (page == NO_PAGE)
+        sweep = !s_quickmatch_start && g_gameSettings.controllerMode != 0 ? MENU_SWEEP_TRIALS : MENU_SWEEP_MATCH;
     const int status = wipe_start(sweep);
     if (status == MOTECH_OK) {
         s_wipe_page = page;

@@ -108,8 +108,9 @@ void Sys_CrashSetStage(const char *(*stage)(void)) { g_stage = stage; }
 
 static void abort_hang(void) {
     const char *stage = g_stage ? g_stage() : NULL;
+    const char *prefix = stage ? ", the video path is in: " : "";
     (void)fprintf(stderr, "crash: hang: no frame completed for %u seconds%s%s\n", g_hang_seconds,
-            stage ? ", the video path is in: " : "", stage ? stage : "");
+            prefix, stage ? stage : "");
 #if !defined(_WIN32)
     if (g_frame_thread_known && pthread_kill(g_frame_thread, SIGABRT) == 0)
         return;
@@ -270,7 +271,8 @@ static void put_field(CrashField *field, const char *label, const char *value) {
 
 void Sys_CrashSetGraphics(const char *sdl_driver, const char *gpu_renderer) {
     char text[512];
-    (void)snprintf(text, sizeof text, "SDL=%s GPU=%s", sdl_driver && sdl_driver[0] ? sdl_driver : "(none)",
+    const char *driver = sdl_driver && sdl_driver[0] ? sdl_driver : "(none)";
+    (void)snprintf(text, sizeof text, "SDL=%s GPU=%s", driver,
              gpu_renderer && gpu_renderer[0] ? gpu_renderer : "(unknown)");
     put_field(&g_graphics, "graphics", text);
 }
@@ -324,7 +326,11 @@ static void dump_cvar(void *user, const MoTechCvar *cvar) {
         return;
     /* An empty archived value is a setting the player never chose (the game settings): the game's own value plays, so
      * say that rather than print nothing. */
-    const char *shown = secret_name(cvar->name) ? "<REDACTED>" : cvar->string[0] ? cvar->string : "<default>";
+    const char *shown;
+    if (secret_name(cvar->name))
+        shown = "<REDACTED>";
+    else
+        shown = cvar->string[0] ? cvar->string : "<default>";
     const int n = snprintf(dump->output + dump->used, dump->capacity - dump->used, "%s = %s\n", cvar->name, shown);
     if (n < 0 || (size_t)n >= dump->capacity - dump->used) {
         dump->output[dump->used] = '\0';

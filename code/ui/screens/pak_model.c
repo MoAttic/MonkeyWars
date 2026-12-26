@@ -610,7 +610,9 @@ PakOption Pak_Option(int profile)
     if (state.profile_names[profile][0] == 0)
         return PAK_OPTION_CREATE;
     const PakOption shown = state.focus == PAK_ID_PROFILE + profile ? state.option : PAK_OPTION_FIRST;
-    return shown == PAK_OPTION_FIRST ? (state.trials ? PAK_OPTION_LOAD : PAK_OPTION_RENAME) : shown;
+    if (shown != PAK_OPTION_FIRST)
+        return shown;
+    return state.trials ? PAK_OPTION_LOAD : PAK_OPTION_RENAME;
 }
 
 /**

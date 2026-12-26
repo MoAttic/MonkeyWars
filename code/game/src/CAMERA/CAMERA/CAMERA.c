@@ -222,7 +222,8 @@ void Camera_SeatSurfaceSet(int seat, int window, float width, float height) {
         (window != 0 && !(width > 0.0f && height > 0.0f && width <= (float)INT16_MAX && height <= (float)INT16_MAX))) {
         G_Fatal("seat %d refuses the surface of window %d size %gx%g", seat, window, width, height);
     }
-    s_seatSurfaces[seat] = (Com_SplitSeatSurface){window, window ? width : 0.0f, window ? height : 0.0f};
+    const f32 surfaceWidth = window ? width : 0.0f;
+    s_seatSurfaces[seat] = (Com_SplitSeatSurface){window, surfaceWidth, window ? height : 0.0f};
 }
 static CameraHudSlot s_hudSlots[CAMERA_HUD_SLOTS];
 static const float k_identityModelview[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
@@ -513,27 +514,13 @@ found:
 
     /* Clamp the interpolated channels to [0, 255] and the scalar to [0, 995]. */
     for (i = 0; i < 4; i++) {
-        self->color[i] = (u32)(
-            (255.0f < ((f32)self->secondaryColor[i] +
-                       k * ((f32)target[i] - (f32)self->secondaryColor[i]))
-                 ? 255.0f
-                 : ((f32)self->secondaryColor[i] +
-                    k * ((f32)target[i] - (f32)self->secondaryColor[i]))) < 0.0f
-                ? 0.0f
-                : (255.0f < ((f32)self->secondaryColor[i] +
-                             k * ((f32)target[i] - (f32)self->secondaryColor[i]))
-                       ? 255.0f
-                       : ((f32)self->secondaryColor[i] +
-                          k * ((f32)target[i] - (f32)self->secondaryColor[i]))));
+        const f32 channel = (f32)self->secondaryColor[i] + k * ((f32)target[i] - (f32)self->secondaryColor[i]);
+        const f32 bounded = 255.0f < channel ? 255.0f : channel;
+        self->color[i] = (u32)(bounded < 0.0f ? 0.0f : bounded);
     }
-    self->fogNear = (s32)(u32)(
-        (995.0f < ((f32)self->previousFogNear + k * ((f32)endN - (f32)self->previousFogNear))
-             ? 995.0f
-             : ((f32)self->previousFogNear + k * ((f32)endN - (f32)self->previousFogNear))) < 0.0f
-            ? 0.0f
-            : (995.0f < ((f32)self->previousFogNear + k * ((f32)endN - (f32)self->previousFogNear))
-                   ? 995.0f
-                   : ((f32)self->previousFogNear + k * ((f32)endN - (f32)self->previousFogNear))));
+    const f32 fogNear = (f32)self->previousFogNear + k * ((f32)endN - (f32)self->previousFogNear);
+    const f32 boundedNear = 995.0f < fogNear ? 995.0f : fogNear;
+    self->fogNear = (s32)(u32)(boundedNear < 0.0f ? 0.0f : boundedNear);
 
     if (self->zoomBlend > 0.0f) {
         endA += self->zoomBlend * 1024.0f;

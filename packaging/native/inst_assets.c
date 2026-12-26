@@ -179,11 +179,14 @@ static int payload_path_as(char *out, size_t capacity, const char *folder, const
 
 /* The file of a payload: a PNG, a WAV for an ADPCM sample, a MIDI file for a song's sequence, else raw bytes. */
 static int payload_path(char *out, size_t capacity, const char *folder, const char *kind, size_t ordinal) {
-    return payload_path_as(out, capacity, folder, kind, ordinal,
-                           !strcmp(kind, "image")      ? "png"
-                           : !strcmp(kind, "adpcm")    ? "wav"
-                           : !strcmp(kind, "sequence") ? "mid"
-                                                       : "bin");
+    const char *extension;
+    if (!strcmp(kind, "image"))
+        extension = "png";
+    else if (!strcmp(kind, "adpcm"))
+        extension = "wav";
+    else
+        extension = !strcmp(kind, "sequence") ? "mid" : "bin";
+    return payload_path_as(out, capacity, folder, kind, ordinal, extension);
 }
 
 static const char *media_dir(const InstPackSlice *slice) {
@@ -722,9 +725,12 @@ static int member_read_span(const InstPackMember *member, size_t within, uint8_t
         memcpy(out, member->data + within, size);
         return 0;
     }
-    if (!member->segments)
-        return !size ? 0 : member->has_fd ? fd_read_at(member->fd, within, out, size)
-                                           : file_part(member->path, within, out, size);
+    if (!member->segments) {
+        if (!size)
+            return 0;
+        return member->has_fd ? fd_read_at(member->fd, within, out, size)
+                              : file_part(member->path, within, out, size);
+    }
     for (size_t i = 0; i < member->segment_count && size; ++i) {
         const InstPackSegment *segment = &member->segments[i];
         if (within >= segment->start + segment->size)
@@ -1944,7 +1950,9 @@ static void fail_point(const char *point, uint64_t written) {
 #endif
 
 static const char *game_id_of(const InstGame *game) {
-    return (game && game->game_id && game->game_id[0]) ? game->game_id : (game && game->game ? game->game : "ragewars");
+    if (game && game->game_id && game->game_id[0])
+        return game->game_id;
+    return game && game->game ? game->game : "ragewars";
 }
 
 /* Cleans stale .*.pk3.tmp.<pid> files from dead processes under <user>/games/<game_id>/. */
@@ -1983,7 +1991,8 @@ static void extracted_line(char *out, size_t capacity, const InstGame *game, con
     struct tm tm;
     if (gmtime_r(&now, &tm))
         strftime(when, sizeof when, "%Y-%m-%dT%H:%M:%SZ", &tm);
-    snprintf(out, capacity, "%s%s%s %s", recipe ? recipe->version : "", recipe ? " " : "", when, game->version);
+    const char *version = recipe ? recipe->version : "";
+    snprintf(out, capacity, "%s%s%s %s", version, recipe ? " " : "", when, game->version);
 }
 
 /* True when the pack line names the recipe's current pack version. */

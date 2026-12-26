@@ -127,7 +127,10 @@ void GameObject_ApplyMaterialCurrents(LevelActor *actor, HorizontalMovementSurfa
         v10.z = 0.0f;
     }
     currentBlend = (f32) material->strength * g_materialCurrentStrengthScales[0] * g_frameElapsedTime;
-    currentBlend = ((currentBlend < 0.0f ? 0.0f : currentBlend) > 1.0f ? 1.0f : (currentBlend < 0.0f ? 0.0f : currentBlend));
+    if (currentBlend < 0.0f)
+        currentBlend = 0.0f;
+    else if (currentBlend > 1.0f)
+        currentBlend = 1.0f;
     actorCurrent=&actor->motionAngles;
     Graphu64_InterpolateVector(actorCurrent, currentBlend, actorCurrent, &v10);
     movement->x = (f32) (movement->x + actor->motionAngles.x);

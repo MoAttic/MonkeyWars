@@ -66,10 +66,11 @@ static bool visible(const float clip[16], float far, const float low[3], const f
         0x7Fu; /* one bit for each half space that every corner so far lies outside of */
     for (int corner = 0; corner < 8 && outside; ++corner) {
         float v[4];
+        const float x = (unsigned)corner & 1U ? high[0] : low[0];
+        const float y = (unsigned)corner & 2U ? high[1] : low[1];
+        const float z = (unsigned)corner & 4U ? high[2] : low[2];
         for (int row = 0; row < 4; ++row)
-            v[row] = clip[row] * ((unsigned)corner & 1U ? high[0] : low[0]) +
-                     clip[4 + row] * ((unsigned)corner & 2U ? high[1] : low[1]) +
-                     clip[8 + row] * ((unsigned)corner & 4U ? high[2] : low[2]) + clip[12 + row];
+            v[row] = clip[row] * x + clip[4 + row] * y + clip[8 + row] * z + clip[12 + row];
         unsigned here = v[3] > far ? 0x40u : 0u;
         for (int axis = 0; axis < 3; ++axis) {
             if (v[axis] < -v[3])

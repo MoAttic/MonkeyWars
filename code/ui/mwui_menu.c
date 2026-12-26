@@ -90,8 +90,10 @@ static Border border_of(const MwuiNode *n, const MwuiTheme *theme, float scale)
         return b;
     /* A node may keep its own pad across, then a skin its own: 0 on an axis takes the theme's. */
     const MwuiSkinPad own = theme->skin_pad[skin];
-    const float pad_x = (n->pad_x > 0.0f ? n->pad_x : own.x > 0.0f ? own.x : theme->spacing.pad) * scale;
-    const float pad_y = (n->pad_y > 0.0f ? n->pad_y : own.y > 0.0f ? own.y : theme->spacing.pad) * scale;
+    const float skin_x = own.x > 0.0f ? own.x : theme->spacing.pad;
+    const float skin_y = own.y > 0.0f ? own.y : theme->spacing.pad;
+    const float pad_x = (n->pad_x > 0.0f ? n->pad_x : skin_x) * scale;
+    const float pad_y = (n->pad_y > 0.0f ? n->pad_y : skin_y) * scale;
     const float cell = mwui_skin_texel(spec) * scale; /* window pixels a source texel covers */
     b.l = (float)spec->inset_left * cell + pad_x;
     b.r = (float)spec->inset_right * cell + pad_x;
@@ -114,7 +116,9 @@ static int is_free_panel(const MwuiNode *parent, const MwuiNode *child)
 static float panel_band(const MwuiTheme *theme, float scale, float w)
 {
     const float lo = theme->spacing.panel_min_w * scale, hi = theme->spacing.panel_max_w * scale;
-    return w < lo ? lo : w > hi ? hi : w;
+    if (w < lo)
+        return lo;
+    return w > hi ? hi : w;
 }
 
 float mwui_panel_cross(const MwuiNode *panel, const MwuiTheme *theme, float scale, float measured, float box)
@@ -246,8 +250,12 @@ static MwuiCells held_cells(float columns, MwuiCells cells, MwuiHold hold)
     const float wider = columns - (float)MWUI_PAGE_COLUMNS;
     const int left = hold == MWUI_HOLD_LEFT || hold == MWUI_HOLD_SPAN || hold == MWUI_HOLD_LEFT_CENTRE;
     const int right = hold == MWUI_HOLD_RIGHT || hold == MWUI_HOLD_SPAN || hold == MWUI_HOLD_CENTRE_RIGHT;
-    const float x0 = left ? 0.0f : hold == MWUI_HOLD_RIGHT ? wider : wider * 0.5f;
-    const float x1 = right ? wider : hold == MWUI_HOLD_LEFT ? 0.0f : wider * 0.5f;
+    float x0 = 0.0f;
+    if (!left)
+        x0 = hold == MWUI_HOLD_RIGHT ? wider : wider * 0.5f;
+    float x1 = wider;
+    if (!right)
+        x1 = hold == MWUI_HOLD_LEFT ? 0.0f : wider * 0.5f;
     return (MwuiCells){cells.x + x0, cells.y, cells.w + x1 - x0, cells.h};
 }
 
@@ -290,14 +298,18 @@ static void place(Solve *s, const MwuiNode *n, MwuiRect rect, int depth, PageHol
     if (!is_container(n))
         return;
     if (n->kind == MWUI_PAGE) {
-        const PageHold here = {n->square ? n->square : page.square, n->hold != MWUI_HOLD_PAGE ? n->hold : page.hold};
+        PageHold here = page;
+        if (n->square)
+            here.square = n->square;
+        if (n->hold != MWUI_HOLD_PAGE)
+            here.hold = n->hold;
         for (int i = 0; i < n->child_count; i++) {
             const MwuiNode *child = &n->children[i];
-            place(s, child,
-                  child->kind == MWUI_PAGE ? rect
-                  : here.square            ? square_child(rect, here.square, child, here.hold)
-                                           : mwui_page_box(rect, child->cells),
-                  depth + 1, here);
+            MwuiRect child_rect = rect;
+            if (child->kind != MWUI_PAGE)
+                child_rect = here.square ? square_child(rect, here.square, child, here.hold)
+                                         : mwui_page_box(rect, child->cells);
+            place(s, child, child_rect, depth + 1, here);
         }
         return;
     }
@@ -318,7 +330,8 @@ static void place(Solve *s, const MwuiNode *n, MwuiRect rect, int depth, PageHol
             const int column = i % cols, row = i / cols;
             const float x = in.x0 + (float)column * (cell_w + gap_x);
             const float y = in.y0 + (float)row * (cell_h + gap_y);
-            place(s, &n->children[i], (MwuiRect){x, y, x + (cell_w > 0.0f ? cell_w : 0.0f), y + (cell_h > 0.0f ? cell_h : 0.0f)},
+            const float right_edge = x + (cell_w > 0.0f ? cell_w : 0.0f);
+            place(s, &n->children[i], (MwuiRect){x, y, right_edge, y + (cell_h > 0.0f ? cell_h : 0.0f)},
                   depth + 1, page);
         }
         return;
@@ -499,8 +512,13 @@ int mwui_focus_step(const MwuiBox *boxes, int count, int current, MwuiDir dir)
         return mwui_focus_first(boxes, count);
     if (from->node->step) {
         const MwuiStep *step = from->node->step;
-        const int next = dir == MWUI_DIR_RIGHT ? step->right : dir == MWUI_DIR_LEFT ? step->left
-                         : dir == MWUI_DIR_UP  ? step->up    : step->down;
+        int next;
+        if (dir == MWUI_DIR_RIGHT)
+            next = step->right;
+        else if (dir == MWUI_DIR_LEFT)
+            next = step->left;
+        else
+            next = dir == MWUI_DIR_UP ? step->up : step->down;
         for (int i = 0; next != 0 && i < count; i++)
             if (boxes[i].focusable && boxes[i].node->id == next)
                 return next;

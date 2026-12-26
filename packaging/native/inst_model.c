@@ -117,7 +117,8 @@ static int32_t add_vertex(Mesh *m, const uint8_t *record, uint16_t bone, const i
     InstGlbVertex *v = &m->vertices[m->vertex_count];
     *v = (InstGlbVertex){0};
     for (int k = 0; k < 3; ++k) v->position[k] = (float)(int16_t)be16(record + 2 * k);
-    const int16_t s = st ? st[0] : (int16_t)be16(record + 8), t = st ? st[1] : (int16_t)be16(record + 10);
+    const int16_t s = st ? st[0] : (int16_t)be16(record + 8);
+    const int16_t t = st ? st[1] : (int16_t)be16(record + 10);
     v->uv[0] = inst_uv_coord(s, scale_s, tex_w);
     v->uv[1] = inst_uv_coord(t, scale_t, tex_h);
     inst_model_vertex_look(record, flags, v->color, v->normal);

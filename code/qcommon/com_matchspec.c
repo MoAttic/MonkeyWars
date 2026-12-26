@@ -523,7 +523,8 @@ bool Com_MatchSpecParse(Com_MatchSpec *spec, const char *text, char *err, size_t
             ++k;
         if (!equals || k == KEYS || seen[k]) {
             const size_t token = (size_t)(p - start);
-            return refuse(err, err_size, "%s: \"%.*s\"", !equals || k == KEYS ? "not a match seed" : "seed given twice",
+            const char *reason = !equals || k == KEYS ? "not a match seed" : "seed given twice";
+            return refuse(err, err_size, "%s: \"%.*s\"", reason,
                           token > INT_MAX ? INT_MAX : (int)token, start);
         }
         seen[k] = true;

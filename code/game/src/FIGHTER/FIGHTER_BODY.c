@@ -439,7 +439,9 @@ static void plant_feet(Seat *seat) {
 
 static float share_of(float speed) {
     const float share = speed / g_playerGroundMovementParameters.speedLimit;
-    return share < -1.0f ? -1.0f : share > 1.0f ? 1.0f : share;
+    if (share < -1.0f)
+        return -1.0f;
+    return share > 1.0f ? 1.0f : share;
 }
 
 static bool fire_animation(s32 id) {

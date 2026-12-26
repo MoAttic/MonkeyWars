@@ -161,7 +161,9 @@ static int compare_identifier(const char *a, size_t a_length, const char *b, siz
     const int order = memcmp(a, b, common);
     if (order)
         return order < 0 ? -1 : 1;
-    return a_length == b_length ? 0 : a_length < b_length ? -1 : 1;
+    if (a_length == b_length)
+        return 0;
+    return a_length < b_length ? -1 : 1;
 }
 
 static size_t span(const char *at, char stop) {
@@ -230,7 +232,9 @@ UpdateResult Update_Check(const char *local, const char *url, UpdateFetchFn fetc
             return UPDATE_INVALID;
         memcpy(newer, version, size);
     }
-    return order > 0 ? UPDATE_NEWER : order < 0 ? UPDATE_OLDER : UPDATE_SAME;
+    if (order > 0)
+        return UPDATE_NEWER;
+    return order < 0 ? UPDATE_OLDER : UPDATE_SAME;
 }
 
 void Update_FormatNotice(char *line, size_t capacity, const char *version, const char *url) {

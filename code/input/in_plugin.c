@@ -493,7 +493,9 @@ bool IN_ConsumeAnyButtonPress(void)
 
 size_t IN_DrainPointerEvents(MoTechPointerEvent *out, size_t capacity)
 {
-    const size_t count = out && capacity < pointer_count ? capacity : (out ? pointer_count : 0);
+    size_t count = 0;
+    if (out)
+        count = capacity < pointer_count ? capacity : pointer_count;
     for (size_t i = 0; i < count; ++i)
         out[i] = pointer_queue[i];
     for (size_t i = count; i < pointer_count; ++i)

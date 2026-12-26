@@ -125,7 +125,9 @@ struct S_Mixer {
  */
 static float unit(float v)
 {
-    return v > 0.0f ? (v < 1.0f ? v : 1.0f) : 0.0f;
+    if (!(v > 0.0f))
+        return 0.0f;
+    return v < 1.0f ? v : 1.0f;
 }
 
 /**
@@ -212,7 +214,9 @@ static int64_t spline(const Voice *v, int64_t index, int64_t frac, unsigned chan
     acc = floor_div(acc * frac, 65536) + s2 - s0;
     acc = floor_div(acc * frac, 65536);
     acc = s1 + floor_div(acc, 2);
-    return acc > 32767 ? 32767 : (acc < -32768 ? -32768 : acc);
+    if (acc > 32767)
+        return 32767;
+    return acc < -32768 ? -32768 : acc;
 }
 
 /**
@@ -756,8 +760,11 @@ static void apply(S_Mixer *m, const S_Command *command)
 static void aim(const S_Mixer *m, Voice *v)
 {
     const bool music = v->audio_class == MOTECH_AUDIO_MUSIC;
-    const MoTechCvar *own = music ? m->volumes.music
-                                  : (v->audio_class == MOTECH_AUDIO_VOICE ? m->volumes.voice : m->volumes.sfx);
+    const MoTechCvar *own;
+    if (music)
+        own = m->volumes.music;
+    else
+        own = v->audio_class == MOTECH_AUDIO_VOICE ? m->volumes.voice : m->volumes.sfx;
     const float g = v->gain * unit(m->volumes.master->value) * unit(own->value);
     const float dry = music ? 1.0f : m->effect_dry;
     const float wet = music ? 0.0f : m->effect_wet;

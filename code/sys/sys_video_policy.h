@@ -113,7 +113,8 @@ static inline bool Sys_PresentInto(uint32_t source_width, uint32_t source_height
     const uint32_t right = (uint32_t)(((uint64_t)(shown.x + shown.width) * swap_width + window_width / 2u) / window_width);
     const uint32_t bottom =
         (uint32_t)(((uint64_t)(shown.y + shown.height) * swap_height + window_height / 2u) / window_height);
-    *rect = (Sys_PresentRect){x, y, right > x ? right - x : 1u, bottom > y ? bottom - y : 1u};
+    const uint32_t width = right > x ? right - x : 1u;
+    *rect = (Sys_PresentRect){x, y, width, bottom > y ? bottom - y : 1u};
     return true;
 }
 
@@ -163,6 +164,8 @@ static inline bool Sys_SystemCursorShown(bool capture_shows, bool fullscreen, bo
 
 /* The mode a window is in, read back from SDL: whether it is fullscreen and whether it holds a display mode of its own. */
 static inline Sys_WindowMode Sys_WindowModeOf(bool fullscreen, bool exclusive) {
-    return !fullscreen ? SYS_WINDOW_WINDOWED : exclusive ? SYS_WINDOW_FULLSCREEN : SYS_WINDOW_BORDERLESS;
+    if (!fullscreen)
+        return SYS_WINDOW_WINDOWED;
+    return exclusive ? SYS_WINDOW_FULLSCREEN : SYS_WINDOW_BORDERLESS;
 }
 #endif

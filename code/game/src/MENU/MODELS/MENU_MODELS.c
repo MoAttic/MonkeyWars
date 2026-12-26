@@ -353,7 +353,9 @@ static BayFighter stand_fighter(ModelPreview *model, bool *loaded, const Shared_
         *loaded = Menu_LoadLoadoutPreview(model, record->character, placement) == MOTECH_OK;
     }
     const int number = Fighter_Number(record);
-    return *loaded ? (BayFighter){model, number >= PACK_CHARACTER_FIRST ? number : 0} : (BayFighter){};
+    if (!*loaded)
+        return (BayFighter){};
+    return (BayFighter){model, number >= PACK_CHARACTER_FIRST ? number : 0};
 }
 
 void Menu_ShowPauseFighter(const Shared_PlayerSettingsRecord *record) {

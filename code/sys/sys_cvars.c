@@ -192,7 +192,8 @@ static bool number_in_range(const char *text, long min, long max) {
     }
     if (!digits || (digits > 1 && at[0] == '0'))
         return false;
-    return (negative ? -number : number) >= min && (negative ? -number : number) <= max;
+    const long long value = negative ? -number : number;
+    return value >= min && value <= max;
 }
 
 /**

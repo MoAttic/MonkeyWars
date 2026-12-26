@@ -301,8 +301,9 @@ static int describe(const InstGlbModel *m, size_t views[9][2], size_t total, Tex
     static const char *const joint_kind[2] = {"VEC4", "VEC4"};
     bad = bad || put(t, ",\"accessors\":[");
     for (uint32_t a = 0; !bad && a < attributes; ++a) {
+        const char *type = a < 4 ? kind[a] : joint_kind[a - 4];
         bad = put(t, "%s{\"bufferView\":%u,\"componentType\":%u,\"count\":%u,\"type\":\"%s\"", a ? "," : "", a, component[a],
-                  m->vertex_count, a < 4 ? kind[a] : joint_kind[a - 4]);
+                  m->vertex_count, type);
         if (a == 3) bad = bad || put(t, ",\"normalized\":true");
         if (a == 0) {
             bad = bad || put(t, ",\"min\":[") || put_float(t, lo[0]) || put(t, ",") || put_float(t, lo[1]) ||

@@ -243,10 +243,12 @@ bool R_FramePacketCapture(R_FramePacket *packet, const R_CommandList *source, R_
     bool ok = note(&map, source->passes, source->pass_count, sizeof *source->passes);
     for (size_t i = 0; ok && i < source->pass_count; ++i) {
         const R_Pass *pass = &source->passes[i];
+        const size_t lights = pass->lights ? 1 : 0;
+        const size_t body_lights = pass->body_light ? 1 : 0;
         ok = (!pass->has_mesh || note_mesh(&map, &pass->mesh, texels)) &&
              note(&map, pass->draw_states, pass->draw_state_count, sizeof *pass->draw_states) &&
-             note(&map, pass->lights, pass->lights ? 1 : 0, sizeof *pass->lights) &&
-             note(&map, pass->body_light, pass->body_light ? 1 : 0, sizeof *pass->body_light);
+             note(&map, pass->lights, lights, sizeof *pass->lights) &&
+             note(&map, pass->body_light, body_lights, sizeof *pass->body_light);
         if (ok && pass->lights)
             ok = note(&map, pass->lights->lights, pass->lights->light_count + pass->lights->preview_count,
                       sizeof *pass->lights->lights) &&

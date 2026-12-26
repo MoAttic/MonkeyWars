@@ -14,7 +14,9 @@ static bool folds(MwuiMotion motion)
 
 static MenuGlassKind glass_of(MwuiMotion motion)
 {
-    return motion == MWUI_MOTION_MAIN ? MENU_GLASS_MAIN : motion == MWUI_MOTION_CALM ? MENU_GLASS_CALM : MENU_GLASS_SPRING;
+    if (motion == MWUI_MOTION_MAIN)
+        return MENU_GLASS_MAIN;
+    return motion == MWUI_MOTION_CALM ? MENU_GLASS_CALM : MENU_GLASS_SPRING;
 }
 
 static double seconds_of(MwuiMotion motion, bool opening)

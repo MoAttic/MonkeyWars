@@ -498,15 +498,20 @@ static void read_list(Loaded *pack, const Com_Json *items, Pack_List list)
                                                      "it is malformed in pack.json or misses its level.json",
                                                      "it is malformed in pack.json or misses a file"};
     Pack_Additive *info = &pack->info;
-    size_t *count = list == PACK_LIST_CHARACTERS ? &info->character_count
-                    : list == PACK_LIST_ARENAS   ? &info->arena_count
-                                                 : &info->weapon_count;
+    size_t *count;
+    if (list == PACK_LIST_CHARACTERS)
+        count = &info->character_count;
+    else
+        count = list == PACK_LIST_ARENAS ? &info->arena_count : &info->weapon_count;
     for (size_t i = 0; i < Com_JsonSize(items); ++i) {
         const Com_Json *item = Com_JsonAt(items, i);
-        const int status = list == PACK_LIST_CHARACTERS
-                               ? read_character(pack->pk3, item, info->id, &pack->characters[*count])
-                           : list == PACK_LIST_ARENAS ? read_arena(pack->pk3, item, info->id, &pack->arenas[*count])
-                                                      : read_weapon(pack->pk3, item, info->id, &pack->weapons[*count]);
+        int status;
+        if (list == PACK_LIST_CHARACTERS)
+            status = read_character(pack->pk3, item, info->id, &pack->characters[*count]);
+        else if (list == PACK_LIST_ARENAS)
+            status = read_arena(pack->pk3, item, info->id, &pack->arenas[*count]);
+        else
+            status = read_weapon(pack->pk3, item, info->id, &pack->weapons[*count]);
         const char *why = status == MOTECH_OK ? clash(info, list, *count) : bad[list];
         if (!why) {
             ++*count;

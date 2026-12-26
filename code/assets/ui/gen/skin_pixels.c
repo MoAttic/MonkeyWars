@@ -157,7 +157,8 @@ static Texel backdrop_texel(int x, int y, int h)
 static Texel console_edge(int depth, int span)
 {
     const unsigned t = span > 1 ? (unsigned)depth * 200u / (unsigned)(span - 1) : 0u; /* 0 to 200 */
-    const uint32_t from = t <= 100u ? CON_EDGE_OUT : CON_EDGE_MID, to = t <= 100u ? CON_EDGE_MID : CON_EDGE_IN;
+    const uint32_t from = t <= 100u ? CON_EDGE_OUT : CON_EDGE_MID;
+    const uint32_t to = t <= 100u ? CON_EDGE_MID : CON_EDGE_IN;
     return blend(solid(from, 255), to, t <= 100u ? t : t - 100u);
 }
 

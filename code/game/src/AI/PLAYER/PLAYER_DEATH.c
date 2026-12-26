@@ -542,7 +542,10 @@ void Player_ApplyPlayerDamage(void *player, void *attacker, s32 amount, s32 dama
     } else {
         shifted = amount / 256;
         intensity = shifted * 255 / 20;
-        intensity = ((intensity > 0xFF ? 0xFF : intensity) < 128) ? 128 : (intensity > 0xFF ? 0xFF : intensity);
+        if (intensity > 0xFF)
+            intensity = 0xFF;
+        else if (intensity < 128)
+            intensity = 128;
         delay = 30;
         if (((SharedPlayer *)player)->view != 0) {
             if (oldHealth > 3840 && ((SharedPlayer *)player)->health <= 3840 && g_gameSettings.local == 0) {

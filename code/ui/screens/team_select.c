@@ -144,7 +144,10 @@ static void paint(uint8_t pixels[ART_BYTES], uint32_t team) {
             const bool edge = !plain && (x < ART_EDGE || x >= ART_SIDE - ART_EDGE || y < ART_EDGE || y >= ART_SIDE - ART_EDGE);
             const bool dark = !plain && !edge && pattern_dark(look.pattern, x - ART_EDGE, y - ART_EDGE);
             for (int c = 0; c < 3; c++) {
-                out[c] = edge ? look.outline[c] : dark ? (uint8_t)((look.fill[c] * 2 + look.outline[c] * 3) / 5) : look.fill[c];
+                if (edge)
+                    out[c] = look.outline[c];
+                else
+                    out[c] = dark ? (uint8_t)((look.fill[c] * 2 + look.outline[c] * 3) / 5) : look.fill[c];
             }
             out[3] = 255;
         }
@@ -285,7 +288,8 @@ static MwuiNode row_words(int id, const char *literal, int x, int middle, float 
 /** The rows the cursor goes to from a place: the one before and the one after it, 0 at an end of the list. */
 static MwuiStep steps_of(uint32_t place) {
     const int id = TEAM_SELECT_ID_ROW + (int)place;
-    return (MwuiStep){.up = place > 0 ? id - 1 : 0, .down = place + 1 < s_view.fighters ? id + 1 : 0};
+    const int up = place > 0 ? id - 1 : 0;
+    return (MwuiStep){.up = up, .down = place + 1 < s_view.fighters ? id + 1 : 0};
 }
 
 /**

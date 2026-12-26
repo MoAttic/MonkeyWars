@@ -37,7 +37,8 @@ typedef struct BayMotion {
 /* The width in force, in percent. */
 static inline int bay_motion_width(const BayMotion *bay)
 {
-    const int from = bay->from ? bay->from : BAY_WIDTH_CLASSIC, to = bay->to ? bay->to : BAY_WIDTH_CLASSIC;
+    const int from = bay->from ? bay->from : BAY_WIDTH_CLASSIC;
+    const int to = bay->to ? bay->to : BAY_WIDTH_CLASSIC;
     if (bay->tick >= bay->ticks)
         return to;
     const float t = (float)bay->tick / (float)bay->ticks, left = 1.0f - t;

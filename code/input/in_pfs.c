@@ -493,5 +493,7 @@ int32_t IN_PfsMotor(int player, int on)
 {
     if (player < 0 || player >= IN_PLAYERS)
         return PFS_ERR_INVALID;
-    return IN_Rumble(player, on ? 1.0f : 0.0f, on ? 100u : 0u) == MOTECH_OK ? 0 : PFS_ERR_CONTRFAIL;
+    const float strength = on ? 1.0f : 0.0f;
+    const unsigned duration = on ? 100u : 0u;
+    return IN_Rumble(player, strength, duration) == MOTECH_OK ? 0 : PFS_ERR_CONTRFAIL;
 }

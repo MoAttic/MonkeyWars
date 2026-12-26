@@ -851,7 +851,9 @@ done:
 static void PutExponent(Buffer *buffer, int exponent)
 {
     char text[16]; /* "e", a sign and up to 10 digits of an int */
-    (void)snprintf(text, sizeof text, "e%c%02d", exponent < 0 ? '-' : '+', exponent < 0 ? -exponent : exponent);
+    const char sign = exponent < 0 ? '-' : '+';
+    const int magnitude = exponent < 0 ? -exponent : exponent;
+    (void)snprintf(text, sizeof text, "e%c%02d", sign, magnitude);
     PutText(buffer, text);
 }
 

@@ -41,7 +41,8 @@ bool Com_ThreadsStart(const Com_ThreadingSettings *settings) {
     const unsigned cpus = Sys_CpuCount();
     const unsigned workers = Sys_JobsResolveWorkers(settings->worker_threads, cpus);
     threads.jobs = Sys_JobsCreate(workers, SYS_JOBS_DEFAULT_CAPACITY);
-    (void)fprintf(stderr, "threads: %u workers on %u processors, r_smp %d%s\n", workers, cpus, settings->smp ? 1 : 0,
+    const int enabled = settings->smp ? 1 : 0;
+    (void)fprintf(stderr, "threads: %u workers on %u processors, r_smp %d%s\n", workers, cpus, enabled,
                   threads.jobs ? "" : ", pool refused");
     return threads.jobs != nullptr;
 }

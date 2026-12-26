@@ -250,9 +250,10 @@ static bool results_seat(int slot, ResultsSeat *seat) {
     seat->frags = record->score;
     seat->deaths = record->unknown02 + record->total;
     seat->hit_percent = g_playerCountedShots[slot] > 0 ? g_playerHitCounts[slot] * 100 / g_playerCountedShots[slot] : 0;
-    seat->objective = g_currentResultMode.kind == RESULTS_GOAL_FLAGS      ? record->resultAlternate
-                      : g_currentResultMode.kind == RESULTS_GOAL_FRAG_TAG ? record->resultScore
-                                                                          : 0;
+    if (g_currentResultMode.kind == RESULTS_GOAL_FLAGS)
+        seat->objective = record->resultAlternate;
+    else
+        seat->objective = g_currentResultMode.kind == RESULTS_GOAL_FRAG_TAG ? record->resultScore : 0;
     return true;
 }
 

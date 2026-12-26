@@ -5,6 +5,7 @@
 #ifndef SYS_GPU_LIGHT_H
 #define SYS_GPU_LIGHT_H
 
+#include <math.h>
 #include <stddef.h>
 #include <string.h>
 
@@ -22,7 +23,38 @@ static_assert(SYS_MATERIAL_OWN + 12 == SYS_MATERIAL_FLOATS);
  * @param pass A lit pass.
  * @return 2 for an item to pick up, 1 for any other body, else 0.
  */
-static inline float Sys_GpuBodyMark(const R_Pass *pass) { return pass->pickup ? 2.0f : pass->body ? 1.0f : 0.0f; }
+static inline float Sys_GpuBodyMark(const R_Pass *pass) {
+    if (pass->pickup)
+        return 2.0f;
+    return pass->body ? 1.0f : 0.0f;
+}
+
+static inline uint32_t Sys_GpuLightsUsed(const R_LightSet *set, bool weapon_pass) {
+    if (!set)
+        return 0;
+    return (uint32_t)(weapon_pass ? set->light_count : set->world_light_count);
+}
+
+static inline float Sys_GpuCameraFog(const R_Pass *pass) {
+    if (pass->fog.mode == R_FOG_VOLUMETRIC)
+        return 2.0f;
+    return pass->fog.mode == R_FOG_VERTEX_FACTOR ? 1.0f : 0.0f;
+}
+
+static inline float Sys_GpuMaterialFog(const R_Pass *pass) {
+    if (!pass->fog.enabled)
+        return 0.0f;
+    if (pass->fog.mode == R_FOG_VOLUMETRIC)
+        return 3.0f;
+    return pass->fog.mode == R_FOG_VERTEX_FACTOR ? 2.0f : 1.0f;
+}
+
+static inline float Sys_GpuTileScale(uint32_t shift) {
+    if (shift == 0)
+        return 1.0f;
+    const int exponent = shift <= 10 ? -(int)shift : 16 - (int)shift;
+    return ldexpf(1.0f, exponent);
+}
 
 /**
  * Gives how many light rows a frame uploads: its lights and the rows of its previews.
@@ -62,7 +94,13 @@ static inline void Sys_GpuRigUniforms(float *out, const R_LightSet *set, const R
     memcpy(rig, set->rig_sky, sizeof set->rig_sky);
     rig[3] = (float)set->rig_count;
     memcpy(rig + 4, set->rig_fog_color, sizeof set->rig_fog_color);
-    rig[7] = !pass->rig ? 0.0f : pass->self_lit ? 2.0f : pass->rig_inward ? -1.0f : 1.0f;
+    rig[7] = 0.0f;
+    if (pass->rig) {
+        if (pass->self_lit)
+            rig[7] = 2.0f;
+        else
+            rig[7] = pass->rig_inward ? -1.0f : 1.0f;
+    }
     rig[8] = set->rig_fog_near;
     rig[9] = set->rig_fog_far;
     rig[10] = set->rig_bump ? 1.0f : 0.0f;

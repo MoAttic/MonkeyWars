@@ -53,7 +53,9 @@ static void note_error(const char *what)
  */
 static int16_t clamp16(float value)
 {
-    const float held = value > 32767.0f ? 32767.0f : value < -32768.0f ? -32768.0f : value;
+    if (value > 32767.0f)
+        return INT16_MAX;
+    const float held = value < -32768.0f ? -32768.0f : value;
     return (int16_t)held;
 }
 
@@ -233,7 +235,10 @@ int S_OutSdlOpen(S_OutSdl **out, uint32_t sample_rate, const S_OutSdlConfig *con
     device->context = context;
     device->spatial = config->spatial;
     const uint32_t delay = sample_rate / CROSSFEED_PER_SECOND;
-    device->delay_frames = delay < 1 ? 1 : (delay > (uint32_t)CROSSFEED_ROOM ? CROSSFEED_ROOM : (int)delay);
+    int delay_frames = 1;
+    if (delay >= 1)
+        delay_frames = delay > (uint32_t)CROSSFEED_ROOM ? CROSSFEED_ROOM : (int)delay;
+    device->delay_frames = delay_frames;
     device->low_step = 1.0f - powf(CROSSFEED_KEEP, 48000.0f / (float)sample_rate);
     atomic_init(&device->status, MOTECH_OK);
     int refusal = MOTECH_ERR_IO;

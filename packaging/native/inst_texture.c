@@ -41,7 +41,10 @@ int inst_texture_encode(unsigned bits, unsigned width, unsigned height, unsigned
     size_t row_bytes = inst_texture_row_bytes(bits, width), used = (size_t)width * bits / 8;
     size_t partial = (size_t)width * bits % 8 != 0, tail = row_bytes - used;
     InstPng image = {.width = width, .height = height, .depth = (uint8_t)(bits >= 16 ? 8 : bits)};
-    image.type = bits >= 16 ? INST_PNG_RGBA : colors ? INST_PNG_INDEXED : INST_PNG_GRAY;
+    if (bits >= 16)
+        image.type = INST_PNG_RGBA;
+    else
+        image.type = colors ? INST_PNG_INDEXED : INST_PNG_GRAY;
     image.stride = inst_png_stride(width, image.depth, image.type);
     image.rows = calloc(image.stride, height);
     uint8_t *extra = calloc(tail * height + 1, 1);
@@ -108,11 +111,12 @@ int inst_texture_decode(unsigned bits, unsigned width, unsigned height, unsigned
         return -1;
     int result = -1;
     bool wide = bits >= 16;
-    bool type_ok = wide ? image.type == INST_PNG_RGBA || image.type == INST_PNG_RGB
-                        : image.type == (colors ? INST_PNG_INDEXED : INST_PNG_GRAY);
+    const int narrow_type = colors ? INST_PNG_INDEXED : INST_PNG_GRAY;
+    bool type_ok = wide ? image.type == INST_PNG_RGBA || image.type == INST_PNG_RGB : image.type == narrow_type;
     size_t row_bytes = inst_texture_row_bytes(bits, width), used = (size_t)width * bits / 8;
     size_t partial = (size_t)width * bits % 8 != 0, tail = row_bytes - used;
-    if (image.width != width || image.height != height || !type_ok || image.depth != (wide ? 8 : bits) ||
+    const unsigned depth = wide ? 8 : bits;
+    if (image.width != width || image.height != height || !type_ok || image.depth != depth ||
         (colors && image.palette_count < colors) || (image.extra ? image.extra_size != tail * height : 0))
         goto done;
     size_t channels = image.type == INST_PNG_RGBA ? 4 : 3;

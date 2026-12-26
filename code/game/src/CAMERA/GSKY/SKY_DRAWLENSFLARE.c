@@ -62,7 +62,7 @@ static size_t sky_flare_build(const SkyFlareInput *in, SkyFlareQuad out[SKY_FLAR
     distance *= 0.4f;
     if (dx == 0.0f && dy == 0.0f) {
         nx = ny = 0.0f; /* a source in the middle of the view stacks every sprite there */
-    } else if ((dx < 0.0f ? -dx : dx) > (dy < 0.0f ? -dy : dy)) {
+    } else if (fabsf(dx) > fabsf(dy)) {
         nx = dx > 0.0f ? 1.0f : -1.0f;
         ny = dy / (dx < 0.0f ? -dx : dx);
     } else {
@@ -90,7 +90,10 @@ static size_t sky_flare_build(const SkyFlareInput *in, SkyFlareQuad out[SKY_FLAR
             if (!(alpha <= half)) alpha = half;
             intensity *= alpha / half;
         }
-        intensity = intensity > 1.0f ? 1.0f : (intensity < 0.0f ? 0.0f : intensity);
+        if (intensity > 1.0f)
+            intensity = 1.0f;
+        else if (intensity < 0.0f)
+            intensity = 0.0f;
     }
     for (int i = 0; i < 7; i++) {
         SkyFlareQuad *q;

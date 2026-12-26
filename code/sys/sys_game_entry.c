@@ -474,8 +474,11 @@ static bool startup_inbox_task(void *ctx) {
         s->exit_code = missing_data(false, user_dir, &assets);
         return false;
     }
-    const char *notice = res.rejected_count > 0 ? res.rejected[0].reason
-                                                : (st == INST_ASSETS_OLDER || st == INST_ASSETS_DAMAGED ? assets.message : nullptr);
+    const char *notice;
+    if (res.rejected_count > 0)
+        notice = res.rejected[0].reason;
+    else
+        notice = st == INST_ASSETS_OLDER || st == INST_ASSETS_DAMAGED ? assets.message : nullptr;
     if (!Sys_FirstRunPromptRom(user_dir, notice, first_run_import_cb, s)) {
         s->exit_code = EXIT_USER;
         return false;
@@ -1298,8 +1301,12 @@ static void expansions_query(void *ctx, ExpansionsStatus *out) {
     out->override_files = Pack_OverrideFileCount(user_dir, inst_game.game_id);
     (void)snprintf(out->active_mod, sizeof out->active_mod, "%s", active_fs_game);
     const char *cur_name = Mods_Name(Mods_Current());
-    (void)snprintf(out->active_mod_label, sizeof out->active_mod_label, "%s",
-             cur_name && cur_name[0] ? cur_name : (active_fs_game[0] ? active_fs_game : "VANILLA"));
+    const char *label;
+    if (cur_name && cur_name[0])
+        label = cur_name;
+    else
+        label = active_fs_game[0] ? active_fs_game : "VANILLA";
+    (void)snprintf(out->active_mod_label, sizeof out->active_mod_label, "%s", label);
     (void)snprintf(out->notice, sizeof out->notice, "%s", expansion_notice);
 }
 

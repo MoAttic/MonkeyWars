@@ -93,10 +93,11 @@ static void snapshot_characters(UI_SelectState *state) {
         const SelectionScreenPlayer *slot = &menu->players[player];
         const int costumes = Menu_CountCostumes(player, slot->kind);
         const int pack = Menu_PackNumber(slot->kind);
+        const int cell = pack >= 0 ? UI_SELECT_ROSTER + pack - PACK_CHARACTER_FIRST
+                                   : Key_FindCharacterPreviewRow(slot->kind);
         state->seat[player] = (UI_SelectSeat){.seated = slot->selectionState > 0,
                                               .choosing = Menu_PlayerIsChoosing(player),
-                                              .cell = pack >= 0 ? UI_SELECT_ROSTER + pack - PACK_CHARACTER_FIRST
-                                                                : Key_FindCharacterPreviewRow(slot->kind),
+                                              .cell = cell,
                                               .costume = slot->choice,
                                               .costumes = costumes > UI_SELECT_COSTUMES ? UI_SELECT_COSTUMES : costumes};
         /* The seats whose bay the game draws into: a player who chooses and one who is done. */
@@ -112,7 +113,9 @@ static void snapshot_characters(UI_SelectState *state) {
  * @return The table.
  */
 static const EquipEntry *column_items(int column) {
-    return column < 2 ? g_loadoutColumnOneItems : column < 4 ? g_loadoutWeaponItems : g_loadoutColumnFourItems;
+    if (column < 2)
+        return g_loadoutColumnOneItems;
+    return column < 4 ? g_loadoutWeaponItems : g_loadoutColumnFourItems;
 }
 
 /**

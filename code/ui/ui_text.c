@@ -185,9 +185,12 @@ int UI_TextLayout(const UI_Font *font, const char *line, UI_TextBox box, UI_Text
     *scale = s;
     *glyph_h = box_h;
     *top = roundf(mid - (float)font->metrics.vertical_offset * s - lh * 0.5f * s);
-    *left = roundf(align == UI_TEXT_CENTRE ? box.x0 + (box_w - used) * 0.5f
-                   : align == UI_TEXT_RIGHT ? box.x1 - used
-                                            : box.x0);
+    float start;
+    if (align == UI_TEXT_CENTRE)
+        start = box.x0 + (box_w - used) * 0.5f;
+    else
+        start = align == UI_TEXT_RIGHT ? box.x1 - used : box.x0;
+    *left = roundf(start);
     return MOTECH_OK;
 }
 

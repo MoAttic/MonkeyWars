@@ -195,7 +195,9 @@ int R_LavaMergedTriangles(void)
 static float cluster_radius(const R_LavaCluster *c)
 {
     const float r = c->extent + LAVA_REACH;
-    return r < LAVA_RADIUS_MIN ? LAVA_RADIUS_MIN : (r > LAVA_RADIUS_MAX ? LAVA_RADIUS_MAX : r);
+    if (r < LAVA_RADIUS_MIN)
+        return LAVA_RADIUS_MIN;
+    return r > LAVA_RADIUS_MAX ? LAVA_RADIUS_MAX : r;
 }
 
 int R_LavaSelect(float x, float y, float z, int out[R_LAVA_MAX_LIGHTS])

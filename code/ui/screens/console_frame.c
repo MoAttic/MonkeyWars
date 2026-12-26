@@ -76,8 +76,8 @@ int ConsoleFrame_Rack(MwuiNode *out, int count, bool lower, const int *badge, in
     static const float edges[2][RACK_SLOTS + 1] = {{13, 27, 40, 53, 67, 81, 95}, {126, 139, 153, 166, 180, 194, 208}};
     const float *edge = edges[lower];
 
-    out[count++] = picture(lower ? UI_ART_RACK_LEFT_LOWER : UI_ART_RACK_LEFT_UPPER,
-                           lower ? (MwuiCells){52, 126, 33, 81} : (MwuiCells){52, 13, 33, 83});
+    const MwuiCells rack = lower ? (MwuiCells){52, 126, 33, 81} : (MwuiCells){52, 13, 33, 83};
+    out[count++] = picture(lower ? UI_ART_RACK_LEFT_LOWER : UI_ART_RACK_LEFT_UPPER, rack);
     for (int slot = 0; slot < RACK_SLOTS; slot++) {
         const bool item = slot < badges && slot < CONSOLE_FRAME_BADGES;
         out[count++] = item ? picture(record_key(badge[slot]), (MwuiCells){57, edge[slot] + 2, 26, 10})

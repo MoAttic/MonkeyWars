@@ -82,13 +82,14 @@ static inline size_t sys_video_window_report(SysVideoWindow *window, uint64_t no
     const uint64_t frames = window->frames;
     const double wall = now_ns > window->start_ns ? (double)(now_ns - window->start_ns) / 1e9 : 0.0;
     const SysVideoFrame *s = &window->sum;
+    const double draw_rate = wall > 0.0 ? (double)frames / wall : 0.0;
     const int n = snprintf(
         out, size,
         "video: gpu %.1f s, %llu draws (%.1f/s), %llu swapchain frames (%.1f/s), present wait %.2f ms each; per draw: "
         "%.1f passes, %.1f batches, %.0f triangles, %.1f pipeline binds, %.1f sampler binds, %.1f uniform pushes, "
         "%.1f state sets, %.0f KiB uploaded; ms per draw: ring wait %.2f, command buffer %.2f, targets %.2f, encode %.2f, "
         "submit %.2f",
-        wall, (unsigned long long)frames, wall > 0.0 ? (double)frames / wall : 0.0, (unsigned long long)window->swaps,
+        wall, (unsigned long long)frames, draw_rate, (unsigned long long)window->swaps,
         wall > 0.0 ? (double)window->swaps / wall : 0.0, sys_video_window_avg(window->swap_wait_ns, window->swaps) / 1e6,
         sys_video_window_avg(s->passes, frames), sys_video_window_avg(s->batches, frames),
         sys_video_window_avg(s->triangles, frames), sys_video_window_avg(s->pipeline_binds, frames),

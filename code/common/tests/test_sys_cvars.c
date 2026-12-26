@@ -108,6 +108,9 @@ int main(void) {
     Test_Check(takes(registry, "g_weaponModels", "0") && takes(registry, "g_weaponModels", "1") &&
                    takes(registry, "g_weaponModels", "2") && !takes(registry, "g_weaponModels", "3"),
                "weapon models accept high (0), original (1) and low (2)");
+    Test_Check(takes(registry, "g_selectBayWidth", "100") && takes(registry, "g_selectBayWidth", "200") &&
+                   !takes(registry, "g_selectBayWidth", "99") && !takes(registry, "g_selectBayWidth", "201"),
+               "a bay of character select is as wide as the cartridge's or up to twice as wide");
     Test_Check(takes(registry, "g_bloodColor", "2") && takes(registry, "g_bloodColor", "") && !takes(registry, "g_bloodColor", "3"),
                "a game setting is empty or in range");
     int layout = -1;

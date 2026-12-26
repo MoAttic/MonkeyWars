@@ -455,6 +455,39 @@ static void check_bay_crop(void) {
     }
 }
 
+/**
+ * A wider bay of character select grows over its rack from the edge it stands at. The steel is cut around it, so the page draws
+ * nothing in it, and the bays of the other pages keep their width.
+ */
+static void check_wide_bays(const UI_Assets *assets) {
+    static const int widths[] = {0, 100, 150, 200};
+    s_game = (UI_SelectState){0};
+    for (size_t k = 0; k < sizeof widths / sizeof widths[0]; k++) {
+        const int percent = widths[k] > 100 ? widths[k] : 100;
+        s_game.bay_width = widths[k];
+        for (int i = 0; i < UI_SELECT_PLAYERS; i++)
+            s_game.seat[i].seated = true;
+        open_page(UI_SELECT_OWNER_CHARACTER);
+        draw_everywhere(assets, "character select with a bay of its own width");
+        const float cell = 1080.0f / 222.0f;
+        float bays = 0.0f;
+        for (int i = 0; i < UI_SELECT_PLAYERS; i++) {
+            MwuiRect bay, loadout;
+            Test_Check(UI_SelectViewportRect(UI_SELECT_ID_CHARACTER_VIEW + i, 1920.0f, 1080.0f, &bay) == MOTECH_OK &&
+                           UI_SelectViewportRect(UI_SELECT_ID_EQUIP_VIEW + i, 1920.0f, 1080.0f, &loadout) == MOTECH_OK,
+                       "both pages have their bays");
+            Test_Check(i % 2 ? bay.x1 == loadout.x1 : bay.x0 == loadout.x0, "a bay stays at its edge of the page");
+            Test_Check(bay.y0 == loadout.y0 && bay.y1 == loadout.y1, "and as tall as it was");
+            Test_Check(fabsf((bay.x1 - bay.x0) / (loadout.x1 - loadout.x0) - (float)percent / 100.0f) < 0.02f, "and is as wide as asked");
+            bays += i % 2 ? 0.0f : (bay.x1 - bay.x0) * (bay.y1 - bay.y0);
+        }
+        const float steel = s_drawn.area[picture_of(UI_ART_CONSOLE_LEFT)], whole = 100.0f * 217.0f * cell * cell;
+        Test_Check(fabsf(steel - (percent > 100 ? whole - bays : whole)) < 0.01f * whole, "the steel is cut around a wider bay and nowhere else");
+        Test_Check((s_drawn.picture[picture_of(UI_ART_RACK_LEFT_UPPER)] == 0) == (percent > 100), "which has no rack beside it");
+    }
+    s_game = (UI_SelectState){0};
+}
+
 /** Checks that a picture was drawn over exactly some cells of a select page, to the pixel. */
 static void check_spans(const char *key, MwuiCells cells, Side side, float w, float h) {
     Test_Check(same_box(s_drawn.span[picture_of(key)], square_of(cells, side, w, h), 1.0f),
@@ -1166,6 +1199,7 @@ int main(int argc, char **argv) {
     check_characters(assets);
     check_paired_bays();
     check_bay_crop();
+    check_wide_bays(assets);
     check_widescreen(assets);
     check_arenas(assets);
     check_options(assets);

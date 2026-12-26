@@ -104,6 +104,9 @@ typedef struct UI_SelectState {
     int bot; /* the bot the join page edits */
     bool open[UI_SELECT_ROSTER]; /* the characters the profiles unlocked */
     UI_SelectSeat seat[UI_SELECT_PLAYERS];
+    /* The width of the fighter bays of the character screen in percent of the cartridge's, up to 200. Anything under 100 is the
+     * cartridge's own. The bay, its scissor, its camera and the framing of the fighter all follow it. */
+    int bay_width;
     /* Where the cursor of each player stands on the character screen when it is not on that player's character:
      * UI_SELECT_ID_CHARACTER_RANDOM or UI_SELECT_ID_CHARACTER_COSTUME, else UI_SELECT_ID_NONE. The game side keeps it. */
     int cursor[UI_SELECT_PLAYERS];

@@ -14,7 +14,7 @@
 /** The line and the panel of the first seat, in heights of the picture, and the shape of its bay. */
 static constexpr float AXIS = 0.164f, PANEL = 0.16f, NARROW = 0.444f;
 /** The free room over a head, and the share of a bust that stays under the floor of the bay. */
-static constexpr float SKY = 0.07f, RIM = 0.04f;
+static constexpr float SKY = 0.09f, RIM = 0.04f;
 /** The bones of the busts. */
 enum { TORSO, HEAD, JAW, WEAPON, BOXES_MAX };
 

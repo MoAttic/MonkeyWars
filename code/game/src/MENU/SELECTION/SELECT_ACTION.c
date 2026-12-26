@@ -18,6 +18,7 @@
 #include "SELECT_EVENTS.H"
 #include "PORT/FIGHTER_SEAT.H"
 #include "PORT/GAME_FAIL.H"
+#include "PORT/GAME_OPTIONS.H"
 #include "TYPES.H"
 #include "assets/pack_cast.h"
 #include "motech/status.h"
@@ -186,6 +187,7 @@ static void snapshot_bots(UI_SelectState *state) {
 void G_SelectSnapshot(int owner, UI_SelectState *state) {
     switch (owner) {
     case UI_SELECT_OWNER_CHARACTER:
+        state->bay_width = G_OptionInt("g_selectBayWidth");
         snapshot_characters(state);
         break;
     case UI_SELECT_OWNER_EQUIPMENT:

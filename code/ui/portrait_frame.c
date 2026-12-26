@@ -9,8 +9,8 @@
 #include "motech/status.h"
 
 /* The free room over a head and beside it, as shares of the bay. A bust is measured in one pose, and the head of the liveliest
- * one rises by 5 percent of the bay as it breathes, so the room over it is that and a little more. */
-static constexpr float SKY = 0.07f, SIDE = 0.03f;
+ * one rises by 7 percent of the bay as it breathes, so the room over it is that and a little more. */
+static constexpr float SKY = 0.09f, SIDE = 0.03f;
 /* The share of a bust at its lower end that stays under the floor of the bay, since that end is ragged and moves too. */
 static constexpr float RIM = 0.04f;
 /* The most each side of a head may lose, and the share of a bay that may stay empty before it loses anything. */

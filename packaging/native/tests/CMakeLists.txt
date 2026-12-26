@@ -152,3 +152,14 @@ set_tests_properties(pack_export PROPERTIES LABELS unit)
 # The real ROM checks run when RAGE_DECOMP_ROM or RAGE_TEST_ROM names the USA rev 1 ROM, else they skip.
 add_test(NAME pack_export_rom COMMAND test_export "${RAGE_DECOMP_ROM}")
 set_tests_properties(pack_export_rom PROPERTIES LABELS slice SKIP_RETURN_CODE 77)
+
+# The importer over mocked exporters, zip writer, catalog and pack reader: only inst_import.c is real.
+if(UNIX)
+    add_executable(test_import_media test_import_media.c "${native}/inst_import.c")
+    target_include_directories(test_import_media PRIVATE "${format_root}" "${format_root}/code"
+        $<TARGET_PROPERTY:motech_pack,INTERFACE_INCLUDE_DIRECTORIES>)
+    set_target_properties(test_import_media PROPERTIES C_STANDARD 23 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
+    target_compile_options(test_import_media PRIVATE -Wall -Wextra -Wpedantic -Werror)
+    add_test(NAME pack_import_media COMMAND test_import_media "${CMAKE_CURRENT_BINARY_DIR}")
+    set_tests_properties(pack_import_media PROPERTIES LABELS unit)
+endif()

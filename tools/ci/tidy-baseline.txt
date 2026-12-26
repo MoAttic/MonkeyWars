@@ -590,7 +590,6 @@ tests/install/test_catalog.c 33
 tests/install/test_game2.c 4
 tests/install/test_glow_icon.c 8
 tests/install/test_i18n.c 14
-tests/install/test_import.c 5
 tests/install/test_install.c 138
 tests/install/test_layout.c 27
 tests/install/test_media_pack.c 23

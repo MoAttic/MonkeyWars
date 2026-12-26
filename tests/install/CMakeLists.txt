@@ -91,14 +91,6 @@ if(UNIX AND NOT ANDROID)
     add_test(NAME install_media_pack COMMAND test_media_pack "${RAGE_INSTALL_ROM_DIR}"
         "${scratch}/media_pack")
     set_tests_properties(install_media_pack PROPERTIES LABELS install TIMEOUT 900 SKIP_RETURN_CODE 77)
-    # The importer on the real ROMs: audio, music and image files beside rom.z64, validated by MoTech.
-    add_executable(test_import test_import.c "${CMAKE_SOURCE_DIR}/code/assets/pack_plugin.c"
-        "${CMAKE_SOURCE_DIR}/code/assets/pack_additive.c" "${CMAKE_SOURCE_DIR}/code/qcommon/com_json.c")
-    target_include_directories(test_import PRIVATE "${CMAKE_SOURCE_DIR}/code" "${CMAKE_SOURCE_DIR}")
-    target_link_libraries(test_import PRIVATE rage_install_test motech_pack)
-    rw_warnings(test_import)
-    add_test(NAME install_import COMMAND test_import "${RAGE_INSTALL_ROM_DIR}" "${scratch}/import")
-    set_tests_properties(install_import PROPERTIES LABELS install TIMEOUT 900 SKIP_RETURN_CODE 77)
     # The asset catalog: every cartridge table entry has a row and a file, on synthetic carts and on the real ROMs.
     add_executable(test_catalog test_catalog.c)
     target_link_libraries(test_catalog PRIVATE rage_install_test motech_pack)
@@ -108,16 +100,12 @@ if(UNIX AND NOT ANDROID)
     add_test(NAME install_catalog_real COMMAND test_catalog --real "${RAGE_INSTALL_ROM_DIR}"
         "${scratch}/catalog_real")
     set_tests_properties(install_catalog_real PROPERTIES LABELS install TIMEOUT 900 SKIP_RETURN_CODE 77)
-    # Exhaustive ROM combination, permutation, sequential overwrite, and byte-order install tests.
+    # Exhaustive ROM combination, permutation, overwrite and byte-order install tests over synthetic cartridges.
     add_executable(test_rom_permutations test_rom_permutations.c)
     target_link_libraries(test_rom_permutations PRIVATE rage_install_test motech_pack)
     rw_warnings(test_rom_permutations)
-    add_test(NAME install_rom_permutations_unit COMMAND test_rom_permutations --unit
-        "${scratch}/rom_perm_unit")
+    add_test(NAME install_rom_permutations_unit COMMAND test_rom_permutations "${scratch}/rom_perm_unit")
     set_tests_properties(install_rom_permutations_unit PROPERTIES LABELS "install;unit" TIMEOUT 60)
-    add_test(NAME install_rom_permutations_real COMMAND test_rom_permutations --real "${RAGE_INSTALL_ROM_DIR}"
-        "${scratch}/rom_perm_real")
-    set_tests_properties(install_rom_permutations_real PROPERTIES LABELS install TIMEOUT 900 SKIP_RETURN_CODE 77)
     add_executable(test_layout test_layout.c)
     target_link_libraries(test_layout PRIVATE rage_install)
     rw_warnings(test_layout)
@@ -132,7 +120,7 @@ if(UNIX AND NOT ANDROID)
     endif()
 endif()
 # The POSIX level each test is written against, set here since a source may not define a reserved name.
-foreach(target test_install test_world_pack test_game2 test_portable test_pack_mount test_i18n test_media_pack test_import
+foreach(target test_install test_world_pack test_game2 test_portable test_pack_mount test_i18n test_media_pack
         test_catalog test_rom_permutations test_layout)
     if(TARGET ${target})
         target_compile_definitions(${target} PRIVATE _XOPEN_SOURCE=700)

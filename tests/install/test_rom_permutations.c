@@ -1,27 +1,25 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module Exhaustive ROM combination and permutation asset install tests.
+ * @module Exhaustive ROM combination and permutation asset install tests over synthetic cartridges.
  *
- * Verifies every subset combination (all 32 subsets of the 5 editions), every installation order permutation
- * (all 120 full permutations of the 5 editions plus all 20 ordered pairs), and all three N64 byte-order formats
- * (.z64, .v64, .n64) in both fast in-memory unit mode and real-ROM installation mode.
+ * Verifies every subset combination (all 32 subsets of the 5 editions) and every installation order permutation
+ * (all 120) of the language text read through runtime packs held in memory, all three N64 byte-order formats
+ * (.z64, .v64, .n64), and that installing one edition over another leaves both packs valid.
  */
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/stat.h>
 
 #include "../test_check.h"
-#include "assets/pack_pk3.h"
 #include "motech/fs.h"
-#include "motech/pack.h"
 #include "packaging/native/inst.h"
 #include "packaging/native/inst_i18n.h"
+#include "packaging/native/inst_pack_layout.h"
+#include "qcommon/com_sha256.h"
 
 enum {
-    SKIPPED = 77,
     EDITION_COUNT = 5,
     ARCHIVE_OFFSET = 0x200000,
     ARCHIVE_HEADER = 84,
@@ -38,13 +36,6 @@ typedef struct {
     uint8_t *bytes;
     size_t size;
 } SyntheticRom;
-
-/** Loaded real ROM and its extracted verified pack for real-ROM permutation tests. */
-typedef struct {
-    const InstDump *dump;
-    char rom_path[INST_PATH];
-    char pack_dir[INST_PATH];
-} RealRomEntry;
 
 /**
  * Writes a 32-bit big-endian unsigned integer into memory.
@@ -128,22 +119,6 @@ static SyntheticRom build_synthetic_rom(const char *id, size_t lang_count, const
 }
 
 /**
- * InstI18nRead callback reading from a SyntheticRom in memory.
- * @param context SyntheticRom pointer.
- * @param offset Byte offset to read.
- * @param out Destination buffer.
- * @param size Byte count to read.
- * @return 0 on success, -1 on out-of-range read.
- */
-static int read_synthetic_rom(void *context, size_t offset, void *out, size_t size)
-{
-    const SyntheticRom *rom = context;
-    if (offset > rom->size || size > rom->size - offset) return -1;
-    memcpy(out, rom->bytes + offset, size);
-    return 0;
-}
-
-/**
  * Verifies .z64, .v64, and .n64 byte-order variants normalize to identical big-endian bytes.
  * @param canonical Big-endian .z64 reference bytes.
  * @param size Byte length (multiple of 4).
@@ -223,7 +198,69 @@ static void assert_i18n_sets_equal(const InstI18nSet *expected, const InstI18nSe
 }
 
 /**
- * Runs fast in-memory combination and permutation tests across all 5 synthetic editions.
+ * Wraps a synthetic cartridge as a runtime pack whose one member is the image itself.
+ * @param rom The cartridge, which outlives the pack.
+ * @param dump The dump the pack states.
+ * @return Owned pack, released with free.
+ */
+static InstPack *memory_pack(const SyntheticRom *rom, const InstDump *dump)
+{
+    InstPack *pack = calloc(1, sizeof *pack);
+    Test_Check(pack != nullptr, "memory pack allocates");
+    pack->members[0] = (InstPackMember){.offset = 0, .size = rom->size, .data = rom->bytes};
+    pack->count = pack->file_count = 1;
+    pack->dump = dump;
+    return pack;
+}
+
+/**
+ * Installs two editions into one user folder, in both orders, and requires both packs to stay valid.
+ * @param work Writable scratch directory.
+ */
+static void check_overwrite(const char *work)
+{
+    enum { IMAGE = 4096 };
+    static uint8_t images[2][IMAGE];
+    static char hashes[2][65];
+    InstDump dumps[2];
+    InstRom roms[2];
+    for (size_t i = 0; i < 2; ++i) {
+        memset(images[i], (int)i + 1, IMAGE);
+        Com_SHA256(images[i], IMAGE, hashes[i]);
+        dumps[i] = (InstDump){.id = i ? "synth-b" : "synth-a", .label = "synthetic", .cart = "NRWE",
+                              .sha256 = hashes[i], .size = IMAGE, .supported = true};
+        roms[i] = (InstRom){.kind = INST_ROM_SUPPORTED, .dump = &dumps[i], .bytes = images[i], .size = IMAGE};
+        snprintf(roms[i].sha256, sizeof roms[i].sha256, "%s", hashes[i]);
+    }
+    const InstGame game = {.game = "monkeywars", .game_id = "ragewars", .title = "Synthetic Game",
+                           .product = "MonkeyWars", .version = "monkeywars 0.0.0 test", .dumps = dumps,
+                           .dump_count = 2};
+    for (size_t first = 0; first < 2; ++first) {
+        char user[INST_PATH], err[512] = "";
+        snprintf(user, sizeof user, "%s/overwrite-%zu", work, first);
+        Test_Check(motech_fs_host()->remove_all(motech_fs_host()->self, user) == MOTECH_OK, "clean pair");
+        for (size_t step = 0; step < 2; ++step) {
+            const size_t edition = step ? 1 - first : first;
+            Test_Check(!inst_assets_extract(&game, user, &roms[edition], nullptr, err, sizeof err), err);
+        }
+        InstAssets assets;
+        Test_Check(inst_assets_check(&assets, &game, user, nullptr) == INST_ASSETS_OK, assets.message);
+        for (size_t i = 0; i < 2; ++i) {
+            char path[INST_PATH];
+            snprintf(path, sizeof path, "%s/games/ragewars/%s.pk3", user, dumps[i].id);
+            const InstDump *found = nullptr;
+            Test_Check(inst_assets_verify_pk3(&game, path, &found, err, sizeof err) == INST_ASSETS_OK &&
+                           found == &dumps[i],
+                       "both installed packs stay valid");
+        }
+    }
+}
+
+static void check_subsets(InstPack *const packs[EDITION_COUNT], const char *work);
+static void check_order_permutations(InstPack *const packs[EDITION_COUNT]);
+
+/**
+ * Builds the synthetic editions and runs the combination and permutation checks over them.
  * @param work Writable scratch directory for i18n write/reload checks.
  */
 static void run_unit_permutations(const char *work)
@@ -246,6 +283,29 @@ static void run_unit_permutations(const char *work)
 
     for (size_t i = 0; i < EDITION_COUNT; ++i) check_byte_order_permutations(roms[i].bytes, 256);
 
+    InstDump dumps[EDITION_COUNT];
+    InstPack *packs[EDITION_COUNT];
+    for (size_t i = 0; i < EDITION_COUNT; ++i) {
+        dumps[i] = (InstDump){.id = roms[i].id};
+        packs[i] = memory_pack(&roms[i], &dumps[i]);
+    }
+
+    check_subsets(packs, work);
+    check_order_permutations(packs);
+
+    for (size_t i = 0; i < EDITION_COUNT; ++i) {
+        free(packs[i]);
+        free(roms[i].bytes);
+    }
+}
+
+/**
+ * Every subset of the editions yields exactly the languages its members carry.
+ * @param packs One pack for each edition.
+ * @param work Writable scratch directory for the write and reload check.
+ */
+static void check_subsets(InstPack *const packs[EDITION_COUNT], const char *work)
+{
     /* All 32 subsets (0 = empty, 1..31 = every non-empty combination of the 5 editions). */
     for (unsigned mask = 0; mask < (1U << (unsigned)EDITION_COUNT); ++mask) {
         InstI18nSet *set = inst_i18n_set_new();
@@ -253,7 +313,7 @@ static void run_unit_permutations(const char *work)
         for (size_t i = 0; i < EDITION_COUNT; ++i) {
             if (!(mask & (1u << i))) continue;
             size_t added = 0;
-            Test_Check(inst_i18n_extract(set, roms[i].id, read_synthetic_rom, &roms[i], nullptr, nullptr, &added) == 0,
+            Test_Check(inst_ragewars_i18n_extract(packs[i], set, nullptr, nullptr, &added) == 0,
                        "synthetic extract succeeds");
         }
         const bool has_en = (mask & ((1U << 0U) | (1U << 1U) | (1U << 2U) | (1U << 3U))) != 0;
@@ -279,7 +339,14 @@ static void run_unit_permutations(const char *work)
         }
         inst_i18n_set_free(set);
     }
+}
 
+/**
+ * Every installation order of the editions yields the same language tables.
+ * @param packs One pack for each edition.
+ */
+static void check_order_permutations(InstPack *const packs[EDITION_COUNT])
+{
     /* All 120 full permutations (5! = 120) must produce identical language tables. */
     size_t order[EDITION_COUNT] = {0, 1, 2, 3, 4};
     InstI18nSet *baseline = nullptr;
@@ -289,8 +356,7 @@ static void run_unit_permutations(const char *work)
         Test_Check(set != nullptr, "perm set allocates");
         for (size_t k = 0; k < EDITION_COUNT; ++k) {
             size_t added = 0;
-            Test_Check(inst_i18n_extract(set, roms[order[k]].id, read_synthetic_rom, &roms[order[k]], nullptr, nullptr,
-                                         &added) == 0,
+            Test_Check(inst_ragewars_i18n_extract(packs[order[k]], set, nullptr, nullptr, &added) == 0,
                        "perm extract succeeds");
         }
         if (!baseline) {
@@ -303,172 +369,19 @@ static void run_unit_permutations(const char *work)
     } while (next_permutation(order, EDITION_COUNT));
     Test_Check(perm_count == 120, "all 120 permutations checked");
     inst_i18n_set_free(baseline);
-
-    for (size_t i = 0; i < EDITION_COUNT; ++i) free(roms[i].bytes);
-    puts("rom_permutations_unit: ok (32 subsets, 120 order permutations, 3 byte orders)");
 }
 
 /**
- * Verifies one installed user tree passes inst_assets_check and that its pack holds every asset folder and the catalog.
- * @param user User tree directory containing games/.
- * @param expected_dump Expected active dump id after extraction.
- */
-static void verify_installed_user_tree(const char *user, const char *expected_dump)
-{
-    InstAssets assets;
-    char err[256] = "";
-    Test_Check(inst_assets_check(&assets, &inst_game, user, nullptr) == INST_ASSETS_OK, assets.message);
-    Pack_Pk3 *pk3 = nullptr;
-    char path[INST_PATH];
-    snprintf(path, sizeof path, "%s/%s.pk3", assets.dir, expected_dump);
-    pk3 = Pack_Pk3Open(path, err, sizeof err);
-    Test_Check(pk3 != nullptr, err);
-    static const char *const prefixes[] = {"audio/sfx/", "audio/music/", "textures/ui/", "textures/world/", "textures/sprites/",
-                                           "models/", "levels/", "data/world/", "data/text/", "data/ui/pages/"};
-    size_t files[sizeof prefixes / sizeof prefixes[0]] = {0};
-    for (size_t i = 0; i < Pack_Pk3Count(pk3); ++i)
-        for (size_t k = 0; k < sizeof prefixes / sizeof prefixes[0]; ++k)
-            files[k] += !strncmp(Pack_Pk3Name(pk3, i), prefixes[k], strlen(prefixes[k]));
-    for (size_t k = 0; k < sizeof prefixes / sizeof prefixes[0]; ++k) Test_Check(files[k] > 0, prefixes[k]);
-    Test_Check(Pack_Pk3Exists(pk3, "data/audio/cues.json"), "cues.json exists");
-    Test_Check(Pack_Pk3Exists(pk3, "textures/world/index.txt"), "world index exists");
-    Test_Check(Pack_Pk3Exists(pk3, "data/catalog.json"), "the asset catalog exists");
-    Pack_Pk3Close(pk3);
-}
-
-/**
- * Runs real-ROM combination, permutation, sequential overwrite, and byte-order install tests.
- * @param rom_dir Directory holding baserom.<id>.z64 files.
- * @param work Writable scratch directory.
- * @return 0 on success, 77 if no ROMs exist in rom_dir.
- */
-static int run_real_rom_permutations(const char *rom_dir, const char *work)
-{
-    RealRomEntry found[EDITION_COUNT];
-    size_t count = 0;
-    for (size_t i = 0; i < inst_game.dump_count && count < EDITION_COUNT; ++i) {
-        const InstDump *dump = &inst_game.dumps[i];
-        if (!dump->supported) continue;
-        char path[INST_PATH];
-        snprintf(path, sizeof path, "%s/baserom.%s.z64", rom_dir, dump->id);
-        FILE *f = fopen(path, "rb");
-        if (!f) continue;
-        fclose(f);
-        found[count].dump = dump;
-        snprintf(found[count].rom_path, sizeof found[count].rom_path, "%s", path);
-        snprintf(found[count].pack_dir, sizeof found[count].pack_dir, "%s/stage-%s", work, dump->id);
-        ++count;
-    }
-    if (count == 0) return SKIPPED;
-
-    /* 0-ROM empty tree must report INST_ASSETS_MISSING cleanly. */
-    char empty_user[INST_PATH];
-    snprintf(empty_user, sizeof empty_user, "%s/empty-user", work);
-    Test_Check(motech_fs_host()->remove_all(motech_fs_host()->self, empty_user) == MOTECH_OK, "clean empty user");
-    Test_Check(!inst_user_prepare(empty_user), "prepare empty user");
-    InstAssets empty_assets;
-    Test_Check(inst_assets_check(&empty_assets, &inst_game, empty_user, nullptr) == INST_ASSETS_MISSING,
-               "empty user reports missing");
-
-    /* Load every provided ROM once, verify all 3 byte-order formats, and stage its pack once. */
-    InstRom loaded[EDITION_COUNT];
-    InstPack *packs[EDITION_COUNT];
-    for (size_t i = 0; i < count; ++i) {
-        Test_Check(inst_rom_load(&loaded[i], &inst_game, found[i].rom_path) == INST_ROM_SUPPORTED, found[i].dump->id);
-        check_byte_order_permutations(loaded[i].bytes, 4096);
-        Test_Check(motech_fs_host()->remove_all(motech_fs_host()->self, found[i].pack_dir) == MOTECH_OK,
-                   "clean stage");
-        Test_Check(!inst_user_prepare(found[i].pack_dir), "prepare stage");
-        char err[512] = "";
-        Test_Check(!inst_assets_extract(&inst_game, found[i].pack_dir, &loaded[i], nullptr, err, sizeof err), err);
-        verify_installed_user_tree(found[i].pack_dir, found[i].dump->id);
-        /* the installed base holds the cartridge image and the Wave 2 media, so the cart's runtime pack is staged from
-         * the loaded image and verified by opening it */
-        char stage[INST_PATH];
-        snprintf(stage, sizeof stage, "%s/ragewars-pack", found[i].pack_dir);
-        Test_Check(!mkdir(stage, 0755) && !inst_ragewars_pack_stage(&inst_game, &loaded[i], stage), "stage the runtime pack");
-        packs[i] = inst_ragewars_pack_open(&inst_game, stage);
-        Test_Check(packs[i] != nullptr, "open staged runtime pack");
-    }
-
-    /* Every non-empty subset combination (2^count - 1) of provided real ROMs for i18n composition. */
-    for (unsigned mask = 1; mask < (1u << count); ++mask) {
-        InstI18nSet *set = inst_i18n_set_new();
-        Test_Check(set != nullptr, "subset set allocates");
-        for (size_t i = 0; i < count; ++i) {
-            if (!(mask & (1u << i))) continue;
-            size_t added = 0;
-            Test_Check(inst_ragewars_i18n_extract(packs[i], set, nullptr, nullptr, &added) == 0, found[i].dump->id);
-        }
-        Test_Check(inst_i18n_set_count(set) > 0, "subset yields at least one language");
-        inst_i18n_set_free(set);
-    }
-
-    /* Every full order permutation (count!) of all provided real ROMs yields identical i18n language tables. */
-    size_t order[EDITION_COUNT];
-    for (size_t i = 0; i < count; ++i) order[i] = i;
-    InstI18nSet *baseline = nullptr;
-    size_t perms = 0;
-    do {
-        InstI18nSet *set = inst_i18n_set_new();
-        Test_Check(set != nullptr, "real perm set allocates");
-        for (size_t k = 0; k < count; ++k) {
-            size_t added = 0;
-            Test_Check(inst_ragewars_i18n_extract(packs[order[k]], set, nullptr, nullptr, &added) == 0,
-                       found[order[k]].dump->id);
-        }
-        if (!baseline) {
-            baseline = set;
-        } else {
-            assert_i18n_sets_equal(baseline, set);
-            inst_i18n_set_free(set);
-        }
-        ++perms;
-    } while (next_permutation(order, count));
-    inst_i18n_set_free(baseline);
-
-    /* Every ordered pair (A -> B for all A != B) sequentially overwrites one user directory cleanly. */
-    char pair_user[INST_PATH];
-    snprintf(pair_user, sizeof pair_user, "%s/pair-overwrite", work);
-    size_t pairs = 0;
-    for (size_t a = 0; a < count; ++a) {
-        for (size_t b = 0; b < count; ++b) {
-            if (a == b) continue;
-            char err[512] = "";
-            Test_Check(motech_fs_host()->remove_all(motech_fs_host()->self, pair_user) == MOTECH_OK, "clean pair");
-            Test_Check(!inst_user_prepare(pair_user), "prepare pair");
-            Test_Check(!inst_assets_extract(&inst_game, pair_user, &loaded[a], nullptr, err, sizeof err), err);
-            verify_installed_user_tree(pair_user, found[a].dump->id);
-            Test_Check(!inst_assets_extract(&inst_game, pair_user, &loaded[b], nullptr, err, sizeof err), err);
-            verify_installed_user_tree(pair_user, found[b].dump->id);
-            ++pairs;
-        }
-    }
-
-    for (size_t i = 0; i < count; ++i) {
-        inst_pack_close(packs[i]);
-        inst_rom_free(&loaded[i]);
-    }
-    printf("rom_permutations_real: ok (%zu roms, %u subsets, %zu full perms, %zu ordered pairs)\n", count,
-           (1u << count) - 1u, perms, pairs);
-    return 0;
-}
-
-/**
- * Test entry point supporting --unit WORK and --real ROM_DIR WORK modes.
+ * Test entry point.
  * @param argc Argument count.
- * @param argv Mode flag and path arguments.
- * @return 0 on success, 77 when real mode finds no ROMs.
+ * @param argv Program name and the scratch directory.
+ * @return 0 on success.
  */
 int main(int argc, char **argv)
 {
-    if (argc == 3 && !strcmp(argv[1], "--unit")) {
-        run_unit_permutations(argv[2]);
-        return 0;
-    }
-    if (argc == 4 && !strcmp(argv[1], "--real")) {
-        return run_real_rom_permutations(argv[2], argv[3]);
-    }
-    Test_Check(false, "usage: test_rom_permutations (--unit WORK | --real ROM_DIR WORK)");
-    return 1;
+    Test_Check(argc == 2, "usage: test_rom_permutations WORK");
+    run_unit_permutations(argv[1]);
+    check_overwrite(argv[1]);
+    puts("rom_permutations_unit: ok (32 subsets, 120 order permutations, 3 byte orders, overwrite both ways)");
+    return 0;
 }

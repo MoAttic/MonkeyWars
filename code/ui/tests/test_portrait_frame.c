@@ -141,8 +141,8 @@ static void check_headless(void)
 {
     Boxes bust = {0};
     PortraitShape shape;
-    add(&bust, TORSO, 0.08f, 0.24f, 0.10f, 0.50f); /* its middle is beside the axis, and it covers the axis */
-    add(&bust, HEAD, 0.0f, 0.05f, 0.30f, 0.34f);   /* a mouth low on the body */
+    add(&bust, TORSO, 0.07f, 0.22f, 0.10f, 0.50f); /* its middle is beside the axis, and it covers the axis */
+    add(&bust, HEAD, 0.0f, 0.08f, 0.30f, 0.36f);   /* a mouth low on the body */
     const PortraitFrame frame = frame_of(&bust, NARROW, &shape);
     Test_Check(near(shape.top, 0.10f) && near(shape.chin, 0.10f + 0.38f * 0.40f), "the upper 38 percent are the head");
     check_always(&shape, frame, "a body with no head keeps the rules");

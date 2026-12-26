@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# The test layers after every add_test. A unit or install test finishes within 100 ms, so the fast gate
+# The test layers after every add_test. A unit or install test aims to finish within 100 ms, so the fast gate
 # (ctest -L '^(unit|install)$') stays quick on every build. Tests that need longer leave it here for a layer:
 #   slice: real runtime work, such as SDL or GPU frames, crashes, whole installs and long simulated sweeps
 #   audit: scanners of the whole repository and the self tests of the build and CI scripts

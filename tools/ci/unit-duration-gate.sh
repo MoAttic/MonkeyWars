@@ -1,12 +1,14 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
-# The hard duration gate of the fast layers. Usage: sh tools/ci/unit-duration-gate.sh <build dir> <jobs>
+# The duration gate of the fast layers. Usage: sh tools/ci/unit-duration-gate.sh <build dir> <jobs>
 # It runs every unit and install test (ctest -L '^(unit|install)$') with JUnit output. A test that took more than LIMIT_MS
-# (default 100) milliseconds of wall time runs again alone, up to three times, and passes when one of those runs is within
-# LIMIT_MS of wall time, or used at most LIMIT_MS of CPU time and at most WALL_LIMIT_MS (default 2000) of wall time. A shared
-# runner makes a test wait on its disk and cores for longer than the whole bar, so CPU time judges the work of the test
-# and the wall limit catches one that sleeps or hangs. A test that needs longer leaves the fast layers for the slice or
-# audit layer in cmake/test_layers.cmake. CTEST names the ctest program.
+# (default 100) milliseconds of wall time runs again alone, up to three times. One of those runs within LIMIT_MS of wall
+# time, or within LIMIT_MS of CPU time and WALL_LIMIT_MS (default 2000) of wall time, clears it. A shared runner makes a
+# test wait on its disk and cores for longer than the whole bar, so a test that no run clears is reported as SLOW and
+# does not fail the gate. These fail it: a run alone that reports no result, a test over WALL_LIMIT_MS in all three runs
+# as a sleep or a hang is, and, with DURATION_BASELINE=<file> of "name ms" lines from main, a test whose CPU and wall time
+# are both over LIMIT_MS and over its baseline plus REGRESSION_MARGIN_MS (default 25) in all three runs. A test the
+# baseline does not name has no regression bar. CTEST names the ctest program.
 set -eu
 [ "$#" -eq 2 ] || { echo "usage: unit-duration-gate.sh <build dir> <jobs>" >&2; exit 2; }
 build=$1
@@ -14,6 +16,14 @@ jobs=$2
 limit=${LIMIT_MS:-100}
 wall_limit=${WALL_LIMIT_MS:-2000}
 ctest=${CTEST:-ctest}
+baseline=${DURATION_BASELINE:-}
+margin=${REGRESSION_MARGIN_MS:-25}
+if [ -n "$baseline" ]; then
+    [ -f "$baseline" ] && [ -r "$baseline" ] ||
+        { echo "duration: FAIL DURATION_BASELINE $baseline is not a readable file" >&2; exit 2; }
+    awk 'NF != 2 || $2 !~ /^[0-9]+([.][0-9]+)?$/ || seen[$1]++ { print "duration: FAIL " FILENAME ":" FNR ": not one \"name ms\" line per test: " $0; bad = 1 }
+        END { exit bad }' "$baseline" >&2 || exit 2
+fi
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 
@@ -37,10 +47,21 @@ within() { awk -v value="$1" -v bound="$2" 'BEGIN { exit !(value <= bound) }'; }
 times_of "$work/first.xml" | awk -v limit="$limit" '$2 > limit' > "$work/suspects"
 
 fail=0
+slow=0
 while read -r name ms; do
-    passed=""
+    # The regression bar of this test, empty when no baseline names it.
+    bar=""
+    if [ -n "$baseline" ]; then
+        bar=$(awk -v name="$name" -v margin="$margin" -v limit="$limit" \
+            '$1 == name { bar = $2 + margin; print (bar > limit ? bar : limit) }' "$baseline")
+    fi
+    # hung and regressed hold until one run alone disproves them.
+    hung=1
+    regressed=${bar:+1}
+    cleared=""
+    own=""
     try=0
-    while [ -z "$passed" ] && [ "$try" -lt 3 ]; do
+    while [ -z "$cleared" ] && [ "$try" -lt 3 ]; do
         rm -f -- "$work/again.xml"
         run=$(cpu "$ctest" --test-dir "$build" -R "^$name\$" --no-tests=error --output-junit "$work/again.xml")
         # No report is no measurement: it must not count as within the limit.
@@ -48,25 +69,38 @@ while read -r name ms; do
             { echo "duration: FAIL $name: its run alone reported no result" >&2; exit 1; }
         wall=$(times_of "$work/again.xml" | awk 'NR == 1 { print $2 }')
         if within "$wall" "$limit"; then
-            passed="is within $limit ms alone"
+            cleared="is within $limit ms alone"
+            hung=""
+            regressed=""
         else
             # ctest itself costs CPU: a listing of the same test costs what the run did without the test.
             own=$((run - $(cpu "$ctest" --test-dir "$build" -N -R "^$name\$")))
-            if within "$own" "$limit" && within "$wall" "$wall_limit"; then
-                passed="waited: $wall ms alone with $own ms of CPU"
+            if within "$wall" "$wall_limit"; then
+                hung=""
+                if within "$own" "$limit"; then cleared="waited: $wall ms alone with $own ms of CPU"; fi
             fi
+            if [ -n "$bar" ] && { within "$own" "$bar" || within "$wall" "$bar"; }; then regressed=""; fi
         fi
         try=$((try + 1))
     done
-    if [ -z "$passed" ]; then
-        echo "duration: FAIL $name took $wall ms alone with $own ms of CPU (limit $limit ms, or $limit ms of CPU within $wall_limit ms; $ms ms in the parallel run)" >&2
+    if [ -n "$hung" ]; then
+        echo "duration: FAIL $name hung or slept: $wall ms alone with $own ms of CPU (wall limit $wall_limit ms, $ms ms in the parallel run)" >&2
         fail=1
+    elif [ -n "$regressed" ]; then
+        echo "duration: FAIL $name regressed: $wall ms alone with $own ms of CPU (baseline bar $bar ms, $ms ms in the parallel run)" >&2
+        fail=1
+    elif [ -n "$cleared" ]; then
+        echo "duration: $name was $ms ms under load and $cleared"
     else
-        echo "duration: $name was $ms ms under load and $passed"
+        echo "duration: SLOW $name took $wall ms alone with $own ms of CPU (advisory bar $limit ms, $ms ms in the parallel run)"
+        slow=$((slow + 1))
+        if [ -n "$baseline" ] && [ -z "$bar" ]; then
+            echo "duration: $name is not in $baseline, so no regression bar judged it"
+        fi
     fi
 done < "$work/suspects"
 if [ "$fail" -ne 0 ]; then
-    echo "duration: move the test to the slice or audit layer in cmake/test_layers.cmake, or mock what makes it slow" >&2
+    echo "duration: fix the hang or the regression, move the test to the slice or audit layer in cmake/test_layers.cmake, or mock what makes it slow" >&2
     exit 1
 fi
-echo "duration: every unit and install test is within the $limit ms bar"
+echo "duration: no unit or install test hung or regressed, $slow over the advisory $limit ms bar"

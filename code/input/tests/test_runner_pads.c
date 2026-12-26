@@ -10,6 +10,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "in_actions.h"
 #include "in_runner.h"
 #include "in_sdl.h"
 #include "in_test_support.h"
@@ -29,7 +30,12 @@ struct SDL_Gamepad {
     Uint16 motor;
 };
 
-static SDL_Gamepad fakes[PADS] = {{0x045e, 0x028e}, {0x045e, 0x028e}, {0x054c, 0x0ce6}, {0x054c, 0x0ce6}};
+static SDL_Gamepad fakes[PADS] = {
+    {.vendor = 0x045e, .product = 0x028e},
+    {.vendor = 0x045e, .product = 0x028e},
+    {.vendor = 0x054c, .product = 0x0ce6},
+    {.vendor = 0x054c, .product = 0x0ce6},
+};
 
 /* The linker option --wrap sends each SDL call to the symbol in the quotes, so every fake takes that symbol. */
 SDL_InitFlags Fake_WasInit(SDL_InitFlags flags) __asm__("__wrap_SDL_WasInit");

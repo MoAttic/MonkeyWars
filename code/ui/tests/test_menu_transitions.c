@@ -190,7 +190,7 @@ static void check_pause_options_whoosh(void) {
     Test_Check(G_PauseSweepTo(PAUSE_PAGE_OPTIONS) == MOTECH_OK && s_whooshes == 1, "one whoosh for one sweep");
     Test_Check(UI_SceneTopLayer() == UI_LAYER_COVER && UI_ScreenTop(UI_LAYER_MENU) == PAUSE_SCREEN_ROOT,
                "the sweep covers the pause bay");
-    for (int frame = 1; frame <= TITLE_WHOOSH_LAST_FRAME; frame++) {
+    for (int frame = 1; frame <= menu_sweep_last(MENU_SWEEP_PAUSE); frame++) {
         UI_SceneTick(nullptr);
         G_PauseStartTick();
         Test_Check(MatchWipe_Frame() == frame && UI_ScreenTop(UI_LAYER_MENU) == PAUSE_SCREEN_ROOT,

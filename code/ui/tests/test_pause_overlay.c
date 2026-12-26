@@ -286,23 +286,23 @@ static Recorder draw_alone(int owner)
  */
 static void check_match_wipe(void)
 {
-    static uint8_t whoosh_px[TITLE_WHOOSH_LAST_FRAME][4];
-    MoTechImage whoosh[TITLE_WHOOSH_LAST_FRAME];
-    for (int i = 0; i < TITLE_WHOOSH_LAST_FRAME; ++i) {
+    static uint8_t whoosh_px[MENU_SWEEP_SOLID][4];
+    MoTechImage whoosh[MENU_SWEEP_SOLID];
+    for (int i = 0; i < MENU_SWEEP_SOLID; ++i) {
         char key[16];
         (void)snprintf(key, sizeof key, "whoosh_%02d", i);
         whoosh[i] = (MoTechImage){1, 1, whoosh_px[i]};
         Test_Check(UI_AssetsAddImage(g_assets, key, &whoosh[i]) == MOTECH_OK, "a sweep picture is held");
     }
     const Recorder notice = draw_alone(PAUSE_SCREEN_START);
-    MatchWipe_Start();
+    MatchWipe_Start(MENU_SWEEP_MATCH);
     Test_Check(UI_ScreenCut(TITLE_OWNER_MATCH_WIPE, UI_CUT_SETTLED) == MOTECH_OK, "the wipe opens over the notice");
     Test_Check(UI_ScreenTop(UI_LAYER_MENU) == PAUSE_SCREEN_START && UI_SceneTopLayer() == UI_LAYER_COVER,
                "the notice stays open under the wipe");
-    for (int frame = 0; frame <= TITLE_WHOOSH_LAST_FRAME; ++frame) {
+    for (int frame = 0; frame <= menu_sweep_last(MENU_SWEEP_MATCH); ++frame) {
         Test_Check(MatchWipe_Frame() == frame, "the wipe stands on the frame");
         draw_frame();
-        const bool solid = frame == TITLE_WHOOSH_LAST_FRAME;
+        const bool solid = frame == menu_sweep_last(MENU_SWEEP_MATCH);
         Test_Check(rec.glyphs == notice.glyphs && rec.seen.panel_quads == notice.seen.panel_quads &&
                        notice.seen.panel_quads > 0 && rec.rock_quads == 1 && notice.rock_quads == 1,
                    "the notice on its one rock shows through the clear backdrop");
@@ -580,10 +580,10 @@ static void check_whoosh_at_every_rate(void)
                 ++ticks;
             }
             Test_Check(UI_ScreenRefresh(TITLE_OWNER_MAIN) == MOTECH_OK, "the menu follows the sweep");
-            const unsigned shown = ticks < TITLE_WHOOSH_LAST_FRAME ? ticks : TITLE_WHOOSH_LAST_FRAME;
+            const unsigned shown = ticks < menu_sweep_last(MENU_SWEEP_MATCH) ? ticks : menu_sweep_last(MENU_SWEEP_MATCH);
             Test_Check(TitleWhoosh_Frame() == (int)shown, "a draw never moves the sweep");
         }
-        Test_Check(ticks == TITLE_WHOOSH_LAST_FRAME, "the sweep ends after the same ticks at every rate");
+        Test_Check(ticks == menu_sweep_last(MENU_SWEEP_MATCH), "the sweep ends after the same ticks at every rate");
     }
     TitleWhoosh_Reset();
 }

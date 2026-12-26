@@ -49,10 +49,10 @@ TitleExit TitleWhoosh_Step(int sounding) {
         return TITLE_EXIT_NONE;
     }
     if (phase == TITLE_WHOOSH_SWEEP) {
-        if (frame < TITLE_WHOOSH_LAST_FRAME) {
+        if (frame < menu_sweep_last(MENU_SWEEP_MATCH)) {
             ++frame;
         }
-        if (frame < TITLE_WHOOSH_LAST_FRAME) {
+        if (frame < menu_sweep_last(MENU_SWEEP_MATCH)) {
             return TITLE_EXIT_NONE;
         }
         phase = TITLE_WHOOSH_HOLD;
@@ -83,19 +83,29 @@ TitleWhooshPhase TitleWhoosh_Phase(void) {
 
 /**
  * The frame the screen shows.
- * @return 0 to TITLE_WHOOSH_LAST_FRAME.
+ * @return 0 to menu_sweep_last(MENU_SWEEP_MATCH).
  */
 int TitleWhoosh_Frame(void) {
     return frame;
 }
 
+/**
+ * The picture the sweep shows.
+ * @return menu_sweep_picture of its tick.
+ */
+int TitleWhoosh_Picture(void) {
+    return menu_sweep_picture(MENU_SWEEP_MATCH, frame);
+}
+
 static int wipe_active;
 static int wipe_frame;
+static MenuSweep wipe_sweep;
 
 /**
  * Starts the sweep over the match start notice.
  */
-void MatchWipe_Start(void) {
+void MatchWipe_Start(MenuSweep sweep) {
+    wipe_sweep = sweep;
     wipe_active = 1;
     wipe_frame = 0;
 }
@@ -116,7 +126,7 @@ int MatchWipe_Step(void) {
     if (!wipe_active) {
         return 0;
     }
-    if (wipe_frame < TITLE_WHOOSH_LAST_FRAME) {
+    if (wipe_frame < menu_sweep_last(wipe_sweep)) {
         ++wipe_frame;
         return 0;
     }
@@ -126,10 +136,18 @@ int MatchWipe_Step(void) {
 
 /**
  * The frame the cover of the notice shows.
- * @return 0 to TITLE_WHOOSH_LAST_FRAME.
+ * @return 0 to menu_sweep_last of its sweep.
  */
 int MatchWipe_Frame(void) {
     return wipe_frame;
+}
+
+/**
+ * The picture the cover of the notice shows.
+ * @return menu_sweep_picture of its sweep and tick.
+ */
+int MatchWipe_Picture(void) {
+    return menu_sweep_picture(wipe_sweep, wipe_frame);
 }
 
 /* Wide enough that a prompt left up at any tick rate never overflows. */
@@ -173,26 +191,19 @@ int TitlePrompt_Shown(void) {
 }
 
 /**
- * Current smooth press prompt opacity matching the cartridge's cosine breathing curve:
- * alpha = (cosf(phase_ms * 0.005f) * 100.0f + 150.0f) / 255.0f, one tick a built cartridge frame of two 60 Hz retraces
- * (~1.26 s period).
- * @return Opacity factor in [0.196, 0.980].
+ * Current press prompt opacity: a triangle of TITLE_PROMPT_PERIOD_TICKS built frames that starts at its peak, as the
+ * original's words fall for 36 frames and rise for 36.
+ * @return Opacity factor in [50 / 255, 250 / 255].
  */
 float TitlePrompt_Alpha(void) {
     const double smooth_ticks = prompt_ticks > 0 ? (double)prompt_ticks - 1.0 + prompt_phase : 0.0;
-    /* Reduced to one turn in double, so the float cosine stays smooth however long the prompt has been up. */
-    const double turn = 6.28318530717958647692;
-    const float phase_rad = (float)fmod(smooth_ticks * (0.005 * (2000.0 / 60.0)), turn);
-    const float alpha = (cosf(phase_rad) * 100.0f + 150.0f) / 255.0f;
-    if (alpha < 0.0f)
-        return 0.0f;
-    if (alpha > 1.0f)
-        return 1.0f;
-    return alpha;
+    const double half = TITLE_PROMPT_PERIOD_TICKS / 2.0;
+    const double from_low = fabs(half - fmod(smooth_ticks, (double)TITLE_PROMPT_PERIOD_TICKS)) / half;
+    return (float)((50.0 + 200.0 * from_low) / 255.0);
 }
 
 /**
- * Advances the smooth press prompt cosine pulse one game tick.
+ * Advances the press prompt pulse one game tick.
  * @return 0 (no binary tree swap needed).
  */
 int TitlePrompt_Tick(void) {

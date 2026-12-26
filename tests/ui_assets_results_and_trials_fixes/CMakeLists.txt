@@ -6,6 +6,7 @@ if(NOT TARGET rw_ui)
 endif()
 set(name test_ui_assets_results_and_trials_fixes)
 add_executable(${name} ${name}.c
+    "${PROJECT_SOURCE_DIR}/code/ui/menu_motion.c"
     "${PROJECT_SOURCE_DIR}/code/ui/screens/results_screens.c"
     "${PROJECT_SOURCE_DIR}/code/ui/screens/trial_tree.c"
     "${PROJECT_SOURCE_DIR}/code/ui/screens/ui_screens.c"

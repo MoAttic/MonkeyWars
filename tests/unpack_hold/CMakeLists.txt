@@ -8,6 +8,7 @@ endif()
 add_executable(test_unpack_hold
     test_unpack_hold.c
     "${PROJECT_SOURCE_DIR}/code/ui/ui_unpack_hold.c"
+    "${PROJECT_SOURCE_DIR}/code/ui/menu_motion.c"
     "${PROJECT_SOURCE_DIR}/code/ui/screens/title_whoosh.c")
 target_compile_features(test_unpack_hold PRIVATE c_std_23)
 target_include_directories(test_unpack_hold PRIVATE "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}/code/ui")

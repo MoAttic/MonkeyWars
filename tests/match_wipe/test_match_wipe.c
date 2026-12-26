@@ -147,7 +147,7 @@ static void wipe_at_every_rate(void) {
             }
             Test_Check(s_starts != 0 || MatchWipe_Frame() == (int)ticks, "a draw never moves the wipe");
         }
-        Test_Check(s_starts == 1 && ticks == TITLE_WHOOSH_LAST_FRAME + 1, "the same built frames start the match");
+        Test_Check(s_starts == 1 && ticks == menu_sweep_last(MENU_SWEEP_MATCH) + 1, "the same built frames start the match");
         g_gameSession.mode = TRANSITION_MODE;
         G_PauseStartTick();
     }
@@ -166,7 +166,7 @@ int main(void) {
     Test_Check(s_cues == 1 && s_cuts == 1 && s_last_frame == 0, "the whoosh sounds and the wipe stands on its first frame");
     Test_Check(s_starts == 0 && s_notice_closed == 0, "the notice stays under the wipe and the match has not started");
 
-    for (int frame = 1; frame <= TITLE_WHOOSH_LAST_FRAME; ++frame) {
+    for (int frame = 1; frame <= menu_sweep_last(MENU_SWEEP_MATCH); ++frame) {
         G_PauseStartTick();
         Test_Check(s_last_frame == frame && s_starts == 0 && !G_PauseStartBlack(), "the wipe moves one frame a built frame");
         Test_Check(G_PauseStartAction(&accept) == MOTECH_OK && G_PauseStartAction(&back) == MOTECH_OK && s_cues == 1 &&
@@ -190,7 +190,7 @@ int main(void) {
     reset();
     s_cue_answer = MOTECH_ERR_CONTRACT;
     Test_Check(G_PauseStartAction(&accept) == MOTECH_OK && s_cuts == 1, "a run with no audio plugin wipes in silence");
-    for (int step = 0; step <= TITLE_WHOOSH_LAST_FRAME; ++step) {
+    for (int step = 0; step <= menu_sweep_last(MENU_SWEEP_MATCH); ++step) {
         G_PauseStartTick();
     }
     Test_Check(s_starts == 1, "and starts the match");

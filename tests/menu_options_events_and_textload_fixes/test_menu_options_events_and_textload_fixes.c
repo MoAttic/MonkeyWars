@@ -145,7 +145,8 @@ int S_EventPlay(uint32_t cue, const S_EventSource *source, uint32_t *voice) {
     (void)source, (void)voice;
     return cue == SOUND_MENU_WHOOSH ? wipe.cue_status : MOTECH_OK;
 }
-void MatchWipe_Start(void) {
+void MatchWipe_Start(MenuSweep sweep) {
+    (void)sweep;
     wipe.active = 1;
     wipe.step = 0;
 }

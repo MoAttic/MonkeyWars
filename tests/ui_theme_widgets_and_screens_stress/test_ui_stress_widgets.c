@@ -368,7 +368,7 @@ static void theme_audit(void) {
 /* ---- lifecycle ---- */
 
 static void transitions(void) {
-    for (int motion = MWUI_MOTION_EXPAND; motion < MWUI_MOTION_COUNT; ++motion) {
+    for (int motion = MWUI_MOTION_SPRING; motion < MWUI_MOTION_COUNT; ++motion) {
         MwuiTransition t;
         check(mwui_transition_init(&t, (MwuiMotion)motion) == MOTECH_OK, "motion %d starts", motion);
         for (int closing = 0; closing < 2; ++closing) {
@@ -382,19 +382,17 @@ static void transitions(void) {
     }
     for (size_t r = 0; r < TEST_MATRIX_RATE_COUNT + 1; ++r) {
         const unsigned hz = r < TEST_MATRIX_RATE_COUNT ? test_matrix_rates[r].hz : 1u;
-        MwuiTransition now, before;
-        check(mwui_transition_init(&now, MWUI_MOTION_EXPAND) == MOTECH_OK, "a panel starts");
+        MwuiTransition now;
+        check(mwui_transition_init(&now, MWUI_MOTION_SPRING) == MOTECH_OK, "a panel starts");
         check(mwui_transition_open(&now) == MWUI_EVENT_OPEN_SOUND &&
                   mwui_transition_open(&now) == 0,
               "one open sound");
-        before = now;
         int opened = 0, closed = 0;
         double since = 0.0;
         for (unsigned frame = 0; frame < hz * 3u; ++frame) {
             since += 30.0 / (double)hz;
             while (since >= 1.0) {
                 since -= 1.0;
-                before = now;
                 const int events = mwui_transition_step(&now);
                 opened += ((unsigned)events & (unsigned)MWUI_EVENT_OPENED) != 0;
                 closed += ((unsigned)events & (unsigned)MWUI_EVENT_CLOSED) != 0;
@@ -402,24 +400,14 @@ static void transitions(void) {
                     check(mwui_transition_close(&now) == MWUI_EVENT_CLOSE_SOUND,
                           "one close sound at %u Hz", hz);
             }
-            const MwuiPose at = mwui_transition_at(&before, &now, since);
-            check(at.x >= 0.0f && at.x <= 1.2f && at.y >= 0.0f && at.y <= 1.2001f,
-                  "the blend stays in range at %u Hz", hz);
+            const MwuiPose at = mwui_transition_pose(&now);
+            check(at.rows.x >= 0.0f && at.rows.x <= 1.0f && at.rows.y >= 0.0f && at.rows.y <= 1.2001f,
+                  "the held pose stays in range at %u Hz", hz);
         }
         check(opened == 1 && closed == 1 && !mwui_transition_pose(&now).visible,
               "%u Hz opens and closes once", hz);
     }
-    MwuiTransition a, b;
-    check(mwui_transition_init(&a, MWUI_MOTION_EXPAND) == MOTECH_OK &&
-              mwui_transition_init(&b, MWUI_MOTION_EXPAND) == MOTECH_OK,
-          "two panels start");
-    mwui_transition_show(&b);
-    for (size_t i = 0; i < HOSTILE_COUNT; ++i) {
-        const MwuiPose at = mwui_transition_at(&a, &b, (double)k_hostile[i]);
-        check(at.x >= 0.0f && at.x <= 1.0f, "phase %g is clamped", (double)k_hostile[i]);
-    }
-    check(!mwui_transition_at(nullptr, &b, 0.5).visible, "a blend of nothing is closed");
-    check(mwui_transition_init(nullptr, MWUI_MOTION_EXPAND) == MOTECH_ERR_INVALID, "no panel starts");
+    check(mwui_transition_init(nullptr, MWUI_MOTION_SPRING) == MOTECH_ERR_INVALID, "no panel starts");
     mwui_transition_show(nullptr);
     check(!mwui_transition_open(nullptr) && !mwui_transition_close(nullptr) &&
               !mwui_transition_step(nullptr) && !mwui_transition_pose(nullptr).visible,

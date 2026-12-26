@@ -97,7 +97,7 @@ static void cold_start_holds_then_sweeps(void) {
     /* A second press during the sweep neither restarts it nor sounds it again. */
     assert(tick(true) == MOTECH_OK && cuts == 1 && cues == 1);
 
-    const int frames = TITLE_WHOOSH_LAST_FRAME + 1;
+    const int frames = menu_sweep_last(MENU_SWEEP_MATCH) + 1;
     assert(run_out() == frames * UI_UNPACK_HOLD_TICKS_PER_FRAME - 1);
     assert(shown_count == frames);
     for (int i = 0; i < frames; ++i) {

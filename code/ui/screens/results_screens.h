@@ -52,8 +52,8 @@ typedef enum ResultsGoal {
     RESULTS_GOAL_COUNT = 4
 } ResultsGoal;
 
-/** Frames of the image 103 sweep: whoosh_00 to whoosh_11 as the importer exports them, drawn in black, then a solid one. */
-enum { RESULTS_SWEEP_FRAMES = 13 };
+/** Ticks of the image 103 sweep, the solid last one too: the match sweep of menu_motion.h. */
+enum { RESULTS_SWEEP_FRAMES = 12 };
 
 /** One player of the finished match, human or bot. */
 typedef struct ResultsSeat {

@@ -923,7 +923,7 @@ static void sweep(void) {
     const UI_ScreenDef *wipe = def_of(RESULTS_OWNER_WIPE);
     Test_Check(wipe->backdrop == UI_BACKDROP_CLEAR && wipe->layer == UI_LAYER_COVER, "the sweep lies over the match");
     ResultsSweep_Start();
-    Test_Check(RESULTS_SWEEP_FRAMES == 13, "the sweep runs 13 frames");
+    Test_Check(RESULTS_SWEEP_FRAMES == 12, "the sweep runs 12 ticks");
     for (int frame = 0; frame < RESULTS_SWEEP_FRAMES; frame++) {
         Test_Check(ResultsSweep_Active() == 1 && ResultsSweep_Frame() == frame, "the sweep shows its frame");
         const MwuiNode *root = build(RESULTS_OWNER_WIPE, &focus);

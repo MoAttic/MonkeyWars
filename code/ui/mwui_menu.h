@@ -14,6 +14,8 @@
 #include "motech/pointer.h"
 #include "mwui_theme.h"
 #include <stdbool.h>
+
+#include "menu_motion.h"
 #include <stddef.h>
 
 #ifdef __cplusplus
@@ -124,7 +126,7 @@ struct MwuiNode {
                              skin's or the theme's */
     float pad_y;          /* the same, above and below */
     float letters;        /* a row of glass: how many times larger its words are than the theme's, 0 for 1 */
-    int calm;             /* a pane of glass: 1 opens to its size with no spring past it */
+    MenuGlassKind glass_kind; /* a pane of glass: how its glass comes and goes */
     int bare;            /* 1 draws a row or label with no skin and no focus bar: the focus shows in the light of its words */
     MwuiAlign align;      /* a label or button: where its words stand */
     int thin;             /* 1 draws the words in the thin font of the archive, its Font 1 */

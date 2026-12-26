@@ -136,7 +136,7 @@ static void check_size(const MwuiGlass *look, int lines)
     }
     Test_Check(mean(box, 0, 0.02f, 0.15f) + 15.0f < mean(box, 0, 0.85f, 0.98f), "the pane is dark at the top and clears to the foot");
     if (lines >= 480) {
-        /* count the bands over the middle half: 104 in the height of the window, each a rise from dark to light */
+        /* count the bands over the middle half: 91.5 in the height of the window, each a rise from dark to light */
         const int a = lines / 4, b = lines * 3 / 4;
         int rises = 0;
         bool lit = false;
@@ -149,7 +149,7 @@ static void check_size(const MwuiGlass *look, int lines)
                 lit = false;
             }
         }
-        Test_Check(rises >= 51 && rises <= 53, "104 bands stand in the height of the window");
+        Test_Check(rises >= 45 && rises <= 47, "91.5 bands stand in the height of the window");
         Test_Check(fabsf(canvas.edge[lines / 2][0] - (float)STONE) < fabsf(mean(box, 0, 0.45f, 0.55f) - (float)STONE),
                    "the pane clears at its edge");
     }
@@ -179,31 +179,57 @@ static void check_bands_stand(const MwuiGlass *look)
 }
 
 /**
- * Checks the deepest static on the stone behind the original's menu: red falls by a fifth and more at the top and rises at
- * the foot.
+ * Gives how far apart the bright and the dark rows stand over a few bands at the middle of the pane, and their mean.
+ * @param box The pane.
+ * @param light Receives the mean of red.
+ * @return The spread of red.
+ */
+static float spread_at_middle(MwuiRect box, float *light)
+{
+    const int from = (int)((box.y0 + box.y1) * 0.5f);
+    float low = 255.0f, high = 0.0f, sum = 0.0f;
+    for (int y = from; y < from + 24; ++y) {
+        low = fminf(low, canvas.middle[y][0]);
+        high = fmaxf(high, canvas.middle[y][0]);
+        sum += canvas.middle[y][0];
+    }
+    *light = sum / 24.0f;
+    return high - low;
+}
+
+/**
+ * Checks the peak of a pulse of static: the pane darkens and about 0.4 of the contrast of its bands is left.
  * @param look The look.
  */
 static void check_static(const MwuiGlass *look)
 {
     const MwuiRect box = menu_box(1080);
-    float red[2][2];
+    float spread[2], light[2];
     for (int dip = 0; dip < 2; ++dip) {
         clear(box);
-        for (int y = 0; y < 1080; ++y) /* the rock is darker at the top of the menu than at its foot */
-            canvas.middle[y][0] = (float)y < (box.y0 + box.y1) * 0.5f ? 52.0f : 104.0f;
         Test_Check(UI_GlassDraw(&api, look, box, 4.5f, (float)dip) == MOTECH_OK, "a pane draws in static");
-        red[dip][0] = mean(box, 0, 0.03f, 0.15f);
-        red[dip][1] = mean(box, 0, 0.85f, 0.97f);
+        spread[dip] = spread_at_middle(box, &light[dip]);
     }
-    const float top = red[1][0] / red[0][0] - 1.0f, foot = red[1][1] / red[0][1] - 1.0f;
-    Test_Check(top < -0.215f && top > -0.28f, "the top of the pane gets darker, about a fourth in red");
-    Test_Check(foot > 0.10f && foot < 0.22f, "the foot gets brighter, about a sixth in red");
+    Test_Check(light[1] < light[0] - 0.1f * (float)STONE, "the pane gets darker");
+    Test_Check(spread[1] > 0.3f * spread[0] && spread[1] < 0.55f * spread[0], "its bands keep about 0.4 of their contrast");
 }
 
 /**
  * Runs the checks.
  * @return 0 when all of them hold.
  */
+/** The rising band draws rows of one warm colour, faint, clipped to the pane, and nothing below it. */
+static void check_band(void)
+{
+    const MwuiRect pane = {10.0f, 100.0f, 210.0f, 600.0f};
+    clear(pane);
+    Test_Check(UI_GlassBand(&api, pane, pane, 1000.0f, -1.0f) == MOTECH_OK && canvas.quads == 0,
+               "a band still below the pane draws nothing");
+    clear(pane);
+    Test_Check(UI_GlassBand(&api, pane, pane, 1000.0f, 20.0f) == MOTECH_OK && canvas.quads > 80 && canvas.quads <= 93,
+               "a band inside the pane draws a row a pixel");
+}
+
 int main(void)
 {
     const MwuiGlass *look = &mwui_theme_shared()->glass;

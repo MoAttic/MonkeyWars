@@ -28,10 +28,9 @@ typedef struct Layer {
     UI_Scene next;         /* the scene that installs once the closing and the hold end */
     int hold_left;         /* built frames of hold still to wait */
     int late_left;         /* built frames until the late pictures are in, counted from the frame the doors have shut */
-    int late_before;       /* the same one menu tick ago */
+    unsigned age;          /* menu ticks its scene has been up, the clock of the rising band */
     unsigned pending;      /* MWUI_EVENT_* bits raised since the last tick, reported by the next one */
     MwuiTransition tr;
-    MwuiTransition before; /* the lifecycle one menu tick ago, which a render blends toward tr */
     bool have;
     bool queued;  /* next is waiting behind the closing or the hold */
     bool holding; /* the closing ended and the hold runs */
@@ -45,6 +44,7 @@ typedef struct Frame {
     MwuiMotion motion;
     bool have;
     bool holding;
+    unsigned age; /* the ticks its scene has been up */
     float dip; /* the depth of the static in its panes of glass, 0 at rest */
     float late; /* how far its late pictures are in, 0 to 1 */
     float glass; /* how much of the glass over an arena that came in is left, 0 to 1 */
@@ -65,7 +65,7 @@ static Layer g_layer[UI_LAYER_COUNT];
 static float g_target_w, g_target_h;
 static bool g_world_live;
 static _Atomic bool g_arena_waits;                  /* the arena of the menu has no picture yet */
-static _Atomic int g_arena_glass, g_arena_before; /* the ticks its glass still takes to clear, and the same a tick ago */
+static _Atomic int g_arena_glass;                 /* the ticks its glass still takes to clear */
 static unsigned g_pulse_ticks;
 static double g_phase = 1.0;
 /** The static of each layer's panes. A scene that installs rests it, and its random stream runs on. */
@@ -139,7 +139,7 @@ static int solve_scene(const UI_Scene *scene, float target_w, float target_h, Mw
     if (n < 0)
         return -1;
     int kept = 0;
-    const bool waits = g_arena_waits, glass = waits || g_arena_glass > 0 || g_arena_before > 0;
+    const bool waits = g_arena_waits, glass = waits || g_arena_glass > 0;
     for (int i = 0; i < n; ++i)
         if (!boxes[i].node->waits || (boxes[i].node->kind == MWUI_LABEL ? waits : glass))
             boxes[kept++] = boxes[i];
@@ -149,13 +149,12 @@ static int solve_scene(const UI_Scene *scene, float target_w, float target_h, Mw
 }
 
 /**
- * Scales every outermost panel and what it holds about the panel's own centre.
+ * Puts every outermost panel and what it holds where the glass of the pose stands within the panel's rect.
  * @param boxes the solved boxes, parents before children
  * @param n the box count
- * @param open_x the width fraction
- * @param open_y the height fraction
+ * @param glass the glass of the pose
  */
-static void apply_open(MwuiBox *boxes, int n, float open_x, float open_y)
+static void apply_glass(MwuiBox *boxes, int n, MenuGlass glass)
 {
     int i = 0;
     while (i < n) {
@@ -164,14 +163,15 @@ static void apply_open(MwuiBox *boxes, int n, float open_x, float open_y)
             continue;
         }
         const int depth = boxes[i].depth;
-        const float cx = (boxes[i].rect.x0 + boxes[i].rect.x1) * 0.5f;
-        const float cy = (boxes[i].rect.y0 + boxes[i].rect.y1) * 0.5f;
+        const MwuiRect rest = boxes[i].rect;
+        const float left = rest.x0 + (rest.x1 - rest.x0) * glass.x0, top = rest.y0 + (rest.y1 - rest.y0) * glass.y0;
+        const float sx = glass.x1 - glass.x0, sy = glass.y1 - glass.y0;
         int j = i;
         do {
-            boxes[j].rect.x0 = cx + (boxes[j].rect.x0 - cx) * open_x;
-            boxes[j].rect.x1 = cx + (boxes[j].rect.x1 - cx) * open_x;
-            boxes[j].rect.y0 = cy + (boxes[j].rect.y0 - cy) * open_y;
-            boxes[j].rect.y1 = cy + (boxes[j].rect.y1 - cy) * open_y;
+            boxes[j].rect.x0 = left + (boxes[j].rect.x0 - rest.x0) * sx;
+            boxes[j].rect.x1 = left + (boxes[j].rect.x1 - rest.x0) * sx;
+            boxes[j].rect.y0 = top + (boxes[j].rect.y0 - rest.y0) * sy;
+            boxes[j].rect.y1 = top + (boxes[j].rect.y1 - rest.y0) * sy;
             ++j;
         } while (j < n && boxes[j].depth > depth);
         i = j;
@@ -223,23 +223,25 @@ static int slide_doors(MwuiBox *boxes, int n, float shown, MwuiRect whole)
 }
 
 /**
- * Tells whether a tree holds a pane of glass that opens with no spring.
- * @return true for a tree with a calm pane
+ * Gives the kind of the glass of a tree: the first pane that is not a spring one decides.
+ * @return the kind
  * @param node the root of the tree
  */
-static bool has_calm(const MwuiNode *node)
+static MenuGlassKind glass_kind_of(const MwuiNode *node)
 {
-    if (mwui_node_is_glass(node) && node->calm)
-        return true;
-    for (int i = 0; i < node->child_count; ++i)
-        if (has_calm(&node->children[i]))
-            return true;
-    return false;
+    if (mwui_node_is_glass(node) && node->glass_kind != MENU_GLASS_SPRING)
+        return node->glass_kind;
+    for (int i = 0; i < node->child_count; ++i) {
+        const MenuGlassKind kind = glass_kind_of(&node->children[i]);
+        if (kind != MENU_GLASS_SPRING)
+            return kind;
+    }
+    return MENU_GLASS_SPRING;
 }
 
 /**
  * Names the motion of a scene: a pause panel is put up at once, a page that names its consoles slides them as doors and
- * everything else grows its panels, a calm pane with no spring.
+ * everything else grows its panels, by the kind of its glass.
  * @param scene a valid scene
  * @return the motion
  */
@@ -249,7 +251,8 @@ static MwuiMotion motion_of(const UI_Scene *scene)
         return MWUI_MOTION_INSTANT;
     if (scene->root->chrome != 0)
         return MWUI_MOTION_DOORS;
-    return has_calm(scene->root) ? MWUI_MOTION_UNFOLD : MWUI_MOTION_EXPAND;
+    const MenuGlassKind kind = glass_kind_of(scene->root);
+    return kind == MENU_GLASS_MAIN ? MWUI_MOTION_MAIN : kind == MENU_GLASS_CALM ? MWUI_MOTION_CALM : MWUI_MOTION_SPRING;
 }
 
 /**
@@ -346,7 +349,6 @@ bool UI_SceneSet(int layer, const UI_Scene *scene)
     const unsigned pending = l->pending;
     install_locked(l, scene);
     l->pending = pending | audible(l, mwui_transition_open(&l->tr));
-    l->before = l->tr;
     pthread_mutex_unlock(&g_lock);
     return true;
 }
@@ -359,7 +361,6 @@ bool UI_SceneShow(int layer, const UI_Scene *scene)
     Layer *l = &g_layer[layer];
     install_locked(l, scene);
     mwui_transition_show(&l->tr);
-    l->before = l->tr;
     pthread_mutex_unlock(&g_lock);
     return true;
 }
@@ -450,16 +451,15 @@ void UI_SceneTick(int *events)
         g_layer[i].pending = 0;
     }
     ++g_pulse_ticks;
-    g_arena_before = g_arena_glass;
     if (!g_arena_waits && g_arena_glass > 0)
         --g_arena_glass;
     for (int i = 0; i < UI_LAYER_COUNT; ++i) {
         Layer *l = &g_layer[i];
         if (!l->have)
             continue;
-        l->before = l->tr;
         l->close_unstepped = false;
-        l->late_before = l->late_left;
+        if (l->tr.page.phase == MOTECH_UI_OPEN)
+            ++l->age; /* the band's clock runs from the tick after the pane stands */
         if (l->late_left > 0 && l->tr.page.phase == MOTECH_UI_OPEN)
             --l->late_left;
         if (l->holding) {
@@ -473,18 +473,18 @@ void UI_SceneTick(int *events)
             l->nav.focus = l->scene.focus_id;
             l->queued = false;
             l->holding = false;
-            l->late_left = l->late_before = 0;
+            l->late_left = 0;
+            l->age = 0;
             (void)!mwui_transition_init(&l->tr, motion_of(&l->scene));
             rest_static_locked(i);
             raised |= audible(l, mwui_transition_open(&l->tr));
-            l->before = l->tr;
             raised |= (unsigned)mwui_transition_step(&l->tr);
             continue;
         }
         const unsigned stepped = (unsigned)mwui_transition_step(&l->tr);
         raised |= stepped;
         if ((stepped & (unsigned)MWUI_EVENT_OPENED) != 0 && l->tr.motion == MWUI_MOTION_DOORS)
-            l->late_left = l->late_before = MWUI_LATE_TICKS;
+            l->late_left = MWUI_LATE_TICKS;
         /* A pane crackles only while it stands open, and it arrives calm. */
         if (l->tr.page.phase != MOTECH_UI_OPEN || !has_glass(l->scene.root))
             rest_static_locked(i);
@@ -545,9 +545,9 @@ static void swap_in_place_locked(int layer, const UI_Scene *next)
         /* The lifecycle belongs to the motion: the next scene stands open in its own. */
         (void)!mwui_transition_init(&l->tr, motion_of(next));
         mwui_transition_show(&l->tr);
-        l->before = l->tr;
     }
     l->scene = *next;
+    l->age = 0;
     memset(&l->nav, 0, sizeof l->nav);
     l->nav.focus = next->focus_id;
     rest_static_locked(layer);
@@ -577,7 +577,6 @@ bool UI_SceneQueue(int layer, const UI_Scene *next)
         if (standing && changes_in_place(&l->scene, next)) {
             if (l->close_unstepped) {
                 mwui_transition_show(&l->tr);
-                l->before = l->tr;
                 l->close_unstepped = false;
                 l->queued = false;
             }
@@ -984,7 +983,7 @@ void UI_SceneSetWorld(bool live)
 void UI_SceneArenaWaits(bool waits)
 {
     if (waits)
-        g_arena_glass = g_arena_before = MWUI_ARENA_TICKS;
+        g_arena_glass = MWUI_ARENA_TICKS;
     g_arena_waits = waits;
 }
 
@@ -2050,20 +2049,31 @@ static MwuiRect glass_box(MwuiRect rc)
 }
 
 /**
- * Draws the dark bands of every panel of glass once more over its words.
+ * Draws the dark bands of every panel of glass once more over its words, and the rising band of a main or calm pane.
  * @return a MoTechStatus
  * @param r the r
  * @param theme the theme
  * @param boxes the boxes
+ * @param rest the same boxes at rest
  * @param n the n
  * @param scale the scale
+ * @param age the ticks the scene has been up
+ * @param picture_h the height of the picture
  */
-static int draw_overs(const MoTechRendererApi *r, const MwuiTheme *theme, const MwuiBox *boxes, int n, float scale)
+static int draw_overs(const MoTechRendererApi *r, const MwuiTheme *theme, const MwuiBox *boxes, const MwuiBox *rest, int n,
+                      float scale, unsigned age, float picture_h)
 {
     for (int i = 0; i < n; ++i) {
         if (!mwui_node_is_glass(boxes[i].node))
             continue;
-        const int status = UI_GlassOver(r, &theme->glass, glass_box(boxes[i].rect), scale);
+        const MwuiRect now = glass_box(boxes[i].rect);
+        int status = UI_GlassOver(r, &theme->glass, now, scale);
+        const MenuGlassKind kind = boxes[i].node->glass_kind;
+        if (status == MOTECH_OK && kind != MENU_GLASS_SPRING) {
+            const MwuiRect stood = glass_box(rest[i].rect);
+            const float rise = menu_band_rise(kind, (stood.y1 - stood.y0) * 100.0f / picture_h, age);
+            status = UI_GlassBand(r, stood, now, picture_h, rise);
+        }
         if (status != MOTECH_OK)
             return status;
     }
@@ -2125,14 +2135,14 @@ static int draw_skins(const UI_Assets *assets, const MoTechRendererApi *r, const
     return MOTECH_OK;
 }
 
-/** The renderer the bars and the words of a folding pane draw through: every draw shrinks about the middle of the pane. */
+/** The renderer the rows of a moving pane draw through: every draw scales about the middle of the picture. */
 typedef struct FoldedPane {
     const MoTechRendererApi *r;
     float cx, cy, x, y;
 } FoldedPane;
 
 /**
- * Shrinks a rectangle about the middle of its pane.
+ * Scales a rectangle about the middle of the picture.
  * @return the rectangle in the fold
  * @param pane the pane
  * @param rect the rectangle at its full size
@@ -2174,7 +2184,8 @@ static int draw_folded_slice(void *self, const MoTech9Slice *slice)
 }
 
 /**
- * Draws the bars and the words of every pane of glass squashed flat with it, as the original folds them.
+ * Draws the rows of every pane of glass, its bars, pictures, keycaps and words, scaled about the middle of the picture, as
+ * the original moves them apart from the glass.
  * @return a MoTechStatus
  * @param assets the assets
  * @param r the r
@@ -2182,11 +2193,19 @@ static int draw_folded_slice(void *self, const MoTech9Slice *slice)
  * @param boxes the boxes at their full size
  * @param n the n
  * @param scale the scale
- * @param pose the fold
+ * @param frame the scene with its lifecycle
+ * @param lit the alpha of a picture that is a part of the focused row
+ * @param whole the whole target
  */
-static int draw_folded(const UI_Assets *assets, const MoTechRendererApi *r, const UI_Scene *scene, const MwuiBox *boxes,
-                       int n, float scale, MwuiPose pose)
+static int draw_rows(const UI_Assets *assets, const MoTechRendererApi *r, const UI_Scene *scene, const MwuiBox *boxes,
+                     int n, float scale, const Frame *frame, uint8_t lit, MwuiRect whole)
 {
+    FoldedPane pane = {r, (whole.x0 + whole.x1) * 0.5f, (whole.y0 + whole.y1) * 0.5f, frame->pose.rows.x,
+                       frame->pose.rows.y};
+    MoTechRendererApi through = *r;
+    through.self = &pane;
+    through.draw_quad = draw_folded_quad;
+    through.draw_9slice = draw_folded_slice;
     for (int i = 0; i < n;) {
         int end = i + 1;
         if (!mwui_node_is_glass(boxes[i].node)) {
@@ -2195,13 +2214,11 @@ static int draw_folded(const UI_Assets *assets, const MoTechRendererApi *r, cons
         }
         while (end < n && boxes[end].depth > boxes[i].depth)
             ++end;
-        const MwuiRect rc = boxes[i].rect;
-        FoldedPane pane = {r, (rc.x0 + rc.x1) * 0.5f, (rc.y0 + rc.y1) * 0.5f, pose.x, pose.y};
-        MoTechRendererApi through = *r;
-        through.self = &pane;
-        through.draw_quad = draw_folded_quad;
-        through.draw_9slice = draw_folded_slice;
         int status = draw_bars(assets, &through, scene, &boxes[i], end - i, scale);
+        if (status == MOTECH_OK)
+            status = draw_images(assets, &through, scene, &boxes[i], end - i, lit, frame->late, frame->glass, whole);
+        if (status == MOTECH_OK)
+            status = draw_caps(&through, &boxes[i], end - i, scale);
         if (status == MOTECH_OK)
             status = draw_words(assets, &through, scene, &boxes[i], end - i, scale);
         if (status != MOTECH_OK)
@@ -2242,18 +2259,21 @@ static int emit_scene(const UI_Assets *assets, const MoTechRendererApi *renderer
     /* The consoles carry their own pictures and words through a slide. A pane of glass folds with its words on it, and any
      * other panel has its words once it is at full size. */
     MwuiBox flat[UI_SCENE_MAX_BOXES];
+    const MwuiBox *rest_boxes = boxes;
     bool words_up = true, folded = false;
     if (sliding) {
         n = slide_doors(boxes, n, frame->holding ? 0.0f : frame->pose.doors, whole);
     } else if (!doors) {
-        words_up = frame->pose.x >= 1.0f && frame->pose.y >= 1.0f;
-        /* The render between the last tick of an opening and the one before it still stands at the overshoot: the extent
-         * decides, not the phase of the newest tick. */
-        if (frame->pose.x != 1.0f || frame->pose.y != 1.0f) {
+        const MenuScale rows = frame->pose.rows;
+        const MenuGlass glass = frame->pose.glass;
+        const bool rest = rows.x == 1.0f && rows.y == 1.0f && glass.x0 == 0.0f && glass.y0 == 0.0f && glass.x1 == 1.0f &&
+                          glass.y1 == 1.0f;
+        if (!rest) {
+            words_up = false;
             folded = has_glass(scene->root);
-            words_up = words_up && !folded;
             memcpy(flat, boxes, (size_t)n * sizeof flat[0]);
-            apply_open(boxes, n, frame->pose.x, frame->pose.y);
+            rest_boxes = flat;
+            apply_glass(boxes, n, glass);
         }
     }
     int status = draw_wallpaper_open(assets, renderer, scene, boxes, n, world_live, whole);
@@ -2262,8 +2282,8 @@ static int emit_scene(const UI_Assets *assets, const MoTechRendererApi *renderer
         status = draw_images(assets, renderer, scene, boxes, n, lit, frame->late, frame->glass, whole);
     if (status == MOTECH_OK)
         status = draw_skins(assets, renderer, scene, boxes, n, scale, pulse, frame->dip);
-    if (status == MOTECH_OK && folded && frame->pose.x > 0.0f)
-        status = draw_folded(assets, renderer, scene, flat, n, scale, frame->pose);
+    if (status == MOTECH_OK && folded && frame->pose.rows.x > 0.0f)
+        status = draw_rows(assets, renderer, scene, flat, n, scale, frame, lit, whole);
     if (status == MOTECH_OK && words_up)
         status = draw_bars(assets, renderer, scene, boxes, n, scale);
     if (status == MOTECH_OK && !page && words_up)
@@ -2273,7 +2293,7 @@ static int emit_scene(const UI_Assets *assets, const MoTechRendererApi *renderer
     if (status == MOTECH_OK && words_up)
         status = draw_words(assets, renderer, scene, boxes, n, scale);
     if (status == MOTECH_OK)
-        status = draw_overs(renderer, scene->theme, boxes, n, scale);
+        status = draw_overs(renderer, scene->theme, boxes, rest_boxes, n, scale, frame->age, target_h);
     return status;
 }
 
@@ -2307,18 +2327,20 @@ int UI_SceneEmit(const UI_Assets *assets, const MoTechRendererApi *renderer, flo
         return MOTECH_ERR_INVALID;
     Frame frame[UI_LAYER_COUNT];
     pthread_mutex_lock(&g_lock);
-    const float glass_left = (float)g_arena_glass, glass_was = (float)g_arena_before;
+    /* The glass over an arena that came in clears in four held steps of two ticks. */
+    const int glass_step = MWUI_ARENA_TICKS / 4;
+    const int glass_left = (g_arena_glass + glass_step - 1) / glass_step * glass_step;
     for (int l = 0; l < UI_LAYER_COUNT; ++l) {
-        frame[l].glass = (glass_was + (glass_left - glass_was) * (float)g_phase) / (float)MWUI_ARENA_TICKS;
+        frame[l].glass = (float)glass_left / (float)MWUI_ARENA_TICKS;
         frame[l].have = g_layer[l].have;
         frame[l].scene = g_layer[l].scene;
         frame[l].scene.focus_id = g_layer[l].nav.focus;
         frame[l].holding = g_layer[l].holding;
-        frame[l].pose = mwui_transition_at(&g_layer[l].before, &g_layer[l].tr, g_phase);
+        frame[l].pose = mwui_transition_pose(&g_layer[l].tr);
         frame[l].motion = g_layer[l].tr.motion;
         frame[l].dip = g_static[l].depth;
-        const float left = (float)g_layer[l].late_left, was = (float)g_layer[l].late_before;
-        frame[l].late = 1.0f - (was + (left - was) * (float)g_phase) / (float)MWUI_LATE_TICKS;
+        frame[l].age = g_layer[l].age;
+        frame[l].late = menu_late_alpha(MWUI_LATE_TICKS - g_layer[l].late_left);
     }
     const bool world_live = g_world_live;
     /* the menu ticks the render stands at: the newest tick, less the share of the step the render has not reached */

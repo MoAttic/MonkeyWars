@@ -101,33 +101,31 @@ static void check_fade(void) {
 }
 
 static void check_panel(MwuiPose pose) {
-    CHECK(pose.x >= 0.0f && pose.x <= 1.0f);
-    CHECK(pose.y >= 0.049f && pose.y <= 1.201f);
+    CHECK(pose.rows.x >= 0.0f && pose.rows.x <= 1.0f);
+    CHECK(pose.rows.y >= 0.0f && pose.rows.y <= 1.201f);
 }
 
 static void check_transition(void) {
-    CHECK(mwui_transition_init(nullptr, MWUI_MOTION_EXPAND) == MOTECH_ERR_INVALID);
+    CHECK(mwui_transition_init(nullptr, MWUI_MOTION_SPRING) == MOTECH_ERR_INVALID);
     mwui_transition_show(nullptr);
     CHECK(mwui_transition_open(nullptr) == 0 && mwui_transition_close(nullptr) == 0);
     CHECK(mwui_transition_step(nullptr) == 0 && !mwui_transition_pose(nullptr).visible);
 
     for (size_t r = 0; r < COUNT(k_rates); r++) {
         MwuiTransition now;
-        CHECK(mwui_transition_init(&now, MWUI_MOTION_EXPAND) == MOTECH_OK);
-        MwuiTransition before = now;
+        CHECK(mwui_transition_init(&now, MWUI_MOTION_SPRING) == MOTECH_OK);
         CHECK(mwui_transition_open(&now) == MWUI_EVENT_OPEN_SOUND &&
               mwui_transition_open(&now) == 0);
         int ticked = 0;
         for (int frame = 0; frame <= 2 * k_rates[r]; frame++) {
             const double ticks = (double)frame * MENU_RATE / (double)k_rates[r];
             for (; ticked < (int)ticks; ticked++) {
-                before = now;
                 (void)mwui_transition_step(&now);
             }
-            check_panel(mwui_transition_at(&before, &now, ticks - floor(ticks)));
+            check_panel(mwui_transition_pose(&now));
         }
         const MwuiPose open = mwui_transition_pose(&now);
-        CHECK(open.visible && !open.moving && open.x == 1.0f && open.y == 1.0f);
+        CHECK(open.visible && !open.moving && open.rows.x == 1.0f && open.rows.y == 1.0f);
         CHECK(mwui_transition_close(&now) == MWUI_EVENT_CLOSE_SOUND &&
               mwui_transition_close(&now) == 0);
         for (int tick = 0; tick < MWUI_CLOSE_TICKS; tick++) {
@@ -137,14 +135,9 @@ static void check_transition(void) {
         CHECK(!mwui_transition_pose(&now).visible);
     }
 
-    MwuiTransition a, b;
-    CHECK(mwui_transition_init(&a, MWUI_MOTION_EXPAND) == MOTECH_OK &&
-          mwui_transition_init(&b, MWUI_MOTION_EXPAND) == MOTECH_OK);
+    MwuiTransition b;
+    CHECK(mwui_transition_init(&b, MWUI_MOTION_SPRING) == MOTECH_OK);
     mwui_transition_show(&b);
-    CHECK(mwui_transition_at(&a, &b, NAN).x == 0.0f && mwui_transition_at(&a, &b, -5.0).x == 0.0f);
-    CHECK(mwui_transition_at(&a, &b, INFINITY).x == 1.0f);
-    CHECK(!mwui_transition_at(nullptr, &b, 1.0).visible);
-    CHECK(!mwui_transition_at(&a, nullptr, 1.0).visible);
 
     static const int wild[] = {INT_MIN, -1, MWUI_MOTION_COUNT, INT_MAX};
     for (size_t i = 0; i < COUNT(wild); i++) {

@@ -4,6 +4,7 @@
 # snapshot and match record over a faked game state, to show the demo's match of bots alone.
 function(add_results_screen_program name)
     add_executable(${name} test_results_screen.c
+        "${PROJECT_SOURCE_DIR}/code/ui/menu_motion.c"
         "${PROJECT_SOURCE_DIR}/code/ui/screens/results_screens.c"
         "${PROJECT_SOURCE_DIR}/code/ui/screens/match_screens.c"
         "${PROJECT_SOURCE_DIR}/code/ui/screens/rom_text.c"

@@ -267,17 +267,15 @@ static void console_keeps_geometry_finite(void) {
 static void fade_transition_and_cursor(void) {
     static const unsigned rates[] = {1, 37, 984};
     for (size_t r = 0; r < sizeof rates / sizeof rates[0]; ++r) {
-        MwuiTransition before, now;
-        Test_Check(mwui_transition_init(&before, MWUI_MOTION_EXPAND) == MOTECH_OK, "a transition starts");
-        now = before;
+        MwuiTransition now;
+        Test_Check(mwui_transition_init(&now, MWUI_MOTION_SPRING) == MOTECH_OK, "a transition starts");
         (void)mwui_transition_open(&now);
         for (int tick = 0; tick < MWUI_OPEN_TICKS; ++tick) {
-            before = now;
             (void)mwui_transition_step(&now);
             for (unsigned frame = 0; frame <= rates[r]; frame += rates[r] > 37 ? 41 : 1) {
                 const double phase = (double)frame / (double)rates[r];
-                const MwuiPose at = mwui_transition_at(&before, &now, phase);
-                check(isfinite(at.x) && isfinite(at.y), "a blended panel is finite");
+                const MwuiPose at = mwui_transition_pose(&now);
+                check(isfinite(at.rows.x) && isfinite(at.rows.y), "a held panel is finite");
                 check(UI_FadeAlphaAt(10, 200, phase) >= 10 && UI_FadeAlphaAt(10, 200, phase) <= 200,
                       "a blended veil stays between its ends");
             }

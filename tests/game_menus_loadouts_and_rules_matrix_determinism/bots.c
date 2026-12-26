@@ -114,7 +114,7 @@ static void wipe_to_start(void) {
     Test_Check(G_PauseStartAction(&accept) == MOTECH_OK && MatchWipe_Active() &&
                    g_seen.starts == starts,
                "the accept starts the wipe and not the match");
-    for (int tick = 1; tick <= TITLE_WHOOSH_LAST_FRAME; tick++) {
+    for (int tick = 1; tick <= menu_sweep_last(MENU_SWEEP_MATCH); tick++) {
         G_PauseStartTick();
         Test_Check(G_PauseStartAction(&accept) == MOTECH_OK &&
                        G_PauseStartAction(&back) == MOTECH_OK && MatchWipe_Frame() == tick &&

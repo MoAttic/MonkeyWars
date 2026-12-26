@@ -107,7 +107,7 @@ static uint64_t run(const Input *in, int fill) {
             mix_int(MatchWipe_Active() ? MatchWipe_Frame() : -1);
         }
     }
-    Test_Check(g_seen.starts == 1 && black == in->hz - TITLE_WHOOSH_LAST_FRAME,
+    Test_Check(g_seen.starts == 1 && black == in->hz - menu_sweep_last(MENU_SWEEP_MATCH),
                "the match starts once, after the last frame of the wipe at any rate");
     mix_int(black);
     mix_match();

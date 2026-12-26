@@ -7,6 +7,7 @@
 #ifndef UI_GLASS_H
 #define UI_GLASS_H
 
+#include "menu_motion.h"
 #include "motech/render.h"
 #include "ui/mwui_menu.h"
 #include "ui/mwui_theme.h"
@@ -35,6 +36,16 @@ int UI_GlassDraw(const MoTechRendererApi *r, const MwuiGlass *look, MwuiRect box
  * @return A MoTechStatus.
  */
 int UI_GlassOver(const MoTechRendererApi *r, const MwuiGlass *look, MwuiRect box, float scale);
+
+/**
+ * Draws the rising band of a pane (menu_motion.h) over its scanlines, clipped to the pane.
+ * @param rest The pane at rest.
+ * @param now The pane as it is drawn.
+ * @param picture_h The height of the picture in pixels.
+ * @param rise menu_band_rise of the pane.
+ * @return MOTECH_OK or a negative MoTechStatus of a refused draw.
+ */
+[[nodiscard]] int UI_GlassBand(const MoTechRendererApi *r, MwuiRect rest, MwuiRect now, float picture_h, float rise);
 
 #ifdef __cplusplus
 }

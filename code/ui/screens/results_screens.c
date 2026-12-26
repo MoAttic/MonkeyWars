@@ -21,6 +21,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "ui/menu_motion.h"
 #include "assets/pack_cast.h"
 #include "motech/status.h"
 #include "ui/portrait_key.h"
@@ -176,7 +177,7 @@ static const MwuiNode s_preview_saved_root = {.kind = MWUI_PANEL, MWUI_CHILDREN(
 static const MwuiNode *results_sweep_tree(void) {
 #define SWEEP_FRAME(name) \
     {.kind = MWUI_IMAGE, .text_key = (name), .weight = 1.0f, .fit = MWUI_FIT_COVER, .silhouette = 1}
-    static const MwuiNode sweep[RESULTS_SWEEP_FRAMES] = {
+    static const MwuiNode sweep[MENU_SWEEP_SOLID + 1] = {
         SWEEP_FRAME("whoosh_00"), SWEEP_FRAME("whoosh_01"), SWEEP_FRAME("whoosh_02"), SWEEP_FRAME("whoosh_03"),
         SWEEP_FRAME("whoosh_04"), SWEEP_FRAME("whoosh_05"), SWEEP_FRAME("whoosh_06"), SWEEP_FRAME("whoosh_07"),
         SWEEP_FRAME("whoosh_08"), SWEEP_FRAME("whoosh_09"), SWEEP_FRAME("whoosh_10"), SWEEP_FRAME("whoosh_11"),
@@ -184,7 +185,7 @@ static const MwuiNode *results_sweep_tree(void) {
     };
 #undef SWEEP_FRAME
     static MwuiNode cover;
-    cover = (MwuiNode){.kind = MWUI_VBOX, .children = &sweep[s_sweep_frame], .child_count = 1};
+    cover = (MwuiNode){.kind = MWUI_VBOX, .children = &sweep[menu_sweep_picture(MENU_SWEEP_MATCH, s_sweep_frame)], .child_count = 1};
     return &cover;
 }
 

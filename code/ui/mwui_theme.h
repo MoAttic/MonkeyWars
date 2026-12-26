@@ -84,8 +84,8 @@ enum { MWUI_TILE_EDGES = 1, MWUI_TILE_CENTRE_X = 2, MWUI_TILE_CENTRE_Y = 4 };
 enum { MWUI_GLASS_STEPS = 6 };
 typedef struct {
     float keep[MWUI_GLASS_STEPS]; /* the share of the stone's light that shows through */
-    float more[MWUI_GLASS_STEPS]; /* what the deepest static adds to that share */
-    float warm_left[MWUI_GLASS_STEPS]; /* the share of its warm light the glass has left at the deepest static */
+    float pulse_darken;   /* what the peak of a pulse of static takes from that share */
+    float pulse_contrast; /* the share of the contrast of the bands left at that peak */
     float light[3];               /* the warm light of the upper part of a band: red, green and blue of 255 */
     float dim[3];                 /* the light of its dark part */
     float over;                   /* the share the dark part takes from the words */

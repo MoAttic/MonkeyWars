@@ -91,7 +91,8 @@ void UI_FadeBuilt(uint8_t alpha) {
     (void)alpha;
 }
 
-void MatchWipe_Start(void) {
+void MatchWipe_Start(MenuSweep sweep) {
+    (void)sweep;
     s_wipe = 1;
 }
 

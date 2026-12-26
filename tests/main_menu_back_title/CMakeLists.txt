@@ -7,6 +7,7 @@ if(NOT TARGET motech_core)
 endif()
 add_executable(test_main_menu_back_title
     test_main_menu_back_title.c
+    "${PROJECT_SOURCE_DIR}/code/ui/menu_motion.c"
     "${PROJECT_SOURCE_DIR}/code/ui/screens/title_whoosh.c"
     "${PROJECT_SOURCE_DIR}/code/game/src/MENU/TITLE/MENU_TITLEACTION.c")
 target_compile_features(test_main_menu_back_title PRIVATE c_std_23)

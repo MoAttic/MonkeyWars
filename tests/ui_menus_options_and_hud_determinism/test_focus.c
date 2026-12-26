@@ -241,17 +241,14 @@ static void nav_run(Det *det, const void *arg) {
 
 static void transition_run(Det *det, const void *arg) {
     const unsigned hz = *(const unsigned *)arg;
-    MwuiTransition now, before;
+    MwuiTransition now;
     DET_POISON(now);
-    DET_POISON(before);
-    Test_Check(mwui_transition_init(&now, MWUI_MOTION_EXPAND) == MOTECH_OK, "a panel starts");
-    before = now;
+    Test_Check(mwui_transition_init(&now, MWUI_MOTION_SPRING) == MOTECH_OK, "a panel starts");
     Hash h = hash_start();
     unsigned ticks = 0;
     for (unsigned frame = 0; frame < hz * 2u; ++frame) {
         const unsigned due = frame * MENU_HZ / hz + 1u;
         while (ticks < due) {
-            before = now;
             /* Reversals in the middle of a curve, and requests the state already meets. */
             if (ticks == 0 || ticks == 5 || ticks == 24 || ticks == 25)
                 hash_int(&h, mwui_transition_open(&now));
@@ -260,14 +257,13 @@ static void transition_run(Det *det, const void *arg) {
             hash_int(&h, mwui_transition_step(&now));
             ++ticks;
         }
-        const double phase = (double)(frame * MENU_HZ % hz) / (double)hz;
-        const MwuiPose shown = mwui_transition_at(&before, &now, phase);
-        Test_Check(shown.x >= 0.0f && shown.x <= 1.0f && shown.y >= 0.0f && shown.y <= 1.2f,
-                   "every blend stays inside the curves");
+        const MwuiPose shown = mwui_transition_pose(&now);
+        Test_Check(shown.rows.x >= 0.0f && shown.rows.x <= 1.0f && shown.rows.y >= 0.0f && shown.rows.y <= 1.2f,
+                   "every held pose stays inside the curves");
         hash_int(&h, shown.moving);
         hash_int(&h, shown.visible);
-        hash_f32(&h, shown.x);
-        hash_f32(&h, shown.y);
+        hash_f32(&h, shown.rows.x);
+        hash_f32(&h, shown.rows.y);
     }
     det_add(det, h);
 }

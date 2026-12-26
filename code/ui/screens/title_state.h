@@ -5,6 +5,8 @@
 #ifndef UI_SCREENS_TITLE_STATE_H
 #define UI_SCREENS_TITLE_STATE_H
 
+#include "ui/menu_motion.h"
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -56,11 +58,8 @@ typedef enum TitleWhooshPhase {
     TITLE_WHOOSH_DONE
 } TitleWhooshPhase;
 
-/** Frames of the sweep: 0 to TITLE_WHOOSH_LAST_FRAME. Frames 0 to 11 are the pictures in black, the last one is solid. */
-enum { TITLE_WHOOSH_LAST_FRAME = 12 };
-
-/** Game ticks the press prompt shows and hides for. */
-enum { TITLE_PROMPT_SHOWN_TICKS = 30, TITLE_PROMPT_HIDDEN_TICKS = 15 };
+/** Game ticks of one fall and rise of the press prompt: 72 frames of the original. */
+enum { TITLE_PROMPT_PERIOD_TICKS = 36 };
 
 /** Game ticks Press Any Button waits without a press before the demo starts: the cartridge's 20 seconds. */
 enum { TITLE_ATTRACT_IDLE_TICKS = 20 * 30 };
@@ -102,15 +101,21 @@ void TitleWhoosh_Retry(void);
 TitleWhooshPhase TitleWhoosh_Phase(void);
 
 /**
- * The frame the screen shows.
- * @return 0 to TITLE_WHOOSH_LAST_FRAME, TITLE_WHOOSH_LAST_FRAME in the hold.
+ * The tick of the sweep the screen stands at.
+ * @return 0 to menu_sweep_last(MENU_SWEEP_MATCH), the last in the hold.
  */
 int TitleWhoosh_Frame(void);
 
 /**
+ * The picture the sweep shows.
+ * @return menu_sweep_picture of its tick.
+ */
+int TitleWhoosh_Picture(void);
+
+/**
  * Starts the sweep that covers the match start notice, on its first frame.
  */
-void MatchWipe_Start(void);
+void MatchWipe_Start(MenuSweep sweep);
 
 /**
  * Whether the sweep over the notice runs.
@@ -125,10 +130,16 @@ int MatchWipe_Active(void);
 int MatchWipe_Step(void);
 
 /**
- * The frame the cover of the notice shows.
- * @return 0 to TITLE_WHOOSH_LAST_FRAME.
+ * The tick of the wipe the cover stands at.
+ * @return 0 to menu_sweep_last of its sweep.
  */
 int MatchWipe_Frame(void);
+
+/**
+ * The picture the cover of the notice shows.
+ * @return menu_sweep_picture of its sweep and tick.
+ */
+int MatchWipe_Picture(void);
 
 /**
  * Restarts the press prompt pulse at full peak opacity.
@@ -136,7 +147,7 @@ int MatchWipe_Frame(void);
 void TitlePrompt_Reset(void);
 
 /**
- * Advances the smooth press prompt cosine pulse one game tick.
+ * Advances the press prompt pulse one game tick.
  * @return 0 (continuous alpha modulation requires no layout rebuild).
  */
 int TitlePrompt_Tick(void);
@@ -154,8 +165,7 @@ int TitlePrompt_Idle(void);
 int TitlePrompt_Shown(void);
 
 /**
- * Current smooth press prompt opacity in [0.196, 0.980], matching the cartridge's
- * cosf(phase_ms * 0.005f) * 100 + 150 breathing curve.
+ * Current press prompt opacity in [0.196, 0.980], a triangle of TITLE_PROMPT_PERIOD_TICKS that starts at its peak.
  * @return Opacity factor in [0.0, 1.0].
  */
 float TitlePrompt_Alpha(void);

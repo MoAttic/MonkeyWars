@@ -7,6 +7,7 @@ if(NOT CMAKE_SIZEOF_VOID_P EQUAL 8 OR NOT TARGET motech_core)
 endif()
 add_executable(test_match_wipe test_match_wipe.c
     "${PROJECT_SOURCE_DIR}/code/game/src/MENU/OPTIONTRANSITION/OPTIONTRANSITION.c"
+    "${PROJECT_SOURCE_DIR}/code/ui/menu_motion.c"
     "${PROJECT_SOURCE_DIR}/code/ui/screens/title_whoosh.c")
 target_compile_features(test_match_wipe PRIVATE c_std_23)
 target_include_directories(test_match_wipe PRIVATE "${PROJECT_SOURCE_DIR}/code")

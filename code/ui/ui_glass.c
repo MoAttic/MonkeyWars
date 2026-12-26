@@ -114,12 +114,14 @@ static MoTechColor color_at(const Pane *pane, float t, float dark, float share)
     const MwuiGlass *look = pane->look;
     /* The dark part is drawn again over the words, so it is drawn lighter here by as much. */
     const float over = 1.0f - look->over * dark;
-    const float keep = fminf((look_at(look->keep, t) + look_at(look->more, t) * pane->dip) / over, 0.99f);
-    const float warm = (1.0f - (1.0f - look_at(look->warm_left, t)) * pane->dip) * (1.0f - dark);
+    /* A pulse of static darkens the pane and draws its bright and dark bands toward each other. */
+    const float keep = fminf((look_at(look->keep, t) - look->pulse_darken * pane->dip) / over, 0.99f);
+    const float banded = look->dark + (dark - look->dark) * (1.0f - (1.0f - look->pulse_contrast) * pane->dip);
+    const float warm = 1.0f - banded;
     const float cover = 1.0f - keep;
     float light[3];
     for (int i = 0; i < 3; ++i)
-        light[i] = (look->light[i] * warm + look->dim[i] * dark) / over / cover;
+        light[i] = (look->light[i] * warm + look->dim[i] * banded) / over / cover;
     return (MoTechColor){channel(light[0]), channel(light[1]), channel(light[2]), channel(255.0f * cover * share)};
 }
 
@@ -228,6 +230,30 @@ int UI_GlassDraw(const MoTechRendererApi *r, const MwuiGlass *look, MwuiRect box
                       color_at(&pane, t, dark_of(&pane, (float)y), inner ? 1.0f : edge_share(&pane, (float)from_edge)));
     }
     return status == MOTECH_OK ? draw_sides(&pane, &rows) : status;
+}
+
+/**
+ * Draws the rising band of a pane, one row of pixels at a time, clipped to the pane as it now stands.
+ * @param r The renderer.
+ * @param rest The pane at rest, whose foot and height the band's way is measured from.
+ * @param now The pane as it is drawn.
+ * @param picture_h The height of the picture in pixels.
+ * @param rise How far the band's upper half strength point stands above the foot of the resting pane, in percent of the picture height.
+ * @return A MoTechStatus.
+ */
+int UI_GlassBand(const MoTechRendererApi *r, MwuiRect rest, MwuiRect now, float picture_h, float rise)
+{
+    const float unit = picture_h / 100.0f, top = rest.y1 - rise * unit, soft = 0.5f * MENU_BAND_EDGE * unit;
+    const int first = (int)fmaxf(floorf(top - soft), now.y0);
+    const int last = (int)fminf(ceilf(top + MENU_BAND_HEIGHT * unit + soft), now.y1);
+    int status = MOTECH_OK;
+    for (int y = first; status == MOTECH_OK && y < last; ++y) {
+        const float strength = menu_band_strength(((float)y + 0.5f - top) / unit);
+        /* A blend of this colour at this alpha adds 4, 3 and 0 to the glass's base, 61, 49 and 26. */
+        const MoTechColor color = {255, 195, 26, channel(5.0f * strength)};
+        status = flat(r, now.x0, (float)y, now.x1, (float)y + 1.0f, color);
+    }
+    return status;
 }
 
 /**

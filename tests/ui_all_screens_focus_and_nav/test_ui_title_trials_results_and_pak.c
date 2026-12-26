@@ -155,7 +155,7 @@ static void title_sweeps(void) {
                 ++ticks;
                 if (TitleWhoosh_Step(0) != TITLE_EXIT_NONE) {
                     ++exits;
-                    Test_Check(ticks == TITLE_WHOOSH_LAST_FRAME,
+                    Test_Check(ticks == menu_sweep_last(MENU_SWEEP_MATCH),
                                "the sweep leaves on its last frame");
                 }
             }
@@ -163,7 +163,7 @@ static void title_sweeps(void) {
                            UI_SceneFocus(layer) == TITLE_ID_NONE && focusable_count(layer) == 0,
                        "the sweep has no row");
         }
-        Test_Check(ticks == 120 && exits == 1 && TitleWhoosh_Frame() == TITLE_WHOOSH_LAST_FRAME,
+        Test_Check(ticks == 120 && exits == 1 && TitleWhoosh_Frame() == menu_sweep_last(MENU_SWEEP_MATCH),
                    "the sweep ends once and stays covered");
         TitleWhoosh_Reset();
         Test_Check(UI_ScreenRefresh(TITLE_OWNER_MAIN) == MOTECH_OK &&
@@ -179,9 +179,9 @@ static void title_sweeps(void) {
     Test_Check(TitleWhoosh_Step(0) == TITLE_EXIT_QUIT, "a refused exit is offered again");
     TitleWhoosh_Reset();
 
-    MatchWipe_Start();
+    MatchWipe_Start(MENU_SWEEP_MATCH);
     (void)open_alone(TITLE_OWNER_MATCH_WIPE);
-    for (int i = 0; i < TITLE_WHOOSH_LAST_FRAME; ++i)
+    for (int i = 0; i < menu_sweep_last(MENU_SWEEP_MATCH); ++i)
         Test_Check(MatchWipe_Step() == 0 && UI_ScreenRefresh(TITLE_OWNER_MATCH_WIPE) == MOTECH_OK,
                    "the wipe moves");
     Test_Check(MatchWipe_Step() == 1 && MatchWipe_Step() == 0 && !MatchWipe_Active(),

@@ -18,65 +18,33 @@ static int roll(MwuiFlicker *flicker, int limit) {
 }
 
 /**
- * Starts the next dip of the burst, slow when it is its turn.
+ * Draws the next gap.
  * @param flicker The pane.
+ * @return Ticks from one start to the next.
  */
-static void start_dip(MwuiFlicker *flicker) {
-    const bool slow = flicker->dips == flicker->slow;
-    const int least = slow ? MWUI_FLICKER_SLOW_DEPTH_LEAST : MWUI_FLICKER_SHARP_DEPTH_LEAST;
-    flicker->length = slow ? MWUI_FLICKER_SLOW_LEAST + roll(flicker, MWUI_FLICKER_SLOW_SPAN)
-                           : MWUI_FLICKER_SHARP_LEAST + roll(flicker, 2);
-    flicker->peak = (float)(least + roll(flicker, 101 - least)) / 100.0f;
-    flicker->at = 0;
-}
-
-/**
- * Moves the dip that runs by one tick: up to its depth in the first third, then down to nothing past its last tick.
- * @param flicker The pane.
- */
-static void run_dip(MwuiFlicker *flicker) {
-    const int top = (flicker->length + 2) / 3;
-    const int at = ++flicker->at;
-    flicker->depth = flicker->peak * (at <= top ? (float)at / (float)top
-                                                : (float)(flicker->length + 1 - at) / (float)(flicker->length + 1 - top));
-    if (at < flicker->length) {
-        return;
-    }
-    flicker->length = 0;
-    if (--flicker->dips > 0) {
-        flicker->gap = roll(flicker, MWUI_FLICKER_GAP_SPAN);
-    } else {
-        flicker->wait = MWUI_FLICKER_WAIT_TICKS;
-    }
+static int next_gap(MwuiFlicker *flicker) {
+    return MWUI_FLICKER_GAP_LEAST + roll(flicker, MWUI_FLICKER_GAP_MOST - MWUI_FLICKER_GAP_LEAST + 1);
 }
 
 void mwui_flicker_reset(MwuiFlicker *flicker, uint32_t seed) {
-    *flicker = (MwuiFlicker){.seed = seed ? seed : 1u, .wait = MWUI_FLICKER_WAIT_TICKS};
+    *flicker = (MwuiFlicker){.seed = seed ? seed : 1u};
+    flicker->wait = next_gap(flicker);
 }
 
 bool mwui_flicker_step(MwuiFlicker *flicker) {
-    if (flicker->length > 0) {
-        run_dip(flicker);
+    const bool starts = flicker->at == 0 && flicker->wait == 0;
+    if (starts) {
+        flicker->gap = next_gap(flicker);
+    } else if (flicker->at == 0) {
+        --flicker->wait;
         return false;
     }
-    flicker->depth = 0.0f;
-    if (flicker->dips > 0) {
-        if (flicker->gap > 0) {
-            --flicker->gap;
-            return false;
-        }
-    } else {
-        if (flicker->wait > 0) {
-            --flicker->wait;
-            return false;
-        }
-        if (roll(flicker, 100) >= MWUI_FLICKER_CHANCE) {
-            return false;
-        }
-        flicker->dips = 1 + roll(flicker, MWUI_FLICKER_DIPS);
-        flicker->slow = roll(flicker, flicker->dips + 1);
+    const int at = ++flicker->at;
+    const int past = at <= MWUI_FLICKER_RISE_TICKS ? at : 2 * MWUI_FLICKER_RISE_TICKS - at;
+    flicker->depth = (float)past / (float)MWUI_FLICKER_RISE_TICKS;
+    if (at == 2 * MWUI_FLICKER_RISE_TICKS) {
+        flicker->at = 0;
+        flicker->wait = flicker->gap - at;
     }
-    start_dip(flicker);
-    run_dip(flicker);
-    return true;
+    return starts;
 }

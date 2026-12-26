@@ -2,16 +2,15 @@
 /* The motion of a menu layer: a MoTech page (motech/ui.h) driven by seconds, and the poses its progress draws.
  *
  * Pure C, no SDL, no GL, no clock. The caller steps it once per menu tick, the built cartridge frame the cartridge's
- * frontend update runs on (two retraces, thirty a second). The page holds only the phase and the progress, so a render at
- * any rate blends two ticks, and a close or an open that starts mid way continues from the progress the page stands at.
+ * frontend update runs on (two retraces, thirty a second). The page holds the phase and the progress, so a close or an open
+ * that starts mid way continues from the progress the page stands at. A render at any rate draws the newest tick and holds
+ * it: no pose is blended between two ticks.
  *
- * Four motions, one per kind of screen:
- *  EXPAND  a panel over the rock or the match. Opening grows the width over 2 ticks, then the height over 3 ticks past 1
- *          (it lands on 1.2), then settles in 1: 6 ticks. Closing runs the height down, then the width, in 6 ticks.
- *  UNFOLD  the same for a panel that lands on its size with no spring, as the main menu does: 5 ticks to open. Both are
- *          measured frame by frame on the original: a change of panels takes 24 frames at 60 a second, 26 with the spring.
- *  DOORS   the steel consoles of a cartridge page. They leave past the two sides of the screen in 4 ticks and come back in
- *          3, every tick by the same way, measured on a native capture.
+ * One motion per kind of screen, the poses of the folding ones from menu_motion.h:
+ *  SPRING  a panel of glass over the rock or the match that springs past its size with its rows.
+ *  CALM    the same with glass that stops at its size.
+ *  MAIN    the main menu pane and its like, whose glass has its own measured rect.
+ *  DOORS   the steel consoles of a cartridge page. They leave past the two sides of the screen and come back.
  *  INSTANT a pause panel over the running match, which the cartridge puts up and takes down in one frame.
  */
 #ifndef MWUI_TRANSITION_H
@@ -19,6 +18,7 @@
 
 #include <stdbool.h>
 
+#include "menu_motion.h"
 #include "motech/ui.h"
 
 #ifdef __cplusplus
@@ -26,8 +26,9 @@ extern "C" {
 #endif
 
 typedef enum {
-    MWUI_MOTION_EXPAND = 0,
-    MWUI_MOTION_UNFOLD,
+    MWUI_MOTION_SPRING = 0,
+    MWUI_MOTION_CALM,
+    MWUI_MOTION_MAIN,
     MWUI_MOTION_DOORS,
     MWUI_MOTION_INSTANT,
     MWUI_MOTION_COUNT
@@ -39,14 +40,14 @@ enum { MWUI_SOUND_OPEN = 3703, MWUI_SOUND_CLOSE = 3702 };
 /* The crackle of a pulse of static on a standing pane. */
 enum { MWUI_SOUND_STATIC = 3701 };
 
-/* Menu ticks of a whole motion, each one built cartridge frame. */
+/* Menu ticks of a whole motion, each one built cartridge frame. A closing's last tick is the first that has nothing of the
+ * layer left. */
 enum {
-    MWUI_OPEN_TICKS = 6,
-    MWUI_UNFOLD_TICKS = 5,
-    MWUI_CLOSE_TICKS = 6,
-    MWUI_DOOR_OPEN_TICKS = 3,
-    MWUI_DOOR_CLOSE_TICKS = 4,
-    MWUI_LATE_TICKS = 4, /* the late pictures of a page fade in over these, once its doors have shut */
+    MWUI_OPEN_TICKS = MENU_ENTER_TICKS,
+    MWUI_CLOSE_TICKS = MENU_EXIT_TICKS + 1,
+    MWUI_DOOR_OPEN_TICKS = MENU_DOOR_ENTER_TICKS,
+    MWUI_DOOR_CLOSE_TICKS = MENU_DOOR_EXIT_TICKS + 1,
+    MWUI_LATE_TICKS = MENU_LATE_WAIT_TICKS + MENU_LATE_STEPS, /* from the doors shut to the late pictures of a page whole */
     MWUI_ARENA_TICKS = 8 /* the glass of an empty bay clears over these, 16 frames of the original, once its arena stands */
 };
 
@@ -76,10 +77,11 @@ typedef struct {
     MoTechUiPhase reported; /* the last phase a step answered for */
 } MwuiTransition;
 
-/* What a render draws of a layer: the width and height fractions of its panels and how far its doors are in, 0 past the
+/* What a render draws of a layer: the scale of its rows, the glass of its panels and how far its doors are in, 0 past the
  * sides of the screen and 1 at rest. */
 typedef struct {
-    float x, y;
+    MenuScale rows;
+    MenuGlass glass;
     float doors;
     bool visible; /* any phase but closed */
     bool moving;  /* entering or leaving */
@@ -106,13 +108,8 @@ int mwui_transition_step(MwuiTransition *t);
 /* Ticks a screen change holds after this layer's closing. */
 int mwui_transition_hold_ticks(const MwuiTransition *t);
 
-/* The pose of the newest tick. */
+/* The pose of the newest tick, which every render up to the next tick draws. */
 MwuiPose mwui_transition_pose(const MwuiTransition *t);
-
-/* The pose a render draws between two menu ticks: the newest tick with the fractions blended from the tick before at
- * phase, 0 for the tick before and 1 for the newest. A phase outside 0 to 1 or not a number is clamped. Pure, so any
- * render rate sees the same continuous curve. */
-MwuiPose mwui_transition_at(const MwuiTransition *before, const MwuiTransition *now, double phase);
 
 #ifdef __cplusplus
 }

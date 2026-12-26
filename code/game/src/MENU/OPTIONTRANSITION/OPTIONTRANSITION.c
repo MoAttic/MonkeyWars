@@ -7,8 +7,8 @@
  *
  * Every entry to the notice (Quickmatch, Trials and Create Match) shows the same lines. Create Match and Trials show them in
  * the steel console of the setup pages, with the arena of the match in the lower bay. Accepting the notice sounds the
- * menu whoosh and wipes the notice and all below it to black over thirteen built frames, as the cartridge's options image
- * transition does. The end of the wipe releases the setup scene, remembers whether Quickmatch built the match, and starts
+ * menu whoosh and wipes the notice and all below it to black with the cartridge's options image transition, its pictures held
+ * as long as the original takes (menu_motion.h). The end of the wipe releases the setup scene, remembers whether Quickmatch built the match, and starts
  * the configured match. The screen stays black until the session leaves the mode of the menu, whose own fade in follows.
  */
 #include "COMMON/ACCESS_S8_10F.H"
@@ -109,14 +109,14 @@ static bool s_uncovering;
  * Sounds the menu whoosh and starts the wipe over what is shown.
  * @return MOTECH_OK, or the status of the refused cue, which starts nothing.
  */
-static int wipe_start(void) {
+static int wipe_start(MenuSweep sweep) {
     const S_EventSource source = {.gain = 1.0f, .pitch = 1.0f, .player = -1, .spatial = false};
     /* A run with no audio plugin answers MOTECH_ERR_CONTRACT and wipes in silence. */
     const int played = S_EventPlay(SOUND_MENU_WHOOSH, &source, nullptr);
     if (played != MOTECH_OK && played != MOTECH_ERR_CONTRACT) {
         return played;
     }
-    MatchWipe_Start();
+    MatchWipe_Start(sweep);
     const int cut = UI_ScreenCut(TITLE_OWNER_MATCH_WIPE, UI_CUT_SETTLED);
     if (cut != MOTECH_OK) {
         G_Fatal("the menu wipe could not open: status %d", cut);
@@ -128,7 +128,11 @@ int G_PauseSweepTo(int page) {
     if (MatchWipe_Active() || s_uncovering) {
         return MOTECH_OK;
     }
-    const int status = wipe_start();
+    /* A notice's start is a trial's while a trial mode stands, as its arena view reads it. */
+    const MenuSweep sweep = page != NO_PAGE                                              ? MENU_SWEEP_PAUSE
+                            : !s_quickmatch_start && g_gameSettings.controllerMode != 0 ? MENU_SWEEP_TRIALS
+                                                                                        : MENU_SWEEP_MATCH;
+    const int status = wipe_start(sweep);
     if (status == MOTECH_OK) {
         s_wipe_page = page;
     }

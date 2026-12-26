@@ -461,12 +461,15 @@ static void check_bay_crop(void) {
  */
 static void check_wide_bays(const UI_Assets *assets) {
     static const int widths[] = {0, 100, 150, 200};
+    static const char *const badges[][3] = UI_ART_COSTUMES;
     s_game = (UI_SelectState){0};
     for (size_t k = 0; k < sizeof widths / sizeof widths[0]; k++) {
         const int percent = widths[k] > 100 ? widths[k] : 100;
         s_game.bay_width = widths[k];
-        for (int i = 0; i < UI_SELECT_PLAYERS; i++)
+        for (int i = 0; i < UI_SELECT_PLAYERS; i++) {
             s_game.seat[i].seated = true;
+            s_game.seat[i].costumes = 1;
+        }
         open_page(UI_SELECT_OWNER_CHARACTER);
         draw_everywhere(assets, "character select with a bay of its own width");
         const float cell = 1080.0f / 222.0f;
@@ -480,6 +483,10 @@ static void check_wide_bays(const UI_Assets *assets) {
             Test_Check(bay.y0 == loadout.y0 && bay.y1 == loadout.y1, "and as tall as it was");
             Test_Check(fabsf((bay.x1 - bay.x0) / (loadout.x1 - loadout.x0) - (float)percent / 100.0f) < 0.02f, "and is as wide as asked");
             bays += i % 2 ? 0.0f : (bay.x1 - bay.x0) * (bay.y1 - bay.y0);
+            const MwuiRect badge = s_drawn.span[picture_of(badges[i][0])];
+            const MwuiRect console = s_drawn.span[picture_of(i % 2 ? UI_ART_CONSOLE_RIGHT : UI_ART_CONSOLE_LEFT)];
+            Test_Check(i % 2 ? badge.x1 <= bay.x0 : badge.x0 >= bay.x1, "the badge stands beside the bay and never on it");
+            Test_Check(badge.x0 >= console.x0 && badge.x1 <= console.x1, "and on the steel");
         }
         const float steel = s_drawn.area[picture_of(UI_ART_CONSOLE_LEFT)], whole = 100.0f * 217.0f * cell * cell;
         Test_Check(fabsf(steel - (percent > 100 ? whole - bays : whole)) < 0.01f * whole, "the steel is cut around a wider bay and nowhere else");

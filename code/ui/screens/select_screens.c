@@ -535,8 +535,16 @@ static MwuiNode build_seats(const UI_SelectState *state) {
                 }
                 continue;
             }
-            add_seat(&page, i, picture(badges[i][costume], badge_cells(i, slot),
-                                       costume == seat->costume ? BADGE_ALPHA_CHOSEN : BADGE_ALPHA_IDLE));
+            const MwuiCells rack = badge_cells(i, slot);
+            MwuiNode badge = picture(badges[i][costume], rack, costume == seat->costume ? BADGE_ALPHA_CHOSEN : BADGE_ALPHA_IDLE);
+            if (state->bay_width > 100) {
+                /* a wide bay covers the rack: the middle of the badge with its number stands on the steel beside the bay */
+                const MwuiCells bay = wide_bay(i, state->bay_width);
+                const float side = rack.h;
+                badge.part = (MwuiCells){0.5f * (rack.w - side), 0.0f, side, side};
+                badge.cells = (MwuiCells){seat_is_right(i) ? bay.x - side - 1.0f : bay.x + bay.w + 1.0f, rack.y, side, side};
+            }
+            add_seat(&page, i, badge);
         }
     }
     return page_of(&page);

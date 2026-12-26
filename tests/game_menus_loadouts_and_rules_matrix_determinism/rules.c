@@ -82,7 +82,7 @@ static void check_type(int type, int humans) {
     }
 
     static const int bad_rows[] = {
-        0, -1, MATCH_ROW_CONFIRM, MATCH_ROW_LIMIT - 1, MATCH_ROW_BOT_CONFIG + 1, INT32_MAX};
+        0, -1, MATCH_ROW_CONFIRM, MATCH_ROW_LIMIT - 1, MATCH_ROW_TEAMS + 1, INT32_MAX};
     s8 limits[MATCH_LIMIT_COUNT];
     for (int i = 0; i < MATCH_LIMIT_COUNT; i++) {
         limits[i] = *setting_of(i);

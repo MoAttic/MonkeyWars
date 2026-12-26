@@ -41,6 +41,10 @@
 #include "ui/screens/select_state.h"
 #include "ui/screens/trials_screens.h"
 #include "ui/ui_screen.h"
+#include "PORT/TEAM_ASSIGN.H"
+#include "modes/modes.h"
+#include "ui/screens/mode_words.h"
+#include "ui/screens/team_select.h"
 
 enum { STACK_DEPTH = 8, WEAPON_BASE = 1219, CHARACTERS = 20, PROFILE_COSTUMES = 0x57, HEAP_POISON = 0xA5 };
 /** Roster rows of the characters the tests name, and their keys. */
@@ -126,6 +130,16 @@ int UI_ScreenClose(int owner) {
 int UI_ScreenRefresh(int owner) {
     s_refreshes++;
     return UI_ScreenTop(UI_LAYER_MENU) == owner ? MOTECH_OK : MOTECH_ERR_NOT_FOUND;
+}
+
+int TeamSelect_HoldPage(const TeamSelectView *view) {
+    (void)view;
+    return MOTECH_OK;
+}
+
+int TeamSelect_HoldOptions(uint32_t teams) {
+    (void)teams;
+    return MOTECH_OK;
 }
 
 int Menu_TrialLoadout(int player, int *weapons_out, int max_weapons) {
@@ -565,6 +579,67 @@ static void check_options(void) {
                "back returns to the options");
 }
 
+/**
+ * A mode of its own on an arena of the cartridge: the GAME MODE row turns to it, its rules take the limit rows, two people
+ * stand together against a bot, a team that holds everyone refuses the start, and the arena page puts its type back.
+ */
+static void check_mode_and_teams(void) {
+    const MatchOptions *options = &s_match.options;
+    const int last_stand = Modes_KindOf("last-stand");
+    Test_Check(options->modes >= 3 && !options->team_row && strcmp(ModeWords(options->mode), "BLOOD LUST") == 0,
+               "an arena of Blood Lust opens on its own type");
+    Test_Check(act(MWUI_ACT_ACTIVATE, MATCH_ROW_TEAMS, 0) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == MATCH_SCREEN_OPTIONS &&
+                   act(MWUI_ACT_ADJUST, MATCH_ROW_TEAMS, 1) == MOTECH_ERR_INVALID,
+               "a type of the cartridge has no TEAMS row");
+    for (int i = 0; i < options->modes && g_currentResultMode.kind != last_stand; i++) {
+        Test_Check(act(MWUI_ACT_ADJUST, MATCH_ROW_MODE, 1) == MOTECH_OK, "the mode turns");
+    }
+    Test_Check(g_currentResultMode.kind == last_stand && options->team_row && options->teams == 0 && options->friend_off &&
+                   strcmp(ModeWords(options->mode), "LAST STAND") == 0,
+               "the row reaches Last Stand, which opens without teams");
+    Test_Check(options->rule[0] && ModeWords(options->rule[0]) && options->rule[1] && ModeWords(options->rule[1]) &&
+                   !options->limit_off[0] && !options->limit_off[1] && options->limit_off[2] && options->limit_off[3],
+               "its two rules take the first two limit rows");
+    const int before = options->limit[0];
+    const s8 frags = g_gameSettings.players;
+    Test_Check(act(MWUI_ACT_ADJUST, MATCH_ROW_LIMIT, 1) == MOTECH_OK && options->limit[0] == before + 1 &&
+                   Modes_Values(last_stand)[0] == before + 1 && g_gameSettings.players == frags,
+               "a rule turns and the limit of the cartridge stays");
+    Test_Check(act(MWUI_ACT_ADJUST, MATCH_ROW_KILL_FRIEND, 1) == MOTECH_ERR_INVALID, "without teams nobody has a friend");
+
+    while (options->bots != 1) {
+        Test_Check(act(MWUI_ACT_ADJUST, MATCH_ROW_BOTS, 1) == MOTECH_OK, "the bots turn");
+    }
+    Test_Check(act(MWUI_ACT_ACTIVATE, MATCH_ROW_TEAMS, 0) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == MATCH_SCREEN_OPTIONS,
+               "with teams off the page does not open");
+    Test_Check(act(MWUI_ACT_ADJUST, MATCH_ROW_TEAMS, 1) == MOTECH_OK && options->teams == 2 && !options->friend_off &&
+                   !options->one_holds_all,
+               "two teams are dealt");
+    Test_Check(act(MWUI_ACT_ACTIVATE, MATCH_ROW_TEAMS, 0) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == TEAM_SELECT_OWNER,
+               "confirm opens the TEAMS page");
+    Test_Check(act(MWUI_ACT_ADJUST, TEAM_SELECT_ID_ROW + 1, 1) == MOTECH_OK && act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK &&
+                   UI_ScreenTop(UI_LAYER_MENU) == MATCH_SCREEN_OPTIONS && options->one_holds_all,
+               "the second person joins the first, and the one bot is there too");
+    s_starts = 0;
+    Test_Check(act(MWUI_ACT_ACTIVATE, MATCH_ROW_START, 0) == MOTECH_OK && s_starts == 0 && s_cue == 3708,
+               "one team that holds everyone does not start");
+    Test_Check(act(MWUI_ACT_ACTIVATE, MATCH_ROW_TEAMS, 0) == MOTECH_OK &&
+                   act(MWUI_ACT_ADJUST, TEAM_SELECT_ID_ROW + 2, 1) == MOTECH_OK && act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK &&
+                   !options->one_holds_all,
+               "the bot leaves for the other team");
+    Test_Check(act(MWUI_ACT_ACTIVATE, MATCH_ROW_START, 0) == MOTECH_OK && s_starts == 1, "now the match starts");
+    Test_Check(G_TeamOfSeat(0) == 0 && G_TeamOfSeat(1) == 0 && G_TeamOfSeat(7) == 1, "two people play together against the bot");
+
+    TeamAssign_TurnTeams(G_Teams(), -1);
+    while (g_currentResultMode.kind != 2) {
+        Test_Check(act(MWUI_ACT_ADJUST, MATCH_ROW_MODE, -1) == MOTECH_OK, "the mode turns back");
+    }
+    Test_Check(!options->rule[0] && !options->limit_off[0] && options->limit_off[2], "Blood Lust has its own limits again");
+    while (options->bots != 2) {
+        Test_Check(act(MWUI_ACT_ADJUST, MATCH_ROW_BOTS, 1) == MOTECH_OK, "the bots turn");
+    }
+}
+
 /** Two players confirm characters and loadouts and the match starts with exactly their choices. */
 static void check_match_starts(void) {
     open_characters(2);
@@ -634,6 +709,7 @@ static void check_match_starts(void) {
                    UI_ScreenTop(UI_LAYER_MENU) == MATCH_SCREEN_OPTIONS,
                "accept on a link leads to the match options");
     check_options();
+    check_mode_and_teams();
     s_starts = 0;
     Test_Check(act(MWUI_ACT_ACTIVATE, MATCH_ROW_START, 0) == MOTECH_OK && s_starts == 1 && UI_ScreenTop(UI_LAYER_MENU) == MATCH_SCREEN_OPTIONS,
                "START GAME opens the match start notice over the options");

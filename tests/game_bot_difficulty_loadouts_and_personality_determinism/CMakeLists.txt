@@ -37,6 +37,7 @@ set(units game_bot_setup_units)
 add_library(${units} STATIC support.c ${original_units}
     "${game}/FRONTEND/KEY/KEY.c"
     "${game}/FRONTEND/MATCH/MATCH_OPTIONS.c"
+    "${game}/FRONTEND/TEAM_ASSIGN/TEAM_ASSIGN.c"
     "${PROJECT_SOURCE_DIR}/tests/plain_match/plain_match.c"
     "${PROJECT_SOURCE_DIR}/tests/plain_match/no_packs.c" "${PROJECT_SOURCE_DIR}/code/assets/pack_cast.c"
     "${PROJECT_SOURCE_DIR}/code/client/cl_quick_match.c"
@@ -47,7 +48,7 @@ target_compile_definitions(${units} PUBLIC NON_MATCHING VERSION_US_REV1 _LANGUAG
 # The game headers are older C than the tests' own units.
 target_compile_options(${units} PUBLIC -w -Werror=incompatible-pointer-types -UNDEBUG -fno-strict-aliasing
     -ffunction-sections -fdata-sections -idirafter "${PROJECT_SOURCE_DIR}/code/game/include")
-target_link_libraries(${units} PUBLIC motech_core m)
+target_link_libraries(${units} PUBLIC rw_modes motech_core m)
 if(RAGE_SANITIZERS)
     target_compile_options(${units} PUBLIC -fsanitize=address,undefined -fno-sanitize-recover=all
         -fno-omit-frame-pointer)

@@ -16,6 +16,7 @@ extern "C" {
 enum {
     MATCH_CUE_COUNT_STEP = 3713,
     MATCH_CUE_OPTION_STEP = 3712,
+    MATCH_CUE_REFUSE = 3708,
     MATCH_CUE_SCENARIO_OPEN = 3704
 };
 
@@ -66,9 +67,10 @@ int MatchOptions_Open(void);
 
 /**
  * Turns a row of the match options screen by one and refreshes it. Every number wraps at its ends.
- * @param row MATCH_ROW_LIMIT + a MatchLimit, MATCH_ROW_KILL_FRIEND, MATCH_ROW_BOTS or MATCH_ROW_BOT_SKILL.
+ * @param row MATCH_ROW_MODE, MATCH_ROW_LIMIT + a MatchLimit, MATCH_ROW_TEAMS, MATCH_ROW_KILL_FRIEND, MATCH_ROW_BOTS or
+ *        MATCH_ROW_BOT_SKILL.
  * @param delta Below zero turns back, any other value turns forward.
- * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for another row, MOTECH_ERR_INVALID for a limit the match type does not use, or the
+ * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for another row, MOTECH_ERR_INVALID for a row the match type does not use, or the
  *         refusal of the cue or the refresh.
  */
 int MatchOptions_Step(int row, int delta);

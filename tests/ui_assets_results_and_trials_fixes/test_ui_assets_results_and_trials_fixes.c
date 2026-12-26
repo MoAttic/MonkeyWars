@@ -20,6 +20,7 @@
 #include "ui/tests/ui_test_pack.h"
 #include "ui/ui_assets.h"
 #include "ui/ui_filter.h"
+#include "ui/screens/team_select.h"
 #include "ui/ui_screen.h"
 #include "../test_text.h"
 
@@ -64,6 +65,9 @@ void UI_ScreensSelect(void) {
 void UI_ScreensMatch(void) {
     called(-6);
 }
+void UI_ScreensTeams(void) {
+    called(-11);
+}
 void UI_ScreensTrials(void) {
     called(-7);
 }
@@ -80,7 +84,7 @@ void G_ResultsSnapshot(ResultsView *view) {
 
 static void check_register_order(void) {
     static const int order[] = {
-        -1, -2, -3, -4, -5, -6, -7, RESULTS_OWNER_RESULTS, RESULTS_OWNER_PREVIEW,
+        -1, -2, -3, -4, -5, -6, -11, -7, RESULTS_OWNER_RESULTS, RESULTS_OWNER_PREVIEW,
         RESULTS_OWNER_WIPE, -9, -10};
     UI_ScreensRegisterAll();
     Test_Check(s_call_count == (int)(sizeof order / sizeof order[0]),

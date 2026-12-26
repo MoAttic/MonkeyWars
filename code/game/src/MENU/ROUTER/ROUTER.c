@@ -81,6 +81,7 @@ int G_MenuAction(int owner, const MwuiAction *action) {
     case 26:
     case 20018:
     case 20027:
+    case 20043:
         return G_MenuMatchAction(owner, action);
     case 10:
     case 15:

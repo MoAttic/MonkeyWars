@@ -5,9 +5,12 @@
 #include "MATCH_INTERNAL.h"
 #include "PORT/MENU_SEAM.H"
 #include "PORT/SCREEN_SWITCH.H"
+#include "PORT/TEAM_ASSIGN.H"
 #include "audio/s_events.h"
 #include "motech/status.h"
+#include "ui/screens/mode_words.h"
 #include "ui/screens/pause_ids.h"
+#include "ui/screens/team_select.h"
 #include "ui/ui_screen.h"
 
 extern void Frontend_StartQuickmatchPlayers(int humans);
@@ -141,15 +144,34 @@ static int match_options(const MwuiAction *action) {
     if (action->id == MATCH_ROW_BOT_CONFIG) {
         return Match_StateGet()->options.bots > 0 ? G_MenuOpenBotConfiguration() : MOTECH_OK;
     }
+    const MatchOptions *options = &Match_StateGet()->options;
+    if (action->id == MATCH_ROW_TEAMS) { /* without teams there is nothing to choose */
+        return options->teams > 0 ? G_TeamSelectOpen(ModeWords(options->mode)) : MOTECH_OK;
+    }
     if (action->id != MATCH_ROW_START) {
         return MatchOptions_Step(action->id, 1);
+    }
+    if (options->one_holds_all) {
+        return Match_CuePlay(MATCH_CUE_REFUSE);
     }
     MatchOptions_SeatBots();
     return G_PauseOpenMatchStart();
 }
 
 /**
- * Handles scenario, arena, multiplayer, and quickmatch setup actions.
+ * Handles one action of the TEAMS page. The match options under it show the teams as they are when it closes.
+ * @param action Solved menu action.
+ * @return MOTECH_OK or a negative MoTechStatus code.
+ */
+static int match_teams(const MwuiAction *action) {
+    const int status = G_TeamSelectAction(action);
+    MatchOptions *options = &Match_StateGet()->options;
+    options->one_holds_all = options->team_row && TeamAssign_OneHoldsAll(G_Teams());
+    return status;
+}
+
+/**
+ * Handles scenario, arena, match options, teams, multiplayer, and quickmatch setup actions.
  * @param owner Screen owner identifier of the match setup slice.
  * @param action Solved menu action.
  * @return MOTECH_OK, MOTECH_ERR_INVALID for a null action, or MOTECH_ERR_NOT_FOUND for an owner or row this slice lacks.
@@ -169,6 +191,8 @@ int G_MenuMatchAction(int owner, const MwuiAction *action) {
         return match_multiplayer(action);
     case MATCH_SCREEN_QUICKMATCH:
         return match_quickmatch(action);
+    case TEAM_SELECT_OWNER:
+        return match_teams(action);
     default:
         return MOTECH_ERR_NOT_FOUND;
     }

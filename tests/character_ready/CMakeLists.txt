@@ -12,6 +12,8 @@ set(units
     "${root}/code/game/src/FRONTEND/PLAYERCOUNT/PLAYERCOUNT.c"
     "${root}/code/game/src/FRONTEND/MATCH/MATCH.c"
     "${root}/code/game/src/FRONTEND/MATCH/MATCH_OPTIONS.c"
+    "${root}/code/game/src/FRONTEND/TEAM_ASSIGN/TEAM_ASSIGN.c"
+    "${root}/code/ui/screens/mode_words.c"
     "${root}/code/game/src/FRONTEND/JOIN/FRONTEND_SELECTNEXTJOINMODEL.c"
     "${root}/code/game/src/FRONTEND/JOIN/JOIN_CYCLEJOINREQUESTRANK.c"
     "${root}/code/game/src/FRONTEND/JOIN/JOIN_GETJOINREQUESTRANK.c"
@@ -62,6 +64,6 @@ if(APPLE)
 else()
     target_link_options(${target} PRIVATE -Wl,--gc-sections)
 endif()
-target_link_libraries(${target} PRIVATE motech_core motech_pack motech_ui motech_render motech_input motech_viewport m)
+target_link_libraries(${target} PRIVATE rw_modes motech_core motech_pack motech_ui motech_render motech_input motech_viewport m)
 add_test(NAME character_ready COMMAND ${target})
 set_tests_properties(character_ready PROPERTIES LABELS unit TIMEOUT 10)

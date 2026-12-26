@@ -5,6 +5,9 @@
 #ifndef UI_SCREENS_MATCH_IDS_H
 #define UI_SCREENS_MATCH_IDS_H
 
+#include <stdbool.h>
+#include <stdint.h>
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -37,7 +40,9 @@ enum {
     MATCH_ROW_KILL_FRIEND = MATCH_ROW_LIMIT + 4,
     MATCH_ROW_BOTS = MATCH_ROW_KILL_FRIEND + 1,
     MATCH_ROW_BOT_SKILL = MATCH_ROW_KILL_FRIEND + 2,
-    MATCH_ROW_BOT_CONFIG = MATCH_ROW_KILL_FRIEND + 3
+    MATCH_ROW_BOT_CONFIG = MATCH_ROW_KILL_FRIEND + 3,
+    MATCH_ROW_MODE = MATCH_ROW_KILL_FRIEND + 4,
+    MATCH_ROW_TEAMS = MATCH_ROW_KILL_FRIEND + 5
 };
 
 /**
@@ -63,13 +68,22 @@ enum { MATCH_VIEW_PROMPT = 2011, MATCH_VIEW_ARENA };
 /** Longest arena name the scenario screen shows, with its terminator. */
 enum { MATCH_ARENA_NAME_CAPACITY = 64 };
 
-/** The rules and bots the match options screen shows. */
+/** The rules and bots the match options screen shows. A mode past the four of the cartridge puts its own rules in the first
+ * limit slots, each with its label, and the TEAMS row in the last one. */
 typedef struct MatchOptions {
     int limit[MATCH_LIMIT_COUNT];     /* 0 to MATCH_LIMIT_MAX */
     int limit_off[MATCH_LIMIT_COUNT]; /* 1 for a limit the match type does not use */
     int kill_friend;                  /* 0 or 1 */
     int bots, bots_min, bots_max;
     int skill;                        /* 0 to MATCH_SKILL_COUNT - 1 */
+    const char *mode;                 /* the word key of the mode, for ModeWords */
+    int modes;                        /* the modes the arena can play, 1 for a row that does not turn */
+    const char *rule[MATCH_LIMIT_COUNT];  /* the word key of the rule in a slot, nullptr for a limit of the cartridge */
+    uint32_t rule_kind[MATCH_LIMIT_COUNT]; /* its MoTechGameRuleKind */
+    bool friend_off;                  /* nobody has a friend, so kill friend does not count */
+    bool team_row;                    /* the mode lets teams be chosen */
+    uint32_t teams;                   /* 0 for off */
+    bool one_holds_all;               /* one team holds everyone, so the match may not start */
 } MatchOptions;
 
 /** The player count, arena category and arena entry the setup screens show. The game side owns every change. */

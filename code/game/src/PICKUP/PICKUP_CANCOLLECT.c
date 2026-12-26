@@ -1,5 +1,6 @@
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "include_asm.h"
+#include "PORT/GAMEMODE_BRIDGE.H"
 #include "PORT/GAME_AUDIO.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/GAMEPLAY_TRANSITION.H"
@@ -37,6 +38,10 @@ s32 Pickup_CanCollect(void *prop, SharedPlayer *actor) {
     }
     if (g_gameSettings.counters.m_bFragTagOn != 0 && actor->record != nullptr && actor->record->fragTagEnabled != 0) {
         return 1;
+    }
+    if (actor->record != nullptr && !G_GameModeMayTakeWeapons(actor) &&
+        (Pickup_FindPowerup(id) != 0 || Pickup_FindWeapon(id) != 0 || Pickup_FindBundle(id) != 0)) {
+        return 0;
     }
     powerup = Pickup_FindPowerup(id);
     if (powerup != 0) {

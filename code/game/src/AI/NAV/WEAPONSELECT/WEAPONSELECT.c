@@ -10,6 +10,7 @@
 #include "TYPES.H"
 #include "COMMON/SELF.H"
 #include "COMMON/GAMEPLAY_TRANSITION.H"
+#include "PORT/GAMEMODE_BRIDGE.H"
 #include "PORT/RUNNER_MATCH.H"
 #include "COMMON/LEVEL_ACTOR.H"
 
@@ -197,7 +198,7 @@ void Weapon_CheckArms(int condition, int restart, RunnerArms arms[RUNNER_SEATS])
 
 /* A runner match can pin a seat to one weapon (Runner_PinnedWeapon): the seat owns it, keeps it supplied with
  * ammunition and always selects it. A weapon check gives the ammunition itself. Answers 1 for a pinned seat, which the
- * callers then leave alone. */
+ * callers then leave alone. A mode that chooses the weapons holds a seat the same way. */
 int Weapon_HoldPinned(void *player) {
     SharedPlayer *actor = (SharedPlayer *)player;
     const void *record;
@@ -206,6 +207,9 @@ int Weapon_HoldPinned(void *player) {
 
     record = ((void *)(actor->record));
     weapon = Runner_PinnedWeapon(record);
+    if (weapon < 0) {
+        weapon = G_GameModeWeapon(actor->record);
+    }
     if (weapon < 0 || weapon >= 22) {
         return 0;
     }

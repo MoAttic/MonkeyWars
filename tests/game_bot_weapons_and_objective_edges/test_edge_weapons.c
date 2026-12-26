@@ -52,6 +52,12 @@ s32 Particle_CountOwnerListOneEffects(void *pool, void *owner) {
     (void)owner;
     return s_live_effects;
 }
+/* No mode runs here, so the player chooses the weapon. */
+int G_GameModeWeapon(const void *record);
+int G_GameModeWeapon(const void *record) {
+    (void)record;
+    return -1;
+}
 int Runner_PinnedWeapon(const void *record) {
     (void)record;
     return s_pinned;

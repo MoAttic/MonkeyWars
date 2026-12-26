@@ -51,6 +51,12 @@ s32 Weapon_PickRandomArmedWeapon(void *player) {
     Test_Check(armedDraw < 4, "a bounded number of weapon draws");
     return armedDraws[armedDraw++];
 }
+/* No mode runs here, so the player chooses the weapon. */
+int G_GameModeWeapon(const void *record);
+int G_GameModeWeapon(const void *record) {
+    (void)record;
+    return -1;
+}
 int Runner_PinnedWeapon(const void *record) {
     (void)record;
     return pinned;

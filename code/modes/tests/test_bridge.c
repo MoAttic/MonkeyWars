@@ -22,7 +22,7 @@
 #include "PORT/RUNNER_MATCH.H"
 #include "PORT/TEAM_ASSIGN.H"
 #include "audio/s_events.h"
-#include "modes/mode_host.h"
+#include "modes/mode_state.h"
 #include "modes/modes.h"
 #include "motech/cvar.h"
 #include "motech/engine.h"
@@ -292,6 +292,30 @@ static void check_match(void) {
     Test_Check(!frame(), "a match type of the cartridge forgets the mode");
 }
 
+/** In Arsenal of War the game hands out the weapon of the step, and only that mode keeps weapons on the ground. */
+static void check_weapons(void) {
+    const ModeHostSetup setup = {.mode = &g_mode_arsenal_of_war,
+                                 .values = (const int32_t[]){20, 0},
+                                 .markers = MOTECH_GAME_MARKER_SPAWN_FFA,
+                                 .seated = {true, true},
+                                 .team = {MOTECH_GAME_TEAM_NONE, MOTECH_GAME_TEAM_NONE}};
+    const Shared_PlayerSettingsRecord *record = s_players[1].record;
+
+    start_match(Modes_KindOf("last-stand"));
+    Test_Check(G_GameModeWeapon(record) == -1 && G_GameModeMayTakeWeapons(&s_players[1]) &&
+                   G_GameModeMayAttack(&s_players[1]),
+               "Last Stand leaves the weapons to the player");
+    Test_Check(ModeHost_Start(&g_mode_host, &setup) == MOTECH_OK, "Arsenal of War starts");
+    Test_Check(!G_GameModeMayTakeWeapons(&s_players[1]) && G_GameModeMayAttack(&s_players[1]), "nobody takes weapons");
+    Test_Check(G_GameModeWeapon(record) == 0, "the first weapon is the Warhammer");
+    g_mode_host.seats[1].tier = 1;
+    Test_Check(G_GameModeWeapon(record) == 3 && G_GameModeWeapon(s_players[0].record) == 0, "a step is of one seat");
+    g_mode_host.seats[1].tier = 19;
+    Test_Check(G_GameModeWeapon(record) == 18, "a seat past the last step keeps the last weapon");
+    start_match(STANDARD_KIND);
+    Test_Check(G_GameModeWeapon(record) == -1 && G_GameModeMayTakeWeapons(&s_players[1]), "the cartridge kinds are free");
+}
+
 /** The scenario runner can end a match of a mode as it ends one of the cartridge. */
 static void check_runner_end(void) {
     start_match(Modes_KindOf("last-stand"));
@@ -304,6 +328,7 @@ int main(void) {
     check_solo();
     check_teams();
     check_match();
+    check_weapons();
     check_runner_end();
     return 0;
 }

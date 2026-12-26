@@ -9,6 +9,7 @@
 #include <stdbool.h>
 
 struct SharedPlayer;
+struct Shared_PlayerSettingsRecord;
 struct CPlayerPool_t;
 
 /**
@@ -31,5 +32,14 @@ bool G_GameModeFrame(struct CPlayerPool_t *world);
  * @return False only while a mode keeps the player out or already has it standing.
  */
 bool G_GameModeMayEnter(const struct SharedPlayer *player);
+
+/** Tells whether a player may start an attack. Who carries the arrow of Golden Arrow may not. */
+bool G_GameModeMayAttack(const struct SharedPlayer *player);
+
+/** Tells whether a player may take weapons and ammunition from the ground. In Arsenal of War nobody may. */
+bool G_GameModeMayTakeWeapons(const struct SharedPlayer *player);
+
+/** Gives the weapon id that a mode chose for a player, or -1 when the player chooses. */
+int G_GameModeWeapon(const struct Shared_PlayerSettingsRecord *record);
 
 #endif

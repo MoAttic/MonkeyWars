@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "support.h"
+#include "../test_text.h"
 
 #include <malloc.h>
 #include <stdio.h>
@@ -53,14 +54,14 @@ int Check_Result(void) {
 }
 
 void Stderr_Mute(bool mute) {
-    (void)fflush(stderr);
+    Test_Flush(stderr);
     if (mute && report_fd == STDERR_FILENO) {
         const int saved = dup(STDERR_FILENO);
         FILE *sink = fopen("/dev/null", "w");
         if (saved >= 0 && sink && dup2(fileno(sink), STDERR_FILENO) >= 0)
             report_fd = saved;
         if (sink)
-            (void)fclose(sink);
+            Test_Close(sink);
         sanitizer_reports_to(report_fd);
     } else if (!mute && report_fd != STDERR_FILENO) {
         sanitizer_reports_to(STDERR_FILENO);

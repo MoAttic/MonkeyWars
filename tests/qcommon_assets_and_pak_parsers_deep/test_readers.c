@@ -9,6 +9,7 @@
 #include "deep_check.h"
 #include "pack_fixture.h"
 #include "pack_model_fixture.h"
+#include "../test_text.h"
 
 typedef struct {
     const char *path;
@@ -291,7 +292,7 @@ static void level_mutation(void) {
     for (size_t i = 0; i < sizeof refused / sizeof *refused; ++i)
         EXPECT(open_level(refused[i], strlen(refused[i])) == MOTECH_ERR_FORMAT);
     char name[256];
-    (void)snprintf(name, sizeof name, "{\"id\":0,\"sections\":[\"%0200d\"]}", 0);
+    Test_Text(name, sizeof name, "{\"id\":0,\"sections\":[\"%0200d\"]}", 0);
     EXPECT(open_level(name, strlen(name)) == MOTECH_ERR_INVALID);
     const char *geometry = "{\"id\":0,\"sections\":[],\"geometry\":\"levels/0000/level.glb\"}";
     EXPECT(open_level(geometry, strlen(geometry)) == MOTECH_ERR_NOT_FOUND);
@@ -316,10 +317,10 @@ int main(void) {
     png_mutation();
     model_mutation();
     level_mutation();
-    (void)fflush(stderr);
+    Test_Flush(stderr);
     if (deep_failures)
         (void)printf("%d failed checks, see deep_readers.log\n", deep_failures);
     else
-        (void)remove("deep_readers.log");
+        Test_Remove("deep_readers.log");
     return deep_failures || failures ? 1 : 0;
 }

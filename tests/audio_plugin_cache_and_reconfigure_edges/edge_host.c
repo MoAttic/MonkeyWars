@@ -11,6 +11,7 @@
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wunused-function"
 #include "test_bank.h"
+#include "../test_text.h"
 #pragma GCC diagnostic pop
 
 constexpr size_t ASSETS = 320;
@@ -50,7 +51,7 @@ void edge_put(const char *path, const void *data, size_t size) {
         if (assets[i].data)
             continue;
         CHECK(strlen(path) < sizeof assets[i].path);
-        (void)snprintf(assets[i].path, sizeof assets[i].path, "%s", path);
+        Test_Text(assets[i].path, sizeof assets[i].path, "%s", path);
         assets[i].data = malloc(size ? size : 1);
         CHECK(assets[i].data);
         memcpy(assets[i].data, data, size);
@@ -102,7 +103,7 @@ void edge_put_music(void) {
     edge_put("data/music/bank.bin", bank, sizeof bank);
     for (int16_t id = 7; id <= 9; id++) {
         char path[64];
-        (void)snprintf(path, sizeof path, "audio/sfx/%08x.wav", (unsigned)id);
+        Test_Text(path, sizeof path, "audio/sfx/%08x.wav", (unsigned)id);
         edge_put_wav(path, TEST_BANK_SAMPLE_FRAMES, (int16_t)(1000 * id));
     }
     edge_put("music/a.mid", song, sizeof song);
@@ -121,7 +122,7 @@ static void host_log(const MoTechHost *host, int level, const char *message) {
     (void)host;
     if (level == MOTECH_LOG_ERROR) {
         edge.errors++;
-        (void)snprintf(edge.last_error, sizeof edge.last_error, "%s", message);
+        Test_Text(edge.last_error, sizeof edge.last_error, "%s", message);
     }
 }
 
@@ -180,7 +181,7 @@ static void host_free(const MoTechHost *host, void *data) {
 static void printed(void *user, const char *text) {
     (void)user;
     edge.prints++;
-    (void)snprintf(edge.printed, sizeof edge.printed, "%s", text);
+    Test_Text(edge.printed, sizeof edge.printed, "%s", text);
 }
 
 const MoTechHost *edge_host(void) {

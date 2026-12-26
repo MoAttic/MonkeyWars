@@ -64,7 +64,7 @@ static size_t list(const char *dir, const char *suffix, char ***names) {
 static void numbered(char **names, size_t count, const char *suffix, const char *what) {
     for (size_t i = 0; i < count; i++) {
         char want[32];
-        (void)snprintf(want, sizeof want, "%04zu%s", i, suffix);
+        snprintf(want, sizeof want, "%04zu%s", i, suffix);
         if (strcmp(names[i], want) != 0) {
             (void)fprintf(stderr, "%s: file %zu is %s, want %s\n", what, i, names[i], want);
             Test_Check(false, "the files are numbered in order");
@@ -115,17 +115,17 @@ static int audit_entry(const char *path, const struct stat *st, int flag, struct
 
 static void check_rom(const char *rom_dir, const char *id, const char *work) {
     char rom_path[1100], stage[1100], again[1100], dir[1200], path[1300];
-    (void)snprintf(rom_path, sizeof rom_path, "%s/baserom.%s.z64", rom_dir, id);
+    snprintf(rom_path, sizeof rom_path, "%s/baserom.%s.z64", rom_dir, id);
     InstRom rom = {0};
     Test_Check(inst_rom_load(&rom, &inst_game, rom_path) == INST_ROM_SUPPORTED && rom.dump && !strcmp(rom.dump->id, id),
                "the ROM is the one its file name says");
-    (void)snprintf(stage, sizeof stage, "%s/%s", work, id);
-    (void)snprintf(again,sizeof again, "%s/%s-again", work, id);
+    snprintf(stage, sizeof stage, "%s/%s", work, id);
+    snprintf(again, sizeof again, "%s/%s-again", work, id);
     Test_Check(!mkdir(stage, 0755) && !mkdir(again, 0755), "the stages");
     Test_Check(!inst_ragewars_pack_stage(&inst_game, &rom, stage), "extract the pack");
 
     char **names, **songs, **json, **everything;
-    (void)snprintf(dir, sizeof dir, "%s/audio/adpcm", stage);
+    snprintf(dir, sizeof dir, "%s/audio/adpcm", stage);
     size_t wavs = list(dir, ".wav", &names), all = list(dir, "", &everything);
     printf("media pack %s: %zu wav files among %zu files in audio/adpcm\n", id, wavs, all);
     Test_Check(wavs > 0 && wavs == all, "every ADPCM sample is a wav file and nothing else is there");
@@ -134,7 +134,7 @@ static void check_rom(const char *rom_dir, const char *id, const char *work) {
         Test_Check(wavs == 251, "the USA v1.1 ROM holds 251 samples");
     release(names, wavs);
     release(everything, all);
-    (void)snprintf(dir, sizeof dir, "%s/audio/sequence", stage);
+    snprintf(dir, sizeof dir, "%s/audio/sequence", stage);
     size_t mids = list(dir, ".mid", &songs), jsons = list(dir, ".json", &json);
     all = list(dir, "", &everything);
     printf("media pack %s: %zu mid files and %zu json files among %zu files in audio/sequence\n", id, mids, jsons, all);
@@ -146,11 +146,11 @@ static void check_rom(const char *rom_dir, const char *id, const char *work) {
     release(songs, mids);
     release(json, jsons);
     release(everything, all);
-    (void)snprintf(path, sizeof path, "%s/audio/sequence_raw", stage);
+    snprintf(path, sizeof path, "%s/audio/sequence_raw", stage);
     Test_Check(access(path, F_OK), "no song layout was left raw");
 
     if (!strcmp(id, "us-rev1")) {
-        (void)snprintf(dir, sizeof dir, "%s/textures/transitions/whoosh", stage);
+        snprintf(dir, sizeof dir, "%s/textures/transitions/whoosh", stage);
         size_t frames = list(dir, ".png", &names), others = list(dir, "", &everything);
         printf("media pack %s: %zu whoosh frames, first %s last %s\n", id, frames, frames ? names[0] : "-",
                frames ? names[frames - 1] : "-");
@@ -158,7 +158,7 @@ static void check_rom(const char *rom_dir, const char *id, const char *work) {
         numbered(names, frames, ".png", "whoosh");
         release(names, frames);
         release(everything, others);
-        (void)snprintf(path, sizeof path, "%s/textures/sprites/0003", stage);
+        snprintf(path, sizeof path, "%s/textures/sprites/0003", stage);
         Test_Check(access(path, F_OK), "sprite 103 is not a numbered sprite folder");
     }
 
@@ -197,7 +197,7 @@ int main(int argc, char **argv) {
     inst_world_set_fact(every_stream, NULL);
     for (size_t i = 0; rom_dir[0] && i < sizeof ids / sizeof *ids; i++) {
         char rom_path[1100];
-        (void)snprintf(rom_path, sizeof rom_path, "%s/baserom.%s.z64", rom_dir, ids[i]);
+        snprintf(rom_path, sizeof rom_path, "%s/baserom.%s.z64", rom_dir, ids[i]);
         if (access(rom_path, R_OK)) {
             printf("media pack %s: no ROM, skipped\n", ids[i]);
             continue;

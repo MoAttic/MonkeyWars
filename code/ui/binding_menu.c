@@ -45,7 +45,7 @@ static const char *const pad_labels[26] = {
  */
 static bool refuse(const char *what, int status)
 {
-    (void)snprintf(error_text, sizeof error_text, "%s: %s", what, motech_status_name(status)); /* a long reason is cut */
+    snprintf(error_text, sizeof error_text, "%s: %s", what, motech_status_name(status)); /* a long reason is cut */
     return false;
 }
 
@@ -77,7 +77,7 @@ bool UI_BindingCapture(int player, int target, const char *replaced)
     if (!IN_CaptureBegin())
         return false;
     pending = (Pending){.menu = false, .player = player, .target = target};
-    (void)snprintf(pending.replaced, sizeof pending.replaced, "%s", replaced ? replaced : "");
+    snprintf(pending.replaced, sizeof pending.replaced, "%s", replaced ? replaced : "");
     return true;
 }
 
@@ -94,7 +94,7 @@ bool UI_BindingCaptureMenu(int target, const char *replaced)
     if (!IN_CaptureBegin())
         return false;
     pending = (Pending){.menu = true, .player = IN_PLAYER_MENU, .target = target};
-    (void)snprintf(pending.replaced, sizeof pending.replaced, "%s", replaced ? replaced : "");
+    snprintf(pending.replaced, sizeof pending.replaced, "%s", replaced ? replaced : "");
     return true;
 }
 
@@ -216,12 +216,12 @@ void UI_BindingLabel(const char *key, char *out, size_t capacity)
         char *end = nullptr;
         const unsigned long pad = strtoul(key + 3, &end, 10);
         if (*end == '\0' && pad < sizeof pad_labels / sizeof pad_labels[0]) {
-            (void)snprintf(out, capacity, "%s", pad_labels[pad]); /* a small out cuts the label */
+            snprintf(out, capacity, "%s", pad_labels[pad]); /* a small out cuts the label */
             return;
         }
     }
     if (!strncmp(key, "mouse", 5)) {
-        (void)snprintf(out, capacity, "MOUSE %s", key + 5);
+        snprintf(out, capacity, "MOUSE %s", key + 5);
         return;
     }
     size_t i = 0;
@@ -268,25 +268,25 @@ bool UI_BindingTuneSet(int player, int row, int value)
     int minimum = 0;
     int maximum = 0;
     if (!IN_TuneRange(row, &minimum, &maximum)) {
-        (void)snprintf(error_text, sizeof error_text, "tune: row %d does not exist", row);
+        snprintf(error_text, sizeof error_text, "tune: row %d does not exist", row);
         return false;
     }
     const char *name = IN_TuneName(player, row);
     if (!name) {
-        (void)snprintf(error_text, sizeof error_text, "tune: player %d has no row %d", player, row);
+        snprintf(error_text, sizeof error_text, "tune: player %d has no row %d", player, row);
         return false;
     }
     if (value < minimum || value > maximum) {
-        (void)snprintf(error_text, sizeof error_text, "tune: %s takes %d to %d, not %d", name, minimum, maximum, value);
+        snprintf(error_text, sizeof error_text, "tune: %s takes %d to %d, not %d", name, minimum, maximum, value);
         return false;
     }
     MoTechEngine *engine = Sys_Engine();
     if (!engine) {
-        (void)snprintf(error_text, sizeof error_text, "tune: no engine is up");
+        snprintf(error_text, sizeof error_text, "tune: no engine is up");
         return false;
     }
     char text[16];
-    (void)snprintf(text, sizeof text, "%d", value); /* any int fits */
+    snprintf(text, sizeof text, "%d", value); /* any int fits */
     const int status = motech_cvar_set(motech_engine_cvars(engine), name, text);
     if (status < 0)
         return refuse(name, status);

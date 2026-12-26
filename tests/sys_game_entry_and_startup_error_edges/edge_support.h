@@ -16,6 +16,7 @@
 #include <unistd.h>
 
 #include "test_check.h"
+#include "../test_text.h"
 
 enum { EDGE_PATH = 512, EDGE_OUTPUT = 32768, EDGE_LEAKED_FD = 120 };
 
@@ -48,7 +49,7 @@ static void edge_cleanup(void) {
  */
 static inline void edge_begin(void) {
     const char *base = getenv("TMPDIR");
-    (void)snprintf(edge_root, sizeof edge_root, "%s/mw-edges-XXXXXX",
+    Test_Text(edge_root, sizeof edge_root, "%s/mw-edges-XXXXXX",
                    base && base[0] ? base : "/tmp");
     Test_Check(mkdtemp(edge_root) != nullptr, "scratch folder");
     Test_Check(!unsetenv("DISPLAY") && !unsetenv("WAYLAND_DISPLAY") &&
@@ -133,7 +134,7 @@ static int edge_run(int (*scenario)(void *), void *context, int pattern, char *o
                     size_t capacity) {
     char path[EDGE_PATH];
     edge_path(path, sizeof path, edge_root, "output.txt");
-    (void)fflush(nullptr);
+    Test_Flush(nullptr);
     const pid_t child = fork();
     Test_Check(child >= 0, "fork");
     if (!child) {
@@ -149,7 +150,7 @@ static int edge_run(int (*scenario)(void *), void *context, int pattern, char *o
             (void)fprintf(stderr, "descriptors: %d before, %d after\n", before, after);
             for (int fd = 0; fd < 64; ++fd) {
                 char link[64], target[EDGE_PATH] = "";
-                (void)snprintf(link, sizeof link, "/proc/self/fd/%d", fd);
+                Test_Text(link, sizeof link, "/proc/self/fd/%d", fd);
                 if (readlink(link, target, sizeof target - 1) > 0)
                     (void)fprintf(stderr, "  %d %s\n", fd, target);
             }
@@ -163,7 +164,7 @@ static int edge_run(int (*scenario)(void *), void *context, int pattern, char *o
     Test_Check(file != nullptr, "captured output");
     const size_t got = fread(output, 1, capacity - 1, file);
     output[got] = '\0';
-    (void)fclose(file);
+    Test_Close(file);
     if (!WIFEXITED(status) || WEXITSTATUS(status) == EDGE_LEAKED_FD) {
         (void)fprintf(stderr, "%s", output);
         Test_Check(false, "the run ends by exit with no descriptor left open");

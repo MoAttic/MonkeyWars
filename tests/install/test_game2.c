@@ -13,7 +13,7 @@ static char user[INST_PATH];
 
 static InstRomClass load(const char *fixtures, const char *kind, InstRom *rom) {
     char path[INST_PATH];
-    (void)snprintf(path, sizeof path,"%s/%s.z64", fixtures, kind);
+    snprintf(path, sizeof path, "%s/%s.z64", fixtures, kind);
     return inst_rom_load(rom, &inst_game, path);
 }
 
@@ -30,7 +30,7 @@ int main(int argc, char **argv) {
     inst_rom_free(&rom);
     Test_Check(load(argv[1], "good", &rom) == INST_ROM_OTHER_GAME, "the first game's ROM is another game's");
     inst_rom_free(&rom);
-    (void)snprintf(user, sizeof user,"%s/user", argv[2]);
+    snprintf(user, sizeof user, "%s/user", argv[2]);
     Test_Check(!inst_user_prepare(user), "user tree");
     Test_Check(load(argv[1], "game2", &rom) == INST_ROM_SUPPORTED, "reload");
     char err[512] = "";

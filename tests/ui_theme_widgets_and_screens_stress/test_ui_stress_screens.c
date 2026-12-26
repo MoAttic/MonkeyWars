@@ -17,6 +17,7 @@
 #include "ui/steel_pack.h"
 #include "ui/ui_screen.h"
 #include "ui_stress.h"
+#include "../test_text.h"
 
 /* The owners ROUTER.c routes, then the pages registered beside them. */
 static const int k_owners[] = {
@@ -50,8 +51,8 @@ void G_ResultsSnapshot(ResultsView *view) {
     view->seat[0].portrait = RESULTS_PORTRAIT_FIRST;
     view->seat[0].team = RESULTS_TEAM_NONE;
     view->can_save = 1;
-    (void)snprintf(view->seat[0].name, sizeof view->seat[0].name, "PLAYER 1");
-    (void)snprintf(view->level, sizeof view->level, "LEVEL");
+    Test_Text(view->seat[0].name, sizeof view->seat[0].name, "PLAYER 1");
+    Test_Text(view->level, sizeof view->level, "LEVEL");
 }
 
 void G_SelectSnapshot(int owner, UI_SelectState *state) {

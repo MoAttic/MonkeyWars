@@ -12,6 +12,7 @@
 #include "sys/sys_public.h"
 #include "sys/sys_thread.h"
 #include "test_check.h"
+#include "../test_text.h"
 
 static int answer(void *context) {
     return *(const int *)context;
@@ -105,13 +106,13 @@ static void perf_second(unsigned hz, char *line, size_t capacity) {
         Sys_PerfFrame(now);
     } while (now < UINT64_C(1000000000));
     Sys_PerfSet(false);
-    (void)fflush(stderr);
+    Test_Flush(stderr);
     Test_Check(dup2(saved, STDERR_FILENO) >= 0, "restore");
     (void)close(saved);
     Test_Check(fseek(capture, 0, SEEK_SET) == 0, "read back");
     const size_t got = fread(line, 1, capacity - 1, capture);
     line[got] = '\0';
-    (void)fclose(capture);
+    Test_Close(capture);
 }
 
 static void test_perf_rates(void) {

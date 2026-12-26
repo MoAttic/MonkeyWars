@@ -13,6 +13,7 @@
 #include "ui/mwui_theme.h"
 #include "ui/screens/expansions_screen.h"
 #include "ui/ui_screen.h"
+#include "../test_text.h"
 
 /* The row ids of the page. */
 enum { ROW_MOD = 1, ROW_ADD_ROM = 2, ROW_REFRESH = 3, ROW_BACK = 4 };
@@ -58,9 +59,9 @@ void G_MenuClosed(int owner) {
 static void query(void *ctx, ExpansionsStatus *out) {
     const Mods *mods = ctx;
     if (mods->at > 0)
-        (void)snprintf(out->active_mod_label, sizeof out->active_mod_label, "MOD %d", mods->at);
+        Test_Text(out->active_mod_label, sizeof out->active_mod_label, "MOD %d", mods->at);
     if (mods->notice)
-        (void)snprintf(out->notice, sizeof out->notice, "MOD LOADED");
+        Test_Text(out->notice, sizeof out->notice, "MOD LOADED");
 }
 
 /* Each turn also flips the notice line, so the rebuilt page gains or loses a node above the rows.

@@ -7,6 +7,7 @@
 #include "input/in_cpak.h"
 #include "motech/engine.h"
 #include "sys/sys_public.h"
+#include "../test_text.h"
 
 enum {
     PRESET_HEADER = 22,
@@ -62,7 +63,7 @@ void *Scene_GetBlLevelData(void *table, s32 key) {
 
 void Scene_CopyLevelName(Shared_World *world, s32 level, void *name, s32 capacity) {
     (void)world;
-    (void)snprintf(name, (size_t)capacity, "level %d", (int)level);
+    Test_Text(name, (size_t)capacity, "level %d", (int)level);
 }
 
 /* Every character carries the weapons 1 to 8. */

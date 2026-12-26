@@ -9,6 +9,7 @@
 #include "packaging/native/inst_world.h"
 #include "packaging/native/inst_zip.h"
 #include "test_check.h"
+#include "../test_text.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -425,7 +426,7 @@ static void midi_edges(void) {
 static void file_put(const void *bytes, size_t size) {
     /* A new file: rewriting one in place makes some file systems flush it. None there yet is fine.
      */
-    (void)remove(ZIP_PATH);
+    Test_Remove(ZIP_PATH);
     FILE *f = fopen(ZIP_PATH, "wb");
     Test_Check(f && fwrite(bytes, 1, size, f) == size && !fclose(f), "the fixture writes");
 }

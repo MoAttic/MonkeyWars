@@ -6,6 +6,7 @@
 #include "fixture.h"
 #include "motech/fs.h"
 #include "qcommon/pack_mods.h"
+#include "../test_text.h"
 
 #include <dirent.h>
 #include <pthread.h>
@@ -34,7 +35,7 @@ static const char *read_text(const MoTechVfs *vfs, const char *path) {
     size_t size = 0;
     text[0] = '\0';
     if (motech_vfs_read(vfs, path, &data, &size) == MOTECH_OK) {
-        (void)snprintf(text, sizeof text, "%.*s", (int)size, (const char *)data);
+        Test_Text(text, sizeof text, "%.*s", (int)size, (const char *)data);
         motech_vfs_free(data);
     }
     return text;
@@ -141,7 +142,7 @@ typedef struct {
 static int take_name(void *user, const char *name) {
     Names *names = user;
     if (names->count < 8) {
-        (void)snprintf(names->names[names->count], sizeof names->names[0], "%s", name);
+        Test_Text(names->names[names->count], sizeof names->names[0], "%s", name);
     }
     names->count++;
     return names->stop_at && names->count >= (size_t)names->stop_at ? 7 : 0;
@@ -247,7 +248,7 @@ static void test_layer_priority(void) {
     static const char *const order[] = {"zz-extra", "de", "eu-x", "eu", "us", "us-rev1"};
     for (size_t i = 0; i < 6; ++i) {
         char file[64];
-        (void)snprintf(file, sizeof file, GAME "%s.pk3", order[i]);
+        Test_Text(file, sizeof file, GAME "%s.pk3", order[i]);
         put_text_pk3(&tree, file, "data/who.txt", order[i]);
         CHECK(Pack_Mount(vfs, tree.path, nullptr) == MOTECH_OK);
         CHECK(strcmp(read_text(vfs, "data/who.txt"), order[i]) == 0);
@@ -372,7 +373,7 @@ static void take_listed(void *user, const char *path, size_t layer) {
     (void)layer;
     Listing *listing = user;
     listing->sorted_unique = listing->sorted_unique && strcmp(listing->last, path) < 0;
-    (void)snprintf(listing->last, sizeof listing->last, "%s", path);
+    Test_Text(listing->last, sizeof listing->last, "%s", path);
     listing->count++;
 }
 
@@ -381,12 +382,12 @@ static void test_many_layers_and_churn(void) {
     const Tree tree = tree_make();
     for (int i = 0; i < LAYERS; ++i) {
         char file[64], own[64], text[16];
-        (void)snprintf(text, sizeof text, "%02d", i);
-        (void)snprintf(own, sizeof own, "data/own%02d.txt", i);
+        Test_Text(text, sizeof text, "%02d", i);
+        Test_Text(own, sizeof own, "data/own%02d.txt", i);
         const Entry entries[] = {{"data/who.txt", 0, text, 2}, {own, 0, text, 2}};
-        (void)snprintf(file, sizeof file, GAME "p%02d.pk3", i);
+        Test_Text(file, sizeof file, GAME "p%02d.pk3", i);
         tree_pk3(&tree, file, entries, 2);
-        (void)snprintf(file, sizeof file, "mods/many/p%02d.pk3", i);
+        Test_Text(file, sizeof file, "mods/many/p%02d.pk3", i);
         tree_pk3(&tree, file, entries, i % 2 ? 2 : 1);
     }
     MoTechVfs *vfs = motech_vfs_create();
@@ -485,13 +486,13 @@ static bool save_mod(const char *game) {
     if (refuse_save) {
         return false;
     }
-    (void)snprintf(saved_mod, sizeof saved_mod, "%s", game);
+    Test_Text(saved_mod, sizeof saved_mod, "%s", game);
     return true;
 }
 
 static void put_mod(const Tree *tree, const char *id, const char *json, size_t size) {
     char file[128];
-    (void)snprintf(file, sizeof file, "mods/%s/%s", id, json ? "mod.json" : "keep");
+    Test_Text(file, sizeof file, "mods/%s/%s", id, json ? "mod.json" : "keep");
     tree_write(tree, file, json ? json : "", size);
 }
 

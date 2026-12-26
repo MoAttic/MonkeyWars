@@ -8,6 +8,7 @@
 #include <unistd.h>
 
 #include "uco_support.h"
+#include "../test_text.h"
 
 static int g_fill = -1;
 
@@ -63,7 +64,7 @@ static void child_run(unsigned char fill, uint64_t (*scenario)(void), int out) {
 uint64_t uco_poisoned_run(unsigned char fill, uint64_t (*scenario)(void)) {
     int ends[2];
     Test_Check(pipe(ends) == 0, "a pipe opens");
-    (void)fflush(nullptr);
+    Test_Flush(nullptr);
     const pid_t child = fork();
     Test_Check(child >= 0, "the fresh process starts");
     if (child == 0) {

@@ -9,6 +9,7 @@
 #include "audio/s_out_sdl.h"
 #include "check.h"
 #include "motech/status.h"
+#include "../test_text.h"
 
 struct SDL_AudioStream {
     int live;
@@ -100,7 +101,7 @@ const char *SDL_GetAudioDeviceName(SDL_AudioDeviceID devid) {
 
 bool SDL_SetHint(const char *name, const char *value) {
     CHECK(strcmp(name, SDL_HINT_AUDIO_DEVICE_SAMPLE_FRAMES) == 0);
-    (void)snprintf(sdl.frames, sizeof sdl.frames, "%s", value ? value : "");
+    Test_Text(sdl.frames, sizeof sdl.frames, "%s", value ? value : "");
     return !sdl.hint_fails;
 }
 

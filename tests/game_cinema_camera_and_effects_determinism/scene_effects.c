@@ -20,6 +20,7 @@
 #include "SYSTEM/LIST.H"
 #include "TYPES.H"
 #include "determinism.h"
+#include "../test_text.h"
 #include <stddef.h>
 #include <stdio.h>
 
@@ -249,8 +250,8 @@ uint64_t scene_messages(Run run) {
     memset(&s_sequence, run.poison, sizeof s_sequence);
     s_sequence.active = 0;
     g_cinemaSequenceState = &s_sequence;
-    (void)snprintf(first, sizeof first, "FRAG %d\nDOUBLE KILL\n\nLAST LINE", run.variant);
-    (void)snprintf(second, sizeof second, "PICKED UP ARMOUR %d", run.variant);
+    Test_Text(first, sizeof first, "FRAG %d\nDOUBLE KILL\n\nLAST LINE", run.variant);
+    Test_Text(second, sizeof second, "PICKED UP ARMOUR %d", run.variant);
     List_InitializeIntrusive(&owner->activeMessages, offsetof(CCameraText, prev),
                              offsetof(CCameraText, next));
     List_InitializeIntrusive(&camera.objects, offsetof(CCameraText, prev),

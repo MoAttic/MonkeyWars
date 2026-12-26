@@ -40,6 +40,7 @@
 #include "test_check.h"
 #include "ui/screens/select_state.h"
 #include "ui/screens/trials_screens.h"
+#include "../test_text.h"
 
 extern FrontendVideoDimensions g_frontendRegionVideoModes[2][5];
 extern void *g_cinemaSequenceState;
@@ -325,7 +326,7 @@ static uint32_t noise(uint32_t *state) {
 
 /** Writes one input line into a text field. */
 static void line_set(char *out, size_t size, const char *line) {
-    (void)snprintf(out, size, "%s", line);
+    Test_Text(out, size, "%s", line);
 }
 
 static void noise_fill(void *out, size_t size, uint32_t seed) {

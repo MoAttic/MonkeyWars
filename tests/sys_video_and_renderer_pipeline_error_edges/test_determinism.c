@@ -3,6 +3,7 @@
  * rate given: the device sees the same bytes in both. Each process exits normally, so LeakSanitizer
  * checks it. */
 #include "harness.h"
+#include "../test_text.h"
 #include <sys/wait.h>
 #include <unistd.h>
 
@@ -59,7 +60,7 @@ static Outcome life(unsigned hz) {
 static Outcome fresh(unsigned hz, unsigned char poison) {
     int ends[2];
     CHECK(pipe(ends) == 0);
-    (void)fflush(NULL);
+    Test_Flush(NULL);
     const pid_t child = fork();
     CHECK(child >= 0);
     if (child == 0) {

@@ -51,7 +51,7 @@ static unsigned char *read_ppm(const char *path, unsigned *width, unsigned *heig
     unsigned maxv = 0;
     if (fgetc(file) != 'P' || fgetc(file) != '6' || !ppm_space(read_field(file, width)) ||
         !ppm_space(read_field(file, height)) || read_field(file, &maxv) != '\n' || maxv != 255 || !*width || !*height) {
-        (void)fclose(file);
+        fclose(file);
         return NULL;
     }
     const size_t bytes = (size_t)*width * *height * 3u;
@@ -60,7 +60,7 @@ static unsigned char *read_ppm(const char *path, unsigned *width, unsigned *heig
         free(pixels);
         pixels = NULL;
     }
-    (void)fclose(file);
+    fclose(file);
     return pixels;
 }
 
@@ -183,7 +183,7 @@ int main(int argc, char **argv) {
     fill_draw(&draw, &textured, nearest);
     const R_Draw *one[1] = {&draw};
     unsigned w = 0, h = 0;
-    (void)snprintf(path, sizeof(path), "%s-texture.ppm", argv[1]);
+    snprintf(path, sizeof(path), "%s-texture.ppm", argv[1]);
     unsigned char *pixels = render(&build, one, 1, R_TEXFILTER_HARDWARE, path, &w, &h);
     if (pixels) {
         expect_pixel(pixels, w, 0, 0, 0, 0, 0, 0, "the clear colour shows outside the quad");
@@ -196,7 +196,7 @@ int main(int argc, char **argv) {
 
     /* The three point filter on a material that asks for the linear filter: at a texel centre it is the texel. */
     fill_draw(&draw, &textured, linear);
-    (void)snprintf(path, sizeof(path), "%s-three-point.ppm", argv[1]);
+    snprintf(path, sizeof(path), "%s-three-point.ppm", argv[1]);
     pixels = render(&build, one, 1, R_TEXFILTER_THREE_POINT, path, &w, &h);
     if (pixels) {
         expect_pixel(pixels, w, w / 4, h / 4, 255, 0, 0, 2, "three point filter, top left texel centre is red");
@@ -218,7 +218,7 @@ int main(int argc, char **argv) {
     fill_draw(&near_draw, &near_quad, flat);
     fill_draw(&far_draw, &far_quad, flat);
     const R_Draw *depth_order[2] = {&near_draw, &far_draw};
-    (void)snprintf(path, sizeof(path), "%s-depth.ppm", argv[1]);
+    snprintf(path, sizeof(path), "%s-depth.ppm", argv[1]);
     pixels = render(&build, depth_order, 2, R_TEXFILTER_HARDWARE, path, &w, &h);
     if (pixels) {
         expect_pixel(pixels, w, w / 2, h / 2, 255, 0, 0, 2, "the near draw hides the far draw it was drawn before");
@@ -262,7 +262,7 @@ int main(int argc, char **argv) {
                                 .near_plane = 0.0f, .far_plane = 1.0f};
     (void)R_FogSetLevel(R_FOG_LEVEL_LINEAR);
     const R_Draw *fog_one[1] = {&fog_draw};
-    (void)snprintf(path, sizeof(path), "%s-fog.ppm", argv[1]);
+    snprintf(path, sizeof(path), "%s-fog.ppm", argv[1]);
     pixels = render(&build, fog_one, 1, R_TEXFILTER_HARDWARE, path, &w, &h);
     if (pixels) {
         expect_pixel(pixels, w, w / 2, h / 2, 128, 0, 128, 3, "vertex factor fog mixes red toward blue by the alpha");
@@ -284,7 +284,7 @@ int main(int argc, char **argv) {
     fill_draw(&left_draw, &left, nearest);
     fill_draw(&right_draw, &right, cyan_material);
     const R_Draw *pair[2] = {&left_draw, &right_draw};
-    (void)snprintf(path, sizeof(path), "%s-incremental.ppm", argv[1]);
+    snprintf(path, sizeof(path), "%s-incremental.ppm", argv[1]);
     pixels = render(&build, pair, 2, R_TEXFILTER_HARDWARE, path, &w, &h);
     check(build.table_changed && build.first_new == 1, "the second texture is the only new one in the table");
     if (pixels) {
@@ -329,7 +329,7 @@ int main(int argc, char **argv) {
             {view_one, "viewport", "a perspective mesh through a viewport and scissor is not black"},
             {framed_one, "framed", "a framed menu preview mesh is not black"}};
         for (size_t m = 0; m < sizeof meshes / sizeof meshes[0]; ++m) {
-            (void)snprintf(path, sizeof(path), "%s-mesh-%s.ppm", argv[1], meshes[m].name);
+            snprintf(path, sizeof(path), "%s-mesh-%s.ppm", argv[1], meshes[m].name);
             pixels = render(&build, meshes[m].draws, 1, R_TEXFILTER_HARDWARE, path, &w, &h);
             if (pixels) {
                 const unsigned char *centre = pixels + ((size_t)(h / 2) * w + w / 2) * 3u;
@@ -391,7 +391,7 @@ int main(int argc, char **argv) {
             continue;
         }
         const R_Draw *both[2] = {back_draw, glyph_draw};
-        (void)snprintf(path, sizeof(path), "%s-glyph%zu.ppm", argv[1], index);
+        snprintf(path, sizeof(path), "%s-glyph%zu.ppm", argv[1], index);
         pixels = render(&build, both, 2, R_TEXFILTER_HARDWARE, path, &w, &h);
         if (pixels) {
             unsigned ties = 0, over = 0, worst = 0;
@@ -439,7 +439,7 @@ int main(int argc, char **argv) {
     const R_LightSet lamps = {.lights = &lamp, .light_count = 1, .world_light_count = 1};
     R_BuildSetLights(&build, &lamps);
     const R_Draw *lit_pair[2] = {&lit_draw, &plain_draw};
-    (void)snprintf(path, sizeof(path), "%s-lit.ppm", argv[1]);
+    snprintf(path, sizeof(path), "%s-lit.ppm", argv[1]);
     pixels = render(&build, lit_pair, 2, R_TEXFILTER_HARDWARE, path, &w, &h);
     if (pixels) {
         expect_pixel(pixels, w, 64, 128, 124, 124, 124, 3, "the lit quad is brighter near the light");
@@ -454,7 +454,7 @@ int main(int argc, char **argv) {
     const R_LightSet shadowed = {.lights = &shadowing, .light_count = 1, .world_light_count = 1, .casters = &blocker,
                                  .caster_count = 1, .shadow_quality = R_SHADOW_HIGH};
     R_BuildSetLights(&build, &shadowed);
-    (void)snprintf(path, sizeof(path), "%s-shadow.ppm", argv[1]);
+    snprintf(path, sizeof(path), "%s-shadow.ppm", argv[1]);
     pixels = render(&build, lit_pair, 2, R_TEXFILTER_HARDWARE, path, &w, &h);
     if (pixels) {
         const unsigned char *under = pixels + ((size_t)128 * w + 64) * 3u;
@@ -653,7 +653,7 @@ int main(int argc, char **argv) {
         R_Draw wide_draw;
         fill_draw(&wide_draw, &textured, nearest);
         const R_Draw *wide_one[1] = {&wide_draw};
-        (void)snprintf(path, sizeof(path), "%s-resized.ppm", argv[1]);
+        snprintf(path, sizeof(path), "%s-resized.ppm", argv[1]);
         pixels = render(&build, wide_one, 1, R_TEXFILTER_HARDWARE, path, &w, &h);
         check(w == 320 && h == 200, "the frame after a resize is the new size");
         if (pixels) {

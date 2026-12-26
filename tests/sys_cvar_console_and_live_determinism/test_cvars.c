@@ -5,6 +5,7 @@
 #include "sys/sys_cvars.h"
 
 #include "motech/status.h"
+#include "../test_text.h"
 
 #include <limits.h>
 #include <stdio.h>
@@ -157,7 +158,7 @@ static uint64_t offer_sequence(unsigned char poison) {
         Test_Check(cvar != NULL, offer->name);
         char before[256];
         memset(before, poison, sizeof before);
-        (void)snprintf(before, sizeof before, "%s", cvar->string);
+        Test_Text(before, sizeof before, "%s", cvar->string);
         motech_cvar_clear_modified(cvars, offer->name);
         const size_t calls = watch.calls;
         const int status = motech_cvar_set(cvars, offer->name, offer->value);

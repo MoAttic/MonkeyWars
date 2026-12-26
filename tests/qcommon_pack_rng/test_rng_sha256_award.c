@@ -7,6 +7,7 @@
 #include "qcommon/com_rng.h"
 #include "qcommon/com_sha256.h"
 #include "test_check.h"
+#include "../test_text.h"
 
 #include <signal.h>
 #include <stdint.h>
@@ -22,7 +23,7 @@ static bool stops(void (*call)(void)) {
     const pid_t child = fork();
     Test_Check(child >= 0, "fork");
     if (child == 0) {
-        (void)fclose(stderr);
+        Test_Close(stderr);
         call();
         _exit(0);
     }
@@ -230,7 +231,7 @@ static const Com_AwardStore store = {store_present, store_get, store_set};
 
 static void keep_line(void *user, const char *text) {
     (void)user;
-    (void)snprintf(last_line, sizeof last_line, "%s", text);
+    Test_Text(last_line, sizeof last_line, "%s", text);
 }
 
 /* Runs a line that the console must refuse with a message and no write. */

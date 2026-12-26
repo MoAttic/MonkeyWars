@@ -20,6 +20,7 @@
 #include <unistd.h>
 
 #include "test_check.h"
+#include "../test_text.h"
 
 /** The inputs of one run. */
 typedef struct DetInput {
@@ -85,7 +86,7 @@ typedef struct DetChild {
 static DetChild det_start(DetScenario scenario, const DetInput *input) {
     int ends[2];
     Test_Check(pipe(ends) == 0, "a pipe opens");
-    (void)fflush(nullptr);
+    Test_Flush(nullptr);
     const pid_t child = fork();
     Test_Check(child >= 0, "a child starts");
     if (child == 0) {
@@ -95,7 +96,7 @@ static DetChild det_start(DetScenario scenario, const DetInput *input) {
         Det det = {.value = 0xCBF29CE484222325ULL};
         scenario(input, &det);
         const bool sent = write(ends[1], &det.value, sizeof det.value) == (ssize_t)sizeof det.value;
-        (void)fflush(nullptr);
+        Test_Flush(nullptr);
         _exit(sent ? 0 : 1);
     }
     (void)close(ends[1]);

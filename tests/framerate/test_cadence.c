@@ -145,14 +145,14 @@ static int check_render_rate(const TestMatrixRate *rate, void *user) {
         }
         ticks += taken;
         uint64_t due = 0;
-        (void)snprintf(what, sizeof what, "%.0f Hz ticks at %u Hz render: cadence call is accepted", pair->tick_hz, rate->hz);
+        snprintf(what, sizeof what, "%.0f Hz ticks at %u Hz render: cadence call is accepted", pair->tick_hz, rate->hz);
         Test_Check(motech_interp_cadence_due(pair->tick_hz, AUTHORED_HZ, ticks, built, &due) == MOTECH_OK, what);
         built += due;
         if (due > per_render_worst)
             per_render_worst = due;
         /* a picture is owed for this render: the window of it stands at an alpha of 0 to 1 */
         MoTechInterpPictureWindow window;
-        (void)snprintf(what, sizeof what, "%u Hz render: the picture window is valid", rate->hz);
+        snprintf(what, sizeof what, "%u Hz render: the picture window is valid", rate->hz);
         Test_Check(motech_interp_picture_window((double)i * render_dt, (double)(i + 1) * render_dt, acc, dt, &window) ==
                        MOTECH_OK,
                    what);
@@ -160,15 +160,15 @@ static int check_render_rate(const TestMatrixRate *rate, void *user) {
     /* no cap: the frames due follow the ticks, and the ticks follow the clock, so the count is the authored rate times the
      * time and never the render count. No speedup: it is never more than that plus the frame of the last partial step. */
     const double expected = AUTHORED_HZ * ((double)ticks / pair->tick_hz);
-    (void)snprintf(what, sizeof what, "%.0f Hz ticks at %u Hz render: %llu authored frames of %.2f expected", pair->tick_hz, rate->hz,
+    snprintf(what, sizeof what, "%.0f Hz ticks at %u Hz render: %llu authored frames of %.2f expected", pair->tick_hz, rate->hz,
              (unsigned long long)built, expected);
     Test_Check(fabs((double)built - expected) <= 1.0, what);
     const double clock_ticks = pair->seconds * pair->tick_hz;
-    (void)snprintf(what, sizeof what, "%.0f Hz ticks at %u Hz render: the ticks follow the clock", pair->tick_hz, rate->hz);
+    snprintf(what, sizeof what, "%.0f Hz ticks at %u Hz render: the ticks follow the clock", pair->tick_hz, rate->hz);
     Test_Check(fabs((double)ticks - clock_ticks) <= 1.0 + pair->tick_hz / (double)rate->hz, what);
     /* a render that outruns the authored rate never builds twice for one frame due */
     if (pair->tick_hz >= AUTHORED_HZ && (double)rate->hz >= pair->tick_hz) {
-        (void)snprintf(what, sizeof what, "%.0f Hz ticks at %u Hz render: at most one frame is due a render", pair->tick_hz, rate->hz);
+        snprintf(what, sizeof what, "%.0f Hz ticks at %u Hz render: at most one frame is due a render", pair->tick_hz, rate->hz);
         Test_Check(per_render_worst <= 1, what);
     }
     return 0;
@@ -316,7 +316,7 @@ static int check_presents(const TestMatrixRate *rate, void *user) {
     }
     R_SmpDrain();
     const uint32_t made = atomic_load(&rendered) - drawn, put = atomic_load(&presented) - shown;
-    (void)snprintf(what, sizeof what, "%u Hz display, r_smp %d: %u renders drew %u and presented %u", rate->hz, smp ? 1 : 0, renders, made, put);
+    snprintf(what, sizeof what, "%u Hz display, r_smp %d: %u renders drew %u and presented %u", rate->hz, smp ? 1 : 0, renders, made, put);
     /* inline every render is one picture. The render thread may replace a picture it did not take yet, never all of them. */
     Test_Check(smp ? (made >= 1 && made <= renders && put == made) : (made == renders && put == renders), what);
     return 0;

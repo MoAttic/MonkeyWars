@@ -4,6 +4,7 @@
  * Every parse reads a buffer of the exact size, so a sanitizer sees a read past the end. */
 #include "qcommon/com_json.h"
 #include "test_check.h"
+#include "../test_text.h"
 
 #include <float.h>
 #include <limits.h>
@@ -298,7 +299,7 @@ static void duplicate_keys(void) {
     Test_Check(Com_JsonSize(value) == 400, "400 distinct keys");
     for (int i = 0; i < 400; ++i) {
         char key[8];
-        (void)snprintf(key, sizeof key, "k%03d", i);
+        Test_Text(key, sizeof key, "k%03d", i);
         size_t length = 0;
         const char *at = Com_JsonKeyAt(value, (size_t)i, &length);
         const long long stored = Com_JsonGetInteger(Com_JsonMember(value, key));

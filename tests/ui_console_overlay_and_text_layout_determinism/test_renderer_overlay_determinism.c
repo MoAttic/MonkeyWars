@@ -10,6 +10,7 @@
 #include "renderer/r_hud.h"
 #include "renderer/r_plugin.h"
 #include "uco_support.h"
+#include "../test_text.h"
 
 enum { SKIN_QUADS = 6 };
 
@@ -244,7 +245,7 @@ int main(int argc, char **argv) {
     bool known = false;
     for (size_t s = 0; argc == 2 && s < UCO_SIZE_COUNT; ++s) {
         char name[32];
-        (void)snprintf(name, sizeof name, "%ux%u", uco_sizes[s].width, uco_sizes[s].height);
+        Test_Text(name, sizeof name, "%ux%u", uco_sizes[s].width, uco_sizes[s].height);
         if (!strcmp(argv[1], name)) {
             g_size = uco_sizes[s];
             known = true;

@@ -2,6 +2,7 @@
 #include "harness.h"
 #include "sys/sys_progress_bar.h"
 #include "sys/sys_thread.h"
+#include "../test_text.h"
 #include <malloc.h>
 #include <stdatomic.h>
 
@@ -102,14 +103,14 @@ void *wrap_sdl_calloc(size_t count, size_t size) {
 FILE *wrap_fopen(const char *path, const char *mode) {
     static char text[160];
     if (!strcmp(path, "/proc/meminfo"))
-        (void)snprintf(text, sizeof text, "MemTotal: 33554432 kB\nMemAvailable: %llu kB\n",
+        Test_Text(text, sizeof text, "MemTotal: 33554432 kB\nMemAvailable: %llu kB\n",
                        (unsigned long long)(harness_fail.available_kib ? harness_fail.available_kib
                                                                        : 16777216u));
     else if (!strcmp(path, "/proc/self/status"))
-        (void)snprintf(text, sizeof text, "Name:\ttest\nVmRSS:\t%llu kB\n",
+        Test_Text(text, sizeof text, "Name:\ttest\nVmRSS:\t%llu kB\n",
                        (unsigned long long)rss_pages * 4u);
     else if (!strcmp(path, "/proc/self/cgroup"))
-        (void)snprintf(text, sizeof text, "0::/\n");
+        Test_Text(text, sizeof text, "0::/\n");
     else if (!strncmp(path, "/sys/fs/cgroup", 14))
         return NULL;
     else
@@ -198,7 +199,7 @@ static bool device_open(SDL_Window *window, bool headless, char *error, size_t s
         (harness_fail.open_after && harness_seen.opens >= (unsigned)harness_fail.open_after)) {
         if (harness_fail.open_silent)
             return Sys_VideoFail("fake open");
-        (void)snprintf(error, size, "fake device refused");
+        Test_Text(error, size, "fake device refused");
         return false;
     }
     return true;
@@ -342,8 +343,8 @@ static bool device_frames(uint32_t frames) {
 }
 static bool device_info(Sys_GpuInfo *out) {
     *out = (Sys_GpuInfo){.max_texture = 16384, .software = harness_fail.info_software};
-    (void)snprintf(out->renderer, sizeof out->renderer, "Fake 1.0");
-    (void)snprintf(out->adapter, sizeof out->adapter, "Fake Adapter");
+    Test_Text(out->renderer, sizeof out->renderer, "Fake 1.0");
+    Test_Text(out->adapter, sizeof out->adapter, "Fake Adapter");
     return true;
 }
 static bool device_arm(void) {
@@ -358,7 +359,7 @@ static void device_wait(void) {
 static bool device_select(const char *renderer, const char *adapter, char *error, size_t size) {
     if (harness_fail.select_new &&
         (strcmp(renderer, "auto") != 0 || strcmp(adapter, "auto") != 0)) {
-        (void)snprintf(error, size, "fake device cannot choose %s", renderer);
+        Test_Text(error, size, "fake device cannot choose %s", renderer);
         return false;
     }
     return true;

@@ -21,7 +21,7 @@ static int aborts(void (*fn)(void))
 {
     pid_t pid;
     int status = 0;
-    (void)fflush(NULL);
+    fflush(NULL);
     pid = fork();
     if (pid == 0) {
         if (freopen("/dev/null", "w", stderr) == NULL)

@@ -32,7 +32,7 @@ static int source_has(const char *path, const char *needle) {
     if (!f) return -1;
     n = fread(buf, 1, sizeof(buf) - 1, f);
     buf[n] = 0;
-    (void)fclose(f);
+    fclose(f);
     return strstr(buf, needle) != NULL;
 }
 

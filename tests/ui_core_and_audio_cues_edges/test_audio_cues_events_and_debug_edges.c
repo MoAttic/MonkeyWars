@@ -18,6 +18,7 @@
 #include "motech/cvar.h"
 #include "motech/status.h"
 #include "test_check.h"
+#include "../test_text.h"
 
 #define CHECK(condition) Test_Check((condition), #condition)
 #define COUNT(a) (sizeof(a) / sizeof *(a))
@@ -32,7 +33,7 @@
 /* Reads an out of range enum value back from text, so it arrives as input does, at run time. */
 static int hostile(int value) {
     char text[16];
-    (void)snprintf(text, sizeof text, "%d", value);
+    Test_Text(text, sizeof text, "%d", value);
     return (int)strtol(text, nullptr, 10);
 }
 
@@ -99,7 +100,7 @@ static void check_cue_table(void) {
         char path[S_CUE_PATH + 1] = {0};
         memset(path, 'p', lengths[i]);
         char json[512];
-        (void)snprintf(json, sizeof json,
+        Test_Text(json, sizeof json,
                        TABLE(CUE_AT("1", "%s", "1", "false", "0", "0", "0", "0")), path);
         CHECK(parse(json) == (lengths[i] < S_CUE_PATH ? MOTECH_OK : MOTECH_ERR_FORMAT));
     }

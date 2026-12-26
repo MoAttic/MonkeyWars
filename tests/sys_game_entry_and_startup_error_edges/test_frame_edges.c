@@ -12,6 +12,7 @@
 #include "sys/sys_engine.h"
 #include "sys/sys_frame.h"
 #include "sys/sys_public.h"
+#include "../test_text.h"
 
 static struct {
     bool init_ok, apply_ok, present_ok, watch_ok, paused;
@@ -54,7 +55,7 @@ EDGE_STUB(bool, Sys_VideoSize, uint32_t *width, uint32_t *height) {
 EDGE_STUB(bool, Sys_ApplyDisplay, const Sys_DisplayRequest *request, float *applied, char *error,
           size_t capacity) {
     if (!window.apply_ok) {
-        (void)snprintf(error, capacity, "stub display refused");
+        Test_Text(error, capacity, "stub display refused");
         return false;
     }
     *applied = request->scale;

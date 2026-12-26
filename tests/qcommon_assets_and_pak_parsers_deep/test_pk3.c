@@ -10,6 +10,7 @@
 
 #include "deep_check.h"
 #include "motech/status.h"
+#include "../test_text.h"
 
 enum { ENTRIES = 5, ARCHIVE_MAX = 2048 };
 
@@ -73,7 +74,7 @@ static void build(Archive *a, const char *const *names, size_t count) {
 }
 
 static void save(const char *path, const uint8_t *bytes, size_t size) {
-    (void)remove(path);
+    Test_Remove(path);
     FILE *f = fopen(path, "wb");
     if (!f || (size && fwrite(bytes, 1, size, f) != size) || fclose(f) != 0)
         exit(2);
@@ -88,7 +89,7 @@ typedef struct {
 static int collect(void *user, const char *name) {
     Listing *l = user;
     if (l->count < 16)
-        (void)snprintf(l->names[l->count], sizeof l->names[0], "%s", name);
+        Test_Text(l->names[l->count], sizeof l->names[0], "%s", name);
     return ++l->count == l->stop_after ? 7 : 0;
 }
 
@@ -206,14 +207,14 @@ static int remove_entry(const char *path, const struct stat *info, int flag, str
 
 static void make_dir(const char *root, const char *below) {
     char path[512];
-    (void)snprintf(path, sizeof path, "%s/%s", root, below);
+    Test_Text(path, sizeof path, "%s/%s", root, below);
     if (mkdir(path, 0700) != 0)
         exit(2);
 }
 
 static void mounts(const char *root) {
     char user[64], path[512];
-    (void)snprintf(user, sizeof user, "%s/user", root);
+    Test_Text(user, sizeof user, "%s/user", root);
     if (mkdir(user, 0700) != 0)
         exit(2);
     MoTechVfs *vfs = motech_vfs_create();
@@ -239,7 +240,7 @@ static void mounts(const char *root) {
     static const char *const served[] = {"data/a.txt", "data/b.txt", "maps/x.y"};
     Archive a;
     build(&a, served, 3);
-    (void)snprintf(path, sizeof path, "%s/games/ragewars/us.pk3", user);
+    Test_Text(path, sizeof path, "%s/games/ragewars/us.pk3", user);
     save(path, a.bytes, a.size);
     EXPECT(Pack_Mount(vfs, user, NULL) == MOTECH_OK);
     void *data = NULL;
@@ -254,7 +255,7 @@ static void mounts(const char *root) {
     EXPECT(Pack_MountedEditions(vfs, NULL, 0) == 1);
 
     /* A damaged pack that arrives later is refused and the mounted stack stays. */
-    (void)snprintf(path, sizeof path, "%s/games/ragewars/zz.pk3", user);
+    Test_Text(path, sizeof path, "%s/games/ragewars/zz.pk3", user);
     save(path, a.bytes, a.size / 2u);
     EXPECT(Pack_Reload(vfs, user, "ragewars", NULL) == MOTECH_ERR_FORMAT);
     EXPECT(Pack_MountedEditions(vfs, NULL, 0) == 1);
@@ -283,7 +284,7 @@ int main(void) {
     if (!mkdtemp(root))
         return 2;
     char path[64];
-    (void)snprintf(path, sizeof path, "%s/a.pk3", root);
+    Test_Text(path, sizeof path, "%s/a.pk3", root);
     queries(path);
     hostile_names(path);
     mutation(path);

@@ -20,6 +20,7 @@
 #include "motech/status.h"
 
 #include "hostile.h"
+#include "../test_text.h"
 
 enum { COMPANY = 0x3031, GAME = 0x4E525745 };
 
@@ -78,7 +79,7 @@ static void binds_refuse_unknown_keys_and_targets(void) {
         if (motech_config_bind(config, "w", command) < 0)
             continue;
         char before[sizeof command];
-        (void)snprintf(before, sizeof before, "%s", motech_config_binding(config, "w"));
+        Test_Text(before, sizeof before, "%s", motech_config_binding(config, "w"));
         if (IN_KeymapAssign(config, "w", 0, IN_ACT_A) < 0)
             CHECK(strcmp(motech_config_binding(config, "w"), before) == 0);
     }
@@ -150,7 +151,7 @@ static int insert(int player, const char *path, const void *bytes, size_t size) 
     const MoTechFs *fs = motech_engine_fs(InTest_Engine());
     CHECK(fs->write(fs->self, path, bytes, size) == MOTECH_OK);
     char name[16];
-    (void)snprintf(name, sizeof name, "in_pak%d", player + 1);
+    Test_Text(name, sizeof name, "in_pak%d", player + 1);
     CHECK(motech_cvar_set(motech_engine_cvars(InTest_Engine()), name, path) == MOTECH_OK);
     return IN_PakReload(player);
 }

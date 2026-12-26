@@ -4,6 +4,7 @@
  * hold garbage. */
 #include "client/cl_runner_script.h"
 #include "test_check.h"
+#include "../test_text.h"
 #include <limits.h>
 #include <stdint.h>
 #include <string.h>
@@ -110,7 +111,7 @@ static void pad_masks(void) {
     static const char digits[] = "123456789abcdefABCDEF";
     for (const char *digit = digits; *digit; ++digit) {
         char line[16];
-        (void)snprintf(line, sizeof line, "press=Z@%c", *digit);
+        Test_Text(line, sizeof line, "press=Z@%c", *digit);
         Test_Check(runner_steps_parse(line, steps, 2, NULL) == 1, "a mask");
         runner_script_begin(&script, &scenario);
         runner_script_poll(&script, &view, pads);

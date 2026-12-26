@@ -23,6 +23,7 @@
 #include "ui/ui_filter.h"
 #include "ui/ui_screen.h"
 #include "ui/ui_text.h"
+#include "../test_text.h"
 
 #define CHECK(condition) Test_Check((condition), #condition)
 #define COUNT(a) (sizeof(a) / sizeof *(a))
@@ -47,7 +48,7 @@ static const MoTechRendererApi k_renderer = {.draw_quad = count_quad};
 /* Reads an out of range enum value back from text, so it arrives as input does, at run time. */
 static int hostile(int value) {
     char text[16];
-    (void)snprintf(text, sizeof text, "%d", value);
+    Test_Text(text, sizeof text, "%d", value);
     return (int)strtol(text, nullptr, 10);
 }
 

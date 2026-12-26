@@ -18,6 +18,7 @@
 #include "in_rig.h"
 #include "in_sdl.h"
 #include "in_seat.h"
+#include "../test_text.h"
 
 enum { PADS = 8, FIRST_ID = 21, DURATION_MS = 600, SWEEP_STEP = 1024 };
 
@@ -148,7 +149,7 @@ SDL_JoystickID Fake_Attach(const SDL_VirtualJoystickDesc *desc) {
     const int at = attached_total++;
     fakes[at] = (struct SDL_Gamepad){
         .attached = true, .vendor = desc->vendor_id, .product = desc->product_id};
-    (void)snprintf(fakes[at].name, sizeof fakes[at].name, "%s", desc->name);
+    Test_Text(fakes[at].name, sizeof fakes[at].name, "%s", desc->name);
     const SDL_JoystickID id = (SDL_JoystickID)(FIRST_ID + at);
     device_event(SDL_EVENT_GAMEPAD_ADDED, id);
     return id;
@@ -291,10 +292,10 @@ static void sweep(DetHash *hash, int player, int dead_raw) {
 static void plug_in(DetHash *hash, const DetRun *run) {
     const char *third = run->variant == 1 ? "1 3 plug xbox\n" : "1 3 plug switch\n";
     char script[256];
-    (void)snprintf(script, sizeof script, "# pads\n\n1 1 plug xbox\n1 2 plug ps5\n%s1 4 plug\n",
+    Test_Text(script, sizeof script, "# pads\n\n1 1 plug xbox\n1 2 plug ps5\n%s1 4 plug\n",
                    third);
     char keys[64];
-    (void)snprintf(keys, sizeof keys, "2 %d 1\n4 %d 0\n", SDL_SCANCODE_W, SDL_SCANCODE_W);
+    Test_Text(keys, sizeof keys, "2 %d 1\n4 %d 0\n", SDL_SCANCODE_W, SDL_SCANCODE_W);
     TEST_CHECK(load_rig(script, keys) == MOTECH_OK);
     frames(hash, 2);
     TEST_CHECK(read_pad(0).stick_y == IN_STICK_MAX);

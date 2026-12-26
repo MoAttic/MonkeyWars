@@ -11,8 +11,7 @@
 static inline int __android_log_write(int priority, const char *tag, const char *text) {
     (void)priority;
     const int written = printf("%s: %s\n", tag, text);
-    (void)fflush(stdout);
-    return written;
+    return fflush(stdout) == 0 ? written : -1;
 }
 
 #endif

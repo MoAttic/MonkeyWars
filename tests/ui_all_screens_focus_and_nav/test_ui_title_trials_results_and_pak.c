@@ -17,6 +17,7 @@
 #include "ui/screens/trial_tree.h"
 #include "ui/screens/trials_screens.h"
 #include "ui/ui_screen.h"
+#include "../test_text.h"
 
 static ResultsView g_results;
 static TrialsCatalog g_catalog;
@@ -398,7 +399,7 @@ static void results(void) {
 
     g_results = (ResultsView){0};
     walk(RESULTS_OWNER_PREVIEW, false);
-    (void)snprintf(g_results.save, sizeof g_results.save, "SAVED");
+    Test_Text(g_results.save, sizeof g_results.save, "SAVED");
     Test_Check(focusable_count(open_alone(RESULTS_OWNER_PREVIEW)) == 2, "a save line adds no row");
 }
 
@@ -429,7 +430,7 @@ static void pak(void) {
                 if (variant) {
                     memset(state->name, 'W', PAK_NAME_CHARS);
                     state->cursor = PAK_NAME_CHARS - 1;
-                    (void)snprintf(state->message, sizeof state->message,
+                    Test_Text(state->message, sizeof state->message,
                                    "A MESSAGE OF MORE THAN ONE LINE");
                 }
                 const int owner = p < PAK_PAGE_RESULT ? PAK_OWNER_PAGES : PAK_OWNER_DIALOG;

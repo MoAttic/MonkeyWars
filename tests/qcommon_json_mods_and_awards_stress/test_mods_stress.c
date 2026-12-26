@@ -6,6 +6,7 @@
 #include "motech/pack.h"
 #include "qcommon/pack_mods.h"
 #include "test_check.h"
+#include "../test_text.h"
 
 #include <SDL3/SDL.h>
 #include <stdlib.h>
@@ -125,7 +126,7 @@ static void many_mods(void) {
     static char names[MODS][8];
     static Folder list[MODS];
     for (int i = 0; i < MODS; ++i) {
-        (void)snprintf(names[i], sizeof names[i], "m%03d", (i * 367) % MODS);
+        Test_Text(names[i], sizeof names[i], "m%03d", (i * 367) % MODS);
         list[i] = (Folder){.name = names[i], .kind = MOTECH_FS_DIR};
     }
     use(list, MODS);
@@ -134,7 +135,7 @@ static void many_mods(void) {
                "every folder is listed past several growths of the list");
     for (int i = 1; i <= MODS; ++i) {
         char expected[16];
-        (void)snprintf(expected, sizeof expected, "m%03d", i - 1);
+        Test_Text(expected, sizeof expected, "m%03d", i - 1);
         Test_Check(!strcmp(Mods_Id(i), expected) && !strcmp(Mods_Name(i), expected),
                    "ordered by id");
         Test_Check(Mods_Follow(expected) == MOTECH_OK && Mods_Current() == i, "followed by id");

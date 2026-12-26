@@ -7,6 +7,7 @@
 #include <limits.h>
 
 #include "deep_check.h"
+#include "../test_text.h"
 
 typedef struct {
     bool present[COM_PROFILES];
@@ -42,7 +43,7 @@ static void set(void *context, int profile, Com_AwardBank bank, int index, bool 
 
 static void capture(void *user, const char *text) {
     World *world = user;
-    (void)snprintf(world->last, sizeof world->last, "%s", text);
+    Test_Text(world->last, sizeof world->last, "%s", text);
 }
 
 static bool start(void *context, const Com_MatchSpec *spec, char *err, size_t err_size) {
@@ -234,7 +235,7 @@ static void match_commands(MoTechConsole *console, World *world) {
     for (size_t c = 0; c < sizeof names / sizeof *names; ++c) {
         for (size_t v = 0; v < sizeof values / sizeof *values; ++v) {
             char text[128];
-            (void)snprintf(text, sizeof text, "%s %s", names[c], values[v]);
+            Test_Text(text, sizeof text, "%s %s", names[c], values[v]);
             run(console, text);
             EXPECT(Com_MatchSpecValidate(&match.spec, NULL, 0));
         }

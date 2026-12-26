@@ -90,7 +90,7 @@ static void snap_add(Snap *snap, const char *format, ...) {
         snap->text = text;
         snap->capacity = grown;
     }
-    (void)vsnprintf(snap->text +snap->length, snap->capacity - snap->length, format, again);
+    vsnprintf(snap->text + snap->length, snap->capacity - snap->length, format, again);
     va_end(again);
     snap->length += (size_t)need;
 }
@@ -103,8 +103,8 @@ static void snapshot(const char *dir, const char *rel, Snap *out) {
         const char *name = list[i]->d_name;
         if (strcmp(name, ".") != 0 && strcmp(name, "..") != 0) {
             char full[INST_PATH], relative[INST_PATH];
-            (void)snprintf(full, sizeof full, "%s/%s", dir, name);
-            (void)snprintf(relative, sizeof relative, "%s%s%s", rel, *rel ? "/" : "", name);
+            snprintf(full, sizeof full, "%s/%s", dir, name);
+            snprintf(relative, sizeof relative, "%s%s%s", rel, *rel ? "/" : "", name);
             struct stat st;
             Test_Check(!lstat(full, &st), full);
             if (S_ISDIR(st.st_mode)) {
@@ -143,7 +143,7 @@ static void folder_listing(const char *dir, char *out, size_t capacity) {
     out[0] = '\0';
     for (int i = 0; i < count; ++i) {
         if (strcmp(list[i]->d_name, ".") != 0 && strcmp(list[i]->d_name, "..") != 0)
-            (void)snprintf(out + strlen(out), capacity - strlen(out), "%s%s", *out ? " " : "", list[i]->d_name);
+            snprintf(out + strlen(out), capacity - strlen(out), "%s%s", *out ? " " : "", list[i]->d_name);
         free(list[i]);
     }
     free((void *)list);
@@ -176,7 +176,7 @@ static int writable(const char *file, const struct stat *st, int flag, struct FT
 
 static void desktop_install(const char *work, const InstRom *rom, const InstDump *const *dump) {
     char base[INST_PATH], error[512], install_dir[INST_PATH], home[INST_PATH];
-    (void)snprintf(install_dir, sizeof install_dir,"%s/Program Files/MonkeyWars", work);
+    snprintf(install_dir, sizeof install_dir, "%s/Program Files/MonkeyWars", work);
     Test_Check(!inst_program_base(base, sizeof base, install_dir, true), "program base");
     spit(path(install_dir, inst_game.game), "game binary"); /* Shimmy's uninstaller takes a folder holding the game */
     InstLayoutResult result;
@@ -220,7 +220,7 @@ static void desktop_install(const char *work, const InstRom *rom, const InstDump
         Test_Check(!result.laid[i], "upgrade reuses verified individual files");
     /* Shimmy's silent Keep User Data uninstall, with the profile folders in the work folder so no real shortcut is
      * touched. The player files live in the user folder, outside the install folder. */
-    (void)snprintf(home, sizeof home,"%s/home", work);
+    snprintf(home, sizeof home, "%s/home", work);
     Test_Check(!mkdir(home, 0755) || access(home, F_OK) == 0, "home folder");
     setenv("HOME", home, 1);
     setenv("XDG_DATA_HOME", path(home, "share"), 1);
@@ -235,7 +235,7 @@ int main(int argc, char **argv) {
     Test_Check(argc == 3, "usage: test_layout ROM_DIR WORK_DIR");
     if (!argv[1][0])
         return 77;
-    (void)snprintf(root, sizeof root,"%s/user", argv[2]);
+    snprintf(root, sizeof root, "%s/user", argv[2]);
     nftw(root, unlink_one, 16, FTW_DEPTH | FTW_PHYS);
     Test_Check(!mkdir(argv[2], 0755) || access(argv[2], F_OK) == 0, "work folder");
     Test_Check(!mkdir(root, 0755), "install folder");
@@ -249,8 +249,8 @@ int main(int argc, char **argv) {
     static const char *const id[] = {"us-rev1", "us", "eu", "eu-x", "de"};
     for (size_t i = 0; i < 5; ++i) {
         char file[INST_PATH], name[64];
-        (void)snprintf(name, sizeof name, "baserom.%s.z64", id[i]);
-        (void)snprintf(file,sizeof file, "%s", path(argv[1], name));
+        snprintf(name, sizeof name, "baserom.%s.z64", id[i]);
+        snprintf(file, sizeof file, "%s", path(argv[1], name));
         Test_Check(inst_rom_load(&rom[i], &inst_game, file) == INST_ROM_SUPPORTED, file);
         dump[i] = rom[i].dump;
         Test_Check(!strcmp(dump[i]->id, id[i]), "the ROM file is the version its name says");

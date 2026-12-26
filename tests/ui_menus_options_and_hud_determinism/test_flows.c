@@ -26,6 +26,7 @@
 #include "ui/screens/pak_pages.h"
 #include "ui/steel_caps.h"
 #include "ui/ui_screen.h"
+#include "../test_text.h"
 
 enum { FLOW_STEPS = 24 };
 
@@ -53,8 +54,8 @@ static void outputs(OptOutputs *out) {
     out->monitor_count = 2;
     out->display_w = 2560;
     out->display_h = 1440;
-    (void)snprintf(out->monitor[0], sizeof out->monitor[0], "FIRST");
-    (void)snprintf(out->monitor[1], sizeof out->monitor[1], "A MONITOR WITH A VERY LONG NAME");
+    Test_Text(out->monitor[0], sizeof out->monitor[0], "FIRST");
+    Test_Text(out->monitor[1], sizeof out->monitor[1], "A MONITOR WITH A VERY LONG NAME");
 }
 
 static const char *credits_line(int index) {

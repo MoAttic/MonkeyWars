@@ -11,6 +11,7 @@
 #include "ui/ui_fade.h"
 #include "ui/ui_scene.h"
 #include "ui_test_pack.h"
+#include "../test_text.h"
 
 enum { BUILT_HZ = 30 };
 
@@ -85,7 +86,7 @@ static uint64_t scenario(void) {
     motech_console_set_open(console, true);
     for (int i = 0; i < 30; ++i) {
         char line[64];
-        (void)snprintf(line, sizeof line, "%d: a line of the log\001", i);
+        Test_Text(line, sizeof line, "%d: a line of the log\001", i);
         motech_console_print(console, line);
     }
     motech_console_input_text(console,

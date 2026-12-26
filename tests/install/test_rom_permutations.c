@@ -267,7 +267,7 @@ static void run_unit_permutations(const char *work)
         Test_Check((inst_i18n_set_size(set, "de") > 0) == has_de, "subset de presence matches");
         if (mask == (1U << (unsigned)EDITION_COUNT) - 1U) {
             char dir[INST_PATH];
-            (void)snprintf(dir, sizeof dir, "%s/unit-i18n", work);
+            snprintf(dir, sizeof dir, "%s/unit-i18n", work);
             Test_Check(motech_fs_mkdirs(motech_fs_host(), work) == MOTECH_OK, "create unit work dir");
             Test_Check(motech_fs_host()->remove_all(motech_fs_host()->self, dir) == MOTECH_OK, "clean unit i18n");
             Test_Check(inst_i18n_set_write(set, dir) == 0, "write combined 5-edition i18n");
@@ -320,7 +320,7 @@ static void verify_installed_user_tree(const char *user, const char *expected_du
     Test_Check(inst_assets_check(&assets, &inst_game, user, nullptr) == INST_ASSETS_OK, assets.message);
     Pack_Pk3 *pk3 = nullptr;
     char path[INST_PATH];
-    (void)snprintf(path, sizeof path, "%s/%s.pk3", assets.dir, expected_dump);
+    snprintf(path, sizeof path, "%s/%s.pk3", assets.dir, expected_dump);
     pk3 = Pack_Pk3Open(path, err, sizeof err);
     Test_Check(pk3 != nullptr, err);
     static const char *const prefixes[] = {"audio/sfx/", "audio/music/", "textures/ui/", "textures/world/", "textures/sprites/",
@@ -350,20 +350,20 @@ static int run_real_rom_permutations(const char *rom_dir, const char *work)
         const InstDump *dump = &inst_game.dumps[i];
         if (!dump->supported) continue;
         char path[INST_PATH];
-        (void)snprintf(path, sizeof path, "%s/baserom.%s.z64", rom_dir, dump->id);
+        snprintf(path, sizeof path, "%s/baserom.%s.z64", rom_dir, dump->id);
         FILE *f = fopen(path, "rb");
         if (!f) continue;
-        (void)fclose(f);
+        fclose(f);
         found[count].dump = dump;
-        (void)snprintf(found[count].rom_path, sizeof found[count].rom_path, "%s", path);
-        (void)snprintf(found[count].pack_dir, sizeof found[count].pack_dir, "%s/stage-%s", work, dump->id);
+        snprintf(found[count].rom_path, sizeof found[count].rom_path, "%s", path);
+        snprintf(found[count].pack_dir, sizeof found[count].pack_dir, "%s/stage-%s", work, dump->id);
         ++count;
     }
     if (count == 0) return SKIPPED;
 
     /* 0-ROM empty tree must report INST_ASSETS_MISSING cleanly. */
     char empty_user[INST_PATH];
-    (void)snprintf(empty_user, sizeof empty_user,"%s/empty-user", work);
+    snprintf(empty_user, sizeof empty_user, "%s/empty-user", work);
     Test_Check(motech_fs_host()->remove_all(motech_fs_host()->self, empty_user) == MOTECH_OK, "clean empty user");
     Test_Check(!inst_user_prepare(empty_user), "prepare empty user");
     InstAssets empty_assets;
@@ -385,7 +385,7 @@ static int run_real_rom_permutations(const char *rom_dir, const char *work)
         /* the installed base holds the cartridge image and the Wave 2 media, so the cart's runtime pack is staged from
          * the loaded image and verified by opening it */
         char stage[INST_PATH];
-        (void)snprintf(stage, sizeof stage, "%s/ragewars-pack", found[i].pack_dir);
+        snprintf(stage, sizeof stage, "%s/ragewars-pack", found[i].pack_dir);
         Test_Check(!mkdir(stage, 0755) && !inst_ragewars_pack_stage(&inst_game, &loaded[i], stage), "stage the runtime pack");
         packs[i] = inst_ragewars_pack_open(&inst_game, stage);
         Test_Check(packs[i] != nullptr, "open staged runtime pack");
@@ -429,7 +429,7 @@ static int run_real_rom_permutations(const char *rom_dir, const char *work)
 
     /* Every ordered pair (A -> B for all A != B) sequentially overwrites one user directory cleanly. */
     char pair_user[INST_PATH];
-    (void)snprintf(pair_user, sizeof pair_user,"%s/pair-overwrite", work);
+    snprintf(pair_user, sizeof pair_user, "%s/pair-overwrite", work);
     size_t pairs = 0;
     for (size_t a = 0; a < count; ++a) {
         for (size_t b = 0; b < count; ++b) {

@@ -61,7 +61,7 @@ static void need(const char *owner, const char *name) {
         if (!lib->needed) {
             lib->needed = 1;
             char path[512];
-            (void)snprintf(path, sizeof path, "lib/%s", name);
+            snprintf(path, sizeof path, "lib/%s", name);
             if (elf_kind(path) != machine) reject(path, "ELF class or machine mismatch");
             else inspect(path, 0);
         }
@@ -148,7 +148,7 @@ int main(int argc, char **argv) {
         char *suffix = strstr(lib->name, ".so");
         if (suffix) *suffix = 0;
         char path[512];
-        (void)snprintf(path, sizeof path, "licenses/%s/copyright", lib->name);
+        snprintf(path, sizeof path, "licenses/%s/copyright", lib->name);
         struct stat st;
         if (stat(path, &st) || !S_ISREG(st.st_mode)) reject(path, "missing copyright");
         free(lib->name);

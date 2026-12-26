@@ -5,6 +5,7 @@
  * device is handed has no hole. Both drivers run unpaced, so no check waits on real playback time. */
 #include "audio/s_out_sdl.h"
 #include "motech/status.h"
+#include "../../../tests/test_text.h"
 
 #include <SDL3/SDL.h>
 #include <stdatomic.h>
@@ -71,7 +72,7 @@ static bool pulled_past(Mixer *mixer, uint64_t before) {
  */
 static void check_no_hole(const char *block) {
     char path[64];
-    (void)snprintf(path, sizeof path, "s_test_out_%s.raw", block);
+    Test_Text(path, sizeof path, "s_test_out_%s.raw", block);
     (void)SDL_setenv_unsafe("SDL_AUDIODRIVER", "disk", 1);
     SDL_SetHint(SDL_HINT_AUDIO_DISK_OUTPUT_FILE, path);
     SDL_SetHint(SDL_HINT_AUDIO_DISK_TIMESCALE, "0");

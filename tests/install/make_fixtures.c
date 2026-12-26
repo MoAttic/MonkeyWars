@@ -101,7 +101,7 @@ static bool file_matches(const char *path, const uint8_t *data, size_t len) {
         off += n;
     }
     same = same && off == len && !ferror(in);
-    (void)fclose(in);
+    fclose(in);
     return same;
 }
 

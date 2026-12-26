@@ -19,6 +19,7 @@
 #include "PORT/CHEATS.H"
 #include "PORT/QUICKMATCH.H"
 #include "test_check.h"
+#include "../test_text.h"
 
 #include <math.h>
 #include <stdint.h>
@@ -670,7 +671,7 @@ static uint64_t fresh_scan(int fill) {
     int status = 0;
 
     Test_Check(pipe(ends) == 0, "pipe");
-    (void)fflush(NULL);
+    Test_Flush(NULL);
     const pid_t child = fork();
     if (child == 0) {
         result = scan(fill);

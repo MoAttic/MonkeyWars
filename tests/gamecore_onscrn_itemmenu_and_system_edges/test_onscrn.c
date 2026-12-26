@@ -17,6 +17,7 @@
 #include "test_edges.h"
 #include "test_onscrn_data.h"
 #include "ui/hud.h"
+#include "../test_text.h"
 
 s32 g_hudReferenceViewportWidth = 480;
 s32 g_hudReferenceViewportHeight = 360;
@@ -73,12 +74,12 @@ bool UI_SceneActive(void) {
 }
 size_t R_FontMissingGlyphs(int language, char *out, size_t cap) {
     (void)language;
-    (void)snprintf(out, cap, "%s", s_missingFont ? "0A" : "");
+    Test_Text(out, cap, "%s", s_missingFont ? "0A" : "");
     return s_missingFont ? 2u : 0u;
 }
 size_t R_ConsoleMissingGlyphs(int language, char *out, size_t cap) {
     (void)language;
-    (void)snprintf(out, cap, "%s", s_missingConsole ? "~" : "");
+    Test_Text(out, cap, "%s", s_missingConsole ? "~" : "");
     return s_missingConsole ? 1u : 0u;
 }
 
@@ -465,7 +466,7 @@ static void text(void) {
     g_creditsTextDrawingEnabled = 6;
     for (int i = 0; i < TICK_RATES; ++i) {
         char expected[16];
-        (void)snprintf(expected, sizeof expected, "%d FPS", k_rates[i]);
+        Test_Text(expected, sizeof expected, "%d FPS", k_rates[i]);
         Test_Reset();
         Onscrn_DrawFrameRate(k_rates[i], 480, 360, 255);
         Test_Check(g_record.texts == 2 && strcmp(g_record.text, expected) == 0,

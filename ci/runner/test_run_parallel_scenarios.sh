@@ -127,11 +127,11 @@ usage '--run-root is required' sh "$ONE" --runner "$runner" --rom "$tmp/fake.z64
 usage 'a run takes no --rom' sh "$ONE" --run-root "$tmp/root" --runner "$runner" --rom "$tmp/fake.z64" --name x \
     --timeout 20 -- --rom "$tmp/fake.z64"
 
-# 6. A work folder with a space in its name, and the same ROM at another path hits the cache.
+# 7. A work folder with a space in its name, and the same ROM at another path hits the cache.
 mv "$tmp/fake.z64" "$tmp/moved.z64"
-sh "$SCRIPT" --runner "$runner" --rom "$tmp/moved.z64" --work "$tmp/work 6" --cache-dir "$tmp/cache" \
-    --source-dir "$tmp/src" --no-floors --scenarios menus > "$tmp/out6"
-grep -Fq 'cache hit' "$tmp/out6" || fail "a moved ROM missed the cache"
-[ "$(jq -r .passed "$tmp/work 6/parallel-summary.json")" = 1 ] || fail "summary: work folder with a space"
+sh "$SCRIPT" --runner "$runner" --rom "$tmp/moved.z64" --work "$tmp/work 7" --run-root "$tmp/root" \
+    --source-dir "$tmp/src" --no-floors --scenarios menus > "$tmp/out7"
+grep -Fq 'cache hit' "$tmp/out7" || fail "a moved ROM missed the cache"
+[ "$(jq -r .passed "$tmp/work 7/parallel-summary.json")" = 1 ] || fail "summary: work folder with a space"
 
 echo "test_run_parallel_scenarios: ok"

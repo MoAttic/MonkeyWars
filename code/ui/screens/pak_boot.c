@@ -82,7 +82,7 @@ static const char *boot_text(void *state, const char *key)
     const int slot = (int)number;
     static const char *const words[] = {"CHECKING", "PAK READY", "NO PAK", "PAK CANNOT BE USED"};
     const PakBootResult result = results[slot];
-    (void)snprintf(lines[slot], sizeof lines[slot], "PLAYER %d  %s", slot + 1,
+    snprintf(lines[slot], sizeof lines[slot], "PLAYER %d  %s", slot + 1,
                    result == PAK_BOOT_PENDING && slot != port_now ? "WAITING" : words[result]);
     return lines[slot];
 }

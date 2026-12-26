@@ -9,6 +9,7 @@
 #include "game/include/PORT/CAPTURE.H"
 #include "qcommon/com_badge_seed.h"
 #include "test_check.h"
+#include "../test_text.h"
 
 #include <float.h>
 #include <limits.h>
@@ -22,7 +23,7 @@ static char still_path[512];
 
 static bool save_still(const char *path) {
     ++stills;
-    (void)snprintf(still_path, sizeof still_path, "%s", path);
+    Test_Text(still_path, sizeof still_path, "%s", path);
     return save_answer;
 }
 

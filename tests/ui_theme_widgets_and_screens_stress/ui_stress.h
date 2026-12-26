@@ -15,6 +15,7 @@
 #include "motech/render.h"
 #include "test_matrix.h"
 #include "ui/ui_assets.h"
+#include "../test_text.h"
 
 static long g_checks;
 static long g_failures;
@@ -33,7 +34,7 @@ __attribute__((format(printf, 2, 3))) static void check(bool ok, const char *for
     char what[200];
     va_list args;
     va_start(args, format);
-    (void)vsnprintf(what, sizeof what, format, args);
+    Test_TextList(what, sizeof what, format, args);
     va_end(args);
     (void)fprintf(stderr, "FAIL: %s\n", what);
 }

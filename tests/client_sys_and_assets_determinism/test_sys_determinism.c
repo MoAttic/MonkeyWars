@@ -11,6 +11,7 @@
 #include "sys/sys_cvars.h"
 #include "sys/sys_jobs.h"
 #include "sys/sys_perf.h"
+#include "../test_text.h"
 
 #include <unistd.h>
 
@@ -101,7 +102,7 @@ static bool start_match(void *context, const Com_MatchSpec *spec, char *err, siz
 }
 static bool end_match(void *context, char *err, size_t err_size) {
     (void)context;
-    (void)snprintf(err, err_size, "no match is in play");
+    Test_Text(err, err_size, "no match is in play");
     return false;
 }
 static void print_line(void *user, const char *text) {

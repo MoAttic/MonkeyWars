@@ -6,6 +6,7 @@
 #include "packaging/native/inst.h"
 
 #include "fixtures.h"
+#include "../test_text.h"
 
 static char g_work[FIXTURE_PATH], g_zip[FIXTURE_PATH];
 
@@ -239,9 +240,9 @@ static void manifest_hostile_files(void) {
         HEAD ",\"files\":[" FILE_ROW("a") "," FILE_ROW("b") "," FILE_ROW("c") "," FILE_ROW(
             "d") "," FILE_ROW("e") "," FILE_ROW("f") "," FILE_ROW("g") "," FILE_ROW("h");
     char text[2048];
-    (void)snprintf(text, sizeof text, "%s]}", full);
+    Test_Text(text, sizeof text, "%s]}", full);
     CHECK(parses(text));
-    (void)snprintf(text, sizeof text, "%s,%s]}", full, FILE_ROW("i"));
+    Test_Text(text, sizeof text, "%s,%s]}", full, FILE_ROW("i"));
     CHECK(!parses(text));
     for (size_t n = 0; n < strlen(full); ++n) { /* every truncation */
         memcpy(text, full, n);
@@ -277,7 +278,7 @@ static void manifest_hostile_world(void) {
 static void manifest_round_trip(void) {
     InstManifest m, back;
     CHECK(inst_manifest_parse(WORLD(",\"sprites\":[" SPRITE("0", "0", "8") "]"), &m) == 0);
-    (void)snprintf(m.extracted, sizeof m.extracted, "a \"quoted\\ line");
+    Test_Text(m.extracted, sizeof m.extracted, "a \"quoted\\ line");
     size_t length = 0;
     char *text = inst_manifest_text(&m, &length);
     CHECK(text && strlen(text) == length);

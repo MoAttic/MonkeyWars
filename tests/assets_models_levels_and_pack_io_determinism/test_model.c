@@ -8,6 +8,7 @@
 #include "assets/pack_model.h"
 #include "fixtures.h"
 #include "support.h"
+#include "../test_text.h"
 
 /* Whether the last load reached its failed allocation, and the digest of what it parsed. */
 static bool injected;
@@ -194,9 +195,9 @@ static void test_hostile_edits(void) {
 
     /* A name one byte too long for a material image path. */
     char path[PACK_IMAGE_PATH_BYTES + 4];
-    (void)snprintf(path, sizeof path, "\"textures/%0*d\"", PACK_IMAGE_PATH_BYTES - 9, 0);
+    Test_Text(path, sizeof path, "\"textures/%0*d\"", PACK_IMAGE_PATH_BYTES - 9, 0);
     CHECK(load(file, Fx_ModelWith(file, "\"textures/fx/b.png\"", path), 0) == MOTECH_ERR_FORMAT);
-    (void)snprintf(path, sizeof path, "\"textures/%0*d\"", PACK_IMAGE_PATH_BYTES - 10, 0);
+    Test_Text(path, sizeof path, "\"textures/%0*d\"", PACK_IMAGE_PATH_BYTES - 10, 0);
     CHECK(load(file, Fx_ModelWith(file, "\"textures/fx/b.png\"", path), 0) == MOTECH_OK);
 
     /* An index value past its part's vertices, in each index width. */

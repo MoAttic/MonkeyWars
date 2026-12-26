@@ -23,7 +23,7 @@ const ShimmyGameDescriptor *inst_shimmy_game(void) {
 /* Native crashes land in ShimmyCrash.crashDir (<files>/shimmy_crashes), and the Activity shows them, not native code. */
 bool Sys_CrashInstall(const Sys_CrashConfig *config) {
     char expected[INST_PATH];
-    (void)snprintf(expected, sizeof expected, "%s/shimmy_crashes", storage);
+    snprintf(expected, sizeof expected, "%s/shimmy_crashes", storage);
     assert(config && config->game == &test_game && !config->show_pending && !config->helper && !config->headless);
     assert(config->build_commit && strcmp(config->build_commit, inst_game.version) == 0);
     assert(config->crash_dir && strcmp(config->crash_dir, expected) == 0);
@@ -56,7 +56,7 @@ int Sys_Main(int argc, char **argv) {
         }
     }
     char expected[INST_PATH], resolved[INST_PATH];
-    (void)snprintf(expected, sizeof expected, "%s/user", storage);
+    snprintf(expected, sizeof expected, "%s/user", storage);
     assert(user && inst_user_dir(resolved, sizeof resolved, user, "/fallback") == 0);
     assert(strcmp(resolved, expected) == 0);
     {

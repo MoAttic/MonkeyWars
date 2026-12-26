@@ -100,9 +100,9 @@ int main(int argc, char **argv) {
     clear(work);
     Test_Check(!mkdir(work, 0755), "the work folder");
     char stage[1024], again[1024], edited[1024];
-    (void)snprintf(stage, sizeof stage, "%s/stage", work);
-    (void)snprintf(again, sizeof again, "%s/again", work);
-    (void)snprintf(edited,sizeof edited, "%s/edited", work);
+    snprintf(stage, sizeof stage, "%s/stage", work);
+    snprintf(again, sizeof again, "%s/again", work);
+    snprintf(edited, sizeof edited, "%s/edited", work);
     Test_Check(!mkdir(stage, 0755) && !mkdir(again, 0755) && !mkdir(edited, 0755), "the stages");
 
     /* without the boot's fact check nothing converts */
@@ -137,7 +137,7 @@ int main(int argc, char **argv) {
     /* the textures: images/world/<frame key>_<palette key>.png for each frame and palette key of the index */
     {
         char index_path[INST_PATH];
-        (void)snprintf(index_path,sizeof index_path, "%s/" INST_IMAGES_DIR "/" INST_IMAGES_INDEX, stage);
+        snprintf(index_path, sizeof index_path, "%s/" INST_IMAGES_DIR "/" INST_IMAGES_INDEX, stage);
         size_t index_size;
         uint8_t *index = slurp(index_path, &index_size);
         size_t frame_keys = 0, palette_keys = 0, images = 0, entry_frame_key_count = 0;
@@ -168,7 +168,7 @@ int main(int argc, char **argv) {
                         continue;
                     char name[64], png_path[INST_PATH];
                     Test_Check(!inst_images_name(name, sizeof name, entry_frame_key[k], palette_key), "a name");
-                    (void)snprintf(png_path,sizeof png_path, "%s/" INST_IMAGES_DIR "/%s", stage, name);
+                    snprintf(png_path, sizeof png_path, "%s/" INST_IMAGES_DIR "/%s", stage, name);
                     size_t png_size;
                     uint8_t *bytes = slurp(png_path, &png_size);
                     InstPng png;
@@ -194,17 +194,17 @@ int main(int argc, char **argv) {
         char path[INST_PATH];
         size_t glbs = 0, levels = 0;
         for (unsigned i = 0; i < 347; i++) {
-            (void)snprintf(path, sizeof path, "%s/models/%04u.glb", stage, i);
+            snprintf(path, sizeof path, "%s/models/%04u.glb", stage, i);
             glbs += !access(path, F_OK);
         }
         for (unsigned i = 0; i < 37; i++) {
-            (void)snprintf(path, sizeof path, "%s/levels/%04u/level.json", stage, i);
+            snprintf(path, sizeof path, "%s/levels/%04u/level.json", stage, i);
             levels += !access(path, F_OK);
         }
         Test_Check(glbs == 347 && levels == 37, "347 models and 37 levels are written");
-        (void)snprintf(path, sizeof path, "%s/data/world/objects_index.bin", stage);
+        snprintf(path, sizeof path, "%s/data/world/objects_index.bin", stage);
         Test_Check(!access(path, F_OK), "the root groups are written");
-        (void)snprintf(path, sizeof path, "%s/data/audio/cues.json", stage);
+        snprintf(path, sizeof path, "%s/data/audio/cues.json", stage);
         size_t cues_size;
         uint8_t *cues = slurp(path, &cues_size);
         Test_Check(strstr((const char *)cues, "\"id\":1130,") && strstr((const char *)cues, "\"id\":3715,") &&
@@ -298,7 +298,7 @@ int main(int argc, char **argv) {
     /* a damaged sprite PNG refuses the open */
     InstManifest manifest;
     char json_path[INST_PATH];
-    (void)snprintf(json_path,sizeof json_path, "%s/%s", stage, INST_PACK_FILE);
+    snprintf(json_path, sizeof json_path, "%s/%s", stage, INST_PACK_FILE);
     size_t json_size;
     uint8_t *json = slurp(json_path, &json_size);
     Test_Check(!inst_manifest_parse((char *)json, &manifest) && manifest.world && manifest.world->sprite_count,
@@ -307,7 +307,7 @@ int main(int argc, char **argv) {
     {
         const InstWorldEntry *e = &manifest.world->sprites[0];
         char a[INST_PATH];
-        (void)snprintf(a, sizeof a,"%s/textures/sprites/%04u/f00.png", stage, (unsigned)e->index);
+        snprintf(a, sizeof a, "%s/textures/sprites/%04u/f00.png", stage, (unsigned)e->index);
         spit(a, (const uint8_t *)"not a png", 9);
         Test_Check(!inst_ragewars_pack_open(&inst_game, stage), "a damaged PNG is refused");
     }

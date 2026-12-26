@@ -10,6 +10,7 @@
 #include "renderer/r_hud.h"
 #include "renderer/r_plugin.h"
 #include "test_check.h"
+#include "../test_text.h"
 
 #include <math.h>
 #include <string.h>
@@ -60,7 +61,7 @@ static void split_frame(Det_Digest *d, uint32_t w, uint32_t h, int players, int 
         const uint8_t color[4] = {200, (uint8_t)(10 * player), (uint8_t)variant, 255};
         const uint8_t black[4] = {0, 0, 0, 128};
         char text[32];
-        (void)snprintf(text, sizeof text, "AT ALT %d%d0", player + 1, variant);
+        Test_Text(text, sizeof text, "AT ALT %d%d0", player + 1, variant);
         Test_Check(R_HudBegin(player, &view) == MOTECH_OK, "the panel opens");
         Test_Check(R_HudFill(4.0f * sx, 4.0f * sy, 4.0f * sx + tile_w, 4.0f * sy + tile_h, color) ==
                        MOTECH_OK,

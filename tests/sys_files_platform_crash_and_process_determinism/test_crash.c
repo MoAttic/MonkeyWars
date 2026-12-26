@@ -4,6 +4,7 @@
 #include "sys/sys_crash.h"
 #include "test_check.h"
 #include "test_harness.h"
+#include "../test_text.h"
 
 #include <SDL3/SDL.h>
 
@@ -92,11 +93,11 @@ static void captured_context(Run *run, const MoTechCvarRegistry *vars) {
     static char captured[CAPTURE_MAX];
     FILE *file = tmpfile();
     Test_Check(file != NULL, "a capture file");
-    (void)fflush(stderr);
+    Test_Flush(stderr);
     const int saved = dup(STDERR_FILENO);
     Test_Check(saved >= 0 && dup2(fileno(file), STDERR_FILENO) >= 0, "stderr is captured");
     context_lines(run, vars);
-    (void)fflush(stderr);
+    Test_Flush(stderr);
     Test_Check(dup2(saved, STDERR_FILENO) >= 0 && close(saved) == 0, "stderr is back");
     Test_Check(fseek(file, 0, SEEK_SET) == 0, "the capture rewinds");
     memset(captured, run->poison, sizeof captured);

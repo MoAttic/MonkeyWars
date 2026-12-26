@@ -17,6 +17,7 @@
 #include "sys/sys_cvars.h"
 #include "sys/sys_local.h"
 #include "sys/sys_options.h"
+#include "../test_text.h"
 
 /* Each ctest entry runs in the same folder, maybe at once, so each process owns a folder below it.
  */
@@ -80,7 +81,7 @@ static void set_env(const char *name, const char *value) {
  * stays out. */
 static void expect_folders(const char *root) {
     char config[SYS_PATH_SIZE];
-    (void)snprintf(config, sizeof config, "%s/config", root);
+    Test_Text(config, sizeof config, "%s/config", root);
     const char *data = Sys_UserPath(SYS_PATH_DATA);
     const char *settings = Sys_UserPath(SYS_PATH_CONFIG);
     Test_Check(data && settings && !strcmp(data, root) && !strcmp(settings, config),
@@ -91,26 +92,26 @@ static void check_user_folders(void) {
     char cwd[1024];
     Test_Check(getcwd(cwd, sizeof cwd) != nullptr, "working directory");
     char root[SYS_PATH_SIZE], expected[SYS_PATH_SIZE];
-    (void)snprintf(root, sizeof root, "%s/launcher\\/\\", work);
-    (void)snprintf(expected, sizeof expected, "%s/launcher", work);
+    Test_Text(root, sizeof root, "%s/launcher\\/\\", work);
+    Test_Text(expected, sizeof expected, "%s/launcher", work);
     set_env("RECOMPLAUNCHER_DATA", root);
     Test_Check(Sys_PathsInit("text-suite"), "a launcher folder");
     expect_folders(expected);
     Suite_Note(Sys_UserPath(SYS_PATH_CONFIG));
 
     set_env("RECOMPLAUNCHER_DATA", "");
-    (void)snprintf(root, sizeof root, "%s/%s/xdg", cwd, work);
+    Test_Text(root, sizeof root, "%s/%s/xdg", cwd, work);
     set_env("XDG_DATA_HOME", root);
     Test_Check(Sys_PathsInit("text-suite"), "an empty launcher folder is no folder");
-    (void)snprintf(expected, sizeof expected, "%s/text-suite", root);
+    Test_Text(expected, sizeof expected, "%s/text-suite", root);
     expect_folders(expected);
 
     set_env("RECOMPLAUNCHER_DATA", nullptr);
     set_env("XDG_DATA_HOME", "relative");
-    (void)snprintf(root, sizeof root, "%s/%s/home", cwd, work);
+    Test_Text(root, sizeof root, "%s/%s/home", cwd, work);
     set_env("HOME", root);
     Test_Check(Sys_PathsInit("text-suite"), "a relative XDG folder is passed over");
-    (void)snprintf(expected, sizeof expected, "%s/.local/share/text-suite", root);
+    Test_Text(expected, sizeof expected, "%s/.local/share/text-suite", root);
     expect_folders(expected);
 
     set_env("HOME", "relative");
@@ -140,7 +141,7 @@ static void check_file_names(void) {
     static const char text[] = "seta a \"1\"\r\n\x01\xff";
     write_text(work, name, text);
     char path[512];
-    (void)snprintf(path, sizeof path, "%s/%s", work, name);
+    Test_Text(path, sizeof path, "%s/%s", work, name);
     size_t size = 0;
     void *back = Sys_LoadFile(path, sizeof text, &size);
     Test_Check(back && size == sizeof text - 1 && !memcmp(back, text, size),
@@ -154,7 +155,7 @@ static void check_file_names(void) {
 
 static void add_mod(const char *mods, const char *id, const char *json) {
     char folder[256];
-    (void)snprintf(folder, sizeof folder, "%s/%s", mods, id);
+    Test_Text(folder, sizeof folder, "%s/%s", mods, id);
     Test_Check(Sys_CreateDirectory(folder), id);
     if (json)
         write_text(folder, "mod.json", json);
@@ -162,7 +163,7 @@ static void add_mod(const char *mods, const char *id, const char *json) {
 
 static void check_mods(void) {
     char mods[128];
-    (void)snprintf(mods, sizeof mods, "%s/mods", work);
+    Test_Text(mods, sizeof mods, "%s/mods", work);
     Test_Check(Sys_CreateDirectory(mods), "mods");
     add_mod(mods, "plain", nullptr);
     add_mod(mods, "named", "{\"version\":\"1.1\",\"name\":\"A \\\"quoted\\\" \\\\ name\"}");
@@ -346,7 +347,7 @@ static void check_run_values(void) {
 }
 
 void Suite_Paths(void) {
-    (void)snprintf(work, sizeof work, "qcommon_text_work_%ld", (long)getpid());
+    Test_Text(work, sizeof work, "qcommon_text_work_%ld", (long)getpid());
     remove_work();
     Test_Check(Sys_CreateDirectory(work), "work folder");
     check_join();

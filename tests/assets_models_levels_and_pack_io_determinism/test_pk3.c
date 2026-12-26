@@ -12,6 +12,7 @@
 #include "assets/pack_pk3.h"
 #include "fixtures.h"
 #include "support.h"
+#include "../test_text.h"
 
 typedef Pack_Pk3 *(*OpenFn)(const char *, char *, size_t);
 static const OpenFn OPENERS[] = {Pack_Pk3Open, Pack_Pk3OpenPread};
@@ -33,7 +34,7 @@ static int open_descriptors(void) {
 static int join(void *user, const char *name) {
     char *out = user;
     const size_t used = strlen(out);
-    (void)snprintf(out + used, 256u - used, "%s,", name);
+    Test_Text(out + used, 256u - used, "%s,", name);
     return 0;
 }
 

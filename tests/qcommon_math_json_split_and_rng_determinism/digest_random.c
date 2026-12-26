@@ -7,6 +7,7 @@
 #include "qcommon/com_badge_seed.h"
 #include "qcommon/com_rng.h"
 #include "suite.h"
+#include "../test_text.h"
 
 enum { STREAM_KEYED, STREAM_AUTHORITY, STREAM_EVENT, STREAM_LOCAL };
 enum { STREAMS = STREAM_LOCAL + (int)COM_RNG_MODULE_COUNT };
@@ -197,7 +198,7 @@ static void heard(void *user, const char *text) {
 
 static void run_commands(MoTechConsole *console, int variant) {
     char grant[32];
-    (void)snprintf(grant, sizeof grant, "badge grant %d 0", variant);
+    Test_Text(grant, sizeof grant, "badge grant %d 0", variant);
     const char *const lines[] = {
         "badge none",
         grant,

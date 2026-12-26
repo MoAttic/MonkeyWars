@@ -8,6 +8,7 @@
 #include "motech/console.h"
 #include "uco_recorder.h"
 #include "ui/ui_console.h"
+#include "../test_text.h"
 
 typedef struct Fixture {
     MoTechCvarRegistry *cvars;
@@ -84,13 +85,13 @@ static void check_history_wrap(void) {
     const size_t total = MOTECH_CONSOLE_HISTORY_LINES * 2 + 5;
     char line[32];
     for (size_t i = 0; i < total; ++i) {
-        (void)snprintf(line, sizeof line, "echo %zu", i);
+        Test_Text(line, sizeof line, "echo %zu", i);
         Test_Check(submit(c, line) == MOTECH_OK, "a command runs");
     }
     Test_Check(motech_console_history_count(c) == MOTECH_CONSOLE_HISTORY_LINES,
                "the history is bounded");
     for (size_t i = 0; i < MOTECH_CONSOLE_HISTORY_LINES; ++i) {
-        (void)snprintf(line, sizeof line, "echo %zu", total - MOTECH_CONSOLE_HISTORY_LINES + i);
+        Test_Text(line, sizeof line, "echo %zu", total - MOTECH_CONSOLE_HISTORY_LINES + i);
         Test_Check(!strcmp(motech_console_history_line(c, i), line),
                    "the history keeps the newest, oldest first");
     }
@@ -110,7 +111,7 @@ static void check_log_wrap_and_clear(void) {
     MoTechConsole *c = f.console;
     char line[32];
     for (size_t i = 0; i < MOTECH_CONSOLE_LOG_LINES + 44; ++i) {
-        (void)snprintf(line, sizeof line, "%zu", i);
+        Test_Text(line, sizeof line, "%zu", i);
         motech_console_print(c, line);
     }
     Test_Check(motech_console_log_count(c) == MOTECH_CONSOLE_LOG_LINES &&
@@ -199,7 +200,7 @@ static void check_view(void) {
     uco_assets_open(&fx);
     char line[600];
     for (int i = 0; i < 40; ++i) {
-        (void)snprintf(line, sizeof line, "%02d line", i);
+        Test_Text(line, sizeof line, "%02d line", i);
         motech_console_print(f.console, line);
     }
     memset(line, 'w', sizeof line - 1);

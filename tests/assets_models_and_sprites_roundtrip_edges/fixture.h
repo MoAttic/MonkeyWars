@@ -11,6 +11,7 @@
 #include <string.h>
 #include <sys/stat.h>
 #include <unistd.h>
+#include "../test_text.h"
 
 static int failures;
 static int checks;
@@ -104,7 +105,7 @@ static inline void tree_path(const Tree *tree, const char *rel, char *full, size
 }
 
 static inline void save_file(const char *path, const void *data, size_t size) {
-    (void)remove(path);
+    Test_Remove(path);
     FILE *file = fopen(path, "wb");
     if (!file || (size && fwrite(data, 1, size, file) != size) || fclose(file) != 0) {
         perror(path);

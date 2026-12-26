@@ -15,6 +15,7 @@
 #include "in_sdl.h"
 #include "in_test_support.h"
 #include "in_tune.h"
+#include "../test_text.h"
 
 enum { BUTTONS = 15, DRAIN_MAX = 1023, PAD_LINES = 512, KEY_LINES = 64 };
 
@@ -324,7 +325,7 @@ static void axes_and_unplug(void) {
  */
 static void key_script(void) {
     char script[256];
-    (void)snprintf(script, sizeof script, "37 %d 1\n60 %d 1\n60 %d 0\n984 %d 0\n985 %d 1\n",
+    Test_Text(script, sizeof script, "37 %d 1\n60 %d 1\n60 %d 0\n984 %d 0\n985 %d 1\n",
                    SDL_SCANCODE_A, SDL_SCANCODE_LGUI, SDL_SCANCODE_A, SDL_SCANCODE_A,
                    SDL_SCANCODE_A);
     TEST_CHECK(load_key(script) == MOTECH_OK);
@@ -399,8 +400,8 @@ int main(void) {
     IN_SdlShutdown();
     motech_cvar_registry_destroy(registry);
     SDL_Quit();
-    (void)remove(pad_path);
-    (void)remove(key_path);
+    Test_Remove(pad_path);
+    Test_Remove(key_path);
     puts("input_stress_rig ok");
     return 0;
 }

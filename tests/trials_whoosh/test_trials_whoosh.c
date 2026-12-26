@@ -251,7 +251,7 @@ static void trees(void) {
     for (int i = 0; i < def_count; ++i) {
         int focus = 0, rows = 0;
         char line[160];
-        (void)snprintf(line, sizeof line, "screen %d is registered, valid and answers every row", owners[i]);
+        snprintf(line, sizeof line, "screen %d is registered, valid and answers every row", owners[i]);
         const int valid = defs[i].owner == owners[i] && UI_ScreenCheck(&defs[i], why, sizeof why) == MOTECH_OK;
         const MwuiNode *root = valid ? defs[i].build(defs[i].state, &focus) : nullptr;
         check(valid && root && focus > 0 && walk(&defs[i], root, &rows) && rows > 0, line);

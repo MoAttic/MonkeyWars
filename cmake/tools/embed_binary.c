@@ -41,34 +41,34 @@ int main(int argc, char **argv) {
     }
     if (fseek(in, 0, SEEK_END) != 0) {
         (void)fprintf(stderr, "embed_binary: fseek failed on %s\n", input);
-        (void)fclose(in);
+        fclose(in);
         return 1;
     }
     long len = ftell(in);
     if (len < 0) {
         (void)fprintf(stderr, "embed_binary: ftell failed on %s\n", input);
-        (void)fclose(in);
+        fclose(in);
         return 1;
     }
     if (fseek(in, 0, SEEK_SET) != 0) {
         (void)fprintf(stderr, "embed_binary: fseek failed on %s\n", input);
-        (void)fclose(in);
+        fclose(in);
         return 1;
     }
 
     unsigned char *buf = malloc((size_t)len + 1u);
     if (!buf) {
         (void)fprintf(stderr, "embed_binary: out of memory\n");
-        (void)fclose(in);
+        fclose(in);
         return 1;
     }
     if (len > 0 && fread(buf, 1, (size_t)len, in) != (size_t)len) {
         (void)fprintf(stderr, "embed_binary: short read on %s\n", input);
         free(buf);
-        (void)fclose(in);
+        fclose(in);
         return 1;
     }
-    (void)fclose(in);
+    fclose(in);
 
     size_t tmp_cap = strlen(output) + 64u;
     char *tmp_path = malloc(tmp_cap);
@@ -76,7 +76,7 @@ int main(int argc, char **argv) {
         free(buf);
         return 1;
     }
-    (void)snprintf(tmp_path, tmp_cap, "%s.%ld.tmp", output, (long)getpid());
+    snprintf(tmp_path, tmp_cap, "%s.%ld.tmp", output, (long)getpid());
 
     FILE *out = fopen(tmp_path, "wb");
     if (!out) {
@@ -115,14 +115,14 @@ int main(int argc, char **argv) {
     }
     if (write_failed) {
         (void)fprintf(stderr, "embed_binary: write failed for %s\n", tmp_path);
-        (void)remove(tmp_path);
+        remove(tmp_path);
         free(tmp_path);
         free(buf);
         return 1;
     }
     if (rename(tmp_path, output) != 0) {
         (void)fprintf(stderr, "embed_binary: rename %s -> %s failed: %s\n", tmp_path, output, strerror(errno));
-        (void)remove(tmp_path);
+        remove(tmp_path);
         free(tmp_path);
         free(buf);
         return 1;

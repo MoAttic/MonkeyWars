@@ -10,7 +10,7 @@
 
 static void touch(const char *dir, const char *name) {
     char path[512];
-    (void)snprintf(path, sizeof path, "%s/%s", dir, name);
+    snprintf(path, sizeof path, "%s/%s", dir, name);
     FILE *f = fopen(path, "wb");
     Test_Check(f != NULL, "create a frame file");
     Test_Check(fputc(0, f) == 0, "write a frame file");
@@ -19,7 +19,7 @@ static void touch(const char *dir, const char *name) {
 
 static void erase(const char *dir, const char *name) {
     char path[512];
-    (void)snprintf(path, sizeof path, "%s/%s", dir, name);
+    snprintf(path, sizeof path, "%s/%s", dir, name);
     Test_Check(!remove(path), "remove a frame file");
 }
 
@@ -45,11 +45,11 @@ static void no_frames(void) {
  * them. */
 static void play(size_t count) {
     char dir[64];
-    (void)snprintf(dir, sizeof dir, "slideshow_test_XXXXXX");
+    snprintf(dir, sizeof dir, "slideshow_test_XXXXXX");
     Test_Check(mkdtemp(dir) != NULL, "make a scratch folder");
     char name[16];
     for (size_t i = count; i-- > 0;) {
-        (void)snprintf(name, sizeof name, "%04zu.png", i);
+        snprintf(name, sizeof name, "%04zu.png", i);
         touch(dir, name);
     }
     touch(dir, ".hidden.png");
@@ -58,7 +58,7 @@ static void play(size_t count) {
     Test_Check(!inst_slideshow_scan(dir, &show), "scan the folder");
     Test_Check(show.count == count, "every PNG is a frame and nothing else is");
     for (size_t i = 0; i < count; i++) {
-        (void)snprintf(name, sizeof name, "%04zu.png", i);
+        snprintf(name, sizeof name, "%04zu.png", i);
         Test_Check(!strcmp(show.name[i], name), "frames are in exact sorted order");
     }
     /* ten ticks for each frame: the slideshow shows each frame for the same ten ticks, in order */
@@ -78,7 +78,7 @@ static void play(size_t count) {
                "all frames play and the last one ends the transition");
     inst_slideshow_free(&show);
     for (size_t i = 0; i < count; i++) {
-        (void)snprintf(name, sizeof name, "%04zu.png", i);
+        snprintf(name, sizeof name, "%04zu.png", i);
         erase(dir, name);
     }
     erase(dir, ".hidden.png");

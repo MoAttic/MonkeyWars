@@ -32,6 +32,7 @@
 #include "motech/status.h"
 #include "renderer/r_font.h"
 #include "test_check.h"
+#include "../test_text.h"
 
 extern void Cinema_AddMessage(const char *goal);
 extern void Cinema_ClearMessageCount(void);
@@ -226,7 +227,7 @@ float Hud_TargetY(float y) {
 int Hud_TextXY(const char *utf8, float x, float y, float scaleX, float scaleY,
                const uint8_t rgba[4]) {
     glyph_lines++;
-    (void)snprintf(last_line, sizeof last_line, "%s", utf8);
+    Test_Text(last_line, sizeof last_line, "%s", utf8);
     memcpy(last_rgba, rgba, sizeof last_rgba);
     mix_bytes(utf8, strlen(utf8));
     mix_float(x);
@@ -587,7 +588,7 @@ static uint64_t run(int poison, int width, int height, int rate, int variant) {
 /* Runs fn in a child and reports whether it aborted. */
 static bool aborts(void (*fn)(void)) {
     int status = 0;
-    (void)fflush(NULL);
+    Test_Flush(NULL);
     const pid_t pid = fork();
     if (pid == 0) {
         if (!freopen("/dev/null", "w", stderr))

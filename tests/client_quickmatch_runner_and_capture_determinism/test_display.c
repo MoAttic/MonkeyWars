@@ -4,6 +4,7 @@
 #include "client/cl_framerate.h"
 #include "client/cl_resolution.h"
 #include "poisoned.h"
+#include "../test_text.h"
 
 typedef struct {
     Digest *digest;
@@ -14,7 +15,7 @@ static bool apply_window(void *context, const CL_Resolution *requested, CL_Resol
                          char *error, size_t capacity) {
     Host *host = context;
     if (host->refuse) {
-        (void)snprintf(error, capacity, "window refused");
+        Test_Text(error, capacity, "window refused");
         return false;
     }
     *effective = *requested;
@@ -99,7 +100,7 @@ static void framerate(MoTechEngine *engine, Host *host, const Cell *cell) {
                    CL_FramerateInit(&settings, engine, 0, nullptr, apply_unlock, save_unlock, host),
                "init");
     char rate[CL_FRAMERATE_VALUE];
-    (void)snprintf(rate, sizeof rate, "%d", cell->hz);
+    Test_Text(rate, sizeof rate, "%d", cell->hz);
     Test_Check(motech_cvar_set(cvars, CL_FPS_CAP, rate) == MOTECH_OK, "the rate");
     static const char *const bad[] = {"", "1", "100001", "-37", "984hz", "18446744073709551653"};
     for (size_t i = 0; i < sizeof bad / sizeof bad[0]; ++i)

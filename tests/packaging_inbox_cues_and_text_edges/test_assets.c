@@ -6,6 +6,7 @@
 #include "qcommon/com_sha256.h"
 
 #include "fixtures.h"
+#include "../test_text.h"
 
 #define HEX "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 #define OTHER "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210"
@@ -215,7 +216,7 @@ int main(int argc, char **argv) {
     CHECK(argc == 2);
     remove_work(argv[1]);
     CHECK(mkdir(argv[1], 0755) == 0);
-    (void)snprintf(g_work, sizeof g_work, "%s", argv[1]);
+    Test_Text(g_work, sizeof g_work, "%s", argv[1]);
     pack_index();
     hostile_archives();
     startup_check();

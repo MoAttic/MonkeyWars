@@ -2,6 +2,7 @@
 /* inst_inbox.c: what the first launch refuses, keeps and consumes. usage: test_inbox WORK_DIR */
 #include "packaging/native/inst_inbox.h"
 #include "support.h"
+#include "../test_text.h"
 
 static uint8_t plain[ROM_BYTES], recipe[ROM_BYTES];
 static InstDump dumps[2];
@@ -22,7 +23,7 @@ static int scan(const char *user, const MoTechPackImporter *importer) {
 static int refuse_pack(const char *pk3, char *id, size_t id_cap, char *err, size_t err_cap,
                        void *context) {
     (void)pk3, (void)id, (void)id_cap, (void)context;
-    (void)snprintf(err, err_cap, "synthetic verification failure");
+    Test_Text(err, err_cap, "synthetic verification failure");
     return -1;
 }
 

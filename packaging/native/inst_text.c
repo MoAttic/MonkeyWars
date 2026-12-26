@@ -371,7 +371,7 @@ static int write_pairs(const char *stage, const InstTextFacts *facts, const uint
     for (size_t i = 0; !bad && i < facts->hud_pair_count; ++i) {
         char piece[24];
         const uint8_t *pair = rom + facts->hud_pairs + 2 * i;
-        (void)snprintf(piece, sizeof piece, "%s[%u,%u]", i ? "," : "", pair[0], pair[1]);
+        snprintf(piece, sizeof piece, "%s[%u,%u]", i ? "," : "", pair[0], pair[1]);
         bad = put_text(&t, piece);
     }
     bad = bad || put_text(&t, "]}\n") || write_file(stage, INST_TEXT_HUD_FILE, (const uint8_t *)t.bytes, t.size, write);

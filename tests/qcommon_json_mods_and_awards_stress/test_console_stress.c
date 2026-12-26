@@ -6,6 +6,7 @@
 #include "qcommon/com_award.h"
 #include "qcommon/com_matchspec.h"
 #include "test_check.h"
+#include "../test_text.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -15,7 +16,7 @@ static int lines;
 
 static void capture(void *user, const char *text) {
     (void)user;
-    (void)snprintf(last, sizeof last, "%s", text);
+    Test_Text(last, sizeof last, "%s", text);
     ++lines;
 }
 
@@ -69,40 +70,40 @@ static void every_award(void) {
         char command[64], expected[96];
         for (int profile = 0; profile < COM_PROFILES; ++profile)
             for (int award = 0; award < count; ++award) {
-                (void)snprintf(command, sizeof command, "%s grant %d %d", name, award, profile);
-                (void)snprintf(expected, sizeof expected, "%s profile %d: 0x%llx (1 of %d)", name,
+                Test_Text(command, sizeof command, "%s grant %d %d", name, award, profile);
+                Test_Text(expected, sizeof expected, "%s profile %d: 0x%llx (1 of %d)", name,
                                profile, 1ULL << (unsigned)award, count);
                 Test_Check(says(command, expected), "one award granted");
                 Test_Check(bank_bits[profile][bank] == 1ULL << (unsigned)award &&
                                bank_bits[(profile + 1) % COM_PROFILES][bank] == 0,
                            "no other profile is touched");
-                (void)snprintf(command, sizeof command, "%s revoke %d %d", name, award, profile);
+                Test_Text(command, sizeof command, "%s revoke %d %d", name, award, profile);
                 Test_Check(says(command, "0x0 (0 of") && bank_bits[profile][bank] == 0,
                            "and revoked");
             }
         const unsigned long long full = (1ULL << (unsigned)count) - 1;
-        (void)snprintf(command, sizeof command, "%s mask ffffffffffffffff", name);
-        (void)snprintf(expected, sizeof expected, "%s profile 3: 0x%llx (%d of %d)", name, full,
+        Test_Text(command, sizeof command, "%s mask ffffffffffffffff", name);
+        Test_Text(expected, sizeof expected, "%s profile 3: 0x%llx (%d of %d)", name, full,
                        count, count);
         Test_Check(says(command, expected), "bits past the bank are dropped");
         for (int profile = 0; profile < COM_PROFILES; ++profile)
             Test_Check(bank_bits[profile][bank] == full, "all profiles by default");
-        (void)snprintf(command, sizeof command, "%s none all", name);
+        Test_Text(command, sizeof command, "%s none all", name);
         Test_Check(says(command, "0x0 (0 of"), "none clears");
-        (void)snprintf(command, sizeof command, "%s grant all 2", name);
+        Test_Text(command, sizeof command, "%s grant all 2", name);
         Test_Check(says(command, "profile 2: 0x") && bank_bits[2][bank] == full, "grant all");
-        (void)snprintf(command, sizeof command, "%s revoke all 2", name);
+        Test_Text(command, sizeof command, "%s revoke all 2", name);
         Test_Check(says(command, "profile 2: 0x0") && bank_bits[2][bank] == 0, "revoke all");
-        (void)snprintf(command, sizeof command, "%s all 1", name);
+        Test_Text(command, sizeof command, "%s all 1", name);
         Test_Check(says(command, "profile 1: 0x") && bank_bits[1][bank] == full,
                    "all sets the bank");
-        (void)snprintf(command, sizeof command, "%s none", name);
+        Test_Text(command, sizeof command, "%s none", name);
         Test_Check(says(command, "0x0"), "cleared again");
         Test_Check(says(name, "profile 3: 0x0"), "a bare command lists");
 
-        (void)snprintf(command, sizeof command, "%s grant %d", name, count);
+        Test_Text(command, sizeof command, "%s grant %d", name, count);
         Test_Check(says(command, "no such"), "one past the last award");
-        (void)snprintf(command, sizeof command, "%s revoke -1", name);
+        Test_Text(command, sizeof command, "%s revoke -1", name);
         Test_Check(says(command, "no such"), "below the first award");
     }
 }
@@ -212,7 +213,7 @@ static bool end_refused;
 static bool fake_start(void *context, const Com_MatchSpec *spec, char *err, size_t err_size) {
     (void)context;
     if (start_reason) {
-        (void)snprintf(err, err_size, "%s", start_reason);
+        Test_Text(err, err_size, "%s", start_reason);
         return false;
     }
     ++started;
@@ -233,11 +234,11 @@ static bool fake_end(void *context, char *err, size_t err_size) {
 static void match_fields(const Com_MatchConsole *match) {
     char command[64], expected[64];
     for (int map = 0; map < COM_MATCH_LEVELS; ++map) {
-        (void)snprintf(command, sizeof command, "map %d", map);
+        Test_Text(command, sizeof command, "map %d", map);
         (void)motech_console_exec(console, command);
         Test_Check(started == map + 1 && started_spec.map == map && match->spec.map == map,
                    "each arena starts");
-        (void)snprintf(expected, sizeof expected, "\"map\" is \"%d %s\"", map,
+        Test_Text(expected, sizeof expected, "\"map\" is \"%d %s\"", map,
                        Com_MatchLevelName(map));
         Test_Check(says("map", expected), "and is reported");
     }
@@ -253,18 +254,18 @@ static void match_fields(const Com_MatchConsole *match) {
         {"views", COM_MATCH_VIEWS, "viewports take 0 to 4"},
     };
     for (size_t i = 0; i < sizeof numbers / sizeof *numbers; ++i) {
-        (void)snprintf(command, sizeof command, "%s %d", numbers[i].name, numbers[i].top);
+        Test_Text(command, sizeof command, "%s %d", numbers[i].name, numbers[i].top);
         (void)motech_console_exec(console, command);
-        (void)snprintf(expected, sizeof expected, "\"%s\" is \"%d\"", numbers[i].name,
+        Test_Text(expected, sizeof expected, "\"%s\" is \"%d\"", numbers[i].name,
                        numbers[i].top);
         Test_Check(says(numbers[i].name, expected), "the top value holds");
         const Com_MatchSpec before = match->spec;
-        (void)snprintf(command, sizeof command, "%s %d", numbers[i].name, numbers[i].top + 1);
+        Test_Text(command, sizeof command, "%s %d", numbers[i].name, numbers[i].top + 1);
         Test_Check(says(command, numbers[i].reason), "one past the top");
-        (void)snprintf(command, sizeof command, "%s -1", numbers[i].name);
+        Test_Text(command, sizeof command, "%s -1", numbers[i].name);
         Test_Check(says(command, numbers[i].reason), "below zero");
-        (void)snprintf(command, sizeof command, "%s 1 2", numbers[i].name);
-        (void)snprintf(expected, sizeof expected, "usage: %s", numbers[i].name);
+        Test_Text(command, sizeof command, "%s 1 2", numbers[i].name);
+        Test_Text(expected, sizeof expected, "usage: %s", numbers[i].name);
         Test_Check(says(command, expected) && !memcmp(&before, &match->spec, sizeof before),
                    "usage changes nothing");
     }
@@ -284,7 +285,7 @@ static void match_seats(const Com_MatchConsole *match) {
     Test_Check(says("views 3", "3 cameras need 3 bots"), "a camera per bot at most");
     for (int players = 1; players <= COM_MATCH_HUMANS; ++players) {
         char command[32];
-        (void)snprintf(command, sizeof command, "players %d", players);
+        Test_Text(command, sizeof command, "players %d", players);
         (void)motech_console_exec(console, command);
         Test_Check(match->spec.players == players && match->spec.bots == COM_MATCH_FILL - players,
                    "bots fill");

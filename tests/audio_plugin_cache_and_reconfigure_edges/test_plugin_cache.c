@@ -13,6 +13,7 @@
 #include "check.h"
 #include "edge_host.h"
 #include "motech/status.h"
+#include "../test_text.h"
 
 constexpr size_t CACHE_SLOTS = 256;
 
@@ -50,7 +51,7 @@ static void close_plugin(void) {
 }
 
 static void numbered(char *path, size_t capacity, size_t i) {
-    (void)snprintf(path, capacity, "audio/n%zu.wav", i);
+    Test_Text(path, capacity, "audio/n%zu.wav", i);
 }
 
 /** Caches `count` short sounds, each mixed to its end so no voice slot stays taken. */

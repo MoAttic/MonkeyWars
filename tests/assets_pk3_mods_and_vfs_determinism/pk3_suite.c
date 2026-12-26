@@ -6,6 +6,7 @@
 #include <unistd.h>
 
 #include "assets/pack_pk3.h"
+#include "../test_text.h"
 
 static const FxEntry k_entries[] = {
     {.name = "textures/world/rock.txt", .body = "ROCK"},
@@ -24,7 +25,7 @@ typedef struct {
 static int join_name(void *user, const char *name) {
     Names *names = user;
     const size_t used = strlen(names->text);
-    (void)snprintf(names->text + used, sizeof names->text - used, "%s;", name);
+    Test_Text(names->text + used, sizeof names->text - used, "%s;", name);
     return MOTECH_OK;
 }
 

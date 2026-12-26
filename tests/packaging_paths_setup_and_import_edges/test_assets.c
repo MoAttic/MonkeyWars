@@ -3,6 +3,7 @@
  * teardown. usage: test_assets WORK_DIR */
 #include "packaging/native/inst_zip.h"
 #include "support.h"
+#include "../test_text.h"
 
 #include <sys/wait.h>
 
@@ -19,10 +20,10 @@ static const InstGame game = {.game = "monkeywars",
 /* A pack.json for dump, the pack line starting with line. */
 static char *manifest(int format, const InstDump *dump, const char *sha256, const char *line) {
     InstManifest m = {.format = format};
-    (void)snprintf(m.game, sizeof m.game, "%s", "ragewars");
-    (void)snprintf(m.dump, sizeof m.dump, "%s", dump->id);
-    (void)snprintf(m.dump_sha256, sizeof m.dump_sha256, "%s", sha256);
-    (void)snprintf(m.extracted, sizeof m.extracted, "%s", line);
+    Test_Text(m.game, sizeof m.game, "%s", "ragewars");
+    Test_Text(m.dump, sizeof m.dump, "%s", dump->id);
+    Test_Text(m.dump_sha256, sizeof m.dump_sha256, "%s", sha256);
+    Test_Text(m.extracted, sizeof m.extracted, "%s", line);
     size_t length = 0;
     char *text = inst_manifest_text(&m, &length);
     CHECK(text != NULL && length == strlen(text));

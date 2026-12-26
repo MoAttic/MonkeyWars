@@ -9,17 +9,18 @@
 
 #include "deep_check.h"
 #include "motech/pack.h"
+#include "../test_text.h"
 
 static char root[] = "deep_mods_XXXXXX";
 
 static void make_mod(const char *id, const char *json, size_t size) {
     char path[512];
-    (void)snprintf(path, sizeof path, "%s/" MOTECH_PACK_MODS_DIR "/%s", root, id);
+    Test_Text(path, sizeof path, "%s/" MOTECH_PACK_MODS_DIR "/%s", root, id);
     if (mkdir(path, 0700) != 0)
         exit(2);
     if (!json)
         return;
-    (void)snprintf(path, sizeof path, "%s/" MOTECH_PACK_MODS_DIR "/%s/mod.json", root, id);
+    Test_Text(path, sizeof path, "%s/" MOTECH_PACK_MODS_DIR "/%s/mod.json", root, id);
     FILE *f = fopen(path, "wb");
     if (!f || (size && fwrite(json, 1, size, f) != size) || fclose(f) != 0)
         exit(2);
@@ -44,7 +45,7 @@ static char saved[64];
 static bool save_ok = true;
 
 static bool save(const char *game) {
-    (void)snprintf(saved, sizeof saved, "%s", game);
+    Test_Text(saved, sizeof saved, "%s", game);
     return save_ok;
 }
 
@@ -52,7 +53,7 @@ int main(void) {
     if (!mkdtemp(root))
         return 2;
     char path[512];
-    (void)snprintf(path, sizeof path, "%s/" MOTECH_PACK_MODS_DIR, root);
+    Test_Text(path, sizeof path, "%s/" MOTECH_PACK_MODS_DIR, root);
     if (mkdir(path, 0700) != 0)
         return 2;
 

@@ -11,6 +11,7 @@
 #include "client/cl_runner_script.h"
 #include "client/cl_runner_stats.h"
 #include "test_check.h"
+#include "../test_text.h"
 
 static RunnerScript script;
 
@@ -53,7 +54,7 @@ static void table_and_word_limits(void)
 
     char word[80] = {0};
     /*"idle=" and 57 zeros, then the digits that reach and pass the longest word. */
-    (void)snprintf(word, sizeof word, "idle=%057d", 0);
+    Test_Text(word, sizeof word, "idle=%057d", 0);
     word[62] = '1';
     Test_Check(runner_steps_parse(word, steps, 4, &bad) == 1 && steps[0].polls == 1, "a word of 63 bytes");
     word[62] = '0';
@@ -222,7 +223,7 @@ static void take(FILE *f, char *out, size_t size)
     Test_Check(fseek(f, 0, SEEK_SET) == 0, "back to the start");
     const size_t got = fread(out, 1, size - 1, f);
     out[got] = '\0';
-    (void)fclose(f);
+    Test_Close(f);
 }
 
 static void degenerate_series(void)

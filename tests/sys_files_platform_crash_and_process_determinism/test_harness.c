@@ -5,6 +5,7 @@
  * first. LeakSanitizer checks the rest when the child exits. */
 #include "test_harness.h"
 #include "test_check.h"
+#include "../test_text.h"
 
 #include <SDL3/SDL.h>
 
@@ -136,7 +137,7 @@ void Harness_Run(const char *name, void (*scenario)(Run *run)) {
     int answers[CHILDREN];
     pid_t children[CHILDREN];
     for (size_t i = 0; i < CHILDREN; ++i) {
-        (void)snprintf(folders[i], sizeof folders[i], "sys-determinism-%s-XXXXXX", name);
+        Test_Text(folders[i], sizeof folders[i], "sys-determinism-%s-XXXXXX", name);
         Test_Check(mkdtemp(folders[i]) != NULL, "an empty folder");
         int ends[2];
         Test_Check(pipe(ends) == 0, "an answer pipe");

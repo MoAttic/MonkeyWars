@@ -33,6 +33,7 @@
 #include "ui/screens/select_state.h"
 #include "ui/screens/trials_screens.h"
 #include "ui/ui_screen.h"
+#include "../test_text.h"
 
 enum { STACK_DEPTH = 8, WEAPON_BASE = 1219, SEATS = 8, TEAM_ACCEPT = 0x8000 };
 
@@ -173,7 +174,7 @@ void Frontend_PrepareCustomGame(void) {
 void Scene_CopyLevelName(void *world, s32 level, void *name, s32 capacity);
 void Scene_CopyLevelName(void *world, s32 level, void *name, s32 capacity) {
     (void)world;
-    (void)snprintf(name, (size_t)capacity, "level %d", (int)level);
+    Test_Text(name, (size_t)capacity, "level %d", (int)level);
 }
 
 s32 Graphu64_NextRandom(void);

@@ -20,6 +20,7 @@
 #include "sys/sys_public.h"
 #include "sys/sys_thread.h"
 #include "test_check.h"
+#include "../test_text.h"
 
 static int wake_later(void *context) {
     (void)context;
@@ -122,7 +123,7 @@ static void set_award(void *context, int profile, Com_AwardBank bank, int index,
 static char printed[512];
 static void capture(void *user, const char *text) {
     (void)user;
-    (void)snprintf(printed, sizeof printed, "%s", text);
+    Test_Text(printed, sizeof printed, "%s", text);
 }
 static void taken(MoTechConsole *console, void *user, int argc, const char *const *argv) {
     (void)console;
@@ -254,7 +255,7 @@ static void test_cvar_values(void) {
     const unsigned rates[] = {2, 37, 984, 100000};
     for (size_t i = 0; i < sizeof rates / sizeof *rates; ++i) {
         char text[16];
-        (void)snprintf(text, sizeof text, "%u", rates[i]);
+        Test_Text(text, sizeof text, "%u", rates[i]);
         Test_Check(Sys_FpsCapParse(text, &hz) && hz == rates[i], "an odd rate is a cap");
         SysPresentation want;
         Test_Check(set(cvars, SYS_CVAR_FPS_CAP, text) && SysLive_ReadPresentation(cvars, &want) &&
@@ -265,8 +266,8 @@ static void test_cvar_values(void) {
     static const unsigned sizes[][2] = {{1, 1}, {1337, 777}, {419, 1999}, {16384, 10984}};
     for (size_t i = 0; i < sizeof sizes / sizeof *sizes; ++i) {
         char width[16], height[16];
-        (void)snprintf(width, sizeof width, "%u", sizes[i][0]);
-        (void)snprintf(height, sizeof height, "%u", sizes[i][1]);
+        Test_Text(width, sizeof width, "%u", sizes[i][0]);
+        Test_Text(height, sizeof height, "%u", sizes[i][1]);
         SysDisplay display;
         Test_Check(set(cvars, SYS_CVAR_WINDOW_WIDTH, width) &&
                        set(cvars, SYS_CVAR_WINDOW_HEIGHT, height) &&

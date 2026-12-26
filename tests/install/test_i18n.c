@@ -81,7 +81,7 @@ static bool find_mark(void *context, const char *cart, int language, int string,
     (void)context;
     if (strcmp(cart, "eu-x") != 0 || language != 1 || string != 3) return false;
     *out = (InstI18nMark){.glyph = 1, .from = 7, .to = 8, .word_from = 0, .word_to = 6};
-    (void)snprintf(out->key_word,sizeof out->key_word, "KEY");
+    snprintf(out->key_word, sizeof out->key_word, "KEY");
     return true;
 }
 
@@ -187,7 +187,7 @@ static void clear(const char *dir)
     for (struct dirent *entry; (entry = readdir(folder));) {
         char child[1024];
         if (!strcmp(entry->d_name, ".") || !strcmp(entry->d_name, "..")) continue;
-        (void)snprintf(child, sizeof child,"%s/%s", dir, entry->d_name);
+        snprintf(child, sizeof child, "%s/%s", dir, entry->d_name);
         if (unlink(child)) clear(child);
     }
     closedir(folder);
@@ -232,7 +232,7 @@ static void multi_rom_extraction(const char *root)
                "the write makes one file per language and none per cart");
     for (const char *const *name = (const char *const[]){"en", "fr", "it", "es", "de", NULL}; *name; ++name) {
         char leaf[32];
-        (void)snprintf(leaf, sizeof leaf, "%s.json", *name);
+        snprintf(leaf, sizeof leaf, "%s.json", *name);
         put(file, sizeof file, folder, leaf);
         Test_Check(access(file, F_OK) == 0, leaf);
     }
@@ -608,7 +608,7 @@ int main(int argc, char **argv)
 {
     Test_Check(argc == 2, "usage: test_i18n <work folder>");
     char root[1024];
-    (void)snprintf(root, sizeof root,"%s/i18n-XXXXXX", argv[1]);
+    snprintf(root, sizeof root, "%s/i18n-XXXXXX", argv[1]);
     Test_Check(mkdir(argv[1], 0755) == 0 || access(argv[1], F_OK) == 0, "the work folder exists");
     Test_Check(mkdtemp(root) != NULL, "a private work folder is made");
     multi_rom_extraction(root);

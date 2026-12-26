@@ -16,6 +16,7 @@
 #include "qcommon/com_seat.h"
 #include "sys/sys_commands.h"
 #include "sys/sys_options.h"
+#include "../test_text.h"
 
 static void check_numbers(void) {
     static const char *const refused[] = {
@@ -216,7 +217,7 @@ typedef struct Capture {
 static void capture_line(void *user, const char *text) {
     Capture *capture = user;
     const size_t length = strlen(text);
-    (void)snprintf(capture->last, sizeof capture->last, "%s", text);
+    Test_Text(capture->last, sizeof capture->last, "%s", text);
     if (length > capture->longest)
         capture->longest = length;
     Suite_Note(text);
@@ -271,6 +272,7 @@ static void check_console(void) {
     Test_Check(engine != nullptr, "engine");
     MoTechConsole *console = motech_engine_console(engine);
     motech_console_set_output(console, capture_line, &capture);
+    Test_Check(Sys_CommandCvarsRegister(motech_engine_cvars(engine)) == MOTECH_OK, "launch cvars register");
     Test_Check(Sys_CommandsRegister(engine, &hooks) == MOTECH_OK, "commands register");
 
     run_line(console, "map \"the pit\" // a comment");

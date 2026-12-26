@@ -22,6 +22,7 @@
 #include "ui/ui_fade.h"
 #include "ui/ui_scene.h"
 #include "ui/ui_screen.h"
+#include "../test_text.h"
 
 enum { CELL_W = 9, CELL_H = 16, RECORDS = 201, TEXT_MAX = 4096, ROWS_MAX = 64 };
 /** The rows of the expansions page, as its actions name them. */
@@ -328,9 +329,9 @@ static void check_join_page(const UI_Assets *assets)
         Test_Check(press(MWUI_IN_DOWN, 0) == 1 && s_action.id == UI_SELECT_ID_JOIN_ROW + bot, "down steps one bot");
     Test_Check(press(MWUI_IN_DOWN, 0) == 0, "down from the last row does not wrap");
 
-    (void)snprintf(s_game.join[0].name, sizeof s_game.join[0].name, "ADON");
-    (void)snprintf(s_game.join[0].tier, sizeof s_game.join[0].tier, "EASY");
-    (void)snprintf(s_game.join[1].name, sizeof s_game.join[1].name, "CAMPAIGNER");
+    Test_Text(s_game.join[0].name, sizeof s_game.join[0].name, "ADON");
+    Test_Text(s_game.join[0].tier, sizeof s_game.join[0].tier, "EASY");
+    Test_Text(s_game.join[1].name, sizeof s_game.join[1].name, "CAMPAIGNER");
     open_screen(assets, UI_SELECT_OWNER_JOIN);
     Test_Check(spelled("ADON") && spelled("EASY") && spelled("CAMPAIGNER"), "the values show");
 }
@@ -374,15 +375,15 @@ static void check_expansions_lists(const UI_Assets *assets)
     const ExpansionsHooks hooks = {.query = exp_query};
     Expansions_Bind(&hooks);
     s_status = (ExpansionsStatus){.extra_pk3_count = 1, .override_files = 1};
-    (void)snprintf(s_status.active_mod, sizeof s_status.active_mod, "unlabelled");
+    Test_Text(s_status.active_mod, sizeof s_status.active_mod, "unlabelled");
     open_screen(assets, EXPANSIONS_SCREEN_OWNER);
     Test_Check(spelled("PACKS:+1PACK") && !spelled("+1PACKS"), "one extra pack is singular");
     Test_Check(spelled("OVERRIDES:1FILE") && !spelled("1FILES"), "one override is singular");
     Test_Check(spelled("VANILLA"), "a mod with no label reads as vanilla");
 
     s_status = (ExpansionsStatus){.has_us_rev1 = true, .has_eu = true, .extra_pk3_count = 2};
-    (void)snprintf(s_status.active_mod_label, sizeof s_status.active_mod_label, "DINO MOD");
-    (void)snprintf(s_status.notice, sizeof s_status.notice, "RELOADED");
+    Test_Text(s_status.active_mod_label, sizeof s_status.active_mod_label, "DINO MOD");
+    Test_Text(s_status.notice, sizeof s_status.notice, "RELOADED");
     open_screen(assets, EXPANSIONS_SCREEN_OWNER);
     Test_Check(spelled("PACKS:US1.1,EU,+2PACKS"), "editions and packs are listed in order");
     Test_Check(spelled("DINOMOD") && spelled("RELOADED") && !spelled("VANILLA"), "the label and the notice show");
@@ -585,7 +586,7 @@ static UI_Assets *fixture_assets(void)
     Test_Check(UI_AssetsBorrow(skins, banks, &metrics, art, &assets) == MOTECH_OK, "assets wrap the fixture");
     for (int i = 0; i < RECORDS; i++) {
         char key[8];
-        (void)snprintf(key, sizeof key, "%04d", i);
+        Test_Text(key, sizeof key, "%04d", i);
         Test_Check(UI_AssetsAddImage(assets, key, &one) == MOTECH_OK, "a picture joins the set");
     }
     return assets;

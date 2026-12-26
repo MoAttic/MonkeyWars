@@ -3,6 +3,7 @@
  * clock. No test opens a socket. */
 #include "client/cl_update_check.h"
 #include "poisoned.h"
+#include "../test_text.h"
 #include <SDL3/SDL_mutex.h>
 
 enum { TEXT = 64 };
@@ -62,7 +63,7 @@ static bool fetch(void *context, const char *url, unsigned timeout_ms, char *bod
 
 static void notice(void *context, const char *line) {
     (void)context;
-    (void)snprintf(notice_line, sizeof notice_line, "%s", line);
+    Test_Text(notice_line, sizeof notice_line, "%s", line);
 }
 
 static void done(void *context) {

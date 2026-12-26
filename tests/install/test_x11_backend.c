@@ -42,7 +42,7 @@ int main(void) {
     }
 
     char runtime_dir[256];
-    (void)snprintf(runtime_dir,sizeof runtime_dir, "/tmp/mw_x11_backend_%ld", (long)getpid());
+    snprintf(runtime_dir, sizeof runtime_dir, "/tmp/mw_x11_backend_%ld", (long)getpid());
     if (mkdir(runtime_dir, 0700) != 0 && errno != EEXIST) {
         (void)fprintf(stderr, "FAIL: mkdir %s: %s\n",runtime_dir, strerror(errno));
         return 1;

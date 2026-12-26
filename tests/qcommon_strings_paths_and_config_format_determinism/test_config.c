@@ -11,6 +11,7 @@
 #include "motech/config.h"
 #include "motech/status.h"
 #include "sys/sys_cvars.h"
+#include "../test_text.h"
 
 typedef struct Store {
     MoTechCvarRegistry *cvars;
@@ -167,7 +168,7 @@ static void check_hand_edits(void) {
     for (int i = 0; i < 100; ++i)
         used += (size_t)snprintf(words + used, sizeof words - used, "w%d ", i);
     static char line[1100];
-    (void)snprintf(line, sizeof line, "seta r_vrr 1 %s\nseta r_vrr 1\n", words);
+    Test_Text(line, sizeof line, "seta r_vrr 1 %s\nseta r_vrr 1\n", words);
     Test_Check(motech_config_load_text(store.config, line) == MOTECH_ERR_INVALID &&
                    !strcmp(value_of(&store, "r_vrr"), "1"),
                "a line with too many words is refused and the next line runs");

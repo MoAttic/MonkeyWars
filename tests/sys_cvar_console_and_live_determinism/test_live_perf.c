@@ -8,6 +8,7 @@
 #include "sys/sys_perf.h"
 
 #include "motech/status.h"
+#include "../test_text.h"
 
 #include <inttypes.h>
 #include <stdio.h>
@@ -50,7 +51,7 @@ static bool record(Fake *fake, enum Call call, uint64_t a, uint64_t b, char *err
     digest_number(&fake->digest, b);
     if ((int)call == fake->refuse && fake->refusals_left) {
         --fake->refusals_left;
-        (void)snprintf(error, capacity, "refused by the fake");
+        Test_Text(error, capacity, "refused by the fake");
         return false;
     }
     return true;
@@ -269,14 +270,14 @@ typedef struct Capture {
 static Capture capture_start(void) {
     Capture capture = {tmpfile(), -1};
     Test_Check(capture.file != NULL, "a temporary file");
-    (void)fflush(stderr);
+    Test_Flush(stderr);
     capture.saved = dup(STDERR_FILENO);
     Test_Check(capture.saved >= 0 && dup2(fileno(capture.file), STDERR_FILENO) >= 0, "redirect");
     return capture;
 }
 
 static void capture_end(Capture *capture) {
-    (void)fflush(stderr);
+    Test_Flush(stderr);
     Test_Check(dup2(capture->saved, STDERR_FILENO) >= 0, "restore");
     (void)close(capture->saved);
     Test_Check(fseek(capture->file, 0L, SEEK_SET) == 0, "back to the first line");
@@ -327,7 +328,7 @@ static void perf_rate(unsigned hz, unsigned char poison, Digest *digest) {
             sum += samples[i];
         /* The nearest rank below, in whole samples. */
         const size_t p99 = (count - 1) * 99 / 100;
-        (void)snprintf(expected[reports], sizeof expected[reports],
+        Test_Text(expected[reports], sizeof expected[reports],
                        "perf: t=%zu pictures=%zu fps=%.1f ms_avg=%.2f ms_p99=%.2f ms_max=%.2f "
                        "passes=%.1f batches=%.1f vertices=%.0f indices=%.0f",
                        reports + 1, count, (double)count * 1e9 / (double)(now - second),
@@ -351,7 +352,7 @@ static void perf_rate(unsigned hz, unsigned char poison, Digest *digest) {
     for (size_t i = 0; i < SECONDS; ++i)
         expect_line(&capture, expected[i], digest);
     Test_Check(fgetc(capture.file) == EOF, "no other line");
-    (void)fclose(capture.file);
+    Test_Close(capture.file);
 }
 
 static void perf_hostile(Digest *digest) {
@@ -382,7 +383,7 @@ static void perf_hostile(Digest *digest) {
     capture_end(&capture);
     const double held = (double)UINT32_MAX / 1000.0;
     char stall[256];
-    (void)snprintf(stall, sizeof stall,
+    Test_Text(stall, sizeof stall,
                    "perf: t=1 pictures=1 fps=0.0 ms_avg=%.2f ms_p99=%.2f ms_max=%.2f "
                    "passes=0.0 batches=0.0 vertices=0 indices=0",
                    held, held, held);
@@ -391,7 +392,7 @@ static void perf_hostile(Digest *digest) {
                 "perf: t=1 pictures=20001 fps=20001.0 ms_avg=0.00 ms_p99=0.00 ms_max=980.00 "
                 "passes=0.0 batches=0.0 vertices=0 indices=0",
                 digest);
-    (void)fclose(capture.file);
+    Test_Close(capture.file);
 }
 
 static uint64_t perf_sequence(unsigned char poison) {

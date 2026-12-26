@@ -18,6 +18,7 @@
 #include "sys/sys_thread.h"
 
 #include "hostile.h"
+#include "../test_text.h"
 
 static void cvars_keep_their_value_under_hostile_text(void) {
     static const char *const names[] = {
@@ -55,7 +56,7 @@ static void cvars_keep_their_value_under_hostile_text(void) {
             CHECK(cvar != nullptr);
             for (size_t i = 0; i < sizeof hostile / sizeof *hostile; ++i) {
                 char before[700];
-                (void)snprintf(before, sizeof before, "%s", cvar->string);
+                Test_Text(before, sizeof before, "%s", cvar->string);
                 const int rc = motech_cvar_set(registry, names[n], hostile[i]);
                 if (rc != MOTECH_OK)
                     CHECK(strcmp(before, cvar->string) == 0);

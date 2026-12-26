@@ -27,6 +27,7 @@
 #include "ui/tests/ui_test_pack.h"
 #include "ui/ui_assets.h"
 #include "ui/ui_console.h"
+#include "../test_text.h"
 
 enum { CELL_W = 4, CELL_H = 8, PLAYERS = 4 };
 
@@ -158,7 +159,7 @@ static void probe_command(MoTechConsole *console, void *user, int argc, const ch
     Probe *p = user;
     ++p->calls;
     p->argc = argc;
-    (void)snprintf(p->last, sizeof p->last, "%s", argv[argc - 1]);
+    Test_Text(p->last, sizeof p->last, "%s", argv[argc - 1]);
 }
 
 typedef struct Draws {
@@ -244,7 +245,7 @@ static void stress_console_lines(MoTechConsole *console) {
     const int total = (int)MOTECH_CONSOLE_HISTORY_LINES + 36;
     for (int i = 0; i < total; ++i) {
         char line[32];
-        (void)snprintf(line, sizeof line, "echo %d", i);
+        Test_Text(line, sizeof line, "echo %d", i);
         motech_console_input_text(console, line);
         Test_Check(motech_console_submit(console) == MOTECH_OK, "a submitted line runs");
         Test_Check(motech_console_input_line(console)[0] == '\0', "a submit empties the line");
@@ -253,7 +254,7 @@ static void stress_console_lines(MoTechConsole *console) {
                "the history is bounded");
     for (size_t i = 0; i < MOTECH_CONSOLE_HISTORY_LINES; ++i) {
         char want[32];
-        (void)snprintf(want, sizeof want, "echo %d",
+        Test_Text(want, sizeof want, "echo %d",
                        total - (int)MOTECH_CONSOLE_HISTORY_LINES + (int)i);
         Test_Check(!strcmp(motech_console_history_line(console, i), want),
                    "the history keeps the newest in order");
@@ -517,7 +518,7 @@ static void stress_caps(void) {
     }
     for (int pad = 0; pad <= 40; ++pad) {
         char name[16];
-        (void)snprintf(name, sizeof name, "pad%d", pad);
+        Test_Text(name, sizeof name, "pad%d", pad);
         Test_Check(steel_cap_for_binding(name, &cap) >= 0, "every pad input has a cap");
         check_cap(&cap);
     }
@@ -552,7 +553,7 @@ static void stress_emit(void) {
     int held = 0;
     for (int i = 0; i < STEEL_EMIT_SLOTS + 8; ++i) {
         char text[8];
-        (void)snprintf(text, sizeof text, "%d", i);
+        Test_Text(text, sizeof text, "%d", i);
         steel_cap_blank(text, &cap);
         const float *window = k_windows[i % WINDOWS];
         dst = (MoTechRect){0.0f, 0.0f, window[0], window[1]};

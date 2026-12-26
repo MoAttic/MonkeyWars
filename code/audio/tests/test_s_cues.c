@@ -8,6 +8,7 @@
 #include "audio/s_cues.h"
 #include "check.h"
 #include "motech/status.h"
+#include "../../../tests/test_text.h"
 
 /**
  * Parses a literal and returns the status.
@@ -36,7 +37,7 @@ static bool cue_refused(const char *members, const char *word)
 {
     char text[512], why[160];
     S_CueTable table;
-    (void)snprintf(text, sizeof text, "{\"cues\":[{\"id\":1,\"path\":\"a\",\"gain\":1,%s}],\"tracks\":[]}", members);
+    Test_Text(text, sizeof text, "{\"cues\":[{\"id\":1,\"path\":\"a\",\"gain\":1,%s}],\"tracks\":[]}", members);
     return parse(text, &table, why) == MOTECH_ERR_FORMAT && strstr(why, word) != nullptr;
 }
 
@@ -52,7 +53,7 @@ static int parse_row(const char *id, const char *path, const char *gain)
 {
     char text[1024], why[160];
     S_CueTable table;
-    (void)snprintf(text, sizeof text,
+    Test_Text(text, sizeof text,
                    "{\"cues\":[{\"id\":%s,\"path\":\"%s\",\"gain\":%s,\"loop\":false," PLAIN "}],\"tracks\":[]}", id, path,
                    gain);
     const int rc = parse(text, &table, why);

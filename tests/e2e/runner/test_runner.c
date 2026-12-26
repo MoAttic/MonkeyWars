@@ -99,9 +99,9 @@ static void test_catalog(void)
     for (int humans = 1; humans <= 4; ++humans) {
         char id[40];
         if (humans == 1)
-            (void)snprintf(id, sizeof id, "1p-hopeless");
+            snprintf(id, sizeof id, "1p-hopeless");
         else
-            (void)snprintf(id, sizeof id, "%dp-splitscreen-hopeless", humans);
+            snprintf(id, sizeof id, "%dp-splitscreen-hopeless", humans);
         const RunnerScenario *s = runner_scenario_find(id);
         CHECK(s && s->priority == 1 && s->gated && s->match.humans == humans && s->match.level == 27, "%s", id);
     }
@@ -812,7 +812,7 @@ static void test_permutations(int argc, char **ids)
                   (s->match.kind == 1 || s->match.kind == 2),
               "%s match", ids[i]);
         char want[32];
-        (void)snprintf(want, sizeof want, "match-%dp", s->match.humans);
+        snprintf(want, sizeof want, "match-%dp", s->match.humans);
         CHECK(!strncmp(ids[i], want, strlen(want)), "%s id names its player count", ids[i]);
     }
     CHECK(seen == argc, "every permutation id found");

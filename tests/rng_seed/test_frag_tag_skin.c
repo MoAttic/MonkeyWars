@@ -64,7 +64,7 @@ void G_Fatal(const char *format, ...) {
 /** Boots a run: the engine seeds the layers and the title level loads. A pin of 0 leaves the seed of the run free. */
 static void boot(uint64_t seed, uint64_t pin) {
     run_seed = seed;
-    (void)snprintf(seed_text, sizeof seed_text, "%llu", (unsigned long long)pin);
+    snprintf(seed_text, sizeof seed_text, "%llu", (unsigned long long)pin);
     Com_RngReseed(seed);
 }
 

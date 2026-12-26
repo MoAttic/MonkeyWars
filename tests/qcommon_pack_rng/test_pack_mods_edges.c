@@ -5,6 +5,7 @@
 #include "motech/status.h"
 #include "qcommon/pack_mods.h"
 #include "test_check.h"
+#include "../test_text.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -21,7 +22,7 @@ static int trees;
 
 static bool save(const char *game) {
     ++saves;
-    (void)snprintf(saved, sizeof saved, "%s", game);
+    Test_Text(saved, sizeof saved, "%s", game);
     return true;
 }
 
@@ -38,22 +39,22 @@ static void write_file(const char *path, const void *bytes, size_t size) {
 /* A fresh user directory with an empty mods folder. */
 static void new_user(char user[PATH_SIZE]) {
     char path[PATH_SIZE + 16];
-    (void)snprintf(user, PATH_SIZE, "%s/%d", root, trees++);
+    Test_Text(user, PATH_SIZE, "%s/%d", root, trees++);
     make_dir(user);
-    (void)snprintf(path, sizeof path, "%s/mods", user);
+    Test_Text(path, sizeof path, "%s/mods", user);
     make_dir(path);
 }
 
 static void add_mod(const char *user, const char *id) {
     char path[PATH_SIZE + 160];
-    (void)snprintf(path, sizeof path, "%s/mods/%s", user, id);
+    Test_Text(path, sizeof path, "%s/mods/%s", user, id);
     make_dir(path);
 }
 
 static void add_json_bytes(const char *user, const char *id, const void *bytes, size_t size) {
     char path[PATH_SIZE + 160];
     add_mod(user, id);
-    (void)snprintf(path, sizeof path, "%s/mods/%s/mod.json", user, id);
+    Test_Text(path, sizeof path, "%s/mods/%s/mod.json", user, id);
     write_file(path, bytes, size);
 }
 
@@ -111,7 +112,7 @@ static void corrupt_files(void) {
     new_user(user);
     char id[16];
     for (int i = 0; i < BAD; ++i) {
-        (void)snprintf(id, sizeof id, "bad%02d", i);
+        Test_Text(id, sizeof id, "bad%02d", i);
         add_json(user, id, bad[i]);
     }
     static const char nul_tail[] = "{\"version\":\"1.1\"}";
@@ -119,7 +120,7 @@ static void corrupt_files(void) {
     add_json(user, "good", "{\"version\":\"1.1\",\"name\":\"Good\"}");
     Test_Check(Mods_Open(user, nullptr, save) == MOTECH_OK, "bad mods do not fail the list");
     for (int i = 0; i < BAD; ++i) {
-        (void)snprintf(id, sizeof id, "bad%02d", i);
+        Test_Text(id, sizeof id, "bad%02d", i);
         Test_Check(find(id) == 0, bad[i]);
     }
     Test_Check(Mods_Count() == 2 && find("good") == 1, "only the good mod is listed");
@@ -191,15 +192,15 @@ static void names_and_links(void) {
 
     add_json(user, "real", "{\"version\":\"1.1\"}");
     char path[PATH_SIZE + 160];
-    (void)snprintf(path, sizeof path, "%s/mods/linkdir", user);
+    Test_Text(path, sizeof path, "%s/mods/linkdir", user);
     Test_Check(symlink("real", path) == 0, "a folder link");
     add_mod(user, "linkjson");
-    (void)snprintf(path, sizeof path, "%s/mods/linkjson/mod.json", user);
+    Test_Text(path, sizeof path, "%s/mods/linkjson/mod.json", user);
     Test_Check(symlink("../real/mod.json", path) == 0, "a file link");
     add_mod(user, "dirjson");
-    (void)snprintf(path, sizeof path, "%s/mods/dirjson/mod.json", user);
+    Test_Text(path, sizeof path, "%s/mods/dirjson/mod.json", user);
     make_dir(path);
-    (void)snprintf(path, sizeof path, "%s/mods/file", user);
+    Test_Text(path, sizeof path, "%s/mods/file", user);
     write_file(path, "x", 1);
 
     Test_Check(Mods_Open(user, longest, save) == MOTECH_OK, "a name of 64 bytes");
@@ -232,7 +233,7 @@ static void order(void) {
     for (int i = 0; i < MADE; ++i) {
         /* Display names run against the ids, so they cannot be what orders the list. */
         char json[64];
-        (void)snprintf(json, sizeof json, "{\"version\":\"1.1\",\"name\":\"N%02d\"}", MADE - i);
+        Test_Text(json, sizeof json, "{\"version\":\"1.1\",\"name\":\"N%02d\"}", MADE - i);
         add_json(user, made[i], json);
     }
     for (int run = 0; run < 2; ++run) {
@@ -245,12 +246,12 @@ static void order(void) {
 
 static void missing_folders(void) {
     char user[PATH_SIZE + 16];
-    (void)snprintf(user, sizeof user, "%s/nowhere", root);
+    Test_Text(user, sizeof user, "%s/nowhere", root);
     Test_Check(Mods_Open(user, "", save) == MOTECH_OK && Mods_Count() == 1, "no user folder");
     make_dir(user);
     Test_Check(Mods_Open(user, "", save) == MOTECH_OK && Mods_Count() == 1, "no mods folder");
     char path[PATH_SIZE + 32];
-    (void)snprintf(path, sizeof path, "%s/mods", user);
+    Test_Text(path, sizeof path, "%s/mods", user);
     write_file(path, "x", 1);
     Test_Check(Mods_Open(user, "", save) == MOTECH_OK && Mods_Count() == 1, "mods is a file");
 

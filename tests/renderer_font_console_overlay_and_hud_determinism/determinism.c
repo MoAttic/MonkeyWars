@@ -5,6 +5,7 @@
 #include "renderer/r_font.h"
 #include "renderer/r_plugin.h"
 #include "test_check.h"
+#include "../test_text.h"
 
 #include <malloc.h>
 #include <string.h>
@@ -228,7 +229,7 @@ void Det_RememberRomGlyphs(int language, int width, int height) {
 static uint64_t fresh_run(Det_Scenario scenario, int variant, unsigned char poison) {
     int ends[2];
     Test_Check(pipe(ends) == 0, "a pipe opens");
-    (void)fflush(NULL);
+    Test_Flush(NULL);
     const pid_t child = fork();
     Test_Check(child >= 0, "a child starts");
     if (child == 0) {

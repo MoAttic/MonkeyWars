@@ -19,6 +19,7 @@
 #include "qcommon/com_rng.h"
 
 #include "hostile.h"
+#include "../test_text.h"
 
 static void step_words_refuse_damage(void) {
     RunnerStep steps[8];
@@ -214,7 +215,7 @@ static bool fake_fetch(void *context, const char *url, unsigned timeout_ms, char
     const Answer *answer = context;
     (void)url;
     (void)timeout_ms;
-    (void)snprintf(body, capacity, "%s", answer->body);
+    Test_Text(body, capacity, "%s", answer->body);
     *length = answer->claim;
     return answer->got;
 }

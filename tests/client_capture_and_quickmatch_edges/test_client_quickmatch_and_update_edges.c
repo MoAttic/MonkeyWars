@@ -5,6 +5,7 @@
 #include "client/cl_update_check.h"
 #include "qcommon/com_rng.h"
 #include "test_check.h"
+#include "../test_text.h"
 #include <limits.h>
 #include <stdio.h>
 #include <string.h>
@@ -299,9 +300,9 @@ static void refused_urls(void) {
         Test_Check(!Update_HttpFetch(nullptr, urls[i], 100, body, sizeof body, &length),
                    "a URL never fetched");
     char url[600];
-    (void)snprintf(url, sizeof url, "http://%0128d/", 0);
+    Test_Text(url, sizeof url, "http://%0128d/", 0);
     Test_Check(!Update_HttpFetch(nullptr, url, 100, body, sizeof body, &length), "a host too long");
-    (void)snprintf(url, sizeof url, "http://127.0.0.1/%0256d", 0);
+    Test_Text(url, sizeof url, "http://127.0.0.1/%0256d", 0);
     Test_Check(!Update_HttpFetch(nullptr, url, 100, body, sizeof body, &length), "a path too long");
     Test_Check(!Update_HttpFetch(nullptr, nullptr, 100, body, sizeof body, &length) &&
                    !Update_HttpFetch(nullptr, "http://h/", 100, nullptr, sizeof body, &length) &&
@@ -348,7 +349,7 @@ static bool fetch_from(const char *response, char *body, size_t capacity, size_t
     SDL_Thread *thread = SDL_CreateThread(serve, "server", &server);
     Test_Check(thread != nullptr, "server thread");
     char url[64];
-    (void)snprintf(url, sizeof url, "http://127.0.0.1:%u/VERSION", port);
+    Test_Text(url, sizeof url, "http://127.0.0.1:%u/VERSION", port);
     const bool got = Update_HttpFetch(nullptr, url, UPDATE_TIMEOUT_MS, body, capacity, length);
     SDL_WaitThread(thread, nullptr);
     return got;

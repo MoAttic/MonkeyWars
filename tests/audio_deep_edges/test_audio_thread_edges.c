@@ -17,6 +17,7 @@
 #include "audio/tests/check.h"
 #include "audio/tests/test_bank.h"
 #include "motech/status.h"
+#include "../test_text.h"
 
 constexpr uint32_t PASSED = 2000;
 
@@ -391,7 +392,7 @@ static void cache_limits(void)
     CHECK(S_PlayFileLoop("audio/n-held", MOTECH_AUDIO_SFX, 0.5f, 0.0f, 0, 8) > 0);
     char path[32];
     for (int i = 1; i < 256; i++) {
-        (void)snprintf(path, sizeof path, "audio/n%d", i);
+        Test_Text(path, sizeof path, "audio/n%d", i);
         const int rc = S_PlayFile(path, MOTECH_AUDIO_SFX, 0.0f, 0.0f, false);
         CHECK(rc > 0 || rc == MOTECH_ERR_FULL);
     }

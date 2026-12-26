@@ -10,6 +10,7 @@
 #include "sys/sys_perf.h"
 #include "sys/sys_prewarm_pace.h"
 #include "sys/sys_public.h"
+#include "../test_text.h"
 
 #include <stdint.h>
 #include <stdio.h>
@@ -215,7 +216,7 @@ static void second_of_frames(uint64_t *clock, uint64_t period, uint64_t first_fr
                              size_t size) {
     FILE *capture = tmpfile();
     Test_Check(capture != nullptr, "a capture file opens");
-    (void)fflush(stderr);
+    Test_Flush(stderr);
     const int saved = dup(STDERR_FILENO);
     Test_Check(saved >= 0 && dup2(fileno(capture), STDERR_FILENO) >= 0, "stderr is captured");
     const uint64_t start = *clock;
@@ -225,7 +226,7 @@ static void second_of_frames(uint64_t *clock, uint64_t period, uint64_t first_fr
         step = period;
         Sys_PerfFrame(*clock);
     }
-    (void)fflush(stderr);
+    Test_Flush(stderr);
     const bool restored = dup2(saved, STDERR_FILENO) >= 0;
     (void)close(saved);
     Test_Check(restored, "stderr is restored");
@@ -233,7 +234,7 @@ static void second_of_frames(uint64_t *clock, uint64_t period, uint64_t first_fr
                "one line a second");
     char more[8];
     Test_Check(fgets(more, sizeof more, capture) == nullptr, "no second line");
-    (void)fclose(capture);
+    Test_Close(capture);
     char *memory = strstr(line, " rss_mib=");
     Test_Check(memory != nullptr, "the line ends with the memory");
     *memory = '\0';

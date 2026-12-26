@@ -8,6 +8,7 @@
 #include "qcommon/com_sha256.h"
 
 #include "fixtures.h"
+#include "../test_text.h"
 
 enum { PAK = 32768, DEX = PAK + 4160, TINY_ROM = 4096 };
 
@@ -212,7 +213,7 @@ static void rejected_roms(const MoTechPackImporter *importer) {
     CHECK(r.candidates_found == 10 && r.rejected_count == 10 && !r.installed_count && !r.io_error);
     for (size_t i = 0; i < r.rejected_count; ++i) {
         CHECK(r.rejected[i].reason[0] && exists(r.rejected[i].rejected_path));
-        (void)snprintf(name, sizeof name, "roms/%s", r.rejected[i].filename);
+        Test_Text(name, sizeof name, "roms/%s", r.rejected[i].filename);
         CHECK(!has(user, name));
     }
     const InstInboxRejected *huge = rejection(&r, "huge.rom");
@@ -229,7 +230,7 @@ static void more_than_reported(const MoTechPackImporter *importer) {
     user_folder(user, "many");
     const int files = INST_INBOX_MAX_ITEMS + 3;
     for (int i = 0; i < files; ++i) {
-        (void)snprintf(name, sizeof name, "roms/junk%02d.z64", i);
+        Test_Text(name, sizeof name, "roms/junk%02d.z64", i);
         drop(user, name, "junk", 4);
     }
     CHECK(inst_inbox_process(user, importer, 1, nullptr, nullptr, &r) == 0);
@@ -263,8 +264,8 @@ static void install(const MoTechPackImporter *importer, const uint8_t rom[TINY_R
 static bool yes(const char *path, char *id, size_t id_cap, char *label, size_t label_cap, char *err,
                 size_t err_cap, void *ctx) {
     (void)path, (void)err, (void)err_cap, (void)ctx;
-    (void)snprintf(id, id_cap, "fake");
-    (void)snprintf(label, label_cap, "Fake");
+    Test_Text(id, id_cap, "fake");
+    Test_Text(label, label_cap, "Fake");
     return true;
 }
 
@@ -272,19 +273,19 @@ static int extract(const char *src, const char *user, InstImportProgressFn cb, v
                    char *out, size_t out_cap, char *err, size_t err_cap, void *ctx) {
     (void)src, (void)cb, (void)cb_ctx;
     if (*(const int *)ctx == 0) {
-        (void)snprintf(err, err_cap, "disk full");
+        Test_Text(err, err_cap, "disk full");
         return -1;
     }
     char path[FIXTURE_PATH];
     join_path(path, user, "games/fake/fake.pk3");
     write_file(path, "bad", 3);
-    (void)snprintf(out, out_cap, "%s", path);
+    Test_Text(out, out_cap, "%s", path);
     return 0;
 }
 
 static int verify(const char *pk3, char *id, size_t id_cap, char *err, size_t err_cap, void *ctx) {
     (void)pk3, (void)id, (void)id_cap, (void)ctx;
-    (void)snprintf(err, err_cap, "bad checksum");
+    Test_Text(err, err_cap, "bad checksum");
     return -1;
 }
 
@@ -307,7 +308,7 @@ int main(int argc, char **argv) {
     CHECK(argc == 2);
     remove_work(argv[1]);
     CHECK(mkdir(argv[1], 0755) == 0);
-    (void)snprintf(g_work, sizeof g_work, "%s", argv[1]);
+    Test_Text(g_work, sizeof g_work, "%s", argv[1]);
 
     static uint8_t rom[TINY_ROM];
     static char sha1[41], sha256[65];

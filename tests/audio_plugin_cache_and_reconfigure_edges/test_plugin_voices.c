@@ -12,6 +12,7 @@
 #include "check.h"
 #include "edge_host.h"
 #include "motech/status.h"
+#include "../test_text.h"
 
 constexpr size_t BLOCK = 512;
 
@@ -249,7 +250,7 @@ static void run(const char *line, const char *expected) {
 
 static void run_failure(const char *line, const char *name, int status) {
     char expected[96];
-    (void)snprintf(expected, sizeof expected, "%s: %s", name, motech_status_name(status));
+    Test_Text(expected, sizeof expected, "%s: %s", name, motech_status_name(status));
     run(line, expected);
 }
 

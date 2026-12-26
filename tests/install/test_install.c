@@ -61,7 +61,7 @@ static void spit(const char *file, const char *text) {
 
 static InstRomClass load(const char *kind, InstRom *rom) {
     char name[64];
-    (void)snprintf(name, sizeof name, "%s.z64", kind);
+    snprintf(name, sizeof name, "%s.z64", kind);
     return inst_rom_load(rom, &inst_game, path(fixtures, name));
 }
 
@@ -624,9 +624,9 @@ static void fixture_media(uint8_t *bytes) {
 
 static void legacy_media(const InstGame *game, const InstRom *rom, const InstPack *pack, const char *stage) {
     char user[INST_PATH], base[INST_PATH], old[INST_PATH], text[4096], error[512];
-    (void)snprintf(user, sizeof user, "%s", path(work, "old-profile"));
-    (void)snprintf(base, sizeof base, "%s", path(work, "new-base"));
-    (void)snprintf(old, sizeof old, "%s", path(user, "packs/us-rev1"));
+    snprintf(user, sizeof user, "%s", path(work, "old-profile"));
+    snprintf(base, sizeof base, "%s", path(work, "new-base"));
+    snprintf(old, sizeof old, "%s", path(user, "packs/us-rev1"));
     Test_Check(!inst_user_prepare(user) && !mkdir(path(user, "packs"), 0755) && !mkdir(old, 0755),
                "legacy profile");
     spit(path(user, "packs/ROMS"), "us-rev1\n");
@@ -635,7 +635,7 @@ static void legacy_media(const InstGame *game, const InstRom *rom, const InstPac
     InstManifest manifest;
     Test_Check(!inst_manifest_parse((char *)input, &manifest), "read source manifest");
     free(input);
-    (void)snprintf(manifest.extracted, sizeof manifest.extracted, "%s", "ragewars-us-rev1-pack-6");
+    snprintf(manifest.extracted, sizeof manifest.extracted, "%s", "ragewars-us-rev1-pack-6");
     InstPackSlice slices[INST_MAX_FILES];
     for (size_t i = 0; i < manifest.file_count; ++i) {
         slices[i].name = manifest.files[i].path;
@@ -645,7 +645,7 @@ static void legacy_media(const InstGame *game, const InstRom *rom, const InstPac
     Test_Check(!inst_pack_extract_slices(rom, old, slices, manifest.file_count, files), "legacy flat pack");
     /* a flat pack's digests are those of the whole slices, whatever the files of the source pack leave out of theirs */
     for (size_t i = 0; i < manifest.file_count; ++i)
-        (void)snprintf(manifest.files[i].sha256, sizeof manifest.files[i].sha256, "%s", files[i].sha256);
+        snprintf(manifest.files[i].sha256, sizeof manifest.files[i].sha256, "%s", files[i].sha256);
     Test_Check(inst_manifest_format(&manifest, text, sizeof text), "legacy flat manifest");
     spit(path(old, "pack.json"), text);
     /* A flat pack of an earlier format holds none of the Wave 2 media folders, so a retained copy cannot be made of it.
@@ -695,13 +695,13 @@ static void old_pk3_refused(const InstGame *game) {
     };
     static InstManifest manifest;
     char pk3[INST_PATH], text[1024], error[256];
-    (void)snprintf(pk3, sizeof pk3, "%s", path(work, "version.pk3"));
+    snprintf(pk3, sizeof pk3, "%s", path(work, "version.pk3"));
     for (size_t i = 0; i < sizeof cases / sizeof cases[0]; ++i) {
         manifest = (InstManifest){.format = INST_FORMAT};
-        (void)snprintf(manifest.game, sizeof manifest.game, "%s", game->game);
-        (void)snprintf(manifest.dump, sizeof manifest.dump, "%s", game->dumps->id);
-        (void)snprintf(manifest.dump_sha256, sizeof manifest.dump_sha256, "%s", game->dumps->sha256);
-        (void)snprintf(manifest.extracted, sizeof manifest.extracted, "%s", cases[i].line);
+        snprintf(manifest.game, sizeof manifest.game, "%s", game->game);
+        snprintf(manifest.dump, sizeof manifest.dump, "%s", game->dumps->id);
+        snprintf(manifest.dump_sha256, sizeof manifest.dump_sha256, "%s", game->dumps->sha256);
+        snprintf(manifest.extracted, sizeof manifest.extracted, "%s", cases[i].line);
         const size_t length = inst_manifest_format(&manifest, text, sizeof text);
         InstZipWriter *writer = inst_zip_writer_create(pk3, error, sizeof error);
         Test_Check(length && writer && !inst_zip_writer_add(writer, INST_PACK_FILE, text, length) &&
@@ -716,7 +716,7 @@ static void extracted_slices(void) {
     InstRom rom;
     Test_Check(load("good", &rom) == INST_ROM_SUPPORTED, "fixture cart");
     char stage[INST_PATH];
-    (void)snprintf(stage, sizeof stage, "%s", path(work, "slices"));
+    snprintf(stage, sizeof stage, "%s", path(work, "slices"));
     Test_Check(!mkdir(stage, 0755), "private pack stage");
     InstFile files[2];
     const InstPackSlice invalid[] = {{"data", 0, 4}, {"invalid", rom.size, 1}};
@@ -764,8 +764,8 @@ static void extracted_slices(void) {
     char hash[65];
     Com_SHA256(rom.bytes, rom.size, hash);
     dump.sha256 = hash;
-    (void)snprintf(rom.sha256, sizeof rom.sha256, "%s", hash);
-    (void)snprintf(stage, sizeof stage, "%s", path(work, "ragewars-pack"));
+    snprintf(rom.sha256, sizeof rom.sha256, "%s", hash);
+    snprintf(stage, sizeof stage, "%s", path(work, "ragewars-pack"));
     Test_Check(!mkdir(stage, 0755) && !inst_ragewars_pack_stage(&game, &rom, stage),
                "stage the US v1.1 recipe and write its manifest");
     pack = inst_ragewars_pack_open(&game, stage);
@@ -784,7 +784,7 @@ static void extracted_slices(void) {
                "the live archive starts at its canonical offset");
 #ifndef _WIN32
     char retained[INST_PATH];
-    (void)snprintf(retained, sizeof retained, "%s", path(work, "ragewars-retained"));
+    snprintf(retained, sizeof retained, "%s", path(work, "ragewars-retained"));
     Test_Check(!mkdir(retained, 0755) && !inst_ragewars_pack_retain(pack, stage, retained),
                "retain a verified pack in a private replacement generation");
     InstPack *copy = inst_ragewars_pack_open(&game, retained);
@@ -891,7 +891,7 @@ static void de_widget_pages(void) {
         uint8_t *damaged_size = image + PAGE_DIRECTORY + (size_t)page * 12 + 7;
         *damaged_size ^= 1U;
         char name[64];
-        (void)snprintf(name, sizeof name, "reject invalid bounds in German page %u", page);
+        snprintf(name, sizeof name, "reject invalid bounds in German page %u", page);
         Test_Check(!inst_test_map_de_widgets(image, CART_BYTES), name);
         *damaged_size ^= 1U;
     }
@@ -906,7 +906,7 @@ static void de_widget_pages(void) {
                       ((unsigned)record[14] << 8U | record[15]) == widgets[i].kind;
         }
         char name[64];
-        (void)snprintf(name, sizeof name, "German page %u keeps its expected widget roles", page);
+        snprintf(name, sizeof name, "German page %u keeps its expected widget roles", page);
         Test_Check(matches, name);
     }
     free(image);
@@ -931,7 +931,7 @@ static void eu_widget_pages(void) {
         uint8_t *damaged_size = image + PAGE_DIRECTORY + (size_t)page * 12 + 7;
         *damaged_size ^= 1U;
         char name[64];
-        (void)snprintf(name, sizeof name, "reject invalid bounds in European page %u", page);
+        snprintf(name, sizeof name, "reject invalid bounds in European page %u", page);
         Test_Check(!inst_test_map_eu_widgets(image, CART_BYTES), name);
         *damaged_size ^= 1U;
     }
@@ -964,7 +964,7 @@ static void eu_x_widget_pages(void) {
         uint8_t *damaged_size = image + PAGE_DIRECTORY + (size_t)page * 12 + 7;
         *damaged_size ^= 1U;
         char name[72];
-        (void)snprintf(name, sizeof name, "reject invalid bounds in multilingual page %u", page);
+        snprintf(name, sizeof name, "reject invalid bounds in multilingual page %u", page);
         Test_Check(!inst_test_map_eu_x_widgets(image, CART_BYTES), name);
         *damaged_size ^= 1U;
     }
@@ -979,7 +979,7 @@ static void eu_x_widget_pages(void) {
                       ((unsigned)record[14] << 8U | record[15]) == widgets[i].kind;
         }
         char name[72];
-        (void)snprintf(name, sizeof name, "multilingual page %u keeps its expected widget roles", page);
+        snprintf(name, sizeof name, "multilingual page %u keeps its expected widget roles", page);
         Test_Check(matches, name);
     }
     free(image);
@@ -1006,7 +1006,7 @@ static void eu_x_baked_menu_ids(void) {
             for (size_t i = 0; i < sizeof widgets / sizeof widgets[0]; i++)
                 found += widgets[i].page == 7 && widgets[i].after == characters[player][word];
             char name[96];
-            (void)snprintf(name, sizeof name, "character selection player %u word %u resolves once", player, word);
+            snprintf(name, sizeof name, "character selection player %u word %u resolves once", player, word);
             Test_Check(found == 1, name);
         }
     }
@@ -1022,7 +1022,7 @@ static void eu_x_baked_menu_ids(void) {
         for (size_t i = 0; i < sizeof widgets / sizeof widgets[0]; i++)
             found += widgets[i].page == lookups[row].page && widgets[i].after == lookups[row].id;
         char name[96];
-        (void)snprintf(name, sizeof name, "page %u id %u resolves %u times", (unsigned)lookups[row].page,
+        snprintf(name, sizeof name, "page %u id %u resolves %u times", (unsigned)lookups[row].page,
                  (unsigned)lookups[row].id, (unsigned)lookups[row].count);
         Test_Check(found == lookups[row].count, name);
     }
@@ -1032,7 +1032,7 @@ static void eu_x_baked_menu_ids(void) {
         for (size_t i = 0; i < sizeof widgets / sizeof widgets[0]; i++)
             found += widgets[i].page == 19 && widgets[i].after == frame[id] && widgets[i].kind == 1;
         char name[96];
-        (void)snprintf(name, sizeof name, "pak profile frame %u resolves once", (unsigned)frame[id]);
+        snprintf(name, sizeof name, "pak profile frame %u resolves once", (unsigned)frame[id]);
         Test_Check(found == 1, name);
     }
     /* Every repeated EU-X id on the pak profile page must map to the same US role across
@@ -1147,7 +1147,7 @@ static void cart_plan(void) {
 /* The layout of unpacked assets (packaging/native/inst_layout.h): F/packs/<id>/ per ROM and the record F/packs/ROMS. */
 static const char *layout_user(const char *name) {
     static char kept[INST_PATH]; /* path() results are recycled after eight calls */
-    (void)snprintf(kept, sizeof kept, "%s", path(work, name));
+    snprintf(kept, sizeof kept, "%s", path(work, name));
     Test_Check(!inst_user_prepare(kept), "user tree for the layout");
     spit(path(kept, "controller-pak.mpk"), "controller data");
     spit(path(kept, "config.cfg"), "saved setting");
@@ -1170,16 +1170,16 @@ static void layout_user_files_kept(const char *user, const char *what) {
 
 static void layout_stub(const char *user, const char *leaf) {
     char folder[INST_PATH];
-    (void)snprintf(folder, sizeof folder, "%s", path(user, "packs"));
+    snprintf(folder, sizeof folder, "%s", path(user, "packs"));
     (void)mkdir(folder, 0755);
-    (void)snprintf(folder, sizeof folder, "%s", path(path(user, "packs"), leaf));
+    snprintf(folder, sizeof folder, "%s", path(path(user, "packs"), leaf));
     Test_Check(!mkdir(folder, 0755), "a stub folder");
     spit(path(folder, "ID"), "stub");
 }
 
 static void program_layout(void) {
     char install[INST_PATH], base[INST_PATH];
-    (void)snprintf(install, sizeof install, "%s", path(work, "Program Files/MonkeyWars"));
+    snprintf(install, sizeof install, "%s", path(work, "Program Files/MonkeyWars"));
     Test_Check(!inst_program_base(base, sizeof base, install, false) && access(base, F_OK),
                "probing a program does not create its asset tree");
     Test_Check(!inst_program_base(base, sizeof base, install, true) &&
@@ -1330,7 +1330,7 @@ static void manifest(void) {
 static void user_tree(void) {
     char out[INST_PATH];
     char prog[INST_PATH];
-    (void)snprintf(prog, sizeof prog, "%s", path(work, "prog"));
+    snprintf(prog, sizeof prog, "%s", path(work, "prog"));
     mkdir(prog, 0755);
     Test_Check(!inst_user_dir(out, sizeof out, "/x/y/", "/pref/") && !strcmp(out, "/x/y"), "--user-dir wins");
     Test_Check(!inst_user_dir(out, sizeof out, "C:\\Users\\mo\\AppData\\Roaming\\monkeywars\\", "/pref/") &&
@@ -1358,7 +1358,7 @@ static void user_tree(void) {
         const char *prev_rl = getenv("RECOMPLAUNCHER_DATA");
         char saved_rl[INST_PATH] = "";
         if (prev_rl)
-            (void)snprintf(saved_rl, sizeof saved_rl, "%s", prev_rl);
+            snprintf(saved_rl, sizeof saved_rl, "%s", prev_rl);
 #ifdef _WIN32
         _putenv_s("RECOMPLAUNCHER_DATA", "C:\\Launcher\\MonkeyWars\\data\\");
 #else
@@ -1408,8 +1408,8 @@ static void user_tree(void) {
     ShimmyPaths paths;
 #ifdef _WIN32
     char exp_user[INST_PATH], exp_crash[INST_PATH];
-    (void)snprintf(exp_user, sizeof exp_user, "%s\\user", prog);
-    (void)snprintf(exp_crash, sizeof exp_crash, "%s\\user\\crashes", prog);
+    snprintf(exp_user, sizeof exp_user, "%s\\user", prog);
+    snprintf(exp_crash, sizeof exp_crash, "%s\\user\\crashes", prog);
     Test_Check(shimmy_paths_resolve_with(inst_shimmy_game(), prog, &env, &paths, err, sizeof err) &&
                    paths.mode == SHIMMY_INSTALL_STANDARD &&
                    !strcmp(paths.user_dir, "C:\\Users\\player\\AppData\\Local\\monkeywars") &&
@@ -1432,13 +1432,13 @@ static void user_tree(void) {
                "portable.txt keeps user data and crash reports in <prog>/user");
 #endif
     char user[INST_PATH];
-    (void)snprintf(user, sizeof user, "%s", path(work, "deep/user/tree"));
+    snprintf(user, sizeof user, "%s", path(work, "deep/user/tree"));
     Test_Check(!inst_user_prepare(user) && !access(path(user, "saves"), F_OK) &&
                    !access(path(user, "config"), F_OK) && !access(path(user, "logs"), F_OK) &&
                    !access(path(user, "cache"), F_OK),
                "user tree created including cache");
     char logs[INST_PATH];
-    (void)snprintf(logs, sizeof logs, "%s", path(user, "logs"));
+    snprintf(logs, sizeof logs, "%s", path(user, "logs"));
     for (int i = 0; i < 8; i++) {
         inst_log_rotate(logs, "game", 5);
         spit(path(logs, "game.log"), "x");
@@ -1450,12 +1450,12 @@ static void user_tree(void) {
 /* Retired legacy base/ layouts report older version until a fresh .pk3 is extracted. */
 static void legacy(void) {
     char user[INST_PATH], dir[INST_PATH];
-    (void)snprintf(user, sizeof user, "%s", path(work, "legacy"));
+    snprintf(user, sizeof user, "%s", path(work, "legacy"));
     Test_Check(!inst_user_prepare(user), "legacy user tree");
     InstRom rom;
     Test_Check(load("good", &rom) == INST_ROM_SUPPORTED, "good fixture");
     char err[512] = "";
-    (void)snprintf(dir, sizeof dir, "%s", path(user, "base"));
+    snprintf(dir, sizeof dir, "%s", path(user, "base"));
     Test_Check(!mkdir(dir, 0755), "legacy base directory");
     InstAssets a;
     /* A legacy <user>/base/pack.json with no .pk3 reports older format. */
@@ -1487,11 +1487,11 @@ static void legacy(void) {
 /* fs_game: validates mod directory existence alongside the verified .pk3 pack. */
 static void mods(void) {
     char user[INST_PATH];
-    (void)snprintf(user, sizeof user, "%s", path(work, "legacy"));
+    snprintf(user, sizeof user, "%s", path(work, "legacy"));
     InstAssets a;
     char base_cart[INST_PATH];
     Test_Check(inst_assets_check(&a, &inst_game, user, NULL) == INST_ASSETS_OK, "base pack");
-    (void)snprintf(base_cart, sizeof base_cart, "%s", a.cart);
+    snprintf(base_cart, sizeof base_cart, "%s", a.cart);
     Test_Check(!mkdir(path(user, "mods/hack"), 0755), "mod directory");
     Test_Check(!inst_set_fs_game("hack"), "a valid mod name");
     Test_Check(inst_assets_check(&a, &inst_game, user, NULL) == INST_ASSETS_OK &&
@@ -1510,7 +1510,7 @@ static void mods(void) {
 
 static void assets(void) {
     char user[INST_PATH];
-    (void)snprintf(user, sizeof user, "%s", path(work, "user"));
+    snprintf(user, sizeof user, "%s", path(work, "user"));
     Test_Check(!inst_user_prepare(user), "user tree");
     InstAssets a;
     Test_Check(inst_assets_check(&a, &inst_game, user, NULL) == INST_ASSETS_MISSING,
@@ -1548,8 +1548,8 @@ static void assets(void) {
                "damage found");
     /* predistributed: a valid .pk3 under <prog>/games/<game> serves a user tree with no packs */
     char prog[INST_PATH], empty_user[INST_PATH];
-    (void)snprintf(prog, sizeof prog, "%s", path(work, "prog2"));
-    (void)snprintf(empty_user, sizeof empty_user, "%s", path(work, "empty_user"));
+    snprintf(prog, sizeof prog, "%s", path(work, "prog2"));
+    snprintf(empty_user, sizeof empty_user, "%s", path(work, "empty_user"));
     Test_Check(!inst_user_prepare(prog) && !inst_user_prepare(empty_user), "prog and empty user trees");
     Test_Check(!inst_assets_extract(&inst_game, prog, &rom, NULL, err, sizeof err), err);
     Test_Check(inst_assets_check(&a, &inst_game, empty_user, prog) == INST_ASSETS_OK && a.predistributed,
@@ -2159,7 +2159,7 @@ static void shimmy_setup(void) {
 
     char err[1024] = "";
     char dir[INST_PATH];
-    (void)snprintf(dir, sizeof dir, "%s", path(work, "setup-install"));
+    snprintf(dir, sizeof dir, "%s", path(work, "setup-install"));
     Test_Check(shimmy_desktop_mkdir_p(dir, err, sizeof err), err);
     char binary[INST_PATH];
     Test_Check(shimmy_desktop_clean_binary_path(&desc, dir, binary, sizeof binary), "clean binary path");

@@ -37,6 +37,7 @@
 #include "ui/screens/players_state.h"
 #include "ui/tests/ui_test_pack.h"
 #include "ui/ui_screen.h"
+#include "../test_text.h"
 
 enum { DEFS_MAX = 64, BOXES = 384, LOG_MAX = 1024, CREDIT_LINES = 100, SETTLE_TICKS = 400 };
 enum { PAGE_OPTIONS = 20001, PAGE_VIDEO = 20002, PAGE_CHEATS = 20032, PAGE_SOUND = 20028 };
@@ -113,7 +114,7 @@ static const char *credits_line(int index) {
     static char lines[CREDIT_LINES][16];
     if (index < 0 || index >= CREDIT_LINES)
         return nullptr;
-    (void)snprintf(lines[index], sizeof lines[index], "  LINE %d", index);
+    Test_Text(lines[index], sizeof lines[index], "  LINE %d", index);
     return lines[index];
 }
 
@@ -159,8 +160,8 @@ static void setup(void) {
     TEST_CHECK(test_audio_table_open(cvars()) == MOTECH_OK);
     bind_rows();
     s_machine = (OptOutputs){.monitor_count = 2, .display_w = 2560, .display_h = 1440};
-    (void)snprintf(s_machine.monitor[0], sizeof s_machine.monitor[0], "Panel One");
-    (void)snprintf(s_machine.monitor[1], sizeof s_machine.monitor[1], "Panel Two");
+    Test_Text(s_machine.monitor[0], sizeof s_machine.monitor[0], "Panel One");
+    Test_Text(s_machine.monitor[1], sizeof s_machine.monitor[1], "Panel Two");
     UI_ScreensOptions();
     UI_ScreensPause();
     UI_ScreensPlayers();
@@ -259,13 +260,13 @@ static void rows_tables(void) {
 /** Tells whether a row's cvar holds exactly a whole number. */
 static bool holds(const OptRow *row, int number) {
     char want[32];
-    (void)snprintf(want, sizeof want, "%d", number);
+    Test_Text(want, sizeof want, "%d", number);
     return !strcmp(cvar_text(row->cvar), want);
 }
 
 static void clamp_range(const OptRow *row) {
     char text[32];
-    (void)snprintf(text, sizeof text, "%d", row->min);
+    Test_Text(text, sizeof text, "%d", row->min);
     cvar_put(row->cvar, text);
     TEST_CHECK(Options_RowAdjust(row, -1) == MOTECH_OK && holds(row, row->min));
     TEST_CHECK(Options_RowLevel(row) == 0.0f);
@@ -569,7 +570,7 @@ static void bind_seats(void) {
     }
     for (int seat = 0; seat < IN_PLAYERS; ++seat) {
         char key[8];
-        (void)snprintf(key, sizeof key, "pad%d", 2 + seat);
+        Test_Text(key, sizeof key, "pad%d", 2 + seat);
         TEST_CHECK(UI_BindingCapture(seat, IN_ACT_L, nullptr));
         /* A press that stands for the menu of a seat is swallowed and ends nothing. */
         pad_event(IN_PAD_MENU_SEAT + seat, 2 + seat, 1.0f);

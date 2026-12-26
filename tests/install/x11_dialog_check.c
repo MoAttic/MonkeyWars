@@ -143,7 +143,7 @@ static char *read_entire_file(const char *path, size_t *out_size) {
     size_t n = 0;
     if (buf)
         n = fread(buf, 1, (size_t)sz, f);
-    (void)fclose(f);
+    fclose(f);
     if (buf && out_size)
         *out_size = n;
     return buf;
@@ -326,7 +326,7 @@ static int start_xvfb(const char *work_dir, char *display_out, size_t display_ca
             (void)close(log_fd);
         }
         char fd_str[32];
-        (void)snprintf(fd_str, sizeof fd_str, "%d", pfd[1]);
+        snprintf(fd_str, sizeof fd_str, "%d", pfd[1]);
         (void)execlp("Xvfb", "Xvfb", "-displayfd", fd_str, "-screen", "0", "1024x768x24", "-nolisten",
                      "tcp", "-noreset", (char *)NULL);
         _exit(errno == ENOENT ? 127 : 126);
@@ -651,7 +651,7 @@ static bool run_crash_case(const Session *x, const char *case_name, const char *
     (void)close(eof_pipe[1]); /* Immediate EOF so the crash helper proceeds right to the report dialog. */
 
     char fd_str[32];
-    (void)snprintf(fd_str, sizeof fd_str, "%d", eof_pipe[0]);
+    snprintf(fd_str, sizeof fd_str, "%d", eof_pipe[0]);
     char helper[] = "--shimmy-crash-helper";
     char *argv[] = {game_bin, helper, fd_str, crash_dir, NULL};
     const DialogCase c = {.name = case_name,

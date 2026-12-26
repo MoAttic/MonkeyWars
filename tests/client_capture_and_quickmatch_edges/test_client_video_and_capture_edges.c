@@ -7,6 +7,7 @@
 #include "client/cl_resolution.h"
 #include "game/include/PORT/CAPTURE.H"
 #include "test_check.h"
+#include "../test_text.h"
 #include <float.h>
 #include <limits.h>
 #include <stdio.h>
@@ -63,8 +64,8 @@ static void window_sizes(void) {
     for (size_t i = 0; i < COUNT(sizes); ++i) {
         const CL_Resolution odd = {sizes[i][0], sizes[i][1], CL_WIN_WINDOWED, 1, CL_ASPECT_21_9};
         char width[16], height[16];
-        (void)snprintf(width, sizeof width, "%d", odd.width);
-        (void)snprintf(height, sizeof height, "%d", odd.height);
+        Test_Text(width, sizeof width, "%d", odd.width);
+        Test_Text(height, sizeof height, "%d", odd.height);
         Test_Check(CL_ResolutionApply(&settings, &odd), "an odd size applies");
         Test_Check(strcmp(cvar(engine, "r_windowWidth"), width) == 0 &&
                        strcmp(cvar(engine, "r_windowHeight"), height) == 0,
@@ -161,7 +162,7 @@ static void refresh_rates(void) {
     static const uint32_t outside[] = {0, 1, 100001, 1000000, UINT32_MAX};
     for (size_t i = 0; i < COUNT(outside); ++i) {
         const CL_Presentation p = {.cap_policy = CL_CAP_FIXED, .cap_hz = outside[i]};
-        (void)snprintf(value, sizeof value, "stale");
+        Test_Text(value, sizeof value, "stale");
         Test_Check(!CL_FramerateFormatCap(&p, value, sizeof value) && value[0] == '\0',
                    "no text past the limits");
     }
@@ -232,7 +233,7 @@ static bool save_fails;
 
 static bool save_still(const char *path) {
     ++saves;
-    (void)snprintf(last_path, sizeof last_path, "%s", path);
+    Test_Text(last_path, sizeof last_path, "%s", path);
     return !save_fails;
 }
 

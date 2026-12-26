@@ -50,6 +50,7 @@
 #include "ui/ui_screen.h"
 #include "ui/ui_text.h"
 #include "ui_test_pack.h"
+#include "../test_text.h"
 
 enum { RUNS = 3, CELL_W = 4, CELL_H = 8, IMAGES_SEEN = 512, BOXES = MWUI_HIT_MAX_BOXES };
 
@@ -707,7 +708,7 @@ static void run_console(void) {
         if (step == 2) {
             for (int i = 0; i < 40; ++i) {
                 char line[64];
-                (void)snprintf(line, sizeof line, "log line %d of the Console", i * 37);
+                Test_Text(line, sizeof line, "log line %d of the Console", i * 37);
                 motech_console_print(console, line);
             }
             motech_console_input_text(console, "bind k \"+attack\"");
@@ -1260,8 +1261,8 @@ void G_ResultsSnapshot(ResultsView *view) {
     view->seat[0].portrait = RESULTS_PORTRAIT_FIRST;
     view->seat[0].team = RESULTS_TEAM_NONE;
     view->can_save = 1;
-    (void)snprintf(view->seat[0].name, sizeof view->seat[0].name, "PLAYER 1");
-    (void)snprintf(view->level, sizeof view->level, "LEVEL");
+    Test_Text(view->seat[0].name, sizeof view->seat[0].name, "PLAYER 1");
+    Test_Text(view->level, sizeof view->level, "LEVEL");
 }
 
 void G_SelectSnapshot(int owner, UI_SelectState *state) {
@@ -1336,7 +1337,7 @@ static const Scenario k_scenarios[] = {
 static Result run_child(const Scenario *scenario, int run) {
     int pipes[2];
     Test_Check(pipe(pipes) == 0, "pipe");
-    (void)fflush(nullptr);
+    Test_Flush(nullptr);
     const pid_t pid = fork();
     Test_Check(pid >= 0, "fork");
     if (pid == 0) {
@@ -1346,7 +1347,7 @@ static Result run_child(const Scenario *scenario, int run) {
         g_result = (Result){.digest = 0xcbf29ce484222325ULL};
         scenario->run();
         const bool sent = write(pipes[1], &g_result, sizeof g_result) == (ssize_t)sizeof g_result;
-        (void)fflush(nullptr);
+        Test_Flush(nullptr);
         _exit(sent ? EXIT_SUCCESS : EXIT_FAILURE);
     }
     (void)close(pipes[1]);

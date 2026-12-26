@@ -5,6 +5,7 @@
 #include "packaging/native/inst_glb.h"
 #include "packaging/native/inst_model.h"
 #include "packaging/native/inst_model_uv.h"
+#include "../test_text.h"
 
 #include <errno.h>
 #include <float.h>
@@ -683,7 +684,7 @@ static void writer_counts(void) {
     refused(&t, "a path with no end");
     const char *const bad[] = {"a\"b", "a\\b", "a\nb", "\x01"};
     for (size_t i = 0; i < 4; ++i) {
-        (void)snprintf(images[1], sizeof images[1], "%s", bad[i]);
+        Test_Text(images[1], sizeof images[1], "%s", bad[i]);
         refused(&t, "a path that needs a JSON escape");
     }
     t.material.images = NULL;

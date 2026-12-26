@@ -17,6 +17,7 @@
 #include "test_audio_table.h"
 #include "ui/screens/options_rows.h"
 #include "ui/ui_screen.h"
+#include "../test_text.h"
 
 enum {
     BOXES = 256,
@@ -46,8 +47,8 @@ static int cheat_is_locked(int index) {
 
 static void outputs(OptOutputs *out) {
     out->monitor_count = 2;
-    (void)snprintf(out->monitor[0], sizeof out->monitor[0], "Panel");
-    (void)snprintf(out->monitor[1], sizeof out->monitor[1], "Projector");
+    Test_Text(out->monitor[0], sizeof out->monitor[0], "Panel");
+    Test_Text(out->monitor[1], sizeof out->monitor[1], "Projector");
     out->display_w = s_width;
     out->display_h = s_height;
 }
@@ -57,7 +58,7 @@ static const char *credits_line(int index) {
     if (index < 0 || index >= CREDIT_LINES) {
         return nullptr;
     }
-    (void)snprintf(line, sizeof line, "NAME %d", index);
+    Test_Text(line, sizeof line, "NAME %d", index);
     return line;
 }
 

@@ -14,6 +14,7 @@
 #include "in_pakfmt.h"
 #include "in_pfs.h"
 #include "in_test_support.h"
+#include "../test_text.h"
 
 static const int hostile[] = {INT_MIN, INT_MIN + 1, -1000000, -33, -32, -1, INT_MAX - 31, INT_MAX};
 enum { HOSTILE = sizeof hostile / sizeof hostile[0] };
@@ -133,7 +134,7 @@ static void wrong_sized_files_leave_the_slot_empty(void) {
     memcpy(bytes, IN_CPAK_DEX_MAGIC, sizeof IN_CPAK_DEX_MAGIC);
     for (size_t i = 0; i < sizeof sizes / sizeof sizes[0]; ++i) {
         char path[32];
-        (void)snprintf(path, sizeof path, "short%zu.mpk", i);
+        Test_Text(path, sizeof path, "short%zu.mpk", i);
         put_file(path, bytes, sizes[i]);
         insert(path);
         TEST_CHECK(!IN_PakPresent(0) && !IN_PakImage(0) &&

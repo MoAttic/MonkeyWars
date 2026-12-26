@@ -4,6 +4,7 @@
  * nothing. */
 #include "client/cl_update_check.h"
 #include "test_check.h"
+#include "../test_text.h"
 #include <SDL3/SDL_mutex.h>
 #include <SDL3/SDL_stdinc.h>
 #include <arpa/inet.h>
@@ -57,12 +58,12 @@ static void versions(void) {
     }
     char package[64], version[64], text[200];
     for (size_t length = 1; length < 70; ++length) {
-        (void)snprintf(text, sizeof text, "p 1.2.3-%.*s", (int)length,
+        Test_Text(text, sizeof text, "p 1.2.3-%.*s", (int)length,
                        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
         Test_Check(Update_ParseVersion(text, package, sizeof package, version, sizeof version) ==
                        (6 + length < 64),
                    "63 bytes of version at most");
-        (void)snprintf(text, sizeof text, "%.*s 1.2.3", (int)length,
+        Test_Text(text, sizeof text, "%.*s 1.2.3", (int)length,
                        "ppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp");
         Test_Check(Update_ParseVersion(text, package, sizeof package, version, sizeof version) ==
                        (length < 64),
@@ -140,7 +141,7 @@ static void server_start(Server *server) {
                    listen(server->listener, 1) == 0 &&
                    getsockname(server->listener, (struct sockaddr *)&address, &size) == 0,
                "listen");
-    (void)snprintf(server->url, sizeof server->url, "http://127.0.0.1:%u/VERSION",
+    Test_Text(server->url, sizeof server->url, "http://127.0.0.1:%u/VERSION",
                    (unsigned)ntohs(address.sin_port));
     Test_Check(pthread_create(&server->thread, NULL, serve, server) == 0, "thread");
 }
@@ -234,7 +235,7 @@ static void http_urls(void) {
     memset(url + 7, 'h', 128);
     url[135] = 0;
     Test_Check(!Update_HttpFetch(NULL, url, 2000, body, sizeof body, &length), "an overlong host");
-    (void)snprintf(url, sizeof url, "http://127.0.0.1:1/");
+    Test_Text(url, sizeof url, "http://127.0.0.1:1/");
     memset(url + strlen(url), 'p', UPDATE_URL);
     url[19 + UPDATE_URL] = 0;
     Test_Check(!Update_HttpFetch(NULL, url, 2000, body, sizeof body, &length), "an overlong path");

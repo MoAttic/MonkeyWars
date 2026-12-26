@@ -18,6 +18,7 @@
 #include "in_plugin.h"
 #include "in_script.h"
 #include "pipeline.h"
+#include "../test_text.h"
 
 enum { PICTURES = 96, PICTURE_HZ = 144, POISON_STACK = 64 * 1024 };
 
@@ -168,7 +169,7 @@ static void poison_memory(int poison) {
 static Report fresh_run(uint64_t hz, Size size, int variant, int poison) {
     int ends[2];
     TEST_CHECK(pipe(ends) == 0);
-    (void)fflush(nullptr);
+    Test_Flush(nullptr);
     const pid_t child = fork();
     TEST_CHECK(child >= 0);
     if (child == 0) {

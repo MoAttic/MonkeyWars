@@ -19,6 +19,7 @@
 #include "ui/tests/ui_test_pack.h"
 #include "ui/ui_console.h"
 #include "ui/ui_cursor.h"
+#include "../test_text.h"
 
 enum { CELL_W = 9, CELL_H = 16, DESIGN_H = 240, TEXT_MAX = 16384, BOXES_MAX = 128 };
 
@@ -214,7 +215,7 @@ static void check_scrollback(const UI_Assets *assets, MoTechConsole *console)
 
     static char filler[3900], wide[4000];
     memset(filler, 'Q', sizeof filler - 1);
-    (void)snprintf(wide, sizeof wide, "HEAD%sFOOT", filler);
+    Test_Text(wide, sizeof wide, "HEAD%sFOOT", filler);
     motech_console_log_clear(console);
     motech_console_print(console, wide);
     show(assets, console, 1337, 777, "an overlong log line draws");
@@ -425,9 +426,9 @@ static void check_frame(void)
     Test_Check(check_wrapped(ConsoleFrame_Wrap(&empty)) == 3, "a panel with no rows wraps");
 
     frame = (ConsoleFrame){.up = true, .portrait = 0, .badges = INT_MAX, .badge = {1, 2, 3, 4, 5}};
-    (void)snprintf(frame.heading, sizeof frame.heading, "HEADING");
-    (void)snprintf(frame.name, sizeof frame.name, "NAME");
-    (void)snprintf(frame.strap, sizeof frame.strap, "STRAP");
+    Test_Text(frame.heading, sizeof frame.heading, "HEADING");
+    Test_Text(frame.name, sizeof frame.name, "NAME");
+    Test_Text(frame.strap, sizeof frame.strap, "STRAP");
     ConsoleFrame_Set(&frame);
     Test_Check(check_wrapped(ConsoleFrame_Wrap(&panel)) == 3 + 1 + CONSOLE_FRAME_BADGES + 4,
                "badges past the bay are not shown");

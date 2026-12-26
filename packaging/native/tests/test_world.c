@@ -481,7 +481,7 @@ static void real_sprites(const uint8_t *world, size_t size, size_t count) {
         free(owned);
     }
     printf("world: %zu sprites of %zu frames through their PNG files and back exactly, %zu not exported\n", exact, frames, bad);
-    (void)fflush(stdout);
+    fflush(stdout);
     Test_Check(exact == count && !bad && frames == 298, "all 69 sprites and 298 frames come back byte for byte");
     Test_Check(sprite_alpha_frames == 23, "the 12 frames of entry 3 and the 11 of entry 2 were checked for alpha");
 }
@@ -523,7 +523,7 @@ static void real_textures(const uint8_t *world, size_t size, size_t count) {
     }
     printf("world: %zu textures decode to %zu RGBA images, %zu empty, by format %zu %zu %zu %zu %zu %zu\n", decoded, images,
            empty, formats[0], formats[1], formats[2], formats[3], formats[4], formats[5]);
-    (void)fflush(stdout);
+    fflush(stdout);
     Test_Check(decoded + empty == count, "every world texture decodes in every frame and palette");
 }
 
@@ -594,7 +594,7 @@ int main(int argc, char **argv) {
     for (unsigned i = 0; i < INST_WORLD_FORMATS; ++i)
         printf(" %u:%zu", i, audit.formats[i]);
     printf(", %zu sprites (%zu read), %zu sprite frames\n", audit.sprites, audit.sprites_read, audit.sprite_frames);
-    (void)fflush(stdout);
+    fflush(stdout);
     Test_Check(audit.textures == 507 && audit.textures_read + audit.textures_empty == 507, "all 507 world textures read");
     Test_Check(audit.sprites == 69 && audit.sprites_read == 69, "all 69 sprites decode");
     real_textures(rom + 0x50f768, 0x7a0ae8 - 0x50f768, audit.textures);
@@ -603,7 +603,7 @@ int main(int argc, char **argv) {
         printf("world: the ROM holds %zu texture resources, %zu in the world slice, by format %zu %zu %zu %zu %zu %zu\n",
                scan.found, scan.in_world, scan.formats[0], scan.formats[1], scan.formats[2], scan.formats[3],
                scan.formats[4], scan.formats[5]);
-        (void)fflush(stdout);
+        fflush(stdout);
         Test_Check(scan.found == audit.textures && scan.in_world == audit.textures,
                    "every texture resource of the ROM is in the world's texture group, which the installer exports");
     }

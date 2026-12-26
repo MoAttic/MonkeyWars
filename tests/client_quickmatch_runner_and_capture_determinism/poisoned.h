@@ -7,6 +7,7 @@
 #define CLIENT_DETERMINISM_POISONED_H
 
 #include "test_check.h"
+#include "../test_text.h"
 #include <stddef.h>
 #include <stdint.h>
 #include <string.h>
@@ -122,12 +123,12 @@ static inline uint64_t Poisoned_Run(Scenario scenario, const Cell *cell, bool wi
     do {
         got = fread(text, 1, sizeof text, log);
         if (!passed)
-            (void)fwrite(text, 1, got, stderr);
+            Test_Check(fwrite(text, 1, got, stderr) == got, "the log is shown");
         else if (with_log)
             Digest_Bytes(&digest, text, got);
     } while (got == sizeof text);
     Test_Check(!ferror(log), "the log reads");
-    (void)fclose(log);
+    Test_Close(log);
     Test_Check(passed, "the scenario passed in its own process");
     return digest.hash;
 }

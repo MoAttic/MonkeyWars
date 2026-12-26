@@ -16,6 +16,7 @@
 #include <math.h>
 
 #include "deep_check.h"
+#include "../test_text.h"
 
 static const float k_hostile[] = {0.0f, -0.0f, -1.0f, NAN, INFINITY, -INFINITY};
 enum { HOSTILE = sizeof k_hostile / sizeof *k_hostile };
@@ -279,7 +280,7 @@ static void tick_lists(void) {
     for (int i = 0; i < COM_TICK_SHOT_MAX; ++i)
         used += (size_t)snprintf(list + used, sizeof list - used, "%s%d", i ? "," : "", i);
     EXPECT(Com_TickTrackParse(list, &track) && track.count == COM_TICK_SHOT_MAX);
-    (void)snprintf(list + used, sizeof list - used, ",108000");
+    Test_Text(list + used, sizeof list - used, ",108000");
     EXPECT(!Com_TickTrackParse(list, &track));
     EXPECT(Com_TickTrackAt(&track, 1) && track.missed == 1);
     EXPECT(!Com_TickTrackAt(&track, 1));

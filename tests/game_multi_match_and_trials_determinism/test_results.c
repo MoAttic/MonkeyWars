@@ -20,6 +20,7 @@
 #include "motech/status.h"
 #include "ui/screens/results_screens.h"
 #include "ui/screens/trials_screens.h"
+#include "../test_text.h"
 
 extern void Player_InitializeProfiles(void);
 extern void G_ResultsRecordMatch(void);
@@ -43,10 +44,10 @@ static void seat_table(ResultsGoal goal, int players) {
         record->character = (s8)i;
         record->rank = (u8)(i % 2);
         record->team = (u8)(i % 3);
-        (void)snprintf((char *)record->name, sizeof record->name, "bot%d", i);
+        Test_Text((char *)record->name, sizeof record->name, "bot%d", i);
         if (i < HUMANS) {
             /* A card player, whose totals accumulate. */
-            (void)snprintf((char *)g_localPlayerProfiles[i].name,
+            Test_Text((char *)g_localPlayerProfiles[i].name,
                            sizeof g_localPlayerProfiles[i].name, "P%d", i);
             g_localPlayerProfiles[i].player = 0;
         }
@@ -67,7 +68,7 @@ static void check_rows(const ResultsView *view, const int *slots, int seats, con
         const int slot = slots[i];
         const Shared_PlayerSettingsRecord *record = &g_gameSettings.playerSettings[slot];
         char name[RESULTS_NAME_CAPACITY];
-        (void)snprintf(name, sizeof name, slot < HUMANS ? "P%d" : "BOT%d", slot);
+        Test_Text(name, sizeof name, slot < HUMANS ? "P%d" : "BOT%d", slot);
         const int objective = view->goal == RESULTS_GOAL_FLAGS      ? record->resultAlternate
                               : view->goal == RESULTS_GOAL_FRAG_TAG ? record->resultScore
                                                                     : 0;

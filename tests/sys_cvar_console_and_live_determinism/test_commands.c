@@ -9,6 +9,7 @@
 #include "sys/sys_options.h"
 
 #include "motech/status.h"
+#include "../test_text.h"
 
 #include <stdio.h>
 
@@ -64,13 +65,13 @@ static bool start_match(void *context, const Com_MatchSpec *spec, char *error, s
 static bool end_match(void *context, char *error, size_t capacity) {
     (void)context;
     ++game.ends;
-    (void)snprintf(error, capacity, "no match in play");
+    Test_Text(error, capacity, "no match in play");
     return false;
 }
 static void capture(void *user, const char *text) {
     (void)user;
     digest_text(&game.digest, text);
-    (void)snprintf(game.last, sizeof game.last, "%s", text);
+    Test_Text(game.last, sizeof game.last, "%s", text);
 }
 static void probe(MoTechConsole *console, void *user, int argc, const char *const *argv) {
     (void)console, (void)user;
@@ -78,7 +79,7 @@ static void probe(MoTechConsole *console, void *user, int argc, const char *cons
     digest_number(&game.digest, (uint64_t)argc);
     for (int i = 0; i < argc; ++i) {
         digest_text(&game.digest, argv[i]);
-        (void)snprintf(game.argv[i], sizeof game.argv[i], "%s", argv[i]);
+        Test_Text(game.argv[i], sizeof game.argv[i], "%s", argv[i]);
     }
 }
 static void squatter(MoTechConsole *console, void *user, int argc, const char *const *argv) {

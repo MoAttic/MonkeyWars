@@ -6,6 +6,7 @@
 #undef main
 
 #include "edge_support.h"
+#include "../test_text.h"
 
 /* ---- Link time stubs. Each one is off until a scenario asks for it. ---- */
 
@@ -28,7 +29,7 @@ EDGE_STUB(InstRomClass, inst_rom_load, InstRom *rom, const InstGame *game, const
         return real_inst_rom_load(rom, game, path);
     *rom = (InstRom){.kind = INST_ROM_NOT_ROM};
     if (!stub_rom_loads) {
-        (void)snprintf(rom->message, sizeof rom->message, "the stub dump changed");
+        Test_Text(rom->message, sizeof rom->message, "the stub dump changed");
         return rom->kind;
     }
     --stub_rom_loads;
@@ -45,7 +46,7 @@ EDGE_STUB(int, inst_assets_extract_pk3, const InstGame *game, const char *user, 
     (void)game, (void)user, (void)rom, (void)progress, (void)out_path, (void)out_cap;
     if (cb)
         cb(0.5f, "Verifying", cb_ctx);
-    (void)snprintf(err, capacity, "stub extraction failed");
+    Test_Text(err, capacity, "stub extraction failed");
     return -1;
 }
 
@@ -77,14 +78,14 @@ EDGE_STUB(void, Sys_TeeStderr, const char *path) {
 EDGE_STUB(bool, Sys_PrepackNotice, const char *title, const char *text, bool error) {
     (void)text, (void)error;
     ++stub_notices;
-    (void)snprintf(stub_notice_title, sizeof stub_notice_title, "%s", title);
+    Test_Text(stub_notice_title, sizeof stub_notice_title, "%s", title);
     return false;
 }
 
 EDGE_STUB(bool, Sys_FirstRunPromptRom, const char *user, const char *notice,
           Sys_FirstRunImportFn import, void *context) {
     (void)user;
-    (void)snprintf(stub_prompt_notice, sizeof stub_prompt_notice, "%s", notice ? notice : "");
+    Test_Text(stub_prompt_notice, sizeof stub_prompt_notice, "%s", notice ? notice : "");
     char err[512] = "";
     return stub_prompt_pick && import(stub_prompt_pick, err, sizeof err, context);
 }
@@ -297,7 +298,7 @@ typedef struct Step {
 
 static int inbox_task(const char *user) {
     static const SysOptions options;
-    (void)snprintf(user_dir, sizeof user_dir, "%s", user);
+    Test_Text(user_dir, sizeof user_dir, "%s", user);
     StartupInboxCtx context = {.options = &options, .base = edge_root, .exit_code = -1};
     return startup_inbox_task(&context) ? 0 : context.exit_code;
 }
@@ -397,7 +398,7 @@ static int inbox_step(void *context) {
 static int import_step(void *context) {
     const Step *step = context;
     char err[512] = "", absent[EDGE_PATH];
-    (void)snprintf(user_dir, sizeof user_dir, "%s", step->user);
+    Test_Text(user_dir, sizeof user_dir, "%s", step->user);
     Test_Check(!first_run_import_cb(step->file, err, sizeof err, nullptr) &&
                    strstr(err, "dump.z64"),
                "a file that is no ROM names itself");

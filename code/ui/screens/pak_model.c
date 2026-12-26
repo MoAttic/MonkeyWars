@@ -356,7 +356,7 @@ int Pak_Load(int slot)
 static void result(PakPage page, const char *text)
 {
     state.return_page = page;
-    (void)snprintf(state.message, sizeof state.message, "%s", text);
+    snprintf(state.message, sizeof state.message, "%s", text);
 }
 
 /**
@@ -470,7 +470,7 @@ static int name_save(void)
     static uint8_t image[IN_CPAK_BYTES];
     uint8_t packet[IN_PAKFMT_PLAYER_BYTES];
     char text[PAK_NAME_BYTES];
-    (void)snprintf(text, sizeof text, "%s", state.name);
+    snprintf(text, sizeof text, "%s", state.name);
     for (int i = (int)strlen(text) - 1; i >= 0 && text[i] == ' '; --i)
         text[i] = 0;
     if (text[0] == 0) {

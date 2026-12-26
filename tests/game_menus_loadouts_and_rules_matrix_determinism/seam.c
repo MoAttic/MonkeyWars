@@ -10,6 +10,7 @@
 
 #include "harness.h"
 #include "sys/sys_engine.h"
+#include "../test_text.h"
 
 enum { STACK_DEPTH = 8, WEAPON_BASE = 1219 };
 
@@ -138,7 +139,7 @@ void *Scene_FindActorDefinition(void *world, s32 kind, s32 character) {
 
 void Scene_CopyLevelName(void *world, s32 level, void *name, s32 capacity) {
     (void)world;
-    (void)snprintf(name, (size_t)capacity, "level %d", (int)level);
+    Test_Text(name, (size_t)capacity, "level %d", (int)level);
 }
 
 /* Only the model kind is kept, so the other parameters go unnamed. */

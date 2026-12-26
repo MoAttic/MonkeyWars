@@ -6,6 +6,7 @@
 #include "motech/cvar.h"
 #include "qcommon/com_matchspec.h"
 #include "test_check.h"
+#include "../test_text.h"
 
 void Test_Match(void);
 
@@ -40,7 +41,10 @@ static void test_parse_refusals(void) {
         "chars=,",
         "chars=19",
         "weapons=22",
-        "weapons=000000000000000000000000000000000000000000000001",
+        /* longer than any seat list entry may be */
+        "weapons=000000000000000000000000000000000000000000000000"
+        "000000000000000000000000000000000000000000000000"
+        "0000000000000000000000000000000000000000000000001",
         "map=1\tmode=1",
     };
     Com_MatchSpec spec, before;
@@ -105,7 +109,7 @@ static void test_lookups(void) {
 
 static void on_output(void *user, const char *text) {
     Capture *capture = user;
-    (void)snprintf(capture->last, sizeof capture->last, "%s", text);
+    Test_Text(capture->last, sizeof capture->last, "%s", text);
 }
 
 static bool on_start(void *context, const Com_MatchSpec *spec, char *err, size_t err_size) {

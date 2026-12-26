@@ -24,6 +24,7 @@
 #include "motech/engine.h"
 #include "test_check.h"
 #include "test_matrix.h"
+#include "../test_text.h"
 
 enum {
     MAX_SCREENS = 96,
@@ -74,9 +75,9 @@ void G_ResultsSnapshot(ResultsView *view) {
     for (int i = 0; i < g_players; ++i) {
         view->seat[i].portrait = RESULTS_PORTRAIT_FIRST;
         view->seat[i].team = RESULTS_TEAM_NONE;
-        (void)snprintf(view->seat[i].name, sizeof view->seat[i].name, "PLAYER %d", i + 1);
+        Test_Text(view->seat[i].name, sizeof view->seat[i].name, "PLAYER %d", i + 1);
     }
-    (void)snprintf(view->level, sizeof view->level, "LEVEL");
+    Test_Text(view->level, sizeof view->level, "LEVEL");
 }
 
 void G_SelectSnapshot(int owner, UI_SelectState *state) {
@@ -136,7 +137,7 @@ __attribute__((format(printf, 2, 3))) static void check(bool ok, const char *for
     char what[200];
     va_list args;
     va_start(args, format);
-    (void)vsnprintf(what, sizeof what, format, args);
+    Test_TextList(what, sizeof what, format, args);
     va_end(args);
     Test_Check(false, what);
 }

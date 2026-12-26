@@ -13,6 +13,7 @@
 #include "digest.h"
 #include "game/include/PORT/CAPTURE.H"
 #include "qcommon/com_rng.h"
+#include "../test_text.h"
 
 static void digest_match(Digest *d, const RunnerMatch *m) {
     const int fields[] = {m->start,   m->humans,     m->bots,      m->level, m->kind,
@@ -302,7 +303,7 @@ static void settings_scenario(Digest *d, unsigned run) {
             const int order = Update_CompareVersions(versions[a], versions[b]);
             digest_u64(d, (uint64_t)((order > 0) - (order < 0)));
             char local[96], newer[64], line[UPDATE_NOTICE];
-            (void)snprintf(local, sizeof local, "monkeywars %s 0000000 2026-01-01\n", versions[a]);
+            Test_Text(local, sizeof local, "monkeywars %s 0000000 2026-01-01\n", versions[a]);
             memset(newer, 0xC3, sizeof newer);
             const UpdateResult result =
                 Update_Check(local, "http://updates.invalid/VERSION", fake_fetch,
@@ -319,9 +320,9 @@ static void settings_scenario(Digest *d, unsigned run) {
 
     for (size_t s = 0; s < SCREEN_SIZES; ++s) {
         char text[16];
-        (void)snprintf(text, sizeof text, "%d", screen_sizes[s].width);
+        Test_Text(text, sizeof text, "%d", screen_sizes[s].width);
         digest_u64(d, CL_ResolutionValidate("r_windowWidth", text));
-        (void)snprintf(text, sizeof text, "%d", screen_sizes[s].height);
+        Test_Text(text, sizeof text, "%d", screen_sizes[s].height);
         digest_u64(d, CL_ResolutionValidate("r_windowHeight", text));
     }
     for (size_t r = 0; r < PICTURE_RATES; ++r) {

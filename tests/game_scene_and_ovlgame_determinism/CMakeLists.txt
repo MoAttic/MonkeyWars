@@ -33,7 +33,8 @@ set_source_files_properties(${units} PROPERTIES
     INCLUDE_DIRECTORIES "${PROJECT_SOURCE_DIR}/code/game/include"
     COMPILE_OPTIONS "-w;${RAGE_ORIGINAL_C_WARNING_FLAGS}")
 set(target test_game_scene_and_ovlgame_determinism)
-add_executable(${target} harness.c stubs.c test_geometry.c test_actors.c test_state.c ${units})
+add_executable(${target} harness.c stubs.c test_geometry.c test_actors.c test_state.c
+    "${PROJECT_SOURCE_DIR}/tests/plain_match/plain_match.c" ${units})
 target_include_directories(${target} PRIVATE "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}/tests")
 target_compile_definitions(${target} PRIVATE NON_MATCHING VERSION_US_REV1 _LANGUAGE_C)
 # The game headers are older C than the test's own units. The unused parts of the real units are dropped with their

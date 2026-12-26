@@ -22,6 +22,7 @@
 #include "qcommon/com_threads.h"
 #include "sys/sys_jobs.h"
 #include "test_check.h"
+#include "../test_text.h"
 
 #if defined(__has_feature)
 #if __has_feature(address_sanitizer)
@@ -44,7 +45,7 @@ static int s_waits;
 _Noreturn void G_Fatal(const char *format, ...) {
     va_list args;
     va_start(args, format);
-    (void)vsnprintf(s_stopText, sizeof s_stopText, format, args);
+    Test_TextList(s_stopText, sizeof s_stopText, format, args);
     va_end(args);
     longjmp(s_stop, 1);
 }
@@ -80,7 +81,7 @@ int Pack_LevelOpen(MoTechVfs *vfs, uint32_t id, Pack_Level *out) {
     CHECK(out->sections != NULL);
     for (int i = 0; i < LEVELS; i++) {
         Pack_LevelSectionData *section = &out->sections[out->section_count++];
-        (void)snprintf(section->name, sizeof section->name, "%s", Cache_LevelSectionName(i));
+        Test_Text(section->name, sizeof section->name, "%s", Cache_LevelSectionName(i));
         section->size = level_section_size(id, i);
         section->bytes = malloc(section->size);
         CHECK(section->bytes != NULL);
@@ -147,15 +148,15 @@ int LevelRoot_Extend(MoTechVfs *vfs, int group, void **bytes, size_t *size, char
 static void write_root_tree(const char *root) {
     char path[256];
     unsigned char bytes[64];
-    (void)snprintf(path, sizeof path, "%s/data", root);
+    Test_Text(path, sizeof path, "%s/data", root);
     CHECK(mkdir(path, 0700) == 0);
-    (void)snprintf(path, sizeof path, "%s/data/world", root);
+    Test_Text(path, sizeof path, "%s/data/world", root);
     CHECK(mkdir(path, 0700) == 0);
     for (int i = 0; i < ROOTS; i++) {
         if (Cache_RootSectionName(i) == NULL) {
             continue;
         }
-        (void)snprintf(path, sizeof path, "%s/data/world/%s.bin", root, Cache_RootSectionName(i));
+        Test_Text(path, sizeof path, "%s/data/world/%s.bin", root, Cache_RootSectionName(i));
         memset(bytes, 0x10 + i, sizeof bytes);
         FILE *file = fopen(path, "wb");
         CHECK(file != NULL);

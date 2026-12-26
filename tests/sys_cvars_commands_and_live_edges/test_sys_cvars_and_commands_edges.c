@@ -11,6 +11,7 @@
 #include "sys/sys_cvars.h"
 #include "sys/sys_options.h"
 #include "test_check.h"
+#include "../test_text.h"
 
 #include <limits.h>
 #include <stdint.h>
@@ -25,7 +26,7 @@ static int script_reads;
 
 static void capture(void *user, const char *text) {
     (void)user;
-    (void)snprintf(last_line, sizeof last_line, "%s", text);
+    Test_Text(last_line, sizeof last_line, "%s", text);
 }
 
 static int is_on(int index) {
@@ -79,7 +80,7 @@ static const char *value_of(const MoTechCvarRegistry *cvars, const char *name) {
 /* Offers a value and checks the answer. A refusal leaves the old text. */
 static void offer(MoTechCvarRegistry *cvars, const char *name, const char *value, bool accepted) {
     char before[512];
-    (void)snprintf(before, sizeof before, "%s", value_of(cvars, name));
+    Test_Text(before, sizeof before, "%s", value_of(cvars, name));
     const int status = motech_cvar_set(cvars, name, value);
     Test_Check(status == (accepted ? MOTECH_OK : MOTECH_ERR_INVALID), name);
     Test_Check(!strcmp(value_of(cvars, name), accepted ? value : before), name);
@@ -214,7 +215,7 @@ static void override_capacity(MoTechEngine *engine) {
     enum { KEPT = SYS_RUN_ITEMS + 8 };
     static char names[KEPT + 1][16];
     for (int i = 0; i <= KEPT; ++i) {
-        (void)snprintf(names[i], sizeof names[i], "t_cap%d", i);
+        Test_Text(names[i], sizeof names[i], "t_cap%d", i);
         Test_Check(motech_cvar_register(cvars, names[i], "old", 0) != nullptr, "a spare cvar");
     }
     for (int i = 0; i < KEPT; ++i)
@@ -292,7 +293,7 @@ static void cheat_lines(MoTechConsole *console) {
         "-1", "3", "+1", "\" 1\"", "1x", "\"\"", "99999999999999999999", "4294967296", "ALL"};
     for (size_t i = 0; i < sizeof numbers / sizeof *numbers; ++i) {
         char line[64];
-        (void)snprintf(line, sizeof line, "cheat on %s", numbers[i]);
+        Test_Text(line, sizeof line, "cheat on %s", numbers[i]);
         exec(console, line, "usage: cheat on <0-2|all>");
     }
     Test_Check(!cheat_on[0] && !cheat_on[1] && !cheat_on[2], "no bad number sets a cheat");

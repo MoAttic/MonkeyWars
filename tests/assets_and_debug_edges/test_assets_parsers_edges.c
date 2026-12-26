@@ -6,6 +6,7 @@
 #include "assets/pack_model.h"
 #include "assets/pack_texture.h"
 #include "assets/particle_sounds.h"
+#include "../test_text.h"
 
 #include <math.h>
 #include <stdint.h>
@@ -34,7 +35,7 @@ struct MoTechVfs {
 int motech_vfs_read(const MoTechVfs *vfs, const char *path, void **data, size_t *size)
 {
     MoTechVfs *log = (MoTechVfs *)vfs;
-    (void)snprintf(log->asked, sizeof log->asked, "%s", path);
+    Test_Text(log->asked, sizeof log->asked, "%s", path);
     if (!vfs->data) return MOTECH_ERR_NOT_FOUND;
     void *copy = malloc(vfs->size ? vfs->size : 1u);
     if (!copy) return MOTECH_ERR_NOMEM;

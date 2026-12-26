@@ -47,6 +47,7 @@
 #include "ui/ui_fade.h"
 #include "ui/ui_scene.h"
 #include "ui/ui_screen.h"
+#include "../test_text.h"
 
 extern void Player_UpdateWorldPlayers(CPlayerPool *world);
 extern void Random_SetupRandomTeams(void);
@@ -142,11 +143,11 @@ static void note(const char *format, ...) {
     char entry[32];
     va_list args;
     va_start(args, format);
-    (void)vsnprintf(entry, sizeof entry, format, args);
+    Test_TextList(entry, sizeof entry, format, args);
     va_end(args);
     s_flow_hash = mix(s_flow_hash, entry, strlen(entry));
     const size_t used = strlen(s_log);
-    (void)snprintf(s_log + used, sizeof s_log - used, "%s", entry);
+    Test_Text(s_log + used, sizeof s_log - used, "%s", entry);
 }
 
 static int layer_of(int owner) {
@@ -606,7 +607,7 @@ static int count_of(const char *entry) {
 
 /* Runs one scenario in its own process and checks it passed. */
 static void fresh(void (*scenario)(void)) {
-    (void)fflush(nullptr);
+    Test_Flush(nullptr);
     const pid_t child = fork();
     Test_Check(child >= 0, "fork");
     if (child == 0) {
@@ -1022,7 +1023,7 @@ static Digest run_input(const Input *input) {
 static Digest run_fresh_input(const Input *input) {
     int ends[2];
     Test_Check(pipe(ends) == 0, "pipe");
-    (void)fflush(nullptr);
+    Test_Flush(nullptr);
     const pid_t child = fork();
     Test_Check(child >= 0, "fork");
     if (child == 0) {

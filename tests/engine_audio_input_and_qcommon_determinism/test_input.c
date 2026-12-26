@@ -16,6 +16,7 @@
 #include "in_sdl.h"
 #include "in_test_support.h"
 #include "in_touch.h"
+#include "../test_text.h"
 
 static const int keys[] = {SDL_SCANCODE_W,    SDL_SCANCODE_A,      SDL_SCANCODE_S,
                            SDL_SCANCODE_D,    SDL_SCANCODE_SPACE,  SDL_SCANCODE_TAB,
@@ -142,7 +143,7 @@ static void rig_scenario(Det *det, int poison, uint32_t index) {
     Test_Check(events == 48, "the rig replays every line");
     IN_RigStop();
     IN_SdlShutdown();
-    (void)remove(path);
+    Test_Remove(path);
 }
 
 /* Fingers over a surface: a stick finger, a look finger and a tap, then every finger lifted. */

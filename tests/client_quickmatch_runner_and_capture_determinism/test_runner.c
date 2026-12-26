@@ -14,6 +14,7 @@
 #include "poisoned.h"
 #include "qcommon/com_rng.h"
 #include "ui/ui_screen.h"
+#include "../test_text.h"
 #include <SDL3/SDL.h>
 #include <math.h>
 #include <stdlib.h>
@@ -28,6 +29,12 @@ static Digest *sink;
 
 Uint64 SDL_GetTicksNS(void) {
     return now_ns;
+}
+
+/** No device of this test is a real controller. */
+bool SDL_IsJoystickVirtual(SDL_JoystickID id) {
+    (void)id;
+    return true;
 }
 
 bool SDL_PushEvent(SDL_Event *event) {
@@ -84,9 +91,9 @@ static int boot(const char *const *words, size_t count) {
     static char text[WORDS_MAX][WORD_BYTES];
     static char *line[WORDS_MAX + 1];
     Test_Check(count < WORDS_MAX, "the words fit");
-    (void)snprintf(text[0], WORD_BYTES, "game");
+    Test_Text(text[0], WORD_BYTES, "game");
     for (size_t i = 0; i < count; ++i)
-        (void)snprintf(text[i + 1], WORD_BYTES, "%s", words[i]);
+        Test_Text(text[i + 1], WORD_BYTES, "%s", words[i]);
     for (size_t i = 0; i <= count; ++i)
         line[i] = text[i];
     line[count + 1] = nullptr;
@@ -283,7 +290,7 @@ static const char *slurp(const char *path) {
     if (!f)
         abort(); /* no report to read */
     text[fread(text, 1, sizeof text - 1, f)] = 0;
-    (void)fclose(f);
+    Test_Close(f);
     return text;
 }
 
@@ -299,7 +306,7 @@ static void take_part(Digest *digest, const char *report, const char *key, char 
 
 static const char *start_run(const char *steps, const char *name) {
     static char report[WORD_BYTES];
-    (void)snprintf(report, sizeof report, "%s/%s", scratch, name);
+    Test_Text(report, sizeof report, "%s/%s", scratch, name);
     const char *const words[] = {"--runner",       "menus", "--runner-speed",  "0",
                                  "--runner-steps", steps,   "--runner-report", report};
     Test_Check(boot(words, sizeof words / sizeof words[0]) == -1 && RageRunner_Speed() == 0,

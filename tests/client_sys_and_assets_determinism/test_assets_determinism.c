@@ -10,6 +10,7 @@
 #include "motech/pack.h"
 #include "motech/status.h"
 #include "packaging/native/inst_zip.h"
+#include "../test_text.h"
 
 #include <ftw.h>
 #include <sys/stat.h>
@@ -71,7 +72,7 @@ static void write_file(const char *root, size_t index) {
     InstZipWriter *writer = inst_zip_writer_create(path, error, sizeof error);
     Test_Check(writer != nullptr, "an archive");
     char names[256];
-    (void)snprintf(names, sizeof names, "%s", spec->entries);
+    Test_Text(names, sizeof names, "%s", spec->entries);
     for (char *name = names; name;) {
         char *blank = strchr(name, ' ');
         if (blank)
@@ -153,7 +154,7 @@ static void mount_scenario(Digest *d, unsigned run) {
     motech_vfs_destroy(vfs);
 
     char path[512], error[256] = "";
-    (void)snprintf(path, sizeof path, "%s/games/ragewars/us-rev1.pk3", root);
+    Test_Text(path, sizeof path, "%s/games/ragewars/us-rev1.pk3", root);
     Pack_Pk3 *mapped = Pack_Pk3Open(path, error, sizeof error);
     Pack_Pk3 *pread = Pack_Pk3OpenPread(path, error, sizeof error);
     Test_Check(mapped && pread, "open both ways");

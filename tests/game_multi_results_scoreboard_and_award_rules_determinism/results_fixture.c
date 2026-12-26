@@ -7,6 +7,7 @@
 #include "input/in_pakfmt.h"
 #include "motech/status.h"
 #include "results_fixture.h"
+#include "../test_text.h"
 
 extern void Player_InitializeProfiles(void);
 
@@ -126,7 +127,7 @@ void Fixture_Match(ResultsGoal goal, int poison) {
     memset(&g_currentResultMode, poison, sizeof g_currentResultMode);
     g_currentResultMode.kind = goal;
     memset(g_world.resources.levelNameBuffer, poison, sizeof g_world.resources.levelNameBuffer);
-    (void)snprintf((char *)g_world.resources.levelNameBuffer,
+    Test_Text((char *)g_world.resources.levelNameBuffer,
                    sizeof g_world.resources.levelNameBuffer, "Bomb Shelter");
     g_selectedLevelId = ARENA;
 }
@@ -168,7 +169,7 @@ Shared_PlayerSettingsRecord *Fixture_Bot(int slot, const char *name, int frags) 
     record->locked = 1;
     record->rank = BOT_TEAM;
     record->team = 1;
-    (void)snprintf((char *)record->name, sizeof record->name, "%s", name);
+    Test_Text((char *)record->name, sizeof record->name, "%s", name);
     return record;
 }
 

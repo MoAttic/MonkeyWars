@@ -23,7 +23,7 @@ static uint8_t *read_all(const char *path, size_t *size) {
         free(bytes);
         bytes = NULL;
     }
-    (void)fclose(f);
+    fclose(f);
     *size = bytes ? (size_t)len : 0;
     return bytes;
 }

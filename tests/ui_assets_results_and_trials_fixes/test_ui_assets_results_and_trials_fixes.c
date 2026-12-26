@@ -21,6 +21,7 @@
 #include "ui/ui_assets.h"
 #include "ui/ui_filter.h"
 #include "ui/ui_screen.h"
+#include "../test_text.h"
 
 enum { MAX_CALLS = 16, BOXES = 256, CELL_W = 4, CELL_H = 8 };
 
@@ -89,7 +90,7 @@ static void check_register_order(void) {
 
 static void fill_view(int seats) {
     s_view = (ResultsView){.goal = RESULTS_GOAL_DEATHMATCH, .seats = seats, .can_save = 1};
-    (void)snprintf(s_view.level, sizeof s_view.level, "level");
+    Test_Text(s_view.level, sizeof s_view.level, "level");
     for (int i = 0; i < RESULTS_MAX_SEATS; i++) {
         ResultsSeat *seat = &s_view.seat[i];
         memset(seat->name, 'n', sizeof seat->name - 1);

@@ -13,6 +13,7 @@
 #include "ui/screens/match_ids.h"
 #include "ui/screens/pause_ids.h"
 #include "ui/ui_screen.h"
+#include "../test_text.h"
 
 enum { MAX_DEFS = 16, STALE_ID = 9999 };
 
@@ -48,7 +49,7 @@ void G_PauseSnapshot(PauseView *view) {
  * @return MOTECH_OK.
  */
 int prompt_press_confirm(char *out, size_t capacity) {
-    (void)snprintf(out, capacity, "%s", "");
+    Test_Text(out, capacity, "%s", "");
     return MOTECH_OK;
 }
 
@@ -59,7 +60,7 @@ int prompt_press_confirm(char *out, size_t capacity) {
  * @return MOTECH_OK.
  */
 int prompt_confirm_input(char *out, size_t capacity) {
-    (void)snprintf(out, capacity, "%s", "");
+    Test_Text(out, capacity, "%s", "");
     return MOTECH_OK;
 }
 

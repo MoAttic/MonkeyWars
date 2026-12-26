@@ -7,6 +7,7 @@
 #include "packaging/native/inst_level.h"
 #include "packaging/native/inst_title.h"
 #include "packaging/native/inst_world.h"
+#include "../test_text.h"
 
 #include <errno.h>
 #include <stdio.h>
@@ -23,7 +24,7 @@ static int record(const char *path, const uint8_t *bytes, size_t size) {
         errno = ENOSPC;
         return -1;
     }
-    (void)snprintf(g_last, sizeof g_last, "%s", path);
+    Test_Text(g_last, sizeof g_last, "%s", path);
     return 0;
 }
 

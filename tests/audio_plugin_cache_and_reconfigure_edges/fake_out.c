@@ -7,6 +7,7 @@
 #include <stdlib.h>
 
 #include "motech/status.h"
+#include "../test_text.h"
 
 struct S_OutSdl {
     int channels;
@@ -21,7 +22,7 @@ int S_OutSdlOpen(S_OutSdl **out, uint32_t sample_rate, const S_OutSdlConfig *con
     last_error = "";
     fake_out.opens++;
     fake_out.rate = sample_rate;
-    (void)snprintf(fake_out.device, sizeof fake_out.device, "%s", config->device);
+    Test_Text(fake_out.device, sizeof fake_out.device, "%s", config->device);
     fake_out.channels = config->channels;
     fake_out.spatial = config->spatial;
     fake_out.frames = config->frames;

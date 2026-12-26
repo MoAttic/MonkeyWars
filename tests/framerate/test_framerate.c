@@ -29,7 +29,7 @@ static char last[CL_FRAMERATE_MESSAGE];
  */
 static void capture(void *user, const char *text) {
     (void)user;
-    (void)snprintf(last, sizeof last, "%s", text);
+    snprintf(last, sizeof last, "%s", text);
 }
 
 /**
@@ -46,7 +46,7 @@ static bool apply(void *context, int requested, int *effective, char *error, siz
     Native *native = context;
     ++native->calls;
     if (native->calls == native->fail_at) {
-        (void)snprintf(error, capacity, "display refused");
+        snprintf(error, capacity, "display refused");
         return false;
     }
     native->native = native->forced_effective >= 0 ? native->forced_effective : requested;
@@ -67,7 +67,7 @@ static bool save(void *context, MoTechConfig *config, char *error, size_t capaci
     Native *native = context;
     Test_Check(config != nullptr, "the save hook gets the engine config");
     if (native->fail_save) {
-        (void)snprintf(error, capacity, "disk full");
+        snprintf(error, capacity, "disk full");
         return false;
     }
     ++native->saves;

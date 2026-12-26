@@ -14,6 +14,7 @@
 #include "in_pak.h"
 #include "in_pfs.h"
 #include "in_test_support.h"
+#include "../test_text.h"
 
 enum { FILES = 16, DATA_PAGES = IN_CPAK_PAGES - IN_CPAK_FIRST_DATA_PAGE, COMPANY = 0x4131 };
 
@@ -94,7 +95,7 @@ static int fs_write(void *self, const char *path, const void *data, size_t size)
             file = &files[i];
     if (!file || size > sizeof file->data || strlen(path) >= sizeof file->path)
         return MOTECH_ERR_FULL;
-    (void)snprintf(file->path, sizeof file->path, "%s", path);
+    Test_Text(file->path, sizeof file->path, "%s", path);
     memcpy(file->data, data, size);
     file->size = size;
     ++writes;
@@ -110,7 +111,7 @@ static const MoTechFs test_fs = {.kind = fs_kind, .read = fs_read, .write = fs_w
  */
 static void insert(int player, const char *path) {
     char name[16];
-    (void)snprintf(name, sizeof name, "in_pak%d", player + 1);
+    Test_Text(name, sizeof name, "in_pak%d", player + 1);
     TEST_CHECK(motech_cvar_set(registry, name, path) == MOTECH_OK);
 }
 
@@ -156,7 +157,7 @@ static void damaged_files(void) {
                                    IN_CPAK_DEX_BYTES + 1,
                                    IN_CPAK_DEX_BYTES + 8};
     File *file = &files[0];
-    (void)snprintf(file->path, sizeof file->path, "bad.mpk");
+    Test_Text(file->path, sizeof file->path, "bad.mpk");
     memset(file->data, 0x5A, sizeof file->data);
     insert(0, "bad.mpk");
     const int before = writes;

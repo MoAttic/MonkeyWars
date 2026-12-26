@@ -9,6 +9,7 @@
 #include "game/include/PORT/CAPTURE.H"
 #include "qcommon/com_badge_seed.h"
 #include "test_check.h"
+#include "../test_text.h"
 #include <float.h>
 #include <limits.h>
 #include <math.h>
@@ -20,7 +21,7 @@ static bool refuse_save;
 static char last_path[512];
 
 static bool save_still(const char *path) {
-    (void)snprintf(last_path, sizeof last_path, "%s", path);
+    Test_Text(last_path, sizeof last_path, "%s", path);
     ++stills;
     return !refuse_save;
 }

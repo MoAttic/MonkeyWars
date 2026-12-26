@@ -6,6 +6,7 @@
 #include "assets/pack_png.h"
 #include "assets/pack_texture.h"
 #include "fixture.h"
+#include "../test_text.h"
 
 #include <math.h>
 
@@ -524,9 +525,9 @@ static void test_level_refusals(void) {
     for (size_t length = 63; length <= 64; ++length) {
         char name[65] = {0}, file[128], text[160];
         memset(name, 'n', length);
-        (void)snprintf(file, sizeof file, "base/levels/0001/%s.bin", name);
+        Test_Text(file, sizeof file, "base/levels/0001/%s.bin", name);
         tree_write(&tree, file, "x", 1);
-        (void)snprintf(text, sizeof text, "{\"id\":1,\"sections\":[\"%s\"]}", name);
+        Test_Text(text, sizeof text, "{\"id\":1,\"sections\":[\"%s\"]}", name);
         put_text(&tree, "base/levels/0001/level.json", text);
         CHECK(open_level(vfs, 1) == (length == 63 ? MOTECH_OK : MOTECH_ERR_INVALID));
     }

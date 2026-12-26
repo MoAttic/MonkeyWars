@@ -10,6 +10,7 @@
 #include "audio/s_events.h"
 #include "motech/status.h"
 #include "test_check.h"
+#include "../test_text.h"
 
 #define CHECK(cond) Test_Check((cond), #cond)
 #define COUNT(a) (sizeof(a) / sizeof((a)[0]))
@@ -83,7 +84,7 @@ static void parser_refuses_malformed_documents(void) {
 static int with_numbers(const char *loop, long long start, long long end, long long cents,
                         long long falloff) {
     char text[512];
-    (void)snprintf(text, sizeof text,
+    Test_Text(text, sizeof text,
                    TABLE("{\"id\":1,\"path\":\"a\",\"gain\":0,\"loop\":%s,\"loop_start\":%lld,"
                          "\"loop_end\":%lld,\"cents\":%lld,\"swing_base\":%lld,"
                          "\"swing_reach\":%lld,\"falloff\":%lld}"),
@@ -116,7 +117,7 @@ static void parser_holds_each_bound(void) {
         char path[S_CUE_PATH + 1] = {0};
         memset(path, 'p', length);
         char text[512];
-        (void)snprintf(text, sizeof text, TABLE("{\"id\":1,\"path\":\"%s\",\"gain\":1," PLAIN "}"),
+        Test_Text(text, sizeof text, TABLE("{\"id\":1,\"path\":\"%s\",\"gain\":1," PLAIN "}"),
                        path);
         S_CueTable table;
         const int rc = parsed(text, &table);
@@ -251,7 +252,7 @@ static int fake_read(const MoTechHost *host, const char *path, void **data, size
     pack.reads++;
     if (pack.status != MOTECH_OK)
         return pack.status;
-    (void)snprintf(bytes, sizeof bytes, "%s", pack.table);
+    Test_Text(bytes, sizeof bytes, "%s", pack.table);
     *data = bytes;
     *size = strlen(bytes);
     return MOTECH_OK;

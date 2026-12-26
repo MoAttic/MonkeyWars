@@ -24,6 +24,7 @@
 #include "ui/ui_console.h"
 #include "ui/ui_text.h"
 #include "ui_stress.h"
+#include "../test_text.h"
 
 /* A value the analyzer cannot follow, for an enum argument outside its range. */
 static volatile int g_nothing;
@@ -863,7 +864,7 @@ static void cap_pictures(void) {
     int held = 0, refused = 0;
     for (int i = 0; i < STEEL_EMIT_SLOTS * 2; ++i) {
         char text[8];
-        (void)snprintf(text, sizeof text, "%d", i);
+        Test_Text(text, sizeof text, "%d", i);
         SteelCap one;
         steel_cap_blank(text, &one);
         const int status = steel_cap_emit(&one, &r, (MoTechRect){0, 0, 10, 10}, white);

@@ -14,6 +14,7 @@
 #include "COMMON/LEVEL_ACTOR.H"
 #include "PORT/ANIM_CLIP.H"
 #include "deep_check.h"
+#include "../test_text.h"
 
 extern f32 g_frameElapsedTime;
 extern void Gastate_PrepareAnimationFrames(struct Anim *state, AnimInfo *frames);
@@ -231,7 +232,7 @@ static void clip_table_exhaustion(void) {
     CHECK(full % SLOTS == 0 && full > 0);
     const pid_t child = fork();
     if (child == 0) {
-        (void)fclose(stderr);
+        Test_Close(stderr);
         Anim_ClipForResource(&nodes[(size_t)SLOTS * 8U], g_clipPack);
         _exit(0);
     }

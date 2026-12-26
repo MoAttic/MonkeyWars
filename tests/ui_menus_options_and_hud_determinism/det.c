@@ -2,6 +2,7 @@
 /* The poisoned fresh runs of det.h. The test links with --wrap=malloc, so every allocation of the
  * slices and of MoTech starts as the fill byte of the run. */
 #include "det.h"
+#include "../test_text.h"
 
 #include <stdlib.h>
 #include <sys/wait.h>
@@ -44,7 +45,7 @@ static void check_poisoned(void) {
 static void run_one(DetScenario scenario, const void *arg, unsigned char fill, Det *out) {
     int fd[2];
     Test_Check(pipe(fd) == 0, "a pipe opens");
-    (void)fflush(nullptr);
+    Test_Flush(nullptr);
     const pid_t child = fork();
     Test_Check(child >= 0, "a fresh process starts");
     if (child == 0) {

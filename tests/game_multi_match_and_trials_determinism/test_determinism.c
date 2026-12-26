@@ -10,6 +10,7 @@
 #include <unistd.h>
 
 #include "determinism.h"
+#include "../test_text.h"
 
 enum { STACK_BYTES = 256 * 1024, HEAP_BLOCKS = 8, HEAP_STEP = 4096 };
 
@@ -56,7 +57,7 @@ static void poison_heap(void) {
 static Digest run_poisoned(void (*scenario)(Digest *), unsigned char fill) {
     int channel[2];
     Test_Check(pipe(channel) == 0, "a pipe opens");
-    (void)fflush(NULL);
+    Test_Flush(NULL);
     const pid_t child = fork();
     Test_Check(child >= 0, "a child starts");
     if (child == 0) {
@@ -67,7 +68,7 @@ static Digest run_poisoned(void (*scenario)(Digest *), unsigned char fill) {
         Poison_Stack();
         scenario(&digest);
         const ssize_t written = write(channel[1], &digest, sizeof digest);
-        (void)fflush(NULL);
+        Test_Flush(NULL);
         _exit(written == (ssize_t)sizeof digest ? EXIT_SUCCESS : EXIT_FAILURE);
     }
     (void)close(channel[1]);

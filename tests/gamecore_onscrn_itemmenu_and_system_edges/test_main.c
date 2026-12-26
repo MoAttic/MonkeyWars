@@ -13,6 +13,7 @@
 #include "ONSCRN/HUD_DRAW.H"
 #include "PORT/GAME_FAIL.H"
 #include "test_edges.h"
+#include "../test_text.h"
 
 Recording g_record;
 uint32_t g_targetWidth, g_targetHeight;
@@ -137,7 +138,7 @@ int R_HudImage(R_TextureHandle texture, const R_Quad *quad, const uint8_t rgba[4
 int R_HudTextXY(const char *utf8, float x, float y, float scale_x, float scale_y,
                 const uint8_t rgba[4]) {
     ++g_record.texts;
-    (void)snprintf(g_record.text, sizeof g_record.text, "%s", utf8);
+    Test_Text(g_record.text, sizeof g_record.text, "%s", utf8);
     g_record.textX = x;
     g_record.textY = y;
     g_record.textScaleX = scale_x;

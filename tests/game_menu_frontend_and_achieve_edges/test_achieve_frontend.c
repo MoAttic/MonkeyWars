@@ -17,6 +17,7 @@
 #include "ui/mwui_input.h"
 #include "ui/screens/match_ids.h"
 #include "ui/screens/trials_screens.h"
+#include "../test_text.h"
 
 #include <limits.h>
 #include <signal.h>
@@ -287,9 +288,9 @@ static bool replaces(Replacement r) {
     char needle[256];
     char other[256];
 
-    (void)snprintf(buffer, sizeof buffer, "%s", r.text);
-    (void)snprintf(needle, sizeof needle, "%s", r.find);
-    (void)snprintf(other, sizeof other, "%s", r.with);
+    Test_Text(buffer, sizeof buffer, "%s", r.text);
+    Test_Text(needle, sizeof needle, "%s", r.find);
+    Test_Text(other, sizeof other, "%s", r.with);
     Random_ReplaceTextOccurrences(buffer, needle, other);
     return strcmp(buffer, r.want) == 0;
 }
@@ -314,7 +315,7 @@ static void check_replace_text(void) {
     char over[201];
     memset(over, 'b', sizeof over - 1);
     over[sizeof over - 1] = '\0';
-    (void)fflush(NULL);
+    Test_Flush(NULL);
     const pid_t child = fork();
     Test_Check(child >= 0, "the test can fork");
     if (child == 0) {

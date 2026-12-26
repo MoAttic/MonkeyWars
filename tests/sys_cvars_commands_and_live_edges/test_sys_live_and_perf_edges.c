@@ -10,6 +10,7 @@
 #include "sys/sys_perf.h"
 #include "sys/sys_prepack.h"
 #include "test_check.h"
+#include "../test_text.h"
 
 #include <math.h>
 #include <stdint.h>
@@ -205,7 +206,7 @@ static void performance(void) {
     check_log(back != nullptr, "only the frames after the step back count");
     check_log(strstr(back, "t=1 pictures=20001 fps=20001.0 ") != nullptr,
               "pictures past the sample store are still counted");
-    (void)remove("sys_live_perf_edges.log");
+    Test_Remove("sys_live_perf_edges.log");
 }
 
 static void boot_viewports(void) {
@@ -249,7 +250,7 @@ static void first_run(void) {
     char path[8] = "stale";
     Test_Check(!Sys_PickRomDialog(path, sizeof path) && !path[0],
                "a refused picker clears the path");
-    (void)snprintf(path, sizeof path, "stale");
+    Test_Text(path, sizeof path, "stale");
     Test_Check(!Sys_PickControllerPakDialog(path, sizeof path) && !path[0], "the card picker too");
     Test_Check(!Sys_PickRomDialog(nullptr, 8) && !Sys_PickRomDialog(path, 0), "no room for a path");
     Sys_DialogsRefuse(false);

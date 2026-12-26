@@ -15,6 +15,7 @@
 #include "assets/pack_plugin.h"
 #include "motech/pack.h"
 #include "qcommon/pack_mods.h"
+#include "../test_text.h"
 
 /* The link option --wrap sends each malloc and realloc of the linked units to the symbol in the
  * quotes. */
@@ -221,7 +222,7 @@ void matrix_child(const char *poison, const char *order, const char *transcript_
 }
 
 static pid_t start_cell(const char *self, const char *poison, const char *order, const char *path) {
-    (void)fflush(nullptr);
+    Test_Flush(nullptr);
     const pid_t pid = fork();
     if (pid == 0) {
         (void)execl(self, self, "child", poison, order, path, (char *)nullptr);
@@ -242,7 +243,7 @@ void matrix_suite(const char *self) {
     pid_t pids[CELLS];
     for (int i = 0; i < CELLS; ++i) {
         char name[32];
-        (void)snprintf(name, sizeof name, "cell%d.txt", i);
+        Test_Text(name, sizeof name, "cell%d.txt", i);
         fx_join(paths[i], root, name);
         pids[i] = start_cell(self, cells[i][0], cells[i][1], paths[i]);
     }

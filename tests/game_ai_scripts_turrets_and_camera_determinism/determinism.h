@@ -10,6 +10,7 @@
 #include <string.h>
 
 #include "test_check.h"
+#include "../test_text.h"
 
 typedef struct DetConfig {
     int width;
@@ -81,7 +82,7 @@ static inline void Det_Check(const char *name, DetScenario scenario, int distinc
         (void)det_run(scenario, &other, 0x5A);
         const Digest second = det_run(scenario, &config, 0xA5);
 
-        (void)snprintf(text, sizeof text, "%s repeats bit for bit at %dx%d and %d Hz", name,
+        Test_Text(text, sizeof text, "%s repeats bit for bit at %dx%d and %d Hz", name,
                        config.width, config.height, config.hz);
         Test_Check(first.bytes > 0 && first.bytes == second.bytes && first.hash == second.hash,
                    text);
@@ -91,7 +92,7 @@ static inline void Det_Check(const char *name, DetScenario scenario, int distinc
         if (!known)
             seen[different++] = first.hash;
     }
-    (void)snprintf(text, sizeof text, "%s: %d distinct digests, at least %d wanted", name,
+    Test_Text(text, sizeof text, "%s: %d distinct digests, at least %d wanted", name,
                    different, distinct);
     Test_Check(different >= distinct, text);
 }

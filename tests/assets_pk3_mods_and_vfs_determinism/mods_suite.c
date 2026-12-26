@@ -6,6 +6,7 @@
 #include "assets/pack_plugin.h"
 #include "motech/pack.h"
 #include "qcommon/pack_mods.h"
+#include "../test_text.h"
 
 static char saved[64];
 static bool save_refuses;
@@ -13,7 +14,7 @@ static bool save_refuses;
 static bool save_mod(const char *game) {
     if (save_refuses)
         return false;
-    (void)snprintf(saved, sizeof saved, "%s", game);
+    Test_Text(saved, sizeof saved, "%s", game);
     return true;
 }
 
@@ -146,7 +147,7 @@ static void list_path(void *user, const char *path, size_t layer) {
     (void)layer;
     Listing *listing = user;
     const size_t used = strlen(listing->text);
-    (void)snprintf(listing->text + used, sizeof listing->text - used, "%s;", path);
+    Test_Text(listing->text + used, sizeof listing->text - used, "%s;", path);
 }
 
 static void precedence(const char *root) {
@@ -193,7 +194,7 @@ static void edition_order(const char *root) {
     enum { PACKS = sizeof files / sizeof files[0] };
     for (int i = 0; i < PACKS; ++i) {
         char rel[64];
-        (void)snprintf(rel, sizeof rel, "games/editions/%s", files[i]);
+        Test_Text(rel, sizeof rel, "games/editions/%s", files[i]);
         fx_pk3(root, rel, nullptr, 0);
     }
     MoTechVfs *vfs = motech_vfs_create();

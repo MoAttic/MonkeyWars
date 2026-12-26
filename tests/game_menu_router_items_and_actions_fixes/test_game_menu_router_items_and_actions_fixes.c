@@ -15,7 +15,6 @@
 #include "COMMON/OBJECTRECAT28.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/WORLD.H"
-#include "MENU/ITEMS/GAME_AND_PLAYER_OPTIONS.H"
 #include "MENU/MENU_MODELS.H"
 #include "PORT/BOOT_SEQUENCE.H"
 #include "PORT/CHEATS.H"
@@ -413,16 +412,16 @@ static void check_packed_option_line(void) {
 }
 
 static void check_default_names(void) {
-    CPlayerOptions record;
+    Shared_PlayerSettingsRecord record;
 
     for (int controller = -1; controller <= COM_SEAT_MAX; controller++) {
         memset(&record, 0xAA, sizeof record);
-        record.controller = (s8)controller;
+        record.slot = (u8)controller;
         Items_SetDefaultPlayerName((unsigned char *)&record);
         const bool untouched = controller >= 4;
-        Test_Check(record.name[sizeof record.name - 1] == (untouched ? 0xAA : 0),
+        Test_Check(record.name[8] == (untouched ? 0xAA : 0),
                    "a default name ends inside its nine bytes");
-        Test_Check(record.statsChanged == 0xAA && record.handicap == 0xAA,
+        Test_Check(record.counted == 0xAA && record.selection == 0xAA,
                    "a default name writes only the name");
     }
 }

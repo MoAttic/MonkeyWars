@@ -114,7 +114,7 @@ static void refused_lines(Digest *digest) {
         {"--runner", "menus", "--runner-steps", "start nonsense"},
         {"--runner", "menus", "--runner-arena", "nowhere"},
         {"--runner", "menus", "--runner-bots", "1"},
-        {"--runner", "menus", "--runner-viewports", "5"},
+        {"--runner", "menus", "--runner-viewports", "17"},
     };
     for (size_t i = 0; i < sizeof lines / sizeof lines[0]; ++i) {
         size_t count = 0;

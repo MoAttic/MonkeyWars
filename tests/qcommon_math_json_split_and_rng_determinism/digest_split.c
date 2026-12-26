@@ -299,7 +299,7 @@ static void table_edges(Digest *digest, int count) {
                "the longest and the empty name");
     digest_table(digest, &table);
 
-    char cvar[8];
+    char cvar[sizeof "in_pak" COM_SEAT_MAX_TEXT];
     Suite_Fill(cvar, sizeof cvar);
     Test_Check(Com_SeatPakCvar(&table, last, cvar, 7) == COM_SEAT_ERR_RANGE &&
                    Com_SeatPakCvar(&table, last, cvar, sizeof cvar) == COM_SEAT_OK &&

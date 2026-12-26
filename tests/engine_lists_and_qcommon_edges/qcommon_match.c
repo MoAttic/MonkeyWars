@@ -140,7 +140,7 @@ static void test_console(void) {
     static const char *const hostile[] = {
         "map 36",           "map \"\"",
         "map 1 2",          "mode x",
-        "players -1",       "bots 7",
+        "players -1",       "bots 17",
         "weapons ,,,,,",    "skill 1e3",
         "timelimit -0x1",   "fraglimit 99999999999999999999",
         "demo 1",           "demo 4 5",

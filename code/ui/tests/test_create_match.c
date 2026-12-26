@@ -32,7 +32,8 @@
 
 /** The archive has 201 pictures. The fixture font is wider than any letter of the cartridge fonts: 9 pixels less 2 of spacing. */
 enum { RECORDS = 201, PICTURE = 8, GLYPH_W = 9, GLYPH_CELL = 12, FONT_LINE = 10, FONT_BANKS = 7, MAX_IDS = 512 };
-enum { CAST = UI_SELECT_PACK_PAGE + 1 }; /* one pack character more than a page holds */
+enum { CAST = UI_SELECT_PACK_PAGE + 1 };      /* one pack character more than a page holds */
+enum { PORTRAITS = 2 * UI_SELECT_PACK_PAGE }; /* the pack portraits of two full pages */
 
 /** What the last draw of a page asked of the renderer. */
 static struct {
@@ -45,12 +46,12 @@ static struct {
     bool alphas[RECORDS][256]; /* the alphas any of them was drawn at */
     MwuiRect span[RECORDS]; /* the box around every quad of each archive picture */
     MwuiRect rock;          /* the box around every quad of the rock */
-    MwuiRect icon[CAST]; /* the box of the portrait of each pack character */
+    MwuiRect icon[PORTRAITS]; /* the box of the portrait of each pack character */
 } s_drawn;
 
 static const uint8_t *s_rock; /* the pixels of the rock the backdrop draws */
 static uint8_t s_pictures[RECORDS][PICTURE * PICTURE * 4];
-static uint8_t s_icons[CAST][PICTURE * PICTURE * 4];
+static uint8_t s_icons[PORTRAITS][PICTURE * PICTURE * 4];
 static uint8_t s_font[(UI_FONT_COLUMNS * GLYPH_CELL) * (UI_FONT_ROWS * GLYPH_CELL) * 4];
 static UI_SelectState s_game;
 static MwuiAction s_action;
@@ -134,7 +135,7 @@ static int r_quad(void *self, const MoTechQuad *quad) {
         s_drawn.alphas[i][quad->color.a] = true;
         cover(&s_drawn.span[i], quad);
     }
-    for (int i = 0; i < CAST; i++) {
+    for (int i = 0; i < PORTRAITS; i++) {
         if (quad->image->rgba == s_icons[i])
             cover(&s_drawn.icon[i], quad);
     }
@@ -196,13 +197,13 @@ static UI_Assets *fixture_assets(void) {
         pictures[i] = (MoTechImage){PICTURE, PICTURE, s_pictures[i]};
         Test_Check(UI_AssetsAddImage(assets, key, &pictures[i]) == MOTECH_OK, "one set holds the whole archive");
     }
-    static MoTechImage icons[CAST];
-    for (int i = 0; i < CAST; i++) {
+    static MoTechImage icons[PORTRAITS];
+    for (int i = 0; i < PORTRAITS; i++) {
         char key[16];
         UI_PortraitKey(PACK_PORTRAIT_FIRST + PACK_CHARACTER_FIRST + i, key);
         memset(s_icons[i], 180, sizeof s_icons[i]);
         icons[i] = (MoTechImage){PICTURE, PICTURE, s_icons[i]};
-        Test_Check(UI_AssetsAddImage(assets, key, &icons[i]) == MOTECH_OK, "and the portraits of the whole cast");
+        Test_Check(UI_AssetsAddImage(assets, key, &icons[i]) == MOTECH_OK, "and the portraits of two pages of the cast");
     }
     return assets;
 }

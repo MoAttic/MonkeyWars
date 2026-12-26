@@ -551,6 +551,7 @@ static bool join_pass(R_CommandList *list, const R_Pass *next) {
     }
     joined_append(slot, last, next);
     joined_point(last, slot);
+    last->checked = R_CHECKED_ALL; /* its arrays are the list's own copies of checked ones */
     return true;
 }
 
@@ -589,10 +590,7 @@ bool R_SubmitPass(R_CommandList *list, const R_Pass *pass) {
         return false;
     if (list->pass_count && joins(&list->passes[list->pass_count - 1], pass))
         return join_pass(list, pass);
-    if (!append_pass(list, pass))
-        return false;
-    list->passes[list->pass_count - 1].checked = R_CHECKED_ALL;
-    return true;
+    return append_pass(list, pass);
 }
 
 R_ListMark R_ListMarkGet(const R_CommandList *list) {

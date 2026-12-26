@@ -312,9 +312,9 @@ void R_BeginKeep(R_CommandList *list, const float clear[4]);
 void R_Free(R_CommandList *list);
 void R_PassInit(R_Pass *pass);
 R_DrawState R_DrawStateFromMaterial(const R_Material *material);
-/* Validates a pass but for what its checked mark covers and adds it to the list. The list's own passes are R_CHECKED_ALL, so
- * R_Validate reads their settings and textures and walks none of their arrays again. The caller changes no array of a
- * submitted pass while the list holds it. */
+/* Validates a pass but for what its checked mark covers and adds it to the list. A pass joined into the list's own arrays is
+ * R_CHECKED_ALL, so R_Validate walks none of them again. A pass on its caller's arrays keeps the mark the caller gave it, and
+ * R_Validate checks again what that mark leaves open. */
 bool R_SubmitPass(R_CommandList *list, const R_Pass *pass);
 bool R_ValidateDrawState(const R_DrawState *state);
 bool R_ValidateViewport(const R_Viewport *viewport);

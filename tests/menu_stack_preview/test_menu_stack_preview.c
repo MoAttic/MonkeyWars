@@ -138,13 +138,13 @@ static void test_whoosh_cover(void) {
     const MwuiNode *root = main_def->build(main_def->state, &focus);
     assert(focus == TITLE_ID_NONE && root->child_count == 1 && root->children[0].kind == MWUI_IMAGE);
     assert(root->children[0].silhouette == 1);
-    (void)snprintf(want, sizeof want, "whoosh_%02d", TitleWhoosh_Frame());
+    (void)snprintf(want, sizeof want, "whoosh_%02d", TitleWhoosh_Picture());
     assert(strcmp(root->children[0].text_key, want) == 0);
     while (TitleWhoosh_Phase() == TITLE_WHOOSH_SWEEP) {
         (void)TitleWhoosh_Step(0);
     }
     root = main_def->build(main_def->state, &focus);
-    assert(TitleWhoosh_Frame() == 12 && focus == TITLE_ID_NONE);
+    assert(TitleWhoosh_Frame() == menu_sweep_last(MENU_SWEEP_MATCH) && focus == TITLE_ID_NONE);
     assert(root->child_count == 1 && root->children[0].kind == MWUI_FILL);
     TitleWhoosh_Reset();
     root = main_def->build(main_def->state, &focus);

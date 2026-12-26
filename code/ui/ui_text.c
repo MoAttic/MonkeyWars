@@ -200,6 +200,19 @@ static int bank_of(const UI_Font *font, UI_FontStyle style)
 }
 
 /**
+ * Counts the pixel rows to leave off the foot of a glyph quad. The renderer blends each pixel from the texels around it, so
+ * the last rows of a quad larger than its cell would read the glyph in the next row of the atlas. The archive inks no last
+ * row or last column of a cell, so nothing of a glyph is lost and no other side can read a neighbour.
+ * @param height the height the whole cell has on the target, in whole pixels
+ * @param cell_h the height of the cell in texels
+ * @return the rows, 0 for a cell drawn at its own size or smaller, always fewer than height
+ */
+static float foot_rows(float height, float cell_h)
+{
+    return fmaxf(ceilf(height / (2.0f * cell_h) - 0.5f), 0.0f);
+}
+
+/**
  * Emits the glyphs of a line from a style bank through the renderer table, one draw_quad per inked character.
  * @param font the font
  * @param renderer the renderer
@@ -236,10 +249,13 @@ int UI_TextEmitStyle(const UI_Font *font, const MoTechRendererApi *renderer, con
             const float x0 = roundf(left + pen * scale);
             const float x1 = roundf(left + (pen + ink) * scale);
             const float y0 = roundf(top + base * scale);
-            const float y1 = roundf(top + (base + (float)font->cell_h) * scale);
+            const float cell_h = (float)font->cell_h;
+            const float height = roundf(top + (base + cell_h) * scale) - y0, foot = foot_rows(height, cell_h);
+            /* The picture and its place lose the same share, so every pixel that is left reads what it read before. */
+            const float share = foot > 0.0f ? foot / height : 0.0f;
             const MoTechQuad quad = {
-                .dst = {x0, y0, x1 - x0, y1 - y0},
-                .src = {src_x, src_y, ink, (float)font->cell_h},
+                .dst = {x0, y0, x1 - x0, height - foot},
+                .src = {src_x, src_y, ink, cell_h - cell_h * share},
                 .image = font->banks[bank],
                 .color = color,
             };

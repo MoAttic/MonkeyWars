@@ -56,4 +56,17 @@ static inline void ui_test_metrics_fill(UI_FontMetrics *metrics, int8_t width, i
     metrics->bank_count = UI_TEST_FONT_BANKS;
 }
 
+/**
+ * Gives the height the whole cell of a glyph quad has on the target. A quad leaves off its last rows and the same share of
+ * its picture, so that it reads no other row of the atlas.
+ * @param dst_h the height of the quad on the target
+ * @param src_h the height of its picture in texels
+ * @param cell_h the height of a cell in texels
+ * @return the height, or a negative value for a quad that is no glyph of such an atlas
+ */
+[[maybe_unused]] static float ui_test_cell_height(float dst_h, float src_h, float cell_h)
+{
+    return src_h > cell_h - 1.0f && src_h <= cell_h ? dst_h * cell_h / src_h : -1.0f;
+}
+
 #endif

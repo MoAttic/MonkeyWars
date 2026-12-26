@@ -1299,14 +1299,15 @@ static void check_row_words(const MwuiTheme *theme, const UI_Assets *assets, con
         int glyphs = 0;
         for (int i = 0; i < rec.count; ++i) {
             const Draw *d = &rec.log[i];
-            if (d->src.w != (float)FONT_CELL_W || d->src.h != (float)FONT_CELL_H || d->dst.y < y0 - 1.0f ||
+            const float height = ui_test_cell_height(d->dst.h, d->src.h, FONT_CELL_H);
+            if (d->src.w != (float)FONT_CELL_W || height < 0.0f || d->dst.y < y0 - 1.0f ||
                 d->dst.y + d->dst.h > y1 + 1.0f)
                 continue;
             ++glyphs;
             Test_Check(d->pixels == gold && d->color[0] == 255 && d->color[1] == 255 && d->color[2] == 255 &&
                            d->color[3] == alphas[k],
                        "a row draws the gold bank at the alpha of its state");
-            Test_Check(near(d->dst.w, (float)FONT_CELL_W * pixel, 1.01f) && near(d->dst.h, (float)FONT_CELL_H * pixel, 1.01f),
+            Test_Check(near(d->dst.w, (float)FONT_CELL_W * pixel, 1.01f) && near(height, (float)FONT_CELL_H * pixel, 1.01f),
                        "every row, heading and prompt draws at the one font scale");
         }
         Test_Check(glyphs == (int)strlen("GOBACK"), "the row draws every letter");
@@ -1412,8 +1413,9 @@ static void check_digit_in_tall_label(const MwuiTheme *theme, const UI_Assets *a
             if (rec.log[i].pixels != font->banks[0]->rgba)
                 continue;
             ++digits;
-            Test_Check(near(rec.log[i].dst.h, glyph, 1.01f), "a digit is the line height at the one font scale");
-            Test_Check(near(rec.log[i].dst.y + rec.log[i].dst.h * 0.5f, (row.y0 + row.y1) * 0.5f * h, line * 0.5f),
+            const float height = ui_test_cell_height(rec.log[i].dst.h, rec.log[i].src.h, FONT_CELL_H);
+            Test_Check(near(height, glyph, 1.01f), "a digit is the line height at the one font scale");
+            Test_Check(near(rec.log[i].dst.y + height * 0.5f, (row.y0 + row.y1) * 0.5f * h, line * 0.5f),
                        "a digit stands in the middle of its label");
         }
         Test_Check(digits == 3, "each label draws its one digit");

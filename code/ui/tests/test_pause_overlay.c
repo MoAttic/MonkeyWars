@@ -114,10 +114,11 @@ static void see_quad(Recorder *r, const MoTechQuad *q)
     if (q->image == UI_AssetsRock(g_assets)) {
         if (q->dst.x <= 0.0f && q->dst.y <= 0.0f && q->dst.w >= r->target_w && q->dst.h >= r->target_h && q->color.a == 255)
             *s = (Seen){0};
-    } else if (q->src.w == (float)INK_W && q->src.h == (float)CELL_H) {
+    } else if (q->src.w == (float)INK_W && ui_test_cell_height(q->dst.h, q->src.h, CELL_H) >= 0.0f) {
+        const float height = ui_test_cell_height(q->dst.h, q->src.h, CELL_H);
         const uint32_t row = mwui_theme_shared()->color[MWUI_COLOR_ROW];
-        s->glyph_h_min = s->glyphs == 0 ? q->dst.h : fminf(s->glyph_h_min, q->dst.h);
-        s->glyph_h_max = fmaxf(s->glyph_h_max, q->dst.h);
+        s->glyph_h_min = s->glyphs == 0 ? height : fminf(s->glyph_h_min, height);
+        s->glyph_h_max = fmaxf(s->glyph_h_max, height);
         ++s->glyphs;
         s->amber_glyphs += q->image->rgba != g_white_px && q->color.r == (uint8_t)(row >> 16u) &&
                            q->color.g == (uint8_t)(row >> 8u) && q->color.b == (uint8_t)row &&
@@ -150,7 +151,7 @@ static int r_quad(void *self, const MoTechQuad *q)
     r->black_quads += black;
     r->cover_last = sweep || black;
     see_quad(r, q);
-    if (q->src.w == (float)INK_W && q->src.h == (float)CELL_H) {
+    if (q->src.w == (float)INK_W && ui_test_cell_height(q->dst.h, q->src.h, CELL_H) >= 0.0f) {
         ++r->glyphs;
         if (q->color.r != 255 || q->color.g != 255 || q->color.b != 255 || q->color.a != 255)
             ++r->dim_glyphs;

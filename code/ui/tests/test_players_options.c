@@ -52,8 +52,9 @@ OK_CALLBACK(r_reload, void *);
 static int r_quad(void *self, const MoTechQuad *q)
 {
     Recorder *r = self;
-    if (q->src.w == (float)INK_W && q->src.h == (float)CELL_H && r->count < MAX_QUADS)
-        r->glyph_h[r->count++] = q->dst.h;
+    const float height = ui_test_cell_height(q->dst.h, q->src.h, CELL_H);
+    if (q->src.w == (float)INK_W && height >= 0.0f && r->count < MAX_QUADS)
+        r->glyph_h[r->count++] = height;
     return MOTECH_OK;
 }
 

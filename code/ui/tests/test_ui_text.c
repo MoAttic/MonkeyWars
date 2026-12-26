@@ -249,13 +249,58 @@ static void check_scale(const UI_Font *font, float lines, float factor)
     Test_Check(rec.dst[0].x == roundf(left) && rec.dst[1].x == roundf(left + (14 + SPACING) * factor) &&
                    rec.dst[2].x == roundf(left + (14 + SPACING + 14 + SPACING + 5 + SPACING) * factor),
                "x advances by width plus letter spacing, each times the scale");
-    Test_Check(rec.src[0].w == 14.0f && rec.src[2].w == 6.0f && rec.src[2].h == (float)CELL_H,
+    Test_Check(rec.src[0].w == 14.0f && rec.src[2].w == 6.0f && rec.src[2].h <= (float)CELL_H,
                "each quad samples the inked columns of its glyph");
     for (int i = 0; i < rec.quads; i++)
         Test_Check(rec.dst[i].x == roundf(rec.dst[i].x) && rec.dst[i].y == roundf(rec.dst[i].y) &&
                        rec.dst[i].w == roundf(rec.dst[i].w) && rec.dst[i].h == roundf(rec.dst[i].h),
                    "quad edges are whole target pixels");
     Test_Check(rec.dst[2].w < rec.dst[0].w, "the I quad is narrower than a letter");
+}
+
+/**
+ * Checks at many sizes that no pixel of a glyph reads another row of the atlas. A pixel blends the texels up to half a texel
+ * from its middle, so the last row of a quad must keep that far from the end of its cell. The top of every quad and the
+ * scale of its picture stay those of the whole cell, and a cell drawn at its own size or smaller keeps all of its rows.
+ * @param banks the bank atlases
+ */
+static void check_own_cell(const MoTechImage *const banks[BANKS])
+{
+    static const char line[] = "AI0/@PZ.";
+    UI_FontMetrics m;
+    fake_metrics(&m, BANKS);
+    UI_Font font;
+    Test_Check(UI_FontInit(&font, banks, &m) == MOTECH_OK, "font");
+    const MoTechColor white = {255, 255, 255, 255};
+    int cut = 0, whole = 0;
+    for (float box_h = 0.6f; box_h < 900.0f; box_h = box_h * 1.07f + 0.13f) {
+        const UI_TextBox box = {0.0f, 0.0f, 20000.0f, box_h};
+        float left, scale, glyph_h, top;
+        Recorder rec = {0};
+        const MoTechRendererApi api = api_of(&rec);
+        Test_Check(UI_TextLayout(&font, line, box, UI_TEXT_LEFT, &left, &scale, &glyph_h, &top) == MOTECH_OK &&
+                       UI_TextEmit(&font, &api, line, box, UI_TEXT_LEFT, white) == MOTECH_OK &&
+                       rec.quads == (int)strlen(line),
+                   "a line draws at every size");
+        for (int i = 0; i < rec.quads; i++) {
+            const unsigned index = (unsigned)line[i] - UI_FONT_FIRST;
+            const float cell_y = (float)(index / UI_FONT_COLUMNS * CELL_H), base = (float)m.baselines[index];
+            const float y0 = roundf(top + base * scale), height = roundf(top + (base + (float)CELL_H) * scale) - y0;
+            const MoTechRect dst = rec.dst[i], src = rec.src[i];
+            Test_Check(dst.y == y0 && src.y == cell_y, "a glyph starts at the top of its cell");
+            if (!(height > 0.0f))
+                continue;
+            Test_Check(dst.h >= 1.0f && fabsf(src.h / dst.h - (float)CELL_H / height) <= 1e-4f * (float)CELL_H / height,
+                       "a glyph keeps the scale of its whole cell");
+            const float last = src.y + src.h * (dst.h - 0.5f) / dst.h;
+            Test_Check(last + 0.5f <= cell_y + (float)CELL_H + 1e-3f, "no pixel reads the next row of the atlas");
+            if (height <= (float)CELL_H)
+                Test_Check(dst.h == height && src.h == (float)CELL_H, "a cell no larger than its picture keeps every row");
+            cut += dst.h < height;
+            whole += dst.h == height;
+        }
+    }
+    Test_Check(cut > 0 && whole > 0, "the sizes reach both sides of the cell's own size");
 }
 
 /**
@@ -585,6 +630,7 @@ int main(void)
     check_scale(&font, 777.0f, 3.5f);
     check_scale(&font, 1999.0f, 9.0f);
     check_scale(&font, 10984.0f, 49.5f);
+    check_own_cell(banks);
     check_emit(banks);
     check_metrics_decode();
     check_metrics_file();

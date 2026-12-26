@@ -82,7 +82,10 @@ int G_PauseNoticeKind(void) {
     if (s_quickmatch_start) {
         return PAUSE_NOTICE_BOX;
     }
-    return g_gameSettings.controllerMode == 0 && Match_StateGet()->selection == 0 ? PAUSE_NOTICE_GAUNTLET : PAUSE_NOTICE_ARENA;
+    if (g_gameSettings.controllerMode != 0) {
+        return PAUSE_NOTICE_TRIAL;
+    }
+    return Match_StateGet()->selection == 0 ? PAUSE_NOTICE_GAUNTLET : PAUSE_NOTICE_ARENA;
 }
 
 /**

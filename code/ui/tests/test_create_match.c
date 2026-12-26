@@ -841,13 +841,16 @@ void G_PauseSnapshot(PauseView *view) {
 /** The match start notice over the options: the steel console, the arena in its bay and the lines, with no page showing through. */
 static void check_notice(const UI_Assets *assets) {
     UI_SceneRow rows[MAX_IDS];
-    for (s_notice = PAUSE_NOTICE_ARENA; s_notice <= PAUSE_NOTICE_GAUNTLET; s_notice++) {
+    for (s_notice = PAUSE_NOTICE_ARENA; s_notice <= PAUSE_NOTICE_TRIAL; s_notice++) {
         open_page(MATCH_SCREEN_OPTIONS);
         Test_Check(UI_ScreenOpen(PAUSE_SCREEN_START) == MOTECH_OK, "the notice opens over the options");
         for (int i = 0; i < 2 * MWUI_OPEN_TICKS; i++)
             UI_SceneTick(nullptr);
         draw_everywhere(assets, "the match start notice");
-        const bool arena = s_notice == PAUSE_NOTICE_ARENA;
+        const bool arena = s_notice != PAUSE_NOTICE_GAUNTLET;
+        const bool surrounded = s_drawn.rock.x0 <= 0.0f && s_drawn.rock.y0 <= 0.0f;
+        Test_Check(surrounded == (s_notice == PAUSE_NOTICE_TRIAL),
+                   "the rock stands round the console of a trial alone, black round the console of a match");
         Test_Check(shows(UI_ART_CONSOLE_LEFT) && shows(UI_ART_CONSOLE_BAR) && shows(UI_ART_GLASS_LEFT) && shows(UI_ART_GLASS_RIGHT),
                    "the notice stands in the steel frame");
         /* The notice takes the page's place in its frame, so one console is drawn. */
@@ -869,6 +872,17 @@ static void check_notice(const UI_Assets *assets) {
                        s_action.id == PAUSE_ROW_NOTICE_START && s_action.seat == 1,
                    "any pad accepts the notice");
         Test_Check(UI_ScreenClose(PAUSE_SCREEN_START) == MOTECH_OK, "the notice closes");
+    }
+}
+
+/** Weapon select takes the place of character select between the same racks, so the doors never part, and back again. */
+static void check_rack_swap(void) {
+    static const int owners[] = {UI_SELECT_OWNER_CHARACTER, UI_SELECT_OWNER_EQUIPMENT, UI_SELECT_OWNER_CHARACTER};
+    open_page(owners[0]);
+    for (size_t i = 1; i < sizeof owners / sizeof owners[0]; i++) {
+        Test_Check(UI_ScreenClose(owners[i - 1]) == MOTECH_OK && UI_ScreenOpen(owners[i]) == MOTECH_OK &&
+                       UI_SceneSettled(UI_LAYER_MENU),
+                   "one select page stands in place of the other at once");
     }
 }
 
@@ -1013,6 +1027,7 @@ int main(int argc, char **argv) {
     check_steel(assets);
     check_bots(assets);
     check_notice(assets);
+    check_rack_swap();
     check_arrows_and_closing(assets);
     motech_config_unbind_all(IN_Config());
     open_page(MATCH_SCREEN_SCENARIO);

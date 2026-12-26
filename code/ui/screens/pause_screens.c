@@ -173,7 +173,7 @@ static bool pause_snapshot(PauseTree *tree) {
     G_PauseSnapshot(&view);
     if (view.skip_row < PAUSE_SKIP_HIDDEN || view.skip_row > PAUSE_SKIP_SHUFFLE || view.blood < 0 || view.blood > 1 ||
         view.layout < 0 || view.layout > 1 || view.gamma < 0 || view.gamma > PAUSE_GAMMA_MAX ||
-        view.notice < PAUSE_NOTICE_BOX || view.notice > PAUSE_NOTICE_GAUNTLET) {
+        view.notice < PAUSE_NOTICE_BOX || view.notice > PAUSE_NOTICE_TRIAL) {
         (void)fprintf(stderr, "pause: snapshot skip %d blood %d layout %d gamma %d notice %d\n", view.skip_row, view.blood,
                       view.layout, view.gamma, view.notice);
         return false;
@@ -341,10 +341,12 @@ static const MwuiNode notice_arena_pages[] = {{.kind = MWUI_PAGE, MWUI_CHILDREN(
 static const MwuiNode notice_gauntlet_pages[] = {{.kind = MWUI_PAGE, MWUI_CHILDREN(notice_console)},
                                                  {.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, MWUI_CHILDREN(notice_gauntlet)},
                                                  {.kind = MWUI_PAGE, MWUI_CHILDREN(notice_lines)}};
-static const MwuiNode notice_arena_root = {
+static const MwuiNode notice_arena_root = {.kind = MWUI_PAGE, .square = &k_console_widen, .chrome = PAGE_CHROME_SETUP,
+                                           .black_surround = 1, MWUI_CHILDREN(notice_arena_pages)};
+static const MwuiNode notice_gauntlet_root = {.kind = MWUI_PAGE, .square = &k_console_widen, .chrome = PAGE_CHROME_SETUP,
+                                              .black_surround = 1, MWUI_CHILDREN(notice_gauntlet_pages)};
+static const MwuiNode notice_trial_root = {
     .kind = MWUI_PAGE, .square = &k_console_widen, .chrome = PAGE_CHROME_SETUP, MWUI_CHILDREN(notice_arena_pages)};
-static const MwuiNode notice_gauntlet_root = {
-    .kind = MWUI_PAGE, .square = &k_console_widen, .chrome = PAGE_CHROME_SETUP, MWUI_CHILDREN(notice_gauntlet_pages)};
 
 /**
  * Builds the Rumble Pak notice, screen 25: the cartridge's five lines, a blank, then its press the A button prompt over to
@@ -362,8 +364,15 @@ static const MwuiNode *pause_build_start(void *state, int *focus_id) {
         return nullptr;
     }
     *focus_id = PAUSE_ROW_NOTICE_START;
-    if (tree->view.notice != PAUSE_NOTICE_BOX) {
-        return tree->view.notice == PAUSE_NOTICE_GAUNTLET ? &notice_gauntlet_root : &notice_arena_root;
+    switch (tree->view.notice) {
+    case PAUSE_NOTICE_ARENA:
+        return &notice_arena_root;
+    case PAUSE_NOTICE_GAUNTLET:
+        return &notice_gauntlet_root;
+    case PAUSE_NOTICE_TRIAL:
+        return &notice_trial_root;
+    default:
+        break;
     }
     while (count < PAUSE_NOTICE_LINES) {
         tree->rows[count] = pause_node(MWUI_LABEL, 0, k_rumble_keys[count], nullptr);

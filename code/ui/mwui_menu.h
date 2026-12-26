@@ -136,7 +136,8 @@ struct MwuiNode {
     int rock;             /* a fill: 1 draws the healed rock of the wallpaper in its box, at the place it has in the window */
     int chrome;          /* the root page of a screen: the set of steel consoles it wears, 0 for none. Its boxes held to a
                              side slide as doors when the set changes, and two screens of one set change in place */
-    int pane;             /* a picture of the glass held to a side of a wide page: 1 keeps it with the glass, hidden while the
+    int black_surround;  /* the root page of a screen: 1 puts black behind it in place of the screen's backdrop */
+    int pane;            /* a picture of the glass held to a side of a wide page: 1 keeps it with the glass, hidden while the
                              doors move, and not with the console on that side */
     MwuiCells cells;      /* a child of a page: its box. A page inside a page groups children on the same grid and has none */
     MwuiCells part;       /* a stretched image: the part of the picture to draw in its own pixels, no width for the whole */

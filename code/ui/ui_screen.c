@@ -89,7 +89,7 @@ static int install_locked(const UI_ScreenDef *def, int focus, InstallHow how)
                             .design_w = theme->design_w,
                             .design_h = theme->design_h,
                             .focus_id = focus,
-                            .backdrop = def->backdrop,
+                            .backdrop = root->black_surround ? UI_BACKDROP_BLACK : def->backdrop,
                             .text = def->text,
                             .level = def->level,
                             .user = def->state,

@@ -183,7 +183,7 @@ int main(void) {
     Test_Check(G_PauseNoticeKind() == PAUSE_NOTICE_ARENA, "a match shows its arena");
     s_match.selection = 0;
     g_gameSettings.controllerMode = 1;
-    Test_Check(G_PauseNoticeKind() == PAUSE_NOTICE_ARENA, "a trial shows its arena whatever Create Match chose last");
+    Test_Check(G_PauseNoticeKind() == PAUSE_NOTICE_TRIAL, "a trial is told apart, whatever Create Match chose last");
     Menu_SetQuickmatchOptionsTransition(1);
     Test_Check(G_PauseNoticeKind() == PAUSE_NOTICE_BOX, "a Quickmatch has no setup page and shows the box");
     puts("match wipe: ok");

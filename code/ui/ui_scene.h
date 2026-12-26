@@ -153,8 +153,8 @@ bool UI_SceneDismiss(int layer);
 
 /**
  * Queues the next scene of a layer behind the scene it shows: the screen change of the cartridge.
- * @behavior Copies next. Pause panels, and pages of one chrome, change in place with both cues, also when the closing of
- *           the shown scene was asked for since the last tick: it is taken back. Otherwise the shown scene
+ * @behavior Copies next. A next pause panel, and a page of the shown page's chrome, takes its place with both cues, also
+ *           when the closing of the shown scene was asked for since the last tick: it is taken back. Otherwise the shown scene
  *           closes (close sound), the layer holds its backdrop for mwui_transition_hold_ticks, then next installs as a
  *           fresh opening (open sound) that takes its first tick in the tick the hold ends. A layer already closing, queued
  *           or holding takes next behind that with no second close sound, and a scene queued before is replaced. A layer

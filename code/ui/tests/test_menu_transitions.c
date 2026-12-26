@@ -208,8 +208,9 @@ static void check_pause_options_whoosh(void) {
     Test_Check(UI_ScreenTop(UI_LAYER_COVER) == -1 && UI_SceneSettled(UI_LAYER_MENU),
                "the sweep lifts once the page stands open");
     (void)run_change();
-    Test_Check(UI_ScreenClose(PAUSE_PAGE_OPTIONS) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == PAUSE_SCREEN_ROOT,
-               "Back shows the pause bay again");
+    Test_Check(UI_ScreenClose(PAUSE_PAGE_OPTIONS) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == PAUSE_SCREEN_ROOT &&
+                   UI_SceneSettled(UI_LAYER_MENU),
+               "Back stands the pause bay at once, with no bare match between");
 }
 
 int main(void) {

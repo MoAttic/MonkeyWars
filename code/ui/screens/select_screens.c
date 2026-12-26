@@ -438,7 +438,7 @@ static const MwuiNode *select_build_character(void *state, int *focus_id) {
     pages[5] = build_seats(select);
     pages[6] = (MwuiNode)SELECT_LEFT(k_character_strap_left);
     pages[7] = (MwuiNode)SELECT_RIGHT(k_character_strap_right);
-    root = (MwuiNode){.kind = MWUI_PAGE, .square = &s_character_widen, .chrome = PAGE_CHROME_FIGHTERS,
+    root = (MwuiNode){.kind = MWUI_PAGE, .square = &s_character_widen, .chrome = PAGE_CHROME_RACKS,
                       MWUI_CHILDREN(pages)};
     return &root;
 }
@@ -590,7 +590,7 @@ static const MwuiNode *select_build_equipment(void *state, int *focus_id) {
     pages[4] = build_items(select);
     pages[5] = (MwuiNode)SELECT_LEFT(k_equip_strap_left);
     pages[6] = (MwuiNode)SELECT_RIGHT(k_equip_strap_right);
-    root = (MwuiNode){.kind = MWUI_PAGE, .square = &k_widen, .chrome = PAGE_CHROME_ARMOURY, MWUI_CHILDREN(pages)};
+    root = (MwuiNode){.kind = MWUI_PAGE, .square = &k_widen, .chrome = PAGE_CHROME_RACKS, MWUI_CHILDREN(pages)};
     return &root;
 }
 

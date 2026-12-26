@@ -19,8 +19,8 @@
 /**
  * One layer: its scene, whether it holds one, its focus, its lifecycle and the screen change queued behind its closing.
  * A queued change is the cartridge's own: the scene closes, holds with no panel and the backdrop kept, and the next scene
- * installs as a fresh opening. Each motion (mwui_transition.h) sets its own times. Two scenes that wear the same consoles,
- * and two pause panels, change in place.
+ * installs as a fresh opening. Each motion (mwui_transition.h) sets its own times. Two scenes that wear the same consoles
+ * change in place, and a pause panel takes the place of any scene at once.
  */
 typedef struct Layer {
     UI_Scene scene;
@@ -225,19 +225,18 @@ static MwuiMotion motion_of(const UI_Scene *scene)
 }
 
 /**
- * Tells whether one scene takes the place of another with no motion: both pause panels, or pages wearing the same
- * consoles.
+ * Tells whether one scene takes the place of another with no motion: a pause panel follows, which stands at once over
+ * the match, or both pages wear the same consoles.
  * @param shown the scene on the layer
  * @param next the scene that follows
  * @return true for a change in place
  */
 static bool changes_in_place(const UI_Scene *shown, const UI_Scene *next)
 {
-    const MwuiMotion motion = motion_of(shown);
-    if (motion != motion_of(next))
-        return false;
-    return motion == MWUI_MOTION_INSTANT ||
-           (motion == MWUI_MOTION_DOORS && shown->root->chrome == next->root->chrome);
+    if (motion_of(next) == MWUI_MOTION_INSTANT)
+        return true;
+    return motion_of(shown) == MWUI_MOTION_DOORS && motion_of(next) == MWUI_MOTION_DOORS &&
+           shown->root->chrome == next->root->chrome;
 }
 
 /**
@@ -507,6 +506,12 @@ static void swap_in_place_locked(int layer, const UI_Scene *next)
     Layer *l = &g_layer[layer];
     /* The close cue is the shown scene's to mute and the open cue is the next one's. */
     l->pending |= audible(l, MWUI_EVENT_CLOSE_SOUND);
+    if (motion_of(&l->scene) != motion_of(next)) {
+        /* The lifecycle belongs to the motion: the next scene stands open in its own. */
+        (void)!mwui_transition_init(&l->tr, motion_of(next));
+        mwui_transition_show(&l->tr);
+        l->before = l->tr;
+    }
     l->scene = *next;
     memset(&l->nav, 0, sizeof l->nav);
     l->nav.focus = next->focus_id;

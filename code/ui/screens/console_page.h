@@ -94,7 +94,7 @@ static inline int PageRingAlpha(int ring, int full) {
      .cells = {(bx), (by), (bw), (bh)}}
 
 /** The sets of consoles the cartridge pages wear, the chrome of a root page. Screens of one set change in place. */
-enum { PAGE_CHROME_FIGHTERS = 1, PAGE_CHROME_ARMOURY, PAGE_CHROME_SETUP, PAGE_CHROME_BADGES };
+enum { PAGE_CHROME_RACKS = 1, PAGE_CHROME_SETUP, PAGE_CHROME_BADGES };
 
 /** The steel of the two sides: the left console and the narrow bar, each held to its side so it slides as a door. */
 #define PAGE_CONSOLE_LEFT                                                                                               \

@@ -503,7 +503,7 @@ static void check_snapshot_bounds(void)
         int *field;
         int bad;
     } cases[] = {
-        {&s_skip_row, -1}, {&s_skip_row, PAUSE_SKIP_SHUFFLE + 1}, {&s_notice, -1}, {&s_notice, PAUSE_NOTICE_GAUNTLET + 1},
+        {&s_skip_row, -1}, {&s_skip_row, PAUSE_SKIP_SHUFFLE + 1}, {&s_notice, -1}, {&s_notice, PAUSE_NOTICE_TRIAL + 1},
         {&s_blood, -1},    {&s_blood, 2},                         {&s_layout, -1}, {&s_layout, INT_MAX},
         {&s_gamma, -1},    {&s_gamma, PAUSE_GAMMA_MAX + 1},       {&s_gamma, INT_MIN}, {&s_gamma, INT_MAX},
     };

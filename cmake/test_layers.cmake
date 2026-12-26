@@ -83,7 +83,11 @@ rage_test_layer(slice tests/ui_theme_widgets_and_screens_stress ui_stress_widget
 # Forked runs side by side, over 100 ms of CPU: quick only on idle cores.
 rage_test_layer("slice;sanitize" tests/input_controllers_pak_and_keymap_determinism input_determinism_keymap
     input_determinism_pak input_determinism_touch input_determinism_seats)
-rage_test_layer("slice;sanitize" tests/frontend_screens_options_and_save_determinism frontend_options_determinism)
+rage_test_layer("slice;sanitize" tests/game_frontend_menus_saves_and_profiles_determinism frontend_options_determinism)
+# Whole program runs in forked or spawned processes, 90 ms of CPU and more on a busy runner.
+rage_test_layer("slice;sanitize" tests/sys_game_entry_and_startup_error_edges sys_edges_entry_rom sys_edges_entry_packs
+    sys_edges_entry_engine sys_edges_entry_task sys_edges_entry_steps sys_edges_entry_inbox sys_edges_entry_determinism)
+rage_test_layer("slice;sanitize" tests/assets_models_levels_and_pack_io_determinism amlp_determinism_processes)
 # Every bit of the sound bank flipped, close to 100 ms of CPU alone.
 rage_test_layer("slice;sanitize" tests/packaging_cues_midi_model_and_sprites_determinism
     packaging_codec_determinism_sound_bank_flips)

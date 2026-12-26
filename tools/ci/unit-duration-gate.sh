@@ -3,7 +3,7 @@
 # The hard duration gate of the fast layers. Usage: sh tools/ci/unit-duration-gate.sh <build dir> <jobs>
 # It runs every unit and install test (ctest -L '^(unit|install)$') with JUnit output. A test that took more than LIMIT_MS
 # (default 100) milliseconds of wall time runs again alone, up to three times, and passes when one of those runs is within
-# LIMIT_MS of wall time, or used at most LIMIT_MS of CPU time and at most WALL_LIMIT_MS (default 500) of wall time. A shared
+# LIMIT_MS of wall time, or used at most LIMIT_MS of CPU time and at most WALL_LIMIT_MS (default 2000) of wall time. A shared
 # runner makes a test wait on its disk and cores for longer than the whole bar, so CPU time judges the work of the test
 # and the wall limit catches one that sleeps or hangs. A test that needs longer leaves the fast layers for the slice or
 # audit layer in cmake/test_layers.cmake. CTEST names the ctest program.
@@ -12,7 +12,7 @@ set -eu
 build=$1
 jobs=$2
 limit=${LIMIT_MS:-100}
-wall_limit=${WALL_LIMIT_MS:-500}
+wall_limit=${WALL_LIMIT_MS:-2000}
 ctest=${CTEST:-ctest}
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT

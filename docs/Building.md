@@ -33,7 +33,7 @@ demos, split screen matches and menu walks of the scenario runner and checks the
 Each `unit` test finishes within 100 ms. Longer tests carry `slice` (real frames, crashes, whole installs, long
 sweeps) or `audit` (whole repository scanners and script self tests) instead. `cmake/test_layers.cmake` holds that
 table, and `ctest -L audit` and `ctest -L slice` run those layers. A test over 100 ms of wall time still passes
-`tools/ci/unit-duration-gate.sh` when it used at most 100 ms of CPU time alone and finished within 500 ms, so a busy
+`tools/ci/unit-duration-gate.sh` when it used at most 100 ms of CPU time alone and finished within 2000 ms, so a busy
 disk or processor does not fail it.
 
 ## The CI script

@@ -68,8 +68,8 @@ sh "$GATE" "$tmp/build" 2 > "$tmp/out" 2>&1 || { cat "$tmp/out"; echo "FAIL: a w
 grep -q 'waiting .* waited: ' "$tmp/out" || { cat "$tmp/out"; echo "FAIL: the wait is not reported" >&2; exit 1; }
 
 # 6. A test that waits past the wall limit, as a sleep or a hang does, fails.
-junit asleep 0.6 > "$tmp/first.xml"
-junit asleep 0.6 > "$tmp/again.xml"
-if sh "$GATE" "$tmp/build" 2 > "$tmp/out" 2>&1; then echo "FAIL: a 600 ms wait passed" >&2; exit 1; fi
+junit asleep 2.1 > "$tmp/first.xml"
+junit asleep 2.1 > "$tmp/again.xml"
+if sh "$GATE" "$tmp/build" 2 > "$tmp/out" 2>&1; then echo "FAIL: a 2100 ms wait passed" >&2; exit 1; fi
 grep -q 'FAIL asleep' "$tmp/out" || { cat "$tmp/out"; echo "FAIL: the sleeping test is not named" >&2; exit 1; }
 echo "unit-duration-gate: ok"

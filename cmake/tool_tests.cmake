@@ -27,7 +27,7 @@ add_test(NAME embed_dxil COMMAND "${CMAKE_COMMAND}" "-DWORK=${CMAKE_CURRENT_BINA
     -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/test_embed.cmake")
 set_tests_properties(embed_dxil PROPERTIES LABELS unit)
 foreach(ci commit_msg release_workflow native_module_lint javadoc_lint release_scan android_signing android_apk
-        format_check tidy_gate layer_audit unit_duration_gate requirements)
+        format_check tidy_gate layer_audit unit_duration_gate requirements gate_order)
     rage_script_test(ci_${ci} tools/ci/test_${ci}.sh)
 endforeach()
 rage_script_test(ci_proof_build tools/ci/test_proof_build.sh)

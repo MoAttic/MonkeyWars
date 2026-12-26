@@ -84,16 +84,33 @@ esac
 cmake --preset linux-x86_64-release -B "$build" -DRAGE_THIN_LTO=$lto -DRAGE_REQUIRE_LLD=ON -DRAGE_INSTALL_TEST=ON -DRAGE_DEBUG_SWITCHES=OFF \
     -DRAGE_SMALL_DEBUG_INFO=ON -DCMAKE_EXPORT_COMPILE_COMMANDS=ON "$@"
 sh tools/ci/layer-audit.sh compiler "$build"
+# The cheap checks come before the full build, so a change they refuse ends early: the MoTech guard, then clang-tidy.
+echo "ci: guard"
+cmake --build "$build" --parallel "$JOBS" --target motech_guard
+ctest --test-dir "$build" -R '^motech_guard$' --no-tests=error --output-on-failure
+# clang-tidy (.clang-tidy: bugprone, clang-analyzer, cert, portability, all errors) over the changed units of code and tests.
+# The change runs from the fork with main. On main itself, and under CI_BASE, it runs from the base above. A unit may
+# include a generated shader header, so those are built first.
+echo "ci: clang-tidy"
+if [ "$full" = 1 ]; then
+    tidy_base=FULL
+else
+    tidy_base=$abi_base
+    trunk=$(git for-each-ref --count=1 --format='%(refname)' refs/heads/main 'refs/remotes/*/main')
+    if [ -z "${CI_BASE:-}" ] && [ -n "$trunk" ]; then
+        fork=$(git merge-base HEAD "$trunk" || true)
+        if [ -n "$fork" ] && [ "$fork" != "$(git rev-parse HEAD)" ]; then tidy_base=$fork; fi
+    fi
+fi
+cmake --build "$build" --parallel "$JOBS" --target rage_shaders
+sh tools/ci/tidy-gate.sh "$build" "$tidy_base" "$JOBS"
+echo "ci: full build"
 cmake --build "$build" --parallel "$JOBS"
 # The fast layers report a test over 100 ms and fail on a hang or a regression (tools/ci/unit-duration-gate.sh), and every
 # test of them mocks its ROM, hardware and disk seams (tools/ci/layer-audit.sh).
 echo "ci: unit and install tests, duration gate, layer and mocking audit"
 sh tools/ci/layer-audit.sh mocking "$build"
 sh tools/ci/unit-duration-gate.sh "$build" "$JOBS"
-# clang-tidy (.clang-tidy: bugprone, clang-analyzer, cert, portability, all errors) over the changed units of code and tests.
-echo "ci: clang-tidy"
-if [ "$full" = 1 ]; then tidy_base=FULL; else tidy_base=$abi_base; fi
-sh tools/ci/tidy-gate.sh "$build" "$tidy_base" "$JOBS"
 # The unit layer again under Clang with every warning an error, AddressSanitizer and UndefinedBehaviorSanitizer, in its own tree.
 echo "ci: Clang strict warnings and sanitizers"
 sh tools/ci/sanitize-gate.sh "${CI_SANITIZE_BUILD_DIR:-build/ci-x86_64-san}" "$JOBS" "$@"
@@ -101,7 +118,7 @@ sh tools/ci/sanitize-gate.sh "${CI_SANITIZE_BUILD_DIR:-build/ci-x86_64-san}" "$J
 # work (slice). Both ran in the fast gate before it got its 100 ms bar, so both still run on every pass. One ctest run
 # holds both, so the long slice tests overlap the scanners.
 echo "ci: audit and slice tests"
-ctest --test-dir "$build" -L '^(audit|slice)$' -E '^runner_' --no-tests=error --output-on-failure -j "$JOBS"
+ctest --test-dir "$build" -L '^(audit|slice)$' -E '^(runner_|motech_guard$)' --no-tests=error --output-on-failure -j "$JOBS"
 echo "ci: runner slice"
 sh tools/ci/runner-slice.sh "$build" "$abi_base" "$full" "$JOBS"
 # Layer 3 permutation sweeps run only under --full.

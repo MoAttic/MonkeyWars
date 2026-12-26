@@ -224,26 +224,63 @@ static int collect_portraits(Portrait out[UI_SELECT_PLAYERS]) {
     return UI_SELECT_ID_NONE;
 }
 
-bool Menu_BayWaits(int number, int seat) {
-    return number != 0 && !Fighter_PortraitReady(number, seat);
+/** The bays from frame to frame, and the page they were last drawn on. */
+static MoTechViewportBay s_bays[UI_SELECT_PLAYERS];
+static int s_bays_view = UI_SELECT_ID_NONE;
+/** The content of a bay with a fighter of the cartridge: the model of the seat. A pack character is his number. */
+static constexpr uint64_t BAY_MODEL = 1;
+static_assert(PACK_CHARACTER_FIRST > 1, "no pack character has the number of the model of a seat");
+
+bool Menu_BayWaits(int seat) {
+    return s_bays[seat].phase == MOTECH_BAY_PENDING;
 }
 
 /**
- * Takes the portraits out whose look is not there yet. Their bays show the glass of a free seat, so the page is built again in
- * the frame a bay starts or ends to wait.
+ * Forgets the fighter of a bay that cannot be drawn any more: the model of a seat on the page before, or a look that a live
+ * reload took away.
+ * @param seat The bay.
+ * @param view The id of the first player's 3D box on the page.
+ */
+static void forget_lost(int seat, int view) {
+    const uint64_t shown = s_bays[seat].shown.id;
+    if ((shown == BAY_MODEL && view != s_bays_view) || (shown > BAY_MODEL && !Fighter_Ready((int)shown))) {
+        s_bays[seat] = (MoTechViewportBay){0};
+    }
+}
+
+/**
+ * Steps the bays to the fighters of the page and leaves in each portrait what its bay shows now: the fighter asked for, the one
+ * before him while he loads, or none. A bay with none shows the glass of a free seat, so the page is built again in the frame
+ * a bay starts or ends to wait. It is built again too for a look that did not load, whose player then moves off it.
  * @param portraits The portraits.
  * @param view The id of the first player's 3D box on the page.
  */
-static void leave_waiting(Portrait portraits[UI_SELECT_PLAYERS], int view) {
+static void step_bays(Portrait portraits[UI_SELECT_PLAYERS], int view) {
     bool changed = false;
     for (int i = 0; i < UI_SELECT_PLAYERS; i++) {
-        const bool waits = portraits[i].model != NULL && Menu_BayWaits(portraits[i].pack, i);
-        if (waits) {
+        MoTechViewportBay *bay = &s_bays[i];
+        const int pack = portraits[i].model != NULL ? portraits[i].pack : 0;
+        const MoTechBayContent wanted = {.id = portraits[i].model == NULL ? 0 : pack != 0 ? (uint64_t)pack : BAY_MODEL};
+        forget_lost(i, view);
+        const bool ready = pack == 0 || Fighter_PortraitReady(pack, i);
+        uint64_t released = 0;
+        const int status = motech_viewport_bay_step(bay, &wanted, ready, &released);
+        if (status != MOTECH_OK) {
+            G_Fatal("the bay of player %d does not step to character %d: %s", i, pack, motech_status_name(status));
+        }
+        if (released > BAY_MODEL) {
+            Fighter_LeavePortrait(i);
+        }
+        if (bay->shown.id == 0) {
             portraits[i].model = NULL;
         }
-        changed = changed || (view != UI_SELECT_ID_TREE_VIEW && UI_SelectStateGet()->waiting[i] != waits);
+        portraits[i].pack = bay->shown.id > BAY_MODEL ? (int)bay->shown.id : 0;
+        const Pack_Character *character = pack != 0 && !ready ? Pack_CastByNumber(pack) : NULL;
+        changed = changed || UI_SelectStateGet()->waiting[i] != Menu_BayWaits(i) ||
+                  (character != NULL && character->hidden && Menu_PlayerIsChoosing(i));
     }
-    if (changed) {
+    s_bays_view = view;
+    if (changed && (view == UI_SELECT_ID_CHARACTER_VIEW || view == UI_SELECT_ID_EQUIP_VIEW)) {
         const int status = UI_ScreenRefresh(UI_ScreenTop(UI_LAYER_MENU));
         if (status != MOTECH_OK) {
             G_Fatal("the select page does not build again: status %d", status);
@@ -253,7 +290,7 @@ static void leave_waiting(Portrait portraits[UI_SELECT_PLAYERS], int view) {
 
 /**
  * Draws the bays of the character and loadout pages into the open frame: the bay of each seated player black, then the
- * portrait inside it. A bay that waits for its fighter keeps the glass of the page.
+ * portrait inside it. A bay keeps its fighter until the next one is ready, and one with none yet keeps the glass of the page.
  * @param fighters True to draw the portraits, false for their black bays alone.
  */
 void Menu_DrawCharacterPreviews(bool fighters) {
@@ -263,10 +300,10 @@ void Menu_DrawCharacterPreviews(bool fighters) {
     uint32_t target_h = 0;
 
     const int view = collect_portraits(portraits);
+    step_bays(portraits, view);
     if (view == UI_SELECT_ID_NONE) {
         return;
     }
-    leave_waiting(portraits, view);
     Hud_TargetSize(&target_w, &target_h);
     if (target_w == 0 || target_h == 0) {
         return; /* a minimized window has no bay */

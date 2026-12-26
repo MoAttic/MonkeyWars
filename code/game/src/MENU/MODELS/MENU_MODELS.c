@@ -98,6 +98,7 @@ static bool s_view_fresh;     /* the open view was not stepped yet */
 static bool s_view_played;    /* the camera of the arena ran at the step before, so the last built frame is its picture */
 static int s_view_level = -1; /* the arena the view was asked for, -1 for none */
 static int s_view_rest;
+static MoTechViewportBay s_arena_bay; /* the lower bay on the way from an arena asked for to its picture */
 
 /** The plans of the pack arenas last shown. The screens borrow their pixels, so a plan leaves them before its room is used
  * again. */
@@ -247,6 +248,26 @@ static void place_view(void) {
                        (int)(bay.x0 * to_x + 0.5f), (int)(bay.y0 * to_y + 0.5f));
 }
 
+/**
+ * Steps the bay of the arena. The world holds one arena at a time, so the arena before is let go of first, by a step with none,
+ * and the glass of the empty bay stands until the next one has its picture.
+ * @param level The arena the view shows, -1 for none.
+ * @param ready True once the last built frame is its picture.
+ */
+static void step_arena_bay(int level, bool ready) {
+    const MoTechBayContent wanted = {.id = (uint64_t)(level + 1)};
+    const bool stood = s_arena_bay.phase == MOTECH_BAY_LIVE;
+    uint64_t released = 0; /* the scene drops it when the next arena is asked for */
+    const int status = motech_viewport_bay_step(&s_arena_bay, &wanted, ready, &released);
+    if (status != MOTECH_OK) {
+        G_Fatal("the bay of arena %d does not step: %s", level, motech_status_name(status));
+    }
+    const bool stands = s_arena_bay.phase == MOTECH_BAY_LIVE;
+    if (level < 0 || stands != stood) {
+        UI_SceneArenaWaits(!stands);
+    }
+}
+
 /** Opens the scene of the arena view: the heads in place, the camera over the lower bay and one actor pool on the idle track. */
 static void open_view(void) {
     for (int i = 0; i < MATCH_CATEGORY_COUNT; i++) {
@@ -263,7 +284,7 @@ static void open_view(void) {
     }
     s_view_open = true;
     s_view_fresh = true;
-    UI_SceneArenaWaits(true);
+    step_arena_bay(-1, false);
     s_view_level = -1;
     s_view_rest = 0;
     s_plan_level = 0;
@@ -275,6 +296,7 @@ void Menu_CloseArenaView(void) {
         s_view_trial = false;
         Menu_ShowTreeFighters((BayFighter){}, (BayFighter){});
         Menu_ReleaseOptionsScene();
+        s_arena_bay = (MoTechViewportBay){0};
         UI_SceneArenaWaits(false); /* a paused match stands in the same bay */
     }
 }
@@ -501,7 +523,7 @@ void Menu_StepArenaView(void) {
     if (level != s_view_level) {
         /* A page that opens shows an arena no cursor moved to, so it is asked for at once. The glass of the empty bay stands over
          * the arena before from the frame the cursor moves on, as on the cartridge. */
-        UI_SceneArenaWaits(true);
+        step_arena_bay(-1, false);
         s_view_rest = fresh || notice ? ARENA_REST_FRAMES - 1 : 0;
         s_view_level = level;
         if (level < 0) {
@@ -524,8 +546,8 @@ void Menu_StepArenaView(void) {
     }
     /* The camera starts at the end of a built frame, so the first frame it runs has no picture of its own yet. */
     const bool plays = Cinema_IsSequenceActive() != 0;
-    if (plays && s_view_played) {
-        UI_SceneArenaWaits(false);
+    if (s_arena_bay.phase != MOTECH_BAY_LIVE) {
+        step_arena_bay(level, plays && s_view_played);
     }
     s_view_played = plays;
 }

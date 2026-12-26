@@ -16,6 +16,7 @@ void G_ShowcaseDrawLightWord(void);
 bool Fighter_PlayCue(struct SharedPlayer *player, const char *cue);
 bool Fighter_Ready(int number);
 bool Fighter_PortraitReady(int number, int seat);
+void Fighter_LeavePortrait(int seat);
 void Fighter_DrawPortrait(int number, int seat);
 void G_Fatal(const char *format, ...);
 
@@ -54,6 +55,11 @@ bool Fighter_Ready(int number) {
 bool Fighter_PortraitReady(int number, int seat) {
     (void)seat;
     return Fighter_Ready(number);
+}
+
+void Fighter_LeavePortrait(int seat) {
+    (void)fprintf(stderr, "a match without packs took down the picture of seat %d\n", seat);
+    abort();
 }
 
 void Fighter_DrawPortrait(int number, int seat) {

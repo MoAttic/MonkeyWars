@@ -40,6 +40,10 @@ bool Fighter_PortraitReady(int number, int seat) {
     return true;
 }
 
+void Fighter_LeavePortrait(int seat) {
+    (void)seat;
+}
+
 void Fighter_DrawPortrait(int number, int seat) {
     (void)number;
     (void)seat;

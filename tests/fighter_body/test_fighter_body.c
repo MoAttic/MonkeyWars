@@ -448,6 +448,8 @@ int main(void) {
     g_gameFrameCounter += 1;
     Test_Check(Fighter_PortraitReady(far, 0) && s_held[2], "a bay that rests loads the look");
     Test_Check(Fighter_PortraitReady(far, 1), "and it is ready for the other bays too");
+    Fighter_LeavePortrait(0);
+    Test_Check(Fighter_PortraitReady(far, 0), "a bay with no pose may be left, and the look stays loaded");
 
     /* A character that does not load is hidden once, and its player keeps the base body. */
     s_broken = 5;

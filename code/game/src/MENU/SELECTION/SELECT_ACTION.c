@@ -101,7 +101,7 @@ static void snapshot_characters(UI_SelectState *state) {
                                               .costumes = costumes > UI_SELECT_COSTUMES ? UI_SELECT_COSTUMES : costumes};
         /* The seats whose bay the game draws into: a player who chooses and one who is done. */
         const bool drawn = slot->selectionState == 1 || slot->selectionState == 3;
-        state->waiting[player] = drawn && Menu_BayWaits(pack > 0 ? pack : 0, player);
+        state->waiting[player] = drawn && Menu_BayWaits(player);
     }
     keep_named(state);
 }
@@ -137,8 +137,7 @@ static void snapshot_loadouts(UI_SelectState *state) {
         loadout->choosing = panel->state == EQUIP_PANEL_CHOOSING;
         loadout->fixed = panel->mode == EQUIP_MODE_FIXED;
         loadout->column = panel->selection;
-        const int number = Fighter_Number(&g_gameSettings.playerSettings[player]);
-        state->waiting[player] = Menu_BayWaits(number >= PACK_CHARACTER_FIRST ? number : 0, player);
+        state->waiting[player] = Menu_BayWaits(player);
         for (int column = 0; column < UI_SELECT_EQUIP_COLUMNS && !loadout->fixed; column++) {
             const EquipEntry *item = &column_items(column)[panel->values[column]];
             loadout->badge[column] = item->item;

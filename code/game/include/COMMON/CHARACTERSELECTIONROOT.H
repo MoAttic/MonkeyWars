@@ -62,13 +62,12 @@ void Menu_OpenCharacters(bool open[]);
 int Menu_ChoosePlayerCharacter(s32 player, s32 row);
 
 /**
- * Tells whether a bay shows glass because the look of its pack character is not there yet. Asked in each frame, it lets the
- * look load once the bay has rested on it.
- * @param number Number of the pack character, 0 for a character of the cartridge, whose preview never waits.
+ * Tells whether a bay shows glass because its first fighter is not there yet. A bay that shows a fighter keeps him until the
+ * next one is ready. Menu_DrawCharacterPreviews steps the bays.
  * @param seat Bay 0 to 3.
  * @return True while the bay waits.
  */
-bool Menu_BayWaits(int number, int seat);
+bool Menu_BayWaits(int seat);
 
 /** Moves each choosing player off a pack character that is hidden, to the character of the cartridge that is always open. */
 void Menu_LeaveHiddenCharacters(void);

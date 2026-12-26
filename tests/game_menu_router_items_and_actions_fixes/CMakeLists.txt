@@ -34,7 +34,7 @@ if(APPLE)
 else()
     target_link_options(${target} PRIVATE -Wl,--gc-sections)
 endif()
-target_link_libraries(${target} PRIVATE motech_core motech_pack motech_ui motech_render motech_input m)
+target_link_libraries(${target} PRIVATE motech_core motech_pack motech_ui motech_render motech_input motech_viewport m)
 if(RAGE_SANITIZERS AND NOT MSVC)
     # The real units are instrumented too, and a finding of UndefinedBehaviorSanitizer fails the test.
     target_compile_options(${target} PRIVATE -fsanitize=address,undefined -fno-sanitize-recover=undefined

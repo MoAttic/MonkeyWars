@@ -596,6 +596,12 @@ static void frame_portrait(float world[16], const GameplayCamera *view, int seat
     world[14] = at.z - off.z;
 }
 
+void Fighter_LeavePortrait(int seat) {
+    if (seat < 0 || seat >= BAYS)
+        G_Fatal("Fighter_LeavePortrait: there is no bay %d", seat);
+    drop_seat(&s_bays[seat]);
+}
+
 void Fighter_DrawPortrait(int number, int seat) {
     if (seat < 0 || seat >= BAYS)
         G_Fatal("Fighter_DrawPortrait: there is no bay %d", seat);

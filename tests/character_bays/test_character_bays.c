@@ -150,7 +150,8 @@ static struct {
     R_ModelState state;
 } s_looks;
 
-static bool s_resting; /* no bay has rested long enough */
+static int s_resting; /* the pack character whose look is not there yet, 0 for none */
+static int s_left[UI_SELECT_PLAYERS]; /* how often each bay took a pose down */
 static UI_SelectState s_select;
 static int s_refreshes;
 
@@ -163,15 +164,22 @@ int UI_ScreenRefresh(int owner) {
     Test_Check(owner == s_top && s_fills == 0, "the page is built again before a bay is drawn");
     s_refreshes++;
     for (int i = 0; i < UI_SELECT_PLAYERS; i++) {
-        s_select.waiting[i] = s_resting && i == 1;
+        s_select.waiting[i] = Menu_BayWaits(i);
     }
     return MOTECH_OK;
 }
 
+bool Fighter_Ready(int number) {
+    return number != s_resting;
+}
+
 bool Fighter_PortraitReady(int number, int seat) {
-    (void)number;
     (void)seat;
-    return !s_resting;
+    return number != s_resting;
+}
+
+void Fighter_LeavePortrait(int seat) {
+    s_left[seat]++;
 }
 
 void Fighter_DrawPortrait(int number, int seat) {
@@ -185,6 +193,11 @@ void Fighter_DrawPortrait(int number, int seat) {
 static void reset(void) {
     s_fills = s_clears = s_portraits = s_loads = 0;
     s_looks.count = 0;
+}
+
+/** Gives a model the loader never saw the shape of a bust, with a head of a size. */
+static void frame(ModelPreview *model, float head) {
+    model->shape = (PortraitShape){.top = 0.1f, .chin = 0.1f + 0.1f * head, .floor = 0.5f, .middle = 0.17f, .width = 0.06f * head};
 }
 
 /** A seat with a pack character draws its look into its bay, on the character page and on the loadout page. */
@@ -201,19 +214,64 @@ static void check_looks(void) {
     Test_Check(s_looks.count == 1 && s_looks.number == PACK_CHARACTER_FIRST && s_looks.seat == 1 && s_portraits == 0 &&
                    s_fills == 1 && s_looks.state.preview && s_looks.state.owner == 2 && s_looks.state.scissor.enabled,
                "a pack character is drawn from its look into the bay of its seat");
-    s_resting = true;
+    Test_Check(!Menu_BayWaits(1), "and waits for nothing");
+
+    /* The next look loads: the one before him stands in the bay until then, also when the cursor moves on again. */
+    static const int next[] = {PACK_CHARACTER_FIRST + 1, PACK_CHARACTER_FIRST + 2};
+    s_left[1] = s_refreshes = 0;
+    for (int i = 0; i < 2; i++) {
+        menu.players[1].kind = MENU_KIND_PACK + next[i];
+        s_resting = next[i];
+        reset();
+        Menu_DrawCharacterPreviews(true);
+        Test_Check(s_looks.count == 1 && s_looks.number == PACK_CHARACTER_FIRST && s_fills == 1 && !Menu_BayWaits(1) &&
+                       s_refreshes == 0 && s_left[1] == 0,
+                   "a bay keeps its fighter while the next one loads");
+    }
+    s_resting = 0;
     reset();
     Menu_DrawCharacterPreviews(true);
-    Test_Check(s_looks.count == 0 && s_fills == 0 && s_refreshes == 1 && s_select.waiting[1],
-               "a bay whose look is not ready keeps the glass of the page and is not black");
+    Test_Check(s_looks.count == 1 && s_looks.number == next[1] && s_left[1] == 1 && s_refreshes == 0,
+               "the next one stands in the frame he is ready, and the one before him leaves");
+
+    /* From a fighter of the cartridge to a look that loads, and back. */
+    menu.players[1].kind = g_frontendKeyEntries[0].key;
+    frame(&menu.players[1].model, 1.0f);
+    reset();
+    Menu_DrawCharacterPreviews(true);
+    Test_Check(s_looks.count == 0 && s_portraits == 1 && s_left[1] == 2, "a fighter of the cartridge is there at once");
+    menu.players[1].kind = MENU_KIND_PACK + PACK_CHARACTER_FIRST;
+    s_resting = PACK_CHARACTER_FIRST;
+    reset();
+    Menu_DrawCharacterPreviews(true);
+    Test_Check(s_looks.count == 0 && s_portraits == 1 && s_portrait[0].model == &menu.players[1].model && s_fills == 1,
+               "and he stays while a look loads");
+
+    /* A bay that showed nobody yet waits behind the glass. */
+    menu.players[1].selectionState = 0;
+    reset();
+    Menu_DrawCharacterPreviews(true);
+    Test_Check(s_fills == 0 && s_portraits == 0 && !Menu_BayWaits(1), "a free seat waits for nothing");
+    menu.players[1].selectionState = 1;
+    reset();
+    Menu_DrawCharacterPreviews(true);
+    Test_Check(s_looks.count == 0 && s_portraits == 0 && s_fills == 0 && s_refreshes == 1 && s_select.waiting[1],
+               "a bay whose first look is not ready keeps the glass of the page and is not black");
     reset();
     Menu_DrawCharacterPreviews(true);
     Test_Check(s_refreshes == 1 && s_fills == 0, "a page that shows the glass is not built again");
-    s_resting = false;
+    s_resting = 0;
     reset();
     Menu_DrawCharacterPreviews(true);
     Test_Check(s_looks.count == 1 && s_fills == 1 && s_refreshes == 2 && !s_select.waiting[1],
                "the fighter stands in its bay in the frame the glass goes");
+
+    /* A live reload takes the look on show away: the bay has nothing to keep. */
+    s_resting = PACK_CHARACTER_FIRST;
+    reset();
+    Menu_DrawCharacterPreviews(true);
+    Test_Check(s_looks.count == 0 && s_fills == 0 && s_select.waiting[1], "a look that is gone leaves the glass");
+    s_resting = 0;
     g_characterSelectionMenu = NULL;
 
     loadout.panels[3].state = EQUIP_PANEL_CHOOSING;
@@ -226,11 +284,6 @@ static void check_looks(void) {
                "the loadout page draws the look too");
     g_equipmentAndResultsScreen = NULL;
     memset(&g_gameSettings, 0, sizeof g_gameSettings);
-}
-
-/** Gives a model the loader never saw the shape of a bust, with a head of a size. */
-static void frame(ModelPreview *model, float head) {
-    model->shape = (PortraitShape){.top = 0.1f, .chin = 0.1f + 0.1f * head, .floor = 0.5f, .middle = 0.17f, .width = 0.06f * head};
 }
 
 /** Two seated players get a portrait each, cut to their bays and fitted to them, and every bay is backed in black. */

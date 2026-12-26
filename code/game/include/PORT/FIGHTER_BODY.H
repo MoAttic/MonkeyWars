@@ -38,6 +38,8 @@ bool Fighter_Ready(int number);
 /* Asked in each frame a bay shows a pack character. True once its look can be drawn. A look that is not loaded yet waits for
  * the bay to rest on it, so that a player who flicks through the cast loads nothing on the way. False for a hidden one. */
 bool Fighter_PortraitReady(int number, int seat);
+/* Takes the pose of a bay down once another fighter stands in it, so its look may leave the memory. */
+void Fighter_LeavePortrait(int seat);
 /* Draws a pack character into the bay that g_selectPreviewState names, with its portrait clip. The bay is ready for it. */
 void Fighter_DrawPortrait(int number, int seat);
 /* Plays a character cue of the look at its chest. False for a base character, so the caller plays the sound of the game. */

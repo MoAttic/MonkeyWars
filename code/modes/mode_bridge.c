@@ -2,6 +2,8 @@
 /**
  * @module The bridge between the records of the game and the match of a mode. See PORT/GAMEMODE_BRIDGE.H.
  */
+#include <stdio.h>
+
 #include "COMMON/ACTIVE.H"
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/PLAYER_CALLS.H"
@@ -179,6 +181,20 @@ static void carry_out(const CPlayerPool *world, const MoTechGameEffect *effect) 
     }
 }
 
+/** Writes one line to the log about the round or match that just ended: who won it, -1 for nobody, and the falls so far. */
+static void log_end(void) {
+    const MoTechGameMatch *match = &g_mode_host.match;
+    const bool over = match->phase == MOTECH_GAME_PHASE_MATCH_OVER;
+    const MoTechGameResult won = over ? match->result : match->round_result;
+    uint32_t falls = 0;
+    for (uint32_t i = 0; i < match->seat_count; i++) {
+        falls += match->seats[i].falls;
+    }
+    (void)fprintf(stderr, "game mode %s: %s %u ended after %u ticks, seat %d team %d won by rule %u, %u falls\n",
+                  match->mode->id, over ? "match in round" : "round", match->round, match->round_ticks, (int)won.seat,
+                  (int)won.team, won.rule, falls);
+}
+
 /**
  * Runs the match of a mode for one frame.
  * @param world The players of the match.
@@ -202,11 +218,15 @@ bool G_GameModeFrame(CPlayerPool *world) {
     }
     ModeHostSeat seats[MODE_HOST_SEATS];
     see_seats(world, seats);
+    const bool played = g_mode_host.match.phase == MOTECH_GAME_PHASE_PLAY;
     const int code = ModeHost_Frame(&g_mode_host, seats, g_frameElapsedTime);
     if (code != MOTECH_OK) {
         G_Fatal("game mode %s: the match stopped, status %d", g_mode_host.match.mode->id, code);
     }
     show_match();
+    if (played && g_mode_host.match.phase != MOTECH_GAME_PHASE_PLAY) {
+        log_end();
+    }
     if (!ModeHost_Runs(&g_mode_host)) {
         Playerai_EndRound(world);
         return true;

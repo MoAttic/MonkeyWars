@@ -95,6 +95,7 @@ static void write_clips(const Change *change)
             for (int j = 0; j < 3; ++j) {
                 float key[7] = {at[j][0], at[j][1], at[j][2], 0, 0, 0, 1};
                 if (j == 0 && (c == PACK_CLIP_RUN || c == PACK_CLIP_DEATH)) key[0] += (float)f;
+                if (j == 0 && c == PACK_CLIP_RUN_BACK) key[2] += 2.0f - (float)f; /* a run played backwards */
                 memcpy(tracks + size, key, sizeof key);
                 size += sizeof key;
             }
@@ -215,6 +216,7 @@ static void check_good(void)
     CHECK(f.tags[PACK_TAG_WEAPON].joint == 2 && f.tags[PACK_TAG_FLAG].joint == 1);
     CHECK(f.clips[PACK_CLIP_RUN].frames == 3 && f.clips[PACK_CLIP_RUN].loop && !f.clips[PACK_CLIP_DEATH].loop);
     CHECK(NEAR(f.clips[PACK_CLIP_RUN].keys[3][0], 0) && NEAR(f.clips[PACK_CLIP_RUN].keys[6][0], 0));
+    CHECK(NEAR(f.clips[PACK_CLIP_RUN_BACK].keys[0][2], 0) && NEAR(f.clips[PACK_CLIP_RUN_BACK].keys[3][2], 0));
     CHECK(NEAR(f.clips[PACK_CLIP_DEATH].keys[3][0], 1)); /* a fall keeps its way */
     CHECK(f.bone_count == 3 && f.bones[1].parent == 0 && f.bones[1].kind == MOTECH_JOINT_HINGE);
     CHECK(NEAR(f.bones[0].end.y, 0.5f) && NEAR(f.bones[1].end.x, 0.5f) && NEAR(f.bones[2].end.y, 0.2f));

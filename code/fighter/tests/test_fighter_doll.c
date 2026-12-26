@@ -84,6 +84,11 @@ static const MoTechVec3 CORNERS[4] = {
 static const uint32_t INDICES[6] = {0, 1, 2, 0, 2, 3};
 static const uint16_t SURFACES[2] = {0, 0};
 static const MoTechLevelMesh FLOOR = {CORNERS, INDICES, SURFACES, 4, 2};
+/* Ground that rises by 0.4 along z. */
+static const MoTechVec3 SLOPE_CORNERS[4] = {
+    {-20.0f, -8.0f, -20.0f}, {-20.0f, 8.0f, 20.0f}, {20.0f, 8.0f, 20.0f}, {20.0f, -8.0f, -20.0f}};
+static const MoTechLevelMesh SLOPE = {SLOPE_CORNERS, INDICES, SURFACES, 4, 2};
+constexpr float SLOPE_RISE = 0.4f;
 static const MoTechLevelMesh NOTHING = {nullptr, nullptr, nullptr, 0, 0};
 
 /* A scout that stands in the bind pose and moves along x at a speed in metres in a second. */
@@ -120,8 +125,8 @@ static bool same_places(const MoTechPose *a, const MoTechPose *b) {
     return true;
 }
 
-/* The boxes hold all the skin, so a fighter lies on the floor when its lowest corner does. */
-static void lies_on_the_floor(const Scout *scout, const MoTechPose joints[JOINTS]) {
+/* The height of the lowest box corner over ground that rises along z. The boxes hold all the skin. */
+static float lowest_corner(const Scout *scout, const MoTechPose joints[JOINTS], float rise) {
     float lowest = INFINITY;
     for (int i = 0; i < BONES; i++) {
         const Pack_DollBone *part = &scout->bones[i];
@@ -132,10 +137,45 @@ static void lies_on_the_floor(const Scout *scout, const MoTechPose joints[JOINTS
                                                   (c & 4u) != 0 ? part->half.z : -part->half.z);
             const MoTechVec3 local = motech_vec3_add(
                 part->box.position, motech_quat_rotate(part->box.rotation, corner));
-            lowest = fminf(lowest, joint->position.y + motech_quat_rotate(joint->rotation, local).y);
+            const MoTechVec3 at =
+                motech_vec3_add(joint->position, motech_quat_rotate(joint->rotation, local));
+            lowest = fminf(lowest, (at.y - at.z * rise) / sqrtf(1.0f + rise * rise));
         }
     }
-    CHECK(lowest > -0.03f && lowest < 0.03f);
+    return lowest;
+}
+
+/* No limb goes through the ground at any time of a fall, on the flat and on a slope, and it ends on it. */
+static void stays_over(const MoTechPhysicsApi *api, const Scout *scout, const MoTechLevelMesh *ground,
+                       float rise, float speed) {
+    FighterDolls *dolls = nullptr;
+    CHECK(FighterDolls_Create(api, &dolls) == MOTECH_OK);
+    FighterDoll *doll = drop(dolls, scout, ground, speed);
+    MoTechQuat turns[JOINTS];
+    for (int j = 0; j < JOINTS; j++) {
+        turns[j] = motech_quat_identity();
+    }
+    /* the death clip folds both legs, which swings them fast */
+    turns[LEG_LEFT] = motech_quat(sinf(0.6f), 0.0f, 0.0f, cosf(0.6f));
+    turns[LEG_RIGHT] = motech_quat(sinf(-0.6f), 0.0f, 0.0f, cosf(0.6f));
+    CHECK(FighterDoll_Drive(doll, turns, JOINTS, 1.0f) == MOTECH_OK);
+    MoTechPose joints[JOINTS];
+    float deepest = INFINITY;
+    for (int t = 0; t < 180; t++) {
+        if (t == 30) {
+            CHECK(FighterDoll_Drive(doll, turns, JOINTS, 0.0f) == MOTECH_OK);
+        }
+        run(dolls, 1);
+        CHECK(FighterDoll_Joints(doll, joints, JOINTS) == MOTECH_OK);
+        if (t >= 6) { /* a tenth of a second to leave ground it started in */
+            deepest = fminf(deepest, lowest_corner(scout, joints, rise));
+        }
+    }
+    (void)printf("slope %.1f speed %.0f: deepest %.3f m, rests at %.3f m\n", (double)rise, (double)speed,
+                 (double)deepest, (double)lowest_corner(scout, joints, rise));
+    CHECK(deepest > -0.05f);
+    CHECK(lowest_corner(scout, joints, rise) < 0.05f);
+    FighterDolls_Destroy(dolls);
 }
 
 /* Three seconds of a fall: half a second driven, then limp. */
@@ -159,7 +199,8 @@ static void fall_to_rest(const MoTechPhysicsApi *api, const Scout *scout, MoTech
         CHECK(out[j].position.y > 0.0f);
         CHECK(between(out[j].position, before[j].position) / TICK < 0.1f);
     }
-    lies_on_the_floor(scout, out);
+    const float lowest = lowest_corner(scout, out, 0.0f);
+    CHECK(lowest > -0.03f && lowest < 0.03f);
     /* a joint without a bone rides on the bone above it, the root on the root bone */
     CHECK(fabsf(between(out[ROOT].position, out[HIPS].position) - 1.0f) < 0.001f);
     CHECK(fabsf(between(out[FOOT_LEFT].position, out[LEG_LEFT].position) - 0.8f) < 0.001f);
@@ -224,6 +265,10 @@ int main(void) {
     fall_to_rest(api, &scout, first);
     fall_to_rest(api, &scout, second);
     CHECK(same_places(first, second));
+    stays_over(api, &scout, &FLOOR, 0.0f, 0.0f);
+    stays_over(api, &scout, &FLOOR, 0.0f, 6.0f);
+    stays_over(api, &scout, &SLOPE, SLOPE_RISE, 0.0f);
+    stays_over(api, &scout, &SLOPE, SLOPE_RISE, 6.0f);
     drive_to_a_pose(api, &scout);
     masks_and_room(api, &scout);
     motech_jolt_destroy(jolt);

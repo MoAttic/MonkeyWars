@@ -16,8 +16,12 @@
 #include "motech/status.h"
 
 enum { DOLL_LIMIT = 8, BODY_LIMIT = 1024 };
-constexpr double STEP_SECONDS = 1.0 / 60.0;
-constexpr MoTechTickRate WORLD_RATE = {60, MOTECH_NS_PER_SECOND};
+/* The ground has no thickness and a shin turns fast, so with 60 steps in a second limbs swing through it. */
+constexpr uint32_t STEPS = 240;
+constexpr double STEP_SECONDS = 1.0 / STEPS;
+constexpr MoTechTickRate WORLD_RATE = {STEPS, MOTECH_NS_PER_SECOND};
+constexpr float RISE_MOST = 0.3f;  /* metres. Ground higher than that is a ledge and not the floor */
+constexpr float RISE_OVER = 0.02f; /* how far over the ground the middle of a part starts */
 constexpr float GRAVITY = 9.81f;
 constexpr float SPEED_MOST = 50.0f;
 constexpr float SPIN_MOST = 40.0f;
@@ -113,14 +117,50 @@ static bool source_ok(const Pack_Fighter *source) {
     return true;
 }
 
+/* The height of a triangle at a place seen from above, or -INFINITY beside it and for one that is no floor. */
+static float floor_at(const MoTechLevelMesh *ground, uint32_t triangle, float x, float z) {
+    const uint32_t *corner = &ground->indices[(size_t)triangle * 3];
+    const MoTechVec3 a = ground->vertices[corner[0]];
+    const MoTechVec3 ab = motech_vec3_sub(ground->vertices[corner[1]], a);
+    const MoTechVec3 ac = motech_vec3_sub(ground->vertices[corner[2]], a);
+    const float up = ab.z * ac.x - ab.x * ac.z; /* the y of the normal */
+    if (up <= 0.0f) {
+        return -INFINITY;
+    }
+    const float px = x - a.x, pz = z - a.z;
+    const float b = (pz * ac.x - px * ac.z) / up, c = (ab.z * px - ab.x * pz) / up;
+    return b < 0.0f || c < 0.0f || b + c > 1.0f ? -INFINITY : a.y + b * ab.y + c * ac.y;
+}
+
+/* How far the fighter rises so that no part starts with its middle under the floor. On a slope he
+ * stands with level feet, so one of them is inside it. The physics lifts a part that only dips into
+ * the ground, and lets one go whose middle is through. */
+static float rise_of(const FighterFall *fall) {
+    float rise = 0.0f;
+    for (uint32_t i = 0; i < fall->source->bone_count; i++) {
+        const Pack_DollBone *bone = &fall->source->bones[i];
+        const MoTechVec3 at = compose(fall->current[bone->joint], bone->box).position;
+        for (uint32_t t = 0; t < fall->ground->triangle_count; t++) {
+            const float under = floor_at(fall->ground, t, at.x, at.z) + RISE_OVER - at.y;
+            if (under > rise && under <= RISE_MOST) {
+                rise = under;
+            }
+        }
+    }
+    return rise;
+}
+
 /* The description of the ragdoll with each body at its current place and speed. */
 static int describe(const FighterFall *fall, size_t slot, MoTechRagdollJoint *joints) {
     const Pack_Fighter *source = fall->source;
     MoTechPose previous[MOTECH_RAGDOLL_MAX_JOINTS], current[MOTECH_RAGDOLL_MAX_JOINTS];
+    const float rise = rise_of(fall);
     for (uint32_t i = 0; i < source->bone_count; i++) {
         const Pack_DollBone *bone = &source->bones[i];
         previous[i] = compose(fall->previous[bone->joint], bone->box);
         current[i] = compose(fall->current[bone->joint], bone->box);
+        previous[i].position.y += rise;
+        current[i].position.y += rise;
         joints[i] = (MoTechRagdollJoint){
             .bone = source->joints[bone->joint].name,
             .parent = bone->parent,

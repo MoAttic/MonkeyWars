@@ -347,7 +347,8 @@ static int read_rest(Reader *r)
     return status;
 }
 
-/** Takes the sideways drift of the doll root out of the clips of a moving fighter, by way of joint 0. */
+/** Keeps the doll root of a moving fighter over the place he stands at in idle, by way of joint 0. A source walks away from
+ *  that place in its clip, or starts far from it when it plays the clip backwards. */
 static void still(Pack_Fighter *f)
 {
     static const Pack_ClipId moving[] = {PACK_CLIP_RUN, PACK_CLIP_RUN_BACK, PACK_CLIP_STRAFE_LEFT,
@@ -360,11 +361,12 @@ static void still(Pack_Fighter *f)
         float (*keys)[KEY_FLOATS] = (float (*)[KEY_FLOATS])f->storage + first;
         const uint32_t last = clip->frames - 1;
         const MoTechPose from = posed(f, clip->keys, root);
+        const MoTechVec3 off = motech_vec3_sub(from.position, f->bind[root].position);
         const MoTechPose to = posed(f, clip->keys + (size_t)last * f->joint_count, root);
-        for (uint32_t frame = 1; frame <= last; ++frame) {
+        for (uint32_t frame = 0; frame <= last; ++frame) {
             const float share = (float)frame / (float)last;
-            keys[(size_t)frame * f->joint_count][0] -= (to.position.x - from.position.x) * share;
-            keys[(size_t)frame * f->joint_count][2] -= (to.position.z - from.position.z) * share;
+            keys[(size_t)frame * f->joint_count][0] -= off.x + (to.position.x - from.position.x) * share;
+            keys[(size_t)frame * f->joint_count][2] -= off.z + (to.position.z - from.position.z) * share;
         }
     }
 }

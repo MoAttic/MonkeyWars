@@ -30,7 +30,7 @@ void FighterDoll_End(FighterDoll *doll);
 /* Pulls the bones toward turns, one for each joint in the space of its parent. share scales the
  * strengths, 0 is limp. */
 int FighterDoll_Drive(FighterDoll *doll, const MoTechQuat *turns, size_t joint_count, float share);
-/* Whole steps of 1/60, the rest is kept. */
+/* Whole steps of the ragdoll world, the rest is kept. */
 int FighterDolls_Step(FighterDolls *dolls, float seconds);
 /* World places of all joints. */
 int FighterDoll_Joints(const FighterDoll *doll, MoTechPose *joints, size_t joint_count);

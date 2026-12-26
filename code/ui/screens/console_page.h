@@ -17,10 +17,13 @@
 /** The alpha of the scanlines. Their picture is opaque and the cartridge blends it in half, so what is under it shows. */
 #define PAGE_SCAN_ALPHA 128
 
+/** The cells a spare box of a console page keeps clear of the right edge, where the bar stands. */
+enum { PAGE_SPARE_RIGHT = 12 };
+
 /** A console page keeps its cells square. The left console stays at the left edge, the bar at the right one and the glass
  * widens between them up to 16:9. A wider window leaves the rest free on both sides. A spare box keeps clear of the bar. */
 [[maybe_unused]] static const MwuiWiden k_console_widen = {.from = MWUI_PAGE_COLUMNS, .most = MWUI_PAGE_ROWS * 16.0f / 9.0f,
-                                                          .right = 12};
+                                                          .right = PAGE_SPARE_RIGHT};
 
 /** The cell rows over which each end of a pane of glass clears into what is behind it. */
 #define PAGE_SOFT_ROWS 10

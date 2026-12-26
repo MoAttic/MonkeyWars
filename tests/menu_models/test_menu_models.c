@@ -22,6 +22,7 @@
 #include "ONSCRN/HUD_DRAW.H"
 #include "PORT/FIGHTER_SEAT.H"
 #include "PORT/GAME_FAIL.H"
+#include "assets/builtin_art.h"
 #include "assets/pack_additive.h"
 #include "assets/pack_cast.h"
 #include "assets/pack_plan.h"
@@ -62,6 +63,8 @@ static int s_resets;     /* how often the actors of the world were taken down */
 static int s_previews;   /* how often a fighter was loaded */
 static bool s_no_model;  /* the world holds no model yet */
 static BayFighter s_upper, s_lower;
+static int s_mark_loads, s_mark_draws;
+static uint32_t s_mark_key; /* the key the mark is held under, 0 while it is not */
 
 enum { ARENAS = 30 }; /* more arenas than plans are kept */
 static Pack_Arena s_arenas[ARENAS];
@@ -181,6 +184,36 @@ int UI_MatchHeadPicture(float target_w, float target_h, MwuiRect *out) {
     }
     *out = page_of_window();
     return MOTECH_OK;
+}
+
+/** The picture of the question mark: the page box of the case, as the heads take theirs. */
+int UI_MatchMarkPicture(float target_w, float target_h, MwuiRect *out) {
+    return UI_MatchHeadPicture(target_w, target_h, out);
+}
+
+int Builtin_ModelLoad(const MoTechVfs *vfs, const char *path, Pack_Model *out) {
+    (void)vfs;
+    Test_Check(strcmp(path, BUILTIN_MARK_MODEL) == 0, "the mark loads by its pack path");
+    *out = (Pack_Model){0};
+    ++s_mark_loads;
+    return MOTECH_OK;
+}
+
+void Geometry_ModelAdopt(uint32_t key, struct Pack_Model *model) {
+    (void)model;
+    s_mark_key = key;
+}
+
+bool Geometry_ModelHeld(uint32_t key) {
+    return key == s_mark_key;
+}
+
+void Preview_DrawMenuModelItem(MenuModelItem *item);
+
+void Preview_DrawMenuPackModel(MenuModelItem *item, uint32_t key) {
+    Test_Check(key == s_mark_key, "the mark is drawn by the key it was adopted under");
+    ++s_mark_draws;
+    Preview_DrawMenuModelItem(item);
 }
 
 int UI_SelectItemPicture(float target_w, float target_h, MwuiRect *out) {
@@ -499,6 +532,19 @@ static void check_window(void) {
     s_draws = 0;
     Menu_DrawModels();
     Test_Check(s_draws == MATCH_CATEGORY_COUNT, "the arena page draws the category heads alone");
+
+    /* With pack arenas the question mark turns over their chain. It loads once, and again after its model was released. */
+    s_match.packs = 1;
+    const int draws = s_mark_draws;
+    Menu_DrawModels();
+    Menu_DrawModels();
+    Test_Check(s_mark_draws == draws + 2 && s_mark_loads == 1, "the mark is drawn each frame and loaded once");
+    s_mark_key = 0;
+    Menu_DrawModels();
+    Test_Check(s_mark_loads == 2, "a released mark loads again");
+    s_mark_key = 0;
+    s_mark_loads = 0;
+    s_match.packs = 0;
 }
 
 /**

@@ -8,6 +8,7 @@
 #include "include_asm.h"
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
+#include "RENDER/GEOMETRY_DRAWPARTS.H"
 #include "COMMON/GEOMETRY_BLEND_AND_INSTANCE_VIEWS.H"
 #include "COMMON/TEXTURE.H"
 #include "COMMON/OBJECTRECAT28.H"
@@ -68,14 +69,19 @@ const unsigned int g_menuModelPreviewAngleScale[1] = {
 static f32 turned(f32 speed) {
  return Preview_StageSpin((PreviewSpinRate){.turn=speed},(u32)g_gameLoopFrameCount).turn;
 }
-void Preview_DrawMenuModelItem(MenuModelItem *item) {
+/**
+ * Draws a menu model item: the model of the world it names, or the pack model of a key.
+ * @param item The model item, which places and turns it.
+ * @param packKey The key of an adopted pack model, 0 for the model the item names.
+ */
+static void DrawMenuItem(MenuModelItem *item, uint32_t packKey) {
  Matrix matrix;
  CVector3 position, transformed, scale;
  s32 model;
  s32 saved;
  f32 ratio;
  saved=g_geometryFogEffectEnabled; g_geometryFogEffectEnabled=0;
- if (item->model != -1 && g_hudReferenceViewportWidth > 0 && g_hudReferenceViewportHeight > 0) { /* the scale divides by both */
+ if ((packKey != 0 || item->model != -1) && g_hudReferenceViewportWidth > 0 && g_hudReferenceViewportHeight > 0) { /* the scale divides by both */
   Combine_ConfigurePrimitiveRenderFlags(0x33335);
   Geometry_InitializeModelRenderState();
   const GameplayCamera *camera = &g_gameSession.players->rendering;
@@ -115,11 +121,25 @@ void Preview_DrawMenuModelItem(MenuModelItem *item) {
   ScaleMatrixLocal(&matrix,scale.x,scale.y,scale.z);SwapMatrixUpForward(&matrix);
   const size_t buffer=(size_t)g_lightingBufferIndex*64u;
   Graphu64_ConvertMatrixToFixed(&matrix,item->matrices+buffer);
-  model=Scene_GetIndexedModelResource(&g_world,item->model);Geometry_PoseOwner(item);Geometry_BeginModelBatch();
-  Geometry_QueueDirectModel(model,item->matrices+buffer,Preview_StageLight(),0,item->flags);
+  Geometry_PoseOwner(item);
+  if (packKey != 0) {
+   Geometry_BeginModelBatch();
+   Geometry_QueueKey(packKey,item->matrices+buffer,0,Preview_StageLight(),NULL,0,false);
+  } else {
+   model=Scene_GetIndexedModelResource(&g_world,item->model);Geometry_BeginModelBatch();
+   Geometry_QueueDirectModel(model,item->matrices+buffer,Preview_StageLight(),0,item->flags);
+  }
   Geometry_FlushModelBatch();Geometry_PoseOwner(NULL);
  }
  g_geometryFogEffectEnabled=saved;
+}
+
+void Preview_DrawMenuModelItem(MenuModelItem *item) {
+ DrawMenuItem(item, 0);
+}
+
+void Preview_DrawMenuPackModel(MenuModelItem *item, uint32_t packKey) {
+ DrawMenuItem(item, packKey);
 }
 
 #if !(defined(VERSION_US_REV1))

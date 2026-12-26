@@ -160,6 +160,41 @@ int UI_MatchHeadPicture(float target_w, float target_h, MwuiRect *out) {
     return MOTECH_OK;
 }
 
+/** No case here has pack arenas, so the question mark over their chain is never asked for. */
+int UI_MatchMarkPicture(float target_w, float target_h, MwuiRect *out) {
+    return UI_MatchHeadPicture(target_w, target_h, out);
+}
+
+int Builtin_ModelLoad(const MoTechVfs *vfs, const char *path, struct Pack_Model *out) {
+    (void)vfs;
+    (void)path;
+    (void)out;
+    return MOTECH_ERR_NOT_FOUND;
+}
+
+bool Geometry_ModelHeld(uint32_t key) {
+    (void)key;
+    return false;
+}
+
+void Geometry_ModelAdopt(uint32_t key, struct Pack_Model *model) {
+    (void)key;
+    (void)model;
+}
+
+void Geometry_QueueKey(uint32_t key, const void *matrix, int segment, const void *lights, struct LitModel *lit, int32_t variation,
+                       bool deferred);
+void Geometry_QueueKey(uint32_t key, const void *matrix, int segment, const void *lights, struct LitModel *lit, int32_t variation,
+                       bool deferred) {
+    (void)key;
+    (void)matrix;
+    (void)segment;
+    (void)lights;
+    (void)lit;
+    (void)variation;
+    (void)deferred;
+}
+
 /** The picture of the loadout items: the middle half of the target. */
 int UI_SelectItemPicture(float target_w, float target_h, MwuiRect *out) {
     *out = (MwuiRect){target_w * 0.25f, target_h * 0.25f, target_w * 0.75f, target_h * 0.75f};

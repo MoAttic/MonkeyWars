@@ -26,6 +26,7 @@
 #include "PORT/FIGHTER_SEAT.H"
 #include "PORT/GAME_FAIL.H"
 #include "RENDER/GEOMETRY_MODEL.H"
+#include "assets/builtin_art.h"
 #include "assets/pack_additive.h"
 #include "assets/pack_cast.h"
 #include "assets/pack_plan.h"
@@ -51,6 +52,7 @@ extern s32 Frontend_InitModelPreviewTransform(StateFrontendInitModelPreviewTrans
 extern void Frontend_SetPreviewRotation(MenuModelItem *item, CVector3 rotation);
 extern void Frontend_SetPreviewRotationSpeed(MenuModelItem *item, CVector3 speed);
 extern void Preview_DrawMenuModelItem(MenuModelItem *item);
+extern void Preview_DrawMenuPackModel(MenuModelItem *item, uint32_t packKey);
 extern s32 ScenarioSetup_ResolveArenaFromSelection(s32 gameMode, s32 arenaSelection);
 extern int ScenarioSetup_CategoryToList(int category);
 extern void Pools_ResetActorPools(void *, s32);
@@ -81,6 +83,10 @@ static constexpr f32 HEAD_DEPTH = -50.0f;
 static constexpr f32 HEAD_SCALE = 0.018f;
 static constexpr f32 HEAD_Y = 13.0f;
 static const f32 k_head_x[MATCH_CATEGORY_COUNT] = {0.0f, -6.0f, -13.0f, -19.0f};
+/** The question mark over the chain of the pack arenas, its key and its height: its middle stands half its own height above
+ * the post of the chain. */
+static constexpr uint32_t MARK_KEY = GEOMETRY_PACK_KEY + 0x100000u;
+static constexpr f32 MARK_Y = 13.4f;
 /** The lower bay in cells of the menu grid, where the arena shows. */
 static const MwuiCells k_arena_bay = CONSOLE_BAY_ARENA;
 /** The camera lens of the arena view, in degrees. */
@@ -92,6 +98,7 @@ static constexpr s32 TRACK_FIRST_ARENA = 601;
 static constexpr int ARENA_REST_FRAMES = 20;
 
 static MenuModelItem s_heads[MATCH_CATEGORY_COUNT];
+static MenuModelItem s_mark;
 static bool s_view_open;
 static bool s_view_trial;     /* the open view is the one of the mission tree or of its notice, not of the match setup */
 static bool s_view_fresh;     /* the open view was not stepped yet */
@@ -153,8 +160,9 @@ void Menu_PlaceLoadoutItem(MenuModelItem *item, s32 player) {
  * @param page The box the camera's picture covers edge for edge, in target pixels.
  * @param w The width of the target.
  * @param h The height of the target.
+ * @param pack_key The key of an adopted pack model, 0 for the model the item names.
  */
-static void draw_model_in(MenuModelItem *item, MwuiRect page, float w, float h) {
+static void draw_model_in(MenuModelItem *item, MwuiRect page, float w, float h, uint32_t pack_key) {
     if (!(page.x1 > page.x0) || !(page.y1 > page.y0)) {
         return; /* the target is so small that the page holds no pixel */
     }
@@ -163,7 +171,11 @@ static void draw_model_in(MenuModelItem *item, MwuiRect page, float w, float h) 
                                                 .offset_x = (page.x0 + page.x1) / w - 1.0f,
                                                 .offset_y = 1.0f - (page.y0 + page.y1) / h};
     g_selectPreviewState = (R_ModelState){.preview = true, .overlay = true, .owner = 1};
-    Preview_DrawMenuModelItem(item);
+    if (pack_key != 0) {
+        Preview_DrawMenuPackModel(item, pack_key);
+    } else {
+        Preview_DrawMenuModelItem(item);
+    }
     g_selectPreviewState = (R_ModelState){0};
 }
 
@@ -179,7 +191,31 @@ static void draw_head(MenuModelItem *item) {
     if (UI_MatchHeadPicture((float)target_w, (float)target_h, &picture) != MOTECH_OK) {
         return; /* a target with no pixels shows no head */
     }
-    draw_model_in(item, picture, (float)target_w, (float)target_h);
+    draw_model_in(item, picture, (float)target_w, (float)target_h, 0);
+}
+
+/** Draws the question mark over the chain of the pack arenas, when there are any. It loads on its first draw and again after
+ * a live reload released the models. A mod whose mark does not load stops the game. */
+static void draw_mark(void) {
+    uint32_t target_w = 0, target_h = 0;
+    MwuiRect picture;
+
+    if (Match_StateGet()->packs <= 0) {
+        return;
+    }
+    Hud_TargetSize(&target_w, &target_h);
+    if (UI_MatchMarkPicture((float)target_w, (float)target_h, &picture) != MOTECH_OK) {
+        return; /* a target with no pixels shows no mark */
+    }
+    if (!Geometry_ModelHeld(MARK_KEY)) {
+        Pack_Model model;
+        const int status = Builtin_ModelLoad(Geometry_ModelsVfs(), BUILTIN_MARK_MODEL, &model);
+        if (status != MOTECH_OK) {
+            G_Fatal("Menu: %s does not load, status %d", BUILTIN_MARK_MODEL, status);
+        }
+        Geometry_ModelAdopt(MARK_KEY, &model);
+    }
+    draw_model_in(&s_mark, picture, (float)target_w, (float)target_h, MARK_KEY);
 }
 
 /** Draws the item under the cursor of every player who still chooses a loadout. */
@@ -195,7 +231,7 @@ static void draw_loadout_items(void) {
         const EquipmentPanel *panel = &g_equipmentAndResultsScreen->panels[i];
         if (panel->state == EQUIP_PANEL_CHOOSING && panel->mode != EQUIP_MODE_FIXED &&
             panel->selection < UI_SELECT_EQUIP_COLUMNS) {
-            draw_model_in((MenuModelItem *)g_equipmentAndResultsScreen->badges[i], picture, (float)target_w, (float)target_h);
+            draw_model_in((MenuModelItem *)g_equipmentAndResultsScreen->badges[i], picture, (float)target_w, (float)target_h, 0);
         }
     }
 }
@@ -230,6 +266,7 @@ void Menu_DrawModels(void) {
     for (int i = 0; i < MATCH_CATEGORY_COUNT; i++) {
         draw_head(&s_heads[i]);
     }
+    draw_mark();
 }
 
 /** Puts the arena view over the lower bay. The camera takes its box on the reference screen the target stretches. */
@@ -273,6 +310,7 @@ static void open_view(void) {
     for (int i = 0; i < MATCH_CATEGORY_COUNT; i++) {
         place(&s_heads[i], HEAD_MODEL + i, HEAD_SCALE, (CVector3){k_head_x[i], HEAD_Y, HEAD_DEPTH}, 0.0f);
     }
+    place(&s_mark, 0, HEAD_SCALE, (CVector3){0.0f, MARK_Y, HEAD_DEPTH}, 0.0f);
     Cinema_SetLoopMode(1);
     Cinema_SetResponse(ARENA_LENS);
     place_view();

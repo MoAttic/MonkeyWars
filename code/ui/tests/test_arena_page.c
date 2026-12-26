@@ -228,7 +228,8 @@ static int ghosts_at(const UI_Assets *assets, float w, float h) {
 
 /**
  * The layout at 1920 by 1080: the four chains stand 64 pixels from the lip of the console at 456, the name of the arena and
- * the heads move with them and four ghost chains carry on at the pitch of the chains. With pack arenas nothing moves.
+ * the heads move with them and four ghost chains carry on at the pitch of the chains. The chain of the pack arenas stands
+ * on the right beside the bar, under the question mark, and the ghost chains stop short of it.
  */
 static void check_layout(const UI_Assets *assets) {
     MatchState *match = Match_StateGet();
@@ -264,12 +265,24 @@ static void check_layout(const UI_Assets *assets) {
 
     match->packs = 3;
     draw_page(assets);
-    Test_Check(fabsf(row_box(MATCH_ROW_ENTRY + 11).x0 - 115.0f * 1080.0f / 222.0f) <= 1.0f &&
-                   fabsf(row_box(MATCH_ROW_PACK).x0 - 95.0f * 1080.0f / 222.0f) <= 1.0f,
-               "with pack arenas the five chains keep the places of the cartridge beside the console");
-    Test_Check(ghosts_at(assets, 1920.0f, 1080.0f) == 3, "the ghost chains stop short of the bar");
-    Test_Check(UI_MatchHeadPicture(1920.0f, 1080.0f, &head) == MOTECH_OK && fabsf(head.x0 + 6.0f * 1080.0f / 222.0f) <= 1.0f,
+    const float cell = 1080.0f / 222.0f, wider = 222.0f * 16.0f / 9.0f - 284.0f;
+    Test_Check(fabsf(row_box(MATCH_ROW_ENTRY + 11).x0 - 520.0f) <= 1.0f,
+               "the four chains stand beside the console with pack arenas too");
+    Test_Check(fabsf(row_box(MATCH_ROW_PACK).x0 - (245.0f + wider) * cell) <= 1.0f && row_box(MATCH_ROW_PACK).x1 <= 1822.0f,
+               "the chain of the pack arenas is the fifth column, on the right and inside the bar");
+    Test_Check(ghosts_at(assets, 1920.0f, 1080.0f) == 3, "the ghost chains stop short of the chain of the pack arenas");
+    for (int width = 1440; width < 1920; width += 7)
+        (void)ghosts_at(assets, (float)width, 1080.0f);
+    Test_Check(UI_MatchHeadPicture(1920.0f, 1080.0f, &head) == MOTECH_OK && fabsf(head.x0 + 14.0f * cell) <= 1.0f,
                "the heads stay over their chains");
+    MwuiRect mark;
+    Test_Check(UI_MatchMarkPicture(1920.0f, 1080.0f, &mark) == MOTECH_OK &&
+                   fabsf((mark.x0 + mark.x1) * 0.5f - (253.0f + wider) * cell) <= 1.0f &&
+                   fabsf((mark.x1 - mark.x0) * 3.0f - (mark.y1 - mark.y0) * 4.0f) <= 4.0f,
+               "the picture of the mark is 4:3 with the middle of the fifth chain in its middle");
+    Test_Check(UI_MatchMarkPicture(1920.0f, 0.0f, &mark) == MOTECH_ERR_INVALID &&
+                   UI_MatchMarkPicture(1920.0f, 1080.0f, nullptr) == MOTECH_ERR_INVALID,
+               "a picture of the mark needs a target and a box");
     *match = (MatchState){.players = 1};
 }
 

@@ -57,19 +57,18 @@ enum { CHAIN_COLUMN_LINKS = 10, CHAIN_LINKS_MAX = 16, LINK_PARTS = 4, HEAD_PARTS
 /** The alpha of a chain and of the entry the cursor is on. */
 enum { CHAIN_ALPHA = 65, CHAIN_ALPHA_CHOSEN = 250 };
 /* The chains and their heads stay with the left console, TREE_SHIFT cells left of where the cartridge hangs them, which
- * leaves 64 pixels of 1920 between the console and the first chain. With pack arenas their chain stands left of the four,
- * so the five keep the places of the cartridge. */
+ * leaves 64 pixels of 1920 between the console and the first chain. The chain of the pack arenas is the fifth column and
+ * stays with the bar on the right. */
 enum { TREE_SHIFT = -8 };
 /** The cells from one chain to the next, and the link of the first entry of the last chain before the shift. */
 enum { CHAIN_PITCH_X = 34, CHAIN_LAST_X = 133 + CHAIN_PITCH_X * (MATCH_CATEGORY_COUNT - 1) };
-
-/**
- * Gives how far the four chains are moved from where the cartridge hangs them.
- * @return The cells, below 0 to the left.
- */
-static float tree_shift(void) {
-    return match_state.packs > 0 ? 0.0f : (float)TREE_SHIFT;
-}
+/** The width of the picture of the menu camera in cells: it is 4:3 and as tall as the page. */
+enum { PICTURE_W = MWUI_PAGE_ROWS * 4 / 3 };
+/** The column of the chain of the pack arenas on a page of 284 cells, the cells it keeps clear before it, and the width of
+ * a chain. A spare box already keeps PAGE_SPARE_RIGHT cells clear of the right edge. */
+enum { PACK_CHAIN_X = 245, PACK_CHAIN_GAP = 2, CHAIN_W = 16 };
+/** The cells past its own right side a ghost chain must keep free while the chain of the pack arenas stands there. */
+enum { PACK_CHAIN_ROOM = MWUI_PAGE_COLUMNS - PACK_CHAIN_X + PACK_CHAIN_GAP - PAGE_SPARE_RIGHT };
 
 /** The chrome of the arena and match options pages: the glass, the left console and the narrow bar. */
 static const MwuiNode match_left[] = {PAGE_SETUP_LEFT("match.strap")};
@@ -114,7 +113,7 @@ static const MwuiNode words_pages[2] = {{.kind = MWUI_PAGE, .hold = MWUI_HOLD_LE
 static MwuiNode words_under_chains(void) {
     static MwuiNode nodes[2];
     nodes[0] = (MwuiNode)PAGE_WORDS("match.scenario.arena.value", UI_FONT_STYLE_THIN_WHITE, MWUI_ALIGN_CENTRE,
-                                    103 + tree_shift(), 203, 160, 10);
+                                    103 + TREE_SHIFT, 203, 160, 10);
     nodes[0].hold = MWUI_HOLD_LEFT;
     nodes[0].pane = 1;
     nodes[1] = (MwuiNode){.kind = MWUI_BUTTON, .id = MATCH_ROW_CONFIRM, .bare = 1, .hold = MWUI_HOLD_LEFT,
@@ -129,7 +128,7 @@ static MwuiNode words_under_chains(void) {
  * @return The box of the link in cells.
  */
 static MwuiCells link_cells(int category, int entry) {
-    const float x = (float)(133 + CHAIN_PITCH_X * category) + tree_shift();
+    const float x = (float)(133 + CHAIN_PITCH_X * category) + TREE_SHIFT;
     const int link = entry - 1;
     if (link < CHAIN_COLUMN_LINKS) {
         return (MwuiCells){x, (float)(58 + 14 * link), 16, 12};
@@ -160,7 +159,7 @@ static MwuiNode chain_page(int category, int chosen) {
     MwuiNode *out = nodes[category];
     int count = 0;
     const int first = MATCH_ROW_ENTRY + category * MATCH_ENTRY_STRIDE;
-    const float head = (float)(124 + CHAIN_PITCH_X * category) + tree_shift();
+    const float head = (float)(124 + CHAIN_PITCH_X * category) + TREE_SHIFT;
     /* The two strokes of each corner, from the corner of the head's box. */
     static const MwuiCells marks[HEAD_PARTS - 1] = {{0, 0, 1, 5},   {1, 0, 4, 1},   {33, 0, 1, 5},  {29, 0, 4, 1},
                                                     {0, 30, 1, 5},  {1, 34, 4, 1},  {33, 29, 1, 5}, {30, 34, 4, 1}};
@@ -190,7 +189,7 @@ static MwuiNode chain_page(int category, int chosen) {
 }
 
 /** The links of a ghost chain, the column of its box and the nodes of one: two halves a link and an upright between two. */
-enum { GHOST_LINKS = CHAIN_COLUMN_LINKS, GHOST_W = 16, GHOST_NODES = GHOST_LINKS * 3 - 1 };
+enum { GHOST_LINKS = CHAIN_COLUMN_LINKS, GHOST_NODES = GHOST_LINKS * 3 - 1 };
 
 /**
  * Builds the ghost chains that carry the four on toward the right edge, from the pictures of a live chain with no head and no
@@ -201,7 +200,7 @@ static MwuiNode ghost_page(void) {
     static MwuiNode nodes[PAGE_GHOSTS * GHOST_NODES];
     int count = 0;
     for (int column = 0; column < PAGE_GHOSTS; column++) {
-        const float x = (float)(CHAIN_LAST_X + CHAIN_PITCH_X * (column + 1)) + tree_shift();
+        const float x = (float)(CHAIN_LAST_X + CHAIN_PITCH_X * (column + 1)) + TREE_SHIFT;
         const int alpha = PageGhostAlpha(column, CHAIN_ALPHA);
         for (int link = 0; link < GHOST_LINKS; link++) {
             const float y = (float)(58 + 14 * link);
@@ -214,45 +213,44 @@ static MwuiNode ghost_page(void) {
             for (int i = first; i < count; i++) {
                 nodes[i].spare = 1;
                 nodes[i].pane = 1;
-                nodes[i].reach = x + GHOST_W - nodes[i].cells.x - nodes[i].cells.w;
+                nodes[i].reach = x + CHAIN_W - nodes[i].cells.x - nodes[i].cells.w +
+                                 (match_state.packs > 0 ? (float)PACK_CHAIN_ROOM : 0.0f);
             }
         }
     }
     return (MwuiNode){.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, .children = nodes, .child_count = count};
 }
 
-/** The links the chain of the pack arenas shows at once, and its column. */
-enum { PACK_CHAIN_LINKS = 10, PACK_CHAIN_X = 95 };
+/** The links the chain of the pack arenas shows at once. */
+enum { PACK_CHAIN_LINKS = 10 };
 
 /**
- * Builds the chain of the pack arenas under its word. It shows ten links around the chosen one, so the arena before and after
- * it is always a row.
+ * Builds the chain of the pack arenas under the question mark, which the game draws over it. It shows ten links around the
+ * chosen one, so the arena before and after it is always a row.
  * @param chosen The row of the entry the match is set to.
  * @return The page that holds it.
  */
 static MwuiNode pack_page(int chosen) {
-    static MwuiNode nodes[1 + PACK_CHAIN_LINKS * LINK_PARTS];
+    static MwuiNode nodes[PACK_CHAIN_LINKS * LINK_PARTS];
     const int most = match_state.packs > PACK_CHAIN_LINKS ? match_state.packs - PACK_CHAIN_LINKS : 0;
     const int around = chosen >= MATCH_ROW_PACK ? chosen - MATCH_ROW_PACK - PACK_CHAIN_LINKS / 2 : 0;
     const int first = around < 0 ? 0 : around > most ? most : around;
     int count = 0;
 
-    nodes[count++] = (MwuiNode)PAGE_WORDS("match.mods", UI_FONT_STYLE_THIN_GOLD, MWUI_ALIGN_CENTRE, 86, 44, 34, 10);
     for (int i = 0; i < PACK_CHAIN_LINKS && first + i < match_state.packs; i++) {
         const MwuiCells at = {PACK_CHAIN_X, (float)(58 + 14 * i), 16, 12};
         const int row = MATCH_ROW_PACK + first + i;
         const int alpha = chosen == row ? CHAIN_ALPHA_CHOSEN : CHAIN_ALPHA;
         nodes[count++] = (MwuiNode){.kind = MWUI_BUTTON, .id = row, .bare = 1, .cells = at};
-        if (i > 0) {
-            nodes[count++] = chain_picture(UI_ART_LINK_UPRIGHT, (MwuiCells){at.x + 6, at.y - 4, 3, 6}, CHAIN_ALPHA);
-        }
+        /* The one above the first link is the post the question mark stands on. */
+        nodes[count++] = chain_picture(UI_ART_LINK_UPRIGHT, (MwuiCells){at.x + 6, at.y - 4, 3, 6}, CHAIN_ALPHA);
         nodes[count++] = chain_picture(UI_ART_LINK_LEFT, (MwuiCells){at.x, at.y, 7, 12}, alpha);
         nodes[count++] = chain_picture(UI_ART_LINK_RIGHT, (MwuiCells){at.x + 9, at.y, 7, 12}, alpha);
     }
     for (int i = 0; i < count; i++) {
         nodes[i].pane = 1;
     }
-    return (MwuiNode){.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, .children = nodes, .child_count = count};
+    return (MwuiNode){.kind = MWUI_PAGE, .hold = MWUI_HOLD_RIGHT, .children = nodes, .child_count = count};
 }
 
 /* ---- match options, screen 21 ----------------------------------------------------------------------------------- */
@@ -455,8 +453,6 @@ static const MatchWord match_words[] = {
     {"match.quickmatch.humans2", ROM_TEXT_PLAYER_2, nullptr},
     {"match.quickmatch.humans3", ROM_TEXT_PLAYER_3, nullptr},
     {"match.quickmatch.humans4", ROM_TEXT_PLAYER_4, nullptr},
-    /* Port literal: the word over the chain of the pack arenas. */
-    {"match.mods", 0, "MODS"},
     {"match.gauntlet.0", ROM_TEXT_THE_GAUNTLET, nullptr},
     {"match.gauntlet.1", ROM_TEXT_RANDOMLY, nullptr},
     {"match.gauntlet.2", ROM_TEXT_PLAYS_ALL, nullptr},
@@ -583,14 +579,32 @@ static const char *match_text(void *state, const char *key) {
     return nullptr;
 }
 
-int UI_MatchHeadPicture(float target_w, float target_h, MwuiRect *out) {
+/**
+ * Finds the box of a picture of the menu camera that stands a model over a column of the arena page.
+ * @param target_w Width of the target in pixels.
+ * @param target_h Height of the target in pixels.
+ * @param x The left of the picture in cells.
+ * @param hold The side of the page it stays with.
+ * @param out Receives the box.
+ * @return MOTECH_OK, or MOTECH_ERR_INVALID for a null box or a target with no pixels.
+ */
+static int column_picture(float target_w, float target_h, float x, MwuiHold hold, MwuiRect *out) {
     if (!out || !(target_w > 0.0f) || !(target_h > 0.0f)) {
         return MOTECH_ERR_INVALID;
     }
     /* The camera's picture is 4:3 and as tall as the page, so it is 12 cells wider than the grid. */
-    const MwuiCells picture = {-6 + tree_shift(), 0, MWUI_PAGE_ROWS * 4 / 3, MWUI_PAGE_ROWS};
-    *out = mwui_square_box((MwuiRect){0.0f, 0.0f, target_w, target_h}, &k_console_widen, picture, MWUI_HOLD_LEFT);
+    const MwuiCells picture = {x, 0, PICTURE_W, MWUI_PAGE_ROWS};
+    *out = mwui_square_box((MwuiRect){0.0f, 0.0f, target_w, target_h}, &k_console_widen, picture, hold);
     return MOTECH_OK;
+}
+
+int UI_MatchHeadPicture(float target_w, float target_h, MwuiRect *out) {
+    return column_picture(target_w, target_h, -6 + TREE_SHIFT, MWUI_HOLD_LEFT, out);
+}
+
+int UI_MatchMarkPicture(float target_w, float target_h, MwuiRect *out) {
+    /* The middle of the picture is the middle of the chain. */
+    return column_picture(target_w, target_h, PACK_CHAIN_X + (CHAIN_W - PICTURE_W) / 2, MWUI_HOLD_RIGHT, out);
 }
 
 /**

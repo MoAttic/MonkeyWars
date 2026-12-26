@@ -274,3 +274,15 @@ int Portrait_Place(const PortraitShape *shape, float aspect, PortraitFrame *out)
     *out = (PortraitFrame){.x = middle, .y = bottom - 0.5f * height, .height = height};
     return MOTECH_OK;
 }
+
+int Portrait_Crop(PortraitFrame *frame, const PortraitCrop *crop, float aspect, float share) {
+    if (!frame || !crop || !isfinite(aspect) || !(aspect > 0.0f) || !(share >= 0.0f && share <= 1.0f) || !(crop->width > 0.0f) ||
+        !(crop->left >= 0.0f) || !(crop->top >= 0.0f) || !(crop->left + crop->width <= 1.0f) || !(crop->top + crop->width <= 1.0f))
+        return MOTECH_ERR_INVALID;
+    const float width = 1.0f + share * (crop->width - 1.0f);
+    const float left = share * crop->left, top = share * crop->top;
+    frame->x += (left + 0.5f * width - 0.5f) * frame->height * aspect;
+    frame->y += (top + 0.5f * width - 0.5f) * frame->height;
+    frame->height *= width;
+    return MOTECH_OK;
+}

@@ -294,6 +294,8 @@ static void check_draw(void) {
     menu.players[0].selectionState = 1;
     menu.players[2].selectionState = 3;
     menu.players[2].tintFramesLeft = 1;
+    menu.players[0].kind = g_frontendKeyEntries[1].key; /* two fighters who fill a wide bay as they are */
+    menu.players[2].kind = g_frontendKeyEntries[2].key;
     frame(&menu.players[0].model, 1.0f);
     frame(&menu.players[2].model, 0.5f);
     g_characterSelectionMenu = &menu;
@@ -334,6 +336,30 @@ static void check_draw(void) {
                "a choice just confirmed flashes for its frame");
     Test_Check(!g_selectPreviewState.preview && !g_selectPreviewState.scissor.enabled && g_menuModelFillEnabled == 0,
                "nothing of the preview state is left for the next draw");
+
+    /* A wide bay moves in on the four fighters whose cut arms or bare room it would show, so what is outside stays outside. */
+    static const struct {
+        int row;
+        float left, top, width; /* of a bay 331 by 384 pixels large */
+    } parts[] = {{0, 38, 7, 258}, {10, 14, 32, 303}, {12, 48, 20, 265}, {16, 22, 51, 287}};
+    for (int row = 0; row < UI_SELECT_ROSTER; row++) {
+        const MwuiRect bay = bay_of(0);
+        const float aspect = (bay.x1 - bay.x0) / (bay.y1 - bay.y0), open = aspect / (34.0f / 79.0f) - 1.0f;
+        menu.players[0].kind = g_frontendKeyEntries[row].key;
+        reset();
+        Menu_DrawCharacterPreviews(true);
+        PortraitFrame want;
+        MoTechSubViewportFit fit;
+        Test_Check(Portrait_Place(&menu.players[0].model.shape, aspect, &want) == MOTECH_OK, "the bust is placed");
+        for (size_t p = 0; p < sizeof parts / sizeof parts[0]; p++) {
+            const PortraitCrop crop = {parts[p].left / 331.0f, parts[p].top / 384.0f, parts[p].width / 331.0f};
+            Test_Check(parts[p].row != row || Portrait_Crop(&want, &crop, aspect, fminf(open, 1.0f)) == MOTECH_OK, "and moved in");
+        }
+        Test_Check(bay_show((MoTechViewportSize){(uint32_t)TARGET_W, (uint32_t)TARGET_H}, bay_of_box(bay), &want, &fit) == MOTECH_OK &&
+                       fabsf(fit.scale_x - s_portrait[0].fit.scale_x) < 1e-3f && fabsf(fit.offset_x - s_portrait[0].fit.offset_x) < 1e-3f &&
+                       fabsf(fit.offset_y - s_portrait[0].fit.offset_y) < 1e-3f,
+                   "every fighter has the part of the wide bay that is his");
+    }
 
     Test_Check(fabsf(s_axis - 35.0f / 284.0f * 4.0f / 3.0f) < 1e-6f && fabsf(s_panel - 34.0f / 284.0f * 4.0f / 3.0f) < 1e-6f,
                "a bust is measured on the middle of its cartridge panel");

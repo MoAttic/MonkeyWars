@@ -162,6 +162,32 @@ static void check_headless(void)
     check_always(&shape, frame, NARROW, "a body with no head keeps the rules");
 }
 
+/** A wide bay moves in on a part of its frame: the whole way when it is open, and as far as it is open before. */
+static void check_crop(void)
+{
+    const float aspect = 2.0f * NARROW;
+    const PortraitCrop crop = {0.1f, 0.05f, 0.8f};
+    const PortraitFrame whole = {0.5f, 0.4f, 0.3f};
+    PortraitFrame frame = whole;
+    Test_Check(Portrait_Crop(&frame, &crop, aspect, 1.0f) == MOTECH_OK && near(frame.height, 0.8f * 0.3f), "the part fills the bay");
+    const float left = whole.x - 0.5f * whole.height * aspect, top = whole.y - 0.5f * whole.height;
+    Test_Check(near(frame.x - 0.5f * frame.height * aspect, left + 0.1f * whole.height * aspect) &&
+                   near(frame.y - 0.5f * frame.height, top + 0.05f * whole.height),
+               "its corner is the corner of the bay");
+    frame = whole;
+    Test_Check(Portrait_Crop(&frame, &crop, aspect, 0.0f) == MOTECH_OK && near(frame.x, whole.x) && near(frame.height, whole.height),
+               "a bay that is not wide keeps its frame");
+    Test_Check(Portrait_Crop(&frame, &crop, aspect, 0.5f) == MOTECH_OK && near(frame.height, 0.9f * 0.3f), "half open is half the way");
+    const PortraitCrop bad[] = {{0.1f, 0.0f, 0.0f}, {-0.1f, 0.0f, 0.5f}, {0.6f, 0.0f, 0.5f}, {0.0f, 0.6f, 0.5f}, {NAN, 0.0f, 0.5f}};
+    frame = whole;
+    for (size_t i = 0; i < sizeof bad / sizeof bad[0]; ++i)
+        Test_Check(Portrait_Crop(&frame, &bad[i], aspect, 1.0f) == MOTECH_ERR_INVALID, "a part outside the bay is refused");
+    Test_Check(Portrait_Crop(nullptr, &crop, aspect, 1.0f) == MOTECH_ERR_INVALID && Portrait_Crop(&frame, nullptr, aspect, 1.0f) == MOTECH_ERR_INVALID &&
+                   Portrait_Crop(&frame, &crop, 0.0f, 1.0f) == MOTECH_ERR_INVALID && Portrait_Crop(&frame, &crop, aspect, 1.5f) == MOTECH_ERR_INVALID &&
+                   Portrait_Crop(&frame, &crop, aspect, NAN) == MOTECH_ERR_INVALID && near(frame.height, whole.height),
+               "so is no bay, and a refusal writes nothing");
+}
+
 /** Says what is refused, and that a refusal writes nothing. */
 static void check_refusals(void)
 {
@@ -209,6 +235,7 @@ int main(void)
     check_weapon();
     check_lean();
     check_headless();
+    check_crop();
     check_refusals();
     return 0;
 }

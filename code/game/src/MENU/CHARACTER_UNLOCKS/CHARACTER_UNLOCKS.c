@@ -132,17 +132,52 @@ static void preview_fill(bool flash) {
 static constexpr s32 SELECT_ROSTER = 17;
 static constexpr s32 SELECT_ROW_ALWAYS_OPEN = 1;
 
+/** The fighters of the roster a wide bay moves in on, by their row. A bust the cartridge cut for its narrow panel ends beside the
+ * head: the shoulders of Turok stop short, Syra has one arm, and the Mantid Mites and the Oblivion Spawn leave a wide bay bare
+ * around them. Each has a part of his own that puts these ends past the edge of the bay and keeps the room over his head. The
+ * parts were read on a bay 331 by 384 pixels large. Every other fighter fills a wide bay as he is. */
+static constexpr f32 CROP_W = 331.0f, CROP_H = 384.0f;
+static const struct {
+    s32 row;
+    PortraitCrop crop;
+} k_wide_crops[] = {
+    {0, {38.0f / CROP_W, 7.0f / CROP_H, 258.0f / CROP_W}},   /* Turok */
+    {10, {14.0f / CROP_W, 32.0f / CROP_H, 303.0f / CROP_W}}, /* Oblivion Spawn */
+    {12, {48.0f / CROP_W, 20.0f / CROP_H, 265.0f / CROP_W}}, /* Syra */
+    {16, {22.0f / CROP_W, 51.0f / CROP_H, 287.0f / CROP_W}}, /* Mantid Mites */
+};
+
+/**
+ * Moves the frame of a fighter in on the part a wide bay shows of him, by as much as the bay is wide by now.
+ * @param row The row of the fighter in the roster, below 0 for a menu whose bays are never wide.
+ * @param panel The panel of the cartridge, whose shape a bay that is not wide has.
+ * @param aspect The width of the bay divided by its height.
+ * @param frame The frame.
+ * @return The status of Portrait_Crop, MOTECH_OK for a fighter with no part of his own.
+ */
+static int crop_wide(s32 row, const MenuScissorRect *panel, f32 aspect, PortraitFrame *frame) {
+    const f32 narrow = (f32)(panel->right - panel->left) / (f32)(panel->bottom - panel->top);
+    const f32 share = fminf(fmaxf(aspect / narrow - 1.0f, 0.0f), 1.0f);
+    for (size_t i = 0; i < sizeof k_wide_crops / sizeof k_wide_crops[0]; i++) {
+        if (k_wide_crops[i].row == row) {
+            return Portrait_Crop(frame, &k_wide_crops[i].crop, aspect, share);
+        }
+    }
+    return MOTECH_OK;
+}
+
 /**
  * Lays the camera of the menu over the target for the bay of a fighter. A fighter of the cartridge is framed by his own bust. A
  * pack character stands to its own size in the panel of the cartridge (FIGHTER_BODY.c), so the bay shows that panel.
  * @param model The preview of the fighter.
  * @param pack The number of a pack character, 0 for a fighter of the cartridge.
+ * @param row The row of a fighter of the cartridge in the roster, below 0 on a menu whose bays are never wide.
  * @param seat The seat.
  * @param target The target.
  * @param bay The bay, in target pixels.
  * @return True when g_selectPreviewFit holds the fit, false while the model of the fighter is not there or the bay has no pixel.
  */
-static bool fit_bay(ModelPreview *model, int pack, int seat, MoTechViewportSize target, MoTechViewportRect bay) {
+static bool fit_bay(ModelPreview *model, int pack, s32 row, int seat, MoTechViewportSize target, MoTechViewportRect bay) {
     const MenuScissorRect *panel = &g_menuPlayerScissorRects[seat];
     if (!(bay.w > 0.0f) || !(bay.h > 0.0f)) {
         return false;
@@ -160,6 +195,9 @@ static bool fit_bay(ModelPreview *model, int pack, int seat, MoTechViewportSize 
         PortraitFrame frame;
         status = Portrait_Place(&model->shape, bay.w / bay.h, &frame);
         if (status == MOTECH_OK) {
+            status = crop_wide(row, panel, bay.w / bay.h, &frame);
+        }
+        if (status == MOTECH_OK) {
             status = bay_show(target, bay, &frame, &g_selectPreviewFit);
         }
     }
@@ -174,6 +212,7 @@ typedef struct Portrait {
     ModelPreview *model;
     s32 *flash; /* nullptr for a portrait that never flashes */
     int pack;   /* the number of a pack character, drawn from its look and not from the model, 0 for none */
+    s32 row;    /* the row of a fighter of the cartridge in the roster, below 0 on a menu whose bays are never wide */
 } Portrait;
 
 /** The fighters of the mission tree or of a paused match, in the upper and the lower bay. */
@@ -195,13 +234,16 @@ static int collect_portraits(Portrait out[UI_SELECT_PLAYERS]) {
     SelectionScreenState *menu = g_characterSelectionMenu;
     const int top = UI_ScreenTop(UI_LAYER_MENU);
 
-    memset(out, 0, UI_SELECT_PLAYERS * sizeof out[0]);
+    for (int i = 0; i < UI_SELECT_PLAYERS; i++) {
+        out[i] = (Portrait){.row = -1};
+    }
     if (top == UI_SELECT_OWNER_CHARACTER && menu != NULL && menu->phase == 3) {
         for (int i = 0; i < UI_SELECT_PLAYERS; i++) {
             SelectionScreenPlayer *entry = &menu->players[i];
             if (entry->selectionState == 1 || entry->selectionState == 3) {
                 const int number = Menu_PackNumber(entry->kind);
-                out[i] = (Portrait){&entry->model, &entry->tintFramesLeft, number > 0 ? number : 0};
+                out[i] = (Portrait){&entry->model, &entry->tintFramesLeft, number > 0 ? number : 0,
+                                    number > 0 ? -1 : Key_FindCharacterPreviewRow(entry->kind)};
             }
         }
         return UI_SELECT_ID_CHARACTER_VIEW;
@@ -217,8 +259,8 @@ static int collect_portraits(Portrait out[UI_SELECT_PLAYERS]) {
         return UI_SELECT_ID_EQUIP_VIEW;
     }
     if (s_tree_fighters[0].model != NULL || s_tree_fighters[1].model != NULL) {
-        out[0] = (Portrait){.model = s_tree_fighters[0].model, .pack = s_tree_fighters[0].pack};
-        out[2] = (Portrait){.model = s_tree_fighters[1].model, .pack = s_tree_fighters[1].pack};
+        out[0] = (Portrait){.model = s_tree_fighters[0].model, .pack = s_tree_fighters[0].pack, .row = -1};
+        out[2] = (Portrait){.model = s_tree_fighters[1].model, .pack = s_tree_fighters[1].pack, .row = -1};
         return UI_SELECT_ID_TREE_VIEW;
     }
     return UI_SELECT_ID_NONE;
@@ -327,7 +369,8 @@ void Menu_DrawCharacterPreviews(bool fighters) {
         if (portraits[i].model == NULL) {
             continue;
         }
-        if (!fit_bay(portraits[i].model, portraits[i].pack, i, (MoTechViewportSize){target_w, target_h}, bay_of_box(bays[i]))) {
+        if (!fit_bay(portraits[i].model, portraits[i].pack, portraits[i].row, i, (MoTechViewportSize){target_w, target_h},
+                     bay_of_box(bays[i]))) {
             continue;
         }
         g_selectPreviewState.scissor =

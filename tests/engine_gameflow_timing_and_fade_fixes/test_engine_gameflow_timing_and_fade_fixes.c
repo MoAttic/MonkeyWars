@@ -15,6 +15,7 @@
 #include "PORT/BOOT_SEQUENCE.H"
 #include "TYPES.H"
 #include "test_check.h"
+#include "ui/ui_scene.h"
 
 extern void DrawSessionFade(GameSession *session);
 extern void UpdateFadeTransition(GameSession *session);
@@ -98,11 +99,18 @@ void ClearDepthRect(void *, s32, s32, s32, s32, s32) {}
 void UI_FadeBuilt(u8 alpha) {
     s_veil = alpha;
 }
+/* The stage of the menu page, and what a built frame drew of its 3D. */
+static UI_SceneStage s_stage = UI_STAGE_COMPLETE;
+static bool s_at_once;
+static int s_bays, s_fighters, s_models, s_queued;
+
 UI_SceneStage UI_SceneNextStage(int) {
-    return UI_STAGE_COMPLETE;
+    return s_stage;
 }
 bool Cache_LoadAtOnce(bool at_once) {
-    return !at_once;
+    const bool before = s_at_once;
+    s_at_once = at_once;
+    return before;
 }
 int G_PauseStartBlack(void) {
     return 0;
@@ -132,8 +140,15 @@ void Camera_UpdateViewportLayoutAndBounds(void *players) {}
 void Control_TrackControllerPakChanges(void) {}
 void Defs_ToggleSavedFlag(void) {}
 void Geometry_InitializeModelRenderState(void) {}
-void Menu_DrawCharacterPreviews(bool) {}
-void Menu_DrawModels(void) {}
+void Menu_DrawCharacterPreviews(bool fighters) {
+    s_bays++;
+    s_fighters += fighters;
+    s_queued += !s_at_once;
+}
+void Menu_DrawModels(void) {
+    s_models++;
+    s_queued += !s_at_once;
+}
 void Onscrn_WarmFontCache(f32 width, f32 height) {}
 void R_InterpGlobalBeginTick(void) {}
 void TextLoad_ResetTextureCache(void) {}
@@ -383,8 +398,26 @@ static void checkDirection(void) {
     Test_Check(s_frame.direction.x == 0.0f && s_frame.direction.y == 0.0f, "a cleared direction");
 }
 
+/* The 3D of a menu page: nothing while its doors move, black bays while its pictures fade in, then all of it, with every model
+ * read at once. */
+static void checkMenuModels(void) {
+    static const struct {
+        UI_SceneStage stage;
+        int bays, fighters, models;
+    } cases[] = {{UI_STAGE_MOVING, 0, 0, 0}, {UI_STAGE_SHUT, 1, 0, 0}, {UI_STAGE_COMPLETE, 1, 1, 1}};
+    for (size_t i = 0; i < sizeof cases / sizeof cases[0]; i++) {
+        s_stage = cases[i].stage;
+        s_bays = s_fighters = s_models = s_queued = 0;
+        BuildAndSubmitSessionFrame(s_session);
+        Test_Check(s_bays == cases[i].bays && s_fighters == cases[i].fighters && s_models == cases[i].models,
+                   "a built frame draws the 3D its page is ready for");
+        Test_Check(s_queued == 0 && !s_at_once, "a bay never waits for a queued model, and the rest of the game may queue again");
+    }
+}
+
 int main(void) {
     g_gameSession.ring.current = &s_frame;
+    checkMenuModels();
     checkSessionFade();
     checkFadeSteps();
     checkFrameTiming();

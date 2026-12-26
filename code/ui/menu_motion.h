@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* Menu motion measured on the original N64 game, card GmdhB9JunOE5, as pure tables.
+/* Menu motion measured on the original console game, card GmdhB9JunOE5, as pure tables.
  *
  * Time is counted in menu ticks of 1/30 s. A pose is held for its whole tick and no two ticks are ever blended. Tick 0 is
  * the first picture a motion shows. Rows are the words and what stands on them: they scale about the centre of the picture,

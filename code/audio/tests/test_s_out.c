@@ -30,6 +30,7 @@ typedef struct Mixer {
     _Atomic uint64_t frames;
     _Atomic uint64_t awaited; /* the frame count the test waits to see passed */
     SDL_Semaphore *passed;    /* signalled by every pull past the awaited count */
+    SDL_Semaphore *held;      /* set on a disk run: the first pull past the awaited count waits here for good */
     int music_position;
     float volume;
 } Mixer;
@@ -40,9 +41,11 @@ static int pull(void *self, int16_t *out, size_t frames) {
         out[i] = (int16_t)((i & 1u) ? 1000 : 2000);
     if (atomic_fetch_add(&mixer->frames, frames) + frames > atomic_load(&mixer->awaited)) {
         SDL_SignalSemaphore(mixer->passed);
-        /* the drivers run unpaced: once the test has what it waits for, hold the device thread back so the disk file
-         * stays small and the close gets the device lock */
-        SDL_Delay(1);
+        /* the drivers run unpaced: once the test has what it waits for, the disk run stops its device thread so the
+         * file stays small, and the others give up their turn so the close gets the device lock */
+        if (mixer->held)
+            SDL_WaitSemaphore(mixer->held);
+        SDL_Delay(0);
     }
     return (int)frames;
 }
@@ -77,12 +80,13 @@ static void check_no_hole(const char *block) {
     SDL_SetHint(SDL_HINT_AUDIO_DISK_OUTPUT_FILE, path);
     SDL_SetHint(SDL_HINT_AUDIO_DISK_TIMESCALE, "0");
     SDL_SetHint(SDL_HINT_AUDIO_DEVICE_SAMPLE_FRAMES, block);
-    Mixer mixer = {.awaited = 40000, .passed = SDL_CreateSemaphore(0)};
-    check(mixer.passed, "the disk run has its semaphore");
+    /* twice the frames read back: what was pulled and not yet written stays far under the second half */
+    Mixer mixer = {.awaited = 80000, .passed = SDL_CreateSemaphore(0), .held = SDL_CreateSemaphore(0)};
+    check(mixer.passed && mixer.held, "the disk run has its semaphores");
     S_OutSdl *device = nullptr;
     const S_OutSdlConfig stereo = {.device = "auto", .channels = 2};
     check(S_OutSdlOpen(&device, 22050, &stereo, pull, &mixer) == MOTECH_OK && device, "the disk stream opens");
-    check(pulled_past(&mixer, 40000), "the disk stream pulls two seconds");
+    check(pulled_past(&mixer, 80000), "the disk stream pulls four seconds");
     size_t bytes = 0;
     int16_t *samples = SDL_LoadFile(path, &bytes);
     check(samples && bytes > (size_t)40000 * 4, "the device wrote its sound");

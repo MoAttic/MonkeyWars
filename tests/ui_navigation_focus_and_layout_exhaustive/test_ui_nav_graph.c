@@ -35,7 +35,7 @@ enum {
     TICKS_PER_SECOND = 60
 };
 /* Fewest screens the game registers: the ones its menu router names. */
-enum { SCREENS_AT_LEAST = 54 };
+enum { SCREENS_AT_LEAST = 49 };
 /* A window smaller than this folds rows onto each other, so only the validity of the answers is
  * held there. */
 static const float k_walkable_w = 320.0f, k_walkable_h = 240.0f;

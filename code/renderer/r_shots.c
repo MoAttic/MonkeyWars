@@ -5,6 +5,7 @@
 #include <math.h>
 #include <stddef.h>
 
+#include "qcommon/com_curves.h"
 #include "renderer/r_lights.h"
 
 /** The rows of the spec. */
@@ -134,7 +135,7 @@ float R_ShotShare(const R_Shot *shot, float seconds) {
     if (seconds >= GONE_SECONDS)
         return 0.0f;
     const float left = (GONE_SECONDS - seconds) / (GONE_SECONDS - FULL_SECONDS);
-    return left * left * (3.0f - 2.0f * left);
+    return Com_Smoothstep(left);
 }
 
 void R_ShotPlace(const R_Shot *shot, const float at[3], const float toward[3], float out[3]) {
@@ -226,6 +227,6 @@ bool R_ShotStreak(const float from[3], const float to[3], const float eye[3], fl
 void R_ShotLinear(const float shown[3], float linear[3]) {
     for (int k = 0; k < 3; ++k) {
         const float c = isfinite(shown[k]) ? fminf(fmaxf(shown[k], 0.0f), 1.0f) : 0.0f;
-        linear[k] = c <= 0.04045f ? c / 12.92f : powf((c + 0.055f) / 1.055f, 2.4f);
+        linear[k] = Com_SrgbToLinear(c);
     }
 }

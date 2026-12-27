@@ -26,8 +26,6 @@ extern "C" {
 #define OPT_TAB_ID 100
 /** Most bytes of one row value text. */
 #define OPT_VALUE_BYTES 48
-/** Cue played when a slider row changes. */
-#define OPT_CUE_TICK 1120u
 /** Owner of the credits roll the Cheats page opens. */
 #define OPT_PAGE_CREDITS 20033
 /** Owner of the question RESET TO N64 EXPERIENCE asks. */
@@ -40,8 +38,6 @@ extern "C" {
 #define OPT_OUTPUT_MAX 16
 /** Most bytes of a monitor name. */
 #define OPT_OUTPUT_NAME 128
-/** Music track the options pages play. */
-#define OPT_TRACK_MENU 52u
 
 /** What a row does. */
 typedef enum OptRowKind {

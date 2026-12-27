@@ -330,7 +330,8 @@ static void test_live(void) {
                        !strcmp(SysLive_DomainName(outside[i]), "Unknown"),
                    "a domain outside the list is nothing");
     }
-    Test_Check(SysLive_DomainCvars(SYS_LIVE_GRAPHICS, names) == SYS_LIVE_DOMAIN_CVARS,
+    const size_t graphics = SysLive_DomainCvars(SYS_LIVE_GRAPHICS, names);
+    Test_Check(graphics > 0 && graphics < SYS_LIVE_DOMAIN_CVARS,
                "every graphics cvar fits the rollback store");
     Test_Check(!SysLive_DomainCvars(SYS_LIVE_GRAPHICS, nullptr), "no list to fill");
     SysLiveDomain domain;

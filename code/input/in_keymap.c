@@ -12,6 +12,7 @@
 #include "in_log.h"
 #include "motech/engine.h"
 #include "qcommon/com_format.h"
+#include "qcommon/com_hash.h"
 
 enum { SCANCODE_LIMIT = SDL_SCANCODE_COUNT, MOUSE_BUTTONS = 8, PAD_KEYS = 32, KEY_NAME_MAX = 16 };
 
@@ -363,16 +364,13 @@ int IN_KeymapApply(const MoTechConfig *config, MoTechInputMap *map, const IN_Map
  */
 uint64_t IN_KeymapSignature(const MoTechConfig *config)
 {
-    uint64_t hash = 1469598103934665603ull;
+    uint64_t hash = COM_FNV64_OFFSET;
     for (size_t i = 0; i < NAME_COUNT; ++i) {
         const char *command = motech_config_binding(config, names[i]);
         if (!command)
             continue;
-        for (const char *p = names[i]; *p; ++p)
-            hash = (hash ^ (uint8_t)*p) * 1099511628211ull;
-        hash = (hash ^ 0x3du) * 1099511628211ull;
-        for (const char *p = command; *p; ++p)
-            hash = (hash ^ (uint8_t)*p) * 1099511628211ull;
+        hash = Com_Fnv64(Com_Fnv64Bytes(hash, names[i], strlen(names[i])), '=');
+        hash = Com_Fnv64Bytes(hash, command, strlen(command));
     }
     return hash;
 }

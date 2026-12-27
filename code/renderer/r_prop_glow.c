@@ -93,7 +93,11 @@ static void shapes_of(const float eye[3], const R_PropPlace *place, R_GlowShape 
     float to[3] = {middle[0] - eye[0], middle[1] - eye[1], middle[2] - eye[2]};
     const float flat = hypotf(to[0], to[2]);
     /* The viewer's right, level. Straight above or below the place any level direction serves. */
-    const float level[3] = {flat > 0.0f ? -to[2] / flat : 1.0f, 0.0f, flat > 0.0f ? to[0] / flat : 0.0f};
+    float level[3] = {1.0f, 0.0f, 0.0f};
+    if (flat > 0.0f) {
+        level[0] = -to[2] / flat;
+        level[2] = to[0] / flat;
+    }
     const float length = distance_of(middle, eye);
     float up[3] = {0.0f, 1.0f, 0.0f};
     if (length > 0.0f) {

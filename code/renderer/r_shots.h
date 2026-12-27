@@ -8,12 +8,14 @@
 
 #include <stdbool.h>
 
+#include "r_rig.h"
+
 #ifdef __cplusplus
 extern "C" {
 #endif
 
 /** World units in a metre. */
-#define R_SHOT_METRE 50.0f
+#define R_SHOT_METRE ((float)R_RIG_UNITS_PER_METRE)
 /** What the body that fired takes of a light it holds. The flash is for the room, and up close it would turn the body white. */
 #define R_SHOT_SELF_SHARE 0.2f
 

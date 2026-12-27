@@ -9,6 +9,8 @@
  * Pure C: nothing reads a clock or a screen. */
 #include <stdbool.h>
 
+#include "qcommon/com_curves.h"
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -43,7 +45,7 @@ static inline int bay_motion_width(const BayMotion *bay)
         return to;
     const float t = (float)bay->tick / (float)bay->ticks, left = 1.0f - t;
     /* opening starts fast and settles, closing starts and ends soft */
-    const float eased = to > from ? 1.0f - left * left * left : t * t * (3.0f - 2.0f * t);
+    const float eased = to > from ? 1.0f - left * left * left : Com_Smoothstep(t);
     return from + (int)((float)(to - from) * eased + (to > from ? 0.5f : -0.5f));
 }
 

@@ -86,8 +86,6 @@ const InstDump *inst_dump_by_sha256(const InstGame *game, const char *sha256);
 /* The identity and file list of every extracted pack, at the pack's root. */
 #define INST_PACK_FILE "pack.json"
 #define INST_MAX_FILES 8
-/* The members a pack holds in memory: the files of pack.json and the one overlay member after the ROM's end. */
-#define INST_MAX_MEMBERS (INST_MAX_FILES + 1)
 typedef struct {
     char path[256];
     uint64_t size;
@@ -99,66 +97,6 @@ typedef struct {
     const char *name;
     size_t offset, size;
 } InstPackSlice;
-
-/* Writes a flat pack into an empty private staging directory. On failure the
- * caller discards the stage. Each product is hashed for the pack manifest. */
-int inst_pack_extract_slices(const InstRom *rom, const char *stage, const InstPackSlice *slices,
-                             size_t count, InstFile *files);
-
-typedef struct InstPack InstPack;
-
-/* Load the manifest products described by the canonical layout. The resulting
- * snapshot owns the verified bytes, independent of the on-disk generation. */
-InstPack *inst_pack_open(const char *dir, const InstPackSlice *layout,
-                         const InstFile *files, size_t count);
-void inst_pack_close(InstPack *pack);
-bool inst_pack_current(const InstPack *pack);
-/* Read canonical cartridge offsets. A missing byte fails the entire read. */
-int inst_pack_read(const InstPack *pack, size_t offset, void *out, size_t size);
-bool inst_pack_range(const InstPack *pack, size_t index, size_t *offset, size_t *size);
-
-/* Rage Wars US v1.1 runtime pack. The caller supplies a private staging
- * directory and publishes it only after verifying the complete transaction. */
-int inst_ragewars_pack_stage(const InstGame *game, const InstRom *rom, const char *stage);
-InstPack *inst_ragewars_pack_open(const InstGame *game, const char *dir);
-const InstDump *inst_ragewars_pack_dump(const InstPack *pack);
-bool inst_ragewars_pack_supported(const InstDump *dump);
-/* The menu text of the cart's pack, added to the set of languages (inst_i18n.h), and the locale of a running cart. */
-int inst_ragewars_i18n_extract(const InstPack *pack, InstI18nSet *set, InstI18nMarkFind find, void *find_context,
-                               size_t *added);
-InstI18nLocale *inst_ragewars_i18n_locale(const InstPack *base, InstI18nSet *set); /* takes the set */
-int inst_ragewars_pack_retain(const InstPack *pack, const char *source, const char *stage);
-
-/* ---- the world overlay ---- */
-/* Whether the boot has a typed fact for a world stream, asked at extraction for each entry of a group: rom is the
- * stream's cartridge offset, block its unpacked bytes. A group is stored as PNG files only when every non empty entry
- * answers true. Without a check set, no group is converted and the world stays raw. */
-typedef bool (*InstWorldFact)(uint32_t rom, const uint8_t *block, size_t size, void *context);
-void inst_world_set_fact(InstWorldFact check, void *context);
-
-/* One converted entry as the overlay serves it: the original stream's cartridge offset and bytes, and the overlay's
- * range [lo, hi) holding its unpacked block, which hi leaves without the padding to 8 bytes. */
-typedef struct {
-    uint32_t group; /* 3 textures, 16 sprites */
-    uint32_t rom, bytes;
-    uint32_t lo, hi;
-} InstWorldRange;
-/* The converted entries of the pack, at most capacity of them into out (which may be NULL), and how many there are. */
-size_t inst_pack_world_ranges(const InstPack *pack, InstWorldRange *out, size_t capacity);
-/* The digest of the world as the ROM holds it, reported only: the overlay is not checked against it. NULL without one. */
-const char *inst_pack_world_pristine(const InstPack *pack);
-/* The bytes the overlay decoded at open holds in memory, 0 without one. */
-size_t inst_pack_overlay_bytes(const InstPack *pack);
-/* The folder a pack was opened from: its extracted files, the world texture PNG files among them. NULL for no pack. */
-const char *inst_pack_dir(const InstPack *pack);
-#ifdef RAGE_INSTALL_TEST
-bool inst_test_map_de_widgets(uint8_t *image, size_t bytes);
-bool inst_test_map_us_weapon_fields(uint8_t *image, size_t bytes);
-bool inst_test_map_eu_widgets(uint8_t *image, size_t bytes);
-bool inst_test_map_eu_x_widgets(uint8_t *image, size_t bytes);
-bool inst_test_map_eu_x_weapon_fields(uint8_t *image, size_t bytes);
-bool inst_test_map_eu_x_catalogue_fields(uint8_t *image, size_t bytes);
-#endif
 
 /* The world descriptor of pack.json: the sprites of group 16 of the world member that live as PNG files, and where the
  * overlay holding their unpacked blocks sits. The world textures of group 3 are no part of it: the member keeps their
@@ -260,14 +198,6 @@ typedef struct {
     atomic_uint_fast64_t done, total;
     atomic_int cancel; /* set by the caller: the extraction stops and leaves no partial tree */
 } InstProgress;
-/* The mod the VFS mounts over the base pack (cvar fs_game); empty (the default) is vanilla. Takes effect for
- * the next inst_assets_check, which resolves the cartridge image through the VFS. */
-int inst_set_fs_game(const char *fs_game);
-
-/* Atomic extraction of a supported ROM into <user>/games/<game_id>/<edition>.pk3 (ZERO rom.z64 retained).
- * 0 ok; -1 failed (err); 1 cancelled. */
-int inst_assets_extract(const InstGame *game, const char *user, const InstRom *rom,
-                        InstProgress *progress, char *err, size_t capacity);
 
 /* Progress callback signature matching InstImportProgressFn (fraction 0..1, stage text). */
 typedef void (*InstExtractProgressFn)(float fraction, const char *stage, void *ctx);

@@ -823,6 +823,8 @@ static void match_events(void) {
  * ------------------------------------------------------------------------------------------ */
 
 enum { RATES = 4, KINDS = 3, SECONDS = 4 };
+/* The stride table holds -1, no sound, at this entry. */
+enum { SILENT_STEP_SLOT = 10 };
 
 static const int TICK_RATES[RATES] = {37, 60, 144, 984};
 
@@ -856,7 +858,7 @@ static uint64_t movement_run(int kind, int rate, s32 slot) {
             Player_UpdateFloatingState(player, &player->actor);
         }
     }
-    Test_Check(s_count > 0 && s_count < rate * SECONDS / 4,
+    Test_Check((s_count > 0) == (slot != SILENT_STEP_SLOT) && s_count < rate * SECONDS / 4,
                "movement cues keep their own cadence, not the tick rate");
     return log_digest();
 }
@@ -886,7 +888,7 @@ static void determinism_matrix(void) {
                 digest[run][kind][rate] = movement_run(kind, TICK_RATES[rate], 3);
             }
         }
-        other[run] = movement_run(0, TICK_RATES[1], 10);
+        other[run] = movement_run(0, TICK_RATES[1], SILENT_STEP_SLOT);
     }
     Test_Check(memcmp(digest[0], digest[1], sizeof digest[0]) == 0 && other[0] == other[1],
                "poisoned fresh runs emit identical cues");
@@ -896,9 +898,8 @@ static void determinism_matrix(void) {
                        "another movement or rate emits other cues");
         }
     }
-    /* The table holds its own id at entry 10. */
     Test_Check(other[0] != digest[0][0][1],
-               "the character with its own table entry takes other steps");
+               "the character with no step sound climbs in silence");
 }
 
 int main(int argc, char **argv) {

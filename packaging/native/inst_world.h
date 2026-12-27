@@ -8,6 +8,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "code/qcommon/com_hash.h"
+
 enum {
     INST_WORLD_GROUP_TEXTURES = 3,
     INST_WORLD_GROUP_SPRITES = 16,
@@ -106,12 +108,7 @@ static inline int inst_world_paletted(unsigned format) { return format == 0 || f
  * colours tell its palettes apart (the world pack test proves it for every texture of the ROM). Nothing past those
  * lengths is keyed: a block Textload_PrepareTextureVariation rebuilds has no closing offset, so the game's last section,
  * the palette, has no known end, and a short palette is followed by other bytes. */
-#define INST_WORLD_KEY_SEED 0xcbf29ce484222325ull
-static inline uint64_t inst_world_key(uint64_t key, const uint8_t *bytes, size_t size) {
-    for (size_t i = 0; i < size; ++i)
-        key = (key ^ bytes[i]) * 0x100000001b3ull;
-    return key;
-}
+
 /* The bytes a frame's texels take: the row's bytes times the rows, at the size the texture is sampled at. */
 static inline size_t inst_world_frame_bytes(const uint8_t info[4]) {
     static const uint8_t bits[6] = {8, 4, 32, 4, 16, 4};
@@ -131,10 +128,10 @@ static inline size_t inst_world_frame_bytes(const uint8_t info[4]) {
 static inline uint64_t inst_world_frame_key(const uint8_t info[4], const uint8_t *frame, size_t size) {
     const uint8_t head[3] = {info[0], info[2], info[3]};
     const size_t read = inst_world_frame_bytes(info);
-    return inst_world_key(inst_world_key(INST_WORLD_KEY_SEED, head, sizeof head), frame, size < read ? size : read);
+    return Com_Fnv64Bytes(Com_Fnv64Bytes(COM_FNV64_OFFSET, head, sizeof head), frame, size < read ? size : read);
 }
 static inline uint64_t inst_world_palette_key(const uint8_t *palette, size_t size) {
-    return inst_world_key(INST_WORLD_KEY_SEED, palette, size < 32u ? size : 32u);
+    return Com_Fnv64Bytes(COM_FNV64_OFFSET, palette, size < 32u ? size : 32u);
 }
 
 /* The colour modes Textload_PrepareTextureVariation applies to the RGBA16 palettes of formats 0 and 1 in place: 0 as

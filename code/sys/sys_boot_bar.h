@@ -4,9 +4,9 @@
 #include <math.h>
 #include <stdbool.h>
 #include <stdint.h>
-#include <stdio.h>
 #include <string.h>
 
+#include "qcommon/com_format.h"
 #include "renderer/r_text_shadow.h"
 #include "sys_progress_bar.h"
 
@@ -308,8 +308,8 @@ static inline void sys_boot_log_add(SysBootLog *log, const char *name, const cha
         return;
     SysBootLine *line = &log->line[log->count++];
     line->step = step;
-    (void)snprintf(line->name, sizeof line->name, "%.*s", (int)SYS_BOOT_TEXT_MAX, name);
-    (void)snprintf(line->state, sizeof line->state, "%.7s", state);
+    Com_Text(line->name, sizeof line->name, "%.*s", (int)SYS_BOOT_TEXT_MAX, name);
+    Com_Text(line->state, sizeof line->state, "%.7s", state);
 }
 
 /* The log at a fraction of the whole bar: one line for each stage of the plan that holds a part of the bar, PENDING before
@@ -324,19 +324,19 @@ static inline void sys_boot_log(const SysBootPlan *plan, float fraction, const c
             continue;
         char name[SYS_BOOT_TEXT_MAX + 1];
         if (s == SYS_BOOT_STAGE_UNPACK)
-            (void)snprintf(name, sizeof name, "%s %.24s", sys_boot_stage_label(SYS_BOOT_STAGE_UNPACK), named ? rom : "ROM");
+            Com_Text(name, sizeof name, "%s %.24s", sys_boot_stage_label(SYS_BOOT_STAGE_UNPACK), named ? rom : "ROM");
         else if (s == SYS_BOOT_STAGE_VERIFY && named)
-            (void)snprintf(name, sizeof name, "VERIFYING %.24s", rom);
+            Com_Text(name, sizeof name, "VERIFYING %.24s", rom);
         else
-            (void)snprintf(name, sizeof name, "%s", sys_boot_stage_label((SysBootStage)s));
+            Com_Text(name, sizeof name, "%s", sys_boot_stage_label((SysBootStage)s));
         char state[8] = "PENDING";
         SysBootStep step = SYS_BOOT_STEP_PENDING;
         if (out->fraction >= plan->end[s]) {
             step = SYS_BOOT_STEP_DONE;
-            (void)snprintf(state, sizeof state, "DONE");
+            Com_Text(state, sizeof state, "DONE");
         } else if (out->fraction >= plan->start[s]) {
             step = SYS_BOOT_STEP_RUNNING;
-            (void)snprintf(state, sizeof state, "%d%%", sys_boot_percent((out->fraction - plan->start[s]) / span));
+            Com_Text(state, sizeof state, "%d%%", sys_boot_percent((out->fraction - plan->start[s]) / span));
         }
         sys_boot_log_add(out, name, state, step);
     }
@@ -410,7 +410,7 @@ static inline bool sys_boot_scene(const SysBootFont *font, uint32_t width, uint3
         ++out->count;
     }
     char percent[8];
-    (void)snprintf(percent, sizeof percent, "%d%%", sys_boot_percent(log->fraction));
+    Com_Text(percent, sizeof percent, "%d%%", sys_boot_percent(log->fraction));
     if (!sys_boot_left_layout(font, percent, left, percent_top, capital_h, right - left, &out->percent))
         return false;
     out->percent_patch = (SysBarRect){.x = (int32_t)floorf(left - pad), .y = (int32_t)floorf(percent_top - pad),

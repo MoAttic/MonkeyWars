@@ -1,9 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The options notice before the first boot screen: a start that shows no boot never waits on it, a start that does waits for
- * a press made on the notice, its words wrap into capital lines, and the options pages lead to the
- * reset. */
-#include <ctype.h>
-#include <stdio.h>
+ * a press made on the notice, it says its two sentences on a line each, and the options pages lead to the reset. */
 #include <string.h>
 
 #include "test_check.h"
@@ -45,25 +42,18 @@ static const OptRow *link_row(int owner, int target) {
     return nullptr;
 }
 
-static void the_words_wrap_and_follow_the_menus(void) {
+static void the_words_stand_and_the_menus_lead_to_the_reset(void) {
     UI_BootNoticeLine lines[UI_BOOT_NOTICE_LINES_MAX];
     const int count = UI_BootNoticeLines(lines);
-    Test_Check(count >= 3, "the notice has its lines");
-    char all[512] = "";
-    for (int i = 0; i < count; ++i) {
-        const size_t used = strlen(all), length = strlen(lines[i].text);
-        Test_Check(length > 0 && length < sizeof lines[i].text && used + length + 2 <= sizeof all, "a line fits");
-        for (const char *c = lines[i].text; *c; ++c)
-            Test_Check(!(*c >= 'a' && *c <= 'z'), "a line is in capitals");
-        if (i)
-            all[used] = ' ';
-        memcpy(all + strlen(all), lines[i].text, length + 1);
-    }
-    char expected[512];
-    (void)snprintf(expected, sizeof expected, "%s %s", UI_BOOT_NOTICE, UI_BOOT_NOTICE_PROMPT);
-    for (char *c = expected; *c; ++c)
-        *c = (char)toupper((unsigned char)*c);
-    Test_Check(!strcmp(all, expected), "no word is lost or added");
+    static const char *const words[] = {"THIS PORT ADDS ENHANCEMENTS IN THE SPIRIT OF THE ORIGINAL GAME.",
+                                        "CONSULT THE OPTIONS TO ADJUST FOR A CLASSIC N64 EXPERIENCE.",
+                                        "PRESS ANY BUTTON TO CONTINUE"};
+    Test_Check(count == (int)(sizeof words / sizeof words[0]), "two sentences and the prompt");
+    for (int i = 0; i < count; ++i)
+        Test_Check(strcmp(lines[i].text, words[i]) == 0, words[i]);
+    Test_Check(strcmp(UI_BOOT_NOTICE, "This port adds enhancements in the spirit of the original game. "
+                                      "Consult the options to adjust for a classic N64 experience.") == 0,
+               "the words are those the owner chose");
 
     (void)link_row(PAGE_OPTIONS, PAGE_GAME);
     (void)link_row(PAGE_GAME, OPT_PAGE_N64_RESET);
@@ -72,6 +62,6 @@ static void the_words_wrap_and_follow_the_menus(void) {
 int main(void) {
     a_start_without_the_boot_never_waits();
     the_notice_waits_for_a_press_of_its_own();
-    the_words_wrap_and_follow_the_menus();
+    the_words_stand_and_the_menus_lead_to_the_reset();
     return 0;
 }

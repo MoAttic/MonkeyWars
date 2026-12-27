@@ -5,9 +5,9 @@
  * A weapon in the dark still shows a little of it. room and shots are linear light after the exposure, and most is the limit
  * in a bright room. */
 vec3 weapon_flash(vec3 room, vec3 shots, float most) {
-    const float SHARE = 0.4;
-    const float LEAST = 0.02;
-    const float NO_HUE = 0.0001; /* a room with less light than this states no hue, and the flash keeps its own */
+    const float SHARE = 0.4f;
+    const float LEAST = 0.02f;
+    const float NO_HUE = 0.0001f; /* a room with less light than this states no hue, and the flash keeps its own */
     vec3 eye = vec3(0.2126, 0.7152, 0.0722);
     float flash = dot(shots, eye);
     float limit = min(max(SHARE * dot(room, eye), LEAST), most);

@@ -7,6 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "code/qcommon/com_hash.h"
 #include "packaging/native/inst_glb.h"
 #include "packaging/native/inst_images.h"
 #include "packaging/native/inst_model_uv.h"
@@ -423,8 +424,7 @@ done:
  */
 static const Fill *fill_of(const uint8_t *records, size_t record_count)
 {
-    uint64_t hash = 0xCBF29CE484222325u; /* FNV-1a */
-    for (size_t i = 0; i < record_count * RECORD_BYTES; ++i) hash = (hash ^ records[i]) * 0x100000001B3u;
+    const uint64_t hash = Com_Fnv64Bytes(COM_FNV64_OFFSET, records, record_count * RECORD_BYTES);
     for (size_t i = 0; i < COUNT(FILLS); ++i)
         if (FILLS[i].records == hash) return &FILLS[i];
     return nullptr;

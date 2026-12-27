@@ -142,8 +142,9 @@ static char **edge_environment(void) {
     size_t count = 0;
     while (environ[count])
         ++count;
-    char **kept = calloc(count + 1, sizeof *kept);
-    Test_Check(kept != nullptr, "environment");
+    char **kept = (char **)calloc(count + 1, sizeof *kept);
+    if (!kept)
+        abort();
     for (size_t i = 0; i < count; ++i)
         Test_Check((kept[i] = strdup(environ[i])) != nullptr, "environment");
     return kept;
@@ -159,7 +160,7 @@ static void edge_environment_restore(char **kept) {
         }
         free(kept[i]);
     }
-    free(kept);
+    free((void *)kept);
 }
 
 /**
@@ -182,10 +183,12 @@ static int edge_run(int (*scenario)(void *), void *context, int pattern, char *o
         open(path, (int)((unsigned)O_WRONLY | (unsigned)O_CREAT | (unsigned)O_TRUNC), 0644);
     Test_Check(out >= 0, "capture file");
     char **const environment = edge_environment();
-    edge_saved_out = dup(STDOUT_FILENO);
-    edge_saved_err = dup(STDERR_FILENO);
-    if (edge_saved_out < 0 || edge_saved_err < 0 || dup2(out, STDOUT_FILENO) < 0 ||
-        dup2(out, STDERR_FILENO) < 0 || close(out))
+    const int saved_out = dup(STDOUT_FILENO), saved_err = dup(STDERR_FILENO);
+    if (saved_out < 0 || saved_err < 0)
+        abort();
+    edge_saved_out = saved_out;
+    edge_saved_err = saved_err;
+    if (dup2(out, STDOUT_FILENO) < 0 || dup2(out, STDERR_FILENO) < 0 || close(out))
         abort();
     edge_poison(pattern);
     const int before = edge_open_fds();
@@ -194,8 +197,9 @@ static int edge_run(int (*scenario)(void *), void *context, int pattern, char *o
     SDL_Quit();
     const int after = edge_open_fds();
     Test_Flush(nullptr);
-    if (dup2(edge_saved_out, STDOUT_FILENO) < 0 || dup2(edge_saved_err, STDERR_FILENO) < 0 ||
-        close(edge_saved_out) || close(edge_saved_err))
+    if (dup2(saved_out, STDOUT_FILENO) < 0 || dup2(saved_err, STDERR_FILENO) < 0)
+        abort();
+    if (close(saved_out) || close(saved_err))
         abort();
     edge_saved_out = edge_saved_err = -1;
     edge_environment_restore(environment);

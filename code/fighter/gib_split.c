@@ -11,6 +11,7 @@
 #include <string.h>
 
 #include "motech/status.h"
+#include "qcommon/com_hash.h"
 
 /* A cut keeps this share of an edge on each side, so no piece has two corners at one place. */
 static constexpr float EDGE_MARGIN = 0x1p-6f;
@@ -840,21 +841,13 @@ typedef struct Weld {
     size_t slots;
 } Weld;
 
-static uint64_t hash_bytes(uint64_t hash, const void *data, size_t bytes) {
-    const unsigned char *at = data;
-    for (size_t i = 0; i < bytes; ++i) {
-        hash = (hash ^ at[i]) * 0x100000001b3u;
-    }
-    return hash;
-}
-
 /* Two vertices weld only when they match to the bit, as their hash does. */
 static bool same_bytes(const void *a, const void *b, size_t bytes) {
     return memcmp(a, b, bytes) == 0;
 }
 
 static int weld_vertex(Weld *weld,Pack_Model *model, const R_Vertex *vertex, const float normal[3], uint16_t *out) {
-    uint64_t hash = hash_bytes(hash_bytes(0xcbf29ce484222325u, vertex, sizeof *vertex), normal, 3 * sizeof *normal);
+    uint64_t hash = Com_Fnv64Bytes(Com_Fnv64Bytes(COM_FNV64_OFFSET, vertex, sizeof *vertex), normal, 3 * sizeof *normal);
     for (size_t slot = hash % weld->slots;; slot = (slot + 1) % weld->slots) {
         const uint32_t held = weld->table[slot];
         if (held == 0) {

@@ -230,7 +230,7 @@ static int export_entry(const char *dir, size_t entry, const uint8_t *block, siz
                 if (f == 0) {
                     snprintf(line, sizeof line, "p %016llx %zu %zu %u %zu %016llx\n", (unsigned long long)palette_key,
                              entry, p, mode, palette_size,
-                             (unsigned long long)inst_world_key(INST_WORLD_KEY_SEED, copy + at, palette_size));
+                             (unsigned long long)Com_Fnv64Bytes(COM_FNV64_OFFSET, copy + at, palette_size));
                     if (index_line(index, line)) goto done;
                 }
             }

@@ -79,6 +79,9 @@ int Menu_HandleSessionOptionPage(struct MenuBuildEntry *entry, struct MenuBuildS
 void Multi_DecreaseGameOverTimer(struct MenuBuildEntry *entry, struct MenuBuildState *menu, struct MessageList *list) {
     (void)entry, (void)menu, (void)list;
 }
+void Player_FormatPlayerPartnerStatus(struct MenuBuildEntry *entry, struct MenuBuildState *menu, struct MessageList *list) {
+    (void)entry, (void)menu, (void)list;
+}
 void Player_ConfigurePlayerMenuFlags(struct MenuBuildState *menu, struct MessageList *list) {
     (void)menu, (void)list;
 }
@@ -252,7 +255,10 @@ static void test_dialogs(void) {
         Test_Check(dialog->draw == Menu_DrawMenuEntries && dialog->hold == Player_UpdatePlayerRespawnDelay,
                    "it draws and waits");
         Test_Check(dialog->items[2].confirm == Player_RespawnItemPlayer, "its last item respawns");
-        Test_Check(strlen(item_text(&dialog->items[1])) > 0, "its label has text");
+        Test_Check(dialog->items[1].update == Player_FormatPlayerPartnerStatus && item_text(&dialog->items[1])[0] == '\0',
+                   "its line is written while it is up and starts empty");
+        for (size_t other = 0; other < i; ++other)
+            Test_Check(item_text(&dialog->items[1]) != item_text(&deaths[other]->items[1]), "each has a line of its own");
     }
     const MenuBuildItem *answers = g_playerRespawnCountDialog_de.items;
     Test_Check(g_playerRespawnCountDialog_de.count == 3, "the continue dialog");

@@ -3,6 +3,7 @@
 #include "COMMON/GAMEPLAY_CAMERA.H"
 #include "renderer/r_level_light.h"
 #include "renderer/r_model.h"
+#include "renderer/r_rig.h"
 #include "TYPES.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/GAME_SESSION.H"
@@ -52,7 +53,7 @@ static void noteBuiltFrame(int drawn) {
     if (Capture_StillDue() && view != nullptr) {
         /* The first camera in metres, so another program can draw the same view. The row of w is the way it looks. */
         const f32 *m = view->viewProjection;
-        const f32 metre = 1.0f / 50.0f;
+        const f32 metre = 1.0f / (float)R_RIG_UNITS_PER_METRE;
         (void)fprintf(stderr, "capture: camera at %.3f %.3f %.3f looks %.4f %.4f %.4f, %.2f degrees high, aspect %.4f\n",
                       (double)(view->position.x * metre), (double)(view->position.y * metre),
                       (double)(view->position.z * metre), (double)m[3], (double)m[7], (double)m[11], (double)view->fovY,

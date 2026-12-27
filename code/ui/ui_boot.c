@@ -9,6 +9,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "qcommon/com_format.h"
 #include "renderer/r_text_shadow.h"
 #include "steel_pack.h"
 #include "sys/sys_boot_bar.h"
@@ -131,7 +132,7 @@ void UI_BootHoldSet(bool active)
 
 void UI_BootHoldRomSet(const char *rom)
 {
-    (void)snprintf(g_hold_rom, sizeof g_hold_rom, "%s", rom ? rom : "");
+    Com_Text(g_hold_rom, sizeof g_hold_rom, "%s", rom ? rom : "");
 }
 
 void UI_BootNoticeSet(bool active)
@@ -294,7 +295,7 @@ static int draw_work(const UI_Assets *assets, const MoTechRendererApi *renderer,
 {
     SysBootLog log = {.fraction = g_overlay.fraction};
     char percent[8];
-    (void)snprintf(percent, sizeof percent, "%d%%", sys_boot_percent(g_overlay.fraction));
+    Com_Text(percent, sizeof percent, "%d%%", sys_boot_percent(g_overlay.fraction));
     if (g_overlay.stage[0])
         sys_boot_log_add(&log, g_overlay.stage, percent, SYS_BOOT_STEP_RUNNING);
     return draw_progress_overlay(assets, renderer, target_w, target_h, 153, &log);

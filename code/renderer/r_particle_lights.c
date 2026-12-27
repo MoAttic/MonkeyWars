@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "r_particle_lights.h"
 
+#include "qcommon/com_curves.h"
 #include "r_lights.h"
 
 #include <math.h>
@@ -359,7 +360,7 @@ void R_FlareLifetimeDecay(float elapsed, float total,
         const float rem = 1.0f - u;
         /* Smooth cubic Hermite decay (zero slope at spawn and expiry): holds luminous early,
          * then fades intensity slowly to 0 while contracting radius cleanly without an abrupt cut. */
-        const float s = rem * rem * (3.0f - 2.0f * rem);
+        const float s = Com_Smoothstep(rem);
         i_scale = s;
         r_scale = 0.25f + 0.75f * sqrtf(s);
     }

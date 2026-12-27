@@ -15,6 +15,8 @@
 
 #include "assets/pack_cast.h"
 #include "assets/pack_texture.h"
+#include "qcommon/com_curves.h"
+#include "qcommon/com_hash.h"
 #include "menu_rock.h"
 #include "steel_caps.h"
 
@@ -57,19 +59,6 @@ struct UI_Assets {
 };
 
 /**
- * Hashes a key by FNV-1a.
- * @param key the key
- * @return the hash
- */
-static uint32_t key_hash(const char *key)
-{
-    uint32_t hash = 2166136261u;
-    for (const char *at = key; *at; at++)
-        hash = (hash ^ (uint8_t)*at) * 16777619u;
-    return hash;
-}
-
-/**
  * Finds the slot of a key. A frame asks for hundreds of pictures, so only a slot of the same hash has its key compared.
  * @param assets the assets
  * @param key the key
@@ -79,7 +68,7 @@ static ImageSlot *slot_of(const UI_Assets *assets, const char *key)
 {
     if (!assets || !key)
         return nullptr;
-    const uint32_t hash = key_hash(key);
+    const uint32_t hash = Com_Fnv32Bytes(COM_FNV32_OFFSET, key, strlen(key));
     for (int i = 0; i < assets->image_count; i++)
         if (assets->image_hashes[i] == hash && strcmp(assets->images[i].key, key) == 0)
             return (ImageSlot *)&assets->images[i];
@@ -158,7 +147,7 @@ static ImageSlot *slot_take(UI_Assets *assets, const char *key, int *status)
     ImageSlot *slot = &assets->images[assets->image_count];
     memset(slot, 0, sizeof *slot);
     memcpy(slot->key, key, strlen(key) + 1);
-    assets->image_hashes[assets->image_count] = key_hash(key);
+    assets->image_hashes[assets->image_count] = Com_Fnv32Bytes(COM_FNV32_OFFSET, key, strlen(key));
     slot->used = assets->turn;
     *status = MOTECH_OK;
     return slot;
@@ -197,14 +186,14 @@ static int build_vignette(UI_Assets *assets)
     for (int y = 0; y < VIGNETTE_H; ++y) {
         const float fy = ((float)y + 0.5f) / fh;
         const float top_t = fminf(fmaxf(fy / top_end, 0.0f), 1.0f);
-        const float top = 1.0f - top_max * (1.0f - top_t * top_t * (3.0f - 2.0f * top_t));
+        const float top = 1.0f - top_max * (1.0f - Com_Smoothstep(top_t));
         const float bot_t = fminf(fmaxf((fy - bottom_start) / (1.0f - bottom_start), 0.0f), 1.0f);
-        const float bottom = 1.0f - bottom_max * (bot_t * bot_t * (3.0f - 2.0f * bot_t));
+        const float bottom = 1.0f - bottom_max * Com_Smoothstep(bot_t);
         for (int x = 0; x < VIGNETTE_W; ++x) {
             const float fx = ((float)x + 0.5f) / fw;
             const float d = hypotf((fx - 0.5f) * fw, (fy - 0.5f) * fh) / half_diag;
             const float rad_t = fminf(fmaxf((d - radial_inner) / (radial_outer - radial_inner), 0.0f), 1.0f);
-            const float round = 1.0f - radial_max * (rad_t * rad_t * (3.0f - 2.0f * rad_t));
+            const float round = 1.0f - radial_max * Com_Smoothstep(rad_t);
             const float light = top * bottom * round * stone_light;
             const long alpha = lroundf(255.0f * (1.0f - light));
             const long nonnegative = alpha < 0 ? 0 : alpha;

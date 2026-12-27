@@ -3,19 +3,19 @@
 #define UI_BOOT_NOTICE_H
 
 /**
- * @module The options notice before the first boot screen: it says that the game adds enhancements, names the menu item
- *         that resets to the classic options, and stays until a press. The boot sequence waits for it.
+ * @module The options notice before the first boot screen: it says that the port adds enhancements and that the options
+ *         adjust them, and stays until a press. The boot sequence waits for it.
  */
 
 /** The words of the notice: plain sentences, set in capitals and wrapped by UI_BootNoticeLines. */
 #define UI_BOOT_NOTICE \
-    "Attempts to create enhancements in the spirit of the original game. " \
-    "To reset to N64, select Reset to N64 Experience under N64 Options in Game Options."
+    "This port adds enhancements in the spirit of the original game. " \
+    "Consult the options to adjust for a classic N64 experience."
 #define UI_BOOT_NOTICE_PROMPT "Press any button to continue"
 
 /** One line of the notice, in the capitals of the boot font. */
 typedef struct UI_BootNoticeLine {
-    char text[49];
+    char text[65]; /* a whole sentence of the notice, and as much as a line of the boot font holds */
     float gap; /* the room above the line, in heights of a line */
 } UI_BootNoticeLine;
 

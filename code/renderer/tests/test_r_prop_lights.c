@@ -23,7 +23,7 @@ static R_LightFrame frame_of(int mode, int prop, const R_PropPlace *places, int 
     R_LightsSetCamera(k_eye, (const float[3]){0.0f, 0.0f, -1.0f});
     (void)R_PropLightsEmit(k_eye, places, count);
     for (int i = 0; i < guns; ++i)
-        R_LightsAddShot((uintptr_t)(1000 + i), 0u, (const float[3]){(float)i * 60.0f, 0.0f, 600.0f}, R_ShotFor(SIDEARM),
+        R_LightsAddShot((uintptr_t)1000 + (uintptr_t)i, 0u, (const float[3]){(float)i * 60.0f, 0.0f, 600.0f}, R_ShotFor(SIDEARM),
                         k_white, 1.0f);
     R_LightsCommitFrame();
     R_LightsSnapshot(&frame);

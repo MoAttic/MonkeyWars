@@ -11,6 +11,7 @@
 
 #include "../../../tests/test_check.h"
 #include "../../../tests/test_matrix.h"
+#include "../../../tests/test_text.h"
 #include "../../game/include/PORT/MENU_SEAM.H"
 #include "../../renderer/r_text_shadow.h"
 #include "../ui_assets.h"
@@ -276,7 +277,7 @@ static void check_notice(const UI_Assets *assets)
 static int hold_quads(const char *rom)
 {
     char lines[256];
-    (void)snprintf(lines, sizeof lines,
+    Test_Text(lines, sizeof lines,
                    "VERIFYING%sDONE EXTRACTING%sDONE LOADINGGAMEASSETSDONE PREPARINGSHADERSDONE PRESSANYBUTTON 100%%",
                    strcmp(rom, "ROM") ? rom : "ROMPACKS", rom);
     int glyphs = 0;
@@ -391,7 +392,7 @@ int main(void)
     static uint8_t font_px[(UI_FONT_COLUMNS * CELL_W) * (UI_FONT_ROWS * CELL_H) * 4];
     memset(font_px, 255, sizeof font_px);
     for (const char *mark = ".,"; *mark; ++mark) { /* a period and a comma sit at the top of their cell */
-        const int cell = *mark - 32, column = cell % UI_FONT_COLUMNS, row = cell / UI_FONT_COLUMNS;
+        const int cell = *mark - 32, column = cell % (int)UI_FONT_COLUMNS, row = cell / (int)UI_FONT_COLUMNS;
         for (int y = 2; y < CELL_H; ++y)
             memset(&font_px[((size_t)(row * CELL_H + y) * UI_FONT_COLUMNS * CELL_W + (size_t)column * CELL_W) * 4u], 0,
                    (size_t)CELL_W * 4u);

@@ -259,6 +259,7 @@ static void live_apply(void) {
     static const char *const graphics[] = {
         "r_brightness",
         "r_textureFilter",
+        "r_aaMethod",
         "r_msaa",
         "r_levelDynamicLighting",
         "r_weaponDynamicLighting",

@@ -24,6 +24,7 @@
 #include "renderer/r_shots.h"
 #include "test_check.h"
 #include "test_combiner.h"
+#include "test_text.h"
 
 #include <float.h>
 #include <math.h>
@@ -123,7 +124,7 @@ static void texture_fill(const char *root)
         char path[80];
         const u8 scan[5] = {0, (u8)(10 + i), 255, 255, 255};
         texture.texels[i][0] = (u8)(16 * (i + 1));
-        (void)snprintf(path, sizeof path, "textures/world/%016llx_%016llx.png",
+        Test_Text(path, sizeof path, "textures/world/%016llx_%016llx.png",
                  (unsigned long long)Texture_FrameKey(texture.info, texture.texels[i], 4),
                  (unsigned long long)Texture_PaletteKey(texture.colours, sizeof texture.colours));
         fx_write(root, "base", path, file, fx_png(file, 1, 1, 8, 6, 0, nullptr, 0, scan, sizeof scan));

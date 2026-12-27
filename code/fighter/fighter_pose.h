@@ -11,7 +11,6 @@
 
 #include "assets/pack_fighter.h"
 #include "motech/animation.h"
-#include "motech/character_blend.h"
 
 typedef struct FighterRig FighterRig; /* one loaded character, shared by all who wear it */
 /* The source and the plugin outlive the rig. why gets one line with the reason of a refusal. */
@@ -31,13 +30,6 @@ int FighterPose_Create(const FighterRig *rig, FighterPose **out);
 void FighterPose_Destroy(FighterPose *pose);
 void FighterPose_Reset(FighterPose *pose); /* idle, with no blend from before */
 int FighterPose_Step(FighterPose *pose, const FighterInput *input, float seconds);
-typedef struct FighterStand {
-    MoTechPose model; /* where the model stands in the world */
-    MoTechCharacterWorld world;
-    uint32_t level; /* the collision group of the level */
-} FighterStand;
-/* Stands the feet of the last step on the steps and slopes under them. Returns how many feet reached the ground. */
-int FighterPose_Plant(FighterPose *pose, const FighterStand *stand);
 /* The place of each joint in the space of the model, after the last step and after the step before
  * it. */
 const MoTechPose *FighterPose_Joints(const FighterPose *pose);

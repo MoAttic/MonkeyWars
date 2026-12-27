@@ -7,6 +7,7 @@
  * frames, the display requests and the capture files. The GPU objects live in the device (sys_gpu_sdl.c on the desktop,
  * sys_gpu_gles3.c on Android), which Sys_GpuBackend gives. No platform is named here.
  */
+#include "qcommon/com_format.h"
 #include "renderer/r_present.h"
 #include "renderer/r_public.h"
 #include "renderer/r_text_shadow.h"
@@ -76,7 +77,7 @@ void Sys_VideoSetStartupTask(Sys_StartupTaskFn fn, void *ctx) {
 
 void Sys_VideoSetBootSteps(const SysBootPlan *plan, const char *rom) {
     boot_plan = plan ? *plan : whole_bar_prewarm;
-    (void)snprintf(boot_rom, sizeof boot_rom, "%s", rom ? rom : "");
+    Com_Text(boot_rom, sizeof boot_rom, "%s", rom ? rom : "");
 }
 
 void Sys_VideoHoldWindowed(void) { hold_windowed = true; }

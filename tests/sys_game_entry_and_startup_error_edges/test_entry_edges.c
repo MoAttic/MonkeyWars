@@ -93,9 +93,9 @@ EDGE_STUB(bool, Sys_PrepackNotice, const char *title, const char *text, bool err
     return false;
 }
 
-EDGE_STUB(bool, Sys_FirstRunPromptRom, const char *user, const char *notice,
+EDGE_STUB(bool, Sys_FirstRunPromptRom, const InstDump *dumps, size_t dump_count, const char *notice,
           Sys_FirstRunImportFn import, void *context) {
-    (void)user;
+    Test_Check(dumps == inst_game.dumps && dump_count == inst_game.dump_count, "the screen lists the known dumps");
     Test_Text(stub_prompt_notice, sizeof stub_prompt_notice, "%s", notice ? notice : "");
     char err[512] = "";
     return stub_prompt_pick && import(stub_prompt_pick, err, sizeof err, context);

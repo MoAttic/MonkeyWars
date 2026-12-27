@@ -9,6 +9,7 @@
 #include <string.h>
 
 #include "packaging/native/inst.h"
+#include "qcommon/com_format.h"
 #include "sys/sys_first_run.h"
 #include "sys/sys_prepack.h"
 #include "sys/sys_public.h"
@@ -73,13 +74,13 @@ bool Sys_SetFullscreen(bool on) {
 
 SDL_Window *Sys_Window(void) { return nullptr; }
 void Sys_PrepackAscii(char *out, size_t capacity, const char *text) {
-    (void)snprintf(out, capacity, "%s", text);
+    Com_Text(out, capacity, "%s", text);
 }
 SysPrepackAction Sys_PrepackShow(const SysPrepackScreen *screen) {
-    (void)snprintf(last_notice, sizeof last_notice, "%s", screen->notice ? screen->notice : "");
-    (void)snprintf(last_names, sizeof last_names, "%s", screen->detail ? screen->detail : "");
-    (void)snprintf(last_labels, sizeof last_labels, "%s", screen->aside ? screen->aside : "");
-    (void)snprintf(last_primary, sizeof last_primary, "%s", screen->primary);
+    Com_Text(last_notice, sizeof last_notice, "%s", screen->notice ? screen->notice : "");
+    Com_Text(last_names, sizeof last_names, "%s", screen->detail ? screen->detail : "");
+    Com_Text(last_labels, sizeof last_labels, "%s", screen->aside ? screen->aside : "");
+    Com_Text(last_primary, sizeof last_primary, "%s", screen->primary);
     check(screen->install && screen->title && screen->list_title && !screen->secondary && !screen->hint, "the install screen");
     fullscreen_shown = fullscreen;
     return shown < script_length ? script[shown++] : SYS_PREPACK_SECONDARY;
@@ -92,7 +93,7 @@ static bool import_second(const char *rom_path, char *err, size_t err_cap, void 
     check(!strcmp(rom_path, "/tmp/pick.z64"), "the picked ROM is imported");
     if (++imports > 1)
         return true;
-    (void)snprintf(err, err_cap, "bad ROM");
+    Com_Text(err, err_cap, "bad ROM");
     return false;
 }
 
@@ -102,7 +103,7 @@ static void pickers(void) {
 
     Sys_DialogsRefuse(true);
     check(!Sys_PickRomDialog(path, sizeof path) && !path[0] && dialog_calls == 0, "a refused ROM picker opens no dialog");
-    (void)snprintf(path, sizeof path, "stale");
+    Com_Text(path, sizeof path, "stale");
     check(!Sys_PickControllerPakDialog(path, sizeof path) && !path[0] && dialog_calls == 0,
           "a refused pak picker opens no dialog");
 

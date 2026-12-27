@@ -46,8 +46,7 @@ rage_engine_test(sys_test_probe_frames code/sys/tests/probe_sys_frames.c NO_TEST
 rage_engine_test(sys_test_fake_display code/sys/tests/test_sys_fake_display.c)
 target_compile_options(sys_test_fake_display PRIVATE -idirafter "${PROJECT_SOURCE_DIR}/code/game/include")
 # The first start of a new player: every run has an empty shader cache of its own.
-add_test(NAME sys_test_pipeline_prewarm COMMAND "${CMAKE_COMMAND}" "-DPROBE=$<TARGET_FILE:sys_test_probe_frames>"
-    "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/cold-prewarm" -P "${PROJECT_SOURCE_DIR}/cmake/cold_probe.cmake")
+add_test(NAME sys_test_pipeline_prewarm COMMAND sys_test_probe_frames "${CMAKE_CURRENT_BINARY_DIR}/cold-prewarm")
 set_tests_properties(sys_test_pipeline_prewarm PROPERTIES LABELS unit TIMEOUT 120 RUN_SERIAL TRUE
     SKIP_REGULAR_EXPRESSION "probe: no Vulkan device, skipped"
     ENVIRONMENT "SDL_VIDEODRIVER=offscreen;SDL_AUDIODRIVER=dummy")

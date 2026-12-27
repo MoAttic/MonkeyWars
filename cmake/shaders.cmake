@@ -86,9 +86,8 @@ function(rage_shader symbol stage body defines)
     endif()
     add_custom_command(OUTPUT "${output}"
         ${commands}
-        COMMAND ${CMAKE_COMMAND} "-DINPUT=${embedded}" "-DOUTPUT=${output}" "-DSYMBOL=${symbol}"
-            -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/embed.cmake"
-        DEPENDS "${joined}" "${CMAKE_CURRENT_SOURCE_DIR}/cmake/embed.cmake" ${tools} VERBATIM)
+        COMMAND "${RAGE_EMBED_BINARY}" --input "${embedded}" --output "${output}" --symbol "${symbol}" --shader
+        DEPENDS "${joined}" "${RAGE_EMBED_BINARY}" ${tools} VERBATIM)
     set(shader_headers ${shader_headers} "${output}" PARENT_SCOPE)
 endfunction()
 

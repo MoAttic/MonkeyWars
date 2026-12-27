@@ -1,18 +1,20 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* Host-side release checks. Only live map sections and defined symbols count. */
-#define _POSIX_C_SOURCE 200809L
+/* Host-side release checks. Only live map sections and defined symbols count.
+ *   release_audit sdk ARTIFACT RULES [--pe-map | --nm TOOL]   no SDK symbol or object in a map or a binary
+ *   release_audit switches ARTIFACT CENSUS KEEP               no debug switch the keep list lacks
+ *   release_audit paths ARTIFACT ROOT...                      no build folder named in it, empty ROOTs skipped */
+#define _XOPEN_SOURCE 700
+#include "host_run.h"
+
 #include <ctype.h>
 #include <fnmatch.h>
 #include <regex.h>
-#include <spawn.h>
+#include <setjmp.h>
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/wait.h>
 #include <unistd.h>
-
-extern char **environ;
 
 typedef struct Rule {
     struct Rule *next;
@@ -22,17 +24,18 @@ typedef struct Rule {
 
 static Rule *symbols, *objects;
 static bool denied;
+static jmp_buf stopped; /* a refused input ends the run with 2 */
 
 static void fail(const char *reason) {
     (void)fprintf(stderr, "release audit: %s\n", reason);
-    exit(2);
+    longjmp(stopped, 2);
 }
 
 static FILE *open_input(const char *path) {
     FILE *file = fopen(path, "rb");
     if (!file) {
         perror(path);
-        exit(2);
+        longjmp(stopped, 2);
     }
     return file;
 }
@@ -261,15 +264,7 @@ static void binary(const char *path, const char *nm, bool pe) {
     if (!rows || !errors) fail("cannot create symbol streams");
     /* No "--" before the path: llvm-nm 23 rejects it. The audited paths are absolute. */
     char *args[] = {(char *)nm, "--format=posix", "--defined-only", (char *)path, NULL};
-    posix_spawn_file_actions_t actions;
-    if (posix_spawn_file_actions_init(&actions) || posix_spawn_file_actions_adddup2(&actions, fileno(rows), 1) ||
-        posix_spawn_file_actions_adddup2(&actions, fileno(errors), 2)) fail("cannot start nm");
-    pid_t pid;
-    int status;
-    if (posix_spawnp(&pid, nm, &actions, NULL, args, environ) || waitpid(pid, &status, 0) != pid ||
-        !WIFEXITED(status) || WEXITSTATUS(status))
-        fail("nm failed");
-    (void)posix_spawn_file_actions_destroy(&actions);
+    if (!Host_Run(args, rows, errors)) fail("nm failed");
     seek_start(errors);
     if (fgetc(errors) != EOF) fail("nm emitted a warning");
     finish(errors);
@@ -348,13 +343,75 @@ static void switches(FILE *file, Rule *census, Rule *keep) {
     free_rules(keep);
 }
 
+/**
+ * Reads a whole file.
+ *
+ * @param file Open file.
+ * @param length Receives the byte count.
+ * @return The bytes, which the caller frees.
+ */
+static char *whole(FILE *file, size_t *length) {
+    size_t cap = 65536, used = 0;
+    char *bytes = NULL;
+    for (;;) {
+        char *grown = realloc(bytes, cap);
+        if (!grown) fail("out of memory");
+        bytes = grown;
+        used += fread(bytes + used, 1, cap - used, file);
+        if (used < cap) break;
+        cap *= 2;
+    }
+    *length = used;
+    return bytes;
+}
+
+static void deny_path(const char *bytes, size_t length, const char *root) {
+    size_t size = strlen(root);
+    for (size_t at = 0; size <= length && at <= length - size; ++at) {
+        if (!memcmp(bytes + at, root, size)) {
+            (void)fprintf(stderr, "Release contains build path %s\n", root);
+            denied = true;
+            return;
+        }
+    }
+}
+
+/** Deny every build folder, by the name given and by its real name, in the bytes of the artifact. */
+static void paths(FILE *file, char *const *roots, int count) {
+    size_t length = 0;
+    char *bytes = whole(file, &length);
+    bool scanned = false;
+    for (int i = 0; i < count; ++i) {
+        if (!*roots[i]) continue;
+        char here[4096] = "";
+        if (*roots[i] != '/' && !getcwd(here, sizeof here)) fail("cannot read the working folder");
+        char absolute[8192];
+        int size = snprintf(absolute, sizeof absolute, "%s%s%s", here, *here ? "/" : "", roots[i]);
+        if (size < 0 || (size_t)size >= sizeof absolute) fail("build path too long");
+        deny_path(bytes, length, absolute);
+        char *real = realpath(absolute, NULL);
+        if (real && strcmp(real, absolute)) deny_path(bytes, length, real);
+        free(real);
+        scanned = true;
+    }
+    free(bytes);
+    if (!scanned) fail("no build path to scan for");
+}
+
 int main(int argc, char **argv) {
+    free_rules(symbols);
+    free_rules(objects);
+    symbols = objects = NULL;
+    denied = false;
+    if (setjmp(stopped)) return 2;
     if (argc < 4) fail("expected mode, artifact and rules");
     FILE *file = open_input(argv[2]);
     if (!strcmp(argv[1], "switches") && argc == 5) {
         Rule *census = read_rules(argv[3], false);
         if (!census) fail("empty switch census");
         switches(file, census, read_rules(argv[4], false));
+    } else if (!strcmp(argv[1], "paths")) {
+        paths(file, argv + 3, argc - 3);
     } else if (!strcmp(argv[1], "sdk")) {
         read_rules(argv[3], true);
         unsigned char magic[4];
@@ -368,7 +425,7 @@ int main(int argc, char **argv) {
             if (argc != 4 && !(argc == 5 && !strcmp(argv[4], "--pe-map"))) fail("expected --pe-map");
             map(file, argc == 5);
         }
-    } else fail("expected sdk or switches");
+    } else fail("expected sdk, switches or paths");
     finish(file);
     return denied ? 1 : 0;
 }

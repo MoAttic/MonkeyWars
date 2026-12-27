@@ -21,9 +21,23 @@ rage_script_test(capture_scene_map tools/capture/test_scene_map.sh)
 add_test(NAME dep_archive COMMAND "${CMAKE_COMMAND}" "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/dep-archive-test"
     -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/test_dep_archive.cmake")
 set_tests_properties(dep_archive PROPERTIES LABELS unit)
-add_test(NAME embed_dxil COMMAND "${CMAKE_COMMAND}" "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/embed-test"
-    -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/test_embed.cmake")
-set_tests_properties(embed_dxil PROPERTIES LABELS unit)
+# rage_tool_test(<name> <tool>): the unit test cmake/tools/test_<tool>.c, which holds the tool's source and runs it in
+# the test process. A trapped exit leaves what the tool held, so the leak check is off.
+function(rage_tool_test name tool)
+    add_executable(test_${tool} cmake/tools/test_${tool}.c)
+    target_include_directories(test_${tool} PRIVATE tests)
+    target_compile_definitions(test_${tool} PRIVATE _XOPEN_SOURCE=700)
+    target_link_libraries(test_${tool} PRIVATE rage_options)
+    add_test(NAME ${name} COMMAND test_${tool} "${CMAKE_CURRENT_BINARY_DIR}/${tool}-test")
+    set_tests_properties(${name} PROPERTIES LABELS unit
+        ENVIRONMENT_MODIFICATION "ASAN_OPTIONS=path_list_append:detect_leaks=0")
+endfunction()
+# The host tools use POSIX calls, and their tests run on the machine that builds them.
+if(UNIX AND NOT CMAKE_CROSSCOMPILING)
+    rage_tool_test(embed_dxil embed_binary)
+    rage_tool_test(release_audit release_audit)
+    rage_tool_test(bundle_check bundle_check)
+endif()
 foreach(ci commit_msg release_workflow native_module_lint javadoc_lint release_scan android_signing android_apk
         format_check tidy_gate layer_audit requirements)
     rage_script_test(ci_${ci} tools/ci/test_${ci}.sh)
@@ -40,7 +54,11 @@ foreach(case within over retry wall broken no_result empty excepted_slow excepte
     list(APPEND rage_duration_gate_tests ci_unit_duration_gate_${case})
 endforeach()
 rage_script_test(ci_proof_build tools/ci/test_proof_build.sh)
-add_test(NAME ci_playing_roms COMMAND "${CMAKE_COMMAND}" -P "${CMAKE_CURRENT_SOURCE_DIR}/tools/ci/test_playing_roms.cmake")
+add_executable(test_playing_roms tools/ci/test_playing_roms.c code/qcommon/com_json.c)
+target_include_directories(test_playing_roms PRIVATE tests code)
+target_link_libraries(test_playing_roms PRIVATE rage_options $<$<BOOL:${UNIX}>:m>)
+add_test(NAME ci_playing_roms COMMAND test_playing_roms "${CMAKE_CURRENT_SOURCE_DIR}/code/sys/manifest.json"
+    "${CMAKE_CURRENT_SOURCE_DIR}/README.md")
 set_tests_properties(ci_playing_roms PROPERTIES LABELS unit)
 
 # A 32-bit build has no 64-bit pointer to truncate, and its build packages hold no clang-tidy.
@@ -58,6 +76,9 @@ add_test(NAME rw_game_gate COMMAND "${CMAKE_COMMAND}" "-DCOMPILER=${CMAKE_C_COMP
     "-DOPTIONS=$<JOIN:$<TARGET_PROPERTY:rw_game,COMPILE_OPTIONS>,|>" "-DPOINTER=${CMAKE_SIZEOF_VOID_P}"
     "-DWINDOWS=$<BOOL:${WIN32}>" -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/test_rw_game_gate.cmake")
 set_tests_properties(rw_game_gate PROPERTIES LABELS unit TIMEOUT 120)
-add_test(NAME controller_pak_write_order COMMAND "${CMAKE_COMMAND}" -P
-    "${CMAKE_CURRENT_SOURCE_DIR}/cmake/test_controller_pak_write_order.cmake")
+add_executable(test_controller_pak_write_order cmake/test_controller_pak_write_order.c)
+target_include_directories(test_controller_pak_write_order PRIVATE tests)
+target_link_libraries(test_controller_pak_write_order PRIVATE rage_options)
+add_test(NAME controller_pak_write_order COMMAND test_controller_pak_write_order
+    "${CMAKE_CURRENT_SOURCE_DIR}/code/game/src/ENGINE/CONTROL/CONTROL.c")
 set_tests_properties(controller_pak_write_order PROPERTIES LABELS unit)

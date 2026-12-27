@@ -3,17 +3,13 @@
 #   deb: /usr/lib/games/monkeywars/{monkeywars, lib/, docs, licenses/, VERSION}, /usr/games/monkeywars,
 #   desktop file, icon. MonkeyWars Setup (cmake/game.cmake) is the desktop install of every other player.
 # The build tree keeps the target name monkeywars. The deb names the program RAGE_GAME (monkeywars).
-rage_host_tool(RAGE_RELEASE_AUDIT release_audit cmake/tools/release_audit.c)
-rage_host_tool(RAGE_BUNDLE_CHECK bundle_check cmake/tools/bundle_check.c)
+foreach(tool release_audit bundle_check)
+    string(TOUPPER "RAGE_${tool}" tool_variable)
+    rage_host_tool(${tool_variable} ${tool} cmake/tools/${tool}.c "${CMAKE_CURRENT_LIST_DIR}/tools/host_run.c"
+        DEPENDS "${CMAKE_CURRENT_LIST_DIR}/tools/host_run.h")
+endforeach()
 rage_host_tool(RAGE_APP_RECORD app_record cmake/tools/app_record.c
     "-I${RAGE_PORT_DIR}" "-I${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}/code/qcommon/com_json.c" -pthread -lm)
-if(BUILD_TESTING)
-    add_test(NAME bundle_check COMMAND sh "${CMAKE_CURRENT_LIST_DIR}/test_bundle_check.sh" "${RAGE_BUNDLE_CHECK}" "${RAGE_HOST_CC}")
-    set_tests_properties(bundle_check PROPERTIES LABELS unit)
-    add_test(NAME release_audit COMMAND "${CMAKE_COMMAND}" "-DAUDIT=${RAGE_RELEASE_AUDIT}"
-        -P "${CMAKE_CURRENT_LIST_DIR}/test_release_audit.cmake")
-    set_tests_properties(release_audit PROPERTIES LABELS unit)
-endif()
 function(rage_install_release_audit component)
     set(rules "${CMAKE_CURRENT_SOURCE_DIR}/tools/ci/sdk-deny.txt")
     set(pe_map "")

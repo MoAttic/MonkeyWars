@@ -15,8 +15,9 @@ audit_release_link() {
     audit=$CI_OUT/audit/$platform
     mkdir -p "$audit"
     cp "$build/$exe" "$build/monkeywars.map" "$audit/"
-    cmake "-DARTIFACT=$audit/$exe" "-DSOURCE=$ROOT" "-DBUILD=$build" \
-        "-DEXTRA=${RAGE_RELEASE_PATH_AUDIT_ROOT:-}" -P cmake/release_paths.cmake
+    sha1sum "$audit/$exe"
+    sha256sum "$audit/$exe"
+    "$build/host-tools/release_audit" paths "$audit/$exe" "$ROOT" "$build" "${RAGE_RELEASE_PATH_AUDIT_ROOT:-}"
     if [ "$platform" = windows ]; then
         "$build/host-tools/release_audit" sdk "$audit/monkeywars.map" tools/ci/sdk-deny.txt --pe-map
         "$build/host-tools/release_audit" sdk "$audit/$exe" tools/ci/sdk-deny.txt --nm i686-w64-mingw32-nm

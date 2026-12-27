@@ -1,12 +1,15 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The GPU path on whatever Vulkan device SDL picks (a software one with SDL_VIDEODRIVER=offscreen), started with an empty
- * shader cache as on a player's first start (cmake/cold_probe.cmake): the init prepares
+ * shader cache as on a player's first start: it makes an empty home and cache under the folder it is given, anew for
+ * every run, so a warm cache never hides a slow first start. The init prepares
  * its pipeline states, so the first draw of each of them afterwards must be fast. It prints the stage times. It skips when
  * no device opens. */
 #include "renderer/r_public.h"
 #include "sys/sys_pipeline_states.h"
 #include "sys/sys_progress_bar.h"
 #include "sys/sys_public.h"
+#include <SDL3/SDL_filesystem.h>
+#include <SDL3/SDL_stdinc.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -173,11 +176,54 @@ static bool textures_upload_in_runs(const R_Mesh *quad) {
     return ok;
 }
 
-int main(void) {
+static bool remove_tree(const char *path);
+
+static SDL_EnumerationResult remove_entry(void *failed, const char *folder, const char *name) {
+    char path[4096];
+    if (SDL_snprintf(path, sizeof path, "%s%s", folder, name) >= (int)sizeof path || !remove_tree(path)) {
+        *(bool *)failed = true;
+        return SDL_ENUM_FAILURE;
+    }
+    return SDL_ENUM_CONTINUE;
+}
+
+/** Removes a file or a folder with all it holds. A path that is not there is removed already. */
+static bool remove_tree(const char *path) {
+    SDL_PathInfo found;
+    if (!SDL_GetPathInfo(path, &found))
+        return true;
+    bool failed = false;
+    if (found.type == SDL_PATHTYPE_DIRECTORY && !SDL_EnumerateDirectory(path, remove_entry, &failed))
+        return false;
+    return !failed && SDL_RemovePath(path);
+}
+
+/** Points the home and every shader cache at empty folders under work. */
+static bool cold_start(const char *work) {
+    /* Mesa reads its own folder variable before the XDG one, so both name the empty folder. */
+    static const char *const variables[][2] = {
+        {"HOME", "home"}, {"XDG_CACHE_HOME", "cache"}, {"XDG_DATA_HOME", "data"}, {"MESA_SHADER_CACHE_DIR", "cache"}};
+    if (!remove_tree(work) || !SDL_CreateDirectory(work))
+        return false;
+    for (size_t i = 0; i < sizeof variables / sizeof variables[0]; ++i) {
+        char path[4096];
+        if (SDL_snprintf(path, sizeof path, "%s/%s", work, variables[i][1]) >= (int)sizeof path ||
+            !SDL_CreateDirectory(path) || SDL_setenv_unsafe(variables[i][0], path, 1) != 0)
+            return false;
+    }
+    return true;
+}
+
+int main(int argc, char **argv) {
+    if (argc != 2 || !cold_start(argv[1])) {
+        puts("probe: FAIL, give a folder for the empty home and cache");
+        return EXIT_FAILURE;
+    }
     const Sys_Config config = {.application_id = "probe-sys-frames", .window_title = "probe", .width = 1920, .height = 1080};
     uint64_t t0 = Sys_Nanoseconds();
     if (!Sys_Init(&config)) {
         puts("probe: no Vulkan device, skipped");
+        (void)remove_tree(argv[1]);
         return 77; /* ctest skips on 77 */
     }
     uint64_t t1 = Sys_Nanoseconds();
@@ -265,5 +311,6 @@ int main(void) {
     const bool warmed = Sys_PrewarmPipelines();
     printf("probe: prewarm %s %llu ms\n", warmed ? "ok" : "failed", (unsigned long long)((Sys_Nanoseconds() - t0) / 1000000u));
     Sys_Shutdown();
+    ok = remove_tree(argv[1]) && ok;
     return ok ? EXIT_SUCCESS : EXIT_FAILURE;
 }

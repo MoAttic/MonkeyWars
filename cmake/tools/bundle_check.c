@@ -1,18 +1,17 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Check the Linux program tree without loading any of its binaries. */
 #define _POSIX_C_SOURCE 200809L
+#include "host_run.h"
+
 #include <dirent.h>
 #include <errno.h>
 #include <regex.h>
-#include <spawn.h>
+#include <setjmp.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
-#include <sys/wait.h>
 #include <unistd.h>
-
-extern char **environ;
 
 typedef struct Library {
     struct Library *next;
@@ -24,10 +23,11 @@ static Library *libraries;
 static regex_t system_lib;
 static unsigned machine;
 static int errors;
+static jmp_buf stopped; /* a tree that cannot be read ends the run with 2 */
 
 static void fatal(const char *path) {
     perror(path);
-    exit(2);
+    longjmp(stopped, 2);
 }
 
 static void reject(const char *path, const char *reason) {
@@ -75,15 +75,7 @@ static void inspect(const char *path, int executable) {
     FILE *out = tmpfile();
     if (!out) fatal("tmpfile");
     char *args[] = {"readelf", "-dW", "--", (char *)path, NULL};
-    posix_spawn_file_actions_t actions;
-    if (posix_spawn_file_actions_init(&actions) ||
-        posix_spawn_file_actions_adddup2(&actions, fileno(out), STDOUT_FILENO)) fatal("readelf");
-    pid_t pid;
-    int status;
-    if (posix_spawnp(&pid, args[0], &actions, NULL, args, environ) || waitpid(pid, &status, 0) != pid ||
-        !WIFEXITED(status) || WEXITSTATUS(status))
-        reject(path, "readelf failed");
-    (void)posix_spawn_file_actions_destroy(&actions);
+    if (!Host_Run(args, out, NULL)) reject(path, "readelf failed");
     if (fseek(out, 0, SEEK_SET)) fatal(path);
     char *line = NULL;
     size_t cap = 0;
@@ -116,6 +108,9 @@ int main(int argc, char **argv) {
     }
     if (chdir(argv[1])) fatal(argv[1]);
     const char *exe = argc == 4 ? argv[3] : "monkeywars.bin";
+    errors = 0;
+    libraries = NULL;
+    if (setjmp(stopped)) return 2;
     if (regcomp(&system_lib, "^(ld-linux.*|linux-gate|libc|libm|libpthread|libdl|librt|libGL|libEGL|"
                 "libGLX|libOpenGL|libGLdispatch)\\.so(\\..*)?$", REG_EXTENDED | REG_NOSUB)) return 2;
     DIR *dir = opendir("lib");

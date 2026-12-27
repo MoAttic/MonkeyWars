@@ -5,8 +5,8 @@
 #include <limits.h>
 #include <math.h>
 
-#include "../test_text.h"
 #include "../test_stops.h"
+#include "../test_text.h"
 #include "COMMON/ACTORRESOURCEHEADER.H"
 #include "COMMON/ANIMATION_TRACK.H"
 #include "COMMON/LEVEL_ACTOR.H"

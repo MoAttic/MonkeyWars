@@ -36,22 +36,27 @@ FILE *real_fopen(const char *path, const char *mode) REAL(fopen);
 FILE *wrap_fopen(const char *path, const char *mode) WRAP(fopen);
 /* What fopen is called on a 32 bit build, which has 64 bit file offsets. */
 FILE *wrap_fopen64(const char *path, const char *mode) WRAP(fopen64);
-SDL_Window *real_create_window(const char *title, int w, int h, SDL_WindowFlags flags)
-    REAL(SDL_CreateWindow);
 SDL_Window *wrap_create_window(const char *title, int w, int h, SDL_WindowFlags flags)
     WRAP(SDL_CreateWindow);
-bool real_set_fullscreen(SDL_Window *window, bool on) REAL(SDL_SetWindowFullscreen);
+void wrap_destroy_window(SDL_Window *window) WRAP(SDL_DestroyWindow);
+bool wrap_sync_window(SDL_Window *window) WRAP(SDL_SyncWindow);
 bool wrap_set_fullscreen(SDL_Window *window, bool on) WRAP(SDL_SetWindowFullscreen);
-bool real_window_pixels(SDL_Window *window, int *w, int *h) REAL(SDL_GetWindowSizeInPixels);
+bool wrap_set_fullscreen_mode(SDL_Window *window, const SDL_DisplayMode *mode) WRAP(SDL_SetWindowFullscreenMode);
+const SDL_DisplayMode *wrap_fullscreen_mode(SDL_Window *window) WRAP(SDL_GetWindowFullscreenMode);
+SDL_WindowFlags wrap_window_flags(SDL_Window *window) WRAP(SDL_GetWindowFlags);
+bool wrap_set_window_size(SDL_Window *window, int w, int h) WRAP(SDL_SetWindowSize);
+bool wrap_window_size(SDL_Window *window, int *w, int *h) WRAP(SDL_GetWindowSize);
 bool wrap_window_pixels(SDL_Window *window, int *w, int *h) WRAP(SDL_GetWindowSizeInPixels);
-bool real_closest_mode(SDL_DisplayID display, int w, int h, float hz, bool dense,
-                       SDL_DisplayMode *out) REAL(SDL_GetClosestFullscreenDisplayMode);
+bool wrap_window_move(SDL_Window *window, int x, int y) WRAP(SDL_SetWindowPosition);
 bool wrap_closest_mode(SDL_DisplayID display, int w, int h, float hz, bool dense,
                        SDL_DisplayMode *out) WRAP(SDL_GetClosestFullscreenDisplayMode);
-bool wrap_window_move(SDL_Window *window, int x, int y) WRAP(SDL_SetWindowPosition);
-SDL_DisplayID *real_displays(int *count) REAL(SDL_GetDisplays);
 SDL_DisplayID *wrap_displays(int *count) WRAP(SDL_GetDisplays);
-const char *real_video_driver(void) REAL(SDL_GetCurrentVideoDriver);
+SDL_DisplayID wrap_primary_display(void) WRAP(SDL_GetPrimaryDisplay);
+SDL_DisplayID wrap_window_display(SDL_Window *window) WRAP(SDL_GetDisplayForWindow);
+const char *wrap_display_name(SDL_DisplayID display) WRAP(SDL_GetDisplayName);
+const SDL_DisplayMode *wrap_current_mode(SDL_DisplayID display) WRAP(SDL_GetCurrentDisplayMode);
+const SDL_DisplayMode *wrap_desktop_mode(SDL_DisplayID display) WRAP(SDL_GetDesktopDisplayMode);
+bool wrap_usable_bounds(SDL_DisplayID display, SDL_Rect *out) WRAP(SDL_GetDisplayUsableBounds);
 const char *wrap_video_driver(void) WRAP(SDL_GetCurrentVideoDriver);
 void wrap_delay(Uint32 ms) WRAP(SDL_Delay);
 uint64_t wrap_nanoseconds(void) WRAP(Sys_Nanoseconds);
@@ -123,32 +128,103 @@ FILE *wrap_fopen64(const char *path, const char *mode) {
     return wrap_fopen(path, mode);
 }
 
+/* One display and at most one window. A size set while fullscreen takes once the window leaves it. */
+enum { DISPLAY_ID = 1, DISPLAY_WIDTH = 1024, DISPLAY_HEIGHT = 768 };
+static const SDL_DisplayMode desktop_mode = {
+    .displayID = DISPLAY_ID, .w = DISPLAY_WIDTH, .h = DISPLAY_HEIGHT, .refresh_rate = 60.0f};
+static struct {
+    bool made;
+    bool exclusive;
+    int w, h;
+    SDL_WindowFlags flags;
+    SDL_DisplayMode mode;
+} fake_window;
+
+static bool is_window(const SDL_Window *window) {
+    return fake_window.made && (const void *)window == (const void *)&fake_window;
+}
+
 SDL_Window *wrap_create_window(const char *title, int w, int h, SDL_WindowFlags flags) {
+    (void)title;
     if (harness_fail.window_create) {
         (void)SDL_SetError("no window");
         return NULL;
     }
-    return real_create_window(title, w, h, flags);
+    CHECK(!fake_window.made);
+    fake_window.made = true;
+    fake_window.exclusive = false;
+    fake_window.w = w > 0 ? w : 1;
+    fake_window.h = h > 0 ? h : 1;
+    fake_window.flags = flags;
+    return (SDL_Window *)(void *)&fake_window;
+}
+void wrap_destroy_window(SDL_Window *window) {
+    CHECK(is_window(window));
+    fake_window.made = false;
+}
+bool wrap_sync_window(SDL_Window *window) {
+    return is_window(window);
 }
 bool wrap_set_fullscreen(SDL_Window *window, bool on) {
     if (harness_fail.fullscreen && on) {
         (void)SDL_SetError("no fullscreen");
         return false;
     }
-    return real_set_fullscreen(window, on);
+    if (!is_window(window))
+        return false;
+    if (on)
+        fake_window.flags |= SDL_WINDOW_FULLSCREEN;
+    else
+        fake_window.flags &= ~SDL_WINDOW_FULLSCREEN;
+    return true;
+}
+bool wrap_set_fullscreen_mode(SDL_Window *window, const SDL_DisplayMode *mode) {
+    if (!is_window(window))
+        return false;
+    fake_window.exclusive = mode != NULL;
+    if (mode)
+        fake_window.mode = *mode;
+    return true;
+}
+const SDL_DisplayMode *wrap_fullscreen_mode(SDL_Window *window) {
+    return is_window(window) && fake_window.exclusive ? &fake_window.mode : NULL;
+}
+SDL_WindowFlags wrap_window_flags(SDL_Window *window) {
+    return is_window(window) ? fake_window.flags : 0u;
+}
+bool wrap_set_window_size(SDL_Window *window, int w, int h) {
+    if (!is_window(window) || w < 1 || h < 1)
+        return false;
+    fake_window.w = w;
+    fake_window.h = h;
+    return true;
+}
+bool wrap_window_size(SDL_Window *window, int *w, int *h) {
+    if (!is_window(window))
+        return false;
+    const bool full = (fake_window.flags & SDL_WINDOW_FULLSCREEN) != 0;
+    *w = full ? DISPLAY_WIDTH : fake_window.w;
+    *h = full ? DISPLAY_HEIGHT : fake_window.h;
+    return true;
 }
 bool wrap_window_pixels(SDL_Window *window, int *w, int *h) {
-    return !harness_fail.window_size && real_window_pixels(window, w, h);
+    return !harness_fail.window_size && wrap_window_size(window, w, h);
 }
-bool wrap_closest_mode(SDL_DisplayID display, int w, int h, float hz, bool dense,
-                       SDL_DisplayMode *out) {
-    return !harness_fail.closest_mode && real_closest_mode(display, w, h, hz, dense, out);
-}
-/* The offscreen driver cannot place a window, so the fake platform answers. */
 bool wrap_window_move(SDL_Window *window, int x, int y) {
     (void)x;
     (void)y;
-    return window && !harness_fail.window_move;
+    return is_window(window) && !harness_fail.window_move;
+}
+bool wrap_closest_mode(SDL_DisplayID display, int w, int h, float hz, bool dense,
+                       SDL_DisplayMode *out) {
+    (void)w;
+    (void)h;
+    (void)hz;
+    (void)dense;
+    if (harness_fail.closest_mode || display != DISPLAY_ID)
+        return false;
+    *out = desktop_mode;
+    return true;
 }
 SDL_DisplayID *wrap_displays(int *count) {
     if (harness_fail.displays) {
@@ -156,10 +232,37 @@ SDL_DisplayID *wrap_displays(int *count) {
         (void)SDL_SetError("no displays");
         return NULL;
     }
-    return real_displays(count);
+    SDL_DisplayID *list = SDL_malloc(2 * sizeof *list);
+    if (list) {
+        list[0] = DISPLAY_ID;
+        list[1] = 0;
+        *count = 1;
+    }
+    return list;
+}
+SDL_DisplayID wrap_primary_display(void) {
+    return DISPLAY_ID;
+}
+SDL_DisplayID wrap_window_display(SDL_Window *window) {
+    return is_window(window) ? DISPLAY_ID : 0u;
+}
+const char *wrap_display_name(SDL_DisplayID display) {
+    return display == DISPLAY_ID ? "fake display" : NULL;
+}
+const SDL_DisplayMode *wrap_current_mode(SDL_DisplayID display) {
+    return display == DISPLAY_ID ? &desktop_mode : NULL;
+}
+const SDL_DisplayMode *wrap_desktop_mode(SDL_DisplayID display) {
+    return wrap_current_mode(display);
+}
+bool wrap_usable_bounds(SDL_DisplayID display, SDL_Rect *out) {
+    if (display != DISPLAY_ID)
+        return false;
+    *out = (SDL_Rect){.w = DISPLAY_WIDTH, .h = DISPLAY_HEIGHT};
+    return true;
 }
 const char *wrap_video_driver(void) {
-    return harness_fail.dummy_driver ? "dummy" : real_video_driver();
+    return harness_fail.dummy_driver ? "dummy" : "fake";
 }
 void wrap_delay(Uint32 ms) {
     atomic_fetch_add(&clock_ns, (uint64_t)ms * 1000000u);
@@ -431,12 +534,19 @@ void harness_reset(void) {
     rss_pages = 1000;
     harness_log_clear();
 }
+static int idle(void *context) {
+    (void)context;
+    return 0;
+}
 void harness_begin(void) {
     harness_seen = (HarnessSeen){.digest = UINT64_C(14695981039346656037)};
     harness_reset();
     SDL_SetLogOutputFunction(log_keep, NULL);
-    CHECK(SDL_SetHintWithPriority(SDL_HINT_VIDEO_DRIVER, "offscreen", SDL_HINT_OVERRIDE));
-    CHECK(SDL_Init(SDL_INIT_VIDEO));
+    CHECK(SDL_InitSubSystem(SDL_INIT_EVENTS));
+    /* SDL makes its registry of threads at the first one and never frees a thread it could not enter. One thread now
+     * keeps that allocation out of the runs that refuse allocations. */
+    Sys_Thread *first = Sys_ThreadStart("first", idle, NULL);
+    CHECK(first && Sys_ThreadJoin(first) == 0);
 }
 void harness_end(void) {
     Sys_VideoShutdown();

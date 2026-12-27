@@ -279,8 +279,8 @@ bool UI_SceneTrack(int id, float *x0, float *x1);
 typedef struct UI_SceneRow {
     int id;
     MwuiKind kind;
-    bool focusable;
     float x0, y0, x1, y1;
+    bool focusable;
     bool wheels;
 } UI_SceneRow;
 

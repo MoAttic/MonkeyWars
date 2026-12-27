@@ -975,14 +975,14 @@ int UI_SceneRows(int layer, UI_SceneRow *out, int capacity)
                     rows = -1;
                     break;
                 }
-                out[rows++] = (UI_SceneRow){boxes[i].node->id,
-                                            boxes[i].node->kind,
-                                            boxes[i].focusable != 0,
-                                            boxes[i].rect.x0 / g_target_w,
-                                            boxes[i].rect.y0 / g_target_h,
-                                            boxes[i].rect.x1 / g_target_w,
-                                            boxes[i].rect.y1 / g_target_h,
-                                            boxes[i].node->wheels != 0};
+                out[rows++] = (UI_SceneRow){.id = boxes[i].node->id,
+                                            .kind = boxes[i].node->kind,
+                                            .x0 = boxes[i].rect.x0 / g_target_w,
+                                            .y0 = boxes[i].rect.y0 / g_target_h,
+                                            .x1 = boxes[i].rect.x1 / g_target_w,
+                                            .y1 = boxes[i].rect.y1 / g_target_h,
+                                            .focusable = boxes[i].focusable != 0,
+                                            .wheels = boxes[i].node->wheels != 0};
             }
         }
     }

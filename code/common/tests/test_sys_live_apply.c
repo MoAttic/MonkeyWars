@@ -543,8 +543,8 @@ static void test_readers(void) {
     (void)motech_cvar_set(cvars, "r_windowHeight", "600");
     Test_Check(SysLive_ReadDisplay(cvars, &display) && display.width == 800 && display.height == 600, "a fixed size reads");
     Test_Check(SysLive_ReadPresentation(cvars, &presentation) && presentation.vsync && !presentation.vrr &&
-                   presentation.cap_policy == SYS_CAP_AUTO,
-               "presentation defaults");
+                   presentation.unlock && presentation.cap_policy == SYS_CAP_MAX && presentation.cap_hz == 0,
+               "the presentation is unlocked with no cap by default, and the display paces it");
     motech_cvar_registry_destroy(cvars);
 }
 

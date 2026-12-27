@@ -34,7 +34,9 @@ function(rage_wrap_calls target)
 endfunction()
 rage_wrap_calls(sys_test_hooks SDL_Init SDL_Quit SDL_PollEvent SDL_GetKeyboardFocus SDL_GetWindowFlags SDL_HasMouse
     SDL_ShowCursor SDL_HideCursor SDL_SetWindowRelativeMouseMode Sys_PathsInit Sys_PathsShutdown Sys_UserPath
-    Sys_VideoInit Sys_VideoShutdown Sys_InputShutdown)
+    Sys_VideoInit Sys_VideoShutdown Sys_InputShutdown SDL_GetMouseState SDL_GetMouseFocus SDL_GetWindowSize
+    SDL_SetCursor Sys_RenderTargetSize Sys_Engine motech_engine_cvars UI_ScreenTop)
+target_compile_definitions(sys_test_hooks PRIVATE UI_ASSET_DIR="${PROJECT_SOURCE_DIR}/code/assets/ui")
 rage_wrap_calls(sys_test_display SDL_Init SDL_Quit SDL_GetCurrentVideoDriver SDL_GetPrimaryDisplay
     SDL_GetDisplayForWindow SDL_GetDisplays SDL_GetDisplayUsableBounds SDL_GetDesktopDisplayMode
     SDL_GetCurrentDisplayMode SDL_GetClosestFullscreenDisplayMode SDL_CreateWindow SDL_DestroyWindow SDL_SyncWindow

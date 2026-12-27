@@ -9,7 +9,8 @@
 
 /**
  * @module The menu mouse cursor: two pack images (normal and hover) drawn at an exact integer scale of the target height,
- * with the system cursor left on whenever the ui_menuCursor cvar is off.
+ * with the system cursor left on whenever the ui_menuCursor cvar is off. Sys_PollInput binds the cvars and sets the
+ * pointer, and UI_Draw draws it. The frame loop calls both on one thread, so the module holds no lock.
  */
 
 /** The cvar that turns the custom cursor on. Off leaves the system cursor to the platform. */

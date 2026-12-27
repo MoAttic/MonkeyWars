@@ -12,11 +12,16 @@
 #include <SDL3/SDL_events.h>
 #include <stdio.h>
 
+#include "motech/engine.h"
+#include "motech/pointer.h"
+
 #include "input/in_life.h"
 #include "input/in_look.h"
 #include "input/in_sdl.h"
+#include "sys_engine.h"
 #include "sys_local.h"
 #include "sys_video_policy.h"
+#include "ui/ui_cursor.h"
 #include "ui/ui_screen.h"
 
 static Sys_EventHook event_hook;
@@ -24,6 +29,10 @@ static void *event_hook_context;
 /* What the window holds now. The mouse is captured relative only while the decision says so. */
 static bool mouse_captured;
 static bool cursor_shown = true;
+/* The pointer entered the window or the window took the focus, so the system cursor state is applied once more. */
+static bool cursor_stale;
+/* A refused pointer mapping is reported once until the mapping answers again. */
+static bool pointer_refused;
 static MoTechCaptureDecision last_decision;
 /* Whether the player last used a gamepad, rather than the mouse. */
 static bool pad_used_last;
@@ -74,6 +83,44 @@ static bool set_relative(bool captured)
 }
 
 /**
+ * Maps the mouse from the window into the render target.
+ * @param mapped Receives the point in target pixels.
+ * @return True when the point is on the picture. False in the letterbox bars or when a size cannot be read.
+ */
+static bool pointer_on_target(MoTechPointerPoint *mapped)
+{
+    MoTechPointerPoint point = {0.0f, 0.0f};
+    (void)SDL_GetMouseState(&point.x, &point.y);
+    int window_w = 0;
+    int window_h = 0;
+    uint32_t target_w = 0;
+    uint32_t target_h = 0;
+    if (!SDL_GetWindowSize(sys_window, &window_w, &window_h) || !Sys_RenderTargetSize(&target_w, &target_h))
+        return false;
+    const MoTechPointerSurface surface = {(float)window_w, (float)window_h, (float)target_w, (float)target_h};
+    const int status = motech_pointer_map(surface, point, mapped);
+    const bool refused = status != MOTECH_OK && status != MOTECH_ERR_NOT_FOUND;
+    if (refused && !pointer_refused)
+        (void)fprintf(stderr, "sys_input: the menu pointer was not mapped: %s\n", motech_status_name(status));
+    pointer_refused = refused;
+    return status == MOTECH_OK;
+}
+
+/**
+ * Hands the menu cursor its cvars and the pointer of this poll. The binding is renewed each time, because UI_Shutdown
+ * clears it.
+ */
+static void menu_pointer(void)
+{
+    MoTechEngine *engine = Sys_Engine();
+    if (engine)
+        UI_CursorBind(motech_engine_cvars(engine));
+    MoTechPointerPoint mapped = {0.0f, 0.0f};
+    const bool present = SDL_GetMouseFocus() == sys_window && !pad_used_last && pointer_on_target(&mapped);
+    UI_CursorPointerSet(mapped.x, mapped.y, present, last_decision.capture_relative);
+}
+
+/**
  * Decides the capture from the window and the game, and applies it. The mouse is captured only when a mouse exists and the
  * window is focused and active with no menu, console, pause or touch mode up. Every other state releases it. The raw input
  * row takes effect here, before the next capture.
@@ -86,11 +133,17 @@ static void apply_capture(void)
                                          UI_ScreenTop(UI_LAYER_MENU) >= 0);
     (void)IN_SdlMouseRaw();
     (void)set_relative(last_decision.capture_relative);
+    menu_pointer();
     const bool show = Sys_SystemCursorShown(last_decision.show_system_cursor, (flags & SDL_WINDOW_FULLSCREEN) != 0,
-                                            pad_used_last);
-    if (show != cursor_shown) {
+                                            pad_used_last) &&
+                      !UI_CursorCustomActive();
+    if (show != cursor_shown || cursor_stale) {
         if (show ? SDL_ShowCursor() : SDL_HideCursor())
             cursor_shown = show;
+        /* SDL skips a show or hide it already holds. A null cursor makes it draw its state again. */
+        if (cursor_stale)
+            (void)SDL_SetCursor(nullptr);
+        cursor_stale = false;
     }
 }
 
@@ -160,6 +213,10 @@ bool Sys_PollInput(Sys_Input *input)
             break;
         case SDL_EVENT_WINDOW_FOCUS_LOST:
             (void)set_relative(false);
+            break;
+        case SDL_EVENT_WINDOW_MOUSE_ENTER:
+        case SDL_EVENT_WINDOW_FOCUS_GAINED:
+            cursor_stale = true;
             break;
         default:
             break;
@@ -235,7 +292,10 @@ void Sys_InputShutdown(void)
     mouse_captured = false;
     IN_SdlMouseCaptured(false);
     cursor_shown = true;
+    cursor_stale = false;
+    pointer_refused = false;
     last_decision = (MoTechCaptureDecision){0};
+    UI_CursorPointerSet(0.0f, 0.0f, false, false);
 }
 
 /**

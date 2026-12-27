@@ -2,7 +2,8 @@
 /**
  * @file test_ui_cursor.c
  * @brief The menu cursor: both pack images draw at an exact integer scale on every matrix size, a mod layer overrides them,
- *        a pack generation change swaps the image and ui_menuCursor off leaves the system cursor.
+ *        a pack generation change swaps the image, a point mapped from the window takes the tip and ui_menuCursor off leaves
+ *        the system cursor.
  */
 #include <errno.h>
 #include <math.h>
@@ -11,6 +12,8 @@
 #include <string.h>
 #include <sys/stat.h>
 #include <unistd.h>
+
+#include "motech/pointer.h"
 
 #include "../../../tests/test_check.h"
 #include "../../../tests/test_matrix.h"
@@ -92,6 +95,28 @@ static void check_state(const TestMatrixSize *size, bool hovering)
     Test_Check(rec.quad.src.w == 0.0f && rec.quad.src.h == 0.0f, "the whole image is sampled");
 }
 
+/** A window point mapped into each target takes the tip to that pixel, at the scale of the target height. */
+static void check_mapped_tip(void)
+{
+    static const struct {
+        float w, h, tip_x, tip_y, side;
+    } targets[] = {
+        {960.0f, 720.0f, 100.0f, 200.0f, 48.0f},
+        {1920.0f, 1440.0f, 200.0f, 400.0f, 96.0f},
+        {2880.0f, 2160.0f, 301.0f, 601.0f, 144.0f},
+    };
+    for (size_t i = 0; i < sizeof targets / sizeof targets[0]; ++i) {
+        const MoTechPointerSurface surface = {1000.0f, 720.0f, targets[i].w, targets[i].h};
+        MoTechPointerPoint mapped = {0.0f, 0.0f};
+        Test_Check(motech_pointer_map(surface, (MoTechPointerPoint){120.2f, 200.2f}, &mapped) == MOTECH_OK,
+                   "the point is on the picture");
+        draw((unsigned)targets[i].w, (unsigned)targets[i].h, mapped.x, mapped.y, false);
+        Test_Check(rec.draws == 1 && rec.quad.dst.x == targets[i].tip_x && rec.quad.dst.y == targets[i].tip_y,
+                   "the tip is on the mapped pixel");
+        Test_Check(rec.quad.dst.w == targets[i].side && rec.quad.dst.h == targets[i].side, "at the scale of the height");
+    }
+}
+
 /**
  * Reads a whole file.
  * @param path File path.
@@ -107,6 +132,16 @@ static unsigned char *slurp(const char *path, size_t *size)
     *size = fread(bytes, 1, SLURP_MAX, file);
     Test_Check(fclose(file) == 0, "the file closes");
     return bytes;
+}
+
+/**
+ * Checks that a formatted path fit its buffer.
+ * @param length What snprintf returned.
+ * @param capacity The buffer size.
+ */
+static void check_fit(int length, size_t capacity)
+{
+    Test_Check(length >= 0 && (size_t)length < capacity, "the path fits");
 }
 
 /** A pointer that is no finite number is no pointer, and a bad height or missing output is refused. */
@@ -162,6 +197,7 @@ int main(void)
         check_state(&test_matrix_sizes[i], false);
         check_state(&test_matrix_sizes[i], true);
     }
+    check_mapped_tip();
     draw(20000, 10984, 5.0f, 5.0f, false);
     Test_Check(rec.quad.dst.w == 736.0f, "20000x10984 draws at scale 46");
 
@@ -185,14 +221,14 @@ int main(void)
     static const char mod[] = "ui_cursor_mod_scratch";
     Test_Check(mkdir(mod, 0755) == 0 || errno == EEXIST, "the mod directory is made");
     char dir[128], file[160], source[512];
-    (void)snprintf(dir, sizeof dir, "%s/textures", mod);
+    check_fit(snprintf(dir, sizeof dir, "%s/textures", mod), sizeof dir);
     Test_Check(mkdir(dir, 0755) == 0 || errno == EEXIST, "textures folder");
-    (void)snprintf(dir, sizeof dir, "%s/textures/ui", mod);
+    check_fit(snprintf(dir, sizeof dir, "%s/textures/ui", mod), sizeof dir);
     Test_Check(mkdir(dir, 0755) == 0 || errno == EEXIST, "ui folder");
-    (void)snprintf(source, sizeof source, "%s/textures/ui/cursor_hover.png", UI_ASSET_DIR);
+    check_fit(snprintf(source, sizeof source, "%s/textures/ui/cursor_hover.png", UI_ASSET_DIR), sizeof source);
     size_t size = 0;
     unsigned char *bytes = slurp(source, &size);
-    (void)snprintf(file, sizeof file, "%s/cursor.png", dir);
+    check_fit(snprintf(file, sizeof file, "%s/cursor.png", dir), sizeof file);
     FILE *out = fopen(file, "wb");
     Test_Check(out && fwrite(bytes, 1, size, out) == size && fclose(out) == 0, "the mod cursor is written");
     free(bytes);
@@ -219,7 +255,7 @@ int main(void)
     Test_Check(memcmp(UI_CursorImages()->normal.rgba, before, sizeof before) == 0, "the old image stays");
 
     Test_Check(remove(file) == 0 && rmdir(dir) == 0, "the mod files are removed");
-    (void)snprintf(dir, sizeof dir, "%s/textures", mod);
+    check_fit(snprintf(dir, sizeof dir, "%s/textures", mod), sizeof dir);
     Test_Check(rmdir(dir) == 0 && rmdir(mod) == 0, "the mod folders are removed");
 
     UI_CursorUnload();

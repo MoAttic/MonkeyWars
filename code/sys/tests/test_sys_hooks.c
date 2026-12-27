@@ -2,11 +2,15 @@
 /* The Sys video settings and the event hook, with no window and no device: the brightness range and
  * its getter, the texture filter a pass is sampled with, the render target scale filter, the three
  * window modes as SDL is told them, and Sys_SetEventHook seeing every event Sys_PollInput pumps, in
- * order, until it is removed. An offscreen start picks its video and audio drivers too. SDL's start
- * and event queue, and the video, input and path layers under Sys_Init, are fakes linked over the
- * real calls with --wrap. */
+ * order, until it is removed. An offscreen start picks its video and audio drivers too. The poll
+ * also gives the menu cursor its pointer and picks between it and the system cursor. SDL's start,
+ * event queue and mouse, the render target size, and the video, input and path layers under
+ * Sys_Init, are fakes linked over the real calls with --wrap. */
+#include "sys/sys_engine.h"
 #include "sys/sys_local.h"
 #include "sys/sys_video_policy.h"
+#include "ui/ui_cursor.h"
+#include "ui/ui_screen.h"
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -31,6 +35,18 @@ static char init_video[16], init_audio[16];
 /* The fake event queue. */
 static Uint32 queued[16];
 static int queued_count, queued_next;
+/* The fake window, mouse, render target and menu layer. */
+static struct {
+    bool has_mouse, keyboard_focus, mouse_focus, menu_open;
+    SDL_WindowFlags flags;
+    float x, y;
+    int window_w, window_h;
+    uint32_t target_w, target_h;
+    MoTechCvarRegistry *cvars;
+} desk;
+/* The fake system cursor: whether it is on, and how often it was hidden and redrawn. */
+static bool system_cursor = true;
+static int hides, redraws;
 
 FAKE(bool, SDL_Init, SDL_InitFlags flags) {
     const char *video = SDL_GetHint(SDL_HINT_VIDEO_DRIVER);
@@ -51,19 +67,59 @@ FAKE(bool, SDL_PollEvent, SDL_Event *event) {
     return true;
 }
 FAKE(SDL_Window *, SDL_GetKeyboardFocus, void) {
-    return NULL;
+    return desk.keyboard_focus ? sys_window : NULL;
+}
+FAKE(SDL_Window *, SDL_GetMouseFocus, void) {
+    return desk.mouse_focus ? sys_window : NULL;
+}
+FAKE(SDL_MouseButtonFlags, SDL_GetMouseState, float *x, float *y) {
+    if (x)
+        *x = desk.x;
+    if (y)
+        *y = desk.y;
+    return 0;
 }
 FAKE(SDL_WindowFlags, SDL_GetWindowFlags, SDL_Window *window) {
     (void)window;
-    return 0;
+    return desk.flags;
+}
+FAKE(bool, SDL_GetWindowSize, SDL_Window *window, int *w, int *h) {
+    (void)window;
+    *w = desk.window_w;
+    *h = desk.window_h;
+    return true;
+}
+FAKE(bool, Sys_RenderTargetSize, uint32_t *width, uint32_t *height) {
+    *width = desk.target_w;
+    *height = desk.target_h;
+    return true;
+}
+/* An engine that only stands for being up: its one use here is the fake below. */
+FAKE(MoTechEngine *, Sys_Engine, void) {
+    return desk.cvars ? (MoTechEngine *)(uintptr_t)16 : NULL;
+}
+FAKE(MoTechCvarRegistry *, motech_engine_cvars, MoTechEngine *engine) {
+    (void)engine;
+    return desk.cvars;
+}
+FAKE(int, UI_ScreenTop, int layer) {
+    return layer == UI_LAYER_MENU && desk.menu_open ? 0 : -1;
 }
 FAKE(bool, SDL_HasMouse, void) {
-    return false;
+    return desk.has_mouse;
 }
 FAKE(bool, SDL_ShowCursor, void) {
+    system_cursor = true;
     return true;
 }
 FAKE(bool, SDL_HideCursor, void) {
+    system_cursor = false;
+    ++hides;
+    return true;
+}
+FAKE(bool, SDL_SetCursor, SDL_Cursor *cursor) {
+    check(cursor == NULL, "the cursor is only redrawn, never replaced");
+    ++redraws;
     return true;
 }
 FAKE(bool, SDL_SetWindowRelativeMouseMode, SDL_Window *window, bool enabled) {
@@ -88,6 +144,8 @@ FAKE(bool, Sys_VideoInit, const char *title, int width, int height, Sys_WindowMo
 }
 FAKE(void, Sys_VideoShutdown, void) {}
 FAKE(void, Sys_InputShutdown, void) {}
+/* The shutdown the fake above stands in for. */
+void real_Sys_InputShutdown(void) __asm__("__real_Sys_InputShutdown");
 
 /* Values that name no enumerator, to prove that the setters refuse them. */
 static Sys_TextureFilter filter_of(int value) {
@@ -230,6 +288,104 @@ static void test_event_hook(void) {
     sys_window = NULL;
 }
 
+/** One poll over the queued events. */
+static void poll_once(void) {
+    Sys_Input input;
+    check(Sys_PollInput(&input), "poll answers");
+}
+
+/** The pointer the menu cursor holds is at the given target pixel. */
+static bool pointer_at(float x, float y) {
+    float px = -1.0f, py = -1.0f;
+    return UI_CursorPointerGet(&px, &py) && fabsf(px - x) < 0.01f && fabsf(py - y) < 0.01f;
+}
+
+static bool pointer_absent(void) {
+    float x, y;
+    return !UI_CursorPointerGet(&x, &y);
+}
+
+/* The menu cursor and the system cursor trade places: exactly one shows over a menu. */
+static void test_menu_cursor(void) {
+    MoTechVfs *vfs = motech_vfs_create();
+    MoTechCvarRegistry *cvars = motech_cvar_registry_create();
+    check(vfs && cvars && motech_cvar_register(cvars, UI_CURSOR_CVAR, "1", 0), "the cursor fixtures");
+    if (!vfs || !cvars)
+        return;
+    motech_vfs_set_fs(vfs, motech_fs_host());
+    check(motech_vfs_add_layer(vfs, "base", UI_ASSET_DIR) == MOTECH_OK && UI_CursorLoad(vfs) == MOTECH_OK,
+          "the shipped cursor loads");
+    sys_window = (SDL_Window *)(uintptr_t)8; /* never touched: every call that takes it is a fake */
+    /* A 1000x720 window over a 1920x1440 target: bars of 20 window pixels left and right, then twice the size. */
+    desk.has_mouse = desk.keyboard_focus = desk.mouse_focus = desk.menu_open = true;
+    desk.flags = SDL_WINDOW_INPUT_FOCUS;
+    desk.x = 120.0f;
+    desk.y = 200.0f;
+    desk.window_w = 1000;
+    desk.window_h = 720;
+    desk.target_w = 1920;
+    desk.target_h = 1440;
+    desk.cvars = cvars;
+
+    push(SDL_EVENT_MOUSE_BUTTON_DOWN); /* the mouse is the device in use */
+    poll_once();
+    check(!system_cursor && UI_CursorCustomActive(), "over a menu the system cursor gives way to ours");
+    check(pointer_at(200.0f, 400.0f), "the pointer is at the mapped pixel");
+
+    const int hidden = hides, redrawn = redraws;
+    poll_once();
+    check(hides == hidden && redraws == redrawn, "an unchanged state is not applied again");
+    push(SDL_EVENT_WINDOW_MOUSE_ENTER);
+    poll_once();
+    check(hides == hidden + 1 && redraws == redrawn + 1, "an enter event applies the hide again");
+    push(SDL_EVENT_WINDOW_FOCUS_GAINED);
+    poll_once();
+    check(hides == hidden + 2 && redraws == redrawn + 2, "gaining the focus applies the hide again");
+
+    check(motech_cvar_set(cvars, UI_CURSOR_CVAR, "0") == MOTECH_OK, "ui_menuCursor off");
+    poll_once();
+    check(system_cursor && !UI_CursorCustomActive(), "with ui_menuCursor off the system cursor shows");
+    check(motech_cvar_set(cvars, UI_CURSOR_CVAR, "1") == MOTECH_OK, "ui_menuCursor on");
+
+    desk.x = 5.0f;
+    poll_once();
+    check(pointer_absent() && system_cursor, "a point in the letterbox bars is no pointer");
+    desk.x = 120.0f;
+    desk.mouse_focus = false;
+    poll_once();
+    check(pointer_absent(), "a mouse outside the window is no pointer");
+    desk.mouse_focus = true;
+
+    UI_CursorUnload();
+    check(UI_CursorLoad(vfs) == MOTECH_OK, "the cursor loads again");
+    poll_once();
+    check(!system_cursor && UI_CursorCustomActive(), "the poll binds the cvars again after an unload");
+
+    desk.flags = SDL_WINDOW_INPUT_FOCUS | SDL_WINDOW_FULLSCREEN;
+    push(SDL_EVENT_GAMEPAD_BUTTON_DOWN);
+    poll_once();
+    check(!system_cursor && !UI_CursorCustomActive() && pointer_absent(),
+          "after the pad in fullscreen neither cursor shows");
+
+    desk.flags = SDL_WINDOW_INPUT_FOCUS;
+    desk.menu_open = false;
+    push(SDL_EVENT_MOUSE_BUTTON_DOWN);
+    poll_once();
+    check(!system_cursor && !UI_CursorCustomActive() && pointer_absent(), "a captured mouse in a match shows neither");
+
+    desk.menu_open = true;
+    poll_once();
+    check(pointer_at(200.0f, 400.0f), "the menu brings the pointer back");
+    real_Sys_InputShutdown();
+    check(pointer_absent(), "shutdown forgets the pointer");
+
+    UI_CursorUnload();
+    motech_cvar_registry_destroy(cvars);
+    motech_vfs_destroy(vfs);
+    memset(&desk, 0, sizeof desk);
+    sys_window = NULL;
+}
+
 static void test_auto_window_size(void) {
     uint32_t w = 0, h = 0;
     check(Sys_AutoWindowSize(3840, 2160, &w, &h) && w == 2160 && h == 1620,
@@ -305,6 +461,7 @@ int main(void) {
     test_filters();
     test_window_modes();
     test_event_hook();
+    test_menu_cursor();
     if (failures)
         (void)fprintf(stderr, "%d checks failed\n", failures);
     else

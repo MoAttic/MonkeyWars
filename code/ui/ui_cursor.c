@@ -139,7 +139,9 @@ bool UI_CursorCustomActive(void)
 
 bool UI_CursorPointerGet(float *x, float *y)
 {
-    if (!x || !y || !g_pointer.present || g_pointer.captured)
+    if (!x || !y)
+        return false;
+    if (!g_pointer.present || g_pointer.captured)
         return false;
     *x = g_pointer.x;
     *y = g_pointer.y;

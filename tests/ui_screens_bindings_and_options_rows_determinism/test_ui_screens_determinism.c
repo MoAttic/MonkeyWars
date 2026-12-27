@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
  * @module The options row tables, the binding pages and the pause notices and confirmations, then a
- * matrix of fresh forked runs over poisoned memory, odd surface sizes and odd rates whose digests
- * must match per input and differ between inputs.
+ * matrix of runs, each a process of its own, over poisoned memory, odd surface sizes and odd rates
+ * whose digests must match per input and differ between inputs.
  */
 #include <SDL3/SDL_scancode.h>
 #include <malloc.h>
@@ -11,9 +11,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/wait.h>
-#include <unistd.h>
 
+#include "../test_fresh.h"
+#include "../test_text.h"
 #include "PORT/MENU_SEAM.H"
 #include "in_actions.h"
 #include "in_control_labels.h"
@@ -37,7 +37,6 @@
 #include "ui/screens/players_state.h"
 #include "ui/tests/ui_test_pack.h"
 #include "ui/ui_screen.h"
-#include "../test_text.h"
 
 enum { DEFS_MAX = 64, BOXES = 384, LOG_MAX = 1024, CREDIT_LINES = 100, SETTLE_TICKS = 400 };
 enum { PAGE_OPTIONS = 20001, PAGE_VIDEO = 20002, PAGE_CHEATS = 20032, PAGE_SOUND = 20028 };
@@ -891,23 +890,20 @@ static uint64_t run(const TestMatrixSize *size, unsigned hz, int fill) {
     return s_digest;
 }
 
-/** Runs one input in a child of the pristine setup, so no run sees the state another left behind.
- */
-static uint64_t forked(const TestMatrixSize *size, unsigned hz, int fill) {
-    int ends[2];
-    TEST_CHECK(pipe(ends) == 0);
-    const pid_t child = fork();
-    TEST_CHECK(child >= 0);
-    if (child == 0) {
-        const uint64_t digest = run(size, hz, fill);
-        _exit(write(ends[1], &digest, sizeof digest) == (ssize_t)sizeof digest ? 0 : 1);
-    }
-    TEST_CHECK(close(ends[1]) == 0);
+/* The folder the runs of a matrix case wrote their digests into. */
+static const char *s_runs;
+
+static void run_path(char *path, size_t size, const char *folder, const char *label, unsigned hz,
+                     int fill) {
+    Test_Text(path, size, "%s/%s.%u.%d", folder, label, hz, fill);
+}
+
+/** The digest of one input, from the process that ran it on the pristine setup. */
+static uint64_t recorded(const TestMatrixSize *size, unsigned hz, int fill) {
+    char path[1024];
+    run_path(path, sizeof path, s_runs, size->label, hz, fill);
     uint64_t digest = 0;
-    TEST_CHECK(read(ends[0], &digest, sizeof digest) == (ssize_t)sizeof digest);
-    int status = 0;
-    TEST_CHECK(waitpid(child, &status, 0) == child && status == 0);
-    TEST_CHECK(close(ends[0]) == 0);
+    Test_FreshRead(path, &digest, sizeof digest);
     return digest;
 }
 
@@ -922,8 +918,8 @@ enum { MATRIX_SIZES = 4, MATRIX_RATES = 4 };
 static void matrix_row(const TestMatrixSize *size) {
     uint64_t digests[MATRIX_RATES];
     for (int r = 0; r < MATRIX_RATES; ++r) {
-        digests[r] = forked(size, matrix_rates[r], 0xA5);
-        const uint64_t second = forked(size, matrix_rates[r], 0x5A);
+        digests[r] = recorded(size, matrix_rates[r], 0xA5);
+        const uint64_t second = recorded(size, matrix_rates[r], 0x5A);
         if (digests[r] != second)
             (void)fprintf(stderr, "%s at %u Hz: %016llx then %016llx\n", size->label,
                           matrix_rates[r], (unsigned long long)digests[r],
@@ -954,7 +950,7 @@ static void matrix_640x480(void) {
 static void matrix_across_sizes(void) {
     uint64_t digests[MATRIX_SIZES];
     for (int s = 0; s < MATRIX_SIZES; ++s) {
-        digests[s] = forked(&matrix_sizes[s], matrix_rates[0], 0xA5);
+        digests[s] = recorded(&matrix_sizes[s], matrix_rates[0], 0xA5);
         for (int i = 0; i < s; ++i)
             TEST_CHECK(digests[i] != digests[s]);
     }
@@ -974,10 +970,28 @@ int main(int argc, char **argv) {
         {"matrix_1337x777", matrix_1337x777}, {"matrix_419x1999", matrix_419x1999},
         {"matrix_640x480", matrix_640x480},   {"matrix_across_sizes", matrix_across_sizes},
     };
-    TEST_CHECK(argc == 2);
+    /* "run <size> <hz> <fill> <folder>" writes the digest of one input of the matrix. A case name
+     * runs that case, and a matrix case takes the folder of its runs. */
+    if (argc == 6 && !strcmp(argv[1], "run")) {
+        const unsigned long size = strtoul(argv[2], nullptr, 10);
+        const unsigned hz = (unsigned)strtoul(argv[3], nullptr, 10);
+        const int fill = (int)strtol(argv[4], nullptr, 10);
+        TEST_CHECK(size < MATRIX_SIZES && hz > 0);
+        setup();
+        const uint64_t digest = run(&matrix_sizes[size], hz, fill);
+        char path[1024];
+        run_path(path, sizeof path, argv[5], matrix_sizes[size].label, hz, fill);
+        Test_FreshWrite(path, &digest, sizeof digest);
+        /* The run leaves what it opened to the process end. */
+        TEST_CHECK(fflush(nullptr) == 0);
+        _Exit(0);
+    }
+    TEST_CHECK(argc == 2 || argc == 3);
+    s_runs = argc == 3 ? argv[2] : nullptr;
     setup();
     for (size_t i = 0; i < sizeof cases / sizeof cases[0]; ++i)
         if (!strcmp(argv[1], cases[i].name)) {
+            TEST_CHECK((argc == 3) == !strncmp(cases[i].name, "matrix_", 7));
             cases[i].run();
             teardown();
             return 0;

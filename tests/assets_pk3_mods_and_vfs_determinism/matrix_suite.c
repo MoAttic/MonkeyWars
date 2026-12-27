@@ -1,17 +1,13 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /*
- * The determinism matrix. Each cell is a fresh process whose heap blocks and stack hold one poison
+ * The determinism matrix. Each cell is a CTest entry whose heap blocks and stack hold one poison
  * byte, over a fresh tree written forwards or backwards. Its transcript of statuses, listings and
  * content hashes must match every other.
  */
 #include "fixture.h"
 
 #include <malloc.h>
-#include <sys/types.h>
-#include <sys/wait.h>
-#include <unistd.h>
 
-#include "../test_text.h"
 #include "assets/pack_pk3.h"
 #include "assets/pack_plugin.h"
 #include "motech/pack.h"
@@ -221,40 +217,21 @@ void matrix_child(const char *poison, const char *order, const char *transcript_
         exit(2);
 }
 
-static pid_t start_cell(const char *self, const char *poison, const char *order, const char *path) {
-    Test_Flush(nullptr);
-    const pid_t pid = fork();
-    if (pid == 0) {
-        (void)execl(self, self, "child", poison, order, path, (char *)nullptr);
-        _exit(127);
-    }
-    return pid;
-}
-
-void matrix_suite(const char *self) {
-    char root[FX_PATH];
-    fx_tree(root);
-    static const char *const cells[][2] = {
-        {"a5", "forwards"}, {"5a", "forwards"}, {"a5", "backwards"}, {"5a", "backwards"}};
-    enum { CELLS = sizeof cells / sizeof cells[0] };
+void matrix_suite(const char *cells) {
+    static const char *const names[] = {"a5-forwards", "5a-forwards", "a5-backwards",
+                                        "5a-backwards"};
+    enum { CELLS = sizeof names / sizeof names[0] };
     void *first = nullptr;
     size_t first_size = 0;
-    char paths[CELLS][FX_PATH];
-    pid_t pids[CELLS];
     for (int i = 0; i < CELLS; ++i) {
-        char name[32];
-        Test_Text(name, sizeof name, "cell%d.txt", i);
-        fx_join(paths[i], root, name);
-        pids[i] = start_cell(self, cells[i][0], cells[i][1], paths[i]);
-    }
-    for (int i = 0; i < CELLS; ++i) {
-        int status = -1;
-        CHECK(pids[i] > 0 && waitpid(pids[i], &status, 0) == pids[i]);
-        CHECK(WIFEXITED(status) && WEXITSTATUS(status) == 0);
+        char path[FX_PATH];
+        fx_join(path, cells, names[i]);
         void *data = nullptr;
         size_t size = 0;
         const MoTechFs *fs = motech_fs_host();
-        CHECK(fs->read(fs->self, paths[i], 1u << 20u, &data, &size) == MOTECH_OK && size > 1000);
+        CHECK(fs->read(fs->self, path, 1u << 20u, &data, &size) == MOTECH_OK && size > 1000);
+        /* A transcript is read once, so no later check takes it for its own. */
+        CHECK(remove(path) == 0);
         if (i == 0) {
             first = data;
             first_size = size;
@@ -271,5 +248,4 @@ void matrix_suite(const char *self) {
         (void)printf("transcript %zu bytes, sha256 %s\n", first_size, hex);
     }
     free(first);
-    fx_drop(root);
 }

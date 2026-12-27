@@ -131,11 +131,13 @@ int main(int argc, char **argv) {
     } else if (strcmp(suite, "vfs") == 0) {
         vfs_suite();
     } else if (strcmp(suite, "matrix") == 0) {
-        matrix_suite(argv[0]);
+        if (argc != 3)
+            return 2;
+        matrix_suite(argv[2]);
     } else if (strcmp(suite, "child") == 0 && argc == 5) {
         matrix_child(argv[2], argv[3], argv[4]);
     } else {
-        (void)fprintf(stderr, "usage: %s pk3|mods|vfs|matrix\n", argv[0]);
+        (void)fprintf(stderr, "usage: %s pk3|mods|vfs|matrix <folder>\n", argv[0]);
         return 2;
     }
     return fx_failures ? 1 : 0;

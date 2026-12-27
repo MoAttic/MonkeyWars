@@ -61,7 +61,8 @@ void fx_join(char out[FX_PATH], const char *root, const char *rel);
 void pk3_suite(void);
 void mods_suite(void);
 void vfs_suite(void);
-void matrix_suite(const char *self);
+/** Compares the transcripts the cells wrote into the folder. */
+void matrix_suite(const char *cells);
 /** The child of the matrix: poisons with the byte, runs the scenario and writes its transcript to
  * the file. */
 void matrix_child(const char *poison, const char *order, const char *transcript_path);

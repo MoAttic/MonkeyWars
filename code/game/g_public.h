@@ -88,9 +88,12 @@ int G_State(void *self, MoTechStateSet *out);
 void G_OnEvent(void *self, const MoTechTickEvent *event);
 
 /**
- * Ends the running idle demo on the next tick. Outside a demo it does nothing.
+ * Gives the presses of a tick to the sequence on screen. Any key or button ends the idle demo, and a click or a confirm ends
+ * the camera that opens a match. With neither on screen it does nothing.
+ * @param any A key or button of any kind went down.
+ * @param confirm The primary mouse button or a confirm of any seat went down, and no menu took it.
  */
-void G_DemoPress(void);
+void G_SequencePress(bool any, bool confirm);
 
 /**
  * Releases all resources held by the MonkeyWars game module.

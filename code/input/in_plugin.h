@@ -71,6 +71,13 @@ uint32_t IN_ConsumeMenuEdges(int seat);
 bool IN_ConsumePointerPress(void);
 
 /**
+ * Tells whether the primary mouse button, or a confirm of any seat, went down since the last consume or clear. It takes
+ * nothing, so an open menu still reads the same press.
+ * @return True when one did.
+ */
+bool IN_ConfirmPressed(void);
+
+/**
  * Consumes a latched mouse motion flag recorded during input polling.
  * @return True if pointer motion occurred since the last consume.
  */

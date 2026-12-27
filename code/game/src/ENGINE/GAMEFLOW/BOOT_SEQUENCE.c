@@ -1,9 +1,11 @@
 /**
- * @module The press latch of the boot and attract sequences.
+ * @module The press latch of the boot, demo and match opening sequences.
  */
 #include "PORT/BOOT_SEQUENCE.H"
 
+#include "COMMON/SHARED_GAMESLOT.H"
 #include "PORT/GAME_OPTIONS.H"
+#include "game/g_public.h"
 
 typedef enum PressState { PRESS_IDLE, PRESS_PENDING, PRESS_TAKEN } PressState;
 typedef enum SequenceContext { SEQUENCE_BOOTSTRAP, SEQUENCE_BOOT, SEQUENCE_ACTIVE, SEQUENCE_INACTIVE } SequenceContext;
@@ -43,6 +45,15 @@ static bool press_take(void) {
 void G_BootPress(void) {
     if (s_context == SEQUENCE_BOOT || s_context == SEQUENCE_ACTIVE) {
         s_press = PRESS_PENDING;
+    }
+}
+
+void G_SequencePress(bool any, bool confirm) {
+    const bool demo = g_gameSettings.counters.transitionActive == 1;
+    const bool opening = !demo && s_context == SEQUENCE_ACTIVE;
+
+    if ((demo && any) || (opening && confirm)) {
+        G_BootPress();
     }
 }
 

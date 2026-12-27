@@ -156,6 +156,7 @@ static void mouse_and_menu_follow_binds(void)
     (void)InTest_Frame();
     read_player(0, &frame);
     TEST_CHECK((frame.buttons & (unsigned)IN_PAD_Z) != 0 && IN_MenuDown(0, IN_MENU_CONFIRM) && IN_ActionDown(0, IN_ACT_Z));
+    TEST_CHECK(IN_ConfirmPressed() && IN_ConfirmPressed()); /* it takes nothing */
     TEST_CHECK(IN_ConsumePointerPress() && !IN_ConsumePointerPress());
     TEST_CHECK((IN_ConsumeMenuEdges(0) & edge_of(IN_MENU_CONFIRM)) != 0u && IN_ConsumeMenuEdges(0) == 0u);
     TEST_CHECK(IN_ConsumeAnyButtonPress() && !IN_ConsumeAnyButtonPress());
@@ -168,6 +169,7 @@ static void mouse_and_menu_follow_binds(void)
     /* Latched menu edge survives a subsequent zero-tick render frame before consume. */
     (void)InTest_Frame();
     TEST_CHECK(IN_MenuDown(0, IN_MENU_UP) && IN_ConsumeMenuEdges(1) == 0u);
+    TEST_CHECK(!IN_ConfirmPressed());
     TEST_CHECK((IN_ConsumeMenuEdges(0) & edge_of(IN_MENU_UP)) != 0u && IN_ConsumeMenuEdges(0) == 0u);
     TEST_CHECK(IN_ConsumeAnyButtonPress());
     InTest_Key(SDL_SCANCODE_UP, false);
@@ -218,7 +220,9 @@ static void each_pad_has_its_own_menu(void)
     menu_key(2, PAD_SOUTH, true);
     menu_key(2, PAD_SOUTH, false);
     (void)InTest_Frame();
+    TEST_CHECK(IN_ConfirmPressed()); /* of any seat */
     TEST_CHECK(!IN_MenuDown(2, IN_MENU_CONFIRM) && IN_ConsumeMenuEdges(2) == edge_of(IN_MENU_CONFIRM));
+    TEST_CHECK(!IN_ConfirmPressed());
     TEST_CHECK(IN_ConsumeMenuEdges(0) == 0u && IN_ConsumeMenuEdges(1) == 0u && IN_ConsumeMenuEdges(3) == 0u);
     for (int seat = 0; seat < IN_PLAYERS; ++seat)
         menu_key(seat, PAD_DPAD_DOWN, false);

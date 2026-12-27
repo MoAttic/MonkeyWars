@@ -459,13 +459,6 @@ int Frontend_StartAttractDemo(void) {
     return 1;
 }
 
-/* Latches a press of any key or button for the running demo. Outside a demo it does nothing. */
-void G_DemoPress(void) {
-    if (g_gameSettings.counters.transitionActive == 1) {
-        G_BootPress();
-    }
-}
-
 /* Tells whether the first profile has finished a one player trial, which a new game would clear. */
 int Frontend_HasPlayedLevels(void) {
     const unsigned char *played = ProfileStorage() + 0x7e;

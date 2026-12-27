@@ -1535,10 +1535,10 @@ static void menu_poll_inputs(void) {
     const bool opening = taking_input && !menu_was_taking_input;
     menu_was_taking_input = taking_input;
     name_page_poll();
-    /* Read every tick: the idle demo has no menu open and any key or button ends it, confirm included. */
+    /* Read every tick: the idle demo and the camera that opens a match have no menu open. An open menu keeps its confirm. */
     const bool any_button = IN_ConsumeAnyButtonPress();
-    if (any_button && !(con && motech_console_is_open(con)))
-        G_DemoPress();
+    if (!(con && motech_console_is_open(con)))
+        G_SequencePress(any_button, !taking_input && IN_ConfirmPressed());
     /* Taps made in a menu never reach the game, which reads no pad while a menu holds the input. */
     if (taking_input)
         IN_PadClearPending();

@@ -23,7 +23,7 @@
 #include "PORT/GAME_FAIL.H"
 #include "SCENE/LEVEL_SECTIONS.H"
 
-extern void BeginModeTransition(GameSession *session, s32 targetMode);
+extern void SetTransitionTarget(GameSession *object, int value);
 extern void Pools_ResetActorPools(void *owner, s32 actorCount);
 extern void Player_InitializePlayerPool(void *pool, s32 count, s32 forceActive);
 extern void Scene_SetSelection(void *state, s32 selection, s32 mode);
@@ -36,8 +36,8 @@ extern void Gsky_SetPlayerViewInputs(GameplayCamera *camera, s32 bobSuppression,
 extern f32 Graphu64_GetHorizontalAngle(CVector3 *direction);
 extern f32 Graphu64_GetVerticalAngle(CVector3 *direction);
 
-/** The mode that plays the intro and the mode that starts the match. */
-enum { INTRO_MODE = 12, MATCH_MODE = 13 };
+/** The mode that plays the intro, the mode that starts the match and the phase in which a session fades to black. */
+enum { INTRO_MODE = 12, MATCH_MODE = 13, FADE_OUT = 2 };
 
 /** The tour of the intro that runs, null when the intro is the cartridge one, and its age in clock ticks. */
 static LevelTour *s_tour;
@@ -110,20 +110,21 @@ bool G_LevelTourReset(GameSession *session) {
 }
 
 /**
- * Ends the tour on any button, after one pass, or when a running sequence asks to go on.
+ * Ends the tour on any button, after one pass, or when a running sequence asks to go on. The session fades to black and
+ * starts the match, and the camera flies on until the picture is gone.
  * @param session The session in the intro.
  * @return False when no tour runs, and the cartridge input rules apply.
  */
 bool G_LevelTourInput(GameSession *session) {
     if (!s_tour)
         return false;
+    if (session->phase == FADE_OUT)
+        return true;
     const bool sequence = !g_gameSettings.counters.transitionActive && G_SequenceEnterTake();
     if (sequence || g_combinedControllerProfile.pressedButtons != 0 ||
         s_ticks >= LevelTour_Seconds(s_tour) * g_gameClockTicksPerSecond) {
         g_combinedControllerProfile.pressedButtons = 0;
-        LevelTour_Free(s_tour);
-        s_tour = nullptr;
-        BeginModeTransition(session, MATCH_MODE);
+        SetTransitionTarget(session, MATCH_MODE);
     }
     return true;
 }

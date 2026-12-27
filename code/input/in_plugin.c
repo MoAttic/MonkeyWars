@@ -477,6 +477,14 @@ bool IN_ConsumePointerPress(void)
     return pressed;
 }
 
+bool IN_ConfirmPressed(void)
+{
+    bool pressed = pointer_press_pending;
+    for (int seat = 0; seat < IN_PLAYERS; ++seat)
+        pressed = pressed || (menu_edges_pending[seat] & (1u << (unsigned)IN_MENU_CONFIRM)) != 0u;
+    return pressed;
+}
+
 bool IN_ConsumePointerMove(void)
 {
     const bool moved = pointer_move_pending;

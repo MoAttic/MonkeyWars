@@ -1,21 +1,28 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* Poisoned fresh runs. A scenario runs in a forked process, so every static of the unit under test
- * starts untouched. The process fills its stack and heap with the poison byte, the scenario fills
- * its own records with it, and the digest of what the units gave must be the same for both bytes
- * and differ between the cells of the matrix. */
+/* Poisoned runs. Each run is a CTest entry, so every static of the unit under test starts
+ * untouched. The process fills its stack and heap with the poison byte, the scenario fills its own
+ * records with it, and the digest of what the units gave must be the same for both bytes and differ
+ * between the cells of the matrix. A program defines poisoned_suite and this header holds main:
+ *   run <matrix> <cell> <byte 0|1> <folder>   writes the digest of one run
+ *   check <folder>                            compares every run of every matrix */
 #ifndef CLIENT_DETERMINISM_POISONED_H
 #define CLIENT_DETERMINISM_POISONED_H
 
+#include "../test_fresh.h"
 #include "../test_text.h"
 #include "test_check.h"
 #include <stddef.h>
 #include <stdint.h>
 #include <string.h>
-#include <sys/types.h>
-#include <sys/wait.h>
 #include <unistd.h>
 #ifdef __GLIBC__
 #include <malloc.h>
+#endif
+#ifdef __has_feature
+#if __has_feature(address_sanitizer)
+#include <sanitizer/common_interface_defs.h>
+#define POISONED_SANITIZED
+#endif
 #endif
 
 enum { POISON_FIRST = 0xA5, POISON_SECOND = 0x5A, STACK_SCRUB = 65536, CELLS_MAX = 16 };
@@ -81,73 +88,125 @@ static inline bool Poison_Untouched(const void *bytes, size_t size, unsigned cha
         stack[i] = poison;
 }
 
-/**
- * Runs the scenario in a fresh process. Its stderr goes to a file, which is printed when the
- * process fails.
- *
- * @param scenario The scenario.
- * @param cell Its inputs and poison byte.
- * @param with_log Adds what the units printed to the digest.
- * @return The digest.
- */
-static inline uint64_t Poisoned_Run(Scenario scenario, const Cell *cell, bool with_log) {
-    FILE *log = tmpfile();
-    int ends[2];
-    Test_Check(log != nullptr && pipe(ends) == 0, "a log and a pipe");
-    Test_Check(fflush(nullptr) == 0, "nothing buffered crosses the fork");
-    const pid_t child = fork();
-    Test_Check(child >= 0, "a fresh process");
-    if (child == 0) {
-        Test_Check(dup2(fileno(log), STDERR_FILENO) == STDERR_FILENO, "the log takes stderr");
-#ifdef __GLIBC__
-        (void)mallopt(M_PERTURB, cell->poison);
+/* One matrix of a program: the scenario and the cells it runs over. */
+typedef struct {
+    const char *key;
+    Scenario scenario;
+    size_t (*cells)(Cell cells[CELLS_MAX]);
+    bool with_log; /* adds what the units printed to the digest */
+} PoisonedMatrix;
+
+typedef struct {
+    const PoisonedMatrix *matrices;
+    size_t count;
+} PoisonedSuite;
+
+extern const PoisonedSuite poisoned_suite;
+
+/* The folder of the runs, where a scenario may write its own files. */
+static const char *poisoned_folder;
+
+/* While a scenario runs its stderr goes into a file. A failure shows that file on the console. */
+static FILE *poisoned_log;
+static int poisoned_console = -1;
+
+static void Poisoned_ShowLog(void) {
+    if (poisoned_console < 0)
+        return;
+    (void)fflush(stderr);
+    (void)dup2(poisoned_console, STDERR_FILENO);
+    poisoned_console = -1;
+    rewind(poisoned_log);
+    char text[4096];
+    size_t got = 0;
+    while ((got = fread(text, 1, sizeof text, poisoned_log)) > 0)
+        (void)fwrite(text, 1, got, stderr);
+}
+
+static void Poisoned_Path(char *path, size_t size, const char *folder, const char *matrix,
+                          size_t cell, unsigned byte) {
+    Test_Text(path, size, "%s/%s.%zu.%u", folder, matrix, cell, byte);
+}
+
+static void Poisoned_Run(const PoisonedMatrix *matrix, const Cell *cell, const char *path) {
+    poisoned_log = tmpfile();
+    Test_Check(poisoned_log != nullptr && fflush(nullptr) == 0, "a log");
+    Test_Check(atexit(Poisoned_ShowLog) == 0, "the log shows on a failure");
+#ifdef POISONED_SANITIZED
+    __sanitizer_set_death_callback(Poisoned_ShowLog);
 #endif
-        Poison_Stack(cell->poison);
-        Digest digest = {UINT64_C(0xcbf29ce484222325)};
-        scenario(&digest, cell);
-        Test_Check(write(ends[1], &digest.hash, sizeof digest.hash) == (ssize_t)sizeof digest.hash,
-                   "digest sent");
-        exit(EXIT_SUCCESS);
-    }
-    (void)close(ends[1]);
-    Digest digest = {0};
-    const bool sent =
-        read(ends[0], &digest.hash, sizeof digest.hash) == (ssize_t)sizeof digest.hash;
-    (void)close(ends[0]);
-    int status = 0;
-    const bool passed = waitpid(child, &status, 0) == child && WIFEXITED(status) &&
-                        WEXITSTATUS(status) == 0 && sent;
-    Test_Check(fseek(log, 0, SEEK_SET) == 0, "the log rewinds");
+    poisoned_console = dup(STDERR_FILENO);
+    Test_Check(poisoned_console >= 0 && dup2(fileno(poisoned_log), STDERR_FILENO) == STDERR_FILENO,
+               "the log takes stderr");
+#ifdef __GLIBC__
+    (void)mallopt(M_PERTURB, cell->poison);
+#endif
+    Poison_Stack(cell->poison);
+    Digest digest = {UINT64_C(0xcbf29ce484222325)};
+    matrix->scenario(&digest, cell);
+    Test_Check(fflush(stderr) == 0 && dup2(poisoned_console, STDERR_FILENO) == STDERR_FILENO &&
+                   close(poisoned_console) == 0,
+               "stderr returns");
+    poisoned_console = -1;
+    Test_Check(fseek(poisoned_log, 0, SEEK_SET) == 0, "the log rewinds");
     char text[4096];
     size_t got = 0;
     do {
-        got = fread(text, 1, sizeof text, log);
-        if (!passed)
-            Test_Check(fwrite(text, 1, got, stderr) == got, "the log is shown");
-        else if (with_log)
+        got = fread(text, 1, sizeof text, poisoned_log);
+        if (matrix->with_log)
             Digest_Bytes(&digest, text, got);
     } while (got == sizeof text);
-    Test_Check(!ferror(log), "the log reads");
-    Test_Close(log);
-    Test_Check(passed, "the scenario passed in its own process");
-    return digest.hash;
+    Test_Check(!ferror(poisoned_log), "the log reads");
+    Test_Close(poisoned_log);
+    Test_FreshWrite(path, &digest.hash, sizeof digest.hash);
 }
 
 /** Both poison bytes give one digest for each cell, and no two cells give the same one. */
-static inline void Poisoned_Check(Scenario scenario, const Cell *cells, size_t count,
-                                  bool with_log) {
+static void Poisoned_Check(const PoisonedMatrix *matrix, const char *folder) {
+    Cell cells[CELLS_MAX];
+    const size_t count = matrix->cells(cells);
     uint64_t seen[CELLS_MAX];
-    Test_Check(count <= CELLS_MAX, "the cells fit");
+    Test_Check(count > 0 && count <= CELLS_MAX, "the cells fit");
     for (size_t i = 0; i < count; ++i) {
-        Cell cell = cells[i];
-        cell.poison = POISON_FIRST;
-        seen[i] = Poisoned_Run(scenario, &cell, with_log);
-        cell.poison = POISON_SECOND;
-        Test_Check(Poisoned_Run(scenario, &cell, with_log) == seen[i],
-                   "both poisoned runs give one digest");
+        char path[1024];
+        uint64_t second = 0;
+        Poisoned_Path(path, sizeof path, folder, matrix->key, i, 0);
+        Test_FreshRead(path, &seen[i], sizeof seen[i]);
+        Poisoned_Path(path, sizeof path, folder, matrix->key, i, 1);
+        Test_FreshRead(path, &second, sizeof second);
+        Test_Check(second == seen[i], "both poisoned runs give one digest");
         for (size_t j = 0; j < i; ++j)
             Test_Check(seen[j] != seen[i], "distinct inputs give distinct digests");
     }
+}
+
+int main(int argc, char **argv) {
+    if (argc == 3 && strcmp(argv[1], "check") == 0) {
+        for (size_t m = 0; m < poisoned_suite.count; ++m)
+            Poisoned_Check(&poisoned_suite.matrices[m], argv[2]);
+        return EXIT_SUCCESS;
+    }
+    Test_Check(argc == 6 && strcmp(argv[1], "run") == 0,
+               "usage: run <matrix> <cell> <byte 0|1> <folder>, or check <folder>");
+    for (size_t m = 0; m < poisoned_suite.count; ++m) {
+        const PoisonedMatrix *matrix = &poisoned_suite.matrices[m];
+        if (strcmp(argv[2], matrix->key) != 0)
+            continue;
+        Cell cells[CELLS_MAX];
+        const size_t count = matrix->cells(cells);
+        const size_t index = strtoul(argv[3], nullptr, 10);
+        const unsigned byte = (unsigned)strtoul(argv[4], nullptr, 10);
+        Test_Check(index < count && byte < 2, "the run is one of the matrix");
+        Cell cell = cells[index];
+        cell.poison = byte ? POISON_SECOND : POISON_FIRST;
+        poisoned_folder = argv[5];
+        char path[1024];
+        Poisoned_Path(path, sizeof path, argv[5], matrix->key, index, byte);
+        Poisoned_Run(matrix, &cell, path);
+        return EXIT_SUCCESS;
+    }
+    Test_Check(false, "the matrix is known");
+    return EXIT_FAILURE;
 }
 
 #endif

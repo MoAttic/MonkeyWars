@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The runner's options, seeds, script, match requests, frame statistics, measured run and early
- * shutdown at every odd size and rate, with fakes at the game, pad, screen and SDL seams. argv[1]
- * is a scratch folder. No window opens. */
+ * shutdown at every odd size and rate, with fakes at the game, pad, screen and SDL seams. The run
+ * reports go into the folder of the runs. No window opens. */
 #include "../test_text.h"
 #include "client/cl_runner.h"
 #include "client/cl_runner_catalog.h"
@@ -21,7 +21,6 @@
 
 enum { WORDS_MAX = 16, WORD_BYTES = 512, FRAMES = 64, REPORT_BYTES = 65536, MEASURED_POLLS = 101 };
 
-static const char *scratch;
 static uint64_t now_ns = 1;
 static unsigned quits;
 static int match_runs;
@@ -306,7 +305,7 @@ static void take_part(Digest *digest, const char *report, const char *key, char 
 
 static const char *start_run(const char *steps, const char *name) {
     static char report[WORD_BYTES];
-    Test_Text(report, sizeof report, "%s/%s", scratch, name);
+    Test_Text(report, sizeof report, "%s/%s", poisoned_folder, name);
     const char *const words[] = {"--runner",       "menus", "--runner-speed",  "0",
                                  "--runner-steps", steps,   "--runner-report", report};
     Test_Check(boot(words, sizeof words / sizeof words[0]) == -1 && RageRunner_Speed() == 0,
@@ -370,14 +369,13 @@ static void scenario(Digest *digest, const Cell *cell) {
     measured_run(digest, cell);
 }
 
-int main(int argc, char **argv) {
-    Test_Check(argc == 2, "a scratch folder");
-    scratch = argv[1];
-    Cell cells[CELLS_MAX];
-    /* The log holds host times and memory, so it stays out of the digest. */
-    Poisoned_Check(scenario, cells, Matrix_Fill(cells), false);
+static size_t rate_cells(Cell cells[CELLS_MAX]) {
     for (size_t rate = 0; rate < MATRIX_RATES; ++rate)
         cells[rate] = (Cell){.hz = Matrix_Rate(rate)};
-    Poisoned_Check(early_close, cells, MATRIX_RATES, false);
-    return 0;
+    return MATRIX_RATES;
 }
+
+/* The log holds host times and memory, so it stays out of the digest. */
+static const PoisonedMatrix matrices[] = {{"scenario", scenario, Matrix_Fill, false},
+                                          {"early_close", early_close, rate_cells, false}};
+const PoisonedSuite poisoned_suite = {matrices, 2};

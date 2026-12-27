@@ -192,13 +192,14 @@ static void scenario(Digest *digest, const Cell *cell) {
     countdown(digest, cell);
 }
 
-int main(void) {
+static size_t seed_cells(Cell cells[CELLS_MAX]) {
     static const uint64_t seeds[] = {0, 1, 984, UINT64_MAX};
-    Cell cells[CELLS_MAX];
     size_t count = 0;
     for (size_t seed = 0; seed < sizeof seeds / sizeof seeds[0]; ++seed)
         for (size_t rate = 0; rate < MATRIX_RATES; ++rate)
             cells[count++] = (Cell){.hz = Matrix_Rate(rate), .seed = seeds[seed]};
-    Poisoned_Check(scenario, cells, count, true);
-    return 0;
+    return count;
 }
+
+static const PoisonedMatrix matrices[] = {{"scenario", scenario, seed_cells, true}};
+const PoisonedSuite poisoned_suite = {matrices, 1};

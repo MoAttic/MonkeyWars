@@ -143,8 +143,5 @@ static void scenario(Digest *digest, const Cell *cell) {
     motech_engine_destroy(engine);
 }
 
-int main(void) {
-    Cell cells[CELLS_MAX];
-    Poisoned_Check(scenario, cells, Matrix_Fill(cells), true);
-    return 0;
-}
+static const PoisonedMatrix matrices[] = {{"scenario", scenario, Matrix_Fill, true}};
+const PoisonedSuite poisoned_suite = {matrices, 1};

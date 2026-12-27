@@ -159,10 +159,11 @@ static void scenario(Digest *digest, const Cell *cell) {
     badges(digest, cell);
 }
 
-int main(void) {
-    Cell cells[CELLS_MAX];
+static size_t rate_cells(Cell cells[CELLS_MAX]) {
     for (size_t rate = 0; rate < MATRIX_RATES; ++rate)
         cells[rate] = (Cell){.hz = Matrix_Rate(rate)};
-    Poisoned_Check(scenario, cells, MATRIX_RATES, true);
-    return 0;
+    return MATRIX_RATES;
 }
+
+static const PoisonedMatrix matrices[] = {{"scenario", scenario, rate_cells, true}};
+const PoisonedSuite poisoned_suite = {matrices, 1};

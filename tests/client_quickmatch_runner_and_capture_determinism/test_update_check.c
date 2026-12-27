@@ -187,11 +187,12 @@ static void scenario(Digest *digest, const Cell *cell) {
     Update_SetClock(nullptr);
 }
 
-int main(void) {
-    Cell cells[CELLS_MAX];
+static size_t served_cells(Cell cells[CELLS_MAX]) {
     const size_t count = sizeof served / sizeof served[0];
     for (size_t i = 0; i < count; ++i)
         cells[i] = (Cell){.seed = i};
-    Poisoned_Check(scenario, cells, count, true);
-    return 0;
+    return count;
 }
+
+static const PoisonedMatrix matrices[] = {{"scenario", scenario, served_cells, true}};
+const PoisonedSuite poisoned_suite = {matrices, 1};

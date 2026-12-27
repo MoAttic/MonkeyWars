@@ -12,7 +12,7 @@ enum { STOP, LINT, GUARD, TIDY, BUILD, STEPS };
 static int step_of(const char *line) {
     if (strcmp(line, "set -eu") == 0)
         return STOP;
-    if (strcmp(line, "sh tools/ci/format-check.sh --strict") == 0)
+    if (strcmp(line, "\"$build/format_check\" . --strict") == 0)
         return LINT;
     if (strncmp(line, "ctest ", strlen("ctest ")) == 0 &&
         strstr(line, "-R '^motech_guard$'") != nullptr)

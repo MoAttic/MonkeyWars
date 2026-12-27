@@ -17,6 +17,7 @@
  * CLANG_TIDY_LAUNCHER names a program that is started before it, its words parted by semicolons as
  * in CMAKE_C_COMPILER_LAUNCHER. It may leave out a unit that it knows to be clean. It takes --tally
  * and a file, and adds the line stored there for each unit it left out. */
+#include "host_checked.h"
 #include "host_git.h"
 
 #include <regex.h>
@@ -91,7 +92,8 @@ static bool on_path(const char *program) {
     while (folders != nullptr && *folders != '\0') {
         const size_t length = strcspn(folders, ":");
         char path[PATH_ROOM];
-        (void)snprintf(path, sizeof path, "%.*s/%s", (int)length, folders, program);
+        Host_Require(Com_Format(path, sizeof path, "%.*s/%s", (int)length, folders, program),
+                     "the text fits its buffer");
         if (access(path, X_OK) == 0)
             return true;
         folders += length + (folders[length] == ':');
@@ -141,7 +143,7 @@ static bool includes(const char *unit, const regex_t *include) {
     while (!found && getline(&line, &room, file) >= 0)
         found = regexec(include, line, 0, nullptr, 0) == 0;
     free(line);
-    (void)fclose(file);
+    Host_Require(fclose(file) == 0, "the file closes");
     return found;
 }
 
@@ -182,7 +184,7 @@ static bool changed_units(const char *base, const List *all, List *units) {
     char *pattern = calloc(room, 1);
     if (pattern == nullptr)
         abort();
-    (void)snprintf(pattern, room, "%s", head);
+    Host_Require(Com_Format(pattern, room, "%s", head), "the text fits its buffer");
     bool first = true;
     List sources = {0};
     for (const char *path = changed; path < changed + length; path += strlen(path) + 1) {
@@ -318,8 +320,9 @@ static bool read_findings(FILE *output, const char *root, const regex_t *diagnos
             parts[3].rm_eo -= (regoff_t)under + 1;
         }
         char place[PATH_ROOM];
-        (void)snprintf(place, sizeof place, "%.*s %.*s", (int)parts[1].rm_eo, path,
-                       (int)(parts[3].rm_eo - parts[3].rm_so), path + parts[3].rm_so);
+        Host_Require(Com_Format(place, sizeof place, "%.*s %.*s", (int)parts[1].rm_eo, path,
+                                (int)(parts[3].rm_eo - parts[3].rm_so), path + parts[3].rm_so),
+                     "the text fits its buffer");
         collapse(place);
         list_add(found, place);
     }
@@ -332,8 +335,9 @@ static void count_findings(const List *found, List *counts) {
     List paths = {0};
     for (size_t i = 0; i < found->count; i++) {
         char path[PATH_ROOM];
-        (void)snprintf(path, sizeof path, "%.*s", (int)strcspn(found->items[i], ":"),
-                       found->items[i]);
+        Host_Require(Com_Format(path, sizeof path, "%.*s", (int)strcspn(found->items[i], ":"),
+                                found->items[i]),
+                     "the text fits its buffer");
         hide_retired(path);
         list_add(&paths, path);
     }
@@ -343,7 +347,8 @@ static void count_findings(const List *found, List *counts) {
         for (next = i; next < paths.count && strcmp(paths.items[next], paths.items[i]) == 0; next++)
             ;
         char row[PATH_ROOM + 32];
-        (void)snprintf(row, sizeof row, "%s %zu", paths.items[i], next - i);
+        Host_Require(Com_Format(row, sizeof row, "%s %zu", paths.items[i], next - i),
+                     "the text fits its buffer");
         list_add(counts, row);
     }
     list_free(&paths);
@@ -359,14 +364,14 @@ static unsigned long allowed_for(const char *path) {
     while (fscanf(file, "%4095s %lu", name, &count) == 2)
         if (strcmp(name, path) == 0)
             allowed = count;
-    (void)fclose(file);
+    Host_Require(fclose(file) == 0, "the file closes");
     return allowed;
 }
 
 /** The first findings of one file, as the program printed them. */
 static void show(const char *path, const List *lines) {
     char needle[PATH_ROOM + 2];
-    (void)snprintf(needle, sizeof needle, "%s:", path);
+    Host_Require(Com_Format(needle, sizeof needle, "%s:", path), "the text fits its buffer");
     int shown = 0;
     for (size_t i = 0; i < lines->count && shown < SHOWN; i++) {
         char *hidden = strdup(lines->items[i]);
@@ -386,8 +391,9 @@ static int verdict(const List *counts, const List *lines) {
     for (size_t i = 0; i < counts->count; i++) {
         char path[PATH_ROOM];
         const char *space = strrchr(counts->items[i], ' ');
-        (void)snprintf(path, sizeof path, "%.*s", (int)(space - counts->items[i]),
-                       counts->items[i]);
+        Host_Require(Com_Format(path, sizeof path, "%.*s", (int)(space - counts->items[i]),
+                                counts->items[i]),
+                     "the text fits its buffer");
         const unsigned long count = strtoul(space + 1, nullptr, 10);
         const unsigned long allowed = allowed_for(path);
         if (count > allowed) {
@@ -421,7 +427,7 @@ static size_t count_stored(const char *tally) {
     size_t stored = 0;
     while (fgets(line, sizeof line, file) != nullptr)
         stored += strcmp(line, "stored\n") == 0;
-    (void)fclose(file);
+    Host_Require(fclose(file) == 0, "the file closes");
     return stored;
 }
 
@@ -429,8 +435,9 @@ static int gate_units(const char *tidy, const char *build, const char *root, con
                       int jobs, bool update) {
     const char *scratch = getenv("TMPDIR");
     char tally[PATH_ROOM];
-    (void)snprintf(tally, sizeof tally, "%s/tidy-tally-XXXXXX",
-                   scratch == nullptr || *scratch == '\0' ? "/tmp" : scratch);
+    Host_Require(Com_Format(tally, sizeof tally, "%s/tidy-tally-XXXXXX",
+                            scratch == nullptr || *scratch == '\0' ? "/tmp" : scratch),
+                 "the text fits its buffer");
     const int made = mkstemp(tally);
     FILE **outputs = calloc(units->count + 1, sizeof *outputs);
     regex_t diagnostic;
@@ -441,19 +448,19 @@ static int gate_units(const char *tidy, const char *build, const char *root, con
         return EXIT_FAILURE;
     }
     (void)printf("tidy: %zu unit(s)\n", units->count);
-    (void)fflush(stdout);
+    Host_Require(fflush(stdout) == 0, "the output is flushed");
     bool ran = scan(tidy, build, units, jobs, tally, outputs);
     List found = {0};
     List lines = {0};
     for (size_t i = 0; i < units->count; i++)
         if (outputs[i] != nullptr) {
             ran = read_findings(outputs[i], root, &diagnostic, &found, &lines) && ran;
-            (void)fclose(outputs[i]);
+            Host_Require(fclose(outputs[i]) == 0, "the file closes");
         }
     const size_t stored = count_stored(tally);
-    (void)remove(tally);
+    Host_Require(remove(tally) == 0 || errno == ENOENT, "the file is removed");
     (void)printf("tidy: %zu unit(s) ran, %zu came from the store\n", units->count - stored, stored);
-    (void)fflush(stdout);
+    Host_Require(fflush(stdout) == 0, "the output is flushed");
     sort_unique(&found);
     sort_unique(&lines);
     List counts = {0};
@@ -486,7 +493,8 @@ static int gate(const char *build, const char *base, int jobs) {
         (void)fprintf(stderr, "tidy: %s is not on PATH: run tools/ci/install-llvm.sh\n", tidy);
         return EXIT_FAILURE;
     }
-    (void)snprintf(database, sizeof database, "%s/compile_commands.json", build);
+    Host_Require(Com_Format(database, sizeof database, "%s/compile_commands.json", build),
+                 "the text fits its buffer");
     List all = {0};
     List units = {0};
     int status = EXIT_FAILURE;

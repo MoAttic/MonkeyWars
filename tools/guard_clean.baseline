@@ -154,7 +154,6 @@ clean.no-void-error-discard packaging/native/inst_inbox.c 3
 clean.no-void-error-discard packaging/native/inst_paths.c 1
 clean.no-void-error-discard packaging/native/inst_shimmy.c 2
 clean.no-void-error-discard packaging/native/inst_zip.c 4
-clean.no-void-error-discard tests/arena_lighting/test_engine_bounds.c 1
 clean.no-void-error-discard tests/assets_pk3_and_parsers_fixes/test_assets_pk3_and_parsers_fixes.c 4
 clean.no-void-error-discard tests/binding_menu/test_players_screens.c 2
 clean.no-void-error-discard tests/camera_split/test_camera_split.c 3

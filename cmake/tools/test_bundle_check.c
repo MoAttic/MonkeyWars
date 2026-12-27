@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The bundle check over a written program tree. The Host_Run linked here answers for readelf. */
 #include "tool_test.h"
+#include <errno.h>
 
 #include <unistd.h>
 
@@ -50,7 +51,7 @@ int main(int argc, char **argv) {
     tool_test_folder("licenses/libleaf");
     tool_test_text("licenses/libtest/copyright", "");
     tool_test_text("licenses/libleaf/copyright", "");
-    (void)remove("lib/redundant.so");
+    Test_Check(remove("lib/redundant.so") == 0 || errno == ENOENT, "the file is removed");
     elf("monkeywars.bin", 62);
     elf("badpath", 62);
     elf("lib/libtest.so", 62);

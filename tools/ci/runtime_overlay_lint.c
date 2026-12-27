@@ -13,6 +13,7 @@
  * global that is a whole initializer element. L7 a five digit 0x1XXXX literal used as an offset
  * (after +, - or [) in a file naming Shared_World or g_world. A flag constant such as 0x10000 in a
  * mask stays legal. */
+#include "host_checked.h"
 #include "host_git.h"
 
 #include <dirent.h>
@@ -92,8 +93,9 @@ static bool capture(int pattern, const char *text, size_t group, char name[NAME_
     regmatch_t found[4];
     if (regexec(&patterns[pattern], text, 4, found, 0) != 0)
         return false;
-    (void)snprintf(name, NAME_ROOM, "%.*s", (int)(found[group].rm_eo - found[group].rm_so),
-                   text + found[group].rm_so);
+    Host_Require(Com_Format(name, NAME_ROOM, "%.*s", (int)(found[group].rm_eo - found[group].rm_so),
+                            text + found[group].rm_so),
+                 "the text fits its buffer");
     return true;
 }
 
@@ -124,7 +126,8 @@ static bool walk(const char *folder, List *files) {
             continue;
         char path[PATH_ROOM];
         struct stat found;
-        (void)snprintf(path, sizeof path, "%s/%s", folder, entry->d_name);
+        Host_Require(Com_Format(path, sizeof path, "%s/%s", folder, entry->d_name),
+                     "the text fits its buffer");
         if (lstat(path, &found) != 0)
             read = false;
         else if (S_ISDIR(found.st_mode))
@@ -220,7 +223,8 @@ static void check_pads(const char *path, const List *lines) {
                 char *text = malloc(room);
                 if (text == nullptr)
                     abort();
-                (void)snprintf(text, room, "%s [struct %s]", member, owner);
+                Host_Require(Com_Format(text, room, "%s [struct %s]", member, owner),
+                             "the text fits its buffer");
                 hit("L1", path, pending[i] + 1, text);
                 free(text);
             }
@@ -239,8 +243,11 @@ static bool find_body(const List *lines, const char *name, int *first, int *last
     char closing[PATH_ROOM];
     regex_t opens_named;
     regex_t closes_named;
-    (void)snprintf(named, sizeof named, "(struct|union)[[:space:]]+%s[[:space:]]*\\{", name);
-    (void)snprintf(closing, sizeof closing, "\\}[[:space:]]*%s[[:space:]]*;", name);
+    Host_Require(
+        Com_Format(named, sizeof named, "(struct|union)[[:space:]]+%s[[:space:]]*\\{", name),
+        "the text fits its buffer");
+    Host_Require(Com_Format(closing, sizeof closing, "\\}[[:space:]]*%s[[:space:]]*;", name),
+                 "the text fits its buffer");
     if (regcomp(&opens_named, named, REG_EXTENDED | REG_NOSUB) != 0 ||
         regcomp(&closes_named, closing, REG_EXTENDED | REG_NOSUB) != 0)
         abort();
@@ -276,10 +283,12 @@ static bool find_body(const List *lines, const char *name, int *first, int *last
 static bool asserts_size(const List *lines, const char *name) {
     char expression[PATH_ROOM];
     regex_t assert_size;
-    (void)snprintf(expression, sizeof expression,
+    Host_Require(
+        Com_Format(expression, sizeof expression,
                    "_Static_assert[[:space:]]*\\([[:space:]]*sizeof[[:space:]]*\\([[:space:]]*"
                    "((struct|union)[[:space:]]+)?%s[[:space:]]*\\)",
-                   name);
+                   name),
+        "the text fits its buffer");
     if (regcomp(&assert_size, expression, REG_EXTENDED | REG_NOSUB) != 0)
         abort();
     bool found = false;
@@ -297,31 +306,38 @@ static void check_wire(Wire *wire, const char *scan, bool tracked) {
         /* The fixtures share one wire list across their folders. The tracked scan must hold every
          * record. */
         if (tracked) {
-            (void)snprintf(text, sizeof text, " wire record %s: file is not under %s", wire->name,
-                           scan);
+            Host_Require(Com_Format(text, sizeof text, " wire record %s: file is not under %s",
+                                    wire->name, scan),
+                         "the text fits its buffer");
             hit("L2", wire->path, 0, text);
         }
         return;
     }
     List lines = {0};
     if (!is_file(wire->path) || !read_lines(wire->path, &lines)) {
-        (void)snprintf(text, sizeof text, " wire record %s: file does not exist", wire->name);
+        Host_Require(
+            Com_Format(text, sizeof text, " wire record %s: file does not exist", wire->name),
+            "the text fits its buffer");
         hit("L2", wire->path, 0, text);
     } else if (!find_body(&lines, wire->name, &wire->first, &wire->last)) {
         wire->first = wire->last = 0;
-        (void)snprintf(text, sizeof text, " wire record %s: no definition in this file",
-                       wire->name);
+        Host_Require(Com_Format(text, sizeof text, " wire record %s: no definition in this file",
+                                wire->name),
+                     "the text fits its buffer");
         hit("L2", wire->path, 0, text);
     } else {
         for (int line = wire->first; line <= wire->last; line++)
             if (matches(POINTER, lines.items[line - 1])) {
-                (void)snprintf(text, sizeof text, " [wire record %s has a pointer member]",
-                               wire->name);
+                Host_Require(Com_Format(text, sizeof text, " [wire record %s has a pointer member]",
+                                        wire->name),
+                             "the text fits its buffer");
                 hit("L2", wire->path, (size_t)line, text);
             }
         if (!asserts_size(&lines, wire->name)) {
-            (void)snprintf(text, sizeof text, " wire record %s: no _Static_assert(sizeof(%s))",
-                           wire->name, wire->name);
+            Host_Require(Com_Format(text, sizeof text,
+                                    " wire record %s: no _Static_assert(sizeof(%s))", wire->name,
+                                    wire->name),
+                         "the text fits its buffer");
             hit("L2", wire->path, 0, text);
         }
     }

@@ -39,18 +39,19 @@ One seed gives the same bytes on every platform.
 
 ## Recording a clip
 
-`tools/capture/capture.sh` records one clip of MonkeyWars. Arcade starts the game in a session of its own, TestBench
-records that session and Arcade ends it, also when the recording fails or the script is stopped. The script starts no
+`tools/capture/capture.c` records one clip of MonkeyWars. Arcade starts the game in a session of its own, TestBench
+records that session and Arcade ends it, also when the recording fails or the tool is stopped. The tool starts no
 compositor and no recorder. MonkeyWars must be installed in that person's Arcade.
 
-The script names no command of its own: `MW_SESSION_CMD` is the Arcade command and `MW_RECORDER_CMD` the TestBench
+The tool names no command of its own: `MW_SESSION_CMD` is the Arcade command and `MW_RECORDER_CMD` the TestBench
 command.
 
 ```sh
 export MW_SESSION_CMD=<Arcade command> MW_RECORDER_CMD=<TestBench command>
 export MW_PERSON=<person> MW_ADDRESS=<address of the Arcade guest> MW_INTO=<folder>
 export MW_SECONDS=8 MW_WIDTH=1920 MW_HEIGHT=1080 MW_RATE=60 MW_SOUND=true
-sh tools/capture/capture.sh
+cmake --build build/unit --target capture walkthrough
+build/unit/capture
 ```
 
 `MW_INTO` must exist on the guest too and be writable there by that person. Arcade starts the game with no arguments of
@@ -66,10 +67,10 @@ the caller, so the clip shows the game as that person starts it. The stills abov
 
 ## Lighting walkthrough
 
-`tools/capture/walkthrough.sh` starts a bot match on one arena with one camera and alternates Authentic and Dynamic light
+`tools/capture/walkthrough.c` starts a bot match on one arena with one camera and alternates Authentic and Dynamic light
 every second (`g_lightingCycle 1`). Each switch posts `ORIGINAL LIGHTING` or `DYNAMIC LIGHTING` as a status line. It
 records nothing. TestBench records the screen it runs on.
 
 ```sh
-MW_EXE=/usr/games/monkeywars sh tools/capture/walkthrough.sh 27   # also 0, 8 and 12
+MW_EXE=/usr/games/monkeywars build/unit/walkthrough 27   # also 0, 8 and 12
 ```

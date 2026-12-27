@@ -39,7 +39,7 @@ jobs:
       - name: Check the wiki pages
         run: |
           set -eu
-          clang-23 -std=c23 -D_XOPEN_SOURCE=700 -I tests tools/ci/test_wiki.c -o /tmp/test_wiki
+          clang-23 -std=c23 -D_XOPEN_SOURCE=700 -I tests -I code tools/ci/test_wiki.c -o /tmp/test_wiki
           /tmp/test_wiki .
       - name: Mirror wiki to the GitHub Wiki
         env:

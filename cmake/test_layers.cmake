@@ -104,16 +104,14 @@ rage_test_layer(unit code/game/src/ENGINE/CACHE/tests test_cache_sections)
 
 rage_test_layer(audit .
     bundle_check shimmy_no_x11 install_package_version release_audit test_labels
-    ci_release_workflow ci_android_signing ci_format_check ci_commit_msg ci_native_module_lint
-    ci_android_apk ci_requirements ${rage_duration_gate_tests}
+    ci_release_workflow ci_commit_msg ci_native_module_lint
+    ci_requirements ${rage_duration_gate_tests}
     # These compile C with Clang or scan the repository in a shell, around 100 ms on a busy host: audit work, not unit work.
-    ci_release_scan ci_proof_build ci_playing_roms build_host_tools dep_archive embed_dxil
+    ci_playing_roms build_host_tools dep_archive embed_dxil
     pointer_truncation rw_game_gate controller_pak_write_order
     # The MoTech guard reads every source file of the repository.
     motech_guard
     # Runs the scene rules over every tracked file under code/: a whole repository scanner.
-    capture_scene_map
-    # Runs capture.sh over stand-in commands, a few dozen processes: a self test of a script, not unit work.
-    capture_session)
+    capture_scene_map)
 # The self test of the parallel runner script.
 rage_test_layer(audit tests/e2e/runner ci_runner_parallel)

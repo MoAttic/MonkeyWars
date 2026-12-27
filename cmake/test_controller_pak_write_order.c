@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* Enabling and disabling every Controller Pak writes ports 3 through 0 in that order. This reads CONTROL.c and runs
- * nothing of it. */
+/* Enabling and disabling every Controller Pak writes ports 3 through 0 in that order. This reads
+ * CONTROL.c and runs nothing of it. */
+#include "qcommon/com_format.h"
 #include "test_check.h"
 
 #include <ctype.h>
@@ -33,12 +34,16 @@ static const char *take(const char *at, const char *text) {
     return at != nullptr && strncmp(at, text, strlen(text)) == 0 ? at + strlen(text) : nullptr;
 }
 
-static const char *take_space(const char *at) { return at != nullptr && *at == ' ' ? at + 1 : at; }
+static const char *take_space(const char *at) {
+    return at != nullptr && *at == ' ' ? at + 1 : at;
+}
 
 static bool writes_in_order(const char *source, const char *action, const char *value) {
     char head[LINE_BYTES];
-    (void)snprintf(head, sizeof head, "void Control_%sAllControllerPaks(void)", action);
-    for (const char *found = strstr(source, head); found != nullptr; found = strstr(found + 1, head)) {
+    Test_Check(Com_Format(head, sizeof head, "void Control_%sAllControllerPaks(void)", action),
+               "the text fits its buffer");
+    for (const char *found = strstr(source, head); found != nullptr;
+         found = strstr(found + 1, head)) {
         const char *at = take_space(found + strlen(head));
         at = take(take_space(take(at, "{")), "s32 ");
         if (at == nullptr)
@@ -53,8 +58,11 @@ static bool writes_in_order(const char *source, const char *action, const char *
         if (length == 0 || isdigit((unsigned char)i[0]) || at[length] != ';')
             continue;
         char loop[LINE_BYTES];
-        (void)snprintf(loop, sizeof loop, " for (%s = 3; %s >= 0; --%s) { g_controllerPakEnabledBytes[%s] = %s; } }", i, i, i,
-                       i, value);
+        Test_Check(
+            Com_Format(loop, sizeof loop,
+                       " for (%s = 3; %s >= 0; --%s) { g_controllerPakEnabledBytes[%s] = %s; } }",
+                       i, i, i, i, value),
+            "the text fits its buffer");
         if (take(at + length + 1, loop) != nullptr)
             return true;
     }
@@ -64,8 +72,10 @@ static bool writes_in_order(const char *source, const char *action, const char *
 int main(int argc, char **argv) {
     Test_Check(argc == 2, "the path of CONTROL.c is given");
     char *source = squeezed(argv[1]);
-    Test_Check(writes_in_order(source, "Enable", "1"), "Enable writes 1 to ports 3 through 0 in descending order");
-    Test_Check(writes_in_order(source, "Disable", "0"), "Disable writes 0 to ports 3 through 0 in descending order");
+    Test_Check(writes_in_order(source, "Enable", "1"),
+               "Enable writes 1 to ports 3 through 0 in descending order");
+    Test_Check(writes_in_order(source, "Disable", "0"),
+               "Disable writes 0 to ports 3 through 0 in descending order");
     free(source);
     return EXIT_SUCCESS;
 }

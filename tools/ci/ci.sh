@@ -23,8 +23,6 @@ else
     lto=OFF
     build=${CI_BUILD_DIR:-build/ci-x86_64}
 fi
-echo "ci: repository layout"
-sh tools/ci/format-check.sh --strict
 sh tools/ci/n64_gate.sh
 sh tools/ci/test_release_workflow.sh
 sh tools/ci/test_requirements.sh
@@ -80,7 +78,9 @@ esac
 cmake --preset linux-x86_64-release -B "$build" -DRAGE_THIN_LTO=$lto -DRAGE_REQUIRE_LLD=ON -DRAGE_INSTALL_TEST=ON -DRAGE_DEBUG_SWITCHES=OFF \
     -DRAGE_SMALL_DEBUG_INFO=ON -DCMAKE_EXPORT_COMPILE_COMMANDS=ON "$@"
 # The audits and gates of this script are C tools of this tree, built first.
-cmake --build "$build" --parallel "$JOBS" --target layer_audit runtime_overlay_lint tidy_gate
+cmake --build "$build" --parallel "$JOBS" --target format_check layer_audit runtime_overlay_lint tidy_gate
+echo "ci: repository layout"
+"$build/format_check" . --strict
 "$build/layer_audit" . compiler "$build"
 "$build/runtime_overlay_lint" .
 # The cheap checks come before the full build, so a change they refuse ends early: the MoTech guard, then clang-tidy.

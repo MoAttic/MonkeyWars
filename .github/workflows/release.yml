@@ -59,8 +59,14 @@ jobs:
           packages=$(sh tools/ci/requirements.sh apt prepare)
           # shellcheck disable=SC2086
           DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends $packages
+      - name: Install the pinned compiler
+        run: sh tools/ci/install-llvm.sh
       - name: Check repository layout
-        run: sh tools/ci/format-check.sh --strict
+        run: |
+          set -eu
+          clang-23 -std=c23 -D_XOPEN_SOURCE=700 -I cmake/tools -I code tools/ci/format_check.c cmake/tools/host_run.c \
+            -o "$RUNNER_TEMP/format_check"
+          "$RUNNER_TEMP/format_check" . --strict
       - name: Check commit message
         run: |
           set -eu
@@ -583,11 +589,15 @@ jobs:
           export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/29.0.14206865"
           out="$RUNNER_TEMP/android"
           mkdir -p dist
+          clang-23 -std=c23 -D_XOPEN_SOURCE=700 -I cmake/tools -I code tools/ci/android_apk.c cmake/tools/host_run.c \
+            -o "$RUNNER_TEMP/android_apk"
+          clang-23 -std=c23 -D_XOPEN_SOURCE=700 -I cmake/tools -I code tools/ci/android_signing.c cmake/tools/host_run.c \
+            code/qcommon/com_json.c -lm -o "$RUNNER_TEMP/android_signing"
           KEYDIR="$RUNNER_TEMP/android-key"
           rm -rf "$KEYDIR"
           mkdir -p "$KEYDIR"
           chmod 700 "$KEYDIR"
-          trap 'sh tools/ci/android_signing.sh wipe "$KEYDIR" 2>/dev/null || rm -rf "$KEYDIR"' EXIT
+          trap '"$RUNNER_TEMP/android_signing" wipe "$KEYDIR" 2>/dev/null || rm -rf "$KEYDIR"' EXIT
           printf '%s' "${ANDROID_KEYSTORE_BASE64:?Missing ANDROID_KEYSTORE_BASE64 secret}" | base64 --decode > "$KEYDIR/keystore.jks"
           printf '%s' "${ANDROID_KEY_ALIAS:?Missing ANDROID_KEY_ALIAS secret}" > "$KEYDIR/alias"
           printf '%s' "${ANDROID_STORE_PASSWORD:?Missing ANDROID_STORE_PASSWORD secret}" > "$KEYDIR/storepass"
@@ -598,7 +608,7 @@ jobs:
           set -- "$out"/MonkeyWars*-"$RAGE_PACKAGE_VERSION"-android-universal.apk
           [ "$#" -eq 1 ] && [ -f "$1" ] || { echo "Expected one universal APK in $out" >&2; exit 1; }
           apk="$1"
-          sh tools/ci/android_apk.sh verify "$apk"
+          "$RUNNER_TEMP/android_apk" . verify "$apk"
           cp -- "$apk" "dist/MonkeyWars-$RELEASE_VERSION-android-universal.apk"
       - uses: actions/upload-artifact@v7
         with:
@@ -719,9 +729,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          sh tools/ci/release_scan.sh scan --release-dir dist --rules "$RUNNER_TEMP/core.yar" \
+          "$CLANG" -std=c23 -D_XOPEN_SOURCE=700 -I cmake/tools -I code tools/ci/release_scan.c cmake/tools/host_run.c \
+            code/qcommon/com_sha256.c -o "$RUNNER_TEMP/release_scan"
+          "$RUNNER_TEMP/release_scan" scan --release-dir dist --rules "$RUNNER_TEMP/core.yar" \
             --receipt "$RUNNER_TEMP/yarax-receipt.txt"
-          sh tools/ci/release_scan.sh verify yarax --release-dir dist --receipt "$RUNNER_TEMP/yarax-receipt.txt" \
+          "$RUNNER_TEMP/release_scan" verify yarax --release-dir dist --receipt "$RUNNER_TEMP/yarax-receipt.txt" \
             --shimmy-release "$RUNNER_TEMP/shimmy-build/shimmy_release"
       - name: Attest build provenance
         id: attest
@@ -737,9 +749,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          sh tools/ci/release_scan.sh attest --release-dir dist --receipt "$RUNNER_TEMP/attestation-receipt.txt" \
+          "$RUNNER_TEMP/release_scan" attest --release-dir dist --receipt "$RUNNER_TEMP/attestation-receipt.txt" \
             --repo "$GITHUB_REPOSITORY" --attestation-id "$ATTESTATION_ID"
-          sh tools/ci/release_scan.sh verify attestation --release-dir dist \
+          "$RUNNER_TEMP/release_scan" verify attestation --release-dir dist \
             --receipt "$RUNNER_TEMP/attestation-receipt.txt" \
             --shimmy-release "$RUNNER_TEMP/shimmy-build/shimmy_release"
       - name: Publish release
@@ -766,6 +778,7 @@ jobs:
             --yarax-receipt "$RUNNER_TEMP/yarax-receipt.txt" \
             --attestation-receipt "$RUNNER_TEMP/attestation-receipt.txt" \
             --shimmy-release "$RUNNER_TEMP/shimmy-build/shimmy_release" \
+            --release-scan "$RUNNER_TEMP/release_scan" \
             --out "$RUNNER_TEMP/release-notes.md"
           if [ "$SINGLE_RELEASE" = "true" ]; then
             while IFS= read -r old_rel; do

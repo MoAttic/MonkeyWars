@@ -30,4 +30,27 @@ bool Host_Start(char *const arguments[], FILE *out);
  * @return True when one ended.
  */
 bool Host_Wait(void);
+
+/**
+ * Starts a program that the caller waits for with Host_Reap. Its error output stays where it was.
+ *
+ * @param arguments The program and its arguments, ended by NULL.
+ * @param out Receives what it prints.
+ * @return The process, or a negative number when it did not start.
+ */
+long Host_Spawn(char *const arguments[], FILE *out);
+
+/**
+ * Waits for a program that Host_Spawn started.
+ *
+ * @return Its exit status, 128 and the signal that ended it, or a negative number when a signal
+ * interrupted the wait.
+ */
+int Host_Reap(long process);
+
+/** Asks a program that Host_Spawn started to end. */
+void Host_Stop(long process);
+
+/** Becomes the program named by the first argument, a path. Returns only when that fails. */
+void Host_Replace(char *const arguments[]);
 #endif

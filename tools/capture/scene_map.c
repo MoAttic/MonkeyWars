@@ -13,6 +13,7 @@
  *
  * A path under code/ that no rule names is an error, so a new source folder gets a rule before it
  * ships unrecorded. */
+#include "host_checked.h"
 #include "host_run.h"
 
 #include <fnmatch.h>
@@ -147,7 +148,7 @@ static bool has_clips(const char *reference) {
     struct stat found;
     if (reference == nullptr || *reference == '\0')
         return false;
-    (void)snprintf(path, sizeof path, "%s/clips", reference);
+    Host_Require(Com_Format(path, sizeof path, "%s/clips", reference), "the text fits its buffer");
     return stat(path, &found) == 0 && S_ISDIR(found.st_mode);
 }
 
@@ -158,7 +159,8 @@ static void print_scene(const char *name, const char *reference) {
     }
     char path[PATH_ROOM];
     struct stat found;
-    (void)snprintf(path, sizeof path, "%s/clips/%s.mp4", reference, name);
+    Host_Require(Com_Format(path, sizeof path, "%s/clips/%s.mp4", reference, name),
+                 "the text fits its buffer");
     (void)printf("%s\t%s\n", name, stat(path, &found) == 0 && found.st_size > 0 ? "before" : "new");
 }
 

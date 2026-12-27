@@ -1,7 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* native_module_lint over a written tree. The Host_Run linked here answers for git. Takes a work
  * folder. */
+#include "qcommon/com_format.h"
 #include "tool_test.h"
+#include <errno.h>
 
 #include <unistd.h>
 
@@ -84,7 +86,8 @@ static void expect_refused(const char *path, const char *content, const char *wh
     char named[256];
     tool_test_text(path, content);
     added_path = path;
-    (void)snprintf(named, sizeof named, "native-module-lint: %s:1:", path);
+    Test_Check(Com_Format(named, sizeof named, "native-module-lint: %s:1:", path),
+               "the text fits its buffer");
     Test_Check(strstr(errors_of(&status), named) != nullptr && status == EXIT_FAILURE, what);
 }
 
@@ -136,7 +139,7 @@ int main(int argc, char **argv) {
     tool_test_folder("code/new");
     tool_test_folder("tools");
     tool_test_folder("tools/other");
-    (void)remove("code/new/gone.c");
+    Test_Check(remove("code/new/gone.c") == 0 || errno == ENOENT, "the file is removed");
     check_added_files();
     check_commits();
     return EXIT_SUCCESS;

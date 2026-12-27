@@ -7,6 +7,7 @@
  * standard as they are rewritten.
  *
  * Usage: javadoc_lint ROOT   the checkout to check */
+#include "host_checked.h"
 #include "host_git.h"
 
 #include <ctype.h>
@@ -49,7 +50,8 @@ static char *trimmed(char *text) {
 
 static void append(char *text, const char *between, const char *more) {
     const size_t used = strlen(text);
-    (void)snprintf(text + used, TEXT_ROOM - used, "%s%s", between, more);
+    Host_Require(Com_Format(text + used, TEXT_ROOM - used, "%s%s", between, more),
+                 "the text fits its buffer");
 }
 
 static void report(Definition *found, const char *what, const char *detail) {
@@ -66,7 +68,8 @@ static size_t last_identifier(const char *text, char name[NAME_ROOM]) {
     size_t start = end;
     while (start > 0 && is_word(text[start - 1]))
         start--;
-    (void)snprintf(name, NAME_ROOM, "%.*s", (int)(end - start), text + start);
+    Host_Require(Com_Format(name, NAME_ROOM, "%.*s", (int)(end - start), text + start),
+                 "the text fits its buffer");
     return start;
 }
 
@@ -109,8 +112,9 @@ static void read_comment(char *text, Comment *read) {
             read->count < MOST_PARAMETERS) {
             words += strlen(param);
             words += strspn(words, " \t");
-            (void)snprintf(read->parameters[read->count++], NAME_ROOM, "%.*s",
-                           (int)strcspn(words, " \t"), words);
+            Host_Require(Com_Format(read->parameters[read->count++], NAME_ROOM, "%.*s",
+                                    (int)strcspn(words, " \t"), words),
+                         "the text fits its buffer");
         }
         if (strncmp(words, returns, strlen(returns)) == 0) {
             const char after = words[strlen(returns)];
@@ -127,8 +131,10 @@ static void check_parameter(Definition *found, char *parameter, const Comment *c
     char name[NAME_ROOM];
     regmatch_t pointer[2];
     if (regexec(&patterns[POINTER], parameter, 2, pointer, 0) == 0) {
-        (void)snprintf(name, sizeof name, "%.*s", (int)(pointer[1].rm_eo - pointer[1].rm_so),
-                       parameter + pointer[1].rm_so);
+        Host_Require(Com_Format(name, sizeof name, "%.*s",
+                                (int)(pointer[1].rm_eo - pointer[1].rm_so),
+                                parameter + pointer[1].rm_so),
+                     "the text fits its buffer");
     } else {
         char *array = strrchr(parameter, '[');
         if (array != nullptr && parameter[strlen(parameter) - 1] == ']') {
@@ -174,7 +180,8 @@ static void evaluate(Definition *found) {
     char *parameter = open + 1;
     int depth = 0;
     for (char *at = parameter;; at++) {
-        depth += *at == '(' ? 1 : *at == ')' ? -1 : 0;
+        depth += *at == '(';
+        depth -= *at == ')';
         if (*at == '\0' || (*at == ',' && depth == 0)) {
             const bool last = *at == '\0';
             *at = '\0';
@@ -217,7 +224,8 @@ static bool check_source(const char *path, FILE *file) {
             append(comment, "\n", line);
             in_comment = strstr(line, "*/") == nullptr;
             if (!in_comment) {
-                (void)snprintf(kept, sizeof kept, "%s", comment);
+                Host_Require(Com_Format(kept, sizeof kept, "%s", comment),
+                             "the text fits its buffer");
                 adjacent = true;
             }
             continue;
@@ -234,8 +242,10 @@ static bool check_source(const char *path, FILE *file) {
                    !matches(KEYWORD, line) && matches(DEFINITION, line)) {
             found.line = number;
             found.documented = adjacent;
-            (void)snprintf(found.signature, sizeof found.signature, "%s", line);
-            (void)snprintf(found.comment, sizeof found.comment, "%s", kept);
+            Host_Require(Com_Format(found.signature, sizeof found.signature, "%s", line),
+                         "the text fits its buffer");
+            Host_Require(Com_Format(found.comment, sizeof found.comment, "%s", kept),
+                         "the text fits its buffer");
             if (last == '{')
                 evaluate(&found);
             else

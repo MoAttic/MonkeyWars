@@ -15,6 +15,7 @@
  *   3. No test script defaults to gcc: the compiler is Clang.
  * A reviewed exception is one line in tools/ci/mock-audit-allow.txt: "rom <test>",
  * "hardware <path>" or "disk <path>". */
+#include "host_checked.h"
 #include "host_git.h"
 
 #include <ctype.h>
@@ -78,7 +79,7 @@ static bool file_matches(const char *path, int pattern) {
         found = matches(pattern, line);
     }
     free(line);
-    (void)fclose(file);
+    Host_Require(fclose(file) == 0, "the file closes");
     return found;
 }
 
@@ -99,13 +100,14 @@ static bool find_compiler(const char *folder, char found[PATH_ROOM]) {
             continue;
         char path[PATH_ROOM];
         struct stat status;
-        (void)snprintf(path, sizeof path, "%s/%s", folder, entry->d_name);
+        Host_Require(Com_Format(path, sizeof path, "%s/%s", folder, entry->d_name),
+                     "the text fits its buffer");
         if (lstat(path, &status) != 0)
             continue;
         if (S_ISDIR(status.st_mode)) {
             done = find_compiler(path, found);
         } else if (strcmp(entry->d_name, "CMakeCCompiler.cmake") == 0) {
-            (void)snprintf(found, PATH_ROOM, "%s", path);
+            Host_Require(Com_Format(found, PATH_ROOM, "%s", path), "the text fits its buffer");
             done = true;
         }
     }
@@ -117,8 +119,10 @@ static int check_compiler(const char *build, bool sanitizers) {
     char cache[PATH_ROOM];
     char folder[PATH_ROOM];
     char compiler[PATH_ROOM];
-    (void)snprintf(cache, sizeof cache, "%s/CMakeCache.txt", build);
-    (void)snprintf(folder, sizeof folder, "%s/CMakeFiles", build);
+    Host_Require(Com_Format(cache, sizeof cache, "%s/CMakeCache.txt", build),
+                 "the text fits its buffer");
+    Host_Require(Com_Format(folder, sizeof folder, "%s/CMakeFiles", build),
+                 "the text fits its buffer");
     if (!is_file(cache)) {
         bad(cache, "is missing");
         return EXIT_FAILURE;
@@ -164,7 +168,7 @@ static void read_allowed(void) {
     if (file != nullptr) {
         if (fread(allowed, 1, TEXT_ROOM - 1, file) == TEXT_ROOM - 1)
             bad("tools/ci/mock-audit-allow.txt", "is larger than the audit reads");
-        (void)fclose(file);
+        Host_Require(fclose(file) == 0, "the file closes");
     }
 }
 
@@ -183,7 +187,8 @@ static bool list_tests(const char *build) {
     for (char *line = strtok_r(listing, "\n", &rest); line != nullptr;
          line = strtok_r(nullptr, "\n", &rest)) {
         if (strncmp(line, "Labels: ", strlen("Labels: ")) == 0) {
-            (void)snprintf(labels, sizeof labels, "%s", line + strlen("Labels: "));
+            Host_Require(Com_Format(labels, sizeof labels, "%s", line + strlen("Labels: ")),
+                         "the text fits its buffer");
             continue;
         }
         const char *at = line + strspn(line, " ");
@@ -200,8 +205,10 @@ static bool list_tests(const char *build) {
         if (rows == nullptr)
             abort();
         Row *row = &rows[row_count++];
-        (void)snprintf(row->name, sizeof row->name, "%s", at + 2);
-        (void)snprintf(row->labels, sizeof row->labels, " %s ", labels);
+        Host_Require(Com_Format(row->name, sizeof row->name, "%s", at + 2),
+                     "the text fits its buffer");
+        Host_Require(Com_Format(row->labels, sizeof row->labels, " %s ", labels),
+                     "the text fits its buffer");
         labels[0] = '\0';
     }
     free(listing);
@@ -212,7 +219,7 @@ static bool list_tests(const char *build) {
 
 static bool has(const Row *row, const char *label) {
     char spaced[NAME_ROOM];
-    (void)snprintf(spaced, sizeof spaced, " %s ", label);
+    Host_Require(Com_Format(spaced, sizeof spaced, " %s ", label), "the text fits its buffer");
     return strstr(row->labels, spaced) != nullptr;
 }
 
@@ -235,8 +242,9 @@ static void check_rom_test(const char *statement) {
     if (!matches(ROM, statement) || regexec(&patterns[NAME], statement, 2, found, 0) != 0)
         return;
     char name[NAME_ROOM];
-    (void)snprintf(name, sizeof name, "%.*s", (int)(found[1].rm_eo - found[1].rm_so),
-                   statement + found[1].rm_so);
+    Host_Require(Com_Format(name, sizeof name, "%.*s", (int)(found[1].rm_eo - found[1].rm_so),
+                            statement + found[1].rm_so),
+                 "the text fits its buffer");
     for (size_t i = 0; i < row_count; i++)
         if (strcmp(rows[i].name, name) == 0 &&
             (has(&rows[i], "unit") || has(&rows[i], "install")) && !is_allowed("rom", name))
@@ -272,7 +280,7 @@ static void check_rom_statements(const char *path) {
         }
     }
     free(line);
-    (void)fclose(file);
+    Host_Require(fclose(file) == 0, "the file closes");
 }
 
 static bool is_test_source(const char *path) {

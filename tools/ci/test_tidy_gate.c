@@ -2,7 +2,9 @@
 /* tidy_gate over a written tree. The Host_Run, Host_Start and Host_Wait linked here answer for git
  * and clang-tidy, so no program runs. The fake clang-tidy logs the unit it was given and prints as
  * many findings as the case asks for that unit. Takes a work folder. */
+#include "qcommon/com_format.h"
 #include "tool_test.h"
+#include <errno.h>
 
 #define main tidy_gate_main
 #include "tidy_gate.c"
@@ -66,7 +68,7 @@ bool Host_Start(char *const arguments[], FILE *out) {
     if (stored(arguments, unit))
         return true;
     Test_Check(ran_count < MOST_RAN, "the log has room");
-    (void)snprintf(ran[ran_count++], sizeof ran[0], "%s", unit);
+    Test_Check(Com_Format(ran[ran_count++], sizeof ran[0], "%s", unit), "the text fits its buffer");
     for (int i = 1; strcmp(unit, finding_unit) == 0 && i <= finding_count; i++)
         (void)fprintf(out, "%s/%s:%d:1: warning: a finding [bugprone-fake]\n", root, unit, i);
     return fflush(out) == 0;
@@ -76,11 +78,21 @@ bool Host_Wait(void) {
     return running-- > 0;
 }
 
+/* What the last run of the gate printed. */
+static char printed[4096];
+
+static int gate_printing(int argc, char **argv) {
+    int status = 0;
+    tool_test_capture(tidy_gate_main, argc, argv, "printed", stdout, printed, sizeof printed,
+                      &status);
+    return status;
+}
+
 static const char *gate_run(const char *base, int *status) {
     char *argv[] = {(char *)"tidy_gate", (char *)".", (char *)"build",
                     (char *)base,        (char *)"2", nullptr};
     ran_count = running = most_running = 0;
-    const char *text = tool_test_errors(tidy_gate_main, 5, argv, "errors", status);
+    const char *text = tool_test_errors(gate_printing, 5, argv, "errors", status);
     Test_Check(running == 0 && most_running <= 2, "every unit is waited for, two at once");
     return text;
 }
@@ -197,6 +209,8 @@ static void check_upper_header_and_launcher(void) {
     finding_count = 1;
     fails("FULL", "code/a/upper.c has 1 finding");
     Test_Check(ran_exactly("code/a/upper.c", nullptr), "the unit the launcher knows does not run");
+    Test_Check(strstr(printed, "1 unit(s) ran, 1 came from the store") != nullptr,
+               "the units left out are counted");
     Test_Check(unsetenv("CLANG_TIDY_LAUNCHER") == 0, "no launcher");
 }
 
@@ -209,7 +223,7 @@ int main(int argc, char **argv) {
                "the work folder opens");
     for (size_t i = 0; i < sizeof folders / sizeof folders[0]; i++)
         tool_test_folder(folders[i]);
-    (void)remove("tools/ci/tidy-baseline.txt");
+    Test_Check(remove("tools/ci/tidy-baseline.txt") == 0 || errno == ENOENT, "the file is removed");
     tool_test_text("code/a/a.c", "int a;\n");
     tool_test_text("code/a/user.c", "#include \"a.h\"\n");
     tool_test_text("tests/b/b.c", "int b;\n");

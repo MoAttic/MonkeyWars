@@ -3,6 +3,7 @@
  * layer labels audit, slice and permutation (cmake/test_layers.cmake and
  * tests/e2e/runner/CMakeLists.txt). Files under code/<subsys>/tests and tests/e2e/<suite> are
  * labelled unit and e2e by cmake/test_discovery.cmake, so they set none. Takes the checkout. */
+#include "qcommon/com_format.h"
 #include "test_check.h"
 
 #include <dirent.h>
@@ -42,7 +43,8 @@ static bool holds(const Names *names, const char *name) {
 
 static void add(Names *names, const char *name, size_t length) {
     Test_Check(names->count < MOST_NAMES && length < NAME_ROOM, "the names of one file fit");
-    (void)snprintf(names->items[names->count++], NAME_ROOM, "%.*s", (int)length, name);
+    Test_Check(Com_Format(names->items[names->count++], NAME_ROOM, "%.*s", (int)length, name),
+               "the text fits its buffer");
 }
 
 /** Adds group 1 of every match to names. */
@@ -57,7 +59,8 @@ static bool gates(const char *labels, size_t length) {
     static const char *const known[] = {"unit",  "iface", "install",    "image",
                                         "slice", "audit", "permutation"};
     char list[LABEL_ROOM * 4];
-    (void)snprintf(list, sizeof list, "%.*s", (int)length, labels);
+    Test_Check(Com_Format(list, sizeof list, "%.*s", (int)length, labels),
+               "the text fits its buffer");
     char *rest = nullptr;
     for (char *label = strtok_r(list, ";", &rest); label != nullptr;
          label = strtok_r(nullptr, ";", &rest))
@@ -81,7 +84,8 @@ static void label_targets(char *call) {
         const size_t length = strlen(target);
         char variable[NAME_ROOM] = "";
         if (length > 3 && strncmp(target, "${", 2) == 0 && target[length - 1] == '}')
-            (void)snprintf(variable, sizeof variable, "%.*s", (int)(length - 3), target + 2);
+            Test_Check(Com_Format(variable, sizeof variable, "%.*s", (int)(length - 3), target + 2),
+                       "the text fits its buffer");
         if (holds(&directory_variables, variable))
             for (int i = 0; i < tests.count; i++)
                 add(&labelled, tests.items[i], strlen(tests.items[i]));
@@ -161,7 +165,8 @@ static void walk(const char *folder) {
             continue;
         char path[PATH_ROOM];
         struct stat found;
-        (void)snprintf(path, sizeof path, "%s/%s", folder, entry->d_name);
+        Test_Check(Com_Format(path, sizeof path, "%s/%s", folder, entry->d_name),
+                   "the text fits its buffer");
         Test_Check(lstat(path, &found) == 0, path);
         if (S_ISDIR(found.st_mode))
             walk(path);

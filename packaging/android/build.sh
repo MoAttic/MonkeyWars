@@ -58,7 +58,7 @@ esac
 case "$version" in */*|*" "*) echo "--version must be a plain version string" >&2; exit 2 ;; esac
 key_dir=
 if [ "$sign" = release ]; then
-    key_dir=${RAGE_ANDROID_KEY_DIR:?--sign release needs RAGE_ANDROID_KEY_DIR (a directory fetched by tools/ci/android_signing.sh)}
+    key_dir=${RAGE_ANDROID_KEY_DIR:?--sign release needs RAGE_ANDROID_KEY_DIR (a directory fetched by tools/ci/android_signing.c)}
     for f in keystore.jks alias storepass keypass; do
         [ -s "$key_dir/$f" ] || { echo "release key file missing or empty: $f" >&2; exit 2; }
     done

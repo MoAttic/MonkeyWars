@@ -2,6 +2,7 @@
 /* The scene rules of scene_map: what a change picks, the refusals, the plan against earlier
  * captures, and that every file under code/ has a rule. The Host_Run linked here answers for git.
  * Takes a work folder and the source folder. */
+#include "qcommon/com_format.h"
 #include "tool_test.h"
 
 #include <ftw.h>
@@ -73,7 +74,7 @@ static void check_rules(void) {
     picks("weapon_00_warhammer\nweapon_04_shotgun\nweapon_08_freeze_gun\n",
           "code/game/src/WEAPONS/a.c\n");
     picks("",
-          "code/ui/tests/test_ui_text.c\ndocs/Building.md\ntools/capture/capture.sh\nREADME.md\n");
+          "code/ui/tests/test_ui_text.c\ndocs/Building.md\ntools/capture/capture.c\nREADME.md\n");
     tool_test_text("in", "code/unmapped/a.c\n");
     Test_Check(freopen("in", "r", stdin) != nullptr, "the path list opens");
     refuses("files", nullptr, nullptr);
@@ -116,7 +117,7 @@ static bool known_scene(const char *name) {
         /* The weapon scenes of the earlier captures carry no detail level in their names. */
         WEAPONS " weapon_09_flare_gun ";
     char spaced[NAME_ROOM + 2];
-    (void)snprintf(spaced, sizeof spaced, " %s ", name);
+    Test_Check(Com_Format(spaced, sizeof spaced, " %s ", name), "the text fits its buffer");
     return strstr(known, spaced) != nullptr;
 }
 
@@ -137,7 +138,7 @@ int main(int argc, char **argv) {
     char work[PATH_ROOM];
     char list[PATH_ROOM + 8];
     Test_Check(getcwd(work, sizeof work) != nullptr, "the work folder is named");
-    (void)snprintf(list, sizeof list, "%s/tracked", work);
+    Test_Check(Com_Format(list, sizeof list, "%s/tracked", work), "the text fits its buffer");
     check_rules();
     check_commands();
     Test_Check(chdir(argv[2]) == 0, "the source folder opens");
@@ -148,7 +149,8 @@ int main(int argc, char **argv) {
     Test_Check(status == 0, "every file under code/ has a rule");
     for (const char *line = all; *line != '\0'; line += strcspn(line, "\n") + 1) {
         char name[NAME_ROOM];
-        (void)snprintf(name, sizeof name, "%.*s", (int)strcspn(line, "\n"), line);
+        Test_Check(Com_Format(name, sizeof name, "%.*s", (int)strcspn(line, "\n"), line),
+                   "the text fits its buffer");
         Test_Check(known_scene(name), name);
     }
     return EXIT_SUCCESS;

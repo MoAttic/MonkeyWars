@@ -1,7 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* layer_audit over a written tree. The Host_Run linked here answers for git and ctest, so nothing
  * real runs. Takes a work folder. */
+#include "qcommon/com_format.h"
 #include "tool_test.h"
+#include <errno.h>
 
 #include <fnmatch.h>
 
@@ -32,7 +34,8 @@ bool Host_Run(char *const arguments[], FILE *out, FILE *errors) {
     for (int i = 0; i < MOST_TRACKED && files[i] != nullptr; i++)
         for (int wanted = 4; arguments[wanted] != nullptr; wanted++)
             if (fnmatch(arguments[wanted], files[i], 0) == 0) {
-                (void)fwrite(files[i], 1, strlen(files[i]) + 1, out);
+                Test_Check(fwrite(files[i], 1, strlen(files[i]) + 1, out) == (strlen(files[i]) + 1),
+                           "the bytes are written");
                 break;
             }
     return fflush(out) == 0;
@@ -52,9 +55,10 @@ static void forget(void) {
 }
 
 static void list_one(const char *name, const char *labels) {
-    (void)snprintf(listing, sizeof listing,
-                   "Test command: x\nWorking Directory: y\nLabels: %s\n  Test #1: %s\n", labels,
-                   name);
+    Test_Check(Com_Format(listing, sizeof listing,
+                          "Test command: x\nWorking Directory: y\nLabels: %s\n  Test #1: %s\n",
+                          labels, name),
+               "the text fits its buffer");
 }
 
 static const char *audit(const char *mode, const char *last, int *status) {
@@ -81,7 +85,8 @@ static const char hardware[] = "void f(void) { SDL_Init(SDL_INIT_VIDEO); }\n";
 
 static void reset(void) {
     forget();
-    (void)remove("tools/ci/mock-audit-allow.txt");
+    Test_Check(remove("tools/ci/mock-audit-allow.txt") == 0 || errno == ENOENT,
+               "the file is removed");
     track("tests/x/t.c", quiet_source);
     track("tests/x/CMakeLists.txt", quiet_cmake);
     list_one("fast_ok", "unit");
@@ -152,7 +157,8 @@ static void check_failures(void) {
 static void compiler(const char *id, const char *switches, const char *last, bool passes) {
     int status = 0;
     char line[64];
-    (void)snprintf(line, sizeof line, "set(CMAKE_C_COMPILER_ID \"%s\")\n", id);
+    Test_Check(Com_Format(line, sizeof line, "set(CMAKE_C_COMPILER_ID \"%s\")\n", id),
+               "the text fits its buffer");
     tool_test_text("build/CMakeFiles/3.0/CMakeCCompiler.cmake", line);
     tool_test_text("build/CMakeCache.txt", switches);
     (void)audit("compiler", last, &status);

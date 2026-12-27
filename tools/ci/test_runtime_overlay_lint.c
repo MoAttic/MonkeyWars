@@ -2,7 +2,9 @@
 /* runtime_overlay_lint over the fixtures of tests/runtime_overlay_lint and over written trees: the
  * clean fixture passes, each bad fixture fails on its own rule only. The Host_Run linked here
  * answers for git. Takes a work folder and the checkout. */
+#include "qcommon/com_format.h"
 #include "tool_test.h"
+#include <errno.h>
 
 #define main runtime_overlay_lint_main
 #include "runtime_overlay_lint.c"
@@ -46,8 +48,10 @@ static void check_fixtures(const char *checkout) {
     for (int rule = 1; rule <= 7; rule++) {
         char folder[PATH_ROOM];
         char own[PATH_ROOM];
-        (void)snprintf(folder, sizeof folder, FIXTURES "/l%d", rule);
-        (void)snprintf(own, sizeof own, "runtime-overlay-lint: L%d %s/", rule, folder);
+        Test_Check(Com_Format(folder, sizeof folder, FIXTURES "/l%d", rule),
+                   "the text fits its buffer");
+        Test_Check(Com_Format(own, sizeof own, "runtime-overlay-lint: L%d %s/", rule, folder),
+                   "the text fits its buffer");
         const char *text = lint(checkout, folder, FIXTURES "/wire_records.txt", &status);
         Test_Check(status == EXIT_FAILURE && strstr(text, own) != nullptr, own);
         for (const char *at = strstr(text, "runtime-overlay-lint: L"); at != nullptr;
@@ -76,7 +80,7 @@ static void check_tracked_scan(const char *work) {
     tool_test_folder("code/game");
     tool_test_text("tools/ci/wire_records.txt", "# none\n");
     tool_test_text("code/game/vu\xc3\xa9.c", "struct Loose {\n    unsigned char pad[4];\n};\n");
-    (void)remove("code/game/a.c");
+    Test_Check(remove("code/game/a.c") == 0 || errno == ENOENT, "the file is removed");
     /* A tracked file that is gone from the work tree does not stop the scan of the next one. */
     tracked_paths = "code/game/a.c\ncode/game/vu\xc3\xa9.c\n";
     refused(work, nullptr, nullptr, "L1 code/game/vu\xc3\xa9.c");
@@ -87,7 +91,8 @@ static void check_tracked_scan(const char *work) {
 int main(int argc, char **argv) {
     Test_Check(argc == 3, "a work folder and the checkout are given");
     tool_test_folder(argv[1]);
-    (void)snprintf(errors_path, sizeof errors_path, "%s/errors", argv[1]);
+    Test_Check(Com_Format(errors_path, sizeof errors_path, "%s/errors", argv[1]),
+               "the text fits its buffer");
     check_fixtures(argv[2]);
     Test_Check(chdir(argv[1]) == 0, "the work folder opens");
     check_written_tree(argv[1]);

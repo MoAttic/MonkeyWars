@@ -2,6 +2,8 @@
 #define _POSIX_C_SOURCE 200809L
 #include "host_run.h"
 
+#include <errno.h>
+#include <signal.h>
 #include <spawn.h>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -17,8 +19,13 @@ bool Host_Run(char *const arguments[], FILE *out, FILE *errors) {
     bool ran =
         !posix_spawn_file_actions_adddup2(&actions, fileno(out), STDOUT_FILENO) &&
         (!errors || !posix_spawn_file_actions_adddup2(&actions, fileno(errors), STDERR_FILENO)) &&
-        !posix_spawnp(&pid, arguments[0], &actions, NULL, arguments, environ) &&
-        waitpid(pid, &status, 0) == pid && WIFEXITED(status) && !WEXITSTATUS(status);
+        !posix_spawnp(&pid, arguments[0], &actions, NULL, arguments, environ);
+    if (ran) {
+        pid_t ended = waitpid(pid, &status, 0);
+        while (ended < 0 && errno == EINTR)
+            ended = waitpid(pid, &status, 0);
+        ran = ended == pid && WIFEXITED(status) && !WEXITSTATUS(status);
+    }
     (void)posix_spawn_file_actions_destroy(&actions);
     return ran;
 }
@@ -38,4 +45,30 @@ bool Host_Start(char *const arguments[], FILE *out) {
 bool Host_Wait(void) {
     int status = 0;
     return wait(&status) > 0;
+}
+
+long Host_Spawn(char *const arguments[], FILE *out) {
+    posix_spawn_file_actions_t actions;
+    if (posix_spawn_file_actions_init(&actions))
+        return -1;
+    pid_t pid = 0;
+    const bool started = !posix_spawn_file_actions_adddup2(&actions, fileno(out), STDOUT_FILENO) &&
+                         !posix_spawnp(&pid, arguments[0], &actions, NULL, arguments, environ);
+    (void)posix_spawn_file_actions_destroy(&actions);
+    return started ? (long)pid : -1;
+}
+
+int Host_Reap(long process) {
+    int status = 0;
+    if (waitpid((pid_t)process, &status, 0) != (pid_t)process)
+        return errno == EINTR ? -1 : 127;
+    return WIFEXITED(status) ? WEXITSTATUS(status) : 128 + WTERMSIG(status);
+}
+
+void Host_Stop(long process) {
+    (void)kill((pid_t)process, SIGTERM);
+}
+
+void Host_Replace(char *const arguments[]) {
+    (void)execv(arguments[0], arguments);
 }

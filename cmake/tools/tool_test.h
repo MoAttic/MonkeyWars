@@ -25,19 +25,27 @@ static inline void tool_test_folder(const char *path) {
     Test_Check(mkdir(path, 0700) == 0 || (stat(path, &found) == 0 && S_ISDIR(found.st_mode)), path);
 }
 
-/** Runs a tool's main with its error output in the file at path, which must not move with the tool,
- * and returns that text. The text lasts until the next call. */
+/** Runs a tool's main with one of its output streams in the file at path, which must not move with
+ * the tool, and fills text with what it wrote there. */
+static inline void tool_test_capture(int (*tool)(int, char **), int argc, char **argv,
+                                     const char *path, FILE *stream, char *text, size_t room,
+                                     int *status) {
+    Test_Check(fflush(stream) == 0, path);
+    const int kept = dup(fileno(stream));
+    FILE *file = fopen(path, "w+");
+    Test_Check(kept >= 0 && file != nullptr && dup2(fileno(file), fileno(stream)) >= 0, path);
+    *status = tool(argc, argv);
+    Test_Check(fflush(stream) == 0 && dup2(kept, fileno(stream)) >= 0 && close(kept) == 0, path);
+    Test_Check(fseek(file, 0, SEEK_SET) == 0, path);
+    text[fread(text, 1, room - 1, file)] = '\0';
+    Test_Check(fclose(file) == 0, path);
+}
+
+/** The error output of one run of a tool. The text lasts until the next call. */
 static inline const char *tool_test_errors(int (*tool)(int, char **), int argc, char **argv,
                                            const char *path, int *status) {
     static char text[8192];
-    const int kept = dup(STDERR_FILENO);
-    FILE *errors = fopen(path, "w+");
-    Test_Check(kept >= 0 && errors != nullptr && dup2(fileno(errors), STDERR_FILENO) >= 0, path);
-    *status = tool(argc, argv);
-    Test_Check(fflush(stderr) == 0 && dup2(kept, STDERR_FILENO) >= 0 && close(kept) == 0, path);
-    Test_Check(fseek(errors, 0, SEEK_SET) == 0, path);
-    text[fread(text, 1, sizeof text - 1, errors)] = '\0';
-    Test_Check(fclose(errors) == 0, path);
+    tool_test_capture(tool, argc, argv, path, stderr, text, sizeof text, status);
     return text;
 }
 #endif

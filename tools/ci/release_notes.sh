@@ -4,13 +4,12 @@
 #
 # Usage:
 #   release_notes.sh --repo DIR --release-dir DIR --tag TAG [--prev-tag TAG] [--summary TEXT] [--fallback-summary TEXT] [--out FILE]
-#   release_notes.sh --markdown --repo DIR --release-dir DIR --tag TAG [--prev-tag TAG] --yarax-receipt FILE --attestation-receipt FILE --shimmy-release BIN [--summary TEXT] [--fallback-summary TEXT] [--out FILE]
+#   release_notes.sh --markdown --repo DIR --release-dir DIR --tag TAG [--prev-tag TAG] --yarax-receipt FILE --attestation-receipt FILE --shimmy-release BIN --release-scan BIN [--summary TEXT] [--fallback-summary TEXT] [--out FILE]
 #   release_notes.sh --check FILE
 set -eu
 
 HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
 NAMES="$HERE/release_names.sh"
-SCAN="$HERE/release_scan.sh"
 BADGE="https://img.shields.io/badge/Clean-0_threats-2ea44f"
 SUMS="SHA256SUMS"
 MAX_LINES=30
@@ -569,6 +568,7 @@ markdown=0
 yarax_receipt=""
 attestation_receipt=""
 shimmy_release=""
+release_scan=""
 
 while [ "$#" -gt 0 ]; do
     case "$1" in
@@ -584,6 +584,7 @@ while [ "$#" -gt 0 ]; do
         --yarax-receipt) yarax_receipt=$2; shift 2 ;;
         --attestation-receipt) attestation_receipt=$2; shift 2 ;;
         --shimmy-release) shimmy_release=$2; shift 2 ;;
+        --release-scan) release_scan=$2; shift 2 ;;
         *) die "unknown option: $1" ;;
     esac
 done
@@ -651,8 +652,9 @@ if [ "$markdown" -eq 1 ]; then
     [ -n "$yarax_receipt" ] && [ -f "$yarax_receipt" ] || die "--markdown requires an existing --yarax-receipt FILE"
     [ -n "$attestation_receipt" ] && [ -f "$attestation_receipt" ] || die "--markdown requires an existing --attestation-receipt FILE"
     [ -n "$shimmy_release" ] || die "--markdown requires --shimmy-release BIN"
-    sh "$SCAN" verify yarax --release-dir "$rdir" --receipt "$yarax_receipt" --shimmy-release "$shimmy_release" || exit 1
-    sh "$SCAN" verify attestation --release-dir "$rdir" --receipt "$attestation_receipt" --shimmy-release "$shimmy_release" || exit 1
+    [ -n "$release_scan" ] || die "--markdown requires --release-scan BIN"
+    "$release_scan" verify yarax --release-dir "$rdir" --receipt "$yarax_receipt" --shimmy-release "$shimmy_release" || exit 1
+    "$release_scan" verify attestation --release-dir "$rdir" --receipt "$attestation_receipt" --shimmy-release "$shimmy_release" || exit 1
     # Validate every bullet against placeholders, markdown, and commit/card ID leaks before formatting Markdown.
     check_notes_file "$tmp_bullets"
     # The table holds file names as plain code, Clean badge images with no link around them and SHA-256 hashes.

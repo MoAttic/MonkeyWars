@@ -2,6 +2,7 @@
 /* The spec wiki: required pages, markdown bounds, banned characters, page links and the mirror
  * workflow. It reads the files of the checkout named by its one argument.
  * .github/workflows/wiki.yml builds it alone before a mirror. */
+#include "qcommon/com_format.h"
 #include "test_check.h"
 
 #include <ctype.h>
@@ -60,7 +61,8 @@ static void check_links(const char *path, const char *text) {
         if (length == 0 || name[length] != ')')
             continue;
         char page[PATH_ROOM];
-        (void)snprintf(page, sizeof page, "wiki/%.*s.md", (int)length, name);
+        Test_Check(Com_Format(page, sizeof page, "wiki/%.*s.md", (int)length, name),
+                   "the text fits its buffer");
         if (access(page, F_OK) != 0)
             bad(path, "links a missing page");
     }
@@ -99,7 +101,8 @@ static void check_pages(void) {
                                            "Source-Console-and-Loader"};
     for (size_t i = 0; i < sizeof required / sizeof required[0]; i++) {
         char path[PATH_ROOM];
-        (void)snprintf(path, sizeof path, "wiki/%s.md", required[i]);
+        Test_Check(Com_Format(path, sizeof path, "wiki/%s.md", required[i]),
+                   "the text fits its buffer");
         if (access(path, F_OK) != 0)
             bad(path, "is missing");
     }
@@ -111,7 +114,8 @@ static void check_pages(void) {
         if (entry->d_name[0] == '.' || length < 3 || strcmp(entry->d_name + length - 3, ".md") != 0)
             continue;
         char path[PATH_ROOM];
-        (void)snprintf(path, sizeof path, "wiki/%s", entry->d_name);
+        Test_Check(Com_Format(path, sizeof path, "wiki/%s", entry->d_name),
+                   "the text fits its buffer");
         check_page(path);
         size_t bytes = 0;
         const char *text = read_text(path, &bytes);

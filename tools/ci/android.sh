@@ -6,9 +6,9 @@
 # CI_ANDROID_ABIS: ABIs to build. Default carries both 64-bit and 32-bit Android (arm64-v8a, armeabi-v7a, x86_64, x86).
 #
 # A release tag build (RAGE_PACKAGE_VERSION set) is signed with the permanent release key, read from Secrets by
-# tools/ci/android_signing.sh into a 0700 directory that a trap wipes and deletes on every exit. It writes
+# tools/ci/android_signing.c into a 0700 directory that a trap wipes and deletes on every exit. It writes
 # the hosted installer MonkeyWars-$RAGE_PACKAGE_VERSION-android-universal.apk and SHA256SUMS, after zipalign -c -P 16
-# and apksigner verify. When Secrets explicitly holds no release key (exit 3 of android_signing.sh) the build is
+# and apksigner verify. When Secrets explicitly holds no release key (exit 3 of android_signing.c) the build is
 # MonkeyWars-VERSION-android-universal-testkey.apk instead: signed with a throwaway key, never named like a release
 # asset and never in SHA256SUMS, so no release step attaches it. Any other Secrets failure stops the build.
 # Without RAGE_PACKAGE_VERSION the build is the throwaway-key development APK named with the commit.
@@ -34,7 +34,7 @@ cleanup() {
     status=$?
     trap - EXIT
     if [ -n "$keydir" ]; then
-        sh tools/ci/android_signing.sh wipe "$keydir" || status=1
+        "$out/tools/android_signing" wipe "$keydir" || status=1
     fi
     exit "$status"
 }
@@ -54,6 +54,11 @@ install_sdk() {
 stage sdk install_sdk
 # The same Clang 23, lld 23 and llvm-ar 23 as Linux and Windows build Android against the NDK r29 sysroot.
 . tools/ci/require-llvm.sh
+mkdir -p "$out/tools"
+stage tools clang -std=c23 -D_XOPEN_SOURCE=700 -I cmake/tools -I code tools/ci/android_signing.c cmake/tools/host_run.c \
+    code/qcommon/com_json.c -lm -o "$out/tools/android_signing"
+stage tools clang -std=c23 -D_XOPEN_SOURCE=700 -I cmake/tools -I code tools/ci/android_apk.c cmake/tools/host_run.c \
+    -o "$out/tools/android_apk"
 stage apk-tests sh packaging/android/tests/run_tests.sh
 export ANDROID_NDK_HOME=$ANDROID_HOME/ndk/29.0.14206865
 bt=$ANDROID_HOME/build-tools/35.0.0
@@ -76,7 +81,7 @@ if [ -n "${RAGE_PACKAGE_VERSION:-}" ]; then
         keydir=$(mktemp -d -p "$CI_OUT" android-key.XXXXXX)
         chmod 700 "$keydir"
         key_status=0
-        stage key-fetch sh tools/ci/android_signing.sh fetch "$keydir" || key_status=$?
+        stage key-fetch "$out/tools/android_signing" fetch "$keydir" || key_status=$?
         case $key_status in
             0) sign=release ;;
             3)
@@ -103,7 +108,7 @@ else
 fi
 stage zipalign "$bt/zipalign" -c -P 16 4 "$final"
 if [ "$sign" = release ]; then
-    stage apksigner-verify sh tools/ci/android_apk.sh verify "$final"
+    stage apksigner-verify "$out/tools/android_apk" . verify "$final"
 else
     stage apksigner-verify "$bt/apksigner" verify --verbose --print-certs "$final"
 fi

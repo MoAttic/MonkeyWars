@@ -113,14 +113,14 @@ static int poisoned_console = -1;
 static void Poisoned_ShowLog(void) {
     if (poisoned_console < 0)
         return;
-    (void)fflush(stderr);
+    Test_Check(fflush(stderr) == 0, "the output is flushed");
     (void)dup2(poisoned_console, STDERR_FILENO);
     poisoned_console = -1;
     rewind(poisoned_log);
     char text[4096];
     size_t got = 0;
     while ((got = fread(text, 1, sizeof text, poisoned_log)) > 0)
-        (void)fwrite(text, 1, got, stderr);
+        Test_Check(fwrite(text, 1, got, stderr) == (got), "the bytes are written");
 }
 
 static void Poisoned_Path(char *path, size_t size, const char *folder, const char *matrix,

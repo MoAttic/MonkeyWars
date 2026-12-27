@@ -6,11 +6,11 @@ set -eu
 cd "$(dirname "$0")/../.."
 RAGE_DEPS_DIR=${RAGE_DEPS_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/rage-deps}
 export RAGE_DEPS_DIR
-tools/ci/format-check.sh
 [ ! -f tools/ci/match_markers.sh ] || sh tools/ci/match_markers.sh
 b=${CI_BUILD_DIR:-build/ci}
 cmake --preset linux-clang-debug -B "$b/unit" "-DRAGE_DEPS_DIR=$RAGE_DEPS_DIR" >/dev/null
 nice cmake --build "$b/unit" -j"$JOBS"
+"$b/unit/format_check" .
 "$b/unit/native_module_lint" .
 "$b/unit/runtime_overlay_lint" .
 "$b/unit/javadoc_lint" .

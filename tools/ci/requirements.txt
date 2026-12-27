@@ -149,9 +149,13 @@ android apt curl
 android apt unzip
 android apt default-jdk-headless
 android-package apt cmake
+android-package apt libc6-dev
+android-package apt libgcc-14-dev
 
 # The release workflow around the builds, and the wiki mirror.
 prepare apt cmake
+prepare apt libc6-dev
+prepare apt libgcc-14-dev
 prepare apt gh
 publish apt curl
 publish apt unzip

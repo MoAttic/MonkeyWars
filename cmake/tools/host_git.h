@@ -2,6 +2,7 @@
 /* What the host tools ask of git, all through Host_Run, so a unit test answers for it. */
 #ifndef HOST_GIT_H
 #define HOST_GIT_H
+#include "host_checked.h"
 #include "host_run.h"
 
 #include <stdlib.h>
@@ -24,7 +25,7 @@ static inline char *Host_Output(char *const arguments[], FILE *errors, size_t *l
         }
         *length = (size_t)size;
     }
-    (void)fclose(out);
+    Host_Require(fclose(out) == 0, "the file closes");
     return text;
 }
 
@@ -52,7 +53,7 @@ static inline char *Git_MergeBase(void) {
         base = Host_Output(before, ignored, &length);
     }
     if (ignored != nullptr)
-        (void)fclose(ignored);
+        Host_Require(fclose(ignored) == 0, "the file closes");
     free(trunk);
     return base;
 }
@@ -70,7 +71,7 @@ static inline char *Git_CommitsToCheck(const char *tool) {
     }
     base[strcspn(base, "\n")] = '\0';
     char range[256];
-    (void)snprintf(range, sizeof range, "%s..HEAD", base);
+    Host_Require(Com_Format(range, sizeof range, "%s..HEAD", base), "the text fits its buffer");
     free(base);
     size_t length = 0;
     char *const list[] = {(char *)"git", (char *)"rev-list", (char *)"--no-merges", range, nullptr};

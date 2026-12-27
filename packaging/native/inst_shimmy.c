@@ -52,7 +52,7 @@ const uint8_t *inst_shimmy_icon_png(size_t *size) {
 }
 
 const char *const inst_shimmy_preserved[] = {
-    "roms", "games", "overrides", "mods", "packs", "config", "saves", "logs",
+    "roms", "games", "overrides", "mods", "packs", "downloads", "config", "saves", "logs", "crashes",
 };
 const size_t inst_shimmy_preserved_count =
     sizeof inst_shimmy_preserved / sizeof inst_shimmy_preserved[0];
@@ -95,14 +95,15 @@ static bool write_file(const char *path, const uint8_t *bytes, size_t size, bool
         ok = false;
 #else
     (void)executable;
-    if (ok)
-        (void)remove(path); /* rename does not replace an existing file on Windows */
+    if (ok && remove(path) && errno != ENOENT) /* rename does not replace an existing file on Windows */
+        ok = false;
 #endif
     if (ok && rename(tmp, path))
         ok = false;
     if (!ok) {
-        (void)remove(tmp);
         snprintf(err, err_cap, "Cannot write %.400s: %.100s", path, strerror(errno));
+        if (remove(tmp) && errno != ENOENT)
+            fprintf(stderr, "installer: cannot delete %s: %s\n", tmp, strerror(errno));
     }
     return ok;
 }
@@ -137,9 +138,12 @@ static bool remove_superseded(const char *install_dir, char *err, size_t err_cap
         snprintf(err, err_cap, "Install folder path too long: %.400s", install_dir);
         return false;
     }
-    if (rmdir(path) && errno != ENOENT && errno != ENOTEMPTY && errno != EEXIST) {
-        snprintf(err, err_cap, "Cannot delete the old folder %.400s: %.100s", path, strerror(errno));
-        return false;
+    if (rmdir(path)) {
+        const bool kept = errno == ENOTEMPTY || errno == EEXIST; /* it holds a file of the player */
+        if (!kept && errno != ENOENT) {
+            snprintf(err, err_cap, "Cannot delete the old folder %.400s: %.100s", path, strerror(errno));
+            return false;
+        }
     }
     return true;
 }

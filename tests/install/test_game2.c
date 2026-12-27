@@ -2,6 +2,7 @@
 /* "BT = manifest only": the installer built from a second, fake game's manifest (game2/manifest.json.in) and
  * nothing else identifies, extracts and verifies that game's dump and refuses the first game's. */
 #include "../test_check.h"
+#include "../test_text.h"
 #include "assets/pack_pk3.h"
 #include "packaging/native/inst.h"
 #include <stdio.h>
@@ -13,7 +14,7 @@ static char user[INST_PATH];
 
 static InstRomClass load(const char *fixtures, const char *kind, InstRom *rom) {
     char path[INST_PATH];
-    snprintf(path, sizeof path, "%s/%s.z64", fixtures, kind);
+    Test_Text(path, sizeof path, "%s/%s.z64", fixtures, kind);
     return inst_rom_load(rom, &inst_game, path);
 }
 
@@ -30,11 +31,11 @@ int main(int argc, char **argv) {
     inst_rom_free(&rom);
     Test_Check(load(argv[1], "good", &rom) == INST_ROM_OTHER_GAME, "the first game's ROM is another game's");
     inst_rom_free(&rom);
-    snprintf(user, sizeof user, "%s/user", argv[2]);
+    Test_Text(user, sizeof user, "%s/user", argv[2]);
     Test_Check(!inst_user_prepare(user), "user tree");
     Test_Check(load(argv[1], "game2", &rom) == INST_ROM_SUPPORTED, "reload");
     char err[512] = "";
-    Test_Check(!inst_assets_extract(&inst_game, user, &rom, NULL, err, sizeof err), err);
+    Test_Check(!inst_assets_extract_pk3(&inst_game, user, &rom, NULL, NULL, NULL, NULL, 0, err, sizeof err), err);
     InstAssets a;
     Test_Check(inst_assets_check(&a, &inst_game, user, NULL) == INST_ASSETS_OK && !strcmp(a.dump->id, "fg-us") &&
                    strstr(a.cart, "/games/fakegame/fg-us.pk3"),

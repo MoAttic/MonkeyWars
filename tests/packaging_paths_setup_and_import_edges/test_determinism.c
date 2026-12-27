@@ -93,7 +93,7 @@ static void run(Transcript *t) {
     memset(&rom, t->poison, sizeof rom);
     CHECK(inst_rom_load(&rom, &game, path_of("%s/good.v64", t->root)) == INST_ROM_SUPPORTED);
     memset(err, t->poison, sizeof err);
-    const int extracted = inst_assets_extract(&game, user, &rom, NULL, err, sizeof err);
+    const int extracted = inst_assets_extract_pk3(&game, user, &rom, NULL, NULL, NULL, NULL, 0, err, sizeof err);
     note(t, "extract", extracted, extracted ? err : "");
 
     static const InstPackSlice slices[] = {

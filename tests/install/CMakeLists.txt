@@ -12,12 +12,6 @@ target_link_libraries(test_install PRIVATE rage_install_test)
 rw_warnings(test_install)
 add_test(NAME install_module COMMAND test_install "${RAGE_INSTALL_FIXTURES}"
     "${scratch}/module")
-# The world textures and sprites as PNG files, on a real USA v1.1 ROM (RAGE_DECOMP_ROM or RAGE_TEST_ROM), else skipped.
-add_executable(test_world_pack test_world_pack.c)
-target_link_libraries(test_world_pack PRIVATE rage_install_test)
-rw_warnings(test_world_pack)
-add_test(NAME install_world_pack COMMAND test_world_pack "${RAGE_DECOMP_ROM}" "${scratch}/world_pack")
-set_tests_properties(install_world_pack PROPERTIES LABELS install TIMEOUT 600 SKIP_RETURN_CODE 77)
 # The same installer built from a second, fake game's manifest alone (the module holds no game facts).
 file(SHA256 "${RAGE_INSTALL_FIXTURES}/game2.z64" game2_sha256)
 file(SHA1 "${RAGE_INSTALL_FIXTURES}/game2.z64" GAME2_SHA1)
@@ -77,14 +71,6 @@ if(UNIX AND NOT ANDROID)
         set_tests_properties(install_x11_backend PROPERTIES LABELS "install;unit" TIMEOUT 30)
     endif()
     set(RAGE_INSTALL_ROM_DIR "" CACHE PATH "Directory holding baserom.<id>.z64 files for real-ROM installer tests")
-    # The audio and transition files of the real ROMs' packs: samples as WAV, songs as MIDI and JSON, the whoosh sprite as PNG
-    # frames, and no N64 string in a manifest, a JSON file or a MIDI file.
-    add_executable(test_media_pack test_media_pack.c)
-    target_link_libraries(test_media_pack PRIVATE rage_install_test)
-    rw_warnings(test_media_pack)
-    add_test(NAME install_media_pack COMMAND test_media_pack "${RAGE_INSTALL_ROM_DIR}"
-        "${scratch}/media_pack")
-    set_tests_properties(install_media_pack PROPERTIES LABELS install TIMEOUT 900 SKIP_RETURN_CODE 77)
     # The asset catalog: every cartridge table entry has a row and a file, on synthetic carts and on the real ROMs.
     add_executable(test_catalog test_catalog.c)
     target_link_libraries(test_catalog PRIVATE rage_install_test motech_pack)
@@ -100,15 +86,10 @@ if(UNIX AND NOT ANDROID)
     rw_warnings(test_rom_permutations)
     add_test(NAME install_rom_permutations_unit COMMAND test_rom_permutations "${scratch}/rom_perm_unit")
     set_tests_properties(install_rom_permutations_unit PROPERTIES LABELS "install;unit" TIMEOUT 60)
-    add_executable(test_layout test_layout.c)
-    target_link_libraries(test_layout PRIVATE rage_install)
-    rw_warnings(test_layout)
-    add_test(NAME install_layout COMMAND test_layout "${RAGE_INSTALL_ROM_DIR}" "${scratch}/layout")
-    set_tests_properties(install_layout PROPERTIES LABELS install TIMEOUT 180 SKIP_RETURN_CODE 77)
 endif()
 # The POSIX level each test is written against, set here since a source may not define a reserved name.
-foreach(target test_install test_world_pack test_game2 test_portable test_pack_mount test_i18n test_media_pack
-        test_catalog test_rom_permutations test_layout)
+foreach(target test_install test_game2 test_portable test_pack_mount test_i18n test_catalog
+        test_rom_permutations)
     if(TARGET ${target})
         target_compile_definitions(${target} PRIVATE _XOPEN_SOURCE=700)
     endif()

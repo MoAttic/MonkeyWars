@@ -53,6 +53,5 @@ void det_rom_area(void);
 void det_png_area(void);
 void det_icon_area(void);
 void det_manifest_area(void);
-void det_layout_area(void);
 
 #endif

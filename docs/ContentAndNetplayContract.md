@@ -98,8 +98,9 @@ because the numbers depend on the packs that are mounted.
 
 ## Downloads
 
-Only a modpak may travel. A rompack holds the files of a game cartridge, so no server may send one and no client may take
-one. The player is told to put an own ROM of that game in `roms/`. `Com_ContentMayTransfer` is this rule.
+Only a modpak may travel. A rompack is made from a cartridge or disc of the player, so no server may send one and no
+client may take one. The player is told to put an own ROM or disc image of that game in `roms/`.
+`Com_ContentMayTransfer` is this rule.
 
 A downloaded modpak goes to `downloads/` and only after the player agrees. It is mounted for the match that asked for it and
 never by itself. A download never writes to `games/`, `packs/` or `mods/`.

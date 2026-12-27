@@ -274,6 +274,11 @@
         "path": "{data}/mods"
       }
     ],
+    "packs": [
+      {
+        "path": "{data}/packs"
+      }
+    ],
     "data": [
       {
         "path": "{data}"
@@ -286,6 +291,12 @@
       "label": "Open Mods Folder",
       "help": "Opens your MonkeyWars mods directory.",
       "open": "mods"
+    },
+    {
+      "id": "packs",
+      "label": "Open Packs Folder",
+      "help": "Opens your MonkeyWars rompacks and modpaks directory.",
+      "open": "packs"
     },
     {
       "id": "logs",

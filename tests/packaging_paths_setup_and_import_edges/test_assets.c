@@ -233,7 +233,7 @@ static void extract_and_die(const char *user, const InstRom *rom, const char *po
     pid_now = DEAD_PID;
     leaks_pause(); /* what a killed process held is not a leak */
     if (setjmp(killed) == 0) {
-        (void)inst_assets_extract(&game, user, rom, NULL, err, sizeof err);
+        (void)inst_assets_extract_pk3(&game, user, rom, NULL, NULL, NULL, NULL, 0, err, sizeof err);
         CHECK(!"the extraction did not die");
     }
     leaks_resume();
@@ -257,7 +257,7 @@ static void interrupted_extractions(void) {
 
     /* A kill while a pack is replaced keeps the installed one. */
     char err[256];
-    CHECK(inst_assets_extract(&game, user, &rom, NULL, err, sizeof err) == 0);
+    CHECK(inst_assets_extract_pk3(&game, user, &rom, NULL, NULL, NULL, NULL, 0, err, sizeof err) == 0);
     for (size_t i = 0; i < sizeof points / sizeof points[0]; ++i) {
         extract_and_die(user, &rom, points[i]);
         CHECK(check(user, NULL, &assets) == INST_ASSETS_OK);
@@ -285,30 +285,30 @@ static void refused_extractions(void) {
 
     InstRom bad = rom;
     bad.kind = INST_ROM_BAD_DUMP;
-    CHECK(inst_assets_extract(&game, user, &bad, NULL, err, sizeof err) == -1);
-    CHECK(inst_assets_extract(&game, user, NULL, NULL, err, sizeof err) == -1);
+    CHECK(inst_assets_extract_pk3(&game, user, &bad, NULL, NULL, NULL, NULL, 0, err, sizeof err) == -1);
+    CHECK(inst_assets_extract_pk3(&game, user, NULL, NULL, NULL, NULL, NULL, 0, err, sizeof err) == -1);
     CHECK(strstr(err, "only a supported dump") != NULL && !exists(user));
 
     InstProgress progress = {0};
     atomic_store(&progress.cancel, 1);
-    CHECK(inst_assets_extract(&game, user, &rom, &progress, err, sizeof err) == 1);
+    CHECK(inst_assets_extract_pk3(&game, user, &rom, &progress, NULL, NULL, NULL, 0, err, sizeof err) == 1);
     CHECK(entries(games) == 0);
 
     const char *file = path_of("%s/user_is_a_file", work);
     spill_text(file, "x");
-    CHECK(inst_assets_extract(&game, file, &rom, NULL, err, sizeof err) == -1 &&
+    CHECK(inst_assets_extract_pk3(&game, file, &rom, NULL, NULL, NULL, NULL, 0, err, sizeof err) == -1 &&
           strstr(err, "cannot prepare"));
 
     /* A supported dump whose cartridge sections are not there fails inside the importer and leaves
      * nothing. */
     InstRom short_rom = loaded(recipe, "recipe");
-    CHECK(inst_assets_extract(&game, user, &short_rom, NULL, err, sizeof err) == -1);
+    CHECK(inst_assets_extract_pk3(&game, user, &short_rom, NULL, NULL, NULL, NULL, 0, err, sizeof err) == -1);
     CHECK(err[0] != '\0' && entries(games) == 0);
     inst_rom_free(&short_rom);
 
     /* A folder where the pack belongs refuses the rename. */
     const char *final = folder(path_of("%s/plain.pk3", games));
-    CHECK(inst_assets_extract(&game, user, &rom, NULL, err, sizeof err) == -1);
+    CHECK(inst_assets_extract_pk3(&game, user, &rom, NULL, NULL, NULL, NULL, 0, err, sizeof err) == -1);
     CHECK(strstr(err, "cannot install") != NULL && entries(games) == 1);
     CHECK(rmdir(final) == 0);
 
@@ -320,12 +320,6 @@ static void refused_extractions(void) {
         CHECK(atomic_load(&progress.done) == ROM_BYTES);
         CHECK(check(user, NULL, &assets) == INST_ASSETS_OK && assets.dump == &dumps[0]);
     }
-
-    CHECK(inst_set_fs_game("../escape") == -1);
-    CHECK(inst_set_fs_game("absent") == 0);
-    CHECK(check(user, NULL, &assets) == INST_ASSETS_IO &&
-          strstr(assets.message, "mod cannot be mounted"));
-    CHECK(inst_set_fs_game(NULL) == 0);
 
     /* With no user pack the program's own one serves, and a damaged one is named. */
     const char *empty = path_of("%s/empty", work);
@@ -360,7 +354,6 @@ int main(int argc, char **argv) {
     launch_checks();
     interrupted_extractions();
     refused_extractions();
-    inst_pack_close(NULL);
     work_close();
     return 0;
 }

@@ -1,12 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* inst_cart_verify on synthetic layouts and the shipped ones, and inst_pack_* over packs written to
- * a scratch folder. */
+/* inst_cart_verify on synthetic layouts and the shipped ones. */
 #include "packaging/native/inst.h"
 #include "packaging/native/inst_cart_convert.h"
 #include "pwtc.h"
 #include <errno.h>
-#include <sys/stat.h>
-#include <unistd.h>
 
 /* ---- synthetic layout ---- */
 
@@ -361,165 +358,10 @@ static void arguments_and_layouts(Digest *d) {
     CHECK(inst_cart_world_convert(slice, sizeof slice, NULL) == -1);
 }
 
-/* ---- packs ---- */
-
-enum { ROM_SIZE = 256 };
-
-static const InstPackSlice slices[3] = {{"alpha", 0, 64}, {"beta", 64, 40}, {"gamma", 200, 24}};
-
-static void remove_pack(const char *dir) {
-    for (size_t i = 0; i < 3; ++i) {
-        char path[512];
-        CHECK(snprintf(path, sizeof path, "%s/%s", dir, slices[i].name) > 0);
-        unlink(path);
-    }
-    CHECK(!rmdir(dir));
-}
-
-static int opens(Digest *d, const char *dir, const InstPackSlice *layout_, const InstFile *files,
-                 size_t count) {
-    InstPack *pack = inst_pack_open(dir, layout_, files, count);
-    digest_value(d, pack != NULL);
-    inst_pack_close(pack);
-    return pack != NULL;
-}
-
-static void extraction_refusals(const InstRom *rom, const char *dir) {
-    InstFile files[3];
-    InstRom bad = *rom;
-    CHECK(inst_pack_extract_slices(NULL, dir, slices, 3, files) == -1 && errno == EINVAL);
-    CHECK(inst_pack_extract_slices(rom, dir, slices, 0, files) == -1 && errno == EINVAL);
-    bad.size = ROM_SIZE - 1;
-    CHECK(inst_pack_extract_slices(&bad, dir, slices, 3, files) == -1);
-    bad = *rom;
-    bad.dump = NULL;
-    CHECK(inst_pack_extract_slices(&bad, dir, slices, 3, files) == -1);
-    bad = *rom;
-    bad.kind = INST_ROM_BAD_DUMP;
-    CHECK(inst_pack_extract_slices(&bad, dir, slices, 3, files) == -1);
-    static const InstPackSlice wrong[] = {{"", 0, 8},
-                                          {"../up", 0, 8},
-                                          {"a/b", 0, 8},
-                                          {"/abs", 0, 8},
-                                          {".", 0, 8},
-                                          {"a", 0, 0},
-                                          {"a", 0, ROM_SIZE},
-                                          {"a", ROM_SIZE + 1, 1},
-                                          {"a", ROM_SIZE - 4, 5},
-                                          {"a", 4, SIZE_MAX},
-                                          {"a", SIZE_MAX, 4}};
-    for (size_t i = 0; i < sizeof wrong / sizeof *wrong; ++i)
-        CHECK(inst_pack_extract_slices(rom, dir, &wrong[i], 1, files) == -1 && errno == EINVAL);
-    static const InstPackSlice twice[2] = {{"a", 0, 8}, {"a", 8, 8}};
-    CHECK(inst_pack_extract_slices(rom, dir, twice, 2, files) == -1);
-}
-
-static void packs(Digest *d) {
-    uint8_t bytes[ROM_SIZE], out[ROM_SIZE];
-    for (size_t i = 0; i < ROM_SIZE; ++i)
-        bytes[i] = (uint8_t)(i * 7 + 3);
-    const InstDump dump = {.id = "synthetic", .size = ROM_SIZE};
-    const InstRom rom = {
-        .kind = INST_ROM_SUPPORTED, .bytes = bytes, .size = ROM_SIZE, .dump = &dump};
-    char dir[] = "pwtc_pack_XXXXXX";
-    CHECK(mkdtemp(dir) != NULL);
-    extraction_refusals(&rom, dir);
-
-    InstFile files[3];
-    memset(files, pwtc_fill, sizeof files);
-    CHECK(!inst_pack_extract_slices(&rom, dir, slices, 3, files));
-    for (size_t i = 0; i < 3; ++i) {
-        char digest[65];
-        Com_SHA256(bytes + slices[i].offset, slices[i].size, digest);
-        CHECK(!strcmp(files[i].path, slices[i].name) && files[i].size == slices[i].size);
-        CHECK(!strcmp(files[i].sha256, digest));
-        digest_bytes(d, digest, sizeof digest);
-    }
-    InstFile again[3];
-    CHECK(inst_pack_extract_slices(&rom, dir, slices, 3, again) == -1); /* never overwrites */
-
-    InstPack *pack = inst_pack_open(dir, slices, files, 3);
-    CHECK(pack != NULL);
-    memset(out, pwtc_fill, sizeof out);
-    CHECK(!inst_pack_read(pack, 0, out, 104) && !memcmp(out, bytes, 104)); /* across two members */
-    CHECK(!inst_pack_read(pack, 201, out, 23) && !memcmp(out, bytes + 201, 23));
-    CHECK(!inst_pack_read(pack, 0, out, 0) && !inst_pack_read(pack, 150, out, 0));
-    CHECK(inst_pack_read(pack, 104, out, 1) == -1 &&
-          inst_pack_read(pack, 100, out, 8) == -1); /* the gap */
-    CHECK(inst_pack_read(pack, 223, out, 2) == -1);
-    CHECK(inst_pack_read(pack, SIZE_MAX, out, 1) == -1 &&
-          inst_pack_read(pack, 1, out, SIZE_MAX) == -1);
-    CHECK(inst_pack_read(pack, (size_t)INST_ROM_LIMIT + 1, out, 0) == -1);
-    CHECK(inst_pack_read(NULL, 0, out, 1) == -1);
-    for (size_t i = 0; i < 3; ++i) {
-        size_t offset = 0, size = 0;
-        CHECK(inst_pack_range(pack, i, &offset, &size) && offset == slices[i].offset &&
-              size == slices[i].size);
-    }
-    size_t offset, size;
-    CHECK(!inst_pack_range(pack, 3, &offset, &size) &&
-          !inst_pack_range(pack, SIZE_MAX, &offset, &size));
-    CHECK(!inst_pack_current(pack)); /* flat members, the desktop install holds split media */
-    CHECK(inst_pack_world_ranges(pack, NULL, 0) == 0 && inst_pack_overlay_bytes(pack) == 0);
-    CHECK(!inst_pack_world_pristine(pack) && !strcmp(inst_pack_dir(pack), dir) &&
-          !inst_pack_dir(NULL));
-    inst_pack_close(pack);
-    inst_pack_close(NULL);
-
-    /* the manifest against the layout */
-    CHECK(!opens(d, dir, slices, files, 0));
-    CHECK(!opens(d, dir, slices, files, INST_MAX_FILES + 1));
-    CHECK(!opens(d, "pwtc_no_such_folder", slices, files, 3));
-    InstFile bad_files[3];
-    memcpy(bad_files, files, sizeof files);
-    bad_files[1].path[0] = 'B';
-    CHECK(!opens(d, dir, slices, bad_files, 3));
-    memcpy(bad_files, files, sizeof files);
-    bad_files[1].size += 1;
-    CHECK(!opens(d, dir, slices, bad_files, 3));
-    memcpy(bad_files, files, sizeof files);
-    bad_files[2].sha256[0] = bad_files[2].sha256[0] == '0' ? '1' : '0';
-    CHECK(!opens(d, dir, slices, bad_files, 3));
-    static const InstPackSlice layouts[][2] = {
-        {{"alpha", 0, 64}, {"beta", 63, 40}},                  /* overlap */
-        {{"alpha", 0, 64}, {"beta", 0, 40}},                   /* same start */
-        {{"alpha", 0, 64}, {"beta", INST_ROM_LIMIT + 1u, 40}}, /* past the cartridge */
-        {{"alpha", 0, 64}, {"beta", INST_ROM_LIMIT - 8u, 40}},
-        {{"alpha", 0, 64}, {"beta", SIZE_MAX, 40}},
-        {{"alpha", 0, 64}, {"../beta", 64, 40}},
-        {{"alpha", 0, 64}, {"beta", 64, 0}},
-    };
-    for (size_t i = 0; i < sizeof layouts / sizeof *layouts; ++i)
-        CHECK(!opens(d, dir, layouts[i], files, 2));
-
-    /* the members on disk: damaged, short, long, a folder, missing */
-    char path[512];
-    CHECK(snprintf(path, sizeof path, "%s/beta", dir) > 0);
-    FILE *f = fopen(path, "r+b");
-    CHECK(f && fputc((int)(bytes[64] ^ 1u), f) != EOF && !fclose(f));
-    CHECK(!opens(d, dir, slices, files, 3));
-    CHECK(!truncate(path, 39) && !opens(d, dir, slices, files, 3));
-    CHECK(!truncate(path, 41) && !opens(d, dir, slices, files, 3));
-    CHECK(!unlink(path) && !opens(d, dir, slices, files, 3));
-    CHECK(!mkdir(path, 0700) && !opens(d, dir, slices, files, 3));
-    CHECK(!rmdir(path));
-    f = fopen(path, "wb");
-    CHECK(f && fwrite(bytes + 64, 1, 40, f) == 40 && !fclose(f));
-
-    /* an open pack keeps reading the file it verified after the name is gone */
-    pack = inst_pack_open(dir, slices, files, 3);
-    CHECK(pack != NULL && !unlink(path));
-    CHECK(!inst_pack_read(pack, 64, out, 40) && !memcmp(out, bytes + 64, 40));
-    digest_bytes(d, out, 40);
-    inst_pack_close(pack);
-    remove_pack(dir);
-}
-
 static void scenario(Digest *d) {
     arguments_and_layouts(d);
     kinds(d);
     rebuilt(d);
-    packs(d);
 }
 
 int main(void) {

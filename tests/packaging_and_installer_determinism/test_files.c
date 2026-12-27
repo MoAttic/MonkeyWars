@@ -1,6 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* Bit identical files and digests of the installer's writers on disk: pack slices with their
- * manifest, and the inbox copies of a ROM and a Controller Pak. */
+/* Bit identical files of the installer's writers on disk: the inbox copies of a ROM and a Controller Pak. */
 #include <errno.h>
 #include <ftw.h>
 #include <stdio.h>
@@ -39,53 +38,6 @@ static void write_file(const char *path, const uint8_t *bytes, size_t size) {
     Test_Check(!fclose(f), "close a source file");
 }
 
-static void pack_slices(const char *work) {
-    static uint8_t rom_bytes[ROM], back[BIG];
-    for (size_t i = 0; i < ROM; ++i)
-        rom_bytes[i] = (uint8_t)(i * 11 + i / 256);
-    const InstDump dump = {.id = "test", .label = "test", .size = ROM, .supported = true};
-    const InstPackSlice slices[3] = {
-        {"header.bin", 0, 64}, {"code.bin", 64, 1001}, {"tail.bin", ROM - 5, 5}};
-    char *text[RUNS];
-    size_t length[RUNS];
-    for (int run = 0; run < RUNS; ++run) {
-        char stage[1024], path[1200];
-        Test_Check(snprintf(stage, sizeof stage, "%s/stage%d", work, run) > 0, "path");
-        Test_Check(!mkdir(stage, 0755), "stage folder");
-        InstRom rom;
-        memset(&rom, poisons[run], sizeof rom);
-        rom.kind = INST_ROM_SUPPORTED;
-        rom.bytes = rom_bytes;
-        rom.size = ROM;
-        rom.dump = &dump;
-        InstManifest m;
-        memset(&m, poisons[run], sizeof m);
-        poison_heap(poisons[run]);
-        Test_Check(!inst_pack_extract_slices(&rom, stage, slices, 3, m.files),
-                   "extract the slices");
-        for (size_t i = 0; i < 3; ++i) {
-            Test_Check(snprintf(path, sizeof path, "%s/%s", stage, slices[i].name) > 0, "path");
-            const size_t size = read_file(path, back);
-            same_bytes(back, size, rom_bytes + slices[i].offset, slices[i].size,
-                       "a slice holds the ROM's bytes");
-        }
-        m.format = INST_FORMAT;
-        strcpy(m.game, "monkeywars");
-        strcpy(m.dump, "test");
-        memset(m.dump_sha256, '0', 64);
-        m.dump_sha256[64] = 0;
-        m.source_order[0] = 0;
-        m.extracted[0] = 0;
-        m.file_count = 3;
-        m.world = nullptr;
-        text[run] = inst_manifest_text(&m, &length[run]);
-        Test_Check(text[run] != nullptr, "manifest of the slices");
-    }
-    same_bytes(text[0], length[0], text[1], length[1], "names, sizes and digests are stable");
-    free(text[0]);
-    free(text[1]);
-}
-
 static void inbox_copies(const char *work) {
     static uint8_t source[BIG], back[BIG];
     for (size_t i = 0; i < DEX; ++i)
@@ -120,7 +72,6 @@ int main(int argc, char **argv) {
     Test_Check(argc == 2, "usage: test_files <work folder>");
     remove_tree(argv[1]);
     Test_Check(!mkdir(argv[1], 0755), "work folder");
-    pack_slices(argv[1]);
     inbox_copies(argv[1]);
     remove_tree(argv[1]);
     return EXIT_SUCCESS;

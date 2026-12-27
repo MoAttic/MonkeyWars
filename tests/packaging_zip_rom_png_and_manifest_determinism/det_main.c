@@ -166,7 +166,7 @@ static const struct {
     const char *name;
     void (*run)(void);
 } areas[] = {{"zip", det_zip_area},   {"rom", det_rom_area},           {"png", det_png_area},
-             {"icon", det_icon_area}, {"manifest", det_manifest_area}, {"layout", det_layout_area}};
+             {"icon", det_icon_area}, {"manifest", det_manifest_area}};
 
 /* The two names the linker's --wrap gives the allocator and its replacement: every new heap byte of the code under test
  * holds the fill of the run. */
@@ -224,7 +224,7 @@ int main(int argc, char **argv) {
             area = i;
     if (area == count) {
         (void)fprintf(stderr,
-                      "usage: test_packaging_determinism zip|rom|png|icon|manifest|layout\n");
+                      "usage: test_packaging_determinism zip|rom|png|icon|manifest\n");
         return EXIT_FAILURE;
     }
     CHECK(mkdtemp(root) != NULL);

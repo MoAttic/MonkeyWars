@@ -61,7 +61,8 @@ static int import_rom(const char *rom_path, const char *user)
     if (inst_rom_load(&rom, &inst_game, rom_path) != INST_ROM_SUPPORTED) {
         return fail("the ROM is not a supported dump");
     }
-    const int extracted = inst_assets_extract(&inst_game, user, &rom, nullptr, err, sizeof err);
+    const int extracted =
+        inst_assets_extract_pk3(&inst_game, user, &rom, nullptr, nullptr, nullptr, nullptr, 0, err, sizeof err);
     inst_rom_free(&rom);
     if (extracted != 0) {
         (void)fprintf(stderr, "boot_pack: the import failed: %s\n", err);

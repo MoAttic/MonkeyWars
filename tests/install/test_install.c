@@ -3,16 +3,15 @@
  * the generated fixtures (tests/install/make_fixtures.c) and the fixture dump rows of the test variant.
  */
 #include "../test_check.h"
+#include "../test_text.h"
 #include "qcommon/com_sha256.h"
 #include "packaging/native/inst.h"
-#include "packaging/native/inst_cart_convert.h"
 #include "packaging/native/inst_cart_plan.h"
 #include "packaging/native/inst_icon.h"
-#include "packaging/native/inst_layout.h"
 #include "packaging/native/inst_shimmy.h"
 #include "shimmy/desktop.h"
+#include "shimmy/uninstall.h"
 #include "packaging/native/inst_sha1.h"
-#include "packaging/native/inst_texture.h"
 #include "packaging/native/inst_sprite.h"
 #include "packaging/native/inst_version.h"
 #include "packaging/native/inst_title.h"
@@ -61,7 +60,7 @@ static void spit(const char *file, const char *text) {
 
 static InstRomClass load(const char *kind, InstRom *rom) {
     char name[64];
-    snprintf(name, sizeof name, "%s.z64", kind);
+    Test_Text(name, sizeof name, "%s.z64", kind);
     return inst_rom_load(rom, &inst_game, path(fixtures, name));
 }
 
@@ -236,448 +235,6 @@ static void sha256_in_parts(void) {
     Test_Check(strcmp(digest, whole) == 0, "SHA-256 a byte at a time equals one pass");
 }
 
-static void menu_dword(uint8_t *field, uint32_t value);
-static uint32_t get_be32_test(const uint8_t *p);
-
-static size_t fixture_pack(uint8_t *out, const uint8_t *const *sections, const size_t *sizes, size_t count) {
-    size_t at = 4 * (count + 2);
-    menu_dword(out, (uint32_t)count);
-    for (size_t i = 0; i < count; ++i) {
-        menu_dword(out + 4 + 4 * i, (uint32_t)at);
-        memcpy(out + at, sections[i], sizes[i]);
-        at += sizes[i];
-    }
-    menu_dword(out + 4 + 4 * count, (uint32_t)at);
-    return at;
-}
-
-static size_t fixture_rnc_store(uint8_t *out, const uint8_t *data, size_t size) {
-    uint8_t *p = out + 18, *container = NULL;
-    int left = 0;
-    for (size_t i = 0; i < size + 2; ++i) {
-        if (!left) {
-            container = p++;
-            *container = 0;
-            left = 8;
-        }
-        --left;
-        if (i >= 2) *p++ = data[i - 2];
-    }
-    memcpy(out, "RNC\x02", 4);
-    menu_dword(out + 4, (uint32_t)size);
-    const size_t packed = (size_t)(p - out - 18);
-    menu_dword(out + 8, (uint32_t)packed);
-    const uint16_t crc_out = inst_rnc_crc16(data, size), crc_in = inst_rnc_crc16(out + 18, packed);
-    out[12] = (uint8_t)(crc_out >> 8U);
-    out[13] = (uint8_t)crc_out;
-    out[14] = (uint8_t)(crc_in >> 8U);
-    out[15] = (uint8_t)crc_in;
-    out[16] = out[17] = 0;
-    return (size_t)(p - out);
-}
-
-static void fixture_u16(uint8_t *p, uint16_t v) {
-    p[0] = (uint8_t)(v >> 8U);
-    p[1] = (uint8_t)v;
-}
-
-static size_t fixture_empty_dir(uint8_t *out) {
-    menu_dword(out, 0);
-    menu_dword(out + 4, 8);
-    return 8;
-}
-
-static size_t fixture_empty_leaf(uint8_t *out, uint32_t stride) {
-    menu_dword(out, stride);
-    menu_dword(out + 4, 0);
-    return 8;
-}
-
-static size_t fixture_type_size(const InstCartLayout *layout, const char *name) {
-    for (uint16_t i = 0; i < layout->type_count; ++i)
-        if (!strcmp(layout->types[i].name, name))
-            return inst_cart_type_size(layout, i);
-    return 0;
-}
-
-static size_t fixture_rnc_group(uint8_t *out, uint8_t *body, size_t body_sz) {
-    return fixture_rnc_store(out, body, body_sz);
-}
-
-/* Minimal valid UI, audio (pcm16 + adpcm + required cues/track), and world passing native world conversion. */
-static void fixture_media(uint8_t *bytes) {
-    /* 1. UI archive at 0x200000: 16-bit 2x1 texture at 0x200070 = 0x1234abcd. */
-    uint8_t *ui = bytes + 0x200000;
-    memset(ui, 0, 128);
-    menu_dword(ui, 84);
-    menu_dword(ui + 4, 28);
-    menu_dword(ui + 64, 112);
-    menu_dword(ui + 68, 16);
-    ui[84 + 9] = 16;
-    ui[84 + 11] = 2;
-    ui[84 + 13] = 1;
-    menu_dword(ui + 112, 0x1234abcd);
-
-    /* 2. Audio slice at 0x28b244: control (2 files: pcm16 + adpcm), samples, cue bank (5 required cues + track 52). */
-    const uint32_t audio_base = 0x28b244;
-    uint8_t *audio = bytes + audio_base;
-    memset(audio, 0, 4096);
-    const uint32_t ctl_off = 32, samples_off = 320, bank_off = 352;
-    menu_dword(audio, audio_base + ctl_off);
-    menu_dword(audio + 4, audio_base + samples_off);
-    menu_dword(audio + 8, audio_base + samples_off);
-    menu_dword(audio + 12, audio_base + bank_off);
-    menu_dword(audio + 16, audio_base + bank_off);
-    uint8_t *ctl = audio + ctl_off;
-    menu_dword(ctl, 3);
-    menu_dword(ctl + 4, 128); /* file 0: the music instrument bank, which takes ADPCM sounds only */
-    menu_dword(ctl + 12, 128); /* file 1: the sound player's font, the same adpcm records */
-    menu_dword(ctl + 20, 24);  /* file 2: pcm16 */
-    menu_dword(ctl + 180, 264);     /* the adpcm sound's envelope, all zero */
-    menu_dword(ctl + 180 + 4, 280); /* and its keymap, all zero */
-    ctl[24 + 3] = 1;
-    menu_dword(ctl + 24 + 4, 40);
-    ctl[40 + 1] = 1;
-    menu_dword(ctl + 40 + 12, 56);
-    ctl[56 + 15] = 1;
-    menu_dword(ctl + 56 + 16, 76);
-    menu_dword(ctl + 76 + 8, 92);
-    menu_dword(ctl + 92, 16); /* the pcm16 samples follow the adpcm frame: the walk meets them in this order */
-    menu_dword(ctl + 92 + 4, 4);
-    ctl[92 + 8] = 1;
-    ctl[128 + 3] = 1;
-    menu_dword(ctl + 128 + 4, 144);
-    ctl[144 + 1] = 1;
-    menu_dword(ctl + 144 + 12, 160);
-    ctl[160 + 15] = 1;
-    menu_dword(ctl + 160 + 16, 180);
-    menu_dword(ctl + 180 + 8, 196);
-    menu_dword(ctl + 196, 4);
-    menu_dword(ctl + 196 + 4, 9);
-    ctl[196 + 8] = 0;
-    menu_dword(ctl + 196 + 16, 224);
-    menu_dword(ctl + 224, 2);
-    menu_dword(ctl + 224 + 4, 1);
-    menu_dword(audio + samples_off + 16, 0xcafe1234);
-    static const uint32_t req_cues[5] = {3704u, 3705u, 3709u, 3713u, 3715u};
-    uint8_t s_keys[28] = {0}, s_weights[28] = {0}, vgroup[32] = {0}, var0[64] = {0}, pad4[4] = {0}, presets[8] = {0};
-    menu_dword(s_keys + 4, 5);
-    menu_dword(s_weights + 4, 5);
-    for (size_t i = 0; i < 5; ++i) {
-        menu_dword(s_keys + 8 + 4 * i, req_cues[i]);
-        menu_dword(s_weights + 8 + 4 * i, 100);
-    }
-    /* one voice record of 24 bytes: sound 0, priority 100, no volume preset and no pitch preset */
-    menu_dword(vgroup, 24);
-    menu_dword(vgroup + 4, 1);
-    vgroup[12] = 100;
-    memset(vgroup + 16, 0xff, 4);
-    menu_dword(presets, 12); /* both preset tables hold no preset */
-    const uint8_t *v_secs[2] = {pad4, vgroup};
-    const size_t v_sizes[2] = {4, sizeof vgroup};
-    const size_t var_sz = fixture_pack(var0, v_secs, v_sizes, 2);
-    const uint8_t *idx_secs[5] = {var0, var0, var0, var0, var0};
-    const size_t idx_sizes[5] = {var_sz, var_sz, var_sz, var_sz, var_sz};
-    uint8_t s_idx[512], instr_pack[768], m_keys[12] = {0}, m_hdr[8] = {0}, m_seq[72] = {0}, m_idx[128], song_pack[192];
-    m_seq[3] = 68;
-    m_seq[66] = 0x01, m_seq[67] = 0xe0;
-    m_seq[69] = 0xff, m_seq[70] = 0x2f;
-    const size_t s_idx_sz = fixture_pack(s_idx, idx_secs, idx_sizes, 5);
-    const uint8_t *inst_secs[5] = {s_keys, s_weights, s_idx, presets, presets};
-    const size_t inst_sizes[5] = {sizeof s_keys, sizeof s_weights, s_idx_sz, sizeof presets, sizeof presets};
-    const size_t instr_sz = fixture_pack(instr_pack, inst_secs, inst_sizes, 5);
-    menu_dword(m_keys + 4, 1);
-    menu_dword(m_keys + 8, 52);
-    const uint8_t *m_idx_secs[2] = {m_hdr, m_seq};
-    const size_t m_idx_sizes[2] = {8, sizeof m_seq};
-    const size_t m_idx_sz = fixture_pack(m_idx, m_idx_secs, m_idx_sizes, 2);
-    const uint8_t *song_secs[2] = {m_keys, m_idx};
-    const size_t song_sizes[2] = {sizeof m_keys, m_idx_sz};
-    const size_t song_sz = fixture_pack(song_pack, song_secs, song_sizes, 2);
-    const uint8_t *bank_secs[2] = {instr_pack, song_pack};
-    const size_t bank_sizes[2] = {instr_sz, song_sz};
-    (void)fixture_pack(audio + bank_off, bank_secs, bank_sizes, 2);
-
-    /* 3. World slice at 0x50f768: 24 valid root groups with 1 model, 1 texture, 1 level, whoosh (103) and font (2). */
-    static uint8_t grp[24][8192], body[4096], empty[8];
-    size_t grp_sz[24];
-    const size_t empty_sz = fixture_empty_dir(empty);
-    for (int g = 0; g < 24; ++g)
-        grp_sz[g] = fixture_empty_dir(grp[g]);
-
-    /* Group 0: 1 triangle model bundle */
-    {
-        uint8_t verts[8 + 3 * 16] = {0}, parts[28] = {0}, nodes[120] = {0}, pad[8] = {0}, tail[8] = {0};
-        uint8_t part[64], meshes[128], frame[512], stored[1024], frames[1280], meta[64], bounds[8] = {0};
-        uint8_t binds[8], obj[2048];
-        menu_dword(verts, 16);
-        menu_dword(verts + 4, 3);
-        for (int v = 0; v < 3; ++v) {
-            uint8_t *r = verts + 8 + (size_t)16 * (size_t)v;
-            r[1] = (uint8_t)(10 * (v + 1));
-            r[3] = (uint8_t)(20 * (v + 1));
-            r[15] = 255;
-        }
-        const uint8_t cmds[] = {0x40, 0x01, 0x20, 0x03, 0x80, 0x22, 0x00};
-        const uint8_t mat[24] = {0xFF, 0xFF, 0xFF, 0xFF, 0, 0, 0x05, 0x48, 0, 0, 0, 8};
-        const uint8_t *ps[2] = {mat, cmds};
-        const size_t psz[2] = {24, sizeof cmds};
-        const size_t part_sz = fixture_pack(part, ps, psz, 2);
-        const uint8_t *plp[1] = {part};
-        const size_t pls[1] = {part_sz};
-        const size_t meshes_sz = fixture_pack(meshes, plp, pls, 1);
-        menu_dword(parts + 4, 1);
-        menu_dword(nodes + 4, 1);
-        const uint8_t *fs[6] = {verts, pad, meshes, parts, tail, nodes};
-        const size_t fsz[6] = {sizeof verts, 8, meshes_sz, sizeof parts, 8, sizeof nodes};
-        const size_t frame_sz = fixture_pack(frame, fs, fsz, 6);
-        const size_t st_sz = fixture_rnc_store(stored, frame, frame_sz);
-        const uint8_t *stp[1] = {stored};
-        const size_t sts[1] = {st_sz};
-        const size_t frames_sz = fixture_pack(frames, stp, sts, 1);
-        fixture_empty_leaf(binds, 4);
-        const uint8_t *ms[2] = {bounds, binds};
-        const size_t msz[2] = {8, 8};
-        const size_t meta_sz = fixture_pack(meta, ms, msz, 2);
-        const uint8_t *os[4] = {meta, frames, empty, tail};
-        const size_t osz[4] = {meta_sz, frames_sz, empty_sz, 8};
-        const size_t obj_sz = fixture_pack(obj, os, osz, 4);
-        const uint8_t *objs[1] = {obj};
-        const size_t objsz[1] = {obj_sz};
-        grp_sz[0] = fixture_pack(grp[0], objs, objsz, 1);
-    }
-    /* Group 1: intelligence directory */
-    grp_sz[1] = fixture_rnc_group(grp[1], empty, empty_sz);
-    /* Group 2: object types */
-    grp_sz[2] = fixture_rnc_group(grp[2], body, fixture_empty_leaf(body, 2));
-    /* Group 3: 1 RGBA32 2x2 texture (RNC-stored) */
-    {
-        const uint8_t info32[6] = {2, 0, 1, 1, 0, 0};
-        uint8_t frame32[16] = {1, 2, 3, 255}, frames32[64], blk32[256], stream32[512];
-        const uint8_t *f32_p[1] = {frame32};
-        const size_t f32_s[1] = {16};
-        const size_t f32_sz = fixture_pack(frames32, f32_p, f32_s, 1);
-        const uint8_t *b32_p[3] = {info32, frames32, empty};
-        const size_t b32_s[3] = {6, f32_sz, empty_sz};
-        const size_t blk32_sz = fixture_pack(blk32, b32_p, b32_s, 3);
-        const size_t st32_sz = fixture_rnc_store(stream32, blk32, blk32_sz);
-        const uint8_t *tex_p[1] = {stream32};
-        const size_t tex_s[1] = {st32_sz};
-        grp_sz[3] = fixture_pack(grp[3], tex_p, tex_s, 1);
-    }
-    /* Group 4: particle effects */
-    {
-        uint8_t words[8], effects[8];
-        const uint8_t *pe[3] = {words, words, effects};
-        const size_t pesz[3] = {0, fixture_empty_leaf(words, 4), fixture_empty_leaf(effects, 60)};
-        grp_sz[4] = fixture_rnc_group(grp[4], body, fixture_pack(body, pe, pesz, 3));
-    }
-    /* Group 5: 1 level of 13 valid sections */
-    {
-        const InstCartLayout *lv = inst_cart_level_layout();
-        static uint8_t raw[13][512], stream[13][1024];
-        const uint8_t *sections[13];
-        size_t sizes[13], rsz[13] = {0};
-        memset(raw[0], 0, 20);
-        rsz[0] = 20;
-        uint8_t r0[8], r1[8], r2[8], r3[8];
-        const uint8_t *reg[4] = {r0, r1, r2, r3};
-        const size_t regsz[4] = {
-            fixture_empty_leaf(r0, (uint32_t)fixture_type_size(lv, "CROMRegionSet_t")),
-            fixture_empty_leaf(r1, (uint32_t)fixture_type_size(lv, "CROMCorner_t")),
-            fixture_empty_leaf(r2, (uint32_t)fixture_type_size(lv, "CROMRegion_t")),
-            fixture_empty_leaf(r3, (uint32_t)fixture_type_size(lv, "CROMRegionBlock_t")),
-        };
-        rsz[1] = fixture_pack(raw[1], reg, regsz, 4);
-        rsz[2] = fixture_empty_dir(raw[2]);
-        rsz[3] = fixture_empty_leaf(raw[3], (uint32_t)fixture_type_size(lv, "CROMObjectInstance_t"));
-        uint8_t f0[8], gb[8];
-        fixture_empty_leaf(f0, 4);
-        fixture_empty_leaf(gb, (uint32_t)fixture_type_size(lv, "CROMGridBounds_t"));
-        const uint8_t *grid[5] = {f0, f0, f0, f0, gb};
-        const size_t gridsz[5] = {8, 8, 8, 8, 8};
-        rsz[4] = fixture_pack(raw[4], grid, gridsz, 5);
-        rsz[5] = fixture_empty_dir(raw[5]);
-        rsz[6] = fixture_empty_leaf(raw[6], (uint32_t)fixture_type_size(lv, "CROMSkyLayer_t"));
-        uint8_t lk[8];
-        fixture_empty_leaf(lk, (uint32_t)fixture_type_size(lv, "CROMLink_t"));
-        const uint8_t *links[4] = {f0, lk, f0, lk};
-        const size_t linksz[4] = {8, 8, 8, 8};
-        rsz[7] = fixture_pack(raw[7], links, linksz, 4);
-        rsz[8] = 0;
-        rsz[9] = fixture_empty_leaf(raw[9], (uint32_t)fixture_type_size(lv, "CROMCornerEnc_t"));
-        rsz[10] = fixture_empty_leaf(raw[10], (uint32_t)fixture_type_size(lv, "NavigationPortal"));
-        rsz[11] = fixture_empty_leaf(raw[11], 1);
-        uint8_t vis[24] = {0};
-        const uint8_t *vp[1] = {vis};
-        const size_t vsz[1] = {sizeof vis};
-        rsz[12] = fixture_pack(raw[12], vp, vsz, 1);
-        for (int s = 0; s < 13; ++s) {
-            if (s == 0 || s == 5 || s == 8 || s == 12) {
-                sections[s] = raw[s];
-                sizes[s] = rsz[s];
-            } else {
-                sections[s] = stream[s];
-                sizes[s] = fixture_rnc_store(stream[s], raw[s], rsz[s]);
-            }
-        }
-        uint8_t lvl[4096];
-        const size_t lvl_sz = fixture_pack(lvl, sections, sizes, 13);
-        const uint8_t *lvls[1] = {lvl};
-        const size_t lvlsz[1] = {lvl_sz};
-        grp_sz[5] = fixture_pack(grp[5], lvls, lvlsz, 1);
-    }
-    /* Groups 6 & 7: bit sets */
-    {
-        uint8_t cnt[4] = {0}, bs[32];
-        const uint8_t *bsp[2] = {cnt, cnt};
-        const size_t bssz[2] = {4, 0};
-        const size_t bs_sz = fixture_pack(bs, bsp, bssz, 2);
-        const uint8_t *t6[2] = {empty, bs};
-        const size_t t6sz[2] = {empty_sz, bs_sz};
-        grp_sz[6] = fixture_rnc_group(grp[6], body, fixture_pack(body, t6, t6sz, 2));
-        const uint8_t *t7[1] = {empty};
-        const size_t t7sz[1] = {empty_sz};
-        grp_sz[7] = fixture_rnc_group(grp[7], body, fixture_pack(body, t7, t7sz, 1));
-    }
-    /* Group 8: warps */
-    {
-        uint8_t wi[8], wp[8];
-        const uint8_t *ws[2] = {wi, wp};
-        const size_t wsz[2] = {fixture_empty_leaf(wi, 4), fixture_empty_leaf(wp, 20)};
-        grp_sz[8] = fixture_rnc_group(grp[8], body, fixture_pack(body, ws, wsz, 2));
-    }
-    grp_sz[10] = fixture_rnc_group(grp[10], body, fixture_empty_leaf(body, 2));
-    grp_sz[11] = fixture_rnc_group(grp[11], empty, empty_sz);
-    grp_sz[12] = fixture_rnc_group(grp[12], body, fixture_empty_leaf(body, 8));
-    grp_sz[13] = fixture_rnc_group(grp[13], body, fixture_empty_leaf(body, 24));
-    grp_sz[14] = fixture_rnc_group(grp[14], body, fixture_empty_leaf(body, 22));
-    grp_sz[15] = fixture_rnc_group(grp[15], body, fixture_empty_leaf(body, 4));
-    /* Group 16: RNC-stored sprite id 103 (12-frame whoosh) and sprite id 2 (font, 63 distinct 4x4 glyphs). */
-    {
-        uint8_t whoosh[2048], whoosh_st[2600], font_spr[2200], font_st[2800];
-        memset(whoosh, 0, sizeof whoosh);
-        const size_t wframes = 12, frame_sz = 8 + 8 + 128;
-        fixture_u16(whoosh, (uint16_t)wframes);
-        fixture_u16(whoosh + 2, 103);
-        size_t wpos = 8 + 8 * wframes;
-        for (size_t f = 0; f < wframes; ++f) {
-            menu_dword(whoosh + 8 + 8 * f, (uint32_t)wpos);
-            whoosh[8 + 8 * f + 4] = 1;
-            fixture_u16(whoosh + wpos, 1);
-            fixture_u16(whoosh + wpos + 2, 1);
-            fixture_u16(whoosh + wpos + 4, 16);
-            fixture_u16(whoosh + wpos + 6, 16);
-            menu_dword(whoosh + wpos + 8, 16);
-            menu_dword(whoosh + wpos + 12, 16);
-            wpos += frame_sz;
-        }
-        memset(font_spr, 0, sizeof font_spr);
-        const size_t fframes = 63, fg_sz = 8 + 8 + 8;
-        fixture_u16(font_spr, (uint16_t)fframes);
-        fixture_u16(font_spr + 2, 2);
-        size_t fpos = 8 + 8 * fframes;
-        for (size_t f = 0; f < fframes; ++f) {
-            menu_dword(font_spr + 8 + 8 * f, (uint32_t)fpos);
-            font_spr[8 + 8 * f + 4] = 1;
-            fixture_u16(font_spr + fpos, 1);
-            fixture_u16(font_spr + fpos + 2, 1);
-            fixture_u16(font_spr + fpos + 4, 4);
-            fixture_u16(font_spr + fpos + 6, 4);
-            menu_dword(font_spr + fpos + 8, 4);
-            menu_dword(font_spr + fpos + 12, 4);
-            memset(font_spr + fpos + 16, 0xFF, 8);
-            fpos += fg_sz;
-        }
-        const uint8_t *sp[2] = {whoosh_st, font_st};
-        const size_t spsz[2] = {fixture_rnc_store(whoosh_st, whoosh, wpos),
-                                fixture_rnc_store(font_st, font_spr, fpos)};
-        grp_sz[16] = fixture_pack(grp[16], sp, spsz, 2);
-    }
-    grp_sz[17] = fixture_rnc_group(grp[17], body, fixture_empty_leaf(body, 4));
-    /* Group 18: cinema index (track table + 37 empty sequences) */
-    {
-        uint8_t table[8], bl[8], seq[128];
-        fixture_empty_leaf(table, 76);
-        fixture_empty_leaf(bl, 8);
-        const uint8_t *sqp[4] = {empty, bl, bl, bl};
-        const size_t sqsz[4] = {empty_sz, 8, 8, 8};
-        const size_t seq_sz = fixture_pack(seq, sqp, sqsz, 4);
-        const uint8_t *cn[38];
-        size_t cnsz[38];
-        cn[0] = table, cnsz[0] = 8;
-        for (int i = 1; i < 38; ++i)
-            cn[i] = seq, cnsz[i] = seq_sz;
-        grp_sz[18] = fixture_pack(grp[18], cn, cnsz, 38);
-    }
-    grp_sz[19] = fixture_rnc_group(grp[19], body, fixture_empty_leaf(body, 4));
-    grp_sz[20] = fixture_empty_leaf(grp[20], 0);
-    grp_sz[22] = fixture_rnc_group(grp[22], body, fixture_empty_leaf(body, 16));
-    grp_sz[23] = fixture_rnc_group(grp[23], empty, empty_sz);
-    const uint8_t *roots[24];
-    for (int g = 0; g < 24; ++g)
-        roots[g] = grp[g];
-    (void)fixture_pack(bytes + 0x50f768, roots, grp_sz, 24);
-    /* The world slice runs to 0x7a0ae8, so group 23 ends at the slice end (unused trailing bytes stay zero). */
-    menu_dword(bytes + 0x50f768 + (size_t)4 + (size_t)4 * 24, 0x7a0ae8 - 0x50f768);
-}
-
-static void legacy_media(const InstGame *game, const InstRom *rom, const InstPack *pack, const char *stage) {
-    char user[INST_PATH], base[INST_PATH], old[INST_PATH], text[4096], error[512];
-    snprintf(user, sizeof user, "%s", path(work, "old-profile"));
-    snprintf(base, sizeof base, "%s", path(work, "new-base"));
-    snprintf(old, sizeof old, "%s", path(user, "packs/us-rev1"));
-    Test_Check(!inst_user_prepare(user) && !mkdir(old, 0755), "legacy profile");
-    spit(path(user, "packs/ROMS"), "us-rev1\n");
-    size_t bytes;
-    uint8_t *input = slurp(path(stage, "pack.json"), &bytes);
-    InstManifest manifest;
-    Test_Check(!inst_manifest_parse((char *)input, &manifest), "read source manifest");
-    free(input);
-    snprintf(manifest.extracted, sizeof manifest.extracted, "%s", "ragewars-us-rev1-pack-7");
-    InstPackSlice slices[INST_MAX_FILES];
-    for (size_t i = 0; i < manifest.file_count; ++i) {
-        slices[i].name = manifest.files[i].path;
-        Test_Check(inst_pack_range(pack, i, &slices[i].offset, &slices[i].size), "legacy range");
-    }
-    InstFile files[INST_MAX_FILES];
-    Test_Check(!inst_pack_extract_slices(rom, old, slices, manifest.file_count, files), "legacy flat pack");
-    /* a flat pack's digests are those of the whole slices, whatever the files of the source pack leave out of theirs */
-    for (size_t i = 0; i < manifest.file_count; ++i)
-        snprintf(manifest.files[i].sha256, sizeof manifest.files[i].sha256, "%s", files[i].sha256);
-    Test_Check(inst_manifest_format(&manifest, text, sizeof text), "legacy flat manifest");
-    spit(path(old, "pack.json"), text);
-    /* A flat pack of an earlier format holds none of the Wave 2 media folders, so a retained copy cannot be made of it.
-     * The upgrade refuses it, asks for the ROM again and leaves the user's pack and the new folder as they were. */
-    error[0] = '\0';
-    Test_Check(inst_layout_upgrade(game, user, base, error, sizeof error) && strstr(error, "Choose the original ROM again"),
-               "a flat pack of an earlier format is refused with a request for the ROM");
-    InstPack *source = inst_layout_open(game, user, rom->dump);
-    InstPack *target = inst_layout_open(game, base, rom->dump);
-    Test_Check(source && !inst_pack_current(source) && !target, "the refused upgrade leaves the user pack and creates no pack");
-    inst_pack_close(source);
-    inst_pack_close(target);
-}
-
-/* A pack made before the material colours holds models that name no prim and no env. Its version alone refuses it:
- * nothing else in the staged pack differs. */
-static void old_pack_version_refused(const InstGame *game, const char *stage) {
-    static const char current[] = "ragewars-us-rev1-pack-7";
-    size_t bytes;
-    char *text = (char *)slurp(path(stage, "pack.json"), &bytes);
-    char *version = strstr(text, current);
-    Test_Check(version != NULL, "the staged pack names the current version");
-    version[sizeof current - 2] = '5';
-    spit(path(stage, "pack.json"), text);
-    Test_Check(!inst_ragewars_pack_open(game, stage), "an old pack-5 manifest is refused");
-    version[sizeof current - 2] = '7';
-    spit(path(stage, "pack.json"), text);
-    InstPack *pack = inst_ragewars_pack_open(game, stage);
-    Test_Check(pack != NULL, "the restored pack-7 manifest opens");
-    inst_pack_close(pack);
-    free(text);
-}
-
 /* The .pk3 the game reads is gated by the same pack version at the start of its pack line. A pack holding only pack.json
  * stops at the version when it is old, and gets as far as the media check when it is current. */
 static void old_pk3_refused(const InstGame *game) {
@@ -694,13 +251,13 @@ static void old_pk3_refused(const InstGame *game) {
     };
     static InstManifest manifest;
     char pk3[INST_PATH], text[1024], error[256];
-    snprintf(pk3, sizeof pk3, "%s", path(work, "version.pk3"));
+    Test_Text(pk3, sizeof pk3, "%s", path(work, "version.pk3"));
     for (size_t i = 0; i < sizeof cases / sizeof cases[0]; ++i) {
         manifest = (InstManifest){.format = INST_FORMAT};
-        snprintf(manifest.game, sizeof manifest.game, "%s", game->game);
-        snprintf(manifest.dump, sizeof manifest.dump, "%s", game->dumps->id);
-        snprintf(manifest.dump_sha256, sizeof manifest.dump_sha256, "%s", game->dumps->sha256);
-        snprintf(manifest.extracted, sizeof manifest.extracted, "%s", cases[i].line);
+        Test_Text(manifest.game, sizeof manifest.game, "%s", game->game);
+        Test_Text(manifest.dump, sizeof manifest.dump, "%s", game->dumps->id);
+        Test_Text(manifest.dump_sha256, sizeof manifest.dump_sha256, "%s", game->dumps->sha256);
+        Test_Text(manifest.extracted, sizeof manifest.extracted, "%s", cases[i].line);
         const size_t length = inst_manifest_format(&manifest, text, sizeof text);
         InstZipWriter *writer = inst_zip_writer_create(pk3, error, sizeof error);
         Test_Check(length && writer && !inst_zip_writer_add(writer, INST_PACK_FILE, text, length) &&
@@ -712,7 +269,7 @@ static void old_pk3_refused(const InstGame *game) {
 }
 
 /* A .pk3 with the given pack line and every file a playable pack must hold. */
-static void media_pk3(const InstGame *game, const char *pk3, uint32_t format, const char *line) {
+static void media_pk3(const InstGame *game, const char *pk3, int format, const char *line) {
     static const char *const required[] = {
         "data/catalog.json", "data/audio/cues.json", "audio/music/0052.mid", "data/music/0052.json",
         "textures/ui/0000.png", "fonts/menu_font.png", "fonts/prompt_font.png", "fonts/hud_font.png",
@@ -725,10 +282,10 @@ static void media_pk3(const InstGame *game, const char *pk3, uint32_t format, co
     static InstManifest manifest;
     char text[1024], error[256];
     manifest = (InstManifest){.format = format};
-    snprintf(manifest.game, sizeof manifest.game, "%s", game->game);
-    snprintf(manifest.dump, sizeof manifest.dump, "%s", game->dumps->id);
-    snprintf(manifest.dump_sha256, sizeof manifest.dump_sha256, "%s", game->dumps->sha256);
-    snprintf(manifest.extracted, sizeof manifest.extracted, "%s", line);
+    Test_Text(manifest.game, sizeof manifest.game, "%s", game->game);
+    Test_Text(manifest.dump, sizeof manifest.dump, "%s", game->dumps->id);
+    Test_Text(manifest.dump_sha256, sizeof manifest.dump_sha256, "%s", game->dumps->sha256);
+    Test_Text(manifest.extracted, sizeof manifest.extracted, "%s", line);
     const size_t length = inst_manifest_format(&manifest, text, sizeof text);
     InstZipWriter *writer = inst_zip_writer_create(pk3, error, sizeof error);
     Test_Check(length && writer && !inst_zip_writer_add(writer, INST_PACK_FILE, text, length), "start a media pack");
@@ -743,10 +300,10 @@ static void older_pack_fallback(const InstGame *real) {
     InstGame game = *real;
     game.dump_count = 1;
     char user[INST_PATH], pk3[INST_PATH], leaf[256];
-    snprintf(user, sizeof user, "%s", path(work, "fallback"));
+    Test_Text(user, sizeof user, "%s", path(work, "fallback"));
     Test_Check(!inst_user_prepare_game(user, game.game_id), "fallback user tree");
-    snprintf(leaf, sizeof leaf, "games/%s/%s.pk3", game.game_id, game.dumps->id);
-    snprintf(pk3, sizeof pk3, "%s", path(user, leaf));
+    Test_Text(leaf, sizeof leaf, "games/%s/%s.pk3", game.game_id, game.dumps->id);
+    Test_Text(pk3, sizeof pk3, "%s", path(user, leaf));
     InstAssets a;
 
     Test_Check(!inst_assets_pack_kept(&game, user, game.dumps->id), "no pack is not kept");
@@ -784,280 +341,21 @@ static void older_pack_fallback(const InstGame *real) {
     Test_Check(!remove(pk3), "drop the fallback pack");
 }
 
-static void extracted_slices(void) {
+/* The pack line and the pack format gate a .pk3, on a game whose one dump carries the v1.1 recipe. */
+static void pk3_versions(void) {
     InstRom rom;
     Test_Check(load("good", &rom) == INST_ROM_SUPPORTED, "fixture cart");
-    char stage[INST_PATH];
-    snprintf(stage, sizeof stage, "%s", path(work, "slices"));
-    Test_Check(!mkdir(stage, 0755), "private pack stage");
-    InstFile files[2];
-    const InstPackSlice invalid[] = {{"data", 0, 4}, {"invalid", rom.size, 1}};
-    Test_Check(inst_pack_extract_slices(&rom, stage, invalid, 2, files) &&
-                   access(path(stage, "data"), F_OK),
-               "refuse an out of bounds recipe before writing its first product");
-    const InstPackSlice complete[] = {{"whole", 0, rom.size}};
-    Test_Check(inst_pack_extract_slices(&rom, stage, complete, 1, files) &&
-                   access(path(stage, "whole"), F_OK),
-               "refuse a whole cartridge as a pack product");
-    const InstPackSlice slices[] = {{"data", 16, 128}, {"sample", 144, 6}};
-    Test_Check(!inst_pack_extract_slices(&rom, stage, slices, 2, files), "extract named slices");
-    for (size_t i = 0; i < 2; ++i) {
-        size_t size;
-        uint8_t *data = slurp(path(stage, slices[i].name), &size);
-        char digest[65];
-        Com_SHA256(data, size, digest);
-        Test_Check(size == slices[i].size && size == files[i].size &&
-                       !memcmp(data, rom.bytes + slices[i].offset, size) &&
-                       !strcmp(digest, files[i].sha256) && !strcmp(slices[i].name, files[i].path),
-                   "pack product and its manifest data match the verified input");
-        free(data);
-    }
-    InstPack *pack = inst_pack_open(stage, slices, files, 2);
-    uint8_t span[8] = {0};
-    Test_Check(pack && !inst_pack_read(pack, 140, span, sizeof span) &&
-                   !memcmp(span, rom.bytes + 140, sizeof span),
-               "read across adjacent verified pack products");
-    memset(span, 0, sizeof span);
-    Test_Check(inst_pack_read(pack, 147, span, sizeof span) && span[0] == 0,
-               "an unmapped range leaves the destination untouched");
-    inst_pack_close(pack);
-    files[0].sha256[0] = files[0].sha256[0] == '0' ? '1' : '0';
-    pack = inst_pack_open(stage, slices, files, 2);
-    Test_Check(!pack, "reject a product with a mismatched digest");
-    inst_pack_close(pack);
-
     InstDump dump = *rom.dump;
     dump.id = "us-rev1";
     InstGame game = inst_game;
     game.dumps = &dump;
     game.dump_count = 1;
-    rom.dump = &dump;
-    fixture_media(rom.bytes);
-    char hash[65];
-    Com_SHA256(rom.bytes, rom.size, hash);
-    dump.sha256 = hash;
-    snprintf(rom.sha256, sizeof rom.sha256, "%s", hash);
-    snprintf(stage, sizeof stage, "%s", path(work, "ragewars-pack"));
-    Test_Check(!mkdir(stage, 0755) && !inst_ragewars_pack_stage(&game, &rom, stage),
-               "stage the US v1.1 recipe and write its manifest");
-    pack = inst_ragewars_pack_open(&game, stage);
-    Test_Check(pack && !inst_pack_read(pack, 0x28b240, span, sizeof span) &&
-                   !memcmp(span, rom.bytes + 0x28b240, sizeof span),
-               "reopen the recipe across its graphics and audio boundary");
-    Test_Check(inst_pack_read(pack, 0x101000, span, sizeof span),
-               "the debug region is outside the runtime recipe");
-    memset(span, 0xA5, sizeof span);
-    Test_Check(inst_pack_read(pack, 0x1f2000, span, sizeof span) && span[0] == 0xA5,
-               "the historical archive copies are absent from the runtime pack");
-    Test_Check(inst_pack_read(pack, 0x1ffffc, span, sizeof span) && span[0] == 0xA5,
-               "a read crossing from a dropped copy into the live archive fails");
-    Test_Check(!inst_pack_read(pack, 0x200000, span, sizeof span) &&
-                   !memcmp(span, rom.bytes + 0x200000, sizeof span),
-               "the live archive starts at its canonical offset");
-#ifndef _WIN32
-    char retained[INST_PATH];
-    snprintf(retained, sizeof retained, "%s", path(work, "ragewars-retained"));
-    Test_Check(!mkdir(retained, 0755) && !inst_ragewars_pack_retain(pack, stage, retained),
-               "retain a verified pack in a private replacement generation");
-    InstPack *copy = inst_ragewars_pack_open(&game, retained);
-    Test_Check(copy && inst_ragewars_pack_dump(copy) == &dump &&
-                   !inst_pack_read(copy, 0x200000, span, sizeof span) &&
-                   !memcmp(span, rom.bytes + 0x200000, sizeof span),
-               "verify the retained pack and its cart identity without the source ROM");
-    inst_pack_close(copy);
-#endif
-    legacy_media(&game, &rom, pack, stage);
-    inst_pack_close(pack);
-    Test_Check(!access(path(stage, "textures/ui/0000.png"), F_OK) && access(path(stage, "textures/pixels"), F_OK) &&
-                   !access(path(stage, "audio/sequence/0000.mid"), F_OK) &&
-                   !access(path(stage, "audio/music/0052.mid"), F_OK) &&
-                   !access(path(stage, "audio/pcm16/0000.bin"), F_OK), "individual payloads");
-    InstPack *again = inst_ragewars_pack_open(&game, stage);
-    uint8_t texel[4];
-    Test_Check(again && !inst_pack_read(again, 0x200070, texel, sizeof texel) &&
-                   !memcmp(texel, "\x12\x34\xab\xcd", 4),
-               "the texture reads back from its PNG as the cartridge held it");
-    inst_pack_close(again);
-    old_pack_version_refused(&game, stage);
     old_pk3_refused(&game);
     older_pack_fallback(&game);
-    size_t png_size;
-    uint8_t *png = slurp(path(stage, "textures/ui/0000.png"), &png_size);
-    spit(path(stage, "textures/ui/0000.png"), "not a png");
-    Test_Check(!inst_ragewars_pack_open(&game, stage), "reject a damaged texture file");
-    /* a well formed PNG of the same shape and other pixels is read, and the pack's digest refuses it */
-    uint8_t *other;
-    size_t other_size;
-    static const uint8_t other_pixels[8] = {0x12, 0x34, 0xab, 0xce}; /* one row, padded to 8 bytes as on the cartridge */
-    Test_Check(!inst_texture_encode(16, 2, 1, 0, other_pixels, NULL, &other, &other_size),
-               "encode other pixels");
-    FILE *edited = fopen(path(stage, "textures/ui/0000.png"), "wb");
-    Test_Check(edited && fwrite(other, 1, other_size, edited) == other_size && !fclose(edited), "write an edited texture");
-    free(other);
-    Test_Check(!inst_ragewars_pack_open(&game, stage), "reject a texture whose pixels are not the verified ones");
-    edited = fopen(path(stage, "textures/ui/0000.png"), "wb");
-    Test_Check(edited && fwrite(png, 1, png_size, edited) == png_size && !fclose(edited), "restore the texture");
-    free(png);
-    again = inst_ragewars_pack_open(&game, stage);
-    Test_Check(again != NULL, "the restored texture verifies again");
-    inst_pack_close(again);
-    spit(path(stage, "audio/pcm16/0000.bin"), "xxxx");
-    Test_Check(!inst_ragewars_pack_open(&game, stage), "reject a same-length wave substitution");
-    Test_Check(!remove(path(stage, "textures/ui/0000.png")) &&
-                   !inst_ragewars_pack_open(&game, stage), "reject a missing texture");
     inst_rom_free(&rom);
 }
 
 #ifdef RAGE_INSTALL_TEST
-static void menu_dword(uint8_t *field, uint32_t value) {
-    field[0] = value >> 24U;
-    field[1] = value >> 16U;
-    field[2] = value >> 8U;
-    field[3] = value;
-}
-
-static void menu_directory(uint8_t *data, const uint32_t *sizes, size_t pages) {
-    uint32_t offset = 0;
-    for (size_t page = 0; page < pages; page++) {
-        uint8_t *entry = data + page * 12;
-        menu_dword(entry, offset);
-        menu_dword(entry + 4, sizes[page]);
-        offset += sizes[page];
-    }
-}
-
-static void de_widget_pages(void) {
-    static const struct {
-        size_t offset;
-        uint16_t page, before, after, kind;
-    } widgets[] = {
-#include "packaging/native/inst_de_widgets.inc"
-    };
-    static const uint32_t page_sizes[] = {
-        0x1300, 0x394, 0x4c, 0xae4, 0xe04, 0xde4, 0x840, 0x3f3c, 0x3b84,
-        0x59c, 0x4064, 0x698, 0xa24, 0x5b8, 0x260, 0x4120, 0x347c, 0x1770,
-        0xef4, 0x123b8, 0x33c4, 0xaa4, 0x15d4, 0x844, 0xb8, 0x2d8, 0x468,
-        0x914, 0x1054, 0x660, 0x6d0, 0x260, 0x260, 0x260, 0x260, 0xb9c,
-    };
-    enum { PAGE_COUNT = sizeof page_sizes / sizeof page_sizes[0],
-           PAGE_DIRECTORY = 0x203b8c, CART_BYTES = 0x28bb00 };
-    uint8_t *image = calloc(CART_BYTES, 1);
-    Test_Check(image != NULL, "allocate the German menu fixture");
-    if (!image)
-        return;
-    menu_directory(image + PAGE_DIRECTORY, page_sizes, PAGE_COUNT);
-    for (size_t i = 0; i < sizeof widgets / sizeof widgets[0]; i++) {
-        uint8_t *field = image + widgets[i].offset + 12;
-        field[0] = widgets[i].before >> 8U;
-        field[1] = widgets[i].before;
-        field[2] = widgets[i].kind >> 8U;
-        field[3] = widgets[i].kind;
-    }
-    const size_t last = sizeof widgets / sizeof widgets[0] - 1;
-    uint8_t *invalid_kind = image + widgets[last].offset + 15;
-    *invalid_kind ^= 1U;
-    Test_Check(!inst_test_map_de_widgets(image, CART_BYTES) &&
-                   image[widgets[0].offset + 13] == (uint8_t)widgets[0].before,
-               "reject a mismatched German page record before changing earlier IDs");
-    *invalid_kind ^= 1U;
-    for (unsigned page = 0; page < PAGE_COUNT; page++) {
-        uint8_t *damaged_size = image + PAGE_DIRECTORY + (size_t)page * 12 + 7;
-        *damaged_size ^= 1U;
-        char name[64];
-        snprintf(name, sizeof name, "reject invalid bounds in German page %u", page);
-        Test_Check(!inst_test_map_de_widgets(image, CART_BYTES), name);
-        *damaged_size ^= 1U;
-    }
-    Test_Check(inst_test_map_de_widgets(image, CART_BYTES), "apply the German menu role map");
-    for (unsigned page = 0; page < PAGE_COUNT; page++) {
-        bool matches = true;
-        for (size_t i = 0; i < sizeof widgets / sizeof widgets[0]; i++) {
-            if (widgets[i].page != page)
-                continue;
-            const uint8_t *record = image + widgets[i].offset;
-            matches = matches && ((unsigned)record[12] << 8U | record[13]) == widgets[i].after &&
-                      ((unsigned)record[14] << 8U | record[15]) == widgets[i].kind;
-        }
-        char name[64];
-        snprintf(name, sizeof name, "German page %u keeps its expected widget roles", page);
-        Test_Check(matches, name);
-    }
-    free(image);
-}
-
-static void eu_widget_pages(void) {
-    static const uint32_t page_sizes[] = {
-        0x12c4, 0x394, 0x4c, 0xae4, 0xef8, 0xde4, 0x840, 0x3f3c, 0x3b84,
-        0x59c, 0x4064, 0x78c, 0xa24, 0x5b8, 0x260, 0x4120, 0x347c, 0x1770,
-        0xef4, 0x12420, 0x3388, 0xaa4, 0x16c8, 0x808, 0xb8, 0x29c, 0x468,
-        0x914, 0x1054, 0x660, 0x70c, 0x260, 0x260, 0x260, 0x260, 0xb9c,
-    };
-    enum { PAGE_COUNT = sizeof page_sizes / sizeof page_sizes[0],
-           PAGE_DIRECTORY = 0x203898, CART_BYTES = 0x28b244 };
-    uint8_t *image = calloc(CART_BYTES, 1);
-    Test_Check(image != NULL, "allocate the European menu fixture");
-    if (!image)
-        return;
-    menu_directory(image + PAGE_DIRECTORY, page_sizes, PAGE_COUNT);
-    Test_Check(inst_test_map_eu_widgets(image, CART_BYTES), "European pages use the canonical widget IDs");
-    for (unsigned page = 0; page < PAGE_COUNT; page++) {
-        uint8_t *damaged_size = image + PAGE_DIRECTORY + (size_t)page * 12 + 7;
-        *damaged_size ^= 1U;
-        char name[64];
-        snprintf(name, sizeof name, "reject invalid bounds in European page %u", page);
-        Test_Check(!inst_test_map_eu_widgets(image, CART_BYTES), name);
-        *damaged_size ^= 1U;
-    }
-    free(image);
-}
-
-static void eu_x_widget_pages(void) {
-    static const struct {
-        size_t offset;
-        uint16_t page, before, after, kind;
-    } widgets[] = {
-#include "packaging/native/inst_eu_x_widgets.inc"
-    };
-    static const uint32_t page_sizes[] = {
-        0x140c, 0x394, 0x4c, 0xae4, 0xfec, 0xde4, 0x840, 0x3f3c, 0x3b84,
-        0x59c, 0x4064, 0x78c, 0xa24, 0x5b8, 0x260, 0x4120, 0x34b8, 0x17ac,
-        0xf30, 0x12fe8, 0x343c, 0xaa4, 0x16c8, 0x8bc, 0xb8, 0x29c, 0x468,
-        0x914, 0x1010, 0x660, 0x70c, 0x260, 0x260, 0x260, 0x260, 0xb9c,
-    };
-    enum { PAGE_COUNT = sizeof page_sizes / sizeof page_sizes[0],
-           PAGE_DIRECTORY = 0x2071a4, CART_BYTES = 0x290384 };
-    uint8_t *image = calloc(CART_BYTES, 1);
-    Test_Check(image != NULL, "allocate the multilingual menu fixture");
-    if (!image)
-        return;
-    menu_directory(image + PAGE_DIRECTORY, page_sizes, PAGE_COUNT);
-    for (size_t i = 0; i < sizeof widgets / sizeof widgets[0]; i++)
-        menu_dword(image + widgets[i].offset + 12, (uint32_t)widgets[i].before << 16U | widgets[i].kind);
-    for (unsigned page = 0; page < PAGE_COUNT; page++) {
-        uint8_t *damaged_size = image + PAGE_DIRECTORY + (size_t)page * 12 + 7;
-        *damaged_size ^= 1U;
-        char name[72];
-        snprintf(name, sizeof name, "reject invalid bounds in multilingual page %u", page);
-        Test_Check(!inst_test_map_eu_x_widgets(image, CART_BYTES), name);
-        *damaged_size ^= 1U;
-    }
-    Test_Check(inst_test_map_eu_x_widgets(image, CART_BYTES), "apply the multilingual menu role map");
-    for (unsigned page = 0; page < PAGE_COUNT; page++) {
-        bool matches = true;
-        for (size_t i = 0; i < sizeof widgets / sizeof widgets[0]; i++) {
-            if (widgets[i].page != page)
-                continue;
-            const uint8_t *record = image + widgets[i].offset;
-            matches = matches && ((unsigned)record[12] << 8U | record[13]) == widgets[i].after &&
-                      ((unsigned)record[14] << 8U | record[15]) == widgets[i].kind;
-        }
-        char name[72];
-        snprintf(name, sizeof name, "multilingual page %u keeps its expected widget roles", page);
-        Test_Check(matches, name);
-    }
-    free(image);
-}
-
 /* The game reads its character selection rows and pak profile frame ids from the
  * original US v1.1 tables. The multilingual archive must carry each one exactly once. */
 static void eu_x_baked_menu_ids(void) {
@@ -1079,7 +377,7 @@ static void eu_x_baked_menu_ids(void) {
             for (size_t i = 0; i < sizeof widgets / sizeof widgets[0]; i++)
                 found += widgets[i].page == 7 && widgets[i].after == characters[player][word];
             char name[96];
-            snprintf(name, sizeof name, "character selection player %u word %u resolves once", player, word);
+            Test_Text(name, sizeof name, "character selection player %u word %u resolves once", player, word);
             Test_Check(found == 1, name);
         }
     }
@@ -1095,7 +393,7 @@ static void eu_x_baked_menu_ids(void) {
         for (size_t i = 0; i < sizeof widgets / sizeof widgets[0]; i++)
             found += widgets[i].page == lookups[row].page && widgets[i].after == lookups[row].id;
         char name[96];
-        snprintf(name, sizeof name, "page %u id %u resolves %u times", (unsigned)lookups[row].page,
+        Test_Text(name, sizeof name, "page %u id %u resolves %u times", (unsigned)lookups[row].page,
                  (unsigned)lookups[row].id, (unsigned)lookups[row].count);
         Test_Check(found == lookups[row].count, name);
     }
@@ -1105,7 +403,7 @@ static void eu_x_baked_menu_ids(void) {
         for (size_t i = 0; i < sizeof widgets / sizeof widgets[0]; i++)
             found += widgets[i].page == 19 && widgets[i].after == frame[id] && widgets[i].kind == 1;
         char name[96];
-        snprintf(name, sizeof name, "pak profile frame %u resolves once", (unsigned)frame[id]);
+        Test_Text(name, sizeof name, "pak profile frame %u resolves once", (unsigned)frame[id]);
         Test_Check(found == 1, name);
     }
     /* Every repeated EU-X id on the pak profile page must map to the same US role across
@@ -1217,120 +515,45 @@ static void cart_plan(void) {
 }
 
 #if defined(__linux__) && !defined(__ANDROID__)
-/* The layout of unpacked assets (packaging/native/inst_layout.h): F/packs/<id>/ per ROM and the record F/packs/ROMS. */
-static const char *layout_user(const char *name) {
-    static char kept[INST_PATH]; /* path() results are recycled after eight calls */
-    snprintf(kept, sizeof kept, "%s", path(work, name));
-    Test_Check(!inst_user_prepare(kept), "user tree for the layout");
-    spit(path(kept, "controller-pak.mpk"), "controller data");
-    spit(path(kept, "config.cfg"), "saved setting");
-    spit(path(kept, "settings.json"), "{\"game\":{\"base_version\":\"de\"}}");
-    spit(path(kept, "saves/slot1.sav"), "save data");
-    return kept;
-}
-
-static void layout_user_files_kept(const char *user, const char *what) {
-    static const char *const names[] = {"controller-pak.mpk", "config.cfg", "settings.json", "saves/slot1.sav"};
-    static const char *const bodies[] = {"controller data", "saved setting", "{\"game\":{\"base_version\":\"de\"}}",
-                                         "save data"};
-    for (size_t i = 0; i < sizeof names / sizeof names[0]; ++i) {
-        size_t size;
-        uint8_t *held = slurp(path(user, names[i]), &size);
-        Test_Check(size == strlen(bodies[i]) && !memcmp(held, bodies[i], size), what);
-        free(held);
-    }
-}
-
-static void layout_stub(const char *user, const char *leaf) {
-    char folder[INST_PATH];
-    snprintf(folder, sizeof folder, "%s", path(user, "packs"));
-    (void)mkdir(folder, 0755);
-    snprintf(folder, sizeof folder, "%s", path(path(user, "packs"), leaf));
-    Test_Check(!mkdir(folder, 0755), "a stub folder");
-    spit(path(folder, "ID"), "stub");
-}
-
-static void program_layout(void) {
+static void program_base(void) {
     char install[INST_PATH], base[INST_PATH];
-    snprintf(install, sizeof install, "%s", path(work, "Program Files/MonkeyWars"));
+    Test_Text(install, sizeof install, "%s", path(work, "Program Files/MonkeyWars"));
     Test_Check(!inst_program_base(base, sizeof base, install, false) && access(base, F_OK),
                "probing a program does not create its asset tree");
     Test_Check(!inst_program_base(base, sizeof base, install, true) &&
                    !strcmp(base, path(install, "base")), "setup creates the program base");
     Test_Check(access(path(base, "saves"), F_OK) && access(path(install, "config"), F_OK),
                "no user data in the program tree");
-    Test_Check(!mkdir(path(base, "packs"), 0755), "program packs");
-    spit(path(base, "packs/ROMS"), "de\nus\n");
-    spit(path(install, "monkeywars.exe"), "stub");
-    const InstDump *found[INST_LAYOUT_LIMIT];
-    size_t found_count = 0;
-    Test_Check(inst_layout_recorded(base) &&
-                   !inst_layout_read(&inst_game, base, found, INST_LAYOUT_LIMIT, &found_count) && found_count == 2,
-               "an upgrade sees the program's base packs");
     Test_Check(inst_program_base(base, 3, install, true) != 0, "reject a truncated base path");
 }
 
-static void layout_record(void) {
-    const char *user = layout_user("layout-record");
-    const InstDump *ids[INST_LAYOUT_LIMIT];
-    size_t count = 9;
-    Test_Check(!inst_layout_read(&inst_game, user, ids, INST_LAYOUT_LIMIT, &count) && count == 0,
-               "a folder with no record reads as an empty install");
-    Test_Check(!inst_layout_exists(user), "an empty folder holds no install");
-    Test_Check(!inst_layout_exists(user), "an empty packs folder holds no install");
-    spit(path(user, "packs/ROMS"), "de\nus\n");
-    Test_Check(!inst_layout_read(&inst_game, user, ids, INST_LAYOUT_LIMIT, &count) && count == 2 &&
-                   !strcmp(ids[0]->id, "de") && !strcmp(ids[1]->id, "us"),
-               "the record lists the ids in file order");
-    Test_Check(inst_layout_exists(user), "a record means an install");
-    static const char *const bad[] = {"us\nus\n", "nonsense\n", "fake-good\n", "us", "de\n\nus\n", ""};
-    for (size_t i = 0; i < sizeof bad / sizeof bad[0]; ++i) {
-        spit(path(user, "packs/ROMS"), bad[i]);
-        count = 9;
-        int result = inst_layout_read(&inst_game, user, ids, INST_LAYOUT_LIMIT, &count);
-        Test_Check(strlen(bad[i]) ? result && count == 0 : !result && count == 0, "a damaged record is refused");
-    }
-    layout_user_files_kept(user, "reading the record leaves the user files alone");
-}
-
-static void layout_prune_all(void) {
-    const char *user = layout_user("layout-prune");
-    layout_stub(user, "de");
-    layout_stub(user, "us-rev1");
-    layout_stub(user, "cart-123-0");
-    layout_stub(user, ".stage-us");
-    spit(path(user, "packs/stray-file"), "x");
-    spit(path(user, "packs/ROMS"), "de\nus-rev1\n");
-    spit(path(user, "packs.current"), "cart-123-0\n");
-    spit(path(user, "packs.pending-AbCdEf"), "us\n");
-    InstLayoutResult result;
-    char error[512];
-    Test_Check(!inst_layout_apply(&inst_game, user, NULL, 0, NULL, 0, NULL, NULL, &result, error, sizeof error) &&
-                   result.count == 0,
-               "an empty set is laid");
-    Test_Check(!inst_layout_exists(user), "an empty set leaves nothing in packs");
-    Test_Check(!access(path(user, "packs.current"), F_OK) && !access(path(user, "packs.pending-AbCdEf"), F_OK),
-               "the markers of the earlier layout are not this build's to delete");
-    Test_Check(result.removed > 0, "the result counts what was removed");
-    layout_user_files_kept(user, "removing every pack leaves saves, settings and bindings byte equal");
-    Test_Check(!inst_layout_apply(&inst_game, user, NULL, 0, NULL, 0, NULL, NULL, &result, error, sizeof error) &&
-                   result.removed == 0 && !result.record_written,
-               "a second empty set changes nothing");
-}
-
-static void layout_refuses_missing_rom(void) {
-    const char *user = layout_user("layout-missing");
-    const InstDump *want[1] = {inst_dump_by_id(&inst_game, "us")};
-    InstLayoutResult result;
-    char error[512];
-    Test_Check(want[0] != NULL, "production catalogue row");
-    layout_stub(user, "de");
-    Test_Check(inst_layout_apply(&inst_game, user, want, 1, NULL, 0, NULL, NULL, &result, error, sizeof error) &&
-                   strstr(error, "no ROM was given") && strstr(error, "Choose that ROM again"),
-               "a wanted ROM with no pack and no file is refused with its cure");
-    Test_Check(access(path(user, "packs/us"), F_OK) && !access(path(user, "packs/de/ID"), F_OK),
-               "a refused set lays nothing and removes nothing");
-    layout_user_files_kept(user, "a refused set leaves the user files alone");
+/* A rompack of the player stays byte for byte through a prepare of the user tree and Shimmy's silent Keep User Data
+ * uninstall. The profile folders are in the work folder, so no real shortcut or user folder is touched. */
+static void player_packs_kept(void) {
+    static const char body[] = "the player's rompack";
+    char home[INST_PATH], install[INST_PATH], user[INST_PATH], folder[INST_PATH], pack[INST_PATH];
+    Test_Text(home, sizeof home, "%s", path(work, "uninstall-home"));
+    Test_Text(install, sizeof install, "%s", path(work, "uninstall-program"));
+    Test_Check(!mkdir(home, 0755) && !mkdir(install, 0755), "uninstall folders");
+    spit(path(install, inst_game.game), "game binary"); /* Shimmy's uninstaller takes a folder holding the game */
+    Test_Check(!setenv("HOME", home, 1) && !setenv("XDG_DATA_HOME", path(home, "share"), 1) &&
+                   !setenv("XDG_STATE_HOME", path(home, "state"), 1),
+               "profile folders in the work folder");
+    Test_Check(!mkdir(path(home, "share"), 0755), "data home");
+    Test_Text(user, sizeof user, "%s", path(path(home, "share"), "monkeywars"));
+    Test_Check(!inst_user_prepare(user), "user tree");
+    Test_Text(folder, sizeof folder, "%s", path(user, "packs/turok1"));
+    Test_Check(!mkdir(folder, 0755), "pack folder");
+    Test_Text(pack, sizeof pack, "%s", path(folder, "turok1.rompack"));
+    spit(pack, body);
+    Test_Check(!inst_user_prepare(user), "a second prepare");
+    char *argv[] = {"monkeywars", "--uninstall", "--silent", "--keep-user-data", "--install-dir", install, NULL};
+    Test_Check(shimmy_uninstall_main(inst_shimmy_game(), 6, argv) == 0, "Shimmy's uninstaller succeeds");
+    Test_Check(access(install, F_OK), "uninstall removes the program folder");
+    size_t size;
+    uint8_t *kept = slurp(pack, &size);
+    Test_Check(size == sizeof body - 1 && !memcmp(kept, body, size), "the rompack is byte for byte the same");
+    free(kept);
 }
 
 /* The title image: a synthetic archive header, table record, palette and picture. */
@@ -1402,7 +625,7 @@ static void manifest(void) {
 static void user_tree(void) {
     char out[INST_PATH];
     char prog[INST_PATH];
-    snprintf(prog, sizeof prog, "%s", path(work, "prog"));
+    Test_Text(prog, sizeof prog, "%s", path(work, "prog"));
     mkdir(prog, 0755);
     Test_Check(!inst_user_dir(out, sizeof out, "/x/y/", "/pref/") && !strcmp(out, "/x/y"), "--user-dir wins");
     Test_Check(!inst_user_dir(out, sizeof out, "C:\\Users\\mo\\AppData\\Roaming\\monkeywars\\", "/pref/") &&
@@ -1430,7 +653,7 @@ static void user_tree(void) {
         const char *prev_rl = getenv("RECOMPLAUNCHER_DATA");
         char saved_rl[INST_PATH] = "";
         if (prev_rl)
-            snprintf(saved_rl, sizeof saved_rl, "%s", prev_rl);
+            Test_Text(saved_rl, sizeof saved_rl, "%s", prev_rl);
 #ifdef _WIN32
         _putenv_s("RECOMPLAUNCHER_DATA", "C:\\Launcher\\MonkeyWars\\data\\");
 #else
@@ -1504,13 +727,13 @@ static void user_tree(void) {
                "portable.txt keeps user data and crash reports in <prog>/user");
 #endif
     char user[INST_PATH];
-    snprintf(user, sizeof user, "%s", path(work, "deep/user/tree"));
+    Test_Text(user, sizeof user, "%s", path(work, "deep/user/tree"));
     Test_Check(!inst_user_prepare(user) && !access(path(user, "saves"), F_OK) &&
                    !access(path(user, "config"), F_OK) && !access(path(user, "logs"), F_OK) &&
                    !access(path(user, "cache"), F_OK),
                "user tree created including cache");
     char logs[INST_PATH];
-    snprintf(logs, sizeof logs, "%s", path(user, "logs"));
+    Test_Text(logs, sizeof logs, "%s", path(user, "logs"));
     for (int i = 0; i < 8; i++) {
         inst_log_rotate(logs, "game", 5);
         spit(path(logs, "game.log"), "x");
@@ -1522,12 +745,12 @@ static void user_tree(void) {
 /* Retired legacy base/ layouts report older version until a fresh .pk3 is extracted. */
 static void legacy(void) {
     char user[INST_PATH], dir[INST_PATH];
-    snprintf(user, sizeof user, "%s", path(work, "legacy"));
+    Test_Text(user, sizeof user, "%s", path(work, "legacy"));
     Test_Check(!inst_user_prepare(user), "legacy user tree");
     InstRom rom;
     Test_Check(load("good", &rom) == INST_ROM_SUPPORTED, "good fixture");
     char err[512] = "";
-    snprintf(dir, sizeof dir, "%s", path(user, "base"));
+    Test_Text(dir, sizeof dir, "%s", path(user, "base"));
     Test_Check(!mkdir(dir, 0755), "legacy base directory");
     InstAssets a;
     /* A legacy <user>/base/pack.json with no .pk3 reports older format. */
@@ -1549,40 +772,16 @@ static void legacy(void) {
     /* An older assets/ tree is left alone once a current .pk3 exists. */
     Test_Check(!mkdir(path(user, "assets"), 0755), "an assets tree of an earlier build");
     spit(path(user, "assets/MANIFEST"), "monkeywars-assets 1\ngame x\n");
-    Test_Check(!inst_assets_extract(&inst_game, user, &rom, NULL, err, sizeof err), err);
+    Test_Check(!inst_assets_extract_pk3(&inst_game, user, &rom, NULL, NULL, NULL, NULL, 0, err, sizeof err), err);
     Test_Check(inst_assets_check(&a, &inst_game, user, NULL) == INST_ASSETS_OK && !a.repaired &&
                    !access(path(user, "assets/MANIFEST"), F_OK),
                "a fresh .pk3 extraction is current and leaves older assets/ alone");
     inst_rom_free(&rom);
 }
 
-/* fs_game: validates mod directory existence alongside the verified .pk3 pack. */
-static void mods(void) {
-    char user[INST_PATH];
-    snprintf(user, sizeof user, "%s", path(work, "legacy"));
-    InstAssets a;
-    char base_cart[INST_PATH];
-    Test_Check(inst_assets_check(&a, &inst_game, user, NULL) == INST_ASSETS_OK, "base pack");
-    snprintf(base_cart, sizeof base_cart, "%s", a.cart);
-    Test_Check(!mkdir(path(user, "mods/hack"), 0755), "mod directory");
-    Test_Check(!inst_set_fs_game("hack"), "a valid mod name");
-    Test_Check(inst_assets_check(&a, &inst_game, user, NULL) == INST_ASSETS_OK &&
-                   !strcmp(a.cart, base_cart),
-               "a valid mod mounts over the verified .pk3 pack");
-    Test_Check(inst_set_fs_game("../hack") < 0, "an unusable mod name is refused");
-    Test_Check(inst_assets_check(&a, &inst_game, user, NULL) == INST_ASSETS_OK,
-               "a refused name leaves the setting as it was");
-    Test_Check(!inst_set_fs_game("nomod"), "a well formed name");
-    Test_Check(inst_assets_check(&a, &inst_game, user, NULL) == INST_ASSETS_IO && strstr(a.message, "mod"),
-               "a mod that is not installed fails the check, it is not vanilla");
-    Test_Check(!inst_set_fs_game(""), "no mod");
-    Test_Check(inst_assets_check(&a, &inst_game, user, NULL) == INST_ASSETS_OK && !strcmp(a.cart, base_cart),
-               "fs_game empty: the verified .pk3 pack");
-}
-
 static void assets(void) {
     char user[INST_PATH];
-    snprintf(user, sizeof user, "%s", path(work, "user"));
+    Test_Text(user, sizeof user, "%s", path(work, "user"));
     Test_Check(!inst_user_prepare(user), "user tree");
     InstAssets a;
     Test_Check(inst_assets_check(&a, &inst_game, user, NULL) == INST_ASSETS_MISSING,
@@ -1591,7 +790,7 @@ static void assets(void) {
     Test_Check(load("v64", &rom) == INST_ROM_SUPPORTED, "v64 fixture");
     char err[512] = "";
     InstProgress progress = {0};
-    Test_Check(!inst_assets_extract(&inst_game, user, &rom, &progress, err, sizeof err), err);
+    Test_Check(!inst_assets_extract_pk3(&inst_game, user, &rom, &progress, NULL, NULL, NULL, 0, err, sizeof err), err);
     Test_Check(atomic_load(&progress.done) == rom.size, "progress counts every byte");
     Test_Check(inst_assets_check(&a, &inst_game, user, NULL) == INST_ASSETS_OK && !a.repaired &&
                    !strcmp(a.dump->id, "fake-good") && strstr(a.cart, "/games/ragewars/fake-good.pk3"),
@@ -1621,133 +820,24 @@ static void assets(void) {
                "damage found");
     /* predistributed: a valid .pk3 under <prog>/games/<game> serves a user tree with no packs */
     char prog[INST_PATH], empty_user[INST_PATH];
-    snprintf(prog, sizeof prog, "%s", path(work, "prog2"));
-    snprintf(empty_user, sizeof empty_user, "%s", path(work, "empty_user"));
+    Test_Text(prog, sizeof prog, "%s", path(work, "prog2"));
+    Test_Text(empty_user, sizeof empty_user, "%s", path(work, "empty_user"));
     Test_Check(!inst_user_prepare(prog) && !inst_user_prepare(empty_user), "prog and empty user trees");
-    Test_Check(!inst_assets_extract(&inst_game, prog, &rom, NULL, err, sizeof err), err);
+    Test_Check(!inst_assets_extract_pk3(&inst_game, prog, &rom, NULL, NULL, NULL, NULL, 0, err, sizeof err), err);
     Test_Check(inst_assets_check(&a, &inst_game, empty_user, prog) == INST_ASSETS_OK && a.predistributed,
                "predistributed .pk3 assets");
     /* re-extract repairs damaged pack and cleans stale temp files */
-    Test_Check(!inst_assets_extract(&inst_game, user, &rom, NULL, err, sizeof err), err);
+    Test_Check(!inst_assets_extract_pk3(&inst_game, user, &rom, NULL, NULL, NULL, NULL, 0, err, sizeof err), err);
     Test_Check(inst_assets_check(&a, &inst_game, user, NULL) == INST_ASSETS_OK,
                "re-extracted .pk3 pack verifies");
     /* only a supported dump extracts */
     InstRom pal;
     load("pal", &pal);
-    Test_Check(inst_assets_extract(&inst_game, user, &pal, NULL, err, sizeof err) == -1,
+    Test_Check(inst_assets_extract_pk3(&inst_game, user, &pal, NULL, NULL, NULL, NULL, 0, err, sizeof err) == -1,
                "unsupported ROM is not extracted");
     inst_rom_free(&pal);
     inst_rom_free(&rom);
 }
-
-#ifdef RAGE_INSTALL_TEST
-static void us_weapon_fields(void) {
-    enum { SOURCE = 0x0cb5bc, TARGET = 0x0d08ec, STRIDE = 0x60, COUNT = 22, BYTES = TARGET + STRIDE * COUNT };
-    uint8_t *image = malloc(BYTES);
-    Test_Check(image != NULL, "allocate US initializer image");
-    memset(image, 0xa5, BYTES);
-    for (size_t i = 0; i < COUNT; ++i)
-        memset(image + SOURCE + STRIDE * i, (int)i + 1, STRIDE);
-    Test_Check(!inst_test_map_us_weapon_fields(image, BYTES - 1) && image[TARGET + 0x18] == 0xa5,
-               "US weapon mapping refuses a short image before changing it");
-    Test_Check(inst_test_map_us_weapon_fields(image, BYTES), "map retained US weapon fields");
-    for (size_t i = 0; i < COUNT; ++i) {
-        const size_t record = STRIDE * i;
-        const size_t end = i < 3 ? 0x38 : 0x1c;
-        Test_Check(!memcmp(image + TARGET + record + 0x18, image + SOURCE + record + 0x18, end - 0x18),
-                   "map US charge and untyped class links into the rev1 record");
-        Test_Check(image[TARGET + record + 0x17] == 0xa5 && image[TARGET + record + end] == 0xa5,
-                   "preserve neighboring fields in the US weapon record");
-    }
-    free(image);
-}
-static void eu_x_weapon_fields(void) {
-    enum { SOURCE = 0x0ccc5c, TARGET = 0x0d08ec, STRIDE = 0x60, COUNT = 22, BYTES = TARGET + STRIDE * COUNT };
-    uint8_t *image = malloc(BYTES);
-    Test_Check(image != NULL, "allocate EU-X weapon initializer image");
-    if (!image)
-        return;
-    memset(image, 0xa5, BYTES);
-    for (size_t i = 0; i < COUNT; ++i)
-        memset(image + SOURCE + STRIDE * i, (int)i + 1, STRIDE);
-    Test_Check(!inst_test_map_eu_x_weapon_fields(image, BYTES - 1) && image[TARGET + 0x18] == 0xa5,
-               "EU-X weapon mapping refuses a short image before changing it");
-    Test_Check(inst_test_map_eu_x_weapon_fields(image, BYTES), "map EU-X weapon fields");
-    for (size_t i = 0; i < COUNT; ++i) {
-        const size_t record = STRIDE * i;
-        const size_t end = i < 3 ? 0x38 : 0x1c;
-        Test_Check(!memcmp(image + TARGET + record + 0x18, image + SOURCE + record + 0x18, end - 0x18),
-                   "map EU-X charge and untyped class links into the rev1 record");
-        Test_Check(image[TARGET + record + 0x17] == 0xa5 && image[TARGET + record + end] == 0xa5,
-                   "preserve neighboring fields in the EU-X weapon record");
-    }
-    free(image);
-}
-
-static void eu_x_catalogue_fields(void) {
-    enum {
-        TRIAL_SRC = 0x0eca94, TRIAL_DST = 0x0e5294, TRIAL_COUNT = 36, TRIAL_STRIDE = 28,
-        COMPAT_SRC = 0x0ece84, COMPAT_DST = 0x0e5684, COMPAT_COUNT = 64, COMPAT_STRIDE = 12,
-        SCEN_SRC = 0x0ed364, SCEN_DST = 0x0e5b64, SCEN_COUNT = 40, SCEN_STRIDE = 16,
-        BYTES = SCEN_SRC + SCEN_COUNT * SCEN_STRIDE
-    };
-    uint8_t *image = malloc(BYTES);
-    Test_Check(image != NULL, "allocate EU-X catalogue image");
-    if (!image)
-        return;
-    memset(image, 0xa5, BYTES);
-    for (size_t i = 0; i < TRIAL_COUNT; ++i) {
-        uint8_t *row = image + TRIAL_SRC + i * TRIAL_STRIDE;
-        menu_dword(row, (uint32_t)(426 + i));
-        for (size_t w = 1; w < 7; ++w)
-            menu_dword(row + w * 4, (uint32_t)(0x1000 + i * 7 + w));
-    }
-    for (size_t i = 0; i < COMPAT_COUNT; ++i) {
-        uint8_t *row = image + COMPAT_SRC + i * COMPAT_STRIDE;
-        menu_dword(row + 0, (uint32_t)(348 + i));
-        menu_dword(row + 4, (uint32_t)(360 + i));
-        menu_dword(row + 8, (uint32_t)(372 + i));
-    }
-    for (size_t i = 0; i < SCEN_COUNT; ++i) {
-        uint8_t *row = image + SCEN_SRC + i * SCEN_STRIDE;
-        menu_dword(row + 0, (uint32_t)(789 + i));
-        menu_dword(row + 4, (i & 1u) ? 0xffffffffu : (uint32_t)(805 + i));
-        menu_dword(row + 8, 2u);
-        menu_dword(row + 12, (uint32_t)i);
-    }
-    Test_Check(!inst_test_map_eu_x_catalogue_fields(image, BYTES - 1) && image[TRIAL_DST] == 0xa5,
-               "EU-X catalogue mapping refuses a short image before changing it");
-    menu_dword(image + SCEN_SRC, 3u);
-    Test_Check(!inst_test_map_eu_x_catalogue_fields(image, BYTES) && image[SCEN_DST] == 0xa5,
-               "EU-X catalogue mapping refuses a widget id below the shift before changing it");
-    menu_dword(image + SCEN_SRC, 789u);
-    Test_Check(inst_test_map_eu_x_catalogue_fields(image, BYTES), "map EU-X catalogue tables");
-    bool ok = image[TRIAL_DST - 1] == 0xa5 && image[SCEN_DST + SCEN_COUNT * SCEN_STRIDE] == 0xa5;
-    for (size_t i = 0; i < TRIAL_COUNT; ++i) {
-        const uint8_t *row = image + TRIAL_DST + i * TRIAL_STRIDE;
-        const uint32_t id = get_be32_test(row);
-        ok = ok && id == (uint32_t)(422 + i);
-        ok = ok && !memcmp(row + 4, image + TRIAL_SRC + i * TRIAL_STRIDE + 4, TRIAL_STRIDE - 4);
-    }
-    for (size_t i = 0; i < COMPAT_COUNT; ++i) {
-        const uint8_t *row = image + COMPAT_DST + i * COMPAT_STRIDE;
-        const uint32_t a = get_be32_test(row);
-        const uint32_t b = get_be32_test(row + 4);
-        const uint32_t c = get_be32_test(row + 8);
-        ok = ok && a ==(uint32_t)(344 + i) && b == (uint32_t)(356 + i) && c == (uint32_t)(368 + i);
-    }
-    for (size_t i = 0; i < SCEN_COUNT; ++i) {
-        const uint8_t *row = image + SCEN_DST + i * SCEN_STRIDE;
-        const uint32_t key = get_be32_test(row);
-        const uint32_t other = get_be32_test(row + 4);
-        const uint32_t expected_other = (i & 1u) ? 0xffffffffu : (uint32_t)(801 + i);
-        ok = ok && key == (uint32_t)(785 + i) && other == expected_other;
-        ok = ok && !memcmp(row + 8, image + SCEN_SRC + i * SCEN_STRIDE + 8, 8);
-    }
-    Test_Check(ok, "shift EU-X trial, compatibility and scenario catalogue widget ids by -4");
-    free(image);
-}
-#endif
 
 static void all_variants_all_byte_orders(void) {
     static const struct {
@@ -1765,7 +855,7 @@ static void all_variants_all_byte_orders(void) {
     enum { VARIANT_COUNT = 5, SYNTH_SIZE = 4096 };
     for (size_t i = 0; i < VARIANT_COUNT; ++i) {
         const InstDump *dump = inst_dump_by_id(&inst_game, variants[i].id);
-        Test_Check(dump != NULL && dump->supported && inst_ragewars_pack_supported(dump),
+        Test_Check(dump != NULL && dump->supported,
                    "manifest supports all five Rage Wars revisions");
         Test_Check(strcmp(dump->cart, variants[i].cart) == 0 &&
                        dump->revision == variants[i].revision && dump->size == 8388608u,
@@ -2232,7 +1322,7 @@ static void shimmy_setup(void) {
 
     char err[1024] = "";
     char dir[INST_PATH];
-    snprintf(dir, sizeof dir, "%s", path(work, "setup-install"));
+    Test_Text(dir, sizeof dir, "%s", path(work, "setup-install"));
     Test_Check(shimmy_desktop_mkdir_p(dir, err, sizeof err), err);
     char binary[INST_PATH];
     Test_Check(shimmy_desktop_clean_binary_path(&desc, dir, binary, sizeof binary), "clean binary path");
@@ -2303,9 +1393,13 @@ static void shimmy_adapter(void) {
                                             desc.preserved_user_path_count) &&
                    shimmy_path_is_preserved("packs/yard/yard.modpak", desc.preserved_user_paths,
                                             desc.preserved_user_path_count) &&
-                   !shimmy_path_is_preserved("downloads/yard/yard.modpak", desc.preserved_user_paths,
+                   shimmy_path_is_preserved("downloads/yard/yard.modpak", desc.preserved_user_paths,
+                                            desc.preserved_user_path_count) &&
+                   shimmy_path_is_preserved("crashes/last.txt", desc.preserved_user_paths,
+                                            desc.preserved_user_path_count) &&
+                   !shimmy_path_is_preserved("cache/shader.bin", desc.preserved_user_paths,
                                              desc.preserved_user_path_count),
-               "saves, config and the player's packs are preserved, downloads are not");
+               "saves, config, packs, downloads and crashes are preserved, the cache is not");
 
     static const struct {
         const char *installed, *target;
@@ -2352,22 +1446,14 @@ int main(int argc, char **argv) {
     sha1_known_answers();
     sha256_in_parts();
     identity();
-    extracted_slices();
+    pk3_versions();
     cart_plan();
 #if defined(__linux__) && !defined(__ANDROID__)
-    program_layout();
-    layout_record();
-    layout_prune_all();
-    layout_refuses_missing_rom();
+    program_base();
+    player_packs_kept();
     title_image();
 #endif
 #ifdef RAGE_INSTALL_TEST
-    us_weapon_fields();
-    eu_x_weapon_fields();
-    eu_x_catalogue_fields();
-    de_widget_pages();
-    eu_widget_pages();
-    eu_x_widget_pages();
     eu_x_baked_menu_ids();
 #endif
 #if defined(__linux__)
@@ -2392,7 +1478,6 @@ int main(int argc, char **argv) {
     user_tree();
     assets();
     legacy();
-    mods();
     puts("install module: ok");
     return 0;
 }

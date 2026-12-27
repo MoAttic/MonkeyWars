@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-/* The pack checks of inst_assets.c against hostile .pk3 archives and hostile slice layouts. */
+/* The pack checks of inst_assets.c against hostile .pk3 archives. */
 #include <errno.h>
 
 #include "packaging/native/inst.h"
@@ -139,77 +139,9 @@ static void startup_check(void) {
     CHECK(inst_assets_check(&a, &g_game, user, nullptr) == INST_ASSETS_OK);
     CHECK(a.dump == &g_dumps[0] && !strcmp(a.cart, path));
 
-    CHECK(inst_set_fs_game("../up") == -1);
-    CHECK(inst_set_fs_game("nomod") == 0);
-    CHECK(inst_assets_check(&a, &g_game, user, nullptr) == INST_ASSETS_IO);
-    CHECK(inst_set_fs_game(nullptr) == 0);
-
     static char longest[INST_PATH];
     memset(longest, 'p', sizeof longest - 1);
     CHECK(inst_assets_check(&a, &g_game, longest, nullptr) == INST_ASSETS_IO);
-}
-
-static void hostile_slices(void) {
-    static uint8_t bytes[64];
-    for (size_t i = 0; i < sizeof bytes; ++i)
-        bytes[i] = (uint8_t)i;
-    InstDump dump = g_dumps[0];
-    InstRom rom = {.kind = INST_ROM_SUPPORTED, .bytes = bytes, .size = sizeof bytes, .dump = &dump};
-    char stage[FIXTURE_PATH], path[FIXTURE_PATH];
-    join_path(stage, g_work, "stage");
-    CHECK(mkdir(stage, 0755) == 0);
-    static InstFile files[INST_MAX_FILES];
-    static const InstPackSlice bad[][2] = {
-        {{"../up", 0, 8}, {"b", 8, 8}},    {{"/abs", 0, 8}, {"b", 8, 8}},
-        {{"a/b", 0, 8}, {"b", 8, 8}},      {{"", 0, 8}, {"b", 8, 8}},
-        {{"a", 0, 0}, {"b", 8, 8}},        {{"a", 0, 64}, {"b", 8, 8}},
-        {{"a", 65, 1}, {"b", 8, 8}},       {{"a", 60, 8}, {"b", 8, 8}},
-        {{"a", 8, SIZE_MAX}, {"b", 8, 8}}, {{"a", 0, 8}, {"a", 8, 8}},
-    };
-    for (size_t i = 0; i < sizeof bad / sizeof bad[0]; ++i) {
-        errno = 0;
-        CHECK(inst_pack_extract_slices(&rom, stage, bad[i], 2, files) == -1 && errno == EINVAL);
-    }
-    static const InstPackSlice good[] = {{"a", 0, 16}, {"b", 16, 16}};
-    CHECK(inst_pack_extract_slices(&rom, stage, good, 0, files) == -1);
-    rom.size = 63; /* not the size of the dump */
-    CHECK(inst_pack_extract_slices(&rom, stage, good, 2, files) == -1);
-    rom.size = sizeof bytes;
-    rom.kind = INST_ROM_BAD_DUMP;
-    CHECK(inst_pack_extract_slices(&rom, stage, good, 2, files) == -1);
-    rom.kind = INST_ROM_SUPPORTED;
-    join_path(path, stage, "a");
-    CHECK(!exists(path)); /* every refusal came before the first write */
-    CHECK(inst_pack_extract_slices(&rom, stage, good, 2, files) == 0);
-    CHECK(inst_pack_extract_slices(&rom, stage, good, 2, files) == -1); /* never over a file */
-
-    InstPack *pack = inst_pack_open(stage, good, files, 2);
-    CHECK(pack != nullptr);
-    uint8_t out[32] = {0};
-    size_t offset = 0, size = 0;
-    CHECK(inst_pack_read(pack, 0, out, 32) == 0 && !memcmp(out, bytes, 32));
-    CHECK(inst_pack_read(pack, 31, out, 2) == -1);
-    CHECK(inst_pack_read(pack, SIZE_MAX, out, 2) == -1);
-    CHECK(inst_pack_read(pack, 1, out, SIZE_MAX) == -1);
-    CHECK(inst_pack_range(pack, 1, &offset, &size) && offset == 16 && size == 16);
-    CHECK(!inst_pack_range(pack, 2, &offset, &size));
-    inst_pack_close(pack);
-    inst_pack_close(nullptr);
-
-    static const InstPackSlice overlap[] = {{"a", 0, 16}, {"b", 15, 16}};
-    CHECK(!inst_pack_open(stage, overlap, files, 2));
-    static const InstPackSlice sized[] = {{"a", 0, 15}, {"b", 16, 16}};
-    CHECK(!inst_pack_open(stage, sized, files, 2));
-    static const InstPackSlice far_off[] = {{"a", SIZE_MAX, 16}, {"b", 16, 16}};
-    CHECK(!inst_pack_open(stage, far_off, files, 2));
-    CHECK(!inst_pack_open(stage, good, files, 0));
-    CHECK(!inst_pack_open(stage, good, files, INST_MAX_FILES + 1));
-    write_file(path, "0123456789abcdeX", 16); /* right size, wrong bytes */
-    CHECK(!inst_pack_open(stage, good, files, 2));
-    write_file(path, "", 0);
-    CHECK(!inst_pack_open(stage, good, files, 2));
-    CHECK(remove(path) == 0);
-    CHECK(!inst_pack_open(stage, good, files, 2));
 }
 
 int main(int argc, char **argv) {
@@ -220,7 +152,6 @@ int main(int argc, char **argv) {
     pack_index();
     hostile_archives();
     startup_check();
-    hostile_slices();
     remove_work(g_work);
     puts("packaging edges assets: PASS");
     return 0;

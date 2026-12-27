@@ -12,6 +12,7 @@
 #include <string.h>
 
 #include "../test_check.h"
+#include "../test_text.h"
 #include "assets/pack_pk3.h"
 #include "assets/pack_plugin.h"
 #include "motech/fs.h"
@@ -43,12 +44,12 @@ static void count(void *user, const char *path, size_t layer)
 static void import_one(const InstDump *dump, const char *path, const char *work)
 {
     char user[INST_PATH], err[512] = "";
-    snprintf(user, sizeof user, "%s/user-%s", work, dump->id);
+    Test_Text(user, sizeof user, "%s/user-%s", work, dump->id);
     Test_Check(motech_fs_host()->remove_all(motech_fs_host()->self, user) == MOTECH_OK, "clean work");
     Test_Check(!inst_user_prepare(user), "user tree");
     InstRom rom;
     Test_Check(inst_rom_load(&rom, &inst_game, path) == INST_ROM_SUPPORTED, "a supported ROM");
-    Test_Check(!inst_assets_extract(&inst_game, user, &rom, NULL, err, sizeof err), err);
+    Test_Check(!inst_assets_extract_pk3(&inst_game, user, &rom, NULL, NULL, NULL, NULL, 0, err, sizeof err), err);
     inst_rom_free(&rom);
     InstAssets assets;
     Test_Check(inst_assets_check(&assets, &inst_game, user, NULL) == INST_ASSETS_OK, assets.message);
@@ -90,7 +91,7 @@ static void import_one(const InstDump *dump, const char *path, const char *work)
                "the models are written under their object index");
     for (const char *const *name = (const char *const[]){"objects_index", "levels_index", "textures_index", nullptr}; *name; ++name) {
         char file[96];
-        snprintf(file, sizeof file, "data/world/%s.bin", *name);
+        Test_Text(file, sizeof file, "data/world/%s.bin", *name);
         Test_Check(motech_vfs_exists(vfs, file), file);
     }
     Test_Check(!motech_vfs_exists(vfs, "rom.z64"), "rom.z64 is absent from the VFS");
@@ -111,10 +112,10 @@ int main(int argc, char **argv)
     for (size_t i = 0; i < inst_game.dump_count; i++) {
         const InstDump *dump = &inst_game.dumps[i];
         char path[INST_PATH];
-        snprintf(path, sizeof path, "%s/baserom.%s.z64", argv[1], dump->id);
+        Test_Text(path, sizeof path, "%s/baserom.%s.z64", argv[1], dump->id);
         FILE *file = dump->supported ? fopen(path, "rb") : NULL;
         if (!file) continue;
-        fclose(file);
+        Test_Close(file);
         import_one(dump, path, argv[2]);
         ran++;
     }

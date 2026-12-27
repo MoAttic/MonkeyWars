@@ -25,7 +25,16 @@ foreach(area model level pk3 determinism)
     set_tests_properties(amlp_${area} PROPERTIES LABELS unit TIMEOUT 20)
 endforeach()
 
-# Two separate processes on two different heap fills must print the same digests.
-add_test(NAME amlp_determinism_processes
-    COMMAND "${CMAKE_COMMAND}" "-DEXE=$<TARGET_FILE:test_amlp_determinism>" -P "${CMAKE_CURRENT_SOURCE_DIR}/compare_runs.cmake")
-set_tests_properties(amlp_determinism_processes PROPERTIES LABELS unit TIMEOUT 20)
+# Two separate processes on two different heap fills must give the same digests. Each is one entry, and
+# amlp_determinism_processes compares what they wrote.
+set(processes amlp_determinism_processes)
+set(digests "${CMAKE_CURRENT_BINARY_DIR}/fill.a5" "${CMAKE_CURRENT_BINARY_DIR}/fill.5a")
+foreach(index 0 1)
+    set(fills a5 5a)
+    list(GET fills ${index} fill)
+    list(GET digests ${index} digest)
+    add_test(NAME ${processes}_${fill} COMMAND test_amlp_determinism run ${fill} "${digest}")
+    set_tests_properties(${processes}_${fill} PROPERTIES LABELS unit TIMEOUT 20 FIXTURES_SETUP ${processes})
+endforeach()
+add_test(NAME ${processes} COMMAND test_amlp_determinism check ${digests})
+set_tests_properties(${processes} PROPERTIES LABELS unit TIMEOUT 20 FIXTURES_REQUIRED ${processes})

@@ -1,12 +1,14 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* One digest of status codes and parsed fields per scenario, on a heap filled with 0xA5 and again
- * with 0x5A. With a fill as argument the digests are printed, so that two processes can be
- * compared. */
+ * with 0x5A. Two processes are compared by CTest entries:
+ *   run <fill> <file>          prints and writes the digests of one process
+ *   check <file a5> <file 5a>  compares what they wrote */
 #include <inttypes.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
+#include "../test_fresh.h"
 #include "assets/pack_level.h"
 #include "assets/pack_model.h"
 #include "fixtures.h"
@@ -90,12 +92,24 @@ static void matrix(int fill, uint64_t out[static SCENARIOS]) {
 
 int main(int argc, char **argv) {
     uint64_t first[SCENARIOS] = {0}, second[SCENARIOS] = {0};
-    if (argc > 1) {
-        matrix((int)strtol(argv[1], nullptr, 16), first);
+    if (argc == 4 && strcmp(argv[1], "run") == 0) {
+        matrix((int)strtol(argv[2], nullptr, 16), first);
         for (int i = 0; i < SCENARIOS; ++i)
             (void)printf("%s %016" PRIx64 "\n", NAMES[i], first[i]);
+        Test_FreshWrite(argv[3], first, sizeof first);
         return Check_Result();
     }
+    if (argc == 4 && strcmp(argv[1], "check") == 0) {
+        Test_FreshRead(argv[2], first, sizeof first);
+        Test_FreshRead(argv[3], second, sizeof second);
+        for (int i = 0; i < SCENARIOS; ++i) {
+            if (first[i] != second[i])
+                (void)fprintf(stderr, "%s differs between processes\n", NAMES[i]);
+            CHECK(first[i] != 0 && first[i] == second[i]);
+        }
+        return Check_Result();
+    }
+    CHECK(argc == 1);
     /* The fill must reach the heap, or equal digests would prove nothing. */
     Heap_Fill(0xA5);
     uint8_t filled[64];

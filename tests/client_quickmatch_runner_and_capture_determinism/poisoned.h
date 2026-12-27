@@ -116,7 +116,7 @@ static void Poisoned_ShowLog(void) {
     Test_Check(fflush(stderr) == 0, "the output is flushed");
     (void)dup2(poisoned_console, STDERR_FILENO);
     poisoned_console = -1;
-    rewind(poisoned_log);
+    Test_Check(fseek(poisoned_log, 0, SEEK_SET) == 0, "the log goes back to its start");
     char text[4096];
     size_t got = 0;
     while ((got = fread(text, 1, sizeof text, poisoned_log)) > 0)

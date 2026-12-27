@@ -405,7 +405,7 @@ static void gun_matrix(float out[16], const LevelActor *actor, const Look *look,
     base_bone(out, actor, BASE_GUN_BONE);
     const float size = sqrtf(out[0] * out[0] + out[1] * out[1] + out[2] * out[2]) / FIGHTER_UNITS_PER_METRE;
     const CVector3 at = apply(world, tag.position);
-    for (int axis = 0; axis < 3; ++axis) {
+    for (size_t axis = 0; axis < 3; ++axis) {
         float along[3] = {0.0f, 0.0f, 0.0f};
         along[axis] = -size;
         const MoTechVec3 way = {along[0], along[1], along[2]};
@@ -546,11 +546,11 @@ CVector3 Fighter_GunPlace(const LevelActor *actor, int bone, CVector3 place) {
         /* The three axes of a bone are square to each other and of one length, so a product with each gives the way back. */
         const float off[3] = {place.x - base[12], place.y - base[13], place.z - base[14]};
         float out[3] = {gun[12], gun[13], gun[14]};
-        for (int axis = 0; axis < 3; ++axis) {
+        for (size_t axis = 0; axis < 3; ++axis) {
             const float *from = &base[axis * 4];
             const float along = (off[0] * from[0] + off[1] * from[1] + off[2] * from[2]) /
                                 (from[0] * from[0] + from[1] * from[1] + from[2] * from[2]);
-            for (int row = 0; row < 3; ++row)
+            for (size_t row = 0; row < 3; ++row)
                 out[row] += gun[axis * 4 + row] * along;
         }
         return (CVector3){out[0], out[1], out[2]};

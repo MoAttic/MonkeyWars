@@ -1018,6 +1018,10 @@ static Digest run_input(const Input *input) {
     Test_Check(UI_ScreenClose(PAUSE_PAGE_OPTIONS) == MOTECH_OK &&
                    pick(PAUSE_SCREEN_ROOT, PAUSE_ROW_RESUME) == MOTECH_OK,
                "resume");
+    if ((unsigned)input->player >= PLAYERS) {
+        Test_Check(false, "the player of an input has a seat");
+        return (Digest){s_flow_hash, s_draw_hash};
+    }
     mix_value(&s_flow_hash, s_players[input->player].selection);
     mix_value(&s_flow_hash, input->player);
     steps(30);

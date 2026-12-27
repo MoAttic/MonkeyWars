@@ -383,13 +383,22 @@ static bool close_to(CVector3 at, float x, float y, float z) {
     return fabsf(at.x - x) < 0.05f && fabsf(at.y - y) < 0.05f && fabsf(at.z - z) < 0.05f;
 }
 
+static bool same_record(const float a[16], const float b[16]) {
+    for (int i = 0; i < 16; ++i) {
+        if (a[i] != b[i]) {
+            return false;
+        }
+    }
+    return true;
+}
+
 /* The gun lies in the hand of the look, whatever the arms of the base body do. */
 static void check_gun(SharedPlayer *player, float base[22][16]) {
     FighterBody body;
     Test_Check(Fighter_BodyOf(player, &body), "a pack character has a gun");
     const float (*gun)[16] = body.gun;
     Test_Check(close_to(on(gun[0], -12, 0, 72), 70, 320, 250), "the grip of the gun lies at the weapon tag");
-    Test_Check(memcmp(gun[0], gun[21], sizeof gun[0]) == 0, "every gun record is the same");
+    Test_Check(same_record(gun[0], gun[21]), "every gun record is the same");
     Test_Check(close_to(on(gun[0], -12, 0, -28), 70, 320, 50), "the barrel runs along the way of the tag, at the size of the bone");
     Test_Check(close_to(on(gun[0], -12, -10, 72), 70, 340, 250), "and the gun stands upright");
     /* A flash of the base gun, 2 to the unit: 100 before its grip and 10 over it. */

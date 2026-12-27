@@ -38,6 +38,7 @@
 #include "UTIL/HEAP.H"
 #include "audio/s_events.h"
 #include "client/cl_quick_match.h"
+#include "game/g_public.h"
 #include "motech/status.h"
 #include "test_check.h"
 #include "ui/screens/console_frame.h"
@@ -679,6 +680,10 @@ static void skipped_intro_lands_on_main(void) {
     steps(4);
     Test_Check(UI_ScreenTop(UI_LAYER_MENU) == TITLE_OWNER_MAIN,
                "a skipped intro lands on the main menu");
+    Test_Check(!G_SequenceEnterTake(), "the camera of the first match opens with no press");
+    G_SequencePress(true, true);
+    Test_Check(G_SequenceTake(),
+               "a click ends the camera of the first match after a skipped intro");
 }
 
 /* A press page left alone starts the demo, which ends the boot sequence's hold on the press. */

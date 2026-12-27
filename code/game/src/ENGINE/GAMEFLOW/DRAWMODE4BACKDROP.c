@@ -143,13 +143,16 @@ void Session_InitializeMode8Scene(struct GameSession *owner) {
     ResetSessionPlayerPools(owner, 0, 0);
     Scene_LoadLevelResources(&g_world, 0, 0);
     g_gameSettings.counters.transitionActive = 0;
-    if (!G_BootSkip()) G_SequenceEnd();
+    /* The boot ends here, skipped or not: a sequence that opens on an unfinished boot, such as the camera of the first
+     * match, takes no press. */
+    const bool skipped = G_BootSkip();
+    G_SequenceEnd();
 #line 111
     /* The veil is opaque on this tick, so the press page replaces whatever stands with no screen change of its own. */
     const int cut = UI_ScreenCut(TITLE_OWNER_PRESS, UI_CUT_SETTLED);
     if (cut != MOTECH_OK) G_Fatal("the title mode could not cut to the press page: status %d", cut);
     TitleWhoosh_Reset();
-    if (G_BootSkip()) {
+    if (skipped) {
         /* A skipped intro takes the title's press itself and lands on the main menu. */
         const int status = G_MenuTitleSkip();
         if (status != MOTECH_OK) G_Fatal("the skipped intro could not open the main menu: status %d", status);

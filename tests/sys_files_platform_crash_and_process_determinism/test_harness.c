@@ -1,9 +1,10 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* Fresh processes for one scenario. Each child fills SDL's heap and its own dead stack with a
- * poison byte, runs the scenario twice in an empty folder and answers the digest of the first pass.
- * The second pass must leave no more open descriptors and no more live SDL allocations than the
- * first. LeakSanitizer checks the rest when the child exits. */
+/* One scenario in a process of its own. It fills SDL's heap and its dead stack with a poison byte,
+ * runs the scenario twice in an empty folder and writes the digest of the first pass. The second
+ * pass must leave no more open descriptors and no more live SDL allocations than the first.
+ * LeakSanitizer checks the rest when the process exits. */
 #include "test_harness.h"
+#include "../test_fresh.h"
 #include "../test_text.h"
 #include "test_check.h"
 
@@ -14,7 +15,6 @@
 #include <stdatomic.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/wait.h>
 #include <unistd.h>
 
 const uint32_t test_rates[RATE_COUNT] = {37, 60, 144, 984};
@@ -97,8 +97,11 @@ static size_t open_descriptors(void) {
     return count;
 }
 
-static void child_main(void (*scenario)(Run *run), unsigned char byte, const char *folder,
-                       int answer) {
+void Harness_Run(const char *name, void (*scenario)(Run *run), unsigned char byte,
+                 const char *answer) {
+    char folder[64], again[sizeof folder + 3];
+    Test_Text(folder, sizeof folder, "sys-determinism-%s-XXXXXX", name);
+    Test_Check(mkdtemp(folder) != NULL, "an empty folder");
     alarm(8);
     poison_byte = byte;
     Test_Check(
@@ -124,42 +127,16 @@ static void child_main(void (*scenario)(Run *run), unsigned char byte, const cha
     Test_Check(open_descriptors() == before, "the second pass leaves no descriptor open");
     Test_Check(atomic_load(&live_blocks) <= settled, "the second pass keeps no SDL allocation");
 
-    Test_Check(write(answer, &digest, sizeof digest) == (ssize_t)sizeof digest,
-               "the digest is sent");
-    Test_Check(close(answer) == 0, "the answer closes");
-    exit(EXIT_SUCCESS); /* exit and not _exit: the leak check runs here. */
+    Test_Text(again, sizeof again, "../%s", folder);
+    Test_Check(rmdir(again) == 0, "the scenario left its folder empty");
+    Test_FreshWrite(answer, &digest, sizeof digest);
+    /* The leak check runs when main returns. */
 }
 
-void Harness_Run(const char *name, void (*scenario)(Run *run)) {
-    static const unsigned char bytes[] = {0xA5, 0x5A};
-    enum { CHILDREN = sizeof bytes };
-    char folders[CHILDREN][64];
-    int answers[CHILDREN];
-    pid_t children[CHILDREN];
-    for (size_t i = 0; i < CHILDREN; ++i) {
-        Test_Text(folders[i], sizeof folders[i], "sys-determinism-%s-XXXXXX", name);
-        Test_Check(mkdtemp(folders[i]) != NULL, "an empty folder");
-        int ends[2];
-        Test_Check(pipe(ends) == 0, "an answer pipe");
-        children[i] = fork();
-        Test_Check(children[i] >= 0, "a fresh process");
-        if (!children[i]) {
-            (void)close(ends[0]);
-            child_main(scenario, bytes[i], folders[i], ends[1]);
-        }
-        Test_Check(close(ends[1]) == 0, "the write end closes");
-        answers[i] = ends[0];
-    }
-    uint64_t digests[CHILDREN] = {0};
-    for (size_t i = 0; i < CHILDREN; ++i) {
-        const ssize_t got = read(answers[i], &digests[i], sizeof digests[i]);
-        int status = 0;
-        Test_Check(waitpid(children[i], &status, 0) == children[i], "the process is reaped");
-        Test_Check(WIFEXITED(status) && WEXITSTATUS(status) == 0, "the process passes");
-        Test_Check(got == (ssize_t)sizeof digests[i] && close(answers[i]) == 0,
-                   "the digest arrives");
-        Test_Check(rmdir(folders[i]) == 0, "the scenario left its folder empty");
-    }
+void Harness_Check(const char *name, const char *first, const char *second) {
+    uint64_t digests[2] = {0};
+    Test_FreshRead(first, &digests[0], sizeof digests[0]);
+    Test_FreshRead(second, &digests[1], sizeof digests[1]);
     Test_Check(digests[0] == digests[1], "both poisoned runs give the same digest");
     (void)printf("%s digest %016" PRIx64 "\n", name, digests[0]);
 }

@@ -1,14 +1,12 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* Runs one scenario in fresh child processes, each with its stack and heap filled with one byte
- * before the game code runs, and requires every run to give the same digest. The parent never runs
- * game code, so each child starts from the static state of a boot. */
+/* Runs one scenario with its stack and heap filled with one byte before the game code runs, and
+ * checks that every run gave the same digest. Each run is a process of its own, so it starts from
+ * the static state of a boot. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/types.h>
-#include <sys/wait.h>
-#include <unistd.h>
 
+#include "../test_fresh.h"
 #include "../test_text.h"
 #include "determinism.h"
 
@@ -53,35 +51,30 @@ static void poison_heap(void) {
     }
 }
 
-/** Runs a scenario in a child whose memory is poisoned with one byte and returns its digest. */
-static Digest run_poisoned(void (*scenario)(Digest *), unsigned char fill) {
-    int channel[2];
-    Test_Check(pipe(channel) == 0, "a pipe opens");
-    Test_Flush(NULL);
-    const pid_t child = fork();
-    Test_Check(child >= 0, "a child starts");
-    if (child == 0) {
-        Digest digest = {.hash = 0xcbf29ce484222325ULL};
-        (void)close(channel[0]);
-        s_fill = fill;
-        poison_heap();
-        Poison_Stack();
-        scenario(&digest);
-        const ssize_t written = write(channel[1], &digest, sizeof digest);
-        Test_Flush(NULL);
-        _exit(written == (ssize_t)sizeof digest ? EXIT_SUCCESS : EXIT_FAILURE);
+/** Runs a scenario on memory poisoned with one byte and writes its digest. */
+static void run_poisoned(void (*scenario)(Digest *), unsigned char fill, const char *path) {
+    Digest digest = {.hash = 0xcbf29ce484222325ULL};
+    s_fill = fill;
+    poison_heap();
+    Poison_Stack();
+    scenario(&digest);
+    Test_Check(digest.bytes > 0, "the poisoned run reports a digest");
+    Test_FreshWrite(path, &digest, sizeof digest);
+}
+
+/** Every run of a scenario gave the same digest. */
+static void check_digests(const char *name, char **paths, int count) {
+    Digest first = {0};
+    Test_FreshRead(paths[0], &first, sizeof first);
+    Test_Check(first.bytes > 0, "the poisoned run reports a digest");
+    for (int run = 1; run < count; run++) {
+        Digest next = {0};
+        Test_FreshRead(paths[run], &next, sizeof next);
+        Test_Check(next.hash == first.hash && next.bytes == first.bytes,
+                   "every poisoned run gives the same digest");
     }
-    (void)close(channel[1]);
-    Digest digest = {0};
-    const ssize_t got = read(channel[0], &digest, sizeof digest);
-    (void)close(channel[0]);
-    int status = 0;
-    Test_Check(waitpid(child, &status, 0) == child, "the child is collected");
-    Test_Check(WIFEXITED(status) && WEXITSTATUS(status) == EXIT_SUCCESS,
-               "the poisoned run passes its checks");
-    Test_Check(got == (ssize_t)sizeof digest && digest.bytes > 0,
-               "the poisoned run reports a digest");
-    return digest;
+    (void)printf("%s: digest %016llx over %zu bytes\n", name, (unsigned long long)first.hash,
+                 first.bytes);
 }
 
 int main(int argc, char **argv) {
@@ -95,22 +88,21 @@ int main(int argc, char **argv) {
         {"end_reason", Scenario_EndReason},   {"awards", Scenario_Awards},
         {"trials", Scenario_Trials},
     };
-    static const unsigned char fills[] = {0xA5, 0x5A, 0xA5};
 
-    Test_Check(argc == 2, "one scenario is named");
+    Test_Check(argc > 3, "usage: <scenario> run <fill> <file>, or <scenario> check <file>...");
+    if (strcmp(argv[2], "check") == 0) {
+        check_digests(argv[1], argv + 3, argc - 3);
+        return EXIT_SUCCESS;
+    }
     for (size_t i = 0; i < sizeof scenarios / sizeof scenarios[0]; i++) {
         if (strcmp(argv[1], scenarios[i].name) != 0) {
             continue;
         }
-        const Digest first = run_poisoned(scenarios[i].run, fills[0]);
-        for (size_t run = 1; run < sizeof fills; run++) {
-            const Digest next = run_poisoned(scenarios[i].run, fills[run]);
-            Test_Check(next.hash == first.hash && next.bytes == first.bytes,
-                       "every poisoned run gives the same digest");
-        }
-        (void)printf("%s: digest %016llx over %zu bytes\n", scenarios[i].name,
-                     (unsigned long long)first.hash, first.bytes);
-        return EXIT_SUCCESS;
+        Test_Check(argc == 5 && strcmp(argv[2], "run") == 0, "a run names its fill and its file");
+        run_poisoned(scenarios[i].run, (unsigned char)strtoul(argv[3], NULL, 0), argv[4]);
+        Test_Flush(NULL);
+        /* The game keeps what it allocates until the process ends. */
+        _Exit(EXIT_SUCCESS);
     }
     Test_Check(false, "the scenario is known");
     return EXIT_FAILURE;

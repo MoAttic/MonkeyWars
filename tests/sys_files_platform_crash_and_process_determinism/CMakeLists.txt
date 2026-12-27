@@ -13,8 +13,17 @@ target_link_libraries(${target} PRIVATE rw_engine)
 rw_warnings(${target})
 
 foreach(scenario files core ticks wake crash)
-    add_test(NAME sys_determinism_${scenario} COMMAND ${target} ${scenario})
-    # The core scenario asks for an impossible allocation, which must answer NULL under the sanitizer too.
-    set_tests_properties(sys_determinism_${scenario} PROPERTIES LABELS unit TIMEOUT 10
-        ENVIRONMENT "ASAN_OPTIONS=detect_leaks=1:allocator_may_return_null=1;UBSAN_OPTIONS=halt_on_error=1")
+    set(name sys_determinism_${scenario})
+    set(digests "${CMAKE_CURRENT_BINARY_DIR}/${scenario}.a5" "${CMAKE_CURRENT_BINARY_DIR}/${scenario}.5a")
+    foreach(index 0 1)
+        set(bytes 0xA5 0x5A)
+        list(GET bytes ${index} byte)
+        list(GET digests ${index} digest)
+        add_test(NAME ${name}_run${index} COMMAND ${target} ${scenario} run ${byte} "${digest}")
+        # The core scenario asks for an impossible allocation, which must answer NULL under the sanitizer too.
+        set_tests_properties(${name}_run${index} PROPERTIES LABELS unit TIMEOUT 10 FIXTURES_SETUP ${name}
+            ENVIRONMENT "ASAN_OPTIONS=detect_leaks=1:allocator_may_return_null=1;UBSAN_OPTIONS=halt_on_error=1")
+    endforeach()
+    add_test(NAME ${name} COMMAND ${target} ${scenario} check ${digests})
+    set_tests_properties(${name} PROPERTIES LABELS unit TIMEOUT 10 FIXTURES_REQUIRED ${name})
 endforeach()

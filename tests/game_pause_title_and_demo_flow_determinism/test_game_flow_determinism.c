@@ -7,16 +7,17 @@
  * resume, skip, shuffle and quit. loop         main menu, match, pause, results and back, twice,
  * with rapid and refused input. determinism  poisoned fresh processes at odd resolutions and host
  * rates give one digest for one input. The screen stack, audio, scene and cache units are stand
- * ins. Every scenario runs in a forked process, so the statics of the game units start fresh.
+ * ins. Every scenario and every input of the matrix is a CTest entry, so the statics of the game
+ * units start fresh.
  */
 #include <stdarg.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/wait.h>
-#include <unistd.h>
 
+#include "../test_fresh.h"
+#include "../test_text.h"
 #include "COMMON/ACTORRECAT5E0.H"
 #include "COMMON/DISPLAY.H"
 #include "COMMON/FIXED_STEP.H"
@@ -48,7 +49,6 @@
 #include "ui/ui_fade.h"
 #include "ui/ui_scene.h"
 #include "ui/ui_screen.h"
-#include "../test_text.h"
 
 extern void Player_UpdateWorldPlayers(CPlayerPool *world);
 extern void Random_SetupRandomTeams(void);
@@ -629,20 +629,6 @@ static int count_of(const char *entry) {
     return count;
 }
 
-/* Runs one scenario in its own process and checks it passed. */
-static void fresh(void (*scenario)(void)) {
-    Test_Flush(nullptr);
-    const pid_t child = fork();
-    Test_Check(child >= 0, "fork");
-    if (child == 0) {
-        scenario();
-        exit(EXIT_SUCCESS);
-    }
-    int status = 0;
-    Test_Check(waitpid(child, &status, 0) == child, "the scenario is waited for");
-    Test_Check(WIFEXITED(status) && WEXITSTATUS(status) == EXIT_SUCCESS, "the scenario passes");
-}
-
 static void boot_reaches_the_title(void) {
     boot(0xA5);
     Test_Check(g_gameSession.mode == MODE_SWITCH && g_gameSession.target == 0 &&
@@ -1047,29 +1033,17 @@ static Digest run_input(const Input *input) {
     return (Digest){s_flow_hash, s_draw_hash};
 }
 
-static Digest run_fresh_input(const Input *input) {
-    int ends[2];
-    Test_Check(pipe(ends) == 0, "pipe");
-    Test_Flush(nullptr);
-    const pid_t child = fork();
-    Test_Check(child >= 0, "fork");
-    if (child == 0) {
-        const Digest digest = run_input(input);
-        const ssize_t wrote = write(ends[1], &digest, sizeof digest);
-        exit(wrote == (ssize_t)sizeof digest ? EXIT_SUCCESS : EXIT_FAILURE);
-    }
-    (void)close(ends[1]);
+/* The digest the process of one input wrote into the folder of the matrix. */
+static Digest digest_of(const char *folder, const Input *input) {
+    char path[1024];
+    Test_Text(path, sizeof path, "%s/%u-%d-%d-%d-%d-%u", folder, (unsigned)input->poison,
+              input->width, input->height, input->player, input->leave, (unsigned)input->rate);
     Digest digest = {0};
-    int status = 0;
-    const ssize_t got = read(ends[0], &digest, sizeof digest);
-    (void)close(ends[0]);
-    Test_Check(waitpid(child, &status, 0) == child && WIFEXITED(status) &&
-                   WEXITSTATUS(status) == EXIT_SUCCESS && got == (ssize_t)sizeof digest,
-               "a run of the matrix passes");
+    Test_FreshRead(path, &digest, sizeof digest);
     return digest;
 }
 
-static void determinism(void) {
+static void determinism(const char *folder) {
     static const int sizes[][2] = {{20000, 10984}, {1337, 777}, {419, 1999}, {640, 480}};
     static const uint32_t rates[] = {37, 60, 144, 984};
     uint64_t draws[16];
@@ -1078,9 +1052,9 @@ static void determinism(void) {
     for (size_t s = 0; s < 4; s++) {
         for (size_t r = 0; r < 4; r++) {
             Input input = {0xA5, sizes[s][0], sizes[s][1], 0, 0, rates[r]};
-            const Digest first = run_fresh_input(&input);
+            const Digest first = digest_of(folder, &input);
             input.poison = 0x5A;
-            const Digest second = run_fresh_input(&input);
+            const Digest second = digest_of(folder, &input);
             Test_Check(first.flow == second.flow && first.draw == second.draw,
                        "the poison of memory does not reach the digests");
             Test_Check(flow == 0 || first.flow == flow,
@@ -1093,39 +1067,66 @@ static void determinism(void) {
         }
     }
     const Input others[] = {{0xA5, 640, 480, 3, 0, 60}, {0xA5, 640, 480, 0, 1, 60}};
-    const uint64_t third = run_fresh_input(&others[0]).flow;
-    const uint64_t fourth = run_fresh_input(&others[1]).flow;
+    const uint64_t third = digest_of(folder, &others[0]).flow;
+    const uint64_t fourth = digest_of(folder, &others[1]).flow;
     Test_Check(third != flow && fourth != flow && third != fourth,
                "another pausing player and another way out give other flows");
 }
 
+#define SCENARIO(name) {#name, name}
+
+static const struct {
+    const char *name;
+    void (*run)(void);
+} k_scenarios[] = {
+    SCENARIO(boot_reaches_the_title),
+    SCENARIO(early_press_is_dropped),
+    SCENARIO(skipped_intro_lands_on_main),
+    SCENARIO(idle_title_starts_the_demo),
+    SCENARIO(demo_button_abort),
+    SCENARIO(demo_press_abort),
+    SCENARIO(demo_timeout_restarts_boot),
+    SCENARIO(every_player_pauses),
+    SCENARIO(paused_match_holds),
+    SCENARIO(pause_is_refused),
+    SCENARIO(cup_skip),
+    SCENARIO(quickmatch_shuffle),
+    SCENARIO(quit_to_setup),
+    SCENARIO(quickmatch_quit_to_main),
+    SCENARIO(full_loop),
+    SCENARIO(invalid_input_is_refused),
+};
+
+/* Runs one input of the matrix and writes its digests: poison width height player leave rate file.
+ */
+static void run_one(char **words) {
+    const Input input = {
+        (int)strtol(words[0], nullptr, 10), (int)strtol(words[1], nullptr, 10),
+        (int)strtol(words[2], nullptr, 10), (int)strtol(words[3], nullptr, 10),
+        (int)strtol(words[4], nullptr, 10), (uint32_t)strtoul(words[5], nullptr, 10)};
+    const Digest digest = run_input(&input);
+    Test_FreshWrite(words[6], &digest, sizeof digest);
+}
+
 int main(int argc, char **argv) {
     const char *which = argc > 1 ? argv[1] : "";
-    if (strcmp(which, "title") == 0) {
-        fresh(boot_reaches_the_title);
-        fresh(early_press_is_dropped);
-        fresh(skipped_intro_lands_on_main);
-        fresh(idle_title_starts_the_demo);
-    } else if (strcmp(which, "demo") == 0) {
-        fresh(demo_button_abort);
-        fresh(demo_press_abort);
-        fresh(demo_timeout_restarts_boot);
-    } else if (strcmp(which, "pause") == 0) {
-        fresh(every_player_pauses);
-        fresh(paused_match_holds);
-        fresh(pause_is_refused);
-        fresh(cup_skip);
-        fresh(quickmatch_shuffle);
-        fresh(quit_to_setup);
-        fresh(quickmatch_quit_to_main);
-    } else if (strcmp(which, "loop") == 0) {
-        fresh(full_loop);
-        fresh(invalid_input_is_refused);
-    } else if (strcmp(which, "determinism") == 0) {
-        determinism();
-    } else {
-        (void)fprintf(stderr, "usage: %s title|demo|pause|loop|determinism\n", argv[0]);
-        return EXIT_FAILURE;
+    if (argc == 4 && strcmp(which, "determinism") == 0 && strcmp(argv[2], "check") == 0) {
+        determinism(argv[3]);
+        return EXIT_SUCCESS;
     }
-    return EXIT_SUCCESS;
+    if (argc == 10 && strcmp(which, "determinism") == 0 && strcmp(argv[2], "run") == 0) {
+        run_one(argv + 3);
+        return EXIT_SUCCESS;
+    }
+    for (size_t i = 0; argc == 2 && i < sizeof k_scenarios / sizeof k_scenarios[0]; i++) {
+        if (strcmp(which, k_scenarios[i].name) == 0) {
+            k_scenarios[i].run();
+            return EXIT_SUCCESS;
+        }
+    }
+    (void)fprintf(stderr,
+                  "usage: %s <scenario> | determinism run <poison> <width> <height> <player> "
+                  "<leave> <rate> <file> | determinism check <folder>\n",
+                  argv[0]);
+    return EXIT_FAILURE;
 }

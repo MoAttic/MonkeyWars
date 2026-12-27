@@ -30,7 +30,11 @@ void Scenario_Ticks(Run *run);
 void Scenario_Wake(Run *run);
 void Scenario_Crash(Run *run);
 
-/* Runs a scenario in two fresh poisoned processes and checks that their digests are the same. */
-void Harness_Run(const char *name, void (*scenario)(Run *run));
+/* Runs a scenario on memory poisoned with one byte and writes its digest to answer. */
+void Harness_Run(const char *name, void (*scenario)(Run *run), unsigned char byte,
+                 const char *answer);
+
+/* Checks that two processes under other poison bytes wrote the same digest. */
+void Harness_Check(const char *name, const char *first, const char *second);
 
 #endif

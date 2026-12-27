@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Hostile input, parser and lifecycle stress of code/client: the runner script and its catalog, the match spec and
 # Quickmatch draw, the still capture, the video settings, the runner statistics and the update check. No display and no
-# network beyond a server on the loopback address. The loopback server is POSIX sockets.
+# network: the server of the update check is a fake at the socket calls (tests/fake_server.h).
 if(WIN32 OR ANDROID)
     return()
 endif()
@@ -27,7 +27,13 @@ stress_test(match "${client}/cl_runner_match.c" "${client}/cl_runner_catalog.c" 
     "${qcommon}/com_matchspec.c" "${qcommon}/com_rng.c")
 stress_test(capture_video "${client}/cl_capture.c" "${client}/cl_resolution.c" "${client}/cl_framerate.c"
     "${client}/cl_runner_stats.c" "${qcommon}/com_tick_shot.c" "${qcommon}/com_badge_seed.c")
-stress_test(update "${client}/cl_update_check.c" "${client}/cl_update_http.c")
-target_link_libraries(client_stress_update PRIVATE ${RAGE_SDL_TARGET})
-# The loopback server needs the POSIX socket declarations under strict C23.
-target_compile_definitions(client_stress_update PRIVATE _POSIX_C_SOURCE=200809L)
+# The fake server needs a linker with --wrap.
+if(NOT APPLE)
+    stress_test(update "${client}/cl_update_check.c" "${client}/cl_update_http.c")
+    target_link_libraries(client_stress_update PRIVATE ${RAGE_SDL_TARGET})
+    # The fake server needs the POSIX socket declarations under strict C23.
+    target_compile_definitions(client_stress_update PRIVATE _POSIX_C_SOURCE=200809L)
+    foreach(symbol socket connect poll getsockopt send recv __recv_chk SDL_GetTicks)
+        target_link_options(client_stress_update PRIVATE "LINKER:--wrap=${symbol}")
+    endforeach()
+endif()

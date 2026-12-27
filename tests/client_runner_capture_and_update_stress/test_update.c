@@ -1,21 +1,17 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Stress of the update check: generated and truncated version text, short buffers, and the real
- * HTTP seam against a server on the loopback address that answers broken, oversized, partial or
+ * HTTP client against a fake server at the socket calls that answers broken, oversized, partial or
  * nothing. */
+#include "../fake_server.h"
+#include "../test_text.h"
 #include "client/cl_update_check.h"
 #include "test_check.h"
-#include "../test_text.h"
 #include <SDL3/SDL_mutex.h>
 #include <SDL3/SDL_stdinc.h>
-#include <arpa/inet.h>
 #include <limits.h>
-#include <netinet/in.h>
-#include <pthread.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/socket.h>
-#include <unistd.h>
 
 static uint32_t next_random(uint32_t *state) {
     *state = *state * 1664525U + 1013904223U;
@@ -95,69 +91,15 @@ static void notices(void) {
     }
 }
 
-typedef struct {
-    int listener;
-    const char *answer;
-    size_t length;
-    bool hold; /* keeps the connection open until the client leaves */
-    pthread_t thread;
-    char url[64];
-} Server;
-
-static void *serve(void *context) {
-    Server *server = context;
-    const int client = accept(server->listener, NULL, NULL);
-    Test_Check(client >= 0, "accept");
-    char request[1024] = "";
-    size_t have = 0;
-    while (have + 1 < sizeof request && !strstr(request, "\r\n\r\n")) {
-        const ssize_t got = recv(client, request + have, sizeof request - 1 - have, 0);
-        if (got <= 0)
-            break;
-        have += (size_t)got;
-        request[have] = 0;
-    }
-    /* The client may leave before the whole answer is sent, which is no fault of the server. */
-    for (size_t sent = 0; sent < server->length;) {
-        const ssize_t made =
-            send(client, server->answer + sent, server->length - sent, MSG_NOSIGNAL);
-        if (made <= 0)
-            break;
-        sent += (size_t)made;
-    }
-    if (server->hold)
-        while (recv(client, request, sizeof request, 0) > 0) {
-        }
-    (void)close(client);
-    return NULL;
-}
-
-static void server_start(Server *server) {
-    server->listener = socket(AF_INET, SOCK_STREAM, 0);
-    Test_Check(server->listener >= 0, "socket");
-    struct sockaddr_in address = {.sin_family = AF_INET, .sin_addr.s_addr = htonl(INADDR_LOOPBACK)};
-    socklen_t size = sizeof address;
-    Test_Check(bind(server->listener, (struct sockaddr *)&address, size) == 0 &&
-                   listen(server->listener, 1) == 0 &&
-                   getsockname(server->listener, (struct sockaddr *)&address, &size) == 0,
-               "listen");
-    Test_Text(server->url, sizeof server->url, "http://127.0.0.1:%u/VERSION",
-                   (unsigned)ntohs(address.sin_port));
-    Test_Check(pthread_create(&server->thread, NULL, serve, server) == 0, "thread");
-}
-
-static void server_stop(Server *server) {
-    Test_Check(pthread_join(server->thread, NULL) == 0, "join");
-    (void)close(server->listener);
-}
-
 /* One fetch of one answer. body must hold capacity bytes. */
 static bool fetch_answer(const char *answer, unsigned timeout_ms, char *body, size_t capacity,
                          size_t *length) {
-    Server server = {.answer = answer, .length = strlen(answer), .hold = timeout_ms < 1000};
-    server_start(&server);
-    const bool got = Update_HttpFetch(NULL, server.url, timeout_ms, body, capacity, length);
-    server_stop(&server);
+    fake_serve(answer, timeout_ms < 1000);
+    const Uint64 start = fake_server.now_ms;
+    const bool got = Update_HttpFetch(NULL, FAKE_URL, timeout_ms, body, capacity, length);
+    Test_Check(fake_closed(), "the fetch closes its socket");
+    Test_Check(fake_server.now_ms - start == (timeout_ms < 1000 ? timeout_ms : 0),
+               "only a held connection takes the whole time");
     return got;
 }
 
@@ -244,13 +186,13 @@ static void http_urls(void) {
                    !Update_HttpFetch(NULL, "http://h/", 2000, body, 0, &length) &&
                    !Update_HttpFetch(NULL, "http://h/", 2000, body, sizeof body, NULL),
                "missing arguments");
-    Server server = {.answer = "", .length = 0};
-    server_start(&server);
-    Test_Check(!Update_HttpFetch(NULL, server.url, 0, body, sizeof body, &length),
-               "no time at all");
-    /* The server still waits for its one client. */
-    Test_Check(!Update_HttpFetch(NULL, server.url, 2000, body, sizeof body, &length), "closed");
-    server_stop(&server);
+    fake_serve("", false);
+    Test_Check(!Update_HttpFetch(NULL, FAKE_URL, 0, body, sizeof body, &length), "no time at all");
+    Test_Check(fake_closed(), "a refused fetch closes its socket");
+    Test_Check(!Update_HttpFetch(NULL, FAKE_URL, 2000, body, sizeof body, &length), "closed");
+    Test_Check(!Update_HttpFetch(NULL, "http://127.0.0.1:1/", 2000, body, sizeof body, &length) &&
+                   fake_closed(),
+               "a port that refuses");
 }
 
 static SDL_Semaphore *finished;
@@ -279,13 +221,12 @@ static void worker_churn(void) {
     for (int i = 0; i < 20; ++i) {
         const char *answer = i % 2 ? "HTTP/1.1 200 OK\r\n\r\nmonkeywars 9.0.0 abc 2026\n"
                                    : "HTTP/1.1 500 No\r\n\r\nmonkeywars 9.0.0 abc 2026\n";
-        Server server = {.answer = answer, .length = strlen(answer)};
-        server_start(&server);
-        Test_Check(motech_cvar_set(vars, UPDATE_URL_CVAR, server.url) == MOTECH_OK, "URL");
+        fake_serve(answer, false);
+        Test_Check(motech_cvar_set(vars, UPDATE_URL_CVAR, FAKE_URL) == MOTECH_OK, "URL");
         Test_Check(Update_Start(vars, "monkeywars 1.0.0 abc 2026\n", NULL, NULL, notice, NULL),
                    "started");
         SDL_WaitSemaphore(finished);
-        server_stop(&server);
+        Test_Check(fake_closed(), "the worker closes its socket");
     }
     Test_Check(notices_seen == 10, "a line for each newer answer");
     Update_SetFinished(NULL, NULL);

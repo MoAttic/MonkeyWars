@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* Hostile Quickmatch settings, hostile version strings, and the platform HTTP fetch against a
- * loopback server that answers with canned bytes. Nothing leaves the machine. */
+/* Hostile Quickmatch settings, hostile version strings, and the platform HTTP fetch against a fake
+ * server at the socket calls that answers with canned bytes. */
 #include "../test_text.h"
 #include "client/cl_quick_match.h"
 #include "client/cl_update_check.h"
@@ -9,13 +9,8 @@
 #include <limits.h>
 #include <stdio.h>
 #include <string.h>
-#ifndef _WIN32
-#include <SDL3/SDL_thread.h>
-#include <arpa/inet.h>
-#include <netinet/in.h>
-#include <poll.h>
-#include <sys/socket.h>
-#include <unistd.h>
+#ifdef UPDATE_FAKE_SERVER
+#include "../fake_server.h"
 #endif
 
 #define COUNT(array) (sizeof(array) / sizeof((array)[0]))
@@ -312,59 +307,15 @@ static void refused_urls(void) {
                "missing arguments");
 }
 
-#ifndef _WIN32
-typedef struct {
-    int listener;
-    const char *response;
-} Server;
-
-/* Reads the whole request, sends the canned bytes and closes. */
-static int SDLCALL serve(void *data) {
-    const Server *server = data;
-    struct pollfd entry = {.fd = server->listener, .events = POLLIN};
-    if (poll(&entry, 1, 2000) <= 0)
-        return 0;
-    const int client = accept(server->listener, nullptr, nullptr);
-    if (client < 0)
-        return 0;
-    char request[1024] = "";
-    size_t have = 0;
-    while (have + 1 < sizeof request && !strstr(request, "\r\n\r\n")) {
-        const ssize_t got = recv(client, request + have, sizeof request - 1 - have, 0);
-        if (got <= 0)
-            break;
-        have += (size_t)got;
-        request[have] = '\0';
-    }
-    (void)send(client, server->response, strlen(server->response), MSG_NOSIGNAL);
-    (void)close(client);
-    return 0;
-}
-
-static unsigned port;
-static int listener;
-
+#ifdef UPDATE_FAKE_SERVER
 static bool fetch_from(const char *response, char *body, size_t capacity, size_t *length) {
-    Server server = {.listener = listener, .response = response};
-    SDL_Thread *thread = SDL_CreateThread(serve, "server", &server);
-    Test_Check(thread != nullptr, "server thread");
-    char url[64];
-    Test_Text(url, sizeof url, "http://127.0.0.1:%u/VERSION", port);
-    const bool got = Update_HttpFetch(nullptr, url, UPDATE_TIMEOUT_MS, body, capacity, length);
-    SDL_WaitThread(thread, nullptr);
+    fake_serve(response, false);
+    const bool got = Update_HttpFetch(nullptr, FAKE_URL, UPDATE_TIMEOUT_MS, body, capacity, length);
+    Test_Check(fake_closed(), "the fetch closes its socket");
     return got;
 }
 
 static void responses(void) {
-    listener = socket(AF_INET, SOCK_STREAM, 0);
-    struct sockaddr_in address = {.sin_family = AF_INET, .sin_addr.s_addr = htonl(INADDR_LOOPBACK)};
-    socklen_t size = sizeof address;
-    Test_Check(listener >= 0 && bind(listener, (struct sockaddr *)&address, size) == 0 &&
-                   listen(listener, 1) == 0 &&
-                   getsockname(listener, (struct sockaddr *)&address, &size) == 0,
-               "a loopback server");
-    port = ntohs(address.sin_port);
-
     static const char *const refused[] = {
         "",
         "H",
@@ -437,7 +388,6 @@ static void responses(void) {
                "a buffer of one");
     Test_Check(!Update_HttpFetch(nullptr, "http://127.0.0.1:1/", 0, body, sizeof body, &length),
                "no time at all");
-    (void)close(listener);
 }
 #endif
 
@@ -448,7 +398,7 @@ int main(void) {
     seats_and_countdown();
     version_strings();
     refused_urls();
-#ifndef _WIN32
+#ifdef UPDATE_FAKE_SERVER
     responses();
 #endif
     return 0;

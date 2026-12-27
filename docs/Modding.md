@@ -5,7 +5,7 @@ folder beside the program in a portable setup). A mod id holds only `a-z`, `0-9`
 
 ## Choosing a mod
 
-**Options -> Expansions** shows the active mod. Changing it remounts the packs at once, and **Refresh mods** reads the
+**Options -> Mods** shows the active mod. Changing it remounts the packs at once, and **Rescan** reads the
 `mods` folder again. **Vanilla** turns mods off. The choice is the saved `fs_game` setting, and
 `+set fs_game <mod-id>` picks a mod for a single run.
 

@@ -9,6 +9,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "audio/s_mixer.h"
 #include "motech/audio.h"
 #include "motech/status.h"
 #include "sys/sys_cvars.h"
@@ -20,51 +21,123 @@ static const char *const k_blood[] = {"RED", "GREEN", "NONE", nullptr};
 static const char *const k_bodies[] = {"ORIGINAL", "10 SECONDS", "30 SECONDS", "1 MINUTE", "5 MINUTES", "10 MINUTES",
                                        "ALWAYS", nullptr};
 static const char *const k_bodies_values[] = {"0", "10", "30", "60", "300", "600", "-1", nullptr};
-static const char *const k_gibs[] = {"OFF", "ORIGINAL", "ENHANCED", "HIGH", nullptr};
-static const char *const k_two_player[] = {"SIDE BY SIDE", "STACKED", nullptr};
+static const char *const k_gibs[] = {"OFF", "ORIGINAL", "HIGH", "EXTREME", nullptr};
+/* A horizontal split puts one view over the other, a vertical one puts them side by side. */
+static const char *const k_two_player[] = {"HORIZONTAL SPLIT", "VERTICAL SPLIT", nullptr};
+static const char *const k_two_player_values[] = {"1", "0", nullptr};
 static const char *const k_three_player[] = {"LEFT", "CENTER", "RIGHT", nullptr};
 static const char *const k_window[] = {"WINDOWED", "BORDERLESS", "FULLSCREEN", nullptr};
-static const char *const k_aspect[] = {"AUTO", "4:3", "16:9", "16:10", "21:9", nullptr};
-static const char *const k_filter[] = {"N64 3-POINT", "SMOOTH (BILINEAR)", "SHARP (NEAREST)", nullptr};
-static const char *const k_aa_level[] = {"OFF", "2X", "4X", "8X", nullptr};
-static const char *const k_aa_level_values[] = {"0", "2", "4", "8", nullptr};
-static const char *const k_aa_method[] = {"MSAA", "SUPERSAMPLE", nullptr};
-static const char *const k_aa_method_values[] = {"msaa", "ssaa", nullptr};
-static const char *const k_lines[] = {"WINDOW", "240P (ORIGINAL)", "480P", "720P", "1080P", nullptr};
+static const char *const k_aspect[] = {"NATIVE", "4:3 (N64)", "16:9", "16:10", "21:9", nullptr};
+static const char *const k_filter[] = {"N64 3-POINT", "BILINEAR", "NEAREST", nullptr};
+static const char *const k_samples[] = {"2X", "4X", "8X", nullptr};
+static const char *const k_samples_values[] = {"2", "4", "8", nullptr};
+static const char *const k_lines[] = {"NATIVE", "240P (N64)", "480P", "720P", "1080P", nullptr};
 static const char *const k_lines_values[] = {"0", "240", "480", "720", "1080", nullptr};
-/* The picture of the original console: 240 lines, its edges anti-aliased, the video output's blur on the way to the screen
- * and its three point texture filter. MSAA at four samples stands for the console's coverage anti-aliasing, a level every
- * GPU the port runs on makes. */
-static const OptPresetValue k_original_preset[] = {
-    {"r_renderLines", "240"}, {"r_aaMethod", "msaa"},   {"r_msaa", "4"},
-    {"r_renderScaleSmooth", "1"}, {"r_textureFilter", "0"}, {nullptr, nullptr},
-};
-static const char *const k_renderer[] = {"AUTO", "OPENGL", "VULKAN", "SOFTWARE", nullptr};
-static const char *const k_renderer_values[] = {"auto", "opengl", "vulkan", "software", nullptr};
-static const char *const k_fov[] = {"ORIGINAL", "70", "75", "80", "85", "90", "95", "100", "105", "110", nullptr};
-static const char *const k_fov_values[] = {"0", "70", "75", "80", "85", "90", "95", "100", "105", "110", nullptr};
-static const char *const k_lighting[] = {"AUTHENTIC", "DYNAMIC", nullptr};
-static const char *const k_fog[] = {"OFF", "ON", "VOLUMETRIC", nullptr};
+static const char *const k_renderer[] = {"SYSTEM DEFAULT", "VULKAN DEFAULT", "OPENGL", "SOFTWARE", nullptr};
+static const char *const k_renderer_values[] = {"auto", "vulkan", "opengl", "software", nullptr};
+static const char *const k_lighting[] = {"OFF (N64)", "ON", nullptr};
+static const char *const k_fog[] = {"OFF", "ORIGINAL", "VOLUMETRIC", nullptr};
 static const char *const k_shadow[] = {"OFF", "LOW", "MEDIUM", "HIGH", nullptr};
 static const char *const k_weapons[] = {"HIGH", "ORIGINAL", "LOW", nullptr};
-/* Tab names of the Video options (20002) and Game options (20005) pages: port words, the cartridge has no tab strings. */
-static const char *const k_video_tabs[] = {"DISPLAY", "GRAPHICS", "PICTURE", "INTERFACE"};
-static const char *const k_game_tabs[] = {"MATCH", "GENERAL"};
+static const char *const k_latency[] = {"LOW", "BALANCED", "SAFE", nullptr};
+static const char *const k_latency_values[] = {"low", "balanced", "safe", nullptr};
+/* Tab names of the Video (20002) and Game (20005) pages: port words, the cartridge has no tab strings. */
+static const char *const k_video_tabs[] = {"DISPLAY", "GRAPHICS", "HUD"};
+static const char *const k_game_tabs[] = {"MULTIPLAYER", "GENERAL"};
+/* The settings of the original console over every options page. The audio rows and the pointer have no original of their own
+ * and go back to their defaults. The binds and the input tuning are reset through the binding's own hook. */
+static const OptPresetValue k_n64_preset[] = {
+    {SYS_CVAR_FULLSCREEN, "1"},
+    {SYS_CVAR_WINDOW_WIDTH, "0"},
+    {SYS_CVAR_WINDOW_HEIGHT, "0"},
+    {"r_renderLines", "240"},
+    {SYS_CVAR_ASPECT_RATIO, "1"},
+    {"r_fov", "75"},
+    {"r_fov1", "0"},
+    {"r_fov2", "0"},
+    {"r_fov3", "0"},
+    {"r_fov4", "0"},
+    {"r_fov5", "0"},
+    {"r_fov6", "0"},
+    {"r_fov7", "0"},
+    {"r_fov8", "0"},
+    {"r_fov9", "0"},
+    {"r_fov10", "0"},
+    {"r_fov11", "0"},
+    {"r_fov12", "0"},
+    {"r_fov13", "0"},
+    {"r_fov14", "0"},
+    {"r_fov15", "0"},
+    {"r_fov16", "0"},
+    {SYS_CVAR_FPS_UNLOCK, "1"},
+    {SYS_CVAR_FPS_CAP, "30"},
+    {SYS_CVAR_VSYNC, "1"},
+    {SYS_CVAR_VRR, "0"},
+    {SYS_CVAR_DISPLAY, "0"},
+    {SYS_CVAR_RENDERER, "auto"},
+    {"r_brightness", "50"},
+    {"r_levelDynamicLighting", "0"},
+    {"r_weaponDynamicLighting", "0"},
+    {"r_propDynamicLighting", "0"},
+    {"r_bumpMaps", "0"},
+    {"r_shadowQuality", "0"},
+    {"r_fog", "1"},
+    {"g_weaponModels", "1"},
+    {"r_aaMethod", "0"},
+    {"r_msaa", "0"},
+    {"r_textureFilter", "0"},
+    {"r_renderScaleSmooth", "1"},
+    {SYS_CVAR_SMP, "0"},
+    {"r_showFps", "0"},
+    {"r_hudCorners", "1"},
+    {"ui_menuCursor", "1"},
+    {MOTECH_CVAR_S_VOLUME, S_MIXER_DEFAULT_VOLUME},
+    {MOTECH_CVAR_S_SFXVOLUME, S_MIXER_DEFAULT_SFX_VOLUME},
+    {MOTECH_CVAR_S_MUSICVOLUME, S_MIXER_DEFAULT_MUSIC_VOLUME},
+    {MOTECH_CVAR_S_VOICEVOLUME, S_MIXER_DEFAULT_VOICE_VOLUME},
+    {MOTECH_CVAR_S_DEVICE, "auto"},
+    {MOTECH_CVAR_S_SPEAKERS, "auto"},
+    {MOTECH_CVAR_S_SPATIAL, "1"},
+    {MOTECH_CVAR_S_MUTEUNFOCUSED, "1"},
+    {MOTECH_CVAR_S_LATENCY, "balanced"},
+    {"g_bloodColor", "0"},
+    {"g_twoPlayerLayout", "0"},
+    {"g_threePlayerLayout", "1"},
+    {"g_ragdoll", "0"},
+    {"g_gibs", "1"},
+    {"g_corpsefade", "0"},
+    {"g_footik", "0"},
+    {"g_skipIntro", "0"},
+    {"g_fragTagBug", "1"},
+    {"g_flyoverRun", "1"},
+    {"g_censoredModels", "0"},
+    {nullptr, nullptr},
+};
 /* The window sizes RESOLUTION steps through: the automatic size (0 by 0), then the fixed ones, smallest first. */
 static const struct {
     long width, height;
 } k_sizes[] = {{0, 0}, {640, 480}, {960, 720}, {1280, 720}, {1600, 900}, {1920, 1080}, {2560, 1440}, {3840, 2160}};
 enum { SIZE_COUNT = sizeof k_sizes / sizeof k_sizes[0] };
-/* The FRAME LIMIT entries and the cap each one writes. The cartridge drew at most 30 pictures a second. */
-static const char *const k_limits[] = {"AUTO", "30 FPS (ORIGINAL)", "60 FPS", "120 FPS", "UNLIMITED"};
-static const char *const k_limit_caps[] = {"auto", "30", "60", "120", "max"};
-enum { LIMIT_COUNT = sizeof k_limits / sizeof k_limits[0], LIMIT_AUTO = 0, LIMIT_NONE = LIMIT_COUNT - 1 };
+/* The FRAME RATE LIMIT entries and the cap each one writes. The cartridge drew at most 30 pictures a second. */
+static const char *const k_limits[] = {"30 FPS (N64)", "60 FPS", "120 FPS", "UNLIMITED"};
+static const char *const k_limit_caps[] = {"30", "60", "120", "max"};
+enum { LIMIT_COUNT = sizeof k_limits / sizeof k_limits[0], LIMIT_NONE = LIMIT_COUNT - 1 };
 static_assert(sizeof k_limits == sizeof k_limit_caps, "a cap for each frame limit");
-/* The SYNC entries: how a picture waits for the display. Each writes both cvars, so no pair the display refuses is ever set. */
+/* The VERTICAL SYNC entries: how a picture waits for the display. Each writes both cvars, so no pair the display refuses is
+ * ever set. */
 static const struct {
     const char *label, *vsync, *vrr;
-} k_syncs[] = {{"OFF", "0", "0"}, {"VSYNC", "1", "0"}, {"VARIABLE", "1", "1"}};
+} k_syncs[] = {{"OFF", "0", "0"}, {"ON (VSYNC)", "1", "0"}, {"ADAPTIVE (VRR)", "1", "1"}};
 enum { SYNC_COUNT = sizeof k_syncs / sizeof k_syncs[0] };
+/* The ANTIALIASING entries. The last two draw the samples of the AA SAMPLES row. */
+static const struct {
+    const char *label, *method;
+} k_antialias[] = {{"OFF", "0"}, {"FXAA", "fxaa"}, {"MSAA", "msaa"}, {"SUPERSAMPLE", "ssaa"}};
+enum { ANTIALIAS_COUNT = sizeof k_antialias / sizeof k_antialias[0], ANTIALIAS_OFF = 0, ANTIALIAS_SAMPLED = 2 };
+/* The samples a sampled method starts with. */
+#define FIRST_SAMPLES "4"
+/* The steps of a volume slider from silent to full, the ones the audio options table takes. */
+enum { VOLUME_STEPS = 20 };
 /** Most characters of a monitor or audio device name a row shows. A longer name ends in three dots. */
 enum { OUTPUT_SHOWN = 20 };
 
@@ -78,13 +151,11 @@ enum { OUTPUT_SHOWN = 20 };
 #pragma clang diagnostic ignored "-Wmissing-field-initializers"
 
 #define OPT_TOGGLE(text, name) {.kind = OPT_ROW_TOGGLE, .caption = {text}, .cvar = (name), .labels = k_onoff, .section = -1}
-#define OPT_RANGE(text, name, lo, hi, by) \
-    {.kind = OPT_ROW_RANGE, .caption = {text}, .cvar = (name), .min = (lo), .max = (hi), .step = (by), .section = -1}
 #define LEVEL(text, id) {.kind = OPT_ROW_AUDIO_LEVEL, .caption = {text}, .cvar = (id), .section = -1}
-#define AUDIO(text, id) {.kind = OPT_ROW_AUDIO, .caption = {text}, .cvar = (id), .section = -1}
-#define OPT_CHOICE(text, name, list) \
-    {.kind = OPT_ROW_CHOICE, .caption = {text}, .cvar = (name), .labels = (list), .section = -1}
-#define SEC_LABEL(sec, text) {.kind = OPT_ROW_LABEL, .caption = {text}, .section = (sec)}
+/* The audio rows show the options of MoTech's table, so their values and refusals are the table's own. With no audio open a
+ * row with labels turns its saved setting, and a row with none names hardware and is greyed. */
+#define AUDIO(text, id, list, texts) \
+    {.kind = OPT_ROW_AUDIO, .caption = {text}, .cvar = (id), .labels = (list), .values = (texts), .section = -1}
 #define SEC_TOGGLE(sec, text, name) \
     {.kind = OPT_ROW_TOGGLE, .caption = {text}, .cvar = (name), .labels = k_onoff, .section = (sec)}
 #define SEC_RANGE(sec, text, name, lo, hi, by, pct) \
@@ -94,122 +165,97 @@ enum { OUTPUT_SHOWN = 20 };
     {.kind = OPT_ROW_CHOICE, .caption = {text}, .cvar = (name), .labels = (list), .section = (sec)}
 #define SEC_CHOICE_TEXT(sec, text, name, list, texts) \
     {.kind = OPT_ROW_CHOICE, .caption = {text}, .cvar = (name), .labels = (list), .values = (texts), .section = (sec)}
-/* A list drawn as a bar, which stops at its ends as every bar does. */
-#define SEC_CHOICE_BAR(sec, text, name, list, texts) \
-    {.kind = OPT_ROW_CHOICE, .caption = {text}, .cvar = (name), .labels = (list), .values = (texts), .section = (sec), .bar = true}
-#define SEC_PRESET(sec, text, list) {.kind = OPT_ROW_CHOICE, .caption = {text}, .preset = (list), .section = (sec)}
+/* A row that reads OFF and is greyed while the setting it hangs on is off. */
+#define SEC_NEEDS(sec, what, text, name, list, texts) \
+    {.kind = OPT_ROW_CHOICE, .caption = {text}, .cvar = (name), .labels = (list), .values = (texts), .section = (sec), \
+     .needs = (what)}
+#define PRESET(text, list) {.kind = OPT_ROW_PRESET, .caption = {text}, .preset = (list), .section = -1}
+#define HEADING(text) {.kind = OPT_ROW_LABEL, .caption = {text}, .section = -1}
 #define CHEAT(text, index) {.kind = OPT_ROW_CHEAT, .caption = {text}, .target = (index), .labels = k_onoff, .section = -1}
 #define LINK(text, owner) {.kind = OPT_ROW_LINK, .caption = {text}, .target = (owner), .section = -1}
+#define SEC_LINK(sec, text, owner) {.kind = OPT_ROW_LINK, .caption = {text}, .target = (owner), .section = (sec)}
 #define SEC_OUTPUT(sec, what, text, name) {.kind = (what), .caption = {text}, .cvar = (name), .section = (sec)}
-/* The audio rows show the options of MoTech's table, so their values and refusals are the table's own. */
 #define CREDIT(line) {.kind = OPT_ROW_CREDIT, .target = (line), .section = -1}
-#define SAVE(text) {.kind = OPT_ROW_SAVE, .caption = {text}, .section = -1}
-#define BACK {.kind = OPT_ROW_BACK, .caption = {ROM(ROM_TEXT_GO_BACK)}, .section = -1}
+#define BACK {.kind = OPT_ROW_BACK, .caption = {ROM(ROM_TEXT_BACK)}, .section = -1}
 
-/* Rows with a literal caption are port words: the cartridge has no GAMMA, TWO PLAYER SCREEN, MUSIC, SOUND, APPLY, VIDEO
- * OPTIONS, GAME OPTIONS, EXPANSIONS or any enhanced option string. Options (20001) and the pages under it are the port's own
- * native pages, as they were on v1.0. */
-static const OptRow k_archive_rows[] = {
-    OPT_CHOICE(ROM(ROM_TEXT_BLOOD_COLOR), "g_bloodColor", k_blood),
-    OPT_CHOICE("TWO PLAYER SCREEN:", "g_twoPlayerLayout", k_two_player),
-    {.kind = OPT_ROW_RANGE, .caption = {"GAMMA:"}, .cvar = "r_brightness", .min = 0, .max = 100, .step = 5,
-     .section = -1, .percent = true},
-    BACK,
-};
-static const OptRow k_volume_rows[] = {
-    LEVEL("SOUND:", MOTECH_CVAR_S_VOLUME),
-    LEVEL("MUSIC:", MOTECH_CVAR_S_MUSICVOLUME),
-    BACK,
-};
-static const OptRow k_popup_rows[] = {
-    LEVEL("SOUND:", MOTECH_CVAR_S_VOLUME),
-    LEVEL("MUSIC:", MOTECH_CVAR_S_MUSICVOLUME),
-    SAVE("APPLY"),
-    BACK,
-};
-static const OptRow k_cheat_rows[] = {
-    CHEAT(ROM(ROM_TEXT_ALL_WEAPONS), 0),
-    CHEAT(ROM(ROM_TEXT_UNLIMITED_AMMO), 1),
-    CHEAT(ROM(ROM_TEXT_ALL_CHARACTERS), 2),
-    CHEAT(ROM(ROM_TEXT_EXTRA_MODES), 3),
-    LINK("CREDITS", OPT_PAGE_CREDITS),
-    BACK,
-};
+/* Rows with a literal caption are port words: the cartridge has no string for them. Options (20001) and the pages under it are
+ * the port's own native pages, and the main menu and the pause bay open the same ones. */
 static const OptRow k_options_rows[] = {
-    LINK("VIDEO OPTIONS", 20002),
-    LINK(ROM(ROM_TEXT_SOUND_OPTIONS), 20028),
-    LINK(ROM(ROM_TEXT_PLAYER_OPTIONS), 5),
-    LINK("GAME OPTIONS", 20005),
+    LINK("VIDEO", 20002),
+    LINK("AUDIO", 20028),
+    LINK("CONTROLS", 5),
+    LINK("GAME", 20005),
+    LINK("MODS", 20035),
     LINK(ROM(ROM_TEXT_CHEATS), 20032),
-    LINK("EXPANSIONS", 20035),
     BACK,
 };
 static const OptRow k_video_rows[] = {
     /* Tab 0: DISPLAY */
     SEC_CHOICE(0, "DISPLAY MODE:", SYS_CVAR_FULLSCREEN, k_window),
     SEC_OUTPUT(0, OPT_ROW_RESOLUTION, ROM(ROM_TEXT_RESOLUTION), SYS_CVAR_WINDOW_WIDTH),
-    SEC_CHOICE_TEXT(0, "RENDER RESOLUTION:", "r_renderLines", k_lines, k_lines_values),
+    SEC_CHOICE_TEXT(0, "INTERNAL RESOLUTION:", "r_renderLines", k_lines, k_lines_values),
     SEC_CHOICE(0, "ASPECT RATIO:", SYS_CVAR_ASPECT_RATIO, k_aspect),
-    SEC_CHOICE_BAR(0, "FIELD OF VIEW:", "r_fov", k_fov, k_fov_values),
-    SEC_OUTPUT(0, OPT_ROW_FRAME_LIMIT, "FRAME LIMIT:", SYS_CVAR_FPS_CAP),
-    SEC_OUTPUT(0, OPT_ROW_SYNC, "SYNC:", SYS_CVAR_VSYNC),
-    SEC_OUTPUT(0, OPT_ROW_MONITOR, "MONITOR:", SYS_CVAR_DISPLAY),
-    SEC_CHOICE_TEXT(0, "RENDERER:", SYS_CVAR_RENDERER, k_renderer, k_renderer_values),
+    SEC_RANGE(0, "FIELD OF VIEW:", "r_fov", SYS_FOV_MIN, SYS_FOV_MAX, 1, false),
+    SEC_OUTPUT(0, OPT_ROW_FRAME_LIMIT, "FRAME RATE LIMIT:", SYS_CVAR_FPS_CAP),
+    SEC_OUTPUT(0, OPT_ROW_SYNC, "VERTICAL SYNC:", SYS_CVAR_VSYNC),
+    SEC_OUTPUT(0, OPT_ROW_MONITOR, "DISPLAY:", SYS_CVAR_DISPLAY),
+    SEC_CHOICE_TEXT(0, "GRAPHICS API:", SYS_CVAR_RENDERER, k_renderer, k_renderer_values),
     /* Tab 1: GRAPHICS */
     SEC_RANGE(1, ROM(ROM_TEXT_BRIGHTNESS), "r_brightness", 0, 100, 5, true),
-    SEC_CHOICE(1, "LEVEL LIGHTING:", "r_levelDynamicLighting", k_lighting),
-    SEC_TOGGLE(1, "WEAPON LIGHTING:", "r_weaponDynamicLighting"),
-    SEC_TOGGLE(1, "PROP LIGHTING:", "r_propDynamicLighting"),
-    SEC_TOGGLE(1, "BUMP MAPS:", "r_bumpMaps"),
-    SEC_CHOICE(1, "SHADOW QUALITY:", "r_shadowQuality", k_shadow),
+    SEC_CHOICE(1, "DYNAMIC LIGHTING:", "r_levelDynamicLighting", k_lighting),
+    SEC_NEEDS(1, OPT_NEEDS_LIGHTING, "WEAPON LIGHTS:", "r_weaponDynamicLighting", k_onoff, nullptr),
+    SEC_NEEDS(1, OPT_NEEDS_LIGHTING, "PROP LIGHTS:", "r_propDynamicLighting", k_onoff, nullptr),
+    SEC_TOGGLE(1, "BUMP MAPPING:", "r_bumpMaps"),
+    SEC_NEEDS(1, OPT_NEEDS_LIGHTING, "SHADOW DETAIL:", "r_shadowQuality", k_shadow, nullptr),
     SEC_CHOICE(1, "FOG:", "r_fog", k_fog),
-    SEC_CHOICE(1, "WEAPON DETAIL:", "g_weaponModels", k_weapons),
-    SEC_LABEL(1, "ENHANCED OPTIONS"),
-    {.kind = OPT_ROW_TOGGLE, .caption = {"THREADED PRESENT (EXPERIMENTAL)"}, .cvar = SYS_CVAR_SMP,
-     .labels = k_onoff, .section = 1, .experimental = true},
-    /* Tab 2: PICTURE */
-    SEC_PRESET(2, "ORIGINAL PRESET", k_original_preset),
-    SEC_CHOICE_TEXT(2, "AA METHOD:", "r_aaMethod", k_aa_method, k_aa_method_values),
-    SEC_CHOICE_TEXT(2, "AA LEVEL:", "r_msaa", k_aa_level, k_aa_level_values),
-    SEC_CHOICE(2, "TEXTURE FILTER:", "r_textureFilter", k_filter),
-    SEC_TOGGLE(2, "VI BLUR:", "r_renderScaleSmooth"),
-    /* Tab 3: INTERFACE */
-    SEC_TOGGLE(3, "FPS COUNTER:", "r_showFps"),
-    SEC_TOGGLE(3, "HUD CORNERS:", "r_hudCorners"),
-    SEC_TOGGLE(3, "MENU CURSOR:", "ui_menuCursor"),
-    SEC_TOGGLE(3, "ENHANCED MENUS:", SYS_CVAR_ENHANCED_MENUS),
+    SEC_CHOICE(1, "MODEL DETAIL:", "g_weaponModels", k_weapons),
+    SEC_OUTPUT(1, OPT_ROW_ANTIALIAS, "ANTIALIASING:", "r_aaMethod"),
+    SEC_NEEDS(1, OPT_NEEDS_SAMPLES, "AA SAMPLES:", "r_msaa", k_samples, k_samples_values),
+    SEC_CHOICE(1, "TEXTURE FILTERING:", "r_textureFilter", k_filter),
+    SEC_TOGGLE(1, "N64 SCREEN BLUR:", "r_renderScaleSmooth"),
+    SEC_TOGGLE(1, "THREADED RENDERING:", SYS_CVAR_SMP),
+    /* Tab 2: HUD */
+    SEC_TOGGLE(2, "SHOW FPS:", "r_showFps"),
+    SEC_TOGGLE(2, "HUD STYLE:", "r_hudCorners"),
+    SEC_TOGGLE(2, "MENU POINTER:", "ui_menuCursor"),
     BACK,
 };
 static const OptRow k_game_rows[] = {
-    /* Tab 0: MATCH */
-    SEC_CHOICE(0, ROM(ROM_TEXT_BLOOD_COLOR), "g_bloodColor", k_blood),
-    SEC_CHOICE(0, ROM(ROM_TEXT_LAYOUT_2P), "g_twoPlayerLayout", k_two_player),
-    SEC_CHOICE(0, "3 PLAYER LAYOUT:", "g_threePlayerLayout", k_three_player),
-    SEC_TOGGLE(0, "FRAG TAG BUG:", "g_fragTagBug"),
+    /* Tab 0: MULTIPLAYER */
+    SEC_CHOICE(0, "BLOOD:", "g_bloodColor", k_blood),
+    SEC_CHOICE_TEXT(0, "2P SPLIT SCREEN:", "g_twoPlayerLayout", k_two_player, k_two_player_values),
+    SEC_CHOICE(0, "3P SPLIT POSITION:", "g_threePlayerLayout", k_three_player),
     SEC_TOGGLE(0, "RAGDOLLS:", "g_ragdoll"),
     SEC_CHOICE(0, "GIBS:", "g_gibs", k_gibs),
-    SEC_CHOICE_TEXT(0, "BODIES STAY:", "g_corpsefade", k_bodies, k_bodies_values),
-    SEC_TOGGLE(0, "FOOT IK:", "g_footik"),
+    SEC_CHOICE_TEXT(0, "CORPSE DURATION:", "g_corpsefade", k_bodies, k_bodies_values),
+    SEC_TOGGLE(0, "FOOT PLACEMENT (EXP):", "g_footik"),
     /* Tab 1: GENERAL */
     SEC_TOGGLE(1, "SKIP INTRO:", "g_skipIntro"),
-    SEC_TOGGLE(1, "FLYOVER RUN:", "g_flyoverRun"),
-    SEC_TOGGLE(1, "CENSORED MODELS:", "g_censoredModels"),
+    SEC_LINK(1, "N64 OPTIONS", OPT_PAGE_N64),
     BACK,
 };
-static const OptRow k_sound_rows[] = {
-    LEVEL("MASTER:", MOTECH_CVAR_S_VOLUME),
-    LEVEL("EFFECTS:", MOTECH_CVAR_S_SFXVOLUME),
-    LEVEL("MUSIC:", MOTECH_CVAR_S_MUSICVOLUME),
-    LEVEL("VOICE:", MOTECH_CVAR_S_VOICEVOLUME),
-    LINK("AUDIO OUTPUT", 20034),
+static const OptRow k_n64_rows[] = {
+    LINK("RESET ALL TO N64", OPT_PAGE_N64_RESET),
+    OPT_TOGGLE("ORIGINAL FRAG TAG BUG:", "g_fragTagBug"),
+    OPT_TOGGLE("FLYOVER RUN IN PLACE:", "g_flyoverRun"),
+    OPT_TOGGLE("CENSORED MODELS:", "g_censoredModels"),
     BACK,
 };
-static const OptRow k_sound_output_rows[] = {
-    AUDIO("AUDIO DEVICE:", MOTECH_CVAR_S_DEVICE),
-    AUDIO("SPEAKERS:", MOTECH_CVAR_S_SPEAKERS),
-    AUDIO("SPATIAL AUDIO:", MOTECH_CVAR_S_SPATIAL),
-    AUDIO("MUTE IN BACKGROUND:", MOTECH_CVAR_S_MUTEUNFOCUSED),
-    AUDIO("AUDIO BUFFER:", MOTECH_CVAR_S_LATENCY),
+static const OptRow k_n64_reset_rows[] = {
+    HEADING("ARE YOU SURE?"),
+    PRESET("YES, RESET TO N64", k_n64_preset),
+    {.kind = OPT_ROW_BACK, .caption = {"CANCEL"}, .section = -1},
+};
+static const OptRow k_audio_rows[] = {
+    LEVEL("MASTER VOLUME:", MOTECH_CVAR_S_VOLUME),
+    LEVEL("SOUND EFFECTS:", MOTECH_CVAR_S_SFXVOLUME),
+    LEVEL("MUSIC VOLUME:", MOTECH_CVAR_S_MUSICVOLUME),
+    LEVEL("VOICE VOLUME:", MOTECH_CVAR_S_VOICEVOLUME),
+    AUDIO("OUTPUT DEVICE:", MOTECH_CVAR_S_DEVICE, nullptr, nullptr),
+    AUDIO("SPEAKER CONFIG:", MOTECH_CVAR_S_SPEAKERS, nullptr, nullptr),
+    AUDIO("SPATIAL AUDIO:", MOTECH_CVAR_S_SPATIAL, k_onoff, nullptr),
+    AUDIO("MUTE WHEN UNFOCUSED:", MOTECH_CVAR_S_MUTEUNFOCUSED, k_onoff, nullptr),
+    AUDIO("AUDIO LATENCY:", MOTECH_CVAR_S_LATENCY, k_latency, k_latency_values),
     BACK,
 };
 static const OptRow k_cheats_rows[] = {
@@ -217,8 +263,8 @@ static const OptRow k_cheats_rows[] = {
     CHEAT(ROM(ROM_TEXT_UNLIMITED_AMMO), 1),
     CHEAT(ROM(ROM_TEXT_ALL_CHARACTERS), 2),
     CHEAT(ROM(ROM_TEXT_EXTRA_MODES), 3),
-    OPT_TOGGLE("ENABLE ALL CHEATS:", "g_enableAllCheats"),
-    OPT_TOGGLE("ENABLE ALL UNLOCKS:", "g_enableAllUnlocks"),
+    OPT_TOGGLE("UNLOCK ALL CHEATS:", "g_enableAllCheats"),
+    OPT_TOGGLE("UNLOCK ALL CONTENT:", "g_enableAllUnlocks"),
     LINK("CREDITS", OPT_PAGE_CREDITS),
     BACK,
 };
@@ -231,13 +277,13 @@ static_assert(sizeof k_credits_rows / sizeof k_credits_rows[0] == OPT_CREDITS_SH
 /* The number of entries of a table. */
 #define ENTRIES(table) ((int)(sizeof(table) / sizeof((table)[0])))
 #define PAGE(id, label, width, table) {.owner = (id), .name = (label), .min_w = (width), .rows = (table), .count = ENTRIES(table)}
-/* Room in design units that sets GO BACK apart from the row above it. */
+/* Room in design units that sets BACK apart from the row above it. */
 #define BACK_GAP 3.8f
-/* The first page of the options: a pane 1060 by 708 pixels large at 1080 lines, with larger words and GO BACK set apart. */
+/* The first page of the options: a pane 1060 by 708 pixels large at 1080 lines, with larger words and BACK set apart. */
 #define ROOT_PAGE(id, label, table)                                                                      \
     {.owner = (id), .name = (label), .min_w = 235.6f, .rows = (table), .count = ENTRIES(table), .row_h = 17.6f, \
      .letters = 1.15f, .back_gap = BACK_GAP}
-/* A page whose cursor opens on GO BACK, its last row. */
+/* A page whose cursor opens on its last row, BACK or CANCEL. */
 #define BACK_PAGE(id, label, width, table) \
     {.owner = (id), .name = (label), .min_w = (width), .rows = (table), .count = ENTRIES(table), .start_on_back = true}
 #define TAB_PAGE(id, label, tab_table, width, table, gap)                                               \
@@ -245,19 +291,14 @@ static_assert(sizeof k_credits_rows / sizeof k_credits_rows[0] == OPT_CREDITS_SH
      .rows = (table), .count = ENTRIES(table), .back_gap = (gap)}
 
 static const OptPage k_pages[] = {
-    PAGE(4, "Archive options", 280.0f, k_archive_rows),
-    PAGE(6, "Volume options", 260.0f, k_volume_rows),
-    PAGE(13, "Volume sliders", 260.0f, k_popup_rows),
-    BACK_PAGE(28, "Cheats archive", 240.0f, k_cheat_rows),
     ROOT_PAGE(20001, "Options", k_options_rows),
-    TAB_PAGE(20002, "Video options", k_video_tabs, 300.0f, k_video_rows, BACK_GAP),
-    TAB_PAGE(20005, "Game options", k_game_tabs, 290.0f, k_game_rows, 0.0f),
-    PAGE(20028, "Sound options", 260.0f, k_sound_rows),
-    PAGE(20029, "Sound apply confirmation", 260.0f, k_popup_rows),
-    PAGE(20030, "Apply changes confirmation", 260.0f, k_popup_rows),
+    TAB_PAGE(20002, "Video", k_video_tabs, 300.0f, k_video_rows, BACK_GAP),
+    TAB_PAGE(20005, "Game", k_game_tabs, 300.0f, k_game_rows, 0.0f),
+    PAGE(20028, "Audio", 300.0f, k_audio_rows),
     BACK_PAGE(20032, "Cheats", 260.0f, k_cheats_rows),
     BACK_PAGE(OPT_PAGE_CREDITS, "Credits", 260.0f, k_credits_rows),
-    PAGE(20034, "Audio output", 300.0f, k_sound_output_rows),
+    PAGE(OPT_PAGE_N64, "N64 options", 260.0f, k_n64_rows),
+    BACK_PAGE(OPT_PAGE_N64_RESET, "N64 reset confirmation", 220.0f, k_n64_reset_rows),
 };
 
 #pragma clang diagnostic pop
@@ -266,7 +307,7 @@ static const OptPage k_pages[] = {
 typedef struct OptBuilt {
     const OptPage *page;
     MwuiNode root;
-    MwuiNode kids[OPT_MAX_ROWS + 2]; /* one slot for the tab strip and one for the room above GO BACK */
+    MwuiNode kids[OPT_MAX_ROWS + 2]; /* one slot for the tab strip and one for the room above BACK */
     char vkey[OPT_MAX_ROWS][8];
 } OptBuilt;
 
@@ -281,7 +322,8 @@ static int s_credits_top, s_credits_ticks;
 
 int Options_Bind(const OptBinding *binding) {
     if (!binding || !binding->cvars || !binding->config || !binding->cheat_is_on || !binding->cheat_set ||
-        !binding->cheat_is_locked || !binding->outputs || !binding->credits_line || !binding->audio)
+        !binding->cheat_is_locked || !binding->outputs || !binding->credits_line || !binding->audio ||
+        !binding->controls_reset)
         return MOTECH_ERR_INVALID;
     s_bind = *binding;
     s_bound = true;
@@ -299,6 +341,14 @@ int Options_PageCount(void) { return (int)(sizeof k_pages / sizeof k_pages[0]); 
 
 const OptPage *Options_PageAt(int index) {
     return index >= 0 && index < Options_PageCount() ? &k_pages[index] : nullptr;
+}
+
+const OptRow *Options_RowFind(const char *cvar) {
+    for (int p = 0; cvar && p < Options_PageCount(); ++p)
+        for (int i = 0; i < k_pages[p].count; ++i)
+            if (k_pages[p].rows[i].cvar && !strcmp(k_pages[p].rows[i].cvar, cvar))
+                return &k_pages[p].rows[i];
+    return nullptr;
 }
 
 int Options_TabAdjust(const OptPage *page, int delta) {
@@ -381,11 +431,11 @@ static int choice_index(const OptRow *row, const char *text) {
 /**
  * Tells whether a row steps through a list the machine or the port gives, not through labels of its table.
  * @param row Row table entry.
- * @return True for the resolution, frame limit, sync and monitor rows.
+ * @return True for the resolution, frame limit, sync, monitor and antialiasing rows.
  */
 static bool is_output(const OptRow *row) {
     return row->kind == OPT_ROW_RESOLUTION || row->kind == OPT_ROW_FRAME_LIMIT || row->kind == OPT_ROW_SYNC ||
-           row->kind == OPT_ROW_MONITOR;
+           row->kind == OPT_ROW_MONITOR || row->kind == OPT_ROW_ANTIALIAS;
 }
 
 /**
@@ -399,12 +449,12 @@ static bool is_audio(const OptRow *row) {
 
 /**
  * Finds the option of an audio row.
- * @param row Audio row.
+ * @param row Row table entry.
  * @param table Receives the table when the option is found.
- * @return The option, or nullptr while no audio is open.
+ * @return The option, or nullptr for any other row and while no audio is open.
  */
 static const MoTechAudioOptionDesc *row_option(const OptRow *row, MoTechAudioOptions **table) {
-    *table = s_bound ? s_bind.audio() : nullptr;
+    *table = s_bound && is_audio(row) ? s_bind.audio() : nullptr;
     return *table ? motech_audio_options_find(*table, row->cvar) : nullptr;
 }
 
@@ -428,6 +478,39 @@ static bool windowed(void) {
     return cvar_whole(SYS_CVAR_FULLSCREEN, &mode) && mode == 0;
 }
 
+/**
+ * Finds the antialiasing the picture has. A sampled method with no samples draws none, so it is off.
+ * @param method Text of the method cvar.
+ * @return The entry, or -1 for a method that is none of them.
+ */
+static int antialias_index(const char *method) {
+    long samples;
+    for (int i = 0; i < ANTIALIAS_COUNT; ++i)
+        if (!strcmp(method, k_antialias[i].method))
+            return i < ANTIALIAS_SAMPLED || (cvar_whole("r_msaa", &samples) && samples > 1) ? i : ANTIALIAS_OFF;
+    return -1;
+}
+
+/**
+ * Tells whether the setting a row hangs on is off. Such a row reads OFF, is greyed and takes no change.
+ * @param row Row table entry.
+ * @return True for a row that has nothing to act on.
+ */
+static bool needs_missing(const OptRow *row) {
+    long level;
+    switch (row->needs) {
+    case OPT_NEEDS_LIGHTING:
+        return cvar_whole("r_levelDynamicLighting", &level) && level == 0;
+    case OPT_NEEDS_SAMPLES: {
+        const MoTechCvar *method = motech_cvar_find(s_bind.cvars, "r_aaMethod");
+        return !method || antialias_index(method->string) < ANTIALIAS_SAMPLED;
+    }
+    case OPT_NEEDS_NOTHING:
+        break;
+    }
+    return false;
+}
+
 /** Reads what the machine offers now, so an output plugged in since the last read shows. */
 static void outputs_read(void) {
     s_outputs = (OptOutputs){0};
@@ -437,13 +520,16 @@ static void outputs_read(void) {
 
 /**
  * Tells whether a row is greyed: a cheat the profiles have not earned, the resolution outside a window, whose size is then
- * the display's own, and the monitor in a window or with no second one to move to. A greyed setting keeps its value.
+ * the display's own, the monitor in a window or with no second one to move to, the audio hardware with no audio open and a row
+ * whose needed setting is off. A greyed setting keeps its value.
  * @param row Row table entry.
  * @return True for a greyed row.
  */
 static bool row_disabled(const OptRow *row) {
     if (!s_bound)
         return false;
+    if (needs_missing(row))
+        return true;
     switch (row->kind) {
     case OPT_ROW_CHEAT:
         return s_bind.cheat_is_locked(row->target) != 0;
@@ -451,10 +537,9 @@ static bool row_disabled(const OptRow *row) {
         return !windowed();
     case OPT_ROW_MONITOR:
         return windowed() || s_outputs.monitor_count < 2;
-    case OPT_ROW_AUDIO_LEVEL:
     case OPT_ROW_AUDIO: {
         MoTechAudioOptions *table;
-        return !row_option(row, &table);
+        return !row->labels && !row_option(row, &table);
     }
     default:
         return false;
@@ -474,6 +559,8 @@ static int output_count(const OptRow *row) {
         return LIMIT_COUNT;
     case OPT_ROW_SYNC:
         return SYNC_COUNT;
+    case OPT_ROW_ANTIALIAS:
+        return ANTIALIAS_COUNT;
     default:
         return s_outputs.monitor_count;
     }
@@ -501,10 +588,12 @@ static int output_index(const OptRow *row, const char *text) {
                 return i;
         return -1;
     }
+    case OPT_ROW_ANTIALIAS:
+        return antialias_index(text);
     case OPT_ROW_FRAME_LIMIT:
-        /* With the unlock off the display paces the pictures, which is what AUTO does. A cap of 0 is no cap. */
+        /* With the unlock off the display paces the pictures, which is none of the entries. A cap of 0 is no cap. */
         if (cvar_whole(SYS_CVAR_FPS_UNLOCK, &number) && number == 0)
-            return LIMIT_AUTO;
+            return -1;
         for (int i = 0; i < LIMIT_COUNT; ++i)
             if (!strcmp(text, k_limit_caps[i]))
                 return i;
@@ -534,6 +623,15 @@ static int output_store(const OptRow *row, int index) {
     case OPT_ROW_SYNC:
         status = motech_cvar_set(s_bind.cvars, SYS_CVAR_VSYNC, k_syncs[index].vsync);
         return status != MOTECH_OK ? status : motech_cvar_set(s_bind.cvars, SYS_CVAR_VRR, k_syncs[index].vrr);
+    case OPT_ROW_ANTIALIAS: {
+        long samples;
+        if (index >= ANTIALIAS_SAMPLED && cvar_whole("r_msaa", &samples) && samples <= 1) {
+            status = motech_cvar_set(s_bind.cvars, "r_msaa", FIRST_SAMPLES);
+            if (status != MOTECH_OK)
+                return status;
+        }
+        return motech_cvar_set(s_bind.cvars, "r_aaMethod", k_antialias[index].method);
+    }
     case OPT_ROW_FRAME_LIMIT:
         status = motech_cvar_set(s_bind.cvars, SYS_CVAR_FPS_UNLOCK, "1"); /* a cap holds only with the unlock on */
         return status != MOTECH_OK ? status : motech_cvar_set(s_bind.cvars, SYS_CVAR_FPS_CAP, k_limit_caps[index]);
@@ -587,6 +685,18 @@ static void output_label(char *out, size_t capacity, const char *name) {
 }
 
 /**
+ * Writes the size of the desktop, which the automatic window size follows.
+ * @param out Destination text.
+ * @param capacity Byte capacity of out.
+ */
+static void desktop_label(char *out, size_t capacity) {
+    if (s_outputs.display_w && s_outputs.display_h)
+        snprintf(out, capacity, "DESKTOP %uX%u", s_outputs.display_w, s_outputs.display_h);
+    else
+        snprintf(out, capacity, "DESKTOP");
+}
+
+/**
  * Writes the value text of an output row.
  * @param row Output row.
  * @param set Text of its cvar.
@@ -601,16 +711,13 @@ static int output_value(const OptRow *row, const char *set, char *out, size_t ca
     switch (row->kind) {
     case OPT_ROW_RESOLUTION:
         if (!windowed()) {
-            if (s_outputs.display_w && s_outputs.display_h)
-                snprintf(out, capacity, "AUTO %uX%u", s_outputs.display_w, s_outputs.display_h);
-            else
-                snprintf(out, capacity, "AUTO");
+            desktop_label(out, capacity);
             return MOTECH_OK;
         }
         if (!parse_whole(set, &number) || !cvar_whole(SYS_CVAR_WINDOW_HEIGHT, &height))
             return MOTECH_ERR_INVALID;
         if (!number && !height) {
-            snprintf(out, capacity, "AUTO");
+            desktop_label(out, capacity);
             return MOTECH_OK;
         }
         snprintf(out, capacity, "%ldX%ld", number, height);
@@ -620,9 +727,16 @@ static int output_value(const OptRow *row, const char *set, char *out, size_t ca
             return MOTECH_ERR_INVALID; /* to follow a variable display without waiting for it is no setting */
         snprintf(out, capacity, "%s", k_syncs[index].label);
         return MOTECH_OK;
+    case OPT_ROW_ANTIALIAS:
+        if (index < 0)
+            return MOTECH_ERR_INVALID;
+        snprintf(out, capacity, "%s", k_antialias[index].label);
+        return MOTECH_OK;
     case OPT_ROW_FRAME_LIMIT:
         if (index >= 0)
             snprintf(out, capacity, "%s", k_limits[index]);
+        else if (!strcmp(set, "auto") || (cvar_whole(SYS_CVAR_FPS_UNLOCK, &number) && number == 0))
+            snprintf(out, capacity, "DISPLAY RATE"); /* the display paces the pictures */
         else
             snprintf(out, capacity, "%s FPS", set); /* a cap set outside the menu */
         return MOTECH_OK;
@@ -650,14 +764,15 @@ static int audio_value(const OptRow *row, char *out, size_t capacity) {
     MoTechAudioOptions *table;
     const MoTechAudioOptionDesc *option = row_option(row, &table);
     if (!option) {
-        snprintf(out, capacity, "NO AUDIO");
+        snprintf(out, capacity, "NO AUDIO DEVICE");
         return MOTECH_OK;
     }
     if (option->kind == MOTECH_AUDIO_OPTION_CHOICE) {
         const size_t index = option->choice.get(option->user);
         const char *words = nullptr;
         if (index < option->choice.count(option->user)) {
-            words = option->choice.label(option->user, index);
+            const char *key = option->choice.key(option->user, index);
+            words = key && !strcmp(key, "auto") ? "SYSTEM DEFAULT" : option->choice.label(option->user, index);
         } else {
             const MoTechCvar *var = row_cvar(row); /* an absent device still shows the name it saved */
             words = var ? var->string : nullptr;
@@ -676,6 +791,36 @@ static int audio_value(const OptRow *row, char *out, size_t capacity) {
     else
         snprintf(out, capacity, "%d%%", (int)(value * 100.0f + 0.5f));
     return MOTECH_OK;
+}
+
+/**
+ * Reads the saved volume of a level row, which holds with no audio open.
+ * @param row Level row.
+ * @return A volume from 0 to 1.
+ */
+static float volume_saved(const OptRow *row) {
+    const MoTechCvar *var = row_cvar(row);
+    if (!var || !(var->value > 0.0f))
+        return 0.0f;
+    return var->value < 1.0f ? var->value : 1.0f;
+}
+
+/**
+ * Saves the volume of a level row with no audio open. The audio takes it once it opens.
+ * @param row Level row.
+ * @param steps Steps up from silence, cut to the range of the slider.
+ * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for a missing cvar or the refusal of the registry.
+ */
+static int volume_save(const OptRow *row, int steps) {
+    char text[OPT_VALUE_BYTES];
+    if (!row_cvar(row))
+        return MOTECH_ERR_NOT_FOUND;
+    if (steps < 0)
+        steps = 0;
+    else if (steps > VOLUME_STEPS)
+        steps = VOLUME_STEPS;
+    snprintf(text, sizeof text, "%.6g", (double)steps / VOLUME_STEPS);
+    return motech_cvar_set(s_bind.cvars, row->cvar, text);
 }
 
 /**
@@ -727,11 +872,20 @@ int Options_RowValue(const OptRow *row, char *out, size_t capacity) {
     }
     if (!row->cvar)
         return MOTECH_OK;
-    if (is_audio(row))
+    MoTechAudioOptions *table;
+    if (row_option(row, &table) || (row->kind == OPT_ROW_AUDIO && !row->labels))
         return audio_value(row, out, capacity);
     const MoTechCvar *var = row_cvar(row);
     if (!var)
         return MOTECH_ERR_NOT_FOUND;
+    if (row->kind == OPT_ROW_AUDIO_LEVEL) {
+        snprintf(out, capacity, "%d%%", (int)(volume_saved(row) * 100.0f + 0.5f));
+        return MOTECH_OK;
+    }
+    if (needs_missing(row)) {
+        snprintf(out, capacity, "OFF");
+        return MOTECH_OK;
+    }
     if (is_output(row))
         return output_value(row, var->string, out, capacity);
     if (row->kind == OPT_ROW_RANGE) {
@@ -739,9 +893,6 @@ int Options_RowValue(const OptRow *row, char *out, size_t capacity) {
         if (!parse_whole(var->string, &number))
             return MOTECH_ERR_INVALID;
         snprintf(out, capacity, row->percent ? "%ld%%" : "%ld", number);
-    } else if (!var->string[0]) {
-        /* A choice the player never made reads as unset, the first turn picks the first label. */
-        snprintf(out, capacity, "UNSET");
     } else {
         int index = choice_index(row, var->string);
         if (index < 0)
@@ -768,42 +919,56 @@ float Options_RowLevel(const OptRow *row) {
         MoTechAudioOptions *table;
         const MoTechAudioOptionDesc *option = row_option(row, &table);
         float value = 0.0f;
-        if (!option || motech_audio_options_value(table, row->cvar, &value) != MOTECH_OK)
+        if (!option)
+            return volume_saved(row);
+        if (motech_audio_options_value(table, row->cvar, &value) != MOTECH_OK)
             return 0.0f;
         return (value - option->slider.min) / (option->slider.max - option->slider.min);
     }
     const MoTechCvar *var = row_cvar(row);
     if (!var)
         return 0.0f;
-    if (row->bar) {
-        const int index = choice_index(row, var->string), last = choice_count(row) - 1;
-        return index > 0 && last > 0 ? (float)index / (float)last : 0.0f;
-    }
     long number;
     if (row->kind != OPT_ROW_RANGE || row->max <= row->min || !parse_whole(var->string, &number))
         return 0.0f;
     return (float)(number - row->min) / (float)(row->max - row->min);
 }
 
+/** What DYNAMIC LIGHTING turns with it: off with the light off, and on at their best with it on. */
+static const struct {
+    const char *cvar, *on;
+} k_light_layers[] = {{"r_weaponDynamicLighting", "1"}, {"r_propDynamicLighting", "1"}, {"r_shadowQuality", "3"}};
+
 /**
- * Stores a cvar through the registry.
+ * Stores a cvar through the registry. A turn of DYNAMIC LIGHTING turns the weapon lights, the prop lights and the shadows
+ * with it.
  * @param row Row table entry.
  * @param text New cvar text.
  * @return MOTECH_OK or the refusal status.
  */
 static int row_store(const OptRow *row, const char *text) {
-    return motech_cvar_set(s_bind.cvars, row->cvar, text);
+    long before = 0, after = 0;
+    const bool lighting = !strcmp(row->cvar, "r_levelDynamicLighting") && cvar_whole(row->cvar, &before);
+    int status = motech_cvar_set(s_bind.cvars, row->cvar, text);
+    if (status != MOTECH_OK || !lighting || !cvar_whole(row->cvar, &after) || after == before)
+        return status;
+    for (size_t i = 0; status == MOTECH_OK && i < sizeof k_light_layers / sizeof k_light_layers[0]; ++i)
+        status = motech_cvar_set(s_bind.cvars, k_light_layers[i].cvar, after ? k_light_layers[i].on : "0");
+    return status;
 }
 
 /**
- * Writes every setting of a preset. None is written unless all of them are registered.
+ * Resets the controls and writes every setting of a preset. Nothing is changed unless all of them are registered.
  * @param preset Settings, ended by a nullptr cvar.
- * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for a missing cvar or the refusal of the registry.
+ * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for a missing cvar, MOTECH_ERR_CONTRACT for controls that were not reset or the
+ *         refusal of the registry.
  */
 static int preset_apply(const OptPresetValue *preset) {
     for (const OptPresetValue *at = preset; at->cvar; ++at)
         if (!motech_cvar_find(s_bind.cvars, at->cvar))
             return MOTECH_ERR_NOT_FOUND;
+    if (!s_bind.controls_reset())
+        return MOTECH_ERR_CONTRACT;
     for (const OptPresetValue *at = preset; at->cvar; ++at) {
         const int status = motech_cvar_set(s_bind.cvars, at->cvar, at->value);
         if (status != MOTECH_OK)
@@ -822,14 +987,15 @@ int Options_RowAdjust(const OptRow *row, int delta) {
         s_bind.cheat_set(row->target, s_bind.cheat_is_on(row->target) ? 0 : 1);
         return MOTECH_OK;
     }
-    if (row->preset)
+    if (row->kind == OPT_ROW_PRESET)
         return preset_apply(row->preset);
-    if (is_audio(row)) {
-        MoTechAudioOptions *table;
-        if (!row_option(row, &table))
-            return MOTECH_ERR_UNSUPPORTED;
+    MoTechAudioOptions *table;
+    if (row_option(row, &table))
         return motech_audio_options_nudge(table, row->cvar, delta);
-    }
+    if (row->kind == OPT_ROW_AUDIO_LEVEL)
+        return volume_save(row, (int)(volume_saved(row) * (float)VOLUME_STEPS + 0.5f) + delta);
+    if (!is_output(row) && row_disabled(row))
+        return MOTECH_ERR_UNSUPPORTED;
     const MoTechCvar *var = row_cvar(row);
     if (!var)
         return MOTECH_ERR_NOT_FOUND;
@@ -859,23 +1025,14 @@ int Options_RowAdjust(const OptRow *row, int delta) {
         snprintf(text, sizeof text, "%ld", number);
         return row_store(row, text);
     }
-    if (row->kind != OPT_ROW_TOGGLE && row->kind != OPT_ROW_CHOICE)
+    if (row->kind != OPT_ROW_TOGGLE && row->kind != OPT_ROW_CHOICE && row->kind != OPT_ROW_AUDIO)
         return MOTECH_ERR_INVALID;
     const int count = choice_count(row);
     if (!count)
         return MOTECH_ERR_INVALID;
     int index = choice_index(row, var->string);
     /* A choice cvar that holds no choice yet starts at its first label. */
-    if (index < 0)
-        index = 0;
-    else if (row->bar) {
-        index += delta;
-        if (index < 0)
-            index = 0;
-        else if (index >= count)
-            index = count - 1;
-    } else
-        index = (index + delta + count) % count;
+    index = index < 0 ? 0 : (index + delta + count) % count;
     if (row->values)
         return row_store(row, row->values[index]);
     snprintf(text, sizeof text, "%d", index);
@@ -897,11 +1054,16 @@ int Options_RowSetLevel(const OptRow *row, float level) {
         s_bind.cheat_set(row->target, level >= 0.5f ? 1 : 0);
         return MOTECH_OK;
     }
-    if (is_audio(row))
+    MoTechAudioOptions *table;
+    if (row_option(row, &table))
         return audio_set_level(row, level);
-    if (row->preset || (row->kind != OPT_ROW_RANGE && row->kind != OPT_ROW_TOGGLE && row->kind != OPT_ROW_CHOICE &&
-                        !is_output(row)))
+    if (row->kind == OPT_ROW_AUDIO_LEVEL)
+        return volume_save(row, (int)(level * (float)VOLUME_STEPS + 0.5f));
+    if (row->kind != OPT_ROW_RANGE && row->kind != OPT_ROW_TOGGLE && row->kind != OPT_ROW_CHOICE &&
+        row->kind != OPT_ROW_AUDIO && !is_output(row))
         return MOTECH_ERR_INVALID;
+    if (!is_output(row) && row_disabled(row))
+        return MOTECH_ERR_UNSUPPORTED;
     if (!row_cvar(row))
         return MOTECH_ERR_NOT_FOUND;
     if (is_output(row)) {
@@ -1004,12 +1166,10 @@ const MwuiNode *Options_PageBuild(const OptPage *page, int *focus_id) {
         case OPT_ROW_FRAME_LIMIT:
         case OPT_ROW_SYNC:
         case OPT_ROW_MONITOR:
+        case OPT_ROW_ANTIALIAS:
         case OPT_ROW_AUDIO:
-            if (row->preset)
-                node->kind = MWUI_BUTTON;
-            else
-                node->kind = row->bar ? MWUI_SLIDER : MWUI_CHOICE;
-            node->value_key = row->preset ? nullptr : built->vkey[i];
+            node->kind = MWUI_CHOICE;
+            node->value_key = built->vkey[i];
             break;
         default:
             node->kind = MWUI_BUTTON;

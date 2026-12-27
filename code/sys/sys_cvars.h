@@ -47,8 +47,6 @@ extern "C" {
 #define SYS_CVAR_ADAPTER "r_adapter"
 /** Monitor index that fullscreen and borderless modes cover. */
 #define SYS_CVAR_DISPLAY "r_display"
-/** 1 shows the enhanced menus, such as the wide fighter bays of character select, 0 the menus of the cartridge. */
-#define SYS_CVAR_ENHANCED_MENUS "ui_enhancedMenus"
 /** Seconds of silence from the frame loop before the crash watchdog reports a hang, 0 turns it off. */
 #define SYS_CVAR_HANG_SECONDS "com_hangSeconds"
 
@@ -79,6 +77,11 @@ extern "C" {
 /** The highest peer limit a host accepts: eight players, one of them on the host. */
 #define SYS_NET_PEERS_MAX 7
 
+/** The narrowest and the widest field of view of the camera, in degrees up and down a 4:3 picture. */
+#define SYS_FOV_MIN 60
+#define SYS_FOV_MAX 110
+/** The field of view that is the lens of the cartridge. */
+#define SYS_FOV_N64 75
 /** The highest monitor index the display cvar accepts. */
 #define SYS_DISPLAY_MAX 15
 /** The fastest frame cap in Hz a fixed cap accepts. */

@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The EXPANSIONS page rebuilds after every action. The rebuild keeps the row the cursor stands on,
+/* The Mods page rebuilds after every action. The rebuild keeps the row the cursor stands on,
  * so Left and Right turn the active mod press after press. A focus of 0 or of a row the page does
- * not have starts on ADD ROM. */
+ * not have starts on INSTALL. */
 #include <stdio.h>
 #include <string.h>
 
@@ -36,7 +36,7 @@ static uint64_t g_serial;
  * @return the answer of the screen
  */
 int G_MenuAction(int owner, const MwuiAction *action) {
-    Test_Check(owner == EXPANSIONS_SCREEN_OWNER, "only the expansions page takes input");
+    Test_Check(owner == EXPANSIONS_SCREEN_OWNER, "only the Mods page takes input");
     return Expansions_Action(action);
 }
 
@@ -88,7 +88,7 @@ static void open_page(int mod_count) {
     UI_ScreenReset();
     g_mods = (Mods){.count = mod_count};
     Test_Check(UI_ScreenOpen(EXPANSIONS_SCREEN_OWNER) == MOTECH_OK, "the page opens");
-    Test_Check(focus() == ROW_ADD_ROM, "an opening starts on ADD ROM");
+    Test_Check(focus() == ROW_ADD_ROM, "an opening starts on INSTALL");
 }
 
 static void check_pad_cycling(void) {
@@ -114,10 +114,10 @@ static void check_pad_cycling(void) {
 static void check_other_rows(void) {
     open_page(2);
     press(MWUI_IN_ACCEPT);
-    Test_Check(focus() == ROW_ADD_ROM, "ADD ROM keeps focus");
+    Test_Check(focus() == ROW_ADD_ROM, "INSTALL keeps focus");
     press(MWUI_IN_DOWN);
     press(MWUI_IN_ACCEPT);
-    Test_Check(focus() == ROW_REFRESH, "REFRESH keeps focus");
+    Test_Check(focus() == ROW_REFRESH, "RESCAN keeps focus");
     Test_Check(UI_ScreenRefresh(EXPANSIONS_SCREEN_OWNER) == MOTECH_OK && focus() == ROW_REFRESH,
                "a rebuild keeps focus");
     press(MWUI_IN_DOWN);
@@ -162,7 +162,7 @@ static void check_fallback(void) {
         Test_Check(UI_SceneUpdate(UI_LAYER_MENU, &scene) && focus() == missing[i],
                    "the cursor stands off the page");
         Test_Check(UI_ScreenRefresh(EXPANSIONS_SCREEN_OWNER) == MOTECH_OK && focus() == ROW_ADD_ROM,
-                   "a missing row falls back to ADD ROM");
+                   "a missing row falls back to INSTALL");
     }
 }
 

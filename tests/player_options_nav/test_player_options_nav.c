@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module Every page under Player Options is reached by its rows and left again, from Options outside a match and from the
+ * @module Every page under Controls is reached by its rows and left again, from Options outside a match and from the
  * Pause Menu, and a key is bound, replaced and reset from the page a player uses.
  */
 #include <SDL3/SDL_scancode.h>
@@ -118,7 +118,7 @@ static void capture(int scancode)
 }
 
 /**
- * Walks from the Player Options row of the Options page through every page and back to the Options page.
+ * Walks from the Controls row of the Options page through every page and back to the Options page.
  */
 static void walk_tree(void)
 {
@@ -141,7 +141,10 @@ static void walk_tree(void)
     go(MWUI_IN_ACCEPT, PLAYERS_SCREEN_BINDINGS, PLAYERS_ID_PLAYER);
     go(MWUI_IN_BACK, PLAYERS_SCREEN_HUB, PLAYERS_ID_SELECT);
     down(2);
-    go(MWUI_IN_ACCEPT, PLAYERS_SCREEN_DEVICES, PLAYERS_ID_PLAYER);
+    go(MWUI_IN_ACCEPT, PLAYERS_SCREEN_KEYBOARD, PLAYERS_ID_ROW_FIRST);
+    go(MWUI_IN_BACK, PLAYERS_SCREEN_HUB, PLAYERS_ID_SELECT);
+    down(3);
+    go(MWUI_IN_ACCEPT, PLAYERS_SCREEN_GAMEPAD, PLAYERS_ID_PLAYER);
     go(MWUI_IN_BACK, PLAYERS_SCREEN_HUB, PLAYERS_ID_SELECT);
     press(MWUI_IN_BACK);
     TEST_CHECK(UI_ScreenTop(UI_LAYER_MENU) == OPTIONS);
@@ -227,6 +230,9 @@ static const char *no_credits(int index)
     return nullptr;
 }
 
+/** Stands in for the reset of the binds and the input tuning. */
+static bool controls_reset(void) { return true; }
+
 /**
  * Refuses a negative seat and a pointer that is not a finite place, and moves no focus for them.
  */
@@ -262,7 +268,8 @@ int main(void)
                                 .cheat_is_locked = no_cheat,
                                 .outputs = no_outputs,
                                 .credits_line = no_credits,
-                                .audio = test_audio_table};
+                                .audio = test_audio_table,
+                                .controls_reset = controls_reset};
     TEST_CHECK(Options_Bind(&binding) == MOTECH_OK);
     UI_ScreensRegisterAll();
 

@@ -54,6 +54,8 @@ typedef struct PictureSettings {
     uint32_t lines;   /* lines of the picture, 0 for the size of the frame */
     uint32_t samples; /* the anti-aliasing level: 0 off, else 2, 4 or 8 */
     bool supersample; /* the level is made of more pixels and not of more samples */
+    bool multisample; /* the platform draws the samples of the level */
+    bool fxaa;        /* the composite smooths the edges of the world picture */
     bool vi_blur;     /* a picture of another size than the window is filtered smooth */
 } PictureSettings;
 
@@ -1159,8 +1161,10 @@ static int read_picture(PictureSettings *out) {
         (out->lines != 0 && (out->lines < R_PLUGIN_LINES_MIN || out->lines > R_PLUGIN_LINES_MAX)))
         return fail(MOTECH_ERR_INVALID, "r_renderLines is not 0 or a count of lines");
     out->supersample = !strcmp(method, "ssaa");
-    if (!out->supersample && strcmp(method, "msaa") != 0)
-        return fail(MOTECH_ERR_INVALID, "r_aaMethod is not msaa or ssaa");
+    out->multisample = !strcmp(method, "msaa");
+    out->fxaa = !strcmp(method, "fxaa");
+    if (!out->supersample && !out->multisample && !out->fxaa && strcmp(method, "0") != 0)
+        return fail(MOTECH_ERR_INVALID, "r_aaMethod is not 0, fxaa, msaa or ssaa");
     if (!picture_number(level, &out->samples) ||
         (out->samples != 0 && out->samples != 2 && out->samples != 4 && out->samples != 8))
         return fail(MOTECH_ERR_INVALID, "r_msaa is not 0, 2, 4 or 8");
@@ -1264,7 +1268,7 @@ static bool resolves_down(const PictureSettings *picture, uint32_t lines) {
 
 /**
  * Puts the picture settings into force for the built frame: the samples, the size of the target and the output filter.
- * Without a host there are no settings and the frame draws as recorded. A fixed count of lines sizes the world alone: the
+ * Without a host there are no settings and the frame draws as recorded. A fixed count of lines or FXAA draws the world alone: the
  * list is staged into world and UI passes, and the target keeps the frame's size.
  *
  * @param list Receives the list to draw.
@@ -1284,11 +1288,11 @@ static int apply_picture(const R_CommandList **list, uint32_t *width, uint32_t *
     if (status != MOTECH_OK)
         return status;
     /* Supersampling draws one sample a pixel. The platform takes the level back when the method leaves it, and is left to
-     * the live settings while the method stays msaa. */
+     * the live settings under every other method. */
     if (picture.supersample || frame.msaa_suppressed) {
         if (!frame.sys->set_msaa)
             return fail(MOTECH_ERR_UNSUPPORTED, "the platform cannot set the sample count");
-        const uint32_t samples = picture.supersample || picture.samples == 0 ? 1u : picture.samples;
+        const uint32_t samples = picture.multisample && picture.samples != 0 ? picture.samples : 1u;
         if (!frame.sys->set_msaa(samples))
             return fail(MOTECH_ERR_IO, "the platform refused the sample count");
         frame.msaa_suppressed = picture.supersample;
@@ -1302,10 +1306,11 @@ static int apply_picture(const R_CommandList **list, uint32_t *width, uint32_t *
     } else if (smooth) {
         return fail(MOTECH_ERR_UNSUPPORTED, "the platform cannot filter its output");
     }
-    if (drawn_w == frame.width && drawn_h == frame.height)
+    const bool own_target = picture.lines != 0 || picture.fxaa;
+    if (drawn_w == frame.width && drawn_h == frame.height && !picture.fxaa)
         return MOTECH_OK;
-    if (picture.lines != 0) {
-        const int staged = R_CompositeStage(&frame.composite, &frame.commands, frame.width, frame.height);
+    if (own_target) {
+        const int staged = R_CompositeStage(&frame.composite, &frame.commands, frame.width, frame.height, picture.fxaa);
         if (staged == MOTECH_ERR_NOT_FOUND)
             return MOTECH_OK; /* no world in this frame: all of it is UI and draws at the frame's size */
         if (staged != MOTECH_OK)
@@ -1314,7 +1319,7 @@ static int apply_picture(const R_CommandList **list, uint32_t *width, uint32_t *
     /* The platform cuts a size past the device limit, so the size it holds is the one the passes move to. */
     if (!frame.sys->set_render_size(drawn_w, drawn_h) || !frame.sys->render_target_size(&drawn_w, &drawn_h))
         return fail(MOTECH_ERR_UNSUPPORTED, "the platform refused the render resolution");
-    if (picture.lines == 0) {
+    if (!own_target) {
         *width = drawn_w;
         *height = drawn_h;
         scale_commands(&frame.commands, frame.commands.pass_count, drawn_w, drawn_h);

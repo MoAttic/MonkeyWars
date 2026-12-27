@@ -40,6 +40,12 @@ static inline uint32_t Sys_DrawFilter(bool composite, uint32_t own_filter, bool 
     return Sys_ScaleLinear(false, world_smooth) ? (uint32_t)R_FILTER_LINEAR : (uint32_t)R_FILTER_NEAREST;
 }
 
+/* Whether a draw holds each pixel of its picture hard, so a scaled picture keeps its squares: the three point filter of a
+ * material, or an edge smoothing composite while the world is not smooth. */
+static inline float Sys_DrawHard(bool edge_smoothing, float three_point, bool world_smooth) {
+    return edge_smoothing && !world_smooth ? 1.0f : three_point;
+}
+
 /* The most pixels a render target holds: its RGBA8 bytes stay inside a 32 bit signed size, so the readback, the capture
  * and every size product hold on a 32 bit build. */
 enum { SYS_TARGET_PIXELS_MAX = 0x1FFFFFFF };

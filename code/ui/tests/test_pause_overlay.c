@@ -219,16 +219,12 @@ void G_MenuClosed(int owner)
 
 static int s_skip_row = PAUSE_SKIP_HIDDEN;
 static int s_notice = PAUSE_NOTICE_BOX;
-static int s_blood, s_layout, s_gamma;
 
 void G_PauseSnapshot(PauseView *view)
 {
     memset(view, 0, sizeof *view);
     view->skip_row = s_skip_row;
     view->notice = s_notice;
-    view->blood = s_blood;
-    view->layout = s_layout;
-    view->gamma = s_gamma;
 }
 
 static MoTechRendererApi g_api;
@@ -329,7 +325,7 @@ static void check_match_wipe(void)
 static void check_split_combos(void)
 {
     static const int owners[] = {PAUSE_SCREEN_ROOT, PAUSE_SCREEN_QUIT,  PAUSE_SCREEN_SKIP, PAUSE_SCREEN_START,
-                                 PAUSE_SCREEN_COMPACT, PAUSE_SCREEN_RULES, PAUSE_SCREEN_MATCH};
+                                 PAUSE_SCREEN_RULES, PAUSE_SCREEN_MATCH};
     const SplitGrid *grid = &split_grids[0];
     for (size_t f = 0; f < SPLIT_FRAME_COUNT; ++f) {
         const float w = split_frames[f].width, h = split_frames[f].height;
@@ -503,11 +499,9 @@ static void check_snapshot_bounds(void)
         int bad;
     } cases[] = {
         {&s_skip_row, -1}, {&s_skip_row, PAUSE_SKIP_SHUFFLE + 1}, {&s_notice, -1}, {&s_notice, PAUSE_NOTICE_GAUNTLET + 1},
-        {&s_blood, -1},    {&s_blood, 2},                         {&s_layout, -1}, {&s_layout, INT_MAX},
-        {&s_gamma, -1},    {&s_gamma, PAUSE_GAMMA_MAX + 1},       {&s_gamma, INT_MIN}, {&s_gamma, INT_MAX},
     };
-    static const int owners[] = {PAUSE_SCREEN_ROOT,  PAUSE_SCREEN_COMPACT, PAUSE_SCREEN_MATCH, PAUSE_SCREEN_RULES,
-                                 PAUSE_SCREEN_START, PAUSE_SCREEN_QUIT,    PAUSE_SCREEN_SKIP};
+    static const int owners[] = {PAUSE_SCREEN_ROOT,  PAUSE_SCREEN_MATCH, PAUSE_SCREEN_RULES,
+                                 PAUSE_SCREEN_START, PAUSE_SCREEN_QUIT,  PAUSE_SCREEN_SKIP};
     for (size_t c = 0; c < sizeof cases / sizeof cases[0]; ++c) {
         const int good = *cases[c].field;
         *cases[c].field = cases[c].bad;
@@ -518,16 +512,13 @@ static void check_snapshot_bounds(void)
         }
         *cases[c].field = good;
     }
-    const Recorder before = draw_alone(PAUSE_SCREEN_COMPACT);
-    s_gamma = INT_MAX;
-    Test_Check(UI_ScreenRefresh(PAUSE_SCREEN_COMPACT) == MOTECH_ERR_CONTRACT, "a refresh refuses the value");
+    const Recorder before = draw_alone(PAUSE_SCREEN_MATCH);
+    s_notice = INT_MAX;
+    Test_Check(UI_ScreenRefresh(PAUSE_SCREEN_MATCH) == MOTECH_ERR_CONTRACT, "a refresh refuses the value");
     draw_frame();
     Test_Check(rec.glyphs == before.glyphs, "the open screen still draws the values it held");
-    s_gamma = PAUSE_GAMMA_MAX;
-    Test_Check(UI_ScreenRefresh(PAUSE_SCREEN_COMPACT) == MOTECH_OK, "a good value refreshes");
-    draw_frame();
-    Test_Check(rec.glyphs == before.glyphs + 2, "the full gamma reads 100 where zero read 0");
-    s_gamma = 0;
+    s_notice = PAUSE_NOTICE_BOX;
+    Test_Check(UI_ScreenRefresh(PAUSE_SCREEN_MATCH) == MOTECH_OK, "a good value refreshes");
 }
 
 /**
@@ -594,15 +585,12 @@ static struct {
     bool hostile;
 } s_expansions;
 
-/** A status with every count at its most and every string filled to the brim. */
+/** A status with every string filled to the brim. */
 static void expansions_query(void *ctx, ExpansionsStatus *out)
 {
     (void)ctx;
     if (!s_expansions.hostile)
         return;
-    out->has_us_rev1 = out->has_us = out->has_eu = out->has_eu_x = out->has_de = true;
-    out->extra_pk3_count = SIZE_MAX;
-    out->override_files = SIZE_MAX;
     memset(out->active_mod, 'A', sizeof out->active_mod);
     memset(out->active_mod_label, 'B', sizeof out->active_mod_label);
     memset(out->notice, 'C', sizeof out->notice);
@@ -656,8 +644,8 @@ static void check_expansions(void)
     Test_Check(Expansions_Action(&turn) == MOTECH_OK && s_expansions.last_delta == -1, "a turn cycles its way");
     Test_Check(Expansions_Action(&press) == MOTECH_OK && s_expansions.last_delta == 1 && s_expansions.cycles == 2,
                "a press cycles forward");
-    Test_Check(Expansions_Action(&rom) == MOTECH_OK && s_expansions.roms == 1, "ADD ROM calls the picker");
-    Test_Check(Expansions_Action(&again) == MOTECH_OK && s_expansions.refreshes == 1, "REFRESH calls the reload");
+    Test_Check(Expansions_Action(&rom) == MOTECH_OK && s_expansions.roms == 1, "INSTALL calls the picker");
+    Test_Check(Expansions_Action(&again) == MOTECH_OK && s_expansions.refreshes == 1, "RESCAN calls the reload");
     Test_Check(Expansions_Action(&stranger) == MOTECH_OK && s_expansions.roms == 1 && s_expansions.refreshes == 1,
                "a stranger row calls nothing");
     Test_Check(Expansions_Action(&back) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) != EXPANSIONS_SCREEN_OWNER,
@@ -769,7 +757,7 @@ int main(void)
     }
 
     /* (b) the Options pages dim the live match and never draw the rock wallpaper. */
-    static const int pages[] = {PAUSE_SCREEN_COMPACT,PAUSE_SCREEN_RULES, PAUSE_SCREEN_MATCH};
+    static const int pages[] = {PAUSE_SCREEN_RULES, PAUSE_SCREEN_MATCH};
     for (size_t i = 0; i < sizeof pages / sizeof pages[0]; ++i) {
         UI_SceneSetWorld(true);
         const Recorder live = draw_alone(pages[i]);

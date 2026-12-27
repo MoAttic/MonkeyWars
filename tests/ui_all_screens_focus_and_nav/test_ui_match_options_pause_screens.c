@@ -20,13 +20,13 @@
 
 /* The pause, match and count screens choose their own row on every build. */
 static const int k_picking[] = {
-    PAUSE_SCREEN_ROOT,        PAUSE_SCREEN_COMPACT,   PAUSE_SCREEN_MATCH, PAUSE_SCREEN_RULES,
+    PAUSE_SCREEN_ROOT,        PAUSE_SCREEN_MATCH, PAUSE_SCREEN_RULES,
     PAUSE_SCREEN_START,       PAUSE_SCREEN_QUIT,      PAUSE_SCREEN_SKIP,  MATCH_SCREEN_PLAYERS,
     MATCH_SCREEN_MULTIPLAYER, MATCH_SCREEN_QUICKMATCH};
 /* The screens that build from the row the cursor is on, besides the options pages. */
 static const int k_keeping[] = {
     MATCH_SCREEN_SCENARIO, MATCH_SCREEN_OPTIONS,  PLAYERS_SCREEN_HUB,     PLAYERS_SCREEN_BINDINGS,
-    PLAYERS_SCREEN_RESET,  PLAYERS_SCREEN_SELECT, PLAYERS_SCREEN_DEVICES};
+    PLAYERS_SCREEN_RESET,  PLAYERS_SCREEN_SELECT, PLAYERS_SCREEN_KEYBOARD, PLAYERS_SCREEN_GAMEPAD};
 
 static PauseView g_pause;
 static int g_calls;
@@ -228,11 +228,10 @@ static void vanishing_rows(void) {
         Test_Check(UI_ScreenInput(MWUI_IN_DOWN, 0, 0.5f, 0.5f) == MOTECH_OK && on_a_row(layer),
                    "the cursor finds a row of the new tab");
     }
-    layer = open_alone(PLAYERS_SCREEN_DEVICES);
-    Players_PlayerTurn(PLAYERS_SCREEN_DEVICES, INT_MIN);
-    Players_DeviceTurn();
-    Test_Check(UI_ScreenRefresh(PLAYERS_SCREEN_DEVICES) == MOTECH_OK && on_a_row(layer),
-               "another device shows");
+    layer = open_alone(PLAYERS_SCREEN_GAMEPAD);
+    Players_PlayerTurn(PLAYERS_SCREEN_GAMEPAD, INT_MIN);
+    Test_Check(UI_ScreenRefresh(PLAYERS_SCREEN_GAMEPAD) == MOTECH_OK && on_a_row(layer),
+               "another player shows");
     static const int rows[] = {-1, 64, INT_MIN, INT_MAX};
     for (size_t i = 0; i < sizeof rows / sizeof rows[0]; ++i)
         Test_Check(Players_DeviceTune(rows[i]) == -1 && !Players_DeviceAdjust(rows[i], 1) &&
@@ -244,22 +243,18 @@ static void vanishing_rows(void) {
 static void refused_state(void) {
     static const PauseView bad[] = {{.skip_row = -1},
                                     {.skip_row = PAUSE_SKIP_SHUFFLE + 1},
-                                    {.blood = 2},
-                                    {.layout = -1},
-                                    {.gamma = INT_MIN},
-                                    {.gamma = PAUSE_GAMMA_MAX + 1},
+                                    {.notice = PAUSE_NOTICE_BOX - 1},
                                     {.notice = PAUSE_NOTICE_GAUNTLET + 1}};
     for (size_t i = 0; i < sizeof bad / sizeof bad[0]; ++i) {
         UI_ScreenReset();
         g_pause = bad[i];
-        Test_Check(UI_ScreenOpen(PAUSE_SCREEN_COMPACT) == MOTECH_ERR_CONTRACT &&
-                       layer_of(PAUSE_SCREEN_COMPACT) < 0,
+        Test_Check(UI_ScreenOpen(PAUSE_SCREEN_MATCH) == MOTECH_ERR_CONTRACT &&
+                       layer_of(PAUSE_SCREEN_MATCH) < 0,
                    "a pause state out of range is refused");
     }
     g_pause = (PauseView){
-        .gamma = PAUSE_GAMMA_MAX, .laps = INT_MAX, .players = INT_MIN, .count = INT_MAX};
+        .laps = INT_MAX, .players = INT_MIN, .count = INT_MAX};
     (void)open_alone(PAUSE_SCREEN_MATCH);
-    (void)open_alone(PAUSE_SCREEN_COMPACT);
     for (int notice = PAUSE_NOTICE_BOX; notice <= PAUSE_NOTICE_GAUNTLET; ++notice) {
         g_pause = (PauseView){.notice = notice};
         Test_Check(on_a_row(open_alone(PAUSE_SCREEN_START)), "each notice has its prompt row");

@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Monitor model of the game window: a list of the connected displays, the choice of one by index with a safe
- * fallback to the primary, and the state of the Monitor row of the Video options. Pure functions with no SDL, so
+ * fallback to the primary, and the state of the Display row of the Video page. Pure functions with no SDL, so
  * every rule is a unit test. The host fills the list from its windowing layer. */
 #ifndef R_DISPLAY_H
 #define R_DISPLAY_H
@@ -100,7 +100,7 @@ static inline bool R_DisplayTargetBounds(const R_DisplayList *list, int saved, i
     return true;
 }
 
-/* The Monitor row of the Video options: GREYED while windowed, with one display, or where the host cannot move
+/* The Display row of the Video page: GREYED while windowed, with one display, or where the host cannot move
  * windows between displays (Android). ACTIVE in borderless and fullscreen with two or more displays. */
 typedef enum { R_MONITOR_GREYED, R_MONITOR_ACTIVE } R_MonitorRow;
 

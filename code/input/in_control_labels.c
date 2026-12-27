@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module Presentation names and page groups of the bind targets for the Game Bindings pages.
+ * @module Presentation names and page groups of the bind targets for the Key Bindings pages.
  */
 #include "in_control_labels.h"
 
@@ -12,9 +12,9 @@ static const char *const category_labels[IN_BIND_CATEGORY_COUNT] = {
     [IN_BIND_MOVEMENT] = "MOVEMENT",
     [IN_BIND_COMBAT] = "COMBAT",
     [IN_BIND_CAMERA] = "CAMERA",
-    [IN_BIND_MENU_NAV] = "UI CONTROLS",
-    [IN_BIND_MENU_ACTIONS] = "MENU ACTIONS",
-    [IN_BIND_COMMANDS] = "COMMANDS",
+    [IN_BIND_MENU_NAV] = "MENU",
+    [IN_BIND_MENU_ACTIONS] = "ACTIONS",
+    [IN_BIND_COMMANDS] = "CONSOLE",
 };
 
 static const char *const target_labels[IN_ACT_GAME_COUNT] = {

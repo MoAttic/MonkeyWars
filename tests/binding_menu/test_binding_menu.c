@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The Game Bindings editor over the binds of config.cfg: capture of a key, mouse button or gamepad button,
+ * @module The Key Bindings editor over the binds of config.cfg: capture of a key, mouse button or gamepad button,
  * unbind, factory reset, labels, and the refusals. The editor writes only the engine config.
  */
 #include <SDL3/SDL_scancode.h>

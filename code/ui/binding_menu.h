@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The Game Bindings editor over the config binds.
+ * @module The Key Bindings editor over the config binds.
  *
  * Every edit changes a bind of the engine config and saves config.cfg. The input map follows the config by itself, so
  * no second store exists. All calls run on the window thread.
@@ -73,6 +73,13 @@ bool UI_BindingUnbind(const char *key);
 bool UI_BindingReset(void);
 
 /**
+ * Restores the factory binds, the default tuning of every input row and the usual confirm button of every player, and saves
+ * config.cfg.
+ * @return True when everything was applied and saved. A refusal leaves its reason in UI_BindingError.
+ */
+bool UI_ControlsReset(void);
+
+/**
  * Lists the keys bound to a game target.
  * @param player Zero based player.
  * @param target An IN_Target value.
@@ -117,7 +124,7 @@ void UI_BindingLabel(const char *key, char *out, size_t capacity);
 bool UI_BindingCapNode(const char *key, MwuiNode *node);
 
 /**
- * Reads one input tuning row for the Player Options page.
+ * Reads one input tuning row for the Controls pages.
  * @param player Zero based player, which picks the seat table of a gamepad row.
  * @param row An IN_Tune value.
  * @return The value of the row, clamped to its range.

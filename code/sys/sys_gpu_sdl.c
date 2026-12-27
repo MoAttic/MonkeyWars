@@ -23,6 +23,7 @@
 #include "shadow_frag.h"
 #include "shadow_vert.h"
 #include "triangle_frag.h"
+#include "triangle_fxaa_frag.h"
 #include "triangle_glyph_frag.h"
 #include "triangle_lit_high_frag.h"
 #include "triangle_lit_low_frag.h"
@@ -52,13 +53,15 @@ static SDL_GPUDevice *device;
 /* The largest image and framebuffer edge the open device makes. */
 static uint32_t max_edge;
 static SDL_GPUShader *vertex_shader;
-/* The mesh fragment stage in the five sizes of triangle.frag: the whole body, the plain body, the combiner program body, the
- * glyph body and the lit bodies (lights and their shadows), one for each count of texels a shadow edge reads. */
+/* The mesh fragment stage in the sizes of triangle.frag: the whole body, the plain body, the combiner program body, the
+ * glyph body, the edge smoothing body of the composite and the lit bodies (lights and their shadows), one for each
+ * count of texels a shadow edge reads. */
 typedef enum {
     FRAG_FULL = 0,
     FRAG_PLAIN,
     FRAG_PROGRAM,
     FRAG_GLYPH,
+    FRAG_FXAA,
     FRAG_LIT_LOW,
     FRAG_LIT_MEDIUM,
     FRAG_LIT_HIGH,
@@ -718,7 +721,8 @@ static SDL_GPUColorTargetBlendState blend_state_of(uint32_t blend_mode) {
 }
 
 /**
- * Picks the smallest fragment body that holds what a draw asks for: the glyph body for a glyph, the plain body for a
+ * Picks the smallest fragment body that holds what a draw asks for: the glyph body for a glyph, the edge smoothing
+ * body for its composite, the plain body for a
  * draw with no combiner program, no lights and no volumetric fog, the program body for a combiner program with neither, the
  * lit body of the shadow tier for a draw with lights and no program, and the whole body for the rest.
  *
@@ -730,6 +734,8 @@ static SDL_GPUColorTargetBlendState blend_state_of(uint32_t blend_mode) {
 static FragVariant fragment_variant_of(const R_DrawState *state, const R_LightSet *lights, bool volumetric_fog) {
     if (state->combiner_mode == R_COMBINER_GLYPH)
         return FRAG_GLYPH;
+    if (state->combiner_mode == R_COMBINER_FXAA)
+        return FRAG_FXAA;
     const bool program = state->combiner_mode > R_COMBINER_DECAL;
     if (volumetric_fog || (program && lights))
         return FRAG_FULL;
@@ -1139,6 +1145,8 @@ static bool gpu_open(SDL_Window *win, bool headless, char *error, size_t size) {
         create_shader(triangle_program_frag, sizeof(triangle_program_frag), SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 5, 2);
     fragment_shaders[FRAG_GLYPH] =
         create_shader(triangle_glyph_frag, sizeof(triangle_glyph_frag), SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 5, 2);
+    fragment_shaders[FRAG_FXAA] =
+        create_shader(triangle_fxaa_frag, sizeof(triangle_fxaa_frag), SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 5, 2);
     fragment_shaders[FRAG_LIT_LOW] = create_shader(triangle_lit_low_frag, sizeof(triangle_lit_low_frag),
                                                     SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 5, 2);
     fragment_shaders[FRAG_LIT_MEDIUM] = create_shader(triangle_lit_medium_frag, sizeof(triangle_lit_medium_frag),
@@ -1469,7 +1477,10 @@ static SDL_GPUGraphicsPipeline *batch_pipeline(const R_Pass *pass, const R_Batch
                             pass->fog.enabled && pass->fog.mode == R_FOG_VOLUMETRIC);
     /* A material that asks for the linear filter is sampled as the pass says: by the hardware filter, by the three point
      * filter in the shader over a point sample, or by point. */
-    const uint32_t pass_filter = Sys_EffectiveTextureFilter(sys_texture_filter, pass->texture_filter);
+    /* The edge smoothing reads between the pixels of the world picture whatever filter the player chose. */
+    const uint32_t pass_filter = plan->state.combiner_mode == R_COMBINER_FXAA
+                                     ? (uint32_t)R_TEXFILTER_HARDWARE
+                                     : Sys_EffectiveTextureFilter(sys_texture_filter, pass->texture_filter);
     plan->sampler_filter = plan->state.sampler.filter;
     plan->three_point = 0.0f;
     if (plan->sampler_filter == R_FILTER_LINEAR && pass_filter == R_TEXFILTER_THREE_POINT) {
@@ -1738,6 +1749,7 @@ static bool gpu_draw(const R_CommandList *commands) {
                 const float *camera = light_set ? light_set->camera : (const float[3]){0};
                 const bool additive_fog = state.blend_mode == R_BLEND_ADDITIVE || state.blend_mode == R_BLEND_SCREEN ||
                                           state.blend_mode == R_BLEND_PREMULTIPLIED;
+                const bool edge_smoothing = state.combiner_mode == R_COMBINER_FXAA;
                 float uniforms[SYS_MATERIAL_FLOATS] = {state.alpha_cutoff,
                                       (float)state.alpha_compare,
                                       0.0f, /* 2 to 7: Sys_GpuFogUniforms */
@@ -1747,7 +1759,7 @@ static bool gpu_draw(const R_CommandList *commands) {
                                       0.0f,
                                       0.0f,
                                       (float)state.combiner_mode,
-                                      three_point,
+                                      Sys_DrawHard(edge_smoothing, three_point, sys_world_smooth),
                                       state.glyph_shadow_strength,
                                       p_desc->composite ? 1.0f : sys_brightness,
                                       light_enabled,
@@ -1795,7 +1807,8 @@ static bool gpu_draw(const R_CommandList *commands) {
                                           ? default_white
                                           : resources.textures[material->texture_index];
                 SDL_GPUTexture *texture = p_desc->composite ? world.color : own;
-                const uint32_t shown_filter = Sys_DrawFilter(p_desc->composite, sampler_filter, sys_world_smooth);
+                const uint32_t shown_filter =
+                    Sys_DrawFilter(p_desc->composite && !edge_smoothing, sampler_filter, sys_world_smooth);
                 SDL_GPUSampler *sampler = samplers[state.sampler.wrap_u][state.sampler.wrap_v][shown_filter];
                 SDL_GPUTexture *normal = light_set && material->normal_map ? resources.textures[material->normal_map - 1u]
                                                                            : default_white;

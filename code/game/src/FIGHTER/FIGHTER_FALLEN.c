@@ -5,7 +5,7 @@
  * A pack character falls with the ragdoll of its pack. A base character has none, so its ragdoll is made as it dies: the hit
  * boxes of its cartridge model are the bones, and its own death animation pulls them.
  *
- * g_gibs at ENHANCED or HIGH splits a fighter that is blown up or killed far past death into five parts instead: each is a
+ * g_gibs at HIGH or EXTREME splits a fighter that is blown up or killed far past death into five parts instead: each is a
  * model of its own, cut from the one it showed, and flies as a box in the same world.
  */
 #include <math.h>

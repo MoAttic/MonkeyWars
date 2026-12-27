@@ -37,7 +37,8 @@ static void missing_arguments(void) {
     const char *names[SYS_LIVE_DOMAIN_CVARS];
     Test_Check(!SysLive_DomainOf("r_msaa", NULL) && !SysLive_DomainOf(NULL, &domain), "no name or output");
     Test_Check(SysLive_DomainCvars(SYS_LIVE_GRAPHICS, NULL) == 0, "no list output");
-    Test_Check(SysLive_DomainCvars(SYS_LIVE_GRAPHICS, names) == SYS_LIVE_DOMAIN_CVARS, "graphics fills its list");
+    Test_Check(SysLive_DomainCvars(SYS_LIVE_GRAPHICS, names) == 27 && SYS_LIVE_DOMAIN_CVARS > 27,
+               "the list of graphics holds every one of its cvars, so a refusal puts all of them back");
     SysLive_MarkDirty(NULL, SYS_LIVE_DISPLAY);
     Test_Check(!SysLive_IsDirty(NULL, SYS_LIVE_DISPLAY) && SysLive_Collect(NULL) == 0, "no seam has no work");
     Test_Check(SysLive_Reconcile(NULL) == -1, "no seam is an unknown state");

@@ -118,7 +118,8 @@ static bool apply_backend(const SysLivePlatform *platform, const MoTechCvarRegis
 }
 
 /**
- * Applies the display domain: the monitor, the window mode, the size and the output filter.
+ * Applies the display domain: the monitor, the window mode and the size. The blur of the output is no part of it: the
+ * renderer reads that setting at every frame, so a refused window mode never takes it back.
  *
  * @param platform The platform calls.
  * @param cvars Registry that holds the settings.
@@ -129,9 +130,8 @@ static bool apply_backend(const SysLivePlatform *platform, const MoTechCvarRegis
 static bool apply_display(const SysLivePlatform *platform, const MoTechCvarRegistry *cvars, char *error,
                           size_t capacity) {
     SysDisplay want, got;
-    int monitor, smooth;
-    if (!SysLive_ReadDisplay(cvars, &want) || Sys_CvarInt(cvars, SYS_CVAR_DISPLAY, &monitor) ||
-        Sys_CvarInt(cvars, "r_renderScaleSmooth", &smooth))
+    int monitor;
+    if (!SysLive_ReadDisplay(cvars, &want) || Sys_CvarInt(cvars, SYS_CVAR_DISPLAY, &monitor))
         return refuse(error, capacity, "display", "a display cvar is missing or holds an invalid value");
     char cause[SYS_LIVE_ERROR] = "";
     char what[128];
@@ -146,7 +146,6 @@ static bool apply_display(const SysLivePlatform *platform, const MoTechCvarRegis
         (void)snprintf(what, sizeof what, "display %s %ux%u", mode, want.width, want.height);
         return refuse(error, capacity, what, cause);
     }
-    platform->scale_smooth(platform->user, smooth != 0);
     return true;
 }
 
@@ -175,7 +174,8 @@ static bool apply_presentation(const SysLivePlatform *platform, const MoTechCvar
 
 /**
  * Applies the graphics domain: the MSAA render targets, the sampler filter and the brightness, light and field of view
- * uniforms. The MSAA level comes first, since it is the one a device refuses.
+ * uniforms. The MSAA level comes first, since it is the one a device refuses. With dynamic lighting off the weapon lights,
+ * the prop lights and the shadows are off too, whatever their own settings hold.
  *
  * @param platform The platform calls.
  * @param cvars Registry that holds the settings.
@@ -201,9 +201,13 @@ static bool apply_graphics(const SysLivePlatform *platform, const MoTechCvarRegi
     for (int player = 0; player < COM_SEAT_MAX; ++player)
         if (Sys_CvarInt(cvars, player_names[player], &player_fov[player]))
             return refuse(error, capacity, "graphics", "a field of view cvar is not registered");
+    const char *method = Sys_CvarText(cvars, "r_aaMethod");
+    if (!method)
+        return refuse(error, capacity, "graphics", "the antialiasing method is not registered");
     char cause[SYS_LIVE_ERROR] = "";
     char what[64];
-    if (!platform->msaa(platform->user, msaa <= 1 ? 1u : (unsigned)msaa, cause, sizeof cause)) {
+    const unsigned samples = msaa > 1 && !strcmp(method, "msaa") ? (unsigned)msaa : 1u;
+    if (!platform->msaa(platform->user, samples, cause, sizeof cause)) {
         (void)snprintf(what, sizeof what, "r_msaa %d", msaa);
         return refuse(error, capacity, what, cause);
     }
@@ -215,7 +219,8 @@ static bool apply_graphics(const SysLivePlatform *platform, const MoTechCvarRegi
         (void)snprintf(what, sizeof what, "r_brightness %d", brightness);
         return refuse(error, capacity, what, cause);
     }
-    platform->lighting(platform->user, mode, weapon != 0, prop != 0, shadow, bump != 0);
+    const bool dynamic = mode != 0;
+    platform->lighting(platform->user, mode, dynamic && weapon, dynamic && prop, dynamic ? shadow : 0, bump != 0);
     platform->fog(platform->user, fog);
     platform->fov(platform->user, -1, fov);
     for (int player = 0; player < COM_SEAT_MAX; ++player)

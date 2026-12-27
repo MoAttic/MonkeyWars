@@ -111,7 +111,6 @@ typedef struct UI_SelectState {
     int bot; /* the bot the join page edits */
     bool open[UI_SELECT_ROSTER]; /* the characters the profiles unlocked */
     UI_SelectSeat seat[UI_SELECT_PLAYERS];
-    bool enhanced; /* the enhanced menus are on, which make the fighter bays of the character screen twice as wide */
     /* Where the cursor of each player stands on the character screen when it is not on that player's character:
      * UI_SELECT_ID_CHARACTER_RANDOM or UI_SELECT_ID_CHARACTER_COSTUME, else UI_SELECT_ID_NONE. The game side keeps it. */
     int cursor[UI_SELECT_PLAYERS];

@@ -31,8 +31,6 @@ typedef struct SysLivePlatform {
     bool (*monitor)(void *user, unsigned monitor, char *error, size_t capacity);
     /** Sets the window mode, size and render scale in place. */
     bool (*display)(void *user, const SysDisplay *want, SysDisplay *got, char *error, size_t capacity);
-    /** Sets the render scale filter: true smooth, false hard pixels. */
-    void (*scale_smooth)(void *user, bool smooth);
     /** Sets the swap mode and the frame cap. */
     bool (*presentation)(void *user, const SysPresentation *want, SysPresentation *got, char *error, size_t capacity);
     /** Sets the picture brightness uniform from the 0 to 100 slider. */

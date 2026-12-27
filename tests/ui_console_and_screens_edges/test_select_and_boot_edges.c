@@ -370,22 +370,20 @@ static void check_expansions_lists(const UI_Assets *assets)
 {
     Expansions_Bind(nullptr);
     open_screen(assets, EXPANSIONS_SCREEN_OWNER);
-    Test_Check(spelled("PACKS:NONE") && spelled("OVERRIDES:0FILES") && spelled("VANILLA"), "no hooks reads as nothing");
+    Test_Check(spelled("VANILLA") && !spelled("PACKS:") && !spelled("OVERRIDES:"), "no hooks reads as nothing");
 
     const ExpansionsHooks hooks = {.query = exp_query};
     Expansions_Bind(&hooks);
-    s_status = (ExpansionsStatus){.extra_pk3_count = 1, .override_files = 1};
+    s_status = (ExpansionsStatus){0};
     Test_Text(s_status.active_mod, sizeof s_status.active_mod, "unlabelled");
     open_screen(assets, EXPANSIONS_SCREEN_OWNER);
-    Test_Check(spelled("PACKS:+1PACK") && !spelled("+1PACKS"), "one extra pack is singular");
-    Test_Check(spelled("OVERRIDES:1FILE") && !spelled("1FILES"), "one override is singular");
+    Test_Check(spelled("ACTIVEMOD:") && spelled("INSTALLROMORMOD") && spelled("RESCAN"), "the page has its rows");
     Test_Check(spelled("VANILLA"), "a mod with no label reads as vanilla");
 
-    s_status = (ExpansionsStatus){.has_us_rev1 = true, .has_eu = true, .extra_pk3_count = 2};
+    s_status = (ExpansionsStatus){0};
     Test_Text(s_status.active_mod_label, sizeof s_status.active_mod_label, "DINO MOD");
     Test_Text(s_status.notice, sizeof s_status.notice, "RELOADED");
     open_screen(assets, EXPANSIONS_SCREEN_OWNER);
-    Test_Check(spelled("PACKS:US1.1,EU,+2PACKS"), "editions and packs are listed in order");
     Test_Check(spelled("DINOMOD") && spelled("RELOADED") && !spelled("VANILLA"), "the label and the notice show");
 }
 

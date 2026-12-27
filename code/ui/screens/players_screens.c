@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The Player Options pages as UI_Scene trees over the config binds, the seats and the tuning cvars.
+ * @module The Controls pages as UI_Scene trees over the config binds, the seats and the tuning cvars.
  *
- * Screens 5, 20003, 20013, 20022 and 20023. Every tree is built from nodes alone: the design size comes from the
+ * Screens 5, 20003, 20013, 20022, 20023 and 20024. Every tree is built from nodes alone: the design size comes from the
  * scene and the placement from the solved boxes. The words and values of the rows are read live through the text callback,
  * so a bind or a setting edited by the game side shows on the next emit without a rebuild.
  */
@@ -38,7 +38,7 @@ enum {
     DEVICE_NODES = DEVICE_ROWS_MAX + 5,
     SELECT_NODES = 7,
     VIBRATION_TEST_MS = 400,
-    SCREEN_COUNT = 5
+    SCREEN_COUNT = 6
 };
 
 /* The columns of a bindings row. The two outer ones are as wide as each other, so the primary keys stand in the middle of the
@@ -46,9 +46,9 @@ enum {
 #define BIND_SIDE_W 112.0f
 #define BIND_MIDDLE_W 78.0f
 
-/* The room above and under the rows of the short pages, so the hub and Select Players stand equally tall. */
-#define HUB_TOP_H 26.0f
-#define HUB_FOOT_H 29.0f
+/* The room above and under the rows of the short pages, so the hub and Controllers stand equally tall. */
+#define HUB_TOP_H 17.5f
+#define HUB_FOOT_H 20.5f
 #define SELECT_GAP_H 23.0f
 
 /** Display words of the fixed keys. A row with rom_id 0 is a port word: the cartridge has no such string. */
@@ -57,20 +57,21 @@ static const struct {
     int rom_id;
     const char *text;
 } words[] = {
-    {"hub.select", 0, "SELECT PLAYERS"},
-    {"hub.bindings", 0, "GAME BINDINGS"},
-    {"hub.devices", 0, "INPUT DEVICES"},
-    {"select.plugged", 0, "PLUGGED IN"},
-    {"select.input", 0, "INPUT"},
-    {"select.refresh", 0, "REFRESH INPUTS"},
-    {"device.vibrate", 0, "TEST VIBRATION"},
+    {"hub.select", 0, "CONTROLLERS"},
+    {"hub.bindings", 0, "KEY BINDINGS"},
+    {"hub.keyboard", 0, "MOUSE AND KEYBOARD"},
+    {"hub.gamepad", 0, "GAMEPAD"},
+    {"select.plugged", 0, "ENABLED"},
+    {"select.input", 0, "DEVICE"},
+    {"select.refresh", 0, "RESCAN DEVICES"},
+    {"device.vibrate", 0, "TEST RUMBLE"},
     {"bind.primary", 0, "PRIMARY"},
     {"bind.secondary", 0, "SECONDARY"},
-    {"bind.reset", 0, "RESET DEFAULTS"},
+    {"bind.reset", 0, "RESET TO DEFAULTS"},
     {"reset.title", 0, "RESET BINDINGS?"},
     {"reset.yes", ROM_TEXT_YES, nullptr},
     {"reset.no", ROM_TEXT_NO, nullptr},
-    {"players.back", ROM_TEXT_GO_BACK, nullptr},
+    {"players.back", ROM_TEXT_BACK, nullptr},
 };
 
 /** The cartridge's PLAYER 1 to PLAYER 4 strings, one per seat. */
@@ -79,7 +80,7 @@ static const int player_words[IN_PLAYERS] = {ROM_TEXT_PLAYER_1, ROM_TEXT_PLAYER_
 /** How a device row shows its value. */
 typedef enum DeviceFormat { FORMAT_NUMBER, FORMAT_TENTHS, FORMAT_BAR, FORMAT_CHOICE } DeviceFormat;
 
-/** One setting row of the Input Devices page. */
+/** One setting row of a device page. */
 typedef struct DeviceRow {
     const char *name;
     int tune;
@@ -94,12 +95,12 @@ typedef struct DeviceRow {
  * smoothing on. */
 static const DeviceRow keyboard_rows[] = {
     {"MOUSE SENSITIVITY", IN_TUNE_MOUSE_SENSITIVITY, FORMAT_TENTHS, 1, {nullptr}},
-    {"RAW INPUT", IN_TUNE_MOUSE_RAW, FORMAT_CHOICE, 1, SWITCH_WORDS},
-    {"ACCELERATION", IN_TUNE_MOUSE_ACCEL, FORMAT_CHOICE, 1, SWITCH_WORDS},
+    {"RAW MOUSE INPUT", IN_TUNE_MOUSE_RAW, FORMAT_CHOICE, 1, SWITCH_WORDS},
+    {"MOUSE ACCELERATION", IN_TUNE_MOUSE_ACCEL, FORMAT_CHOICE, 1, SWITCH_WORDS},
     {"ACCEL STRENGTH", IN_TUNE_MOUSE_ACCEL_STRENGTH, FORMAT_BAR, 5, {nullptr}},
-    {"SMOOTHING", IN_TUNE_MOUSE_SMOOTHING, FORMAT_BAR, 5, {nullptr}},
-    {"INVERT Y", IN_TUNE_MOUSE_INVERT, FORMAT_CHOICE, 1, SWITCH_WORDS},
-    {"WALK MODE", IN_TUNE_WALK_MODE, FORMAT_CHOICE, 1, {"HOLD", "TOGGLE"}},
+    {"MOUSE SMOOTHING", IN_TUNE_MOUSE_SMOOTHING, FORMAT_BAR, 5, {nullptr}},
+    {"INVERT MOUSE Y", IN_TUNE_MOUSE_INVERT, FORMAT_CHOICE, 1, SWITCH_WORDS},
+    {"WALK KEY", IN_TUNE_WALK_MODE, FORMAT_CHOICE, 1, {"HOLD", "TOGGLE"}},
     {"WEAPON WHEEL", IN_TUNE_WHEEL_KEY, FORMAT_CHOICE, 1, {"HOLD", "TOGGLE", "OFF"}},
     {"NUMBER KEYS", IN_TUNE_NUMBER_KEYS, FORMAT_CHOICE, 1, SWITCH_WORDS},
 };
@@ -107,15 +108,15 @@ static const DeviceRow keyboard_rows[] = {
 /** The rows of a gamepad. Each edits the table of the seat the page shows. */
 static const DeviceRow pad_rows[] = {
     {"LOOK SENSITIVITY", IN_TUNE_LOOK_SENSITIVITY, FORMAT_NUMBER, 1, {nullptr}},
-    {"INVERT LOOK", IN_TUNE_LOOK_INVERT_Y, FORMAT_CHOICE, 1, SWITCH_WORDS},
+    {"INVERT LOOK Y", IN_TUNE_LOOK_INVERT_Y, FORMAT_CHOICE, 1, SWITCH_WORDS},
     {"INVERT LOOK X", IN_TUNE_LOOK_INVERT_X, FORMAT_CHOICE, 1, SWITCH_WORDS},
-    {"LOOK CURVE", IN_TUNE_LOOK_CURVE, FORMAT_CHOICE, 1, {"LINEAR", "PRECISE", "DYNAMIC"}},
+    {"AIM RESPONSE", IN_TUNE_LOOK_CURVE, FORMAT_CHOICE, 1, {"LINEAR", "PRECISE", "DYNAMIC"}},
     {"MOVE DEAD ZONE", IN_TUNE_MOVE_DEAD_ZONE, FORMAT_BAR, 1, {nullptr}},
     {"LOOK DEAD ZONE", IN_TUNE_LOOK_DEAD_ZONE, FORMAT_BAR, 1, {nullptr}},
     {"STICK LAYOUT", IN_TUNE_STICK_LAYOUT, FORMAT_CHOICE, 1, {"DEFAULT", "SOUTHPAW"}},
     {"TRIGGER THRESHOLD", IN_TUNE_TRIGGER_THRESHOLD, FORMAT_BAR, 5, {nullptr}},
     {"RUMBLE", IN_TUNE_VIBRATION, FORMAT_CHOICE, 1, SWITCH_WORDS},
-    {"RUMBLE POWER", IN_TUNE_VIBRATION_STRENGTH, FORMAT_BAR, 10, {nullptr}},
+    {"RUMBLE STRENGTH", IN_TUNE_VIBRATION_STRENGTH, FORMAT_BAR, 10, {nullptr}},
     {"CONFIRM BUTTON", PLAYERS_TUNE_LAYOUT, FORMAT_CHOICE, 1, {"SOUTH", "EAST"}},
 };
 
@@ -135,7 +136,6 @@ static const struct {
 
 static int player;
 static int category;
-static bool second_device; /* the first player asked for the pad beside the keyboard and mouse */
 static PlayersDevice shown_device = PLAYERS_DEVICE_KEYBOARD;
 static bool roster_fixed;
 static int capture_row = -1;
@@ -144,7 +144,7 @@ static char text_pool[TEXT_SLOTS][TEXT_BYTES];
 static unsigned text_next;
 
 static int owners[SCREEN_COUNT] = {PLAYERS_SCREEN_HUB, PLAYERS_SCREEN_BINDINGS, PLAYERS_SCREEN_RESET,
-                                   PLAYERS_SCREEN_SELECT, PLAYERS_SCREEN_DEVICES};
+                                   PLAYERS_SCREEN_SELECT, PLAYERS_SCREEN_KEYBOARD, PLAYERS_SCREEN_GAMEPAD};
 static UI_ScreenDef defs[SCREEN_COUNT];
 
 /** Takes the next text slot, so several values of one frame stay valid together. */
@@ -229,13 +229,15 @@ static bool has_pad(void)
 }
 
 /**
- * Picks the device the Input Devices page shows from the ones the player has now.
+ * Picks the device whose settings a page shows. The keyboard and the mouse belong to the first player alone, so their page
+ * turns no player.
+ * @param owner The page. One that is no device page changes nothing.
  */
-static void settle_device(void)
+static void settle_device(int owner)
 {
-    if (player == 0 && !(second_device && has_pad()))
+    if (owner == PLAYERS_SCREEN_KEYBOARD)
         shown_device = PLAYERS_DEVICE_KEYBOARD;
-    else
+    else if (owner == PLAYERS_SCREEN_GAMEPAD)
         shown_device = has_pad() ? PLAYERS_DEVICE_PAD : PLAYERS_DEVICE_NONE;
 }
 
@@ -504,7 +506,7 @@ static const char *text_of(void *state, const char *key)
 }
 
 /**
- * Gives the level of a bar row of the Input Devices page.
+ * Gives the level of a bar row of a device page.
  * @param state The owner of the screen, unused.
  * @param id The node id of the row.
  * @return The value of the row between its range ends as a fraction from zero to one, zero for an id that is no bar.
@@ -526,7 +528,8 @@ static const MwuiNode hub_rows[] = {
     {.kind = MWUI_SPACER, .min_h = HUB_TOP_H},
     {.kind = MWUI_BUTTON, .id = PLAYERS_ID_SELECT, .text_key = "hub.select"},
     {.kind = MWUI_BUTTON, .id = PLAYERS_ID_BINDINGS, .text_key = "hub.bindings"},
-    {.kind = MWUI_BUTTON, .id = PLAYERS_ID_DEVICES, .text_key = "hub.devices"},
+    {.kind = MWUI_BUTTON, .id = PLAYERS_ID_KEYBOARD, .text_key = "hub.keyboard"},
+    {.kind = MWUI_BUTTON, .id = PLAYERS_ID_GAMEPAD, .text_key = "hub.gamepad"},
     {.kind = MWUI_SPACER, .min_h = HUB_FOOT_H},
     {.kind = MWUI_BUTTON, .id = PLAYERS_ID_BACK, .text_key = "players.back"},
 };
@@ -567,7 +570,7 @@ static MwuiNode player_row(int owner)
 }
 
 /**
- * Builds the Select Players page.
+ * Builds the Controllers page.
  * @return The root of the tree.
  */
 static const MwuiNode *build_select(void)
@@ -587,22 +590,24 @@ static const MwuiNode *build_select(void)
     return &select_root;
 }
 
-/* Room in design units that sets GO BACK apart from the last setting of Input Devices. */
+/* Room in design units that sets BACK apart from the last setting of a device page. */
 static constexpr float DEVICE_BACK_GAP = 3.8f;
 
 /**
- * Builds the Input Devices page for the device on show.
+ * Builds a device page. The gamepad page names its player and the pad over the settings.
+ * @param owner PLAYERS_SCREEN_KEYBOARD or PLAYERS_SCREEN_GAMEPAD.
  * @return The root of the tree.
  */
-static const MwuiNode *build_devices(void)
+static const MwuiNode *build_device(int owner)
 {
-    settle_device();
-    const bool both = player == 0 && has_pad();
+    settle_device(owner);
     int rows = 0;
     const DeviceRow *row = device_rows(&rows);
     int count = 0;
-    device_nodes[count++] = player_row(PLAYERS_SCREEN_DEVICES);
-    device_nodes[count++] = (MwuiNode){.kind = both ? MWUI_TABS : MWUI_BUTTON, .id = PLAYERS_ID_DEVICE, .text_key = "device.name"};
+    if (owner == PLAYERS_SCREEN_GAMEPAD) {
+        device_nodes[count++] = player_row(owner);
+        device_nodes[count++] = (MwuiNode){.kind = MWUI_LABEL, .text_key = "device.name"};
+    }
     if (shown_device == PLAYERS_DEVICE_PAD)
         device_nodes[count++] = (MwuiNode){.kind = MWUI_BUTTON, .id = PLAYERS_ID_VIBRATE, .text_key = "device.vibrate"};
     for (int i = 0; i < rows; ++i) {
@@ -620,7 +625,7 @@ static const MwuiNode *build_devices(void)
 }
 
 /**
- * Builds the Game Bindings page for the tab on show. Every tab is as tall as the longest one, so Go Back stays in place.
+ * Builds the Key Bindings page for the tab on show. Every tab is as tall as the longest one, so Back stays in place.
  * @return The root of the tree.
  */
 static const MwuiNode *build_bindings(void)
@@ -677,7 +682,11 @@ static const MwuiNode *build_of(void *state, int *focus_id)
         root = &reset_root;
         break;
     case PLAYERS_SCREEN_SELECT: root = build_select(); break;
-    case PLAYERS_SCREEN_DEVICES: root = build_devices(); break;
+    case PLAYERS_SCREEN_KEYBOARD:
+        first = PLAYERS_ID_ROW_FIRST;
+        root = build_device(owner);
+        break;
+    case PLAYERS_SCREEN_GAMEPAD: root = build_device(owner); break;
     case PLAYERS_SCREEN_BINDINGS: root = build_bindings(); break;
     default: return nullptr;
     }
@@ -694,17 +703,18 @@ static const MwuiNode *build_of(void *state, int *focus_id)
 static const char *name_of(int owner)
 {
     switch (owner) {
-    case PLAYERS_SCREEN_HUB: return "Player options";
-    case PLAYERS_SCREEN_BINDINGS: return "Bindings";
+    case PLAYERS_SCREEN_HUB: return "Controls";
+    case PLAYERS_SCREEN_BINDINGS: return "Key bindings";
     case PLAYERS_SCREEN_RESET: return "Reset bindings confirmation";
-    case PLAYERS_SCREEN_SELECT: return "Select players";
-    case PLAYERS_SCREEN_DEVICES: return "Input devices";
+    case PLAYERS_SCREEN_SELECT: return "Controllers";
+    case PLAYERS_SCREEN_KEYBOARD: return "Mouse and keyboard";
+    case PLAYERS_SCREEN_GAMEPAD: return "Gamepad";
     default: return nullptr;
     }
 }
 
 /**
- * Registers the Player Options pages.
+ * Registers the Controls pages.
  * A definition the registry refuses is a defect of this table, so the call reports it and aborts.
  */
 void UI_ScreensPlayers(void)
@@ -738,15 +748,13 @@ const UI_ScreenDef *Players_ScreenDef(int owner)
 }
 
 /**
- * Starts a visit of a page under Player Options.
+ * Starts a visit of a page under Controls.
  * @param in_match True when a paused match stands behind the menu.
  */
 void Players_PageEnter(bool in_match)
 {
     category = IN_BIND_MOVEMENT;
-    second_device = false;
     roster_fixed = in_match;
-    settle_device();
 }
 
 /**
@@ -769,8 +777,7 @@ void Players_PlayerTurn(int owner, int delta)
     do {
         player = (player + step) % IN_PLAYERS;
     } while (!offered(owner, player));
-    second_device = false;
-    settle_device();
+    settle_device(owner);
 }
 
 /**
@@ -802,21 +809,12 @@ void Players_InputsRefresh(void)
 }
 
 /**
- * Gives the device the Input Devices page shows for the player.
+ * Gives the device whose settings show.
  * @return The device, PLAYERS_DEVICE_NONE for a player with none.
  */
 PlayersDevice Players_Device(void)
 {
     return shown_device;
-}
-
-/**
- * Turns the Input Devices page to the other device of a player with two.
- */
-void Players_DeviceTurn(void)
-{
-    second_device = player == 0 && has_pad() && !second_device;
-    settle_device();
 }
 
 /**

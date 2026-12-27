@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The options pages walked with the pad through the real screen stack, router and options actions: Cheats opens on GO BACK,
+/* The options pages walked with the pad through the real screen stack, router and options actions: Cheats opens on BACK,
  * its cursor moves and turns rows, Credits opens and closes, and a turned tab keeps the cursor on the tabs. Only the
  * settings behind the cheats, the outputs and the credits text are stand ins. */
 #include <stdio.h>
@@ -7,7 +7,10 @@
 
 #include "PORT/MENU_SEAM.H"
 #include "motech/audio.h"
+#include "motech/config.h"
+#include "motech/console.h"
 #include "motech/cvar.h"
+#include "motech/status.h"
 #include "sys/sys_cvars.h"
 #include "test_check.h"
 #include "ui/screens/options_rows.h"
@@ -21,7 +24,7 @@ static int s_cheats[4];
 
 static int cheat_is_on(int index) { return s_cheats[index]; }
 static void cheat_set(int index, int on) { s_cheats[index] = on; }
-/** Every cheat is locked until ENABLE ALL CHEATS opens them, as for a player with no achievement. */
+/** Every cheat is locked until UNLOCK ALL CHEATS opens them, as for a player with no achievement. */
 static int cheat_is_locked(int index) {
     (void)index;
     return !strcmp(motech_cvar_find(s_cvars, "g_enableAllCheats")->string, "0");
@@ -34,6 +37,9 @@ static const char *credits_line(int index) {
     static const char *const lines[] = {"TEAM", "ONE", nullptr};
     return lines[index < 2 ? index : 2];
 }
+/** Stands in for the reset of the binds and the input tuning. */
+static bool controls_reset(void) { return true; }
+
 /* The walks open no sound page, so no audio is open. */
 static MoTechAudioOptions *no_audio(void) { return nullptr; }
 
@@ -86,21 +92,21 @@ static void check_cheats(void) {
         press(MWUI_IN_DOWN);
     press(MWUI_IN_ACCEPT);
     settle();
-    at(PAGE_CHEATS, id_of(PAGE_CHEATS, "GO BACK"), "cheats opens on GO BACK");
+    at(PAGE_CHEATS, id_of(PAGE_CHEATS, "BACK"), "cheats opens on BACK");
     press(MWUI_IN_DOWN);
-    at(PAGE_CHEATS, id_of(PAGE_CHEATS, "GO BACK"), "down from the last row stays");
+    at(PAGE_CHEATS, id_of(PAGE_CHEATS, "BACK"), "down from the last row stays");
     press(MWUI_IN_UP);
     at(PAGE_CHEATS, id_of(PAGE_CHEATS, "CREDITS"), "up reaches CREDITS");
     press(MWUI_IN_UP);
-    at(PAGE_CHEATS, id_of(PAGE_CHEATS, "ENABLE ALL UNLOCKS:"), "up reaches ENABLE ALL UNLOCKS");
+    at(PAGE_CHEATS, id_of(PAGE_CHEATS, "UNLOCK ALL CONTENT:"), "up reaches UNLOCK ALL CONTENT");
     press(MWUI_IN_UP);
-    at(PAGE_CHEATS, id_of(PAGE_CHEATS, "ENABLE ALL CHEATS:"), "up reaches ENABLE ALL CHEATS");
+    at(PAGE_CHEATS, id_of(PAGE_CHEATS, "UNLOCK ALL CHEATS:"), "up reaches UNLOCK ALL CHEATS");
     press(MWUI_IN_UP);
-    at(PAGE_CHEATS, id_of(PAGE_CHEATS, "ENABLE ALL CHEATS:"), "a locked cheat takes no cursor");
+    at(PAGE_CHEATS, id_of(PAGE_CHEATS, "UNLOCK ALL CHEATS:"), "a locked cheat takes no cursor");
 
     press(MWUI_IN_ACCEPT);
-    at(PAGE_CHEATS, id_of(PAGE_CHEATS, "ENABLE ALL CHEATS:"), "a turned toggle keeps the cursor");
-    Test_Check(!cheat_is_locked(0), "accept turns ENABLE ALL CHEATS on");
+    at(PAGE_CHEATS, id_of(PAGE_CHEATS, "UNLOCK ALL CHEATS:"), "a turned toggle keeps the cursor");
+    Test_Check(!cheat_is_locked(0), "accept turns UNLOCK ALL CHEATS on");
     static const char *const cheats[] = {"EXTRA MODES:", "ALL CHARACTERS:", "UNLIMITED AMMO:", "ALL WEAPONS:"};
     static const int indices[] = {3, 2, 1, 0};
     for (int i = 0; i < 4; ++i) {
@@ -120,7 +126,7 @@ static void check_credits(void) {
         press(MWUI_IN_DOWN);
     press(MWUI_IN_ACCEPT);
     settle();
-    at(OPT_PAGE_CREDITS, id_of(OPT_PAGE_CREDITS, "GO BACK"), "credits opens on GO BACK");
+    at(OPT_PAGE_CREDITS, id_of(OPT_PAGE_CREDITS, "BACK"), "credits opens on BACK");
     UI_ScreenReset();
 }
 
@@ -146,25 +152,74 @@ static void check_tabs(int owner) {
     UI_ScreenReset();
 }
 
+/** Walks to the reset of every setting: the question opens on CANCEL, which keeps them, and YES writes them. */
+static void check_n64_reset(void) {
+    Options_TabReset(Options_PageFind(PAGE_GAME));
+    Test_Check(UI_ScreenOpen(PAGE_GAME) == MOTECH_OK, "game opens");
+    settle();
+    press(MWUI_IN_UP);
+    press(MWUI_IN_RIGHT);
+    press(MWUI_IN_DOWN);
+    press(MWUI_IN_DOWN);
+    at(PAGE_GAME, id_of(PAGE_GAME, "N64 OPTIONS"), "the General tab holds the N64 options");
+    press(MWUI_IN_ACCEPT);
+    settle();
+    at(OPT_PAGE_N64, id_of(OPT_PAGE_N64, "RESET ALL TO N64"), "the N64 options open on the reset");
+    press(MWUI_IN_ACCEPT);
+    settle();
+    at(OPT_PAGE_N64_RESET, id_of(OPT_PAGE_N64_RESET, "CANCEL"), "the question opens on CANCEL");
+    press(MWUI_IN_ACCEPT);
+    settle();
+    at(OPT_PAGE_N64, id_of(OPT_PAGE_N64, "RESET ALL TO N64"), "CANCEL goes back");
+    Test_Check(!strcmp(motech_cvar_find(s_cvars, "r_fog")->string, "0"), "and keeps the settings");
+    press(MWUI_IN_ACCEPT);
+    settle();
+    press(MWUI_IN_UP);
+    at(OPT_PAGE_N64_RESET, id_of(OPT_PAGE_N64_RESET, "YES, RESET TO N64"), "up reaches YES");
+    press(MWUI_IN_ACCEPT);
+    settle();
+    Test_Check(UI_ScreenTop(UI_LAYER_MENU) == OPT_PAGE_N64, "YES closes the question");
+    Test_Check(!strcmp(motech_cvar_find(s_cvars, "r_fog")->string, "1") &&
+                   !strcmp(motech_cvar_find(s_cvars, "g_flyoverRun")->string, "1"),
+               "and writes the settings of the console");
+    UI_ScreenReset();
+}
+
+/** Takes the saved config and keeps no file. */
+static int keep_nothing(void *user, const char *path, const char *text, size_t size) {
+    (void)user;
+    (void)path;
+    (void)text;
+    (void)size;
+    return MOTECH_OK;
+}
+
 int main(void) {
-    static int config_stand_in;
     s_cvars = motech_cvar_registry_create();
     Test_Check(Sys_CvarsRegister(s_cvars) == MOTECH_OK, "the cvar table registers");
+    MoTechConsole *console = motech_console_create(s_cvars);
+    MoTechConfig *config = console ? motech_config_create(console, s_cvars, nullptr) : nullptr;
+    Test_Check(config != nullptr, "a config over the registry");
+    motech_config_set_writer(config, keep_nothing, nullptr);
     const OptBinding binding = {.cvars = s_cvars,
-                                .config = (MoTechConfig *)&config_stand_in,
+                                .config = config,
                                 .cheat_is_on = cheat_is_on,
                                 .cheat_set = cheat_set,
                                 .cheat_is_locked = cheat_is_locked,
                                 .outputs = outputs,
                                 .credits_line = credits_line,
-                                .audio = no_audio};
+                                .audio = no_audio,
+                                .controls_reset = controls_reset};
     Test_Check(Options_Bind(&binding) == MOTECH_OK, "the rows bind");
     UI_ScreensOptions();
     check_cheats();
     check_credits();
     check_tabs(PAGE_VIDEO);
     check_tabs(PAGE_GAME);
+    check_n64_reset();
     Test_Check(!strcmp(motech_cvar_find(s_cvars, "r_brightness")->string, "50"), "turning tabs leaves the brightness alone");
+    motech_config_destroy(config);
+    motech_console_destroy(console);
     motech_cvar_registry_destroy(s_cvars);
     return 0;
 }

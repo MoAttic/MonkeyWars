@@ -11,8 +11,10 @@
 enum { LINE_COLUMN = 161 };
 
 /* Draws the world at half the target's size with a one pixel wide UI line over it, and checks on the device that the line
- * is one target pixel wide and that the world lies where the pass drawn straight into the target put it. */
-static bool world_under_ui(const R_Mesh *world_mesh, const unsigned char *straight, uint32_t width, uint32_t height) {
+ * is one target pixel wide and that the world lies where the pass drawn straight into the target put it. With fxaa the
+ * composite smooths the edges of the world, which leaves the middle of a flat area and the line as they are. */
+static bool world_under_ui(const R_Mesh *world_mesh, const unsigned char *straight, uint32_t width, uint32_t height,
+                           bool fxaa) {
     const float left = (float)LINE_COLUMN * 2.0f / (float)width - 1.0f;
     const float right = (float)(LINE_COLUMN + 1) * 2.0f / (float)width - 1.0f;
     const R_Vertex line[] = {
@@ -47,7 +49,7 @@ static bool world_under_ui(const R_Mesh *world_mesh, const unsigned char *straig
     ui.has_mesh = true;
     R_Composite composite = {0};
     bool ok = R_SubmitPass(&built, &world) && R_SubmitPass(&built, &ui) &&
-              R_CompositeStage(&composite, &built, width, height) == 0;
+              R_CompositeStage(&composite, &built, width, height, fxaa) == 0;
     composite.list.world_width = width / 2u;
     composite.list.world_height = height / 2u;
     unsigned char *shown = NULL;
@@ -144,11 +146,17 @@ int main(int argc, char **argv) {
     ok = ok && Sys_CaptureFrameToMemory(&straight, &width, &height);
     if (ok)
         (void)fprintf(stderr, "composite: one sample over a %ux%u target\n", width, height);
-    ok = ok && world_under_ui(&mesh, straight, width, height);
+    ok = ok && world_under_ui(&mesh, straight, width, height, false);
+    if (ok)
+        (void)fprintf(stderr, "composite: smoothed edges, hard and smooth\n");
+    for (int smooth = 0; ok && smooth < 2; ++smooth) {
+        Sys_SetWorldSmooth(smooth != 0);
+        ok = world_under_ui(&mesh, straight, width, height, true);
+    }
     if (ok)
         (void)fprintf(stderr, "composite: four samples\n");
     /* The same with four samples, which both sets of targets take. */
-    ok = ok && Sys_MsaaSupported(4) && Sys_SetMsaa(4) && world_under_ui(&mesh, straight, width, height);
+    ok = ok && Sys_MsaaSupported(4) && Sys_SetMsaa(4) && world_under_ui(&mesh, straight, width, height, false);
     Sys_FreeCapture(straight);
     Sys_Shutdown();
     if (!ok) {

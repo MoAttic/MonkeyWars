@@ -64,7 +64,7 @@ static inline MoTechAudioOptions *test_audio_table(void) {
 /**
  * Opens the table over a registry that holds the four volume cvars.
  * @param cvars The registry.
- * @return MOTECH_OK or the status of motech_audio_options_create.
+ * @return MOTECH_OK, the status of motech_audio_options_create, or how many saved values were refused.
  */
 static inline int test_audio_table_open(MoTechCvarRegistry *cvars) {
     static const MoTechAudioOutputApi output = {.device_count = test_device_count,
@@ -79,7 +79,9 @@ static inline int test_audio_table_open(MoTechCvarRegistry *cvars) {
         .opened = {"auto", MOTECH_SPEAKERS_AUTO, false, MOTECH_AUDIO_LATENCY_BALANCED},
         .focused = true,
         .refused = test_refused};
-    return motech_audio_options_create(&desc, &s_test_table);
+    const int status = motech_audio_options_create(&desc, &s_test_table);
+    /* The game puts the saved values live as soon as the table stands (S_OptionsOpen). */
+    return status == MOTECH_OK ? motech_audio_options_load(s_test_table) : status;
 }
 
 /** Closes the table before its registry goes. */

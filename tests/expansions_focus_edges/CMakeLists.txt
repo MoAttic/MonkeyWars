@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# The EXPANSIONS page keeps its focus across rebuilds: the screen runs in the real registry with real pad and pointer input,
+# The Mods page keeps its focus across rebuilds: the screen runs in the real registry with real pad and pointer input,
 # so Left and Right turn the active mod press after press. Only the game side of the seam and the VFS hooks are faked.
 if(NOT TARGET rw_engine)
     return()

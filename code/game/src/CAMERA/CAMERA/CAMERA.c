@@ -1195,7 +1195,9 @@ actor_found:
         }
     }
     if (custom_fov) {
-        fovy = Camera_ApplyFov(custom_fovy, neutralVerticalSlope, &verticalSlope, &horizontalSlope);
+        /* The angle is given for the whole 4:3 picture, so a split view keeps the share of it that its shape has. */
+        const float wholeSlope = baseHorizontalSlope / CAMERA_BASE_ASPECT;
+        fovy = Camera_ApplyFov(custom_fovy, wholeSlope, &verticalSlope, &horizontalSlope);
     }
     /* The fit adds picture and keeps its scale, so the particles keep the size of the lens before it. */
     camera->spriteFovY = fovy;

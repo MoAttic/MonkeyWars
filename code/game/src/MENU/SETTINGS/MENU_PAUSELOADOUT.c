@@ -1,9 +1,8 @@
 /**
- * @module What the pause bay and the options pages read from the game settings: the blood and screen layout bytes, the
- * game mode, the seated bots and the loadout of a seat.
+ * @module What the pause bay and the options pages read from the game settings: the game mode, the seated bots and the
+ * loadout of a seat.
  */
 #include "COMMON/MENU_OPTIONS_AND_RESULTS.H"
-#include "PORT/GAME_OPTIONS.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "TYPES.H"
 #include "COMMON/WORLD.H"
@@ -16,26 +15,6 @@
 
 extern struct Model *Scene_FindActorDefinition(Shared_World *, s32, s32);
 extern s32 Player_HasProfileUnlockFlag(char *, s32);
-
-/** The blood color byte of the game settings. */
-int UI_Options_GetBloodColor(void) {
-    return g_gameSettings.bloodMode;
-}
-
-/** Sets the blood color byte of the game settings. */
-void UI_Options_SetBloodColor(int value) {
-    g_gameSettings.bloodMode = value;
-}
-
-/** The two player screen layout: 1 for side by side, from the g_twoPlayerLayout cvar. */
-int UI_Options_GetTwoPlayerLayout(void) {
-    return G_TwoPlayerColumns() ? 1 : 0;
-}
-
-/** Sets the two player screen layout through the g_twoPlayerLayout cvar: non zero for side by side. */
-void UI_Options_SetTwoPlayerLayout(int value) {
-    G_TwoPlayerColumnsSet(value != 0);
-}
 
 /** The game mode: the controller mode byte of the game settings. */
 int UI_Options_GameMode(void) {

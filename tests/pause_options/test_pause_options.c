@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /*
- * The pause slice screens as UI_Scene trees: the pause bay root, the compact options page, the match menu,
- * the rule toggles, the match start notice and the two confirmations. The test registers the seven screens against a
+ * The pause slice screens as UI_Scene trees: the pause bay root, the match menu,
+ * the rule toggles, the match start notice and the two confirmations. The test registers the six screens against a
  * capturing registry and a fake game snapshot, then checks each tree the build returns: the rows the game state drops or
  * greys, the focus a screen starts on, that every text key resolves, that every id is unique, and that each tree solves
  * inside the box budget of a scene at the sizes of a handheld and a wide window.
@@ -167,7 +167,7 @@ static void check_words(const UI_ScreenDef *def, const MwuiNode *node) {
 }
 
 /**
- * Registers the seven screens into the capturing registry once.
+ * Registers the six screens into the capturing registry once.
  */
 static void registered(void) {
     if (s_def_count == 0) {
@@ -175,11 +175,11 @@ static void registered(void) {
     }
 }
 
-/** The seven screens register once each, with a valid descriptor and no second definition. */
+/** The six screens register once each, with a valid descriptor and no second definition. */
 static void registry(void) {
-    static const int owners[] = {1, 11, 14, 23, 25, 31, 32};
+    static const int owners[] = {1, 14, 23, 25, 31, 32};
     registered();
-    Test_Check(s_def_count == 7, "seven screens register");
+    Test_Check(s_def_count == 6, "six screens register");
     for (size_t i = 0; i < sizeof owners / sizeof owners[0]; i++) {
         char why[96];
         const UI_ScreenDef *def = def_of(owners[i]);
@@ -194,8 +194,7 @@ static void registry(void) {
                "the pause root and confirmations wear the pause tint");
     Test_Check(def_of(25)->backdrop == UI_BACKDROP_ROCK, "the start notice stands on the rock, which hides the menu under it");
     Test_Check(def_of(14)->backdrop == UI_BACKDROP_LIVE, "the match menu shows the live match");
-    Test_Check(def_of(11)->backdrop == UI_BACKDROP_LIVE && def_of(23)->backdrop == UI_BACKDROP_LIVE,
-               "the compact options and rules show the live match");
+    Test_Check(def_of(23)->backdrop == UI_BACKDROP_LIVE, "the rules show the live match");
 }
 
 /** The root and confirmations wear the backing, and every pause row keeps the theme row height. */
@@ -214,15 +213,15 @@ static void panel_rows(void) {
                        "a pause row names no skin and is not plain");
         }
     }
-    const MwuiNode *compact = build(11, &focus);
-    for (int c = 0; c < compact->child_count; c++) {
-        Test_Check(compact->children[c].min_h == 0.0f, "an options page keeps the theme row height");
+    const MwuiNode *match = build(14, &focus);
+    for (int c = 0; c < match->child_count; c++) {
+        Test_Check(match->children[c].min_h == 0.0f, "an options page keeps the theme row height");
     }
 }
 
 /** The pause menus open on their first row: no invented header label sits above it. */
 static void no_header(void) {
-    static const int menus[] = {1, 11, 14, 23};
+    static const int menus[] = {1, 14, 23};
     int focus = 0;
     registered();
     memset(&s_view, 0, sizeof s_view);
@@ -352,21 +351,6 @@ static void confirm_focus(void) {
     Test_Check(strcmp(panel_of(skip)->children[0].text_key, "confirm.skip") == 0, "the skip question names a skip");
 }
 
-/** The gamma level follows the snapshot on the compact page. */
-static void gamma_level(void) {
-    registered();
-    memset(&s_view, 0, sizeof s_view);
-    s_view.gamma = PAUSE_GAMMA_MAX;
-    int focus = 0;
-    (void)build(11, &focus);
-    const UI_ScreenDef *def = def_of(11);
-    Test_Check(def->level(def->state, PAUSE_ROW_GAMMA) == 1.0f, "full gamma is a full bar");
-    s_view.gamma = 0;
-    (void)build(11, &focus);
-    Test_Check(def->level(def->state, PAUSE_ROW_GAMMA) == 0.0f, "no gamma is an empty bar");
-    Test_Check(def->level(def->state, PAUSE_ROW_BLOOD) == 0.0f, "a row that is not a slider has no level");
-}
-
 /** The match menu greys the numeric rows the match kind does not use and keeps their place. */
 static void match_rows(void) {
     static const int ids[4] = {PAUSE_ROW_LAPS, PAUSE_ROW_PLAYERS, PAUSE_ROW_OTHER, PAUSE_ROW_SCORE};
@@ -457,7 +441,8 @@ static void rumble_notice(void) {
 static void cartridge_words(void) {
     static const char *const gone[] = {"match.rule", "match.rank", "match.seat", "match.other", "match.score", "match.laps",
                                        "rules.cheat0", "rules.cheat1", "rules.cheat2", "rules.cheat3", "rules.code",
-                                       "pause.shuffle", "confirm.shuffle", "tab.sound", "tab.page.video", "start.back"};
+                                       "pause.shuffle", "confirm.shuffle", "tab.sound", "tab.page.video", "start.back",
+                                       "compact.blood", "compact.gamma"};
     registered();
     memset(&s_view, 0, sizeof s_view);
     const UI_ScreenDef *def = def_of(14);
@@ -467,7 +452,7 @@ static void cartridge_words(void) {
     static const char *const keys[] = {"match.flag", "match.players", "match.frag", "match.tag", "match.count", "match.start",
                                        "match.back", "pause.resume", "pause.options", "pause.next", "pause.skip", "pause.quit",
                                        "confirm.quit", "confirm.skip", "confirm.yes", "confirm.no", "rules.weapons",
-                                       "rules.ammo", "rules.characters", "rules.modes", "compact.blood", "compact.layout"};
+                                       "rules.ammo", "rules.characters", "rules.modes"};
     for (size_t i = 0; i < sizeof keys / sizeof keys[0]; i++) {
         const char *words = def->text(def->state, keys[i]);
         Test_Check(words != nullptr, "a cartridge key resolves");
@@ -509,7 +494,7 @@ static void rom_ids_audit(void) {
 
 /** Every key of every screen resolves, every id is unique, and an unknown key is a missing word, never a default. */
 static void words_and_ids(void) {
-    static const int owners[] = {1, 11, 14, 23, 25, 31, 32};
+    static const int owners[] = {1, 14, 23, 25, 31, 32};
     registered();
     for (int skip = PAUSE_SKIP_HIDDEN; skip <= PAUSE_SKIP_SHUFFLE; skip++) {
         memset(&s_view, 0, sizeof s_view);
@@ -534,7 +519,7 @@ static void words_and_ids(void) {
 
 /** Each tree solves inside the scene box budget at a handheld and a wide window, with a focusable row. */
 static void layout_fits(void) {
-    static const int owners[] = {1, 11, 14, 23, 25, 31, 32};
+    static const int owners[] = {1, 14, 23, 25, 31, 32};
     static const MwuiRect views[] = {{0, 0, 854, 480}, {0, 0, 3840, 1080}};
     static const float scales[] = {2.0f, 4.5f};
     MwuiBox boxes[UI_SCENE_MAX_BOXES];
@@ -589,7 +574,7 @@ int main(int argc, char **argv) {
         void (*run)(void);
     } cases[] = {
         {"registry", registry},       {"panel_rows", panel_rows}, {"no_header", no_header},{"root_skip", root_skip},     {"confirm_focus", confirm_focus},
-        {"gamma_level", gamma_level}, {"match_rows", match_rows},
+        {"match_rows", match_rows},
         {"rules_locked", rules_locked}, {"words_and_ids", words_and_ids}, {"layout_fits", layout_fits},
         {"rumble_notice", rumble_notice}, {"cartridge_words", cartridge_words},
         {"rom_ids_audit", rom_ids_audit}, {"panel_centred", panel_centred}, {"pause_theme", pause_theme},

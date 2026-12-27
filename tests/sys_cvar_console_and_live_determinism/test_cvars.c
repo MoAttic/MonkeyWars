@@ -71,7 +71,7 @@ static const Offer offers[] = {
     {"r_msaa", "8", true},
     {"r_msaa", "3", false},
     {"g_bloodColor", "2", true},
-    {"g_bloodColor", "", true},
+    {"g_bloodColor", "", false},
     {"g_bloodColor", "3", false},
     {"g_language", "pt-BR", true},
     {"g_language", "auto", false},

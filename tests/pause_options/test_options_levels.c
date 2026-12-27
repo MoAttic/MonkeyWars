@@ -23,6 +23,9 @@ static int cheat_is_locked(int index) { (void)index; return 0; }
 static void outputs(OptOutputs *out) { out->monitor_count = 1; }
 static const char *credits_line(int index) { return index < 40 ? "LINE" : nullptr; }
 
+/** Stands in for the reset of the binds and the input tuning. */
+static bool controls_reset(void) { return true; }
+
 /**
  * Finds a row by cvar name on one page.
  * @param owner Page owner id.
@@ -108,7 +111,8 @@ int main(void) {
                "the table holds the volume cvars with no audio open");
     OptBinding binding = {.cvars = cvars, .config = (MoTechConfig *)&config_stand_in, .cheat_is_on = cheat_is_on,
                           .cheat_set = cheat_set, .cheat_is_locked = cheat_is_locked, .outputs = outputs,
-                          .credits_line = credits_line, .audio = test_audio_table};
+                          .credits_line = credits_line, .audio = test_audio_table,
+                          .controls_reset = controls_reset};
     Test_Check(Options_Bind(&binding) == MOTECH_OK, "the rows bind");
     Test_Check(test_audio_table_open(cvars) == MOTECH_OK, "the audio options table opens on the registry");
 
@@ -141,7 +145,7 @@ int main(void) {
     Test_Check(Options_RowSetLevel(scale, 0.5f) == MOTECH_OK && Options_RowLevel(scale) > 0.47f &&
                    Options_RowLevel(scale) < 0.53f,
                "the middle lands near the middle");
-    const OptRow *bright = row_of(4, "r_brightness");
+    const OptRow *bright = row_of(20002, "r_brightness");
     Test_Check(bright && Options_RowSetLevel(bright, 0.5f) == MOTECH_OK && Options_RowValue(bright, text, sizeof text) == MOTECH_OK &&
                    !strcmp(text, "50%"),
                "half brightness is fifty percent");
@@ -158,7 +162,7 @@ int main(void) {
                    !strcmp(text, "VOLUMETRIC"),
                "the top level is the last label");
     Test_Check(fog && Options_RowIndex(fog) == 2, "the row index reads the label");
-    const OptRow *cheat = &Options_PageFind(28)->rows[0];
+    const OptRow *cheat = &Options_PageFind(20032)->rows[0];
     Test_Check(Options_RowSetLevel(cheat, 1.0f) == MOTECH_OK && s_cheats[0] == 1, "a full level turns a cheat on");
     Test_Check(Options_RowSetLevel(cheat, 0.0f) == MOTECH_OK && s_cheats[0] == 0, "an empty level turns it off");
 
@@ -180,10 +184,10 @@ int main(void) {
                    Options_RowLevel(scale) == 0.0f,
                "a slider stops at its floor on a reverse turn");
     const OptRow *fov = row_of(20002, "r_fov");
-    Test_Check(fov && fov->bar && Options_RowSetLevel(fov, 1.0f) == MOTECH_OK && Options_RowAdjust(fov, 1) == MOTECH_OK &&
+    Test_Check(fov && Options_RowSetLevel(fov, 1.0f) == MOTECH_OK && Options_RowAdjust(fov, 1) == MOTECH_OK &&
                    Options_RowLevel(fov) == 1.0f && Options_RowSetLevel(fov, 0.0f) == MOTECH_OK &&
                    Options_RowAdjust(fov, -1) == MOTECH_OK && Options_RowLevel(fov) == 0.0f,
-               "a list drawn as a bar stops at both ends");
+               "the field of view stops at both ends");
     Test_Check(Options_RowAdjust(fog, 2) == MOTECH_ERR_INVALID, "a turn of two is refused");
 
     /* Tabs turn back by one, wrap, and set directly. */
@@ -192,11 +196,11 @@ int main(void) {
     Test_Check(Options_TabAdjust(video, -1) == MOTECH_OK, "a tab turns back from the first");
     int focus = 0;
     const MwuiNode *tree = Options_PageBuild(video, &focus);
-    Test_Check(tree && !strcmp(tree->children[0].text_key, "INTERFACE"), "the first tab wraps to the last");
+    Test_Check(tree && !strcmp(tree->children[0].text_key, "HUD"), "the first tab wraps to the last");
     Test_Check(Options_TabSet(video, 1) == MOTECH_OK, "a tab sets directly");
     tree = Options_PageBuild(video, &focus);
     Test_Check(tree && !strcmp(tree->children[0].text_key, "GRAPHICS"), "the set tab shows");
-    Test_Check(Options_TabSet(video, 4) == MOTECH_ERR_INVALID && Options_TabSet(video, -1) == MOTECH_ERR_INVALID,
+    Test_Check(Options_TabSet(video, 3) == MOTECH_ERR_INVALID && Options_TabSet(video, -1) == MOTECH_ERR_INVALID,
                "a tab past either end is refused");
     Test_Check(Options_TabSet(Options_PageFind(20001), 0) == MOTECH_ERR_INVALID, "a page with no tabs refuses a tab");
     Options_TabReset(video);

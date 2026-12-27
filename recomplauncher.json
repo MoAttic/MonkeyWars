@@ -95,14 +95,14 @@
     },
     {
       "id": "render_resolution",
-      "label": "Render Resolution",
+      "label": "Internal Resolution",
       "group": "Display",
-      "help": "Lines the picture is drawn at, where Window draws at the size of the window.",
+      "help": "Lines the picture is drawn at, where Native draws at the size of the window.",
       "in": "args",
       "choices": [
         {"label": "Game's option", "args": []},
-        {"label": "Window", "args": ["+set", "r_renderLines", "0"]},
-        {"label": "240p (Original)", "args": ["+set", "r_renderLines", "240"]},
+        {"label": "Native", "args": ["+set", "r_renderLines", "0"]},
+        {"label": "240p (N64)", "args": ["+set", "r_renderLines", "240"]},
         {"label": "480p", "args": ["+set", "r_renderLines", "480"]},
         {"label": "720p", "args": ["+set", "r_renderLines", "720"]},
         {"label": "1080p", "args": ["+set", "r_renderLines", "1080"]}
@@ -155,24 +155,25 @@
       "id": "texture_filter",
       "label": "Texture Filtering",
       "group": "Graphics",
-      "help": "Pick Smooth for bilinear filtering, N64 3-Point for authentic hardware filtering, or Sharp for raw pixels.",
+      "help": "Pick N64 3-Point for authentic hardware filtering, Bilinear for a smooth picture, or Nearest for raw pixels.",
       "in": "args",
       "choices": [
         {"label": "Game's option", "args": []},
-        {"label": "Smooth (Bilinear)", "args": ["+set", "r_textureFilter", "1"]},
         {"label": "N64 3-Point", "args": ["+set", "r_textureFilter", "0"]},
-        {"label": "Sharp (Nearest)", "args": ["+set", "r_textureFilter", "2"]}
+        {"label": "Bilinear", "args": ["+set", "r_textureFilter", "1"]},
+        {"label": "Nearest", "args": ["+set", "r_textureFilter", "2"]}
       ]
     },
     {
       "id": "msaa",
       "label": "Anti-Aliasing",
       "group": "Graphics",
-      "help": "Smooths jagged polygon edges using multisample anti-aliasing.",
+      "help": "Smooths jagged polygon edges, with a fast pass over the picture (FXAA) or with samples (MSAA).",
       "in": "args",
       "choices": [
         {"label": "Game's option", "args": []},
-        {"label": "Off", "args": ["+set", "r_msaa", "0"]},
+        {"label": "Off", "args": ["+set", "r_aaMethod", "0"]},
+        {"label": "FXAA", "args": ["+set", "r_aaMethod", "fxaa"]},
         {"label": "2x MSAA", "args": ["+set", "r_aaMethod", "msaa", "+set", "r_msaa", "2"]},
         {"label": "4x MSAA", "args": ["+set", "r_aaMethod", "msaa", "+set", "r_msaa", "4"]},
         {"label": "8x MSAA", "args": ["+set", "r_aaMethod", "msaa", "+set", "r_msaa", "8"]}
@@ -182,12 +183,11 @@
       "id": "fov",
       "label": "Field of View",
       "group": "Graphics",
-      "help": "Camera field of view in degrees, or Original for the default.",
+      "help": "Camera field of view in degrees from 60 to 110, where 75 is the lens of the N64.",
       "in": "args",
       "choices": [
         {"label": "Game's option", "args": []},
-        {"label": "Original", "args": ["+set", "r_fov", "0"]},
-        {"label": "75", "args": ["+set", "r_fov", "75"]},
+        {"label": "75 (N64)", "args": ["+set", "r_fov", "75"]},
         {"label": "85", "args": ["+set", "r_fov", "85"]},
         {"label": "90", "args": ["+set", "r_fov", "90"]},
         {"label": "100", "args": ["+set", "r_fov", "100"]},

@@ -15,7 +15,7 @@
  * characters. A window that holds every column shows them around the grid. A narrower one shows part of the ring, which
  * turns with the cursors, the arrows, the track and the wheel.
  *
- * The bays of the fighters have a width of their own on every menu. With the enhanced menus on they stand twice as wide on
+ * The bays of the fighters have a width of their own on every menu. They stand twice as wide on
  * character select and cover the rack beside them. The change from one menu to the next is a motion of bay_motion.h, and the
  * steel, the rack, the badge of the player and the 3D box all follow the one width it holds.
  */
@@ -40,9 +40,9 @@ static BayMotion s_bays;
 /** The columns beside each side of the grid the character page was last built for. */
 static int s_sides;
 
-/** The bays of each menu: their width with the enhanced menus on and how they get there. Off, every bay is the cartridge's. */
+/** The bays of each menu: their width and how they get there. */
 static const struct {
-    int owner, enhanced;
+    int owner, width;
     BayTransition how;
 } k_menu_bays[] = {
     {UI_SELECT_OWNER_CHARACTER, BAY_WIDTH_WIDE, BAY_DOOR_SLIDE},
@@ -54,13 +54,10 @@ void UI_SelectBaysTake(int owner) {
         if (k_menu_bays[i].owner != owner) {
             continue;
         }
-        const int width = s_state.enhanced ? k_menu_bays[i].enhanced : BAY_WIDTH_CLASSIC;
+        const int width = k_menu_bays[i].width;
         /* a menu as wide as the one before keeps its pillars still and only the picture changes */
-        const bool still = k_menu_bays[i].how == BAY_DOOR_SLIDE && s_state.enhanced && width == bay_motion_width(&s_bays);
-        BayTransition transition = BAY_CROSSFADE;
-        if (!still)
-            transition = s_state.enhanced ? k_menu_bays[i].how : BAY_SNAP;
-        bay_motion_aim(&s_bays, owner, width, transition);
+        const bool still = k_menu_bays[i].how == BAY_DOOR_SLIDE && width == bay_motion_width(&s_bays);
+        bay_motion_aim(&s_bays, owner, width, still ? BAY_CROSSFADE : k_menu_bays[i].how);
         return;
     }
 }

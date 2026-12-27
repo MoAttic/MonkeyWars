@@ -933,7 +933,10 @@ static bool draw_held(const R_CommandList *commands) {
                                     blend_factor_src(state.blend_mode, false), blend_factor_dst(state.blend_mode, false));
                 glBlendEquation(GL_FUNC_ADD);
             }
-            const uint32_t pass_filter = Sys_EffectiveTextureFilter(sys_texture_filter, p_desc->texture_filter);
+            /* The edge smoothing reads between the pixels of the world picture whatever filter the player chose. */
+            const uint32_t pass_filter = state.combiner_mode == R_COMBINER_FXAA
+                                             ? (uint32_t)R_TEXFILTER_HARDWARE
+                                             : Sys_EffectiveTextureFilter(sys_texture_filter, p_desc->texture_filter);
             uint32_t sampler_filter = state.sampler.filter;
             float three_point = 0.0f;
             if (sampler_filter == R_FILTER_LINEAR && pass_filter == R_TEXFILTER_THREE_POINT) {
@@ -950,6 +953,7 @@ static bool draw_held(const R_CommandList *commands) {
             const bool additive_fog = state.blend_mode == R_BLEND_ADDITIVE || state.blend_mode == R_BLEND_SCREEN ||
                                       state.blend_mode == R_BLEND_PREMULTIPLIED;
             /* The material block, in the layout of the shared fragment body. */
+            const bool edge_smoothing = state.combiner_mode == R_COMBINER_FXAA;
             float uniforms[SYS_MATERIAL_FLOATS] = {state.alpha_cutoff,
                                   (float)state.alpha_compare,
                                   0.0f, /* 2 to 7: Sys_GpuFogUniforms */
@@ -959,7 +963,7 @@ static bool draw_held(const R_CommandList *commands) {
                                   0.0f,
                                   0.0f,
                                   (float)state.combiner_mode,
-                                  three_point,
+                                  Sys_DrawHard(edge_smoothing, three_point, sys_world_smooth),
                                   state.glyph_shadow_strength,
                                   p_desc->composite ? 1.0f : sys_brightness,
                                   (float)(light_set != nullptr),
@@ -1003,7 +1007,7 @@ static bool draw_held(const R_CommandList *commands) {
             const GLuint own =
                 material->texture_index == R_TEXTURE_NONE ? white_texture : textures[material->texture_index];
             const GLuint texture = p_desc->composite ? world.color : own;
-            const uint32_t shown_filter = Sys_DrawFilter(p_desc->composite, sampler_filter, sys_world_smooth);
+            const uint32_t shown_filter = Sys_DrawFilter(p_desc->composite && !edge_smoothing, sampler_filter, sys_world_smooth);
             const GLuint sampler = samplers[state.sampler.wrap_u][state.sampler.wrap_v][shown_filter];
             if (texture != bound_texture) {
                 glActiveTexture(GL_TEXTURE0);

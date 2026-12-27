@@ -1,5 +1,5 @@
 /**
- * @module The game side of the compact options page, the match menu and the rule toggles.
+ * @module The game side of the options mirror, the match menu and the rule toggles.
  *
  * Each action reads the id of a row from a solved MwuiAction, changes the game settings at once and refreshes the screen,
  * so the screen never holds a value of its own. G_PauseSnapshot copies the settings the trees show.
@@ -8,7 +8,6 @@
 
 #include "COMMON/RESIDENT_EVENT_HANDLER.H"
 #include "COMMON/MENU_OPTIONS_AND_RESULTS.H"
-#include "PORT/GAME_OPTIONS.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/AIPROFILE.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
@@ -37,29 +36,12 @@ static int s_match_count;
 enum { MATCH_RANK_MAX = 4 };
 static int s_match_rank;
 
-/** The options page whose rows the compact page shares: the Archive options page. */
-enum { PAUSE_OPTIONS_OWNER = 4 };
-
 /**
- * Finds the row of the shared Archive options page that holds a cvar. The pause rows never keep a value of their own, they
- * turn the same cvar the options pages turn.
- * @param cvar The cvar name.
- * @return The row, or nullptr when the page has none.
+ * Copies the cvar of one options row into the game setting that mirrors it.
+ * @param row The row, whose cvar is set.
+ * @return MOTECH_OK, or MOTECH_ERR_INVALID when the blood cvar holds no label.
  */
-static const OptRow *pause_row(const char *cvar) {
-    const OptPage *page = Options_PageFind(PAUSE_OPTIONS_OWNER);
-    for (int i = 0; page && i < page->count; i++) {
-        if (page->rows[i].cvar && strcmp(page->rows[i].cvar, cvar) == 0) {
-            return &page->rows[i];
-        }
-    }
-    return nullptr;
-}
-
-int G_OptionRowMirror(const OptRow *row) {
-    if (!row->cvar) {
-        return MOTECH_OK; /* a cheat row holds no cvar */
-    }
+static int row_mirror(const OptRow *row) {
     if (strcmp(row->cvar, "g_bloodColor") == 0) {
         const int index = Options_RowIndex(row);
         if (index < 0) {
@@ -72,52 +54,13 @@ int G_OptionRowMirror(const OptRow *row) {
     return MOTECH_OK;
 }
 
-/**
- * Turns an options row by a step and copies the result into the game setting that mirrors it.
- * @param row The row, nullptr when the page has none.
- * @param delta -1 or 1.
- * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for no row, or the first negative status.
- */
-static int pause_row_turn(const OptRow *row, int delta) {
-    if (!row) {
-        return MOTECH_ERR_NOT_FOUND;
+int G_OptionRowMirror(const OptRow *row) {
+    int status = MOTECH_OK;
+    for (const OptPresetValue *at = row->preset; at && at->cvar && status == MOTECH_OK; at++) {
+        const OptRow *turned = Options_RowFind(at->cvar);
+        status = turned ? row_mirror(turned) : MOTECH_OK;
     }
-    const int status = Options_RowAdjust(row, delta);
-    return status != MOTECH_OK ? status : G_OptionRowMirror(row);
-}
-
-/**
- * Sets an options row straight to a level and copies the result into the game setting that mirrors it.
- * @param row The row, nullptr when the page has none.
- * @param level 0 to 1.
- * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for no row, or the first negative status.
- */
-static int pause_row_level(const OptRow *row, float level) {
-    if (!row) {
-        return MOTECH_ERR_NOT_FOUND;
-    }
-    const int status = Options_RowSetLevel(row, level);
-    return status != MOTECH_OK ? status : G_OptionRowMirror(row);
-}
-
-/**
- * Turns the cvar row of one pause row by a step and copies the result into the game setting that mirrors it.
- * @param cvar The cvar name.
- * @param delta -1 or 1.
- * @return MOTECH_OK or the first negative status.
- */
-static int pause_cvar_turn(const char *cvar, int delta) {
-    return pause_row_turn(pause_row(cvar), delta);
-}
-
-/**
- * Sets the cvar row of one pause row straight to a level and copies the result into the game setting that mirrors it.
- * @param cvar The cvar name.
- * @param level 0 to 1.
- * @return MOTECH_OK or the first negative status.
- */
-static int pause_cvar_level(const char *cvar, float level) {
-    return pause_row_level(pause_row(cvar), level);
+    return row->cvar ? row_mirror(row) : status;
 }
 
 /**
@@ -192,13 +135,6 @@ static void pause_match_rows_off(int off[4]) {
 void G_PauseSnapshot(PauseView *view) {
     pause_match_load();
     view->skip_row = pause_skip_row();
-    view->blood = g_gameSettings.bloodMode != 0;
-    view->layout = G_TwoPlayerColumns();
-    const OptRow *gamma_row = pause_row("r_brightness");
-    if (!gamma_row) {
-        G_Fatal("pause: the brightness row is missing from options page %d", PAUSE_OPTIONS_OWNER);
-    }
-    view->gamma = pause_clamp((int)(Options_RowLevel(gamma_row) * (float)PAUSE_GAMMA_MAX + 0.5f), 0, PAUSE_GAMMA_MAX);
     view->laps = (int)g_gameSettings.laps;
     view->players = (int)g_gameSettings.players;
     view->other = (int)g_gameSettings.trialOther;
@@ -214,68 +150,6 @@ void G_PauseSnapshot(PauseView *view) {
         view->cheat_need[i] = Cheat_Need(i);
     }
     view->notice = G_PauseNoticeKind();
-}
-
-/**
- * Swaps the blood color between red and the other one: the compact page shows two colors, so a turn in either direction
- * swaps them.
- * @return MOTECH_OK or the first negative status.
- */
-static int pause_toggle_blood(void) {
-    return pause_cvar_level("g_bloodColor", g_gameSettings.bloodMode == 0 ? 0.5f : 0.0f);
-}
-
-/**
- * Swaps the two player screen layout.
- * @return MOTECH_OK or the first negative status.
- */
-static int pause_toggle_layout(void) {
-    return pause_cvar_level("g_twoPlayerLayout", G_TwoPlayerColumns() ? 1.0f : 0.0f);
-}
-
-/**
- * Sets the gamma slider of the compact options page straight to a level.
- * @param id The row id, PAUSE_ROW_GAMMA.
- * @param level 0 to 1.
- * @return MOTECH_OK, MOTECH_ERR_INVALID for a level outside 0 to 1 or a row with no level, or the first refusal.
- */
-int G_PauseCompactSetLevel(int id, float level) {
-    if (id != PAUSE_ROW_GAMMA || !(level >= 0.0f && level <= 1.0f)) {
-        return MOTECH_ERR_INVALID;
-    }
-    const int status = pause_cvar_level("r_brightness", level);
-    return status != MOTECH_OK ? status : UI_ScreenRefresh(PAUSE_SCREEN_COMPACT);
-}
-
-/**
- * Acts on a row of the compact options page, screen 11.
- * @param action The solved action.
- * @return MOTECH_OK or the status of the screen it opened or closed.
- */
-int G_PauseCompactAction(const MwuiAction *action) {
-    if (!action) {
-        return MOTECH_ERR_INVALID;
-    }
-    if (action->kind == MWUI_ACT_BACK || (action->kind == MWUI_ACT_ACTIVATE && action->id == PAUSE_ROW_COMPACT_BACK)) {
-        Random_SetMenuChoiceResult(-1);
-        return UI_ScreenClose(PAUSE_SCREEN_COMPACT);
-    }
-    if (action->kind == MWUI_ACT_ACTIVATE && action->id == PAUSE_ROW_CONTROLS) {
-        return UI_ScreenOpen(PAUSE_PAGE_PLAYER_OPTIONS);
-    }
-    if (action->kind == MWUI_ACT_ADJUST && action->id == PAUSE_ROW_GAMMA) {
-        const int status = pause_cvar_turn("r_brightness", action->delta < 0 ? -1 : 1);
-        return status != MOTECH_OK ? status : UI_ScreenRefresh(PAUSE_SCREEN_COMPACT);
-    }
-    if (action->id == PAUSE_ROW_BLOOD && (action->kind == MWUI_ACT_ADJUST || action->kind == MWUI_ACT_ACTIVATE)) {
-        const int status = pause_toggle_blood();
-        return status != MOTECH_OK ? status : UI_ScreenRefresh(PAUSE_SCREEN_COMPACT);
-    }
-    if (action->id == PAUSE_ROW_LAYOUT && (action->kind == MWUI_ACT_ADJUST || action->kind == MWUI_ACT_ACTIVATE)) {
-        const int status = pause_toggle_layout();
-        return status != MOTECH_OK ? status : UI_ScreenRefresh(PAUSE_SCREEN_COMPACT);
-    }
-    return MOTECH_OK;
 }
 
 /**

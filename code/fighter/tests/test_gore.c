@@ -10,13 +10,13 @@ static void check_levels(void) {
     GoreTier tier;
     Test_Check(Gore_Tier(GORE_OFF, &tier) == MOTECH_OK && !tier.split && !tier.stock, "OFF shows no gore");
     Test_Check(Gore_Tier(GORE_ORIGINAL, &tier) == MOTECH_OK && !tier.split && tier.stock, "ORIGINAL is the cartridge");
-    GoreTier enhanced, high;
-    Test_Check(Gore_Tier(GORE_ENHANCED, &enhanced) == MOTECH_OK && Gore_Tier(GORE_HIGH, &high) == MOTECH_OK, "two split");
-    Test_Check(enhanced.split && high.split && high.overkill < enhanced.overkill, "HIGH splits sooner");
+    GoreTier high, extreme;
+    Test_Check(Gore_Tier(GORE_HIGH, &high) == MOTECH_OK && Gore_Tier(GORE_EXTREME, &extreme) == MOTECH_OK, "two split");
+    Test_Check(high.split && extreme.split && extreme.overkill < high.overkill, "EXTREME splits sooner");
     Test_Check(Gore_Tier(GORE_LEVELS, &tier) == MOTECH_ERR_INVALID && Gore_Tier(-1, &tier) == MOTECH_ERR_INVALID,
                "no other level");
-    Test_Check(Gore_Splits(&enhanced, GORE_BLAST, 0) && Gore_Splits(&enhanced, GORE_HEAD_FIRST, 0), "blown up");
-    Test_Check(!Gore_Splits(&enhanced, GORE_ALONG, 0.4f) && Gore_Splits(&high, GORE_ALONG, 0.4f), "overkill");
+    Test_Check(Gore_Splits(&high, GORE_BLAST, 0) && Gore_Splits(&high, GORE_HEAD_FIRST, 0), "blown up");
+    Test_Check(!Gore_Splits(&high, GORE_ALONG, 0.4f) && Gore_Splits(&extreme, GORE_ALONG, 0.4f), "overkill");
 }
 
 static void check_reactions(void) {

@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The seats a player changes from Select Players, on faked SDL pads: a player plugs in on a free pad and out again, the
+/* The seats a player changes from Controllers, on faked SDL pads: a player plugs in on a free pad and out again, the
  * players above move down, an input another player holds changes places, and the first player can play on the keyboard and
  * mouse alone. */
 #include <SDL3/SDL_error.h>

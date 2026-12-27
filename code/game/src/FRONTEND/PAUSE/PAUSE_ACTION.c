@@ -1,7 +1,7 @@
 /**
  * @module The game side of the pause bay and its two confirmations, and the router entry of the whole pause slice.
  *
- * G_MenuPauseAction receives each solved action of screens 1, 11, 14, 23, 25, 31 and 32 and acts on the game: it
+ * G_MenuPauseAction receives each solved action of screens 1, 14, 23, 25, 31 and 32 and acts on the game: it
  * pauses and resumes the match clock, opens the pages, and releases the match under the pause screens when the player
  * confirms a quit or a skip.
  */
@@ -265,8 +265,6 @@ int G_MenuPauseAction(int owner, const MwuiAction *action) {
     case PAUSE_SCREEN_QUIT:
     case PAUSE_SCREEN_SKIP:
         return G_PauseRootAction(owner, action);
-    case PAUSE_SCREEN_COMPACT:
-        return G_PauseCompactAction(action);
     case PAUSE_SCREEN_MATCH:
         return G_PauseMatchAction(action);
     case PAUSE_SCREEN_RULES:

@@ -98,7 +98,7 @@ static void test_enum_edges(void) {
         Test_Check(R_ValidateDrawState(&cull) == (value <= R_CULL_BACK), "cull range");
         Test_Check(R_ValidateDrawState(&compare) == (value <= R_ALPHA_COMPARE_DITHER),
                    "alpha compare range");
-        Test_Check(R_ValidateDrawState(&combiner) == (value <= R_COMBINER_GUEST), "combiner range");
+        Test_Check(R_ValidateDrawState(&combiner) == (value <= R_COMBINER_FXAA), "combiner range");
         Test_Check(R_ValidateDrawState(&shift) == (value <= 15), "tile shift range");
         Test_Check(R_ValidateDrawState(&wrap) == (value <= R_WRAP_MIRROR), "wrap range");
         Test_Check(R_ValidateDrawState(&filter) == (value <= R_FILTER_LINEAR), "filter range");

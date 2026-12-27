@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
  * @file test_players_options.c
- * @brief The Input Devices page draws every row word at one text size for the keyboard and for a gamepad: a label never
+ * @brief A device page draws every row word at one text size for the keyboard and for a gamepad: a label never
  *        shrinks to fit its row and no row leaves the picture, at any window shape.
  */
 #include <math.h>
@@ -113,7 +113,7 @@ static float level_half(void *user, int id)
 }
 
 /**
- * Draws the Input Devices page as it stands at every window shape and checks its text size and its width.
+ * Draws a page as it stands at every window shape and checks its text size and its width.
  * @param assets the assets
  * @param theme the theme
  * @param width the width the page asks for in design units
@@ -122,7 +122,7 @@ static void check_page(const UI_Assets *assets, const MwuiTheme *theme, float wi
 {
     int focus = 0;
     const MwuiNode *root = g_def->build(g_def->state, &focus);
-    Test_Check(root != nullptr, "the Input Devices tree builds");
+    Test_Check(root != nullptr, "the device tree builds");
     const UI_Scene scene = {.root = root, .theme = theme, .design_w = theme->design_w, .design_h = theme->design_h,
                             .focus_id = focus, .text = words, .level = level_half, .user = g_def->state};
     const MoTechRendererApi api = {&rec,    r_begin, r_clear, r_viewport, r_camera, r_quad,
@@ -159,17 +159,17 @@ static void check_page(const UI_Assets *assets, const MwuiTheme *theme, float wi
 }
 
 /**
- * Checks that room stands between the last setting of Input Devices and GO BACK.
+ * Checks that room stands between the last setting of a device page and BACK.
  */
 static void check_margin(void)
 {
     int focus = 0;
     const MwuiNode *root = g_def->build(g_def->state, &focus);
-    Test_Check(root && root->child_count > 2, "the Input Devices tree builds");
+    Test_Check(root && root->child_count > 2, "the device tree builds");
     const MwuiNode *back = &root->children[root->child_count - 1];
     const MwuiNode *gap = &root->children[root->child_count - 2];
     Test_Check(back->id == PLAYERS_ID_BACK && gap->kind == MWUI_SPACER && gap->min_h > 0.0f,
-               "a bottom margin stands above GO BACK");
+               "a bottom margin stands above BACK");
 }
 
 int main(void)
@@ -204,14 +204,16 @@ int main(void)
                "the assets hold the two arrows");
 
     UI_ScreensPlayers();
-    g_def = Players_ScreenDef(PLAYERS_SCREEN_DEVICES);
-    Test_Check(g_def != nullptr, "the Input Devices screen is registered");
-    Test_Check(Players_Device() == PLAYERS_DEVICE_KEYBOARD, "the first player starts on the keyboard and mouse");
+    g_def = Players_ScreenDef(PLAYERS_SCREEN_KEYBOARD);
+    Test_Check(g_def != nullptr, "the mouse and keyboard screen is registered");
     check_page(assets, theme, PLAYERS_DEVICE_PANEL_W);
+    Test_Check(Players_Device() == PLAYERS_DEVICE_KEYBOARD, "it shows the keyboard and mouse of the first player");
     check_margin();
     /* The second player plays on a pad, whose page has the slider and the longest labels. */
     Test_Check(IN_ScriptPad(1, 0, 0, 0) == MOTECH_OK, "the second player has a pad");
-    Players_PlayerTurn(PLAYERS_SCREEN_DEVICES, 1);
+    g_def = Players_ScreenDef(PLAYERS_SCREEN_GAMEPAD);
+    Test_Check(g_def != nullptr, "the gamepad screen is registered");
+    Players_PlayerTurn(PLAYERS_SCREEN_GAMEPAD, 1);
     Test_Check(Players_Device() == PLAYERS_DEVICE_PAD, "the page shows the pad of the second player");
     check_page(assets, theme, PLAYERS_DEVICE_PANEL_W);
     check_margin();

@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module Presentation names and page groups of the bind targets for the Game Bindings pages.
+ * @module Presentation names and page groups of the bind targets for the Key Bindings pages.
  */
 #ifndef IN_CONTROL_LABELS_H
 #define IN_CONTROL_LABELS_H

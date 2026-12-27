@@ -82,7 +82,7 @@ int G_MenuAction(int owner, const MwuiAction *action) {
         const OptRow *row = &page->rows[action->id - 1];
         if (row->kind == OPT_ROW_LINK)
             hash_int(&s_actions, UI_ScreenOpen(row->target));
-        else if (row->kind == OPT_ROW_BACK || row->kind == OPT_ROW_SAVE)
+        else if (row->kind == OPT_ROW_BACK)
             hash_int(&s_actions, UI_ScreenClose(owner));
         else
             hash_int(&s_actions, Options_RowAdjust(row, action->delta < 0 ? -1 : 1));
@@ -137,6 +137,9 @@ static void hash_rows(Hash *h) {
     }
 }
 
+/** Stands in for the reset of the binds and the input tuning. */
+static bool controls_reset(void) { return true; }
+
 static void options_run(Det *det, const void *arg) {
     uint32_t seed = *(const uint32_t *)arg;
     MoTechCvarRegistry *cvars = motech_cvar_registry_create();
@@ -153,7 +156,8 @@ static void options_run(Det *det, const void *arg) {
                            .cheat_is_locked = cheat_is_locked,
                            .outputs = outputs,
                            .credits_line = credits_line,
-                           .audio = test_audio_table};
+                           .audio = test_audio_table,
+                           .controls_reset = controls_reset};
     Test_Check(Options_Bind(&binding) == MOTECH_OK, "the rows bind");
     UI_ScreensOptions();
 

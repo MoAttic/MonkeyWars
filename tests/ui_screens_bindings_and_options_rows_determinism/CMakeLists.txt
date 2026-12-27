@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# The options row tables, the Player Options binding pages and the pause notices and confirmations over the real screen
+# The options row tables, the Controls pages and the pause notices and confirmations over the real screen
 # stack, the real Input plugin and the real cvar table on a memory file system. It needs no window, device or cartridge.
 if(NOT TARGET rw_engine)
     return()

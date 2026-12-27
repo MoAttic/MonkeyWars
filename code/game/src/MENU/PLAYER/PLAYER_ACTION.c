@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module Game side actions of the Player Options pages.
+ * @module Game side actions of the Controls pages.
  *
- * Screens 5, 20003, 20013, 20022 and 20023. The hub opens its three pages over itself and Game Bindings opens the
+ * Screens 5, 20003, 20013, 20022, 20023 and 20024. The hub opens its four pages over itself and Key Bindings opens the
  * reset confirmation, so the screen stack holds the way back from the main menu and from a paused match alike. The stack
  * sounds the open and close cues.
  */
@@ -14,7 +14,7 @@
 #include "ui/screens/players_state.h"
 
 /**
- * Handles a press of a row of the Player Options hub.
+ * Handles a press of a row of the Controls hub.
  * @param id The node id pressed.
  * @return MOTECH_OK or a negative MoTechStatus.
  */
@@ -24,7 +24,8 @@ static int hub(int id)
     switch (id) {
     case PLAYERS_ID_SELECT: page = PLAYERS_SCREEN_SELECT; break;
     case PLAYERS_ID_BINDINGS: page = PLAYERS_SCREEN_BINDINGS; break;
-    case PLAYERS_ID_DEVICES: page = PLAYERS_SCREEN_DEVICES; break;
+    case PLAYERS_ID_KEYBOARD: page = PLAYERS_SCREEN_KEYBOARD; break;
+    case PLAYERS_ID_GAMEPAD: page = PLAYERS_SCREEN_GAMEPAD; break;
     default: return MOTECH_ERR_NOT_FOUND;
     }
     Players_PageEnter(G_MatchPaused());
@@ -44,7 +45,7 @@ static int show(int owner, int status)
 }
 
 /**
- * Handles a press or a turn of a row of the Select Players page.
+ * Handles a press or a turn of a row of the Controllers page.
  * @param id The node id.
  * @param delta Minus one or one for a turn, zero for a press.
  * @return MOTECH_OK or a negative MoTechStatus.
@@ -62,17 +63,13 @@ static int select_players(int id, int delta)
 }
 
 /**
- * Handles a press or a turn of a row of the Input Devices page.
+ * Handles a press or a turn of a row of a device page.
  * @param id The node id.
  * @param delta Minus one or one for a turn, zero for a press.
  * @return MOTECH_OK, MOTECH_ERR_INVALID for a refused value, or another negative MoTechStatus.
  */
 static int devices(int id, int delta)
 {
-    if (id == PLAYERS_ID_DEVICE) {
-        Players_DeviceTurn();
-        return UI_ScreenRefresh(PLAYERS_SCREEN_DEVICES);
-    }
     if (id == PLAYERS_ID_VIBRATE)
         return Players_VibrationTest();
     if (id < PLAYERS_ID_ROW_FIRST || id - PLAYERS_ID_ROW_FIRST >= Players_DeviceRows())
@@ -86,7 +83,7 @@ static int devices(int id, int delta)
 }
 
 /**
- * Handles a press or a turn of a row of the Game Bindings page.
+ * Handles a press or a turn of a row of the Key Bindings page.
  * @param id The node id.
  * @param delta Minus one or one for a turn, zero for a press.
  * @return MOTECH_OK, MOTECH_ERR_INVALID for a capture that does not start, or another negative MoTechStatus.
@@ -122,8 +119,8 @@ static int reset(int id)
 }
 
 /**
- * Handles the actions of the Player Options pages.
- * @param owner Screen owner identifier from screens.h, one of 5, 20003, 20013, 20022 or 20023.
+ * Handles the actions of the Controls pages.
+ * @param owner Screen owner identifier from screens.h, one of 5, 20003, 20013, 20022, 20023 or 20024.
  * @param action Solved menu action from UI_ScreenInput.
  * @return MOTECH_OK on handling, MOTECH_ERR_INVALID for a refused edit, or MOTECH_ERR_NOT_FOUND for an owner or row
  * this slice does not have.
@@ -154,7 +151,8 @@ int G_MenuPlayersAction(int owner, const MwuiAction *action)
     case PLAYERS_SCREEN_SELECT: return select_players(action->id, delta);
     case PLAYERS_SCREEN_BINDINGS: return bindings(action->id, delta);
     case PLAYERS_SCREEN_RESET: return reset(action->id);
-    case PLAYERS_SCREEN_DEVICES: return devices(action->id, delta);
+    case PLAYERS_SCREEN_KEYBOARD:
+    case PLAYERS_SCREEN_GAMEPAD: return devices(action->id, delta);
     default: return MOTECH_ERR_NOT_FOUND;
     }
 }

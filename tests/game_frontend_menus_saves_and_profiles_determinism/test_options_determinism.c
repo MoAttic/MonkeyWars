@@ -21,7 +21,7 @@
 
 enum {
     BOXES = 256,
-    TURNS = 40,
+    TURNS = 64,
     CHEATS = 64,
     CREDIT_LINES = 100,
     CREDIT_SECONDS = 2,
@@ -62,10 +62,13 @@ static const char *credits_line(int index) {
     return line;
 }
 
+/** Stands in for the reset of the binds and the input tuning. */
+static bool controls_reset(void) { return true; }
+
 /** Tells whether a row holds a setting it can turn. */
 static bool turns(const OptRow *row) {
     return row->kind != OPT_ROW_LABEL && row->kind != OPT_ROW_CREDIT && row->kind != OPT_ROW_LINK &&
-           row->kind != OPT_ROW_SAVE && row->kind != OPT_ROW_BACK;
+           row->kind != OPT_ROW_PRESET && row->kind != OPT_ROW_BACK;
 }
 
 /** Adds the value text of every row of every page. */
@@ -182,7 +185,8 @@ static void scenario(const DetInput *input, Det *det) {
                                 .cheat_is_locked = cheat_is_locked,
                                 .outputs = outputs,
                                 .credits_line = credits_line,
-                                .audio = test_audio_table};
+                                .audio = test_audio_table,
+                                .controls_reset = controls_reset};
     Test_Check(Options_Bind(&binding) == MOTECH_OK, "the rows bind");
 
     record_values(det);

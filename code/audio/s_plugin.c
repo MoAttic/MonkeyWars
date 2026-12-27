@@ -664,7 +664,7 @@ int S_OptionsOpen(MoTechCvarRegistry *cvars, bool focused, MoTechAudioRefusedFn 
                                          .output = S_OutputApi(state.output),
                                          .opened = S_OutputConfig(state.output),
                                          .focused = focused,
-                                         .mute_unfocused = false,
+                                         .mute_unfocused = true,
                                          .refused = refused,
                                          .refused_user = user};
     int status = motech_audio_options_create(&desc, &state.options);

@@ -156,11 +156,11 @@ void UI_ScreensRegisterAll(void);
 
 /** Registers title, boot, legal, and main menu screens. */
 void UI_ScreensTitle(void);
-/** Registers pause, compact options, match menu and match confirmation screens. */
+/** Registers pause, match menu and match confirmation screens. */
 void UI_ScreensPause(void);
-/** Registers options, video, sound, game, cheats, and credits screens. */
+/** Registers options, video, audio, game, N64 options, cheats, and credits screens. */
 void UI_ScreensOptions(void);
-/** Registers player, bindings, input devices, and assignment screens. */
+/** Registers controls, controllers, key bindings, mouse and keyboard, and gamepad screens. */
 void UI_ScreensPlayers(void);
 /** Registers character and equipment select screens. */
 void UI_ScreensSelect(void);
@@ -172,7 +172,7 @@ void UI_ScreensTrials(void);
 void UI_ScreensResults(void);
 /** Registers Controller Pak management screens. */
 void UI_ScreensPak(void);
-/** Registers the in-game EXPANSIONS / MODS screen (owner 20035). */
+/** Registers the in-game Mods screen (owner 20035). */
 void UI_ScreensExpansions(void);
 
 #ifdef __cplusplus

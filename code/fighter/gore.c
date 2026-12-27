@@ -27,8 +27,8 @@ int Gore_Tier(int level, GoreTier *out) {
     static const GoreTier TIERS[GORE_LEVELS] = {
         [GORE_OFF] = {false, false, 0.0f, 0.0f, 0},
         [GORE_ORIGINAL] = {true, false, 0.0f, 0.0f, 0},
-        [GORE_ENHANCED] = {false, true, 0.5f, 0.3f, 3},
-        [GORE_HIGH] = {false, true, 0.25f, 0.4f, 1},
+        [GORE_HIGH] = {false, true, 0.5f, 0.3f, 3},
+        [GORE_EXTREME] = {false, true, 0.25f, 0.4f, 1},
     };
     if (out == nullptr || level < 0 || level >= GORE_LEVELS) {
         return MOTECH_ERR_INVALID;

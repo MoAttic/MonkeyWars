@@ -21,7 +21,6 @@ typedef enum SysCvarKind {
     SYS_KIND_ANY,
     SYS_KIND_TOGGLE,
     SYS_KIND_RANGE,
-    SYS_KIND_CHOSEN,
     SYS_KIND_CHOICE,
     SYS_KIND_HARDWARE,
     SYS_KIND_LANGUAGE,
@@ -48,8 +47,9 @@ static const char *const latency_choices[] = {"low", "balanced", "safe", nullptr
 static const char *const scope_choices[] = {"lan", "direct", nullptr};
 /* The lines the picture is rendered at, 0 for the window's own size. */
 static const char *const render_lines_choices[] = {"0", "240", "480", "720", "1080", nullptr};
-static const char *const aa_method_choices[] = {"msaa", "ssaa", nullptr};
-/* The anti-aliasing level: 0 off, else the samples of each pixel. */
+/* The antialiasing method: 0 off, a pass over the drawn picture, or samples of each pixel in one of two ways. */
+static const char *const aa_method_choices[] = {"0", "fxaa", "msaa", "ssaa", nullptr};
+/* The samples of each pixel under the last two methods, 0 for none. */
 static const char *const aa_level_choices[] = {"0", "2", "4", "8", nullptr};
 
 #define ARCHIVE MOTECH_CVAR_ARCHIVE
@@ -57,7 +57,6 @@ static const char *const aa_level_choices[] = {"0", "2", "4", "8", nullptr};
 #define RANGE(name, def, lo, hi) {name, def, ARCHIVE, SYS_KIND_RANGE, lo, hi, nullptr}
 /* A setting of one run, never saved: off again at the next start. */
 #define SESSION_RANGE(name, hi) {name, "0", 0, SYS_KIND_RANGE, 0, hi, nullptr}
-#define CHOSEN(name, hi) {name, "", ARCHIVE, SYS_KIND_CHOSEN, 0, hi, nullptr}
 #define CHOICE(name, def, list) {name, def, ARCHIVE, SYS_KIND_CHOICE, 0, 0, list}
 
 /* The table lists every setting the options pages and config.cfg name. Registration runs before config.cfg loads, so a
@@ -79,8 +78,8 @@ static const SysCvarRow table[] = {
      * here so config.cfg finds them, also in a run that never opens audio. */
     {MOTECH_CVAR_S_DEVICE, "auto", ARCHIVE, SYS_KIND_HARDWARE, 0, 0, nullptr},
     CHOICE(MOTECH_CVAR_S_SPEAKERS, "auto", speaker_choices),
-    TOGGLE(MOTECH_CVAR_S_SPATIAL, "0"),
-    TOGGLE(MOTECH_CVAR_S_MUTEUNFOCUSED, "0"),
+    TOGGLE(MOTECH_CVAR_S_SPATIAL, "1"),
+    TOGGLE(MOTECH_CVAR_S_MUTEUNFOCUSED, "1"),
     CHOICE(MOTECH_CVAR_S_LATENCY, "balanced", latency_choices),
     {MOTECH_CVAR_S_VOLUME, S_MIXER_DEFAULT_VOLUME, ARCHIVE, SYS_KIND_ANY, 0, 0, nullptr},
     {MOTECH_CVAR_S_SFXVOLUME, S_MIXER_DEFAULT_SFX_VOLUME, ARCHIVE, SYS_KIND_ANY, 0, 0, nullptr},
@@ -89,31 +88,32 @@ static const SysCvarRow table[] = {
     RANGE("r_brightness", "50", 0, 100),
     RANGE("r_textureFilter", "0", 0, 2),
     CHOICE("r_msaa", "0", aa_level_choices),
-    CHOICE("r_aaMethod", "msaa", aa_method_choices),
+    CHOICE("r_aaMethod", "0", aa_method_choices),
     CHOICE("r_renderLines", "0", render_lines_choices),
-    RANGE("r_fov", "0", 0, 110),
-    RANGE("r_fov1", "0", 0, 110),
-    RANGE("r_fov2", "0", 0, 110),
-    RANGE("r_fov3", "0", 0, 110),
-    RANGE("r_fov4", "0", 0, 110),
-    RANGE("r_fov5", "0", 0, 110),
-    RANGE("r_fov6", "0", 0, 110),
-    RANGE("r_fov7", "0", 0, 110),
-    RANGE("r_fov8", "0", 0, 110),
-    RANGE("r_fov9", "0", 0, 110),
-    RANGE("r_fov10", "0", 0, 110),
-    RANGE("r_fov11", "0", 0, 110),
-    RANGE("r_fov12", "0", 0, 110),
-    RANGE("r_fov13", "0", 0, 110),
-    RANGE("r_fov14", "0", 0, 110),
-    RANGE("r_fov15", "0", 0, 110),
-    RANGE("r_fov16", "0", 0, 110),
+    /* SYS_FOV_N64 is the lens of the cartridge. A player's own field of view of 0 follows this one. */
+    RANGE("r_fov", "75", SYS_FOV_MIN, SYS_FOV_MAX),
+    RANGE("r_fov1", "0", 0, SYS_FOV_MAX),
+    RANGE("r_fov2", "0", 0, SYS_FOV_MAX),
+    RANGE("r_fov3", "0", 0, SYS_FOV_MAX),
+    RANGE("r_fov4", "0", 0, SYS_FOV_MAX),
+    RANGE("r_fov5", "0", 0, SYS_FOV_MAX),
+    RANGE("r_fov6", "0", 0, SYS_FOV_MAX),
+    RANGE("r_fov7", "0", 0, SYS_FOV_MAX),
+    RANGE("r_fov8", "0", 0, SYS_FOV_MAX),
+    RANGE("r_fov9", "0", 0, SYS_FOV_MAX),
+    RANGE("r_fov10", "0", 0, SYS_FOV_MAX),
+    RANGE("r_fov11", "0", 0, SYS_FOV_MAX),
+    RANGE("r_fov12", "0", 0, SYS_FOV_MAX),
+    RANGE("r_fov13", "0", 0, SYS_FOV_MAX),
+    RANGE("r_fov14", "0", 0, SYS_FOV_MAX),
+    RANGE("r_fov15", "0", 0, SYS_FOV_MAX),
+    RANGE("r_fov16", "0", 0, SYS_FOV_MAX),
     TOGGLE("r_renderScaleSmooth", "0"),
-    TOGGLE("r_levelDynamicLighting", "0"),
+    TOGGLE("r_levelDynamicLighting", "1"),
     TOGGLE("r_weaponDynamicLighting", "1"),
     TOGGLE("r_propDynamicLighting", "1"),
     TOGGLE("r_bumpMaps", "1"),
-    RANGE("r_shadowQuality", "1", 0, 3),
+    RANGE("r_shadowQuality", "3", 0, 3),
     RANGE("r_fog", "0", 0, 2),
     TOGGLE("r_showFps", "0"),
     TOGGLE("r_hudCorners", "1"),
@@ -135,16 +135,15 @@ static const SysCvarRow table[] = {
     TOGGLE("r_hudCorners16", "1"),
     TOGGLE("r_menuRemasteredLook", "1"),
     TOGGLE("ui_menuCursor", "1"),
-    TOGGLE(SYS_CVAR_ENHANCED_MENUS, "1"),
     RANGE("in_controlScheme", "2", 0, 2),
     TOGGLE("g_fragTagBug", "0"),
     TOGGLE("g_flyoverRun", "0"),
     /* The bodies of the dead (game PORT/FIGHTER_FALLEN.H), by the names DutyFree2000 has for them: ragdolls on or off,
      * the seconds a body lies (0 until its player comes back, -1 for ever) and feet that stand on steps and slopes. */
     TOGGLE("g_ragdoll", "1"),
-    /* The gore of a death: 0 off, 1 original, 2 enhanced, 3 high. */
+    /* The gore of a death: 0 off, 1 original, 2 high, 3 extreme. */
     RANGE("g_gibs", "3", 0, 3),
-    RANGE("g_corpsefade", "600", -1, 86400),
+    RANGE("g_corpsefade", "10", -1, 86400),
     TOGGLE("g_footik", "0"),
     /* The showcase controls (game PORT/SHOWCASE.H): hold the intro, cycle the lighting and the view in seconds, and
      * set the length of a bots only demo. */
@@ -159,8 +158,8 @@ static const SysCvarRow table[] = {
     TOGGLE("g_enableAllCheats", "0"),
     TOGGLE("g_enableAllUnlocks", "0"),
     RANGE("g_weaponModels", "0", 0, 2),
-    RANGE("g_threePlayerLayout", "0", 0, 2),
-    CHOSEN("g_bloodColor", 2),
+    RANGE("g_threePlayerLayout", "1", 0, 2),
+    RANGE("g_bloodColor", "0", 0, 2),
     RANGE("g_twoPlayerLayout", "0", 0, 1),
     {SYS_CVAR_CONTROLLER_PAK, "default", ARCHIVE, SYS_KIND_ANY, 0, 0, nullptr},
     {SYS_CVAR_FS_GAME, "", ARCHIVE, SYS_KIND_MOD_NAME, 0, 0, nullptr},
@@ -341,8 +340,6 @@ static bool validate(void *user, const char *value) {
         return !strcmp(value, "0") || !strcmp(value, "1");
     case SYS_KIND_RANGE:
         return number_in_range(value, row->min, row->max);
-    case SYS_KIND_CHOSEN:
-        return !value[0] || number_in_range(value, row->min, row->max);
     case SYS_KIND_CHOICE:
         for (const char *const *choice = row->choices; *choice; ++choice)
             if (!strcmp(*choice, value))

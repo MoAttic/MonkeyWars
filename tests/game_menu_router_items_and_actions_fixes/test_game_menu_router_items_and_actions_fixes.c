@@ -154,7 +154,6 @@ int Players_InputTurn(int delta) {
     return MOTECH_OK;
 }
 void Players_InputsRefresh(void) {}
-void Players_DeviceTurn(void) {}
 int Players_VibrationTest(void) {
     return MOTECH_OK;
 }
@@ -354,15 +353,10 @@ void Cache_ReleaseResource(void) {
     abort();
 }
 
-/* No options page is bound, so a level that passed the range check would find no row. */
-const OptPage *Options_PageFind(int owner) {
-    (void)owner;
+/* No options page is bound, so no preset finds a row. */
+const OptRow *Options_RowFind(const char *cvar) {
+    (void)cvar;
     return nullptr;
-}
-int Options_RowSetLevel(const OptRow *row, float level) {
-    (void)row;
-    (void)level;
-    return MOTECH_ERR_NOT_FOUND;
 }
 float Options_RowLevel(const OptRow *row) {
     (void)row;
@@ -432,14 +426,14 @@ static void check_row_ids(void) {
     for (size_t i = 0; i < sizeof ids / sizeof ids[0]; i++) {
         const MwuiAction press = {.kind = MWUI_ACT_ACTIVATE, .id = ids[i]};
         s_adjusted_row = -1;
-        Test_Check(G_MenuAction(PLAYERS_SCREEN_DEVICES, &press) == MOTECH_ERR_NOT_FOUND,
+        Test_Check(G_MenuAction(PLAYERS_SCREEN_GAMEPAD, &press) == MOTECH_ERR_NOT_FOUND,
                    "a device row id outside the page is refused");
         Test_Check(s_adjusted_row == -1, "a refused device row turns nothing");
         Test_Check(G_MenuAction(TITLE_OWNER_SIX, &press) == MOTECH_ERR_INVALID,
                    "a six choice id outside is refused");
     }
     const MwuiAction row = {.kind = MWUI_ACT_ACTIVATE, .id = PLAYERS_ID_ROW_FIRST + 3};
-    Test_Check(G_MenuAction(PLAYERS_SCREEN_DEVICES, &row) == MOTECH_OK && s_adjusted_row == 3,
+    Test_Check(G_MenuAction(PLAYERS_SCREEN_GAMEPAD, &row) == MOTECH_OK && s_adjusted_row == 3,
                "the last row turns");
 }
 
@@ -465,11 +459,14 @@ static void check_router(void) {
                    s_cheat_calls == 0,
                "a rule row outside the table touches no cheat");
     Test_Check(G_PauseRulesAction(nullptr) == MOTECH_ERR_INVALID, "a null rule action is refused");
-    static const float levels[] = {NAN, INFINITY, -INFINITY, -0.5f, 1.5f};
-    for (size_t i = 0; i < sizeof levels / sizeof levels[0]; i++) {
-        Test_Check(G_PauseCompactSetLevel(PAUSE_ROW_GAMMA, levels[i]) == MOTECH_ERR_INVALID,
-                   "a bad level is refused");
-    }
+}
+
+/** The pages of the old menus are gone, and nothing takes their place. */
+static void check_dead_pages(void) {
+    static const int gone[] = {4, 6, 11, 13, 28, 20029, 20030, 20034};
+    const MwuiAction press = {.kind = MWUI_ACT_ACTIVATE, .id = 1};
+    for (size_t i = 0; i < sizeof gone / sizeof gone[0]; i++)
+        Test_Check(G_MenuAction(gone[i], &press) == MOTECH_ERR_NOT_FOUND, "an old page has no slice");
 }
 
 static void check_item_units(void) {
@@ -535,6 +532,7 @@ int main(int argc, char **argv) {
                   {"names", check_default_names},
                   {"rows", check_row_ids},
                   {"router", check_router},
+                  {"dead", check_dead_pages},
                   {"items", check_item_units},
                   {"scene", check_scene_units}};
     int ran = 0;

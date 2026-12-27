@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The Game Bindings editor over the config binds.
+ * @module The Key Bindings editor over the config binds.
  */
 #include "binding_menu.h"
 
@@ -13,6 +13,7 @@
 #include "input/in_capture.h"
 #include "input/in_keymap.h"
 #include "input/in_life.h"
+#include "input/in_seat.h"
 #include "input/in_tune.h"
 #include "motech/cvar.h"
 #include "motech/engine.h"
@@ -207,6 +208,35 @@ bool UI_BindingReset(void)
 }
 
 /**
+ * Restores the factory binds, the default tuning of every input row and the usual confirm button of every player, and saves
+ * config.cfg.
+ * @return True when everything was applied and saved.
+ */
+bool UI_ControlsReset(void)
+{
+    MoTechEngine *engine = Sys_Engine();
+    if (!engine) {
+        snprintf(error_text, sizeof error_text, "controls: no engine is up");
+        return false;
+    }
+    MoTechCvarRegistry *cvars = motech_engine_cvars(engine);
+    for (int row = 0; row < IN_TUNE_COUNT; ++row)
+        for (int seat = 0; seat < (IN_TuneIsSeatRow(row) ? IN_TUNE_SEATS : 1); ++seat) {
+            const char *name = IN_TuneName(seat, row);
+            const MoTechCvar *cvar = name ? motech_cvar_find(cvars, name) : nullptr;
+            const int status = cvar ? motech_cvar_set(cvars, name, cvar->reset) : MOTECH_ERR_NOT_FOUND;
+            if (status < 0)
+                return refuse(name ? name : "tune", status);
+        }
+    for (int seat = 0; seat < IN_PLAYERS; ++seat) {
+        const int status = IN_SeatLayoutSet(seat, MOTECH_SEAT_SOUTH_CONFIRM);
+        if (status < 0)
+            return refuse("confirm button", status);
+    }
+    return UI_BindingReset();
+}
+
+/**
  * Lists the keys bound to a game target.
  * @param player Zero based player.
  * @param target An IN_Target value.
@@ -286,7 +316,7 @@ bool UI_BindingCapNode(const char *key, MwuiNode *node)
 }
 
 /**
- * Reads one input tuning row for the Player Options page.
+ * Reads one input tuning row for the Controls pages.
  * @param player Zero based player, which picks the seat table of a gamepad row.
  * @param row An IN_Tune value.
  * @return The value of the row, clamped to its range.

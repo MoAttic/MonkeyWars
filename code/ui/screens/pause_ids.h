@@ -17,7 +17,6 @@ extern "C" {
 /** The screens of this slice, the owner ids of screens.h. */
 enum {
     PAUSE_SCREEN_ROOT = 1,     /* the pause bay root */
-    PAUSE_SCREEN_COMPACT = 11, /* the compact options page */
     PAUSE_SCREEN_MATCH = 14,   /* the match menu over the paused view */
     PAUSE_SCREEN_RULES = 23,   /* the rule toggles */
     PAUSE_SCREEN_START = 25,   /* the match start notice */
@@ -28,14 +27,13 @@ enum {
 /** The screens this slice opens or leaves for that other slices own. */
 enum {
     PAUSE_EXIT_MAIN_MENU = 3,
-    PAUSE_PAGE_PLAYER_OPTIONS = 5,
     PAUSE_EXIT_TRIAL_CATALOG = 10,
     PAUSE_EXIT_TRIAL_MAP = 15,
     PAUSE_EXIT_MULTIPLAYER_SETUP = 20,
     PAUSE_PAGE_OPTIONS = 20001
 };
 
-/** The node ids of the rows. Each is unique over all seven screens. */
+/** The node ids of the rows. Each is unique over all six screens. */
 enum {
     PAUSE_ROW_RESUME = 101,
     PAUSE_ROW_OPTIONS = 102,
@@ -44,12 +42,6 @@ enum {
 
     PAUSE_ROW_YES = 111,
     PAUSE_ROW_NO = 112,
-
-    PAUSE_ROW_BLOOD = 141,
-    PAUSE_ROW_LAYOUT = 142,
-    PAUSE_ROW_GAMMA = 143,
-    PAUSE_ROW_CONTROLS = 144,
-    PAUSE_ROW_COMPACT_BACK = 145,
 
     PAUSE_ROW_LAPS = 151,
     PAUSE_ROW_PLAYERS = 152,
@@ -70,9 +62,6 @@ enum {
 
 /** What the skip row of the pause root is. */
 enum { PAUSE_SKIP_HIDDEN = 0, PAUSE_SKIP_MAP, PAUSE_SKIP_SHUFFLE };
-
-/** The most the gamma slider holds, and the step of one turn. */
-enum { PAUSE_GAMMA_MAX = 255, PAUSE_GAMMA_STEP = 17 };
 
 /** The most a numeric match row holds. */
 enum { PAUSE_MATCH_VALUE_MAX = 100 };
@@ -100,9 +89,6 @@ enum { PAUSE_CHEAT_COUNT = 4 };
 /** The game state the trees show, copied by G_PauseSnapshot. */
 typedef struct PauseView {
     int skip_row;                        /* PAUSE_SKIP_* */
-    int blood;                           /* 0 or 1 */
-    int layout;                          /* 0 or 1 */
-    int gamma;                           /* 0 to PAUSE_GAMMA_MAX */
     int laps, players, other, score;     /* the numeric match rows */
     int count, count_min, count_cap;     /* the player count and the fewest and most it takes */
     int match_row_off[4];                /* 1 for a numeric row the match kind does not use, in laps, players, other, score order */
@@ -162,15 +148,6 @@ bool G_PauseStartBlack(void);
 
 /** The pause bay root and its confirmations, screens 1, 31 and 32. */
 int G_PauseRootAction(int owner, const MwuiAction *action);
-/**
- * Sets the gamma slider of the compact options page straight to a level from 0 to 1.
- * @param id PAUSE_ROW_GAMMA.
- * @param level 0 to 1.
- * @return MOTECH_OK or a negative MoTechStatus.
- */
-int G_PauseCompactSetLevel(int id, float level);
-/** The compact options page, screen 11. */
-int G_PauseCompactAction(const MwuiAction *action);
 /** The match menu, screen 14. */
 int G_PauseMatchAction(const MwuiAction *action);
 /** The rule toggles, screen 23. */

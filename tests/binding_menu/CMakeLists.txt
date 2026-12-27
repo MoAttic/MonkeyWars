@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# The Game Bindings editor over the binds of config.cfg and the player screens over it, on the real Input plugin and a
+# The Key Bindings editor over the binds of config.cfg and the player screens over it, on the real Input plugin and a
 # MoTech engine over an in memory file system. They need no window and no device and finish within 100 ms each.
 add_executable(test_binding_menu test_binding_menu.c "${PROJECT_SOURCE_DIR}/code/input/tests/in_test_support.c")
 target_link_libraries(test_binding_menu PRIVATE "$<LINK_GROUP:RESCAN,rw_ui,rw_input,rw_assets,rw_sys>")

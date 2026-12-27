@@ -4,8 +4,8 @@
 /* RW_VARIANT picks how much of the body is built. 0 is the whole body. 1 (plain) has the modulate, untextured, texture only
  * and decal combiners, the tint, the alpha compare and linear or vertex factor fog, with no lights, no combiner program, no
  * glyph and no volumetric fog. 2 (glyph) draws only the glyph. 3 (lit) is plain with the lights and their shadows. 4 (program)
- * is plain with the combiner program. The host picks the smallest body that holds what a draw asks for, so a body never runs a
- * branch the draw cannot take.
+ * is plain with the combiner program. 5 (fxaa) draws only the composite with its edges smoothed. The host picks the smallest
+ * body that holds what a draw asks for, so a body never runs a branch the draw cannot take.
  * MOTECH_SHADOW_TAPS is how many texels a shadow edge reads: 1, 4 or 9. */
 #ifndef MOTECH_SHADOW_TAPS
 #define MOTECH_SHADOW_TAPS 4
@@ -15,7 +15,8 @@
 #define RW_VARIANT 0
 #endif
 #define RW_HAS_GLYPH (RW_VARIANT == 0 || RW_VARIANT == 2)
-#define RW_HAS_SURFACE (RW_VARIANT != 2)
+#define RW_HAS_FXAA (RW_VARIANT == 0 || RW_VARIANT == 5)
+#define RW_HAS_SURFACE (RW_VARIANT != 2 && RW_VARIANT != 5)
 #define RW_HAS_LIGHTS (RW_VARIANT == 0 || RW_VARIANT == 3)
 #define RW_HAS_PROGRAM (RW_VARIANT == 0 || RW_VARIANT == 4)
 #define RW_HAS_FULL (RW_VARIANT == 0)
@@ -161,6 +162,36 @@ vec4 glyph_color() {
     float fg = coverage * vertex_color.a;
     float out_a = min(fg + shadow, 1.0);
     return vec4(vertex_color.rgb * fg, out_a);
+}
+#endif
+#if RW_HAS_FXAA
+/* The world picture with its edges smoothed (FXAA): where the light of the four corners around a pixel differs, the pixel
+ * takes the mean of taps along the edge. The wide mean is dropped when it leaves the range of the corners, since it then
+ * reached past the edge. The sampler is linear. A hard picture holds each pixel at its middle first, so it scales in
+ * squares. */
+float fxaa_light(vec3 color) { return dot(color, vec3(0.299, 0.587, 0.114)); }
+vec3 fxaa_tap(vec2 uv) { return textureLod(color_texture, uv, 0.0).rgb; }
+vec4 fxaa_color() {
+    vec2 size = vec2(textureSize(color_texture, 0));
+    vec2 texel = 1.0 / size;
+    vec2 uv = material.combiner.y > 0.5 ? (floor(vertex_uv * size) + vec2(0.5)) * texel : vertex_uv;
+    vec4 middle = textureLod(color_texture, uv, 0.0);
+    float here = fxaa_light(middle.rgb);
+    float nw = fxaa_light(fxaa_tap(uv + vec2(-1.0, -1.0) * texel));
+    float ne = fxaa_light(fxaa_tap(uv + vec2(1.0, -1.0) * texel));
+    float sw = fxaa_light(fxaa_tap(uv + vec2(-1.0, 1.0) * texel));
+    float se = fxaa_light(fxaa_tap(uv + vec2(1.0, 1.0) * texel));
+    float low = min(here, min(min(nw, ne), min(sw, se)));
+    float high = max(here, max(max(nw, ne), max(sw, se)));
+    if (high - low < max(1.0 / 24.0, high * 0.125))
+        return middle;
+    vec2 along = vec2((sw + se) - (nw + ne), (nw + sw) - (ne + se));
+    float soften = max((nw + ne + sw + se) * (0.25 / 8.0), 1.0 / 128.0);
+    along = clamp(along / (min(abs(along.x), abs(along.y)) + soften), vec2(-8.0), vec2(8.0)) * texel;
+    vec3 tight = 0.5 * (fxaa_tap(uv - along / 6.0) + fxaa_tap(uv + along / 6.0));
+    vec3 wide = 0.5 * tight + 0.25 * (fxaa_tap(uv - along * 0.5) + fxaa_tap(uv + along * 0.5));
+    float reached = fxaa_light(wide);
+    return vec4(reached < low || reached > high ? tight : wide, middle.a);
 }
 #endif
 /* RW_FOG_DEPTH */
@@ -578,9 +609,19 @@ void main() {
     vec4 glyph = glyph_color();
     output_color = vec4(glyph.rgb * material.combiner.w, glyph.a);
 }
+#elif RW_VARIANT == 5
+void main() {
+    vec4 smoothed = fxaa_color();
+    output_color = vec4(smoothed.rgb * material.combiner.w, smoothed.a);
+}
 #else
 void main() {
 #if RW_HAS_FULL
+    if (material.combiner.x > 5.5) {
+        vec4 smoothed = fxaa_color();
+        output_color = vec4(smoothed.rgb * material.combiner.w, smoothed.a);
+        return;
+    }
     if (material.combiner.x > 3.5 && material.combiner.x < 4.5) {
         /* No alpha compare and no fog on a glyph: the guest draws it in blend mode 21 with fog off. */
         vec4 glyph = glyph_color();

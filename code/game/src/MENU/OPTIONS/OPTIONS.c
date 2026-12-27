@@ -13,6 +13,15 @@
 #include "ui/ui_screen.h"
 
 /**
+ * Lets a volume stand while no audio is open: the setting is saved and nothing plays it.
+ * @param status Status of an audio call.
+ * @return MOTECH_OK for no open audio, else the status.
+ */
+static int unheard(int status) {
+    return status == MOTECH_ERR_CONTRACT ? MOTECH_OK : status;
+}
+
+/**
  * Plays the slider tick and follows the music level after a volume row turned. Over a paused match only the cvar takes the
  * music level: the match keeps its own track, silent until it resumes.
  * @param row The row that turned.
@@ -29,11 +38,11 @@ static int volume_changed(const OptRow *row) {
         return MOTECH_OK;
     if (music && !G_MatchPaused()) {
         float level = Options_RowLevel(row);
-        status = level > 0.0f ? S_MusicTrack(OPT_TRACK_MENU, level, true) : S_MusicFade(0.0f, 100);
+        status = unheard(level > 0.0f ? S_MusicTrack(OPT_TRACK_MENU, level, true) : S_MusicFade(0.0f, 100));
         if (status != MOTECH_OK)
             return status;
     }
-    return S_EventPlay(OPT_CUE_TICK, &source, nullptr);
+    return unheard(S_EventPlay(OPT_CUE_TICK, &source, nullptr));
 }
 
 /**
@@ -93,6 +102,24 @@ static int page_leave(int owner) {
     return UI_ScreenClose(owner);
 }
 
+/**
+ * Writes a preset, lets the running match and the menu music follow it, and closes the page that asked.
+ * @param owner Screen owner id.
+ * @param row Preset row.
+ * @return MOTECH_OK or the first negative status.
+ */
+static int preset_press(int owner, const OptRow *row) {
+    int status = Options_RowAdjust(row, 1);
+    if (status != MOTECH_OK)
+        return status;
+    status = G_OptionRowMirror(row);
+    if (status != MOTECH_OK)
+        return status;
+    const OptRow *music = Options_RowFind(MOTECH_CVAR_S_MUSICVOLUME);
+    status = music ? volume_changed(music) : MOTECH_ERR_NOT_FOUND;
+    return status != MOTECH_OK ? status : page_leave(owner);
+}
+
 int G_MenuOptionsAction(int owner, const MwuiAction *action) {
     const OptPage *page = Options_PageFind(owner);
     if (!page || !action)
@@ -122,7 +149,8 @@ int G_MenuOptionsAction(int owner, const MwuiAction *action) {
     switch (row->kind) {
     case OPT_ROW_LINK:
         return action->kind == MWUI_ACT_ACTIVATE ? UI_ScreenOpen(row->target) : MOTECH_OK;
-    case OPT_ROW_SAVE:
+    case OPT_ROW_PRESET:
+        return action->kind == MWUI_ACT_ACTIVATE ? preset_press(owner, row) : MOTECH_OK;
     case OPT_ROW_BACK:
         return action->kind == MWUI_ACT_ACTIVATE ? page_leave(owner) : MOTECH_OK;
     case OPT_ROW_RANGE:
@@ -135,6 +163,7 @@ int G_MenuOptionsAction(int owner, const MwuiAction *action) {
     case OPT_ROW_FRAME_LIMIT:
     case OPT_ROW_SYNC:
     case OPT_ROW_MONITOR:
+    case OPT_ROW_ANTIALIAS:
     case OPT_ROW_AUDIO:
         return row_turn(owner, row, action->kind == MWUI_ACT_ADJUST ? action->delta : 1);
     default:

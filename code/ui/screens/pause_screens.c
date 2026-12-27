@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The pause slice screens as UI_Scene trees: the pause bay, the compact options page, the match menu
+ * @module The pause slice screens as UI_Scene trees: the pause bay, the match menu
  * over the paused view, the cheats, the Rumble Pak notice of screen 25 and the two confirmations. A word is a
  * cartridge string that rom_text.c looks up by id, or a port word written in the word table.
  *
@@ -32,7 +32,7 @@ typedef struct PauseTree {
  * pixels it measures on a native frame at 1920 by 1080, with the rows at the pitch of every other menu. */
 #define PAUSE_ROW_W 102.0f
 
-static PauseTree s_root, s_compact, s_match, s_rules, s_start, s_quit, s_skip;
+static PauseTree s_root, s_match, s_rules, s_start, s_quit, s_skip;
 
 /** The lines of the Rumble Pak notice above its prompt. */
 enum { PAUSE_NOTICE_LINES = 5 };
@@ -67,11 +67,6 @@ static const PauseWord k_words[] = {
     {"confirm.skip", ROM_TEXT_SKIP_MAP_ASK, nullptr},
     {"confirm.yes", ROM_TEXT_YES, nullptr},
     {"confirm.no", ROM_TEXT_NO, nullptr},
-    {"compact.blood", ROM_TEXT_BLOOD_COLOR, nullptr},
-    {"compact.layout", ROM_TEXT_LAYOUT_2P, nullptr},
-    {"compact.gamma", ROM_TEXT_BRIGHTNESS, nullptr},
-    {"compact.controls", ROM_TEXT_CONTROL_CONFIG, nullptr},
-    {"compact.back", ROM_TEXT_GO_BACK, nullptr},
     {"match.flag", ROM_TEXT_FLAG_LIMIT, nullptr},
     {"match.players", ROM_TEXT_PLAYERS_EQ, nullptr},
     {"match.frag", ROM_TEXT_FRAG_LIMIT, nullptr},
@@ -171,11 +166,9 @@ static const MwuiNode *pause_centred(PauseTree *tree, int count) {
 static bool pause_snapshot(PauseTree *tree) {
     PauseView view = {0};
     G_PauseSnapshot(&view);
-    if (view.skip_row < PAUSE_SKIP_HIDDEN || view.skip_row > PAUSE_SKIP_SHUFFLE || view.blood < 0 || view.blood > 1 ||
-        view.layout < 0 || view.layout > 1 || view.gamma < 0 || view.gamma > PAUSE_GAMMA_MAX ||
+    if (view.skip_row < PAUSE_SKIP_HIDDEN || view.skip_row > PAUSE_SKIP_SHUFFLE ||
         view.notice < PAUSE_NOTICE_BOX || view.notice > PAUSE_NOTICE_GAUNTLET) {
-        (void)fprintf(stderr, "pause: snapshot skip %d blood %d layout %d gamma %d notice %d\n", view.skip_row, view.blood,
-                      view.layout, view.gamma, view.notice);
+        (void)fprintf(stderr, "pause: snapshot skip %d notice %d\n", view.skip_row, view.notice);
         return false;
     }
     tree->view = view;
@@ -259,27 +252,6 @@ static const MwuiNode *pause_build_quit(void *state, int *focus_id) {
  */
 static const MwuiNode *pause_build_skip(void *state, int *focus_id) {
     return pause_build_confirm(state, "confirm.skip", focus_id);
-}
-
-/**
- * Builds the compact options page, screen 11.
- * @param state The screen's PauseTree.
- * @param focus_id Holds the row under the cursor or 0, and receives the row to focus: an open
- * starts on Blood Color.
- * @return The root.
- */
-static const MwuiNode *pause_build_compact(void *state, int *focus_id) {
-    PauseTree *tree = state;
-    if (!pause_snapshot(tree)) {
-        return nullptr;
-    }
-    tree->rows[0] = pause_node(MWUI_CHOICE, PAUSE_ROW_BLOOD, "compact.blood", "value.blood");
-    tree->rows[1] = pause_node(MWUI_CHOICE, PAUSE_ROW_LAYOUT, "compact.layout", "value.layout");
-    tree->rows[2] = pause_node(MWUI_SLIDER, PAUSE_ROW_GAMMA, "compact.gamma", "value.gamma");
-    tree->rows[3] = pause_node(MWUI_BUTTON, PAUSE_ROW_CONTROLS, "compact.controls", nullptr);
-    tree->rows[4] = pause_node(MWUI_BUTTON, PAUSE_ROW_COMPACT_BACK, "compact.back", nullptr);
-    *focus_id = pause_keep_focus(tree->rows, 5, *focus_id, PAUSE_ROW_BLOOD);
-    return pause_panel(tree, 5);
 }
 
 /**
@@ -430,15 +402,6 @@ static const char *pause_number(int value) {
  * @return The words, or nullptr for a key the screen does not show.
  */
 static const char *pause_value(const PauseView *view, const char *key) {
-    if (strcmp(key, "blood") == 0) {
-        return RomText(view->blood ? ROM_TEXT_BLOOD_BLUE : ROM_TEXT_BLOOD_RED);
-    }
-    if (strcmp(key, "layout") == 0) {
-        return pause_number(view->layout + 1);
-    }
-    if (strcmp(key, "gamma") == 0) {
-        return pause_number(view->gamma * 100 / PAUSE_GAMMA_MAX);
-    }
     if (strcmp(key, "laps") == 0) {
         return pause_number(view->laps);
     }
@@ -497,17 +460,6 @@ static const char *pause_text(void *state, const char *key) {
 }
 
 /**
- * Answers the level of the gamma slider.
- * @param state The screen's PauseTree.
- * @param id The slider row.
- * @return 0 to 1 for a gamma row, 0 for any other id.
- */
-static float pause_level(void *state, int id) {
-    const PauseTree *tree = state;
-    return id == PAUSE_ROW_GAMMA ? (float)tree->view.gamma / (float)PAUSE_GAMMA_MAX : 0.0f;
-}
-
-/**
  * Registers one pause screen or stops the process: a screen that fails to register is a defect, never skipped.
  * @param def The screen descriptor.
  */
@@ -530,22 +482,20 @@ static void pause_register(const UI_ScreenDef *def) {
  */
 void UI_ScreensPause(void) {
     const UI_ScreenDef defs[] = {
-        {PAUSE_SCREEN_ROOT, UI_BACKDROP_PAUSE, UI_LAYER_MENU, "pause.root", pause_build_root, pause_text, pause_level,
-         &s_root, nullptr, &UI_SCREEN_MENU},
-        {PAUSE_SCREEN_COMPACT, UI_BACKDROP_LIVE, UI_LAYER_MENU, "pause.compact", pause_build_compact, pause_text,
-         pause_level, &s_compact, nullptr, &UI_SCREEN_MENU},
-        {PAUSE_SCREEN_MATCH, UI_BACKDROP_LIVE, UI_LAYER_MENU, "pause.match", pause_build_match, pause_text, pause_level,
-         &s_match, nullptr, &UI_SCREEN_MENU},
-        {PAUSE_SCREEN_RULES, UI_BACKDROP_LIVE, UI_LAYER_MENU, "pause.rules", pause_build_rules, pause_text, pause_level,
-         &s_rules, nullptr, &UI_SCREEN_MENU},
+        {PAUSE_SCREEN_ROOT, UI_BACKDROP_PAUSE, UI_LAYER_MENU, "pause.root", pause_build_root,
+         pause_text, nullptr, &s_root, nullptr, &UI_SCREEN_MENU},
+        {PAUSE_SCREEN_MATCH, UI_BACKDROP_LIVE, UI_LAYER_MENU, "pause.match", pause_build_match,
+         pause_text, nullptr, &s_match, nullptr, &UI_SCREEN_MENU},
+        {PAUSE_SCREEN_RULES, UI_BACKDROP_LIVE, UI_LAYER_MENU, "pause.rules", pause_build_rules,
+         pause_text, nullptr, &s_rules, nullptr, &UI_SCREEN_MENU},
         /* The notice is a screen change of the menu that opened it: in the console of a setup page it takes that page's
          * place in its frame, and the box of a Quickmatch opens once the menu panel has closed. */
-        {PAUSE_SCREEN_START, UI_BACKDROP_ROCK, UI_LAYER_MENU, "pause.start", pause_build_start, pause_text,
-         pause_level, &s_start, nullptr, &UI_SCREEN_DIALOG},
-        {PAUSE_SCREEN_QUIT, UI_BACKDROP_PAUSE, UI_LAYER_MENU, "pause.quit", pause_build_quit, pause_text, pause_level,
-         &s_quit, nullptr, &UI_SCREEN_DIALOG},
-        {PAUSE_SCREEN_SKIP, UI_BACKDROP_PAUSE, UI_LAYER_MENU, "pause.skip", pause_build_skip, pause_text, pause_level,
-         &s_skip, nullptr, &UI_SCREEN_DIALOG},
+        {PAUSE_SCREEN_START, UI_BACKDROP_ROCK, UI_LAYER_MENU, "pause.start", pause_build_start,
+         pause_text, nullptr, &s_start, nullptr, &UI_SCREEN_DIALOG},
+        {PAUSE_SCREEN_QUIT, UI_BACKDROP_PAUSE, UI_LAYER_MENU, "pause.quit", pause_build_quit,
+         pause_text, nullptr, &s_quit, nullptr, &UI_SCREEN_DIALOG},
+        {PAUSE_SCREEN_SKIP, UI_BACKDROP_PAUSE, UI_LAYER_MENU, "pause.skip", pause_build_skip,
+         pause_text, nullptr, &s_skip, nullptr, &UI_SCREEN_DIALOG},
     };
     for (size_t i = 0; i < sizeof defs / sizeof defs[0]; i++) {
         pause_register(&defs[i]);

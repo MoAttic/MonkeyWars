@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The Player Options pages: every definition registers and passes the registry check, every tree builds, every text
+ * @module The Controls pages: every definition registers and passes the registry check, every tree builds, every text
  * and value key has words, every focusable id is unique, the focus starts on a row, and the page state edits the binds, the
  * tuning cvars it names. The HUD layout of one player is a cvar and no row.
  */
@@ -17,15 +17,16 @@
 #include "in_test_support.h"
 #include "in_tune.h"
 #include "sys/sys_cvars.h"
+#include "input/in_seat.h"
 #include "ui/binding_menu.h"
 #include "ui/hud.h"
 #include "ui/mwui_theme.h"
 #include "ui/screens/players_state.h"
 #include "ui/tests/ui_test_pack.h"
 
-enum { OWNERS = 5, IDS = 128 };
+enum { OWNERS = 6, IDS = 128 };
 static const int owners[OWNERS] = {PLAYERS_SCREEN_HUB, PLAYERS_SCREEN_BINDINGS, PLAYERS_SCREEN_RESET,
-                                   PLAYERS_SCREEN_SELECT, PLAYERS_SCREEN_DEVICES};
+                                   PLAYERS_SCREEN_SELECT, PLAYERS_SCREEN_KEYBOARD, PLAYERS_SCREEN_GAMEPAD};
 
 /**
  * Builds a page as an opening does.
@@ -127,7 +128,7 @@ static void pages_register_and_build(void)
         TEST_CHECK(def != nullptr && UI_ScreenCheck(def, why, sizeof why) == MOTECH_OK);
         check_page(owners[i]);
     }
-    static const char *const tabs[] = {"MOVEMENT", "COMBAT", "CAMERA", "UI CONTROLS", "MENU ACTIONS", "COMMANDS"};
+    static const char *const tabs[] = {"MOVEMENT", "COMBAT", "CAMERA", "MENU", "ACTIONS", "CONSOLE"};
     for (int tab = 0; tab < IN_BIND_CATEGORY_COUNT; ++tab) {
         TEST_CHECK(Players_Category() == tab && !strcmp(words("bind.page"), tabs[tab]));
         check_page(PLAYERS_SCREEN_BINDINGS);
@@ -152,16 +153,16 @@ static void hub_and_reset_rows(void)
     static const struct {
         int id;
         const char *text;
-    } rows[] = {{PLAYERS_ID_SELECT, "SELECT PLAYERS"}, {PLAYERS_ID_BINDINGS, "GAME BINDINGS"},
-                {PLAYERS_ID_DEVICES, "INPUT DEVICES"}, {PLAYERS_ID_BACK, "GO BACK"}};
+    } rows[] = {{PLAYERS_ID_SELECT, "CONTROLLERS"}, {PLAYERS_ID_BINDINGS, "KEY BINDINGS"},
+                {PLAYERS_ID_KEYBOARD, "MOUSE AND KEYBOARD"}, {PLAYERS_ID_GAMEPAD, "GAMEPAD"}, {PLAYERS_ID_BACK, "BACK"}};
     int at = 0;
     for (int i = 0; i < root->child_count; ++i) {
         if (root->children[i].kind == MWUI_SPACER)
             continue;
-        TEST_CHECK(at < 4 && root->children[i].id == rows[at].id && !strcmp(words(root->children[i].text_key), rows[at].text));
+        TEST_CHECK(at < 5 && root->children[i].id == rows[at].id && !strcmp(words(root->children[i].text_key), rows[at].text));
         ++at;
     }
-    TEST_CHECK(at == 4);
+    TEST_CHECK(at == 5);
     root = build(PLAYERS_SCREEN_RESET, &focus);
     TEST_CHECK(focus == PLAYERS_ID_NO && root->child_count == 3 && root->children[1].id == PLAYERS_ID_YES &&
                root->children[2].id == PLAYERS_ID_NO && !strcmp(words("reset.title"), "RESET BINDINGS?"));
@@ -283,7 +284,7 @@ static void capture_key(int scancode)
 }
 
 /**
- * The cells of the Commands tab bind the view commands and the cvar toggles. A command the console does not have starts no
+ * The cells of the Console tab bind the view commands and the cvar toggles. A command the console does not have starts no
  * capture. Restores the factory binds.
  */
 static void command_cells(void)
@@ -334,14 +335,17 @@ static void capture_starts_and_cancels(void)
  */
 static void keyboard_rows(void)
 {
+    int focus = 0;
     Players_PageEnter(false);
-    TEST_CHECK(Players_Player() == 0 && Players_Device() == PLAYERS_DEVICE_KEYBOARD && Players_DeviceRows() == 9);
+    (void)build(PLAYERS_SCREEN_KEYBOARD, &focus);
+    TEST_CHECK(focus == PLAYERS_ID_ROW_FIRST && Players_Player() == 0 &&
+               Players_Device() == PLAYERS_DEVICE_KEYBOARD && Players_DeviceRows() == 9);
     static const int tunes[] = {IN_TUNE_MOUSE_SENSITIVITY, IN_TUNE_MOUSE_RAW, IN_TUNE_MOUSE_ACCEL, IN_TUNE_MOUSE_ACCEL_STRENGTH,
                                 IN_TUNE_MOUSE_SMOOTHING, IN_TUNE_MOUSE_INVERT, IN_TUNE_WALK_MODE, IN_TUNE_WHEEL_KEY,
                                 IN_TUNE_NUMBER_KEYS};
     static const struct {
         const char *name, *value;
-    } mouse[] = {{"RAW INPUT", "ON"}, {"ACCELERATION", "OFF"}, {"ACCEL STRENGTH", "30%"}, {"SMOOTHING", "0%"}};
+    } mouse[] = {{"RAW MOUSE INPUT", "ON"}, {"MOUSE ACCELERATION", "OFF"}, {"ACCEL STRENGTH", "30%"}, {"MOUSE SMOOTHING", "0%"}};
     for (int i = 0; i < 4; ++i) {
         char key[24];
         (void)snprintf(key, sizeof key, "device.row.%d", i + 1);
@@ -380,7 +384,7 @@ static void hud_layout_is_a_cvar(void)
 }
 
 /**
- * With one player plugged in, Select Players offers that player and the seat above, and Game Bindings offers no turn. A
+ * With one player plugged in, Controllers offers that player and the seat above, and Key Bindings offers no turn. A
  * second pad opens the next seat and its own device page.
  */
 static void players_offered(void)
@@ -397,9 +401,9 @@ static void players_offered(void)
     root = build(PLAYERS_SCREEN_SELECT, &focus);
     TEST_CHECK(!find(root, PLAYERS_ID_PLUGGED)->disabled && find(root, PLAYERS_ID_INPUT)->disabled);
     TEST_CHECK(!strcmp(words("select.plugged.value"), "OFF") && !strcmp(words("select.input.value"), "NONE"));
+    check_page(PLAYERS_SCREEN_GAMEPAD);
     TEST_CHECK(Players_Device() == PLAYERS_DEVICE_NONE && Players_DeviceRows() == 0 &&
                !strcmp(words("device.name"), "NO DEVICE ASSIGNED"));
-    check_page(PLAYERS_SCREEN_DEVICES);
     /* A page that does not offer the player goes back to one it does. */
     (void)build(PLAYERS_SCREEN_BINDINGS, &focus);
     TEST_CHECK(Players_Player() == 0);
@@ -408,9 +412,10 @@ static void players_offered(void)
     root = build(PLAYERS_SCREEN_BINDINGS, &focus);
     TEST_CHECK(find(root, PLAYERS_ID_PLAYER)->kind == MWUI_TABS);
     Players_PlayerTurn(PLAYERS_SCREEN_BINDINGS, 1);
-    TEST_CHECK(Players_Player() == 1 && Players_Device() == PLAYERS_DEVICE_PAD && Players_DeviceRows() == 11);
-    check_page(PLAYERS_SCREEN_DEVICES);
-    const UI_ScreenDef *def = Players_ScreenDef(PLAYERS_SCREEN_DEVICES);
+    TEST_CHECK(Players_Player() == 1);
+    check_page(PLAYERS_SCREEN_GAMEPAD);
+    TEST_CHECK(Players_Device() == PLAYERS_DEVICE_PAD && Players_DeviceRows() == 11);
+    const UI_ScreenDef *def = Players_ScreenDef(PLAYERS_SCREEN_GAMEPAD);
     for (int row = 0; row < Players_DeviceRows(); ++row) {
         const int tune = Players_DeviceTune(row);
         TEST_CHECK(Players_DeviceAdjust(row, 1));
@@ -418,11 +423,11 @@ static void players_offered(void)
         const float level = def->level(def->state, PLAYERS_ID_ROW_FIRST + row);
         TEST_CHECK(level >= 0.0f && level <= 1.0f);
     }
-    /* Rumble power stood at its top, and the step past it stays there. */
+    /* Rumble strength stood at its top, and the step past it stays there. */
     TEST_CHECK(UI_BindingTuneGet(1, IN_TUNE_VIBRATION_STRENGTH) == 100 && UI_BindingTuneGet(0, IN_TUNE_VIBRATION_STRENGTH) == 100);
     TEST_CHECK(!strcmp(words("device.value.10"), "EAST"));
     /* Every setting in percent is a bar that stops at both ends. */
-    root = build(PLAYERS_SCREEN_DEVICES, &focus);
+    root = build(PLAYERS_SCREEN_GAMEPAD, &focus);
     int bars = 0;
     for (int row = 0; row < Players_DeviceRows(); ++row) {
         char key[24];
@@ -441,11 +446,32 @@ static void players_offered(void)
         TEST_CHECK(def->level(def->state, id) == 0.0f);
     }
     TEST_CHECK(bars == 4);
-    /* The next player takes the turn past the ones plugged in on Select Players, never past it. */
+    /* The next player takes the turn past the ones plugged in on Controllers, never past it. */
     Players_PlayerTurn(PLAYERS_SCREEN_SELECT, 1);
     TEST_CHECK(Players_Player() == 2);
     Players_PlayerTurn(PLAYERS_SCREEN_SELECT, 1);
     TEST_CHECK(Players_Player() == 0);
+}
+
+/**
+ * One reset brings back the binds, the tuning of every seat and the confirm buttons.
+ */
+static void controls_reset_together(void)
+{
+    MoTechCvarRegistry *cvars = motech_engine_cvars(InTest_Engine());
+    TEST_CHECK(UI_BindingUnbind("w") && motech_config_binding(IN_Config(), "w") == nullptr);
+    for (int seat = 0; seat < IN_TUNE_SEATS; ++seat)
+        TEST_CHECK(UI_BindingTuneSet(seat, IN_TUNE_MOVE_DEAD_ZONE, 1 + seat) &&
+                   IN_SeatLayoutSet(seat, MOTECH_SEAT_EAST_CONFIRM) == MOTECH_OK);
+    TEST_CHECK(UI_BindingTuneSet(0, IN_TUNE_MOUSE_INVERT, 1));
+    TEST_CHECK(UI_ControlsReset() && motech_config_binding(IN_Config(), "w") != nullptr);
+    for (int row = 0; row < IN_TUNE_COUNT; ++row)
+        for (int seat = 0; seat < IN_TUNE_SEATS; ++seat) {
+            const MoTechCvar *cvar = motech_cvar_find(cvars, IN_TuneName(seat, row));
+            TEST_CHECK(cvar && !strcmp(cvar->string, cvar->reset));
+        }
+    for (int seat = 0; seat < IN_TUNE_SEATS; ++seat)
+        TEST_CHECK(IN_SeatLayout(seat) == MOTECH_SEAT_SOUTH_CONFIRM);
 }
 
 /**
@@ -487,6 +513,7 @@ int main(void)
     hud_layout_is_a_cvar();
     players_offered();
     roster_holds_in_a_match();
+    controls_reset_together();
     IN_Shutdown();
     InTest_Destroy();
     printf("players screens passed\n");

@@ -66,10 +66,12 @@ In a level with a light profile, shots lift the light of the room on the weapon 
   vertex, where the quotient is wrong behind the eye (`code/sys/shaders/fog_depth.glsl`). Vertex factor mode takes the
   vertex alpha.
 - The fog level (`r_fog`, set with `R_FogSetLevel`) starts Off. Every pass takes its fog from `R_FogResolve`. Off draws no
-  fog, On draws linear fog, and Volumetric draws exponential fog in view distance that thins with height. Volumetric is
+  fog, Original draws linear fog, and Volumetric draws exponential fog in view distance that thins with height. Volumetric is
   half full where the level's linear fog is half full. `R_FogResolve` never changes the fog colour or mix.
-- Both lighting modes follow `r_fog` (`Sys_GpuFogUniforms`). Under Authentic, On is the cartridge's fog above. Under the
-  level rig of Dynamic, the colour and the On range are those of the level's atmosphere, by view distance.
+- Both lighting modes follow `r_fog` (`Sys_GpuFogUniforms`). Under Authentic, Original is the cartridge's fog above. Under
+  the level rig of Dynamic, the colour and the Original range are those of the level's atmosphere, by view distance.
+- FXAA (`r_aaMethod fxaa`) draws the world into its own target and smooths its edges in the composite pass, so the HUD and the
+  menus stay sharp.
 - Viewport and scissor are in surface pixels.
 - Everything a pass points at lives until the next `R_FrameBegin`. A released model is freed then.
 - No edge or count is capped here. The GPU backend refuses what its device cannot make.

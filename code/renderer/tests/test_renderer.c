@@ -160,7 +160,7 @@ int main(void) {
 
     /* Combiner, fog mode, and light state validation. */
     bad_state = states[0];
-    bad_state.combiner_mode = R_COMBINER_GUEST + 1u;
+    bad_state.combiner_mode = R_COMBINER_FXAA + 1u;
     Test_Check(!R_ValidateDrawState(&bad_state), "invalid combiner mode rejected");
     bad = pass0;
     bad.fog.mode = R_FOG_VERTEX_FACTOR;

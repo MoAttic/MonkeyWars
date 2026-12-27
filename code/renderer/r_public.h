@@ -49,7 +49,9 @@ typedef enum {
     R_COMBINER_GLYPH = 4,
     /* The original style programmable combiner: per cycle and per channel (colour, alpha) the result is
      * (A - B) * C + D over the inputs below, clamped to 0..1. R_DrawState.combine holds the selectors. */
-    R_COMBINER_GUEST = 5
+    R_COMBINER_GUEST = 5,
+    /* The composite pass alone: the world picture with its edges smoothed along their own direction (FXAA). */
+    R_COMBINER_FXAA = 6
 } R_CombinerMode;
 /* The inputs of a combiner slot. In a colour slot the *_ALPHA inputs read the alpha as a grey. In an alpha slot a
  * colour input reads its alpha. COMBINED is the first cycle's result, and zero in the first cycle. */

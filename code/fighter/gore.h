@@ -15,7 +15,7 @@
 #include "motech/rng.h"
 
 /* The levels of g_gibs, in the order of its row in the options. */
-typedef enum GoreLevel { GORE_OFF, GORE_ORIGINAL, GORE_ENHANCED, GORE_HIGH, GORE_LEVELS } GoreLevel;
+typedef enum GoreLevel { GORE_OFF, GORE_ORIGINAL, GORE_HIGH, GORE_EXTREME, GORE_LEVELS } GoreLevel;
 
 typedef struct GoreTier {
     bool stock;          /* the burst of the cartridge stays */

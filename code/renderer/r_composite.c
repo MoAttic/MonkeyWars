@@ -34,6 +34,17 @@ static const R_DrawState k_state = {.depth_test = false,
                                                 .wrap_v = R_WRAP_CLAMP,
                                                 .filter = R_FILTER_NEAREST}};
 
+/* The same draw with the edges smoothed, which reads between the pixels of the world picture. */
+static const R_DrawState k_state_fxaa = {.depth_test = false,
+                                         .depth_write = false,
+                                         .cull_mode = R_CULL_NONE,
+                                         .blend_mode = R_BLEND_NONE,
+                                         .alpha_compare = R_ALPHA_COMPARE_NONE,
+                                         .combiner_mode = R_COMBINER_FXAA,
+                                         .sampler = {.wrap_u = R_WRAP_CLAMP,
+                                                     .wrap_v = R_WRAP_CLAMP,
+                                                     .filter = R_FILTER_LINEAR}};
+
 /**
  * Cuts an area to the viewport and the scissor of a pass, which cover the whole target when they are off.
  *
@@ -122,7 +133,7 @@ static bool mark_world(const R_CommandList *source, unsigned char *in_world, flo
     return any;
 }
 
-int R_CompositeStage(R_Composite *composite, const R_CommandList *source, uint32_t width, uint32_t height) {
+int R_CompositeStage(R_Composite *composite, const R_CommandList *source, uint32_t width, uint32_t height, bool fxaa) {
     if (source->pass_count > composite->capacity) {
         unsigned char *grown = realloc(composite->in_world, source->pass_count);
         if (!grown)
@@ -143,7 +154,7 @@ int R_CompositeStage(R_Composite *composite, const R_CommandList *source, uint32
     R_PassInit(&over);
     over.composite = true;
     over.clear_flags = R_CLEAR_ALL;
-    over.draw_states = &k_state;
+    over.draw_states = fxaa ? &k_state_fxaa : &k_state;
     over.draw_state_count = 1;
     over.has_mesh = true;
     over.mesh = (R_Mesh){.vertices = k_quad,

@@ -236,7 +236,7 @@ static void run_lines(MoTechEngine *engine) {
     Test_Check(run_set(engine, "R_FOV", "90") && run_set(engine, "r_fov", "100"),
                "one cvar under two spellings");
     Sys_OptionsRelease(cvars);
-    Test_Check(!strcmp(value_of(cvars, "r_fov"), "0"), "release puts the first value back");
+    Test_Check(!strcmp(value_of(cvars, "r_fov"), "75"), "release puts the first value back");
 
     static char huge[600];
     memset(huge, 'h', sizeof huge - 1);

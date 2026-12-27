@@ -30,6 +30,10 @@ extern "C" {
 #define OPT_CUE_TICK 1120u
 /** Owner of the credits roll the Cheats page opens. */
 #define OPT_PAGE_CREDITS 20033
+/** Owner of the N64 options the Game page opens. */
+#define OPT_PAGE_N64 20045
+/** Owner of the question RESET ALL TO N64 asks. */
+#define OPT_PAGE_N64_RESET 20046
 /** Lines of the credits shown at once. */
 #define OPT_CREDITS_SHOWN 10
 /** Game frames a credits line stands before the roll moves up by one. */
@@ -53,12 +57,20 @@ typedef enum OptRowKind {
     OPT_ROW_FRAME_LIMIT, /**< The frame cap over its cvar and the unlock that lets it hold. */
     OPT_ROW_SYNC,       /**< How a picture waits for the display, over the vsync and the variable refresh cvars. */
     OPT_ROW_MONITOR,    /**< The monitor by number and name, greyed in a window and with one monitor. */
+    OPT_ROW_ANTIALIAS,  /**< The antialiasing method over its cvar and the samples a sampled method needs. */
     OPT_ROW_AUDIO,      /**< A toggle or choice of the audio options table. */
     OPT_ROW_CREDIT,    /**< One line of the credits roll, target lines below its top. Never focused. */
     OPT_ROW_LINK,      /**< Opens the options screen named by target. */
-    OPT_ROW_SAVE,      /**< Writes config.cfg and closes the page. */
+    OPT_ROW_PRESET,    /**< A button that resets the controls, writes its preset, saves config.cfg and closes the page. */
     OPT_ROW_BACK       /**< Writes config.cfg and closes the page. */
 } OptRowKind;
+
+/** The setting a row hangs on. While that setting is off the row reads OFF, is greyed and takes no change. */
+typedef enum OptNeeds {
+    OPT_NEEDS_NOTHING = 0,
+    OPT_NEEDS_LIGHTING, /**< Dynamic lighting. */
+    OPT_NEEDS_SAMPLES   /**< An antialiasing method that draws samples. */
+} OptNeeds;
 
 /**
  * The words of a row: the cartridge string of a given id, or for a word the cartridge lacks the port's literal. A caption
@@ -81,17 +93,15 @@ typedef struct OptRow {
     const char *cvar;               /**< The cvar the row binds, or nullptr. An audio row names its option id. */
     const char *const *labels;      /**< Choice labels, nullptr terminated. */
     const char *const *values;      /**< Choice cvar texts, or nullptr when the cvar holds the label index. */
-    /** A button that writes these settings once and binds no cvar, or nullptr. Its kind is OPT_ROW_CHOICE, which the
-     *  action dispatch turns on a press. The settings stay ordinary rows the player can change afterwards. */
+    /** The settings an OPT_ROW_PRESET button writes, or nullptr. They stay ordinary rows the player can change afterwards. */
     const OptPresetValue *preset;
     OptCaption caption;             /**< The words of the row. */
     OptRowKind kind;
+    OptNeeds needs;                 /**< The setting the row hangs on. */
     int min, max, step;             /**< Range limits and step. */
     int target;                     /**< Screen owner a link opens, the cheat index or the credits line. */
     int section;                    /**< Tab index on a tabbed page, or -1 to show on every tab. */
     bool percent;                   /**< Format a whole range value with a trailing percent sign. */
-    bool bar;                       /**< A choice drawn as a slider that stops at its first and last label. */
-    bool experimental;              /**< The row is marked Experimental in its caption. */
 } OptRow;
 
 /** One options screen: its owner id, optional tabs and its rows. */
@@ -106,7 +116,7 @@ typedef struct OptPage {
     float row_h;                    /**< Height of a row in design units, 0 for the row height of the theme. */
     float letters;                  /**< How many times larger the words are than the theme's, 0 for 1. */
     float back_gap;                 /**< Room in design units that sets the last row apart, 0 for none. */
-    bool start_on_back;             /**< The cursor opens on the last row, GO BACK, in place of the first. */
+    bool start_on_back;             /**< The cursor opens on the last row, BACK or CANCEL, in place of the first. */
 } OptPage;
 
 /** The outputs of the machine, as the rows show them. */
@@ -127,8 +137,10 @@ typedef struct OptBinding {
     void (*outputs)(OptOutputs *out);
     /** Gives a line of the credits, or nullptr for the one past the last. No call goes further. */
     const char *(*credits_line)(int index);
-    /** Gives the audio options table, or nullptr while no audio is open, which greys every audio row. */
+    /** Gives the audio options table, or nullptr while no audio is open, which greys the device and the speakers. */
     MoTechAudioOptions *(*audio)(void);
+    /** Restores the factory binds and the default input tuning of every player. False when a part was refused. */
+    bool (*controls_reset)(void);
 } OptBinding;
 
 /**
@@ -157,6 +169,13 @@ int Options_PageCount(void);
  * @return The page, or nullptr past the end.
  */
 const OptPage *Options_PageAt(int index);
+
+/**
+ * Finds the row that turns a cvar.
+ * @param cvar Cvar name.
+ * @return The row, or nullptr when no page has one.
+ */
+const OptRow *Options_RowFind(const char *cvar);
 
 /**
  * Gives the words of a row.
@@ -192,10 +211,12 @@ int Options_RowValue(const OptRow *row, char *out, size_t capacity);
 float Options_RowLevel(const OptRow *row);
 
 /**
- * Changes one row by a step. A bar stops at its ends and any other list goes around. A preset row writes every one of its settings, or none when one of them is not registered.
+ * Changes one row by a step. A slider stops at its ends and a list goes around. A turn of
+ * dynamic lighting turns the weapon lights, the prop lights and the shadows with it. A preset row writes every one of its
+ * settings, or none when one of them is not registered.
  * @param row Row table entry.
  * @param delta Minus one or one.
- * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for a missing cvar, MOTECH_ERR_UNSUPPORTED for a greyed output row, or the
+ * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for a missing cvar, MOTECH_ERR_UNSUPPORTED for a greyed row, or the
  *         status the cvar validator refused with.
  */
 int Options_RowAdjust(const OptRow *row, int delta);
@@ -247,7 +268,7 @@ void Options_CreditsTick(void);
 
 /**
  * Copies the cvar a row just changed into the game setting that still holds the same option for the running match: the blood
- * color and the brightness.
+ * color and the brightness. A preset row copies every setting it wrote.
  * @param row The row.
  * @return MOTECH_OK, also for a row with no such setting, or MOTECH_ERR_INVALID when the blood cvar holds no label.
  * @behavior Implemented by the game in code/game/src/MENU/SETTINGS/SETTINGS_ACTION.c.

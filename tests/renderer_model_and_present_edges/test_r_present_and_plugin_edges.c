@@ -356,7 +356,7 @@ static void test_setting_limits(void) {
     Test_Check(engine != nullptr, "an engine");
     Sys_EngineBind(engine);
     static const char *const names[] = {"r_renderLines", "r_aaMethod", "r_msaa", "r_renderScaleSmooth"};
-    static const char *const defaults[] = {"0", "msaa", "0", "0"};
+    static const char *const defaults[] = {"0", "0", "0", "0"};
     for (size_t i = 0; i < sizeof names / sizeof names[0]; ++i)
         Test_Check(motech_cvar_register(motech_engine_cvars(engine), names[i], defaults[i], 0) != nullptr, "a cvar");
     Test_Check(R_PluginBind(&platform, false) == MOTECH_OK, "the platform binds");

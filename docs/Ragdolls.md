@@ -8,10 +8,10 @@ lies where it lands. Its player comes back while the body stays.
 | Setting | Default | Meaning |
 | --- | --- | --- |
 | `g_ragdoll` | 1 | 1 turns a death into a ragdoll. 0 plays the death animation alone. |
-| `g_corpsefade` | 600 | Seconds a body lies. 0 takes it away when its player comes back, as the cartridge does. -1 leaves it. |
+| `g_corpsefade` | 10 | Seconds a body lies. 0 takes it away when its player comes back, as the cartridge does. -1 leaves it. |
 | `g_footik` | 0 | 1 stands the feet of a living pack character on steps and slopes. |
 
-They are on Game options, Match, as Ragdolls, Bodies stay and Foot IK. DutyFree2000 uses the same names and defaults.
+They are on Game, Multiplayer, as Ragdolls, Corpse duration and Foot placement (exp). DutyFree2000 uses the same names.
 
 ## Who falls
 

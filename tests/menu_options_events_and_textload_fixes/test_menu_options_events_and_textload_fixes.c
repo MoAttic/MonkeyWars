@@ -55,14 +55,14 @@ extern const float k_eventsFloatConstantWordsBlock1[3], k_eventsFloatConstantWor
 extern const float k_AchieveEncodedWordsBlock1[1];
 extern const unsigned char k_AchieveEncodedBytes[3];
 
-/* The options actions: one page of a link, a range, a save row and a label. */
+/* The options actions: one page of a link, a range, a back row and a label. */
 
 enum { PAGE = 700, LINK_TARGET = 701, ROWS = 4 };
 
 static const OptRow s_rows[ROWS] = {
     {.kind = OPT_ROW_LINK, .target = LINK_TARGET},
     {.kind = OPT_ROW_RANGE},
-    {.kind = OPT_ROW_SAVE},
+    {.kind = OPT_ROW_BACK},
     {.kind = OPT_ROW_LABEL},
 };
 static const char *const s_tabs[] = {"A", "B", "C"};
@@ -75,6 +75,10 @@ static struct {
 
 const OptPage *Options_PageFind(int owner) {
     return owner == PAGE ? &s_page : nullptr;
+}
+const OptRow *Options_RowFind(const char *cvar) {
+    (void)cvar;
+    return nullptr;
 }
 int Options_RowAdjust(const OptRow *row, int delta) {
     (void)delta;

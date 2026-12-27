@@ -76,23 +76,37 @@ const RunnerDemo *runner_demo(size_t index) { return index < runner_demo_count()
 #define DOWN PRESS(P1, RUNNER_DD, "next row")
 #define TURN PRESS(P1, RUNNER_DR, "next tab"), IDLE(10)
 
-/* Player Options from its row on the Options page through every page under it and back to Options: Select Players, the six
- * tabs of Game Bindings with the reset confirmation answered No, and Input Devices. The bindings page opens on its player
- * row over the tabs, and the longest tab has six rows between the tabs and Reset Defaults. */
-#define PLAYER_OPTIONS_TREE                                                         \
-    OPEN(RUNNER_A, RUNNER_OWNER_PLAYER_OPTIONS, "Player Options"),                 \
-    OPEN(RUNNER_A, RUNNER_OWNER_SELECT_PLAYERS, "Select Players"),                 \
-    OPEN(RUNNER_B, RUNNER_OWNER_PLAYER_OPTIONS, "back to Player Options"),         \
+/* Controls from its row on the Options page through every page under it and back to Options: Controllers, the six tabs of Key
+ * Bindings with the reset confirmation answered No, Mouse and Keyboard, and Gamepad. The bindings page opens on its player row
+ * over the tabs, and the longest tab has six rows between the tabs and Reset to Defaults. */
+#define CONTROLS_TREE                                                               \
+    OPEN(RUNNER_A, RUNNER_OWNER_CONTROLS, "Controls"),                             \
+    OPEN(RUNNER_A, RUNNER_OWNER_CONTROLLERS, "Controllers"),                       \
+    OPEN(RUNNER_B, RUNNER_OWNER_CONTROLS, "back to Controls"),                     \
     DOWN,                                                                         \
-    OPEN(RUNNER_A, RUNNER_OWNER_BINDINGS, "Game Bindings"),                        \
+    OPEN(RUNNER_A, RUNNER_OWNER_BINDINGS, "Key Bindings"),                         \
     DOWN, TURN, TURN, TURN, TURN, TURN, TURN,                                     \
     DOWN, DOWN, DOWN, DOWN, DOWN, DOWN, DOWN,                                     \
     OPEN(RUNNER_A, RUNNER_OWNER_RESET_BINDINGS, "Reset Bindings"),                 \
     OPEN(RUNNER_A, RUNNER_OWNER_BINDINGS, "No keeps the binds"),                   \
-    OPEN(RUNNER_B, RUNNER_OWNER_PLAYER_OPTIONS, "back to Player Options"),         \
+    OPEN(RUNNER_B, RUNNER_OWNER_CONTROLS, "back to Controls"),                     \
     DOWN, DOWN,                                                                   \
-    OPEN(RUNNER_A, RUNNER_OWNER_INPUT_DEVICES, "Input Devices"),                   \
-    OPEN(RUNNER_B, RUNNER_OWNER_PLAYER_OPTIONS, "back to Player Options"),         \
+    OPEN(RUNNER_A, RUNNER_OWNER_KEYBOARD, "Mouse and Keyboard"),                   \
+    OPEN(RUNNER_B, RUNNER_OWNER_CONTROLS, "back to Controls"),                     \
+    DOWN, DOWN, DOWN,                                                             \
+    OPEN(RUNNER_A, RUNNER_OWNER_GAMEPAD, "Gamepad"),                               \
+    OPEN(RUNNER_B, RUNNER_OWNER_CONTROLS, "back to Controls"),                     \
+    OPEN(RUNNER_B, RUNNER_OWNER_OPTIONS, "back to Options")
+
+/* Game from its row on the Options page, its General tab with the N64 options, and their reset answered with the Cancel the
+ * question opens on. */
+#define GAME_TREE                                                                   \
+    OPEN(RUNNER_A, RUNNER_OWNER_GAME, "Game"),                                     \
+    PRESS(P1, RUNNER_DU, "up to the tabs"), TURN, DOWN, DOWN,                     \
+    OPEN(RUNNER_A, RUNNER_OWNER_N64, "N64 Options"),                               \
+    OPEN(RUNNER_A, RUNNER_OWNER_N64_RESET, "Are you sure"),                        \
+    OPEN(RUNNER_A, RUNNER_OWNER_N64, "Cancel keeps the settings"),                 \
+    OPEN(RUNNER_B, RUNNER_OWNER_GAME, "back to Game"),                             \
     OPEN(RUNNER_B, RUNNER_OWNER_OPTIONS, "back to Options")
 
 /* Quickmatch opens its match notice (screen 25) from the main menu; a press there starts the match, as a player's does. */
@@ -198,17 +212,19 @@ static const RunnerStep menu_steps[] = {
     OPEN(RUNNER_B, RUNNER_OWNER_MAIN_MENU, "back to the Main Menu"),
     DOWN, DOWN, DOWN,
     OPEN(RUNNER_A, RUNNER_OWNER_OPTIONS, "Options"),
-    OPEN(RUNNER_A, RUNNER_OWNER_VIDEO, "Video Options"),
+    OPEN(RUNNER_A, RUNNER_OWNER_VIDEO, "Video"),
     OPEN(RUNNER_B, RUNNER_OWNER_OPTIONS, "back to Options"),
     DOWN,
-    OPEN(RUNNER_A, RUNNER_OWNER_SOUND, "Sound Options"),
+    OPEN(RUNNER_A, RUNNER_OWNER_AUDIO, "Audio"),
     OPEN(RUNNER_B, RUNNER_OWNER_OPTIONS, "back to Options"),
     DOWN, DOWN,
-    PLAYER_OPTIONS_TREE,
+    CONTROLS_TREE,
     DOWN, DOWN, DOWN,
-    OPEN(RUNNER_A, RUNNER_OWNER_GAME, "Game Options"),
-    OPEN(RUNNER_B, RUNNER_OWNER_OPTIONS, "back to Options"),
+    GAME_TREE,
     DOWN, DOWN, DOWN, DOWN,
+    OPEN(RUNNER_A, RUNNER_OWNER_MODS, "Mods"),
+    OPEN(RUNNER_B, RUNNER_OWNER_OPTIONS, "back to Options"),
+    DOWN, DOWN, DOWN, DOWN, DOWN,
     OPEN(RUNNER_A, RUNNER_OWNER_CHEATS, "Cheats"),
     OPEN(RUNNER_B, RUNNER_OWNER_OPTIONS, "back to Options"),
     OPEN(RUNNER_B, RUNNER_OWNER_MAIN_MENU, "back to the Main Menu"),
@@ -270,8 +286,8 @@ static const RunnerScenario scenarios[] = {
     {"menus", "Every Menu Screen", "Every frontend screen", RUNNER_SUITE_MENU, 0, 0, 1,
      QUICK(1, 0, NO_LIMIT, SEATS(-1, -1, -1, -1)), menu_steps,
      "Main Menu, Trials, Multiplayer, Quickmatch player count, Create Match player count, Player Stats, Options, "
-     "Video, Sound, Player Options, Select Players, Game Bindings, Reset Bindings, Input Devices, Game, "
-     "Cheats"},
+     "Video, Audio, Controls, Controllers, Key Bindings, Reset Bindings, Mouse and Keyboard, Gamepad, Game, N64 Options, "
+     "Mods, Cheats"},
     {"charselect-4p-sweep", "Character Select with 4 Players", "4 players sweeping Character Select", RUNNER_SUITE_MENU, 1, 1, 1,
      QUICK(4, 0, NO_LIMIT, SEATS(-1, -1, -1, -1)), charselect_steps,
      "Multiplayer, Create Match player count, Character Select previews"},

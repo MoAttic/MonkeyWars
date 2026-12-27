@@ -43,8 +43,8 @@ static void clear_bits(s32 *word, u32 bits) {
 
 static int apply_native_control_scheme(Shared_PlayerSettingsRecord *profile, int port) {
     if (port < 0) return 0;
-    /* Every player runs Modern (scheme 2, BIND_PC) with legacy look-spring and button-remap off so Player Options
-       (Game Bindings + Input Devices) owns all controls cleanly. */
+    /* Every player runs Modern (scheme 2, BIND_PC) with legacy look-spring and button-remap off so Controls
+       (Key Bindings, Mouse and Keyboard, Gamepad) owns all controls cleanly. */
     profile->profileMode = 2;
     profile->pitchMode = 0;
     profile->remap = 0;

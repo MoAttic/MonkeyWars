@@ -125,9 +125,9 @@ static void test_context_lines(void) {
     const int fd = open(log, O_WRONLY | O_CREAT | O_TRUNC, 0644);
     CHECK(saved >= 0 && fd >= 0 && dup2(fd, STDERR_FILENO) >= 0);
     close(fd);
-    Sys_CrashSetActivity("in Pause > Video options");
-    Sys_CrashSetActivity("in Pause > Video options");
-    Sys_CrashRecordStep("Opened Video options (from Pause)");
+    Sys_CrashSetActivity("in Pause > Video");
+    Sys_CrashSetActivity("in Pause > Video");
+    Sys_CrashRecordStep("Opened Video (from Pause)");
     Sys_CrashSetGraphics("dummy", "TestGPU");
     Sys_CrashSetPeripherals("Input:\n  Gamepad 1: DualSense\nAudio:\n  Device: Dummy Audio\n");
     CHECK(fflush(stderr) == 0);
@@ -135,9 +135,9 @@ static void test_context_lines(void) {
     close(saved);
     char *text = read_whole_file(log);
     CHECK(text != NULL);
-    const char *first = strstr(text, "crash: activity: in Pause > Video options\n");
+    const char *first = strstr(text, "crash: activity: in Pause > Video\n");
     CHECK(first != NULL && strstr(first + 1, "crash: activity:") == NULL);
-    CHECK(strstr(text, "crash: step: Opened Video options (from Pause)\n") != NULL);
+    CHECK(strstr(text, "crash: step: Opened Video (from Pause)\n") != NULL);
     CHECK(strstr(text, "crash: graphics: SDL=dummy GPU=TestGPU\n") != NULL);
     CHECK(strstr(text, "crash: peripherals:\n  Input:\n    Gamepad 1: DualSense\n  Audio:\n") != NULL);
     free(text);

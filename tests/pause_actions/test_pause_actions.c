@@ -198,9 +198,9 @@ int G_PauseStartAction(const MwuiAction *action) {
 
 /* The rest of the settings unit's callees. No action of this test reaches an options row, a join
  * entry or a cheat. */
-const OptPage *Options_PageFind(int owner) {
-    (void)owner;
-    return nullptr;
+const OptRow *Options_RowFind(const char *cvar) {
+    static const OptRow blood = {.cvar = "g_bloodColor"};
+    return strcmp(cvar, "g_bloodColor") == 0 ? &blood : nullptr;
 }
 
 int Options_RowIndex(const OptRow *row) {
@@ -211,18 +211,6 @@ int Options_RowIndex(const OptRow *row) {
 float Options_RowLevel(const OptRow *row) {
     (void)row;
     return 0.0f;
-}
-
-int Options_RowAdjust(const OptRow *row, int delta) {
-    (void)row;
-    (void)delta;
-    return MOTECH_OK;
-}
-
-int Options_RowSetLevel(const OptRow *row, float level) {
-    (void)row;
-    (void)level;
-    return MOTECH_OK;
 }
 
 MoTechEngine *Sys_Engine(void) {
@@ -417,6 +405,12 @@ static void rows_reach_the_match(void) {
     g_gameSettings.bloodMode = 1;
     Test_Check(G_OptionRowMirror(&bare) == MOTECH_OK && g_gameSettings.bloodMode == 1, "a row with no cvar is left alone");
     Test_Check(G_OptionRowMirror(&blood) == MOTECH_OK && g_gameSettings.bloodMode == 0, "the match takes the blood color");
+
+    /* A preset lets the match follow every setting it wrote, and a setting with no row changes nothing. */
+    static const OptPresetValue values[] = {{"no_row", "1"}, {"g_bloodColor", "0"}, {nullptr, nullptr}};
+    const OptRow preset = {.kind = OPT_ROW_PRESET, .preset = values};
+    g_gameSettings.bloodMode = 2;
+    Test_Check(G_OptionRowMirror(&preset) == MOTECH_OK && g_gameSettings.bloodMode == 0, "the match follows a preset");
 }
 
 /** A Quickmatch skip shuffles, releases the level, closes the pause screens and starts, with no

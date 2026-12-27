@@ -106,13 +106,15 @@ foreach(stage vert frag)
     rage_shader(shadow_${stage} ${stage} shadow.${stage} "")
 endforeach()
 
-# The mesh fragment stage is also built as smaller bodies, selected by RW_VARIANT (1 plain, 2 glyph, 3 lit). A draw that
+# The mesh fragment stage is also built as smaller bodies, selected by RW_VARIANT (1 plain, 2 glyph, 3 lit, 4 program,
+# 5 the edge smoothing of the composite). A draw that
 # needs no lights, no combiner program and no volumetric fog runs the plain body, a lit draw runs the lit body of its shadow
 # tier, a combiner program with neither lights nor volumetric fog runs the program body, and a glyph runs the glyph body, so a
 # device with no hardware (a software rasterizer) neither compiles nor steps the whole body for every pixel.
 rage_shader(triangle_plain_frag frag triangle.frag "#define RW_VARIANT 1\n")
 rage_shader(triangle_program_frag frag triangle.frag "#define RW_VARIANT 4\n")
 rage_shader(triangle_glyph_frag frag triangle.frag "#define RW_VARIANT 2\n")
+rage_shader(triangle_fxaa_frag frag triangle.frag "#define RW_VARIANT 5\n")
 rage_shader(triangle_lit_low_frag frag triangle.frag "#define RW_VARIANT 3\n#define MOTECH_SHADOW_TAPS 1\n")
 rage_shader(triangle_lit_medium_frag frag triangle.frag "#define RW_VARIANT 3\n#define MOTECH_SHADOW_TAPS 4\n")
 rage_shader(triangle_lit_high_frag frag triangle.frag "#define RW_VARIANT 3\n#define MOTECH_SHADOW_TAPS 9\n")

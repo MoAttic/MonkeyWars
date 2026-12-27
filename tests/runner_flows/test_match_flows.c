@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* What a match seats and what the menu pages do on back, over the real game library: Quickmatch and the attract demo as
- * a request seats them, the cursor and confirm of each seat on Character Select, the Options and Player Options pages, the
+ * a request seats them, the cursor and confirm of each seat on Character Select, the Options and Controls pages, the
  * cheats and the division of a window into two views. The screen stack, the sounds, the request queue, the match start and
  * the character previews are stand ins that note their use. One behaviour a case. */
 #include <math.h>
@@ -272,7 +272,7 @@ static void select_take_back(void)
     Test_Check(s_reopened == 1 && s_closed == -1, "back takes back the confirm of its own seat and keeps the page");
 }
 
-/* ---- the Options and Player Options pages */
+/* ---- the Options and Controls pages */
 
 static const MwuiAction back = {.kind = MWUI_ACT_BACK};
 
@@ -309,13 +309,13 @@ static void options_links(void)
 static void player_options_back(void)
 {
     static const int owners[] = {PLAYERS_SCREEN_HUB, PLAYERS_SCREEN_SELECT, PLAYERS_SCREEN_BINDINGS, PLAYERS_SCREEN_RESET,
-                                 PLAYERS_SCREEN_DEVICES};
+                                 PLAYERS_SCREEN_KEYBOARD, PLAYERS_SCREEN_GAMEPAD};
     int wrong = 0;
     for (size_t i = 0; i < sizeof owners / sizeof owners[0]; ++i) {
         s_closed = -1;
         wrong += G_MenuPlayersAction(owners[i], &back) != MOTECH_OK || s_closed != owners[i];
     }
-    Test_Check(wrong == 0, "back closes every Player Options page");
+    Test_Check(wrong == 0, "back closes every Controls page");
 }
 
 /* ---- two views share a window at every picture size */

@@ -22,6 +22,7 @@ typedef struct Seen {
     R_Viewport viewport;
     uint32_t clear_flags;
     bool ui, composite, has_mesh;
+    uint32_t combiner, filter; /* of the first draw state, 0 for a pass that names none */
 } Seen;
 static Seen seen[SEEN];
 static size_t seen_count;
@@ -55,7 +56,9 @@ static bool fake_render(const R_CommandList *commands) {
                          .clear_flags = (uint32_t)commands->passes[i].clear_flags,
                          .ui = commands->passes[i].ui,
                          .composite = commands->passes[i].composite,
-                         .has_mesh = commands->passes[i].has_mesh};
+                         .has_mesh = commands->passes[i].has_mesh,
+                         .combiner = commands->passes[i].draw_state_count ? commands->passes[i].draw_states[0].combiner_mode : 0,
+                         .filter = commands->passes[i].draw_state_count ? commands->passes[i].draw_states[0].sampler.filter : 0};
     return R_Validate(commands);
 }
 
@@ -164,6 +167,30 @@ static void lines_and_window_change_live(MoTechCvarRegistry *cvars) {
     Test_Check(world_w == 0 && target_w == 1280 && target_h == 1024, "one target at the window's lines");
 }
 
+/* Edge smoothing draws the world into a target of its own at any lines, and only the composite smooths. */
+static void edges_smooth_on_the_way_over(MoTechCvarRegistry *cvars) {
+    Test_Check(motech_cvar_set(cvars, "r_renderLines", "0") == MOTECH_OK, "the window's lines");
+    match_frame(1280, 720);
+    Test_Check(world_w == 0, "no smoothing needs no world target");
+    Test_Check(motech_cvar_set(cvars, "r_aaMethod", "fxaa") == MOTECH_OK, "edge smoothing");
+    match_frame(1280, 720);
+    shows(1280, 720, 1280, 720);
+    Test_Check(seen[1].combiner == R_COMBINER_FXAA &&
+                   seen[1].filter == R_FILTER_LINEAR,
+               "the composite smooths and reads between the pixels");
+    Test_Check(R_FrameReplay(1280, 720) == MOTECH_OK, "a replay begins");
+    menu_quad(1280.0f, 720.0f);
+    Test_Check(R_RendererApi()->end_frame(nullptr) == MOTECH_OK, "a replay presents");
+    shows(1280, 720, 1280, 720);
+    Test_Check(motech_cvar_set(cvars, "r_renderLines", "240") == MOTECH_OK, "240 lines");
+    match_frame(1280, 720);
+    shows(1280, 720, 427, 240);
+    Test_Check(seen[1].combiner == R_COMBINER_FXAA, "fixed lines smooth too");
+    Test_Check(motech_cvar_set(cvars, "r_aaMethod", "0") == MOTECH_OK, "smoothing off");
+    match_frame(1280, 720);
+    Test_Check(seen[1].combiner == R_COMBINER_MODULATE, "off, the composite only copies");
+}
+
 static void a_menu_alone_has_no_world_target(MoTechCvarRegistry *cvars) {
     const MoTechRendererApi *api = R_RendererApi();
     Test_Check(motech_cvar_set(cvars, "r_renderLines", "240") == MOTECH_OK, "240 lines");
@@ -205,12 +232,13 @@ int main(void) {
     Sys_EngineBind(engine);
     MoTechCvarRegistry *cvars = motech_engine_cvars(engine);
     static const char *const names[] = {"r_renderLines", "r_aaMethod", "r_msaa", "r_renderScaleSmooth"};
-    static const char *const defaults[] = {"0", "msaa", "0", "0"};
+    static const char *const defaults[] = {"0", "0", "0", "0"};
     for (size_t i = 0; i < sizeof names / sizeof names[0]; ++i)
         Test_Check(motech_cvar_register(cvars, names[i], defaults[i], 0) != nullptr, "a cvar");
     Test_Check(R_PluginBind(&platform, false) == MOTECH_OK, "the platform binds");
 
     lines_and_window_change_live(cvars);
+    edges_smooth_on_the_way_over(cvars);
     a_menu_alone_has_no_world_target(cvars);
     hud_keeps_its_place();
 

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Player Options reached by its rows from the main menu's Options page and from the Pause Menu, through the real registry, the
+# Controls reached by its rows from the main menu's Options page and from the Pause Menu, through the real registry, the
 # real router and the real slice handlers, on the real Input plugin over a memory file system. It needs no window, no device
 # and no cartridge.
 if(NOT TARGET rw_engine)

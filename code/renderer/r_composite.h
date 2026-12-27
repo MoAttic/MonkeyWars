@@ -19,9 +19,10 @@ typedef struct R_Composite {
 
 /* Stages source, whose passes are laid out for a width by height target. A mesh pass that is neither ui nor overlay is
  * world, and so is a ui pass drawn under a later world pass. A pass with no mesh stays with the world and, when it clears
- * depth, clears it for the UI passes too. The staged passes borrow the arrays of source. Returns MOTECH_OK,
+ * depth, clears it for the UI passes too. The staged passes borrow the arrays of source. fxaa smooths
+ * the edges of the world picture on the way over. Returns MOTECH_OK,
  * MOTECH_ERR_NOT_FOUND for a frame with no world, MOTECH_ERR_NOMEM, or MOTECH_ERR_CONTRACT for a refused pass. */
-int R_CompositeStage(R_Composite *composite, const R_CommandList *source, uint32_t width, uint32_t height);
+int R_CompositeStage(R_Composite *composite, const R_CommandList *source, uint32_t width, uint32_t height, bool fxaa);
 /* Releases the arrays and leaves the composite zeroed. */
 void R_CompositeFree(R_Composite *composite);
 

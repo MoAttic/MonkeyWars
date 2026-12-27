@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The gamepad rules of an automatic run over faked SDL pads: a real controller is never opened, at the scan, at hotplug or
- * from Select Players, no seat vibrates whatever the saved rows say, and a vibration test names one virtual pad. */
+ * from Controllers, no seat vibrates whatever the saved rows say, and a vibration test names one virtual pad. */
 #include <SDL3/SDL_events.h>
 #include <SDL3/SDL_gamepad.h>
 #include <SDL3/SDL_init.h>
@@ -287,7 +287,7 @@ int main(void)
     added.gdevice.type = SDL_EVENT_GAMEPAD_ADDED;
     added.gdevice.which = FIRST_ID + REAL;
     IN_SdlEvent(&added);
-    /* The virtual pads sit on seats 0 to 2. Select Players finds nothing else to plug in or turn to. */
+    /* The virtual pads sit on seats 0 to 2. Controllers finds nothing else to plug in or turn to. */
     TEST_CHECK(IN_SdlSeatPlug(3, true) == MOTECH_ERR_NOT_FOUND);
     for (int turn = 0; turn < 2 * PADS; ++turn)
         TEST_CHECK(IN_SdlSeatTurn(0, 1) == MOTECH_OK);

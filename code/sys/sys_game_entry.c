@@ -85,6 +85,7 @@
 #include "sys_process.h"
 #include "sys_profiler.h"
 #include "sys_public.h"
+#include "ui/binding_menu.h"
 #include "ui/mwui_theme.h"
 #include "ui/name_entry.h"
 #include "ui/screens/expansions_screen.h"
@@ -1080,11 +1081,6 @@ static bool live_display(void *user, const SysDisplay *want, SysDisplay *got, ch
     return Sys_FrameDisplayApply(want, got, error, capacity);
 }
 
-static void live_scale_smooth(void *user, bool smooth) {
-    (void)user;
-    Sys_SetWorldSmooth(smooth);
-}
-
 static bool live_presentation(void *user, const SysPresentation *want, SysPresentation *got, char *error,
                               size_t capacity) {
     (void)user;
@@ -1104,7 +1100,7 @@ static bool live_brightness(void *user, int percent, char *error, size_t capacit
 static bool live_texture_filter(void *user, int mode, char *error, size_t capacity) {
     (void)user;
     Sys_TextureFilter filter;
-    /* r_textureFilter has the numbers of options_rows.c: 0 = N64 3-Point, 1 = Smooth (Bilinear), 2 = Sharp (Nearest). */
+    /* r_textureFilter has the numbers of options_rows.c: 0 = N64 3-Point, 1 = Bilinear, 2 = Nearest. */
     switch (mode) {
     case 0:
         filter = SYS_TEXTURE_FILTER_THREE_POINT;
@@ -1165,13 +1161,15 @@ static void live_fog(void *user, int level) {
 
 static void live_fov(void *user, int player, int degrees) {
     (void)user;
+    /* The lens of the cartridge is the camera's own, which 0 leaves untouched. */
+    const int lens = degrees == SYS_FOV_N64 ? 0 : degrees;
     if (player < 0)
-        Camera_SetFov(degrees);
+        Camera_SetFov(lens);
     else
-        Camera_SetPlayerFov(player, degrees);
+        Camera_SetPlayerFov(player, lens);
 }
 
-/** An audio setting could not go live: it is shown on the expansions screen as well as on stderr. */
+/** An audio setting could not go live: it is shown on the Mods page as well as on stderr. */
 static void audio_refused(void *user, const char *id, const char *text, int status) {
     (void)user;
     (void)fprintf(stderr, "audio: %s \"%s\" refused: %s\n", id, text, motech_status_name(status));
@@ -1195,7 +1193,7 @@ static void live_textures_dirty(void *user) {
 }
 
 /**
- * The reconcile call of the top of the frame. A refusal is shown on the expansions screen as well as on stderr.
+ * The reconcile call of the top of the frame. A refusal is shown on the Mods page as well as on stderr.
  *
  * @return MOTECH_OK, or MOTECH_ERR_UNSUPPORTED when a rollback was refused too and the live state is unknown.
  */
@@ -1234,7 +1232,6 @@ static bool live_start(void) {
                                       .backend = live_backend,
                                       .monitor = live_monitor,
                                       .display = live_display,
-                                      .scale_smooth = live_scale_smooth,
                                       .presentation = live_presentation,
                                       .brightness = live_brightness,
                                       .texture_filter = live_texture_filter,
@@ -1253,6 +1250,7 @@ static bool live_start(void) {
     (void)SysLive_SetGood(&live, SYS_CVAR_ADAPTER, "auto");
     (void)SysLive_SetGood(&live, "r_brightness", "50");
     (void)SysLive_SetGood(&live, "r_textureFilter", "0");
+    (void)SysLive_SetGood(&live, "r_aaMethod", "0");
     (void)SysLive_SetGood(&live, "r_msaa", "0");
     SysLive_MarkDirty(&live, SYS_LIVE_GRAPHICS);
     const char *renderer = Sys_CvarText(cvars, SYS_CVAR_RENDERER);
@@ -1277,23 +1275,6 @@ static const char *path_leaf(const char *path) {
 
 static void expansions_query(void *ctx, ExpansionsStatus *out) {
     (void)ctx;
-    char editions[16][64];
-    const size_t n = Pack_MountedEditions(vfs, editions, 16);
-    for (size_t i = 0; i < n && i < 16; ++i) {
-        if (!strcmp(editions[i], "us-rev1"))
-            out->has_us_rev1 = true;
-        else if (!strcmp(editions[i], "us"))
-            out->has_us = true;
-        else if (!strcmp(editions[i], "eu"))
-            out->has_eu = true;
-        else if (!strcmp(editions[i], "eu-x"))
-            out->has_eu_x = true;
-        else if (!strcmp(editions[i], "de"))
-            out->has_de = true;
-        else
-            out->extra_pk3_count++;
-    }
-    out->override_files = Pack_OverrideFileCount(user_dir, inst_game.game_id);
     (void)snprintf(out->active_mod, sizeof out->active_mod, "%s", active_fs_game);
     const char *cur_name = Mods_Name(Mods_Current());
     const char *label;
@@ -1642,7 +1623,8 @@ static int bind_assets(void) {
                            .cheat_is_locked = Cheat_Locked,
                            .outputs = options_outputs,
                            .credits_line = Credits_Line,
-                           .audio = S_Options};
+                           .audio = S_Options,
+                           .controls_reset = UI_ControlsReset};
     status = Options_Bind(&options);
     if (status != MOTECH_OK) {
         (void)fprintf(stderr, "plugins: the options rows were refused: %s\n", motech_status_name(status));

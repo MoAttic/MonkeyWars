@@ -148,6 +148,10 @@ static void test_filters(void) {
     check(Sys_DrawFilter(false, R_FILTER_NEAREST, true) == R_FILTER_NEAREST, "a plain draw keeps its filter");
     check(Sys_DrawFilter(true, R_FILTER_NEAREST, true) == R_FILTER_LINEAR, "a smooth composite is linear");
     check(Sys_DrawFilter(true, R_FILTER_LINEAR, false) == R_FILTER_NEAREST, "a hard composite is nearest");
+    check(Sys_DrawHard(true, 0.0f, false) == 1.0f && Sys_DrawHard(true, 0.0f, true) == 0.0f,
+          "a smoothed composite keeps its squares while the world is hard");
+    check(Sys_DrawHard(false, 1.0f, true) == 1.0f && Sys_DrawHard(false, 0.0f, false) == 0.0f,
+          "any other draw keeps its three point mark");
     Sys_SetWorldSmooth(false);
     check(!Sys_GetWorldSmooth(), "world smooth off is read back");
     Sys_SetWorldSmooth(true);

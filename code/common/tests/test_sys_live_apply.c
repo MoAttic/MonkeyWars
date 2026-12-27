@@ -22,7 +22,6 @@ typedef struct Platform {
     char renderer[16], adapter[64];
     unsigned monitor;
     SysDisplay display;
-    bool smooth;
     SysPresentation presentation;
     int brightness, filter;
     unsigned msaa;
@@ -91,10 +90,6 @@ static bool p_display(void *user, const SysDisplay *want, SysDisplay *got, char 
     p->display = *want;
     *got = *want;
     return true;
-}
-
-static void p_smooth(void *user, bool smooth) {
-    ((Platform *)user)->smooth = smooth;
 }
 
 static bool p_presentation(void *user, const SysPresentation *want, SysPresentation *got, char *error, size_t capacity) {
@@ -179,7 +174,6 @@ static SysLivePlatform table(Platform *p) {
                              .backend = p_backend,
                              .monitor = p_monitor,
                              .display = p_display,
-                             .scale_smooth = p_smooth,
                              .presentation = p_presentation,
                              .brightness = p_brightness,
                              .texture_filter = p_filter,
@@ -224,12 +218,11 @@ static void test_display_live(void) {
     set(&rig, "r_windowHeight", "720");
     set(&rig, "r_aspectRatio", "2");
     set(&rig, "r_display", "1");
-    set(&rig, "r_renderScaleSmooth", "1");
     Test_Check(SysLive_Reconcile(&rig.live) == 0, "applies");
     Test_Check(rig.platform.display.mode == 0 && rig.platform.display.width == 1280 &&
                    rig.platform.display.height == 720 && rig.platform.display.aspect_ratio == 2,
                "the window mode, size and aspect reached the platform");
-    Test_Check(rig.platform.monitor == 1 && rig.platform.smooth, "the monitor and the output filter reached the platform");
+    Test_Check(rig.platform.monitor == 1, "the monitor reached the platform");
     Test_Check(rig.platform.backend_swaps == 0 && rig.platform.drains == 1, "only the display work ran, in place");
     rig_close(&rig);
 }
@@ -291,6 +284,7 @@ static void test_graphics_live(void) {
     rig_open(&rig);
     set(&rig, "r_brightness", "70");
     set(&rig, "r_textureFilter", "2");
+    set(&rig, "r_aaMethod", "msaa");
     set(&rig, "r_msaa", "4");
     set(&rig, "r_levelDynamicLighting", "1");
     set(&rig, "r_weaponDynamicLighting", "0");
@@ -305,15 +299,25 @@ static void test_graphics_live(void) {
     Test_Check(!rig.platform.weapon_lights && !rig.platform.prop_lights && rig.platform.light_mode == 1 &&
                    rig.platform.shadow == 3 && !rig.platform.bump,
                "the light uniforms reached the platform");
-    /* Each lighting layer switches on its own with no restart, and each shadow tier reaches the platform. */
+    /* Each lighting layer switches with no restart, and each shadow tier reaches the platform. With the light of the level off
+     * the others are off with it, whatever they hold. */
     static const char *const layers[] = {"r_levelDynamicLighting", "r_weaponDynamicLighting",
                                          "r_propDynamicLighting"};
     for (size_t on = 0; on < sizeof layers / sizeof *layers; ++on) {
         for (size_t i = 0; i < sizeof layers / sizeof *layers; ++i)
             set(&rig, layers[i], i == on ? "1" : "0");
         Test_Check(SysLive_Reconcile(&rig.live) == 0 && rig.platform.light_mode == (on == 0) &&
-                       rig.platform.weapon_lights == (on == 1) && rig.platform.prop_lights == (on == 2),
+                       !rig.platform.weapon_lights &&
+                       !rig.platform.prop_lights && rig.platform.shadow == (on == 0 ? 3 : 0),
                    layers[on]);
+    }
+    set(&rig, "r_levelDynamicLighting", "1");
+    for (int both = 1; both >= 0; --both) {
+        set(&rig, "r_weaponDynamicLighting", both ? "1" : "0");
+        set(&rig, "r_propDynamicLighting", both ? "0" : "1");
+        Test_Check(SysLive_Reconcile(&rig.live) == 0 && rig.platform.weapon_lights == (both == 1) &&
+                       rig.platform.prop_lights == (both == 0),
+                   "the weapon and prop lights switch apart while the light is on");
     }
     for (int tier = 0; tier <= 3; ++tier) {
         char value[4];
@@ -324,6 +328,14 @@ static void test_graphics_live(void) {
     Test_Check(rig.platform.fov_all == 95 && rig.platform.fov_player[0] == 95 && rig.platform.fov_player[1] == 80 &&
                    rig.platform.fov_player[2] == 95,
                "the field of view and the player override reached the platform");
+    static const char *const unsampled[] = {"0", "fxaa", "ssaa"};
+    for (size_t i = 0; i < sizeof unsampled / sizeof *unsampled; ++i) {
+        set(&rig, "r_aaMethod", "msaa");
+        Test_Check(SysLive_Reconcile(&rig.live) == 0 && rig.platform.msaa == 4, "msaa draws its samples");
+        set(&rig, "r_aaMethod", unsampled[i]);
+        Test_Check(SysLive_Reconcile(&rig.live) == 0 && rig.platform.msaa == 1, "any other method asks for one sample");
+    }
+    set(&rig, "r_aaMethod", "msaa");
     set(&rig, "r_msaa", "0");
     Test_Check(SysLive_Reconcile(&rig.live) == 0 && rig.platform.msaa == 1, "msaa 0 is one sample, off");
     /* Every seat of the contract has its own field of view, up to the last. */
@@ -347,7 +359,7 @@ static void test_fog_live(void) {
     Test_Check(fog && !strcmp(fog->string, "0"), "r_fog defaults to 0, Off");
     Test_Check(SysLive_Reconcile(&rig.live) == 0 && rig.platform.fog_level == -1, "an unchanged r_fog applies nothing");
     set(&rig, "r_fog", "1");
-    Test_Check(SysLive_Reconcile(&rig.live) == 0 && rig.platform.fog_level == 1, "r_fog 1 turns the fog On live");
+    Test_Check(SysLive_Reconcile(&rig.live) == 0 && rig.platform.fog_level == 1, "r_fog 1 turns the original fog on live");
     set(&rig, "r_fog", "2");
     Test_Check(SysLive_Reconcile(&rig.live) == 0 && rig.platform.fog_level == 2, "r_fog 2 turns Volumetric on live");
     set(&rig, "r_fog", "0");
@@ -355,7 +367,7 @@ static void test_fog_live(void) {
     Test_Check(rig.platform.backend_swaps == 0 && rig.platform.drains == 0, "a fog change restarts nothing");
     Test_Check(motech_cvar_set(rig.cvars, "r_fog", "3") != MOTECH_OK && motech_cvar_set(rig.cvars, "r_fog", "-1") != MOTECH_OK &&
                    !strcmp(motech_cvar_find(rig.cvars, "r_fog")->string, "0"),
-               "a fog level outside Off, On and Volumetric is refused");
+               "a fog level outside Off, Original and Volumetric is refused");
     rig_close(&rig);
 }
 
@@ -363,6 +375,7 @@ static void test_backend_live(void) {
     Rig rig;
     rig_open(&rig);
     set(&rig, "r_brightness", "70");
+    set(&rig, "r_aaMethod", "msaa");
     set(&rig, "r_msaa", "2");
     Test_Check(SysLive_Reconcile(&rig.live) == 0 && rig.platform.msaa == 2, "graphics first");
     const int dirty_before = rig.platform.texture_dirty;
@@ -417,6 +430,7 @@ static void test_mods_live(void) {
 static void test_refusals_roll_back(void) {
     Rig rig;
     rig_open(&rig);
+    set(&rig, "r_aaMethod", "msaa");
     set(&rig, "r_msaa", "2");
     set(&rig, "r_fullscreen", "0");
     Test_Check(SysLive_Reconcile(&rig.live) == 0, "a working configuration");
@@ -433,7 +447,9 @@ static void test_refusals_roll_back(void) {
     rig.platform.refuse_display_width = 3840;
     set(&rig, "r_windowWidth", "3840");
     set(&rig, "r_windowHeight", "2160");
+    set(&rig, "r_renderScaleSmooth", "1");
     Test_Check(SysLive_Reconcile(&rig.live) == 1, "the display mode is refused");
+    Test_Check(!strcmp(Sys_CvarText(rig.cvars, "r_renderScaleSmooth"), "1"), "the blur stays on through a refused window");
     Test_Check(!strcmp(rig.live.refusals[0].error, "display windowed 3840x2160: the device cannot make a "
                                                    "3840x2160 render target with 2 samples"),
                "the exact display refusal");

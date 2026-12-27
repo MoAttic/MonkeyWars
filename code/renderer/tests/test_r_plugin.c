@@ -859,6 +859,7 @@ static void picture_settings(bool smp) {
     Test_Check(smooth_set == 1 && samples_calls == 0, "the blur changes no other setting");
 
     /* A level under msaa is the platform's: the live settings hold it, the size stays. */
+    set_cvar(engine, "r_aaMethod", "msaa");
     set_cvar(engine, "r_msaa", "4");
     draws_at((Extent){1337, 777}, (Extent){413, 240});
     Test_Check(samples_calls == 0, "msaa leaves the samples to the live settings");
@@ -926,12 +927,12 @@ static void picture_settings(bool smp) {
     Test_Check(R_PluginBind(&sys, smp) == MOTECH_OK, "the platform binds again");
     Test_Check(half_frame(64, 48) == MOTECH_ERR_NOT_FOUND, "a missing picture cvar is named");
     static const char *const names[] = {"r_renderLines", "r_aaMethod", "r_msaa", "r_renderScaleSmooth"};
-    static const char *const good[] = {"0", "msaa", "0", "0"};
+    static const char *const good[] = {"0", "0", "0", "0"};
     static const struct {
         int setting;
         const char *value;
     } bad[] = {{0, "119"}, {0, "4321"}, {0, "-240"}, {0, "240p"}, {0, ""},  {0, "99999999999"},
-               {1, "fxaa"}, {1, ""},    {2, "3"},    {2, "16"},   {3, "2"}, {3, "on"}};
+               {1, "taa"},  {1, ""},    {2, "3"},    {2, "16"},   {3, "2"}, {3, "on"}};
     for (size_t i = 0; i < sizeof names / sizeof names[0]; ++i)
         Test_Check(motech_cvar_register(cvars, names[i], good[i], 0) != nullptr, "a bare picture cvar");
     before = atomic_load(&rendered);

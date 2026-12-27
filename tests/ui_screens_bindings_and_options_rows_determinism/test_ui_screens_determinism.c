@@ -140,7 +140,8 @@ static void bind_rows(void) {
                            .cheat_is_locked = cheat_is_locked,
                            .outputs = outputs,
                            .credits_line = credits_line,
-                           .audio = test_audio_table};
+                           .audio = test_audio_table,
+                                .controls_reset = UI_ControlsReset};
     TEST_CHECK(Options_Bind(&binding) == MOTECH_OK);
 }
 
@@ -310,12 +311,12 @@ static void clamp_choice(const OptRow *row) {
     const int count = label_count(row);
     TEST_CHECK(count > 1);
     TEST_CHECK(Options_RowSetLevel(row, 0.0f) == MOTECH_OK && Options_RowIndex(row) == 0);
-    /* A list goes around its ends, a bar stops there. */
-    TEST_CHECK(Options_RowAdjust(row, -1) == MOTECH_OK && Options_RowIndex(row) == (row->bar ? 0 : count - 1));
-    TEST_CHECK(row->bar || (Options_RowAdjust(row, 1) == MOTECH_OK && Options_RowIndex(row) == 0));
+    /* A list goes around its ends. */
+    TEST_CHECK(Options_RowAdjust(row, -1) == MOTECH_OK && Options_RowIndex(row) == count - 1);
+    TEST_CHECK(Options_RowAdjust(row, 1) == MOTECH_OK && Options_RowIndex(row) == 0);
     for (int i = 1; i <= count; ++i) {
         char text[OPT_VALUE_BYTES];
-        const int want = row->bar && i == count ? count - 1 : i % count;
+        const int want = i % count;
         TEST_CHECK(Options_RowAdjust(row, 1) == MOTECH_OK && Options_RowIndex(row) == want);
         TEST_CHECK(Options_RowValue(row, text, sizeof text) == MOTECH_OK && !strcmp(text, row->labels[want]));
     }
@@ -333,8 +334,15 @@ static void rows_clamping(void) {
             const float bad[] = {-0.001f, 1.001f, NAN, INFINITY, -INFINITY};
             for (size_t b = 0; b < sizeof bad / sizeof bad[0]; ++b)
                 TEST_CHECK(Options_RowSetLevel(row, bad[b]) == MOTECH_ERR_INVALID);
-            if (row->preset)
+            if (row->kind == OPT_ROW_PRESET)
                 continue;
+            /* A row that hangs on another setting turns while that one is on. */
+            if (row->needs == OPT_NEEDS_LIGHTING)
+                cvar_put("r_levelDynamicLighting", "1");
+            if (row->needs == OPT_NEEDS_SAMPLES) {
+                cvar_put("r_aaMethod", "msaa");
+                cvar_put("r_msaa", "2");
+            }
             if (row->kind == OPT_ROW_RANGE) {
                 clamp_range(row);
                 ++ranges;
@@ -359,7 +367,7 @@ static void rows_clamping(void) {
             }
         }
     }
-    TEST_CHECK(ranges >= 2 && levels >= 8 && outputs_seen == 5 && choices >= 20 && cheats == 8);
+    TEST_CHECK(ranges >= 2 && levels == 4 && outputs_seen == 5 && choices >= 20 && cheats == 4);
 }
 
 static void rows_visibility(void) {
@@ -380,7 +388,7 @@ static void rows_visibility(void) {
             const MwuiNode *root = Options_PageBuild(page, &focus);
             TEST_CHECK(root && focus == OPT_TAB_ID &&
                        !strcmp(root->children[0].text_key, page->tabs[tab]));
-            int shown = page->back_gap > 0.0f ? 2 : 1; /* the tabs, and the room above GO BACK where a page has it */
+            int shown = page->back_gap > 0.0f ? 2 : 1; /* the tabs, and the room above BACK where a page has it */
             for (int i = 0; i < page->count; ++i)
                 shown += page->rows[i].section < 0 || page->rows[i].section == tab;
             TEST_CHECK(root->child_count == shown);
@@ -427,7 +435,7 @@ static void rows_visibility(void) {
     for (s_locked_cheats = 0; s_locked_cheats <= 4; ++s_locked_cheats) {
         int focus = 0;
         const MwuiNode *root = Options_PageBuild(cheats, &focus);
-        TEST_CHECK(focus == cheats->count); /* opens on GO BACK */
+        TEST_CHECK(focus == cheats->count); /* opens on BACK */
         for (int i = 0; i < 4; ++i)
             TEST_CHECK(find(root, i + 1)->disabled == (i < s_locked_cheats));
     }
@@ -446,7 +454,7 @@ static size_t saved(char *out, size_t capacity) {
 
 static void rows_apply_revert(void) {
     static char first[65536], second[65536], third[65536];
-    const OptRow *gamma = row_on(4, "r_brightness", nullptr);
+    const OptRow *gamma = row_on(PAGE_VIDEO, "r_brightness", nullptr);
     const size_t a = saved(first, sizeof first);
     TEST_CHECK(Options_RowAdjust(gamma, 1) == MOTECH_OK &&
                !strcmp(cvar_text("r_brightness"), "55"));
@@ -455,11 +463,11 @@ static void rows_apply_revert(void) {
     TEST_CHECK(Options_RowAdjust(gamma, -1) == MOTECH_OK);
     TEST_CHECK(saved(third, sizeof third) == a && !memcmp(first, third, a));
 
-    const OptPage *video = Options_PageFind(PAGE_VIDEO);
+    const OptPage *reset = Options_PageFind(OPT_PAGE_N64_RESET);
     const OptRow *preset = nullptr;
-    for (int i = 0; i < video->count; ++i)
-        if (video->rows[i].preset)
-            preset = &video->rows[i];
+    for (int i = 0; i < reset->count; ++i)
+        if (reset->rows[i].kind == OPT_ROW_PRESET)
+            preset = &reset->rows[i];
     TEST_CHECK(preset && Options_RowSetLevel(preset, 0.0f) == MOTECH_ERR_INVALID);
     TEST_CHECK(Options_RowAdjust(preset, 1) == MOTECH_OK);
     for (const OptPresetValue *at = preset->preset; at->cvar; ++at)
@@ -481,7 +489,8 @@ static void rows_apply_revert(void) {
                                 .cheat_is_locked = cheat_is_locked,
                                 .outputs = outputs,
                                 .credits_line = credits_line,
-                                .audio = test_audio_table};
+                                .audio = test_audio_table,
+                                .controls_reset = UI_ControlsReset};
     TEST_CHECK(Options_Bind(&binding) == MOTECH_OK);
     TEST_CHECK(Options_RowAdjust(preset, 1) == MOTECH_ERR_NOT_FOUND);
     TEST_CHECK(!strcmp(motech_cvar_find(partial, "r_renderLines")->string, "0"));
@@ -505,16 +514,17 @@ static void rows_unreadable(void) {
         TEST_CHECK(Options_RowValue(sound, text, sizeof text) == MOTECH_OK &&
                    !strcmp(text, "50%"));
     }
-    /* With no audio open the row is greyed and takes nothing. */
+    /* With no audio open the row turns the saved volume by the same steps. */
     MoTechAudioOptions *table = s_test_table;
     s_test_table = nullptr;
-    TEST_CHECK(Options_RowAdjust(sound, 1) == MOTECH_ERR_UNSUPPORTED &&
-               Options_RowSetLevel(sound, 1.0f) == MOTECH_ERR_UNSUPPORTED &&
-               Options_RowLevel(sound) == 0.0f);
+    TEST_CHECK(Options_RowAdjust(sound, 1) == MOTECH_OK && !strcmp(cvar_text(MOTECH_CVAR_S_VOLUME), "0.55") &&
+               Options_RowSetLevel(sound, 1.0f) == MOTECH_OK && Options_RowLevel(sound) == 1.0f &&
+               Options_RowAdjust(sound, 1) == MOTECH_OK && !strcmp(cvar_text(MOTECH_CVAR_S_VOLUME), "1") &&
+               Options_RowSetLevel(sound, 0.5f) == MOTECH_OK);
     s_test_table = table;
     TEST_CHECK(!strcmp(cvar_text(MOTECH_CVAR_S_VOLUME), "0.5"));
     /* The whole number cvars refuse junk before a row can read it. */
-    const OptRow *gamma = row_on(4, "r_brightness", nullptr);
+    const OptRow *gamma = row_on(PAGE_VIDEO, "r_brightness", nullptr);
     static const char *const refused[] = {"", "101", "-1", "050", "9223372036854775807", "5.5"};
     for (size_t i = 0; i < sizeof refused / sizeof refused[0]; ++i)
         TEST_CHECK(motech_cvar_set(cvars(), gamma->cvar, refused[i]) != MOTECH_OK);
@@ -645,11 +655,11 @@ static void bind_pages(void) {
 
     /* Every seat in turn on the pages that offer all four, both ways round. */
     for (int i = 1; i <= IN_PLAYERS; ++i) {
-        Players_PlayerTurn(PLAYERS_SCREEN_DEVICES, 1);
+        Players_PlayerTurn(PLAYERS_SCREEN_GAMEPAD, 1);
         TEST_CHECK(Players_Player() == i % IN_PLAYERS);
     }
     for (int i = IN_PLAYERS - 1; i >= 0; --i) {
-        Players_PlayerTurn(PLAYERS_SCREEN_DEVICES, -1);
+        Players_PlayerTurn(PLAYERS_SCREEN_GAMEPAD, -1);
         TEST_CHECK(Players_Player() == i);
     }
     Players_PlayerTurn(PLAYERS_SCREEN_BINDINGS, 1);
@@ -659,8 +669,6 @@ static void bind_pages(void) {
     for (int i = 1; i <= IN_PLAYERS; ++i) {
         Players_PlayerTurn(PLAYERS_SCREEN_BINDINGS, 1);
         TEST_CHECK(Players_Player() == i % IN_PLAYERS);
-        TEST_CHECK(Players_Player() == 0 ? Players_Device() == PLAYERS_DEVICE_KEYBOARD
-                                         : Players_Device() == PLAYERS_DEVICE_PAD);
     }
 }
 
@@ -753,14 +761,14 @@ static void dialog_churn(void) {
     answered(PAUSE_SCREEN_ROOT, PAUSE_ROW_RESUME);
 
     static const int stack[] = {
-        PAUSE_SCREEN_COMPACT, PAUSE_SCREEN_MATCH, PAUSE_SCREEN_RULES, PAUSE_SCREEN_QUIT,
-        PAUSE_SCREEN_SKIP,    PAGE_OPTIONS,       PAGE_VIDEO};
+        PAUSE_SCREEN_MATCH, PAUSE_SCREEN_RULES, PAUSE_SCREEN_QUIT, PAUSE_SCREEN_SKIP,
+        PAGE_OPTIONS,       PAGE_SOUND,         PAGE_VIDEO};
     for (size_t i = 0; i < sizeof stack / sizeof stack[0]; ++i)
         TEST_CHECK(UI_ScreenOpen(stack[i]) == MOTECH_OK);
     TEST_CHECK(UI_ScreenOpen(PAGE_CHEATS) == MOTECH_ERR_NOMEM &&
                UI_ScreenTop(UI_LAYER_MENU) == PAGE_VIDEO);
-    TEST_CHECK(UI_ScreenOpen(PAUSE_SCREEN_COMPACT) == MOTECH_OK &&
-               UI_ScreenTop(UI_LAYER_MENU) == PAUSE_SCREEN_COMPACT);
+    TEST_CHECK(UI_ScreenOpen(PAUSE_SCREEN_MATCH) == MOTECH_OK &&
+               UI_ScreenTop(UI_LAYER_MENU) == PAUSE_SCREEN_MATCH);
     TEST_CHECK(UI_ScreenOpen(-7) == MOTECH_ERR_NOT_FOUND);
     UI_ScreenReset();
     TEST_CHECK(s_opened == s_closed && UI_ScreenTop(UI_LAYER_MENU) == -1);

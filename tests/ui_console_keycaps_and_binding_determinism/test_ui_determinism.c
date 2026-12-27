@@ -1193,7 +1193,7 @@ static void run_screens(void) {
     MoTechVfs *vfs = picture_vfs();
     Test_Check(UI_ScreenBind(assets, vfs) == MOTECH_OK, "the screens bind their pictures");
     size_t turn = 0;
-    for (int owner = -1; owner <= 20040; owner = owner == 40 ? 20000 : owner + 1) {
+    for (int owner = -1; owner <= 20046; owner = owner == 40 ? 20000 : owner + 1) {
         UI_ScreenReset();
         poison_stack();
         const int status = UI_ScreenOpen(owner);
@@ -1323,7 +1323,7 @@ static const Scenario k_scenarios[] = {
     {"text", run_text, 1000, 0},        {"console", run_console, 200, 0},
     {"scene", run_scene, 2000, 0},      {"rates", run_rates, 2000, 0},
     {"steel", run_steel, 40, 0},        {"binding", run_binding, 0, 0},
-    {"screens", run_screens, 1000, 50},
+    {"screens", run_screens, 1000, 48},
 };
 
 /* The file of what one run of a scenario answered. */
@@ -1357,6 +1357,9 @@ static void check_runs(const Scenario *scenario, const char *folder) {
     }
 }
 
+/** Stands in for the reset of the binds and the input tuning. */
+static bool controls_reset(void) { return true; }
+
 /* Builds the engine, the input plugin, the options and the screens every run starts from. */
 static void set_up(void) {
     MoTechEngine *engine = InTest_Engine();
@@ -1371,7 +1374,8 @@ static void set_up(void) {
                                  .cheat_is_locked = no_cheat,
                                  .outputs = no_outputs,
                                  .credits_line = no_credits,
-                                 .audio = test_audio_table};
+                                 .audio = test_audio_table,
+                                 .controls_reset = controls_reset};
     Test_Check(test_audio_table_open(motech_engine_cvars(engine)) == MOTECH_OK,
                "the audio options table opens");
     binding.cvars = motech_engine_cvars(engine);

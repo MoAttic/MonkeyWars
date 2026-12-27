@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /*
- * A rebuild of the compact options page, the match menu, the rule toggles or the player count page
+ * A rebuild of the match menu, the rule toggles or the player count page
  * keeps the row under the cursor. The default row is taken only when there is no cursor yet or its
  * row is not one the cursor can stand on.
  */
@@ -110,11 +110,6 @@ static void keeps(int owner, int first, int last, int fallback) {
                "the id after the last row gives the default row");
 }
 
-/** The compact options page keeps the cursor on every row. */
-static void compact(void) {
-    keeps(PAUSE_SCREEN_COMPACT, PAUSE_ROW_BLOOD, PAUSE_ROW_COMPACT_BACK, PAUSE_ROW_BLOOD);
-}
-
 /** The match menu keeps the cursor, and a greyed row is not one the cursor can stand on. */
 static void match(void) {
     keeps(PAUSE_SCREEN_MATCH, PAUSE_ROW_LAPS, PAUSE_ROW_MATCH_BACK, PAUSE_ROW_MATCH_START);
@@ -151,7 +146,7 @@ int main(int argc, char **argv) {
     static const struct {
         const char *name;
         void (*run)(void);
-    } cases[] = {{"compact", compact}, {"match", match}, {"rules", rules}, {"players", players}};
+    } cases[] = {{"match", match}, {"rules", rules}, {"players", players}};
     Test_Check(argc == 2, "one case is named");
     UI_ScreensPause();
     UI_ScreensMatch();

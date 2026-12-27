@@ -1,9 +1,10 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The shared page state and node ids of the Player Options pages.
+ * @module The shared page state and node ids of the Controls pages.
  *
- * Player Options opens Select Players, Game Bindings and Input Devices, and Game Bindings opens the reset confirmation. The page state names the player, the bindings tab, the device and the running capture, and the game side
- * action handler reads and moves it through this header.
+ * Controls opens Controllers, Key Bindings, Mouse and Keyboard and Gamepad, and Key Bindings opens the reset confirmation. The
+ * page state names the player, the bindings tab, the device and the running capture, and the game side action handler reads and
+ * moves it through this header.
  */
 #ifndef UI_SCREENS_PLAYERS_STATE_H
 #define UI_SCREENS_PLAYERS_STATE_H
@@ -22,7 +23,8 @@ enum {
     PLAYERS_SCREEN_BINDINGS = 20003,
     PLAYERS_SCREEN_RESET = 20013,
     PLAYERS_SCREEN_SELECT = 20022,
-    PLAYERS_SCREEN_DEVICES = 20023
+    PLAYERS_SCREEN_KEYBOARD = 20023,
+    PLAYERS_SCREEN_GAMEPAD = 20024
 };
 
 /** Node ids. Each id is unique inside one screen and nonzero for a focusable row. */
@@ -30,18 +32,18 @@ enum {
     PLAYERS_ID_PLAYER = 1,
     PLAYERS_ID_SELECT = 2,
     PLAYERS_ID_BINDINGS = 3,
-    PLAYERS_ID_DEVICES = 4,
+    PLAYERS_ID_KEYBOARD = 4,
     PLAYERS_ID_PLUGGED = 5,
     PLAYERS_ID_INPUT = 6,
     PLAYERS_ID_REFRESH = 7,
-    PLAYERS_ID_DEVICE = 8,
     PLAYERS_ID_VIBRATE = 9,
     PLAYERS_ID_TABS = 10,
     PLAYERS_ID_RESET = 11,
     PLAYERS_ID_YES = 12,
     PLAYERS_ID_NO = 13,
     PLAYERS_ID_BACK = 14,
-    PLAYERS_ID_ROW_FIRST = 100 /* row n of Input Devices is this plus n, cell s of bindings row n is this plus 2 n plus s */
+    PLAYERS_ID_GAMEPAD = 15,
+    PLAYERS_ID_ROW_FIRST = 100 /* row n of a device page is this plus n, cell s of bindings row n is this plus 2 n plus s */
 };
 
 /** The keys a bindings row shows: the primary and the secondary one. */
@@ -56,7 +58,7 @@ enum { PLAYERS_SLOTS = 2 };
 /** What a device row edits when it is no tuning cvar: the confirm button layout of the seat. */
 enum { PLAYERS_TUNE_LAYOUT = -2 };
 
-/** The device the Input Devices page shows. */
+/** The device whose settings a device page shows. */
 typedef enum PlayersDevice { PLAYERS_DEVICE_NONE, PLAYERS_DEVICE_KEYBOARD, PLAYERS_DEVICE_PAD } PlayersDevice;
 
 /**
@@ -67,7 +69,7 @@ typedef enum PlayersDevice { PLAYERS_DEVICE_NONE, PLAYERS_DEVICE_KEYBOARD, PLAYE
 const UI_ScreenDef *Players_ScreenDef(int owner);
 
 /**
- * Starts a visit of a page under Player Options: the first bindings tab and the first device show, and the players and
+ * Starts a visit of a page under Controls: the first bindings tab shows, and the players and
  * their inputs hold still while a match runs.
  * @param in_match True when a paused match stands behind the menu.
  */
@@ -80,8 +82,8 @@ void Players_PageEnter(bool in_match);
 int Players_Player(void);
 
 /**
- * Turns the player a page shows to the next one the page offers, around the ends. Select Players offers a player while the
- * one below is plugged in, Game Bindings offers the players plugged in, and the other pages offer all four.
+ * Turns the player a page shows to the next one the page offers, around the ends. Controllers offers a player while the
+ * one below is plugged in, Key Bindings offers the players plugged in, and the other pages offer all four.
  * @param owner The screen that is up.
  * @param delta Minus one or one.
  */
@@ -107,16 +109,11 @@ int Players_InputTurn(int delta);
 void Players_InputsRefresh(void);
 
 /**
- * Gives the device the Input Devices page shows for the player. It changes when the page is entered, built or turned, never
- * between, so the rows on show keep their words when a pad leaves.
+ * Gives the device whose settings show. It changes when a device page is built or its player turned, never between,
+ * so the rows on show keep their words when a pad leaves.
  * @return The device, PLAYERS_DEVICE_NONE for a player with none.
  */
 PlayersDevice Players_Device(void);
-
-/**
- * Turns the Input Devices page to the other device of a player with two.
- */
-void Players_DeviceTurn(void);
 
 /**
  * Rumbles the pad of the player once.

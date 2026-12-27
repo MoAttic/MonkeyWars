@@ -43,26 +43,20 @@ int G_MenuAction(int owner, const MwuiAction *action) {
     case 20038:
         return MOTECH_OK; /* the match start and results wipes take every press and answer none */
     case 1:
-    case 11:
     case 14:
     case 23:
     case 25:
     case 31:
     case 32:
         return G_MenuPauseAction(owner, action);
-    case 4:
-    case 6:
-    case 13:
-    case 28:
     case 20001:
     case 20002:
     case 20005:
     case 20028:
-    case 20029:
-    case 20030:
     case 20032:
     case OPT_PAGE_CREDITS:
-    case 20034:
+    case OPT_PAGE_N64:
+    case OPT_PAGE_N64_RESET:
         return G_MenuOptionsAction(owner, action);
     case EXPANSIONS_SCREEN_OWNER:
         return Expansions_Action(action);
@@ -71,6 +65,7 @@ int G_MenuAction(int owner, const MwuiAction *action) {
     case 20013:
     case 20022:
     case 20023:
+    case 20024:
         return G_MenuPlayersAction(owner, action);
     case 7:
     case 8:
@@ -111,7 +106,6 @@ static void router_note_world(void) {
     }
     switch (UI_ScreenTop(UI_LAYER_MENU)) {
     case PAUSE_SCREEN_ROOT:
-    case PAUSE_SCREEN_COMPACT:
     case PAUSE_SCREEN_MATCH:
     case PAUSE_SCREEN_RULES:
     case PAUSE_SCREEN_QUIT:

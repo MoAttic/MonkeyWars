@@ -67,6 +67,7 @@ static void test_every_cvar_owner(void) {
         {"r_vsync", SYS_LIVE_PRESENTATION},       {"r_vrr", SYS_LIVE_PRESENTATION},
         {"r_fpsUnlock", SYS_LIVE_PRESENTATION},   {"r_fpsCap", SYS_LIVE_PRESENTATION},
         {"r_brightness", SYS_LIVE_GRAPHICS},      {"r_textureFilter", SYS_LIVE_GRAPHICS},
+        {"r_aaMethod", SYS_LIVE_GRAPHICS},
         {"r_msaa", SYS_LIVE_GRAPHICS},            {"r_levelDynamicLighting", SYS_LIVE_GRAPHICS},
         {"r_weaponDynamicLighting", SYS_LIVE_GRAPHICS}, {"r_propDynamicLighting", SYS_LIVE_GRAPHICS},
         {"r_shadowQuality", SYS_LIVE_GRAPHICS},   {"r_bumpMaps", SYS_LIVE_GRAPHICS},
@@ -81,6 +82,8 @@ static void test_every_cvar_owner(void) {
     }
     SysLiveDomain none;
     Test_Check(!SysLive_DomainOf("g_language", &none), "a cvar outside the seam has no domain");
+    Test_Check(!SysLive_DomainOf("r_renderScaleSmooth", &none),
+               "the renderer reads the blur at every frame, so no refusal turns it off");
     Test_Check(!SysLive_DomainOf("s_device", &none) && !SysLive_DomainOf("s_spatial", &none),
                "the audio settings belong to the audio options table");
     Test_Check(!SysLive_DomainOf(nullptr, &none), "no name has no domain");
@@ -99,9 +102,10 @@ static void test_write_marks_domain_and_applies(void) {
         {"r_vsync", "0", SYS_LIVE_PRESENTATION},     {"r_vrr", "1", SYS_LIVE_PRESENTATION},
         {"r_fpsUnlock", "0", SYS_LIVE_PRESENTATION}, {"r_fpsCap", "120", SYS_LIVE_PRESENTATION},
         {"r_brightness", "60", SYS_LIVE_GRAPHICS},   {"r_textureFilter", "1", SYS_LIVE_GRAPHICS},
-        {"r_msaa", "4", SYS_LIVE_GRAPHICS},          {"r_levelDynamicLighting", "1", SYS_LIVE_GRAPHICS},
+        {"r_aaMethod", "msaa", SYS_LIVE_GRAPHICS},
+        {"r_msaa", "4", SYS_LIVE_GRAPHICS},          {"r_levelDynamicLighting", "0", SYS_LIVE_GRAPHICS},
         {"r_weaponDynamicLighting", "0", SYS_LIVE_GRAPHICS}, {"r_propDynamicLighting", "0", SYS_LIVE_GRAPHICS},
-        {"r_shadowQuality", "3", SYS_LIVE_GRAPHICS}, {"r_bumpMaps", "0", SYS_LIVE_GRAPHICS},
+        {"r_shadowQuality", "1", SYS_LIVE_GRAPHICS}, {"r_bumpMaps", "0", SYS_LIVE_GRAPHICS},
         {"r_fog", "2", SYS_LIVE_GRAPHICS},
         {"r_fov", "90", SYS_LIVE_GRAPHICS},          {"r_renderer", "vulkan", SYS_LIVE_BACKEND},
         {"r_adapter", "Test GPU", SYS_LIVE_BACKEND}, {"r_smp", "1", SYS_LIVE_THREADING},
@@ -134,7 +138,7 @@ static void test_same_value_is_clean(void) {
     SysLive live;
     MoTechCvarRegistry *registry;
     begin(&fake, &live, &registry);
-    Test_Check(motech_cvar_set(registry, "r_fov", "0") == MOTECH_OK, "the default again");
+    Test_Check(motech_cvar_set(registry, "r_fov", "75") == MOTECH_OK, "the default again");
     Test_Check(SysLive_Collect(&live) == 0, "a same value write dirties nothing");
     Test_Check(motech_cvar_set(registry, "r_fov", "999") == MOTECH_ERR_INVALID, "a refused write is not stored");
     Test_Check(SysLive_Collect(&live) == 0, "a refused write dirties nothing");
@@ -269,7 +273,7 @@ static void test_rollback_refused(void) {
     motech_cvar_registry_destroy(registry);
 }
 
-/** Marking a domain by hand, as the expansions screen does, applies it without a cvar write. */
+/** Marking a domain by hand, as the Mods page does, applies it without a cvar write. */
 static void test_mark_dirty(void) {
     Fake fake;
     SysLive live;
@@ -301,7 +305,7 @@ static void test_domain_lists(void) {
         }
         total += count;
     }
-    Test_Check(total == 33, "thirty three cvars are owned, one field of view per seat of the contract");
+    Test_Check(total == 41, "forty one cvars are owned, one field of view per seat of the contract");
     motech_cvar_registry_destroy(registry);
 }
 

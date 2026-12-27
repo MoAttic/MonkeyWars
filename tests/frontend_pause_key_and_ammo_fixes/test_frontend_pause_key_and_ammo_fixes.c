@@ -167,11 +167,6 @@ int Menu_ResolveMatchExitScreen(int screen) {
     return screen;
 }
 
-int G_PauseCompactAction(const MwuiAction *action) {
-    (void)action;
-    return MOTECH_OK;
-}
-
 int G_PauseMatchAction(const MwuiAction *action) {
     (void)action;
     return MOTECH_OK;

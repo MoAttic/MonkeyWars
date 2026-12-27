@@ -113,16 +113,13 @@ int main(void) {
     Test_Check(takes(registry, "g_weaponModels", "0") && takes(registry, "g_weaponModels", "1") &&
                    takes(registry, "g_weaponModels", "2") && !takes(registry, "g_weaponModels", "3"),
                "weapon models accept high (0), original (1) and low (2)");
-    int enhanced = 0;
-    Test_Check(Sys_CvarInt(registry, SYS_CVAR_ENHANCED_MENUS, &enhanced) == MOTECH_OK && enhanced == 1,
-               "the enhanced menus are on by default");
-    Test_Check(takes(registry, SYS_CVAR_ENHANCED_MENUS, "0") && !takes(registry, SYS_CVAR_ENHANCED_MENUS, "2"),
-               "the enhanced menus are a toggle");
-    static const char *const gone[] = {"r_renderScale", "com_expansionPak", "ui_smoothFilter", "g_selectBayWidth"};
+    static const char *const gone[] = {"r_renderScale", "com_expansionPak", "ui_smoothFilter", "g_selectBayWidth",
+                                       "ui_enhancedMenus"};
     for (size_t i = 0; i < sizeof gone / sizeof gone[0]; ++i)
         Test_Check(motech_cvar_find(registry, gone[i]) == nullptr, gone[i]);
-    Test_Check(takes(registry, "g_bloodColor", "2") && takes(registry, "g_bloodColor", "") && !takes(registry, "g_bloodColor", "3"),
-               "a game setting is empty or in range");
+    Test_Check(!strcmp(Sys_CvarText(registry, "g_bloodColor"), "0") && takes(registry, "g_bloodColor", "2") &&
+                   !takes(registry, "g_bloodColor", "") && !takes(registry, "g_bloodColor", "3"),
+               "the blood is red (0), green (1) or none (2) and starts red");
     int layout = -1;
     Test_Check(Sys_CvarInt(registry, "g_twoPlayerLayout", &layout) == MOTECH_OK && layout == 0 &&
                    takes(registry, "g_twoPlayerLayout", "1") && !takes(registry, "g_twoPlayerLayout", "2") &&
@@ -132,7 +129,28 @@ int main(void) {
     Test_Check(Sys_CvarInt(registry, "g_gibs", &gibs) == MOTECH_OK && gibs == 3 && takes(registry, "g_gibs", "0") &&
                    takes(registry, "g_gibs", "1") && takes(registry, "g_gibs", "2") && takes(registry, "g_gibs", "3") &&
                    !takes(registry, "g_gibs", "4") && !takes(registry, "g_gibs", "-1") && !takes(registry, "g_gibs", ""),
-               "gibs run from off (0) to high (3) and start high");
+               "gibs run from off (0) to extreme (3) and start extreme");
+    static const struct {
+        const char *name, *value;
+    } starts[] = {{"r_fog", "0"}, {"r_textureFilter", "0"}, {"r_levelDynamicLighting", "1"}, {"r_weaponDynamicLighting", "1"},
+                  {"r_propDynamicLighting", "1"}, {"r_bumpMaps", "1"}, {"r_shadowQuality", "3"}, {"r_msaa", "0"},
+                  {"r_aaMethod", "0"}, {"r_renderScaleSmooth", "0"}, {"r_fov", "75"}, {"g_threePlayerLayout", "1"},
+                  {"g_corpsefade", "10"}, {"g_footik", "0"}, {"g_flyoverRun", "0"}, {"g_fragTagBug", "0"},
+                  {"g_censoredModels", "0"}, {MOTECH_CVAR_S_SPATIAL, "1"}, {MOTECH_CVAR_S_MUTEUNFOCUSED, "1"}};
+    MoTechCvarRegistry *fresh = motech_cvar_registry_create();
+    Test_Check(Sys_CvarsRegister(fresh) == MOTECH_OK, "a fresh table registers");
+    for (size_t i = 0; i < sizeof starts / sizeof starts[0]; ++i)
+        Test_Check(!strcmp(Sys_CvarText(fresh, starts[i].name), starts[i].value), starts[i].name);
+    motech_cvar_registry_destroy(fresh);
+    /* An old config.cfg asks for 0, the scene's own lens. It is refused, so the lens of the cartridge stays. */
+    Test_Check(!takes(registry, "r_fov", "0") && !strcmp(Sys_CvarText(registry, "r_fov"), "75") &&
+                   takes(registry, "r_fov", "60") && takes(registry, "r_fov", "110") && !takes(registry, "r_fov", "59") &&
+                   !takes(registry, "r_fov", "111"),
+               "the field of view runs from 60 to 110 degrees");
+    Test_Check(takes(registry, "r_aaMethod", "fxaa") && takes(registry, "r_aaMethod", "msaa") &&
+                   takes(registry, "r_aaMethod", "ssaa") && takes(registry, "r_aaMethod", "0") &&
+                   !takes(registry, "r_aaMethod", "1"),
+               "the antialiasing is off or one of three methods");
     for (int seat = 1; seat <= COM_SEAT_MAX; ++seat) {
         char fov[24], corners[24];
         Test_Check(snprintf(fov, sizeof fov, "r_fov%d", seat) < (int)sizeof fov &&

@@ -66,8 +66,7 @@ RW_UNIFORM_BLOCK(3, 0) Material {
     vec4 tint;        /* rgb the tint colour, a the amount: a constant mix of the colour after the combiner */
     vec4 rig_sky;     /* rgb the level's light from above, w the number of level lights at the head of the light list */
     vec4 rig_fog;     /* w 0 without the rig, 2 for a self lit surface, else the sign that turns the normal outward */
-    vec4 rig_range;   /* x how much more light of shots the weapon shows, y what a body takes of its own shots, z bump maps,
-                         w the level keeps its baked light and its first light only lets bodies shade it */
+    vec4 rig_range;   /* x how much more light of shots the weapon shows, y what a body takes of its own shots, z bump maps */
     vec4 rig_ground;  /* rgb the level's light from below, w the ceiling of a lit surface */
     vec4 rig_tint;    /* rgb what is left of a sun in a shadow */
     vec4 rig_rim;     /* rgb the light on the outline of a body */
@@ -192,7 +191,7 @@ vec3 eye_from(vec3 world) {
 const float WEAPON_CEILING = 0.72;
 const float WEAPON_SHOTS = 0.35;
 /* How a lit draw takes its light. */
-const int LIT_BAKED = 0; /* it keeps its baked shade: the frame's lights add to that, and bodies hold a share of it off */
+const int LIT_BAKED = 0; /* it keeps its baked shade: the frame's lights add to that and nothing darkens it */
 const int LIT_RIG = 1;   /* a textured surface under the rig: the texture and the hue of its vertex colour, lit by all lights */
 const int LIT_SELF = 2;  /* a self lit surface under the rig: no light adds to it, and its colour may take relief */
 const int LIT_LEVEL = 3; /* a surface of a level with a light profile (motech.baked-light/1, section 4) */
@@ -204,7 +203,6 @@ struct Gathered {
     vec3 kept;   /* what bodies take of the level's shining lights on a wall */
     vec3 held;   /* what bodies take of the lamps that the bake of a wall holds */
     float dark;  /* the deepest shadow of a body on a wall */
-    float sun;   /* how much of the first light passes the bodies, on a surface that keeps its baked shade */
     float open;  /* how much of the light of the draw passes the preview itself */
 };
 /* Adds up the lights on a surface with the normal N: as own up to own_end, and as shots from shots_first on. around is the baked
@@ -214,38 +212,32 @@ struct Gathered {
  * shadows from this one loop: a device without hardware compiles the light and its shadow again for each place that calls them,
  * which took seconds for each body. */
 Gathered gather_lights(int path, int own_end, int shots_first, vec3 N, vec3 smooth_side, vec3 around) {
-    Gathered sum = Gathered(vec3(0.0), vec3(0.0), vec3(0.0), vec3(0.0), 0.0, 1.0, 1.0);
+    Gathered sum = Gathered(vec3(0.0), vec3(0.0), vec3(0.0), vec3(0.0), 0.0, 1.0);
     bool weapon = material.light_info.w > 0.5;
     bool wall = path == LIT_WALL;
     bool baked = path == LIT_BAKED;
-    /* A surface that keeps its baked shade holds the level's lights already. Bodies shade it from the first light alone, also
-     * when no light is counted for the draw. */
-    bool shaded_sun = baked && material.rig_range.w > 0.5 && !weapon && dot(N, -motech_light_at(2).xyz) > 0.0;
-    int total = path == LIT_SELF ? 0 : max(light_total(), max(own_end, wall ? shots_first : shaded_sun ? 1 : 0));
+    int total = path == LIT_SELF ? 0 : max(light_total(), max(own_end, wall ? shots_first : 0));
     int preview_row = int(material.own_direction.w);
     bool preview = material.own_diffuse.w > 0.5 && preview_row > 0 && dot(vertex_normal, material.own_direction.xyz) > 0.0;
     for (int turn = 0; turn < total + (preview ? 1 : 0); ++turn) {
         bool itself = turn == total;
         int light = itself ? preview_row - 1 : turn;
         int row = light * MOTECH_LIGHT_ROWS;
-        bool sun = shaded_sun && turn == 0 && !itself;
         bool shot = light >= shots_first && light < light_total();
-        if (!itself && baked && !shot && !sun) continue;
+        if (!itself && baked && !shot) continue;
         /* A lamp of the bake changes a wall only where a body casts from it. */
         if (!itself && !baked && !shot && light >= own_end && motech_light_at(row + 3).z < 0.5) continue;
         vec3 toward;
         vec3 reach = motech_light_reach(light, vertex_world, toward);
         bool shone = max(reach.r, max(reach.g, reach.b)) > 0.0 && dot(N, toward) > 0.0;
         /* A point that no light reaches reads no tile. */
-        if (!shone && !sun && !itself) continue;
+        if (!shone && !itself) continue;
         vec3 along = itself ? normalize(vertex_normal) : !shot && !wall && !baked ? smooth_side : N;
         float visible = motech_shadow(light, vertex_world, along);
         if (itself) {
             sum.open = visible;
             continue;
         }
-        if (sun) sum.sun = visible;
-        if (!shone || (baked && !shot)) continue;
         vec3 whole = reach * (dot(N, toward) / MOTECH_PI) * own_share(light);
         float reaches = motech_light_visibility(light);
         vec4 last = motech_light_at(row + 3);
@@ -462,7 +454,7 @@ vec3 lit_surface(int path, vec4 tex, vec3 shaded) {
             around = pickup_floor(around * exposure, N, tint) / max(exposure, 1e-6);
         }
     }
-    Gathered light = Gathered(vec3(0.0), vec3(0.0), vec3(0.0), vec3(0.0), 0.0, 1.0, 1.0);
+    Gathered light = Gathered(vec3(0.0), vec3(0.0), vec3(0.0), vec3(0.0), 0.0, 1.0);
     if (!flat_draw) {
         light = gather_lights(path, own_end, shots_first, N, smooth_side, around);
         if (material.own_diffuse.w > 0.5) shaded = relief(shaded, vertex_normal * inversesqrt(len2), light.open);
@@ -470,7 +462,6 @@ vec3 lit_surface(int path, vec4 tex, vec3 shaded) {
     if (path == LIT_SELF) return shaded;
     if (!textured) albedo = shaded;
     if (path == LIT_BAKED) {
-        shaded *= mix(0.45, 1.0, light.sun);
         /* The sum bends toward white and never reaches it, so no pool of light goes flat. */
         vec3 added = weapon ? weapon_shots(light.shots, albedo, 1.0) : motech_light_bend(albedo * light.shots, 0.9);
         return shaded + added * (vec3(1.0) - shaded);

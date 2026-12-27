@@ -216,8 +216,7 @@ typedef struct {
     uint32_t atlas_side; /* in pixels, 0 without a tile */
     float camera[3];     /* in the same space, for highlights and outlines */
     /* The first rig_count lights are the level's own. With rig_on they light a pass that has rig set, in place of its baked
-     * shade, and every other pass skips them. With body_sun the one light there is a sun that shines on nothing: it only
-     * lets bodies shade a level that keeps its baked light. */
+     * shade, and every other pass skips them. A level in its original light has none, and no body shades it. */
     size_t rig_count;
     /* The room_count lights after them are lamps whose light the baked walls hold already. They light bodies, and where a body
      * stands in the way of one, its shadow takes that lamp's light off a wall again. In the row of a level light, flags holds
@@ -237,7 +236,6 @@ typedef struct {
     float rig_fog_far;
     bool rig_on;
     bool rig_bump; /* perturb the normal from the texture's brightness */
-    bool body_sun;
     /* The R_SHADOW_* tier (r_lights.h), which sets how many texels a shadow edge reads. */
     uint32_t shadow_quality;
     bool soft; /* a shadow edge reads four texels on the Low tier too */

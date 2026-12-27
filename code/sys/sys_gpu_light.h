@@ -121,7 +121,7 @@ static inline void Sys_GpuRigUniforms(float *out, const R_LightSet *set, const R
     rig[8] = set->weapon_lift;
     rig[9] = R_SHOT_SELF_SHARE;
     rig[10] = set->rig_bump ? 1.0f : 0.0f;
-    rig[11] = set->body_sun && !pass->overlay ? 1.0f : 0.0f;
+    rig[11] = 0.0f;
     memcpy(rig + 12, set->rig_ground, sizeof set->rig_ground);
     rig[15] = set->rig_ceiling;
     memcpy(rig + 16, set->rig_shadow_tint, sizeof set->rig_shadow_tint);

@@ -794,20 +794,28 @@ static void test_rig_balance(void) {
     Test_Check(near(dark.ambient[0], 0.2f) && near(dark.ambient[2], 0.3f), "a dark level is not lifted");
 }
 
+/** A rig with one sun that casts. */
+static const R_Rig k_sunny = {.ambient = {0.2f, 0.2f, 0.2f},
+                              .lights = {{.type = R_RIG_DIRECTIONAL, .color = {1.0f, 1.0f, 1.0f}, .intensity = 1.0f,
+                                          .direction = {0.18301f, -0.96593f, 0.18301f}, .shadow = true}},
+                              .light_count = 1};
+
 /**
- * The four tiles of the Low tier go to the four bodies nearest to the eye, also when the camera is folded into the projection
+ * The eight tiles of the Low tier go to the eight bodies nearest to the eye, also when the camera is folded into the projection
  * as the game does it, and no two tiles share a place.
  */
 static void test_nearest_bodies_cast(void) {
-    enum { BODIES = 5, TILES = 4 };
+    enum { BODIES = 9, TILES = 8 };
     Fixture f;
     fixture_init(&f);
     const R_ModelHandle model = R_ModelRegister(&f.model);
-    /* An eye at 4000, 0, 10 that looks along -z. */
-    const float folded[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, -1, -4000, 0, 0, 10};
+    /* An eye at 8000, 0, 10 that looks along -z. */
+    const float folded[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, -1, -8000, 0, 0, 10};
     const float identity[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
     R_LightsReset();
+    R_LightsSetMode(R_LIGHT_MODE_DYNAMIC);
     R_LightsSetShadowQuality(R_SHADOW_LOW);
+    R_RigSet(&k_sunny);
     frame_open();
     Test_Check(R_ViewSet(0, folded, identity) == MOTECH_OK, "a camera in the projection");
     float wall_bones[2][16];
@@ -830,7 +838,7 @@ static void test_nearest_bodies_cast(void) {
     R_FramePacket packet = {0};
     frame_close(&packet);
     const R_LightSet *set = packet.list.passes[0].lights;
-    Test_Check(set && set->tile_count == TILES, "Low has four tiles");
+    Test_Check(set && set->tile_count == TILES, "Low has eight tiles under Dynamic");
     for (size_t i = 0; set && i < set->tile_count; ++i) {
         Test_Check(set->tiles[i].caster > 1.0f, "the farthest body has no tile");
         for (size_t k = 0; k < i; ++k)
@@ -838,6 +846,7 @@ static void test_nearest_bodies_cast(void) {
                        "each tile has its own place");
     }
     R_FramePacketFree(&packet);
+    R_RigClear();
     R_LightsReset();
     view_with(0, 0.0f, 0.0f);
     R_ModelRelease(model);
@@ -851,7 +860,9 @@ static void test_elevated_throws_far(void) {
     const float folded[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, -1, 0, 0, 0, 10};
     const float identity[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
     R_LightsReset();
+    R_LightsSetMode(R_LIGHT_MODE_DYNAMIC);
     R_LightsSetShadowQuality(R_SHADOW_LOW);
+    R_RigSet(&k_sunny);
     frame_open();
     Test_Check(R_ViewSet(0, folded, identity) == MOTECH_OK, "a camera in the projection");
     float bones[2][16];
@@ -877,6 +888,7 @@ static void test_elevated_throws_far(void) {
                    "only the lift throws far");
     }
     R_FramePacketFree(&packet);
+    R_RigClear();
     R_LightsReset();
     view_with(0, 0.0f, 0.0f);
     R_ModelRelease(model);
@@ -884,7 +896,7 @@ static void test_elevated_throws_far(void) {
 
 /**
  * Every preview shades itself in a row of its own. Under Dynamic a pickup is lit and takes its tile after the fighters, and a
- * clear part of it glows by itself. Under Authentic a pickup has no tile and no mark.
+ * clear part of it glows by itself. Under Authentic no light stands in for the original, so only a preview has a tile.
  */
 static void test_self_shadow(void) {
     Fixture f;
@@ -925,14 +937,14 @@ static void test_self_shadow(void) {
         const R_Pass *pass = packet.list.passes;
         const R_LightSet *set = pass[0].lights;
         if (!dynamic) {
-            Test_Check(set && set->light_count == 1 && set->preview_count == 2 && set->tile_count == 3 &&
-                           set->atlas_side == 1024 && !set->soft,
-                       "under Authentic the fighter and each preview cast");
+            Test_Check(set && set->light_count == 0 && set->rig_count == 0, "under Authentic no light is added");
+            Test_Check(set && set->preview_count == 2 && set->tile_count == 2, "only the previews cast, each on itself");
+            Test_Check(set && set->atlas_side == 1024, "the previews have the larger map of Low");
+            Test_Check(set && !set->soft, "and a hard edge");
             for (uint32_t n = 0; n < 2; ++n)
-                Test_Check(pass[n].lit && !pass[n].rig && pass[n].own_shadow == 2u + n && pass[n].shadow_caster == 1u + n &&
-                               set->tiles[1u + n].light == (float)(1u + n) && set->tiles[1u + n].caster == (float)(1u + n),
+                Test_Check(pass[n].lit && !pass[n].rig && pass[n].own_shadow == 1u + n && pass[n].shadow_caster == 1u + n &&
+                               set->tiles[n].light == (float)n && set->tiles[n].caster == (float)(1u + n),
                            "a preview reads the tile that holds itself and no other");
-            Test_Check(set->tiles[0].caster == 3.0f, "the fighter casts and the pickup does not");
             for (size_t i = 2; i < packet.list.pass_count; ++i)
                 Test_Check(pass[i].own_shadow == 0 && !pass[i].pickup && !pass[i].self_lit, "and nothing else is marked");
         } else {
@@ -1032,7 +1044,8 @@ static void test_lights(void) {
     R_LightsSetShadowQuality(R_SHADOW_HIGH);
     R_LightsBeginFrame();
     R_LightsSetCamera((const float[3]){0, 0, 10}, (const float[3]){0, 0, -1});
-    R_LightsAdd(1.0f, 1.0f, 2.0f, 200.0f, 1.0f, 0.5f, 0.2f, 1.0f, R_LIGHT_ROCKET | R_LIGHT_SHADOW);
+    /* A light nearer to a body than its own size casts nothing, so this one stands away from it. */
+    R_LightsAdd(1.0f, 1.0f, 100.0f, 200.0f, 1.0f, 0.5f, 0.2f, 1.0f, R_LIGHT_ROCKET | R_LIGHT_SHADOW);
     R_LightsAdd(0.0f, 0.0f, 3.0f, 100.0f, 1.0f, 1.0f, 1.0f, 1.0f, R_LIGHT_VIEWMODEL | R_LIGHT_MUZZLE);
     R_LightsCommitFrame();
 
@@ -1047,10 +1060,10 @@ static void test_lights(void) {
     const R_Pass *world = &packet.list.passes[0], *weapon = &packet.list.passes[1];
     Test_Check(world->lit && world->lights && world->mesh.normals && !world->weapon_pass, "the world pass is lit");
     const R_LightSet *lit = world->lights;
-    Test_Check(lit->light_count == 3 && lit->world_light_count == 2 && lit->rig_count == 1 && lit->body_sun,
-               "the sun that bodies cast from comes first, then the world light and the viewmodel light");
-    Test_Check(((uint32_t)lit->lights[1].flags & (uint32_t)MOTECH_LIGHT_NO_SHADOW) == 0, "a shadow light casts");
-    Test_Check(((uint32_t)lit->lights[2].flags & (uint32_t)MOTECH_LIGHT_NO_SHADOW) != 0, "a viewmodel light casts nothing");
+    Test_Check(lit->light_count == 2 && lit->world_light_count == 1 && lit->rig_count == 0,
+               "the world light comes first and then the viewmodel light, with no sun of ours");
+    Test_Check(((uint32_t)lit->lights[0].flags & (uint32_t)MOTECH_LIGHT_NO_SHADOW) == 0, "a shadow light casts");
+    Test_Check(((uint32_t)lit->lights[1].flags & (uint32_t)MOTECH_LIGHT_NO_SHADOW) != 0, "a viewmodel light casts nothing");
     Test_Check(world->shadow_caster == 1 && weapon->shadow_caster == 0, "the body casts and the viewer's own weapon does not");
     Test_Check(lit->tile_count >= 1 && lit->atlas_side == 2048 && lit->tiles[0].caster == 1.0f,
                "the shadow of the body travels with the pass");

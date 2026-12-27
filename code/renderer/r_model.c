@@ -1373,14 +1373,6 @@ static void lights_fill(void) {
         memcpy(set->rig_sky, rig.ambient, sizeof set->rig_sky);
         memcpy(set->rig_ground, rig.ambient, sizeof set->rig_ground);
         memcpy(set->rig_fog_color, rig.fog_color, sizeof set->rig_fog_color);
-    } else if (lf.shadow_quality != R_SHADOW_OFF) {
-        /* A level with its baked light has no sun of its own to cast from, so one stands in for the shadows. It stands 15
-         * degrees from straight up, so a shadow stays short and points at no lamp. */
-        frame_lights.lights[at++] = (MoTechLight){.type = MOTECH_LIGHT_DIRECTIONAL,
-                                                  .direction = {0.18301f, -0.96593f, 0.18301f},
-                                                  .color = {1.0f, 1.0f, 1.0f},
-                                                  .intensity = 1.0f};
-        set->body_sun = true;
     }
     set->rig_count = at - set->room_count;
     set->shadow_quality = (uint32_t)lf.shadow_quality;
@@ -2958,7 +2950,9 @@ static int draw_placed(const Model *model, uint32_t part, const Placement *at, c
         /* The weapon fills the view from a hand's length, where relief from a small image reads as noise. */
         material.normal_map = frame_lights.relief && !weapon_pass ? shown->normals[pick] : 0u;
     }
-    const bool lit = frame_lights.set.light_count > 0 || frame_lights.set.rig_on || material.normal_map != 0 ||
+    /* A preview shades itself by its own light, also in a frame that holds no other. */
+    const bool shades_itself = state->preview && state->caster != 0 && state->lights.enabled && frame_lights.casting;
+    const bool lit = frame_lights.set.light_count > 0 || frame_lights.set.rig_on || material.normal_map != 0 || shades_itself ||
                      (weapon_pass && frame_lights.weapon_lighting);
     const bool linear = frame_lights.level != nullptr && !state->overlay && !state->preview;
     const bool leveled = frame_lights.set.rig_on && !state->overlay && !state->preview;

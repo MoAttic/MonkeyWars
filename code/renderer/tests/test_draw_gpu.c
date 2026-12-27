@@ -490,8 +490,8 @@ int main(int argc, char **argv) {
      * slants by 45 degrees, so its shadow falls on the quad moved by 80. It covers the upper right of a box around
      * (-40, 0). The points (-25, 15) and (-55, -15) are as far from that middle as each other, so no disc and no ball can
      * darken the first and leave the second. Under the rig of sky 0.2 and sun 0.6 at a cosine of 0.707 the lit point is
-     * 0.4 * 0.624 = 0.250, which is 64, and the dark one 0.4 * 0.2, which is 20. A level that keeps its baked light shows
-     * 102 and 0.45 of it, 46. */
+     * 0.4 * 0.624 = 0.250, which is 64, and the dark one 0.4 * 0.2, which is 20. A level in its
+     * original light shows 102 at both, for no light of ours stands in for its own. */
     const MoTechLight slant = {.type = MOTECH_LIGHT_DIRECTIONAL,
                                .direction = {-0.70710678f, 0.0f, -0.70710678f},
                                .color = {1.0f, 1.0f, 1.0f},
@@ -515,7 +515,7 @@ int main(int argc, char **argv) {
                        {R_SHADOW_HIGH, 2048, 256, true, false, 20, 64, "High casts the shape of the body"},
                        {R_SHADOW_OFF, 0, 0, true, false, 64, 64, "Off casts nothing"},
                        {R_SHADOW_HIGH, 2048, 256, true, true, 102, 102, "a self lit surface takes no light and no shadow"},
-                       {R_SHADOW_LOW, 512, 256, false, false, 46, 102, "a body shades a level that keeps its baked light"}};
+                       {R_SHADOW_LOW, 512, 256, false, false, 102, 102, "no body shades a level in its original light"}};
     for (size_t i = 0; i < sizeof shadow_rows / sizeof shadow_rows[0]; ++i) {
         MoTechShadowPlan plan = {0};
         if (shadow_rows[i].tier != R_SHADOW_OFF) {
@@ -535,7 +535,7 @@ int main(int argc, char **argv) {
                                    .tile_count = plan.tile_count, .atlas_side = shadow_rows[i].atlas, .rig_count = 1,
                                    .rig_sky = {0.2f, 0.2f, 0.2f}, .rig_ground = {0.2f, 0.2f, 0.2f}, .rig_ceiling = 1.0f,
                                    .rig_fog_near = 100000.0f, .rig_fog_far = 200000.0f, .rig_on = shadow_rows[i].rig,
-                                   .body_sun = !shadow_rows[i].rig, .shadow_quality = shadow_rows[i].tier};
+                                   .shadow_quality = shadow_rows[i].tier};
         R_BuildSetLights(&build, &shaded);
         rig_marks.on = shadow_rows[i].rig;
         rig_marks.self_lit = shadow_rows[i].self_lit;

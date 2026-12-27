@@ -458,7 +458,7 @@ static void test_refusals_roll_back(void) {
     set(&rig, "r_vrr", "1");
     Test_Check(SysLive_Reconcile(&rig.live) == 1, "the swap mode is refused");
     Test_Check(!strcmp(rig.live.refusals[0].error,
-                       "r_vsync 0, r_vrr 1, r_fpsCap 0: Unsupported: that swap mode on this display"),
+                       "r_vsync 0, r_vrr 1, r_fpsCap max: Unsupported: that swap mode on this display"),
                "the exact swap mode refusal");
     Test_Check(!strcmp(Sys_CvarText(rig.cvars, "r_vsync"), "1") && !strcmp(Sys_CvarText(rig.cvars, "r_vrr"), "0"),
                "the swap cvars reverted");

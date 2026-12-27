@@ -168,8 +168,8 @@ static bool apply_presentation(const SysLivePlatform *platform, const MoTechCvar
     if (platform->presentation(platform->user, &want, &got, cause, sizeof cause))
         return true;
     char what[96];
-    (void)snprintf(what, sizeof what, "%s %d, %s %d, %s %d", SYS_CVAR_VSYNC, want.vsync, SYS_CVAR_VRR, want.vrr,
-             SYS_CVAR_FPS_CAP, want.cap_policy);
+    (void)snprintf(what, sizeof what, "%s %d, %s %d, %s %s", SYS_CVAR_VSYNC, want.vsync, SYS_CVAR_VRR, want.vrr,
+                   SYS_CVAR_FPS_CAP, Sys_CvarText(cvars, SYS_CVAR_FPS_CAP));
     return refuse(error, capacity, what, cause);
 }
 

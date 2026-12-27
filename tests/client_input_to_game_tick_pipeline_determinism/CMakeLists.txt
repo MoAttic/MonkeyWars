@@ -22,7 +22,7 @@ rage_fake_pads(test_input_tick_seats)
 
 # The late latch runs the game's own tick and render over a faked game step.
 foreach(symbol Cache_LoadStart Cache_PumpLoads Game_Boot Game_Tick ItemMenu_RestoreBootMemory Hud_FrameIsOpen
-        Hud_FramePublish G_MenuFrameTick R_FrameLatch)
+        Hud_FramePublish G_MenuFrameTick G_PictureShown R_FrameLatch)
     target_link_options(test_input_tick_late_latch PRIVATE "LINKER:--wrap=${symbol}")
 endforeach()
 

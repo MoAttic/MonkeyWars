@@ -27,7 +27,7 @@ struct GameSession;
 
 static const MoTechGameModApi *game;
 static bool view_reads; /* the faked game step has a view that reads the mouse */
-static int latch_calls, latch_status, published, logged;
+static int latch_calls, latch_status, published, counted, logged;
 static double latch_yaw, latch_pitch, clock_seconds;
 
 /* Defines fake_<symbol> under the name the linker gives the wrapped symbol, so no C identifier here is reserved. */
@@ -72,6 +72,10 @@ FAKE(void, Hud_FramePublish, uint64_t tick, double alpha) {
     (void)tick;
     (void)alpha;
     ++published;
+}
+
+FAKE(void, G_PictureShown, void) {
+    ++counted;
 }
 
 /* The renderer's own answer, kept for the checks. */
@@ -147,6 +151,7 @@ static bool picture_turns(void) {
     clock_seconds += 1.0 / GAME_TICK_HZ;
     game->render(game->self, 0.0);
     TEST_CHECK(published == shown + 1); /* every picture is shown, whatever the turn */
+    TEST_CHECK(counted == published);   /* and the frame rate counter counts it, with or without a new built frame */
     return latch_calls > calls && latch_status == MOTECH_OK;
 }
 

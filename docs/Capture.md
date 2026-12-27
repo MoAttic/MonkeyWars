@@ -37,24 +37,24 @@ monkeywars +set in_pak1 /path/to/card.mpk
 
 One seed gives the same bytes on every platform.
 
-## Recording the scenes
+## Recording a clip
 
-`tools/capture/capture.sh` records one clip and its stills for each scene and only records again what changed. Its head
-lists the settings. Encoding and the clip check run on an NVIDIA graphics card.
-
-The script starts no recorder of its own. `MW_RECORD` is the shell command that records a scene, and it learns the scene
-from the `REC_` variables. It ends by itself after `REC_SECONDS`, ends early on `TERM`, and leaves the whole clip at
-`REC_DIR/clip.mkv`.
+`tools/capture/capture.sh` records one clip of MonkeyWars. Arcade starts the game in a session of its own, TestBench
+records that session and Arcade ends it, also when the recording fails or the script is stopped. The script starts no
+compositor and no recorder. MonkeyWars must be installed in that person's Arcade.
 
 ```sh
-export MW_EXE=/usr/games/monkeywars MW_USER=/path/to/installed-user MW_OUT=/path/to/captures MW_JOBS=2
-export MW_RECORD='/path/to/recorder "$REC_DIR" "$REC_SECONDS" "$REC_RUNTIME" "$REC_SINK"'
-sh tools/capture/capture.sh record                 # every scene that changed
-sh tools/capture/capture.sh record 'weapon_m1_*'   # the 22 weapons at g_weaponModels 1
-sh tools/capture/capture.sh verify                 # H.264, AAC, faststart, black, sound and still sizes, with a manifest
+export MW_PERSON=<person> MW_ADDRESS=<address of the Arcade guest> MW_INTO=<folder>
+export MW_SECONDS=8 MW_WIDTH=1920 MW_HEIGHT=1080 MW_RATE=60 MW_SOUND=true
+sh tools/capture/capture.sh
 ```
 
-`g_weaponModels` picks the weapon detail, so a scene pairs with the reference scene of the same value:
+`MW_INTO` must exist on the guest too and be writable there by that person. Arcade starts the game with no arguments of
+the caller, so the clip shows the game as that person starts it. The stills above need a game you start yourself.
+
+## Weapon detail
+
+`g_weaponModels` picks the weapon detail, so a picture pairs with a reference picture of the same value:
 
 - 0 (high) always shows the detailed models.
 - 1 (original) shows the detailed models with one camera only, as on the cartridge.

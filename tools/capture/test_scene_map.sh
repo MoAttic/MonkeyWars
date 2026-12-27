@@ -43,17 +43,16 @@ git -C "$repo" commit -q -m change
 echo clip > "$tmp/ref/clips/boot.mp4"
 plan=$(cd "$repo" && MW_REF=$tmp/ref sh "$MAP" plan HEAD~1 HEAD) || fail "the plan is refused"
 tab=$(printf '\t')
-printf '%s\n' "$plan" | grep -qx "boot${tab}before${tab}capture.sh" || fail "a scene with an earlier clip is not 'before'"
-printf '%s\n' "$plan" | grep -qx "select_2p${tab}new${tab}capture.sh" || fail "a scene without an earlier clip is not 'new'"
-printf '%s\n' "$plan" | grep -qx "select_3p${tab}new${tab}manual" || fail "a scene capture.sh does not record is not 'manual'"
+printf '%s\n' "$plan" | grep -qx "boot${tab}before" || fail "a scene with an earlier clip is not 'before'"
+printf '%s\n' "$plan" | grep -qx "select_2p${tab}new" || fail "a scene without an earlier clip is not 'new'"
 [ "$(cd "$repo" && sh "$MAP" scenes HEAD HEAD)" = '' ] || fail "no change picks a scene"
 if (cd "$repo" && sh "$MAP" scenes no_such_commit HEAD > /dev/null 2>&1); then fail "an unknown commit is accepted"; fi
 
 git -C "$HERE/../.." ls-files code > "$tmp/tracked"
 [ -s "$tmp/tracked" ] || fail "no tracked file under code/"
 sh "$MAP" files < "$tmp/tracked" > "$tmp/all" || fail "a tracked file has no rule"
-# capture.sh records the splits, flyovers and weapons. The menu scenes are recorded by hand.
-known=" $(sh "$HERE/capture.sh" list | tr '\n' ' ')boot create stats quickmatch quickmatch_results split_3p_quarters "
+known=' boot create stats quickmatch quickmatch_results split_1p_1cam split_2p_horizontal split_2p_vertical '
+known="${known}split_3p_centre split_3p_quarters split_4p_quad flyover_map00_proving_grounds flyover_map08_prey "
 known="$known$(printf 'opt_%s ' player av bind game cheats)$(printf 'pm_%s ' bind botconfig devices game player quit)"
 known="$known$(printf 'pm_%s ' quit_yes results settings skip skip_no)$(printf 'select_%sp ' 2 3 4)ready_3p ready_4p "
 known="$known$(printf 'trials_%s ' 2p create pak)"

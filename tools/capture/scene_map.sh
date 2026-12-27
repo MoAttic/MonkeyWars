@@ -4,18 +4,15 @@
 #
 # Usage: scene_map.sh scenes FROM TO   the scenes the changes between two commits touch, one a line
 #        scene_map.sh files            the same for changed paths read from standard input, one a line
-#        scene_map.sh plan FROM TO     one line a touched scene: NAME BEFORE RECORDER, tab separated
+#        scene_map.sh plan FROM TO     one line a touched scene: NAME BEFORE, tab separated
 #
-# BEFORE is "before" when MW_REF holds clips/NAME.mp4 and "new" when it does not. RECORDER is "capture.sh" when
-# capture.sh records the scene and "manual" when it does not.
+# BEFORE is "before" when MW_REF holds clips/NAME.mp4 and "new" when it does not.
 #
 # Environment:
 #   MW_REF   the folder of the earlier captures (required by plan)
 #
 # A path under code/ that no rule names is an error, so a new source folder gets a rule before it ships unrecorded.
 set -eu
-
-case $0 in */*) HERE=${0%/*} ;; *) HERE=. ;; esac
 
 die() { echo "scene_map: $*" >&2; exit 2; }
 
@@ -94,13 +91,10 @@ plan)
     [ "$#" -eq 2 ] || die "usage: scene_map.sh plan FROM TO"
     [ -n "${MW_REF:-}" ] && [ -d "$MW_REF/clips" ] || die "MW_REF is no folder of earlier captures"
     names=$(changed_scenes "$1" "$2")
-    recorded=$(sh "$HERE/capture.sh" list)
     for name in $names; do
         before=new
         [ ! -s "$MW_REF/clips/$name.mp4" ] || before=before
-        recorder=manual
-        ! printf '%s\n' "$recorded" | grep -qx "$name" || recorder=capture.sh
-        printf '%s\t%s\t%s\n' "$name" "$before" "$recorder"
+        printf '%s\t%s\n' "$name" "$before"
     done ;;
 *) die "usage: scene_map.sh scenes FROM TO | files | plan FROM TO" ;;
 esac

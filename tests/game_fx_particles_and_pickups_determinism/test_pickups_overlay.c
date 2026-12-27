@@ -184,7 +184,6 @@ static void controller_profile(const DetRun *run, Digest *digest) {
         DET_ADD(digest, profile.previousStickY);
         DET_ADD(digest, profile.inputPreviousButtons);
         DET_ADD(digest, profile.inputButtons);
-        DET_ADD(digest, profile.inputPressedButtons);
         DET_ADD(digest, profile.inputHistory);
         DET_ADD(digest, profile.pakAmount);
         DET_ADD(digest, profile.pakTimer);

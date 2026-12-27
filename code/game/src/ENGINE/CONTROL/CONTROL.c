@@ -12,12 +12,15 @@
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/WEAPON_SCREEN_MESSAGE_OPERATIONS.H"
 #include "COMMON/THREAD_IDENTIFIER_VIEW.H"
+#include "COMMON/FIXED_STEP.H"
+#include "PORT/GAME_FAIL.H"
 extern float g_controllerInputScale;
 #include "TYPES.H"
 #include "ui/ui_scene.h"
 #include "ui/ui_screen.h"
 #include "input/in_pfs.h"
 #include "input/in_plugin.h"
+#include "motech/tick_input.h"
 #include "sys/sys_public.h"
 #include "sys/sys_thread.h"
 
@@ -130,74 +133,97 @@ int Control_IsButtonAPressed(struct ControllerProfile *controllerProfile) {
 static void Control_ClearInputSample(ControllerProfile *profile) {
     profile->stickX = profile->stickY = 0;
     profile->inputButtons = profile->inputPreviousButtons = 0;
-    profile->inputPressedButtons = 0U;
+    profile->inputHistory[0] = profile->inputHistory[1] = profile->inputHistory[2] = 0;
+}
+
+/* The buttons of a pad word: the 16 of the pad and the 4 directions of its stick. */
+enum { CONTROL_BUTTONS = 20 };
+
+/** The presses and releases of a port that wait for the next game frame. */
+static MoTechTickAccumulator *port_window(const ControllerProfile *profile) {
+    static MoTechTickAccumulator *windows[IN_PLAYERS];
+    const unsigned port = (unsigned)profile->port;
+
+    if (port >= IN_PLAYERS) G_Fatal("the pad record of port %d has no input window", (int)profile->port);
+    if (windows[port] == nullptr) windows[port] = motech_tick_input_create();
+    if (windows[port] == nullptr) G_Fatal("no memory for the input window of port %u", port);
+    return windows[port];
+}
+
+/* The levels of the read before go in first. They are the recorded ones, unless the record was cleared since: then a button
+ * still down is a new press. A window that is full keeps the level, so a later read records it. */
+void Control_RecordButtons(const ControllerProfile *profile, u32 was, u32 now) {
+    MoTechTickAccumulator *window = port_window(profile);
+    int status = MOTECH_OK;
+
+    for (u32 button = 0; button < CONTROL_BUTTONS && status == MOTECH_OK; button++) {
+        status = motech_tick_input_record(window, button, (was >> button & 1U) != 0U);
+        if (status == MOTECH_OK) status = motech_tick_input_record(window, button, (now >> button & 1U) != 0U);
+    }
+    if (status != MOTECH_OK) Sys_Log("input: the presses since the last game frame do not fit their window");
+}
+
+/** Commits the window of a port as the buttons of this game frame. */
+static MoTechTickInput commit_window(const ControllerProfile *profile) {
+    static constexpr MoTechTickRate frames = {GAME_TICK_HZ / GAME_TICKS_PER_FRAME, MOTECH_NS_PER_SECOND};
+    MoTechTickInput tick;
+
+    if (motech_tick_input_commit(port_window(profile), frames, &tick) != MOTECH_OK)
+        G_Fatal("the input window of port %d was not committed", (int)profile->port);
+    return tick;
+}
+
+/** Hands a snapshot and the samples since the last game frame to this one and starts the next collection. A button is down
+ * for every frame it was pressed in, also when it was let go before the last sample, so no reader misses a short press. */
+static void hand_over(ControllerProfile *profile, const MoTechTickInput *tick) {
+    const u32 pressed = (u32)tick->pressed_in_window;
+
+    profile->previousStickX = profile->stickX;
+    profile->previousStickY = profile->stickY;
+    profile->previousButtons = profile->buttons;
+    profile->buttons = (s32)(u32)tick->active_in_window;
+    profile->pressedButtons = pressed;
+    profile->history[0] = profile->inputHistory[0];
+    profile->history[1] = profile->inputHistory[1];
+    profile->buttonState = (u32)profile->inputHistory[2] | pressed;
     profile->inputHistory[0] = profile->inputHistory[1] = profile->inputHistory[2] = 0;
 }
 
 void Control_CommitControllerInputs(void) {
-    s32 i;
-    ControllerProfile *p;
-
     if (g_controllerInputReady != 0) {
         static unsigned committed_context;
         const unsigned context = (unsigned)(UI_ScreenTop(UI_LAYER_MENU) + 1);
         const int changed_context = context != committed_context;
+        MoTechTickInput all = {0};
         int x = 0, y = 0;
         committed_context = context;
-        i = 0;
-        p = g_controllerProfiles;
-        for (; i < 4; i++, p += 1) {
-            if (changed_context || !p->connected) Control_ClearInputSample(p);
-            Control_CommitProfileInput(p);
-        if (changed_context) Control_ClearInputSample(&g_combinedControllerProfile);
+        for (ControllerProfile *p = g_controllerProfiles; p < g_controllerProfiles + IN_PLAYERS; p++) {
+            MoTechTickInput tick = commit_window(p);
+            if (changed_context || !p->connected) {
+                Control_ClearInputSample(p);
+                tick = (MoTechTickInput){0};
+            }
+            hand_over(p, &tick);
+            all.pressed_in_window |= tick.pressed_in_window;
+            all.active_in_window |= tick.active_in_window;
             x += p->previousStickX;
             y += p->previousStickY;
         }
+        if (changed_context) Control_ClearInputSample(&g_combinedControllerProfile);
         /* The cartridge sums into signed bytes before scaling. Sum in wide
            locals so two deflected sticks cannot reverse the combined direction. */
         g_combinedControllerProfile.stickX = Control_CombineStick(x);
         g_combinedControllerProfile.stickY = Control_CombineStick(y);
-        Control_CommitProfileInput(&g_combinedControllerProfile);
+        hand_over(&g_combinedControllerProfile, &all);
     }
 }
 
-/** Hands the pad samples since the last game frame to the game frame and starts the next collection.
- *
- * The Nintendo 64 collects every press between two game frames but keeps the held buttons of the last sample only. A press
- * let go before that sample is then pressed and not held, and a trigger, which reads the held buttons, misses it. A button
- * pressed since the last game frame therefore counts as held in this one, and is let go in the next unless it is still
- * down. */
+/** Commits the input of one port for this game frame. */
 void Control_CommitProfileInput(void *controllerProfile) {
-    ControllerProfile *o = controllerProfile;
-    s8 t_c4;
-    s8 t_c5;
-    s32 t_b0;
-    s32 t_18;
-    u32 t_1c;
-    s32 t_20;
-    s32 t_24;
-    s32 t_28;
+    ControllerProfile *profile = controllerProfile;
+    const MoTechTickInput tick = commit_window(profile);
 
-    t_c4 = o->stickX;
-    t_c5 = o->stickY;
-    t_b0 = o->buttons;
-    t_18 = o->inputButtons;
-    t_1c = o->inputPressedButtons;
-    t_20 = o->inputHistory[0];
-    t_24 = o->inputHistory[1];
-    t_28 = o->inputHistory[2];
-    o->inputPressedButtons = 0;
-    o->inputHistory[0] = 0;
-    o->inputHistory[1] = 0;
-    o->inputHistory[2] = 0;
-    o->previousStickX = t_c4;
-    o->previousStickY = t_c5;
-    o->previousButtons = t_b0;
-    o->buttons = (s32)((u32)t_18 | t_1c);
-    o->pressedButtons = t_1c;
-    o->history[0] = t_20;
-    o->history[1] = t_24;
-    o->buttonState = t_28;
+    hand_over(profile, &tick);
 }
 
 /** Takes the controller read lock if it is free and records the calling thread as its owner. The lock is not

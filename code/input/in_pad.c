@@ -27,6 +27,7 @@ typedef struct PlayerState {
     IN_WheelKey wheel;
     WeaponWheelInput weapon;
     uint16_t pending;    /* the pad bits that went down since the last read, even when they came back up */
+    uint16_t given;      /* the pad bits the last read handed out, before the wheel and the layout */
 } PlayerState;
 
 static PlayerState players[IN_PLAYERS];
@@ -306,8 +307,11 @@ int IN_PadRead(int player, IN_PadFrame *frame)
     for (size_t i = 0; i < sizeof button_bits / sizeof button_bits[0]; ++i)
         if (motech_input_action_down(map, ids->action[player][button_bits[i].target]))
             buttons |= (uint16_t)button_bits[i].bit;
-    buttons |= state->pending;
-    state->pending = 0;
+    /* A button let go and pressed again between two reads would look held. It is up now and pressed in the next read. */
+    const uint16_t again = (uint16_t)((unsigned)state->pending & (unsigned)state->given);
+    buttons = (uint16_t)(((unsigned)buttons | (unsigned)state->pending) & ~(unsigned)again);
+    state->pending = again;
+    state->given = buttons;
     if (player == 0) {
         buttons |= wheel_latched > 0 ? (uint16_t)IN_PAD_LEFT : 0u;
         buttons |= wheel_latched < 0 ? (uint16_t)IN_PAD_RIGHT : 0u;

@@ -72,6 +72,8 @@ extern f32 Rumble_GetSpatialEffectLevel(struct RumbleNodePoolView *effectPool, C
 
 extern void Control_ReadControllerStates(void);
 extern void Control_CommitProfileInput(void *controllerProfile);
+/** Records the buttons of one pad read for the next commit. was holds the buttons of the read before. */
+extern void Control_RecordButtons(const struct ControllerProfile *profile, u32 was, u32 now);
 
 extern s32 Control_IsAnyControllerPakEnabled(void);
 

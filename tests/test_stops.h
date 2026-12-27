@@ -9,16 +9,15 @@
 static jmp_buf g_testStop;
 static bool g_testStopArmed;
 
-/* NOLINTNEXTLINE(bugprone-reserved-identifier,cert-dcl37-c,cert-dcl51-cpp): the name is the linker's own */
-__attribute__((noreturn)) void __real_abort(void);
-/* NOLINTNEXTLINE(bugprone-reserved-identifier,cert-dcl37-c,cert-dcl51-cpp): the name is the linker's own */
-__attribute__((noreturn)) void __wrap_abort(void);
-__attribute__((noreturn)) void __wrap_abort(void) {
+/* The names the linker gives the wrapped symbol, so no C identifier here is reserved. */
+__attribute__((noreturn)) void real_abort(void) __asm__("__real_abort");
+__attribute__((noreturn)) void fake_abort(void) __asm__("__wrap_abort");
+__attribute__((noreturn)) void fake_abort(void) {
     if (g_testStopArmed) {
         g_testStopArmed = false;
         longjmp(g_testStop, 1);
     }
-    __real_abort();
+    real_abort();
 }
 
 /* True when call reaches abort. An abort outside such a call still ends the run. */

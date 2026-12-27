@@ -104,7 +104,6 @@ static void digest_profile(const struct ControllerProfile *profile) {
                               profile->previousStickY);
     digest_int(&s_digest, profile->inputButtons);
     digest_int(&s_digest, profile->inputPreviousButtons);
-    digest_int(&s_digest, profile->inputPressedButtons);
     for (int i = 0; i < 32; i++) {
         digest_int(&s_digest, profile->buttonHistory[i].taps);
         digest_int(&s_digest, profile->buttonHistory[i].age);

@@ -1240,7 +1240,6 @@ struct ControllerProfile {
     CVector3 position; /* 0x08: where the player of this pad stands, for the rumble of effects around it */
     s32 inputPreviousButtons;
     s32 inputButtons; /* 0x18 */
-    u32 inputPressedButtons; /* 0x1C */
     s32 inputHistory[3]; /* 0x20 */
     ControllerButtonHistory buttonHistory[32]; /* 0x2C */
     s32 previousButtons; /* 0xAC */

@@ -111,6 +111,27 @@ static void a_notch_waits_for_its_tick(void)
 }
 
 /**
+ * A button let go and pressed again between two ticks is two presses: a tick between them sees it up. No tap is lost
+ * or told twice.
+ */
+static void a_quick_second_press_is_told(void)
+{
+    static const bool levels[] = {false, true, false};
+    unsigned given[5] = {0};
+    IN_PadFrame frame;
+    InTest_Key(SDL_SCANCODE_ESCAPE, true);
+    for (size_t read = 0; read < sizeof given / sizeof given[0]; ++read) {
+        if (read == 1)
+            for (size_t i = 0; i < sizeof levels / sizeof levels[0]; ++i)
+                InTest_Key(SDL_SCANCODE_ESCAPE, levels[i]);
+        (void)InTest_Frame();
+        TEST_CHECK(IN_PadRead(0, &frame) == MOTECH_OK);
+        given[read] = (unsigned)frame.buttons & (unsigned)IN_PAD_START;
+    }
+    TEST_CHECK(given[0] != 0u && given[1] == 0u && given[2] != 0u && given[3] == 0u && given[4] == 0u);
+}
+
+/**
  * A number key picks a weapon, and one typed into the console does not.
  */
 static void console_digits_pick_no_weapon(void)
@@ -165,6 +186,7 @@ int main(void)
     rate_loses_nothing(984);
     rate_loses_nothing(37);
     a_notch_waits_for_its_tick();
+    a_quick_second_press_is_told();
     console_digits_pick_no_weapon();
     readers_refuse_bad_arguments();
     IN_Shutdown();

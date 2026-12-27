@@ -66,7 +66,6 @@ void Control_ReadControllerStates(void) {
         g_combinedControllerProfile.buttonState = 0;
         g_combinedControllerProfile.inputButtons = 0;
         g_combinedControllerProfile.inputPreviousButtons = 0;
-        g_combinedControllerProfile.inputPressedButtons = 0;
         g_combinedControllerProfile.inputHistory[0] = 0;
         g_combinedControllerProfile.inputHistory[1] = 0;
         g_combinedControllerProfile.inputHistory[2] = 0;
@@ -88,7 +87,6 @@ void Control_ReadControllerStates(void) {
             summary->buttonState |= g_controllerProfiles[i].buttonState;
             or_word(&summary->inputButtons, g_controllerProfiles[i].inputButtons);
             or_word(&summary->inputPreviousButtons, g_controllerProfiles[i].inputPreviousButtons);
-            summary->inputPressedButtons |= g_controllerProfiles[i].inputPressedButtons;
             or_word(&summary->inputHistory[0], g_controllerProfiles[i].inputHistory[0]);
             or_word(&summary->inputHistory[1], g_controllerProfiles[i].inputHistory[1]);
             or_word(&summary->inputHistory[2], g_controllerProfiles[i].inputHistory[2]);
@@ -215,7 +213,6 @@ void Control_RefreshControllerConnection(ControllerProfile *profile) {
         profile->previousStickY = 0;
         profile->inputPreviousButtons = 0;
         profile->inputButtons = 0;
-        profile->inputPressedButtons = 0;
         profile->inputHistory[0] = 0;
         profile->inputHistory[1] = 0;
         profile->inputHistory[2] = 0;
@@ -266,7 +263,7 @@ void Control_UpdateControllerInput(ControllerProfile *state, s8 x, s8 y, u32 but
     state->inputButtons = (s32)buttons;
     state->inputPreviousButtons = (s32)old;
     pressed = (old ^ buttons) & buttons;
-    state->inputPressedButtons |= pressed;
+    Control_RecordButtons(state, old, buttons);
     or_word(&state->inputHistory[2], (s32)pressed);
     mask = 1;
     button = state->buttonHistory;

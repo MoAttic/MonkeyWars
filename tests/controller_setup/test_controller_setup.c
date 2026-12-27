@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* START opens the pause menu wherever the player stands. The pause menu keeps the mode of every controller port and
- * gives each port its own mode back on resume. */
+ * gives each port its own mode back on resume. A click of any length reaches the game at every host rate. */
+#include "COMMON/FIXED_STEP.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/PAKQUEUESTATE.H"
 #include "COMMON/SESSIONHANDLERROW.H"
@@ -14,6 +15,8 @@ extern void Control_RestoreControllerSetup(void);
 extern void Control_UpdateControllerInput(ControllerProfile *state, s8 x, s8 y, u32 buttons);
 extern void Control_CommitProfileInput(void *controllerProfile);
 extern int Control_IsStartPressed(ControllerProfile *profile);
+extern void Control_CommitControllerInputs(void);
+extern u8 g_controllerInputReady;
 extern void ContPad_InitControllerInput(void *input, void *attributes);
 extern void ContPad_PlaceController(void *input, CVector3 position);
 
@@ -47,8 +50,7 @@ static void check_start_at(CVector3 place)
     ContPad_PlaceController(&input, place);
     Test_Check(pad.position.x == place.x && pad.position.y == place.y && pad.position.z == place.z,
                "the pad knows where its player stands");
-    Test_Check(pad.inputPreviousButtons == 0 && pad.inputButtons == 0 && pad.inputPressedButtons == 0,
-               "the place leaves the buttons alone");
+    Test_Check(pad.inputPreviousButtons == 0 && pad.inputButtons == 0, "the place leaves the buttons alone");
     Control_UpdateControllerInput(&pad, 0, 0, PAD_START);
     Control_CommitProfileInput(&pad);
     Test_Check(Control_IsStartPressed(&pad) != 0, "START is seen as a new press");
@@ -78,8 +80,94 @@ static void check_hostile_pad(void)
     Test_Check(Control_IsStartPressed(&pad) == 0, "a pad that is not plugged in presses nothing");
 }
 
+/** What the game frames of one click saw of its button. */
+typedef struct Click {
+    int pressed, down, navigated; /* frames that saw a new press, the button down and a step of a menu */
+} Click;
+
+/** Plays one click against a host rate. The host hands the pad to the 60 Hz steps of its frame, a click inside one frame
+ * for one step, and every second step commits a game frame. */
+static Click play_click(int hz, int64_t down_us, int64_t up_us, u32 button)
+{
+    static ControllerProfile pad;
+    Click seen = {0};
+    uint32_t since = 0;
+    int64_t steps = 0, last = -1;
+    bool waiting = false;
+    memset(&pad, 0, sizeof pad);
+    pad.connected = 1;
+    for (int64_t host = 1; host <= hz / 4; ++host) {
+        const int64_t now = host * 1000000 / hz;
+        const bool held = down_us <= now && now < up_us;
+        waiting = waiting || (last < down_us && down_us <= now);
+        last = now;
+        for (; steps < host * (int64_t)GAME_TICK_HZ / hz; ++steps) {
+            Control_UpdateControllerInput(&pad, 0, 0, held || waiting ? button : 0U);
+            waiting = false;
+            if (!Game_StepFrame(&since)) continue;
+            Control_CommitProfileInput(&pad);
+            seen.pressed += (pad.pressedButtons & button) != 0U;
+            seen.down += ((u32)pad.buttons & button) != 0U;
+            seen.navigated += (pad.buttonState & button) != 0U;
+        }
+    }
+    Test_Check(pad.buttons == 0, "a button let go is up in the end");
+    return seen;
+}
+
+/** A click shorter than a game frame is one press at any host rate and in any part of a frame, and is down with it. */
+static void check_short_clicks(void)
+{
+    static const int rates[] = {30, 60, 144, 165, 240, 1000};
+    static const int lengths_ms[] = {1, 8, 16, 25, 32};
+    for (size_t r = 0; r < sizeof rates / sizeof rates[0]; ++r)
+        for (size_t l = 0; l < sizeof lengths_ms / sizeof lengths_ms[0]; ++l)
+            for (int64_t down = 40000; down < 80000; down += 1700) {
+                const Click seen = play_click(rates[r], down, down + (int64_t)lengths_ms[l] * 1000, 0x2000U);
+                Test_Check(seen.pressed == 1, "a short click is one press");
+                Test_Check(seen.down >= 1 && seen.down <= 2, "a short click is down where it is pressed");
+                Test_Check(seen.navigated >= 1, "a short click steps a menu");
+            }
+}
+
+/** A tap between two game frames reaches the port and the record of all ports once. A pad pulled out drops the presses that
+ * wait, and a button down when it comes back is a new press. */
+static void check_port_windows(void)
+{
+    const u8 ready = g_controllerInputReady;
+    ControllerProfile *pad = &g_controllerProfiles[1];
+    g_controllerInputReady = 1;
+    for (int port = 0; port < PORTS; port++) {
+        memset(&g_controllerProfiles[port], 0, sizeof g_controllerProfiles[port]);
+        g_controllerProfiles[port].port = (s8)port;
+    }
+    pad->connected = 1;
+    Control_CommitControllerInputs();
+    Control_UpdateControllerInput(pad, 0, 0, PAD_START);
+    Control_UpdateControllerInput(pad, 0, 0, 0);
+    Control_CommitControllerInputs();
+    Test_Check(pad->pressedButtons == PAD_START && pad->buttons == PAD_START, "a tap between two frames is down in one");
+    Test_Check(g_combinedControllerProfile.pressedButtons == PAD_START && g_combinedControllerProfile.buttons == PAD_START,
+               "the record of all ports has it too");
+    Control_CommitControllerInputs();
+    Test_Check(pad->pressedButtons == 0 && pad->buttons == 0 && g_combinedControllerProfile.buttons == 0, "and in no other");
+    Control_UpdateControllerInput(pad, 0, 0, PAD_START);
+    pad->connected = 0;
+    Control_CommitControllerInputs();
+    Test_Check(pad->pressedButtons == 0 && pad->buttons == 0, "a pad pulled out presses nothing");
+    pad->connected = 1;
+    Control_UpdateControllerInput(pad, 0, 0, PAD_START);
+    Control_CommitControllerInputs();
+    Test_Check(pad->pressedButtons == PAD_START, "a button down on a pad that came back is a new press");
+    pad->connected = 0;
+    Control_CommitControllerInputs();
+    g_controllerInputReady = ready;
+}
+
 int main(void)
 {
+    check_short_clicks();
+    check_port_windows();
     check_hostile_pad();
     /* The bits of -1228.8 hold the START bit, so a place written over the buttons would hide the press. */
     check_start_at((CVector3){0.0f, 0.0f, 0.0f});

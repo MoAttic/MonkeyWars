@@ -246,7 +246,6 @@ static void digest_profile(Run *run, const ControllerProfile *profile) {
     Run_Float(run, profile->position.z);
     Run_Value(run, profile->inputPreviousButtons);
     Run_Value(run, profile->inputButtons);
-    Run_Value(run, profile->inputPressedButtons);
     Run_Bytes(run, profile->inputHistory, sizeof profile->inputHistory);
     for (i = 0; i < 32; i++) {
         Run_Value(run, profile->buttonHistory[i].taps);

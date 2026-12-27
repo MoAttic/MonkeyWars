@@ -152,6 +152,7 @@ static void mouse_and_menu_follow_binds(void)
 {
     IN_PadFrame frame;
     IN_ClearMenuInputs();
+    read_player(0, &frame); /* the tick that sees the buttons of the test before let go */
     mouse_button(1, true);
     (void)InTest_Frame();
     read_player(0, &frame);

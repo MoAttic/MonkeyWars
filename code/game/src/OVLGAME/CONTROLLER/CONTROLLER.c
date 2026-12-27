@@ -73,7 +73,6 @@ s32 Ovlgame_ResetControllerProfile(ControllerProfile *profile, s32 port) {
     profile->previousStickY = 0;
     profile->inputPreviousButtons = 0;
     profile->inputButtons = 0;
-    profile->inputPressedButtons = 0;
     profile->inputHistory[0] = 0;
     profile->inputHistory[1] = 0;
     profile->inputHistory[2] = 0;

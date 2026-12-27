@@ -1,12 +1,11 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The poisoned fresh runs of det.h. The test links with --wrap=malloc, so every allocation of the
+/* The poisoned runs of det.h. The test links with --wrap=malloc, so every allocation of the
  * slices and of MoTech starts as the fill byte of the run. */
 #include "det.h"
+#include "../test_fresh.h"
 #include "../test_text.h"
 
 #include <stdlib.h>
-#include <sys/wait.h>
-#include <unistd.h>
 
 static unsigned char g_fill;
 
@@ -42,51 +41,74 @@ static void check_poisoned(void) {
     free(p);
 }
 
-static void run_one(DetScenario scenario, const void *arg, unsigned char fill, Det *out) {
-    int fd[2];
-    Test_Check(pipe(fd) == 0, "a pipe opens");
-    Test_Flush(nullptr);
-    const pid_t child = fork();
-    Test_Check(child >= 0, "a fresh process starts");
-    if (child == 0) {
-        (void)close(fd[0]);
-        g_fill = fill;
-        check_poisoned();
-        static Det det;
-        det_dirty_stack();
-        scenario(&det, arg);
-        Test_Check(write(fd[1], &det, sizeof det) == (ssize_t)sizeof det, "the run reports");
-        exit(EXIT_SUCCESS);
-    }
-    (void)close(fd[1]);
-    size_t got = 0;
-    unsigned char *bytes = (unsigned char *)out;
-    while (got < sizeof *out) {
-        const ssize_t n = read(fd[0], bytes + got, sizeof *out - got);
-        if (n <= 0)
-            break;
-        got += (size_t)n;
-    }
-    (void)close(fd[0]);
-    int status = 0;
-    Test_Check(waitpid(child, &status, 0) == child && WIFEXITED(status) && WEXITSTATUS(status) == 0,
-               "the fresh run ends cleanly");
-    Test_Check(got == sizeof *out && out->count > 0 && out->count <= DET_MAX,
-               "the run reports its digests");
+static const DetPart *part_of(const char *name, const DetPart *parts, int count) {
+    for (int i = 0; i < count; ++i)
+        if (strcmp(parts[i].name, name) == 0)
+            return &parts[i];
+    Test_Check(false, "name a part of the program");
+    return nullptr;
 }
 
-void det_run_poisoned(DetScenario scenario, const void *arg, Det *out) {
-    static Det other;
-    run_one(scenario, arg, 0xA5, out);
-    run_one(scenario, arg, 0x5A, &other);
-    Test_Check(out->count == other.count, "both poisoned runs report as many digests");
+static int number_below(const char *word, int limit) {
+    char *end = nullptr;
+    const long number = strtol(word, &end, 10);
+    Test_Check(end != word && *end == '\0' && number >= 0 && number < limit, "a run of the part");
+    return (int)number;
+}
+
+static void run_path(char *path, size_t size, const char *folder, const char *part, int at,
+                     int fill) {
+    Test_Text(path, size, "%s/%s.%d.%d", folder, part, at, fill);
+}
+
+static void check_report(const Det *run) {
+    Test_Check(run->count > 0 && run->count <= DET_MAX, "the run reports its digests");
+}
+
+static void check_pair(const Det *out, const Det *other) {
+    check_report(out);
+    check_report(other);
+    Test_Check(out->count == other->count, "both poisoned runs report as many digests");
     for (int i = 0; i < out->count; ++i) {
-        if (out->value[i] != other.value[i]) {
+        if (out->value[i] != other->value[i]) {
             (void)fprintf(stderr, "digest %d: %016llx under 0xA5, %016llx under 0x5A\n", i,
-                          (unsigned long long)out->value[i], (unsigned long long)other.value[i]);
+                          (unsigned long long)out->value[i], (unsigned long long)other->value[i]);
             Test_Check(false, "the digests are bit identical across the poisoned runs");
         }
     }
+}
+
+int det_main(int argc, char **argv, const DetPart *parts, int count) {
+    static const unsigned char fills[] = {0xA5, 0x5A};
+    char path[4096];
+    if (argc == 6 && strcmp(argv[1], "run") == 0) {
+        const DetPart *part = part_of(argv[2], parts, count);
+        const int at = number_below(argv[3], part->count);
+        const int fill = number_below(argv[4], 2);
+        g_fill = fills[fill];
+        check_poisoned();
+        static Det det;
+        det_dirty_stack();
+        part->cases[at].scenario(&det, part->cases[at].arg);
+        check_report(&det);
+        run_path(path, sizeof path, argv[5], part->name, at, fill);
+        Test_FreshWrite(path, &det, sizeof det);
+        return 0;
+    }
+    Test_Check(argc == 4 && strcmp(argv[1], "check") == 0, "name a run or check");
+    const DetPart *part = part_of(argv[2], parts, count);
+    Test_Check(part->count > 0 && part->count <= DET_CASES_MAX, "a part holds its cases");
+    static Det runs[DET_CASES_MAX];
+    for (int at = 0; at < part->count; ++at) {
+        static Det other;
+        run_path(path, sizeof path, argv[3], part->name, at, 0);
+        Test_FreshRead(path, &runs[at], sizeof runs[at]);
+        run_path(path, sizeof path, argv[3], part->name, at, 1);
+        Test_FreshRead(path, &other, sizeof other);
+        check_pair(&runs[at], &other);
+    }
+    part->check(runs);
+    return 0;
 }
 
 void det_check_distinct(const uint64_t *value, int count, const char *what) {

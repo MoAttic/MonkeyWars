@@ -313,24 +313,32 @@ static void sizes_run(Det *det, const void *arg) {
     UI_AssetsFree(assets);
 }
 
-int main(int argc, char **argv) {
-    Det run;
-    if (argc < 2) {
-        det_run_poisoned(sizes_run, nullptr, &run);
-        det_check_distinct(run.value, run.count, "each surface draws and scales its own way");
-        return 0;
-    }
-    char *end = nullptr;
-    const long s = strtol(argv[1], &end, 10);
-    Test_Check(end != argv[1] && *end == '\0' && s >= 0 && s < SIZES, "a size index");
-    det_run_poisoned(rates_run, &k_sizes[s], &run);
-    Test_Check(run.count == 2 * RATES, "a trace and a last frame for each rate");
+static void check_sizes(const Det *runs) {
+    det_check_distinct(runs[0].value, runs[0].count, "each surface draws and scales its own way");
+}
+
+static void check_rates(const Det *runs) {
+    const Det *run = &runs[0];
+    Test_Check(run->count == 2 * RATES, "a trace and a last frame for each rate");
     uint64_t traces[RATES];
     for (size_t r = 0; r < RATES; ++r) {
-        traces[r] = run.value[2 * r];
-        Test_Check(run.value[2 * r + 1] == run.value[1],
+        traces[r] = run->value[2 * r];
+        Test_Check(run->value[2 * r + 1] == run->value[1],
                    "every render rate ends on the same frame");
     }
     det_check_distinct(traces, RATES, "each render rate draws its own frames");
-    return 0;
+}
+
+int main(int argc, char **argv) {
+    static const DetCase sizes[] = {{sizes_run, nullptr}};
+    static const DetCase rates[] = {{rates_run, &k_sizes[0]},
+                                    {rates_run, &k_sizes[1]},
+                                    {rates_run, &k_sizes[2]},
+                                    {rates_run, &k_sizes[3]}};
+    static const DetPart parts[] = {
+        {"sizes", sizes, 1, check_sizes},        {"20000x10984", &rates[0], 1, check_rates},
+        {"1337x777", &rates[1], 1, check_rates}, {"419x1999", &rates[2], 1, check_rates},
+        {"640x480", &rates[3], 1, check_rates},
+    };
+    return det_main(argc, argv, parts, sizeof parts / sizeof parts[0]);
 }

@@ -373,49 +373,52 @@ static void rapid_run(Det *det, const void *arg) {
     det_add(det, h);
 }
 
-static void check_menu(void) {
-    Det run;
+/* The layout run, then for each size the navigation run of its stream and of another stream. */
+static const NavArg k_navs[] = {
+    {{20000, 10984}, 1000u}, {{20000, 10984}, 77u}, {{1337, 777}, 1001u}, {{1337, 777}, 77u},
+    {{419, 1999}, 1002u},    {{419, 1999}, 77u},    {{640, 480}, 1003u},  {{640, 480}, 77u},
+};
+static const DetCase k_menu_cases[] = {
+    {layout_run, nullptr}, {nav_run, &k_navs[0]}, {nav_run, &k_navs[1]},
+    {nav_run, &k_navs[2]}, {nav_run, &k_navs[3]}, {nav_run, &k_navs[4]},
+    {nav_run, &k_navs[5]}, {nav_run, &k_navs[6]}, {nav_run, &k_navs[7]},
+};
+
+static const NavArg k_rapids[] = {
+    {{20000, 10984}, 5u}, {{1337, 777}, 6u}, {{419, 1999}, 7u}, {{640, 480}, 8u}};
+static const DetCase k_lifecycle_cases[] = {
+    {transition_run, &k_rates[0]}, {transition_run, &k_rates[1]}, {transition_run, &k_rates[2]},
+    {transition_run, &k_rates[3]}, {rapid_run, &k_rapids[0]},     {rapid_run, &k_rapids[1]},
+    {rapid_run, &k_rapids[2]},     {rapid_run, &k_rapids[3]},
+};
+
+static void check_menu(const Det *runs) {
     uint64_t seen[SIZES];
-    det_run_poisoned(layout_run, nullptr, &run);
-    det_check_distinct(run.value, run.count, "each size lays out its own way");
+    det_check_distinct(runs[0].value, runs[0].count, "each size lays out its own way");
 
     for (int s = 0; s < SIZES; ++s) {
-        const NavArg arg = {k_sizes[s], 1000u + (uint32_t)s};
-        det_run_poisoned(nav_run, &arg, &run);
-        det_check_distinct(run.value, run.count, "keys and pointer are their own streams");
-        seen[s] = run.value[0];
-        const NavArg other = {k_sizes[s], 77u};
-        Det again;
-        det_run_poisoned(nav_run, &other, &again);
-        Test_Check(again.value[0] != run.value[0] && again.value[1] != run.value[1],
+        const Det *run = &runs[1 + 2 * s];
+        const Det *again = &runs[2 + 2 * s];
+        det_check_distinct(run->value, run->count, "keys and pointer are their own streams");
+        seen[s] = run->value[0];
+        Test_Check(again->value[0] != run->value[0] && again->value[1] != run->value[1],
                    "another input stream is another digest");
     }
     det_check_distinct(seen, SIZES, "distinct inputs give distinct digests");
 }
 
-static void check_lifecycle(void) {
-    Det run;
+static void check_lifecycle(const Det *runs) {
     uint64_t seen[SIZES + RATES];
-    int count = 0;
-    for (int r = 0; r < RATES; ++r) {
-        det_run_poisoned(transition_run, &k_rates[r], &run);
-        seen[count++] = run.value[0];
-    }
-    for (int s = 0; s < SIZES; ++s) {
-        const NavArg arg = {k_sizes[s], 5u + (uint32_t)s};
-        det_run_poisoned(rapid_run, &arg, &run);
-        seen[count++] = run.value[0];
-    }
-    det_check_distinct(seen, count, "distinct inputs give distinct digests");
+    for (int i = 0; i < SIZES + RATES; ++i)
+        seen[i] = runs[i].value[0];
+    det_check_distinct(seen, SIZES + RATES, "distinct inputs give distinct digests");
 }
 
 int main(int argc, char **argv) {
-    const char *part = argc == 2 ? argv[1] : "";
-    if (strcmp(part, "menu") == 0)
-        check_menu();
-    else if (strcmp(part, "lifecycle") == 0)
-        check_lifecycle();
-    else
-        Test_Check(false, "name a part: menu or lifecycle");
-    return 0;
+    static const DetPart parts[] = {
+        {"menu", k_menu_cases, sizeof k_menu_cases / sizeof k_menu_cases[0], check_menu},
+        {"lifecycle", k_lifecycle_cases, sizeof k_lifecycle_cases / sizeof k_lifecycle_cases[0],
+         check_lifecycle},
+    };
+    return det_main(argc, argv, parts, sizeof parts / sizeof parts[0]);
 }

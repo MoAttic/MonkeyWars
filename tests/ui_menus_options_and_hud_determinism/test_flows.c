@@ -496,32 +496,33 @@ static void marks_run(Det *det, const void *arg) {
     det_add(det, glyphs);
 }
 
-/** Runs a scenario once for each of two inputs, whose digests must differ. */
-static void run_pair(DetScenario scenario, const void *first, const void *second) {
-    Det run;
-    uint64_t seen[2];
-    det_run_poisoned(scenario, first, &run);
-    seen[0] = run.value[0];
-    det_run_poisoned(scenario, second, &run);
-    seen[1] = run.value[0];
+static const uint32_t k_seeds[] = {11u, 12u};
+static const int k_scancodes[] = {SDL_SCANCODE_G, SDL_SCANCODE_H};
+
+static const DetCase k_options_cases[] = {{options_run, &k_seeds[0]}, {options_run, &k_seeds[1]}};
+static const DetCase k_binding_cases[] = {{binding_run, &k_scancodes[0]},
+                                          {binding_run, &k_scancodes[1]}};
+static const DetCase k_names_cases[] = {
+    {queue_run, &k_seeds[0]},     {queue_run, &k_seeds[1]}, {pak_name_run, "abcdefghij"},
+    {pak_name_run, "zyxwvutsrq"}, {marks_run, nullptr},
+};
+
+/** The two inputs of a scenario give digests that differ. */
+static void check_two(const Det *runs) {
+    const uint64_t seen[2] = {runs[0].value[0], runs[1].value[0]};
     det_check_distinct(seen, 2, "distinct inputs give distinct digests");
 }
 
+static void check_names(const Det *runs) {
+    check_two(&runs[0]);
+    check_two(&runs[2]);
+}
+
 int main(int argc, char **argv) {
-    static const uint32_t seeds[] = {11u, 12u};
-    static const int scancodes[] = {SDL_SCANCODE_G, SDL_SCANCODE_H};
-    const char *flow = argc == 2 ? argv[1] : "";
-    if (strcmp(flow, "options") == 0) {
-        run_pair(options_run, &seeds[0], &seeds[1]);
-    } else if (strcmp(flow, "binding") == 0) {
-        run_pair(binding_run, &scancodes[0], &scancodes[1]);
-    } else if (strcmp(flow, "names") == 0) {
-        run_pair(queue_run, &seeds[0], &seeds[1]);
-        run_pair(pak_name_run, "abcdefghij", "zyxwvutsrq");
-        Det run;
-        det_run_poisoned(marks_run, nullptr, &run);
-    } else {
-        Test_Check(false, "name a flow: options, binding or names");
-    }
-    return 0;
+    static const DetPart parts[] = {
+        {"options", k_options_cases, 2, check_two},
+        {"binding", k_binding_cases, 2, check_two},
+        {"names", k_names_cases, sizeof k_names_cases / sizeof k_names_cases[0], check_names},
+    };
+    return det_main(argc, argv, parts, sizeof parts / sizeof parts[0]);
 }

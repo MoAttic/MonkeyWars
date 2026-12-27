@@ -1,8 +1,10 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module Determinism harness: a scenario runs in two fresh child processes whose heap, stack and
+ * @module Determinism harness: a scenario runs in two processes of its own whose heap, stack and
  * scratch objects are filled with 0xA5 and with 0x5A, and the digests of the two runs must be bit
- * identical.
+ * identical. Each run is a CTest entry:
+ *   run <part> <case> <fill 0|1> <folder>   writes the digests of one run
+ *   check <part> <folder>                   compares every run of the part
  */
 #ifndef UI_DET_H
 #define UI_DET_H
@@ -86,13 +88,33 @@ static inline void det_add(Det *det, Hash h) {
 /** One scenario: it reports its digests into out. */
 typedef void (*DetScenario)(Det *out, const void *arg);
 
+/** One case of a part: a scenario and what it takes. */
+typedef struct DetCase {
+    DetScenario scenario;
+    const void *arg;
+} DetCase;
+
+/** The cases of one part and the check over their digests, which come in the order of the cases. */
+typedef struct DetPart {
+    const char *name;
+    const DetCase *cases;
+    int count;
+    void (*check)(const Det *runs);
+} DetPart;
+
+/** The most cases one part holds. */
+enum { DET_CASES_MAX = 16 };
+
 /**
- * Runs a scenario in a fresh process for each fill byte and compares the two runs.
- * @param scenario The scenario.
- * @param arg Passed to the scenario.
- * @param out Receives the digests, which both runs agreed on.
+ * Plays one run of a part, or checks all of its runs: both fills of a case must agree, and then the
+ * part's own check runs.
+ * @param argc The command line of the program.
+ * @param argv The command line of the program.
+ * @param parts The parts of the program.
+ * @param count How many there are.
+ * @return 0 when every check passed.
  */
-void det_run_poisoned(DetScenario scenario, const void *arg, Det *out);
+int det_main(int argc, char **argv, const DetPart *parts, int count);
 
 /** Fails unless every one of the digests differs from every other. */
 void det_check_distinct(const uint64_t *value, int count, const char *what);

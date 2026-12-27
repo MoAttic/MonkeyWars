@@ -5,6 +5,7 @@
 #include <errno.h>
 #include <signal.h>
 #include <spawn.h>
+#include <sys/resource.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
@@ -75,6 +76,14 @@ long Host_ReapAny(int *status) {
     if (pid > 0)
         *status = WIFEXITED(ended) ? WEXITSTATUS(ended) : 128 + WTERMSIG(ended);
     return (long)pid;
+}
+
+long Host_ChildrenMs(void) {
+    struct rusage used;
+    if (getrusage(RUSAGE_CHILDREN, &used) != 0)
+        return -1;
+    return (long)(used.ru_utime.tv_sec + used.ru_stime.tv_sec) * 1000 +
+           (long)(used.ru_utime.tv_usec + used.ru_stime.tv_usec) / 1000;
 }
 
 void Host_Stop(long process) {

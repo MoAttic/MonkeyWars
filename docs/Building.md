@@ -30,7 +30,7 @@ The scenario runner plays the game by hand and measures its frame rates ([Runner
 
 Each `unit` and `install` test takes at most 100 ms of CPU time, setup and teardown included. Longer tests carry `slice` (real frames, crashes, whole installs, long
 sweeps) or `audit` (whole repository scanners and script self tests) instead. `cmake/test_layers.cmake` holds that
-table, and `ctest -L audit` and `ctest -L slice` run those layers. `tools/ci/unit-duration-gate.sh <build dir>` runs
+table, and `ctest -L audit` and `ctest -L slice` run those layers. The C tool `unit_duration_gate <build dir>` (`tools/ci/unit_duration_gate.c`) runs
 every `unit` and `install` test alone and fails one that stays over that bar in three runs. Wall time never fails it: a
 test over 100 ms of wall time only gets a hint.
 

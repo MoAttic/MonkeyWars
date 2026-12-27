@@ -5,7 +5,7 @@
 #   audit: scanners of the whole repository and the self tests of the build and CI scripts
 # tools/ci/ci.sh runs both layers. A test keeps its other labels (crash, for one). A slice test that also carries the
 # sanitize label still runs under the sanitizers of tools/ci/sanitize-gate.sh.
-# tools/ci/unit-duration-gate.sh says how the 100 ms is measured.
+# tools/ci/unit_duration_gate.c says how the 100 ms is measured.
 include_guard(GLOBAL)
 
 # Every test build compiles with Clang: a unit test result from gcc is not a result of the shipped compiler. Windows MSVC and
@@ -104,8 +104,8 @@ rage_test_layer(unit code/game/src/ENGINE/CACHE/tests test_cache_sections)
 
 rage_test_layer(audit .
     bundle_check shimmy_no_x11 release_audit test_labels
-    ci_release_workflow ci_commit_msg ci_native_module_lint
-    ci_requirements ${rage_duration_gate_tests}
+    ci_release_workflow ci_native_module_lint
+    ci_requirements
     # These compile C with Clang or scan the repository in a shell, around 100 ms on a busy host: audit work, not unit work.
     ci_playing_roms build_host_tools dep_archive embed_dxil
     pointer_truncation rw_game_gate controller_pak_write_order

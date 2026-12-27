@@ -57,6 +57,14 @@ int Host_Reap(long process);
  */
 long Host_ReapAny(int *status);
 
+/**
+ * The processor time, user and system, of every program waited for so far, and of every child that
+ * each of them waited for.
+ *
+ * @return The time in milliseconds, or a negative number when it cannot be read.
+ */
+long Host_ChildrenMs(void);
+
 /** Asks a program that Host_Spawn started to end. */
 void Host_Stop(long process);
 

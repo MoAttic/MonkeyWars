@@ -26,22 +26,6 @@ fi
 sh tools/ci/n64_gate.sh
 sh tools/ci/test_requirements.sh
 
-echo "ci: commit messages"
-tmp=$(mktemp)
-trap 'rm -f -- "$tmp"' EXIT
-msg_commits=${CI_COMMITS:-}
-if [ -z "$msg_commits" ]; then
-    msg_trunk=$(git for-each-ref --format='%(refname)' 'refs/remotes/*/main' 'refs/heads/main' | head -n 1)
-    msg_base=$([ -n "$msg_trunk" ] && git merge-base HEAD "$msg_trunk" 2>/dev/null || true)
-    if [ -n "$msg_base" ]; then
-        msg_commits=$(git rev-list --no-merges "$msg_base..HEAD")
-    fi
-fi
-for sha in ${msg_commits:-$(git rev-parse HEAD)}; do
-    git log -1 --format=%B "$sha" > "$tmp"
-    sh .githooks/commit-msg "$tmp"
-done
-
 # CI_BASE overrides the base of the incremental clang-tidy decision when set; otherwise the oldest
 # commit under test names the base.
 if [ -n "${CI_BASE:-}" ]; then
@@ -77,7 +61,24 @@ esac
 cmake --preset linux-x86_64-release -B "$build" -DRAGE_THIN_LTO=$lto -DRAGE_REQUIRE_LLD=ON -DRAGE_INSTALL_TEST=ON -DRAGE_DEBUG_SWITCHES=OFF \
     -DRAGE_SMALL_DEBUG_INFO=ON -DCMAKE_EXPORT_COMPILE_COMMANDS=ON "$@"
 # The audits and gates of this script are C tools of this tree, built first.
-cmake --build "$build" --parallel "$JOBS" --target format_check layer_audit runtime_overlay_lint tidy_gate
+cmake --build "$build" --parallel "$JOBS" --target format_check layer_audit runtime_overlay_lint tidy_gate \
+    commit_msg unit_duration_gate
+echo "ci: commit messages"
+tmp=$(mktemp)
+trap 'rm -f -- "$tmp"' EXIT
+msg_commits=${CI_COMMITS:-}
+if [ -z "$msg_commits" ]; then
+    msg_trunk=$(git for-each-ref --format='%(refname)' 'refs/remotes/*/main' 'refs/heads/main' | head -n 1)
+    msg_base=$([ -n "$msg_trunk" ] && git merge-base HEAD "$msg_trunk" 2>/dev/null || true)
+    if [ -n "$msg_base" ]; then
+        msg_commits=$(git rev-list --no-merges "$msg_base..HEAD")
+    fi
+fi
+for sha in ${msg_commits:-$(git rev-parse HEAD)}; do
+    git log -1 --format=%B "$sha" > "$tmp"
+    "$build/commit_msg" "$tmp"
+done
+
 echo "ci: repository layout"
 "$build/format_check" . --strict
 "$build/layer_audit" . compiler "$build"
@@ -104,11 +105,11 @@ cmake --build "$build" --parallel "$JOBS" --target rage_shaders
 "$build/tidy_gate" . "$build" "$tidy_base" "$JOBS"
 echo "ci: full build"
 cmake --build "$build" --parallel "$JOBS"
-# The fast layers fail a test over 100 ms of CPU time (tools/ci/unit-duration-gate.sh), and every
+# The fast layers fail a test over 100 ms of CPU time (tools/ci/unit_duration_gate.c), and every
 # test of them mocks its ROM, hardware and disk seams (tools/ci/layer_audit.c).
 echo "ci: unit and install tests, duration gate, layer and mocking audit"
 "$build/layer_audit" . mocking "$build"
-sh tools/ci/unit-duration-gate.sh "$build"
+"$build/unit_duration_gate" "$build"
 # The unit layer again under Clang with every warning an error, AddressSanitizer and UndefinedBehaviorSanitizer, in its own tree.
 echo "ci: Clang strict warnings and sanitizers"
 sh tools/ci/sanitize-gate.sh "${CI_SANITIZE_BUILD_DIR:-build/ci-x86_64-san}" "$JOBS" "$@"

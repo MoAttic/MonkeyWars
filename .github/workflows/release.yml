@@ -73,7 +73,8 @@ jobs:
           tmp=$(mktemp)
           trap 'rm -f -- "$tmp"' EXIT
           git log -1 --format=%B HEAD > "$tmp"
-          sh .githooks/commit-msg "$tmp"
+          clang-23 -std=c23 -D_XOPEN_SOURCE=700 tools/ci/commit_msg.c -o "$RUNNER_TEMP/commit_msg"
+          "$RUNNER_TEMP/commit_msg" "$tmp"
       - name: Resolve release tag
         id: tag
         env:

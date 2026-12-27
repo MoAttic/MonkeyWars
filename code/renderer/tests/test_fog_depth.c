@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* Verify the linear fog of the mesh shaders on a triangle that passes under the eye. The test builds the shader's own text as
- * C and plays the rasterizer: it blends what the vertex stage hands on by the share of the clip space edge, as a device does. */
+/* Verify the linear fog of the mesh shaders on a triangle that passes under the eye. The test
+ * builds the shader's own text as C and plays the rasterizer: it blends what the vertex stage hands
+ * on by the share of the clip space edge, as a device does. */
 #include <math.h>
 #include <stddef.h>
 
@@ -23,7 +24,8 @@ static constexpr float NEAR_AT = 16.0f;
 static constexpr float FAR_AT = 3000.0f;
 static constexpr float FOG_START = 0.97f;
 
-/* A corner at a view distance, which is negative behind the eye, in device clip space with a depth of 0 to 1. */
+/* A corner at a view distance, which is negative behind the eye, in device clip space with a depth
+ * of 0 to 1. */
 static vec4 corner(float distance) {
     return (vec4){.z = FAR_AT * (distance - NEAR_AT) / (FAR_AT - NEAR_AT), .w = distance};
 }
@@ -41,7 +43,9 @@ static float wanted(float distance) {
     return fminf(fmaxf((depth - FOG_START) / (1.0f - FOG_START), 0.0f), 1.0f);
 }
 
-static bool same(float a, float b) { return fabsf(a - b) < 1e-3f; }
+static bool same(float a, float b) {
+    return fabsf(a - b) < 1e-3f;
+}
 
 int main(void) {
     static const float behind[] = {-6000.0f, -500.0f, -1.0f, 0.0f, 20.0f};
@@ -55,8 +59,10 @@ int main(void) {
             Test_Check(same(fog_linear(at, 500.0f, 2500.0f, true), along),
                        "the distance fog of a point is the same on every triangle that holds it");
         }
-    Test_Check(fog_linear(fragment(-6000.0f, FAR_AT, 60.0f), FOG_START, 1.0f, false) < 1e-3f, "no fog underfoot");
-    Test_Check(fog_linear(fragment(-6000.0f, FAR_AT, 2999.0f), FOG_START, 1.0f, false) > 0.99f, "full fog at the far plane");
+    Test_Check(fog_linear(fragment(-6000.0f, FAR_AT, 60.0f), FOG_START, 1.0f, false) < 1e-3f,
+               "no fog underfoot");
+    Test_Check(fog_linear(fragment(-6000.0f, FAR_AT, 2999.0f), FOG_START, 1.0f, false) > 0.99f,
+               "full fog at the far plane");
     puts("test_fog_depth: PASS");
     return EXIT_SUCCESS;
 }

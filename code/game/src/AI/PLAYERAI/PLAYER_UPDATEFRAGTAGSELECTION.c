@@ -39,6 +39,7 @@
 #include "COMMON/TRIPLE.H"
 #include "FX/GRAPHU64_NORMALIZEVEC3.H"
 #include "ONSCRN/HUD_DRAW.H"
+#include "PORT/HUD_ANCHOR.H"
 #include "PORT/HUD_VIEW.H"
 #include "ui/screens/pause_ids.h"
 #include "ui/ui_screen.h"
@@ -1092,6 +1093,8 @@ void Player_DrawMatchCountdown(void *unusedPlayer, const GameplayCamera *view) {
     const HudCounterView area = Hud_ViewOf(view);
     const HudScorePlace clock = Hud_ClockPlace(&area, g_gameSession.players->active.count);
     const u32 tint = 0xffffff00u | g_gameSettings.hudFade;
+    /* One view has the clock near its top edge, a split screen where its views meet. */
+    HUD_ANCHOR_BEGIN(HUD_ANCHOR_CENTRE, g_gameSession.players->active.count == 1 ? HUD_ANCHOR_TOP : HUD_ANCHOR_CENTRE);
     OnScreen_DrawSpriteNumber((s32)x, clock.x - (clock.across * g_playerMatchCountdownDigitOffsets[0]),
                    clock.y, clock.scale, clock.scale, 1, 1, 0, tint);
     OnScreen_DrawSpriteNumber((s32)position, clock.x + (2.0f * clock.across),
@@ -1100,6 +1103,7 @@ void Player_DrawMatchCountdown(void *unusedPlayer, const GameplayCamera *view) {
     Onscrn_DrawTextF(g_playerMatchCountdownText, clock.x - (clock.across * g_playerMatchCountdownDigitOffsets[1]),
                   clock.y - (clock.scale * g_playerMatchCountdownSpriteOffsets[0]),
                   0xFF, 0, 0, clock.scale, clock.scale);
+    HUD_ANCHOR_END();
 }
 
 #if defined(VERSION_EU) || defined(VERSION_EU_X)

@@ -19,12 +19,12 @@ void Onscrn_FrameRateLayout(s32 rate, f32 screenWidth, f32 screenHeight, f32 *bo
 void Onscrn_DrawFrameRate(s32 rate, f32 screenWidth, f32 screenHeight, s32 alpha);
 
 /* The frame's HUD pass calls this once after its views are drawn, with the condition under which the match HUD is
-   showing. The counter is the corner item of the whole screen, so it declares the left anchor. */
+   showing. The counter is the corner item of the whole screen, so it declares the left and top edges. */
 #include "PORT/HUD_ANCHOR.H"
 #define HUD_DRAW_FRAME_RATE(showing) \
     do { \
         if (showing) { \
-            HUD_SCREEN_ANCHOR_BEGIN(HUD_ANCHOR_LEFT); \
+            HUD_ANCHOR_BEGIN(HUD_ANCHOR_LEFT, HUD_ANCHOR_TOP); \
             Onscrn_DrawFrameRate(G_HudFrameRate(),(f32)g_hudReferenceViewportWidth, \
                                  (f32)g_hudReferenceViewportHeight, g_gameSettings.hudFade); \
             HUD_ANCHOR_END(); \

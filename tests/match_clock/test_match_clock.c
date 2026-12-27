@@ -13,6 +13,7 @@
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "ONSCRN/HUD_DRAW.H"
+#include "PORT/HUD_ANCHOR.H"
 #include "split_combos.h"
 
 int Runner_BotPilot(void);
@@ -56,6 +57,19 @@ static Number s_icon; /* the last icon, its sprite as the value */
 static int s_icon_count;
 
 float Hud_TextAspectScale(void) { return s_square; }
+
+/** The row edge the clock names, and whether its element is open. */
+static int s_row;
+static bool s_anchored;
+void Hud_AnchorBegin(int column, int row) {
+    Test_Check(!s_anchored && column == HUD_ANCHOR_CENTRE, "the clock is one element about the middle column");
+    s_anchored = true;
+    s_row = row;
+}
+void Hud_AnchorEnd(void) {
+    Test_Check(s_anchored, "the clock closes the element it opened");
+    s_anchored = false;
+}
 s32 Cinema_IsSequenceActive(void) { return s_cinema; }
 s32 Cinema_IsSequenceInWindow(void) { return s_cinema_window; }
 void OnScreen_SetupTextRendering(void) {}
@@ -113,6 +127,7 @@ static bool draw_clock(float seconds) {
     Playerai_DrawViewMatchCountdown(NULL, &s_camera);
     Test_Check((s_number_count == 2 && s_colon_count == 1) || (s_number_count == 0 && s_colon_count == 0),
                "the clock draws whole or not at all");
+    Test_Check(!s_anchored, "the clock leaves no element open");
     return s_number_count == 2;
 }
 
@@ -124,6 +139,7 @@ static void check_place(const SplitGrid *grid, const SplitFrame *frame) {
     const float k = frame->height / 1080.0f;
     set_screen(&split_combos[0], grid, frame);
     Test_Check(draw_clock(296.5f), "a timed match draws its clock");
+    Test_Check(s_row == HUD_ANCHOR_TOP, "the clock of one view hangs from the top edge");
     const float px = frame->width / grid->width, py = frame->height / grid->height, middle = frame->width * 0.5f;
     const Number *minutes = &s_numbers[0], *seconds = &s_numbers[1];
     Test_Check(minutes->value == 4 && minutes->right == 1 && minutes->digits == 0, "4 minutes end at the colon");
@@ -145,6 +161,7 @@ static void check_place(const SplitGrid *grid, const SplitFrame *frame) {
 static void check_split(const SplitCombo *combo, const SplitGrid *grid, const SplitFrame *frame) {
     set_screen(combo, grid, frame);
     Test_Check(draw_clock(296.5f), "a split screen draws the clock");
+    Test_Check(s_row == HUD_ANCHOR_CENTRE, "the clock of a split screen stands where the views meet");
     const float px = frame->width / grid->width, py = frame->height / grid->height, middle = frame->width * 0.5f;
     const float k = frame->height / 1080.0f;
     const float texel = 3.0f * k * fminf(s_camera.viewWidth / grid->width, s_camera.viewHeight / grid->height);

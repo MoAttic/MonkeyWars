@@ -118,12 +118,16 @@ static void hud_stays_whole_and_square(const Display *display, int reference_wid
     check(fabsf(across - down) <= down * 1e-4f, display, 16384, "a HUD pixel is square");
     check(HUD_COUNTER_GRID_W * across <= (float)tw * 1.001f, display, 16384, "the counter grid fits across");
     check(HUD_COUNTER_GRID_H * down <= (float)th * 1.001f, display, 16384, "the counter grid fits down");
-    /* One view, and the two rows of a split screen: the art is centred inside the rows of its own panel. */
+    /* One view, and the two rows of a split screen: the art stands on the first rows of its own panel, about its middle
+     * or on its last rows. */
     for (int panels = 1; panels <= 2; ++panels) {
         const float rows = (float)reference_height / (float)panels;
-        const float pad = Hud_FitPad(rows, sy, unit);
+        const float pad = Hud_FitPad(rows, sy, unit, HUD_FIT_ROW_CENTRE);
         check(pad >= 0.0f && fabsf(2.0f * pad + rows * unit - rows * sy) <= (float)th * 1e-4f, display, 16384,
               "the panel art is centred in its own rows");
+        check(Hud_FitPad(rows, sy, unit, HUD_FIT_ROW_TOP) == 0.0f, display, 16384, "top art starts on the first row");
+        check(fabsf(Hud_FitPad(rows, sy, unit, HUD_FIT_ROW_BOTTOM) + rows * unit - rows * sy) <= (float)th * 1e-4f,
+              display, 16384, "bottom art ends on the last row");
     }
     if ((uint64_t)tw * 3u >= (uint64_t)th * 4u)
         check(fabsf(unit - sy) <= sy * 1e-5f, display, 16384, "a wide screen lays the HUD out as before");

@@ -129,6 +129,51 @@ static void frames_at_sizes(void) {
     }
 }
 
+/* A pane taller than its art: a fill and a projected row follow the picture, a gauge fill follows the art, and the art
+ * stands on the rows its element names. */
+static void tall_panes(void) {
+    static const struct {
+        uint32_t w, h;
+        int views;
+        float left, top, width, height;
+    } panes[] = {{895, 1732, 1, 0, 0, 480, 360},     {895, 1732, 2, 240, 0, 240, 357},
+                 {419, 1999, 4, 240, 178.5f, 240, 178.5f}, {1080, 2340, 4, 0, 178.5f, 240, 178.5f}};
+    for (size_t i = 0; i < sizeof panes / sizeof panes[0]; ++i) {
+        const float sy = (float)panes[i].h / 360.0f, unit = (float)panes[i].w / 480.0f;
+        const float rows = panes[i].height * sy, spare = panes[i].height * (sy - unit);
+        const float x = panes[i].left, y = panes[i].top, bottom = panes[i].top + panes[i].height;
+        const int anchors[3] = {HUD_ANCHOR_TOP, HUD_ANCHOR_CENTRE, HUD_ANCHOR_BOTTOM};
+        Test_Frame(panes[i].w, panes[i].h);
+        Hud_PanelBegin(panes[i].views, 0, x, y, panes[i].width, panes[i].height);
+
+        Hud_Fill(x, bottom - 1, x + 10, bottom, 0, 0, 0, 255);
+        Test_Check(close_to(g_record.fill[3], rows) && close_to(g_record.fill[1], rows - sy),
+                   "a divider on the last row lies on the last row of the picture");
+        Hud_Fill(x, floorf(y), x + 10, floorf(bottom), 0, 0, 0, 255);
+        Test_Check(g_record.fill[1] <= 0.0f && g_record.fill[3] >= rows - sy,
+                   "a wash cut to whole rows still covers the picture");
+        Test_Check(close_to(Hud_SceneRow(y + panes[i].height * 0.5f), y + panes[i].height * 0.5f),
+                   "the middle row is the same in the picture and in the art");
+        for (int a = 0; a < 3; ++a) {
+            const float pad = spare * 0.5f * (float)a;
+            Hud_AnchorBegin(HUD_ANCHOR_LEFT, anchors[a]);
+            Hud_ArtFill(x, y + 10, x + 10, y + 20, 0, 0, 0, 255);
+            Test_Check(close_to(g_record.fill[1], pad + 10 * unit) && close_to(g_record.fill[3], pad + 20 * unit),
+                       "art stands on the rows its element names");
+            const float row = Hud_SceneRow(y + 25);
+            const uint8_t marker[4][4] = {{255, 255, 255, 255}};
+            Hud_Gradient(x, row, x + 10, row + 1, marker);
+            Test_Check(fabsf(g_record.quad[1] - 25 * sy) <= 0.01f, "a projected row lands where the picture has it");
+            Hud_AnchorEnd();
+        }
+        Hud_PanelEnd(panes[i].views);
+        Test_FrameEnd();
+    }
+    Test_Frame(1920, 1080);
+    Test_Check(Hud_SceneRow(123.456f) == 123.456f, "a wide view gives a row back to the bit");
+    Test_FrameEnd();
+}
+
 static void hostile_draws(void) {
     Test_Frame(1337, 777);
     Hud_Fill(10, 10, 10, 20, 1, 1, 1, 255);
@@ -188,11 +233,19 @@ static void hostile_draws(void) {
     CHECK_FATAL(Hud_Image(NULL, 1, 1, 0, 0, 1, 1, 0, 0, 1, 1, 0), "an image needs texels");
     CHECK_FATAL(Hud_Image(colour, 1, 1, 0, 0, NAN, 1, 0, 0, 1, 1, 0), "an image needs an area");
 
-    for (int anchor = 0; anchor <= HUD_ANCHOR_BOTTOM; ++anchor) {
-        Hud_AnchorCheck(anchor);
+    static const int columns[] = {HUD_ANCHOR_CENTRE, HUD_ANCHOR_LEFT, HUD_ANCHOR_RIGHT};
+    static const int rows[] = {HUD_ANCHOR_CENTRE, HUD_ANCHOR_TOP, HUD_ANCHOR_BOTTOM};
+    for (int i = 0; i < 9; ++i) {
+        Hud_AnchorBegin(columns[i / 3], rows[i % 3]);
+        CHECK_FATAL(Hud_AnchorBegin(HUD_ANCHOR_LEFT, HUD_ANCHOR_TOP), "an element cannot nest");
+        CHECK_FATAL(Hud_Flush(), "a pass cannot close inside an element");
+        Hud_AnchorEnd();
     }
-    CHECK_FATAL(Hud_AnchorCheck(INT32_MIN), "an unknown edge is fatal");
-    CHECK_FATAL(Hud_AnchorCheck(HUD_ANCHOR_BOTTOM + 1), "one past the last edge is fatal");
+    CHECK_FATAL(Hud_AnchorEnd(), "an element closes once");
+    CHECK_FATAL(Hud_AnchorBegin(INT32_MIN, HUD_ANCHOR_TOP), "an unknown column is fatal");
+    CHECK_FATAL(Hud_AnchorBegin(HUD_ANCHOR_TOP, HUD_ANCHOR_TOP), "a row edge is no column");
+    CHECK_FATAL(Hud_AnchorBegin(HUD_ANCHOR_LEFT, HUD_ANCHOR_RIGHT), "a column edge is no row");
+    CHECK_FATAL(Hud_AnchorBegin(HUD_ANCHOR_LEFT, HUD_ANCHOR_BOTTOM + 1), "one past the last edge is fatal");
     Hud_PanelBegin(1, 7, 0, 0, 1, 1);
     Hud_PanelBegin(INT32_MIN, 7, 0, 0, 1, 1);
     Hud_PanelEnd(0);
@@ -280,6 +333,7 @@ void Test_Hud(void) {
     layout_at_sizes();
     frame_states();
     frames_at_sizes();
+    tall_panes();
     hostile_draws();
     Test_Frame(1337, 777);
     image_decode();

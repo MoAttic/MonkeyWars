@@ -33,6 +33,12 @@ const FlareAlphas k_lensFlareAlphas = {{100, 100, 100, 100, 100, 100, 100}};
 const FlareColors k_lensFlareColors = {{0}};
 
 static int s_sprites;
+/* The view is no taller than its art, so a row of the picture is the row of the art. */
+float Hud_SceneRow(float y);
+float Hud_SceneRow(float y) {
+    return y;
+}
+
 void OnScreen_DrawFlareSpriteNative(s32, s16, s16, f32, f32, const u8[4]) {
     s_sprites++;
 }

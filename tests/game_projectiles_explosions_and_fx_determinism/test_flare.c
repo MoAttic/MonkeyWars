@@ -27,6 +27,12 @@ static uint64_t digest;
 static int sprites;
 static s16 last_x, last_y;
 
+/* The view is no taller than its art, so a row of the picture is the row of the art. */
+float Hud_SceneRow(float y);
+float Hud_SceneRow(float y) {
+    return y;
+}
+
 void OnScreen_DrawFlareSpriteNative(const s32 resourceId, s16 x, const s16 y, f32 scaleX,
                                     const f32 scaleY, const u8 env[4]) {
     Test_Check(sprites < SPRITE_LIMIT, "a flare has a bounded number of sprites");

@@ -16,6 +16,7 @@
 #include "GFX/TEXTURE_TILE_TYPES.H"
 
 HudRecording g_hudRecording;
+int g_hudOption;
 
 static uint8_t s_poison;
 static uint32_t s_targetWidth, s_targetHeight;
@@ -156,13 +157,12 @@ void *wrap_motech_engine_cvars(void *engine) {
     return engine;
 }
 
-/** Every option reads 0: the flash corners keep the centred layout. */
 int wrap_Sys_CvarInt(const void *registry, const char *name,
                      int *value) __asm__("__wrap_Sys_CvarInt");
 int wrap_Sys_CvarInt(const void *registry, const char *name, int *value) {
     (void)registry;
     (void)name;
-    *value = 0;
+    *value = g_hudOption;
     return MOTECH_OK;
 }
 

@@ -145,11 +145,26 @@ float Hud_TextAspectScale(void);
 float Hud_PanelWidth(void);
 
 /**
- * Checks the edge a HUD element is placed from. The open view is the solved view of the element, so the edge only has to
- * name one of the four sides.
- * @param anchor One of the HUD_ANCHOR_ edges, or 0 to leave the anchored element.
+ * Enters a HUD element placed from an edge of the open view. On a view taller than its art the row edge decides whether
+ * the art drawn until Hud_AnchorEnd stands on the first rows of the view, about its middle or on its last rows. An
+ * element cannot nest and ends inside its pass.
+ * @param column HUD_ANCHOR_LEFT, HUD_ANCHOR_RIGHT or HUD_ANCHOR_CENTRE.
+ * @param row HUD_ANCHOR_TOP, HUD_ANCHOR_BOTTOM or HUD_ANCHOR_CENTRE.
  */
-void Hud_AnchorCheck(int anchor);
+void Hud_AnchorBegin(int column, int row);
+
+/**
+ * Leaves the anchored element. Art then stands about the middle of the view again.
+ */
+void Hud_AnchorEnd(void);
+
+/**
+ * Gives the reference row that puts art on the row of the open view a 3D point projects to. The world fills every row of
+ * the view and the art only the rows of Hud_FitUnit, so a marker over the world takes its row through here.
+ * @param y Row of the point, with the reference rows spread over the whole view.
+ * @return The row to draw at, y itself on a view no taller than its art.
+ */
+float Hud_SceneRow(float y);
 
 /**
  * Clears the depth buffer inside the open view.
@@ -157,7 +172,9 @@ void Hud_AnchorCheck(int anchor);
 void Hud_DepthClear(void);
 
 /**
- * Fills one rectangle of the open view with a flat color. An empty rectangle or a clear alpha draws nothing.
+ * Fills one rectangle of the open view with a flat color. The reference rows spread over every row of the view, as the
+ * 3D passes do, so a divider, a letterbox band or a wash meets the picture at its edges. An empty rectangle or a clear
+ * alpha draws nothing.
  * @param x0 Left edge.
  * @param y0 Top edge.
  * @param x1 Right edge.
@@ -168,6 +185,20 @@ void Hud_DepthClear(void);
  * @param a Alpha.
  */
 void Hud_Fill(float x0, float y0, float x1, float y1, uint8_t r, uint8_t g, uint8_t b, uint8_t a);
+
+/**
+ * Fills one rectangle that belongs to HUD art, such as the bar of a gauge, in the rows of the art around it. An empty
+ * rectangle or a clear alpha draws nothing.
+ * @param x0 Left edge.
+ * @param y0 Top edge.
+ * @param x1 Right edge.
+ * @param y1 Bottom edge.
+ * @param r Red.
+ * @param g Green.
+ * @param b Blue.
+ * @param a Alpha.
+ */
+void Hud_ArtFill(float x0, float y0, float x1, float y1, uint8_t r, uint8_t g, uint8_t b, uint8_t a);
 
 /**
  * Fills one rectangle with a color on each corner, blended linearly between them.

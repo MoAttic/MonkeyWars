@@ -1930,29 +1930,21 @@ void Camera_DrawViewportBorder(GameplayCamera *racer) {
     y = ((GameplayCamera *)entity)->viewTop;
     width = ((GameplayCamera *)entity)->viewWidth;
     height = ((GameplayCamera *)entity)->viewHeight;
-    /* The border is the divider between neighbouring views. An edge that lies on the edge of the surface has no
-     * neighbour, and a black line there is a strip along the picture, so only an inner edge is drawn. */
-    const f32 surfaceW = (f32)g_hudReferenceViewportWidth;
-    const f32 surfaceH = (f32)g_hudReferenceViewportHeight;
-    if (y > 0.0f) {
-        HUD_BORDER_BEGIN(HUD_ANCHOR_TOP);
+    /* The border is the divider between neighbouring views. The views divide the surface inside its insets, so an edge
+     * on an inset has no neighbour, and a black line there is a strip along the picture. Only an edge at least half a
+     * reference pixel inside is drawn, since the cells of an uneven grid are rounded. */
+    const f32 inner = 0.5f;
+    if (y > g_cameraViewportTopInset + inner) {
         Hud_Fill(x, y, x + width, y + 1, 0, 0, 0, 255);
-        HUD_BORDER_END();
     }
-    if (y + height < surfaceH) {
-        HUD_BORDER_BEGIN(HUD_ANCHOR_BOTTOM);
+    if (y + height < (f32)g_hudReferenceViewportHeight - g_cameraViewportBottomInset - inner) {
         Hud_Fill(x, y + height - 1, x + width, y + height, 0, 0, 0, 255);
-        HUD_BORDER_END();
     }
-    if (x > 0.0f) {
-        HUD_BORDER_BEGIN(HUD_ANCHOR_LEFT);
+    if (x > g_cameraViewportLeftInset + inner) {
         Hud_Fill(x, y, x + 1, y + height, 0, 0, 0, 255);
-        HUD_BORDER_END();
     }
-    if (x + width < surfaceW) {
-        HUD_BORDER_BEGIN(HUD_ANCHOR_RIGHT);
+    if (x + width < (f32)g_hudReferenceViewportWidth - g_cameraViewportRightInset - inner) {
         Hud_Fill(x + width - 1, y, x + width + 1, y + height, 0, 0, 0, 255);
-        HUD_BORDER_END();
     }
 }
 
@@ -2216,8 +2208,10 @@ void Camera_DrawAndAdvanceMessages(void *owner, GameplayCamera *racer) {
                 scale = g_cameraMessageDefaultScale;
                 centered = 1;
             }
+            HUD_ANCHOR_BEGIN(HUD_ANCHOR_CENTRE, HUD_ANCHOR_BOTTOM);
             Onscrn_DrawTextF(((void *)(message->text)), offsetXf, offsetY, message->m_nAlpha, centered, centered,
                              message->alpha * scaleX * scale, message->alpha * scaleY * scale);
+            HUD_ANCHOR_END();
 #line 2231
             switch (message->kind) {
             case 2:

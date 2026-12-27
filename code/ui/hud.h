@@ -9,8 +9,8 @@
 extern "C" {
 #endif
 
-/* The view edge a HUD element is placed from, or the side of a view border rectangle. */
-enum { HUD_LEFT = 1, HUD_RIGHT = 2, HUD_TOP = 3, HUD_BOTTOM = 4 };
+/* The view edge a HUD element is placed from, or the middle of the view. */
+enum { HUD_CENTRE = 0, HUD_LEFT = 1, HUD_RIGHT = 2, HUD_TOP = 3, HUD_BOTTOM = 4 };
 /* The rate the counter draws while a TAS movie plays: the movie replays to the same frames as when it was recorded, so
  * the digit count must not follow the host's wall clock. */
 enum { HUD_MOVIE_FRAME_RATE = 60 };

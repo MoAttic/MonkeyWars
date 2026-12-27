@@ -40,6 +40,7 @@ void Playerai_DrawProjectedAimIcon(GameplayCamera *view, CVector3 *point, s32 ic
             x = view->viewLeft + x / (f32)g_hudReferenceViewportWidth * view->viewWidth;
             y = view->viewTop + y / (f32)g_hudReferenceViewportHeight * view->viewHeight;
         }
+        y = Hud_SceneRow(y);
     }
     offset = scale * size - 1.0f;
     OnScreen_DrawSpriteResource(icon, (s32)frame, x - offset * Hud_TextAspectScale(), y - offset, size, size, 1, 0xffffffffu);

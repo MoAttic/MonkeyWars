@@ -11,6 +11,7 @@
 #include "COMMON/LENS_FLARE.H"
 #include "COMMON/SHARED_PARTICLEINSTANCE.H"
 #include "COMMON/WORLD.H"
+#include "ONSCRN/HUD_DRAW.H"
 #include <math.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -172,7 +173,10 @@ void Sky_DrawLensFlare(const GameplayCamera *camera, f32 x, f32 y, f32 intensity
     for (quadIndex = 0; quadIndex < quadCount; quadIndex++) {
         const SkyFlareQuad *quad = &quads[quadIndex];
         const u8 env[4] = {(u8)quad->env[0], (u8)quad->env[1], (u8)quad->env[2], (u8)(u32)quad->env_alpha};
-        OnScreen_DrawFlareSpriteNative(quad->resource, quad->x, quad->y, quad->size, quad->size, env);
+        /* The middle of the sprite stands on the row of the picture the flare line crosses. */
+        const f32 middle = (f32)quad->y + quad->size * 16.0f;
+        const s16 y0 = (s16)(quad->y + (s32)lrintf(Hud_SceneRow(middle) - middle));
+        OnScreen_DrawFlareSpriteNative(quad->resource, quad->x, y0, quad->size, quad->size, env);
     }
 }
 

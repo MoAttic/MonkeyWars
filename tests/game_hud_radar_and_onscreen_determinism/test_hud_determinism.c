@@ -32,6 +32,7 @@ extern void Playerai_DrawProjectedAimIcon(GameplayCamera *view, CVector3 *point,
                                           f32 frame, f32 scale, f32 size);
 extern void Playerai_DrawAimHud(SharedPlayer *player, void *view);
 extern void OnScreen_DrawStatusBars(void *playerHud);
+extern void Camera_DrawViewportBorder(GameplayCamera *view);
 extern void OnScreen_DrawSpriteNumber(s32 value, f32 x, f32 y, f32 size, f32 scaleY, s32 scaled,
                                       s32 rightAlign, s32 minDigits, u32 rgba);
 extern void OnScreen_FillRectangle(s32 x0, s32 y0, s32 x1, s32 y1, u8 r, u8 g, u8 b, u8 a);
@@ -171,8 +172,14 @@ static void seat_players(const Run *run) {
         player->killHistoryTail = 5;
         static const int slots[5] = {1, 0, 7, 6, 5};
         static const int timers[5] = {255, 255, 255, 12, 6};
+        /* The ticker shows a name once, so every slot holds a fighter of its own. */
+        static const char *const victims[5] = {"MO      ", "TAL  SET", "ADON    ", "JOSHUA  ", "SYRA    "};
+        static SharedPlayer fallen[5];
+        static Shared_PlayerSettingsRecord fallenRecords[5];
         for (int k = 0; k < 5; ++k) {
-            player->killHistory[slots[k]] = &s_players[(v + k) % run->views];
+            memcpy(fallenRecords[k].name, victims[k], strlen(victims[k]) + 1u);
+            fallen[k].record = &fallenRecords[k];
+            player->killHistory[slots[k]] = &fallen[k];
             player->killHistoryTimers[slots[k]] = timers[k];
         }
 
@@ -605,6 +612,159 @@ static void check_split(void) {
     }
 }
 
+/** The part of the spare rows of a tall pane that lies above a draw: none, half or all of them. */
+static float spare_above(const HudRecord *flat, float rows) {
+    static const int centred[] = {507, 521, 700, 751, 752, 756};
+    for (size_t i = 0; i < sizeof centred / sizeof *centred; ++i) {
+        if (flat->resource == centred[i]) {
+            return 0.5f;
+        }
+    }
+    const bool sized = flat->kind == HUD_RECORD_IMAGE || flat->kind == HUD_RECORD_FILL;
+    const float middle = (sized ? (flat->box[1] + flat->box[3]) * 0.5f : flat->box[1]) / rows;
+    /* The tiles of a flash corner have no resource. In the centred layout they stay about the middle. */
+    if (flat->kind == HUD_RECORD_IMAGE && flat->resource == -1 && g_hudOption == 0) {
+        return 0.5f;
+    }
+    return middle < 0.45f ? 0.0f : middle > 0.55f ? 1.0f : 0.5f;
+}
+
+/** A tall portrait frame draws the match HUD of a 4:3 frame of its width, pixel for pixel, with the counters of the top
+ * and of the bottom at the edges of the pane and not of a 4:3 band across its middle. */
+static void check_portrait(void) {
+    static HudRecording flat;
+    static const uint32_t targets[][2] = {{895, 1732}, {419, 1999}, {1080, 2340}};
+    static const int seats[] = {1, 2, 4};
+    for (size_t t = 0; t < 3; ++t) {
+        for (size_t s = 0; s < 3; ++s) {
+            for (g_hudOption = 0; g_hudOption < 2; ++g_hudOption) {
+                const uint32_t width = targets[t][0] / 4u * 4u;
+                const Run wide = {width, width / 4u * 3u, 480, 360, seats[s], 60, 4};
+                const Run tall = {width, targets[t][1], 480, 360, seats[s], 60, 4};
+                (void)run_match(&wide, 0xA5);
+                flat = g_hudRecording;
+                (void)run_match(&tall, 0xA5);
+                Test_Check(flat.total == flat.count && g_hudRecording.count == flat.count,
+                           "both frames draw the same elements");
+                float flat_rows = 0.0f, tall_rows = 0.0f;
+                size_t at_top = 0, at_bottom = 0;
+                for (size_t i = 0; i < flat.count; ++i) {
+                    const HudRecord *a = &flat.records[i], *b = &g_hudRecording.records[i];
+                    Test_Check(a->kind == b->kind && a->resource == b->resource, "the elements keep their order");
+                    if (a->kind == HUD_RECORD_PASS) {
+                        flat_rows = a->box[3];
+                        tall_rows = b->box[3];
+                        Test_Check(near_to(tall_rows / (float)tall.height, flat_rows / (float)wide.height),
+                                   "a HUD pass covers its whole pane");
+                        continue;
+                    }
+                    if (a->kind == HUD_RECORD_DEPTH) {
+                        continue;
+                    }
+                    const float above = spare_above(a, flat_rows) * (tall_rows - flat_rows);
+                    const bool sized = a->kind != HUD_RECORD_TEXT;
+                    if (fabsf(a->box[1] + above - b->box[1]) > 0.05f) {
+                        (void)fprintf(stderr, "%ux%u %d views: kind %d resource %d row %f of %f is on %f of %f\n",
+                                      tall.width, tall.height, tall.views, (int)a->kind, a->resource,
+                                      (double)a->box[1], (double)flat_rows, (double)b->box[1], (double)tall_rows);
+                    }
+                    Test_Check(fabsf(a->box[0] - b->box[0]) <= 0.05f && fabsf(a->box[2] - b->box[2]) <= 0.05f &&
+                                   fabsf(a->box[1] + above - b->box[1]) <= 0.05f &&
+                                   fabsf(a->box[3] + (sized ? above : 0.0f) - b->box[3]) <= 0.05f,
+                               "an element keeps its size and its distance from its own edge");
+                    at_top += a->resource == 506;
+                    at_bottom += a->resource >= 3050 && a->resource <= 3052 && above > 0.0f;
+                }
+                Test_Check(at_top >= (size_t)tall.views && at_bottom > 0,
+                           "the kills stand at the top and the ammo at the bottom");
+            }
+        }
+    }
+    g_hudOption = 0;
+
+    /* A marker over the world stands on the row of the picture its point projects to, in one tall view and in a pane. */
+    for (int views = 1; views <= 4; views += 3) {
+        const Run run = {480, 1440, 480, 360, views, 60, 1};
+        reset(&run, 0xA5);
+        g_gameSettings.local = 1;
+        CVector3 point = {0.0f, 0.5f, 0.0f};
+        Hud_FrameOpen();
+        Hud_PanelBegin(views, 0, s_rects[0].left, s_rects[0].top, s_rects[0].width, s_rects[0].height);
+        Playerai_DrawProjectedAimIcon(&s_cameras[0], &point, 100, 3.0f, 16.0f, 1.0f);
+        Hud_PanelEnd(views);
+        direct_close();
+        Test_Check(count_kind(HUD_RECORD_IMAGE) == 1 &&
+                       near_to(nth(HUD_RECORD_IMAGE, 0)->box[1] + 15.0f, s_rects[0].height * 4.0f * 0.25f),
+                   "a marker in a tall view stands on its point");
+    }
+}
+
+/** Draws the borders of every view of a split screen and counts the lines, each checked to lie on the edge two views
+ * share and along the whole of it. */
+static void border_lines(const Run *run, const SplitCombo *combo, size_t *level, size_t *upright) {
+    const SplitGrid grid = {(float)run->gridWidth, (float)run->gridHeight};
+    const float sx = (float)run->width / grid.width, sy = (float)run->height / grid.height;
+    *level = *upright = 0;
+    reset(run, 0xA5);
+    Split_ComboRects(combo, &grid, s_rects);
+    Hud_FrameOpen();
+    for (int v = 0; v < run->views; ++v) {
+        const Com_ViewRect *pane = &s_rects[v];
+        s_cameras[v].viewLeft = pane->left;
+        s_cameras[v].viewTop = pane->top;
+        s_cameras[v].viewWidth = pane->width;
+        s_cameras[v].viewHeight = pane->height;
+        const size_t before = g_hudRecording.count;
+        Hud_PanelBegin(run->views, v, pane->left, pane->top, pane->width, pane->height);
+        Camera_DrawViewportBorder(&s_cameras[v]);
+        Hud_PanelEnd(run->views);
+        const float w = pane->width * sx, h = pane->height * sy;
+        for (size_t i = before; i < g_hudRecording.count; ++i) {
+            const HudRecord *line = &g_hudRecording.records[i];
+            if (line->kind != HUD_RECORD_FILL) {
+                continue;
+            }
+            const float x0 = line->box[0], y0 = line->box[1], x1 = line->box[2], y1 = line->box[3];
+            const bool whole_width = near_to(x0 + 1.0f, 1.0f) && near_to(x1, w);
+            const bool whole_height = near_to(y0 + 1.0f, 1.0f) && near_to(y1, h);
+            if (whole_width && near_to(y1 - y0, sy)) {
+                Test_Check(near_to(y0 + 1.0f, 1.0f) || near_to(y1, h), "a level divider lies on an edge of its pane");
+                ++*level;
+            } else {
+                Test_Check(whole_height, "an upright divider runs the whole height of its pane");
+                Test_Check(near_to(x0 + 1.0f, 1.0f) || near_to(x0, w - sx), "it lies on an edge of its pane");
+                ++*upright;
+            }
+        }
+    }
+    direct_close();
+}
+
+/** Only an edge two views share has a divider: none for one view, no level line for two side by side. */
+static void check_dividers(void) {
+    static const uint32_t targets[][2] = {{895, 1732}, {419, 1999}, {1080, 2340}, {1920, 1080}, {640, 480}};
+    static const struct {
+        int combo;
+        size_t level, upright;
+    } rows[] = {{0, 0, 0}, {1, 0, 2}, {2, 2, 0}, {6, 4, 4}};
+    for (size_t t = 0; t < 5; ++t) {
+        for (int g = 0; g < 3; ++g) {
+            static const int grids[][2] = {{480, 360}, {284, 222}, {640, 456}};
+            for (size_t c = 0; c < sizeof rows / sizeof *rows; ++c) {
+                const SplitCombo *combo = &split_combos[rows[c].combo];
+                const Run run = {targets[t][0], targets[t][1], grids[g][0], grids[g][1], combo->views, 60, 1};
+                size_t level = 0, upright = 0;
+                border_lines(&run, combo, &level, &upright);
+                if (level != rows[c].level || upright != rows[c].upright) {
+                    (void)fprintf(stderr, "%ux%u %s: %zu level and %zu upright lines\n", run.width, run.height,
+                                  combo->name, level, upright);
+                }
+                Test_Check(level == rows[c].level && upright == rows[c].upright, "only a shared edge is drawn");
+            }
+        }
+    }
+}
+
 static void check_matrix(void) {
     static const uint32_t targets[][2] = {{20000, 10984}, {1337, 777}, {419, 1999}, {640, 480}};
     static const int rates[] = {37, 60, 144, 984};
@@ -639,14 +799,15 @@ int main(int argc, char **argv) {
         void (*run)(void);
     } sections[] = {{"grids", check_grids},       {"markers", check_markers},
                     {"killfeed", check_killfeed}, {"counters", check_counters},
-                    {"split", check_split},       {"matrix", check_matrix}};
+                    {"split", check_split},       {"portrait", check_portrait},
+                    {"dividers", check_dividers}, {"matrix", check_matrix}};
     for (size_t i = 0; argc == 2 && i < sizeof sections / sizeof *sections; ++i) {
         if (strcmp(argv[1], sections[i].name) == 0) {
             sections[i].run();
             return 0;
         }
     }
-    (void)fprintf(stderr, "usage: %s grids|markers|killfeed|counters|split|matrix\n",
+    (void)fprintf(stderr, "usage: %s grids|markers|killfeed|counters|split|portrait|dividers|matrix\n",
                   argc > 0 ? argv[0] : "test");
     return 1;
 }

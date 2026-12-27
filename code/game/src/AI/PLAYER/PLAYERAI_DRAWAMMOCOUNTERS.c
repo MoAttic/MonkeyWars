@@ -65,8 +65,8 @@ void Playerai_DrawAmmoCounters(SharedPlayer *player, GameplayCamera *view) {
         {g_playerAmmoNumberOffsetAlternate, g_playerAmmoIconHalfWidth, g_playerAmmoThirdIconYOffset,
          g_playerAmmoThirdNumberXOffset, g_playerAmmoThirdNumberYOffset},
     };
-    /* The counters are placed from the view's left edge. */
-    HUD_ANCHOR_BEGIN(HUD_ANCHOR_LEFT);
+    /* The counters are placed from the view's left and bottom edges. */
+    HUD_ANCHOR_BEGIN(HUD_ANCHOR_LEFT, HUD_ANCHOR_BOTTOM);
     ammo_restart(player, 0, &player->weaponChanged, g_playerAmmoFirstMoverScript + AMMO_SCRIPT_WORDS);
     ammo_restart(player, 1, &player->secondaryChanged, g_playerAmmoSecondMoverScript + AMMO_SCRIPT_WORDS);
     ammo_restart(player, 2, &player->specialChanged, g_playerAmmoThirdMoverScriptAlternate);

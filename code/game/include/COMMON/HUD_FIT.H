@@ -85,15 +85,21 @@ static inline float Hud_FitUnit(float scaleX, float scaleY, int referenceWidth, 
     return scaleY > across ? across : scaleY;
 }
 
+/** Where HUD art stands in the rows its panel has to spare. */
+typedef enum HudFitRow { HUD_FIT_ROW_TOP, HUD_FIT_ROW_CENTRE, HUD_FIT_ROW_BOTTOM } HudFitRow;
+
 /**
- * Gives the target rows above HUD art that centres a panel inside the rows the panel covers.
+ * Gives the target rows above the art of a panel. Art measured from the top edge starts on the first row the panel
+ * covers, art measured from the bottom edge ends on its last one and every other art is centred.
  * @param panelHeight Height of the panel in reference rows.
  * @param scaleY Target pixels per reference row.
  * @param unit Target pixels per row of art, from Hud_FitUnit.
+ * @param row The edge the art is measured from.
  * @return The rows, 0 on a target no taller than the reference.
  */
-static inline float Hud_FitPad(float panelHeight, float scaleY, float unit) {
-    return panelHeight * (scaleY - unit) * 0.5f;
+static inline float Hud_FitPad(float panelHeight, float scaleY, float unit, HudFitRow row) {
+    const float spare = panelHeight * (scaleY - unit);
+    return row == HUD_FIT_ROW_TOP ? 0.0f : row == HUD_FIT_ROW_BOTTOM ? spare : spare * 0.5f;
 }
 
 #endif

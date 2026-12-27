@@ -40,9 +40,10 @@ static float s_panelWidth;
 static float s_panelHeight;
 static float s_scaleX = 1.0f;
 static float s_scaleY = 1.0f;
-/* The rows of art of the open pass and the rows left above it, from Hud_FitUnit and Hud_FitPad. */
+/* The rows of art of the open pass, from Hud_FitUnit, and the edge the open element is placed from. */
 static float s_unitY = 1.0f;
-static float s_padY;
+static HudFitRow s_row = HUD_FIT_ROW_CENTRE;
+static bool s_anchorOpen;
 static float s_originX;
 static float s_originY;
 static bool s_fitOpen;
@@ -62,7 +63,16 @@ static float toViewX(float x) {
  * @return Panel-local target pixel Y.
  */
 static float toViewY(float y) {
-    return s_padY + (y - s_panelTop) * s_unitY;
+    return Hud_FitPad(s_panelHeight, s_scaleY, s_unitY, s_row) + (y - s_panelTop) * s_unitY;
+}
+
+/**
+ * Converts a reference Y coordinate into the target pixel row of the open panel the 3D picture has it on.
+ * @param y Reference Y coordinate.
+ * @return Panel-local target pixel Y.
+ */
+static float toSceneY(float y) {
+    return (y - s_panelTop) * s_scaleY;
 }
 
 /**
@@ -94,7 +104,6 @@ static void passOpen(int player, float left, float top, float width, float heigh
     s_unitY = s_fitOpen ? s_scaleY
                         : Hud_FitUnit(s_scaleX, s_scaleY, (int)g_hudReferenceViewportWidth,
                                       (int)g_hudReferenceViewportHeight);
-    s_padY = Hud_FitPad(height, s_scaleY, s_unitY);
     check(R_HudBegin(player, &view), "R_HudBegin");
     s_passOpen = true;
     s_passPlayer = player;
@@ -110,6 +119,9 @@ static void passOpen(int player, float left, float top, float width, float heigh
 static void passClose(void) {
     if (!s_passOpen) {
         G_Fatal("a HUD pass is closed that was never opened");
+    }
+    if (s_anchorOpen) {
+        G_Fatal("a HUD pass is closed inside an anchored element");
     }
     s_passOpen = false;
     check(R_HudEnd(), "R_HudEnd");
@@ -283,36 +295,63 @@ float Hud_TargetY(float y) {
     return s_originY + y * s_scaleY;
 }
 
-void Hud_AnchorCheck(int anchor) {
-    if (anchor != 0 && anchor != HUD_ANCHOR_LEFT && anchor != HUD_ANCHOR_RIGHT && anchor != HUD_ANCHOR_TOP &&
-        anchor != HUD_ANCHOR_BOTTOM) {
-        G_Fatal("a HUD element names the unknown edge %d", anchor);
+void Hud_AnchorBegin(int column, int row) {
+    if (column != HUD_ANCHOR_CENTRE && column != HUD_ANCHOR_LEFT && column != HUD_ANCHOR_RIGHT) {
+        G_Fatal("a HUD element names the unknown column edge %d", column);
     }
+    if (row != HUD_ANCHOR_CENTRE && row != HUD_ANCHOR_TOP && row != HUD_ANCHOR_BOTTOM) {
+        G_Fatal("a HUD element names the unknown row edge %d", row);
+    }
+    if (s_anchorOpen) {
+        G_Fatal("an anchored HUD element is opened inside another");
+    }
+    s_anchorOpen = true;
+    s_row = row == HUD_ANCHOR_TOP ? HUD_FIT_ROW_TOP : row == HUD_ANCHOR_BOTTOM ? HUD_FIT_ROW_BOTTOM : HUD_FIT_ROW_CENTRE;
+}
+
+void Hud_AnchorEnd(void) {
+    if (!s_anchorOpen) {
+        G_Fatal("an anchored HUD element is closed that was never opened");
+    }
+    s_anchorOpen = false;
+    s_row = HUD_FIT_ROW_CENTRE;
+}
+
+float Hud_SceneRow(float y) {
+    /* Written as a step from y, so a view whose rows are the rows of its art gives y back to the bit. */
+    return y + (y - s_panelTop) * (s_scaleY / s_unitY - 1.0f) -
+           Hud_FitPad(s_panelHeight, s_scaleY, s_unitY, s_row) / s_unitY;
 }
 
 void Hud_DepthClear(void) {
     check(R_HudDepthClear(), "R_HudDepthClear");
 }
 
-void Hud_Fill(float x0, float y0, float x1, float y1, uint8_t r, uint8_t g, uint8_t b, uint8_t a) {
-    const uint8_t rgba[4] = {r, g, b, a};
-    if (x0 < 0.0f) {
-        x0 = 0.0f;
-    }
-    if (y0 < 0.0f) {
-        y0 = 0.0f;
-    }
-    if (a == 0 || !(x1 > x0) || !(y1 > y0)) {
+/**
+ * Fills one rectangle of the open view with its rows mapped as the caller asks.
+ * @param box Left, top, right and bottom edge in reference pixels.
+ * @param rgba Color and alpha bytes.
+ * @param rows toSceneY for the rows of the picture or toViewY for the rows of the art.
+ */
+static void fill(const float box[4], const uint8_t rgba[4], float (*rows)(float)) {
+    const float x0 = box[0] < 0.0f ? 0.0f : box[0];
+    const float y0 = box[1] < 0.0f ? 0.0f : box[1];
+    if (rgba[3] == 0 || !(box[2] > x0) || !(box[3] > y0)) {
         return;
     }
-    float top = toViewY(y0);
-    float bottom = toViewY(y1);
-    /* A wash over the whole panel covers every row of it, the rows beside fitted art included. */
-    if (y0 <= s_panelTop && y1 >= s_panelTop + s_panelHeight) {
-        top = 0.0f;
-        bottom = s_panelHeight * s_scaleY;
-    }
-    check(R_HudFill(toViewX(x0), top, toViewX(x1), bottom, rgba), "R_HudFill");
+    check(R_HudFill(toViewX(x0), rows(y0), toViewX(box[2]), rows(box[3]), rgba), "R_HudFill");
+}
+
+void Hud_Fill(float x0, float y0, float x1, float y1, uint8_t r, uint8_t g, uint8_t b, uint8_t a) {
+    const float box[4] = {x0, y0, x1, y1};
+    const uint8_t rgba[4] = {r, g, b, a};
+    fill(box, rgba, toSceneY);
+}
+
+void Hud_ArtFill(float x0, float y0, float x1, float y1, uint8_t r, uint8_t g, uint8_t b, uint8_t a) {
+    const float box[4] = {x0, y0, x1, y1};
+    const uint8_t rgba[4] = {r, g, b, a};
+    fill(box, rgba, toViewY);
 }
 
 float Hud_TextAspectScale(void) {

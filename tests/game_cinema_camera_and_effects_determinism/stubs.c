@@ -45,6 +45,14 @@ void Hud_Fill(float left, float top, float right, float bottom, int red, int gre
     g_seamCalls++;
 }
 
+void Hud_AnchorBegin(int column, int row);
+void Hud_AnchorEnd(void);
+void Hud_AnchorBegin(int column, int row) {
+    (void)column;
+    (void)row;
+}
+void Hud_AnchorEnd(void) {}
+
 void stubs_reset(uint8_t poison) {
     memset(&g_world, poison, sizeof g_world);
     memset(&g_gameSession, poison, sizeof g_gameSession);

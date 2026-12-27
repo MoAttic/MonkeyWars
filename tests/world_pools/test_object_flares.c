@@ -37,6 +37,12 @@ void Graphu64_ProjectPoint(void *matrix, void *point, CVector3 *out)
     *out = (CVector3){-0.5f, 0.0f, 0.0f};
 }
 
+/* The view is no taller than its art, so a row of the picture is the row of the art. */
+float Hud_SceneRow(float y);
+float Hud_SceneRow(float y) {
+    return y;
+}
+
 void OnScreen_DrawFlareSpriteNative(s32 resource, s16, s16, f32, f32, const u8 env[4])
 {
     Test_Check(resource == 601, "a flare draws the flare sprite");

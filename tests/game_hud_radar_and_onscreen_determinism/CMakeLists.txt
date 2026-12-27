@@ -23,7 +23,7 @@ target_compile_options(test_game_hud_determinism PRIVATE -UNDEBUG -idirafter "${
 target_link_libraries(test_game_hud_determinism PRIVATE rw_engine m)
 target_link_options(test_game_hud_determinism PRIVATE ${wrapped})
 
-foreach(section grids markers killfeed counters split matrix)
+foreach(section grids markers killfeed counters split portrait dividers matrix)
     add_test(NAME game_hud_determinism_${section} COMMAND test_game_hud_determinism ${section})
     set_tests_properties(game_hud_determinism_${section} PROPERTIES LABELS unit TIMEOUT 10)
 endforeach()

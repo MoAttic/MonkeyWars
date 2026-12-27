@@ -212,6 +212,13 @@ int R_FontLookup(int language, unsigned code, R_FontGlyph *out) {
 void R_FontLanguageSet(int language) {
     mix_int(language);
 }
+void Hud_AnchorBegin(int column, int row);
+void Hud_AnchorEnd(void);
+void Hud_AnchorBegin(int column, int row) {
+    (void)column;
+    (void)row;
+}
+void Hud_AnchorEnd(void) {}
 float Hud_TextAspectScale(void) {
     return 1.0f;
 }

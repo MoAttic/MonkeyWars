@@ -43,6 +43,8 @@ typedef struct HudRecording {
 } HudRecording;
 
 extern HudRecording g_hudRecording;
+/** What every option reads. 0 keeps the flash corners in the centred layout, 1 moves them to the corners. */
+extern int g_hudOption;
 
 /**
  * Forgets the recording and sets the byte every later allocation is filled with.

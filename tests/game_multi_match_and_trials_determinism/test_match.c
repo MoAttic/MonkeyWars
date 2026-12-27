@@ -342,6 +342,11 @@ static int s_draw_count;
 float Hud_TextAspectScale(void) {
     return s_square;
 }
+void Hud_AnchorBegin(int column, int row) {
+    (void)column;
+    (void)row;
+}
+void Hud_AnchorEnd(void) {}
 void OnScreen_SetupTextRendering(void) {}
 void OnScreen_DrawSpriteNumber(s32 value, f32 x, f32 y, f32 size, f32 scaleY, s32 scaled,
                                s32 rightAlign, s32 minDigits, u32 rgba) {

@@ -55,6 +55,12 @@ void Cache_UnlockResource(void *cache, void *resource)
     locks--;
 }
 
+/* The view is no taller than its art, so a row of the picture is the row of the art. */
+float Hud_SceneRow(float y);
+float Hud_SceneRow(float y) {
+    return y;
+}
+
 float Hud_TextAspectScale(void)
 {
     return 1.0f;

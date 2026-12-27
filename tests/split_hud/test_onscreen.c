@@ -42,7 +42,7 @@ s32 IsModeThirteen(void) { return 1; }
 s32 Frontend_GetScreenMode(void) { return 1; }
 
 static float s_right;
-void Hud_Fill(float, float, float x1, float, uint8_t, uint8_t, uint8_t, uint8_t) {
+void Hud_ArtFill(float, float, float x1, float, uint8_t, uint8_t, uint8_t, uint8_t) {
     s_right = x1;
 }
 void Onscrn_DrawText(void *, s32, s32, s32, s32, s32, f32, f32) {}

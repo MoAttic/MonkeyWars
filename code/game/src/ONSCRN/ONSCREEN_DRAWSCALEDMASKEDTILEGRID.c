@@ -27,6 +27,7 @@
 #include "ONSCRN/ONSCREEN_DRAWSCALEDMASKEDTILEGRID.H"
 #include "GFX/TEXTURE_TILE_TYPES.H"
 #include "ONSCRN/HUD_DRAW.H"
+#include "PORT/HUD_ANCHOR.H"
 
 /* 802A8A94_4.CPP */
 void OnScreen_UpdateMoverScript(COverlay *mover);
@@ -87,12 +88,15 @@ void OnScreen_DrawStatusBars(void *playerHud) {
     OnScreen_LoadTextTileModeOne();
     OnScreen_SetTextScale(g_hudStatusBarTextScale, g_hudStatusBarTextScale);
     OnScreen_SetTextColors(0xFF, 0xFF, 0xFF, 200, 200, 200);
+    /* The gauges glide in from above the screen and hang from its top edge. */
+    HUD_ANCHOR_BEGIN(HUD_ANCHOR_CENTRE, HUD_ANCHOR_TOP);
     if (((Hud *)playerHud)->bars[0].enabled != 0) {
         OnScreen_DrawStatusBar(playerHud, 1);
     }
     if (((Hud *)playerHud)->bars[1].enabled != 0) {
         OnScreen_DrawStatusBar(playerHud, 2);
     }
+    HUD_ANCHOR_END();
 }
 
 void OnScreen_GetImageEntry(OnScreenImageTableView **handle, s32 index, void **out, u8 *tag) {
@@ -155,7 +159,7 @@ void OnScreen_GetImageDimensions(s32 resourceId, s32 frameIndex, s32 *outWidth, 
   }
 }
 
-/** Hud_Fill carries its own blend and colour state through R_HudFill, so a fill needs no mode setup. */
+/** Hud_ArtFill carries its own blend and colour state through R_HudFill, so a fill needs no mode setup. */
 void OnScreen_SetupFillMode(void) {
 }
 
@@ -163,7 +167,7 @@ void OnScreen_FillRectangle(s32 x0,s32 y0,s32 x1,s32 y1,u8 r,u8 g,u8 b,u8 a) {
 
     if (x0 < 0) x0 = 0;
     if (y0 < 0) y0 = 0;
-    Hud_Fill((f32)x0, (f32)y0, (f32)x1, (f32)y1, r, g, b, a);
+    Hud_ArtFill((f32)x0, (f32)y0, (f32)x1, (f32)y1, r, g, b, a);
 }
 
 /** Store six words into the global record. */

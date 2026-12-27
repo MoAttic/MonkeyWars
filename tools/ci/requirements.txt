@@ -156,6 +156,8 @@ prepare apt gh
 publish apt curl
 publish apt unzip
 wiki apt rsync
+wiki apt libc6-dev
+wiki apt libgcc-14-dev
 
 # tools/ci/install-smoke.sh compiles its ROM fixtures. The deb names its own runtime packages.
 smoke apt libc6-dev

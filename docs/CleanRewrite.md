@@ -7,7 +7,7 @@ edits.
 ## One build
 
 A new module compiles one way. It has no `VERSION_*` split and no big-endian console macro, in source or in a CMake
-definition. `tools/ci/native-module-lint.sh` refuses both.
+definition. `tools/ci/native_module_lint.c` refuses both.
 
 ## CakeUnbake documentation
 

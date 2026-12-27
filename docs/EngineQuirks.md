@@ -64,4 +64,4 @@ Baseline for this page: `6217116`.
 - Classify it as erased, preserved or open.
 - Add a unit test that locks the class.
 - Update the matching wiki page in the same change.
-- `sh tools/ci/test_wiki.sh` checks page bounds and the mirror workflow.
+- The `ci_wiki` test (`tools/ci/test_wiki.c`) checks page bounds and the mirror workflow.

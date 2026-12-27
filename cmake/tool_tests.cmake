@@ -17,7 +17,6 @@ endfunction()
 
 rage_script_test(test_labels cmake/test_test_labels.sh)
 rage_script_test(capture_session tools/capture/test_capture.sh)
-rage_script_test(capture_scene_map tools/capture/test_scene_map.sh)
 add_test(NAME dep_archive COMMAND "${CMAKE_COMMAND}" "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/dep-archive-test"
     -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/test_dep_archive.cmake")
 set_tests_properties(dep_archive PROPERTIES LABELS unit)
@@ -38,10 +37,38 @@ if(UNIX AND NOT CMAKE_CROSSCOMPILING)
     rage_tool_test(release_audit release_audit)
     rage_tool_test(bundle_check bundle_check)
 endif()
-foreach(ci commit_msg release_workflow native_module_lint javadoc_lint release_scan android_signing android_apk
+foreach(ci commit_msg release_workflow javadoc_lint release_scan android_signing android_apk
         format_check tidy_gate layer_audit requirements)
     rage_script_test(ci_${ci} tools/ci/test_${ci}.sh)
 endforeach()
+# rage_git_tool(<name> <folder> <test name> [test args...]): the tool <folder>/<name>.c and its test
+# <folder>/test_<name>.c, which holds the tool's source and answers for git.
+function(rage_git_tool name folder test)
+    add_executable(${name} ${folder}/${name}.c cmake/tools/host_run.c)
+    add_executable(test_${name} ${folder}/test_${name}.c)
+    target_include_directories(test_${name} PRIVATE tests)
+    foreach(target ${name} test_${name})
+        target_include_directories(${target} PRIVATE cmake/tools)
+        target_compile_definitions(${target} PRIVATE _XOPEN_SOURCE=700)
+        target_link_libraries(${target} PRIVATE rage_options)
+    endforeach()
+    add_test(NAME ${test} COMMAND test_${name} "${CMAKE_CURRENT_BINARY_DIR}/${name}-test" ${ARGN})
+    set_tests_properties(${test} PROPERTIES LABELS unit)
+endfunction()
+# The capture scene rules, run by hand, and the native module lint of tools/ci/check.sh.
+if(UNIX AND NOT CMAKE_CROSSCOMPILING)
+    rage_git_tool(scene_map tools/capture capture_scene_map "${CMAKE_CURRENT_SOURCE_DIR}")
+    rage_git_tool(native_module_lint tools/ci ci_native_module_lint)
+endif()
+# The spec wiki pages and their mirror workflow.
+if(UNIX)
+    add_executable(test_wiki tools/ci/test_wiki.c)
+    target_include_directories(test_wiki PRIVATE tests)
+    target_compile_definitions(test_wiki PRIVATE _XOPEN_SOURCE=700)
+    target_link_libraries(test_wiki PRIVATE rage_options)
+    add_test(NAME ci_wiki COMMAND test_wiki "${CMAKE_CURRENT_SOURCE_DIR}")
+    set_tests_properties(ci_wiki PROPERTIES LABELS unit)
+endif()
 # The order of the steps of tools/ci/ci.sh, read from the script.
 add_executable(test_gate_order tools/ci/test_gate_order.c)
 target_include_directories(test_gate_order PRIVATE tests)

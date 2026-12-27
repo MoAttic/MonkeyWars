@@ -7,7 +7,6 @@ cd "$(dirname "$0")/../.."
 RAGE_DEPS_DIR=${RAGE_DEPS_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/rage-deps}
 export RAGE_DEPS_DIR
 tools/ci/format-check.sh
-tools/ci/native-module-lint.sh
 sh tools/ci/test_runtime_overlay_lint.sh
 sh tools/ci/runtime-overlay-lint.sh
 tools/ci/javadoc-lint.sh
@@ -15,6 +14,7 @@ tools/ci/javadoc-lint.sh
 b=${CI_BUILD_DIR:-build/ci}
 cmake --preset linux-clang-debug -B "$b/unit" "-DRAGE_DEPS_DIR=$RAGE_DEPS_DIR" >/dev/null
 nice cmake --build "$b/unit" -j"$JOBS"
+"$b/unit/native_module_lint" .
 ctest --test-dir "$b/unit" -L unit --parallel "$JOBS" --output-on-failure
 ctest --test-dir "$b/unit" -L audit --parallel "$JOBS" --output-on-failure
 ctest --test-dir "$b/unit" -L slice --parallel "$JOBS" --output-on-failure

@@ -34,8 +34,13 @@ jobs:
           packages=$(sh tools/ci/requirements.sh apt wiki)
           # shellcheck disable=SC2086
           DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends $packages
+      - name: Install the pinned compiler
+        run: sh tools/ci/install-llvm.sh
       - name: Check the wiki pages
-        run: sh tools/ci/test_wiki.sh
+        run: |
+          set -eu
+          clang-23 -std=c23 -D_XOPEN_SOURCE=700 -I tests tools/ci/test_wiki.c -o /tmp/test_wiki
+          /tmp/test_wiki .
       - name: Mirror wiki to the GitHub Wiki
         env:
           GH_TOKEN: ${{ github.token }}

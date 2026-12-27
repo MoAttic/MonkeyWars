@@ -44,7 +44,7 @@ See [Engine Quirks Erased](Engine-Quirks-Erased).
 - `tests/test_world_seal.c` for the world seal rule.
 - `code/input/tests/test_padproc.c` for stick processing.
 - `tools/ci/runtime-overlay-lint.sh` for runtime records.
-- `tools/ci/test_wiki.sh` for these wiki pages and their workflow.
+- `tools/ci/test_wiki.c` for these wiki pages and their workflow.
 
 ## Style of a finding
 

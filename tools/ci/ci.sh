@@ -28,7 +28,6 @@ sh tools/ci/format-check.sh --strict
 sh tools/ci/n64_gate.sh
 sh tools/ci/test_runtime_overlay_lint.sh
 sh tools/ci/runtime-overlay-lint.sh
-sh tools/ci/test_wiki.sh
 sh tools/ci/test_release_workflow.sh
 sh tools/ci/test_requirements.sh
 

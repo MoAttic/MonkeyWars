@@ -224,8 +224,12 @@ static void test_shots_of_the_spec(void)
         dark += R_ShotFor(table[i].type) == NULL;
     CHECK(dark == 3); /* dust 1010 and gas 1061 and 1226 */
     CHECK(R_ShotFor(1010) == NULL && R_ShotFor(1061) == NULL && R_ShotFor(1226) == NULL && R_ShotFor(0) == NULL);
-    CHECK(R_ShotFor(1009) == R_ShotFor(1211) && near_f(R_ShotFor(1009)->strength, 3.0f) &&
-          near_f(R_ShotFor(1009)->size, 0.4f) && near_f(R_ShotFor(7)->strength, 6.0f));
+    CHECK(R_ShotFor(1009) == R_ShotFor(1211) && near_f(R_ShotFor(1009)->strength, 1.4f) &&
+          near_f(R_ShotFor(1009)->size, 0.55f) && near_f(R_ShotFor(7)->strength, 2.4f));
+    /* A flash is near white, and no gun lights a room as a lamp does. */
+    static const unsigned powder[] = {7, 1009, 1017, 1283};
+    for (size_t i = 0; i < sizeof powder / sizeof powder[0]; ++i)
+        CHECK(R_ShotFor(powder[i])->color[2] >= 0.65f && R_ShotFor(powder[i])->color[2] < R_ShotFor(powder[i])->color[0]);
     CHECK(near_f(R_ShotFor(1004)->strength, 3.0f) && near_f(R_ShotFor(1004)->size, 0.6f));
     CHECK(near_f(R_ShotFor(1025)->strength, 3.0f) && !R_ShotFor(1025)->own_color);
     CHECK(near_f(R_ShotFor(1015)->range, 4.0f) && (R_ShotFor(1283)->flags & R_LIGHT_SHADOW) == 0);
@@ -291,8 +295,8 @@ static void test_flash_leaves_the_barrel(void)
     CHECK(near_f(out[0], 10.0f) && near_f(out[1], 20.0f) && near_f(out[2], 30.0f));
 }
 
-/* The chest of a big fighter is taken as 1.2 metres behind the barrel. It took 1.9 of a machine gun flash there, white under
- * any exposure, and now takes an eighth. */
+/* The chest of a big fighter is taken as 1.2 metres behind the barrel. It would take 0.86 of a machine gun flash there, near
+ * white, and takes under a tenth. */
 static void test_shooter_is_not_washed_out(void)
 {
     static const unsigned flashes[] = {7, 1009, 1017, 1065, 1073, 1075, 1079, 1081, 1211, 1212, 1217, 1218, 1220, 1227};
@@ -304,7 +308,7 @@ static void test_shooter_is_not_washed_out(void)
         CHECK(shot->held && now < before * 0.12f && now < 0.4f);
     }
     const R_Shot *gun = R_ShotFor(1017);
-    CHECK(light_at(gun, CHEST + gun->lead) * R_SHOT_SELF_SHARE < 0.125f);
+    CHECK(light_at(gun, CHEST + gun->lead) * R_SHOT_SELF_SHARE < 0.1f);
     /* A blast lights all alike, its owner too. */
     CHECK(!R_ShotFor(1002)->held && !R_ShotFor(1025)->held && !R_ShotCarriedLamp()->held);
 }
@@ -323,7 +327,7 @@ static void test_shooter_travels_with_the_light(void)
     R_LightsAddShot(0x4000u, 7u, at, R_ShotFor(1002), white, 1.0f);
     R_LightsCommitFrame();
     R_LightsSnapshot(&snap);
-    CHECK(snap.count == 3 && snap.lights[0].shooter == 7u && near_f(snap.lights[0].intensity, 3.0f));
+    CHECK(snap.count == 3 && snap.lights[0].shooter == 7u && near_f(snap.lights[0].intensity, 1.5f));
     CHECK(snap.lights[1].shooter == 8u && snap.lights[2].shooter == 0u);
     R_LightsReset();
 }

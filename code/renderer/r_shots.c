@@ -23,17 +23,18 @@ typedef enum ShotRow {
     SHOT_ROWS
 } ShotRow;
 
+/* The colours are linear. A gun flashes near white and a little warm, so a grey wall beside it stays grey. */
 static const R_Shot k_rows[SHOT_ROWS] = {
-    [SHOT_BULLET] = {.strength = 3.0f, .size = 0.40f, .range = 7.0f, .color = {1.00f, 0.72f, 0.42f}, .own_color = true,
+    [SHOT_BULLET] = {.strength = 1.4f, .size = 0.55f, .range = 5.5f, .color = {1.00f, 0.88f, 0.72f}, .own_color = true,
                      .flags = R_LIGHT_MUZZLE | R_LIGHT_SHADOW, .life = 0.05f, .lead = 0.6f, .held = true, .glow = 0.7f,
-                     .hand = 1.5f},
+                     .hand = 0.9f},
     /* Its flashes run together, so they stand farther off the body and light the gun in the hand more. */
-    [SHOT_RAPID] = {.strength = 3.0f, .size = 0.40f, .range = 7.0f, .color = {1.00f, 0.72f, 0.42f}, .own_color = true,
+    [SHOT_RAPID] = {.strength = 1.5f, .size = 0.55f, .range = 6.0f, .color = {1.00f, 0.88f, 0.72f}, .own_color = true,
                     .flags = R_LIGHT_MUZZLE | R_LIGHT_SHADOW, .life = 0.05f, .lead = 1.0f, .held = true, .glow = 1.0f,
-                    .hand = 4.0f},
-    [SHOT_SHOTGUN] = {.strength = 6.0f, .size = 0.45f, .range = 9.0f, .color = {1.00f, 0.66f, 0.36f}, .own_color = true,
+                    .hand = 1.8f},
+    [SHOT_SHOTGUN] = {.strength = 2.4f, .size = 0.60f, .range = 7.0f, .color = {1.00f, 0.84f, 0.66f}, .own_color = true,
                       .flags = R_LIGHT_MUZZLE | R_LIGHT_SHADOW, .life = 0.07f, .lead = 0.8f, .held = true, .glow = 0.7f,
-                      .hand = 2.5f},
+                      .hand = 1.3f},
     [SHOT_BOLT] = {.strength = 2.0f, .size = 0.50f, .range = 7.0f, .flags = R_LIGHT_MUZZLE | R_LIGHT_SHADOW, .lead = 0.3f,
                    .held = true},
     [SHOT_ROCKET] = {.strength = 3.0f, .size = 0.60f, .range = 9.0f, .color = {1.00f, 0.55f, 0.22f}, .own_color = true,
@@ -47,7 +48,8 @@ static const R_Shot k_rows[SHOT_ROWS] = {
                             .flags = R_LIGHT_ROCKET | R_LIGHT_SHADOW, .lead = 0.4f},
     [SHOT_GRENADE] = {.strength = 1.0f, .size = 0.40f, .range = 4.0f, .color = {1.00f, 0.55f, 0.22f}, .own_color = true,
                       .flags = R_LIGHT_ROCKET | R_LIGHT_SHADOW, .lead = 0.1f, .held = true},
-    [SHOT_SPARK] = {.strength = 0.5f, .size = 0.10f, .range = 2.0f, .flags = R_LIGHT_SPARK, .lead = 0.1f},
+    [SHOT_SPARK] = {.strength = 0.5f, .size = 0.10f, .range = 2.0f, .color = {1.00f, 0.90f, 0.76f}, .own_color = true,
+                    .flags = R_LIGHT_SPARK, .lead = 0.1f},
     [SHOT_CARRIED_LAMP] = {.strength = 1.5f, .size = 0.45f, .range = 4.0f, .flags = R_LIGHT_WORLD}};
 
 /** The effects by type, rising. The second number of a pair is the same shot fired by a bot. */

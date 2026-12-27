@@ -2003,6 +2003,51 @@ static void test_level_rig(void) {
     R_LightsReset();
 }
 
+/** Under a black or clear sky a lamp keeps its range, and a range past the pool of a lamp makes it reach farther and not brighter. */
+static void test_rig_lamp_strength(void) {
+    Fixture f;
+    fixture_init(&f);
+    const R_ModelHandle model = R_ModelRegister(&f.model);
+    view_with(0, 0.0f, 0.0f);
+    float bones[2][16];
+    translation(bones[0], 0.0f, 0.0f, 0.0f);
+    translation(bones[1], 0.0f, 0.0f, 0.0f);
+    const float ranges[] = {0.5f * R_RIG_LAMP_POOL, R_RIG_LAMP_POOL, 2.0f * R_RIG_LAMP_POOL, 2.5f * R_RIG_LAMP_POOL};
+    enum { LAMPS = sizeof ranges / sizeof ranges[0] };
+    static const float skies[][3] = {{0.0f, 0.0f, 0.0f}, {0.9f, 0.95f, 1.0f}};
+    for (size_t sky = 0; sky < sizeof skies / sizeof skies[0]; ++sky)
+        for (int spot = 0; spot < 2; ++spot) {
+            R_Rig rig = {.ambient = {0.2f, 0.2f, 0.2f}, .light_count = LAMPS, .fog_near = 10.0f, .fog_far = 90.0f};
+            memcpy(rig.sky_top, skies[sky], sizeof rig.sky_top);
+            memcpy(rig.sky_horizon, skies[sky], sizeof rig.sky_horizon);
+            for (size_t i = 0; i < LAMPS; ++i)
+                rig.lights[i] = (R_RigLight){.type = spot ? R_RIG_SPOT : R_RIG_POINT, .direction = {0.0f, -1.0f, 0.0f},
+                                             .color = {1.0f, 1.0f, 1.0f}, .intensity = 1.0f, .range = ranges[i],
+                                             .cone = spot ? 0.5f : 0.0f};
+            R_RigSet(&rig);
+            R_LightsReset();
+            R_LightsSetMode(R_LIGHT_MODE_DYNAMIC);
+            R_LightsBeginFrame();
+            R_LightsCommitFrame();
+            R_ModelState s = plain_state(0);
+            frame_open();
+            Test_Check(R_ModelDraw(model, 0, bones, 2, &s) == MOTECH_OK, "a world draw under the lamps");
+            R_FramePacket packet = {0};
+            frame_close(&packet);
+            const MoTechLightRow *row = packet.list.passes[0].lights->lights;
+            const float full = row[1].radiance[0];
+            Test_Check(full > 0.0f && fabsf(row[0].radiance[0] / full - 0.25f) < 1e-3f, "a short lamp is a weak one");
+            for (size_t i = 0; i < LAMPS; ++i)
+                Test_Check(fabsf(row[i].inverse_range * ranges[i] - 1.0f) < 1e-3f, "a lamp reaches as far as it states");
+            for (size_t i = 2; i < LAMPS; ++i)
+                Test_Check(fabsf(row[i].radiance[0] / full - 1.0f) < 1e-3f, "a long range makes no lamp brighter");
+            R_FramePacketFree(&packet);
+        }
+    R_RigClear();
+    R_ModelRelease(model);
+    R_LightsReset();
+}
+
 /**
  * Under a mirrored placement the flat normals stay turned round for the dynamic lights, and the pass tells the rig to
  * read them outward.
@@ -2318,6 +2363,7 @@ static void run(bool smp) {
     test_mirrored_faces();
     test_crease_smoothing();
     test_level_rig();
+    test_rig_lamp_strength();
     test_rig_reads_mirrored_faces_outward();
     test_rig_leaves_self_lit_surfaces();
     test_normal_maps();

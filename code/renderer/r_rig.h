@@ -20,7 +20,7 @@ enum {
 #define R_RIG_AMBIENT_MOST 0.28f
 /* The brightest that a surface shows under a rig. */
 #define R_RIG_CEILING 0.82f
-/* How far a lamp shines under an overcast sky, in world units. */
+/* How far a lamp shines under an overcast sky, in world units. A lamp with a longer range is no stronger than one of this range. */
 #define R_RIG_LAMP_POOL (12.0f * (float)R_RIG_UNITS_PER_METRE)
 
 typedef enum {

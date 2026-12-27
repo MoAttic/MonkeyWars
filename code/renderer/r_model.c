@@ -1290,6 +1290,10 @@ static MoTechLight rig_light_of(const R_RigLight *light) {
                              /* MoTech divides diffuse light by pi. */
                              .intensity = light->intensity * PI};
     MoTechLight out = lamp_of(light->position, light->color, light->intensity, light->range, flags);
+    /* The range of a lamp past R_RIG_LAMP_POOL only says how far it reaches. Its strength grows no more, or a lamp of 30 metres
+     * would shine six times as bright as one of 12. */
+    const float pool = fminf(light->range, R_RIG_LAMP_POOL);
+    out.intensity = LAMP_STRENGTH_SHARE * light->intensity * pool * pool;
     /* The lamps of a rig stand close to walls and crates. A lamp two metres across leaves no white spot there and gives nearly the
      * same light a few metres away. One that casts stays smaller, since a body nearer to it than its size has no shadow. */
     static constexpr float WIDE_LAMP = 100.0f, CASTING_LAMP = 50.0f;

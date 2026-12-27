@@ -32,7 +32,7 @@
         "shadow": { "type": "boolean" },
         "position": { "$ref": "#/$defs/vec3" },
         "direction": { "$ref": "#/$defs/vec3" },
-        "range": { "type": "number", "exclusiveMinimum": 0 },
+        "range": { "description": "How far the light reaches. Past 12 metres a longer range makes it no brighter.", "type": "number", "exclusiveMinimum": 0 },
         "cone": { "type": "number", "minimum": 0, "maximum": 1.5708 }
       },
       "allOf": [

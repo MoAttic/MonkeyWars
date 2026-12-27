@@ -97,6 +97,9 @@ static constexpr float SHOT_WHOLE = 0.35f;    /* the share of a shot that moves 
 static constexpr float BLAST_SHOT = 0.25f;    /* a rocket pushes as it hits, its blast does the rest */
 /* The bones of a base character. A box of its model is wider than the limb in it. */
 static constexpr float BASE_LEAST = 0.03f; /* metres from the middle to a side */
+/* Metres from the middle to a side, and from the joint to the middle. The physics starts no ragdoll with a longer side or a
+ * joint much farther out, and the box of a grown fighter gets there. */
+static constexpr float BASE_MOST = 2.0f;
 static constexpr float BASE_SWING = 0.7f;
 static constexpr float BASE_TWIST = 0.5f;
 static constexpr float BASE_LIGHTEST = 0.5f; /* kilograms */
@@ -305,6 +308,11 @@ void Fighter_FallenLeave(SharedPlayer *player) {
 
 /* ---- the ragdoll of a base character ---- */
 
+static MoTechVec3 limited(MoTechVec3 v, float most) {
+    const float length = motech_vec3_length(v);
+    return length > most ? motech_vec3_scale(v, most / length) : v;
+}
+
 /* The turn whose axes are the columns of a matrix, made square to each other. */
 static MoTechQuat turn_of(const float m[16]) {
     const MoTechVec3 x = motech_vec3_normalize(motech_vec3(m[0], m[1], m[2]));
@@ -366,9 +374,11 @@ static float base_box(Base *base, uint32_t i, const BoxContactTransform *part) {
         low = motech_vec3(fminf(low.x, at.x), fminf(low.y, at.y), fminf(low.z, at.z));
         high = motech_vec3(fmaxf(high.x, at.x), fmaxf(high.y, at.y), fmaxf(high.z, at.z));
     }
-    bone->box = (MoTechPose){motech_vec3_scale(motech_vec3_add(low, high), 0.5f), motech_quat_identity()};
-    bone->half = motech_vec3(fmaxf(0.5f * (high.x - low.x), BASE_LEAST), fmaxf(0.5f * (high.y - low.y), BASE_LEAST),
-                             fmaxf(0.5f * (high.z - low.z), BASE_LEAST));
+    const MoTechVec3 middle = motech_vec3_scale(motech_vec3_add(low, high), 0.5f);
+    const MoTechVec3 side = motech_vec3_scale(motech_vec3_sub(high, low), 0.5f);
+    bone->box = (MoTechPose){limited(middle, BASE_MOST), motech_quat_identity()};
+    bone->half = motech_vec3(fminf(fmaxf(side.x, BASE_LEAST), BASE_MOST), fminf(fmaxf(side.y, BASE_LEAST), BASE_MOST),
+                             fminf(fmaxf(side.z, BASE_LEAST), BASE_MOST));
     /* the joint twists around the line from the joint to the middle of the limb */
     bone->end = motech_vec3_length(bone->box.position) > BASE_LEAST ? bone->box.position : motech_vec3(0.0f, 1.0f, 0.0f);
     return bone->half.x * bone->half.y * bone->half.z;
@@ -565,11 +575,6 @@ void Fighter_NoteHit(SharedPlayer *victim, const FighterHit *hit) {
     }
     life->most = fmaxf(life->most, force.most * (1.0f + force.lift));
     life->velocity = motech_vec3_add(life->velocity, throw_of(hit, &force, swing, middle));
-}
-
-static MoTechVec3 limited(MoTechVec3 v, float most) {
-    const float length = motech_vec3_length(v);
-    return length > most ? motech_vec3_scale(v, most / length) : v;
 }
 
 static void check(int status, const char *what) {

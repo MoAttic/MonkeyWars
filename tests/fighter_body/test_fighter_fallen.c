@@ -217,6 +217,7 @@ bool Fighter_Ground(const float low[3], const float high[3], MoTechLevelMesh *ou
 
 /* What the last pass drew: where the hip of each body is, in metres. */
 static int s_drawn;
+static float s_size = 2; /* the length of the x axis a body is drawn with */
 static MoTechVec3 s_hips[FIGHTER_DOLLS_MOST];
 void Geometry_DrawFallenParts(void **resource, const struct Shared_PlayerSettingsRecord *record, void *matrix, void *lights,
                               int32_t variation) {
@@ -229,7 +230,7 @@ void Geometry_DrawFallenParts(void **resource, const struct Shared_PlayerSetting
         return;
     }
     Test_Check(*(const uint32_t *)*resource == MODEL_KEY, "a body is drawn with the model it died in");
-    Test_Check(fabsf(m[0] * m[0] + m[1] * m[1] + m[2] * m[2] - 4) < 0.01f, "at the size it had");
+    Test_Check(fabsf(m[0] * m[0] + m[1] * m[1] + m[2] * m[2] - s_size * s_size) < 0.01f, "at the size it had");
     s_hips[s_drawn++] = motech_vec3(m[12] / 100, m[13] / 100, m[14] / 100);
 }
 
@@ -504,6 +505,30 @@ static void check_gibs(void) {
     s_players[0].actor.type = 0;
 }
 
+/* A body whose boxes are past what the physics holds still falls, and its simulation stays in numbers. */
+static void falls_oversized(const char *what) {
+    kill(0, NULL);
+    Test_Check(Fighter_HasFallen(&s_players[0]) && draw() == 1, what);
+    step(150);
+    Test_Check(draw() == 1 && isfinite(s_hips[0].x) && isfinite(s_hips[0].y) && isfinite(s_hips[0].z), what);
+}
+
+static void check_oversized(void) {
+    begin();
+    for (int b = 0; b < BONES; b++) { /* grown to the most: the axes of its bones are longer, its joints stay */
+        s_bones[0][b][0] *= 4.5f;
+        s_bones[0][b][5] *= 6.75f;
+    }
+    s_size = 9;
+    falls_oversized("a grown fighter leaves a body");
+    s_size = 2;
+
+    begin();
+    make_bone(2, 0, 600, 640, 5);
+    falls_oversized("a model with a box far from its joint leaves a body");
+    make_bone(2, 0, -40, 0, 5);
+}
+
 /* More die than the world holds. The oldest body makes room, and nothing stops. */
 static void check_many(void) {
     begin();
@@ -532,6 +557,7 @@ int main(void) {
     check_life();
     check_none();
     check_gibs();
+    check_oversized();
     check_many();
     Fighter_FallenBind(NULL);
     motech_jolt_destroy(jolt);

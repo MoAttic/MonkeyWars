@@ -23,6 +23,9 @@ They are on Game options, Match, as Ragdolls, Bodies stay and Foot IK. DutyFree2
 A gibbed fighter, the fighter with the frag tag and Tal Set leave no body. Tal Set rises again. The joint limits of a base
 character count from the pose it dies in, because its model has no rest pose.
 
+The boxes of a base character take the size the model is drawn at, so a grown fighter falls with larger ones. A side is at
+most 4 m long and the middle of a box at most 2 m from its joint. The physics starts no ragdoll much past that.
+
 ## What throws a body
 
 `code/fighter/fighter_force.c` holds one row for each effect a weapon fires, for a player and for a bot. A shot throws along

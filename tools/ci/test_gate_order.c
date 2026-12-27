@@ -5,7 +5,8 @@
 
 #include <string.h>
 
-enum { LINE_BYTES = 1024, STOP = 0, LINT, GUARD, TIDY, BUILD, STEPS };
+enum { LINE_BYTES = 1024 };
+enum { STOP, LINT, GUARD, TIDY, BUILD, STEPS };
 
 /** The step a line of the script is, or STEPS when it is none of them. */
 static int step_of(const char *line) {
@@ -27,7 +28,9 @@ static int step_of(const char *line) {
 static void find_steps(FILE *script, int first[STEPS]) {
     char line[LINE_BYTES];
     for (int number = 1; fgets(line, sizeof line, script) != nullptr; number++) {
-        line[strcspn(line, "\n")] = '\0';
+        char *end = strchr(line, '\n');
+        if (end != nullptr)
+            *end = '\0';
         const int step = step_of(line);
         if (step < STEPS && first[step] == 0)
             first[step] = number;

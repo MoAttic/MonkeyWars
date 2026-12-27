@@ -36,10 +36,17 @@ static SDL_GLContext context;
 static _Atomic SDL_ThreadID context_owner;
 static GLuint program, vao, vertex_buffer, index_buffer, normal_buffer, camera_block, material_block;
 static GLuint samplers[3][3][2];
-/* target_fbo holds the resolved colour (and a depth renderbuffer for the unsampled case). msaa_fbo holds the multisampled
- * colour and depth the passes draw into when MSAA is on. */
-static GLuint target_fbo, target_color, target_depth;
-static GLuint msaa_fbo, msaa_color_rb, msaa_depth_rb;
+/* One set of render targets. fbo holds the resolved colour (and a depth renderbuffer for the unsampled case). msaa_fbo
+ * holds the multisampled colour and depth the passes draw into when MSAA is on. */
+typedef struct GlTargets {
+    GLuint fbo, color, depth;
+    GLuint msaa_fbo, msaa_color_rb, msaa_depth_rb;
+    int width, height, samples;
+    bool ready;
+} GlTargets;
+/* full is what the capture and the present blit read. world holds the 3D picture of a frame with a world size, which the
+ * frame's composite pass samples into full. */
+static GlTargets full, world;
 static GLuint white_texture;
 static GLuint light_texture, tile_texture;
 static GLsizei light_rows, tile_rows;
@@ -51,8 +58,6 @@ static GLuint *textures;
 static size_t texture_count;
 static GLint color_location, light_location, tile_location, atlas_location, shadow_color_location;
 static GLint bake_light_location, bake_visibility_location, normal_map_location;
-static int target_width, target_height, target_samples;
-static bool target_ready;
 static int max_texture_size = 4096, max_samples = 1;
 static int swap_interval = 1;
 static R_RenderStats last_stats;
@@ -204,76 +209,94 @@ static GLuint link_program(const unsigned char *vertex_bytes, size_t vertex_size
 }
 
 /**
- * Deletes the render targets.
+ * Deletes the textures and buffers of one set of targets. The framebuffer names stay for the next size.
+ *
+ * @param set The targets.
  */
-static void delete_target(void) {
-    if (target_color)
-        glDeleteTextures(1, &target_color);
-    if (target_depth)
-        glDeleteRenderbuffers(1, &target_depth);
-    if (msaa_color_rb)
-        glDeleteRenderbuffers(1, &msaa_color_rb);
-    if (msaa_depth_rb)
-        glDeleteRenderbuffers(1, &msaa_depth_rb);
-    target_color = target_depth = msaa_color_rb = msaa_depth_rb = 0;
-    target_ready = false;
+static void delete_target(GlTargets *set) {
+    if (set->color)
+        glDeleteTextures(1, &set->color);
+    if (set->depth)
+        glDeleteRenderbuffers(1, &set->depth);
+    if (set->msaa_color_rb)
+        glDeleteRenderbuffers(1, &set->msaa_color_rb);
+    if (set->msaa_depth_rb)
+        glDeleteRenderbuffers(1, &set->msaa_depth_rb);
+    set->color = set->depth = set->msaa_color_rb = set->msaa_depth_rb = 0;
+    set->ready = false;
+}
+
+/**
+ * Deletes one set of targets with its framebuffers.
+ *
+ * @param set The targets.
+ */
+static void release_targets(GlTargets *set) {
+    delete_target(set);
+    if (set->fbo)
+        glDeleteFramebuffers(1, &set->fbo);
+    if (set->msaa_fbo)
+        glDeleteFramebuffers(1, &set->msaa_fbo);
+    *set = (GlTargets){0};
 }
 
 /**
  * Makes the resolved target and the multisampled target.
  *
+ * @param set The targets to replace.
  * @param width Target width.
  * @param height Target height.
  * @param msaa Sample count.
  * @return True when the targets are complete.
  */
-static bool target_held(uint32_t width, uint32_t height, uint32_t msaa) {
+static bool target_held(GlTargets *set, uint32_t width, uint32_t height, uint32_t msaa) {
     if (width > (uint32_t)max_texture_size || height > (uint32_t)max_texture_size)
         return Sys_VideoFail("render target larger than the device allows");
-    delete_target();
-    if (!target_fbo)
-        glGenFramebuffers(1, &target_fbo);
-    if (!msaa_fbo)
-        glGenFramebuffers(1, &msaa_fbo);
-    glGenTextures(1, &target_color);
-    glBindTexture(GL_TEXTURE_2D, target_color);
+    delete_target(set);
+    if (!set->fbo)
+        glGenFramebuffers(1, &set->fbo);
+    if (!set->msaa_fbo)
+        glGenFramebuffers(1, &set->msaa_fbo);
+    glGenTextures(1, &set->color);
+    glBindTexture(GL_TEXTURE_2D, set->color);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, 0);
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, (GLsizei)width, (GLsizei)height, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
-    glBindFramebuffer(GL_FRAMEBUFFER, target_fbo);
-    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, target_color, 0);
-    glGenRenderbuffers(1, &target_depth);
-    glBindRenderbuffer(GL_RENDERBUFFER, target_depth);
+    glBindFramebuffer(GL_FRAMEBUFFER, set->fbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, set->color, 0);
+    glGenRenderbuffers(1, &set->depth);
+    glBindRenderbuffer(GL_RENDERBUFFER, set->depth);
     glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT24, (GLsizei)width, (GLsizei)height);
-    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, target_depth);
+    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, set->depth);
     if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
-        delete_target();
+        delete_target(set);
         return Sys_VideoFail("offscreen target incomplete");
     }
     if (msaa > 1) {
-        glGenRenderbuffers(1, &msaa_color_rb);
-        glBindRenderbuffer(GL_RENDERBUFFER, msaa_color_rb);
+        glGenRenderbuffers(1, &set->msaa_color_rb);
+        glBindRenderbuffer(GL_RENDERBUFFER, set->msaa_color_rb);
         glRenderbufferStorageMultisample(GL_RENDERBUFFER, (GLsizei)msaa, GL_RGBA8, (GLsizei)width, (GLsizei)height);
-        glGenRenderbuffers(1, &msaa_depth_rb);
-        glBindRenderbuffer(GL_RENDERBUFFER, msaa_depth_rb);
+        glGenRenderbuffers(1, &set->msaa_depth_rb);
+        glBindRenderbuffer(GL_RENDERBUFFER, set->msaa_depth_rb);
         glRenderbufferStorageMultisample(GL_RENDERBUFFER, (GLsizei)msaa, GL_DEPTH_COMPONENT24, (GLsizei)width,
                                          (GLsizei)height);
-        glBindFramebuffer(GL_FRAMEBUFFER, msaa_fbo);
-        glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, msaa_color_rb);
-        glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, msaa_depth_rb);
+        glBindFramebuffer(GL_FRAMEBUFFER, set->msaa_fbo);
+        glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, set->msaa_color_rb);
+        glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, set->msaa_depth_rb);
         if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
-            delete_target();
+            delete_target(set);
             return Sys_VideoFail("multisampled target incomplete");
         }
     }
-    target_width = (int)width;
-    target_height = (int)height;
-    target_samples = (int)msaa;
+    set->width = (int)width;
+    set->height = (int)height;
+    set->samples = (int)msaa;
     if (glGetError() != GL_NO_ERROR) {
-        delete_target();
+        delete_target(set);
         return gl_fail("create render target");
     }
-    target_ready = true;
+    set->ready = true;
     return true;
 }
 
@@ -289,7 +312,7 @@ static bool gpu_target(uint32_t width, uint32_t height, uint32_t msaa) {
     ContextHold hold;
     if (!hold_begin(&hold))
         return false;
-    const bool ok = target_held(width, height, msaa);
+    const bool ok = target_held(&full, width, height, msaa);
     hold_end(&hold);
     return ok;
 }
@@ -650,6 +673,20 @@ static bool draw_shadows(const R_Pass *passes, size_t pass_count, const uint32_t
 }
 
 /**
+ * Resolves the multisampled colour of a set of targets and drops its samples. Leaves the scissor test off.
+ *
+ * @param set The targets.
+ */
+static void resolve(const GlTargets *set) {
+    glDisable(GL_SCISSOR_TEST);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, set->msaa_fbo);
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, set->fbo);
+    glBlitFramebuffer(0, 0, set->width, set->height, 0, 0, set->width, set->height, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+    const GLenum discard[2] = {GL_COLOR_ATTACHMENT0, GL_DEPTH_ATTACHMENT};
+    glInvalidateFramebuffer(GL_READ_FRAMEBUFFER, 2, discard);
+}
+
+/**
  * Draws the frame into the target under the context.
  *
  * @param commands The frame.
@@ -659,7 +696,7 @@ static bool draw_held(const R_CommandList *commands) {
     const uint64_t start_ns = Sys_Nanoseconds();
     /* One noise seed for the whole frame, so every pass of it shows the same static. */
     const float noise_seed = (float)Sys_NoiseSeed();
-    if (!target_ready)
+    if (!full.ready)
         return Sys_VideoFail("draw without a render target");
     R_Pass clear_pass;
     const R_Pass *passes = commands->passes;
@@ -672,8 +709,19 @@ static bool draw_held(const R_CommandList *commands) {
         passes = &clear_pass;
         pass_count = 1;
     }
-    const int width = target_width, height = target_height;
-    const bool multisampled = target_samples > 1;
+    const int width = full.width, height = full.height;
+    const bool multisampled = full.samples > 1;
+    size_t composite_at = pass_count;
+    if (commands->world_width) {
+        for (composite_at = 0; composite_at < pass_count && !passes[composite_at].composite; ++composite_at) {
+        }
+        if (composite_at == pass_count)
+            return Sys_VideoFail("a world size without a composite pass");
+        if ((!world.ready || world.width != (int)commands->world_width ||
+             world.height != (int)commands->world_height || world.samples != full.samples) &&
+            !target_held(&world, commands->world_width, commands->world_height, (uint32_t)full.samples))
+            return false;
+    }
     /* The pass arrays live across frames and grow, so a frame allocates nothing. */
     if (pass_count > SIZE_MAX / (4u * sizeof(uint32_t)))
         return Sys_VideoFail("pass count overflows");
@@ -726,6 +774,14 @@ static bool draw_held(const R_CommandList *commands) {
         if (mesh->vertex_count)
             glBufferSubData(GL_ARRAY_BUFFER, vertex_offsets[p], (GLsizeiptr)(mesh->vertex_count * sizeof(R_Vertex)),
                             mesh->vertices);
+        if (passes[p].composite) {
+            for (size_t v = 0; v < mesh->vertex_count; ++v) {
+                R_Vertex turned = mesh->vertices[v];
+                turned.uv[1] = 1.0f - turned.uv[1];
+                glBufferSubData(GL_ARRAY_BUFFER, vertex_offsets[p] + (GLintptr)(v * sizeof(R_Vertex)),
+                                (GLsizeiptr)sizeof(turned), &turned);
+            }
+        }
         glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, index_buffer);
         if (mesh->index_count)
             glBufferSubData(GL_ELEMENT_ARRAY_BUFFER, index_offsets[p], (GLsizeiptr)(mesh->index_count * sizeof(uint32_t)),
@@ -778,7 +834,8 @@ static bool draw_held(const R_CommandList *commands) {
     glBindTexture(GL_TEXTURE_2D, baked ? textures[light_set_of_frame->bake_visibility] : white_texture);
     glBindSampler(5, samplers[R_WRAP_CLAMP][R_WRAP_CLAMP][R_FILTER_LINEAR]);
     glActiveTexture(GL_TEXTURE0);
-    glBindFramebuffer(GL_FRAMEBUFFER, multisampled ? msaa_fbo : target_fbo);
+    const GlTargets *set = commands->world_width ? &world : &full;
+    glBindFramebuffer(GL_FRAMEBUFFER, multisampled ? set->msaa_fbo : set->fbo);
     glEnable(GL_SCISSOR_TEST);
     GLuint bound_texture = 0, bound_sampler = 0, bound_normal = 0, bound_normal_sampler = 0;
     /* The bytes of the last material block, compared as words so no float is compared through memory. */
@@ -786,10 +843,18 @@ static bool draw_held(const R_CommandList *commands) {
     bool have_uniforms = false;
     for (size_t p = 0; p < pass_count; ++p) {
         const R_Pass *p_desc = &passes[p];
+        if (commands->world_width && p == composite_at) {
+            /* The world is done: resolve it and draw the rest over it in the full targets. */
+            if (multisampled)
+                resolve(&world);
+            glEnable(GL_SCISSOR_TEST);
+            set = &full;
+            glBindFramebuffer(GL_FRAMEBUFFER, multisampled ? set->msaa_fbo : set->fbo);
+        }
         R_PassTarget plan;
-        R_ResolvePassTarget(p_desc, p, (uint32_t)width, (uint32_t)height, &plan);
+        R_ResolvePassTarget(p_desc, p, (uint32_t)set->width, (uint32_t)set->height, &plan);
         /* GL's origin is the bottom left and the passes state theirs at the top left. */
-        glViewport((GLint)plan.viewport_x, (GLint)((float)height - plan.viewport_y - plan.viewport_h),
+        glViewport((GLint)plan.viewport_x, (GLint)((float)set->height - plan.viewport_y - plan.viewport_h),
                    (GLsizei)plan.viewport_w, (GLsizei)plan.viewport_h);
         glDepthRangef(plan.min_depth, plan.max_depth);
         if (plan.clear_color || plan.clear_depth) {
@@ -809,7 +874,7 @@ static bool draw_held(const R_CommandList *commands) {
             glClear(mask);
             glEnable(GL_SCISSOR_TEST);
         }
-        glScissor((GLint)plan.scissor_x, (GLint)((int64_t)height - plan.scissor_y - (int64_t)plan.scissor_h),
+        glScissor((GLint)plan.scissor_x, (GLint)((int64_t)set->height - plan.scissor_y - (int64_t)plan.scissor_h),
                   (GLsizei)plan.scissor_w, (GLsizei)plan.scissor_h);
         if (!p_desc->has_mesh)
             continue;
@@ -899,7 +964,7 @@ static bool draw_held(const R_CommandList *commands) {
                                   (float)state.combiner_mode,
                                   three_point,
                                   state.glyph_shadow_strength,
-                                  sys_brightness,
+                                  p_desc->composite ? 1.0f : sys_brightness,
                                   (float)(light_set != nullptr),
                                   noise_seed,
                                   body_mark,
@@ -937,8 +1002,13 @@ static bool draw_held(const R_CommandList *commands) {
                 memcpy(bound_uniforms, words, sizeof words);
                 have_uniforms = true;
             }
-            const GLuint texture = material->texture_index == R_TEXTURE_NONE ? white_texture : textures[material->texture_index];
-            const GLuint sampler = samplers[state.sampler.wrap_u][state.sampler.wrap_v][sampler_filter];
+            const GLuint texture = p_desc->composite ? world.color
+                                   : material->texture_index == R_TEXTURE_NONE ? white_texture
+                                                                               : textures[material->texture_index];
+            const uint32_t shown_filter = !p_desc->composite ? sampler_filter
+                                          : Sys_ScaleLinear(false, sys_world_smooth) ? (uint32_t)R_FILTER_LINEAR
+                                                                                     : (uint32_t)R_FILTER_NEAREST;
+            const GLuint sampler = samplers[state.sampler.wrap_u][state.sampler.wrap_v][shown_filter];
             if (texture != bound_texture) {
                 glActiveTexture(GL_TEXTURE0);
                 glBindTexture(GL_TEXTURE_2D, texture);
@@ -967,13 +1037,8 @@ static bool draw_held(const R_CommandList *commands) {
     }
     glDisable(GL_SCISSOR_TEST);
     glDepthMask(GL_TRUE);
-    if (multisampled) {
-        glBindFramebuffer(GL_READ_FRAMEBUFFER, msaa_fbo);
-        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, target_fbo);
-        glBlitFramebuffer(0, 0, width, height, 0, 0, width, height, GL_COLOR_BUFFER_BIT, GL_NEAREST);
-        const GLenum discard[2] = {GL_COLOR_ATTACHMENT0, GL_DEPTH_ATTACHMENT};
-        glInvalidateFramebuffer(GL_READ_FRAMEBUFFER, 2, discard);
-    }
+    if (multisampled)
+        resolve(&full);
     /* An armed capture reads the resolved frame into a pixel pack buffer, which does not wait for the GPU. A fence says
      * when the copy is done. */
     if (armed_request && !armed_pbo) {
@@ -982,7 +1047,7 @@ static bool draw_held(const R_CommandList *commands) {
             glGenBuffers(1, &armed_pbo);
             glBindBuffer(GL_PIXEL_PACK_BUFFER, armed_pbo);
             glBufferData(GL_PIXEL_PACK_BUFFER, (GLsizeiptr)bytes, NULL, GL_STREAM_READ);
-            glBindFramebuffer(GL_READ_FRAMEBUFFER, target_fbo);
+            glBindFramebuffer(GL_READ_FRAMEBUFFER, full.fbo);
             glPixelStorei(GL_PACK_ALIGNMENT, 1);
             glReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
             armed_sync = glFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0);
@@ -999,7 +1064,7 @@ static bool draw_held(const R_CommandList *commands) {
     }
     /* The frame stays in the render target. present blits it to the window and swaps, once, so a draw never waits for the
      * display. */
-    glBindFramebuffer(GL_FRAMEBUFFER, target_fbo);
+    glBindFramebuffer(GL_FRAMEBUFFER, full.fbo);
     if (glGetError() != GL_NO_ERROR)
         return gl_fail("draw frame");
     R_ComputeStats(commands, &last_stats);
@@ -1049,25 +1114,25 @@ static void pack_rgb_top_down(unsigned char *packed, const unsigned char *rgba, 
  * @return True when read.
  */
 static bool gpu_read_pixels(unsigned char **rgb, uint32_t *width, uint32_t *height) {
-    if (!rgb || !width || !height || !target_ready)
+    if (!rgb || !width || !height || !full.ready)
         return false;
     ContextHold hold;
     if (!hold_begin(&hold))
         return false;
-    const size_t row = (size_t)target_width * 4u;
-    unsigned char *rgba = SDL_malloc(row * (size_t)target_height);
-    unsigned char *packed = SDL_malloc((size_t)target_width * (size_t)target_height * 3u);
+    const size_t row = (size_t)full.width * 4u;
+    unsigned char *rgba = SDL_malloc(row * (size_t)full.height);
+    unsigned char *packed = SDL_malloc((size_t)full.width * (size_t)full.height * 3u);
     bool ok = false;
     if (rgba && packed) {
-        glBindFramebuffer(GL_READ_FRAMEBUFFER, target_fbo);
+        glBindFramebuffer(GL_READ_FRAMEBUFFER, full.fbo);
         glPixelStorei(GL_PACK_ALIGNMENT, 1);
-        glReadPixels(0, 0, target_width, target_height, GL_RGBA, GL_UNSIGNED_BYTE, rgba);
+        glReadPixels(0, 0, full.width, full.height, GL_RGBA, GL_UNSIGNED_BYTE, rgba);
         ok = glGetError() == GL_NO_ERROR;
         if (ok) {
-            pack_rgb_top_down(packed, rgba, target_width, target_height);
+            pack_rgb_top_down(packed, rgba, full.width, full.height);
             *rgb = packed;
-            *width = (uint32_t)target_width;
-            *height = (uint32_t)target_height;
+            *width = (uint32_t)full.width;
+            *height = (uint32_t)full.height;
             packed = NULL;
         }
     }
@@ -1084,7 +1149,7 @@ static bool gpu_read_pixels(unsigned char **rgb, uint32_t *width, uint32_t *heig
  * @return True when shown.
  */
 static bool gpu_present(Sys_PresentMode mode) {
-    if (!target_ready)
+    if (!full.ready)
         return false;
     ContextHold hold;
     if (!hold_begin(&hold))
@@ -1098,14 +1163,14 @@ static bool gpu_present(Sys_PresentMode mode) {
         (void)Sys_VideoFail("set the swap interval");
     } else {
         swap_interval = wanted_interval;
-        glBindFramebuffer(GL_READ_FRAMEBUFFER, target_fbo);
+        glBindFramebuffer(GL_READ_FRAMEBUFFER, full.fbo);
         glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
         glViewport(0, 0, window_width, window_height);
-        glBlitFramebuffer(0, 0, target_width, target_height, 0, 0, window_width, window_height, GL_COLOR_BUFFER_BIT,
-                          Sys_ScaleLinear(target_width == window_width && target_height == window_height, sys_world_smooth)
+        glBlitFramebuffer(0, 0, full.width, full.height, 0, 0, window_width, window_height, GL_COLOR_BUFFER_BIT,
+                          Sys_ScaleLinear(full.width == window_width && full.height == window_height, sys_world_smooth)
                               ? GL_LINEAR
                               : GL_NEAREST);
-        glBindFramebuffer(GL_FRAMEBUFFER, target_fbo);
+        glBindFramebuffer(GL_FRAMEBUFFER, full.fbo);
         ok = SDL_GL_SwapWindow(window) || Sys_VideoFail("swap window");
     }
     hold_end(&hold);
@@ -1310,11 +1375,8 @@ static void gpu_close(void) {
             glDeleteBuffers(1, &shadow_cut_block);
             if (shadow_program)
                 glDeleteProgram(shadow_program);
-            delete_target();
-            if (target_fbo)
-                glDeleteFramebuffers(1, &target_fbo);
-            if (msaa_fbo)
-                glDeleteFramebuffers(1, &msaa_fbo);
+            release_targets(&full);
+            release_targets(&world);
             hold_end(&hold);
         }
         (void)SDL_GL_MakeCurrent(window, NULL);
@@ -1328,10 +1390,7 @@ static void gpu_close(void) {
     light_rows = tile_rows = 0;
     shadow_program = shadow_fbo = shadow_atlas = shadow_tile_block = shadow_cut_block = 0;
     shadow_side = 0;
-    target_fbo = target_color = target_depth = msaa_fbo = msaa_color_rb = msaa_depth_rb = 0;
-    target_width = target_height = 0;
-    target_samples = 0;
-    target_ready = false;
+    full = world = (GlTargets){0};
     swap_interval = 1;
     armed_sync = NULL;
     armed_pbo = 0;

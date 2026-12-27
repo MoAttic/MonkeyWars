@@ -2365,6 +2365,7 @@ static int submit(const DrawArgs *args) {
     pass.lighting = s->lights;
     pass.clear_flags = R_CLEAR_NONE;
     pass.overlay = s->overlay;
+    pass.ui = s->overlay || s->preview;
     pass.moves = args->moves;
     pass.mesh = (R_Mesh){.vertices = args->vertices,
                          .vertex_count = args->vertex_count,

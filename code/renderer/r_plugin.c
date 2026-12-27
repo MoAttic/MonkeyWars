@@ -9,13 +9,15 @@
  * inline on the calling thread when cvar r_smp is 0 and through the render thread of r_smp.c when it is 1.
  *
  * Four picture settings apply to each presented frame, each from its own cvar, none changing another. r_renderLines draws
- * the picture at that many lines with the aspect of the frame, 0 at the frame's own size. r_aaMethod says how r_msaa,
+ * the 3D world at that many lines with the aspect of the frame, 0 at the frame's own size, and the HUD and the menus over
+ * it at the frame's own size (r_composite.h). r_aaMethod says how r_msaa,
  * the anti-aliasing level, is made: msaa by the samples the platform holds, ssaa by drawing that many times the pixels
  * with one sample each. r_renderScaleSmooth is the blur of the video output, the smooth filter that takes a picture of
  * another size to the window. A supersampled picture larger than the window is filtered on the way down in any case.
  */
 #include "renderer/r_plugin.h"
 
+#include "renderer/r_composite.h"
 #include "renderer/r_draw.h"
 #include "renderer/r_host.h"
 #include "renderer/r_hud.h"
@@ -89,6 +91,7 @@ static struct {
     R_CommandList native[2]; /* the recorded passes joined, the ones under the 2D draws and the overlays */
     bool native_joined;      /* native holds what passes holds, so a replay joins nothing */
     R_Build build;
+    R_Composite composite; /* the staged list of a picture with a world target */
     const R_Texture *checked_table; /* the table of build once a pass validated it, nullptr after it changed */
     R_CommandList commands;
     R_FramePacket packet;
@@ -274,6 +277,7 @@ void R_PluginShutdown(void) {
     free(frame.batch_indices);
     free(frame.passes);
     R_BuildRelease(&frame.build);
+    R_CompositeFree(&frame.composite);
     R_Free(&frame.commands);
     R_Free(&frame.native[0]);
     R_Free(&frame.native[1]);
@@ -1211,17 +1215,19 @@ static int64_t floor_divide(int64_t value, int64_t by) {
 }
 
 /**
- * Moves the viewport and scissor of every pass of the built list from the size of the frame to the size of the target.
- * The recorded passes a replay keeps are not written. A scissor edge rounds outward, so views that share an edge leave no
+ * Moves the viewport and scissor of the first passes of a built list from the size of the frame to the size they are drawn
+ * at. The recorded passes a replay keeps are not written. A scissor edge rounds outward, so views that share an edge leave no
  * pixel out.
  *
- * @param width Target width.
- * @param height Target height.
+ * @param list The built list.
+ * @param count How many of its first passes move.
+ * @param width Width they are drawn at.
+ * @param height Height they are drawn at.
  */
-static void scale_commands(uint32_t width, uint32_t height) {
+static void scale_commands(R_CommandList *list, size_t count, uint32_t width, uint32_t height) {
     const float sx = (float)width / (float)frame.width, sy = (float)height / (float)frame.height;
-    for (size_t i = 0; i < frame.commands.pass_count; ++i) {
-        R_Pass *pass = &frame.commands.passes[i];
+    for (size_t i = 0; i < count; ++i) {
+        R_Pass *pass = &list->passes[i];
         pass->viewport.x *= sx;
         pass->viewport.y *= sy;
         pass->viewport.width *= sx;
@@ -1258,14 +1264,17 @@ static bool resolves_down(const PictureSettings *picture, uint32_t lines) {
 
 /**
  * Puts the picture settings into force for the built frame: the samples, the size of the target and the output filter.
- * Without a host there are no settings and the frame draws as recorded.
+ * Without a host there are no settings and the frame draws as recorded. A fixed count of lines sizes the world alone: the
+ * list is staged into world and UI passes, and the target keeps the frame's size.
  *
- * @param width Receives the width the picture is drawn at.
- * @param height Receives the height the picture is drawn at.
+ * @param list Receives the list to draw.
+ * @param width Receives the width of the target.
+ * @param height Receives the height of the target.
  * @return MOTECH_OK, the refusal of a setting, MOTECH_ERR_UNSUPPORTED for a platform without the call a setting needs or
  *         MOTECH_ERR_IO when the platform refused it.
  */
-static int apply_picture(uint32_t *width, uint32_t *height) {
+static int apply_picture(const R_CommandList **list, uint32_t *width, uint32_t *height) {
+    *list = &frame.commands;
     *width = frame.width;
     *height = frame.height;
     if (!Sys_Host())
@@ -1284,20 +1293,39 @@ static int apply_picture(uint32_t *width, uint32_t *height) {
             return fail(MOTECH_ERR_IO, "the platform refused the sample count");
         frame.msaa_suppressed = picture.supersample;
     }
-    picture_size(&picture, width, height);
-    const bool smooth = picture.vi_blur || resolves_down(&picture, *height);
+    uint32_t drawn_w = 0, drawn_h = 0;
+    picture_size(&picture, &drawn_w, &drawn_h);
+    const bool smooth = picture.vi_blur || resolves_down(&picture, drawn_h);
     if (frame.sys->set_world_smooth) {
         if (!frame.sys->set_world_smooth(smooth ? 1 : 0))
             return fail(MOTECH_ERR_IO, "the platform refused the output filter");
     } else if (smooth) {
         return fail(MOTECH_ERR_UNSUPPORTED, "the platform cannot filter its output");
     }
-    if (*width == frame.width && *height == frame.height)
+    if (drawn_w == frame.width && drawn_h == frame.height)
         return MOTECH_OK;
+    if (picture.lines != 0) {
+        const int staged = R_CompositeStage(&frame.composite, &frame.commands, frame.width, frame.height);
+        if (staged == MOTECH_ERR_NOT_FOUND)
+            return MOTECH_OK; /* no world in this frame: all of it is UI and draws at the frame's size */
+        if (staged != MOTECH_OK)
+            return fail(staged, "the frame could not be split into world and UI passes");
+    }
     /* The platform cuts a size past the device limit, so the size it holds is the one the passes move to. */
-    if (!frame.sys->set_render_size(*width, *height) || !frame.sys->render_target_size(width, height))
+    if (!frame.sys->set_render_size(drawn_w, drawn_h) || !frame.sys->render_target_size(&drawn_w, &drawn_h))
         return fail(MOTECH_ERR_UNSUPPORTED, "the platform refused the render resolution");
-    scale_commands(*width, *height);
+    if (picture.lines == 0) {
+        *width = drawn_w;
+        *height = drawn_h;
+        scale_commands(&frame.commands, frame.commands.pass_count, drawn_w, drawn_h);
+        return MOTECH_OK;
+    }
+    if (!frame.sys->set_render_size(frame.width, frame.height))
+        return fail(MOTECH_ERR_IO, "the platform refused the frame size back");
+    scale_commands(&frame.composite.list, frame.composite.world_count, drawn_w, drawn_h);
+    frame.composite.list.world_width = drawn_w;
+    frame.composite.list.world_height = drawn_h;
+    *list = &frame.composite.list;
     return MOTECH_OK;
 }
 
@@ -1318,9 +1346,10 @@ static int api_end_frame(void *self) {
     uint32_t width = frame.width, height = frame.height;
     if (built == MOTECH_OK) {
         note_picture();
-        status = apply_picture(&width, &height);
+        const R_CommandList *list = nullptr;
+        status = apply_picture(&list, &width, &height);
         if (status == MOTECH_OK) {
-            if (!frame.sys->render(&frame.commands))
+            if (!frame.sys->render(list))
                 status = fail(MOTECH_ERR_IO, "the platform refused the frame");
             else if (!frame.sys->present())
                 status = fail(MOTECH_ERR_IO, "the platform could not present the frame");

@@ -78,10 +78,15 @@ static PipelineSlot pipelines[FRAG_VARIANTS][2][2][SYS_PIPELINE_CULL_MODES][SYS_
 enum { RUN_ONCE_BYTES = 256 };
 _Static_assert(RUN_ONCE_BYTES >= 3 * sizeof(R_Vertex), "the first run draws one triangle");
 static SDL_GPUBuffer *run_once_buffer;
-/* With MSAA the passes draw into msaa_color and depth_target and resolve into color_target, which the capture and the
- * present blit read. */
+/* One set of render targets. With MSAA the passes draw into msaa and depth and resolve into color. */
+typedef struct GpuTargets {
+    SDL_GPUTexture *color, *depth, *msaa;
+    uint32_t width, height, samples;
+} GpuTargets;
+/* full is what the capture and the present blit read. world holds the 3D picture of a frame with a world size, which the
+ * frame's composite pass samples into full. */
+static GpuTargets full, world;
 static uint32_t target_msaa = 1;
-static SDL_GPUTexture *msaa_color;
 /* An armed capture: a download made inside the frame that draws, read once its fence has signalled. */
 static SDL_GPUTransferBuffer *armed_download;
 static SDL_GPUFence *armed_fence;
@@ -102,8 +107,6 @@ static SDL_GPUTextureFormat depth_format;
 static const SDL_GPUTextureUsageFlags color_usage = SDL_GPU_TEXTUREUSAGE_COLOR_TARGET;
 static const SDL_GPUTextureUsageFlags depth_usage = SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET;
 static const SDL_GPUTextureUsageFlags sampled_usage = SDL_GPU_TEXTUREUSAGE_SAMPLER;
-static SDL_GPUTexture *color_target;
-static SDL_GPUTexture *depth_target;
 static SDL_GPUBuffer *vertex_buffer;
 static SDL_GPUBuffer *index_buffer;
 static SDL_GPUTransferBuffer *vertex_transfer;
@@ -126,8 +129,6 @@ static SDL_GPUTransferBuffer *tile_transfer;
 static uint32_t normal_capacity;
 static uint32_t light_capacity;
 static uint32_t tile_capacity;
-static uint32_t target_width;
-static uint32_t target_height;
 static SDL_Window *window;
 static bool claimed;
 /* The SDL_GPU driver the next open asks for, empty for the first one SDL finds. */
@@ -258,14 +259,30 @@ static void release_pipelines(void) {
 }
 
 /**
+ * Releases one set of targets and leaves it empty. SDL keeps a released texture alive until the frames using it are done.
+ *
+ * @param set The targets.
+ */
+static void release_targets(GpuTargets *set) {
+    if (set->color)
+        SDL_ReleaseGPUTexture(device, set->color);
+    if (set->depth)
+        SDL_ReleaseGPUTexture(device, set->depth);
+    if (set->msaa)
+        SDL_ReleaseGPUTexture(device, set->msaa);
+    *set = (GpuTargets){0};
+}
+
+/**
  * Makes the colour, depth and multisample targets for a size, replacing the old ones only when all exist.
  *
+ * @param set The targets to replace.
  * @param width Target width in pixels.
  * @param height Target height in pixels.
  * @param msaa Sample count.
  * @return True when the targets were made.
  */
-static bool gpu_target(uint32_t width, uint32_t height, uint32_t msaa) {
+static bool make_targets(GpuTargets *set, uint32_t width, uint32_t height, uint32_t msaa) {
     if (!device)
         return Sys_VideoFail("make render targets without a GPU device");
     if ((uint64_t)width * height > (UINT64_MAX / 16u))
@@ -285,29 +302,32 @@ static bool gpu_target(uint32_t width, uint32_t height, uint32_t msaa) {
     SDL_GPUTextureCreateInfo msaa_info = color_info;
     msaa_info.usage = color_usage;
     msaa_info.sample_count = sample_count_enum(msaa);
-    SDL_GPUTexture *new_color = SDL_CreateGPUTexture(device, &color_info);
-    SDL_GPUTexture *new_depth = SDL_CreateGPUTexture(device, &depth_info);
-    SDL_GPUTexture *new_msaa = msaa > 1 ? SDL_CreateGPUTexture(device, &msaa_info) : NULL;
-    if (!new_color || !new_depth || (msaa > 1 && !new_msaa)) {
-        if (new_color)
-            SDL_ReleaseGPUTexture(device, new_color);
-        if (new_depth)
-            SDL_ReleaseGPUTexture(device, new_depth);
-        if (new_msaa)
-            SDL_ReleaseGPUTexture(device, new_msaa);
+    GpuTargets made = {.color = SDL_CreateGPUTexture(device, &color_info),
+                       .depth = SDL_CreateGPUTexture(device, &depth_info),
+                       .msaa = msaa > 1 ? SDL_CreateGPUTexture(device, &msaa_info) : NULL,
+                       .width = width,
+                       .height = height,
+                       .samples = msaa};
+    if (!made.color || !made.depth || (msaa > 1 && !made.msaa)) {
+        release_targets(&made);
         return Sys_VideoFail("create render targets");
     }
-    if (color_target)
-        SDL_ReleaseGPUTexture(device, color_target);
-    if (depth_target)
-        SDL_ReleaseGPUTexture(device, depth_target);
-    if (msaa_color)
-        SDL_ReleaseGPUTexture(device, msaa_color);
-    color_target = new_color;
-    depth_target = new_depth;
-    msaa_color = new_msaa;
-    target_width = width;
-    target_height = height;
+    release_targets(set);
+    *set = made;
+    return true;
+}
+
+/**
+ * Makes the targets a frame presents from.
+ *
+ * @param width Target width in pixels.
+ * @param height Target height in pixels.
+ * @param msaa Sample count.
+ * @return True when the targets were made.
+ */
+static bool gpu_target(uint32_t width, uint32_t height, uint32_t msaa) {
+    if (!make_targets(&full, width, height, msaa))
+        return false;
     /* A pipeline is built for one sample count. SDL keeps a released one alive until the frames using it are done. */
     if (msaa != target_msaa)
         release_pipelines();
@@ -1503,7 +1523,7 @@ static bool gpu_draw(const R_CommandList *commands) {
         passes = &clear_pass;
         pass_count = 1;
     }
-    if (!device || !color_target)
+    if (!device || !full.color)
         return Sys_VideoFail("render without GPU device");
     /* A draw takes no swapchain image: the picture goes to the window in present, once. So the draws are paced here, by
      * the frame two submits back, and the swapchain's wait never holds a draw. */
@@ -1526,7 +1546,18 @@ static bool gpu_draw(const R_CommandList *commands) {
     SDL_GPUCommandBuffer *buffer = SDL_AcquireGPUCommandBuffer(device);
     if (!buffer)
         return Sys_VideoFail("acquire GPU command buffer");
-    const uint32_t width = target_width, height = target_height;
+    const uint32_t width = full.width, height = full.height;
+    size_t composite_at = pass_count;
+    if (commands->world_width) {
+        for (composite_at = 0; composite_at < pass_count && !passes[composite_at].composite; ++composite_at) {
+        }
+        if (composite_at == pass_count)
+            return submit_after_acquire_failed(buffer, "a world size without a composite pass");
+        if ((world.width != commands->world_width || world.height != commands->world_height ||
+             world.samples != target_msaa) &&
+            !make_targets(&world, commands->world_width, commands->world_height, target_msaa))
+            return submit_after_acquire_failed(buffer, "make the world targets");
+    }
     const uint64_t acquired_ns = Sys_Nanoseconds();
     const uint64_t targets_ns = acquired_ns;
     Sys_VideoStageSet("encode passes");
@@ -1573,8 +1604,13 @@ static bool gpu_draw(const R_CommandList *commands) {
     bool have_viewport = false, have_scissor = false, have_camera = false, have_storage = false;
     for (size_t p = 0; p < pass_count; ++p) {
         const R_Pass *p_desc = &passes[p];
+        const bool in_world = commands->world_width && p < composite_at;
+        const GpuTargets *set = in_world ? &world : &full;
+        /* The passes of one set of targets: the world's end at the composite pass. */
+        const size_t set_end = in_world ? composite_at : pass_count;
+        const bool set_start = p == 0 || (commands->world_width && p == composite_at);
         R_PassTarget plan;
-        R_ResolvePassTarget(p_desc, p, width, height, &plan);
+        R_ResolvePassTarget(p_desc, p, set->width, set->height, &plan);
         const bool clear_color = plan.clear_color;
         const bool clear_depth = plan.clear_depth;
         if (!pass || clear_color || clear_depth) {
@@ -1583,41 +1619,41 @@ static bool gpu_draw(const R_CommandList *commands) {
                 pass = NULL;
             }
             group_end = p + 1;
-            while (group_end < pass_count && (passes[group_end].clear_flags & R_CLEAR_ALL) == 0)
+            while (group_end < set_end && (passes[group_end].clear_flags & R_CLEAR_ALL) == 0)
                 ++group_end;
             bound_pipeline = NULL;
             bound_texture = NULL;
             bound_sampler = NULL;
             have_uniforms = false;
             have_viewport = have_scissor = have_storage = false;
-            /* With MSAA the passes draw into the multisampled texture and resolve into color_target. A later pass loads
+            /* With MSAA the passes draw into the multisampled texture and resolve into full.color. A later pass loads
              * the multisampled samples back, so every pass but the last stores them as well as resolving. */
-            const bool multisampled = msaa_color != NULL;
+            const bool multisampled = set->msaa != NULL;
             SDL_GPUStoreOp color_store = SDL_GPU_STOREOP_STORE;
             if (multisampled)
-                color_store = group_end < pass_count ? SDL_GPU_STOREOP_RESOLVE_AND_STORE : SDL_GPU_STOREOP_RESOLVE;
+                color_store = group_end < set_end ? SDL_GPU_STOREOP_RESOLVE_AND_STORE : SDL_GPU_STOREOP_RESOLVE;
             const SDL_GPULoadOp color_load = clear_color ? SDL_GPU_LOADOP_CLEAR : SDL_GPU_LOADOP_LOAD;
             const SDL_GPULoadOp depth_load = clear_depth ? SDL_GPU_LOADOP_CLEAR : SDL_GPU_LOADOP_LOAD;
-            SDL_GPUTexture *color_texture = multisampled ? msaa_color : color_target;
+            SDL_GPUTexture *color_texture = multisampled ? set->msaa : set->color;
             const SDL_GPUColorTargetInfo color = {
                 .texture = color_texture,
-                .resolve_texture = multisampled ? color_target : NULL,
+                .resolve_texture = multisampled ? set->color : NULL,
                 .clear_color = {.r = plan.color[0] * sys_brightness,
                                 .g = plan.color[1] * sys_brightness,
                                 .b = plan.color[2] * sys_brightness,
                                 .a = plan.color[3]},
                 .load_op = color_load,
                 .store_op = color_store,
-                .cycle = p == 0 && clear_color,
-                .cycle_resolve_texture = multisampled && p == 0 && clear_color};
+                .cycle = set_start && clear_color,
+                .cycle_resolve_texture = multisampled && set_start && clear_color};
             const SDL_GPUDepthStencilTargetInfo depth = {
-                .texture = depth_target,
+                .texture = set->depth,
                 .clear_depth = p_desc->clear_depth,
                 .load_op = depth_load,
-                .store_op = group_end < pass_count ? SDL_GPU_STOREOP_STORE : SDL_GPU_STOREOP_DONT_CARE,
+                .store_op = group_end < set_end ? SDL_GPU_STOREOP_STORE : SDL_GPU_STOREOP_DONT_CARE,
                 .stencil_load_op = SDL_GPU_LOADOP_DONT_CARE,
                 .stencil_store_op = SDL_GPU_STOREOP_DONT_CARE,
-                .cycle = p == 0 && clear_depth};
+                .cycle = set_start && clear_depth};
             pass = SDL_BeginGPURenderPass(buffer, &color, 1, &depth);
             if (!pass)
                 return submit_after_acquire_failed(buffer, "begin GPU render pass");
@@ -1717,7 +1753,7 @@ static bool gpu_draw(const R_CommandList *commands) {
                                       (float)state.combiner_mode,
                                       three_point,
                                       state.glyph_shadow_strength,
-                                      sys_brightness,
+                                      p_desc->composite ? 1.0f : sys_brightness,
                                       light_enabled,
                                       noise_seed,
                                       body_mark,
@@ -1758,10 +1794,15 @@ static bool gpu_draw(const R_CommandList *commands) {
                     ++frame_counts.pipeline_binds;
                     bound_pipeline = pipeline;
                 }
-                SDL_GPUTexture *texture = material->texture_index == R_TEXTURE_NONE
+                SDL_GPUTexture *texture = p_desc->composite ? world.color
+                                          : material->texture_index == R_TEXTURE_NONE
                                               ? default_white
                                               : resources.textures[material->texture_index];
-                SDL_GPUSampler *sampler = samplers[state.sampler.wrap_u][state.sampler.wrap_v][sampler_filter];
+                const uint32_t shown_filter =
+                    !p_desc->composite ? sampler_filter
+                    : Sys_ScaleLinear(false, sys_world_smooth) ? (uint32_t)R_FILTER_LINEAR
+                                                               : (uint32_t)R_FILTER_NEAREST;
+                SDL_GPUSampler *sampler = samplers[state.sampler.wrap_u][state.sampler.wrap_v][shown_filter];
                 SDL_GPUTexture *normal = light_set && material->normal_map ? resources.textures[material->normal_map - 1u]
                                                                            : default_white;
                 if (pipeline_changed || texture != bound_texture || normal != bound_normal || sampler != bound_sampler ||
@@ -1805,7 +1846,7 @@ static bool gpu_draw(const R_CommandList *commands) {
             arm_download = SDL_CreateGPUTransferBuffer(device, &download_info);
             SDL_GPUCopyPass *copy = arm_download ? SDL_BeginGPUCopyPass(buffer) : NULL;
             if (copy) {
-                const SDL_GPUTextureRegion source = {.texture = color_target, .w = width, .h = height, .d = 1};
+                const SDL_GPUTextureRegion source = {.texture = full.color, .w = width, .h = height, .d = 1};
                 const SDL_GPUTextureTransferInfo dest = {
                     .transfer_buffer = arm_download, .pixels_per_row = width, .rows_per_layer = height};
                 SDL_DownloadFromGPUTexture(copy, &source, &dest);
@@ -1876,9 +1917,9 @@ static bool gpu_draw(const R_CommandList *commands) {
  * @return True when read.
  */
 static bool gpu_read_pixels(unsigned char **out_rgb, uint32_t *out_w, uint32_t *out_h) {
-    if (!device || !color_target || !out_rgb || !out_w || !out_h)
+    if (!device || !full.color || !out_rgb || !out_w || !out_h)
         return false;
-    const size_t pixels = (size_t)target_width * target_height;
+    const size_t pixels = (size_t)full.width * full.height;
     if (!pixels || pixels > UINT32_MAX / 4u)
         return false;
     const SDL_GPUTransferBufferCreateInfo info = {.usage = SDL_GPU_TRANSFERBUFFERUSAGE_DOWNLOAD,
@@ -1897,9 +1938,9 @@ static bool gpu_read_pixels(unsigned char **out_rgb, uint32_t *out_w, uint32_t *
         SDL_ReleaseGPUTransferBuffer(device, download);
         return false;
     }
-    const SDL_GPUTextureRegion source = {.texture = color_target, .w = target_width, .h = target_height, .d = 1};
+    const SDL_GPUTextureRegion source = {.texture = full.color, .w = full.width, .h = full.height, .d = 1};
     const SDL_GPUTextureTransferInfo dest = {
-        .transfer_buffer = download, .pixels_per_row = target_width, .rows_per_layer = target_height};
+        .transfer_buffer = download, .pixels_per_row = full.width, .rows_per_layer = full.height};
     SDL_DownloadFromGPUTexture(copy, &source, &dest);
     SDL_EndGPUCopyPass(copy);
     SDL_GPUFence *fence = SDL_SubmitGPUCommandBufferAndAcquireFence(buffer);
@@ -1916,8 +1957,8 @@ static bool gpu_read_pixels(unsigned char **out_rgb, uint32_t *out_w, uint32_t *
                 for (size_t i = 0; i < pixels; ++i)
                     memcpy(rgb + i * 3u, rgba + i * 4u, 3u);
                 *out_rgb = rgb;
-                *out_w = target_width;
-                *out_h = target_height;
+                *out_w = full.width;
+                *out_h = full.height;
             }
             SDL_UnmapGPUTransferBuffer(device, download);
         }
@@ -1968,7 +2009,7 @@ static bool gpu_present_supported(Sys_PresentMode mode) {
  * @return True when shown, or when there is no swapchain to show it on.
  */
 static bool gpu_present(Sys_PresentMode mode) {
-    if (!device || !color_target)
+    if (!device || !full.color)
         return false;
     if (!claimed)
         return true; /* an offscreen target has no swapchain to blit to */
@@ -1997,16 +2038,16 @@ static bool gpu_present(Sys_PresentMode mode) {
         Sys_PresentRect fit;
         int window_w = 0, window_h = 0;
         if (!SDL_GetWindowSizeInPixels(window, &window_w, &window_h) || window_w < 1 || window_h < 1 ||
-            !Sys_PresentInto(target_width, target_height, (uint32_t)window_w, (uint32_t)window_h, width, height, &fit)) {
+            !Sys_PresentInto(full.width, full.height, (uint32_t)window_w, (uint32_t)window_h, width, height, &fit)) {
             (void)SDL_CancelGPUCommandBuffer(buffer);
             return Sys_VideoFail("fit the target to the swapchain of an empty size");
         }
         const bool whole = fit.width == width && fit.height == height;
-        const bool exact_size = target_width == fit.width && target_height == fit.height;
+        const bool exact_size = full.width == fit.width && full.height == fit.height;
         const SDL_GPUFilter filter = Sys_ScaleLinear(exact_size, sys_world_smooth) ? SDL_GPU_FILTER_LINEAR
                                                                                   : SDL_GPU_FILTER_NEAREST;
         const SDL_GPUBlitInfo blit = {
-            .source = {.texture = color_target, .w = target_width, .h = target_height},
+            .source = {.texture = full.color, .w = full.width, .h = full.height},
             .destination = {.texture = swapchain, .x = fit.x, .y = fit.y, .w = fit.width, .h = fit.height},
             .load_op = whole ? SDL_GPU_LOADOP_DONT_CARE : SDL_GPU_LOADOP_CLEAR,
             .clear_color = {0.0f, 0.0f, 0.0f, 1.0f},
@@ -2197,8 +2238,6 @@ static void gpu_close(void) {
         if (armed_download)
             SDL_ReleaseGPUTransferBuffer(device, armed_download);
         sys_frame_ring_clear(&offscreen_ring, &offscreen_ring_ops);
-        if (msaa_color)
-            SDL_ReleaseGPUTexture(device, msaa_color);
         (void)SDL_WaitForGPUIdle(device);
         release_resources(&resources);
         if (vertex_transfer)
@@ -2221,10 +2260,8 @@ static void gpu_close(void) {
             SDL_ReleaseGPUBuffer(device, light_buffer);
         if (tile_buffer)
             SDL_ReleaseGPUBuffer(device, tile_buffer);
-        if (color_target)
-            SDL_ReleaseGPUTexture(device, color_target);
-        if (depth_target)
-            SDL_ReleaseGPUTexture(device, depth_target);
+        release_targets(&full);
+        release_targets(&world);
         if (default_white)
             SDL_ReleaseGPUTexture(device, default_white);
         release_pipelines();
@@ -2261,9 +2298,6 @@ static void gpu_close(void) {
     shadow_side = 0;
     memset(samplers, 0, sizeof(samplers));
     depth_format = SDL_GPU_TEXTUREFORMAT_INVALID;
-    color_target = NULL;
-    depth_target = NULL;
-    msaa_color = NULL;
     vertex_buffer = NULL;
     index_buffer = NULL;
     vertex_transfer = NULL;
@@ -2276,7 +2310,7 @@ static void gpu_close(void) {
     tile_transfer = NULL;
     vertex_capacity = index_capacity = 0;
     normal_capacity = light_capacity = tile_capacity = 0;
-    target_width = target_height = 0;
+    full = world = (GpuTargets){0};
     target_msaa = 1;
     claimed = false;
     present_modes_read = false;

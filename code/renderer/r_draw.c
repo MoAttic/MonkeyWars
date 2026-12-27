@@ -945,6 +945,7 @@ bool R_BuildPasses(R_CommandList *list, R_Build *build, const R_Draw *const *dra
         }
         pass.fog = R_FogResolve(&draw->fog);
         pass.texture_filter = texture_filter;
+        pass.ui = true;
         build->materials[i] = (R_Material){.texture_index = def.texture,
                                            .wrap_u = def.state.sampler.wrap_u,
                                            .wrap_v = def.state.sampler.wrap_v,

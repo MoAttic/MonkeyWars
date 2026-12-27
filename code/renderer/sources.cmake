@@ -2,6 +2,7 @@
 # The sources of the renderer slice, one list for the one rw_renderer target. The window and video bound unit is kept
 # apart so a test of the host links no window.
 set(RW_RENDERER_SOURCES
+    code/renderer/r_composite.c
     code/renderer/r_console.c
     code/renderer/r_decals.c
     code/renderer/r_draw.c

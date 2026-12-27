@@ -278,6 +278,8 @@ bool R_FramePacketCapture(R_FramePacket *packet, const R_CommandList *source, R_
     R_CommandList *list = &packet->list;
     memcpy(list->clear, source->clear, sizeof list->clear);
     list->retired_gbi_commands = source->retired_gbi_commands;
+    list->world_width = source->world_width;
+    list->world_height = source->world_height;
     list->passes = copy_of(&map, packet->storage, source->passes);
     list->pass_count = list->passes ? source->pass_count : 0;
     list->pass_capacity = list->pass_count;

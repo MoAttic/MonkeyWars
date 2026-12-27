@@ -36,8 +36,8 @@ static bool fake_update_resources(const R_Mesh *resources, size_t keep) {
 
 static bool fake_render(const R_CommandList *commands) {
     ++frames;
-    drawn_w = size_w;
-    drawn_h = size_h;
+    drawn_w = commands->world_width ? commands->world_width : size_w;
+    drawn_h = commands->world_height ? commands->world_height : size_h;
     return R_Validate(commands);
 }
 
@@ -328,7 +328,25 @@ static void test_present_rates(void) {
 static int present_with(MoTechEngine *engine, const char *name, const char *value) {
     Test_Check(motech_cvar_set(motech_engine_cvars(engine), name, value) == MOTECH_OK, "a setting is set");
     const MoTechRendererApi *api = R_RendererApi();
-    Test_Check(R_FrameBegin(1337, 777) == MOTECH_OK, "a settings frame begins");
+    static const R_Vertex corners[3] = {{.position = {0.0f, 0.0f, 0.0f}},
+                                        {.position = {1.0f, 0.0f, 0.0f}},
+                                        {.position = {0.0f, 1.0f, 0.0f}}};
+    static const uint32_t order[3] = {0, 1, 2};
+    static const R_Material material = {.texture_index = R_TEXTURE_NONE};
+    static const R_Batch batch = {.index_count = 3};
+    R_Pass world;
+    R_PassInit(&world);
+    world.has_mesh = true;
+    world.mesh = (R_Mesh){.vertices = corners,
+                          .vertex_count = 3,
+                          .indices = order,
+                          .index_count = 3,
+                          .materials = &material,
+                          .material_count = 1,
+                          .batches = &batch,
+                          .batch_count = 1};
+    Test_Check(R_FrameBegin(1337, 777) == MOTECH_OK && R_FramePass(&world) == MOTECH_OK,
+               "a settings frame begins with its world");
     return api->end_frame(api->self);
 }
 

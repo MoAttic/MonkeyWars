@@ -457,6 +457,7 @@ static bool light_equal(const R_LightState *a, const R_LightState *b) {
  * a pass that shades itself: the light state of any other pass is already in its vertex colours and no backend reads it. */
 static bool joins(const R_Pass *last, const R_Pass *next) {
     if (!last->has_mesh || !next->has_mesh || last->moves || next->moves || next->clear_flags != R_CLEAR_NONE || last->overlay != next->overlay ||
+        last->ui != next->ui || last->composite || next->composite ||
         last->lit != next->lit || last->weapon_pass != next->weapon_pass || last->body != next->body ||
         last->shadow_caster != next->shadow_caster || last->baked != next->baked ||
         last->body_light != next->body_light ||
@@ -658,7 +659,8 @@ static size_t mesh_texture_bytes(const R_Mesh *mesh) {
 }
 
 bool R_Validate(const R_CommandList *list) {
-    if (!list || !finite_array(list->clear, 4) || (list->pass_count && !list->passes))
+    if (!list || !finite_array(list->clear, 4) || (list->pass_count && !list->passes) ||
+        !list->world_width != !list->world_height)
         return false;
     bool ok = true;
     for (size_t i = 0; ok && i < list->pass_count; ++i) {

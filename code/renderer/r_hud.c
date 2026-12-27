@@ -274,6 +274,7 @@ static int segment_start(void) {
  */
 static void pass_shell(R_Pass *pass) {
     R_PassInit(pass);
+    pass->ui = true;
     pass->viewport = hud.view;
     pass->viewport.enabled = true;
     pass->viewport.min_depth = 0.0f;

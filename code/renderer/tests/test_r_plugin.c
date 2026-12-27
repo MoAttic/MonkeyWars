@@ -28,9 +28,10 @@ static const float slice_cut_y[4] = {0, 1, 3, SLICE_H};
 static _Atomic uint32_t rendered, presented, uploads;
 static _Atomic size_t last_keep;
 static uint32_t size_w, size_h;
-/* What the last drawn list was drawn with: the target size, and the viewport and scissor of its last pass. A present
- * drains the render thread, so the calling thread reads them after a frame ended. */
-static uint32_t drawn_w, drawn_h;
+/* What the last drawn list was drawn with: the size of its 3D picture, the size of the target, which the platform reads
+ * back, and the viewport and scissor of a pass in the picture. A present drains the render thread, so the calling thread
+ * reads them after a frame ended. */
+static uint32_t drawn_w, drawn_h, shown_w, shown_h;
 static R_Viewport drawn_viewport;
 static R_Scissor drawn_scissor;
 /* The picture calls of the platform. */
@@ -85,11 +86,15 @@ static bool fake_update_resources(const R_Mesh *resources, size_t keep) {
  */
 static bool fake_render(const R_CommandList *commands) {
     atomic_fetch_add(&rendered, 1);
-    drawn_w = size_w;
-    drawn_h = size_h;
+    drawn_w = commands->world_width ? commands->world_width : size_w;
+    drawn_h = commands->world_height ? commands->world_height : size_h;
+    shown_w = size_w;
+    shown_h = size_h;
     if (commands->pass_count) {
-        drawn_viewport = commands->passes[commands->pass_count - 1].viewport;
-        drawn_scissor = commands->passes[commands->pass_count - 1].scissor;
+        /* With a world target the first pass is the world's; without one every pass moves alike. */
+        const R_Pass *seen = &commands->passes[commands->world_width ? 0 : commands->pass_count - 1];
+        drawn_viewport = seen->viewport;
+        drawn_scissor = seen->scissor;
     }
     return R_Validate(commands);
 }
@@ -113,12 +118,12 @@ static bool fake_present(void) {
  * @return True when memory was available.
  */
 static bool fake_capture(unsigned char **rgb, uint32_t *width, uint32_t *height) {
-    *rgb = malloc((size_t)drawn_w * drawn_h * 3u);
+    *rgb = malloc((size_t)shown_w * shown_h * 3u);
     if (!*rgb)
         return false;
-    memset(*rgb, 0x40, (size_t)drawn_w * drawn_h * 3u);
-    *width = drawn_w;
-    *height = drawn_h;
+    memset(*rgb, 0x40, (size_t)shown_w * shown_h * 3u);
+    *width = shown_w;
+    *height = shown_h;
     return true;
 }
 
@@ -742,9 +747,29 @@ static bool fake_set_world_smooth(int on) {
  * @return The status of the end of the frame.
  */
 static int half_frame(uint32_t width, uint32_t height) {
+    static const R_Vertex corners[3] = {{.position = {0.0f, 0.0f, 0.0f}},
+                                        {.position = {1.0f, 0.0f, 0.0f}},
+                                        {.position = {0.0f, 1.0f, 0.0f}}};
+    static const uint32_t order[3] = {0, 1, 2};
+    static const R_Material material = {.texture_index = R_TEXTURE_NONE};
+    static const R_Batch batch = {.index_count = 3};
+    R_Pass world;
+    R_PassInit(&world);
+    world.viewport = (R_Viewport){(float)(width / 2), 0.0f, (float)(width - width / 2), (float)height, 0.0f, 1.0f, true};
+    world.scissor = (R_Scissor){(int32_t)(width / 2), 0, width - width / 2, height, true};
+    world.has_mesh = true;
+    world.mesh = (R_Mesh){.vertices = corners,
+                          .vertex_count = 3,
+                          .indices = order,
+                          .index_count = 3,
+                          .materials = &material,
+                          .material_count = 1,
+                          .batches = &batch,
+                          .batch_count = 1};
     const MoTechRendererApi *api = R_RendererApi();
     const MoTechQuad full = {{0, 0, (float)width, (float)height}, {0, 0, 0, 0}, nullptr, {9, 9, 9, 255}};
-    Test_Check(api->begin_frame(api->self, width, height) == MOTECH_OK, "a picture frame begins");
+    Test_Check(api->begin_frame(api->self, width, height) == MOTECH_OK && R_FramePass(&world) == MOTECH_OK,
+               "a picture frame begins with its world");
     Test_Check(api->set_viewport(api->self, (MoTechViewport){(int32_t)(width / 2), 0, (int32_t)(width - width / 2),
                                                              (int32_t)height}) == MOTECH_OK &&
                    api->draw_quad(api->self, &full) == MOTECH_OK,
@@ -779,8 +804,8 @@ static void draws_at(Extent size, Extent target) {
     Test_Check(size_w == width && size_h == height, "the frame size is back after the present");
     uint32_t read_w = 0, read_h = 0;
     Test_Check(R_RendererApi()->readback_rgba(nullptr, nullptr, 0, &read_w, &read_h) == MOTECH_ERR_FULL &&
-                   read_w == target_w && read_h == target_h,
-               "the readback has the size of the picture");
+                   read_w == shown_w && read_h == shown_h,
+               "the readback has the size of the target");
 }
 
 /**
@@ -870,12 +895,7 @@ static void picture_settings(bool smp) {
     /* A replay at any present rate draws the recorded passes at the chosen lines, never scaling them twice. */
     set_cvar(engine, "r_renderLines", "240");
     const MoTechRendererApi *api = R_RendererApi();
-    R_Pass world;
-    R_PassInit(&world);
-    world.clear_flags = R_CLEAR_ALL;
-    Test_Check(R_FrameBegin(1337, 777) == MOTECH_OK && R_FramePass(&world) == MOTECH_OK &&
-                   api->end_frame(api->self) == MOTECH_OK,
-               "a world frame presents");
+    Test_Check(half_frame(1337, 777) == MOTECH_OK, "a world frame presents");
     const unsigned rates[] = {37, 984};
     for (size_t r = 0; r < sizeof rates / sizeof rates[0]; ++r)
         for (unsigned i = 0; i < rates[r]; ++i)

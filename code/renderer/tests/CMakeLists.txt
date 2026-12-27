@@ -17,6 +17,12 @@ foreach(module renderer interp_camera)
     rw_warnings(r_test_${module})
     add_test(NAME r_test_${module} COMMAND r_test_${module})
 endforeach()
+# The world target and the UI over it under a fixed render resolution, on a fake platform.
+add_executable(r_test_composite test_r_composite.c)
+target_link_libraries(r_test_composite PRIVATE rw_engine)
+target_include_directories(r_test_composite PRIVATE "${PROJECT_SOURCE_DIR}/tests")
+rw_warnings(r_test_composite)
+add_test(NAME r_test_composite COMMAND r_test_composite)
 # The MoTech renderer plugin on a fake platform: r_test_plugin binds with r_smp 0. r_test_plugin_smp binds with r_smp 1 and
 # starts real render threads, so cmake/test_layers.cmake moves it to the slice layer.
 add_executable(r_test_plugin test_r_plugin.c)

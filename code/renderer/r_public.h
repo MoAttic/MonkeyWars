@@ -309,6 +309,10 @@ typedef struct R_Pass {
     bool relief;
     /* A pass of the menu's 3D previews: the frame draws it over the 2D draws and not under them. */
     bool overlay;
+    /* A pass of the HUD, a menu or a menu's preview: under a fixed render resolution it is drawn at the target's size. */
+    bool ui;
+    /* The quad that lays the world picture of a list with a world size over the target. Set by r_composite.c alone. */
+    bool composite;
     /* The vertices move between two pictures of one frame (R_ModelsPose). The pass joins no other, so a picture finds them
      * where the pass was recorded and nothing else is copied again. */
     bool moves;
@@ -340,6 +344,9 @@ typedef struct R_CommandList {
     size_t pass_count;
     size_t pass_capacity;
     uint64_t retired_gbi_commands;
+    /* Both nonzero: the passes before the composite pass are drawn at this size in a world target of their own, and the
+     * composite pass and those after it in the target. Both zero: every pass is drawn in the target. */
+    uint32_t world_width, world_height;
 } R_CommandList;
 
 #ifdef __cplusplus

@@ -103,7 +103,7 @@ rage_test_layer("slice;sanitize" tests/assets_pk3_mods_and_vfs_determinism asset
 rage_test_layer(unit code/game/src/ENGINE/CACHE/tests test_cache_sections)
 
 rage_test_layer(audit .
-    bundle_check shimmy_no_x11 install_package_version release_audit test_labels
+    bundle_check shimmy_no_x11 release_audit test_labels
     ci_release_workflow ci_commit_msg ci_native_module_lint
     ci_requirements ${rage_duration_gate_tests}
     # These compile C with Clang or scan the repository in a shell, around 100 ms on a busy host: audit work, not unit work.

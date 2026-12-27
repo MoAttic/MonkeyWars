@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# cmake -DSOURCE= -DOUTPUT= -DPACKAGE= -DVERSION= -P version.cmake: the build's version text, rewritten only
-# when it changes (inst_version.c for --version, VERSION for the program tree).
+# cmake -DSOURCE= -DOUTPUT= -DPACKAGE= -DVERSION= [-DTOOL=<package_version>] -P version.cmake: the
+# build's version text, rewritten only when it changes (inst_version.c for --version, VERSION for the
+# program tree).
 execute_process(COMMAND git -C "${SOURCE}" rev-parse --short=7 HEAD
     OUTPUT_VARIABLE sha OUTPUT_STRIP_TRAILING_WHITESPACE RESULT_VARIABLE status ERROR_QUIET)
 execute_process(COMMAND git -C "${SOURCE}" log -1 --format=%cs
@@ -9,9 +10,9 @@ if(NOT status EQUAL 0 OR sha STREQUAL "")
     set(sha "unknown")
     set(day "unknown")
 endif()
-if(PACKAGED)
+if(TOOL)
     include("${CMAKE_CURRENT_LIST_DIR}/package_version.cmake")
-    rage_package_version(VERSION "${VERSION}" "${SOURCE}" "${OVERRIDE}")
+    rage_run_package_version(VERSION deb "${TOOL}" "${VERSION}" "${SOURCE}" "${OVERRIDE}")
 elseif(OVERRIDE)
     set(VERSION "${OVERRIDE}")
 endif()

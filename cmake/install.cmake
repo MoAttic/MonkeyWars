@@ -90,7 +90,9 @@ install_generate_facts("${RAGE_PROJECT_MANIFEST}" "${install_generated}/inst_fac
 # Version text, refreshed every build: "<package> <semver> <git sha>", and VERSION for the program tree.
 set(version_args "-DVERSION=${RAGE_VERSION}" "-DOVERRIDE=${RAGE_PACKAGE_VERSION}")
 if(NOT ANDROID AND CMAKE_BUILD_TYPE STREQUAL "Release")
-    list(APPEND version_args "-DPACKAGED=ON")
+    include("${CMAKE_CURRENT_LIST_DIR}/package_version.cmake")
+    rage_package_version_tool(version_tool)
+    list(APPEND version_args "-DTOOL=${version_tool}")
 endif()
 add_custom_target(rage_version
     COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}" "-DOUTPUT=${install_generated}"
@@ -272,11 +274,6 @@ install_library(rage_install "${install_generated}/inst_facts.c")
 rw_warnings(rage_sha256)
 
 if(RAGE_INSTALL_TEST)
-    if(UNIX AND NOT ANDROID)
-        add_test(NAME install_package_version COMMAND sh
-            "${CMAKE_CURRENT_SOURCE_DIR}/packaging/linux/test_version.sh")
-        set_tests_properties(install_package_version PROPERTIES LABELS install)
-    endif()
     # Fixture rows: two fake "supported" dumps whose hashes are taken from the generated fixtures. Only the
     # *_test variants carry them; the shipped game links rage_install.
     set(RAGE_INSTALL_FIXTURES "${CMAKE_CURRENT_BINARY_DIR}/install-fixtures")

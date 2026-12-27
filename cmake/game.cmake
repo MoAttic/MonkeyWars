@@ -97,7 +97,7 @@ rage_game(monkeywars rage_install)
 set(RAGE_WIN_VERSION "${RAGE_VERSION}")
 if(WIN32)
     include("${CMAKE_CURRENT_LIST_DIR}/package_version.cmake")
-    rage_package_version(RAGE_WIN_VERSION "${RAGE_VERSION}" "${CMAKE_CURRENT_SOURCE_DIR}" "${RAGE_PACKAGE_VERSION}")
+    rage_package_version(RAGE_WIN_VERSION win_deb_version "${RAGE_VERSION}" "${CMAKE_CURRENT_SOURCE_DIR}" "${RAGE_PACKAGE_VERSION}")
 endif()
 shimmy_add_win32_manifest_and_icon(TARGET monkeywars TITLE "${RAGE_PRODUCT}" VERSION "${RAGE_WIN_VERSION}"
     ICON_ICO "${CMAKE_CURRENT_SOURCE_DIR}/packaging/windows/monkeywars-installer.ico")

@@ -20,12 +20,12 @@ need tools/ci/require-llvm.sh '^RAGE_LLVM_MAJOR=23$' 'RAGE_LLVM_MAJOR=23'
 need tools/ci/requirements.txt '^llvm toolchain llvm=23$' 'llvm toolchain llvm=23'
 need tools/ci/ci.sh 'require-llvm\.sh' 'the require-llvm.sh check'
 need tools/ci/android.sh 'require-llvm\.sh' 'the require-llvm.sh check'
-need packaging/android/build.sh '^llvm_major=23$' 'llvm_major=23'
+need packaging/android/android_build.c '^#define LLVM_MAJOR "23"$' 'LLVM_MAJOR 23'
 need cmake/toolchains/android-ndk.cmake 'set\(RAGE_ANDROID_LLVM_MAJOR 23\)' 'RAGE_ANDROID_LLVM_MAJOR 23'
 
 # One NDK revision.
 ndk=29.0.14206865
-need packaging/android/build.sh "^ndk_revision=$ndk\$" "ndk_revision=$ndk"
+need packaging/android/android_build.c "^#define NDK_REVISION \"$ndk\"\$" "NDK_REVISION $ndk"
 need cmake/toolchains/android-ndk.cmake "set\(RAGE_ANDROID_NDK_REVISION $ndk\)" "RAGE_ANDROID_NDK_REVISION $ndk"
 need tools/ci/requirements.txt "^android toolchain android-ndk=$ndk\$" "android toolchain android-ndk=$ndk"
 for f in tools/ci/android.sh .github/workflows/release.yml; do
@@ -33,7 +33,7 @@ for f in tools/ci/android.sh .github/workflows/release.yml; do
     [ -z "$other" ] || bad "$f: another NDK revision: $other"
 done
 refuse cmake/toolchains/android-ndk.cmake 'toolchains/llvm/prebuilt/[^"]*/bin/clang' 'the NDK bundled clang'
-refuse packaging/android/build.sh 'prebuilt/linux-x86_64/bin' 'a tool taken from the NDK'
+refuse packaging/android/android_build.c 'prebuilt/linux-x86_64/bin' 'a tool taken from the NDK'
 
 # No GCC or MSVC compiler anywhere.
 refuse CMakePresets.json 'gcc|msvc|"cl"|macos' 'a GCC, MSVC or macOS preset'

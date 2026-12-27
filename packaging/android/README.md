@@ -1,6 +1,14 @@
 # Android package
 
-Run `packaging/android/build.sh` with `ANDROID_HOME` pointing to an SDK containing
+Compile `packaging/android/android_build.c` and run it on the checkout:
+
+```sh
+clang-23 -std=c23 -D_XOPEN_SOURCE=700 -I cmake/tools -I code packaging/android/android_build.c \
+    cmake/tools/host_run.c -o /tmp/android_build
+JOBS=8 /tmp/android_build .
+```
+
+`ANDROID_HOME` points to an SDK containing
 platform android-35, build tools and NDK 29.0.14206865. Clang 23 and lld 23
 (`tools/ci/install-llvm.sh`) must be first on `PATH`. Java 11 or newer, CMake, Ninja
 and the usual host compiler tools must be available. `JOBS` is required and sets the
@@ -33,7 +41,6 @@ Android input uses USB-C controllers (such as Razer Kishi) and Bluetooth
 gamepads through SDL3 with no on-screen touch overlay. See `CONTROLS.md` for
 input details.
 
-Run the packager regressions with
-`sh packaging/android/tests/run_tests.sh`.
+The CTest `ci_android_build` of a Linux build tests the builder on a faked SDK.
 The CTest `sys_test_android_game` of a Linux build runs the real launcher against a stand in
 game entry. It proves a fresh install boots the engine, which then asks for a ROM.

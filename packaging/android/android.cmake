@@ -6,7 +6,7 @@
 #     code/sys/sys_gpu_gles3.c (OpenGL ES 3.0) in place of code/sys/sys_gpu_sdl.c (SDL_GPU), over the shared shader
 #     bodies cmake/shaders.cmake embeds as text. The r_smp render thread takes the GL context through the device's
 #     bind_thread, so r_smp 1 runs here as it does on the desktop.
-# packaging/android/build.sh hands SDL's Java sources and the pinned Shimmy recorded here to packaging/android/apk.cmake.
+# packaging/android/android_build.c hands SDL's Java sources and the pinned Shimmy recorded here to packaging/android/apk.cmake.
 #
 # The libraries are built by Clang 23 and lld 23 against the NDK r29 sysroot (cmake/toolchains/android-ndk.cmake), the same
 # LLVM release as Linux and Windows. The NDK's bundled Clang is refused here, whatever toolchain file was passed.

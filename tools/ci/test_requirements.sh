@@ -173,10 +173,10 @@ llvm=$(pin llvm)
 same CMakeLists.txt "set(RAGE_REQUIRED_CLANG_MAJOR $llvm)"
 same tools/ci/install-llvm.sh "version=$llvm"
 same tools/ci/require-llvm.sh "RAGE_LLVM_MAJOR=$llvm"
-same packaging/android/build.sh "llvm_major=$llvm"
+same packaging/android/android_build.c "#define LLVM_MAJOR \"$llvm\""
 same cmake/toolchains/android-ndk.cmake "set(RAGE_ANDROID_LLVM_MAJOR $llvm)"
 ndk=$(pin android-ndk)
-same packaging/android/build.sh "ndk_revision=$ndk"
+same packaging/android/android_build.c "#define NDK_REVISION \"$ndk\""
 same cmake/toolchains/android-ndk.cmake "set(RAGE_ANDROID_NDK_REVISION $ndk)"
 platform=$(pin android-platform)
 tools=$(pin android-build-tools)

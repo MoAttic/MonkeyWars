@@ -125,7 +125,7 @@ install(FILES "${package_dir}/monkeywars-cover.png" DESTINATION share/pixmaps CO
 # Version: the tag's version for releases (-DRAGE_PACKAGE_VERSION=1.2.3), else <cmake version>+<count>.g<sha7>
 # (cmake/package_version.cmake). Not cached: a stale count would outlive a rebase in an existing build tree.
 include("${CMAKE_CURRENT_LIST_DIR}/package_version.cmake")
-rage_package_version(RAGE_PACKAGE_VERSION "${RAGE_VERSION}" "${CMAKE_CURRENT_SOURCE_DIR}" "${RAGE_PACKAGE_VERSION}")
+rage_package_version(RAGE_PACKAGE_VERSION CPACK_RAGE_DEB_VERSION "${RAGE_VERSION}" "${CMAKE_CURRENT_SOURCE_DIR}" "${RAGE_PACKAGE_VERSION}")
 set(CPACK_PACKAGE_NAME "${RAGE_PACKAGE}")
 set(CPACK_PACKAGE_VERSION "${RAGE_PACKAGE_VERSION}")
 set(CPACK_PACKAGE_VENDOR "${RAGE_PRODUCT}")

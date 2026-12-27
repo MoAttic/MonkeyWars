@@ -24,7 +24,7 @@ do_check() {
 }
 
 do_install() {
-  [ -f "$APK_SRC" ] || die "install: no APK at $APK_SRC (build it with packaging/android/build.sh)" 2
+  [ -f "$APK_SRC" ] || die "install: no APK at $APK_SRC (build it with packaging/android/android_build.c)" 2
   adb_run install -r "${APK_ARG:-$APK_SRC}"
 }
 

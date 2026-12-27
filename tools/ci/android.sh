@@ -1,7 +1,7 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
 # android job: SDK/NDK r29 sysroot (installed into ANDROID_HOME by tools/ci/android-sdk.sh when missing) with the Clang 23
-# and lld 23 of tools/ci/install-llvm.sh, the APK from packaging/android/build.sh, 16 KiB zipalign check, and the signed
+# and lld 23 of tools/ci/install-llvm.sh, the APK from packaging/android/android_build.c, 16 KiB zipalign check, and the signed
 # copy in $CI_OUT/android.
 # CI_ANDROID_ABIS: ABIs to build. Default carries both 64-bit and 32-bit Android (arm64-v8a, armeabi-v7a, x86_64, x86).
 #
@@ -59,11 +59,12 @@ stage tools clang -std=c23 -D_XOPEN_SOURCE=700 -I cmake/tools -I code tools/ci/a
     code/qcommon/com_json.c -lm -o "$out/tools/android_signing"
 stage tools clang -std=c23 -D_XOPEN_SOURCE=700 -I cmake/tools -I code tools/ci/android_apk.c cmake/tools/host_run.c \
     -o "$out/tools/android_apk"
-stage apk-tests sh packaging/android/tests/run_tests.sh
+stage tools clang -std=c23 -D_XOPEN_SOURCE=700 -I cmake/tools -I code packaging/android/android_build.c \
+    cmake/tools/host_run.c -o "$out/tools/android_build"
 export ANDROID_NDK_HOME=$ANDROID_HOME/ndk/29.0.14206865
 bt=$ANDROID_HOME/build-tools/35.0.0
 
-build=packaging/android/build.sh
+build="$out/tools/android_build"
 
 sign=debug
 version=
@@ -97,11 +98,11 @@ fi
 
 if [ "$sign" = release ]; then
     [ -z "$keydir" ] || export RAGE_ANDROID_KEY_DIR=$keydir
-    stage build "$build" --out "$out/build" --abis "$abis" --sign release --version "$version"
+    stage build "$build" . --out "$out/build" --abis "$abis" --sign release --version "$version"
     final=$out/MonkeyWars-$version-android-universal.apk
     cp "$out/build/${final##*/}" "$final"
 else
-    stage build "$build" --out "$out/build" --abis "$abis" --version "$version"
+    stage build "$build" . --out "$out/build" --abis "$abis" --version "$version"
     final=$out/MonkeyWars-$version-android-universal.apk
     [ "$sign" = debug ] || final=$out/MonkeyWars-$version-android-universal-testkey.apk
     cp "$out/build/MonkeyWars-debug.apk" "$final"

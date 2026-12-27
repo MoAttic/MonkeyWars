@@ -512,7 +512,9 @@ jobs:
           export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/29.0.14206865"
           mkdir -p "$CCACHE_DIR" "$RAGE_DEPS_DIR"
           out="$RUNNER_TEMP/android"
-          bash packaging/android/build.sh --native-only --abis "$ABI" --out "$out"
+          clang-23 -std=c23 -D_XOPEN_SOURCE=700 -I cmake/tools -I code packaging/android/android_build.c \
+            cmake/tools/host_run.c -o "$RUNNER_TEMP/android_build"
+          "$RUNNER_TEMP/android_build" . --native-only --abis "$ABI" --out "$out"
           ccache -s -v
           native="$out/native-$ABI"
           stage="$RUNNER_TEMP/android-stage/native-$ABI"
@@ -574,8 +576,6 @@ jobs:
           fi
       - name: Install Clang and lld
         run: sh tools/ci/install-llvm.sh
-      - name: Run Android packaging tests
-        run: sh packaging/android/tests/run_tests.sh
       - name: Package signed Android installer
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -593,6 +593,8 @@ jobs:
             -o "$RUNNER_TEMP/android_apk"
           clang-23 -std=c23 -D_XOPEN_SOURCE=700 -I cmake/tools -I code tools/ci/android_signing.c cmake/tools/host_run.c \
             code/qcommon/com_json.c -lm -o "$RUNNER_TEMP/android_signing"
+          clang-23 -std=c23 -D_XOPEN_SOURCE=700 -I cmake/tools -I code packaging/android/android_build.c \
+            cmake/tools/host_run.c -o "$RUNNER_TEMP/android_build"
           KEYDIR="$RUNNER_TEMP/android-key"
           rm -rf "$KEYDIR"
           mkdir -p "$KEYDIR"
@@ -604,7 +606,7 @@ jobs:
           printf '%s' "${ANDROID_KEY_PASSWORD:?Missing ANDROID_KEY_PASSWORD secret}" > "$KEYDIR/keypass"
           chmod 600 "$KEYDIR/keystore.jks" "$KEYDIR/alias" "$KEYDIR/storepass" "$KEYDIR/keypass"
           export RAGE_ANDROID_KEY_DIR="$KEYDIR"
-          bash packaging/android/build.sh --package-only --abis 'arm64-v8a armeabi-v7a x86_64 x86' --sign release --version "$RAGE_PACKAGE_VERSION" --out "$out"
+          "$RUNNER_TEMP/android_build" . --package-only --abis 'arm64-v8a armeabi-v7a x86_64 x86' --sign release --version "$RAGE_PACKAGE_VERSION" --out "$out"
           set -- "$out"/MonkeyWars*-"$RAGE_PACKAGE_VERSION"-android-universal.apk
           [ "$#" -eq 1 ] && [ -f "$1" ] || { echo "Expected one universal APK in $out" >&2; exit 1; }
           apk="$1"

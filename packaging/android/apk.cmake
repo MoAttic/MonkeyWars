@@ -5,7 +5,7 @@
 #         -DSIGN=debug|release [-DKEY_DIR=<dir holding keystore.jks, alias, storepass, keypass>]
 #         [-DSTRIP=<llvm-strip>] -P packaging/android/apk.cmake
 #
-# <NATIVE_BASE>-<abi> holds what packaging/android/build.sh --native-only leaves: libmain.so, libSDL3.so,
+# <NATIVE_BASE>-<abi> holds what packaging/android/android_build.c --native-only leaves: libmain.so, libSDL3.so,
 # monkeywars_glow_icon.png, native-shadow-licenses/, sdl3-java/ and shimmy/
 # (the pinned Shimmy cmake/, android/, and assets/ folders). The first ABI gives the files every ABI shares. ANDROID_HOME names
 # the SDK.

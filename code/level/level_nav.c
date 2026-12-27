@@ -24,6 +24,7 @@ enum { POINT_MOST = UINT16_MAX, NEIGHBOUR_LIMIT = 64 };
 static constexpr uint32_t POINT_ITEM = 0x01U << 16U;
 static constexpr uint32_t POINT_WATER = 0x10U << 16U;
 static constexpr uint32_t POINT_DEEP = 0x20U << 16U;
+static constexpr uint32_t POINT_TIGHT = 0x100U << 16U; /* a bot gets to it before it turns to the next one */
 static constexpr uint32_t POINT_PLATFORM = 0x200U << 16U;
 
 /* Link kinds of the game. */
@@ -34,8 +35,11 @@ static constexpr float JOIN_REACH = 1365.0F; /* the longest straight link */
 static constexpr float CLEARANCE = 40.0F;    /* a point this near a line stands on it */
 static constexpr float EYE_HEIGHT = 75.0F;
 static constexpr float LEAP_RISE = 256.0F; /* the highest jump */
+static constexpr float TURN_REACH = 100.0F; /* this far from a point that is not tight a bot turns to the next */
 static constexpr float PART_REACH = 8.0F * LEVEL_UNITS_PER_METRE;
 static constexpr float SHORE_APART = 4.0F * LEVEL_UNITS_PER_METRE;
+
+static constexpr float GROUND_REACH = 0.7F; /* metres that a polygon may miss the ground by */
 
 /* The snap reach of the bake, metres: sideways, down and up. */
 static const MoTechNavReach REACH = {1.0F, 2.0F, 0.5F};
@@ -287,6 +291,28 @@ static bool add_link(Graph *g, int first, int second, uint8_t kind) {
 }
 
 /**
+ * The height of a solid triangle over or under a place.
+ * @param file The arena files.
+ * @param i The triangle.
+ * @param at The place in metres.
+ * @param out Receives the height.
+ * @return True when the triangle is solid and the place lies in it, seen from above.
+ */
+static bool solid_height(const Pack_ArenaFile *file, uint32_t i, MoTechVec3 at, float *out) {
+    const Pack_CollisionMesh *solid = &file->solid;
+    const float *a = solid->verts[solid->tris[i][0]];
+    const float *b = solid->verts[solid->tris[i][1]];
+    const float *c = solid->verts[solid->tris[i][2]];
+    const float det = (b[2] - c[2]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[2] - c[2]);
+    if (!file->surfaces[solid->surface[i]].solid || fabsf(det) <= 1e-9F)
+        return false;
+    const float u = ((b[2] - c[2]) * (at.x - c[0]) + (c[0] - b[0]) * (at.z - c[2])) / det;
+    const float v = ((c[2] - a[2]) * (at.x - c[0]) + (a[0] - c[0]) * (at.z - c[2])) / det;
+    *out = u * a[1] + v * b[1] + (1.0F - u - v) * c[1];
+    return fminf(fminf(u, v), 1.0F - u - v) >= -0.01F;
+}
+
+/**
  * The height of the highest solid triangle under a place and below a ceiling.
  * @param file The arena files.
  * @param at The place in metres.
@@ -295,18 +321,9 @@ static bool add_link(Graph *g, int first, int second, uint8_t kind) {
  */
 static float bed_under(const Pack_ArenaFile *file, MoTechVec3 at, float ceiling) {
     float best = -INFINITY;
-    const Pack_CollisionMesh *solid = &file->solid;
-    for (uint32_t i = 0; i < solid->tri_count; i++) {
-        const float *a = solid->verts[solid->tris[i][0]];
-        const float *b = solid->verts[solid->tris[i][1]];
-        const float *c = solid->verts[solid->tris[i][2]];
-        const float det = (b[2] - c[2]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[2] - c[2]);
-        if (!file->surfaces[solid->surface[i]].solid || fabsf(det) <= 1e-9F)
-            continue;
-        const float u = ((b[2] - c[2]) * (at.x - c[0]) + (c[0] - b[0]) * (at.z - c[2])) / det;
-        const float v = ((c[2] - a[2]) * (at.x - c[0]) + (a[0] - c[0]) * (at.z - c[2])) / det;
-        const float height = u * a[1] + v * b[1] + (1.0F - u - v) * c[1];
-        if (fminf(fminf(u, v), 1.0F - u - v) >= -0.01F && height < ceiling && height > best)
+    for (uint32_t i = 0; i < file->solid.tri_count; i++) {
+        float height = 0.0F;
+        if (solid_height(file, i, at, &height) && height < ceiling && height > best)
             best = height;
     }
     return best;
@@ -896,6 +913,115 @@ static int join_splits(Graph *g) {
 }
 
 /**
+ * The other end of a walk or swim link of a point.
+ * @param g The graph.
+ * @param link The link.
+ * @param point The point.
+ * @return The other end, or -1 for a link of another kind or point, or to a point off the mesh.
+ */
+static int walks_to(const Graph *g, const Link *link, int point) {
+    if ((link->kind != WALK && link->kind != SWIM) || (link->first != point && link->second != point))
+        return -1;
+    const int other = link->first == point ? link->second : link->first;
+    return g->point[other].part < 0 ? -1 : other;
+}
+
+/**
+ * Tells whether a bot that comes from one point and turns early has a straight way to another.
+ * @param g The graph.
+ * @param from The point it comes from.
+ * @param by The point it turns at.
+ * @param to The point it turns to.
+ * @return 1 for a straight way, 0 for none, MOTECH_ERR_NOMEM.
+ */
+static int turns_clear(const Graph *g, int from, int by, int to) {
+    const Point *b = &g->point[by];
+    const float length = distance(g->point[from].at, b->at);
+    /* A bot takes the nearer of two points as its own, so it turns no sooner than halfway. */
+    const float part = length > 2.0F * TURN_REACH ? TURN_REACH / length : 0.5F;
+    const MoTechVec3 way = motech_vec3_sub(g->point[from].place.position, b->place.position);
+    const MoTechVec3 at = motech_vec3_add(b->place.position, motech_vec3_scale(way, part));
+    MoTechNavPoint turn;
+    return snap(g, at, 1U << ((unsigned)b->area - 1U), &turn) ? straight(g, &turn, &g->point[to].place) : 0;
+}
+
+/**
+ * Tells whether a point is tight: from some neighbour an early turn to another one meets a wall. Two neighbours that
+ * are linked to each other need no way over the point.
+ * @param g The graph.
+ * @param linked A byte for each pair of points, 1 where a walk or swim links them.
+ * @param by The point.
+ * @return 1 for a tight point, 0 for one with room, MOTECH_ERR_NOMEM.
+ */
+static int is_tight(const Graph *g, const uint8_t *linked, int by) {
+    int near[NEIGHBOUR_LIMIT];
+    size_t count = 0;
+    for (uint32_t i = 0; i < g->links && count < NEIGHBOUR_LIMIT; i++) {
+        const int other = walks_to(g, &g->link[i], by);
+        if (other >= 0)
+            near[count++] = other;
+    }
+    for (size_t i = 0; i < count; i++)
+        for (size_t j = 0; j < count; j++) {
+            if (i == j || linked[(size_t)near[i] * g->points + (size_t)near[j]])
+                continue;
+            const int clear = turns_clear(g, near[i], by, near[j]);
+            if (clear <= 0)
+                return clear < 0 ? clear : 1;
+        }
+    return 0;
+}
+
+/**
+ * Marks the tight points, so that a bot goes around a wall there and not against it.
+ * @param g The graph.
+ * @return MOTECH_OK or MOTECH_ERR_NOMEM.
+ */
+static int mark_tight(Graph *g) {
+    uint8_t *linked = calloc(g->points, g->points);
+    if (!linked)
+        return MOTECH_ERR_NOMEM;
+    for (uint32_t i = 0; i < g->links; i++) {
+        const Link *link = &g->link[i];
+        if (link->kind == WALK || link->kind == SWIM)
+            linked[(size_t)link->first * g->points + link->second] =
+                linked[(size_t)link->second * g->points + link->first] = 1;
+    }
+    int status = MOTECH_OK;
+    for (uint32_t i = 0; status == MOTECH_OK && i < g->points; i++) {
+        const int tight = g->point[i].part < 0 ? 0 : is_tight(g, linked, (int)i);
+        if (tight < 0)
+            status = tight;
+        else if (tight)
+            g->point[i].attributes |= POINT_TIGHT;
+    }
+    free(linked);
+    return status;
+}
+
+/**
+ * Puts the points of the floor on the ground. The polygons are coarse, and a bot measures its way to a point with the
+ * height in it. A point with no ground in reach keeps the height of its polygon.
+ * @param g The graph.
+ * @return MOTECH_OK.
+ */
+static int put_on_ground(Graph *g) {
+    const Pack_ArenaFile *file = g->source->file;
+    for (uint32_t p = 0; p < g->points; p++) {
+        const MoTechVec3 at = g->point[p].place.position;
+        float nearest = GROUND_REACH;
+        for (uint32_t i = 0; g->point[p].area == MOTECH_NAV_WALK && i < file->solid.tri_count; i++) {
+            float height = 0.0F;
+            if (solid_height(file, i, at, &height) && fabsf(height - at.y) < nearest) {
+                nearest = fabsf(height - at.y);
+                g->point[p].at[1] = height * LEVEL_UNITS_PER_METRE;
+            }
+        }
+    }
+    return MOTECH_OK;
+}
+
+/**
  * Marks every point that the first start reaches, or that reaches it.
  * @param g The graph.
  * @param back False to follow the links, true to follow them backwards.
@@ -1042,7 +1168,8 @@ int LevelNav_Build(const LevelSource *source, const LevelMesh *mesh, LevelBytes 
     g->capacity = capacity;
     static int (*const steps[])(Graph *) = {load_mesh,    find_parts,  add_links,
                                             add_shallows, add_places,  add_centres,
-                                            add_straight, join_splits, check_starts};
+                                            add_straight, join_splits, check_starts,
+                                            mark_tight,   put_on_ground};
     int status = MOTECH_OK;
     for (size_t i = 0; status == MOTECH_OK && i < sizeof(steps) / sizeof(steps[0]); i++)
         status = steps[i](g);

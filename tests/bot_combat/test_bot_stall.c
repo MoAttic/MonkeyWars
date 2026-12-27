@@ -77,7 +77,6 @@ static void reset(int kind)
         nodes[i].platform = &platform;
         nodes[i].endpoint = (CVector3){5000, 0, 0};
     }
-    /* The steering never reads the first link of a level. */
     links.records[0] = (NavigationPortal){2, 0, WALK};
     links.records[1] = (NavigationPortal){0, 1, (u8)kind};
     links.records[2] = (NavigationPortal){0, 2, WALK};

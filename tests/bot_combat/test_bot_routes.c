@@ -52,12 +52,15 @@ static void reset(void)
     player.aiController = &brain;
 }
 
-static void test_jump(void)
+/** The jump is one link of the level, the first of all or a later one. */
+static void test_jump(int jump)
 {
     reset();
+    links.records[JUMP_LINK - jump] = (NavigationPortal){2, 3, 1};
+    links.records[jump] = (NavigationPortal){0, 1, KIND_JUMP};
     brain.mode = brain.queue[0] = 1;
     brain.queue[1] = brain.queue[2] = brain.queue[3] = -1;
-    brain.previousPortalLink = JUMP_LINK;
+    brain.previousPortalLink = jump;
     brain.linkTraversalPhase = PRESS_JUMP;
     Nav_SteerAlongRoute(&brain);
     Test_Check(brain.linkTraversalPhase == PRESS_JUMP + 1, "the jump step of the link ran");
@@ -94,7 +97,8 @@ static void test_object_goals(void)
 
 int main(void)
 {
-    test_jump();
+    test_jump(0);
+    test_jump(JUMP_LINK);
     test_pickup_point();
     test_object_goals();
     puts("bot_routes: ok");

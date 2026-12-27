@@ -236,7 +236,7 @@ static void navigationFollowRoute(AiController *controller) {
                 } else {
                     link = Portal_FindLinkIndex(graph, controller->current, controller->queue[0]);
                 }
-                if (link > 0) {
+                if (link != -1) {
                     portal = Portal_GetStridedTableEntry(graph, link);
                     if (portal->kind == 4) {
                         controller->kindFourLinkActive = 1;

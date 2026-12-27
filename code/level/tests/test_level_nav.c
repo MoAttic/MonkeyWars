@@ -111,11 +111,12 @@ static size_t navmesh(uint8_t *out, const Floor *floors, int count, int cons) {
     return 140 + size;
 }
 
-/* A wall between the two starts on the floor, and the bed under the two waters. */
-static float ground[8][3] = {{5, 0, 0},   {5, 0, 4},   {5, 4, 4},    {5, 4, 0},
-                             {28, -4, 0}, {40, -4, 0}, {40, -4, 10}, {28, -4, 10}};
-static uint32_t faces[4][3] = {{0, 1, 2}, {0, 2, 3}, {4, 5, 6}, {4, 6, 7}};
-static uint16_t of_surface[4];
+/* A wall between the two starts on the floor, the bed under the two waters and a dip under one item. */
+static float ground[12][3] = {{5, 0, 0},      {5, 0, 4},     {5, 4, 4},     {5, 4, 0},
+                              {28, -4, 0},    {40, -4, 0},   {40, -4, 10},  {28, -4, 10},
+                              {17, -0.3F, 7}, {17, -0.3F, 9}, {19, -0.3F, 9}, {19, -0.3F, 7}};
+static uint32_t faces[6][3] = {{0, 1, 2}, {0, 2, 3}, {4, 5, 6}, {4, 6, 7}, {8, 9, 10}, {8, 10, 11}};
+static uint16_t of_surface[6];
 
 typedef struct Built {
     int status;
@@ -145,10 +146,10 @@ static Built build_arena(const Arena *made, size_t collision_size) {
         .surfaces = &surface,
         .surface_count = 1,
         .solid = {.verts = ground,
-                  .vert_count = 8,
+                  .vert_count = 12,
                   .tris = faces,
                   .surface = of_surface,
-                  .tri_count = 4,
+                  .tri_count = 6,
                   .bytes = collision_bytes,
                   .size = collision_size},
     };
@@ -233,7 +234,8 @@ static void test_graph(void) {
     const LevelBytes *links = &built.out[1];
 
     CHECK(attributes(p, find(p, n, 15, 0, 5)) == (0x00010000U | 1722U));
-    CHECK(attributes(p, find(p, n, 18, 0, 8)) == (0x00010000U | 3014U));
+    /* The navmesh passes 0.3 metres over the dip, and the point lies on the ground. */
+    CHECK(attributes(p, find(p, n, 18, -0.3F, 8)) == (0x00010000U | 3014U));
     CHECK(attributes(p, find(p, n, 12, 0, 2)) == (0x00010000U | 3012U));
     CHECK(attributes(p, find(p, n, 22, -0.5F, 5)) == 0x00100000U);
 
@@ -270,7 +272,7 @@ static void test_graph(void) {
 
 /* The two starts are 3 metres apart with a wall between them, and each middle of the floor is
  * within 8 metres of one of them. The strip at the far end still needs its own point, and the graph
- * must lead around the wall. */
+ * must lead around the wall. A bot that turned early at the end of the wall would stand against it. */
 static void test_bend(void) {
     static const Arena bend = {
         BEND, BENT, 0,
@@ -288,6 +290,9 @@ static void test_bend(void) {
     const int far_end = find(p, n, 2.5F, 0, 7);
     CHECK(left >= 0 && right >= 0 && far_end >= 0);
     CHECK(!linked(&built.out[1], left, right, 1) && !linked(&built.out[1], right, left, 1));
+    const int turn = find(p, n, 2, 0, 7);
+    CHECK(turn >= 0 && attributes(p, turn) == 0x01000000U);
+    CHECK(attributes(p, left) == 0 && attributes(p, far_end) == 0);
     drop(&built);
 }
 

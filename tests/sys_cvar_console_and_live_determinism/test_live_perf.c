@@ -20,7 +20,6 @@ enum Call {
     BACKEND,
     MONITOR,
     DISPLAY,
-    SMOOTH,
     PRESENTATION,
     BRIGHTNESS,
     FILTER,
@@ -78,9 +77,6 @@ static bool display(void *user, const SysDisplay *want, SysDisplay *got, char *e
     digest_number(&fake->digest, (uint64_t)(int64_t)want->mode);
     digest_number(&fake->digest, (uint64_t)(int64_t)want->aspect_ratio);
     return record(fake, DISPLAY, want->width, want->height, error, capacity);
-}
-static void scale_smooth(void *user, bool smooth) {
-    (void)record(user, SMOOTH, smooth, 0, NULL, 0);
 }
 static bool presentation(void *user, const SysPresentation *want, SysPresentation *got, char *error,
                          size_t capacity) {
@@ -147,9 +143,9 @@ static uint64_t live_sequence(unsigned char poison) {
     fake.refuse = -1;
     fake.refusals_left = 0;
     forget(&fake);
-    SysLivePlatform platform = {&fake,         threading,    backend,    monitor,        display,
-                                scale_smooth,  presentation, brightness, texture_filter, msaa,
-                                lighting,      fog,          fov,        mods,           textures_dirty};
+    SysLivePlatform platform = {&fake,        threading,  backend,        monitor, display,
+                                presentation, brightness, texture_filter, msaa,    lighting,
+                                fog,          fov,        mods,           textures_dirty};
     MoTechCvarRegistry *cvars = motech_cvar_registry_create();
     Test_Check(cvars && Sys_CvarsRegister(cvars) == MOTECH_OK, "cvars");
     SysLive live;

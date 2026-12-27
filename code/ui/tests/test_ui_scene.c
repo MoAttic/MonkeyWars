@@ -14,6 +14,8 @@
 #include "../archive_art.h"
 #include "../menu_rock.h"
 #include "../ui_assets.h"
+#include "../steel_caps.h"
+#include "../steel_pack.h"
 #include "ui_test_pack.h"
 #include "../screens/console_frame.h"
 #include "../screens/console_page.h"
@@ -2119,6 +2121,56 @@ static void check_consoles(const MwuiTheme *theme, const UI_Assets *assets, cons
                "and the next tick clears the layer");
 }
 
+/** One key binding row of the keycap page: words with a cap among them and a cap as its value. */
+#define CAP_ROW(a, b) \
+    {.kind = MWUI_CHOICE, .min_w = 400, .text_key = "=BIND " MWUI_CAP_MARK "cap/kb_" a MWUI_CAP_MARK, \
+     .value_key = "=" MWUI_CAP_MARK "cap/kb_" b MWUI_CAP_MARK}
+
+/**
+ * A page of ten rows with twenty keycaps draws all its words first and all its caps after them, from one sheet, so the
+ * image changes a handful of times and not twice a cap.
+ * @param assets the assets
+ * @param api the recording renderer
+ */
+static void keycap_page(const UI_Assets *assets, const MoTechRendererApi *api)
+{
+    ui_test_pack_load();
+    static const MwuiNode rows[] = {
+        CAP_ROW("a", "b"), CAP_ROW("c", "d"), CAP_ROW("e", "f"), CAP_ROW("g", "h"), CAP_ROW("i", "j"),
+        CAP_ROW("k", "l"), CAP_ROW("m", "n"), CAP_ROW("o", "p"), CAP_ROW("q", "r"), CAP_ROW("s", "t"),
+    };
+    static const MwuiNode root = {.kind = MWUI_VBOX, MWUI_CHILDREN(rows)};
+    const MwuiTheme *theme = mwui_theme_shared();
+    const UI_Scene scene = {.root = &root, .theme = theme, .design_w = theme->design_w, .design_h = theme->design_h,
+                            .text = words};
+    SteelCap cap;
+    Test_Check(steel_cap_for_binding("a", &cap) == 1, "the letter cap resolves");
+    reset(-1);
+    Test_Check(steel_cap_emit(&cap, api, (MoTechRect){0, 0, 16, 16}, (MoTechColor){255, 255, 255, 255}) == MOTECH_OK,
+               "a cap draws from the sheet");
+    const uint8_t *sheet = rec.log[0].pixels;
+
+    UI_SceneClearAll();
+    Test_Check(open_scene(UI_LAYER_MENU, &scene), "the keycap page sets");
+    reset(-1);
+    const int emitted = UI_SceneEmit(assets, api, 1920, 1080);
+    Test_Check(emitted == MOTECH_OK && rec.count <= MAX_DRAWS, "the keycap page draws");
+    int caps = 0, changes = 0;
+    const uint8_t *held = nullptr;
+    for (int i = 0; i < rec.count; ++i) {
+        const uint8_t *pixels = rec.log[i].pixels;
+        if (!pixels)
+            continue;
+        changes += pixels != held;
+        held = pixels;
+        caps += pixels == sheet;
+    }
+    Test_Check(caps == 20, "every cap of the page draws from the sheet");
+    Test_Check(changes <= 6, "the words and the caps each stay one run");
+    UI_SceneClearAll();
+    SteelPack_Unload();
+}
+
 /**
  * Runs the scene checks through a recording renderer table.
  * @return MOTECH_OK or a negative MoTechStatus
@@ -2266,7 +2318,7 @@ int main(void)
     const MoTechImage glow = {8, 4, glow_px};
     for (int i = 0; i < 220; ++i) {
         char key[8];
-        (void)snprintf(key, sizeof key, "%04d", i);
+        Test_Check(snprintf(key, sizeof key, "%04d", i) == 4, "an archive key is formatted");
         const bool side = strcmp(key, UI_ART_GLASS_LEFT) == 0 || strcmp(key, UI_ART_GLASS_RIGHT) == 0;
         const MoTechImage *art_of_key = strcmp(key, UI_ART_SOCKET) == 0 ? &socket : side ? &glow : &picture;
         Test_Check(UI_AssetsAddImage(assets, key, art_of_key) == MOTECH_OK, "a picture of the archive is added");
@@ -2454,6 +2506,8 @@ int main(void)
     Test_Check(saw_image_alpha, "an image node draws at its alpha");
     Test_Check(saw_glyph_alpha && !saw_opaque_glyph, "a label node draws its glyphs at its alpha");
     UI_SceneClearAll();
+
+    keycap_page(assets, &api);
 
     UI_AssetsFree(assets);
     for (int i = 0; i < MWUI_SKIN_COUNT; i++)

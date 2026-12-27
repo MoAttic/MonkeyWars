@@ -1646,19 +1646,18 @@ static int place_pane(const MwuiBox *box, SoftPane *out)
  * @param boxes the boxes
  * @param n the n
  * @param lit the alpha of a lit image this frame
- * @param late how far the late pictures are in, 0 to 1
- * @param glass how much is left of the glass over an arena that came in, 0 to 1
+ * @param frame the scene with its lifecycle: how far the late pictures are in and how much of the arena glass is left
  * @param whole the whole target
  */
 static int draw_images(const UI_Assets *assets, const MoTechRendererApi *r, const UI_Scene *scene, const MwuiBox *boxes,
-                       int n, uint8_t lit, float late, float glass, MwuiRect whole)
+                       int n, uint8_t lit, const Frame *frame, MwuiRect whole)
 {
     for (int i = 0; i < n; ++i) {
         if (boxes[i].node->kind != MWUI_FILL && boxes[i].node->kind != MWUI_IMAGE)
             continue;
-        float in = late;
+        float in = frame->at.late;
         if (!boxes[i].node->late)
-            in = boxes[i].node->waits ? glass : 1.0f;
+            in = boxes[i].node->waits ? frame->glass : 1.0f;
         if (!(in > 0.0f))
             continue;
         /* The drawing of one node asks its renderer for quads alone, so a layer of a pane takes a copy that cuts them. */
@@ -1685,8 +1684,11 @@ static int draw_images(const UI_Assets *assets, const MoTechRendererApi *r, cons
                 return filled;
             continue;
         }
-        const MoTechImage *image = UI_AssetsImage(assets, boxes[i].node->text_key);
-        if (!image || image->width == 0 || image->height == 0)
+        const char *key = boxes[i].node->text_key;
+        const bool keycap = key && strncmp(key, "cap/", 4) == 0;
+        SteelCap cap;
+        const MoTechImage *image = keycap ? nullptr : UI_AssetsImage(assets, key);
+        if (keycap ? steel_cap_from_key(key, &cap) != 0 : !image || image->width == 0 || image->height == 0)
             return MOTECH_ERR_NOT_FOUND;
         const float bw = boxes[i].rect.x1 - boxes[i].rect.x0, bh = boxes[i].rect.y1 - boxes[i].rect.y0;
         if (!has_area(boxes[i].rect))
@@ -1696,7 +1698,9 @@ static int draw_images(const UI_Assets *assets, const MoTechRendererApi *r, cons
         const uint8_t alpha = focused ? lit : node_alpha(boxes[i].node);
         const MoTechColor tint = {tone, tone, tone, (uint8_t)lroundf((float)alpha * in)};
         int status;
-        if (boxes[i].node->fit == MWUI_FIT_COVER) {
+        if (keycap) {
+            status = steel_cap_emit(&cap, to, (MoTechRect){boxes[i].rect.x0, boxes[i].rect.y0, bw, bh}, tint);
+        } else if (boxes[i].node->fit == MWUI_FIT_COVER) {
             status = draw_part(to, image, cover_part((float)image->width, (float)image->height, bw, bh, 0.5f), boxes[i].rect,
                                tint);
         } else if (boxes[i].node->fit == MWUI_FIT_STRETCH) {
@@ -1774,6 +1778,41 @@ typedef struct CapSpans {
     float lead, trail;     /* the room between the head and the cap, and between the cap and the tail */
 } CapSpans;
 
+/** A keycap of a line, placed and not yet drawn. */
+typedef struct HeldCap {
+    SteelCap cap;
+    MoTechRect dst;
+    uint8_t alpha;
+} HeldCap;
+
+/** The most keycaps held back at once: more than a page of bindings shows. A full run is drawn and started again. */
+enum { HELD_CAPS = 64 };
+
+/** The keycaps of a run of lines, drawn after their words, so the words stay one run of the font and the caps one run of
+ * the sheet. A cap has room of its own in its line, so the order does not change the picture. */
+typedef struct HeldCaps {
+    HeldCap at[HELD_CAPS];
+    int count;
+} HeldCaps;
+
+/**
+ * Draws the held keycaps and empties the run.
+ * @return a MoTechStatus
+ * @param r the r
+ * @param held the held caps
+ */
+static int draw_held(const MoTechRendererApi *r, HeldCaps *held)
+{
+    for (int i = 0; i < held->count; ++i) {
+        const HeldCap *cap = &held->at[i];
+        const int status = steel_cap_emit(&cap->cap, r, cap->dst, (MoTechColor){255, 255, 255, cap->alpha});
+        if (status != MOTECH_OK)
+            return status;
+    }
+    held->count = 0;
+    return MOTECH_OK;
+}
+
 /**
  * Cuts a line at its inline keycap.
  * @return 1 for a line with a cap, 0 for plain words, or MOTECH_ERR_FORMAT for a mark with no partner, a second cap, a key
@@ -1850,9 +1889,10 @@ static float measure_line(const UI_Font *font, const char *line, float glyph_h)
 }
 
 /**
- * Draws a line of a row: plain words through the font, a line with a keycap as its words, the cap and its words. The cap
- * takes the opacity of the words and keeps its own colors.
+ * Draws a line of a row: plain words through the font, a line with a keycap as its words, the cap held back for the end of
+ * the run. The cap takes the opacity of the words and keeps its own colors.
  * @return a MoTechStatus, MOTECH_ERR_FORMAT for a broken cap mark
+ * @param held receives the cap of the line
  * @param font the font
  * @param r the r
  * @param line the line
@@ -1861,7 +1901,7 @@ static float measure_line(const UI_Font *font, const char *line, float glyph_h)
  * @param style the style bank
  * @param color the tint
  */
-static int emit_line(const UI_Font *font, const MoTechRendererApi *r, const char *line, UI_TextBox box,
+static int emit_line(HeldCaps *held, const UI_Font *font, const MoTechRendererApi *r, const char *line, UI_TextBox box,
                      UI_TextAlign align, UI_FontStyle style, MoTechColor color)
 {
     CapLine cut;
@@ -1884,9 +1924,10 @@ static int emit_line(const UI_Font *font, const MoTechRendererApi *r, const char
     /* a pixel of room past the words: the layout refuses a box a rounding error too narrow */
     int status = UI_TextEmitStyle(font, r, cut.head, (UI_TextBox){left, box.y0, left + spans.head + 1.0f, box.y1},
                                   UI_TEXT_LEFT, style, color);
+    if (status == MOTECH_OK && held->count == HELD_CAPS)
+        status = draw_held(r, held);
     if (status == MOTECH_OK)
-        status = steel_cap_emit(&cut.cap, r, (MoTechRect){cap_x, box.y0, spans.cap, h},
-                                (MoTechColor){255, 255, 255, color.a});
+        held->at[held->count++] = (HeldCap){cut.cap, {cap_x, box.y0, spans.cap, h}, color.a};
     if (status == MOTECH_OK)
         status = UI_TextEmitStyle(font, r, cut.tail, (UI_TextBox){tail_x, box.y0, tail_x + spans.tail + 1.0f, box.y1},
                                   UI_TEXT_LEFT, style, color);
@@ -1966,6 +2007,7 @@ static int draw_words(const UI_Assets *assets, const MoTechRendererApi *r, const
                       int n, float scale)
 {
     const float pad = scene->theme->spacing.pad * scale;
+    HeldCaps held = {.count = 0};
     for (int i = 0; i < n; ++i) {
         const MwuiNode *node = boxes[i].node;
         const float track_w = mwui_slider_track(scene->theme, scale, boxes[i].rect.x1 - boxes[i].rect.x0);
@@ -2108,14 +2150,14 @@ static int draw_words(const UI_Assets *assets, const MoTechRendererApi *r, const
             bool draws = false;
             int status = fit_box(font, line, &box, &draws);
             if (status == MOTECH_OK && draws)
-                status = emit_line(font, r, line, box, align, style, color);
+                status = emit_line(&held, font, r, line, box, align, style, color);
             if (status == MOTECH_OK && draws && node->kind == MWUI_TABS)
                 status = draw_arrows(assets, r, rc, box, measure_line(font, line, box.y1 - box.y0), color.a);
             if (status != MOTECH_OK)
                 return status;
         }
     }
-    return MOTECH_OK;
+    return draw_held(r, &held);
 }
 
 /**
@@ -2296,7 +2338,7 @@ static int draw_rows(const UI_Assets *assets, const MoTechRendererApi *r, const 
             ++end;
         int status = draw_bars(assets, &through, scene, &boxes[i], end - i, scale);
         if (status == MOTECH_OK)
-            status = draw_images(assets, &through, scene, &boxes[i], end - i, lit, frame->at.late, frame->glass, whole);
+            status = draw_images(assets, &through, scene, &boxes[i], end - i, lit, frame, whole);
         if (status == MOTECH_OK)
             status = draw_caps(&through, &boxes[i], end - i, scale);
         if (status == MOTECH_OK)
@@ -2359,7 +2401,7 @@ static int emit_scene(const UI_Assets *assets, const MoTechRendererApi *renderer
     int status = draw_wallpaper_open(assets, renderer, scene, boxes, n, world_live, whole);
     const bool page = scene->root->kind == MWUI_PAGE;
     if (status == MOTECH_OK && page && words_up)
-        status = draw_images(assets, renderer, scene, boxes, n, lit, frame->at.late, frame->glass, whole);
+        status = draw_images(assets, renderer, scene, boxes, n, lit, frame, whole);
     if (status == MOTECH_OK)
         status = draw_skins(assets, renderer, scene, boxes, n, scale, pulse, frame->at.dip);
     if (status == MOTECH_OK && folded && frame->at.pose.rows.x > 0.0f)
@@ -2367,7 +2409,7 @@ static int emit_scene(const UI_Assets *assets, const MoTechRendererApi *renderer
     if (status == MOTECH_OK && words_up)
         status = draw_bars(assets, renderer, scene, boxes, n, scale);
     if (status == MOTECH_OK && !page && words_up)
-        status = draw_images(assets, renderer, scene, boxes, n, lit, frame->at.late, frame->glass, whole);
+        status = draw_images(assets, renderer, scene, boxes, n, lit, frame, whole);
     if (status == MOTECH_OK && words_up)
         status = draw_caps(renderer, boxes, n, scale);
     if (status == MOTECH_OK && words_up)

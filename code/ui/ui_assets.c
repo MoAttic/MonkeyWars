@@ -18,8 +18,6 @@
 #include "menu_rock.h"
 #include "steel_caps.h"
 
-/** The integer scale a steel cap is composed at before the renderer fits it to its box. */
-enum { CAP_IMAGE_SCALE = 4 };
 /** Where the 67x73 rock inset sits inside the 284x183 rock. */
 enum { ROCK_INSET_X = 18, ROCK_INSET_Y = 110 };
 /** Size of the smooth continuous title vignette texture sampled with linear filtering. */
@@ -209,7 +207,7 @@ static int build_vignette(UI_Assets *assets)
             const float round = 1.0f - radial_max * (rad_t * rad_t * (3.0f - 2.0f * rad_t));
             const float light = top * bottom * round * stone_light;
             const long alpha = lroundf(255.0f * (1.0f - light));
-            const int nonnegative = alpha < 0 ? 0 : alpha;
+            const long nonnegative = alpha < 0 ? 0 : alpha;
             rgba[((size_t)y * (size_t)VIGNETTE_W + (size_t)x) * 4u + 3u] =
                 (uint8_t)(nonnegative > 255 ? 255 : nonnegative);
         }
@@ -545,28 +543,6 @@ int UI_AssetsRemoveImage(UI_Assets *assets, const char *key)
     return MOTECH_OK;
 }
 
-/**
- * Composes the picture of a steel cap key into a slot.
- * @param slot the slot
- * @param key the "cap/" key
- * @return MOTECH_OK or MOTECH_ERR_NOT_FOUND for a cap the pack lacks
- */
-static int compose_cap(ImageSlot *slot, const char *key)
-{
-    SteelCap cap;
-    int w, h;
-    if (steel_cap_from_key(key, &cap) != 0)
-        return MOTECH_ERR_NOT_FOUND;
-    steel_cap_size(&cap, &w, &h);
-    const int px_w = w * CAP_IMAGE_SCALE, px_h = h * CAP_IMAGE_SCALE;
-    slot->composed = calloc((size_t)px_w * (size_t)px_h, 4);
-    if (!slot->composed)
-        return MOTECH_ERR_NOMEM;
-    steel_cap_render(&cap, slot->composed, px_w, CAP_IMAGE_SCALE);
-    slot->image = (MoTechImage){(uint32_t)px_w, (uint32_t)px_h, slot->composed};
-    return MOTECH_OK;
-}
-
 void UI_AssetsEdgeFill(uint8_t *rgba, uint32_t width, uint32_t height)
 {
     for (size_t at = 0; rgba && at < (size_t)width * (size_t)height; ++at) {
@@ -657,9 +633,7 @@ static int load_key(UI_Assets *assets, MoTechVfs *vfs, const char *key)
     ImageSlot *slot = slot_take(assets, key, &status);
     if (!slot)
         return status;
-    if (strncmp(key, "cap/", 4) == 0) {
-        status = compose_cap(slot, key);
-    } else if (!vfs) {
+    if (!vfs) {
         status = MOTECH_ERR_NOT_FOUND;
     } else {
         char menu[96];
@@ -674,10 +648,30 @@ static int load_key(UI_Assets *assets, MoTechVfs *vfs, const char *key)
         (void)fprintf(stderr, "ui assets: image key %s refused, status %d, vfs %s\n", key, status,
                       vfs ? "mounted" : "missing");
         Pack_ImageFree(&slot->pixels);
-        free(slot->composed);
         return status;
     }
     assets->image_count++;
+    return MOTECH_OK;
+}
+
+/**
+ * Makes sure the picture of one image key can be drawn. A "cap/" key is drawn from the sheet of the steel pack, so it is
+ * checked and never held. Every other key is loaded once.
+ * @param assets the assets
+ * @param vfs the vfs
+ * @param key the key
+ * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for a cap the pack lacks, or the refusal of the load
+ */
+static int ready_key(UI_Assets *assets, MoTechVfs *vfs, const char *key)
+{
+    if (strncmp(key, "cap/", 4) == 0) {
+        SteelCap cap;
+        return steel_cap_from_key(key, &cap) == 0 ? MOTECH_OK : MOTECH_ERR_NOT_FOUND;
+    }
+    ImageSlot *held = slot_of(assets, key);
+    if (!held)
+        return load_key(assets, vfs, key);
+    held->used = assets->turn;
     return MOTECH_OK;
 }
 
@@ -696,14 +690,9 @@ static int prepare_node(UI_Assets *assets, MoTechVfs *vfs, const MwuiNode *node,
     if (node->kind == MWUI_IMAGE) {
         if (!node->text_key)
             return MOTECH_ERR_INVALID;
-        ImageSlot *held = slot_of(assets, node->text_key);
-        if (held) {
-            held->used = assets->turn;
-        } else {
-            const int status = load_key(assets, vfs, node->text_key);
-            if (status != MOTECH_OK)
-                return status;
-        }
+        const int status = ready_key(assets, vfs, node->text_key);
+        if (status != MOTECH_OK)
+            return status;
     }
     if (node->kind == MWUI_TABS) { /* the two arrows the scene draws beside the name of the tab */
         static const char *const arrows[] = {UI_ART_ARROW_LEFT, UI_ART_ARROW_RIGHT};

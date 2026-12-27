@@ -28,9 +28,6 @@ typedef struct Loaded {
 
 static Loaded *g_loaded;
 
-/* The emitter of steel_caps.c keeps pictures composed from the pack, which a new pack outdates. */
-void steel_cap_emit_forget(void);
-
 /**
  * Reads one text file through the VFS.
  * @return a MoTechStatus, the text in *text is NUL terminated and freed with motech_vfs_free
@@ -57,7 +54,9 @@ static int read_text(const MoTechVfs *vfs, const char *path, char **text)
 static int load_png(MoTechVfs *vfs, const char *name, Pack_Image *out)
 {
     char path[96];
-    (void)snprintf(path, sizeof path, PACK_DIR "%s", name); /* every name is a short literal of this file */
+    const int written = snprintf(path, sizeof path, PACK_DIR "%s", name);
+    if (written < 0 || (size_t)written >= sizeof path)
+        return MOTECH_ERR_INVALID;
     return Pack_ImageLoad(vfs, path, out);
 }
 /**
@@ -317,6 +316,7 @@ static void loaded_free(Loaded *l)
 {
     if (!l)
         return;
+    steel_sheet_free(l->pack.sheet);
     Pack_ImageFree(&l->atlas);
     Pack_ImageFree(&l->font);
     Pack_ImageFree(&l->left);
@@ -380,9 +380,13 @@ int SteelPack_Load(MoTechVfs *vfs)
     l->pack.mid_w = (int)l->mid.width;
     l->pack.right = l->right.rgba;
     l->pack.right_w = (int)l->right.width;
+    status = steel_sheet_build(&l->pack, &l->pack.sheet);
+    if (status != MOTECH_OK) {
+        loaded_free(l);
+        return status;
+    }
     SteelPack_Unload();
     g_loaded = l;
-    steel_cap_emit_forget();
     return MOTECH_OK;
 }
 /**

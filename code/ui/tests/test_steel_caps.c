@@ -337,7 +337,7 @@ static void test_binding_caps(void) {
     static const char *const modifiers[] = {"lshift", "lctrl", "lalt", "rshift", "rctrl", "ralt"};
     for (size_t i = 0; i < sizeof modifiers / sizeof *modifiers; ++i) {
         char icon[STEEL_NAME_MAX];
-        (void)snprintf(icon, sizeof icon, "kb_%s", modifiers[i]);
+        check(snprintf(icon, sizeof icon, "kb_%s", modifiers[i]) > 0, "an icon name is formatted");
         check(steel_cap_for_binding(modifiers[i], &c) == 1 && is_icon(&c, icon), modifiers[i]);
     }
 }
@@ -356,14 +356,20 @@ static void test_emit(void) {
     check(steel_cap_emit(&cap, &api, box, tint) == MOTECH_OK && log.calls == 1, "a cap draws one quad");
     check(log.last.dst.h == box.h && log.last.dst.w == (float)w * 4.0f, "the tighter axis sets the uniform scale");
     check(log.last.dst.x == box.x + (box.w - log.last.dst.w) * 0.5f && log.last.dst.y == box.y, "the cap is centred");
-    check(log.last.src.w == (float)log.last.image->width && log.last.src.h == (float)log.last.image->height,
-          "the whole picture is the source");
+    check(log.last.src.w == (float)(w * STEEL_CAP_SHEET_SCALE) && log.last.src.h == (float)(h * STEEL_CAP_SHEET_SCALE),
+          "the source is the cap's rect of the sheet");
     const MoTechImage *first = log.last.image;
     check(steel_cap_emit(&cap, &api, box, tint) == MOTECH_OK && log.last.image == first,
           "the same cap keeps one stable image");
     SteelCap blank;
     steel_cap_blank("ESC", &blank);
-    check(steel_cap_emit(&blank, &api, box, tint) == MOTECH_OK && log.last.image != first, "a blank cap has its own image");
+    const uint8_t *pixels = log.last.image->rgba;
+    check(steel_cap_emit(&blank, &api, box, tint) == MOTECH_OK && log.last.image == first && first->rgba != pixels,
+          "a new blank cap joins the sheet in fresh pixels");
+    pixels = first->rgba;
+    check(steel_cap_emit(&blank, &api, box, tint) == MOTECH_OK && first->rgba == pixels, "a written slot is kept");
+    SteelCap stray = {.icon = "no_such_icon"};
+    check(steel_cap_emit(&stray, &api, box, tint) == MOTECH_ERR_INVALID, "an icon the pack lacks is refused");
     const MoTechRect empty = {0.0f, 0.0f, 0.0f, 5.0f};
     check(steel_cap_emit(&cap, &api, empty, tint) == MOTECH_ERR_INVALID, "an empty rect is refused");
     check(steel_cap_emit(NULL, &api, box, tint) == MOTECH_ERR_INVALID, "a missing cap is refused");
@@ -376,12 +382,62 @@ static void test_emit(void) {
     int status = MOTECH_OK;
     for (int i = 0; i < STEEL_EMIT_SLOTS + 2; ++i) {
         char text[8];
-        (void)snprintf(text, sizeof text, "%c%c%c", 'A' + i % 26, 'A' + i / 26, 'Z');
+        check(snprintf(text, sizeof text, "%c%c%c", 'A' + i % 26, 'A' + i / 26, 'Z') > 0, "a code is formatted");
         steel_cap_blank(text, &blank);
         status = steel_cap_emit(&blank, &api, box, tint);
     }
     check(status == MOTECH_ERR_NOMEM, "a full emitter fails fast on a new cap");
     check(steel_cap_emit(&cap, &api, box, tint) == MOTECH_OK, "a cap already held still draws when the emitter is full");
+}
+
+/* The texels of a rect's gutter ring that are not clear. */
+static int dirty_gutter(const MoTechImage *sheet, MoTechRect src) {
+    const int gutter = STEEL_CAP_SHEET_GUTTER;
+    int dirty = 0;
+    for (int y = (int)src.y - gutter; y < (int)(src.y + src.h) + gutter; ++y)
+        for (int x = (int)src.x - gutter; x < (int)(src.x + src.w) + gutter; ++x) {
+            const int inside = x >= (int)src.x && x < (int)(src.x + src.w) && y >= (int)src.y && y < (int)(src.y + src.h);
+            dirty += !inside && sheet->rgba[((size_t)y * sheet->width + (size_t)x) * 4u + 3u] != 0;
+        }
+    return dirty;
+}
+
+static int rects_meet(MoTechRect a, MoTechRect b) {
+    return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+}
+
+/* Twenty caps, icons and blank ones, are one picture: each rect inside it, apart from the others, in a clear gutter. */
+static void test_sheet(void) {
+    enum { CAPS = 20, ICONS = 14 };
+    static const char *const names[ICONS] = {"a", "b", "c", "d", "w", "enter", "escape", "space", "tab", "mouse1",
+                                             "mouse2", "pad0", "pad8", "f5"};
+    QuadLog log = {0};
+    const MoTechRendererApi api = {.self = &log, .draw_quad = log_quad};
+    const MoTechRect box = {0.0f, 0.0f, 100.0f, 50.0f};
+    const MoTechImage *sheet = NULL;
+    MoTechRect src[CAPS] = {0};
+    for (int i = 0; i < CAPS; ++i) {
+        SteelCap cap;
+        if (i < ICONS) {
+            check(steel_cap_for_binding(names[i], &cap) == 1, names[i]);
+        } else {
+            const char code[3] = {'Q', (char)('0' + i - ICONS), '\0'};
+            steel_cap_blank(code, &cap);
+        }
+        check(steel_cap_emit(&cap, &api, box, (MoTechColor){255, 255, 255, 255}) == MOTECH_OK, "a cap of the sheet draws");
+        sheet = sheet ? sheet : log.last.image;
+        check(log.last.image == sheet, "every cap is one image");
+        src[i] = log.last.src;
+    }
+    for (int i = 0; sheet && i < CAPS; ++i) {
+        check(src[i].x >= (float)STEEL_CAP_SHEET_GUTTER && src[i].y >= (float)STEEL_CAP_SHEET_GUTTER &&
+                  src[i].x + src[i].w + (float)STEEL_CAP_SHEET_GUTTER <= (float)sheet->width &&
+                  src[i].y + src[i].h + (float)STEEL_CAP_SHEET_GUTTER <= (float)sheet->height,
+              "a rect and its gutter stay in the sheet");
+        check(dirty_gutter(sheet, src[i]) == 0, "the gutter is clear");
+        for (int k = 0; k < i; ++k)
+            check(!rects_meet(src[i], src[k]), "no two caps overlap");
+    }
 }
 
 /* Missing arguments, sizes that would overflow or overlap and rects that are not numbers draw nothing. */
@@ -449,6 +505,7 @@ int main(void) {
     ui_test_pack_load();
     test_broken_input();
     test_binding_caps();
+    test_sheet();
     test_emit();
     test_every_keyboard_key();
     test_mouse();

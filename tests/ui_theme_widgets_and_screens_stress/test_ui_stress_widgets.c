@@ -859,7 +859,7 @@ static void cap_pictures(void) {
         held += status == MOTECH_OK;
         refused += status == MOTECH_ERR_NOMEM;
     }
-    check(held < STEEL_EMIT_SLOTS && refused == STEEL_EMIT_SLOTS * 2 - held,
+    check(held == STEEL_EMIT_SLOTS && refused == STEEL_EMIT_SLOTS * 2 - held,
           "the emitter holds %d and refuses %d", held, refused);
     check(steel_cap_emit(&cap, &r, (MoTechRect){0, 0, 10, 10}, white) == MOTECH_OK,
           "a held cap still draws");

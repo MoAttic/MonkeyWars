@@ -96,7 +96,7 @@ static void glyph_set(InputFamily family, char *out, size_t capacity) {
     }
 }
 
-/* Composes the cap a prompt names, centred in an icon cell, the way the asset store composes a "cap/" image. */
+/* Composes the cap a prompt names, centred in an icon cell, the way the sheet composes one. */
 static void render_icon(InputFamily family, PromptGlyph glyph, uint8_t *rgba, int scale) {
     SteelCap cap;
     int w, h;

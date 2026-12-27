@@ -52,7 +52,7 @@ void G_MenuClosed(int owner) {
 typedef struct {
     int draws;
     bool finite;
-    uint32_t image_w;
+    float src_w;
 } Seen;
 
 static bool finite_rect(MoTechRect r) {
@@ -63,7 +63,7 @@ static int see_quad(void *self, const MoTechQuad *q) {
     Seen *s = self;
     ++s->draws;
     s->finite = s->finite && finite_rect(q->dst);
-    s->image_w = q->image ? q->image->width : 0u;
+    s->src_w = q->src.w;
     return MOTECH_OK;
 }
 
@@ -180,13 +180,13 @@ static void emit_follows_a_reload(void) {
     SteelCap cap;
     Test_Check(load_pack(nullptr) == MOTECH_OK && steel_cap_for_key_name("enter", &cap) == 1,
                "the pack loads");
-    check(steel_cap_emit(&cap, &api, box, white) == MOTECH_OK && seen.image_w == 28u * 4u,
+    check(steel_cap_emit(&cap, &api, box, white) == MOTECH_OK && seen.src_w == 28.0f * 4.0f,
           "the committed enter cap");
     check(load_pack(narrow) == MOTECH_OK, "the narrower pack loads");
-    check(steel_cap_emit(&cap, &api, box, white) == MOTECH_OK && seen.image_w == 20u * 4u,
+    check(steel_cap_emit(&cap, &api, box, white) == MOTECH_OK && seen.src_w == 20.0f * 4.0f,
           "a reloaded pack is what the emitter draws");
     check(load_pack(nullptr) == MOTECH_OK, "the committed pack loads again");
-    check(steel_cap_emit(&cap, &api, box, white) == MOTECH_OK && seen.image_w == 28u * 4u,
+    check(steel_cap_emit(&cap, &api, box, white) == MOTECH_OK && seen.src_w == 28.0f * 4.0f,
           "and the emitter follows it back");
     free(narrow);
     free(data);

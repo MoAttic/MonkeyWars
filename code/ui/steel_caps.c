@@ -1,9 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "steel_caps.h"
 #include "steel_pack.h"
-#include <ctype.h>
 #include <limits.h>
 #include <math.h>
+#include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -17,7 +17,8 @@ static const SteelPack *need_pack(void)
 {
     const SteelPack *pack = SteelPack_Current();
     if (!pack) {
-        (void)fputs("steel caps: the button pack is not loaded\n", stderr);
+        if (fputs("steel caps: the button pack is not loaded\n", stderr) == EOF)
+            abort();
         abort();
     }
     return pack;
@@ -25,25 +26,46 @@ static const SteelPack *need_pack(void)
 
 #define COUNT(a) ((int)(sizeof(a) / sizeof *(a)))
 
+/**
+ * Formats a name or code into its buffer. Every caller sizes the buffer for its longest text, so a text that does not
+ * fit is a broken invariant and stops the process.
+ * @param out the buffer
+ * @param room its size
+ * @param format the printf format
+ */
+[[gnu::format(printf, 3, 4)]] static void put_text(char *out, size_t room, const char *format, ...)
+{
+    va_list args;
+    va_start(args, format);
+    const int written = vsnprintf(out, room, format, args);
+    va_end(args);
+    if (written < 0 || (size_t)written >= room)
+        abort();
+}
+
 /* ---- names ---- */
 static void set_icon(SteelCap *c, const char *name) {
     memset(c, 0, sizeof *c);
-    (void)snprintf(c->icon, sizeof c->icon, "%s", name); /* only a name the pack holds arrives, all fit */
+    put_text(c->icon, sizeof c->icon, "%s", name); /* only a name the pack holds arrives, all fit */
+}
+
+/* The place of an icon in the pack's table, or -1 when the pack lacks it. */
+static int icon_index(const SteelPack *pack, const char *name)
+{
+    for (int i = 0; i < pack->icon_count; ++i)
+        if (!strcmp(pack->icons[i].name, name))
+            return i;
+    return -1;
 }
 
 int steel_icon_exists(const char *name) {
-    if (!name)
-        return 0;
-    for (int i = 0; i < need_pack()->icon_count; ++i)
-        if (!strcmp(need_pack()->icons[i].name, name))
-            return 1;
-    return 0;
+    return name && icon_index(need_pack(), name) >= 0;
 }
 
-static const SteelGlyphRec *glyph_of(char ch) {
-    for (int i = 0; i < need_pack()->glyph_count; ++i)
-        if (need_pack()->glyphs[i].ch == ch)
-            return &need_pack()->glyphs[i];
+static const SteelGlyphRec *glyph_of(const SteelPack *pack, char ch) {
+    for (int i = 0; i < pack->glyph_count; ++i)
+        if (pack->glyphs[i].ch == ch)
+            return &pack->glyphs[i];
     return NULL;
 }
 
@@ -65,8 +87,9 @@ void steel_cap_blank(const char *text, SteelCap *out) {
             follow = 2;
         else
             follow = byte >= 0xC0u ? 1 : 0;
-        char ch = (char)toupper(byte);
-        out->code[n++] = glyph_of(ch) ? ch : '?';
+        const bool lower = byte >= 'a' && byte <= 'z';
+        const char ch = (char)(lower ? byte - 'a' + 'A' : byte);
+        out->code[n++] = glyph_of(need_pack(), ch) ? ch : '?';
     }
     if (!n)
         out->code[0] = '?';
@@ -102,27 +125,27 @@ static const struct { int code; const char *icon; } k_keys[] = {
 int steel_cap_for_key(int sc, SteelCap *out) {
     char name[STEEL_NAME_MAX], code[16];
     if (sc >= 4 && sc <= 29) {
-        (void)snprintf(name, sizeof name, "kb_%c", 'a' + (sc - 4));
+        put_text(name, sizeof name, "kb_%c", 'a' + (sc - 4));
         return icon_or_blank(out, name, name + 3);
     }
     if (sc >= 30 && sc <= 39) {
-        (void)snprintf(name, sizeof name, "kb_%d", (sc - 29) % 10);
+        put_text(name, sizeof name, "kb_%d", (sc - 29) % 10);
         return icon_or_blank(out, name, name + 3);
     }
     if (sc >= 58 && sc <= 69) {
-        (void)snprintf(name, sizeof name, "kb_f%d", sc - 57);
+        put_text(name, sizeof name, "kb_f%d", sc - 57);
         return icon_or_blank(out, name, name + 3);
     }
     if (sc >= 104 && sc <= 115) {
-        (void)snprintf(name, sizeof name, "kb_f%d", sc - 91);
+        put_text(name, sizeof name, "kb_f%d", sc - 91);
         return icon_or_blank(out, name, name + 3);
     }
     if (sc >= 89 && sc <= 98) {
-        (void)snprintf(name, sizeof name, "kb_kp_%d", sc == 98 ? 0 : sc - 88);
-        (void)snprintf(code, sizeof code, "KP%d", sc == 98 ? 0 : sc - 88);
+        put_text(name, sizeof name, "kb_kp_%d", sc == 98 ? 0 : sc - 88);
+        put_text(code, sizeof code, "KP%d", sc == 98 ? 0 : sc - 88);
         return icon_or_blank(out, name, code);
     }
-    (void)snprintf(code, sizeof code, "K%d", sc);
+    put_text(code, sizeof code, "K%d", sc);
     for (int i = 0; i < COUNT(k_keys); ++i)
         if (k_keys[i].code == sc)
             return icon_or_blank(out, k_keys[i].icon, code);
@@ -132,7 +155,7 @@ int steel_cap_for_key(int sc, SteelCap *out) {
 /* ---- mouse ---- */
 int steel_cap_for_mouse_button(int button, SteelCap *out) {
     char code[16];
-    (void)snprintf(code, sizeof code, "M%d", button);
+    put_text(code, sizeof code, "M%d", button);
     switch (button) {
     case 1: return icon_or_blank(out, "mouse_left", code);
     case 2: return icon_or_blank(out, "mouse_middle", code);
@@ -172,7 +195,7 @@ static InputFamily pad_family(InputFamily family) {
 
 int steel_cap_for_pad_button(InputFamily family, int button, SteelCap *out) {
     char code[16];
-    (void)snprintf(code, sizeof code, "B%d", button);
+    put_text(code, sizeof code, "B%d", button);
     family = pad_family(family);
     if (family == INPUT_FAMILY_GENERIC) {
         /* A generic joystick numbers its buttons and the pack has no art for them: a blank cap of MoTech's label. */
@@ -205,16 +228,16 @@ int steel_cap_for_pad_axis(InputFamily family, int axis, int dir, SteelCap *out)
                 return icon_or_blank(out, c_buttons[axis - 2][side], "C");
             return icon_or_blank(out, "legacy_stick", "LS");
         }
-        (void)snprintf(code, sizeof code, "%s-%s", names[axis], sides[axis][side]);
+        put_text(code, sizeof code, "%s-%s", names[axis], sides[axis][side]);
         const char *direction;
         if (axis % 2)
             direction = side ? "down" : "up";
         else
             direction = side ? "right" : "left";
-        (void)snprintf(name, sizeof name, "pad_stick_%c_%s", axis < 2 ? 'l' : 'r', direction);
+        put_text(name, sizeof name, "pad_stick_%c_%s", axis < 2 ? 'l' : 'r', direction);
         return icon_or_blank(out, name, code);
     }
-    (void)snprintf(code, sizeof code, "A%d%c", axis, dir > 0 ? '+' : '-');
+    put_text(code, sizeof code, "A%d%c", axis, dir > 0 ? '+' : '-');
     return icon_or_blank(out, NULL, code);
 }
 
@@ -277,20 +300,25 @@ int steel_cap_for_player(int present, InputFamily family, PromptGlyph glyph, con
 }
 
 /* ---- raster ---- */
-static const SteelIconRec *icon_rec(const char *name) {
-    for (int i = 0; i < need_pack()->icon_count; ++i)
-        if (!strcmp(need_pack()->icons[i].name, name))
-            return &need_pack()->icons[i];
-    return NULL;
+static const SteelIconRec *icon_rec(const SteelPack *pack, const char *name) {
+    const int at = icon_index(pack, name);
+    return at < 0 ? NULL : &pack->icons[at];
 }
 
-static int text_width(const char *code) {
+static int text_width(const SteelPack *pack, const char *code) {
     int w = 0;
     for (const char *p = code; *p; ++p) {
-        const SteelGlyphRec *g = glyph_of(*p);
+        const SteelGlyphRec *g = glyph_of(pack, *p);
         w += (g ? g->w : 0) + (p != code);
     }
     return w;
+}
+
+/* The width of a cap of one pack on the 240 line grid. */
+static int cap_width(const SteelPack *pack, const SteelCap *cap)
+{
+    const SteelIconRec *rec = cap->icon[0] ? icon_rec(pack, cap->icon) : NULL;
+    return rec ? rec->w : text_width(pack, cap->code) + 8;
 }
 
 void steel_cap_size(const SteelCap *cap, int *w, int *h) {
@@ -301,11 +329,10 @@ void steel_cap_size(const SteelCap *cap, int *w, int *h) {
             *h = 0;
         return;
     }
-    const SteelIconRec *rec = cap->icon[0] ? icon_rec(cap->icon) : NULL;
     if (h)
         *h = STEEL_CAP_H;
     if (w)
-        *w = rec ? rec->w : text_width(cap->code) + 8;
+        *w = cap_width(need_pack(), cap);
 }
 
 int steel_cap_inline_trail_gap(const SteelCap *cap, int glyph_spacing) {
@@ -317,9 +344,8 @@ int steel_cap_inline_trail_gap(const SteelCap *cap, int glyph_spacing) {
 }
 
 /* Base resolution cap, 13 rows, clear where nothing is drawn. */
-static void render_base(const SteelCap *cap, uint8_t *px, int w) {
-    const SteelPack *p = need_pack();
-    const SteelIconRec *rec = cap->icon[0] ? icon_rec(cap->icon) : NULL;
+static void render_base(const SteelPack *p, const SteelCap *cap, uint8_t *px, int w) {
+    const SteelIconRec *rec = cap->icon[0] ? icon_rec(p, cap->icon) : NULL;
     memset(px, 0, (size_t)w * STEEL_CAP_H * 4u);
     if (rec) {
         for (int y = 0; y < rec->h; ++y)
@@ -339,13 +365,13 @@ static void render_base(const SteelCap *cap, uint8_t *px, int w) {
             memcpy(px + ((size_t)y * w + x) * 4u, src, 4u);
         }
     }
-    const int tw = text_width(cap->code);
+    const int tw = text_width(p, cap->code);
     int x0 = (w - tw) / 2;
     for (int pass = 0; pass < 2; ++pass) {
         const uint8_t *tone = pass ? p->ink : p->shade;
         int x = x0;
         for (const char *c = cap->code; *c; ++c) {
-            const SteelGlyphRec *g = glyph_of(*c);
+            const SteelGlyphRec *g = glyph_of(p, *c);
             if (!g)
                 continue;
             for (int gy = 0; gy < p->font_h; ++gy)
@@ -362,23 +388,29 @@ static void render_base(const SteelCap *cap, uint8_t *px, int w) {
     }
 }
 
-void steel_cap_render(const SteelCap *cap, uint8_t *dst, int stride, int scale) {
+/* Composes a cap of one pack at an integer scale. The arguments are checked by the callers. */
+static void render_scaled(const SteelPack *pack, const SteelCap *cap, uint8_t *dst, int stride, int scale)
+{
     uint8_t base[STEEL_CAP_MAX_W * STEEL_CAP_H * 4];
-    int w, h;
-    if (!cap || !dst || scale < 1 || scale > INT_MAX / STEEL_CAP_MAX_W)
-        return;
-    steel_cap_size(cap, &w, &h);
+    const int h = STEEL_CAP_H;
+    int w = cap_width(pack, cap);
     if (w > STEEL_CAP_MAX_W)
         w = STEEL_CAP_MAX_W;
     if (stride < w * scale)
         return; /* rows of the picture would run into each other */
-    render_base(cap, base, w);
+    render_base(pack, cap, base, w);
     for (int y = 0; y < h * scale; ++y)
         for (int x = 0; x < w * scale; ++x) {
             const uint8_t *s = base + ((size_t)(y / scale) * w + x / scale) * 4u;
             if (s[3])
                 memcpy(dst + ((size_t)y * stride + x) * 4u, s, 4u);
         }
+}
+
+void steel_cap_render(const SteelCap *cap, uint8_t *dst, int stride, int scale) {
+    if (!cap || !dst || scale < 1 || scale > INT_MAX / STEEL_CAP_MAX_W)
+        return;
+    render_scaled(need_pack(), cap, dst, stride, scale);
 }
 
 /**
@@ -391,12 +423,12 @@ int steel_cap_key(const SteelCap *cap, char key[STEEL_CAP_KEY_MAX]) {
     if (!cap || !key)
         return -1;
     if (cap->icon[0]) {
-        (void)snprintf(key, STEEL_CAP_KEY_MAX, "cap/%s", cap->icon); /* STEEL_CAP_KEY_MAX holds any icon name */
+        put_text(key, STEEL_CAP_KEY_MAX, "cap/%s", cap->icon); /* STEEL_CAP_KEY_MAX holds any icon name */
         return 0;
     }
     if (!cap->code[0])
         return -1;
-    (void)snprintf(key, STEEL_CAP_KEY_MAX, "cap/%c%s", MWUI_LITERAL_PREFIX, cap->code);
+    put_text(key, STEEL_CAP_KEY_MAX, "cap/%c%s", MWUI_LITERAL_PREFIX, cap->code);
     return 0;
 }
 
@@ -413,7 +445,7 @@ int steel_cap_from_key(const char *key, SteelCap *out) {
     if (key[4] == MWUI_LITERAL_PREFIX) {
         if (!key[5] || strlen(key + 5) > STEEL_CODE_MAX)
             return -1;
-        (void)snprintf(out->code, sizeof out->code, "%s", key + 5); /* the length was checked above */
+        put_text(out->code, sizeof out->code, "%s", key + 5); /* the length was checked above */
         return 0;
     }
     if (strlen(key + 4) >= STEEL_NAME_MAX || !steel_icon_exists(key + 4))
@@ -473,71 +505,131 @@ int steel_cap_for_binding(const char *binding_key, SteelCap *out)
     return icon_or_blank(out, NULL, binding_key);
 }
 
-/* One composed cap the emitter keeps: its key, its pixels and the image the renderer is handed. */
+/* ---- the sheet ---- */
+
+enum {
+    SHEET_WIDTH = 1024, /* texels, five of the widest slots to a row */
+    CELL_H = STEEL_CAP_H * STEEL_CAP_SHEET_SCALE,
+    SLOT_W = STEEL_CAP_MAX_W * STEEL_CAP_SHEET_SCALE,
+    SLOTS_PER_ROW = (SHEET_WIDTH - STEEL_CAP_SHEET_GUTTER) / (SLOT_W + STEEL_CAP_SHEET_GUTTER),
+    SLOT_ROWS = (STEEL_EMIT_SLOTS + SLOTS_PER_ROW - 1) / SLOTS_PER_ROW,
+};
+
+/* Where a rect of the sheet starts, in texels. */
 typedef struct {
-    char key[STEEL_CAP_KEY_MAX];
-    uint8_t *px;
-    MoTechImage image;
-} EmitSlot;
+    int x, y;
+} SheetAt;
 
-enum { EMIT_SCALE = 4 };
-static EmitSlot emit_slots[STEEL_EMIT_SLOTS];
-static int emit_used;
+struct SteelSheet {
+    MoTechImage image; /* what every cap quad samples */
+    uint8_t *px;       /* the pixels of the image */
+    int rows;          /* the rows laid out: the icons, then the band of blank slots */
+    int band_y;        /* the first row of the band */
+    int used;          /* blank slots written */
+    char keys[STEEL_EMIT_SLOTS][STEEL_CAP_KEY_MAX];
+    SheetAt icons[];   /* one for each icon of the pack, in its order */
+};
 
-/* Declared here and in steel_pack.c, its one caller. */
-void steel_cap_emit_forget(void);
-
-/**
- * Drops every composed cap, so the next draw of each composes it from the pack in use.
- */
-void steel_cap_emit_forget(void)
+/* The place of one blank slot. */
+static SheetAt slot_at(const struct SteelSheet *sheet, int slot)
 {
-    for (int i = 0; i < emit_used; ++i)
-        free(emit_slots[i].px);
-    memset(emit_slots, 0, sizeof emit_slots);
-    emit_used = 0;
+    return (SheetAt){STEEL_CAP_SHEET_GUTTER + (slot % SLOTS_PER_ROW) * (SLOT_W + STEEL_CAP_SHEET_GUTTER),
+                     sheet->band_y + (slot / SLOTS_PER_ROW) * (CELL_H + STEEL_CAP_SHEET_GUTTER)};
+}
+
+static uint8_t *sheet_texel(uint8_t *px, SheetAt at)
+{
+    return px + ((size_t)at.y * SHEET_WIDTH + (size_t)at.x) * 4u;
+}
+
+/* Places every icon left to right in rows, a clear gutter around each, and the band of blank slots below them. */
+static void sheet_layout(const SteelPack *pack, struct SteelSheet *sheet)
+{
+    SheetAt at = {STEEL_CAP_SHEET_GUTTER, STEEL_CAP_SHEET_GUTTER};
+    for (int i = 0; i < pack->icon_count; ++i) {
+        const int w = pack->icons[i].w * STEEL_CAP_SHEET_SCALE;
+        if (at.x + w + STEEL_CAP_SHEET_GUTTER > SHEET_WIDTH)
+            at = (SheetAt){STEEL_CAP_SHEET_GUTTER, at.y + CELL_H + STEEL_CAP_SHEET_GUTTER};
+        sheet->icons[i] = at;
+        at.x += w + STEEL_CAP_SHEET_GUTTER;
+    }
+    sheet->band_y = at.y + CELL_H + STEEL_CAP_SHEET_GUTTER;
+    sheet->rows = sheet->band_y + SLOT_ROWS * (CELL_H + STEEL_CAP_SHEET_GUTTER);
+}
+
+int steel_sheet_build(const SteelPack *pack, struct SteelSheet **out)
+{
+    if (!pack || !out || pack->icon_count < 1)
+        return MOTECH_ERR_INVALID;
+    struct SteelSheet *sheet = calloc(1, sizeof *sheet + (size_t)pack->icon_count * sizeof sheet->icons[0]);
+    if (!sheet)
+        return MOTECH_ERR_NOMEM;
+    sheet_layout(pack, sheet);
+    if ((uint32_t)sheet->rows > MOTECH_RENDER_MAX_DIMENSION - STEEL_EMIT_SLOTS) {
+        free(sheet);
+        return MOTECH_ERR_FORMAT;
+    }
+    sheet->px = calloc((size_t)SHEET_WIDTH * (size_t)sheet->rows, 4u);
+    if (!sheet->px) {
+        free(sheet);
+        return MOTECH_ERR_NOMEM;
+    }
+    for (int i = 0; i < pack->icon_count; ++i) {
+        SteelCap cap;
+        set_icon(&cap, pack->icons[i].name);
+        render_scaled(pack, &cap, sheet_texel(sheet->px, sheet->icons[i]), SHEET_WIDTH, STEEL_CAP_SHEET_SCALE);
+    }
+    sheet->image = (MoTechImage){SHEET_WIDTH, (uint32_t)sheet->rows, sheet->px};
+    *out = sheet;
+    return MOTECH_OK;
+}
+
+void steel_sheet_free(struct SteelSheet *sheet)
+{
+    if (!sheet)
+        return;
+    free(sheet->px);
+    free(sheet);
 }
 
 /**
- * Finds or composes the kept picture of a cap.
- * @param cap the cap
- * @param status receives MOTECH_OK or the refusal
- * @return the slot, or NULL with *status set
+ * Finds or writes the slot of a blank cap. A written slot goes into a fresh pixel buffer, so the renderer sees a new
+ * picture and never old pixels. Each such picture is one clear row taller than the one before it, so no two of them
+ * share a size, and a freed buffer's address that comes back is never taken for the picture that had it.
+ * @param pack the pack of the sheet
+ * @param cap the blank cap
+ * @param at receives the place of the slot
+ * @return MOTECH_OK, MOTECH_ERR_INVALID for a cap with no code, or MOTECH_ERR_NOMEM with every slot held
  */
-static EmitSlot *emit_slot(const SteelCap *cap, int *status)
+static int blank_slot(const SteelPack *pack, const SteelCap *cap, SheetAt *at)
 {
+    struct SteelSheet *sheet = pack->sheet;
     char key[STEEL_CAP_KEY_MAX] = {0};
-    if (steel_cap_key(cap, key) != 0) {
-        *status = MOTECH_ERR_INVALID;
-        return NULL;
-    }
-    for (int i = 0; i < emit_used; ++i)
-        if (!strcmp(emit_slots[i].key, key))
-            return &emit_slots[i];
-    if (emit_used >= STEEL_EMIT_SLOTS) {
-        *status = MOTECH_ERR_NOMEM;
-        return NULL;
-    }
-    int w, h;
-    steel_cap_size(cap, &w, &h);
-    if (w > STEEL_CAP_MAX_W)
-        w = STEEL_CAP_MAX_W;
-    const int px_w = w * EMIT_SCALE, px_h = h * EMIT_SCALE;
-    uint8_t *px = calloc((size_t)px_w * (size_t)px_h, 4);
-    if (!px) {
-        *status = MOTECH_ERR_NOMEM;
-        return NULL;
-    }
-    steel_cap_render(cap, px, px_w, EMIT_SCALE);
-    EmitSlot *slot = &emit_slots[emit_used++];
-    memcpy(slot->key, key, sizeof slot->key);
-    slot->px = px;
-    slot->image = (MoTechImage){(uint32_t)px_w, (uint32_t)px_h, px};
-    return slot;
+    if (steel_cap_key(cap, key) != 0)
+        return MOTECH_ERR_INVALID;
+    for (int i = 0; i < sheet->used; ++i)
+        if (!strcmp(sheet->keys[i], key)) {
+            *at = slot_at(sheet, i);
+            return MOTECH_OK;
+        }
+    if (sheet->used >= STEEL_EMIT_SLOTS)
+        return MOTECH_ERR_NOMEM;
+    const size_t rows = (size_t)sheet->rows + (size_t)sheet->used + 1u;
+    uint8_t *px = calloc((size_t)SHEET_WIDTH * rows, 4u);
+    if (!px)
+        return MOTECH_ERR_NOMEM;
+    memcpy(px, sheet->px, (size_t)SHEET_WIDTH * (size_t)sheet->rows * 4u);
+    *at = slot_at(sheet, sheet->used);
+    render_scaled(pack, cap, sheet_texel(px, *at), SHEET_WIDTH, STEEL_CAP_SHEET_SCALE);
+    free(sheet->px);
+    sheet->px = px;
+    sheet->image = (MoTechImage){SHEET_WIDTH, (uint32_t)rows, px};
+    memcpy(sheet->keys[sheet->used++], key, sizeof key);
+    return MOTECH_OK;
 }
 
 /**
- * Draws a cap as one quad fitted inside a rect.
+ * Draws a cap as one quad of the sheet fitted inside a rect.
  * @param cap the cap
  * @param r the renderer
  * @param dst the rect to fit the cap in
@@ -549,17 +641,31 @@ int steel_cap_emit(const SteelCap *cap, const MoTechRendererApi *r, MoTechRect d
     if (!cap || !r || !r->draw_quad || !isfinite(dst.x) || !isfinite(dst.y) || !isfinite(dst.w) || !isfinite(dst.h) ||
         dst.w <= 0.0f || dst.h <= 0.0f)
         return MOTECH_ERR_INVALID;
-    int status = MOTECH_OK;
-    EmitSlot *slot = emit_slot(cap, &status);
-    if (!slot)
-        return status;
-    const float sx = dst.w / (float)slot->image.width, sy = dst.h / (float)slot->image.height;
+    const SteelPack *pack = need_pack();
+    SheetAt at;
+    int width;
+    if (cap->icon[0]) {
+        const int icon = icon_index(pack, cap->icon);
+        if (icon < 0)
+            return MOTECH_ERR_INVALID;
+        at = pack->sheet->icons[icon];
+        width = pack->icons[icon].w;
+    } else {
+        const int status = blank_slot(pack, cap, &at);
+        if (status != MOTECH_OK)
+            return status;
+        width = cap_width(pack, cap);
+        if (width > STEEL_CAP_MAX_W)
+            width = STEEL_CAP_MAX_W;
+    }
+    const float src_w = (float)(width * STEEL_CAP_SHEET_SCALE), src_h = (float)CELL_H;
+    const float sx = dst.w / src_w, sy = dst.h / src_h;
     const float scale = sx < sy ? sx : sy;
-    const float w = (float)slot->image.width * scale, h = (float)slot->image.height * scale;
+    const float w = src_w * scale, h = src_h * scale;
     const MoTechQuad quad = {
         .dst = {dst.x + (dst.w - w) * 0.5f, dst.y + (dst.h - h) * 0.5f, w, h},
-        .src = {0.0f, 0.0f, (float)slot->image.width, (float)slot->image.height},
-        .image = &slot->image,
+        .src = {(float)at.x, (float)at.y, src_w, src_h},
+        .image = &pack->sheet->image,
         .color = tint,
     };
     return r->draw_quad(r->self, &quad);

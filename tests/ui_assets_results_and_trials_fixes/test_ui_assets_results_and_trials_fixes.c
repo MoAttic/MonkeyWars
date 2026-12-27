@@ -290,8 +290,8 @@ static void check_assets_reload(void) {
         UI_Assets *assets = nullptr;
         Test_Check(UI_AssetsBorrow(skins, banks, &metrics, art, &assets) == MOTECH_OK,
                    "the assets borrow");
-        Test_Check(UI_AssetsPrepare(assets, nullptr, &root) == MOTECH_OK, "a cap composes once");
-        Test_Check(UI_AssetsImage(assets, "cap/xbox_a") != nullptr, "the cap is held");
+        Test_Check(UI_AssetsPrepare(assets, nullptr, &root) == MOTECH_OK, "a cap the pack has is ready");
+        Test_Check(UI_AssetsImage(assets, "cap/xbox_a") == nullptr, "the sheet holds the cap, not the assets");
         Test_Check(UI_AssetsPrepare(assets, nullptr, &missing) == MOTECH_ERR_NOT_FOUND,
                    "a missing cap is refused");
         Test_Check(UI_AssetsPrepare(assets, nullptr, &keyless) == MOTECH_ERR_INVALID,

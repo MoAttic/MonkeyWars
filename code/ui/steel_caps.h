@@ -27,6 +27,14 @@ enum {
     STEEL_BIND_KEYS_MAX = 8, /* keys read from the config for one prompt */
 };
 
+enum {
+    /* Sheet texels to a design pixel: the point sampled pack art stays crisp through the linear sampler of the renderer
+     * at every menu scale. */
+    STEEL_CAP_SHEET_SCALE = 4,
+    /* Clear texels around every rect of the sheet, so the linear sampler never reads a neighbour: one design pixel. */
+    STEEL_CAP_SHEET_GUTTER = 4,
+};
+
 /* One cap to draw: a pack icon by name, or a blank cap with a code when icon[0] is 0. */
 typedef struct {
     char icon[STEEL_NAME_MAX];
@@ -53,7 +61,16 @@ typedef struct {
     const uint8_t *right;
     int right_w;
     uint8_t ink[3], shade[3];
+    /* The one picture every cap is drawn from: each icon at STEEL_CAP_SHEET_SCALE, then the slots of the blank caps. */
+    struct SteelSheet *sheet;
 } SteelPack;
+
+/* Builds the sheet of a pack whose tables and pictures are in place. Returns MOTECH_OK with *out, MOTECH_ERR_INVALID for
+ * a missing argument or no icon, MOTECH_ERR_FORMAT for more icons than a picture holds, or MOTECH_ERR_NOMEM. */
+int steel_sheet_build(const SteelPack *pack, struct SteelSheet **out);
+
+/* Frees a sheet. Safe on NULL. */
+void steel_sheet_free(struct SteelSheet *sheet);
 
 /* Lookups return 1 for a pack icon, 0 for a blank cap, -1 when nothing is bound. */
 int steel_cap_for_key(int scancode, SteelCap *out);
@@ -95,7 +112,7 @@ static inline int steel_cap_trail_gap_for_width(int cap_w, int glyph_spacing) {
 int steel_cap_inline_trail_gap(const SteelCap *cap, int glyph_spacing);
 
 /* Composes the cap at an integer scale into RGBA8 pixels at dst, rows dst_stride_px apart. Clear pixels stay untouched.
- * The one reader is the asset store, which turns a "cap/" image key into the picture an MWUI_IMAGE node shows. */
+ * The sheet holds its caps composed this way. */
 void steel_cap_render(const SteelCap *cap, uint8_t *dst, int dst_stride_px, int scale);
 
 /* The longest image key steel_cap_key writes, with its NUL. */
@@ -113,13 +130,14 @@ int steel_cap_from_key(const char *key, SteelCap *out);
  * and its minimum size is the cap's own on the design grid. Returns 0, or -1 for a missing argument. */
 int steel_cap_node(const SteelCap *cap, MwuiNode *node, char key[STEEL_CAP_KEY_MAX]);
 
-/* Most distinct caps the emitter keeps composed at once. */
+/* Most distinct blank caps the sheet of one pack holds. */
 enum { STEEL_EMIT_SLOTS = 64 };
 
-/* Draws the cap as one quad fitted inside dst, uniform scale, centred, point sampled pixels, multiplied by tint. The
- * composed picture of each distinct cap is kept for the life of the process so the renderer sees a stable image.
- * Returns MOTECH_OK, MOTECH_ERR_INVALID for a missing argument, an empty cap or an empty rect, MOTECH_ERR_NOMEM when
- * STEEL_EMIT_SLOTS distinct caps are already held, or the status draw_quad refused with. */
+/* Draws the cap as one quad of the sheet fitted inside dst, uniform scale, centred, multiplied by tint. Every icon
+ * stands on the sheet from the load on. A blank cap is written into a slot the first time it is drawn, and the sheet's
+ * image then has fresh pixels.
+ * Returns MOTECH_OK, MOTECH_ERR_INVALID for a missing argument, an empty cap, an icon the pack lacks or an empty rect,
+ * MOTECH_ERR_NOMEM when STEEL_EMIT_SLOTS distinct blank caps are already held, or the status draw_quad refused with. */
 int steel_cap_emit(const SteelCap *cap, const MoTechRendererApi *r, MoTechRect dst, MoTechColor tint);
 
 /* Resolves the cap of one binding key name as the Bindings editor lists it: a keyboard key name, "mouseN", or "padN"

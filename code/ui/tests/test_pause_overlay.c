@@ -31,7 +31,7 @@
 #include "../ui_screen.h"
 #include "../ui_text.h"
 
-enum { CELL_W = 24, CELL_H = 24, INK_W = 9, ROCK_SIDE = 100, INSET_SIDE = 90 };
+enum { CELL_W = 24, CELL_H = 24, INK_W = 9, ROCK_SIDE = 100, INSET_SIDE = 90, SEEN_GLYPHS = 256 };
 
 /** What a frame draws after the last opaque rock that covers the whole target: all that can be seen of it. */
 typedef struct Seen {
@@ -44,6 +44,7 @@ typedef struct Seen {
     int caps;                /* pictures that are no glyph, rock or skin */
     MoTechQuad cap;
     float before_cap_x1, after_cap_x0; /* the end of the glyph before the cap and the start of the glyph after it */
+    MoTechRect at[SEEN_GLYPHS]; /* where the glyphs stand: the words are drawn before the caps among them */
 } Seen;
 
 typedef struct Recorder {
@@ -92,6 +93,27 @@ static bool row_skin(const MoTechImage *image)
 }
 
 /**
+ * Finds the glyphs beside the cap on its own line: the right edge of those before it and the left edge of those after.
+ * @param s what was seen, its cap just drawn
+ */
+static void see_neighbors(Seen *s)
+{
+    const MoTechRect cap = s->cap.dst;
+    s->before_cap_x1 = 0.0f;
+    s->after_cap_x0 = 0.0f;
+    for (int i = 0; i < s->glyphs && i < SEEN_GLYPHS; ++i) {
+        const MoTechRect g = s->at[i];
+        const float mid_y = g.y + g.h * 0.5f;
+        if (mid_y < cap.y || mid_y > cap.y + cap.h)
+            continue;
+        if (g.x + g.w * 0.5f < cap.x + cap.w * 0.5f)
+            s->before_cap_x1 = fmaxf(s->before_cap_x1, g.x + g.w);
+        else if (s->after_cap_x0 == 0.0f || g.x < s->after_cap_x0)
+            s->after_cap_x0 = g.x;
+    }
+}
+
+/**
  * Keeps what a quad leaves to be seen. An opaque rock over the whole target covers all that was drawn before it.
  * @param r the recorder
  * @param q the quad
@@ -118,19 +140,18 @@ static void see_quad(Recorder *r, const MoTechQuad *q)
         const uint32_t row = mwui_theme_shared()->color[MWUI_COLOR_ROW];
         s->glyph_h_min = s->glyphs == 0 ? height : fminf(s->glyph_h_min, height);
         s->glyph_h_max = fmaxf(s->glyph_h_max, height);
+        if (s->glyphs < SEEN_GLYPHS)
+            s->at[s->glyphs] = q->dst;
         ++s->glyphs;
         s->amber_glyphs += q->image->rgba != g_white_px && q->color.r == (uint8_t)(row >> 16u) &&
                            q->color.g == (uint8_t)(row >> 8u) && q->color.b == (uint8_t)row &&
                            q->color.a == (uint8_t)(row >> 24u);
-        if (s->caps == 0)
-            s->before_cap_x1 = q->dst.x + q->dst.w;
-        else if (s->after_cap_x0 == 0.0f)
-            s->after_cap_x0 = q->dst.x;
     } else if (row_skin(q->image)) {
         ++s->row_skins;
     } else {
         s->cap = *q;
         ++s->caps;
+        see_neighbors(s);
     }
 }
 
@@ -286,7 +307,7 @@ static void check_match_wipe(void)
     MoTechImage whoosh[MENU_SWEEP_SOLID];
     for (int i = 0; i < MENU_SWEEP_SOLID; ++i) {
         char key[16];
-        (void)snprintf(key, sizeof key, "whoosh_%02d", i);
+        Test_Check(snprintf(key, sizeof key, "whoosh_%02d", i) > 0, "a sweep key is formatted");
         whoosh[i] = (MoTechImage){1, 1, whoosh_px[i]};
         Test_Check(UI_AssetsAddImage(g_assets, key, &whoosh[i]) == MOTECH_OK, "a sweep picture is held");
     }

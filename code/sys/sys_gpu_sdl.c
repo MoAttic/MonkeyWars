@@ -106,10 +106,18 @@ typedef struct {
 static RenderResources resources;
 static SDL_GPUTexture *default_white;
 static SDL_GPUTextureFormat depth_format;
-/* The texture uses, named once. */
+/* SDL's flags, each read here once. SDL writes them as (1u << 0), whose int shift count bugprone-signed-bitwise
+ * reads as a signed operand, so the check is off for these lines alone. */
+/* NOLINTBEGIN(bugprone-signed-bitwise) */
 static const SDL_GPUTextureUsageFlags color_usage = SDL_GPU_TEXTUREUSAGE_COLOR_TARGET;
 static const SDL_GPUTextureUsageFlags depth_usage = SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET;
 static const SDL_GPUTextureUsageFlags sampled_usage = SDL_GPU_TEXTUREUSAGE_SAMPLER;
+static const SDL_GPUBufferUsageFlags vertex_usage = SDL_GPU_BUFFERUSAGE_VERTEX;
+static const SDL_GPUBufferUsageFlags index_usage = SDL_GPU_BUFFERUSAGE_INDEX;
+static const SDL_GPUBufferUsageFlags storage_usage = SDL_GPU_BUFFERUSAGE_GRAPHICS_STORAGE_READ;
+static const SDL_GPUShaderFormat shader_format = SHADER_FORMAT;
+static const SDL_GPUShaderFormat spirv_format = SDL_GPU_SHADERFORMAT_SPIRV;
+/* NOLINTEND(bugprone-signed-bitwise) */
 static SDL_GPUBuffer *vertex_buffer;
 static SDL_GPUBuffer *index_buffer;
 static SDL_GPUTransferBuffer *vertex_transfer;
@@ -228,7 +236,7 @@ static SDL_GPUShader *create_shader(const unsigned char *bytes, size_t size, SDL
     const SDL_GPUShaderCreateInfo info = {.code_size = size,
                                           .code = bytes,
                                           .entrypoint = "main",
-                                          .format = SHADER_FORMAT,
+                                          .format = shader_format,
                                           .stage = stage,
                                           .num_uniform_buffers = uniforms,
                                           .num_samplers = samplers_count,
@@ -596,15 +604,38 @@ static bool copy_new_textures(const RenderResources *set, const R_Mesh *mesh, si
     return true;
 }
 
+/** An upload longer than this is a stall the player sees: three frames at 60 Hz. */
+static const uint64_t UPLOAD_SLOW_NS = (uint64_t)50 * 1000000u;
+
+/**
+ * Logs one line for a slow upload, so the next stall names itself.
+ *
+ * @param mesh The mesh whose textures went up.
+ * @param keep How many leading textures were on the GPU already.
+ * @param took_ns How long the upload took.
+ */
+static void upload_report(const R_Mesh *mesh, size_t keep, uint64_t took_ns) {
+    if (took_ns <= UPLOAD_SLOW_NS)
+        return;
+    uint64_t bytes = 0;
+    for (size_t i = keep; i < mesh->texture_count; ++i)
+        bytes += mip_chain_bytes(mesh->textures[i].width, mesh->textures[i].height);
+    char note[160];
+    if (snprintf(note, sizeof note, "video: slow upload: %zu textures, %llu bytes, %llu ms", mesh->texture_count - keep,
+                 (unsigned long long)bytes, (unsigned long long)(took_ns / 1000000u)) > 0)
+        Sys_Log(note);
+}
+
 static bool gpu_upload(const R_Mesh *mesh, size_t keep) {
     Sys_VideoStageSet("texture upload");
+    const uint64_t started_ns = Sys_Nanoseconds();
     bool ok = false;
     do {
         if (!device) {
             (void)Sys_VideoFail("set render resources before GPU initialization");
             break;
         }
-        if (keep > resources.texture_count) {
+        if (keep > resources.texture_count || keep > mesh->texture_count) {
             Sys_Log("video: kept textures are not in the current set");
             break;
         }
@@ -631,7 +662,7 @@ static bool gpu_upload(const R_Mesh *mesh, size_t keep) {
             }
             const SDL_GPUTextureCreateInfo info = {.type = SDL_GPU_TEXTURETYPE_2D,
                                                    .format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM,
-                                                   .usage = SDL_GPU_TEXTUREUSAGE_SAMPLER,
+                                                   .usage = sampled_usage,
                                                    .width = source->width,
                                                    .height = source->height,
                                                    .layer_count_or_depth = 1,
@@ -658,6 +689,7 @@ static bool gpu_upload(const R_Mesh *mesh, size_t keep) {
             for (size_t i = 0; i < keep; ++i)
                 old.textures[i] = NULL;
         release_resources(&old);
+        upload_report(mesh, keep, Sys_Nanoseconds() - started_ns);
         ok = true;
     } while (false);
     Sys_VideoStageSet("idle");
@@ -878,11 +910,12 @@ static SDL_GPUGraphicsPipeline *create_pipeline(FragVariant variant, bool depth_
     const uint64_t took_ns = Sys_Nanoseconds() - created_ns;
     pipeline_ns_total += took_ns;
     ++pipelines_made;
-    if (took_ns >= 250u * 1000000u) {
+    if (took_ns >= (uint64_t)250 * 1000000u) {
         char note[160];
-        (void)snprintf(note, sizeof note, "video: pipeline %u took %llu ms (total %llu ms)", pipelines_made,
-                       (unsigned long long)(took_ns / 1000000u), (unsigned long long)(pipeline_ns_total / 1000000u));
-        Sys_Log(note);
+        if (snprintf(note, sizeof note, "video: pipeline %u took %llu ms (total %llu ms)", pipelines_made,
+                     (unsigned long long)(took_ns / 1000000u),
+                     (unsigned long long)(pipeline_ns_total / 1000000u)) > 0)
+            Sys_Log(note);
     }
     return pipeline;
 }
@@ -932,7 +965,7 @@ static SDL_GPUGraphicsPipeline *get_pipeline(FragVariant variant, bool depth_tes
 static bool create_fixed_resources(void) {
     const SDL_GPUTextureCreateInfo white_info = {.type = SDL_GPU_TEXTURETYPE_2D,
                                                  .format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM,
-                                                 .usage = SDL_GPU_TEXTUREUSAGE_SAMPLER,
+                                                 .usage = sampled_usage,
                                                  .width = 1,
                                                  .height = 1,
                                                  .layer_count_or_depth = 1,
@@ -942,7 +975,7 @@ static bool create_fixed_resources(void) {
     if (!default_white)
         return Sys_VideoFail("create default white texture");
     const SDL_GPUBufferCreateInfo zero_info = {
-        .usage = SDL_GPU_BUFFERUSAGE_VERTEX | SDL_GPU_BUFFERUSAGE_GRAPHICS_STORAGE_READ, .size = RUN_ONCE_BYTES};
+        .usage = vertex_usage | storage_usage, .size = RUN_ONCE_BYTES};
     run_once_buffer = SDL_CreateGPUBuffer(device, &zero_info);
     if (!run_once_buffer)
         return Sys_VideoFail("create first run buffer");
@@ -1121,11 +1154,11 @@ static bool gpu_open(SDL_Window *win, bool headless, char *error, size_t size) {
     if (!max_edge)
         return Sys_VideoFail("read the GPU size limit");
     char limit[96];
-    (void)snprintf(limit, sizeof limit, "video: the GPU makes targets up to %u pixels a side", max_edge);
-    Sys_Log(limit);
+    if (snprintf(limit, sizeof limit, "video: the GPU makes targets up to %u pixels a side", max_edge) > 0)
+        Sys_Log(limit);
     /* An offscreen window has no presentation surface. Render and read back the same targets without asking the driver
      * for a swapchain. */
-    if (!driver || strcmp(driver, "offscreen")) {
+    if (!driver || strcmp(driver, "offscreen") != 0) {
         Sys_Log("video: claiming the window");
         if (!SDL_ClaimWindowForGPUDevice(device, window))
             return Sys_VideoFail("claim GPU window");
@@ -1134,7 +1167,7 @@ static bool gpu_open(SDL_Window *win, bool headless, char *error, size_t size) {
         (void)SDL_SetGPUAllowedFramesInFlight(device, 2);
     }
     depth_format = SDL_GPUTextureSupportsFormat(device, SDL_GPU_TEXTUREFORMAT_D32_FLOAT, SDL_GPU_TEXTURETYPE_2D,
-                                                SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET)
+                                                depth_usage)
                        ? SDL_GPU_TEXTUREFORMAT_D32_FLOAT
                        : SDL_GPU_TEXTUREFORMAT_D24_UNORM;
     vertex_shader = create_shader(triangle_vert, sizeof(triangle_vert), SDL_GPU_SHADERSTAGE_VERTEX, 1, 0, 1);
@@ -1238,8 +1271,8 @@ static bool upload_passes(SDL_GPUCommandBuffer *buffer, const R_Pass *passes, si
     const uint32_t total_index_bytes = (uint32_t)index_total;
     if (!total_vertex_bytes && !total_index_bytes)
         return true;
-    if (!grow_pair(&vertex_buffer, &vertex_transfer, &vertex_capacity, total_vertex_bytes, SDL_GPU_BUFFERUSAGE_VERTEX) ||
-        !grow_pair(&index_buffer, &index_transfer, &index_capacity, total_index_bytes, SDL_GPU_BUFFERUSAGE_INDEX))
+    if (!grow_pair(&vertex_buffer, &vertex_transfer, &vertex_capacity, total_vertex_bytes, vertex_usage) ||
+        !grow_pair(&index_buffer, &index_transfer, &index_capacity, total_index_bytes, index_usage))
         return false;
     unsigned char *vertices = SDL_MapGPUTransferBuffer(device, vertex_transfer, true);
     if (!vertices)
@@ -1299,7 +1332,7 @@ static bool upload_lighting(SDL_GPUCommandBuffer *buffer, const R_Pass *passes, 
         if (!passes[p].lit || !passes[p].has_mesh)
             continue;
         normal_lo[p] = (uint32_t)(normal_floats & 0xFFFFu);
-        normal_hi[p] = (uint32_t)(normal_floats >> 16);
+        normal_hi[p] = (uint32_t)(normal_floats >> 16u);
         normal_floats += (uint64_t)passes[p].mesh.vertex_count * 3u;
     }
     const uint64_t normal_bytes = normal_floats * sizeof(float);
@@ -1311,11 +1344,11 @@ static bool upload_lighting(SDL_GPUCommandBuffer *buffer, const R_Pass *passes, 
     const uint32_t normal_needed = normal_bytes > 64u ? (uint32_t)normal_bytes : 64u;
     const uint32_t light_needed = light_bytes > 64u ? (uint32_t)light_bytes : 64u;
     if (!grow_pair(&normal_buffer, &normal_transfer, &normal_capacity, normal_needed,
-                   SDL_GPU_BUFFERUSAGE_GRAPHICS_STORAGE_READ) ||
+                   storage_usage) ||
         !grow_pair(&light_buffer, &light_transfer, &light_capacity, light_needed,
-                   SDL_GPU_BUFFERUSAGE_GRAPHICS_STORAGE_READ) ||
+                   storage_usage) ||
         !grow_pair(&tile_buffer, &tile_transfer, &tile_capacity, tile_bytes > 64u ? (uint32_t)tile_bytes : 64u,
-                   SDL_GPU_BUFFERUSAGE_GRAPHICS_STORAGE_READ))
+                   storage_usage))
         return false;
     if (!normal_bytes && !light_bytes && !tile_bytes)
         return true;
@@ -1630,7 +1663,7 @@ static bool gpu_draw(const R_CommandList *commands) {
                 pass = NULL;
             }
             group_end = p + 1;
-            while (group_end < set_end && (passes[group_end].clear_flags & R_CLEAR_ALL) == 0)
+            while (group_end < set_end && (passes[group_end].clear_flags & (uint32_t)R_CLEAR_ALL) == 0)
                 ++group_end;
             bound_pipeline = NULL;
             bound_texture = NULL;
@@ -1771,7 +1804,7 @@ static bool gpu_draw(const R_CommandList *commands) {
                                       camera[2],
                                       (float)additive_fog,
                                       (float)(lights_used & 0xFFFFu),
-                                      (float)(lights_used >> 16),
+                                      (float)(lights_used >> 16u),
                                       0.0f,
                                       0.0f,
                                       (float)p_desc->fog.mix,
@@ -1791,7 +1824,7 @@ static bool gpu_draw(const R_CommandList *commands) {
                 }
                 /* A batch that repeats the last one's uniforms, pipeline, texture and sampler pushes and binds nothing,
                  * so a run of draws of one material costs the draw call alone. */
-                if (!have_uniforms || memcmp(bound_uniforms, uniforms, sizeof(uniforms)) != 0) {
+                if (!have_uniforms || memcmp((const unsigned char *)bound_uniforms, (const unsigned char *)uniforms, sizeof(uniforms)) != 0) {
                     SDL_PushGPUFragmentUniformData(buffer, 0, uniforms, sizeof(uniforms));
                     ++frame_counts.uniform_pushes;
                     memcpy(bound_uniforms, uniforms, sizeof(uniforms));
@@ -1901,15 +1934,15 @@ static bool gpu_draw(const R_CommandList *commands) {
     video_window_log(end_ns);
     /* A frame that takes over a second names the stage that took it, so a driver that compiles or stalls inside one
      * call is told from a frame that is only large. */
-    if (end_ns - start_ns >= 1000u * 1000000u) {
+    if (end_ns - start_ns >= (uint64_t)1000 * 1000000u) {
         char note[256];
-        (void)snprintf(note, sizeof note,
-                       "video: slow frame %llu ms: ring wait %llu, encode %llu, submit %llu, %zu passes, %ux%u",
-                       (unsigned long long)((end_ns - start_ns) / 1000000u),
-                       (unsigned long long)((waited_ns - start_ns) / 1000000u),
-                       (unsigned long long)((encoded_ns - targets_ns) / 1000000u),
-                       (unsigned long long)((end_ns - encoded_ns) / 1000000u), pass_count, width, height);
-        Sys_Log(note);
+        if (snprintf(note, sizeof note,
+                     "video: slow frame %llu ms: ring wait %llu, encode %llu, submit %llu, %zu passes, %ux%u",
+                     (unsigned long long)((end_ns - start_ns) / 1000000u),
+                     (unsigned long long)((waited_ns - start_ns) / 1000000u),
+                     (unsigned long long)((encoded_ns - targets_ns) / 1000000u),
+                     (unsigned long long)((end_ns - encoded_ns) / 1000000u), pass_count, width, height) > 0)
+            Sys_Log(note);
     }
     return true;
 }
@@ -2106,7 +2139,7 @@ static bool gpu_info(Sys_GpuInfo *out) {
         return false;
     *out = (Sys_GpuInfo){.max_texture = device ? max_edge : 0u};
     const char *driver = device ? SDL_GetGPUDeviceDriver(device) : NULL;
-    (void)snprintf(out->renderer, sizeof(out->renderer), "%s", driver ? driver : "");
+    SDL_strlcpy(out->renderer, driver ? driver : "", sizeof(out->renderer));
     return true;
 }
 
@@ -2133,11 +2166,12 @@ static bool gpu_select(const char *renderer, const char *adapter, char *error, s
     (void)adapter; /* SDL_GPU 3.2 takes no adapter, so the caller checks the opened device against it. */
     if (!strcmp(renderer, "auto")) {
         selected_driver[0] = '\0';
-    } else if (SHADER_FORMAT == SDL_GPU_SHADERFORMAT_SPIRV &&
+    } else if (shader_format == spirv_format &&
                (!strcmp(renderer, "vulkan") || !strcmp(renderer, "software"))) {
-        (void)snprintf(selected_driver, sizeof selected_driver, "vulkan");
+        SDL_strlcpy(selected_driver, "vulkan", sizeof selected_driver);
     } else {
-        (void)snprintf(error, size, "the %s renderer does not exist in the SDL_GPU backend of this build", renderer);
+        if (snprintf(error, size, "the %s renderer does not exist in the SDL_GPU backend of this build", renderer) < 0)
+            error[0] = '\0';
         return false;
     }
     return true;

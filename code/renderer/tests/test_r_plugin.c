@@ -317,6 +317,46 @@ static void nine_slice_linear(const MoTechRendererApi *api) {
 }
 
 /**
+ * A frame registers each image once, however its draws alternate, and the next frame reads the pixels again: a freed
+ * picture can come back at the same address with other pixels.
+ *
+ * @param api The renderer table.
+ */
+static void frame_images(const MoTechRendererApi *api) {
+    enum { MANY = 70 }; /* past what one frame remembers */
+    static uint8_t texels[MANY + 2][4];
+    static MoTechImage images[MANY + 2];
+    static uint8_t round; /* each run draws pixels the registry has not seen */
+    ++round;
+    for (int i = 0; i < MANY + 2; ++i) {
+        const uint8_t pixel[4] = {(uint8_t)i, round, 77, 255};
+        memcpy(texels[i], pixel, sizeof pixel);
+        images[i] = (MoTechImage){1, 1, texels[i]};
+    }
+    const MoTechQuad a = {{0, 0, 1, 1}, {0, 0, 0, 0}, &images[0], {255, 255, 255, 255}};
+    const MoTechQuad b = {{1, 0, 1, 1}, {0, 0, 0, 0}, &images[1], {255, 255, 255, 255}};
+    const size_t before = R_RegistryTextureCount();
+    Test_Check(api->begin_frame(api->self, TARGET, TARGET) == MOTECH_OK && api->draw_quad(api->self, &a) == MOTECH_OK &&
+                   api->draw_quad(api->self, &b) == MOTECH_OK,
+               "two images are drawn");
+    texels[0][2] = 78;
+    Test_Check(api->draw_quad(api->self, &a) == MOTECH_OK && api->draw_quad(api->self, &b) == MOTECH_OK,
+               "and drawn again in turn");
+    Test_Check(R_RegistryTextureCount() == before + 2, "alternating images register each once a frame");
+    Test_Check(api->end_frame(api->self) == MOTECH_OK && api->begin_frame(api->self, TARGET, TARGET) == MOTECH_OK &&
+                   api->draw_quad(api->self, &a) == MOTECH_OK,
+               "the next frame draws the first image");
+    Test_Check(R_RegistryTextureCount() == before + 3, "new pixels at the same address are seen in the next frame");
+    for (int i = 2; i < MANY + 2; ++i) {
+        const MoTechQuad quad = {{0, 0, 1, 1}, {0, 0, 0, 0}, &images[i], {255, 255, 255, 255}};
+        Test_Check(api->draw_quad(api->self, &quad) == MOTECH_OK && api->draw_quad(api->self, &quad) == MOTECH_OK,
+                   "more images than a frame remembers all draw");
+    }
+    Test_Check(R_RegistryTextureCount() == before + 3 + MANY && api->end_frame(api->self) == MOTECH_OK,
+               "each of them registers once");
+}
+
+/**
  * Runs every contract check against one binding of the plugin.
  *
  * @param smp True to draw on the render thread.
@@ -425,6 +465,7 @@ static void run(bool smp) {
     /* The panel geometry is recorded the same way on either binding, so one of them covers it. */
     if (!smp)
         nine_slice_linear(api);
+    frame_images(api);
 
     R_PluginShutdown();
     Test_Check(atomic_load(&rendered) > before && atomic_load(&presented) >= 1 && atomic_load(&uploads) >= 1,

@@ -40,6 +40,8 @@
 
 /** Clip depth every 2D draw uses. Depth test and write are off, so the value only has to be inside 0..1. */
 #define R_PLUGIN_DEPTH 0.0f
+/** The images one frame remembers: a menu page alternates a handful of fonts, sheets and pictures. */
+#define R_PLUGIN_FRAME_IMAGES 64
 
 /** The fewest and the most lines a fixed render resolution takes. */
 #define R_PLUGIN_LINES_MIN 120u
@@ -58,6 +60,14 @@ typedef struct PictureSettings {
     bool fxaa;        /* the composite smooths the edges of the world picture */
     bool vi_blur;     /* a picture of another size than the window is filtered smooth */
 } PictureSettings;
+
+/** An image a frame registered. A draw of the same pixels at the same size needs no second hash of them. */
+typedef struct {
+    const uint8_t *rgba;
+    uint32_t width, height;
+    uint64_t epoch;
+    R_TextureHandle handle;
+} FrameImage;
 
 /** The recording of the frame in flight and the platform it is drawn on. */
 static struct {
@@ -84,10 +94,8 @@ static struct {
     R_Viewport batch_viewport;
     R_Scissor batch_scissor;
     bool batch_active;
-    const uint8_t *last_tex_rgba;
-    uint32_t last_tex_w, last_tex_h;
-    uint64_t last_tex_epoch;
-    R_TextureHandle last_tex_handle;
+    FrameImage images[R_PLUGIN_FRAME_IMAGES]; /* the images the recording frame registered */
+    size_t image_count, image_next;           /* entries held, and the one a full table gives up next */
     R_Pass *passes;
     size_t pass_count, pass_capacity;
     R_CommandList native[2]; /* the recorded passes joined, the ones under the 2D draws and the overlays */
@@ -116,7 +124,8 @@ static int fail(int status, const char *message) {
     if (host && host->log)
         host->log(host, MOTECH_LOG_ERROR, message);
     else
-        (void)fprintf(stderr, "renderer: %s\n", message);
+        if (fprintf(stderr, "renderer: %s\n", message) < 0)
+            return status; /* nothing is left to report a lost report on */
     return status;
 }
 
@@ -153,7 +162,8 @@ static void drop_recording(void) {
     frame.batch_vertex_count = 0;
     frame.batch_index_count = 0;
     frame.batch_active = false;
-    frame.last_tex_rgba = nullptr;
+    frame.image_count = 0; /* never kept past the frame: a freed picture can come back at its address */
+    frame.image_next = 0;
     frame.pass_count = 0;
     frame.native_joined = false;
     frame.replayable = false;
@@ -169,7 +179,8 @@ static void drop_draws(void) {
     frame.batch_vertex_count = 0;
     frame.batch_index_count = 0;
     frame.batch_active = false;
-    frame.last_tex_rgba = nullptr;
+    frame.image_count = 0;
+    frame.image_next = 0;
 }
 
 /**
@@ -192,6 +203,21 @@ static int bind_platform(const R_HostSys *sys, bool smp) {
 }
 
 /**
+ * Writes why a switch is refused.
+ *
+ * @param error Receives the text.
+ * @param capacity Size of the error buffer.
+ * @param status MoTechStatus code of the refusal.
+ * @param why What was refused and why.
+ * @return status, or MOTECH_ERR_IO when the text could not be written.
+ */
+static int refuse_switch(char *error, size_t capacity, int status, const char *why) {
+    if (snprintf(error, capacity, "%s", why) < 0)
+        return MOTECH_ERR_IO;
+    return status;
+}
+
+/**
  * Drains the render thread, then switches between drawing inline and drawing on the render thread. Nothing is in flight
  * when the switch happens, and a render thread that does not start is refused, never replaced by inline drawing.
  *
@@ -201,10 +227,8 @@ static int bind_platform(const R_HostSys *sys, bool smp) {
  * @return MOTECH_OK, MOTECH_ERR_INVALID inside a frame, or MOTECH_ERR_IO when the render thread did not start.
  */
 int R_PluginSetSmp(bool smp, char *error, size_t capacity) {
-    if (frame.in_frame) {
-        (void)snprintf(error, capacity, "a frame is being recorded");
-        return MOTECH_ERR_INVALID;
-    }
+    if (frame.in_frame)
+        return refuse_switch(error, capacity, MOTECH_ERR_INVALID, "a frame is being recorded");
     if (!frame.bound || frame.smp == smp)
         return MOTECH_OK; /* an unbound plugin reads r_smp at its first frame */
     R_SmpDrain();
@@ -213,8 +237,7 @@ int R_PluginSetSmp(bool smp, char *error, size_t capacity) {
         /* The thread did not start: the table is the raw one again, so drawing stays inline and says so. */
         frame.sys = table;
         frame.smp = false;
-        (void)snprintf(error, capacity, "the render thread did not start");
-        return MOTECH_ERR_IO;
+        return refuse_switch(error, capacity, MOTECH_ERR_IO, "the render thread did not start");
     }
     frame.sys = table;
     frame.smp = smp;
@@ -285,7 +308,7 @@ void R_PluginShutdown(void) {
     R_Free(&frame.native[1]);
     R_FramePacketFree(&frame.packet);
     if (frame.smp)
-        (void)R_SmpSys(frame.sys, false);
+        frame.sys = R_SmpSys(frame.sys, false);
     frame = (typeof(frame)){0};
 }
 
@@ -346,6 +369,34 @@ static void put_vertex(R_Vertex *vertex, const float at[2], const float uv[2], M
 }
 
 /**
+ * Gives the texture of an image, hashing its pixels only the first time a frame draws it.
+ *
+ * @param image Image with pixels and a size.
+ * @return The texture, or R_TEXTURE_NONE when the registry refused the image.
+ */
+static R_TextureHandle texture_for(const MoTechImage *image) {
+    const uint64_t epoch = R_RegistryEpoch();
+    for (size_t i = 0; i < frame.image_count; ++i) {
+        const FrameImage *held = &frame.images[i];
+        if (held->rgba == image->rgba && held->width == image->width && held->height == image->height &&
+            held->epoch == epoch)
+            return held->handle;
+    }
+    const R_TextureHandle texture = R_RegisterTexture(image->width, image->height, image->rgba);
+    if (texture == R_TEXTURE_NONE)
+        return texture;
+    size_t at = frame.image_count;
+    if (at < R_PLUGIN_FRAME_IMAGES) {
+        ++frame.image_count;
+    } else {
+        at = frame.image_next;
+        frame.image_next = (at + 1) % R_PLUGIN_FRAME_IMAGES;
+    }
+    frame.images[at] = (FrameImage){image->rgba, image->width, image->height, epoch, texture};
+    return texture;
+}
+
+/**
  * Registers the material of a 2D draw: no depth, straight alpha, clamped linear sampling.
  *
  * @param image Image to sample, or nullptr for a flat fill.
@@ -357,20 +408,9 @@ static int material_for(const MoTechImage *image, R_MaterialHandle *material) {
     if (image) {
         if (!image->rgba || image->width == 0 || image->height == 0)
             return fail(MOTECH_ERR_INVALID, "image has no pixels or no size");
-        const uint64_t epoch = R_RegistryEpoch();
-        if (frame.last_tex_rgba == image->rgba && frame.last_tex_w == image->width &&
-            frame.last_tex_h == image->height && frame.last_tex_epoch == epoch) {
-            texture = frame.last_tex_handle;
-        } else {
-            texture = R_RegisterTexture(image->width, image->height, image->rgba);
-            if (texture == R_TEXTURE_NONE)
-                return fail(MOTECH_ERR_NOMEM, "the texture registry refused the image");
-            frame.last_tex_rgba = image->rgba;
-            frame.last_tex_w = image->width;
-            frame.last_tex_h = image->height;
-            frame.last_tex_epoch = epoch;
-            frame.last_tex_handle = texture;
-        }
+        texture = texture_for(image);
+        if (texture == R_TEXTURE_NONE)
+            return fail(MOTECH_ERR_NOMEM, "the texture registry refused the image");
     }
     R_MaterialSpec def = R_MaterialDefault(texture);
     def.state.depth_test = false;

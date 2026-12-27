@@ -70,21 +70,41 @@ void fake_destroy(SDL_Semaphore *semaphore) {
     real_destroy(semaphore);
 }
 
-/* One wake with no signal, as soon as the millisecond clock has moved on. */
-static bool wake_early;
+/* While a timed wait is tested both clocks read this number, and a wait moves it on and returns at
+ * once. The first wait ends early with no signal, just past a millisecond boundary. The later ones
+ * run out their time. */
+static struct {
+    bool on;
+    uint64_t now_ns;
+    int waits;
+} fake_clock;
+
+uint64_t real_ticks_ns(void) __asm__("__real_SDL_GetTicksNS");
+uint64_t fake_ticks_ns(void) __asm__("__wrap_SDL_GetTicksNS");
+uint64_t fake_ticks_ns(void) {
+    return fake_clock.on ? fake_clock.now_ns : real_ticks_ns();
+}
+
+uint64_t real_ticks_ms(void) __asm__("__real_SDL_GetTicks");
+uint64_t fake_ticks_ms(void) __asm__("__wrap_SDL_GetTicks");
+uint64_t fake_ticks_ms(void) {
+    return fake_clock.on ? fake_clock.now_ns / 1000000u : real_ticks_ms();
+}
 
 bool real_wait(SDL_Condition *cond, SDL_Mutex *mutex,
                Sint32 milliseconds) __asm__("__real_SDL_WaitConditionTimeout");
 bool fake_wait(SDL_Condition *cond, SDL_Mutex *mutex,
                Sint32 milliseconds) __asm__("__wrap_SDL_WaitConditionTimeout");
 bool fake_wait(SDL_Condition *cond, SDL_Mutex *mutex, Sint32 milliseconds) {
-    if (!wake_early)
+    if (!fake_clock.on)
         return real_wait(cond, mutex, milliseconds);
-    wake_early = false;
-    const uint64_t entered = SDL_GetTicks();
-    while (SDL_GetTicks() == entered) {
+    check(milliseconds > 0, "a timed wait has a time");
+    if (fake_clock.waits++ == 0) {
+        fake_clock.now_ns += 200000u;
+        return true;
     }
-    return true;
+    fake_clock.now_ns += (uint64_t)milliseconds * 1000000u;
+    return false;
 }
 
 static int engine_marker, other_marker, host_marker;
@@ -230,13 +250,14 @@ static void thread_edges(void) {
     check(!Sys_FenceWaitFor(&fence, 1, 0), "a zero wait times out");
     /* Start a wait just short of a millisecond boundary and wake it just past the boundary, as a
      * signal of a lower value does. A millisecond clock then calls the whole time spent. */
-    uint64_t start;
-    do
-        start = Sys_ThreadClock();
-    while (start % 1000000u < 900000u);
-    wake_early = true;
+    const uint64_t start = UINT64_C(5900000);
+    fake_clock.now_ns = start;
+    fake_clock.waits = 0;
+    fake_clock.on = true;
     check(!Sys_FenceWaitFor(&fence, 1, 1), "an unsignalled wait times out");
-    check(Sys_ThreadClock() - start >= 1000000u, "an early wake does not shorten a timed wait");
+    check(Sys_ThreadClock() - start >= 1000000u && fake_clock.waits == 2,
+          "an early wake does not shorten a timed wait");
+    fake_clock.on = false;
     Sys_FenceClose(&fence);
 }
 

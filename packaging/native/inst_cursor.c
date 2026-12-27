@@ -11,6 +11,10 @@ extern const uint8_t inst_cursor_normal_data[];
 extern const size_t inst_cursor_normal_size;
 extern const uint8_t inst_cursor_hover_data[];
 extern const size_t inst_cursor_hover_size;
+extern const uint8_t inst_cursor_tekbow_normal_data[];
+extern const size_t inst_cursor_tekbow_normal_size;
+extern const uint8_t inst_cursor_tekbow_hover_data[];
+extern const size_t inst_cursor_tekbow_hover_size;
 
 /** One embedded file and the name it takes in the pack. */
 typedef struct {
@@ -34,6 +38,8 @@ int inst_cursor_export(const char *stage, InstWriteFile write)
     static const CursorFile files[INST_CURSOR_FILES] = {
         {INST_IMAGES_UI_DIR "/cursor.png", inst_cursor_normal_data, &inst_cursor_normal_size},
         {INST_IMAGES_UI_DIR "/cursor_hover.png", inst_cursor_hover_data, &inst_cursor_hover_size},
+        {INST_IMAGES_UI_DIR "/cursor_tekbow.png", inst_cursor_tekbow_normal_data, &inst_cursor_tekbow_normal_size},
+        {INST_IMAGES_UI_DIR "/cursor_tekbow_hover.png", inst_cursor_tekbow_hover_data, &inst_cursor_tekbow_hover_size},
     };
     char path[4096];
     if (!stage || !write) {

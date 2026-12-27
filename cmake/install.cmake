@@ -178,9 +178,10 @@ foreach(steel atlas_json:data/ui/buttons/atlas.json atlas_png:textures/ui/button
         VERBATIM)
     list(APPEND steel_embedded "${steel_c}")
 endforeach()
-# The two menu cursor pictures the pack export writes to textures/ui, one generated unit each.
+# The four menu cursor pictures the pack export writes to textures/ui, one generated unit each.
 set(cursor_embedded "")
-foreach(cursor normal:textures/ui/cursor.png hover:textures/ui/cursor_hover.png)
+foreach(cursor normal:textures/ui/cursor.png hover:textures/ui/cursor_hover.png
+        tekbow_normal:textures/ui/cursor_tekbow.png tekbow_hover:textures/ui/cursor_tekbow_hover.png)
     string(REPLACE ":" ";" cursor_parts "${cursor}")
     list(GET cursor_parts 0 cursor_symbol)
     list(GET cursor_parts 1 cursor_file)

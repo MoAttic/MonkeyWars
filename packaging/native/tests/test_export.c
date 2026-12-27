@@ -1124,10 +1124,11 @@ static void synthetic_ui(void)
     capture_reset();
 }
 
-/** Both menu cursor pictures are emitted at their pack paths and read back as 128 by 128 RGBA PNG files. */
+/** Every menu cursor picture is emitted at their pack paths and read back as 128 by 128 RGBA PNG files. */
 static void cursor_export(void)
 {
-    static const char *const paths[] = {"/textures/ui/cursor.png", "/textures/ui/cursor_hover.png"};
+    static const char *const paths[] = {"/textures/ui/cursor.png", "/textures/ui/cursor_hover.png",
+                                        "/textures/ui/cursor_tekbow.png", "/textures/ui/cursor_tekbow_hover.png"};
     (void)mkdir("export_work", 0755);
     capture_reset();
     Test_Check(!inst_cursor_export("export_work", capture_write), "the cursor export");
@@ -1141,9 +1142,13 @@ static void cursor_export(void)
                    "the cursor picture reads back as a 128 by 128 RGBA PNG");
         inst_png_free(&png);
     }
-    const CapturedFile *normal = capture_find(paths[0]), *hover = capture_find(paths[1]);
-    Test_Check(normal && hover && (normal->size != hover->size || memcmp(normal->bytes, hover->bytes, normal->size)),
-               "the hover picture is its own file");
+    for (size_t i = 0; i < sizeof paths / sizeof paths[0]; ++i) {
+        for (size_t j = i + 1; j < sizeof paths / sizeof paths[0]; ++j) {
+            const CapturedFile *a = capture_find(paths[i]), *b = capture_find(paths[j]);
+            Test_Check(a && b && (a->size != b->size || memcmp(a->bytes, b->bytes, a->size)),
+                       "every cursor picture is its own file");
+        }
+    }
     Test_Check(inst_cursor_export("export_work", capture_write) == -1 && errno == EEXIST,
                "a second cursor export is refused");
     Test_Check(inst_cursor_export(nullptr, capture_write) == -1 && errno == EINVAL, "no staging folder is refused");

@@ -6,8 +6,9 @@ The menu draws from PNG files that it reads through the VFS.
 
 This directory holds the committed menu art:
 
-- `textures/ui/`: the skins of the shared theme (`code/ui/mwui_theme.c`) and the menu cursors `cursor.png` and
-  `cursor_hover.png`. A skin has the pixel size the theme table names. A cursor is 128 by 128 pixels with its tip at 8, 8 and is filtered
+- `textures/ui/`: the skins of the shared theme (`code/ui/mwui_theme.c`) and the menu cursors: the plasma
+  sight chevron `cursor.png` and `cursor_hover.png` and the Tek Bow broadhead `cursor_tekbow.png` and
+  `cursor_tekbow_hover.png`. A skin has the pixel size the theme table names. A cursor is 128 by 128 pixels with its tip at 8, 8 and is filtered
   down to the size on screen. A file of another size is refused at load.
 - `models/mystic_qmark.glb` and `textures/ui/mystic_qmark.png`: the question mark that turns over the chain of the pack
   arenas, the house's own model, 300 units tall with Z up. The program carries both (`../builtin_art.h`), so no pack

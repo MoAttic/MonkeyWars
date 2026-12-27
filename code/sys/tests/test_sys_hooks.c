@@ -312,7 +312,7 @@ static int shown_side(void) {
 static void test_menu_cursor(void) {
     MoTechVfs *vfs = motech_vfs_create();
     MoTechCvarRegistry *cvars = motech_cvar_registry_create();
-    check(vfs && cvars && motech_cvar_register(cvars, UI_CURSOR_CVAR, "1", 0), "the cursor fixtures");
+    check(vfs && cvars && motech_cvar_register(cvars, UI_CURSOR_CVAR, "0", 0), "the cursor fixtures");
     if (!vfs || !cvars)
         return;
     motech_vfs_set_fs(vfs, motech_fs_host());
@@ -356,10 +356,10 @@ static void test_menu_cursor(void) {
     desk.y = 200.0f;
     poll_once();
 
-    check(motech_cvar_set(cvars, UI_CURSOR_CVAR, "0") == MOTECH_OK, "ui_menuCursor off");
+    check(motech_cvar_set(cvars, UI_CURSOR_CVAR, "2") == MOTECH_OK, "ui_menuCursor off");
     poll_once();
     check(system_cursor && shown_side() == 0, "with ui_menuCursor off the system cursor shows");
-    check(motech_cvar_set(cvars, UI_CURSOR_CVAR, "1") == MOTECH_OK, "ui_menuCursor on");
+    check(motech_cvar_set(cvars, UI_CURSOR_CVAR, "0") == MOTECH_OK, "ui_menuCursor on");
 
     desk.x = 5.0f;
     poll_once();

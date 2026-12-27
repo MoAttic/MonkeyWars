@@ -245,10 +245,10 @@ static void check_cursor_unloaded(MoTechVfs *empty)
     UI_CursorUnload();
     UI_CursorUnload();
     bool reloaded = true;
-    Test_Check(UI_CursorSync(&reloaded) == MOTECH_ERR_CONTRACT && !reloaded && UI_CursorImages() == nullptr,
+    Test_Check(UI_CursorSync(&reloaded) == MOTECH_ERR_CONTRACT && !reloaded && UI_CursorImages(UI_CURSOR_PLASMA) == nullptr,
                "nothing is loaded");
     Test_Check(UI_CursorLoad(nullptr) == MOTECH_ERR_INVALID, "no VFS is refused");
-    Test_Check(UI_CursorLoad(empty) == MOTECH_ERR_NOT_FOUND && UI_CursorImages() == nullptr,
+    Test_Check(UI_CursorLoad(empty) == MOTECH_ERR_NOT_FOUND && UI_CursorImages(UI_CURSOR_PLASMA) == nullptr,
                "an empty pack has no cursor and there is no default");
     UI_CursorPointerSet(NAN, NAN, false, false);
     Test_Check(UI_CursorApply(NAN, true) == MOTECH_OK, "an absent pointer is checked before anything");
@@ -309,9 +309,9 @@ static void check_cursor(void)
 
     MoTechCvarRegistry *bare = motech_cvar_registry_create();
     MoTechCvarRegistry *cvars = motech_cvar_registry_create();
-    Test_Check(bare && cvars && motech_cvar_register(cvars, UI_CURSOR_CVAR, "1", 0), "the registries");
+    Test_Check(bare && cvars && motech_cvar_register(cvars, UI_CURSOR_CVAR, "0", 0), "the registries");
     Test_Check(UI_CursorLoad(vfs) == MOTECH_OK, "the shipped images load");
-    Test_Check(UI_CursorLoad(empty) == MOTECH_ERR_NOT_FOUND && UI_CursorImages() != nullptr &&
+    Test_Check(UI_CursorLoad(empty) == MOTECH_ERR_NOT_FOUND && UI_CursorImages(UI_CURSOR_PLASMA) != nullptr &&
                    UI_CursorSync(nullptr) == MOTECH_OK,
                "a refused load keeps the images and their pack");
     UI_CursorBind(bare);

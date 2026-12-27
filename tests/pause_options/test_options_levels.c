@@ -41,6 +41,30 @@ static const OptRow *row_of(int owner, const char *cvar) {
 }
 
 /**
+ * The cursor style row starts on the plasma sight and steps through its three choices in order, and the cvar takes no other
+ * value.
+ * @param cvars The registered cvar table.
+ */
+static void check_cursor_row(MoTechCvarRegistry *cvars) {
+    static const char *const labels[] = {"PLASMA SIGHT CHEVRON", "TEK BOW BROADHEAD", "OFF"};
+    static const char *const values[] = {"0", "1", "2"};
+    const OptRow *cursor = row_of(20002, "ui_menuCursor");
+    const MoTechCvar *var = motech_cvar_find(cvars, "ui_menuCursor");
+    char text[OPT_VALUE_BYTES];
+    Test_Check(cursor && var && !strcmp(var->string, "0"), "the plasma sight is the default");
+    for (int i = 0; i < 4; ++i) {
+        Test_Check(!strcmp(var->string, values[i % 3]) &&
+                       Options_RowValue(cursor, text, sizeof text) == MOTECH_OK && !strcmp(text, labels[i % 3]),
+                   labels[i % 3]);
+        Test_Check(Options_RowAdjust(cursor, 1) == MOTECH_OK, "the cursor style steps on");
+    }
+    Test_Check(motech_cvar_set(cvars, "ui_menuCursor", "3") != MOTECH_OK &&
+                   motech_cvar_set(cvars, "ui_menuCursor", "-1") != MOTECH_OK,
+               "a value that is no style is refused");
+    Test_Check(motech_cvar_set(cvars, "ui_menuCursor", "0") == MOTECH_OK, "back to the default");
+}
+
+/**
  * Tells whether a caption names a touch control.
  * @param caption Row caption.
  * @return True when the word touch appears in any case.
@@ -176,10 +200,11 @@ int main(void) {
     Test_Check(Options_RowSetLevel(fog, 0.0f) == MOTECH_OK && Options_RowAdjust(fog, -1) == MOTECH_OK &&
                    Options_RowValue(fog, text, sizeof text) == MOTECH_OK && !strcmp(text, "VOLUMETRIC"),
                "a choice turns back past its first label");
-    const OptRow *cursor = row_of(20002, "ui_menuCursor");
-    Test_Check(cursor && Options_RowSetLevel(cursor, 1.0f) == MOTECH_OK && Options_RowAdjust(cursor, -1) == MOTECH_OK &&
-                   Options_RowValue(cursor, text, sizeof text) == MOTECH_OK && !strcmp(text, "OFF"),
+    const OptRow *fps = row_of(20002, "r_showFps");
+    Test_Check(fps && Options_RowSetLevel(fps, 1.0f) == MOTECH_OK && Options_RowAdjust(fps, -1) == MOTECH_OK &&
+                   Options_RowValue(fps, text, sizeof text) == MOTECH_OK && !strcmp(text, "OFF"),
                "a toggle turns back");
+    check_cursor_row(cvars);
     Test_Check(Options_RowSetLevel(scale, 0.0f) == MOTECH_OK && Options_RowAdjust(scale, -1) == MOTECH_OK &&
                    Options_RowLevel(scale) == 0.0f,
                "a slider stops at its floor on a reverse turn");

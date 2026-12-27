@@ -1,9 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
  * @file test_ui_cursor.c
- * @brief The menu cursor: both pack images are filtered down by area into hardware cursors sized by the picture on screen
- *        with the tip at a sixteenth of the side, hover swaps them, a mod layer and a pack generation change make them
- *        again and ui_menuCursor off gives SDL its default cursor back.
+ * @brief The menu cursor: the pack images of the ui_menuCursor style are filtered down by area into hardware cursors sized
+ *        by the picture on screen with the tip at a sixteenth of the side, hover swaps them, a style change, a mod layer
+ *        and a pack generation change make them again and the off style gives SDL its default cursor back.
  */
 #include <errno.h>
 #include <math.h>
@@ -84,7 +84,7 @@ static int side_of(double height)
 static void check_state(const TestMatrixSize *size, bool hovering)
 {
     static uint8_t want[ART_BYTES];
-    const MoTechCursorSet *set = UI_CursorImages();
+    const MoTechCursorSet *set = UI_CursorImages(UI_CURSOR_PLASMA);
     const int side = side_of(size->height);
     UI_CursorPointerSet(10.0f, 10.0f, true, false);
     UI_CursorPictureSet((float)size->height);
@@ -124,19 +124,42 @@ static void check_swaps(void)
     Test_Check(UI_CursorApply(DESIGN_H, false) == MOTECH_OK && fake_cursor_shown()->side == 32, "the next one is made");
 }
 
+/**
+ * Checks that SDL holds the filtered normal image of a style at 1080 lines.
+ * @param style The style with art.
+ * @return True when it does.
+ */
+static bool shows_style(UiCursorStyle style)
+{
+    static uint8_t want[ART_BYTES];
+    const MoTechCursorSet *set = UI_CursorImages(style);
+    const FakeCursor *shown = fake_cursor_shown();
+    return set && shown && shown->side == 80 && shown->hot_x == 5 && shown->hot_y == 5 &&
+           UI_CursorDownscale(&set->normal, 80, want) == MOTECH_OK && memcmp(shown->rgba, want, 80u * 80u * 4u) == 0;
+}
+
 /** ui_menuCursor, capture and an absent pointer give SDL its default cursor back. */
 static void check_toggle(MoTechCvarRegistry *cvars)
 {
     UI_CursorPointerSet(10.0f, 10.0f, true, false);
     UI_CursorPictureSet(1080.0f);
-    Test_Check(UI_CursorApply(DESIGN_H, false) == MOTECH_OK && fake_cursor_shown(), "the custom cursor is shown");
+    Test_Check(UI_CursorApply(DESIGN_H, false) == MOTECH_OK && shows_style(UI_CURSOR_PLASMA), "0 is the plasma sight");
+    const int before = fake_cursors.created;
+    Test_Check(motech_cvar_set(cvars, UI_CURSOR_CVAR, "1") == MOTECH_OK, "ui_menuCursor picks the Tek Bow");
+    Test_Check(UI_CursorApply(DESIGN_H, false) == MOTECH_OK && shows_style(UI_CURSOR_TEKBOW),
+               "the next frame shows the broadhead");
+    Test_Check(fake_cursors.created == before + 2 && fake_cursors.destroyed == before, "and frees the old pair");
+    Test_Check(motech_cvar_set(cvars, UI_CURSOR_CVAR, "3") == MOTECH_OK &&
+                   UI_CursorApply(DESIGN_H, false) == MOTECH_ERR_INVALID,
+               "a value that is no style is refused");
+    Test_Check(motech_cvar_set(cvars, UI_CURSOR_CVAR, "1") == MOTECH_OK, "back to the Tek Bow");
     const int created = fake_cursors.created;
-    Test_Check(motech_cvar_set(cvars, UI_CURSOR_CVAR, "0") == MOTECH_OK, "ui_menuCursor turns off");
+    Test_Check(motech_cvar_set(cvars, UI_CURSOR_CVAR, "2") == MOTECH_OK, "ui_menuCursor turns off");
     Test_Check(UI_CursorApply(DESIGN_H, true) == MOTECH_OK && !fake_cursor_shown(), "off leaves the system cursor");
     const int sets = fake_cursors.sets;
     Test_Check(UI_CursorApply(DESIGN_H, false) == MOTECH_OK && fake_cursors.sets == sets, "and sets it once");
     Test_Check(motech_cvar_set(cvars, UI_CURSOR_CVAR, "1") == MOTECH_OK, "ui_menuCursor turns on");
-    Test_Check(UI_CursorApply(DESIGN_H, false) == MOTECH_OK && fake_cursor_shown(), "on shows ours again");
+    Test_Check(UI_CursorApply(DESIGN_H, false) == MOTECH_OK && shows_style(UI_CURSOR_TEKBOW), "on shows ours again");
     UI_CursorPointerSet(10.0f, 10.0f, true, true);
     Test_Check(UI_CursorApply(DESIGN_H, false) == MOTECH_OK && !fake_cursor_shown(), "captured leaves the system cursor");
     UI_CursorPointerSet(10.0f, 10.0f, true, false);
@@ -144,6 +167,10 @@ static void check_toggle(MoTechCvarRegistry *cvars)
     UI_CursorPointerSet(10.0f, 10.0f, false, false);
     Test_Check(UI_CursorApply(DESIGN_H, false) == MOTECH_OK && !fake_cursor_shown(), "no pointer, the system cursor");
     Test_Check(fake_cursors.created == created, "no toggle makes a cursor again");
+    UI_CursorPointerSet(10.0f, 10.0f, true, false);
+    Test_Check(motech_cvar_set(cvars, UI_CURSOR_CVAR, "0") == MOTECH_OK &&
+                   UI_CursorApply(DESIGN_H, false) == MOTECH_OK && shows_style(UI_CURSOR_PLASMA),
+               "back to the plasma sight");
 }
 
 /** A pointer that is no finite number is no pointer, and a bad height or missing output is refused. */
@@ -201,7 +228,7 @@ static void check_mod(MoTechVfs *vfs)
     copy_texture("cursor_hover.png", file);
 
     static uint8_t before[ART_BYTES];
-    memcpy(before, UI_CursorImages()->normal.rgba, sizeof before);
+    memcpy(before, UI_CursorImages(UI_CURSOR_PLASMA)->normal.rgba, sizeof before);
     UI_CursorPointerSet(10.0f, 10.0f, true, false);
     UI_CursorPictureSet(1080.0f);
     bool reloaded = true;
@@ -211,7 +238,7 @@ static void check_mod(MoTechVfs *vfs)
 
     mount(vfs, mod);
     Test_Check(UI_CursorSync(&reloaded) == MOTECH_OK && reloaded, "a pack generation change reloads");
-    const MoTechCursorSet *set = UI_CursorImages();
+    const MoTechCursorSet *set = UI_CursorImages(UI_CURSOR_PLASMA);
     Test_Check(memcmp(set->normal.rgba, set->hover.rgba, ART_BYTES) == 0, "the mod layer overrides the normal image");
     Test_Check(memcmp(set->normal.rgba, before, ART_BYTES) != 0, "the image changed");
     Test_Check(!fake_cursor_shown() && fake_cursors.destroyed == created, "the old cursors are freed");
@@ -220,18 +247,18 @@ static void check_mod(MoTechVfs *vfs)
 
     mount(vfs, nullptr);
     Test_Check(UI_CursorSync(&reloaded) == MOTECH_OK && reloaded, "dropping the mod reloads");
-    Test_Check(memcmp(UI_CursorImages()->normal.rgba, before, ART_BYTES) == 0, "the base image is back");
+    Test_Check(memcmp(UI_CursorImages(UI_CURSOR_PLASMA)->normal.rgba, before, ART_BYTES) == 0, "the base image is back");
 
     FILE *out = fopen(file, "wb");
     Test_Check(out && fputs("not a png", out) >= 0 && fclose(out) == 0, "the broken file is written");
     mount(vfs, mod);
     Test_Check(UI_CursorSync(&reloaded) != MOTECH_OK && !reloaded, "a broken image is refused");
-    Test_Check(memcmp(UI_CursorImages()->normal.rgba, before, ART_BYTES) == 0, "the old image stays");
+    Test_Check(memcmp(UI_CursorImages(UI_CURSOR_PLASMA)->normal.rgba, before, ART_BYTES) == 0, "the old image stays");
     copy_texture("button.png", file);
     mount(vfs, mod);
     Test_Check(UI_CursorSync(&reloaded) == MOTECH_ERR_FORMAT && !reloaded, "an image of another size is refused");
     Test_Check(UI_CursorLoad(vfs) == MOTECH_ERR_FORMAT, "by a load too");
-    Test_Check(memcmp(UI_CursorImages()->normal.rgba, before, ART_BYTES) == 0, "and the old image stays");
+    Test_Check(memcmp(UI_CursorImages(UI_CURSOR_PLASMA)->normal.rgba, before, ART_BYTES) == 0, "and the old image stays");
 
     Test_Check(remove(file) == 0 && rmdir(dir) == 0 && rmdir(textures) == 0 && rmdir(mod) == 0,
                "the mod files are removed");
@@ -244,12 +271,13 @@ int main(void)
     motech_vfs_set_fs(vfs, motech_fs_host());
     mount(vfs, nullptr);
     MoTechCvarRegistry *cvars = motech_cvar_registry_create();
-    Test_Check(cvars && motech_cvar_register(cvars, UI_CURSOR_CVAR, "1", 0), "ui_menuCursor registers");
+    Test_Check(cvars && motech_cvar_register(cvars, UI_CURSOR_CVAR, "0", 0), "ui_menuCursor registers");
 
     check_downscale();
 
     /* No image yet and no registry: a present pointer is refused, an absent one is fine. */
-    Test_Check(UI_CursorImages() == nullptr, "nothing is loaded at first");
+    Test_Check(UI_CursorImages(UI_CURSOR_PLASMA) == nullptr && UI_CursorImages(UI_CURSOR_TEKBOW) == nullptr,
+               "nothing is loaded at first");
     Test_Check(UI_CursorSync(nullptr) == MOTECH_ERR_CONTRACT, "a sync before the load is refused");
     UI_CursorPointerSet(10.0f, 10.0f, false, false);
     Test_Check(UI_CursorApply(DESIGN_H, false) == MOTECH_OK, "no pointer, nothing to do");
@@ -258,13 +286,21 @@ int main(void)
     UI_CursorBind(cvars);
     Test_Check(UI_CursorApply(DESIGN_H, false) == MOTECH_ERR_CONTRACT, "an unloaded cursor is refused");
 
-    Test_Check(UI_CursorLoad(vfs) == MOTECH_OK, "both shipped images load");
-    const MoTechCursorSet *set = UI_CursorImages();
+    Test_Check(UI_CursorLoad(vfs) == MOTECH_OK, "every shipped image loads");
+    const MoTechCursorSet *set = UI_CursorImages(UI_CURSOR_PLASMA);
     Test_Check(set->normal.width == ART && set->normal.height == ART, "the normal image is 128x128");
     Test_Check(set->hover.width == ART && set->hover.height == ART, "the hover image is 128x128");
     Test_Check(memcmp(set->normal.rgba, set->hover.rgba, ART_BYTES) != 0, "the two states differ");
     const size_t tip = (8u * ART + 8u) * 4u + 3u;
     Test_Check(set->normal.rgba[tip] > 0 && set->hover.rgba[tip] > 0, "both tips are drawn at 8, 8");
+    const MoTechCursorSet *bow = UI_CursorImages(UI_CURSOR_TEKBOW);
+    Test_Check(bow && bow->normal.width == ART && bow->normal.height == ART && bow->hover.width == ART &&
+                   bow->hover.height == ART && bow->normal.rgba[tip] > 0 && bow->hover.rgba[tip] > 0,
+               "the Tek Bow pair is 128x128 with both tips at 8, 8");
+    Test_Check(memcmp(bow->normal.rgba, bow->hover.rgba, ART_BYTES) != 0 &&
+                   memcmp(bow->normal.rgba, set->normal.rgba, ART_BYTES) != 0,
+               "the styles and their states differ");
+    Test_Check(UI_CursorImages(UI_CURSOR_OFF) == nullptr, "off has no art");
 
     for (size_t i = 0; i < TEST_MATRIX_SIZE_COUNT; ++i) {
         check_state(&test_matrix_sizes[i], false);
@@ -282,7 +318,7 @@ int main(void)
     UI_CursorUnload();
     Test_Check(!fake_cursor_shown() && fake_cursors.destroyed == fake_cursors.created,
                "unload frees every cursor and leaves the system one");
-    Test_Check(UI_CursorImages() == nullptr, "unload empties the cursor");
+    Test_Check(UI_CursorImages(UI_CURSOR_PLASMA) == nullptr, "unload empties the cursor");
     motech_cvar_registry_destroy(cvars);
     motech_vfs_destroy(vfs);
     puts("ui_cursor: ok");

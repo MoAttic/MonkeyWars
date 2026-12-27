@@ -44,6 +44,8 @@ static const char *const k_shadow[] = {"OFF", "LOW", "MEDIUM", "HIGH", nullptr};
 static const char *const k_weapons[] = {"HIGH", "ORIGINAL", "LOW", nullptr};
 static const char *const k_latency[] = {"LOW", "BALANCED", "SAFE", nullptr};
 static const char *const k_latency_values[] = {"low", "balanced", "safe", nullptr};
+/* In the order of UiCursorStyle. */
+static const char *const k_cursor[] = {"PLASMA SIGHT CHEVRON", "TEK BOW BROADHEAD", "OFF", nullptr};
 /* Tab names of the Video (20002) and Game (20005) pages: port words, the cartridge has no tab strings. */
 static const char *const k_video_tabs[] = {"DISPLAY", "GRAPHICS", "HUD"};
 static const char *const k_game_tabs[] = {"GENERAL", "MULTIPLAYER", "N64 OPTIONS"};
@@ -93,7 +95,7 @@ static const OptPresetValue k_n64_preset[] = {
     {SYS_CVAR_SMP, "0"},
     {"r_showFps", "0"},
     {"r_hudCorners", "1"},
-    {"ui_menuCursor", "1"},
+    {"ui_menuCursor", "0"},
     {MOTECH_CVAR_S_VOLUME, S_MIXER_DEFAULT_VOLUME},
     {MOTECH_CVAR_S_SFXVOLUME, S_MIXER_DEFAULT_SFX_VOLUME},
     {MOTECH_CVAR_S_MUSICVOLUME, S_MIXER_DEFAULT_MUSIC_VOLUME},
@@ -221,7 +223,7 @@ static const OptRow k_video_rows[] = {
     /* Tab 2: HUD */
     SEC_TOGGLE(2, "SHOW FPS:", "r_showFps"),
     SEC_TOGGLE(2, "HUD STYLE:", "r_hudCorners"),
-    SEC_TOGGLE(2, "MENU POINTER:", "ui_menuCursor"),
+    SEC_CHOICE(2, "CURSOR STYLE:", "ui_menuCursor", k_cursor),
     BACK,
 };
 static const OptRow k_game_rows[] = {

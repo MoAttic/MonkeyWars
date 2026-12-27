@@ -9,23 +9,34 @@
 #include "motech/pack.h"
 
 /**
- * @module The menu mouse cursor: two pack images (normal and hover) filtered down to the size of the picture on screen and
- * shown as SDL hardware color cursors, with the system cursor left on whenever the ui_menuCursor cvar is off.
+ * @module The menu mouse cursor: two styles of two pack images (normal and hover), filtered down to the size of the picture
+ * on screen and shown as SDL hardware color cursors. The ui_menuCursor cvar picks the style or leaves the system cursor on.
  * Sys_PollInput binds the cvars and sets the pointer and the picture, and UI_Draw applies the cursor. The frame loop calls
  * both on one thread, so the module holds no lock.
  */
 
-/** The cvar that turns the custom cursor on. Off leaves the system cursor to the platform. */
+/** The cvar that picks the cursor style, a UiCursorStyle. */
 #define UI_CURSOR_CVAR "ui_menuCursor"
 
-/** The width and height of both cursor images. */
+/** The values of ui_menuCursor. The styles with art come first, and UI_CURSOR_OFF leaves the system cursor. */
+typedef enum UiCursorStyle {
+    UI_CURSOR_PLASMA = 0, /* plasma sight chevron, the default */
+    UI_CURSOR_TEKBOW,     /* Tek Bow broadhead */
+    UI_CURSOR_OFF
+} UiCursorStyle;
+
+/** The pack paths of the Tek Bow images. The plasma sight takes MoTech's MOTECH_CURSOR_PATH_NORMAL and _HOVER. */
+#define UI_CURSOR_TEKBOW_PATH_NORMAL "textures/ui/cursor_tekbow.png"
+#define UI_CURSOR_TEKBOW_PATH_HOVER "textures/ui/cursor_tekbow_hover.png"
+
+/** The width and height of every cursor image. */
 #define UI_CURSOR_ART_SIDE 128
 
 /**
- * Loads both cursor images.
- * @behavior Reads textures/ui/cursor.png and textures/ui/cursor_hover.png through the VFS, so a mod layer overrides them,
- *           and remembers the VFS and its pack generation. The tip of both images is a sixteenth of the side in from the
- *           top left corner.
+ * Loads the images of every style.
+ * @behavior Reads textures/ui/cursor.png, cursor_hover.png, cursor_tekbow.png and cursor_tekbow_hover.png through the VFS,
+ *           so a mod layer overrides them, and remembers the VFS and its pack generation. The tip of every image is a
+ *           sixteenth of the side in from the top left corner.
  * @invariant A missing or unreadable image is MOTECH_ERR_NOT_FOUND or MOTECH_ERR_FORMAT, as is an image of another size
  *            than UI_CURSOR_ART_SIDE square (MOTECH_ERR_FORMAT). A refused load changes nothing. There is no default
  *            image. A second call replaces the first.
@@ -34,7 +45,7 @@ int UI_CursorLoad(MoTechVfs *vfs);
 
 /**
  * Reloads the images when the pack generation changed.
- * @behavior Compares the generation of the VFS with the loaded one and loads both images again when they differ.
+ * @behavior Compares the generation of the VFS with the loaded one and loads every image again when they differ.
  *           Sets reloaded to true after a swap. reloaded may be nullptr.
  * @invariant Returns MOTECH_ERR_CONTRACT before UI_CursorLoad. A refused reload keeps the old images.
  */
@@ -88,21 +99,22 @@ int UI_CursorDownscale(const MoTechImage *source, int side, uint8_t *out);
 
 /**
  * Shows the cursor of the frame.
- * @behavior Sets the normal hardware cursor, or the hover one when hovering. Its side is 16 times
+ * @behavior Sets the normal hardware cursor of the ui_menuCursor style, or the hover one when hovering. Its side is 16 times
  *           motech_cursor_scale(picture height, design_h), at most UI_CURSOR_ART_SIDE, and its hotspot a sixteenth of the
- *           side. The SDL cursors are made again only when the side or the images change. An absent or captured pointer or
- *           ui_menuCursor off gives SDL its default cursor back. Whether a cursor is visible is the caller's of
+ *           side. The SDL cursors are made again only when the style, the side or the images change. An absent or captured
+ *           pointer or UI_CURSOR_OFF gives SDL its default cursor back. Whether a cursor is visible is the caller's of
  *           SDL_ShowCursor.
  * @invariant An absent pointer is MOTECH_OK before anything else is checked. Otherwise an unbound registry, a missing
- *            ui_menuCursor cvar or an unloaded cursor is MOTECH_ERR_CONTRACT, a picture or design height with no valid
- *            scale is MOTECH_ERR_INVALID, and a cursor SDL refuses is MOTECH_ERR_IO.
+ *            ui_menuCursor cvar or an unloaded cursor is MOTECH_ERR_CONTRACT, a value that is no UiCursorStyle and a picture
+ *            or design height with no valid scale are MOTECH_ERR_INVALID, and a cursor SDL refuses is MOTECH_ERR_IO.
  */
 int UI_CursorApply(float design_h, bool hovering);
 
 /**
- * The loaded images.
- * @return The set, or nullptr before UI_CursorLoad.
+ * The loaded images of one style.
+ * @param style A style with art.
+ * @return The set, or nullptr before UI_CursorLoad and for a style with no art.
  */
-const MoTechCursorSet *UI_CursorImages(void);
+const MoTechCursorSet *UI_CursorImages(UiCursorStyle style);
 
 #endif

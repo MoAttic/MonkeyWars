@@ -248,8 +248,10 @@ static void old_pk3_refused(const InstGame *game) {
          "a pack-5 pk3 is refused as older"},
         {"ragewars-us-rev1-pack-7 2026-12-23T00:00:00Z monkeywars 1.1.0", INST_ASSETS_OLDER,
          "a pack-7 pk3 is refused as older"},
-        {"ragewars-us-rev1-pack-8 2026-12-23T00:00:00Z monkeywars 1.1.0", INST_ASSETS_DAMAGED,
-         "a pack-8 pk3 passes the version and is checked for its media"},
+        {"ragewars-us-rev1-pack-8 2026-12-23T00:00:00Z monkeywars 1.1.0", INST_ASSETS_OLDER,
+         "a pack-8 pk3 is refused as older"},
+        {"ragewars-us-rev1-pack-9 2026-12-23T00:00:00Z monkeywars 1.1.0", INST_ASSETS_DAMAGED,
+         "a pack-9 pk3 passes the version and is checked for its media"},
     };
     static InstManifest manifest;
     char pk3[INST_PATH], text[1024], error[256];
@@ -277,8 +279,9 @@ static void media_pk3(const InstGame *game, const char *pk3, int format, const c
         "textures/ui/0000.png", "fonts/menu_font.png", "fonts/prompt_font.png", "fonts/hud_font.png",
         "data/ui/buttons/atlas.json", "data/ui_menu_font.bin", "data/ui_prompt_font.bin",
         "data/ui_hud_font_widths.bin", "textures/ui/focus_bar.png", "textures/ui/cursor.png",
-        "textures/ui/cursor_hover.png", "textures/ui/logo.png", "textures/ui/rock.png",
-        "textures/ui/rock_inset.png", "textures/ui/whoosh_00.png", "textures/world/index.txt",
+        "textures/ui/cursor_hover.png", "textures/ui/cursor_tekbow.png", "textures/ui/cursor_tekbow_hover.png",
+        "textures/ui/logo.png", "textures/ui/rock.png", "textures/ui/rock_inset.png",
+        "textures/ui/whoosh_00.png", "textures/world/index.txt",
         "levels/0000/level.json",
     };
     static InstManifest manifest;
@@ -308,14 +311,14 @@ static void older_pack_refused(const InstGame *real) {
     InstAssets a;
 
     Test_Check(!inst_assets_pack_kept(&game, user, game.dumps->id), "no pack is not kept");
-    media_pk3(&game, pk3, INST_FORMAT, "ragewars-us-rev1-pack-7 2026-12-23T00:00:00Z monkeywars 1.1.0");
-    Test_Check(inst_assets_check(&a, &game, user, NULL) == INST_ASSETS_OLDER,
-               "a pack-7 pack, whose cursors are 16 pixels, is stale");
-    Test_Check(!inst_assets_pack_kept(&game, user, game.dumps->id), "an older pack is extracted again");
     media_pk3(&game, pk3, INST_FORMAT, "ragewars-us-rev1-pack-8 2026-12-23T00:00:00Z monkeywars 1.1.0");
+    Test_Check(inst_assets_check(&a, &game, user, NULL) == INST_ASSETS_OLDER,
+               "a pack-8 pack, which has no Tek Bow cursor, is stale");
+    Test_Check(!inst_assets_pack_kept(&game, user, game.dumps->id), "an older pack is extracted again");
+    media_pk3(&game, pk3, INST_FORMAT, "ragewars-us-rev1-pack-9 2026-12-23T00:00:00Z monkeywars 1.1.0");
     Test_Check(inst_assets_check(&a, &game, user, NULL) == INST_ASSETS_OK, "the current pack is current");
     Test_Check(inst_assets_pack_kept(&game, user, game.dumps->id), "a current pack is kept");
-    media_pk3(&game, pk3, INST_FORMAT + 1, "ragewars-us-rev1-pack-9 2026-12-23T00:00:00Z monkeywars 9.0.0");
+    media_pk3(&game, pk3, INST_FORMAT + 1, "ragewars-us-rev1-pack-10 2026-12-23T00:00:00Z monkeywars 9.0.0");
     Test_Check(inst_assets_check(&a, &game, user, NULL) == INST_ASSETS_NEWER, "a newer format");
     Test_Check(inst_assets_pack_kept(&game, user, game.dumps->id), "a newer format is never extracted over");
     Test_Check(!remove(pk3), "drop the fallback pack");

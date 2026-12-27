@@ -327,10 +327,7 @@ static void test_particle_tables(void) {
     const R_ParticleLight *table = R_ParticleLightTable(&count);
     Test_Check(R_ParticleLightTable(NULL) == table, "the count is optional");
     check_table(table, count, R_ParticleLightFor);
-    table = R_PickupLightTable(&count);
-    Test_Check(R_PickupLightTable(NULL) == table, "the pickup count is optional");
-    check_table(table, count, R_PickupLight);
-    Test_Check(!R_ParticleLightFor(0u) && !R_PickupLight(0u), "type zero shines none");
+    Test_Check(!R_ParticleLightFor(0u), "type zero shines none");
 
     const unsigned *dark = R_ParticleLightDarkTable(&count);
     Test_Check(count > 0 && R_ParticleLightDarkTable(NULL) == dark, "the dark list");

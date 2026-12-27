@@ -135,7 +135,7 @@ static void lava_refuses_broken_geometry(void) {
 }
 
 static void particle_tables_out_of_range(void) {
-    Test_Check(!R_ParticleLightFor(UINT_MAX) && !R_PickupLight(UINT_MAX), "no type");
+    Test_Check(!R_ParticleLightFor(UINT_MAX), "no type");
     Test_Check(!R_WorldLightProfileFor(R_WORLD_LIGHT_KIND_COUNT) &&
                    !R_WorldLightProfileFor(UINT_MAX),
                "no kind");

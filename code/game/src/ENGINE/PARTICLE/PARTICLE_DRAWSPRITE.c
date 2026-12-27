@@ -1,3 +1,5 @@
+#include <math.h>
+
 #include "ANIM/ANIMATION_FRAME.H"
 #include "COMMON/GEOMETRY_BLEND_AND_INSTANCE_VIEWS.H"
 #include "COMMON/GAME_SESSION.H"
@@ -12,6 +14,7 @@
 #include "particle/PARTICLE_BUILDMATRIX.H"
 #include "PORT/GAME_FAIL.H"
 #include "qcommon/com_rng.h"
+#include "renderer/r_lights.h"
 #include "renderer/r_shots.h"
 
 struct Shared_AnimInfo;
@@ -32,6 +35,8 @@ Shared_ParticleInstance *Gsky_FindScreenMessage(GameplayCamera *);
 s32 Unicol_MoveActorWithCollision(Shared_ParticleInstance *, CVector3, void *);
 void *Map_ReserveEntries(s32);
 void Cache_UnlockResource(void *, void *);
+void Graphu64_ConvertMatrixToFloat(f32 *, PackedMatrixWords *);
+void Graphu64_ConvertMatrixToFixed(f32 *, PackedMatrixWords *);
 
 /* A drawn frame pick uses the sprite generator and never moves the match stream. */
 static inline s32 Particle_PickSpriteFrame(s32 count) {
@@ -100,6 +105,53 @@ f32 Particle_LifeRatio(f32 time, s32 life) {
     return time / (f32)life > 1.0f ? 1.0f : time / (f32)life;
 }
 
+/* Draws a bullet as a faint streak back along its last step, with the texture its sprite has bound, and tells whether it
+ * did. Original lighting shows the cartridge's picture, which has no streak. */
+static bool Particle_DrawTracer(const Shared_Particle *particle, const GameplayCamera *view, PackedMatrixWords *placed,
+                                const u8 prim[3]) {
+    const f32 left = 1.0f - particle->time / R_SHOT_TRACER_TIME;
+    f32 sprite[16];
+    f32 streak[16];
+    PackedMatrixWords packed;
+    SpriteVertex corners[4];
+
+    const bool bullet = R_ShotTracer(particle->inst.type) && left > 0.0f;
+    if (!bullet || R_LightsMode() != R_LIGHT_MODE_DYNAMIC) {
+        return false;
+    }
+    Graphu64_ConvertMatrixToFloat(sprite, placed);
+    const f32 half = sqrtf(sprite[0] * sprite[0] + sprite[1] * sprite[1] + sprite[2] * sprite[2]) * R_SHOT_TRACER_WIDTH;
+    if (!R_ShotStreak((const f32[3]){particle->prevPos.x, particle->prevPos.y, particle->prevPos.z},
+                      (const f32[3]){particle->inst.pos.x, particle->inst.pos.y, particle->inst.pos.z},
+                      (const f32[3]){view->position.x, view->position.y, view->position.z}, half, streak)) {
+        return false;
+    }
+    const u8 head = (u8)(particle->alpha * R_SHOT_TRACER_OPACITY * left);
+    for (s32 corner = 0; corner < 4; ++corner) {
+        corners[corner] = g_particleSpriteVertices[corner];
+        corners[corner].color[0] = corners[corner].color[1] = corners[corner].color[2] = 255;
+        corners[corner].color[3] = corners[corner].y > 0 ? head : 0;
+        /* The head takes the middle of the picture, so it is its brightest, and the tail its edge. */
+        if (corners[corner].y > 0) {
+            corners[corner].t = (s16)((g_particleSpriteVertices[0].t + g_particleSpriteVertices[3].t) / 2);
+        }
+    }
+    Graphu64_ConvertMatrixToFixed(streak, &packed);
+    Effect_SetModelview(&packed);
+    Effect_SetVertexColor(true);
+    Effect_SetMix(R_MIX_DUOTONE_FADED);
+    Effect_SetBlend(R_BLEND_ALPHA);
+    Effect_SetZbuffer(true);
+    /* A view of one colour keeps it. */
+    const u32 red = view->monochrome != 0 ? prim[0] : R_SHOT_TRACER_RED;
+    const u32 green = view->monochrome != 0 ? prim[1] : R_SHOT_TRACER_GREEN;
+    const u32 blue = view->monochrome != 0 ? prim[2] : R_SHOT_TRACER_BLUE;
+    Effect_SetPrim(red, green, blue, 255);
+    Effect_SetEnv(red, green, blue, 255);
+    Effect_Check(Effect_DrawQuad(corners));
+    return true;
+}
+
 void Particle_DrawSprite(Shared_Particle *particle, GameplayCamera *view) {
     struct Shared_AnimInfo info;
     u8 env[3];
@@ -109,7 +161,7 @@ void Particle_DrawSprite(Shared_Particle *particle, GameplayCamera *view) {
     EffectEntry *desc;
     struct Shared_ParticleColors *colors;
     struct Shared_ParticleFade *fadeInfo;
-    void *mtx;
+    PackedMatrixWords *placed;
     f32 fade;
     f32 ratio;
     f32 dist;
@@ -264,17 +316,17 @@ void Particle_DrawSprite(Shared_Particle *particle, GameplayCamera *view) {
     Effect_Begin();
     Effect_SetOwner((uint64_t)(uintptr_t)particle);
     if (g_gameSession.players->active.count == 1) {
-        Effect_SetModelview(&particle->mtx[g_lightingBufferIndex]);
+        placed = &particle->mtx[g_lightingBufferIndex];
     } else {
-        mtx = ((void *)(Map_ReserveEntries(1)));
-        if (mtx == 0) {
+        placed = Map_ReserveEntries(1);
+        if (placed == 0) {
             Cache_UnlockResource(0, model);
             return;
         }
-        Particle_BuildMatrix(particle, mtx, view, dist);
-        Effect_SetModelview(mtx);
+        Particle_BuildMatrix(particle, placed, view, dist);
 #line 246
     }
+    Effect_SetModelview(placed);
 
     textured = (s32)((u32)particle->flags & 0x800000U);
     shiftS = (s32)(1U << (u32)((((u32)desc->flags & 0x100U) != 0U ? 7 : 6) + ((struct Shared_AnimFrame *)(info.frame))->shiftS));
@@ -295,7 +347,8 @@ void Particle_DrawSprite(Shared_Particle *particle, GameplayCamera *view) {
             abort();
     }
     fadeInfo = ((struct Shared_ParticleFade *)(Effect_PackRef(g_world.batchSlotPool.resource, desc->generalRef)));
-    if (textured || (((u32)desc->flags & 0x400U) != 0U && fadeInfo->modeSelector != 4)) {
+    const bool depthTested = ((u32)desc->flags & 0x400U) != 0U && fadeInfo->modeSelector != 4;
+    if (textured || depthTested) {
         Effect_SetBlend(R_BLEND_ALPHA);
         Effect_SetZbuffer(true);
     } else if (((u32)desc->flags & 0x4000U) != 0U) {
@@ -368,7 +421,12 @@ void Particle_DrawSprite(Shared_Particle *particle, GameplayCamera *view) {
         alpha = 255;
     else if (alpha < 0)
         alpha = 0;
-    particle->alpha = (f32)((u32)(alpha * particle->opacity) >> 8U);
+    particle->alpha = (f32)((u32)((s32)R_ShotFade((f32)alpha, glow) * particle->opacity) >> 8U);
+    /* A flash that shares the type of a bullet has a glow and stays a sprite. */
+    if (glow <= 0.0f && Particle_DrawTracer(particle, view, placed, prim)) {
+        Cache_UnlockResource(0, model);
+        return;
+    }
     switch (mode) {
         case 0:
         default:

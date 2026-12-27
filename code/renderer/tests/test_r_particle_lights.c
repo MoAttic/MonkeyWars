@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Validate the art-directed per-use-case dynamic lighting catalog across every weapon, AI variant,
- * flare, dark deployed ordnance, red hammer, Mag 60 viewmodel flash, explosion, spark, pickup, and pool light kind. */
+ * flare, dark deployed ordnance, red hammer, Mag 60 viewmodel flash, explosion, spark, and pool light kind. */
 #include "renderer/r_lights.h"
 #include "renderer/r_particle_lights.h"
 
@@ -60,20 +60,6 @@ static void test_table_shape_and_bounds(void)
         CHECK(r->tint[0] + r->tint[1] + r->tint[2] > 0.5f);
         CHECK(r->tint_mix >= 0.0f && r->tint_mix <= 1.0f);
         CHECK(r->flags != 0);
-    }
-
-    unsigned pcount = 0;
-    const R_ParticleLight *ptable = R_PickupLightTable(&pcount);
-    CHECK(pcount >= 30);
-    for (unsigned i = 1; i < pcount; ++i)
-        CHECK(ptable[i - 1].type < ptable[i].type);
-    for (unsigned i = 0; i < pcount; ++i) {
-        const R_ParticleLight *p = &ptable[i];
-        CHECK(R_PickupLight(p->type) == p);
-        CHECK((p->flags & R_LIGHT_PICKUP) != 0);
-        CHECK((p->flags & R_LIGHT_SHADOW) == 0);
-        CHECK(p->radius >= 80.0f && p->radius <= 160.0f);
-        CHECK(p->intensity >= 0.50f && p->intensity <= 1.25f);
     }
 }
 
@@ -198,21 +184,6 @@ static void test_rows_by_identity(void)
     CHECK(R_ParticleLightFor(233) == NULL);
     CHECK(R_ParticleLightFor(0) == NULL);
     CHECK(R_ParticleLightFor(0xFFFFFFFFu) == NULL);
-
-    /* Pickups: health, ultra health, ammo, powerup, special all distinct and dimmer than combat flashes. */
-    const R_ParticleLight *hp = R_PickupLight(0x06A6u);
-    const R_ParticleLight *ultra = R_PickupLight(0x06A8u);
-    const R_ParticleLight *ammo = R_PickupLight(0x0BC6u);
-    const R_ParticleLight *mine_pu = R_PickupLight(0x084Cu);
-    const R_ParticleLight *core = R_PickupLight(0x0BD7u);
-    const R_ParticleLight *minigun = R_ParticleLightFor(1017);
-    REQUIRE(hp && ultra && ammo && mine_pu && core && minigun);
-    CHECK(hp->tint[1] > hp->tint[0]);
-    CHECK(ultra->intensity > hp->intensity);
-    CHECK(ammo->tint[0] > ammo->tint[2]);
-    CHECK(mine_pu->tint[0] > mine_pu->tint[1]);
-    CHECK(core->intensity < minigun->intensity);
-    CHECK(R_PickupLight(0) == NULL);
 }
 
 /* Every effect of the table has its row in the spec but those the artist left dark, and a burst fades as the spec says. */
@@ -650,7 +621,6 @@ static void test_minigun_third_person_slightly_lower(void)
 static void test_refusals_and_decay_rates(void)
 {
     CHECK(R_ParticleLightTable(NULL) != NULL && R_ParticleLightDarkTable(NULL) != NULL);
-    CHECK(R_PickupLightTable(NULL) != NULL);
     R_FlareLifetimeDecay(0.0f, 180.0f, NULL, NULL);
 
     float scale = 0.0f, radius = 0.0f;

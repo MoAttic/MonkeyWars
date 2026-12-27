@@ -7,7 +7,7 @@
 #include <stddef.h>
 
 /* Art-directed per-use-case dynamic light profiles across the entire weapon, projectile, impact, explosion,
- * charge cue, flare, and arena pickup catalog.
+ * charge cue and flare catalog.
  *
  * Deployed and waiting ordnance shines no dynamic light (g_dark_types below): mines, traps, turrets and napalm gel
  * that has not been set off. What they turn into when triggered (blasts, discharges, fire) keeps its light.
@@ -291,77 +291,6 @@ static const R_ParticleLight g_table[] = {
  * 1072. */
 static const unsigned g_dark_types[] = {12, 15, 34, 205, 1007, 1026, 1028, 1034, 1035, 1036, 1038, 1054, 1078, 1084};
 
-/* Subtle, individually color-coded arena pickup glows (sorted strictly ascending by InstHdr_GetActorType id).
- * Low-to-moderate intensity and tight falloff so pickups feel jewel-like and readable without overpowering combat. */
-static const R_ParticleLight g_pickup_table[] = {
-    /* Health pickups (g_pickupHealthDefinitions: 0x06A5..0x06A8, 0x06B8..0x06BB) */
-    {0x06A5u,  88.0f, 0.58f, 2.30f, 0.30f, 0.26f, {0.20f, 0.94f, 0.46f}, 1.0f, R_LIGHT_PICKUP, 0}, /* 2 health */
-    {0x06A6u,  96.0f, 0.64f, 2.25f, 0.30f, 0.28f, {0.22f, 0.96f, 0.48f}, 1.0f, R_LIGHT_PICKUP, 0}, /* 10 health */
-    {0x06A7u, 118.0f, 0.82f, 2.10f, 0.34f, 0.36f, {0.24f, 1.00f, 0.72f}, 1.0f, R_LIGHT_PICKUP, 0}, /* full health */
-    {0x06A8u, 132.0f, 0.96f, 2.02f, 0.36f, 0.42f, {0.30f, 1.00f, 0.90f}, 1.0f, R_LIGHT_PICKUP, 0}, /* ultra health */
-    {0x06B8u,  96.0f, 0.64f, 2.25f, 0.30f, 0.28f, {0.22f, 0.96f, 0.48f}, 1.0f, R_LIGHT_PICKUP, 0}, /* 10 health alt */
-    {0x06B9u, 102.0f, 0.68f, 2.22f, 0.30f, 0.30f, {0.24f, 0.98f, 0.54f}, 1.0f, R_LIGHT_PICKUP, 0}, /* 15 health */
-    {0x06BAu, 108.0f, 0.74f, 2.18f, 0.32f, 0.32f, {0.24f, 0.98f, 0.60f}, 1.0f, R_LIGHT_PICKUP, 0}, /* 25 health */
-    {0x06BBu, 116.0f, 0.80f, 2.12f, 0.34f, 0.34f, {0.26f, 1.00f, 0.68f}, 1.0f, R_LIGHT_PICKUP, 0}, /* 50 health */
-
-    /* Targeted / talisman & special utility pickups (0x0708..0x070B, 0x070F) */
-    {0x0708u, 128.0f, 0.94f, 2.00f, 0.36f, 0.46f, {1.00f, 0.86f, 0.28f}, 1.0f, R_LIGHT_PICKUP, 0}, /* invincibility */
-    {0x0709u, 124.0f, 0.88f, 2.04f, 0.36f, 0.44f, {0.42f, 0.88f, 1.00f}, 1.0f, R_LIGHT_PICKUP, 0}, /* plane walker */
-    {0x070Au, 112.0f, 0.76f, 2.12f, 0.34f, 0.38f, {1.00f, 0.96f, 0.64f}, 1.0f, R_LIGHT_PICKUP, 0}, /* flashlight */
-    {0x070Bu, 104.0f, 0.70f, 2.18f, 0.32f, 0.34f, {0.96f, 0.92f, 0.52f}, 1.0f, R_LIGHT_PICKUP, 0}, /* battery */
-    {0x070Fu, 122.0f, 0.86f, 2.04f, 0.36f, 0.42f, {1.00f, 0.34f, 0.14f}, 1.0f, R_LIGHT_PICKUP, 0}, /* heart of fire */
-
-    /* Power weapon pickups (g_pickupPowerupDefinitions: Bore, PFM Mine, Iron Claw, Sentry Turret) */
-    {0x084Bu, 128.0f, 0.94f, 2.00f, 0.36f, 0.44f, {0.26f, 1.00f, 0.64f}, 1.0f, R_LIGHT_PICKUP, 0}, /* Cerebral Bore */
-    {0x084Cu, 134.0f, 1.02f, 1.94f, 0.40f, 0.48f, {1.00f, 0.22f, 0.14f}, 1.0f, R_LIGHT_PICKUP, 0}, /* PFM Mine */
-    {0x084Du, 128.0f, 0.94f, 2.00f, 0.36f, 0.46f, {0.34f, 0.68f, 1.00f}, 1.0f, R_LIGHT_PICKUP, 0}, /* Iron Claw */
-    {0x084Fu, 128.0f, 0.94f, 2.00f, 0.36f, 0.44f, {1.00f, 0.48f, 0.18f}, 1.0f, R_LIGHT_PICKUP, 0}, /* Sentry Turret */
-
-    /* Ammo class pickups (g_pickupWeaponDefinitions: energy, bullet, explosive rounds) */
-    {0x0BC4u,  98.0f, 0.66f, 2.22f, 0.30f, 0.34f, {0.34f, 0.84f, 1.00f}, 1.0f, R_LIGHT_PICKUP, 0}, /* energy rounds */
-    {0x0BC5u,  98.0f, 0.66f, 2.22f, 0.30f, 0.34f, {0.38f, 0.86f, 1.00f}, 1.0f, R_LIGHT_PICKUP, 0}, /* energy rounds */
-    {0x0BC6u,  94.0f, 0.62f, 2.26f, 0.28f, 0.30f, {1.00f, 0.78f, 0.34f}, 1.0f, R_LIGHT_PICKUP, 0}, /* bullet rounds */
-    {0x0BC7u,  94.0f, 0.62f, 2.26f, 0.28f, 0.30f, {1.00f, 0.78f, 0.34f}, 1.0f, R_LIGHT_PICKUP, 0}, /* bullet rounds */
-    {0x0BC8u, 106.0f, 0.74f, 2.16f, 0.32f, 0.36f, {1.00f, 0.46f, 0.16f}, 1.0f, R_LIGHT_PICKUP, 0}, /* explosive rounds */
-    {0x0BC9u, 106.0f, 0.74f, 2.16f, 0.32f, 0.36f, {1.00f, 0.46f, 0.16f}, 1.0f, R_LIGHT_PICKUP, 0}, /* explosive rounds */
-
-    /* Special pickups (flags, power cores, shields: 0x0BD6..0x0BD8) */
-    {0x0BD6u, 142.0f, 1.10f, 1.88f, 0.42f, 0.52f, {1.00f, 0.78f, 0.22f}, 1.0f, R_LIGHT_PICKUP, 0}, /* special / flag */
-    {0x0BD7u, 146.0f, 1.14f, 1.86f, 0.42f, 0.54f, {0.90f, 0.34f, 1.00f}, 1.0f, R_LIGHT_PICKUP, 0}, /* power core */
-    {0x0BD8u, 138.0f, 1.04f, 1.92f, 0.40f, 0.50f, {0.32f, 0.90f, 1.00f}, 1.0f, R_LIGHT_PICKUP, 0}, /* shield */
-
-    /* Ammo pack / dropped weapon bundles (g_pickupAmmoDefinitions: 0x0BD9..0x0BE8) */
-    {0x0BD9u,  96.0f, 0.64f, 2.24f, 0.28f, 0.32f, {1.00f, 0.76f, 0.32f}, 1.0f, R_LIGHT_PICKUP, 0},
-    {0x0BDAu,  96.0f, 0.64f, 2.24f, 0.28f, 0.32f, {1.00f, 0.76f, 0.32f}, 1.0f, R_LIGHT_PICKUP, 0},
-    {0x0BDBu,  96.0f, 0.64f, 2.24f, 0.28f, 0.32f, {1.00f, 0.76f, 0.32f}, 1.0f, R_LIGHT_PICKUP, 0},
-    {0x0BDCu,  96.0f, 0.64f, 2.24f, 0.28f, 0.32f, {1.00f, 0.76f, 0.32f}, 1.0f, R_LIGHT_PICKUP, 0},
-    {0x0BDDu,  96.0f, 0.64f, 2.24f, 0.28f, 0.32f, {1.00f, 0.76f, 0.32f}, 1.0f, R_LIGHT_PICKUP, 0},
-    {0x0BDEu,  96.0f, 0.64f, 2.24f, 0.28f, 0.32f, {1.00f, 0.76f, 0.32f}, 1.0f, R_LIGHT_PICKUP, 0},
-    {0x0BDFu,  96.0f, 0.64f, 2.24f, 0.28f, 0.32f, {1.00f, 0.76f, 0.32f}, 1.0f, R_LIGHT_PICKUP, 0},
-    {0x0BE0u,  96.0f, 0.64f, 2.24f, 0.28f, 0.32f, {1.00f, 0.76f, 0.32f}, 1.0f, R_LIGHT_PICKUP, 0},
-    {0x0BE1u,  96.0f, 0.64f, 2.24f, 0.28f, 0.32f, {1.00f, 0.76f, 0.32f}, 1.0f, R_LIGHT_PICKUP, 0},
-    {0x0BE2u,  96.0f, 0.64f, 2.24f, 0.28f, 0.32f, {1.00f, 0.76f, 0.32f}, 1.0f, R_LIGHT_PICKUP, 0},
-    {0x0BE3u,  96.0f, 0.64f, 2.24f, 0.28f, 0.32f, {1.00f, 0.76f, 0.32f}, 1.0f, R_LIGHT_PICKUP, 0},
-    {0x0BE4u,  96.0f, 0.64f, 2.24f, 0.28f, 0.32f, {1.00f, 0.76f, 0.32f}, 1.0f, R_LIGHT_PICKUP, 0},
-    {0x0BE5u,  96.0f, 0.64f, 2.24f, 0.28f, 0.32f, {1.00f, 0.76f, 0.32f}, 1.0f, R_LIGHT_PICKUP, 0},
-    {0x0BE6u,  96.0f, 0.64f, 2.24f, 0.28f, 0.32f, {1.00f, 0.76f, 0.32f}, 1.0f, R_LIGHT_PICKUP, 0},
-    {0x0BE7u,  96.0f, 0.64f, 2.24f, 0.28f, 0.32f, {1.00f, 0.76f, 0.32f}, 1.0f, R_LIGHT_PICKUP, 0},
-    {0x0BE8u,  96.0f, 0.64f, 2.24f, 0.28f, 0.32f, {1.00f, 0.76f, 0.32f}, 1.0f, R_LIGHT_PICKUP, 0},
-
-    /* Arena feathers / powerup modifiers (0x111C..0x1120, 0x1130..0x1134, 0x1194) */
-    {0x111Cu, 126.0f, 0.90f, 2.02f, 0.36f, 0.44f, {0.30f, 0.76f, 1.00f}, 1.0f, R_LIGHT_PICKUP, 0},
-    {0x111Du, 126.0f, 0.90f, 2.02f, 0.36f, 0.44f, {0.82f, 0.34f, 1.00f}, 1.0f, R_LIGHT_PICKUP, 0},
-    {0x111Eu, 126.0f, 0.90f, 2.02f, 0.36f, 0.44f, {1.00f, 0.28f, 0.22f}, 1.0f, R_LIGHT_PICKUP, 0},
-    {0x111Fu, 126.0f, 0.90f, 2.02f, 0.36f, 0.44f, {0.26f, 1.00f, 0.56f}, 1.0f, R_LIGHT_PICKUP, 0},
-    {0x1120u, 126.0f, 0.90f, 2.02f, 0.36f, 0.44f, {1.00f, 0.80f, 0.26f}, 1.0f, R_LIGHT_PICKUP, 0},
-    {0x1130u, 130.0f, 0.94f, 1.98f, 0.38f, 0.46f, {0.88f, 0.32f, 1.00f}, 1.0f, R_LIGHT_PICKUP, 0},
-    {0x1131u, 130.0f, 0.94f, 1.98f, 0.38f, 0.46f, {0.36f, 0.86f, 1.00f}, 1.0f, R_LIGHT_PICKUP, 0},
-    {0x1132u, 130.0f, 0.94f, 1.98f, 0.38f, 0.46f, {1.00f, 0.42f, 0.18f}, 1.0f, R_LIGHT_PICKUP, 0},
-    {0x1133u, 130.0f, 0.94f, 1.98f, 0.38f, 0.46f, {0.34f, 1.00f, 0.66f}, 1.0f, R_LIGHT_PICKUP, 0},
-    {0x1134u, 130.0f, 0.94f, 1.98f, 0.38f, 0.46f, {1.00f, 0.24f, 0.28f}, 1.0f, R_LIGHT_PICKUP, 0},
-    {0x1194u, 136.0f, 1.00f, 1.94f, 0.40f, 0.50f, {1.00f, 0.74f, 0.20f}, 1.0f, R_LIGHT_PICKUP, 0},
-};
-
 /* Pool light kinds. An effect light keeps the renderer defaults, as every pool light did before kinds. The player's
  * range lights are a steady directional lamp: a softer curve with little wall wrap so corridors read cleanly without
  * washing out combat lights. The mode light is a wider glow with more wrap and gleam. */
@@ -409,17 +338,6 @@ const unsigned *R_ParticleLightDarkTable(unsigned *count)
 {
     if (count) *count = (unsigned)(sizeof g_dark_types / sizeof g_dark_types[0]);
     return g_dark_types;
-}
-
-const R_ParticleLight *R_PickupLightTable(unsigned *count)
-{
-    if (count) *count = (unsigned)(sizeof g_pickup_table / sizeof g_pickup_table[0]);
-    return g_pickup_table;
-}
-
-const R_ParticleLight *R_PickupLight(unsigned actor_type)
-{
-    return bsearch_table(g_pickup_table, sizeof g_pickup_table / sizeof g_pickup_table[0], actor_type);
 }
 
 const R_WorldLightProfile *R_WorldLightProfileFor(unsigned kind)

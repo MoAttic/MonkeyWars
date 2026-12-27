@@ -87,6 +87,9 @@ static const struct {
     {1049, SHOT_COLORED_BURST}, /* Chest Burster, the burst */
     {1051, SHOT_COLORED_BURST}, /* freeze gun, the burst */
     {1065, SHOT_RAPID},         /* flash of the weapon in the hand */
+    {1066, SHOT_RAPID},         /* Mag 60, the flash of the burst */
+    {1067, SHOT_RAPID},         /* assault rifle, the flash in the hand */
+    {1068, SHOT_RAPID},         /* assault rifle, its second flash */
     {1069, SHOT_BOLT},          /* Razor Wind, charged */
     {1070, SHOT_BLAST},         /* a blast as 1006, in its fire and its sound */
     {1072, SHOT_BLAST},         /* the same with a ring */
@@ -170,6 +173,54 @@ float R_ShotGlow(const R_Shot *shot, int frames) {
 unsigned char R_ShotLift(unsigned char channel, float glow) {
     const float c = (float)channel;
     return (unsigned char)(c + fminf(fmaxf(glow, 0.0f), 1.0f) * c * (255.0f - c) / 255.0f + 0.5f);
+}
+
+float R_ShotFade(float alpha, float glow) { return alpha + (255.0f - alpha) * fminf(fmaxf(glow, 0.0f), 1.0f); }
+
+bool R_ShotTracer(unsigned type) {
+    switch (type) {
+    case 1009: /* Mag 60 */
+    case 1017: /* minigun */
+    case 1073: /* Mag 60, the burst */
+    case 1075: /* assault rifle */
+    case 1079: /* assault rifle, scoped */
+    case 1211: /* the same five fired by a bot */
+    case 1212:
+    case 1217:
+    case 1218:
+    case 1227:
+        return true;
+    default:
+        return false;
+    }
+}
+
+bool R_ShotStreak(const float from[3], const float to[3], const float eye[3], float half_width, float matrix[16]) {
+    float way[3], look[3];
+    for (int k = 0; k < 3; ++k) {
+        way[k] = to[k] - from[k];
+        look[k] = eye[k] - to[k];
+    }
+    const float step = sqrtf(way[0] * way[0] + way[1] * way[1] + way[2] * way[2]);
+    const float across[3] = {way[1] * look[2] - way[2] * look[1], way[2] * look[0] - way[0] * look[2],
+                             way[0] * look[1] - way[1] * look[0]};
+    const float side = sqrtf(across[0] * across[0] + across[1] * across[1] + across[2] * across[2]);
+    const bool finite = isfinite(step) && isfinite(side);
+    if (!finite || step < R_SHOT_TRACER_STEP)
+        return false;
+    const bool seen = side >= 1.0e-3f && half_width > 0.0f;
+    if (!seen)
+        return false;
+    const float half = 0.5f * fminf(step, R_SHOT_TRACER_LENGTH);
+    for (int k = 0; k < 16; ++k)
+        matrix[k] = 0.0f;
+    for (int k = 0; k < 3; ++k) {
+        matrix[k] = across[k] / side * half_width;
+        matrix[4 + k] = way[k] / step * half;
+        matrix[12 + k] = to[k] - way[k] / step * half;
+    }
+    matrix[15] = 1.0f;
+    return true;
 }
 
 void R_ShotLinear(const float shown[3], float linear[3]) {

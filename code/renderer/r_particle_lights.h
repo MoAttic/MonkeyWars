@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* Art-directed per-use-case dynamic light profiles across particles, pickups, and pool light kinds. */
+/* Art-directed per-use-case dynamic light profiles across particles and pool light kinds. */
 #ifndef R_PARTICLE_LIGHTS_H
 #define R_PARTICLE_LIGHTS_H
 
@@ -8,7 +8,7 @@ extern "C" {
 #endif
 
 typedef struct R_ParticleLight {
-    unsigned type;      /* effect or pickup actor type id */
+    unsigned type;      /* effect type id */
     float radius;       /* sphere of reach in world units before Dynamic Lighting boost */
     float intensity;    /* peak strength at full opacity before Dynamic Lighting boost */
     float falloff;      /* attenuation curve exponent (lower = broader corridor/wall wash, higher = tight pool) */
@@ -30,11 +30,6 @@ const R_ParticleLight *R_ParticleLightTable(unsigned *count);
 int R_ParticleLightDark(unsigned type);
 /* The sorted dark type list, for unit tests. */
 const unsigned *R_ParticleLightDarkTable(unsigned *count);
-
-/* The subtle jewel-like glow for a spinning arena pickup actor type, or NULL if not a glowing pickup. */
-const R_ParticleLight *R_PickupLight(unsigned actor_type);
-/* The sorted pickup light table, for unit tests. */
-const R_ParticleLight *R_PickupLightTable(unsigned *count);
 
 /* What a light of the game's g_dynamicLightPool is, read from the descriptor it was allocated with. */
 typedef enum R_WorldLightKind {

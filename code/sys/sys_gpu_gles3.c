@@ -925,6 +925,7 @@ static bool draw_held(const R_CommandList *commands) {
                 glDisable(GL_CULL_FACE);
             } else {
                 glEnable(GL_CULL_FACE);
+                glFrontFace(GL_CW); /* RW_CLIP flips clip y, so the counter clockwise front of a pass turns over */
                 glCullFace(state.cull_mode == R_CULL_FRONT ? GL_FRONT : GL_BACK);
             }
             if (state.blend_mode == R_BLEND_NONE) {

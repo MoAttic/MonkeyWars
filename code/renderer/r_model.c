@@ -86,6 +86,7 @@ typedef struct View {
     float projection[16];
     float modelview[16];
     float clip[16]; /* projection by modelview, with the depth range of the GPU */
+    bool mirrored;  /* clip shows the world as in a mirror, as the camera of the game does */
     /* The matrix that the walls of the level were last drawn with in this frame. The game sets the view of a player again for
      * the display, so the two above say at the end of a frame nothing about where the player stands. */
     float world[16];
@@ -248,6 +249,7 @@ typedef struct DrawArgs {
     bool sky;              /* the view keeps its rotation and loses its translation, and nothing writes depth */
     const R_ModelState *state;
     bool inward; /* the normals are the turned round ones of a mirrored placement */
+    bool mirrored; /* the placement mirrors the mesh, so its faces wind the other way */
     bool moves;  /* R_ModelsPose places the vertices again */
     bool *known; /* for arrays kept between frames, whether a frame validated them, else nullptr */
     bool body;   /* the mesh is a part of a body that moves, in every view */
@@ -1153,6 +1155,38 @@ static void view_fold(const float projection[16], const float modelview[16], flo
 }
 
 /**
+ * Tells whether a view shows the world as in a mirror, so a face that winds counter clockwise from outside winds
+ * clockwise on the screen. Depth that grows away from the eye gives a view that keeps the winding a negative determinant.
+ *
+ * @param m Matrix that view_fold wrote, column major.
+ * @return True for a positive determinant.
+ */
+static bool view_mirrors(const float m[16]) {
+    double low[6], high[6]; /* the 2 by 2 minors of the first two columns and of the last two */
+    static const int pair[6][2] = {{0, 1}, {0, 2}, {0, 3}, {1, 2}, {1, 3}, {2, 3}};
+    for (int i = 0; i < 6; ++i) {
+        const int a = pair[i][0], b = pair[i][1];
+        low[i] = (double)m[a] * m[4 + b] - (double)m[b] * m[4 + a];
+        high[i] = (double)m[8 + a] * m[12 + b] - (double)m[8 + b] * m[12 + a];
+    }
+    return low[0] * high[5] - low[1] * high[4] + low[2] * high[3] + low[3] * high[2] - low[4] * high[1] +
+               low[5] * high[0] > 0.0;
+}
+
+/**
+ * Turns the culled side of a draw over when its faces reach the screen wound the other way.
+ *
+ * @param mode R_CullMode of the material, which names a side of the mesh as it was authored.
+ * @param turned True when the winding on the screen is the reverse of the authored one.
+ * @return R_CullMode for the winding on the screen.
+ */
+static uint32_t cull_on_screen(uint32_t mode, bool turned) {
+    if (!turned || mode == R_CULL_NONE)
+        return mode;
+    return mode == R_CULL_BACK ? R_CULL_FRONT : R_CULL_BACK;
+}
+
+/**
  * Sets the projection and modelview of one player view, and makes that player the active view of the draws.
  *
  * @param player Zero-based player viewport index.
@@ -1182,6 +1216,7 @@ int R_ViewSet(int player, const float projection[16], const float modelview[16])
     memcpy(view->projection, projection, sizeof view->projection);
     memcpy(view->modelview, modelview, sizeof view->modelview);
     view_fold(projection, modelview, view->clip);
+    view->mirrored = view_mirrors(view->clip);
     active_player = player;
     pthread_mutex_unlock(&lock);
     return MOTECH_OK;
@@ -2339,6 +2374,7 @@ static int submit(const DrawArgs *args) {
                             .draw_state_index = 0};
     slot->state = *args->base;
     R_DrawState *ds = &slot->state;
+    ds->cull_mode = cull_on_screen(ds->cull_mode, view->mirrored != args->mirrored);
     ds->depth_test = ds->depth_write = s->zbuffer && !args->sky;
     if (s->blend != R_BLEND_NONE) {
         ds->blend_mode = s->blend;
@@ -2943,7 +2979,8 @@ static int draw_placed(const Model *model, uint32_t part, const Placement *at, c
             }
         }
     }
-    const bool inward = p->mirrored && at->mirrored[at->bones ? at->bones[0] : 0u];
+    /* The bones of one part share their handedness, so the first vertex speaks for all. */
+    const bool mirrored = at->mirrored[at->bones ? at->bones[0] : 0u] != 0;
     DrawArgs args = {.vertices = vertices,
                            .caster = caster,
                            .own_light = own_light,
@@ -2955,8 +2992,8 @@ static int draw_placed(const Model *model, uint32_t part, const Placement *at, c
                            .base = &model->states[p->material],
                            .sky = false,
                            .state = state,
-                           /* The bones of one part share their handedness, so the first vertex speaks for all. */
-                           .inward = inward,
+                           .inward = p->mirrored && mirrored,
+                           .mirrored = mirrored,
                            .body = model->bone_count != 0 || (bodily && !elevated_draws),
                            .moves = moves,
                            .known = kept ? &kept->known : nullptr};

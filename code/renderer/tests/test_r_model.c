@@ -390,8 +390,9 @@ static void test_draw_and_refusals(void) {
                    p->mesh.texture_count > p->mesh.materials[1].texture_index,
                "the flat and the textured material keep their images");
     Test_Check(p->draw_states[0].depth_test && p->draw_states[0].depth_write, "the depth buffer follows the state");
-    Test_Check(p->draw_states[0].cull_mode == R_CULL_NONE && p->draw_states[1].cull_mode == R_CULL_BACK,
-               "material cull modes match R_CullMode");
+    /* An identity view looks along +z with +x on the right, which is a mirror. */
+    Test_Check(p->draw_states[0].cull_mode == R_CULL_NONE && p->draw_states[1].cull_mode == R_CULL_FRONT,
+               "a mirrored view turns the culled side over and leaves a two sided material alone");
     Test_Check(!p->lit, "with no dynamic light a pass is not lit");
     Test_Check(p->viewport.enabled && near(p->viewport.width, (float)TARGET), "the viewport is the state's");
     R_FramePacketFree(&packet);
@@ -429,6 +430,54 @@ static void test_draw_and_refusals(void) {
     Test_Check(R_ModelRegister(&f.model) == model, "the freed slot is reused after the next frame begins");
     frame_close(&packet);
     R_FramePacketFree(&packet);
+}
+
+/**
+ * The side a single sided part loses: the back in a plain view, and the same side of the mesh in the mirrored view of the
+ * game, under a placement that mirrors it, and under both.
+ */
+static void test_cull_side(void) {
+    Fixture f;
+    fixture_init(&f);
+    const R_ModelHandle model = R_ModelRegister(&f.model);
+    Test_Check(model != R_MODEL_INVALID, "the model of the cull test registers");
+    const R_ModelState s = plain_state(0);
+    for (int row = 0; row < 4; ++row) {
+        const bool flipped_view = (row & 1) != 0, flipped_model = (row & 2) != 0;
+        /* A right handed lens from 1 to 100 that looks down -z, turned about the y axis and stood off by 9. */
+        const float near_z = 1.0f, far_z = 100.0f, c = 0.8f, n = 0.6f;
+        const float lens[16] = {[0] = flipped_view ? -1.5f : 1.5f, [5] = 2.0f, [10] = (far_z + near_z) / (near_z - far_z),
+                                [11] = -1.0f, [14] = 2.0f * far_z * near_z / (near_z - far_z)};
+        const float modelview[16] = {[0] = c, [2] = -n, [5] = 1.0f, [8] = n, [10] = c, [14] = -9.0f, [15] = 1.0f};
+        float bones[2][16];
+        translation(bones[0], 0.0f, 0.0f, 0.0f);
+        translation(bones[1], 0.0f, 0.0f, 0.0f);
+        if (flipped_model)
+            bones[1][0] = -1.0f;
+        Test_Check(R_ViewSet(0, lens, modelview) == MOTECH_OK, "the view of the cull test is set");
+        frame_open();
+        Test_Check(R_ModelDraw(model, 1, bones, 2, &s) == MOTECH_OK, "the single sided part draws");
+        R_FramePacket packet = {0};
+        frame_close(&packet);
+        /* What the GPU does: the sign of the area on the screen names the front, and the front must be the outside. */
+        const R_Pass *p = &packet.list.passes[0];
+        const float *m = p->projection.matrix;
+        float at[3][2];
+        for (int i = 0; i < 3; ++i) {
+            const float *v = p->mesh.vertices[p->mesh.indices[i]].position;
+            const float w = m[3] * v[0] + m[7] * v[1] + m[11] * v[2] + m[15];
+            for (int k = 0; k < 2; ++k)
+                at[i][k] = (m[k] * v[0] + m[4 + k] * v[1] + m[8 + k] * v[2] + m[12 + k]) / w;
+        }
+        const bool counter = (at[1][0] - at[0][0]) * (at[2][1] - at[0][1]) -
+                                 (at[2][0] - at[0][0]) * (at[1][1] - at[0][1]) > 0.0f;
+        /* The part faces +z, towards this eye. */
+        Test_Check(counter == (flipped_view == flipped_model), "a mirror turns the winding on the screen");
+        Test_Check(p->draw_states[0].cull_mode == (counter ? R_CULL_BACK : R_CULL_FRONT),
+                   "a single sided part shows its outside whatever mirrors it");
+        R_FramePacketFree(&packet);
+    }
+    R_ModelRelease(model);
 }
 
 /**
@@ -2016,6 +2065,7 @@ static void run(bool smp) {
     R_ModelShutdown();
     test_register_and_views();
     test_draw_and_refusals();
+    test_cull_side();
     test_mixes();
     test_level_weld();
     test_level_weld_turned();

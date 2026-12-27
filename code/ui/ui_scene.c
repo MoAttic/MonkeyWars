@@ -1440,8 +1440,8 @@ static int draw_bars(const UI_Assets *assets, const MoTechRendererApi *r, const 
 static int draw_fill(const MoTechRendererApi *r, const MwuiTheme *theme, const MwuiBox *box)
 {
     const MwuiRect rc = box->rect;
-    MoTechColor color = color_of(box->node->rgb ? 0xFF000000u | box->node->rgb
-                                                : theme->color[box->node->gold ? MWUI_COLOR_GOLD : MWUI_COLOR_FADE]);
+    const uint32_t themed = theme->color[box->node->gold ? MWUI_COLOR_GOLD : MWUI_COLOR_FADE];
+    MoTechColor color = color_of(box->node->rgb ? 0xFF000000u | box->node->rgb : themed);
     color.a = blend_alpha(color.a, box->node);
     if (!has_area(rc))
         return MOTECH_OK;

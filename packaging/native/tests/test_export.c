@@ -1840,8 +1840,7 @@ static void fighter_fills(const uint8_t *world, size_t size)
         for (const char *at = json; (at = strstr(at, "\"componentType\":5123,")) != nullptr; ++at) {
             const char *field = strstr(at, "\"count\":");
             int end = 0; /* set only when the whole accessor matches, so a vertex attribute is not counted */
-            if (field) (void)sscanf(field, "\"count\":%u,\"type\":\"SCALAR\"%n", &count, &end);
-            if (end) corners += count;
+            if (field && sscanf(field, "\"count\":%u,\"type\":\"SCALAR\"%n", &count, &end) == 1 && end) corners += count;
         }
         if (corners != rows[i].corners) fprintf(stderr, "object %zu draws %u corners\n", rows[i].object, corners);
         Test_Check(corners == rows[i].corners, rows[i].what);

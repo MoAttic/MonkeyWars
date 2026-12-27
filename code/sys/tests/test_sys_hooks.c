@@ -36,8 +36,10 @@ FAKE(bool, SDL_Init, SDL_InitFlags flags) {
     const char *video = SDL_GetHint(SDL_HINT_VIDEO_DRIVER);
     const char *audio = SDL_GetHint(SDL_HINT_AUDIO_DRIVER);
     init_flags = flags;
-    (void)snprintf(init_video, sizeof init_video, "%s", video ? video : "");
-    (void)snprintf(init_audio, sizeof init_audio, "%s", audio ? audio : "");
+    const int video_length = snprintf(init_video, sizeof init_video, "%s", video ? video : "");
+    const int audio_length = snprintf(init_audio, sizeof init_audio, "%s", audio ? audio : "");
+    check(video_length >= 0 && video_length < (int)sizeof init_video, "the video driver name fits");
+    check(audio_length >= 0 && audio_length < (int)sizeof init_audio, "the audio driver name fits");
     return true;
 }
 FAKE(void, SDL_Quit, void) {}

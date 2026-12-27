@@ -45,14 +45,16 @@ int fake_helper(int argc, char **argv, const ShimmyCrashConfig *cfg) {
     (void)argc, (void)argv;
     ++helpers;
     helper_config = *cfg;
-    (void)snprintf(helper_crash_dir, sizeof helper_crash_dir, "%s", cfg->crash_dir);
+    const int length = snprintf(helper_crash_dir, sizeof helper_crash_dir, "%s", cfg->crash_dir);
+    Test_Check(length >= 0 && length < (int)sizeof helper_crash_dir, "the crash folder fits");
     return HELPER_CODE;
 }
 
 bool fake_paths(const char *user_option, ShimmyPaths *paths, char *err, size_t err_size) {
     (void)user_option, (void)err, (void)err_size;
     memset(paths, 0, sizeof *paths);
-    (void)snprintf(paths->user_dir, sizeof paths->user_dir, "/mock/user");
+    const int length = snprintf(paths->user_dir, sizeof paths->user_dir, "/mock/user");
+    Test_Check(length >= 0 && (size_t)length < sizeof paths->user_dir, "the user folder fits");
     return true;
 }
 

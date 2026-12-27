@@ -433,7 +433,8 @@ void Scene_CopyLevelName(void *world, s32 level, void *name, s32 capacity)
     (void)world;
     Test_Check(s_names < 64, "names fit");
     s_named[s_names++] = level;
-    (void)snprintf(name, (size_t)capacity, "L%d", (int)level);
+    const int length = snprintf(name, (size_t)capacity, "L%d", (int)level);
+    Test_Check(length >= 0 && length < capacity, "the level name fits");
 }
 
 static void arena_select(void)

@@ -85,8 +85,12 @@ void * Playerai_GetEligiblePlayerByIndex(void *, u32);
 static GameplayCamera *s_fragTagIconViews[FRAGTAG_ICON_SLOTS];
 
 /* The steps the selection wheel turns before the chosen number is taken off: 20 less for each player past one, and never
- * under 20, so a match of five or six still turns it. */
+ * under 20, so a match of five or six still turns it. Past ten players it takes two steps for each, since the chosen number
+ * comes off both ends of the turn and a shorter wheel could not stop at every player. */
 static inline s32 FragTag_WheelSteps(s32 eligible) {
+    if (eligible > 10) {
+        return eligible * 2;
+    }
     return (eligible < 4 ? 5 - eligible : 1) * 20;
 }
 

@@ -187,26 +187,14 @@ void Playerai_BuildEyeMarkerTransform(SharedPlayer *player) {
 
 void *Playerai_GetEligiblePlayerByIndex(void *playerWorld, u32 eligiblePlayerIndex) {
     CPlayerPool *world = playerWorld;
-    SharedPlayer *actor;
-    s32 eligibleOrdinal;
+    u32 eligibleOrdinal = 0;
 
-    actor = 0;
-    eligibleOrdinal = 0;
-    if (eligiblePlayerIndex < 8U) {
-        actor = (SharedPlayer *)(world->m_ActiveList.head);
-        if (actor != 0) {
-            do {
-                if ((u8)((Shared_PlayerSettingsRecord *)(actor->record))->assigned == 0) {
-                    if (eligibleOrdinal == (s32) eligiblePlayerIndex) {
-                        return actor;
-                    }
-                    eligibleOrdinal += 1;
-                }
-                actor = ((SharedPlayer *)(actor->next));
-            } while (actor != 0);
+    for (SharedPlayer *actor = world->m_ActiveList.head; actor != 0; actor = actor->next) {
+        if (actor->record->assigned == 0 && eligibleOrdinal++ == eligiblePlayerIndex) {
+            return actor;
         }
     }
-    return actor;
+    return 0;
 }
 
 void Playerai_ClearPlayerResetFlags(char *object) {

@@ -99,14 +99,14 @@ static void check_height(void) {
         size = s_matrix[0];
         alpha = s_color[3];
     }
-    Test_Check(draw(0.0f, &s_floor, false) == 1 && s_matrix[0] == 60.0f && s_color[3] == 112,
+    Test_Check(draw(0.0f, &s_floor, false) == 1 && s_matrix[0] == 60.0f && s_color[3] == 176,
                "full on the floor");
     Test_Check(draw(CONTACT_SHADOW_REACH, &s_floor, false) == 0, "none out of reach");
     Test_Check(draw(50.0f, NULL, false) == 0, "none with no surface below");
 }
 
 static void check_surface(void) {
-    Test_Check(draw(200.0f, &s_floor, true) == 1 && s_color[3] == 112 &&
+    Test_Check(draw(200.0f, &s_floor, true) == 1 && s_color[3] == 176 &&
                    fabsf(s_matrix[13] - 202.56f) < 0.001f,
                "a body on a platform is shaded at its feet");
     s_slope = 0.5f;

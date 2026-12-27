@@ -27,7 +27,7 @@ static constexpr f32 SURFACE_LIFT = 2.56f;
 /** The part of its radius a shadow keeps as it fades out. */
 static constexpr f32 SMALLEST = 0.55f;
 /** The alpha of the middle of the shadow of a body on its surface. */
-static constexpr f32 DARKEST = 112.0f;
+static constexpr f32 DARKEST = 176.0f;
 
 typedef struct ContactShadow {
     CVector3 centre;

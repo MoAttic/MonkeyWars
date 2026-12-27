@@ -135,8 +135,4 @@ static DetResult scenario(const DetRun *run) {
     return (DetResult){trace.value, state.value};
 }
 
-int main(void) {
-    Det_Matrix(scenario, SIZE_COUNT);
-    (void)puts("touch determinism ok");
-    return 0;
-}
+const DetSuite det_suite = {scenario, SIZE_COUNT};

@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The harness of the input determinism suite: a running digest, poisoned fresh processes
- * and the frame loop of the Input plugin at an odd tick rate.
+ * @module The harness of the input determinism suite: a running digest, poisoned runs and the frame
+ * loop of the Input plugin at an odd tick rate.
  */
 #ifndef DET_SUPPORT_H
 #define DET_SUPPORT_H
@@ -76,14 +76,20 @@ void Det_F32(DetHash *hash, float value);
  */
 void Det_Text(DetHash *hash, const char *text);
 
+/** What one program of the suite feeds the matrix: the run and its number of input variants. */
+typedef struct DetSuite {
+    DetScenario scenario;
+    unsigned variants; /* 2 to 4 */
+} DetSuite;
+
 /**
- * Runs every input variant at 37, 60, 144 and 984 Hz, each in two fresh processes poisoned with
- * 0xA5 and 0x5A. Fails unless both processes of a pair agree, every variant of a rate differs from
- * the others, and every variant ends in one state at all rates.
- * @param scenario The run.
- * @param variants Number of input variants, 2 to 4.
+ * Each program defines its suite, and the harness holds main. The matrix is every input variant at
+ * 37, 60, 144 and 984 Hz, each in two processes poisoned with 0xA5 and 0x5A. "run <rate> <variant>
+ * <poison> <folder>", all three as indices, writes the result of one. "check <folder>" fails unless
+ * both processes of a pair agree, every variant of a rate differs from the others, and every
+ * variant ends in one state at all rates.
  */
-void Det_Matrix(DetScenario scenario, unsigned variants);
+extern const DetSuite det_suite;
 
 /**
  * Counts the frames a span of time holds.

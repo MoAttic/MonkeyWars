@@ -1,16 +1,15 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The harness of the input determinism suite. Every run is a forked child, so the static
- * state of the plugin is that of a new process, and the child fills its stack and its heap with the
+ * @module The harness of the input determinism suite. Every run is a CTest entry, so the static
+ * state of the plugin is that of a new process, and the run fills its stack and its heap with the
  * poison byte before it starts.
  */
 #include "det_support.h"
 
 #include <malloc.h>
 #include <string.h>
-#include <sys/types.h>
-#include <sys/wait.h>
-#include <unistd.h>
+
+#include "../test_fresh.h"
 
 #include "in_actions.h"
 #include "in_life.h"
@@ -76,64 +75,35 @@ void Det_Text(DetHash *hash, const char *text) {
         free(blocks[i]);
 }
 
-/** One child and the pipe its result comes back on. */
-typedef struct Child {
-    pid_t pid;
-    int fd;
-} Child;
-
 /**
- * Starts one run in a new process.
- * @param scenario The run.
- * @param run Its parameters.
- * @return The child.
+ * Names the file of one run.
  */
-static Child spawn(DetScenario scenario, DetRun run) {
-    int ends[2];
-    TEST_CHECK(pipe(ends) == 0);
-    TEST_CHECK(fflush(nullptr) == 0);
-    const pid_t pid = fork();
-    TEST_CHECK(pid >= 0);
-    if (pid == 0) {
-        (void)close(ends[0]);
-        poison_memory(run.poison);
-        const DetResult result = scenario(&run);
-        TEST_CHECK(write(ends[1], &result, sizeof result) == (ssize_t)sizeof result);
-        (void)close(ends[1]);
-        exit(EXIT_SUCCESS);
-    }
-    (void)close(ends[1]);
-    return (Child){pid, ends[0]};
+static void run_path(char *path, size_t size, const char *folder, unsigned rate, unsigned variant,
+                     unsigned poison) {
+    const int length = snprintf(path, size, "%s/%u.%u.%u", folder, rate, variant, poison);
+    TEST_CHECK(length > 0 && (size_t)length < size);
 }
 
 /**
- * Takes the result of a child and requires a clean exit.
- * @param child The child.
- * @return Its result.
+ * Takes the result one run wrote.
  */
-static DetResult collect(Child child) {
+static DetResult result_of(const char *folder, unsigned rate, unsigned variant, unsigned poison) {
+    char path[1024];
+    run_path(path, sizeof path, folder, rate, variant, poison);
     DetResult result = {0};
-    const ssize_t got = read(child.fd, &result, sizeof result);
-    (void)close(child.fd);
-    int status = 0;
-    TEST_CHECK(waitpid(child.pid, &status, 0) == child.pid);
-    TEST_CHECK(WIFEXITED(status) && WEXITSTATUS(status) == EXIT_SUCCESS);
-    TEST_CHECK(got == (ssize_t)sizeof result);
+    Test_FreshRead(path, &result, sizeof result);
     return result;
 }
 
-void Det_Matrix(DetScenario scenario, unsigned variants) {
-    TEST_CHECK(variants >= 2 && variants <= VARIANTS_MAX);
-    Child children[RATE_COUNT][VARIANTS_MAX][POISON_COUNT];
-    for (unsigned r = 0; r < RATE_COUNT; ++r)
-        for (unsigned v = 0; v < variants; ++v)
-            for (unsigned p = 0; p < POISON_COUNT; ++p)
-                children[r][v][p] = spawn(scenario, (DetRun){rates[r], v, poisons[p]});
+/**
+ * Checks the results of every run of the matrix.
+ */
+static void check_matrix(const char *folder, unsigned variants) {
     DetResult results[RATE_COUNT][VARIANTS_MAX];
     for (unsigned r = 0; r < RATE_COUNT; ++r)
         for (unsigned v = 0; v < variants; ++v) {
-            const DetResult first = collect(children[r][v][0]);
-            const DetResult second = collect(children[r][v][1]);
+            const DetResult first = result_of(folder, r, v, 0);
+            const DetResult second = result_of(folder, r, v, 1);
             if (first.trace != second.trace || first.state != second.state) {
                 (void)fprintf(stderr, "FAIL poisoned runs differ at %u Hz, variant %u\n", rates[r],
                               v);
@@ -147,6 +117,36 @@ void Det_Matrix(DetScenario scenario, unsigned variants) {
             for (unsigned other = 0; other < v; ++other)
                 TEST_CHECK(results[r][v].trace != results[r][other].trace);
         }
+}
+
+/**
+ * Reads a number below a bound from an argument.
+ */
+static unsigned index_of(const char *word, unsigned bound) {
+    char *end = nullptr;
+    const unsigned long value = strtoul(word, &end, 10);
+    TEST_CHECK(end != word && *end == '\0' && value < bound);
+    return (unsigned)value;
+}
+
+int main(int argc, char **argv) {
+    const unsigned variants = det_suite.variants;
+    TEST_CHECK(variants >= 2 && variants <= VARIANTS_MAX);
+    if (argc == 3 && strcmp(argv[1], "check") == 0) {
+        check_matrix(argv[2], variants);
+        return EXIT_SUCCESS;
+    }
+    TEST_CHECK(argc == 6 && strcmp(argv[1], "run") == 0);
+    const unsigned rate = index_of(argv[2], RATE_COUNT);
+    const unsigned variant = index_of(argv[3], variants);
+    const unsigned poison = index_of(argv[4], POISON_COUNT);
+    const DetRun run = {rates[rate], variant, poisons[poison]};
+    poison_memory(run.poison);
+    const DetResult result = det_suite.scenario(&run);
+    char path[1024];
+    run_path(path, sizeof path, argv[5], rate, variant, poison);
+    Test_FreshWrite(path, &result, sizeof result);
+    return EXIT_SUCCESS;
 }
 
 unsigned Det_Frames(unsigned hz, unsigned milliseconds) {

@@ -736,11 +736,6 @@ static int config_load(void) {
             return status;
         }
     }
-    /* Execute optional config/autoexec.cfg right after config.cfg. */
-    (void)snprintf(path, sizeof path, "%s/autoexec.cfg", config_dir);
-    if (fs->kind(fs->self, path) == MOTECH_FS_FILE) {
-        (void)motech_console_exec(motech_engine_console(engine), "exec \"autoexec.cfg\"");
-    }
     return MOTECH_OK;
 }
 
@@ -1904,6 +1899,37 @@ static void frame_picture(int interpolated) {
 }
 
 /**
+ * Registers the engine commands, then runs the optional config/autoexec.cfg, the run line and the +demo in that order,
+ * so a script and +exec reach the match commands before the demo copies the match. The run line comes after autoexec.cfg,
+ * so its +set wins.
+ *
+ * @param options Parsed options.
+ * @param hooks What the game lends the commands.
+ * @return 0, EXIT_RUNTIME when the commands are refused, or EXIT_USAGE when the run line or the demo is refused.
+ */
+static int commands_start(const SysOptions *options, const SysCommandHooks *hooks) {
+    char error[512];
+    if (Sys_CommandsRegister(engine, hooks) != MOTECH_OK) {
+        (void)fprintf(stderr, "console: cannot register the engine commands\n");
+        return EXIT_RUNTIME;
+    }
+    const MoTechFs *fs = motech_engine_fs(engine);
+    char path[INST_PATH + 32];
+    (void)snprintf(path, sizeof path, "%s/autoexec.cfg", config_dir);
+    if (fs->kind(fs->self, path) == MOTECH_FS_FILE)
+        (void)motech_console_exec(motech_engine_console(engine), "exec \"autoexec.cfg\"");
+    if (!Sys_OptionsApply(engine, options, error, sizeof error)) {
+        (void)fprintf(stderr, "%s\n", error);
+        return EXIT_USAGE;
+    }
+    if (options->demo && !Sys_CommandsDemo((int)options->demo_count, options->demo_args, error, sizeof error)) {
+        (void)fprintf(stderr, "+demo: %s\n", error);
+        return EXIT_USAGE;
+    }
+    return 0;
+}
+
+/**
  * Creates the engine, boots it, runs the frame loop and tears everything down.
  *
  * @param options Parsed options.
@@ -1912,7 +1938,7 @@ static void frame_picture(int interpolated) {
 static int run_engine(const SysOptions *options, const char *base) {
     char error[512];
     int result = EXIT_RUNTIME;
-    bool window = false, commands = false, booted = false;
+    bool window = false, booted = false;
     const MoTechEngineConfig config = {.table = MOTECH_TABLE_HEADER(MoTechEngineConfig),
                                        .tick_rate = SYS_ENGINE_TICK_RATE,
                                        .fs = motech_fs_host()};
@@ -1927,7 +1953,7 @@ static int run_engine(const SysOptions *options, const char *base) {
     motech_console_set_reader(motech_engine_console(engine), script_read, config_dir);
     if (!register_all_cvars(motech_engine_cvars(engine)) || config_load() != MOTECH_OK)
         goto done;
-    if (!Sys_OptionsApply(engine, options, error, sizeof error)) {
+    if (!Sys_OptionsSet(engine, options, error, sizeof error)) {
         (void)fprintf(stderr, "%s\n", error);
         result = EXIT_USAGE;
         goto done;
@@ -1970,14 +1996,9 @@ static int run_engine(const SysOptions *options, const char *base) {
                                    .start_trial = console_start_trial,
                                    .step_view = console_step_view, .show_slot = console_show_slot,
                                    .awards = &awards, .cheats = &cheats};
-    if (Sys_CommandsRegister(engine, &hooks) != MOTECH_OK) {
-        (void)fprintf(stderr, "console: cannot register the engine commands\n");
-        goto done;
-    }
-    commands = true;
-    if (options->demo && !Sys_CommandsDemo((int)options->demo_count, options->demo_args, error, sizeof error)) {
-        (void)fprintf(stderr, "+demo: %s\n", error);
-        result = EXIT_USAGE;
+    const int started = commands_start(options, &hooks);
+    if (started) {
+        result = started;
         goto done;
     }
     crash_watch();
@@ -2031,8 +2052,7 @@ done:
     }
     if (booted)
         motech_engine_shutdown(engine);
-    if (commands)
-        Sys_CommandsUnregister(engine);
+    Sys_CommandsUnregister(engine); /* does nothing when they never registered */
     Com_ThreadsShutdown(); /* the game and its loaders ended: the queued jobs finish and the workers join */
     Sys_CrashWatchHangs(0, nullptr);
     /* Quit saves the archive once: run line values are put back first so the file keeps what the player chose. */

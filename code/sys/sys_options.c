@@ -8,6 +8,7 @@
 #include <string.h>
 
 #include "qcommon/com_seat.h"
+#include "sys_commands.h"
 #include "sys_cvars.h"
 
 /** One cvar a run line item changed: what to put back and what the item stored. */
@@ -207,6 +208,27 @@ bool Sys_OptionsApply(MoTechEngine *engine, const SysOptions *options, char *err
         } else if (!set_for_run(cvars, item->name, item->value, error, capacity)) {
             return false;
         }
+    }
+    return true;
+}
+
+/**
+ * Applies the +set items that the plugins may read while they register. A launch cvar waits for Sys_OptionsApply, which
+ * runs once the commands watch it.
+ *
+ * @param engine Engine whose cvars take the values.
+ * @param options Parsed options.
+ * @param error Receives the refusal line.
+ * @param capacity Size of the error buffer.
+ * @return True when every item applied.
+ */
+bool Sys_OptionsSet(MoTechEngine *engine, const SysOptions *options, char *error, size_t capacity) {
+    MoTechCvarRegistry *cvars = motech_engine_cvars(engine);
+    for (size_t i = 0; i < options->item_count; ++i) {
+        const SysRunItem *item = &options->items[i];
+        if (!item->exec && strcmp(item->name, SYS_CVAR_TRIAL) != 0 && strcmp(item->name, SYS_CVAR_BOSS) != 0 &&
+            !set_for_run(cvars, item->name, item->value, error, capacity))
+            return false;
     }
     return true;
 }

@@ -28,7 +28,7 @@ target_compile_options(test_entry_edges PRIVATE
 # The game headers are older C than the strict test unit.
 target_include_directories(test_entry_edges SYSTEM PRIVATE "${PROJECT_SOURCE_DIR}/code/game/include"
     "${PROJECT_SOURCE_DIR}/code/game")
-foreach(group cli rom packs engine task steps inbox determinism)
+foreach(group cli rom packs engine task steps scripts inbox determinism)
     add_test(NAME sys_edges_entry_${group} COMMAND test_entry_edges ${group})
     set_tests_properties(sys_edges_entry_${group} PROPERTIES LABELS unit TIMEOUT 20)
 endforeach()

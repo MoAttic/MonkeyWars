@@ -62,8 +62,8 @@ typedef struct SysOptions {
 void Sys_OptionsUsage(FILE *out, const char *program);
 
 /**
- * Applies the options to a booted config: flag cvars first, then each +set and +exec in order. The values last for this
- * run only, because Sys_OptionsRelease puts the archived values back before the config is saved.
+ * Applies each +set and +exec in command line order. The values last for this run only, because Sys_OptionsRelease puts
+ * the archived values back before the config is saved.
  * @param engine Engine whose cvars and console take the values.
  * @param options Parsed options.
  * @param error Receives one line naming the unknown cvar, the refused value or the failed script.
@@ -71,6 +71,17 @@ void Sys_OptionsUsage(FILE *out, const char *program);
  * @return True when every item applied.
  */
 [[nodiscard]] bool Sys_OptionsApply(MoTechEngine *engine, const SysOptions *options, char *error, size_t capacity);
+
+/**
+ * Applies the +set items alone, ahead of the plugins and the commands. It runs no script and leaves g_trial and g_boss
+ * to Sys_OptionsApply.
+ * @param engine Engine whose cvars take the values.
+ * @param options Parsed options.
+ * @param error Receives one line naming the unknown cvar or the refused value.
+ * @param capacity Size of the error buffer.
+ * @return True when every item applied.
+ */
+[[nodiscard]] bool Sys_OptionsSet(MoTechEngine *engine, const SysOptions *options, char *error, size_t capacity);
 
 /**
  * Puts every cvar a run line item changed back to the value it had before, unless the player changed it since.

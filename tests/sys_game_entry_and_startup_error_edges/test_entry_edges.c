@@ -470,6 +470,57 @@ static void step(int (*scenario)(void *), const char *name) {
     }
 }
 
+/* ---- Scripts against the match commands ---- */
+
+static Com_MatchSpec demo_spec;
+
+static bool demo_start(void *context, const Com_MatchSpec *spec, char *error, size_t capacity) {
+    (void)context, (void)error, (void)capacity;
+    demo_spec = *spec;
+    return true;
+}
+
+/* autoexec.cfg and +exec set the match the +demo copies, and a +set wins over autoexec.cfg. */
+static int scripts_step(void *context) {
+    const Step *scenario = context;
+    const MoTechEngineConfig config = {.table = MOTECH_TABLE_HEADER(MoTechEngineConfig),
+                                       .tick_rate = SYS_ENGINE_TICK_RATE,
+                                       .fs = motech_fs_host()};
+    engine = motech_engine_create(&config);
+    Test_Check(engine != nullptr, "engine");
+    MoTechCvarRegistry *cvars = motech_engine_cvars(engine);
+    Test_Text(config_dir, sizeof config_dir, "%s", scenario->user);
+    motech_console_set_reader(motech_engine_console(engine), script_read, config_dir);
+    edge_write(config_dir, "autoexec.cfg", "fraglimit 20\nset com_hangSeconds 7\nset g_badgeSeed 5\n");
+    edge_write(config_dir, "match.cfg", "skill 4\n");
+    Test_Check(register_all_cvars(cvars), "cvars");
+
+    const Com_AwardStore awards = {award_present, award_get, award_set};
+    const SysCheatOps cheats = {CHEAT_COUNT, Cheat_IsOn, Cheat_Set, Cheat_Need, Cheat_Total, Cheat_Locked,
+                                Cheat_UnlockAll};
+    const SysCommandHooks hooks = {.start_match = demo_start, .awards = &awards, .cheats = &cheats};
+    const SysOptions options = {.demo = true,
+                                .items = {{.name = SYS_CVAR_HANG_SECONDS, .value = "9"},
+                                          {.exec = true, .name = "match.cfg"}},
+                                .item_count = 2};
+    char error[256] = "";
+    int hang = 0, seed = 0;
+    Test_Check(Sys_OptionsSet(engine, &options, error, sizeof error) &&
+                   !Sys_CvarInt(cvars, SYS_CVAR_HANG_SECONDS, &hang) && hang == 9,
+               "+set applies before the commands register");
+    Test_Check(commands_start(&options, &hooks) == 0, "the commands, the scripts and the demo start");
+    Test_Check(demo_spec.frag_limit == 20, "autoexec.cfg sets the frag limit of the demo");
+    Test_Check(demo_spec.difficulty == 4, "+exec sets the skill of the demo");
+    Test_Check(!Sys_CvarInt(cvars, SYS_CVAR_BADGE_SEED, &seed) && seed == 5, "autoexec.cfg sets cvars");
+    Test_Check(!Sys_CvarInt(cvars, SYS_CVAR_HANG_SECONDS, &hang) && hang == 9, "+set wins over autoexec.cfg");
+
+    Sys_CommandsUnregister(engine);
+    Sys_OptionsRelease(cvars);
+    motech_engine_destroy(engine);
+    engine = nullptr;
+    return 0;
+}
+
 /* ---- Determinism ---- */
 
 static void erase_root(char *text) {
@@ -541,6 +592,8 @@ int main(int argc, char **argv) {
         step(assets_step, "assets");
         step(import_step, "import");
         step(live_step, "live");
+    } else if (!strcmp(argv[1], "scripts")) {
+        step(scripts_step, "scripts");
     } else if (!strcmp(argv[1], "inbox")) {
         step(inbox_step, "inbox");
     } else if (!strcmp(argv[1], "determinism")) {

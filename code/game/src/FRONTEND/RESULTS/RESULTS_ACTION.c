@@ -319,11 +319,13 @@ void G_ResultsRecordMatch(void) {
 
 /**
  * Continues from the results: a trial returns to the trial page and a match opens the next quickmatch, the next cup stage or
- * the arena page.
+ * the arena page. The next quickmatch opens the match start notice, which arrives in silence, so that press sounds nothing.
  * @return MOTECH_OK.
  */
 static int results_continue(void) {
-    (void)G_MenuSound(MENU_ACT_CONFIRM, nullptr);
+    if (g_gameSettings.controllerMode != 0 || !Menu_IsQuickmatchMatch()) {
+        (void)G_MenuSound(MENU_ACT_CONFIRM, nullptr);
+    }
     G_PauseReleaseMatch();
     if (g_gameSettings.controllerMode != 0) {
         Frontend_OpenControllerModeResults();

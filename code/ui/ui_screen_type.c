@@ -40,6 +40,8 @@ const UI_ScreenType UI_SCREEN_CONSOLE = {
     .borders = {DESIGN_RAIL_W, DESIGN_ROCK_Y, DESIGN_BEZEL_W, DESIGN_MENU_H - DESIGN_ROCK_Y - DESIGN_ROCK_H},
     UI_SLOTS(console_slots), .sounds = UI_SOUNDS_ALL};
 const UI_ScreenType UI_SCREEN_DIALOG = {.name = "dialog", UI_SLOTS(dialog_slots), .sounds = UI_SOUNDS_ALL};
+const UI_ScreenType UI_SCREEN_NOTICE = {
+    .name = "notice", UI_SLOTS(dialog_slots), .sounds = UI_SOUNDS_ALL & ~UI_SOUNDS(MENU_ACT_OPEN), .hushed = true};
 const UI_ScreenType UI_SCREEN_WIPE = {.name = "wipe", UI_SLOTS(wipe_slots), .sounds = UI_SOUNDS_ALL};
 
 /**

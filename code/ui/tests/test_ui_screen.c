@@ -15,7 +15,8 @@
 
 enum { OWNER_MAIN = 101, OWNER_SIDE = 102, OWNER_NOTICE = 103, OWNER_HUD = 104, OWNER_BROKEN = 105, OWNER_BAR = 106,
        OWNER_FLAKY = 107, OWNER_SILENT_BOOT = 108, OWNER_SILENT_BACKDROP = 109,
-       OWNER_SILENT_PROMPT = 110, OWNER_UNTYPED = 111, OWNER_PAUSE = 112, OWNER_EVERY = 200 };
+       OWNER_SILENT_PROMPT = 110, OWNER_UNTYPED = 111, OWNER_PAUSE = 112, OWNER_HUSHED = 113,
+       OWNER_EVERY = 200 };
 
 static int g_actions, g_opened_count, g_closed_count;
 static int g_last_owner = -1;
@@ -580,12 +581,51 @@ static void check_pause_opens_in_silence(void)
 }
 
 /**
+ * Checks that a screen of a hushed type arrives with no cue, over a standing screen with a cursor move still to sound and
+ * behind a screen that closes in the same tick, and that leaving it sounds.
+ */
+static void check_hushed_arrival(void)
+{
+    const UI_ScreenDef hushed = {.owner = OWNER_HUSHED, .backdrop = UI_BACKDROP_ROCK, .layer = UI_LAYER_MENU,
+                                 .name = "hushed", .build = build_side, .text = echo, .type = &UI_SCREEN_NOTICE};
+    Test_Check(UI_ScreenRegister(&hushed) == MOTECH_OK, "the hushed screen registers");
+
+    UI_ScreenReset();
+    Test_Check(UI_ScreenOpen(OWNER_MAIN) == MOTECH_OK && settle() == MOTECH_OK, "a screen stands");
+    forget_cues();
+    Test_Check(UI_ScreenInput(MWUI_IN_DOWN, 0, 0.0f, 0.0f) == MOTECH_OK && UI_ScreenOpen(OWNER_HUSHED) == MOTECH_OK &&
+                   settle() == MOTECH_OK,
+               "the hushed screen opens over it");
+    Test_Check(g_cue_open == 0 && g_cue_close == 0 && g_cue_leave == 0 && g_cue_move == 0, "and nothing sounds");
+    forget_cues();
+    Test_Check(UI_ScreenClose(OWNER_HUSHED) == MOTECH_OK && settle() == MOTECH_OK && g_cue_leave == 1 && g_cue_close == 1 &&
+                   g_cue_open == 1,
+               "leaving it sounds, and the screen beneath opens with its cue");
+
+    Test_Check(UI_ScreenOpen(OWNER_SIDE) == MOTECH_OK && settle() == MOTECH_OK, "a second screen stands");
+    forget_cues();
+    Test_Check(UI_ScreenClose(OWNER_SIDE) == MOTECH_OK && UI_ScreenOpen(OWNER_HUSHED) == MOTECH_OK &&
+                   settle() == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == OWNER_HUSHED,
+               "a screen closes and the hushed one takes its place");
+    Test_Check(g_cue_open == 0 && g_cue_close == 0 && g_cue_leave == 0, "with no cue for either");
+
+    UI_ScreenReset();
+    forget_cues();
+    Test_Check(UI_ScreenOpen(OWNER_HUSHED) == MOTECH_OK && settle() == MOTECH_OK && g_cue_open == 0,
+               "it opens in silence on an empty layer");
+    UI_SceneHush(-1);
+    UI_SceneHush(UI_LAYER_COUNT);
+    UI_ScreenReset();
+}
+
+/**
  * Checks the declarations of the screen types and the nine regions they cut.
  */
 static void check_screen_types(void)
 {
     const UI_ScreenType *const types[] = {&UI_SCREEN_BOOT,  &UI_SCREEN_BACKDROP, &UI_SCREEN_PROMPT, &UI_SCREEN_MENU,
-                                          &UI_SCREEN_PAUSE, &UI_SCREEN_CONSOLE, &UI_SCREEN_DIALOG,   &UI_SCREEN_WIPE};
+                                          &UI_SCREEN_PAUSE, &UI_SCREEN_CONSOLE, &UI_SCREEN_DIALOG,   &UI_SCREEN_WIPE,
+                                          &UI_SCREEN_NOTICE};
     MoTechRect cells[MOTECH_UI_REGION_COUNT];
     for (size_t i = 0; i < sizeof types / sizeof types[0]; ++i)
         Test_Check(UI_ScreenTypeCheck(types[i]) == MOTECH_OK &&
@@ -793,6 +833,7 @@ int main(void)
     check_close_over_broken();
     check_boot_is_silent();
     check_pause_opens_in_silence();
+    check_hushed_arrival();
     check_screen_types();
     puts("ui_screen: ok");
     return 0;

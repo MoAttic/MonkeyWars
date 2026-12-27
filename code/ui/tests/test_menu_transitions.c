@@ -3,8 +3,8 @@
  * @file test_menu_transitions.c
  * @brief The three rules of a menu change on the real registry, scene, screens and notice sweep: the Rumble Pak notice is a
  *        screen change of the menu that opens it, two screens of one console frame change in place while the basic panel of
- *        the Main Menu closes and opens, and Options opens
- *        from the pause bay and leaves for it behind the menu whoosh.
+ *        the Main Menu closes and opens, and Options opens from the pause bay and leaves for it behind the menu
+ *        whoosh. Every way into the notice before a match sounds no cue, and Back out of it sounds.
  */
 #include <stdarg.h>
 #include <stdio.h>
@@ -18,9 +18,11 @@
 #include "motech/status.h"
 #include "../screens/match_ids.h"
 #include "../screens/pause_ids.h"
+#include "../screens/results_screens.h"
 #include "../screens/select_state.h"
 #include "../screens/team_select.h"
 #include "../screens/title_state.h"
+#include "../screens/trials_screens.h"
 #include "../ui_scene.h"
 #include "../ui_screen.h"
 #include <math.h>
@@ -37,7 +39,7 @@ GameSession g_gameSession;
 
 enum { MOST_TICKS = 64 };
 
-static int s_notice, s_whooshes;
+static int s_notice, s_whooshes, s_cues;
 
 /* ---- the game behind the screens --------------------------------------------------------------------------------- */
 
@@ -85,7 +87,13 @@ _Noreturn void G_Fatal(const char *format, ...) {
 int S_EventPlay(uint32_t cue, const S_EventSource *source, uint32_t *voice) {
     (void)source, (void)voice;
     s_whooshes += cue == menu_cue(MENU_ACT_WHOOSH);
+    s_cues++;
     return MOTECH_OK;
+}
+
+/** The seam the menu tick plays its cues through. */
+static int play_cue(uint32_t cue) {
+    return S_EventPlay(cue, nullptr, nullptr);
 }
 
 void Stage_StartConfiguredMatch(void);
@@ -166,7 +174,9 @@ static void check_rumble_notice_change(void) {
     Test_Check(UI_ScreenTop(UI_LAYER_MENU) == PAUSE_SCREEN_START && UI_ScreenTop(UI_LAYER_NOTICE) == -1 &&
                    !UI_SceneSettled(UI_LAYER_MENU),
                "the notice is a change of the menu and waits for the panel to close");
-    Test_Check(panel_change(run_change()), "the menu panel closes, holds and the Rumble Pak panel opens");
+    const Change quickmatch = run_change();
+    Test_Check(quickmatch.ticks >= MWUI_CLOSE_TICKS + MWUI_SWITCH_HOLD_TICKS + MWUI_OPEN_TICKS,
+               "the menu panel closes, holds and the Rumble Pak panel opens");
 
     /* Create Match: the notice stands in the console of the match options and takes the page's place in it. */
     static const int consoles[] = {PAUSE_NOTICE_ARENA, PAUSE_NOTICE_GAUNTLET};
@@ -175,6 +185,61 @@ static void check_rumble_notice_change(void) {
         stand(MATCH_SCREEN_OPTIONS);
         Test_Check(UI_ScreenOpen(PAUSE_SCREEN_START) == MOTECH_OK && UI_SceneSettled(UI_LAYER_MENU),
                    "the notice of the console changes in place");
+    }
+}
+
+/** A way into the notice before a match. */
+typedef struct Entry {
+    const char *name;
+    int under;  /* the screen that stays beneath the one a press closes, -1 for none */
+    int from;   /* the screen that stands on top before the press, -1 for an empty menu layer */
+    bool closes; /* the press closes it before the notice opens */
+    int notice; /* PAUSE_NOTICE_* */
+} Entry;
+
+/** Ticks the menus well past the longest change and counts every cue that sounds. */
+static int cues_until_settled(void) {
+    s_cues = 0;
+    for (int tick = 0; tick < MOST_TICKS; tick++) {
+        Test_Check(UI_ScreenTick(play_cue) == MOTECH_OK, "the menus tick");
+    }
+    return s_cues;
+}
+
+static void check_silent_notice_entries(void) {
+    static const Entry entries[] = {
+        {"Quickmatch player panel", MATCH_SCREEN_MULTIPLAYER, MATCH_SCREEN_QUICKMATCH, true, PAUSE_NOTICE_BOX},
+        {"runner request on the Main Menu", -1, TITLE_OWNER_MAIN, false, PAUSE_NOTICE_BOX},
+        {"empty menu layer", -1, -1, false, PAUSE_NOTICE_BOX},
+        {"Quickmatch results Continue", -1, RESULTS_OWNER_RESULTS, false, PAUSE_NOTICE_BOX},
+        {"Create Match arena", -1, MATCH_SCREEN_OPTIONS, false, PAUSE_NOTICE_ARENA},
+        {"Create Match Gauntlet", -1, MATCH_SCREEN_OPTIONS, false, PAUSE_NOTICE_GAUNTLET},
+        {"Trials map", -1, TRIALS_OWNER_CATALOG, false, PAUSE_NOTICE_ARENA},
+        {"Trials map options", -1, TRIALS_OWNER_OPTIONS, false, PAUSE_NOTICE_ARENA},
+    };
+    for (size_t i = 0; i < sizeof entries / sizeof entries[0]; i++) {
+        const Entry *entry = &entries[i];
+        s_notice = entry->notice;
+        UI_ScreenReset();
+        UI_SceneClearAll();
+        const int stack[] = {entry->under, entry->from};
+        for (size_t page = 0; page < sizeof stack / sizeof stack[0]; page++) {
+            if (stack[page] >= 0) {
+                Test_Check(UI_ScreenOpen(stack[page]) == MOTECH_OK, entry->name);
+                (void)cues_until_settled();
+            }
+        }
+        s_cues = 0;
+        if (entry->closes) {
+            Test_Check(UI_ScreenClose(entry->from) == MOTECH_OK, entry->name);
+        }
+        Test_Check(G_PauseOpenMatchStart() == MOTECH_OK && s_cues == 0, entry->name);
+        Test_Check(cues_until_settled() == 0 && UI_ScreenTop(UI_LAYER_MENU) == PAUSE_SCREEN_START &&
+                       UI_SceneSettled(UI_LAYER_MENU),
+                   entry->name);
+
+        const MwuiAction back = {.kind = MWUI_ACT_BACK};
+        Test_Check(G_PauseStartAction(&back) == MOTECH_OK && cues_until_settled() > 0, "Back out of the notice sounds");
     }
 }
 
@@ -310,7 +375,16 @@ int main(void) {
     const UI_ScreenDef options = {.owner = PAUSE_PAGE_OPTIONS, .backdrop = UI_BACKDROP_ROCK, .layer = UI_LAYER_MENU,
                                   .name = "options", .build = build_options, .text = no_text, .type = &UI_SCREEN_MENU};
     Test_Check(UI_ScreenRegister(&options) == MOTECH_OK, "the Options page registers");
+    /* Stand ins for the pages of other slices the notice opens over, each a console page. */
+    static const int others[] = {TRIALS_OWNER_CATALOG, TRIALS_OWNER_OPTIONS, RESULTS_OWNER_RESULTS};
+    for (size_t i = 0; i < sizeof others / sizeof others[0]; i++) {
+        UI_ScreenDef page = options;
+        page.owner = others[i];
+        page.type = &UI_SCREEN_CONSOLE;
+        Test_Check(UI_ScreenRegister(&page) == MOTECH_OK, "a page the notice opens over registers");
+    }
     check_rumble_notice_change();
+    check_silent_notice_entries();
     check_same_frame();
     check_pause_options_whoosh();
     check_pause_return_whoosh();

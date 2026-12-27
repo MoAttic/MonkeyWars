@@ -581,6 +581,15 @@ bool UI_SceneDismiss(int layer)
     return ok;
 }
 
+void UI_SceneHush(int layer)
+{
+    if (layer < 0 || layer >= UI_LAYER_COUNT)
+        return;
+    pthread_mutex_lock(&g_lock);
+    g_layer[layer].pending &= ~(unsigned)(MWUI_EVENT_OPEN_SOUND | MWUI_EVENT_CLOSE_SOUND | MWUI_EVENT_MOVE_SOUND);
+    pthread_mutex_unlock(&g_lock);
+}
+
 /**
  * Puts the next scene where the shown one stands, with both cues. The lock is held.
  * @param layer the layer

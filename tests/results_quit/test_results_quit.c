@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Leaving the match results: QUIT and back end a Quickmatch on the Main Menu, CONTINUE opens the next one, and a match set up
  * by hand goes back to its setup, also out of a cup. SAVE writes the players back and stays. The match start notice marks the match as the game does. The screen stack, the
- * wipe and the calls of the row actions are stand ins that note their use. */
+ * wipe and the calls of the row actions are stand ins that note their use. Only the CONTINUE of a Quickmatch, which opens
+ * the next match start notice, sounds no confirm. */
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -38,7 +39,7 @@ enum { NO_SCREEN = -1 };
 struct Shared_Game g_gameSettings;
 GameSession g_gameSession;
 
-static int s_top, s_starts, s_releases, s_continues, s_wipe, s_saves, s_refreshes, s_cup;
+static int s_top, s_starts, s_releases, s_continues, s_wipe, s_saves, s_refreshes, s_cup, s_trials, s_confirms;
 static MatchState s_match;
 
 _Noreturn void G_Fatal(const char *format, ...) {
@@ -52,6 +53,7 @@ _Noreturn void G_Fatal(const char *format, ...) {
 int S_EventPlay(uint32_t cue, const S_EventSource *source, uint32_t *voice) {
     (void)voice;
     Test_Check(cue != 0 && source != nullptr, "a cue names its source");
+    s_confirms += cue == menu_cue(MENU_ACT_CONFIRM);
     return MOTECH_OK;
 }
 
@@ -155,7 +157,7 @@ void Frontend_ContinueCupOrOpenResults(void) {
 
 void Frontend_OpenControllerModeResults(void);
 void Frontend_OpenControllerModeResults(void) {
-    Test_Check(false, "no trial results open");
+    s_trials++;
 }
 
 void Achieve_SelectPostResultScreen(void);
@@ -171,7 +173,7 @@ static void play(int quick) {
     const MwuiAction accept = {.kind = MWUI_ACT_ACTIVATE, .id = PAUSE_ROW_NOTICE_START};
     memset(&g_gameSettings, 0, sizeof g_gameSettings);
     memset(&g_gameSession, 0, sizeof g_gameSession);
-    s_starts = s_releases = s_continues = s_wipe = s_saves = s_refreshes = 0;
+    s_starts = s_releases = s_continues = s_wipe = s_saves = s_refreshes = s_trials = 0;
     s_cup = 2; /* a cup with stages left */
     Menu_SetQuickmatchOptionsTransition(quick);
     s_top = PAUSE_SCREEN_START;
@@ -180,6 +182,7 @@ static void play(int quick) {
     Test_Check(s_starts == 1 && s_top == NO_SCREEN, "the match starts and the notice closes");
     Test_Check(Menu_IsQuickmatchMatch() == quick, "the match knows whether Quickmatch started it");
     s_top = RESULTS_OWNER_RESULTS;
+    s_confirms = 0;
 }
 
 /**
@@ -206,6 +209,20 @@ int main(void) {
     play(1);
     act(MWUI_ACT_ACTIVATE, RESULTS_ROW_CONTINUE);
     Test_Check(s_continues == 1 && s_releases == 1 && Menu_IsQuickmatchMatch() == 1, "CONTINUE goes on with another Quickmatch");
+    Test_Check(s_confirms == 0, "CONTINUE into the next match start notice sounds no confirm");
+
+    play(0);
+    act(MWUI_ACT_ACTIVATE, RESULTS_ROW_CONTINUE);
+    Test_Check(s_continues == 1 && s_confirms == 1, "CONTINUE of a match set up by hand sounds its confirm");
+
+    play(0);
+    g_gameSettings.controllerMode = 1;
+    act(MWUI_ACT_ACTIVATE, RESULTS_ROW_CONTINUE);
+    Test_Check(s_trials == 1 && s_continues == 0 && s_confirms == 1, "CONTINUE of a trial sounds its confirm");
+
+    play(1);
+    act(MWUI_ACT_ACTIVATE, RESULTS_ROW_QUIT);
+    Test_Check(s_confirms == 1, "QUIT of a Quickmatch sounds its confirm");
 
     play(0);
     act(MWUI_ACT_BACK, 0);

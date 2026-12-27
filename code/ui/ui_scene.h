@@ -152,6 +152,12 @@ void UI_ScenePhaseSet(double phase);
 bool UI_SceneDismiss(int layer);
 
 /**
+ * Drops the sounds of a screen change that a layer has raised and not yet reported: its opening, its closing and a cursor
+ * move. The change itself runs on. Nothing happens for a layer out of range.
+ */
+void UI_SceneHush(int layer);
+
+/**
  * Queues the next scene of a layer behind the scene it shows: the screen change of the cartridge.
  * @behavior Copies next. A next pause panel, and a page of the shown page's chrome, takes its place with both cues, also
  *           when the closing of the shown scene was asked for since the last tick: it is taken back. Otherwise the shown scene

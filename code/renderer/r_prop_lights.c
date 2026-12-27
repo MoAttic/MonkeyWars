@@ -17,7 +17,8 @@ static const R_Shot k_props[R_PROP_KINDS] = {
 
 const R_Shot *R_PropLightFor(R_PropKind kind)
 {
-    return (unsigned)kind < R_PROP_KINDS ? &k_props[kind] : NULL;
+    /* A kind without a row is all zeros. */
+    return (unsigned)kind < R_PROP_KINDS && k_props[kind].flags != 0u ? &k_props[kind] : NULL;
 }
 
 int R_PropLightsEmit(const float eye[3], const R_PropPlace *places, int count)
@@ -25,7 +26,7 @@ int R_PropLightsEmit(const float eye[3], const R_PropPlace *places, int count)
     int nearest[R_PROP_MAX_LIGHTS] = {0};
     float away[R_PROP_MAX_LIGHTS] = {0};
     int found = 0;
-    if (!eye || !places || !R_LightsPropLighting() || R_LightsMode() != R_LIGHT_MODE_DYNAMIC)
+    if (!eye || !places || !R_LightsPropsShine())
         return 0;
     for (int i = 0; i < count; ++i) {
         const float x = places[i].base[0] - eye[0], y = places[i].base[1] - eye[1], z = places[i].base[2] - eye[2];

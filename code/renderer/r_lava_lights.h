@@ -30,6 +30,9 @@ enum {
 #define R_LAVA_CELL 448.0f
 /* The light sits this far above the lava's mean height, so it reaches walls, pillars, bridges and actors. */
 #define R_LAVA_LIFT 28.0f
+/* The hue of the glow over lava (r_prop_glow.h): amber-orange, warmer and lighter than the crimson of the light,
+ * which would read as a red wall when drawn as a shaft. */
+#define R_LAVA_SUNBEAM_COLOR {1.00f, 0.42f, 0.08f}
 /* A polygon smaller than this (square world units) is a seam sliver and adds nothing. */
 #define R_LAVA_MIN_AREA 1.0f
 

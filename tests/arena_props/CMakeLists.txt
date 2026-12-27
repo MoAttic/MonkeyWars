@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# The arena props as the game hands them to the renderer: the lights of the platforms and teleporters, and the shadow of the
-# flag. The real game units run. The functions a test does not reach are dropped with their sections.
+# The arena props as the game hands them to the renderer: the lights of the platforms and teleporters, the glow of those,
+# the flag and the lava, and the shadow of the flag. The real game units run. The functions a test does not reach are dropped with their sections.
 if(NOT CMAKE_SIZEOF_VOID_P EQUAL 8 OR NOT TARGET motech_core)
     return()
 endif()
@@ -8,6 +8,7 @@ set(game "${PROJECT_SOURCE_DIR}/code/game/src")
 set(prop_lights_units "${game}/ENGINE/SCENE/SCENE_DRAWTRANSPARENTOBJECTS.c")
 set(flag_shadow_units "${game}/ENGINE/GAMEFLOW/GAMEFLOW.c"
     "${game}/ENGINE/GEOMETRY/GEOMETRY_DRAWBLENDPARTS.c"
+    "${game}/ENGINE/GEOMETRY/GEOMETRY_DRAWCHARACTEREFFECTPARTS.c"
     "${game}/ENGINE/INSTANCE/SIMPINST/SIMPLE_DRAWCACHEDMODEL.c"
     "${game}/OVLGAME/EFFECT/EFFECT.c")
 set_source_files_properties(${prop_lights_units} ${flag_shadow_units} PROPERTIES
@@ -41,4 +42,5 @@ foreach(name prop_lights flag_shadow)
     set_tests_properties(arena_${name} PROPERTIES LABELS unit TIMEOUT 10)
 endforeach()
 target_sources(test_arena_prop_lights PRIVATE "${PROJECT_SOURCE_DIR}/code/renderer/r_lights.c"
-    "${PROJECT_SOURCE_DIR}/code/renderer/r_prop_lights.c")
+    "${PROJECT_SOURCE_DIR}/code/renderer/r_prop_lights.c" "${PROJECT_SOURCE_DIR}/code/renderer/r_prop_glow.c"
+    "${PROJECT_SOURCE_DIR}/code/renderer/r_lava_lights.c")

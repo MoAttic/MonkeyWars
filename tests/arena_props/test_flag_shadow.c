@@ -10,6 +10,7 @@
 #include "COMMON/LEVEL_ACTOR.H"
 #include "COMMON/RUNTIME_GLOBALS.H"
 #include "COMMON/SHARED_GAMESLOT.H"
+#include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/WORLD.H"
 #include "GAMEFLOW/SPAWN_MODEL_EFFECT.H"
 #include "RENDER/GEOMETRY_DRAWPARTS.H"
@@ -45,7 +46,7 @@ typedef struct Drawn {
 } Drawn;
 static Drawn s_drawn;
 static Node75 s_floor;
-static void *s_resource = &s_resource;
+static void *s_resource = (void *)&s_resource;
 
 void Geometry_DrawKeySweep(uint32_t key, const GeometryDraw *draw, int sweep, GeometryPartFilter filter,
                            void *context) {
@@ -104,7 +105,37 @@ static Drawn draw_pickup(s32 id) {
     return s_drawn;
 }
 
+/** What the body draw of a carrier handed over: its draws, the matrix that names their caster and the flag's parts. */
+static int s_body_draws;
+static void *s_body_matrix;
+static bool s_flag_part;
+
+void Geometry_DrawResourceParts(void **resource, void *matrix, int segment, void *lights, int32_t variation,
+                                const GeometryLook *look, GeometryPartFilter filter, void *context) {
+    s_body_draws++;
+    s_body_matrix = matrix;
+    s_flag_part = filter(0x30u, 0u, context);
+}
+
+/** A carried flag is a part of its carrier's body draw, so it names the carrier's caster and takes no tile of its own.
+ * This holds for a base body. A pack body draws it apart (PLAYERAI.c), with its own records. */
+static void carried_flag(void) {
+    static Shared_PlayerSettingsRecord record;
+    static SharedPlayer carrier;
+    static char bones[0x40];
+    carrier.record = &record;
+    g_gameSettings.counters.m_bCTFOn = 1;
+    for (unsigned carries = 0u; carries < 2u; ++carries) {
+        record.fragTagEnabled = carries;
+        s_body_draws = 0;
+        Geometry_DrawCharacterParts(&s_resource, &carrier, bones, 1, NULL, 0);
+        Test_Check(s_body_draws == 1 && s_body_matrix == bones, "one draw, in the carrier's own records");
+        Test_Check(s_flag_part == (carries != 0u), "which holds the flag while it is carried");
+    }
+}
+
 int main(void) {
+    carried_flag();
     /* A match has bounded pickups, any other level has the default ones. */
     for (int match = 0; match < 2; ++match) {
         memset(&g_world, 0, sizeof g_world);

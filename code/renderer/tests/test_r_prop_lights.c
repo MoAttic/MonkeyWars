@@ -43,6 +43,10 @@ static void test_rows(void)
     const R_Shot *gun = R_ShotFor(SIDEARM);
     for (int kind = 0; kind < R_PROP_KINDS; ++kind) {
         const R_Shot *row = R_PropLightFor((R_PropKind)kind);
+        if (kind == R_PROP_FLAG || kind == R_PROP_LAVA) {
+            Test_Check(row == NULL, "the flag and the lava take no prop light");
+            continue;
+        }
         Test_Check(row != NULL && row->own_color, "each kind has a light in its own colour");
         Test_Check(row->flags == R_LIGHT_PROP, "it casts no shadow and is no weapon light");
         Test_Check(row->strength > 0.3f && row->strength < 0.5f * gun->strength, "it is weaker than half a sidearm");
@@ -58,8 +62,8 @@ static void test_rows(void)
 
 static void test_gate(void)
 {
-    const R_PropPlace places[] = {{R_PROP_TAG_PLATFORM, {100.0f, 0.0f, 0.0f}, 1u},
-                                  {R_PROP_TELEPORTER, {-100.0f, 0.0f, 0.0f}, 2u}};
+    const R_PropPlace places[] = {{.kind = R_PROP_TAG_PLATFORM, .base = {100.0f, 0.0f, 0.0f}, .source = 1u},
+                                  {.kind = R_PROP_TELEPORTER, .base = {-100.0f, 0.0f, 0.0f}, .source = 2u}};
     R_LightFrame frame = frame_of(R_LIGHT_MODE_DYNAMIC, 1, places, 2, 0);
     Test_Check(frame.count == 2 && props_in(&frame) == 2, "Dynamic lighting shows both");
     /* A mode or a switch that changes after the frame was built takes them out at once. */
@@ -96,7 +100,8 @@ static void test_bounds(void)
     enum { PROPS = 26 };
     R_PropPlace places[PROPS];
     for (int i = 0; i < PROPS; ++i)
-        places[i] = (R_PropPlace){R_PROP_TELEPORTER, {(float)(PROPS - i) * 50.0f, 0.0f, 0.0f}, (uintptr_t)(i + 1)};
+        places[i] = (R_PropPlace){.kind = R_PROP_TELEPORTER, .base = {(float)(PROPS - i) * 50.0f, 0.0f, 0.0f},
+                                  .source = (uintptr_t)(i + 1)};
     R_LightFrame frame = frame_of(R_LIGHT_MODE_DYNAMIC, 1, places, PROPS, 0);
     Test_Check(frame.count == R_PROP_MAX_LIGHTS, "a camera takes no more than its bound");
     for (int i = 0; i < frame.count; ++i)
@@ -106,10 +111,10 @@ static void test_bounds(void)
     frame = frame_of(R_LIGHT_MODE_DYNAMIC, 1, places, PROPS, R_MAX_DYNAMIC_LIGHTS);
     Test_Check(frame.count == R_MAX_DYNAMIC_LIGHTS && props_in(&frame) == 0, "a frame full of shots gives up every prop");
 
-    const R_PropPlace broken[] = {{R_PROP_TELEPORTER, {NAN, 0.0f, 0.0f}, 1u},
-                                  {R_PROP_TELEPORTER, {0.0f, INFINITY, 0.0f}, 2u},
-                                  {R_PROP_KINDS, {0.0f, 0.0f, 0.0f}, 3u},
-                                  {R_PROP_TELEPORTER, {R_PROP_SIGHT, 0.0f, 0.0f}, 4u}};
+    const R_PropPlace broken[] = {{.kind = R_PROP_TELEPORTER, .base = {NAN, 0.0f, 0.0f}, .source = 1u},
+                                  {.kind = R_PROP_TELEPORTER, .base = {0.0f, INFINITY, 0.0f}, .source = 2u},
+                                  {.kind = R_PROP_KINDS, .source = 3u},
+                                  {.kind = R_PROP_TELEPORTER, .base = {R_PROP_SIGHT, 0.0f, 0.0f}, .source = 4u}};
     frame = frame_of(R_LIGHT_MODE_DYNAMIC, 1, broken, 4, 0);
     Test_Check(frame.count == 0, "a broken or far prop shines nothing");
     Test_Check(R_PropLightsEmit(NULL, places, PROPS) == 0 && R_PropLightsEmit(k_eye, NULL, PROPS) == 0,
@@ -120,7 +125,7 @@ static void test_fade(void)
 {
     float last = INFINITY;
     for (int distance = 0; distance < (int)R_PROP_SIGHT; distance += 50) {
-        const R_PropPlace place = {R_PROP_TAG_PLATFORM, {(float)distance, 0.0f, 0.0f}, 1u};
+        const R_PropPlace place = {.kind = R_PROP_TAG_PLATFORM, .base = {(float)distance, 0.0f, 0.0f}, .source = 1u};
         const R_LightFrame frame = frame_of(R_LIGHT_MODE_DYNAMIC, 1, &place, 1, 0);
         Test_Check(frame.count == 1, "a prop in sight shines");
         const float now = frame.lights[0].intensity;

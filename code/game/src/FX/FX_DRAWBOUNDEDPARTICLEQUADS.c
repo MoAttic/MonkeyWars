@@ -1,12 +1,13 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The draw of the impact marks and the blast smoke, the per frame upkeep of the effect lists, and the ribbon
- * vertex and segment pools with the samples that feed them.
+ * @module The draw of the impact marks, the blast smoke and the glow of level features, the per frame upkeep of the
+ * effect lists, and the ribbon vertex and segment pools with the samples that feed them.
  */
 #include <math.h>
 #include "CAMERA/CAMERA_VIEW.H"
 #include "COMMON/FIXED_STEP.H"
 #include "renderer/r_decals.h"
+#include "renderer/r_prop_glow.h"
 #include "renderer/r_smoke.h"
 #include "ENGINE/GRAPHU64_MATH.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
@@ -221,7 +222,39 @@ static bool DrawSmoke(void) {
     return true;
 }
 
-/* Draws the marks inside the camera volume and the smoke. */
+/* The sunbeam glow of the features of this view (r_prop_glow.h): added light, depth tested and writing no depth. */
+static bool DrawPropGlow(void) {
+    static R_GlowShape shapes[R_GLOW_MAX_SHAPES];
+    static const u16 indices[6] = {0, 1, 2, 2, 3, 0};
+    const f32 full = (f32)(R_GLOW_MASK_SIZE * FX_UV_ONE);
+    const f32 uv[4][2] = {{0.0f, 0.0f}, {full, 0.0f}, {full, full}, {0.0f, full}};
+    const size_t count = R_PropGlow_Kept(shapes, R_GLOW_MAX_SHAPES);
+    u32 kind;
+    size_t i;
+    s32 c;
+
+    for (kind = 0; count != 0 && kind < R_GLOW_KINDS; kind++) {
+        BeginTintedDraws();
+        Effect_SetBlend(R_BLEND_ADDITIVE);
+        Effect_SetIntensity(R_PropGlow_Mask((R_GlowKind)kind), R_GLOW_MASK_SIZE, R_GLOW_MASK_SIZE);
+        for (i = 0; i < count; i++) {
+            const R_GlowShape *shape = &shapes[i];
+            FxRecord records[4];
+            if (shape->kind != (R_GlowKind)kind) {
+                continue;
+            }
+            for (c = 0; c < 4; c++) {
+                records[c] = RecordAt(shape->corners[c], shape->center, FX_SMOKE_STEPS, uv[c][0], uv[c][1]);
+            }
+            PlaceRecords(shape->center, FX_SMOKE_STEPS);
+            SetTint(shape->color, shape->alpha);
+            Effect_Check(Effect_DrawTriangles(records, 4, indices, 6));
+        }
+    }
+    return count != 0;
+}
+
+/* Draws the marks inside the camera volume, the smoke and the glow of level features. */
 void Fx_DrawBoundedParticleQuads(RibbonWorld *scene) {
     bool drew;
 
@@ -230,6 +263,7 @@ void Fx_DrawBoundedParticleQuads(RibbonWorld *scene) {
     }
     drew = DrawMarks();
     drew = DrawSmoke() || drew;
+    drew = DrawPropGlow() || drew;
     if (drew) {
         Geometry_InvalidateMaterialKeys();
         TextLoad_ResetTextureCache();

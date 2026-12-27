@@ -388,25 +388,69 @@ void Scene_NativeLavaLights(f32 x, f32 y, f32 z) {
     R_LavaEmit(x, y, z, R_LavaClock());
 }
 #include "COMMON/RUNTIME_GLOBALS.H"
-#include "renderer/r_prop_lights.h"
+#include "renderer/r_lights.h"
+#include "renderer/r_prop_glow.h"
+#include "COMMON/RESULTS.H"
+#include "COMMON/SCENE_CALLS.H"
 /* Flags of a level actor: it takes part in the level, and it is drawn. */
 enum { ACTOR_ACTIVE = 0x100, ACTOR_DRAWN = 0x2000 };
 /* The flag of a teleporter definition that switches it off. */
 enum { TELEPORTER_OFF = 4 };
+/* The model of the flag of Capture the Flag. */
+enum { FLAG_MODEL = 3031 };
 enum {
     PROP_PLATFORMS = sizeof g_sceneSpecialActorTables.platformActors / sizeof g_sceneSpecialActorTables.platformActors[0],
-    PROP_TELEPORTERS = sizeof g_world.objects / sizeof g_world.objects[0]
+    PROP_TELEPORTERS = sizeof g_world.objects / sizeof g_world.objects[0],
+    PROP_ROOM = PROP_PLATFORMS + PROP_TELEPORTERS + EFFECT_SLOTS + R_LAVA_MAX_LIGHTS
 };
 static R_PropPlace prop_place(R_PropKind kind, const LevelActor *actor) {
     return (R_PropPlace){.kind = kind, .base = {actor->position0.x, actor->position0.y, actor->position0.z},
                          .source = (uintptr_t)actor};
 }
-/* Adds the lights of the props nearest the camera at (x, y, z): in Monkey Tag each platform that still waits for the
- * monkey, and each teleporter that works. */
-void Scene_NativePropLights(f32 x, f32 y, f32 z) {
-    R_PropPlace places[PROP_PLATFORMS + PROP_TELEPORTERS];
+/* The flags that stand or lie in the level. A taken flag leaves the list, and none shows while one is carried. No stand
+ * belongs to a team (every base takes any carrier), so each shows in the flag's own violet, the colour of its pickup row
+ * in r_particle_lights.c. */
+static int flag_places(R_PropPlace *places) {
+    const SceneEffect *effect = g_world.system11778.head;
     int count = 0;
-    if (g_screenImageResourcesEnabled == 0 || g_world.modelSections == 0) {
+    if (g_gameSettings.counters.m_CTFPlayerWithFlag != 0) {
+        return 0;
+    }
+    for (s32 i = 0; effect != 0 && i < EFFECT_SLOTS; i++, effect = effect->next) {
+        if (Scene_GetModelIdAtIndex(&g_world, effect->model) != FLAG_MODEL) {
+            continue;
+        }
+        places[count++] = (R_PropPlace){.kind = R_PROP_FLAG,
+                                        .base = {effect->position.x, effect->position.y, effect->position.z},
+                                        .source = (uintptr_t)effect,
+                                        .color = {0.90f, 0.34f, 1.00f}};
+    }
+    return count;
+}
+/* The pools of lava nearest the camera, each with its foot on the surface. */
+static int lava_places(const f32 eye[3], R_PropPlace *places) {
+    int picked[R_LAVA_MAX_LIGHTS];
+    int clusterCount = 0;
+    const R_LavaCluster *clusters = R_LavaClusters(&clusterCount);
+    const int count = R_LavaSelect(eye[0], eye[1], eye[2], picked);
+    for (int i = 0; i < count; i++) {
+        const R_LavaCluster *cluster = &clusters[picked[i]];
+        places[i] = (R_PropPlace){.kind = R_PROP_LAVA,
+                                  .base = {cluster->pos[0], cluster->pos[1], cluster->pos[2]},
+                                  .source = (uintptr_t)cluster,
+                                  .color = R_LAVA_SUNBEAM_COLOR};
+    }
+    return count;
+}
+/* Collects the features of the level that shine for the camera at (x, y, z): in Monkey Tag each platform that still waits
+ * for the monkey, each teleporter that works, each flag that nobody carries and the nearest lava. Adds the lights of the
+ * nearest props and keeps the places for the glow of this view. Original lighting collects nothing. */
+void Scene_NativePropLights(f32 x, f32 y, f32 z) {
+    R_PropPlace places[PROP_ROOM];
+    const f32 eye[3] = {x, y, z};
+    int count = 0;
+    R_PropGlow_Keep(0, 0, 0);
+    if (!R_LightsPropsShine() || g_screenImageResourcesEnabled == 0 || g_world.modelSections == 0) {
         return;
     }
     for (s32 i = 0; g_gameSettings.counters.m_bFragTagOn != 0 && i < PROP_PLATFORMS; i++) {
@@ -423,7 +467,10 @@ void Scene_NativePropLights(f32 x, f32 y, f32 z) {
             places[count++] = prop_place(R_PROP_TELEPORTER, teleporter);
         }
     }
-    R_PropLightsEmit((const float[3]){x, y, z}, places, count);
+    count += flag_places(&places[count]);
+    count += lava_places(eye, &places[count]);
+    R_PropLightsEmit(eye, places, count);
+    R_PropGlow_Keep(eye, places, count);
 }
 #if defined(__has_include)
 #endif

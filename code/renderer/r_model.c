@@ -189,6 +189,7 @@ typedef struct LightNote {
     struct LightNote *next;
     R_BodyLight *light;
     size_t body;
+    R_LightState room; /* the game's own light on the model, off for a draw of the level */
 } LightNote;
 
 static_assert(PACK_LIGHT_NAMED_MAX + PACK_LAMPS_MAX <= R_LEVEL_LIGHTS + 8, "eight lamps count on both sides");
@@ -1597,6 +1598,41 @@ static void level_air(const float metres[3], float air[6][4]) {
 /** The brightness of a linear colour. */
 static float brightness(float r, float g, float b) { return 0.2126f * r + 0.7152f * g + 0.0722f * b; }
 
+/** A screen colour channel as linear light, by the sRGB curve. */
+static float linear_of(float screen) {
+    return screen <= 0.04045f ? screen / 12.92f : powf((screen + 0.055f) / 1.055f, 2.4f);
+}
+
+/**
+ * Gives the weak light around a moving model the colour of the room light the game holds for it, and no less of it than the
+ * original shows there. The probes of the level hold sky and bounce alone, so without it a model loses the colour of its room.
+ * A white record leaves the colour of the probes, and a white probe takes that of the record.
+ *
+ * @param room The game's own light on the model. One that is off changes nothing.
+ * @param scale What the shader multiplies this light with: the exposure of the level times the level of the body.
+ * @param air The weak light from +x, -x, +y, -y, +z and -z.
+ */
+static void room_light(const R_LightState *room, float scale, float air[6][4]) {
+    /* Keeps the hue of a black colour white. */
+    static constexpr float NO_HUE = 0.001f;
+    if (!room->enabled || !(scale > 0.0f))
+        return;
+    for (int face = 0; face < 6; ++face) {
+        const float along = room->diffuse_direction[face / 2];
+        const float toward = fmaxf(face % 2 ? -along : along, 0.0f);
+        float shade[3], mixed[3];
+        for (int k = 0; k < 3; ++k)
+            shade[k] = linear_of(fminf(room->ambient[k] + room->diffuse_color[k] * toward, 1.0f));
+        const float had = brightness(air[face][0], air[face][1], air[face][2]);
+        const float given = brightness(shade[0], shade[1], shade[2]);
+        for (int k = 0; k < 3; ++k)
+            mixed[k] = (air[face][k] + NO_HUE) / (had + NO_HUE) * ((shade[k] + NO_HUE) / (given + NO_HUE));
+        const float strength = fmaxf(had, given / scale) / brightness(mixed[0], mixed[1], mixed[2]);
+        for (int k = 0; k < 3; ++k)
+            air[face][k] = mixed[k] * strength;
+    }
+}
+
 /**
  * Measures the light of the level at a place. The caller holds the lock.
  *
@@ -2216,6 +2252,7 @@ int R_ModelFrameFinish(void) {
                 note->light->level = bodies[note->body - 1u].level;
                 if (bodies[note->body - 1u].weapon)
                     memcpy(note->light->air, bodies[note->body - 1u].air, sizeof note->light->air);
+                room_light(&note->room, frame_lights.set.exposure * note->light->level, note->light->air);
             }
         }
         R_LightSet *set = &frame_lights.set;
@@ -2902,9 +2939,10 @@ static bool corners_split(const ModelPart *p, const Pack_LightPiece *piece, Draw
  * @param vertices Vertices in the world.
  * @param count Their number.
  * @param body Number of the body it belongs to, whose whole box decides which lamps reach it, or 0.
+ * @param room The game's own light on the draw (room_light).
  * @return The light, or nullptr when memory ran out.
  */
-static const R_BodyLight *body_light_of(const R_Vertex *vertices, uint32_t count, size_t body) {
+static const R_BodyLight *body_light_of(const R_Vertex *vertices, uint32_t count, size_t body, const R_LightState *room) {
     R_BodyLight *out = arena_alloc(sizeof *out);
     if (!out)
         return nullptr;
@@ -2919,13 +2957,14 @@ static const R_BodyLight *body_light_of(const R_Vertex *vertices, uint32_t count
     *out = (R_BodyLight){.level = 1.0f};
     level_air(metres, out->air);
     if (body == 0) {
+        room_light(room, frame_lights.set.exposure, out->air);
         lamp_shares(low, high, out->share);
         return out;
     }
     LightNote *note = arena_alloc(sizeof *note);
     if (!note)
         return nullptr;
-    *note = (LightNote){.next = frame_lights.notes, .light = out, .body = body};
+    *note = (LightNote){.next = frame_lights.notes, .light = out, .body = body, .room = *room};
     frame_lights.notes = note;
     return out;
 }
@@ -3040,8 +3079,10 @@ static int draw_placed(const Model *model, uint32_t part, const Placement *at, c
     if (linear) {
         /* A self lit surface takes nothing from the bake and its colour is its light, so no place in the images goes there. */
         const Pack_LightPiece *piece = mix_shaded(state->mix) ? baked_piece(model, state) : nullptr;
+        /* A part of the level has its light in the bake, so the light of the room is for the other models alone. */
+        static const R_LightState none = {0};
         if (!piece)
-            args.body_light = body_light_of(vertices, p->vertex_count, body);
+            args.body_light = body_light_of(vertices, p->vertex_count, body, state->level ? &none : &state->lights);
         if (piece ? !corners_split(p, piece, &args) : !args.body_light)
             return fail(MOTECH_ERR_NOMEM, "no memory for the light of a draw");
     }

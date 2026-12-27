@@ -765,6 +765,41 @@ static void test_level_light(void) {
                "the glass is no brighter than the original shows it");
     R_FramePacketFree(&packet);
 
+    /* A fighter and the weapon in the hand keep the colour of their room and never show less of it than the original. */
+    translation(bones[0], 5000.0f, 0.0f, 0.0f);
+    translation(bones[1], 5000.0f, 0.0f, 0.0f);
+    R_ModelState green = plain_state(0);
+    green.caster = 12;
+    green.lights = (R_LightState){.enabled = true, .ambient = {0.0f, 1.0f, 0.0f}, .diffuse_direction = {0.0f, 1.0f, 0.0f}};
+    frame_open();
+    Test_Check(R_ViewSet(BOT, folded, identity) == MOTECH_OK, "a view in a green room");
+    Test_Check(R_ModelDraw(model, 0, bones, 2, &green) == MOTECH_OK, "a fighter in a green room");
+    R_ModelWeaponSet(true);
+    green.caster = 13;
+    Test_Check(R_ModelDraw(model, 0, bones, 2, &green) == MOTECH_OK, "a weapon in a green room");
+    R_ModelWeaponSet(false);
+    frame_close(&packet);
+    for (size_t i = 0; i < 2; ++i) {
+        const R_BodyLight *lit = packet.list.passes[i].body_light;
+        Test_Check(lit && lit->air[0][1] > lit->air[0][0] * 20.0f && lit->air[0][1] > lit->air[0][2] * 20.0f,
+                   "the light around it has the colour of the room");
+        /* Pure green at full has a brightness of 0.7152, which the exposure of 1 shows as it is. */
+        Test_Check(lit && 0.7152f * lit->air[0][1] * lit->level > 0.7f, "and at least the strength of the original");
+    }
+    R_FramePacketFree(&packet);
+
+    /* A black record neither darkens nor colours the weak light. */
+    green.caster = 14;
+    green.lights = (R_LightState){.enabled = true};
+    frame_open();
+    Test_Check(R_ViewSet(BOT, folded, identity) == MOTECH_OK, "a view in a black room");
+    Test_Check(R_ModelDraw(model, 0, bones, 2, &green) == MOTECH_OK, "a fighter in a black room");
+    frame_close(&packet);
+    const R_BodyLight *black = packet.list.passes[0].body_light;
+    Test_Check(black && black->air[0][0] > 0.0f && fabsf(black->air[0][0] - black->air[0][1]) < 1e-4f,
+               "the weak light of the level is left as it is");
+    R_FramePacketFree(&packet);
+
     R_LevelLightClear();
     R_LightsSetMode(R_LIGHT_MODE_AUTHENTIC);
     R_LightsReset();

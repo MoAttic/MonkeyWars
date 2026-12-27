@@ -3,8 +3,8 @@
  * @file test_ui_determinism.c
  * @brief The menu UI answers the same bits every time. Each scenario folds every draw command,
  * solved rectangle, text measure and focus move it sees into one digest, and runs three times.
- * Every run is a forked child of one set up parent, so it starts from the same static state, and
- * fills its stack and heap with its own byte first. A digest that differs means an answer read
+ * Every run is a process of its own with the same set up, so it starts from the same static state,
+ * and fills its stack and heap with its own byte first. A digest that differs means an answer read
  * memory nothing wrote, or depends on where the heap put something. Only fields are folded, never a
  * pointer, struct padding or the unused tail of a buffer.
  */
@@ -13,12 +13,10 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/types.h>
-#include <sys/wait.h>
-#include <unistd.h>
 
 #include <SDL3/SDL_scancode.h>
 
+#include "../test_fresh.h"
 #include "../test_text.h"
 #include "PORT/MENU_SEAM.H"
 #include "in_test_support.h"
@@ -1328,44 +1326,39 @@ static const Scenario k_scenarios[] = {
     {"screens", run_screens, 1000, 50},
 };
 
-/**
- * Runs one scenario once in a child of its own.
- * @param scenario the scenario
- * @param run the run index, which picks the poison byte
- * @return what the child answered
- */
-static Result run_child(const Scenario *scenario, int run) {
-    int pipes[2];
-    Test_Check(pipe(pipes) == 0, "pipe");
-    Test_Flush(nullptr);
-    const pid_t pid = fork();
-    Test_Check(pid >= 0, "fork");
-    if (pid == 0) {
-        (void)close(pipes[0]);
-        g_byte = k_poison[run];
-        poison_heap(run);
-        g_result = (Result){.digest = 0xcbf29ce484222325ULL};
-        scenario->run();
-        const bool sent = write(pipes[1], &g_result, sizeof g_result) == (ssize_t)sizeof g_result;
-        Test_Flush(nullptr);
-        _exit(sent ? EXIT_SUCCESS : EXIT_FAILURE);
-    }
-    (void)close(pipes[1]);
-    Result result = {0};
-    const ssize_t got = read(pipes[0], &result, sizeof result);
-    (void)close(pipes[0]);
-    int status = 0;
-    Test_Check(waitpid(pid, &status, 0) == pid, "wait");
-    if (!WIFEXITED(status) || WEXITSTATUS(status) != EXIT_SUCCESS ||
-        got != (ssize_t)sizeof result) {
-        (void)fprintf(stderr, "%s run %d ended badly, wait status 0x%x\n", scenario->name, run,
-                      (unsigned)status);
-        Test_Check(false, "the run completes");
-    }
-    return result;
+/* The file of what one run of a scenario answered. */
+static void run_path(char *path, size_t size, const char *folder, const char *scenario, int run) {
+    Test_Text(path, size, "%s/%s.%d", folder, scenario, run);
 }
 
-int main(int argc, char **argv) {
+/** Checks that the runs of a scenario, each a process of its own, answered the same bits. */
+static void check_runs(const Scenario *scenario, const char *folder) {
+    Result first = {0};
+    for (int run = 0; run < RUNS; ++run) {
+        char path[1024];
+        run_path(path, sizeof path, folder, scenario->name, run);
+        Result result = {0};
+        Test_FreshRead(path, &result, sizeof result);
+        if (run == 0) {
+            first = result;
+            (void)printf("%s: digest %016llx draws %u screens %u\n", scenario->name,
+                         (unsigned long long)result.digest, result.draws, result.screens);
+            Test_Check(result.draws >= scenario->min_draws &&
+                           result.screens >= scenario->min_screens,
+                       "the scenario reaches what it names");
+        } else if (result.digest != first.digest || result.draws != first.draws ||
+                   result.screens != first.screens) {
+            (void)fprintf(stderr,
+                          "%s run %d: digest %016llx draws %u, run 0 had %016llx draws %u\n",
+                          scenario->name, run, (unsigned long long)result.digest, result.draws,
+                          (unsigned long long)first.digest, first.draws);
+            Test_Check(false, "every run answers the same bits");
+        }
+    }
+}
+
+/* Builds the engine, the input plugin, the options and the screens every run starts from. */
+static void set_up(void) {
     MoTechEngine *engine = InTest_Engine();
     Test_Check(engine != nullptr && Sys_CvarsRegister(motech_engine_cvars(engine)) == MOTECH_OK,
                "the engine builds");
@@ -1385,36 +1378,34 @@ int main(int argc, char **argv) {
     binding.config = motech_engine_config(engine);
     Test_Check(Options_Bind(&binding) == MOTECH_OK, "the options bind");
     UI_ScreensRegisterAll();
+}
 
-    int ran = 0;
+/* "run <scenario> <run> <folder>" runs a scenario once, the run index picking its poison byte, and
+ * writes what it answered. "check <scenario> <folder>" compares the runs. */
+int main(int argc, char **argv) {
+    Test_Check(argc == 4 || argc == 5, "usage: run <scenario> <run> <folder> or check");
+    const Scenario *scenario = nullptr;
     for (size_t s = 0; s < sizeof k_scenarios / sizeof k_scenarios[0]; ++s) {
-        const Scenario *scenario = &k_scenarios[s];
-        if (argc > 1 && strcmp(argv[1], scenario->name) != 0)
-            continue;
-        ++ran;
-        Result first = {0};
-        for (int run = 0; run < RUNS; ++run) {
-            const Result result = run_child(scenario, run);
-            if (run == 0) {
-                first = result;
-                (void)printf("%s: digest %016llx draws %u screens %u\n", scenario->name,
-                             (unsigned long long)result.digest, result.draws, result.screens);
-                Test_Check(result.draws >= scenario->min_draws &&
-                               result.screens >= scenario->min_screens,
-                           "the scenario reaches what it names");
-            } else if (result.digest != first.digest || result.draws != first.draws ||
-                       result.screens != first.screens) {
-                (void)fprintf(stderr,
-                              "%s run %d: digest %016llx draws %u, run 0 had %016llx draws %u\n",
-                              scenario->name, run, (unsigned long long)result.digest, result.draws,
-                              (unsigned long long)first.digest, first.draws);
-                Test_Check(false, "every run answers the same bits");
-            }
-        }
+        if (strcmp(argv[2], k_scenarios[s].name) == 0)
+            scenario = &k_scenarios[s];
     }
-    Test_Check(ran > 0, "the named scenario exists");
-    test_audio_table_close();
-    IN_Shutdown();
-    InTest_Destroy();
-    return EXIT_SUCCESS;
+    Test_Check(scenario != nullptr, "the named scenario exists");
+    if (argc == 4) {
+        Test_Check(strcmp(argv[1], "check") == 0, "the mode is check");
+        check_runs(scenario, argv[3]);
+        return EXIT_SUCCESS;
+    }
+    const int run = (int)strtol(argv[3], nullptr, 10);
+    Test_Check(strcmp(argv[1], "run") == 0 && run >= 0 && run < RUNS, "the run is one of them");
+    set_up();
+    g_byte = k_poison[run];
+    poison_heap(run);
+    g_result = (Result){.digest = 0xcbf29ce484222325ULL};
+    scenario->run();
+    char path[1024];
+    run_path(path, sizeof path, argv[4], scenario->name, run);
+    Test_FreshWrite(path, &g_result, sizeof g_result);
+    /* The run leaves what it opened to the process end. */
+    Test_Check(fflush(nullptr) == 0, "the streams flush");
+    _Exit(EXIT_SUCCESS);
 }

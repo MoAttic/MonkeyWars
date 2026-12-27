@@ -145,20 +145,22 @@ int Frontend_ShuffleQuickmatch(void) {
 }
 
 /* The bots past the four fighters of a Quickmatch match: each joins the highest free slot with the character of its
- * seat and a difficulty tier drawn as the join requests draw theirs. */
+ * seat and a difficulty tier drawn as the join requests draw theirs, one table of requests after the other. */
 static void quickmatch_seat_extra_bots(const RunnerMatch *runner, int first, int count, int skill) {
+    constexpr s32 rows = sizeof g_joinRequestEntries / sizeof g_joinRequestEntries[0];
     s32 i;
 
-    if (count <= 0) {
-        return;
-    }
-    Join_ResetJoinRequestEntries();
-    Join_RandomizeJoinRequestEntries(count, skill);
     for (i = 0; i < count; i++) {
+        const s32 row = i % rows;
+        const s32 left = count - i;
         u8 request[3];
+        if (row == 0) {
+            Join_ResetJoinRequestEntries();
+            Join_RandomizeJoinRequestEntries(left < rows ? left : rows, skill);
+        }
         request[0] = (u8)(runner->characters[first + i] + 1);
-        request[1] = (u8)Quickmatch_TierOrStop(g_joinRequestEntries[i].variant);
-        request[2] = (u8)g_joinRequestEntries[i].word8;
+        request[1] = (u8)Quickmatch_TierOrStop(g_joinRequestEntries[row].variant);
+        request[2] = (u8)g_joinRequestEntries[row].word8;
         if (Random_AddStageOpponent(request) < 0) {
             G_Fatal("quickmatch: seat %d found no slot", first + (int)i);
         }

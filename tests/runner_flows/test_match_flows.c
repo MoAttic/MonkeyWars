@@ -219,6 +219,26 @@ static void every_level(int humans)
     Test_Check(wrong == 0, "every level and kind seats as asked");
 }
 
+/* Every count of people and bots up to a full match seats that many, each bot with a difficulty and no team color. */
+static void match_every_count(void)
+{
+    game_up();
+    int wrong = 0;
+    for (int humans = 1; humans <= RUNNER_HUMANS; ++humans) {
+        for (int bots = 0; bots <= RUNNER_SEATS - humans; ++bots) {
+            RunnerMatch match = quickmatch(humans, 27, 1);
+            match.bots = bots;
+            request(&match);
+            wrong += !seated_as(humans, bots, 27, 1);
+            for (int i = 0; i < RUNNER_SLOTS; ++i) {
+                const Shared_PlayerSettingsRecord *seat = &g_gameSettings.playerSettings[i];
+                wrong += seat->enabled == 1 && seat->locked != 0 && (seat->team > 2 || seat->rank != 4);
+            }
+        }
+    }
+    Test_Check(wrong == 0, "every count of people and bots seats as asked");
+}
+
 static void levels_1p(void) { every_level(1); }
 static void levels_2p(void) { every_level(2); }
 static void levels_3p(void) { every_level(3); }
@@ -334,7 +354,7 @@ static const struct {
 #define FLOW(name) {#name, name}
     FLOW(match_1p_hopeless), FLOW(match_2p_hopeless), FLOW(match_3p_hopeless), FLOW(match_4p_hopeless),
     FLOW(match_4p_stronghold), FLOW(console_2p_hopeless), FLOW(console_3p_cathedral), FLOW(demo_3bot_stronghold),
-    FLOW(match_random_cast), FLOW(cheats_all_open), FLOW(levels_1p), FLOW(levels_2p), FLOW(levels_3p), FLOW(levels_4p),
+    FLOW(match_random_cast), FLOW(match_every_count), FLOW(cheats_all_open), FLOW(levels_1p), FLOW(levels_2p), FLOW(levels_3p), FLOW(levels_4p),
     FLOW(select_cursors), FLOW(select_take_back), FLOW(options_back), FLOW(options_links), FLOW(player_options_back),
     FLOW(split_views),
 #undef FLOW

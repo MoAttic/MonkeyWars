@@ -592,8 +592,33 @@ static void check_kill_history_ring_wrap(void)
                "next kill after drain resumes with count 1");
 }
 
+static void check_kill_names_shown_once(void)
+{
+    /* Newest at slot 1, oldest at slot 5, across the wrap. A space padded name is the same name. */
+    const char *names[KILL_HISTORY_CAPACITY] = {"DANIELLE", "TUROK", NULL, NULL, NULL, "CJ      ", "DANIELLE", "CJ"};
+    static const int expect[5] = {0, 0, 0, 1, 1};
+    for (u32 step = 0U; step < 5U; ++step)
+        Test_Check(Player_KillNameShownNewer(names, 1, step) == expect[step], "a name stands at its newest kill only");
+
+    /* One fighter on all eight slots shows once, and a name that only starts like another is its own. */
+    for (u32 slot = 0U; slot < KILL_HISTORY_CAPACITY; ++slot)
+        names[slot] = "DANIELLE";
+    u32 shown = 0U;
+    for (u32 step = 0U; step < KILL_HISTORY_CAPACITY; ++step)
+        shown += !Player_KillNameShownNewer(names, 3, step);
+    Test_Check(shown == 1U, "a full ring of one fighter shows the name once");
+    names[3] = "MOD FIGHTER OF A LONG PACK TITLE";
+    names[2] = "MOD FIGHTER";
+    Test_Check(!Player_KillNameShownNewer(names, 3, 1U), "a name that starts another is its own name");
+    names[3] = NULL;
+    Test_Check(!Player_KillNameShownNewer(names, 3, 0U), "an empty slot shows no name");
+}
+
 static void check_source_wiring(void)
 {
+    Test_Check(source_has(SRC_ROOT "/code/game/src/AI/PLAYER_UPDATEPLAYERCAMERA/PLAYER_UPDATEPLAYERCAMERA.c",
+                          "Player_KillNameShownNewer") == 1,
+               "Player_DrawHeadsUpDisplay shows each ticker name once");
     Test_Check(source_has(SRC_ROOT "/code/game/src/AI/PLAYERAI/PLAYERAI.c", "Player_ComposeKillLine") == 1,
                "Player_PostKillMessages composes kill lines with Player_ComposeKillLine");
     Test_Check(source_has(SRC_ROOT "/code/game/src/AI/PLAYERAI/PLAYERAI.c", "Player_KillHistoryNext") == 1,
@@ -620,6 +645,7 @@ int main(void)
     check_prefix_kill_lines();
     check_partner_status_lines();
     check_kill_history_ring_wrap();
+    check_kill_names_shown_once();
     check_source_wiring();
     printf("kill_line: ok (%zu ROM character names, all 5 languages, 4:3 and 16:9 in 1P and 4P)\n", g_pool_name_count);
     return 0;

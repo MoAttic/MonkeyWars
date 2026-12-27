@@ -198,4 +198,32 @@ static inline s32 Player_KillHistoryNext(s32 slot)
     return (s32)(((u32)slot + 1U) & (KILL_HISTORY_CAPACITY - 1U));
 }
 
+/* The ticker shows a name once, at its newest kill: the same fighter may fall again, and two seats may wear one fighter,
+   while the earlier name is still fading. `names` holds by slot the name of each live kill and NULL for an empty slot.
+   True when a kill newer than the one `step` back from `head` shows its name. */
+static inline int Player_KillNameShownNewer(const char *const names[KILL_HISTORY_CAPACITY], s32 head, u32 step)
+{
+    enum { NAME_BYTES = 64 };
+    const char *name = names[Player_KillHistorySlot(head, step)];
+    char wanted[NAME_BYTES];
+
+    if (name == NULL)
+        return 0;
+    Player_CopyTrimmedName(wanted, NAME_BYTES, name);
+    for (u32 newer = 0U; newer < step; ++newer) {
+        const char *other = names[Player_KillHistorySlot(head, newer)];
+        char shown[NAME_BYTES];
+        u32 at = 0U;
+
+        if (other == NULL)
+            continue;
+        Player_CopyTrimmedName(shown, NAME_BYTES, other);
+        while (wanted[at] != '\0' && wanted[at] == shown[at])
+            at++;
+        if (wanted[at] == shown[at])
+            return 1;
+    }
+    return 0;
+}
+
 #endif

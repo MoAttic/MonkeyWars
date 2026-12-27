@@ -342,8 +342,16 @@ void Player_DrawHeadsUpDisplay(SharedPlayer *player, GameplayCamera *view) {
                         const PlayerKillHistorySpan historySpan = {historyHead, ((SharedPlayer *)player)->killHistoryTail};
                         const u32 historyCount = Player_KillHistoryCount(historySpan);
                         f32 priorWidth = 0.0f;
+                        const char *victimNames[KILL_HISTORY_CAPACITY];
+                        for (u32 slot = 0U; slot < KILL_HISTORY_CAPACITY; slot++) {
+                            const SharedPlayer *victim = (const SharedPlayer *)((SharedPlayer *)player)->killHistory[slot];
+                            victimNames[slot] = victim != NULL ? Fighter_Label((Shared_PlayerSettingsRecord *)(victim->record)) : NULL;
+                        }
                         for (u32 historyStep = 0U; historyStep < historyCount; historyStep++) {
                             i = (s32)Player_KillHistorySlot(historyHead, historyStep);
+                            if (Player_KillNameShownNewer(victimNames, historyHead, historyStep)) {
+                                ((SharedPlayer *)player)->killHistory[i] = NULL;
+                            }
                             if (((void *)(((SharedPlayer *)player)->killHistory[i])) != NULL) {
                                 if (g_frontendCurrentVideoModeIndex == 0 && g_gameSession.players->active.count == 1) {
                                     nameZoom = 0.75f;

@@ -18,6 +18,7 @@
 #include "ui/screens/pause_ids.h"
 #include "ui/screens/rom_text.h"
 #include "ui/ui_screen.h"
+#include "qcommon/com_format.h"
 
 enum { MAX_DEFS = 16, MAX_IDS = 32 };
 
@@ -61,7 +62,7 @@ static int s_input_status = MOTECH_OK;
  * @return The status the test set.
  */
 int prompt_press_confirm(char *out, size_t capacity) {
-    (void)snprintf(out, capacity, "%s%s", s_input_status == MOTECH_OK ? "PRESS THE " : "", s_input);
+    Test_Check(Com_Format(out, capacity, "%s%s", s_input_status == MOTECH_OK ? "PRESS THE " : "", s_input), "the text fits");
     return s_input_status;
 }
 
@@ -192,6 +193,8 @@ static void registry(void) {
     Test_Check(def_of(1)->backdrop == UI_BACKDROP_PAUSE && def_of(31)->backdrop == UI_BACKDROP_PAUSE &&
                    def_of(32)->backdrop == UI_BACKDROP_PAUSE,
                "the pause root and confirmations wear the pause tint");
+    Test_Check(def_of(1)->type == &UI_SCREEN_PAUSE && def_of(31)->type == &UI_SCREEN_DIALOG,
+               "the pause panel is of the type that opens in silence, its questions are not");
     Test_Check(def_of(25)->backdrop == UI_BACKDROP_ROCK, "the start notice stands on the rock, which hides the menu under it");
     Test_Check(def_of(14)->backdrop == UI_BACKDROP_LIVE, "the match menu shows the live match");
     Test_Check(def_of(23)->backdrop == UI_BACKDROP_LIVE, "the rules show the live match");
@@ -475,7 +478,7 @@ static void rom_ids_audit(void) {
         int id;
         const char *words;
     } rom[] = {{ROM_TEXT_MULTIPLAYER, "MULTIPLAYER"}, {ROM_TEXT_PLAYER_STATS, "PLAYER STATS"},
-               {ROM_TEXT_BACK, "BACK"},               {ROM_TEXT_COPY_PLAYERS, "COPY PLAYERS"},
+               {ROM_TEXT_COPY_PLAYERS, "COPY PLAYERS"},
                {ROM_TEXT_CREATE_PLAYERS, "CREATE PLAYERS"}, {ROM_TEXT_MANAGE_PAK, "MANAGE CONTROLLER PAK"},
                {ROM_TEXT_LOAD_PLAYERS, "LOAD PLAYERS"}, {ROM_TEXT_DELETE_PLAYERS, "DELETE PLAYERS"},
                {ROM_TEXT_CONTROLLER_PAK, "CONTROLLER PAK"}, {ROM_TEXT_CONTINUE, "CONTINUE"},

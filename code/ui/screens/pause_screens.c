@@ -18,6 +18,7 @@
 #include "ui/prompt_line.h"
 #include "ui/screens/rom_text.h"
 #include "ui/ui_screen.h"
+#include "qcommon/com_format.h"
 
 /** One screen's storage. A tree and its boxes outlive the scene, so each screen keeps its nodes here. */
 typedef struct PauseTree {
@@ -166,8 +167,9 @@ static const MwuiNode *pause_centred(PauseTree *tree, int count) {
 static bool pause_snapshot(PauseTree *tree) {
     PauseView view = {0};
     G_PauseSnapshot(&view);
-    if (view.skip_row < PAUSE_SKIP_HIDDEN || view.skip_row > PAUSE_SKIP_SHUFFLE ||
-        view.notice < PAUSE_NOTICE_BOX || view.notice > PAUSE_NOTICE_GAUNTLET) {
+    const bool skip_known = view.skip_row >= PAUSE_SKIP_HIDDEN && view.skip_row <= PAUSE_SKIP_SHUFFLE;
+    const bool notice_known = view.notice >= PAUSE_NOTICE_BOX && view.notice <= PAUSE_NOTICE_GAUNTLET;
+    if (!skip_known || !notice_known) {
         (void)fprintf(stderr, "pause: snapshot skip %d notice %d\n", view.skip_row, view.notice);
         return false;
     }
@@ -385,14 +387,13 @@ static const MwuiNode *pause_build_start(void *state, int *focus_id) {
 /**
  * Formats a number into one of a few rotating buffers, so a draw may hold several values at once.
  * @param value The number.
- * @return The text, valid until eight more calls.
+ * @return The text, valid until eight more calls, or nullptr for one that does not fit.
  */
 static const char *pause_number(int value) {
     static char ring[8][16];
     static unsigned next;
     char *out = ring[next++ % 8];
-    (void)snprintf(out, sizeof ring[0], "%d", value);
-    return out;
+    return Com_Format(out, sizeof ring[0], "%d", value) ? out : nullptr;
 }
 
 /**
@@ -417,7 +418,8 @@ static const char *pause_value(const PauseView *view, const char *key) {
     if (strcmp(key, "count") == 0) {
         return pause_number(view->count);
     }
-    if (strncmp(key, "cheat", 5) == 0 && key[5] >= '0' && key[5] < '0' + PAUSE_CHEAT_COUNT && key[6] == '\0') {
+    const bool cheat = strncmp(key, "cheat", 5) == 0 && key[5] >= '0' && key[5] < '0' + PAUSE_CHEAT_COUNT;
+    if (cheat && key[6] == '\0') {
         int i = key[5] - '0';
         return RomText(!view->cheat_locked[i] && view->cheat_on[i] ? ROM_TEXT_YES : ROM_TEXT_NO);
     }
@@ -440,8 +442,7 @@ static const char *pause_text(void *state, const char *key) {
     }
     if (strcmp(key, "rumble.strap") == 0) {
         static char strap[24];
-        (void)snprintf(strap, sizeof strap, "%s =", RomText(ROM_TEXT_OPTIONS));
-        return strap;
+        return Com_Format(strap, sizeof strap, "%s =", RomText(ROM_TEXT_OPTIONS)) ? strap : nullptr;
     }
     if (strcmp(key, "rumble.press") == 0) {
         /* The line names the input Player 1 confirms with now, so it is read again at every draw. */
@@ -483,7 +484,7 @@ static void pause_register(const UI_ScreenDef *def) {
 void UI_ScreensPause(void) {
     const UI_ScreenDef defs[] = {
         {PAUSE_SCREEN_ROOT, UI_BACKDROP_PAUSE, UI_LAYER_MENU, "pause.root", pause_build_root,
-         pause_text, nullptr, &s_root, nullptr, &UI_SCREEN_MENU},
+         pause_text, nullptr, &s_root, nullptr, &UI_SCREEN_PAUSE},
         {PAUSE_SCREEN_MATCH, UI_BACKDROP_LIVE, UI_LAYER_MENU, "pause.match", pause_build_match,
          pause_text, nullptr, &s_match, nullptr, &UI_SCREEN_MENU},
         {PAUSE_SCREEN_RULES, UI_BACKDROP_LIVE, UI_LAYER_MENU, "pause.rules", pause_build_rules,

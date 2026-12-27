@@ -221,7 +221,7 @@ static void check_lifecycle(void)
 
     Test_Check(mwui_transition_init(&t, MWUI_MOTION_INSTANT) == MOTECH_OK &&
                    mwui_transition_open(&t) == MWUI_EVENT_OPEN_SOUND,
-               "the pause sounds");
+               "an instant motion reports its opening, and the type of its screen decides whether that sounds");
     const MwuiPose open = mwui_transition_pose(&t);
     Test_Check(open.visible && !open.moving && open.rows.y == 1.0f && open.glass.y1 == 1.0f, "it is whole at once");
     Test_Check(mwui_transition_step(&t) == MWUI_EVENT_OPENED && mwui_transition_close(&t) == MWUI_EVENT_CLOSE_SOUND &&

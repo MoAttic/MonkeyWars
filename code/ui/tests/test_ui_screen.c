@@ -15,7 +15,7 @@
 
 enum { OWNER_MAIN = 101, OWNER_SIDE = 102, OWNER_NOTICE = 103, OWNER_HUD = 104, OWNER_BROKEN = 105, OWNER_BAR = 106,
        OWNER_FLAKY = 107, OWNER_SILENT_BOOT = 108, OWNER_SILENT_BACKDROP = 109,
-       OWNER_SILENT_PROMPT = 110, OWNER_UNTYPED = 111, OWNER_EVERY = 200 };
+       OWNER_SILENT_PROMPT = 110, OWNER_UNTYPED = 111, OWNER_PAUSE = 112, OWNER_EVERY = 200 };
 
 static int g_actions, g_opened_count, g_closed_count;
 static int g_last_owner = -1;
@@ -554,12 +554,38 @@ static void check_boot_is_silent(void)
 }
 
 /**
+ * Checks that the pause panel opens in silence, over the match and again when the page it opened closes, and that every other
+ * change of it sounds.
+ */
+static void check_pause_opens_in_silence(void)
+{
+    const UI_ScreenDef pause = {.owner = OWNER_PAUSE, .backdrop = UI_BACKDROP_PAUSE, .layer = UI_LAYER_MENU, .name = "pause",
+                                .build = build_main, .text = echo, .type = &UI_SCREEN_PAUSE};
+    Test_Check(UI_ScreenTypeMuted(&UI_SCREEN_PAUSE) == (unsigned)MWUI_EVENT_OPEN_SOUND, "the pause mutes its opening alone");
+    Test_Check(UI_ScreenRegister(&pause) == MOTECH_OK, "the pause registers");
+    UI_ScreenReset();
+    forget_cues();
+    Test_Check(UI_ScreenOpen(OWNER_PAUSE) == MOTECH_OK && settle() == MOTECH_OK, "the pause opens");
+    Test_Check(g_cue_open == 0 && g_cue_close == 0 && g_cue_leave == 0 && g_cue_move == 0, "and nothing sounds");
+    Test_Check(UI_ScreenOpen(OWNER_SIDE) == MOTECH_OK && settle() == MOTECH_OK && g_cue_close == 1 && g_cue_open == 1,
+               "a page chosen from it sounds its change");
+    forget_cues();
+    Test_Check(UI_ScreenClose(OWNER_SIDE) == MOTECH_OK && settle() == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == OWNER_PAUSE &&
+                   g_cue_close == 1 && g_cue_open == 0,
+               "going back sounds the page that closes alone");
+    forget_cues();
+    Test_Check(UI_ScreenClose(OWNER_PAUSE) == MOTECH_OK && settle() == MOTECH_OK && g_cue_close == 1 && g_cue_open == 0,
+               "the pause sounds as it closes");
+    UI_ScreenReset();
+}
+
+/**
  * Checks the declarations of the screen types and the nine regions they cut.
  */
 static void check_screen_types(void)
 {
     const UI_ScreenType *const types[] = {&UI_SCREEN_BOOT,    &UI_SCREEN_BACKDROP, &UI_SCREEN_PROMPT, &UI_SCREEN_MENU,
-                                          &UI_SCREEN_CONSOLE, &UI_SCREEN_DIALOG,   &UI_SCREEN_WIPE};
+                                          &UI_SCREEN_CONSOLE, &UI_SCREEN_DIALOG,   &UI_SCREEN_WIPE,     &UI_SCREEN_PAUSE};
     MoTechRect cells[MOTECH_UI_REGION_COUNT];
     for (size_t i = 0; i < sizeof types / sizeof types[0]; ++i)
         Test_Check(UI_ScreenTypeCheck(types[i]) == MOTECH_OK &&
@@ -764,6 +790,7 @@ int main(void)
     check_refused_input();
     check_close_over_broken();
     check_boot_is_silent();
+    check_pause_opens_in_silence();
     check_screen_types();
     puts("ui_screen: ok");
     return 0;

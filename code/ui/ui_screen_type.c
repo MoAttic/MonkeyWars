@@ -36,6 +36,9 @@ const UI_ScreenType UI_SCREEN_BACKDROP = {.name = "backdrop", UI_SLOTS(backdrop_
 const UI_ScreenType UI_SCREEN_PROMPT = {.name = "prompt", .borders = {0.0f, 0.0f, 0.0f, 28.0f},
                                         UI_SLOTS(prompt_slots)};
 const UI_ScreenType UI_SCREEN_MENU = {.name = "menu", UI_SLOTS(menu_slots), UI_CARTRIDGE_CUES};
+const UI_ScreenType UI_SCREEN_PAUSE = {.name = "pause", UI_SLOTS(menu_slots), .enter_cue = UI_CUE_SILENT,
+                                       .exit_cue = MWUI_SOUND_CLOSE, .leave_cue = MWUI_SOUND_LEAVE,
+                                       .move_cue = MWUI_SOUND_MOVE};
 const UI_ScreenType UI_SCREEN_CONSOLE = {
     .name = "console",
     .borders = {DESIGN_RAIL_W, DESIGN_ROCK_Y, DESIGN_BEZEL_W, DESIGN_MENU_H - DESIGN_ROCK_Y - DESIGN_ROCK_H},
@@ -54,31 +57,52 @@ static bool cue_known(uint32_t cue, uint32_t standard)
     return cue == UI_CUE_SILENT || cue == standard;
 }
 
+/**
+ * Tells whether every border of a frame has a size that is a number and not negative.
+ * @param borders The borders.
+ * @return True for such a frame.
+ */
+static bool borders_known(MoTechInsets borders)
+{
+    const bool sides = borders.left >= 0.0f && borders.right >= 0.0f;
+    return sides && borders.top >= 0.0f && borders.bottom >= 0.0f;
+}
+
+/**
+ * Tells whether a content slot names a region that holds it, a policy that never stretches and a size above zero.
+ * @param slot The slot.
+ * @return True for such a slot.
+ */
+static bool slot_known(const UI_ScreenSlot *slot)
+{
+    const MoTechUiRegionContent content = slot->content;
+    if (!slot->name || (unsigned)slot->region >= MOTECH_UI_REGION_COUNT)
+        return false;
+    if ((unsigned)content.policy >= MOTECH_UI_REGION_STRETCH)
+        return false;
+    return content.w > 0.0f && content.h > 0.0f;
+}
+
 int UI_ScreenTypeCheck(const UI_ScreenType *type)
 {
     if (!type || !type->name || type->name[0] == '\0')
         return MOTECH_ERR_INVALID;
-    const MoTechInsets b = type->borders;
-    if (!(b.left >= 0.0f && b.top >= 0.0f && b.right >= 0.0f && b.bottom >= 0.0f))
+    if (!borders_known(type->borders))
         return MOTECH_ERR_INVALID;
     if (!type->slots || type->slot_count == 0)
         return MOTECH_ERR_INVALID;
-    for (size_t i = 0; i < type->slot_count; ++i) {
-        const UI_ScreenSlot *slot = &type->slots[i];
-        const MoTechUiRegionContent c = slot->content;
-        if (!slot->name || (unsigned)slot->region >= MOTECH_UI_REGION_COUNT ||
-            (unsigned)c.policy >= MOTECH_UI_REGION_STRETCH || !(c.w > 0.0f && c.h > 0.0f))
+    for (size_t i = 0; i < type->slot_count; ++i)
+        if (!slot_known(&type->slots[i]))
             return MOTECH_ERR_INVALID;
-    }
-    return cue_known(type->enter_cue, MWUI_SOUND_OPEN) && cue_known(type->exit_cue, MWUI_SOUND_CLOSE) &&
-                   cue_known(type->leave_cue, MWUI_SOUND_LEAVE) && cue_known(type->move_cue, MWUI_SOUND_MOVE)
-               ? MOTECH_OK
-               : MOTECH_ERR_INVALID;
+    const bool edges = cue_known(type->enter_cue, MWUI_SOUND_OPEN) && cue_known(type->exit_cue, MWUI_SOUND_CLOSE);
+    const bool inner = cue_known(type->leave_cue, MWUI_SOUND_LEAVE) && cue_known(type->move_cue, MWUI_SOUND_MOVE);
+    return edges && inner ? MOTECH_OK : MOTECH_ERR_INVALID;
 }
 
 int UI_ScreenTypeRegions(const UI_ScreenType *type, float width, float height, MoTechRect out[MOTECH_UI_REGION_COUNT])
 {
-    if (!out || !(width > 0.0f && height > 0.0f) || UI_ScreenTypeCheck(type) != MOTECH_OK)
+    const bool sized = width > 0.0f && height > 0.0f;
+    if (!out || !sized || UI_ScreenTypeCheck(type) != MOTECH_OK)
         return MOTECH_ERR_INVALID;
     const float across = width / (float)DESIGN_MENU_W, down = height / (float)DESIGN_MENU_H;
     const float scale = across < down ? across : down;

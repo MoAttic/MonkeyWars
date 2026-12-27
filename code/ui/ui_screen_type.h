@@ -48,6 +48,8 @@ extern const UI_ScreenType UI_SCREEN_BACKDROP;
 extern const UI_ScreenType UI_SCREEN_PROMPT;
 /** A page of rows on the rock. */
 extern const UI_ScreenType UI_SCREEN_MENU;
+/** The pause panel over a match: it opens in silence, and every other change sounds as on a page of rows. */
+extern const UI_ScreenType UI_SCREEN_PAUSE;
 /** A page on the steel console: a bay rail on each side of the glass. */
 extern const UI_ScreenType UI_SCREEN_CONSOLE;
 /** A question or a notice in the middle of the screen. */

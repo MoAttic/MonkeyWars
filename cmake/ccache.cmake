@@ -3,15 +3,15 @@
 # build path is warm. The launcher is ccache whenever it is installed (RAGE_CCACHE=OFF opts out), and a caller's bare
 # "ccache" launcher gets the same settings. ccache does not hash the values of -ffile-prefix-map, but it does hash the
 # compile paths. So base_dir makes them relative, and source paths go through the <build>/.src link
-# (tools/build_env.sh), which keeps the worktree name out of them. The maps name both forms /src/monkeywars in
+# (tools/build_env.c), which keeps the worktree name out of them. The maps name both forms /src/monkeywars in
 # __FILE__ and debug info. The settings travel in the launcher itself (ccache 4.8+ takes KEY=VALUE before the
 # compiler), above any CCACHE_* variable of the caller.
 # Included before project(): the launcher reaches every language and FetchContent dependency, the prefix maps every
 # directory (kept out of CMAKE_C_FLAGS, which the original-game unit command lines are derived from).
 include_guard(GLOBAL)
-set(RAGE_BUILD_ENV sh "${CMAKE_SOURCE_DIR}/tools/build_env.sh")
 # RULE_LAUNCH_COMPILE covers normal targets without changing ccache's compiler identity.
-set(rage_launch_compile "sh \"${CMAKE_SOURCE_DIR}/tools/build_env.sh\"")
+# The launcher is built after project(), by cmake/build_env.cmake.
+set(rage_launch_compile "\"${CMAKE_BINARY_DIR}/host-tools/build_env\"")
 set(RAGE_SOURCE_VIEW_MAPS)
 option(RAGE_CCACHE "Use ccache as the compiler launcher when installed" ON)
 if(RAGE_CCACHE AND NOT MSVC)
@@ -77,7 +77,6 @@ if(NOT RAGE_CCACHE)
         endif()
     endforeach()
 endif()
-set_property(GLOBAL PROPERTY RULE_LAUNCH_COMPILE "${rage_launch_compile}")
 if(NOT CMAKE_BUILD_TYPE STREQUAL "Release" AND NOT MSVC)
     # Source first, build second: a build dir inside the source tree is the more specific map and must win.
     foreach(map "-ffile-prefix-map=${CMAKE_SOURCE_DIR}=/src/monkeywars" "-ffile-prefix-map=${CMAKE_BINARY_DIR}=/build"

@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* Shared by the startup edge tests: a private scratch tree, forked runs on poisoned memory with
+/* Shared by the startup edge tests: a private scratch tree, in process runs on poisoned memory with
  * their output captured, an open descriptor count and a digest of what a run left behind. */
 #ifndef EDGE_SUPPORT_H
 #define EDGE_SUPPORT_H
@@ -12,13 +12,14 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
-#include <sys/wait.h>
 #include <unistd.h>
+
+#include <SDL3/SDL.h>
 
 #include "../test_text.h"
 #include "test_check.h"
 
-enum { EDGE_PATH = 512, EDGE_OUTPUT = 32768, EDGE_LEAKED_FD = 120 };
+enum { EDGE_PATH = 512, EDGE_OUTPUT = 32768 };
 
 static char edge_root[EDGE_PATH];
 
@@ -122,53 +123,92 @@ static void edge_poison(int pattern) {
     }
 }
 
+static int edge_saved_out = -1, edge_saved_err = -1;
+
+/* A run that ends the process instead of returning shows what it said, and fails. */
+static void edge_ended_early(void) {
+    if (edge_saved_err < 0)
+        return;
+    char path[EDGE_PATH], block[4096];
+    edge_path(path, sizeof path, edge_root, "output.txt");
+    const int file = open(path, O_RDONLY);
+    for (ssize_t got; file >= 0 && (got = read(file, block, sizeof block)) > 0;)
+        if (write(edge_saved_err, block, (size_t)got) != got)
+            break;
+    _exit(121);
+}
+
+static char **edge_environment(void) {
+    size_t count = 0;
+    while (environ[count])
+        ++count;
+    char **kept = calloc(count + 1, sizeof *kept);
+    Test_Check(kept != nullptr, "environment");
+    for (size_t i = 0; i < count; ++i)
+        Test_Check((kept[i] = strdup(environ[i])) != nullptr, "environment");
+    return kept;
+}
+
+static void edge_environment_restore(char **kept) {
+    Test_Check(!clearenv(), "environment");
+    for (size_t i = 0; kept[i]; ++i) {
+        char *equals = strchr(kept[i], '=');
+        if (equals) {
+            *equals = '\0';
+            Test_Check(!setenv(kept[i], equals + 1, 1), "environment");
+        }
+        free(kept[i]);
+    }
+    free(kept);
+}
+
 /**
- * Runs a scenario in a forked child on poisoned memory, with stdout and stderr captured into
- * output. The child ends through exit, so the sanitizer's leak check and the atexit calls run, and
- * it fails when a descriptor stays open.
+ * Runs a scenario in this process on poisoned memory, with stdout and stderr captured into output.
+ * The environment is put back and SDL is shut down after it, and the run fails when a descriptor
+ * stays open.
  *
- * @return The exit code of the child.
+ * @return The exit code of the scenario.
  */
 static int edge_run(int (*scenario)(void *), void *context, int pattern, char *output,
                     size_t capacity) {
+    static bool watched;
+    if (!watched)
+        Test_Check(!atexit(edge_ended_early), "exit watch");
+    watched = true;
     char path[EDGE_PATH];
     edge_path(path, sizeof path, edge_root, "output.txt");
     Test_Flush(nullptr);
-    const pid_t child = fork();
-    Test_Check(child >= 0, "fork");
-    if (!child) {
-        const int out =
-            open(path, (int)((unsigned)O_WRONLY | (unsigned)O_CREAT | (unsigned)O_TRUNC), 0644);
-        if (out < 0 || dup2(out, STDOUT_FILENO) < 0 || dup2(out, STDERR_FILENO) < 0 || close(out))
-            _exit(121);
-        edge_poison(pattern);
-        const int before = edge_open_fds();
-        const int code = scenario(context);
-        const int after = edge_open_fds();
-        if (after != before) {
-            (void)fprintf(stderr, "descriptors: %d before, %d after\n", before, after);
-            for (int fd = 0; fd < 64; ++fd) {
-                char link[64], target[EDGE_PATH] = "";
-                Test_Text(link, sizeof link, "/proc/self/fd/%d", fd);
-                if (readlink(link, target, sizeof target - 1) > 0)
-                    (void)fprintf(stderr, "  %d %s\n", fd, target);
-            }
-            exit(EDGE_LEAKED_FD);
-        }
-        exit(code);
-    }
-    int status = 0;
-    Test_Check(waitpid(child, &status, 0) == child, "wait");
+    const int out =
+        open(path, (int)((unsigned)O_WRONLY | (unsigned)O_CREAT | (unsigned)O_TRUNC), 0644);
+    Test_Check(out >= 0, "capture file");
+    char **const environment = edge_environment();
+    edge_saved_out = dup(STDOUT_FILENO);
+    edge_saved_err = dup(STDERR_FILENO);
+    if (edge_saved_out < 0 || edge_saved_err < 0 || dup2(out, STDOUT_FILENO) < 0 ||
+        dup2(out, STDERR_FILENO) < 0 || close(out))
+        abort();
+    edge_poison(pattern);
+    const int before = edge_open_fds();
+    const int code = scenario(context);
+    /* Sys_Init leaves SDL's D-Bus connections open when SDL_Init fails: only SDL_Quit closes them. */
+    SDL_Quit();
+    const int after = edge_open_fds();
+    Test_Flush(nullptr);
+    if (dup2(edge_saved_out, STDOUT_FILENO) < 0 || dup2(edge_saved_err, STDERR_FILENO) < 0 ||
+        close(edge_saved_out) || close(edge_saved_err))
+        abort();
+    edge_saved_out = edge_saved_err = -1;
+    edge_environment_restore(environment);
     FILE *file = fopen(path, "rb");
     Test_Check(file != nullptr, "captured output");
     const size_t got = fread(output, 1, capacity - 1, file);
     output[got] = '\0';
     Test_Close(file);
-    if (!WIFEXITED(status) || WEXITSTATUS(status) == EDGE_LEAKED_FD) {
-        (void)fprintf(stderr, "%s", output);
-        Test_Check(false, "the run ends by exit with no descriptor left open");
+    if (after != before) {
+        (void)fprintf(stderr, "descriptors: %d before, %d after\n%s", before, after, output);
+        Test_Check(false, "the run leaves no descriptor open");
     }
-    return WEXITSTATUS(status);
+    return code;
 }
 
 static inline uint64_t edge_hash(uint64_t hash, const void *data, size_t size) {

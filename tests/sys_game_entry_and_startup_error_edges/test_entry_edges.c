@@ -81,7 +81,7 @@ EDGE_STUB(InstAssetsStatus, inst_assets_check, InstAssets *assets, const InstGam
     return assets->status;
 }
 
-/* The tee forks a helper that lives until exit: the runs here keep their own capture of stderr. */
+/* The tee starts a helper that lives until exit: the runs here keep their own capture of stderr. */
 EDGE_STUB(void, Sys_TeeStderr, const char *path) {
     (void)path;
 }
@@ -129,11 +129,7 @@ typedef struct Program {
 
 static int program(void *context) {
     Program *p = context;
-    const int code = Test_EntryMain(p->argc, (char **)p->argv);
-    /* Sys_Init leaves SDL's D-Bus connections open when SDL_Init fails: only SDL_Quit closes them.
-     */
-    SDL_Quit();
-    return code;
+    return Test_EntryMain(p->argc, (char **)p->argv);
 }
 
 static char output[EDGE_OUTPUT];
@@ -532,6 +528,11 @@ static void step(int (*scenario)(void *), const char *name) {
     edge_write(edge_root, "dump.z64", "not a cartridge");
     edge_path(file, sizeof file, edge_root, "dump.z64");
     Step context = {.user = user, .file = file};
+    /* Each step starts with every stub off. */
+    stub_rom_loads = -1;
+    stub_pack_verified = stub_assets_ok = stub_frame_open = stub_reconcile_fails = false;
+    stub_notices = 0;
+    stub_prompt_pick = nullptr;
     const int code = edge_run(scenario, &context, 0xA5, output, sizeof output);
     if (code) {
         (void)fprintf(stderr, "%s", output);
@@ -645,7 +646,7 @@ static void determinism(void) {
 int main(int argc, char **argv) {
     Test_Check(argc == 2, "one group name");
     edge_begin();
-    /* Decodes the installer icon once, here, so every forked run inherits it. */
+    /* Decodes the installer icon once, here, ahead of the first run that counts descriptors. */
     (void)inst_shimmy_game();
     if (!strcmp(argv[1], "cli")) {
         command_line();

@@ -49,6 +49,7 @@ if(WIN32) # Windows: MonkeyWars Setup only (cmake/package_win.cmake)
     return()
 endif()
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT CMAKE_CROSSCOMPILING)
+    # A step of the build: no built program links X11, by the rule of Shimmy.
     if(BUILD_TESTING)
         set(shimmy_no_x11_bins "$<TARGET_FILE:monkeywars>")
         if(TARGET MonkeyWarsInstaller)
@@ -57,10 +58,18 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT CMAKE_CROSSCOMPILING)
         if(TARGET test_x11_backend)
             list(APPEND shimmy_no_x11_bins "$<TARGET_FILE:test_x11_backend>")
         endif()
-        add_test(NAME shimmy_no_x11
+        set(shimmy_no_x11_needs monkeywars)
+        foreach(target MonkeyWarsInstaller test_x11_backend)
+            if(TARGET ${target})
+                list(APPEND shimmy_no_x11_needs ${target})
+            endif()
+        endforeach()
+        add_custom_command(OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/shimmy_no_x11.stamp"
             COMMAND "${CMAKE_COMMAND}" "-DBINARIES=${shimmy_no_x11_bins}"
-                -P "${shimmy_SOURCE_DIR}/cmake/ShimmyCheckNoX11.cmake")
-        set_tests_properties(shimmy_no_x11 PROPERTIES LABELS "unit;install")
+                -P "${shimmy_SOURCE_DIR}/cmake/ShimmyCheckNoX11.cmake"
+            COMMAND "${CMAKE_COMMAND}" -E touch "${CMAKE_CURRENT_BINARY_DIR}/shimmy_no_x11.stamp"
+            DEPENDS ${shimmy_no_x11_needs} VERBATIM)
+        add_custom_target(check_shimmy_no_x11 ALL DEPENDS "${CMAKE_CURRENT_BINARY_DIR}/shimmy_no_x11.stamp")
     endif()
 endif()
 set(package_dir "${CMAKE_CURRENT_SOURCE_DIR}/packaging/linux")

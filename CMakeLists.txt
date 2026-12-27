@@ -69,6 +69,7 @@ include(CTest)
 # The test layers (slow tests leave unit) apply after every add_test, at the end of this directory.
 cmake_language(DEFER CALL include "${CMAKE_CURRENT_SOURCE_DIR}/cmake/test_layers.cmake")
 include(FetchContent)
+include(cmake/build_env.cmake)
 include(cmake/deps.cmake)
 # The directory of the manifest that holds the install facts and the dump table (cmake/install.cmake reads it).
 set(RAGE_PORT_DIR "${CMAKE_CURRENT_SOURCE_DIR}/code/sys")

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# The script tests of tools/, cmake/ and tools/ci, and the data table checks that need no game build.
+# The tool tests of tools/, cmake/ and tools/ci, and the data table checks that need no game build.
 # The writer of code/ui/prompt_marks_table.c, run by hand on the carts. tests/prompt_marks tests its rules.
 rage_host_tool(RAGE_GEN_PROMPT_MARKS gen_prompt_marks tools/gen_prompt_marks.c
     "${CMAKE_CURRENT_SOURCE_DIR}/tools/prompt_mark_rules.c"
@@ -8,12 +8,6 @@ rage_host_tool(RAGE_GEN_PROMPT_MARKS gen_prompt_marks tools/gen_prompt_marks.c
 rage_host_tool(RAGE_PAK_FIXTURE pak_fixture tools/pak_fixture.c "${CMAKE_CURRENT_SOURCE_DIR}/code/input/in_pak_seed.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/code/input/in_cpak.c" "${CMAKE_CURRENT_SOURCE_DIR}/code/input/in_pakfmt.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/code/qcommon/com_badge_seed.c")
-
-# rage_script_test(<name> <script> [args...]): a shell script test with the unit label.
-function(rage_script_test name script)
-    add_test(NAME ${name} COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/${script}" ${ARGN})
-    set_tests_properties(${name} PROPERTIES LABELS unit)
-endfunction()
 
 # The host tools and their tests check results with the headers of code/.
 include_directories("${CMAKE_CURRENT_SOURCE_DIR}/code")
@@ -26,9 +20,6 @@ if(UNIX)
     add_test(NAME test_labels COMMAND test_test_labels "${CMAKE_CURRENT_SOURCE_DIR}")
     set_tests_properties(test_labels PROPERTIES LABELS unit)
 endif()
-add_test(NAME dep_archive COMMAND "${CMAKE_COMMAND}" "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/dep-archive-test"
-    -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/test_dep_archive.cmake")
-set_tests_properties(dep_archive PROPERTIES LABELS unit)
 # rage_tool_test(<name> <tool>): the unit test cmake/tools/test_<tool>.c, which holds the tool's source and runs it in
 # the test process. A trapped exit leaves what the tool held, so the leak check is off.
 function(rage_tool_test name tool)
@@ -47,11 +38,19 @@ if(UNIX AND NOT CMAKE_CROSSCOMPILING)
     rage_tool_test(bundle_check bundle_check)
     rage_tool_test(deb_record deb_record)
     rage_tool_test(package_version package_version)
+    rage_tool_test(dep_publish dep_publish)
+    rage_tool_test(rw_game_gate rw_game_gate)
+    rage_tool_test(pointer_truncation pointer_truncation)
+    add_executable(test_build_env tools/test_build_env.c)
+    target_include_directories(test_build_env PRIVATE tests cmake/tools)
+    target_compile_definitions(test_build_env PRIVATE _XOPEN_SOURCE=700)
+    target_link_libraries(test_build_env PRIVATE rage_options)
+    add_test(NAME build_env COMMAND test_build_env "${CMAKE_CURRENT_BINARY_DIR}/build_env-test")
+    set_tests_properties(build_env PROPERTIES LABELS unit)
     find_package(Threads REQUIRED)
     target_sources(test_deb_record PRIVATE code/qcommon/com_json.c)
     target_link_libraries(test_deb_record PRIVATE Threads::Threads m)
 endif()
-rage_script_test(ci_requirements tools/ci/test_requirements.sh)
 # rage_git_tool(<name> <folder> <test name> [test args...]): the tool <folder>/<name>.c and its test
 # <folder>/test_<name>.c, which holds the tool's source and answers for git.
 function(rage_git_tool name folder test)
@@ -140,21 +139,38 @@ add_test(NAME ci_playing_roms COMMAND test_playing_roms "${CMAKE_CURRENT_SOURCE_
     "${CMAKE_CURRENT_SOURCE_DIR}/README.md")
 set_tests_properties(ci_playing_roms PROPERTIES LABELS unit)
 
-# A 32-bit build has no 64-bit pointer to truncate, and its build packages hold no clang-tidy.
-if(CMAKE_SIZEOF_VOID_P EQUAL 8)
-    get_filename_component(rage_clang_dir "${CMAKE_C_COMPILER}" DIRECTORY)
-    find_program(RAGE_CLANG_TIDY NAMES clang-tidy-${RAGE_REQUIRED_CLANG_MAJOR} clang-tidy HINTS "${rage_clang_dir}"
-        DOC "clang-tidy of the pointer truncation test")
-    add_test(NAME pointer_truncation COMMAND "${CMAKE_COMMAND}" "-DCLANG_TIDY=${RAGE_CLANG_TIDY}"
-        "-DINCLUDES=$<JOIN:$<TARGET_PROPERTY:rw_game,INCLUDE_DIRECTORIES>,|>" -P
-        "${CMAKE_CURRENT_SOURCE_DIR}/cmake/test_pointer_truncation.cmake")
-    set_tests_properties(pointer_truncation PROPERTIES LABELS unit TIMEOUT 600)
+# The two checks of the real compiler and clang-tidy. Each is a C tool with a faked unit test above.
+if(CMAKE_HOST_UNIX)
+    set(rage_tool_flags "${CMAKE_CURRENT_SOURCE_DIR}/cmake/tools/host_run.c" -D_XOPEN_SOURCE=700
+        "-I${CMAKE_CURRENT_SOURCE_DIR}/code")
+    set(rage_tool_headers "${CMAKE_CURRENT_SOURCE_DIR}/cmake/tools/host_run.h"
+        "${CMAKE_CURRENT_SOURCE_DIR}/cmake/tools/host_checked.h")
+    # A 32-bit build has no 64-bit pointer to truncate, and its build packages hold no clang-tidy. tools/ci/ci.sh builds
+    # this target.
+    if(CMAKE_SIZEOF_VOID_P EQUAL 8)
+        get_filename_component(rage_clang_dir "${CMAKE_C_COMPILER}" DIRECTORY)
+        find_program(RAGE_CLANG_TIDY NAMES clang-tidy-${RAGE_REQUIRED_CLANG_MAJOR} clang-tidy HINTS "${rage_clang_dir}"
+            DOC "clang-tidy of the pointer truncation check")
+        rage_host_tool(RAGE_POINTER_TRUNCATION pointer_truncation cmake/tools/pointer_truncation.c ${rage_tool_flags}
+            DEPENDS ${rage_tool_headers})
+        add_custom_target(check_pointer_truncation
+            COMMAND "${RAGE_POINTER_TRUNCATION}" "${RAGE_CLANG_TIDY}" "${CMAKE_CURRENT_SOURCE_DIR}"
+                "$<JOIN:$<TARGET_PROPERTY:rw_game,INCLUDE_DIRECTORIES>,|>" VERBATIM)
+    endif()
+    # Part of every build: a changed option of rw_game or a changed fixture runs it again.
+    rage_host_tool(RAGE_RW_GAME_GATE rw_game_gate cmake/tools/rw_game_gate.c ${rage_tool_flags}
+        DEPENDS ${rage_tool_headers})
+    set(rage_gate_stamp "${CMAKE_CURRENT_BINARY_DIR}/rw_game_gate.stamp")
+    add_custom_command(OUTPUT "${rage_gate_stamp}"
+        COMMAND "${RAGE_RW_GAME_GATE}" "compiler=${CMAKE_C_COMPILER}" "id=${CMAKE_C_COMPILER_ID}"
+            "target=${CMAKE_C_COMPILER_TARGET}" "flags=${CMAKE_C_FLAGS}"
+            "options=$<JOIN:$<TARGET_PROPERTY:rw_game,COMPILE_OPTIONS>,|>" "pointer=${CMAKE_SIZEOF_VOID_P}"
+            "windows=$<BOOL:${WIN32}>" "source=${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/rw_game_gate.c"
+            "object=${CMAKE_CURRENT_BINARY_DIR}/rw_game_gate.o"
+        COMMAND "${CMAKE_COMMAND}" -E touch "${rage_gate_stamp}"
+        DEPENDS "${RAGE_RW_GAME_GATE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/rw_game_gate.c" VERBATIM)
+    add_custom_target(check_rw_game_gate ALL DEPENDS "${rage_gate_stamp}")
 endif()
-add_test(NAME rw_game_gate COMMAND "${CMAKE_COMMAND}" "-DCOMPILER=${CMAKE_C_COMPILER}"
-    "-DCOMPILER_ID=${CMAKE_C_COMPILER_ID}" "-DTARGET=${CMAKE_C_COMPILER_TARGET}" "-DFLAGS=${CMAKE_C_FLAGS}"
-    "-DOPTIONS=$<JOIN:$<TARGET_PROPERTY:rw_game,COMPILE_OPTIONS>,|>" "-DPOINTER=${CMAKE_SIZEOF_VOID_P}"
-    "-DWINDOWS=$<BOOL:${WIN32}>" -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/test_rw_game_gate.cmake")
-set_tests_properties(rw_game_gate PROPERTIES LABELS unit TIMEOUT 120)
 add_executable(test_controller_pak_write_order cmake/test_controller_pak_write_order.c)
 target_include_directories(test_controller_pak_write_order PRIVATE tests)
 target_link_libraries(test_controller_pak_write_order PRIVATE rage_options)

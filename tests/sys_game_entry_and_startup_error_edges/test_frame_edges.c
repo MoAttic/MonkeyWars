@@ -265,6 +265,7 @@ static void early_end(void) {
 
 static int scenario(void *context) {
     (void)context;
+    opened = closed = frames = 0;
     window_reset();
     closed_window();
     no_display();
@@ -277,6 +278,8 @@ static int scenario(void *context) {
 int main(void) {
     edge_begin();
     static char first[EDGE_OUTPUT], second[EDGE_OUTPUT];
+    /* The crash breadcrumbs are logged once a process: the two compared runs both follow this one. */
+    Test_Check(edge_run(scenario, nullptr, 0x00, first, sizeof first) == 0, "the frame scenario starts");
     const int a = edge_run(scenario, nullptr, 0xA5, first, sizeof first);
     if (a)
         (void)fprintf(stderr, "%s", first);

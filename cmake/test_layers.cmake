@@ -102,12 +102,10 @@ rage_test_layer("slice;sanitize" tests/assets_pk3_mods_and_vfs_determinism asset
 rage_test_layer(unit code/game/src/ENGINE/CACHE/tests test_cache_sections)
 
 rage_test_layer(audit .
-    bundle_check shimmy_no_x11 release_audit test_labels
+    bundle_check release_audit test_labels
     ci_release_workflow ci_native_module_lint
-    ci_requirements
     # These compile C with Clang or scan the repository in a shell, around 100 ms on a busy host: audit work, not unit work.
-    ci_playing_roms build_host_tools dep_archive embed_dxil
-    pointer_truncation rw_game_gate controller_pak_write_order
+    ci_playing_roms embed_dxil controller_pak_write_order
     # The MoTech guard reads every source file of the repository.
     motech_guard
     # Runs the scene rules over every tracked file under code/: a whole repository scanner.

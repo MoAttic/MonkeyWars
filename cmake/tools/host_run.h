@@ -68,6 +68,7 @@ long Host_ChildrenMs(void);
 /** Asks a program that Host_Spawn started to end. */
 void Host_Stop(long process);
 
-/** Becomes the program named by the first argument, a path. Returns only when that fails. */
+/** Becomes the program named by the first argument, a path or a name on the path. Returns only when
+ * that fails. */
 void Host_Replace(char *const arguments[]);
 #endif

@@ -91,5 +91,5 @@ void Host_Stop(long process) {
 }
 
 void Host_Replace(char *const arguments[]) {
-    (void)execv(arguments[0], arguments);
+    (void)execvp(arguments[0], arguments);
 }

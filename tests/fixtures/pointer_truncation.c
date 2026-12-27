@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* Input of cmake/test_pointer_truncation.cmake: the check of cmake/pointer_truncation.clang-tidy reports each line marked
+/* Input of cmake/tools/pointer_truncation.c: the check of cmake/pointer_truncation.clang-tidy reports each line marked
  * TRUNCATES and no other line. No target compiles this file. */
 #include <stdint.h>
 

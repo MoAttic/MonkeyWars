@@ -10,7 +10,11 @@ if(RAGE_DEPS_OFFLINE AND NOT IS_DIRECTORY "${RAGE_DEPS_DIR}")
     message(FATAL_ERROR "Offline build requires the pinned RAGE_DEPS_DIR")
 endif()
 find_package(Git QUIET)
-include("${CMAKE_CURRENT_LIST_DIR}/dep_archive.cmake")
+include("${CMAKE_CURRENT_LIST_DIR}/host_tool.cmake")
+# The publisher of a pinned dependency's tree (cmake/tools/dep_publish.c).
+rage_host_tool(RAGE_DEP_PUBLISH dep_publish "${CMAKE_CURRENT_LIST_DIR}/tools/dep_publish.c"
+    "${CMAKE_CURRENT_LIST_DIR}/tools/host_run.c" -D_XOPEN_SOURCE=700 "-I${CMAKE_CURRENT_LIST_DIR}/../code"
+    DEPENDS "${CMAKE_CURRENT_LIST_DIR}/tools/host_run.h" "${CMAKE_CURRENT_LIST_DIR}/tools/host_checked.h")
 
 # Links <build>/_deps/<name>-src to the shared directory and points FetchContent at it (expands inside the dep function).
 macro(rage_dep_view name dir)
@@ -66,8 +70,9 @@ function(rage_dep name repo pin)
         string(RANDOM LENGTH 8 suffix)
         set(tmp "${RAGE_DEPS_DIR}/.${key}.${suffix}")
         file(MAKE_DIRECTORY "${RAGE_DEPS_DIR}")
-        rage_dep_fetch("${repo}" "${pin}" "${tmp}")
-        rage_dep_publish(${name} "${tmp}" "${dir}")
+        execute_process(COMMAND "${RAGE_DEP_PUBLISH}" fetch "${repo}" "${pin}" "${tmp}" "${GIT_EXECUTABLE}"
+            COMMAND_ERROR_IS_FATAL ANY)
+        execute_process(COMMAND "${RAGE_DEP_PUBLISH}" publish ${name} "${tmp}" "${dir}" COMMAND_ERROR_IS_FATAL ANY)
     endif()
     rage_dep_view(${name} "${dir}")
 endfunction()
@@ -122,7 +127,8 @@ function(rage_dep_archive name sha256)
             file(REMOVE_RECURSE "${tmp}")
             message(FATAL_ERROR "dependency ${name}: no source matches sha256 ${sha256}:${failures}")
         endif()
-        rage_dep_publish_archive(${name} "${tmp}/archive" "${tmp}" "${dir}")
+        execute_process(COMMAND "${RAGE_DEP_PUBLISH}" archive ${name} "${tmp}/archive" "${tmp}" "${dir}" "${CMAKE_COMMAND}"
+            COMMAND_ERROR_IS_FATAL ANY)
         file(REMOVE_RECURSE "${tmp}")
     endif()
     rage_dep_view(${name} "${dir}")

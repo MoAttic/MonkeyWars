@@ -105,6 +105,8 @@ cmake --build "$build" --parallel "$JOBS" --target rage_shaders
 "$build/tidy_gate" . "$build" "$tidy_base" "$JOBS"
 echo "ci: full build"
 cmake --build "$build" --parallel "$JOBS"
+echo "ci: pointer truncation"
+cmake --build "$build" --parallel "$JOBS" --target check_pointer_truncation
 # The fast layers fail a test over 100 ms of CPU time (tools/ci/unit_duration_gate.c), and every
 # test of them mocks its ROM, hardware and disk seams (tools/ci/layer_audit.c).
 echo "ci: unit and install tests, duration gate, layer and mocking audit"

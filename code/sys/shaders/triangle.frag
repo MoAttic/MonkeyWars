@@ -196,6 +196,18 @@ const int LIT_RIG = 1;   /* a textured surface under the rig: the texture and th
 const int LIT_SELF = 2;  /* a self lit surface under the rig: no light adds to it, and its colour may take relief */
 const int LIT_LEVEL = 3; /* a surface of a level with a light profile (motech.baked-light/1, section 4) */
 const int LIT_WALL = 4;  /* a baked wall of such a level */
+/* The most that one lamp of the level gives a wall that faces it, as a share of full light. */
+const float LAMP_NEAR = 0.72;
+/* What a wall takes of the light that a light of the level sends it. A lamp close by gives it no more than LAMP_NEAR, or the
+ * whole wall would stand at the ceiling and look flat. The angle to the lamp still shades it, and a shadow takes the lamp's
+ * light as anywhere else. A sun has no place, and a body takes all of a lamp. */
+float lamp_share(int path, int light, vec3 reach) {
+    bool lamp = light < level_total() && motech_light_at(light * MOTECH_LIGHT_ROWS).w > 0.0;
+    if (!lamp || material.light_info.z > 0.5 || material.light_info.w > 0.5) return 1.0;
+    float exposure = path == LIT_RIG ? 1.0 : material.level.y * (path == LIT_WALL ? 1.0 : material.room.y);
+    float most = max(reach.r, max(reach.g, reach.b)) / MOTECH_PI * exposure;
+    return min(LAMP_NEAR / max(most, 1e-6), 1.0);
+}
 /* The light of the draw's lights on a white surface. */
 struct Gathered {
     vec3 own;    /* of the level's lights */
@@ -255,6 +267,7 @@ Gathered gather_lights(int path, int own_end, int shots_first, vec3 N, vec3 smoo
         }
         float shade = 1.0 - visible;
         if (light < own_end) {
+            whole *= lamp_share(path, light, reach);
             /* What a body leaves of a sun has the tint of the rig, and no lamp has any. */
             float parallel = step(motech_light_at(row).w, 0.0);
             sum.own += whole * (reaches * visible) +

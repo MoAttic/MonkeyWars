@@ -23,18 +23,18 @@ typedef enum ShotRow {
     SHOT_ROWS
 } ShotRow;
 
-/* The colours are linear. A gun flashes near white and a little warm, so a grey wall beside it stays grey. */
+/* The colours are linear. A gun flashes in a pale gold white, so a grey wall beside it takes little colour. */
 static const R_Shot k_rows[SHOT_ROWS] = {
-    [SHOT_BULLET] = {.strength = 1.4f, .size = 0.55f, .range = 5.5f, .color = {1.00f, 0.88f, 0.72f}, .own_color = true,
+    [SHOT_BULLET] = {.strength = 1.8f, .size = 0.50f, .range = 6.0f, .color = {1.00f, 0.85f, 0.64f}, .own_color = true,
                      .flags = R_LIGHT_MUZZLE | R_LIGHT_SHADOW, .life = 0.05f, .lead = 0.6f, .held = true, .glow = 0.7f,
-                     .hand = 0.9f},
+                     .hand = 1.4f},
     /* Its flashes run together, so they stand farther off the body and light the gun in the hand more. */
-    [SHOT_RAPID] = {.strength = 1.5f, .size = 0.55f, .range = 6.0f, .color = {1.00f, 0.88f, 0.72f}, .own_color = true,
+    [SHOT_RAPID] = {.strength = 2.0f, .size = 0.50f, .range = 6.5f, .color = {1.00f, 0.85f, 0.64f}, .own_color = true,
                     .flags = R_LIGHT_MUZZLE | R_LIGHT_SHADOW, .life = 0.05f, .lead = 1.0f, .held = true, .glow = 1.0f,
-                    .hand = 1.8f},
-    [SHOT_SHOTGUN] = {.strength = 2.4f, .size = 0.60f, .range = 7.0f, .color = {1.00f, 0.84f, 0.66f}, .own_color = true,
+                    .hand = 2.8f},
+    [SHOT_SHOTGUN] = {.strength = 2.8f, .size = 0.55f, .range = 7.0f, .color = {1.00f, 0.80f, 0.56f}, .own_color = true,
                       .flags = R_LIGHT_MUZZLE | R_LIGHT_SHADOW, .life = 0.07f, .lead = 0.8f, .held = true, .glow = 0.7f,
-                      .hand = 1.3f},
+                      .hand = 1.9f},
     [SHOT_BOLT] = {.strength = 2.0f, .size = 0.50f, .range = 7.0f, .flags = R_LIGHT_MUZZLE | R_LIGHT_SHADOW, .lead = 0.3f,
                    .held = true},
     [SHOT_ROCKET] = {.strength = 3.0f, .size = 0.60f, .range = 9.0f, .color = {1.00f, 0.55f, 0.22f}, .own_color = true,

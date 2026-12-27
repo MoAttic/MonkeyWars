@@ -127,6 +127,7 @@ static struct {
     bool self_lit;
     bool casts; /* the first pass is the body that the shadow tiles name */
     bool pickup;
+    bool body;
     const R_BodyLight *around;
 } rig_marks;
 
@@ -159,6 +160,7 @@ static unsigned char *render(R_Build *build, const R_Draw *const *draws, size_t 
         list.passes[i].rig = list.passes[i].lit;
         list.passes[i].self_lit = list.passes[i].lit && rig_marks.self_lit;
         list.passes[i].pickup = list.passes[i].lit && rig_marks.pickup;
+        list.passes[i].body = list.passes[i].lit && rig_marks.body;
         list.passes[i].body_light = rig_marks.around;
     }
     for (size_t i = 0; ok && own_marks.row && i < list.pass_count; ++i) {
@@ -600,6 +602,35 @@ int main(int argc, char **argv) {
     if (pixels) {
         expect_pixel(pixels, w, 64, 128, 213, 237, 121, 3, "a surface keeps its colour under a close flash");
         free(pixels);
+    }
+    /* One lamp of the level gives a wall no more than 0.72 at any distance, and the angle still shades it. So the flash above,
+     * as a lamp of the level, gives the wall of 0.4 there 0.72 * 0.896 = 0.645, which reads 66. The lamp of 0.1735 is under
+     * that and reads 18 as before. A body and a light that is not of the level keep all 5.2, which bends under the ceiling to
+     * 0.990 and reads 252. */
+    static const struct {
+        bool close, body, level;
+        int want;
+        const char *what;
+    } near_rows[] = {{true, false, true, 66, "a lamp close to a wall leaves it under the ceiling"},
+                     {false, false, true, 18, "a lamp farther off lights it as before"},
+                     {true, true, true, 252, "a body takes all of a lamp"},
+                     {true, false, false, 252, "a light that is not of the level keeps its strength"}};
+    make_quad(&skin, -0.9f, -0.5f, -0.1f, 0.5f, 0.0f, grey);
+    for (size_t i = 0; i < sizeof near_rows / sizeof near_rows[0]; ++i) {
+        const R_LightSet room = {.lights = near_rows[i].close ? &flash : &lamp, .light_count = 1, .world_light_count = 1,
+                                 .rig_count = near_rows[i].level ? 1 : 0, .camera = {-49.6f, 0.0f, 300.0f}, .rig_ceiling = 1.0f,
+                                 .rig_fog_near = 100000.0f, .rig_fog_far = 200000.0f, .rig_on = true};
+        R_BuildSetLights(&build, &room);
+        rig_marks.on = true;
+        rig_marks.self_lit = false;
+        rig_marks.body = near_rows[i].body;
+        check(motech_text_format(path, sizeof(path), "%s-near%zu.ppm", argv[1], i) == MOTECH_OK, "the frame path fits");
+        pixels = render(&build, skin_only, 1, R_TEXFILTER_HARDWARE, path, &w, &h);
+        rig_marks.on = rig_marks.body = false;
+        if (pixels) {
+            expect_pixel(pixels, w, 64, 128, near_rows[i].want, near_rows[i].want, near_rows[i].want, 3, near_rows[i].what);
+            free(pixels);
+        }
     }
     /* A pickup of 0.4 in a black corner takes a light of 0.051, which the screen shows as 0.25, so it reads 26 and never black.
      * In a dim red room, 0.2 beside 0.05, that light turns red at the same brightness: 36 beside 22. Its outline takes 0.18 of

@@ -168,7 +168,7 @@ static void world_textures(void) {
     Test_Check(inst_images_name(name, sizeof name, UINT64_MAX, 0) == 0, "the widest keys");
     Test_Check(inst_images_name(name, 37, 0, 0) == -1 && inst_images_name(NULL, 0, 0, 0) == -1,
                "no room for a name");
-    Test_Check(inst_images_sprite_path(name, sizeof name, SIZE_MAX, 0, SIZE_MAX) == -1,
+    Test_Check(inst_images_sprite_path(name, 40, SIZE_MAX, 0, SIZE_MAX) == -1,
                "no room for the widest sprite path");
     Test_Check(inst_images_sprite_path(name, sizeof name, 0, 103, 3) == 0 &&
                    strstr(name, "whoosh_03.png") != NULL,

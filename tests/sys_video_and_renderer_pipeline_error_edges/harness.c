@@ -34,6 +34,8 @@ void *real_sdl_calloc(size_t count, size_t size) REAL(SDL_calloc);
 void *wrap_sdl_calloc(size_t count, size_t size) WRAP(SDL_calloc);
 FILE *real_fopen(const char *path, const char *mode) REAL(fopen);
 FILE *wrap_fopen(const char *path, const char *mode) WRAP(fopen);
+/* What fopen is called on a 32 bit build, which has 64 bit file offsets. */
+FILE *wrap_fopen64(const char *path, const char *mode) WRAP(fopen64);
 SDL_Window *real_create_window(const char *title, int w, int h, SDL_WindowFlags flags)
     REAL(SDL_CreateWindow);
 SDL_Window *wrap_create_window(const char *title, int w, int h, SDL_WindowFlags flags)
@@ -116,6 +118,9 @@ FILE *wrap_fopen(const char *path, const char *mode) {
     else
         return real_fopen(path, mode);
     return fmemopen(text, strlen(text), "r");
+}
+FILE *wrap_fopen64(const char *path, const char *mode) {
+    return wrap_fopen(path, mode);
 }
 
 SDL_Window *wrap_create_window(const char *title, int w, int h, SDL_WindowFlags flags) {

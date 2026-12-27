@@ -426,7 +426,9 @@ static void model_light(void) {
 
     CHECK(LitModel_Bytes(0) == offsetof(LitModel, bytes));
     CHECK(LitModel_Bytes(20000u * 10984u) == offsetof(LitModel, bytes) + 1537760000u);
+#if SIZE_MAX > UINT32_MAX
     CHECK(LitModel_Bytes(UINT32_MAX) > (size_t)UINT32_MAX * 6u);
+#endif
 
     const uint32_t sizes[] = {0, 1, 419, 1337, 1999, 10984, 20000};
     for (int i = 0; i < 7; i++) {

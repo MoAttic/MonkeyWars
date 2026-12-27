@@ -151,7 +151,8 @@ static void check_item(void) {
     Item_DrawShadow(place, 10.0f, -5.0f);
     Test_Check(s_masks == 11 && s_scale[0] == 10.0f, "an item under its ground casts the full shadow");
     Item_DrawFloorPool(place, 24.0f);
-    Test_Check(s_masks == 12 && s_scale[0] == 24.0f && s_color[0] == 58 && s_color[1] == 63 && s_color[2] == 72, "the floor pool");
+    Test_Check(s_masks == 12 && s_scale[0] == 24.0f && s_color[0] == 24 && s_color[1] == 27 && s_color[2] == 32 && s_color[3] == 160,
+               "the floor pool");
     Item_DrawFloorPool(place, -1.0f);
     Test_Check(s_masks == 12, "a pool with no room is not drawn");
 }

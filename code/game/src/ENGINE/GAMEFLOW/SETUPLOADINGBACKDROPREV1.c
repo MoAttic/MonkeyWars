@@ -29,12 +29,13 @@ extern s32 Scene_GetIndexedModelResource(void *, s32);
 extern void Camera_SetupViewportAndFog(void *);
 extern void Geometry_QueueDirectModel(s32, void *, void *, s32, s32);
 /** The sizes of the notice in radii of the model: the floor pool, the shadow and the gap under the model. */
-static constexpr f32 POOL_RADII = 2.4f, SHADOW_RADII = 1.0f, FLOOR_GAP = 0.1f;
+static constexpr f32 POOL_RADII = 3.8f, SHADOW_RADII = 1.0f, FLOOR_GAP = 0.55f;
 /** How far the shadow lies to the right of the picture and behind the model, in the same radii. The light stands high at the left
  * front, so the shadow is short and leaves the model to the right and the back. */
 static constexpr f32 SHADOW_RIGHT = 0.22f, SHADOW_BACK = 0.18f;
-/** The row of the 222 of the screen that the floor pool ends above. The text of the notice starts at row 190. */
-static constexpr f32 POOL_LAST_ROW = 182.0f;
+/** The row of the 222 of the screen that the floor pool ends above. The text of the notice draws after the model batch, from
+ * row 190, so the soft dark feather of the pool may pass cleanly behind it. */
+static constexpr f32 POOL_LAST_ROW = 218.0f;
 
 /**
  * Draws the floor under the model queued last: a pool of light and the shadow of the model on it.
@@ -49,7 +50,7 @@ static void draw_floor(CVector3 place, f32 lens) {
     const f32 radius = fmaxf(fmaxf(-low[0], high[0]), fmaxf(-low[1], high[1]));
     const f32 gap = radius * FLOOR_GAP;
     CVector3 floor = {place.x, place.y + low[2] - gap, place.z};
-    /* The front of the pool stands at this depth or behind it, so it stays above the text. */
+    /* The front of the pool stands at this depth or behind it, so it ends above POOL_LAST_ROW. */
     const f32 nearest = -floor.y * lens / (POOL_LAST_ROW / 111.0f - 1.0f);
     Item_DrawFloorPool(floor, fminf(radius * POOL_RADII, -floor.z - nearest));
     floor.x -= radius * SHADOW_RIGHT; /* the game mirrors the picture, so its right is -x */

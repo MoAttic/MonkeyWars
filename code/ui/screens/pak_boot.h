@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The Accessing Controller Pak screen of the boot (session mode 0): the words ACCESSING CONTROLLER PAK in the thin
- * prompt font of the archive at the middle of the screen, and one line for each of the four Controller Pak slots that
+ * @module The Accessing Controller Pak screen of the boot (session mode 0): the words ACCESSING CONTROLLER PAK in the bold
+ * menu font at the middle of the screen, and one line for each of the four Controller Pak slots that
  * says what the probe found. The probe visits the slots one after the other, each for a few ticks, so the screen shows
  * for as long as it takes to look at all four.
  */
@@ -54,7 +54,7 @@ PakBootResult PakBoot_Result(int port);
  */
 int PakBoot_Port(void);
 
-/** The words of the screen's title, in the capitals of the prompt font. */
+/** The words of the screen's title, in capitals. */
 const char *PakBoot_Title(void);
 
 /** Registers the screen. Stops the game when the registry refuses it. */

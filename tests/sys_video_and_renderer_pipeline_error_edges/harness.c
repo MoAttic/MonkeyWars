@@ -353,9 +353,9 @@ static bool device_upload(const R_Mesh *mesh, size_t keep) {
     return true;
 }
 
-static bool is_gold(const float color[4]) {
+static bool is_silver(const float color[4]) {
     for (int i = 0; i < 4; ++i)
-        if (color[i] != sys_progress_gold[i])
+        if (color[i] != sys_progress_silver[i])
             return false;
     return true;
 }
@@ -410,7 +410,7 @@ static bool device_draw(const R_CommandList *commands) {
             harness_hash(harness_seen.digest, mesh->indices, mesh->index_count * sizeof(uint32_t));
         for (size_t v = 0; v < mesh->vertex_count; ++v)
             if (mesh->vertices[v].position[0] > harness_seen.fill_right &&
-                is_gold(mesh->vertices[v].color))
+                is_silver(mesh->vertices[v].color))
                 harness_seen.fill_right = mesh->vertices[v].position[0];
         for (size_t b = 0; b < mesh->batch_count; ++b)
             see_batch(pass, &mesh->batches[b]);

@@ -940,15 +940,15 @@ static bool boot_submit_scene(R_CommandList *commands, const SysBootScene *scene
              boot_submit_text(commands, &row->state, state, 2 * i + 1, w, h);
     }
     if (ok && scene->percent.count) {
-        uint8_t cream[3];
-        sys_boot_color(SYS_BOOT_STEP_RUNNING, false, cream);
+        uint8_t white[3];
+        sys_boot_color(SYS_BOOT_STEP_RUNNING, false, white);
         prewarm_quad(erase[SYS_BOOT_LOG_LINES], scene->percent_patch, w, h, black, black);
         ok = boot_submit_quad(commands, erase[SYS_BOOT_LOG_LINES]) &&
-             boot_submit_text(commands, &scene->percent, cream, 2 * SYS_BOOT_LOG_LINES, w, h);
+             boot_submit_text(commands, &scene->percent, white, 2 * SYS_BOOT_LOG_LINES, w, h);
     }
     static R_Vertex track_vertices[4], fill_vertices[4];
     prewarm_quad(track_vertices, scene->bar.track, w, h, sys_progress_track, sys_progress_track);
-    prewarm_quad(fill_vertices, scene->bar.fill, w, h, sys_progress_gold, sys_progress_orange);
+    prewarm_quad(fill_vertices, scene->bar.fill, w, h, sys_progress_silver, sys_progress_silver);
     if (ok && scene->bar.track.width > 0)
         ok = boot_submit_quad(commands, track_vertices);
     if (ok && scene->bar.fill.width > 0)
@@ -1550,9 +1550,9 @@ static bool video_init_masked(const char *title, int width, int height, Sys_Wind
         Sys_Log("video: pipeline prewarm did not finish");
     Sys_VideoSetBootSteps(nullptr, nullptr);
     char note[96];
-    (void)snprintf(note, sizeof note, "video: pipeline prewarm took %llu ms",
-                   (unsigned long long)((Sys_Nanoseconds() - prewarm_ns) / 1000000u));
-    Sys_Log(note);
+    if (snprintf(note, sizeof note, "video: pipeline prewarm took %llu ms",
+                 (unsigned long long)((Sys_Nanoseconds() - prewarm_ns) / 1000000u)) > 0)
+        Sys_Log(note);
     return true;
 }
 

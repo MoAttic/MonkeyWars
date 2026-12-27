@@ -184,13 +184,12 @@ typedef struct {
     const InstDump *dump;
     bool repaired;       /* pack.json was rewritten from a verified cart */
     bool predistributed; /* running from <prog>/base */
-    bool runnable;       /* INST_ASSETS_OLDER only: this build still plays the pack named by cart and dump */
     char message[512];
 } InstAssets;
 /* Startup check (DESIGN 3.2/3.3): cleans interrupted extractions, takes the first usable pack in catalog
  * order by its central directory and pack.json alone (no payload checksum), and falls back to <prog>.
  * Data of another pack format is reported as INST_ASSETS_OLDER or INST_ASSETS_NEWER and left untouched.
- * An older pack of the same format that this build still reads sets runnable. prog may be NULL. */
+ * prog may be NULL. */
 InstAssetsStatus inst_assets_check(InstAssets *assets, const InstGame *game, const char *user,
                                    const char *prog);
 

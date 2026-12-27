@@ -211,10 +211,10 @@ static void performance(void) {
 
 static void boot_viewports(void) {
     static uint8_t atlas[192 * 72 * 4];
-    static uint8_t metrics[SYS_BOOT_FONT_METRICS_BYTES];
+    static uint8_t widths[SYS_BOOT_FONT_COUNT];
     memset(atlas, 0xff, sizeof atlas);
-    memset(metrics, 5, SYS_BOOT_FONT_COUNT);
-    Test_Check(Sys_BootFontSet(atlas, 192, 72, metrics), "the boot font");
+    memset(widths, 5, sizeof widths);
+    Test_Check(Sys_BootFontSet(atlas, 192, 72, widths), "the boot font");
     const SysBootFont *font = Sys_BootFontGet();
     static const uint32_t views[][2] = {{1, 1}, {1337, 777}, {419, 1999}};
     SysBootLog log = {.fraction = NAN};

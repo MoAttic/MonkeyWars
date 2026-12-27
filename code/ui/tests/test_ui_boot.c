@@ -164,7 +164,7 @@ static void check_lifecycle(void)
 static void check_bar_at(const UI_Assets *assets, const TestMatrixSize *size)
 {
     const float w = (float)size->width, h = (float)size->height;
-    const MoTechImage *atlas = UI_AssetsPromptFont(assets)->banks[0];
+    const MoTechImage *atlas = UI_AssetsHudFont(assets)->banks[0];
     UI_ProgressOverlaySet(true, 0.5f, "LOADING");
     static Recorder rec, again;
     Test_Check(frame(assets, &rec, w, h) == MOTECH_OK, size->label);
@@ -248,31 +248,6 @@ static void check_bar_inputs(const UI_Assets *assets)
     Test_Check(frame(assets, &rec, 640.0f, 480.0f) == MOTECH_OK && rec.quads == 0, "a hidden bar draws nothing");
 }
 
-/**
- * Checks the notice line: its glyphs in the font of the assets near the bottom of the target, nothing once it is taken
- * down or the UI is shut down.
- * @param assets the assets
- */
-static void check_notice(const UI_Assets *assets)
-{
-    static Recorder rec;
-    UI_NoticeSet("add rom");
-    Test_Check(frame(assets, &rec, 640.0f, 480.0f) == MOTECH_OK && rec.quads == 2 * 6,
-               "the six glyphs of the line and their shadows draw");
-    for (int i = 0; i < rec.quads; ++i)
-        Test_Check(rec.quad[i].image == UI_AssetsPromptFont(assets)->banks[0] && rec.quad[i].dst.y > 480.0f * 0.9f &&
-                       rec.quad[i].dst.y + rec.quad[i].dst.h < 480.0f,
-                   "the line stands at the bottom in the font of the assets");
-    UI_NoticeSet("");
-    Test_Check(frame(assets, &rec, 640.0f, 480.0f) == MOTECH_OK && rec.quads == 0, "an empty line draws nothing");
-    UI_NoticeSet("add rom");
-    UI_NoticeSet(nullptr);
-    Test_Check(frame(assets, &rec, 640.0f, 480.0f) == MOTECH_OK && rec.quads == 0, "a line taken down draws nothing");
-    UI_NoticeSet("add rom");
-    UI_Shutdown();
-    Test_Check(frame(assets, &rec, 640.0f, 480.0f) == MOTECH_OK && rec.quads == 0, "shutdown drops the line");
-}
-
 /* The quads of the held screen: the black, the track, the fill, then each line and its shadow. */
 static int hold_quads(const char *rom)
 {
@@ -311,12 +286,12 @@ static void check_hold(const UI_Assets *assets)
 }
 
 /**
- * Checks the options notice at one size: opaque black, then every character of every line in white in the font of the
+ * Checks the port notice at one size: opaque black, then every character of every line in white in the font of the
  * assets and on the target, one line under the other, all of one size and centred, a period on the foot of the capitals.
  * @param assets the assets
  * @param size the matrix size
  */
-static void check_options_notice_at(const UI_Assets *assets, const TestMatrixSize *size)
+static void check_port_notice_at(const UI_Assets *assets, const TestMatrixSize *size)
 {
     static Recorder rec;
     const float w = (float)size->width, h = (float)size->height;
@@ -337,13 +312,13 @@ static void check_options_notice_at(const UI_Assets *assets, const TestMatrixSiz
         Test_Check(at <= rec.quads && at <= MAX_QUADS, "every character of the line draws");
         const MoTechRect first = face[0].dst, last = face[glyphs - 1].dst;
         for (int i = 0; i < glyphs; ++i)
-            Test_Check(face[i].image == UI_AssetsPromptFont(assets)->banks[0] && face[i].color.r == 255 &&
+            Test_Check(face[i].image == UI_AssetsHudFont(assets)->banks[0] && face[i].color.r == 255 &&
                            face[i].color.g == 255 && face[i].color.b == 255,
                        "the line is white in the font of the assets");
         Test_Check(first.x >= 0.0f && last.x + last.w <= w && first.y >= below && first.y + first.h <= h,
                    "the line lies on the target under the one above");
         Test_Check(fabsf((first.x + last.x + last.w) * 0.5f - w * 0.5f) <= 0.51f, "the line is centred");
-        Test_Check(line == 0 || line + 1 == count || fabsf(first.h - tall) < 1e-3f, "every sentence line is of one size");
+        Test_Check(line == 0 || fabsf(first.h - tall) < 1e-3f, "every sentence line is of one size");
         if (notice[line].text[strlen(notice[line].text) - 1] == '.') {
             /* The test font inks the two top rows of a period, the capitals all eight. */
             Test_Check(fabsf(last.y - (first.y + first.h * 6.0f / 8.0f)) <= 1e-2f, "a period stands on the foot");
@@ -352,20 +327,20 @@ static void check_options_notice_at(const UI_Assets *assets, const TestMatrixSiz
         tall = first.h;
         below = first.y + first.h;
     }
-    Test_Check(count > 0 && periods == 2 && at == rec.quads, "two sentences, the prompt and nothing else");
+    Test_Check(count > 0 && periods == 2 && at == rec.quads, "two sentences and nothing else");
 }
 
 /**
- * Checks the options notice: its lines at every matrix size, the held loading bar in front of it, and nothing once its press
- * came or the UI is taken down.
+ * Checks the port notice: its lines at every matrix size, the held loading bar in front of it, the veil of the session fade
+ * over it, and nothing once it or the UI is taken down.
  * @param assets the assets
  */
-static void check_options_notice(const UI_Assets *assets)
+static void check_port_notice(const UI_Assets *assets)
 {
     static Recorder rec;
-    UI_BootNoticeArm(true);
+    UI_BootNoticeSet(true);
     for (size_t i = 0; i < TEST_MATRIX_SIZE_COUNT; ++i)
-        check_options_notice_at(assets, &test_matrix_sizes[i]);
+        check_port_notice_at(assets, &test_matrix_sizes[i]);
     UI_BootHoldSet(true);
     Test_Check(frame(assets, &rec, 640.0f, 480.0f) == MOTECH_OK && rec.quads == hold_quads("ROM"),
                "the held loading bar draws alone, before the notice");
@@ -373,9 +348,15 @@ static void check_options_notice(const UI_Assets *assets)
     rec.refuse_at = 2;
     Test_Check(frame(assets, &rec, 640.0f, 480.0f) == MOTECH_ERR_FULL && rec.quads == 2, "a refused quad is reported");
     rec.refuse_at = 0;
-    UI_BootNoticeTick(false);
-    UI_BootNoticeTick(true);
-    Test_Check(frame(assets, &rec, 640.0f, 480.0f) == MOTECH_OK && rec.quads == 0, "the press takes the notice down");
+    Test_Check(frame(assets, &rec, 640.0f, 480.0f) == MOTECH_OK, "the notice draws with no veil");
+    const int bare = rec.quads;
+    UI_FadeBuilt(128);
+    Test_Check(frame(assets, &rec, 640.0f, 480.0f) == MOTECH_OK && rec.quads == bare + 1, "the fade adds its veil");
+    Test_Check(rec.quad[bare].color.a == 128 && rec.quad[bare].dst.w == 640.0f && rec.quad[bare].dst.h == 480.0f,
+               "the veil covers the whole notice, so it fades");
+    UI_FadeReset();
+    UI_BootNoticeSet(false);
+    Test_Check(frame(assets, &rec, 640.0f, 480.0f) == MOTECH_OK && rec.quads == 0, "the notice goes down");
     UI_BootNoticeSet(true);
     UI_Shutdown();
     Test_Check(frame(assets, &rec, 640.0f, 480.0f) == MOTECH_OK && rec.quads == 0, "shutdown drops the notice");
@@ -413,9 +394,8 @@ int main(void)
     for (size_t i = 0; i < TEST_MATRIX_SIZE_COUNT; ++i)
         check_bar_at(assets, &test_matrix_sizes[i]);
     check_bar_inputs(assets);
-    check_notice(assets);
     check_hold(assets);
-    check_options_notice(assets);
+    check_port_notice(assets);
 
     UI_Shutdown();
     UI_AssetsFree(assets);

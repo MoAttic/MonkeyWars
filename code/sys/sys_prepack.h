@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
  * @module Prepack screen: the full window screen shown before a game pack exists. It asks the player to install the game,
- * or tells that game data is damaged or newer or that the game could not start, and it offers one or two buttons. All text
- * is left aligned. Every pixel is
+ * or tells that the game data is newer or that a ROM cannot be used, and it offers one or two buttons. All text is left
+ * aligned. Every pixel is
  * drawn at the native size of the window with the built in MoTech signed distance field font, so text stays sharp at
  * 1080p and 4K. Keyboard, mouse and gamepad all work. The frame renderer and the input mapping are plain functions
  * with no window, so tests run them directly.

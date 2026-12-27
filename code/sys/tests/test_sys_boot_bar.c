@@ -94,10 +94,10 @@ static void check_plan(void) {
             last = f;
         }
     check(last == 1.0f, "the bar ends full after Preparing Shaders");
-    check(strcmp(sys_boot_stage_label(SYS_BOOT_STAGE_SHADERS), "PREPARING SHADERS") == 0, "the last stage is Preparing Shaders");
-    check(strcmp(sys_boot_stage_label(SYS_BOOT_STAGE_UNPACK), "EXTRACTING") == 0, "the unpack stage extracts");
-    check(strcmp(sys_boot_stage_label(SYS_BOOT_STAGE_VERIFY), "VERIFYING ROM PACKS") == 0, "the first stage verifies the packs");
-    check(strcmp(sys_boot_stage_label(SYS_BOOT_STAGE_ASSETS), "LOADING GAME ASSETS") == 0, "the assets stage is named");
+    check(strcmp(sys_boot_stage_label(SYS_BOOT_STAGE_SHADERS), "Preparing shaders") == 0, "the last stage is Preparing Shaders");
+    check(strcmp(sys_boot_stage_label(SYS_BOOT_STAGE_UNPACK), "Extracting") == 0, "the unpack stage extracts");
+    check(strcmp(sys_boot_stage_label(SYS_BOOT_STAGE_VERIFY), "Verifying ROM packs") == 0, "the first stage verifies the packs");
+    check(strcmp(sys_boot_stage_label(SYS_BOOT_STAGE_ASSETS), "Loading game assets") == 0, "the assets stage is named");
     check(sys_boot_stage_label(SYS_BOOT_STAGE_COUNT) == nullptr, "a stage past the last has no name");
     check(sys_boot_fraction(nullptr, SYS_BOOT_STAGE_VERIFY, 0.5f) == 0.0f, "no plan is the start");
     check(sys_boot_fraction(&plan, (SysBootStage)9, 0.5f) == 0.0f, "no stage is the start");
@@ -112,30 +112,33 @@ static void check_log(void) {
     const SysBootPlan plan = sys_boot_plan(true);
     SysBootLog log;
     sys_boot_log(&plan, 0.0f, nullptr, &log);
-    check(log.count == 4 && line_is(&log, 0, "VERIFYING ROM PACKS", "0%", SYS_BOOT_STEP_RUNNING) &&
-              line_is(&log, 1, "EXTRACTING ROM", "PENDING", SYS_BOOT_STEP_PENDING),
-          "every step is listed from the start");
+    check(log.count == 1 && line_is(&log, 0, "Verifying ROM packs", "0%", SYS_BOOT_STEP_RUNNING),
+          "the start lists the first step alone");
     sys_boot_log(&plan, sys_boot_fraction(&plan, SYS_BOOT_STAGE_UNPACK, 0.455f), "NUS-NRWE-USA", &log);
-    check(line_is(&log, 0, "VERIFYING NUS-NRWE-USA", "DONE", SYS_BOOT_STEP_DONE) &&
-              line_is(&log, 1, "EXTRACTING NUS-NRWE-USA", "45%", SYS_BOOT_STEP_RUNNING) &&
-              line_is(&log, 3, "PREPARING SHADERS", "PENDING", SYS_BOOT_STEP_PENDING),
-          "a step past is done, the running one has its own percentage");
+    check(log.count == 2 && line_is(&log, 0, "Verifying NUS-NRWE-USA", "Done", SYS_BOOT_STEP_DONE) &&
+              line_is(&log, 1, "Extracting NUS-NRWE-USA", "45%", SYS_BOOT_STEP_RUNNING),
+          "a step past is done, the running one has its own percentage and a step to come has no line");
     sys_boot_log(&plan, 1.0f, "NUS-NRWD-NOE", &log);
     for (uint32_t i = 0; i < log.count; ++i)
         check(log.line[i].step == SYS_BOOT_STEP_DONE, "a full bar has every step done");
     sys_boot_log_add(&log, SYS_BOOT_HOLD_PROMPT, "", SYS_BOOT_STEP_RUNNING);
     sys_boot_log_add(&log, "ONE TOO MANY", "", SYS_BOOT_STEP_RUNNING);
-    check(log.count == SYS_BOOT_LOG_LINES && line_is(&log, 4, "PRESS ANY BUTTON", "", SYS_BOOT_STEP_RUNNING),
+    check(log.count == SYS_BOOT_LOG_LINES && line_is(&log, 4, "Press any button", "", SYS_BOOT_STEP_RUNNING),
           "a full log takes no more");
     const SysBootPlan installed = sys_boot_plan(false);
     sys_boot_log(&installed, 1.0f, nullptr, &log);
     check(log.count == 3, "a start with installed packs has no extract line");
     sys_boot_log(nullptr, 0.5f, nullptr, &log);
     check(log.count == 0, "no plan has no lines");
-    uint8_t done[3], pending[3];
+    uint8_t done[3];
     sys_boot_color(SYS_BOOT_STEP_DONE, true, done);
-    sys_boot_color(SYS_BOOT_STEP_PENDING, false, pending);
-    check(done[0] == 232 && done[2] == 44 && pending[0] == 128, "done is gold and a step to come is dim");
+    check(done[0] == 204 && done[2] == 210, "done is a muted white");
+    for (int step = SYS_BOOT_STEP_RUNNING; step <= SYS_BOOT_STEP_DONE; ++step)
+        for (int state = 0; state < 2; ++state) {
+            uint8_t rgb[3];
+            sys_boot_color((SysBootStep)step, state != 0, rgb);
+            check(rgb[0] <= rgb[1] && rgb[1] <= rgb[2], "no line of the loading screen is warm");
+        }
 }
 
 /* A font whose period, comma and hyphen sit at the top of their cell stands the first two on the foot of the capitals and

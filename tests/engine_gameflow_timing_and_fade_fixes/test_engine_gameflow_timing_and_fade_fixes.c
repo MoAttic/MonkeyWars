@@ -99,6 +99,7 @@ void ClearDepthRect(void *, s32, s32, s32, s32, s32) {}
 void UI_FadeBuilt(u8 alpha) {
     s_veil = alpha;
 }
+void UI_BootNoticeSet(bool) {}
 /* The stage of the menu page, and what a built frame drew of its 3D. */
 static UI_SceneStage s_stage = UI_STAGE_COMPLETE;
 static bool s_settled = true;

@@ -3,7 +3,9 @@
  */
 #include "PORT/BOOT_SEQUENCE.H"
 
+#include "COMMON/GAME_SESSION.H"
 #include "COMMON/SHARED_GAMESLOT.H"
+#include "PORT/BOOT_MODES.H"
 #include "PORT/GAME_OPTIONS.H"
 #include "game/g_public.h"
 
@@ -51,8 +53,9 @@ void G_BootPress(void) {
 void G_SequencePress(bool any, bool confirm) {
     const bool demo = g_gameSettings.counters.transitionActive == 1;
     const bool opening = !demo && s_context == SEQUENCE_ACTIVE;
+    const bool notice = s_context == SEQUENCE_BOOT && g_gameSession.mode == BOOT_MODE_PORT_NOTICE;
 
-    if ((demo && any) || (opening && confirm)) {
+    if (((demo || notice) && any) || (opening && confirm)) {
         G_BootPress();
     }
 }

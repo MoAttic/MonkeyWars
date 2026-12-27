@@ -38,6 +38,10 @@ bool Sys_VideoDriverOffscreen(void);
 /* Headless is SDL_VIDEODRIVER=offscreen, or on Unix no DISPLAY and no WAYLAND_DISPLAY. No dialog opens then. */
 bool Sys_CrashDetectHeadless(void);
 
+/* Ends a start that cannot go on: writes the error state, the full file path and the error text to the session log, then
+ * aborts, which Shimmy's capture turns into its crash report with that log's tail. */
+[[noreturn]] void Sys_CrashFatal(const char *state, const char *path, const char *error);
+
 /* Gives the calling thread an alternate signal stack, so a stack overflow on it still reaches the capture. */
 void Sys_CrashArmThread(void);
 /* The hang watchdog: a hang is no Sys_CrashFrame for `seconds` after the last one. The deadline starts at the first

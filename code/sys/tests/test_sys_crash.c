@@ -17,8 +17,8 @@ enum { CAPTURE_MAX = 65536, LONG_VALUE = 10000 };
 /* The watchdog's clock, stepped by the test. Linked with --wrap=SDL_GetTicks. */
 static SDL_AtomicInt fake_ticks = {1000};
 
-Uint64 __wrap_SDL_GetTicks(void);
-Uint64 __wrap_SDL_GetTicks(void) {
+Uint64 fake_ticks_ms(void) __asm__("__wrap_SDL_GetTicks");
+Uint64 fake_ticks_ms(void) {
     return (Uint64)SDL_GetAtomicInt(&fake_ticks);
 }
 

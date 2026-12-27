@@ -20,10 +20,8 @@ typedef struct {
     SysBarRect fill;  /* the filled part, inside the track, empty at 0.0 */
 } SysProgressBar;
 
-/* The gold at the top of the fill, the orange at its foot, and the dark track, as the menu cursor palette has them
- * (red, green, blue, alpha). */
-static const float sys_progress_gold[4] = {255.0f / 255.0f, 212.0f / 255.0f, 85.0f / 255.0f, 1.0f};
-static const float sys_progress_orange[4] = {232.0f / 255.0f, 166.0f / 255.0f, 44.0f / 255.0f, 1.0f};
+/* The silver fill and the dark track (red, green, blue, alpha). */
+static const float sys_progress_silver[4] = {214.0f / 255.0f, 214.0f / 255.0f, 220.0f / 255.0f, 1.0f};
 static const float sys_progress_track[4] = {18.0f / 255.0f, 24.0f / 255.0f, 30.0f / 255.0f, 1.0f}; /* dark steel, as the slider */
 
 /* A fraction held to 0.0 through 1.0. Not a number is 0.0. */

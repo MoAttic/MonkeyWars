@@ -94,11 +94,12 @@ void Session_DrawMode5Session(struct GameSession *session) {
 void Session_InitializeMode6(struct GameSession *unusedGameSession) {
 }
 
-/** Perform no operation. */
-void Session_UpdateMode6(struct GameSession *unusedGameSession) {
+/** Holds the port notice as long as the first logo and leaves for it. */
+void Session_UpdateMode6(struct GameSession *session) {
+    CheckTimedSessionTransition(session, 12.0f, BOOT_MODE_FIRST_LOGO, BOOT_MODE_FIRST_LOGO);
 }
 
-/** Perform no operation. */
+/** The port notice is drawn by the UI under the fade veil, so the built frame stays empty. */
 void Session_DrawMode6(struct GameSession *unusedGameSession) {
 }
 

@@ -13,6 +13,10 @@
  * through the VFS by Pack_ImageLoad.
  */
 
+/** The pack paths of Sprite 2, the bold menu font: its atlas and the inked columns of each character. */
+#define UI_HUD_FONT_PATH "fonts/hud_font.png"
+#define UI_HUD_FONT_WIDTHS_PATH "data/ui_hud_font_widths.bin"
+
 /** The pack path of the normal bank of the menu font: Font 0 of the menu resource archive. */
 #define UI_FONT_PATH "fonts/menu_font.png"
 
@@ -175,6 +179,12 @@ const MoTechImage *UI_AssetsVignette(const UI_Assets *assets);
  * @behavior Returns the archive Font 1 of a loaded set, and the menu font for a set built by UI_AssetsBorrow.
  */
 const UI_Font *UI_AssetsPromptFont(const UI_Assets *assets);
+
+/**
+ * Sprite 2, the bold menu font of the boot screens, without its colour.
+ * @behavior Returns Sprite 2 of a loaded set, and the menu font for a set built by UI_AssetsBorrow.
+ */
+const UI_Font *UI_AssetsHudFont(const UI_Assets *assets);
 
 /**
  * The menu font.

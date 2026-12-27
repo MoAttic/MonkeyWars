@@ -81,8 +81,8 @@ void Session_InitializeFrontendScreenState(GameSession *gameSession) {
     G_ScreenSwitch(PAK_BOOT_OWNER);
 }
 
-/* Runs the probe a tick. Once all four slots were looked at the screen closes and the boot goes on to the first logo
- * (BOOT_MODE_FIRST_LOGO). No pak is disabled. */
+/* Runs the probe a tick. Once all four slots were looked at the screen closes and the boot goes on to the port
+ * notice (BOOT_MODE_PORT_NOTICE). No pak is disabled. */
 void Session_UpdateBootPakProbe(struct GameSession *session) {
     if (g_pakRecheckRequested == 0) {
         if (PakBoot_Tick(Session_ProbePakSlot)) {
@@ -94,7 +94,7 @@ void Session_UpdateBootPakProbe(struct GameSession *session) {
         /* Once: the screen closes and the transition target is set, then the fade out of the mode runs by itself. */
         g_pakRecheckRequested = 2;
         G_ScreenSwitch(2);
-        SetTransitionTarget(session, BOOT_MODE_FIRST_LOGO);
+        SetTransitionTarget(session, Boot_ModeAfter(BOOT_MODE_PAK_PROBE, 0));
     }
 }
 

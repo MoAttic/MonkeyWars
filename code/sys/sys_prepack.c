@@ -443,6 +443,10 @@ static void fill_button(uint8_t *rgba, uint32_t w, uint32_t h, SysPrepackRect r,
         }
 }
 
+/** The text of the install screen in a 1080p layout: its capitals are as tall as those of the loading screen that follows
+ * (sys_boot_text_height). */
+static constexpr float INSTALL_TEXT = 46.5f;
+
 /** The install screen: the game, what to do, the button, the supported versions in two columns and why a ROM was refused.
  * Its places are those of a 1080p layout, all from the one left margin. */
 static bool render_install(uint8_t *rgba, uint32_t width, uint32_t height, const SysPrepackScreen *screen,
@@ -453,9 +457,9 @@ static bool render_install(uint8_t *rgba, uint32_t width, uint32_t height, const
         if (!count_ink(strings[i], &frame->glyphs_expected, "install screen", err, err_cap))
             return false;
     const Column col = column_of(width, height);
-    const float s = col.s, x = col.x, label_size = 32.0f * s, row_size = 28.0f * s;
+    const float s = col.s, x = col.x, text = INSTALL_TEXT * s;
     float label_w = 0.0f;
-    if (motech_font_measure(screen->primary, label_size, &label_w) != MOTECH_OK) {
+    if (motech_font_measure(screen->primary, text, &label_w) != MOTECH_OK) {
         (void)snprintf(err, err_cap, "font measure refused a button label");
         return false;
     }
@@ -466,22 +470,22 @@ static bool render_install(uint8_t *rgba, uint32_t width, uint32_t height, const
         p[2] = 25;
         p[3] = 255;
     }
-    const SysPrepackRect button = {(int)(x + 0.5f), (int)(286.0f * s + 0.5f), (int)(label_w + 72.0f * s + 0.5f),
+    const SysPrepackRect button = {(int)(x + 0.5f), (int)(296.0f * s + 0.5f), (int)(label_w + 72.0f * s + 0.5f),
                                    (int)(88.0f * s + 0.5f)};
     frame->button[0] = button;
     frame->button_count = 1;
     const bool lit = input->focus == 0 || input->hover == 0;
     fill_button(rgba, width, height, button, 12.0f * s, lit ? k_white : k_dim);
     const float wide = (float)width - 2.0f * x;
-    return draw_label(rgba, width, height, screen->primary, label_size, button, k_ground, frame, err, err_cap) &&
+    return draw_label(rgba, width, height, screen->primary, text, button, k_ground, frame, err, err_cap) &&
            install_text(rgba, width, height, screen->title, 68.0f * s, x, 108.0f * s, wide, k_white, frame, err, err_cap) &&
-           install_text(rgba, width, height, screen->body, 32.0f * s, x, 200.0f * s, wide, k_listed, frame, err, err_cap) &&
-           install_text(rgba, width, height, screen->list_title, 28.0f * s, x, 464.0f * s, wide, k_white, frame, err,
+           install_text(rgba, width, height, screen->body, text, x, 200.0f * s, wide, k_listed, frame, err, err_cap) &&
+           install_text(rgba, width, height, screen->list_title, text, x, 440.0f * s, wide, k_white, frame, err,
                         err_cap) &&
-           install_column(rgba, width, height, screen->detail, row_size, x, 530.0f * s, 54.0f * s, frame, err, err_cap) &&
-           install_column(rgba, width, height, screen->aside, row_size, x + 276.0f * s, 530.0f * s, 54.0f * s, frame, err,
+           install_column(rgba, width, height, screen->detail, text, x, 520.0f * s, 64.0f * s, frame, err, err_cap) &&
+           install_column(rgba, width, height, screen->aside, text, x + 460.0f * s, 520.0f * s, 64.0f * s, frame, err,
                           err_cap) &&
-           install_text(rgba, width, height, screen->notice, row_size, x, 830.0f * s, wide, k_notice, frame, err, err_cap);
+           install_text(rgba, width, height, screen->notice, text, x, 870.0f * s, wide, k_notice, frame, err, err_cap);
 }
 
 /** Refuses a frame that lost a glyph. */

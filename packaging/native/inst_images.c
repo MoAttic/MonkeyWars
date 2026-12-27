@@ -684,7 +684,7 @@ int inst_images_font_count(const uint8_t *rom, size_t size, size_t *count)
  * line height, at 14 the bank count and at 16 the letter spacing. Any malformed record, a missing palette or a bitmap
  * outside the archive is EILSEQ: nothing is skipped quietly. */
 static int export_archive_font(unsigned font, const char *stage, const uint8_t *rom, size_t size,
-                               InstWriteFile write, InstFontCapture *capture)
+                               InstWriteFile write)
 {
     enum {
         FONT_TABLE_WORD = 2,
@@ -781,12 +781,10 @@ static int export_archive_font(unsigned font, const char *stage, const uint8_t *
 
     const size_t atlas_w = (size_t)COLS * (size_t)cell, atlas_h = (size_t)ROWS * (size_t)cell;
     char fonts_dir[4096], data_dir[4096], path[4096];
-    /* A capture keeps bank 0 and the metrics in memory: nothing is written, so no folder is made. */
-    int bad = capture ? 0
-                      : snprintf(fonts_dir, sizeof fonts_dir, "%s/fonts", stage) >= (int)sizeof fonts_dir ||
-                            snprintf(data_dir, sizeof data_dir, "%s/data", stage) >= (int)sizeof data_dir ||
-                            make_dir(fonts_dir) || make_dir(data_dir);
-    for (int bank = 0; !bad && bank < (capture ? 1 : bank_count); ++bank) {
+    int bad = snprintf(fonts_dir, sizeof fonts_dir, "%s/fonts", stage) >= (int)sizeof fonts_dir ||
+              snprintf(data_dir, sizeof data_dir, "%s/data", stage) >= (int)sizeof data_dir ||
+              make_dir(fonts_dir) || make_dir(data_dir);
+    for (int bank = 0; !bad && bank < bank_count; ++bank) {
         uint8_t *atlas = calloc(atlas_w * atlas_h * 4u, 1u);
         if (!atlas) {
             errno = ENOMEM;
@@ -819,13 +817,6 @@ static int export_archive_font(unsigned font, const char *stage, const uint8_t *
                 }
             }
         }
-        if (capture) {
-            capture->rgba = atlas;
-            capture->width = (uint32_t)atlas_w;
-            capture->height = (uint32_t)atlas_h;
-            memcpy(capture->metrics, metrics, sizeof metrics);
-            return 0;
-        }
         char pack_path[256];
         bad = inst_images_font_path(pack_path, sizeof pack_path, font, (unsigned)bank) ||
               snprintf(path, sizeof path, "%s/%s", stage, pack_path) >= (int)sizeof path ||
@@ -846,17 +837,7 @@ int inst_images_export_archive_font(const char *stage, const uint8_t *rom, size_
         errno = EINVAL;
         return -1;
     }
-    return export_archive_font(font, stage, rom, size, write, nullptr);
-}
-
-int inst_images_prompt_font_build(const uint8_t *rom, size_t size, InstFontCapture *capture)
-{
-    if (!rom || !capture) {
-        errno = EINVAL;
-        return -1;
-    }
-    *capture = (InstFontCapture){0};
-    return export_archive_font(PROMPT_FONT_INDEX, nullptr, rom, size, nullptr, capture);
+    return export_archive_font(font, stage, rom, size, write);
 }
 
 int inst_images_export_boot(const char *stage, const uint8_t *rom, size_t size, InstWriteFile write)
@@ -972,11 +953,10 @@ static void synthesize_percent_glyph(uint8_t *rgba)
     }
 }
 
-int inst_images_export_font(const char *stage, const uint8_t *world, size_t size, InstWriteFile write)
+int inst_images_hud_font_build(const uint8_t *world, size_t size, InstFontCapture *capture)
 {
-    char dir[4096];
     size_t count = 0;
-    if (!stage || !world || !write) {
+    if (!world || !capture) {
         errno = EINVAL;
         return -1;
     }
@@ -987,24 +967,7 @@ int inst_images_export_font(const char *stage, const uint8_t *world, size_t size
     uint8_t glyph_of[256];
     memset(glyph_of, 0xff, sizeof glyph_of);
     for (size_t i = 0; i < FONT_PAIRS; ++i) glyph_of[k_font_pairs[i][0]] = k_font_pairs[i][1];
-    if (snprintf(dir, sizeof dir, "%s/" INST_IMAGES_FONTS_DIR, stage) >= (int)sizeof dir) {
-        errno = ENAMETOOLONG;
-        return -1;
-    }
-    if (make_dir(dir)) return -1;
-    char data_dir[4096];
-    if (snprintf(data_dir, sizeof data_dir, "%s/data", stage) >= (int)sizeof data_dir) {
-        errno = ENAMETOOLONG;
-        return -1;
-    }
-    if (make_dir(data_dir)) return -1;
-    char hud_path[4096], hud_widths_path[4096];
-    if (snprintf(hud_path, sizeof hud_path, "%s/hud_font.png", dir) >= (int)sizeof hud_path ||
-        snprintf(hud_widths_path, sizeof hud_widths_path, "%s/" INST_IMAGES_HUD_FONT_WIDTHS, stage) >=
-            (int)sizeof hud_widths_path) {
-        errno = ENAMETOOLONG;
-        return -1;
-    }
+    *capture = (InstFontCapture){0};
     for (size_t i = 0; i < count; ++i) {
         uint8_t *owned = nullptr;
         const uint8_t *block;
@@ -1024,7 +987,7 @@ int inst_images_export_font(const char *stage, const uint8_t *world, size_t size
             return -1;
         }
         int result = 0;
-        uint8_t widths[FONT_COLUMNS * FONT_ROWS] = {0};
+        uint8_t *widths = capture->widths;
         for (unsigned c = FONT_FIRST; !result && c < FONT_FIRST + FONT_COLUMNS * FONT_ROWS; ++c) {
             if (glyph_of[c] == 0xff) continue;
             int gw = 0, gh = 0;
@@ -1060,14 +1023,43 @@ int inst_images_export_font(const char *stage, const uint8_t *world, size_t size
                        pct + ((size_t)y * FONT_CELL + (size_t)first) * 4, (size_t)inked * 4);
         }
         free(owned);
-        /* The HUD banner font is sprite 2 and is the only atlas written from it: the menus draw the archive font. */
-        if (!result) result = write_rgba(hud_path, (uint32_t)width, (uint32_t)height, atlas, write);
-        if (!result && write(hud_widths_path, widths, sizeof widths)) result = -1;
-        free(atlas);
-        return result;
+        if (result) {
+            free(atlas);
+            return result;
+        }
+        capture->rgba = atlas;
+        capture->width = (uint32_t)width;
+        capture->height = (uint32_t)height;
+        return 0;
     }
     errno = EILSEQ;
     return -1;
+}
+
+int inst_images_export_font(const char *stage, const uint8_t *world, size_t size, InstWriteFile write)
+{
+    if (!stage || !world || !write) {
+        errno = EINVAL;
+        return -1;
+    }
+    char dir[4096], data_dir[4096], hud_path[4096], hud_widths_path[4096];
+    if (snprintf(dir, sizeof dir, "%s/" INST_IMAGES_FONTS_DIR, stage) >= (int)sizeof dir ||
+        snprintf(data_dir, sizeof data_dir, "%s/data", stage) >= (int)sizeof data_dir ||
+        snprintf(hud_path, sizeof hud_path, "%s/hud_font.png", dir) >= (int)sizeof hud_path ||
+        snprintf(hud_widths_path, sizeof hud_widths_path, "%s/" INST_IMAGES_HUD_FONT_WIDTHS, stage) >=
+            (int)sizeof hud_widths_path) {
+        errno = ENAMETOOLONG;
+        return -1;
+    }
+    InstFontCapture font;
+    if (inst_images_hud_font_build(world, size, &font)) return -1;
+    int result = make_dir(dir) || make_dir(data_dir) ||
+                         write_rgba(hud_path, font.width, font.height, font.rgba, write) ||
+                         write(hud_widths_path, font.widths, sizeof font.widths)
+                     ? -1
+                     : 0;
+    free(font.rgba);
+    return result;
 }
 
 /**

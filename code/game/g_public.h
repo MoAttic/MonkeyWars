@@ -88,8 +88,8 @@ int G_State(void *self, MoTechStateSet *out);
 void G_OnEvent(void *self, const MoTechTickEvent *event);
 
 /**
- * Gives the presses of a tick to the sequence on screen. Any key or button ends the idle demo, and a click or a confirm ends
- * the camera that opens a match. With neither on screen it does nothing.
+ * Gives the presses of a tick to the sequence on screen. Any key or button ends the port notice of the boot and the idle
+ * demo, and a click or a confirm ends the camera that opens a match. With none of them on screen it does nothing.
  * @param any A key or button of any kind went down.
  * @param confirm The primary mouse button or a confirm of any seat went down, and no menu took it.
  */

@@ -3,15 +3,15 @@
 #define UI_BOOT_NOTICE_H
 
 /**
- * @module The options notice before the first boot screen: it says that the port adds enhancements and that the options
- *         adjust them, and stays until a press. The boot sequence waits for it.
+ * @module The port notice, the first screen of the boot sequence that fades in: it says that the port adds enhancements and
+ *         that the options adjust them. The session shows it as a boot mode of its own (BOOT_MODE_PORT_NOTICE) right before
+ *         the first original screen, with the fades, the time and the press of that one.
  */
 
 /** The words of the notice: plain sentences, set in capitals and wrapped by UI_BootNoticeLines. */
 #define UI_BOOT_NOTICE \
     "This port adds enhancements in the spirit of the original game. " \
     "Consult the options to adjust for a classic N64 experience."
-#define UI_BOOT_NOTICE_PROMPT "Press any button to continue"
 
 /** One line of the notice, in the capitals of the boot font. */
 typedef struct UI_BootNoticeLine {
@@ -19,34 +19,27 @@ typedef struct UI_BootNoticeLine {
     float gap; /* the room above the line, in heights of a line */
 } UI_BootNoticeLine;
 
-enum { UI_BOOT_NOTICE_LINES_MAX = 10 };
+enum { UI_BOOT_NOTICE_LINES_MAX = 6 };
 
 /**
- * Wraps the notice and its prompt into lines from top to bottom. Each sentence starts its own line.
+ * Wraps the notice into lines from top to bottom. Each sentence starts its own line.
  * @param out receives the lines
  * @return how many lines, 0 when the words do not fit them
  */
 int UI_BootNoticeLines(UI_BootNoticeLine out[UI_BOOT_NOTICE_LINES_MAX]);
 
 /**
- * Starts the notice.
- * @param show True when this start shows the boot sequence on a screen.
- * @behavior Does nothing when show is false.
+ * Shows the notice or takes it down.
+ * @param active True to show it.
+ * @behavior While it shows, every frame draws black with the lines of the notice at the middle, under the scenes and under
+ *           the veil of the session fade.
  */
-void UI_BootNoticeArm(bool show);
+void UI_BootNoticeSet(bool active);
 
 /**
- * Whether the notice still waits for its press, so the boot sequence must wait.
- * @return True from a taken arm until the press.
+ * Whether the notice shows.
+ * @return True from a set to the set that takes it down.
  */
-bool UI_BootNoticeActive(void);
-
-/**
- * Advances the notice one engine tick.
- * @param pressed True when a key or button was pressed since the last tick.
- * @behavior The first tick drops its press, which was made before the notice was seen. The next press ends the notice. Does
- *           nothing when the notice is not active.
- */
-void UI_BootNoticeTick(bool pressed);
+bool UI_BootNoticeShown(void);
 
 #endif

@@ -95,7 +95,7 @@ static const char *boot_text(void *state, const char *key)
  */
 static const MwuiNode *boot_build(void *state, int *focus_id)
 {
-#define BOOT_LINE(key) {.kind = MWUI_LABEL, .text_key = (key), .min_w = 200.0f, .min_h = 10.0f, .plain = 1}
+#define BOOT_LINE(key) {.kind = MWUI_LABEL, .text_key = (key), .min_w = 200.0f, .min_h = 10.0f, .plain = 1, .bold = 1}
     static const MwuiNode lines[] = {
         BOOT_LINE("pak.boot.title"), BOOT_LINE("pak.boot.0"), BOOT_LINE("pak.boot.1"),
         BOOT_LINE("pak.boot.2"),     BOOT_LINE("pak.boot.3"),

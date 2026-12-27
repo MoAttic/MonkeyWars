@@ -3,7 +3,8 @@
 
 /* The session modes of the cartridge's boot, named once. The cartridge has no table of them: each mode's own handler
  * names the mode it hands over to (Session_HandleMode7Transition passes 9 and 8), so the port's two readers of the
- * order (SkipBootSequence and AdvanceBootOnPress) take it from here. */
+ * order (SkipBootSequence and AdvanceBootOnPress) take it from here. Mode 6 does nothing on the cartridge: the port shows
+ * its notice in it, before the first logo. */
 enum {
     BOOT_MODE_PAK_PROBE = 0,
     BOOT_MODE_FIRST_LOGO = 1,
@@ -11,6 +12,7 @@ enum {
     BOOT_MODE_MEMORY_NOTICE = 3,
     BOOT_MODE_SECOND_LOGO = 4,
     BOOT_MODE_FIRST_CINEMATIC = 5,
+    BOOT_MODE_PORT_NOTICE = 6,
     BOOT_MODE_INTERMISSION = 7,
     BOOT_MODE_TITLE = 8,
     BOOT_MODE_LAST_CINEMATIC = 9,
@@ -54,7 +56,8 @@ static inline int Boot_ModeImage(int mode)
 static inline int Boot_ModeAfter(int mode, int memory_notice)
 {
     switch (mode) {
-    case BOOT_MODE_PAK_PROBE: return BOOT_MODE_FIRST_LOGO;
+    case BOOT_MODE_PAK_PROBE: return BOOT_MODE_PORT_NOTICE;
+    case BOOT_MODE_PORT_NOTICE: return BOOT_MODE_FIRST_LOGO;
     case BOOT_MODE_FIRST_LOGO: return memory_notice ? BOOT_MODE_MEMORY_NOTICE : BOOT_MODE_SECOND_LOGO;
     case BOOT_MODE_LEGAL: return BOOT_MODE_FIRST_CINEMATIC;
     case BOOT_MODE_MEMORY_NOTICE: return BOOT_MODE_SECOND_LOGO;

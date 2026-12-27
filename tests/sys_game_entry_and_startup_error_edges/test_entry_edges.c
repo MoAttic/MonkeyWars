@@ -8,6 +8,9 @@
 #include "../test_text.h"
 #include "edge_support.h"
 
+#include <signal.h>
+#include <sys/wait.h>
+
 /* ---- Link time stubs. Each one is off until a scenario asks for it. ---- */
 
 static int stub_rom_loads =
@@ -146,6 +149,53 @@ static void expect(Program p, int code, const char *said, const char *what) {
     }
 }
 
+/* Runs a scenario in a child and checks that it ended in the crash reporter's abort, saying the text. */
+static void expect_fatal(int (*scenario)(void *), void *context, const char *said, const char *what) {
+    char path[EDGE_PATH];
+    edge_path(path, sizeof path, edge_root, "fatal.txt");
+    Test_Flush(nullptr);
+    const pid_t child = fork();
+    Test_Check(child >= 0, "fork");
+    if (!child) {
+        const int out = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+        if (out < 0 || dup2(out, STDOUT_FILENO) < 0 || dup2(out, STDERR_FILENO) < 0)
+            _exit(122);
+        (void)scenario(context);
+        _exit(123);
+    }
+    int status = 0;
+    Test_Check(waitpid(child, &status, 0) == child, "the child ends");
+    static char text[EDGE_OUTPUT];
+    FILE *file = fopen(path, "rb");
+    if (!file) {
+        Test_Check(false, "the child's output");
+        return;
+    }
+    text[fread(text, 1, sizeof text - 1, file)] = '\0';
+    Test_Close(file);
+    if (!WIFSIGNALED(status) || WTERMSIG(status) != SIGABRT || !strstr(text, said)) {
+        (void)fprintf(stderr, "status %d, wanted an abort with \"%s\":\n%s", status, said, text);
+        Test_Check(false, what);
+    }
+}
+
+static void expect_crash(Program p, const char *said, const char *what) {
+    expect_fatal(program, &p, said, what);
+}
+
+/* The crash reporter left its record of the run in the user folder. */
+static bool crash_recorded(const char *user) {
+    char crashes[EDGE_PATH];
+    edge_path(crashes, sizeof crashes, user, "crashes");
+    DIR *dir = opendir(crashes);
+    bool found = false;
+    for (const struct dirent *entry; dir && (entry = readdir(dir)) != nullptr;)
+        found = found || !strncmp(entry->d_name, "pending-", 8);
+    if (dir)
+        (void)closedir(dir);
+    return found;
+}
+
 #define ARGS(...)                                                                                  \
     ((Program){.argc =                                                                             \
                    (int)(sizeof((const char *[]){"monkeywars", __VA_ARGS__}) / sizeof(char *)),    \
@@ -192,14 +242,13 @@ static void command_line(void) {
     char file[EDGE_PATH];
     edge_write(edge_root, "plain-file", "x");
     edge_path(file, sizeof file, edge_root, "plain-file");
-    expect(ARGS("--user-dir", file), 1, "cannot create the user folder",
-           "a user folder that is a file");
+    expect_crash(ARGS("--user-dir", file), "cannot create the user folder", "a user folder that is a file");
 
     static char long_path[5000];
     memset(long_path, 'a', sizeof long_path - 1);
     long_path[0] = '/';
-    expect(ARGS("--user-dir", long_path), 1, "no user folder",
-           "a user folder path that is too long");
+    expect_crash(ARGS("--user-dir", long_path), "startup error: user folder unavailable",
+                 "a user folder path that is too long");
 
     const char *user = user_folder("cli");
     char folder[EDGE_PATH], kept[64] = "";
@@ -253,13 +302,13 @@ static void pack_states(void) {
 
     user = user_folder("older");
     pack(user, "us-rev1.pk3", older_manifest);
-    expect(ARGS("--user-dir", user), 3, "needs your ROM again", "an older pack");
+    expect(ARGS("--user-dir", user), 3, "needs your game cartridge data", "stale data reads as missing");
 
     user = user_folder("legacy");
     char base[EDGE_PATH];
     edge_path(base, sizeof base, user, "base");
     edge_write(base, "MANIFEST", "old");
-    expect(ARGS("--user-dir", user), 3, "needs your ROM again", "the retired base tree");
+    expect(ARGS("--user-dir", user), 3, "needs your game cartridge data", "the retired base tree");
 
     user = user_folder("legacy-manifest");
     edge_path(base, sizeof base, user, "base");
@@ -267,20 +316,21 @@ static void pack_states(void) {
     char saves[EDGE_PATH];
     edge_path(saves, sizeof saves, user, "saves");
     edge_write(saves, "slot1.sav", "kept save");
-    expect(ARGS("--user-dir", user), 3, "needs your ROM again", "the retired base pack.json");
+    expect(ARGS("--user-dir", user), 3, "needs your game cartridge data", "the retired base pack.json");
     Test_Check(edge_exists(user, "saves/slot1.sav"), "the save is kept");
 
     user = user_folder("damaged");
     char games[EDGE_PATH];
     edge_path(games, sizeof games, user, "games/ragewars");
     edge_write(games, "us-rev1.pk3", "this is no zip");
-    expect(ARGS("--user-dir", user), 3, "game data is damaged", "a damaged pack");
+    expect_crash(ARGS("--user-dir", user), "startup error: damaged game pack", "a damaged pack");
+    Test_Check(crash_recorded(user), "the damaged pack left a crash record");
 
     user = user_folder("unrecognized");
     pack(user, "stray.pk3",
          "{\n  \"format\": 2,\n  \"game\": \"ragewars\",\n  \"dump\": \"nobody\",\n  "
          "\"dumpSha256\": \"0\"\n}\n");
-    expect(ARGS("--user-dir", user), 3, "game data is damaged", "a pack of an unrecognized dump");
+    expect_crash(ARGS("--user-dir", user), "startup error: damaged game pack", "a pack of an unrecognized dump");
 }
 
 /* Runs that pass the data check on an inbox candidate and fail inside the engine start. */
@@ -297,7 +347,7 @@ static void window_start(void) {
     char config[EDGE_PATH];
     edge_path(config, sizeof config, user, "config/config.cfg");
     edge_mkdirs(config);
-    expect(ARGS("--user-dir", user), 1, "config: cannot read", "a config.cfg that cannot be read");
+    expect_crash(ARGS("--user-dir", user), "startup error: corrupt settings", "a config.cfg that cannot be read");
     Test_Check(!unsetenv("SDL_VIDEODRIVER"), "environment");
 }
 
@@ -334,6 +384,15 @@ static int inbox_task(const char *user) {
 
 /* A first launch ROM in the program folder, a data folder that cannot be read and the --rom staging
  * outcomes. */
+static char unreadable[INST_PATH - 4];
+
+static int prepare_unreadable(void *context) {
+    (void)context;
+    SysOptions options = {0};
+    int code = -1;
+    return prepare_assets(&options, unreadable, edge_root, &code);
+}
+
 static int assets_step(void *context) {
     const Step *step = context;
     SysOptions options = {0};
@@ -345,12 +404,9 @@ static int assets_step(void *context) {
                "a bad first launch ROM is refused");
     Test_Check(options.rom && strstr(options.rom, "shipped.z64"), "the first launch ROM was taken");
 
-    static char too_long[INST_PATH - 4];
-    memset(too_long, 'a', sizeof too_long - 1);
-    too_long[0] = '/';
-    options = (SysOptions){0};
-    Test_Check(!prepare_assets(&options, too_long, edge_root, &code) && code == EXIT_RUNTIME,
-               "an unreadable data folder");
+    memset(unreadable, 'a', sizeof unreadable - 1);
+    unreadable[0] = '/';
+    expect_fatal(prepare_unreadable, nullptr, "startup error: unreadable game data", "an unreadable data folder");
 
     /* A supported dump that cannot be copied, then one that can, then one already installed. */
     stub_rom_loads = 100;
@@ -377,6 +433,10 @@ static int assets_step(void *context) {
     return 0;
 }
 
+static int inbox_fatal(void *context) {
+    return inbox_task(context);
+}
+
 static int inbox_step(void *context) {
     const Step *step = context;
     char path[EDGE_PATH];
@@ -396,24 +456,23 @@ static int inbox_step(void *context) {
     stub_prompt_pick = step->file;
     Test_Check(inbox_task(step->user) == EXIT_USER, "a picked file that is no ROM");
 
-    /* A newer pack says so in a dialog, and an older one reaches the screen with its cause. */
+    /* A newer pack says so in a dialog, and an older one opens the first run screen as a missing ROM does. */
     stub_prompt_pick = nullptr;
     edge_path(path, sizeof path, step->user, "old");
     pack(path, "us-rev1.pk3", older_manifest);
-    Test_Check(inbox_task(path) == EXIT_USER && strstr(stub_prompt_notice, "older version"),
-               "an older pack");
+    Test_Check(inbox_task(path) == EXIT_USER && !stub_prompt_notice[0], "an older pack adds no line to the screen");
     edge_path(path, sizeof path, step->user, "new");
     pack(path, "us-rev1.pk3", newer_manifest);
     Test_Check(inbox_task(path) == EXIT_USER && stub_notices == 1 &&
                    strstr(stub_notice_title, "newer"),
                "a newer pack opens a dialog");
 
-    /* The startup error box, with and without a user folder. */
-    show_startup_error(true, "cause", nullptr);
-    Test_Check(stub_notices == 1, "headless shows nothing");
-    show_startup_error(false, "cause", nullptr);
-    show_startup_error(false, "cause", step->user);
-    Test_Check(stub_notices == 3, "both boxes");
+    /* A damaged pack never reaches a screen. */
+    edge_path(path, sizeof path, step->user, "broken");
+    char games[EDGE_PATH];
+    edge_path(games, sizeof games, path, "games/ragewars");
+    edge_write(games, "us-rev1.pk3", "this is no zip");
+    expect_fatal(inbox_fatal, path, "startup error: damaged game pack", "a damaged pack at the startup task");
 
     /* The inbox cannot prepare the user tree: a file stands where a folder belongs. */
     edge_path(path, sizeof path, step->user, "blocked");

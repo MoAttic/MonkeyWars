@@ -99,7 +99,6 @@
 #include "ui/ui_fade.h"
 #include "ui/ui_scene.h"
 #include "ui/ui_screen.h"
-#include "ui/ui_boot_notice.h"
 #include "ui/ui_unpack_hold.h"
 
 #if !defined(__ANDROID__)
@@ -152,27 +151,6 @@ static void message(bool dialogs, bool error, const char *title, const char *tex
 }
 
 /**
- * Tells the player the game could not start.
- *
- * @param headless True when no dialog may open.
- * @param detail The cause.
- * @param user The user folder, or nullptr when it is not known yet.
- */
-static void show_startup_error(bool headless, const char *detail, const char *user) {
-    if (headless)
-        return;
-    char text[INST_PATH + 256];
-    if (user && user[0])
-        Com_Text(text, sizeof text,
-                 "MonkeyWars could not start (%s).\n\nUser folder: %s\n\nCheck your shortcut arguments or re-run MonkeyWars Setup.",
-                 detail, user);
-    else
-        Com_Text(text, sizeof text,
-                 "MonkeyWars could not start (%s).\n\nCheck your shortcut arguments or re-run MonkeyWars Setup.", detail);
-    (void)Sys_PrepackNotice("MonkeyWars Startup Error", text, true);
-}
-
-/**
  * Prints the version and every supported cartridge dump.
  */
 static void print_version(void) {
@@ -205,7 +183,7 @@ static const char *supported_label(void) {
 }
 
 /**
- * Says the game data is missing, damaged or newer, and how to cure it.
+ * Says the game data is missing, stale or newer, and how to cure it. Stale data reads as missing.
  *
  * @param dialogs True when a message box may open.
  * @param user The user folder.
@@ -219,16 +197,6 @@ static int missing_data(bool dialogs, const char *user, const InstAssets *assets
         Com_Text(text, sizeof text,
                  "The game packs in %s/games/%s were made by a newer version of %s. Update %s, or start it with --user-dir to use another folder.",
                  user, inst_game.game_id, inst_game.product, inst_game.product);
-    } else if (assets->status == INST_ASSETS_OLDER) {
-        Com_Text(title, sizeof title, "%s needs your ROM again", inst_game.product);
-        Com_Text(text, sizeof text,
-                 "The game data in %s was extracted by an older version of %s. Drop your ROM into %s/roms, or start %s with: %s --rom /path/to/rom.z64. Your saves and settings are kept.",
-                 user, inst_game.product, user, inst_game.product, inst_game.game);
-    } else if (assets->status == INST_ASSETS_DAMAGED) {
-        Com_Text(title, sizeof title, "Your extracted game data is damaged");
-        Com_Text(text, sizeof text,
-                 "The game data in %s/games/%s is damaged (%s). Drop your ROM into %s/roms, or start %s with: %s --rom /path/to/rom.z64",
-                 user, inst_game.game_id, assets->message, user, inst_game.product, inst_game.game);
     } else {
         Com_Text(title, sizeof title, "%s needs your game cartridge data", inst_game.product);
         Com_Text(text, sizeof text,
@@ -239,37 +207,24 @@ static int missing_data(bool dialogs, const char *user, const InstAssets *assets
     return EXIT_USER;
 }
 
+/**
+ * Ends a start whose game data cannot be used in the crash reporter: a damaged pack, or a file or setting of the user
+ * folder that cannot be read. Every other status returns.
+ *
+ * @param status The status of the check.
+ * @param assets The check.
+ */
+static void refuse_broken_data(InstAssetsStatus status, const InstAssets *assets) {
+    if (status != INST_ASSETS_DAMAGED && status != INST_ASSETS_IO)
+        return;
+    char error[1024];
+    Com_Text(error, sizeof error, "%s. Drop your ROM into %s/roms to extract the game data again", assets->message, user_dir);
+    Sys_CrashFatal(status == INST_ASSETS_DAMAGED ? "damaged game pack" : "unreadable game data", assets->dir, error);
+}
+
 /* The optional folder of ROMs the player keeps elsewhere. It is only read. nullptr when unset. */
 static const char *extra_rom_dir(void) {
     return getenv("RAGE_EXTRA_ROM_DIR");
-}
-
-/* The one line about a pack this build still plays but that is older than its own, shown for a while over the menus. */
-enum { PACK_NOTICE_SECONDS = 15 };
-static struct {
-    char line[SYS_BOOT_TEXT_MAX + 1];
-    uint64_t until_ns; /* zero until the first frame that shows it */
-} pack_notice;
-
-static void pack_notice_set(const InstAssets *assets) {
-    /* A cut line still shows, only a formatting error leaves none. */
-    if (snprintf(pack_notice.line, sizeof pack_notice.line, "OLD GAME DATA. ADD YOUR %s ROM TO UPDATE",
-                 assets->dump->label) < 0)
-        pack_notice.line[0] = '\0';
-    pack_notice.until_ns = 0;
-    (void)fprintf(stderr, "%s: playing the older pack %s. Add your %s ROM to %s/roms to update it\n", inst_game.game,
-                  assets->cart, assets->dump->label, user_dir);
-}
-
-static void pack_notice_frame(void) {
-    if (!pack_notice.line[0])
-        return;
-    const uint64_t now = Sys_Nanoseconds();
-    if (!pack_notice.until_ns)
-        pack_notice.until_ns = now + PACK_NOTICE_SECONDS * 1000000000ull;
-    if (now >= pack_notice.until_ns)
-        pack_notice.line[0] = '\0';
-    UI_NoticeSet(pack_notice.line);
 }
 
 /**
@@ -349,12 +304,13 @@ static void startup_bar_progress(float frac, const char *stage, void *ctx) {
     (void)startup_bar_draw(p, SYS_BOOT_STAGE_UNPACK, frac);
 }
 
-/* Receives the prompt font of the ROM being imported as the import starts. The bar changes to it halfway. The first one stays
+/* Receives the menu font of the ROM being imported as the import starts. The bar changes to it halfway. The first one stays
  * for the whole start, as the bar borrows its pixels. */
-static void startup_font_hook(const uint8_t *rgba, uint32_t width, uint32_t height, const uint8_t metrics[200], void *ctx) {
+static void startup_font_hook(const uint8_t *rgba, uint32_t width, uint32_t height,
+                              const uint8_t widths[SYS_BOOT_FONT_COUNT], void *ctx) {
     (void)ctx;
-    if (!Sys_BootFontGet() && !Sys_BootFontSet(rgba, width, height, metrics))
-        (void)fprintf(stderr, "%s: the prompt font of the ROM does not fit the loading bar\n", inst_game.game);
+    if (!Sys_BootFontGet() && !Sys_BootFontSet(rgba, width, height, widths))
+        (void)fprintf(stderr, "%s: the menu font of the ROM does not fit the loading bar\n", inst_game.game);
 }
 
 /* Makes the built in font for a bar that has no font yet, sized to the target. A run with no window draws no bar. */
@@ -366,7 +322,7 @@ static void startup_font_default(void) {
         (void)fprintf(stderr, "%s: the built in font of the loading bar could not be made\n", inst_game.game);
 }
 
-/* Takes the prompt font from the installed pack that starts, when it holds one. */
+/* Takes the menu font from the installed pack that starts, when it holds one. */
 static bool startup_font_from_pack(const char *pk3) {
     InstZip *zip = inst_zip_open(pk3, nullptr, 0);
     if (!zip)
@@ -375,15 +331,15 @@ static bool startup_font_from_pack(const char *pk3) {
     void *png = nullptr, *widths = nullptr;
     for (size_t i = 0; i < inst_zip_count(zip); ++i) {
         const char *name = inst_zip_name(zip, i);
-        if (!png && strcmp(name, "fonts/prompt_font.png") == 0)
+        if (!png && strcmp(name, "fonts/hud_font.png") == 0)
             png = inst_zip_extract(zip, i, 1u << 20u, &png_size, nullptr, 0);
-        else if (!widths && strcmp(name, "data/ui_prompt_font.bin") == 0)
-            widths = inst_zip_extract(zip, i, SYS_BOOT_FONT_METRICS_BYTES, &widths_size, nullptr, 0);
+        else if (!widths && strcmp(name, "data/ui_hud_font_widths.bin") == 0)
+            widths = inst_zip_extract(zip, i, SYS_BOOT_FONT_COUNT, &widths_size, nullptr, 0);
     }
     inst_zip_close(zip);
     bool found = false;
     Pack_Image image = {0};
-    const bool measured = widths && widths_size == SYS_BOOT_FONT_METRICS_BYTES;
+    const bool measured = widths && widths_size == SYS_BOOT_FONT_COUNT;
     if (png && measured && Pack_PngDecode(png, png_size, &image) == MOTECH_OK) {
         found = Sys_BootFontSet(image.rgba, image.width, image.height, widths);
         Pack_ImageFree(&image);
@@ -449,12 +405,12 @@ static bool startup_inbox_task(void *ctx) {
     const bool pending = inst_inbox_has_pending(user_dir, extra, &importer, 1);
     StartupBarProgress bar = {.plan = sys_boot_plan(pending)};
 
-    /* The bar has text from its first frame: an installed pack gives the prompt font now, and a start with no such pack uses
+    /* The bar has text from its first frame: an installed pack gives the menu font now, and a start with no such pack uses
      * the built in font until the ROM being unpacked has given its own and the bar is halfway. Packs and ROM both missing
      * show no bar, the first run screen follows. */
     InstAssets assets;
     InstAssetsStatus st = inst_assets_check(&assets, &inst_game, user_dir, s->base);
-    bool playable = st == INST_ASSETS_OK || assets.runnable;
+    bool playable = st == INST_ASSETS_OK;
     if (playable || pending) {
         if (!playable || !startup_font_from_pack(assets.cart))
             startup_font_default();
@@ -480,21 +436,15 @@ static bool startup_inbox_task(void *ctx) {
         if (!unpacked)
             bar.plan = sys_boot_plan(false);
         st = inst_assets_check(&assets, &inst_game, user_dir, s->base);
-        playable = st == INST_ASSETS_OK || assets.runnable;
+        playable = st == INST_ASSETS_OK;
     }
 
     if (playable) {
-        if (assets.runnable)
-            pack_notice_set(&assets);
         (void)startup_bar_draw(&bar, SYS_BOOT_STAGE_ASSETS, 0.0f);
         Sys_VideoSetBootSteps(&bar.plan, bar.rom);
         return true;
     }
-    if (st == INST_ASSETS_IO) {
-        (void)fprintf(stderr, "%s: %s: %s\n", inst_game.game, user_dir, assets.message);
-        s->exit_code = EXIT_RUNTIME;
-        return false;
-    }
+    refuse_broken_data(st, &assets);
     if (st == INST_ASSETS_NEWER) {
         s->exit_code = missing_data(!Sys_CrashDetectHeadless(), user_dir, &assets);
         return false;
@@ -506,11 +456,8 @@ static bool startup_inbox_task(void *ctx) {
         s->exit_code = missing_data(false, user_dir, &assets);
         return false;
     }
-    const char *notice;
-    if (res.rejected_count > 0)
-        notice = res.rejected[0].reason;
-    else
-        notice = st == INST_ASSETS_OLDER || st == INST_ASSETS_DAMAGED ? assets.message : nullptr;
+    /* Stale data asks for the ROM on the very screen a first run shows. */
+    const char *notice = res.rejected_count > 0 ? res.rejected[0].reason : nullptr;
     if (!Sys_FirstRunPromptRom(inst_game.dumps, inst_game.dump_count, notice, first_run_import_cb, s)) {
         s->exit_code = EXIT_USER;
         return false;
@@ -608,6 +555,28 @@ static int uninstall_main(int argc, char **argv) {
 #endif
 
 /**
+ * Ends a start that has no usable user folder in the crash reporter, which then keeps its record and its log in the
+ * standard folder.
+ *
+ * @param path The folder asked for, or nullptr for the standard one.
+ * @param error Why it cannot be used.
+ */
+[[noreturn]] static void fail_user_folder(const char *path, const char *error) {
+#if !defined(__ANDROID__)
+    static EntryCrash crash;
+    char why[512];
+    if (crash_config(nullptr, Sys_CrashDetectHeadless(), &crash, why, sizeof why)) {
+        if (!inst_user_prepare(crash.paths.user_dir))
+            Sys_TeeStderr(crash.log_path);
+        (void)Sys_CrashInstall(&crash.config);
+    } else {
+        (void)fprintf(stderr, "crash: the capture is off: %s\n", why);
+    }
+#endif
+    Sys_CrashFatal("user folder unavailable", path && path[0] ? path : "(standard folder)", error);
+}
+
+/**
  * Finds the user folder: --user-dir, the portable folder, RECOMPLAUNCHER_DATA, else the standard folder.
  *
  * @param options Parsed options, the portable folder may change user_dir.
@@ -632,16 +601,12 @@ static int resolve_user(SysOptions *options, const char *base, char *user, size_
         options->user_dir = portable;
     }
     if (inst_shimmy_user_dir(options->user_dir, user, capacity, error, sizeof error)) {
-        show_startup_error(Sys_CrashDetectHeadless(), error, options->user_dir);
-        (void)fprintf(stderr, "%s: no user folder: %s\n", inst_game.game, error);
-        return EXIT_RUNTIME;
+        fail_user_folder(options->user_dir, error);
     }
     if (inst_user_prepare_game(user, inst_game.game_id)) {
         char text[512];
-        Com_Text(text, sizeof text, "cannot create user folder: %s", strerror(errno));
-        show_startup_error(Sys_CrashDetectHeadless(), text, user);
-        (void)fprintf(stderr, "%s: cannot create the user folder %s: %s\n", inst_game.game, user, strerror(errno));
-        return EXIT_RUNTIME;
+        Com_Text(text, sizeof text, "cannot create the user folder: %s", strerror(errno));
+        fail_user_folder(user, text);
     }
     if (snprintf(config_dir, sizeof config_dir, "%s/config", user) >= (int)sizeof config_dir) {
         (void)fprintf(stderr, "%s: config folder path too long: %s\n", inst_game.game, user);
@@ -673,15 +638,12 @@ static bool prepare_assets(SysOptions *options, const char *user, const char *ba
     static InstAssets assets;
     static char auto_rom[INST_PATH];
     InstAssetsStatus status = inst_assets_check(&assets, &inst_game, user, base);
-    if (status == INST_ASSETS_IO) {
-        (void)fprintf(stderr, "%s: %s: %s\n", inst_game.game, user, assets.message);
-        *exit_code = EXIT_RUNTIME;
-        return false;
-    }
+    if (status == INST_ASSETS_IO)
+        refuse_broken_data(status, &assets);
     /* An archive install has no setup to run: a ROM in the program folder is staged on first launch. */
     const MoTechPackImporter importer = inst_ragewars_importer(&inst_game);
     const char *extra = extra_rom_dir();
-    const bool wanted = !options->rom && status == INST_ASSETS_MISSING;
+    const bool wanted = !options->rom && (status == INST_ASSETS_MISSING || status == INST_ASSETS_OLDER);
     const bool idle = wanted && !inst_inbox_has_pending(user, extra, &importer, 1);
     if (idle && inst_portable_auto_rom(base, false, auto_rom, sizeof auto_rom)) {
         (void)fprintf(stderr, "%s: first launch, staging %s\n", inst_game.game, auto_rom);
@@ -696,8 +658,10 @@ static bool prepare_assets(SysOptions *options, const char *user, const char *ba
     }
     /* A headless run with no ROM to extract and no pack that plays fails fast before the window opens. */
     const bool headless = Sys_CrashDetectHeadless();
-    const bool playable = status == INST_ASSETS_OK || assets.runnable;
-    const bool missing = !playable && !inst_inbox_has_pending(user, extra, &importer, 1);
+    const bool missing = status != INST_ASSETS_OK && !inst_inbox_has_pending(user, extra, &importer, 1);
+    /* A --rom or an inbox ROM replaces a damaged pack; with neither there is nothing to start. */
+    if (missing)
+        refuse_broken_data(status, &assets);
     if (headless && missing) {
         *exit_code = missing_data(false, user, &assets);
         return false;
@@ -959,16 +923,10 @@ static bool audio_open;
 static MoTechGameModApi game_api;
 static const MoTechGameModApi *game_inner;
 
-/** Whether the start still waits for a press, on the full loading bar or on the options notice after it. */
-static bool boot_waits(void) {
-    return UI_UnpackHoldActive() || UI_BootNoticeActive();
-}
-
 /**
- * Draws one picture of the held loading bar or the options notice. The game has built no frame yet, so this one is opened
- * and ended here.
+ * Draws one picture of the held loading bar. The game has built no frame yet, so this one is opened and ended here.
  */
-static void boot_wait_render(void) {
+static void unpack_hold_render(void) {
     uint32_t width = 0, height = 0;
     (void)Sys_SetRenderSize(0, 0);
     if (!Sys_RenderTargetSize(&width, &height) || width == 0 || height == 0)
@@ -991,8 +949,8 @@ static void boot_wait_render(void) {
  * @param alpha Fraction from 0 to 1 between the previous and the newest tick.
  */
 static void game_render(void *self, double alpha) {
-    if (boot_waits()) {
-        boot_wait_render();
+    if (UI_UnpackHoldActive()) {
+        unpack_hold_render();
         return;
     }
     /* The cartridge builds a frame every second retrace, yet every render presents: a render with no built frame open
@@ -1001,7 +959,6 @@ static void game_render(void *self, double alpha) {
     UI_ScenePhaseSet(phase);
     UI_FadePhaseSet(phase);
     TitlePrompt_PhaseSet(phase);
-    pack_notice_frame();
     if (!Hud_FrameIsOpen())
         (void)Hud_FrameReplay();
     if (Hud_FrameIsOpen() && R_FramePhaseSet(phase) != MOTECH_OK)
@@ -1468,19 +1425,13 @@ static int unpack_hold_cue(void) {
 }
 
 /**
- * Steps the held loading bar, then the options notice. The press that dismisses each is taken here, so neither the menus nor
- * the game read it.
+ * Steps the held loading bar. The press that dismisses it is taken here, so neither the menus nor the game read it.
  */
-static void boot_wait_tick(void) {
+static void unpack_hold_tick(void) {
     const MoTechConsole *con = motech_engine_console(engine);
     const bool pressed = IN_ConsumeAnyButtonPress() && !(con && motech_console_is_open(con));
     IN_ClearMenuInputs();
     IN_PadClearPending();
-    if (!UI_UnpackHoldActive()) {
-        /* A match or trial queued on the command line or the console starts with nobody at the pad. */
-        UI_BootNoticeTick(pressed || Runner_MatchPending());
-        return;
-    }
     const int status = UI_UnpackHoldTick(pressed, unpack_hold_cue);
     if (status != MOTECH_OK)
         (void)fprintf(stderr, "tick: the held loading bar was refused: %s\n", motech_status_name(status));
@@ -1495,8 +1446,8 @@ static void boot_wait_tick(void) {
  */
 static void game_tick(void *self, double fixed_dt) {
     RageRunner_Poll();
-    if (boot_waits()) {
-        boot_wait_tick();
+    if (UI_UnpackHoldActive()) {
+        unpack_hold_tick();
         return; /* the boot sequence waits for the dismiss press */
     }
     menu_poll_inputs();
@@ -2018,8 +1969,14 @@ static int run_engine(const SysOptions *options, const char *base) {
     MoTechConfig *settings = motech_engine_config(engine);
     motech_config_set_writer(settings, config_write, config_dir);
     motech_console_set_reader(motech_engine_console(engine), script_read, config_dir);
-    if (!register_all_cvars(motech_engine_cvars(engine)) || config_load() != MOTECH_OK)
+    if (!register_all_cvars(motech_engine_cvars(engine)))
         goto done;
+    const int config_status = config_load();
+    if (config_status != MOTECH_OK) {
+        char config_path[INST_PATH + 32];
+        Com_Text(config_path, sizeof config_path, "%s/%s", config_dir, SYS_CONFIG_FILE);
+        Sys_CrashFatal("corrupt settings", config_path, motech_status_name(config_status));
+    }
     if (!Sys_OptionsSet(engine, options, error, sizeof error)) {
         (void)fprintf(stderr, "%s\n", error);
         result = EXIT_USAGE;
@@ -2054,8 +2011,11 @@ static int run_engine(const SysOptions *options, const char *base) {
     if (!Com_ThreadsStart(&threading))
         (void)fprintf(stderr, "threads: the worker pool did not start, jobs run on the thread that asks\n");
     const char *fs_game = Sys_CvarText(motech_engine_cvars(engine), SYS_CVAR_FS_GAME);
-    if (!fs_game || register_plugins(fs_game) != MOTECH_OK)
+    if (!fs_game)
         goto done;
+    const int plugin_status = register_plugins(fs_game);
+    if (plugin_status != MOTECH_OK)
+        Sys_CrashFatal("game packs refused", user_dir, motech_status_name(plugin_status));
     const Com_AwardStore awards = {award_present, award_get, award_set};
     const SysCheatOps cheats = {CHEAT_COUNT, Cheat_IsOn, Cheat_Set, Cheat_Need, Cheat_Total, Cheat_Locked,
                                 Cheat_UnlockAll};
@@ -2069,10 +2029,8 @@ static int run_engine(const SysOptions *options, const char *base) {
         goto done;
     }
     crash_watch();
-    if (motech_engine_boot(engine) != MOTECH_OK) {
-        (void)fprintf(stderr, "engine: boot refused: %s\n", motech_engine_contract_error(engine));
-        goto done;
-    }
+    if (motech_engine_boot(engine) != MOTECH_OK)
+        Sys_CrashFatal("engine boot refused", user_dir, motech_engine_contract_error(engine));
     booted = true;
     if (boot_cpak_path[0]) {
         (void)motech_cvar_set(motech_engine_cvars(engine), "in_pak1", boot_cpak_path);
@@ -2099,11 +2057,6 @@ static int run_engine(const SysOptions *options, const char *base) {
     /* A start that unpacked a ROM holds its full loading bar until a press. A run with no screen has nobody to press. */
     UI_BootHoldRomSet(inbox_ctx.rom);
     UI_UnpackHoldArm(inbox_ctx.unpacked && !Sys_CrashDetectHeadless());
-    /* The options notice comes before the first boot screen, so a start that skips the intro skips it too. */
-    int skip_intro = 0;
-    if (Sys_CvarInt(motech_engine_cvars(engine), "g_skipIntro", &skip_intro) != MOTECH_OK)
-        goto done;
-    UI_BootNoticeArm(skip_intro == 0 && !Sys_CrashDetectHeadless());
     /* The scenario runner rig. Each call does nothing when no scenario runs. */
     static const SysFrameHooks frame_hooks = {.live_open = RageRunner_LiveOpen,
                                               .live_close = RageRunner_LiveClose,

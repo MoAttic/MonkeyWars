@@ -18,6 +18,7 @@
 #include "qcommon/com_curves.h"
 #include "qcommon/com_hash.h"
 #include "menu_rock.h"
+#include "sys/sys_boot_bar.h"
 #include "steel_caps.h"
 
 /** Where the 67x73 rock inset sits inside the 284x183 rock. */
@@ -43,6 +44,10 @@ struct UI_Assets {
     MoTechImage prompt_font_image[UI_FONT_BANKS_MAX];
     UI_Font prompt_font;
     bool has_prompt_font;
+    Pack_Image hud_pixels; /* Sprite 2 without its colour */
+    MoTechImage hud_image;
+    UI_Font hud_font;
+    bool has_hud_font;
     uint8_t *ink_rgba;
     MoTechImage ink_image;
     UI_Font ink_font;
@@ -335,6 +340,7 @@ void UI_AssetsFree(UI_Assets *assets)
     }
     for (int i = 0; i < UI_ART_COUNT; i++)
         Pack_ImageFree(&assets->art_pixels[i]);
+    Pack_ImageFree(&assets->hud_pixels);
     free(assets->rock_rgba);
     free(assets->vignette_rgba);
     free(assets->ink_rgba);
@@ -380,6 +386,38 @@ static int load_font(MoTechVfs *vfs, const char *path, const char *bank_format, 
 }
 
 /**
+ * Loads Sprite 2, the bold menu font, from the pack's HUD atlas and widths, without its colour.
+ * @param vfs the vfs
+ * @param assets the assets
+ * @return MOTECH_OK or a negative MoTechStatus
+ */
+static int load_hud_font(MoTechVfs *vfs, UI_Assets *assets)
+{
+    int status = Pack_ImageLoad(vfs, UI_HUD_FONT_PATH, &assets->hud_pixels);
+    if (status != MOTECH_OK)
+        return status;
+    void *bytes = nullptr;
+    size_t size = 0;
+    status = motech_vfs_read(vfs, UI_HUD_FONT_WIDTHS_PATH, &bytes, &size);
+    if (status != MOTECH_OK)
+        return status;
+    UI_FontMetrics metrics = {.letter_spacing = SYS_BOOT_HUD_SPACING, .bank_count = 1};
+    if (size == UI_FONT_COUNT) {
+        memcpy(metrics.widths, bytes, UI_FONT_COUNT);
+        metrics.widths[0] = SYS_BOOT_HUD_SPACE;
+    }
+    motech_vfs_free(bytes);
+    if (size != UI_FONT_COUNT)
+        return MOTECH_ERR_FORMAT;
+    sys_boot_font_neutral(assets->hud_pixels.rgba, (size_t)assets->hud_pixels.width * assets->hud_pixels.height);
+    assets->hud_image = (MoTechImage){assets->hud_pixels.width, assets->hud_pixels.height, assets->hud_pixels.rgba};
+    metrics.line_height = (int16_t)(assets->hud_pixels.height / UI_FONT_ROWS);
+    status = UI_FontInit(&assets->hud_font, &(const MoTechImage *){&assets->hud_image}, &metrics);
+    assets->has_hud_font = status == MOTECH_OK;
+    return status;
+}
+
+/**
  * Reads and decodes the PNG of each skin of the theme and the font banks through Pack_ImageLoad.
  * @param vfs the vfs
  * @param theme the theme
@@ -415,6 +453,8 @@ int UI_AssetsLoad(MoTechVfs *vfs, const MwuiTheme *theme, UI_Assets **out)
                            assets->prompt_font_pixels, assets->prompt_font_image, &assets->prompt_font);
         assets->has_prompt_font = status == MOTECH_OK;
     }
+    if (status == MOTECH_OK)
+        status = load_hud_font(vfs, assets);
     static const char *const art_path[UI_ART_COUNT] = {UI_ART_ROCK_PATH, UI_ART_ROCK_INSET_PATH};
     for (int i = 0; status == MOTECH_OK && i < UI_ART_COUNT; i++) {
         status = Pack_ImageLoad(vfs, art_path[i], &assets->art_pixels[i]);
@@ -769,6 +809,13 @@ const UI_Font *UI_AssetsPromptFont(const UI_Assets *assets)
     if (!assets)
         return nullptr;
     return assets->has_prompt_font ? &assets->prompt_font : &assets->font;
+}
+
+const UI_Font *UI_AssetsHudFont(const UI_Assets *assets)
+{
+    if (!assets)
+        return nullptr;
+    return assets->has_hud_font ? &assets->hud_font : &assets->font;
 }
 
 /**

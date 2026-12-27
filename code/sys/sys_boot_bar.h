@@ -10,11 +10,11 @@
 #include "renderer/r_text_shadow.h"
 #include "sys_progress_bar.h"
 
-/* The one loading screen of the start: a left aligned log with one line for each step, PENDING before it runs, its
- * percentage while it runs and DONE after it, over a single bar from 0 to 100 percent that the whole start fills, with the steps as ranges of it. The
- * text is set in a boot font, a 16 by 6 atlas of cells of the characters 32 to 127 whose glyphs sit left aligned in their
- * cell: the thin Accessing Controller Pak prompt font (Font 1 of the menu resource archive), or the built in font of the
- * engine before a ROM has given that one (sys_boot_font.h). Everything here is a plain function of the target size, the log
+/* The one loading screen of the start: a left aligned log with one line for each step that has begun, its percentage
+ * while it runs and Done after it, over a single bar from 0 to 100 percent that the whole start fills, with the steps as
+ * ranges of it. The text is set in a boot font, a 16 by 6 atlas of cells of the characters 32 to 127 whose glyphs sit left aligned in their
+ * cell: Sprite 2, the bold menu font of the ROM, or the built in font of the engine before a ROM has given that one
+ * (sys_boot_font.h). Everything here is a plain function of the target size, the log
  * and the font, so the video start and the menu overlay place the same bar and text, at any size, with no device. Rectangles
  * and boxes are in pixels from the top left. */
 
@@ -23,9 +23,22 @@ enum {
     SYS_BOOT_FONT_ROWS = 6,
     SYS_BOOT_FONT_FIRST = 32,
     SYS_BOOT_FONT_COUNT = 96,
-    SYS_BOOT_FONT_METRICS_BYTES = 200,
+    /* Sprite 2, the bold menu font of the ROM, holds no space glyph and no spacing: these are its gap and space, in
+     * atlas pixels. */
+    SYS_BOOT_HUD_SPACING = 2,
+    SYS_BOOT_HUD_SPACE = 10,
     SYS_BOOT_TEXT_MAX = 64
 };
+
+/* Takes the colour out of the RGBA pixels of a font: each keeps its brightness as grey and its alpha, so a tint shows as
+ * itself and no warm pixel of the cartridge's glyphs is left. */
+static inline void sys_boot_font_neutral(uint8_t *rgba, size_t pixels) {
+    for (size_t i = 0; i < pixels; ++i) {
+        uint8_t *px = rgba + 4u * i;
+        const uint8_t red_green = px[0] > px[1] ? px[0] : px[1];
+        px[0] = px[1] = px[2] = red_green > px[2] ? red_green : px[2];
+    }
+}
 
 /* A boot font over a borrowed RGBA atlas: the cell size, the inked columns of each character and the inked rows of
  * each glyph inside its cell (bottom is one past the last inked row, a blank glyph has top at or past bottom). */
@@ -229,15 +242,15 @@ typedef enum {
 } SysBootStage;
 
 /* The prompt under the log held after a start that unpacked a ROM. */
-#define SYS_BOOT_HOLD_PROMPT "PRESS ANY BUTTON"
+#define SYS_BOOT_HOLD_PROMPT "Press any button"
 
-/* What the stage is doing, in the capitals of the prompt font. The unpack stage is followed by the name of its ROM. */
+/* What the stage is doing. The unpack stage is followed by the name of its ROM. */
 static inline const char *sys_boot_stage_label(SysBootStage stage) {
     switch (stage) {
-    case SYS_BOOT_STAGE_VERIFY: return "VERIFYING ROM PACKS";
-    case SYS_BOOT_STAGE_UNPACK: return "EXTRACTING";
-    case SYS_BOOT_STAGE_ASSETS: return "LOADING GAME ASSETS";
-    case SYS_BOOT_STAGE_SHADERS: return "PREPARING SHADERS";
+    case SYS_BOOT_STAGE_VERIFY: return "Verifying ROM packs";
+    case SYS_BOOT_STAGE_UNPACK: return "Extracting";
+    case SYS_BOOT_STAGE_ASSETS: return "Loading game assets";
+    case SYS_BOOT_STAGE_SHADERS: return "Preparing shaders";
     default: return nullptr;
     }
 }
@@ -285,8 +298,8 @@ static inline float sys_boot_text_height(uint32_t height) {
 /* The most lines the log holds: one for each stage and the prompt. */
 enum { SYS_BOOT_LOG_LINES = SYS_BOOT_STAGE_COUNT + 1 };
 
-/* Where a step of the log stands. */
-typedef enum { SYS_BOOT_STEP_PENDING = 0, SYS_BOOT_STEP_RUNNING, SYS_BOOT_STEP_DONE } SysBootStep;
+/* Where a step of the log stands. A step that has not begun has no line. */
+typedef enum { SYS_BOOT_STEP_RUNNING = 0, SYS_BOOT_STEP_DONE } SysBootStep;
 
 /* One line of the log: what the step does, and in a column of its own where it stands, "" for a line with no state. */
 typedef struct {
@@ -312,45 +325,36 @@ static inline void sys_boot_log_add(SysBootLog *log, const char *name, const cha
     Com_Text(line->state, sizeof line->state, "%.7s", state);
 }
 
-/* The log at a fraction of the whole bar: one line for each stage of the plan that holds a part of the bar, PENDING before
- * the bar reaches it, its own percentage while the bar is in it and DONE after it. `rom` names the ROM of this start,
+/* The log at a fraction of the whole bar: one line for each stage of the plan that holds a part of the bar and that
+ * the bar has reached, its own percentage while the bar is in it and Done after it. `rom` names the ROM of this start,
  * nullptr or "" before it is known or when none is extracted. */
 static inline void sys_boot_log(const SysBootPlan *plan, float fraction, const char *rom, SysBootLog *out) {
     *out = (SysBootLog){.fraction = sys_progress_clamp(fraction)};
     const bool named = rom && rom[0];
     for (int s = 0; plan && s < SYS_BOOT_STAGE_COUNT; ++s) {
         const float span = plan->end[s] - plan->start[s];
-        if (!(span > 0.0f))
+        if (!(span > 0.0f) || out->fraction < plan->start[s])
             continue;
         char name[SYS_BOOT_TEXT_MAX + 1];
         if (s == SYS_BOOT_STAGE_UNPACK)
             Com_Text(name, sizeof name, "%s %.24s", sys_boot_stage_label(SYS_BOOT_STAGE_UNPACK), named ? rom : "ROM");
         else if (s == SYS_BOOT_STAGE_VERIFY && named)
-            Com_Text(name, sizeof name, "VERIFYING %.24s", rom);
+            Com_Text(name, sizeof name, "Verifying %.24s", rom);
         else
             Com_Text(name, sizeof name, "%s", sys_boot_stage_label((SysBootStage)s));
-        char state[8] = "PENDING";
-        SysBootStep step = SYS_BOOT_STEP_PENDING;
-        if (out->fraction >= plan->end[s]) {
-            step = SYS_BOOT_STEP_DONE;
-            Com_Text(state, sizeof state, "DONE");
-        } else if (out->fraction >= plan->start[s]) {
-            step = SYS_BOOT_STEP_RUNNING;
+        const bool done = out->fraction >= plan->end[s];
+        char state[8] = "Done";
+        if (!done)
             Com_Text(state, sizeof state, "%d%%", sys_boot_percent((out->fraction - plan->start[s]) / span));
-        }
-        sys_boot_log_add(out, name, state, step);
+        sys_boot_log_add(out, name, state, done ? SYS_BOOT_STEP_DONE : SYS_BOOT_STEP_RUNNING);
     }
 }
 
-/* The colour of a step's name, or of its state: a step still to come is dim, DONE is gold, the rest is cream. */
+/* The colour of a step's name, or of its state: Done is a muted white, the rest is white. No line of the loading screen
+ * has a warm colour. */
 static inline void sys_boot_color(SysBootStep step, bool state, uint8_t rgb[3]) {
-    static const uint8_t cream[3] = {240, 234, 220}, dim[3] = {128, 122, 110}, gold[3] = {232, 166, 44};
-    const uint8_t *from = cream;
-    if (step == SYS_BOOT_STEP_PENDING)
-        from = dim;
-    else if (state && step == SYS_BOOT_STEP_DONE)
-        from = gold;
-    memcpy(rgb, from, 3);
+    static const uint8_t white[3] = {255, 255, 255}, muted[3] = {204, 205, 210};
+    memcpy(rgb, state && step == SYS_BOOT_STEP_DONE ? muted : white, 3);
 }
 
 /* One line of a frame: its two columns and the black that covers every state of it. */

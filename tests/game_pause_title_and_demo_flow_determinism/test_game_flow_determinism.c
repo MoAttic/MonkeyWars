@@ -64,12 +64,15 @@ extern void Session_InitializeMode8Scene(GameSession *session);
 extern void Session_DrawMode8Session(GameSession *session);
 extern void Session_HandleMode9Input(GameSession *session);
 extern void Session_DrawMode9Session(GameSession *session);
+extern void Session_InitializeMode6(GameSession *session);
+extern void Session_UpdateMode6(GameSession *session);
+extern void Session_DrawMode6(GameSession *session);
 extern void Session_InitializeTransitionMode(GameSession *session);
 extern void Session_EnterPendingSessionMode(GameSession *session);
 extern void Session_DrawTransitionMode(GameSession *session);
 extern void Session_DrawSessionWithRoundTimeout(GameSession *session);
 
-enum { MODE_TITLE = 8, MODE_MATCH = 13, MODE_SWITCH = 20 };
+enum { MODE_NOTICE = 6, MODE_TITLE = 8, MODE_MATCH = 13, MODE_SWITCH = 20 };
 enum { PAGE_RESULTS = 17, PAGE_ARCADE = 20018, PLAYERS = 4, STACK = 16, LAYERS = 8, LOG = 512 };
 
 /* The state the flow reads and writes, and the data a case sets. */
@@ -104,6 +107,8 @@ f32 rwFrameBuildSeconds;
 static void match_begin(GameSession *session);
 
 struct SessionCallbacks g_sessionCallbacks[21] = {
+    [MODE_NOTICE] = {(SessionCallback *)Session_InitializeMode6, (SessionCallback *)Session_UpdateMode6,
+                     (SessionCallback *)Session_DrawMode6},
     [MODE_TITLE] = {(SessionCallback *)Session_InitializeMode8Scene, nullptr,
                     (SessionCallback *)Session_DrawMode8Session},
     [9] = {nullptr, (SessionCallback *)Session_HandleMode9Input,
@@ -214,8 +219,28 @@ bool G_FrontendActive(void) {
     return UI_ScreenTop(UI_LAYER_MENU) >= 0;
 }
 
+/* The port notice and the veil over it, as the built frames report them. */
+static struct {
+    bool shown;
+    int frames;                 /* the built frames that showed it */
+    uint8_t first, least, last; /* the veil on the first and the last of them, and the clearest one */
+} s_notice;
+
+void UI_BootNoticeSet(bool active) {
+    s_notice.shown = active;
+}
+
 void UI_FadeBuilt(uint8_t alpha) {
     mix_value(&s_flow_hash, alpha);
+    Test_Check(s_notice.shown == (g_gameSession.mode == MODE_NOTICE), "the port notice shows in its own mode alone");
+    if (!s_notice.shown) {
+        return;
+    }
+    if (s_notice.frames++ == 0) {
+        s_notice.first = s_notice.least = alpha;
+    }
+    s_notice.least = alpha < s_notice.least ? alpha : s_notice.least;
+    s_notice.last = alpha;
 }
 
 /* The 3D of a menu page draws at once. */
@@ -555,10 +580,10 @@ static int pick(int owner, int id) {
     return act_pause(owner, MWUI_ACT_ACTIVATE, id);
 }
 
-/* Presses through the logo and notice screens: pak probe, first logo, memory notice, second logo,
- * title. */
+/* Presses through the logo and notice screens: pak probe, port notice, first logo, memory notice,
+ * second logo, title. */
 static void boot_presses(void) {
-    static const int modes[] = {0, 1, 3, 4};
+    static const int modes[] = {0, MODE_NOTICE, 1, 3, 4};
     for (size_t i = 0; i < sizeof modes / sizeof modes[0]; i++) {
         settle(modes[i]);
         steps(4);
@@ -662,9 +687,43 @@ static void early_press_is_dropped(void) {
     Test_Check(g_gameSession.mode == 0, "a press before the first step leaves the pak probe up");
     G_BootPress();
     G_BootPress();
-    settle(1);
+    settle(MODE_NOTICE);
     steps(200);
-    Test_Check(g_gameSession.mode == 1, "a double press moves one screen");
+    Test_Check(g_gameSession.mode == MODE_NOTICE, "a double press moves one screen");
+}
+
+/* Left alone, the port notice fades in, holds as long as the first logo and fades out into it. */
+static void port_notice_is_timed(void) {
+    boot(0xA5);
+    settle(0);
+    G_BootPress();
+    settle(MODE_NOTICE);
+    settle(1);
+    const int per_second = (int)(GAME_TICK_HZ / GAME_TICKS_PER_FRAME);
+    Test_Check(s_notice.first > 200 && s_notice.least == 0 && s_notice.last == 255,
+               "the notice fades in from black, clears and fades out to black");
+    Test_Check(s_notice.frames > 12 * per_second && s_notice.frames < 14 * per_second, "it holds twelve seconds");
+}
+
+/* Any key or button ends the port notice, and that press leaves the first logo up. */
+static void port_notice_takes_any_press(void) {
+    boot(0x5A);
+    settle(0);
+    G_SequencePress(true, false);
+    steps(4);
+    Test_Check(g_gameSession.mode == 0 && g_gameSession.phase == 0, "the pak probe takes no loose key");
+    G_BootPress();
+    settle(MODE_NOTICE);
+    steps(4);
+    G_SequencePress(false, true);
+    steps(4);
+    Test_Check(g_gameSession.phase == 0, "no key leaves the notice up");
+    G_SequencePress(true, false);
+    settle(1);
+    Test_Check(s_notice.frames < 3 * (int)(GAME_TICK_HZ / GAME_TICKS_PER_FRAME), "a key ends the notice early");
+    G_SequencePress(true, false);
+    steps(200);
+    Test_Check(g_gameSession.mode == 1, "the first logo keeps its own press rule");
 }
 
 static void skipped_intro_lands_on_main(void) {
@@ -1093,6 +1152,8 @@ static const struct {
 } k_scenarios[] = {
     SCENARIO(boot_reaches_the_title),
     SCENARIO(early_press_is_dropped),
+    SCENARIO(port_notice_is_timed),
+    SCENARIO(port_notice_takes_any_press),
     SCENARIO(skipped_intro_lands_on_main),
     SCENARIO(idle_title_starts_the_demo),
     SCENARIO(demo_button_abort),

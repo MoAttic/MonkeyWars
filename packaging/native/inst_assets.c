@@ -199,34 +199,30 @@ typedef struct {
     size_t overlay_source, overlay_source_size;
     int32_t collision_pointer_delta;
     const MenuArchiveLayout *menu;
-    /* The oldest pack number this build's readers still play. A version bump whose readers still take the pack before
-     * it leaves this number; any other bump raises it to the new one. */
-    unsigned readable_since;
 } RageWarsPackRecipe;
 
 static const RageWarsPackRecipe ragewars_recipes[] = {
     {.cart = "us-rev1", .version = "ragewars-us-rev1-pack-7", .layout = us_rev1_layout,
-     .count = sizeof us_rev1_layout / sizeof us_rev1_layout[0], .readable_since = 6},
+     .count = sizeof us_rev1_layout / sizeof us_rev1_layout[0]},
     {.cart = "us", .version = "ragewars-us-private-trial-6", .layout = us_rev1_layout,
      .count = sizeof us_rev1_layout / sizeof us_rev1_layout[0], .initializers = us_initializers,
      .initializer_count = sizeof us_initializers / sizeof us_initializers[0],
-     .overlay_source = 0x164000, .overlay_source_size = 0x51a50, .collision_pointer_delta = 0x6000,
-     .readable_since = 5},
+     .overlay_source = 0x164000, .overlay_source_size = 0x51a50, .collision_pointer_delta = 0x6000},
     {.cart = "de", .version = "ragewars-de-private-trial-6", .layout = de_layout,
      .count = sizeof de_layout / sizeof de_layout[0], .initializers = de_initializers,
      .initializer_count = sizeof de_initializers / sizeof de_initializers[0],
      .overlay_source = 0x166000, .overlay_source_size = 0x518d0, .collision_pointer_delta = 0x4000,
-     .menu = &de_menu, .readable_since = 5},
+     .menu = &de_menu},
     {.cart = "eu", .version = "ragewars-eu-private-trial-6", .layout = eu_layout,
      .count = sizeof eu_layout / sizeof eu_layout[0], .initializers = eu_initializers,
      .initializer_count = sizeof eu_initializers / sizeof eu_initializers[0],
      .overlay_source = 0x176000, .overlay_source_size = 0x52bf0, .collision_pointer_delta = -0xc000,
-     .menu = &eu_menu, .readable_since = 5},
+     .menu = &eu_menu},
     {.cart = "eu-x", .version = "ragewars-eu-x-private-trial-6", .layout = eu_x_layout,
      .count = sizeof eu_x_layout / sizeof eu_x_layout[0], .initializers = eu_x_initializers,
      .initializer_count = sizeof eu_x_initializers / sizeof eu_x_initializers[0],
      .overlay_source = 0xf0000, .overlay_source_size = 0x52f5c, .collision_pointer_delta = -0x6000,
-     .menu = &eu_x_menu, .readable_since = 5},
+     .menu = &eu_x_menu},
 };
 
 static const RageWarsPackRecipe *ragewars_recipe(const char *cart) {
@@ -462,31 +458,6 @@ static bool pack_line_current(const char *line, const RageWarsPackRecipe *recipe
     return !strncmp(line, recipe->version, length) && line[length] == ' ';
 }
 
-static unsigned long readable_since(const RageWarsPackRecipe *recipe) {
-#ifdef RAGE_INSTALL_TEST
-    /* The test suite's stand-in for a later bump that keeps older packs readable. */
-    const char *since = getenv("RAGE_INSTALL_READS_SINCE");
-    if (since && *since)
-        return strtoul(since, NULL, 10);
-#endif
-    return recipe->readable_since;
-}
-
-/* True when the pack line names an earlier pack version of this recipe that this build's readers still play. */
-static bool pack_line_readable(const char *line, const RageWarsPackRecipe *recipe) {
-    const char *current = strrchr(recipe->version, '-');
-    if (!current)
-        return false;
-    const size_t stem = (size_t)(current - recipe->version) + 1;
-    if (strncmp(line, recipe->version, stem))
-        return false;
-    char *end;
-    const unsigned long number = strtoul(line + stem, &end, 10);
-    if (end == line + stem || *end != ' ')
-        return false;
-    return number >= readable_since(recipe) && number < strtoul(current + 1, NULL, 10);
-}
-
 static void manifest_for_pk3(InstManifest *m, const InstGame *game, const InstDump *dump, const char *order) {
     *m = (InstManifest){.format = INST_FORMAT, .file_count = 0};
     snprintf(m->game, sizeof m->game, "%s", game_id_of(game));
@@ -539,11 +510,9 @@ static bool pk3_media_complete(const Pack_Pk3 *pk3) {
 /* Checks one .pk3 through its central directory and pack.json. payload_crc also reads every byte of every entry against
  * its CRC-32, which an import needs and a launch cannot afford on slow storage. */
 static InstAssetsStatus check_pk3(const InstGame *game, const char *pk3_path, bool payload_crc,
-                                  const InstDump **out_dump, bool *out_runnable, char *err, size_t err_cap) {
+                                  const InstDump **out_dump, char *err, size_t err_cap) {
     if (out_dump)
         *out_dump = NULL;
-    if (out_runnable)
-        *out_runnable = false;
     char reason[256] = "";
     Pack_Pk3 *pk3 = Pack_Pk3Open(pk3_path, reason, sizeof reason);
     if (!pk3) {
@@ -605,11 +574,6 @@ static InstAssetsStatus check_pk3(const InstGame *game, const char *pk3_path, bo
     }
     const RageWarsPackRecipe *recipe = ragewars_recipe(dump->id);
     if (recipe && !pack_line_current(m.extracted, recipe)) {
-        if (out_runnable && pack_line_readable(m.extracted, recipe) && pk3_media_complete(pk3)) {
-            *out_runnable = true;
-            if (out_dump)
-                *out_dump = dump;
-        }
         Pack_Pk3Close(pk3);
         if (err && err_cap)
             snprintf(err, err_cap,
@@ -632,7 +596,7 @@ static InstAssetsStatus check_pk3(const InstGame *game, const char *pk3_path, bo
 
 InstAssetsStatus inst_assets_verify_pk3(const InstGame *game, const char *pk3_path, const InstDump **out_dump,
                                         char *err, size_t err_cap) {
-    return check_pk3(game, pk3_path, true, out_dump, NULL, err, err_cap);
+    return check_pk3(game, pk3_path, true, out_dump, err, err_cap);
 }
 
 bool inst_assets_pack_kept(const InstGame *game, const char *user, const char *edition_id) {
@@ -642,7 +606,7 @@ bool inst_assets_pack_kept(const InstGame *game, const char *user, const char *e
     struct stat st;
     if (stat(pk3, &st) != 0 || !S_ISREG(st.st_mode))
         return false;
-    const InstAssetsStatus status = check_pk3(game, pk3, false, NULL, NULL, NULL, 0);
+    const InstAssetsStatus status = check_pk3(game, pk3, false, NULL, NULL, 0);
     return status == INST_ASSETS_OK || status == INST_ASSETS_NEWER;
 }
 
@@ -679,17 +643,11 @@ static InstAssetsStatus check_games_root(InstAssets *a, const InstGame *game, co
         if (stat(pk3, &st) != 0 || !S_ISREG(st.st_mode))
             continue;
         const InstDump *found = NULL;
-        bool runnable = false;
         char msg[512] = "";
-        const InstAssetsStatus st_pk3 = check_pk3(game, pk3, false, &found, &runnable, msg, sizeof msg);
+        const InstAssetsStatus st_pk3 = check_pk3(game, pk3, false, &found, msg, sizeof msg);
         if (st_pk3 == INST_ASSETS_OK) {
             take_pack(a, pk3, found);
-            a->runnable = false;
             return set(a, INST_ASSETS_OK, "verified");
-        }
-        if (runnable && !a->runnable) {
-            take_pack(a, pk3, found);
-            a->runnable = true;
         }
         if (st_pk3 == INST_ASSETS_NEWER)
             return set(a, st_pk3, msg);
@@ -710,16 +668,10 @@ static InstAssetsStatus check_games_root(InstAssets *a, const InstGame *game, co
             if (join(pk3, sizeof pk3, games_dir, e->d_name))
                 continue;
             const InstDump *found = NULL;
-            bool runnable = false;
             char msg[512] = "";
-            const InstAssetsStatus st_pk3 = check_pk3(game, pk3, false, &found, &runnable, msg, sizeof msg);
-            if (runnable && !a->runnable) {
-                take_pack(a, pk3, found);
-                a->runnable = true;
-            }
+            const InstAssetsStatus st_pk3 = check_pk3(game, pk3, false, &found, msg, sizeof msg);
             if (st_pk3 == INST_ASSETS_OK) {
                 take_pack(a, pk3, found);
-                a->runnable = false;
                 worst_non_ok = INST_ASSETS_OK;
                 snprintf(worst_msg, sizeof worst_msg, "verified");
                 break;
@@ -733,9 +685,6 @@ static InstAssetsStatus check_games_root(InstAssets *a, const InstGame *game, co
         }
         closedir(dir);
     }
-    /* A newer or unreadable verdict stands: only an older one lets the older pack play. */
-    if (worst_non_ok != INST_ASSETS_OLDER)
-        a->runnable = false;
     return set(a, worst_non_ok, worst_msg);
 }
 

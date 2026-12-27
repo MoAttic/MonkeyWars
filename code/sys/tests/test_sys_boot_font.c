@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The boot fonts (sys/sys_boot_font.h): the atlas copy, the archive metrics and every atlas size that is refused of the prompt
- * font, the built in default font, and the change from the default font to the prompt font halfway along the bar. */
+/* The boot fonts (sys/sys_boot_font.h): the colourless atlas copy, the widths and every atlas size that is refused of the menu
+ * font, the built in default font, and the change from the default font to the menu font halfway along the bar. */
 #include "sys/sys_boot_font.h"
 #include "test_check.h"
 
@@ -11,38 +11,41 @@
 enum { ATLAS_W = 192, ATLAS_H = 72, ATLAS_BYTES = ATLAS_W * ATLAS_H * 4 };
 
 static uint8_t atlas[ATLAS_BYTES];
-static uint8_t metrics[SYS_BOOT_FONT_METRICS_BYTES];
+static uint8_t widths[SYS_BOOT_FONT_COUNT];
 
 static void make_inputs(void) {
-    memset(atlas, 0xff, sizeof atlas);
-    memset(metrics, 0, sizeof metrics);
-    for (unsigned i = 0; i < SYS_BOOT_FONT_COUNT; ++i)
-        metrics[i] = 5;
-    metrics[0] = 0;
-    metrics[1] = 0x80; /* -128 in the archive: no ink */
-    metrics[2] = 0xff; /* -1 in the archive: no ink */
-    metrics[192] = 0xfe;
-    metrics[193] = 0xff; /* a letter spacing of -2 */
+    for (size_t i = 0; i < ATLAS_BYTES; i += 4) { /* the warm gold of the cartridge's glyphs */
+        atlas[i] = 232;
+        atlas[i + 1] = 166;
+        atlas[i + 2] = 44;
+        atlas[i + 3] = 255;
+    }
+    memset(widths, 5, sizeof widths);
+    widths[1] = 0;
+    widths[2] = 0; /* no ink */
 }
 
 static void refused_inputs_hold_no_font(void) {
-    Test_Check(!Sys_BootFontSet(NULL, ATLAS_W, ATLAS_H, metrics), "no pixels is refused");
-    Test_Check(!Sys_BootFontSet(atlas, ATLAS_W, ATLAS_H, NULL), "no metrics is refused");
-    Test_Check(!Sys_BootFontSet(atlas, 0, ATLAS_H, metrics), "no width is refused");
-    Test_Check(!Sys_BootFontSet(atlas, ATLAS_W, 0, metrics), "no height is refused");
+    Test_Check(!Sys_BootFontSet(NULL, ATLAS_W, ATLAS_H, widths), "no pixels is refused");
+    Test_Check(!Sys_BootFontSet(atlas, ATLAS_W, ATLAS_H, NULL), "no widths are refused");
+    Test_Check(!Sys_BootFontSet(atlas, 0, ATLAS_H, widths), "no width is refused");
+    Test_Check(!Sys_BootFontSet(atlas, ATLAS_W, 0, widths), "no height is refused");
     /* Refused on the size alone, before any pixel is read. */
-    Test_Check(!Sys_BootFontSet(atlas, 20000, 10984, metrics), "20000x10984 is past the atlas limit");
-    Test_Check(!Sys_BootFontSet(atlas, 4097, ATLAS_H, metrics), "a width past 4096 is refused");
-    Test_Check(!Sys_BootFontSet(atlas, ATLAS_W, UINT32_MAX, metrics), "a huge height is refused");
+    Test_Check(!Sys_BootFontSet(atlas, 20000, 10984, widths), "20000x10984 is past the atlas limit");
+    Test_Check(!Sys_BootFontSet(atlas, 4097, ATLAS_H, widths), "a width past 4096 is refused");
+    Test_Check(!Sys_BootFontSet(atlas, ATLAS_W, UINT32_MAX, widths), "a huge height is refused");
     Test_Check(Sys_BootFontGet() == NULL, "a refused atlas holds no font");
 }
 
 static void check_font(const SysBootFont *font) {
     Test_Check(font && font->cell_w == 12 && font->cell_h == 12, "the held font has 12 pixel cells");
     Test_Check(font->rgba != atlas, "the font holds its own copy");
-    Test_Check(font->widths[0] == 0 && font->widths[1] == 0 && font->widths[2] == 0 && font->widths[3] == 5,
-               "a width of zero or below has no ink");
-    Test_Check(font->letter_spacing == -2, "the spacing is a signed little endian word");
+    Test_Check(font->widths[0] == SYS_BOOT_HUD_SPACE && font->widths[1] == 0 && font->widths[2] == 0 &&
+                   font->widths[3] == 5,
+               "the space takes its own width and a glyph of no width has no ink");
+    Test_Check(font->letter_spacing == SYS_BOOT_HUD_SPACING && font->smooth, "the menu font is spaced and takes any size");
+    Test_Check(font->rgba[0] == 232 && font->rgba[1] == 232 && font->rgba[2] == 232 && font->rgba[3] == 255,
+               "a gold glyph keeps its brightness and loses its colour");
 }
 
 /* Atlas sizes that are inside the limit and are not a whole number of cells. */
@@ -53,12 +56,12 @@ static void odd_sizes_keep_the_previous_font(void) {
     for (size_t i = 0; i < sizeof sizes / sizeof *sizes; ++i) {
         uint8_t *pixels = calloc((size_t)sizes[i].width * sizes[i].height, 4);
         Test_Check(pixels != NULL, "the odd atlas allocates");
-        Test_Check(!Sys_BootFontSet(pixels, sizes[i].width, sizes[i].height, metrics), "an odd atlas size is refused");
+        Test_Check(!Sys_BootFontSet(pixels, sizes[i].width, sizes[i].height, widths), "an odd atlas size is refused");
         free(pixels);
         check_font(Sys_BootFontGet());
     }
-    uint8_t wide[SYS_BOOT_FONT_METRICS_BYTES];
-    memcpy(wide, metrics, sizeof wide);
+    uint8_t wide[SYS_BOOT_FONT_COUNT];
+    memcpy(wide, widths, sizeof wide);
     wide[10] = 13;
     Test_Check(!Sys_BootFontSet(atlas, ATLAS_W, ATLAS_H, wide), "a glyph wider than its cell is refused");
     check_font(Sys_BootFontGet());
@@ -112,7 +115,7 @@ static void a_first_unpack_changes_the_font_halfway(void) {
         for (int i = 0; i <= 100; ++i) {
             /* The import hands the font over at its start, long before the bar is halfway. */
             if (stage == SYS_BOOT_STAGE_UNPACK && i == 1)
-                Test_Check(Sys_BootFontSet(atlas, ATLAS_W, ATLAS_H, metrics), "the font of the ROM");
+                Test_Check(Sys_BootFontSet(atlas, ATLAS_W, ATLAS_H, widths), "the font of the ROM");
             const float fraction = sys_boot_fraction(&plan, (SysBootStage)stage, (float)i / 100.0f);
             const SysBootFont *font = Sys_BootFontAt(fraction);
             const bool half = fraction >= SYS_BOOT_FONT_SWAP;
@@ -142,9 +145,9 @@ static void a_first_unpack_changes_the_font_halfway(void) {
 static void one_font_sets_the_whole_bar(void) {
     Sys_BootFontRelease();
     Test_Check(Sys_BootFontDefault(20.0f), "the default font");
-    Test_Check(Sys_BootFontAt(1.0f) && Sys_BootFontAt(1.0f)->smooth, "with no prompt font the default font stays");
+    Test_Check(Sys_BootFontAt(1.0f) && Sys_BootFontAt(1.0f)->smooth, "with no menu font the default font stays");
     Sys_BootFontRelease();
-    Test_Check(Sys_BootFontSet(atlas, ATLAS_W, ATLAS_H, metrics), "the font of an installed pack");
+    Test_Check(Sys_BootFontSet(atlas, ATLAS_W, ATLAS_H, widths), "the font of an installed pack");
     Test_Check(Sys_BootFontAt(0.0f) == Sys_BootFontGet(), "an installed pack sets the bar from its first frame");
 }
 
@@ -152,18 +155,18 @@ int main(void) {
     make_inputs();
     Sys_BootFontRelease();
     refused_inputs_hold_no_font();
-    Test_Check(Sys_BootFontSet(atlas, ATLAS_W, ATLAS_H, metrics), "a whole atlas is taken");
+    Test_Check(Sys_BootFontSet(atlas, ATLAS_W, ATLAS_H, widths), "a whole atlas is taken");
     check_font(Sys_BootFontGet());
     odd_sizes_keep_the_previous_font();
     const SysBootFont *held = Sys_BootFontGet();
-    Test_Check(Sys_BootFontSet(held->rgba, held->width, held->height, metrics), "the held pixels can be set again");
+    Test_Check(Sys_BootFontSet(held->rgba, held->width, held->height, widths), "the held pixels can be set again");
     check_font(Sys_BootFontGet());
     Sys_BootFontRelease();
     Test_Check(Sys_BootFontGet() == NULL, "release drops the font");
     Sys_BootFontRelease();
     default_font_has_every_glyph();
-    metrics[2] = 5; /* every character the bar shows has ink from here on */
-    metrics[1] = 5;
+    widths[2] = 5; /* every character the bar shows has ink from here on */
+    widths[1] = 5;
     a_first_unpack_changes_the_font_halfway();
     one_font_sets_the_whole_bar();
     Sys_BootFontRelease();

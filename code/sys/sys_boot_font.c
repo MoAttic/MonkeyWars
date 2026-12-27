@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
  * @file sys_boot_font.c
- * @brief The prompt font and the default font of the loading bar, held from the first frame of the start, before any pack is
+ * @brief The menu font of the ROM and the default font of the loading bar, held from the first frame of the start, before any pack is
  *        mounted.
  */
 #include "sys_boot_font.h"
@@ -22,8 +22,8 @@ static SysBootFont default_font;
 static uint8_t *default_pixels;
 static bool default_ready;
 
-/* The prompt font was shown, so no later frame goes back to the default font. */
-static bool prompt_shown;
+/* The menu font was shown, so no later frame goes back to the default font. */
+static bool menu_shown;
 
 /** The height of a capital of the default font over its pixel size. */
 #define DEFAULT_CAPITAL 0.7f
@@ -37,25 +37,24 @@ typedef struct DefaultCell {
     float baseline;    /* the row of the baseline in the cell */
 } DefaultCell;
 
-bool Sys_BootFontSet(const uint8_t *rgba, uint32_t width, uint32_t height, const uint8_t metrics[SYS_BOOT_FONT_METRICS_BYTES]) {
-    if (!rgba || !metrics || width == 0 || height == 0 || width > 4096 || height > 4096)
+bool Sys_BootFontSet(const uint8_t *rgba, uint32_t width, uint32_t height, const uint8_t widths[SYS_BOOT_FONT_COUNT]) {
+    if (!rgba || !widths || width == 0 || height == 0 || width > 4096 || height > 4096)
         return false;
-    /* The widths are signed in the archive: a glyph with no width has no ink. */
-    uint8_t widths[SYS_BOOT_FONT_COUNT];
-    for (unsigned i = 0; i < SYS_BOOT_FONT_COUNT; ++i)
-        widths[i] = metrics[i] <= INT8_MAX ? metrics[i] : 0;
-    const unsigned raw_spacing = (unsigned)metrics[192] | ((unsigned)metrics[193] << 8u);
-    const int spacing = (int16_t)(uint16_t)raw_spacing;
+    uint8_t spaced[SYS_BOOT_FONT_COUNT];
+    memcpy(spaced, widths, SYS_BOOT_FONT_COUNT);
+    spaced[0] = SYS_BOOT_HUD_SPACE;
     const size_t bytes = (size_t)width * height * 4u;
     uint8_t *copy = malloc(bytes);
     if (!copy)
         return false;
     memcpy(copy, rgba, bytes);
+    sys_boot_font_neutral(copy, bytes / 4u);
     SysBootFont next;
-    if (!sys_boot_font_init(&next, copy, width, height, widths, spacing)) {
+    if (!sys_boot_font_init(&next, copy, width, height, spaced, SYS_BOOT_HUD_SPACING)) {
         free(copy);
         return false;
     }
+    next.smooth = true;
     free(boot_pixels);
     boot_pixels = copy;
     boot_font = next;
@@ -198,8 +197,8 @@ bool Sys_BootFontDefault(float ink_h) {
 }
 
 const SysBootFont *Sys_BootFontAt(float fraction) {
-    if (boot_ready && (prompt_shown || !default_ready || fraction >= SYS_BOOT_FONT_SWAP)) {
-        prompt_shown = true;
+    if (boot_ready && (menu_shown || !default_ready || fraction >= SYS_BOOT_FONT_SWAP)) {
+        menu_shown = true;
         return &boot_font;
     }
     return default_ready ? &default_font : nullptr;
@@ -210,7 +209,7 @@ void Sys_BootFontRelease(void) {
     default_pixels = nullptr;
     default_font = (SysBootFont){0};
     default_ready = false;
-    prompt_shown = false;
+    menu_shown = false;
     free(boot_pixels);
     boot_pixels = nullptr;
     boot_font = (SysBootFont){0};

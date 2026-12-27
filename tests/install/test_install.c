@@ -294,9 +294,8 @@ static void media_pk3(const InstGame *game, const char *pk3, int format, const c
     Test_Check(!inst_zip_writer_finish(writer, error, sizeof error), error);
 }
 
-/* An older pack this build still reads plays on, a newer format is never extracted over and every other pack is
- * extracted again. RAGE_INSTALL_READS_SINCE stands for a later bump that keeps pack-5 readable. */
-static void older_pack_fallback(const InstGame *real) {
+/* An older pack never plays, a newer format is never extracted over and every other pack is extracted again. */
+static void older_pack_refused(const InstGame *real) {
     InstGame game = *real;
     game.dump_count = 1;
     char user[INST_PATH], pk3[INST_PATH], leaf[256];
@@ -307,36 +306,14 @@ static void older_pack_fallback(const InstGame *real) {
     InstAssets a;
 
     Test_Check(!inst_assets_pack_kept(&game, user, game.dumps->id), "no pack is not kept");
-    media_pk3(&game, pk3, INST_FORMAT, "ragewars-us-rev1-pack-5 2026-12-23T00:00:00Z monkeywars 1.1.0");
-    Test_Check(inst_assets_check(&a, &game, user, NULL) == INST_ASSETS_OLDER && !a.runnable,
-               "a pack the readers refuse does not play");
-    Test_Check(!inst_assets_pack_kept(&game, user, game.dumps->id), "an older pack is extracted again");
-#ifdef _WIN32
-    Test_Check(!_putenv_s("RAGE_INSTALL_READS_SINCE", "5"), "readers that take pack-5");
-#else
-    Test_Check(!setenv("RAGE_INSTALL_READS_SINCE", "5", 1), "readers that take pack-5");
-#endif
-    Test_Check(inst_assets_check(&a, &game, user, NULL) == INST_ASSETS_OLDER && a.runnable &&
-                   !strcmp(a.cart, pk3) && a.dump == game.dumps,
-               "an older pack the readers take plays");
-    Test_Check(!inst_assets_pack_kept(&game, user, game.dumps->id), "a playable older pack is still extracted again");
-    media_pk3(&game, pk3, INST_FORMAT, "ragewars-us-rev1-pack-4 2026-12-23T00:00:00Z monkeywars 1.1.0");
-    Test_Check(inst_assets_check(&a, &game, user, NULL) == INST_ASSETS_OLDER && !a.runnable,
-               "a pack before the floor does not play");
-#ifdef _WIN32
-    Test_Check(!_putenv_s("RAGE_INSTALL_READS_SINCE", ""), "restore the floor");
-#else
-    Test_Check(!unsetenv("RAGE_INSTALL_READS_SINCE"), "restore the floor");
-#endif
-
     media_pk3(&game, pk3, INST_FORMAT, "ragewars-us-rev1-pack-6 2026-12-23T00:00:00Z monkeywars 1.1.0");
-    Test_Check(inst_assets_check(&a, &game, user, NULL) == INST_ASSETS_OLDER && a.runnable,
-               "a pack-6 pack, whose models lack the fills, plays on");
+    Test_Check(inst_assets_check(&a, &game, user, NULL) == INST_ASSETS_OLDER, "an older pack is stale");
+    Test_Check(!inst_assets_pack_kept(&game, user, game.dumps->id), "an older pack is extracted again");
     media_pk3(&game, pk3, INST_FORMAT, "ragewars-us-rev1-pack-7 2026-12-23T00:00:00Z monkeywars 1.1.0");
-    Test_Check(inst_assets_check(&a, &game, user, NULL) == INST_ASSETS_OK && !a.runnable, "the current pack is current");
+    Test_Check(inst_assets_check(&a, &game, user, NULL) == INST_ASSETS_OK, "the current pack is current");
     Test_Check(inst_assets_pack_kept(&game, user, game.dumps->id), "a current pack is kept");
     media_pk3(&game, pk3, INST_FORMAT + 1, "ragewars-us-rev1-pack-9 2026-12-23T00:00:00Z monkeywars 9.0.0");
-    Test_Check(inst_assets_check(&a, &game, user, NULL) == INST_ASSETS_NEWER && !a.runnable, "a newer format");
+    Test_Check(inst_assets_check(&a, &game, user, NULL) == INST_ASSETS_NEWER, "a newer format");
     Test_Check(inst_assets_pack_kept(&game, user, game.dumps->id), "a newer format is never extracted over");
     Test_Check(!remove(pk3), "drop the fallback pack");
 }
@@ -351,7 +328,7 @@ static void pk3_versions(void) {
     game.dumps = &dump;
     game.dump_count = 1;
     old_pk3_refused(&game);
-    older_pack_fallback(&game);
+    older_pack_refused(&game);
     inst_rom_free(&rom);
 }
 

@@ -2,6 +2,7 @@
 /* The prepack screen (sys/sys_prepack.h) with no window: the same frame twice at odd sizes, the install screen left
  * aligned on its flat ground, the sizes and text it refuses, the hit areas of a very large frame and the calls with nothing to work on. */
 #include "sys/sys_prepack.h"
+#include "sys/sys_boot_bar.h"
 #include "test_check.h"
 
 #include <stdint.h>
@@ -32,7 +33,8 @@ static void draws_the_same(uint32_t width, uint32_t height) {
     free(second);
 }
 
-/* Every row of text and the button of the install screen start at the left margin. */
+/* Every row of text and the button of the install screen start at the left margin, and no row is set smaller than the
+ * loading text. */
 static void install_is_left_aligned(void) {
     enum { W = 1920, H = 1080, MARGIN = 96 };
     static const SysPrepackScreen install = {
@@ -53,7 +55,8 @@ static void install_is_left_aligned(void) {
     Test_Check(frame.button_count == 1 && frame.button[0].x == MARGIN && frame.glyphs_drawn == frame.glyphs_expected,
                "one button at the margin and every glyph");
     /* Each run of inked pixel rows is one line: its leftmost ink, a descender or a dot aside, is at the margin. */
-    int rows = 0, left = W;
+    int rows = 0, left = W, top = 0;
+    const int capitals = (int)sys_boot_text_height(H);
     for (int y = 0; y <= H; ++y) {
         int first = W;
         if (y < H && (y < frame.button[0].y || y >= frame.button[0].y + frame.button[0].h))
@@ -63,9 +66,11 @@ static void install_is_left_aligned(void) {
                     first = x;
                 }
         if (first < W) {
+            top = left == W ? y : top;
             left = first < left ? first : left;
         } else if (left < W) {
             Test_Check(left >= MARGIN - 2 && left < MARGIN + 12, "a line starts at the margin");
+            Test_Check(y - top >= capitals, "a line is as tall as the loading text");
             ++rows;
             left = W;
         }

@@ -215,6 +215,11 @@ void Sys_CrashUninstall(void) {
     g_installed = false;
 }
 
+void Sys_CrashFatal(const char *state, const char *path, const char *error) {
+    (void)fprintf(stderr, "crash: startup error: %s\ncrash: file: %s\ncrash: error: %s\n", state, path, error);
+    abort(); /* stderr is unbuffered: the lines are out */
+}
+
 void Sys_CrashArmThread(void) {
 #if defined(_WIN32)
     ULONG bytes = (ULONG)CRASH_ALT_STACK_BYTES;

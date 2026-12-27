@@ -2,7 +2,7 @@
 #define PORT_BOOT_SEQUENCE_H
 /**
  * @module The press latch of the boot, demo and match opening sequences. The title screens call G_BootPress when the player
- * presses to go on, the input of each tick reaches the demo and the opening through G_SequencePress of game/g_public.h, and
+ * presses to go on, the input of each tick reaches the port notice, the demo and the opening through G_SequencePress of game/g_public.h, and
  * the game mode drivers take the press once for the step they show.
  */
 #include <stdbool.h>

@@ -2022,6 +2022,8 @@ static int draw_words(const UI_Assets *assets, const MoTechRendererApi *r, const
         const UI_Font *font;
         if (glass)
             font = UI_AssetsInkFont(assets);
+        else if (node->bold)
+            font = UI_AssetsHudFont(assets);
         else
             font = node->plain || node->thin ? UI_AssetsPromptFont(assets) : UI_AssetsFont(assets);
         /* Every line draws at the archive's one font scale, as the cartridge draws every page, or in the middle eight tenths

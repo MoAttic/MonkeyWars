@@ -424,12 +424,12 @@ static void live_and_crash(void) {
 }
 
 static void boot_font_seed_and_frame(void) {
-    static uint8_t atlas[17 * 6 * 4];
-    static uint8_t metrics[SYS_BOOT_FONT_METRICS_BYTES];
-    check(!Sys_BootFontSet(atlas, 17, 6, metrics) && !Sys_BootFontSet(atlas, 1, 1, metrics) &&
+    static uint8_t atlas[161 * 6 * 4];
+    static uint8_t widths[SYS_BOOT_FONT_COUNT];
+    check(!Sys_BootFontSet(atlas, 17, 6, widths) && !Sys_BootFontSet(atlas, 1, 1, widths) &&
               !Sys_BootFontGet(),
           "an atlas of part cells is refused");
-    check(Sys_BootFontSet(atlas, 16, 6, metrics) && Sys_BootFontGet(), "one pixel cells are held");
+    check(Sys_BootFontSet(atlas, 160, 6, widths) && Sys_BootFontGet(), "cells as wide as the space are held");
     Sys_BootFontRelease();
     Sys_BootFontRelease();
     check(!Sys_BootFontGet(), "released");

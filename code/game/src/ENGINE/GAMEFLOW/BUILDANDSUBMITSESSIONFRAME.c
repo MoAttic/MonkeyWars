@@ -42,6 +42,7 @@ extern u32 osVirtualToPhysical(void *);
 #include "COMMON/CHARACTERSELECTIONROOT.H"
 #include "MENU/MENU_MODELS.H"
 #include "ui/screens/pause_ids.h"
+#include "ui/ui_boot_notice.h"
 #include "ui/ui_fade.h"
 #include "ui/ui_scene.h"
 #include <math.h>
@@ -98,6 +99,7 @@ void BuildAndSubmitSessionFrame(GameSession *world) {
     Control_TrackControllerPakChanges();
     Camera_UpdateViewportLayoutAndBounds(g_gameSession.players);
     CommitSessionInputs(world);
+    UI_BootNoticeSet(world->mode == BOOT_MODE_PORT_NOTICE);
     draw = g_sessionCallbacks[world->mode].draw;
 #line 74
     if (draw != 0) {

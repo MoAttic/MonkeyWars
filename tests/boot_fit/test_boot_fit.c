@@ -112,13 +112,19 @@ int main(void) {
     Test_Check(Boot_ModeIsFramed(BOOT_MODE_MEMORY_NOTICE), "the expansion notice is framed");
     Test_Check(Boot_ModeIsFramed(BOOT_MODE_INTERMISSION), "the intermission picture is framed");
     Test_Check(!Boot_ModeIsFramed(BOOT_MODE_PAK_PROBE) && !Boot_ModeIsFramed(BOOT_MODE_TITLE) &&
-                   !Boot_ModeIsFramed(BOOT_MODE_FIRST_CINEMATIC) && !Boot_ModeIsFramed(BOOT_MODE_TRANSITION),
+                   !Boot_ModeIsFramed(BOOT_MODE_FIRST_CINEMATIC) && !Boot_ModeIsFramed(BOOT_MODE_TRANSITION) &&
+                   !Boot_ModeIsFramed(BOOT_MODE_PORT_NOTICE),
                "no other mode is framed");
     Test_Check(Boot_ModeImage(BOOT_MODE_FIRST_LOGO) == BOOT_IMAGE_FIRST_LOGO &&
                    Boot_ModeImage(BOOT_MODE_SECOND_LOGO) == BOOT_IMAGE_SECOND_LOGO,
                "each logo names its own image");
     Test_Check(Boot_ModeImage(BOOT_MODE_LEGAL) == BOOT_IMAGE_NONE && Boot_ModeImage(BOOT_MODE_MEMORY_NOTICE) == BOOT_IMAGE_NONE,
                "the text and the 3D model take the reference viewport");
+
+    Test_Check(Boot_ModeAfter(BOOT_MODE_PAK_PROBE, 0) == BOOT_MODE_PORT_NOTICE &&
+                   Boot_ModeAfter(BOOT_MODE_PORT_NOTICE, 0) == BOOT_MODE_FIRST_LOGO &&
+                   Boot_ModeAfter(BOOT_MODE_PORT_NOTICE, 1) == BOOT_MODE_FIRST_LOGO && Boot_ModeIsIntro(BOOT_MODE_PORT_NOTICE),
+               "the port notice stands right before the first logo");
 
     /* The one generic frame draw serves the boot: it sizes the frame from the picture, the camera maps the 3D pane
      * through the open frame, and no boot screen or constant carries a forced box of its own. */

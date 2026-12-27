@@ -31,15 +31,13 @@ extern "C" {
 typedef void (*InstImportProgressFn)(float fraction, const char *stage, void *ctx);
 
 /**
- * Receives the thin prompt font of the ROM being imported as soon as the import starts, so a loading screen can draw
- * its text before any pack exists: the bank 0 atlas in RGBA pixels and the 200 byte metrics file (96 signed widths, 96
- * signed baselines, then four little endian 16 bit words).
+ * Receives Sprite 2, the bold menu font of the ROM being imported, as soon as the import starts, so a loading screen can
+ * draw its text before any pack exists: the atlas in RGBA pixels and the inked columns of each character 32 to 127.
  */
-typedef void (*InstImportFontFn)(const uint8_t *rgba, uint32_t width, uint32_t height, const uint8_t metrics[200],
-                                 void *ctx);
+typedef void (*InstImportFontFn)(const uint8_t *rgba, uint32_t width, uint32_t height, const uint8_t widths[96], void *ctx);
 
 /**
- * Sets, or with nullptr clears, the receiver of the prompt font of the next imports.
+ * Sets, or with nullptr clears, the receiver of the menu font of the next imports.
  * @param fn The receiver.
  * @param ctx Its context.
  */

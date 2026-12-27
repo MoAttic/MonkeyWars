@@ -8,6 +8,7 @@
 
 #define ANDROID_LOG_INFO 4
 
+/* NOLINTNEXTLINE(bugprone-reserved-identifier,cert-dcl37-c,cert-dcl51-cpp): the name is the NDK's own */
 static inline int __android_log_write(int priority, const char *tag, const char *text) {
     (void)priority;
     const int written = printf("%s: %s\n", tag, text);

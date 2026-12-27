@@ -351,9 +351,9 @@ int inst_images_export_sprites(const char *stage, const uint8_t *world, size_t s
 
 /* ---- the seams an import without a font hook or a cartridge binary never reaches ---- */
 
-int inst_images_prompt_font_build(const uint8_t *rom, size_t size, InstFontCapture *capture)
+int inst_images_hud_font_build(const uint8_t *world, size_t size, InstFontCapture *capture)
 {
-    (void)rom, (void)size, (void)capture;
+    (void)world, (void)size, (void)capture;
     return -1;
 }
 

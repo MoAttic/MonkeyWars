@@ -141,7 +141,7 @@ static const struct {
     s32 row;
     PortraitCrop crop;
 } k_wide_crops[] = {
-    {0, {38.0f / CROP_W, 7.0f / CROP_H, 258.0f / CROP_W}},   /* Turok */
+    {0, {47.0f / CROP_W, 7.0f / CROP_H, 240.0f / CROP_W}},   /* Turok */
     {10, {14.0f / CROP_W, 32.0f / CROP_H, 303.0f / CROP_W}}, /* Oblivion Spawn */
     {12, {48.0f / CROP_W, 20.0f / CROP_H, 265.0f / CROP_W}}, /* Syra */
     {16, {22.0f / CROP_W, 51.0f / CROP_H, 287.0f / CROP_W}}, /* Mantid Mites */

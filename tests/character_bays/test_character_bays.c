@@ -341,7 +341,7 @@ static void check_draw(void) {
     static const struct {
         int row;
         float left, top, width; /* of a bay 331 by 384 pixels large */
-    } parts[] = {{0, 38, 7, 258}, {10, 14, 32, 303}, {12, 48, 20, 265}, {16, 22, 51, 287}};
+    } parts[] = {{0, 47, 7, 240},{10, 14, 32, 303}, {12, 48, 20, 265}, {16, 22, 51, 287}};
     for (int row = 0; row < UI_SELECT_ROSTER; row++) {
         const MwuiRect bay = bay_of(0);
         const float aspect = (bay.x1 - bay.x0) / (bay.y1 - bay.y0), open = aspect / (34.0f / 79.0f) - 1.0f;
@@ -421,6 +421,50 @@ static void check_draw(void) {
     Test_Check(s_looks.count == 0 && s_portraits == 0 && s_fills == 0, "bays with no fighter draw nothing");
 }
 
+/**
+ * Draws one fighter of the cartridge alone on the character page.
+ * @param row The row of the fighter in the roster.
+ * @return How its camera was laid over the target.
+ */
+static MoTechSubViewportFit fit_of(int row) {
+    static SelectionScreenState menu;
+    menu.phase = 3;
+    menu.players[0].selectionState = 1;
+    menu.players[0].kind = g_frontendKeyEntries[row].key;
+    frame(&menu.players[0].model, 1.0f);
+    g_characterSelectionMenu = &menu;
+    s_top = UI_SELECT_OWNER_CHARACTER;
+    reset();
+    Menu_DrawCharacterPreviews(true);
+    Test_Check(s_portraits == 1, "the fighter is drawn");
+    g_characterSelectionMenu = NULL;
+    return s_portrait[0].fit;
+}
+
+/** Turok stands closer in a wide bay than as he is, about the same line down the bay, with room for his head to rise. */
+static void check_turok(void) {
+    const MwuiRect bay = bay_of(0);
+    const float aspect = (bay.x1 - bay.x0) / (bay.y1 - bay.y0);
+    const float share = fminf(aspect / (34.0f / 79.0f) - 1.0f, 1.0f);
+    const MoTechSubViewportFit turok = fit_of(0), plain = fit_of(1);
+    Test_Check(share > 0.9f && share < 1.0f, "the bay under test is nearly wide open");
+    const float closer = 1.0f / (1.0f + share * (240.0f / 331.0f - 1.0f));
+    Test_Check(fabsf(turok.scale_x / plain.scale_x - closer) < 1e-4f && fabsf(turok.scale_y / plain.scale_y - closer) < 1e-4f,
+               "he is larger by his part of the bay, alike across and down");
+
+    static ModelPreview bust;
+    frame(&bust, 1.0f);
+    PortraitFrame whole;
+    Test_Check(Portrait_Place(&bust.shape, aspect, &whole) == MOTECH_OK, "the bust is placed");
+    PortraitFrame part = whole;
+    const PortraitCrop crop = {47.0f / 331.0f, 7.0f / 384.0f, 240.0f / 331.0f};
+    Test_Check(Portrait_Crop(&part, &crop, aspect, 1.0f) == MOTECH_OK, "and moved in");
+    Test_Check(fabsf((part.x - whole.x) / (whole.height * aspect) - (167.0f / 331.0f - 0.5f)) < 1e-5f,
+               "the middle of his part is 167 of 331 across the bay");
+    /* A breathing head rises by 7 percent of the bay at most. */
+    Test_Check(part.y - 0.5f * part.height < bust.shape.top - 0.07f * whole.height, "his head stays under the top of the bay");
+}
+
 /** The loader takes the model and the placement of the character's row, and stops on a character it cannot load. */
 static void check_load(void) {
     static SelectionScreenPlayer entry;
@@ -469,6 +513,7 @@ static void check_names(void) {
  */
 int main(void) {
     check_draw();
+    check_turok();
     check_looks();
     check_load();
     check_names();

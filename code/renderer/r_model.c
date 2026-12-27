@@ -1606,30 +1606,33 @@ static float linear_of(float screen) {
 /**
  * Gives the weak light around a moving model the colour of the room light the game holds for it, and no less of it than the
  * original shows there. The probes of the level hold sky and bounce alone, so without it a model loses the colour of its room.
- * A white record leaves the colour of the probes, and a white probe takes that of the record.
+ * The original multiplies a model with that record alone, so the record states the hue: the colour of the probes on top of it
+ * would turn a green body yellow beside warm stone. A white record therefore gives white light, and the probes state the hue
+ * only for a black one.
  *
  * @param room The game's own light on the model. One that is off changes nothing.
  * @param scale What the shader multiplies this light with: the exposure of the level times the level of the body.
  * @param air The weak light from +x, -x, +y, -y, +z and -z.
  */
 static void room_light(const R_LightState *room, float scale, float air[6][4]) {
-    /* Keeps the hue of a black colour white. */
-    static constexpr float NO_HUE = 0.001f;
+    /* How much light a record states before its hue counts: near this and under it the hue of the probes shows. */
+    static constexpr float NO_HUE = 0.0001f;
     if (!room->enabled || !(scale > 0.0f))
         return;
     for (int face = 0; face < 6; ++face) {
         const float along = room->diffuse_direction[face / 2];
         const float toward = fmaxf(face % 2 ? -along : along, 0.0f);
-        float shade[3], mixed[3];
+        float shade[3];
         for (int k = 0; k < 3; ++k)
             shade[k] = linear_of(fminf(room->ambient[k] + room->diffuse_color[k] * toward, 1.0f));
         const float had = brightness(air[face][0], air[face][1], air[face][2]);
         const float given = brightness(shade[0], shade[1], shade[2]);
-        for (int k = 0; k < 3; ++k)
-            mixed[k] = (air[face][k] + NO_HUE) / (had + NO_HUE) * ((shade[k] + NO_HUE) / (given + NO_HUE));
-        const float strength = fmaxf(had, given / scale) / brightness(mixed[0], mixed[1], mixed[2]);
-        for (int k = 0; k < 3; ++k)
-            air[face][k] = mixed[k] * strength;
+        const float strength = fmaxf(had, given / scale);
+        /* Both hues have a brightness of 1, so their mix has it too. */
+        for (int k = 0; k < 3; ++k) {
+            const float probe_hue = (air[face][k] + NO_HUE) / (had + NO_HUE);
+            air[face][k] = (shade[k] + NO_HUE * probe_hue) / (given + NO_HUE) * strength;
+        }
     }
 }
 

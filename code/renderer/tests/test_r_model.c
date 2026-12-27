@@ -589,6 +589,7 @@ static void test_level_light(void) {
     bake.air.probes = malloc(37);
     Test_Check(bake.pieces && bake.light.rgba && bake.visibility.rgba && bake.air.probes, "memory for a small bake");
     memset(bake.air.probes, 255, 37);
+    uint8_t *const probes = bake.air.probes; /* the level holds them from here on */
     Test_Check(R_LevelLightSet(&profile, &bake) == MOTECH_OK, "the level takes its light");
 
     R_LightsReset();
@@ -799,6 +800,43 @@ static void test_level_light(void) {
     Test_Check(black && black->air[0][0] > 0.0f && fabsf(black->air[0][0] - black->air[0][1]) < 1e-4f,
                "the weak light of the level is left as it is");
     R_FramePacketFree(&packet);
+
+    /* Beside warm stone, a fighter and its weapon keep the hue of their own room record, as the original shows it. */
+    static const float peach[3] = {255.0f, 200.0f, 150.0f};
+    for (size_t i = 0; i < 36; ++i)
+        probes[1u + i] = (uint8_t)peach[i % 3u];
+    static const struct {
+        float record[3], linear[3]; /* the record as the game holds it, and the same as linear light */
+        const char *what;
+    } hues[] = {{{0.5f, 0.5f, 0.5f}, {0.2140f, 0.2140f, 0.2140f}, "a neutral record gives neutral light"},
+                {{0.2275f, 0.3255f, 0.1059f}, {0.0423f, 0.0865f, 0.0110f}, "a lime record does not turn yellow"},
+                {{0.45f, 0.15f, 0.8f}, {0.1706f, 0.0196f, 0.6038f}, "a violet room stays violet"},
+                {{0.1f, 0.3f, 0.6f}, {0.0100f, 0.0732f, 0.3185f}, "a blue room stays blue"}};
+    for (size_t h = 0; h < sizeof hues / sizeof hues[0]; ++h) {
+        green.lights = (R_LightState){.enabled = true, .diffuse_direction = {0.0f, 1.0f, 0.0f}};
+        memcpy(green.lights.ambient, hues[h].record, sizeof green.lights.ambient);
+        green.caster = 15u + 2u * (uint32_t)h;
+        frame_open();
+        Test_Check(R_ViewSet(BOT, folded, identity) == MOTECH_OK, "a view beside warm stone");
+        Test_Check(R_ModelDraw(model, 0, bones, 2, &green) == MOTECH_OK, "a fighter beside warm stone");
+        R_ModelWeaponSet(true);
+        ++green.caster;
+        Test_Check(R_ModelDraw(model, 0, bones, 2, &green) == MOTECH_OK, "a weapon beside warm stone");
+        R_ModelWeaponSet(false);
+        frame_close(&packet);
+        for (size_t i = 0; i < 2; ++i) {
+            const R_BodyLight *lit = packet.list.passes[i].body_light;
+            for (size_t face = 0; face < 6; ++face)
+                for (size_t k = 0; k < 3; ++k) {
+                    /* Each channel stands to green as it does in the record. */
+                    const float want = hues[h].linear[k] / hues[h].linear[1];
+                    Test_Check(lit && lit->air[face][1] > 0.0f &&
+                                   fabsf(lit->air[face][k] / lit->air[face][1] - want) < 0.08f * want,
+                               hues[h].what);
+                }
+        }
+        R_FramePacketFree(&packet);
+    }
 
     R_LevelLightClear();
     R_LightsSetMode(R_LIGHT_MODE_AUTHENTIC);

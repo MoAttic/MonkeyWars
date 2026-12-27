@@ -40,6 +40,9 @@ typedef struct R_Shot {
  */
 const R_Shot *R_ShotFor(unsigned type);
 
+/** Whether an effect type is an explosion: the types of the blast row, not the coloured bursts of energy weapons. */
+bool R_ShotIsBlast(unsigned type);
+
 /** The lamp that a player carries, which the flashlight pickup gives. */
 const R_Shot *R_ShotCarriedLamp(void);
 

@@ -8,7 +8,7 @@
 static constexpr float UNITS = (float)R_RIG_UNITS_PER_METRE;
 static constexpr float TURN = 6.2831853f;
 static constexpr float SWELL_SECONDS = 0.3f;
-static constexpr float PEAK_ALPHA = 0.55f;
+static constexpr float PEAK_ALPHA = 0.58f;
 static constexpr float SHORTEST_END = 2.5f, LONGEST_END = 4.0f; /* when the last of a puff is gone */
 static constexpr float PUFF_STAGGER = 0.08f;
 static constexpr float RISE_METRES = 1.4f;
@@ -96,7 +96,8 @@ float R_Smoke_Alpha(float age, float life) {
         return 0.0f;
     const float in = fminf(age / SWELL_SECONDS, 1.0f);
     const float left = 1.0f - age / life;
-    return PEAK_ALPHA * in * in * (3.0f - 2.0f * in) * left * left;
+    /* Each factor eases both ways: the plume still reads at half its life and leaves with no step. */
+    return PEAK_ALPHA * in * in * (3.0f - 2.0f * in) * left * left * (3.0f - 2.0f * left);
 }
 
 size_t R_Smoke_Puffs(R_SmokePuff *out, size_t capacity) {

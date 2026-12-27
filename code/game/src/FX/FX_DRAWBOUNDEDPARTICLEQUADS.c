@@ -192,7 +192,8 @@ static bool ViewBasis(f32 right[3], f32 up[3]) {
 static bool DrawSmoke(void) {
     static R_SmokePuff puffs[R_SMOKE_PLUMES * R_SMOKE_PUFFS];
     static const u16 indices[6] = {0, 1, 2, 2, 3, 0};
-    static const f32 grey[3] = {0.42f, 0.40f, 0.38f};
+    /* A pale warm grey, which stands apart from the walls of a level in either lighting. */
+    static const f32 grey[3] = {0.66f, 0.634f, 0.60f};
     const f32 full = (f32)(R_SMOKE_MASK_SIZE * FX_UV_ONE);
     const f32 uv[4][2] = {{0.0f, 0.0f}, {full, 0.0f}, {full, full}, {0.0f, full}};
     const size_t count = R_Smoke_Puffs(puffs, R_SMOKE_PLUMES * R_SMOKE_PUFFS);

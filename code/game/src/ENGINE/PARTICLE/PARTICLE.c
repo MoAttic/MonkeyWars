@@ -20,6 +20,7 @@
 #include "PORT/FIGHTER_FALLEN.H"
 #include "COMMON/CCOLLISIONINFO2_T.H"
 #include "SYSTEM/FX_SPAWNIMPACTMARK.H"
+#include "renderer/r_shots.h"
 
 /* Updates a particle for one frame: halves the frame step for particles owned by a slowed object, measures its bounding
  * box, kills it or bounces it off its target when its type's rule says so (the German cartridge has a gentler rule
@@ -156,22 +157,17 @@ static bool ends_in_fallen(Shared_Particle *particle) {
     return true;
 }
 
-/* The explosion effects: the small one, the large one, and that of a warhead or a mine. */
-enum { BLAST_SMALL = 1001, BLAST_LARGE = 1002, BLAST_WARHEAD = 1006 };
+/* The small explosion effect: the fireball. Every other blast leaves the larger plume. */
+enum { BLAST_SMALL = 1001 };
 static constexpr u32 BLOOD_COLOURED = 0x2000000U; /* a descriptor flag: it takes the blood colour */
 extern char g_actorParticleScene;
-
-static bool is_blast(const Shared_Particle *particle) {
-    return particle->inst.type == BLAST_SMALL || particle->inst.type == BLAST_LARGE ||
-           particle->inst.type == BLAST_WARHEAD;
-}
 
 /* The mark of a hit: blood in the chosen blood colour and none with blood off, a scorch for a blast and a hole for the
  * rest. */
 static void lay_mark(const Shared_Particle *particle, const EffectEntry *desc) {
     static const float red[4] = {0.40f, 0.01f, 0.01f, 0.85f}, green[4] = {0.10f, 0.36f, 0.04f, 0.85f};
     static const float soot[4] = {0.05f, 0.04f, 0.035f, 0.75f}, hole[4] = {0.04f, 0.04f, 0.04f, 0.80f};
-    R_DecalKind kind = is_blast(particle) ? R_DECAL_SCORCH : R_DECAL_BULLET;
+    R_DecalKind kind = R_ShotIsBlast(particle->inst.type) ? R_DECAL_SCORCH : R_DECAL_BULLET;
     const float *color = kind == R_DECAL_SCORCH ? soot : hole;
     if (BITS_HAS(desc->flags, BLOOD_COLOURED)) {
         if (g_gameSettings.bloodMode == 0) {
@@ -210,7 +206,7 @@ void Particle_Update(Shared_Particle *particle) {
         return;
     }
     /* A blast leaves its smoke in the first step of its life. */
-    if (particle->time < savedStep && is_blast(particle)) {
+    if (particle->time < savedStep && R_ShotIsBlast(particle->inst.type)) {
         Fx_SpawnBlastSmoke((RibbonWorld *)&g_actorParticleScene, particle->inst.pos,
                            particle->inst.type == BLAST_SMALL ? 1.0f : 1.6f);
     }

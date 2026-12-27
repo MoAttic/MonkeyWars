@@ -2,6 +2,7 @@
 /* Verify the blast smoke: the alpha of a puff starts and ends at zero with no jump, a plume still shows at two and a
  * half seconds and is gone by four, it rises, a full pool cuts no plume off and the puff image is clear along its
  * border. */
+#include "renderer/r_shots.h"
 #include "renderer/r_smoke.h"
 #include "test_check.h"
 
@@ -25,6 +26,7 @@ static void check_alpha(void) {
             last = alpha;
         }
         Test_Check(peak > 0.25f && last == 0.0f, "it shows and ends at nothing");
+        Test_Check(R_Smoke_Alpha(life * 0.5f, life) > 0.25f, "it still reads at half its life");
         Test_Check(R_Smoke_Alpha(life - 0.01f, life) < 0.001f, "the end is smooth");
     }
     Test_Check(R_Smoke_Alpha(0.0f, 3.0f) == 0.0f && R_Smoke_Alpha(NAN, 3.0f) == 0.0f, "nothing at the start");
@@ -91,7 +93,21 @@ static void check_shape(void) {
     Test_Check(mask[(side / 2) * (side + 1)] > 128, "a thick middle");
 }
 
+/* Every explosion of the shot table smokes. Energy bursts, shells and flashes do not. */
+static void check_blast_types(void) {
+    static const unsigned blasts[] = {100, 1001, 1002, 1006, 1070, 1072};
+    size_t found = 0;
+    for (unsigned type = 0; type < 4096; ++type) {
+        if (!R_ShotIsBlast(type))
+            continue;
+        Test_Check(found < sizeof blasts / sizeof blasts[0] && blasts[found] == type, "a blast type");
+        ++found;
+    }
+    Test_Check(found == sizeof blasts / sizeof blasts[0], "all blast types");
+}
+
 int main(void) {
+    check_blast_types();
     check_alpha();
     check_lifetime();
     check_pool();

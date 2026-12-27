@@ -116,6 +116,8 @@ const R_Shot *R_ShotFor(unsigned type) {
     return NULL;
 }
 
+bool R_ShotIsBlast(unsigned type) { return R_ShotFor(type) == &k_rows[SHOT_BLAST]; }
+
 const R_Shot *R_ShotCarriedLamp(void) { return &k_rows[SHOT_CARRIED_LAMP]; }
 
 float R_ShotShare(const R_Shot *shot, float seconds) {

@@ -58,6 +58,7 @@ static void check_dialogs(void) {
     for (size_t i = 0; i < 4; ++i) {
         check_dialog(death[i], 3);
         Test_Check(death[i]->items[2].confirm != nullptr, "a dead player can respawn");
+        Test_Check(death[i]->items[1].update != nullptr, "the line of a death is written while the dialog is up");
     }
     check_dialog(&g_playerRespawnCountDialog_de, 3);
     Test_Check(g_playerRespawnCountDialog_de.items[1].confirm != nullptr &&

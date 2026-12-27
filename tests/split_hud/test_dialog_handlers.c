@@ -21,8 +21,10 @@
 #include "MENU/OPTION_AND_TEXT_LAYER_VIEWS.H"
 #include "MENU/PAK/MENU_INITIALIZEMENU.H"
 #include "MENU/PAK/pak_menu_entries.H"
+#include "PORT/FIGHTER_SEAT.H"
 #include "test_check.h"
 #include "test_matrix.h"
+#include "qcommon/com_format.h"
 
 int Runner_BotPilot(void);
 int Runner_BotPilot(void) { return 0; }
@@ -34,6 +36,7 @@ enum {
     MENU_CONFIRMED = 3,
     MENU_CLOSING = 4,
     CHOICE_NO = 2,
+    DEATH_CAPTION = 1,
     DEATH_PROMPT = 2,
     DEATH_ENTRIES = 3,
     TICKS = 20
@@ -50,7 +53,6 @@ Shared_World g_world;
 struct FontStyle g_tutorialStatusBars;
 TextBoundsFont g_menuFontStyles[9];
 MenuBoxCorner g_menuBoxCorners[8];
-s32 g_multiplayerItemRenderState;
 s32 g_creditsTextDrawingEnabled;
 s32 g_screenImageResourcesEnabled;
 int g_sessionOptionResetMode;
@@ -62,18 +64,11 @@ float g_menuPanelOpenRate = 0.4f;
 float g_menuPanelOpenLimit = 1.0f;
 float g_menuPanelCloseRate = 0.4f;
 const float g_menuCenterFraction = 0.5f;
-float g_menuTextDefaultScale = 1.0f;
-f32 g_menuTextScreenHeightScale = 0.108108111f;
-f32 g_menuTextFontHeightPadding = 0.5f;
-f32 g_menuTextFontHeightScale = 0.00450450461f;
-f32 g_menuTextAlternateFontHeightScale = 0.00450450461f;
-f32 g_menuTextScreenWidthScale = 0.00352112669f;
-f32 g_menuTextAlternateScreenHeightScale = 0.00450450461f;
-f32 g_menuSpriteAlphaScale = 255.0f;
 
 static struct {
     int sprite, sprites, texts, respawns, resets;
     bool confirm;
+    char caption[DEATH_CAPTION_SIZE]; /* the first line drawn since the dialog was built */
 } s_seen;
 
 float Hud_TextAspectScale(void) { return 1.0f; }
@@ -102,6 +97,8 @@ void OnScreen_DrawSpriteResource(s32 id, s32, f32, f32, f32, f32, s32, u32) {
 
 void Onscrn_DrawText(void *text, s32, s32, s32, s32, s32, f32, f32) {
     Test_Check(text != NULL, "a drawn line has its words");
+    if (s_seen.texts == 0)
+        Test_Check(Com_Format(s_seen.caption, sizeof s_seen.caption, "%s", (const char *)text), "the text fits");
     ++s_seen.texts;
 }
 
@@ -118,6 +115,7 @@ void Cache_MarkResourceInUse(s32, void *) {}
 void Cache_UnlockResource(void *, void *) {}
 
 s32 Playerai_IsPlayerInactive(void *) { return 0; }
+const char *Fighter_Label(const Shared_PlayerSettingsRecord *record) { return (const char *)record->name; }
 void Player_PlacePlayerForRound(void *) { ++s_seen.respawns; }
 void Match_ResetMatchControllerState(void *) { ++s_seen.resets; }
 
@@ -166,6 +164,50 @@ static void check_death_dialog(MenuBuildDefinition *dialog) {
     Test_Check(s_seen.respawns == 0, "an open death dialog waits for the player");
     confirm(menu);
     Test_Check(s_seen.respawns == 1, "the prompt respawns the player");
+}
+
+/**
+ * Opens a death dialog and checks the line it draws.
+ * @param dialog The dialog.
+ * @param killer Who the player died by, NULL for the arena.
+ * @param variant The variant drawn at the death.
+ * @param want The line.
+ */
+static void check_caption(MenuBuildDefinition *dialog, SharedPlayer *killer, int variant, const char *want) {
+    MenuBuildState *menu = build(dialog);
+    s_player.lastKiller = killer;
+    s_player.deathReactionVariant = variant;
+    run_to(menu, MENU_OPEN);
+    dialog->draw(menu, &s_camera.messageList);
+    if (strcmp(s_seen.caption, want) != 0)
+        (void)fprintf(stderr, "the death dialog says %s, not %s\n", s_seen.caption, want);
+    Test_Check(strcmp(s_seen.caption, want) == 0, "the death dialog says how the player died");
+}
+
+/** The line of a death dialog names the killer, or how a player died with none, and never shows an unfilled field. */
+static void check_death_captions(void) {
+    static MenuBuildDefinition *const dialogs[] = {&g_playerDeathDialogSlotFirst, &g_playerDeathDialogSlotSecond,
+                                                   &g_playerDeathDialogSlotThird, &g_playerDeathDialogSlotFourth};
+    static const char *const by_killer[] = {"Mangled by MO.",    "Fragged by MO.",   "Smacked by MO.", "MO obliterated you.",
+                                            "MO butchered you.", "MO crushed you.", "Pounded by MO."};
+    static const char *const by_arena[] = {"your other left.", "Oops...", "Bad move...", "Um... Watch your step?",
+                                           "Munch.",           "Oops...", "You were bested."};
+    static SharedPlayer killer;
+    static Shared_PlayerSettingsRecord record;
+    Test_Check(Com_Format((char *)record.name, sizeof record.name, "MO   "), "the text fits");
+    killer.record = &record;
+    for (size_t d = 0; d < sizeof dialogs / sizeof dialogs[0]; ++d) {
+        for (int variant = 0; variant < 7; ++variant) {
+            check_caption(dialogs[d], &killer, variant, by_killer[variant]);
+            check_caption(dialogs[d], NULL, variant, by_arena[variant]);
+            check_caption(dialogs[d], &s_player, variant, "You fragged yourself.");
+        }
+    }
+    /* A dialog over no player has no line, and the line of the death before is gone. */
+    MenuBuildState *menu = build(&g_playerDeathDialogSlotFirst);
+    menu->selectionPlayer = NULL;
+    run_to(menu, MENU_OPEN);
+    Test_Check(**(char *const *)menu->entries[DEATH_CAPTION].resource == '\0', "a dialog over no player says nothing");
 }
 
 /** The continue dialog: yes respawns the player, no gives the player up. */
@@ -225,6 +267,7 @@ int main(void) {
     check_death_dialog(&g_playerDeathDialogSlotSecond);
     check_death_dialog(&g_playerDeathDialogSlotThird);
     check_death_dialog(&g_playerDeathDialogSlotFourth);
+    check_death_captions();
     check_continue_dialog();
     check_wait_dialog();
     Test_Check(TestMatrix_EachRate(check_wait_rate, NULL) == 0, "every display rate ends the wait");

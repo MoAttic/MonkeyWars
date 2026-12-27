@@ -10,6 +10,7 @@ MenuListCallback Player_ConfigurePlayerMenuFlags;
 MenuEntryConfirmCallback Player_RespawnItemPlayer;
 int Player_ResumePlayerFromMenu(int unused, MenuBuildState *menu);
 MenuEntryDrawCallback Player_DrawPulsingMenuSprite;
+MenuEntryUpdateCallback Player_FormatPlayerPartnerStatus;
 s32 Player_SetNestedItemFlag(void *unused, MenuBuildState *menu);
 MenuHoldCallback Player_UpdatePlayerRespawnDelay;
 #endif

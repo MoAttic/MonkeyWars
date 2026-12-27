@@ -175,4 +175,6 @@ if(BUILD_TESTING)
     rw_discover_loose_tests()
     rw_discover_folder_tests()
     rw_discover_e2e()
+    # Last: it reads every test program declared above.
+    add_subdirectory(cmake/shared_units)
 endif()

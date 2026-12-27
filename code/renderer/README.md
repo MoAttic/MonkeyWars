@@ -60,8 +60,10 @@ solid parts, but never under a floor of light, and its outline shows in the tint
 - Matrices are column major. Depth is moved from GL clip to GPU clip in the pass.
 - Fog depth in linear mode is clip depth times one half plus one half. Vertex factor mode takes the vertex alpha.
 - The fog level (`r_fog`, set with `R_FogSetLevel`) starts Off. Every pass takes its fog from `R_FogResolve`. Off draws no
-  fog, On keeps the linear fog above, and Volumetric turns it into exponential fog in view distance that thins with
-  height. The fog colour and mix are never changed, so a screen or underwater tint stays whole.
+  fog, On draws linear fog, and Volumetric draws exponential fog in view distance that thins with height. Volumetric is
+  half full where the level's linear fog is half full. `R_FogResolve` never changes the fog colour or mix.
+- Both lighting modes follow `r_fog` (`Sys_GpuFogUniforms`). Under Authentic, On is the cartridge's fog above. Under the
+  level rig of Dynamic, the colour and the On range are those of the level's atmosphere, by view distance.
 - Viewport and scissor are in surface pixels.
 - Everything a pass points at lives until the next `R_FrameBegin`. A released model is freed then.
 - No edge or count is capped here. The GPU backend refuses what its device cannot make.

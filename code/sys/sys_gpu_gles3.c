@@ -944,7 +944,6 @@ static bool draw_held(const R_CommandList *commands) {
             } else if (pass_filter == R_TEXFILTER_POINT) {
                 sampler_filter = R_FILTER_NEAREST;
             }
-            const float fog_mode_flag = Sys_GpuMaterialFog(p_desc);
             const uint32_t shift_s = state.tile_shift_s, shift_t = state.tile_shift_t;
             const float scale_s = Sys_GpuTileScale(shift_s);
             const float scale_t = Sys_GpuTileScale(shift_t);
@@ -955,12 +954,12 @@ static bool draw_held(const R_CommandList *commands) {
             /* The material block, in the layout of the shared fragment body. */
             float uniforms[SYS_MATERIAL_FLOATS] = {state.alpha_cutoff,
                                   (float)state.alpha_compare,
-                                  p_desc->fog.near_plane,
-                                  p_desc->fog.far_plane,
-                                  p_desc->fog.color[0],
-                                  p_desc->fog.color[1],
-                                  p_desc->fog.color[2],
-                                  fog_mode_flag,
+                                  0.0f, /* 2 to 7: Sys_GpuFogUniforms */
+                                  0.0f,
+                                  0.0f,
+                                  0.0f,
+                                  0.0f,
+                                  0.0f,
                                   (float)state.combiner_mode,
                                   three_point,
                                   state.glyph_shadow_strength,
@@ -987,6 +986,7 @@ static bool draw_held(const R_CommandList *commands) {
                 uniforms[36 + k] = (float)state.combine[k];
             memcpy(uniforms + 52, state.tint_color, sizeof(state.tint_color));
             uniforms[55] = state.tint_amount;
+            Sys_GpuFogUniforms(uniforms, p_desc, light_set);
             if (light_set) {
                 Sys_GpuRigUniforms(uniforms, light_set, p_desc);
                 Sys_GpuOwnLightUniforms(uniforms, p_desc, material);

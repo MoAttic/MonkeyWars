@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "r_draw.h"
 #include "r_public.h"
+#include "r_rig.h"
 #include <math.h>
 #include <stdatomic.h>
 #include <stdint.h>
@@ -263,7 +264,11 @@ R_FogState R_FogResolve(const R_FogState *submitted) {
             fog.enabled = false;
     } else if (fog.mode == R_FOG_LINEAR_DEPTH) {
         fog.mode = R_FOG_VOLUMETRIC;
-        fog.near_plane = (float)R_FOG_VOLUMETRIC_DENSITY_PER_MILLION * 1e-6f;
+        /* Half fog where the level's linear fog is half. A draw outside a level with an atmosphere has the fixed density. */
+        float near_at = 0.0f, far_at = 0.0f;
+        fog.near_plane = R_RigFog(&near_at, &far_at) && far_at > near_at
+                             ? 2.0f * 0.69314718f / (near_at + far_at)
+                             : (float)R_FOG_VOLUMETRIC_DENSITY_PER_MILLION * 1e-6f;
         fog.far_plane = (float)R_FOG_VOLUMETRIC_FALLOFF_PER_MILLION * 1e-6f;
     }
     return fog;

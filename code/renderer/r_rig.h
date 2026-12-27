@@ -61,6 +61,8 @@ void R_RigSet(const R_Rig *rig);
 void R_RigClear(void);
 /* Copy the rig of the level on screen. False when it has none. */
 bool R_RigSnapshot(R_Rig *out);
+/* Copy the fog range of the level on screen. False when it has no rig. */
+bool R_RigFog(float *near_at, float *far_at);
 
 #ifdef __cplusplus
 }

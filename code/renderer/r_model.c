@@ -1311,8 +1311,6 @@ static void lights_fill(void) {
                (const float[3]){look->rim_direction.x, look->rim_direction.y, look->rim_direction.z},
                sizeof set->rig_rim_direction);
         /* The fog of the level stays that of its atmosphere. A level without one has none. */
-        set->rig_fog_near = 1.0e8f;
-        set->rig_fog_far = 2.0e8f;
         if (R_RigSnapshot(&rig)) {
             set->rig_fog_near = rig.fog_near;
             set->rig_fog_far = rig.fog_far;

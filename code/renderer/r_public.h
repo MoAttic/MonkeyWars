@@ -84,9 +84,10 @@ typedef enum {
     R_FOG_VERTEX_FACTOR = 1,
     R_FOG_VOLUMETRIC = 2
 } R_FogMode;
-/* The r_fog setting: Off draws no distance fog, On draws the cartridge's linear fog, Volumetric the smooth atmosphere. */
+/* The r_fog setting: Off draws no distance fog, On the linear fog, Volumetric the smooth atmosphere. */
 enum { R_FOG_LEVEL_OFF = 0, R_FOG_LEVEL_LINEAR = 1, R_FOG_LEVEL_VOLUMETRIC = 2 };
-/* Density per world unit of view distance and falloff per world unit of height the Volumetric level uses, in millionths. */
+/* Falloff per world unit of height of the Volumetric level, and its density per world unit of view distance for a draw
+ * outside a level with an atmosphere, in millionths. */
 enum { R_FOG_VOLUMETRIC_DENSITY_PER_MILLION = 450, R_FOG_VOLUMETRIC_FALLOFF_PER_MILLION = 1500 };
 typedef enum {
     R_CLEAR_NONE = 0,

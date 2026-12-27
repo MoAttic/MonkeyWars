@@ -41,12 +41,34 @@ static inline float Sys_GpuCameraFog(const R_Pass *pass) {
     return pass->fog.mode == R_FOG_VERTEX_FACTOR ? 1.0f : 0.0f;
 }
 
-static inline float Sys_GpuMaterialFog(const R_Pass *pass) {
-    if (!pass->fog.enabled)
-        return 0.0f;
-    if (pass->fog.mode == R_FOG_VOLUMETRIC)
-        return 3.0f;
-    return pass->fog.mode == R_FOG_VERTEX_FACTOR ? 2.0f : 1.0f;
+/**
+ * Writes the distance fog of one pass into the material block: parameters.zw, then the colour and the mode in fog_color.
+ * The r_fog level is in pass->fog already, so both lighting modes follow it. A pass under the level rig takes the fog of
+ * the level: its colour, and for On its near and far view distances. A level without an atmosphere has none.
+ * The modes are 0 none, 1 linear in depth, 2 vertex factor, 3 volumetric and 4 linear in view distance.
+ * @param out The block, SYS_MATERIAL_FLOATS floats.
+ * @param pass The pass.
+ * @param set Light set of the pass, or NULL when it is not lit.
+ */
+static inline void Sys_GpuFogUniforms(float *out, const R_Pass *pass, const R_LightSet *set) {
+    const bool rig = set && pass->rig;
+    float mode = 0.0f;
+    float near_at = pass->fog.near_plane, far_at = pass->fog.far_plane;
+    if (pass->fog.enabled && (!rig || set->rig_fog_far > set->rig_fog_near)) {
+        if (pass->fog.mode == R_FOG_VOLUMETRIC) {
+            mode = 3.0f;
+        } else if (rig) {
+            mode = 4.0f;
+            near_at = set->rig_fog_near;
+            far_at = set->rig_fog_far;
+        } else {
+            mode = pass->fog.mode == R_FOG_VERTEX_FACTOR ? 2.0f : 1.0f;
+        }
+    }
+    out[2] = near_at;
+    out[3] = far_at;
+    memcpy(out + 4, rig ? set->rig_fog_color : pass->fog.color, 3 * sizeof *out);
+    out[7] = mode;
 }
 
 /**
@@ -86,7 +108,6 @@ static inline void Sys_GpuRigUniforms(float *out, const R_LightSet *set, const R
     float *rig = out + SYS_MATERIAL_RIG;
     memcpy(rig, set->rig_sky, sizeof set->rig_sky);
     rig[3] = (float)set->rig_count;
-    memcpy(rig + 4, set->rig_fog_color, sizeof set->rig_fog_color);
     rig[7] = 0.0f;
     if (pass->rig) {
         if (pass->self_lit)
@@ -94,8 +115,6 @@ static inline void Sys_GpuRigUniforms(float *out, const R_LightSet *set, const R
         else
             rig[7] = pass->rig_inward ? -1.0f : 1.0f;
     }
-    rig[8] = set->rig_fog_near;
-    rig[9] = set->rig_fog_far;
     rig[10] = set->rig_bump ? 1.0f : 0.0f;
     rig[11] = set->body_sun && !pass->overlay ? 1.0f : 0.0f;
     memcpy(rig + 12, set->rig_ground, sizeof set->rig_ground);

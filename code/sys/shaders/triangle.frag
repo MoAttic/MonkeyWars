@@ -64,10 +64,8 @@ RW_UNIFORM_BLOCK(3, 0) Material {
     vec4 comb[4];     /* the legacy combiner selectors A B C D: cycle 0 colour, cycle 0 alpha, cycle 1 colour, cycle 1 alpha */
     vec4 tint;        /* rgb the tint colour, a the amount: a constant mix of the colour after the combiner */
     vec4 rig_sky;     /* rgb the level's light from above, w the number of level lights at the head of the light list */
-    vec4 rig_fog;     /* rgb the rig's fog colour, w 0 without the rig, 2 for a self lit surface, else the sign that turns
-                         the normal outward */
-    vec4 rig_range;   /* x and y the view distances where the rig's fog starts and is full, z bump maps, w the level keeps
-                         its baked light and its first light only lets bodies shade it */
+    vec4 rig_fog;     /* w 0 without the rig, 2 for a self lit surface, else the sign that turns the normal outward */
+    vec4 rig_range;   /* z bump maps, w the level keeps its baked light and its first light only lets bodies shade it */
     vec4 rig_ground;  /* rgb the level's light from below, w the ceiling of a lit surface */
     vec4 rig_tint;    /* rgb what is left of a sun in a shadow */
     vec4 rig_rim;     /* rgb the light on the outline of a body */
@@ -615,21 +613,12 @@ void main() {
     if (material.light_info.w > 0.5 && material.camera_pos.w < 0.5 && !rig)
         shaded.rgb = weapon_floor(shaded.rgb, tex.rgb);
 #endif
-    if (rig) {
-        /* The rig's atmosphere takes the place of the game's fog, by the view distance. */
-        float span = max(material.rig_range.y - material.rig_range.x, 1e-3);
-        float factor = clamp((vertex_fog - material.rig_range.x) / span, 0.0, 1.0);
-        if (material.extra.x > 1.5)
-            shaded.a *= 1.0 - factor;
-        else if (material.extra.x > 0.5)
-            shaded.rgb *= 1.0 - factor;
-        else
-            shaded.rgb = mix(shaded.rgb, material.rig_fog.rgb, factor);
-    } else if (material.fog_color.a > 0.5) {
+    /* One fog for both lighting modes. The host states the mode, the colour and the range (Sys_GpuFogUniforms). */
+    if (material.fog_color.a > 0.5) {
         float factor;
         vec3 fog_rgb = material.fog_color.rgb;
 #if RW_HAS_FULL
-        if (material.fog_color.a > 2.5) {
+        if (material.fog_color.a > 2.5 && material.fog_color.a < 3.5) {
             /* Volumetric: exponential in the view distance, thinner with height. parameters.z is the density per unit
              * of distance and parameters.w the falloff per unit of height. */
             float thickness = exp(-material.parameters.w * max(vertex_world.y, 0.0));
@@ -654,11 +643,13 @@ void main() {
             fog_rgb = clamp(fog_rgb + min(scatter, vec3(0.35)), 0.0, 1.0);
         } else
 #endif
-        if (material.fog_color.a > 1.5) {
+        if (material.fog_color.a > 1.5 && material.fog_color.a < 2.5) {
             factor = clamp(vertex_fog, 0.0, 1.0);
         } else {
+            /* Mode 4 runs by the view distance, mode 1 by the depth. */
+            float along = material.fog_color.a > 3.5 ? vertex_fog : vertex_depth;
             float span = max(material.parameters.w - material.parameters.z, 1e-6);
-            factor = clamp((vertex_depth - material.parameters.z) / span, 0.0, 1.0);
+            factor = clamp((along - material.parameters.z) / span, 0.0, 1.0);
         }
         if (material.extra.x > 1.5)
             shaded.a *= 1.0 - factor;

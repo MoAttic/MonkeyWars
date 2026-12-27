@@ -1,8 +1,12 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Verify the fog level: it starts Off, each level resolves a submitted fog as it should, a level outside the three is
- * refused, and the fog colour and mix, which carry the screen and underwater tints, are never changed. */
+ * refused, resolving never changes the fog colour and mix, and both lighting modes give the devices the fog of the level
+ * on screen for each of the three levels. */
 #include "renderer/r_public.h"
+#include "renderer/r_rig.h"
+#include "sys/sys_gpu_light.h"
 
+#include <math.h>
 #include <stdio.h>
 
 static int failures;
@@ -61,11 +65,69 @@ static void test_refuses_other_levels(void)
     R_FogSetLevel(R_FOG_LEVEL_OFF);
 }
 
+typedef struct Fog {
+    float near_at, far_at, color[3], mode;
+} Fog;
+
+/* What a device uploads for a pass that submitted the cartridge fog: rig is Dynamic lighting, else Authentic. */
+static Fog uploaded(bool rig, const R_LightSet *set) {
+    const R_FogState submitted = cartridge_fog();
+    const R_Pass pass = {.fog = R_FogResolve(&submitted), .lit = true, .rig = rig};
+    float out[SYS_MATERIAL_FLOATS] = {0};
+    Sys_GpuFogUniforms(out, &pass, set);
+    return (Fog){out[2], out[3], {out[4], out[5], out[6]}, out[7]};
+}
+
+static bool close_to(float a, float b) { return fabsf(a - b) <= 1e-6f * fabsf(b); }
+
+static void test_both_lightings_follow_the_level(void)
+{
+    static const R_Rig levels[] = {{.fog_color = {0.5f, 0.6f, 0.7f}, .fog_near = 500, .fog_far = 3000},
+                                   {.fog_color = {0.9f, 0.3f, 0.1f}, .fog_near = 1950, .fog_far = 9850}};
+    const R_FogState cartridge = cartridge_fog();
+    for (size_t i = 0; i < sizeof levels / sizeof *levels; ++i) {
+        const R_Rig *level = &levels[i];
+        R_RigSet(level);
+        const R_LightSet set = {.rig_fog_color = {level->fog_color[0], level->fog_color[1], level->fog_color[2]},
+                                .rig_fog_near = level->fog_near,
+                                .rig_fog_far = level->fog_far};
+        const float density = 2.0f * 0.69314718f / (level->fog_near + level->fog_far);
+
+        CHECK(R_FogSetLevel(R_FOG_LEVEL_OFF));
+        CHECK(uploaded(false, &set).mode == 0.0f);
+        CHECK(uploaded(true, &set).mode == 0.0f);
+
+        CHECK(R_FogSetLevel(R_FOG_LEVEL_LINEAR));
+        const Fog authentic = uploaded(false, &set), dynamic = uploaded(true, &set);
+        CHECK(authentic.mode == 1.0f && authentic.near_at == cartridge.near_plane && authentic.far_at == cartridge.far_plane);
+        CHECK(authentic.color[2] == cartridge.color[2]);
+        CHECK(dynamic.mode == 4.0f && dynamic.near_at == level->fog_near && dynamic.far_at == level->fog_far);
+        CHECK(dynamic.color[0] == level->fog_color[0] && dynamic.color[2] == level->fog_color[2]);
+
+        CHECK(R_FogSetLevel(R_FOG_LEVEL_VOLUMETRIC));
+        for (int rig = 0; rig < 2; ++rig) {
+            const Fog smooth = uploaded(rig != 0, &set);
+            CHECK(smooth.mode == 3.0f && close_to(smooth.near_at, density));
+            CHECK(smooth.color[2] == (rig ? level->fog_color[2] : cartridge.color[2]));
+        }
+    }
+
+    /* A level without an atmosphere has no fog under its rig. */
+    const R_LightSet bare = {0};
+    R_RigClear();
+    for (int level = R_FOG_LEVEL_OFF; level <= R_FOG_LEVEL_VOLUMETRIC; ++level) {
+        CHECK(R_FogSetLevel(level));
+        CHECK(uploaded(true, &bare).mode == 0.0f);
+    }
+    R_FogSetLevel(R_FOG_LEVEL_OFF);
+}
+
 int main(void)
 {
     test_starts_off();
     test_levels();
     test_refuses_other_levels();
+    test_both_lightings_follow_the_level();
     if (failures) {
         (void)fprintf(stderr, "test_r_fog: %d failure(s)\n", failures);
         return 1;

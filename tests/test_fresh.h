@@ -21,13 +21,19 @@ static inline void Test_FreshWrite(const char *path, const void *bytes, size_t s
         Test_FreshFail("the result is written", path);
 }
 
+/** Reads the result of another process, exactly size bytes, and keeps it for another check. */
+static inline void Test_FreshPeek(const char *path, void *bytes, size_t size) {
+    FILE *file = fopen(path, "rb");
+    if (!file || fread(bytes, 1, size, file) != size || fgetc(file) != EOF || fclose(file) != 0)
+        Test_FreshFail("the result of the other process reads", path);
+}
+
 /** Takes the result of another process: exactly size bytes, and the file is gone after, so no later
  * check reads it. */
 static inline void Test_FreshRead(const char *path, void *bytes, size_t size) {
-    FILE *file = fopen(path, "rb");
-    if (!file || fread(bytes, 1, size, file) != size || fgetc(file) != EOF || fclose(file) != 0 ||
-        remove(path) != 0)
-        Test_FreshFail("the result of the other process reads", path);
+    Test_FreshPeek(path, bytes, size);
+    if (remove(path) != 0)
+        Test_FreshFail("the result of the other process is taken", path);
 }
 
 #endif

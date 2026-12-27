@@ -386,6 +386,7 @@ void Player_ResetRespawnedPlayer(SharedPlayer *player) {
     player->marker = 0;
     player->glowDuration = 0;
     player->pendingTime = 0;
+    player->timeScaleCountdown = 0;
     player->held = 0;
     player->toggleState = 0;
     if (IsModeThirteen() != 0 && g_gameSettings.local == 0 && g_gameLoopFrameCount > 10 && (u32)player->runType < DIALOG_GROUPS) {

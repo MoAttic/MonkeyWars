@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Player_ResetRespawnedPlayer reads two small tables by fields of the player: the local profile of its index and the
- * dialog group of its run type. An index or type past a table reads neither. The real unit runs. */
+ * dialog group of its run type. An index or type past a table reads neither. A new life also starts with no slow time
+ * left, so the next cast lasts its own time only. The real unit runs. */
 #include "COMMON/GAMEPLAY_SETTINGS.H"
 #include "COMMON/PLAYER_POOL_AND_INODE_CACHE_VIEWS.H"
 #include "COMMON/SHARED_GAMESLOT.H"
@@ -55,6 +56,10 @@ int main(void)
     player.runType = -1;
     Player_ResetRespawnedPlayer(&player);
     Test_Check(player.health == 25600 && sounds == 1, "nor do negative ones");
+
+    player.timeScaleCountdown = 150.0f;
+    Player_ResetRespawnedPlayer(&player);
+    Test_Check(player.timeScaleCountdown == 0.0f, "a new life keeps no slow time of the last one");
     puts("player_respawn: ok");
     return 0;
 }

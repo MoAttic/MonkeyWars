@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module Prepack screen: the full window screen shown before a game pack exists. It tells the player that game data
- * is missing, damaged or newer, or that the game could not start, and it offers one or two buttons. Every pixel is
+ * @module Prepack screen: the full window screen shown before a game pack exists. It asks the player to install the game,
+ * or tells that game data is damaged or newer or that the game could not start, and it offers one or two buttons. All text
+ * is left aligned. Every pixel is
  * drawn at the native size of the window with the built in MoTech signed distance field font, so text stays sharp at
  * 1080p and 4K. Keyboard, mouse and gamepad all work. The frame renderer and the input mapping are plain functions
  * with no window, so tests run them directly.
@@ -21,18 +22,22 @@
 extern "C" {
 #endif
 
-/** The text of one screen. Every string is printable ASCII (see Sys_PrepackAscii) and the strings may be null except title.
- * With rom_loader set the screen is MoTech's terminal ROM loader, which reads only notice, detail and hint. */
+/** The text of one screen. Every string is printable ASCII (see Sys_PrepackAscii) and the strings may be null except
+ * primary, and title on a card. With install set the
+ * screen is the install screen: title, body, the button, then list_title over two columns whose lines pair up, detail and
+ * aside, then notice. */
 typedef struct SysPrepackScreen {
     const char *title;     /* one heading line, wrapped when the window is narrow */
     const char *body;      /* the explanation, a newline starts a new paragraph */
     const char *detail;    /* a path or command shown below the body in a quieter tone */
+    const char *list_title; /* install screen: the heading of its two columns */
+    const char *aside;      /* install screen: the second column, a line for each line of detail */
     const char *notice;    /* a warning line, such as why a ROM was rejected */
     const char *primary;   /* label of the first button, required */
     const char *secondary; /* label of the second button, null for a single button screen */
     const char *hint;      /* the line of input hints under the buttons */
     bool error;            /* true tints the accent rule ember instead of gold */
-    bool rom_loader;       /* true draws the terminal ROM loader: the whole window selects, detail is the drop folder */
+    bool install;          /* true draws the install screen on a flat dark ground: no title, rule or ornament */
 } SysPrepackScreen;
 
 /** A pixel rectangle. */
@@ -53,7 +58,6 @@ typedef struct SysPrepackInput {
     int focus;          /* the button the keyboard or gamepad would activate */
     int hover;          /* the button under the cursor, -1 for none */
     bool axis_latched;  /* a stick push already moved the focus */
-    bool cursor_hidden; /* the ROM loader cursor is in the dark half of its blink */
 } SysPrepackInput;
 
 /** What an event asks for. */

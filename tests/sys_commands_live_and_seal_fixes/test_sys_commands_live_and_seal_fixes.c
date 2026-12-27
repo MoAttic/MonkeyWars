@@ -3,6 +3,7 @@
  * SDL is faked over
  * --wrap while `faking` is set, so the screens run with no window, gamepad or dialog. */
 #include "motech/status.h"
+#include "packaging/native/inst.h"
 #include "sys/sys_boot_font.h"
 #include "sys/sys_commands.h"
 #include "sys/sys_crash.h"
@@ -288,11 +289,12 @@ static void first_run_and_dialogs(void) {
     Sys_DialogsRefuse(true);
     check(!Sys_PickRomDialog(out, sizeof out), "refused dialogs stay closed");
     Sys_DialogsRefuse(false);
-    check(!Sys_FirstRunPromptRom(nullptr, nullptr, nullptr, nullptr), "no import call");
+    static const InstDump dumps[] = {{.label = "USA v1.1", .cart = "NRWE", .supported = true}};
+    check(!Sys_FirstRunPromptRom(dumps, 1, nullptr, nullptr, nullptr), "no import call");
     script_start(64, 64);
     script(key(SDLK_RETURN), 64, 64);
     script(key(SDLK_ESCAPE), 64, 64);
-    check(!Sys_FirstRunPromptRom("/home/\x01\xff", "bad\x02", import_refuses, nullptr) &&
+    check(!Sys_FirstRunPromptRom(dumps, 1, "bad\x02", import_refuses, nullptr) &&
               import_calls == 1,
           "a refused rom returns to the screen and cancel leaves the first run");
     faking = false;

@@ -145,7 +145,8 @@ function(rage_define_slices sdl_target)
         target_include_directories(rw_renderer SYSTEM PRIVATE "${sdl3_SOURCE_DIR}/src/video/khronos")
     endif()
     add_dependencies(rw_renderer rage_shaders)
-    target_include_directories(rw_sys PRIVATE "${CMAKE_BINARY_DIR}/generated")
+    # The install screen reads the dump table of the installer (packaging/native/inst.h), named from the project root.
+    target_include_directories(rw_sys PRIVATE "${CMAKE_BINARY_DIR}/generated" "${PROJECT_SOURCE_DIR}")
     add_dependencies(rw_sys rage_shaders)
     # The overlay table that cmake/overlays.cmake wrote.
     target_include_directories(rw_assets PRIVATE "${CMAKE_BINARY_DIR}/generated")

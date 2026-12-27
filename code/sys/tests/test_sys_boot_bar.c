@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The one boot bar (sys/sys_boot_bar.h): the geometry of the bar and the percentage above it, the percentage centred on the
- * bar and the stage text centred on the screen at every size of the test matrix, and the stages of the start that fill the
- * one bar from 0 to 100 percent and end with Preparing Shaders. */
+/* The loading screen (sys/sys_boot_bar.h): the log of one line for each step with its percentage or DONE, its lines left
+ * aligned above the one bar at every size of the test matrix, the punctuation of a top aligned font, and the stages of the
+ * start that fill the bar from 0 to 100 percent and end with Preparing Shaders. */
 #include "sys/sys_boot_bar.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -95,7 +95,7 @@ static void check_plan(void) {
         }
     check(last == 1.0f, "the bar ends full after Preparing Shaders");
     check(strcmp(sys_boot_stage_label(SYS_BOOT_STAGE_SHADERS), "PREPARING SHADERS") == 0, "the last stage is Preparing Shaders");
-    check(strcmp(sys_boot_stage_label(SYS_BOOT_STAGE_UNPACK), "UNPACKING ROM PACKS") == 0, "the unpack stage names the packs");
+    check(strcmp(sys_boot_stage_label(SYS_BOOT_STAGE_UNPACK), "EXTRACTING") == 0, "the unpack stage extracts");
     check(strcmp(sys_boot_stage_label(SYS_BOOT_STAGE_VERIFY), "VERIFYING ROM PACKS") == 0, "the first stage verifies the packs");
     check(strcmp(sys_boot_stage_label(SYS_BOOT_STAGE_ASSETS), "LOADING GAME ASSETS") == 0, "the assets stage is named");
     check(sys_boot_stage_label(SYS_BOOT_STAGE_COUNT) == nullptr, "a stage past the last has no name");
@@ -103,69 +103,119 @@ static void check_plan(void) {
     check(sys_boot_fraction(&plan, (SysBootStage)9, 0.5f) == 0.0f, "no stage is the start");
 }
 
-/* The percentage sits above the bar, centred on it, as tall as the stage text in whole multiples of the font's rows and
- * over its own black patch, and the stage text is centred on the target, at every size of the matrix and every percent. */
+static bool line_is(const SysBootLog *log, uint32_t i, const char *name, const char *state, SysBootStep step) {
+    return i < log->count && !strcmp(log->line[i].name, name) && !strcmp(log->line[i].state, state) &&
+           log->line[i].step == step;
+}
+
+static void check_log(void) {
+    const SysBootPlan plan = sys_boot_plan(true);
+    SysBootLog log;
+    sys_boot_log(&plan, 0.0f, nullptr, &log);
+    check(log.count == 4 && line_is(&log, 0, "VERIFYING ROM PACKS", "0%", SYS_BOOT_STEP_RUNNING) &&
+              line_is(&log, 1, "EXTRACTING ROM", "PENDING", SYS_BOOT_STEP_PENDING),
+          "every step is listed from the start");
+    sys_boot_log(&plan, sys_boot_fraction(&plan, SYS_BOOT_STAGE_UNPACK, 0.455f), "NUS-NRWE-USA", &log);
+    check(line_is(&log, 0, "VERIFYING NUS-NRWE-USA", "DONE", SYS_BOOT_STEP_DONE) &&
+              line_is(&log, 1, "EXTRACTING NUS-NRWE-USA", "45%", SYS_BOOT_STEP_RUNNING) &&
+              line_is(&log, 3, "PREPARING SHADERS", "PENDING", SYS_BOOT_STEP_PENDING),
+          "a step past is done, the running one has its own percentage");
+    sys_boot_log(&plan, 1.0f, "NUS-NRWD-NOE", &log);
+    for (uint32_t i = 0; i < log.count; ++i)
+        check(log.line[i].step == SYS_BOOT_STEP_DONE, "a full bar has every step done");
+    sys_boot_log_add(&log, SYS_BOOT_HOLD_PROMPT, "", SYS_BOOT_STEP_RUNNING);
+    sys_boot_log_add(&log, "ONE TOO MANY", "", SYS_BOOT_STEP_RUNNING);
+    check(log.count == SYS_BOOT_LOG_LINES && line_is(&log, 4, "PRESS ANY BUTTON", "", SYS_BOOT_STEP_RUNNING),
+          "a full log takes no more");
+    const SysBootPlan installed = sys_boot_plan(false);
+    sys_boot_log(&installed, 1.0f, nullptr, &log);
+    check(log.count == 3, "a start with installed packs has no extract line");
+    sys_boot_log(nullptr, 0.5f, nullptr, &log);
+    check(log.count == 0, "no plan has no lines");
+    uint8_t done[3], pending[3];
+    sys_boot_color(SYS_BOOT_STEP_DONE, true, done);
+    sys_boot_color(SYS_BOOT_STEP_PENDING, false, pending);
+    check(done[0] == 232 && done[2] == 44 && pending[0] == 128, "done is gold and a step to come is dim");
+}
+
+/* A font whose period, comma and hyphen sit at the top of their cell stands the first two on the foot of the capitals and
+ * the hyphen at their middle. A font that places them keeps them. */
+static void check_punctuation(const SysBootFont *placed) {
+    check(sys_boot_punctuation_rows(placed, '.') == 0.0f, "a glyph on the capitals' own rows stays");
+    SysBootFont font = *placed;
+    const char marks[] = {'.', ',', '-'};
+    for (size_t i = 0; i < sizeof marks; ++i) {
+        font.ink_top[marks[i] - 32] = 2;
+        font.ink_bottom[marks[i] - 32] = 4;
+    }
+    check(sys_boot_punctuation_rows(&font, '.') == 4.0f && sys_boot_punctuation_rows(&font, ',') == 4.0f,
+          "a period and a comma drop to the foot");
+    check(sys_boot_punctuation_rows(&font, '-') == 2.0f, "a hyphen drops to the middle");
+    check(sys_boot_punctuation_rows(&font, 'A') == 0.0f, "a letter stays");
+    font.ink_top['.' - 32] = 6;
+    font.ink_bottom['.' - 32] = 8;
+    check(sys_boot_punctuation_rows(&font, '.') == 0.0f, "a placed period stays");
+}
+
+/* The lines are left aligned with the bar, one under the other above it, of one size, each over a black patch that covers
+ * it, and each keeps its place as later ones appear. */
 static int check_size(const TestMatrixSize *size, void *user) {
     const SysBootFont *font = user;
     const uint32_t w = size->width, h = size->height;
     const SysBarRect track = sys_progress_boot_track(w, h);
-    for (int percent = 0; percent <= 100; percent += (percent < 10 || percent > 95) ? 1 : 9) {
-        SysBootScene scene;
-        const float fraction = percent == 100 ? 1.0f : ((float)percent + 0.25f) / 100.0f;
-        check(sys_boot_scene(font, w, h, fraction, sys_boot_stage_label(SYS_BOOT_STAGE_SHADERS), &scene), size->label);
-        check(scene.percent == percent, "the scene carries the percent");
-        char expected[8];
-        (void)snprintf(expected, sizeof expected, "%d%%", percent);
-        check(strcmp(scene.percent_text, expected) == 0, "the percent text is NN%");
+    const SysBootPlan plan = sys_boot_plan(true);
+    float first_top = -1.0f;
+    for (int percent = 0; percent <= 100; percent += 5) {
+        SysBootLog log;
+        sys_boot_log(&plan, (float)percent / 100.0f, "NUS-NRWE-USA", &log);
+        static SysBootScene scene;
+        check(sys_boot_scene(font, w, h, &log, &scene), size->label);
         check(scene.bar.track.x == track.x && scene.bar.track.width == track.width, "the bar is the boot track");
-        check(scene.has_percent && scene.has_stage, "both texts are laid out");
-        const SysBootText *p = &scene.percent_glyphs;
-        check(p->count == strlen(expected), "one glyph for each character of the percent");
-        const float cx = (float)track.x + (float)track.width * 0.5f;
-        check(absf((p->left + p->right) * 0.5f - cx) <= 0.51f, "the percent is centred across the bar");
-        const float tall = p->bottom - p->top, multiple = tall / 6.0f; /* the test font inks 6 rows */
-        check(multiple >= 1.0f && absf(multiple - roundf(multiple)) < 1e-3f, "the percent is a whole multiple of its rows");
-        check(tall >= (float)h * 0.03f - 3.0f, "the percent is as tall as the stage text");
-        check(p->top >= 0.0f && p->bottom < (float)track.y, "the percent stands above the bar");
-        const SysBarRect patch = scene.percent_patch;
-        const float shadow = R_TextShadowOffset((float)h);
-        check((float)patch.x <= p->left && (float)patch.y <= p->top, "the patch starts before the percent");
-        check((float)patch.x + (float)patch.width >= p->right + shadow &&
-                  (float)patch.y + (float)patch.height >= p->bottom + shadow,
-              "the patch covers the percent and its shadow");
-        check(patch.y + (int32_t)patch.height <= track.y, "the patch leaves the bar whole");
-        float previous = p->left;
-        for (uint32_t g = 0; g < p->count; ++g) {
-            check(p->glyphs[g].x >= previous - 0.01f, "the glyphs follow each other left to right");
-            check(p->glyphs[g].u1 > p->glyphs[g].u0 && p->glyphs[g].v1 > p->glyphs[g].v0, "each glyph shows a part of the atlas");
-            previous = p->glyphs[g].x;
+        check(scene.count == log.count || scene.count == 0, "every line or, with no room, none");
+        float below = 0.0f;
+        for (uint32_t i = 0; i < scene.count; ++i) {
+            const SysBootText *name = &scene.rows[i].name, *state = &scene.rows[i].state;
+            check(absf(name->left - (float)track.x) <= 0.01f, "a line starts at the left edge of the bar");
+            check(state->left > name->right && state->right <= (float)w - (float)track.x + 0.51f,
+                  "the state stands in its column inside the margin");
+            check(name->top >= below && name->bottom <= (float)scene.percent_patch.y + 1.0f,
+                  "a line is under the one before and above the percent");
+            const SysBarRect patch = scene.rows[i].patch;
+            check((float)patch.x <= name->left && (float)patch.y <= name->top &&
+                      (float)patch.x + (float)patch.width >= state->right &&
+                      (float)patch.y + (float)patch.height >= name->bottom,
+                  "the patch covers the line");
+            below = name->bottom;
         }
-        const SysBootText *s = &scene.stage_glyphs;
-        check(absf((s->left + s->right) * 0.5f - (float)w * 0.5f) <= 0.51f, "the stage is centred across the screen");
-        check(absf((s->top + s->bottom) * 0.5f - (float)h * 0.5f) <= 0.51f, "the stage is centred down the screen");
-        check(s->left >= 0.0f && s->right <= (float)w, "the stage stays on the screen");
-        check(s->bottom <= (float)patch.y || size->height < 100, "the stage does not run into the percent");
+        if (scene.count) {
+            check(absf(scene.percent.left - (float)track.x) <= 0.01f && scene.percent.bottom <= (float)track.y,
+                  "the percent stands above the left end of the bar");
+            if (first_top < 0.0f)
+                first_top = scene.rows[0].name.top;
+            check(absf(scene.rows[0].name.top - first_top) <= 1.0f, "a line keeps its place");
+        }
     }
     return 0;
 }
 
 static void check_scene_edges(const SysBootFont *font) {
-    SysBootScene scene;
-    check(!sys_boot_scene(nullptr, 1920, 1080, 0.5f, nullptr, &scene), "no font is refused");
-    check(!sys_boot_scene(font, 0, 1080, 0.5f, nullptr, &scene), "an empty target is refused");
-    check(sys_boot_scene(font, 1920, 1080, 0.5f, nullptr, &scene) && !scene.has_stage && scene.has_percent,
-          "no stage text draws the percent alone");
-    check(!sys_boot_scene(font, 1920, 1080, 0.5f, "\xC3\xA9", &scene), "a character outside the atlas is refused");
-    check(!sys_boot_scene(font, 1920, 1080, 0.5f, "", &scene), "an empty stage text is refused");
-    /* a stage text wider than the screen shrinks to fit */
-    sys_boot_scene(font, 419, 1999, 0.5f, "PREPARING SHADERS AND LOADING ALL THE GAME ASSETS NOW", &scene);
-    check(scene.has_stage && scene.stage_glyphs.left >= 0.0f && scene.stage_glyphs.right <= 419.0f,
-          "a long stage text shrinks to the screen");
-    /* the bar fills by the fraction */
-    sys_boot_scene(font, 1920, 1080, 0.0f, nullptr, &scene);
-    check(scene.bar.fill.width == 0 && scene.percent == 0, "0 percent is an empty fill");
-    sys_boot_scene(font, 1920, 1080, 1.0f, nullptr, &scene);
-    check(scene.bar.fill.width == scene.bar.track.width - 2u * (scene.bar.fill.x - scene.bar.track.x) && scene.percent == 100,
+    static SysBootScene scene;
+    SysBootLog log = {.fraction = 0.5f};
+    check(!sys_boot_scene(nullptr, 1920, 1080, &log, &scene), "no font is refused");
+    check(!sys_boot_scene(font, 0, 1080, &log, &scene), "an empty target is refused");
+    check(!sys_boot_scene(font, 1920, 1080, nullptr, &scene), "no log is refused");
+    check(sys_boot_scene(font, 1920, 1080, &log, &scene) && scene.count == 0, "an empty log draws the bar alone");
+    sys_boot_log_add(&log, "\xC3\xA9", "", SYS_BOOT_STEP_RUNNING);
+    check(!sys_boot_scene(font, 1920, 1080, &log, &scene), "a character outside the atlas is refused");
+    log.count = 0;
+    sys_boot_log_add(&log, "PREPARING SHADERS AND LOADING ALL THE GAME ASSETS NOW", "", SYS_BOOT_STEP_RUNNING);
+    check(sys_boot_scene(font, 419, 1999, &log, &scene) && scene.count == 1 && scene.rows[0].name.right <= 419.0f,
+          "a long line shrinks to the screen");
+    log.fraction = 0.0f;
+    check(sys_boot_scene(font, 1920, 1080, &log, &scene) && scene.bar.fill.width == 0, "0 percent is an empty fill");
+    log.fraction = 1.0f;
+    check(sys_boot_scene(font, 1920, 1080, &log, &scene) &&
+              scene.bar.fill.width == scene.bar.track.width - 2u * (scene.bar.fill.x - scene.bar.track.x),
           "100 percent is a full fill");
 }
 
@@ -175,6 +225,8 @@ int main(void) {
     check_font_rules(&font);
     check_percent();
     check_plan();
+    check_log();
+    check_punctuation(&font);
     (void)TestMatrix_EachSize(check_size, &font);
     check_scene_edges(&font);
     if (failures)

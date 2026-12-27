@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The prepack screen (sys/sys_prepack.h) with no window: the same frame twice at odd sizes, the sizes and text it
- * refuses, the hit areas of a very large frame and the calls with nothing to work on. */
+/* The prepack screen (sys/sys_prepack.h) with no window: the same frame twice at odd sizes, the install screen left
+ * aligned on its flat ground, the sizes and text it refuses, the hit areas of a very large frame and the calls with nothing to work on. */
 #include "sys/sys_prepack.h"
 #include "test_check.h"
 
@@ -32,7 +32,51 @@ static void draws_the_same(uint32_t width, uint32_t height) {
     free(second);
 }
 
+/* Every row of text and the button of the install screen start at the left margin. */
+static void install_is_left_aligned(void) {
+    enum { W = 1920, H = 1080, MARGIN = 96 };
+    static const SysPrepackScreen install = {
+        .install = true,
+        .title = "Turok: Rage Wars",
+        .body = "Select your ROM file to install and play.",
+        .list_title = "Supported versions",
+        .detail = "NUS-NRWE-USA\nNUS-NRWP-EUR",
+        .aside = "v1.1\nEurope",
+        .primary = "Click to install Rage Wars",
+    };
+    uint8_t *rgba = malloc((size_t)W * H * 4u);
+    Test_Check(rgba != nullptr, "the frame");
+    const SysPrepackInput input = {.focus = 0, .hover = -1};
+    SysPrepackFrame frame;
+    char error[128];
+    Test_Check(Sys_PrepackRender(rgba, W, H, &install, &input, &frame, error, sizeof error), "the install screen draws");
+    Test_Check(frame.button_count == 1 && frame.button[0].x == MARGIN && frame.glyphs_drawn == frame.glyphs_expected,
+               "one button at the margin and every glyph");
+    /* Each run of inked pixel rows is one line: its leftmost ink, a descender or a dot aside, is at the margin. */
+    int rows = 0, left = W;
+    for (int y = 0; y <= H; ++y) {
+        int first = W;
+        if (y < H && (y < frame.button[0].y || y >= frame.button[0].y + frame.button[0].h))
+            for (int x = W - 1; x >= 0; --x)
+                if (rgba[((size_t)y * W + (size_t)x) * 4u] > 120) {
+                    Test_Check(x < W / 2 + 200, "text is not centred");
+                    first = x;
+                }
+        if (first < W) {
+            left = first < left ? first : left;
+        } else if (left < W) {
+            Test_Check(left >= MARGIN - 2 && left < MARGIN + 12, "a line starts at the margin");
+            ++rows;
+            left = W;
+        }
+    }
+    Test_Check(rows >= 5, "one line each");
+    Test_Check(rgba[0] == 20 && rgba[((size_t)W * H - 1u) * 4u] == 20, "a flat ground with no ornament");
+    free(rgba);
+}
+
 int main(void) {
+    install_is_left_aligned();
     draws_the_same(1337, 777);
     draws_the_same(419, 1999);
 

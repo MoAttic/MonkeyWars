@@ -35,7 +35,7 @@ static void init_failures(void) {
     Sys_GetLastError(error, sizeof error);
     CHECK(strstr(error, "render without GPU device"));
     CHECK(
-        Sys_VideoDrawLoadingBar(0.5f, NULL)); /* nothing to draw on, and nothing to stop a start */
+        harness_loading(0.5f)); /* nothing to draw on, and nothing to stop a start */
     Sys_VideoShutdown();
     CHECK(!Sys_Window());
 
@@ -77,7 +77,7 @@ static void startup_task_and_dummy_driver(void) {
     CHECK(!draw_scene(0));
     CHECK(!Sys_Present() && !Sys_ArmCapture() && !Sys_CapturePending());
     CHECK(!Sys_PrewarmPipelines());
-    CHECK(Sys_VideoDrawLoadingBar(0.5f, NULL));
+    CHECK(harness_loading(0.5f));
     CHECK(!Sys_SetFramesInFlight(2));
     CHECK(!Sys_SetMsaa(4) && Sys_SetMsaa(1));
     char error[128];
@@ -150,7 +150,7 @@ static void size_limits(void) {
     harness_fail.window_size = true;
     CHECK(!Sys_VideoTargetNow(error, sizeof error));
     CHECK(strstr(error, "the window has no size"));
-    CHECK(!Sys_VideoDrawLoadingBar(0.5f, NULL));
+    CHECK(!harness_loading(0.5f));
     Sys_VideoShutdown();
 }
 

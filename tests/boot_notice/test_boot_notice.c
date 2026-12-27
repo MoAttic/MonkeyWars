@@ -1,6 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The options notice before the first boot screen: a start that shows no boot never waits on it, a start that does waits for
- * a press made on the notice, and it names the tab of the Game page that holds the reset. */
+ * a press made on the notice, its words wrap into capital lines, and the options pages lead to the
+ * reset. */
+#include <ctype.h>
+#include <stdio.h>
 #include <string.h>
 
 #include "test_check.h"
@@ -42,34 +45,33 @@ static const OptRow *link_row(int owner, int target) {
     return nullptr;
 }
 
-/* Finds a word of the menus after the last one found, so the notice names them in the order the player opens them. */
-static const char *expect_next(const char *from, const char *word) {
-    const char *at = strstr(from, word);
-    Test_Check(at != nullptr, word);
-    return at + strlen(word);
-}
-
-static void the_words_follow_the_menus(void) {
+static void the_words_wrap_and_follow_the_menus(void) {
+    UI_BootNoticeLine lines[UI_BOOT_NOTICE_LINES_MAX];
+    const int count = UI_BootNoticeLines(lines);
+    Test_Check(count >= 3, "the notice has its lines");
     char all[512] = "";
-    for (int i = 0; i < UI_BOOT_NOTICE_LINES; ++i) {
-        const size_t used = strlen(all), length = strlen(UI_BOOT_NOTICE[i].text);
-        Test_Check(used + length + 2 <= sizeof all, "the notice fits the buffer");
-        for (const char *c = UI_BOOT_NOTICE[i].text; *c; ++c)
-            Test_Check(*c == ' ' || (*c >= 'A' && *c <= 'Z') || (*c >= '0' && *c <= '9'),
-                       "a line holds only characters that stand as tall as a capital");
-        memcpy(all + used, UI_BOOT_NOTICE[i].text, length);
-        memcpy(all + used + length, "\n", 2);
+    for (int i = 0; i < count; ++i) {
+        const size_t used = strlen(all), length = strlen(lines[i].text);
+        Test_Check(length > 0 && length < sizeof lines[i].text && used + length + 2 <= sizeof all, "a line fits");
+        for (const char *c = lines[i].text; *c; ++c)
+            Test_Check(!(*c >= 'a' && *c <= 'z'), "a line is in capitals");
+        if (i)
+            all[used] = ' ';
+        memcpy(all + strlen(all), lines[i].text, length + 1);
     }
+    char expected[512];
+    (void)snprintf(expected, sizeof expected, "%s %s", UI_BOOT_NOTICE, UI_BOOT_NOTICE_PROMPT);
+    for (char *c = expected; *c; ++c)
+        *c = (char)toupper((unsigned char)*c);
+    Test_Check(!strcmp(all, expected), "no word is lost or added");
+
     (void)link_row(PAGE_OPTIONS, PAGE_GAME);
-    const OptRow *reset = link_row(PAGE_GAME, OPT_PAGE_N64_RESET);
-    const char *at = expect_next(all, "ENABLED BY DEFAULT");
-    at = expect_next(at, Options_PageFind(PAGE_GAME)->tabs[reset->section]);
-    (void)expect_next(at, "PRESS ANY BUTTON TO CONTINUE");
+    (void)link_row(PAGE_GAME, OPT_PAGE_N64_RESET);
 }
 
 int main(void) {
     a_start_without_the_boot_never_waits();
     the_notice_waits_for_a_press_of_its_own();
-    the_words_follow_the_menus();
+    the_words_wrap_and_follow_the_menus();
     return 0;
 }

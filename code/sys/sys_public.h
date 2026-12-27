@@ -153,17 +153,21 @@ bool Sys_PrewarmPipelines(void);
  * launch-time ROM inbox unpacking and first-run ROM selection to share the unified startup loading bar. */
 typedef bool (*Sys_StartupTaskFn)(void *ctx);
 void Sys_VideoSetStartupTask(Sys_StartupTaskFn fn, void *ctx);
-/* Sets the part of the one boot bar [start_fraction, end_fraction] that Sys_PrewarmPipelines fills as the last stage
- * (default 0..1). */
-void Sys_VideoSetPrewarmRange(float start_fraction, float end_fraction);
-/* Binds the font the boot bar sets its percentage and stage text in (sys_boot_font.h). The font stays borrowed and
+/* Sets the steps of this start and the name of the ROM it extracted, "" for none, so the shader prewarm fills the last
+ * step of the one bar under the lines of the steps before it. With none set the prewarm is the whole bar. */
+struct SysBootPlan;
+void Sys_VideoSetBootSteps(const struct SysBootPlan *plan, const char *rom);
+/* The next window opens windowed, whatever mode it asks for. The install screen holds it so that the file picker never
+ * takes the player out of fullscreen. The saved display is applied once the window is open. */
+void Sys_VideoHoldWindowed(void);
+/* Binds the font the loading screen sets its log in (sys_boot_font.h). The font stays borrowed and
  * must outlive the start. Nullptr unbinds it, and the bar then draws without text. */
 struct SysBootFont;
 void Sys_VideoSetBootFont(const struct SysBootFont *font);
-/* Draws one frame of the one boot loading bar on black at fraction in [0, 1], with the percentage above the bar and `stage`
- * (what the start is doing, in capitals) at the middle of the screen, and pumps SDL events. A stage of nullptr draws no
- * stage text. False when the font cannot set the text. Safe no-op returning true in headless or dummy video mode. */
-bool Sys_VideoDrawLoadingBar(float fraction, const char *stage);
+/* Draws one frame of the loading screen on black, the one bar and the log above it (sys_boot_bar.h), and pumps SDL
+ * events. False when the font cannot set a line. Safe no-op returning true in headless or dummy video mode. */
+struct SysBootLog;
+bool Sys_VideoDrawLoadingBar(const struct SysBootLog *log);
 /* Presents one fullscreen RGBA8888 image onto the window (used by the first-run missing-pack screen before packs mount). */
 bool Sys_VideoPresentRgba(const uint8_t *rgba, uint32_t width, uint32_t height);
 /* The texture filter the player chose. A pass that names one of its own keeps it. Same values as R_TextureFilterMode. */

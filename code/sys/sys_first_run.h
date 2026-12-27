@@ -1,11 +1,12 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module First-Run Missing-Pack Screen and native OS ROM file picker (SDL_ShowOpenFileDialog).
+ * @module First-Run Install Screen and native OS ROM file picker (SDL_ShowOpenFileDialog).
  *
- * When no Rage Wars pack is installed after scanning <USER_DIR>/roms/, shows the prepack screen (sys_prepack.h)
- * at the native window resolution without needing any mounted .pk3 assets. Choosing Select ROM opens the native
- * OS file picker (Android SAF, Linux XDG portal, Windows), runs the MoTech ROM extractor with the live startup
- * loading bar, and boots straight into the game.
+ * When no Rage Wars pack is installed after scanning <USER_DIR>/roms/, shows the install screen (sys_prepack.h) at the
+ * native window resolution without needing any mounted .pk3 assets: one button and the supported versions. The button
+ * opens the native OS file picker (Android SAF, Linux XDG portal, Windows), the MoTech ROM extractor runs under the
+ * loading screen, and the game starts. On a desktop the window leaves fullscreen while the screen shows, so the picker
+ * never does it for the player, and takes it back once a ROM is in.
  */
 #ifndef SYS_FIRST_RUN_H
 #define SYS_FIRST_RUN_H
@@ -24,16 +25,33 @@ extern "C" {
  */
 typedef bool (*Sys_FirstRunImportFn)(const char *rom_path, char *err, size_t err_cap, void *ctx);
 
+/* The room a ROM's catalog name takes. */
+#define SYS_ROM_SERIAL_MAX 24
+
+/* A known dump of the game (packaging/native/inst.h). */
+struct InstDump;
+
 /**
- * Runs the interactive missing-pack screen loop until either a valid ROM is selected & extracted
- * (returns true) or the player closes the window / cancels (returns false).
- * @param user_dir Displayed user directory path.
+ * Writes the official Nintendo 64 catalog name of a dump, such as NUS-NRWE-USA, from its cartridge id.
+ * @param dump the dump
+ * @param out receives the name
+ * @param cap capacity of out
+ */
+void Sys_RomSerial(const struct InstDump *dump, char *out, size_t cap);
+
+/**
+ * Runs the install screen until either a valid ROM is picked and extracted (returns true) or the player closes the window
+ * or cancels (returns false).
+ * @param dumps The known dumps. The supported ones are listed, one a line.
+ * @param dump_count How many dumps.
  * @param initial_notice Optional notice text (e.g. if a rejected file was moved to roms/rejected/).
  * @param import_fn Callback processing the picked ROM path.
  * @param ctx Opaque context for import_fn.
- * @return true when a valid pack was installed and boot can proceed, false on quit/cancel.
+ * @return true when a valid pack was installed and boot can proceed, false on quit, cancel, a window that stays
+ *         fullscreen, or a list that does not fit the screen's text.
  */
-bool Sys_FirstRunPromptRom(const char *user_dir, const char *initial_notice, Sys_FirstRunImportFn import_fn, void *ctx);
+bool Sys_FirstRunPromptRom(const struct InstDump *dumps, size_t dump_count, const char *initial_notice,
+                           Sys_FirstRunImportFn import_fn, void *ctx);
 
 /**
  * Sets whether the native file pickers refuse at once without opening a dialog. Follows the com_noDialog cvar.

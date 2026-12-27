@@ -209,6 +209,20 @@ static void a_start_takes_the_automatic_window(void) {
     Sys_Shutdown();
 }
 
+/* A start with no ROM holds its window out of fullscreen for the file picker, that one start only. */
+static void a_held_start_opens_windowed(void) {
+    Sys_VideoHoldWindowed();
+    if (!start(SYS_WINDOW_FULLSCREEN, 1))
+        return;
+    check(!window.fullscreen && reported_mode() == SYS_WINDOW_WINDOWED, "a held start opens windowed");
+    check(apply(SYS_WINDOW_FULLSCREEN, 640, 480) && window.fullscreen, "the saved display applies after it");
+    Sys_Shutdown();
+    if (!start(SYS_WINDOW_FULLSCREEN, 1))
+        return;
+    check(window.fullscreen, "the next start opens as asked");
+    Sys_Shutdown();
+}
+
 static void fullscreen_fills_the_desktop_mode(void) {
     if (!start(SYS_WINDOW_WINDOWED, 1))
         return;
@@ -269,6 +283,7 @@ static void a_borderless_start_is_fullscreen_from_the_first_frame(void) {
 int main(void) {
     a_start_takes_the_automatic_window();
     fullscreen_fills_the_desktop_mode();
+    a_held_start_opens_windowed();
     fullscreen_with_no_mode_is_refused_whole();
     borderless_fills_the_desktop_and_windowed_comes_back();
     a_borderless_start_is_fullscreen_from_the_first_frame();

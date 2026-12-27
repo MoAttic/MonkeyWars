@@ -74,6 +74,12 @@ void harness_dump_log(void);
 uint64_t harness_hash(uint64_t hash, const void *bytes, size_t size);
 /* A boot font over a solid atlas whose glyphs are width pixels wide; zero width sets no text. */
 void harness_font(SysBootFont *font, unsigned char width);
+/* Draws the loading screen with one line at a fraction of its bar. */
+static inline bool harness_loading(float fraction) {
+    SysBootLog log = {.fraction = fraction};
+    sys_boot_log_add(&log, "PREPARING SHADERS", "0%", SYS_BOOT_STEP_RUNNING);
+    return Sys_VideoDrawLoadingBar(&log);
+}
 
 /* A quad with one texture, and passes over it. */
 typedef struct {

@@ -93,6 +93,9 @@ static void default_font_has_every_glyph(void) {
     Sys_BootFontRelease();
     Test_Check(Sys_BootFontDefault(32.4f), "the default font at 1080 lines");
     const SysBootFont *font = Sys_BootFontAt(0.0f);
+    Test_Check(sys_boot_punctuation_rows(font, '.') == 0.0f && sys_boot_punctuation_rows(font, ',') == 0.0f &&
+                   sys_boot_punctuation_rows(font, '-') == 0.0f,
+               "the default font places its own punctuation");
     const int tall = font->ink_bottom['H' - 32] - font->ink_top['H' - 32];
     Test_Check(tall >= 31 && tall <= 34, "a capital is as tall as the text it sets");
 }
@@ -114,17 +117,18 @@ static void a_first_unpack_changes_the_font_halfway(void) {
             const SysBootFont *font = Sys_BootFontAt(fraction);
             const bool half = fraction >= SYS_BOOT_FONT_SWAP;
             Test_Check(font == (half ? Sys_BootFontGet() : before), "each half of the bar has its own font");
-            SysBootScene scene;
-            const char *label = sys_boot_stage_label((SysBootStage)stage);
-            Test_Check(sys_boot_scene(font, 1920, 1080, fraction, label, &scene) && scene.has_percent && scene.has_stage,
+            SysBootLog log;
+            sys_boot_log(&plan, fraction, "NUS-NRWE-USA", &log);
+            static SysBootScene scene;
+            Test_Check(sys_boot_scene(font, 1920, 1080, &log, &scene) && scene.count == log.count && scene.count > 0,
                        "every frame has its text");
-            uint32_t letters = 0;
-            for (const char *c = label; *c; ++c)
-                letters += *c != ' ';
-            Test_Check(scene.stage_glyphs.count == letters && scene.percent_glyphs.count == strlen(scene.percent_text),
-                       "no character is blank");
-            const float tall = scene.percent_glyphs.bottom - scene.percent_glyphs.top;
-            Test_Check(half || (tall > 32.3f && tall < 32.5f), "the default percentage is as tall as the stage text");
+            for (uint32_t i = 0; i < log.count; ++i) {
+                uint32_t letters = 0;
+                for (const char *c = log.line[i].name; *c; ++c)
+                    letters += *c != ' ';
+                Test_Check(scene.rows[i].name.count == letters && scene.rows[i].state.count == strlen(log.line[i].state),
+                           "no character is blank");
+            }
             below += !half;
             above += half;
         }

@@ -34,6 +34,7 @@ static char g_notice[SYS_BOOT_TEXT_MAX + 1];
 
 /* The held bar of a start that unpacked a ROM (ui_unpack_hold.h). */
 static bool g_hold;
+static char g_hold_rom[SYS_BOOT_TEXT_MAX + 1];
 
 /* The options notice before the first boot screen (ui_boot_notice.h). */
 static bool g_options_notice;
@@ -128,6 +129,11 @@ void UI_BootHoldSet(bool active)
     g_hold = active;
 }
 
+void UI_BootHoldRomSet(const char *rom)
+{
+    (void)snprintf(g_hold_rom, sizeof g_hold_rom, "%s", rom ? rom : "");
+}
+
 void UI_BootNoticeSet(bool active)
 {
     g_options_notice = active;
@@ -136,6 +142,7 @@ void UI_BootNoticeSet(bool active)
 void UI_Shutdown(void)
 {
     g_hold = false;
+    g_hold_rom[0] = '\0';
     g_options_notice = false;
     g_overlay.active = false;
     g_overlay.stage[0] = '\0';
@@ -221,18 +228,17 @@ static int emit_bar_rect(const MoTechRendererApi *renderer, SysBarRect rect, MoT
 }
 
 /**
- * Draws the one boot bar: the same bar, percentage and stage text the start draws (sys_boot_bar.h).
- * @param veil the alpha of the black under the bar: the rock shows through part of it, the held bar is opaque
- * @param fraction the fill
- * @param caption the stage text, or nullptr
- * @param assets the assets whose prompt font the texts are set in
+ * Draws the loading screen: the same bar and log the start draws (sys_boot_bar.h).
+ * @param assets the assets whose prompt font the lines are set in
  * @param renderer the renderer
  * @param target_w the target width, checked by the caller
  * @param target_h the target height, checked by the caller
+ * @param veil the alpha of the black under the bar: the rock shows through part of it, the held bar is opaque
+ * @param log the lines and the fill
  * @return MOTECH_OK or the status the renderer refused with
  */
 static int draw_progress_overlay(const UI_Assets *assets, const MoTechRendererApi *renderer, float target_w,
-                                 float target_h, uint8_t veil, float fraction, const char *caption)
+                                 float target_h, uint8_t veil, const SysBootLog *log)
 {
     const MoTechQuad under = {
         .dst = {0.0f, 0.0f, target_w, target_h},
@@ -243,9 +249,8 @@ static int draw_progress_overlay(const UI_Assets *assets, const MoTechRendererAp
         return status;
 
     SysBootFont font;
-    SysBootScene scene;
-    if (!overlay_font(assets, &font) || !sys_boot_scene(&font, (uint32_t)target_w, (uint32_t)target_h, fraction, caption,
-                                                        &scene)) {
+    static SysBootScene scene;
+    if (!overlay_font(assets, &font) || !sys_boot_scene(&font, (uint32_t)target_w, (uint32_t)target_h, log, &scene)) {
         static bool reported;
         if (!reported)
             (void)fprintf(stderr, "ui: the boot bar overlay cannot lay out its text\n");
@@ -256,13 +261,43 @@ static int draw_progress_overlay(const UI_Assets *assets, const MoTechRendererAp
     status = emit_bar_rect(renderer, scene.bar.track, (MoTechColor){18, 24, 30, 255});
     if (status == MOTECH_OK)
         status = emit_bar_rect(renderer, scene.bar.fill, (MoTechColor){232, 166, 44, 255});
-    if (status == MOTECH_OK && scene.has_percent)
-        status = emit_boot_text(renderer, atlas, &font, &scene.percent_glyphs,
-                                (MoTechColor){255, 255, 255, 255}, target_h);
-    if (status == MOTECH_OK && scene.has_stage)
-        status = emit_boot_text(renderer, atlas, &font, &scene.stage_glyphs,
-                                (MoTechColor){255, 208, 64, 255}, target_h);
+    for (uint32_t i = 0; status == MOTECH_OK && i < scene.count; ++i) {
+        const SysBootRow *row = &scene.rows[i];
+        uint8_t name[3], state[3];
+        sys_boot_color(row->step, false, name);
+        sys_boot_color(row->step, true, state);
+        status = emit_boot_text(renderer, atlas, &font, &row->name, (MoTechColor){name[0], name[1], name[2], 255}, target_h);
+        if (status == MOTECH_OK)
+            status = emit_boot_text(renderer, atlas, &font, &row->state, (MoTechColor){state[0], state[1], state[2], 255},
+                                    target_h);
+    }
+    uint8_t cream[3];
+    sys_boot_color(SYS_BOOT_STEP_RUNNING, false, cream);
+    if (status == MOTECH_OK)
+        status = emit_boot_text(renderer, atlas, &font, &scene.percent, (MoTechColor){cream[0], cream[1], cream[2], 255},
+                                target_h);
     return status;
+}
+
+/** The held screen of a start that unpacked a ROM: every step done, then the press prompt. */
+static int draw_hold(const UI_Assets *assets, const MoTechRendererApi *renderer, float target_w, float target_h)
+{
+    const SysBootPlan plan = sys_boot_plan(true);
+    SysBootLog log;
+    sys_boot_log(&plan, 1.0f, g_hold_rom, &log);
+    sys_boot_log_add(&log, SYS_BOOT_HOLD_PROMPT, "", SYS_BOOT_STEP_RUNNING);
+    return draw_progress_overlay(assets, renderer, target_w, target_h, 255, &log);
+}
+
+/** The bar over the menus: one line naming the work, with its percentage. */
+static int draw_work(const UI_Assets *assets, const MoTechRendererApi *renderer, float target_w, float target_h)
+{
+    SysBootLog log = {.fraction = g_overlay.fraction};
+    char percent[8];
+    (void)snprintf(percent, sizeof percent, "%d%%", sys_boot_percent(g_overlay.fraction));
+    if (g_overlay.stage[0])
+        sys_boot_log_add(&log, g_overlay.stage, percent, SYS_BOOT_STEP_RUNNING);
+    return draw_progress_overlay(assets, renderer, target_w, target_h, 153, &log);
 }
 
 /**
@@ -291,52 +326,35 @@ static int draw_notice(const UI_Assets *assets, const MoTechRendererApi *rendere
 }
 
 /**
- * Lays out a line of the options notice by its capitals, so a character taller than them does not shrink it.
+ * Lays out the options notice: the sentences at the middle of the target and the prompt, the last line, smaller near the
+ * bottom. Every line shrinks together when the widest one, or the sentences stacked, would not fit.
  * @param font the boot font
- * @param text the line
- * @param cx the middle of the line across the target
- * @param top the top of its capitals
- * @param capital_h the height of its capitals
- * @param out receives the line
- * @return false when the font cannot set the line
- */
-static bool notice_line_layout(const SysBootFont *font, const char *text, float cx, float top, float capital_h,
-                               SysBootText *out)
-{
-    uint32_t capital_top = 0, capital_bottom = 0, ink_top = 0, ink_bottom = 0;
-    if (!sys_boot_ink_rows(font, "H", &capital_top, &capital_bottom) ||
-        !sys_boot_ink_rows(font, text, &ink_top, &ink_bottom))
-        return false;
-    const float scale = capital_h / (float)(capital_bottom - capital_top);
-    const float middle = ((float)ink_top + (float)ink_bottom) * 0.5f - (float)capital_top;
-    return sys_boot_text_layout(font, text, cx, top + middle * scale, INFINITY, (float)(ink_bottom - ink_top) * scale, out);
-}
-
-/**
- * Lays out the options notice at the middle of the target. Every line shrinks together when the widest one, or all of them
- * stacked, would not fit.
- * @param font the boot font
+ * @param notice the lines
+ * @param count how many lines
  * @param target_w the target width
  * @param target_h the target height
  * @param out receives the lines
  * @return false when the font cannot set a line
  */
-static bool options_notice_layout(const SysBootFont *font, float target_w, float target_h,
-                                  SysBootText out[UI_BOOT_NOTICE_LINES])
+static bool options_notice_layout(const SysBootFont *font, const UI_BootNoticeLine *notice, int count, float target_w,
+                                  float target_h, SysBootText out[UI_BOOT_NOTICE_LINES_MAX])
 {
-    float widest = 0.0f, tall = 0.0f; /* in heights of a line */
-    for (int i = 0; i < UI_BOOT_NOTICE_LINES; ++i) {
-        if (!notice_line_layout(font, UI_BOOT_NOTICE[i].text, 0.0f, 0.0f, 1.0f, &out[i]))
+    float widest = 0.0f, tall = 0.0f; /* in heights of a line, the sentences alone */
+    for (int i = 0; i < count; ++i) {
+        if (!sys_boot_capital_layout(font, notice[i].text, 0.0f, 0.0f, 1.0f, INFINITY, &out[i]))
             return false;
         widest = fmaxf(widest, out[i].right - out[i].left);
-        tall += UI_BOOT_NOTICE[i].gap + 1.0f;
+        if (i + 1 < count)
+            tall += notice[i].gap + 1.0f;
     }
     const float line_h = fminf(sys_boot_text_height((uint32_t)target_h),
-                               fminf(target_w * 0.9f / widest, target_h * 0.9f / tall));
+                               fminf(target_w * 0.9f / widest, target_h * 0.6f / tall));
     float top = (target_h - tall * line_h) * 0.5f;
-    for (int i = 0; i < UI_BOOT_NOTICE_LINES; ++i) {
-        top += UI_BOOT_NOTICE[i].gap * line_h;
-        if (!notice_line_layout(font, UI_BOOT_NOTICE[i].text, target_w * 0.5f, top, line_h, &out[i]))
+    for (int i = 0; i < count; ++i) {
+        const bool prompt = i + 1 == count;
+        const float capital_h = prompt ? line_h * 0.75f : line_h;
+        top = prompt ? target_h * 0.84f : top + notice[i].gap * line_h;
+        if (!sys_boot_capital_layout(font, notice[i].text, target_w * 0.5f, top, capital_h, INFINITY, &out[i]))
             return false;
         top += line_h;
     }
@@ -344,7 +362,7 @@ static bool options_notice_layout(const SysBootFont *font, float target_w, float
 }
 
 /**
- * Draws the options notice on black.
+ * Draws the options notice in white on black.
  * @param assets the assets whose prompt font the lines are set in
  * @param renderer the renderer
  * @param target_w the target width, checked by the caller
@@ -357,9 +375,12 @@ static int draw_options_notice(const UI_Assets *assets, const MoTechRendererApi 
     int status = renderer->draw_quad(renderer->self, &under);
     if (status != MOTECH_OK)
         return status;
+    UI_BootNoticeLine notice[UI_BOOT_NOTICE_LINES_MAX];
+    const int count = UI_BootNoticeLines(notice);
     SysBootFont font;
-    SysBootText lines[UI_BOOT_NOTICE_LINES];
-    if (!overlay_font(assets, &font) || !options_notice_layout(&font, target_w, target_h, lines)) {
+    SysBootText lines[UI_BOOT_NOTICE_LINES_MAX];
+    if (count == 0 || !overlay_font(assets, &font) ||
+        !options_notice_layout(&font, notice, count, target_w, target_h, lines)) {
         static bool reported;
         if (!reported)
             (void)fprintf(stderr, "ui: the options notice cannot be laid out\n");
@@ -367,11 +388,8 @@ static int draw_options_notice(const UI_Assets *assets, const MoTechRendererApi 
         return MOTECH_OK;
     }
     const MoTechImage *atlas = UI_AssetsPromptFont(assets)->banks[0];
-    for (int i = 0; status == MOTECH_OK && i < UI_BOOT_NOTICE_LINES; ++i) {
-        const MoTechColor color = UI_BOOT_NOTICE[i].gold ? (MoTechColor){255, 208, 64, 255}
-                                                         : (MoTechColor){255, 255, 255, 255};
-        status = emit_boot_text(renderer, atlas, &font, &lines[i], color, target_h);
-    }
+    for (int i = 0; status == MOTECH_OK && i < count; ++i)
+        status = emit_boot_text(renderer, atlas, &font, &lines[i], (MoTechColor){255, 255, 255, 255}, target_h);
     return status;
 }
 
@@ -389,7 +407,7 @@ int UI_FrameEmit(const UI_Assets *assets, const MoTechRendererApi *renderer, con
     /* The held bar lies under the scenes, so the whoosh sweep passes over it. The options notice follows it. */
     int status = MOTECH_OK;
     if (g_hold)
-        status = draw_progress_overlay(assets, renderer, target_w, target_h, 255, 1.0f, SYS_BOOT_HOLD_PROMPT);
+        status = draw_hold(assets, renderer, target_w, target_h);
     else if (g_options_notice)
         status = draw_options_notice(assets, renderer, target_w, target_h);
     if (status == MOTECH_OK)
@@ -399,8 +417,7 @@ int UI_FrameEmit(const UI_Assets *assets, const MoTechRendererApi *renderer, con
     if (status == MOTECH_OK)
         status = UI_FadeEmit(renderer, target_w, target_h);
     if (status == MOTECH_OK && g_overlay.active)
-        status = draw_progress_overlay(assets, renderer, target_w, target_h, 153, g_overlay.fraction,
-                                       g_overlay.stage[0] ? g_overlay.stage : nullptr);
+        status = draw_work(assets, renderer, target_w, target_h);
     if (status == MOTECH_OK && g_notice[0])
         status = draw_notice(assets, renderer, target_w, target_h);
     if (status == MOTECH_OK && console)

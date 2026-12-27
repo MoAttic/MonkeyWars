@@ -1,12 +1,14 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The native file pickers and the first run screen loop: while com_noDialog refuses them they return false at once and
  * never reach the OS dialog, a path that does not fit is refused, and a quit during a dialog stays on the event queue
- * while a late answer is still safe. The SDL dialog call is wrapped, so no desktop portal is needed. */
+ * while a late answer is still safe. The install screen lists the supported versions one a line and takes the window out of
+ * fullscreen before the picker can open. The SDL dialog call is wrapped, so no desktop portal is needed. */
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_dialog.h>
 #include <stdio.h>
 #include <string.h>
 
+#include "packaging/native/inst.h"
 #include "sys/sys_first_run.h"
 #include "sys/sys_prepack.h"
 #include "sys/sys_public.h"
@@ -53,7 +55,21 @@ void fake_dialog(SDL_DialogFileCallback callback, void *userdata, SDL_Window *wi
 /* The window and the prepack screen the picker file links against. The screen presses the scripted buttons. */
 static SysPrepackAction script[4];
 static int script_length, shown;
-static char last_notice[512], last_detail[1024];
+static char last_notice[512], last_names[512], last_labels[512], last_primary[64];
+
+/* The window's fullscreen state, and what it was when the screen last showed. */
+static bool fullscreen, fullscreen_shown, fullscreen_refused;
+
+bool Sys_GetDisplayInfo(Sys_DisplayInfo *info) {
+    *info = (Sys_DisplayInfo){.fullscreen = fullscreen};
+    return true;
+}
+bool Sys_SetFullscreen(bool on) {
+    if (fullscreen_refused)
+        return false;
+    fullscreen = on;
+    return true;
+}
 
 SDL_Window *Sys_Window(void) { return nullptr; }
 void Sys_PrepackAscii(char *out, size_t capacity, const char *text) {
@@ -61,7 +77,11 @@ void Sys_PrepackAscii(char *out, size_t capacity, const char *text) {
 }
 SysPrepackAction Sys_PrepackShow(const SysPrepackScreen *screen) {
     (void)snprintf(last_notice, sizeof last_notice, "%s", screen->notice ? screen->notice : "");
-    (void)snprintf(last_detail, sizeof last_detail, "%s", screen->detail ? screen->detail : "");
+    (void)snprintf(last_names, sizeof last_names, "%s", screen->detail ? screen->detail : "");
+    (void)snprintf(last_labels, sizeof last_labels, "%s", screen->aside ? screen->aside : "");
+    (void)snprintf(last_primary, sizeof last_primary, "%s", screen->primary);
+    check(screen->install && screen->title && screen->list_title && !screen->secondary && !screen->hint, "the install screen");
+    fullscreen_shown = fullscreen;
     return shown < script_length ? script[shown++] : SYS_PREPACK_SECONDARY;
 }
 
@@ -122,18 +142,53 @@ static void quit_during_a_dialog(void) {
     SDL_FlushEvents(SDL_EVENT_FIRST, SDL_EVENT_LAST);
 }
 
+static const InstDump dumps[] = {
+    {.label = "USA v1.1", .cart = "NRWE", .revision = 1, .supported = true},
+    {.label = "USA v1.0", .cart = "NRWE", .revision = 0, .supported = true},
+    {.label = "Europe", .cart = "NRWP", .supported = true},
+    {.label = "Europe multi-language", .cart = "NRWX", .supported = true},
+    {.label = "Germany", .cart = "NRWD", .supported = true},
+    {.label = "Japan", .cart = "NRWJ", .supported = false},
+};
+enum { DUMPS = sizeof dumps / sizeof dumps[0] };
+
+static void catalog_names(void) {
+    char name[SYS_ROM_SERIAL_MAX];
+    Sys_RomSerial(&dumps[3], name, sizeof name);
+    check(!strcmp(name, "NUS-NRWX-EUR"), "a catalog name");
+    const InstDump odd = {.cart = "NR"};
+    Sys_RomSerial(&odd, name, sizeof name);
+    check(!strcmp(name, "NUS-NR-UNK"), "a short cartridge id names no region");
+}
+
 static void first_run_loop(void) {
-    check(!Sys_FirstRunPromptRom("/games", nullptr, nullptr, nullptr), "no import call is refused");
+    check(!Sys_FirstRunPromptRom(dumps, DUMPS, nullptr, nullptr, nullptr), "no import call is refused");
+    check(!Sys_FirstRunPromptRom(nullptr, 0, nullptr, import_second, nullptr), "no dumps is refused");
     for (int i = 0; i < 3; ++i)
         script[i] = SYS_PREPACK_PRIMARY;
     script_length = 3;
     shown = 0;
     answer = "/tmp/pick.z64";
-    check(Sys_FirstRunPromptRom("/games", "old notice", import_second, nullptr) && imports == 2 && shown == 2,
+    fullscreen = true;
+    check(Sys_FirstRunPromptRom(dumps, DUMPS, "old notice", import_second, nullptr) && imports == 2 && shown == 2,
           "a refused ROM shows the screen again until one imports");
-    check(!strcmp(last_notice, "bad ROM") && !strcmp(last_detail, "/games/roms"), "the screen names the cause");
+    check(!fullscreen_shown && fullscreen, "the screen shows in a window and fullscreen comes back once a ROM is in");
+    check(!strcmp(last_notice, "bad ROM") && !strcmp(last_primary, "Click to install Rage Wars"), "the screen words");
+    check(!strcmp(last_names, "NUS-NRWE-USA\nNUS-NRWE-USA\nNUS-NRWP-EUR\nNUS-NRWX-EUR\nNUS-NRWD-NOE"),
+          "the supported catalog names, one a line");
+    check(!strcmp(last_labels, "v1.1\nv1.0\nEurope\nEurope multi-language\nGermany"), "the version of each, one a line");
+
     shown = script_length = 0;
-    check(!Sys_FirstRunPromptRom(nullptr, nullptr, import_second, nullptr) && !last_detail[0], "quit ends the screen");
+    check(!Sys_FirstRunPromptRom(dumps, DUMPS, nullptr, import_second, nullptr) && !fullscreen_shown && !fullscreen,
+          "quit ends the screen and leaves the window");
+    check(!Sys_FirstRunPromptRom(dumps, DUMPS, nullptr, import_second, nullptr) && !fullscreen,
+          "a window stays windowed");
+
+    last_primary[0] = '\0';
+    fullscreen = fullscreen_refused = true;
+    check(!Sys_FirstRunPromptRom(dumps, DUMPS, nullptr, import_second, nullptr) && !last_primary[0],
+          "a window that stays fullscreen shows no screen");
+    fullscreen = fullscreen_refused = false;
 }
 
 int main(void) {
@@ -141,6 +196,7 @@ int main(void) {
     pickers();
     long_paths();
     quit_during_a_dialog();
+    catalog_names();
     first_run_loop();
     SDL_Quit();
 

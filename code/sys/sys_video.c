@@ -63,20 +63,23 @@ static SDL_AtomicInt cached_window_h;
 static bool prewarm_no_wait;
 static Sys_StartupTaskFn startup_task_fn;
 static void *startup_task_ctx;
-static float prewarm_range_start = 0.0f;
-static float prewarm_range_end = 1.0f;
+/* The steps of the start and its ROM. With none set the whole bar is the shader prewarm. */
+static const SysBootPlan whole_bar_prewarm = {.end = {[SYS_BOOT_STAGE_SHADERS] = 1.0f}};
+static SysBootPlan boot_plan = {.end = {[SYS_BOOT_STAGE_SHADERS] = 1.0f}};
+static char boot_rom[SYS_BOOT_TEXT_MAX + 1];
+static bool hold_windowed;
 
 void Sys_VideoSetStartupTask(Sys_StartupTaskFn fn, void *ctx) {
     startup_task_fn = fn;
     startup_task_ctx = ctx;
 }
 
-void Sys_VideoSetPrewarmRange(float start_fraction, float end_fraction) {
-    prewarm_range_start = sys_progress_clamp(start_fraction);
-    prewarm_range_end = sys_progress_clamp(end_fraction);
-    if (prewarm_range_end < prewarm_range_start)
-        prewarm_range_end = prewarm_range_start;
+void Sys_VideoSetBootSteps(const SysBootPlan *plan, const char *rom) {
+    boot_plan = plan ? *plan : whole_bar_prewarm;
+    (void)snprintf(boot_rom, sizeof boot_rom, "%s", rom ? rom : "");
 }
+
+void Sys_VideoHoldWindowed(void) { hold_windowed = true; }
 static bool frame_skipped;
 static char last_error[512];
 static Sys_AudioDeviceHook audio_device_hook;
@@ -823,21 +826,20 @@ static bool boot_font_upload(void) {
 }
 
 /**
- * Lays out one frame of the boot bar on a w by h target with the bound font. With no font the frame is the bar alone.
+ * Lays out one frame of the loading screen on a w by h target with the bound font. With no font the frame is the bar alone.
  *
  * @param scene Receives the frame.
- * @param stage The text of the stage, or nullptr.
- * @return False when the font cannot set the percentage or the stage text.
+ * @param log The lines and the fill.
+ * @return False when the font cannot set a line.
  */
-static bool boot_scene(SysBootScene *scene, uint32_t w, uint32_t h, float fraction, const char *stage) {
+static bool boot_scene(SysBootScene *scene, uint32_t w, uint32_t h, const SysBootLog *log) {
     if (boot_font) {
-        if (sys_boot_scene(boot_font, w, h, fraction, stage, scene))
+        if (sys_boot_scene(boot_font, w, h, log, scene))
             return true;
-        return Sys_VideoFail("set the boot bar text");
+        return Sys_VideoFail("set the loading text");
     }
     *scene = (SysBootScene){0};
-    scene->bar = sys_progress_bar(sys_progress_boot_track(w, h), fraction);
-    scene->percent = sys_boot_percent(fraction);
+    scene->bar = sys_progress_bar(sys_progress_boot_track(w, h), log->fraction);
     return true;
 }
 
@@ -875,24 +877,26 @@ static void boot_glyph_quad(R_Vertex out[4], const SysBootGlyph *glyph, float dx
 }
 
 /**
- * Draws a line of the boot font: the dark drop shadow of the frame, then the glyphs in white. `slot` names the
+ * Draws a line of the boot font: the dark drop shadow of the frame, then the glyphs in their colour. `slot` names the
  * buffers the frame keeps until it is drawn, one for each line of a frame.
  */
-static bool boot_submit_text(R_CommandList *commands, const SysBootText *text, unsigned slot, uint32_t w, uint32_t h) {
-    enum { kGlyphs = 2 * SYS_BOOT_TEXT_MAX };
-    static R_Vertex vertices[2][kGlyphs * 4];
+static bool boot_submit_text(R_CommandList *commands, const SysBootText *text, const uint8_t rgb[3], unsigned slot,
+                             uint32_t w, uint32_t h) {
+    enum { kGlyphs = 2 * SYS_BOOT_TEXT_MAX, kSlots = 2 * SYS_BOOT_LOG_LINES + 1 };
+    static R_Vertex vertices[kSlots][kGlyphs * 4];
     static uint32_t indices[kGlyphs * 6];
-    static R_Batch batches[2];
+    static R_Batch batches[kSlots];
     static const R_Material material = {.texture_index = 0, .wrap_u = R_WRAP_CLAMP, .wrap_v = R_WRAP_CLAMP,
                                         .filter = R_FILTER_LINEAR, .alpha_mode = R_ALPHA_BLEND};
     if (!boot_font || text->count == 0)
         return true;
-    static const float white[4] = {1.0f, 1.0f, 1.0f, 1.0f}, shade[4] = {0.0f, 0.0f, 0.0f, 0.8f};
+    static const float shade[4] = {0.0f, 0.0f, 0.0f, 0.8f};
+    const float ink[4] = {(float)rgb[0] / 255.0f, (float)rgb[1] / 255.0f, (float)rgb[2] / 255.0f, 1.0f};
     const float offset = R_TextShadowOffset((float)h);
     const uint32_t n = text->count;
     for (uint32_t i = 0; i < n; ++i) {
         boot_glyph_quad(&vertices[slot][(size_t)4 * i], &text->glyphs[i], offset, offset, w, h, shade);
-        boot_glyph_quad(&vertices[slot][(size_t)4 * (n + i)], &text->glyphs[i], 0.0f, 0.0f, w, h, white);
+        boot_glyph_quad(&vertices[slot][(size_t)4 * (n + i)], &text->glyphs[i], 0.0f, 0.0f, w, h, ink);
     }
     for (uint32_t i = 0; i < 2 * n; ++i) {
         const uint32_t base = 4 * i, at = 6 * i;
@@ -918,22 +922,28 @@ static bool boot_submit_text(R_CommandList *commands, const SysBootText *text, u
 }
 
 /**
- * Submits one frame of the boot bar over whatever the target holds: the stage text at the middle of the screen over a black
- * patch that covers the text before it, then the track, the fill and the percentage above the bar over a black patch of
- * its own, which covers the percentage of the frame before.
+ * Submits one frame of the loading screen over whatever the target holds: each line of the log and the percent over a black
+ * patch that covers those of the frame before, then the track and the fill.
  */
 static bool boot_submit_scene(R_CommandList *commands, const SysBootScene *scene, uint32_t w, uint32_t h) {
+    static const float black[4] = {0.0f, 0.0f, 0.0f, 1.0f};
+    static R_Vertex erase[SYS_BOOT_LOG_LINES + 1][4]; /* the passes point at the quads until the frame is drawn */
     bool ok = true;
-    if (scene->has_stage) {
-        const float pad = (scene->stage_glyphs.bottom - scene->stage_glyphs.top) * 0.5f + 2.0f;
-        const SysBarRect patch = {.x = (int32_t)floorf(scene->stage_glyphs.left - pad),
-                                  .y = (int32_t)floorf(scene->stage_glyphs.top - pad),
-                                  .width = (uint32_t)ceilf(scene->stage_glyphs.right - scene->stage_glyphs.left + 2.0f * pad),
-                                  .height = (uint32_t)ceilf(scene->stage_glyphs.bottom - scene->stage_glyphs.top + 2.0f * pad)};
-        static const float black[4] = {0.0f, 0.0f, 0.0f, 1.0f};
-        static R_Vertex erase[4]; /* the passes point at the quads until the frame is drawn */
-        prewarm_quad(erase, patch, w, h, black, black);
-        ok = boot_submit_quad(commands, erase) && boot_submit_text(commands, &scene->stage_glyphs, 0, w, h);
+    for (uint32_t i = 0; ok && i < scene->count; ++i) {
+        const SysBootRow *row = &scene->rows[i];
+        uint8_t name[3], state[3];
+        sys_boot_color(row->step, false, name);
+        sys_boot_color(row->step, true, state);
+        prewarm_quad(erase[i], row->patch, w, h, black, black);
+        ok = boot_submit_quad(commands, erase[i]) && boot_submit_text(commands, &row->name, name, 2 * i, w, h) &&
+             boot_submit_text(commands, &row->state, state, 2 * i + 1, w, h);
+    }
+    if (ok && scene->percent.count) {
+        uint8_t cream[3];
+        sys_boot_color(SYS_BOOT_STEP_RUNNING, false, cream);
+        prewarm_quad(erase[SYS_BOOT_LOG_LINES], scene->percent_patch, w, h, black, black);
+        ok = boot_submit_quad(commands, erase[SYS_BOOT_LOG_LINES]) &&
+             boot_submit_text(commands, &scene->percent, cream, 2 * SYS_BOOT_LOG_LINES, w, h);
     }
     static R_Vertex track_vertices[4], fill_vertices[4];
     prewarm_quad(track_vertices, scene->bar.track, w, h, sys_progress_track, sys_progress_track);
@@ -942,12 +952,6 @@ static bool boot_submit_scene(R_CommandList *commands, const SysBootScene *scene
         ok = boot_submit_quad(commands, track_vertices);
     if (ok && scene->bar.fill.width > 0)
         ok = boot_submit_quad(commands, fill_vertices);
-    if (ok && scene->has_percent) {
-        static const float black[4] = {0.0f, 0.0f, 0.0f, 1.0f};
-        static R_Vertex erase[4];
-        prewarm_quad(erase, scene->percent_patch, w, h, black, black);
-        ok = boot_submit_quad(commands, erase) && boot_submit_text(commands, &scene->percent_glyphs, 1, w, h);
-    }
     return ok;
 }
 
@@ -955,8 +959,8 @@ static bool boot_submit_scene(R_CommandList *commands, const SysBootScene *scene
  * Draws each prewarm draw state once, a frame at a time, under the loading bar (sys_boot_bar.h). A device that builds
  * a state's shader when it first runs it (a software Vulkan, a GL driver) takes seconds on a slow core for each new
  * state and stalls a frame mid game. Each state is drawn as a triangle of each winding on one pixel, and the frame shows
- * the bar on black filled to the states drawn before it, so a slow start shows smooth progress. A last frame shows the
- * full bar. The states stop when the memory taken is half the room the process had, or when their time is spent. The rest
+ * the loading screen on black filled to the states drawn before it, so a slow start shows smooth progress. A last frame
+ * shows the full bar. The states stop when the memory taken is half the room the process had, or when their time is spent. The rest
  * are made when first used.
  *
  * @return True when the frames drew, or when the loop ended early on time or memory.
@@ -1031,9 +1035,10 @@ static bool prewarm_pipelines(void) {
             first || out_of_time ? 0 : sys_prewarm_batch(SYS_PREWARM_STEP_NS, took_ns, in_frame, prepared - drawn);
         last = !first && count == 0;
         const float raw_shown = !last && prepared ? (float)drawn / (float)prepared : 1.0f;
-        const float shown = prewarm_range_start + raw_shown * (prewarm_range_end - prewarm_range_start);
+        SysBootLog log;
+        sys_boot_log(&boot_plan, sys_boot_fraction(&boot_plan, SYS_BOOT_STAGE_SHADERS, raw_shown), boot_rom, &log);
         SysBootScene scene;
-        if (!boot_scene(&scene, w, h, shown, sys_boot_stage_label(SYS_BOOT_STAGE_SHADERS))) {
+        if (!boot_scene(&scene, w, h, &log)) {
             ok = false;
             break;
         }
@@ -1103,7 +1108,7 @@ static bool prewarm_pipelines(void) {
     return ok;
 }
 
-bool Sys_VideoDrawLoadingBar(float fraction, const char *stage) {
+bool Sys_VideoDrawLoadingBar(const SysBootLog *log) {
     if (sys_headless || !gpu_ready || !sys_window)
         return true;
     int window_w = 0, window_h = 0;
@@ -1114,7 +1119,7 @@ bool Sys_VideoDrawLoadingBar(float fraction, const char *stage) {
     if (!boot_font_upload())
         return false;
     SysBootScene scene;
-    if (!boot_scene(&scene, w, h, fraction, stage))
+    if (!log || !boot_scene(&scene, w, h, log))
         return false;
     const float black[4] = {0.0f, 0.0f, 0.0f, 1.0f};
     R_CommandList commands;
@@ -1495,6 +1500,9 @@ bool Sys_WindowAutoSize(uint32_t *width, uint32_t *height) {
  */
 static bool video_init_masked(const char *title, int width, int height, Sys_WindowMode mode) {
     Sys_Log("video: creating the window");
+    if (hold_windowed)
+        mode = SYS_WINDOW_WINDOWED;
+    hold_windowed = false;
     Sys_WindowPlan plan = {0};
     if (!Sys_WindowPlanFor(mode, &plan)) {
         SDL_strlcpy(last_error, "video: create window: no such window mode", sizeof(last_error));
@@ -1539,8 +1547,7 @@ static bool video_init_masked(const char *title, int width, int height, Sys_Wind
     const uint64_t prewarm_ns = Sys_Nanoseconds();
     if (!Sys_PrewarmPipelines())
         Sys_Log("video: pipeline prewarm did not finish");
-    prewarm_range_start = 0.0f;
-    prewarm_range_end = 1.0f;
+    Sys_VideoSetBootSteps(nullptr, nullptr);
     char note[96];
     (void)snprintf(note, sizeof note, "video: pipeline prewarm took %llu ms",
                    (unsigned long long)((Sys_Nanoseconds() - prewarm_ns) / 1000000u));

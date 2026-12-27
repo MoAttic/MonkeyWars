@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* First-run missing-pack prepack screen (native resolution SDF text, see sys_prepack.c) + SDL3 file dialog. */
+/* First-run install screen (native resolution SDF text, see sys_prepack.c) + SDL3 file dialog. */
 #include "sys/sys_first_run.h"
 
 #include <SDL3/SDL.h>
@@ -10,6 +10,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "packaging/native/inst.h"
 #include "sys/sys_prepack.h"
 #include "sys/sys_public.h"
 
@@ -131,34 +132,104 @@ bool Sys_PickControllerPakDialog(char *out_path, size_t out_cap)
     return pick_file_dialog(filters, 2, "mpk", out_path, out_cap);
 }
 
-bool Sys_FirstRunPromptRom(const char *user_dir, const char *initial_notice, Sys_FirstRunImportFn import_fn, void *ctx)
+void Sys_RomSerial(const InstDump *dump, char *out, size_t cap)
 {
-    if (!import_fn) return false;
+    const char code = dump->cart && strlen(dump->cart) == 4 ? dump->cart[3] : '\0';
+    const char *region = "UNK";
+    if (code == 'E') region = "USA";
+    else if (code == 'P' || code == 'X') region = "EUR";
+    else if (code == 'D') region = "NOE";
+    (void)snprintf(out, cap, "NUS-%s-%s", dump->cart ? dump->cart : "", region);
+}
 
-    char folder[1024] = "";
-    if (user_dir && user_dir[0]) {
-        char shown[900];
-        Sys_PrepackAscii(shown, sizeof shown, user_dir);
-        (void)snprintf(folder, sizeof folder, "%s/roms", shown);
+/* The supported versions as two columns whose lines pair up: the catalog name and which version it is. The name already
+ * says USA, so its label drops the word. */
+typedef struct {
+    char names[512];
+    char labels[512];
+} VersionList;
+
+static bool version_list(const InstDump *dumps, size_t count, VersionList *out)
+{
+    size_t names = 0, labels = 0;
+    *out = (VersionList){0};
+    for (size_t i = 0; i < count; ++i) {
+        if (!dumps[i].supported) continue;
+        char serial[SYS_ROM_SERIAL_MAX];
+        Sys_RomSerial(&dumps[i], serial, sizeof serial);
+        const char *label = strncmp(dumps[i].label, "USA ", 4) == 0 ? dumps[i].label + 4 : dumps[i].label;
+        const int n = snprintf(out->names + names, sizeof out->names - names, "%s%s", names ? "\n" : "", serial);
+        const int l = snprintf(out->labels + labels, sizeof out->labels - labels, "%s%s", labels ? "\n" : "", label);
+        if (n < 0 || l < 0 || (size_t)n >= sizeof out->names - names || (size_t)l >= sizeof out->labels - labels)
+            return false;
+        names += (size_t)n;
+        labels += (size_t)l;
     }
-    char notice[512] = "";
-    if (initial_notice && initial_notice[0]) Sys_PrepackAscii(notice, sizeof notice, initial_notice);
+    return names > 0;
+}
 
+#ifndef SDL_PLATFORM_ANDROID
+/* Takes the window out of fullscreen before the picker can open. left says it was fullscreen. */
+static bool leave_fullscreen(bool *left)
+{
+    Sys_DisplayInfo info;
+    *left = Sys_GetDisplayInfo(&info) && info.fullscreen;
+    if (!*left) return true;
+    if (!Sys_SetFullscreen(false)) {
+        (void)fprintf(stderr, "install: the window cannot leave fullscreen: %s\n", SDL_GetError());
+        return false;
+    }
+    (void)SDL_SyncWindow(Sys_Window());
+    return true;
+}
+#endif
+
+/* Shows the screen until a ROM imports or the player leaves. */
+static bool prompt_until_imported(const VersionList *versions, char *notice, size_t notice_cap, Sys_FirstRunImportFn import_fn,
+                                  void *ctx)
+{
     for (;;) {
-        const char *detail = folder[0] ? folder : nullptr;
         const SysPrepackScreen screen = {
-            .rom_loader = true,
-            .detail = detail,
+            .install = true,
+            .title = "Turok: Rage Wars",
+            .body = "Select your ROM file to install and play.",
+            .list_title = "Supported versions",
+            .detail = versions->names,
+            .aside = versions->labels,
             .notice = notice[0] ? notice : nullptr,
-            .hint = "Enter, click or A to select    Esc or B to quit",
+            .primary = "Click to install Rage Wars",
         };
-        const SysPrepackAction act = Sys_PrepackShow(&screen);
-        if (act != SYS_PREPACK_PRIMARY) return false;
+        if (Sys_PrepackShow(&screen) != SYS_PREPACK_PRIMARY) return false;
 
         char picked[4096] = "";
         if (!Sys_PickRomDialog(picked, sizeof picked)) continue;
         char err[512] = "";
         if (import_fn(picked, err, sizeof err, ctx)) return true;
-        Sys_PrepackAscii(notice, sizeof notice, err[0] ? err : "Unrecognized or unsupported ROM");
+        Sys_PrepackAscii(notice, notice_cap, err[0] ? err : "Unrecognized or unsupported ROM");
     }
+}
+
+bool Sys_FirstRunPromptRom(const InstDump *dumps, size_t dump_count, const char *initial_notice,
+                           Sys_FirstRunImportFn import_fn, void *ctx)
+{
+    if (!dumps || !import_fn) return false;
+
+    VersionList versions;
+    if (!version_list(dumps, dump_count, &versions)) {
+        (void)fprintf(stderr, "install: the supported versions do not fit the screen's text\n");
+        return false;
+    }
+    char notice[512] = "";
+    if (initial_notice && initial_notice[0]) Sys_PrepackAscii(notice, sizeof notice, initial_notice);
+
+#ifndef SDL_PLATFORM_ANDROID
+    bool was_fullscreen = false;
+    if (!leave_fullscreen(&was_fullscreen)) return false;
+#endif
+    const bool imported = prompt_until_imported(&versions, notice, sizeof notice, import_fn, ctx);
+#ifndef SDL_PLATFORM_ANDROID
+    if (imported && was_fullscreen && !Sys_SetFullscreen(true))
+        (void)fprintf(stderr, "install: the window cannot return to fullscreen: %s\n", SDL_GetError());
+#endif
+    return imported;
 }

@@ -16,7 +16,7 @@
 #define INST_ROM_LIMIT (64u * 1024u * 1024u)
 #define INST_PATH 4096
 
-typedef struct {
+typedef struct InstDump {
     const char *id;     /* us-rev1 */
     const char *label;  /* USA v1.1 */
     const char *cart;   /* cartridge id at 0x3B, e.g. NRWE */

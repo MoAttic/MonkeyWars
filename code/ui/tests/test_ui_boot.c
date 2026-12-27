@@ -6,6 +6,7 @@
  */
 #include <math.h>
 #include <stdint.h>
+#include <stdio.h>
 #include <string.h>
 
 #include "../../../tests/test_check.h"
@@ -166,8 +167,9 @@ static void check_bar_at(const UI_Assets *assets, const TestMatrixSize *size)
     UI_ProgressOverlaySet(true, 0.5f, "LOADING");
     static Recorder rec, again;
     Test_Check(frame(assets, &rec, w, h) == MOTECH_OK, size->label);
-    /* "50%" and "LOADING", each with its shadow */
-    Test_Check(rec.quads == OVERLAY_HEAD + 2 * (3 + 7), "the veil, the track, the fill and both texts draw");
+    /* "LOADING", its "50%" and the "50%" above the bar, each with its shadow */
+    enum { NAME = 7, PERCENT = 3 };
+    Test_Check(rec.quads == OVERLAY_HEAD + 2 * (NAME + 2 * PERCENT), "the veil, the track, the fill and the texts draw");
     const MoTechQuad *veil = &rec.quad[0], *track = &rec.quad[1], *fill = &rec.quad[2];
     Test_Check(veil->dst.w == w && veil->dst.h == h && veil->color.a == 153, "the veil covers the target");
     Test_Check(track->dst.x >= 0.0f && track->dst.x + track->dst.w <= w && track->dst.y >= 0.0f &&
@@ -180,12 +182,13 @@ static void check_bar_at(const UI_Assets *assets, const TestMatrixSize *size)
         Test_Check(rec.quad[i].image == atlas && isfinite(rec.quad[i].dst.x) && rec.quad[i].dst.w > 0.0f &&
                        rec.quad[i].dst.h > 0.0f,
                    "a text quad shows the font of the assets");
-    for (int i = OVERLAY_HEAD + 3; i < OVERLAY_HEAD + 6; ++i)
-        Test_Check(rec.quad[i].dst.y + rec.quad[i].dst.h < track->dst.y, "the percentage stands above the bar");
-    /* "50%" draws its three shadow glyphs and then its three faces, "LOADING" its seven and seven. */
+    for (int i = OVERLAY_HEAD; i < rec.quads; ++i)
+        Test_Check(rec.quad[i].dst.y + rec.quad[i].dst.h < track->dst.y, "the texts stand above the bar");
+    Test_Check(fabsf(rec.quad[OVERLAY_HEAD + NAME].dst.x - track->dst.x) < 1e-2f, "the line is left aligned with the bar");
+    /* A text draws its shadow glyphs and then its faces. */
     const float shadow = R_TextShadowOffset(h);
-    for (int i = 0; i < 3 + 7; ++i) {
-        const int at = OVERLAY_HEAD + (i < 3 ? i : i + 3), face = at + (i < 3 ? 3 : 7);
+    for (int i = 0; i < NAME; ++i) {
+        const int at = OVERLAY_HEAD + i, face = at + NAME;
         Test_Check(fabsf(rec.quad[at].dst.x - rec.quad[face].dst.x - shadow) < 1e-2f &&
                        fabsf(rec.quad[at].dst.y - rec.quad[face].dst.y - shadow) < 1e-2f,
                    "the shadow of a boot glyph falls the frame's offset down and right");
@@ -214,7 +217,7 @@ static void check_bar_inputs(const UI_Assets *assets)
         UI_ProgressOverlaySet(false, 0.0f, nullptr);
         UI_ProgressOverlaySet(true, 0.5f, captions[i].caption);
         Test_Check(frame(assets, &rec, 1337.0f, 777.0f) == MOTECH_OK &&
-                       rec.quads == OVERLAY_HEAD + 2 * (3 + captions[i].glyphs),
+                       rec.quads == OVERLAY_HEAD + 2 * (3 + (captions[i].glyphs ? captions[i].glyphs + 3 : 0)),
                    "the bar draws with any caption");
     }
 
@@ -269,6 +272,19 @@ static void check_notice(const UI_Assets *assets)
     Test_Check(frame(assets, &rec, 640.0f, 480.0f) == MOTECH_OK && rec.quads == 0, "shutdown drops the line");
 }
 
+/* The quads of the held screen: the black, the track, the fill, then each line and its shadow. */
+static int hold_quads(const char *rom)
+{
+    char lines[256];
+    (void)snprintf(lines, sizeof lines,
+                   "VERIFYING%sDONE EXTRACTING%sDONE LOADINGGAMEASSETSDONE PREPARINGSHADERSDONE PRESSANYBUTTON 100%%",
+                   strcmp(rom, "ROM") ? rom : "ROMPACKS", rom);
+    int glyphs = 0;
+    for (const char *c = lines; *c; ++c)
+        glyphs += *c != ' ';
+    return OVERLAY_HEAD + 2 * glyphs;
+}
+
 /**
  * Checks the held bar of a start that unpacked a ROM: opaque black over the target, the bar full, its percentage and the
  * press prompt, and nothing once it is dropped or the UI is taken down.
@@ -279,21 +295,23 @@ static void check_hold(const UI_Assets *assets)
     static Recorder rec;
     UI_BootHoldSet(true);
     Test_Check(frame(assets, &rec, 640.0f, 480.0f) == MOTECH_OK, "the held bar draws");
-    /* "100%" and "PRESS ANY BUTTON", each with its shadow */
-    Test_Check(rec.quads == OVERLAY_HEAD + 2 * (4 + 14), "the black, the track, the fill and both texts draw");
+    Test_Check(rec.quads == hold_quads("ROM"), "the black, the track, the fill, every step done and the prompt draw");
     const MoTechQuad *under = &rec.quad[0], *track = &rec.quad[1], *fill = &rec.quad[2];
     Test_Check(under->dst.w == 640.0f && under->dst.h == 480.0f && under->color.a == 255, "the black is opaque");
     Test_Check(fabsf(fill->dst.w - (track->dst.w - 2.0f * (fill->dst.x - track->dst.x))) <= 1.0f, "the bar is full");
     UI_BootHoldSet(false);
     Test_Check(frame(assets, &rec, 640.0f, 480.0f) == MOTECH_OK && rec.quads == 0, "a dropped hold draws nothing");
+    UI_BootHoldRomSet("NUS-NRWE-USA");
     UI_BootHoldSet(true);
+    Test_Check(frame(assets, &rec, 640.0f, 480.0f) == MOTECH_OK && rec.quads == hold_quads("NUS-NRWE-USA"),
+               "the held log names the ROM");
     UI_Shutdown();
     Test_Check(frame(assets, &rec, 640.0f, 480.0f) == MOTECH_OK && rec.quads == 0, "shutdown drops the hold");
 }
 
 /**
- * Checks the options notice at one size: opaque black, then every character of every line in the font of the assets and on
- * the target, one line under the other, all of one size and centred.
+ * Checks the options notice at one size: opaque black, then every character of every line in white in the font of the
+ * assets and on the target, one line under the other, all of one size and centred, a period on the foot of the capitals.
  * @param assets the assets
  * @param size the matrix size
  */
@@ -302,27 +320,38 @@ static void check_options_notice_at(const UI_Assets *assets, const TestMatrixSiz
     static Recorder rec;
     const float w = (float)size->width, h = (float)size->height;
     Test_Check(frame(assets, &rec, w, h) == MOTECH_OK, size->label);
-    Test_Check(rec.quad[0].dst.w == w && rec.quad[0].dst.h == h && rec.quad[0].color.a == 255, "the black is opaque");
-    int at = 1;
+    Test_Check(rec.quad[0].dst.w == w && rec.quad[0].dst.h == h && rec.quad[0].color.a == 255 && rec.quad[0].color.r == 0 &&
+                   rec.quad[0].color.g == 0 && rec.quad[0].color.b == 0,
+               "the ground is opaque black");
+    UI_BootNoticeLine notice[UI_BOOT_NOTICE_LINES_MAX];
+    const int count = UI_BootNoticeLines(notice);
+    int at = 1, periods = 0;
     float below = 0.0f, tall = 0.0f;
-    for (int line = 0; line < UI_BOOT_NOTICE_LINES; ++line) {
+    for (int line = 0; line < count; ++line) {
         int glyphs = 0;
-        for (const char *c = UI_BOOT_NOTICE[line].text; *c; ++c)
+        for (const char *c = notice[line].text; *c; ++c)
             glyphs += *c != ' ';
         const MoTechQuad *face = &rec.quad[at + glyphs]; /* the shadow comes first */
         at += 2 * glyphs;
         Test_Check(at <= rec.quads && at <= MAX_QUADS, "every character of the line draws");
         const MoTechRect first = face[0].dst, last = face[glyphs - 1].dst;
         for (int i = 0; i < glyphs; ++i)
-            Test_Check(face[i].image == UI_AssetsPromptFont(assets)->banks[0], "the line is in the font of the assets");
+            Test_Check(face[i].image == UI_AssetsPromptFont(assets)->banks[0] && face[i].color.r == 255 &&
+                           face[i].color.g == 255 && face[i].color.b == 255,
+                       "the line is white in the font of the assets");
         Test_Check(first.x >= 0.0f && last.x + last.w <= w && first.y >= below && first.y + first.h <= h,
                    "the line lies on the target under the one above");
         Test_Check(fabsf((first.x + last.x + last.w) * 0.5f - w * 0.5f) <= 0.51f, "the line is centred");
-        Test_Check(line == 0 || fabsf(first.h - tall) < 1e-3f, "every line is of one size");
+        Test_Check(line == 0 || line + 1 == count || fabsf(first.h - tall) < 1e-3f, "every sentence line is of one size");
+        if (notice[line].text[strlen(notice[line].text) - 1] == '.') {
+            /* The test font inks the two top rows of a period, the capitals all eight. */
+            Test_Check(fabsf(last.y - (first.y + first.h * 6.0f / 8.0f)) <= 1e-2f, "a period stands on the foot");
+            ++periods;
+        }
         tall = first.h;
         below = first.y + first.h;
     }
-    Test_Check(at == rec.quads, "nothing else draws");
+    Test_Check(count > 0 && periods == 2 && at == rec.quads, "two sentences, the prompt and nothing else");
 }
 
 /**
@@ -337,7 +366,7 @@ static void check_options_notice(const UI_Assets *assets)
     for (size_t i = 0; i < TEST_MATRIX_SIZE_COUNT; ++i)
         check_options_notice_at(assets, &test_matrix_sizes[i]);
     UI_BootHoldSet(true);
-    Test_Check(frame(assets, &rec, 640.0f, 480.0f) == MOTECH_OK && rec.quads == OVERLAY_HEAD + 2 * (4 + 14),
+    Test_Check(frame(assets, &rec, 640.0f, 480.0f) == MOTECH_OK && rec.quads == hold_quads("ROM"),
                "the held loading bar draws alone, before the notice");
     UI_BootHoldSet(false);
     rec.refuse_at = 2;
@@ -361,6 +390,12 @@ int main(void)
 
     static uint8_t font_px[(UI_FONT_COLUMNS * CELL_W) * (UI_FONT_ROWS * CELL_H) * 4];
     memset(font_px, 255, sizeof font_px);
+    for (const char *mark = ".,"; *mark; ++mark) { /* a period and a comma sit at the top of their cell */
+        const int cell = *mark - 32, column = cell % UI_FONT_COLUMNS, row = cell / UI_FONT_COLUMNS;
+        for (int y = 2; y < CELL_H; ++y)
+            memset(&font_px[((size_t)(row * CELL_H + y) * UI_FONT_COLUMNS * CELL_W + (size_t)column * CELL_W) * 4u], 0,
+                   (size_t)CELL_W * 4u);
+    }
     const MoTechImage atlas = {UI_FONT_COLUMNS * CELL_W, UI_FONT_ROWS * CELL_H, font_px};
     static uint8_t one[4];
     MoTechImage skins[MWUI_SKIN_COUNT] = {0};

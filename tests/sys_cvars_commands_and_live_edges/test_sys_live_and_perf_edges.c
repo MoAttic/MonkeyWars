@@ -217,34 +217,31 @@ static void boot_viewports(void) {
     Test_Check(Sys_BootFontSet(atlas, 192, 72, metrics), "the boot font");
     const SysBootFont *font = Sys_BootFontGet();
     static const uint32_t views[][2] = {{1, 1}, {1337, 777}, {419, 1999}};
+    SysBootLog log = {.fraction = NAN};
+    sys_boot_log_add(&log, "EXTRACTING NUS-NRWE-USA", "0%", SYS_BOOT_STEP_RUNNING);
+    static SysBootScene scene;
     for (size_t i = 0; i < sizeof views / sizeof *views; ++i) {
         const float w = (float)views[i][0], h = (float)views[i][1];
-        SysBootScene scene;
-        Test_Check(
-            sys_boot_scene(font, views[i][0], views[i][1], NAN, "UNPACKING ROM PACKS", &scene),
-            "the scene");
-        Test_Check(scene.percent == 0 && scene.has_stage && scene.has_percent == (views[i][0] > 1),
-                   "what it holds");
+        Test_Check(sys_boot_scene(font, views[i][0], views[i][1], &log, &scene), "the scene");
+        Test_Check(scene.count == (views[i][1] > 1 ? 1u : 0u), "what it holds");
         Test_Check(scene.bar.track.x >= 0 && scene.bar.track.y >= 0 &&
                        (float)scene.bar.track.x + (float)scene.bar.track.width <= w &&
                        (float)scene.bar.track.y + (float)scene.bar.track.height <= h,
                    "the bar is on the target");
-        Test_Check(scene.stage_glyphs.right - scene.stage_glyphs.left <= w * 0.9f + 0.01f &&
-                       fabsf((scene.stage_glyphs.left + scene.stage_glyphs.right) * 0.5f -
-                             w * 0.5f) <= 1.0f,
-                   "the stage is centred and no wider than the target allows");
+        Test_Check(!scene.count || (fabsf(scene.rows[0].name.left - (float)scene.bar.track.x) <= 0.01f &&
+                                    scene.rows[0].state.right <= w),
+                   "the line is left aligned and on the target");
     }
-    SysBootScene scene;
-    Test_Check(!sys_boot_scene(font, 0, 777, 0.5f, nullptr, &scene) &&
-                   !sys_boot_scene(font, 1337, 0, 0.5f, nullptr, &scene) &&
-                   !sys_boot_scene(font, 1337, 777, 0.5f, "", &scene) &&
-                   !sys_boot_scene(font, 1337, 777, 0.5f, "bad\x80", &scene),
+    SysBootLog bad = {0};
+    sys_boot_log_add(&bad, "bad\x80", "", SYS_BOOT_STEP_RUNNING);
+    Test_Check(!sys_boot_scene(font, 0, 777, &log, &scene) && !sys_boot_scene(font, 1337, 0, &log, &scene) &&
+                   !sys_boot_scene(font, 1337, 777, &bad, &scene),
                "an empty target or a text the font cannot set");
     Sys_BootFontRelease();
 }
 
 static void first_run(void) {
-    Test_Check(!Sys_FirstRunPromptRom(nullptr, nullptr, nullptr, nullptr),
+    Test_Check(!Sys_FirstRunPromptRom(nullptr, 0, nullptr, nullptr, nullptr),
                "no importer shows no screen");
     Sys_DialogsRefuse(true);
     char path[8] = "stale";

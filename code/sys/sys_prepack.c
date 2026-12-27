@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* Prepack screen: native resolution obsidian backdrop, gold accents and MoTech SDF text. See sys_prepack.h. */
+/* Prepack screens: native resolution MoTech SDF text, left aligned. See sys_prepack.h. */
 #include "sys/sys_prepack.h"
 
 #include <math.h>
@@ -9,7 +9,6 @@
 
 #include "input/in_runner.h"
 #include "motech/font.h"
-#include "motech/rom_screen.h"
 #include "motech/status.h"
 #include "sys/sys_public.h"
 #include "sys/sys_video_policy.h"
@@ -30,6 +29,10 @@ static const Rgb k_notice = {240.0f, 128.0f, 96.0f};
 static const Rgb k_button_fill = {24.0f, 20.0f, 26.0f};
 static const Rgb k_button_hover = {48.0f, 38.0f, 28.0f};
 static const Rgb k_button_ink = {20.0f, 14.0f, 8.0f};
+static const Rgb k_white = {255.0f, 255.0f, 255.0f};
+static const Rgb k_dim = {200.0f, 201.0f, 205.0f};
+static const Rgb k_ground = {20.0f, 21.0f, 25.0f};
+static const Rgb k_listed = {204.0f, 205.0f, 210.0f};
 
 void Sys_PrepackAscii(char *out, size_t cap, const char *text) {
     if (!out || !cap)
@@ -334,103 +337,159 @@ static float block_height(const Block *b) {
     return hgt;
 }
 
-/* The share of the height the ROM loader layout takes. The notice, drop folder and hint stand below it. */
-static const float k_rom_layout_share = 0.82f;
-
-/** Wraps one footer text into left aligned lines from *y down, and counts its glyphs. */
-static bool draw_footer(uint8_t *rgba, uint32_t w, uint32_t h, const char *text, float size, float x, float maxw,
-                        float *y, Rgb color, SysPrepackFrame *frame, char *err, size_t err_cap) {
-    if (!text || !text[0])
-        return true;
-    if (!count_ink(text, &frame->glyphs_expected, "footer", err, err_cap))
-        return false;
-    Lines lines = {0};
-    bool ok = wrap_text(text, size, maxw, &lines, err, err_cap);
-    for (size_t i = 0; ok && i < lines.n; ++i) {
-        char *buf = malloc(lines.v[i].len + 1u);
+/** Draws wrapped lines from *y down with their left edge at x. */
+static bool draw_lines(uint8_t *rgba, uint32_t w, uint32_t h, const Lines *lines, float size, float x, float *y, Rgb color,
+                       SysPrepackFrame *frame, char *err, size_t err_cap) {
+    const float lh = motech_font_line_height(size), asc = motech_font_ascent(size);
+    for (size_t k = 0; k < lines->n; ++k) {
+        const Line *ln = &lines->v[k];
+        if (!ln->len) {
+            *y += lh * 0.5f;
+            continue;
+        }
+        char *buf = malloc(ln->len + 1u);
         if (!buf) {
             (void)snprintf(err, err_cap, "out of memory drawing text");
-            ok = false;
-            break;
+            return false;
         }
-        memcpy(buf, lines.v[i].text, lines.v[i].len);
-        buf[lines.v[i].len] = '\0';
-        const long drawn = draw_text(rgba, w, h, buf, size, x, *y + motech_font_ascent(size), color, 1.0f, err, err_cap);
+        memcpy(buf, ln->text, ln->len);
+        buf[ln->len] = '\0';
+        const long drawn = draw_text(rgba, w, h, buf, size, x, *y + asc, color, 1.0f, err, err_cap);
         free(buf);
         if (drawn < 0)
-            ok = false;
-        else
-            frame->glyphs_drawn += (size_t)drawn;
-        *y += motech_font_line_height(size);
+            return false;
+        frame->glyphs_drawn += (size_t)drawn;
+        *y += lh;
     }
+    return true;
+}
+
+/** Draws a button label in the middle of its button. */
+static bool draw_label(uint8_t *rgba, uint32_t w, uint32_t h, const char *label, float size, SysPrepackRect r, Rgb color,
+                       SysPrepackFrame *frame, char *err, size_t err_cap) {
+    float lw = 0.0f;
+    if (motech_font_measure(label, size, &lw) != MOTECH_OK) {
+        (void)snprintf(err, err_cap, "font measure refused a button label");
+        return false;
+    }
+    const float base = (float)r.y + ((float)r.h - motech_font_line_height(size)) * 0.5f + motech_font_ascent(size);
+    const long drawn = draw_text(rgba, w, h, label, size, (float)r.x + ((float)r.w - lw) * 0.5f, base, color, 1.0f, err,
+                                 err_cap);
+    if (drawn < 0)
+        return false;
+    frame->glyphs_drawn += (size_t)drawn;
+    return true;
+}
+
+/** The place of a screen's column: the scale from a 1080p layout, the left edge and the width. */
+typedef struct Column {
+    float s, x, w;
+} Column;
+
+static Column column_of(uint32_t width, uint32_t height) {
+    const float fw = (float)width, fh = (float)height;
+    float s = fw / 1920.0f < fh / 1080.0f ? fw / 1920.0f : fh / 1080.0f;
+    if (s < 0.2f)
+        s = 0.2f;
+    const float margin = 96.0f * s;
+    float colw = 1180.0f * s;
+    if (colw > fw - 2.0f * margin)
+        colw = fw - 2.0f * margin;
+    return (Column){s, margin, colw < 64.0f ? 64.0f : colw};
+}
+
+/** Draws one text of the install screen with its top `top` base units down, wrapped to `width`. */
+static bool install_text(uint8_t *rgba, uint32_t w, uint32_t h, const char *text, float size, float x, float y,
+                         float width, Rgb color, SysPrepackFrame *frame, char *err, size_t err_cap) {
+    if (!text || !text[0])
+        return true;
+    Lines lines = {0};
+    const bool ok = wrap_text(text, size, width, &lines, err, err_cap) &&
+                    draw_lines(rgba, w, h, &lines, size, x, &y, color, frame, err, err_cap);
     free(lines.v);
     return ok;
 }
 
-/** The color a line of the ROM loader screen takes from its role. */
-static Rgb rom_line_color(MoTechRomLineRole role) {
-    switch (role) {
-    case MOTECH_ROM_LINE_LOGO:
-    case MOTECH_ROM_LINE_PROMPT:
-        return k_gold;
-    case MOTECH_ROM_LINE_CODES:
-        return k_detail;
-    case MOTECH_ROM_LINE_COPY:
-        return k_text;
+/** Draws the lines of a column, each on its own row `pitch` apart. */
+static bool install_column(uint8_t *rgba, uint32_t w, uint32_t h, const char *text, float size, float x, float y,
+                           float pitch, SysPrepackFrame *frame, char *err, size_t err_cap) {
+    bool ok = true;
+    while (ok && text && *text) {
+        const size_t length = strcspn(text, "\n");
+        char row[128];
+        if (length >= sizeof row) {
+            (void)snprintf(err, err_cap, "a list line is too long");
+            return false;
+        }
+        memcpy(row, text, length);
+        row[length] = '\0';
+        const long drawn = draw_text(rgba, w, h, row, size, x, y + motech_font_ascent(size), k_listed, 1.0f, err, err_cap);
+        ok = drawn >= 0;
+        if (ok)
+            frame->glyphs_drawn += (size_t)drawn;
+        y += pitch;
+        text += length + (text[length] == '\n');
     }
-    return k_text;
+    return ok;
 }
 
-/** Draws the MoTech terminal ROM loader screen on black. The whole frame is the select target. */
-static bool render_rom_loader(uint8_t *rgba, uint32_t width, uint32_t height, const SysPrepackScreen *screen,
-                              const SysPrepackInput *input, SysPrepackFrame *frame, char *err, size_t err_cap) {
-    MoTechRomScreen rom;
-    const float layout_h = (float)height * k_rom_layout_share;
-    const int laid = motech_rom_screen_layout((float)width, layout_h, &rom);
-    if (laid != MOTECH_OK) {
-        (void)snprintf(err, err_cap, "the ROM screen layout refused %ux%u (status %d)", (unsigned)width,
-                       (unsigned)height, laid);
+/** Fills a rounded button of one flat color. */
+static void fill_button(uint8_t *rgba, uint32_t w, uint32_t h, SysPrepackRect r, float radius, Rgb color) {
+    const float cx = (float)r.x + (float)r.w * 0.5f, cy = (float)r.y + (float)r.h * 0.5f;
+    for (int y = r.y; y < r.y + r.h; ++y)
+        for (int x = r.x; x < r.x + r.w; ++x) {
+            const float d = round_box((float)x + 0.5f, (float)y + 0.5f, cx, cy, (float)r.w * 0.5f, (float)r.h * 0.5f, radius);
+            blend(rgba, w, h, x, y, color, clamp01(0.5f - d));
+        }
+}
+
+/** The install screen: the game, what to do, the button, the supported versions in two columns and why a ROM was refused.
+ * Its places are those of a 1080p layout, all from the one left margin. */
+static bool render_install(uint8_t *rgba, uint32_t width, uint32_t height, const SysPrepackScreen *screen,
+                           const SysPrepackInput *input, SysPrepackFrame *frame, char *err, size_t err_cap) {
+    const char *strings[] = {screen->title, screen->body,  screen->primary, screen->list_title,
+                             screen->detail, screen->aside, screen->notice};
+    for (size_t i = 0; i < sizeof strings / sizeof strings[0]; ++i)
+        if (!count_ink(strings[i], &frame->glyphs_expected, "install screen", err, err_cap))
+            return false;
+    const Column col = column_of(width, height);
+    const float s = col.s, x = col.x, label_size = 32.0f * s, row_size = 28.0f * s;
+    float label_w = 0.0f;
+    if (motech_font_measure(screen->primary, label_size, &label_w) != MOTECH_OK) {
+        (void)snprintf(err, err_cap, "font measure refused a button label");
         return false;
     }
     for (size_t i = 0; i < (size_t)width * height; ++i) {
         uint8_t *p = rgba + i * 4u;
-        p[0] = p[1] = p[2] = 0;
+        p[0] = 20;
+        p[1] = 21;
+        p[2] = 25;
         p[3] = 255;
     }
-    for (size_t i = 0; i < MOTECH_ROM_SCREEN_LINES; ++i) {
-        const MoTechRomLine *line = &rom.lines[i];
-        if (!count_ink(line->text, &frame->glyphs_expected, "ROM screen", err, err_cap))
-            return false;
-        const long drawn = draw_text(rgba, width, height, line->text, line->size, line->x, line->baseline_y,
-                                     rom_line_color(line->role), 1.0f, err, err_cap);
-        if (drawn < 0)
-            return false;
-        frame->glyphs_drawn += (size_t)drawn;
-    }
-    if (!input->cursor_hidden)
-        fill_rect(rgba, width, height, (int)rom.cursor.x, (int)rom.cursor.y, (int)rom.cursor.w, (int)rom.cursor.h,
-                  k_gold, 1.0f);
-
-    const float largest = (float)height * 0.022f;
-    const float size = rom.lines[1].size < largest ? rom.lines[1].size : largest;
-    float y = layout_h;
-    char folder[1100] = "";
-    if (screen->detail && screen->detail[0])
-        (void)snprintf(folder, sizeof folder, "Or drop it into %s", screen->detail);
-    if (!draw_footer(rgba, width, height, screen->notice, size, rom.safe.x, rom.safe.w, &y, k_notice, frame, err,
-                     err_cap) ||
-        !draw_footer(rgba, width, height, folder, size, rom.safe.x, rom.safe.w, &y, k_detail, frame, err, err_cap) ||
-        !draw_footer(rgba, width, height, screen->hint, size, rom.safe.x, rom.safe.w, &y, k_detail, frame, err,
-                     err_cap))
-        return false;
-    frame->button[0] = (SysPrepackRect){0, 0, (int)width, (int)height};
+    const SysPrepackRect button = {(int)(x + 0.5f), (int)(286.0f * s + 0.5f), (int)(label_w + 72.0f * s + 0.5f),
+                                   (int)(88.0f * s + 0.5f)};
+    frame->button[0] = button;
     frame->button_count = 1;
-    if (frame->glyphs_drawn != frame->glyphs_expected) {
-        (void)snprintf(err, err_cap, "drew %zu glyphs of %zu: some are missing", frame->glyphs_drawn,
-                       frame->glyphs_expected);
-        return false;
-    }
-    return true;
+    const bool lit = input->focus == 0 || input->hover == 0;
+    fill_button(rgba, width, height, button, 12.0f * s, lit ? k_white : k_dim);
+    const float wide = (float)width - 2.0f * x;
+    return draw_label(rgba, width, height, screen->primary, label_size, button, k_ground, frame, err, err_cap) &&
+           install_text(rgba, width, height, screen->title, 68.0f * s, x, 108.0f * s, wide, k_white, frame, err, err_cap) &&
+           install_text(rgba, width, height, screen->body, 32.0f * s, x, 200.0f * s, wide, k_listed, frame, err, err_cap) &&
+           install_text(rgba, width, height, screen->list_title, 28.0f * s, x, 464.0f * s, wide, k_white, frame, err,
+                        err_cap) &&
+           install_column(rgba, width, height, screen->detail, row_size, x, 530.0f * s, 54.0f * s, frame, err, err_cap) &&
+           install_column(rgba, width, height, screen->aside, row_size, x + 276.0f * s, 530.0f * s, 54.0f * s, frame, err,
+                          err_cap) &&
+           install_text(rgba, width, height, screen->notice, row_size, x, 830.0f * s, wide, k_notice, frame, err, err_cap);
+}
+
+/** Refuses a frame that lost a glyph. */
+static bool all_drawn(const SysPrepackFrame *frame, char *err, size_t err_cap) {
+    if (frame->glyphs_drawn == frame->glyphs_expected)
+        return true;
+    (void)snprintf(err, err_cap, "drew %zu glyphs of %zu: some are missing", frame->glyphs_drawn, frame->glyphs_expected);
+    return false;
 }
 
 bool Sys_PrepackRender(uint8_t *rgba, uint32_t width, uint32_t height, const SysPrepackScreen *screen,
@@ -441,7 +500,7 @@ bool Sys_PrepackRender(uint8_t *rgba, uint32_t width, uint32_t height, const Sys
         err_cap = sizeof fallback;
     }
     err[0] = '\0';
-    if (!rgba || !screen || (!screen->rom_loader && (!screen->title || !screen->primary)) || !input || !frame ||
+    if (!rgba || !screen || !screen->primary || (!screen->install && !screen->title) || !input || !frame ||
         width < 64u || height < 64u || width > PREPACK_MAX_SIDE || height > PREPACK_MAX_SIDE) {
         (void)snprintf(err, err_cap,
                        "prepack render needs a buffer of 64x64 to %ux%u, a title, a primary button and state",
@@ -449,8 +508,11 @@ bool Sys_PrepackRender(uint8_t *rgba, uint32_t width, uint32_t height, const Sys
         return false;
     }
     memset(frame, 0, sizeof *frame);
-    if (screen->rom_loader)
-        return render_rom_loader(rgba, width, height, screen, input, frame, err, err_cap);
+    if (screen->install) {
+        if (!render_install(rgba, width, height, screen, input, frame, err, err_cap))
+            return false;
+        return all_drawn(frame, err, err_cap);
+    }
     const char *strings[] = {screen->title, screen->body, screen->detail, screen->notice,
                              screen->primary, screen->secondary, screen->hint};
     static const char *const names[] = {"title", "body", "detail", "notice", "primary", "secondary", "hint"};
@@ -458,17 +520,9 @@ bool Sys_PrepackRender(uint8_t *rgba, uint32_t width, uint32_t height, const Sys
         if (!count_ink(strings[i], &frame->glyphs_expected, names[i], err, err_cap))
             return false;
 
-    const float fw = (float)width, fh = (float)height;
-    float s = fw / 1920.0f < fh / 1080.0f ? fw / 1920.0f : fh / 1080.0f;
-    if (s < 0.2f)
-        s = 0.2f;
-    const float margin = 96.0f * s;
-    float colw = 1180.0f * s;
-    if (colw > fw - 2.0f * margin)
-        colw = fw - 2.0f * margin;
-    if (colw < 64.0f)
-        colw = 64.0f;
-    const float cx = fw * 0.5f;
+    const float fh = (float)height;
+    const Column col = column_of(width, height);
+    const float s = col.s, margin = col.x, colw = col.w, left = col.x;
 
     const Rgb rule_color = screen->error ? k_ember : k_gold;
     Block blocks[4] = {
@@ -531,51 +585,22 @@ bool Sys_PrepackRender(uint8_t *rgba, uint32_t width, uint32_t height, const Sys
         if (y < margin * 0.5f)
             y = margin * 0.5f;
         for (size_t i = 0; ok && i < 4; ++i) {
-            Block *b = &blocks[i];
+            const Block *b = &blocks[i];
             if (!b->lines.n)
                 continue;
             if (i)
                 y += b->gap_before;
-            const float lh = motech_font_line_height(b->size), asc = motech_font_ascent(b->size);
-            for (size_t k = 0; ok && k < b->lines.n; ++k) {
-                const Line *ln = &b->lines.v[k];
-                if (ln->len) {
-                    char *buf = malloc(ln->len + 1u);
-                    if (!buf) {
-                        (void)snprintf(err, err_cap, "out of memory drawing text");
-                        ok = false;
-                        break;
-                    }
-                    memcpy(buf, ln->text, ln->len);
-                    buf[ln->len] = '\0';
-                    float lw = 0.0f;
-                    if (motech_font_measure(buf, b->size, &lw) != MOTECH_OK) {
-                        (void)snprintf(err, err_cap, "font measure refused a drawn line");
-                        ok = false;
-                    } else {
-                        const long drawn = draw_text(rgba, width, height, buf, b->size, cx - lw * 0.5f, y + asc,
-                                                     b->color, 1.0f, err, err_cap);
-                        if (drawn < 0)
-                            ok = false;
-                        else
-                            frame->glyphs_drawn += (size_t)drawn;
-                    }
-                    free(buf);
-                    y += lh;
-                } else {
-                    y += lh * 0.5f;
-                }
-            }
+            ok = draw_lines(rgba, width, height, &b->lines, b->size, left, &y, b->color, frame, err, err_cap);
             if (ok && i == 0) {
-                /* Gold rule under the heading, fading at both ends. */
+                /* Gold rule under the heading, fading to its end. */
                 y += rule_gap * 0.5f;
                 float rw = 520.0f * s;
                 if (rw > colw)
                     rw = colw;
-                const int rx = (int)(cx - rw * 0.5f), rwi = (int)rw, rh = (int)(rule_h + 0.5f);
+                const int rx = (int)left, rwi = (int)rw, rh = (int)(rule_h + 0.5f);
                 for (int dx = 0; dx < rwi; ++dx) {
-                    const float u = rwi > 1 ? (float)dx / (float)(rwi - 1) * 2.0f - 1.0f : 0.0f;
-                    const float fade = 1.0f - fabsf(u) * fabsf(u) * fabsf(u);
+                    const float u = rwi > 1 ? (float)dx / (float)(rwi - 1) : 0.0f;
+                    const float fade = 1.0f - u * u * u;
                     for (int dy = 0; dy < (rh > 0 ? rh : 1); ++dy)
                         blend(rgba, width, height, rx + dx, (int)y + dy, rule_color, fade);
                 }
@@ -585,26 +610,18 @@ bool Sys_PrepackRender(uint8_t *rgba, uint32_t width, uint32_t height, const Sys
 
         if (ok) {
             y += buttons_gap;
-            float row_w = bw[0] + (nb == 2 ? button_gap + bw[1] : 0.0f);
-            float bx = cx - row_w * 0.5f;
+            float bx = left;
             frame->button_count = nb;
             for (size_t i = 0; i < nb; ++i) {
                 const SysPrepackRect r = {(int)(bx + 0.5f), (int)(y + 0.5f), (int)(bw[i] + 0.5f), (int)(button_h + 0.5f)};
                 frame->button[i] = r;
                 const bool focused = input->focus == (int)i, hover = input->hover == (int)i;
                 draw_button(rgba, width, height, r, s, focused, hover);
-                float lw = 0.0f;
-                (void)motech_font_measure(labels[i], 30.0f * s, &lw);
-                const float size = 30.0f * s;
-                const float base = (float)r.y + ((float)r.h - motech_font_line_height(size)) * 0.5f +
-                                   motech_font_ascent(size);
-                const long drawn = draw_text(rgba, width, height, labels[i], size, (float)r.x + ((float)r.w - lw) * 0.5f,
-                                             base, focused ? k_button_ink : k_text, 1.0f, err, err_cap);
-                if (drawn < 0) {
+                if (!draw_label(rgba, width, height, labels[i], 30.0f * s, r, focused ? k_button_ink : k_text, frame, err,
+                                err_cap)) {
                     ok = false;
                     break;
                 }
-                frame->glyphs_drawn += (size_t)drawn;
                 bx += bw[i] + button_gap;
             }
             y += button_h;
@@ -612,28 +629,18 @@ bool Sys_PrepackRender(uint8_t *rgba, uint32_t width, uint32_t height, const Sys
 
         if (ok && screen->hint && screen->hint[0]) {
             y += hint_gap;
-            float lw = 0.0f;
-            if (motech_font_measure(screen->hint, hint_size, &lw) != MOTECH_OK) {
-                (void)snprintf(err, err_cap, "font measure refused the hint");
+            const long drawn = draw_text(rgba, width, height, screen->hint, hint_size, left,
+                                         y + motech_font_ascent(hint_size), k_detail, 0.85f, err, err_cap);
+            if (drawn < 0)
                 ok = false;
-            } else {
-                const long drawn = draw_text(rgba, width, height, screen->hint, hint_size, cx - lw * 0.5f,
-                                             y + motech_font_ascent(hint_size), k_detail, 0.85f, err, err_cap);
-                if (drawn < 0)
-                    ok = false;
-                else
-                    frame->glyphs_drawn += (size_t)drawn;
-            }
+            else
+                frame->glyphs_drawn += (size_t)drawn;
         }
     }
 
     for (size_t i = 0; i < 4; ++i)
         free(blocks[i].lines.v);
-    if (ok && frame->glyphs_drawn != frame->glyphs_expected) {
-        (void)snprintf(err, err_cap, "drew %zu glyphs of %zu: some are missing", frame->glyphs_drawn, frame->glyphs_expected);
-        ok = false;
-    }
-    return ok;
+    return ok && all_drawn(frame, err, err_cap);
 }
 
 int Sys_PrepackHit(const SysPrepackFrame *frame, float x, float y) {
@@ -876,21 +883,8 @@ SysPrepackAction Sys_PrepackShow(const SysPrepackScreen *screen) {
     uint32_t cur_w = 0, cur_h = 0;
     bool dirty = true;
     char err[256];
-    MoTechRomBlink blink = {0};
-    uint64_t blinked_at = SDL_GetTicksNS();
 
     for (;;) {
-        if (screen->rom_loader) {
-            const uint64_t now = SDL_GetTicksNS();
-            if (motech_rom_blink_advance(&blink, (double)(now - blinked_at) / 1e9) != MOTECH_OK) {
-                (void)fprintf(stderr, "prepack: the cursor blink was refused\n");
-                break;
-            }
-            blinked_at = now;
-            const bool hidden = !motech_rom_blink_visible(&blink);
-            dirty = dirty || hidden != input.cursor_hidden;
-            input.cursor_hidden = hidden;
-        }
         uint32_t w = 0, h = 0;
         if (!presenter_size(&pres, &w, &h)) {
             (void)fprintf(stderr, "prepack: the window has no drawable size\n");

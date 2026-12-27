@@ -14,8 +14,9 @@ typedef struct {
 } Outcome;
 
 static bool loading(void *context) {
-    Sys_VideoSetPrewarmRange(0.2f, 1.0f);
-    return Sys_VideoDrawLoadingBar(0.1f, "VERIFYING ROM PACKS") && context == NULL;
+    const SysBootPlan plan = sys_boot_plan(false);
+    Sys_VideoSetBootSteps(&plan, "");
+    return harness_loading(0.1f) && context == NULL;
 }
 
 static Outcome life(unsigned hz) {

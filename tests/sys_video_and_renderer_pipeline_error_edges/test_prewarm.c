@@ -42,15 +42,16 @@ static void healthy(void) {
 }
 
 static void progress_range(void) {
-    static const float ranges[][3] = {
-        {0.25f, 0.5f, 0.5f}, {-3.0f, 7.0f, 1.0f}, {0.75f, 0.25f, 0.75f}, {NAN, 0.5f, 0.5f}};
+    static const float ranges[][3] = {{0.25f, 0.5f, 0.5f}, {0.0f, 1.0f, 1.0f}, {0.75f, 0.75f, 0.75f}};
     for (size_t i = 0; i < sizeof ranges / sizeof ranges[0]; ++i) {
         harness_reset();
-        Sys_VideoSetPrewarmRange(ranges[i][0], ranges[i][1]);
+        const SysBootPlan plan = {.start = {[SYS_BOOT_STAGE_SHADERS] = ranges[i][0]},
+                                  .end = {[SYS_BOOT_STAGE_SHADERS] = ranges[i][1]}};
+        Sys_VideoSetBootSteps(&plan, "");
         CHECK(again());
         CHECK(fabsf(harness_seen.fill_right - fill_edge(ranges[i][2])) < 1e-6f);
     }
-    Sys_VideoSetPrewarmRange(0.0f, 1.0f);
+    Sys_VideoSetBootSteps(NULL, NULL);
 }
 
 static void stops(void) {
@@ -134,16 +135,16 @@ static void failures(void) {
     harness_fail.upload = true;
     Sys_VideoSetBootFont(&solid);
     CHECK(!again());
-    CHECK(!Sys_VideoDrawLoadingBar(0.5f, "PREPARING SHADERS"));
+    CHECK(!harness_loading(0.5f));
     harness_fail.upload = false;
     CHECK(again());
     states_in_table_order(SYS_PIPELINE_STATES);
-    CHECK(Sys_VideoDrawLoadingBar(0.5f, "PREPARING SHADERS"));
+    CHECK(harness_loading(0.5f));
     Sys_VideoSetBootFont(&blank);
     CHECK(!again());
     Sys_GetLastError(error, sizeof error);
-    CHECK(strstr(error, "set the boot bar text"));
-    CHECK(!Sys_VideoDrawLoadingBar(0.5f, NULL));
+    CHECK(strstr(error, "set the loading text"));
+    CHECK(!harness_loading(0.5f));
     Sys_VideoSetBootFont(NULL);
 }
 

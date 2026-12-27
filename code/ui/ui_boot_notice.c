@@ -5,18 +5,51 @@
  */
 #include "ui_boot_notice.h"
 
+#include <ctype.h>
+#include <string.h>
+
 #include "ui_boot.h"
 
-/* The menu names are the captions of the options pages (screens/options_rows.c). The lines hold letters and digits alone: the
- * prompt font keeps every glyph at the top of its cell, so a comma or a period would hang at the top of the line. */
-const UI_BootNoticeLine UI_BOOT_NOTICE[UI_BOOT_NOTICE_LINES] = {
-    {"ENHANCED OPTIONS IN THE SPIRIT OF THE GAME", false, 0.0f},
-    {"ARE ENABLED BY DEFAULT", false, 0.8f},
-    {"IF YOU PREFER THE CLASSIC EXPERIENCE", false, 2.0f},
-    {"OPEN OPTIONS THEN GAME THEN GENERAL THEN N64 OPTIONS", true, 0.8f},
-    {"AND CHOOSE RESET ALL TO N64", true, 0.8f},
-    {"PRESS ANY BUTTON TO CONTINUE", true, 3.0f},
-};
+/* Appends the words of a text as lines, a new line after a full stop. False when they do not fit the array. */
+static bool wrap(const char *text, float gap, UI_BootNoticeLine out[UI_BOOT_NOTICE_LINES_MAX], int *count)
+{
+    bool fresh = true;
+    while (*text) {
+        const size_t word = strcspn(text, " ");
+        if (word >= sizeof out[0].text)
+            return false;
+        if (!fresh && strlen(out[*count - 1].text) + 1 + word >= sizeof out[0].text)
+            fresh = true;
+        if (fresh) {
+            if (*count == UI_BOOT_NOTICE_LINES_MAX)
+                return false;
+            out[*count] = (UI_BootNoticeLine){.gap = gap};
+            ++*count;
+            gap = 0.8f;
+        }
+        char *line = out[*count - 1].text;
+        size_t at = strlen(line);
+        if (at)
+            line[at++] = ' ';
+        for (size_t i = 0; i < word; ++i)
+            line[at++] = (char)toupper((unsigned char)text[i]);
+        line[at] = '\0';
+        fresh = word && text[word - 1] == '.';
+        if (fresh)
+            gap = 1.6f;
+        text += word;
+        text += strspn(text, " ");
+    }
+    return true;
+}
+
+int UI_BootNoticeLines(UI_BootNoticeLine out[UI_BOOT_NOTICE_LINES_MAX])
+{
+    int count = 0;
+    if (!wrap(UI_BOOT_NOTICE, 0.0f, out, &count) || !wrap(UI_BOOT_NOTICE_PROMPT, 3.0f, out, &count))
+        return 0;
+    return count;
+}
 
 /* STALE is the first tick. */
 typedef enum { NOTICE_OFF, NOTICE_STALE, NOTICE_WAIT } NoticePhase;

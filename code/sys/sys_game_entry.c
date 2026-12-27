@@ -303,32 +303,41 @@ static int stage_cli_rom(const SysOptions *options, const char *user) {
 }
 
 /* The one startup bar: every stage of the start fills a range of it (sys_boot_bar.h), from the first check of the packs to
- * the last shader. The throttle keeps it near 30 Hz without slowing extraction. */
+ * the last shader, under a log of the steps. The throttle keeps it near 30 Hz without slowing extraction. */
 typedef struct {
     SysBootPlan plan;
     uint64_t last_ns;
     float last_frac;
+    char rom[SYS_ROM_SERIAL_MAX]; /* the ROM being extracted, "" before it is known */
 } StartupBarProgress;
 
-/* The importer's own words for a step, mapped to the stage the bar names: a check of checksums is verifying, the rest of
- * the import is unpacking. */
-static SysBootStage startup_import_stage(const char *text) {
-    return text && strstr(text, "erif") ? SYS_BOOT_STAGE_VERIFY : SYS_BOOT_STAGE_UNPACK;
-}
-
-/* Draws the bar at a fraction of the whole, in the font that fraction is set in. False when the frame could not be drawn. */
-static bool startup_bar_show(float fraction, const char *text) {
-    Sys_VideoSetBootFont(Sys_BootFontAt(fraction));
-    return Sys_VideoDrawLoadingBar(fraction, text);
+/* Draws the log and the bar at a fraction of the whole, in the font that fraction is set in. False when the frame could not
+ * be drawn. */
+static bool startup_bar_show(const StartupBarProgress *p, float fraction) {
+    SysBootLog log;
+    sys_boot_log(&p->plan, fraction, p->rom, &log);
+    Sys_VideoSetBootFont(Sys_BootFontAt(log.fraction));
+    return Sys_VideoDrawLoadingBar(&log);
 }
 
 /* Draws the bar at a stage's own progress. False when the frame could not be drawn. */
-static bool startup_bar_draw(const SysBootPlan *plan, SysBootStage stage, float local) {
-    return startup_bar_show(sys_boot_fraction(plan, stage, local), sys_boot_stage_label(stage));
+static bool startup_bar_draw(const StartupBarProgress *p, SysBootStage stage, float local) {
+    return startup_bar_show(p, sys_boot_fraction(&p->plan, stage, local));
+}
+
+/* The importer names the ROM it works on by its dump label in brackets. */
+static void startup_bar_name_rom(StartupBarProgress *p, const char *text) {
+    for (size_t i = 0; text && i < inst_game.dump_count; ++i) {
+        char tag[128];
+        (void)snprintf(tag, sizeof tag, "(%s)", inst_game.dumps[i].label);
+        if (strstr(text, tag))
+            Sys_RomSerial(&inst_game.dumps[i], p->rom, sizeof p->rom);
+    }
 }
 
 static void startup_bar_progress(float frac, const char *stage, void *ctx) {
     StartupBarProgress *p = (StartupBarProgress *)ctx;
+    startup_bar_name_rom(p, stage);
     const uint64_t now = Sys_Nanoseconds();
     const bool drawn = p->last_ns && (now - p->last_ns) < 33000000ull;
     const bool moved = frac >= 1.0f || (frac - p->last_frac) >= 0.02f;
@@ -336,9 +345,8 @@ static void startup_bar_progress(float frac, const char *stage, void *ctx) {
         return;
     p->last_ns = now;
     p->last_frac = frac;
-    /* The whole import fills the unpack range, so the bar never runs backwards, and its checksum step only changes the name. */
-    (void)startup_bar_show(sys_boot_fraction(&p->plan, SYS_BOOT_STAGE_UNPACK, frac),
-                           sys_boot_stage_label(startup_import_stage(stage)));
+    /* The whole import, its checksum step included, fills the unpack range, so the bar never runs backwards. */
+    (void)startup_bar_draw(p, SYS_BOOT_STAGE_UNPACK, frac);
 }
 
 /* Receives the prompt font of the ROM being imported as the import starts. The bar changes to it halfway. The first one stays
@@ -390,6 +398,7 @@ typedef struct {
     const char *base;
     int exit_code;
     bool unpacked; /* this start unpacked a ROM */
+    char rom[SYS_ROM_SERIAL_MAX]; /* the ROM it unpacked */
 } StartupInboxCtx;
 
 static bool first_run_import_cb(const char *rom_path, char *err, size_t err_cap, void *ctx) {
@@ -400,14 +409,15 @@ static bool first_run_import_cb(const char *rom_path, char *err, size_t err_cap,
         inst_rom_free(&rom);
         return false;
     }
+    StartupBarProgress bar = {.plan = sys_boot_plan(true)};
+    Sys_RomSerial(rom.dump, bar.rom, sizeof bar.rom);
     inst_rom_free(&rom);
     if (inst_inbox_stage_rom(user_dir, rom_path, nullptr, 0, err, err_cap) != 0)
         return false;
     const MoTechPackImporter importer = inst_ragewars_importer(&inst_game);
-    StartupBarProgress bar = {.plan = sys_boot_plan(true)};
     InstInboxResult res = {0};
     startup_font_default();
-    (void)startup_bar_draw(&bar.plan, SYS_BOOT_STAGE_VERIFY, 0.0f);
+    (void)startup_bar_draw(&bar, SYS_BOOT_STAGE_VERIFY, 0.0f);
     inst_import_set_font_hook(startup_font_hook, nullptr);
     const int rc = inst_inbox_process(user_dir, nullptr, &importer, 1, startup_bar_progress, &bar, &res);
     inst_import_set_font_hook(nullptr, nullptr);
@@ -421,8 +431,9 @@ static bool first_run_import_cb(const char *rom_path, char *err, size_t err_cap,
         return false;
     }
     startup->unpacked = true;
-    (void)startup_bar_draw(&bar.plan, SYS_BOOT_STAGE_ASSETS, 0.0f);
-    Sys_VideoSetPrewarmRange(bar.plan.start[SYS_BOOT_STAGE_SHADERS], 1.0f);
+    (void)snprintf(startup->rom, sizeof startup->rom, "%s", bar.rom);
+    (void)startup_bar_draw(&bar, SYS_BOOT_STAGE_ASSETS, 0.0f);
+    Sys_VideoSetBootSteps(&bar.plan, bar.rom);
     return true;
 }
 
@@ -447,7 +458,7 @@ static bool startup_inbox_task(void *ctx) {
     if (playable || pending) {
         if (!playable || !startup_font_from_pack(assets.cart))
             startup_font_default();
-        (void)startup_bar_draw(&bar.plan, SYS_BOOT_STAGE_VERIFY, 0.0f);
+        (void)startup_bar_draw(&bar, SYS_BOOT_STAGE_VERIFY, 0.0f);
     }
     if (pending) {
         inst_import_set_font_hook(startup_font_hook, nullptr);
@@ -463,6 +474,7 @@ static bool startup_inbox_task(void *ctx) {
         }
         unpacked = res.installed_count > 0;
         s->unpacked = unpacked;
+        Com_Text(s->rom, sizeof s->rom, "%s", bar.rom);
         if (res.last_cpak_path[0])
             Com_Text(boot_cpak_path, sizeof boot_cpak_path, "%s", res.last_cpak_path);
         if (!unpacked)
@@ -474,8 +486,8 @@ static bool startup_inbox_task(void *ctx) {
     if (playable) {
         if (assets.runnable)
             pack_notice_set(&assets);
-        (void)startup_bar_draw(&bar.plan, SYS_BOOT_STAGE_ASSETS, 0.0f);
-        Sys_VideoSetPrewarmRange(bar.plan.start[SYS_BOOT_STAGE_SHADERS], 1.0f);
+        (void)startup_bar_draw(&bar, SYS_BOOT_STAGE_ASSETS, 0.0f);
+        Sys_VideoSetBootSteps(&bar.plan, bar.rom);
         return true;
     }
     if (st == INST_ASSETS_IO) {
@@ -499,7 +511,7 @@ static bool startup_inbox_task(void *ctx) {
         notice = res.rejected[0].reason;
     else
         notice = st == INST_ASSETS_OLDER || st == INST_ASSETS_DAMAGED ? assets.message : nullptr;
-    if (!Sys_FirstRunPromptRom(user_dir, notice, first_run_import_cb, s)) {
+    if (!Sys_FirstRunPromptRom(inst_game.dumps, inst_game.dump_count, notice, first_run_import_cb, s)) {
         s->exit_code = EXIT_USER;
         return false;
     }
@@ -685,10 +697,16 @@ static bool prepare_assets(SysOptions *options, const char *user, const char *ba
     /* A headless run with no ROM to extract and no pack that plays fails fast before the window opens. */
     const bool headless = Sys_CrashDetectHeadless();
     const bool playable = status == INST_ASSETS_OK || assets.runnable;
-    if (headless && !playable && !inst_inbox_has_pending(user, extra, &importer, 1)) {
+    const bool missing = !playable && !inst_inbox_has_pending(user, extra, &importer, 1);
+    if (headless && missing) {
         *exit_code = missing_data(false, user, &assets);
         return false;
     }
+#ifndef SDL_PLATFORM_ANDROID
+    /* The install screen opens the file picker, which would drop a fullscreen window: open windowed instead. */
+    if (missing)
+        Sys_VideoHoldWindowed();
+#endif
     return true;
 }
 
@@ -1315,9 +1333,11 @@ static void expansions_query(void *ctx, ExpansionsStatus *out) {
 typedef struct {
     uint64_t last_ns;
     float last_frac;
+    char caption[SYS_BOOT_TEXT_MAX + 1];
 } BackdropProgressState;
 
 static void backdrop_progress_cb(float frac, const char *stage, void *ctx) {
+    (void)stage;
     BackdropProgressState *st = (BackdropProgressState *)ctx;
     const uint64_t now = Sys_Nanoseconds();
     const bool drawn = st->last_ns && (now - st->last_ns) < 33000000ull;
@@ -1326,7 +1346,7 @@ static void backdrop_progress_cb(float frac, const char *stage, void *ctx) {
         return;
     st->last_ns = now;
     st->last_frac = frac;
-    UI_ProgressOverlaySet(true, frac, sys_boot_stage_label(startup_import_stage(stage)));
+    UI_ProgressOverlaySet(true, frac, st->caption);
     /* Pump one UI frame over the live rock backdrop so extraction animates smoothly over the menu! */
     SDL_PumpEvents();
     (void)motech_engine_advance(engine, 0.0);
@@ -1355,6 +1375,8 @@ static int expansions_add_rom(void *ctx) {
     }
     char label[64];
     Com_Text(label, sizeof label, "%s", rom.dump->label);
+    char serial[SYS_ROM_SERIAL_MAX];
+    Sys_RomSerial(rom.dump, serial, sizeof serial);
     inst_rom_free(&rom);
     char err[512] = "";
     if (inst_inbox_stage_rom(user_dir, picked, nullptr, 0, err, sizeof err) != 0) {
@@ -1363,7 +1385,8 @@ static int expansions_add_rom(void *ctx) {
     }
     const MoTechPackImporter importer = inst_ragewars_importer(&inst_game);
     BackdropProgressState prog = {0};
-    UI_ProgressOverlaySet(true, 0.0f, sys_boot_stage_label(SYS_BOOT_STAGE_UNPACK));
+    (void)snprintf(prog.caption, sizeof prog.caption, "%s %s", sys_boot_stage_label(SYS_BOOT_STAGE_UNPACK), serial);
+    UI_ProgressOverlaySet(true, 0.0f, prog.caption);
     InstInboxResult res = {0};
     const int rc = inst_inbox_process(user_dir, nullptr, &importer, 1, backdrop_progress_cb, &prog, &res);
     UI_ProgressOverlaySet(false, 0.0f, nullptr);
@@ -2074,6 +2097,7 @@ static int run_engine(const SysOptions *options, const char *base) {
         goto done;
     }
     /* A start that unpacked a ROM holds its full loading bar until a press. A run with no screen has nobody to press. */
+    UI_BootHoldRomSet(inbox_ctx.rom);
     UI_UnpackHoldArm(inbox_ctx.unpacked && !Sys_CrashDetectHeadless());
     /* The options notice comes before the first boot screen, so a start that skips the intro skips it too. */
     int skip_intro = 0;

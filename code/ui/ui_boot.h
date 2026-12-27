@@ -50,6 +50,12 @@ void UI_NoticeSet(const char *line);
 void UI_BootHoldSet(bool active);
 
 /**
+ * Names the ROM the held log of a start says it extracted.
+ * @param rom the name, nullptr or "" for none
+ */
+void UI_BootHoldRomSet(const char *rom);
+
+/**
  * Controls the options notice before the first boot screen (ui_boot_notice.h).
  * @behavior While active every frame draws, under the scenes, black with the lines of the notice at the middle. The held
  *           loading bar comes first: the notice draws once the bar is dropped.

@@ -446,13 +446,14 @@ static void check_boot(const UI_Assets *assets)
     Test_Check(UI_Draw(&k_api, nullptr, 640.0f, 480.0f, 240.0f) == MOTECH_ERR_CONTRACT, "and boots nothing");
     motech_vfs_destroy(empty);
 
-    /* The veil, the track and the fill, then every glyph of the percentage and the caption with its shadow. */
+    /* The veil, the track and the fill, then every glyph of the caption, its percentage and the one above the bar, each
+     * with its shadow. */
     UI_ProgressOverlaySet(true, 0.5f, "AB");
-    Test_Check(frame_quads(assets, 640.0f, 480.0f) == 3 + 2 * (3 + 2), "a half full bar with a caption");
+    Test_Check(frame_quads(assets, 640.0f, 480.0f) == 3 + 2 * (2 + 3 + 3), "a half full bar with a caption");
     UI_ProgressOverlaySet(true, 0.5f, nullptr);
-    Test_Check(frame_quads(assets, 640.0f, 480.0f) == 3 + 2 * (3 + 2), "an active bar keeps its caption");
+    Test_Check(frame_quads(assets, 640.0f, 480.0f) == 3 + 2 * (2 + 3 + 3), "an active bar keeps its caption");
     UI_ProgressOverlaySet(true, 0.5f, "");
-    Test_Check(frame_quads(assets, 640.0f, 480.0f) == 3 + 2 * (3 + 2), "an empty caption keeps it too");
+    Test_Check(frame_quads(assets, 640.0f, 480.0f) == 3 + 2 * (2 + 3 + 3), "an empty caption keeps it too");
     UI_ProgressOverlaySet(false, 0.5f, nullptr);
     Test_Check(frame_quads(assets, 640.0f, 480.0f) == 0, "a hidden bar draws nothing");
     UI_ProgressOverlaySet(true, -1.0f, nullptr);
@@ -461,7 +462,7 @@ static void check_boot(const UI_Assets *assets)
     Test_Check(frame_quads(assets, 640.0f, 480.0f) == 2 + 2 * 2, "minus infinity is an empty bar");
     UI_ProgressOverlaySet(false, 0.0f, "XY");
     UI_ProgressOverlaySet(true, 0.0f, nullptr);
-    Test_Check(frame_quads(assets, 640.0f, 480.0f) == 2 + 2 * (2 + 2), "a caption set while hidden shows later");
+    Test_Check(frame_quads(assets, 640.0f, 480.0f) == 2 + 2 * (2 + 2 + 2), "a caption set while hidden shows later");
 
     const float most = (float)MOTECH_RENDER_MAX_DIMENSION;
     Test_Check(frame_quads(assets, 1.0f, 1.0f) >= 1, "a one pixel target still takes the veil");

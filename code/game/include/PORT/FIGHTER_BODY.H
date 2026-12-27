@@ -31,8 +31,9 @@ typedef struct FighterBody {
 } FighterBody;
 /* The picture of a player in this built frame. False for a base character and for one that wears the frag tag body. */
 bool Fighter_BodyOf(struct SharedPlayer *player, FighterBody *out);
-/* How far the gun of the look stands from bone 16 of the base body. Zero for any other bone and for a base character. */
-CVector3 Fighter_GunShift(const struct LevelActor *actor, int bone);
+/* Where a place on the gun of the base body, bone 16, lies on the gun of the look. The same place for any other bone and for a
+ * base character. */
+CVector3 Fighter_GunPlace(const struct LevelActor *actor, int bone, CVector3 place);
 /* Loads the look of a pack character now. False when it does not load, and then it is hidden. */
 bool Fighter_Ready(int number);
 /* Asked in each frame a bay shows a pack character. True once its look can be drawn. A look that is not loaded yet waits for

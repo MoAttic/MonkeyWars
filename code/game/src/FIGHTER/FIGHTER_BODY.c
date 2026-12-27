@@ -66,6 +66,9 @@ static constexpr uint32_t SWIM_BITS = 0x1000u;
 static constexpr float LONGEST_STEP = 0.25f;  /* a fighter that was not drawn for a while does not rush to catch up */
 static constexpr float FEET_REACH = 1.0f;     /* metres around a fighter where a foot looks for ground */
 static constexpr float HALF_TURN = 3.14159265f;
+/* The place of a gun model that the right hand of a base body holds, in the units of the model: the middle of the wrists of
+ * the base bodies. Every gun of the game is made for it. The barrel runs from there along -z, and -y of the model is up. */
+static constexpr CVector3 GUN_GRIP = {-12.0f, 0.0f, 72.0f};
 /* A bay shows the bust of a fighter, whatever its size: this share of the height of its head tag, and twice what stands over
  * the tag, so a high feather gets its room. The top of the fighter stands this share of the bay under the top of it. */
 static constexpr float PORTRAIT_BUST = 0.21f;
@@ -381,16 +384,37 @@ static CVector3 tag_place(const Look *look, const MoTechPose *joints, const floa
     return apply(world, at.position);
 }
 
-/* The turn and size of a base bone at another place, for every record of a part. */
-static void write_part(Record out[PART_BONES], const LevelActor *actor, int bone, CVector3 at) {
-    float matrix[16];
-    Graphu64_UnpackFixedMatrix(matrix, (uint8_t *)actor->animationMatrices + (size_t)bone * sizeof(Record));
-    matrix[12] = at.x;
-    matrix[13] = at.y;
-    matrix[14] = at.z;
+static void base_bone(float out[16], const LevelActor *actor, int bone) {
+    Graphu64_UnpackFixedMatrix(out, (uint8_t *)actor->animationMatrices + (size_t)bone * sizeof(Record));
+}
+
+/* One matrix for every record of a part. */
+static void write_part(Record out[PART_BONES], float matrix[16]) {
     GraphU64_PackFixedMatrix(matrix, out[0]);
     for (int i = 1; i < PART_BONES; ++i)
         memcpy(out[i], out[0], sizeof(Record));
+}
+
+/* The matrix of the gun in the hand of a look. The weapon tag holds the grip, its +z is the way of the barrel and its +y is up.
+ * The base bone gives the size alone, for its turn belongs to the arms of the base body, which nobody sees. As on the
+ * cartridge, the matrix turns all three axes of the model over. */
+static void gun_matrix(float out[16], const LevelActor *actor, const Look *look, const MoTechPose *joints,
+                       const float world[16]) {
+    MoTechPose tag;
+    FighterRig_Tag(look->rig, joints, PACK_TAG_WEAPON, &tag);
+    base_bone(out, actor, BASE_GUN_BONE);
+    const float size = sqrtf(out[0] * out[0] + out[1] * out[1] + out[2] * out[2]) / FIGHTER_UNITS_PER_METRE;
+    const CVector3 at = apply(world, tag.position);
+    for (int axis = 0; axis < 3; ++axis) {
+        const MoTechVec3 way = {axis == 0 ? -size : 0.0f, axis == 1 ? -size : 0.0f, axis == 2 ? -size : 0.0f};
+        const CVector3 end = apply(world, motech_vec3_add(tag.position, motech_quat_rotate(tag.rotation, way)));
+        out[axis * 4] = end.x - at.x;
+        out[axis * 4 + 1] = end.y - at.y;
+        out[axis * 4 + 2] = end.z - at.z;
+    }
+    const float hand[3] = {at.x, at.y, at.z};
+    for (int row = 0; row < 3; ++row)
+        out[12 + row] = hand[row] - (out[row] * GUN_GRIP.x + out[4 + row] * GUN_GRIP.y + out[8 + row] * GUN_GRIP.z);
 }
 
 static float seconds_since(uint32_t frame) {
@@ -491,29 +515,45 @@ bool Fighter_BodyOf(SharedPlayer *player, FighterBody *out) {
     float world[16];
     const MoTechPose *joints = shown(seat, world);
     write_body(seat->body, look, joints, world);
-    write_part(seat->gun, &player->actor, BASE_GUN_BONE, tag_place(look, joints, world, PACK_TAG_WEAPON));
-    write_part(seat->flag, &player->actor, BASE_FLAG_BONE, tag_place(look, joints, world, PACK_TAG_FLAG));
+    float part[16];
+    gun_matrix(part, &player->actor, look, joints, world);
+    write_part(seat->gun, part);
+    const CVector3 flag = tag_place(look, joints, world, PACK_TAG_FLAG);
+    base_bone(part, &player->actor, BASE_FLAG_BONE); /* the flag keeps the turn and the size of its bone */
+    part[12] = flag.x;
+    part[13] = flag.y;
+    part[14] = flag.z;
+    write_part(seat->flag, part);
     *out = (FighterBody){(void **)&seat->node, seat->body, seat->gun, seat->flag};
     return true;
 }
 
-CVector3 Fighter_GunShift(const LevelActor *actor, int bone) {
-    const CVector3 none = {0, 0, 0};
+CVector3 Fighter_GunPlace(const LevelActor *actor, int bone, CVector3 place) {
     if (bone != BASE_GUN_BONE)
-        return none;
+        return place;
     for (int i = 0; i < SEATS; ++i) {
         Seat *seat = &s_seats[i];
         if (seat->pose == NULL || &seat->player->actor != actor || seat->player->record->look == 0 ||
             actor->type == g_fragTagModelId)
             continue;
         const Look *look = s_looks[seat->number - PACK_CHARACTER_FIRST];
-        float world[16], base[16];
+        float world[16], base[16], gun[16];
         const MoTechPose *joints = shown(seat, world);
-        const CVector3 gun = tag_place(look, joints, world, PACK_TAG_WEAPON);
-        Graphu64_UnpackFixedMatrix(base, (uint8_t *)actor->animationMatrices + BASE_GUN_BONE * sizeof(Record));
-        return (CVector3){gun.x - base[12], gun.y - base[13], gun.z - base[14]};
+        gun_matrix(gun, actor, look, joints, world);
+        base_bone(base, actor, BASE_GUN_BONE);
+        /* The three axes of a bone are square to each other and of one length, so a product with each gives the way back. */
+        const float off[3] = {place.x - base[12], place.y - base[13], place.z - base[14]};
+        float out[3] = {gun[12], gun[13], gun[14]};
+        for (int axis = 0; axis < 3; ++axis) {
+            const float *from = &base[axis * 4];
+            const float along = (off[0] * from[0] + off[1] * from[1] + off[2] * from[2]) /
+                                (from[0] * from[0] + from[1] * from[1] + from[2] * from[2]);
+            for (int row = 0; row < 3; ++row)
+                out[row] += gun[axis * 4 + row] * along;
+        }
+        return (CVector3){out[0], out[1], out[2]};
     }
-    return none;
+    return place;
 }
 
 bool Fighter_PlayCue(SharedPlayer *player, const char *cue) {

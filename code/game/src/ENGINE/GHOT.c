@@ -67,12 +67,9 @@ void Ghot_DispatchAttachmentEffects(ModelAttachmentEffect *effectAttachments, s3
                 Graphu64_TransformPoint(&attachmentMatrices[attachmentNodeIndex], effectAttachments, &pos);
                 Graphu64_ScaleVector(&pos, &pos, 0.000015258789f);
                 /* A place on the gun bone moves with the gun of a pack character. */
-                const CVector3 shift = Fighter_GunShift(actor, attachmentNodeIndex);
                 CVector3 moved;
                 __builtin_memcpy(&moved, &pos, sizeof moved);
-                moved.x += shift.x;
-                moved.y += shift.y;
-                moved.z += shift.z;
+                moved = Fighter_GunPlace(actor, attachmentNodeIndex, moved);
                 __builtin_memcpy(&pos, &moved, sizeof pos);
                 particleLifeRange = 0;
                 attachmentMask = effectBinding->effectMask;

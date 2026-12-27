@@ -19,6 +19,7 @@
 
 Shared_World g_world;
 static float s_low[3], s_high[3];
+static bool s_walls;
 static const LevelTriangle s_triangle = {.v = {{0, 0, 0}, {184.32f, 0, 0}, {0, 184.32f, 0}}};
 
 _Noreturn void G_Fatal(const char *format, ...) {
@@ -36,7 +37,8 @@ const LevelMesh *Level_Mesh(const Level *level) {
 }
 size_t LevelMesh_Query(const LevelMesh *mesh, const float low[3], const float high[3], bool walls, uint32_t *out,
                        size_t capacity) {
-    (void)mesh, (void)walls, (void)capacity;
+    (void)mesh, (void)capacity;
+    s_walls = walls;
     memcpy(s_low, low, sizeof s_low);
     memcpy(s_high, high, sizeof s_high);
     out[0] = 0;
@@ -67,6 +69,7 @@ int main(void) {
     const float low[3] = {-1, -2, -3}, high[3] = {1, 2, 3};
     MoTechLevelMesh ground;
     Test_Check(Fighter_Ground(low, high, &ground) && ground.triangle_count == 1, "the arena triangle lies in the box");
+    Test_Check(s_walls, "the walls of the open edges hold a body as they hold a fighter");
     Test_Check(s_low[0] == -100 && s_low[2] == -300 && s_high[1] == 200, "the box is asked for in world units");
     Test_Check(fabsf(ground.vertices[1].x - 1.8432f) < 0.0001f && fabsf(ground.vertices[2].y - 1.8432f) < 0.0001f,
                "184.32 units of ground are 1.8432 metres of a pack character");

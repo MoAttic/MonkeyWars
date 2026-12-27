@@ -55,10 +55,12 @@ static bool meets(const float a[3], const float b[3], const float c[3], const fl
     return true;
 }
 
+/* A body comes with the walls on the open edges of the floors. They hold the fighter while it lives, and a blow that threw it
+ * past one would let it fall for ever. */
 static void arena_ground(const Level *level, const float low[3], const float high[3]) {
     static uint32_t found[GROUND_TRIANGLES];
     const LevelMesh *mesh = Level_Mesh(level);
-    const size_t count = LevelMesh_Query(mesh, low, high, false, found, GROUND_TRIANGLES);
+    const size_t count = LevelMesh_Query(mesh, low, high, true, found, GROUND_TRIANGLES);
     if (count > GROUND_TRIANGLES)
         G_Fatal("Fighter_Ground: %zu triangles meet one box", count);
     for (size_t i = 0; i < count; ++i) {

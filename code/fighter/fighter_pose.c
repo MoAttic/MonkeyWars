@@ -1,9 +1,10 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
  * @file fighter_pose.c
- * @brief The pose of pack characters. The motion clips blend by weights that move with time, pain
- * takes over the upper body once, shoot adds to it once, and two aim solves turn the chest and the
- * head to the pitch of the look. The feet may stand on the level under them.
+ * @brief The pose of pack characters. The motion clips blend by weights that move with time, and
+ * those that step over the ground share one stride. Pain eases over the upper body and back, shoot
+ * adds to it once, the chest leans to the pitch of the look with the arms and the weapon, and an
+ * aim solve turns the head. The feet may stand on the level under them.
  */
 #include "fighter/fighter_pose.h"
 
@@ -34,7 +35,7 @@ static const char *const CLIP_NAMES[PACK_CLIP_COUNT] = {
 constexpr float BLEND_SECONDS = 0.15f;
 constexpr float RATE_LEAST = 0.4f;
 constexpr float AIM_METRES = 20.0f;
-constexpr float CHEST_WEIGHT = 0.8f;
+constexpr float PAIN_SECONDS = 0.1f; /* the ease of pain at either end */
 constexpr float HEAD_WEIGHT = 0.6f;
 constexpr float PITCH_MOST = 1.04719755f; /* 60 degrees */
 constexpr float STOPPED = -1.0f;          /* the time of a clip that does not play */
@@ -54,7 +55,6 @@ struct FighterRig {
     MoTechSkeletonId skeleton;
     MoTechClipId clips[PACK_CLIP_COUNT];
     float seconds[PACK_CLIP_COUNT];
-    float *under;             /* the weight of each joint below a layer of the upper body */
     MoTechTransform *scratch; /* one pose for the death clip */
     float (*inverse)[16];     /* the inverse bind matrices. The model itself goes to the renderer */
     int32_t *parents;
@@ -65,9 +65,11 @@ struct FighterRig {
 struct FighterPose {
     const FighterRig *rig;
     float weight[MOVE_COUNT], time[MOVE_COUNT];
+    float stride; /* the share of a stride that is over, for all motions that step */
     float shoot, pain, portrait, death;
     uint32_t shots, hurts;
     bool fresh;               /* no step since the reset */
+    float *under;             /* the weight of each joint below the layer of pain */
     MoTechTransform *samples; /* SAMPLE_COUNT poses */
     MoTechPose *joints, *before;
 };
@@ -176,17 +178,14 @@ int FighterRig_Create(const MoTechAnimationApi *api, const Pack_Fighter *source,
     }
     rig->api = api;
     rig->source = source;
-    rig->under = calloc(joints, sizeof(*rig->under));
     rig->scratch = calloc(joints, sizeof(*rig->scratch));
     rig->inverse = calloc(joints, sizeof(*rig->inverse));
     rig->parents = calloc(joints, sizeof(*rig->parents));
     int status = MOTECH_ERR_NOMEM;
     const char *reason = "no memory";
-    if (rig->under != nullptr && rig->scratch != nullptr && rig->inverse != nullptr &&
-        rig->parents != nullptr) {
+    if (rig->scratch != nullptr && rig->inverse != nullptr && rig->parents != nullptr) {
         memcpy(rig->inverse, source->model.bind, joints * sizeof(*rig->inverse));
         for (uint32_t j = 0; j < joints; j++) {
-            rig->under[j] = fmaxf(0.0f, 1.0f - source->upper[j]);
             rig->parents[j] = source->joints[j].parent;
         }
         find_legs(rig);
@@ -218,7 +217,6 @@ void FighterRig_Destroy(FighterRig *rig) {
     if (rig->skeleton != 0) {
         (void)rig->api->skeleton_destroy(rig->api->self, rig->skeleton);
     }
-    free(rig->under);
     free(rig->scratch);
     free(rig->inverse);
     free(rig->parents);
@@ -236,10 +234,12 @@ int FighterPose_Create(const FighterRig *rig, FighterPose **out) {
         return MOTECH_ERR_NOMEM;
     }
     pose->rig = rig;
+    pose->under = calloc(joints, sizeof(*pose->under));
     pose->samples = calloc(joints * SAMPLE_COUNT, sizeof(*pose->samples));
     pose->joints = calloc(joints, sizeof(*pose->joints));
     pose->before = calloc(joints, sizeof(*pose->before));
-    if (pose->samples == nullptr || pose->joints == nullptr || pose->before == nullptr) {
+    if (pose->under == nullptr || pose->samples == nullptr || pose->joints == nullptr ||
+        pose->before == nullptr) {
         FighterPose_Destroy(pose);
         return MOTECH_ERR_NOMEM;
     }
@@ -252,6 +252,7 @@ void FighterPose_Destroy(FighterPose *pose) {
     if (pose == nullptr) {
         return;
     }
+    free(pose->under);
     free(pose->samples);
     free(pose->joints);
     free(pose->before);
@@ -263,6 +264,7 @@ static void stand_idle(FighterPose *pose) {
         pose->weight[i] = i == MOVE_IDLE ? 1.0f : 0.0f;
         pose->time[i] = 0.0f;
     }
+    pose->stride = 0.0f;
     pose->shoot = STOPPED;
     pose->pain = STOPPED;
 }
@@ -346,19 +348,55 @@ static float play_rate(int move, const FighterInput *input) {
     }
 }
 
+static bool steps(int move) {
+    return move == MOVE_RUN || move == MOVE_BACK || move == MOVE_LEFT || move == MOVE_RIGHT;
+}
+
+/* Moves the stride on by the mean length of the motions that take part in it. A fighter that sets
+ * off starts a new one. */
+static void take_stride(FighterPose *pose, const FighterInput *input, float seconds) {
+    float weight = 0.0f, length = 0.0f;
+    for (int i = 0; i < MOVE_COUNT; i++) {
+        if (steps(i)) {
+            weight += pose->weight[i];
+            length += pose->weight[i] * pose->rig->seconds[MOVE_CLIPS[i]];
+        }
+    }
+    if (weight > 0.0f) {
+        const float gone = seconds * play_rate(MOVE_RUN, input) * weight / length;
+        pose->stride = fmodf(pose->stride + gone, 1.0f);
+    } else {
+        pose->stride = 0.0f;
+    }
+}
+
 static void move_weights(FighterPose *pose, const FighterInput *input, float seconds) {
     float target[MOVE_COUNT];
     wanted(input, target);
+    take_stride(pose, input, seconds);
     const float step = seconds / BLEND_SECONDS;
     for (int i = 0; i < MOVE_COUNT; i++) {
         const bool silent = pose->weight[i] == 0.0f;
         const float gap = target[i] - pose->weight[i];
         pose->weight[i] = fabsf(gap) <= step ? target[i] : pose->weight[i] + copysignf(step, gap);
+        if (steps(i)) {
+            pose->time[i] = pose->stride * pose->rig->seconds[MOVE_CLIPS[i]];
+            continue;
+        }
         /* a motion that comes in starts at its first frame */
         pose->time[i] = silent ? 0.0f
                                : fold(pose->rig, MOVE_CLIPS[i],
                                       pose->time[i] + seconds * play_rate(i, input));
     }
+}
+
+/* The share that pain has of the upper body. It eases in from the motions and out to them. */
+static float pain_share(const FighterPose *pose) {
+    if (pose->pain < 0.0f) {
+        return 0.0f;
+    }
+    const float left = pose->rig->seconds[PACK_CLIP_PAIN] - pose->pain;
+    return fminf(fminf(pose->pain, left) / PAIN_SECONDS, 1.0f);
 }
 
 /* shoot and pain play once from the step that sees their counter change. */
@@ -375,7 +413,11 @@ static float once(const FighterPose *pose, Pack_ClipId id, float time, float sec
 
 static int blend_body(FighterPose *pose) {
     const FighterRig *rig = pose->rig;
-    const float *under = pose->pain >= 0.0f ? rig->under : nullptr;
+    const float pain = pain_share(pose);
+    const float *under = pain > 0.0f ? pose->under : nullptr;
+    for (uint32_t j = 0; j < rig->source->joint_count; j++) {
+        pose->under[j] = fmaxf(0.0f, 1.0f - pain * rig->source->upper[j]);
+    }
     MoTechBlendLayer layers[MOVE_COUNT + 2];
     size_t count = 0;
     for (int i = 0; i < MOVE_COUNT; i++) {
@@ -387,13 +429,13 @@ static int blend_body(FighterPose *pose) {
             layers[count++] = (MoTechBlendLayer){buffer(pose, i), under, pose->weight[i], 0};
         }
     }
-    if (pose->pain >= 0.0f) {
+    if (pain > 0.0f) {
         const int status = sample(pose, PACK_CLIP_PAIN, pose->pain, SAMPLE_PAIN);
         if (status != MOTECH_OK) {
             return status;
         }
         layers[count++] =
-            (MoTechBlendLayer){buffer(pose, SAMPLE_PAIN), rig->source->upper, 1.0f, 0};
+            (MoTechBlendLayer){buffer(pose, SAMPLE_PAIN), rig->source->upper, pain, 0};
     }
     if (pose->shoot >= 0.0f) {
         const int status = sample(pose, PACK_CLIP_SHOOT, pose->shoot, SAMPLE_SHOOT);
@@ -418,22 +460,29 @@ static void place(FighterPose *pose) {
     }
 }
 
-/* One aim solve: the tag that turns, the tag the line starts at and its weight. */
-typedef struct AimAt {
-    Pack_TagId aimed, start;
-    float weight;
-} AimAt;
+/* Leans the chest by the pitch, with the arms and the weapon. The clips hold the weapon level on
+ * the line of fire, so it then points at the pitch. The sway of a run, the kick of a shot and the
+ * flinch of pain stay in the lean. */
+static void lean(FighterPose *pose, float pitch) {
+    const Pack_Fighter *source = pose->rig->source;
+    const uint32_t chest = source->tags[PACK_TAG_CHEST].joint;
+    const int32_t parent = source->joints[chest].parent;
+    const MoTechQuat up = motech_quat(-sinf(pitch * 0.5f), 0.0f, 0.0f, cosf(pitch * 0.5f));
+    MoTechQuat turned = motech_quat_mul(up, pose->joints[chest].rotation);
+    if (parent >= 0) {
+        turned = motech_quat_mul(motech_quat_inverse(pose->joints[parent].rotation), turned);
+    }
+    buffer(pose, SAMPLE_RESULT)[chest].rotation = motech_quat_normalize(turned);
+    place(pose);
+}
 
-static const AimAt CHEST_AIM = {PACK_TAG_CHEST, PACK_TAG_MUZZLE, CHEST_WEIGHT};
-static const AimAt HEAD_AIM = {PACK_TAG_HEAD, PACK_TAG_HEAD, HEAD_WEIGHT};
-
-/* Turns the joint of a tag so that the line from the start tag along the facing of the joint runs
- * at the pitch. The turn of the aimed tag holds the axes of the model at rest. */
-static int aim(FighterPose *pose, const AimAt *at, float pitch) {
+/* Turns the head so that the line from its tag along its facing runs at the pitch. The turn of the
+ * tag holds the axes of the model at rest. */
+static int look(FighterPose *pose, float pitch) {
     const FighterRig *rig = pose->rig;
-    const Pack_Tag *tag = &rig->source->tags[at->aimed];
+    const Pack_Tag *tag = &rig->source->tags[PACK_TAG_HEAD];
     MoTechPose from;
-    FighterRig_Tag(rig, pose->joints, at->start, &from);
+    FighterRig_Tag(rig, pose->joints, PACK_TAG_HEAD, &from);
     const MoTechPose joint = pose->joints[tag->joint];
     const MoTechVec3 way = motech_vec3(0.0f, sinf(pitch), cosf(pitch));
     const MoTechAimIk ik = {
@@ -444,7 +493,7 @@ static int aim(FighterPose *pose, const AimAt *at, float pitch) {
         .up = motech_quat_rotate(tag->rotation, motech_vec3(0.0f, 1.0f, 0.0f)),
         .offset = motech_quat_rotate(motech_quat_inverse(joint.rotation),
                                      motech_vec3_sub(from.position, joint.position)),
-        .weight = at->weight};
+        .weight = HEAD_WEIGHT};
     const int status = rig->api->aim_ik(rig->api->self, rig->skeleton, &ik,
                                         buffer(pose, SAMPLE_RESULT), rig->source->joint_count);
     if (status < 0) {
@@ -460,17 +509,17 @@ static int step_match(FighterPose *pose, const FighterInput *input, float second
     move_weights(pose, input, seconds);
     pose->shoot = once(pose, PACK_CLIP_SHOOT, pose->shoot, seconds,
                        !pose->fresh && input->shots != pose->shots);
+    /* a flinch plays out, so a stream of hits does not hold a fighter in its first frames */
     pose->pain = once(pose, PACK_CLIP_PAIN, pose->pain, seconds,
-                      !pose->fresh && input->hurts != pose->hurts);
+                      !pose->fresh && input->hurts != pose->hurts && pose->pain < 0.0f);
     int status = blend_body(pose);
     if (status != MOTECH_OK) {
         return status;
     }
     place(pose);
     const float pitch = fminf(fmaxf(input->pitch, -PITCH_MOST), PITCH_MOST);
-    status = aim(pose, &CHEST_AIM, pitch);
-    return status != MOTECH_OK ? status
-                               : aim(pose, &HEAD_AIM, pitch);
+    lean(pose, pitch);
+    return look(pose, pitch);
 }
 
 /* death takes over from the motions that ran, plays once and holds its last frame. */

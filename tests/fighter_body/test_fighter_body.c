@@ -151,11 +151,12 @@ void FighterRig_Skin(const FighterRig *rig, const MoTechPose *joints, float (*ou
         memcpy(&out[j][12], &joints[j].position, sizeof joints[j].position);
     }
 }
+static MoTechQuat s_aim = {0, 0, 0, 1};
 void FighterRig_Tag(const FighterRig *rig, const MoTechPose *joints, Pack_TagId tag, MoTechPose *out) {
     (void)rig, (void)joints;
     *out = (MoTechPose){{0, 1.2f, 0}, {0, 0, 0, 1}}; /* the chest */
     if (tag == PACK_TAG_WEAPON)
-        out->position = (MoTechVec3){0.3f, 1.2f, 0.5f};
+        *out = (MoTechPose){{0.3f, 1.2f, 0.5f}, s_aim};
     if (tag == PACK_TAG_HEAD)
         out->position = (MoTechVec3){0, 1.8432f, 0.1f}; /* the nose, the second joint */
 }
@@ -373,6 +374,32 @@ static void check_preview(void) {
     Test_Check(face[3] > face[0] && fabsf(nose_x[3] - nose_x[0]) < 1.0f, "a turn takes the face to the right, the head stays");
 }
 
+static CVector3 on(const float m[16], float x, float y, float z) {
+    return (CVector3){m[0] * x + m[4] * y + m[8] * z + m[12], m[1] * x + m[5] * y + m[9] * z + m[13],
+                      m[2] * x + m[6] * y + m[10] * z + m[14]};
+}
+
+static bool close_to(CVector3 at, float x, float y, float z) {
+    return fabsf(at.x - x) < 0.05f && fabsf(at.y - y) < 0.05f && fabsf(at.z - z) < 0.05f;
+}
+
+/* The gun lies in the hand of the look, whatever the arms of the base body do. */
+static void check_gun(SharedPlayer *player, float base[22][16]) {
+    FighterBody body;
+    Test_Check(Fighter_BodyOf(player, &body), "a pack character has a gun");
+    const float (*gun)[16] = body.gun;
+    Test_Check(close_to(on(gun[0], -12, 0, 72), 70, 320, 250), "the grip of the gun lies at the weapon tag");
+    Test_Check(memcmp(gun[0], gun[21], sizeof gun[0]) == 0, "every gun record is the same");
+    Test_Check(close_to(on(gun[0], -12, 0, -28), 70, 320, 50), "the barrel runs along the way of the tag, at the size of the bone");
+    Test_Check(close_to(on(gun[0], -12, -10, 72), 70, 340, 250), "and the gun stands upright");
+    /* A flash of the base gun, 2 to the unit: 100 before its grip and 10 over it. */
+    const CVector3 flash = on(base[16], -12, -10, -28);
+    const CVector3 moved = Fighter_GunPlace(&player->actor, 16, flash);
+    Test_Check(close_to(moved, 70, 340, 50), "a flash of the base gun comes out of the barrel in the hand");
+    const CVector3 other = Fighter_GunPlace(&player->actor, 9, flash);
+    Test_Check(close_to(other, flash.x, flash.y, flash.z), "no other bone moves");
+}
+
 static bool stands_at(const float *matrix, float x, float y, float z) {
     return fabsf(matrix[12] - x) < 0.01f && fabsf(matrix[13] - y) < 0.01f && fabsf(matrix[14] - z) < 0.01f;
 }
@@ -412,12 +439,16 @@ int main(void) {
     Test_Check(fabsf(records[1][13] - records[0][13] - 184.32f) < 0.01f, "1.8432 metres stand as tall as a base character");
     Test_Check(s_input.along == 0.5f && s_input.side == -1.0f, "speeds are shares of the limit, side to the right");
 
-    const float (*gun)[16] = body.gun;
-    Test_Check(stands_at(gun[0], 70, 320, 250) && stands_at(gun[21], 70, 320, 250), "every gun record is at the gun tag");
-    Test_Check(gun[0][0] == 2.0f, "the gun keeps the turn and size of base bone 16");
-    const CVector3 shift = Fighter_GunShift(&player.actor, 16);
-    Test_Check(fabsf(shift.x - 60) < 0.01f && fabsf(shift.y - 300) < 0.01f && fabsf(shift.z - 220) < 0.01f, "gun shift");
-    Test_Check(Fighter_GunShift(&player.actor, 9).x == 0, "no other bone moves");
+    check_gun(&player, base);
+    /* A quarter turn of the bone about y, as the arms of the base body swing it. */
+    base[16][0] = base[16][10] = 0.0f;
+    base[16][2] = -2.0f, base[16][8] = 2.0f;
+    check_gun(&player, base);
+    s_aim = (MoTechQuat){-sinf(0.25f), 0, 0, cosf(0.25f)}; /* the hand aims half a radian up */
+    Test_Check(Fighter_BodyOf(&player, &body), "a pack character aims");
+    Test_Check(close_to(on(((const float (*)[16])body.gun)[0], -12, 0, -28), 70, 320 + 200 * sinf(0.5f), 250 - 200 * cosf(0.5f)),
+               "the gun aims with the hand");
+    s_aim = (MoTechQuat){0, 0, 0, 1};
 
     Test_Check(Fighter_PlayCue(&player, "pain") && s_sounds == 0, "a cue the pack lacks is silent");
     Test_Check(Fighter_PlayCue(&player, "death") && s_sounds == 1 && fabsf(s_heard.y - 320) < 0.01f, "a cue at the chest");

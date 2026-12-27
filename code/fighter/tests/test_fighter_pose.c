@@ -98,6 +98,23 @@ static void motion(FighterPose *pose) {
     CHECK(near(FighterPose_Before(pose)[FIXTURE_HIPS].position.y, 1.0f));
 }
 
+/* A turn of the way falls into the stride that runs, and a fighter that sets off again starts a new
+ * one. */
+static void stride(FighterPose *pose) {
+    FighterInput input = STANDING;
+    input.along = 1.0f;
+    (void)after(pose, input, BLEND);
+    CHECK(FighterPose_Step(pose, &input, 0.075f) == MOTECH_OK);
+    const float run = turn(FighterPose_Joints(pose)[FIXTURE_LEG_LEFT].rotation, 0);
+    input.along = -1.0f;
+    CHECK(FighterPose_Step(pose, &input, BLEND) == MOTECH_OK);
+    const float back = turn(FighterPose_Joints(pose)[FIXTURE_LEG_LEFT].rotation, 0);
+    input.along = 1.0f;
+    CHECK(FighterPose_Step(pose, &input, 0.0f) == MOTECH_OK);
+    CHECK(near(turn(FighterPose_Joints(pose)[FIXTURE_LEG_LEFT].rotation, 0), back));
+    CHECK(run > 0.0f && back < -0.2f); /* past the 0.0 of the first frame of the clip */
+}
+
 static void ladder_and_water(FighterPose *pose) {
     FighterInput input = STANDING;
     input.grounded = false;
@@ -126,10 +143,14 @@ static void upper_body(FighterPose *pose) {
     FighterInput input = STANDING;
     input.hurts = 1;
     const MoTechPose *joints = after(pose, input, 0.01f);
-    /* the aim takes back 0.8 of the lean */
-    CHECK(turn(joints[FIXTURE_CHEST].rotation, 0) > 0.04f);
-    CHECK(turn(joints[FIXTURE_CHEST].rotation, 0) < 0.15f);
+    CHECK(near(turn(joints[FIXTURE_CHEST].rotation, 0), 0.0f)); /* pain eases in */
+    CHECK(FighterPose_Step(pose, &input, 0.05f) == MOTECH_OK);
+    const float half = turn(joints[FIXTURE_CHEST].rotation, 0);
+    CHECK(half > 0.04f);
     CHECK(near(turn(joints[FIXTURE_LEG_RIGHT].rotation, 0), 0.0f));
+    input.hurts = 2; /* the next hit does not start it again */
+    CHECK(FighterPose_Step(pose, &input, 0.05f) == MOTECH_OK);
+    CHECK(turn(joints[FIXTURE_CHEST].rotation, 0) > half);
     CHECK(FighterPose_Step(pose, &input, 1.0f) == MOTECH_OK);
     CHECK(near(turn(joints[FIXTURE_CHEST].rotation, 0), 0.0f));
 
@@ -149,8 +170,9 @@ static void aim_and_portrait(const FighterRig *rig, FighterPose *pose) {
     FighterInput input = STANDING;
     input.pitch = 0.5f;
     (void)after(pose, input, 0.01f);
-    CHECK(rise(rig, pose, PACK_TAG_MUZZLE) > sinf(0.3f));
-    CHECK(rise(rig, pose, PACK_TAG_HEAD) > rise(rig, pose, PACK_TAG_CHEST));
+    /* the weapon points where the fighter looks */
+    CHECK(near(rise(rig, pose, PACK_TAG_MUZZLE), sinf(0.5f)));
+    CHECK(near(rise(rig, pose, PACK_TAG_HEAD), sinf(0.5f)));
 
     MoTechPose most[FIXTURE_JOINTS];
     input.pitch = 1.04719755f;
@@ -222,6 +244,7 @@ int main(void) {
     rest(&fixture, rig, pose);
     fixture.fighter.model = model;
     motion(pose);
+    stride(pose);
     ladder_and_water(pose);
     upper_body(pose);
     aim_and_portrait(rig, pose);

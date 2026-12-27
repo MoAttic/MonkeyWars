@@ -22,10 +22,10 @@ bool Fighter_BodyOf(struct SharedPlayer *player, FighterBody *out) {
     return false;
 }
 
-CVector3 Fighter_GunShift(const struct LevelActor *actor, int bone) {
+CVector3 Fighter_GunPlace(const struct LevelActor *actor, int bone, CVector3 place) {
     (void)actor;
     (void)bone;
-    return (CVector3){0, 0, 0};
+    return place;
 }
 
 __attribute__((weak)) bool Fighter_KeepsGibBurst(const struct SharedPlayer *player) {

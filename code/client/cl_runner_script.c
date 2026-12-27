@@ -221,7 +221,7 @@ static void fail(RunnerScript *script, const RunnerStep *step, const RunnerView 
 {
     script->status = RUNNER_FAILED;
     script->measuring = 0;
-    (void)snprintf(script->failure, sizeof script->failure, "step %zu (%s): %s after %ld polls, owner %d, match %d",
+    (void)snprintf(script->failure, sizeof script->failure, "step %zu (%s): %s after %lld polls, owner %d, match %d",
                    script->step + 1, step->note ? step->note : "", why, script->step_poll, view->owner, view->match);
 }
 

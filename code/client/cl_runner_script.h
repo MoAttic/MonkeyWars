@@ -41,7 +41,8 @@ typedef struct {
 typedef struct {
     const RunnerScenario *scenario;
     size_t step;
-    long step_poll, poll;
+    long long step_poll; /* a press lasts polls + arg, more than a 32 bit long holds */
+    long poll;
     RunnerStatus status;
     int match_requested, cheats_requested; /* raised by a step, cleared by the taker */
     int round_end_requested;               /* RUNNER_END_*, cleared by the taker */

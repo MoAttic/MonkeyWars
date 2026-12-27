@@ -99,7 +99,7 @@ static void extreme_step_counts(void)
     const RunnerStep forever[] = {{.kind = RUNNER_STEP_PRESS, .buttons = RUNNER_A, .polls = INT32_MAX, .arg = INT32_MAX},
                                   {.kind = RUNNER_STEP_END}};
     Test_Check(play(forever, &view, 984) == 984 && script.status == RUNNER_RUNNING && script.step == 0, "still pressing");
-    script.step_poll = (long)(LONG_MAX > INT32_MAX ? 2LL * INT32_MAX : (long long)LONG_MAX);
+    script.step_poll = 2LL * INT32_MAX;
     RunnerPad pads[RUNNER_PADS];
     runner_script_poll(&script, &view, pads);
     Test_Check(script.status == RUNNER_PASSED && pads[0].buttons == 0, "press and release counts add without wrapping");

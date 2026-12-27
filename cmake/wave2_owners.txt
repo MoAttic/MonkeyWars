@@ -99,8 +99,8 @@ views-slice0 code/game/include/COMMON/WORLD.H
 views-slice0 tests/runtime_overlay_lint/*
 views-slice0 tools/ci/check.sh
 views-slice0 tools/ci/ci.sh
-views-slice0 tools/ci/runtime-overlay-lint.sh
-views-slice0 tools/ci/test_runtime_overlay_lint.sh
+views-slice0 tools/ci/runtime_overlay_lint.c
+views-slice0 tools/ci/test_runtime_overlay_lint.c
 views-slice0 tools/ci/wire_records.txt
 
 views-slice1 code/game/include/COMMON/ACTIVE.H

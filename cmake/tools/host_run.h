@@ -14,4 +14,20 @@
  * @return True when it ran and exited with 0.
  */
 bool Host_Run(char *const arguments[], FILE *out, FILE *errors);
+
+/**
+ * Starts a program found on the path without waiting for it.
+ *
+ * @param arguments The program and its arguments, ended by NULL.
+ * @param out Receives what it prints and its error output.
+ * @return True when it started.
+ */
+bool Host_Start(char *const arguments[], FILE *out);
+
+/**
+ * Waits for one program that Host_Start started, whatever its exit status.
+ *
+ * @return True when one ended.
+ */
+bool Host_Wait(void);
 #endif

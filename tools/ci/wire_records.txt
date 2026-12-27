@@ -1,5 +1,5 @@
 # Fixed records read from pack bytes (GetPackSection, LocatePackSection or a Cache section of an installed .bin).
-# One "<struct> <file>" per line. tools/ci/runtime-overlay-lint.sh lets these keep unread pad bytes and raw byte
+# One "<struct> <file>" per line. tools/ci/runtime_overlay_lint.c lets these keep unread pad bytes and raw byte
 # offsets in their files, and requires each to hold no pointer member and to assert its size.
 # A runtime record never belongs here: it is read only through the named fields of its owner.
 AccelSteeringParams code/game/include/COMMON/SHARED_PARTICLEINSTANCE.H

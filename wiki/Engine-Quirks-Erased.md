@@ -54,7 +54,7 @@ the symbol is still in the source as shipped.
 - Cartridge code overlaid hand written 32 bit pad structs onto live runtime
   owners, assuming 4 byte pointers and fixed byte strides.
 - Typed owner fields replaced those overlays.
-- `tools/ci/runtime-overlay-lint.sh` refuses new overlays in `code/game`.
+- `tools/ci/runtime_overlay_lint.c` refuses new overlays in `code/game`.
 
 ## One random stream for draw and match code
 

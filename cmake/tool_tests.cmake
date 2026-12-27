@@ -15,7 +15,15 @@ function(rage_script_test name script)
     set_tests_properties(${name} PROPERTIES LABELS unit)
 endfunction()
 
-rage_script_test(test_labels cmake/test_test_labels.sh)
+# Every test a CMake file declares carries a gate label.
+if(UNIX)
+    add_executable(test_test_labels cmake/test_test_labels.c)
+    target_include_directories(test_test_labels PRIVATE tests)
+    target_compile_definitions(test_test_labels PRIVATE _XOPEN_SOURCE=700)
+    target_link_libraries(test_test_labels PRIVATE rage_options)
+    add_test(NAME test_labels COMMAND test_test_labels "${CMAKE_CURRENT_SOURCE_DIR}")
+    set_tests_properties(test_labels PROPERTIES LABELS unit)
+endif()
 rage_script_test(capture_session tools/capture/test_capture.sh)
 add_test(NAME dep_archive COMMAND "${CMAKE_COMMAND}" "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/dep-archive-test"
     -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/test_dep_archive.cmake")
@@ -37,8 +45,7 @@ if(UNIX AND NOT CMAKE_CROSSCOMPILING)
     rage_tool_test(release_audit release_audit)
     rage_tool_test(bundle_check bundle_check)
 endif()
-foreach(ci commit_msg release_workflow javadoc_lint release_scan android_signing android_apk
-        format_check tidy_gate layer_audit requirements)
+foreach(ci commit_msg release_workflow release_scan android_signing android_apk format_check requirements)
     rage_script_test(ci_${ci} tools/ci/test_${ci}.sh)
 endforeach()
 # rage_git_tool(<name> <folder> <test name> [test args...]): the tool <folder>/<name>.c and its test
@@ -55,10 +62,14 @@ function(rage_git_tool name folder test)
     add_test(NAME ${test} COMMAND test_${name} "${CMAKE_CURRENT_BINARY_DIR}/${name}-test" ${ARGN})
     set_tests_properties(${test} PROPERTIES LABELS unit)
 endfunction()
-# The capture scene rules, run by hand, and the native module lint of tools/ci/check.sh.
+# The capture scene rules, run by hand, and the lints and gates of tools/ci/ci.sh and tools/ci/check.sh.
 if(UNIX AND NOT CMAKE_CROSSCOMPILING)
     rage_git_tool(scene_map tools/capture capture_scene_map "${CMAKE_CURRENT_SOURCE_DIR}")
     rage_git_tool(native_module_lint tools/ci ci_native_module_lint)
+    rage_git_tool(javadoc_lint tools/ci ci_javadoc_lint)
+    rage_git_tool(runtime_overlay_lint tools/ci ci_runtime_overlay_lint "${CMAKE_CURRENT_SOURCE_DIR}")
+    rage_git_tool(layer_audit tools/ci ci_layer_audit)
+    rage_git_tool(tidy_gate tools/ci ci_tidy_gate)
 endif()
 # The spec wiki pages and their mirror workflow.
 if(UNIX)

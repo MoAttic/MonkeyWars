@@ -5,7 +5,7 @@
  * they are until they are rewritten.
  *
  * Usage: native_module_lint ROOT   the checkout to check */
-#include "host_run.h"
+#include "host_git.h"
 
 #include <regex.h>
 #include <stdlib.h>
@@ -22,77 +22,6 @@
 enum { DIRECTIVE, SPLIT, BIG, DEFINITION, PATTERNS };
 
 static regex_t patterns[PATTERNS];
-
-/** What git prints for the arguments, ended by a NUL, or nullptr when it fails. The caller frees
- * it. */
-static char *git_output(char *const arguments[], FILE *errors, size_t *length) {
-    FILE *out = tmpfile();
-    if (out == nullptr)
-        return nullptr;
-    char *text = nullptr;
-    if (Host_Run(arguments, out, errors) && fseek(out, 0, SEEK_END) == 0) {
-        const long size = ftell(out);
-        if (size >= 0 && fseek(out, 0, SEEK_SET) == 0)
-            text = calloc((size_t)size + 1, 1);
-        if (text != nullptr && fread(text, 1, (size_t)size, out) != (size_t)size) {
-            free(text);
-            text = nullptr;
-        }
-        *length = (size_t)size;
-    }
-    (void)fclose(out);
-    return text;
-}
-
-/** The merge base with the first trunk ref, else the commit before HEAD. */
-static char *merge_base(void) {
-    size_t length = 0;
-    char *const refs[] = {(char *)"git",
-                          (char *)"for-each-ref",
-                          (char *)"--format=%(refname)",
-                          (char *)"refs/remotes/*/main",
-                          (char *)"refs/heads/main",
-                          nullptr};
-    char *trunk = git_output(refs, nullptr, &length);
-    if (trunk == nullptr)
-        return nullptr;
-    trunk[strcspn(trunk, "\n")] = '\0';
-    char *base = nullptr;
-    FILE *ignored = tmpfile();
-    if (*trunk != '\0' && ignored != nullptr) {
-        char *const merge[] = {(char *)"git", (char *)"merge-base", (char *)"HEAD", trunk, nullptr};
-        base = git_output(merge, ignored, &length);
-    }
-    if (base == nullptr && ignored != nullptr) {
-        char *const before[] = {(char *)"git", (char *)"rev-parse", (char *)"HEAD~1", nullptr};
-        base = git_output(before, ignored, &length);
-    }
-    if (ignored != nullptr)
-        (void)fclose(ignored);
-    free(trunk);
-    return base;
-}
-
-/** The commits to check: CI_COMMITS, else every commit since the merge base. The caller frees them.
- */
-static char *commits_to_check(void) {
-    const char *named = getenv("CI_COMMITS");
-    if (named != nullptr && *named != '\0')
-        return strdup(named);
-    char *base = merge_base();
-    if (base == nullptr) {
-        (void)fprintf(
-            stderr, "native-module-lint: no CI_COMMITS and no trunk ref to find the merge base\n");
-        return nullptr;
-    }
-    base[strcspn(base, "\n")] = '\0';
-    char range[256];
-    (void)snprintf(range, sizeof range, "%s..HEAD", base);
-    free(base);
-    size_t length = 0;
-    char *const list[] = {(char *)"git", (char *)"rev-list", (char *)"--no-merges", range, nullptr};
-    return git_output(list, nullptr, &length);
-}
 
 static bool matches(int pattern, const char *line) {
     return regexec(&patterns[pattern], line, 0, nullptr, 0) == 0;
@@ -143,42 +72,9 @@ static bool check_file(const char *path) {
     return fclose(file) == 0 && clean;
 }
 
-/** Checks the files one commit adds. A moved file is not a new one, so git is given no path filter.
- */
-static bool check_commit(char *commit, bool *clean) {
-    size_t length = 0;
-    char *const arguments[] = {(char *)"git",
-                               (char *)"diff-tree",
-                               (char *)"-r",
-                               (char *)"-M",
-                               (char *)"-z",
-                               (char *)"--no-commit-id",
-                               (char *)"--name-only",
-                               (char *)"--diff-filter=A",
-                               commit,
-                               nullptr};
-    char *added = git_output(arguments, nullptr, &length);
-    if (added == nullptr) {
-        (void)fprintf(stderr, "native-module-lint: git cannot read the commit %s\n", commit);
-        return false;
-    }
-    for (const char *path = added; path < added + length; path += strlen(path) + 1)
-        *clean = check_file(path) && *clean;
-    free(added);
-    return true;
-}
-
 static int lint(void) {
-    char *commits = commits_to_check();
-    if (commits == nullptr)
-        return EXIT_FAILURE;
-    bool read = true;
     bool clean = true;
-    char *rest = nullptr;
-    for (char *commit = strtok_r(commits, " \t\n", &rest); read && commit != nullptr;
-         commit = strtok_r(nullptr, " \t\n", &rest))
-        read = check_commit(commit, &clean);
-    free(commits);
+    const bool read = Git_EachAddedPath("native-module-lint", check_file, &clean);
     if (!clean)
         (void)fprintf(
             stderr,

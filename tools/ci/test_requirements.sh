@@ -133,7 +133,7 @@ grep -q 'find_program(GLSLANG_VALIDATOR glslangValidator REQUIRED)' cmake/shader
 for job in test build-linux build-linux-i386 build-windows build-windows-x86; do
     has "$job" glslang-tools 'glslangValidator, cmake/shaders.cmake'
 done
-has test clang-tidy-23 'tools/ci/tidy-gate.sh'
+has test clang-tidy-23 'tools/ci/tidy_gate.c'
 has test libclang-rt-23-dev 'tools/ci/sanitize-gate.sh'
 has test mesa-vulkan-drivers 'the slice tests'
 has test jq 'tools/ci/test_release_workflow.sh'

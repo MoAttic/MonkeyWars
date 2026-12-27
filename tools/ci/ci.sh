@@ -26,8 +26,6 @@ fi
 echo "ci: repository layout"
 sh tools/ci/format-check.sh --strict
 sh tools/ci/n64_gate.sh
-sh tools/ci/test_runtime_overlay_lint.sh
-sh tools/ci/runtime-overlay-lint.sh
 sh tools/ci/test_release_workflow.sh
 sh tools/ci/test_requirements.sh
 
@@ -81,7 +79,10 @@ case ${RAGE_DEPS_OFFLINE:-} in
 esac
 cmake --preset linux-x86_64-release -B "$build" -DRAGE_THIN_LTO=$lto -DRAGE_REQUIRE_LLD=ON -DRAGE_INSTALL_TEST=ON -DRAGE_DEBUG_SWITCHES=OFF \
     -DRAGE_SMALL_DEBUG_INFO=ON -DCMAKE_EXPORT_COMPILE_COMMANDS=ON "$@"
-sh tools/ci/layer-audit.sh compiler "$build"
+# The audits and gates of this script are C tools of this tree, built first.
+cmake --build "$build" --parallel "$JOBS" --target layer_audit runtime_overlay_lint tidy_gate
+"$build/layer_audit" . compiler "$build"
+"$build/runtime_overlay_lint" .
 # The cheap checks come before the full build, so a change they refuse ends early: the MoTech guard, then clang-tidy.
 echo "ci: guard"
 cmake --build "$build" --parallel "$JOBS" --target motech_guard
@@ -101,13 +102,13 @@ else
     fi
 fi
 cmake --build "$build" --parallel "$JOBS" --target rage_shaders
-sh tools/ci/tidy-gate.sh "$build" "$tidy_base" "$JOBS"
+"$build/tidy_gate" . "$build" "$tidy_base" "$JOBS"
 echo "ci: full build"
 cmake --build "$build" --parallel "$JOBS"
 # The fast layers fail a test over 100 ms of CPU time (tools/ci/unit-duration-gate.sh), and every
-# test of them mocks its ROM, hardware and disk seams (tools/ci/layer-audit.sh).
+# test of them mocks its ROM, hardware and disk seams (tools/ci/layer_audit.c).
 echo "ci: unit and install tests, duration gate, layer and mocking audit"
-sh tools/ci/layer-audit.sh mocking "$build"
+"$build/layer_audit" . mocking "$build"
 sh tools/ci/unit-duration-gate.sh "$build"
 # The unit layer again under Clang with every warning an error, AddressSanitizer and UndefinedBehaviorSanitizer, in its own tree.
 echo "ci: Clang strict warnings and sanitizers"

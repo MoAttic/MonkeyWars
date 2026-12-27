@@ -17,7 +17,7 @@ static int step_of(const char *line) {
     if (strncmp(line, "ctest ", strlen("ctest ")) == 0 &&
         strstr(line, "-R '^motech_guard$'") != nullptr)
         return GUARD;
-    if (strncmp(line, "sh tools/ci/tidy-gate.sh ", strlen("sh tools/ci/tidy-gate.sh ")) == 0)
+    if (strncmp(line, "\"$build/tidy_gate\" ", strlen("\"$build/tidy_gate\" ")) == 0)
         return TIDY;
     if (strcmp(line, "cmake --build \"$build\" --parallel \"$JOBS\"") == 0)
         return BUILD;

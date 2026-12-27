@@ -219,7 +219,7 @@ static void check_hold(void) {
     CHECK(S_SoundHold(true) == MOTECH_OK);
     mix(BLOCK);
     CHECK(!audible(100) && S_VoiceActive(loop));
-    const int cue = S_PlayFile("audio/a.wav", MOTECH_AUDIO_SFX, 1.0f, 0.0f, false);
+    const int cue = S_PlayFile("audio/a.wav", MOTECH_AUDIO_UI, 1.0f, 0.0f, false);
     CHECK(cue > 0 && audible(2));
     for (int b = 0; b < 8; b++)
         mix(BLOCK);

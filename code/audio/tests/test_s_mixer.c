@@ -65,6 +65,54 @@ static int t_mix(void *self, int16_t *out, size_t frames)
     return S_MixerMix(self, out, frames);
 }
 
+/**
+ * Table set_gameplay_hold over the mixer.
+ *
+ * @param self The mixer.
+ * @param held True to hold.
+ * @return MOTECH_OK or a negative status.
+ */
+static int t_hold(void *self, bool held)
+{
+    return S_MixerGameplayHold(self, held);
+}
+
+/** Mixes one block, counts the voices live after it and tells whether it sounded. */
+static bool block_sounds(S_Mixer *mixer, size_t *live)
+{
+    int16_t out[128] = {0};
+    CHECK(S_MixerMix(mixer, out, 64) == 64);
+    *live = S_MixerActiveVoices(mixer);
+    bool heard = false;
+    for (size_t i = 0; i < 128; i++)
+        heard = heard || out[i] != 0;
+    return heard;
+}
+
+/** A hold ends a new one shot at once, keeps a new loop for the release and ends a voice released during it. */
+static void check_gameplay_hold(S_Mixer *mixer)
+{
+    static int16_t tone[256];
+    for (size_t i = 0; i < 256; i++)
+        tone[i] = 8000;
+    const MoTechPcm pcm = {tone, 256, 1, 48000};
+    const MoTechPlayDesc shot = {&pcm, MOTECH_AUDIO_VOICE, 1.0f, 0.0f, false};
+    const MoTechPlayDesc loop = {&pcm, MOTECH_AUDIO_SFX, 1.0f, 0.0f, true};
+    size_t live = 0;
+    CHECK(S_MixerGameplayHold(nullptr, true) == MOTECH_ERR_INVALID);
+    CHECK(S_MixerGameplayHold(mixer, true) == MOTECH_OK);
+    CHECK(S_MixerPlay(mixer, &shot) > 0);
+    const int waits = S_MixerPlay(mixer, &loop);
+    CHECK(waits > 0 && !block_sounds(mixer, &live) && live == 1);
+    CHECK(S_MixerGameplayHold(mixer, false) == MOTECH_OK);
+    CHECK(block_sounds(mixer, &live) && live == 1);
+    CHECK(S_MixerGameplayHold(mixer, true) == MOTECH_OK);
+    (void)block_sounds(mixer, &live); /* it falls silent over these 64 frames */
+    CHECK(live == 1 && S_MixerRelease(mixer, waits) == MOTECH_OK);
+    CHECK(!block_sounds(mixer, &live) && live == 0);
+    CHECK(S_MixerGameplayHold(mixer, false) == MOTECH_OK);
+}
+
 /* Format 0, division 96, a held C4 for two seconds then the end of track. */
 static const uint8_t SONG[] = {
     'M', 'T', 'h', 'd', 0, 0, 0, 6, 0, 0, 0, 1, 0, 96,
@@ -888,12 +936,13 @@ int main(void)
     S_Mixer *mixer = S_MixerCreate(48000, &volumes);
     CHECK(mixer != nullptr);
 
-    const MoTechAudioApi api = {mixer, t_play, t_stop, t_gain, t_mix};
+    const MoTechAudioApi api = {mixer, t_play, t_stop, t_gain, t_mix, t_hold};
     MoTechConformance report;
     motech_conformance_init(&report, nullptr, nullptr);
     CHECK(motech_conformance_audio(&report, &api, cvars) == MOTECH_OK);
     CHECK(report.failed == 0);
     CHECK(S_MixerActiveVoices(mixer) == 0);
+    check_gameplay_hold(mixer);
 
     /* every voice slot fills and the next play is refused */
     static int16_t tone[64] = {1000};

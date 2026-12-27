@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The raw mouse look path: the MoTech late latch that holds the counts, the linear angle of a count, and the per player look
- * state of in_look.c over a built frame that is not interpolated. Every expected value is computed from the counts, never
+/* The raw mouse look path: the MoTech look that the counts turn, the linear angle of a count, and the per player look state
+ * of in_look.c over a built frame that is not interpolated. Every expected value is computed from the counts, never
  * looked up. */
 #include "input/in_look.h"
 #include "input/in_look_host.h"
@@ -15,30 +15,28 @@
 #define NEAR(a, b) (fabs((double)(a) - (double)(b)) < 1e-9)
 #define DEG(x) ((x) * 0.017453292519943295)
 
-static const MoTechLookTune tune = {.yaw_per_count = 0.001, .pitch_per_count = 0.001, .invert_pitch = false};
-
-static void latch_shows_the_newest_count_on_every_picture(void)
+/* The part of a turn that a blocked tick hands back turns the view later, on top of the counts since. The pictures between
+ * show those counts alone, as the view has not turned yet. */
+static void a_turn_handed_back_adds_to_the_next(void)
 {
-    MoTechLook latch = {0};
-    MoTechLookOffset shown = {0};
-    Test_Check(motech_look_picture(&latch, 1.0, &shown) == MOTECH_OK && shown.yaw == 0.0 && shown.pitch == 0.0,
-               "a still mouse shows no offset");
-    motech_look_add(&latch, &tune, 10.0, -2.0);
-    motech_look_picture(&latch, 1.0, &shown);
-    Test_Check(NEAR(shown.yaw, 0.010) && NEAR(shown.pitch, -0.002), "the first picture shows the count at once");
-    motech_look_add(&latch, &tune, 5.0, 0.0);
-    motech_look_picture(&latch, 1.0, &shown);
-    Test_Check(NEAR(shown.yaw, 0.015), "the next picture adds the new count to the offset");
-    motech_look_picture(&latch, 1.0, &shown);
-    Test_Check(NEAR(shown.yaw, 0.015), "a picture with no new count keeps the offset");
-    motech_look_add(&latch, &tune, 1.0, 0.0);
-    motech_look_tick(&latch);
-    motech_look_picture(&latch, 1.0, &shown);
-    Test_Check(shown.yaw == 0.0 && shown.pitch == 0.0, "the tick's step holds every count, so the pose starts again from zero");
-    Test_Check(motech_look_add(&latch, &tune, NAN, 1.0) != MOTECH_OK, "a bad count is refused");
-    Test_Check(motech_look_add(&latch, &tune, 1.0, INFINITY) != MOTECH_OK, "an infinite count is refused");
-    motech_look_picture(&latch, 1.0, &shown);
-    Test_Check(shown.yaw == 0.0 && shown.pitch == 0.0, "a refused count leaves the latch unchanged");
+    const double unit = DEG(IN_LOOK_MOUSE_DEGREES_PER_UNIT);
+    Test_Check(IN_LookScheme(0, 2), "scheme 2 for player 0");
+    IN_LookClear(0);
+    IN_ModernInputSample(0, (IN_Stick){0}, (IN_Stick){0}, (NativeMouseLook){12.0, 3.0});
+    const IN_ModernInput blocked = IN_ModernInputRead(0);
+    Test_Check(NEAR(blocked.turn.x, 12.0 * unit) && NEAR(blocked.turn.y, -3.0 * unit), "right and down for the counts");
+    IN_LookDeferMouse(0, blocked.mouse);
+    IN_ModernInputSample(0, (IN_Stick){0}, (IN_Stick){0}, (NativeMouseLook){1.0, 1.0});
+    const NativeMouseLook late = IN_LookLateOffset(0);
+    Test_Check(NEAR(late.x, unit) && NEAR(late.y, -unit), "a picture shows the counts since the blocked tick");
+    const IN_ModernInput freed = IN_ModernInputRead(0);
+    Test_Check(NEAR(freed.turn.x, 13.0 * unit) && NEAR(freed.turn.y, -4.0 * unit), "the freed tick turns by both");
+    const IN_ModernInput after = IN_ModernInputRead(0);
+    Test_Check(after.turn.x == 0.0 && after.turn.y == 0.0, "and by neither again");
+    /* The look holds no range of its own: more than half a turn up is all there for the view to stop. */
+    IN_ModernInputSample(0, (IN_Stick){0}, (IN_Stick){0}, (NativeMouseLook){-20000.0, -20000.0});
+    const IN_ModernInput flick = IN_ModernInputRead(0);
+    Test_Check(NEAR(flick.turn.x, -20000.0 * unit) && NEAR(flick.turn.y, 20000.0 * unit), "a flick arrives whole");
 }
 
 /* A steady turn of one mouse count a millisecond, run the way the game runs on a fake microsecond clock: the pads are
@@ -256,7 +254,7 @@ static void a_picture_keeps_to_the_room_of_the_view(void)
 
 int main(void)
 {
-    latch_shows_the_newest_count_on_every_picture();
+    a_turn_handed_back_adds_to_the_next();
     the_camera_neither_overshoots_nor_steps_back();
     the_angle_of_a_count_is_linear();
     state_hands_the_picture_the_count_before_the_tick();

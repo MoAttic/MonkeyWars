@@ -35,7 +35,7 @@ typedef enum CommandKind : uint32_t {
     CMD_MUSIC_FADE,
     CMD_RELEASE,
     CMD_EFFECT,
-    CMD_HOLD
+    CMD_GAMEPLAY_HOLD
 } CommandKind;
 
 typedef struct CmdPlay {
@@ -107,6 +107,7 @@ struct S_Mixer {
     _Atomic int next_id;                         /* producer only */
     _Atomic int slot_id[MOTECH_AUDIO_MAX_VOICES]; /* shared: 0 when the slot is free */
     Voice voices[MOTECH_AUDIO_MAX_VOICES];       /* audio side only */
+    bool gameplay_held;                          /* audio side only */
     S_MidiPlayer *player;
     S_Reverb *reverb;
     float effect_dry, effect_wet; /* audio side, how the sound effects split between the direct mix and the effect bus */
@@ -340,7 +341,7 @@ int S_MixerPlayLoop(S_Mixer *mixer, const MoTechPlayDesc *d, uint32_t loop_start
 {
     if (!mixer || !d || !d->pcm || !d->pcm->samples || d->pcm->frames == 0 || d->pcm->frames >= MAX_FRAMES ||
         (d->pcm->channels != 1 && d->pcm->channels != 2) || d->pcm->sample_rate == 0 ||
-        d->pcm->sample_rate > 4 * MAX_RATE || d->audio_class > MOTECH_AUDIO_VOICE || !isfinite(d->gain) ||
+        d->pcm->sample_rate > 4 * MAX_RATE || d->audio_class > MOTECH_AUDIO_UI || !isfinite(d->gain) ||
         !isfinite(d->pan) || (d->loop && (loop_start >= loop_end || loop_end > d->pcm->frames)))
         return MOTECH_ERR_INVALID;
     const int last = atomic_load_explicit(&mixer->next_id, memory_order_relaxed);
@@ -431,18 +432,18 @@ int S_MixerSetEffect(S_Mixer *mixer, float mix)
 }
 
 /**
- * Holds every live effect and voice line at its place, or lets them go on.
+ * Holds or releases the gameplay voices.
  *
  * @param mixer The mixer.
  * @param held True to hold.
  * @return MOTECH_OK or a negative MoTechStatus.
  */
-int S_MixerHold(S_Mixer *mixer, bool held)
+int S_MixerGameplayHold(S_Mixer *mixer, bool held)
 {
     if (!mixer)
         return MOTECH_ERR_INVALID;
     const uint8_t hold = held;
-    return post(mixer, CMD_HOLD, &hold, sizeof hold);
+    return post(mixer, CMD_GAMEPLAY_HOLD, &hold, sizeof hold);
 }
 
 /**
@@ -634,6 +635,17 @@ static void end_voice(S_Mixer *m, size_t slot)
 }
 
 /**
+ * Tells whether a gameplay hold silences a voice class.
+ *
+ * @param audio_class The MoTechAudioClass.
+ * @return True for an effect or a voice line, false for music and a menu cue.
+ */
+static bool gameplay_class(uint32_t audio_class)
+{
+    return audio_class == MOTECH_AUDIO_SFX || audio_class == MOTECH_AUDIO_VOICE;
+}
+
+/**
  * Tells whether a one shot start repeats the same sound inside the restart guard, and records the start when it does
  * not. A game that asks for a click every frame while a key is held would otherwise stack sixty copies of a 30 ms sound
  * each second into a loud sustained buzz.
@@ -660,16 +672,18 @@ static bool restart_refused(S_Mixer *m, const MoTechPcm *pcm)
 }
 
 /**
- * Holds every live effect and voice line, or lets them go on. A voice that was not heard yet waits for its first frame.
+ * Holds every live effect and voice line, or lets them go on, and remembers the hold for the voices that start during it. A
+ * voice that was not heard yet waits for its first frame.
  *
  * @param m The mixer.
  * @param held True to hold.
  */
 static void hold_voices(S_Mixer *m, bool held)
 {
+    m->gameplay_held = held;
     for (size_t i = 0; i < MOTECH_AUDIO_MAX_VOICES; i++) {
         Voice *v = &m->voices[i];
-        if (v->id == 0 || v->audio_class == MOTECH_AUDIO_MUSIC)
+        if (v->id == 0 || !gameplay_class(v->audio_class))
             continue;
         v->held = held;
         if (!v->started)
@@ -690,7 +704,11 @@ static void apply(S_Mixer *m, const S_Command *command)
         CmdPlay play;
         memcpy(&play, command->payload, sizeof play);
         Voice *v = &m->voices[play.slot];
-        if (!play.loop && restart_refused(m, play.pcm)) {
+        /* A one shot that starts during a hold is over at once, so a release plays no burst of old sounds. */
+        const bool held = m->gameplay_held && gameplay_class(play.audio_class);
+        const bool over = !play.loop && held;
+        const bool repeats = !play.loop && !over && restart_refused(m, play.pcm);
+        if (over || repeats) {
             int expected = play.id;
             atomic_compare_exchange_strong_explicit(&m->slot_id[play.slot], &expected, 0, memory_order_acq_rel,
                                                     memory_order_acquire);
@@ -703,7 +721,8 @@ static void apply(S_Mixer *m, const S_Command *command)
                      .loop = play.loop != 0,
                      .loop_start = play.loop_start,
                      .loop_end = play.loop_end,
-                     .hold_level = HOLD_RAMP_FRAMES,
+                     .held = held,
+                     .hold_level = held ? 0 : HOLD_RAMP_FRAMES,
                      .base_step = ((uint64_t)play.pcm->sample_rate << 32u) / m->rate,
                      .step = ((uint64_t)play.pcm->sample_rate << 32u) / m->rate};
         set_pan(v, play.pan);
@@ -723,7 +742,7 @@ static void apply(S_Mixer *m, const S_Command *command)
         S_ReverbSplit((unsigned)lroundf(set.value * 127.0f), &m->effect_dry, &m->effect_wet);
         break;
     }
-    case CMD_HOLD:
+    case CMD_GAMEPLAY_HOLD:
         hold_voices(m, command->payload[0] != 0);
         break;
     case CMD_STOP: {

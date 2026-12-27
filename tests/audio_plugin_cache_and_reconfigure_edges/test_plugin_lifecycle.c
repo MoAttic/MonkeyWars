@@ -37,6 +37,7 @@ static void check_closed(void) {
     CHECK(api->mix_frames(api->self, block, 4) == MOTECH_ERR_CONTRACT);
     CHECK(api->play_pcm(nullptr, &desc) == MOTECH_ERR_CONTRACT);
     CHECK(api->mix_frames(nullptr, block, 4) == MOTECH_ERR_CONTRACT);
+    CHECK(api->set_gameplay_hold(api->self, true) == MOTECH_ERR_CONTRACT);
     CHECK(S_PlayFile("audio/a.wav", MOTECH_AUDIO_SFX, 1.0f, 0.0f, false) == MOTECH_ERR_CONTRACT);
     CHECK(S_PlayFileLoop("audio/a.wav", MOTECH_AUDIO_SFX, 1.0f, 0.0f, 0, 4) == MOTECH_ERR_CONTRACT);
     CHECK(S_VoiceStop(1) == MOTECH_ERR_CONTRACT);

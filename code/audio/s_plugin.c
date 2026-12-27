@@ -124,7 +124,21 @@ static int api_mix_frames(void *self, int16_t *out, size_t frames)
     return m ? S_MixerMix(m, out, frames) : MOTECH_ERR_CONTRACT;
 }
 
-static const MoTechAudioApi audio_api = {&state, api_play_pcm, api_stop_voice, api_set_gain, api_mix_frames};
+/**
+ * MoTechAudioApi set_gameplay_hold.
+ *
+ * @param self The plugin state.
+ * @param held True to hold the effects and the voice lines.
+ * @return MOTECH_OK or a negative MoTechStatus.
+ */
+static int api_set_gameplay_hold(void *self, bool held)
+{
+    S_Mixer *m = mixer_of(self);
+    return m ? S_MixerGameplayHold(m, held) : MOTECH_ERR_CONTRACT;
+}
+
+static const MoTechAudioApi audio_api = {&state,       api_play_pcm,   api_stop_voice,
+                                         api_set_gain, api_mix_frames, api_set_gameplay_hold};
 
 /**
  * Builds the plugin descriptor.
@@ -272,7 +286,7 @@ int S_EffectMix(float mix)
  */
 int S_SoundHold(bool held)
 {
-    return state.mixer ? S_MixerHold(state.mixer, held) : MOTECH_ERR_CONTRACT;
+    return state.mixer ? S_MixerGameplayHold(state.mixer, held) : MOTECH_ERR_CONTRACT;
 }
 
 /**

@@ -2,40 +2,104 @@
 #include "in_look_host.h"
 #include "in_actions.h"
 #include "in_ranges.h"
+#include "motech/look_mailbox.h"
+#include <float.h>
 #include <math.h>
 #include <pthread.h>
 #include <stdio.h>
+#include <stdlib.h>
 
 static pthread_mutex_t look_lock = PTHREAD_MUTEX_INITIALIZER;
 static struct {
     int scheme;
     IN_ModernInput input;
     NativeMouseLook step;
-    MoTechLook late;
+    NativeMouseLook owed;    /* the part of input.mouse a tick handed back, which no picture shows */
     NativeMouseLook waiting; /* polled since the last tick, so no tick holds it yet */
+    MoTechLook live;         /* the turn since the game last took the look, as the sampling side holds it */
+    MoTechLook taken;        /* the look the game took last */
     IN_LookRoom room;
     bool bounded; /* room holds what the view of the built frame said */
     bool turned;  /* the view took the mouse since the last built frame */
     bool blocked; /* the view of the built frame took no mouse, so its pictures do not turn */
     bool read;    /* the game read the mouse since the last built frame */
 } look[IN_PLAYERS];
+/* The live look of each player on its way from the samples to the game and the pictures. */
+static MoTechLookMailbox *boxes[IN_PLAYERS];
+static pthread_once_t boxes_made = PTHREAD_ONCE_INIT;
 /* The game thread alone writes these. The window owner and the game state set them between polls. */
 static struct {
     bool console_open, paused, touch_mode;
 } capture;
 
-/* Linear and nothing else: every count turns the view by the same angle. Pitch is up positive, a mouse count down is
- * positive, so the pitch sign is flipped. */
+static void make_boxes(void)
+{
+    for (int player = 0; player < IN_PLAYERS; ++player) {
+        boxes[player] = motech_look_mailbox_create();
+        if (!boxes[player]) {
+            (void)fprintf(stderr, "in_look: no memory for the look of player %d\n", player);
+            abort();
+        }
+    }
+}
+
+static MoTechLookMailbox *box_of(int player)
+{
+    (void)pthread_once(&boxes_made, make_boxes);
+    return boxes[player];
+}
+
+/* Linear and nothing else: every count turns the view by the same angle. A look turns left and up for a positive angle and a
+ * mouse counts right and down, so both signs are flipped. The look here is the turn since the game took it and not the view,
+ * so the range of the pitch is left to the view. */
 static MoTechLookTune mouse_tune(void)
 {
-    return (MoTechLookTune){.yaw_per_count = IN_LOOK_MOUSE_DEGREES_PER_UNIT * IN_LOOK_RAD_PER_DEGREE,
-                            .pitch_per_count = IN_LOOK_MOUSE_DEGREES_PER_UNIT * IN_LOOK_RAD_PER_DEGREE,
-                            .invert_pitch = true};
+    return (MoTechLookTune){.yaw_per_count = -IN_LOOK_MOUSE_DEGREES_PER_UNIT * IN_LOOK_RAD_PER_DEGREE,
+                            .pitch_per_count = -IN_LOOK_MOUSE_DEGREES_PER_UNIT * IN_LOOK_RAD_PER_DEGREE,
+                            .pitch_min = -DBL_MAX,
+                            .pitch_max = DBL_MAX};
 }
 
 static bool finite_look(NativeMouseLook value)
 {
     return isfinite(value.x) && isfinite(value.y);
+}
+
+/* Turns the look of a player by mouse units and shows it to every reader. */
+static int turn_look(int player, NativeMouseLook units)
+{
+    const MoTechLookTune tune = mouse_tune();
+    bool reset = false;
+    int status = motech_look_mailbox_accept(box_of(player), &look[player].live, &reset);
+    if (status == MOTECH_OK)
+        status = motech_look_mouse(&look[player].live, &tune, units.x, units.y);
+    if (status == MOTECH_OK)
+        status = motech_look_mailbox_publish(box_of(player), &look[player].live);
+    return status;
+}
+
+/* Starts the look of a player from zero, so no picture shows a turn the game has. */
+static void zero_look(int player)
+{
+    const MoTechLookTune tune = mouse_tune();
+    int status = motech_look_mailbox_reset(box_of(player), &tune, (MoTechLookAngles){0});
+    if (status == MOTECH_OK)
+        status = motech_look_mailbox_read(box_of(player), &look[player].taken);
+    if (status != MOTECH_OK)
+        (void)fprintf(stderr, "in_look: the reset of player %d was refused\n", player);
+}
+
+/* What the look turned since the game last took it. */
+static NativeMouseLook take_look(int player)
+{
+    MoTechLook now = {0};
+    MoTechLookAngles moved = {0};
+    int status = motech_look_mailbox_read(box_of(player), &now);
+    if (status == MOTECH_OK)
+        status = motech_look_consume(&now, &look[player].taken, &moved);
+    if (status != MOTECH_OK)
+        (void)fprintf(stderr, "in_look: the look of player %d was refused\n", player);
+    return (NativeMouseLook){-moved.yaw, moved.pitch};
 }
 
 /* A stick that is not finite is at rest, after saying so: it must not reach the game. */
@@ -51,13 +115,11 @@ NativeMouseLook IN_LookMouseAngles(NativeMouseLook units)
 {
     const MoTechLookTune tune = mouse_tune();
     MoTechLook turn = {0};
-    MoTechLookOffset angles = {0};
-    if (motech_look_add(&turn, &tune, units.x, units.y) != MOTECH_OK) {
+    if (motech_look_mouse(&turn, &tune, units.x, units.y) != MOTECH_OK) {
         (void)fprintf(stderr, "in_look: mouse counts %g, %g refused\n", units.x, units.y);
         return (NativeMouseLook){0};
     }
-    (void)motech_look_take(&turn, &angles);
-    return (NativeMouseLook){angles.yaw, angles.pitch};
+    return (NativeMouseLook){-turn.turned, turn.pitch};
 }
 
 float IN_TurnSpringScaleNow(void)
@@ -71,12 +133,14 @@ IN_ModernInput IN_ModernInputRead(int player)
     if ((unsigned)player < IN_PLAYERS) {
         pthread_mutex_lock(&look_lock);
         input = look[player].input;
-        input.turn = IN_LookMouseAngles(input.mouse);
-        look[player].input.mouse = (NativeMouseLook){0};
+        const NativeMouseLook moved = take_look(player);
+        const NativeMouseLook owed = IN_LookMouseAngles(look[player].owed);
+        input.turn = (NativeMouseLook){moved.x + owed.x, moved.y + owed.y};
+        look[player].input.mouse = look[player].owed = (NativeMouseLook){0};
         look[player].step = (NativeMouseLook){0};
         /* The frame this read builds holds every count so far and is not interpolated, so nothing of the offset shown
          * before stays on the pictures after it. */
-        look[player].late = (MoTechLook){0};
+        zero_look(player);
         look[player].read = true;
         pthread_mutex_unlock(&look_lock);
     }
@@ -88,8 +152,8 @@ void IN_LookFrameBuilt(void)
     pthread_mutex_lock(&look_lock);
     for (int player = 0; player < IN_PLAYERS; ++player) {
         if (!look[player].read) {
-            look[player].input.mouse = (NativeMouseLook){0};
-            look[player].late = (MoTechLook){0};
+            look[player].input.mouse = look[player].owed = (NativeMouseLook){0};
+            zero_look(player);
         }
         look[player].blocked = !look[player].turned;
         look[player].turned = false;
@@ -103,10 +167,13 @@ void IN_LookDeferMouse(int player, NativeMouseLook mouse)
     if ((unsigned)player >= IN_PLAYERS) return;
     pthread_mutex_lock(&look_lock);
     const NativeMouseLook sum = {look[player].input.mouse.x + mouse.x, look[player].input.mouse.y + mouse.y};
-    if (finite_look(sum))
+    const NativeMouseLook owed = {look[player].owed.x + mouse.x, look[player].owed.y + mouse.y};
+    if (finite_look(sum) && finite_look(owed)) {
         look[player].input.mouse = sum;
-    else
+        look[player].owed = owed;
+    } else {
         (void)fprintf(stderr, "in_look: deferred mouse counts %g, %g of player %d refused\n", mouse.x, mouse.y, player);
+    }
     pthread_mutex_unlock(&look_lock);
 }
 
@@ -141,13 +208,14 @@ NativeMouseLook IN_LookLateOffset(int player)
 {
     NativeMouseLook offset = {0};
     if ((unsigned)player < IN_PLAYERS) {
-        MoTechLookOffset shown = {0};
+        /* The look starts from zero each time the game takes it, so all of it is what the built frame lacks. The counts that
+         * wait for a tick are read with it, or a tick between the two would show them twice or not at all. */
+        MoTechLook shown = {0};
         pthread_mutex_lock(&look_lock);
         const bool blocked = look[player].blocked, bounded = look[player].bounded;
         const IN_LookRoom room = look[player].room;
-        const NativeMouseLook waiting = IN_LookMouseAngles(look[player].waiting);
-        /* No carry is ever held, so the alpha of the picture plays no part. */
-        const int status = motech_look_picture(&look[player].late, 1.0, &shown);
+        const NativeMouseLook units = look[player].waiting;
+        const int status = motech_look_mailbox_read(box_of(player), &shown);
         pthread_mutex_unlock(&look_lock);
         if (status != MOTECH_OK) {
             (void)fprintf(stderr, "in_look: late offset of player %d refused\n", player);
@@ -155,7 +223,8 @@ NativeMouseLook IN_LookLateOffset(int player)
         }
         if (blocked)
             return offset;
-        offset = (NativeMouseLook){shown.yaw + waiting.x, shown.pitch + waiting.y};
+        const NativeMouseLook waiting = IN_LookMouseAngles(units);
+        offset = (NativeMouseLook){waiting.x - shown.turned, shown.pitch + waiting.y};
         if (bounded)
             offset = (NativeMouseLook){room.yaw ? offset.x : 0.0, fmax(-room.down, fmin(room.up, offset.y))};
     }
@@ -204,10 +273,9 @@ NativeMouseLook IN_LookTakeStep(int player)
 static void clear_look(int player)
 {
     look[player].input = (IN_ModernInput){0};
-    look[player].step = (NativeMouseLook){0};
-    look[player].late = (MoTechLook){0};
-    look[player].waiting = (NativeMouseLook){0};
+    look[player].step = look[player].owed = look[player].waiting = (NativeMouseLook){0};
     look[player].bounded = look[player].blocked = false;
+    zero_look(player);
 }
 
 void IN_LookClear(int player)
@@ -249,9 +317,8 @@ void IN_ModernInputSample(int player, IN_Stick move, IN_Stick aim, NativeMouseLo
     pthread_mutex_lock(&look_lock);
     if (look[player].scheme == 2) {
         IN_ModernInput *input = &look[player].input;
-        const MoTechLookTune tune = mouse_tune();
         const NativeMouseLook sum = {input->mouse.x + mouse.x, input->mouse.y + mouse.y};
-        if (!finite_look(sum) || motech_look_add(&look[player].late, &tune, mouse.x, mouse.y) != MOTECH_OK)
+        if (!finite_look(sum) || turn_look(player, mouse) != MOTECH_OK)
             (void)fprintf(stderr, "in_look: mouse counts %g, %g of player %d refused\n", mouse.x, mouse.y, player);
         else
             input->mouse = sum;

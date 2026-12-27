@@ -170,7 +170,7 @@ static uint64_t live_sequence(unsigned char poison) {
                        fake.presentation.cap_policy == SYS_CAP_FIXED &&
                        fake.presentation.cap_hz == steps[i].hz,
                    "size and cap reach the platform");
-        Test_Check(total_calls(&fake) == 4, "monitor, display, filter and presentation alone");
+        Test_Check(total_calls(&fake) == 3, "monitor, display and presentation alone");
     }
 
     forget(&fake);

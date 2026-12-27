@@ -85,9 +85,10 @@ static bool set_relative(bool captured)
 /**
  * Maps the mouse from the window into the render target.
  * @param mapped Receives the point in target pixels.
+ * @param picture_h Receives the height of the picture inside its letterbox, in window units.
  * @return True when the point is on the picture. False in the letterbox bars or when a size cannot be read.
  */
-static bool pointer_on_target(MoTechPointerPoint *mapped)
+static bool pointer_on_target(MoTechPointerPoint *mapped, float *picture_h)
 {
     MoTechPointerPoint point = {0.0f, 0.0f};
     (void)SDL_GetMouseState(&point.x, &point.y);
@@ -103,12 +104,14 @@ static bool pointer_on_target(MoTechPointerPoint *mapped)
     if (refused && !pointer_refused)
         (void)fprintf(stderr, "sys_input: the menu pointer was not mapped: %s\n", motech_status_name(status));
     pointer_refused = refused;
+    if (status == MOTECH_OK)
+        *picture_h = SDL_min(surface.window_h, surface.window_w * surface.target_h / surface.target_w);
     return status == MOTECH_OK;
 }
 
 /**
- * Hands the menu cursor its cvars and the pointer of this poll. The binding is renewed each time, because UI_Shutdown
- * clears it.
+ * Hands the menu cursor its cvars, the picture and the pointer of this poll. The binding is renewed each time, because
+ * UI_Shutdown clears it.
  */
 static void menu_pointer(void)
 {
@@ -116,7 +119,9 @@ static void menu_pointer(void)
     if (engine)
         UI_CursorBind(motech_engine_cvars(engine));
     MoTechPointerPoint mapped = {0.0f, 0.0f};
-    const bool present = SDL_GetMouseFocus() == sys_window && !pad_used_last && pointer_on_target(&mapped);
+    float picture_h = 0.0f;
+    const bool present = SDL_GetMouseFocus() == sys_window && !pad_used_last && pointer_on_target(&mapped, &picture_h);
+    UI_CursorPictureSet(picture_h);
     UI_CursorPointerSet(mapped.x, mapped.y, present, last_decision.capture_relative);
 }
 
@@ -135,8 +140,7 @@ static void apply_capture(void)
     (void)set_relative(last_decision.capture_relative);
     menu_pointer();
     const bool show = Sys_SystemCursorShown(last_decision.show_system_cursor, (flags & SDL_WINDOW_FULLSCREEN) != 0,
-                                            pad_used_last) &&
-                      !UI_CursorCustomActive();
+                                            pad_used_last);
     if (show != cursor_shown || cursor_stale) {
         if (show ? SDL_ShowCursor() : SDL_HideCursor())
             cursor_shown = show;

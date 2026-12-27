@@ -2,26 +2,33 @@
 #ifndef UI_CURSOR_H
 #define UI_CURSOR_H
 
+#include <stdint.h>
+
 #include "motech/cursor.h"
 #include "motech/cvar.h"
 #include "motech/pack.h"
-#include "motech/render.h"
 
 /**
- * @module The menu mouse cursor: two pack images (normal and hover) drawn at an exact integer scale of the target height,
- * with the system cursor left on whenever the ui_menuCursor cvar is off. Sys_PollInput binds the cvars and sets the
- * pointer, and UI_Draw draws it. The frame loop calls both on one thread, so the module holds no lock.
+ * @module The menu mouse cursor: two pack images (normal and hover) filtered down to the size of the picture on screen and
+ * shown as SDL hardware color cursors, with the system cursor left on whenever the ui_menuCursor cvar is off.
+ * Sys_PollInput binds the cvars and sets the pointer and the picture, and UI_Draw applies the cursor. The frame loop calls
+ * both on one thread, so the module holds no lock.
  */
 
 /** The cvar that turns the custom cursor on. Off leaves the system cursor to the platform. */
 #define UI_CURSOR_CVAR "ui_menuCursor"
 
+/** The width and height of both cursor images. */
+#define UI_CURSOR_ART_SIDE 128
+
 /**
  * Loads both cursor images.
  * @behavior Reads textures/ui/cursor.png and textures/ui/cursor_hover.png through the VFS, so a mod layer overrides them,
- *           and remembers the VFS and its pack generation. The tip of both images is the top left corner.
- * @invariant A missing or unreadable image is MOTECH_ERR_NOT_FOUND or MOTECH_ERR_FORMAT and leaves the cursor unloaded.
- *            There is no default image. A second call replaces the first.
+ *           and remembers the VFS and its pack generation. The tip of both images is a sixteenth of the side in from the
+ *           top left corner.
+ * @invariant A missing or unreadable image is MOTECH_ERR_NOT_FOUND or MOTECH_ERR_FORMAT, as is an image of another size
+ *            than UI_CURSOR_ART_SIDE square (MOTECH_ERR_FORMAT). A refused load changes nothing. There is no default
+ *            image. A second call replaces the first.
  */
 int UI_CursorLoad(MoTechVfs *vfs);
 
@@ -34,8 +41,9 @@ int UI_CursorLoad(MoTechVfs *vfs);
 int UI_CursorSync(bool *reloaded);
 
 /**
- * Frees the images and forgets the VFS, the cvars and the pointer.
- * @invariant Safe before UI_CursorLoad and twice.
+ * Hands SDL its default cursor back, frees the SDL cursors and the images and forgets the VFS, the cvars, the pointer and
+ * the picture.
+ * @invariant Safe before UI_CursorLoad and twice. Call it before SDL_Quit.
  */
 void UI_CursorUnload(void);
 
@@ -55,11 +63,10 @@ void UI_CursorBind(const MoTechCvarRegistry *cvars);
 void UI_CursorPointerSet(float x, float y, bool present, bool captured);
 
 /**
- * Tells whether the custom cursor is the one on screen.
- * @behavior True when the pointer is present, not captured and ui_menuCursor is on. False means the system cursor shows.
- * @invariant An unbound or unloaded cursor reads false, so the system cursor shows. UI_CursorEmit reports it instead.
+ * Sets the height of the picture on screen, which sets the size of the cursor.
+ * @param height The height of the picture inside its letterbox, in window units.
  */
-bool UI_CursorCustomActive(void);
+void UI_CursorPictureSet(float height);
 
 /**
  * Reads the pointer of the frame.
@@ -70,15 +77,27 @@ bool UI_CursorCustomActive(void);
 bool UI_CursorPointerGet(float *x, float *y);
 
 /**
- * Draws the cursor.
- * @behavior Draws the normal image, or the hover image when hovering, at motech_cursor_scale(target_h, design_h) times its
- *           size with the tip on the pointer rounded to a whole pixel. Draws nothing for an absent or captured pointer or
- *           with ui_menuCursor off.
- * @invariant An absent pointer is MOTECH_OK before anything else is checked. Otherwise an unbound registry, a missing
- *            ui_menuCursor cvar or an unloaded cursor is MOTECH_ERR_CONTRACT, and a target or design height with no valid
- *            scale is MOTECH_ERR_INVALID.
+ * Filters a square image down by area.
+ * @behavior Each output pixel is the average of the source area it covers, with color weighted by coverage.
+ * @param source A square image of at most UI_CURSOR_ART_SIDE.
+ * @param side The output side, from 1 to the source side.
+ * @param out Receives side * side RGBA pixels.
+ * @return MOTECH_OK or MOTECH_ERR_INVALID, which writes nothing
  */
-int UI_CursorEmit(const MoTechRendererApi *renderer, float target_h, float design_h, bool hovering);
+int UI_CursorDownscale(const MoTechImage *source, int side, uint8_t *out);
+
+/**
+ * Shows the cursor of the frame.
+ * @behavior Sets the normal hardware cursor, or the hover one when hovering. Its side is 16 times
+ *           motech_cursor_scale(picture height, design_h), at most UI_CURSOR_ART_SIDE, and its hotspot a sixteenth of the
+ *           side. The SDL cursors are made again only when the side or the images change. An absent or captured pointer or
+ *           ui_menuCursor off gives SDL its default cursor back. Whether a cursor is visible is the caller's of
+ *           SDL_ShowCursor.
+ * @invariant An absent pointer is MOTECH_OK before anything else is checked. Otherwise an unbound registry, a missing
+ *            ui_menuCursor cvar or an unloaded cursor is MOTECH_ERR_CONTRACT, a picture or design height with no valid
+ *            scale is MOTECH_ERR_INVALID, and a cursor SDL refuses is MOTECH_ERR_IO.
+ */
+int UI_CursorApply(float design_h, bool hovering);
 
 /**
  * The loaded images.

@@ -1124,7 +1124,7 @@ static void synthetic_ui(void)
     capture_reset();
 }
 
-/** Both menu cursor pictures are emitted at their pack paths and read back as 16 by 16 RGBA PNG files. */
+/** Both menu cursor pictures are emitted at their pack paths and read back as 128 by 128 RGBA PNG files. */
 static void cursor_export(void)
 {
     static const char *const paths[] = {"/textures/ui/cursor.png", "/textures/ui/cursor_hover.png"};
@@ -1136,9 +1136,9 @@ static void cursor_export(void)
         InstPng png;
         Test_Check(file != nullptr, "the cursor picture is written");
         if (!file) continue;
-        Test_Check(!inst_png_read(file->bytes, file->size, &png) && png.width == 16 && png.height == 16 &&
+        Test_Check(!inst_png_read(file->bytes, file->size, &png) && png.width == 128 && png.height == 128 &&
                        png.type == INST_PNG_RGBA && png.depth == 8,
-                   "the cursor picture reads back as a 16 by 16 RGBA PNG");
+                   "the cursor picture reads back as a 128 by 128 RGBA PNG");
         inst_png_free(&png);
     }
     const CapturedFile *normal = capture_find(paths[0]), *hover = capture_find(paths[1]);

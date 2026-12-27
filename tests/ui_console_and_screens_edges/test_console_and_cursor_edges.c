@@ -16,6 +16,7 @@
 #include "test_matrix.h"
 #include "ui/screens/console_frame.h"
 #include "ui/screens/console_page.h"
+#include "ui/tests/fake_cursors.h"
 #include "ui/tests/ui_test_pack.h"
 #include "ui/ui_console.h"
 #include "ui/ui_cursor.h"
@@ -250,55 +251,51 @@ static void check_cursor_unloaded(MoTechVfs *empty)
     Test_Check(UI_CursorLoad(empty) == MOTECH_ERR_NOT_FOUND && UI_CursorImages() == nullptr,
                "an empty pack has no cursor and there is no default");
     UI_CursorPointerSet(NAN, NAN, false, false);
-    Test_Check(UI_CursorEmit(nullptr, NAN, NAN, true) == MOTECH_OK, "an absent pointer is checked before anything");
+    Test_Check(UI_CursorApply(NAN, true) == MOTECH_OK, "an absent pointer is checked before anything");
     UI_CursorPointerSet(1.0f, 1.0f, true, false);
-    Test_Check(UI_CursorEmit(nullptr, 480.0f, DESIGN_H, false) == MOTECH_ERR_INVALID, "a pointer needs a renderer");
+    Test_Check(UI_CursorApply(DESIGN_H, false) == MOTECH_ERR_CONTRACT, "a pointer needs a bound registry");
 }
 
 static void check_cursor_positions(void)
 {
-    static const struct {
-        float at, pixel;
-    } points[] = {{-1.0e9f, -1.0e9f}, {-640.0f, -640.0f}, {-5.5f, -5.0f}, {-0.6f, -1.0f},
-                  {-0.4f, 0.0f},      {0.0f, 0.0f},       {0.5f, 1.0f},   {1.0e9f, 1.0e9f}};
+    static const float points[] = {-1.0e9f, -640.0f, -0.6f, 0.0f, 0.5f, 1.0e9f};
+    UI_CursorPictureSet(480.0f);
     for (size_t i = 0; i < sizeof points / sizeof points[0]; i++) {
-        s_drawn = (Drawn){0};
-        UI_CursorPointerSet(points[i].at, points[i].at, true, false);
+        UI_CursorPointerSet(points[i], points[i], true, false);
         float x = 0.0f, y = 0.0f;
-        Test_Check(UI_CursorPointerGet(&x, &y) && x == points[i].at && y == points[i].at, "the pointer reads back");
-        Test_Check(UI_CursorEmit(&k_api, 480.0f, DESIGN_H, false) == MOTECH_OK && s_drawn.quads == 1 &&
-                       s_drawn.last.dst.x == points[i].pixel && s_drawn.last.dst.y == points[i].pixel,
-                   "a pointer off the window draws on its whole pixel");
+        Test_Check(UI_CursorPointerGet(&x, &y) && x == points[i] && y == points[i], "the pointer reads back");
+        Test_Check(UI_CursorApply(DESIGN_H, false) == MOTECH_OK && fake_cursor_shown()->side == 32,
+                   "the system places a hardware cursor wherever the pointer is");
     }
     UI_CursorPointerSet(10.0f, 10.0f, true, false);
     static const float bad[] = {0.0f, -1.0f, NAN, INFINITY, -INFINITY};
     for (size_t i = 0; i < sizeof bad / sizeof bad[0]; i++) {
-        Test_Check(UI_CursorEmit(&k_api, bad[i], DESIGN_H, false) == MOTECH_ERR_INVALID &&
-                       UI_CursorEmit(&k_api, 480.0f, bad[i], false) == MOTECH_ERR_INVALID,
-                   "a height with no scale is refused");
+        UI_CursorPictureSet(bad[i]);
+        Test_Check(UI_CursorApply(DESIGN_H, false) == MOTECH_ERR_INVALID, "a picture height with no scale is refused");
+        UI_CursorPictureSet(480.0f);
+        Test_Check(UI_CursorApply(bad[i], false) == MOTECH_ERR_INVALID, "a design height with no scale is refused");
     }
-    Test_Check(UI_CursorEmit(&k_api, 1.0e9f, DESIGN_H, false) == MOTECH_ERR_INVALID, "a scale past the limit is refused");
+    UI_CursorPictureSet(1.0e9f);
+    Test_Check(UI_CursorApply(DESIGN_H, false) == MOTECH_ERR_INVALID, "a scale past the limit is refused");
 }
 
-/** Sweeps the pointer across the window for one second at every rate. */
+/** Holds one second of hover changes at every rate: the cursors are made once and only swapped. */
 static void check_cursor_rates(void)
 {
+    UI_CursorPictureSet(720.0f);
+    Test_Check(UI_CursorApply(DESIGN_H, false) == MOTECH_OK, "the cursors are made");
+    const int made = fake_cursors.created;
     for (size_t r = 0; r < TEST_MATRIX_RATE_COUNT; r++) {
         const unsigned hz = test_matrix_rates[r].hz;
-        float before = -INFINITY;
         for (unsigned frame = 0; frame <= hz; frame++) {
-            const float at = -20.0f + 700.0f * (float)frame / (float)hz;
-            UI_CursorPointerSet(at, at, true, false);
-            s_drawn = (Drawn){0};
+            UI_CursorPointerSet((float)frame, (float)frame, true, false);
             bool reloaded = true;
             Test_Check(UI_CursorSync(&reloaded) == MOTECH_OK && !reloaded &&
-                           UI_CursorEmit(&k_api, 777.0f, DESIGN_H, frame % 2u != 0) == MOTECH_OK && s_drawn.quads == 1,
+                           UI_CursorApply(DESIGN_H, frame % 2u != 0) == MOTECH_OK && fake_cursor_shown()->side == 48,
                        test_matrix_rates[r].label);
-            Test_Check(s_drawn.last.dst.x == floorf(at + 0.5f) && s_drawn.last.dst.x >= before,
-                       test_matrix_rates[r].label);
-            before = s_drawn.last.dst.x;
         }
     }
+    Test_Check(fake_cursors.created == made, "no frame makes a cursor again");
 }
 
 static void check_cursor(void)
@@ -318,10 +315,11 @@ static void check_cursor(void)
                    UI_CursorSync(nullptr) == MOTECH_OK,
                "a refused load keeps the images and their pack");
     UI_CursorBind(bare);
-    Test_Check(!UI_CursorCustomActive() && UI_CursorEmit(&k_api, 480.0f, DESIGN_H, false) == MOTECH_ERR_CONTRACT,
-               "a registry without the cvar is refused");
+    Test_Check(UI_CursorApply(DESIGN_H, false) == MOTECH_ERR_CONTRACT, "a registry without the cvar is refused");
     UI_CursorBind(cvars);
-    Test_Check(UI_CursorCustomActive(), "bound and loaded is the custom cursor");
+    UI_CursorPictureSet(480.0f);
+    Test_Check(UI_CursorApply(DESIGN_H, false) == MOTECH_OK && fake_cursor_shown() != nullptr,
+               "bound and loaded is the custom cursor");
 
     float x = -3.0f, y = -3.0f;
     UI_CursorPointerSet(10.0f, 10.0f, true, true);
@@ -329,12 +327,10 @@ static void check_cursor(void)
     check_cursor_positions();
     check_cursor_rates();
 
-    UI_CursorBind(nullptr);
-    Test_Check(!UI_CursorCustomActive(), "unbound shows the system cursor");
     UI_CursorUnload();
-    s_drawn = (Drawn){0};
-    Test_Check(!UI_CursorPointerGet(&x, &y) && UI_CursorEmit(&k_api, 480.0f, DESIGN_H, false) == MOTECH_OK &&
-                   s_drawn.quads == 0,
+    Test_Check(fake_cursor_shown() == nullptr && fake_cursors.destroyed == fake_cursors.created,
+               "unload frees every cursor and leaves the system one");
+    Test_Check(!UI_CursorPointerGet(&x, &y) && UI_CursorApply(DESIGN_H, false) == MOTECH_OK,
                "unload forgets the pointer");
     motech_cvar_registry_destroy(cvars);
     motech_cvar_registry_destroy(bare);

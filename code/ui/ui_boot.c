@@ -393,7 +393,7 @@ int UI_Draw(const MoTechRendererApi *renderer, const MoTechConsole *console, flo
         bool hovering = false;
         if (UI_CursorPointerGet(&px, &py) && target_w > 0.0f && target_h > 0.0f)
             hovering = UI_SceneHitAt(px / target_w, py / target_h) != 0;
-        status = UI_CursorEmit(renderer, target_h, design_h, hovering);
+        status = UI_CursorApply(design_h, hovering);
     }
     return status;
 }

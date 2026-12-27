@@ -121,7 +121,7 @@ function(rage_define_slices sdl_target)
     rage_slice_library(rw_renderer
         GLOB code/renderer/*.c code/sys/sys_video*.c ${gpu_backend}
         LINK ${sdl_target} shimmy motech_decal Threads::Threads)
-    rage_slice_library(rw_ui GLOB code/ui/*.c code/ui/screens/*.c)
+    rage_slice_library(rw_ui GLOB code/ui/*.c code/ui/screens/*.c LINK ${sdl_target})
     rage_slice_library(rw_input
         GLOB code/input/*.c code/client/*.c code/sys/sys_input.c
         LINK ${sdl_target})

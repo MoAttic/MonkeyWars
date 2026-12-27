@@ -9,6 +9,7 @@
 #include "sys/sys_engine.h"
 #include "sys/sys_local.h"
 #include "sys/sys_video_policy.h"
+#include "ui/tests/fake_cursors.h"
 #include "ui/ui_cursor.h"
 #include "ui/ui_screen.h"
 #include <math.h>
@@ -44,9 +45,10 @@ static struct {
     uint32_t target_w, target_h;
     MoTechCvarRegistry *cvars;
 } desk;
-/* The fake system cursor: whether it is on, and how often it was hidden and redrawn. */
+/* The fake system cursor: whether it is on, and how often it was hidden and redrawn. Its picture is
+ * the fake of fake_cursors.h. */
 static bool system_cursor = true;
-static int hides, redraws;
+static int hides;
 
 FAKE(bool, SDL_Init, SDL_InitFlags flags) {
     const char *video = SDL_GetHint(SDL_HINT_VIDEO_DRIVER);
@@ -115,11 +117,6 @@ FAKE(bool, SDL_ShowCursor, void) {
 FAKE(bool, SDL_HideCursor, void) {
     system_cursor = false;
     ++hides;
-    return true;
-}
-FAKE(bool, SDL_SetCursor, SDL_Cursor *cursor) {
-    check(cursor == NULL, "the cursor is only redrawn, never replaced");
-    ++redraws;
     return true;
 }
 FAKE(bool, SDL_SetWindowRelativeMouseMode, SDL_Window *window, bool enabled) {
@@ -305,7 +302,13 @@ static bool pointer_absent(void) {
     return !UI_CursorPointerGet(&x, &y);
 }
 
-/* The menu cursor and the system cursor trade places: exactly one shows over a menu. */
+/** The cursor picture the frame would show: 0 for the system one, else its side. */
+static int shown_side(void) {
+    check(UI_CursorApply(240.0f, false) == MOTECH_OK, "the cursor applies");
+    return fake_cursor_shown() ? fake_cursor_shown()->side : 0;
+}
+
+/* Over a menu the system cursor stays on and takes our picture, sized to the picture on screen. */
 static void test_menu_cursor(void) {
     MoTechVfs *vfs = motech_vfs_create();
     MoTechCvarRegistry *cvars = motech_cvar_registry_create();
@@ -329,27 +332,38 @@ static void test_menu_cursor(void) {
 
     push(SDL_EVENT_MOUSE_BUTTON_DOWN); /* the mouse is the device in use */
     poll_once();
-    check(!system_cursor && UI_CursorCustomActive(), "over a menu the system cursor gives way to ours");
+    check(system_cursor && shown_side() == 48, "over a menu the cursor shows at the scale of the picture");
     check(pointer_at(200.0f, 400.0f), "the pointer is at the mapped pixel");
 
-    const int hidden = hides, redrawn = redraws;
+    const int redrawn = fake_cursors.redraws;
     poll_once();
-    check(hides == hidden && redraws == redrawn, "an unchanged state is not applied again");
+    check(fake_cursors.redraws == redrawn, "an unchanged state is not applied again");
     push(SDL_EVENT_WINDOW_MOUSE_ENTER);
     poll_once();
-    check(hides == hidden + 1 && redraws == redrawn + 1, "an enter event applies the hide again");
+    check(fake_cursors.redraws == redrawn + 1, "an enter event applies the state again");
     push(SDL_EVENT_WINDOW_FOCUS_GAINED);
     poll_once();
-    check(hides == hidden + 2 && redraws == redrawn + 2, "gaining the focus applies the hide again");
+    check(fake_cursors.redraws == redrawn + 2, "gaining the focus applies the state again");
+
+    /* A tall window holds a 4:3 picture 540 units high between its bars. */
+    desk.window_w = 720;
+    desk.window_h = 1000;
+    desk.y = 500.0f;
+    poll_once();
+    check(shown_side() == 32, "the cursor is sized by the picture, not the window");
+    desk.window_w = 1000;
+    desk.window_h = 720;
+    desk.y = 200.0f;
+    poll_once();
 
     check(motech_cvar_set(cvars, UI_CURSOR_CVAR, "0") == MOTECH_OK, "ui_menuCursor off");
     poll_once();
-    check(system_cursor && !UI_CursorCustomActive(), "with ui_menuCursor off the system cursor shows");
+    check(system_cursor && shown_side() == 0, "with ui_menuCursor off the system cursor shows");
     check(motech_cvar_set(cvars, UI_CURSOR_CVAR, "1") == MOTECH_OK, "ui_menuCursor on");
 
     desk.x = 5.0f;
     poll_once();
-    check(pointer_absent() && system_cursor, "a point in the letterbox bars is no pointer");
+    check(pointer_absent() && system_cursor && shown_side() == 0, "a point in the letterbox bars is no pointer");
     desk.x = 120.0f;
     desk.mouse_focus = false;
     poll_once();
@@ -359,19 +373,18 @@ static void test_menu_cursor(void) {
     UI_CursorUnload();
     check(UI_CursorLoad(vfs) == MOTECH_OK, "the cursor loads again");
     poll_once();
-    check(!system_cursor && UI_CursorCustomActive(), "the poll binds the cvars again after an unload");
+    check(system_cursor && shown_side() == 48, "the poll binds the cvars again after an unload");
 
     desk.flags = SDL_WINDOW_INPUT_FOCUS | SDL_WINDOW_FULLSCREEN;
     push(SDL_EVENT_GAMEPAD_BUTTON_DOWN);
     poll_once();
-    check(!system_cursor && !UI_CursorCustomActive() && pointer_absent(),
-          "after the pad in fullscreen neither cursor shows");
+    check(!system_cursor && pointer_absent() && shown_side() == 0, "after the pad in fullscreen no cursor shows");
 
     desk.flags = SDL_WINDOW_INPUT_FOCUS;
     desk.menu_open = false;
     push(SDL_EVENT_MOUSE_BUTTON_DOWN);
     poll_once();
-    check(!system_cursor && !UI_CursorCustomActive() && pointer_absent(), "a captured mouse in a match shows neither");
+    check(!system_cursor && pointer_absent() && shown_side() == 0 && hides > 0, "a captured mouse in a match shows none");
 
     desk.menu_open = true;
     poll_once();

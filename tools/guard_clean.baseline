@@ -35,7 +35,7 @@ clean.no-void-error-discard code/client/tests/test_runner.c 7
 clean.no-void-error-discard code/client/tests/test_runner_script.c 2
 clean.no-void-error-discard code/client/tests/test_runner_stats.c 3
 clean.no-void-error-discard code/client/tests/test_update_check.c 1
-clean.no-void-error-discard code/common/tests/test_crash_report.c 15
+clean.no-void-error-discard code/common/tests/test_crash_report.c 9
 clean.no-void-error-discard code/common/tests/test_matchspec.c 6
 clean.no-void-error-discard code/common/tests/test_seat_surface.c 1
 clean.no-void-error-discard code/common/tests/test_sys_commands.c 2
@@ -124,7 +124,6 @@ clean.no-void-error-discard code/sys/tests/test_sys_dialog.c 5
 clean.no-void-error-discard code/sys/tests/test_sys_fake_display.c 1
 clean.no-void-error-discard code/sys/tests/test_sys_perf.c 1
 clean.no-void-error-discard code/sys/tests/test_sys_present_fit.c 5
-clean.no-void-error-discard code/sys/tests/test_sys_process.c 1
 clean.no-void-error-discard code/sys/tests/test_sys_profiler.c 3
 clean.no-void-error-discard code/ui/portrait_key.h 2
 clean.no-void-error-discard code/ui/screens/console_frame.c 1
@@ -178,7 +177,6 @@ clean.no-void-error-discard tests/split_hud/test_split_dialog.c 1
 clean.no-void-error-discard tests/split_hud/test_split_hud.c 1
 clean.no-void-error-discard tests/steel_pack/test_steel_pack.c 1
 clean.no-void-error-discard tests/sys_commands_live_and_seal_fixes/test_sys_commands_live_and_seal_fixes.c 5
-clean.no-void-error-discard tests/sys_core_engine_process_thread_fixes/test_sys_core_engine_process_thread_fixes.c 1
 clean.no-void-error-discard tests/test_cinema_message_fit.c 3
 clean.no-void-error-discard tests/test_frame_pace.c 8
 clean.no-void-error-discard tests/test_menu_fire.c 2

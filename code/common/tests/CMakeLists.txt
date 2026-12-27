@@ -52,7 +52,13 @@ com_test(badge_seed SOURCES "${client}/cl_capture.c" "${qcommon}/com_tick_shot.c
 com_test(crash_report SOURCES "${sys}/sys_crash.c" LIBRARIES shimmy SDL3::SDL3-static Threads::Threads
     ARGS "${CMAKE_SOURCE_DIR}")
 target_compile_definitions(com_test_crash_report PRIVATE _GNU_SOURCE=)
-set_tests_properties(com_test_crash_report PROPERTIES LABELS crash TIMEOUT 60)
+# Shimmy and the watchdog's thread, clock and signal are link time stubs.
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    foreach(symbol shimmy_crash_install shimmy_crash_uninstall shimmy_crash_check_pending shimmy_crash_helper_main
+            SDL_CreateThreadRuntime SDL_WaitThread SDL_GetTicks SDL_WaitCondition SDL_WaitConditionTimeout pthread_kill)
+        target_link_options(com_test_crash_report PRIVATE "LINKER:--wrap=${symbol}")
+    endforeach()
+endif()
 
 # The native file pickers refuse at once while com_noDialog is on, with the SDL dialog call wrapped.
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")

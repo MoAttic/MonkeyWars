@@ -49,7 +49,6 @@ rage_test_layer(slice .
     sys_test_pipeline_prewarm
     # Whole prepack screens rendered in software at up to 3840x2160.
     prepack)
-rage_test_layer(slice code/common/tests com_test_crash_report)
 rage_test_layer(slice code/sys/tests sys_test_jobs_stress)
 # Every pair of hundreds of graph points.
 rage_test_layer(slice code/level/tests level_test_level_nav_dense)

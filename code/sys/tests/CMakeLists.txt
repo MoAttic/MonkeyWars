@@ -10,12 +10,15 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     rw_warnings(sys_test_platform)
     add_test(NAME sys_test_platform COMMAND sys_test_platform)
 
-    # The stderr session log ends with the game even when a helper of the game still holds stderr.
+    # The stderr session log and the waits, with fork, the reap, the exit step and the clock faked.
     add_executable(sys_test_process test_sys_process.c)
     target_link_libraries(sys_test_process PRIVATE rw_sys)
     target_include_directories(sys_test_process PRIVATE "${PROJECT_SOURCE_DIR}/tests")
     target_compile_definitions(sys_test_process PRIVATE _GNU_SOURCE)
     rw_warnings(sys_test_process)
+    foreach(symbol fork waitpid atexit _exit getpid pipe socketpair poll ppoll SDL_GetTicksNS)
+        target_link_options(sys_test_process PRIVATE "LINKER:--wrap=${symbol}")
+    endforeach()
     add_test(NAME sys_test_process COMMAND sys_test_process)
     set_tests_properties(sys_test_process PROPERTIES TIMEOUT 10)
 

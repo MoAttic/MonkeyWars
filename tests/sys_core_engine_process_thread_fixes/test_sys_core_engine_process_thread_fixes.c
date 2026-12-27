@@ -8,13 +8,10 @@
 
 #include <SDL3/SDL.h>
 #include <fcntl.h>
-#include <poll.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/mman.h>
 #include <sys/prctl.h>
-#include <sys/wait.h>
 #include <unistd.h>
 
 static int failures;
@@ -128,42 +125,6 @@ static void engine_binding(void) {
     check(!Sys_Engine() && !Sys_Host(), "an unbind withdraws the engine");
 }
 
-/* A child forked by the game that leaves through exit must not end the game's session log. */
-static void forked_child_exit_keeps_the_log(void) {
-    const int log = memfd_create("session-log", 0);
-    const int console = memfd_create("console", 0);
-    check(log >= 0 && console >= 0, "the memory files open");
-    const pid_t game = fork();
-    if (!game) {
-        alarm(5);
-        if (console < 0 || dup2(console, STDERR_FILENO) < 0)
-            _exit(2);
-        char path[64];
-        (void)snprintf(path, sizeof path, "/proc/self/fd/%d", log);
-        Sys_TeeStderr(path);
-        (void)fputs("before the child\n", stderr);
-        const pid_t child = fork();
-        if (!child)
-            exit(0);
-        if (child < 0 || waitpid(child, NULL, 0) != child)
-            _exit(2);
-        /* A tee that was told to end closes its read end, which shows here as POLLERR. */
-        struct pollfd reader = {.fd = STDERR_FILENO};
-        (void)poll(&reader, 1, 10);
-        (void)fputs("after the child\n", stderr);
-        exit(0);
-    }
-    int status = 0;
-    check(game > 0 && waitpid(game, &status, 0) == game, "the game is reaped");
-    check(WIFEXITED(status) && WEXITSTATUS(status) == 0, "the game outlives its child's exit");
-    char text[256] = {0};
-    check(pread(log, text, sizeof text - 1, 0) > 0, "the log reads back");
-    check(strcmp(text, "before the child\nafter the child\n") == 0,
-          "the log holds the lines around the child's exit");
-    close(log);
-    close(console);
-}
-
 /* The process name is printed above TracerPid in /proc/self/status and is the caller's to choose.
  */
 static void process_name_is_not_a_tracer(void) {
@@ -263,7 +224,6 @@ static void thread_edges(void) {
 
 int main(void) {
     engine_binding();
-    forked_child_exit_keeps_the_log();
     process_name_is_not_a_tracer();
     wake_descriptors();
     thread_edges();

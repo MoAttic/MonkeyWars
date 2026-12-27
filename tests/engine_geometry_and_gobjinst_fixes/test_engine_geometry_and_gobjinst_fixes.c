@@ -172,7 +172,7 @@ void *Gobjinst_RequestAnimatedModelVariant(LevelActor *actor, s32 variant) {
     static void *pack = s_table;
     (void)actor;
     (void)variant;
-    return &pack;
+    return (void *)&pack;
 }
 s32 Visdata_TestBoxAgainstFrustum(void *planes, void *box);
 s32 Visdata_TestBoxAgainstFrustum(void *planes, void *box) {

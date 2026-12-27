@@ -140,7 +140,7 @@ static int r_quad(void *self, const MoTechQuad *quad) {
             s_drawn.fill[s_drawn.fills].at =
                 (MwuiRect){quad->dst.x, quad->dst.y, quad->dst.x + quad->dst.w, quad->dst.y + quad->dst.h};
             s_drawn.fill[s_drawn.fills++].rgb =
-                (uint32_t)quad->color.r << 16 | (uint32_t)quad->color.g << 8 | quad->color.b;
+                (uint32_t)quad->color.r << 16U | (uint32_t)quad->color.g << 8U | (uint32_t)quad->color.b;
         }
         return MOTECH_OK;
     }

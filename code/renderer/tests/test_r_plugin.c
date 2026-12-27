@@ -753,10 +753,11 @@ static int half_frame(uint32_t width, uint32_t height) {
     static const uint32_t order[3] = {0, 1, 2};
     static const R_Material material = {.texture_index = R_TEXTURE_NONE};
     static const R_Batch batch = {.index_count = 3};
+    const uint32_t left = width / 2u, right = width - left;
     R_Pass world;
     R_PassInit(&world);
-    world.viewport = (R_Viewport){(float)(width / 2), 0.0f, (float)(width - width / 2), (float)height, 0.0f, 1.0f, true};
-    world.scissor = (R_Scissor){(int32_t)(width / 2), 0, width - width / 2, height, true};
+    world.viewport = (R_Viewport){(float)left, 0.0f, (float)right, (float)height, 0.0f, 1.0f, true};
+    world.scissor = (R_Scissor){(int32_t)left, 0, right, height, true};
     world.has_mesh = true;
     world.mesh = (R_Mesh){.vertices = corners,
                           .vertex_count = 3,

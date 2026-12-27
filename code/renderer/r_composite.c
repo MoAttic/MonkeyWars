@@ -159,7 +159,7 @@ int R_CompositeStage(R_Composite *composite, const R_CommandList *source, uint32
 
     for (size_t i = 0; i < source->pass_count; ++i) {
         const R_Pass *pass = &source->passes[i];
-        if (composite->in_world[i] && (pass->has_mesh || !(pass->clear_flags & R_CLEAR_DEPTH)))
+        if (composite->in_world[i] && (pass->has_mesh || !((uint32_t)pass->clear_flags & (uint32_t)R_CLEAR_DEPTH)))
             continue;
         R_Pass shown = *pass;
         shown.clear_flags &= ~(uint32_t)R_CLEAR_COLOR;

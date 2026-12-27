@@ -17,7 +17,13 @@ enum { SEEN = 16 };
 static uint32_t size_w, size_h;
 /* What the platform was asked to draw last: the target, the world size, and each pass. */
 static uint32_t target_w, target_h, world_w, world_h;
-static R_Pass seen[SEEN];
+/* What the test reads of a drawn pass. */
+typedef struct Seen {
+    R_Viewport viewport;
+    uint32_t clear_flags;
+    bool ui, composite, has_mesh;
+} Seen;
+static Seen seen[SEEN];
 static size_t seen_count;
 
 static bool fake_set_render_size(uint32_t width, uint32_t height) {
@@ -45,7 +51,11 @@ static bool fake_render(const R_CommandList *commands) {
     world_h = commands->world_height;
     seen_count = commands->pass_count;
     for (size_t i = 0; i < seen_count && i < SEEN; ++i)
-        seen[i] = commands->passes[i];
+        seen[i] = (Seen){.viewport = commands->passes[i].viewport,
+                         .clear_flags = (uint32_t)commands->passes[i].clear_flags,
+                         .ui = commands->passes[i].ui,
+                         .composite = commands->passes[i].composite,
+                         .has_mesh = commands->passes[i].has_mesh};
     return R_Validate(commands);
 }
 

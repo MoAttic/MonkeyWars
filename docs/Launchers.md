@@ -24,6 +24,16 @@ Standalone setups, the installers that carry the game and install it:
 
 `SHA256SUMS` lists every file.
 
+## The ROM folder
+
+MonkeyWars keeps your cartridge copy in the `roms` folder of your user folder and never deletes it. When an update needs
+new game data, it extracts it again from that copy by itself. A file there that is not a supported ROM or a Controller
+Pak moves to `roms/rejected/`.
+
+To use copies you keep in another folder, set `RAGE_EXTRA_ROM_DIR` to it. MonkeyWars looks there at startup, after the
+`roms` folder. It only reads that folder and never writes, moves or deletes anything in it. It ignores Controller Paks
+there.
+
 ## Why the names never collide
 
 - The 64 bit Windows zip says `x64` and its setup says `x86_64`. The 32 bit pair says `x86` and differs in extension.

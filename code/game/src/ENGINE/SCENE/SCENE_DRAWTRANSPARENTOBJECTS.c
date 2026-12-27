@@ -387,6 +387,44 @@ void Scene_NativeLavaLights(f32 x, f32 y, f32 z) {
     }
     R_LavaEmit(x, y, z, R_LavaClock());
 }
+#include "COMMON/RUNTIME_GLOBALS.H"
+#include "renderer/r_prop_lights.h"
+/* Flags of a level actor: it takes part in the level, and it is drawn. */
+enum { ACTOR_ACTIVE = 0x100, ACTOR_DRAWN = 0x2000 };
+/* The flag of a teleporter definition that switches it off. */
+enum { TELEPORTER_OFF = 4 };
+enum {
+    PROP_PLATFORMS = sizeof g_sceneSpecialActorTables.platformActors / sizeof g_sceneSpecialActorTables.platformActors[0],
+    PROP_TELEPORTERS = sizeof g_world.objects / sizeof g_world.objects[0]
+};
+static R_PropPlace prop_place(R_PropKind kind, const LevelActor *actor) {
+    return (R_PropPlace){.kind = kind, .base = {actor->position0.x, actor->position0.y, actor->position0.z},
+                         .source = (uintptr_t)actor};
+}
+/* Adds the lights of the props nearest the camera at (x, y, z): in Monkey Tag each platform that still waits for the
+ * monkey, and each teleporter that works. */
+void Scene_NativePropLights(f32 x, f32 y, f32 z) {
+    R_PropPlace places[PROP_PLATFORMS + PROP_TELEPORTERS];
+    int count = 0;
+    if (g_screenImageResourcesEnabled == 0 || g_world.modelSections == 0) {
+        return;
+    }
+    for (s32 i = 0; g_gameSettings.counters.m_bFragTagOn != 0 && i < PROP_PLATFORMS; i++) {
+        const LevelActor *platform = g_sceneSpecialActorTables.platformActors[i];
+        if (platform != 0 && platform->behavior.state == 0 && ((u32)platform->flags & ACTOR_ACTIVE) &&
+            ((u32)platform->flags & ACTOR_DRAWN)) {
+            places[count++] = prop_place(R_PROP_TAG_PLATFORM, platform);
+        }
+    }
+    for (s32 i = 0; i < g_world.count && i < PROP_TELEPORTERS; i++) {
+        const LevelActor *teleporter = g_world.objects[i];
+        const SceneSwitchDescriptor *link = teleporter->definition;
+        if (!((u32)link->flags & TELEPORTER_OFF)) {
+            places[count++] = prop_place(R_PROP_TELEPORTER, teleporter);
+        }
+    }
+    R_PropLightsEmit((const float[3]){x, y, z}, places, count);
+}
 #if defined(__has_include)
 #endif
 /* end of guest layout checks */

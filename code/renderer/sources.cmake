@@ -21,6 +21,7 @@ set(RW_RENDERER_SOURCES
     code/renderer/r_particle_lights.c
     code/renderer/r_plugin.c
     code/renderer/r_present.c
+    code/renderer/r_prop_lights.c
     code/renderer/r_rig.c
     code/renderer/r_shots.c
     code/renderer/r_smoke.c

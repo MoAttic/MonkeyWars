@@ -22,6 +22,8 @@
 extern s32 Player_EffectLightKind(const void *pattern);
 /* Adds the lava lights of a camera (SCENE_DRAWTRANSPARENTOBJECTS.c). */
 extern void Scene_NativeLavaLights(f32 x, f32 y, f32 z);
+/* Adds the lights of the props nearest a camera (SCENE_DRAWTRANSPARENTOBJECTS.c). */
+extern void Scene_NativePropLights(f32 x, f32 y, f32 z);
 #line 14
 
 
@@ -296,6 +298,8 @@ void Defs_SetupPointLights(char *view) {
         R_LightsSetCamera((const float[3]){cam->position.x, cam->position.y, cam->position.z}, (const float[3]){-cam->worldToView[2], -cam->worldToView[6], -cam->worldToView[10]});
         /* The red glow of the lava nearest this camera (SCENE_DRAWTRANSPARENTOBJECTS.c, r_lava_lights.h). */
         Scene_NativeLavaLights(cam->position.x, cam->position.y, cam->position.z);
+        /* The platforms of Monkey Tag and the teleporters (r_prop_lights.h). */
+        Scene_NativePropLights(cam->position.x, cam->position.y, cam->position.z);
     }
     node = ((struct CDLight_t *)(Gdynlight_GetFirstLight(&g_world.resources.dynamicLightPool)));
 #line 400

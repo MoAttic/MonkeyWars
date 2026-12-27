@@ -31,10 +31,13 @@ enum {
 #define R_LIGHT_LAVA (1u << 10u)
 /* A light by the spec (r_shots.h): its intensity is the light one metre away, its colour is linear and it has a size. */
 #define R_LIGHT_SPEC (1u << 11u)
+/* The steady light of an arena prop (r_prop_lights.h). It shows only under Dynamic level lighting, so Original lighting
+ * never holds one, and a full frame gives it up as early as a level glow. */
+#define R_LIGHT_PROP (1u << 12u)
 
 /* Every dynamic light belongs to one of two switches. A light with any of these kinds comes from a weapon (muzzle
  * flashes, shots, blasts, mines and the first person viewmodel) and follows r_weaponDynamicLighting. Every other
- * light (pickups, hazard glows and the lights actors carry) follows r_propDynamicLighting. */
+ * light (pickups, hazard glows, arena props and the lights actors carry) follows r_propDynamicLighting. */
 #define R_LIGHT_WEAPON_KINDS                                                                                          \
     (R_LIGHT_SPARK | R_LIGHT_ROCKET | R_LIGHT_MUZZLE | R_LIGHT_FLARE | R_LIGHT_MINE |                                 \
      R_LIGHT_VIEWMODEL)
@@ -53,8 +56,8 @@ enum {
  * SPARK kind that sit closer than R_LIGHT_MERGE_FRACTION of the smaller radius are one impact and merge. Two
  * merged lights add in power, so the merged intensity is sqrt(a^2 + b^2). */
 #define R_LIGHT_MERGE_FRACTION 0.25f
-/* A level glow (R_LIGHT_LAVA) is worth this fraction of its illuminance when a full frame ranks its lights, so a
- * muzzle flash, blast or flare near it keeps its slot and the glow gives way. */
+/* A level glow (R_LIGHT_LAVA) or the light of a prop (R_LIGHT_PROP) is worth this fraction of its illuminance when a full
+ * frame ranks its lights, so a muzzle flash, blast or flare near it keeps its slot and the glow gives way. */
 #define R_LIGHT_LEVEL_GLOW_WORTH 0.2f
 /* A light that moves no 8 bit colour channel by one step shows nothing, so it is dropped. */
 #define R_LIGHT_VISIBLE_STEP (1.0f / 255.0f)
@@ -73,7 +76,8 @@ enum {
 #define R_LIGHT_SPEC_MAX 1.5f
 
 /* The level lighting setting (r_levelDynamicLighting). Authentic keeps the game's own baked lighting. Dynamic lights the
- * level by its rig (r_rig.h). The weapon and prop lights have their own switches and show in both. */
+ * level by its rig (r_rig.h). The weapon and prop lights have their own switches and show in both, but
+ * R_LIGHT_PROP shows in Dynamic alone. */
 enum {
     R_LIGHT_MODE_AUTHENTIC,
     R_LIGHT_MODE_DYNAMIC

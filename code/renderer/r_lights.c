@@ -29,7 +29,8 @@ static LightTrack g_track[TRACK_MAX];
 static int g_track_count;
 #define TRACK_MATCH_DIST_SQ (48.0f * 48.0f)
 #define TRACK_KIND (R_LIGHT_WORLD | R_LIGHT_SPARK | R_LIGHT_ROCKET | R_LIGHT_MUZZLE | \
-                    R_LIGHT_PICKUP | R_LIGHT_FLARE | R_LIGHT_MINE | R_LIGHT_LAVA)
+                    R_LIGHT_PICKUP | R_LIGHT_FLARE | R_LIGHT_MINE | R_LIGHT_LAVA | \
+                    R_LIGHT_PROP)
 
 void R_LightsBoost(float *radius, float *intensity)
 {
@@ -56,7 +57,7 @@ static float light_score(const R_DynamicLight *l, const R_LightFrame *f)
 {
     const float lum = 0.299f * l->color[0] + 0.587f * l->color[1] + 0.114f * l->color[2];
     float score = lum * l->intensity;
-    if (l->flags & R_LIGHT_LAVA)
+    if (l->flags & (R_LIGHT_LAVA | R_LIGHT_PROP))
         score *= R_LIGHT_LEVEL_GLOW_WORTH;
     if (f->has_camera) {
         const float dx = l->pos[0] - f->camera_pos[0];
@@ -106,6 +107,8 @@ static int build_candidate(R_DynamicLight *cand,
 /* Called with g_lock held: whether the switch a light of these kinds follows is on. */
 static int switched_on_locked(unsigned flags)
 {
+    if ((flags & R_LIGHT_PROP) && g_mode != R_LIGHT_MODE_DYNAMIC)
+        return 0;
     return (flags & R_LIGHT_WEAPON_KINDS) ? g_weapon_lighting : g_prop_lighting;
 }
 

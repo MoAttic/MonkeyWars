@@ -21,6 +21,7 @@ static bool alive[HANDLES];
 static uint32_t next_voice = 1;
 static int play_status = MOTECH_OK;
 static bool play_gives_no_voice;
+static int event_plays;
 static int stops;
 static S_EventSource last_source;
 static int music_status = MOTECH_OK;
@@ -48,6 +49,7 @@ _Noreturn void G_Fatal(const char *format, ...) {
 
 int S_EventPlay(uint32_t cue, const S_EventSource *source, uint32_t *voice) {
     (void)cue;
+    ++event_plays;
     last_source = *source;
     *voice = 0;
     if (play_status != MOTECH_OK || play_gives_no_voice) {
@@ -127,8 +129,12 @@ static void check_refused_and_dead_voices(void) {
     const CVector3 nowhere = {0.0f, 0.0f, 0.0f};
 
     play_status = MOTECH_ERR_NOT_FOUND;
-    Test_Check(G_SoundFlat(UINT32_MAX) == 0, "a refused cue gives no handle");
+    Test_Check(G_SoundFlat(7) == 0, "a refused cue gives no handle");
     play_status = MOTECH_OK;
+    event_plays = 0;
+    Test_Check(G_SoundFlat(UINT32_MAX) == 0 && G_SoundAt(UINT32_MAX, nowhere, -1) == 0 &&
+                   G_SoundAtGain((uint32_t)-1, nowhere, -1, 0.5f) == 0 && event_plays == 0,
+               "the empty sound field of the game data never reaches the event player");
     play_gives_no_voice = true;
     Test_Check(G_SoundAt(0, nowhere, INTPTR_MIN) == 0, "a cue that starts nothing gives no handle");
     play_gives_no_voice = false;

@@ -11,7 +11,7 @@
 
 /**
  * Plays a cue with no position.
- * @param cue Cue id.
+ * @param cue Cue id. -1, the empty sound field of the game data, starts nothing here and in the placed calls.
  * @return The voice handle, 0 when the cue did not start.
  */
 uint32_t G_SoundFlat(uint32_t cue);

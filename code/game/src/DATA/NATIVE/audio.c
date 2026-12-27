@@ -51,6 +51,10 @@ static void slot_keep(uint32_t voice, uint32_t cue, intptr_t owner) {
 static uint32_t play(uint32_t cue, const S_EventSource *source, intptr_t owner) {
     uint32_t voice = 0;
 
+    /* A signed sound field of the game data holds -1 where there is no sound. */
+    if (cue == UINT32_MAX) {
+        return 0;
+    }
     if (S_EventPlay(cue, source, &voice) != MOTECH_OK || voice == 0) {
         return 0;
     }

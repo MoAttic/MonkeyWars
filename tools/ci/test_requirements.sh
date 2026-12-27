@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Checks that tools/ci/requirements.txt is valid and is the one source of the build packages: every apt-get install takes its
 # list from tools/ci/requirements.sh, every role is used, every pin matches the file that builds with it, and no
-# transitional or unused package comes back.
+# known cruft package comes back. It only reads tracked files; ci.yml looks the package names up in apt.
 # Usage: sh tools/ci/test_requirements.sh
 set -eu
 cd "$(dirname "$0")/../.."
@@ -149,21 +149,6 @@ done
 for name in lsb-release pkg-config libfontconfig1-dev libgl1-mesa-dev gcc g++ gcc-multilib g++-multilib build-essential clang lld llvm time sudo; do
     if awk -v n="$name" '!/^#/ && $2 == "apt" && $3 == n { hit = 1 } END { exit !hit }' "$list"; then bad "$list: $name is cruft"; fi
 done
-# On a trixie host with package indexes, ask apt too: each name exists and is neither transitional nor essential.
-codename=$(sed -n 's/^VERSION_CODENAME=//p' /etc/os-release 2> /dev/null || true)
-if [ "$codename" = trixie ] && apt-cache show cmake > "$tmp/probe" 2> /dev/null && [ -s "$tmp/probe" ]; then
-    awk '!/^#/ && $2 == "apt" { sub(/:i386$/, "", $3); print $3 }' "$list" | sort -u > "$tmp/names"
-    # shellcheck disable=SC2046
-    apt-cache show $(cat "$tmp/names") > "$tmp/show" 2> /dev/null || true
-    awk 'FILENAME == ARGV[1] { want[$1] = 1; next }
-        /^Package: / { name = $2; have[name] = 1 }
-        /^Essential: yes/ { print name " is essential" }
-        /^Description[^:]*: .*(transitional|dummy)/ { print name " is transitional" }
-        END { for (n in want) if (!(n in have)) print n " is no Debian package" }' "$tmp/names" "$tmp/show" | sort -u > "$tmp/apt"
-    while IFS= read -r line; do bad "$list: $line"; done < "$tmp/apt"
-else
-    echo "requirements: no trixie package index here, package names not looked up"
-fi
 
 # 7. The toolchain pins match every file that repeats them.
 pin() { sh "$helper" toolchain "$1"; }

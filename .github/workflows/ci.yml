@@ -26,6 +26,21 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
+      - name: Check the package names against apt
+        run: |
+          set -eu
+          tmp=$(mktemp -d)
+          awk '!/^#/ && $2 == "apt" { sub(/:i386$/, "", $3); print $3 }' tools/ci/requirements.txt | sort -u > "$tmp/names"
+          test -s "$tmp/names"
+          # apt-cache fails on an unknown name; the report below names it.
+          # shellcheck disable=SC2046
+          apt-cache show $(cat "$tmp/names") > "$tmp/show" || true
+          awk 'FILENAME == ARGV[1] { want[$1] = 1; next }
+              /^Package: / { name = $2; have[name] = 1 }
+              /^Essential: yes/ { print name " is essential" }
+              /^Description[^:]*: .*(transitional|dummy)/ { print name " is transitional" }
+              END { for (n in want) if (!(n in have)) print n " is no Debian package" }' "$tmp/names" "$tmp/show" | sort -u > "$tmp/bad"
+          if [ -s "$tmp/bad" ]; then sed 's|^|tools/ci/requirements.txt: |' "$tmp/bad" >&2; exit 1; fi
       - name: Install build dependencies
         run: |
           set -eu

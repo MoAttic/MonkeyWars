@@ -1,11 +1,11 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The player item and profile state menu handlers: scores stay inside their four characters, and an
  * absent or out of range player, controller port or character writes nothing outside its tables.
- * Each case runs in its own process, so a crash in one is reported and the others still run. A case
- * name as the argument runs that case alone, in this process. */
+ * The argument names the one case to run. Each case is a CTest entry, so it runs in its own process
+ * and a crash in one is reported while the others still run. */
+#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
-#include <sys/wait.h>
-#include <unistd.h>
 
 #include "COMMON/ACTORRECAT260.H"
 #include "COMMON/CONTROLLER_MENU_OPERATIONS.H"
@@ -475,28 +475,14 @@ static const Case CASES[] = {
 };
 
 int main(int argc, char **argv) {
-    int failed = 0;
-
-    for (size_t i = 0; i < sizeof CASES / sizeof CASES[0]; i++) {
-        if (argc > 1) {
-            if (strcmp(argv[1], CASES[i].name) == 0) {
-                CASES[i].run();
-                return EXIT_SUCCESS;
-            }
-            continue;
-        }
-        const pid_t child = fork();
-        Test_Check(child >= 0, "fork");
-        if (child == 0) {
+    for (size_t i = 0; argc == 2 && i < sizeof CASES / sizeof CASES[0]; i++) {
+        if (strcmp(argv[1], CASES[i].name) == 0) {
             CASES[i].run();
-            _exit(EXIT_SUCCESS);
-        }
-        int status = 0;
-        Test_Check(waitpid(child, &status, 0) == child, "waitpid");
-        if (!WIFEXITED(status) || WEXITSTATUS(status) != EXIT_SUCCESS) {
-            (void)fprintf(stderr, "FAILED CASE: %s\n", CASES[i].name);
-            failed++;
+            /* The game keeps what it allocates until the process ends. */
+            Test_Check(fflush(NULL) == 0, "the streams flush");
+            _Exit(EXIT_SUCCESS);
         }
     }
-    return failed == 0 && argc == 1 ? EXIT_SUCCESS : EXIT_FAILURE;
+    (void)fprintf(stderr, "usage: %s <case>\n", argv[0]);
+    return EXIT_FAILURE;
 }

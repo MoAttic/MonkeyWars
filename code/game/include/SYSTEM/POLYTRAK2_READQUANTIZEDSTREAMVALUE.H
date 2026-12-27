@@ -3,7 +3,7 @@
 #include "COMMON/LOCALDECODERANGE.H"
 #include "SYSTEM/POLYTRAK2_DECODESCALARSAMPLES_DATA.H"
 extern f32 Polytrak2_ReadQuantizedStreamValue(LocalDecodeRange *valueStream);
-extern unsigned int Polytrak2_ReadCursorBits(uintptr_t *bitCursor, unsigned int bitCount);
+extern unsigned int Polytrak2_ReadCursorBits(uint64_t *bitCursor, unsigned int bitCount);
 extern void Polytrak2_SeekArrayElement(BitFieldSource *record, int index);
-extern void Polytrak2_SkipCursorBits(uintptr_t *bitCursor, int bitCount);
+extern void Polytrak2_SkipCursorBits(uint64_t *bitCursor, int bitCount);
 #endif

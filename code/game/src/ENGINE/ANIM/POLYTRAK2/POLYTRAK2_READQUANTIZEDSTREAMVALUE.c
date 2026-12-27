@@ -13,7 +13,7 @@
 /** The mark of an offset slot of an output pack that no section fills yet. */
 #define OUTPUT_PACK_EMPTY ((s32)0xDEADBEEFU)
 
-extern f32 Polytrak2_ReadQuantizedFloatAndAdvance(uintptr_t *stream, Polytrak2QuantizationRange range);
+extern f32 Polytrak2_ReadQuantizedFloatAndAdvance(uint64_t *stream, Polytrak2QuantizationRange range);
 
 extern f32 Polytrak2_EvaluateAnimationCurve(Stream *stream, f32 time);
 
@@ -24,15 +24,15 @@ f32 Polytrak2_ReadQuantizedStreamValue(LocalDecodeRange *valueStream) {
 
 /** Advance a record pointer by an indexed number of strides. */
 void Polytrak2_SeekArrayElement(BitFieldSource *record, int index) {
-    record->base += (uintptr_t)((s64)index * (s64)record->width);
+    record->base += (uint64_t)((s64)index * (s64)record->width);
 }
 
-unsigned int Polytrak2_ReadCursorBits(uintptr_t *bitCursor, unsigned int bitCount) {
+unsigned int Polytrak2_ReadCursorBits(uint64_t *bitCursor, unsigned int bitCount) {
     return Polytrak2_ReadBitsAndAdvance(bitCursor, bitCount);
 }
 
-void Polytrak2_SkipCursorBits(uintptr_t *bitCursor, int bitCount) {
-    *bitCursor += (uintptr_t)(intptr_t)bitCount;
+void Polytrak2_SkipCursorBits(uint64_t *bitCursor, int bitCount) {
+    *bitCursor += (uint64_t)(int64_t)bitCount;
 }
 
 /** Samples the parsed animation track at the supplied frame time. */

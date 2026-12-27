@@ -20,15 +20,15 @@
 #include <stdlib.h>
 #include <string.h>
 
-extern void Bitarray_ExpandCurveSamples(uintptr_t *stream, f32 *out, s32 frames);
+extern void Bitarray_ExpandCurveSamples(uint64_t *stream, f32 *out, s32 frames);
 extern void Bitarray_SeekCurveSegment(Stream *curve, u32 sampleIndex);
 extern s32 Bitarray_GetQuantizationBitCount(f32 quantizationError);
-extern void Polytrak2_InitializePackedCurve(PackedCurveSegment *curve, uintptr_t *stream);
+extern void Polytrak2_InitializePackedCurve(PackedCurveSegment *curve, uint64_t *stream);
 extern f32 Polytrak2_EvaluateAnimationCurve(Stream *stream, f32 time);
-extern f32 Polytrak2_ReadQuantizedFloatAtAddress(uintptr_t bitAddress, Polytrak2QuantizationRange range);
-extern f32 Polytrak2_ReadQuantizedFloatAndAdvance(uintptr_t *stream, Polytrak2QuantizationRange range);
-extern void Polytrak2_WriteQuantizedFloatAndAdvance(uintptr_t *stream, Polytrak2QuantizationRange range, f32 value);
-extern void Polytrak2_InitializeUnsignedArray(void *array, uintptr_t address, Polytrak2QuantizationRange range,
+extern f32 Polytrak2_ReadQuantizedFloatAtAddress(uint64_t bitAddress, Polytrak2QuantizationRange range);
+extern f32 Polytrak2_ReadQuantizedFloatAndAdvance(uint64_t *stream, Polytrak2QuantizationRange range);
+extern void Polytrak2_WriteQuantizedFloatAndAdvance(uint64_t *stream, Polytrak2QuantizationRange range, f32 value);
+extern void Polytrak2_InitializeUnsignedArray(void *array, uint64_t address, Polytrak2QuantizationRange range,
                                               int count);
 extern void Polytrak2_InitializeOutputPack(void *packBuffer, s32 sectionCount);
 extern char *Polytrak2_AppendOutputPackSection(void *pack, const void *source, s32 size);
@@ -170,10 +170,10 @@ static void test_packed_bits(void) {
     for (size_t w = 0; w < sizeof widths / sizeof widths[0]; ++w) {
         for (size_t o = 0; o < sizeof offsets / sizeof offsets[0]; ++o) {
             u32 words[4] = {UINT_MAX, UINT_MAX, UINT_MAX, UINT_MAX};
-            const uintptr_t base = Polytrak2_ByteAddressToBitAddress(words);
+            const uint64_t base = Polytrak2_ByteAddressToBitAddress(words);
             const u32 mask = widths[w] < 32U ? (1U << widths[w]) - 1U : UINT_MAX;
             const u32 value = 0x5A5A5A5AU & mask;
-            uintptr_t cursor = base + offsets[o];
+            uint64_t cursor = base + offsets[o];
             Polytrak2_WriteBitsAndAdvance(&cursor, widths[w], 0x5A5A5A5AU);
             Test_Check(cursor == base + offsets[o] + widths[w], "a write advances by its width");
             Test_Check((u32)Polytrak2_ReadBitsAtAddress(base + offsets[o], widths[w]) == value, "a field reads back");
@@ -189,8 +189,8 @@ static void test_packed_bits(void) {
     }
 
     u32 word = 0;
-    const uintptr_t base = Polytrak2_ByteAddressToBitAddress(&word);
-    uintptr_t cursor = base;
+    const uint64_t base = Polytrak2_ByteAddressToBitAddress(&word);
+    uint64_t cursor = base;
     Polytrak2_SkipCursorBits(&cursor, 0);
     Test_Check(cursor == base, "skipping nothing");
     Polytrak2_SkipCursorBits(&cursor, 33);
@@ -208,12 +208,12 @@ static void test_quantization(void) {
     Test_Check(Bitarray_GetQuantizationBitCount(1.0f / 1024.0f) == 10, "a fine error");
 
     /* 23 bits is the widest field whose top value the f32 rounding of the writer keeps. */
-    const uintptr_t sizes[] = {1U, 8U, 23U};
+    const uint64_t sizes[] = {1U, 8U, 23U};
     for (size_t i = 0; i < sizeof sizes / sizeof sizes[0]; ++i) {
         u32 words[8] = {0};
         const Polytrak2QuantizationRange range = {.value = (u32)sizes[i], .start = -100.0f, .delta = 200.0f};
-        const uintptr_t base = Polytrak2_ByteAddressToBitAddress(words);
-        uintptr_t cursor = base;
+        const uint64_t base = Polytrak2_ByteAddressToBitAddress(words);
+        uint64_t cursor = base;
         Polytrak2_WriteQuantizedFloatAndAdvance(&cursor, range, -100.0f);
         Polytrak2_WriteQuantizedFloatAndAdvance(&cursor, range, 100.0f);
         Polytrak2_WriteQuantizedFloatAtAddress(cursor, range, 100.0f);
@@ -237,10 +237,10 @@ static void test_quantization(void) {
 
 static void test_packed_arrays(void) {
     u32 words[5] = {0}; /* a reader also loads the word after its field */
-    const uintptr_t base = Polytrak2_ByteAddressToBitAddress(words);
+    const uint64_t base = Polytrak2_ByteAddressToBitAddress(words);
     const Polytrak2QuantizationRange range = {.value = 7U, .start = 0.0f, .delta = 127.0f};
     for (s32 i = 0; i < 16; ++i)
-        Polytrak2_WriteBitsAtAddress(base + (uintptr_t)i * 7U, 7U, i == 15 ? 127U : (u32)i);
+        Polytrak2_WriteBitsAtAddress(base + (uint64_t)i * 7U, 7U, i == 15 ? 127U : (u32)i);
 
     DecodeArray decoded;
     Polytrak2_InitializeQuantizedArray(&decoded, base, range, 16);
@@ -278,8 +278,8 @@ static void test_output_pack(void) {
 }
 
 /* The header of a translation track (segment count, low, high, value width) and the segments after it. */
-static uintptr_t begin_curve(u32 *words, u32 segments, u32 width) {
-    uintptr_t cursor = Polytrak2_ByteAddressToBitAddress(words);
+static uint64_t begin_curve(u32 *words, u32 segments, u32 width) {
+    uint64_t cursor = Polytrak2_ByteAddressToBitAddress(words);
     Polytrak2_WriteBitsAndAdvance(&cursor, 6U, segments);
     Polytrak2_WriteBitsAndAdvance(&cursor, 32U, float_bits(0.0f));
     Polytrak2_WriteBitsAndAdvance(&cursor, 32U, float_bits(255.0f));
@@ -287,7 +287,7 @@ static uintptr_t begin_curve(u32 *words, u32 segments, u32 width) {
     return cursor;
 }
 
-static void write_segment(uintptr_t *cursor, u32 samples, const u32 keys[4]) {
+static void write_segment(uint64_t *cursor, u32 samples, const u32 keys[4]) {
     Polytrak2_WriteBitsAndAdvance(cursor, 6U, samples);
     for (int i = 0; i < 4; ++i)
         Polytrak2_WriteBitsAndAdvance(cursor, 8U, keys[i]);
@@ -295,9 +295,9 @@ static void write_segment(uintptr_t *cursor, u32 samples, const u32 keys[4]) {
 
 static void test_degenerate_curve(void) {
     u32 words[WORDS] = {0};
-    uintptr_t cursor = begin_curve(words, 1U, 0U);
+    uint64_t cursor = begin_curve(words, 1U, 0U);
     Polytrak2_WriteBitsAndAdvance(&cursor, 6U, 1U);
-    uintptr_t stream = Polytrak2_ByteAddressToBitAddress(words);
+    uint64_t stream = Polytrak2_ByteAddressToBitAddress(words);
     PackedCurveSegment curve = {0};
     g_motionTrackDecodeTranslation = 1;
     Polytrak2_InitializePackedCurve(&curve, &stream);
@@ -309,10 +309,10 @@ static void test_degenerate_curve(void) {
 static void test_curve_segments(void) {
     const u32 keys[2][4] = {{10U, 40U, 90U, 200U}, {255U, 255U, 255U, 255U}};
     u32 words[WORDS] = {0};
-    uintptr_t cursor = begin_curve(words, 2U, 8U);
+    uint64_t cursor = begin_curve(words, 2U, 8U);
     write_segment(&cursor, 5U, keys[0]);
     write_segment(&cursor, 5U, keys[1]);
-    uintptr_t stream = Polytrak2_ByteAddressToBitAddress(words);
+    uint64_t stream = Polytrak2_ByteAddressToBitAddress(words);
     PackedCurveSegment curve = {0};
     g_motionTrackDecodeTranslation = 1;
     Polytrak2_InitializePackedCurve(&curve, &stream);
@@ -336,7 +336,7 @@ static void test_curve_segments(void) {
     Test_Check(view->segmentIndex == 0 && view->segmentStartSample == 0U, "seeking back to the start");
 
     f32 out[10][4] = {{0.0f}};
-    uintptr_t track = Polytrak2_ByteAddressToBitAddress(words);
+    uint64_t track = Polytrak2_ByteAddressToBitAddress(words);
     Bitarray_ExpandCurveSamples(&track, &out[0][0], 0);
     Test_Check(out[0][0] == 0.0f && track == cursor, "no frames write nothing and still pass the track");
     track = Polytrak2_ByteAddressToBitAddress(words);
@@ -347,8 +347,8 @@ static void test_curve_segments(void) {
 
 static void test_strided_floats(void) {
     u32 words[5] = {float_bits(FLT_MAX), float_bits(-FLT_MAX), float_bits(FLT_MIN), 0U, 0U};
-    const uintptr_t base = Polytrak2_ByteAddressToBitAddress(words);
-    uintptr_t cursor = base;
+    const uint64_t base = Polytrak2_ByteAddressToBitAddress(words);
+    uint64_t cursor = base;
     f32 records[3][4] = {{0.0f}};
     Bitarray_ReadStridedFloatSamples(&cursor, &records[0][0], 0);
     Bitarray_ReadStridedFloatSamples(&cursor, &records[0][0], INT_MIN);

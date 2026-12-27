@@ -7,14 +7,14 @@
 #include <stddef.h>
 #include "COMMON/SHAREDPLAYER.H"
 struct LocalDecodeRange {
-    uintptr_t unused;
+    uint64_t unused;
     Polytrak2QuantizationRange range;
 };
 struct TrackBitarrayExpandCurveSamples {
     s32 keys;
     f32 baseValue;
     f32 valueRange;
-    uintptr_t bitStreamAddress;
+    uint64_t bitStreamAddress;
     f32 coeff[4];
     u32 segmentSampleCount;
     u32 segmentStartSample;
@@ -22,12 +22,12 @@ struct TrackBitarrayExpandCurveSamples {
     s32 stride;
 };
 struct DecodeArray {
-    uintptr_t base;
+    uint64_t base;
     Polytrak2QuantizationRange range;
     s32 count; /* 0x10 */
 };
 struct BitFieldSource {
-    uintptr_t base;
+    uint64_t base;
     unsigned int width;
 };
 struct MotionPackHeader {
@@ -51,15 +51,15 @@ _Static_assert(sizeof(RootClip) == 12, "root clip record");
 /* AngleKeys: 8 header bytes, then the s16 key run starting at offset 8; sizeof counts one key and rounds to 2. */
 _Static_assert(sizeof(AngleKeys) == 10, "angle keys record");
 _Static_assert(offsetof(AngleKeys, keys) == 8, "angle keys record");
-extern void Polytrak2_InitializeQuantizedArray(void *decodeArray, uintptr_t baseBitAddress, Polytrak2QuantizationRange t, int elementCount);
+extern void Polytrak2_InitializeQuantizedArray(void *decodeArray, uint64_t baseBitAddress, Polytrak2QuantizationRange t, int elementCount);
 extern int Polytrak2_GetPackedHighBitsSetElement(BitFieldSource *packedArray, int elementIndex);
 extern f32 Polytrak2_GetQuantizedArrayElement(DecodeArray *packedArray, s32 elementIndex);
 extern int Polytrak2_GetUnsignedArrayElement(BitFieldSource *packedArray, int elementIndex);
-extern void Polytrak2_WriteQuantizedFloatAtAddress(uintptr_t bitAddress, Polytrak2QuantizationRange range, f32 sourceValue);
-extern void Polytrak2_InitializeHighBitsSetArray(void *decodeArray, uintptr_t baseBitAddress, Polytrak2QuantizationRange t, int elementCount);
+extern void Polytrak2_WriteQuantizedFloatAtAddress(uint64_t bitAddress, Polytrak2QuantizationRange range, f32 sourceValue);
+extern void Polytrak2_InitializeHighBitsSetArray(void *decodeArray, uint64_t baseBitAddress, Polytrak2QuantizationRange t, int elementCount);
 extern void Polytrak2_StoreWordAndTriple(void *destination, int wordValue, Triple t);
-extern f32 Polytrak2_ReadQuantizedFloatAtAddress(uintptr_t bitAddress, Polytrak2QuantizationRange range);
-extern void Polytrak2_InitializeUnsignedArray(void *decodeArray, uintptr_t baseBitAddress, Polytrak2QuantizationRange t, int elementCount);
+extern f32 Polytrak2_ReadQuantizedFloatAtAddress(uint64_t bitAddress, Polytrak2QuantizationRange range);
+extern void Polytrak2_InitializeUnsignedArray(void *decodeArray, uint64_t baseBitAddress, Polytrak2QuantizationRange t, int elementCount);
 #if defined(__has_include)
 #endif
 /* end of guest layout checks */

@@ -43,7 +43,7 @@ typedef struct DecodeArray DecodeArray;
 
 
 
-extern void Bitarray_ExpandCurveSamples(uintptr_t *stream, float *samples, int count);
+extern void Bitarray_ExpandCurveSamples(uint64_t *stream, float *samples, int count);
 
 
 extern double g_packedRangeUnsignedBias;

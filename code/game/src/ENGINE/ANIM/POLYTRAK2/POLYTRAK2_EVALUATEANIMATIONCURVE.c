@@ -21,7 +21,7 @@ extern void Polytrak2_DecodeCubicSegment(Curve *compressedCurve);
 extern void Bitarray_SeekCurveSegment(Stream *compressedCurve, u32 sampleIndex);
 
 /** Reads 32 stream bits as the float they hold. */
-static f32 read_float(uintptr_t *bits) {
+static f32 read_float(uint64_t *bits) {
     const u32 word = Polytrak2_ReadBitsAndAdvance(bits, 32);
     f32 value;
 
@@ -29,8 +29,8 @@ static f32 read_float(uintptr_t *bits) {
     return value;
 }
 
-void Polytrak2_InitializePackedCurve(PackedCurveSegment *curve, uintptr_t *stream) {
-    uintptr_t bits;
+void Polytrak2_InitializePackedCurve(PackedCurveSegment *curve, uint64_t *stream) {
+    uint64_t bits;
     u32 first;
     u32 second;
     f32 lo;
@@ -78,7 +78,7 @@ float Polytrak2_EvaluateAnimationCurve(Stream *stream, float time) {
            stream->coeff[3] * local * local * local;
 }
 
-void Polytrak2_WriteQuantizedFloatAndAdvance(uintptr_t *stream, Polytrak2QuantizationRange range, f32 value) {
+void Polytrak2_WriteQuantizedFloatAndAdvance(uint64_t *stream, Polytrak2QuantizationRange range, f32 value) {
     Polytrak2_WriteQuantizedFloatAtAddress(*stream, range, value);
     *stream += range.value;
 }

@@ -22,7 +22,7 @@ extern s32 GetPackSectionSize(s32 *table, s32 index);
 extern void Graphu64_InterpolateQuaternionArc(CQuatern *out, f32 t, CQuatern *from, CQuatern *to);
 
 /* The definition takes the range as one 12 byte struct. Passed as three scalars on x86_64 the callee finds start 0 and delta equal to the base, so every quantized sample decodes wrong. */
-extern f32 Polytrak2_ReadQuantizedFloatAndAdvance(uintptr_t *stream, Polytrak2QuantizationRange range);
+extern f32 Polytrak2_ReadQuantizedFloatAndAdvance(uint64_t *stream, Polytrak2QuantizationRange range);
 
 /** Gives a key position as a number whose frame a 32 bit index holds; no number plays the first frame. */
 static f32 play_position(f32 position) {
@@ -164,7 +164,7 @@ void Polytrak2_SampleRotationTrack(struct Anim *anim, s32 index, f32 time, CQuat
 }
 
 /** Reads 32 stream bits as the float they hold. */
-static f32 read_float(uintptr_t *bits) {
+static f32 read_float(uint64_t *bits) {
     const u32 word = Polytrak2_ReadBitsAndAdvance(bits, 32);
     f32 value;
 
@@ -172,9 +172,9 @@ static f32 read_float(uintptr_t *bits) {
     return value;
 }
 
-void Polytrak2_DecodeScalarSamples(uintptr_t *stream, float *samples, s32 count) {
+void Polytrak2_DecodeScalarSamples(uint64_t *stream, float *samples, s32 count) {
     ScalarSampleOutput *out = (ScalarSampleOutput *)samples;
-    uintptr_t cursor = *stream;
+    uint64_t cursor = *stream;
     Polytrak2QuantizationRange quant;
     f32 first;
     f32 second;
@@ -200,7 +200,7 @@ void Polytrak2_DecodeScalarSamples(uintptr_t *stream, float *samples, s32 count)
 
 /* Expand each encoded track, optionally smooth its four channels in place,
  * then normalize quaternion samples. */
-extern void Bitarray_ExpandCurveSamples(uintptr_t *stream, float *samples, int count);
+extern void Bitarray_ExpandCurveSamples(uint64_t *stream, float *samples, int count);
 typedef struct {
     s32 count;
     s32 offsets[];
@@ -241,7 +241,7 @@ static void smooth_track(f32 *values, s32 frames, s32 radius) {
 
 s32 Polytrak2_ExpandAnimationTracks(const void *source, AnimationSampleTable *buffer, s32 tracks, s32 channels, s32 radius, s32 encoding) {
     TrackSampleDecoder *decode;
-    uintptr_t stream;
+    uint64_t stream;
     s32 i, j, k, frames;
 
     switch (encoding) {

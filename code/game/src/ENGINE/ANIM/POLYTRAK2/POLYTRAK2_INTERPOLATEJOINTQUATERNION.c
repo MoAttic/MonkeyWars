@@ -115,23 +115,23 @@ f32 Polytrak2_ScaleToRange(f32 value, f32 lower, f32 upper) {
     return value * (upper - lower) + lower;
 }
 
-uintptr_t Polytrak2_ByteAddressToBitAddress(const void *byteAddress) {
-    return ((uintptr_t)byteAddress) << 3U;
+uint64_t Polytrak2_ByteAddressToBitAddress(const void *byteAddress) {
+    return (uint64_t)(uintptr_t)byteAddress << 3U;
 }
 
 /** Convert a packed 64 bit address back to its byte pointer. */
-void *Polytrak2_BitAddressToByteAddress(uintptr_t value) {
-    return (void *)(value >> 3U);
+void *Polytrak2_BitAddressToByteAddress(uint64_t value) {
+    return (void *)(uintptr_t)(value >> 3U);
 }
 
 /** Convert a packed 64 bit address back to its 32 bit aligned word pointer. */
-void *Polytrak2_BitAddressToWordAddress(uintptr_t bitAddress) {
-    return (void *)((bitAddress & ~(uintptr_t)31U) >> 3U);
+void *Polytrak2_BitAddressToWordAddress(uint64_t bitAddress) {
+    return (void *)(uintptr_t)((bitAddress & ~(uint64_t)31U) >> 3U);
 }
 
 /* Reads a field of at most 32 bits starting at a packed bit address, returning it right-aligned. The second word is read only
  * when the field reaches into it, so a field that ends a stream reads nothing past it. */
-int Polytrak2_ReadBitsAtAddress(uintptr_t bitAddress, unsigned int width) {
+int Polytrak2_ReadBitsAtAddress(uint64_t bitAddress, unsigned int width) {
     const unsigned int bits = width < 32U ? width : 32U;
     const unsigned int shift = (unsigned int)(bitAddress & 31U);
     const u32 *word;
@@ -151,7 +151,7 @@ int Polytrak2_ReadBitsAtAddress(uintptr_t bitAddress, unsigned int width) {
     return (int)value;
 }
 
-void Polytrak2_WriteBitsAtAddress(uintptr_t bitAddress, u32 bitCount, u32 fieldValue) {
+void Polytrak2_WriteBitsAtAddress(uint64_t bitAddress, u32 bitCount, u32 fieldValue) {
     u32 *word;
     u32 bitOffset;
     u32 overflowMask;
@@ -184,14 +184,14 @@ void Polytrak2_WriteBitsAtAddress(uintptr_t bitAddress, u32 bitCount, u32 fieldV
     }
 }
 
-u32 Polytrak2_ReadBitsAndAdvance(uintptr_t *stream, u32 width) {
+u32 Polytrak2_ReadBitsAndAdvance(uint64_t *stream, u32 width) {
     const u32 value = (u32)Polytrak2_ReadBitsAtAddress(*stream, width);
 
     *stream += width;
     return value;
 }
 
-void Polytrak2_WriteBitsAndAdvance(uintptr_t *bitCursor, u32 bitCount, u32 fieldValue) {
+void Polytrak2_WriteBitsAndAdvance(uint64_t *bitCursor, u32 bitCount, u32 fieldValue) {
     Polytrak2_WriteBitsAtAddress(*bitCursor, bitCount, fieldValue);
     *bitCursor += bitCount;
 }

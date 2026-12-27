@@ -9,8 +9,8 @@ typedef struct ScalarSampleOutput ScalarSampleOutput;
 
 struct ScalarSampleOutput;
 
-typedef void TrackSampleDecoder(uintptr_t *stream, f32 *samples, s32 count);
-extern void Polytrak2_DecodeScalarSamples(uintptr_t *stream, float *samples, int count);
+typedef void TrackSampleDecoder(uint64_t *stream, f32 *samples, s32 count);
+extern void Polytrak2_DecodeScalarSamples(uint64_t *stream, float *samples, int count);
 
 
 
@@ -36,7 +36,7 @@ struct Stream {
     s32 coefficientBitWidth;
     f32 baseValue;
     f32 valueRange;
-    uintptr_t segmentBitAddress;
+    uint64_t segmentBitAddress;
     float coeff[4];
     u32 segmentSampleCount;
     u32 segmentStartSample;

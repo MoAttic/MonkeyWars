@@ -13,11 +13,11 @@
 
 #include <math.h>
 
-extern uintptr_t Polytrak2_ByteAddressToBitAddress(const void *byteAddress);
-extern void Polytrak2_WriteBitsAtAddress(uintptr_t bitAddress, u32 bitCount, u32 fieldValue);
-extern void Polytrak2_InitializePackedCurve(PackedCurveSegment *curve, uintptr_t *stream);
+extern uint64_t Polytrak2_ByteAddressToBitAddress(const void *byteAddress);
+extern void Polytrak2_WriteBitsAtAddress(uint64_t bitAddress, u32 bitCount, u32 fieldValue);
+extern void Polytrak2_InitializePackedCurve(PackedCurveSegment *curve, uint64_t *stream);
 extern float Polytrak2_EvaluateAnimationCurve(Stream *stream, float time);
-extern void Bitarray_ExpandCurveSamples(uintptr_t *stream, float *out, int frames);
+extern void Bitarray_ExpandCurveSamples(uint64_t *stream, float *out, int frames);
 extern s32 Polytrak2_ExpandAnimationTracks(const void *source, void *buffer, s32 tracks,
                                            s32 channels, s32 radius, s32 encoding);
 extern void Polytrak2_SampleVectorTrack(struct Anim *anim, s32 index, f32 time, CVector3 *out);
@@ -101,7 +101,7 @@ static uint64_t curve_scenario(int input, int hz, int poison) {
     uint32_t words[CURVE_WORDS];
     float expanded[64 * 4];
     PackedCurveSegment curve;
-    uintptr_t cursor;
+    uint64_t cursor;
     size_t position = 0;
     const int total = curve_samples();
     Digest digest;

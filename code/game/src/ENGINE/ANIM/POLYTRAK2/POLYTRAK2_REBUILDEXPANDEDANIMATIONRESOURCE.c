@@ -183,8 +183,8 @@ void Polytrak2_RebuildExpandedAnimationResource(uintptr_t unusedArgument, struct
 void Polytrak2_DecodeCubicSegment(Curve *compressedCurve)
 {
     const u32 valueBitWidth = (u32)compressedCurve->valueBitWidth;
-    uintptr_t bitCursor = compressedCurve->bitStreamAddress +
-                          (uintptr_t)compressedCurve->segmentIndex * (uintptr_t)(valueBitWidth * 4U + 6U);
+    uint64_t bitCursor = compressedCurve->bitStreamAddress +
+                          (uint64_t)compressedCurve->segmentIndex * (uint64_t)(valueBitWidth * 4U + 6U);
     const u32 segmentSampleCount = Polytrak2_ReadBitsAndAdvance(&bitCursor, 6);
     /* 64 bit sums: a wide field times these weights does not fit 32 bits. */
     const s64 firstSample = (s32)Polytrak2_ReadBitsAndAdvance(&bitCursor, valueBitWidth);

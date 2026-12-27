@@ -18,11 +18,11 @@
 #include <string.h>
 
 extern void Polytrak2_InterpolateJointTranslation(void *track, s32 joint, void *translation);
-extern void Polytrak2_InitializePackedCurve(void *curve, uintptr_t *stream);
+extern void Polytrak2_InitializePackedCurve(void *curve, uint64_t *stream);
 extern float Polytrak2_EvaluateAnimationCurve(Stream *stream, float time);
 extern s32 Polytrak2_ExpandAnimationTracks(const void *source, void *buffer, s32 tracks, s32 channels, s32 radius,
                                            s32 encoding);
-extern f32 Polytrak2_ReadQuantizedFloatAndAdvance(uintptr_t *stream, Polytrak2QuantizationRange range);
+extern f32 Polytrak2_ReadQuantizedFloatAndAdvance(uint64_t *stream, Polytrak2QuantizationRange range);
 extern void Polytrak2_InitializeOutputPack(void *pack, s32 sections);
 extern char *Polytrak2_AppendOutputPackSection(Pack *pack, const void *source, s32 size);
 extern s32 Bitarray_GetQuantizationBitCount(f32 error);
@@ -37,7 +37,7 @@ static void check_bits(void)
 {
     u32 *word = malloc(sizeof *word);
     *word = 0xA5C3F00FU;
-    const uintptr_t at = Polytrak2_ByteAddressToBitAddress(word);
+    const uint64_t at = Polytrak2_ByteAddressToBitAddress(word);
     Test_Check((u32)Polytrak2_ReadBitsAtAddress(at, 32) == 0xA5C3F00FU, "a whole last word is read");
     Test_Check(Polytrak2_ReadBitsAtAddress(at + 24, 8) == 0xA5, "the last byte of a buffer is read");
     Test_Check(Polytrak2_ReadBitsAtAddress(at + 32, 0) == 0, "a field of no bits at the end reads nothing");
@@ -51,7 +51,7 @@ static void check_bits(void)
 static void check_quantized(void)
 {
     u32 words[2] = {0, 0};
-    uintptr_t cursor = Polytrak2_ByteAddressToBitAddress(words);
+    uint64_t cursor = Polytrak2_ByteAddressToBitAddress(words);
     const Polytrak2QuantizationRange still = Polytrak2_ComputeQuantizationRange(3.0f, 3.0f, 0.1f);
     Test_Check(still.value == 0U, "a range of no size needs no bits");
     Test_Check(Polytrak2_ReadQuantizedFloatAndAdvance(&cursor, still) == 3.0f, "a field of no bits is the value");
@@ -73,12 +73,12 @@ static void check_quantized(void)
 static uint32_t curve_words[16];
 
 /** Appends a field to the curve stream. */
-static void put(uintptr_t *cursor, u32 width, u32 value) { Polytrak2_WriteBitsAndAdvance(cursor, width, value); }
+static void put(uint64_t *cursor, u32 width, u32 value) { Polytrak2_WriteBitsAndAdvance(cursor, width, value); }
 
 /** A curve of two segments holds its last sample past its end and its first before its start. */
 static void check_curve(void)
 {
-    uintptr_t cursor = Polytrak2_ByteAddressToBitAddress(curve_words);
+    uint64_t cursor = Polytrak2_ByteAddressToBitAddress(curve_words);
     u32 bits;
     const f32 low = 0.0f, high = 63.0f;
     put(&cursor, 6, 2); /* segments */
@@ -93,7 +93,7 @@ static void check_curve(void)
             put(&cursor, 6, segment == 0 ? 10 : 20);
     }
     PackedCurveSegment curve;
-    uintptr_t stream = Polytrak2_ByteAddressToBitAddress(curve_words);
+    uint64_t stream = Polytrak2_ByteAddressToBitAddress(curve_words);
     g_motionTrackDecodeTranslation = 1;
     Polytrak2_InitializePackedCurve(&curve, &stream);
     Stream *s = (Stream *)&curve;
@@ -109,7 +109,7 @@ static void check_expand(void)
 {
     enum { FRAMES = 2, CHANNELS = 4, BITS = CHANNELS * (31 + FRAMES * 32) };
     u32 *source = calloc((BITS + 31) / 32, 4);
-    uintptr_t cursor = Polytrak2_ByteAddressToBitAddress(source);
+    uint64_t cursor = Polytrak2_ByteAddressToBitAddress(source);
     for (int channel = 0; channel < CHANNELS; ++channel) {
         cursor += 31;
         for (int frame = 0; frame < FRAMES; ++frame)

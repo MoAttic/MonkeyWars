@@ -15,7 +15,7 @@ static f32 code_limit(u32 width) {
 }
 
 /* Decodes a packed code into its range. A field of no bits holds a track that does not move: the middle of its range. */
-f32 Polytrak2_ReadQuantizedFloatAtAddress(uintptr_t bitAddress, Polytrak2QuantizationRange range) {
+f32 Polytrak2_ReadQuantizedFloatAtAddress(uint64_t bitAddress, Polytrak2QuantizationRange range) {
     f32 result;
 
     if (range.value == 0U) {
@@ -30,7 +30,7 @@ f32 Polytrak2_ReadQuantizedFloatAtAddress(uintptr_t bitAddress, Polytrak2Quantiz
 
 /* Quantizes a float into a range's bit width and writes the code into the packed bit words at an address. A value outside
  * the range, or a range of no size, takes the nearest code. */
-void Polytrak2_WriteQuantizedFloatAtAddress(uintptr_t bitAddress, Polytrak2QuantizationRange range, f32 sourceValue) {
+void Polytrak2_WriteQuantizedFloatAtAddress(uint64_t bitAddress, Polytrak2QuantizationRange range, f32 sourceValue) {
     const f32 limit = code_limit(range.value);
     const f32 scaled = (sourceValue - range.start) / range.delta * limit + 0.5f;
     u32 code = 0U;
@@ -46,7 +46,7 @@ void Polytrak2_WriteQuantizedFloatAtAddress(uintptr_t bitAddress, Polytrak2Quant
     Polytrak2_WriteBitsAtAddress(bitAddress, range.value, code);
 }
 
-f32 Polytrak2_ReadQuantizedFloatAndAdvance(uintptr_t *stream, Polytrak2QuantizationRange range) {
+f32 Polytrak2_ReadQuantizedFloatAndAdvance(uint64_t *stream, Polytrak2QuantizationRange range) {
     const f32 result = Polytrak2_ReadQuantizedFloatAtAddress(*stream, range);
 
     *stream += range.value;
@@ -54,7 +54,7 @@ f32 Polytrak2_ReadQuantizedFloatAndAdvance(uintptr_t *stream, Polytrak2Quantizat
 }
 
 /** Initialize a packed array and its decoding range. */
-void Polytrak2_InitializeQuantizedArray(void *decodeArray, uintptr_t baseBitAddress, Polytrak2QuantizationRange valueRange, int elementCount) {
+void Polytrak2_InitializeQuantizedArray(void *decodeArray, uint64_t baseBitAddress, Polytrak2QuantizationRange valueRange, int elementCount) {
     DecodeArray *array = decodeArray;
     array->base = baseBitAddress;
     array->range = valueRange;
@@ -63,11 +63,11 @@ void Polytrak2_InitializeQuantizedArray(void *decodeArray, uintptr_t baseBitAddr
 
 f32 Polytrak2_GetQuantizedArrayElement(DecodeArray *packedArray, s32 elementIndex) {
     return Polytrak2_ReadQuantizedFloatAtAddress(
-        packedArray->base + ((uintptr_t)packedArray->range.value * (uintptr_t)elementIndex), packedArray->range);
+        packedArray->base + ((uint64_t)packedArray->range.value * (uint64_t)elementIndex), packedArray->range);
 }
 
 /** Initialize a packed array and its decoding range. */
-void Polytrak2_InitializeUnsignedArray(void *decodeArray, uintptr_t baseBitAddress, Polytrak2QuantizationRange valueRange, int elementCount) {
+void Polytrak2_InitializeUnsignedArray(void *decodeArray, uint64_t baseBitAddress, Polytrak2QuantizationRange valueRange, int elementCount) {
     DecodeArray *array = decodeArray;
     array->base = baseBitAddress;
     array->range = valueRange;
@@ -77,11 +77,11 @@ void Polytrak2_InitializeUnsignedArray(void *decodeArray, uintptr_t baseBitAddre
 int Polytrak2_GetUnsignedArrayElement(BitFieldSource *packedArray, int elementIndex) {
     const unsigned int width = packedArray->width;
 
-    return Polytrak2_ReadBitsAtAddress(packedArray->base + ((uintptr_t)width * (uintptr_t)elementIndex), width);
+    return Polytrak2_ReadBitsAtAddress(packedArray->base + ((uint64_t)width * (uint64_t)elementIndex), width);
 }
 
 /** Initialize a packed array and its decoding range. */
-void Polytrak2_InitializeHighBitsSetArray(void *decodeArray, uintptr_t baseBitAddress, Polytrak2QuantizationRange valueRange, int elementCount) {
+void Polytrak2_InitializeHighBitsSetArray(void *decodeArray, uint64_t baseBitAddress, Polytrak2QuantizationRange valueRange, int elementCount) {
     DecodeArray *array = decodeArray;
     array->base = baseBitAddress;
     array->range = valueRange;

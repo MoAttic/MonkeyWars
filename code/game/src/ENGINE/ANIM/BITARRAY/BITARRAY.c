@@ -46,10 +46,10 @@ extern void Polytrak2_DecodeCubicSegment(Curve *compressedCurve);
 
 extern f32 g_motionQuantizationRangeAndUnit[2];
 
-void Bitarray_ExpandCurveSamples(uintptr_t *stream, f32 *out, s32 frames)
+void Bitarray_ExpandCurveSamples(uint64_t *stream, f32 *out, s32 frames)
 {
     TrackBitarrayExpandCurveSamples track;
-    uintptr_t cursor;
+    uint64_t cursor;
     s32 i;
 
     cursor = *stream;
@@ -58,11 +58,11 @@ void Bitarray_ExpandCurveSamples(uintptr_t *stream, f32 *out, s32 frames)
         *out = Polytrak2_SampleAnimationCurve(&track, (f32)i, 0, 0);
         out += 4;
     }
-    cursor += (uintptr_t)track.stride * (uintptr_t)(track.keys * 4 + 6);
+    cursor += (uint64_t)track.stride * (uint64_t)(track.keys * 4 + 6);
     *stream = cursor;
 }
 
-void Bitarray_ReadStridedFloatSamples(uintptr_t *bitCursor, float *sampleRecords, s32 sampleCount)
+void Bitarray_ReadStridedFloatSamples(uint64_t *bitCursor, float *sampleRecords, s32 sampleCount)
 {
     s32 sample;
 
@@ -129,7 +129,7 @@ Polytrak2_DecodeTrackSections
 }
 
 /** Return the segment bit address of a curve stream. */
-uintptr_t Bitarray_GetCurveBitAddress(char *object) {
+uint64_t Bitarray_GetCurveBitAddress(char *object) {
     Stream *stream = (void *)object;
     return stream->segmentBitAddress;
 }
@@ -137,7 +137,7 @@ uintptr_t Bitarray_GetCurveBitAddress(char *object) {
 /* Decodes the segment of a curve that holds a sample. A sample past the last segment selects the last one, so a short or
  * damaged stream is never walked past its end. */
 void Bitarray_SeekCurveSegment(Stream *compressedCurve, u32 sampleIndex) {
-    const uintptr_t stride = (uintptr_t)(u32)compressedCurve->coefficientBitWidth * 4U + 6U;
+    const uint64_t stride = (uint64_t)(u32)compressedCurve->coefficientBitWidth * 4U + 6U;
     u32 start = compressedCurve->segmentStartSample;
     u32 count = compressedCurve->segmentSampleCount;
     s32 index = compressedCurve->segmentIndex;
@@ -153,7 +153,7 @@ void Bitarray_SeekCurveSegment(Stream *compressedCurve, u32 sampleIndex) {
     while (sampleIndex >= start + count && index + 1 < compressedCurve->segmentCount) {
         index++;
         start += count;
-        count = (u32)Polytrak2_ReadBitsAtAddress(compressedCurve->segmentBitAddress + (uintptr_t)index * stride, 6);
+        count = (u32)Polytrak2_ReadBitsAtAddress(compressedCurve->segmentBitAddress + (uint64_t)index * stride, 6);
     }
     if (index != compressedCurve->segmentIndex) {
         compressedCurve->segmentStartSample = start;

@@ -16,7 +16,7 @@ struct PackedCurveSegment {
     s32 valueBitWidth;
     f32 baseValue;
     f32 valueRange;
-    uintptr_t bitStreamAddress;
+    uint64_t bitStreamAddress;
     f32 constantCoefficient;
     f32 linearCoefficient;
     f32 quadraticCoefficient;
@@ -31,7 +31,7 @@ struct ScalarSampleDecodeState {
     f32 base;
     f32 range;
     s32 unused;
-    uintptr_t stream;
+    uint64_t stream;
     s32 first_bits;
     s32 second_bits;
 };
@@ -46,7 +46,7 @@ struct Curve {
     s32 valueBitWidth;
     f32 baseValue;
     f32 valueRange;
-    uintptr_t bitStreamAddress;
+    uint64_t bitStreamAddress;
     f32 constantCoefficient;
     f32 linearCoefficient;
     f32 quadraticCoefficient;

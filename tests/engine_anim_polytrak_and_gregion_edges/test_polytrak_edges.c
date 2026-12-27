@@ -12,19 +12,19 @@
 #include "SYSTEM/POLYTRAK2_DECODESCALARSAMPLES_DATA.H"
 #include "test_check.h"
 
-extern uintptr_t Polytrak2_ByteAddressToBitAddress(const void *address);
-extern void *Polytrak2_BitAddressToByteAddress(uintptr_t value);
-extern void *Polytrak2_BitAddressToWordAddress(uintptr_t value);
-extern void Polytrak2_WriteBitsAndAdvance(uintptr_t *cursor, u32 width, u32 value);
-extern u32 Polytrak2_ReadBitsAndAdvance(uintptr_t *stream, u32 width);
-extern int Polytrak2_ReadBitsAtAddress(uintptr_t address, unsigned int width);
+extern uint64_t Polytrak2_ByteAddressToBitAddress(const void *address);
+extern void *Polytrak2_BitAddressToByteAddress(uint64_t value);
+extern void *Polytrak2_BitAddressToWordAddress(uint64_t value);
+extern void Polytrak2_WriteBitsAndAdvance(uint64_t *cursor, u32 width, u32 value);
+extern u32 Polytrak2_ReadBitsAndAdvance(uint64_t *stream, u32 width);
+extern int Polytrak2_ReadBitsAtAddress(uint64_t address, unsigned int width);
 extern float Polytrak2_UnpackUnitValue(float value, int bits);
 extern f32 Polytrak2_ScaleToRange(f32 value, f32 lower, f32 upper);
-extern void Polytrak2_WriteQuantizedFloatAndAdvance(uintptr_t *stream,
+extern void Polytrak2_WriteQuantizedFloatAndAdvance(uint64_t *stream,
                                                     Polytrak2QuantizationRange range, f32 value);
-extern f32 Polytrak2_ReadQuantizedFloatAndAdvance(uintptr_t *stream,
+extern f32 Polytrak2_ReadQuantizedFloatAndAdvance(uint64_t *stream,
                                                   Polytrak2QuantizationRange range);
-extern void Polytrak2_DecodeScalarSamples(uintptr_t *stream, float *samples, s32 count);
+extern void Polytrak2_DecodeScalarSamples(uint64_t *stream, float *samples, s32 count);
 extern s32 Polytrak2_ExpandAnimationTracks(const void *source, void *buffer, s32 tracks,
                                            s32 channels, s32 radius, s32 encoding);
 extern void Polytrak2_SampleVectorTrack(struct Anim *anim, s32 index, f32 time, CVector3 *out);
@@ -35,7 +35,7 @@ extern s32 g_motionTrackDecodeTranslation, g_motionTrackSourceFrameCount,
 
 static u32 words[4096];
 
-static uintptr_t bits_of(const void *at) {
+static uint64_t bits_of(const void *at) {
     return Polytrak2_ByteAddressToBitAddress(at);
 }
 
@@ -48,7 +48,7 @@ static void test_bit_fields(void) {
         for (u32 offset = 0; offset < 32; offset++) {
             const u32 mask = width < 32 ? (1u << width) - 1u : UINT32_MAX;
             memset(words, 0, 16);
-            uintptr_t cursor = bits_of(words) + offset;
+            uint64_t cursor = bits_of(words) + offset;
             Polytrak2_WriteBitsAndAdvance(&cursor, width, 0xDEADBEEFu);
             Test_Check(cursor == bits_of(words) + offset + width, "a write advances by its width");
             Test_Check((u32)Polytrak2_ReadBitsAtAddress(bits_of(words) + offset, width) ==
@@ -72,7 +72,7 @@ static void test_bit_fields(void) {
 static void test_arrays_and_ranges(void) {
     const Polytrak2QuantizationRange range = {11, -37.0f, 1337.0f};
     memset(words, 0, sizeof words);
-    uintptr_t cursor = bits_of(words);
+    uint64_t cursor = bits_of(words);
     for (int i = 0; i < 984; i++) {
         Polytrak2_WriteQuantizedFloatAndAdvance(&cursor, range, -37.0f + (float)(i % 2) * 1337.0f);
     }
@@ -109,7 +109,7 @@ typedef struct {
     int count;
 } Track;
 
-static void put_track(uintptr_t *cursor, Track track) {
+static void put_track(uint64_t *cursor, Track track) {
     const float low = track.low, high = track.high;
     const u32 width = track.width;
     const int count = track.count;
@@ -130,9 +130,9 @@ static void test_scalar_samples(void) {
     g_motionTrackDecodeTranslation = 1;
     for (size_t w = 0; w < 4; w++) {
         memset(words, 0, sizeof words);
-        uintptr_t cursor = bits_of(words);
+        uint64_t cursor = bits_of(words);
         put_track(&cursor, (Track){-419.0f, 1999.0f, widths[w], 37});
-        const uintptr_t end = cursor;
+        const uint64_t end = cursor;
         cursor = bits_of(words);
         Polytrak2_DecodeScalarSamples(&cursor, samples, 37);
         Test_Check(cursor == end, "a scalar track is consumed exactly");
@@ -141,7 +141,7 @@ static void test_scalar_samples(void) {
     }
     samples[0] = 12.0f;
     for (s32 count = -1; count <= 0; count++) {
-        uintptr_t cursor = bits_of(words);
+        uint64_t cursor = bits_of(words);
         Polytrak2_DecodeScalarSamples(&cursor, samples, count);
         Test_Check(cursor == bits_of(words) + 70u && samples[0] == 12.0f,
                    "no count writes no sample");
@@ -168,7 +168,7 @@ static void test_expander(void) {
 
     const s32 radii[] = {0, 1, 18, 37};
     for (size_t r = 0; r < 4; r++) {
-        uintptr_t cursor = bits_of(source);
+        uint64_t cursor = bits_of(source);
         memset(source, 0, sizeof source);
         for (int channel = 0; channel < 4; channel++) {
             Polytrak2_WriteBitsAndAdvance(&cursor, 31, 0);
@@ -290,14 +290,14 @@ static void test_track_sampling(void) {
 
 /* A curve of one segment covering 63 samples, evaluated across it. */
 static void test_curve(void) {
-    extern void Polytrak2_InitializePackedCurve(void *curve, uintptr_t *stream);
+    extern void Polytrak2_InitializePackedCurve(void *curve, uint64_t *stream);
     extern float Polytrak2_EvaluateAnimationCurve(Stream * stream, float time);
     static union {
         Stream stream;
         uint64_t room[32];
     } curve;
     memset(words, 0, sizeof words);
-    uintptr_t cursor = bits_of(words);
+    uint64_t cursor = bits_of(words);
     float low = -777.0f;
     float high = 419.0f;
     u32 low_bits, high_bits;

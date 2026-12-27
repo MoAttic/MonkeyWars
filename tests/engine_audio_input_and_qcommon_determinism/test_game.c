@@ -16,9 +16,9 @@ extern void Graphu64_CrossVectors(CVector3 *, CVector3 *, CVector3 *);
 extern void Graphu64_NormalizeVec3(f32 *);
 extern void Graphu64_TransformPoint(void *, void *, void *);
 extern f32 CCollision_DistanceToSegment(CVector3 *, CVector3 *, CVector3 *);
-extern uintptr_t Polytrak2_ByteAddressToBitAddress(const void *);
-extern void Polytrak2_WriteBitsAndAdvance(uintptr_t *, u32, u32);
-extern u32 Polytrak2_ReadBitsAndAdvance(uintptr_t *, u32);
+extern uint64_t Polytrak2_ByteAddressToBitAddress(const void *);
+extern void Polytrak2_WriteBitsAndAdvance(uint64_t *, u32, u32);
+extern u32 Polytrak2_ReadBitsAndAdvance(uint64_t *, u32);
 extern float Polytrak2_UnpackUnitValue(float, int);
 extern f32 Polytrak2_ScaleToRange(f32, f32, f32);
 extern s32 Bitarray_GetQuantizationBitCount(f32);
@@ -45,12 +45,12 @@ static void animation_scenario(Det *det, int poison, uint32_t index) {
     static u32 packed[1024];
     memset(packed, poison, sizeof packed);
     uint32_t state = 47u;
-    uintptr_t write = Polytrak2_ByteAddressToBitAddress(packed);
+    uint64_t write = Polytrak2_ByteAddressToBitAddress(packed);
     for (s32 i = 0; i < count; ++i) {
         const u32 width = 1u + (u32)i % 31u;
         Polytrak2_WriteBitsAndAdvance(&write, width, det_next(&state) & ((1u << width) - 1u));
     }
-    uintptr_t read = Polytrak2_ByteAddressToBitAddress(packed);
+    uint64_t read = Polytrak2_ByteAddressToBitAddress(packed);
     for (s32 i = 0; i < count; ++i) {
         const u32 width = 1u + (u32)i % 31u;
         const u32 value = Polytrak2_ReadBitsAndAdvance(&read, width);

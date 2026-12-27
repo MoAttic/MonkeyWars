@@ -442,8 +442,8 @@ static void test_cull_side(void) {
     const R_ModelHandle model = R_ModelRegister(&f.model);
     Test_Check(model != R_MODEL_INVALID, "the model of the cull test registers");
     const R_ModelState s = plain_state(0);
-    for (int row = 0; row < 4; ++row) {
-        const bool flipped_view = (row & 1) != 0, flipped_model = (row & 2) != 0;
+    for (uint32_t row = 0; row < 4; ++row) {
+        const bool flipped_view = row % 2u != 0, flipped_model = row / 2u != 0;
         /* A right handed lens from 1 to 100 that looks down -z, turned about the y axis and stood off by 9. */
         const float near_z = 1.0f, far_z = 100.0f, c = 0.8f, n = 0.6f;
         const float lens[16] = {[0] = flipped_view ? -1.5f : 1.5f, [5] = 2.0f, [10] = (far_z + near_z) / (near_z - far_z),

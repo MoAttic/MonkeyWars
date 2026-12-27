@@ -587,26 +587,31 @@ static MoTechQuat smallest_turn(const MoTechSceneVertex *vertices, size_t count)
     return best.rotation;
 }
 
-/* Finds the box of a part and takes its vertices into the space of it. */
-static GibBox box_part(MoTechSceneVertex *vertices, size_t count) {
-    if (count == 0) {
-        return (GibBox){0};
+GibBox Gib_BoxAround(const MoTechSceneVertex *vertices, size_t count) {
+    if (vertices == nullptr || count == 0) {
+        return (GibBox){.rotation = motech_quat_identity()};
     }
     const MoTechQuat turn = smallest_turn(vertices, count);
     const MoTechQuat back = motech_quat_inverse(turn);
     MoTechVec3 low = {INFINITY, INFINITY, INFINITY}, high = {-INFINITY, -INFINITY, -INFINITY};
     for (size_t i = 0; i < count; i++) {
         const MoTechVec3 p = motech_quat_rotate(back, vertices[i].position);
-        vertices[i].position = p;
-        vertices[i].normal = motech_quat_rotate(back, vertices[i].normal);
         low = motech_vec3(fminf(low.x, p.x), fminf(low.y, p.y), fminf(low.z, p.z));
         high = motech_vec3(fmaxf(high.x, p.x), fmaxf(high.y, p.y), fmaxf(high.z, p.z));
     }
     const MoTechVec3 middle = motech_vec3_scale(motech_vec3_add(low, high), 0.5f);
-    for (size_t i = 0; i < count; i++) {
-        vertices[i].position = motech_vec3_sub(vertices[i].position, middle);
-    }
     return (GibBox){motech_quat_rotate(turn, middle), motech_vec3_scale(motech_vec3_sub(high, low), 0.5f), turn, true};
+}
+
+/* Finds the box of a part and takes its vertices into the space of it. */
+static GibBox box_part(MoTechSceneVertex *vertices, size_t count) {
+    const GibBox box = Gib_BoxAround(vertices, count);
+    const MoTechQuat back = motech_quat_inverse(box.rotation);
+    for (size_t i = 0; i < count; i++) {
+        vertices[i].position = motech_quat_rotate(back, motech_vec3_sub(vertices[i].position, box.center));
+        vertices[i].normal = motech_quat_rotate(back, vertices[i].normal);
+    }
+    return box;
 }
 
 static void write_part(const GibMesh *mesh, const size_t sides[GIB_PARTS], const size_t drawn[GIB_PARTS], Sink *sink) {

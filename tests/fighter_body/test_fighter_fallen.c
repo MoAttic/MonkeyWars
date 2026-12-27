@@ -49,6 +49,7 @@ enum { SKIN_MOST = 256, HIDDEN_MODE = 0x30 };
 static MoTechVec3 s_skin[GIB_PARTS * 16][SKIN_MOST];
 static uint32_t s_skin_count[GIB_PARTS * 16];
 static float s_part_lowest, s_part_highest;
+static float s_body_lowest; /* of the skin of the whole body drawn last, in metres */
 
 /* The table of the model as the pack holds it: the stride, the count, then the bones. */
 static struct {
@@ -118,29 +119,39 @@ bool Geometry_ModelHeld(uint32_t key) {
         return s_part_held[key - (GEOMETRY_PACK_KEY + 0x200000u)];
     return key == MODEL_KEY && s_model_held;
 }
+/* The skin of each bone: a block around its place, half as large as it shows. */
+typedef struct Block {
+    float bottom, top, thick;
+} Block;
+static const Block BLOCKS[BONES] = {{0, 15, 8}, {0, 30, 9}, {-40, 0, 5}};
+static Block s_blocks[BONES];
+
 /* The model of the three bones: one block on each, so the hip is the torso, the chest the head and the leg a leg. The hip also
  * has a flag that hangs far below it and that no draw of this fighter shows. */
 const Pack_Model *Geometry_ModelPack(uint32_t key) {
-    enum { PIECES = BONES + 1 };
-    static R_Vertex vertices[PIECES * 4];
-    static uint16_t indices[PIECES * 12];
+    enum { PIECES = BONES + 1, CORNERS = 8, SIDES = 36 };
+    static R_Vertex vertices[PIECES * CORNERS];
+    static uint16_t indices[PIECES * SIDES];
     static Pack_ModelPart parts[PIECES];
     static R_MaterialDef material;
     static Pack_Model model = {.vertices = vertices, .indices = indices, .parts = parts, .materials = &material,
-                               .vertex_count = PIECES * 4, .index_count = PIECES * 12, .part_count = PIECES,
+                               .vertex_count = PIECES * CORNERS, .index_count = PIECES * SIDES, .part_count = PIECES,
                                .material_count = 1, .bone_count = BONES};
-    static const uint16_t faces[12] = {0, 2, 1, 0, 1, 3, 0, 3, 2, 1, 2, 3};
-    static const float corners[4][3] = {{-4, -4, -4}, {4, -4, -4}, {0, 4, -4}, {0, 0, 4}};
-    static const float heights[PIECES] = {0, 20, -40, -90};
+    static const uint16_t faces[SIDES] = {0, 4, 6, 0, 6, 2, 1, 3, 7, 1, 7, 5, 0, 1, 5, 0, 5, 4,
+                                          2, 6, 7, 2, 7, 3, 0, 2, 3, 0, 3, 1, 4, 5, 7, 4, 7, 6};
+    static const Block flag = {-94, -86, 4};
     Test_Check(key == MODEL_KEY, "the parts are cut from the model it died in");
     for (uint32_t b = 0; b < PIECES; b++) {
-        for (uint32_t v = 0; v < 4; v++) {
-            memcpy(vertices[b * 4 + v].position, corners[v], sizeof corners[v]);
-            vertices[b * 4 + v].position[1] += heights[b];
+        const Block block = b < BONES ? s_blocks[b] : flag;
+        for (uint32_t v = 0; v < CORNERS; v++) {
+            float *at = vertices[b * CORNERS + v].position;
+            at[0] = (v & 1u) ? block.thick : -block.thick;
+            at[1] = (v & 2u) ? block.top : block.bottom;
+            at[2] = (v & 4u) ? block.thick : -block.thick;
         }
-        for (uint32_t i = 0; i < 12; i++)
-            indices[b * 12 + i] = (uint16_t)(b * 4 + faces[i]);
-        parts[b] = (Pack_ModelPart){.first_index = b * 12, .index_count = 12, .bone = b % BONES,
+        for (uint32_t i = 0; i < SIDES; i++)
+            indices[b * SIDES + i] = (uint16_t)(b * CORNERS + faces[i]);
+        parts[b] = (Pack_ModelPart){.first_index = b * SIDES, .index_count = SIDES, .bone = b % BONES,
                                     .mode = b < BONES ? 0 : HIDDEN_MODE};
     }
     return &model;
@@ -256,6 +267,15 @@ void Geometry_DrawFallenParts(void **resource, const struct Shared_PlayerSetting
     Test_Check(*(const uint32_t *)*resource == MODEL_KEY, "a body is drawn with the model it died in");
     Test_Check(fabsf(m[0] * m[0] + m[1] * m[1] + m[2] * m[2] - s_size * s_size) < 0.01f, "at the size it had");
     s_hips[s_drawn++] = motech_vec3(m[12] / 100, m[13] / 100, m[14] / 100);
+    const Pack_Model *model = Geometry_ModelPack(MODEL_KEY);
+    s_body_lowest = INFINITY;
+    for (uint32_t p = 0; p < BONES; p++) { /* the last part is a flag that does not show */
+        const float *own = &m[(size_t)model->parts[p].bone * 16];
+        for (uint32_t i = 0; i < model->parts[p].index_count; i++) {
+            const float *v = model->vertices[model->indices[model->parts[p].first_index + i]].position;
+            s_body_lowest = fminf(s_body_lowest, (own[1] * v[0] + own[5] * v[1] + own[9] * v[2] + own[13]) / 100);
+        }
+    }
 }
 
 /* The contact shadows the last pass asked for. */
@@ -287,13 +307,21 @@ static void step(int frames) {
         Fighter_FallenStep();
 }
 
-/* A bone of the model: a box around its place, half as large as it shows, as the model is drawn at twice its size. */
-static void make_bone(int i, int parent, float bottom, float top, float thick) {
+/* A bone of the model with its hit box. Its skin fills the box at first, and the model is drawn at twice its size. */
+static void make_bone(int i, int parent, float share) {
+    const float bottom = BLOCKS[i].bottom * share, top = BLOCKS[i].top * share, thick = BLOCKS[i].thick * share;
     ModelBoneRecord *bone = &s_table.bones[i];
     BoxContactTransform *part = (BoxContactTransform *)bone;
     for (unsigned c = 0; c < 8; c++)
         part->corners[c] = (CVector3){(c & 1u) ? thick : -thick, (c & 2u) ? top : bottom, (c & 4u) ? thick : -thick};
     bone->parent = (s8)parent;
+    s_blocks[i] = BLOCKS[i];
+}
+
+static void make_model(float share) {
+    make_bone(0, -1, share);
+    make_bone(1, 0, share);
+    make_bone(2, 0, share);
 }
 
 static void stand(int i, float x, float z) {
@@ -567,6 +595,28 @@ static void check_grounded(void) {
     }
 }
 
+/* A whole body lies with its drawn skin on the floor, up to the 2 cm the engine lets it sink, whether the hit boxes of its
+ * model hold that skin or are far smaller. */
+static void check_skin_lies(void) {
+    static const float shares[] = {1.0f, 0.1f};
+    for (size_t s = 0; s < sizeof shares / sizeof shares[0]; s++) {
+        for (int way = 0; way < 4; way++) {
+            make_model(shares[s]);
+            begin();
+            const float angle = 1.5707963f * (float)way + 0.4f;
+            const Shared_Particle bullet = shot_of(1009, (CVector3){5000 * cosf(angle), 0, 5000 * sinf(angle)});
+            const FighterHit hit = {(const LevelActor *)&bullet, {0, 130, 0}, 20, 0, false};
+            kill(0, &hit);
+            step(450);
+            (void)draw();
+            (void)printf("hit boxes at %.1f of their size, thrown to %.1f rad: the lowest skin lies %.1f mm over the floor\n",
+                         (double)shares[s], (double)angle, (double)s_body_lowest * 1000);
+            Test_Check(s_drawn == 1 && s_body_lowest > -0.025f && s_body_lowest < 0.05f, "the skin of a body lies on the floor");
+        }
+    }
+    make_model(1);
+}
+
 /* The death animation shows before the body falls: a shot moves it and it still stands for the hold. Two seconds later it is
  * down. */
 static void check_reads(void) {
@@ -637,9 +687,9 @@ static void check_oversized(void) {
     s_size = 2;
 
     begin();
-    make_bone(2, 0, 600, 640, 5);
-    falls_oversized("a model with a box far from its joint leaves a body");
-    make_bone(2, 0, -40, 0, 5);
+    s_blocks[2] = (Block){600, 640, 5};
+    falls_oversized("a model with skin far from its joint leaves a body");
+    make_model(1);
 }
 
 /* More die than the world holds. The oldest body makes room, and nothing stops. */
@@ -661,9 +711,7 @@ int main(void) {
     Test_Check(motech_jolt_create(&jolt) == MOTECH_OK, "the physics plugin");
     Fighter_FallenBind(motech_jolt_api(jolt));
     s_table.head = (BoxContactPartTable){sizeof(ModelBoneRecord), BONES};
-    make_bone(0, -1, 0, 15, 8);
-    make_bone(1, 0, 0, 30, 9);
-    make_bone(2, 0, -40, 0, 5);
+    make_model(1);
     check_swings();
     check_shots();
     check_blast_kill();
@@ -671,6 +719,7 @@ int main(void) {
     check_none();
     check_gibs();
     check_grounded();
+    check_skin_lies();
     check_reads();
     check_living();
     check_oversized();

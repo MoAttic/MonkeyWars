@@ -70,6 +70,9 @@ typedef struct GibBox {
     bool drawn; /* it has a triangle */
 } GibBox;
 
+/* The smallest box found around the places of some vertices, in the space they are in. None gives a box that is not drawn. */
+GibBox Gib_BoxAround(const MoTechSceneVertex *vertices, size_t count);
+
 /* The vertices of a part are in the space of its box, so a body with the place and turn of the box carries it. */
 typedef struct GibPart {
     uint32_t first_triangle, triangle_count;

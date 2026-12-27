@@ -2,8 +2,8 @@
 /**
  * @module The bodies of the dead: when one starts, what throws it, how long it lies and how it is drawn.
  *
- * A pack character falls with the ragdoll of its pack. A base character has none, so its ragdoll is made as it dies: the hit
- * boxes of its cartridge model are the bones, and its own death animation pulls them.
+ * A pack character falls with the ragdoll of its pack. A base character has none, so its ragdoll is made as it dies: each
+ * bone of its cartridge model is the box around the skin it shows, and its own death animation pulls them.
  *
  * g_gibs at HIGH or EXTREME splits a fighter that is blown up or killed far past death into six parts instead: each is a
  * model of its own, cut from the one it showed, and flies as a box in the same world.
@@ -96,7 +96,7 @@ static constexpr float BLAST_SPREAD = 1.5f;   /* metres a body reaches around it
 static constexpr float QUIET_SECONDS = 0.3f;  /* a swing strikes in several frames and throws once */
 static constexpr float SHOT_WHOLE = 0.35f;    /* the share of a shot that moves a whole body */
 static constexpr float BLAST_SHOT = 0.25f;    /* a rocket pushes as it hits, its blast does the rest */
-/* The bones of a base character. A box of its model is wider than the limb in it. */
+/* The bones of a base character. */
 static constexpr float BASE_LEAST = 0.03f; /* metres from the middle to a side */
 /* Metres from the middle to a side, and from the joint to the middle. The physics starts no ragdoll with a longer side or a
  * joint much farther out, and the box of a grown fighter gets there. */
@@ -371,23 +371,64 @@ static const BoxContactTransform *part_of(const BoxContactPartTable *table, uint
     return (const BoxContactTransform *)((const uint8_t *)(table + 1) + (size_t)i * (size_t)table->stride);
 }
 
-/* The box around a bone in the space of its place, and how heavy it is before the fighter is weighed. */
-static float base_box(Base *base, uint32_t i, const BoxContactTransform *part) {
+/* Which parts of a model the dead fighter shows. The caller frees it. */
+static bool *shown_parts(const Shared_PlayerSettingsRecord *record, const Pack_Model *model) {
+    bool *shown = calloc(model->part_count, sizeof *shown);
+    if (shown == NULL)
+        G_Fatal("Fighter: no memory for the %u parts of a model", model->part_count);
+    for (uint32_t i = 0; i < model->part_count; ++i)
+        shown[i] = Geometry_FallenPartShows(record, model->parts[i].mode);
+    return shown;
+}
+
+/* The skin that a base character shows: the bone of each vertex, and room for the vertices of one bone. */
+typedef struct Skin {
+    const Pack_Model *model;
+    uint32_t *owners; /* BONES for a vertex that no shown part uses */
+    MoTechSceneVertex *places;
+} Skin;
+
+static Skin skin_of(const Shared_PlayerSettingsRecord *record, const Pack_Model *model, uint32_t bones) {
+    const Skin skin = {.model = model,
+                       .owners = malloc(model->vertex_count * sizeof *skin.owners),
+                       .places = calloc(model->vertex_count, sizeof *skin.places)};
+    if (skin.owners == NULL || skin.places == NULL)
+        G_Fatal("Fighter: no memory for the skin of a body");
+    for (uint32_t v = 0; v < model->vertex_count; ++v)
+        skin.owners[v] = BONES;
+    bool *shown = shown_parts(record, model);
+    for (uint32_t p = 0; p < model->part_count; ++p) {
+        const Pack_ModelPart *part = &model->parts[p];
+        for (uint32_t i = 0; shown[p] && i < part->index_count; ++i) {
+            const uint16_t v = model->indices[part->first_index + i];
+            const uint32_t bone = model->vertex_bones != NULL ? model->vertex_bones[v] : part->bone;
+            if (bone >= bones)
+                G_Fatal("Fighter: a model of %u bones has skin on bone %u", bones, bone);
+            skin.owners[v] = bone;
+        }
+    }
+    free(shown);
+    return skin;
+}
+
+/* The box around the skin of a bone in the space of its place, and how heavy it is before the fighter is weighed. A bone
+ * without skin is a small box at its joint. */
+static float base_box(Base *base, uint32_t i, const Skin *skin) {
     Pack_DollBone *bone = &base->bones[i];
     const float *s = base->shape[i];
-    MoTechVec3 low = {INFINITY, INFINITY, INFINITY}, high = {-INFINITY, -INFINITY, -INFINITY};
-    for (int c = 0; c < 8; ++c) {
-        const CVector3 p = part->corners[c];
-        const MoTechVec3 at = {(s[0] * p.x + s[3] * p.y + s[6] * p.z) / UNITS, (s[1] * p.x + s[4] * p.y + s[7] * p.z) / UNITS,
-                               (s[2] * p.x + s[5] * p.y + s[8] * p.z) / UNITS};
-        low = motech_vec3(fminf(low.x, at.x), fminf(low.y, at.y), fminf(low.z, at.z));
-        high = motech_vec3(fmaxf(high.x, at.x), fmaxf(high.y, at.y), fmaxf(high.z, at.z));
+    size_t count = 0;
+    for (uint32_t v = 0; v < skin->model->vertex_count; ++v) {
+        if (skin->owners[v] != i)
+            continue;
+        const float *p = skin->model->vertices[v].position;
+        skin->places[count++].position = motech_vec3((s[0] * p[0] + s[3] * p[1] + s[6] * p[2]) / UNITS,
+                                                     (s[1] * p[0] + s[4] * p[1] + s[7] * p[2]) / UNITS,
+                                                     (s[2] * p[0] + s[5] * p[1] + s[8] * p[2]) / UNITS);
     }
-    const MoTechVec3 middle = motech_vec3_scale(motech_vec3_add(low, high), 0.5f);
-    const MoTechVec3 side = motech_vec3_scale(motech_vec3_sub(high, low), 0.5f);
-    bone->box = (MoTechPose){limited(middle, BASE_MOST), motech_quat_identity()};
-    bone->half = motech_vec3(fminf(fmaxf(side.x, BASE_LEAST), BASE_MOST), fminf(fmaxf(side.y, BASE_LEAST), BASE_MOST),
-                             fminf(fmaxf(side.z, BASE_LEAST), BASE_MOST));
+    const GibBox box = Gib_BoxAround(skin->places, count);
+    bone->box = (MoTechPose){limited(box.center, BASE_MOST), box.rotation};
+    bone->half = motech_vec3(fminf(fmaxf(box.half.x, BASE_LEAST), BASE_MOST), fminf(fmaxf(box.half.y, BASE_LEAST), BASE_MOST),
+                             fminf(fmaxf(box.half.z, BASE_LEAST), BASE_MOST));
     /* the joint twists around the line from the joint to the middle of the limb */
     bone->end = motech_vec3_length(bone->box.position) > BASE_LEAST ? bone->box.position : motech_vec3(0.0f, 1.0f, 0.0f);
     return bone->half.x * bone->half.y * bone->half.z;
@@ -421,15 +462,14 @@ static void base_weigh(Base *base, const float *sizes, float whole) {
         base->bones[i].mass = fmaxf(mass * sizes[i] / whole, BASE_LIGHTEST);
 }
 
-static Base *make_base(const BoxContactPartTable *table, const Record *records) {
+static Base *make_base(const BoxContactPartTable *table, const Record *records, const Skin *skin) {
     Base *base = calloc(1, sizeof *base);
     if (base == NULL)
         G_Fatal("Fighter: no memory for a body");
     float sizes[BONES], whole = 0.0f;
     const uint32_t count = (uint32_t)table->count;
     for (uint32_t i = 0; i < count; ++i) {
-        const BoxContactTransform *part = part_of(table, i);
-        const s8 above = ((const ModelBoneRecord *)part)->parent;
+        const s8 above = ((const ModelBoneRecord *)part_of(table, i))->parent;
         /* The game poses a bone whose parent does not come before it from the root, so it hangs on the first bone here. */
         int32_t parent = -1;
         if (i != 0)
@@ -446,7 +486,7 @@ static Base *make_base(const BoxContactPartTable *table, const Record *records) 
                                          .twist_min = -BASE_TWIST,
                                          .twist_max = BASE_TWIST,
                                          .strength = 1.0f};
-        sizes[i] = base_box(base, i, part);
+        sizes[i] = base_box(base, i, skin);
         whole += sizes[i];
     }
     base->source = (Pack_Fighter){.joints = base->joints, .joint_count = count, .bind = base->bind, .bones = base->bones,
@@ -680,7 +720,10 @@ static bool dress_fallen(Fallen *fallen, SharedPlayer *player, CVector3 before) 
     const Record *records = records_of(player);
     if (table == NULL || records == NULL)
         return false;
-    fallen->base = make_base(table, records);
+    const Skin skin = skin_of(player->record, Geometry_ModelPack(fallen->key), (uint32_t)table->count);
+    fallen->base = make_base(table, records, &skin);
+    free(skin.owners);
+    free(skin.places);
     const MoTechVec3 moved = motech_vec3_sub(metres(player->actor.position0), metres(before));
     for (int32_t i = 0; i < table->count; ++i)
         previous[i] = (MoTechPose){motech_vec3_sub(fallen->base->bind[i].position, moved), fallen->base->bind[i].rotation};
@@ -837,11 +880,7 @@ static void cut_fighter(const Fallen *shape, SharedPlayer *player, const float c
     }
     const float yaw = player->actor.yaw + HALF_TURN;
     const Pack_Model *model = Geometry_ModelPack(shape->key);
-    bool *drawn = calloc(model->part_count, sizeof *drawn);
-    if (drawn == NULL)
-        G_Fatal("Fighter: no memory for the %u parts of a model", model->part_count);
-    for (uint32_t i = 0; i < model->part_count; ++i)
-        drawn[i] = Geometry_FallenPartShows(player->record, model->parts[i].mode);
+    bool *drawn = shown_parts(player->record, model);
     GibSource source = {.model = model,
                         .drawn = drawn,
                         .posed = (const float (*)[16])posed,

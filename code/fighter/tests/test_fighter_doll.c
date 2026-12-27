@@ -22,6 +22,7 @@
     } while (0)
 
 enum { JOINTS = 8, BONES = 5 };
+enum { REST_TICKS = 600 };
 enum { ROOT, HIPS, CHEST, HEAD, LEG_LEFT, LEG_RIGHT, FOOT_LEFT, FOOT_RIGHT };
 constexpr float TICK = 1.0f / 60.0f;
 constexpr float FRAME = 1.0f / 30.0f; /* a built frame, two ticks */
@@ -226,7 +227,7 @@ static void stays_over(const MoTechPhysicsApi *api, const Scout *scout, const Mo
     FighterDolls_Destroy(dolls);
 }
 
-/* Four seconds of a fall: one of them driven, then limp. */
+/* A fall to rest: a second of it driven, then limp until it sleeps. */
 static void fall_to_rest(const MoTechPhysicsApi *api, const Scout *scout, MoTechPose out[JOINTS]) {
     FighterDolls *dolls = make_world(api, &FLOOR);
     FighterDoll *doll = drop(dolls, scout, 2.0f, 0.0f);
@@ -239,16 +240,18 @@ static void fall_to_rest(const MoTechPhysicsApi *api, const Scout *scout, MoTech
         run(dolls, 2);
     }
     CHECK(FighterDoll_Limp(doll));
-    run(dolls, 179);
-    MoTechPose before[JOINTS];
-    CHECK(FighterDoll_Joints(doll, before, JOINTS) == MOTECH_OK);
-    run(dolls, 1);
+    int ticks = 0;
+    for (; ticks < REST_TICKS && !FighterDoll_Rests(doll); ticks++) {
+        run(dolls, 1);
+    }
     CHECK(FighterDoll_Joints(doll, out, JOINTS) == MOTECH_OK);
+    const float lowest = lowest_corner(scout, out, 0.0f);
+    (void)printf("a fall: it sleeps %.1f s after it went limp, %.1f mm over the floor\n", (double)((float)ticks * TICK),
+                 (double)(lowest * 1000.0f));
+    CHECK(FighterDoll_Rests(doll));
     for (int j = HIPS; j < JOINTS; j++) {
         CHECK(out[j].position.y > 0.0f);
-        CHECK(between(out[j].position, before[j].position) / TICK < 0.1f);
     }
-    const float lowest = lowest_corner(scout, out, 0.0f);
     CHECK(lowest > -0.03f && lowest < 0.03f);
     /* a joint without a bone rides on the bone above it, the root on the root bone */
     CHECK(fabsf(between(out[ROOT].position, out[HIPS].position) - 1.0f) < 0.001f);

@@ -17,13 +17,19 @@ They are on Game Options, General, as Ragdolls and Corpse duration. DutyFree2000
 | Fighter | Ragdoll | Death animation in it |
 | --- | --- | --- |
 | Pack character | the `ragdoll.json` of the pack | its `death` clip |
-| Base character and boss | made as it dies from the hit boxes of its model | its own animation of the cartridge |
+| Base character and boss | made as it dies from the bones of its model and the skin it shows | its own animation of the cartridge |
 
 A gibbed fighter, the fighter with the frag tag and Tal Set leave no body. Tal Set rises again. The joint limits of a base
 character count from the pose it dies in, because its model has no rest pose.
 
 The boxes of a base character take the size the model is drawn at, so a grown fighter falls with larger ones. A side is at
 most 4 m long and the middle of a box at most 2 m from its joint. The physics starts no ragdoll much past that.
+
+## On the ground
+
+Each bone falls as the smallest box around the skin it is drawn with, so a limb lies on the floor with its skin. The physics
+lets a body sink into the floor by up to 2 cm. The level is made of triangles that stop a body from outside alone. A limb
+that swings through one is put back on the side of the bone it hangs on.
 
 ## From the animation to the ragdoll
 

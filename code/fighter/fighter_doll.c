@@ -2,6 +2,7 @@
 /**
  * @file fighter_doll.c
  * @brief The ragdolls of fallen fighters. Each bone of a doll is the box around the skin it carries.
+ * A limb that got through the ground is put back over it.
  * The joint frames come from the rest pose, so the limits of ragdoll.json are measured from rest and
  * not from the pose of death. All bones are in one collision group and the level is in another. The
  * level lies in square columns, and each is laid once something comes near it.
@@ -31,6 +32,7 @@ constexpr uint64_t CELL_AGAIN = STEPS;
 constexpr float RISE_REACH = 3.0f; /* metres around the root that are searched for the floor */
 constexpr float RISE_MOST = 0.3f;  /* metres. Ground higher than that is a ledge and not the floor */
 constexpr float RISE_OVER = 0.02f; /* how far over the ground the middle of a part starts */
+constexpr float WAY_LEAST = 0.0001f; /* metres. A shorter way crosses nothing */
 constexpr float GRAVITY = 9.81f;
 constexpr float SPEED_MOST = 50.0f;
 constexpr float SPIN_MOST = 40.0f;
@@ -87,6 +89,7 @@ struct FighterDoll {
     RagdollHandoff handoff;
     float frame;    /* seconds of a built frame */
     MoTechVec3 led; /* where the last animation had the root */
+    MoTechVec3 outside; /* where the root was last, on the open side of the level */
     bool driven;    /* there was one */
     bool rests;
     Rider riders[]; /* one for each joint */
@@ -448,6 +451,7 @@ static int start_blend(FighterDoll *doll, const FighterFall *fall) {
 static int make_doll(FighterDoll *doll, const FighterFall *fall, const MoTechRagdollJoint *joints) {
     FighterDolls *dolls = doll->dolls;
     const MoTechRagdollDesc desc = {joints, doll->source->bone_count};
+    doll->outside = joints[0].body.position;
     int status = start_blend(doll, fall);
     if (status == MOTECH_OK) {
         status = dolls->api->ragdoll_create(dolls->world, &desc, &doll->ragdoll);
@@ -711,7 +715,63 @@ int FighterDolls_Shoot(FighterDolls *dolls, const FighterShot *shot, FighterStru
     return MOTECH_ERR_NOT_FOUND;
 }
 
-/* Reads whether a ragdoll sleeps, and lays the level under one that moves. */
+/* The first face of the level between two places, 1 when the way goes into it from outside and 0 for none. */
+static int way_in(const FighterDolls *dolls, MoTechVec3 from, MoTechVec3 to, MoTechRayHit *out) {
+    const MoTechVec3 way = motech_vec3_sub(to, from);
+    const float length = motech_vec3_length(way);
+    if (length < WAY_LEAST) {
+        return 0;
+    }
+    const MoTechRay ray = {from, motech_vec3_normalize(way), length, GROUP_LEVEL};
+    const int found = dolls->api->raycast(dolls->world, &ray, out);
+    return found == 1 && motech_vec3_dot(out->normal, way) >= 0.0f ? 0 : found;
+}
+
+/* Puts the middle of a bone back over the face it went through, and takes its speed into that face. */
+static int put_back(const FighterDoll *doll, uint32_t bone, const MoTechRayHit *face, MoTechVec3 *place) {
+    const FighterDolls *dolls = doll->dolls;
+    MoTechBodyState state;
+    const int status = dolls->api->body_state(dolls->world, doll->bodies[bone], &state);
+    if (status != MOTECH_OK) {
+        return status;
+    }
+    const float under = motech_vec3_dot(motech_vec3_sub(face->point, state.position), face->normal);
+    const float into = fminf(motech_vec3_dot(state.velocity, face->normal), 0.0f);
+    state.position = motech_vec3_add(state.position, motech_vec3_scale(face->normal, under + RISE_OVER));
+    state.velocity = motech_vec3_sub(state.velocity, motech_vec3_scale(face->normal, into));
+    *place = state.position;
+    return dolls->api->body_set_state(dolls->world, doll->bodies[bone], &state);
+}
+
+/* The level stops a body from outside alone, so a limb whose middle got through it would hang there for good. The way from
+ * the middle of its parent over the joint to its own stays inside both bodies. When that enters the level, the limb is
+ * through. A parent stands before its bones, so it is back outside when they are looked at. */
+static int keep_outside(FighterDoll *doll, MoTechPose *bodies) {
+    const Pack_Fighter *source = doll->source;
+    for (uint32_t i = 0; i < source->bone_count; i++) {
+        const Pack_DollBone *bone = &source->bones[i];
+        const MoTechVec3 middle = bodies[i].position;
+        MoTechVec3 from = doll->outside;
+        MoTechRayHit face;
+        int found = 0;
+        if (bone->parent >= 0) {
+            const MoTechVec3 joint = compose(bodies[i], doll->riders[bone->joint].offset).position;
+            found = way_in(doll->dolls, bodies[bone->parent].position, joint, &face);
+            from = joint;
+        }
+        if (found == 0) {
+            found = way_in(doll->dolls, from, middle, &face);
+        }
+        const int status = found == 1 ? put_back(doll, i, &face, &bodies[i].position) : found;
+        if (status != MOTECH_OK) {
+            return status;
+        }
+    }
+    doll->outside = bodies[0].position;
+    return MOTECH_OK;
+}
+
+/* Reads whether a ragdoll sleeps. One that moves gets the level under it and its limbs back out of that. */
 static int look_after(FighterDoll *doll) {
     FighterDolls *dolls = doll->dolls;
     MoTechPose bodies[MOTECH_RAGDOLL_MAX_JOINTS];
@@ -725,13 +785,16 @@ static int look_after(FighterDoll *doll) {
         return MOTECH_OK;
     }
     status = dolls->api->ragdoll_pose(dolls->world, doll->ragdoll, bodies, doll->source->bone_count);
+    bool there = true;
     for (uint32_t i = 0; status == MOTECH_OK && i < doll->source->bone_count; i++) {
         /* one that left the level falls on until the game takes it away */
         if (motech_vec3_largest(bodies[i].position) < LEVEL_REACH) {
             status = FighterDolls_Near(dolls, bodies[i].position, CELL_NEAR);
+        } else {
+            there = false;
         }
     }
-    return status;
+    return status == MOTECH_OK && there ? keep_outside(doll, bodies) : status;
 }
 
 int FighterDolls_Step(FighterDolls *dolls, float seconds) {

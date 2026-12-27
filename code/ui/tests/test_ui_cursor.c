@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
  * @file test_ui_cursor.c
- * @brief The menu cursor: the pack images of the ui_menuCursor style are filtered down by area into hardware cursors sized
+ * @brief The menu cursor: the pack images of the ui_cursorStyle style are filtered down by area into hardware cursors sized
  *        by the picture on screen with the tip at a sixteenth of the side, hover swaps them, a style change, a mod layer
  *        and a pack generation change make them again and the off style gives SDL its default cursor back.
  */
@@ -51,8 +51,9 @@ static void check_downscale(void)
     uint8_t ramp[3 * 3 * 4];
     for (int i = 0; i < 9; ++i) {
         const uint8_t gray = (uint8_t)((i % 3) * 90);
-        ramp[i * 4] = ramp[i * 4 + 1] = ramp[i * 4 + 2] = gray;
-        ramp[i * 4 + 3] = 255;
+        uint8_t *pixel = &ramp[(size_t)i * 4];
+        pixel[0] = pixel[1] = pixel[2] = gray;
+        pixel[3] = 255;
     }
     const MoTechImage three = {3, 3, ramp};
     Test_Check(UI_CursorDownscale(&three, 2, out) == MOTECH_OK && out[0] == 30 && out[4] == 150 && out[8] == 30 &&
@@ -135,17 +136,17 @@ static bool shows_style(UiCursorStyle style)
     const MoTechCursorSet *set = UI_CursorImages(style);
     const FakeCursor *shown = fake_cursor_shown();
     return set && shown && shown->side == 80 && shown->hot_x == 5 && shown->hot_y == 5 &&
-           UI_CursorDownscale(&set->normal, 80, want) == MOTECH_OK && memcmp(shown->rgba, want, 80u * 80u * 4u) == 0;
+           UI_CursorDownscale(&set->normal, 80, want) == MOTECH_OK && memcmp(shown->rgba, want, (size_t)80 * 80 * 4) == 0;
 }
 
-/** ui_menuCursor, capture and an absent pointer give SDL its default cursor back. */
+/** ui_cursorStyle, capture and an absent pointer give SDL its default cursor back. */
 static void check_toggle(MoTechCvarRegistry *cvars)
 {
     UI_CursorPointerSet(10.0f, 10.0f, true, false);
     UI_CursorPictureSet(1080.0f);
     Test_Check(UI_CursorApply(DESIGN_H, false) == MOTECH_OK && shows_style(UI_CURSOR_PLASMA), "0 is the plasma sight");
     const int before = fake_cursors.created;
-    Test_Check(motech_cvar_set(cvars, UI_CURSOR_CVAR, "1") == MOTECH_OK, "ui_menuCursor picks the Tek Bow");
+    Test_Check(motech_cvar_set(cvars, UI_CURSOR_CVAR, "1") == MOTECH_OK, "ui_cursorStyle picks the Tek Bow");
     Test_Check(UI_CursorApply(DESIGN_H, false) == MOTECH_OK && shows_style(UI_CURSOR_TEKBOW),
                "the next frame shows the broadhead");
     Test_Check(fake_cursors.created == before + 2 && fake_cursors.destroyed == before, "and frees the old pair");
@@ -154,11 +155,11 @@ static void check_toggle(MoTechCvarRegistry *cvars)
                "a value that is no style is refused");
     Test_Check(motech_cvar_set(cvars, UI_CURSOR_CVAR, "1") == MOTECH_OK, "back to the Tek Bow");
     const int created = fake_cursors.created;
-    Test_Check(motech_cvar_set(cvars, UI_CURSOR_CVAR, "2") == MOTECH_OK, "ui_menuCursor turns off");
+    Test_Check(motech_cvar_set(cvars, UI_CURSOR_CVAR, "2") == MOTECH_OK, "ui_cursorStyle turns off");
     Test_Check(UI_CursorApply(DESIGN_H, true) == MOTECH_OK && !fake_cursor_shown(), "off leaves the system cursor");
     const int sets = fake_cursors.sets;
     Test_Check(UI_CursorApply(DESIGN_H, false) == MOTECH_OK && fake_cursors.sets == sets, "and sets it once");
-    Test_Check(motech_cvar_set(cvars, UI_CURSOR_CVAR, "1") == MOTECH_OK, "ui_menuCursor turns on");
+    Test_Check(motech_cvar_set(cvars, UI_CURSOR_CVAR, "1") == MOTECH_OK, "ui_cursorStyle turns on");
     Test_Check(UI_CursorApply(DESIGN_H, false) == MOTECH_OK && shows_style(UI_CURSOR_TEKBOW), "on shows ours again");
     UI_CursorPointerSet(10.0f, 10.0f, true, true);
     Test_Check(UI_CursorApply(DESIGN_H, false) == MOTECH_OK && !fake_cursor_shown(), "captured leaves the system cursor");
@@ -271,7 +272,7 @@ int main(void)
     motech_vfs_set_fs(vfs, motech_fs_host());
     mount(vfs, nullptr);
     MoTechCvarRegistry *cvars = motech_cvar_registry_create();
-    Test_Check(cvars && motech_cvar_register(cvars, UI_CURSOR_CVAR, "0", 0), "ui_menuCursor registers");
+    Test_Check(cvars && motech_cvar_register(cvars, UI_CURSOR_CVAR, "0", 0), "ui_cursorStyle registers");
 
     check_downscale();
 

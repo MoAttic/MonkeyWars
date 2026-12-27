@@ -356,10 +356,10 @@ static void test_menu_cursor(void) {
     desk.y = 200.0f;
     poll_once();
 
-    check(motech_cvar_set(cvars, UI_CURSOR_CVAR, "2") == MOTECH_OK, "ui_menuCursor off");
+    check(motech_cvar_set(cvars, UI_CURSOR_CVAR, "2") == MOTECH_OK, "ui_cursorStyle off");
     poll_once();
-    check(system_cursor && shown_side() == 0, "with ui_menuCursor off the system cursor shows");
-    check(motech_cvar_set(cvars, UI_CURSOR_CVAR, "0") == MOTECH_OK, "ui_menuCursor on");
+    check(system_cursor && shown_side() == 0, "with ui_cursorStyle off the system cursor shows");
+    check(motech_cvar_set(cvars, UI_CURSOR_CVAR, "0") == MOTECH_OK, "ui_cursorStyle on");
 
     desk.x = 5.0f;
     poll_once();

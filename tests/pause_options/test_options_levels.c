@@ -48,8 +48,8 @@ static const OptRow *row_of(int owner, const char *cvar) {
 static void check_cursor_row(MoTechCvarRegistry *cvars) {
     static const char *const labels[] = {"PLASMA SIGHT CHEVRON", "TEK BOW BROADHEAD", "OFF"};
     static const char *const values[] = {"0", "1", "2"};
-    const OptRow *cursor = row_of(20002, "ui_menuCursor");
-    const MoTechCvar *var = motech_cvar_find(cvars, "ui_menuCursor");
+    const OptRow *cursor = row_of(20002, "ui_cursorStyle");
+    const MoTechCvar *var = motech_cvar_find(cvars, "ui_cursorStyle");
     char text[OPT_VALUE_BYTES];
     Test_Check(cursor && var && !strcmp(var->string, "0"), "the plasma sight is the default");
     for (int i = 0; i < 4; ++i) {
@@ -58,10 +58,10 @@ static void check_cursor_row(MoTechCvarRegistry *cvars) {
                    labels[i % 3]);
         Test_Check(Options_RowAdjust(cursor, 1) == MOTECH_OK, "the cursor style steps on");
     }
-    Test_Check(motech_cvar_set(cvars, "ui_menuCursor", "3") != MOTECH_OK &&
-                   motech_cvar_set(cvars, "ui_menuCursor", "-1") != MOTECH_OK,
+    Test_Check(motech_cvar_set(cvars, "ui_cursorStyle", "3") != MOTECH_OK &&
+                   motech_cvar_set(cvars, "ui_cursorStyle", "-1") != MOTECH_OK,
                "a value that is no style is refused");
-    Test_Check(motech_cvar_set(cvars, "ui_menuCursor", "0") == MOTECH_OK, "back to the default");
+    Test_Check(motech_cvar_set(cvars, "ui_cursorStyle", "0") == MOTECH_OK, "back to the default");
 }
 
 /**

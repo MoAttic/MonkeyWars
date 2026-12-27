@@ -10,15 +10,15 @@
 
 /**
  * @module The menu mouse cursor: two styles of two pack images (normal and hover), filtered down to the size of the picture
- * on screen and shown as SDL hardware color cursors. The ui_menuCursor cvar picks the style or leaves the system cursor on.
+ * on screen and shown as SDL hardware color cursors. The ui_cursorStyle cvar picks the style or leaves the system cursor on.
  * Sys_PollInput binds the cvars and sets the pointer and the picture, and UI_Draw applies the cursor. The frame loop calls
  * both on one thread, so the module holds no lock.
  */
 
 /** The cvar that picks the cursor style, a UiCursorStyle. */
-#define UI_CURSOR_CVAR "ui_menuCursor"
+#define UI_CURSOR_CVAR "ui_cursorStyle"
 
-/** The values of ui_menuCursor. The styles with art come first, and UI_CURSOR_OFF leaves the system cursor. */
+/** The values of ui_cursorStyle. The styles with art come first, and UI_CURSOR_OFF leaves the system cursor. */
 typedef enum UiCursorStyle {
     UI_CURSOR_PLASMA = 0, /* plasma sight chevron, the default */
     UI_CURSOR_TEKBOW,     /* Tek Bow broadhead */
@@ -59,7 +59,7 @@ int UI_CursorSync(bool *reloaded);
 void UI_CursorUnload(void);
 
 /**
- * Binds the cvar registry that holds ui_menuCursor.
+ * Binds the cvar registry that holds ui_cursorStyle.
  * @invariant The registry outlives the binding. nullptr unbinds.
  */
 void UI_CursorBind(const MoTechCvarRegistry *cvars);
@@ -99,13 +99,13 @@ int UI_CursorDownscale(const MoTechImage *source, int side, uint8_t *out);
 
 /**
  * Shows the cursor of the frame.
- * @behavior Sets the normal hardware cursor of the ui_menuCursor style, or the hover one when hovering. Its side is 16 times
+ * @behavior Sets the normal hardware cursor of the ui_cursorStyle style, or the hover one when hovering. Its side is 16 times
  *           motech_cursor_scale(picture height, design_h), at most UI_CURSOR_ART_SIDE, and its hotspot a sixteenth of the
  *           side. The SDL cursors are made again only when the style, the side or the images change. An absent or captured
  *           pointer or UI_CURSOR_OFF gives SDL its default cursor back. Whether a cursor is visible is the caller's of
  *           SDL_ShowCursor.
  * @invariant An absent pointer is MOTECH_OK before anything else is checked. Otherwise an unbound registry, a missing
- *            ui_menuCursor cvar or an unloaded cursor is MOTECH_ERR_CONTRACT, a value that is no UiCursorStyle and a picture
+ *            ui_cursorStyle cvar or an unloaded cursor is MOTECH_ERR_CONTRACT, a value that is no UiCursorStyle and a picture
  *            or design height with no valid scale are MOTECH_ERR_INVALID, and a cursor SDL refuses is MOTECH_ERR_IO.
  */
 int UI_CursorApply(float design_h, bool hovering);

@@ -329,7 +329,7 @@ void UI_CursorPictureSet(float height)
 }
 
 /**
- * Reads ui_menuCursor.
+ * Reads ui_cursorStyle.
  * @param style Receives the style.
  * @return MOTECH_OK, MOTECH_ERR_CONTRACT for an unbound registry or a cvar that is not registered, or MOTECH_ERR_INVALID
  *         for a value that is no UiCursorStyle
@@ -370,8 +370,8 @@ int UI_CursorApply(float design_h, bool hovering)
         return status;
     if (!g_sets[0].loaded)
         return MOTECH_ERR_CONTRACT;
-    const MoTechCursorKind kind = motech_cursor_decide(true, hovering, style != UI_CURSOR_OFF, g_pointer.captured);
-    if (kind == MOTECH_CURSOR_HIDDEN) {
+    const MoTechCursorKind kind = motech_cursor_decide(true, hovering, true, g_pointer.captured);
+    if (style == UI_CURSOR_OFF || kind == MOTECH_CURSOR_HIDDEN) {
         show_default();
         return MOTECH_OK;
     }

@@ -135,7 +135,7 @@ static const SysCvarRow table[] = {
     TOGGLE("r_hudCorners16", "1"),
     TOGGLE("r_menuRemasteredLook", "1"),
     /* The menu cursor: 0 plasma sight chevron, 1 Tek Bow broadhead, 2 off (ui/ui_cursor.h UiCursorStyle). */
-    RANGE("ui_menuCursor", "0", 0, 2),
+    RANGE("ui_cursorStyle", "0", 0, 2),
     RANGE("in_controlScheme", "2", 0, 2),
     TOGGLE("g_fragTagBug", "0"),
     TOGGLE("g_flyoverRun", "0"),

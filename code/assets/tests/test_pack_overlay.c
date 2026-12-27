@@ -78,15 +78,14 @@ static void test_parse(void) {
         CHECK(air_of(bad_air[i], &rig) == MOTECH_ERR_FORMAT);
 }
 
-/** Every arena carries a whole pair with a shadow casting sun and lamps, and a level past the arenas has none. */
+/** Every arena carries a whole pair, and a level past the arenas has none. The rigs hold a shadow casting sun and a fill and no
+ * lamp: no arena states where its lights stand, so a lamp would light a wall that shows no source. */
 static void test_built_in(void) {
     R_Rig rig;
     for (uint32_t id = 0; id < 36; ++id) {
         CHECK(Pack_OverlayLoad(nullptr, id, &rig) == MOTECH_OK);
-        uint32_t lamps = 0;
-        for (uint32_t i = 0; i < rig.light_count; ++i)
-            lamps += rig.lights[i].type == R_RIG_POINT ? 1u : 0u;
-        CHECK(rig.light_count > 2 && rig.lights[0].type == R_RIG_DIRECTIONAL && rig.lights[0].shadow && lamps > 0);
+        CHECK(rig.light_count == 2 && rig.lights[0].type == R_RIG_DIRECTIONAL && rig.lights[0].shadow &&
+              rig.lights[1].type == R_RIG_DIRECTIONAL && !rig.lights[1].shadow);
     }
     CHECK(Pack_OverlayLoad(nullptr, 36, &rig) == MOTECH_ERR_NOT_FOUND);
 }
@@ -107,7 +106,7 @@ static void test_pack_pair(void) {
     CHECK(Pack_OverlayLoad(vfs, 3, &rig) == MOTECH_OK && rig.light_count == 1); /* the pack's pair is read */
     CHECK(Pack_OverlayLoad(vfs, 4, &rig) == MOTECH_ERR_FORMAT);                 /* half a pair is refused */
     CHECK(Pack_OverlayLoad(vfs, 40, &rig) == MOTECH_ERR_FORMAT);                /* a bad file is refused */
-    CHECK(Pack_OverlayLoad(vfs, 5, &rig) == MOTECH_OK && rig.light_count > 2);  /* the built in pair stands in */
+    CHECK(Pack_OverlayLoad(vfs, 5, &rig) == MOTECH_OK && rig.light_count == 2); /* the built in pair stands in */
     motech_vfs_destroy(vfs);
     fx_drop(root);
 }

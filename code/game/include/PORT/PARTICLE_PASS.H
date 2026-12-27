@@ -17,7 +17,7 @@ typedef enum ParticlePassKind {
 
 typedef struct ParticlePass {
     ParticlePassKind kind;
-    f32 lensFovY; /* the vertical field of view the WEAPON pass builds with, in degrees */
+    f32 lensFovY; /* the vertical field of view the WEAPON pass sizes its particles by, in degrees */
 } ParticlePass;
 
 /* The pass that draws every particle through the view's own lens. */

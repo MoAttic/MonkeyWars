@@ -826,7 +826,7 @@ extern s32 g_lightingBufferIndex;
 
 typedef struct CameraWeaponProjection {
     const GameplayCamera *camera;
-    f32 fovy;
+    f32 fovy; /* sizes the particles of the weapon, before the fit to the surface */
     f32 matrix[16];
 } CameraWeaponProjection;
 
@@ -1159,8 +1159,6 @@ actor_found:
     baseHorizontalSlope = verticalSlope * CAMERA_FOVY_SHAPE;
     verticalSlope = baseHorizontalSlope / aspect;
     neutralVerticalSlope = verticalSlope;
-    const float filledAspect = Camera_FilledAspect(camera);
-    Camera_FitSlopes(filledAspect, &verticalSlope, &baseHorizontalSlope);
     verticalSlope = verticalSlope / camera->stretchY;
     horizontalSlope = baseHorizontalSlope / camera->stretchX;
     projectionOrFloorScale = 1.0f;
@@ -1176,12 +1174,15 @@ actor_found:
                            (!G_FrontendActive() || g_gameSession.clockPaused != 0) &&
                            Cinema_IsSequenceInWindow() == 0 && Cinema_IsSequenceActive() == 0 &&
                            Camera_GameplayFovy(camera_owner_port(cameraOwner), zoomBlend, initial_zoom, &custom_fovy);
+    const float filledAspect = Camera_FilledAspect(camera);
     CameraWeaponProjection *weaponProjection = Camera_GetWeaponProjection(camera);
     if (weaponProjection != 0) {
         if (custom_fov || filledAspect != CAMERA_BASE_ASPECT) {
             /* Keep the cartridge's zoom, bob and kick on the held weapon, at its edge of the picture. Both
              * lenses use the same depth terms, so they share perspNorm. */
-            Camera_Perspective(right, 0, fovy, aspect, 16.0f, camera->farPlane, 1.0f - (zoomBlend * 0.95f));
+            float weaponFovy = fovy, weaponAspect = aspect;
+            Camera_FitLens(filledAspect, &weaponFovy, &weaponAspect);
+            Camera_Perspective(right, 0, weaponFovy, weaponAspect, 16.0f, camera->farPlane, 1.0f - (zoomBlend * 0.95f));
             Graphu64_BuildScaleMatrix(horizontalFlipMatrix, -1.0f, 1.0f, 1.0f);
             Graphu64_MultiplyMatrices(composedViewMatrix, worldToViewMatrix, right);
             Graphu64_MultiplyMatrices(weaponProjection->matrix, composedViewMatrix, horizontalFlipMatrix);
@@ -1196,6 +1197,10 @@ actor_found:
     if (custom_fov) {
         fovy = Camera_ApplyFov(custom_fovy, neutralVerticalSlope, &verticalSlope, &horizontalSlope);
     }
+    /* The fit adds picture and keeps its scale, so the particles keep the size of the lens before it. */
+    camera->spriteFovY = fovy;
+    Camera_FitLens(filledAspect, &fovy, &aspect);
+    Camera_FitSlopes(filledAspect, &verticalSlope, &horizontalSlope);
     camera->aspect = aspect;
     camera->fovY = fovy;
     camera->farHalfWidth = (f32) (farPlaneDistance * horizontalSlope);

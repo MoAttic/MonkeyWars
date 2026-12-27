@@ -146,6 +146,7 @@ struct GameplayCamera {
     IntrusiveList objects;
     f32 faceScreen[16]; /* 0xE54: billboard rotation facing the screen (m_mfFaceScreen) */
     f32 faceScreenUpright[16]; /* 0xE94: billboard rotation about Y only, keeping Y up (m_mfFaceScreenYAxisUp) */
+    f32 spriteFovY; /* fovY before its fit to a tall surface: the particles are sized by it */
     u8 alignED4[4]; /* CCamera_t is 0xED8 bytes: its packed-matrix members align it to 8 */
 };
 

@@ -75,8 +75,17 @@ void Camera_SetCullPane(float width, float height, float projection_aspect);
 float Camera_SurfaceAspect(int choice, float width, float height);
 
 /**
- * Fits the projection slopes of a lens authored for CAMERA_BASE_ASPECT to a surface. A wider surface widens the
- * horizontal slope (Hor+) and a taller one the vertical slope (Vert+), so split screen panes keep their cell shape.
+ * Fits a lens authored for CAMERA_BASE_ASPECT to a surface. A wider surface shows more at the sides (Hor+) and keeps the
+ * vertical angle. A taller one shows more above and below (Vert+) and keeps the horizontal angle. A picture grows with the
+ * tangent of half its angle, so that is what the fit scales.
+ * @param surface_aspect Width over height of the surface, positive.
+ * @param fovy In/out vertical field of view in degrees, above 0 and under 180.
+ * @param aspect In/out width over height of the picture.
+ */
+void Camera_FitLens(float surface_aspect, float *fovy, float *aspect);
+
+/**
+ * Fits the cull slopes of a lens to a surface in the way Camera_FitLens fits its picture.
  * @param surface_aspect Width over height of the surface, positive.
  * @param vertical_slope In/out vertical slope.
  * @param horizontal_slope In/out horizontal slope.
@@ -85,7 +94,7 @@ void Camera_FitSlopes(float surface_aspect, float *vertical_slope, float *horizo
 
 /**
  * Holds the first person weapon at the right edge of a wider surface and at the bottom edge of a taller one, after its
- * projection was fitted with Camera_FitSlopes.
+ * projection was fitted with Camera_FitLens.
  * @param mf Column-major 4x4 weapon projection, changed in place.
  * @param surface_aspect Width over height of the surface, positive.
  */

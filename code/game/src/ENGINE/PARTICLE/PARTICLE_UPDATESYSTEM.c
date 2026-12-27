@@ -243,7 +243,7 @@ extern void Fx_AddParticleRibbonSamples(struct RibbonWorld *effectWorld, Shared_
 #include "particle/PARTICLE_BUILDMATRIX.H"
 /* The pass says which particles one draw call emits and the lens it builds them with (PORT/PARTICLE_PASS.H). */
 #define PARTICLE_BUILD_FOR_PASS(particle, out, camera, depth) \
-    Particle_BuildMatrixFov((particle), (out), (camera), (depth), ParticlePass_FovY(pass, (camera)->fovY))
+    Particle_BuildMatrixFov((particle), (out), (camera), (depth), ParticlePass_FovY(pass, (camera)->spriteFovY))
 
 /** Gives the player that a particle belongs to, or null. */
 static const struct SharedPlayer *particle_shooter(const Shared_Particle *particle) {

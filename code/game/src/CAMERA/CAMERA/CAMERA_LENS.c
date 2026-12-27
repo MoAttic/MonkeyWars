@@ -94,6 +94,13 @@ float Camera_SurfaceAspect(int choice, float width, float height)
     }
 }
 
+void Camera_FitLens(float surface_aspect, float *fovy, float *aspect)
+{
+    const float wider = surface_aspect / CAMERA_BASE_ASPECT;
+    if (wider < 1.0f) *fovy = atanf(tanf(*fovy * HALF_DEG_TO_RAD) / wider) * (2.0f / DEG_TO_RAD);
+    *aspect *= wider;
+}
+
 void Camera_FitSlopes(float surface_aspect, float *vertical_slope, float *horizontal_slope)
 {
     const float wider = surface_aspect / CAMERA_BASE_ASPECT;

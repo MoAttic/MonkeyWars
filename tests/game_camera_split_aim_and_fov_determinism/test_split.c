@@ -183,18 +183,68 @@ static void test_surface_aspect(void) {
     view_target_height = 480;
 }
 
+/* The tangents of the half angles a camera's lens draws across and up, read from the matrix it
+ * hands the renderer. */
+static void drawn_reach(const GameplayCamera *camera, float *across, float *up) {
+    const float *m = camera->viewProjection;
+    *across = 1.0f / sqrtf(m[0] * m[0] + m[4] * m[4] + m[8] * m[8]);
+    *up = 1.0f / sqrtf(m[1] * m[1] + m[5] * m[5] + m[9] * m[9]);
+}
+
+/* A tall surface shows each view as wide as a 4:3 one does and only adds rows above and below, with
+ * the lens of the game and with one the player chose. */
+static void test_tall_lens(void) {
+    static const uint32_t tall[][2] = {{895, 1732}, {419, 1999}, {1080, 2340}};
+    static const int counts[] = {1, 2, 4};
+    static const int choices[] = {0, 60, 110};
+    for (size_t c = 0; c < sizeof counts / sizeof *counts; c++)
+        for (size_t f = 0; f < sizeof choices / sizeof *choices; f++) {
+            float across = 0.0f, up = 0.0f;
+            view_target_width = 640;
+            view_target_height = 480;
+            view_world(counts[c], (ViewSurface){320, 240}, 1.0f);
+            Camera_SetFov(choices[f]);
+            frame();
+            drawn_reach(&view_cams[0], &across, &up);
+            const float sprite = view_cams[0].spriteFovY;
+            for (size_t s = 0; s < sizeof tall / sizeof *tall; s++) {
+                const float taller = (4.0f / 3.0f) * (float)tall[s][1] / (float)tall[s][0];
+                view_target_width = tall[s][0];
+                view_target_height = tall[s][1];
+                view_world(counts[c], (ViewSurface){320, 240}, 1.0f);
+                Camera_SetFov(choices[f]);
+                frame();
+                for (int i = 0; i < counts[c]; i++) {
+                    float x = 0.0f, y = 0.0f;
+                    drawn_reach(&view_cams[i], &x, &y);
+                    EXPECT(close_to(view_cams[i].spriteFovY, sprite, 1e-3f),
+                           "%ux%u, %d views, lens %d: particles of view %d sized by %g, want %g",
+                           tall[s][0], tall[s][1], counts[c], choices[f], i,
+                           view_cams[i].spriteFovY, sprite);
+                    EXPECT(close_to(x / across, 1.0f, 5e-3f) &&
+                               close_to(y / up / taller, 1.0f, 5e-3f),
+                           "%ux%u, %d views, lens %d: view %d reaches %g by %g, want %g by %g",
+                           tall[s][0], tall[s][1], counts[c], choices[f], i, x, y, across,
+                           up * taller);
+                }
+            }
+        }
+    Camera_SetFov(0);
+    view_target_width = 640;
+    view_target_height = 480;
+}
+
 /* A fitted weapon keeps its distance from the right edge of a wide picture and the bottom edge of a
  * tall one. */
 static void test_weapon_anchor(void) {
-    static const float surfaces[] = {16.0f / 9.0f, 1.0f, 4.0f / 3.0f};
+    static const float surfaces[] = {16.0f / 9.0f, 1.0f, 4.0f / 3.0f, 895.0f / 1732.0f,
+                                     419.0f / 1999.0f};
     for (size_t s = 0; s < sizeof surfaces / sizeof *surfaces; s++) {
         float authored[16], fitted[16], a[4], b[4];
-        float vertical = 0.75f, horizontal = 1.0f;
-        Camera_Perspective(authored, nullptr, 2.0f * atanf(vertical) * 57.295776f,
-                           horizontal / vertical, 16.0f, 7168.0f, 1.0f);
-        Camera_FitSlopes(surfaces[s], &vertical, &horizontal);
-        Camera_Perspective(fitted, nullptr, 2.0f * atanf(vertical) * 57.295776f,
-                           horizontal / vertical, 16.0f, 7168.0f, 1.0f);
+        float fovy = 75.0f, aspect = 4.0f / 3.0f;
+        Camera_Perspective(authored, nullptr, fovy, aspect, 16.0f, 7168.0f, 1.0f);
+        Camera_FitLens(surfaces[s], &fovy, &aspect);
+        Camera_Perspective(fitted, nullptr, fovy, aspect, 16.0f, 7168.0f, 1.0f);
         Camera_AnchorWeapon(fitted, surfaces[s]);
         clip_of(authored, 20.0f, -15.0f, -40.0f, a);
         clip_of(fitted, 20.0f, -15.0f, -40.0f, b);
@@ -216,6 +266,7 @@ int main(void) {
     test_layouts();
     test_aspect_compensation();
     test_surface_aspect();
+    test_tall_lens();
     test_weapon_anchor();
     return view_finish("camera split views");
 }

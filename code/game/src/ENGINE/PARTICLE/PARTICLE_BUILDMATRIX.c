@@ -432,5 +432,5 @@ void Particle_BuildMatrixFov(Shared_Particle *particle, PackedMatrixWords *out, 
                          R_INTERP_FLAG_NONE);
 }
 void Particle_BuildMatrix(Shared_Particle *particle, PackedMatrixWords *out, GameplayCamera *camera, f32 depth) {
-    Particle_BuildMatrixFov(particle, out, camera, depth, camera != 0 ? camera->fovY : 0.0f);
+    Particle_BuildMatrixFov(particle, out, camera, depth, camera != 0 ? camera->spriteFovY : 0.0f);
 }

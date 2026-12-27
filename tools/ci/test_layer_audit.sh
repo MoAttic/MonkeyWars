@@ -6,6 +6,9 @@ HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
 AUDIT="$HERE/layer-audit.sh"
 tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
+# The scratch may sit inside a checkout: git looks for no repository above it.
+GIT_CEILING_DIRECTORIES=$(CDPATH= cd -- "$tmp" && pwd -P)
+export GIT_CEILING_DIRECTORIES
 
 mkdir -p "$tmp/bin" "$tmp/repo/tests/x" "$tmp/repo/tools/ci" "$tmp/build/CMakeFiles/3.0"
 # The fake ctest prints the listing the audit reads: $LISTING.

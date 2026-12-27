@@ -1,0 +1,294 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* The real match start, retaliation pickup, Frag Tag round and music calls on one match. The mixer is faked, so every track that
+ * starts is read back: the arena music of the match returns after a retaliation, whatever played in the menu before. */
+#include <stdarg.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "TYPES.H"
+#include "ACHIEVE/ACHIEVE.H"
+#include "COMMON/ACTIVE.H"
+#include "COMMON/GAMEPLAY_SETTINGS.H"
+#include "COMMON/GAME_SESSION.H"
+#include "COMMON/LEVEL_ACTOR.H"
+#include "COMMON/LEVEL_GOAL.H"
+#include "COMMON/MULTIPLAYEROPTIONS.H"
+#include "COMMON/PICKUP_DEFINITIONS.H"
+#include "COMMON/PLAYER_POOL_AND_INODE_CACHE_VIEWS.H"
+#include "COMMON/SHAREDPLAYER.H"
+#include "COMMON/SHARED_GAMESLOT.H"
+#include "COMMON/STATERECAT91.H"
+#include "COMMON/WORLD.H"
+#include "PORT/GAMEMODE_BRIDGE.H"
+#include "PORT/GAME_AUDIO.H"
+#include "PORT/GAME_FAIL.H"
+#include "PORT/MUSIC_TRACKS.H"
+#include "PORT/PACK_AUDIO.H"
+#include "PORT/RUNNER_MATCH.H"
+#include "audio/s_cues.h"
+#include "audio/s_events.h"
+#include "motech/cvar.h"
+#include "motech/engine.h"
+#include "qcommon/com_rng.h"
+#include "sys/sys_cvars.h"
+#include "sys/sys_engine.h"
+#include "test_check.h"
+#include "ui/ui_screen.h"
+
+extern void Stage_StartConfiguredMatch(void);
+extern void Player_UpdateFragTagSelection(s8 *pool);
+
+enum { FRAG_TAG_KIND = 1, RETALIATION = 3030, FLIP_TICKS = 225, ROUND_FLIP = 6, ROUND_PLAY = 7 };
+enum { BODY_HEALTH = 100, MONKEY_HEALTH = 0xA00 };
+
+/** A track of one pack arena and a track the pack no longer holds. */
+constexpr uint32_t TRACK_PACK = S_CUE_PACK_FIRST + 3, TRACK_LOST = S_CUE_PACK_FIRST + 9;
+
+struct Shared_Game g_gameSettings;
+GameSession g_gameSession;
+Shared_World g_world;
+LevelGoal g_currentResultMode;
+Preset *g_currentStagePreset;
+s32 g_selectedLevelId;
+struct Profile g_localPlayerProfiles[4];
+float g_frameElapsedTime = 1.0f;
+s32 g_pickupSavedMusicPlaybackEnabled;
+s32 g_playerSpecialModelIds[3] = {1121, 1122, 1123};
+
+/* The messages of the pickups. */
+void *g_pickupFlagCarriedText, *g_pickupEffectClearedText;
+void *g_pickupReactionOneText, *g_pickupReactionTwoText, *g_pickupReactionFourText, *g_pickupReactionEightText;
+void *g_pickupReactionSixteenText, *g_pickupReactionThirtyTwoText, *g_pickupReactionSixtyFourText;
+void *g_pickupReactionOneTwentyEightText, *g_pickupReactionTwoFiftySixText, *g_pickupReactionFiveTwelveText;
+void *g_pickupReactionOneThousandTwentyFourText, *g_pickupReactionTwoThousandFortyEightText;
+void *g_pickupReactionFourThousandNinetySixText;
+
+static SharedPlayer s_players[COM_SEAT_MAX];
+static ActorHealthDefinition s_body = {.health = BODY_HEALTH};
+static CPlayerPool s_pool;
+static uint32_t s_arena;   /* the music of the pack arena, 0 for none */
+static uint32_t s_playing; /* the track the mixer plays */
+static bool s_loops;       /* and whether its caller asked for a loop */
+
+/* ---- the mixer ---- */
+
+int S_MusicTrack(uint32_t track, float gain, bool loop) {
+    Test_Check(gain == 1.0f, "music starts at its full level");
+    if (track == TRACK_LOST) {
+        return MOTECH_ERR_NOT_FOUND;
+    }
+    s_playing = track;
+    s_loops = loop;
+    return MOTECH_OK;
+}
+int S_MusicEnd(void) {
+    s_playing = 0;
+    return MOTECH_OK;
+}
+int S_EventPlay(uint32_t cue, const S_EventSource *source, uint32_t *voice) {
+    (void)cue;
+    (void)source;
+    *voice = 0;
+    return MOTECH_OK;
+}
+int S_EventState(uint32_t voice) { return voice != 0; }
+int S_EventStop(uint32_t voice) {
+    (void)voice;
+    return MOTECH_OK;
+}
+uint32_t G_PackArenaTrack(int32_t level, uint32_t draw) {
+    (void)level;
+    (void)draw;
+    return s_arena;
+}
+
+/* ---- the game around the match ---- */
+
+unsigned char *SettingsStorage(void) { return (unsigned char *)&g_gameSettings; }
+s32 Cinema_IsSequenceActive(void) { return 0; }
+int Cinema_IsSequenceInWindow(void) { return 0; }
+s32 Graphu64_NextRandom(void) { return 6; }
+s32 Graphu64_NextEventRandom(void) { return 0; }
+void TeamSelect_EmptyWeaponWheelHook(void) {}
+void Control_SetControllerMode(s32 mode) { (void)mode; }
+void Playerai_InitializePlayerHealth(void *player) { (void)player; }
+s32 Actor_RequestActorState(void *actor, void *controller, s32 action) {
+    (void)actor;
+    (void)controller;
+    return action;
+}
+void Player_PlacePlayerAtSpawnPoint(struct SharedPlayer *player, s32 model, s32 scale, s32 reset) {
+    (void)player;
+    (void)model;
+    (void)scale;
+    (void)reset;
+}
+s32 Player_SetPlayerState(SharedPlayer *player, void *body, s32 state) {
+    (void)player;
+    (void)body;
+    return state;
+}
+void Pickup_ShowFeedback(struct SharedPlayer *player, const PickupHeader *head) {
+    (void)player;
+    (void)head;
+}
+s32 Track_RequestTrackByKey(s32 key) { return key; }
+void Player_IncrementLevelProgress(void *profile, int level) {
+    (void)profile;
+    (void)level;
+}
+CCameraText *Camera_PostScreenMessage(struct ScreenMessageOwner *owner, GameplayCamera *view, u8 *text) {
+    (void)owner;
+    (void)view;
+    (void)text;
+    return nullptr;
+}
+void Random_StartFragTagMatch(void) {
+    g_gameSettings.counters.m_bFragTagOn = 1;
+    g_gameSettings.counters.m_FragTagMode = ROUND_PLAY;
+    g_gameSettings.counters.mask = MONKEY_HEALTH;
+}
+void Random_StartCaptureTheFlagMatch(void) {}
+void Random_StartIndividualMatch(void) {}
+void Random_StartTeamMatch(void) {}
+s32 Random_AddStageOpponent(u8 *request);
+s32 Random_AddStageOpponent(u8 *request) {
+    (void)request;
+    return -1;
+}
+Preset *Achieve_CopyPreset(s32 key, s32 row, s32 column) {
+    (void)key;
+    (void)row;
+    (void)column;
+    return nullptr;
+}
+void Runner_CancelRoundEnd(void) {}
+int Runner_BotPilot(void) { return 0; }
+void Runner_NoteStageOpponent(int kind, int control_mode, int shield) {
+    (void)kind;
+    (void)control_mode;
+    (void)shield;
+}
+void G_GameModeStart(int kind) { (void)kind; }
+void G_FrontendRequestClose(void);
+void G_FrontendRequestClose(void) {}
+void Frontend_RequestScreenMode(s32 value) { (void)value; }
+int UI_ScreenTop(int layer) {
+    (void)layer;
+    return -1;
+}
+int UI_ScreenOpen(int owner) {
+    (void)owner;
+    return MOTECH_OK;
+}
+int UI_ScreenClose(int owner) {
+    (void)owner;
+    return MOTECH_OK;
+}
+void G_Fatal(const char *format, ...) {
+    va_list args;
+    va_start(args, format);
+    (void)vfprintf(stderr, format, args);
+    va_end(args);
+    (void)fputc('\n', stderr);
+    exit(EXIT_FAILURE);
+}
+
+/* ---- the engine: one cvar, the seed ---- */
+
+static const MoTechCvar k_seed = {.name = MOTECH_CVAR_G_RNGSEED, .string = "0"};
+
+MoTechEngine *Sys_Engine(void) { return nullptr; }
+MoTechCvarRegistry *motech_engine_cvars(MoTechEngine *engine) {
+    (void)engine;
+    return nullptr;
+}
+int motech_engine_reset_rng(MoTechEngine *engine) {
+    (void)engine;
+    return MOTECH_OK;
+}
+const MoTechCvar *motech_cvar_find(const MoTechCvarRegistry *registry, const char *name) {
+    (void)registry;
+    return strcmp(name, k_seed.name) == 0 ? &k_seed : nullptr;
+}
+uint32_t Com_RngSharedEvent(void) { return 0; }
+
+/* ---- the checks ---- */
+
+/** Plays the menu music, then starts a Frag Tag match of every seat with the first player as the monkey. */
+static void start_match(uint32_t arena) {
+    memset(&g_gameSettings, 0, sizeof g_gameSettings);
+    memset(&s_pool, 0, sizeof s_pool);
+    for (int i = 0; i < COM_SEAT_MAX; ++i) {
+        s_players[i] = (SharedPlayer){.record = &g_gameSettings.playerSettings[i], .playerIndex = i, .health = BODY_HEALTH};
+        s_players[i].actor.definition = &s_body;
+        s_players[i].record->enabled = 1;
+        s_players[i].record->locked = 1;
+        s_players[i].next = i + 1 < COM_SEAT_MAX ? &s_players[i + 1] : nullptr;
+    }
+    s_pool.m_Players = s_players;
+    s_pool.m_ActiveList.head = &s_players[0];
+    s_pool.m_ActiveList.tail = &s_players[COM_SEAT_MAX - 1];
+    s_pool.m_ActiveList.count = COM_SEAT_MAX;
+    s_pool.count = COM_SEAT_MAX;
+    s_arena = arena;
+    g_currentResultMode.kind = FRAG_TAG_KIND;
+    G_MusicPlay(MUSIC_TRACK_MENU);
+    Stage_StartConfiguredMatch();
+    s_players[0].record->fragTagEnabled = 1;
+}
+
+/** A monkey takes the retaliation pickup, which turns every other player into one. */
+static void retaliate(int seat) {
+    const PickupSpecialRow row = {.head = {.id = RETALIATION}};
+    Test_Check(Pickup_ApplySpecialPickup(&s_players[seat], &row) == 1, "a monkey takes the retaliation pickup");
+    Test_Check(s_playing == MUSIC_TRACK_RETALIATION, "a retaliation plays its own music");
+}
+
+static void run_to(int mode) {
+    int steps = 0;
+    do {
+        Player_UpdateFragTagSelection((s8 *)&s_pool);
+        Test_Check(++steps <= FLIP_TICKS + 2, "the round goes on");
+    } while (g_gameSettings.counters.m_FragTagMode != mode);
+}
+
+static void check_arena_returns(uint32_t arena, uint32_t track) {
+    start_match(arena);
+    Test_Check(s_playing == track && s_loops, "a match loops the music of its arena");
+    Test_Check(G_MusicCurrent() == track, "the arena music is the current track");
+    retaliate(0);
+    run_to(ROUND_PLAY);
+    Test_Check(s_playing == track && s_loops, "the arena music returns after a retaliation and still loops");
+    Test_Check(G_MusicCurrent() == track, "the arena music is the current track again");
+}
+
+/** A second monkey takes the pickup while the music of the first retaliation still plays. */
+static void check_second_retaliation(void) {
+    start_match(TRACK_PACK);
+    retaliate(0);
+    run_to(ROUND_FLIP);
+    Test_Check(s_players[1].record->fragTagEnabled == 1, "everybody else is a monkey");
+    retaliate(1);
+    run_to(ROUND_PLAY);
+    Test_Check(s_playing == TRACK_PACK && s_loops, "the arena music returns after a second retaliation");
+}
+
+/** A song that does not start leaves the menu music on, and that is what returns. */
+static void check_refused(void) {
+    start_match(TRACK_LOST);
+    Test_Check(s_playing == MUSIC_TRACK_MENU && G_MusicCurrent() == MUSIC_TRACK_MENU, "a refused track changes nothing");
+    retaliate(0);
+    run_to(ROUND_PLAY);
+    Test_Check(s_playing == MUSIC_TRACK_MENU, "the music that played returns");
+}
+
+int main(void) {
+    check_arena_returns(0, MUSIC_TRACK_RESULTS_FIRST + 6 % MUSIC_TRACK_RESULTS_COUNT);
+    check_arena_returns(TRACK_PACK, TRACK_PACK);
+    check_second_retaliation();
+    check_refused();
+    (void)printf("frag_tag_music: the arena music returns after a retaliation on cartridge and pack arenas\n");
+    return 0;
+}

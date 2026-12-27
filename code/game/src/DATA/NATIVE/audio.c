@@ -17,6 +17,7 @@ typedef struct VoiceSlot {
 
 static VoiceSlot s_slots[VOICE_SLOTS];
 static uint32_t s_music;
+static uint32_t s_arena_music; /* the track the match loops, 0 before the first match */
 
 /**
  * Remembers one started voice, reusing a slot whose voice ended.
@@ -144,10 +145,19 @@ void G_MusicPlay(uint32_t track) {
     }
     /* A run whose audio device did not open has no mixer and answers MOTECH_ERR_CONTRACT, and the open named why. Any
      * other refusal is a broken install: a track missing from the cue table or the pack, or a song that does not parse. */
-    const int status = S_MusicTrack(track, 1.0f, false);
+    const int status = S_MusicTrack(track, 1.0f, track == s_arena_music);
     if (status != MOTECH_OK && status != MOTECH_ERR_CONTRACT) {
         G_Fatal("music track %u did not start: %s", (unsigned)track, motech_status_name(status));
     }
+}
+
+int G_MusicArena(uint32_t track) {
+    const int status = S_MusicTrack(track, 1.0f, true);
+    if (status == MOTECH_OK || status == MOTECH_ERR_CONTRACT) {
+        s_music = track;
+        s_arena_music = track;
+    }
+    return status;
 }
 
 uint32_t G_MusicCurrent(void) {

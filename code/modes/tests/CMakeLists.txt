@@ -20,7 +20,8 @@ target_sources(modes_test_modes PRIVATE "${PROJECT_SOURCE_DIR}/code/qcommon/com_
 
 set(game "${PROJECT_SOURCE_DIR}/code/game/src")
 set(bridge_units "${game}/FRONTEND/STAGE/STAGE.c" "${game}/FRONTEND/RANDOM/RANDOM_REPLACETEXTOCCURRENCES.c"
-    "${game}/FRONTEND/TEAM_ASSIGN/TEAM_ASSIGN.c" "${game}/OVLGAME/PLAYER/PLAYER_PLACEPLAYERFORROUND.c")
+    "${game}/FRONTEND/TEAM_ASSIGN/TEAM_ASSIGN.c" "${game}/DATA/NATIVE/audio.c"
+    "${game}/OVLGAME/PLAYER/PLAYER_PLACEPLAYERFORROUND.c")
 set_source_files_properties(${bridge_units} PROPERTIES
     INCLUDE_DIRECTORIES "${PROJECT_SOURCE_DIR}/code/game/include"
     COMPILE_OPTIONS "-w;${RAGE_ORIGINAL_C_WARNING_FLAGS}")

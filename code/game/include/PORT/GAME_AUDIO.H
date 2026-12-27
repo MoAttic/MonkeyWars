@@ -75,13 +75,21 @@ bool G_SoundVoicePlays(uint32_t voice, uint32_t cue);
 
 /**
  * Starts a music track once the one in force has faded out, or fades out to silence for track 0. The track in force plays
- * on. A song repeats when its own row says so: the short stingers play once.
+ * on. A song repeats when its own row says so or when it is the arena music of the match: the short stingers play once.
  * @param track Music track id, 0 for silence.
  */
 void G_MusicPlay(uint32_t track);
 
 /**
- * Reads the track G_MusicPlay last started.
+ * Starts the arena music of a match, which repeats until the match ends. A track that does not start leaves the music in
+ * force.
+ * @param track Music track id, never 0.
+ * @return MOTECH_OK, or the status S_MusicTrack refused it with.
+ */
+int G_MusicArena(uint32_t track);
+
+/**
+ * Reads the track G_MusicPlay or G_MusicArena last started.
  * @return The track id, 0 for silence.
  */
 uint32_t G_MusicCurrent(void);

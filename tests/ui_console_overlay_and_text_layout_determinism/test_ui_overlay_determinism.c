@@ -3,6 +3,8 @@
  * bar and the console) at each odd size and tick rate, digested in fresh processes poisoned 0xA5
  * and 0x5A. */
 #include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 
 #include "../test_text.h"
 #include "PORT/MENU_SEAM.H"
@@ -109,10 +111,15 @@ static uint64_t scenario(void) {
     return rec.digest;
 }
 
-int main(void) {
-    const uint64_t first = uco_poisoned_run(0xA5, scenario);
-    const uint64_t second = uco_poisoned_run(0x5A, scenario);
-    Test_Check(first == second, "the overlay draws are bit identical whatever memory held before");
-    printf("ui overlay digest %016llx\n", (unsigned long long)first);
+int main(int argc, char **argv) {
+    Test_Check(argc == 4, "usage: run <fill> <file>, or check <file> <file>");
+    if (strcmp(argv[1], "check") == 0) {
+        const uint64_t digest = uco_same_digest(
+            argv[2], argv[3], "the overlay draws are bit identical whatever memory held before");
+        printf("ui overlay digest %016llx\n", (unsigned long long)digest);
+        return 0;
+    }
+    Test_Check(strcmp(argv[1], "run") == 0, "the mode is run or check");
+    uco_poisoned_run((unsigned char)strtoul(argv[2], nullptr, 0), scenario, argv[3]);
     return 0;
 }

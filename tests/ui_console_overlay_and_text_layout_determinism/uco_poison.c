@@ -4,9 +4,8 @@
 #include <malloc.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/wait.h>
-#include <unistd.h>
 
+#include "../test_fresh.h"
 #include "../test_text.h"
 #include "uco_support.h"
 
@@ -43,7 +42,7 @@ void *uco_wrap_realloc(void *old, size_t size) {
         frame[i] = fill;
 }
 
-static void child_run(unsigned char fill, uint64_t (*scenario)(void), int out) {
+void uco_poisoned_run(unsigned char fill, uint64_t (*scenario)(void), const char *path) {
     g_fill = fill;
     /* Called through a volatile pointer, so the compiler cannot reason about what a new block
      * holds. */
@@ -55,30 +54,13 @@ static void child_run(unsigned char fill, uint64_t (*scenario)(void), int out) {
     free(probe);
     poison_stack(fill);
     const uint64_t digest = scenario();
-    Test_Check(write(out, &digest, sizeof digest) == (ssize_t)sizeof digest,
-               "the child reports its digest");
-    close(out);
-    exit(EXIT_SUCCESS);
+    Test_FreshWrite(path, &digest, sizeof digest);
 }
 
-uint64_t uco_poisoned_run(unsigned char fill, uint64_t (*scenario)(void)) {
-    int ends[2];
-    Test_Check(pipe(ends) == 0, "a pipe opens");
-    Test_Flush(nullptr);
-    const pid_t child = fork();
-    Test_Check(child >= 0, "the fresh process starts");
-    if (child == 0) {
-        close(ends[0]);
-        child_run(fill, scenario, ends[1]);
-    }
-    close(ends[1]);
-    uint64_t digest = 0;
-    const ssize_t got = read(ends[0], &digest, sizeof digest);
-    close(ends[0]);
-    int status = 0;
-    /* A wait status of zero is a normal exit with code zero. */
-    Test_Check(waitpid(child, &status, 0) == child && status == 0,
-               "the poisoned run ends clean, with no sanitizer report and no leak");
-    Test_Check(got == (ssize_t)sizeof digest, "the poisoned run reported a digest");
-    return digest;
+uint64_t uco_same_digest(const char *first, const char *second, const char *what) {
+    uint64_t digests[2] = {0};
+    Test_FreshRead(first, &digests[0], sizeof digests[0]);
+    Test_FreshRead(second, &digests[1], sizeof digests[1]);
+    Test_Check(digests[0] == digests[1], what);
+    return digests[0];
 }

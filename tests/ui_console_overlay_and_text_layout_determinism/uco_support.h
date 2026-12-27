@@ -52,12 +52,22 @@ static inline void uco_hash_floats(uint64_t *digest, const float *values, size_t
 }
 
 /**
- * Runs a scenario in a fresh forked process whose new heap memory and dead stack are filled with a
- * byte, and returns the digest the scenario answers. The child exits through exit(), so a sanitizer
- * report or a leak fails the test.
+ * Runs a scenario with new heap memory and dead stack filled with a byte and writes the digest the
+ * scenario answers. The run is a CTest entry of its own that returns from main, so a sanitizer
+ * report or a leak fails it.
  * @param fill The poison byte.
  * @param scenario Builds everything it needs, draws, tears down and answers its digest.
+ * @param path Receives the digest.
  */
-uint64_t uco_poisoned_run(unsigned char fill, uint64_t (*scenario)(void));
+void uco_poisoned_run(unsigned char fill, uint64_t (*scenario)(void), const char *path);
+
+/**
+ * Checks that two runs wrote the same digest.
+ * @param first The file of one run.
+ * @param second The file of the other.
+ * @param what The failure text.
+ * @return The digest.
+ */
+uint64_t uco_same_digest(const char *first, const char *second, const char *what);
 
 #endif

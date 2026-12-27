@@ -242,8 +242,9 @@ static uint64_t scenario(void) {
 
 /* One surface size a run, named as WIDTHxHEIGHT, so each test stays fast. */
 int main(int argc, char **argv) {
+    Test_Check(argc == 5, "usage: <size> run <fill> <file>, or <size> check <file> <file>");
     bool known = false;
-    for (size_t s = 0; argc == 2 && s < UCO_SIZE_COUNT; ++s) {
+    for (size_t s = 0; s < UCO_SIZE_COUNT; ++s) {
         char name[32];
         Test_Text(name, sizeof name, "%ux%u", uco_sizes[s].width, uco_sizes[s].height);
         if (!strcmp(argv[1], name)) {
@@ -252,9 +253,13 @@ int main(int argc, char **argv) {
         }
     }
     Test_Check(known, "the argument names a surface size of the suite");
-    const uint64_t first = uco_poisoned_run(0xA5, scenario);
-    const uint64_t second = uco_poisoned_run(0x5A, scenario);
-    Test_Check(first == second, "the frame packets are bit identical whatever memory held before");
-    printf("renderer overlay digest %016llx\n", (unsigned long long)first);
+    if (strcmp(argv[2], "check") == 0) {
+        const uint64_t digest = uco_same_digest(
+            argv[3], argv[4], "the frame packets are bit identical whatever memory held before");
+        printf("renderer overlay digest %016llx\n", (unsigned long long)digest);
+        return 0;
+    }
+    Test_Check(strcmp(argv[2], "run") == 0, "the mode is run or check");
+    uco_poisoned_run((unsigned char)strtoul(argv[3], nullptr, 0), scenario, argv[4]);
     return 0;
 }

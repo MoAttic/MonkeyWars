@@ -73,7 +73,6 @@ rage_test_layer(slice tests/framerate framerate_cadence)
 # Long sweeps of the mixer, the menus and the update prompt: thousands of steps each, over 100 ms even alone.
 rage_test_layer(slice tests/audio_music_mixer_and_cues_stress audio_stress_mixer audio_stress_midi audio_stress_events)
 rage_test_layer(slice tests/client_runner_capture_and_update_stress client_stress_update)
-rage_test_layer(slice tests/game_engine_cache_and_math_determinism determinism_utility)
 rage_test_layer(slice tests/packaging_cues_midi_model_and_sprites_determinism packaging_codec_determinism_model_glb)
 rage_test_layer(slice tests/sys_game_entry_and_startup_error_edges sys_edges_entry_cli)
 rage_test_layer(slice tests/ui_menus_options_and_hud_determinism ui_det_emission_20000x10984 ui_det_emission_1337x777
@@ -93,7 +92,8 @@ rage_test_layer("slice;sanitize" tests/sys_game_entry_and_startup_error_edges sy
 rage_test_layer("slice;sanitize" tests/assets_models_levels_and_pack_io_determinism amlp_determinism_processes)
 # Stress runs at 100 ms of CPU on a busy runner.
 rage_test_layer("slice;sanitize" tests/ui_navigation_focus_and_layout_exhaustive ui_nav_stress_pack)
-rage_test_layer("slice;sanitize" tests/ui_console_overlay_and_text_layout_determinism uco_ui_overlay_determinism)
+rage_test_layer("slice;sanitize" tests/ui_console_overlay_and_text_layout_determinism uco_ui_overlay_determinism
+    uco_ui_overlay_determinism_a5 uco_ui_overlay_determinism_5a)
 # Every bit of the sound bank flipped, close to 100 ms of CPU alone.
 rage_test_layer("slice;sanitize" tests/packaging_cues_midi_model_and_sprites_determinism
     packaging_codec_determinism_sound_bank_flips)

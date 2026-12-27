@@ -1,11 +1,11 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* One whole video life in two fresh processes, their memory poisoned 0xA5 and 0x5A, at the tick
- * rate given: the device sees the same bytes in both. Each process exits normally, so LeakSanitizer
+/* One whole video life in two processes, their memory poisoned 0xA5 and 0x5A, at the tick rate
+ * given: the device sees the same bytes in both. Each process exits normally, so LeakSanitizer
  * checks it. */
+#include "../test_fresh.h"
 #include "../test_text.h"
 #include "harness.h"
-#include <sys/wait.h>
-#include <unistd.h>
+#include <string.h>
 
 typedef struct {
     uint64_t digest;
@@ -57,36 +57,33 @@ static Outcome life(unsigned hz) {
     return outcome;
 }
 
-static Outcome fresh(unsigned hz, unsigned char poison) {
-    int ends[2];
-    CHECK(pipe(ends) == 0);
-    Test_Flush(NULL);
-    const pid_t child = fork();
-    CHECK(child >= 0);
-    if (child == 0) {
-        (void)close(ends[0]);
-        harness_poison(poison);
-        const Outcome outcome = life(hz);
-        CHECK(write(ends[1], &outcome, sizeof outcome) == (ssize_t)sizeof outcome);
-        (void)close(ends[1]);
-        exit(EXIT_SUCCESS);
-    }
-    (void)close(ends[1]);
+/* What the process of one poison byte saw. */
+static Outcome recorded(const char *folder, unsigned hz, unsigned poison) {
+    char path[1024];
+    Test_Text(path, sizeof path, "%s/%u.%u", folder, hz, poison);
     Outcome outcome = {0};
-    const ssize_t got = read(ends[0], &outcome, sizeof outcome);
-    (void)close(ends[0]);
-    int status = 0;
-    CHECK(waitpid(child, &status, 0) == child);
-    CHECK(WIFEXITED(status) && WEXITSTATUS(status) == EXIT_SUCCESS);
-    CHECK(got == (ssize_t)sizeof outcome);
+    Test_FreshRead(path, &outcome, sizeof outcome);
     return outcome;
 }
 
+/* "run <hz> <byte> <folder>" lives one video life and writes what the device saw. "check <hz>
+ * <folder>" compares the lives under both bytes. */
 int main(int argc, char **argv) {
-    CHECK(argc == 2);
-    const unsigned hz = (unsigned)strtoul(argv[1], NULL, 10);
+    CHECK(argc == 5 || argc == 4);
+    const unsigned hz = (unsigned)strtoul(argv[2], NULL, 10);
     CHECK(hz > 0);
-    const Outcome a = fresh(hz, 0xA5), b = fresh(hz, 0x5A);
+    if (strcmp(argv[1], "run") == 0) {
+        CHECK(argc == 5);
+        const unsigned poison = (unsigned)strtoul(argv[3], NULL, 10);
+        harness_poison((unsigned char)poison);
+        const Outcome outcome = life(hz);
+        char path[1024];
+        Test_Text(path, sizeof path, "%s/%u.%u", argv[4], hz, poison);
+        Test_FreshWrite(path, &outcome, sizeof outcome);
+        return EXIT_SUCCESS;
+    }
+    CHECK(argc == 4 && strcmp(argv[1], "check") == 0);
+    const Outcome a = recorded(argv[3], hz, 0xA5), b = recorded(argv[3], hz, 0x5A);
     CHECK(a.digest == b.digest && a.states == b.states);
     CHECK(a.draws == b.draws && a.targets == b.targets && a.uploads == b.uploads &&
           a.presents == b.presents);

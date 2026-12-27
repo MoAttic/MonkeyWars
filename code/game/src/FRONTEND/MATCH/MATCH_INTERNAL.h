@@ -12,21 +12,6 @@
 extern "C" {
 #endif
 
-/** Audio cues of the match setup screens, numbered as data/audio/cues.json names them. */
-enum {
-    MATCH_CUE_COUNT_STEP = 3713,
-    MATCH_CUE_OPTION_STEP = 3712,
-    MATCH_CUE_REFUSE = 3708,
-    MATCH_CUE_SCENARIO_OPEN = 3704
-};
-
-/**
- * Plays one cue of the match setup screens as a flat event.
- * @param cue Cue identifier.
- * @return MOTECH_OK or the S_EventPlay error.
- */
-int Match_CuePlay(unsigned cue);
-
 /**
  * Steps the player count of screen 26 and refreshes the screen.
  * @param delta Plus or minus one, or zero to advance and wrap as an accept does.

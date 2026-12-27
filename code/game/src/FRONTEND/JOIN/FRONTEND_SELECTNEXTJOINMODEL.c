@@ -1,7 +1,8 @@
 #include <stdio.h>
 
 #include "COMMON/RUNTIME_DECLARATIONS.H"
-#include "../../MENU/SELECTION/SELECT_EVENTS.H"
+#include "PORT/MENU_SOUND.H"
+#include "qcommon/com_format.h"
 #include "include_asm.h"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/LONE/G_LANGUAGEINDEX.H"
@@ -67,7 +68,8 @@ static s32 join_place_id(s32 variant, s32 place) {
  */
 static bool join_skips(s32 id) {
     const Pack_Character *pack = id >= PACK_CHARACTER_FIRST ? Pack_CastByNumber((int)id) : nullptr;
-    return id == -1 || (pack && pack->hidden);
+    const bool hidden = pack && pack->hidden;
+    return hidden || id == -1;
 }
 
 /**
@@ -83,9 +85,9 @@ static void join_seat_model(int row, s32 variant, s32 place) {
 
     g_joinRequestEntries[row].variant = variant;
     g_joinRequestEntries[row].id = join_place_id(variant, place);
-    (void)snprintf(g_joinRequestEntries[row].name, sizeof g_joinRequestEntries[row].name, "%s", name);
+    Com_Text(g_joinRequestEntries[row].name, sizeof g_joinRequestEntries[row].name, "%s", name);
     g_joinRequestEntries[row].variantC = variant;
-    Select_PlayCue(3713);
+    (void)G_MenuSound(MENU_ACT_MOVE, nullptr);
 }
 
 /**

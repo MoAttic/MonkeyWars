@@ -298,7 +298,7 @@ static void check_window_sizes(void) {
     g_hudReferenceViewportHeight = 240;
     find_result = &found_definition;
     found_definition =
-        (PreviewActorDefinition){.kind = 3, .gate = 4, .flags = -1, .boundsA = 1, .boundsB = 2};
+        (PreviewActorDefinition){.kind = 11, .gate = 4, .flags = -1, .boundsA = 1, .boundsB = 2};
     for (size_t i = 0; i < sizeof sizes / sizeof sizes[0]; ++i) {
         const float w = sizes[i][0], h = sizes[i][1];
         set_view(w, h);
@@ -308,7 +308,7 @@ static void check_window_sizes(void) {
                    "the model loads");
         Test_Check(copy->kind == 0 && copy->gate == 0 && copy->flags == 0 && copy->boundsA == 0 &&
                        copy->boundsB == 0 && copy->presetFloat == 10240.0f,
-                   "the copy is made inert");
+                   "the copy is made inert: of kind 0, which the big head and stick cheats scale no bone of");
         Test_Check(preview.sub190.scale.x == position.x * (w / 320.0f) &&
                        preview.sub190.scale.y == position.y * (h / 240.0f) &&
                        preview.sub190.scale.z == position.z * (w / 320.0f),

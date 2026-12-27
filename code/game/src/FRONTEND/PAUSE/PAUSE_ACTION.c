@@ -6,6 +6,7 @@
  * confirms a quit or a skip.
  */
 #include <stddef.h>
+#include <stdio.h>
 
 #include "COMMON/SHARED_OPTIONSSCREEN.H"
 #include "COMMON/SCREEN.H"
@@ -22,6 +23,7 @@
 #include "MENU/PAUSELOADOUT.H"
 #include "PORT/MUSIC_TRACKS.H"
 #include "PORT/MENU_SEAM.H"
+#include "PORT/GAME_AUDIO.H"
 #include "PORT/GAME_FAIL.H"
 #include "audio/s_events.h"
 #include "motech/status.h"
@@ -162,53 +164,58 @@ static int pause_close_all(void) {
     return MOTECH_OK;
 }
 
-/**
- * Confirms the quit: music to the menu track, the match released and the exit screen opened.
- * @return The status of the exit screen open.
- */
-static int pause_confirm_quit(void) {
+/** Releases the match behind the black of the sweep and opens the exit screen in place of the pause screens. */
+static int pause_arrive_outside(void) {
     const int exit_screen = pause_exit_screen();
-    /* A run whose audio device did not open has no mixer and answers MOTECH_ERR_CONTRACT: the quit goes on in silence. */
-    const int music = S_MusicTrack(MUSIC_TRACK_MENU, 1.0f, true);
-    if (music != MOTECH_OK && music != MOTECH_ERR_CONTRACT) {
-        G_Fatal("pause: menu music track %d failed with status %d", (int)MUSIC_TRACK_MENU, music);
-    }
     G_PauseReleaseMatch();
     const int closed = pause_close_all();
     return closed != MOTECH_OK ? closed : UI_ScreenOpen(exit_screen);
 }
 
 /**
- * Confirms the skip map or shuffle. A Quickmatch with no cup seats a new shuffled match and a cup draws its next stage:
- * either starts at once over the released level, with no screen mode or session mode of a quit. Otherwise the match is
- * released and the multiplayer setup opens.
- * @return The status of the screens it closed or opened, or MOTECH_ERR_CONTRACT for a refused shuffle, which leaves the
- *         match paused under its confirmation.
+ * Confirms the quit, the same for a Quickmatch as for every other match: the whoosh and its sweep, and the menu music in place
+ * of the match's.
+ * @return The status of the sweep.
  */
-static int pause_confirm_skip(void) {
+static int pause_confirm_quit(void) {
+    const int swept = G_PauseSweep(MENU_GO_MATCH_QUIT, pause_arrive_outside);
+    if (swept == MOTECH_OK) {
+        G_MusicPlay(MUSIC_TRACK_MENU);
+    }
+    return swept;
+}
+
+/**
+ * Goes on to the next match behind the black of the sweep. A Quickmatch with no cup seats a new shuffled match and a cup draws
+ * its next stage: either starts over the released level, with no screen mode or session mode of a quit. Otherwise the match is
+ * released and the multiplayer setup opens. A refused shuffle leaves the match paused under its confirmation.
+ * @return The status of the screens it closed or opened.
+ */
+static int pause_arrive_next(void) {
     bool next;
     if (Menu_IsQuickmatchMatch() && !ScenarioSetup_IsCupSelected()) {
         if (!Frontend_ShuffleQuickmatch()) {
-            return MOTECH_ERR_CONTRACT;
+            (void)fprintf(stderr, "pause: no next Quickmatch could be seated\n");
+            return MOTECH_OK;
         }
         next = true;
     } else {
         next = ScenarioSetup_StartRandomCupStage() != 0;
     }
-    pause_end();
-    if (next) {
-        pause_release_level();
-        pause_music_gain(1.0f);
+    if (!next) {
+        G_PauseReleaseMatch();
         const int closed = pause_close_all();
-        if (closed != MOTECH_OK) {
-            return closed;
-        }
-        Stage_StartConfiguredMatch();
-        return MOTECH_OK;
+        return closed != MOTECH_OK ? closed : UI_ScreenOpen(PAUSE_EXIT_MULTIPLAYER_SETUP);
     }
-    G_PauseReleaseMatch();
+    G_PauseHoldBlack();
+    pause_end();
+    pause_release_level();
+    pause_music_gain(1.0f);
     const int closed = pause_close_all();
-    return closed != MOTECH_OK ? closed : UI_ScreenOpen(PAUSE_EXIT_MULTIPLAYER_SETUP);
+    if (closed == MOTECH_OK) {
+        Stage_StartConfiguredMatch();
+    }
+    return closed;
 }
 
 /**
@@ -240,11 +247,12 @@ int G_PauseRootAction(int owner, const MwuiAction *action) {
             return MOTECH_OK;
         }
     }
-    if (action->kind == MWUI_ACT_BACK || (action->kind == MWUI_ACT_ACTIVATE && action->id == PAUSE_ROW_NO)) {
+    const bool declined = action->kind == MWUI_ACT_ACTIVATE && action->id == PAUSE_ROW_NO;
+    if (declined || action->kind == MWUI_ACT_BACK) {
         return UI_ScreenClose(owner);
     }
     if (action->kind == MWUI_ACT_ACTIVATE && action->id == PAUSE_ROW_YES) {
-        return owner == PAUSE_SCREEN_QUIT ? pause_confirm_quit() : pause_confirm_skip();
+        return owner == PAUSE_SCREEN_QUIT ? pause_confirm_quit() : G_PauseSweep(MENU_GO_MATCH_SKIP, pause_arrive_next);
     }
     return MOTECH_OK;
 }

@@ -60,6 +60,14 @@ void Menu_ShowPauseFighter(const struct Shared_PlayerSettingsRecord *record) {
     (void)record;
 }
 
+/** The sweep ends at once: what it leads to runs. */
+int G_PauseSweep(MenuGo go, PauseArrival *arrival) {
+    (void)go;
+    return arrival();
+}
+
+void G_PauseHoldBlack(void) {}
+
 /** The sweep ends at once: the page it leads to opens. */
 int G_PauseSweepTo(int page) {
     return UI_ScreenOpen(page);
@@ -72,12 +80,9 @@ int S_MusicFade(float gain, uint32_t milliseconds) {
     return MOTECH_OK;
 }
 
-int S_MusicTrack(uint32_t track, float gain, bool loop) {
+void G_MusicPlay(uint32_t track) {
     (void)track;
-    (void)gain;
-    (void)loop;
     s_calls++;
-    return MOTECH_OK;
 }
 
 int UI_ScreenOpen(int owner) {

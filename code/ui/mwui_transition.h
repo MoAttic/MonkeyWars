@@ -34,12 +34,6 @@ typedef enum {
     MWUI_MOTION_COUNT
 } MwuiMotion;
 
-/* Sound ids the cartridge plays at the start of an opening and of a closing. */
-enum { MWUI_SOUND_OPEN = 3703, MWUI_SOUND_CLOSE = 3702 };
-
-/* The crackle of a pulse of static on a standing pane. */
-enum { MWUI_SOUND_STATIC = 3701 };
-
 /* Menu ticks of a whole motion, each one built cartridge frame. A closing's last tick is the first that has nothing of the
  * layer left. */
 enum {
@@ -53,9 +47,6 @@ enum {
 
 /* The seconds of one menu tick. */
 #define MWUI_TICK_SECONDS (1.0 / 30.0)
-
-/* The cue of a list cursor move (SmpButton_SelectNextListEntry) and of a screen leaving the stack (SmpButton focus tick). */
-enum { MWUI_SOUND_MOVE = 3713, MWUI_SOUND_LEAVE = 3700 };
 
 /* Ticks a screen change holds between the end of a panel's closing and the start of the next opening. The original leaves
  * the rock bare for 2 of its frames: the one the closing ends on and this one. Doors and pause panels hold none. */

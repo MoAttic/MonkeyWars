@@ -9,7 +9,9 @@
 #include "COMMON/WORLD.H"
 #include "TYPES.H"
 #include "assets/pack_additive.h"
+#include "PORT/MENU_SOUND.H"
 #include "motech/status.h"
+#include "qcommon/com_format.h"
 #include "ui/ui_screen.h"
 
 extern int ScenarioSetup_GetCategoryEntryCount(int index);
@@ -57,14 +59,14 @@ static int setup_name_entry(MatchState *match) {
         if (!arena) {
             return MOTECH_ERR_NOT_FOUND;
         }
-        (void)snprintf(match->arena, sizeof match->arena, "%s", arena->title);
+        Com_Text(match->arena, sizeof match->arena, "%s", arena->title);
         for (char *at = match->arena; *at != '\0'; at++) {
             *at = (char)toupper((unsigned char)*at);
         }
         return MOTECH_OK;
     }
     if (match->selection == 0) {
-        (void)snprintf(match->arena, sizeof match->arena, "GAUNTLET");
+        Com_Text(match->arena, sizeof match->arena, "GAUNTLET");
         return MOTECH_OK;
     }
     const s32 level = ScenarioSetup_ResolveArenaFromSelection(ScenarioSetup_CategoryToList(match->category), match->selection);
@@ -116,7 +118,7 @@ int Setup_Prepare(void) {
     if (status != MOTECH_OK) {
         return status;
     }
-    (void)Match_CuePlay(MATCH_CUE_SCENARIO_OPEN);
+    (void)G_MenuSound(MENU_ACT_CONFIRM, nullptr);
     return MOTECH_OK;
 }
 

@@ -12,6 +12,7 @@
 #include "COMMON/SHAREDPLAYER.H"
 #include "SYSTEM/LIST.H"
 #include "PORT/GAME_FAIL.H"
+#include "audio/s_events.h"
 #include "qcommon/com_seat.h"
 
 /* Initializes camera transforms, viewport state, clipping records, and resource lists. */
@@ -111,7 +112,6 @@ void Pools_InitializeGameplayCamera(GameplayCamera *camera) {
 extern f32 k_menuInitialCounterValue;
 extern char g_camerasText[];
 extern char g_screenMessageAllocationLabel[];
-#include "../../SELECTION/SELECT_EVENTS.H"
 extern void Cache_DrainAndCompactResources(s32);
 extern void Cache_ReleaseResource(void *, void *);
 extern void *Cache_AllocateResource(s32, s32, s32, char *);

@@ -49,10 +49,12 @@ static u8 s_dynamicLine[] = "DYNAMIC LIGHTING";
 static Com_ShowcaseScene scene_now(void) {
     if (g_gameSession.mode != MATCH_MODE)
         return COM_SHOWCASE_NONE;
-    /* The level flies its camera in match mode, before the players take over. */
-    if (Cinema_IsSequenceInWindow() != 0)
+    /* The level flies its camera in match mode, before the players take over. The camera a pause menu flies is no intro. */
+    const bool paused = g_gameSession.clockPaused != 0;
+    if (!paused && Cinema_IsSequenceInWindow() != 0)
         return COM_SHOWCASE_INTRO;
-    if (Cinema_IsSequenceActive() == 0 && g_world.frozen == 0)
+    const bool played = paused || Cinema_IsSequenceActive() == 0;
+    if (played && g_world.frozen == 0)
         return COM_SHOWCASE_PLAY;
     return COM_SHOWCASE_NONE;
 }
@@ -75,8 +77,10 @@ static SharedPlayer *view_holder(void) {
     SharedPlayer *holder = nullptr;
     for (SharedPlayer *player = (SharedPlayer *)g_gameSession.menu->m_ActiveList.head; player;
          player = (SharedPlayer *)player->next) {
-        if (player->computerControlled && player->view &&
-            (!holder || ((GameplayCamera *)player->view)->index < ((GameplayCamera *)holder->view)->index))
+        const bool followed = player->computerControlled && player->view;
+        if (!followed)
+            continue;
+        if (!holder || ((GameplayCamera *)player->view)->index < ((GameplayCamera *)holder->view)->index)
             holder = player;
     }
     return holder;
@@ -95,7 +99,8 @@ static const char *pass_view(const Com_ViewAsk *ask) {
     uint32_t seats = 0;
     for (SharedPlayer *player = (SharedPlayer *)g_gameSession.menu->m_ActiveList.head; player;
          player = (SharedPlayer *)player->next) {
-        if (player->computerControlled && (player == holder || !player->view))
+        const bool free_to_show = player == holder || !player->view;
+        if (player->computerControlled && free_to_show)
             seats |= 1U << (unsigned)slot_of(player);
     }
     const int slot = Com_ViewAskPick(seats, slot_of(holder), ask);
@@ -230,8 +235,10 @@ void G_ShowcaseFrame(void) {
     note_light();
     const uint32_t cut = s_viewCut;
     take_view_asks(step.pass_view);
-    if (step.started || s_viewCut != cut || step.lighting >= 0)
-        (void)fflush(stdout);
+    if (step.started || s_viewCut != cut || step.lighting >= 0) {
+        if (fflush(stdout) != 0)
+            G_Fatal("the showcase could not write its log");
+    }
 }
 
 int G_ShowcaseIntroAsked(void) {

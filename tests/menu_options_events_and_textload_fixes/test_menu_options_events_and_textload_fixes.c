@@ -17,7 +17,7 @@
 #include "COMMON/WORLD.H"
 #include "PORT/GAME_FAIL.H"
 #include "PORT/MENU_SEAM.H"
-#include "PORT/MENU_WHOOSH_SOUND.H"
+#include "ui/menu_cues.h"
 #include "SYSTEM/EVENTS_APPLYDAMAGEEVENT.H"
 #include "audio/s_events.h"
 #include "motech/status.h"
@@ -147,7 +147,7 @@ MatchState *Match_StateGet(void) {
 }
 int S_EventPlay(uint32_t cue, const S_EventSource *source, uint32_t *voice) {
     (void)source, (void)voice;
-    return cue == SOUND_MENU_WHOOSH ? wipe.cue_status : MOTECH_OK;
+    return cue == menu_cue(MENU_ACT_WHOOSH) ? wipe.cue_status : MOTECH_OK;
 }
 void MatchWipe_Start(MenuSweep sweep) {
     (void)sweep;

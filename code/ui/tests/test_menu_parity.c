@@ -9,6 +9,7 @@
 #include <string.h>
 
 #include "../../../tests/test_check.h"
+#include "../menu_cues.h"
 #include "../mwui_theme.h"
 #include "../mwui_transition.h"
 #include "../ui_text.h"
@@ -112,14 +113,42 @@ static void check_font_parity(void)
 }
 
 /**
+ * Holds every act of the menus to the cue the cartridge plays for it, and every change to its cue and its sweep.
+ */
+static void check_menu_table(void)
+{
+    static const struct {
+        MenuAct act;
+        uint32_t cue;
+    } acts[] = {{MENU_ACT_NONE, 0},       {MENU_ACT_OPEN, 3703},    {MENU_ACT_CLOSE, 3702},  {MENU_ACT_LEAVE, 3700},
+                {MENU_ACT_MOVE, 3713},    {MENU_ACT_STATIC, 3701},  {MENU_ACT_STEP, 3712},   {MENU_ACT_SLIDE, 1120},
+                {MENU_ACT_CONFIRM, 3704}, {MENU_ACT_ACCEPT, 3711},  {MENU_ACT_BACK, 3708},   {MENU_ACT_WHOOSH, 3715}};
+    Test_Check(sizeof acts / sizeof acts[0] == MENU_ACT_KINDS, "every act is held");
+    for (size_t i = 0; i < sizeof acts / sizeof acts[0]; i++)
+        Test_Check(menu_cue(acts[i].act) == acts[i].cue, "an act sounds the cartridge's own cue");
+
+    static const struct {
+        MenuGo go;
+        int ticks;
+    } sweeps[] = {{MENU_GO_PAUSE_OPTIONS, 10}, {MENU_GO_MATCH_QUIT, 11}, {MENU_GO_MATCH_SKIP, 11},
+                  {MENU_GO_MATCH_START, 11},   {MENU_GO_TRIAL_START, 18}};
+    for (size_t i = 0; i < sizeof sweeps / sizeof sweeps[0]; i++) {
+        const MenuTransition transition = menu_transition(sweeps[i].go);
+        Test_Check(transition.act == MENU_ACT_WHOOSH && menu_sweep_last(transition.sweep) == sweeps[i].ticks,
+                   "a change that covers the picture whooshes and takes its measured ticks");
+    }
+    const MenuTransition pause = menu_transition(MENU_GO_PAUSE);
+    Test_Check(sizeof sweeps / sizeof sweeps[0] == MENU_GO_KINDS - 1 && pause.act == MENU_ACT_NONE && pause.sweep == MENU_SWEEP_KINDS,
+               "the pause alone is silent and covers nothing");
+}
+
+/**
  * Checks the screen change of the original: a close, a hold, an open, 13 built frames, 433 ms.
  */
 static void check_screen_change(void)
 {
     Test_Check(MWUI_CLOSE_TICKS + MWUI_SWITCH_HOLD_TICKS + MWUI_OPEN_TICKS == 13, "a screen change is 6 + 1 + 6 built frames");
-    Test_Check(MWUI_SWITCH_HOLD_TICKS > 0 && MWUI_SOUND_MOVE == 3713 && MWUI_SOUND_LEAVE == 3700 &&
-                   MWUI_SOUND_CLOSE == 3702 && MWUI_SOUND_OPEN == 3703,
-               "the cues are the cartridge's own ids");
+    Test_Check(MWUI_SWITCH_HOLD_TICKS > 0, "and the rock is bare between them");
     MwuiTransition now;
     Test_Check(mwui_transition_init(&now, MWUI_MOTION_SPRING) == MOTECH_OK, "a panel starts");
     mwui_transition_show(&now);
@@ -145,6 +174,7 @@ static void check_screen_change(void)
  */
 int main(void)
 {
+    check_menu_table();
     check_screen_change();
     check_open_speed();
     check_phase_is_continuous();

@@ -1,4 +1,5 @@
 #include "COMMON/WORLD.H"
+#include "COMMON/GAME_SESSION.H"
 #include "COMMON/ENTRYRECAT8V4.H"
 #include "COMMON/LIGHT_VOLUME_AND_TRIGGER_VIEWS.H"
 #include "TYPES.H"
@@ -40,7 +41,8 @@ void Menu_ProcessTrackItemEvents(void) {
 
     time = context->time;
     late = 0;
-    if (Cinema_IsSequenceActive() == 0) {
+    /* A camera that flies over a paused match releases nothing of the match. */
+    if (Cinema_IsSequenceActive() == 0 || g_gameSession.clockPaused != 0) {
         return;
     }
     if (context->sequenceAdvanceRequested == 0) {

@@ -8,6 +8,7 @@
 #ifndef UI_SCREENS_PAUSE_IDS_H
 #define UI_SCREENS_PAUSE_IDS_H
 
+#include "ui/menu_cues.h"
 #include "ui/mwui_input.h"
 
 #ifdef __cplusplus
@@ -80,7 +81,8 @@ enum { PAUSE_VIEW_NOTICE_ARENA = 181 };
  * @return true when the HUD is drawn.
  */
 static inline bool PauseShowsHud(int top) {
-    return top < 0 || top == PAUSE_SCREEN_ROOT || top == PAUSE_SCREEN_QUIT || top == PAUSE_SCREEN_SKIP;
+    const bool question = top == PAUSE_SCREEN_QUIT || top == PAUSE_SCREEN_SKIP;
+    return question || top < 0 || top == PAUSE_SCREEN_ROOT;
 }
 
 /** The cheats the rule page lists. */
@@ -127,22 +129,34 @@ int G_PauseOpenMatchStart(void);
  */
 int G_PauseNoticeKind(void);
 
+/** What a sweep does once the screen is black. It opens the screen that follows, or calls G_PauseHoldBlack and starts a match. */
+typedef int PauseArrival(void);
+
 /**
- * Sounds the menu whoosh and sweeps the screen to black, then opens a page. A sweep already running takes no second one.
- * @param page The screen owner the sweep leads to.
+ * Sounds the act of a change and sweeps the screen to black, then runs its arrival. The black lifts once the screen the arrival
+ * opened has taken the place of the one before. A sweep already running takes no second one.
+ * @param go The change.
+ * @param arrival Runs behind the black. Any status but MOTECH_OK stops the game.
  * @return MOTECH_OK, or the status of the refused cue, which starts nothing.
+ */
+int G_PauseSweep(MenuGo go, PauseArrival *arrival);
+
+/** Holds the screen black from an arrival that starts a match until the session leaves its mode. */
+void G_PauseHoldBlack(void);
+
+/**
+ * Sweeps from the pause bay to a page.
+ * @param page The screen owner the sweep leads to.
+ * @return As G_PauseSweep.
  */
 int G_PauseSweepTo(int page);
 
-/**
- * Steps the running wipe, one of its thirteen frames a built frame. When it ends it opens the page it leads to and lifts
- * once that page stands open, or starts the match the accepted notice asked for.
- */
+/** Steps the running sweep, one frame a built frame, and runs its arrival when it ends. */
 void G_PauseStartTick(void);
 
 /**
  * Tells whether the screen stays black between the end of the wipe and the fade in of the match.
- * @return True until the session leaves the mode the notice was accepted in.
+ * @return True until the session leaves the mode the sweep ended in.
  */
 bool G_PauseStartBlack(void);
 

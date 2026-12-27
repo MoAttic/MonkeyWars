@@ -115,13 +115,57 @@ static void check_wide_head(void)
     const PortraitFrame narrow = frame_of(&bust, NARROW, &shape), wide = frame_of(&bust, 8.0f * NARROW, &shape);
     Test_Check(near(narrow.height * NARROW, 0.7f * shape.width), "at most 15 percent goes at each side");
     Test_Check(wide.height * 8.0f * NARROW >= shape.width, "a bay with the room for it shows the whole head");
-    check_always(&shape, narrow, NARROW, "a wide head keeps the rules");
+    Test_Check(near(narrow.y, shape.top + 0.5f * 0.96f * (shape.floor - shape.top)), "and one that leaves most of the bay empty stands in its middle");
 
     Boxes tall = {0};
     add(&tall, TORSO, 0.0f, 0.10f, 0.30f, 0.60f);
     add(&tall, HEAD, 0.0f, 0.18f, 0.18f, 0.30f);
     const PortraitFrame whole = frame_of(&tall, NARROW, &shape);
     Test_Check(whole.height * NARROW >= shape.width, "a head that leaves less than a third of the bay empty loses nothing");
+}
+
+/** The bay of the pause and of the narrow select pages, 34 by 79 cells of the menu. */
+static constexpr float CELLS = 34.0f / 79.0f;
+
+/** Fighters of the cartridge as the narrow bay showed them in the captures of all 17, in heights of that bay. */
+static void check_fighters(void)
+{
+    static const struct {
+        const char *name;
+        PortraitShape shape;
+        bool fills; /* the bust reaches from the top of the bay to its floor */
+    } fighters[] = {
+        {"Mantid Drone", {.top = 0.03f, .chin = 0.44f, .floor = 1.30f, .middle = 0.22f, .width = 0.42f}, true},
+        {"Mantid Soldier", {.top = 0.34f, .chin = 0.90f, .floor = 1.03f, .middle = 0.22f, .width = 0.63f}, false},
+        {"Oblivion Spawn", {.top = 0.36f, .chin = 0.67f, .floor = 1.03f, .middle = 0.22f, .width = 0.63f}, false},
+        {"Symbiont", {.top = 0.05f, .chin = 0.47f, .floor = 1.50f, .middle = 0.22f, .width = 0.42f}, true},
+        {"Mantid Mites", {.top = 0.68f, .chin = 0.98f, .floor = 1.01f, .middle = 0.22f, .width = 0.63f}, false},
+    };
+    for (size_t i = 0; i < sizeof fighters / sizeof fighters[0]; ++i) {
+        const PortraitShape *shape = &fighters[i].shape;
+        PortraitFrame frame = {0};
+        Test_Check(Portrait_Place(shape, CELLS, &frame) == MOTECH_OK, fighters[i].name);
+        const float over = (shape->top - (frame.y - 0.5f * frame.height)) / frame.height;
+        const float chin = (shape->chin - (frame.y - 0.5f * frame.height)) / frame.height;
+        Test_Check(near(frame.x, shape->middle), "the head stands in the middle of the bay");
+        Test_Check(over >= SKY - 1e-4f && over <= 0.37f && chin < 0.96f, "its top and its chin are in the bay, and it never lies at its foot");
+        Test_Check(!fighters[i].fills || near(over, SKY), "a bust that fills the bay keeps the room over its head and no more");
+        Test_Check(frame.height * CELLS >= 0.7f * shape->width - 1e-4f, "no side of the head loses more than 15 percent");
+    }
+}
+
+/** A bay that slides open moves the frame with no jump, also where the head leaves the floor. */
+static void check_slide(void)
+{
+    const PortraitShape mites = {.top = 0.68f, .chin = 0.98f, .floor = 1.01f, .middle = 0.22f, .width = 0.63f};
+    PortraitFrame before = {0};
+    for (int step = 0; step <= 200; ++step) {
+        PortraitFrame frame = {0};
+        Test_Check(Portrait_Place(&mites, CELLS * (1.0f + (float)step / 200.0f), &frame) == MOTECH_OK, "every width has a frame");
+        const float over = (mites.top - frame.y) / frame.height, last = step ? (mites.top - before.y) / before.height : over;
+        Test_Check(fabsf(over - last) < 0.01f, "the head moves by less than a hundredth of the bay a step");
+        before = frame;
+    }
 }
 
 /** A weapon beside the head is not the head, however high it stands. */
@@ -232,6 +276,8 @@ int main(void)
     check_common();
     check_short();
     check_wide_head();
+    check_fighters();
+    check_slide();
     check_weapon();
     check_lean();
     check_headless();

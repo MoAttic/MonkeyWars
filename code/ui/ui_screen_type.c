@@ -9,9 +9,6 @@
 #include "ui/mwui_transition.h"
 
 #define UI_SLOTS(list) .slots = (list), .slot_count = sizeof(list) / sizeof(list)[0]
-#define UI_CARTRIDGE_CUES                                                                                              \
-    .enter_cue = MWUI_SOUND_OPEN, .exit_cue = MWUI_SOUND_CLOSE, .leave_cue = MWUI_SOUND_LEAVE,                        \
-    .move_cue = MWUI_SOUND_MOVE
 
 static const UI_ScreenSlot boot_slots[] = {
     {"words", MOTECH_UI_REGION_CENTER, {MOTECH_UI_REGION_FIXED, 200.0f, 50.0f}}};
@@ -35,27 +32,15 @@ const UI_ScreenType UI_SCREEN_BOOT = {.name = "boot", UI_SLOTS(boot_slots)};
 const UI_ScreenType UI_SCREEN_BACKDROP = {.name = "backdrop", UI_SLOTS(backdrop_slots)};
 const UI_ScreenType UI_SCREEN_PROMPT = {.name = "prompt", .borders = {0.0f, 0.0f, 0.0f, 28.0f},
                                         UI_SLOTS(prompt_slots)};
-const UI_ScreenType UI_SCREEN_MENU = {.name = "menu", UI_SLOTS(menu_slots), UI_CARTRIDGE_CUES};
-const UI_ScreenType UI_SCREEN_PAUSE = {.name = "pause", UI_SLOTS(menu_slots), .enter_cue = UI_CUE_SILENT,
-                                       .exit_cue = MWUI_SOUND_CLOSE, .leave_cue = MWUI_SOUND_LEAVE,
-                                       .move_cue = MWUI_SOUND_MOVE};
+const UI_ScreenType UI_SCREEN_MENU = {.name = "menu", UI_SLOTS(menu_slots), .sounds = UI_SOUNDS_ALL};
+const UI_ScreenType UI_SCREEN_PAUSE = {
+    .name = "pause", UI_SLOTS(menu_slots), .sounds = UI_SOUNDS_ALL & ~UI_SOUNDS(MENU_ACT_OPEN)};
 const UI_ScreenType UI_SCREEN_CONSOLE = {
     .name = "console",
     .borders = {DESIGN_RAIL_W, DESIGN_ROCK_Y, DESIGN_BEZEL_W, DESIGN_MENU_H - DESIGN_ROCK_Y - DESIGN_ROCK_H},
-    UI_SLOTS(console_slots), UI_CARTRIDGE_CUES};
-const UI_ScreenType UI_SCREEN_DIALOG = {.name = "dialog", UI_SLOTS(dialog_slots), UI_CARTRIDGE_CUES};
-const UI_ScreenType UI_SCREEN_WIPE = {.name = "wipe", UI_SLOTS(wipe_slots), UI_CARTRIDGE_CUES};
-
-/**
- * Tells whether a cue is silent or the one the cartridge sounds for its change.
- * @param cue The declared cue.
- * @param standard The cartridge's cue.
- * @return True for either.
- */
-static bool cue_known(uint32_t cue, uint32_t standard)
-{
-    return cue == UI_CUE_SILENT || cue == standard;
-}
+    UI_SLOTS(console_slots), .sounds = UI_SOUNDS_ALL};
+const UI_ScreenType UI_SCREEN_DIALOG = {.name = "dialog", UI_SLOTS(dialog_slots), .sounds = UI_SOUNDS_ALL};
+const UI_ScreenType UI_SCREEN_WIPE = {.name = "wipe", UI_SLOTS(wipe_slots), .sounds = UI_SOUNDS_ALL};
 
 /**
  * Tells whether every border of a frame has a size that is a number and not negative.
@@ -94,9 +79,7 @@ int UI_ScreenTypeCheck(const UI_ScreenType *type)
     for (size_t i = 0; i < type->slot_count; ++i)
         if (!slot_known(&type->slots[i]))
             return MOTECH_ERR_INVALID;
-    const bool edges = cue_known(type->enter_cue, MWUI_SOUND_OPEN) && cue_known(type->exit_cue, MWUI_SOUND_CLOSE);
-    const bool inner = cue_known(type->leave_cue, MWUI_SOUND_LEAVE) && cue_known(type->move_cue, MWUI_SOUND_MOVE);
-    return edges && inner ? MOTECH_OK : MOTECH_ERR_INVALID;
+    return (type->sounds & ~UI_SOUNDS_ALL) == 0u ? MOTECH_OK : MOTECH_ERR_INVALID;
 }
 
 int UI_ScreenTypeRegions(const UI_ScreenType *type, float width, float height, MoTechRect out[MOTECH_UI_REGION_COUNT])
@@ -114,11 +97,11 @@ int UI_ScreenTypeRegions(const UI_ScreenType *type, float width, float height, M
 unsigned UI_ScreenTypeMuted(const UI_ScreenType *type)
 {
     unsigned muted = 0;
-    if (type->enter_cue == UI_CUE_SILENT)
+    if ((type->sounds & UI_SOUNDS(MENU_ACT_OPEN)) == 0u)
         muted |= (unsigned)MWUI_EVENT_OPEN_SOUND;
-    if (type->exit_cue == UI_CUE_SILENT)
+    if ((type->sounds & UI_SOUNDS(MENU_ACT_CLOSE)) == 0u)
         muted |= (unsigned)MWUI_EVENT_CLOSE_SOUND;
-    if (type->move_cue == UI_CUE_SILENT)
+    if ((type->sounds & UI_SOUNDS(MENU_ACT_MOVE)) == 0u)
         muted |= (unsigned)MWUI_EVENT_MOVE_SOUND;
     return muted;
 }

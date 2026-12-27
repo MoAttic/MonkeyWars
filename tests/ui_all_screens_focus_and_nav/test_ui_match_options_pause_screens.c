@@ -55,11 +55,6 @@ int Setup_Prepare(void) {
     return MOTECH_OK;
 }
 
-int Match_CuePlay(unsigned cue) {
-    (void)cue;
-    return MOTECH_OK;
-}
-
 static int layer_of(int owner) {
     for (int layer = 0; layer < UI_LAYER_COUNT; ++layer)
         if (UI_ScreenTop(layer) == owner)

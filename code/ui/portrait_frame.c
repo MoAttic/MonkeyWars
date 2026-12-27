@@ -44,6 +44,16 @@ typedef struct Bust {
     uint32_t index_count;
 } Bust;
 
+/** Tells whether a length is finite and over zero. */
+static bool above_zero(float length) {
+    return isfinite(length) && length > 0.0f;
+}
+
+/** Tells whether a shape has a head with a width, over a chin and a floor. */
+static bool has_size(const PortraitShape *shape) {
+    return shape->width > 0.0f && shape->chin > shape->top && shape->floor > shape->top;
+}
+
 /**
  * Tells whether a bust can be read.
  * @param bust The bust.
@@ -109,10 +119,14 @@ static float sum_parts(const Bust *bust, Part parts[PORTRAIT_BONES]) {
  */
 static int find_head(const Part parts[PORTRAIT_BONES], float whole, float axis, float panel) {
     int head = -1;
-    for (int i = 0; i < PORTRAIT_BONES; ++i)
-        if (parts[i].any && parts[i].area >= HEAD_SHARE * whole && fabsf(parts[i].x - axis) < HEAD_REACH * panel &&
-            (head < 0 || parts[i].y < parts[head].y))
+    for (int i = 0; i < PORTRAIT_BONES; ++i) {
+        const bool large = parts[i].any && parts[i].area >= HEAD_SHARE * whole;
+        const bool central = fabsf(parts[i].x - axis) < HEAD_REACH * panel;
+        if (!large || !central)
+            continue;
+        if (head < 0 || parts[i].y < parts[head].y)
             head = i;
+    }
     return head;
 }
 
@@ -123,8 +137,10 @@ static int find_head(const Part parts[PORTRAIT_BONES], float whole, float axis, 
  * @return True when its middle is over the box of the head and it is not larger than the head.
  */
 static bool sits_on(const Part *part, const Part *head) {
-    return part->any && part->area <= head->area && part->x >= head->x0 && part->x <= head->x1 && part->y <= head->y1 &&
-           part->y >= head->y0 - 0.5f * (head->y1 - head->y0);
+    const bool smaller = part->any && part->area <= head->area;
+    const bool across = part->x >= head->x0 && part->x <= head->x1;
+    const bool down = part->y <= head->y1 && part->y >= head->y0 - 0.5f * (head->y1 - head->y0);
+    return smaller && across && down;
 }
 
 /** Orders two floats for qsort. */
@@ -221,7 +237,8 @@ static bool take_band(const Bust *bust, float axis, float panel, PortraitShape *
 int Portrait_Measure(const PortraitPoint *points, uint32_t count, const uint16_t *indices, uint32_t index_count, float axis,
                      float panel, PortraitShape *out) {
     const Bust bust = {points, count, indices, index_count};
-    if (!out || !isfinite(axis) || !isfinite(panel) || !(panel > 0.0f) || !readable(&bust))
+    const bool bay = isfinite(axis) && above_zero(panel);
+    if (!out || !bay || !readable(&bust))
         return MOTECH_ERR_INVALID;
     Part parts[PORTRAIT_BONES];
     const float whole = sum_parts(&bust, parts);
@@ -241,9 +258,10 @@ int Portrait_Measure(const PortraitPoint *points, uint32_t count, const uint16_t
     shape.width = right - left;
     float edge = 0.0f;
     const bool stands = read_edges(&bust, shape.middle - 0.25f * shape.width, shape.middle + 0.25f * shape.width, &edge, &shape.floor);
-    if ((!stands || shape.top - edge > OVER * (shape.floor - edge)) && !take_band(&bust, axis, panel, &shape))
+    const bool headless = !stands || shape.top - edge > OVER * (shape.floor - edge);
+    if (headless && !take_band(&bust, axis, panel, &shape))
         return MOTECH_ERR_NOT_FOUND;
-    if (!(shape.width > 0.0f) || !(shape.chin > shape.top) || !(shape.floor > shape.top))
+    if (!has_size(&shape))
         return MOTECH_ERR_NOT_FOUND;
     find_sides(&bust, &shape);
     *out = shape;
@@ -251,9 +269,13 @@ int Portrait_Measure(const PortraitPoint *points, uint32_t count, const uint16_t
 }
 
 int Portrait_Place(const PortraitShape *shape, float aspect, PortraitFrame *out) {
-    if (!shape || !out || !isfinite(aspect) || !(aspect > 0.0f) || !(shape->width > 0.0f) || !isfinite(shape->width) ||
-        !(shape->chin > shape->top) || !(shape->floor > shape->top) || !isfinite(shape->top) || !isfinite(shape->chin) ||
-        !isfinite(shape->floor) || !isfinite(shape->middle) || !isfinite(shape->left) || !isfinite(shape->right))
+    if (!shape || !out)
+        return MOTECH_ERR_INVALID;
+    const float lines[] = {shape->top, shape->chin, shape->floor, shape->middle, shape->width, shape->left, shape->right};
+    for (size_t i = 0; i < sizeof lines / sizeof lines[0]; ++i)
+        if (!isfinite(lines[i]))
+            return MOTECH_ERR_INVALID;
+    if (!above_zero(aspect) || !has_size(shape))
         return MOTECH_ERR_INVALID;
     const float body = (1.0f - RIM) * (shape->floor - shape->top);
     /* as tall as its heads, or less for a bust that ends sooner */
@@ -264,6 +286,10 @@ int Portrait_Place(const PortraitShape *shape, float aspect, PortraitFrame *out)
     const float height = fmaxf(tall, fminf(whole, least));
     /* the floor of the bay is over the end of the bust, never under it */
     const float bottom = shape->top + fminf(body, (1.0f - SKY) * height);
+    /* A head so wide that the bay stands emptier than allowed even with its sides cut rises from the floor to the middle as the
+     * bay narrows. On the floor it would lie at the foot of a black bay. */
+    const float empty = 1.0f - body / height;
+    const float lift = fmaxf(fminf(empty - EMPTY, 0.5f * empty), 0.0f) * height;
     float middle = shape->middle;
     const float across = height * aspect;
     if (shape->right > shape->left && shape->right - shape->left <= FITS * across) {
@@ -271,13 +297,18 @@ int Portrait_Place(const PortraitShape *shape, float aspect, PortraitFrame *out)
         const float room = fmaxf(0.5f * (across - shape->width) - SIDE * across, 0.0f);
         middle += fminf(fmaxf(0.5f * (shape->left + shape->right) - middle, -room), room);
     }
-    *out = (PortraitFrame){.x = middle, .y = bottom - 0.5f * height, .height = height};
+    *out = (PortraitFrame){.x = middle, .y = bottom - 0.5f * height + lift, .height = height};
     return MOTECH_OK;
 }
 
 int Portrait_Crop(PortraitFrame *frame, const PortraitCrop *crop, float aspect, float share) {
-    if (!frame || !crop || !isfinite(aspect) || !(aspect > 0.0f) || !(share >= 0.0f && share <= 1.0f) || !(crop->width > 0.0f) ||
-        !(crop->left >= 0.0f) || !(crop->top >= 0.0f) || !(crop->left + crop->width <= 1.0f) || !(crop->top + crop->width <= 1.0f))
+    if (!frame || !crop)
+        return MOTECH_ERR_INVALID;
+    const bool across = crop->left >= 0.0f && crop->left + crop->width <= 1.0f;
+    const bool down = crop->top >= 0.0f && crop->top + crop->width <= 1.0f;
+    const bool inside = across && down && crop->width > 0.0f;
+    const bool shared = share >= 0.0f && share <= 1.0f;
+    if (!inside || !shared || !above_zero(aspect))
         return MOTECH_ERR_INVALID;
     const float width = 1.0f + share * (crop->width - 1.0f);
     const float left = share * crop->left, top = share * crop->top;

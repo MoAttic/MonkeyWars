@@ -48,6 +48,7 @@
 #include "input/in_keymap.h"
 #include "input/in_pad.h"
 #include "input/in_pak.h"
+#include "qcommon/com_format.h"
 #include "qcommon/com_matchspec.h"
 #include "qcommon/com_seat.h"
 #include "input/in_plugin.h"
@@ -86,6 +87,7 @@
 #include "sys_profiler.h"
 #include "sys_public.h"
 #include "ui/binding_menu.h"
+#include "ui/menu_cues.h"
 #include "ui/mwui_theme.h"
 #include "ui/name_entry.h"
 #include "ui/screens/expansions_screen.h"
@@ -145,7 +147,6 @@ static bool register_all_cvars(MoTechCvarRegistry *registry) {
  */
 static void message(bool dialogs, bool error, const char *title, const char *text) {
     (void)fprintf(stderr, "%s\n%s\n", title, text);
-    (void)fflush(stderr);
     if (dialogs)
         (void)Sys_PrepackNotice(title, text, error);
 }
@@ -162,11 +163,11 @@ static void show_startup_error(bool headless, const char *detail, const char *us
         return;
     char text[INST_PATH + 256];
     if (user && user[0])
-        (void)snprintf(text, sizeof text,
+        Com_Text(text, sizeof text,
                  "MonkeyWars could not start (%s).\n\nUser folder: %s\n\nCheck your shortcut arguments or re-run MonkeyWars Setup.",
                  detail, user);
     else
-        (void)snprintf(text, sizeof text,
+        Com_Text(text, sizeof text,
                  "MonkeyWars could not start (%s).\n\nCheck your shortcut arguments or re-run MonkeyWars Setup.", detail);
     (void)Sys_PrepackNotice("MonkeyWars Startup Error", text, true);
 }
@@ -214,23 +215,23 @@ static const char *supported_label(void) {
 static int missing_data(bool dialogs, const char *user, const InstAssets *assets) {
     char title[256], text[2048];
     if (assets->status == INST_ASSETS_NEWER) {
-        (void)snprintf(title, sizeof title, "These game files were made by a newer %s", inst_game.product);
-        (void)snprintf(text, sizeof text,
+        Com_Text(title, sizeof title, "These game files were made by a newer %s", inst_game.product);
+        Com_Text(text, sizeof text,
                  "The game packs in %s/games/%s were made by a newer version of %s. Update %s, or start it with --user-dir to use another folder.",
                  user, inst_game.game_id, inst_game.product, inst_game.product);
     } else if (assets->status == INST_ASSETS_OLDER) {
-        (void)snprintf(title, sizeof title, "%s needs your ROM again", inst_game.product);
-        (void)snprintf(text, sizeof text,
+        Com_Text(title, sizeof title, "%s needs your ROM again", inst_game.product);
+        Com_Text(text, sizeof text,
                  "The game data in %s was extracted by an older version of %s. Drop your ROM into %s/roms, or start %s with: %s --rom /path/to/rom.z64. Your saves and settings are kept.",
                  user, inst_game.product, user, inst_game.product, inst_game.game);
     } else if (assets->status == INST_ASSETS_DAMAGED) {
-        (void)snprintf(title, sizeof title, "Your extracted game data is damaged");
-        (void)snprintf(text, sizeof text,
+        Com_Text(title, sizeof title, "Your extracted game data is damaged");
+        Com_Text(text, sizeof text,
                  "The game data in %s/games/%s is damaged (%s). Drop your ROM into %s/roms, or start %s with: %s --rom /path/to/rom.z64",
                  user, inst_game.game_id, assets->message, user, inst_game.product, inst_game.game);
     } else {
-        (void)snprintf(title, sizeof title, "%s needs your game cartridge data", inst_game.product);
-        (void)snprintf(text, sizeof text,
+        Com_Text(title, sizeof title, "%s needs your game cartridge data", inst_game.product);
+        Com_Text(text, sizeof text,
                  "%s does not include any game data. Drop your dump of %s (%s) into %s/roms, or start %s with: %s --rom /path/to/rom.z64",
                  inst_game.product, inst_game.title, supported_label(), user, inst_game.product, inst_game.game);
     }
@@ -329,7 +330,9 @@ static bool startup_bar_draw(const SysBootPlan *plan, SysBootStage stage, float 
 static void startup_bar_progress(float frac, const char *stage, void *ctx) {
     StartupBarProgress *p = (StartupBarProgress *)ctx;
     const uint64_t now = Sys_Nanoseconds();
-    if (frac < 1.0f && p->last_ns && (now - p->last_ns) < 33000000ull && (frac - p->last_frac) < 0.02f)
+    const bool drawn = p->last_ns && (now - p->last_ns) < 33000000ull;
+    const bool moved = frac >= 1.0f || (frac - p->last_frac) >= 0.02f;
+    if (drawn && !moved)
         return;
     p->last_ns = now;
     p->last_frac = frac;
@@ -372,7 +375,8 @@ static bool startup_font_from_pack(const char *pk3) {
     inst_zip_close(zip);
     bool found = false;
     Pack_Image image = {0};
-    if (png && widths && widths_size == SYS_BOOT_FONT_METRICS_BYTES && Pack_PngDecode(png, png_size, &image) == MOTECH_OK) {
+    const bool measured = widths && widths_size == SYS_BOOT_FONT_METRICS_BYTES;
+    if (png && measured && Pack_PngDecode(png, png_size, &image) == MOTECH_OK) {
         found = Sys_BootFontSet(image.rgba, image.width, image.height, widths);
         Pack_ImageFree(&image);
     }
@@ -392,7 +396,7 @@ static bool first_run_import_cb(const char *rom_path, char *err, size_t err_cap,
     StartupInboxCtx *startup = (StartupInboxCtx *)ctx;
     InstRom rom;
     if (inst_rom_load(&rom, &inst_game, rom_path) != INST_ROM_SUPPORTED) {
-        (void)snprintf(err, err_cap, "%s", rom.message[0] ? rom.message : "Unsupported ROM file");
+        Com_Text(err, err_cap, "%s", rom.message[0] ? rom.message : "Unsupported ROM file");
         inst_rom_free(&rom);
         return false;
     }
@@ -408,11 +412,11 @@ static bool first_run_import_cb(const char *rom_path, char *err, size_t err_cap,
     const int rc = inst_inbox_process(user_dir, nullptr, &importer, 1, startup_bar_progress, &bar, &res);
     inst_import_set_font_hook(nullptr, nullptr);
     if (rc != 0) {
-        (void)snprintf(err, err_cap, "%s", res.error[0] ? res.error : "Extraction failed");
+        Com_Text(err, err_cap, "%s", res.error[0] ? res.error : "Extraction failed");
         return false;
     }
     if (res.installed_count + res.current_count == 0) {
-        (void)snprintf(err, err_cap, "%s",
+        Com_Text(err, err_cap, "%s",
                  res.rejected_count ? res.rejected[0].reason : "Selected file is not a supported ROM");
         return false;
     }
@@ -460,7 +464,7 @@ static bool startup_inbox_task(void *ctx) {
         unpacked = res.installed_count > 0;
         s->unpacked = unpacked;
         if (res.last_cpak_path[0])
-            (void)snprintf(boot_cpak_path, sizeof boot_cpak_path, "%s", res.last_cpak_path);
+            Com_Text(boot_cpak_path, sizeof boot_cpak_path, "%s", res.last_cpak_path);
         if (!unpacked)
             bar.plan = sys_boot_plan(false);
         st = inst_assets_check(&assets, &inst_game, user_dir, s->base);
@@ -526,12 +530,12 @@ static bool crash_config(const char *user_option, bool headless, EntryCrash *cra
         return false;
     if (snprintf(crash->paths.crash_dir, sizeof crash->paths.crash_dir, "%s/crashes", crash->paths.user_dir) >=
         (int)sizeof crash->paths.crash_dir) {
-        (void)snprintf(err, err_size, "crash: crash folder path too long: %.400s", crash->paths.user_dir);
+        Com_Text(err, err_size, "crash: crash folder path too long: %.400s", crash->paths.user_dir);
         return false;
     }
     if (snprintf(crash->log_path, sizeof crash->log_path, "%s/logs/%s.log", crash->paths.user_dir, inst_game.game) >=
         (int)sizeof crash->log_path) {
-        (void)snprintf(err, err_size, "crash: session log path too long: %.400s", crash->paths.user_dir);
+        Com_Text(err, err_size, "crash: session log path too long: %.400s", crash->paths.user_dir);
         return false;
     }
     crash->config = (Sys_CrashConfig){
@@ -605,9 +609,10 @@ static int resolve_user(SysOptions *options, const char *base, char *user, size_
     char error[512];
     const char *launcher = getenv("RECOMPLAUNCHER_DATA");
     /* RECOMPLAUNCHER_DATA keeps priority over a portable.txt marker. Only --portable beats it. */
-    const bool launcher_wins = !options->portable && launcher && launcher[0];
-    if (!launcher_wins && inst_portable_requested(base, options->portable) &&
-        (!options->user_dir || !options->user_dir[0])) {
+    const bool launched = launcher && launcher[0];
+    const bool chosen = options->user_dir && options->user_dir[0];
+    const bool launcher_wins = launched && !options->portable;
+    if (!launcher_wins && !chosen && inst_portable_requested(base, options->portable)) {
         if (inst_portable_user_dir(base, portable, sizeof portable)) {
             (void)fprintf(stderr, "%s: portable folder is too long: %s\n", inst_game.game, base);
             return EXIT_RUNTIME;
@@ -621,7 +626,7 @@ static int resolve_user(SysOptions *options, const char *base, char *user, size_
     }
     if (inst_user_prepare_game(user, inst_game.game_id)) {
         char text[512];
-        (void)snprintf(text, sizeof text, "cannot create user folder: %s", strerror(errno));
+        Com_Text(text, sizeof text, "cannot create user folder: %s", strerror(errno));
         show_startup_error(Sys_CrashDetectHeadless(), text, user);
         (void)fprintf(stderr, "%s: cannot create the user folder %s: %s\n", inst_game.game, user, strerror(errno));
         return EXIT_RUNTIME;
@@ -630,7 +635,7 @@ static int resolve_user(SysOptions *options, const char *base, char *user, size_
         (void)fprintf(stderr, "%s: config folder path too long: %s\n", inst_game.game, user);
         return EXIT_RUNTIME;
     }
-    const bool managed = (!options->user_dir || !options->user_dir[0]) && launcher && launcher[0];
+    const bool managed = launched && !(options->user_dir && options->user_dir[0]);
     if (managed) {
         char cache_dir[INST_PATH];
         if (snprintf(cache_dir, sizeof cache_dir, "%s/cache", user) < (int)sizeof cache_dir) {
@@ -664,8 +669,9 @@ static bool prepare_assets(SysOptions *options, const char *user, const char *ba
     /* An archive install has no setup to run: a ROM in the program folder is staged on first launch. */
     const MoTechPackImporter importer = inst_ragewars_importer(&inst_game);
     const char *extra = extra_rom_dir();
-    if (!options->rom && status == INST_ASSETS_MISSING && !inst_inbox_has_pending(user, extra, &importer, 1) &&
-        inst_portable_auto_rom(base, false, auto_rom, sizeof auto_rom)) {
+    const bool wanted = !options->rom && status == INST_ASSETS_MISSING;
+    const bool idle = wanted && !inst_inbox_has_pending(user, extra, &importer, 1);
+    if (idle && inst_portable_auto_rom(base, false, auto_rom, sizeof auto_rom)) {
         (void)fprintf(stderr, "%s: first launch, staging %s\n", inst_game.game, auto_rom);
         options->rom = auto_rom;
     }
@@ -736,7 +742,7 @@ static int config_load(void) {
         return bound;
     const MoTechFs *fs = motech_engine_fs(engine);
     char path[INST_PATH + 32];
-    (void)snprintf(path, sizeof path, "%s/%s", config_dir, SYS_CONFIG_FILE);
+    Com_Text(path, sizeof path, "%s/%s", config_dir, SYS_CONFIG_FILE);
     if (fs->kind(fs->self, path) != MOTECH_FS_MISSING) {
         void *text;
         size_t size;
@@ -772,7 +778,7 @@ static bool console_start_match(void *context, const Com_MatchSpec *spec, char *
     if (!Com_MatchSpecFormat(spec, seed, sizeof seed))
         seed[0] = '\0';
     MoTechConsole *console = motech_engine_console(engine);
-    (void)snprintf(line, sizeof line, "%s queued: %s", spec->players ? "match" : "demo", seed);
+    Com_Text(line, sizeof line, "%s queued: %s", spec->players ? "match" : "demo", seed);
     motech_console_print(console, line);
     motech_console_print(console, spec->players ? "It starts when the game is on the main menu."
                                                : "It starts when the game is on the main menu or Press Any Button.");
@@ -794,9 +800,9 @@ static bool console_start_trial(void *context, const Com_TrialSpec *spec, char *
         return false;
     char line[128], character[16] = "auto";
     if (spec->character != COM_TRIAL_CHARACTER_AUTO)
-        (void)snprintf(character, sizeof character, "%d", spec->character);
-    (void)snprintf(line, sizeof line, "%s queued: trial %d %s, character %s", spec->boss ? "boss fight" : "trial",
-                   spec->trial, Com_MatchLevelName(spec->trial), character);
+        Com_Text(character, sizeof character, "%d", spec->character);
+    Com_Text(line, sizeof line, "%s queued: trial %d %s, character %s", spec->boss ? "boss fight" : "trial",
+             spec->trial, Com_MatchLevelName(spec->trial), character);
     MoTechConsole *console = motech_engine_console(engine);
     motech_console_print(console, line);
     motech_console_print(console, "It starts when the game is on the main menu or Press Any Button.");
@@ -994,10 +1000,9 @@ static void game_render(void *self, double alpha) {
 }
 
 /**
- * Plays one flat menu cue: the open (3703) and close (3702) of a panel, the focus tick of a screen that left (3700) and the
- * list cursor move (3713).
+ * Plays one flat menu cue.
  *
- * @param cue Cue id from data/audio/cues.json.
+ * @param cue The menu_cue of an act.
  * @return MOTECH_OK or the status S_EventPlay refused with.
  */
 static int menu_cue_play(uint32_t cue) {
@@ -1020,7 +1025,7 @@ static int hot_reload_vfs(const char *fs_game) {
         (void)fprintf(stderr, "vfs: live hot-reload refused: %s\n", motech_status_name(status));
         return status;
     }
-    (void)snprintf(active_fs_game, sizeof active_fs_game, "%s", mod ? mod : "");
+    Com_Text(active_fs_game, sizeof active_fs_game, "%s", mod ? mod : "");
     /* Refresh UI skins/font/rock/steel, audio cue table, model cache, and mods list immediately in place. */
     (void)UI_Reload(vfs);
     S_EventsReload();
@@ -1052,11 +1057,11 @@ static bool live_threading(void *user, int workers, bool smp, char *error, size_
     if (!Com_ThreadsReconfigure(&next)) {
         char ignored[128];
         (void)R_PluginSetSmp(previous.smp, ignored, sizeof ignored);
-        (void)snprintf(error, capacity, "the worker pool of %d threads did not start", workers);
+        Com_Text(error, capacity, "the worker pool of %d threads did not start", workers);
         return false;
     }
     if (Cache_LoadStart() != MOTECH_OK) {
-        (void)snprintf(error, capacity, "the resource load queue did not take the new worker pool");
+        Com_Text(error, capacity, "the resource load queue did not take the new worker pool");
         return false;
     }
     return true;
@@ -1080,17 +1085,17 @@ static bool live_monitor(void *user, unsigned monitor, char *error, size_t capac
     if (!Sys_GetDisplayInfo(&info)) {
         if (monitor == 0)
             return true;
-        (void)snprintf(error, capacity, "the window has no display to move to monitor %u", monitor);
+        Com_Text(error, capacity, "the window has no display to move to monitor %u", monitor);
         return false;
     }
     if (info.monitor == monitor)
         return true;
     if (monitor >= info.monitor_count) {
-        (void)snprintf(error, capacity, "monitor %u does not exist, %u present", monitor, info.monitor_count);
+        Com_Text(error, capacity, "monitor %u does not exist, %u present", monitor, info.monitor_count);
         return false;
     }
     if (!Sys_SetMonitor(monitor)) {
-        (void)snprintf(error, capacity, "the window did not move to monitor %u", monitor);
+        Com_Text(error, capacity, "the window did not move to monitor %u", monitor);
         return false;
     }
     return true;
@@ -1112,7 +1117,7 @@ static bool live_presentation(void *user, const SysPresentation *want, SysPresen
 static bool live_brightness(void *user, int percent, char *error, size_t capacity) {
     (void)user;
     if (percent < 0 || percent > 100 || !Sys_SetBrightness((float)percent / 50.0f)) {
-        (void)snprintf(error, capacity, "brightness %d is outside 0 to 100", percent);
+        Com_Text(error, capacity, "brightness %d is outside 0 to 100", percent);
         return false;
     }
     return true;
@@ -1133,11 +1138,11 @@ static bool live_texture_filter(void *user, int mode, char *error, size_t capaci
         filter = SYS_TEXTURE_FILTER_POINT;
         break;
     default:
-        (void)snprintf(error, capacity, "texture filter %d is not a filter", mode);
+        Com_Text(error, capacity, "texture filter %d is not a filter", mode);
         return false;
     }
     if (!Sys_SetTextureFilter(filter)) {
-        (void)snprintf(error, capacity, "texture filter %d is not a filter", mode);
+        Com_Text(error, capacity, "texture filter %d is not a filter", mode);
         return false;
     }
     return true;
@@ -1149,11 +1154,11 @@ static bool live_msaa(void *user, unsigned samples, char *error, size_t capacity
     R_SmpDrain();
     const unsigned previous = Sys_GetMsaa();
     if (!Sys_MsaaSupported(samples)) {
-        (void)snprintf(error, capacity, "MSAA %ux is not supported by this device", samples);
+        Com_Text(error, capacity, "MSAA %ux is not supported by this device", samples);
         return false;
     }
     if (!Sys_SetMsaa(samples)) {
-        (void)snprintf(error, capacity, "the device refused MSAA %ux", samples);
+        Com_Text(error, capacity, "the device refused MSAA %ux", samples);
         return false;
     }
     if (!Sys_VideoTargetNow(error, capacity)) {
@@ -1194,7 +1199,7 @@ static void live_fov(void *user, int player, int degrees) {
 static void audio_refused(void *user, const char *id, const char *text, int status) {
     (void)user;
     (void)fprintf(stderr, "audio: %s \"%s\" refused: %s\n", id, text, motech_status_name(status));
-    (void)snprintf(expansion_notice, sizeof expansion_notice, "REFUSED %s %s: %s", id, text, motech_status_name(status));
+    Com_Text(expansion_notice, sizeof expansion_notice, "REFUSED %s %s: %s", id, text, motech_status_name(status));
 }
 
 /** Remounts the packs, overrides and the mod, and flushes the UI, audio and model caches. */
@@ -1202,7 +1207,7 @@ static bool live_mods(void *user, const char *fs_game, char *error, size_t capac
     (void)user;
     const int status = hot_reload_vfs(fs_game);
     if (status != MOTECH_OK) {
-        (void)snprintf(error, capacity, "the packs did not remount: %s", motech_status_name(status));
+        Com_Text(error, capacity, "the packs did not remount: %s", motech_status_name(status));
         return false;
     }
     return true;
@@ -1230,8 +1235,8 @@ static int live_reconcile(void *user) {
     if (refused < 0)
         return MOTECH_ERR_UNSUPPORTED;
     if (refused > 0)
-        (void)snprintf(expansion_notice, sizeof expansion_notice, "REFUSED %s: %s",
-                       SysLive_DomainName(live.refusals[0].domain), live.refusals[0].error);
+        Com_Text(expansion_notice, sizeof expansion_notice, "REFUSED %s: %s",
+                 SysLive_DomainName(live.refusals[0].domain), live.refusals[0].error);
     /* A refused setting went back to its last value, which can grey other rows of the options page that shows it. */
     const int top = UI_ScreenTop(UI_LAYER_MENU);
     if (refused > 0 && Options_PageFind(top)) {
@@ -1296,15 +1301,15 @@ static const char *path_leaf(const char *path) {
 
 static void expansions_query(void *ctx, ExpansionsStatus *out) {
     (void)ctx;
-    (void)snprintf(out->active_mod, sizeof out->active_mod, "%s", active_fs_game);
+    Com_Text(out->active_mod, sizeof out->active_mod, "%s", active_fs_game);
     const char *cur_name = Mods_Name(Mods_Current());
     const char *label;
     if (cur_name && cur_name[0])
         label = cur_name;
     else
         label = active_fs_game[0] ? active_fs_game : "VANILLA";
-    (void)snprintf(out->active_mod_label, sizeof out->active_mod_label, "%s", label);
-    (void)snprintf(out->notice, sizeof out->notice, "%s", expansion_notice);
+    Com_Text(out->active_mod_label, sizeof out->active_mod_label, "%s", label);
+    Com_Text(out->notice, sizeof out->notice, "%s", expansion_notice);
 }
 
 typedef struct {
@@ -1315,7 +1320,9 @@ typedef struct {
 static void backdrop_progress_cb(float frac, const char *stage, void *ctx) {
     BackdropProgressState *st = (BackdropProgressState *)ctx;
     const uint64_t now = Sys_Nanoseconds();
-    if (frac < 1.0f && st->last_ns && (now - st->last_ns) < 33000000ull && (frac - st->last_frac) < 0.02f)
+    const bool drawn = st->last_ns && (now - st->last_ns) < 33000000ull;
+    const bool moved = frac >= 1.0f || (frac - st->last_frac) >= 0.02f;
+    if (drawn && !moved)
         return;
     st->last_ns = now;
     st->last_frac = frac;
@@ -1342,16 +1349,16 @@ static int expansions_add_rom(void *ctx) {
         return MOTECH_OK;
     InstRom rom;
     if (inst_rom_load(&rom, &inst_game, picked) != INST_ROM_SUPPORTED) {
-        (void)snprintf(expansion_notice, sizeof expansion_notice, "UNRECOGNIZED OR UNSUPPORTED ROM");
+        Com_Text(expansion_notice, sizeof expansion_notice, "UNRECOGNIZED OR UNSUPPORTED ROM");
         inst_rom_free(&rom);
         return MOTECH_ERR_FORMAT;
     }
     char label[64];
-    (void)snprintf(label, sizeof label, "%s", rom.dump->label);
+    Com_Text(label, sizeof label, "%s", rom.dump->label);
     inst_rom_free(&rom);
     char err[512] = "";
     if (inst_inbox_stage_rom(user_dir, picked, nullptr, 0, err, sizeof err) != 0) {
-        (void)snprintf(expansion_notice, sizeof expansion_notice, "FAILED TO STAGE ROM");
+        Com_Text(expansion_notice, sizeof expansion_notice, "FAILED TO STAGE ROM");
         return MOTECH_ERR_IO;
     }
     const MoTechPackImporter importer = inst_ragewars_importer(&inst_game);
@@ -1361,11 +1368,11 @@ static int expansions_add_rom(void *ctx) {
     const int rc = inst_inbox_process(user_dir, nullptr, &importer, 1, backdrop_progress_cb, &prog, &res);
     UI_ProgressOverlaySet(false, 0.0f, nullptr);
     if (rc != 0 || res.installed_count + res.current_count == 0) {
-        (void)snprintf(expansion_notice, sizeof expansion_notice, "ROM EXTRACTION FAILED");
+        Com_Text(expansion_notice, sizeof expansion_notice, "ROM EXTRACTION FAILED");
         return MOTECH_ERR_IO;
     }
     SysLive_MarkDirty(&live, SYS_LIVE_VFS_MODS);
-    (void)snprintf(expansion_notice, sizeof expansion_notice, "ADDED %s LIVE", label);
+    Com_Text(expansion_notice, sizeof expansion_notice, "ADDED %s LIVE", label);
     return MOTECH_OK;
 }
 
@@ -1389,7 +1396,7 @@ int Sys_PickAndLoadControllerPak(int slot, char *out_label, size_t label_cap) {
     const MoTechCvar *held = motech_cvar_find(vars, cvar_name);
     char before[INST_PATH] = "";
     if (held && held->string)
-        (void)snprintf(before, sizeof before, "%s", held->string);
+        Com_Text(before, sizeof before, "%s", held->string);
     (void)motech_cvar_set(vars, cvar_name, saved);
     int rc = IN_PakReload(slot);
     if (rc != MOTECH_OK) { /* a file the plugin cannot read as a card leaves the seat on the card it had */
@@ -1399,7 +1406,7 @@ int Sys_PickAndLoadControllerPak(int slot, char *out_label, size_t label_cap) {
     }
     (void)motech_config_save(motech_engine_config(engine), SYS_CONFIG_FILE);
     if (rc == MOTECH_OK && out_label && label_cap)
-        (void)snprintf(out_label, label_cap, "%s", path_leaf(saved));
+        Com_Text(out_label, label_cap, "%s", path_leaf(saved));
     return rc;
 }
 
@@ -1408,7 +1415,7 @@ static int expansions_cycle_mod(void *ctx, int delta) {
     (void)Mods_Open(user_dir, active_fs_game, nullptr);
     const int count = Mods_Count();
     if (count <= 1) {
-        (void)snprintf(expansion_notice, sizeof expansion_notice, "NO MODS FOUND IN MODS/");
+        Com_Text(expansion_notice, sizeof expansion_notice, "NO MODS FOUND IN MODS/");
         return MOTECH_OK;
     }
     int next = (Mods_Current() + delta) % count;
@@ -1419,14 +1426,14 @@ static int expansions_cycle_mod(void *ctx, int delta) {
         id = "";
     const int rc = motech_cvar_set(motech_engine_cvars(engine), SYS_CVAR_FS_GAME, id);
     if (rc == MOTECH_OK) /* the write marks the VfsMods domain, the next frame remounts or rolls the cvar back */
-        (void)snprintf(expansion_notice, sizeof expansion_notice, "ACTIVE MOD: %s", id[0] ? id : "VANILLA");
+        Com_Text(expansion_notice, sizeof expansion_notice, "ACTIVE MOD: %s", id[0] ? id : "VANILLA");
     return rc;
 }
 
 static int expansions_refresh(void *ctx) {
     (void)ctx;
     SysLive_MarkDirty(&live, SYS_LIVE_VFS_MODS);
-    (void)snprintf(expansion_notice, sizeof expansion_notice, "MODS AND PACKS REFRESHED LIVE");
+    Com_Text(expansion_notice, sizeof expansion_notice, "MODS AND PACKS REFRESHED LIVE");
     return MOTECH_OK;
 }
 
@@ -1434,7 +1441,7 @@ static void menu_poll_inputs(void);
 
 /** Sounds the cue of the sweep over the held loading bar. */
 static int unpack_hold_cue(void) {
-    return menu_cue_play(TITLE_WHOOSH_CUE);
+    return menu_cue_play(menu_cue(MENU_ACT_WHOOSH));
 }
 
 /**
@@ -1565,7 +1572,8 @@ static void menu_poll_inputs(void) {
     if (pointer_count > 0) {
         SDL_Window *window = Sys_Window();
         int ww = 0, wh = 0;
-        if (!window || !SDL_GetWindowSize(window, &ww, &wh) || ww <= 0 || wh <= 0) {
+        const bool sized = window && SDL_GetWindowSize(window, &ww, &wh);
+        if (!sized || SDL_min(ww, wh) <= 0) {
             (void)fprintf(stderr, "input: %zu pointer events and no window size to map them with\n", pointer_count);
         } else {
             for (size_t i = 0; i < pointer_count; ++i) {
@@ -1588,7 +1596,9 @@ static void menu_poll_inputs(void) {
                 continue;
             /* Left click also binds +menu_confirm of the first seat; avoid firing accept twice on the same click outside
              * Press Any Button. */
-            if (seat == 0 && pointer_sent && !on_press_any && i == IN_MENU_CONFIRM)
+            const bool clicked = pointer_sent && !on_press_any;
+            const bool confirms = seat == 0 && i == IN_MENU_CONFIRM;
+            if (clicked && confirms)
                 continue;
             menu_send(menu_inputs[i], seat);
             accept_sent = accept_sent || i == IN_MENU_CONFIRM;
@@ -1613,7 +1623,7 @@ static void options_outputs(OptOutputs *out) {
     if (Sys_GetTopology(monitors, OPT_OUTPUT_MAX, &count, nullptr, 0, nullptr, 0)) {
         out->monitor_count = count < OPT_OUTPUT_MAX ? (int)count : OPT_OUTPUT_MAX;
         for (int i = 0; i < out->monitor_count; ++i)
-            (void)snprintf(out->monitor[i], sizeof out->monitor[i], "%s", monitors[i].name);
+            Com_Text(out->monitor[i], sizeof out->monitor[i], "%s", monitors[i].name);
     }
     if (Sys_GetDisplayInfo(&info)) {
         out->display_w = info.desktop_width;
@@ -1722,18 +1732,18 @@ static S_PackOwner *pack_cue_owners(const Pack_Additive *pack, S_PackSource *out
 static bool check_pack_entries(void *user, const MoTechVfs *packed, const Pack_Additive *pack, char *why, size_t capacity) {
     (void)user;
     char path[PACK_DIR_BYTES];
-    (void)snprintf(path, sizeof path, "data/%s/cue-table.json", pack->id);
+    Com_Text(path, sizeof path, "data/%s/cue-table.json", pack->id);
     void *json = nullptr;
     size_t size = 0;
     if (motech_vfs_read(packed, path, &json, &size) != MOTECH_OK) {
-        (void)snprintf(why, capacity, "%s: cannot be read", path);
+        Com_Text(why, capacity, "%s: cannot be read", path);
         return false;
     }
     S_PackSource source;
     S_PackOwner *owners = pack_cue_owners(pack, &source);
     bool good = false;
     if (!owners)
-        (void)snprintf(why, capacity, "%s: no memory to check it", path);
+        Com_Text(why, capacity, "%s: no memory to check it", path);
     /* Every turn but the last hides one more owner. */
     for (int fault = 0; owners && !good && fault >= 0;) {
         good = S_PackCuesCheck(json, size, &source, pack_holds, (void *)(uintptr_t)packed, why, capacity, &fault) == MOTECH_OK;
@@ -1835,7 +1845,7 @@ static int register_plugins(const char *fs_game) {
     vfs = motech_vfs_create();
     if (!vfs)
         return MOTECH_ERR_NOMEM;
-    (void)snprintf(active_fs_game, sizeof active_fs_game, "%s", fs_game ? fs_game : "");
+    Com_Text(active_fs_game, sizeof active_fs_game, "%s", fs_game ? fs_game : "");
     Pack_AdditiveSetCheck(check_pack_entries, nullptr);
     Com_MatchArenasSet(Pack_ArenaFind, Pack_ArenaName);
     Com_MatchCharactersSet(Pack_CastFind, Pack_CastName);
@@ -1893,7 +1903,7 @@ static void crash_watch(void) {
     Sys_CrashArmThread();
     Sys_CrashSetActivity("starting up");
     char step[128];
-    (void)snprintf(step, sizeof step, "Started %s", inst_game.product);
+    Com_Text(step, sizeof step, "Started %s", inst_game.product);
     Sys_CrashRecordStep(step);
 }
 
@@ -1909,7 +1919,7 @@ static bool capture_start(bool threaded, char *error, size_t capacity) {
     const MoTechCvarRegistry *cvars = motech_engine_cvars(engine);
     int seed = 0;
     if (Sys_CvarInt(cvars, SYS_CVAR_BADGE_SEED, &seed) != MOTECH_OK) {
-        (void)snprintf(error, capacity, "capture: %s is not registered", SYS_CVAR_BADGE_SEED);
+        Com_Text(error, capacity, "capture: %s is not registered", SYS_CVAR_BADGE_SEED);
         return false;
     }
     const CL_CaptureSetup setup = {.flyover_ticks = Sys_CvarText(cvars, SYS_CVAR_FLYOVER_SHOTS),
@@ -1949,7 +1959,7 @@ static int commands_start(const SysOptions *options, const SysCommandHooks *hook
     }
     const MoTechFs *fs = motech_engine_fs(engine);
     char path[INST_PATH + 32];
-    (void)snprintf(path, sizeof path, "%s/autoexec.cfg", config_dir);
+    Com_Text(path, sizeof path, "%s/autoexec.cfg", config_dir);
     if (fs->kind(fs->self, path) == MOTECH_FS_FILE)
         (void)motech_console_exec(motech_engine_console(engine), "exec \"autoexec.cfg\"");
     if (!Sys_OptionsApply(engine, options, error, sizeof error)) {

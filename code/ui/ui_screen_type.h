@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The screen types. Each declares its 9 rect frame, its content slots and the sound cue of each change. Every
+ * @module The screen types. Each declares its 9 rect frame, its content slots and the acts that sound. Every
  * screen definition names one. Borders and content sizes are in the units of the 284 by 222 menu surface, so a wider or
  * taller window scales them evenly and never changes a shape.
  */
@@ -11,13 +11,17 @@
 #include <stdint.h>
 
 #include "motech/ui_region.h"
+#include "ui/menu_cues.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-/** The cue id of silence. */
-enum { UI_CUE_SILENT = 0 };
+/** The bit of an act in the sounds of a screen type. */
+#define UI_SOUNDS(act) (1u << (unsigned)(act))
+/** The acts of a screen: it opens, closes, leaves its layer and moves its cursor. */
+#define UI_SOUNDS_ALL                                                                                                  \
+    (UI_SOUNDS(MENU_ACT_OPEN) | UI_SOUNDS(MENU_ACT_CLOSE) | UI_SOUNDS(MENU_ACT_LEAVE) | UI_SOUNDS(MENU_ACT_MOVE))
 
 /** One content slot of a screen type: the region that holds it and the policy and natural size of what it holds. */
 typedef struct UI_ScreenSlot {
@@ -28,16 +32,15 @@ typedef struct UI_ScreenSlot {
 
 /**
  * A screen type.
- * @behavior Holds the frame borders, the slots and the cues: enter for an opening, exit for a closing, leave for a screen
- * that left its layer and move for a cursor step.
- * @invariant Constant data. Each cue is UI_CUE_SILENT or the cartridge's cue of that change. No slot stretches.
+ * @behavior Holds the frame borders, the slots and the acts that sound.
+ * @invariant Constant data. The sounds are bits of UI_SOUNDS_ALL. No slot stretches.
  */
 typedef struct UI_ScreenType {
     const char *name;
     MoTechInsets borders;
     const UI_ScreenSlot *slots;
     size_t slot_count;
-    uint32_t enter_cue, exit_cue, leave_cue, move_cue;
+    unsigned sounds; /* UI_SOUNDS bits, an act without its bit is silent */
 } UI_ScreenType;
 
 /** The boot probe and the legal page: silent, as the cartridge boots. */
@@ -48,7 +51,7 @@ extern const UI_ScreenType UI_SCREEN_BACKDROP;
 extern const UI_ScreenType UI_SCREEN_PROMPT;
 /** A page of rows on the rock. */
 extern const UI_ScreenType UI_SCREEN_MENU;
-/** The pause panel over a match: it opens in silence, and every other change sounds as on a page of rows. */
+/** The pause bay: rows that come up without a sound over the match they stop. */
 extern const UI_ScreenType UI_SCREEN_PAUSE;
 /** A page on the steel console: a bay rail on each side of the glass. */
 extern const UI_ScreenType UI_SCREEN_CONSOLE;
@@ -61,8 +64,8 @@ extern const UI_ScreenType UI_SCREEN_WIPE;
  * Tests a declaration.
  * @param type The type.
  * @return MOTECH_OK, or MOTECH_ERR_INVALID for a null type or name, a negative border, a slot with an unknown region, a
- * stretching or unknown policy, a size that is not above zero, counted slots that are missing, or a cue that is neither
- * silent nor the cartridge's cue of that change.
+ * stretching or unknown policy, a size that is not above zero, counted slots that are missing, or a sound that is no act
+ * of a screen.
  */
 [[nodiscard]] int UI_ScreenTypeCheck(const UI_ScreenType *type);
 

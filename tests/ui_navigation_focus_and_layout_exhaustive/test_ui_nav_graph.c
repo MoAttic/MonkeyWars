@@ -125,11 +125,6 @@ const char *G_TrialsName(void) {
     return "LEVEL";
 }
 
-int Match_CuePlay(unsigned cue) {
-    (void)cue;
-    return MOTECH_OK;
-}
-
 void G_MenuOpened(int owner) {
     (void)owner;
 }

@@ -163,17 +163,17 @@ static int g_cue_open_frame = -1, g_cue_close_frame = -1;
  */
 static int play_stub(uint32_t cue)
 {
-    if (cue == MWUI_SOUND_OPEN) {
+    if (cue == menu_cue(MENU_ACT_OPEN)) {
         ++g_cue_open;
         g_cue_open_frame = g_frame;
     }
-    if (cue == MWUI_SOUND_CLOSE) {
+    if (cue == menu_cue(MENU_ACT_CLOSE)) {
         ++g_cue_close;
         g_cue_close_frame = g_frame;
     }
-    if (cue == MWUI_SOUND_MOVE)
+    if (cue == menu_cue(MENU_ACT_MOVE))
         ++g_cue_move;
-    if (cue == MWUI_SOUND_LEAVE)
+    if (cue == menu_cue(MENU_ACT_LEAVE))
         ++g_cue_leave;
     return g_cue_refuse ? MOTECH_ERR_NOT_FOUND : MOTECH_OK;
 }
@@ -584,8 +584,8 @@ static void check_pause_opens_in_silence(void)
  */
 static void check_screen_types(void)
 {
-    const UI_ScreenType *const types[] = {&UI_SCREEN_BOOT,    &UI_SCREEN_BACKDROP, &UI_SCREEN_PROMPT, &UI_SCREEN_MENU,
-                                          &UI_SCREEN_CONSOLE, &UI_SCREEN_DIALOG,   &UI_SCREEN_WIPE,     &UI_SCREEN_PAUSE};
+    const UI_ScreenType *const types[] = {&UI_SCREEN_BOOT,  &UI_SCREEN_BACKDROP, &UI_SCREEN_PROMPT, &UI_SCREEN_MENU,
+                                          &UI_SCREEN_PAUSE, &UI_SCREEN_CONSOLE, &UI_SCREEN_DIALOG,   &UI_SCREEN_WIPE};
     MoTechRect cells[MOTECH_UI_REGION_COUNT];
     for (size_t i = 0; i < sizeof types / sizeof types[0]; ++i)
         Test_Check(UI_ScreenTypeCheck(types[i]) == MOTECH_OK &&
@@ -595,8 +595,10 @@ static void check_screen_types(void)
                    cells[MOTECH_UI_REGION_LEFT].w == 200.0f && cells[MOTECH_UI_REGION_RIGHT].w == 52.0f,
                "the console rails scale with the surface");
     UI_ScreenType bad = UI_SCREEN_MENU;
-    bad.enter_cue = MWUI_SOUND_CLOSE;
-    Test_Check(UI_ScreenTypeCheck(&bad) == MOTECH_ERR_INVALID, "a cue of another change is refused");
+    bad.sounds |= UI_SOUNDS(MENU_ACT_WHOOSH);
+    Test_Check(UI_ScreenTypeCheck(&bad) == MOTECH_ERR_INVALID, "a sound that is no act of a screen is refused");
+    Test_Check(UI_ScreenTypeMuted(&UI_SCREEN_MENU) == 0u && UI_ScreenTypeMuted(&UI_SCREEN_PAUSE) == (unsigned)MWUI_EVENT_OPEN_SOUND,
+               "the pause bay is silent as it opens and sounds as every menu after that");
     bad = UI_SCREEN_MENU;
     bad.slot_count = 0;
     Test_Check(UI_ScreenTypeCheck(&bad) == MOTECH_ERR_INVALID, "a type with no slot is refused");

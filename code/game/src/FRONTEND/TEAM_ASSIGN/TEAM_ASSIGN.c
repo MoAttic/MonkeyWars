@@ -8,6 +8,7 @@
 #include "../MATCH/MATCH_INTERNAL.h"
 #include "COMMON/REQUESTRECAT10.H"
 #include "COMMON/SHARED_GAMESLOT.H"
+#include "PORT/MENU_SOUND.H"
 #include "PORT/FIGHTER_SEAT.H"
 #include "PORT/GAME_FAIL.H"
 #include "PORT/TEAM_ASSIGN.H"
@@ -287,6 +288,6 @@ int G_TeamSelectAction(const MwuiAction *action) {
             return team_status;
         }
     }
-    const int status = Match_CuePlay(MATCH_CUE_OPTION_STEP);
+    const int status = G_MenuSound(MENU_ACT_STEP, nullptr);
     return status != MOTECH_OK ? status : show_page(UI_ScreenRefresh);
 }

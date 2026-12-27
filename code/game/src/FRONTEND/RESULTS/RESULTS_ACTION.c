@@ -7,6 +7,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "PORT/MENU_SOUND.H"
 #include "PORT/FIGHTER_SEAT.H"
 #include "PORT/MENU_SEAM.H"
 #include "RESULTS_ACTION.h"
@@ -26,9 +27,9 @@
 #include "FRONTEND/RESULTS_SCREEN_TEXT.H"
 #include "PORT/SCREEN_SWITCH.H"
 #include "PORT/GAME_FAIL.H"
-#include "PORT/MENU_WHOOSH_SOUND.H"
 #include "TYPES.H"
 #include "motech/status.h"
+#include "qcommon/com_format.h"
 #include "ui/screens/match_ids.h"
 #include "ui/screens/pause_ids.h"
 #include "ui/screens/results_screens.h"
@@ -225,8 +226,8 @@ static bool results_seat(int slot, ResultsSeat *seat) {
     const Shared_PlayerSettingsRecord *record = &g_gameSettings.playerSettings[slot];
     if (!results_bot(slot)) {
         const Profile *profile = &g_localPlayerProfiles[slot];
-        (void)snprintf(seat->name, sizeof seat->name, "%.*s", (int)sizeof profile->name, (const char *)profile->name);
-        (void)snprintf(seat->title, sizeof seat->title, "%s", Match_UpdateRankText(slot));
+        Com_Text(seat->name, sizeof seat->name, "%.*s", (int)sizeof profile->name, (const char *)profile->name);
+        Com_Text(seat->title, sizeof seat->title, "%s", Match_UpdateRankText(slot));
         for (int i = 0; i < RESULTS_MAX_MEDALS; i++) {
             if (s_new_medals[slot][i] != RESULTS_NO_MEDAL) {
                 seat->medal[seat->medals++] = g_resultAchievementBadgeImages[s_new_medals[slot][i]];
@@ -239,11 +240,11 @@ static bool results_seat(int slot, ResultsSeat *seat) {
         }
         /* The record name may fill its bytes with no terminator, a pack title ends. */
         const size_t room = record->look ? sizeof seat->name - 1 : sizeof record->name;
-        (void)snprintf(seat->name, sizeof seat->name, "%.*s", (int)room, Fighter_Label(record));
+        Com_Text(seat->name, sizeof seat->name, "%.*s", (int)room, Fighter_Label(record));
         for (char *at = seat->name; *at != '\0'; at++) {
             *at = (char)toupper((unsigned char)*at);
         }
-        (void)snprintf(seat->title, sizeof seat->title, "%s", resultsRankText(record->team));
+        Com_Text(seat->title, sizeof seat->title, "%s", resultsRankText(record->team));
     }
     seat->portrait = Fighter_Portrait(record);
     seat->team = record->rank < RESULTS_TEAM_COUNT ? record->rank : RESULTS_TEAM_NONE;
@@ -271,7 +272,7 @@ void G_ResultsSnapshot(ResultsView *view) {
     view->goal = results_goal();
     view->quick = Menu_IsQuickmatchMatch();
     view->can_save = Achieve_CanSavePlayers();
-    (void)snprintf(view->save, sizeof view->save, "%s", Achieve_SaveText());
+    Com_Text(view->save, sizeof view->save, "%s", Achieve_SaveText());
     /* The buffer Scene_LoadLevelResources filled with Scene_CopyLevelName when the level loaded. */
     memcpy(view->level, g_world.resources.levelNameBuffer, RESULTS_LEVEL_BYTES);
     view->level[RESULTS_LEVEL_BYTES] = '\0';
@@ -322,7 +323,7 @@ void G_ResultsRecordMatch(void) {
  * @return MOTECH_OK.
  */
 static int results_continue(void) {
-    Results_PlayFlat(RESULTS_CUE_CONFIRM);
+    (void)G_MenuSound(MENU_ACT_CONFIRM, nullptr);
     G_PauseReleaseMatch();
     if (g_gameSettings.controllerMode != 0) {
         Frontend_OpenControllerModeResults();
@@ -337,7 +338,7 @@ static int results_continue(void) {
  * @return MOTECH_OK.
  */
 static int results_exit(void) {
-    Results_PlayFlat(RESULTS_CUE_CONFIRM);
+    (void)G_MenuSound(MENU_ACT_CONFIRM, nullptr);
     ScenarioSetup_SetCupCategory(RESULTS_NO_CUP);
     G_PauseReleaseMatch();
     if (g_gameSettings.controllerMode == 0) {
@@ -353,7 +354,7 @@ static int results_exit(void) {
  * @return MOTECH_OK, also for a refused card, which the page names, or the refusal of the refresh.
  */
 static int results_save(void) {
-    Results_PlayFlat(RESULTS_CUE_CONFIRM);
+    (void)G_MenuSound(MENU_ACT_CONFIRM, nullptr);
     (void)Achieve_SavePlayers();
     return UI_ScreenRefresh(RESULTS_OWNER_RESULTS);
 }
@@ -381,7 +382,7 @@ static int results_activate(int id) {
  * @return MOTECH_OK.
  */
 static int preview_leave(void) {
-    Results_PlayFlat(RESULTS_CUE_CONFIRM);
+    (void)G_MenuSound(MENU_ACT_CONFIRM, nullptr);
     G_PauseReleaseMatch();
     Achieve_SelectPostResultScreen();
     return MOTECH_OK;
@@ -439,9 +440,8 @@ static int s_swept_screen;
  * @param owner RESULTS_OWNER_RESULTS or RESULTS_OWNER_PREVIEW.
  */
 void G_ResultsOpen(int owner) {
-    /* A run with no audio plugin answers MOTECH_ERR_CONTRACT and sweeps in silence. */
-    const int played = Results_PlayFlat(SOUND_MENU_WHOOSH);
-    if (played != MOTECH_OK && played != MOTECH_ERR_CONTRACT) {
+    const int played = G_MenuSound(MENU_ACT_WHOOSH, nullptr);
+    if (played != MOTECH_OK) {
         G_Fatal("the results whoosh was refused: status %d", played);
     }
     s_swept_screen = owner;

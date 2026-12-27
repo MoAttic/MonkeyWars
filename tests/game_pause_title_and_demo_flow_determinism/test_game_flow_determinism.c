@@ -322,6 +322,14 @@ void Menu_ShowPauseFighter(const struct Shared_PlayerSettingsRecord *record) {
     s_pauseFighter = record;
 }
 
+/** The sweep ends at once: what it leads to runs. */
+int G_PauseSweep(MenuGo go, PauseArrival *arrival) {
+    (void)go;
+    return arrival();
+}
+
+void G_PauseHoldBlack(void) {}
+
 /** The sweep ends at once: the page it leads to opens. */
 int G_PauseSweepTo(int page) {
     return UI_ScreenOpen(page);

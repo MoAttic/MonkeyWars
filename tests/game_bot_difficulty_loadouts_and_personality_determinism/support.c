@@ -4,6 +4,7 @@
 #include "COMMON/PARTICLE_LIGHTING.H"
 #include "COMMON/WORLD.H"
 #include "PORT/CAPTURE.H"
+#include "audio/s_events.h"
 #include "motech/status.h"
 #include "ui/screens/select_state.h"
 #include "ui/screens/team_select.h"
@@ -214,8 +215,10 @@ int UI_ScreenRefresh(int owner) {
 MatchState *Match_StateGet(void) {
     return &match_state;
 }
-int Match_CuePlay(unsigned cue) {
+int S_EventPlay(uint32_t cue, const S_EventSource *source, uint32_t *voice) {
     (void)cue;
+    (void)source;
+    (void)voice;
     return MOTECH_OK;
 }
 UI_SelectState *UI_SelectStateGet(void) {

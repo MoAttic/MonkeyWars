@@ -45,7 +45,7 @@ static inline s32 idlePause(GameSession *world) {
 /* Tells the still capture where the frame just built stands: the flyover camera or the match in play. */
 static void noteBuiltFrame(int drawn) {
     const int playing = Runner_MatchInPlay();
-    const int flyover = playing && Cinema_IsSequenceActive() != 0;
+    const int flyover = playing && g_gameSession.clockPaused == 0 && Cinema_IsSequenceActive() != 0;
     Capture_FrameBuilt(flyover, flyover ? ((Shared_MenuContext *)g_cinemaSequenceState)->time : 0.0f,
                        playing && !flyover && g_world.frozen == 0, drawn);
     const GameplayCamera *const view = g_gameSession.players->active.head;

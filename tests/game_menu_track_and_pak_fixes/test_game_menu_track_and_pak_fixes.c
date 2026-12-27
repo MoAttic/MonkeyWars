@@ -52,6 +52,7 @@ u32 Note_BytesToPakPages(u32 bytes);
 static Shared_MenuContext s_context;
 void *g_cinemaSequenceState = &s_context;
 Shared_World g_world;
+GameSession g_gameSession;
 
 /* A pack is its section count, one offset per section and the total size, then the sections. */
 void *GetPackSection(void *table, s32 index) {
@@ -158,6 +159,10 @@ static void test_item_references(void) {
     s_context.end = 2.0f;
     s_context.sequenceAdvanceRequested = 1;
     s_triggered = 0;
+    g_gameSession.clockPaused = 1;
+    Menu_ProcessTrackItemEvents();
+    CHECK(s_triggered == 0 && records[0].flags == 0); /* a camera over a paused match opens nothing in it */
+    g_gameSession.clockPaused = 0;
     Menu_ProcessTrackItemEvents();
     CHECK(s_triggered == 1);
     CHECK(records[1].flags == 0);

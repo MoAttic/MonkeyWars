@@ -11,6 +11,7 @@
 #include "sys/sys_cvars.h"
 #include "test_audio_table.h"
 #include "test_check.h"
+#include "test_text.h"
 #include "test_matrix.h"
 
 #include <math.h>
@@ -53,13 +54,13 @@ int UI_ScreenRefresh(int owner) { (void)owner; ++s_refreshed; return MOTECH_OK; 
 static int s_audio;
 int S_EventPlay(uint32_t cue, const S_EventSource *source, uint32_t *voice) {
     (void)source; (void)voice;
-    s_cues += cue == OPT_CUE_TICK;
+    s_cues += cue == menu_cue(MENU_ACT_SLIDE);
     return s_audio;
 }
 int S_MusicFade(float gain, uint32_t milliseconds) { (void)gain; (void)milliseconds; ++s_fades; return s_audio; }
 int S_MusicTrack(uint32_t track, float gain, bool loop) {
-    (void)gain; (void)loop;
-    s_tracks += track == OPT_TRACK_MENU;
+    (void)track; (void)gain; (void)loop;
+    ++s_tracks;
     return s_audio;
 }
 static bool s_paused;
@@ -276,22 +277,22 @@ static void check_display(MoTechCvarRegistry *cvars) {
     for (size_t i = 0; i < TEST_MATRIX_RATE_COUNT; ++i) {
         char cap[16], want[32];
         const unsigned hz = test_matrix_rates[i].hz;
-        Test_Check(Com_Format(cap, sizeof cap, "%u", hz), "the text fits");
-        Test_Check(Com_Format(want, sizeof want, "%u FPS%s", hz, hz == 30 ? " (N64)" : ""), "the text fits");
+        Test_Text(cap, sizeof cap, "%u", hz);
+        Test_Text(want, sizeof want, hz == 30 ? "%u FPS (N64)" : "%u FPS", hz);
         Test_Check(motech_cvar_set(cvars, SYS_CVAR_FPS_CAP, cap) == MOTECH_OK, "a matrix rate sets");
         reads(limit, want);
     }
 
     /* Every size of the matrix reads on the row. A side past the window limit is refused and changes nothing. */
-    Test_Check(Com_Format(past, sizeof past, "%d", WINDOW_SIDE_MAX + 1), "the text fits");
+    Test_Text(past, sizeof past, "%d", WINDOW_SIDE_MAX + 1);
     Test_Check(motech_cvar_set(cvars, SYS_CVAR_WINDOW_WIDTH, past) != MOTECH_OK, "a side too long is refused");
     for (size_t i = 0; i < TEST_MATRIX_SIZE_COUNT; ++i) {
         char width[16], height[16];
         const TestMatrixSize *entry = &test_matrix_sizes[i];
-        Test_Check(Com_Format(width, sizeof width, "%u", entry->width), "the text fits");
-        Test_Check(Com_Format(height, sizeof height, "%u", entry->height), "the text fits");
+        Test_Text(width, sizeof width, "%u", entry->width);
+        Test_Text(height, sizeof height, "%u", entry->height);
         char want[32];
-        Test_Check(Com_Format(want, sizeof want, "%sX%s", width, height), "the text fits");
+        Test_Text(want, sizeof want, "%sX%s", width, height);
         Test_Check(motech_cvar_set(cvars, SYS_CVAR_WINDOW_WIDTH, width) == MOTECH_OK &&
                        motech_cvar_set(cvars, SYS_CVAR_WINDOW_HEIGHT, height) == MOTECH_OK,
                    "a matrix size sets");
@@ -311,7 +312,7 @@ enum { PICTURE_CVARS = sizeof k_picture_cvars / sizeof k_picture_cvars[0] };
  */
 static void picture_read(const MoTechCvarRegistry *cvars, char out[PICTURE_CVARS][16]) {
     for (int i = 0; i < PICTURE_CVARS; ++i)
-        Test_Check(Com_Format(out[i], sizeof out[i], "%s", motech_cvar_find(cvars, k_picture_cvars[i])->string), "the text fits");
+        Test_Text(out[i], sizeof out[i], "%s", motech_cvar_find(cvars, k_picture_cvars[i])->string);
 }
 
 /**
@@ -385,7 +386,7 @@ static void check_picture(MoTechCvarRegistry *cvars) {
                {"r_renderScaleSmooth", "2"}, {"r_textureFilter", "3"}};
     for (size_t i = 0; i < sizeof bad / sizeof bad[0]; ++i) {
         char before[16];
-        Test_Check(Com_Format(before, sizeof before, "%s", motech_cvar_find(cvars, bad[i].cvar)->string), "the text fits");
+        Test_Text(before, sizeof before, "%s", motech_cvar_find(cvars, bad[i].cvar)->string);
         Test_Check(motech_cvar_set(cvars, bad[i].cvar, bad[i].value) != MOTECH_OK, "a bad value is refused");
         holds(cvars, bad[i].cvar, before);
     }
@@ -981,7 +982,7 @@ static void check_menus(bool threaded) {
     Test_Check(Options_RowSetLevel(fov, 0.0f) == MOTECH_OK && turn(20002, id, -1) == MOTECH_OK, "a step under the narrowest");
     for (int degrees = 60; degrees <= 110; ++degrees) {
         char want[8];
-        Test_Check(Com_Format(want, sizeof want, "%d", degrees), "the text fits");
+        Test_Text(want, sizeof want, "%d", degrees);
         reads(fov, want);
         holds(cvars, "r_fov", want);
         const float level = (float)(degrees - 60) / 50.0f;
@@ -1116,21 +1117,24 @@ static void check_menus(bool threaded) {
     Test_Check(G_MenuOptionsAction(7, &(MwuiAction){MWUI_ACT_BACK, 0, 0, 0, 0}) == MOTECH_ERR_NOT_FOUND && s_closed == 0,
                "back on another owner closes nothing");
 
-    /* Volume rows play the tick cue and move the music through the audio events. */
+    /* A turned music volume is heard in the song that plays: it sounds no tick and starts, fades and restarts nothing. */
     row_named(20028, "MUSIC VOLUME:", &id);
     Test_Check(motech_cvar_set(cvars, MOTECH_CVAR_S_MUSICVOLUME, "0.5") == MOTECH_OK, "music volume sets");
-    Test_Check(G_MenuOptionsAction(20028, &(MwuiAction){MWUI_ACT_ADJUST, id, 1, 0, 0}) == MOTECH_OK && s_cues == 1 && s_tracks == 1,
-               "music turns, ticks and plays the menu track");
+    Test_Check(G_MenuOptionsAction(20028, &(MwuiAction){MWUI_ACT_ADJUST, id, 1, 0, 0}) == MOTECH_OK && s_cues == 0 && s_tracks == 0,
+               "the music volume turns with no tick and no song");
     Test_Check(motech_cvar_set(cvars, MOTECH_CVAR_S_MUSICVOLUME, "0.05") == MOTECH_OK, "music volume lowers");
-    Test_Check(G_MenuOptionsAction(20028, &(MwuiAction){MWUI_ACT_ADJUST, id, -1, 0, 0}) == MOTECH_OK && s_fades == 1,
-               "music at zero fades out");
+    Test_Check(G_MenuOptionsAction(20028, &(MwuiAction){MWUI_ACT_ADJUST, id, -1, 0, 0}) == MOTECH_OK && s_fades == 0,
+               "and at zero the song is let be, silent");
 
-    /* The same page opens over a paused match: the level is stored and ticks, and the menu track never starts there. */
+    /* The same page opens over a paused match: the level is stored and the menu track never starts there. */
     s_paused = true;
-    Test_Check(G_MenuOptionsAction(20028, &(MwuiAction){MWUI_ACT_ADJUST, id, 1, 0, 0}) == MOTECH_OK && s_tracks == 1 &&
-                   s_fades == 1 && s_cues == 3 && strcmp(motech_cvar_find(cvars, MOTECH_CVAR_S_MUSICVOLUME)->string, "0") != 0,
+    Test_Check(G_MenuOptionsAction(20028, &(MwuiAction){MWUI_ACT_ADJUST, id, 1, 0, 0}) == MOTECH_OK && s_tracks == 0 &&
+                   s_fades == 0 && s_cues == 0 && strcmp(motech_cvar_find(cvars, MOTECH_CVAR_S_MUSICVOLUME)->string, "0") != 0,
                "music over a paused match changes its level and starts no menu track");
     s_paused = false;
+    row_named(20028, "SOUND EFFECTS:", &id);
+    Test_Check(G_MenuOptionsAction(20028, &(MwuiAction){MWUI_ACT_ADJUST, id, -1, 0, 0}) == MOTECH_OK && s_cues == 1 && s_tracks == 0,
+               "a volume of the effects ticks, as on the cartridge");
     const OptRow *blood_row = row_named(20005, "BLOOD:", &id);
     Test_Check(blood_row && G_MenuOptionsAction(20005, &(MwuiAction){MWUI_ACT_ADJUST, id, 1, 0, 0}) == MOTECH_OK &&
                    s_mirrored == blood_row,

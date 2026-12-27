@@ -240,7 +240,7 @@ int UI_ScreenClose(int owner)
             leaving = UI_SceneDismiss(layer);
         if (status != MOTECH_OK)
             leaving = UI_SceneDismiss(layer);
-        if (leaving && def_locked(owner)->type->leave_cue != UI_CUE_SILENT)
+        if (leaving && (def_locked(owner)->type->sounds & UI_SOUNDS(MENU_ACT_LEAVE)) != 0u)
             ++g_left;
     }
     pthread_mutex_unlock(&g_lock);
@@ -288,16 +288,16 @@ int UI_ScreenTick(int (*play)(uint32_t cue))
     int status = MOTECH_OK;
     const struct {
         bool raised;
-        uint32_t cue;
-    } cues[] = {{left, MWUI_SOUND_LEAVE},
-                {(raised & (unsigned)MWUI_EVENT_CLOSE_SOUND) != 0, MWUI_SOUND_CLOSE},
-                {(raised & (unsigned)MWUI_EVENT_OPEN_SOUND) != 0, MWUI_SOUND_OPEN},
-                {(raised & (unsigned)MWUI_EVENT_MOVE_SOUND) != 0, MWUI_SOUND_MOVE},
-                {(raised & (unsigned)MWUI_EVENT_STATIC_SOUND) != 0, MWUI_SOUND_STATIC}};
-    for (size_t i = 0; i < sizeof cues / sizeof cues[0]; ++i) {
-        if (!cues[i].raised)
+        MenuAct act;
+    } acts[] = {{left, MENU_ACT_LEAVE},
+                {(raised & (unsigned)MWUI_EVENT_CLOSE_SOUND) != 0, MENU_ACT_CLOSE},
+                {(raised & (unsigned)MWUI_EVENT_OPEN_SOUND) != 0, MENU_ACT_OPEN},
+                {(raised & (unsigned)MWUI_EVENT_MOVE_SOUND) != 0, MENU_ACT_MOVE},
+                {(raised & (unsigned)MWUI_EVENT_STATIC_SOUND) != 0, MENU_ACT_STATIC}};
+    for (size_t i = 0; i < sizeof acts / sizeof acts[0]; ++i) {
+        if (!acts[i].raised)
             continue;
-        const int played = play(cues[i].cue);
+        const int played = play(menu_cue(acts[i].act));
         if (status == MOTECH_OK)
             status = played;
     }
@@ -378,7 +378,8 @@ static int apply_level(int owner, const UI_ScreenDef *def, int id, float target)
     for (int step = 0; step < UI_SCREEN_LEVEL_STEPS_MAX; ++step) {
         const float gap = target - now;
         const int dir = (gap > 0.0f) - (gap < 0.0f);
-        if (dir == 0 || (last != 0 && dir != last))
+        const bool passed = last != 0 && dir != last;
+        if (passed || dir == 0)
             return MOTECH_OK;
         const MwuiAction adjust = {.kind = MWUI_ACT_ADJUST, .id = id, .delta = dir};
         const int status = G_MenuAction(owner, &adjust);

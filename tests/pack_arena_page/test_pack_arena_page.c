@@ -8,11 +8,13 @@
 #include "COMMON/WORLD.H"
 #include "TYPES.H"
 #include "assets/pack_additive.h"
+#include "audio/s_events.h"
 #include "motech/status.h"
 #include "ui/screens/match_ids.h"
 #include "ui/ui_screen.h"
 
 #include "../test_check.h"
+#include "../test_text.h"
 
 extern int Setup_Choose(int row);
 extern int Setup_Confirm(void);
@@ -48,8 +50,10 @@ MatchState *Match_StateGet(void) {
     return &s_match;
 }
 
-int Match_CuePlay(unsigned cue) {
+int S_EventPlay(uint32_t cue, const S_EventSource *source, uint32_t *voice) {
     (void)cue;
+    (void)source;
+    (void)voice;
     return MOTECH_OK;
 }
 
@@ -96,7 +100,7 @@ void Random_SetSelectedStage(s32 kind, s32 level) {
 void Scene_CopyLevelName(Shared_World *world, s32 level, void *name, s32 capacity) {
     (void)world;
     (void)level;
-    (void)snprintf(name, (size_t)capacity, "base");
+    Test_Text(name, (size_t)capacity, "base");
 }
 
 /**
@@ -107,7 +111,7 @@ int main(void) {
     Test_Check(Setup_Prepare() == MOTECH_OK && s_match.packs == 3, "the arenas of all packs are counted");
     Test_Check(Setup_PackArena(2) == &s_spare[0] && !Setup_PackArena(3) && !Setup_PackArena(-1), "they run on by pack");
 
-    (void)snprintf(s_match.plan, sizeof s_match.plan, "plan/64");
+    Test_Text(s_match.plan, sizeof s_match.plan, "plan/64");
     Test_Check(Setup_Choose(MATCH_ROW_PACK + 1) == MOTECH_OK && s_match.category == MATCH_CATEGORY_PACK &&
                    s_match.selection == 2 && s_match.selection_count == 4 && s_match.category_count == MATCH_CATEGORY_COUNT,
                "a pack row sets its arena, entry 0 stays a Gauntlet");

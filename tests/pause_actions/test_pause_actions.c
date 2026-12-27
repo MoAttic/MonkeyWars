@@ -14,6 +14,7 @@
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/WORLD.H"
 #include "PORT/CHEATS.H"
+#include "PORT/GAME_AUDIO.H"
 #include "PORT/GAME_OPTIONS.H"
 #include "PORT/MENU_SEAM.H"
 #include "audio/s_events.h"
@@ -27,6 +28,7 @@
 #include "ui/ui_screen.h"
 
 #include "../test_check.h"
+#include "../test_text.h"
 
 Shared_Game g_gameSettings;
 Shared_World g_world;
@@ -38,6 +40,8 @@ enum { MATCH_MODE = 13, TORN_DOWN_MODE = 8 };
 
 static char s_log[256];
 static int s_quick, s_cup, s_shuffle_answer, s_stage_answer;
+static PauseArrival *s_owed;
+static int s_sweep; /* what a sweep answers */
 static int s_audio; /* what every music call answers: MOTECH_ERR_CONTRACT is a device that did not open */
 
 /**
@@ -48,7 +52,7 @@ static void note(const char *format, ...) {
     const size_t used = strlen(s_log);
     va_list args;
     va_start(args, format);
-    (void)vsnprintf(s_log + used, sizeof s_log - used, format, args);
+    Test_TextList(s_log + used, sizeof s_log - used, format, args);
     va_end(args);
 }
 
@@ -86,13 +90,6 @@ int S_MusicFade(float gain, uint32_t milliseconds) {
     return s_audio;
 }
 
-int S_MusicTrack(uint32_t track, float gain, bool loop) {
-    (void)track;
-    (void)gain;
-    (void)loop;
-    return s_audio;
-}
-
 int UI_ScreenOpen(int owner) {
     note("open%d ", owner);
     return MOTECH_OK;
@@ -125,6 +122,30 @@ int G_PauseNoticeKind(void) {
 int G_PauseSweepTo(int page) {
     note("sweep%d ", page);
     return MOTECH_OK;
+}
+
+/** The arrival a sweep still owes, and how the sweep runs: at once, unless a test steps it. */
+int G_PauseSweep(MenuGo go, PauseArrival *arrival) {
+    const MenuTransition transition = menu_transition(go);
+    note("whoosh%d/%d ", (int)menu_cue(transition.act), menu_sweep_last(transition.sweep));
+    s_owed = arrival;
+    return s_sweep;
+}
+
+void G_PauseHoldBlack(void) {
+    note("black ");
+}
+
+void G_MusicPlay(uint32_t track) {
+    note("music%u ", (unsigned)track);
+}
+
+/** Ends the sweep: what it leads to runs behind the black. */
+static int arrive(void) {
+    PauseArrival *const arrival = s_owed;
+    s_owed = nullptr;
+    Test_Check(arrival != nullptr, "a sweep is on its way");
+    return arrival();
 }
 
 int Menu_IsQuickmatchMatch(void) {
@@ -188,7 +209,7 @@ void G_FrontendSetModeOne(int flag) {
 }
 
 int Menu_ResolveMatchExitScreen(int screen) {
-    return screen;
+    return s_quick ? PAUSE_EXIT_MAIN_MENU : screen;
 }
 
 int G_PauseStartAction(const MwuiAction *action) {
@@ -289,6 +310,8 @@ void Random_SetMenuChoiceResult(s32 result) {
  */
 static void paused_match(int quick, int cup) {
     s_log[0] = '\0';
+    s_owed = nullptr;
+    s_sweep = MOTECH_OK;
     s_quick = quick;
     s_cup = cup;
     s_shuffle_answer = 1;
@@ -318,7 +341,7 @@ static void options_keeps_the_clock_stopped(void) {
 
     s_log[0] = '\0';
     Test_Check(G_PauseOpen(&g_gameSettings.playerSettings[SEAT]) == MOTECH_OK && strcmp(s_log, "gain0 open1 ") == 0 && G_MatchPaused(),
-               "opening the bay stops the clock");
+               "opening the bay stops the clock and sounds nothing");
 }
 
 /**
@@ -419,7 +442,9 @@ static void quickmatch_skip(void) {
     paused_match(1, 0);
     Test_Check(act(PAUSE_SCREEN_SKIP, MWUI_ACT_ACTIVATE, PAUSE_ROW_YES, 0) == MOTECH_OK,
                "the skip is taken");
-    Test_Check(strcmp(s_log, "shuffle release gain1 close31 close32 close1 start ") == 0,
+    Test_Check(strcmp(s_log, "whoosh3715/11 ") == 0 && G_MatchPaused(), "the skip whooshes, and the match stands until the screen is black");
+    s_log[0] = '\0';
+    Test_Check(arrive() == MOTECH_OK && strcmp(s_log, "shuffle black release gain1 close31 close32 close1 start ") == 0,
                "shuffle, release, close and start run in that order, with no screen mode and no "
                "setup screen");
     Test_Check(g_gameSession.mode == MATCH_MODE, "a skip never writes session mode 8");
@@ -427,9 +452,9 @@ static void quickmatch_skip(void) {
 
     paused_match(1, 0);
     s_shuffle_answer = 0;
-    Test_Check(act(PAUSE_SCREEN_SKIP, MWUI_ACT_ACTIVATE, PAUSE_ROW_YES, 0) == MOTECH_ERR_CONTRACT,
-               "a refused shuffle is a contract failure");
-    Test_Check(strcmp(s_log, "shuffle ") == 0 && g_gameSession.mode == MATCH_MODE &&
+    Test_Check(act(PAUSE_SCREEN_SKIP, MWUI_ACT_ACTIVATE, PAUSE_ROW_YES, 0) == MOTECH_OK && arrive() == MOTECH_OK,
+               "a refused shuffle lifts the black again");
+    Test_Check(strcmp(s_log, "whoosh3715/11 shuffle ") == 0 && g_gameSession.mode == MATCH_MODE &&
                    g_gameSession.clockPaused == 1,
                "a refused shuffle leaves the match paused and whole");
 }
@@ -441,28 +466,43 @@ static void cup_skip(void) {
     s_stage_answer = 1;
     Test_Check(act(PAUSE_SCREEN_SKIP, MWUI_ACT_ACTIVATE, PAUSE_ROW_YES, 0) == MOTECH_OK,
                "the skip is taken");
-    Test_Check(strcmp(s_log, "stage release gain1 close31 close32 close1 start ") == 0,
+    Test_Check(arrive() == MOTECH_OK && strcmp(s_log, "whoosh3715/11 stage black release gain1 close31 close32 close1 start ") == 0,
                "a cup skip starts a stage");
     Test_Check(g_gameSession.mode == MATCH_MODE, "a cup skip never writes session mode 8");
 
     paused_match(0, 0);
     Test_Check(act(PAUSE_SCREEN_SKIP, MWUI_ACT_ACTIVATE, PAUSE_ROW_YES, 0) == MOTECH_OK,
                "the skip is taken");
-    Test_Check(strcmp(s_log, "stage release screenmode0 gain1 close31 close32 close1 open20 ") == 0,
+    Test_Check(arrive() == MOTECH_OK && strcmp(s_log, "whoosh3715/11 stage release screenmode0 gain1 close31 close32 close1 open20 ") == 0,
                "with no next stage the match is released and the setup screen opens");
     Test_Check(g_gameSession.mode == TORN_DOWN_MODE,
                "leaving for the setup screen tears the match down");
 }
 
-/** A confirmed quit still releases the match and writes session mode 8. */
+/**
+ * Confirms a quit and checks that it whooshes over the standing match and leaves behind the black.
+ * @param quick 1 for a Quickmatch.
+ * @param after What the arrival calls.
+ */
+static void quits(int quick, const char *after) {
+    paused_match(quick, 0);
+    Test_Check(act(PAUSE_SCREEN_QUIT, MWUI_ACT_ACTIVATE, PAUSE_ROW_YES, 0) == MOTECH_OK, "the quit is taken");
+    Test_Check(strcmp(s_log, "whoosh3715/11 music52 ") == 0, "one whoosh, its sweep and one start of the menu music");
+    Test_Check(g_gameSession.mode == MATCH_MODE && G_MatchPaused(), "the match stands paused under the sweep");
+    s_log[0] = '\0';
+    Test_Check(arrive() == MOTECH_OK && strcmp(s_log, after) == 0, "behind the black the match goes and the exit screen opens");
+    Test_Check(g_gameSession.mode == TORN_DOWN_MODE && !G_MatchPaused(), "a quit writes mode 8");
+}
+
+/** A Quickmatch leaves for the Main Menu as every other match leaves for its own screen. */
 static void quit(void) {
+    quits(0, "release screenmode0 gain1 close31 close32 close1 open20 ");
+    quits(1, "release screenmode0 gain1 close31 close32 close1 open3 ");
     paused_match(1, 0);
-    Test_Check(act(PAUSE_SCREEN_QUIT, MWUI_ACT_ACTIVATE, PAUSE_ROW_YES, 0) == MOTECH_OK,
-               "the quit is taken");
-    Test_Check(strcmp(s_log, "release screenmode0 gain1 close31 close32 close1 open20 ") == 0,
-               "a quit releases the match and opens its exit screen");
-    Test_Check(g_gameSession.mode == TORN_DOWN_MODE && g_gameSession.clockPaused == 0,
-               "a quit writes mode 8");
+    s_sweep = MOTECH_ERR_NOT_FOUND;
+    Test_Check(act(PAUSE_SCREEN_QUIT, MWUI_ACT_ACTIVATE, PAUSE_ROW_YES, 0) == MOTECH_ERR_NOT_FOUND &&
+                   strcmp(s_log, "whoosh3715/11 ") == 0 && G_MatchPaused(),
+               "a refused whoosh leaves the match and its music alone");
 }
 
 /** With no audio device open the pause bay still opens, and a quit still leaves for its exit screen. */
@@ -470,14 +510,7 @@ static void quit_without_an_audio_device(void) {
     s_audio = MOTECH_ERR_CONTRACT;
     paused_match(1, 0);
     Test_Check(G_PauseOpen(&g_gameSettings.playerSettings[SEAT]) == MOTECH_OK && G_MatchPaused(), "the pause opens in silence");
-    s_log[0] = '\0';
-    Test_Check(act(PAUSE_SCREEN_ROOT, MWUI_ACT_ACTIVATE, PAUSE_ROW_QUIT, 0) == MOTECH_OK &&
-                   act(PAUSE_SCREEN_QUIT, MWUI_ACT_ACTIVATE, PAUSE_ROW_YES, 0) == MOTECH_OK,
-               "the quit is taken in silence");
-    Test_Check(strcmp(s_log, "open31 release screenmode0 gain1 close31 close32 close1 open20 ") == 0,
-               "a quit in silence releases the match and opens its exit screen");
-    Test_Check(g_gameSession.mode == TORN_DOWN_MODE && g_gameSession.clockPaused == 0,
-               "a quit in silence tears the match down");
+    quits(1, "release screenmode0 gain1 close31 close32 close1 open3 ");
     s_audio = MOTECH_OK;
 }
 

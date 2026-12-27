@@ -31,8 +31,8 @@
 #include "motech/pointer.h"
 #include "motech/viewport.h"
 #include "test_check.h"
+#include "test_text.h"
 #include "test_matrix.h"
-#include "qcommon/com_format.h"
 
 /* The owners ROUTER.c routes, in its order. */
 static const int k_owners[] = {
@@ -80,8 +80,8 @@ void G_ResultsSnapshot(ResultsView *view)
     view->seat[0].portrait = RESULTS_PORTRAIT_FIRST;
     view->seat[0].team = RESULTS_TEAM_NONE;
     view->can_save = 1;
-    Test_Check(Com_Format(view->seat[0].name, sizeof view->seat[0].name, "PLAYER 1"), "the text fits");
-    Test_Check(Com_Format(view->level, sizeof view->level, "LEVEL"), "the text fits");
+    Test_Text(view->seat[0].name, sizeof view->seat[0].name, "PLAYER 1");
+    Test_Text(view->level, sizeof view->level, "LEVEL");
 }
 
 /**
@@ -132,17 +132,6 @@ const char *G_TrialsName(void)
 }
 
 /**
- * Stands in for the match setup cue player, since the headless run has no audio device or cue table.
- * @param cue the cue identifier
- * @return MOTECH_OK
- */
-int Match_CuePlay(unsigned cue)
-{
-    (void)cue;
-    return MOTECH_OK;
-}
-
-/**
  * Ignores a screen opening.
  * @param owner the screen owner
  */
@@ -172,9 +161,9 @@ __attribute__((format(printf, 2, 3))) static void check(bool ok, const char *for
     char what[160];
     va_list args;
     va_start(args, format);
-    const int length = vsnprintf(what, sizeof what, format, args);
+    Test_TextList(what, sizeof what, format, args);
     va_end(args);
-    Test_Check(false, length >= 0 ? what : format);
+    Test_Check(false, what);
 }
 
 /**

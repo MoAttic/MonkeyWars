@@ -5,7 +5,7 @@
 #include <string.h>
 
 #include "PORT/MENU_SEAM.H"
-#include "audio/s_events.h"
+#include "PORT/MENU_SOUND.H"
 #include "motech/audio.h"
 #include "motech/cvar.h"
 #include "motech/status.h"
@@ -13,36 +13,18 @@
 #include "ui/ui_screen.h"
 
 /**
- * Lets a volume stand while no audio is open: the setting is saved and nothing plays it.
- * @param status Status of an audio call.
- * @return MOTECH_OK for no open audio, else the status.
- */
-static int unheard(int status) {
-    return status == MOTECH_ERR_CONTRACT ? MOTECH_OK : status;
-}
-
-/**
- * Plays the slider tick and follows the music level after a volume row turned. Over a paused match only the cvar takes the
- * music level: the match keeps its own track, silent until it resumes.
+ * Sounds a turned volume of the effects, as on the cartridge, where a turn of the music is heard in the music itself. The mixer
+ * reads the volume cvars, so no row starts, fades or restarts a song.
  * @param row The row that turned.
- * @return MOTECH_OK or the status of the audio call.
+ * @return MOTECH_OK or the refusal of the cue.
  */
 static int volume_changed(const OptRow *row) {
-    const S_EventSource source = {.gain = 1.0f, .pitch = 1.0f};
-    int status;
-    const bool music = row->cvar && !strcmp(row->cvar, MOTECH_CVAR_S_MUSICVOLUME);
-    const bool effects = row->cvar && (!strcmp(row->cvar, MOTECH_CVAR_S_VOLUME) ||
-                                       !strcmp(row->cvar, MOTECH_CVAR_S_SFXVOLUME) ||
-                                       !strcmp(row->cvar, MOTECH_CVAR_S_VOICEVOLUME));
-    if (!music && !effects)
-        return MOTECH_OK;
-    if (music && !G_MatchPaused()) {
-        float level = Options_RowLevel(row);
-        status = unheard(level > 0.0f ? S_MusicTrack(OPT_TRACK_MENU, level, true) : S_MusicFade(0.0f, 100));
-        if (status != MOTECH_OK)
-            return status;
+    static const char *const effects[] = {MOTECH_CVAR_S_VOLUME, MOTECH_CVAR_S_SFXVOLUME, MOTECH_CVAR_S_VOICEVOLUME};
+    for (size_t i = 0; row->cvar && i < sizeof effects / sizeof effects[0]; i++) {
+        if (strcmp(row->cvar, effects[i]) == 0)
+            return G_MenuSound(MENU_ACT_SLIDE, nullptr);
     }
-    return unheard(S_EventPlay(OPT_CUE_TICK, &source, nullptr));
+    return MOTECH_OK;
 }
 
 /**
@@ -103,7 +85,7 @@ static int page_leave(int owner) {
 }
 
 /**
- * Writes a preset, lets the running match and the menu music follow it, and closes the page that asked.
+ * Writes a preset, lets the running match follow it, and closes the page that asked.
  * @param owner Screen owner id.
  * @param row Preset row.
  * @return MOTECH_OK or the first negative status.
@@ -115,9 +97,7 @@ static int preset_press(int owner, const OptRow *row) {
     status = G_OptionRowMirror(row);
     if (status != MOTECH_OK)
         return status;
-    const OptRow *music = Options_RowFind(MOTECH_CVAR_S_MUSICVOLUME);
-    status = music ? volume_changed(music) : MOTECH_ERR_NOT_FOUND;
-    return status != MOTECH_OK ? status : page_leave(owner);
+    return page_leave(owner);
 }
 
 int G_MenuOptionsAction(int owner, const MwuiAction *action) {

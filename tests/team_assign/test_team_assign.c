@@ -15,6 +15,7 @@
 #include "PORT/FIGHTER_SEAT.H"
 #include "PORT/GAME_FAIL.H"
 #include "PORT/TEAM_ASSIGN.H"
+#include "audio/s_events.h"
 #include "motech/status.h"
 #include "test_check.h"
 #include "ui/mwui_input.h"
@@ -27,7 +28,6 @@ struct PlayerJoinRequestEntry g_joinRequestEntries[3];
 static int s_opened, s_closed, s_refreshed, s_cues;
 static uint32_t s_held;
 
-int Match_CuePlay(unsigned cue);
 int UI_ScreenOpen(int owner);
 int UI_ScreenClose(int owner);
 int UI_ScreenRefresh(int owner);
@@ -36,7 +36,9 @@ int TeamSelect_HoldPage(const TeamSelectView *view) {
     s_held = view->fighters;
     return MOTECH_OK;
 }
-int Match_CuePlay(unsigned cue) {
+int S_EventPlay(uint32_t cue, const S_EventSource *source, uint32_t *voice) {
+    (void)source;
+    (void)voice;
     s_cues += cue == 3712;
     return MOTECH_OK;
 }

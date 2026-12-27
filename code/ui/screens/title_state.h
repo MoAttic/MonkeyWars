@@ -64,9 +64,6 @@ typedef enum TitleWhooshPhase {
 /** Game ticks Press Any Button waits without a press before the demo starts: the cartridge's 20 seconds. */
 enum { TITLE_ATTRACT_IDLE_TICKS = 20 * 30 };
 
-/** The cue the sweep sounds. */
-enum { TITLE_WHOOSH_CUE = 3715 };
-
 /**
  * Starts the whoosh sweep toward an exit.
  * @param exit TITLE_EXIT_TITLE, TITLE_EXIT_QUIT or TITLE_EXIT_BOOT.

@@ -12,9 +12,11 @@
 
 #include "CINEMA/CINEMA.H"
 #include "COMMON/CHARACTERSELECTIONROOT.H"
+#include "COMMON/GAMEPLAY_CAMERA.H"
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/SHARED_GAMESLOT.H"
+#include "COMMON/SHARED_OPTIONSSCREEN.H"
 #include "COMMON/WORLD.H"
 #include "FRONTEND/ENTRYRECAT4D4.H"
 #include "FRONTEND/RESULTSOPTIONSSCREEN.H"
@@ -294,15 +296,34 @@ int ScenarioSetup_CategoryToList(int category) {
     return category;
 }
 
+static Shared_MenuContext s_context;
+void *g_cinemaSequenceState = &s_context;
+static s32 s_track;
+static int s_loop;
+static float s_lens;
+static int s_viewport[4];
+
 void Cinema_SetLoopMode(int loopMode) {
-    (void)loopMode;
+    s_loop = loopMode;
 }
 
 void Cinema_SetResponse(float responseValue) {
-    (void)responseValue;
+    s_lens = responseValue;
 }
 
-void Cinema_SetViewport(int, int, int, int) {
+void Cinema_ClearResponse(void) {
+    s_lens = 0.0f;
+}
+
+void Cinema_SetViewport(int width, int height, int left, int top) {
+    s_viewport[0] = width;
+    s_viewport[1] = height;
+    s_viewport[2] = left;
+    s_viewport[3] = top;
+}
+
+void Cinema_ResetViewport(void) {
+    memset(s_viewport, 0, sizeof s_viewport);
 }
 
 s32 Cinema_IsSequenceActive(void);
@@ -332,7 +353,11 @@ void Player_InitializePlayerPool(void *menu, s32 count, s32 flags) {
 }
 
 s32 Track_RequestTrackByKey(s32 key) {
-    return key;
+    s_track = key;
+    s_context.targetD8 = 77; /* the scene of the track, which a running match must not load */
+    s_context.resourceDC = 5;
+    s_context.pendingTrackId = 1;
+    return s_context.targetD8;
 }
 
 void Scene_SetSelection(void *world, s32 track, s32 flags) {
@@ -519,8 +544,79 @@ static void check_pause(void) {
     Menu_StepArenaView();
     Menu_ShowPauseFighter(nullptr);
     Test_Check(s_upper.model == nullptr, "the end of the pause lets the fighter go at once");
-    Test_Check(s_resets == 0 && s_views == 0, "the paused match keeps its actors, its cameras and its scene");
+    Test_Check(s_resets == 0 && s_views == 0, "the paused match keeps its actors and its scene");
     memset(player, 0, sizeof *player);
+}
+
+/** Moves the camera as the track does. */
+static void fly(GameplayCamera *camera) {
+    camera->lensFlareInputOne = camera->lensFlareInputTwo = 9.0f;
+    camera->floorSampleX = camera->floorSampleY = camera->floorSampleZ = 900.0f;
+    camera->farPlane = 1.0f;
+    camera->floorPoly = nullptr;
+}
+
+/** The options over a paused match fly its camera through the level in the lower bay, and give it back where it stood. */
+static void check_flight(void) {
+    static GameplayCamera camera;
+    static int polygon;
+    const GameplayCamera stood = {.lensFlareInputOne = 1.0f, .lensFlareInputTwo = 2.0f, .floorSampleX = 3.0f, .floorSampleY = 4.0f,
+                                  .floorSampleZ = 5.0f, .farPlane = 6.0f, .floorPoly = &polygon};
+    camera = stood;
+    g_gameSession.players->active.head = &camera;
+    g_selectedLevelId = 7;
+    s_track = 0;
+    Menu_ShowPauseFighter(&g_gameSettings.playerSettings[1]);
+    g_gameSettings.playerSettings[1].character = 7;
+    s_top = PAUSE_SCREEN_ROOT;
+    Menu_StepArenaView();
+    Test_Check(s_track == 0, "the pause bay shows the match where it stopped");
+    s_top = PAUSE_PAGE_OPTIONS;
+    Menu_StepArenaView();
+    Test_Check(s_track == 601 + 7 && s_loop == 1 && s_lens == 45.0f, "the options fly the track of the level in a loop, with the lens of the menus");
+    Test_Check(s_viewport[0] > 0 && s_viewport[0] < g_hudReferenceViewportWidth && s_viewport[1] > 0 &&
+                   s_viewport[3] > g_hudReferenceViewportHeight / 2 && s_viewport[3] + s_viewport[1] <= g_hudReferenceViewportHeight,
+               "the flight fills the lower bay alone");
+    Test_Check(s_context.targetD8 == -1 && s_context.pendingTrackId == 0 && s_context.resourceDC == 5,
+               "the track loads, and neither a scene nor a reset of the players with it");
+    s_track = 0;
+    const int releases = s_releases;
+    static const int pages[] = {20002, 20005, 20028, PAUSE_PAGE_OPTIONS};
+    for (size_t i = 0; i < sizeof pages / sizeof pages[0]; i++) {
+        fly(&camera);
+        s_top = pages[i];
+        Menu_StepArenaView();
+    }
+    Test_Check(s_track == 0 && s_releases == releases && camera.floorSampleX == 900.0f, "it flies on from page to page and starts once");
+    s_top = PAUSE_SCREEN_ROOT;
+    Menu_StepArenaView();
+    Test_Check(s_releases == releases + 1 && s_context.resourceDC == -1 && s_loop == 0 && s_lens == 0.0f && s_viewport[0] == 0,
+               "Back to the bay ends the flight");
+    Test_Check(memcmp(&camera, &stood, sizeof camera) == 0, "and the match shows from where it stopped");
+
+    s_top = PAUSE_PAGE_OPTIONS;
+    Menu_StepArenaView();
+    fly(&camera);
+    Menu_ShowPauseFighter(nullptr);
+    Test_Check(s_track == 608 && s_loop == 0 && memcmp(&camera, &stood, sizeof camera) == 0, "the end of the pause ends the flight");
+
+    Menu_ShowPauseFighter(&g_gameSettings.playerSettings[1]);
+    Menu_StepArenaView();
+    fly(&camera);
+    g_gameSession.players->active.head = nullptr;
+    Menu_ShowPauseFighter(nullptr);
+    Test_Check(camera.floorSampleX == 900.0f && s_loop == 0, "a match torn down takes its camera along");
+
+    g_gameSession.players->active.head = &camera;
+    g_selectedLevelId = PACK_LEVEL_FIRST;
+    s_track = 0;
+    Menu_ShowPauseFighter(&g_gameSettings.playerSettings[1]);
+    Menu_StepArenaView();
+    Test_Check(s_track == 0, "a pack arena has no track and its match stands in the bay");
+    Menu_ShowPauseFighter(nullptr);
+    g_gameSession.players->active.head = nullptr;
+    g_selectedLevelId = 0;
+    memset(&g_gameSettings.playerSettings[1], 0, sizeof g_gameSettings.playerSettings[1]);
 }
 
 /** Draws the item of the one player who chooses a loadout, and the four heads of the arena page. */
@@ -574,6 +670,7 @@ int main(void) {
     check_plan();
     check_arena();
     check_pause();
+    check_flight();
     s_match = (MatchState){0};
     static const uint32_t empty[][2] = {{0, 0}, {0, 1999}, {20000, 0}};
     for (size_t i = 0; i < sizeof empty / sizeof empty[0]; i++) {

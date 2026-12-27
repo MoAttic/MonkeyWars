@@ -4,9 +4,9 @@
  */
 #include "MATCH_INTERNAL.h"
 #include "PORT/MENU_SEAM.H"
+#include "PORT/MENU_SOUND.H"
 #include "PORT/SCREEN_SWITCH.H"
 #include "PORT/TEAM_ASSIGN.H"
-#include "audio/s_events.h"
 #include "motech/status.h"
 #include "ui/screens/mode_words.h"
 #include "ui/screens/pause_ids.h"
@@ -16,15 +16,13 @@
 extern void Frontend_StartQuickmatchPlayers(int humans);
 
 /**
- * Plays one cue of the match setup screens as a flat event. A run with no audio plays it in silence.
- * @param cue Cue identifier.
- * @return MOTECH_OK or the S_EventPlay error.
+ * Tells whether an action leaves a setup screen: the back button or a press on its back row.
+ * @param action Solved menu action.
+ * @return true when it does.
  */
-int Match_CuePlay(unsigned cue) {
-    const S_EventSource source = {.gain = 1.0f, .pitch = 1.0f, .player = -1, .spatial = false};
-    const int played = S_EventPlay(cue, &source, nullptr);
-
-    return played == MOTECH_ERR_CONTRACT ? MOTECH_OK : played; /* the answer when no audio plugin runs */
+static bool goes_back(const MwuiAction *action) {
+    const bool pressed = action->kind == MWUI_ACT_ACTIVATE && action->id == MATCH_ROW_BACK;
+    return pressed || action->kind == MWUI_ACT_BACK;
 }
 
 /**
@@ -33,7 +31,7 @@ int Match_CuePlay(unsigned cue) {
  * @return MOTECH_OK or a negative MoTechStatus code.
  */
 static int match_multiplayer(const MwuiAction *action) {
-    if (action->kind == MWUI_ACT_BACK || (action->kind == MWUI_ACT_ACTIVATE && action->id == MATCH_ROW_BACK)) {
+    if (goes_back(action)) {
         return UI_ScreenClose(MATCH_SCREEN_MULTIPLAYER);
     }
     if (action->kind != MWUI_ACT_ACTIVATE) {
@@ -55,7 +53,7 @@ static int match_multiplayer(const MwuiAction *action) {
  * @return MOTECH_OK or a negative MoTechStatus code.
  */
 static int match_players(const MwuiAction *action) {
-    if (action->kind == MWUI_ACT_BACK || (action->kind == MWUI_ACT_ACTIVATE && action->id == MATCH_ROW_BACK)) {
+    if (goes_back(action)) {
         return UI_ScreenClose(MATCH_SCREEN_PLAYERS);
     }
     if (action->kind != MWUI_ACT_ACTIVATE) {
@@ -73,7 +71,7 @@ static int match_players(const MwuiAction *action) {
  * @return MOTECH_OK or a negative MoTechStatus code.
  */
 static int match_quickmatch(const MwuiAction *action) {
-    if (action->kind == MWUI_ACT_BACK || (action->kind == MWUI_ACT_ACTIVATE && action->id == MATCH_ROW_BACK)) {
+    if (goes_back(action)) {
         return UI_ScreenClose(MATCH_SCREEN_QUICKMATCH);
     }
     if (action->kind != MWUI_ACT_ACTIVATE) {
@@ -106,7 +104,7 @@ static int match_scenario_back(void) {
  * @return MOTECH_OK or a negative MoTechStatus code.
  */
 static int match_scenario(const MwuiAction *action) {
-    if (action->kind == MWUI_ACT_BACK || (action->kind == MWUI_ACT_ACTIVATE && action->id == MATCH_ROW_BACK)) {
+    if (goes_back(action)) {
         return match_scenario_back();
     }
     if (action->kind == MWUI_ACT_FOCUS) {
@@ -132,7 +130,7 @@ static int match_scenario(const MwuiAction *action) {
  * @return MOTECH_OK or a negative MoTechStatus code.
  */
 static int match_options(const MwuiAction *action) {
-    if (action->kind == MWUI_ACT_BACK || (action->kind == MWUI_ACT_ACTIVATE && action->id == MATCH_ROW_BACK)) {
+    if (goes_back(action)) {
         return UI_ScreenClose(MATCH_SCREEN_OPTIONS);
     }
     if (action->kind == MWUI_ACT_ADJUST) {
@@ -152,7 +150,7 @@ static int match_options(const MwuiAction *action) {
         return MatchOptions_Step(action->id, 1);
     }
     if (options->one_holds_all) {
-        return Match_CuePlay(MATCH_CUE_REFUSE);
+        return G_MenuSound(MENU_ACT_BACK, nullptr);
     }
     MatchOptions_SeatBots();
     return G_PauseOpenMatchStart();

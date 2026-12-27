@@ -11,11 +11,13 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "COMMON/GAMEPLAY_CAMERA.H"
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/LONE/HUD_REFERENCE_VIEWPORT_HEIGHT.H"
 #include "COMMON/OBJECTRECAT28.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/SHARED_GAMESLOT.H"
+#include "COMMON/SHARED_OPTIONSSCREEN.H"
 #include "COMMON/WORLD.H"
 #include "CINEMA/CINEMA.H"
 #include "COMMON/CHARACTERSELECTIONROOT.H"
@@ -32,6 +34,7 @@
 #include "assets/pack_plan.h"
 #include "motech/status.h"
 #include "motech/viewport.h"
+#include "qcommon/com_format.h"
 #include "renderer/r_model.h"
 #include "ui/screens/console_frame.h"
 #include "ui/screens/console_page.h"
@@ -131,6 +134,15 @@ static bool s_fighter_loaded[TRIALS_FIGHTERS];
 static const Shared_PlayerSettingsRecord *s_paused;
 static ModelPreview s_paused_fighter;
 static bool s_paused_loaded;
+/** The levels of the cartridge, which alone have a camera track. */
+static constexpr s32 CARTRIDGE_LEVELS = 36;
+/** The camera of the paused match while the pages over it fly it through the level, nullptr while it stands where the match left
+ * it, and what the flight writes over: no player steps in a pause to put it back. */
+static struct Flight {
+    GameplayCamera *camera;
+    f32 yaw, pitch, x, y, z, far_plane;
+    void *floor;
+} s_flight;
 
 /**
  * Places a turning model.
@@ -358,7 +370,55 @@ static BayFighter stand_fighter(ModelPreview *model, bool *loaded, const Shared_
     return (BayFighter){model, number >= PACK_CHARACTER_FIRST ? number : 0};
 }
 
+/**
+ * Flies the camera of the paused match along the track of its level in the lower bay, in a loop, as the cartridge does behind the
+ * options of a match. A pack arena has no track, so its match stands in the bay.
+ */
+static void open_flight(void) {
+    GameplayCamera *const camera = g_gameSession.players->active.head;
+    const bool tracked = g_selectedLevelId >= 0 && g_selectedLevelId < CARTRIDGE_LEVELS;
+    const bool grounded = s_flight.camera == nullptr && camera != nullptr;
+    if (!tracked || !grounded) {
+        return;
+    }
+    s_flight = (struct Flight){.camera = camera, .yaw = camera->lensFlareInputOne, .pitch = camera->lensFlareInputTwo,
+                               .x = camera->floorSampleX, .y = camera->floorSampleY, .z = camera->floorSampleZ,
+                               .far_plane = camera->farPlane, .floor = camera->floorPoly};
+    Cinema_SetLoopMode(1);
+    Cinema_SetResponse(ARENA_LENS);
+    place_view();
+    (void)Track_RequestTrackByKey(TRACK_FIRST_ARENA + g_selectedLevelId);
+    /* The level stands loaded and its match goes on after the pause: the track loads no scene and lets no player go. */
+    Shared_MenuContext *const track = g_cinemaSequenceState;
+    track->targetD8 = -1;
+    track->pendingTrackId = 0;
+}
+
+/** Ends the flight and puts the camera back where the match left it, unless the match took its cameras down. */
+static void close_flight(void) {
+    GameplayCamera *const camera = s_flight.camera;
+    if (camera == nullptr) {
+        return;
+    }
+    Cinema_ReleaseSequenceContext();
+    ((Shared_MenuContext *)g_cinemaSequenceState)->resourceDC = -1; /* a track asked for and not loaded yet */
+    Cinema_ClearResponse();
+    Cinema_SetLoopMode(0);
+    Cinema_ResetViewport();
+    if (camera == g_gameSession.players->active.head) {
+        camera->lensFlareInputOne = s_flight.yaw;
+        camera->lensFlareInputTwo = s_flight.pitch;
+        camera->floorSampleX = s_flight.x;
+        camera->floorSampleY = s_flight.y;
+        camera->floorSampleZ = s_flight.z;
+        camera->farPlane = s_flight.far_plane;
+        camera->floorPoly = s_flight.floor;
+    }
+    s_flight = (struct Flight){0};
+}
+
 void Menu_ShowPauseFighter(const Shared_PlayerSettingsRecord *record) {
+    close_flight();
     s_paused = record;
     s_paused_loaded = false;
     Menu_ShowTreeFighters((BayFighter){}, (BayFighter){});
@@ -366,12 +426,17 @@ void Menu_ShowPauseFighter(const Shared_PlayerSettingsRecord *record) {
 
 /**
  * Stands the fighter of the player who paused in the upper bay of the options pages over the match. The pause bay and its
- * confirmations have no console, and the bot configuration has a bay of its own there. The match keeps its actors, its cameras
- * and its scene: only the preview is loaded, from the definitions every level holds.
+ * confirmations have no console, and the bot configuration has a bay of its own there. The match keeps its actors and its scene:
+ * only the preview is loaded, from the definitions every level holds, and its first camera flies through the lower bay.
  * @param top The screen on top.
  */
 static void step_pause(int top) {
     const bool console = !PauseShowsHud(top) && top != UI_SELECT_OWNER_JOIN;
+    if (console) {
+        open_flight();
+    } else {
+        close_flight();
+    }
     Menu_ShowTreeFighters(console ? stand_fighter(&s_paused_fighter, &s_paused_loaded, s_paused, k_fighter_placement[0])
                                   : (BayFighter){},
                           (BayFighter){});
@@ -443,7 +508,7 @@ static void draw_plan(const Pack_Arena *arena, uint8_t *pixels) {
  * @param key Receives the key.
  */
 static void plan_key(uint32_t level, char key[PLAN_KEY_BYTES]) {
-    (void)snprintf(key, PLAN_KEY_BYTES, "plan/%u", (unsigned)level);
+    Com_Text(key, PLAN_KEY_BYTES, "plan/%u", (unsigned)level);
 }
 
 /**
@@ -536,7 +601,9 @@ void Menu_StepArenaView(void) {
 
     /* The notice of a match set up by hand keeps the view its setup page opened, a Quickmatch notice never opens one. */
     const bool kept = top == PAUSE_SCREEN_START && s_view_open;
-    if (!tree && !setup_page(top) && !notice && !kept) {
+    const bool noticed = notice || kept;
+    const bool viewed = tree || setup_page(top);
+    if (!viewed && !noticed) {
         /* The bot configuration page lies over the options and comes back to them. */
         if (top != UI_SELECT_OWNER_JOIN) {
             Menu_CloseArenaView();

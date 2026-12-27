@@ -26,7 +26,7 @@
 Shared_Game g_gameSettings;
 GameSession g_gameSession;
 
-enum { WHOOSH_CUE = 3715, MOST_TICKS = 64 };
+enum { MOST_TICKS = 64 };
 
 static int s_notice, s_whooshes;
 
@@ -75,7 +75,7 @@ _Noreturn void G_Fatal(const char *format, ...) {
 
 int S_EventPlay(uint32_t cue, const S_EventSource *source, uint32_t *voice) {
     (void)source, (void)voice;
-    s_whooshes += cue == WHOOSH_CUE;
+    s_whooshes += cue == menu_cue(MENU_ACT_WHOOSH);
     return MOTECH_OK;
 }
 
@@ -221,6 +221,56 @@ static void check_pause_options_whoosh(void) {
                "Back stands the pause bay at once, with no bare match between");
 }
 
+enum { EXIT_WHOOSHES = 1 };
+static int s_exit, s_exits;
+
+/** Leaves the paused match as the game does: the pause screens close and the exit screen opens. */
+static int arrive_outside(void) {
+    s_exits++;
+    const int quit = UI_ScreenClose(PAUSE_SCREEN_QUIT), root = UI_ScreenClose(PAUSE_SCREEN_ROOT);
+    Test_Check(quit == MOTECH_OK && root == MOTECH_OK, "the pause screens close");
+    return UI_ScreenOpen(s_exit);
+}
+
+/** A quit from the pause sweeps to its exit screen under black, to the Main Menu of a Quickmatch as to any other. */
+static void check_quit_whoosh(void) {
+    static const int exits[] = {TITLE_OWNER_MAIN, MATCH_SCREEN_SCENARIO};
+    for (size_t i = 0; i < sizeof exits / sizeof exits[0]; i++) {
+        s_exit = exits[i];
+        s_exits = s_whooshes = 0;
+        stand(PAUSE_SCREEN_ROOT);
+        Test_Check(UI_ScreenOpen(PAUSE_SCREEN_QUIT) == MOTECH_OK, "the question opens");
+        (void)run_change();
+        Test_Check(G_PauseSweep(MENU_GO_MATCH_QUIT, arrive_outside) == MOTECH_OK && s_whooshes == EXIT_WHOOSHES, "the quit whooshes");
+        Test_Check(G_PauseSweep(MENU_GO_MATCH_QUIT, arrive_outside) == MOTECH_OK && s_whooshes == EXIT_WHOOSHES, "once for one sweep");
+        for (int frame = 1; frame <= menu_sweep_last(MENU_SWEEP_MATCH); frame++) {
+            UI_SceneTick(nullptr);
+            G_PauseStartTick();
+            Test_Check(s_exits == 0 && UI_ScreenTop(UI_LAYER_MENU) == PAUSE_SCREEN_QUIT, "the match stands until the screen is black");
+        }
+        G_PauseStartTick();
+        Test_Check(s_exits == 1 && UI_ScreenTop(UI_LAYER_MENU) == s_exit && UI_ScreenTop(UI_LAYER_COVER) != -1,
+                   "the exit screen opens under the black");
+        int ticks = 0;
+        for (; ticks < MOST_TICKS && UI_ScreenTop(UI_LAYER_COVER) != -1; ticks++) {
+            UI_SceneTick(nullptr);
+            G_PauseStartTick();
+        }
+        Test_Check(ticks < MOST_TICKS && !G_PauseStartBlack() && s_exits == 1, "and the black lifts");
+        (void)run_change();
+        Test_Check(UI_SceneSettled(UI_LAYER_MENU) && UI_SceneTopLayer() == UI_LAYER_MENU, "the exit screen takes the input");
+    }
+}
+
+/** The pause bay comes up without a sound, and its question still sounds. */
+static void check_silent_pause(void) {
+    UI_ScreenReset();
+    UI_SceneClearAll();
+    s_whooshes = 0;
+    Test_Check(UI_ScreenOpen(PAUSE_SCREEN_ROOT) == MOTECH_OK && run_change().opens == 0 && s_whooshes == 0, "the pause opens in silence");
+    Test_Check(UI_ScreenOpen(PAUSE_SCREEN_QUIT) == MOTECH_OK && run_change().opens == 1, "the question over it opens with its cue");
+}
+
 int main(void) {
     UI_ScreensPause();
     UI_ScreensTitle();
@@ -231,6 +281,8 @@ int main(void) {
     check_rumble_notice_change();
     check_same_frame();
     check_pause_options_whoosh();
+    check_quit_whoosh();
+    check_silent_pause();
     UI_ScreenReset();
     UI_SceneClearAll();
     puts("menu transitions: ok");

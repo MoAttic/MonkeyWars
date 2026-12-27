@@ -6,6 +6,7 @@
  */
 #include "PORT/BOOT_SEQUENCE.H"
 #include "PORT/MENU_SEAM.H"
+#include "PORT/MENU_SOUND.H"
 
 #include <stdint.h>
 #include <stdio.h>
@@ -65,16 +66,14 @@ static int title_go(int from, int to) {
  * @return MOTECH_OK, or the status of the cue when it could not start. A failed cue stops the sweep.
  */
 static int title_sweep(TitleExit exit) {
-    const S_EventSource source = {.gain = 1.0f, .pitch = 1.0f};
     int status;
 
     if (!TitleWhoosh_Start(exit)) {
         return MOTECH_OK;
     }
-    status = S_EventPlay(TITLE_WHOOSH_CUE, &source, &whoosh_voice);
+    status = G_MenuSound(MENU_ACT_WHOOSH, &whoosh_voice);
     if (status != MOTECH_OK) {
         TitleWhoosh_Reset();
-        whoosh_voice = 0;
         return status;
     }
     return UI_ScreenRefresh(TITLE_OWNER_MAIN);

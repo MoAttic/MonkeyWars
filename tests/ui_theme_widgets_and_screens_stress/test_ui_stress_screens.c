@@ -82,11 +82,6 @@ const char *G_TrialsName(void) {
     return "LEVEL";
 }
 
-int Match_CuePlay(unsigned cue) {
-    (void)cue;
-    return MOTECH_OK;
-}
-
 static int g_open_screens;
 
 void G_MenuOpened(int owner) {
@@ -102,8 +97,8 @@ void G_MenuClosed(int owner) {
 static long g_cues;
 
 static int play(uint32_t cue) {
-    check(cue == MWUI_SOUND_LEAVE || cue == MWUI_SOUND_CLOSE || cue == MWUI_SOUND_OPEN ||
-              cue == MWUI_SOUND_MOVE || cue == MWUI_SOUND_STATIC,
+    check(cue == menu_cue(MENU_ACT_LEAVE) || cue == menu_cue(MENU_ACT_CLOSE) || cue == menu_cue(MENU_ACT_OPEN) ||
+              cue == menu_cue(MENU_ACT_MOVE) || cue == menu_cue(MENU_ACT_STATIC),
           "a known cue, got %u", cue);
     ++g_cues;
     return MOTECH_OK;

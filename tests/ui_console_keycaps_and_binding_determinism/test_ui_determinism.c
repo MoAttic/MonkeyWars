@@ -1287,11 +1287,6 @@ const char *G_TrialsName(void) {
     return "LEVEL";
 }
 
-int Match_CuePlay(unsigned cue) {
-    (void)cue;
-    return MOTECH_OK;
-}
-
 static int no_cheat(int index) {
     (void)index;
     return 0;

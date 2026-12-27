@@ -35,8 +35,10 @@ static void say(MoTechConsole *console, const char *format, ...) {
     char line[LINE];
     va_list args;
     va_start(args, format);
-    (void)vsnprintf(line, sizeof line, format, args);
+    const int length = vsnprintf(line, sizeof line, format, args);
     va_end(args);
+    if (length < 0)
+        return;
     motech_console_print(console, line);
 }
 
@@ -298,7 +300,7 @@ int Sys_CommandCvarsRegister(MoTechCvarRegistry *registry) {
         if (!motech_cvar_register(registry, launch_cvars[i].name, "", 0) ||
             motech_cvar_set_validator(registry, launch_cvars[i].name, launch_valid,
                                       (void *)&launch_cvars[i].boss) != MOTECH_OK) {
-            fprintf(stderr, "cvars: cannot register %s\n", launch_cvars[i].name);
+            (void)fprintf(stderr, "cvars: cannot register %s\n", launch_cvars[i].name);
             return MOTECH_ERR_INVALID;
         }
     return MOTECH_OK;
@@ -410,17 +412,22 @@ bool Sys_CommandsDemo(int argc, const char *const *argv, char *error, size_t cap
     if (!error || !capacity)
         return false;
     if (!commands_live) {
-        (void)snprintf(error, capacity, "the console commands are not registered");
+        if (snprintf(error, capacity, "the console commands are not registered") < 0)
+            error[0] = '\0';
         return false;
     }
-    if (argc < 0 || argc > SYS_DEMO_ARGS || (argc && !argv)) {
-        (void)snprintf(error, capacity, "+demo takes 0 to %d words", SYS_DEMO_ARGS);
+    const bool counted = argc >= 0 && argc <= SYS_DEMO_ARGS;
+    const bool wordless = argc && !argv;
+    if (!counted || wordless) {
+        if (snprintf(error, capacity, "+demo takes 0 to %d words", SYS_DEMO_ARGS) < 0)
+            error[0] = '\0';
         return false;
     }
     error[0] = '\0';
     if (!Com_MatchConsoleDemo(&match_console, argc, argv, error, capacity)) {
         if (!error[0])
-            (void)snprintf(error, capacity, "couldn't start the demo");
+            if (snprintf(error, capacity, "couldn't start the demo") < 0)
+                error[0] = '\0';
         return false;
     }
     return true;

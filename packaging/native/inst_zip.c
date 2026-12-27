@@ -4,9 +4,11 @@
  * Written from RFC 1951 (canonical Huffman decoding by code counts) and the zip APPNOTE; no third-party code.
  */
 #ifndef _WIN32
-#define _POSIX_C_SOURCE 200809L
+/* The feature test macro POSIX names, reserved on purpose. */
+#define _POSIX_C_SOURCE 200809L /* NOLINT(bugprone-reserved-identifier,cert-dcl37-c,cert-dcl51-cpp) */
 #endif
 #include "packaging/native/inst_zip.h"
+#include "code/qcommon/com_hash.h"
 
 #include <errno.h>
 #include <stdio.h>
@@ -42,11 +44,11 @@ static int need(Inflate *s, int n)
 {
     while (s->bit_count < n) {
         if (s->in_at >= s->in_size) return -1;
-        s->bits |= (uint32_t)s->in[s->in_at++] << s->bit_count;
+        s->bits |= (uint32_t)s->in[s->in_at++] << (unsigned)s->bit_count;
         s->bit_count += 8;
     }
-    const int value = (int)(s->bits & ((1u << n) - 1u));
-    s->bits >>= n;
+    const int value = (int)(s->bits & ((1u << (unsigned)n) - 1u));
+    s->bits >>= (unsigned)n;
     s->bit_count -= n;
     return value;
 }
@@ -64,7 +66,7 @@ static int build(Huffman *h, const uint8_t *lengths, int n)
     for (int i = 0; i < n; i++) h->count[lengths[i]]++;
     int left = 1;
     for (int len = 1; len < 16; len++) {
-        left = (left << 1) - h->count[len];
+        left = left * 2 - h->count[len];
         if (left < 0) return -1;
     }
     uint16_t offset[16] = {0};
@@ -86,13 +88,13 @@ static int decode(Inflate *s, const Huffman *h)
     for (int len = 1; len < 16; len++) {
         const int bit = need(s, 1);
         if (bit < 0) return -1;
-        code |= bit;
+        code += bit; /* the low bit of code is clear here */
         const int count = h->count[len];
         if (code - count < first) return h->symbol[index + (code - first)];
         index += count;
         first += count;
-        first <<= 1;
-        code <<= 1;
+        first *= 2;
+        code *= 2;
     }
     return -1;
 }
@@ -230,8 +232,8 @@ static bool inflate_exact(const uint8_t *in, size_t in_size, uint8_t *out, size_
             s.bits = 0;
             s.bit_count = 0;
             if (s.in_size - s.in_at < 4) return false;
-            const unsigned len = s.in[s.in_at] | (unsigned)s.in[s.in_at + 1] << 8;
-            const unsigned inv = s.in[s.in_at + 2] | (unsigned)s.in[s.in_at + 3] << 8;
+            const unsigned len = (unsigned)s.in[s.in_at] | (unsigned)s.in[s.in_at + 1] << 8u;
+            const unsigned inv = (unsigned)s.in[s.in_at + 2] | (unsigned)s.in[s.in_at + 3] << 8u;
             s.in_at += 4;
             if (len != (~inv & 0xffffu) || len > s.in_size - s.in_at || len > s.out_size - s.out_at) return false;
             memcpy(s.out + s.out_at, s.in + s.in_at, len);
@@ -264,11 +266,11 @@ static uint32_t crc32_of(const uint8_t *bytes, size_t size)
     if (!table[1])
         for (uint32_t n = 0; n < 256; n++) {
             uint32_t c = n;
-            for (int k = 0; k < 8; k++) c = c & 1 ? 0xedb88320u ^ (c >> 1) : c >> 1;
+            for (int k = 0; k < 8; k++) c = c & 1u ? 0xedb88320u ^ (c >> 1u) : c >> 1u;
             table[n] = c;
         }
     uint32_t crc = 0xffffffffu;
-    for (size_t i = 0; i < size; i++) crc = table[(crc ^ bytes[i]) & 0xff] ^ (crc >> 8);
+    for (size_t i = 0; i < size; i++) crc = table[(crc ^ bytes[i]) & 0xffu] ^ (crc >> 8u);
     return ~crc;
 }
 
@@ -299,7 +301,7 @@ struct InstZip {
  */
 static uint16_t read_le16(const uint8_t *p)
 {
-    return (uint16_t)(p[0] | (unsigned)p[1] << 8);
+    return (uint16_t)((unsigned)p[0] | (unsigned)p[1] << 8u);
 }
 
 /**
@@ -309,7 +311,7 @@ static uint16_t read_le16(const uint8_t *p)
  */
 static uint32_t read_le32(const uint8_t *p)
 {
-    return p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24;
+    return (uint32_t)p[0] | (uint32_t)p[1] << 8u | (uint32_t)p[2] << 16u | (uint32_t)p[3] << 24u;
 }
 
 /**
@@ -320,7 +322,7 @@ static uint32_t read_le32(const uint8_t *p)
  */
 static void fail(char *error, size_t capacity, const char *text)
 {
-    if (error && capacity) snprintf(error, capacity, "%s", text);
+    if (error && capacity && snprintf(error, capacity, "%s", text) < 0) error[0] = '\0';
 }
 
 void inst_zip_close(InstZip *zip)
@@ -328,7 +330,7 @@ void inst_zip_close(InstZip *zip)
     if (!zip) return;
     for (size_t i = 0; i < zip->count; i++) free(zip->entries[i].name);
     free(zip->entries);
-    if (zip->file) fclose(zip->file);
+    if (zip->file && fclose(zip->file) != 0) perror("zip: close");
     free(zip);
 }
 
@@ -376,7 +378,7 @@ InstZip *inst_zip_open(const char *path, char *error, size_t capacity)
         fail(error, capacity, "zip64 archives are not supported");
         goto bad;
     }
-    if ((uint64_t)dir_offset + dir_size > zip->file_size || dir_size > (64u << 20)) {
+    if ((uint64_t)dir_offset + dir_size > zip->file_size || dir_size > (64u << 20u)) {
         fail(error, capacity, "damaged zip directory");
         goto bad;
     }
@@ -535,25 +537,15 @@ struct InstZipWriter {
 static void write_le16(uint8_t *p, uint16_t v)
 {
     p[0] = (uint8_t)(v & 0xffu);
-    p[1] = (uint8_t)((v >> 8) & 0xffu);
+    p[1] = (uint8_t)(((uint32_t)v >> 8u) & 0xffu);
 }
 
 static void write_le32(uint8_t *p, uint32_t v)
 {
     p[0] = (uint8_t)(v & 0xffu);
-    p[1] = (uint8_t)((v >> 8) & 0xffu);
-    p[2] = (uint8_t)((v >> 16) & 0xffu);
-    p[3] = (uint8_t)((v >> 24) & 0xffu);
-}
-
-static uint32_t fnv1a_name(const char *s)
-{
-    uint32_t h = 2166136261u;
-    for (; *s; ++s) {
-        h ^= (unsigned char)*s;
-        h *= 16777619u;
-    }
-    return h;
+    p[1] = (uint8_t)((v >> 8u) & 0xffu);
+    p[2] = (uint8_t)((v >> 16u) & 0xffu);
+    p[3] = (uint8_t)((v >> 24u) & 0xffu);
 }
 
 static bool valid_entry_name(const char *name)
@@ -636,20 +628,22 @@ InstZipWriter *inst_zip_writer_create(const char *path, char *error, size_t capa
     }
     memcpy(w->path, path, path_size);
     w->file = fopen(path, "wb");
-    if (!w->file) {
+    if (!w->file || setvbuf(w->file, w->io_buf, _IOFBF, ZIP_WRITER_IOBUF) != 0) {
         const int saved = errno;
+        if (w->file && fclose(w->file) != 0) perror("zip: close");
         writer_free_inner(w);
         fail(error, capacity, "cannot create archive file");
         errno = saved;
         return nullptr;
     }
-    (void)setvbuf(w->file, w->io_buf, _IOFBF, ZIP_WRITER_IOBUF);
     return w;
 }
 
 int inst_zip_writer_add(InstZipWriter *w, const char *name, const void *data, size_t size)
 {
-    if (!w || w->failed || !valid_entry_name(name) || (size && !data)) {
+    const bool usable = w && !w->failed;
+    const bool unbacked = size && !data;
+    if (!usable || !valid_entry_name(name) || unbacked) {
         errno = EINVAL;
         return -1;
     }
@@ -659,7 +653,7 @@ int inst_zip_writer_add(InstZipWriter *w, const char *name, const void *data, si
         return -1;
     }
     const size_t name_len = strlen(name);
-    const uint32_t hash = fnv1a_name(name);
+    const uint32_t hash = Com_Fnv32Bytes(COM_FNV32_OFFSET, name, name_len);
     if (writer_has_name(w, name, hash)) {
         errno = EEXIST;
         return -1;
@@ -717,10 +711,12 @@ int inst_zip_writer_add(InstZipWriter *w, const char *name, const void *data, si
     write_le16(hdr + 26, (uint16_t)name_len);
     write_le16(hdr + 28, extra_len);
 
-    if (fwrite(hdr, 1, sizeof hdr, w->file) != sizeof hdr ||
-        fwrite(name, 1, name_len, w->file) != name_len ||
-        (extra_len && fwrite(extra, 1, extra_len, w->file) != extra_len) ||
-        (size && fwrite(data, 1, size, w->file) != size)) {
+    /* Each part is written only after the one before it. */
+    bool written = fwrite(hdr, 1, sizeof hdr, w->file) == sizeof hdr;
+    written = written && fwrite(name, 1, name_len, w->file) == name_len;
+    if (written && extra_len) written = fwrite(extra, 1, extra_len, w->file) == extra_len;
+    if (written && size) written = fwrite(data, 1, size, w->file) == size;
+    if (!written) {
         const int saved = errno ? errno : EIO;
         free(copy);
         w->failed = true;
@@ -753,10 +749,10 @@ void inst_zip_writer_abort(InstZipWriter *writer)
 {
     if (!writer) return;
     if (writer->file) {
-        (void)fclose(writer->file);
+        if (fclose(writer->file) != 0) perror("zip: close");
         writer->file = nullptr;
     }
-    if (writer->path) (void)remove(writer->path);
+    if (writer->path && remove(writer->path) != 0) perror("zip: remove");
     writer_free_inner(writer);
 }
 
@@ -816,7 +812,7 @@ int inst_zip_writer_finish(InstZipWriter *w, char *error, size_t capacity)
     if (fclose(w->file)) bad = 1;
     w->file = nullptr;
     if (bad) {
-        if (w->path) (void)remove(w->path);
+        if (w->path && remove(w->path) != 0) perror("zip: remove");
         writer_free_inner(w);
         fail(error, capacity, "cannot finalize archive");
         errno = EIO;

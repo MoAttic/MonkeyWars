@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "renderer/r_imagecache.h"
+#include "qcommon/com_hash.h"
 #include "sys/sys_thread.h"
 #include <stdlib.h>
 #include <string.h>
@@ -50,16 +51,14 @@ static bool hash_parts(const R_ImagePart *parts, size_t count, size_t *total, ui
         return false;
     size_t size = 0;
     for (size_t p = 0; p < count; ++p) {
-        if ((parts[p].size && !parts[p].bytes) || parts[p].size > SIZE_MAX - size)
+        const bool missing = parts[p].size && !parts[p].bytes;
+        if (missing || parts[p].size > SIZE_MAX - size)
             return false;
         size += parts[p].size;
     }
-    uint64_t hash = UINT64_C(14695981039346656037);
-    for (size_t p = 0; p < count; ++p) {
-        const unsigned char *bytes = parts[p].bytes;
-        for (size_t i = 0; i < parts[p].size; ++i)
-            hash = (hash ^ bytes[i]) * UINT64_C(1099511628211);
-    }
+    uint64_t hash = COM_FNV64_OFFSET;
+    for (size_t p = 0; p < count; ++p)
+        hash = Com_Fnv64Bytes(hash, parts[p].bytes, parts[p].size);
     *total = size;
     *key = hash ^ ((uint64_t)size * UINT64_C(0x9E3779B97F4A7C15));
     return true;

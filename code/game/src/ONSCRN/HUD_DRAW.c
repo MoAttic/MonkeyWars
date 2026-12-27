@@ -306,7 +306,13 @@ void Hud_AnchorBegin(int column, int row) {
         G_Fatal("an anchored HUD element is opened inside another");
     }
     s_anchorOpen = true;
-    s_row = row == HUD_ANCHOR_TOP ? HUD_FIT_ROW_TOP : row == HUD_ANCHOR_BOTTOM ? HUD_FIT_ROW_BOTTOM : HUD_FIT_ROW_CENTRE;
+    if (row == HUD_ANCHOR_TOP) {
+        s_row = HUD_FIT_ROW_TOP;
+    } else if (row == HUD_ANCHOR_BOTTOM) {
+        s_row = HUD_FIT_ROW_BOTTOM;
+    } else {
+        s_row = HUD_FIT_ROW_CENTRE;
+    }
 }
 
 void Hud_AnchorEnd(void) {

@@ -8,6 +8,7 @@
 #include <string.h>
 
 #include "PORT/ANIM_CLIP.H"
+#include "qcommon/com_hash.h"
 
 enum {
     CLIP_SLOTS = 4096,
@@ -87,19 +88,15 @@ static uint32_t pack_extent(const void *pack) {
  * @return The fingerprint.
  */
 static uint32_t pack_fingerprint(const uint8_t *host, uint32_t total) {
-    uint32_t h = 2166136261u ^ total;
+    uint32_t h = COM_FNV32_OFFSET ^ total;
     const uint32_t head = total < 256u ? total : 256u;
     const uint32_t tail = total < 64u ? total : 64u;
-    for (uint32_t i = 0; i < head; i++) {
-        h = (h ^ host[i]) * 16777619u;
-    }
-    for (uint32_t i = total - tail; i < total; i++) {
-        h = (h ^ host[i]) * 16777619u;
-    }
+    h = Com_Fnv32Bytes(h, host, head);
+    h = Com_Fnv32Bytes(h, host + (total - tail), tail);
     for (uint32_t i = 1; i < 128u && total >= 4u; i++) {
         const uint32_t at = (uint32_t)(((uint64_t)total * i / 128u) & ~3u);
         if (at + 4u <= total) {
-            h = (h ^ pack_word(host, at / 4u)) * 16777619u;
+            h = Com_Fnv32(h, pack_word(host, at / 4u));
         }
     }
     return h;

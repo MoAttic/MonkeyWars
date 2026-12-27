@@ -18,6 +18,7 @@
  */
 #include "renderer/r_model.h"
 
+#include "qcommon/com_curves.h"
 #include "renderer/r_interp.h"
 #include "renderer/r_lights.h"
 #include "renderer/r_plugin.h"
@@ -722,7 +723,9 @@ typedef struct Weld {
 } Weld;
 
 static int weld_order(const void *left, const void *right) {
-    return memcmp(((const Weld *)left)->position, ((const Weld *)right)->position, sizeof(float[3]));
+    /* Bit for bit: a weld joins the positions that are the same to the bit. */
+    return memcmp((const unsigned char *)((const Weld *)left)->position,
+                  (const unsigned char *)((const Weld *)right)->position, sizeof(float[3]));
 }
 
 /**
@@ -1602,11 +1605,6 @@ static void level_air(const float metres[3], float air[6][4]) {
 /** The brightness of a linear colour. */
 static float brightness(float r, float g, float b) { return 0.2126f * r + 0.7152f * g + 0.0722f * b; }
 
-/** A screen colour channel as linear light, by the sRGB curve. */
-static float linear_of(float screen) {
-    return screen <= 0.04045f ? screen / 12.92f : powf((screen + 0.055f) / 1.055f, 2.4f);
-}
-
 /**
  * Gives the weak light around a moving model the colour of the room light the game holds for it, and no less of it than the
  * original shows there. The probes of the level hold sky and bounce alone, so without it a model loses the colour of its room.
@@ -1628,7 +1626,7 @@ static void room_light(const R_LightState *room, float scale, float air[6][4]) {
         const float toward = fmaxf(face % 2 ? -along : along, 0.0f);
         float shade[3];
         for (int k = 0; k < 3; ++k)
-            shade[k] = linear_of(fminf(room->ambient[k] + room->diffuse_color[k] * toward, 1.0f));
+            shade[k] = Com_SrgbToLinear(fminf(room->ambient[k] + room->diffuse_color[k] * toward, 1.0f));
         const float had = brightness(air[face][0], air[face][1], air[face][2]);
         const float given = brightness(shade[0], shade[1], shade[2]);
         const float strength = fmaxf(had, given / scale);
@@ -1851,7 +1849,7 @@ static void fog_follow(R_LightSet *set) {
         return;
     const float light = DUST * set->exposure *
                         light_at((MoTechVec3){set->camera[0], set->camera[1], set->camera[2]}, nullptr, nullptr);
-    const float bright = light <= 0.0031308f ? 12.92f * light : 1.055f * powf(light, 1.0f / 2.4f) - 0.055f;
+    const float bright = Com_LinearToSrgb(light);
     const float share = fminf(bright / shown, 1.0f);
     for (int k = 0; k < 3; ++k)
         set->rig_fog_color[k] = frame_lights.fog[k] * share;
@@ -1893,7 +1891,7 @@ static float lamp_rate(const MoTechLight *light, float share, MoTechVec3 middle)
     }
     const float side = sqrtf(way.x * way.x + way.z * way.z) / motech_vec3_length(way);
     const float t = fminf(fmaxf((side - STEEP) / (SLANTED - STEEP), 0.0f), 1.0f);
-    return arrives * (0.05f + 0.95f * t * t * (3.0f - 2.0f * t));
+    return arrives * (0.05f + 0.95f * Com_Smoothstep(t));
 }
 
 /**
@@ -2160,10 +2158,8 @@ static void texture_paint(R_TextureHandle texture, float out[3]) {
     if (!image || !image->rgba8)
         return;
     float linear[256], sum[3] = {0.0f, 0.0f, 0.0f}, solid = 0.0f;
-    for (int i = 0; i < 256; ++i) {
-        const float c = (float)i / 255.0f;
-        linear[i] = c <= 0.04045f ? c / 12.92f : powf((c + 0.055f) / 1.055f, 2.4f);
-    }
+    for (int i = 0; i < 256; ++i)
+        linear[i] = Com_SrgbToLinear((float)i / 255.0f);
     const size_t count = (size_t)image->width * image->height;
     /* An odd step, so the samples of a wide image do not stand in one column. */
     const size_t step = (count / SAMPLES) | 1u;
@@ -2743,17 +2739,30 @@ static uint64_t placed_hash(size_t model, uint32_t part, const float m[16]) {
  */
 static bool placed_shade_same(const Placed *at, const R_ModelState *state, bool painted) {
     const bool lit = state->vertex_light != nullptr;
-    if (painted || (at->shaded && at->painted))
+    const bool repainted = at->shaded && at->painted;
+    if (painted || repainted)
         return at->shaded && at->painted == painted;
     if (!at->shaded || at->vertex_lit != lit || at->lights.enabled != state->lights.enabled)
         return false;
-    if (lit && (at->vertex_light_count != state->vertex_light_count ||
-                memcmp(at->vertex_light, state->vertex_light, (size_t)at->vertex_light_count * sizeof *at->vertex_light) != 0))
-        return false;
-    return !at->lights.enabled ||
-           (memcmp(at->lights.ambient, state->lights.ambient, sizeof at->lights.ambient) == 0 &&
-            memcmp(at->lights.diffuse_color, state->lights.diffuse_color, sizeof at->lights.diffuse_color) == 0 &&
-            memcmp(at->lights.diffuse_direction, state->lights.diffuse_direction, sizeof at->lights.diffuse_direction) == 0);
+    if (lit) {
+        if (at->vertex_light_count != state->vertex_light_count)
+            return false;
+        if (memcmp(at->vertex_light, state->vertex_light,
+                   (size_t)at->vertex_light_count * sizeof *at->vertex_light) != 0)
+            return false;
+    }
+    if (!at->lights.enabled)
+        return true;
+    /* Bit for bit: a changed bit is a changed light. */
+    const bool ambient = memcmp((const unsigned char *)at->lights.ambient,
+                                (const unsigned char *)state->lights.ambient, sizeof at->lights.ambient) == 0;
+    const bool colour = memcmp((const unsigned char *)at->lights.diffuse_color,
+                               (const unsigned char *)state->lights.diffuse_color,
+                               sizeof at->lights.diffuse_color) == 0;
+    const bool direction = memcmp((const unsigned char *)at->lights.diffuse_direction,
+                                  (const unsigned char *)state->lights.diffuse_direction,
+                                  sizeof at->lights.diffuse_direction) == 0;
+    return ambient && colour && direction;
 }
 
 /**
@@ -2783,6 +2792,8 @@ static bool placed_shade(Placed *at, const ModelPart *p, const R_ModelState *sta
         memcpy(at->vertex_light, state->vertex_light, bytes);
     }
     for (uint32_t v = 0; v < p->vertex_count; ++v) {
+        /* placed_add sizes the copy by this part's vertex count, which the analyzer cannot follow. */
+        /* NOLINTNEXTLINE(clang-analyzer-security.ArrayBound) */
         memcpy(at->vertices[v].color, p->vertices[v].color, sizeof at->vertices[v].color);
         if (!painted)
             vertex_shade(p, v, at->matrix, state, at->vertices[v].color);
@@ -2866,16 +2877,22 @@ static Placed *placed_level(const Model *model, uint32_t part, const Placement *
     const size_t slot = (size_t)(model - models);
     const uint64_t hash = placed_hash(slot, part, m);
     Placed *found = placed_buckets ? placed_table[hash & (placed_buckets - 1u)] : nullptr;
-    while (found && (found->hash != hash || found->model != slot || found->part != part ||
-                     memcmp(found->matrix, m, sizeof found->matrix) != 0))
+    while (found) {
+        const bool keyed = found->hash == hash && found->model == slot && found->part == part;
+        if (keyed && memcmp((const unsigned char *)found->matrix, (const unsigned char *)m, sizeof found->matrix) == 0)
+            break;
         found = found->next;
+    }
     if (!found)
         found = placed_add(slot, part, m, hash);
     if (!found)
         return nullptr;
-    if (!placed_shade_same(found, state, painted) &&
-        ((found->shaded && found->frame == frame_serial) || !placed_shade(found, p, state, painted)))
-        return nullptr;
+    if (!placed_shade_same(found, state, painted)) {
+        /* A piece this frame already draws keeps its colours. */
+        const bool drawn = found->shaded && found->frame == frame_serial;
+        if (drawn || !placed_shade(found, p, state, painted))
+            return nullptr;
+    }
     if (lit && !found->normals) {
         found->normals = malloc((size_t)p->vertex_count * sizeof *found->normals);
         if (!found->normals)

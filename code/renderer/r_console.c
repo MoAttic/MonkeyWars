@@ -1,6 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "r_console.h"
 #include "r_font.h"
+#include "qcommon/com_curves.h"
+#include "qcommon/com_hash.h"
 #include "renderer/r_draw.h"
 #include "renderer/r_hud.h"
 #include <limits.h>
@@ -54,8 +56,7 @@ static float unit_clamp(float value) {
 }
 
 float R_ConsoleEase(float progress) {
-    const float p = unit_clamp(progress);
-    return p * p * (3.0f - 2.0f * p);
+    return Com_Smoothstep(unit_clamp(progress));
 }
 
 float R_ConsoleStep(float progress, bool open, double dt) {
@@ -397,21 +398,6 @@ static bool build_stroke(R_Console *con, unsigned code) {
 }
 
 /**
- * Fingerprints a ROM glyph.
- * @param glyph Glyph of the font cache.
- * @return FNV-1a over its size and texels.
- */
-static uint64_t rom_print(const R_FontGlyph *glyph) {
-    uint64_t hash = 1469598103934665603ull;
-    hash = (hash ^ (uint64_t)glyph->width) * 1099511628211ull;
-    hash = (hash ^ (uint64_t)glyph->height) * 1099511628211ull;
-    const size_t bytes = ((size_t)glyph->width * (size_t)glyph->height + 1u) / 2u;
-    for (size_t i = 0; i < bytes; ++i)
-        hash = (hash ^ glyph->texels[i]) * 1099511628211ull;
-    return hash;
-}
-
-/**
  * Draws the divider and the text rows: each character is its own centred quad in its column and row.
  * @param con Console holding the glyph textures.
  * @param lay Layout of this frame.
@@ -428,7 +414,11 @@ static int emit_text(R_Console *con, const R_ConsoleLayout *lay, float th) {
     for (unsigned code = GLYPH_FIRST; code <= GLYPH_LAST; ++code) {
         R_FontGlyph glyph;
         if (R_ConsoleGlyphFromRom(code) && R_FontLookup(language, code, &glyph)) {
-            const uint64_t print = rom_print(&glyph);
+            /* A print of its size and texels, two texels a byte. */
+            const size_t bytes = ((size_t)glyph.width * (size_t)glyph.height + 1u) / 2u;
+            const uint64_t sized =
+                Com_Fnv64(Com_Fnv64(COM_FNV64_OFFSET, (uint64_t)glyph.width), (uint64_t)glyph.height);
+            const uint64_t print = Com_Fnv64Bytes(sized, glyph.texels, bytes);
             if (con->glyph_print[code] != print) {
                 con->glyph_print[code] = print;
                 con->glyph_built[code] = false;
@@ -463,8 +453,10 @@ static int emit_text(R_Console *con, const R_ConsoleLayout *lay, float th) {
             c = (unsigned char)(c - 'a' + 'A');
         const float at = x;
         x += metrics.advance;
-        if (c < GLYPH_FIRST || c > GLYPH_LAST || at + metrics.advance > metrics.x1 ||
-            row_y + lay->row_height <= 0.0f || row_y >= th || row > (unsigned)R_CONSOLE_ROWS)
+        const bool unknown = c < GLYPH_FIRST || c > GLYPH_LAST;
+        const bool past = at + metrics.advance > metrics.x1 || row > (unsigned)R_CONSOLE_ROWS;
+        const bool outside = row_y + lay->row_height <= 0.0f || row_y >= th;
+        if (unknown || past || outside)
             continue;
         const bool rom = R_ConsoleGlyphFromRom(c);
         if (!con->glyph_built[c])

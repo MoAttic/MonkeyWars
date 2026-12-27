@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "r_smoke.h"
+#include "qcommon/com_curves.h"
 
 #include <math.h>
 
@@ -97,7 +98,7 @@ float R_Smoke_Alpha(float age, float life) {
     const float in = fminf(age / SWELL_SECONDS, 1.0f);
     const float left = 1.0f - age / life;
     /* Each factor eases both ways: the plume still reads at half its life and leaves with no step. */
-    return PEAK_ALPHA * in * in * (3.0f - 2.0f * in) * left * left * (3.0f - 2.0f * left);
+    return PEAK_ALPHA * Com_Smoothstep(in) * Com_Smoothstep(left);
 }
 
 size_t R_Smoke_Puffs(R_SmokePuff *out, size_t capacity) {

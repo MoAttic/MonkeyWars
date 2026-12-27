@@ -7,6 +7,7 @@
  */
 #include "renderer/r_hud.h"
 
+#include "qcommon/com_hash.h"
 #include "renderer/r_draw.h"
 #include "renderer/r_font.h"
 #include "renderer/r_glyph.h"
@@ -411,21 +412,6 @@ int R_HudImage(R_TextureHandle texture, const R_Quad *quad, const uint8_t rgba[4
 }
 
 /**
- * Fingerprints a glyph, so a texture made before R_FontClear is not drawn for the glyph remembered after it.
- * @param glyph Glyph of the font cache.
- * @return FNV-1a over its size and texels.
- */
-static uint64_t glyph_print(const R_FontGlyph *glyph) {
-    uint64_t hash = 1469598103934665603ull;
-    hash = (hash ^ (uint64_t)glyph->width) * 1099511628211ull;
-    hash = (hash ^ (uint64_t)glyph->height) * 1099511628211ull;
-    const size_t bytes = ((size_t)glyph->width * (size_t)glyph->height + 1u) / 2u;
-    for (size_t i = 0; i < bytes; ++i)
-        hash = (hash ^ glyph->texels[i]) * 1099511628211ull;
-    return hash;
-}
-
-/**
  * Finds or registers the texture of one font glyph. The cache follows the registry epoch and the glyph's contents.
  * @param language The game's text language.
  * @param code Unicode scalar value.
@@ -442,10 +428,18 @@ static int glyph_texture(int language, unsigned code, R_TextureHandle *texture) 
     R_FontGlyph glyph;
     if (!R_FontLookup(language, code, &glyph))
         return fail(MOTECH_ERR_NOT_FOUND, "the game never drew a glyph of the HUD text");
-    const uint64_t print = glyph_print(&glyph);
+    /* A print of its size and texels, so a texture made before R_FontClear is not drawn for the glyph remembered
+     * after it. */
+    const size_t bytes = ((size_t)glyph.width * (size_t)glyph.height + 1u) / 2u;
+    const uint64_t sized =
+        Com_Fnv64(Com_Fnv64(COM_FNV64_OFFSET, (uint64_t)glyph.width), (uint64_t)glyph.height);
+    const uint64_t print = Com_Fnv64Bytes(sized, glyph.texels, bytes);
     size_t at = 0;
-    while (at < hud.glyph_count && (hud.glyphs[at].language != language || hud.glyphs[at].code != code))
+    while (at < hud.glyph_count) {
+        if (hud.glyphs[at].language == language && hud.glyphs[at].code == code)
+            break;
         ++at;
+    }
     if (at < hud.glyph_count && hud.glyphs[at].print == print) {
         *texture = hud.glyphs[at].texture;
         return MOTECH_OK;

@@ -8,6 +8,7 @@
 #include <stdlib.h>
 
 #include "PORT/GAME_FAIL.H"
+#include "qcommon/com_curves.h"
 #include "RENDER/GEOMETRY_DRAWPARTS.H"
 #include "renderer/r_lights.h"
 
@@ -59,7 +60,8 @@ void ContactShadow_Add(CVector3 base, void *floor, bool resting, f32 radius) {
     if (floor != NULL) {
         ground = Region_GetPolygonHeight(floor, base.x, base.z);
         const f32 above = base.y - ground;
-        on_floor = above > -FLOOR_TOLERANCE && (!resting || above < FLOOR_TOLERANCE);
+        const bool near_top = !resting || above < FLOOR_TOLERANCE;
+        on_floor = above > -FLOOR_TOLERANCE && near_top;
     }
     if (!on_floor) {
         if (!resting)
@@ -70,7 +72,7 @@ void ContactShadow_Add(CVector3 base, void *floor, bool resting, f32 radius) {
     if (height >= CONTACT_SHADOW_REACH)
         return;
     const f32 nearness = 1.0f - height / CONTACT_SHADOW_REACH;
-    const f32 fade = nearness * nearness * (3.0f - 2.0f * nearness);
+    const f32 fade = Com_Smoothstep(nearness);
     ContactShadow shadow = {.centre = {base.x, ground + SURFACE_LIFT, base.z},
                             .radius = radius * (SMALLEST + (1.0f - SMALLEST) * fade),
                             .alpha = (u8)lroundf(DARKEST * fade)};

@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "r_draw.h"
+#include "qcommon/com_hash.h"
 #include <math.h>
 #include <pthread.h>
 #include <stdint.h>
@@ -35,7 +36,7 @@ static uint64_t registry_epoch;      /* moves only when the registry is cleared,
 
 /* One FNV style step over a whole word. The fold brings the high bits down, because the index uses the low ones. */
 static uint64_t hash_word(uint64_t hash, uint64_t word) {
-    hash = (hash ^ word) * 1099511628211ull;
+    hash = Com_Fnv64(hash, word);
     return hash ^ (hash >> 32u);
 }
 
@@ -114,10 +115,11 @@ static bool texture_match(uint32_t entry, const void *key_) {
 
 R_TextureHandle R_RegisterTexture(uint32_t width, uint32_t height, const uint8_t *rgba8) {
     /* The texels and their entry are one allocation, so the entry must fit beside them. */
-    if (!rgba8 || !width || !height || width > (SIZE_MAX - sizeof(TextureEntry)) / 4u / height)
+    const bool asked = rgba8 && width && height;
+    if (!asked || width > (SIZE_MAX - sizeof(TextureEntry)) / 4u / height)
         return R_TEXTURE_NONE;
     const size_t bytes = (size_t)width * height * 4u;
-    uint64_t hash = 1469598103934665603ull;
+    uint64_t hash = COM_FNV64_OFFSET;
     hash = fnv_u32(hash, width);
     hash = fnv_u32(hash, height);
     hash = hash_bytes(hash, rgba8, bytes);
@@ -180,7 +182,7 @@ R_MaterialSpec R_MaterialDefault(R_TextureHandle texture) {
 
 /* A definition hashed and compared field by field, so padding never matters. */
 static uint64_t material_hash(const R_MaterialSpec *def) {
-    uint64_t hash = 1469598103934665603ull;
+    uint64_t hash = COM_FNV64_OFFSET;
     const R_DrawState *s = &def->state;
     hash = fnv_u32(hash, def->texture);
     hash = fnv_u32(hash, s->depth_test);

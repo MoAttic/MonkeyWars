@@ -205,7 +205,7 @@ static bool in_play;
 static bool fake_end(void *context, char *err, size_t err_size) {
     (void)context;
     if (!in_play) {
-        (void)snprintf(err, err_size, "no match is in play");
+        Test_Check(snprintf(err, err_size, "no match is in play") > 0, "the reason is written");
         return false;
     }
     ++ended;
@@ -333,7 +333,7 @@ static void check_light_command(MoTechEngine *engine, const SysCommandHooks *hoo
  */
 static void capture(void *user, const char *text) {
     (void)user;
-    (void)snprintf(last, sizeof last, "%s", text);
+    Test_Check(snprintf(last, sizeof last, "%s", text) >= 0, "the line is kept");
 }
 
 /**

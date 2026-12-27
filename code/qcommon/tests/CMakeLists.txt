@@ -24,6 +24,8 @@ qc_test(rng SOURCES "${qcommon}/com_rng.c")
 qc_test(sha256 SOURCES "${qcommon}/com_sha256.c")
 qc_test(showcase SOURCES "${qcommon}/com_showcase.c")
 qc_test(surface SOURCES "${qcommon}/com_surface.c" LIBRARIES motech_viewport m)
+# The shared hash and the shared curves, which are inline in their headers.
+qc_test(hash_curves LIBRARIES m)
 # The mod list over an in memory file system: the test defines the MoTech file system, the name rule and the SDL main
 # thread call itself, so it touches no disk and starts no SDL.
 qc_test(pack_mods SOURCES "${qcommon}/pack_mods.c" "${qcommon}/com_json.c" LIBRARIES ${RAGE_SDL_TARGET} m)

@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Uncompressed STORE-mode .pk3 reader backed by mmap (POSIX) or file I/O. */
 #include "assets/pack_pk3.h"
+#include "qcommon/com_hash.h"
 
 #include <errno.h>
 #include <fcntl.h>
@@ -52,12 +53,12 @@ struct Pack_Pk3 {
 
 static void set_err(char *error, size_t cap, const char *msg)
 {
-    if (error && cap) (void)snprintf(error, cap, "%s", msg);
+    if (error && cap && snprintf(error, cap, "%s", msg) < 0) error[0] = '\0';
 }
 
 static void set_entry_err(char *error, size_t cap, const char *what, const char *name)
 {
-    if (error && cap) (void)snprintf(error, cap, "%s: %.200s", what, name);
+    if (error && cap && snprintf(error, cap, "%s: %.200s", what, name) < 0) error[0] = '\0';
 }
 
 static uint16_t read_le16(const uint8_t *p)
@@ -68,16 +69,6 @@ static uint16_t read_le16(const uint8_t *p)
 static uint32_t read_le32(const uint8_t *p)
 {
     return (uint32_t)p[0] | ((uint32_t)p[1] << 8u) | ((uint32_t)p[2] << 16u) | ((uint32_t)p[3] << 24u);
-}
-
-static uint32_t fnv1a(const char *s)
-{
-    uint32_t h = 2166136261u;
-    for (; *s; ++s) {
-        h ^= (unsigned char)*s;
-        h *= 16777619u;
-    }
-    return h;
 }
 
 /* The table belongs to the caller: a shared lazily built one would race between verifying threads. */
@@ -238,7 +229,7 @@ static const char *index_entries(Pack_Pk3 *pk3, const uint8_t *cd, size_t cd_siz
         name_pos += name_len + 1u;
         pk3->entries[pk3->count++] = (Pk3Entry){
             .name = stored,
-            .name_hash = fnv1a(stored),
+            .name_hash = Com_Fnv32Bytes(COM_FNV32_OFFSET, stored, strlen(stored)),
             .local_offset = local_off,
             .size = uncomp_size,
             .crc = read_le32(p + 16),
@@ -419,8 +410,9 @@ const char *Pack_Pk3Name(const Pack_Pk3 *pk3, size_t index)
 
 static const Pk3Entry *find_entry(const Pack_Pk3 *pk3, const char *rel_path)
 {
-    if (!pk3 || !rel_path || !*rel_path || !pk3->hash_cap) return nullptr;
-    const uint32_t hash = fnv1a(rel_path);
+    const bool asked = pk3 && rel_path && *rel_path;
+    if (!asked || !pk3->hash_cap) return nullptr;
+    const uint32_t hash = Com_Fnv32Bytes(COM_FNV32_OFFSET, rel_path, strlen(rel_path));
     const size_t mask = pk3->hash_cap - 1u;
     size_t pos = hash & mask;
     while (pk3->hash_slots[pos]) {

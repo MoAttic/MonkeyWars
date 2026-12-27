@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The rig of the level on screen: set by the level loader, read once a frame by the model renderer. */
 #include "r_rig.h"
+#include "qcommon/com_curves.h"
 
 #include <math.h>
 #include <pthread.h>
@@ -47,7 +48,7 @@ static float brightness(const float color[3]) { return 0.2126f * color[0] + 0.71
  */
 static float rise(float low, float high, float value) {
     const float t = fminf(fmaxf((value - low) / (high - low), 0.0f), 1.0f);
-    return t * t * (3.0f - 2.0f * t);
+    return Com_Smoothstep(t);
 }
 
 /**

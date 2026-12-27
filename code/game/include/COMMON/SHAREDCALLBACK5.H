@@ -155,6 +155,16 @@ typedef struct AiController {
     void *lastAttacker;
 #line 172
     s32 previousPortalLink; /* 0x32C */
+    /* The progress watch of AI/NAV/STALL.H. */
+    CVector3 stallAnchor; /* where the bot was last seen to move */
+    CVector3 stallEscapePoint; /* where a stalled bot steps to */
+    s32 stallFrames; /* routed frames spent at the anchor */
+    s32 stallEscapeFrames; /* frames left to step away */
+    s32 stallAvoidFrames; /* frames left in which routes go round the stalled link */
+    s32 stallAttempts; /* times the bot stepped away without a calm spell between */
+    s32 stalledFrom; /* the link the bot stalled on, from node to node */
+    s32 stalledTo;
+    s32 stalled; /* set from the stall until the bot moves, and it holds no jump until then */
 } AiController;
 
 extern void OnScreen_SetFirstBarTarget(char *, s32);

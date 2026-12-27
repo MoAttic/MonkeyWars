@@ -41,6 +41,8 @@ typedef struct NavigationSearchNode {
     s32 delay; /* 0x3C */
     struct LevelActor *platform;
     CVector3 endpoint; /* 0x44 */
+    f32 avoidCost; /* what the link to avoidKey costs a search on top, 0 for none */
+    s32 avoidKey;
 } NavigationSearchNode;
 
 typedef struct CNavData_t {

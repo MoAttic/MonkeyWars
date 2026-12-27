@@ -257,6 +257,7 @@ void Portal_ResetSearchState(CNavData *graph) {
             node->value = k;
             node->state = -1;
             node->extra = 0;
+            node->avoidCost = 0;
             node->cost = 0;
             node->estimate = 0;
             node->total = 0;

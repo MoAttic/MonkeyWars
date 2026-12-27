@@ -17,6 +17,7 @@ set(units
     "${nav}/PORTAL/PORTAL_UPDATEALTERNATINGACTIONBURSTS.c"
     "${nav}/RANDOMWEAPON/RANDOMWEAPON.c"
     "${nav}/RESELECT/RESELECT.c"
+    "${nav}/STALL/STALL.c"
     "${nav}/STRAFE/STRAFE.c"
     "${nav}/TARGET/TARGET.c"
     "${nav}/WEAPONSELECT/WEAPONSELECT.c"

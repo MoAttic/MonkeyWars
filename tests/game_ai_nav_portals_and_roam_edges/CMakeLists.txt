@@ -26,6 +26,7 @@ set(pickup_units
     "${nav}/PICKUPSELECT/PICKUPSELECT.c"
     "${nav}/PLAYERSTATE/PLAYERSTATE.c"
     "${nav}/RANDOMWEAPON/RANDOMWEAPON.c"
+    "${nav}/STALL/STALL.c"
     "${nav}/STRAFE/STRAFE.c"
     "${nav}/TARGET/TARGET.c"
     "${nav}/TEAMMARKER/TEAMMARKER.c"

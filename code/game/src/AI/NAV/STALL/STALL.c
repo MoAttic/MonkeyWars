@@ -1,0 +1,182 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* The progress watch of a routed bot. Every behavior that follows a route steers through Nav_SteerAlongRoute, so one watch
+ * there covers a jump link that fails, a corner the bot walks against and a jump timer that fires on the spot. */
+#include "AI/NAV/STALL.H"
+#include "COMMON/NAVIGATION_GRAPH.H"
+#include "COMMON/VECTOR4F.H"
+#include "TYPES.H"
+
+#include <math.h>
+
+extern CNavData g_navigationGraph;
+extern CVector3 g_actorRadialDirections[8];
+extern NavigationSearchNode *Portal_FindSearchNode(void *graph, s32 key);
+extern s32 Wheel_GetDirectionSector(f32 angle);
+extern void Scaled_ClearNodeQueue(AiController *controller);
+extern void Wheel_MeasureWheelReach(SharedPlayer *player, s32 wheel);
+extern void Wheel_MeasureWheelClearance(SharedPlayer *player, s32 wheel);
+
+enum {
+    STALL_FRAMES = 60, /* two seconds of think frames in one place */
+    ESCAPE_FRAMES = 30,
+    AVOID_FRAMES = 300,
+    NEW_GOAL_ATTEMPT = 2, /* the first stall looks for another way, the next one for another goal */
+    JUMP_ATTEMPT = 6, /* every side was tried on foot by then */
+    SECTORS = 8,
+    ESCAPE_TURNS = 5,
+    PRESS_JUMP = 0x10,
+    CLIMB_OR_SWIM = 0x3000,
+    STATE_CLIMB = 15,
+    STATE_DEAD = 18
+};
+
+static const f32 PROGRESS_RADIUS = 100.0f;
+static const f32 ESCAPE_CLEARANCE = 100.0f;
+static const f32 ESCAPE_DISTANCE = 200.0f;
+static const f32 STALLED_LINK_COST = 51200.0f;
+
+void Nav_ResetStall(AiController *controller) {
+    controller->stallAnchor = (CVector3){0.0f, 0.0f, 0.0f};
+    controller->stallEscapePoint = (CVector3){0.0f, 0.0f, 0.0f};
+    controller->stallFrames = 0;
+    controller->stallEscapeFrames = 0;
+    controller->stallAvoidFrames = 0;
+    controller->stallAttempts = 0;
+    controller->stalledFrom = -1;
+    controller->stalledTo = -1;
+    controller->stalled = 0;
+}
+
+/* Whether the bot left the circle it was last seen to move in. Height counts only for a bot that climbs or swims, because
+ * a hop on the spot changes nothing but the height. */
+static s32 stallHasMoved(const AiController *controller, const SharedPlayer *player) {
+    const f32 x = player->actor.position0.x - controller->stallAnchor.x;
+    const f32 z = player->actor.position0.z - controller->stallAnchor.z;
+    f32 squared = x * x + z * z;
+
+    if (((u32)player->actor.motionState & CLIMB_OR_SWIM) != 0U || player->actionState == STATE_CLIMB) {
+        const f32 y = player->actor.position0.y - controller->stallAnchor.y;
+        squared += y * y;
+    }
+    return squared > PROGRESS_RADIUS * PROGRESS_RADIUS;
+}
+
+/* Picks the point to step to: the first of the sides and the back of the blocked way that has room and ground, starting
+ * one side further on each attempt. With none of them clear it is the node the bot came from. */
+static void stallPickEscape(AiController *controller, SharedPlayer *player) {
+    static const s32 turns[ESCAPE_TURNS] = {2, 6, 3, 5, 4};
+    const CVector3 *position = &player->actor.position0;
+    const s32 blocked =
+        Wheel_GetDirectionSector(atan2f(controller->destination.x - position->x, controller->destination.z - position->z));
+    s32 i;
+
+    for (i = 0; i < ESCAPE_TURNS; i++) {
+        const s32 sector = (blocked + turns[(controller->stallAttempts - 1 + i) % ESCAPE_TURNS]) % SECTORS;
+        Wheel_MeasureWheelReach(player, sector);
+        Wheel_MeasureWheelClearance(player, sector);
+        if (controller->reach[sector] >= ESCAPE_CLEARANCE && controller->clearance[sector] >= ESCAPE_CLEARANCE) {
+            controller->stallEscapePoint = *position;
+            controller->stallEscapePoint.x += g_actorRadialDirections[sector].x * ESCAPE_DISTANCE;
+            controller->stallEscapePoint.z += g_actorRadialDirections[sector].z * ESCAPE_DISTANCE;
+            return;
+        }
+    }
+    controller->stallEscapePoint = *position;
+    if (controller->current >= 0 && controller->current < g_navigationGraph.m_nNavNodes) {
+        const NavigationPoint *point = navigationRecord(g_navigationGraph.points, controller->current);
+        controller->stallEscapePoint = point->position;
+    }
+}
+
+/* Drops the route and its link, and sends the bot to the next point to step to. */
+static void stallBeginEscape(AiController *controller, SharedPlayer *player) {
+    controller->stalled = 1;
+    controller->stallAttempts++;
+    controller->stallFrames = 0;
+    controller->stallEscapeFrames = ESCAPE_FRAMES;
+    controller->stallAvoidFrames = AVOID_FRAMES;
+    if (controller->queue[0] != -1) {
+        controller->stalledTo = controller->queue[0];
+        controller->stalledFrom =
+            controller->current == controller->queue[0] ? controller->previous : controller->current;
+    }
+    stallPickEscape(controller, player);
+    Scaled_ClearNodeQueue(controller);
+    controller->routeGoal = -1;
+    controller->linkTraversalPhase = 0;
+    controller->previousPortalLink = -1;
+    if (controller->stallAttempts >= NEW_GOAL_ATTEMPT && controller->goal == controller->mode) {
+        controller->goal = controller->current;
+        controller->mode = controller->current;
+    }
+}
+
+s32 Nav_SteerStallEscape(AiController *controller) {
+    if (controller->stallEscapeFrames <= 0) {
+        return 0;
+    }
+    controller->routeComplete = 0;
+    controller->holdMovement = 0;
+    controller->airPitchNode = 0;
+    controller->jumpLinkActive = 0;
+    controller->kindFourLinkActive = 0;
+    controller->linkTraversalPhase = 0;
+    controller->destination = controller->stallEscapePoint;
+    return 1;
+}
+
+/* Whether standing still is right: the bot is at its goal, waits for a platform, is stunned or is dead. */
+static s32 stallMayStand(const AiController *controller, const SharedPlayer *player) {
+    if (controller->routeComplete != 0 && (controller->mode == -1 || controller->mode == controller->current)) {
+        return 1;
+    }
+    if (controller->holdMovement != 0 && controller->jumpLinkActive == 0) {
+        return 1;
+    }
+    return player->jumpCooldown > 0.0f || player->actionState == STATE_DEAD;
+}
+
+void Nav_WatchRouteProgress(AiController *controller) {
+    SharedPlayer *player = controller->player;
+
+    if (controller->stallAvoidFrames > 0 && --controller->stallAvoidFrames == 0) {
+        controller->stallAttempts = 0;
+    }
+    if (stallHasMoved(controller, player)) {
+        controller->stallAnchor = player->actor.position0;
+        controller->stallFrames = 0;
+        controller->stallEscapeFrames = 0;
+        controller->stalled = 0;
+        return;
+    }
+    if (!stallMayStand(controller, player)) {
+        s32 begin;
+        if (controller->stallEscapeFrames > 0) {
+            begin = --controller->stallEscapeFrames == 0;
+        } else {
+            begin = ++controller->stallFrames >= STALL_FRAMES;
+        }
+        if (begin) {
+            stallBeginEscape(controller, player);
+        }
+    }
+    if (controller->stalled != 0) {
+        player->actionFlags = (s32)((u32)player->actionFlags & ~(u32)PRESS_JUMP);
+        if (controller->stallAttempts >= JUMP_ATTEMPT && controller->stallEscapeFrames == ESCAPE_FRAMES) {
+            player->actionFlags = (s32)((u32)player->actionFlags | PRESS_JUMP);
+        }
+    }
+}
+
+void Nav_AddStalledLinkCost(const AiController *controller) {
+    NavigationSearchNode *node;
+
+    if (controller->stallAvoidFrames <= 0) {
+        return;
+    }
+    node = Portal_FindSearchNode(&g_navigationGraph, controller->stalledFrom);
+    if (node != 0) {
+        node->avoidKey = controller->stalledTo;
+        node->avoidCost = STALLED_LINK_COST;
+    }
+}

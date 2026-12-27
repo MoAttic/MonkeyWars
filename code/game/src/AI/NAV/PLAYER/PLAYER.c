@@ -18,6 +18,7 @@
 #include "COMMON/REC.H"
 #include "AI/NAV/NAV_UPDATECOMPUTERPLAYERSTATUS.H"
 #include "COMMON/SHAREDPLAYER.H"
+#include "AI/NAV/STALL.H"
 
 /* 80208000.CPP */
 /* Resets a player controller: marks the active, requested and committed selections empty, sets the
@@ -75,6 +76,7 @@ void Nav_ResetPlayerState(s32 *state) {
     ai->pattern = 0;
     ai->distance2E0 = 0;
     ai->previousPortalLink = -1;
+    Nav_ResetStall(ai);
 }
 
 /* Nav_UpdateComputerPlayerStatus_Player.CPP */
@@ -193,7 +195,8 @@ extern f32 g_platformRiderHorizontalTolerance;
 extern f32 g_platformExitEndpointDistance;
 extern f32 g_routeIntermediateNodeReach;
 extern f32 g_routeFinalNodeReach;
-void Nav_SteerAlongRoute(AiController *controller) {
+/* Sets where the bot walks to next on its route, link by link. */
+static void navigationFollowRoute(AiController *controller) {
     CNavData *graph = &g_navigationGraph;
     CVector3 delta;
     SharedPlayer *player;
@@ -395,6 +398,14 @@ void Nav_SteerAlongRoute(AiController *controller) {
         }
         controller->destination = point->position;
     }
+}
+
+/* Steers a bot along its route, or away from the place it stalled at, and watches that it gets on. */
+void Nav_SteerAlongRoute(AiController *controller) {
+    if (Nav_SteerStallEscape(controller) == 0) {
+        navigationFollowRoute(controller);
+    }
+    Nav_WatchRouteProgress(controller);
 }
 
 extern f32 g_playerSteeringFallDistance;

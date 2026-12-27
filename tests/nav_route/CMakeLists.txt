@@ -13,7 +13,8 @@ set(units
     "${nav}/SEARCHNODE/SEARCHNODE.c"
     "${nav}/PORTAL/PORTAL_SEARCHPATH.c"
     "${nav}/PORTAL/PORTAL_ISNODEMOVEMENTBLOCKED.c"
-    "${nav}/PICKUPGOAL/PICKUPGOAL.c")
+    "${nav}/PICKUPGOAL/PICKUPGOAL.c"
+    "${nav}/STALL/STALL.c")
 set_source_files_properties(${units} PROPERTIES COMPILE_OPTIONS "-w")
 set_source_files_properties(test_nav_route.c PROPERTIES COMPILE_OPTIONS "-Werror")
 set(target test_nav_route)

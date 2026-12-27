@@ -99,6 +99,7 @@ s32 Portal_SearchRelatedGoalPath(CNavData *obj, s32 key, s32 requested, void *ow
         node->value = g_portalResetSearchValue;
         node->state = -1;
         node->extra = 0;
+        node->avoidCost = 0;
         node->cost = 0;
         node->estimate = 0;
         node->total = 0;
@@ -367,6 +368,9 @@ void Portal_SearchPath(CNavData *graph, NavigationSearchNode *start) {
             destination = navigationRecord(((NavigationBuffer *)(graph->points)), neighbors[index]);
             edgeCost = portal->kind == 9 ? 0.0f : Graphu64_GetPointDistance(&destination->position.x, &origin->position.x);
             edgeCost += next->extra;
+            if (current->avoidCost > 0.0f && current->avoidKey == next->key) {
+                edgeCost += current->avoidCost;
+            }
             if (((u32)navigation_point_flags(destination) & 0x400U) != 0U) {
                 edgeCost += g_portalFlaggedNodeCost;
             }

@@ -77,14 +77,15 @@ static int match_quickmatch(const MwuiAction *action) {
     if (action->kind != MWUI_ACT_ACTIVATE) {
         return MOTECH_OK;
     }
-    if (action->id < MATCH_ROW_HUMANS_1 || action->id > MATCH_ROW_HUMANS_4) {
+    if (action->id < MATCH_ROW_HUMANS_1 || action->id > MATCH_ROW_FOUR_BOTS) {
         return MOTECH_ERR_NOT_FOUND;
     }
     int status = UI_ScreenClose(MATCH_SCREEN_QUICKMATCH);
     if (status != MOTECH_OK) {
         return status;
     }
-    Frontend_StartQuickmatchPlayers(action->id - MATCH_ROW_HUMANS_1 + 1);
+    /* FOUR BOTS seats no human. */
+    Frontend_StartQuickmatchPlayers(action->id == MATCH_ROW_FOUR_BOTS ? 0 : action->id - MATCH_ROW_HUMANS_1 + 1);
     return MOTECH_OK;
 }
 

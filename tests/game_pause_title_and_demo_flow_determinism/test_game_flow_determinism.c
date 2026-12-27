@@ -411,6 +411,10 @@ int CL_QuickMatch_Shuffle(CL_QuickMatchSetup *setup, int (*arena_count)(int kind
     return CL_QuickMatch_Roll(setup, arena_count);
 }
 
+int CL_QuickMatch_Humans(void) {
+    return 1;
+}
+
 int ScenarioSetup_IsCupSelected(void);
 int ScenarioSetup_IsCupSelected(void) {
     return s_cup;
@@ -864,6 +868,32 @@ static void every_player_pauses(void) {
     }
 }
 
+/* A Quickmatch of bots alone is paused by pad 1 from the watched bot's view. The same bots in a
+ * match set up by hand listen to their own controllers. */
+static void bots_alone_pause_from_pad_one(void) {
+    enum { WATCHED = 2 };
+    in_match(0xA5);
+    for (int i = 0; i < PLAYERS; i++) {
+        s_players[i].computerControlled = 1;
+        s_players[i].view = i == WATCHED ? (void *)&s_cameras[i] : nullptr;
+    }
+    for (int quick = 1; quick >= 0; quick--) {
+        s_quick = quick;
+        s_log[0] = '\0';
+        press_start(1u << (unsigned)(quick ? WATCHED : 0));
+        Test_Check(!G_MatchPaused() && count_of("o1 ") == 0,
+                   "a pad the view does not listen to opens nothing");
+        steps(8);
+        press_start(1u << (unsigned)(quick ? 0 : WATCHED));
+        Test_Check(G_MatchPaused() && UI_ScreenTop(UI_LAYER_MENU) == PAUSE_SCREEN_ROOT &&
+                       s_pauseFighter == s_players[WATCHED].record,
+                   "the pause bay shows the watched bot");
+        Test_Check(act_pause(PAUSE_SCREEN_ROOT, MWUI_ACT_BACK, 0) == MOTECH_OK && !G_MatchPaused(),
+                   "Back resumes");
+        steps(8);
+    }
+}
+
 static void paused_match_holds(void) {
     in_match(0x5A);
     const double before = match_seconds();
@@ -1019,7 +1049,8 @@ static void full_loop(void) {
         steps(20);
         g_currentResultMode = (LevelGoal){.kind = 2};
         Frontend_InitMatchResultsMenu();
-        Test_Check(UI_ScreenTop(UI_LAYER_MENU) != PAGE_RESULTS, "the sweep comes before the results");
+        Test_Check(UI_ScreenTop(UI_LAYER_MENU) != PAGE_RESULTS,
+                   "the sweep comes before the results");
         steps(SWEEP_FRAMES + 1);
         Test_Check(UI_ScreenTop(UI_LAYER_MENU) == PAGE_RESULTS, "the results are up");
         press_start(1);
@@ -1172,6 +1203,7 @@ static const struct {
     SCENARIO(demo_press_abort),
     SCENARIO(demo_timeout_restarts_boot),
     SCENARIO(every_player_pauses),
+    SCENARIO(bots_alone_pause_from_pad_one),
     SCENARIO(paused_match_holds),
     SCENARIO(pause_is_refused),
     SCENARIO(cup_skip),

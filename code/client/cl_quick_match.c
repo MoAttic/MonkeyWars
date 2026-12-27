@@ -157,6 +157,11 @@ void CL_QuickMatch_LogPlayer(int character, int variant, const CL_QuickMatchSetu
     int on = 0, i;
     if (!setup) return;
     for (i = 0; i < CL_QUICK_WEAPON_BYTES; ++i) on += setup->weapons[i] != 0;
+    if (character < 0) {
+        (void)fprintf(stderr, "quick-match: bots alone, %d of %d weapon switches on, screen 25 next\n", on,
+                      CL_QUICK_WEAPON_BYTES);
+        return;
+    }
     (void)fprintf(stderr, "quick-match: player character %d variant %d, %d of %d weapon switches on, screen 25 next\n",
                   character, variant, on, CL_QUICK_WEAPON_BYTES);
 }
@@ -240,7 +245,12 @@ int CL_QuickMatch_NextGameStep(char *label, int capacity)
 
 void CL_QuickMatch_NoteHumans(int humans)
 {
-    if (humans >= 1 && humans <= QUICK_MATCH_COMBATANTS) active_humans = humans;
+    if (humans >= 0 && humans <= QUICK_MATCH_COMBATANTS) active_humans = humans;
+}
+
+int CL_QuickMatch_Humans(void)
+{
+    return active_humans;
 }
 
 /* Redraws until the map or mode and the characters both differ from the running match, up to a fixed count of draws. A

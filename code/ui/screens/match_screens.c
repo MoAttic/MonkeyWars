@@ -47,6 +47,7 @@ static const MwuiNode quickmatch_rows[] = {
     {.kind = MWUI_BUTTON, .id = MATCH_ROW_HUMANS_2, .text_key = "match.quickmatch.humans2"},
     {.kind = MWUI_BUTTON, .id = MATCH_ROW_HUMANS_3, .text_key = "match.quickmatch.humans3"},
     {.kind = MWUI_BUTTON, .id = MATCH_ROW_HUMANS_4, .text_key = "match.quickmatch.humans4"},
+    {.kind = MWUI_BUTTON, .id = MATCH_ROW_FOUR_BOTS, .text_key = "match.quickmatch.bots4"},
     {.kind = MWUI_BUTTON, .id = MATCH_ROW_BACK, .text_key = "match.back"},
 };
 static const MwuiNode quickmatch_root = {.kind = MWUI_PANEL, MWUI_CHILDREN(quickmatch_rows)};
@@ -585,7 +586,7 @@ typedef struct MatchWord {
 
 static const MatchWord match_words[] = {
     {"match.back", ROM_TEXT_GO_BACK, nullptr},
-    /* Port literals below: the cartridge has no Create Match or Quickmatch string. */
+    /* Port literals below: the cartridge has no Create Match, Quickmatch or bots only string. */
     /* Create Match row of the multiplayer menu. */
     {"match.multiplayer.versus", 0, "Create Match"},
     /* Quickmatch row of the multiplayer menu. */
@@ -595,6 +596,8 @@ static const MatchWord match_words[] = {
     {"match.quickmatch.humans2", ROM_TEXT_PLAYER_2, nullptr},
     {"match.quickmatch.humans3", ROM_TEXT_PLAYER_3, nullptr},
     {"match.quickmatch.humans4", ROM_TEXT_PLAYER_4, nullptr},
+    /* Last row of the Quickmatch player count. */
+    {"match.quickmatch.bots4", 0, "Four Bots"},
     {"match.gauntlet.0", ROM_TEXT_THE_GAUNTLET, nullptr},
     {"match.gauntlet.1", ROM_TEXT_RANDOMLY, nullptr},
     {"match.gauntlet.2", ROM_TEXT_PLAYS_ALL, nullptr},

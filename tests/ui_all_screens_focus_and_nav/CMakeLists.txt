@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # The screens of code/ui/screens open through the real registry, and only the game side of the seam is faked. One suite
 # walks the match, options, pause and players screens through input and rebuilds, the other the title, trials, results,
-# cartridge text and Controller Pak screens through their states.
+# cartridge text and Controller Pak screens through their states. A third reads the Quickmatch page and starts each row.
 if(NOT TARGET rw_engine)
     return()
 endif()
-foreach(name IN ITEMS match_options_pause_screens title_trials_results_and_pak)
+foreach(name IN ITEMS match_options_pause_screens title_trials_results_and_pak quickmatch_rows)
     set(target test_ui_${name})
     add_executable(${target} ${target}.c)
     target_compile_features(${target} PRIVATE c_std_23)

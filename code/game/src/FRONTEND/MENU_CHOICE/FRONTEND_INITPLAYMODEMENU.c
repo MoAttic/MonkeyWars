@@ -106,9 +106,9 @@ static int quickmatch_character_is_melee_only(int character) {
 }
 
 /* Quickmatch builds the match a player would build in multiplayer, drawn at random (CL_QuickMatch_Roll): the type, a
- * discrete win condition of that type, the arena, 4 minus humans bots, every weapon switch on, and four deduplicated
- * characters drawn from all 17 playable models regardless of profile unlock state. The bots still draw their difficulty
- * tiers from Join_RandomizeJoinRequestEntries before Join_ApplyQuickmatchBotCharacters assigns the remaining deduplicated
+ * discrete win condition of that type, the arena, 4 minus humans bots (FOUR BOTS has no human), every weapon switch on,
+ * and four deduplicated characters drawn from all 17 playable models regardless of profile unlock state. The bots still
+ * draw their difficulty tiersfrom Join_RandomizeJoinRequestEntries before Join_ApplyQuickmatchBotCharacters assigns the remaining deduplicated
  * roster ids, and Join_SeatJoinRequests seats them from slot 7 down. No scenario setup opens: the match then starts
  * through screen 25, the options image transition every hand built match ends in (Menu_DispatchOptionsTransitionEvent),
  * which lays itself out on the basic animated menu panel for Quickmatch alone and runs Stage_StartConfiguredMatch itself. */
@@ -122,12 +122,13 @@ void Frontend_StartQuickmatchPlayers(int humans) {
     Frontend_StartQuickmatchSetup(humans, &setup, -1);
 }
 
-/* The next Quickmatch match after the results: a fresh draw for one player, as the Quickmatch row starts it. */
+/* The next Quickmatch match after the results: a fresh draw for one player, or for bots alone after a match of bots
+ * alone. */
 void Frontend_StartNextQuickmatch(void) {
-    Frontend_StartQuickmatchPlayers(1);
+    Frontend_StartQuickmatchPlayers(CL_QuickMatch_Humans() == 0 ? 0 : 1);
 }
 
-static int quickmatch_seat_setup(int humans, CL_QuickMatchSetup *setup_in, int level, const RunnerMatch *runner);
+static void quickmatch_seat_setup(int humans, CL_QuickMatchSetup *setup_in, int level, const RunnerMatch *runner);
 
 /* Next Match on the pause menu of a Quickmatch match (a reshuffle): a whole new setup (map, mode, characters, bots and loadouts, drawn as a
  * Quickmatch start draws them) is seated for the same number of humans. The caller then ends the running match through
@@ -141,12 +142,13 @@ int Frontend_ShuffleQuickmatch(void) {
     if (!CL_QuickMatch_Shuffle(&setup, quickmatch_arena_count, &humans)) {
         return 0;
     }
-    return quickmatch_seat_setup(humans, &setup, -1, 0);
+    quickmatch_seat_setup(humans, &setup, -1, 0);
+    return 1;
 }
 
-/* The bots past the four fighters of a Quickmatch match: each joins the highest free slot with the character of its
- * seat and a difficulty tier drawn as the join requests draw theirs, one table of requests after the other. */
-static void quickmatch_seat_extra_bots(const RunnerMatch *runner, int first, int count, int skill) {
+/* The bots past the first table of join requests: each joins the highest free slot with the character of its seat and a
+ * difficulty tier drawn as the join requests draw theirs, one table of requests after the other. */
+static void quickmatch_seat_extra_bots(const int *characters, int first, int count, int skill) {
     constexpr s32 rows = sizeof g_joinRequestEntries / sizeof g_joinRequestEntries[0];
     s32 i;
 
@@ -158,7 +160,7 @@ static void quickmatch_seat_extra_bots(const RunnerMatch *runner, int first, int
             Join_ResetJoinRequestEntries();
             Join_RandomizeJoinRequestEntries(left < rows ? left : rows, skill);
         }
-        request[0] = (u8)(runner->characters[first + i] + 1);
+        request[0] = (u8)(characters[first + i] + 1);
         request[1] = (u8)Quickmatch_TierOrStop(g_joinRequestEntries[row].variant);
         request[2] = (u8)g_joinRequestEntries[row].word8;
         if (Random_AddStageOpponent(request) < 0) {
@@ -168,19 +170,17 @@ static void quickmatch_seat_extra_bots(const RunnerMatch *runner, int first, int
 }
 
 /* Seats the match of a setup in the game settings: level is the level id to play, or -1 for the setup's arena entry of
- * its type's list. A runner match also gives its own bot count, the characters of the seats past four and its views.
- * Returns 0 when the human count is refused. */
-static int quickmatch_seat_setup(int humans, CL_QuickMatchSetup *setup_in, int level, const RunnerMatch *runner) {
+ * its type's list. A runner match also gives its own bot count, the characters of the seats past four and its views. A
+ * match of bots alone gives one view to its first bot. */
+static void quickmatch_seat_setup(int humans, CL_QuickMatchSetup *setup_in, int level, const RunnerMatch *runner) {
     CL_QuickMatchSetup setup = *setup_in;
     s32 i, joined, watched;
 
     humans = Quickmatch_HumansOrStop(humans);
-    if (humans == 0) {
-        return 0;
-    }
     CL_QuickMatch_NoteHumans(humans);
     setup.bots = runner ? runner->bots : QUICKMATCH_PLAYERS - humans;
     joined = setup.bots < QUICKMATCH_PLAYERS - humans ? setup.bots : QUICKMATCH_PLAYERS - humans;
+    joined = joined < QUICKMATCH_JOIN_REQUESTS ? joined : QUICKMATCH_JOIN_REQUESTS;
     g_gameSettings.controllerMode = 0;
     g_gameSettings.local = 1;
     for (i = 0; i < COM_SEAT_MAX; i++) {
@@ -223,11 +223,10 @@ static int quickmatch_seat_setup(int humans, CL_QuickMatchSetup *setup_in, int l
         Join_ApplyQuickmatchBotCharacters(&setup.characters[humans], joined);
         Join_SeatJoinRequests();
     }
-    if (runner) {
-        quickmatch_seat_extra_bots(runner, humans + joined, setup.bots - joined, setup.skill);
-    }
+    quickmatch_seat_extra_bots(runner ? runner->characters : setup.characters, humans + joined, setup.bots - joined,
+                               setup.skill);
     /* The views past the humans go to the first bots, which hold the first slots of the join order. */
-    watched = runner ? runner->viewports - humans : 0;
+    watched = runner ? runner->viewports - humans : humans == 0;
     for (i = 0; i < RUNNER_SLOTS && watched > 0; i++) {
         Shared_PlayerSettingsRecord *bot = &g_gameSettings.playerSettings[Runner_JoinSlot(i)];
         if (bot->enabled == 1 && bot->locked != 0) {
@@ -248,17 +247,14 @@ static int quickmatch_seat_setup(int humans, CL_QuickMatchSetup *setup_in, int l
     ScenarioSetup_SetCupCategory(-1);
     Random_SetSelectedStage(setup.kind,
                             level >= 0 ? level : ScenarioSetup_ResolveArenaFromSelection(setup.kind, setup.arena));
-    CL_QuickMatch_LogPlayer(Fighter_Number(&g_gameSettings.playerSettings[0]),
-                               g_gameSettings.playerSettings[0].variant, &setup);
-    return 1;
+    CL_QuickMatch_LogPlayer(humans > 0 ? Fighter_Number(&g_gameSettings.playerSettings[0]) : -1,
+                            g_gameSettings.playerSettings[0].variant, &setup);
 }
 
 /* The match of a setup, drawn or given: level is the level id to play, or -1 for the setup's arena entry of its type's
  * list. The scenario runner gives its own setup and level; a player's Quickmatch passes the draw. */
 void Frontend_StartQuickmatchSetup(int humans, CL_QuickMatchSetup *setup_in, int level) {
-    if (!quickmatch_seat_setup(humans, setup_in, level, 0)) {
-        return;
-    }
+    quickmatch_seat_setup(humans, setup_in, level, 0);
     Menu_SetQuickmatchOptionsTransition(1);
     UI_ScreenOpen(25);
 }
@@ -349,10 +345,9 @@ int Frontend_RunRunnerRequest(int owner) {
     }
     Runner_NoteMatch(&seated);
     Random_PinRunnerWeapons(&seated);
-    if (quickmatch_seat_setup(seated.humans, &setup, seated.level, &seated)) {
-        Menu_SetQuickmatchOptionsTransition(1);
-        UI_ScreenOpen(25);
-    }
+    quickmatch_seat_setup(seated.humans, &setup, seated.level, &seated);
+    Menu_SetQuickmatchOptionsTransition(1);
+    UI_ScreenOpen(25);
     return 1;
 }
 

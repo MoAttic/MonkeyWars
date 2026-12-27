@@ -122,8 +122,12 @@ static void shuffle(void) {
     Test_Check(!CL_QuickMatch_Shuffle(&next, arena_count, &humans), "no running match, no shuffle");
     Test_Check(!CL_QuickMatch_Roll(nullptr, arena_count) && !CL_QuickMatch_Roll(&first, nullptr), "missing arguments");
     Test_Check(CL_QuickMatch_Roll(&first, arena_count), "a running match");
-    CL_QuickMatch_NoteHumans(3);
     CL_QuickMatch_NoteHumans(0);
+    Test_Check(CL_QuickMatch_Humans() == 0 && CL_QuickMatch_Shuffle(&next, arena_count, &humans) && humans == 0 &&
+                   next.bots == QUICK_MATCH_COMBATANTS,
+               "bots alone stay alone");
+    CL_QuickMatch_NoteHumans(3);
+    CL_QuickMatch_NoteHumans(-1);
     CL_QuickMatch_NoteHumans(5);
     Test_Check(!CL_QuickMatch_Shuffle(nullptr, arena_count, &humans) && !CL_QuickMatch_Shuffle(&next, arena_count, nullptr),
                "missing arguments");

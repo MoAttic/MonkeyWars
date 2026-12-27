@@ -41,6 +41,7 @@ extern s32 Key_FindKeyIndex(s32 key);
 extern s32 Random_AddStageOpponent(u8 *request);
 extern void Random_SetupRandomTeams(void);
 extern void Frontend_StartQuickmatchSetup(int humans, CL_QuickMatchSetup *setup, int level);
+extern void Frontend_StartNextQuickmatch(void);
 extern int Frontend_ShuffleQuickmatch(void);
 extern void G_MenuTitleEnter(void);
 extern int MatchOptions_Open(void);

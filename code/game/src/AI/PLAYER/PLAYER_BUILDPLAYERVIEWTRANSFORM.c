@@ -1,4 +1,5 @@
 #include <string.h>
+#include "ui/screens/pause_ids.h"
 #include "ui/screens/results_screens.h"
 #include "PORT/MENU_SEAM.H"
 #include <math.h>
@@ -10,6 +11,7 @@ extern void ContPad_BuildControllerState(void *, void *);
 #include "COMMON/OBJ.H"
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
+#include "COMMON/RUNTIME_GLOBALS.H"
 #include "COMMON/OBJRECV5.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/GROUP.H"
@@ -84,6 +86,24 @@ extern void Playerai_UpdateRoundLimits(CPlayerPool *);
 extern void Player_UpdateFragTagSelection(CPlayerPool *);
 extern void Player_ReleaseWaitingPlayer(CPlayerPool *);
 
+/**
+ * Tells whether the match is a Quickmatch of bots alone. Its bots listen to no pad, so pad 1 pauses it from the view.
+ * @param world The player pool.
+ * @return true when it is.
+ */
+static bool spectated_match(const CPlayerPool *world) {
+    if (!Menu_IsQuickmatchMatch()) {
+        return false;
+    }
+    for (const SharedPlayer *player = (const SharedPlayer *)world->m_ActiveList.head; player;
+         player = (const SharedPlayer *)player->next) {
+        if (!player->computerControlled) {
+            return false;
+        }
+    }
+    return true;
+}
+
 void Player_UpdateWorldPlayers(CPlayerPool *world) {
     f32 frameTime;
     SharedPlayer *player;
@@ -108,11 +128,14 @@ void Player_UpdateWorldPlayers(CPlayerPool *world) {
             }
             Player_UpdatePlayerCamera(player, player);
         }
+        const bool spectated = spectated_match(world);
         for (player = ((SharedPlayer *)(((CPlayerPool *)world)->m_ActiveList.head)); player != 0; player = ((SharedPlayer *)(player->next))) {
 #line 97
+            struct ControllerProfile *pad = spectated && player->view ? &g_controllerProfiles[0]
+                                                                      : (struct ControllerProfile *)(player->controller);
             if (Cinema_IsSequenceActive() != 0 && ((u32)player->actionFlags & 0x8000u)) {
                 Cinema_RequestSequenceFade();
-            } else if (Control_IsStartPressed(((struct ControllerProfile *)(player->controller))) != 0) {
+            } else if (Control_IsStartPressed(pad) != 0) {
 #line 100
                 if (Cinema_IsSequenceActive() != 0 || Cinema_HasSequenceResource() != 0) {
                     Cinema_RequestSequenceFade();

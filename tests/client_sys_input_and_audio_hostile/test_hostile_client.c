@@ -155,7 +155,7 @@ static void quickmatch_refuses_and_cycles(void) {
         CHECK(CL_QuickMatch_Roll(&setup, (i % 2) != 0 ? huge_arenas : one_arena) == 1);
         CHECK(setup.arena >= 1 && memchr(setup.rule, '\0', sizeof setup.rule) != nullptr);
     }
-    const int counts[] = {INT_MIN, -1, 0, 5, INT_MAX};
+    const int counts[] = {INT_MIN, -1, -5, 5, INT_MAX};
     CL_QuickMatch_NoteHumans(4);
     for (size_t i = 0; i < 5; ++i)
         CL_QuickMatch_NoteHumans(counts[i]);

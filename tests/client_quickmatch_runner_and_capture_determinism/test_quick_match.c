@@ -112,7 +112,7 @@ static void cycles(Digest *digest, unsigned char poison) {
 
         const int noted = cycle % 7 - 1; /* -1 to 5, so both sides of the range are refused */
         CL_QuickMatch_NoteHumans(noted);
-        if (noted >= 1 && noted <= CL_QUICK_COMBATANTS)
+        if (noted >= 0 && noted <= CL_QUICK_COMBATANTS)
             expected_humans = noted;
         int humans;
         memset(&humans, poison, sizeof humans);

@@ -125,7 +125,7 @@ static void seats_and_countdown(void) {
     Test_Check(!CL_QuickMatch_Shuffle(&setup, arena_count, &humans) && humans == -7,
                "no match to shuffle");
     Test_Check(CL_QuickMatch_Roll(&setup, arena_count), "a match");
-    static const int hostile[] = {INT_MIN, -1, 0, 5, INT_MAX};
+    static const int hostile[] = {INT_MIN, -1, 5, INT_MAX};
     CL_QuickMatch_NoteHumans(4);
     for (size_t i = 0; i < COUNT(hostile); ++i) {
         CL_QuickMatch_NoteHumans(hostile[i]);

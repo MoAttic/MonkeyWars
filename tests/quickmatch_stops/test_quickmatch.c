@@ -51,21 +51,21 @@ static void check_roll(void)
     assert(!QuickMatch_Roll(&random, &last_arena, &choices, no_arenas, &setup));
 }
 
-static void stop_humans_zero(void) { (void)Quickmatch_HumansOrStop(0); }
+static void stop_humans_below(void) { (void)Quickmatch_HumansOrStop(-1); }
 static void stop_humans_seven(void) { (void)Quickmatch_HumansOrStop(7); }
-static void stop_bots_four(void) { (void)Quickmatch_BotsOrStop(QUICKMATCH_PLAYERS); }
+static void stop_bots_four(void) { (void)Quickmatch_BotsOrStop(QUICKMATCH_JOIN_REQUESTS + 1); }
 static void stop_tier_high(void) { (void)Quickmatch_TierOrStop(3); }
 static void stop_tier_neg(void) { (void)Quickmatch_TierOrStop(-1); }
 
 int main(void)
 {
-    /* Human counts 1 to 4 pass, anything else is a named stop and no match. */
-    for (int humans = 1; humans <= QUICKMATCH_PLAYERS; ++humans) assert(Quickmatch_HumansOrStop(humans) == humans);
-    assert(Test_Stops(stop_humans_zero));
+    /* Human counts 0 to 4 pass, anything else is a named stop and no match. */
+    for (int humans = 0; humans <= QUICKMATCH_PLAYERS; ++humans) assert(Quickmatch_HumansOrStop(humans) == humans);
+    assert(Test_Stops(stop_humans_below));
     assert(Test_Stops(stop_humans_seven));
 
     /* Bot counts 0 to 3 pass. */
-    for (int bots = 0; bots < QUICKMATCH_PLAYERS; ++bots) assert(Quickmatch_BotsOrStop(bots) == bots);
+    for (int bots = 0; bots <= QUICKMATCH_JOIN_REQUESTS; ++bots) assert(Quickmatch_BotsOrStop(bots) == bots);
     assert(Test_Stops(stop_bots_four));
 
     /* Tiers 0 to 2 pass, a tier outside is a named stop and not tier 0. */

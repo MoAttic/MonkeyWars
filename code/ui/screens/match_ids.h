@@ -21,7 +21,8 @@ enum {
     MATCH_SCREEN_QUICKMATCH = 20027
 };
 
-/** Row identifiers the screens hand to G_MenuMatchAction. Player and humans rows run 1 to 4. */
+/** Row identifiers the screens hand to G_MenuMatchAction. Player and humans rows run 1 to 4. FOUR BOTS follows the humans
+ * rows and starts a Quickmatch with no human. */
 enum {
     MATCH_ROW_BACK = 1,
     MATCH_ROW_CONFIRM = 2,
@@ -36,7 +37,8 @@ enum {
     MATCH_ROW_HUMANS_2 = 11,
     MATCH_ROW_HUMANS_3 = 12,
     MATCH_ROW_HUMANS_4 = 13,
-    MATCH_ROW_LIMIT = 14, /* + a MatchLimit */
+    MATCH_ROW_FOUR_BOTS = 14,
+    MATCH_ROW_LIMIT = 15, /* + a MatchLimit */
     MATCH_ROW_KILL_FRIEND = MATCH_ROW_LIMIT + 4,
     MATCH_ROW_BOTS = MATCH_ROW_KILL_FRIEND + 1,
     MATCH_ROW_BOT_SKILL = MATCH_ROW_KILL_FRIEND + 2,

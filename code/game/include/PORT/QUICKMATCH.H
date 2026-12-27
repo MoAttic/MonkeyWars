@@ -22,6 +22,7 @@
 
 /* The match Quickmatch builds seats four players, the humans first and bots in the rest. */
 #define QUICKMATCH_PLAYERS 4
+#define QUICKMATCH_JOIN_REQUESTS 3 /* the bots one table of join requests seats */
 #define QUICKMATCH_DIFFICULTY_TIERS 3 /* bot difficulty tiers 0 to 2 */
 
 /* The weapon flag index a model slot id names, or -1 when the id is not a weapon's. */
@@ -46,20 +47,20 @@ static inline int Weapon_SlotsAreMeleeOnly(const s32 *slots, int count)
     return weapons > 0;
 }
 
-/* The human count of a Quickmatch match, 1 to QUICKMATCH_PLAYERS. Anything else is a caller fault: the run stops with
- * its name. */
+/* The human count of a Quickmatch match, 0 to QUICKMATCH_PLAYERS, where 0 is a match of bots alone. Anything else is a
+ * caller fault: the run stops with its name. */
 static inline int Quickmatch_HumansOrStop(int humans)
 {
-    if (humans < 1 || humans > QUICKMATCH_PLAYERS) {
-        Quickmatch_Stop("human count outside 1 to 4");
+    if (humans < 0 || humans > QUICKMATCH_PLAYERS) {
+        Quickmatch_Stop("human count outside 0 to 4");
     }
     return humans;
 }
 
-/* The bot count of a Quickmatch match, 0 to QUICKMATCH_PLAYERS - 1 (one join request each), else a named stop. */
+/* The bots of one table of join requests, 0 to QUICKMATCH_JOIN_REQUESTS, else a named stop. */
 static inline int Quickmatch_BotsOrStop(int bots)
 {
-    if (bots < 0 || bots > QUICKMATCH_PLAYERS - 1) {
+    if (bots < 0 || bots > QUICKMATCH_JOIN_REQUESTS) {
         Quickmatch_Stop("bot count outside 0 to 3");
     }
     return bots;

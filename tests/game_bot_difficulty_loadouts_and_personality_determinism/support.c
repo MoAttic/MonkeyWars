@@ -130,7 +130,13 @@ void Fixture_CheckMatch(int humans) {
             check_bot(seat);
         }
     }
-    Test_Check(Join_CountUsedSlots() == PLAYERS - humans, "no request is left from another match");
+    /* Three requests seat one table of bots, and a fourth bot draws a table of its own. */
+    Test_Check(Join_CountUsedSlots() == (humans > 0 ? PLAYERS - humans : 1),
+               "no request is left from another match");
+    for (int i = 0; i < SEATS; ++i) {
+        Test_Check(g_gameSettings.playerSettings[i].watched == (humans == 0 && i == SEATS - 1),
+                   "only a match of bots alone watches a bot, its first");
+    }
 }
 
 uint64_t Fixture_Hash(uint64_t digest, const void *bytes, size_t size) {

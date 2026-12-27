@@ -35,7 +35,7 @@ static void check_rematches(void) {
     Com_RngReseed(3);
     u32 tiers = 0;
     for (int match = 0; match < MATCHES; ++match) {
-        const int humans = 1 + match * 3 % PLAYERS;
+        const int humans = match * 3 % (PLAYERS + 1);
         if (match % 2 == 0) {
             check_wipe();
         } else {
@@ -52,7 +52,7 @@ static void check_rematches(void) {
 }
 
 static void check_shuffles(void) {
-    for (int humans = 1; humans <= PLAYERS; ++humans) {
+    for (int humans = 0; humans <= PLAYERS; ++humans) {
         Fixture_Poison(0x5A);
         Com_RngReseed((uint64_t)humans);
         CL_QuickMatchSetup first;
@@ -63,6 +63,19 @@ static void check_shuffles(void) {
             Test_Check(Frontend_ShuffleQuickmatch(), "the match reshuffles");
             Fixture_CheckMatch(humans);
         }
+    }
+}
+
+/* After the results bots alone stay alone, and every other match goes on for one human. */
+static void check_next_matches(void) {
+    for (int humans = 0; humans <= PLAYERS; ++humans) {
+        Fixture_Poison(0x5A);
+        Com_RngReseed((uint64_t)humans);
+        CL_QuickMatchSetup setup = Fixture_Draw((uint64_t)humans, 2);
+        Fixture_Seat(humans, &setup);
+        dirty_seats();
+        Frontend_StartNextQuickmatch();
+        Fixture_CheckMatch(humans == 0 ? 0 : 1);
     }
 }
 
@@ -98,6 +111,7 @@ static void check_options_rematches(void) {
 int main(void) {
     check_rematches();
     check_shuffles();
+    check_next_matches();
     check_options_rematches();
     return 0;
 }

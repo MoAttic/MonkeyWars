@@ -220,7 +220,7 @@ static void scenario(const DetInput *input, Det *det) {
  * Runs the options checks over the determinism matrix.
  * @return 0 when every check passed
  */
-int main(void) {
+int main(int argc, char **argv) {
     MoTechEngine *engine = InTest_Engine();
     Test_Check(engine != nullptr && Sys_CvarsRegister(motech_engine_cvars(engine)) == MOTECH_OK,
                "the cvar table registers");
@@ -232,7 +232,7 @@ int main(void) {
     Test_Check(motech_engine_register_plugin(engine, &info) == MOTECH_OK,
                "the input plugin registers");
     UI_ScreensOptions();
-    det_matrix("options", scenario, (DetReads){.size = true, .rate = true});
+    det_matrix(argc, argv, "options", scenario, (DetReads){.size = true, .rate = true});
     test_audio_table_close();
     IN_Shutdown();
     InTest_Destroy();

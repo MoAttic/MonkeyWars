@@ -1,11 +1,13 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
  * @file det.h
- * @brief The determinism matrix of the frontend tests. A scenario runs in a fresh child process
+ * @brief The determinism matrix of the frontend tests. A scenario runs in a process of its own
  * whose stack and heap are filled with 0xA5 or 0x5A, at odd window sizes and tick rates, and
  * reports one digest of what it left behind. The two fills must give the same digest. A change of
  * an input must change it where the scenario reads that input, and must leave it alone where the
- * scenario does not.
+ * scenario does not. Each run is a CTest entry:
+ *   run <seed> <point> <fill 0|1> <folder>   writes the digest of one run
+ *   check <folder>                           compares every run of the matrix
  */
 #ifndef FRONTEND_DET_H
 #define FRONTEND_DET_H
@@ -16,9 +18,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/wait.h>
 #include <unistd.h>
 
+#include "../test_fresh.h"
 #include "../test_text.h"
 #include "test_check.h"
 
@@ -71,53 +73,16 @@ static inline void det_text(Det *det, const char *text) {
     }
 }
 
-/** A run under way. */
-typedef struct DetChild {
-    pid_t pid;
-    int end; /* the pipe its digest comes through */
-} DetChild;
-
-/**
- * Starts a scenario in a fresh child of this process.
- * @param scenario The scenario.
- * @param input Its inputs.
- * @return The child.
- */
-static DetChild det_start(DetScenario scenario, const DetInput *input) {
-    int ends[2];
-    Test_Check(pipe(ends) == 0, "a pipe opens");
-    Test_Flush(nullptr);
-    const pid_t child = fork();
-    Test_Check(child >= 0, "a child starts");
-    if (child == 0) {
-        (void)close(ends[0]);
-        (void)mallopt(M_PERTURB, input->fill);
-        det_poison_stack(input->fill);
-        Det det = {.value = 0xCBF29CE484222325ULL};
-        scenario(input, &det);
-        const bool sent = write(ends[1], &det.value, sizeof det.value) == (ssize_t)sizeof det.value;
-        Test_Flush(nullptr);
-        _exit(sent ? 0 : 1);
-    }
-    (void)close(ends[1]);
-    return (DetChild){child, ends[0]};
+/** The number one word of the command line names, below the limit. */
+static int det_number(const char *word, int limit) {
+    char *end = nullptr;
+    const long number = strtol(word, &end, 10);
+    Test_Check(end != word && *end == '\0' && number >= 0 && number < limit, "a run of the matrix");
+    return (int)number;
 }
 
-/**
- * Waits for a run.
- * @param child The child.
- * @return Its digest.
- */
-static uint64_t det_finish(DetChild child) {
-    uint64_t digest = 0;
-    const ssize_t got = read(child.end, &digest, sizeof digest);
-    (void)close(child.end);
-    int status = 0;
-    Test_Check(waitpid(child.pid, &status, 0) == child.pid && WIFEXITED(status) &&
-                   WEXITSTATUS(status) == 0,
-               "the child run passes");
-    Test_Check(got == (ssize_t)sizeof digest, "the child reports its digest");
-    return digest;
+static void det_path(char *path, size_t size, const char *folder, int seed, int at, int fill) {
+    Test_Text(path, size, "%s/%d.%d.%d", folder, seed, at, fill);
 }
 
 /** Checks that two digests differ exactly when the scenario reads what was changed between them. */
@@ -126,31 +91,46 @@ static void det_compare(uint64_t first, uint64_t second, bool read_by_scenario, 
 }
 
 /**
- * Runs a scenario over the window sizes at 60 Hz and the tick rates at 640x480, with every seed and
- * both fills, all runs side by side, and checks the digests.
+ * Plays one run of the matrix, or checks the digests of all of them. The matrix runs the scenario
+ * over the window sizes at 60 Hz and the tick rates at 640x480, with every seed and both fills.
+ * @param argc The command line of the program.
+ * @param argv The command line of the program.
  * @param name Printed with a failing run.
  * @param scenario The scenario.
  * @param reads Which inputs the scenario reads.
  */
-static void det_matrix(const char *name, DetScenario scenario, DetReads reads) {
+static void det_matrix(int argc, char **argv, const char *name, DetScenario scenario,
+                       DetReads reads) {
     /* The first DET_SIZES points differ in size alone, the last DET_RATES in tick rate alone. */
     static const int points[DET_POINTS][3] = {{20000, 10984, 60}, {1337, 777, 60}, {419, 1999, 60},
                                               {640, 480, 60},     {640, 480, 37},  {640, 480, 144},
                                               {640, 480, 984}};
-    static uint64_t digest[DET_SEEDS][DET_POINTS];
-    static DetChild children[DET_SEEDS][DET_POINTS][2];
-    for (int seed = 0; seed < DET_SEEDS; seed++) {
-        for (int at = 0; at < DET_POINTS; at++) {
-            DetInput input = {points[at][0], points[at][1], points[at][2], seed, 0xA5};
-            children[seed][at][0] = det_start(scenario, &input);
-            input.fill = 0x5A;
-            children[seed][at][1] = det_start(scenario, &input);
-        }
+    static const int fills[2] = {0xA5, 0x5A};
+    char path[4096];
+    if (argc == 6 && strcmp(argv[1], "run") == 0) {
+        const int seed = det_number(argv[2], DET_SEEDS);
+        const int at = det_number(argv[3], DET_POINTS);
+        const int fill = det_number(argv[4], 2);
+        const DetInput input = {points[at][0], points[at][1], points[at][2], seed, fills[fill]};
+        (void)mallopt(M_PERTURB, input.fill);
+        det_poison_stack(input.fill);
+        Det det = {.value = 0xCBF29CE484222325ULL};
+        scenario(&input, &det);
+        det_path(path, sizeof path, argv[5], seed, at, fill);
+        Test_FreshWrite(path, &det.value, sizeof det.value);
+        Test_Flush(nullptr);
+        _exit(EXIT_SUCCESS);
     }
+    Test_Check(argc == 3 && strcmp(argv[1], "check") == 0, "name a run or check");
+    static uint64_t digest[DET_SEEDS][DET_POINTS];
     for (int seed = 0; seed < DET_SEEDS; seed++) {
         for (int at = 0; at < DET_POINTS; at++) {
-            digest[seed][at] = det_finish(children[seed][at][0]);
-            if (det_finish(children[seed][at][1]) != digest[seed][at]) {
+            uint64_t other = 0;
+            det_path(path, sizeof path, argv[2], seed, at, 0);
+            Test_FreshRead(path, &digest[seed][at], sizeof digest[seed][at]);
+            det_path(path, sizeof path, argv[2], seed, at, 1);
+            Test_FreshRead(path, &other, sizeof other);
+            if (other != digest[seed][at]) {
                 (void)fprintf(stderr, "%s: %dx%d at %d Hz, seed %d\n", name, points[at][0],
                               points[at][1], points[at][2], seed);
                 Test_Check(false, "both memory fills give one digest");

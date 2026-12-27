@@ -294,7 +294,7 @@ static void scenario(const DetInput *input, Det *det) {
  * Runs the record checks over the determinism matrix.
  * @return 0 when every check passed
  */
-int main(void) {
-    det_matrix("profiles", scenario, (DetReads){.size = true, .rate = false});
+int main(int argc, char **argv) {
+    det_matrix(argc, argv, "profiles", scenario, (DetReads){.size = true, .rate = false});
     return 0;
 }

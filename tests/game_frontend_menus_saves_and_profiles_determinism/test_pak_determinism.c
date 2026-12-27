@@ -175,13 +175,13 @@ static void scenario(const DetInput *input, Det *det) {
  * Runs the Controller Pak checks over the determinism matrix.
  * @return 0 when every check passed
  */
-int main(void) {
+int main(int argc, char **argv) {
     ui_test_pack_load();
     Test_Check(InTest_Engine() != nullptr, "the engine is created");
     const MoTechPluginInfo info = IN_Plugin();
     Test_Check(info.kind == MOTECH_PLUGIN_INPUT, "the input plugin is one");
     UI_ScreensPak();
-    det_matrix("pak", scenario, (DetReads){.size = true, .rate = false});
+    det_matrix(argc, argv, "pak", scenario, (DetReads){.size = true, .rate = false});
     IN_Shutdown();
     InTest_Destroy();
     return 0;

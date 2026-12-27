@@ -4,12 +4,9 @@
  */
 #include <limits.h>
 #include <math.h>
-#include <signal.h>
-#include <sys/types.h>
-#include <sys/wait.h>
-#include <unistd.h>
 
 #include "../test_text.h"
+#include "../test_stops.h"
 #include "COMMON/ACTORRESOURCEHEADER.H"
 #include "COMMON/ANIMATION_TRACK.H"
 #include "COMMON/LEVEL_ACTOR.H"
@@ -218,9 +215,15 @@ static void clip_cache(void) {
     Anim_ClipDropNode(&nodes[2]);
 }
 
+enum { SLOTS = 4096 };
+static char g_clipNodes[(SLOTS + 1) * 8];
+
+static void clip_past_the_table(void) {
+    Anim_ClipForResource(&g_clipNodes[(size_t)SLOTS * 8U], g_clipPack);
+}
+
 static void clip_table_exhaustion(void) {
-    enum { SLOTS = 4096 };
-    static char nodes[(SLOTS + 1) * 8];
+    char *const nodes = g_clipNodes;
     clip_build(g_clipPack, (ClipShape){1, 1});
     for (int i = 0; i < SLOTS; i++) {
         if (Anim_ClipForResource(&nodes[(size_t)i * 8U], g_clipPack) == NULL) {
@@ -230,15 +233,7 @@ static void clip_table_exhaustion(void) {
     }
     const long full = pack_anim_live_blocks();
     CHECK(full % SLOTS == 0 && full > 0);
-    const pid_t child = fork();
-    if (child == 0) {
-        Test_Close(stderr);
-        Anim_ClipForResource(&nodes[(size_t)SLOTS * 8U], g_clipPack);
-        _exit(0);
-    }
-    int status = 0;
-    CHECK(child > 0 && waitpid(child, &status, 0) == child);
-    CHECK(WIFSIGNALED(status) && WTERMSIG(status) == SIGABRT);
+    CHECK(Test_Stops(clip_past_the_table));
     Anim_ClipDropNode(&nodes[136]);
     CHECK(Anim_ClipForResource(&nodes[(size_t)SLOTS * 8U], g_clipPack) != NULL);
     for (int i = 0; i <= SLOTS; i++) {

@@ -22,6 +22,7 @@ endfunction()
 pack_rng_test(rng_sha256_award
     SOURCES "${qcommon}/com_rng.c" "${qcommon}/com_sha256.c" "${qcommon}/com_award.c" "${qcommon}/com_matchspec.c"
     LIBRARIES motech_core)
+target_link_options(test_rng_sha256_award PRIVATE "LINKER:--wrap=abort")
 pack_rng_test(pack_mods_edges
     SOURCES "${qcommon}/pack_mods.c" "${qcommon}/com_json.c"
     LIBRARIES motech_pack motech_core ${RAGE_SDL_TARGET} m)

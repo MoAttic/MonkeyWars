@@ -3,10 +3,9 @@
 #include "PORT/QUICKMATCH.H"
 #include "client/cl_quick_match.h"
 #include <assert.h>
-#include <signal.h>
 #include <string.h>
-#include <sys/wait.h>
-#include <unistd.h>
+
+#include "../test_stops.h"
 
 /** Gives every match type three arenas. */
 static int three_arenas(int kind)
@@ -52,19 +51,6 @@ static void check_roll(void)
     assert(!QuickMatch_Roll(&random, &last_arena, &choices, no_arenas, &setup));
 }
 
-static void expect_abort(void (*fn)(void))
-{
-    const pid_t pid = fork();
-    assert(pid >= 0);
-    if (pid == 0) {
-        fn();
-        _exit(0);
-    }
-    int status = 0;
-    assert(waitpid(pid, &status, 0) == pid);
-    assert(WIFSIGNALED(status) && WTERMSIG(status) == SIGABRT);
-}
-
 static void stop_humans_zero(void) { (void)Quickmatch_HumansOrStop(0); }
 static void stop_humans_seven(void) { (void)Quickmatch_HumansOrStop(7); }
 static void stop_bots_four(void) { (void)Quickmatch_BotsOrStop(QUICKMATCH_PLAYERS); }
@@ -75,17 +61,17 @@ int main(void)
 {
     /* Human counts 1 to 4 pass, anything else is a named stop and no match. */
     for (int humans = 1; humans <= QUICKMATCH_PLAYERS; ++humans) assert(Quickmatch_HumansOrStop(humans) == humans);
-    expect_abort(stop_humans_zero);
-    expect_abort(stop_humans_seven);
+    assert(Test_Stops(stop_humans_zero));
+    assert(Test_Stops(stop_humans_seven));
 
     /* Bot counts 0 to 3 pass. */
     for (int bots = 0; bots < QUICKMATCH_PLAYERS; ++bots) assert(Quickmatch_BotsOrStop(bots) == bots);
-    expect_abort(stop_bots_four);
+    assert(Test_Stops(stop_bots_four));
 
     /* Tiers 0 to 2 pass, a tier outside is a named stop and not tier 0. */
     for (int tier = 0; tier < QUICKMATCH_DIFFICULTY_TIERS; ++tier) assert(Quickmatch_TierOrStop(tier) == tier);
-    expect_abort(stop_tier_high);
-    expect_abort(stop_tier_neg);
+    assert(Test_Stops(stop_tier_high));
+    assert(Test_Stops(stop_tier_neg));
 
     /* A model slot id names a weapon flag only inside the weapon id range. */
     assert(Weapon_IndexOfModelId(WEAPON_MODEL_ID_BASE - 1) == -1);

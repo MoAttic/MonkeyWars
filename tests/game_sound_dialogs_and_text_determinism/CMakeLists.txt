@@ -38,6 +38,7 @@ if(RAGE_SANITIZERS)
 endif()
 # The units hold more than the test calls, so the unused sections and their references leave the link.
 target_link_options(test_game_sound_dialogs_and_text_determinism PRIVATE -Wl,--gc-sections)
+target_link_options(test_game_sound_dialogs_and_text_determinism PRIVATE "LINKER:--wrap=abort")
 target_link_libraries(test_game_sound_dialogs_and_text_determinism PRIVATE motech_core motech_render m)
 add_test(NAME game_sound_dialogs_and_text_determinism COMMAND test_game_sound_dialogs_and_text_determinism)
 set_tests_properties(game_sound_dialogs_and_text_determinism PROPERTIES LABELS unit TIMEOUT 10)

@@ -4,12 +4,11 @@
 #include "LIGHTING/LIGHTING.H"
 #include "COMMON/WORLD.H"
 #include "test_check.h"
+#include "test_stops.h"
 
 #include <math.h>
 #include <stdint.h>
 #include <string.h>
-#include <sys/wait.h>
-#include <unistd.h>
 
 extern s32 Lighting_EvaluateLocalVolume(SceneLightVolume *, CVector3, CVector3 *, f32 *);
 extern s32 Lighting_QueryLightVolumes(void *bounds, void *table, void **out, s32 *countOut, u8 *wanted);
@@ -66,20 +65,6 @@ static void check_life_ratio(void)
     }
 }
 
-/* Runs a call that has to stop the game, in a process of its own. */
-static void check_stops(void (*call)(void), const char *what)
-{
-    const pid_t child = fork();
-    Test_Check(child >= 0, "a child process starts");
-    if (child == 0) {
-        (void)freopen("/dev/null", "w", stderr);
-        call();
-        _exit(0);
-    }
-    int status = 0;
-    Test_Check(waitpid(child, &status, 0) == child && !(WIFEXITED(status) && WEXITSTATUS(status) == 0), what);
-}
-
 static void slot_below(void) { (void)Particle_EventSlot(-1); }
 static void slot_above(void) { (void)Particle_EventSlot(14); }
 
@@ -94,9 +79,9 @@ int main(void)
     check_life_ratio();
     for (s32 kind = 0; kind < 14; ++kind)
         Test_Check(Particle_EventSlot(kind) == kind, "every slot of an event record is kept");
-    check_stops(slot_below, "an event slot below the record stops the game");
-    check_stops(slot_above, "an event slot past the record stops the game");
-    check_stops(light_below, "a light record below the level's stops the game");
-    check_stops(light_above, "a light record past the level's stops the game");
+    Test_Check(Test_Stops(slot_below), "an event slot below the record stops the game");
+    Test_Check(Test_Stops(slot_above), "an event slot past the record stops the game");
+    Test_Check(Test_Stops(light_below), "a light record below the level's stops the game");
+    Test_Check(Test_Stops(light_above), "a light record past the level's stops the game");
     return 0;
 }

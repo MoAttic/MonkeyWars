@@ -55,6 +55,7 @@ deep_suite(anim
     "${engine}/ANIM/GASTATE/GASTATE_PREPAREANIMATIONFRAMES.c"
     "${engine}/GAMEFLOW/GAMEFLOW.c"
     ${math_units})
+target_link_options(test_deep_anim PRIVATE "LINKER:--wrap=abort")
 
 deep_suite(animpool
     "${engine}/ANIMPOOL/ANIMPOOL.c"

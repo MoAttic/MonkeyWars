@@ -26,6 +26,7 @@ com_test(split SOURCES "${qcommon}/com_split.c" "${qcommon}/com_seat.c"
     "${qcommon}/com_surface.c" LIBRARIES motech_viewport m)
 # The two random layers: Shared against the known answers of the MoTech contract, Local by module label.
 com_test(rng_layers SOURCES "${qcommon}/com_rng.c")
+target_link_options(com_test_rng_layers PRIVATE "LINKER:--wrap=abort")
 com_test(library_random SOURCES "${qcommon}/com_rng.c")
 com_test(sys_cvars SOURCES "${sys}/sys_cvars.c" "${qcommon}/com_threads.c" "${sys}/sys_jobs.c" "${sys}/sys_thread.c"
     LIBRARIES SDL3::SDL3-static Threads::Threads)

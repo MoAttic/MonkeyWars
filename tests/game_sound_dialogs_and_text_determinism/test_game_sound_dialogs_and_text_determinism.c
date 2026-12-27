@@ -2,12 +2,9 @@
 /* Sound cue dispatch, the screen message queue, tutorial layout and game text draw give the same
  * bytes over memory poisoned with 0xA5 and with 0x5A, at odd reference sizes and tick rates, and
  * other bytes for other inputs. */
-#include <signal.h>
 #include <stdbool.h>
 #include <stdint.h>
 #include <string.h>
-#include <sys/wait.h>
-#include <unistd.h>
 
 #include "../test_text.h"
 #include "COMMON/AIPROFILE.H"
@@ -33,6 +30,7 @@
 #include "motech/status.h"
 #include "renderer/r_font.h"
 #include "test_check.h"
+#include "test_stops.h"
 
 extern void Cinema_AddMessage(const char *goal);
 extern void Cinema_ClearMessageCount(void);
@@ -585,21 +583,6 @@ static uint64_t run(int poison, int width, int height, int rate, int variant) {
     return digest;
 }
 
-/* Runs fn in a child and reports whether it aborted. */
-static bool aborts(void (*fn)(void)) {
-    int status = 0;
-    Test_Flush(NULL);
-    const pid_t pid = fork();
-    if (pid == 0) {
-        if (!freopen("/dev/null", "w", stderr))
-            _exit(2);
-        fn();
-        _exit(0);
-    }
-    Test_Check(pid > 0 && waitpid(pid, &status, 0) == pid, "the child ran");
-    return WIFSIGNALED(status) && WTERMSIG(status) == SIGABRT;
-}
-
 static void post_cue(s32 index) {
     const ResourceManagerState entry = {.active = index, .count = 0};
     const CVector3 at = {0.0f, 0.0f, 0.0f};
@@ -643,10 +626,10 @@ int main(void) {
             }
         }
     }
-    Test_Check(aborts(cue_empty), "the empty cue entry is refused");
-    Test_Check(aborts(cue_negative), "a negative cue is refused");
-    Test_Check(aborts(cue_past_end), "a cue past the table is refused");
-    Test_Check(aborts(line_too_long), "a line over the buffer stops the game");
+    Test_Check(Test_Stops(cue_empty), "the empty cue entry is refused");
+    Test_Check(Test_Stops(cue_negative), "a negative cue is refused");
+    Test_Check(Test_Stops(cue_past_end), "a cue past the table is refused");
+    Test_Check(Test_Stops(line_too_long), "a line over the buffer stops the game");
     puts("game_sound_dialogs_and_text_determinism: ok");
     return 0;
 }

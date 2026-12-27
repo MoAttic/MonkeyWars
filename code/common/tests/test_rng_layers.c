@@ -5,13 +5,9 @@
 #include "motech/status.h"
 #include "qcommon/com_rng.h"
 #include "test_check.h"
+#include "test_stops.h"
 
 #include <string.h>
-#ifndef _WIN32
-#include <signal.h>
-#include <sys/wait.h>
-#include <unistd.h>
-#endif
 
 static const uint64_t SEED = UINT64_C(0x1234567890ABCDEF);
 
@@ -22,7 +18,6 @@ static void snapshot(uint8_t bytes[COM_RNG_SNAPSHOT_BYTES]) {
     Test_Check(Com_RngSharedWrite(bytes) == MOTECH_OK, "a snapshot is written");
 }
 
-#ifndef _WIN32
 static void early_advance(void) {
     Com_RngSharedAdvance();
 }
@@ -60,30 +55,17 @@ static void negative_module(void) {
     (void)Com_RngLocal(module);
 }
 
-/** Runs one call in a child process, which must end in SIGABRT. */
-static void expect_abort(void (*call)(void), const char *what) {
-    const pid_t child = fork();
-    Test_Check(child >= 0, "a child process starts");
-    if (child == 0) {
-        call();
-        _exit(0);
-    }
-    int status = 0;
-    Test_Check(waitpid(child, &status, 0) == child && WIFSIGNALED(status) && WTERMSIG(status) == SIGABRT, what);
-}
-
 /** Every call but the reseed stops the program while no seed has arrived. */
 static void check_unseeded(void) {
-    expect_abort(early_advance, "an advance before the first reseed stops the program");
-    expect_abort(early_step, "a step read before the first reseed stops the program");
-    expect_abort(early_keyed, "a keyed draw before the first reseed stops the program");
-    expect_abort(early_authority, "an authority draw before the first reseed stops the program");
-    expect_abort(early_event, "an event draw before the first reseed stops the program");
-    expect_abort(early_write, "a snapshot write before the first reseed stops the program");
-    expect_abort(early_read, "a snapshot read before the first reseed stops the program");
-    expect_abort(early_local, "a local draw before the first reseed stops the program");
+    Test_Check(Test_Stops(early_advance), "an advance before the first reseed stops the program");
+    Test_Check(Test_Stops(early_step), "a step read before the first reseed stops the program");
+    Test_Check(Test_Stops(early_keyed), "a keyed draw before the first reseed stops the program");
+    Test_Check(Test_Stops(early_authority), "an authority draw before the first reseed stops the program");
+    Test_Check(Test_Stops(early_event), "an event draw before the first reseed stops the program");
+    Test_Check(Test_Stops(early_write), "a snapshot write before the first reseed stops the program");
+    Test_Check(Test_Stops(early_read), "a snapshot read before the first reseed stops the program");
+    Test_Check(Test_Stops(early_local), "a local draw before the first reseed stops the program");
 }
-#endif
 
 /** The record and its bytes after a reseed, three steps and two authority draws. */
 static void check_record(void) {
@@ -192,17 +174,13 @@ static void check_isolation(void) {
 }
 
 int main(void) {
-#ifndef _WIN32
     check_unseeded();
-#endif
     check_record();
     check_event();
     check_keyed();
     check_rollback();
     check_isolation();
-#ifndef _WIN32
-    expect_abort(unknown_module, "a number outside the modules stops the program");
-    expect_abort(negative_module, "a negative module number stops the program");
-#endif
+    Test_Check(Test_Stops(unknown_module), "a number outside the modules stops the program");
+    Test_Check(Test_Stops(negative_module), "a negative module number stops the program");
     return 0;
 }

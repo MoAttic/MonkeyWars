@@ -15,16 +15,14 @@
 #include "motech/status.h"
 #include "qcommon/com_rng.h"
 #include "test_check.h"
+#include "test_stops.h"
 #include "ui/mwui_input.h"
 #include "ui/screens/match_ids.h"
 #include "ui/screens/trials_screens.h"
 
 #include <limits.h>
-#include <signal.h>
 #include <stdint.h>
 #include <string.h>
-#include <sys/wait.h>
-#include <unistd.h>
 
 extern s32 Achieve_MatchQualifies(void);
 extern s32 Match_ApplyLevelCompletionReward(s32 index);
@@ -295,6 +293,13 @@ static bool replaces(Replacement r) {
     return strcmp(buffer, r.want) == 0;
 }
 
+static void replace_too_long(void) {
+    char over[201];
+    memset(over, 'b', sizeof over - 1);
+    over[sizeof over - 1] = '\0';
+    (void)replaces((Replacement){"a", "a", over, over});
+}
+
 static void check_replace_text(void) {
     Test_Check(replaces((Replacement){"", "", "x", ""}), "nothing is found in nothing");
     Test_Check(replaces((Replacement){"abc", "", "x", "abc"}), "an empty search changes nothing");
@@ -312,20 +317,7 @@ static void check_replace_text(void) {
     longest[sizeof longest - 1] = '\0';
     Test_Check(replaces((Replacement){"a", "a", longest, longest}), "a result of 199 letters fits");
 
-    char over[201];
-    memset(over, 'b', sizeof over - 1);
-    over[sizeof over - 1] = '\0';
-    Test_Flush(NULL);
-    const pid_t child = fork();
-    Test_Check(child >= 0, "the test can fork");
-    if (child == 0) {
-        (void)replaces((Replacement){"a", "a", over, over});
-        _exit(0);
-    }
-    int ended = 0;
-    Test_Check(waitpid(child, &ended, 0) == child, "the child ends");
-    Test_Check(WIFSIGNALED(ended) && WTERMSIG(ended) == SIGABRT,
-               "a result of 200 letters stops the run");
+    Test_Check(Test_Stops(replace_too_long), "a result of 200 letters stops the run");
 }
 
 static void check_statistics(void) {

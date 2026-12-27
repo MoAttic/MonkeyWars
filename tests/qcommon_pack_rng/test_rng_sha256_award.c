@@ -8,29 +8,13 @@
 #include "qcommon/com_rng.h"
 #include "qcommon/com_sha256.h"
 #include "test_check.h"
+#include "test_stops.h"
 
-#include <signal.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
-#include <sys/wait.h>
-#include <unistd.h>
 
 /* ---- random layers ---- */
-
-/* Runs call in a child process and tells whether it stopped the program. */
-static bool stops(void (*call)(void)) {
-    const pid_t child = fork();
-    Test_Check(child >= 0, "fork");
-    if (child == 0) {
-        Test_Close(stderr);
-        call();
-        _exit(0);
-    }
-    int status = 0;
-    Test_Check(waitpid(child, &status, 0) == child, "the child is waited for");
-    return WIFSIGNALED(status) && WTERMSIG(status) == SIGABRT;
-}
 
 static void call_step(void) {
     (void)Com_RngSharedStep();
@@ -49,10 +33,10 @@ static void call_module_past(void) {
 }
 
 static void rng_refusals(void) {
-    Test_Check(stops(call_step) && stops(call_event) && stops(call_local),
+    Test_Check(Test_Stops(call_step) && Test_Stops(call_event) && Test_Stops(call_local),
                "there is no default seed");
     Com_RngReseed(0);
-    Test_Check(stops(call_module_past), "a module outside the enum stops the program");
+    Test_Check(Test_Stops(call_module_past), "a module outside the enum stops the program");
 }
 
 /* The event generator is the C runtime generator seeded with 1, past its first three draws. */

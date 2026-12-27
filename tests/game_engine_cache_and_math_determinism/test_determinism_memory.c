@@ -209,10 +209,13 @@ static void cache_scenario(Digest *digest) {
     digest_heap(digest);
 }
 
-int main(void) {
-    check_deterministic("the heap lays out one way", heap_scenario);
-    check_deterministic("the hash table fills one way", hash_scenario);
-    check_deterministic("the intrusive list orders one way", list_scenario);
-    check_deterministic("the resource cache lays out one way", cache_scenario);
-    return 0;
+static const DeterminismCase k_cases[] = {
+    CASE(heap_scenario, "the heap lays out one way"),
+    CASE(hash_scenario, "the hash table fills one way"),
+    CASE(list_scenario, "the intrusive list orders one way"),
+    CASE(cache_scenario, "the resource cache lays out one way"),
+};
+
+int main(int argc, char **argv) {
+    return determinism_main(argc, argv, k_cases, COUNT_OF(k_cases));
 }

@@ -1,18 +1,18 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* A scenario feeds its results into a digest. Each run is a forked child, so every run starts from
- * the same globals. The child fills its stack and the scenario's buffers with a poison byte, so a
- * result that reads memory nobody wrote gives another digest under another byte. */
+/* A scenario feeds its results into a digest. Each run is a process of its own, so every run starts
+ * from the same globals. The run fills its stack and the scenario's buffers with a poison byte, so
+ * a result that reads memory nobody wrote gives another digest under another byte. */
 #ifndef DETERMINISM_H
 #define DETERMINISM_H
 
+#include "../test_fresh.h"
+#include "../test_text.h"
 #include "test_check.h"
 
 #include <stddef.h>
 #include <stdint.h>
+#include <stdlib.h>
 #include <string.h>
-#include <sys/types.h>
-#include <sys/wait.h>
-#include <unistd.h>
 
 typedef struct Digest {
     uint64_t hash;
@@ -70,39 +70,63 @@ __attribute__((noinline)) static void poison_stack(int poison) {
     }
 }
 
-static inline uint64_t fresh_run(Scenario scenario, int poison, uint32_t seed) {
-    int ends[2];
-    Test_Check(pipe(ends) == 0, "a pipe opens");
-    Test_Check(fflush(NULL) == 0, "the streams flush");
-    const pid_t child = fork();
-    Test_Check(child >= 0, "a run forks");
-    if (child == 0) {
-        Digest digest = {0xcbf29ce484222325ULL, poison, seed};
-        poison_stack(poison);
-        scenario(&digest);
-        const ssize_t written = write(ends[1], &digest.hash, sizeof digest.hash);
-        _exit(written == (ssize_t)sizeof digest.hash ? 0 : 1);
-    }
-    close(ends[1]);
+/* The runs of one scenario: the first poison byte twice, which shows a run repeats, every other
+ * byte, and last another seed, which has to give another digest. */
+static const struct {
+    int poison;
+    uint32_t seed;
+} k_runs[] = {{0x00, 1u}, {0x00, 1u}, {0xAA, 1u}, {0x55, 1u}, {0xFF, 1u}, {0xAA, 0x9e3779b9u}};
+
+typedef struct DeterminismCase {
+    const char *key;
+    Scenario run;
+    const char *what;
+} DeterminismCase;
+
+#define CASE(scenario, what) {#scenario, scenario, what}
+
+/* The digest the entry of one run wrote. */
+static inline uint64_t run_digest(const char *folder, const char *key, int index) {
+    char path[1024];
+    Test_Text(path, sizeof path, "%s/%s.%d", folder, key, index);
     uint64_t hash = 0;
-    const ssize_t got = read(ends[0], &hash, sizeof hash);
-    close(ends[0]);
-    int status = 0;
-    Test_Check(waitpid(child, &status, 0) == child, "a run is waited for");
-    Test_Check(WIFEXITED(status) && WEXITSTATUS(status) == 0 && got == (ssize_t)sizeof hash,
-               "a run finishes");
+    Test_FreshRead(path, &hash, sizeof hash);
     return hash;
 }
 
-/* Repeated runs under other poison bytes agree, and other inputs give another digest. */
-static inline void check_deterministic(const char *name, Scenario scenario) {
-    static const int poisons[] = {0x00, 0xAA, 0x55, 0xFF};
-    const uint64_t first = fresh_run(scenario, poisons[0], 1u);
-    for (int i = 0; i < COUNT_OF(poisons); i++) {
-        Test_Check(fresh_run(scenario, poisons[i], 1u) == first, name);
+/* "run <key> <index> <folder>" runs one scenario and writes its digest, each in a CTest entry and
+ * so a process of its own. "check <key> <folder>" requires that repeated runs under other poison
+ * bytes agree and that other inputs give another digest. */
+static inline int determinism_main(int argc, char **argv, const DeterminismCase *cases, int count) {
+    for (int c = 0; argc > 3 && c < count; c++) {
+        if (strcmp(argv[2], cases[c].key) != 0) {
+            continue;
+        }
+        if (argc == 4 && strcmp(argv[1], "check") == 0) {
+            const uint64_t first = run_digest(argv[3], argv[2], 0);
+            for (int i = 1; i < COUNT_OF(k_runs) - 1; i++) {
+                Test_Check(run_digest(argv[3], argv[2], i) == first, cases[c].what);
+            }
+            Test_Check(run_digest(argv[3], argv[2], COUNT_OF(k_runs) - 1) != first,
+                       "the digest follows the inputs");
+            return 0;
+        }
+        const int index = argc == 5 ? (int)strtol(argv[3], NULL, 10) : -1;
+        Test_Check(strcmp(argv[1], "run") == 0 && index >= 0 && index < COUNT_OF(k_runs),
+                   "a run names one of the runs");
+        Digest digest = {0xcbf29ce484222325ULL, k_runs[index].poison, k_runs[index].seed};
+        poison_stack(digest.poison);
+        cases[c].run(&digest);
+        char path[1024];
+        Test_Text(path, sizeof path, "%s/%s.%d", argv[4], argv[2], index);
+        Test_FreshWrite(path, &digest.hash, sizeof digest.hash);
+        Test_Check(fflush(NULL) == 0, "the streams flush");
+        /* The game keeps what it allocates until the process ends. */
+        _Exit(0);
     }
-    Test_Check(fresh_run(scenario, poisons[1], 0x9e3779b9u) != first,
-               "the digest follows the inputs");
+    (void)fprintf(stderr, "usage: %s run <case> <index> <folder> | check <case> <folder>\n",
+                  argv[0]);
+    return 1;
 }
 
 #endif

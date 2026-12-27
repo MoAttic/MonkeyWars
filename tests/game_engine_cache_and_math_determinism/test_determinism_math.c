@@ -354,7 +354,10 @@ static void math_scenario(Digest *digest) {
     }
 }
 
-int main(void) {
-    check_deterministic("the math units give one result", math_scenario);
-    return 0;
+static const DeterminismCase k_cases[] = {
+    CASE(math_scenario, "the math units give one result"),
+};
+
+int main(int argc, char **argv) {
+    return determinism_main(argc, argv, k_cases, COUNT_OF(k_cases));
 }

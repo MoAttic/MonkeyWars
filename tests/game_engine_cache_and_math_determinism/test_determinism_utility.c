@@ -212,11 +212,14 @@ static void memory_helper_scenario(Digest *digest) {
     }
 }
 
-int main(void) {
-    check_deterministic("weighted picks follow the seed", weighted_scenario);
-    check_deterministic("rumble curves give one level", rumble_scenario);
-    check_deterministic("the control mappings repeat", control_scenario);
-    check_deterministic("the bit arrays repeat", bit_scenario);
-    check_deterministic("the memory helpers repeat", memory_helper_scenario);
-    return 0;
+static const DeterminismCase k_cases[] = {
+    CASE(weighted_scenario, "weighted picks follow the seed"),
+    CASE(rumble_scenario, "rumble curves give one level"),
+    CASE(control_scenario, "the control mappings repeat"),
+    CASE(bit_scenario, "the bit arrays repeat"),
+    CASE(memory_helper_scenario, "the memory helpers repeat"),
+};
+
+int main(int argc, char **argv) {
+    return determinism_main(argc, argv, k_cases, COUNT_OF(k_cases));
 }

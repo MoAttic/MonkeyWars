@@ -58,6 +58,10 @@ file(READ "${shader_light}" shader_light_text)
 set(shader_fog "${shader_dir}/fog_depth.glsl")
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${shader_fog}")
 file(READ "${shader_fog}" shader_fog_text)
+# The flash on the weapon in the hand, which the unit test r_test_r_model builds as C.
+set(shader_flash "${shader_dir}/weapon_flash.glsl")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${shader_flash}")
+file(READ "${shader_flash}" shader_flash_text)
 file(MAKE_DIRECTORY "${shader_gen}")
 
 # rage_shader(<symbol> <vert|frag> <body file> <define lines>): generated/<symbol>.h from the prologue, the defines and
@@ -69,6 +73,7 @@ function(rage_shader symbol stage body defines)
     file(READ "${shader_dir}/${body}" body_text)
     string(REPLACE "/* MOTECH_LIGHT_SURFACE */" "${shader_light_text}" body_text "${body_text}")
     string(REPLACE "/* RW_FOG_DEPTH */" "${shader_fog_text}" body_text "${body_text}")
+    string(REPLACE "/* RW_WEAPON_FLASH */" "${shader_flash_text}" body_text "${body_text}")
     file(WRITE "${joined}" "${shader_prologue_text}\n${defines}${body_text}")
     set(commands)
     set(tools)

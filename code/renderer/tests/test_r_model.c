@@ -20,6 +20,19 @@
 #include <stdlib.h>
 #include <string.h>
 
+/* The shader's own text of the flash on the weapon, built as C. */
+typedef struct vec3 {
+    float r, g, b;
+} vec3;
+#define vec3(x, y, z) ((vec3){(float)(x), (float)(y), (float)(z)})
+#define dot(one, two) ((one).r * (two).r + (one).g * (two).g + (one).b * (two).b)
+#define max(one, two) fmaxf((float)(one), (float)(two))
+#define min(one, two) fminf((float)(one), (float)(two))
+vec3 weapon_flash(vec3 room, vec3 shots, float most);
+#include "sys/shaders/weapon_flash.glsl"
+#undef min
+#undef max
+
 enum { TARGET = 64, PLAYERS = 32 };
 
 static uint32_t size_w, size_h;
@@ -837,6 +850,56 @@ static void test_level_light(void) {
         }
         R_FramePacketFree(&packet);
     }
+
+    /* The weapon fires in rooms of a strong hue, with a white lamp beside it and a wall in view that is brighter than the room.
+     * Its flash is far stronger than any of them and pale gold. */
+    static const struct {
+        float record[3];
+        const char *what;
+    } fired[] = {{{0.35f, 0.45f, 0.05f}, "a flash keeps the olive of a green room"},
+                 {{0.12f, 0.20f, 0.28f}, "a flash keeps the charcoal blue of a dark corridor before a bright door"},
+                 {{0.40f, 0.05f, 0.03f}, "a flash keeps the red of a red room"},
+                 {{0.30f, 0.05f, 0.45f}, "a flash keeps the violet of a violet room"}};
+    static constexpr float MOST = 0.5f;
+    const vec3 eye = vec3(0.2126f, 0.7152f, 0.0722f), gold = vec3(4.0f, 3.4f, 2.56f), none = vec3(0.0f, 0.0f, 0.0f);
+    translation(bones[0], 0.0f, 0.0f, 0.0f);
+    translation(bones[1], 0.0f, 0.0f, 0.0f);
+    for (size_t h = 0; h < sizeof fired / sizeof fired[0]; ++h) {
+        green.lights = (R_LightState){.enabled = true, .diffuse_direction = {0.0f, 1.0f, 0.0f}};
+        memcpy(green.lights.ambient, fired[h].record, sizeof green.lights.ambient);
+        green.caster = 40u + (uint32_t)h;
+        frame_open();
+        Test_Check(R_ViewSet(BOT, folded, identity) == MOTECH_OK, "a view before a bright wall");
+        Test_Check(R_ModelDraw(model, 0, bones, 2, &room) == MOTECH_OK, "a wall drawn with that view");
+        R_ModelWeaponSet(true);
+        Test_Check(R_ModelDraw(model, 0, bones, 2, &green) == MOTECH_OK, "a weapon that fires");
+        R_ModelWeaponSet(false);
+        frame_close(&packet);
+        R_ModelWeaponLight(&held);
+        Test_Check(held.walls == 30 && held.lamps > 0.0f, "the wall and the lamp count");
+        const R_BodyLight *lit = packet.list.passes[1].body_light;
+        for (size_t face = 0; lit && face < 6; ++face)
+            for (int lamp = 0; lamp < 2; ++lamp) {
+                const float white = lamp ? held.lamps : 0.0f;
+                const vec3 given = vec3((lit->air[face][0] + white) * lit->level, (lit->air[face][1] + white) * lit->level,
+                                        (lit->air[face][2] + white) * lit->level);
+                const vec3 flash = weapon_flash(given, gold, MOST);
+                const float before = dot(given, eye), after = before + dot(flash, eye);
+                Test_Check(after > before * 1.1f && after < before * 1.41f + 0.02f, "a flash lifts the weapon a little");
+                const float was[3] = {given.r, given.g, given.b};
+                const float now[3] = {given.r + flash.r, given.g + flash.g, given.b + flash.b};
+                for (size_t k = 0; k < 3; ++k)
+                    Test_Check(fabsf(now[k] / after - was[k] / before) < 0.12f * was[k] / before, fired[h].what);
+            }
+        Test_Check(lit != nullptr, "the weapon has its light");
+        R_FramePacketFree(&packet);
+    }
+    const vec3 dim = weapon_flash(none, gold, MOST), bright = weapon_flash(vec3(9.0f, 9.0f, 9.0f), gold, MOST);
+    const vec3 quiet = weapon_flash(vec3(0.1f, 0.2f, 0.3f), none, MOST);
+    Test_Check(dot(dim, eye) > 0.015f && dot(dim, eye) < 0.02f && fabsf(dim.b / dim.r - gold.b / gold.r) < 1e-3f,
+               "a weapon in the dark shows a little of the flash in its own gold");
+    Test_Check(dot(bright, eye) > 0.4f && dot(bright, eye) < MOST, "a bright room holds the flash to its limit");
+    Test_Check(dot(quiet, eye) == 0.0f, "no shot adds no light");
 
     R_LevelLightClear();
     R_LightsSetMode(R_LIGHT_MODE_AUTHENTIC);

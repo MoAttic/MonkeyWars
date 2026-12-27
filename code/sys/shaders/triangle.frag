@@ -285,11 +285,12 @@ Gathered gather_lights(int path, int own_end, int shots_first, vec3 N, vec3 smoo
     }
     return sum;
 }
-/* What the shots leave on the weapon in the hand. The limit holds the light and not the lit colour, so a flash up close leaves
- * the metal its texture. */
-vec3 weapon_shots(vec3 light, vec3 albedo, float exposure) {
-    return albedo * motech_light_bend(light * exposure, WEAPON_SHOTS + material.rig_range.x);
-}
+/* The most light of shots on the weapon in the hand. */
+float weapon_shots_most() { return WEAPON_SHOTS + material.rig_range.x; }
+/* What the shots leave on the weapon in a level without a light profile. The limit holds the light and not the lit colour, so a
+ * flash up close leaves the metal its texture. */
+vec3 weapon_shots(vec3 light, vec3 albedo) { return albedo * motech_light_bend(light, weapon_shots_most()); }
+/* RW_WEAPON_FLASH */
 /* The rim multiplies the texture like all other light, so a black boot stays black, and shows half its strength. */
 vec3 body_rim(vec3 N, vec3 V, vec3 albedo) {
     return motech_light_rim(N, V, material.rig_rim.rgb, material.rig_rim_aim.xyz) * albedo * 0.5;
@@ -477,7 +478,7 @@ vec3 lit_surface(int path, vec4 tex, vec3 shaded) {
     if (!textured) albedo = shaded;
     if (path == LIT_BAKED) {
         /* The sum bends toward white and never reaches it, so no pool of light goes flat. */
-        vec3 added = weapon ? weapon_shots(light.shots, albedo, 1.0) : motech_light_bend(albedo * light.shots, 0.9);
+        vec3 added = weapon ? weapon_shots(light.shots, albedo) : motech_light_bend(albedo * light.shots, 0.9);
         return shaded + added * (vec3(1.0) - shaded);
     }
     if (path >= LIT_LEVEL) {
@@ -494,7 +495,7 @@ vec3 lit_surface(int path, vec4 tex, vec3 shaded) {
     if (path == LIT_RIG) {
         /* The metal in the hand is brighter than most walls, so in a level without a light profile it takes seven tenths of the
          * light and less of its own flash. */
-        if (weapon) color = color * 0.7 + weapon_shots(light.shots, albedo, 1.0) * 0.7;
+        if (weapon) color = color * 0.7 + weapon_shots(light.shots, albedo) * 0.7;
         if (pickup) {
             color /= max(max(color.r, max(color.g, color.b)), 1.0);
             color = to_screen(to_linear(color) + rim);
@@ -506,7 +507,7 @@ vec3 lit_surface(int path, vec4 tex, vec3 shaded) {
     /* The shots on the weapon and the outline of a pickup stand beside the exposure. */
     vec3 beside = vec3(0.0);
     if (weapon)
-        beside = weapon_shots(light.shots, albedo, material.level.y);
+        beside = albedo * weapon_flash(around * exposure, light.shots * material.level.y, weapon_shots_most());
     else
         color += albedo * light.shots;
     if (pickup)

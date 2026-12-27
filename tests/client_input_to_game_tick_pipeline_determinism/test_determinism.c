@@ -2,19 +2,18 @@
 /**
  * @module Determinism of the tick stream: a script of keyboard, mouse and pad input is played at
  * 144 pictures a second into the engine loop, and every tick folds what the game would read into
- * one digest. Each run is a freshly forked process whose memory is filled with a poison byte first.
+ * one digest. Each run is a process of its own whose memory is filled with a poison byte first.
  * The pipeline has no picture size of its own, so the size scales the mouse motion of the script.
  */
 #include <SDL3/SDL_scancode.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/wait.h>
-#include <unistd.h>
 #ifdef __GLIBC__
 #include <malloc.h>
 #endif
 
+#include "../test_fresh.h"
 #include "../test_text.h"
 #include "in_plugin.h"
 #include "in_script.h"
@@ -36,7 +35,7 @@ typedef struct Run {
     int poison;
 } Run;
 
-/** What one child reports to its parent. */
+/** What one run reports to the check. */
 typedef struct Report {
     uint64_t first, again; /* two runs of one process, the second on a rebuilt pipeline */
     int ticks;
@@ -166,37 +165,40 @@ static void poison_memory(int poison) {
     }
 }
 
-static Report fresh_run(uint64_t hz, Size size, int variant, int poison) {
-    int ends[2];
-    TEST_CHECK(pipe(ends) == 0);
-    Test_Flush(nullptr);
-    const pid_t child = fork();
-    TEST_CHECK(child >= 0);
-    if (child == 0) {
-        (void)close(ends[0]);
-        poison_memory(poison);
-        Report report = {0};
-        int again_ticks = 0;
-        report.first = play(hz, size, variant, poison, &report.ticks);
-        report.again = play(hz, size, variant, poison, &again_ticks);
-        TEST_CHECK(again_ticks == report.ticks);
-        TEST_CHECK(write(ends[1], &report, sizeof report) == (ssize_t)sizeof report);
-        _exit(EXIT_SUCCESS);
-    }
-    (void)close(ends[1]);
+/* The folder the runs of a case wrote their reports into. */
+static const char *s_runs;
+
+static void run_path(char *path, size_t bytes, const char *folder, uint64_t hz, Size size,
+                     int variant, int poison) {
+    Test_Text(path, bytes, "%s/%llu.%d.%d.%d", folder, (unsigned long long)hz, size.width, variant,
+              poison);
+}
+
+/** Plays one input twice in this process and writes what both runs saw. */
+static void one_run(uint64_t hz, Size size, int variant, int poison, const char *folder) {
+    poison_memory(poison);
     Report report = {0};
-    TEST_CHECK(read(ends[0], &report, sizeof report) == (ssize_t)sizeof report);
-    (void)close(ends[0]);
-    int status = 0;
-    TEST_CHECK(waitpid(child, &status, 0) == child);
-    TEST_CHECK(WIFEXITED(status) && WEXITSTATUS(status) == EXIT_SUCCESS);
+    int again_ticks = 0;
+    report.first = play(hz, size, variant, poison, &report.ticks);
+    report.again = play(hz, size, variant, poison, &again_ticks);
+    TEST_CHECK(again_ticks == report.ticks);
+    char path[1024];
+    run_path(path, sizeof path, folder, hz, size, variant, poison);
+    Test_FreshWrite(path, &report, sizeof report);
+}
+
+static Report recorded(uint64_t hz, Size size, int variant, int poison) {
+    char path[1024];
+    run_path(path, sizeof path, s_runs, hz, size, variant, poison);
+    Report report = {0};
+    Test_FreshRead(path, &report, sizeof report);
     return report;
 }
 
 /** Runs one rate and size under both poisons and returns the digest they share. */
 static uint64_t poisoned_pair(uint64_t hz, Size size, int variant) {
-    const Report a = fresh_run(hz, size, variant, 0xA5);
-    const Report b = fresh_run(hz, size, variant, 0x5A);
+    const Report a = recorded(hz, size, variant, 0xA5);
+    const Report b = recorded(hz, size, variant, 0x5A);
     TEST_CHECK(a.first == b.first);
     TEST_CHECK(a.again == a.first && b.again == b.first);
     /* PICTURES pictures at PICTURE_HZ hold this many whole ticks, give or take the last boundary.
@@ -231,8 +233,20 @@ static void check_inputs(void) {
     }
 }
 
+/* "run <hz> <size> <variant> <poison> <folder>" plays one input and writes its report. A rate or
+ * "inputs" with the folder of its runs checks them. */
 int main(int argc, char **argv) {
-    TEST_CHECK(argc == 2);
+    if (argc == 7 && !strcmp(argv[1], "run")) {
+        const unsigned long size = strtoul(argv[3], nullptr, 10);
+        TEST_CHECK(size < SIZES);
+        one_run(strtoull(argv[2], nullptr, 10), sizes[size], (int)strtol(argv[4], nullptr, 10),
+                (int)strtol(argv[5], nullptr, 10), argv[6]);
+        /* The run leaves what it opened to the process end. */
+        Test_Flush(nullptr);
+        _Exit(EXIT_SUCCESS);
+    }
+    TEST_CHECK(argc == 3);
+    s_runs = argv[2];
     if (!strcmp(argv[1], "inputs")) {
         check_inputs();
         return EXIT_SUCCESS;

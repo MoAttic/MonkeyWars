@@ -13,6 +13,7 @@
 #include "steel_pack.h"
 #include "sys/sys_boot_bar.h"
 #include "ui_assets.h"
+#include "ui_boot_notice.h"
 #include "ui_console.h"
 #include "ui_cursor.h"
 #include "ui_fade.h"
@@ -33,6 +34,9 @@ static char g_notice[SYS_BOOT_TEXT_MAX + 1];
 
 /* The held bar of a start that unpacked a ROM (ui_unpack_hold.h). */
 static bool g_hold;
+
+/* The options notice before the first boot screen (ui_boot_notice.h). */
+static bool g_options_notice;
 
 /**
  * Copies a caption into what the boot font sets: capitals, a character outside the atlas as a question mark, cut to the
@@ -124,9 +128,15 @@ void UI_BootHoldSet(bool active)
     g_hold = active;
 }
 
+void UI_BootNoticeSet(bool active)
+{
+    g_options_notice = active;
+}
+
 void UI_Shutdown(void)
 {
     g_hold = false;
+    g_options_notice = false;
     g_overlay.active = false;
     g_overlay.stage[0] = '\0';
     g_notice[0] = '\0';
@@ -280,6 +290,91 @@ static int draw_notice(const UI_Assets *assets, const MoTechRendererApi *rendere
                           (MoTechColor){255, 208, 64, 255}, target_h);
 }
 
+/**
+ * Lays out a line of the options notice by its capitals, so a character taller than them does not shrink it.
+ * @param font the boot font
+ * @param text the line
+ * @param cx the middle of the line across the target
+ * @param top the top of its capitals
+ * @param capital_h the height of its capitals
+ * @param out receives the line
+ * @return false when the font cannot set the line
+ */
+static bool notice_line_layout(const SysBootFont *font, const char *text, float cx, float top, float capital_h,
+                               SysBootText *out)
+{
+    uint32_t capital_top = 0, capital_bottom = 0, ink_top = 0, ink_bottom = 0;
+    if (!sys_boot_ink_rows(font, "H", &capital_top, &capital_bottom) ||
+        !sys_boot_ink_rows(font, text, &ink_top, &ink_bottom))
+        return false;
+    const float scale = capital_h / (float)(capital_bottom - capital_top);
+    const float middle = ((float)ink_top + (float)ink_bottom) * 0.5f - (float)capital_top;
+    return sys_boot_text_layout(font, text, cx, top + middle * scale, INFINITY, (float)(ink_bottom - ink_top) * scale, out);
+}
+
+/**
+ * Lays out the options notice at the middle of the target. Every line shrinks together when the widest one, or all of them
+ * stacked, would not fit.
+ * @param font the boot font
+ * @param target_w the target width
+ * @param target_h the target height
+ * @param out receives the lines
+ * @return false when the font cannot set a line
+ */
+static bool options_notice_layout(const SysBootFont *font, float target_w, float target_h,
+                                  SysBootText out[UI_BOOT_NOTICE_LINES])
+{
+    float widest = 0.0f, tall = 0.0f; /* in heights of a line */
+    for (int i = 0; i < UI_BOOT_NOTICE_LINES; ++i) {
+        if (!notice_line_layout(font, UI_BOOT_NOTICE[i].text, 0.0f, 0.0f, 1.0f, &out[i]))
+            return false;
+        widest = fmaxf(widest, out[i].right - out[i].left);
+        tall += UI_BOOT_NOTICE[i].gap + 1.0f;
+    }
+    const float line_h = fminf(sys_boot_text_height((uint32_t)target_h),
+                               fminf(target_w * 0.9f / widest, target_h * 0.9f / tall));
+    float top = (target_h - tall * line_h) * 0.5f;
+    for (int i = 0; i < UI_BOOT_NOTICE_LINES; ++i) {
+        top += UI_BOOT_NOTICE[i].gap * line_h;
+        if (!notice_line_layout(font, UI_BOOT_NOTICE[i].text, target_w * 0.5f, top, line_h, &out[i]))
+            return false;
+        top += line_h;
+    }
+    return true;
+}
+
+/**
+ * Draws the options notice on black.
+ * @param assets the assets whose prompt font the lines are set in
+ * @param renderer the renderer
+ * @param target_w the target width, checked by the caller
+ * @param target_h the target height, checked by the caller
+ * @return MOTECH_OK or the status the renderer refused with
+ */
+static int draw_options_notice(const UI_Assets *assets, const MoTechRendererApi *renderer, float target_w, float target_h)
+{
+    const MoTechQuad under = {.dst = {0.0f, 0.0f, target_w, target_h}, .color = {0, 0, 0, 255}};
+    int status = renderer->draw_quad(renderer->self, &under);
+    if (status != MOTECH_OK)
+        return status;
+    SysBootFont font;
+    SysBootText lines[UI_BOOT_NOTICE_LINES];
+    if (!overlay_font(assets, &font) || !options_notice_layout(&font, target_w, target_h, lines)) {
+        static bool reported;
+        if (!reported)
+            (void)fprintf(stderr, "ui: the options notice cannot be laid out\n");
+        reported = true;
+        return MOTECH_OK;
+    }
+    const MoTechImage *atlas = UI_AssetsPromptFont(assets)->banks[0];
+    for (int i = 0; status == MOTECH_OK && i < UI_BOOT_NOTICE_LINES; ++i) {
+        const MoTechColor color = UI_BOOT_NOTICE[i].gold ? (MoTechColor){255, 208, 64, 255}
+                                                         : (MoTechColor){255, 255, 255, 255};
+        status = emit_boot_text(renderer, atlas, &font, &lines[i], color, target_h);
+    }
+    return status;
+}
+
 /** True for a target side a frame can be drawn at: above zero and no larger than the renderer takes. */
 static bool frame_side(float side)
 {
@@ -291,9 +386,12 @@ int UI_FrameEmit(const UI_Assets *assets, const MoTechRendererApi *renderer, con
 {
     if (!frame_side(target_w) || !frame_side(target_h))
         return MOTECH_ERR_INVALID;
-    /* The held bar lies under the scenes, so the whoosh sweep passes over it. */
-    int status = g_hold ? draw_progress_overlay(assets, renderer, target_w, target_h, 255, 1.0f, SYS_BOOT_HOLD_PROMPT)
-                        : MOTECH_OK;
+    /* The held bar lies under the scenes, so the whoosh sweep passes over it. The options notice follows it. */
+    int status = MOTECH_OK;
+    if (g_hold)
+        status = draw_progress_overlay(assets, renderer, target_w, target_h, 255, 1.0f, SYS_BOOT_HOLD_PROMPT);
+    else if (g_options_notice)
+        status = draw_options_notice(assets, renderer, target_w, target_h);
     if (status == MOTECH_OK)
         status = UI_SceneEmit(assets, renderer, target_w, target_h);
     /* The session veil covers the whole frame the scenes drew, the title and every menu screen, and lies under the

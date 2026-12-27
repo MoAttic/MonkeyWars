@@ -97,6 +97,7 @@
 #include "ui/ui_fade.h"
 #include "ui/ui_scene.h"
 #include "ui/ui_screen.h"
+#include "ui/ui_boot_notice.h"
 #include "ui/ui_unpack_hold.h"
 
 #if !defined(__ANDROID__)
@@ -314,9 +315,15 @@ static SysBootStage startup_import_stage(const char *text) {
     return text && strstr(text, "erif") ? SYS_BOOT_STAGE_VERIFY : SYS_BOOT_STAGE_UNPACK;
 }
 
+/* Draws the bar at a fraction of the whole, in the font that fraction is set in. False when the frame could not be drawn. */
+static bool startup_bar_show(float fraction, const char *text) {
+    Sys_VideoSetBootFont(Sys_BootFontAt(fraction));
+    return Sys_VideoDrawLoadingBar(fraction, text);
+}
+
 /* Draws the bar at a stage's own progress. False when the frame could not be drawn. */
 static bool startup_bar_draw(const SysBootPlan *plan, SysBootStage stage, float local) {
-    return Sys_VideoDrawLoadingBar(sys_boot_fraction(plan, stage, local), sys_boot_stage_label(stage));
+    return startup_bar_show(sys_boot_fraction(plan, stage, local), sys_boot_stage_label(stage));
 }
 
 static void startup_bar_progress(float frac, const char *stage, void *ctx) {
@@ -327,19 +334,25 @@ static void startup_bar_progress(float frac, const char *stage, void *ctx) {
     p->last_ns = now;
     p->last_frac = frac;
     /* The whole import fills the unpack range, so the bar never runs backwards, and its checksum step only changes the name. */
-    (void)Sys_VideoDrawLoadingBar(sys_boot_fraction(&p->plan, SYS_BOOT_STAGE_UNPACK, frac),
-                                  sys_boot_stage_label(startup_import_stage(stage)));
+    (void)startup_bar_show(sys_boot_fraction(&p->plan, SYS_BOOT_STAGE_UNPACK, frac),
+                           sys_boot_stage_label(startup_import_stage(stage)));
 }
 
-/* Receives the prompt font of the ROM being imported as the import starts: the bar sets its text in it from the first frame. */
+/* Receives the prompt font of the ROM being imported as the import starts. The bar changes to it halfway. The first one stays
+ * for the whole start, as the bar borrows its pixels. */
 static void startup_font_hook(const uint8_t *rgba, uint32_t width, uint32_t height, const uint8_t metrics[200], void *ctx) {
-    const SysBootPlan *plan = (const SysBootPlan *)ctx;
-    if (!Sys_BootFontSet(rgba, width, height, metrics)) {
+    (void)ctx;
+    if (!Sys_BootFontGet() && !Sys_BootFontSet(rgba, width, height, metrics))
         (void)fprintf(stderr, "%s: the prompt font of the ROM does not fit the loading bar\n", inst_game.game);
+}
+
+/* Makes the built in font for a bar that has no font yet, sized to the target. A run with no window draws no bar. */
+static void startup_font_default(void) {
+    if (Sys_BootFontAt(0.0f) || !Sys_Window())
         return;
-    }
-    Sys_VideoSetBootFont(Sys_BootFontGet());
-    (void)startup_bar_draw(plan, SYS_BOOT_STAGE_VERIFY, 0.0f);
+    uint32_t width = 0, height = 0;
+    if (!Sys_RenderTargetSize(&width, &height) || !Sys_BootFontDefault(sys_boot_text_height(height)))
+        (void)fprintf(stderr, "%s: the built in font of the loading bar could not be made\n", inst_game.game);
 }
 
 /* Takes the prompt font from the installed pack that starts, when it holds one. */
@@ -365,8 +378,6 @@ static bool startup_font_from_pack(const char *pk3) {
     }
     free(png);
     free(widths);
-    if (found)
-        Sys_VideoSetBootFont(Sys_BootFontGet());
     return found;
 }
 
@@ -391,7 +402,9 @@ static bool first_run_import_cb(const char *rom_path, char *err, size_t err_cap,
     const MoTechPackImporter importer = inst_ragewars_importer(&inst_game);
     StartupBarProgress bar = {.plan = sys_boot_plan(true)};
     InstInboxResult res = {0};
-    inst_import_set_font_hook(startup_font_hook, &bar.plan);
+    startup_font_default();
+    (void)startup_bar_draw(&bar.plan, SYS_BOOT_STAGE_VERIFY, 0.0f);
+    inst_import_set_font_hook(startup_font_hook, nullptr);
     const int rc = inst_inbox_process(user_dir, nullptr, &importer, 1, startup_bar_progress, &bar, &res);
     inst_import_set_font_hook(nullptr, nullptr);
     if (rc != 0) {
@@ -421,16 +434,19 @@ static bool startup_inbox_task(void *ctx) {
     const bool pending = inst_inbox_has_pending(user_dir, extra, &importer, 1);
     StartupBarProgress bar = {.plan = sys_boot_plan(pending)};
 
-    /* The text of the bar is in the prompt font from the first frame: an installed pack gives it now, and a ROM about to be
-     * unpacked gives it as its import begins. Packs and ROM both missing show no bar, the first run screen follows. */
+    /* The bar has text from its first frame: an installed pack gives the prompt font now, and a start with no such pack uses
+     * the built in font until the ROM being unpacked has given its own and the bar is halfway. Packs and ROM both missing
+     * show no bar, the first run screen follows. */
     InstAssets assets;
     InstAssetsStatus st = inst_assets_check(&assets, &inst_game, user_dir, s->base);
     bool playable = st == INST_ASSETS_OK || assets.runnable;
-    const bool font = playable && startup_font_from_pack(assets.cart);
-    if (font)
+    if (playable || pending) {
+        if (!playable || !startup_font_from_pack(assets.cart))
+            startup_font_default();
         (void)startup_bar_draw(&bar.plan, SYS_BOOT_STAGE_VERIFY, 0.0f);
+    }
     if (pending) {
-        inst_import_set_font_hook(startup_font_hook, &bar.plan);
+        inst_import_set_font_hook(startup_font_hook, nullptr);
         const int rc = inst_inbox_process(user_dir, extra, &importer, 1, startup_bar_progress, &bar, &res);
         inst_import_set_font_hook(nullptr, nullptr);
         if (rc != 0) {
@@ -454,8 +470,7 @@ static bool startup_inbox_task(void *ctx) {
     if (playable) {
         if (assets.runnable)
             pack_notice_set(&assets);
-        if (Sys_BootFontGet())
-            (void)startup_bar_draw(&bar.plan, SYS_BOOT_STAGE_ASSETS, 0.0f);
+        (void)startup_bar_draw(&bar.plan, SYS_BOOT_STAGE_ASSETS, 0.0f);
         Sys_VideoSetPrewarmRange(bar.plan.start[SYS_BOOT_STAGE_SHADERS], 1.0f);
         return true;
     }
@@ -920,10 +935,16 @@ static bool audio_open;
 static MoTechGameModApi game_api;
 static const MoTechGameModApi *game_inner;
 
+/** Whether the start still waits for a press, on the full loading bar or on the options notice after it. */
+static bool boot_waits(void) {
+    return UI_UnpackHoldActive() || UI_BootNoticeActive();
+}
+
 /**
- * Draws one picture of the held loading bar. The game has built no frame yet, so this one is opened and ended here.
+ * Draws one picture of the held loading bar or the options notice. The game has built no frame yet, so this one is opened
+ * and ended here.
  */
-static void unpack_hold_render(void) {
+static void boot_wait_render(void) {
     uint32_t width = 0, height = 0;
     (void)Sys_SetRenderSize(0, 0);
     if (!Sys_RenderTargetSize(&width, &height) || width == 0 || height == 0)
@@ -936,7 +957,7 @@ static void unpack_hold_render(void) {
         status = status == MOTECH_OK ? ended : status;
     }
     if (status != MOTECH_OK)
-        (void)fprintf(stderr, "render: the held loading bar was refused: %s\n", motech_status_name(status));
+        (void)fprintf(stderr, "render: the start screen was refused: %s\n", motech_status_name(status));
 }
 
 /**
@@ -946,8 +967,8 @@ static void unpack_hold_render(void) {
  * @param alpha Fraction from 0 to 1 between the previous and the newest tick.
  */
 static void game_render(void *self, double alpha) {
-    if (UI_UnpackHoldActive()) {
-        unpack_hold_render();
+    if (boot_waits()) {
+        boot_wait_render();
         return;
     }
     /* The cartridge builds a frame every second retrace, yet every render presents: a render with no built frame open
@@ -1417,13 +1438,19 @@ static int unpack_hold_cue(void) {
 }
 
 /**
- * Steps the held loading bar. The press that dismisses it is taken here, so neither the menus nor the game read it.
+ * Steps the held loading bar, then the options notice. The press that dismisses each is taken here, so neither the menus nor
+ * the game read it.
  */
-static void unpack_hold_tick(void) {
+static void boot_wait_tick(void) {
     const MoTechConsole *con = motech_engine_console(engine);
     const bool pressed = IN_ConsumeAnyButtonPress() && !(con && motech_console_is_open(con));
     IN_ClearMenuInputs();
     IN_PadClearPending();
+    if (!UI_UnpackHoldActive()) {
+        /* A match or trial queued on the command line or the console starts with nobody at the pad. */
+        UI_BootNoticeTick(pressed || Runner_MatchPending());
+        return;
+    }
     const int status = UI_UnpackHoldTick(pressed, unpack_hold_cue);
     if (status != MOTECH_OK)
         (void)fprintf(stderr, "tick: the held loading bar was refused: %s\n", motech_status_name(status));
@@ -1438,9 +1465,9 @@ static void unpack_hold_tick(void) {
  */
 static void game_tick(void *self, double fixed_dt) {
     RageRunner_Poll();
-    if (UI_UnpackHoldActive()) {
-        unpack_hold_tick();
-        return; /* the boot sequence waits for the dismiss press and its sweep */
+    if (boot_waits()) {
+        boot_wait_tick();
+        return; /* the boot sequence waits for the dismiss press */
     }
     menu_poll_inputs();
     game_inner->tick(self, fixed_dt);
@@ -2038,6 +2065,11 @@ static int run_engine(const SysOptions *options, const char *base) {
     }
     /* A start that unpacked a ROM holds its full loading bar until a press. A run with no screen has nobody to press. */
     UI_UnpackHoldArm(inbox_ctx.unpacked && !Sys_CrashDetectHeadless());
+    /* The options notice comes before the first boot screen, so a start that skips the intro skips it too. */
+    int skip_intro = 0;
+    if (Sys_CvarInt(motech_engine_cvars(engine), "g_skipIntro", &skip_intro) != MOTECH_OK)
+        goto done;
+    UI_BootNoticeArm(skip_intro == 0 && !Sys_CrashDetectHeadless());
     /* The scenario runner rig. Each call does nothing when no scenario runs. */
     static const SysFrameHooks frame_hooks = {.live_open = RageRunner_LiveOpen,
                                               .live_close = RageRunner_LiveClose,

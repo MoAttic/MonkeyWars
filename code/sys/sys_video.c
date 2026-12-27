@@ -1168,6 +1168,8 @@ bool Sys_VideoPresentRgba(const uint8_t *rgba, uint32_t width, uint32_t height) 
         .textures = &tex,
         .texture_count = 1,
     };
+    /* The picture takes the place of the atlas of the boot font, so the next bar uploads it again. */
+    boot_font_uploaded = nullptr;
     if (!Sys_SetRenderResources(&mesh))
         return false;
     R_DrawState flat = R_DrawStateFromMaterial(&material);

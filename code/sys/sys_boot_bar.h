@@ -12,10 +12,11 @@
 
 /* The one loading bar of the start: a single bar from 0 to 100 percent that the whole start fills, with the stages of the
  * start as ranges of it, the percentage text above the bar and the name of the running stage at the middle of the screen.
- * Both texts are set in the thin Accessing Controller Pak prompt font (Font 1 of the menu resource archive), a 16 by 6
- * atlas of 12 pixel cells of the characters 32 to 127 whose glyphs sit left aligned in their cell. Everything here is a
- * plain function of the target size, the fraction and the font, so the video start and the menu overlay place the same
- * bar and text, at any size, with no device. Rectangles and boxes are in pixels from the top left. */
+ * Both texts are set in a boot font, a 16 by 6 atlas of cells of the characters 32 to 127 whose glyphs sit left aligned in
+ * their cell: the thin Accessing Controller Pak prompt font (Font 1 of the menu resource archive), or the built in font of
+ * the engine before a ROM has given that one (sys_boot_font.h). Everything here is a plain function of the target size, the
+ * fraction and the font, so the video start and the menu overlay place the same bar and text, at any size, with no device.
+ * Rectangles and boxes are in pixels from the top left. */
 
 enum {
     SYS_BOOT_FONT_COLUMNS = 16,
@@ -26,13 +27,14 @@ enum {
     SYS_BOOT_TEXT_MAX = 64
 };
 
-/* The prompt font over a borrowed RGBA atlas: the cell size, the inked columns of each character and the inked rows of
+/* A boot font over a borrowed RGBA atlas: the cell size, the inked columns of each character and the inked rows of
  * each glyph inside its cell (bottom is one past the last inked row, a blank glyph has top at or past bottom). */
 typedef struct SysBootFont {
     const uint8_t *rgba;
     uint32_t width, height;
     uint32_t cell_w, cell_h;
     int letter_spacing; /* the gap after each glyph, in atlas pixels, from the archive's metrics */
+    bool smooth;        /* glyphs with soft edges that take any size, where pixel glyphs take whole multiples */
     uint8_t widths[SYS_BOOT_FONT_COUNT];
     uint8_t ink_top[SYS_BOOT_FONT_COUNT];
     uint8_t ink_bottom[SYS_BOOT_FONT_COUNT];
@@ -57,6 +59,7 @@ static inline bool sys_boot_font_init(SysBootFont *font, const uint8_t *rgba, ui
     font->cell_w = cell_w;
     font->cell_h = cell_h;
     font->letter_spacing = letter_spacing;
+    font->smooth = false;
     memcpy(font->widths, widths, SYS_BOOT_FONT_COUNT);
     for (unsigned i = 0; i < SYS_BOOT_FONT_COUNT; ++i) {
         const uint32_t x0 = (i % SYS_BOOT_FONT_COLUMNS) * cell_w, y0 = (i / SYS_BOOT_FONT_COLUMNS) * cell_h;
@@ -229,6 +232,11 @@ static inline int sys_boot_percent(float fraction) {
     return percent > 99 ? 99 : percent;
 }
 
+/* The height the ink of the stage text takes on a target, in pixels. */
+static inline float sys_boot_text_height(uint32_t height) {
+    return fmaxf((float)height * 0.03f, 6.0f);
+}
+
 /* Everything one frame of the bar draws. */
 typedef struct {
     SysProgressBar bar;
@@ -241,9 +249,10 @@ typedef struct {
 } SysBootScene;
 
 /* Lays out a frame on a target: the bar of sys_progress_boot_track filled to `fraction`, "NN%" centred above the bar and,
- * for a stage text, the stage centred on the target. The percentage is as tall as the stage text, taken to a whole multiple
- * of its atlas rows so every stroke is scaled alike, with half its height clear above the bar. A target with no room above
- * the bar has no percent. False for a target with no track, no font, or a stage text the font cannot set. */
+ * for a stage text, the stage centred on the target. The percentage is as tall as the stage text, and in a font of pixel
+ * glyphs a whole multiple of its atlas rows so every stroke is scaled alike, with half its height clear above the bar. A
+ * target with no room above the bar has no percent. False for a target with no track, no font, or a stage text the font
+ * cannot set. */
 static inline bool sys_boot_scene(const SysBootFont *font, uint32_t width, uint32_t height, float fraction,
                                   const char *stage_text, SysBootScene *out) {
     if (!font || !out)
@@ -255,14 +264,12 @@ static inline bool sys_boot_scene(const SysBootFont *font, uint32_t width, uint3
     out->bar = sys_progress_bar(track, fraction);
     out->percent = sys_boot_percent(fraction);
     (void)snprintf(out->percent_text, sizeof out->percent_text, "%d%%", out->percent);
-    float text_h = (float)height * 0.03f;
-    if (text_h < 6.0f)
-        text_h = 6.0f;
+    const float text_h = sys_boot_text_height(height);
     uint32_t top = 0, bottom = 0;
     if (!sys_boot_ink_rows(font, out->percent_text, &top, &bottom))
         return false;
     const float rows = (float)(bottom - top);
-    const float percent_h = rows * fmaxf(1.0f, roundf(text_h / rows));
+    const float percent_h = font->smooth ? text_h : rows * fmaxf(1.0f, roundf(text_h / rows));
     if ((float)track.y >= percent_h * 1.5f) {
         const float cx = (float)track.x + (float)track.width * 0.5f;
         out->has_percent = sys_boot_text_layout(font, out->percent_text, cx, (float)track.y - percent_h,

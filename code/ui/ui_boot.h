@@ -50,6 +50,14 @@ void UI_NoticeSet(const char *line);
 void UI_BootHoldSet(bool active);
 
 /**
+ * Controls the options notice before the first boot screen (ui_boot_notice.h).
+ * @behavior While active every frame draws, under the scenes, black with the lines of the notice at the middle. The held
+ *           loading bar comes first: the notice draws once the bar is dropped.
+ * @param active True to show the notice, false to drop it.
+ */
+void UI_BootNoticeSet(bool active);
+
+/**
  * Releases the menu pictures.
  * @behavior Frees every picture and takes the scene down.
  * @invariant Safe before UI_Boot and twice.

@@ -125,6 +125,18 @@ static float sample_atlas(const uint8_t *atlas, float ax, float ay) {
     return (a + (b - a) * tx) * (1.0f - ty) + (c + (d - c) * tx) * ty;
 }
 
+float Sys_PrepackGlyphCoverage(const MoTechFontQuad *quad, float x, float y, float range) {
+    const float w = quad->x1 - quad->x0, h = quad->y1 - quad->y0;
+    if (!(w > 0.0f) || !(h > 0.0f))
+        return 0.0f;
+    const float u = (x - quad->x0) / w, v = (y - quad->y0) / h;
+    if (u < 0.0f || u > 1.0f || v < 0.0f || v > 1.0f)
+        return 0.0f;
+    const float ax = (quad->u0 + (quad->u1 - quad->u0) * u) * (float)MOTECH_FONT_ATLAS_W;
+    const float ay = (quad->v0 + (quad->v1 - quad->v0) * v) * (float)MOTECH_FONT_ATLAS_H;
+    return Sys_PrepackSdfAlpha(sample_atlas(motech_font_atlas(), ax, ay), range);
+}
+
 /** Draws one laid out string with smooth distance field coverage. Returns the quads drawn, or -1 on a font refusal. */
 static long draw_text(uint8_t *rgba, uint32_t w, uint32_t h, const char *text, float size, float x, float baseline,
                       Rgb color, float opacity, char *err, size_t err_cap) {
@@ -141,30 +153,17 @@ static long draw_text(uint8_t *rgba, uint32_t w, uint32_t h, const char *text, f
         free(quads);
         return -1;
     }
-    const uint8_t *atlas = motech_font_atlas();
     const float range = motech_font_sdf_range(size);
     for (size_t i = 0; i < count; ++i) {
         const MoTechFontQuad *q = &quads[i];
-        const float qw = q->x1 - q->x0, qh = q->y1 - q->y0;
-        if (qw <= 0.0f || qh <= 0.0f)
-            continue;
         const int px0 = (int)floorf(q->x0), px1 = (int)ceilf(q->x1);
         const int py0 = (int)floorf(q->y0), py1 = (int)ceilf(q->y1);
-        for (int py = py0; py < py1; ++py) {
-            const float v = ((float)py + 0.5f - q->y0) / qh;
-            if (v < 0.0f || v > 1.0f)
-                continue;
-            const float ay = (q->v0 + (q->v1 - q->v0) * v) * (float)MOTECH_FONT_ATLAS_H;
+        for (int py = py0; py < py1; ++py)
             for (int px = px0; px < px1; ++px) {
-                const float u = ((float)px + 0.5f - q->x0) / qw;
-                if (u < 0.0f || u > 1.0f)
-                    continue;
-                const float ax = (q->u0 + (q->u1 - q->u0) * u) * (float)MOTECH_FONT_ATLAS_W;
-                const float a = Sys_PrepackSdfAlpha(sample_atlas(atlas, ax, ay), range);
+                const float a = Sys_PrepackGlyphCoverage(q, (float)px + 0.5f, (float)py + 0.5f, range);
                 if (a > 0.0f)
                     blend(rgba, w, h, px, py, color, a * opacity);
             }
-        }
     }
     free(quads);
     return (long)count;

@@ -15,6 +15,8 @@
 
 #include <SDL3/SDL.h>
 
+#include "motech/font.h"
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -77,6 +79,16 @@ void Sys_PrepackAscii(char *out, size_t cap, const char *text);
  * @return Coverage 0..1 with an antialiasing ramp one screen pixel wide centered on the edge.
  */
 float Sys_PrepackSdfAlpha(float sample, float range);
+
+/**
+ * The coverage of one point of a laid out glyph.
+ * @param quad The glyph from motech_font_layout.
+ * @param x Target x, a pixel centre lies at a half.
+ * @param y Target y, a pixel centre lies at a half.
+ * @param range Screen pixels from the edge to the end of the field, from motech_font_sdf_range.
+ * @return Coverage 0..1, and 0 outside the quad.
+ */
+float Sys_PrepackGlyphCoverage(const MoTechFontQuad *quad, float x, float y, float range);
 
 /**
  * Draws one frame at the given pixel size into rgba (width * height * 4 bytes, rows top down).

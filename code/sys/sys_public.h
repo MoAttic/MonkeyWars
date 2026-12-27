@@ -156,7 +156,7 @@ void Sys_VideoSetStartupTask(Sys_StartupTaskFn fn, void *ctx);
 /* Sets the part of the one boot bar [start_fraction, end_fraction] that Sys_PrewarmPipelines fills as the last stage
  * (default 0..1). */
 void Sys_VideoSetPrewarmRange(float start_fraction, float end_fraction);
-/* Binds the prompt font the boot bar sets its percentage and stage text in (sys_boot_font.h). The font stays borrowed and
+/* Binds the font the boot bar sets its percentage and stage text in (sys_boot_font.h). The font stays borrowed and
  * must outlive the start. Nullptr unbinds it, and the bar then draws without text. */
 struct SysBootFont;
 void Sys_VideoSetBootFont(const struct SysBootFont *font);

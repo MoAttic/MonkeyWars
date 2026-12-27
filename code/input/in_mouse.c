@@ -8,6 +8,8 @@
 /* The speed in counts a second at which the gain has grown by the whole strength, and the most times it grows by it. */
 static const double k_accel_knee = 2000.0;
 static const double k_accel_most = 2.0;
+/* The shortest time a speed is measured over, one tick in seconds. */
+static const double k_accel_window = 1.0 / 60.0;
 /* The window of full smoothing in seconds. */
 static const double k_smooth_window = 0.050;
 
@@ -36,26 +38,28 @@ NativeMouseLook IN_MouseShape(IN_MouseFilter *filter, const IN_MouseTune *tune, 
 {
     if (!filter || !tune || !isfinite(dx) || !isfinite(dy)) {
         if (filter)
-            *filter = (IN_MouseFilter){0.0, 0.0};
+            *filter = (IN_MouseFilter){0};
         return (NativeMouseLook){0.0, 0.0};
     }
     const bool timed = isfinite(seconds) && seconds > 0.0;
     if (tune->acceleration && timed) {
-        const double gain = IN_MouseAccelGain(tune->accel_strength, hypot(dx, dy) / seconds);
-        dx *= gain;
-        dy *= gain;
+        const double speed = hypot(dx, dy) / fmax(seconds, k_accel_window);
+        filter->gain = fmax(filter->gain, IN_MouseAccelGain(tune->accel_strength, speed));
+        dx *= filter->gain;
+        dy *= filter->gain;
     }
     const double window = IN_MouseSmoothWindow(tune->smoothing);
     if (!(window > 0.0) || !timed) {
         /* What an earlier read held back comes out with this one, so a switch to raw loses no motion. */
         const NativeMouseLook out = {dx + filter->x, dy + filter->y};
-        *filter = (IN_MouseFilter){0.0, 0.0};
+        filter->x = filter->y = 0.0;
         return out;
     }
     const double held_x = filter->x + dx, held_y = filter->y + dy;
     const double share = 1.0 - exp(-seconds / window);
     const NativeMouseLook out = {held_x * share, held_y * share};
-    *filter = (IN_MouseFilter){held_x - out.x, held_y - out.y};
+    filter->x = held_x - out.x;
+    filter->y = held_y - out.y;
     return out;
 }
 

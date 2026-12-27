@@ -61,9 +61,24 @@ NativeMouseLook IN_LookMouseAngles(NativeMouseLook units);
  * boot screen, a demo or a death, so the counts it holds are dropped and never reach a later picture or view. */
 void IN_LookFrameBuilt(void);
 
-/* Late latch, for the renderer. The mouse turn in radians sampled since the game last read the mouse for a frame it builds:
- * yaw (right is positive) in x, pitch (up is positive) in y. It is an offset from the pose of the built frame, which is not
- * interpolated, so it is exactly the counts that frame lacks at any picture rate and a turn is never doubled. */
+/* How far the view of a built frame can still turn: whether it turns sideways at all, and the radians left down and up
+ * before the end of its range. */
+typedef struct {
+    bool yaw;
+    double down, up;
+} IN_LookRoom;
+
+/* The view of a player took the mouse for the frame that is being built, and this is the room it has left. A frame built
+ * with no such call has a view that holds still, as in a cooldown or a ride, so no late offset turns its pictures. */
+void IN_LookViewTurned(int player, IN_LookRoom room);
+
+/* The mouse units polled since the last tick, which the next tick samples. Each poll replaces what the poll before gave. */
+void IN_LookWaiting(int player, NativeMouseLook mouse);
+
+/* Late latch, for the renderer. The mouse turn in radians since the game last read the mouse for a frame it builds, the
+ * counts still waiting for a tick included: yaw (right is positive) in x, pitch (up is positive) in y. It is an offset from
+ * the pose of the built frame, which is not interpolated, so it is exactly the counts that frame lacks at any picture rate
+ * and a turn is never doubled. It never goes past the room of the view, so the next built frame takes nothing back. */
 NativeMouseLook IN_LookLateOffset(int player);
 /* The offset of the first player whose offset is not zero, 1 when there is one, else 0 with a zero offset. */
 int IN_LookLatePrimary(NativeMouseLook *offset);

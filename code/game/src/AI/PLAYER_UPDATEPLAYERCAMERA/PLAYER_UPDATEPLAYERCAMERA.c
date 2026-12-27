@@ -1995,11 +1995,10 @@ void Player_UpdateViewAngles(SharedPlayer *player, LevelActor *body, ViewTuning 
         const int port = Port_LocalControllerPort(controller);
         if (port >= 0) {
             const NativeMouseLook angles = IN_LookTakeStep(port);
-            if (angles.x != 0.0 && tuning->yawScale != 0.0f) {
-                surface = InstHdr_FindActorModelEntry(body);
-                if (surface == 0 || (surface->flags52 & 0x6000) != 0x2000)
-                    body->yaw = (f32)(body->yaw + angles.x);
-            }
+            surface = InstHdr_FindActorModelEntry(body);
+            const bool turns = tuning->yawScale != 0.0f && (surface == 0 || (surface->flags52 & 0x6000) != 0x2000);
+            if (angles.x != 0.0 && turns)
+                body->yaw = (f32)(body->yaw + angles.x);
             /* Convert the arena's full-stick limits to radians. The device
                rates are angular deltas and do not use the legacy view gains. */
             const f32 full_pitch = NATIVE_LOOK_STICK_FULL * IN_LOOK_LEGACY_DEGREES_PER_STICK_UNIT * IN_LOOK_RAD_PER_DEGREE_F;
@@ -2013,6 +2012,10 @@ void Player_UpdateViewAngles(SharedPlayer *player, LevelActor *body, ViewTuning 
                 player->pitch = (f32)(want > (double)high ? (double)high : want);
             const f32 limit = player->pitch < 0.0f ? -low : high;
             player->pitchInput = limit > 0.0f ? -player->pitch / limit : 0.0f;
+            /* The pictures until the next built frame turn on from here, and only as far as the view itself can. */
+            IN_LookViewTurned(port, (IN_LookRoom){.yaw = turns,
+                                                  .down = (double)player->pitch - (double)low,
+                                                  .up = (double)high - (double)player->pitch});
             return;
         }
     }

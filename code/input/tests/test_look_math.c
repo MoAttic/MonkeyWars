@@ -190,19 +190,68 @@ static void a_frame_no_view_read_drops_the_counts(void)
     IN_LookFrameBuilt();
     IN_ModernInputSample(0, still, still, (NativeMouseLook){-5120.0, -2400.0});
     NativeMouseLook any;
-    Test_Check(IN_LookLatePrimary(&any) == 1, "the counts wait for the frame");
+    Test_Check(IN_LookLatePrimary(&any) == 0, "a frame whose view took no mouse does not turn");
     IN_LookFrameBuilt();
     Test_Check(IN_LookLatePrimary(&any) == 0 && any.x == 0.0 && any.y == 0.0, "no view read them, so no picture turns");
     const IN_ModernInput first = IN_ModernInputRead(0);
     Test_Check(first.mouse.x == 0.0 && first.mouse.y == 0.0, "and the first view does not start with a turn");
 
     IN_ModernInputSample(0, still, still, (NativeMouseLook){7.0, 0.0});
+    IN_LookViewTurned(0, (IN_LookRoom){.yaw = true, .down = 1.0, .up = 1.0});
     IN_LookFrameBuilt();
     Test_Check(NEAR(IN_LookLateOffset(0).x, 7.0 * DEG(IN_LOOK_MOUSE_DEGREES_PER_UNIT)), "counts after the read stay on the picture");
     const IN_ModernInput blocked = IN_ModernInputRead(0);
     IN_LookDeferMouse(0, blocked.mouse);
     IN_LookFrameBuilt();
     Test_Check(NEAR(IN_ModernInputRead(0).mouse.x, 7.0), "a turn handed back waits for the next read");
+}
+
+/* The counts polled since the last tick turn the picture at once. Each poll replaces the one before, and the tick that takes
+ * them leaves the picture where it is. */
+static void waiting_counts_turn_the_picture(void)
+{
+    const IN_Stick still = {0};
+    const double unit = DEG(IN_LOOK_MOUSE_DEGREES_PER_UNIT);
+    IN_LookClear(0);
+    IN_LookWaiting(0, (NativeMouseLook){2.0, 0.0});
+    IN_LookWaiting(0, (NativeMouseLook){3.0, -1.0});
+    NativeMouseLook late = IN_LookLateOffset(0);
+    Test_Check(NEAR(late.x, 3.0 * unit) && NEAR(late.y, unit), "the newest poll is on the picture before any tick");
+    IN_ModernInputSample(0, still, still, (NativeMouseLook){3.0, -1.0});
+    late = IN_LookLateOffset(0);
+    Test_Check(NEAR(late.x, 3.0 * unit) && NEAR(late.y, unit), "the tick that takes them turns nothing twice");
+    IN_LookWaiting(0, (NativeMouseLook){NAN, 0.0});
+    IN_LookWaiting(-1, (NativeMouseLook){1.0, 1.0});
+    IN_LookWaiting(99, (NativeMouseLook){1.0, 1.0});
+    Test_Check(NEAR(IN_LookLateOffset(0).x, 3.0 * unit), "a bad count or player changes nothing");
+}
+
+/* A picture never turns farther than the view it stands for, or the next built frame would take the rest back. */
+static void a_picture_keeps_to_the_room_of_the_view(void)
+{
+    const double unit = DEG(IN_LOOK_MOUSE_DEGREES_PER_UNIT);
+    IN_LookClear(0);
+    (void)IN_ModernInputRead(0);
+    IN_LookViewTurned(0, (IN_LookRoom){.yaw = true, .down = 2.0 * unit, .up = 0.0});
+    IN_LookViewTurned(0, (IN_LookRoom){.yaw = false, .down = NAN, .up = 9.0});
+    IN_LookViewTurned(-1, (IN_LookRoom){0});
+    IN_LookViewTurned(99, (IN_LookRoom){0});
+    IN_LookFrameBuilt();
+    IN_LookWaiting(0, (NativeMouseLook){5.0, -5.0});
+    NativeMouseLook late = IN_LookLateOffset(0);
+    Test_Check(NEAR(late.x, 5.0 * unit) && late.y == 0.0, "no turn up past the end of the range");
+    IN_LookWaiting(0, (NativeMouseLook){5.0, 5.0});
+    Test_Check(NEAR(IN_LookLateOffset(0).y, -2.0 * unit), "down as far as there is room");
+
+    (void)IN_ModernInputRead(0);
+    IN_LookViewTurned(0, (IN_LookRoom){.yaw = false, .down = 1.0, .up = 1.0});
+    IN_LookFrameBuilt();
+    late = IN_LookLateOffset(0);
+    Test_Check(late.x == 0.0 && NEAR(late.y, -5.0 * unit), "a ride that holds the heading still looks up and down");
+
+    (void)IN_ModernInputRead(0);
+    IN_LookFrameBuilt();
+    Test_Check(IN_LookLatePrimary(&late) == 0, "a view that took no mouse holds still");
 }
 
 int main(void)
@@ -214,5 +263,7 @@ int main(void)
     counts_flow_linearly_at_every_rate();
     a_blocked_tick_keeps_the_mouse();
     a_frame_no_view_read_drops_the_counts();
+    waiting_counts_turn_the_picture();
+    a_picture_keeps_to_the_room_of_the_view();
     return 0;
 }

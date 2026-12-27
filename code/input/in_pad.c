@@ -34,8 +34,14 @@ static uint64_t frame_serial = 1;
 static uint64_t mouse_taken_frame;
 static double pending_dx;
 static double pending_dy;
-static IN_MouseFilter mouse_filter;
-static uint64_t mouse_read_ns; /* when a tick last read the mouse, 0 before the first */
+static IN_MouseFilter mouse_filter; /* as the last tick that took the mouse left it */
+static uint64_t mouse_read_ns;      /* the poll whose counts a tick last took, 0 before the first */
+/* What the next tick takes, shaped anew by every poll. The pictures before that tick show the same turn. */
+static struct {
+    IN_MouseFilter filter;
+    NativeMouseLook units;
+    uint64_t polled_ns;
+} mouse_next;
 static int number_key;
 static int wheel_notches;
 static bool wheel_up, wheel_down; /* a notch each way since the frame began */
@@ -107,6 +113,26 @@ void IN_PadClearPending(void)
 }
 
 /**
+ * Shapes the mouse counts that wait for a tick and shows their turn to the pictures before it. The tick takes the very units
+ * the last picture showed, so it neither adds to the turn nor takes from it.
+ */
+static void shape_mouse(void)
+{
+    const IN_MouseTune tune = IN_TuneMouse();
+    mouse_next.polled_ns = SDL_GetTicksNS();
+    /* A poll in the same nanosecond as the last take is still a moment after it. */
+    const double seconds = mouse_read_ns ? fmax((double)(mouse_next.polled_ns - mouse_read_ns), 1.0) / 1e9 : 0.0;
+    mouse_next.filter = mouse_filter;
+    const NativeMouseLook counts = IN_MouseShape(&mouse_next.filter, &tune, pending_dx, pending_dy, seconds);
+    mouse_filter.gain = mouse_next.filter.gain;
+    /* The mouse invert is its own row. The stick invert rows of the seat never reach this line. */
+    mouse_next.units = IN_MouseUnits(&tune, IN_TuneGet(0, IN_TUNE_MOUSE_SENSITIVITY), IN_TuneGet(0, IN_TUNE_MOUSE_INVERT) != 0,
+                                     counts.x, counts.y);
+    /* An open weapon wheel takes the mouse, so the view holds still. */
+    IN_LookWaiting(0, players[0].weapon.held ? (NativeMouseLook){0} : mouse_next.units);
+}
+
+/**
  * Tells the readers that a new frame of events began.
  */
 void IN_PadBeginFrame(void)
@@ -117,7 +143,8 @@ void IN_PadBeginFrame(void)
 }
 
 /**
- * Tells the readers that the events of the frame were all fed. The mouse motion of the frame is kept for the ticks.
+ * Tells the readers that the events of the frame were all fed. The mouse motion of the frame is kept for the ticks and shown
+ * to the picture of the frame.
  */
 void IN_PadEndFrame(void)
 {
@@ -127,6 +154,7 @@ void IN_PadEndFrame(void)
         return;
     motion_add(&pending_dx, motech_input_axis_value(map, ids->mouse_x));
     motion_add(&pending_dy, motech_input_axis_value(map, ids->mouse_y));
+    shape_mouse();
     wheel_notches = (int)wheel_up - (int)wheel_down;
     if (wheel_notches)
         wheel_latched = wheel_notches;
@@ -317,14 +345,10 @@ int IN_PadRead(int player, IN_PadFrame *frame)
     if (player == 0 && mouse_taken_frame != frame_serial) {
         mouse_taken_frame = frame_serial;
         pixels = (NativeMouseLook){pending_dx, pending_dy};
-        const IN_MouseTune tune = IN_TuneMouse();
-        const uint64_t now = SDL_GetTicksNS();
-        const double seconds = mouse_read_ns && now > mouse_read_ns ? (double)(now - mouse_read_ns) / 1e9 : 0.0;
-        mouse_read_ns = now;
-        const NativeMouseLook counts = IN_MouseShape(&mouse_filter, &tune, pending_dx, pending_dy, seconds);
-        /* The mouse invert is its own row. The stick invert rows of the seat never reach this line. */
-        mouse = IN_MouseUnits(&tune, IN_TuneGet(0, IN_TUNE_MOUSE_SENSITIVITY), IN_TuneGet(0, IN_TUNE_MOUSE_INVERT) != 0,
-                              counts.x, counts.y);
+        mouse = mouse_next.units;
+        mouse_filter = (IN_MouseFilter){.x = mouse_next.filter.x, .y = mouse_next.filter.y};
+        mouse_read_ns = mouse_next.polled_ns;
+        mouse_next.units = (NativeMouseLook){0};
         pending_dx = pending_dy = 0;
     }
     /* Use Item sends the cartridge's L bit. The layout has no L or D-Up action. */

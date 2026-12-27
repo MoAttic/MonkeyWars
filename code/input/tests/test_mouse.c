@@ -144,8 +144,11 @@ static void acceleration(void)
                "the gain grows by the strength at 2000 counts a second and stops at twice that");
     IN_MouseFilter filter = {0};
     const IN_MouseTune tune = {.vertical_ratio = 100, .acceleration = 1, .accel_strength = 30};
-    const NativeMouseLook fast = IN_MouseShape(&filter, &tune, 12.0, 16.0, 0.010);
-    Test_Check(NEAR(fast.x, 12.0 * 1.3) && NEAR(fast.y, 16.0 * 1.3), "both axes take the one gain of the motion");
+    const NativeMouseLook fast = IN_MouseShape(&filter, &tune, 24.0, 32.0, 0.020);
+    Test_Check(NEAR(fast.x, 24.0 * 1.3) && NEAR(fast.y, 32.0 * 1.3), "both axes take the one gain of the motion");
+    filter = (IN_MouseFilter){0};
+    const NativeMouseLook slow = IN_MouseShape(&filter, &tune, 1.0, 0.0, 0.0001);
+    Test_Check(NEAR(slow.x, 1.0 + 0.3 * 60.0 / 2000.0), "one count is as slow in a short picture as in a tick");
     const NativeMouseLook untimed = IN_MouseShape(&filter, &tune, 12.0, 16.0, 0.0);
     Test_Check(untimed.x == 12.0 && untimed.y == 16.0, "no time passed is no speed");
 }
@@ -190,12 +193,48 @@ static void smoothing(void)
     Test_Check(none.x == 0.0 && none.y == 0.0, "no filter is refused");
 }
 
+/* One take of a turn that slows down and stops, shown by every picture of a rate as the counts come in. The counts wait for
+ * the take, so each picture shapes all of them from the same filter. No setting lets a picture turn back, and the take gives
+ * what the last picture showed. */
+static int window_rate(const TestMatrixRate *rate, void *user)
+{
+    const IN_MouseTune *tune = user;
+    const double dt = TestMatrix_FrameSeconds(rate);
+    IN_MouseFilter taken = {0};
+    for (int take = 0; take < 20; ++take) {
+        double counts = 0.0, before = 0.0, elapsed = 0.0;
+        IN_MouseFilter next = taken;
+        while (elapsed < 1.0 / 30.0) {
+            elapsed += dt;
+            counts += elapsed < 0.010 ? 3.0 : 0.0;
+            next = taken;
+            const NativeMouseLook out = IN_MouseShape(&next, tune, counts, 0.0, elapsed);
+            taken.gain = next.gain;
+            Test_Check(out.x >= before, rate->label);
+            before = out.x;
+        }
+        taken = (IN_MouseFilter){.x = next.x, .y = next.y};
+    }
+    return 0;
+}
+
+static void a_picture_never_turns_back(void)
+{
+    static IN_MouseTune tunes[] = {{.vertical_ratio = 100},
+                                   {.vertical_ratio = 100, .acceleration = 1, .accel_strength = 100},
+                                   {.vertical_ratio = 100, .smoothing = 100},
+                                   {.vertical_ratio = 100, .acceleration = 1, .accel_strength = 100, .smoothing = 60}};
+    for (size_t i = 0; i < sizeof tunes / sizeof *tunes; ++i)
+        Test_Check(TestMatrix_EachRate(window_rate, &tunes[i]) == 0, "every rate of the matrix passed");
+}
+
 int main(void)
 {
     bad_samples();
     shape_off_is_the_count();
     acceleration();
     smoothing();
+    a_picture_never_turns_back();
     surface_sized_counts();
     raw_one_to_one();
     sensitivity_scale();

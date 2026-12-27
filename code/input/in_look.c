@@ -12,7 +12,12 @@ static struct {
     IN_ModernInput input;
     NativeMouseLook step;
     MoTechLook late;
-    bool read; /* the game read the mouse since the last built frame */
+    NativeMouseLook waiting; /* polled since the last tick, so no tick holds it yet */
+    IN_LookRoom room;
+    bool bounded; /* room holds what the view of the built frame said */
+    bool turned;  /* the view took the mouse since the last built frame */
+    bool blocked; /* the view of the built frame took no mouse, so its pictures do not turn */
+    bool read;    /* the game read the mouse since the last built frame */
 } look[IN_PLAYERS];
 /* The game thread alone writes these. The window owner and the game state set them between polls. */
 static struct {
@@ -86,6 +91,8 @@ void IN_LookFrameBuilt(void)
             look[player].input.mouse = (NativeMouseLook){0};
             look[player].late = (MoTechLook){0};
         }
+        look[player].blocked = !look[player].turned;
+        look[player].turned = false;
         look[player].read = false;
     }
     pthread_mutex_unlock(&look_lock);
@@ -103,12 +110,42 @@ void IN_LookDeferMouse(int player, NativeMouseLook mouse)
     pthread_mutex_unlock(&look_lock);
 }
 
+void IN_LookViewTurned(int player, IN_LookRoom room)
+{
+    if ((unsigned)player >= IN_PLAYERS) return;
+    if (!(room.down >= 0.0) || !(room.up >= 0.0)) {
+        (void)fprintf(stderr, "in_look: room %g down and %g up of player %d refused\n", room.down, room.up, player);
+        return;
+    }
+    pthread_mutex_lock(&look_lock);
+    look[player].room = room;
+    look[player].bounded = true;
+    look[player].turned = true;
+    pthread_mutex_unlock(&look_lock);
+}
+
+void IN_LookWaiting(int player, NativeMouseLook mouse)
+{
+    if ((unsigned)player >= IN_PLAYERS) return;
+    if (!finite_look(mouse)) {
+        (void)fprintf(stderr, "in_look: waiting mouse counts %g, %g of player %d refused\n", mouse.x, mouse.y, player);
+        return;
+    }
+    pthread_mutex_lock(&look_lock);
+    if (look[player].scheme == 2)
+        look[player].waiting = mouse;
+    pthread_mutex_unlock(&look_lock);
+}
+
 NativeMouseLook IN_LookLateOffset(int player)
 {
     NativeMouseLook offset = {0};
     if ((unsigned)player < IN_PLAYERS) {
         MoTechLookOffset shown = {0};
         pthread_mutex_lock(&look_lock);
+        const bool blocked = look[player].blocked, bounded = look[player].bounded;
+        const IN_LookRoom room = look[player].room;
+        const NativeMouseLook waiting = IN_LookMouseAngles(look[player].waiting);
         /* No carry is ever held, so the alpha of the picture plays no part. */
         const int status = motech_look_picture(&look[player].late, 1.0, &shown);
         pthread_mutex_unlock(&look_lock);
@@ -116,7 +153,11 @@ NativeMouseLook IN_LookLateOffset(int player)
             (void)fprintf(stderr, "in_look: late offset of player %d refused\n", player);
             return offset;
         }
-        offset = (NativeMouseLook){shown.yaw, shown.pitch};
+        if (blocked)
+            return offset;
+        offset = (NativeMouseLook){shown.yaw + waiting.x, shown.pitch + waiting.y};
+        if (bounded)
+            offset = (NativeMouseLook){room.yaw ? offset.x : 0.0, fmax(-room.down, fmin(room.up, offset.y))};
     }
     return offset;
 }
@@ -165,6 +206,8 @@ static void clear_look(int player)
     look[player].input = (IN_ModernInput){0};
     look[player].step = (NativeMouseLook){0};
     look[player].late = (MoTechLook){0};
+    look[player].waiting = (NativeMouseLook){0};
+    look[player].bounded = look[player].blocked = false;
 }
 
 void IN_LookClear(int player)
@@ -215,6 +258,7 @@ void IN_ModernInputSample(int player, IN_Stick move, IN_Stick aim, NativeMouseLo
         input->has_sample = 1;
         input->move = checked_stick(move, "move", player);
         input->aim = checked_stick(aim, "aim", player);
+        look[player].waiting = (NativeMouseLook){0};
     }
     pthread_mutex_unlock(&look_lock);
 }

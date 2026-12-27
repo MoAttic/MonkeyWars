@@ -61,6 +61,7 @@ FAKE(bool, Game_Tick, struct GameSession *session) {
     (void)Pipe_Read(0);
     if (view_reads) {
         (void)IN_ModernInputRead(0);
+        IN_LookViewTurned(0, (IN_LookRoom){.yaw = true, .down = 3.0, .up = 3.0});
     }
     return true;
 }
@@ -183,6 +184,10 @@ static void a_flick_is_not_latched_and_not_lost(float x, float y) {
 static void a_small_turn_is_latched(void) {
     IN_SdlMouseCaptured(true);
     view_reads = true;
+    tick();
+    Pipe_Motion(3.0f, 0.0f);
+    (void)Pipe_Poll();
+    TEST_CHECK(picture_turns() && fabs(latch_yaw - 3.0 * RADIANS_PER_COUNT) < 1e-9); /* with no tick since the motion */
     tick();
     move(20.0f, 0.0f);
     TEST_CHECK(picture_turns() && fabs(latch_yaw - 20.0 * RADIANS_PER_COUNT) < 1e-9);

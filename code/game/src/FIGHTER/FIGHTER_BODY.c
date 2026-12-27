@@ -406,7 +406,9 @@ static void gun_matrix(float out[16], const LevelActor *actor, const Look *look,
     const float size = sqrtf(out[0] * out[0] + out[1] * out[1] + out[2] * out[2]) / FIGHTER_UNITS_PER_METRE;
     const CVector3 at = apply(world, tag.position);
     for (int axis = 0; axis < 3; ++axis) {
-        const MoTechVec3 way = {axis == 0 ? -size : 0.0f, axis == 1 ? -size : 0.0f, axis == 2 ? -size : 0.0f};
+        float along[3] = {0.0f, 0.0f, 0.0f};
+        along[axis] = -size;
+        const MoTechVec3 way = {along[0], along[1], along[2]};
         const CVector3 end = apply(world, motech_vec3_add(tag.position, motech_quat_rotate(tag.rotation, way)));
         out[axis * 4] = end.x - at.x;
         out[axis * 4 + 1] = end.y - at.y;

@@ -22,6 +22,7 @@
 #include "assets/pack_pk3.h"
 #include "motech/catalog.h"
 #include "motech/fs.h"
+#include "qcommon/com_format.h"
 #include "qcommon/com_json.h"
 
 enum { PATH_BYTES = 4096, WHY_BYTES = 256, FADE_MOST_MS = 600000 };
@@ -50,8 +51,9 @@ static void *second_user;
 {
     va_list args;
     va_start(args, format);
-    (void)vsnprintf(why, capacity, format, args);
+    const int length = vsnprintf(why, capacity, format, args);
     va_end(args);
+    if (length < 0 && capacity) why[0] = '\0'; /* a long reason is cut, a failed one is empty */
     return MOTECH_ERR_FORMAT;
 }
 
@@ -189,8 +191,8 @@ static int read_character(const Pack_Pk3 *pk3, const Com_Json *item, const char 
         !moves_valid(Com_JsonMember(item, "moves")) ||
         !portrait_member(pk3, item, out->portrait, sizeof out->portrait))
         return MOTECH_ERR_FORMAT;
-    (void)snprintf(out->pack, sizeof out->pack, "%s", id);
     const size_t prefix = strlen(id);
+    memcpy(out->pack, id, prefix + 1); /* the id of the pack, which fits these bytes */
     memcpy(out->name, id, prefix); /* two ids and the colon fit these bytes */
     out->name[prefix] = ':';
     memcpy(out->name + prefix + 1, out->id, strlen(out->id) + 1);
@@ -225,11 +227,12 @@ static int read_arena(const Pack_Pk3 *pk3, const Com_Json *item, const char *id,
         const char *mode = Com_JsonGetString(Com_JsonAt(modes, i), &length);
         if (!mode || length != 4 || memcmp(mode, "frag", 4) != 0) return MOTECH_ERR_FORMAT;
     }
-    (void)snprintf(out->pack, sizeof out->pack, "%s", id);
-    (void)snprintf(out->name, sizeof out->name, "%s:%s", id, out->id);
-    (void)snprintf(out->directory, sizeof out->directory, "levels/%s/%s", id, out->id);
+    memcpy(out->pack, id, strlen(id) + 1); /* the id of the pack, which fits these bytes */
     char level[PACK_DIR_BYTES + 16];
-    (void)snprintf(level, sizeof level, "%s/level.json", out->directory);
+    if (!Com_Format(out->name, sizeof out->name, "%s:%s", id, out->id) ||
+        !Com_Format(out->directory, sizeof out->directory, "levels/%s/%s", id, out->id))
+        return MOTECH_ERR_FORMAT;
+    if (!Com_Format(level, sizeof level, "%s/level.json", out->directory)) return MOTECH_ERR_FORMAT;
     return is_text(item, "level", level) && Pack_Pk3Exists(pk3, level) ? MOTECH_OK : MOTECH_ERR_FORMAT;
 }
 
@@ -241,7 +244,7 @@ static int read_music(Loaded *pack, const Com_Json *item, const char *arena)
     const Com_Json *music = Com_JsonMember(item, "music");
     const size_t count = Com_JsonIsArray(music) ? Com_JsonSize(music) : 0;
     char bank[PACK_DIR_BYTES];
-    (void)snprintf(bank, sizeof bank, "data/%s/music.bin", pack->info.id);
+    if (!Com_Format(bank, sizeof bank, "data/%s/music.bin", pack->info.id)) return MOTECH_ERR_FORMAT;
     if (!count || !Pack_Pk3Exists(pack->pk3, bank)) return MOTECH_ERR_FORMAT;
     Pack_Track *grown = realloc(pack->tracks, (pack->info.track_count + count) * sizeof *grown);
     if (!grown) return MOTECH_ERR_NOMEM;
@@ -592,7 +595,8 @@ static int read_members(Loaded *pack, const Com_Json *root, const char *kind, co
 static int read_manifest(Loaded *pack, const char *kind, char *why, size_t capacity)
 {
     char path[PACK_DIR_BYTES];
-    (void)snprintf(path, sizeof path, "data/%s/pack.json", pack->info.id);
+    if (!Com_Format(path, sizeof path, "data/%s/pack.json", pack->info.id))
+        return refuse(why, capacity, "%s: the path of its pack.json is too long", pack->info.id);
     void *bytes = nullptr;
     size_t size = 0;
     const int read = Pack_Pk3Read(pack->pk3, path, COM_JSON_MAX_DOCUMENT_BYTES, &bytes, &size);
@@ -741,7 +745,8 @@ bool Pack_AdditiveFolder(const char *directory, const char *id)
 static int check_folder(const char *directory, const char *id, const char *kind, char *why, size_t capacity)
 {
     char archive[PACK_NAME_BYTES];
-    (void)snprintf(archive, sizeof archive, "%s.%s", id, kind);
+    if (!Com_Format(archive, sizeof archive, "%s.%s", id, kind))
+        return refuse(why, capacity, "%s: the name of its archive is too long", id);
     DIR *dir = opendir(directory);
     if (!dir) return refuse(why, capacity, "%s: the folder cannot be listed", directory);
     int status = MOTECH_OK;
@@ -763,6 +768,7 @@ static int load(const char *directory, const char *id, const Pack_Pk3 *const *ed
     if (archives > 1) return refuse(why, capacity, "%s: holds both a rompack and a modpak", directory);
     if (!motech_pack_name_valid(id) || id[0] == '_' || id[0] == '-')
         return refuse(why, capacity, "%s: the folder name is not a pack id", path);
+    if (strlen(id) >= PACK_ID_BYTES) return refuse(why, capacity, "%s: the folder name is too long", path);
     int status = check_folder(directory, id, kind, why, capacity);
     if (status != MOTECH_OK) return status;
     Loaded **grown = (Loaded **)realloc((void *)packs, (pack_count + 1) * sizeof *grown);
@@ -772,7 +778,7 @@ static int load(const char *directory, const char *id, const Pack_Pk3 *const *ed
         free(pack);
         return MOTECH_ERR_NOMEM;
     }
-    (void)snprintf(pack->info.id, sizeof pack->info.id, "%s", id);
+    memcpy(pack->info.id, id, strlen(id) + 1);
     char error[WHY_BYTES] = "";
     pack->pk3 = Pack_Pk3Open(path, error, sizeof error);
     status = pack->pk3 ? check_paths(pack, why, capacity) : refuse(why, capacity, "%s: %s", path, error);

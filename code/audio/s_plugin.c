@@ -10,6 +10,7 @@
 #include "audio/s_mixer.h"
 #include "audio/s_output.h"
 #include "motech/status.h"
+#include "qcommon/com_format.h"
 
 /* The mixer runs at the cartridge synth's own rate, and the SDL stream resamples to the device. Each
  * cartridge sample then plays one frame for one frame at its recorded pitch, with no image of it above its own band. */
@@ -185,7 +186,7 @@ static int cache_wav(const char *path, const MoTechPcm **out)
         free(slot);
         return decoded;
     }
-    (void)snprintf(slot->path, sizeof slot->path, "%s", path);
+    memcpy(slot->path, path, strlen(path) + 1); /* its length was checked above */
     state.cache[state.cached++] = slot;
     *out = &slot->pcm;
     return MOTECH_OK;
@@ -388,13 +389,14 @@ static int pack_bank(const char *pack, const S_MidiBank **bank)
     PackBank made = {0};
     if (strlen(pack) >= sizeof made.pack)
         return MOTECH_ERR_INVALID;
-    (void)snprintf(made.pack, sizeof made.pack, "%s", pack);
+    memcpy(made.pack, pack, strlen(pack) + 1);
     PackBank *grown = realloc(state.pack_banks, (state.pack_bank_count + 1) * sizeof *grown);
     if (!grown)
         return MOTECH_ERR_NOMEM;
     state.pack_banks = grown;
     char path[CACHE_PATH];
-    (void)snprintf(path, sizeof path, "data/%s/music.bin", made.pack);
+    if (!Com_Format(path, sizeof path, "data/%s/music.bin", made.pack))
+        return MOTECH_ERR_INVALID;
     const int rc = load_music_bank(path, made.pack, &made.bank);
     if (rc != MOTECH_OK)
         return rc;
@@ -499,7 +501,8 @@ int S_MusicStop(void)
 static void print_failure(MoTechConsole *console, const char *name, int status)
 {
     char line[96];
-    (void)snprintf(line, sizeof line, "%s: %s", name, motech_status_name(status));
+    if (!Com_Format(line, sizeof line, "%s: %s", name, motech_status_name(status)))
+        motech_console_print(console, "audio: the next line is cut short");
     motech_console_print(console, line);
 }
 
@@ -623,7 +626,8 @@ int S_Open(const MoTechHost *host)
     int rc = S_OutputOpen(&state.output, OUTPUT_RATE, api_mix_frames, &state);
     if (rc != MOTECH_OK) {
         char line[320];
-        (void)snprintf(line, sizeof line, "audio: playback device failed: %s", S_OutSdlError());
+        if (!Com_Format(line, sizeof line, "audio: playback device failed: %s", S_OutSdlError()))
+            log_line(MOTECH_LOG_ERROR, "audio: the next line is cut short");
         log_line(MOTECH_LOG_ERROR, line);
         S_Close();
         return rc;

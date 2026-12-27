@@ -3,13 +3,11 @@
 # Minimal release notes for a hosted MonkeyWars release.
 #
 # Usage:
-#   release_notes.sh --repo DIR --release-dir DIR --tag TAG [--prev-tag TAG] [--summary TEXT] [--fallback-summary TEXT] [--out FILE]
-#   release_notes.sh --markdown --repo DIR --release-dir DIR --tag TAG [--prev-tag TAG] --yarax-receipt FILE --attestation-receipt FILE --shimmy-release BIN --release-scan BIN [--summary TEXT] [--fallback-summary TEXT] [--out FILE]
+#   release_notes.sh --release-names BIN --repo DIR --release-dir DIR --tag TAG [--prev-tag TAG] [--summary TEXT] [--fallback-summary TEXT] [--out FILE]
+#   release_notes.sh --markdown --release-names BIN --repo DIR --release-dir DIR --tag TAG [--prev-tag TAG] --yarax-receipt FILE --attestation-receipt FILE --shimmy-release BIN --release-scan BIN [--summary TEXT] [--fallback-summary TEXT] [--out FILE]
 #   release_notes.sh --check FILE
 set -eu
 
-HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
-NAMES="$HERE/release_names.sh"
 BADGE="https://img.shields.io/badge/Clean-0_threats-2ea44f"
 SUMS="SHA256SUMS"
 MAX_LINES=30
@@ -569,6 +567,7 @@ yarax_receipt=""
 attestation_receipt=""
 shimmy_release=""
 release_scan=""
+release_names=""
 
 while [ "$#" -gt 0 ]; do
     case "$1" in
@@ -585,6 +584,7 @@ while [ "$#" -gt 0 ]; do
         --attestation-receipt) attestation_receipt=$2; shift 2 ;;
         --shimmy-release) shimmy_release=$2; shift 2 ;;
         --release-scan) release_scan=$2; shift 2 ;;
+        --release-names) release_names=$2; shift 2 ;;
         *) die "unknown option: $1" ;;
     esac
 done
@@ -596,10 +596,11 @@ if [ -n "$check_file" ]; then
 fi
 
 [ -n "$repo" ] && [ -n "$rdir" ] && [ -n "$tag" ] ||
-    die "usage: release_notes.sh --repo DIR --release-dir DIR --tag TAG [--prev-tag TAG] [--summary TEXT] [--fallback-summary TEXT] [--out FILE]"
+    die "usage: release_notes.sh --release-names BIN --repo DIR --release-dir DIR --tag TAG [--prev-tag TAG] [--summary TEXT] [--fallback-summary TEXT] [--out FILE]"
 
-version=$(sh "$NAMES" version "$tag") || exit 1
-title=$(sh "$NAMES" title "$tag") || exit 1
+[ -n "$release_names" ] || die "--release-names BIN is required"
+version=$("$release_names" version "$tag") || exit 1
+title=$("$release_names" title "$tag") || exit 1
 
 [ -d "$rdir" ] || die "release directory does not exist: $rdir"
 
@@ -617,7 +618,7 @@ tmp_bullets=$(mktemp)
 tmp_notes=$(mktemp)
 trap 'rm -f -- "$tmp_inst" "$tmp_bullets" "$tmp_notes"' EXIT
 
-sh "$NAMES" check-set "$version" "$@" > "$tmp_inst" || exit 1
+"$release_names" check-set "$version" "$@" > "$tmp_inst" || exit 1
 
 # Reject a placeholder --fallback-summary immediately even if another source would win.
 if [ -n "$(printf '%s' "$fallback_summary" | tr -d '[:space:]')" ]; then

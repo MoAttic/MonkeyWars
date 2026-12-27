@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # install-smoke job body, as root inside a clean debian:trixie container:
 # install the pinned Clang and the smoke role of tools/ci/requirements.txt, install the deb from PACKAGE_DIR with the
-# runtime packages its own Depends names, and run tests/install/smoke.sh against the shipped game with generated fake
+# runtime packages its own Depends names, and run tools/ci/install_smoke.c against the shipped game with generated fake
 # dumps (--version, refused ROMs exit 3 and create no assets).
 # --unpack runs those CLI checks on the unpacked deb without apt or root.
 # Usage: tools/ci/install-smoke.sh [--unpack] PACKAGE_DIR [WORK_DIR]
@@ -40,5 +40,9 @@ else
     DEBIAN_FRONTEND=noninteractive apt-get install -y -q "$pkgs"/monkeywars_*_"$deb_arch".deb
     deb_exe=/usr/games/monkeywars
 fi
-sh "$here/tests/install/smoke.sh" "$deb_exe" "$work/smoke-deb"
+mkdir -p "$work"
+"${CC:-clang-23}" -std=c11 -O2 "$here/tests/install/make_fixtures.c" -lz -o "$work/make_fixtures"
+"${CC:-clang-23}" -std=c23 -D_XOPEN_SOURCE=700 -I "$here/cmake/tools" -I "$here/code" "$here/tools/ci/install_smoke.c" \
+    "$here/cmake/tools/host_run.c" -o "$work/install_smoke"
+"$work/install_smoke" "$deb_exe" "$work/smoke-deb" "$work/make_fixtures"
 echo "install-smoke: ok"

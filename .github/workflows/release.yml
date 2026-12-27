@@ -112,8 +112,9 @@ jobs:
               release_tag="v${base}.0"
             fi
           fi
-          version=$(sh tools/ci/release_names.sh version "$release_tag")
-          prerelease=$(sh tools/ci/release_names.sh prerelease "$release_tag")
+          clang-23 -std=c23 -D_XOPEN_SOURCE=700 -I cmake/tools -I code tools/ci/release_names.c -o "$RUNNER_TEMP/release_names"
+          version=$("$RUNNER_TEMP/release_names" version "$release_tag")
+          prerelease=$("$RUNNER_TEMP/release_names" prerelease "$release_tag")
           # A prerelease never removes the other releases.
           if [ "$prerelease" = "true" ]; then
             single_release="false"
@@ -771,6 +772,7 @@ jobs:
           if [ "$RELEASE_TAG" = "nightly" ] && git rev-parse -q --verify refs/tags/nightly >/dev/null; then
             git tag -d nightly
           fi
+          "$CLANG" -std=c23 -D_XOPEN_SOURCE=700 -I cmake/tools -I code tools/ci/release_names.c -o "$RUNNER_TEMP/release_names"
           sh tools/ci/release_notes.sh \
             --markdown \
             --repo "$PWD" \
@@ -781,6 +783,7 @@ jobs:
             --attestation-receipt "$RUNNER_TEMP/attestation-receipt.txt" \
             --shimmy-release "$RUNNER_TEMP/shimmy-build/shimmy_release" \
             --release-scan "$RUNNER_TEMP/release_scan" \
+            --release-names "$RUNNER_TEMP/release_names" \
             --out "$RUNNER_TEMP/release-notes.md"
           if [ "$SINGLE_RELEASE" = "true" ]; then
             while IFS= read -r old_rel; do

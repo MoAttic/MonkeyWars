@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # The one pinned LLVM major every platform builds with: Linux, Windows and Android. Source it, or run it, to stop unless clang,
 # clang++, ld.lld, llvm-ar and llvm-ranlib on PATH are all that release. tools/ci/install-llvm.sh installs it, CMakeLists.txt
-# (RAGE_REQUIRED_CLANG_MAJOR) and CMakePresets.json name it, and tools/ci/test_release_workflow.sh checks they agree.
+# (RAGE_REQUIRED_CLANG_MAJOR) and CMakePresets.json name it, and tools/ci/test_release_workflow.c checks they agree.
 RAGE_LLVM_MAJOR=23
 rage_require_llvm() {
     for rage_tool in clang clang++ ld.lld llvm-ar llvm-ranlib; do

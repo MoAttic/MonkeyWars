@@ -48,7 +48,7 @@ Every portable zip and tarball holds `recomplauncher.json` at their top. The gam
 
 ## What the checks pin
 
-- `tools/ci/release_names.sh check-set` accepts the portable archives together with the standalone setups, one file per slot. A second file in a slot is refused. An AppImage without its tarball is refused, and so is a set that lacks Linux, Windows or Android.
+- `release_names check-set` (tools/ci/release_names.c) accepts the portable archives together with the standalone setups, one file per slot. A second file in a slot is refused. An AppImage without its tarball is refused, and so is a set that lacks Linux, Windows or Android.
 - The release job stops when any file listed above is missing or empty.
 
 ## Releases

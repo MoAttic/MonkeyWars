@@ -24,7 +24,6 @@ else
     build=${CI_BUILD_DIR:-build/ci-x86_64}
 fi
 sh tools/ci/n64_gate.sh
-sh tools/ci/test_release_workflow.sh
 sh tools/ci/test_requirements.sh
 
 echo "ci: commit messages"

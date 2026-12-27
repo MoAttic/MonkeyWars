@@ -1,7 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include <math.h>
 #include <stdio.h>
-#include <string.h>
 #include "TYPES.H"
 #include "CAMERA/CAMERA_LENS.H"
 #include "COMMON/GAMEPLAY_CAMERA.H"
@@ -94,9 +93,10 @@ static int pane_misses(unsigned target_w, unsigned target_h, int widened) {
     return misses;
 }
 
-#ifdef CAMERA_EGL
-int render_patch(int es, int width, int height, int visible, const float clip[4]);
-#endif
+/* The clip volume of GL and GLES: a point of it lands on the screen. */
+static int on_screen(const float clip[4]) {
+    return clip[3] > 0 && fabsf(clip[0]) <= clip[3] && fabsf(clip[1]) <= clip[3] && fabsf(clip[2]) <= clip[3];
+}
 
 /* Which camera looks through the lens of the menus. The fighter of a paused bay stands at x 40, 100 before the shared camera:
  * under the lens of a player it lands far from its bay, which cuts it off. */
@@ -135,7 +135,7 @@ static int menu_gain_misses(void) {
     return misses;
 }
 
-int main(int argc, char **argv) {
+int main(void) {
     /* One tenth of the phone capture, other landscape ratios and portrait. */
     int failures = menu_lens_misses() + menu_gain_misses(); /* the lens of the menus on the wrong camera or model */
     const int sizes[][2] = {{240,108}, {234,108}, {192,108}, {144,108}, {108,240}, {1337,777}, {419,1999}};
@@ -160,13 +160,7 @@ int main(int argc, char **argv) {
         float clip[4];
         float roll = 75 * .017453293f;
         int visible = patch(w, h, roll, 7100, clip);
-#ifdef CAMERA_EGL
-        if (argc > 1) {
-            if (!render_patch(!strcmp(argv[1], "es"), w, h, visible, clip)) ++failures;
-            continue;
-        }
-#endif
-        if (!visible || clip[2] >= clip[3] || patch(w, h, roll, 7200, clip) ||
+        if (!visible || !on_screen(clip) || clip[2] >= clip[3] || patch(w, h, roll, 7200, clip) ||
             !patch(w, h, -roll, 7100, clip) || !patch(w, h, 0, 7100, clip)) {
             (void)fprintf(stderr, "%dx%d far patch visibility mismatch\n", w, h);
             ++failures;

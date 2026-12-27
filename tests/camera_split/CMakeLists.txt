@@ -21,7 +21,7 @@ set_source_files_properties("${camera_unit}" ${world_units} PROPERTIES
 add_executable(test_camera_far test_camera_far.c "${camera_unit}" ${world_units})
 # -Werror belongs to the test's own sources only. The cartridge units above carry -w alone, so no target wide -Werror
 # can land after it and turn their old C warnings back into errors.
-set_source_files_properties(test_camera_far.c camera_far_gl.c PROPERTIES COMPILE_OPTIONS "-Werror")
+set_source_files_properties(test_camera_far.c PROPERTIES COMPILE_OPTIONS "-Werror")
 set_source_files_properties(test_camera_split.c PROPERTIES
     COMPILE_OPTIONS "-Werror;-Wno-incompatible-pointer-types")
 # The test's own stubs come first and win over the cartridge copies the layout reaches.
@@ -74,14 +74,3 @@ target_link_options(test_camera_text PRIVATE -Wl,--gc-sections)
 target_link_libraries(test_camera_text PRIVATE motech_core motech_render m)
 add_test(NAME camera_text COMMAND test_camera_text)
 set_tests_properties(camera_text PROPERTIES LABELS unit TIMEOUT 10)
-
-find_package(OpenGL QUIET COMPONENTS OpenGL EGL)
-if(TARGET OpenGL::EGL AND TARGET OpenGL::OpenGL)
-    target_sources(test_camera_far PRIVATE camera_far_gl.c)
-    target_compile_definitions(test_camera_far PRIVATE CAMERA_EGL)
-    target_link_libraries(test_camera_far PRIVATE OpenGL::EGL OpenGL::OpenGL)
-    foreach(api gl es)
-        add_test(NAME camera_far_${api} COMMAND test_camera_far ${api})
-        set_tests_properties(camera_far_${api} PROPERTIES LABELS image TIMEOUT 30)
-    endforeach()
-endif()

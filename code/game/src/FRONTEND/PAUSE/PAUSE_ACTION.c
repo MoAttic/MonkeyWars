@@ -50,14 +50,25 @@ enum { PAUSE_MATCH_LEVEL_RESOURCE = 36 };
 enum { PAUSE_MATCH_TORN_DOWN = 8 };
 
 /**
- * Moves the music gain and stops the game when the audio layer refuses.
- * @param gain Target linear gain from 0.0 to 1.0.
+ * Stops the game when the audio layer refuses a call of the pause. A run whose audio device did not open is no refusal.
+ * @param call What was asked.
+ * @param status What it answered.
  */
-static void pause_music_gain(float gain) {
-    const int status = S_MusicFade(gain, 0u);
+static void pause_audio_check(const char *call, int status) {
     if (status != MOTECH_OK && status != MOTECH_ERR_CONTRACT) {
-        G_Fatal("pause: S_MusicFade to %.2f failed with status %d", (double)gain, status);
+        G_Fatal("pause: %s failed with status %d", call, status);
     }
+}
+
+/**
+ * Silences the match under the pause, or lets it sound again. The cartridge stops every effect and voice line when it builds
+ * the pause menu. What ends a loop is an update of the match, which stands still, so a loop left alone would repeat until the
+ * resume. The held sounds go on from their place, and the menu cues over them sound.
+ * @param silent True to silence the match.
+ */
+static void pause_silence(bool silent) {
+    pause_audio_check("S_SoundHold", S_SoundHold(silent));
+    pause_audio_check("S_MusicFade", S_MusicFade(silent ? 0.0f : 1.0f, 0u));
 }
 
 bool G_MatchPaused(void) {
@@ -81,7 +92,7 @@ static void pause_end(void) {
  */
 int G_PauseOpen(const Shared_PlayerSettingsRecord *record) {
     ConsoleFrame frame = {.up = true};
-    pause_music_gain(0.0f);
+    pause_silence(true);
     Control_SaveControllerSetup();
     g_gameSession.clockPaused = 1;
     frame.badges = UI_Options_GetPauseLoadout(record, frame.badge, CONSOLE_FRAME_BADGES);
@@ -115,7 +126,7 @@ void G_PauseReleaseMatch(void) {
     Frontend_RequestScreenMode(0);
     pause_end();
     g_gameSession.mode = PAUSE_MATCH_TORN_DOWN;
-    pause_music_gain(1.0f);
+    pause_silence(false);
 }
 
 /**
@@ -124,7 +135,7 @@ void G_PauseReleaseMatch(void) {
  */
 static int pause_resume(void) {
     pause_end();
-    pause_music_gain(1.0f);
+    pause_silence(false);
     G_FrontendSetModeOne(2);
     Control_RestoreControllerSetup();
     return UI_ScreenClose(PAUSE_SCREEN_ROOT);
@@ -210,7 +221,7 @@ static int pause_arrive_next(void) {
     G_PauseHoldBlack();
     pause_end();
     pause_release_level();
-    pause_music_gain(1.0f);
+    pause_silence(false);
     const int closed = pause_close_all();
     if (closed == MOTECH_OK) {
         Stage_StartConfiguredMatch();

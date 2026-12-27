@@ -5,6 +5,7 @@
 #include "TYPES.H"
 #include "WEAPONS/BARREL_ADDACTORYAW.H"
 #include "COMMON/PROBE.H"
+#include "COMMON/GAME_SESSION.H"
 #include "COMMON/AIPROFILE.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "particle/INSTHDR.H"
@@ -130,6 +131,10 @@ void Barrel_SetLoopingSound(void *actor, void *stateController, s32 sixth) {
     intptr_t fallback;
     s32 kind;
 
+    /* The players run before the turrets, so a pause can open between them. The loop it holds stays, and no new one starts. */
+    if (g_gameSession.clockPaused != 0) {
+        return;
+    }
     /* The sound field holds the voice handle of the loop playing now, which a new loop replaces. */
     fallback = -1;
     G_SoundStop(((Dest *)stateController)->sound);

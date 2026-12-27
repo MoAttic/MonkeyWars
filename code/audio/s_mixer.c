@@ -18,6 +18,7 @@ constexpr uint64_t MAX_STEP = 1ull << 48u; /* 65536 source frames an output fram
 constexpr double MIN_PITCH = 1.0 / 256.0;
 constexpr size_t CHUNK_FRAMES = 128;
 constexpr uint32_t GAIN_RAMP_FRAMES = 64;  /* a gain or pan change glides this long, so a moving sound never clicks */
+constexpr uint32_t HOLD_RAMP_FRAMES = 64;  /* a voice falls silent and comes back over this many frames of a pause */
 constexpr uint32_t RELEASE_PER_SECOND = 200; /* a released voice falls to silence in 1/200 second */
 constexpr float HALF_POWER = 0.70710678118f;
 constexpr size_t RECENT_STARTS = 16;
@@ -33,7 +34,8 @@ typedef enum CommandKind : uint32_t {
     CMD_PITCH,
     CMD_MUSIC_FADE,
     CMD_RELEASE,
-    CMD_EFFECT
+    CMD_EFFECT,
+    CMD_HOLD
 } CommandKind;
 
 typedef struct CmdPlay {
@@ -82,7 +84,9 @@ typedef struct Voice {
     bool loop;
     bool started;                  /* a voice begins at its weights and glides to every later change */
     uint32_t loop_start, loop_end; /* the frames a loop repeats */
-    uint32_t release;              /* the frames left of a release, 0 while the voice is held */
+    bool held;                     /* a pause keeps the voice at its place */
+    uint32_t hold_level;           /* of HOLD_RAMP_FRAMES, the share of the voice that a pause leaves */
+    uint32_t release;              /* the frames left of a release, 0 before one */
     uint32_t ramp;                 /* the frames until now reaches target */
     Weights now, target, step_w;
     uint64_t pos;  /* source frame in 32.32 fixed point */
@@ -427,6 +431,21 @@ int S_MixerSetEffect(S_Mixer *mixer, float mix)
 }
 
 /**
+ * Holds every live effect and voice line at its place, or lets them go on.
+ *
+ * @param mixer The mixer.
+ * @param held True to hold.
+ * @return MOTECH_OK or a negative MoTechStatus.
+ */
+int S_MixerHold(S_Mixer *mixer, bool held)
+{
+    if (!mixer)
+        return MOTECH_ERR_INVALID;
+    const uint8_t hold = held;
+    return post(mixer, CMD_HOLD, &hold, sizeof hold);
+}
+
+/**
  * Sets the gain of a voice.
  *
  * @param mixer The mixer.
@@ -641,6 +660,24 @@ static bool restart_refused(S_Mixer *m, const MoTechPcm *pcm)
 }
 
 /**
+ * Holds every live effect and voice line, or lets them go on. A voice that was not heard yet waits for its first frame.
+ *
+ * @param m The mixer.
+ * @param held True to hold.
+ */
+static void hold_voices(S_Mixer *m, bool held)
+{
+    for (size_t i = 0; i < MOTECH_AUDIO_MAX_VOICES; i++) {
+        Voice *v = &m->voices[i];
+        if (v->id == 0 || v->audio_class == MOTECH_AUDIO_MUSIC)
+            continue;
+        v->held = held;
+        if (!v->started)
+            v->hold_level = held ? 0 : HOLD_RAMP_FRAMES;
+    }
+}
+
+/**
  * Applies one command on the audio side.
  *
  * @param m The mixer.
@@ -666,6 +703,7 @@ static void apply(S_Mixer *m, const S_Command *command)
                      .loop = play.loop != 0,
                      .loop_start = play.loop_start,
                      .loop_end = play.loop_end,
+                     .hold_level = HOLD_RAMP_FRAMES,
                      .base_step = ((uint64_t)play.pcm->sample_rate << 32u) / m->rate,
                      .step = ((uint64_t)play.pcm->sample_rate << 32u) / m->rate};
         set_pan(v, play.pan);
@@ -685,6 +723,9 @@ static void apply(S_Mixer *m, const S_Command *command)
         S_ReverbSplit((unsigned)lroundf(set.value * 127.0f), &m->effect_dry, &m->effect_wet);
         break;
     }
+    case CMD_HOLD:
+        hold_voices(m, command->payload[0] != 0);
+        break;
     case CMD_STOP: {
         CmdVoice stop;
         memcpy(&stop, command->payload, sizeof stop);
@@ -804,6 +845,32 @@ static void glide(Voice *v)
 }
 
 /**
+ * Tells whether a pause has silenced a voice. Its place does not move then.
+ *
+ * @param v The voice.
+ * @return True while it stands.
+ */
+static bool stands(const Voice *v)
+{
+    return v->held && v->hold_level == 0;
+}
+
+/**
+ * Moves the share that a pause leaves of a voice by one frame. The voice does not stand.
+ *
+ * @param v The voice.
+ * @return The share of this frame, 1 for a voice no pause touches.
+ */
+static float hold_share(Voice *v)
+{
+    if (v->held)
+        return (float)v->hold_level-- / (float)HOLD_RAMP_FRAMES;
+    if (v->hold_level < HOLD_RAMP_FRAMES)
+        v->hold_level++;
+    return (float)v->hold_level / (float)HOLD_RAMP_FRAMES;
+}
+
+/**
  * Mixes one chunk of every voice into the direct mix and the effect send.
  *
  * @param m The mixer.
@@ -819,12 +886,17 @@ static void mix_voices(S_Mixer *m, float *mix, float *send, size_t frames)
         Voice *v = &m->voices[vi];
         if (v->id == 0)
             continue;
+        if (stands(v)) {
+            if (v->release)
+                end_voice(m, vi); /* it is silent already */
+            continue;
+        }
         aim(m, v);
         const MoTechPcm *p = v->pcm;
         const uint64_t end = (uint64_t)(v->loop ? v->loop_end : p->frames) << 32u;
         const uint64_t back = (uint64_t)(v->loop_end - v->loop_start) << 32u;
         bool ended = false;
-        for (size_t f = 0; f < frames && !ended; f++) {
+        for (size_t f = 0; f < frames && !ended && !stands(v); f++) {
             if (v->pos >= end) {
                 if (!v->loop) {
                     ended = true;
@@ -834,8 +906,9 @@ static void mix_voices(S_Mixer *m, float *mix, float *send, size_t frames)
             }
             const int64_t idx = (int64_t)(v->pos >> 32u);
             const int64_t frac = (int64_t)((v->pos >> 16u) & 0xffffu);
-            float l = (float)spline(v, idx, frac, 0);
-            float r = p->channels == 1 ? l : (float)spline(v, idx, frac, 1);
+            const float share = hold_share(v);
+            float l = (float)spline(v, idx, frac, 0) * share;
+            float r = p->channels == 1 ? l : (float)spline(v, idx, frac, 1) * share;
             if (v->release) {
                 const float left = (float)v->release / release_frames;
                 l *= left;

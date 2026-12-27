@@ -265,6 +265,17 @@ int S_EffectMix(float mix)
 }
 
 /**
+ * Holds every live effect and voice line at its place, or lets them go on.
+ *
+ * @param held True to hold.
+ * @return MOTECH_OK or a negative MoTechStatus.
+ */
+int S_SoundHold(bool held)
+{
+    return state.mixer ? S_MixerHold(state.mixer, held) : MOTECH_ERR_CONTRACT;
+}
+
+/**
  * Sets the gain of a live voice.
  *
  * @param voice The voice id.

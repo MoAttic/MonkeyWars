@@ -210,6 +210,33 @@ static void check_music(void) {
     close_plugin();
 }
 
+/** A pause holds the sounds of the match, while its menu cues and the music play. */
+static void check_hold(void) {
+    CHECK(S_SoundHold(true) == MOTECH_ERR_CONTRACT && S_SoundHold(false) == MOTECH_ERR_CONTRACT);
+    open_plugin();
+    const int loop = S_PlayFile("audio/a.wav", MOTECH_AUDIO_SFX, 1.0f, 0.0f, true);
+    CHECK(loop > 0 && audible(2));
+    CHECK(S_SoundHold(true) == MOTECH_OK);
+    mix(BLOCK);
+    CHECK(!audible(100) && S_VoiceActive(loop));
+    const int cue = S_PlayFile("audio/a.wav", MOTECH_AUDIO_SFX, 1.0f, 0.0f, false);
+    CHECK(cue > 0 && audible(2));
+    for (int b = 0; b < 8; b++)
+        mix(BLOCK);
+    CHECK(!S_VoiceActive(cue) && !audible(4));
+    CHECK(S_MusicPlay("music/a.mid", 1.0f, true, 0) == MOTECH_OK && audible(4));
+    CHECK(S_MusicStop() == MOTECH_OK);
+    mix(BLOCK);
+    CHECK(!audible(4));
+    CHECK(S_SoundHold(false) == MOTECH_OK);
+    CHECK(audible(2) && S_VoiceActive(loop));
+    CHECK(S_VoiceStop(loop) == MOTECH_OK);
+    mix(BLOCK);
+    CHECK(!S_VoiceActive(loop) && !audible(4));
+    CHECK(S_PlayFile("audio/a.wav", MOTECH_AUDIO_SFX, 1.0f, 0.0f, true) > 0 && S_SoundHold(true) == MOTECH_OK);
+    close_plugin(); /* a held voice goes with the plugin */
+}
+
 static void check_tracks(void) {
     open_plugin();
     CHECK(S_MusicTrack(1, NAN, false) == MOTECH_ERR_INVALID);
@@ -288,6 +315,7 @@ int main(void) {
     check_values();
     check_slots_and_ring();
     check_music();
+    check_hold();
     check_tracks();
     check_commands();
     edge_free();

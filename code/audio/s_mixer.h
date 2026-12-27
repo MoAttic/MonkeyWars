@@ -98,6 +98,16 @@ int S_MixerRelease(S_Mixer *mixer, int voice);
 int S_MixerSetEffect(S_Mixer *mixer, float mix);
 
 /**
+ * Holds every live effect and voice line, or lets them go on. A held voice falls silent over 64 frames, keeps its place and
+ * its slot, and goes on from there. A voice started later sounds, so a menu over the pause has its cues. Music plays on. A
+ * held voice that is stopped or released ends in silence.
+ * @param mixer The mixer.
+ * @param held True to hold.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID for no mixer or MOTECH_ERR_FULL when the ring is full.
+ */
+int S_MixerHold(S_Mixer *mixer, bool held);
+
+/**
  * Sets the gain of a voice. The voice glides there over a few milliseconds, and a gain of 0 is silent at once.
  * @param mixer The mixer.
  * @param voice The voice id.

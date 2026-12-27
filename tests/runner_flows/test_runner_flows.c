@@ -99,6 +99,11 @@ int S_EventPlay(uint32_t cue, const void *source, uint32_t *voice)
     (void)cue, (void)source, (void)voice;
     return MOTECH_OK;
 }
+int S_SoundHold(bool held)
+{
+    (void)held;
+    return MOTECH_OK;
+}
 int S_MusicFade(float gain, uint32_t ms)
 {
     (void)gain, (void)ms;

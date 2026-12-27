@@ -138,6 +138,14 @@ void S_EventsTrackLost(void);
 int S_EffectMix(float mix);
 
 /**
+ * Holds every effect and voice line that sounds now, as a paused match needs it, or lets them go on from the same place. A
+ * cue started while they are held sounds. Music is not touched.
+ * @param held True to hold.
+ * @return MOTECH_OK, MOTECH_ERR_FULL or MOTECH_ERR_CONTRACT while the plugin is closed.
+ */
+int S_SoundHold(bool held);
+
+/**
  * Ramps the active music track gain over a duration in milliseconds.
  * @param gain Target linear gain from 0.0 to 1.0.
  * @param milliseconds Fade duration in milliseconds.

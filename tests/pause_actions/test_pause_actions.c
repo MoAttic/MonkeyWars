@@ -84,6 +84,11 @@ int UI_Options_GetPauseLoadout(const Shared_PlayerSettingsRecord *record, int *w
     return 2;
 }
 
+int S_SoundHold(bool held) {
+    note("hold%d ", held);
+    return s_audio;
+}
+
 int S_MusicFade(float gain, uint32_t milliseconds) {
     (void)milliseconds;
     note("gain%.0f ", (double)gain);
@@ -340,8 +345,13 @@ static void options_keeps_the_clock_stopped(void) {
                "leaving the bay runs the clock");
 
     s_log[0] = '\0';
-    Test_Check(G_PauseOpen(&g_gameSettings.playerSettings[SEAT]) == MOTECH_OK && strcmp(s_log, "gain0 open1 ") == 0 && G_MatchPaused(),
-               "opening the bay stops the clock and sounds nothing");
+    Test_Check(G_PauseOpen(&g_gameSettings.playerSettings[SEAT]) == MOTECH_OK && strcmp(s_log, "hold1 gain0 open1 ") == 0 && G_MatchPaused(),
+               "opening the bay holds the sounds, stops the clock and sounds nothing");
+
+    s_log[0] = '\0';
+    Test_Check(act(PAUSE_SCREEN_ROOT, MWUI_ACT_ACTIVATE, PAUSE_ROW_RESUME, 0) == MOTECH_OK &&
+                   strcmp(s_log, "hold0 gain1 close1 ") == 0 && !G_MatchPaused(),
+               "resuming lets the sounds go on once");
 }
 
 /**
@@ -444,7 +454,7 @@ static void quickmatch_skip(void) {
                "the skip is taken");
     Test_Check(strcmp(s_log, "whoosh3715/11 ") == 0 && G_MatchPaused(), "the skip whooshes, and the match stands until the screen is black");
     s_log[0] = '\0';
-    Test_Check(arrive() == MOTECH_OK && strcmp(s_log, "shuffle black release gain1 close31 close32 close1 start ") == 0,
+    Test_Check(arrive() == MOTECH_OK && strcmp(s_log, "shuffle black release hold0 gain1 close31 close32 close1 start ") == 0,
                "shuffle, release, close and start run in that order, with no screen mode and no "
                "setup screen");
     Test_Check(g_gameSession.mode == MATCH_MODE, "a skip never writes session mode 8");
@@ -466,14 +476,14 @@ static void cup_skip(void) {
     s_stage_answer = 1;
     Test_Check(act(PAUSE_SCREEN_SKIP, MWUI_ACT_ACTIVATE, PAUSE_ROW_YES, 0) == MOTECH_OK,
                "the skip is taken");
-    Test_Check(arrive() == MOTECH_OK && strcmp(s_log, "whoosh3715/11 stage black release gain1 close31 close32 close1 start ") == 0,
+    Test_Check(arrive() == MOTECH_OK && strcmp(s_log, "whoosh3715/11 stage black release hold0 gain1 close31 close32 close1 start ") == 0,
                "a cup skip starts a stage");
     Test_Check(g_gameSession.mode == MATCH_MODE, "a cup skip never writes session mode 8");
 
     paused_match(0, 0);
     Test_Check(act(PAUSE_SCREEN_SKIP, MWUI_ACT_ACTIVATE, PAUSE_ROW_YES, 0) == MOTECH_OK,
                "the skip is taken");
-    Test_Check(arrive() == MOTECH_OK && strcmp(s_log, "whoosh3715/11 stage release screenmode0 gain1 close31 close32 close1 open20 ") == 0,
+    Test_Check(arrive() == MOTECH_OK && strcmp(s_log, "whoosh3715/11 stage release screenmode0 hold0 gain1 close31 close32 close1 open20 ") == 0,
                "with no next stage the match is released and the setup screen opens");
     Test_Check(g_gameSession.mode == TORN_DOWN_MODE,
                "leaving for the setup screen tears the match down");
@@ -496,8 +506,8 @@ static void quits(int quick, const char *after) {
 
 /** A Quickmatch leaves for the Main Menu as every other match leaves for its own screen. */
 static void quit(void) {
-    quits(0, "release screenmode0 gain1 close31 close32 close1 open20 ");
-    quits(1, "release screenmode0 gain1 close31 close32 close1 open3 ");
+    quits(0, "release screenmode0 hold0 gain1 close31 close32 close1 open20 ");
+    quits(1, "release screenmode0 hold0 gain1 close31 close32 close1 open3 ");
     paused_match(1, 0);
     s_sweep = MOTECH_ERR_NOT_FOUND;
     Test_Check(act(PAUSE_SCREEN_QUIT, MWUI_ACT_ACTIVATE, PAUSE_ROW_YES, 0) == MOTECH_ERR_NOT_FOUND &&
@@ -510,7 +520,7 @@ static void quit_without_an_audio_device(void) {
     s_audio = MOTECH_ERR_CONTRACT;
     paused_match(1, 0);
     Test_Check(G_PauseOpen(&g_gameSettings.playerSettings[SEAT]) == MOTECH_OK && G_MatchPaused(), "the pause opens in silence");
-    quits(1, "release screenmode0 gain1 close31 close32 close1 open3 ");
+    quits(1, "release screenmode0 hold0 gain1 close31 close32 close1 open3 ");
     s_audio = MOTECH_OK;
 }
 

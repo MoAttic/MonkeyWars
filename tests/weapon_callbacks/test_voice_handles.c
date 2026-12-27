@@ -157,6 +157,12 @@ static void owners(void) {
     Barrel_SetLoopingSound(&turret, &turret.behavior, OTHER_CUE);
     Barrel_SetLoopingSound(&turret, &turret.behavior, OTHER_CUE);
     Test_Check(playing[next_voice - 2] == 0 && (uintptr_t)turret.behavior.sound == next_voice - 1, "a new turret loop replaces the old one");
+    const uint32_t held = next_voice - 1;
+    g_gameSession.clockPaused = 1;
+    Barrel_SetLoopingSound(&turret, &turret.behavior, OTHER_CUE);
+    Test_Check(next_voice - 1 == held && playing[held] == OTHER_CUE && (uintptr_t)turret.behavior.sound == held,
+               "a paused turret keeps the loop the pause holds and starts none");
+    g_gameSession.clockPaused = 0;
     Barrel_StopActorLoopingSound(&turret, &turret.behavior);
     Test_Check(playing[next_voice - 1] == 0 && (uintptr_t)turret.behavior.sound == 0, "a stopped turret loop leaves no voice");
 

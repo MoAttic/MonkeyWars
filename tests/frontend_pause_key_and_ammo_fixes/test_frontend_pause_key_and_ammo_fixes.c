@@ -73,6 +73,12 @@ int G_PauseSweepTo(int page) {
     return UI_ScreenOpen(page);
 }
 
+int S_SoundHold(bool held) {
+    (void)held;
+    s_calls++;
+    return MOTECH_OK;
+}
+
 int S_MusicFade(float gain, uint32_t milliseconds) {
     (void)gain;
     (void)milliseconds;

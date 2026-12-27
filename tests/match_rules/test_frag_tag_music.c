@@ -38,6 +38,7 @@
 
 extern void Stage_StartConfiguredMatch(void);
 extern void Player_UpdateFragTagSelection(s8 *pool);
+extern void Playerai_StopInactivePlayerSounds(char *game);
 
 enum { FRAG_TAG_KIND = 1, RETALIATION = 3030, FLIP_TICKS = 225, ROUND_FLIP = 6, ROUND_PLAY = 7 };
 enum { BODY_HEALTH = 100, MONKEY_HEALTH = 0xA00 };
@@ -70,6 +71,7 @@ static CPlayerPool s_pool;
 static uint32_t s_arena;   /* the music of the pack arena, 0 for none */
 static uint32_t s_playing; /* the track the mixer plays */
 static bool s_loops;       /* and whether its caller asked for a loop */
+static int s_flying;       /* whether a camera flies over the level */
 
 /* ---- the mixer ---- */
 
@@ -107,7 +109,9 @@ uint32_t G_PackArenaTrack(int32_t level, uint32_t draw) {
 
 unsigned char *SettingsStorage(void) { return (unsigned char *)&g_gameSettings; }
 s32 Cinema_IsSequenceActive(void) { return 0; }
-int Cinema_IsSequenceInWindow(void) { return 0; }
+int Cinema_IsSequenceInWindow(void) { return s_flying; }
+void Gobjinst_UpdateActorController(void *actor) { (void)actor; }
+void Gobjinst_UpdateActorRootDisplacement(char *actor) { (void)actor; }
 s32 Graphu64_NextRandom(void) { return 6; }
 s32 Graphu64_NextEventRandom(void) { return 0; }
 void TeamSelect_EmptyWeaponWheelHook(void) {}
@@ -284,11 +288,30 @@ static void check_refused(void) {
     Test_Check(s_playing == MUSIC_TRACK_MENU, "the music that played returns");
 }
 
+/** The camera of an intro stops the loops of a weapon, and the one behind the options of a paused match leaves them. */
+static void check_flyover_loops(void) {
+    start_match(TRACK_PACK);
+    for (int i = 0; i < COM_SEAT_MAX; ++i) {
+        s_players[i].runType = 1;
+        s_players[i].firstHandle = 1;
+        s_players[i].startupSoundNode = 2;
+    }
+    s_flying = 1;
+    g_gameSession.clockPaused = 1;
+    Playerai_StopInactivePlayerSounds((char *)&s_pool);
+    Test_Check(s_players[0].firstHandle == 1 && s_players[0].startupSoundNode == 2, "a paused match keeps the loops of its weapons");
+    g_gameSession.clockPaused = 0;
+    Playerai_StopInactivePlayerSounds((char *)&s_pool);
+    Test_Check(s_players[0].firstHandle == 0 && s_players[0].startupSoundNode == 0, "an intro stops them");
+    s_flying = 0;
+}
+
 int main(void) {
     check_arena_returns(0, MUSIC_TRACK_RESULTS_FIRST + 6 % MUSIC_TRACK_RESULTS_COUNT);
     check_arena_returns(TRACK_PACK, TRACK_PACK);
     check_second_retaliation();
     check_refused();
+    check_flyover_loops();
     (void)printf("frag_tag_music: the arena music returns after a retaliation on cartridge and pack arenas\n");
     return 0;
 }

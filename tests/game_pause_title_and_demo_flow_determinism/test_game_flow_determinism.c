@@ -307,6 +307,11 @@ _Noreturn void G_Fatal(const char *format, ...) {
     exit(EXIT_FAILURE);
 }
 
+int S_SoundHold(bool held) {
+    note("hold%d ", held);
+    return MOTECH_OK;
+}
+
 int S_MusicFade(float gain, uint32_t milliseconds) {
     (void)milliseconds;
     note("gain%d ", (int)gain);
@@ -836,7 +841,7 @@ static void every_player_pauses(void) {
         s_log[0] = '\0';
         press_start(1u << (unsigned)player);
         Test_Check(G_MatchPaused() && UI_ScreenTop(UI_LAYER_MENU) == PAUSE_SCREEN_ROOT &&
-                       count_of("o1 ") == 1 && count_of("gain0 ") == 1,
+                       count_of("o1 ") == 1 && count_of("hold1 ") == 1 && count_of("gain0 ") == 1,
                    "any player's Start opens the one pause bay");
         Test_Check(g_gameSettings.gameplayMenuOpen == 1 && s_players[player].selection == -1,
                    "the pausing player's menu state is reset");
@@ -924,7 +929,7 @@ static void confirm_pause(int screen_row, int screen) {
     Test_Check(pick(PAUSE_SCREEN_ROOT, screen_row) == MOTECH_OK &&
                    pick(screen, PAUSE_ROW_YES) == MOTECH_OK,
                "the confirmation is taken");
-    Test_Check(!G_MatchPaused() && !ConsoleFrame_Get()->up && count_of("gain1 ") == 1,
+    Test_Check(!G_MatchPaused() && !ConsoleFrame_Get()->up && count_of("hold0 ") == 1 && count_of("gain1 ") == 1,
                "the pause is over");
 }
 

@@ -917,7 +917,8 @@ void Playerai_StopInactivePlayerSounds(char *game) {
     actor = ((CPlayerPool *)game)->m_ActiveList.head;
 #line 889
     while (actor != 0) {
-        if (Cinema_IsSequenceInWindow() != 0 || actor->runType == 0) {
+        /* The camera that flies over a paused match is no intro: the loops the pause holds go on with the match. */
+        if ((Cinema_IsSequenceInWindow() != 0 && g_gameSession.clockPaused == 0) || actor->runType == 0) {
             G_SoundStop(actor->firstHandle);
 #line 895
             actor->firstHandle = 0;

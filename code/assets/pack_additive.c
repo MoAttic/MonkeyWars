@@ -24,13 +24,14 @@
 #include "motech/fs.h"
 #include "qcommon/com_json.h"
 
-enum { PATH_BYTES = 4096, WHY_BYTES = 256 };
+enum { PATH_BYTES = 4096, WHY_BYTES = 256, FADE_MOST_MS = 600000 };
 static const char CHECK_ROOT[] = "@pack";
 
 typedef struct {
     Pack_Additive info;
     Pack_Pk3 *pk3;
     Pack_Arena *arenas;
+    Pack_Track *tracks;
     Pack_Character *characters;
     Pack_Weapon *weapons;
     Pack_Unlock *unlocks;
@@ -63,6 +64,7 @@ static void loaded_free(Loaded *pack)
     free(pack->hidden);
     free(pack->weapons);
     free(pack->arenas);
+    free(pack->tracks);
     free(pack->characters);
     free(pack);
 }
@@ -211,9 +213,9 @@ static int read_weapon(const Pack_Pk3 *pk3, const Com_Json *item, const char *id
 static int read_arena(const Pack_Pk3 *pk3, const Com_Json *item, const char *id, Pack_Arena *out)
 {
     static const char *const keys[] = {"id", "title", "order", "level", "modes"};
-    static const char *const may[] = {"portrait"};
+    static const char *const may[] = {"portrait", "music"};
     const Com_Json *modes = Com_JsonMember(item, "modes");
-    if (!members(item, keys, 5, may, 1) || !entry_id(item, out->id) ||
+    if (!members(item, keys, 5, may, 2) || !entry_id(item, out->id) ||
         !text(item, "title", out->title, sizeof out->title) || !order_member(item, &out->order) ||
         !portrait_member(pk3, item, out->portrait, sizeof out->portrait) || !Com_JsonIsArray(modes) ||
         !Com_JsonSize(modes))
@@ -229,6 +231,34 @@ static int read_arena(const Pack_Pk3 *pk3, const Com_Json *item, const char *id,
     char level[PACK_DIR_BYTES + 16];
     (void)snprintf(level, sizeof level, "%s/level.json", out->directory);
     return is_text(item, "level", level) && Pack_Pk3Exists(pk3, level) ? MOTECH_OK : MOTECH_ERR_FORMAT;
+}
+
+/** Reads the optional music of an arena: a list of one or more tracks, all of them or none. */
+static int read_music(Loaded *pack, const Com_Json *item, const char *arena)
+{
+    static const char *const keys[] = {"path", "gain", "fade_ms"};
+    if (!Com_JsonContains(item, "music")) return MOTECH_OK;
+    const Com_Json *music = Com_JsonMember(item, "music");
+    const size_t count = Com_JsonIsArray(music) ? Com_JsonSize(music) : 0;
+    char bank[PACK_DIR_BYTES];
+    (void)snprintf(bank, sizeof bank, "data/%s/music.bin", pack->info.id);
+    if (!count || !Pack_Pk3Exists(pack->pk3, bank)) return MOTECH_ERR_FORMAT;
+    Pack_Track *grown = realloc(pack->tracks, (pack->info.track_count + count) * sizeof *grown);
+    if (!grown) return MOTECH_ERR_NOMEM;
+    pack->tracks = grown;
+    pack->info.tracks = grown;
+    for (size_t i = 0; i < count; ++i) {
+        const Com_Json *row = Com_JsonAt(music, i);
+        Pack_Track *track = &grown[pack->info.track_count + i];
+        *track = (Pack_Track){0};
+        memcpy(track->arena, arena, strlen(arena) + 1); /* it was read into as many bytes */
+        if (!members(row, keys, 3, nullptr, 0) ||
+            !file_member(pack->pk3, row, "path", MOTECH_ASSET_MUSIC, track->path, sizeof track->path) ||
+            !share_member(row, "gain", 0, 1, &track->gain) || !whole(row, "fade_ms", 0, FADE_MOST_MS, &track->fade_ms))
+            return MOTECH_ERR_FORMAT;
+    }
+    pack->info.track_count += count; /* only now do they count, so a refused arena leaves none */
+    return MOTECH_OK;
 }
 
 /* ---- the entries of the three lists ---- */
@@ -513,6 +543,8 @@ static void read_list(Loaded *pack, const Com_Json *items, Pack_List list)
         else
             status = read_weapon(pack->pk3, item, info->id, &pack->weapons[*count]);
         const char *why = status == MOTECH_OK ? clash(info, list, *count) : bad[list];
+        if (!why && list == PACK_LIST_ARENAS && read_music(pack, item, info->arenas[*count].id) != MOTECH_OK)
+            why = "its music is malformed or misses a file";
         if (!why) {
             ++*count;
             continue;

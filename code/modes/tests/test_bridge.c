@@ -23,6 +23,8 @@
 #include "GAMEFLOW/SPAWN_MODEL_EFFECT.H"
 #include "PORT/GAMEMODE_BRIDGE.H"
 #include "PORT/GAME_FAIL.H"
+#include "PORT/MUSIC_TRACKS.H"
+#include "PORT/PACK_AUDIO.H"
 #include "PORT/RUNNER_MATCH.H"
 #include "PORT/TEAM_ASSIGN.H"
 #include "audio/s_events.h"
@@ -58,12 +60,17 @@ static SharedPlayer s_players[FIGHTERS];
 static int s_placed[FIGHTERS];
 static int s_ended;
 static int s_runner_end;
+static s32 s_draw;               /* what the random numbers of the game give */
+static uint32_t s_arena_track;   /* the music of the pack arena, 0 for none */
+static uint32_t s_arena_draw;    /* the draw that picked it */
+static uint32_t s_track;         /* the music the match started */
+static bool s_track_loops;
 
 /* ---- the game around the match ---- */
 
 unsigned char *SettingsStorage(void) { return (unsigned char *)&g_gameSettings; }
 s32 Join_CountUsedSlots(void) { return BOTS; }
-s32 Graphu64_NextRandom(void) { return 0; }
+s32 Graphu64_NextRandom(void) { return s_draw; }
 uint32_t Com_RngSharedEvent(void) { return 0; }
 s32 Random_GetStageTransitionResource(void) { return 0; }
 void Match_StartMatchTransition(GameSession *session, s32 resource) {
@@ -72,10 +79,14 @@ void Match_StartMatchTransition(GameSession *session, s32 resource) {
 }
 void Frontend_RequestScreenMode(s32 value) { (void)value; }
 int S_MusicTrack(uint32_t track, float gain, bool loop) {
-    (void)track;
     (void)gain;
-    (void)loop;
+    s_track = track;
+    s_track_loops = loop;
     return MOTECH_OK;
+}
+uint32_t G_PackArenaTrack(int32_t level, uint32_t draw) {
+    s_arena_draw = draw;
+    return level == g_selectedLevelId ? s_arena_track : 0;
 }
 int UI_ScreenTop(int layer) {
     (void)layer;
@@ -263,6 +274,19 @@ static void check_cartridge(void) {
     Test_Check(s_placed[0] == 1, "the cartridge places its players");
 }
 
+/** A match plays the music of its pack arena in a loop, and the arena music of the game when the arena brings none. */
+static void check_music(void) {
+    s_draw = 6;
+    start_match(TEAM_KIND);
+    Test_Check(s_track == MUSIC_TRACK_RESULTS_FIRST + 6 % MUSIC_TRACK_RESULTS_COUNT && s_track_loops,
+               "an arena without music plays a track of the game");
+    s_arena_track = 0x10003;
+    start_match(TEAM_KIND);
+    Test_Check(s_track == s_arena_track && s_track_loops && s_arena_draw == 6, "a pack arena plays the track its draw picks");
+    s_arena_track = 0;
+    s_draw = 0;
+}
+
 /** Teams off: nobody has a team and the wheel stays closed. */
 static void check_solo(void) {
     const int kind = Modes_KindOf("last-stand");
@@ -391,6 +415,7 @@ static void check_runner_end(void) {
 
 int main(void) {
     check_cartridge();
+    check_music();
     check_solo();
     check_teams();
     check_match();

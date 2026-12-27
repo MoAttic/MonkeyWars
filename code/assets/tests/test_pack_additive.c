@@ -148,6 +148,72 @@ static bool check(void *user, const MoTechVfs *vfs, const Pack_Additive *info, c
     return true;
 }
 
+/* A pack with the arenas yard, which has the given music, and quiet, which has none. */
+static void tuned_pack(const char *user, const char *id, const char *music, bool bank)
+{
+    char path[1024], error[160] = "", name[128];
+    static char json[4096];
+    (void)snprintf(path, sizeof path, "%s/mods/%s", user, id);
+    Test_Check(motech_fs_mkdirs(motech_fs_host(), path) == MOTECH_OK, path);
+    (void)snprintf(path, sizeof path, "%s/mods/%s/%s.modpak", user, id, id);
+    InstZipWriter *zip = inst_zip_writer_create(path, error, sizeof error);
+    Test_Check(zip != nullptr, error);
+    (void)snprintf(json, sizeof json,
+                   "{\"schema\":\"motech.pack/2\",\"id\":\"%s\",\"kind\":\"modpak\",\"title\":\"Tuned\",\"characters\":[],"
+                   "\"weapons\":[],\"arenas\":[{\"id\":\"yard\",\"title\":\"Yard\",\"order\":1,"
+                   "\"level\":\"levels/%s/yard/level.json\",\"modes\":[\"frag\"],\"music\":%s},"
+                   "{\"id\":\"quiet\",\"title\":\"Quiet\",\"order\":2,\"level\":\"levels/%s/quiet/level.json\","
+                   "\"modes\":[\"frag\"]}]}",
+                   id, id, music, id);
+    (void)snprintf(name, sizeof name, "data/%s/pack.json", id);
+    add(zip, name, json);
+    static const char *const files[][2] = {{"levels", "yard/level.json"}, {"levels", "quiet/level.json"},
+                                           {"music", "a.mid"}, {"music", "b.mid"}, {"data", "music.bin"}};
+    for (size_t i = 0; i < (bank ? 5 : 4); ++i) {
+        (void)snprintf(name, sizeof name, "%s/%s/%s", files[i][0], id, files[i][1]);
+        add(zip, name, "{}");
+    }
+    Test_Check(inst_zip_writer_finish(zip, error, sizeof error) == 0, error);
+}
+
+#define TUNE(path, gain, fade) "{\"path\":\"" path "\",\"gain\":" gain ",\"fade_ms\":" fade "}"
+
+/** The music of an arena: the tracks are kept in order, and music that does not fit hides its arena alone. */
+static void check_music(void)
+{
+    static const struct {
+        const char *id, *music;
+        bool bank;
+    } bad[] = {{"bada", "[]", true},
+               {"badb", "\"music/badb/a.mid\"", true},
+               {"badc", "[" TUNE("music/badc/gone.mid", "1", "0") "]", true},
+               {"badd", "[" TUNE("music/badd/a.mid", "1.5", "0") "]", true},
+               {"bade", "[" TUNE("music/bade/a.mid", "1", "-1") "]", true},
+               {"badf", "[" TUNE("music/badf/a.mid", "1", "0") ",{\"path\":\"music/badf/b.mid\"}]", true},
+               {"badg", "[" TUNE("music/badg/a.mid", "1", "0") "]", false},
+               {"badh", "[" TUNE("levels/badh/yard/level.json", "1", "0") "]", true}};
+    enum { BAD = sizeof bad / sizeof bad[0] };
+    char user[600];
+    (void)snprintf(user, sizeof user, "%s/tunes", root);
+    for (size_t i = 0; i < BAD; ++i) tuned_pack(user, bad[i].id, bad[i].music, bad[i].bank);
+    tuned_pack(user, "good", "[" TUNE("music/good/b.mid", "0.25", "1500") "," TUNE("music/good/a.mid", "1", "0") "]", true);
+    Test_Check(Pack_AdditiveOpen(user, nullptr, 0) == MOTECH_OK && Pack_AdditiveCount() == BAD + 1, "the tuned packs open");
+    for (size_t i = 0; i < BAD; ++i) {
+        const Pack_Additive *pack = Pack_AdditiveAt(i);
+        Test_Check(pack && pack->arena_count == 1 && !strcmp(pack->arenas[0].id, "quiet") && pack->track_count == 0 &&
+                       pack->hidden_count == 1 && !strcmp(pack->hidden[0].id, "yard"),
+                   bad[i].music);
+    }
+    const Pack_Additive *good = Pack_AdditiveAt(BAD);
+    Test_Check(good && good->arena_count == 2 && good->track_count == 2, "good music stays");
+    const Pack_Track *tracks = good->tracks;
+    Test_Check(!strcmp(tracks[0].arena, "yard") && !strcmp(tracks[0].path, "music/good/b.mid") && tracks[0].gain == 0.25f &&
+                   tracks[0].fade_ms == 1500 && !strcmp(tracks[1].path, "music/good/a.mid") && tracks[1].gain == 1.0f &&
+                   tracks[1].fade_ms == 0,
+               "in the order of pack.json");
+    Pack_AdditiveClose();
+}
+
 static bool all_off(void *user, const char *id, Pack_List list, const char *entry)
 {
     (void)user;
@@ -239,6 +305,7 @@ int main(void)
     Test_Check(Pack_AdditiveOpen(path, nullptr, 0) == MOTECH_ERR_IO, "a user folder that is a file");
     Pack_AdditiveClose();
     Pack_Pk3Close(base);
+    check_music();
     Test_Check(motech_fs_host()->remove_all(motech_fs_host()->self, root) == MOTECH_OK, "clean");
     return 0;
 }

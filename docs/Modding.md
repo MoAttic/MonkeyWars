@@ -44,6 +44,19 @@ A folder that holds `mods/<pack>/<pack>.rompack` or `mods/<pack>/<pack>.modpak` 
 
 All packs are read once at start, in order of their id, and mounted directly over the game editions. A new pack is there after the next start. A pack is refused with its name, the file and the reason on stderr when it holds a path that the game or another pack holds, or when `pack.json` (`motech.pack/2`) or `data/<pack>/cue-table.json` is missing or wrong as a whole. One entry that does not fit is hidden alone, with its reason on stderr, and the rest of the pack stays. That is an entry that is malformed, that misses a file, that shares its id or order with one before it, that the cue table does not answer for or that does not load. An unlock step skips a hidden entry, and a list whose open entries are all hidden opens its first one. The number of arenas has no fixed limit. An arena is named `<pack>:<arena>`, such as `fixture:yard`.
 
+### Arena music
+
+An arena entry of `pack.json` may bring its own music as `music`, a list of one or more tracks. Every match on the arena plays one of them in a loop. A list of one is always that track, and from a longer list each match start picks one at random. An arena without `music` plays the arena music of the game.
+
+```json
+"music": [
+  {"path": "music/fixture/yard-1.mid", "gain": 0.5, "fade_ms": 1000},
+  {"path": "music/fixture/yard-2.mid", "gain": 0.4, "fade_ms": 1000}
+]
+```
+
+`gain` is the volume from 0 to 1, and `fade_ms` is how long the track fades out when another one follows. A track is a standard MIDI file. All tracks of a pack play on its own instruments: `data/<pack>/music.bin` holds them in the form of `data/music/bank.bin` of the game packs, and `audio/<pack>/music/<id>.wav` holds each sample they name, the id as eight hex digits. An arena whose music is malformed or misses the MIDI file or the instruments is hidden with its reason on stderr.
+
 ### Pack characters
 
 A character is named `<pack>:<character>`, such as `fixture:scout`. The number of characters has no fixed limit, and character select shows them in pages of 24. A character is read when it is first shown or played, so many characters do not slow the start. It is a look on base character 1: speed, health, hit boxes and weapons are those of that character. It is offered in matches set up by hand, by the console, the demo and the bot page. Trials, Quickmatch, the random draw and the attract demo keep to the base characters.

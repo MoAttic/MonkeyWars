@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
  * @module Unit test of the numbered music tracks over the open plugin: asking again for the track that plays loads and
- * starts nothing, and only a different or ended track starts a song.
+ * starts nothing, and only a different or ended track starts a song. A track of a pack arena plays on the bank of its pack.
  */
 #include <SDL3/SDL_stdinc.h>
 #include <stdio.h>
@@ -35,6 +35,9 @@ static constexpr size_t WAV_HEAD = 44;
 static MoTechCvarRegistry *cvars;
 static int menu_songs;    /* reads of the menu song, one for each start */
 static int results_songs; /* reads of the results song */
+static int pack_songs;    /* reads of a song of the pack yards */
+static int pack_banks;    /* reads of the instruments of the pack yards */
+static int pack_samples;  /* reads of their samples */
 
 static void quiet_log(const MoTechHost *host, int level, const char *message)
 {
@@ -128,11 +131,23 @@ static int read_pack(const MoTechHost *host, const char *path, void **data, size
         results_songs += !menu;
         return copy_of(SONG, sizeof SONG, data, size);
     }
-    static const char samples[] = "audio/sfx/";
-    if (strncmp(path, samples, sizeof samples - 1) != 0)
+    if (strcmp(path, "data/yards/music.bin") == 0) {
+        uint8_t bank[TEST_BANK_FILE_BYTES];
+        bank_file(bank);
+        pack_banks++;
+        return copy_of(bank, sizeof bank, data, size);
+    }
+    if (strncmp(path, "music/", 6) == 0) {
+        pack_songs++;
+        return copy_of(SONG, sizeof SONG, data, size);
+    }
+    static const char samples[] = "audio/sfx/", own[] = "audio/yards/music/";
+    const bool packed = strncmp(path, own, sizeof own - 1) == 0;
+    if (!packed && strncmp(path, samples, sizeof samples - 1) != 0)
         return MOTECH_ERR_NOT_FOUND;
+    pack_samples += packed;
     char *end = nullptr;
-    const unsigned long id = strtoul(path + sizeof samples - 1, &end, 16);
+    const unsigned long id = strtoul(path + (packed ? sizeof own : sizeof samples) - 1, &end, 16);
     return strcmp(end, ".wav") == 0 ? wav_of((uint32_t)id, data, size) : MOTECH_ERR_NOT_FOUND;
 }
 
@@ -140,6 +155,48 @@ static void free_pack(const MoTechHost *host, void *data)
 {
     (void)host;
     free(data);
+}
+
+/** The tracks of pack arenas: the pick, the numbers and the bank of the pack. */
+static void check_pack_tracks(void)
+{
+    static const S_PackSong bare[] = {{"lawn", "music/bare/lawn.mid", 1.0f, 0}};
+    static const S_PackSong songs[] = {{"yard", "music/yards/a.mid", 0.5f, 100},
+                                       {"pit", "music/yards/b.mid", 0.5f, 100},
+                                       {"yard", "music/yards/c.mid", 0.5f, 100},
+                                       {"yard", "music/yards/d.mid", 0.5f, 100}};
+    static const S_PackSource packs[] = {{.id = "bare", .songs = bare, .song_count = 1},
+                                         {.id = "empty"},
+                                         {.id = "yards", .songs = songs, .song_count = 4}};
+    S_EventsPacks(packs, 3);
+    /* a list of one is always that track, a longer one gives each of its tracks and no other */
+    for (uint32_t draw = 0; draw < 5; draw++) {
+        CHECK(S_PackTrack("bare", "lawn", draw) == S_CUE_PACK_FIRST);
+        CHECK(S_PackTrack("yards", "pit", draw) == S_CUE_PACK_FIRST + 2);
+    }
+    CHECK(S_PackTrack("yards", "yard", 0) == S_CUE_PACK_FIRST + 1);
+    CHECK(S_PackTrack("yards", "yard", 1) == S_CUE_PACK_FIRST + 3);
+    CHECK(S_PackTrack("yards", "yard", 5) == S_CUE_PACK_FIRST + 4);
+    CHECK(S_PackTrack("yards", "lawn", 0) == 0 && S_PackTrack("empty", "yard", 0) == 0 && S_PackTrack("none", "yard", 0) == 0);
+
+    /* the bank of a pack is read once, and the track in force is not started again */
+    const uint32_t yard = S_PackTrack("yards", "yard", 1);
+    CHECK(S_MusicTrack(yard, 1.0f, true) == MOTECH_OK);
+    CHECK(S_MusicTrack(yard, 1.0f, true) == MOTECH_OK);
+    CHECK(pack_songs == 1 && pack_banks == 1 && pack_samples == 3);
+    CHECK(S_MusicTrack(yard + 1, 1.0f, true) == MOTECH_OK);
+    CHECK(pack_songs == 2 && pack_banks == 1 && pack_samples == 3);
+    CHECK(S_MusicTrack(S_CUE_PACK_FIRST + 5, 1.0f, true) == MOTECH_ERR_NOT_FOUND);
+    CHECK(S_MusicTrack(S_CUE_PACK_FIRST, 1.0f, true) == MOTECH_ERR_NOT_FOUND); /* the pack bare has no instruments */
+    /* back to a track of the cartridge */
+    const int before = menu_songs;
+    CHECK(S_MusicTrack(52, 1.0f, true) == MOTECH_OK);
+    CHECK(menu_songs == before + 1);
+
+    CHECK(S_PackMusicPlay(nullptr, "music/yards/a.mid", 1.0f, true, 0) == MOTECH_ERR_INVALID);
+    CHECK(S_PackMusicPlay("yards", "", 1.0f, true, 0) == MOTECH_ERR_INVALID);
+    S_EventsPacks(nullptr, 0);
+    CHECK(S_PackTrack("yards", "yard", 0) == 0);
 }
 
 int main(void)
@@ -173,8 +230,10 @@ int main(void)
     CHECK(S_MusicTrack(52, 1.0f, true) == MOTECH_OK);
     CHECK(S_MusicTrack(52, 1.0f, true) == MOTECH_OK);
     CHECK(menu_songs == 3);
+    check_pack_tracks();
 
     S_Close();
+    CHECK(S_PackMusicPlay("yards", "music/yards/a.mid", 1.0f, true, 0) == MOTECH_ERR_CONTRACT);
     motech_cvar_registry_destroy(cvars);
     return 0;
 }

@@ -22,6 +22,12 @@ typedef struct CachedSound {
     MoTechPcm pcm;
 } CachedSound;
 
+/* The instruments of one additive pack. */
+typedef struct PackBank {
+    char pack[S_CUE_PACK_ID];
+    S_MidiBank *bank;
+} PackBank;
+
 /* The sounds are heap entries so a voice that borrows one keeps a stable address while the cache is flushed. */
 typedef struct AudioState {
     const MoTechHost *host;
@@ -29,6 +35,8 @@ typedef struct AudioState {
     S_Output *output;
     MoTechAudioOptions *options;
     S_MidiBank *music_bank; /* the cartridge instruments, loaded when the first song plays */
+    size_t pack_bank_count;
+    PackBank *pack_banks; /* one for each pack whose music played */
     size_t cached;
     CachedSound *cache[CACHE_MAX];
     size_t retired_count; /* flushed sounds that voices may still play, freed once no voice plays */
@@ -315,9 +323,9 @@ int S_MusicFade(float gain, uint32_t milliseconds)
 }
 
 /**
- * Reads one sample of the music bank from the pack: the WAV the importer wrote for the sample.
+ * Reads one sample of a music bank from the pack: the WAV the importer wrote for the sample.
  *
- * @param user Unused.
+ * @param user The id of the additive pack that owns the bank, null for the bank of the cartridge.
  * @param sample_id The sample id the bank file names, the sample's offset in the audio slice.
  * @param pcm Receives the PCM.
  * @param frames Receives the sample count.
@@ -326,9 +334,11 @@ int S_MusicFade(float gain, uint32_t milliseconds)
  */
 static int load_bank_sample(void *user, uint32_t sample_id, int16_t **pcm, size_t *frames, uint32_t *rate)
 {
-    (void)user;
+    const char *pack = user;
     char path[CACHE_PATH];
-    if (snprintf(path, sizeof path, "audio/sfx/%08x.wav", sample_id) >= (int)sizeof path)
+    const int length = pack ? snprintf(path, sizeof path, "audio/%s/music/%08x.wav", pack, sample_id)
+                            : snprintf(path, sizeof path, "audio/sfx/%08x.wav", sample_id);
+    if (length >= (int)sizeof path)
         return MOTECH_ERR_INVALID;
     void *data = nullptr;
     size_t size = 0;
@@ -341,26 +351,91 @@ static int load_bank_sample(void *user, uint32_t sample_id, int16_t **pcm, size_
 }
 
 /**
- * Loads the music bank from the pack once.
+ * Loads a music bank with its samples.
  *
+ * @param path The virtual path of the bank.
+ * @param pack The id of the additive pack that owns it, null for the bank of the cartridge.
+ * @param bank Receives the bank.
  * @return MOTECH_OK or a negative MoTechStatus.
  */
-static int ensure_music_bank(void)
+static int load_music_bank(const char *path, char *pack, S_MidiBank **bank)
 {
-    if (state.music_bank)
-        return MOTECH_OK;
     void *data = nullptr;
     size_t size = 0;
-    int rc = state.host->pack_read(state.host, "data/music/bank.bin", &data, &size);
+    int rc = state.host->pack_read(state.host, path, &data, &size);
     if (rc != MOTECH_OK)
         return rc;
-    rc = S_MidiBankLoad(data, size, load_bank_sample, nullptr, &state.music_bank);
+    rc = S_MidiBankLoad(data, size, load_bank_sample, pack, bank);
     state.host->pack_free(state.host, data);
     return rc;
 }
 
 /**
- * Starts a MIDI song from the pack.
+ * Finds the bank of an additive pack, loading it when it is new.
+ *
+ * @param pack The pack id.
+ * @param bank Receives the bank, owned by the plugin.
+ * @return MOTECH_OK or a negative MoTechStatus.
+ */
+static int pack_bank(const char *pack, const S_MidiBank **bank)
+{
+    for (size_t i = 0; i < state.pack_bank_count; i++) {
+        if (strcmp(state.pack_banks[i].pack, pack) == 0) {
+            *bank = state.pack_banks[i].bank;
+            return MOTECH_OK;
+        }
+    }
+    PackBank made = {0};
+    if (strlen(pack) >= sizeof made.pack)
+        return MOTECH_ERR_INVALID;
+    (void)snprintf(made.pack, sizeof made.pack, "%s", pack);
+    PackBank *grown = realloc(state.pack_banks, (state.pack_bank_count + 1) * sizeof *grown);
+    if (!grown)
+        return MOTECH_ERR_NOMEM;
+    state.pack_banks = grown;
+    char path[CACHE_PATH];
+    (void)snprintf(path, sizeof path, "data/%s/music.bin", made.pack);
+    const int rc = load_music_bank(path, made.pack, &made.bank);
+    if (rc != MOTECH_OK)
+        return rc;
+    state.pack_banks[state.pack_bank_count++] = made;
+    *bank = made.bank;
+    return MOTECH_OK;
+}
+
+/**
+ * Starts a MIDI song on a bank.
+ *
+ * @param bank The bank.
+ * @param midi_path The virtual path of the song.
+ * @param gain The linear gain.
+ * @param loop True to loop.
+ * @param fade_ms How long a song still playing fades out first.
+ * @return MOTECH_OK or a negative MoTechStatus.
+ */
+static int play_song(const S_MidiBank *bank, const char *midi_path, float gain, bool loop, uint32_t fade_ms)
+{
+    void *data = nullptr;
+    size_t size = 0;
+    int rc = state.host->pack_read(state.host, midi_path, &data, &size);
+    if (rc != MOTECH_OK)
+        return rc;
+    S_MidiSong *song = nullptr;
+    rc = S_MidiParse(data, size, &song);
+    state.host->pack_free(state.host, data);
+    if (rc != MOTECH_OK)
+        return rc;
+    S_MidiSongSetBank(song, bank);
+    rc = S_MixerMusicPlay(state.mixer, song, gain, loop, fade_ms);
+    if (rc != MOTECH_OK)
+        S_MidiFree(song);
+    else
+        S_EventsTrackLost(); /* the song in force is no longer the numbered track the event layer started */
+    return rc;
+}
+
+/**
+ * Starts a MIDI song of the cartridge.
  *
  * @param midi_path The virtual path, for example music/title.mid.
  * @param gain The linear gain.
@@ -374,26 +449,33 @@ int S_MusicPlay(const char *midi_path, float gain, bool loop, uint32_t fade_ms)
         return MOTECH_ERR_CONTRACT;
     if (!midi_path || !midi_path[0])
         return MOTECH_ERR_INVALID;
-    int rc = ensure_music_bank();
-    if (rc != MOTECH_OK)
-        return rc;
-    void *data = nullptr;
-    size_t size = 0;
-    rc = state.host->pack_read(state.host, midi_path, &data, &size);
-    if (rc != MOTECH_OK)
-        return rc;
-    S_MidiSong *song = nullptr;
-    rc = S_MidiParse(data, size, &song);
-    state.host->pack_free(state.host, data);
-    if (rc != MOTECH_OK)
-        return rc;
-    S_MidiSongSetBank(song, state.music_bank);
-    rc = S_MixerMusicPlay(state.mixer, song, gain, loop, fade_ms);
-    if (rc != MOTECH_OK)
-        S_MidiFree(song);
-    else
-        S_EventsTrackLost(); /* the song in force is no longer the numbered track the event layer started */
-    return rc;
+    if (!state.music_bank) {
+        const int rc = load_music_bank("data/music/bank.bin", nullptr, &state.music_bank);
+        if (rc != MOTECH_OK)
+            return rc;
+    }
+    return play_song(state.music_bank, midi_path, gain, loop, fade_ms);
+}
+
+/**
+ * Starts a MIDI song of an additive pack.
+ *
+ * @param pack The pack id.
+ * @param midi_path The virtual path.
+ * @param gain The linear gain.
+ * @param loop True to loop.
+ * @param fade_ms How long a song still playing fades out first.
+ * @return MOTECH_OK or a negative MoTechStatus.
+ */
+int S_PackMusicPlay(const char *pack, const char *midi_path, float gain, bool loop, uint32_t fade_ms)
+{
+    if (!state.mixer)
+        return MOTECH_ERR_CONTRACT;
+    if (!pack || !pack[0] || !midi_path || !midi_path[0])
+        return MOTECH_ERR_INVALID;
+    const S_MidiBank *bank = nullptr;
+    const int rc = pack_bank(pack, &bank);
+    return rc == MOTECH_OK ? play_song(bank, midi_path, gain, loop, fade_ms) : rc;
 }
 
 /**
@@ -648,6 +730,11 @@ void S_Close(void)
     state.mixer = nullptr;
     S_MidiBankFree(state.music_bank);
     state.music_bank = nullptr;
+    for (size_t i = 0; i < state.pack_bank_count; i++)
+        S_MidiBankFree(state.pack_banks[i].bank);
+    free(state.pack_banks);
+    state.pack_banks = nullptr;
+    state.pack_bank_count = 0;
     for (size_t i = 0; i < state.cached; i++) {
         motech_pcm_release(&state.cache[i]->pcm);
         free(state.cache[i]);

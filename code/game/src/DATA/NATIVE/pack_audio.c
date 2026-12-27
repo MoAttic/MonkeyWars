@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The cues of the pack arena in play, over audio/s_events.h.
+ * @module The cues of the pack arena in play and the music of any pack arena, over audio/s_events.h.
  */
 #include "PORT/PACK_AUDIO.H"
 
@@ -20,4 +20,9 @@ bool G_PackLevelCue(const char *cue, CVector3 position, intptr_t owner) {
     }
     (void)G_SoundAt(number, position, owner);
     return true;
+}
+
+uint32_t G_PackArenaTrack(int32_t level, uint32_t draw) {
+    const Pack_Arena *arena = level < 0 ? nullptr : Pack_ArenaByLevel((uint32_t)level);
+    return arena == nullptr ? 0 : S_PackTrack(arena->pack, arena->id, draw);
 }

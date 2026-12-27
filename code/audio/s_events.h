@@ -37,7 +37,8 @@ typedef struct S_EventSource {
 } S_EventSource;
 
 /**
- * Names the additive packs whose cue tables S_PackCue serves, in the order that numbers their rows. The input is copied
+ * Names the additive packs whose cue tables S_PackCue serves and whose songs S_PackTrack serves, in the order that numbers
+ * their rows and songs. The input is copied
  * and stays until the next call, so it survives S_EventsDetach. The tables load on the first use.
  * @param packs The packs, may be null when count is 0.
  * @param count How many, 0 to forget them.
@@ -54,6 +55,15 @@ void S_EventsPacks(const S_PackSource *packs, size_t count);
  * there is no such owner or cue or the tables did not load.
  */
 uint32_t S_PackCue(const char *pack, S_CueOwner kind, const char *owner, const char *cue);
+
+/**
+ * Picks one music track of a pack arena.
+ * @param pack The pack id.
+ * @param arena The arena id.
+ * @param draw A random number of the caller. Equal draws pick the same track.
+ * @return The number to give S_MusicTrack, 0 when the arena brings no music.
+ */
+uint32_t S_PackTrack(const char *pack, const char *arena, uint32_t draw);
 
 /**
  * Starts one sound cue, of data/audio/cues.json or, from S_CUE_PACK_FIRST up, of a pack.
@@ -99,8 +109,8 @@ int S_EventState(uint32_t voice);
 int S_EventSet(uint32_t voice, const S_EventSource *source);
 
 /**
- * Plays a numbered music track from data/audio/cues.json via S_MusicPlay. Another numbered track still playing fades out
- * first, over its own fade time. The track already in force is not started again, it only takes the new gain.
+ * Plays a numbered music track, of data/audio/cues.json or, from S_CUE_PACK_FIRST up, of a pack. Another one still playing
+ * fades out first, over its own fade time. The track already in force is not started again, it only takes the new gain.
  * @param track Numeric music track identifier.
  * @param gain Linear gain from 0.0 to 1.0, multiplied into the track gain.
  * @param loop True to loop playback continuously. The track loops when this or its loop field is true.

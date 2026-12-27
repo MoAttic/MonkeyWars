@@ -12,7 +12,7 @@
 constexpr size_t S_CUE_PATH = 128;
 /** The room for the id of a pack or of an owner of its cues. */
 constexpr size_t S_CUE_PACK_ID = 65;
-/** The first number of a pack cue. The cues of the cartridge stand below it. */
+/** The first number of a pack cue and of a pack track. The cues and tracks of the cartridge stand below it. */
 constexpr uint32_t S_CUE_PACK_FIRST = 0x10000;
 
 /** How a positioned sound fades with distance, the kinds of the cartridge's sound records. */
@@ -135,11 +135,21 @@ typedef struct S_PackOwner {
     bool hidden; /* it is left out of the game, so what the table says about it is read over */
 } S_PackOwner;
 
-/** One pack and the owners its cue table must cover. */
+/** One music track of an arena. Its instruments are data/<pack>/music.bin, in the form of data/music/bank.bin. */
+typedef struct S_PackSong {
+    const char *arena; /* the id of the arena */
+    const char *path;  /* the MIDI file */
+    float gain;        /* 0 to 1 */
+    uint32_t fade_ms;  /* how long the song fades out when another one follows */
+} S_PackSong;
+
+/** One pack, the owners its cue table must cover and the music of its arenas. */
 typedef struct S_PackSource {
     const char *id;
     const S_PackOwner *owners;
     size_t owner_count;
+    const S_PackSong *songs;
+    size_t song_count;
 } S_PackSource;
 
 /** Tells whether the pack holds a file. */

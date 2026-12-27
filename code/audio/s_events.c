@@ -11,6 +11,7 @@
 
 constexpr char CUES_PATH[] = "data/audio/cues.json";
 constexpr size_t VOICE_RECORDS = 64;
+constexpr size_t S_PACK_SONG_PATH = 160; /* the room pack.json gives a path */
 constexpr float HEADING_MIN = 1e-6f;
 constexpr float CENTS_MAX = 1200.0f;
 constexpr float CENTS_MIN = -6000.0f;
@@ -92,6 +93,11 @@ void S_EventsReload(void)
 static void packs_forget(void)
 {
     for (size_t i = 0; i < pack_count; i++) {
+        for (size_t j = 0; j < packs[i].song_count; j++) {
+            free((char *)packs[i].songs[j].arena);
+            free((char *)packs[i].songs[j].path);
+        }
+        free((S_PackSong *)packs[i].songs);
         for (size_t j = 0; j < packs[i].owner_count; j++)
             free((char *)packs[i].owners[j].id);
         free((S_PackOwner *)packs[i].owners);
@@ -102,15 +108,21 @@ static void packs_forget(void)
     pack_count = 0;
 }
 
-/** Copies an id. Without memory or with an id that does not fit, the run stops: no pack is dropped in silence. */
-static char *copy_id(const char *id)
+/** Copies a text of a pack. Without memory or with a text that does not fit, the run stops: no pack is dropped in silence. */
+static char *copy_text(const char *text, size_t capacity)
 {
-    char *copy = strlen(id) < S_CUE_PACK_ID ? strdup(id) : nullptr;
+    char *copy = strlen(text) < capacity ? strdup(text) : nullptr;
     if (!copy) {
-        (void)fprintf(stderr, "audio: the pack id %s cannot be kept\n", id);
+        (void)fprintf(stderr, "audio: the pack text %s cannot be kept\n", text);
         abort();
     }
     return copy;
+}
+
+/** Copies an id of a pack. */
+static char *copy_id(const char *id)
+{
+    return copy_text(id, S_CUE_PACK_ID);
 }
 
 /** Allocates or stops the run. */
@@ -136,7 +148,13 @@ void S_EventsPacks(const S_PackSource *list, size_t count)
         S_PackOwner *owners = copy_room(list[i].owner_count + 1, sizeof *owners);
         for (size_t j = 0; j < list[i].owner_count; j++)
             owners[j] = (S_PackOwner){list[i].owners[j].kind, copy_id(list[i].owners[j].id), list[i].owners[j].hidden};
-        packs[i] = (S_PackSource){copy_id(list[i].id), owners, list[i].owner_count};
+        S_PackSong *songs = copy_room(list[i].song_count + 1, sizeof *songs);
+        for (size_t j = 0; j < list[i].song_count; j++) {
+            songs[j] = list[i].songs[j];
+            songs[j].arena = copy_id(list[i].songs[j].arena);
+            songs[j].path = copy_text(list[i].songs[j].path, S_PACK_SONG_PATH);
+        }
+        packs[i] = (S_PackSource){copy_id(list[i].id), owners, list[i].owner_count, songs, list[i].song_count};
     }
     pack_count = count;
 }
@@ -221,6 +239,46 @@ uint32_t S_PackCue(const char *pack, S_CueOwner kind, const char *owner, const c
             chosen = row->cue.id;
     }
     return chosen;
+}
+
+uint32_t S_PackTrack(const char *pack, const char *arena, uint32_t draw)
+{
+    if (!pack || !arena)
+        return 0;
+    uint32_t number = S_CUE_PACK_FIRST;
+    for (size_t i = 0; i < pack_count; number += (uint32_t)packs[i++].song_count) {
+        if (strcmp(packs[i].id, pack) != 0)
+            continue;
+        uint32_t count = 0;
+        for (size_t j = 0; j < packs[i].song_count; j++)
+            count += strcmp(packs[i].songs[j].arena, arena) == 0;
+        uint32_t skip = count ? draw % count : 0;
+        for (size_t j = 0; count && j < packs[i].song_count; j++) {
+            if (strcmp(packs[i].songs[j].arena, arena) == 0 && skip-- == 0)
+                return number + (uint32_t)j;
+        }
+        return 0;
+    }
+    return 0;
+}
+
+/**
+ * Finds the song of a pack track number.
+ *
+ * @param track The number.
+ * @param pack Receives the id of its pack.
+ * @return The song, or null for a number that no pack has.
+ */
+static const S_PackSong *pack_song(uint32_t track, const char **pack)
+{
+    size_t at = track - S_CUE_PACK_FIRST;
+    for (size_t i = 0; i < pack_count; at -= packs[i++].song_count) {
+        if (at < packs[i].song_count) {
+            *pack = packs[i].id;
+            return &packs[i].songs[at];
+        }
+    }
+    return nullptr;
 }
 
 /**
@@ -572,6 +630,21 @@ int S_MusicEnd(void)
 }
 
 /**
+ * Notes a track that has no row.
+ *
+ * @param track The track id.
+ * @param where The table that lacks it.
+ * @return MOTECH_ERR_NOT_FOUND.
+ */
+static int track_missing(uint32_t track, const char *where)
+{
+    char line[96];
+    (void)snprintf(line, sizeof line, "audio: track %u is not in %s", (unsigned)track, where);
+    log_line(MOTECH_LOG_ERROR, line);
+    return MOTECH_ERR_NOT_FOUND;
+}
+
+/**
  * Starts a music track.
  *
  * @param track The track id.
@@ -585,22 +658,30 @@ int S_MusicTrack(uint32_t track, float gain, bool loop)
         return MOTECH_ERR_INVALID;
     if (events.have_track && events.track == track)
         return S_MusicFade(gain, 0);
-    int rc = ensure_table();
-    if (rc != MOTECH_OK)
-        return rc;
-    const S_Cue *row = S_CuesTrack(&events.table, track);
-    if (!row) {
-        char line[96];
-        (void)snprintf(line, sizeof line, "audio: track %u is not in %s", (unsigned)track, CUES_PATH);
-        log_line(MOTECH_LOG_ERROR, line);
-        return MOTECH_ERR_NOT_FOUND;
-    }
+    int rc;
+    uint32_t fade_ms;
     /* the last track may still be fading after S_MusicEnd: its fade is waited for too, and the mixer skips a silent one */
-    rc = S_MusicPlay(row->path, row->gain, loop || row->loop, events.track_fade_ms);
+    if (track >= S_CUE_PACK_FIRST) {
+        const char *pack = nullptr;
+        const S_PackSong *song = pack_song(track, &pack);
+        if (!song)
+            return track_missing(track, "a pack");
+        fade_ms = song->fade_ms;
+        rc = S_PackMusicPlay(pack, song->path, song->gain, loop, events.track_fade_ms);
+    } else {
+        rc = ensure_table();
+        if (rc != MOTECH_OK)
+            return rc;
+        const S_Cue *row = S_CuesTrack(&events.table, track);
+        if (!row)
+            return track_missing(track, CUES_PATH);
+        fade_ms = row->fade_ms;
+        rc = S_MusicPlay(row->path, row->gain, loop || row->loop, events.track_fade_ms);
+    }
     if (rc != MOTECH_OK)
         return rc;
     events.have_track = true;
     events.track = track;
-    events.track_fade_ms = row->fade_ms;
+    events.track_fade_ms = fade_ms;
     return gain == 1.0f ? MOTECH_OK : S_MusicFade(gain, 0);
 }

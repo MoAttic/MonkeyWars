@@ -9,6 +9,7 @@
 #include "ACHIEVE/ACHIEVE.H"
 #include "FRONTEND/SCREEN.H"
 #include "PORT/MUSIC_TRACKS.H"
+#include "PORT/PACK_AUDIO.H"
 #include "PORT/RUNNER_MATCH.H"
 #include "PORT/GAME_OPTIONS.H"
 #include "audio/s_events.h"
@@ -31,7 +32,7 @@ constexpr int STAGE_GAME_SCREEN = 2;
    first active player through Achieve_CopyPreset and resets the round state. It then runs the setup of
    the current rule set g_currentResultMode, copies each active human's name and the five profile bytes at 0x189
    of their player record into status bytes 0x7B, 0x7D, 0x79, 0x7A and 0x82, sets the game mode (team mode 2 falls back to 1 with fewer than two
-   humans) and plays a random arena music track 0x38 to 0x3B through S_MusicTrack. */
+   humans) and plays a random track of the pack arena's own music, or arena music track 0x38 to 0x3B, through S_MusicTrack. */
 
 
 
@@ -149,8 +150,9 @@ void Stage_StartConfiguredMatch(void) {
     } else {
         Frontend_RequestScreenMode(g_gameSettings.resolution);
     }
-    status_code = S_MusicTrack((uint32_t)(Graphu64_NextRandom() % MUSIC_TRACK_RESULTS_COUNT + MUSIC_TRACK_RESULTS_FIRST),
-                               1.0f, true);
+    const uint32_t draw = (uint32_t)Graphu64_NextRandom();
+    const uint32_t own = G_PackArenaTrack(g_selectedLevelId, draw);
+    status_code = S_MusicTrack(own != 0 ? own : draw % MUSIC_TRACK_RESULTS_COUNT + MUSIC_TRACK_RESULTS_FIRST, 1.0f, true);
     if (status_code != MOTECH_OK) {
         (void)fprintf(stderr, "stage start: arena music refused, status %d\n", status_code);
     }

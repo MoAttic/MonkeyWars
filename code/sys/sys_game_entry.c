@@ -1704,7 +1704,7 @@ static S_PackOwner *pack_cue_owners(const Pack_Additive *pack, S_PackSource *out
         if (pack->hidden[i].list != PACK_LIST_WEAPONS)
             owners[n++] = (S_PackOwner){pack->hidden[i].list == PACK_LIST_ARENAS ? S_OWNER_LEVEL : S_OWNER_CHARACTER,
                                         pack->hidden[i].id, true};
-    *out = (S_PackSource){pack->id, owners, n};
+    *out = (S_PackSource){.id = pack->id, .owners = owners, .owner_count = n};
     return owners;
 }
 
@@ -1743,7 +1743,27 @@ static bool check_pack_entries(void *user, const MoTechVfs *packed, const Pack_A
 }
 
 /**
- * Gives the sound events the cue owners of every mounted additive pack.
+ * Names the music tracks of the arenas of a pack.
+ *
+ * @param pack The pack.
+ * @param out The source to complete, whose songs point into the pack.
+ * @return The song array to free after the source, or null when memory is gone.
+ */
+static S_PackSong *pack_songs(const Pack_Additive *pack, S_PackSource *out) {
+    S_PackSong *songs = calloc(pack->track_count + 1, sizeof *songs);
+    if (!songs)
+        return nullptr;
+    for (size_t i = 0; i < pack->track_count; ++i) {
+        const Pack_Track *track = &pack->tracks[i];
+        songs[i] = (S_PackSong){track->arena, track->path, track->gain, track->fade_ms};
+    }
+    out->songs = songs;
+    out->song_count = pack->track_count;
+    return songs;
+}
+
+/**
+ * Gives the sound events the cue owners and the music of every mounted additive pack.
  *
  * @return MOTECH_OK or MOTECH_ERR_NOMEM.
  */
@@ -1751,16 +1771,21 @@ static int register_pack_cues(void) {
     const size_t count = Pack_AdditiveCount();
     S_PackSource *sources = calloc(count + 1, sizeof *sources);
     S_PackOwner **owners = (S_PackOwner **)calloc(count + 1, sizeof *owners);
-    int status = sources && owners ? MOTECH_OK : MOTECH_ERR_NOMEM;
+    S_PackSong **songs = (S_PackSong **)calloc(count + 1, sizeof *songs);
+    int status = sources && owners && songs ? MOTECH_OK : MOTECH_ERR_NOMEM;
     for (size_t i = 0; status == MOTECH_OK && i < count; ++i) {
         owners[i] = pack_cue_owners(Pack_AdditiveAt(i), &sources[i]);
-        if (!owners[i])
+        songs[i] = pack_songs(Pack_AdditiveAt(i), &sources[i]);
+        if (!owners[i] || !songs[i])
             status = MOTECH_ERR_NOMEM;
     }
     if (status == MOTECH_OK)
         S_EventsPacks(sources, count);
     for (size_t i = 0; owners && i < count; ++i)
         free(owners[i]);
+    for (size_t i = 0; songs && i < count; ++i)
+        free(songs[i]);
+    free((void *)songs);
     free((void *)owners);
     free(sources);
     return status;

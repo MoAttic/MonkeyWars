@@ -24,7 +24,7 @@ static const char good[] = TABLE(REST, ROW("pickup", "cycle", "audio/fixture/a.w
                                        ROW("pickup", "cycle", "audio/fixture/c.wav"));
 
 static const S_PackOwner owners[] = {{S_OWNER_LEVEL, "yard", false}};
-static const S_PackSource fixture = {"fixture", owners, 1};
+static const S_PackSource fixture = {.id = "fixture", .owners = owners, .owner_count = 1};
 
 /** Holds every WAV but the one user names. */
 static bool has(void *user, const char *path)
@@ -91,9 +91,9 @@ static void check_refusals(void)
                               ROW("lift", "cycle", "audio/fixture/b.wav")),
                   &fixture, "two pick rules"));
     static const S_PackOwner two[] = {{S_OWNER_LEVEL, "yard", false}, {S_OWNER_CHARACTER, "scout", false}};
-    const S_PackSource more = {"fixture", two, 2};
+    const S_PackSource more = {.id = "fixture", .owners = two, .owner_count = 2};
     CHECK(refused(good, &more, "owner scout has no entry"));
-    const S_PackSource none = {"fixture", nullptr, 0};
+    const S_PackSource none = {.id = "fixture"};
     CHECK(refused(good, &none, "does not hold"));
 }
 
@@ -103,7 +103,7 @@ static void check_faults(void)
     char why[320];
     int fault = 0;
     S_PackOwner two[] = {{S_OWNER_LEVEL, "yard", false}, {S_OWNER_CHARACTER, "scout", false}};
-    const S_PackSource pack = {"fixture", two, 2};
+    const S_PackSource pack = {.id = "fixture", .owners = two, .owner_count = 2};
     static const char lost[] = TABLE(REST ",\"pickup\"", ROW("lift", "random", "audio/fixture/gone.wav"));
     static char gone[] = "audio/fixture/gone.wav";
     CHECK(S_PackCuesCheck("[]", 2, &pack, has, nullptr, why, sizeof why, &fault) == MOTECH_ERR_FORMAT && fault == -1);

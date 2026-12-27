@@ -33,6 +33,14 @@ typedef struct Pack_Arena {
     bool hidden;                    /* it did not load. No menu offers it, and it keeps its number */
 } Pack_Arena;
 
+/** One music track that an arena brings. A match on the arena plays one of its tracks, picked at random, in a loop. */
+typedef struct Pack_Track {
+    char arena[PACK_ID_BYTES]; /* the id of the arena */
+    char path[160];            /* the MIDI file, played on the instruments of data/<pack>/music.bin */
+    float gain;                /* 0 to 1 */
+    uint32_t fade_ms;          /* how long the song fades out when another one follows */
+} Pack_Track;
+
 /** How the bay of character select shows a character, beside its own crop. */
 typedef struct Pack_Preview {
     float yaw;       /* degrees, more turns the face to the right of the picture */
@@ -89,6 +97,8 @@ typedef struct Pack_Additive {
     char id[PACK_ID_BYTES], title[72];
     const Pack_Arena *arenas;
     size_t arena_count;
+    const Pack_Track *tracks; /* of all arenas, those of one arena in the order of pack.json */
+    size_t track_count;
     const Pack_Character *characters; /* each list stands in the order of its menu */
     size_t character_count;
     const Pack_Weapon *weapons;

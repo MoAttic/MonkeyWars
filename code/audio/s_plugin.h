@@ -146,6 +146,18 @@ bool S_VoiceActive(int voice);
 int S_MusicPlay(const char *midi_path, float gain, bool loop, uint32_t fade_ms);
 
 /**
+ * Starts streaming a MIDI music track of an additive pack on the instruments of that pack: the bank data/<pack>/music.bin
+ * with its samples audio/<pack>/music/<id>.wav, the id as eight hex digits. The bank is read once and kept until S_Close.
+ * @param pack The pack id.
+ * @param midi_path Virtual pack path to the MIDI sequence file.
+ * @param gain Linear playback gain multiplier.
+ * @param loop True to loop seamlessly at track end.
+ * @param fade_ms How long a song still playing fades out before this one starts, 0 to replace it at once.
+ * @return MOTECH_OK on success or a negative MoTechStatus error code.
+ */
+int S_PackMusicPlay(const char *pack, const char *midi_path, float gain, bool loop, uint32_t fade_ms);
+
+/**
  * Stops the currently active MIDI music stream.
  * @return MOTECH_OK on success or a negative MoTechStatus error code.
  */

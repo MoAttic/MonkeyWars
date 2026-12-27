@@ -145,6 +145,9 @@ static void test_filters(void) {
     check(!Sys_ScaleLinear(false, false), "a scaled target keeps hard pixels when not smooth");
     check(!Sys_ScaleLinear(true, true) && !Sys_ScaleLinear(true, false),
           "an equal size is copied as it is");
+    check(Sys_DrawFilter(false, R_FILTER_NEAREST, true) == R_FILTER_NEAREST, "a plain draw keeps its filter");
+    check(Sys_DrawFilter(true, R_FILTER_NEAREST, true) == R_FILTER_LINEAR, "a smooth composite is linear");
+    check(Sys_DrawFilter(true, R_FILTER_LINEAR, false) == R_FILTER_NEAREST, "a hard composite is nearest");
     Sys_SetWorldSmooth(false);
     check(!Sys_GetWorldSmooth(), "world smooth off is read back");
     Sys_SetWorldSmooth(true);

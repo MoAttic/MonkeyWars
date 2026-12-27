@@ -1794,14 +1794,11 @@ static bool gpu_draw(const R_CommandList *commands) {
                     ++frame_counts.pipeline_binds;
                     bound_pipeline = pipeline;
                 }
-                SDL_GPUTexture *texture = p_desc->composite ? world.color
-                                          : material->texture_index == R_TEXTURE_NONE
-                                              ? default_white
-                                              : resources.textures[material->texture_index];
-                const uint32_t shown_filter =
-                    !p_desc->composite ? sampler_filter
-                    : Sys_ScaleLinear(false, sys_world_smooth) ? (uint32_t)R_FILTER_LINEAR
-                                                               : (uint32_t)R_FILTER_NEAREST;
+                SDL_GPUTexture *own = material->texture_index == R_TEXTURE_NONE
+                                          ? default_white
+                                          : resources.textures[material->texture_index];
+                SDL_GPUTexture *texture = p_desc->composite ? world.color : own;
+                const uint32_t shown_filter = Sys_DrawFilter(p_desc->composite, sampler_filter, sys_world_smooth);
                 SDL_GPUSampler *sampler = samplers[state.sampler.wrap_u][state.sampler.wrap_v][shown_filter];
                 SDL_GPUTexture *normal = light_set && material->normal_map ? resources.textures[material->normal_map - 1u]
                                                                            : default_white;

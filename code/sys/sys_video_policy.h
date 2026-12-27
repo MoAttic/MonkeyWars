@@ -32,6 +32,14 @@ static inline uint32_t Sys_EffectiveTextureFilter(Sys_TextureFilter chosen, uint
  * they differ and the world is smooth. Off, a scaled target keeps its hard pixels. */
 static inline bool Sys_ScaleLinear(bool same_size, bool world_smooth) { return !same_size && world_smooth; }
 
+/* The sampler filter of one draw. The composite draw scales the world picture by the world filter, any other draw keeps
+ * its own. */
+static inline uint32_t Sys_DrawFilter(bool composite, uint32_t own_filter, bool world_smooth) {
+    if (!composite)
+        return own_filter;
+    return Sys_ScaleLinear(false, world_smooth) ? (uint32_t)R_FILTER_LINEAR : (uint32_t)R_FILTER_NEAREST;
+}
+
 /* The most pixels a render target holds: its RGBA8 bytes stay inside a 32 bit signed size, so the readback, the capture
  * and every size product hold on a 32 bit build. */
 enum { SYS_TARGET_PIXELS_MAX = 0x1FFFFFFF };

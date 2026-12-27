@@ -1002,12 +1002,10 @@ static bool draw_held(const R_CommandList *commands) {
                 memcpy(bound_uniforms, words, sizeof words);
                 have_uniforms = true;
             }
-            const GLuint texture = p_desc->composite ? world.color
-                                   : material->texture_index == R_TEXTURE_NONE ? white_texture
-                                                                               : textures[material->texture_index];
-            const uint32_t shown_filter = !p_desc->composite ? sampler_filter
-                                          : Sys_ScaleLinear(false, sys_world_smooth) ? (uint32_t)R_FILTER_LINEAR
-                                                                                     : (uint32_t)R_FILTER_NEAREST;
+            const GLuint own =
+                material->texture_index == R_TEXTURE_NONE ? white_texture : textures[material->texture_index];
+            const GLuint texture = p_desc->composite ? world.color : own;
+            const uint32_t shown_filter = Sys_DrawFilter(p_desc->composite, sampler_filter, sys_world_smooth);
             const GLuint sampler = samplers[state.sampler.wrap_u][state.sampler.wrap_v][shown_filter];
             if (texture != bound_texture) {
                 glActiveTexture(GL_TEXTURE0);

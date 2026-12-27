@@ -51,7 +51,11 @@ endmacro()
 function(rage_dep name repo pin)
     FetchContent_Declare(${name} GIT_REPOSITORY ${repo} GIT_TAG ${pin} ${ARGN})
     string(TOUPPER "${name}" upper)
-    if(DEFINED FETCHCONTENT_SOURCE_DIR_${upper} AND NOT "${FETCHCONTENT_SOURCE_DIR_${upper}}" STREQUAL "")
+    string(TOLOWER "${name}" lower)
+    # A source folder the caller names is the caller's. FetchContent stores the folder of an earlier configure in the cache,
+    # and that one is the view made below: it goes on, so each configure adds the same prefix maps and writes the same commands.
+    set(chosen "${FETCHCONTENT_SOURCE_DIR_${upper}}")
+    if(NOT chosen STREQUAL "" AND NOT chosen STREQUAL "${CMAKE_BINARY_DIR}/_deps/${lower}-src")
         return()
     endif()
     if(NOT RAGE_DEPS_DIR)

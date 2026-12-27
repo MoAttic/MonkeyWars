@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Determinism of the renderer's font, console, HUD and interpolation units. Every scenario runs in forked processes whose
-# heap and stack are filled with two different bytes, and the digests of those runs must agree. The linker routes malloc
-# and realloc through the test so the fill also reaches the allocations of the renderer library.
+# Determinism of the renderer's font, console, HUD and interpolation units. Every input runs in entries of its own whose
+# heap and stack are filled with two different bytes, and the suite's entry checks that their digests agree. The linker
+# routes malloc and realloc through the test so the fill also reaches the allocations of the renderer library.
 if(WIN32 OR APPLE)
     return()
 endif()
@@ -11,7 +11,23 @@ target_compile_options(test_renderer_determinism PRIVATE -idirafter "${PROJECT_S
 target_link_libraries(test_renderer_determinism PRIVATE rw_engine)
 target_link_options(test_renderer_determinism PRIVATE -Wl,--wrap=malloc -Wl,--wrap=realloc)
 rw_warnings(test_renderer_determinism)
+set(folder "${CMAKE_CURRENT_BINARY_DIR}/matrix")
+file(MAKE_DIRECTORY "${folder}")
 foreach(suite font console hud interp)
-    add_test(NAME renderer_determinism_${suite} COMMAND test_renderer_determinism ${suite})
-    set_tests_properties(renderer_determinism_${suite} PROPERTIES LABELS unit TIMEOUT 30)
+    set(name renderer_determinism_${suite})
+    set(keys ${suite})
+    if(suite STREQUAL "interp")
+        set(keys interp_eval interp_history)
+    endif()
+    foreach(key IN LISTS keys)
+        foreach(variant 0 1)
+            foreach(fill 0xA5 0x5A)
+                set(run renderer_determinism_${key}_${variant}_${fill})
+                add_test(NAME ${run} COMMAND test_renderer_determinism run ${key} ${variant} ${fill} "${folder}")
+                set_tests_properties(${run} PROPERTIES LABELS unit TIMEOUT 30 FIXTURES_SETUP ${name})
+            endforeach()
+        endforeach()
+    endforeach()
+    add_test(NAME ${name} COMMAND test_renderer_determinism check "${folder}" ${keys})
+    set_tests_properties(${name} PROPERTIES LABELS unit TIMEOUT 30 FIXTURES_REQUIRED ${name})
 endforeach()

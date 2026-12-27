@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The determinism matrix: each scenario runs in fresh processes poisoned with 0xA5 and with 0x5A.
  * The two digests of one input must be bit identical, and the digests of two inputs must differ. */
+#include "../test_fresh.h"
 #include "../test_text.h"
 #include "det.h"
 #include "renderer/r_font.h"
@@ -8,9 +9,8 @@
 #include "test_check.h"
 
 #include <malloc.h>
+#include <stdlib.h>
 #include <string.h>
-#include <sys/wait.h>
-#include <unistd.h>
 
 static unsigned char g_poison = 0xA5;
 
@@ -224,42 +224,37 @@ void Det_RememberRomGlyphs(int language, int width, int height) {
     }
 }
 
-/* One run of a scenario in a process of its own, so no static of the renderer carries over from
+/* The file of one run of the matrix. */
+static void run_path(char *path, size_t size, const char *folder, const char *key, int variant,
+                     unsigned char poison) {
+    Test_Text(path, size, "%s/%s.%d.%u", folder, key, variant, (unsigned)poison);
+}
+
+/* One run of a scenario. It is a CTest entry, so no static of the renderer carries over from
  * another run. */
-static uint64_t fresh_run(Det_Scenario scenario, int variant, unsigned char poison) {
-    int ends[2];
-    Test_Check(pipe(ends) == 0, "a pipe opens");
-    Test_Flush(NULL);
-    const pid_t child = fork();
-    Test_Check(child >= 0, "a child starts");
-    if (child == 0) {
-        (void)close(ends[0]);
-        g_poison = poison;
-        poison_stack();
-        Det_Digest digest = {UINT64_C(0xcbf29ce484222325)};
-        scenario(&digest, variant);
-        Test_Check(write(ends[1], &digest.hash, sizeof digest.hash) == (ssize_t)sizeof digest.hash,
-                   "digest sent");
-        exit(EXIT_SUCCESS);
-    }
-    (void)close(ends[1]);
+static void one_run(Det_Scenario scenario, int variant, unsigned char poison, const char *path) {
+    g_poison = poison;
+    poison_stack();
+    Det_Digest digest = {UINT64_C(0xcbf29ce484222325)};
+    scenario(&digest, variant);
+    Test_FreshWrite(path, &digest.hash, sizeof digest.hash);
+}
+
+static uint64_t run_digest(const char *folder, const char *key, int variant, unsigned char poison) {
+    char path[1024];
+    run_path(path, sizeof path, folder, key, variant, poison);
     uint64_t hash = 0;
-    const ssize_t got = read(ends[0], &hash, sizeof hash);
-    (void)close(ends[0]);
-    int status = 0;
-    Test_Check(waitpid(child, &status, 0) == child && WIFEXITED(status) && WEXITSTATUS(status) == 0,
-               "the scenario run ends cleanly");
-    Test_Check(got == (ssize_t)sizeof hash, "the digest arrives");
+    Test_FreshRead(path, &hash, sizeof hash);
     return hash;
 }
 
-static void matrix(const char *name, Det_Scenario scenario) {
+static void matrix(const char *folder, const char *key) {
     uint64_t hash[2];
     for (int variant = 0; variant < 2; ++variant) {
-        hash[variant] = fresh_run(scenario, variant, 0xA5);
-        Test_Check(fresh_run(scenario, variant, 0x5A) == hash[variant],
+        hash[variant] = run_digest(folder, key, variant, 0xA5);
+        Test_Check(run_digest(folder, key, variant, 0x5A) == hash[variant],
                    "poisoned runs agree bit for bit");
-        printf("%s variant %d: %016llx\n", name, variant, (unsigned long long)hash[variant]);
+        printf("%s variant %d: %016llx\n", key, variant, (unsigned long long)hash[variant]);
     }
     Test_Check(hash[0] != hash[1], "distinct inputs give distinct digests");
 }
@@ -283,18 +278,34 @@ static void poison_checks(void) {
 }
 
 int main(int argc, char **argv) {
-    Test_Check(argc == 2, "usage: test_renderer_determinism font|console|hud|interp");
+    static const struct {
+        const char *key;
+        Det_Scenario run;
+    } scenarios[] = {
+        {"font", Det_FontScenario},
+        {"console", Det_ConsoleScenario},
+        {"hud", Det_HudScenario},
+        {"interp_eval", Det_InterpEvalScenario},
+        {"interp_history", Det_InterpHistoryScenario},
+    };
+    Test_Check(argc > 3, "usage: run <key> <variant> <fill> <folder>, or check <folder> <key>...");
     poison_checks();
-    if (strcmp(argv[1], "font") == 0) {
-        matrix("font", Det_FontScenario);
-    } else if (strcmp(argv[1], "console") == 0) {
-        matrix("console", Det_ConsoleScenario);
-    } else if (strcmp(argv[1], "hud") == 0) {
-        matrix("hud", Det_HudScenario);
-    } else {
-        Test_Check(strcmp(argv[1], "interp") == 0, "the suite is known");
-        matrix("interp eval", Det_InterpEvalScenario);
-        matrix("interp history", Det_InterpHistoryScenario);
+    if (strcmp(argv[1], "check") == 0) {
+        for (int i = 3; i < argc; ++i)
+            matrix(argv[2], argv[i]);
+        return 0;
     }
-    return 0;
+    Test_Check(argc == 6 && strcmp(argv[1], "run") == 0, "a run names its input and its folder");
+    for (size_t i = 0; i < sizeof scenarios / sizeof scenarios[0]; ++i) {
+        if (strcmp(argv[2], scenarios[i].key) == 0) {
+            const int variant = (int)strtol(argv[3], NULL, 10);
+            const unsigned char poison = (unsigned char)strtoul(argv[4], NULL, 0);
+            char path[1024];
+            run_path(path, sizeof path, argv[5], argv[2], variant, poison);
+            one_run(scenarios[i].run, variant, poison, path);
+            return 0;
+        }
+    }
+    Test_Check(false, "the scenario is known");
+    return EXIT_FAILURE;
 }

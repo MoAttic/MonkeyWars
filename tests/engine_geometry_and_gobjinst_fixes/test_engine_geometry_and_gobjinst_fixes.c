@@ -188,10 +188,10 @@ void R_ModelElevated(bool on) {
     s_elevated = on;
 }
 
-static void counting_draw(LevelActor *actor, struct Dest *behavior, void *context) {
+static void counting_draw(LevelActor *actor, struct Dest *behavior, struct ActorRenderSettings *settings) {
     (void)actor;
     (void)behavior;
-    (void)context;
+    (void)settings;
     ++s_drawn;
     s_marked_draws += s_elevated ? 1 : 0;
 }
@@ -209,7 +209,7 @@ static void draw_above_view(u16 type, f32 height) {
     actor.flags = 0x42200; /* in play, shown, and posed already */
     actor.bounds.min.y = height;
     actor.bounds.max.y = height + 25.0f;
-    actor.behavior.draw = (__typeof__(actor.behavior.draw))counting_draw;
+    actor.behavior.draw = counting_draw;
     s_drawn = 0;
     s_marked_draws = 0;
     Gobjinst_DrawVisibleCachedActor(&actor, &camera);

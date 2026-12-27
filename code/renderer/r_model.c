@@ -3038,7 +3038,8 @@ static int draw_placed(const Model *model, uint32_t part, const Placement *at, c
                            .moves = moves,
                            .known = kept ? &kept->known : nullptr};
     if (linear) {
-        const Pack_LightPiece *piece = baked_piece(model, state);
+        /* A self lit surface takes nothing from the bake and its colour is its light, so no place in the images goes there. */
+        const Pack_LightPiece *piece = mix_shaded(state->mix) ? baked_piece(model, state) : nullptr;
         if (!piece)
             args.body_light = body_light_of(vertices, p->vertex_count, body);
         if (piece ? !corners_split(p, piece, &args) : !args.body_light)

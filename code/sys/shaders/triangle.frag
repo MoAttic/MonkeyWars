@@ -589,20 +589,27 @@ void main() {
     /* The tile shift scales the coordinate before wrap, mirror and clamp, which the sampler applies. */
     vec2 uv = vertex_uv * material.extra.zw;
     vec4 tex = material.combiner.y > 0.5 ? filter3point(uv) : texture(color_texture, uv);
+    vec4 shade = vertex_color;
+#if RW_HAS_LIGHTS
+    /* A baked wall keeps its place in the images in the red and green of its vertex colour. That place is no shade: the bake
+     * is its light, so every combiner reads a white shade. Or a colour mixed by program, as a liquid's, loses a channel by
+     * where it happens to lie in the images. */
+    if (material.level.x > 0.5 && material.level.w < 1.5) shade.rgb = vec3(1.0);
+#endif
     vec4 shaded;
     if (material.combiner.x < 0.5) {
-        shaded = tex * vertex_color;
+        shaded = tex * shade;
     } else if (material.combiner.x < 1.5) {
-        shaded = vertex_color;
+        shaded = shade;
     } else if (material.combiner.x < 2.5) {
-        shaded = vec4(tex.rgb, tex.a * vertex_color.a);
+        shaded = vec4(tex.rgb, tex.a * shade.a);
     } else if (material.combiner.x < 3.5) {
-        shaded = vec4(mix(vertex_color.rgb, tex.rgb, tex.a), vertex_color.a);
+        shaded = vec4(mix(shade.rgb, tex.rgb, tex.a), shade.a);
     } else {
 #if RW_HAS_PROGRAM
-        shaded = combine_modes(tex, vertex_color);
+        shaded = combine_modes(tex, shade);
 #else
-        shaded = tex * vertex_color;
+        shaded = tex * shade;
 #endif
     }
     shaded.rgb = mix(shaded.rgb, material.tint.rgb, material.tint.a);

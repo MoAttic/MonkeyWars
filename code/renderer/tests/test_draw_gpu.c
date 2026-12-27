@@ -128,6 +128,7 @@ static struct {
     bool casts; /* the first pass is the body that the shadow tiles name */
     bool pickup;
     bool body;
+    bool baked; /* the lit passes are walls of the bake */
     const R_BodyLight *around;
 } rig_marks;
 
@@ -162,6 +163,7 @@ static unsigned char *render(R_Build *build, const R_Draw *const *draws, size_t 
         list.passes[i].pickup = list.passes[i].lit && rig_marks.pickup;
         list.passes[i].body = list.passes[i].lit && rig_marks.body;
         list.passes[i].body_light = rig_marks.around;
+        list.passes[i].baked = list.passes[i].lit && rig_marks.baked;
     }
     for (size_t i = 0; ok && own_marks.row && i < list.pass_count; ++i) {
         R_Pass *pass = &list.passes[i];
@@ -818,6 +820,45 @@ int main(int argc, char **argv) {
     if (pixels) {
         expect_pixel(pixels, w, 64, 128, 92, 51, 51, 3, "the weapon under the rig keeps half its baked hue and takes most of the light");
         expect_pixel(pixels, w, 190, 128, 225, 72, 72, 3, "the world under the rig keeps its whole baked hue");
+        free(pixels);
+    }
+    /* A baked wall holds its place in the images where another surface holds its shade. A colour that a combiner mixes by
+     * program, as a liquid's, reads the shade, and must not take that place for it: under a full bake the orange paint of
+     * (153, 102, 51) shows as it is, wherever the two quads lie in the images. */
+    R_MaterialSpec liquid_def = white_def;
+    liquid_def.state.combiner_mode = R_COMBINER_GUEST;
+    liquid_def.state.two_cycle = true;
+    const float paint[4] = {0.6f, 0.4f, 0.2f, 1.0f};
+    memcpy(liquid_def.state.prim_color, paint, sizeof paint);
+    memset(liquid_def.state.env_color, 0, sizeof liquid_def.state.env_color);
+    static const uint32_t cycles[2][2][4] = {
+        {{R_CI_PRIM, R_CI_ENV, R_CI_TEXEL, R_CI_ENV}, {R_CI_ZERO, R_CI_ZERO, R_CI_ZERO, R_CI_ONE}},
+        {{R_CI_COMBINED, R_CI_ZERO, R_CI_SHADE, R_CI_ZERO}, {R_CI_ZERO, R_CI_ZERO, R_CI_ZERO, R_CI_ONE}}};
+    for (uint32_t cycle = 0; cycle < 2; ++cycle)
+        for (uint32_t channel = 0; channel < 2; ++channel)
+            memcpy(&liquid_def.state.combine[R_COMBINE_SLOT(cycle, channel, 0)], cycles[cycle][channel],
+                   sizeof cycles[cycle][channel]);
+    const uint8_t full[4] = {255, 255, 255, 255};
+    const R_TextureHandle bake_image = R_RegisterTexture(1, 1, full);
+    const R_MaterialHandle liquid = R_RegisterMaterial(&liquid_def);
+    check(bake_image != R_TEXTURE_NONE && liquid != R_MATERIAL_NONE, "register a liquid and a full bake");
+    const float first_place[4] = {0.9f, 0.1f, 0.3f, 1.0f}, second_place[4] = {0.2f, 0.8f, 0.5f, 1.0f};
+    make_quad(&dark_weapon, -0.9f, -0.5f, -0.1f, 0.5f, 0.0f, first_place);
+    make_quad(&dark_world, 0.1f, -0.5f, 0.9f, 0.5f, 0.0f, second_place);
+    lit_draw.material = plain_draw.material = liquid;
+    lit_draw.weapon_pass = false;
+    const R_LightSet baked_room = {.camera = {-49.6f, 0.0f, 300.0f}, .rig_ceiling = 1.0f, .rig_fog_near = 100000.0f,
+                                   .rig_fog_far = 200000.0f, .rig_on = true, .linear = true, .exposure = 1.0f,
+                                   .bake_scale = 1.0f, .bake_light = bake_image, .bake_visibility = bake_image};
+    R_BuildSetLights(&build, &baked_room);
+    rig_marks.on = rig_marks.baked = true;
+    rig_marks.self_lit = false;
+    check(motech_text_format(path, sizeof(path), "%s-baked-liquid.ppm", argv[1]) == MOTECH_OK, "the frame path fits");
+    pixels = render(&build, lit_pair, 2, R_TEXFILTER_HARDWARE, path, &w, &h);
+    rig_marks.on = rig_marks.baked = false;
+    if (pixels) {
+        expect_pixel(pixels, w, 64, 128, 153, 102, 51, 3, "a baked liquid keeps every channel of its colour");
+        expect_pixel(pixels, w, 190, 128, 153, 102, 51, 3, "wherever it lies in the baked images");
         free(pixels);
     }
     R_BuildSetLights(&build, NULL);

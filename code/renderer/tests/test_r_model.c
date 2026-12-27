@@ -703,6 +703,18 @@ static void test_level_light(void) {
                "the wall is one baked draw");
     R_FramePacketFree(&packet);
 
+    /* A self lit part of the same piece takes no light of the bake. Its colour is its light and holds no place in the images. */
+    wall.mix = R_MIX_TEXEL;
+    frame_open();
+    Test_Check(R_ViewSet(BOT, folded, identity) == MOTECH_OK, "a view of the glowing wall");
+    Test_Check(R_ModelDraw(model, 0, bones, 2, &wall) == MOTECH_OK, "a self lit part of a baked wall");
+    frame_close(&packet);
+    Test_Check(packet.list.pass_count == 1 && packet.list.passes[0].self_lit && !packet.list.passes[0].baked &&
+                   packet.list.passes[0].body_light && near(packet.list.passes[0].mesh.vertices[0].color[0], 1.0f) &&
+                   near(packet.list.passes[0].mesh.vertices[0].color[1], 1.0f),
+               "the self lit part keeps its own colour");
+    R_FramePacketFree(&packet);
+
     /* The bay of a paused match stands in front of the lit level and keeps the light of the menu. */
     R_ModelState bay = plain_state(0);
     bay.preview = true;

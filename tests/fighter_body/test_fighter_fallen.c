@@ -234,11 +234,26 @@ void Geometry_DrawFallenParts(void **resource, const struct Shared_PlayerSetting
     s_hips[s_drawn++] = motech_vec3(m[12] / 100, m[13] / 100, m[14] / 100);
 }
 
+/* The contact shadows the last pass asked for. */
+static int s_shaded;
+void ContactShadow_Add(CVector3 base, void *floor, bool resting, f32 radius) {
+    (void)floor, (void)resting;
+    Test_Check(isfinite(base.x) && isfinite(base.y) && isfinite(base.z) && radius > 0,
+               "a body casts where it lies");
+    s_shaded++;
+}
+void *Scene_FindFloorPolygon(struct Shared_World *world, struct CVector3_t *position) {
+    (void)world, (void)position;
+    return NULL;
+}
+
 static int draw(void) {
     static GameplayCamera view;
     s_drawn = 0;
     s_part_draws = 0;
+    s_shaded = 0;
     Fighter_DrawFallen(&view);
+    Test_Check(s_shaded == s_drawn, "every body drawn casts one contact shadow");
     return s_drawn;
 }
 

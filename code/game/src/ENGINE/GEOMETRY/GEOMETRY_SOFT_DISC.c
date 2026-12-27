@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module A round patch on the ground that fades from its middle to nothing, for the floor of a menu item.
+ * @module A round patch on the ground that fades from its middle to nothing, for the floor of a menu
+ * item and under a body of a level.
  */
 #include <math.h>
 #include <stdint.h>
@@ -27,7 +28,7 @@ static void disc_fill(void) {
         }
 }
 
-void Geometry_DrawSoftDisc(const void *matrix, const uint8_t color[4]) {
+void Geometry_DrawSoftDisc(const void *matrix, const uint8_t color[4], bool depth_tested) {
     /* x, y, z, flag, s and t in s10.5, then the colour of the vertex as two halves. */
     static const int16_t corners[4][8] = {{-1, 0, 1, 0, 0, 0, -1, -1},
                                           {1, 0, 1, 0, DISC_SIDE * 32, 0, -1, -1},
@@ -42,7 +43,7 @@ void Geometry_DrawSoftDisc(const void *matrix, const uint8_t color[4]) {
     Effect_SetMix(R_MIX_DUOTONE);
     Effect_SetPrim(color[0], color[1], color[2], color[3]);
     Effect_SetEnv(color[0], color[1], color[2], color[3]);
-    Effect_SetZbuffer(false);
+    Effect_SetZbuffer(depth_tested);
     Effect_SetModelview(matrix);
     Effect_Check(Effect_DrawQuad(corners));
 }

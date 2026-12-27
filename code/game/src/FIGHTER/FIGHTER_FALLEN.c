@@ -34,6 +34,7 @@
 #include "PORT/GAME_OPTIONS.H"
 #include "RENDER/GEOMETRY_DRAWPARTS.H"
 #include "RENDER/GEOMETRY_MODEL.H"
+#include "WORLD/CONTACT_SHADOW.H"
 #include "fighter/fighter_force.h"
 #include "fighter/gib_split.h"
 #include "fighter/gore.h"
@@ -1091,6 +1092,16 @@ static void draw_gibbed(GameplayCamera *view, Gibbed *gibbed) {
     }
 }
 
+/* The contact shadow of a body, round the middle of its joints and at the lowest of them. */
+static void shade_fallen(const Fallen *fallen) {
+    const Box box = fallen->bounds;
+    CVector3 base = {0.5f * (box.min.x + box.max.x), box.min.y + CULL_UNITS,
+                     0.5f * (box.min.z + box.max.z)};
+    const float half = 0.5f * fmaxf(box.max.x - box.min.x, box.max.z - box.min.z);
+    void *const floor = Scene_FindFloorPolygon(&g_world, &base);
+    ContactShadow_Add(base, floor, fallen->still, half - 0.5f * CULL_UNITS);
+}
+
 void Fighter_DrawFallen(GameplayCamera *view) {
     for (size_t i = 0; i < s_count; ++i) {
         Fallen *fallen = s_fallen[i];
@@ -1102,6 +1113,7 @@ void Fighter_DrawFallen(GameplayCamera *view) {
         Geometry_DrawFallenParts((void **)&fallen->node, &fallen->record, fallen->records, &fallen->lighting,
                                  fallen->variation);
         Geometry_PoseOwner(NULL);
+        shade_fallen(fallen);
     }
     for (size_t slot = 0; slot < FIGURES; ++slot) {
         if (s_gibbed[slot] != NULL)

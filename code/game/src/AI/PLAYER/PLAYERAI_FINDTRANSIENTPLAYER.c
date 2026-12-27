@@ -2,6 +2,7 @@
 #include "COMMON/GAMEPLAY_SETTINGS.H"
 #include "PORT/HUMAN_SEAT.H"
 #include "PORT/FIGHTER_FALLEN.H"
+#include "WORLD/CONTACT_SHADOW.H"
 #include "COMMON/OBJRECV5.H"
 #include <stddef.h>
 #include "abi.h"
@@ -405,6 +406,18 @@ void Playerai_UpdatePlayerRenderResources(void *pool, void *world) {
     }
 }
 
+extern s32 InstHdr_GetActorMotionState(void *levelActor);
+extern f32 InstHdr_GetActorShadowRadius(LevelActor *actor);
+
+/** The contact shadow of a player whose live body is drawn. */
+static void shade_player(SharedPlayer *player) {
+    LevelActor *const actor = (LevelActor *)player;
+    if ((actor->flags & 0x42000) != 0x42000 || Fighter_HasFallen(player))
+        return;
+    ContactShadow_Add(actor->position0, actor->model, InstHdr_GetActorMotionState(actor) != 0,
+                      InstHdr_GetActorShadowRadius(actor));
+}
+
 void Playerai_DrawPlayersForView(void *world, void *view) {
     CPlayerPool *object;
     GameplayCamera *argument;
@@ -427,6 +440,7 @@ void Playerai_DrawPlayersForView(void *world, void *view) {
                 argument->bobSuppressed == 1 ||
                 Cinema_IsSequenceFlagTwoSet() != 0) {
                 Player_DrawPlayerModel(cur, view);
+                shade_player(cur);
             }
             cur = ((SharedPlayer *)(cur->next));
 #line 435

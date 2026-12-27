@@ -71,8 +71,9 @@ void Geometry_PreviewOwner(const void *owner);
  * Draws a round patch on the plane y = 0 of a matrix that fades from its middle to nothing before its rim.
  * @param matrix Packed matrix record. It is read at once. The patch has a radius of 1 before it.
  * @param color Red, green, blue and alpha of the middle.
+ * @param depth_tested True for a patch in a level, which what stands before it hides.
  */
-void Geometry_DrawSoftDisc(const void *matrix, const uint8_t color[4]);
+void Geometry_DrawSoftDisc(const void *matrix, const uint8_t color[4], bool depth_tested);
 
 /**
  * Measures the model queued last, in its own space.

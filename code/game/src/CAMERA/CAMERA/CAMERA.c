@@ -83,6 +83,7 @@
 #include "GAMEFLOW/GAMEFLOW.H"
 #include "ONSCRN/ONSCRN.H"
 #include "PORT/SHOWCASE.H"
+#include "WORLD/CONTACT_SHADOW.H"
 
 /* 80233920.CPP */
 extern void Graphu64_SubtractVectors(CVector3 *, CVector3 *, CVector3 *);
@@ -1546,6 +1547,7 @@ void Camera_DrawWorldViewLayers(char *view, char *world) {
         DrawVisibleEffects(&((Shared_World *)world)->system11778, view);
     }
     Scene_DrawTransparentObjects(world, view);
+    ContactShadow_Flush();
     Playerai_DrawPlayerModelsForView((void *)g_gameSession.menu, view);
     Sky_DrawDepthSortedSceneEffects((char *)&((GameplayCamera *)view)->sceneEffects, view);
     const GameplayCamera *particleCamera = (const GameplayCamera *)view;

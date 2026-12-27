@@ -58,8 +58,8 @@ s32 Graphu64_LimitVectorLength(void *vector, f32 longest) {
     (void)longest;
     return 0;
 }
-void Geometry_DrawSoftDisc(const void *matrix, const uint8_t color[4]) {
-    (void)matrix;
+void Geometry_DrawSoftDisc(const void *matrix, const uint8_t color[4], bool depth_tested) {
+    (void)matrix, (void)depth_tested;
     memcpy(s_color, color, sizeof s_color);
     ++s_masks;
 }

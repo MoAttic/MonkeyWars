@@ -45,7 +45,7 @@ static void draw_disc(CVector3 centre, f32 radius, const u8 color[4]) {
     ScaleMatrixLocal(matrix, radius, 1.0f, radius);
     TranslateMatrix(matrix, centre.x, centre.y, centre.z);
     Graphu64_ConvertMatrixToFixed(matrix, record);
-    Geometry_DrawSoftDisc(record, color);
+    Geometry_DrawSoftDisc(record, color, false);
 }
 
 void Item_DrawShadow(CVector3 ground, f32 radius, f32 height) {

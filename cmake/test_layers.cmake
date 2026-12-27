@@ -63,7 +63,7 @@ rage_test_layer(slice packaging/native/tests pack_world pack_export_rom)
 rage_test_layer(slice code/assets/tests assets_test_particle_sounds_rom assets_test_model_events_rom)
 rage_test_layer(slice code/audio/tests
     # Seconds of sound through the SDL disk and dummy devices, in device time.
-    s_test_out s_test_music
+    s_test_out s_test_out_hole_128 s_test_out_hole_441 s_test_out_hole_512 s_test_out_hole_1024 s_test_music
     # The options table reopens a real SDL dummy stream over and over, and each close waits out a device buffer.
     s_test_options)
 # The asset test loads the UI art from disk and composites tall rocks and huge pictures.

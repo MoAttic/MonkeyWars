@@ -103,10 +103,8 @@ static void check_no_hole(const char *block) {
     (void)SDL_RemovePath(path);
 }
 
-/** The device block sizes the disk driver is run with, each in its own process since SDL holds one driver at a time. */
-static const char *const BLOCKS[] = {"128", "441", "512", "1024"};
-enum { BLOCK_COUNT = sizeof BLOCKS / sizeof BLOCKS[0] };
-
+/* A block size as the argument runs the disk driver with it. SDL holds one driver at a time, so each size is a CTest
+ * entry of its own. */
 int main(int argc, char **argv) {
 #ifdef __linux__
     /* an unpaced driver still sleeps 0 ms a block, which Linux rounds up by the timer slack, 50 us unless set: the device
@@ -116,12 +114,6 @@ int main(int argc, char **argv) {
     if (argc == 2) {
         check_no_hole(argv[1]);
         _Exit(0); /* the device still plays: nothing is torn down under its thread */
-    }
-    SDL_Process *runs[BLOCK_COUNT];
-    for (size_t i = 0; i < BLOCK_COUNT; ++i) {
-        const char *const args[] = {argv[0], BLOCKS[i], nullptr};
-        runs[i] = SDL_CreateProcess(args, false);
-        check(runs[i], "a disk run starts");
     }
     SDL_Semaphore *passed = SDL_CreateSemaphore(0);
     check(passed, "the test has its semaphore");
@@ -211,11 +203,5 @@ int main(int argc, char **argv) {
           "the stream opens again after the refusals");
     S_OutSdlClose(device);
     SDL_DestroySemaphore(passed);
-
-    for (size_t i = 0; i < BLOCK_COUNT; ++i) {
-        int code = -1;
-        check(SDL_WaitProcess(runs[i], true, &code) && code == 0, "every disk run finds no hole");
-        SDL_DestroyProcess(runs[i]);
-    }
     return 0;
 }

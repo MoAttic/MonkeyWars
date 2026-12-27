@@ -8,12 +8,26 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "input/in_pak.h"
 #include "motech/status.h"
 #include "ui/ui_screen.h"
 
 static PakBootResult results[PAK_BOOT_PORTS];
 static int port_now;
 static int ticks_on_port;
+
+PakBootResult PakBoot_Look(int port)
+{
+    switch (IN_PakCheck(port)) {
+    case IN_PAK_READY:
+        return PAK_BOOT_READY;
+    case IN_PAK_UNUSABLE:
+        return PAK_BOOT_UNUSABLE;
+    case IN_PAK_ABSENT:
+        break;
+    }
+    return PAK_BOOT_ABSENT;
+}
 
 void PakBoot_Begin(void)
 {
@@ -77,14 +91,16 @@ static const char *boot_text(void *state, const char *key)
     const char *digits = key + sizeof line_prefix - 1;
     char *end = nullptr;
     const long number = strtol(digits, &end, 10);
-    if (end == digits || *end || number < 0 || number >= PAK_BOOT_PORTS)
+    const bool is_number = end != digits && *end == '\0';
+    const bool is_slot = number >= 0 && number < PAK_BOOT_PORTS;
+    if (!is_number || !is_slot)
         return nullptr;
     const int slot = (int)number;
     static const char *const words[] = {"CHECKING", "PAK READY", "NO PAK", "PAK CANNOT BE USED"};
     const PakBootResult result = results[slot];
-    snprintf(lines[slot], sizeof lines[slot], "PLAYER %d  %s", slot + 1,
-                   result == PAK_BOOT_PENDING && slot != port_now ? "WAITING" : words[result]);
-    return lines[slot];
+    const char *word = result == PAK_BOOT_PENDING && slot != port_now ? "WAITING" : words[result];
+    const int length = snprintf(lines[slot], sizeof lines[slot], "PLAYER %d  %s", slot + 1, word);
+    return length > 0 && length < (int)sizeof lines[slot] ? lines[slot] : nullptr;
 }
 
 /**

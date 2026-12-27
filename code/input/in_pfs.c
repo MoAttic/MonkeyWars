@@ -115,33 +115,6 @@ static int32_t commit(int player, uint8_t *image, uint32_t offset, uint32_t leng
 }
 
 /**
- * Finds the first id block whose checksums hold.
- * @param image The card image.
- * @return The offset of the block, or -1.
- */
-static int id_block(const uint8_t *image)
-{
-    static const unsigned at[4] = {0x20, 0x60, 0x80, 0xC0};
-    for (int i = 0; i < 4; i++)
-        if (IN_CpakIdOk(image + at[i]))
-            return (int)at[i];
-    return -1;
-}
-
-/**
- * Tests an index table. It is trusted only when its checksum holds.
- * @param table The 256 byte table.
- * @return Nonzero when the checksum holds.
- */
-static int index_ok(const uint8_t *table)
-{
-    uint8_t sum = 0;
-    for (size_t i = IN_CPAK_FIRST_DATA_PAGE; i < IN_CPAK_PAGES; i++)
-        sum = (uint8_t)(sum + table[i * 2 + 1]);
-    return table[0] == 0 && table[1] == sum;
-}
-
-/**
  * Tests whether a card answers in the slot.
  * @param player Zero based player.
  * @return 0 when a card answers, PFS_ERR_NOPACK when not.
@@ -159,16 +132,17 @@ int32_t IN_PfsStatus(int player)
  */
 int32_t IN_PfsInit(int player)
 {
-    if (player >= 0 && player < IN_PLAYERS)
-        initialized[player] = false;
+    if (player < 0 || player >= IN_PLAYERS)
+        return PFS_ERR_NOPACK;
+    initialized[player] = false;
     const int32_t status = IN_PfsStatus(player);
     if (status)
         return status;
     uint8_t *image = IN_PakImage(player);
-    if (id_block(image) < 0)
+    if (IN_CpakIdFind(image) < 0)
         return PFS_ERR_ID_FATAL;
-    if (!index_ok(INDEX(image))) {
-        if (!index_ok(INDEX(image) + IN_CPAK_PAGE))
+    if (!IN_CpakIndexOk(INDEX(image))) {
+        if (!IN_CpakIndexOk(INDEX(image) + IN_CPAK_PAGE))
             return PFS_ERR_INCONSISTENT;
         memcpy(INDEX(image), INDEX(image) + IN_CPAK_PAGE, IN_CPAK_PAGE); /* repair from the copy */
         if (commit(player, image, 0, 0) != 0)
@@ -276,8 +250,9 @@ static int find_note(const uint8_t *image, uint16_t company, uint32_t game, cons
         memcpy(e, ext, 4);
     for (size_t i = 0; i < IN_CPAK_NOTES; i++) {
         const uint8_t *note = NOTE(image, i);
-        if (note_used(note) && get16(note + 4) == company && get32(note) == game && !memcmp(note + 0x10, n, 16) &&
-            !memcmp(note + 0xC, e, 4))
+        const bool same_game = get16(note + 4) == company && get32(note) == game;
+        const bool same_name = !memcmp(note + 0x10, n, 16) && !memcmp(note + 0xC, e, 4);
+        if (note_used(note) && same_game && same_name)
             return (int)i;
     }
     return -1;
@@ -468,7 +443,7 @@ int32_t IN_PfsCheckId(int player)
     const int32_t status = IN_PfsStatus(player);
     if (status)
         return status;
-    return id_block(IN_PakImage(player)) < 0 ? PFS_ERR_ID_FATAL : 0;
+    return IN_CpakIdFind(IN_PakImage(player)) < 0 ? PFS_ERR_ID_FATAL : 0;
 }
 
 /**

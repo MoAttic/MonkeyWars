@@ -25,11 +25,18 @@ typedef enum PakBootResult {
     PAK_BOOT_PENDING = 0, /* not visited yet */
     PAK_BOOT_READY,       /* a Controller Pak that reads */
     PAK_BOOT_ABSENT,      /* no Controller Pak */
-    PAK_BOOT_UNUSABLE     /* a Controller Pak that is damaged or full */
+    PAK_BOOT_UNUSABLE     /* a folder, a file that is no Controller Pak, or a damaged one */
 } PakBootResult;
 
 /** Looks at one slot, the real probe of the controller and its pak, and says what it found. */
 typedef PakBootResult (*PakBootProbeFn)(int port);
+
+/**
+ * Looks at the Controller Pak of a slot by the one check the Controller Pak pages use too.
+ * @param port Zero based slot.
+ * @return What the slot holds, never PAK_BOOT_PENDING.
+ */
+PakBootResult PakBoot_Look(int port);
 
 /** Starts a probe: every slot pending, the first slot next. */
 void PakBoot_Begin(void);

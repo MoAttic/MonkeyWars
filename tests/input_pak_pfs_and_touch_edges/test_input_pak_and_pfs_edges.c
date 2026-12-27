@@ -39,7 +39,7 @@ static int load(const void *bytes, size_t size) {
  * @return The PFS status.
  */
 static int32_t mount(const uint8_t *image) {
-    TEST_CHECK(load(image, IN_CPAK_BYTES) == MOTECH_OK);
+    TEST_CHECK(load(image, IN_CPAK_BYTES) == (IN_CpakOk(image) ? MOTECH_OK : MOTECH_ERR_NOT_FOUND));
     return IN_PfsInit(0);
 }
 
@@ -97,7 +97,7 @@ static void wrong_sizes_are_refused(void) {
  */
 static void broken_blocks_are_named(void) {
     static uint8_t image[IN_CPAK_BYTES];
-    TEST_CHECK(load(image, sizeof image) == MOTECH_OK);
+    TEST_CHECK(load(image, sizeof image) == MOTECH_ERR_NOT_FOUND);
     TEST_CHECK(IN_PfsStatus(0) == 0 && IN_PfsCheckId(0) == PFS_ERR_ID_FATAL &&
                IN_PfsInit(0) == PFS_ERR_ID_FATAL);
     TEST_CHECK(!IN_CpakIdOk(nullptr) && !IN_CpakIdOk(image));

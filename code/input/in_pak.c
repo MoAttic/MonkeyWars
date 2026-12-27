@@ -42,7 +42,9 @@ static const MoTechFs *fs;
  */
 int IN_PakInit(MoTechCvarRegistry *registry, const MoTechFs *seam)
 {
-    if (!registry || !seam || !seam->kind || !seam->read || !seam->write)
+    if (!registry || !seam)
+        return MOTECH_ERR_INVALID;
+    if (!seam->kind || !seam->read || !seam->write)
         return MOTECH_ERR_INVALID;
     fs = seam;
     for (int player = 0; player < IN_PLAYERS; ++player) {
@@ -95,7 +97,12 @@ static int save_slot(PakSlot *slot)
  */
 static void load_slot(PakSlot *slot)
 {
-    if (fs->kind(fs->self, slot->path) == MOTECH_FS_MISSING) {
+    const MoTechFsKind kind = fs->kind(fs->self, slot->path);
+    if (kind == MOTECH_FS_DIR) {
+        IN_Log(MOTECH_LOG_ERROR, "the Controller Pak %s is a folder, the slot stays empty", slot->path);
+        return;
+    }
+    if (kind == MOTECH_FS_MISSING) {
         IN_CpakFormat(slot->ram);
         slot->ok = save_slot(slot) == MOTECH_OK;
         if (!slot->ok)
@@ -158,7 +165,22 @@ static PakSlot *slot_of(int player)
 }
 
 /**
- * Tests for a card.
+ * Tells what the slot of a player holds.
+ * @param player Zero based player.
+ * @return The health of the slot, IN_PAK_ABSENT for a player out of range.
+ */
+IN_PakHealth IN_PakCheck(int player)
+{
+    const PakSlot *slot = slot_of(player);
+    if (slot)
+        return IN_CpakOk(slot->ram) ? IN_PAK_READY : IN_PAK_UNUSABLE;
+    if (player < 0 || player >= IN_PLAYERS || !fs)
+        return IN_PAK_ABSENT;
+    return slots[player].path[0] || slots[player].refused ? IN_PAK_UNUSABLE : IN_PAK_ABSENT;
+}
+
+/**
+ * Tests for a card image.
  * @param player Zero based player.
  * @return True when the slot holds a loaded card. The card loads on first use.
  */
@@ -245,7 +267,7 @@ int IN_PakReload(int player)
     slot->dirty = false;
     slot->quiet = 0;
     slot->path[0] = '\0';
-    return slot_of(player) ? MOTECH_OK : MOTECH_ERR_NOT_FOUND;
+    return IN_PakCheck(player) == IN_PAK_READY ? MOTECH_OK : MOTECH_ERR_NOT_FOUND;
 }
 
 /**

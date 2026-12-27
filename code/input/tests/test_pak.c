@@ -153,6 +153,58 @@ static void live_reload_replaces_in_place(void)
     TEST_CHECK(IN_PakReload(-1) == MOTECH_ERR_INVALID);
 }
 
+static MoTechFs folder_fs;
+static const MoTechFs *file_fs;
+static int folder_reads;
+
+/** Names one path a folder, over the memory file system, which holds none. */
+static MoTechFsKind kind_with_folder(void *self, const char *path)
+{
+    return !strcmp(path, "folder") ? MOTECH_FS_DIR : file_fs->kind(self, path);
+}
+
+/** Counts the reads of the folder and passes every other one on. */
+static int read_with_folder(void *self, const char *path, size_t max, void **data, size_t *size)
+{
+    folder_reads += !strcmp(path, "folder");
+    return file_fs->read(self, path, max, data, size);
+}
+
+/**
+ * One check tells an empty slot, a sound card, and a folder or a file that is no card apart. A folder is never read or written.
+ */
+static void health_names_what_a_slot_holds(void)
+{
+    static uint8_t image[IN_CPAK_BYTES];
+    uint8_t block[32];
+    MoTechCvarRegistry *cvars = motech_engine_cvars(InTest_Engine());
+    file_fs = motech_engine_fs(InTest_Engine());
+    folder_fs = *file_fs;
+    folder_fs.kind = kind_with_folder;
+    folder_fs.read = read_with_folder;
+    TEST_CHECK(IN_PakInit(cvars, &folder_fs) == MOTECH_OK);
+    set_card(0, "folder");
+    TEST_CHECK(IN_PakCheck(0) == IN_PAK_UNUSABLE && !IN_PakPresent(0) && IN_PakReload(0) == MOTECH_ERR_NOT_FOUND);
+    TEST_CHECK(IN_PakRead(0, 0, block) == MOTECH_ERR_NOT_FOUND && folder_reads == 0 && !InTest_File("folder", &(size_t){0}));
+    set_card(0, "");
+    TEST_CHECK(IN_PakCheck(0) == IN_PAK_ABSENT && IN_PakCheck(-1) == IN_PAK_ABSENT && IN_PakCheck(4) == IN_PAK_ABSENT);
+
+    /* One id block and one index table are enough. A card that lost every one of either kind is there but not usable. */
+    IN_CpakFormat(image);
+    memset(image + 0x20, 0, 32);
+    image[IN_CPAK_PAGE + 1] ^= 1u;
+    TEST_CHECK(IN_CpakOk(image) && IN_CpakIdFind(image) == 0x60);
+    image[2 * IN_CPAK_PAGE + 1] ^= 1u;
+    TEST_CHECK(!IN_CpakOk(image) && !IN_CpakOk(nullptr) && !IN_CpakIndexOk(nullptr) && IN_CpakIdFind(nullptr) == -1);
+    TEST_CHECK(file_fs->write(file_fs->self, "hot.mpk", image, sizeof image) == MOTECH_OK);
+    set_card(0, "hot.mpk");
+    TEST_CHECK(IN_PakReload(0) == MOTECH_ERR_NOT_FOUND && IN_PakCheck(0) == IN_PAK_UNUSABLE && IN_PakPresent(0));
+    IN_CpakFormat(image);
+    TEST_CHECK(file_fs->write(file_fs->self, "hot.mpk", image, sizeof image) == MOTECH_OK);
+    TEST_CHECK(IN_PakReload(0) == MOTECH_OK && IN_PakCheck(0) == IN_PAK_READY);
+    TEST_CHECK(IN_PakInit(cvars, file_fs) == MOTECH_OK);
+}
+
 /**
  * Runs the pak tests in order, since each builds on the cards the one before made.
  * @return Zero when every check held.
@@ -167,6 +219,7 @@ int main(void)
     notes_round_trip();
     dexdrive_keeps_its_header();
     live_reload_replaces_in_place();
+    health_names_what_a_slot_holds();
     IN_Shutdown();
     InTest_Destroy();
     printf("controller pak passed\n");

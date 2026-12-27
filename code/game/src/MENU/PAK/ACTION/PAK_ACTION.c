@@ -41,15 +41,14 @@ static int pak_leave(int (*next)(void))
 }
 
 /**
- * Tells whether a row is a player of the card that a one player trial can load.
+ * Tells whether a press loads the player of the slot shown into a one player trial.
  * @param id Row id.
- * @return True for a player of the card whose row shows LOAD. Any other option is an action of the page.
+ * @return True for LOAD, and for the slot itself, while the slot holds a player. Any other row is an action of the page.
  */
 static bool pak_loads_player(int id)
 {
-    const PakState *state = Pak_State();
-    return state->page == PAK_PAGE_CARD && state->profile_ok && id >= PAK_ID_PROFILE && id < PAK_ID_PROFILE + PAK_PROFILES &&
-           Pak_Option(id - PAK_ID_PROFILE) == PAK_OPTION_LOAD;
+    const bool names_player = id == PAK_ID_LOAD || id == PAK_ID_SLOT;
+    return Pak_State()->page == PAK_PAGE_CARD && names_player && Pak_Can(PAK_ID_LOAD);
 }
 
 /**
@@ -94,7 +93,8 @@ static int pak_act(const MwuiAction *action, int delta)
 {
     const int status = Pak_Act(action->id, delta);
     PakState *state = Pak_State();
-    if (state->seat == PAK_ANY_SEAT && (state->page == PAK_PAGE_NAME || state->page == PAK_PAGE_ASK))
+    const bool one_seat = state->page == PAK_PAGE_NAME || state->page == PAK_PAGE_ASK;
+    if (state->seat == PAK_ANY_SEAT && one_seat)
         state->seat = action->seat;
     return status;
 }
@@ -117,14 +117,16 @@ int G_MenuPakAction(int owner, const MwuiAction *action)
     case MWUI_ACT_NONE:
         return MOTECH_OK;
     case MWUI_ACT_FOCUS:
+        if (action->id == 0) /* the pointer left every row: the page keeps the one it lit */
+            return MOTECH_OK;
         Pak_Focus(action->id);
-        return MOTECH_OK;
+        return UI_ScreenRefresh(owner); /* the light behind the row follows the cursor */
     case MWUI_ACT_ACTIVATE:
         if (action->id == PAK_ID_CONTINUE && Pak_State()->trials && Pak_State()->page == PAK_PAGE_CARD)
             return pak_leave(G_MenuOpenCharacterSelect);
         Pak_Focus(action->id); /* a press of the pointer lands on a row the cursor was not on */
         if (pak_loads_player(action->id))
-            return pak_load_player(action->id - PAK_ID_PROFILE);
+            return pak_load_player(Pak_State()->profile);
         return pak_act(action, 0);
     case MWUI_ACT_ADJUST:
         return pak_act(action, action->delta);

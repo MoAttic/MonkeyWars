@@ -3,11 +3,12 @@
  * @module The Controller Pak pages: four UI_Scene trees for screens 19 and 29 over the per player card store of the Input
  * plugin.
  *
- * Screen 19 holds the card of one player at a time, with a selector for the player and a row for each of the four players the
- * card holds, and the name entry. Screen 29 is the dialog layer over it: the result notice and the question before a player is
- * deleted or a card is changed for another. One cursor serves every controller, but only the one that opened a name or a
- * question is heard until it closes. The model under the pages reads and writes the card only through IN_PakRead and
- * IN_PakWrite. It shows no note, no card file and no file name.
+ * Every page is one square menu in the middle of the screen: the title, a tab for each player, the page itself and a foot that
+ * says how the card is. Screen 19 shows one slot of the card of one player at a time beside its tick box, over the rows that load,
+ * create, rename, delete and import, and the name entry with its letters. Screen 29 is the dialog layer over it: the result
+ * notice and the question before a player is deleted or a card is changed for another. One cursor serves every controller, but
+ * only the one that opened a name or a question is heard until it closes. The model under the pages reads and writes the card
+ * only through IN_PakRead and IN_PakWrite. It shows no note, no card file and no file name.
  */
 #ifndef PAK_PAGES_H
 #define PAK_PAGES_H
@@ -36,15 +37,6 @@ typedef enum PakPage {
     PAK_PAGE_COUNT
 } PakPage;
 
-/** What a press on a profile does. */
-typedef enum PakOption {
-    PAK_OPTION_FIRST = 0, /* the first one the visit offers, which a row shows until it is turned */
-    PAK_OPTION_LOAD,      /* a one player trial plays on with the player */
-    PAK_OPTION_RENAME,
-    PAK_OPTION_DELETE,    /* asks first */
-    PAK_OPTION_CREATE     /* the one option of an empty profile */
-} PakOption;
-
 /** What a question is about. */
 typedef enum PakAsk { PAK_ASK_DELETE = 0, PAK_ASK_IMPORT } PakAsk;
 
@@ -54,6 +46,7 @@ enum {
     PAK_PROFILES = IN_PAKFMT_PROFILES,
     PAK_NAME_CHARS = 8,
     PAK_NAME_BYTES = 17,
+    PAK_NAME_KEYS = 36, /* the letters A to Z and the digits 0 to 9 of the name page */
     PAK_PLAYER_NOTE_PAGES = 7,
     PAK_ANY_SEAT = -1 /* no name and no question is up, so every controller is heard */
 };
@@ -63,18 +56,21 @@ enum {
     PAK_ID_NONE = 0,
     PAK_ID_BACK = 1,
     PAK_ID_CONTINUE = 2,     /* a one player trial: on to character select with no player loaded */
-    PAK_ID_PLAYER = 3,       /* the player whose card is shown */
-    PAK_ID_PROFILE = 30,     /* + profile, 4 ids */
-    PAK_ID_NAME_FIELD = 50,
-    PAK_ID_NAME_LETTER = 51,
-    PAK_ID_NAME_NEXT = 52,
-    PAK_ID_NAME_DELETE = 53,
+    PAK_ID_PLAYER = 3,       /* the tab of the player whose card is shown, turned by left and right */
+    PAK_ID_SEAT = 4,         /* + slot, 4 ids: the tab of another player, for the pointer */
+    PAK_ID_SLOT = 30,        /* the slot of the card, turned by left and right */
+    PAK_ID_LOAD = 31,        /* a one player trial plays on with the player of the slot */
+    PAK_ID_RENAME = 32,
+    PAK_ID_DELETE = 33,      /* asks first */
+    PAK_ID_NAME_SPACE = 51,
+    PAK_ID_NAME_ERASE = 52,
     PAK_ID_NAME_OK = 54,
     PAK_ID_OK = 92,
-    PAK_ID_CREATE = 93,      /* shown greyed on a card with no room */
+    PAK_ID_CREATE = 93,      /* makes a player in an empty slot */
     PAK_ID_IMPORT = 94,
     PAK_ID_NO = 95,
-    PAK_ID_YES = 96
+    PAK_ID_YES = 96,
+    PAK_ID_NAME_KEY = 100    /* + key, PAK_NAME_KEYS ids */
 };
 
 /** The state the pages show. */
@@ -82,11 +78,12 @@ typedef struct PakState {
     PakPage page;
     PakPage return_page;
     int slot;
-    int profile;
-    bool present;
+    int profile; /* the slot of the card that is shown */
+    bool present;  /* the slot of the player holds a card or something in the place of one */
+    bool unusable; /* what it holds is no Controller Pak that can be used */
     char profile_names[PAK_PROFILES][PAK_NAME_BYTES];
     bool profile_ok;
-    bool damaged; /* the card or its players cannot be read */
+    bool damaged; /* the card or its players cannot be read, also when it is unusable */
     bool full;    /* the card has no player note and no room for one */
     int players;
     int players_note; /* the card note that holds the profiles, or a negative status */
@@ -94,7 +91,6 @@ typedef struct PakState {
     int cursor;
     int focus;
     int row;          /* the row the card page was left from, which has the cursor when it comes back */
-    PakOption option; /* what the profile under the cursor was turned to */
     PakAsk ask;
     int seat;         /* the one controller a name or a question listens to, or PAK_ANY_SEAT */
     char message[96];
@@ -167,14 +163,6 @@ int Pak_PlayersWrite(uint8_t image[IN_CPAK_BYTES], int note, uint8_t packet[IN_P
 bool Pak_NameText(const uint8_t *bytes, char out[PAK_NAME_BYTES]);
 
 /**
- * Changes the letter under the cursor of a name.
- * @param name PAK_NAME_BYTES characters of text.
- * @param cursor Index 0 to PAK_NAME_CHARS minus one.
- * @param delta Plus or minus one step through space, A to Z and 0 to 9.
- */
-void Pak_NameStep(char name[PAK_NAME_BYTES], int cursor, int delta);
-
-/**
  * Gives the state the pages show.
  * @return The one state.
  */
@@ -194,7 +182,8 @@ void Pak_BeginTrials(int seat);
 /**
  * Reads the card of a slot into the state: its players, whether they can be read and whether it has room for one.
  * @param slot Zero based slot.
- * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for a slot with no card, or the error of the read.
+ * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for a slot with no card, MOTECH_ERR_CONTRACT for one that IN_PakCheck calls unusable, or
+ *         the error of the read.
  */
 int Pak_Load(int slot);
 
@@ -231,20 +220,21 @@ bool Pak_Ticked(int profile);
 int Pak_PlayerSave(int slot, int profile, const uint8_t record[IN_PAKFMT_PROFILE_BYTES]);
 
 /**
- * Tells whether the player selector has another player to turn to. It skips a player with no controller and no card.
- * @return True for more than one player.
+ * Tells whether a player has a tab the cursor can go to.
+ * @param slot Zero based slot.
+ * @return True for the first player, and for one with a controller or anything in the slot of the card.
  */
-bool Pak_PlayerTurns(void);
+bool Pak_SeatOffered(int slot);
 
 /**
- * Gives what a press on a profile of the card now shown does.
- * @param profile Zero based profile.
- * @return Any option but PAK_OPTION_FIRST.
+ * Tells whether a row of the card page can be used now. The page greys any other row and a press on it is refused.
+ * @param id A PAK_ID value of the card page.
+ * @return True for a row that does something with the card and the slot now shown.
  */
-PakOption Pak_Option(int profile);
+bool Pak_Can(int id);
 
 /**
- * Takes the move of the cursor to a row, which puts the option of the row it left back to the first.
+ * Takes the move of the cursor to a row.
  * @param id The row.
  */
 void Pak_Focus(int id);

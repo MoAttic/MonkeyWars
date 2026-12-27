@@ -80,16 +80,21 @@ static void record_layout(Det *det, const DetInput *input) {
     }
 }
 
-/** Sends one activation to the page, runs the menus for a sixteenth of a second of ticks and
- * records what came of it. */
-static void click(Det *det, const DetInput *input, int id) {
-    const MwuiAction action = {.kind = MWUI_ACT_ACTIVATE, .id = id};
+/** Sends one action to the page, runs the menus for a sixteenth of a second of ticks and records
+ * what came of it. */
+static void act(Det *det, const DetInput *input, MwuiActionKind kind, int id, int delta) {
+    const MwuiAction action = {.kind = kind, .id = id, .delta = delta};
     det_poison_stack(input->fill);
     det_int(det, G_MenuPakAction(Pak_PageOwner(Pak_State()->page), &action));
     for (int tick = 0; tick < input->hz / TICKS_PER_SECOND_DIVISOR; tick++) {
         Test_Check(UI_ScreenTick(silent) == MOTECH_OK, "the menus tick");
     }
     record_state(det);
+}
+
+/** Presses one row. */
+static void click(Det *det, const DetInput *input, int id) {
+    act(det, input, MWUI_ACT_ACTIVATE, id, 0);
 }
 
 /** Adds every byte of the card of the slot. */
@@ -121,17 +126,18 @@ static void scenario(const DetInput *input, Det *det) {
     record_layout(det, input);
     Test_Check(Pak_State()->slot == SLOT && Pak_State()->present, "the selector reaches the card");
 
-    /* The seed picks the profile and how far the letters turn. */
-    click(det, input, PAK_ID_PROFILE + input->seed);
-    Test_Check(Pak_State()->page == PAK_PAGE_NAME, "an empty row makes a player and asks for a name");
+    /* The seed picks the slot of the card and the letters. */
+    for (int turn = 0; turn < input->seed; turn++) {
+        act(det, input, MWUI_ACT_ADJUST, PAK_ID_SLOT, 1);
+    }
+    Test_Check(Pak_State()->profile == input->seed, "the slot turns to the one of the seed");
+    click(det, input, PAK_ID_CREATE);
+    Test_Check(Pak_State()->page == PAK_PAGE_NAME, "an empty slot makes a player and asks for a name");
     record_layout(det, input);
     for (int letter = 0; letter < 3; letter++) {
-        for (int step = 0; step <= input->seed * 2 + letter; step++) {
-            click(det, input, PAK_ID_NAME_LETTER);
-        }
-        click(det, input, PAK_ID_NAME_NEXT);
+        click(det, input, PAK_ID_NAME_KEY + input->seed * 2 + letter);
     }
-    click(det, input, PAK_ID_NAME_DELETE);
+    click(det, input, PAK_ID_NAME_ERASE);
     click(det, input, PAK_ID_NAME_OK);
     Test_Check(Pak_State()->page == PAK_PAGE_CARD, "the name is saved");
     record_layout(det, input);
@@ -143,7 +149,7 @@ static void scenario(const DetInput *input, Det *det) {
     UI_ScreensTitle();
     Pak_BeginTrials(SLOT);
     Test_Check(UI_ScreenOpen(PAK_OWNER_PAGES) == MOTECH_OK, "the pages of a trial open");
-    click(det, input, PAK_ID_PROFILE + input->seed);
+    click(det, input, PAK_ID_LOAD);
     Profile *player = &g_localPlayerProfiles[0];
     Test_Check(player->player == SLOT && player->owner == input->seed,
                "the trial loads the chosen player");

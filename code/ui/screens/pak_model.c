@@ -28,7 +28,8 @@ enum {
 };
 
 static const uint8_t players_title[9] = {0x2B, 0x1A, 0x20, 0x1E, 0x0F, 0x30, 0x1A, 0x2B, 0x2C};
-static const char name_letters[] = " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+static const char name_keys[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+static_assert(sizeof name_keys - 1 == PAK_NAME_KEYS, "a letter for each key of the name page");
 
 /** The player the game has loaded, kept over the visits to the pages. */
 typedef struct PakTick {
@@ -171,6 +172,16 @@ static int packet_copy(uint8_t image[IN_CPAK_BYTES], int note, uint8_t packet[IN
 }
 
 /**
+ * Tells whether a number names a note of the card.
+ * @param note The number.
+ * @return True for a note number.
+ */
+static bool note_number(int note)
+{
+    return note >= 0 && note < NOTE_COUNT;
+}
+
+/**
  * Reads the player packet of a note in host order.
  * @param image The card image.
  * @param note Note number.
@@ -179,7 +190,7 @@ static int packet_copy(uint8_t image[IN_CPAK_BYTES], int note, uint8_t packet[IN
  */
 int Pak_PlayersRead(const uint8_t image[IN_CPAK_BYTES], int note, uint8_t packet[IN_PAKFMT_PLAYER_BYTES])
 {
-    if (!image || !packet || note < 0 || note >= NOTE_COUNT)
+    if (!image || !packet || !note_number(note))
         return MOTECH_ERR_INVALID;
     int status = packet_copy((uint8_t *)image, note, packet, false);
     if (status < 0)
@@ -196,7 +207,7 @@ int Pak_PlayersRead(const uint8_t image[IN_CPAK_BYTES], int note, uint8_t packet
  */
 int Pak_PlayersWrite(uint8_t image[IN_CPAK_BYTES], int note, uint8_t packet[IN_PAKFMT_PLAYER_BYTES])
 {
-    if (!image || !packet || note < 0 || note >= NOTE_COUNT)
+    if (!image || !packet || !note_number(note))
         return MOTECH_ERR_INVALID;
     in_pakfmt_players_encode(packet);
     return packet_copy(image, note, packet, true);
@@ -220,20 +231,22 @@ bool Pak_NameText(const uint8_t *bytes, char out[PAK_NAME_BYTES])
 }
 
 /**
- * Changes the letter under the cursor of a name.
- * @param name PAK_NAME_BYTES characters of text.
- * @param cursor Index 0 to PAK_NAME_CHARS minus one.
- * @param delta Plus or minus one step through space, A to Z and 0 to 9.
+ * Types a character at the cursor of the name and moves on, up to the last place.
+ * @param letter A letter, a digit or a space.
  */
-void Pak_NameStep(char name[PAK_NAME_BYTES], int cursor, int delta)
+static void name_type(char letter)
 {
-    if (cursor < 0 || cursor >= PAK_NAME_CHARS)
-        return;
-    const int count = (int)sizeof name_letters - 1;
-    const char *at = strchr(name_letters, name[cursor] ? name[cursor] : ' ');
-    int index = at ? (int)(at - name_letters) : 0;
-    index = ((index + delta) % count + count) % count;
-    name[cursor] = name_letters[index];
+    state.name[state.cursor] = letter;
+    if (state.cursor < PAK_NAME_CHARS - 1)
+        ++state.cursor;
+}
+
+/** Takes back the character at the cursor, or the one before it when the cursor stands on an empty place. */
+static void name_erase(void)
+{
+    if (state.name[state.cursor] == ' ' && state.cursor > 0)
+        --state.cursor;
+    state.name[state.cursor] = ' ';
 }
 
 /**
@@ -255,13 +268,34 @@ static void reset(int slot)
                        .seat = PAK_ANY_SEAT};
 }
 
+/** Shows the slot a card opens on: the loaded player, else the first one with a name, else the first slot. */
+static void profile_open(void)
+{
+    int shown = 0;
+    for (int i = PAK_PROFILES - 1; i >= 0; --i)
+        shown = state.profile_names[i][0] ? i : shown;
+    for (int i = 0; i < PAK_PROFILES; ++i)
+        shown = state.profile_names[i][0] && Pak_Ticked(i) ? i : shown;
+    state.profile = shown;
+}
+
+/**
+ * Shows the card of a player. What is wrong with it stands on the page.
+ * @param slot Zero based slot.
+ */
+static void card_open(int slot)
+{
+    (void)Pak_Load(slot);
+    profile_open();
+}
+
 /**
  * Starts the pages at the card of the first player.
  */
 void Pak_Begin(void)
 {
     reset(0);
-    (void)Pak_Load(0); /* a seat with no card or one that cannot be read is what the page shows */
+    card_open(0);
 }
 
 /**
@@ -272,7 +306,7 @@ void Pak_BeginTrials(int seat)
 {
     reset(seat >= 0 && seat < PAK_SLOTS ? seat : 0);
     state.trials = true;
-    (void)Pak_Load(state.slot);
+    card_open(state.slot);
 }
 
 /**
@@ -306,7 +340,8 @@ static int room_find(const uint8_t image[IN_CPAK_BYTES], unsigned pages[PAK_PLAY
 /**
  * Reads the card of a slot into the state: its players, whether they can be read and whether it has room for one.
  * @param slot Zero based slot.
- * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for a slot with no card, or the error of the read.
+ * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for a slot with no card, MOTECH_ERR_CONTRACT for an unusable one, or the error of the
+ *         read.
  */
 int Pak_Load(int slot)
 {
@@ -317,12 +352,16 @@ int Pak_Load(int slot)
         return MOTECH_ERR_INVALID;
     state.slot = slot;
     memset(state.profile_names, 0, sizeof state.profile_names);
-    state.profile_ok = state.damaged = state.full = false;
+    state.profile_ok = state.full = false;
     state.players = 0;
     state.players_note = MOTECH_ERR_NOT_FOUND;
-    state.present = IN_PakPresent(slot);
+    const IN_PakHealth health = IN_PakCheck(slot);
+    state.present = health != IN_PAK_ABSENT;
+    state.unusable = state.damaged = health == IN_PAK_UNUSABLE;
     if (!state.present)
         return MOTECH_ERR_NOT_FOUND;
+    if (state.unusable)
+        return MOTECH_ERR_CONTRACT;
     const int status = Pak_CardRead(slot, image);
     if (status < 0) {
         state.damaged = true;
@@ -352,7 +391,11 @@ int Pak_Load(int slot)
 static void result(PakPage page, const char *text)
 {
     state.return_page = page;
-    snprintf(state.message, sizeof state.message, "%s", text);
+    const int length = snprintf(state.message, sizeof state.message, "%s", text);
+    if (length < 0 || length >= (int)sizeof state.message) {
+        (void)fprintf(stderr, "pak page: the message \"%s\" is too long\n", text);
+        abort();
+    }
 }
 
 /**
@@ -368,7 +411,6 @@ static int show(PakPage next)
     if (next != state.page) {
         state.focus = next == PAK_PAGE_CARD ? state.row : 0;
         if (next == PAK_PAGE_CARD) {
-            state.option = PAK_OPTION_FIRST;
             state.seat = PAK_ANY_SEAT;
             (void)Pak_Load(state.slot);
         }
@@ -429,8 +471,8 @@ void Pak_Tick(int profile)
  */
 bool Pak_Ticked(int profile)
 {
-    return ticked.set && ticked.slot == state.slot && ticked.profile == profile &&
-           strcmp(ticked.name, state.profile_names[profile]) == 0;
+    const bool same_place = ticked.slot == state.slot && ticked.profile == profile;
+    return ticked.set && same_place && strcmp(ticked.name, state.profile_names[profile]) == 0;
 }
 
 /**
@@ -444,7 +486,9 @@ int Pak_PlayerSave(int slot, int profile, const uint8_t record[IN_PAKFMT_PROFILE
 {
     static uint8_t image[IN_CPAK_BYTES];
     uint8_t packet[IN_PAKFMT_PLAYER_BYTES];
-    if (!record || slot < 0 || slot >= PAK_SLOTS || profile < 0 || profile >= PAK_PROFILES)
+    const bool slot_ok = slot >= 0 && slot < PAK_SLOTS;
+    const bool profile_ok = profile >= 0 && profile < PAK_PROFILES;
+    if (!record || !slot_ok || !profile_ok)
         return MOTECH_ERR_INVALID;
     int status = Pak_CardRead(slot, image);
     if (status < 0)
@@ -498,7 +542,8 @@ static int record_write(const char *name)
 static int name_save(void)
 {
     char text[PAK_NAME_BYTES];
-    snprintf(text, sizeof text, "%s", state.name);
+    static_assert(sizeof text == sizeof state.name, "the whole name is copied with its end mark");
+    memcpy(text, state.name, sizeof text);
     for (int i = (int)strlen(text) - 1; i >= 0 && text[i] == ' '; --i)
         text[i] = 0;
     if (text[0] == 0) {
@@ -568,10 +613,12 @@ static PakPage pak_import(void)
     int status = import_fn(state.slot, label, sizeof label);
     if (status >= 0 && label[0] == 0)
         return PAK_PAGE_CARD; /* the picker was cancelled */
-    if (status >= 0)
+    if (status >= 0) {
         status = Pak_Load(state.slot);
+        profile_open();
+    }
     if (status >= 0 && state.players > 0) {
-        state.row = 0; /* the cursor goes to the first player of the new card */
+        state.row = 0; /* the cursor goes to the first thing the new card offers */
         return PAK_PAGE_CARD;
     }
     result(PAK_PAGE_CARD, status < 0 ? "ERROR UNRECOGNIZED" : "NO PLAYERS FOUND");
@@ -579,88 +626,61 @@ static PakPage pak_import(void)
 }
 
 /**
- * Tells whether the player selector stops at a slot.
+ * Tells whether a player has a tab the cursor can go to.
  * @param slot Zero based slot.
- * @return True for the first player, and for one with a controller or a card.
+ * @return True for the first player, and for one with a controller or anything in the slot of the card.
  */
-static bool offered(int slot)
+bool Pak_SeatOffered(int slot)
 {
-    return slot == 0 || (((unsigned)IN_PadPresence() >> (unsigned)slot) & 1u) != 0u || IN_PakPresent(slot);
+    return slot == 0 || (((unsigned)IN_PadPresence() >> (unsigned)slot) & 1u) != 0u || IN_PakCheck(slot) != IN_PAK_ABSENT;
 }
 
 /**
- * Tells whether the player selector has another player to turn to.
- * @return True for more than one player.
+ * Tells whether a row of the card page can be used now.
+ * @param id A PAK_ID value of the card page.
+ * @return True for a row that does something with the card and the slot now shown.
  */
-bool Pak_PlayerTurns(void)
+bool Pak_Can(int id)
 {
-    for (int i = 0; i < PAK_SLOTS; ++i)
-        if (i != state.slot && offered(i))
-            return true;
-    return false;
+    const bool readable = state.present && !state.damaged && !state.full;
+    const bool named = state.profile_names[state.profile][0] != 0;
+    switch (id) {
+    case PAK_ID_SLOT:
+        return readable;
+    case PAK_ID_LOAD:
+        return readable && named && state.trials;
+    case PAK_ID_RENAME:
+    case PAK_ID_DELETE:
+        return readable && named;
+    case PAK_ID_CREATE:
+        return readable && !named;
+    case PAK_ID_CONTINUE:
+        return state.trials;
+    case PAK_ID_PLAYER:
+    case PAK_ID_IMPORT:
+    case PAK_ID_BACK:
+        return true;
+    default:
+        return false;
+    }
 }
 
 /**
- * Gives what a press on a profile does.
- * @param profile Zero based profile.
- * @return PAK_OPTION_CREATE for an empty one, else the option the row shows. A visit that is no trial has no player to load.
- */
-PakOption Pak_Option(int profile)
-{
-    if (state.profile_names[profile][0] == 0)
-        return PAK_OPTION_CREATE;
-    const PakOption shown = state.focus == PAK_ID_PROFILE + profile ? state.option : PAK_OPTION_FIRST;
-    if (shown != PAK_OPTION_FIRST)
-        return shown;
-    return state.trials ? PAK_OPTION_LOAD : PAK_OPTION_RENAME;
-}
-
-/**
- * Takes the move of the cursor to a row. A profile that is left shows its first option again, so a later press never deletes.
+ * Takes the move of the cursor to a row.
  * @param id The row.
  */
 void Pak_Focus(int id)
 {
-    if (id != state.focus)
-        state.option = PAK_OPTION_FIRST;
     state.focus = id;
 }
 
 /**
- * Turns the option of the profile under the cursor.
- * @param profile Zero based profile.
- * @param delta Minus one or one.
- */
-static void option_turn(int profile, int delta)
-{
-    static const PakOption trial[] = {PAK_OPTION_LOAD, PAK_OPTION_RENAME, PAK_OPTION_DELETE};
-    const PakOption *options = state.trials ? trial : &trial[1];
-    const int count = state.trials ? 3 : 2;
-    const PakOption now = Pak_Option(profile);
-    if (now == PAK_OPTION_CREATE)
-        return;
-    int at = 0;
-    while (options[at] != now)
-        ++at;
-    state.option = options[(at + (delta < 0 ? count - 1 : 1)) % count];
-}
-
-/**
- * Does the option a profile shows: opens the name of a new or a renamed player, or asks before one is deleted. Loading a player
- * is the action of the game (PAK_ACTION.c).
- * @param profile Zero based profile.
+ * Opens the name entry of the slot shown, over the players of the card or over new ones on a card that has none.
  * @param next Receives the page to show.
  * @return MOTECH_OK, or the error that was also written to the message.
  */
-static int profile_press(int profile, PakPage *next)
+static int name_open(PakPage *next)
 {
-    const PakOption option = Pak_Option(profile);
-    state.profile = profile;
-    if (option == PAK_OPTION_DELETE) {
-        state.ask = PAK_ASK_DELETE;
-        *next = PAK_PAGE_ASK;
-        return MOTECH_OK;
-    }
     if (state.players_note < 0) {
         const int status = note_create();
         if (status < 0) {
@@ -668,16 +688,31 @@ static int profile_press(int profile, PakPage *next)
             return status;
         }
     }
+    const char *held = state.profile_names[state.profile];
+    const int length = (int)strlen(held);
     memset(state.name, ' ', PAK_NAME_CHARS);
     state.name[PAK_NAME_CHARS] = 0;
-    memcpy(state.name, state.profile_names[profile], strlen(state.profile_names[profile]));
-    state.cursor = 0;
+    memcpy(state.name, held, (size_t)length);
+    state.cursor = length < PAK_NAME_CHARS ? length : PAK_NAME_CHARS - 1;
     *next = PAK_PAGE_NAME;
     return MOTECH_OK;
 }
 
 /**
- * Takes one action of the card page.
+ * Turns the tabs to the next player that has one.
+ * @param delta Minus one, or anything else for the player after this one.
+ */
+static void seat_turn(int delta)
+{
+    int slot = state.slot;
+    do
+        slot = (slot + (delta < 0 ? PAK_SLOTS - 1 : 1)) % PAK_SLOTS;
+    while (!Pak_SeatOffered(slot));
+    card_open(slot);
+}
+
+/**
+ * Takes one action of the card page. Loading a player is the action of the game (PAK_ACTION.c).
  * @param id A PAK_ID value.
  * @param delta Plus or minus one for a turned row, zero otherwise.
  * @param next Receives the page to show.
@@ -685,35 +720,73 @@ static int profile_press(int profile, PakPage *next)
  */
 static int card_act(int id, int delta, PakPage *next)
 {
-    const bool readable = state.present && !state.damaged && !state.full;
-    if (id == PAK_ID_PLAYER) {
-        if (!Pak_PlayerTurns())
-            return MOTECH_OK;
-        int slot = state.slot;
-        do
-            slot = (slot + (delta < 0 ? PAK_SLOTS - 1 : 1)) % PAK_SLOTS;
-        while (!offered(slot));
-        (void)Pak_Load(slot); /* what is wrong with the card stands on the page */
+    if (id >= PAK_ID_SEAT && id < PAK_ID_SEAT + PAK_SLOTS) {
+        if (!Pak_SeatOffered(id - PAK_ID_SEAT))
+            return MOTECH_ERR_NOT_FOUND;
+        card_open(id - PAK_ID_SEAT);
+        Pak_Focus(PAK_ID_PLAYER);
         return MOTECH_OK;
     }
-    if (readable && id >= PAK_ID_PROFILE && id < PAK_ID_PROFILE + PAK_PROFILES) {
-        if (delta != 0) {
-            option_turn(id - PAK_ID_PROFILE, delta);
-            return MOTECH_OK;
-        }
-        state.row = id;
-        return profile_press(id - PAK_ID_PROFILE, next);
-    }
-    if (id != PAK_ID_IMPORT)
+    if (!Pak_Can(id))
         return MOTECH_ERR_NOT_FOUND;
+    if (id == PAK_ID_PLAYER) {
+        seat_turn(delta);
+        return MOTECH_OK;
+    }
+    if (id == PAK_ID_SLOT && delta != 0) {
+        state.profile = (state.profile + (delta < 0 ? PAK_PROFILES - 1 : 1)) % PAK_PROFILES;
+        return MOTECH_OK;
+    }
     state.row = id;
-    if (state.players > 0) { /* the new card takes the place of this one */
-        state.ask = PAK_ASK_IMPORT;
+    switch (id) {
+    case PAK_ID_SLOT: /* a press on the slot opens its name */
+    case PAK_ID_CREATE:
+    case PAK_ID_RENAME:
+        return name_open(next);
+    case PAK_ID_DELETE:
+        state.ask = PAK_ASK_DELETE;
         *next = PAK_PAGE_ASK;
         return MOTECH_OK;
+    case PAK_ID_IMPORT:
+        if (state.players > 0) { /* the new card takes the place of this one */
+            state.ask = PAK_ASK_IMPORT;
+            *next = PAK_PAGE_ASK;
+        } else {
+            *next = pak_import();
+        }
+        return MOTECH_OK;
+    default:
+        return MOTECH_ERR_NOT_FOUND;
     }
-    *next = pak_import();
-    return MOTECH_OK;
+}
+
+/**
+ * Takes one action of the name page.
+ * @param id A PAK_ID value.
+ * @param next Receives the page to show.
+ * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for a row the page has not, or the error that was also written to the message.
+ */
+static int name_act(int id, PakPage *next)
+{
+    if (id >= PAK_ID_NAME_KEY && id < PAK_ID_NAME_KEY + PAK_NAME_KEYS) {
+        name_type(name_keys[id - PAK_ID_NAME_KEY]);
+        return MOTECH_OK;
+    }
+    switch (id) {
+    case PAK_ID_NAME_SPACE:
+        name_type(' ');
+        return MOTECH_OK;
+    case PAK_ID_NAME_ERASE:
+        name_erase();
+        return MOTECH_OK;
+    case PAK_ID_NAME_OK: {
+        const int status = name_save();
+        *next = status < 0 ? PAK_PAGE_RESULT : PAK_PAGE_CARD;
+        return status;
+    }
+    default:
+        return MOTECH_ERR_NOT_FOUND;
+    }
 }
 
 /**
@@ -752,18 +825,7 @@ int Pak_Act(int id, int delta)
         status = card_act(id, delta, &next);
         break;
     case PAK_PAGE_NAME:
-        if (id == PAK_ID_NAME_LETTER) {
-            Pak_NameStep(state.name, state.cursor, delta == 0 ? 1 : delta);
-        } else if (id == PAK_ID_NAME_FIELD || id == PAK_ID_NAME_NEXT) {
-            state.cursor = (state.cursor + 1) % PAK_NAME_CHARS;
-        } else if (id == PAK_ID_NAME_DELETE) {
-            state.name[state.cursor] = ' ';
-        } else if (id == PAK_ID_NAME_OK) {
-            status = name_save();
-            next = status < 0 ? PAK_PAGE_RESULT : PAK_PAGE_CARD;
-        } else {
-            return MOTECH_ERR_NOT_FOUND;
-        }
+        status = name_act(id, &next);
         break;
     case PAK_PAGE_RESULT:
         if (id != PAK_ID_OK)
@@ -802,15 +864,11 @@ int Pak_Keys(void)
     while (name_entry_take(state.slot, &key)) {
         switch (key.kind) {
         case NAME_KEY_CHAR:
-            state.name[state.cursor] = (char)key.ch;
-            if (state.cursor < PAK_NAME_CHARS - 1)
-                ++state.cursor;
+            name_type((char)key.ch);
             changed = true;
             break;
         case UI_NAME_KEY_BACKSPACE:
-            if (state.cursor > 0)
-                --state.cursor;
-            state.name[state.cursor] = ' ';
+            name_erase();
             changed = true;
             break;
         case NAME_KEY_CONFIRM:

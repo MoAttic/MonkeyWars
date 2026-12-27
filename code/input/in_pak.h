@@ -4,7 +4,7 @@
  *
  * A player has a card when the cvar in_pak<n> (n is 1 to 4) names a file. A file that does not exist is a new card,
  * formatted and written at once. An existing file must be a whole 32 KiB image or a whole DexDrive container.
- * Any other trouble leaves the slot empty with the reason on the host log and the file untouched.
+ * A folder and any other trouble leave the slot without a card, with the reason on the host log and the path untouched.
  */
 #ifndef IN_PAK_H
 #define IN_PAK_H
@@ -22,6 +22,13 @@ extern "C" {
 /** Bytes of one card block, the unit IN_PakRead and IN_PakWrite move. */
 enum { IN_PAK_BLOCK_BYTES = 32, IN_PAK_BLOCKS = IN_CPAK_BYTES / IN_PAK_BLOCK_BYTES };
 
+/** What a slot holds. The boot probe and the Controller Pak pages both show this and judge no card themselves. */
+typedef enum IN_PakHealth {
+    IN_PAK_ABSENT = 0, /* no path is set */
+    IN_PAK_READY,      /* a card whose id area and index hold */
+    IN_PAK_UNUSABLE    /* a folder, a file that is no card, or a card whose id area or index is lost */
+} IN_PakHealth;
+
 /**
  * Registers the in_pak1 to in_pak4 cvars and remembers the file seam.
  * @param registry The cvar registry of the engine.
@@ -32,9 +39,16 @@ enum { IN_PAK_BLOCK_BYTES = 32, IN_PAK_BLOCKS = IN_CPAK_BYTES / IN_PAK_BLOCK_BYT
 int IN_PakInit(MoTechCvarRegistry *registry, const MoTechFs *fs);
 
 /**
- * Tests for a card.
+ * Tells what the slot of a player holds. The card loads on first use.
  * @param player Zero based player.
- * @return True when the slot holds a loaded card. The card loads on first use.
+ * @return The health of the slot, IN_PAK_ABSENT for a player out of range.
+ */
+IN_PakHealth IN_PakCheck(int player);
+
+/**
+ * Tests for a card image, sound or not: the cartridge sees a damaged card in the controller too. IN_PakCheck judges it.
+ * @param player Zero based player.
+ * @return True when the slot holds a loaded image. The card loads on first use.
  */
 bool IN_PakPresent(int player);
 
@@ -89,7 +103,7 @@ int IN_PakShutdown(void);
  * Forces a live reload of one player's Controller Pak slot from the path currently in in_pak<n>,
  * discarding cached RAM so replacing a card file in place takes effect immediately with zero restart.
  * @param player Zero based player index.
- * @return MOTECH_OK when a valid card is now loaded, MOTECH_ERR_NOT_FOUND when empty/invalid,
+ * @return MOTECH_OK when IN_PakCheck now says ready, MOTECH_ERR_NOT_FOUND for an empty or unusable slot,
  *         or MOTECH_ERR_INVALID for a bad player index.
  */
 int IN_PakReload(int player);

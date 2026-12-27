@@ -297,7 +297,7 @@ static void note_calls_survive_noisy_cards(void) {
     /* Pure noise holds no id block. */
     for (size_t i = 0; i < sizeof image; ++i)
         image[i] = (uint8_t)hostile_next(&state);
-    CHECK(insert(2, "noise.mpk", image, sizeof image) == MOTECH_OK);
+    CHECK(insert(2, "noise.mpk", image, sizeof image) == MOTECH_ERR_NOT_FOUND);
     CHECK(IN_PfsInit(2) == PFS_ERR_ID_FATAL && IN_PfsCheckId(2) == PFS_ERR_ID_FATAL);
 }
 

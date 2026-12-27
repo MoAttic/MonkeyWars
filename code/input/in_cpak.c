@@ -56,8 +56,9 @@ int IN_CpakIdOk(const uint8_t *id)
     uint16_t sum;
     uint16_t inverted;
     IN_CpakIdSums(id, &sum, &inverted);
-    return get16(id + 0x1C) == sum && get16(id + 0x1E) == inverted && ((uint32_t)get16(id + 0x18) & 1u) != 0u &&
-           id[0x1A] == 1;
+    const bool sums_hold = get16(id + 0x1C) == sum && get16(id + 0x1E) == inverted;
+    const bool is_card = ((uint32_t)get16(id + 0x18) & 1u) != 0u && id[0x1A] == 1;
+    return sums_hold && is_card;
 }
 
 /**
@@ -73,6 +74,47 @@ void IN_CpakIndexSeal(uint8_t *image)
     index[0] = 0;
     index[1] = sum;
     memcpy(image + (size_t)2 * IN_CPAK_PAGE, index, IN_CPAK_PAGE);
+}
+
+/**
+ * Finds the first id block whose checksums hold.
+ * @param image The 32 KiB card image.
+ * @return The offset of the block, or -1.
+ */
+int IN_CpakIdFind(const uint8_t *image)
+{
+    static const unsigned at[4] = {0x20, 0x60, 0x80, 0xC0};
+    for (int i = 0; image && i < 4; i++)
+        if (IN_CpakIdOk(image + at[i]))
+            return (int)at[i];
+    return -1;
+}
+
+/**
+ * Tests an index table. It is trusted only when its checksum holds.
+ * @param table The 256 byte table.
+ * @return Nonzero when the checksum holds, 0 for a null table.
+ */
+int IN_CpakIndexOk(const uint8_t *table)
+{
+    if (!table)
+        return 0;
+    uint8_t sum = 0;
+    for (size_t i = IN_CPAK_FIRST_DATA_PAGE; i < IN_CPAK_PAGES; i++)
+        sum = (uint8_t)(sum + table[i * 2 + 1]);
+    return table[0] == 0 && table[1] == sum;
+}
+
+/**
+ * Tests whether an image is a usable card.
+ * @param image The 32 KiB card image.
+ * @return Nonzero when one id block and one of the two index tables hold, 0 for a null image.
+ */
+int IN_CpakOk(const uint8_t *image)
+{
+    if (IN_CpakIdFind(image) < 0)
+        return 0;
+    return IN_CpakIndexOk(image + IN_CPAK_PAGE) || IN_CpakIndexOk(image + (size_t)2 * IN_CPAK_PAGE);
 }
 
 /**

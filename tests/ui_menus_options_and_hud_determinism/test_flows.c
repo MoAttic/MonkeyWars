@@ -379,7 +379,7 @@ static void hash_pak(Hash *h) {
     hash_int(h, s->cursor);
     hash_str(h, s->name);
     hash_str(h, s->message);
-    static const char *const keys[] = {"pak.letter", "pak.title.name", "pak.line.0", "pak.char.0",
+    static const char *const keys[] = {"pak.name", "pak.title.name", "pak.line.0", "pak.char.0",
                                        "pak.char.7"};
     for (size_t i = 0; i < sizeof keys / sizeof keys[0]; ++i)
         hash_str(h, Pak_PageText(nullptr, keys[i]));
@@ -413,21 +413,22 @@ static void pak_name_run(Det *det, const void *arg) {
                "a name holds eight characters and the cursor stops on the last");
     Test_Check(name_entry_offer(UI_NAME_KEY_BACKSPACE, 0), "backspace is taken");
     keys_applied(&h);
-    Test_Check(s->cursor == PAK_NAME_CHARS - 2 && s->name[s->cursor] == ' ',
-               "backspace clears the one before");
+    Test_Check(s->cursor == PAK_NAME_CHARS - 1 && s->name[s->cursor] == ' ' &&
+                   s->name[s->cursor - 1] != ' ',
+               "backspace takes the last letter alone");
     for (int i = 0; i < 12; ++i)
         Test_Check(name_entry_offer(UI_NAME_KEY_BACKSPACE, 0), "backspace is taken");
     keys_applied(&h);
     Test_Check(s->cursor == 0 && s->name[0] == ' ', "the cursor stops at the first character");
 
     memset(s->name, ' ', PAK_NAME_CHARS);
-    hash_int(&h, Pak_Act(PAK_ID_NAME_LETTER, -1));
-    Test_Check(s->name[0] == '9', "the letter row wraps down from the blank");
-    hash_int(&h, Pak_Act(PAK_ID_NAME_LETTER, 1));
-    Test_Check(s->name[0] == ' ', "and wraps back");
+    hash_int(&h, Pak_Act(PAK_ID_NAME_KEY + PAK_NAME_KEYS - 1, 0));
+    Test_Check(s->name[0] == '9' && s->cursor == 1, "the last key types a nine and goes on");
+    hash_int(&h, Pak_Act(PAK_ID_NAME_ERASE, 0));
+    Test_Check(s->name[0] == ' ' && s->cursor == 0, "backspace takes it back");
     for (int i = 0; i < PAK_NAME_CHARS; ++i)
-        hash_int(&h, Pak_Act(PAK_ID_NAME_NEXT, 0));
-    Test_Check(s->cursor == 0, "next wraps round the name");
+        hash_int(&h, Pak_Act(PAK_ID_NAME_SPACE, 0));
+    Test_Check(s->cursor == PAK_NAME_CHARS - 1, "spaces stop at the last place");
     hash_pak(&h);
 
     Test_Check(name_entry_offer(NAME_KEY_CONFIRM, 0), "enter is taken");
@@ -435,7 +436,7 @@ static void pak_name_run(Det *det, const void *arg) {
     Test_Check(s->page == PAK_PAGE_RESULT, "a blank name is refused with a result page");
     hash_int(&h, Pak_Act(PAK_ID_OK, 0));
     Test_Check(s->page == PAK_PAGE_NAME, "OK returns to the name");
-    hash_int(&h, Pak_Act(PAK_ID_NAME_DELETE, 0));
+    hash_int(&h, Pak_Act(PAK_ID_NAME_ERASE, 0));
     keys_applied(&h);
     Test_Check(name_entry_offer(UI_NAME_KEY_CANCEL, 0), "escape is taken");
     keys_applied(&h);

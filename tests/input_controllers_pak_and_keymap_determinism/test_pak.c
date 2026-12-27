@@ -149,7 +149,7 @@ static void full_card(DetHash *hash) {
  */
 static void swap_card(const uint8_t *image) {
     put_file("broken.mpk", image, IN_CPAK_BYTES);
-    TEST_CHECK(IN_PakReload(1) == MOTECH_OK);
+    TEST_CHECK(IN_PakReload(1) == (IN_CpakOk(image) ? MOTECH_OK : MOTECH_ERR_NOT_FOUND));
 }
 
 /**

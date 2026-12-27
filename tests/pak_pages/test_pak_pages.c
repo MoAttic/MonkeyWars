@@ -2,8 +2,9 @@
 /**
  * @module The Controller Pak pages on the real Input plugin and a MoTech engine over an in memory file system: the card
  * loads and saves byte for byte, the player note is found, the player names edit through the card checksum, every one of
- * the four pages solves into a tree with a focusable row and no note, card file or file name text, the four slots keep
- * their own cards, and a click on a row of each page reaches G_MenuPakAction and moves the pages.
+ * the four pages solves into one square in the middle with a focusable row and no note, card file or file name text, the four
+ * slots keep their own cards, a click on a row of each page reaches G_MenuPakAction and moves the pages, and the boot probe and
+ * the pages say the same of a folder, a file of noise and a card with a lost id area or index.
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -20,6 +21,7 @@
 #include "in_plugin.h"
 #include "in_test_support.h"
 #include "ui/mwui_menu.h"
+#include "ui/screens/pak_boot.h"
 #include "ui/screens/pak_pages.h"
 #include "ui/screens/title_state.h"
 #include "ui/tests/ui_test_pack.h"
@@ -174,15 +176,6 @@ static void players_edit_through_the_checksum(void)
     image[PLAYER_NOTE_FIRST_PAGE * IN_CPAK_PAGE + 3] =
         (uint8_t)((unsigned)image[PLAYER_NOTE_FIRST_PAGE * IN_CPAK_PAGE + 3] ^ 0x40u);
     TEST_CHECK(Pak_PlayersRead(image, 0, packet) == MOTECH_ERR_CONTRACT);
-    char name[PAK_NAME_BYTES] = "A       ";
-    Pak_NameStep(name, 0, 1);
-    TEST_CHECK(name[0] == 'B');
-    Pak_NameStep(name, 0, -2);
-    TEST_CHECK(name[0] == ' ');
-    Pak_NameStep(name, 0, -1);
-    TEST_CHECK(name[0] == '9');
-    Pak_NameStep(name, 0, 1);
-    TEST_CHECK(name[0] == ' ');
 }
 
 /**
@@ -216,15 +209,17 @@ static int every_page_builds(void)
         (void)snprintf(state->message, sizeof state->message, "A MESSAGE");
         const MwuiNode *root = Pak_PageBuild(nullptr, &focus);
         TEST_CHECK(root && root->kind == MWUI_PANEL && root->child_count > 0 && focus != 0);
-        /* every page is the one pane of glass, 260 by 172.8 design units, so it never jumps */
+        /* every page is the one square of glass, 224 design units a side, so it never jumps */
         float width = 0, height = 0;
         TEST_CHECK(mwui_measure(root, theme, 1.0f, &width, &height));
-        TEST_CHECK(width == 260.0f && height > 172.7f && height < 172.9f);
+        TEST_CHECK(width == 672.0f / 3.0f && height == width);
         const int count = mwui_layout(root, theme, (MwuiRect){0, 0, 1280, 960}, 3.0f, boxes, UI_SCENE_MAX_BOXES);
         TEST_CHECK(count > 0);
         int focusable = 0;
         for (int i = 0; i < count; ++i) {
             const MwuiNode *node = boxes[i].node;
+            if (node->kind == MWUI_IMAGE)
+                continue; /* the key of a picture */
             TEST_CHECK(!node->text_key || Pak_PageText(nullptr, node->text_key));
             TEST_CHECK(!node->value_key || Pak_PageText(nullptr, node->value_key));
             /* Only the name entry keeps a "title" key: no page carries an invented header. */
@@ -341,6 +336,29 @@ static void stand_on(int id)
 }
 
 /**
+ * Turns the card page to one slot of the card, as a player would.
+ * @param profile Zero based slot of the card.
+ */
+static void show_slot(int profile)
+{
+    for (int i = 0; i < PAK_PROFILES && Pak_State()->profile != profile; ++i)
+        TEST_CHECK(turn(PAK_ID_SLOT, 1) == MOTECH_OK);
+    TEST_CHECK(Pak_State()->profile == profile);
+}
+
+/**
+ * Tells whether the words of a key are these.
+ * @param key The key.
+ * @param words The words.
+ * @return True for the same words.
+ */
+static bool says(const char *key, const char *words)
+{
+    const char *text = Pak_PageText(nullptr, key);
+    return text && !strcmp(text, words);
+}
+
+/**
  * Opens the pages at the card of a slot, with the player selector as a player would.
  * @param slot Zero based slot.
  */
@@ -364,21 +382,32 @@ static void clicks_walk_the_pages(void)
     Pak_Begin();
     PakState *state = Pak_State();
     open_at(1);
-    TEST_CHECK(!strcmp(Pak_PageText(nullptr, "pak.player"), "PLAYER 2") && !strcmp(Pak_PageText(nullptr, "pak.status"), "PAK READY"));
+    TEST_CHECK(says("pak.title", "CONTROLLER PAK") && says("pak.tab.1", "PLAYER 2") && says("pak.status", "PAK 2 READY"));
     TEST_CHECK(state->profile_ok && !strcmp(state->profile_names[0], "ALPHA") && state->players == 2);
-    TEST_CHECK(!strcmp(Pak_PageText(nullptr, "pak.profile.1"), "2. BETA") && !strcmp(Pak_PageText(nullptr, "pak.profile.2"), "3. EMPTY"));
-    /* A visit that is no trial has no player to load, so a press on a name renames it. */
-    TEST_CHECK(!strcmp(Pak_PageText(nullptr, "pak.option.1"), "RENAME") && !strcmp(Pak_PageText(nullptr, "pak.option.2"), "CREATE"));
-    TEST_CHECK(click(PAK_ID_PROFILE + 1) == MOTECH_OK && state->page == PAK_PAGE_NAME && !strncmp(state->name, "BETA", 4));
-    TEST_CHECK(click(PAK_ID_NAME_LETTER) == MOTECH_OK && state->name[0] == 'C');
-    TEST_CHECK(click(PAK_ID_NAME_NEXT) == MOTECH_OK && state->cursor == 1);
-    TEST_CHECK(click(PAK_ID_NAME_DELETE) == MOTECH_OK && state->name[1] == ' ');
-    TEST_CHECK(click(PAK_ID_NAME_OK) == MOTECH_OK && state->page == PAK_PAGE_CARD && state->focus == PAK_ID_PROFILE + 1);
-    TEST_CHECK(!strcmp(state->profile_names[1], "C TA"));
+    TEST_CHECK(state->profile == 0 && says("pak.name", "ALPHA") && says("pak.slot", "SLOT 1 OF 4") && says("pak.used", "2 OF 4 SLOTS USED"));
+    /* Left and right turn the slot, all the way round. An empty one can only be created, and only a trial loads a player. */
+    TEST_CHECK(turn(PAK_ID_SLOT, -1) == MOTECH_OK && state->profile == 3 && says("pak.name", "<EMPTY>") && says("pak.slot", "SLOT 4 OF 4"));
+    TEST_CHECK(Pak_Can(PAK_ID_CREATE) && !Pak_Can(PAK_ID_RENAME) && !Pak_Can(PAK_ID_DELETE) && !Pak_Can(PAK_ID_LOAD));
+    show_slot(1);
+    TEST_CHECK(Pak_Can(PAK_ID_RENAME) && Pak_Can(PAK_ID_DELETE) && !Pak_Can(PAK_ID_CREATE) && !Pak_Can(PAK_ID_LOAD));
+    const MwuiAction create = {.kind = MWUI_ACT_ACTIVATE, .id = PAK_ID_CREATE};
+    TEST_CHECK(G_MenuPakAction(PAK_OWNER_PAGES, &create) == MOTECH_ERR_NOT_FOUND && state->page == PAK_PAGE_CARD);
+    /* A rename opens behind the last letter. A letter goes on, the last place keeps the cursor and a backspace takes it back. */
+    TEST_CHECK(click(PAK_ID_RENAME) == MOTECH_OK && state->page == PAK_PAGE_NAME && !strncmp(state->name, "BETA    ", 8));
+    TEST_CHECK(state->cursor == 4 && says("pak.title.name", "ENTER A NAME") && says("pak.key.Z", "Z") && !Pak_PageText(nullptr, "pak.key.ZZ"));
+    TEST_CHECK(click(PAK_ID_NAME_ERASE) == MOTECH_OK && state->cursor == 3 && !strncmp(state->name, "BET     ", 8));
+    TEST_CHECK(click(PAK_ID_NAME_SPACE) == MOTECH_OK && click(PAK_ID_NAME_KEY + 2) == MOTECH_OK && click(PAK_ID_NAME_KEY + 35) == MOTECH_OK);
+    TEST_CHECK(state->cursor == 6 && !strncmp(state->name, "BET C9  ", 8));
+    TEST_CHECK(click(PAK_ID_NAME_KEY) == MOTECH_OK && click(PAK_ID_NAME_KEY + 1) == MOTECH_OK && state->cursor == 7 &&
+               !strcmp(state->name, "BET C9AB"));
+    TEST_CHECK(click(PAK_ID_NAME_ERASE) == MOTECH_OK && state->cursor == 7 && !strcmp(state->name, "BET C9A "));
+    TEST_CHECK(click(PAK_ID_NAME_ERASE) == MOTECH_OK && state->cursor == 6 && !strcmp(state->name, "BET C9  "));
+    TEST_CHECK(click(PAK_ID_NAME_OK) == MOTECH_OK && state->page == PAK_PAGE_CARD && state->focus == PAK_ID_RENAME);
+    TEST_CHECK(state->profile == 1 && !strcmp(state->profile_names[1], "BET C9") && says("pak.name", "BET C9"));
     const uint8_t *file = InTest_File("walk.bin", &size);
     TEST_CHECK(file && size == IN_CPAK_DEX_BYTES && !memcmp(file, container, IN_CPAK_DEX_HEADER));
     /* No note, erase or card file action survives: the ids of the removed rows are refused. */
-    static const int removed[] = {10, 13, 20, 40, 60, 75, 80, 81, 82, 90, 91};
+    static const int removed[] = {10, 13, 20, 40, 50, 53, 60, 75, 80, 81, 82, 90, 91};
     for (size_t i = 0; i < sizeof removed / sizeof removed[0]; ++i) {
         const MwuiAction old = {.kind = MWUI_ACT_ACTIVATE, .id = removed[i]};
         TEST_CHECK(G_MenuPakAction(PAK_OWNER_PAGES, &old) == MOTECH_ERR_NOT_FOUND && state->page == PAK_PAGE_CARD);
@@ -458,15 +487,16 @@ static void trials_load_a_saved_player(void)
     TEST_CHECK(state->slot == 1 && UI_ScreenOpen(PAK_OWNER_PAGES) == MOTECH_OK);
     memset(g_localPlayerProfiles, 0, sizeof g_localPlayerProfiles);
     player->player = -1;
-    TEST_CHECK(!strcmp(Pak_PageText(nullptr, "pak.option.1"), "LOAD"));
-    TEST_CHECK(click(PAK_ID_PROFILE + 2) == MOTECH_OK && state->page == PAK_PAGE_NAME && selections == 0);
+    show_slot(2);
+    TEST_CHECK(!Pak_Can(PAK_ID_LOAD) && click(PAK_ID_CREATE) == MOTECH_OK && state->page == PAK_PAGE_NAME && selections == 0);
     TEST_CHECK(click(PAK_ID_BACK) == MOTECH_OK && state->page == PAK_PAGE_CARD);
 
     /* The new game page is not registered yet, so it refuses and the card stays up. */
-    TEST_CHECK(click(PAK_ID_PROFILE + 1) == MOTECH_ERR_NOT_FOUND && state->page == PAK_PAGE_CARD);
+    show_slot(1);
+    TEST_CHECK(Pak_Can(PAK_ID_LOAD) && click(PAK_ID_LOAD) == MOTECH_ERR_NOT_FOUND && state->page == PAK_PAGE_CARD);
     TEST_CHECK(UI_ScreenTop(UI_LAYER_MENU) == PAK_OWNER_PAGES && state->trials);
     UI_ScreensTitle();
-    TEST_CHECK(click(PAK_ID_PROFILE + 1) == MOTECH_OK && selections == 0 && !state->trials);
+    TEST_CHECK(click(PAK_ID_LOAD) == MOTECH_OK && selections == 0 && !state->trials);
     TEST_CHECK(UI_ScreenTop(UI_LAYER_MENU) == TITLE_OWNER_NEW_GAME && UI_ScreenClose(TITLE_OWNER_NEW_GAME) == MOTECH_OK);
     TEST_CHECK(!memcmp(player->name, "BETA", 5) && player->owner == 1 && player->player == 1 && player->fresh == 0);
     TEST_CHECK(player->levelFlags[0][0] == 5 && player->progress == 1234 && player->wins == 7);
@@ -476,10 +506,10 @@ static void trials_load_a_saved_player(void)
     TEST_CHECK(UI_ScreenOpen(PAK_OWNER_PAGES) == MOTECH_OK);
     /* the page opens on the loaded player */
     int focus = 0;
-    TEST_CHECK(Pak_PageBuild(nullptr, &focus) && focus == PAK_ID_PROFILE + 1 && !strcmp(Pak_PageText(nullptr, "pak.option.1"), "LOADED"));
+    TEST_CHECK(Pak_PageBuild(nullptr, &focus) && focus == PAK_ID_LOAD && state->profile == 1 && Pak_Ticked(1));
     set_card(1, "");
     (void)IN_PakReload(1);
-    TEST_CHECK(click(PAK_ID_PROFILE) == MOTECH_ERR_NOT_FOUND && state->page == PAK_PAGE_RESULT && selections == 0);
+    TEST_CHECK(click(PAK_ID_LOAD) == MOTECH_ERR_NOT_FOUND && state->page == PAK_PAGE_RESULT && selections == 0);
     (void)snprintf(text, sizeof text, "%s", message_shown());
     TEST_CHECK(!strcmp(text, "THE PLAYER COULD NOT BE LOADED") && !memcmp(player->name, "BETA", 5));
     TEST_CHECK(click(PAK_ID_OK) == MOTECH_OK && state->page == PAK_PAGE_CARD && !state->present);
@@ -573,8 +603,8 @@ static void created_player_is_a_new_player(void)
     Pak_Begin();
     open_at(1);
     TEST_CHECK(!state->profile_ok && !state->damaged && !state->full);
-    TEST_CHECK(click(PAK_ID_PROFILE) == MOTECH_OK && state->page == PAK_PAGE_NAME && state->players_note >= 0);
-    TEST_CHECK(!strcmp(Pak_PageText(nullptr, "pak.title.name"), "NEW PLAYER"));
+    TEST_CHECK(click(PAK_ID_CREATE) == MOTECH_OK && state->page == PAK_PAGE_NAME && state->players_note >= 0);
+    TEST_CHECK(!strcmp(Pak_PageText(nullptr, "pak.title.name"), "NEW PLAYER") && state->cursor == 0);
     for (int i = 0; i < PAK_PROFILES; ++i) {
         TEST_CHECK(Pak_ProfileRead(i, record) == MOTECH_OK);
         memcpy(&player, record, sizeof player);
@@ -640,14 +670,14 @@ static void import_player_outcomes(void)
     Pak_BeginTrials(3); /* the player with no pak asked for the trial, so the page opens on that seat */
     open_at(3);
 
-    /* The seat says NO PAK over Import Player. With no card there is nothing to create a player on. */
+    /* The seat says NO PAK. With no card there is no slot to turn and nothing to create a player on. */
     int focus = 0;
-    const MwuiNode *root = Pak_PageBuild(nullptr, &focus);
-    TEST_CHECK(root && !strcmp(Pak_PageText(nullptr, "pak.status"), "NO PAK") && !strcmp(Pak_PageText(nullptr, "pak.import"), "IMPORT PLAYER"));
-    for (int i = 0; i < root->child_count; ++i)
-        TEST_CHECK(root->children[i].id != PAK_ID_CREATE && (root->children[i].id < PAK_ID_PROFILE || root->children[i].id > PAK_ID_PROFILE + 3));
-    const MwuiAction press = {.kind = MWUI_ACT_ACTIVATE, .id = PAK_ID_PROFILE};
-    TEST_CHECK(G_MenuPakAction(PAK_OWNER_PAGES, &press) == MOTECH_ERR_NOT_FOUND && state->page == PAK_PAGE_CARD);
+    TEST_CHECK(Pak_PageBuild(nullptr, &focus) && focus == PAK_ID_IMPORT && says("pak.status", "NO PAK") && says("pak.import", "IMPORT"));
+    static const int greyed[] = {PAK_ID_SLOT, PAK_ID_LOAD, PAK_ID_CREATE, PAK_ID_RENAME, PAK_ID_DELETE};
+    for (size_t i = 0; i < sizeof greyed / sizeof greyed[0]; ++i) {
+        const MwuiAction press = {.kind = MWUI_ACT_ACTIVATE, .id = greyed[i]};
+        TEST_CHECK(!Pak_Can(greyed[i]) && G_MenuPakAction(PAK_OWNER_PAGES, &press) == MOTECH_ERR_NOT_FOUND && state->page == PAK_PAGE_CARD);
+    }
 
     /* A cancelled picker leaves the page as it was. */
     picked_file = nullptr;
@@ -666,7 +696,7 @@ static void import_player_outcomes(void)
     TEST_CHECK(click(PAK_ID_IMPORT) == MOTECH_OK && state->page == PAK_PAGE_RESULT && IN_PakPresent(3));
     (void)snprintf(text, sizeof text, "%s", message_shown());
     TEST_CHECK(!strcmp(text, "NO PLAYERS FOUND") && state->players == 0);
-    TEST_CHECK(click(PAK_ID_OK) == MOTECH_OK && state->page == PAK_PAGE_CARD && !strcmp(Pak_PageText(nullptr, "pak.option.3"), "CREATE"));
+    TEST_CHECK(click(PAK_ID_OK) == MOTECH_OK && state->page == PAK_PAGE_CARD && Pak_Can(PAK_ID_CREATE));
 
     /* A pak with players goes straight back to the list. */
     seat_empty(3);
@@ -686,10 +716,10 @@ static void import_player_outcomes(void)
 }
 
 /**
- * The options of a player turn with left and right: LOAD, RENAME and DELETE. The option goes back to LOAD when the cursor leaves the
- * row, a delete asks first and takes that player alone, and no other controller answers a question.
+ * The rows of a player act on the slot shown: a delete asks first and takes that player alone, and no other controller answers a
+ * question.
  */
-static void options_of_a_player(void)
+static void rows_of_a_player(void)
 {
     static uint8_t image[IN_CPAK_BYTES];
     uint8_t packet[IN_PAKFMT_PLAYER_BYTES], before[IN_PAKFMT_PLAYER_BYTES];
@@ -699,32 +729,27 @@ static void options_of_a_player(void)
     TEST_CHECK(IN_PakReload(1) == MOTECH_OK && Pak_CardRead(1, image) == MOTECH_OK && Pak_PlayersRead(image, 0, before) == MOTECH_OK);
     Pak_BeginTrials(1);
     open_at(1);
-    const int row = PAK_ID_PROFILE + 1;
-    stand_on(row);
-    static const char *const words[] = {"RENAME", "DELETE", "LOADED"}; /* the trial before loaded this player */
-    for (int i = 0; i < 6; ++i)
-        TEST_CHECK(turn(row, 1) == MOTECH_OK && !strcmp(Pak_PageText(nullptr, "pak.option.1"), words[i % 3]));
-    TEST_CHECK(turn(row, -1) == MOTECH_OK && !strcmp(Pak_PageText(nullptr, "pak.option.1"), "DELETE"));
-    stand_on(PAK_ID_PROFILE);
-    TEST_CHECK(!strcmp(Pak_PageText(nullptr, "pak.option.1"), "LOADED") && !strcmp(Pak_PageText(nullptr, "pak.option.0"), "LOAD"));
-    stand_on(PAK_ID_PROFILE + 2);
-    TEST_CHECK(turn(PAK_ID_PROFILE + 2, 1) == MOTECH_OK && !strcmp(Pak_PageText(nullptr, "pak.option.2"), "CREATE"));
-
-    TEST_CHECK(turn(row, 1) == MOTECH_OK && click(row) == MOTECH_OK && state->page == PAK_PAGE_NAME);
-    TEST_CHECK(click(PAK_ID_BACK) == MOTECH_OK && state->page == PAK_PAGE_CARD && state->focus == row);
+    show_slot(1);
+    /* The cursor lights the row it moves to, and a pointer that leaves every row leaves the light. */
+    stand_on(PAK_ID_DELETE);
+    stand_on(0);
+    int focus = 0;
+    TEST_CHECK(Pak_PageBuild(nullptr, &focus) && focus == PAK_ID_DELETE);
+    TEST_CHECK(click(PAK_ID_RENAME) == MOTECH_OK && state->page == PAK_PAGE_NAME);
+    TEST_CHECK(click(PAK_ID_BACK) == MOTECH_OK && state->page == PAK_PAGE_CARD && state->focus == PAK_ID_RENAME && state->profile == 1);
 
     /* The third controller asks. The first one is not heard until the question is closed. */
-    TEST_CHECK(turn(row, -1) == MOTECH_OK);
-    const MwuiAction ask = {.kind = MWUI_ACT_ACTIVATE, .id = row, .seat = 2}, yes = {.kind = MWUI_ACT_ACTIVATE, .id = PAK_ID_YES, .seat = 2};
+    const MwuiAction ask = {.kind = MWUI_ACT_ACTIVATE, .id = PAK_ID_DELETE, .seat = 2}, yes = {.kind = MWUI_ACT_ACTIVATE, .id = PAK_ID_YES, .seat = 2};
     TEST_CHECK(G_MenuPakAction(PAK_OWNER_PAGES, &ask) == MOTECH_OK && state->page == PAK_PAGE_ASK && state->ask == PAK_ASK_DELETE);
-    TEST_CHECK(!strcmp(Pak_PageText(nullptr, "pak.delete.name"), "BETA"));
+    TEST_CHECK(says("pak.name", "BETA") && says("pak.delete.0", "DELETE PLAYER"));
     TEST_CHECK(click(PAK_ID_YES) == MOTECH_OK && state->page == PAK_PAGE_ASK);
     const MwuiAction back = {.kind = MWUI_ACT_BACK, .seat = 2};
     TEST_CHECK(G_MenuPakAction(PAK_OWNER_DIALOG, &back) == MOTECH_OK && state->page == PAK_PAGE_CARD && state->players == 2);
 
-    TEST_CHECK(turn(row, -1) == MOTECH_OK && G_MenuPakAction(PAK_OWNER_PAGES, &ask) == MOTECH_OK &&
+    TEST_CHECK(G_MenuPakAction(PAK_OWNER_PAGES, &ask) == MOTECH_OK &&
                G_MenuPakAction(PAK_OWNER_DIALOG, &yes) == MOTECH_OK && state->page == PAK_PAGE_CARD);
-    TEST_CHECK(state->players == 1 && state->profile_names[1][0] == 0 && !strcmp(Pak_PageText(nullptr, "pak.option.1"), "CREATE"));
+    TEST_CHECK(state->players == 1 && state->profile_names[1][0] == 0 && state->profile == 1);
+    TEST_CHECK(Pak_PageBuild(nullptr, &focus) && focus == PAK_ID_CREATE); /* DELETE is grey now, so the cursor leaves it */
     TEST_CHECK(Pak_CardRead(1, image) == MOTECH_OK && Pak_PlayersRead(image, 0, packet) == MOTECH_OK);
     TEST_CHECK(!memcmp(packet, before, PROFILE_BYTES) &&
                !memcmp(packet + (size_t)2 * PROFILE_BYTES, before + (size_t)2 * PROFILE_BYTES, (size_t)2 * PROFILE_BYTES));
@@ -743,10 +768,9 @@ static void broken_and_full_cards(void)
     set_card(1, "walk.bin");
     TEST_CHECK(IN_PakReload(1) == MOTECH_OK);
     Pak_BeginTrials(1);
-    TEST_CHECK(state->damaged && !strcmp(Pak_PageText(nullptr, "pak.status"), "PAK DAMAGED"));
-    const MwuiNode *root = Pak_PageBuild(nullptr, &focus);
-    for (int i = 0; i < root->child_count; ++i)
-        TEST_CHECK(root->children[i].kind != MWUI_CHOICE);
+    TEST_CHECK(state->damaged && !state->unusable && says("pak.status", "PAK 2 DAMAGED"));
+    TEST_CHECK(says("pak.wrong.0", "THE PLAYERS ON THIS PAK") && says("pak.wrong.1", "CANNOT BE READ"));
+    TEST_CHECK(Pak_PageBuild(nullptr, &focus) && focus == PAK_ID_IMPORT && !Pak_Can(PAK_ID_SLOT));
 
     IN_CpakFormat(image);
     for (unsigned page = IN_CPAK_FIRST_DATA_PAGE; page < IN_CPAK_PAGES; ++page)
@@ -755,13 +779,9 @@ static void broken_and_full_cards(void)
     put_file("walk.bin", image, sizeof image);
     TEST_CHECK(IN_PakReload(1) == MOTECH_OK);
     Pak_BeginTrials(1);
-    TEST_CHECK(state->full && !state->damaged && !strcmp(Pak_PageText(nullptr, "pak.full"), "NO ROOM FOR A PLAYER"));
+    TEST_CHECK(state->full && !state->damaged && says("pak.wrong.1", "NO ROOM FOR A PLAYER") && says("pak.status", "PAK 2 READY"));
     focus = 0;
-    root = Pak_PageBuild(nullptr, &focus);
-    bool greyed = false;
-    for (int i = 0; i < root->child_count; ++i)
-        greyed = greyed || (root->children[i].id == PAK_ID_CREATE && root->children[i].disabled);
-    TEST_CHECK(greyed && focus != PAK_ID_CREATE);
+    TEST_CHECK(Pak_PageBuild(nullptr, &focus) && focus == PAK_ID_IMPORT && !Pak_Can(PAK_ID_CREATE) && !Pak_Can(PAK_ID_SLOT));
 }
 
 /**
@@ -785,13 +805,18 @@ static void four_slots_are_independent(void)
     }
     PakState *state = Pak_State();
     Pak_Begin();
-    TEST_CHECK(state->slot == 0 && Pak_PlayerTurns() && UI_ScreenOpen(PAK_OWNER_PAGES) == MOTECH_OK);
+    TEST_CHECK(state->slot == 0 && Pak_SeatOffered(1) && !Pak_SeatOffered(2) && UI_ScreenOpen(PAK_OWNER_PAGES) == MOTECH_OK);
     static const int order[] = {1, 3, 0, 1};
     for (size_t i = 0; i < sizeof order / sizeof order[0]; ++i)
         TEST_CHECK(turn(PAK_ID_PLAYER, 1) == MOTECH_OK && state->slot == order[i]);
     TEST_CHECK(turn(PAK_ID_PLAYER, -1) == MOTECH_OK && state->slot == 0 && turn(PAK_ID_PLAYER, -1) == MOTECH_OK && state->slot == 3);
     TEST_CHECK(turn(PAK_ID_PLAYER, -1) == MOTECH_OK && state->slot == 1);
-    TEST_CHECK(click(PAK_ID_PROFILE) == MOTECH_OK && state->page == PAK_PAGE_NAME && state->players_note >= 0);
+    /* The pointer goes straight to the tab of a player that has one. */
+    TEST_CHECK(click(PAK_ID_SEAT + 3) == MOTECH_OK && state->slot == 3 && state->focus == PAK_ID_PLAYER);
+    TEST_CHECK(click(PAK_ID_SEAT + 1) == MOTECH_OK && state->slot == 1);
+    const MwuiAction no_tab = {.kind = MWUI_ACT_ACTIVATE, .id = PAK_ID_SEAT + 2};
+    TEST_CHECK(G_MenuPakAction(PAK_OWNER_PAGES, &no_tab) == MOTECH_ERR_NOT_FOUND && state->slot == 1);
+    TEST_CHECK(click(PAK_ID_CREATE) == MOTECH_OK && state->page == PAK_PAGE_NAME && state->players_note >= 0);
     TEST_CHECK(Pak_CardRead(1, after) == MOTECH_OK && memcmp(after, before[1], IN_CPAK_BYTES) != 0);
     TEST_CHECK(Pak_CardRead(0, after) == MOTECH_OK && !memcmp(after, before[0], IN_CPAK_BYTES));
     TEST_CHECK(Pak_CardRead(3, after) == MOTECH_OK && !memcmp(after, before[3], IN_CPAK_BYTES));
@@ -817,28 +842,36 @@ static void messages_break_into_lines(void)
 }
 
 /**
- * The card stands in one pane in the middle of the window: no row has a player's corner, and the cursor runs down one column from
- * the player selector to GO BACK and up again.
+ * Every page is one square in the middle of a wide window: nothing stands outside it, so no corner has a menu of its own, and the
+ * cursor runs down one column of the card page from the tabs to BACK and up again.
  */
-static void one_pane_in_the_middle(void)
+static void one_square_in_the_middle(void)
 {
     static MwuiBox boxes[UI_SCENE_MAX_BOXES];
     const MwuiTheme *theme = mwui_theme_shared();
+    PakState *state = Pak_State();
     put_file("walk.bin", card, sizeof card);
     set_card(1, "walk.bin");
     TEST_CHECK(IN_PakReload(1) == MOTECH_OK);
     Pak_BeginTrials(1);
-    int focus = 0;
-    float w = 0, h = 0;
-    const MwuiNode *root = Pak_PageBuild(nullptr, &focus);
-    TEST_CHECK(mwui_measure(root, theme, 4.5f, &w, &h) && w == 1170.0f);
-    const MwuiRect pane = {(1920 - w) * 0.5f, (1080 - h) * 0.5f, (1920 + w) * 0.5f, (1080 + h) * 0.5f};
-    const int count = mwui_layout(root, theme, pane, 4.5f, boxes, UI_SCENE_MAX_BOXES);
-    TEST_CHECK(count > 0 && focus == PAK_ID_PROFILE + 1); /* the player an earlier trial loaded */
-    for (int i = 0; i < count; ++i)
-        TEST_CHECK(boxes[i].rect.x0 + boxes[i].rect.x1 > 1919.0f && boxes[i].rect.x0 + boxes[i].rect.x1 < 1921.0f);
-    static const int order[] = {PAK_ID_PLAYER, PAK_ID_PROFILE, PAK_ID_PROFILE + 1, PAK_ID_PROFILE + 2, PAK_ID_PROFILE + 3,
-                                PAK_ID_IMPORT, PAK_ID_CONTINUE, PAK_ID_BACK};
+    int count = 0;
+    for (int page = PAK_PAGE_COUNT - 1; page >= 0; --page) { /* the card page last */
+        int focus = 0;
+        float w = 0, h = 0;
+        state->page = (PakPage)page;
+        state->focus = 0;
+        const MwuiNode *root = Pak_PageBuild(nullptr, &focus);
+        TEST_CHECK(mwui_measure(root, theme, 4.5f, &w, &h) && w == 1008.0f && h == 1008.0f);
+        const MwuiRect pane = {(1920 - w) * 0.5f, (1080 - h) * 0.5f, (1920 + w) * 0.5f, (1080 + h) * 0.5f};
+        count = mwui_layout(root, theme, pane, 4.5f, boxes, UI_SCENE_MAX_BOXES);
+        TEST_CHECK(count > 0);
+        for (int i = 0; i < count; ++i) {
+            const MwuiRect r = boxes[i].rect;
+            TEST_CHECK(r.x0 >= pane.x0 && r.x1 <= pane.x1 && r.y0 >= pane.y0 && r.y1 <= pane.y1 && r.x1 > r.x0 && r.y1 > r.y0);
+        }
+    }
+    TEST_CHECK(state->focus == PAK_ID_LOAD);
+    static const int order[] = {PAK_ID_PLAYER, PAK_ID_SLOT, PAK_ID_LOAD, PAK_ID_RENAME, PAK_ID_DELETE, PAK_ID_IMPORT, PAK_ID_CONTINUE, PAK_ID_BACK};
     for (size_t i = 0; i + 1 < sizeof order / sizeof order[0]; ++i) {
         TEST_CHECK(mwui_focus_step(boxes, count, order[i], MWUI_DIR_DOWN) == order[i + 1]);
         TEST_CHECK(mwui_focus_step(boxes, count, order[i + 1], MWUI_DIR_UP) == order[i]);
@@ -846,7 +879,95 @@ static void one_pane_in_the_middle(void)
 }
 
 /**
- * The loaded player alone reads LOADED, while its card holds it.
+ * The cursor reaches every letter and every row of the name page from the first one, by the four directions alone.
+ */
+static void name_page_is_walked(void)
+{
+    static MwuiBox boxes[UI_SCENE_MAX_BOXES];
+    PakState *state = Pak_State();
+    int focus = 0;
+    state->page = PAK_PAGE_NAME;
+    state->focus = 0;
+    const MwuiNode *root = Pak_PageBuild(nullptr, &focus);
+    const int count = mwui_layout(root, mwui_theme_shared(), (MwuiRect){0, 0, 672, 672}, 3.0f, boxes, UI_SCENE_MAX_BOXES);
+    TEST_CHECK(focus == PAK_ID_NAME_KEY && count > 0);
+    int reached[PAK_NAME_KEYS + 4] = {focus};
+    size_t found = 1;
+    for (size_t at = 0; at < found; ++at)
+        for (int dir = MWUI_DIR_UP; dir <= MWUI_DIR_RIGHT; ++dir) {
+            const int next = mwui_focus_step(boxes, count, reached[at], (MwuiDir)dir);
+            size_t known = 0;
+            while (known < found && reached[known] != next)
+                ++known;
+            if (known == found && found < sizeof reached / sizeof reached[0])
+                reached[found++] = next;
+        }
+    TEST_CHECK(found == sizeof reached / sizeof reached[0]);
+    TEST_CHECK(mwui_focus_step(boxes, count, PAK_ID_NAME_KEY, MWUI_DIR_RIGHT) == PAK_ID_NAME_KEY + 1 &&
+               mwui_focus_step(boxes, count, PAK_ID_NAME_KEY, MWUI_DIR_DOWN) == PAK_ID_NAME_KEY + 9);
+}
+
+static MoTechFs folder_fs;
+static const MoTechFs *file_fs;
+
+/** Names one path a folder, over the memory file system, which holds none. */
+static MoTechFsKind kind_with_folder(void *self, const char *path)
+{
+    return !strcmp(path, "folder") ? MOTECH_FS_DIR : file_fs->kind(self, path);
+}
+
+/**
+ * The boot probe and the pages say the same of every slot: a folder, a file of noise, a card with no id area, one with no index and
+ * a file of the wrong size are no Controller Pak on both, and no row but another card and the way out is left.
+ */
+static void bad_paks_are_refused_alike(void)
+{
+    static uint8_t noise[IN_CPAK_BYTES], no_id[IN_CPAK_BYTES], no_index[IN_CPAK_BYTES];
+    MoTechCvarRegistry *cvars = motech_engine_cvars(InTest_Engine());
+    PakState *state = Pak_State();
+    uint32_t next = 1;
+    for (size_t i = 0; i < sizeof noise; ++i) {
+        next = next * 1664525u + 1013904223u;
+        noise[i] = (uint8_t)(next >> 24u);
+    }
+    memcpy(no_id, card, sizeof no_id);
+    memset(no_id, 0, IN_CPAK_PAGE);
+    memcpy(no_index, card, sizeof no_index);
+    no_index[IN_CPAK_PAGE + 1] ^= 1u;
+    no_index[2 * IN_CPAK_PAGE + 1] ^= 1u;
+    file_fs = motech_engine_fs(InTest_Engine());
+    folder_fs = *file_fs;
+    folder_fs.kind = kind_with_folder;
+    TEST_CHECK(IN_PakInit(cvars, &folder_fs) == MOTECH_OK);
+    const struct {
+        const char *path;
+        const uint8_t *bytes;
+        size_t size;
+        PakBootResult boot;
+    } slots[] = {{"walk.bin", card, sizeof card, PAK_BOOT_READY},         {"", nullptr, 0, PAK_BOOT_ABSENT},
+                 {"folder", nullptr, 0, PAK_BOOT_UNUSABLE},               {"walk.bin", noise, sizeof noise, PAK_BOOT_UNUSABLE},
+                 {"walk.bin", no_id, sizeof no_id, PAK_BOOT_UNUSABLE},    {"walk.bin", no_index, sizeof no_index, PAK_BOOT_UNUSABLE},
+                 {"walk.bin", card, sizeof card - 1, PAK_BOOT_UNUSABLE}};
+    for (size_t i = 0; i < sizeof slots / sizeof slots[0]; ++i) {
+        if (slots[i].bytes)
+            put_file(slots[i].path, slots[i].bytes, slots[i].size);
+        set_card(1, slots[i].path);
+        const bool ready = slots[i].boot == PAK_BOOT_READY;
+        TEST_CHECK(IN_PakReload(1) == (ready ? MOTECH_OK : MOTECH_ERR_NOT_FOUND));
+        TEST_CHECK(PakBoot_Look(1) == slots[i].boot);
+        Pak_BeginTrials(1);
+        TEST_CHECK(state->present == (slots[i].boot != PAK_BOOT_ABSENT) && state->unusable == (slots[i].boot == PAK_BOOT_UNUSABLE));
+        TEST_CHECK(Pak_Can(PAK_ID_SLOT) == ready && Pak_Can(PAK_ID_LOAD) == ready && Pak_Can(PAK_ID_IMPORT));
+        if (slots[i].boot == PAK_BOOT_UNUSABLE)
+            TEST_CHECK(says("pak.status", "PAK 2 CANNOT BE USED") && says("pak.wrong.1", "CANNOT BE USED") && Pak_SeatOffered(1));
+    }
+    TEST_CHECK(PakBoot_Look(-1) == PAK_BOOT_ABSENT && PakBoot_Look(PAK_BOOT_PORTS) == PAK_BOOT_ABSENT);
+    set_card(1, "");
+    TEST_CHECK(IN_PakInit(cvars, file_fs) == MOTECH_OK);
+}
+
+/**
+ * The loaded player alone has its box ticked, while its card holds it.
  */
 static void loaded_player_is_marked(void)
 {
@@ -856,9 +977,9 @@ static void loaded_player_is_marked(void)
     (void)snprintf(state->profile_names[1], sizeof state->profile_names[1], "BETA");
     TEST_CHECK(!Pak_Ticked(0) && !Pak_Ticked(1) && !Pak_Ticked(2));
     Pak_Tick(1);
-    TEST_CHECK(!Pak_Ticked(0) && Pak_Ticked(1) && !Pak_Ticked(2) && !strcmp(Pak_PageText(nullptr, "pak.option.1"), "LOADED"));
+    TEST_CHECK(!Pak_Ticked(0) && Pak_Ticked(1) && !Pak_Ticked(2));
     state->slot = 3;
-    TEST_CHECK(!Pak_Ticked(1) && !strcmp(Pak_PageText(nullptr, "pak.option.1"), "LOAD"));
+    TEST_CHECK(!Pak_Ticked(1));
     state->slot = 2;
     (void)snprintf(state->profile_names[1], sizeof state->profile_names[1], "GAMMA");
     TEST_CHECK(!Pak_Ticked(1));
@@ -891,11 +1012,13 @@ int main(void)
     player_saves_to_its_card();
     created_player_is_a_new_player();
     import_player_outcomes();
-    options_of_a_player();
+    rows_of_a_player();
     broken_and_full_cards();
     four_slots_are_independent();
     messages_break_into_lines();
-    one_pane_in_the_middle();
+    one_square_in_the_middle();
+    name_page_is_walked();
+    bad_paks_are_refused_alike();
     loaded_player_is_marked();
     IN_Shutdown();
     InTest_Destroy();

@@ -31,6 +31,12 @@ void IN_CpakFormat(uint8_t *image);
 void IN_CpakIndexSeal(uint8_t *image);
 /* Id block at offset (0x20 etc.): checksums and header fields hold. */
 int IN_CpakIdOk(const uint8_t *id_block);
+/* The offset of the first of the four id blocks that holds, or -1 for a card with none or a null image. */
+int IN_CpakIdFind(const uint8_t *image);
+/* A 256 byte index table is trusted when its checksum holds. */
+int IN_CpakIndexOk(const uint8_t *table);
+/* A usable card: one id block and one of the two index tables hold. The boot, the pages and the note calls all ask this. */
+int IN_CpakOk(const uint8_t *image);
 /* The two checksums of the first 28 bytes of an id block. */
 void IN_CpakIdSums(const uint8_t *id_block, uint16_t *sum, uint16_t *inverted);
 /* CRC-8 (polynomial 0x85) the card sends after 32 data bytes and after a write. */

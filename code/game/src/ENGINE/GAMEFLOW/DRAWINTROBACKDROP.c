@@ -49,21 +49,12 @@ extern u32 Defs_GetMemorySize(void);
 void OnMode5DrawComplete(void *session) {
 }
 
-extern s32 Note_IsChannelReady(s32 index);
-
-/* Looks at one Controller Pak slot with the cartridge's own probe and says what it found. A slot whose pak reads, or whose
- * channel is ready, is READY. A pak that is damaged, full or not a Controller Pak is UNUSABLE. A slot with no pak is ABSENT.
- * The probe leaves the pak enabled: the slots stay as the game found them. */
+/* Looks at one Controller Pak slot. The cartridge's own probe fills its records of the port, and the card store says what the
+ * slot holds: a pad with a rumble motor and no usable pak is not a ready pak. The probe leaves the pak enabled: the slots stay
+ * as the game found them. */
 static PakBootResult Session_ProbePakSlot(int port) {
     Note_ProbeStatus(port);
-    const s32 status = Note_GetStatus(port);
-    if (status == 0 || Note_IsChannelReady(port)) {
-        return PAK_BOOT_READY;
-    }
-    if (status == -1 || status == -3 || status == -4) {
-        return PAK_BOOT_UNUSABLE;
-    }
-    return PAK_BOOT_ABSENT;
+    return PakBoot_Look(port);
 }
 
 /* Mode 0 is the Accessing Controller Pak screen: it opens, and the probe visits the four slots one after the other. */

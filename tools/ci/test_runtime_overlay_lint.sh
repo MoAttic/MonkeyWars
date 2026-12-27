@@ -54,7 +54,7 @@ refused() { # expected-text, command...
 
 # A path with a space is still scanned, by the file walk rule and by the line rules.
 mkdir -p "$work/a dir"
-cp -- "$F/l1/l1.c" "$work/a dir/my view.c"
+cat -- "$F/l1/l1.c" >"$work/a dir/my view.c"
 refused "L1 $work/a dir/my view.c" sh tools/ci/runtime-overlay-lint.sh "$work" "$WIRE"
 printf 'int x = STORAGE_VIEW;\n' >"$work/a dir/my view.c"
 refused "L3 $work/a dir/my view.c" sh tools/ci/runtime-overlay-lint.sh "$work" "$WIRE"
@@ -62,11 +62,11 @@ refused "L3 $work/a dir/my view.c" sh tools/ci/runtime-overlay-lint.sh "$work" "
 # The tracked scan of a throwaway repository.
 repo=$work/repo
 mkdir -p "$repo/tools/ci" "$repo/code/game"
-cp tools/ci/runtime-overlay-lint.sh "$repo/tools/ci/"
+cat tools/ci/runtime-overlay-lint.sh >"$repo/tools/ci/runtime-overlay-lint.sh"
 git -C "$repo" init -q
 printf '# none\n' >"$repo/tools/ci/wire_records.txt"
 printf 'int a;\n' >"$repo/code/game/a.c"
-cp -- "$F/l1/l1.c" "$repo/code/game/vué.c"
+cat -- "$F/l1/l1.c" >"$repo/code/game/vué.c"
 git -C "$repo" add -A
 refused "L1 code/game/vué.c" sh "$repo/tools/ci/runtime-overlay-lint.sh"
 # A tracked file that is deleted or renamed away does not stop the scan of the files after it.

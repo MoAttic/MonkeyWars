@@ -51,9 +51,6 @@ _Static_assert(PACK_CULL_NONE == R_CULL_NONE && PACK_CULL_BACK == R_CULL_BACK, "
 /** Room for one image path of a material, its end included. */
 enum { PACK_IMAGE_PATH_BYTES = 128 };
 
-/** Game frames each image of a level material shows, as a level file holds no time of its own. */
-enum { PACK_LEVEL_FRAME_TICKS = 4 };
-
 typedef struct Com_Json Com_Json;
 
 /**

@@ -147,6 +147,13 @@ int main(void)
     Test_Check(draw(INT8_MAX, &z) == INT8_MAX % IMAGES, "the largest variation a record holds starts over too");
     g_gameLoopFrameCount = 7 * FRAME_TICKS;
     Test_Check(draw(R_VARIATION_CYCLE, &z) == 7, "variation -1 steps through the images by the game clock");
+    int still = 0, timed = 0;
+    for (g_gameLoopFrameCount = 0; g_gameLoopFrameCount < 60; ++g_gameLoopFrameCount) {
+        still += draw(3, &z) == 3;
+        timed += draw(R_VARIATION_CYCLE, &z) == (int)(g_gameLoopFrameCount / FRAME_TICKS) % IMAGES;
+    }
+    Test_Check(still == 60, "a wall that names its image keeps it at every game frame");
+    Test_Check(timed == 60, "each image of a cycle shows for the game frames its material names");
     g_gameLoopFrameCount = (256 + 4) * FRAME_TICKS;
     const int flicker = draw(GEOMETRY_VARIATION_FLICKER, &z);
     Test_Check(flicker >= 0 && flicker < IMAGES, "variation -2 begins a step with a random image");

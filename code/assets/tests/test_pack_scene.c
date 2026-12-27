@@ -21,10 +21,13 @@
     "\"nodes\":[" nodes "]}"
 
 #define PLAIN "{\"pbrMetallicRoughness\":{\"baseColorFactor\":[0.5,1,0,1]}}"
-#define IMAGES(list) "{\"extras\":{\"image\":\"a.png\"," list ":[\"a.png\",\"b.png\"],\"mirror_s\":true}}"
+#define TEXTURED(extras) "{\"extras\":{\"image\":\"a.png\"," extras "}}"
+#define TWO "\"variations\":[\"a.png\",\"b.png\"]"
+#define IMAGES TEXTURED(TWO ",\"frame_ticks\":3,\"mirror_s\":true")
 #define MOVED "[1,0,0,0,0,1,0,0,0,0,1,0,10,0,0,1]"
+#define SHOWS(variation) ",\"extras\":{\"variation\":" variation "}}"
 #define TREE                                                                                                       \
-    "{\"mesh\":0,\"matrix\":" MOVED "},{\"mesh\":1,\"name\":\"lift1\",\"extras\":{\"variation\":1}},"               \
+    "{\"mesh\":0,\"matrix\":" MOVED SHOWS("0") ",{\"mesh\":1,\"name\":\"lift1\"" SHOWS("1") ","                      \
     "{\"children\":[0,1],\"matrix\":" MOVED "}"
 
 /**
@@ -55,23 +58,32 @@ static int load(const char *json, Pack_Scene *scene)
 static void test_load(void)
 {
     Pack_Scene scene;
-    CHECK(load(SCENE_JSON(PLAIN "," IMAGES("\"variations\""), TREE), &scene) == MOTECH_OK);
+    CHECK(load(SCENE_JSON(PLAIN "," IMAGES, TREE), &scene) == MOTECH_OK);
     CHECK(scene.model_count == 2 && scene.node_count == 2);
     if (scene.node_count != 2) return;
     CHECK(scene.nodes[0].matrix[12] == 20.0f && scene.nodes[1].matrix[12] == 10.0f);
     CHECK(scene.nodes[0].low[0] == 20.0f && scene.nodes[0].high[0] == 21.0f && scene.nodes[0].high[1] == 2.0f);
-    CHECK(scene.nodes[0].variation == R_VARIATION_CYCLE && scene.nodes[1].variation == 1);
+    CHECK(scene.nodes[0].variation == 0 && scene.nodes[1].variation == 1);
     CHECK(scene.nodes[0].name[0] == '\0' && strcmp(scene.nodes[1].name, "lift1") == 0);
     const R_MaterialDef *plain = &scene.models[0].materials[0];
     CHECK(scene.models[0].material_count == 1 && plain->image_count == 0 && plain->prim[0] == 255);
     CHECK(plain->env[0] == 0 && plain->env[3] == 255);
     CHECK(scene.models[0].vertices[0].color[0] == 0.5f && scene.models[0].vertices[0].color[2] == 0.0f);
     const R_MaterialDef *textured = &scene.models[1].materials[0];
-    CHECK(textured->image_count == 2 && textured->frame_ticks == PACK_LEVEL_FRAME_TICKS);
+    CHECK(textured->image_count == 2 && textured->frame_ticks == 3);
     CHECK(textured->wrap_u == PACK_WRAP_MIRROR && textured->wrap_v == PACK_WRAP_REPEAT);
     Pack_SceneFree(&scene);
-    CHECK(load(SCENE_JSON(PLAIN "," IMAGES("\"frames\""), TREE), &scene) == MOTECH_OK);
-    CHECK(scene.node_count == 2 && scene.nodes[1].variation == R_VARIATION_CYCLE);
+}
+
+/** Checks that two nodes of one mesh keep their own pick: a wall stands still on an image while water runs through all. */
+static void test_still_beside_moving(void)
+{
+    Pack_Scene scene;
+    const char *const nodes = SCENE_JSON(PLAIN "," IMAGES, "{\"mesh\":1" SHOWS("0") ",{\"mesh\":1" SHOWS("-1"));
+    CHECK(load(nodes, &scene) == MOTECH_OK && scene.node_count == 2);
+    if (scene.node_count != 2) return;
+    CHECK(scene.nodes[0].model == scene.nodes[1].model);
+    CHECK(scene.nodes[0].variation == 0 && scene.nodes[1].variation == R_VARIATION_CYCLE);
     Pack_SceneFree(&scene);
 }
 
@@ -81,11 +93,18 @@ static void test_refusals(void)
     static const char *const bad[] = {
         SCENE_JSON(PLAIN ",{\"extras\":{\"prim\":[1,2,3,4]}}", TREE),
         SCENE_JSON(PLAIN ",{\"extras\":{\"image\":\"a.png\"}}", TREE),
-        SCENE_JSON(PLAIN ",{\"extras\":{\"frames\":[\"a.png\"]}}", TREE),
+        SCENE_JSON(PLAIN ",{\"extras\":{\"variations\":[\"a.png\"]}}", TREE),
+        SCENE_JSON(PLAIN ",{\"extras\":{\"frame_ticks\":1}}", TREE),
+        SCENE_JSON(PLAIN "," TEXTURED("\"frames\":[\"a.png\",\"b.png\"]"), TREE),
+        SCENE_JSON(PLAIN "," TEXTURED(TWO), TREE),
+        SCENE_JSON(PLAIN "," TEXTURED(TWO ",\"frame_ticks\":0"), TREE),
+        SCENE_JSON(PLAIN "," PLAIN, "{\"mesh\":0}"),
+        SCENE_JSON(PLAIN "," PLAIN, "{\"mesh\":0" SHOWS("-2")),
+        SCENE_JSON(PLAIN "," PLAIN, "{\"mesh\":0" SHOWS("0.5")),
         SCENE_JSON(PLAIN ",{\"pbrMetallicRoughness\":{\"baseColorTexture\":{\"index\":0}}}", TREE),
-        SCENE_JSON(PLAIN "," PLAIN, "{\"mesh\":2}"),
-        SCENE_JSON(PLAIN "," PLAIN, "{\"mesh\":0,\"translation\":[1,0,0]}"),
-        SCENE_JSON(PLAIN "," PLAIN, "{\"mesh\":0,\"children\":[1]},{\"children\":[0]}"),
+        SCENE_JSON(PLAIN "," PLAIN, "{\"mesh\":2" SHOWS("0")),
+        SCENE_JSON(PLAIN "," PLAIN, "{\"mesh\":0,\"translation\":[1,0,0]" SHOWS("0")),
+        SCENE_JSON(PLAIN "," PLAIN, "{\"mesh\":0,\"children\":[1]" SHOWS("0") ",{\"children\":[0]}"),
         SCENE_JSON(PLAIN "," PLAIN, "{\"name\":\"empty\"}"),
     };
     for (size_t i = 0; i < sizeof bad / sizeof *bad; ++i) {
@@ -102,6 +121,7 @@ static void test_refusals(void)
 int main(void)
 {
     test_load();
+    test_still_beside_moving();
     test_refusals();
     return failures ? 1 : 0;
 }

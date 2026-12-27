@@ -483,7 +483,7 @@ static int read_material_state(const Com_Json *material, R_MaterialDef *def)
  */
 static int read_level_material(const Com_Json *material, R_MaterialDef *def, float tint[4])
 {
-    static const char *const known[] = {"image", "frames", "variations", "mirror_s", "source_flags"};
+    static const char *const known[] = {"image", "variations", "frame_ticks", "mirror_s", "source_flags"};
     const Com_Json *pbr = Com_JsonMember(material, "pbrMetallicRoughness");
     const Com_Json *extras = Com_JsonMember(material, "extras");
     if (!Com_JsonIsObject(material) || Com_JsonContains(pbr, "baseColorTexture") ||
@@ -513,14 +513,11 @@ static int read_level_material(const Com_Json *material, R_MaterialDef *def, flo
         if (!Com_JsonIsBool(mirror)) return MOTECH_ERR_FORMAT;
         if (Com_JsonGetBool(mirror)) def->wrap_u = PACK_WRAP_MIRROR;
     }
-    const bool frames = Com_JsonContains(extras, "frames"), variations = Com_JsonContains(extras, "variations");
     if (Com_JsonContains(extras, "image")) {
         const char *image = Com_JsonGetString(Com_JsonMember(extras, "image"), nullptr);
-        if (!image || frames == variations) return MOTECH_ERR_FORMAT;
-        const int status = read_images(Com_JsonMember(extras, frames ? "frames" : "variations"), image, def);
+        const int status = image ? read_variations(material, image, def) : MOTECH_ERR_FORMAT;
         if (status != MOTECH_OK) return status;
-        if (def->image_count > 1) def->frame_ticks = PACK_LEVEL_FRAME_TICKS;
-    } else if (frames || variations) {
+    } else if (Com_JsonContains(extras, "variations") || Com_JsonContains(extras, "frame_ticks")) {
         return MOTECH_ERR_FORMAT;
     }
     return read_material_state(material, def);

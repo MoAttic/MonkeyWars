@@ -16,6 +16,8 @@ static uint32_t s_drawn[4];
 static float s_world[4][16];
 static R_ModelState s_state;
 static uint64_t s_caster[4];
+static int32_t s_variation[4];
+static uint32_t s_clock;
 static bool s_elevated, s_marked[4];
 
 /**
@@ -94,6 +96,7 @@ int R_ModelDraw(R_ModelHandle model, uint32_t part, const float (*bones)[16], ui
     s_drawn[s_draws] = model - 1;
     s_caster[s_draws] = state->caster;
     s_marked[s_draws] = s_elevated;
+    s_variation[s_draws] = state->variation;
     memcpy(s_world[s_draws++], bones, sizeof s_world[0]);
     s_state = *state;
     return MOTECH_OK;
@@ -108,7 +111,7 @@ int R_ModelDraw(R_ModelHandle model, uint32_t part, const float (*bones)[16], ui
  */
 static int draw(float depth_scale, float depth_base, float far) {
     const float clip[16] = {[0] = 1, [5] = 1, [10] = 1, [11] = depth_scale, [15] = depth_base};
-    const R_ModelState view = {.clock = 7};
+    const R_ModelState view = {.clock = s_clock};
     s_draws = 0;
     return LevelDraw_View((const Level *)&s_fixture, clip, far, &view);
 }
@@ -122,6 +125,7 @@ int main(void) {
     s_info[0x0A] = 255;
     s_info[0x0D] = 51;
     s_info[0x12] = 127;
+    s_clock = 7;
 
     s_refuse = 2;
     CHECK(draw(0, 2000, 5000) == MOTECH_ERR_FORMAT && s_draws == 0 && s_released == 1);
@@ -139,6 +143,11 @@ int main(void) {
     CHECK(draw(0, 2000, 5000) == MOTECH_OK && s_registered == 2);
     /* The lift casts as level geometry that moves. The floor casts nothing. */
     CHECK(s_caster[0] == 0 && s_caster[1] != 0 && !s_marked[0] && s_marked[1] && !s_elevated);
+    /* A still node names one image at every game frame, beside a node that runs through them by the clock. */
+    s_fixture.nodes[0].variation = 2;
+    for (s_clock = 0; s_clock < 60; ++s_clock)
+        CHECK(draw(0, 2000, 5000) == MOTECH_OK && s_variation[0] == 2 &&
+              s_variation[1] == R_VARIATION_CYCLE && s_state.clock == s_clock);
     /* Above the view it is still drawn, since its shadow falls into it. */
     s_lift[1] = 2300;
     CHECK(draw(0, 2000, 5000) == MOTECH_OK && s_draws == 2);

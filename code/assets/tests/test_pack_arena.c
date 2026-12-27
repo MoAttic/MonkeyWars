@@ -21,7 +21,8 @@ static const char *const GLB_JSON =
     "\"accessors\":[{\"bufferView\":0,\"componentType\":5126,\"count\":3,\"type\":\"VEC3\"},"
     "{\"bufferView\":1,\"componentType\":5123,\"count\":3,\"type\":\"SCALAR\"}],\"materials\":[{}],"
     "\"meshes\":[{\"primitives\":[{\"attributes\":{\"POSITION\":0},\"indices\":1,\"material\":0}]}],"
-    "\"nodes\":[{\"mesh\":0},{\"mesh\":0,\"name\":\"lift1\"}]}";
+    "\"nodes\":[{\"mesh\":0,\"extras\":{\"variation\":0}},"
+    "{\"mesh\":0,\"name\":\"lift1\",\"extras\":{\"variation\":0}}]}";
 
 /**
  * Builds a mesh of one triangle, padded to four bytes as the writer pads it.

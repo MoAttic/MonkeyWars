@@ -2,7 +2,8 @@
 /**
  * @file pack_scene.c
  * @brief The node tree of a level GLB: parents multiplied into each drawn node, its world box and its variation. A node
- *        with a translation, rotation or scale, two parents or a ring of parents refuses the file.
+ *        with a translation, rotation or scale, two parents or a ring of parents refuses the file, and so does a drawn
+ *        node that names no variation.
  */
 #include "assets/pack_scene.h"
 
@@ -61,25 +62,8 @@ static bool read_parents(const Com_Json *nodes, uint32_t *parent, uint32_t count
 }
 
 /**
- * Tells whether a mesh wears a material from which a node picks its image.
- * @param doc The glTF document.
- * @param mesh The mesh index.
- * @return true when one of its materials has more than one variation.
- */
-static bool mesh_picks(const Com_Json *doc, uint32_t mesh)
-{
-    const Com_Json *materials = Com_JsonMember(doc, "materials");
-    const Com_Json *primitives = Com_JsonMember(Com_JsonAt(Com_JsonMember(doc, "meshes"), mesh), "primitives");
-    for (size_t p = 0; p < Com_JsonSize(primitives); ++p) {
-        const long long at = Com_JsonGetInteger(Com_JsonMember(Com_JsonAt(primitives, p), "material"));
-        const Com_Json *extras = Com_JsonMember(Com_JsonAt(materials, (size_t)at), "extras");
-        if (Com_JsonSize(Com_JsonMember(extras, "variations")) > 1) return true;
-    }
-    return false;
-}
-
-/**
- * Fills one drawn node.
+ * Fills one drawn node. Each one names the image it shows, since a still wall and running water can wear the same kind of
+ * material. A node that names none is refused.
  * @param doc The glTF document.
  * @param parent The parents of all nodes.
  * @param index The node.
@@ -123,14 +107,11 @@ static bool read_node(const Com_Json *doc, const uint32_t *parent, uint32_t inde
         }
     }
 
-    const Com_Json *extras = Com_JsonMember(node, "extras");
-    const Com_Json *pick = Com_JsonMember(extras, "variation");
-    long long variation = 0;
-    if (Com_JsonContains(extras, "variation"))
-        variation = Com_JsonIsInteger(pick) ? Com_JsonGetInteger(pick) : -1;
-    if (variation < 0 || variation > INT32_MAX) return false;
-    /* Without a material to pick from, the draw cycles the frames. */
-    out->variation = mesh_picks(doc, out->model) ? (int32_t)variation : R_VARIATION_CYCLE;
+    const Com_Json *pick = Com_JsonMember(Com_JsonMember(node, "extras"), "variation");
+    if (!Com_JsonIsInteger(pick)) return false;
+    const long long variation = Com_JsonGetInteger(pick);
+    if (variation < R_VARIATION_CYCLE || variation > INT32_MAX) return false;
+    out->variation = (int32_t)variation;
 
     size_t length = 0;
     const char *name = Com_JsonGetString(Com_JsonMember(node, "name"), &length);

@@ -19,7 +19,7 @@ typedef struct Pack_SceneNode {
     uint32_t model;        /* index into models */
     float matrix[16];      /* column major, metres, the matrices of the parents multiplied in */
     float low[3], high[3]; /* world box in metres */
-    int32_t variation;     /* the image that a material with variations shows */
+    int32_t variation;     /* the image each material shows, or R_VARIATION_CYCLE to run through them */
     char name[32];         /* empty for most */
 } Pack_SceneNode;
 

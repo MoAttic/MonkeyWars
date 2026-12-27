@@ -10,10 +10,12 @@ add_test(NAME input_rig_assets_and_installer_fixes COMMAND test_input_rig_assets
     WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 set_tests_properties(input_rig_assets_and_installer_fixes PROPERTIES LABELS unit TIMEOUT 10)
 
-# The pad lines plug a virtual pad into SDL's own joystick subsystem, so they are a slice test.
+# The pad lines plug a virtual pad into the fake pads.
+include("${PROJECT_SOURCE_DIR}/tests/fake_pads.cmake")
 add_executable(test_input_rig_pads test_input_rig_pads.c)
 target_link_libraries(test_input_rig_pads PRIVATE rw_engine)
 target_include_directories(test_input_rig_pads PRIVATE "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}/tests")
+rage_fake_pads(test_input_rig_pads)
 rw_warnings(test_input_rig_pads)
 add_test(NAME input_rig_pads COMMAND test_input_rig_pads WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
-set_tests_properties(input_rig_pads PROPERTIES LABELS slice TIMEOUT 10)
+set_tests_properties(input_rig_pads PROPERTIES LABELS unit TIMEOUT 10)

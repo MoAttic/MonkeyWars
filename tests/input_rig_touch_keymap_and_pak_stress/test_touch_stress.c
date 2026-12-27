@@ -263,6 +263,33 @@ static void finger_event(uint32_t type, SDL_WindowID window, MoTechViewportRect 
     TEST_CHECK(IN_TouchEvent(&event));
 }
 
+/* The windows a finger can be on. The bridge reads only the size of one, so the two calls it makes are faked. */
+static struct {
+    SDL_WindowID id;
+    int w, h;
+} fake_windows[4];
+
+/* The linker option --wrap sends each SDL call to the symbol in the quotes. */
+SDL_Window *Fake_GetWindowFromID(SDL_WindowID id) __asm__("__wrap_SDL_GetWindowFromID");
+bool Fake_GetWindowSize(SDL_Window *window, int *w, int *h) __asm__("__wrap_SDL_GetWindowSize");
+
+SDL_Window *Fake_GetWindowFromID(SDL_WindowID id) {
+    for (size_t i = 0; i < sizeof fake_windows / sizeof *fake_windows; ++i)
+        if (id != 0 && fake_windows[i].id == id)
+            return (SDL_Window *)(void *)&fake_windows[i];
+    return NULL;
+}
+
+bool Fake_GetWindowSize(SDL_Window *window, int *w, int *h) {
+    for (size_t i = 0; i < sizeof fake_windows / sizeof *fake_windows; ++i)
+        if ((void *)window == (void *)&fake_windows[i]) {
+            *w = fake_windows[i].w;
+            *h = fake_windows[i].h;
+            return true;
+        }
+    return false;
+}
+
 /**
  * SDL finger events lay out over the size of their window, and a change of size releases what was
  * held.
@@ -270,17 +297,16 @@ static void finger_event(uint32_t type, SDL_WindowID window, MoTechViewportRect 
 static void window_events(void) {
     static const int sizes[][2] = {{1, 1}, {1337, 777}, {419, 1999}, {20000, 10984}};
     enum { SIZES = sizeof sizes / sizeof *sizes };
-    SDL_Window *windows[SIZES];
+    static_assert(SIZES == sizeof fake_windows / sizeof *fake_windows, "one fake window a size");
     MoTechTouchLayout layouts[SIZES];
     for (int i = 0; i < SIZES; ++i) {
-        windows[i] = SDL_CreateWindow("touch", sizes[i][0], sizes[i][1], SDL_WINDOW_HIDDEN);
-        TEST_CHECK(windows[i]);
-        int w = 0, h = 0;
-        TEST_CHECK(SDL_GetWindowSize(windows[i], &w, &h) && w == sizes[i][0] && h == sizes[i][1]);
-        layouts[i] = surface((float)w, (float)h);
+        fake_windows[i].id = (SDL_WindowID)(i + 1);
+        fake_windows[i].w = sizes[i][0];
+        fake_windows[i].h = sizes[i][1];
+        layouts[i] = surface((float)sizes[i][0], (float)sizes[i][1]);
     }
     for (int i = 0; i < SIZES; ++i) {
-        const SDL_WindowID id = SDL_GetWindowID(windows[i]);
+        const SDL_WindowID id = fake_windows[i].id;
         finger_event(SDL_EVENT_FINGER_DOWN, id, layouts[i].buttons[0], &layouts[i]);
         finger_event(SDL_EVENT_FINGER_MOTION, id, layouts[i].buttons[0], &layouts[i]);
         drain();
@@ -290,28 +316,26 @@ static void window_events(void) {
         drain();
         all_released();
     }
-    finger_event(SDL_EVENT_FINGER_DOWN, SDL_GetWindowID(windows[1]), layouts[1].buttons[2],
+    finger_event(SDL_EVENT_FINGER_DOWN, fake_windows[1].id, layouts[1].buttons[2],
                  &layouts[1]);
     drain();
     TEST_CHECK(pad.button[2] == 1.0f);
-    finger_event(SDL_EVENT_FINGER_MOTION, SDL_GetWindowID(windows[2]), layouts[2].look,
+    finger_event(SDL_EVENT_FINGER_MOTION, fake_windows[2].id, layouts[2].look,
                  &layouts[2]);
     drain();
     all_released();
     finger_event(SDL_EVENT_FINGER_DOWN, 0, layouts[1].buttons[2], &layouts[1]);
     drain();
     TEST_CHECK(pad.events == 0);
-    finger_event(SDL_EVENT_FINGER_DOWN, SDL_GetWindowID(windows[2]), layouts[2].buttons[1],
+    finger_event(SDL_EVENT_FINGER_DOWN, fake_windows[2].id, layouts[2].buttons[1],
                  &layouts[2]);
     drain();
     set_touch(false);
-    finger_event(SDL_EVENT_FINGER_DOWN, SDL_GetWindowID(windows[2]), layouts[2].buttons[3],
+    finger_event(SDL_EVENT_FINGER_DOWN, fake_windows[2].id, layouts[2].buttons[3],
                  &layouts[2]);
     drain();
     all_released();
     set_touch(true);
-    for (int i = 0; i < SIZES; ++i)
-        SDL_DestroyWindow(windows[i]);
 }
 
 /**
@@ -336,8 +360,6 @@ int main(void) {
     }
     hostile_coordinates();
     saturated_ring();
-    TEST_CHECK(SDL_SetHintWithPriority(SDL_HINT_VIDEO_DRIVER, "dummy", SDL_HINT_OVERRIDE));
-    TEST_CHECK(SDL_Init(SDL_INIT_VIDEO));
     window_events();
     SDL_Quit();
     motech_cvar_registry_destroy(registry);

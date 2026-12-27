@@ -16,6 +16,10 @@ foreach(module routing seats determinism late_latch)
     rw_warnings(${target})
 endforeach()
 
+# The seats plug virtual pads into the fake pads.
+include("${PROJECT_SOURCE_DIR}/tests/fake_pads.cmake")
+rage_fake_pads(test_input_tick_seats)
+
 # The late latch runs the game's own tick and render over a faked game step.
 foreach(symbol Cache_LoadStart Cache_PumpLoads Game_Boot Game_Tick ItemMenu_RestoreBootMemory Hud_FrameIsOpen
         Hud_FramePublish G_MenuFrameTick R_FrameLatch)
@@ -26,8 +30,6 @@ foreach(module routing seats late_latch)
     add_test(NAME input_tick_${module} COMMAND test_input_tick_${module})
     set_tests_properties(input_tick_${module} PROPERTIES LABELS unit TIMEOUT 20)
 endforeach()
-# It plugs virtual pads into SDL's own gamepad subsystem.
-set_tests_properties(input_tick_seats PROPERTIES LABELS slice)
 
 # One test for each odd tick rate keeps every test short, and one more varies the inputs. Every input runs under each
 # poison byte in an entry of its own, and the test compares what they wrote. A run that is not listed here fails it. A

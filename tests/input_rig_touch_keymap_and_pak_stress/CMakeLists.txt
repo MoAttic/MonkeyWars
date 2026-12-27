@@ -11,5 +11,10 @@ foreach(module rig touch keymap pak)
     add_test(NAME input_stress_${module} COMMAND ${target})
     set_tests_properties(input_stress_${module} PROPERTIES LABELS unit TIMEOUT 10)
 endforeach()
-# Both start a real SDL subsystem.
-set_tests_properties(input_stress_rig input_stress_touch PROPERTIES LABELS slice)
+# The rig plugs virtual pads into the fake pads.
+include("${PROJECT_SOURCE_DIR}/tests/fake_pads.cmake")
+rage_fake_pads(input_stress_test_rig)
+# The touch bridge reads the size of a window, which the test fakes.
+foreach(call GetWindowFromID GetWindowSize)
+    target_link_options(input_stress_test_touch PRIVATE "LINKER:--wrap=SDL_${call}")
+endforeach()

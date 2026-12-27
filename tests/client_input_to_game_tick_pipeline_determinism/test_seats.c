@@ -1,10 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module One to four seats on SDL virtual gamepads that the input rig plugs in and presses by
+ * @module One to four seats on fake gamepads that the input rig plugs in and presses by
  * input frame, beside the keyboard: each press reaches its own seat, seat changes and state
  * transitions leave nothing stuck.
  */
-#include <SDL3/SDL_hints.h>
 #include <SDL3/SDL_init.h>
 #include <SDL3/SDL_scancode.h>
 #include <stdio.h>
@@ -12,6 +11,7 @@
 #include <string.h>
 #include <unistd.h>
 
+#include "fake_pads.h"
 #include "in_plugin.h"
 #include "in_rig.h"
 #include "in_sdl.h"
@@ -161,9 +161,7 @@ static void unplug_while_held(void) {
 }
 
 int main(void) {
-    TEST_CHECK(SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1"));
-    TEST_CHECK(SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI, "0"));
-    TEST_CHECK(SDL_Init(SDL_INIT_GAMEPAD));
+    FakePads_Start();
     for (int seats = 1; seats <= IN_PLAYERS; ++seats) {
         play(seats);
     }

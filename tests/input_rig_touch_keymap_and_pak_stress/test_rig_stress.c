@@ -10,6 +10,7 @@
 
 #include "../test_text.h"
 #include "debug/dbg_switches.h"
+#include "fake_pads.h"
 #include "in_actions.h"
 #include "in_keymap.h"
 #include "in_rig.h"
@@ -378,9 +379,7 @@ static void start_from_environment(void) {
  * @return Zero when every check held.
  */
 int main(void) {
-    TEST_CHECK(SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI, "0"));
-    TEST_CHECK(SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1"));
-    TEST_CHECK(SDL_Init(SDL_INIT_GAMEPAD));
+    FakePads_Start();
     MoTechCvarRegistry *registry = motech_cvar_registry_create();
     TEST_CHECK(registry && IN_TuneRegister(registry) == MOTECH_OK && IN_KeymapInit() == MOTECH_OK);
     pump();

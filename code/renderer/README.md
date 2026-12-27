@@ -54,6 +54,8 @@ a normal map, or the bumps would speckle the body. A preview gets one light row 
 the light of the draw off the colour where the tile holds it. `state.pickup` marks an item to pick up: the level lights its
 solid parts, but never under a floor of light, and its outline shows in the tint of the light there.
  `R_ModelWeaponSet(true)` marks the draws that follow as the weapon pass, lit by every light.
+`R_ModelShooter` names whose body the draws that follow show. Of a light that `R_LightsAddShot` was given for the same
+shooter that body takes `R_SHOT_SELF_SHARE`, so a flash lights the room and never whites out who fired it.
 
 ## Conventions
 

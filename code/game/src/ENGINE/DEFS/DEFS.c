@@ -338,7 +338,7 @@ void Defs_SetupPointLights(char *view) {
                     /* The flashlight that a player carries. */
                     f32 color[3];
                     R_ShotLinear(shown, color);
-                    R_LightsAddShot((uintptr_t)node, position, R_ShotCarriedLamp(), color, 1.0f);
+                    R_LightsAddShot((uintptr_t)node, 0u, position, R_ShotCarriedLamp(), color, 1.0f);
                 } else if (kind != R_WORLD_LIGHT_PLAYER_MODE) {
                     /* The mark of a mode lights nothing. */
                     const R_WorldLightProfile *shape = R_WorldLightProfileFor(kind);

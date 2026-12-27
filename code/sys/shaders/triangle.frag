@@ -57,7 +57,8 @@ RW_UNIFORM_BLOCK(3, 0) Material {
     vec4 combiner;
     vec4 light_info;  /* x lit, y the noise seed of this frame, z body pass, 2 for a pickup, w weapon pass */
     vec4 camera_pos;  /* xyz the eye, w the draw adds its light onto the frame */
-    vec4 counts;      /* x and y the lights that shine on this pass, as low 16 bits then high bits */
+    vec4 counts;      /* x and y the lights that shine on this pass, as low 16 bits then high bits, z a bit for each light
+                         that the body of this pass fired itself, w the light of the first bit */
     vec4 extra;       /* x fog mix, y two cycle combiner, z and w the tile shift scale of s and t */
     vec4 prim_color;
     vec4 env_color;
@@ -65,7 +66,8 @@ RW_UNIFORM_BLOCK(3, 0) Material {
     vec4 tint;        /* rgb the tint colour, a the amount: a constant mix of the colour after the combiner */
     vec4 rig_sky;     /* rgb the level's light from above, w the number of level lights at the head of the light list */
     vec4 rig_fog;     /* w 0 without the rig, 2 for a self lit surface, else the sign that turns the normal outward */
-    vec4 rig_range;   /* z bump maps, w the level keeps its baked light and its first light only lets bodies shade it */
+    vec4 rig_range;   /* x how much more light of shots the weapon shows, y what a body takes of its own shots, z bump maps,
+                         w the level keeps its baked light and its first light only lets bodies shade it */
     vec4 rig_ground;  /* rgb the level's light from below, w the ceiling of a lit surface */
     vec4 rig_tint;    /* rgb what is left of a sun in a shadow */
     vec4 rig_rim;     /* rgb the light on the outline of a body */
@@ -165,6 +167,12 @@ vec4 glyph_color() {
 #if RW_HAS_LIGHTS
 /* MOTECH_LIGHT_SURFACE */
 int light_total() { return int(material.counts.y) * 65536 + int(material.counts.x); }
+/* What the body of this pass takes of a light: all of it, but for the shots that it fired itself. */
+float own_share(int light) {
+    int turn = light - int(material.counts.w);
+    if (turn < 0 || turn > 15) return 1.0;
+    return ((int(material.counts.z) >> turn) & 1) != 0 ? material.rig_range.y : 1.0;
+}
 /* Finds the flat normal of a wall, on the side its own normal N points to. A body and the weapon in the hand have none. */
 void face_find(vec3 N) {
     if (material.light_info.z > 0.5 || material.light_info.w > 0.5) return;
@@ -234,7 +242,7 @@ Gathered gather_lights(int path, int own_end, int shots_first, vec3 N, vec3 smoo
         }
         if (sun) sum.sun = visible;
         if (!shone || (baked && !shot)) continue;
-        vec3 whole = reach * (dot(N, toward) / MOTECH_PI);
+        vec3 whole = reach * (dot(N, toward) / MOTECH_PI) * own_share(light);
         float reaches = motech_light_visibility(light);
         vec4 last = motech_light_at(row + 3);
         if (shot) {
@@ -270,7 +278,7 @@ Gathered gather_lights(int path, int own_end, int shots_first, vec3 N, vec3 smoo
 /* What the shots leave on the weapon in the hand. The limit holds the light and not the lit colour, so a flash up close leaves
  * the metal its texture. */
 vec3 weapon_shots(vec3 light, vec3 albedo, float exposure) {
-    return albedo * motech_light_bend(light * exposure, WEAPON_SHOTS);
+    return albedo * motech_light_bend(light * exposure, WEAPON_SHOTS + material.rig_range.x);
 }
 /* The rim multiplies the texture like all other light, so a black boot stays black, and shows half its strength. */
 vec3 body_rim(vec3 N, vec3 V, vec3 albedo) {

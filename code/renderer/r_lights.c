@@ -96,6 +96,7 @@ static int build_candidate(R_DynamicLight *cand,
     cand->spec_scale = clampf(spec_scale, R_LIGHT_SPEC_MIN, R_LIGHT_SPEC_MAX);
     cand->flags = flags;
     cand->source = 0u;
+    cand->shooter = 0u;
 
     if (cand->color[0] + cand->color[1] + cand->color[2] <= R_LIGHT_VISIBLE_STEP)
         return 0;
@@ -355,14 +356,15 @@ void R_LightsUpgradeSource(uintptr_t source, float x, float y, float z, float ra
     pthread_mutex_unlock(&g_lock);
 }
 
-void R_LightsAddShot(uintptr_t source, const float position[3], const R_Shot *shot, const float color[3], float share)
+void R_LightsAddShot(uintptr_t source, uint64_t shooter, const float position[3], const R_Shot *shot, const float color[3],
+                     float share)
 {
-    static const float UNITS = 50.0f; /* world units in a metre */
     if (!position || !shot || !color)
         return;
     const float *tint = shot->own_color ? shot->color : color;
-    R_DynamicLight cand = {.radius = shot->range * UNITS, .intensity = shot->strength * share, .size = shot->size * UNITS,
-                           .flags = shot->flags | R_LIGHT_SPEC, .source = source};
+    R_DynamicLight cand = {.radius = shot->range * R_SHOT_METRE, .intensity = shot->strength * share,
+                           .size = shot->size * R_SHOT_METRE, .flags = shot->flags | R_LIGHT_SPEC, .source = source,
+                           .shooter = shot->held ? shooter : 0u};
     int valid = isfinite(cand.intensity) && cand.intensity > R_LIGHT_VISIBLE_STEP;
     for (int k = 0; k < 3; ++k) {
         valid = valid && isfinite(position[k]) && isfinite(tint[k]);
@@ -380,11 +382,12 @@ void R_LightsAddShot(uintptr_t source, const float position[3], const R_Shot *sh
         if (g_build.lights[i].source == source)
             found = i;
     /* The flashes of one weapon lie within a metre, and so do the effects that make up one blast. The brightest one shines
-     * for all, so neither adds up to a lamp. */
+     * for all, so neither adds up to a lamp. Two shooters side by side keep a flash each, as each body is spared its own. */
     for (int i = 0; (shot->life > 0.0f || shot->burst) && found < 0 && i < g_build.count; ++i) {
         const R_DynamicLight *near = &g_build.lights[i];
         const float x = near->pos[0] - cand.pos[0], y = near->pos[1] - cand.pos[1], z = near->pos[2] - cand.pos[2];
-        if (near->flags != cand.flags || near->size != cand.size || x * x + y * y + z * z > UNITS * UNITS)
+        if (near->flags != cand.flags || near->size != cand.size || near->shooter != cand.shooter ||
+            x * x + y * y + z * z > R_SHOT_METRE * R_SHOT_METRE)
             continue;
         found = i;
         if (near->intensity > cand.intensity)

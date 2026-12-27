@@ -56,6 +56,7 @@
 #include "PORT/FIGHTER_FALLEN.H"
 #include "PORT/FIGHTER_SEAT.H"
 #include "RENDER/GEOMETRY_DRAWPARTS.H"
+#include "renderer/r_model.h"
 
 /* 802192C0.CPP */
 /* Steps an animation cursor one frame: looks up the clip in g_world_AchieveUpdateresultsscreen, keeps the previous frame,
@@ -797,8 +798,11 @@ void Player_DrawPlayerBodyAndWeapon(LevelActor *actor,
     FighterBody look;
     if (Fighter_HasFallen(player))
         return; /* Fighter_DrawFallen draws its body */
+    /* The shooter of its shots is the player (add_particle_light). */
+    R_ModelShooter((uint64_t)(uintptr_t)player);
     if (!Fighter_BodyOf(player, &look)) {
         draw_body_and_weapon(actor, animationContext, settings, NULL);
+        R_ModelShooter(0);
         return;
     }
     void *const resource = context->value;
@@ -812,6 +816,7 @@ void Player_DrawPlayerBodyAndWeapon(LevelActor *actor,
         ((uint32_t)player->fxFlags & 0x20u) == 0)
         Geometry_DrawResourceParts((void **)resource, look.flag, 1, &actor->lighting[g_lightingBufferIndex], actor->renderPass, 0,
                                    flag_parts, 0);
+    R_ModelShooter(0);
 }
 
 /* 802192C0_3.CPP */

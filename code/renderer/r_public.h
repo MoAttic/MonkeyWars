@@ -248,6 +248,7 @@ typedef struct {
     float bake_scale;                     /* light = bake_scale * stored * stored */
     uint32_t bake_light, bake_visibility; /* texture indices, read only for a baked pass */
     float channels[R_LEVEL_LIGHTS];       /* the visibility channel of each level light, 0 to 3 */
+    float weapon_lift; /* how much more light of shots the weapon in the hand shows, while a light shines on it alone */
 } R_LightSet;
 
 /* What reaches a body of a level with a light profile: the weak light from +x, -x, +y, -y, +z and -z, and the share of each
@@ -326,6 +327,9 @@ typedef struct R_Pass {
     /* The row of the light set, counted from 1, whose tile holds the light of lighting off this pass, or 0. The vertex colours
      * hold that light already. Only a lit pass of a preview may set it. */
     uint32_t own_shadow;
+    /* The lights that this body fired itself, of which it takes R_SHOT_SELF_SHARE: bit n for the light n after the rig_count and
+     * room_count lights of the set. Only a lit pass may set it. */
+    uint32_t own_shots;
     /* A wall with baked light: red and green of its vertex colour hold its place in the images of the light set. */
     bool baked;
     /* The light around a body, for a rig pass of a linear light set that is not baked. */

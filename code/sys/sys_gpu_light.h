@@ -10,6 +10,7 @@
 #include <string.h>
 
 #include "renderer/r_public.h"
+#include "renderer/r_shots.h"
 
 /* The floats of the material block of triangle.frag, and where its rig fields (rig_sky) and the light of the draw
  * (own_ambient) start. */
@@ -99,13 +100,15 @@ static inline void Sys_GpuOwnLightUniforms(float *out, const R_Pass *pass, const
 }
 
 /**
- * Fills the rig fields of the material block.
+ * Fills the rig fields of the material block, and which lights the body of the pass fired itself.
  * @param out The block, SYS_MATERIAL_FLOATS floats.
  * @param set Light set of the pass.
  * @param pass A lit pass.
  */
 static inline void Sys_GpuRigUniforms(float *out, const R_LightSet *set, const R_Pass *pass) {
     float *rig = out + SYS_MATERIAL_RIG;
+    out[22] = (float)pass->own_shots;
+    out[23] = (float)(set->rig_count + set->room_count);
     memcpy(rig, set->rig_sky, sizeof set->rig_sky);
     rig[3] = (float)set->rig_count;
     rig[7] = 0.0f;
@@ -115,6 +118,8 @@ static inline void Sys_GpuRigUniforms(float *out, const R_LightSet *set, const R
         else
             rig[7] = pass->rig_inward ? -1.0f : 1.0f;
     }
+    rig[8] = set->weapon_lift;
+    rig[9] = R_SHOT_SELF_SHARE;
     rig[10] = set->rig_bump ? 1.0f : 0.0f;
     rig[11] = set->body_sun && !pass->overlay ? 1.0f : 0.0f;
     memcpy(rig + 12, set->rig_ground, sizeof set->rig_ground);

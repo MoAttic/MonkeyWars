@@ -100,6 +100,7 @@ typedef struct R_DynamicLight {
     float size; /* world units, of a light with R_LIGHT_SPEC */
     unsigned flags;
     uintptr_t source; /* the game's g_dynamicLightPool node that shines it, 0 for a sidecar light */
+    uint64_t shooter; /* whose body takes only R_SHOT_SELF_SHARE of it (R_ModelShooter), 0 for nobody */
 } R_DynamicLight;
 
 typedef struct R_LightFrame {
@@ -154,8 +155,9 @@ void R_LightsUpgradeSource(uintptr_t source, float x, float y, float z, float ra
                                 float r, float g, float b, float intensity,
                                 float falloff, float wrap, float spec_scale, unsigned flags);
 /* Adds a shot by its row of the spec, or puts it in place of the light added for source. color is linear and share scales the
- * strength. A share that shows nothing removes the light of source. */
-void R_LightsAddShot(uintptr_t source, const float position[3], const R_Shot *shot, const float color[3], float share);
+ * strength. A share that shows nothing removes the light of source. shooter names who fired it, or is 0. */
+void R_LightsAddShot(uintptr_t source, uint64_t shooter, const float position[3], const R_Shot *shot, const float color[3],
+                     float share);
 /* Remove the light added for source from this frame, for a pool node whose owner shines no sidecar light (a deployed
  * mine or trap, untriggered napalm). A zero source matches nothing. */
 void R_LightsDropSource(uintptr_t source);

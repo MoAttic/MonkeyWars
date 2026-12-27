@@ -349,7 +349,7 @@ static bool pass_ok(const R_Pass *pass, R_Checked known) {
         !finite_array(pass->projection.matrix, 16) || !R_ValidateViewport(&pass->viewport) ||
         !R_ValidateScissor(&pass->scissor) || !R_ValidateFog(&pass->fog) ||
         !R_ValidateLight(&pass->lighting) || pass->texture_filter > R_TEXFILTER_POINT ||
-        ((pass->relief || pass->own_shadow || pass->pickup) && !pass->lit) ||
+        ((pass->relief || pass->own_shadow || pass->own_shots || pass->pickup) && !pass->lit) ||
         (pass->draw_state_count > 0 && !pass->draw_states))
         return false;
     for (size_t i = 0; known != R_CHECKED_ALL && i < pass->draw_state_count; ++i)
@@ -467,7 +467,8 @@ static bool joins(const R_Pass *last, const R_Pass *next) {
         last->shadow_caster != next->shadow_caster || last->baked != next->baked ||
         last->body_light != next->body_light ||
         last->rig != next->rig || last->rig_inward != next->rig_inward || last->self_lit != next->self_lit ||
-        last->pickup != next->pickup || last->own_shadow != next->own_shadow || last->relief != next->relief ||
+        last->pickup != next->pickup || last->own_shadow != next->own_shadow ||
+        last->own_shots != next->own_shots || last->relief != next->relief ||
         ((next->relief || next->own_shadow) && !light_equal(&last->lighting, &next->lighting)) ||
         last->texture_filter != next->texture_filter || last->mesh.textures != next->mesh.textures ||
         last->mesh.texture_count != next->mesh.texture_count ||

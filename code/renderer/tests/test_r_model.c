@@ -918,6 +918,56 @@ static void test_self_shadow(void) {
 }
 
 /**
+ * The body of a shooter names the lights it fired, no other body does, and a light on the weapon alone lifts its limit.
+ */
+static void test_own_shots(void) {
+    Fixture f;
+    fixture_init(&f);
+    const R_ModelHandle model = R_ModelRegister(&f.model);
+    view_with(0, 0.0f, 0.0f);
+    float bones[2][16];
+    translation(bones[0], 0.0f, 0.0f, 0.0f);
+    translation(bones[1], 0.0f, 0.0f, 0.0f);
+    const R_ModelState s = plain_state(0);
+    const float white[3] = {1.0f, 1.0f, 1.0f};
+    const R_Shot flash = {.strength = 3.0f, .size = 0.4f, .range = 7.0f, .flags = R_LIGHT_MUZZLE, .life = 0.05f, .held = true};
+    R_Shot hand = flash;
+    hand.held = false;
+    hand.flags |= R_LIGHT_VIEWMODEL;
+
+    R_LightsReset();
+    R_LightsBeginFrame();
+    R_LightsAddShot(1u, 0u, (const float[3]){0.0f, 0.0f, 9.0f}, &hand, white, 1.0f);
+    R_LightsAddShot(2u, 5u, (const float[3]){0.0f, 0.0f, 3.0f}, &flash, white, 1.0f);
+    R_LightsAddShot(3u, 6u, (const float[3]){200.0f, 0.0f, 3.0f}, &flash, white, 1.0f);
+    R_LightsCommitFrame();
+    frame_open();
+    R_ModelShooter(6u);
+    Test_Check(R_ModelDraw(model, 0, bones, 2, &s) == MOTECH_OK, "the body of a shooter");
+    R_ModelShooter(0);
+    Test_Check(R_ModelDraw(model, 0, bones, 2, &s) == MOTECH_OK, "a body that fired nothing");
+    R_ModelWeaponSet(true);
+    R_ModelShooter(6u);
+    Test_Check(R_ModelDraw(model, 1, bones, 2, &s) == MOTECH_OK, "the weapon in the hand");
+    R_ModelShooter(0);
+    R_ModelWeaponSet(false);
+    R_FramePacket packet = {0};
+    frame_close(&packet);
+    Test_Check(packet.list.pass_count == 3, "a body that fired joins no other");
+    const R_Pass *pass = packet.list.passes;
+    const R_LightSet *set = pass[0].lights;
+    Test_Check(set && set->world_light_count == set->rig_count + set->room_count + 2u &&
+                   set->light_count == set->world_light_count + 1u,
+               "the light of the weapon comes last");
+    Test_Check(pass[0].own_shots == 2u && pass[1].own_shots == 0 && pass[2].own_shots == 0,
+               "only the shooter names its shot, and the weapon in the hand takes all of it");
+    Test_Check(set && set->weapon_lift > 0.1f && set->weapon_lift < 0.2f, "the weapon shows more light");
+    R_FramePacketFree(&packet);
+    R_LightsReset();
+    R_ModelRelease(model);
+}
+
+/**
  * The lights of the frame and the shadow of a body reach lit passes, and the weapon pass sees every light.
  */
 static void test_lights(void) {
@@ -2079,6 +2129,7 @@ static void run(bool smp) {
     test_self_shadow();
     test_level_light();
     test_lights();
+    test_own_shots();
     test_vertex_lighting();
     test_sharp_corner();
     test_mirrored_faces();

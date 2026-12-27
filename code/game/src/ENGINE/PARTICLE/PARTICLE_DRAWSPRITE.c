@@ -12,6 +12,7 @@
 #include "particle/PARTICLE_BUILDMATRIX.H"
 #include "PORT/GAME_FAIL.H"
 #include "qcommon/com_rng.h"
+#include "renderer/r_shots.h"
 
 struct Shared_AnimInfo;
 
@@ -171,6 +172,12 @@ void Particle_DrawSprite(Shared_Particle *particle, GameplayCamera *view) {
         env[channel] = Particle_BlendChannel(envFrom[channel], envTo[channel], ratio);
         prim[channel] = Particle_BlendChannel(primFrom[channel], primTo[channel], ratio);
     }
+    /* The flash of a gun is the brightest thing in the picture. */
+    const f32 glow = R_ShotGlow(R_ShotFor(particle->inst.type), particle->life);
+    for (s32 channel = 0; channel < 3; ++channel) {
+        env[channel] = R_ShotLift(env[channel], glow);
+        prim[channel] = R_ShotLift(prim[channel], glow);
+    }
 
     if (view->monochrome != 0) {
         gray = (env[0] + env[1] + env[2]) / 12;
@@ -297,6 +304,10 @@ void Particle_DrawSprite(Shared_Particle *particle, GameplayCamera *view) {
     } else {
         Effect_SetBlend((((u32)g_gameSettings.flags & 0x200U) != 0U && g_geometryAntialiasingEnabled) ? R_BLEND_NONE : R_BLEND_ALPHA);
         Effect_SetZbuffer(false);
+    }
+    /* It adds its light to what is behind it. A texture with colours of its own takes no lift, and this brightens it too. */
+    if (glow > 0.0f) {
+        Effect_SetBlend(R_BLEND_ADDITIVE);
     }
 
     alpha = 0xFF;

@@ -10,6 +10,7 @@
 /** The rows of the spec. */
 typedef enum ShotRow {
     SHOT_BULLET,
+    SHOT_RAPID, /* a bullet of a gun that fires without a pause */
     SHOT_SHOTGUN,
     SHOT_BOLT,
     SHOT_ROCKET,
@@ -23,17 +24,31 @@ typedef enum ShotRow {
 } ShotRow;
 
 static const R_Shot k_rows[SHOT_ROWS] = {
-    [SHOT_BULLET] = {3.0f, 0.40f, 7.0f, {1.00f, 0.72f, 0.42f}, true, false, R_LIGHT_MUZZLE | R_LIGHT_SHADOW, 0.05f},
-    [SHOT_SHOTGUN] = {6.0f, 0.45f, 9.0f, {1.00f, 0.66f, 0.36f}, true, false, R_LIGHT_MUZZLE | R_LIGHT_SHADOW, 0.07f},
-    [SHOT_BOLT] = {2.0f, 0.50f, 7.0f, {0}, false, false, R_LIGHT_MUZZLE | R_LIGHT_SHADOW, 0.0f},
-    [SHOT_ROCKET] = {3.0f, 0.60f, 9.0f, {1.00f, 0.55f, 0.22f}, true, false, R_LIGHT_ROCKET | R_LIGHT_SHADOW, 0.0f},
-    [SHOT_FLARE] = {3.0f, 0.60f, 9.0f, {0}, false, false, R_LIGHT_FLARE | R_LIGHT_SHADOW, 0.0f},
+    [SHOT_BULLET] = {.strength = 3.0f, .size = 0.40f, .range = 7.0f, .color = {1.00f, 0.72f, 0.42f}, .own_color = true,
+                     .flags = R_LIGHT_MUZZLE | R_LIGHT_SHADOW, .life = 0.05f, .lead = 0.6f, .held = true, .glow = 0.7f,
+                     .hand = 1.5f},
+    /* Its flashes run together, so they stand farther off the body and light the gun in the hand more. */
+    [SHOT_RAPID] = {.strength = 3.0f, .size = 0.40f, .range = 7.0f, .color = {1.00f, 0.72f, 0.42f}, .own_color = true,
+                    .flags = R_LIGHT_MUZZLE | R_LIGHT_SHADOW, .life = 0.05f, .lead = 1.0f, .held = true, .glow = 1.0f,
+                    .hand = 4.0f},
+    [SHOT_SHOTGUN] = {.strength = 6.0f, .size = 0.45f, .range = 9.0f, .color = {1.00f, 0.66f, 0.36f}, .own_color = true,
+                      .flags = R_LIGHT_MUZZLE | R_LIGHT_SHADOW, .life = 0.07f, .lead = 0.8f, .held = true, .glow = 0.7f,
+                      .hand = 2.5f},
+    [SHOT_BOLT] = {.strength = 2.0f, .size = 0.50f, .range = 7.0f, .flags = R_LIGHT_MUZZLE | R_LIGHT_SHADOW, .lead = 0.3f,
+                   .held = true},
+    [SHOT_ROCKET] = {.strength = 3.0f, .size = 0.60f, .range = 9.0f, .color = {1.00f, 0.55f, 0.22f}, .own_color = true,
+                     .flags = R_LIGHT_ROCKET | R_LIGHT_SHADOW, .lead = 0.35f, .held = true},
+    /* A flare burns on in the wall it hits, and its shooter may stand beside it, so it lights the shooter as it lights all. */
+    [SHOT_FLARE] = {.strength = 3.0f, .size = 0.60f, .range = 9.0f, .flags = R_LIGHT_FLARE | R_LIGHT_SHADOW, .lead = 0.3f},
     /* Its reach is short, so a room keeps its colour behind the fire. */
-    [SHOT_BLAST] = {20.0f, 0.60f, 7.0f, {1.00f, 0.55f, 0.22f}, true, true, R_LIGHT_ROCKET | R_LIGHT_SHADOW, 0.0f},
-    [SHOT_COLORED_BURST] = {20.0f, 0.60f, 14.0f, {0}, false, true, R_LIGHT_ROCKET | R_LIGHT_SHADOW, 0.0f},
-    [SHOT_GRENADE] = {1.0f, 0.40f, 4.0f, {1.00f, 0.55f, 0.22f}, true, false, R_LIGHT_ROCKET | R_LIGHT_SHADOW, 0.0f},
-    [SHOT_SPARK] = {0.5f, 0.10f, 2.0f, {0}, false, false, R_LIGHT_SPARK, 0.0f},
-    [SHOT_CARRIED_LAMP] = {1.5f, 0.45f, 4.0f, {0}, false, false, R_LIGHT_WORLD, 0.0f}};
+    [SHOT_BLAST] = {.strength = 20.0f, .size = 0.60f, .range = 7.0f, .color = {1.00f, 0.55f, 0.22f}, .own_color = true,
+                    .burst = true, .flags = R_LIGHT_ROCKET | R_LIGHT_SHADOW, .lead = 0.4f},
+    [SHOT_COLORED_BURST] = {.strength = 20.0f, .size = 0.60f, .range = 14.0f, .burst = true,
+                            .flags = R_LIGHT_ROCKET | R_LIGHT_SHADOW, .lead = 0.4f},
+    [SHOT_GRENADE] = {.strength = 1.0f, .size = 0.40f, .range = 4.0f, .color = {1.00f, 0.55f, 0.22f}, .own_color = true,
+                      .flags = R_LIGHT_ROCKET | R_LIGHT_SHADOW, .lead = 0.1f, .held = true},
+    [SHOT_SPARK] = {.strength = 0.5f, .size = 0.10f, .range = 2.0f, .flags = R_LIGHT_SPARK, .lead = 0.1f},
+    [SHOT_CARRIED_LAMP] = {.strength = 1.5f, .size = 0.45f, .range = 4.0f, .flags = R_LIGHT_WORLD}};
 
 /** The effects by type, rising. The second number of a pair is the same shot fired by a bot. */
 static const struct {
@@ -55,7 +70,7 @@ static const struct {
     {1009, SHOT_BULLET},        /* Mag 60 */
     {1013, SHOT_BOLT},          /* plasma rifle */
     {1015, SHOT_GRENADE},       /* grenade */
-    {1017, SHOT_BULLET},        /* minigun */
+    {1017, SHOT_RAPID},         /* minigun */
     {1019, SHOT_BOLT},          /* Emaciator beam */
     {1021, SHOT_BOLT},          /* Emaciator beam that is held */
     {1022, SHOT_COLORED_BURST}, /* Emaciator surge */
@@ -69,7 +84,7 @@ static const struct {
     {1046, SHOT_BOLT},          /* plasma stream */
     {1049, SHOT_COLORED_BURST}, /* Chest Burster, the burst */
     {1051, SHOT_COLORED_BURST}, /* freeze gun, the burst */
-    {1065, SHOT_BULLET},        /* flash of the weapon in the hand */
+    {1065, SHOT_RAPID},         /* flash of the weapon in the hand */
     {1069, SHOT_BOLT},          /* Razor Wind, charged */
     {1070, SHOT_BLAST},         /* a blast as 1006, in its fire and its sound */
     {1072, SHOT_BLAST},         /* the same with a ring */
@@ -80,7 +95,7 @@ static const struct {
     {1081, SHOT_SHOTGUN},       /* Shredder */
     {1200, SHOT_BOLT},          {1201, SHOT_GRENADE}, {1204, SHOT_ROCKET},        {1211, SHOT_BULLET},
     {1212, SHOT_BULLET},        {1217, SHOT_BULLET},  {1218, SHOT_BULLET},        {1220, SHOT_SHOTGUN},
-    {1221, SHOT_BOLT},          {1225, SHOT_GRENADE}, {1227, SHOT_BULLET},        {1229, SHOT_BOLT},
+    {1221, SHOT_BOLT},          {1225, SHOT_GRENADE}, {1227, SHOT_RAPID},         {1229, SHOT_BOLT},
     {1231, SHOT_BOLT},          {1232, SHOT_COLORED_BURST}, {1233, SHOT_BOLT},    {1235, SHOT_COLORED_BURST},
     {1242, SHOT_BOLT},          {1245, SHOT_COLORED_BURST}, {1248, SHOT_BOLT},    {1251, SHOT_COLORED_BURST},
     {1283, SHOT_SPARK},         {1284, SHOT_SPARK},   {1285, SHOT_SPARK},         {1286, SHOT_SPARK}};
@@ -113,6 +128,44 @@ float R_ShotShare(const R_Shot *shot, float seconds) {
         return 0.0f;
     const float left = (GONE_SECONDS - seconds) / (GONE_SECONDS - FULL_SECONDS);
     return left * left * (3.0f - 2.0f * left);
+}
+
+void R_ShotPlace(const R_Shot *shot, const float at[3], const float toward[3], float out[3]) {
+    float way[3], length = 0.0f;
+    for (int k = 0; k < 3; ++k) {
+        out[k] = at[k];
+        way[k] = toward[k] - at[k];
+        length += way[k] * way[k];
+    }
+    length = sqrtf(length);
+    if (!isfinite(length) || length < 1.0e-3f)
+        return;
+    const float part = fminf(shot->lead * R_SHOT_METRE / length, 0.5f);
+    for (int k = 0; k < 3; ++k)
+        out[k] += way[k] * part;
+}
+
+bool R_ShotInHand(const R_Shot *shot, R_Shot *out) {
+    static constexpr float TOWARD_EYE = 0.35f, REACH = 3.0f;
+    if (!shot || shot->hand <= 0.0f)
+        return false;
+    *out = *shot;
+    out->strength = shot->hand;
+    out->range = REACH;
+    out->lead = TOWARD_EYE;
+    out->held = false;
+    out->flags = (shot->flags & ~R_LIGHT_SHADOW) | R_LIGHT_VIEWMODEL;
+    return true;
+}
+
+float R_ShotGlow(const R_Shot *shot, int frames) {
+    static constexpr int FLASH_FRAMES = 5;
+    return shot && frames <= FLASH_FRAMES ? shot->glow : 0.0f;
+}
+
+unsigned char R_ShotLift(unsigned char channel, float glow) {
+    const float c = (float)channel;
+    return (unsigned char)(c + fminf(fmaxf(glow, 0.0f), 1.0f) * c * (255.0f - c) / 255.0f + 0.5f);
 }
 
 void R_ShotLinear(const float shown[3], float linear[3]) {

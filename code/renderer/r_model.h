@@ -199,6 +199,13 @@ void R_ModelImagesForget(void);
 void R_ModelWeaponSet(bool weapon);
 
 /**
+ * Names whose body the following draws show, with what it holds. It takes only R_SHOT_SELF_SHARE of the lights that
+ * R_LightsAddShot was given for the same shooter.
+ * @param shooter Any number that stays with the shooter, or 0 to end.
+ */
+void R_ModelShooter(uint64_t shooter);
+
+/**
  * Marks the following draws as level geometry that hangs or moves, such as a lift or a floating platform. A caster among them
  * is lit as the level is and throws its shadow as far as the floor under it may lie.
  * @param on True to start, false to end.

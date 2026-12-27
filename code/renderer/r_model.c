@@ -209,6 +209,7 @@ typedef struct FrameLights {
     bool casting;         /* bodies cast shadows in this frame */
     bool dynamic;         /* the level lighting is Dynamic, so pickups shade themselves too */
     bool weapon_lighting; /* off, the first person weapon takes no dynamic light and keeps its baked shade */
+    uint64_t shooters[R_MAX_DYNAMIC_LIGHTS]; /* who fired each light after those of the level, or 0 */
     bool ready;
 } FrameLights;
 
@@ -282,6 +283,7 @@ static Loaded *loaded;
 static size_t loaded_count, loaded_capacity;
 static uint64_t loaded_epoch; /* the registry epoch the handles of loaded belong to */
 static bool weapon_pass;
+static uint64_t shooter_drawn; /* see R_ModelShooter */
 static bool elevated_draws; /* see R_ModelElevated */
 static Chunk *chunks;
 static size_t chunk_count, chunk_capacity, chunk_current;
@@ -1084,6 +1086,7 @@ void R_ModelShutdown(void) {
     images = (R_ModelImageSource){0};
     loaded_drop();
     weapon_pass = false;
+    shooter_drawn = 0;
     frame_lights.ready = false;
     free(bodies);
     bodies = nullptr;
@@ -1110,6 +1113,12 @@ int R_ModelBindImages(const R_ModelImageSource *source) {
 void R_ModelImagesForget(void) {
     pthread_mutex_lock(&lock);
     loaded_drop();
+    pthread_mutex_unlock(&lock);
+}
+
+void R_ModelShooter(uint64_t shooter) {
+    pthread_mutex_lock(&lock);
+    shooter_drawn = shooter;
     pthread_mutex_unlock(&lock);
 }
 
@@ -1376,6 +1385,7 @@ static void lights_fill(void) {
     frame_lights.casting = lf.shadow_quality != R_SHADOW_OFF;
     set->soft = frame_lights.dynamic = lf.mode == R_LIGHT_MODE_DYNAMIC;
     frame_lights.weapon_lighting = lf.weapon_lighting;
+    const size_t level = at;
     size_t world = at;
     for (int pass = 0; pass < 2; ++pass) {
         for (int i = 0; i < lf.count; ++i) {
@@ -1391,7 +1401,14 @@ static void lights_fill(void) {
                 /* The spec states the light one metre away. MoTech divides diffuse light by pi. */
                 made->intensity = light->intensity * PI * (float)(R_RIG_UNITS_PER_METRE * R_RIG_UNITS_PER_METRE);
                 made->source_radius = light->size;
+                if (viewmodel) {
+                    /* It fades with the light, so the limit of the weapon never jumps. */
+                    static constexpr float WEAPON_LIFT = 0.2f;
+                    set->weapon_lift = fmaxf(set->weapon_lift, WEAPON_LIFT * light->intensity / (light->intensity + 1.0f));
+                }
             }
+            if (!viewmodel)
+                frame_lights.shooters[at - 1u - level] = light->shooter;
         }
         if (pass == 0)
             world = at;
@@ -1402,6 +1419,20 @@ static void lights_fill(void) {
     set->tiles = frame_lights.plan.tiles;
     memcpy(set->camera, lf.camera_pos, sizeof set->camera);
     frame_lights.ready = true;
+}
+
+/**
+ * Finds the lights that one shooter fired. The caller holds the lock and has filled the lights.
+ *
+ * @param shooter Whom R_ModelShooter named, or 0.
+ * @return Bit n for the light n after those of the level.
+ */
+static uint32_t own_shots(uint64_t shooter) {
+    uint32_t mask = 0;
+    for (uint32_t n = 0; shooter != 0 && n < R_MAX_DYNAMIC_LIGHTS; ++n)
+        if (frame_lights.shooters[n] == shooter)
+            mask |= 1u << n;
+    return mask;
 }
 
 /**
@@ -2435,6 +2466,7 @@ static int submit(const DrawArgs *args) {
             pass.weapon_pass = weapon_pass;
             pass.body = args->body && !weapon_pass;
             pass.shadow_caster = args->caster;
+            pass.own_shots = weapon_pass || s->preview ? 0u : own_shots(shooter_drawn);
             pass.baked = pass.rig && args->baked;
             pass.body_light = pass.rig ? args->body_light : nullptr;
             pass.lights = &frame_lights.set;

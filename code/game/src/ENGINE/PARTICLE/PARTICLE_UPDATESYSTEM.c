@@ -245,20 +245,46 @@ extern void Fx_AddParticleRibbonSamples(struct RibbonWorld *effectWorld, Shared_
 #define PARTICLE_BUILD_FOR_PASS(particle, out, camera, depth) \
     Particle_BuildMatrixFov((particle), (out), (camera), (depth), ParticlePass_FovY(pass, (camera)->fovY))
 
-static s32 particle_is_view_weapon_effect(const Shared_Particle *particle, const GameplayCamera *view) {
-    const LevelActor *owner;
-    if (!(particle->flags & 0x400000) || view == 0 || view->mode != 0) {
+/** Gives the player that a particle belongs to, or null. */
+static const struct SharedPlayer *particle_shooter(const Shared_Particle *particle) {
+    const LevelActor *owner = ((const LevelActor *)(particle->owner));
+    if (owner == 0 || owner->kind != 1 || !(owner->flags & 0x300000)) {
         return 0;
     }
-    owner = ((const LevelActor *)(particle->owner));
-    if (owner == 0 || !(owner->flags & 0x300000) || owner->behavior.animation == 0) {
-        return 0;
-    }
-    return ((const GameplayCamera *)(((const struct SharedPlayer *)(owner->behavior.animation))->view)) == view;
+    return ((const struct SharedPlayer *)(owner->behavior.animation));
 }
 
-/** World units in a metre. */
-static constexpr f32 METRE = 50.0f;
+/** Tells whether a view looks through the eyes of a player. */
+static bool view_is_first_person(const struct SharedPlayer *player, const GameplayCamera *view) {
+    return player != 0 && view != 0 && view->mode == 0 && ((const GameplayCamera *)(player->view)) == view;
+}
+
+static s32 particle_is_view_weapon_effect(const Shared_Particle *particle, const GameplayCamera *view) {
+    return (particle->flags & 0x400000) && view_is_first_person(particle_shooter(particle), view);
+}
+
+/**
+ * Gives the point that the light of a particle moves toward: a flash toward the aim of its shooter, a burst back to the eyes
+ * of its shooter and so off what it hit, and any other shot along its way.
+ */
+static CVector3 particle_light_toward(const Shared_Particle *particle, const R_Shot *shot, const struct SharedPlayer *shooter) {
+    /* The velocity is that of a fifteenth of a second. */
+    static constexpr f32 SECOND = 15.0f;
+    CVector3 toward = particle->inst.pos;
+    if (shot->life > 0.0f) {
+        if (shooter != 0) toward = shooter->aimPoint;
+    } else if (shot->burst) {
+        if (shooter != 0) {
+            toward = shooter->actor.position0;
+            toward.y += shooter->actor.eyeHeight;
+        }
+    } else {
+        toward.x += particle->inst.velocity.x * SECOND;
+        toward.y += particle->inst.velocity.y * SECOND;
+        toward.z += particle->inst.velocity.z * SECOND;
+    }
+    return toward;
+}
 
 /**
  * Gives a particle its light, when the light spec has a row for it and the light reaches the view. The particle itself
@@ -275,9 +301,13 @@ static void add_particle_light(const Shared_Particle *particle, GameplayCamera *
     if (light == NULL || shot == NULL) {
         return;
     }
-    const f32 reach = shot->range * METRE;
-    const CVector3 at = particle->inst.pos;
-    Box box = {.min = {at.x - reach, at.y - reach, at.z - reach}, .max = {at.x + reach, at.y + reach, at.z + reach}};
+    const struct SharedPlayer *shooter = particle_shooter(particle);
+    const f32 reach = shot->range * R_SHOT_METRE;
+    const f32 from[3] = {particle->inst.pos.x, particle->inst.pos.y, particle->inst.pos.z};
+    const CVector3 toward = particle_light_toward(particle, shot, shooter);
+    f32 at[3];
+    R_ShotPlace(shot, from, (const f32[3]){toward.x, toward.y, toward.z}, at);
+    Box box = {.min = {at[0] - reach, at[1] - reach, at[2] - reach}, .max = {at[0] + reach, at[1] + reach, at[2] + reach}};
     if (!Visdata_TestBoxAgainstFrustum(view->clipPlanes, &box)) {
         return;
     }
@@ -293,8 +323,14 @@ static void add_particle_light(const Shared_Particle *particle, GameplayCamera *
         R_FlareLifetimeDecay(particle->time, (f32)particle->life, &decay, &unused);
         share *= decay;
     }
-    R_LightsAddShot(particle->handle != NULL ? (uintptr_t)particle->handle : (uintptr_t)particle,
-                    (const f32[3]){at.x, at.y, at.z}, shot, color, share);
+    const uintptr_t source = particle->handle != NULL ? (uintptr_t)particle->handle : (uintptr_t)particle;
+    R_LightsAddShot(source, (uint64_t)(uintptr_t)shooter, at, shot, color, share);
+    R_Shot hand;
+    if (view_is_first_person(shooter, view) && R_ShotInHand(shot, &hand)) {
+        R_ShotPlace(&hand, from, (const f32[3]){view->position.x, view->position.y, view->position.z}, at);
+        /* A light of its own beside that of the world: no address is odd. */
+        R_LightsAddShot(source | 1u, 0u, at, &hand, color, share);
+    }
 }
 
 void Particle_DrawRenderListPass(EffectSystem *world, GameplayCamera *view, ParticlePass pass) {

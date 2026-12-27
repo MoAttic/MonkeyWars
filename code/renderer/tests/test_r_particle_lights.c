@@ -241,10 +241,10 @@ static void test_shots_of_the_spec(void)
     const float at[3] = {1.0f, 2.0f, 3.0f}, white[3] = {1.0f, 1.0f, 1.0f};
     R_LightsReset();
     R_LightsBeginFrame();
-    R_LightsAddShot(0x80203000u, at, blast, white, 1.0f);
-    R_LightsAddShot(0x80203000u, at, blast, white, 0.5f); /* the same source shines once */
-    R_LightsAddShot(0u, at, R_ShotFor(1283), white, 1.0f);
-    R_LightsAddShot(0u, (const float[3]){NAN, 0.0f, 0.0f}, blast, white, 1.0f);
+    R_LightsAddShot(0x80203000u, 0u, at, blast, white, 1.0f);
+    R_LightsAddShot(0x80203000u, 0u, at, blast, white, 0.5f); /* the same source shines once */
+    R_LightsAddShot(0u, 0u, at, R_ShotFor(1283), white, 1.0f);
+    R_LightsAddShot(0u, 0u, (const float[3]){NAN, 0.0f, 0.0f}, blast, white, 1.0f);
     R_LightsCommitFrame();
     R_LightsSnapshot(&snap);
     CHECK(snap.count == 2);
@@ -255,14 +255,100 @@ static void test_shots_of_the_spec(void)
     /* One blast is made of several effects in one place and shines once, as its brightest. Another blast shines too. */
     const float beside[3] = {21.0f, 2.0f, 3.0f}, away[3] = {201.0f, 2.0f, 3.0f};
     R_LightsBeginFrame();
-    R_LightsAddShot(0x80203000u, at, blast, white, 0.5f);
-    R_LightsAddShot(0x80203100u, beside, blast, white, 1.0f);
-    R_LightsAddShot(0x80203200u, at, blast, white, 0.25f);
-    R_LightsAddShot(0x80203300u, away, blast, white, 0.125f);
+    R_LightsAddShot(0x80203000u, 0u, at, blast, white, 0.5f);
+    R_LightsAddShot(0x80203100u, 0u, beside, blast, white, 1.0f);
+    R_LightsAddShot(0x80203200u, 0u, at, blast, white, 0.25f);
+    R_LightsAddShot(0x80203300u, 0u, away, blast, white, 0.125f);
     R_LightsCommitFrame();
     R_LightsSnapshot(&snap);
     CHECK(snap.count == 2 && near_f(snap.lights[0].intensity + snap.lights[1].intensity, 22.5f));
     R_LightsReset();
+}
+
+/* What a light of one row gives a surface that faces it, some metres away. */
+static float light_at(const R_Shot *shot, float metres)
+{
+    return shot->strength / (metres * metres + shot->size * shot->size);
+}
+
+/* A flash stands ahead of the barrel, and never in the wall that it aims at. */
+static void test_flash_leaves_the_barrel(void)
+{
+    const R_Shot *gun = R_ShotFor(1017);
+    REQUIRE(gun != NULL);
+    CHECK(R_ShotFor(1065) == gun && R_ShotFor(1227) == gun && gun != R_ShotFor(1009));
+    CHECK(gun->lead > R_ShotFor(1009)->lead && R_ShotFor(1009)->lead > 0.0f);
+
+    const float at[3] = {10.0f, 20.0f, 30.0f};
+    float out[3];
+    R_ShotPlace(gun, at, (const float[3]){10.0f, 20.0f, 1030.0f}, out);
+    CHECK(near_f(out[0], 10.0f) && near_f(out[1], 20.0f) && near_f(out[2], 30.0f + gun->lead * R_SHOT_METRE));
+    R_ShotPlace(gun, at, (const float[3]){10.0f, 20.0f, 50.0f}, out);
+    CHECK(near_f(out[2], 40.0f)); /* half the way to a wall in front of the barrel */
+    R_ShotPlace(gun, at, at, out);
+    CHECK(near_f(out[0], 10.0f) && near_f(out[1], 20.0f) && near_f(out[2], 30.0f));
+    R_ShotPlace(gun, at, (const float[3]){NAN, 0.0f, 0.0f}, out);
+    CHECK(near_f(out[0], 10.0f) && near_f(out[1], 20.0f) && near_f(out[2], 30.0f));
+}
+
+/* The chest of a big fighter is taken as 1.2 metres behind the barrel. It took 1.9 of a machine gun flash there, white under
+ * any exposure, and now takes an eighth. */
+static void test_shooter_is_not_washed_out(void)
+{
+    static const unsigned flashes[] = {7, 1009, 1017, 1065, 1073, 1075, 1079, 1081, 1211, 1212, 1217, 1218, 1220, 1227};
+    static const float CHEST = 1.2f;
+    for (size_t i = 0; i < sizeof flashes / sizeof flashes[0]; ++i) {
+        const R_Shot *shot = R_ShotFor(flashes[i]);
+        REQUIRE(shot != NULL);
+        const float before = light_at(shot, CHEST), now = light_at(shot, CHEST + shot->lead) * R_SHOT_SELF_SHARE;
+        CHECK(shot->held && now < before * 0.12f && now < 0.4f);
+    }
+    const R_Shot *gun = R_ShotFor(1017);
+    CHECK(light_at(gun, CHEST + gun->lead) * R_SHOT_SELF_SHARE < 0.125f);
+    /* A blast lights all alike, its owner too. */
+    CHECK(!R_ShotFor(1002)->held && !R_ShotFor(1025)->held && !R_ShotCarriedLamp()->held);
+}
+
+/* A light knows who fired it, and two shooters side by side keep a flash each. */
+static void test_shooter_travels_with_the_light(void)
+{
+    const float at[3] = {1.0f, 2.0f, 3.0f}, beside[3] = {21.0f, 2.0f, 3.0f}, white[3] = {1.0f, 1.0f, 1.0f};
+    const R_Shot *gun = R_ShotFor(1017);
+    R_LightFrame snap;
+    R_LightsReset();
+    R_LightsBeginFrame();
+    R_LightsAddShot(0x1000u, 7u, at, gun, white, 0.5f);
+    R_LightsAddShot(0x2000u, 7u, beside, gun, white, 1.0f); /* the same gun flashes once */
+    R_LightsAddShot(0x3000u, 8u, beside, gun, white, 1.0f);
+    R_LightsAddShot(0x4000u, 7u, at, R_ShotFor(1002), white, 1.0f);
+    R_LightsCommitFrame();
+    R_LightsSnapshot(&snap);
+    CHECK(snap.count == 3 && snap.lights[0].shooter == 7u && near_f(snap.lights[0].intensity, 3.0f));
+    CHECK(snap.lights[1].shooter == 8u && snap.lights[2].shooter == 0u);
+    R_LightsReset();
+}
+
+/* Every flash adds a light on the weapon in the hand, rapid fire the most, and that light shines on nothing else. */
+static void test_flash_lights_the_hand(void)
+{
+    R_Shot hand = {0};
+    CHECK(!R_ShotInHand(NULL, &hand) && !R_ShotInHand(R_ShotFor(1013), &hand) && !R_ShotInHand(R_ShotFor(1002), &hand));
+    REQUIRE(R_ShotInHand(R_ShotFor(1009), &hand));
+    const float single = hand.strength;
+    const R_Shot *gun = R_ShotFor(1065);
+    REQUIRE(R_ShotInHand(gun, &hand));
+    CHECK(hand.strength > gun->strength && hand.strength > single && !hand.held && hand.lead > 0.0f && near_f(hand.life, gun->life));
+    CHECK((hand.flags & R_LIGHT_VIEWMODEL) != 0 && (hand.flags & R_LIGHT_SHADOW) == 0);
+}
+
+/* The sprite of a flash is lifted and keeps its hue. Smoke of the same effect, which lives longer, is not. */
+static void test_flash_sprite_glows(void)
+{
+    CHECK(near_f(R_ShotGlow(R_ShotFor(1017), 3), 1.0f) && R_ShotGlow(R_ShotFor(1009), 3) > 0.5f);
+    CHECK(R_ShotGlow(R_ShotFor(1017), 30) == 0.0f && R_ShotGlow(R_ShotFor(1013), 3) == 0.0f && R_ShotGlow(NULL, 3) == 0.0f);
+    CHECK(R_ShotLift(0, 1.0f) == 0 && R_ShotLift(255, 1.0f) == 255 && R_ShotLift(128, 0.0f) == 128);
+    CHECK(R_ShotLift(128, 1.0f) == 192 && R_ShotLift(200, 1.0f) > R_ShotLift(100, 1.0f));
+    CHECK(R_ShotLift(100, 9.0f) == R_ShotLift(100, 1.0f));
 }
 
 static void test_world_light_kinds(void)
@@ -596,6 +682,11 @@ int main(void)
     test_artistic_benchmarks();
     test_rows_by_identity();
     test_shots_of_the_spec();
+    test_flash_leaves_the_barrel();
+    test_shooter_is_not_washed_out();
+    test_shooter_travels_with_the_light();
+    test_flash_lights_the_hand();
+    test_flash_sprite_glows();
     test_world_light_kinds();
     test_world_light_shape_ignores_colour();
     test_flare_lifetime_fade_curve();

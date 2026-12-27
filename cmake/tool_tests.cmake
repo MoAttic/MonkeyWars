@@ -27,9 +27,14 @@ add_test(NAME embed_dxil COMMAND "${CMAKE_COMMAND}" "-DWORK=${CMAKE_CURRENT_BINA
     -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/test_embed.cmake")
 set_tests_properties(embed_dxil PROPERTIES LABELS unit)
 foreach(ci commit_msg release_workflow native_module_lint javadoc_lint release_scan android_signing android_apk
-        format_check tidy_gate layer_audit requirements gate_order)
+        format_check tidy_gate layer_audit requirements)
     rage_script_test(ci_${ci} tools/ci/test_${ci}.sh)
 endforeach()
+# The order of the steps of tools/ci/ci.sh, read from the script.
+add_executable(test_gate_order tools/ci/test_gate_order.c)
+target_include_directories(test_gate_order PRIVATE tests)
+add_test(NAME ci_gate_order COMMAND test_gate_order "${CMAKE_CURRENT_SOURCE_DIR}/tools/ci/ci.sh")
+set_tests_properties(ci_gate_order PROPERTIES LABELS unit)
 # The duration gate's test runs one case per call. cmake/test_layers.cmake moves the cases to the audit layer.
 set(rage_duration_gate_tests "")
 foreach(case within over retry wall broken no_result empty excepted_slow excepted_fast excepted_unknown excepted_twice)

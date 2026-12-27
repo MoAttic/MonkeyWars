@@ -264,6 +264,18 @@ static void install(const MoTechPackImporter *importer, const uint8_t rom[TINY_R
     CHECK(unlink(path) == 0);
     CHECK(inst_inbox_process(user, nullptr, importer, 1, nullptr, nullptr, &r) == 0);
     CHECK(r.installed_count == 1 && has(user, "roms/zipped.zip") && has(user, "games/edges/edge.pk3"));
+
+    /* A ROM in the extra folder the player keeps installs from there and stays where it is. */
+    char extra[FIXTURE_PATH];
+    user_folder(user, "extra");
+    join_path(extra, g_work, "library");
+    CHECK(mkdir(extra, 0755) == 0);
+    join_path(path, extra, "good.z64");
+    write_file(path, rom, TINY_ROM);
+    CHECK(inst_inbox_has_pending(user, extra, importer, 1));
+    CHECK(inst_inbox_process(user, extra, importer, 1, nullptr, nullptr, &r) == 0);
+    CHECK(r.installed_count == 1 && has(user, "games/edges/edge.pk3") && !has(user, "roms/good.z64"));
+    CHECK(exists(path) && !inst_inbox_has_pending(user, extra, importer, 1));
 }
 
 /* An importer whose extraction or verification fails: the dropped file stays where the player put

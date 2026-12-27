@@ -30,6 +30,16 @@ const char *fake_program_folder(void) __asm__("__wrap_SDL_GetBasePath");
 
 const ShimmyGameDescriptor *fake_game(void) { return descriptor; }
 
+#if MOTECH_PROFILE
+/* The runs here end before the profiler starts: these stand in for its unit at the link. */
+int Sys_ProfilerStart(const char *user_dir, const char *base_dir, const char *version) {
+    (void)user_dir, (void)base_dir, (void)version;
+    return MOTECH_OK;
+}
+
+void Sys_ProfilerStop(void) {}
+#endif
+
 /* Shimmy answers a negative number when the command line asks for no uninstall. */
 int fake_uninstaller(const ShimmyGameDescriptor *desc, int argc, char **argv) {
     (void)desc;

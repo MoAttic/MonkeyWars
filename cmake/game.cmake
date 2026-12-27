@@ -30,8 +30,8 @@ set_source_files_properties("${game_source_dir}/src/DATA/NATIVE/dialogs.c" "${ga
     "${game_source_dir}/src/DATA/NATIVE/game_tables.c" "${game_source_dir}/src/DATA/NATIVE/navigation.c"
     PROPERTIES COMPILE_OPTIONS "-Werror=incompatible-function-pointer-types")
 
-# rage_game(<target> <install library>): Windows links statically as a GUI program.
-function(rage_game target install)
+# rage_game(<target>): Windows links statically as a GUI program.
+function(rage_game target)
     if(ANDROID) # the game is the app's native library: the SDL activity loads it and calls the app's main()
         add_library(${target} SHARED "${PROJECT_SOURCE_DIR}/code/sys/sys_game_entry.c")
         set_source_files_properties("${PROJECT_SOURCE_DIR}/code/sys/sys_game_entry.c" PROPERTIES
@@ -40,11 +40,11 @@ function(rage_game target install)
         # The program of the composition root (Sys_Main) is a unit of the executable itself.
         add_executable(${target} "${PROJECT_SOURCE_DIR}/code/sys/sys_game_entry.c")
     endif()
-    # Only the shipped game links through ThinLTO. The install test and runner builds link native code.
-    if(NOT install STREQUAL "rage_install_test" AND NOT target STREQUAL "monkeywars_runner")
+    # Only the shipped game links through ThinLTO. The runner build links native code.
+    if(NOT target STREQUAL "monkeywars_runner")
         rage_release_lto(${target})
     endif()
-    target_link_libraries(${target} PRIVATE ${install} rw_engine rw_crash_deps)
+    target_link_libraries(${target} PRIVATE rage_install rw_engine rw_crash_deps)
     if(WIN32)
         target_link_libraries(${target} PRIVATE psapi) # the scenario runner of rw_input reads the process memory
     endif()
@@ -88,10 +88,10 @@ add_library(rw_crash_deps INTERFACE)
 target_link_libraries(rw_crash_deps INTERFACE shimmy Threads::Threads)
 
 if(ANDROID)
-    rage_game(main rage_install)
+    rage_game(main)
     return() # no package, tests or install-test flavour on Android (packaging/android/android.cmake adds the app shell)
 endif()
-rage_game(monkeywars rage_install)
+rage_game(monkeywars)
 # Windows: Shimmy's asInvoker manifest (ComCtl32 v6, PerMonitorV2, long paths, UTF-8), version and the M icon.
 # The version identity is the package version of the build (the release tag's version, or <version>+<count>.g<sha7>).
 set(RAGE_WIN_VERSION "${RAGE_VERSION}")
@@ -149,13 +149,9 @@ if(CMAKE_SYSTEM_NAME MATCHES "^(Linux|Windows)$")
         ICON_ICO "${CMAKE_CURRENT_SOURCE_DIR}/packaging/windows/monkeywars-installer.ico")
 endif()
 
-if(RAGE_INSTALL_TEST)
-    # The same game with the fixture dump rows and test hooks; never installed or packaged.
-    rage_game(monkeywars_install_test rage_install_test)
-endif()
 if(BUILD_TESTING)
     # The same game driven by the scenario runner (code/client): attract demos, split screen matches and menu
     # walks on scripted pads, with frame times. Never installed or packaged.
-    rage_game(monkeywars_runner rage_install)
+    rage_game(monkeywars_runner)
 endif()
 include(cmake/package.cmake)

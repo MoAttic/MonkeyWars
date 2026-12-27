@@ -75,6 +75,8 @@ if(UNIX AND NOT CMAKE_CROSSCOMPILING)
     rage_git_tool(layer_audit tools/ci ci_layer_audit)
     rage_git_tool(tidy_gate tools/ci ci_tidy_gate)
     rage_git_tool(commit_msg tools/ci ci_commit_msg)
+    # Run by the check-gpu target of code/renderer/tests.
+    rage_git_tool(gpu_check tools/ci ci_gpu_check)
     rage_git_tool(unit_duration_gate tools/ci ci_unit_duration_gate)
     rage_git_tool(format_check tools/ci ci_format_check)
     # The release and packaging tools of the workflows, and the capture commands run by hand.

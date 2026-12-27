@@ -68,12 +68,6 @@ add_test(NAME install_glow_icon COMMAND test_glow_icon "${RAGE_GLOW_ICON_PNG}")
 set_tests_properties(install_glow_icon PROPERTIES LABELS "install;unit" TIMEOUT 60)
 # The test empties its own work folder, so it needs no other test before it and passes on every repeat.
 set_tests_properties(install_module PROPERTIES LABELS install TIMEOUT 180)
-# The game's first-run flow end to end, on the game's test variant (cmake/decomp.cmake).
-if(TARGET monkeywars_install_test)
-    add_test(NAME install_game COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/test_game_install.sh"
-        "$<TARGET_FILE:monkeywars_install_test>" "${RAGE_INSTALL_FIXTURES}" "${scratch}/game")
-    set_tests_properties(install_game PROPERTIES LABELS install TIMEOUT 300)
-endif()
 if(UNIX AND NOT ANDROID)
     if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
         add_executable(test_x11_backend test_x11_backend.c)
@@ -111,13 +105,6 @@ if(UNIX AND NOT ANDROID)
     rw_warnings(test_layout)
     add_test(NAME install_layout COMMAND test_layout "${RAGE_INSTALL_ROM_DIR}" "${scratch}/layout")
     set_tests_properties(install_layout PROPERTIES LABELS install TIMEOUT 180 SKIP_RETURN_CODE 77)
-    if(TARGET monkeywars_install_test)
-        add_test(NAME install_packs_no_first_run COMMAND sh
-            "${CMAKE_CURRENT_SOURCE_DIR}/test_packs_no_first_run.sh"
-            "$<TARGET_FILE:monkeywars_install_test>" "${RAGE_INSTALL_ROM_DIR}"
-            "${scratch}/packs_no_first_run")
-        set_tests_properties(install_packs_no_first_run PROPERTIES LABELS install TIMEOUT 180 SKIP_RETURN_CODE 77)
-    endif()
 endif()
 # The POSIX level each test is written against, set here since a source may not define a reserved name.
 foreach(target test_install test_world_pack test_game2 test_portable test_pack_mount test_i18n test_media_pack

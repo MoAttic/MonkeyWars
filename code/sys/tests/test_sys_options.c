@@ -39,6 +39,20 @@ int main(void) {
     Test_Check(!parse(&options, 3, empty_dir) && !options.user_dir, "an empty user folder");
     Test_Check(parse(&options, 0, hole) && !options.item_count, "no arguments at all");
 
+    char *joined[] = {"mw", "--rom=a.z64", "--user-dir=u", "--portable", "+quit"};
+    Test_Check(parse(&options, 5, joined) && !strcmp(options.rom, "a.z64") && !strcmp(options.user_dir, "u") &&
+                   options.portable && options.quit,
+               "the joined forms, --portable and +quit");
+    char *bare[] = {"mw", "a.z64"};
+    Test_Check(!parse(&options, 2, bare) && strstr(error, "the ROM is passed with --rom PATH"), "a bare ROM path");
+    static char *const retired[] = {"--capture",   "--window",        "--retrace",      "--bogus",
+                                    "--no-dialog", "--offscreen",     "--fps-unlock",   "--pak",
+                                    "--cpak",      "--verify-assets", "--extract-only"};
+    for (size_t i = 0; i < sizeof retired / sizeof retired[0]; ++i) {
+        char *argv[] = {"mw", retired[i], "off"};
+        Test_Check(!parse(&options, 3, argv) && strstr(error, retired[i]), "a retired flag is refused");
+    }
+
     static char *many[1 + 2 * (SYS_RUN_ITEMS + 1)];
     many[0] = "mw";
     for (size_t i = 0; i <= SYS_RUN_ITEMS; ++i) {

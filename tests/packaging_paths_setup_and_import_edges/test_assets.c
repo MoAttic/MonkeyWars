@@ -255,6 +255,16 @@ static void interrupted_extractions(void) {
         CHECK(entries(games) == 0); /* the dead process's partial pack is gone */
     }
 
+    /* A kill while a pack is replaced keeps the installed one. */
+    char err[256];
+    CHECK(inst_assets_extract(&game, user, &rom, NULL, err, sizeof err) == 0);
+    for (size_t i = 0; i < sizeof points / sizeof points[0]; ++i) {
+        extract_and_die(user, &rom, points[i]);
+        CHECK(check(user, NULL, &assets) == INST_ASSETS_OK);
+        CHECK(entries(games) == 1);
+    }
+    CHECK(remove(path_of("%s/plain.pk3", games)) == 0);
+
     /* A partial pack of a running process is left alone, a dead one's folder goes with its
      * contents. */
     const char *live = path_of("%s/.plain.pk3.tmp.%ld", games, (long)LIVE_PID);

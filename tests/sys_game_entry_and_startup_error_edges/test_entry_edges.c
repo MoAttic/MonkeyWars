@@ -23,6 +23,16 @@ static char stub_notice_title[256];
 static char stub_prompt_notice[512];
 static const char *stub_prompt_pick; /* the file the first run screen "picks", null to quit */
 
+#if MOTECH_PROFILE
+/* A fake profiler: no profile folder is made and no run is recorded. */
+int Sys_ProfilerStart(const char *user_dir, const char *base_dir, const char *version) {
+    (void)user_dir, (void)base_dir, (void)version;
+    return MOTECH_OK;
+}
+
+void Sys_ProfilerStop(void) {}
+#endif
+
 EDGE_REAL(InstRomClass, inst_rom_load, InstRom *rom, const InstGame *game, const char *path);
 EDGE_STUB(InstRomClass, inst_rom_load, InstRom *rom, const InstGame *game, const char *path) {
     if (stub_rom_loads < 0)
@@ -196,8 +206,17 @@ static void command_line(void) {
            "a user folder path that is too long");
 
     const char *user = user_folder("cli");
-    expect(ARGS("--user-dir", user, "+set", "no_such_cvar", "1"), 2, "no_such_cvar",
-           "an unknown cvar on the run line");
+    char folder[EDGE_PATH], kept[64] = "";
+    edge_path(folder, sizeof folder, user, "config");
+    edge_write(folder, "config.cfg", "seta r_fpsUnlock \"0\"\n");
+    edge_write(folder, "session.cfg", "echo \"session marker\"\n");
+    expect(ARGS("--user-dir", user, "+exec", "session.cfg", "+set", "no_such_cvar", "1"), 2,
+           "\nrunline: unknown cvar: no_such_cvar\n", "an unknown cvar on the run line");
+    edge_path(file, sizeof file, folder, "config.cfg");
+    FILE *config = fopen(file, "rb");
+    Test_Check(config && fread(kept, 1, sizeof kept - 1, config) > 0, "config.cfg reads");
+    Test_Close(config);
+    Test_Check(!strcmp(kept, "seta r_fpsUnlock \"0\"\n"), "a refused run line leaves config.cfg");
     /* The script is named. The run may end at the run line (2) or, as the console reports no status
      * for a file it cannot read, go on to the data check (3). It never succeeds. */
     const int code = run(ARGS("--user-dir", user, "+exec", "missing.cfg"));
@@ -222,6 +241,9 @@ static void pack_states(void) {
     const char *user = user_folder("empty");
     expect(ARGS("--user-dir", user), 3, "needs your game cartridge data", "no pack at all");
     Test_Check(strstr(output, "starting, checking the game packs in") != nullptr, "the start leaves a log line");
+    Test_Check(strstr(output, "does not include any game data") && strstr(output, "--rom /path/to/rom.z64") &&
+                   !strstr(output, "Setup"),
+               "the missing data message names --rom and never Setup");
 
     user = user_folder("newer");
     pack(user, "us-rev1.pk3", newer_manifest);
@@ -242,6 +264,15 @@ static void pack_states(void) {
     edge_path(base, sizeof base, user, "base");
     edge_write(base, "MANIFEST", "old");
     expect(ARGS("--user-dir", user), 3, "needs your ROM again", "the retired base tree");
+
+    user = user_folder("legacy-manifest");
+    edge_path(base, sizeof base, user, "base");
+    edge_write(base, "pack.json", older_manifest);
+    char saves[EDGE_PATH];
+    edge_path(saves, sizeof saves, user, "saves");
+    edge_write(saves, "slot1.sav", "kept save");
+    expect(ARGS("--user-dir", user), 3, "needs your ROM again", "the retired base pack.json");
+    Test_Check(edge_exists(user, "saves/slot1.sav"), "the save is kept");
 
     user = user_folder("damaged");
     char games[EDGE_PATH];
@@ -341,6 +372,12 @@ static int assets_step(void *context) {
     Test_Check(stage_cli_rom(&options, step->user) == 0 && edge_exists(step->user, "roms/dump.z64") &&
                    !edge_exists(step->user, "roms/dump-1.z64"),
                "an installed edition keeps one copy of its ROM");
+    stub_pack_verified = false;
+    char games[EDGE_PATH];
+    edge_path(games, sizeof games, step->user, "games/ragewars");
+    edge_write(games, "us-rev1.pk3", "this is no zip");
+    Test_Check(stage_cli_rom(&options, step->user) == 0 && !edge_exists(games, "us-rev1.pk3"),
+               "--rom removes a damaged pack so it is extracted again");
     return 0;
 }
 
@@ -423,6 +460,38 @@ static int import_step(void *context) {
     Test_Check(!first_run_import_cb(step->file, err, sizeof err, nullptr) &&
                    strstr(err, "the stub dump changed"),
                "the inbox's rejection reaches the screen");
+    return 0;
+}
+
+static void expect_user(SysOptions options, const char *base, const char *want, const char *what) {
+    char user[INST_PATH] = "";
+    Test_Check(!resolve_user(&options, base, user, sizeof user) && !strcmp(user, want), what);
+    static const char *const children[] = {"cache", "logs", "saves", "config", "roms", "mods", "overrides"};
+    for (size_t i = 0; i < sizeof children / sizeof children[0]; ++i)
+        Test_Check(edge_exists(user, children[i]), children[i]);
+}
+
+/* Which user folder wins: --user-dir, RECOMPLAUNCHER_DATA, portable.txt, then XDG_DATA_HOME. */
+static int folders_step(void *context) {
+    const Step *step = context;
+    char data[EDGE_PATH], standard[EDGE_PATH], program_dir[EDGE_PATH], portable[EDGE_PATH], launcher[EDGE_PATH],
+        chosen[EDGE_PATH];
+    edge_path(data, sizeof data, step->user, "xdg");
+    edge_path(standard, sizeof standard, data, "monkeywars");
+    edge_path(program_dir, sizeof program_dir, step->user, "program");
+    edge_path(portable, sizeof portable, program_dir, "user");
+    edge_path(launcher, sizeof launcher, step->user, "launcher");
+    edge_path(chosen, sizeof chosen, step->user, "chosen");
+    edge_mkdirs(program_dir);
+    Test_Check(!setenv("XDG_DATA_HOME", data, 1), "environment");
+
+    expect_user((SysOptions){0}, program_dir, standard, "the standard folder");
+    edge_write(program_dir, "portable.txt", "");
+    expect_user((SysOptions){0}, program_dir, portable, "portable.txt beats XDG");
+    Test_Check(!setenv("RECOMPLAUNCHER_DATA", launcher, 1), "environment");
+    expect_user((SysOptions){0}, program_dir, launcher, "RECOMPLAUNCHER_DATA beats portable.txt");
+    expect_user((SysOptions){.user_dir = chosen}, program_dir, chosen, "--user-dir beats the launcher");
+    expect_user((SysOptions){.portable = true}, program_dir, portable, "--portable beats the launcher");
     return 0;
 }
 
@@ -592,6 +661,7 @@ int main(int argc, char **argv) {
         step(assets_step, "assets");
         step(import_step, "import");
         step(live_step, "live");
+        step(folders_step, "folders");
     } else if (!strcmp(argv[1], "scripts")) {
         step(scripts_step, "scripts");
     } else if (!strcmp(argv[1], "inbox")) {

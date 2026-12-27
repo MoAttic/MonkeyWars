@@ -69,8 +69,10 @@ foreach(module r_console r_lights r_particle_lights r_glyph_digits)
     rw_warnings(r_test_${module})
     add_test(NAME r_test_${module} COMMAND r_test_${module})
 endforeach()
-add_custom_target(check-gpu
-    COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/test_gpu.sh"
-        "$<TARGET_FILE:r_test_gpu>" "${CMAKE_CURRENT_BINARY_DIR}/gpu"
-    DEPENDS r_test_gpu
-    VERBATIM)
+# The gpu_check tool of cmake/tool_tests.cmake runs the device binary and judges its frame.
+if(UNIX AND NOT CMAKE_CROSSCOMPILING)
+    add_custom_target(check-gpu
+        COMMAND gpu_check "$<TARGET_FILE:r_test_gpu>" "${CMAKE_CURRENT_BINARY_DIR}/gpu"
+        DEPENDS r_test_gpu
+        VERBATIM)
+endif()

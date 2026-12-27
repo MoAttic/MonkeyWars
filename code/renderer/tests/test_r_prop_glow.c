@@ -121,7 +121,7 @@ static void test_bad_and_many(void)
 
 static void test_masks(void)
 {
-    const int side = R_GLOW_MASK_SIZE;
+    const ptrdiff_t side = R_GLOW_MASK_SIZE;
     for (int kind = 0; kind < R_GLOW_KINDS; ++kind) {
         const uint8_t *mask = R_PropGlow_Mask((R_GlowKind)kind);
         Test_Check(mask != NULL && mask == R_PropGlow_Mask((R_GlowKind)kind), "made once");

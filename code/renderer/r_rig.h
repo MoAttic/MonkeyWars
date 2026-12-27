@@ -16,6 +16,13 @@ enum {
     R_RIG_UNITS_PER_METRE = 50
 };
 
+/* The most light from all sides, as a brightness. */
+#define R_RIG_AMBIENT_MOST 0.28f
+/* The brightest that a surface shows under a rig. */
+#define R_RIG_CEILING 0.82f
+/* How far a lamp shines under an overcast sky, in world units. */
+#define R_RIG_LAMP_POOL (12.0f * (float)R_RIG_UNITS_PER_METRE)
+
 typedef enum {
     R_RIG_DIRECTIONAL,
     R_RIG_POINT,
@@ -61,6 +68,13 @@ void R_RigSet(const R_Rig *rig);
 void R_RigClear(void);
 /* Copy the rig of the level on screen. False when it has none. */
 bool R_RigSnapshot(R_Rig *out);
+/* Bring the lights of a rig into balance with each other and with the sky, whatever level states them. The light from all
+ * sides is held to R_RIG_AMBIENT_MOST, so a face that no light reaches stays a shadow. Under an overcast sky, one that is dull
+ * and has little colour, the directional lights turn weak and take the hue of the sky, and a lamp shines no farther than
+ * R_RIG_LAMP_POOL. A black sky states nothing, as that of a level indoors. */
+void R_RigBalance(R_Rig *rig);
+/* How overcast the sky of a rig is, 0 for a clear, coloured or black one to 1. */
+float R_RigOvercast(const R_Rig *rig);
 /* Copy the fog range of the level on screen. False when it has no rig. */
 bool R_RigFog(float *near_at, float *far_at);
 

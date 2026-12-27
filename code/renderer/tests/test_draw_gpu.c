@@ -601,25 +601,33 @@ int main(int argc, char **argv) {
         expect_pixel(pixels, w, 64, 128, 213, 237, 121, 3, "a surface keeps its colour under a close flash");
         free(pixels);
     }
-    /* A pickup of 0.4 in a black corner takes a light of 0.25, which the screen shows as 0.537, so it reads 55 and never black.
-     * In a dim red room, 0.2 beside 0.05, that light turns red at the same brightness: 71 beside 49. Its outline adds 0.18 of
-     * linear light, which bends under the ceiling of 0.72 to 126. In a level with a light profile the light itself is linear,
-     * so 0.25 of 0.133 shows as 51. */
+    /* A pickup of 0.4 in a black corner takes a light of 0.051, which the screen shows as 0.25, so it reads 26 and never black.
+     * In a dim red room, 0.2 beside 0.05, that light turns red at the same brightness: 36 beside 22. Its outline takes 0.18 of
+     * linear light more, of which 0.4 gives back 0.133, so it reads 52. A black item shows no outline, since that light passes
+     * its paint. In a level with a light profile the light itself is linear, so 0.051 of 0.133 shows as 20. Of the lamp above,
+     * which gives 0.174 there, it takes half. */
     static const R_BodyLight dark_air = {.level = 1.0f};
     static const struct {
-        float sky[3], camera[3];
-        bool linear;
+        float sky[3], camera[3], paint;
+        bool linear, lamp;
         int want[3];
         const char *what;
     } pickup_rows[] = {
-        {{0.0f, 0.0f, 0.0f}, {-49.6f, 0.0f, 300.0f}, false, {55, 55, 55}, "a pickup in a black corner stays readable"},
-        {{0.2f, 0.05f, 0.05f}, {-49.6f, 0.0f, 300.0f}, false, {71, 49, 49}, "its least light has the tint of the room"},
-        {{0.0f, 0.0f, 0.0f}, {950.0f, 0.0f, 0.0f}, false, {126, 126, 126}, "its outline shows"},
-        {{0.0f, 0.0f, 0.0f}, {-49.6f, 0.0f, 300.0f}, true, {51, 51, 51}, "so it does under a light profile"}};
-    make_quad(&skin, -0.9f, -0.5f, -0.1f, 0.5f, 0.0f, grey);
+        {{0.0f, 0.0f, 0.0f}, {-49.6f, 0.0f, 300.0f}, 0.4f, false, false, {26, 26, 26}, "a pickup in a black corner stays readable"},
+        {{0.2f, 0.05f, 0.05f}, {-49.6f, 0.0f, 300.0f}, 0.4f, false, false, {36, 22, 22}, "its least light has the tint of the room"},
+        {{0.0f, 0.0f, 0.0f}, {950.0f, 0.0f, 0.0f}, 0.4f, false, false, {52, 52, 52}, "its outline shows"},
+        {{0.0f, 0.0f, 0.0f}, {950.0f, 0.0f, 0.0f}, 0.0f, false, false, {0, 0, 0}, "and lays no veil on a black one"},
+        {{0.0f, 0.0f, 0.0f}, {-49.6f, 0.0f, 300.0f}, 0.4f, false, true, {34, 34, 34}, "it takes half of a light beside it"},
+        {{0.0f, 0.0f, 0.0f}, {-49.6f, 0.0f, 300.0f}, 0.4f, true, false, {20, 20, 20}, "so it does under a light profile"}};
     for (size_t i = 0; i < sizeof pickup_rows / sizeof pickup_rows[0]; ++i) {
         R_LightSet corner = {.rig_ceiling = 1.0f, .rig_fog_near = 100000.0f, .rig_fog_far = 200000.0f, .rig_on = true,
                              .linear = pickup_rows[i].linear, .exposure = 1.0f, .bake_scale = 1.0f};
+        const float paint[4] = {pickup_rows[i].paint, pickup_rows[i].paint, pickup_rows[i].paint, 1.0f};
+        make_quad(&skin, -0.9f, -0.5f, -0.1f, 0.5f, 0.0f, paint);
+        if (pickup_rows[i].lamp) {
+            corner.lights = &lamp;
+            corner.light_count = corner.world_light_count = 1;
+        }
         memcpy(corner.camera, pickup_rows[i].camera, sizeof corner.camera);
         memcpy(corner.rig_sky, pickup_rows[i].sky, sizeof corner.rig_sky);
         memcpy(corner.rig_ground, pickup_rows[i].sky, sizeof corner.rig_ground);
@@ -749,9 +757,9 @@ int main(int argc, char **argv) {
         expect_pixel(pixels, w, 64, 128, 20, 20, 20, 3, "a black texel of the weapon lifts too");
         free(pixels);
     }
-    /* Under the rig the weapon takes half the hue of a red vertex colour and two fifths of the light: the sky of 0.2 and the sun of
-     * 0.6 at a cosine of 0.8 give 0.68, so the softened hue (0.761, 0.420, 0.420) reads (0.207, 0.114, 0.114), and no floor
-     * lifts it: (53, 29, 29). The world takes the whole hue, and its red bends a little under the ceiling: (171, 55, 55). */
+    /* Under the rig the weapon takes half the hue of a red vertex colour and seven tenths of the light: the sky of 0.2 and the sun of
+     * 0.6 at a cosine of 0.8 give 0.68, so the softened hue (0.761, 0.420, 0.420) reads (0.362, 0.200, 0.200), and no floor
+     * lifts it: (92, 51, 51). The world takes the whole hue, lifted by 1.6 since red is dark, and its red bends under the ceiling: (225, 72, 72). */
     const float rust[4] = {0.4f, 0.1f, 0.1f, 1.0f};
     make_quad(&dark_weapon, -0.9f, -0.5f, -0.1f, 0.5f, 0.0f, rust);
     make_quad(&dark_world, 0.1f, -0.5f, 0.9f, 0.5f, 0.0f, rust);
@@ -777,8 +785,8 @@ int main(int argc, char **argv) {
     pixels = render(&build, lit_pair, 2, R_TEXFILTER_HARDWARE, path, &w, &h);
     rig_marks.on = false;
     if (pixels) {
-        expect_pixel(pixels, w, 64, 128, 53, 29, 29, 3, "the weapon under the rig keeps half its baked hue and takes two fifths of the light");
-        expect_pixel(pixels, w, 190, 128, 171, 55, 55, 3, "the world under the rig keeps its whole baked hue");
+        expect_pixel(pixels, w, 64, 128, 92, 51, 51, 3, "the weapon under the rig keeps half its baked hue and takes most of the light");
+        expect_pixel(pixels, w, 190, 128, 225, 72, 72, 3, "the world under the rig keeps its whole baked hue");
         free(pixels);
     }
     R_BuildSetLights(&build, NULL);

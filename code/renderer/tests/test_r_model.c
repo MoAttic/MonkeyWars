@@ -741,11 +741,57 @@ static void test_level_light(void) {
     R_FramePacketFree(&packet);
     R_InterpGlobalReset();
 
+    /* Its glass takes no light of the level. It keeps the shade of the original and never shows its bare paint. */
+    pickup.owner = 0;
+    pickup.blend = R_BLEND_ALPHA;
+    frame_open();
+    Test_Check(R_ViewSet(BOT, folded, identity) == MOTECH_OK, "the view of the glass");
+    Test_Check(R_ModelDraw(model, 0, bones, 2, &pickup) == MOTECH_OK, "the glass of a pickup under the light of the level");
+    frame_close(&packet);
+    Test_Check(packet.list.passes[0].self_lit && !packet.list.passes[0].pickup &&
+                   near(packet.list.passes[0].mesh.vertices[0].color[0], 0.25f),
+               "the glass is no brighter than the original shows it");
+    R_FramePacketFree(&packet);
+
     R_LevelLightClear();
     R_LightsSetMode(R_LIGHT_MODE_AUTHENTIC);
     R_LightsReset();
     view_with(0, 0.0f, 0.0f);
     R_ModelRelease(model);
+}
+
+/** The light from all sides is held to a shadow, and a dull sky turns the sun into its own weak light and gathers the lamps. */
+static void test_rig_balance(void) {
+    const R_Rig bright = {.ambient = {0.6f, 0.6f, 0.6f},
+                          .light_count = 2,
+                          .lights = {{.type = R_RIG_DIRECTIONAL, .color = {1.0f, 0.9f, 0.7f}, .intensity = 1.4f},
+                                     {.type = R_RIG_POINT, .color = {1.0f, 0.5f, 0.2f}, .intensity = 1.2f, .range = 1500.0f}}};
+    static const struct {
+        float sky[3], overcast;
+        const char *what;
+    } rows[] = {{{0.0f, 0.0f, 0.0f}, 0.0f, "a black sky states nothing"},
+                {{0.9f, 0.95f, 1.0f}, 0.0f, "a bright sky is clear"},
+                {{0.6f, 0.2f, 0.1f}, 0.0f, "a dull red sky is no cloud"},
+                {{0.3f, 0.35f, 0.4f}, 1.0f, "a dull grey sky is overcast"}};
+    for (size_t i = 0; i < sizeof rows / sizeof rows[0]; ++i) {
+        R_Rig rig = bright;
+        memcpy(rig.sky_top, rows[i].sky, sizeof rig.sky_top);
+        memcpy(rig.sky_horizon, rows[i].sky, sizeof rig.sky_horizon);
+        Test_Check(near(R_RigOvercast(&rig), rows[i].overcast), rows[i].what);
+        R_RigBalance(&rig);
+        Test_Check(near(rig.ambient[0], R_RIG_AMBIENT_MOST), "no sky lifts the light from all sides");
+        const R_RigLight *sun = &rig.lights[0], *lamp = &rig.lights[1];
+        if (rows[i].overcast > 0.0f)
+            Test_Check(near(sun->intensity, 0.7f) && sun->color[2] > sun->color[0] && near(lamp->range, R_RIG_LAMP_POOL) &&
+                           near(lamp->color[2], 0.2f),
+                       "clouds leave a weak sun of their hue and warm pools");
+        else
+            Test_Check(near(sun->intensity, 1.4f) && near(sun->color[2], 0.7f) && near(lamp->range, 1500.0f),
+                       "and its lights stay as they are");
+    }
+    R_Rig dark = {.ambient = {0.2f, 0.2f, 0.3f}};
+    R_RigBalance(&dark);
+    Test_Check(near(dark.ambient[0], 0.2f) && near(dark.ambient[2], 0.3f), "a dark level is not lifted");
 }
 
 /**
@@ -1817,7 +1863,7 @@ static void test_level_rig(void) {
     float bones[2][16];
     translation(bones[0], 0.0f, 0.0f, 0.0f);
     translation(bones[1], 0.0f, 0.0f, 0.0f);
-    R_Rig rig = {.ambient = {0.5f, 0.25f, 0.125f}, .light_count = 2, .fog_near = 10.0f, .fog_far = 90.0f};
+    R_Rig rig = {.ambient = {0.4f, 0.25f, 0.125f}, .light_count = 2, .fog_near = 10.0f, .fog_far = 90.0f};
     rig.lights[0] = (R_RigLight){.type = R_RIG_DIRECTIONAL, .direction = {0.0f, -1.0f, 0.0f},
                                  .color = {1.0f, 0.5f, 0.25f}, .intensity = 2.0f, .shadow = true};
     rig.lights[1] = (R_RigLight){.type = R_RIG_POINT, .position = {1.0f, 2.0f, 3.0f}, .color = {1.0f, 1.0f, 1.0f},
@@ -1886,6 +1932,43 @@ static void test_rig_reads_mirrored_faces_outward(void) {
         const R_Pass *pass = &packet.list.passes[0];
         Test_Check(pass->rig && pass->rig_inward == (mirror != 0), "only a mirrored face is read the other way");
         Test_Check(near(pass->mesh.normals[0][2], mirror ? -1.0f : 1.0f), "the dynamic lights' normal is unchanged");
+        R_FramePacketFree(&packet);
+    }
+    R_RigClear();
+    R_ModelRelease(model);
+    R_LightsReset();
+}
+
+/** Under a rig a textured surface keeps the light of the original in its colours, where the shader reads its hue. */
+static void test_rig_keeps_the_original_hue(void) {
+    Fixture f;
+    fixture_init(&f);
+    const R_ModelHandle model = R_ModelRegister(&f.model);
+    view_with(0, 0.0f, 0.0f);
+    float bones[2][16];
+    translation(bones[0], 0.0f, 0.0f, 0.0f);
+    translation(bones[1], 0.0f, 0.0f, 0.0f);
+    const R_Rig rig = {.ambient = {0.2f, 0.2f, 0.2f}};
+    R_RigSet(&rig);
+    R_LightsReset();
+    R_LightsSetMode(R_LIGHT_MODE_DYNAMIC);
+    R_ModelState s = plain_state(0);
+    s.lights = (R_LightState){.enabled = true, .ambient = {0.25f, 0.5f, 0.125f}, .diffuse_direction = {0.0f, 0.0f, 1.0f}};
+    /* Part 1 has a texture and part 0 has none. */
+    static const struct {
+        uint32_t part;
+        uint8_t prim;
+        bool kept;
+    } rows[] = {{1, 255, true}, {1, 128, false}, {0, 255, false}};
+    for (size_t i = 0; i < sizeof rows / sizeof rows[0]; ++i) {
+        s.prim[0] = rows[i].prim;
+        frame_open();
+        Test_Check(R_ModelDraw(model, rows[i].part, bones, 2, &s) == MOTECH_OK, "a surface under the rig");
+        R_FramePacket packet = {0};
+        frame_close(&packet);
+        const float *color = packet.list.passes[0].mesh.vertices[0].color;
+        Test_Check(near(color[0], rows[i].kept ? 0.25f : 1.0f) && near(color[1], rows[i].kept ? 0.5f : 1.0f),
+                   "the shade stays where the shader takes the hue alone, and never dims a mixed colour twice");
         R_FramePacketFree(&packet);
     }
     R_RigClear();
@@ -2131,6 +2214,8 @@ static void run(bool smp) {
     test_lights();
     test_own_shots();
     test_vertex_lighting();
+    test_rig_balance();
+    test_rig_keeps_the_original_hue();
     test_sharp_corner();
     test_mirrored_faces();
     test_crease_smoothing();

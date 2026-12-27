@@ -102,7 +102,7 @@ typedef struct R_ModelState {
     /* The baked piece of a placed level prop, its index in the bake on screen counted from 1, or 0 for none. */
     uint32_t bake;
     /* An item to pick up. The light of a level lights its solid parts, never under a floor that keeps them readable, and they
-     * cast a shadow. Its clear parts and those with no shade glow by themselves. With no light of the level it is drawn as if
+     * cast a shadow. Its clear parts keep the shade of the original and those with no shade glow by themselves. With no light of the level it is drawn as if
      * this were false and casts nothing. */
     bool pickup;
 } R_ModelState;

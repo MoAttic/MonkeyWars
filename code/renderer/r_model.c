@@ -1362,9 +1362,11 @@ static void lights_fill(void) {
         }
         memcpy(frame_lights.fog, set->rig_fog_color, sizeof frame_lights.fog);
     } else if (lf.mode == R_LIGHT_MODE_DYNAMIC && R_RigSnapshot(&rig)) {
+        R_RigBalance(&rig);
         for (uint32_t i = 0; i < rig.light_count; ++i)
             frame_lights.lights[at++] = rig_light_of(&rig.lights[i]);
         set->rig_on = true;
+        set->rig_ceiling = R_RIG_CEILING;
         set->rig_bump = lf.bump_maps;
         set->rig_fog_near = rig.fog_near;
         set->rig_fog_far = rig.fog_far;
@@ -2346,6 +2348,17 @@ static void cycle_set(R_DrawState *ds, uint32_t cycle, const Cycle *from, bool t
 }
 
 /**
+ * Tells whether a draw shows its texel times the shade and nothing else, which the plain fragment bodies do.
+ *
+ * @param s Draw state of the caller.
+ * @return True for an opaque lit texel that no colour of the draw changes.
+ */
+static bool mix_plain(const R_ModelState *s) {
+    const bool white = s->prim[0] == 255 && s->prim[1] == 255 && s->prim[2] == 255;
+    return s->prim[3] == 255 && s->fill == R_FILL_NONE && (s->mix == R_MIX_TEXEL_LIT || (s->mix == R_MIX_MODULATE && white));
+}
+
+/**
  * Sets the combiner of a draw from its mix, its fill and its colours. The two mixes that need no colour of the draw keep
  * the plain fragment bodies: an opaque lit texel is the texel times the shade, and an opaque texel is the texel alone.
  *
@@ -2360,12 +2373,9 @@ static void mix_set(const R_ModelState *s, bool textured, R_DrawState *ds) {
         ds->prim_color[i] = (float)s->prim[i] / 255.0f;
         ds->env_color[i] = (float)s->env[i] / 255.0f;
     }
-    const bool opaque = s->prim[3] == 255 && s->fill == R_FILL_NONE;
-    if (s->mix == R_MIX_MODULATE && opaque && s->prim[0] == 255 && s->prim[1] == 255 && s->prim[2] == 255)
+    if (mix_plain(s))
         return;
-    if (s->mix == R_MIX_TEXEL_LIT && opaque)
-        return;
-    if (s->mix == R_MIX_TEXEL && opaque && textured) {
+    if (s->mix == R_MIX_TEXEL && s->prim[3] == 255 && s->fill == R_FILL_NONE && textured) {
         ds->combiner_mode = R_COMBINER_TEXTURE_ONLY;
         return;
     }
@@ -2452,7 +2462,7 @@ static int submit(const DrawArgs *args) {
         /* The rig lights the level's world, not the menu's previews. */
         pass.rig = frame_lights.set.rig_on && !s->overlay && !s->preview;
         pass.rig_inward = pass.rig && args->inward;
-        /* The glow and the glass of a pickup keep their own light, as a surface with no shade does. */
+        /* The glow and the glass of a pickup keep the shade of the original, and a surface with no shade its own light. */
         pass.self_lit = pass.rig && (!mix_shaded(s->mix) || (s->pickup && ds->blend_mode != R_BLEND_NONE));
         pass.pickup = pass.rig && s->pickup && !pass.self_lit;
         pass.own_shadow = s->preview && !s->vertex_light && s->lights.enabled && mix_shaded(s->mix) ? args->own_light : 0u;
@@ -2589,8 +2599,7 @@ static void turn(const float m[16], const float n[3], float out[3]) {
  * @param p Part to place.
  * @param at The placement, which covers every bone it names.
  * @param state Draw state.
- * @param painted True when the colour of a vertex is paint and all light comes from the level. The light that the original
- *        baked into its vertices then stays out of the world, so a level starts dark.
+ * @param painted True when the colour of a vertex is paint and the light that the original gave it stays out of the draw.
  * @param vertices Receives the vertices.
  * @param normals Receives the normals the dynamic lights read, or nullptr.
  */
@@ -2952,7 +2961,13 @@ static int draw_placed(const Model *model, uint32_t part, const Placement *at, c
     const bool lit = frame_lights.set.light_count > 0 || frame_lights.set.rig_on || material.normal_map != 0 ||
                      (weapon_pass && frame_lights.weapon_lighting);
     const bool linear = frame_lights.level != nullptr && !state->overlay && !state->preview;
-    const bool painted = frame_lights.set.rig_on && !state->overlay && !state->preview;
+    const bool leveled = frame_lights.set.rig_on && !state->overlay && !state->preview;
+    const bool solid = state->blend == R_BLEND_NONE && model->states[p->material].blend_mode == R_BLEND_NONE;
+    /* A clear part of a pickup takes no light of the level, so it keeps the shade of the original. Its bare paint would show as
+     * if under full light, a pale pane in a dark room. Under a rig a textured surface keeps that shade too: the shader takes its
+     * hue and its dark corners from it and all brightness from the rig. A level with a light profile holds both in its bake. */
+    const bool shaded = (state->pickup && !solid) || (!linear && shown->count != 0 && mix_plain(state));
+    const bool painted = leveled && !shaded;
     Placed *kept = state->level && !at->bones ? placed_level(model, part, at, state, lit, painted) : nullptr;
     R_Vertex *vertices = kept ? kept->vertices : arena_alloc((size_t)p->vertex_count * sizeof *vertices);
     float (*normals)[3] = nullptr;
@@ -2975,10 +2990,9 @@ static int draw_placed(const Model *model, uint32_t part, const Placement *at, c
     }
     /* A solid body of the world casts. The viewer's own weapon and a see through part do not. A preview casts on itself alone,
      * and a pickup is a body only where the level lights it. */
-    const bool bodily = state->caster != 0 && (!state->pickup || painted);
+    const bool bodily = state->caster != 0 && (!state->pickup || leveled);
     uint32_t caster = 0, own_light = 0;
     size_t body = 0;
-    const bool solid = state->blend == R_BLEND_NONE && model->states[p->material].blend_mode == R_BLEND_NONE;
     if (lit && state->caster != 0 && state->preview && !weapon_pass && frame_lights.casting) {
         if (!solid) {
             body = body_find(state->caster);

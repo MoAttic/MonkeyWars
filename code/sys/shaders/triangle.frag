@@ -167,8 +167,12 @@ vec4 glyph_color() {
 #if RW_HAS_LIGHTS
 /* MOTECH_LIGHT_SURFACE */
 int light_total() { return int(material.counts.y) * 65536 + int(material.counts.x); }
+bool is_pickup() { return material.light_info.z > 1.5; }
+/* What a pickup takes of a light that is not of the level, so a flash beside it leaves it in its room. */
+const float PICKUP_SHOTS = 0.5;
 /* What the body of this pass takes of a light: all of it, but for the shots that it fired itself. */
 float own_share(int light) {
+    if (is_pickup()) return light < level_total() ? 1.0 : PICKUP_SHOTS;
     int turn = light - int(material.counts.w);
     if (turn < 0 || turn > 15) return 1.0;
     return ((int(material.counts.z) >> turn) & 1) != 0 ? material.rig_range.y : 1.0;
@@ -328,6 +332,8 @@ vec3 bump_normal(vec3 N, vec3 worldPos, float height) {
     float len2 = dot(bumped, bumped);
     return len2 > 1e-12 ? bumped * inversesqrt(len2) : N;
 }
+/* The most that the light on a surface with a strong hue is lifted to keep its brightness. */
+const float HUE_GAIN = 1.6;
 /* The first person weapon under the rig takes half the hue of its vertex colour, or a room baked in one strong colour
  * paints its metal in it. */
 vec3 weapon_hue(vec3 hue) { return mix(hue, vec3(dot(hue, vec3(0.299, 0.587, 0.114))), 0.5); }
@@ -351,14 +357,14 @@ vec3 to_screen(vec3 c) {
     c = clamp(c, 0.0, 1.0);
     return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - vec3(0.055), step(vec3(0.0031308), c));
 }
-/* An item to pick up reads in every corner. The light from all sides on it never falls under PICKUP_FLOOR in linear light, a
- * little more from above and less from below, 0.22 to 0.28. Its outline shows PICKUP_RIM. Both have the tint of the light
- * there and no fixed white, at the same brightness for every tint. */
-const float PICKUP_FLOOR = 0.25;
-const float PICKUP_TURN = 0.03;
+/* An item to pick up reads in every corner and stays in its room. The light from all sides on it never falls under PICKUP_FLOOR,
+ * a little more from above and less from below. That is linear light, which a white item shows as 0.22 to 0.28 on the screen.
+ * Its outline takes PICKUP_RIM more, through its texture as all light, so a face that turns away gets no pale veil. Both have
+ * the tint of the light there and no fixed white, at the same brightness for every tint. */
+const float PICKUP_FLOOR = 0.051;
+const float PICKUP_TURN = 0.012;
 const float PICKUP_RIM = 0.18;
 const vec3 PICKUP_EYE = vec3(0.2126, 0.7152, 0.0722);
-bool is_pickup() { return material.light_info.z > 1.5; }
 vec3 pickup_tint(vec3 light) {
     float most = max(light.r, max(light.g, light.b));
     vec3 tint = mix(vec3(1.0), (light + vec3(1e-4)) / (most + 1e-4), 0.6);
@@ -425,9 +431,11 @@ vec3 lit_surface(int path, vec4 tex, vec3 shaded) {
             float peak = max(vertex_color.r, max(vertex_color.g, vertex_color.b));
             /* A near black colour states no hue: its low steps would read as a strong tint, so the hue fades to white. */
             vec3 hue = (vertex_color.rgb + vec3(0.04)) / (peak + 0.04);
+            /* A blue or red hue would swallow most of a white light, so a room gets back the brightness that its hue takes. */
             if (weapon) hue = weapon_hue(hue);
+            else hue *= min(1.0 / dot(hue, vec3(0.2126, 0.7152, 0.0722)), HUE_GAIN);
             albedo = mix(tex.rgb * hue, material.tint.rgb, material.tint.a);
-            open = mix(0.3, 1.0, smoothstep(0.0, 0.25, peak));
+            if (!weapon) open = mix(0.3, 1.0, smoothstep(0.0, 0.4, peak));
             /* The weapon fills the view from a hand's length, where a bump from its texture reads as noise. A surface with a map
              * has its relief from that. */
             if (material.rig_range.z > 0.5 && !weapon && material.own_ambient.w < 0.5)
@@ -474,14 +482,14 @@ vec3 lit_surface(int path, vec4 tex, vec3 shaded) {
     around = wall ? wall_light(light, around) : around + light.own;
     vec3 rim = vec3(0.0);
     if (!flat_draw && pickup)
-        rim = pickup_rim(N, V, tint);
+        rim = pickup_rim(N, V, tint) * (path == LIT_RIG ? to_linear(albedo) : albedo); /* linear on either path */
     else if (!flat_draw && material.light_info.z > 0.5)
         rim = body_rim(N, V, albedo);
     vec3 color = albedo * around;
     if (path == LIT_RIG) {
-        /* The metal in the hand is brighter than most walls, so in a level without a light profile it takes two fifths of the
+        /* The metal in the hand is brighter than most walls, so in a level without a light profile it takes seven tenths of the
          * light and less of its own flash. */
-        if (weapon) color = color * 0.4 + weapon_shots(light.shots, albedo, 1.0) * 0.7;
+        if (weapon) color = color * 0.7 + weapon_shots(light.shots, albedo, 1.0) * 0.7;
         if (pickup) {
             color /= max(max(color.r, max(color.g, color.b)), 1.0);
             color = to_screen(to_linear(color) + rim);

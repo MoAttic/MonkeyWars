@@ -3,6 +3,7 @@
 #include "assets/pack_scene.h"
 
 #include "pack_fixture.h"
+#include "qcommon/com_format.h"
 #include "renderer/r_model.h"
 
 /* The VFS reads a level model below levels/ and nowhere else. */
@@ -30,24 +31,30 @@
     "{\"mesh\":0,\"matrix\":" MOVED SHOWS("0") ",{\"mesh\":1,\"name\":\"lift1\"" SHOWS("1") ","                      \
     "{\"children\":[0,1],\"matrix\":" MOVED "}"
 
+#define NODES(nodes) SCENE_JSON(PLAIN "," PLAIN, nodes)
+#define REMAKE " names no variation. An older ModInstaller made this pack. Make the pack again"
+
 /**
  * Writes one level file and loads it.
  * @param json The glTF JSON.
  * @param scene Receives the scene.
+ * @param why Receives the refusal, empty on success.
+ * @param capacity Size of why.
  * @return The status of Pack_SceneLoad.
  */
-static int load(const char *json, Pack_Scene *scene)
+static int load(const char *json, Pack_Scene *scene, char *why, size_t capacity)
 {
     uint8_t bin[48] = {0}, file[4096];
     const float vertices[9] = {0, 0, 0, 1, 0, 0, 0, 2, 0};
     const uint32_t indices[3] = {0, 1, 2};
     memcpy(bin, vertices, sizeof vertices);
     memcpy(bin + 36, indices, sizeof indices);
-    char root[64], why[256] = "";
+    char root[64];
+    why[0] = '\0';
     fx_tree(root, sizeof root);
     fx_write(root, "base", LEVEL_FILE, file, fx_glb(file, json, bin, sizeof bin));
     MoTechVfs *vfs = fx_mount(root, nullptr);
-    const int status = Pack_SceneLoad(vfs, LEVEL_FILE, scene, why, sizeof why);
+    const int status = Pack_SceneLoad(vfs, LEVEL_FILE, scene, why, capacity);
     CHECK((status == MOTECH_OK) == (why[0] == '\0'));
     motech_vfs_destroy(vfs);
     fx_drop(root);
@@ -58,7 +65,8 @@ static int load(const char *json, Pack_Scene *scene)
 static void test_load(void)
 {
     Pack_Scene scene;
-    CHECK(load(SCENE_JSON(PLAIN "," IMAGES, TREE), &scene) == MOTECH_OK);
+    char why[256];
+    CHECK(load(SCENE_JSON(PLAIN "," IMAGES, TREE), &scene, why, sizeof why) == MOTECH_OK);
     CHECK(scene.model_count == 2 && scene.node_count == 2);
     if (scene.node_count != 2) return;
     CHECK(scene.nodes[0].matrix[12] == 20.0f && scene.nodes[1].matrix[12] == 10.0f);
@@ -79,16 +87,30 @@ static void test_load(void)
 static void test_still_beside_moving(void)
 {
     Pack_Scene scene;
+    char why[256];
     const char *const nodes = SCENE_JSON(PLAIN "," IMAGES, "{\"mesh\":1" SHOWS("0") ",{\"mesh\":1" SHOWS("-1"));
-    CHECK(load(nodes, &scene) == MOTECH_OK && scene.node_count == 2);
+    CHECK(load(nodes, &scene, why, sizeof why) == MOTECH_OK && scene.node_count == 2);
     if (scene.node_count != 2) return;
     CHECK(scene.nodes[0].model == scene.nodes[1].model);
     CHECK(scene.nodes[0].variation == 0 && scene.nodes[1].variation == R_VARIATION_CYCLE);
     Pack_SceneFree(&scene);
 }
 
-/** Checks that each defect refuses the file and leaves the scene empty. */
-static void test_refusals(void)
+/**
+ * Loads a level file that must be refused, and checks that the scene is left empty.
+ * @param json The glTF JSON.
+ * @param why Receives the refusal.
+ * @param capacity Size of why.
+ */
+static void refused(const char *json, char *why, size_t capacity)
+{
+    Pack_Scene scene;
+    CHECK(load(json, &scene, why, capacity) == MOTECH_ERR_FORMAT);
+    CHECK(scene.models == nullptr && scene.nodes == nullptr);
+}
+
+/** Checks that each defect of a material list refuses the file. */
+static void test_material_refusals(void)
 {
     static const char *const bad[] = {
         SCENE_JSON(PLAIN ",{\"extras\":{\"prim\":[1,2,3,4]}}", TREE),
@@ -98,19 +120,48 @@ static void test_refusals(void)
         SCENE_JSON(PLAIN "," TEXTURED("\"frames\":[\"a.png\",\"b.png\"]"), TREE),
         SCENE_JSON(PLAIN "," TEXTURED(TWO), TREE),
         SCENE_JSON(PLAIN "," TEXTURED(TWO ",\"frame_ticks\":0"), TREE),
-        SCENE_JSON(PLAIN "," PLAIN, "{\"mesh\":0}"),
-        SCENE_JSON(PLAIN "," PLAIN, "{\"mesh\":0" SHOWS("-2")),
-        SCENE_JSON(PLAIN "," PLAIN, "{\"mesh\":0" SHOWS("0.5")),
         SCENE_JSON(PLAIN ",{\"pbrMetallicRoughness\":{\"baseColorTexture\":{\"index\":0}}}", TREE),
-        SCENE_JSON(PLAIN "," PLAIN, "{\"mesh\":2" SHOWS("0")),
-        SCENE_JSON(PLAIN "," PLAIN, "{\"mesh\":0,\"translation\":[1,0,0]" SHOWS("0")),
-        SCENE_JSON(PLAIN "," PLAIN, "{\"mesh\":0,\"children\":[1]" SHOWS("0") ",{\"children\":[0]}"),
-        SCENE_JSON(PLAIN "," PLAIN, "{\"name\":\"empty\"}"),
     };
     for (size_t i = 0; i < sizeof bad / sizeof *bad; ++i) {
-        Pack_Scene scene;
-        CHECK(load(bad[i], &scene) == MOTECH_ERR_FORMAT);
-        CHECK(scene.models == nullptr && scene.nodes == nullptr);
+        char why[256];
+        refused(bad[i], why, sizeof why);
+        CHECK(strstr(why, LEVEL_FILE ": not a readable level model (") == why);
+    }
+}
+
+/** Checks that each defect of the node tree refuses the file and says which node and why. */
+static void test_node_refusals(void)
+{
+    static const struct {
+        const char *json, *reason;
+    } bad[] = {
+        {NODES("{\"mesh\":0}"), "node 0" REMAKE},
+        {NODES("{\"name\":\"pad\"},{\"mesh\":0,\"name\":\"wall\"}"), "node 1 \"wall\"" REMAKE},
+        {NODES("{\"mesh\":0" SHOWS("-2")), "node 0 names a variation out of range"},
+        {NODES("{\"mesh\":0" SHOWS("0.5")), "node 0 names a variation that is no whole number"},
+        {NODES("{\"mesh\":0,\"translation\":[1,0,0]" SHOWS("0")), "node 0 has a translation in place of a matrix"},
+        {NODES("{\"mesh\":0,\"rotation\":[0,0,0,1]" SHOWS("0")), "node 0 has a rotation in place of a matrix"},
+        {NODES("{\"mesh\":0" SHOWS("0") ",{\"name\":\"root\",\"scale\":[1,1,1],\"children\":[0]}"),
+         "node 1 \"root\" has a scale in place of a matrix"},
+        {NODES("{\"mesh\":0,\"matrix\":[1]" SHOWS("0")), "node 0 has a matrix that is not 16 finite numbers"},
+        {NODES("{\"mesh\":0" SHOWS("0") ",{\"children\":[0]},{\"children\":[0]}"),
+         "node 0 is listed as a child more than once"},
+        {NODES("{\"mesh\":0,\"children\":[1]" SHOWS("0") ",{\"children\":[0]}"), "node 0 sits in a ring of parents"},
+        {NODES("{\"mesh\":0" SHOWS("0") ",{\"children\":[2]}"), "node 1 names a child that does not exist"},
+        {NODES("{\"mesh\":0" SHOWS("0") ",{\"children\":0}"), "node 1 has children that are no list"},
+        {NODES("{\"mesh\":0" SHOWS("0") ",7"), "node 1 is no object"},
+        {NODES("{\"mesh\":2" SHOWS("0")), "node 0 names a mesh that does not exist"},
+        {NODES("{\"mesh\":0,\"name\":7" SHOWS("0")), "node 0 has a name that is no text"},
+        {NODES("{\"mesh\":0,\"name\":\"abcdefghijklmnopqrstuvwxyz012345\"" SHOWS("0")),
+         "node 0 \"abcdefghijklmnopqrstuvwxyz01234\" has a name that is too long"},
+        {NODES("{\"name\":\"empty\"}"), "the file holds no drawn node"},
+        {NODES(""), "the file holds no node"},
+    };
+    for (size_t i = 0; i < sizeof bad / sizeof *bad; ++i) {
+        char why[256], expected[256];
+        refused(bad[i].json, why, sizeof why);
+        CHECK(Com_Format(expected, sizeof expected, "%s: %s", LEVEL_FILE, bad[i].reason));
+        CHECK(strcmp(why, expected) == 0);
     }
 }
 
@@ -122,6 +173,7 @@ int main(void)
 {
     test_load();
     test_still_beside_moving();
-    test_refusals();
+    test_material_refusals();
+    test_node_refusals();
     return failures ? 1 : 0;
 }

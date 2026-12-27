@@ -36,7 +36,7 @@ typedef struct Pack_Scene {
  * @param vfs Mounted MoTech virtual file system.
  * @param path Pack path of the file.
  * @param out Receives the scene, empty on failure.
- * @param why Receives one line with the file and the reason on failure.
+ * @param why Receives one line with the file and the reason on failure. A refused node is named by number and name.
  * @param capacity Size of why.
  * @return MOTECH_OK or a negative MoTechStatus.
  */

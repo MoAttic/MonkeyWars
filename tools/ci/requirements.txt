@@ -154,7 +154,6 @@ android-package apt cmake
 prepare apt cmake
 prepare apt gh
 publish apt curl
-publish apt gh
 publish apt unzip
 wiki apt rsync
 

@@ -82,6 +82,13 @@ need .github/workflows/release.yml '^  queue: max$' 'the queue of every waiting 
 awk '/^  prepare:$/ { on = 1; next } on && /^  [a-z][a-z0-9-]*:$/ { exit } on' .github/workflows/release.yml |
     grep -q "^    if: github\.server_url == 'https://github\.com'\$" || bad "release.yml: job prepare is not limited to github.com"
 
+# Only the pinned, checksummed GitHub CLI verifies and publishes: the gh of Debian trixie cannot verify attestations.
+release_job=$(awk '/^  release:$/ { on = 1; next } on && /^  [a-z][a-z0-9-]*:$/ { exit } on' .github/workflows/release.yml)
+for line in 'GH_CLI_SHA256: [0-9a-f]{64}$' 'sha256sum --strict -c -$' 'gh attestation verify --help'; do
+    printf '%s\n' "$release_job" | grep -Eq -- "$line" || bad "release.yml: job release lacks $line"
+done
+refuse tools/ci/requirements.txt '^publish apt gh( |$)' 'the Debian gh in the publish role'
+
 # A push to main publishes the rolling nightly as a prerelease, and only nightly tags are prereleases.
 need .github/workflows/release.yml '^    branches: \[main\]$' 'the main push trigger'
 need .github/workflows/release.yml 'release_tag="nightly"' 'the nightly tag of a main push'

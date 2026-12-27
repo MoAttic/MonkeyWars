@@ -633,6 +633,21 @@ jobs:
           packages=$(sh tools/ci/requirements.sh apt build publish)
           # shellcheck disable=SC2086
           DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends $packages
+      - name: Install the pinned GitHub CLI
+        # The gh of Debian trixie has no "attestation" command, so it cannot verify the attestations.
+        env:
+          GH_CLI_VERSION: 2.108.0
+          GH_CLI_SHA256: 09e70fd99387e52be0194131aafbac111d3404970ccc0a936f77654bba5f691e
+        shell: bash
+        run: |
+          set -euo pipefail
+          name="gh_${GH_CLI_VERSION}_linux_amd64"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/gh.tar.gz" \
+            "https://github.com/cli/cli/releases/download/v${GH_CLI_VERSION}/${name}.tar.gz"
+          echo "${GH_CLI_SHA256}  $RUNNER_TEMP/gh.tar.gz" | sha256sum --strict -c -
+          tar -xzf "$RUNNER_TEMP/gh.tar.gz" -C "$RUNNER_TEMP" "${name}/bin/gh"
+          install -m 0755 "$RUNNER_TEMP/${name}/bin/gh" /usr/local/bin/gh
+          gh attestation verify --help >/dev/null
       - uses: actions/download-artifact@v8
         with:
           pattern: installer-*

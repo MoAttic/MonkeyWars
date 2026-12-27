@@ -755,7 +755,11 @@ static void older_pack_fallback(const InstGame *real) {
     Test_Check(inst_assets_check(&a, &game, user, NULL) == INST_ASSETS_OLDER && !a.runnable,
                "a pack the readers refuse does not play");
     Test_Check(!inst_assets_pack_kept(&game, user, game.dumps->id), "an older pack is extracted again");
+#ifdef _WIN32
+    Test_Check(!_putenv_s("RAGE_INSTALL_READS_SINCE", "5"), "readers that take pack-5");
+#else
     Test_Check(!setenv("RAGE_INSTALL_READS_SINCE", "5", 1), "readers that take pack-5");
+#endif
     Test_Check(inst_assets_check(&a, &game, user, NULL) == INST_ASSETS_OLDER && a.runnable &&
                    !strcmp(a.cart, pk3) && a.dump == game.dumps,
                "an older pack the readers take plays");
@@ -763,7 +767,11 @@ static void older_pack_fallback(const InstGame *real) {
     media_pk3(&game, pk3, INST_FORMAT, "ragewars-us-rev1-pack-4 2026-12-23T00:00:00Z monkeywars 1.1.0");
     Test_Check(inst_assets_check(&a, &game, user, NULL) == INST_ASSETS_OLDER && !a.runnable,
                "a pack before the floor does not play");
+#ifdef _WIN32
+    Test_Check(!_putenv_s("RAGE_INSTALL_READS_SINCE", ""), "restore the floor");
+#else
     Test_Check(!unsetenv("RAGE_INSTALL_READS_SINCE"), "restore the floor");
+#endif
 
     media_pk3(&game, pk3, INST_FORMAT, "ragewars-us-rev1-pack-6 2026-12-23T00:00:00Z monkeywars 1.1.0");
     Test_Check(inst_assets_check(&a, &game, user, NULL) == INST_ASSETS_OLDER && a.runnable,

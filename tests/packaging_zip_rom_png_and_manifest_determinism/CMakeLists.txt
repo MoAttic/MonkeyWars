@@ -5,18 +5,8 @@ if(NOT CMAKE_SYSTEM_NAME STREQUAL "Linux" OR NOT RAGE_INSTALL_TEST)
     return()
 endif()
 
-# The normal build links the installer library as shipped. A sanitizer build compiles the same sources again with the
-# sanitizer flags, so the installer code itself is instrumented.
-set(determinism_install rage_install)
-if(RAGE_SANITIZERS)
-    set(determinism_install rage_install_determinism)
-    install_library(${determinism_install} "${install_generated}/inst_facts.c")
-    target_link_libraries(${determinism_install} PUBLIC rage_options)
-    target_compile_options(${determinism_install} PRIVATE -fno-sanitize-recover=all)
-endif()
-
 add_executable(test_packaging_determinism det_main.c det_zip.c det_rom.c det_png.c det_icon.c det_manifest.c)
-target_link_libraries(test_packaging_determinism PRIVATE ${determinism_install} rage_options)
+target_link_libraries(test_packaging_determinism PRIVATE rage_install_instrumented rage_options)
 target_compile_definitions(test_packaging_determinism PRIVATE _XOPEN_SOURCE=700)
 target_link_options(test_packaging_determinism PRIVATE -Wl,--wrap=malloc -Wl,--wrap=realloc)
 rw_warnings(test_packaging_determinism)

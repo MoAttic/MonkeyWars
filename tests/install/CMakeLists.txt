@@ -19,9 +19,9 @@ set(GAME2_SHA256 "${game2_sha256}")
 configure_file(game2/manifest.json.in "${CMAKE_CURRENT_BINARY_DIR}/game2-manifest.json" @ONLY)
 install_generate_facts("${CMAKE_CURRENT_BINARY_DIR}/game2-manifest.json"
     "${install_generated}/inst_facts_game2.c" "")
-install_library(rage_install_game2 "${install_generated}/inst_facts_game2.c")
-add_executable(test_game2 test_game2.c)
-target_link_libraries(test_game2 PRIVATE rage_install_game2)
+# Its facts are an object of the program, so the linker takes them and never the facts of the library.
+add_executable(test_game2 test_game2.c "${install_generated}/inst_facts_game2.c")
+target_link_libraries(test_game2 PRIVATE rage_install)
 rw_warnings(test_game2)
 add_test(NAME install_game2 COMMAND test_game2 "${RAGE_INSTALL_FIXTURES}" "${scratch}/game2")
 add_test(NAME install_game2_clean COMMAND "${CMAKE_COMMAND}" -E rm -rf "${scratch}/game2")

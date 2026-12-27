@@ -2,14 +2,17 @@
 /**
  * @file test_character_determinism.c
  * @brief Roster lookups, voices, stats, select bays, previews, team seats and loadouts of the real
- * game units give one digest from fresh processes whose memory starts as 0xA5 or as 0x5A, and
- * another digest for another input.
+ * game units give one digest from processes whose memory starts as 0xA5 or as 0x5A, and another
+ * digest for another input. Each run is a CTest entry:
+ *   run <suite> <cell> <fill 0|1> <folder>   writes the digest of one run
+ *   check <suite> <folder>                   compares every run of the suite
  */
 #include <limits.h>
 #include <string.h>
-#include <sys/wait.h>
 #include <unistd.h>
 
+#include "../test_fresh.h"
+#include "../test_text.h"
 #include "COMMON/CHARACTERSELECTIONROOT.H"
 #include "COMMON/LEVEL_GOAL.H"
 #include "COMMON/PROFILE_FIELDS.H"
@@ -47,40 +50,6 @@ __attribute__((noinline)) static void smear_stack(uint8_t fill) {
     for (size_t i = 0; i < sizeof stack; i++) {
         stack[i] = fill;
     }
-}
-
-/** Runs a scenario in a process of its own, so no static of an earlier run is left, and reads its
- * digest. */
-static uint64_t run_fresh(Scenario *scenario, SeamInput input, uint8_t fill) {
-    int ends[2];
-    Test_Check(pipe(ends) == 0, "a pipe opens");
-    const pid_t child = fork();
-    Test_Check(child >= 0, "a fresh process starts");
-    if (child == 0) {
-        (void)close(ends[0]);
-        input.fill = fill;
-        smear_stack(fill);
-        Seam_Start(&input);
-        scenario();
-        const uint64_t digest = Seam_Digest();
-        _exit(write(ends[1], &digest, sizeof digest) == (ssize_t)sizeof digest ? 0 : 1);
-    }
-    (void)close(ends[1]);
-    uint64_t digest = 0;
-    const ssize_t got = read(ends[0], &digest, sizeof digest);
-    (void)close(ends[0]);
-    int status = 0;
-    Test_Check(waitpid(child, &status, 0) == child && WIFEXITED(status) &&
-                   WEXITSTATUS(status) == 0 && got == (ssize_t)sizeof digest,
-               "a fresh run ends cleanly");
-    return digest;
-}
-
-/** The digest of an input, checked to be the same from both fills. */
-static uint64_t agreed(Scenario *scenario, SeamInput input) {
-    const uint64_t first = run_fresh(scenario, input, 0xA5);
-    Test_Check(run_fresh(scenario, input, 0x5A) == first, "both memory fills give one digest");
-    return first;
 }
 
 static const uint32_t k_sizes[][2] = {{20000, 10984}, {1337, 777}, {419, 1999}, {640, 480}};
@@ -512,50 +481,98 @@ static void teams_scenario(void) {
     check_loadouts();
 }
 
-/** Plays the bays at half of the sizes, each at every rate. */
-static void check_bays(size_t first_size, SeamInput input) {
-    uint64_t digests[(size_t)SIZES / 2 * RATES];
-    size_t count = 0;
+enum { BAY_RUNS = SIZES / 2 * RATES, RUNS_MAX = BAY_RUNS };
+
+/** The scenario of a suite and the inputs it runs over, one for each cell. */
+typedef struct {
+    Scenario *scenario;
+    size_t count;
+    SeamInput inputs[RUNS_MAX];
+} Suite;
+
+/** The bays at half of the sizes, each at every rate. */
+static void add_bays(Suite *suite, size_t first_size, SeamInput input) {
     for (size_t size = first_size; size < first_size + SIZES / 2; size++) {
         for (size_t rate = 0; rate < RATES; rate++) {
             input.width = k_sizes[size][0];
             input.height = k_sizes[size][1];
             input.rate = k_rates[rate];
-            digests[count++] = agreed(bays_scenario, input);
+            suite->inputs[suite->count++] = input;
         }
     }
-    check_distinct(digests, count);
+}
+
+static Suite suite_of(const char *name) {
+    Suite suite = {.scenario = bays_scenario};
+    SeamInput input = {.width = 640, .height = 480, .rate = 60, .seed = 7};
+    if (strcmp(name, "roster") == 0) {
+        suite.scenario = roster_scenario;
+        for (size_t size = 0; size < SIZES; size++) {
+            input.width = k_sizes[size][0];
+            input.height = k_sizes[size][1];
+            suite.inputs[suite.count++] = input;
+        }
+    } else if (strcmp(name, "bays-wide") == 0) {
+        add_bays(&suite, 0, input);
+    } else if (strcmp(name, "bays-small") == 0) {
+        add_bays(&suite, SIZES / 2, input);
+    } else {
+        Test_Check(strcmp(name, "teams") == 0,
+                   "the suite is roster, bays-wide, bays-small or teams");
+        suite.scenario = teams_scenario;
+        static const uint32_t seeds[] = {7, 37, 144, 984};
+        for (size_t i = 0; i < sizeof seeds / sizeof seeds[0]; i++) {
+            input.seed = seeds[i];
+            suite.inputs[suite.count++] = input;
+        }
+    }
+    return suite;
+}
+
+static void run_path(char *path, size_t size, const char *folder, const char *suite, size_t cell,
+                     size_t fill) {
+    Test_Text(path, size, "%s/%s.%zu.%zu", folder, suite, cell, fill);
+}
+
+static size_t number_below(const char *word, size_t limit) {
+    char *end = nullptr;
+    const unsigned long number = strtoul(word, &end, 10);
+    Test_Check(end != word && *end == '\0' && number < limit, "a run of the suite");
+    return number;
 }
 
 /**
- * Runs one suite over both memory fills.
+ * Plays one run of a suite, or checks the digests of all of its runs.
  * @return 0 when every check passed
  */
 int main(int argc, char **argv) {
-    Test_Check(argc == 2, "one suite is named");
-    SeamInput input = {.width = 640, .height = 480, .rate = 60, .seed = 7};
-    if (strcmp(argv[1], "roster") == 0) {
-        uint64_t digests[SIZES];
-        for (int size = 0; size < SIZES; size++) {
-            input.width = k_sizes[size][0];
-            input.height = k_sizes[size][1];
-            digests[size] = agreed(roster_scenario, input);
-        }
-        check_distinct(digests, SIZES);
-    } else if (strcmp(argv[1], "bays-wide") == 0) {
-        check_bays(0, input);
-    } else if (strcmp(argv[1], "bays-small") == 0) {
-        check_bays(SIZES / 2, input);
-    } else {
-        Test_Check(strcmp(argv[1], "teams") == 0,
-                   "the suite is roster, bays-wide, bays-small or teams");
-        static const uint32_t seeds[] = {7, 37, 144, 984};
-        uint64_t digests[sizeof seeds / sizeof seeds[0]];
-        for (size_t i = 0; i < sizeof seeds / sizeof seeds[0]; i++) {
-            input.seed = seeds[i];
-            digests[i] = agreed(teams_scenario, input);
-        }
-        check_distinct(digests, sizeof seeds / sizeof seeds[0]);
+    static const uint8_t fills[] = {0xA5, 0x5A};
+    char path[4096];
+    if (argc == 6 && strcmp(argv[1], "run") == 0) {
+        const Suite suite = suite_of(argv[2]);
+        const size_t cell = number_below(argv[3], suite.count);
+        const size_t fill = number_below(argv[4], 2);
+        SeamInput input = suite.inputs[cell];
+        input.fill = fills[fill];
+        smear_stack(input.fill);
+        Seam_Start(&input);
+        suite.scenario();
+        const uint64_t digest = Seam_Digest();
+        run_path(path, sizeof path, argv[5], argv[2], cell, fill);
+        Test_FreshWrite(path, &digest, sizeof digest);
+        _exit(EXIT_SUCCESS);
     }
+    Test_Check(argc == 4 && strcmp(argv[1], "check") == 0, "name a run or check");
+    const Suite suite = suite_of(argv[2]);
+    uint64_t digests[RUNS_MAX];
+    for (size_t cell = 0; cell < suite.count; cell++) {
+        uint64_t other = 0;
+        run_path(path, sizeof path, argv[3], argv[2], cell, 0);
+        Test_FreshRead(path, &digests[cell], sizeof digests[cell]);
+        run_path(path, sizeof path, argv[3], argv[2], cell, 1);
+        Test_FreshRead(path, &other, sizeof other);
+        Test_Check(other == digests[cell], "both memory fills give one digest");
+    }
+    check_distinct(digests, suite.count);
     return 0;
 }

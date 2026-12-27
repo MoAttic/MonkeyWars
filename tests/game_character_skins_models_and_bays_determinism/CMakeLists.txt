@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # The character select bays, the special and menu models, the skins and team colors, and the stats and loadouts of the
-# real game units give the same digest from two fresh processes whose memory was filled with different bytes. The engine,
-# the renderer, the screen registry and the world are faked. Each fresh run is a forked process.
+# real game units give the same digest from two processes whose memory was filled with different bytes. The engine,
+# the renderer, the screen registry and the world are faked.
 if(WIN32 OR NOT CMAKE_SIZEOF_VOID_P EQUAL 8 OR NOT TARGET motech_core)
     return()
 endif()
@@ -61,7 +61,23 @@ if(RAGE_SANITIZERS) # the guards around globals would keep the unused tables of 
     list(FILTER data_units INCLUDE REGEX "/DATA/")
     set_source_files_properties(${data_units} PROPERTIES COMPILE_OPTIONS "-w;-fno-sanitize=address")
 endif()
-foreach(suite IN ITEMS roster bays-wide bays-small teams)
-    add_test(NAME character_determinism_${suite} COMMAND ${target} ${suite})
-    set_tests_properties(character_determinism_${suite} PROPERTIES LABELS unit TIMEOUT 10)
+# Every run is one entry: each cell of each suite under each fill. character_determinism_<suite> compares what they
+# wrote, and a cell that is not listed here fails it. A suite is <name>:<cells>.
+foreach(suite IN ITEMS roster:4 bays-wide:8 bays-small:8 teams:4)
+    string(REPLACE ":" ";" suite "${suite}")
+    list(GET suite 0 name)
+    list(GET suite 1 cells)
+    math(EXPR last "${cells} - 1")
+    set(test character_determinism_${name})
+    set(folder "${CMAKE_CURRENT_BINARY_DIR}/${name}")
+    file(MAKE_DIRECTORY "${folder}")
+    foreach(cell RANGE ${last})
+        foreach(fill RANGE 1)
+            set(run ${test}_${cell}_${fill})
+            add_test(NAME ${run} COMMAND ${target} run ${name} ${cell} ${fill} "${folder}")
+            set_tests_properties(${run} PROPERTIES LABELS unit TIMEOUT 10 FIXTURES_SETUP ${test})
+        endforeach()
+    endforeach()
+    add_test(NAME ${test} COMMAND ${target} check ${name} "${folder}")
+    set_tests_properties(${test} PROPERTIES LABELS unit TIMEOUT 10 FIXTURES_REQUIRED ${test})
 endforeach()

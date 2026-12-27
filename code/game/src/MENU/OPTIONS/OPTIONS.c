@@ -10,6 +10,7 @@
 #include "motech/cvar.h"
 #include "motech/status.h"
 #include "ui/screens/options_rows.h"
+#include "ui/screens/pause_ids.h"
 #include "ui/ui_screen.h"
 
 /**
@@ -71,7 +72,8 @@ int G_MenuOptionsSetLevel(int owner, int id, float level) {
 }
 
 /**
- * Writes config.cfg and closes a page.
+ * Writes config.cfg and closes a page. The Options page over a paused match closes behind the whoosh sweep that leads back
+ * to the pause bay.
  * @param owner Screen owner id.
  * @return MOTECH_OK or the first negative status.
  */
@@ -81,6 +83,8 @@ static int page_leave(int owner) {
     int status = Options_Save();
     if (status != MOTECH_OK)
         return status;
+    if (owner == PAUSE_PAGE_OPTIONS && G_MatchPaused())
+        return G_PauseSweepBack(owner);
     return UI_ScreenClose(owner);
 }
 

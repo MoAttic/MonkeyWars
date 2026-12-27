@@ -3,7 +3,8 @@
  *
  * Choosing OPTIONS on the pause bay sounds the same whoosh and sweeps the bay to black. The black last frame of the sweep stays
  * until the bay is gone and lifts just before the first step of the Options page, so its doors slide in over the rock in full view
- * and the match never shows between. A confirmed quit and a confirmed skip sweep the same way, whatever started the match.
+ * and the match never shows between. Leaving that page for the bay whooshes and sweeps the same way, while the pages under
+ * Options change with no sweep. A confirmed quit and a confirmed skip sweep to black, whatever started the match.
  *
  * Every entry to the notice (Quickmatch, Trials and Create Match) shows the same lines. Create Match and Trials show them in
  * the steel console of the setup pages, with the arena of the match in the lower bay. Accepting the notice sounds the
@@ -98,7 +99,7 @@ int G_PauseOpenMatchStart(void) {
 /** What the running sweep does behind its black, nullptr while none runs. */
 static PauseArrival *s_arrival;
 
-/** The page a sweep to a page opens. */
+/** The page a sweep opens or closes. */
 static int s_page;
 
 /** Set while the screen a sweep covered still gives way, under the black last frame of the sweep, to the one it leads to. */
@@ -132,11 +133,25 @@ static int arrive_at_page(void) {
     return UI_ScreenOpen(s_page);
 }
 
-int G_PauseSweepTo(int page) {
+/** Closes the page a sweep leaves, over the screen beneath it. */
+static int arrive_behind_page(void) {
+    return UI_ScreenClose(s_page);
+}
+
+/** Sweeps over a page change. A sweep already running keeps its own page. */
+static int sweep_page(MenuGo go, int page, PauseArrival *arrival) {
     if (!MatchWipe_Active() && !s_uncovering) {
         s_page = page;
     }
-    return G_PauseSweep(MENU_GO_PAUSE_OPTIONS, arrive_at_page);
+    return G_PauseSweep(go, arrival);
+}
+
+int G_PauseSweepTo(int page) {
+    return sweep_page(MENU_GO_PAUSE_OPTIONS, page, arrive_at_page);
+}
+
+int G_PauseSweepBack(int page) {
+    return sweep_page(MENU_GO_PAUSE_RETURN, page, arrive_behind_page);
 }
 
 /**

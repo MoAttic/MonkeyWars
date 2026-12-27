@@ -67,6 +67,8 @@ static const OptRow s_rows[ROWS] = {
 };
 static const char *const s_tabs[] = {"A", "B", "C"};
 static OptPage s_page = {.owner = PAGE, .rows = s_rows, .count = ROWS};
+static const OptPage s_root = {.owner = PAUSE_PAGE_OPTIONS, .rows = s_rows, .count = ROWS};
+static bool s_paused;
 
 static struct {
     int adjusted, levelled, tab, tab_sets, opened, closed, saved, refreshed;
@@ -74,6 +76,8 @@ static struct {
 } seen;
 
 const OptPage *Options_PageFind(int owner) {
+    if (owner == PAUSE_PAGE_OPTIONS)
+        return &s_root;
     return owner == PAGE ? &s_page : nullptr;
 }
 const OptRow *Options_RowFind(const char *cvar) {
@@ -119,7 +123,7 @@ int G_OptionRowMirror(const OptRow *row) {
     return MOTECH_OK;
 }
 bool G_MatchPaused(void) {
-    return false;
+    return s_paused;
 }
 int S_MusicTrack(uint32_t track, float gain, bool loop) {
     (void)track, (void)gain, (void)loop;
@@ -135,7 +139,7 @@ int S_MusicFade(float gain, uint32_t milliseconds) {
 enum { WIPE_STEPS = 13 };
 
 static struct {
-    int active, step, started, released, cue_status, veil;
+    int active, step, started, released, cue_status, veil, whooshes;
 } wipe;
 
 struct Shared_Game g_gameSettings;
@@ -147,7 +151,10 @@ MatchState *Match_StateGet(void) {
 }
 int S_EventPlay(uint32_t cue, const S_EventSource *source, uint32_t *voice) {
     (void)source, (void)voice;
-    return cue == menu_cue(MENU_ACT_WHOOSH) ? wipe.cue_status : MOTECH_OK;
+    if (cue != menu_cue(MENU_ACT_WHOOSH))
+        return MOTECH_OK;
+    ++wipe.whooshes;
+    return wipe.cue_status;
 }
 void MatchWipe_Start(MenuSweep sweep) {
     (void)sweep;
@@ -301,6 +308,47 @@ static void check_options(void) {
                "level 1 is the last tab");
 }
 
+/** Leaving a page, by Back or by its back row: only the Options page over a paused match sweeps. */
+static void check_return_cue(void) {
+    static const struct {
+        int owner;
+        bool paused, sweeps;
+    } leaves[] = {{PAUSE_PAGE_OPTIONS, true, true},
+                  {PAUSE_PAGE_OPTIONS, false, false},
+                  {PAGE, true, false},
+                  {PAGE, false, false}};
+    static const MwuiAction presses[] = {{.kind = MWUI_ACT_BACK}, {.kind = MWUI_ACT_ACTIVATE, .id = 3}};
+    for (size_t i = 0; i < sizeof leaves / sizeof leaves[0]; ++i) {
+        for (size_t j = 0; j < sizeof presses / sizeof presses[0]; ++j) {
+            s_paused = leaves[i].paused;
+            wipe.whooshes = 0;
+            seen.saved = seen.closed = 0;
+            Test_Check(G_MenuOptionsAction(leaves[i].owner, &presses[j]) == MOTECH_OK && seen.saved == 1,
+                       "leaving a page saves");
+            if (!leaves[i].sweeps) {
+                Test_Check(wipe.whooshes == 0 && !wipe.active && seen.closed == leaves[i].owner,
+                           "the page closes at once in silence");
+                continue;
+            }
+            Test_Check(wipe.whooshes == 1 && wipe.active && seen.closed == 0, "the whoosh sounds over the standing page");
+            for (int step = 1; step < WIPE_STEPS; ++step)
+                G_PauseStartTick();
+            Test_Check(seen.closed == 0, "the page stands until the screen is black");
+            G_PauseStartTick();
+            Test_Check(seen.closed == leaves[i].owner && !G_PauseStartBlack(), "the page closes behind the black");
+            G_PauseStartTick();
+            Test_Check(seen.closed == TITLE_OWNER_MATCH_WIPE && wipe.whooshes == 1, "then the black lifts");
+        }
+    }
+    s_paused = true;
+    wipe.cue_status = MOTECH_ERR_INVALID;
+    seen.closed = 0;
+    Test_Check(G_MenuOptionsAction(PAUSE_PAGE_OPTIONS, &presses[0]) == MOTECH_ERR_INVALID && !wipe.active && seen.closed == 0,
+               "a refused cue leaves the page open");
+    wipe.cue_status = MOTECH_OK;
+    s_paused = false;
+}
+
 /* The wipe counts built frames and the unit takes no frame time, so no tick rate changes what it
  * does. */
 static void check_notice(void) {
@@ -419,6 +467,7 @@ static void check_tables(void) {
 
 int main(void) {
     check_options();
+    check_return_cue();
     check_notice();
     check_damage();
     check_textures();

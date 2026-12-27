@@ -48,6 +48,7 @@ static inline uint32_t menu_cue(MenuAct act)
 typedef enum {
     MENU_GO_PAUSE = 0, /* a match pauses */
     MENU_GO_PAUSE_OPTIONS,
+    MENU_GO_PAUSE_RETURN, /* the Options page of a paused match is left for the pause bay */
     MENU_GO_MATCH_QUIT,
     MENU_GO_MATCH_SKIP,
     MENU_GO_MATCH_START,
@@ -67,6 +68,7 @@ static inline MenuTransition menu_transition(MenuGo go)
     static const MenuTransition transitions[MENU_GO_KINDS] = {
         [MENU_GO_PAUSE] = {MENU_ACT_NONE, MENU_SWEEP_KINDS},
         [MENU_GO_PAUSE_OPTIONS] = {MENU_ACT_WHOOSH, MENU_SWEEP_PAUSE},
+        [MENU_GO_PAUSE_RETURN] = {MENU_ACT_WHOOSH, MENU_SWEEP_PAUSE},
         [MENU_GO_MATCH_QUIT] = {MENU_ACT_WHOOSH, MENU_SWEEP_MATCH},
         [MENU_GO_MATCH_SKIP] = {MENU_ACT_WHOOSH, MENU_SWEEP_MATCH},
         [MENU_GO_MATCH_START] = {MENU_ACT_WHOOSH, MENU_SWEEP_MATCH},

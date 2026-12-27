@@ -151,6 +151,13 @@ void G_PauseHoldBlack(void);
  */
 int G_PauseSweepTo(int page);
 
+/**
+ * Sweeps from a page back to the pause bay, which stands under it.
+ * @param page The screen owner the sweep closes.
+ * @return As G_PauseSweep.
+ */
+int G_PauseSweepBack(int page);
+
 /** Steps the running sweep, one frame a built frame, and runs its arrival when it ends. */
 void G_PauseStartTick(void);
 

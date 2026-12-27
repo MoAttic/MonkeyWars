@@ -12,6 +12,7 @@
 #include "test_audio_table.h"
 #include "test_check.h"
 #include "test_text.h"
+#include "ui/screens/pause_ids.h"
 #include "test_matrix.h"
 
 #include <math.h>
@@ -64,8 +65,10 @@ int S_MusicTrack(uint32_t track, float gain, bool loop) {
     return s_audio;
 }
 static bool s_paused;
+static int s_swept_back;
 static const OptRow *s_mirrored;
 bool G_MatchPaused(void) { return s_paused; }
+int G_PauseSweepBack(int page) { s_swept_back = page; return MOTECH_OK; }
 int G_OptionRowMirror(const OptRow *row) { s_mirrored = row; return MOTECH_OK; }
 static int cheat_is_on(int index) { return s_cheats[index]; }
 static void cheat_set(int index, int on) { s_cheats[index] = on; }
@@ -1131,6 +1134,14 @@ static void check_menus(bool threaded) {
     Test_Check(G_MenuOptionsAction(20028, &(MwuiAction){MWUI_ACT_ADJUST, id, 1, 0, 0}) == MOTECH_OK && s_tracks == 0 &&
                    s_fades == 0 && s_cues == 0 && strcmp(motech_cvar_find(cvars, MOTECH_CVAR_S_MUSICVOLUME)->string, "0") != 0,
                "music over a paused match changes its level and starts no menu track");
+    s_closed = s_swept_back = 0;
+    Test_Check(G_MenuOptionsAction(20028, &(MwuiAction){MWUI_ACT_BACK, 0, 0, 0, 0}) == MOTECH_OK && s_closed == 20028 &&
+                   s_swept_back == 0,
+               "a page under Options returns with no sweep");
+    s_closed = 0;
+    Test_Check(G_MenuOptionsAction(20001, &(MwuiAction){MWUI_ACT_BACK, 0, 0, 0, 0}) == MOTECH_OK && s_closed == 0 &&
+                   s_swept_back == 20001,
+               "Options over a paused match leaves behind the sweep");
     s_paused = false;
     row_named(20028, "SOUND EFFECTS:", &id);
     Test_Check(G_MenuOptionsAction(20028, &(MwuiAction){MWUI_ACT_ADJUST, id, -1, 0, 0}) == MOTECH_OK && s_cues == 1 && s_tracks == 0,

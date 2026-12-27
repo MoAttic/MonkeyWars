@@ -3,7 +3,8 @@
  * @file test_menu_transitions.c
  * @brief The three rules of a menu change on the real registry, scene, screens and notice sweep: the Rumble Pak notice is a
  *        screen change of the menu that opens it, two screens of one console frame change in place while the basic panel of
- *        the Main Menu closes and opens, and Options from the pause bay opens behind the menu whoosh.
+ *        the Main Menu closes and opens, and Options opens
+ *        from the pause bay and leaves for it behind the menu whoosh.
  */
 #include <stdarg.h>
 #include <stdio.h>
@@ -216,9 +217,32 @@ static void check_pause_options_whoosh(void) {
                    !UI_SceneSettled(UI_LAYER_MENU),
                "the sweep lifts at once when the pause bay is gone");
     Test_Check(run_change().opens == 1, "the page takes its first step after the black is gone, so the whole opening is in view");
-    Test_Check(UI_ScreenClose(PAUSE_PAGE_OPTIONS) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == PAUSE_SCREEN_ROOT &&
-                   UI_SceneSettled(UI_LAYER_MENU),
-               "Back stands the pause bay at once, with no bare match between");
+}
+
+/** Leaving Options for the pause bay sounds the same whoosh, and the page closes only behind the black. */
+static void check_pause_return_whoosh(void) {
+    s_notice = PAUSE_NOTICE_BOX;
+    stand(PAUSE_SCREEN_ROOT);
+    Test_Check(UI_ScreenOpen(PAUSE_PAGE_OPTIONS) == MOTECH_OK, "the Options page opens");
+    (void)run_change();
+    s_whooshes = 0;
+    Test_Check(G_PauseSweepBack(PAUSE_PAGE_OPTIONS) == MOTECH_OK && s_whooshes == 1, "leaving Options sounds the menu whoosh");
+    Test_Check(G_PauseSweepBack(PAUSE_PAGE_OPTIONS) == MOTECH_OK && s_whooshes == 1, "one whoosh for one sweep back");
+    for (int frame = 1; frame <= menu_sweep_last(MENU_SWEEP_PAUSE); frame++) {
+        UI_SceneTick(nullptr);
+        G_PauseStartTick();
+        Test_Check(MatchWipe_Frame() == frame && UI_ScreenTop(UI_LAYER_MENU) == PAUSE_PAGE_OPTIONS,
+                   "the page stands until the screen is black");
+    }
+    G_PauseStartTick();
+    Test_Check(UI_ScreenTop(UI_LAYER_MENU) == PAUSE_SCREEN_ROOT && UI_ScreenTop(UI_LAYER_COVER) != -1 && !G_PauseStartBlack(),
+               "the pause bay stands under the sweep, and the match is not held black");
+    int ticks = 0;
+    for (; ticks < MOST_TICKS && UI_ScreenTop(UI_LAYER_COVER) != -1; ticks++) {
+        UI_SceneTick(nullptr);
+        G_PauseStartTick();
+    }
+    Test_Check(ticks < MOST_TICKS && UI_SceneTopLayer() == UI_LAYER_MENU && s_whooshes == 1, "and the black lifts on the bay");
 }
 
 enum { EXIT_WHOOSHES = 1 };
@@ -281,6 +305,7 @@ int main(void) {
     check_rumble_notice_change();
     check_same_frame();
     check_pause_options_whoosh();
+    check_pause_return_whoosh();
     check_quit_whoosh();
     check_silent_pause();
     UI_ScreenReset();

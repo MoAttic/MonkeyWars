@@ -130,8 +130,8 @@ static void check_menu_table(void)
     static const struct {
         MenuGo go;
         int ticks;
-    } sweeps[] = {{MENU_GO_PAUSE_OPTIONS, 10}, {MENU_GO_MATCH_QUIT, 11}, {MENU_GO_MATCH_SKIP, 11},
-                  {MENU_GO_MATCH_START, 11},   {MENU_GO_TRIAL_START, 18}};
+    } sweeps[] = {{MENU_GO_PAUSE_OPTIONS, 10}, {MENU_GO_PAUSE_RETURN, 10}, {MENU_GO_MATCH_QUIT, 11},
+                  {MENU_GO_MATCH_SKIP, 11},    {MENU_GO_MATCH_START, 11},  {MENU_GO_TRIAL_START, 18}};
     for (size_t i = 0; i < sizeof sweeps / sizeof sweeps[0]; i++) {
         const MenuTransition transition = menu_transition(sweeps[i].go);
         Test_Check(transition.act == MENU_ACT_WHOOSH && menu_sweep_last(transition.sweep) == sweeps[i].ticks,

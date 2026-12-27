@@ -74,7 +74,7 @@ float menu_band_strength(float depth);
 typedef enum {
     MENU_SWEEP_MATCH = 0, /* a match start, and every other sweep but the two below: 22 frames */
     MENU_SWEEP_TRIALS,    /* a trial start: 37 frames */
-    MENU_SWEEP_PAUSE,     /* Pause to Options: 20 frames */
+    MENU_SWEEP_PAUSE,     /* Pause to Options and back: 20 frames */
     MENU_SWEEP_KINDS
 } MenuSweep;
 

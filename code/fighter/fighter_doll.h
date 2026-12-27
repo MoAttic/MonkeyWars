@@ -32,8 +32,9 @@ int FighterDolls_Near(FighterDolls *dolls, MoTechVec3 place, float reach);
 /* The world for a ray at the level, and the collision group the level is in. */
 MoTechCharacterWorld FighterDolls_World(const FighterDolls *dolls);
 uint32_t FighterDolls_LevelGroup(void);
-/* Sets the collision groups of a part of a split fighter: it touches the level alone. */
-void FighterDolls_PartBody(MoTechBodyDesc *body);
+/* The body of the parts of a split fighter, for Gore_Plan: it weighs the whole fighter, has the least
+ * half side of a part and touches the level alone. */
+MoTechBodyDesc FighterDolls_PartBody(void);
 
 typedef struct FighterFall {
     /* it outlives the ragdoll */
@@ -47,10 +48,11 @@ typedef struct FighterFall {
 /* MOTECH_ERR_FULL when the world has no room for one more. */
 int FighterDoll_Start(FighterDolls *dolls, const FighterFall *fall, FighterDoll **out);
 void FighterDoll_End(FighterDoll *doll);
-/* Pulls the bones toward the death animation, one turn for each joint in the space of its parent.
- * Call it once for each built frame. The pull weakens with each call. Once it is gone the ragdoll is
- * limp and a call does nothing. */
-int FighterDoll_Drive(FighterDoll *doll, const MoTechQuat *turns, size_t joint_count);
+/* Moves the ragdoll in its death animation: the place of each joint now, turned as in the world and
+ * counted from the ground under the feet. Call it once for each built frame. The animation holds the
+ * ragdoll whole at first and then lets go of it smoothly. Once it is gone the ragdoll is limp and a
+ * call does nothing. A push upward or missing ground sets its root free at once. */
+int FighterDoll_Drive(FighterDoll *doll, const MoTechPose *animation, size_t joint_count);
 bool FighterDoll_Limp(const FighterDoll *doll);
 bool FighterDoll_Rests(const FighterDoll *doll); /* it settled and nothing woke it */
 /* Gives a fighter of the nominal mass a velocity. The bone at a place takes more of it, and a null

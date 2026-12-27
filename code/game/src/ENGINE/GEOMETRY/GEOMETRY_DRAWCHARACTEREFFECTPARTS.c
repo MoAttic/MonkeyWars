@@ -64,16 +64,19 @@ static bool character_filter(uint32_t mode, uint32_t part, void *context) {
     const CharacterFilter *c = context;
     const uint32_t bits = mode & (uint32_t)GEOMETRY_PART_MODE_MASK;
     (void)part;
-    if (c->state->character == 18 && (g_matchRoundCounters.m_bFragTagOn == 0 || c->state->fragTagEnabled == 0)) {
+    const bool shield = bits == 0x38 && c->hide != 0;
+    const bool flag = bits == 0x30 && c->bonus != 0;
+    const bool tagged = g_matchRoundCounters.m_bFragTagOn != 0 && c->state->fragTagEnabled != 0;
+    if (c->state->character == 18 && !tagged) {
         uint32_t wanted = 40u;
         if (c->state->variant != 0)
             wanted = c->state->variant == 1 ? 32u : 24u;
-        return bits == wanted || (bits == 0x38 && c->hide != 0) || (bits == 0x30 && c->bonus != 0);
+        return bits == wanted || shield || flag;
     }
-    if (bits == 0x38 && c->hide == 0)
-        return false;
-    if (bits == 0x30 && c->bonus == 0)
-        return false;
+    if (bits == 0x38)
+        return shield;
+    if (bits == 0x30)
+        return flag;
     if (bits == 0x10 && c->glow == 0)
         return false;
     return true;
@@ -107,6 +110,11 @@ void Geometry_DrawFallenParts(void **resource, const struct Shared_PlayerSetting
                               int32_t variation) {
     CharacterFilter filter = {.state = record};
     Geometry_DrawResourceParts(resource, matrix, 1, lights, variation, 0, character_filter, &filter);
+}
+
+bool Geometry_FallenPartShows(const struct Shared_PlayerSettingsRecord *record, uint32_t mode) {
+    CharacterFilter filter = {.state = record};
+    return character_filter(mode, 0, &filter);
 }
 
 /**

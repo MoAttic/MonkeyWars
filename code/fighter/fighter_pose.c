@@ -32,7 +32,8 @@ static const char *const CLIP_NAMES[PACK_CLIP_COUNT] = {
     "strafe_right", "jump",        "climb", "swim_idle", "swim_forward",
     "shoot",        "pain",        "death"};
 
-constexpr float BLEND_SECONDS = 0.15f;
+constexpr float BLEND_SECONDS = 0.15f;       /* from one motion to the next */
+constexpr float DEATH_BLEND_SECONDS = 0.15f; /* from the motions into death, on a cubic */
 constexpr float RATE_LEAST = 0.4f;
 constexpr float AIM_METRES = 20.0f;
 constexpr float PAIN_SECONDS = 0.1f; /* the ease of pain at either end */
@@ -82,7 +83,10 @@ static MoTechPose compose(MoTechPose a, MoTechPose b) {
 
 static int refuse(char *why, size_t capacity, const char *reason, int status) {
     if (why != nullptr && capacity > 0) {
-        (void)snprintf(why, capacity, "fighter pose: %s (%d)", reason, status);
+        const int length = snprintf(why, capacity, "fighter pose: %s (%d)", reason, status);
+        if (length < 0) {
+            why[0] = '\0'; /* no text is better than half of one. The status still tells */
+        }
     }
     return status;
 }
@@ -141,8 +145,8 @@ static void find_legs(FighterRig *rig) {
         const Pack_DollBone *bone = &source->bones[i];
         const int32_t hip = source->joints[bone->joint].parent;
         const uint32_t foot = child_of(source, bone->joint);
-        if (bone->kind != MOTECH_JOINT_HINGE || source->upper[bone->joint] > 0.0f || hip < 0 ||
-            foot == source->joint_count) {
+        const bool low_hinge = bone->kind == MOTECH_JOINT_HINGE && !(source->upper[bone->joint] > 0.0f);
+        if (!low_hinge || hip < 0 || foot == source->joint_count) {
             continue;
         }
         const MoTechVec3 hinge = motech_quat_rotate(source->bind[bone->joint].rotation, bone->hinge);
@@ -238,8 +242,9 @@ int FighterPose_Create(const FighterRig *rig, FighterPose **out) {
     pose->samples = calloc(joints * SAMPLE_COUNT, sizeof(*pose->samples));
     pose->joints = calloc(joints, sizeof(*pose->joints));
     pose->before = calloc(joints, sizeof(*pose->before));
-    if (pose->under == nullptr || pose->samples == nullptr || pose->joints == nullptr ||
-        pose->before == nullptr) {
+    const bool sampled = pose->under != nullptr && pose->samples != nullptr;
+    const bool placed = pose->joints != nullptr && pose->before != nullptr;
+    if (!sampled || !placed) {
         FighterPose_Destroy(pose);
         return MOTECH_ERR_NOMEM;
     }
@@ -349,7 +354,15 @@ static float play_rate(int move, const FighterInput *input) {
 }
 
 static bool steps(int move) {
-    return move == MOVE_RUN || move == MOVE_BACK || move == MOVE_LEFT || move == MOVE_RIGHT;
+    switch (move) {
+    case MOVE_RUN:
+    case MOVE_BACK:
+    case MOVE_LEFT:
+    case MOVE_RIGHT:
+        return true;
+    default:
+        return false;
+    }
 }
 
 /* Moves the stride on by the mean length of the motions that take part in it. A fighter that sets
@@ -522,11 +535,18 @@ static int step_match(FighterPose *pose, const FighterInput *input, float second
     return look(pose, pitch);
 }
 
+/* The share of a clip that comes in, for the share of its time that is over. It starts and ends
+ * level, so the body does not jerk out of its motions or into the clip. */
+static float ease(float over) {
+    const float s = fminf(over, 1.0f);
+    return s * s * (3.0f - 2.0f * s);
+}
+
 /* death takes over from the motions that ran, plays once and holds its last frame. */
 static int step_death(FighterPose *pose, float seconds) {
     const FighterRig *rig = pose->rig;
     pose->death = pose->death < 0.0f ? 0.0f : fold(rig, PACK_CLIP_DEATH, pose->death + seconds);
-    const float share = fminf(pose->death / BLEND_SECONDS, 1.0f);
+    const float share = ease(pose->death / DEATH_BLEND_SECONDS);
     MoTechBlendLayer layers[MOVE_COUNT + 1];
     size_t count = 0;
     int status = sample(pose, PACK_CLIP_DEATH, pose->death, SAMPLE_DEATH);
@@ -563,9 +583,15 @@ static int step_portrait(FighterPose *pose, float seconds) {
     return MOTECH_OK;
 }
 
+static bool time_ok(float seconds) {
+    return isfinite(seconds) && seconds >= 0.0f;
+}
+
 int FighterPose_Step(FighterPose *pose, const FighterInput *input, float seconds) {
-    if (pose == nullptr || input == nullptr || !isfinite(seconds) || seconds < 0.0f ||
-        !isfinite(input->along) || !isfinite(input->side) || !isfinite(input->pitch)) {
+    if (pose == nullptr || input == nullptr || !time_ok(seconds)) {
+        return MOTECH_ERR_INVALID;
+    }
+    if (!isfinite(input->along) || !isfinite(input->side) || !isfinite(input->pitch)) {
         return MOTECH_ERR_INVALID;
     }
     const size_t bytes = pose->rig->source->joint_count * sizeof(*pose->joints);
@@ -630,9 +656,11 @@ const MoTechPose *FighterPose_Before(const FighterPose *pose) {
     return pose->before;
 }
 
-int FighterRig_Death(const FighterRig *rig, float seconds, MoTechQuat *turns, size_t joint_count) {
-    if (rig == nullptr || turns == nullptr || joint_count != rig->source->joint_count ||
-        !isfinite(seconds) || seconds < 0.0f) {
+int FighterRig_Death(const FighterRig *rig, float seconds, MoTechPose *places, size_t joint_count) {
+    if (rig == nullptr || places == nullptr || !time_ok(seconds)) {
+        return MOTECH_ERR_INVALID;
+    }
+    if (joint_count != rig->source->joint_count) {
         return MOTECH_ERR_INVALID;
     }
     const int status =
@@ -642,7 +670,9 @@ int FighterRig_Death(const FighterRig *rig, float seconds, MoTechQuat *turns, si
         return status;
     }
     for (size_t j = 0; j < joint_count; j++) {
-        turns[j] = rig->scratch[j].rotation;
+        const MoTechPose own = {rig->scratch[j].position, rig->scratch[j].rotation};
+        const int32_t parent = rig->parents[j];
+        places[j] = parent < 0 ? own : compose(places[parent], own);
     }
     return MOTECH_OK;
 }

@@ -11,7 +11,9 @@
 
 enum { WEAPON_SHOTGUN = 4, WEAPON_FREEZE = 8, WEAPON_BORE = 18, EFFECT_BORE = 297 };
 /* The share of the speed that goes along the hit for each part, so the chunks separate. */
-static constexpr float STAGGER[GIB_PARTS] = {0.7f, 1.15f, 1.0f, 0.9f, 0.5f};
+static constexpr float STAGGER[GIB_PARTS] = {
+    [GIB_TORSO] = 0.7f,     [GIB_HEAD] = 1.15f,     [GIB_LEFT_ARM] = 1.0f,
+    [GIB_RIGHT_ARM] = 0.9f, [GIB_LEFT_LEG] = 0.55f, [GIB_RIGHT_LEG] = 0.45f};
 static constexpr float SPREAD = 0.25f;     /* away from the torso */
 static constexpr float SCATTER = 0.75f;    /* away from the torso, for the shotgun */
 static constexpr float JITTER = 0.15f;     /* drawn on each axis */
@@ -129,14 +131,18 @@ static MoTechVec3 draw3(MoTechRng *rng) {
 }
 
 static bool blow_valid(const GoreBlow *blow) {
-    return blow->reaction >= GORE_ALONG && blow->reaction <= GORE_SHATTER && finite3(blow->direction) &&
-           finite3(blow->origin) && isfinite(blow->speed) && blow->speed >= 0.0f;
+    const bool known = blow->reaction >= GORE_ALONG && blow->reaction <= GORE_SHATTER;
+    const bool placed = finite3(blow->direction) && finite3(blow->origin);
+    const bool fast = isfinite(blow->speed) && blow->speed >= 0.0f;
+    return known && placed && fast;
 }
 
 int Gore_Plan(const GoreBlow *blow, const GibBox boxes[GIB_PARTS], const MoTechBodyDesc *body, MoTechRng *rng,
               GoreThrows *out) {
-    if (blow == nullptr || boxes == nullptr || body == nullptr || rng == nullptr || out == nullptr ||
-        !blow_valid(blow)) {
+    if (blow == nullptr || boxes == nullptr || body == nullptr) {
+        return MOTECH_ERR_INVALID;
+    }
+    if (rng == nullptr || out == nullptr || !blow_valid(blow)) {
         return MOTECH_ERR_INVALID;
     }
     float whole = 0.0f;
@@ -155,7 +161,7 @@ int Gore_Plan(const GoreBlow *blow, const GibBox boxes[GIB_PARTS], const MoTechB
         MoTechBodyDesc own = *body;
         own.size = half_of(&boxes[i], body->size);
         own.position = boxes[i].center;
-        own.rotation = motech_quat_identity();
+        own.rotation = boxes[i].rotation;
         own.mass = body->mass * volume_of(&boxes[i], body->size) / whole;
         const float spin = blow->reaction == GORE_SLASH ? SPIN * SLASH_SPIN : SPIN;
         own.spin = motech_vec3_add(body->spin, motech_vec3_scale(turn, spin));
@@ -175,8 +181,11 @@ int Gore_Plan(const GoreBlow *blow, const GibBox boxes[GIB_PARTS], const MoTechB
 }
 
 int Gore_Splat(const MoTechCharacterWorld *world, const GoreBounce *bounce, MoTechRayHit *out) {
-    if (world == nullptr || bounce == nullptr || out == nullptr || !finite3(bounce->before) ||
-        !finite3(bounce->after) || !finite3(bounce->position) || !(bounce->reach > 0.0f)) {
+    if (world == nullptr || bounce == nullptr || out == nullptr) {
+        return MOTECH_ERR_INVALID;
+    }
+    const bool moved = finite3(bounce->before) && finite3(bounce->after);
+    if (!moved || !finite3(bounce->position) || !(bounce->reach > 0.0f)) {
         return MOTECH_ERR_INVALID;
     }
     MoTechVec3 change = motech_vec3_sub(bounce->after, bounce->before);

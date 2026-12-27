@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
  * @file gib_split.c
- * @brief Cuts a posed fighter into five capped parts. A triangle with two parts is cut where the seam plane crosses its edges,
+ * @brief Cuts a posed fighter into six capped parts. A triangle with two parts is cut where the seam plane crosses its edges,
  * so a smooth skin parts cleanly. A model of rigid pieces has no such triangle, and its joints get a round cap instead.
  */
 #include "fighter/gib_split.h"
@@ -21,14 +21,23 @@ static constexpr float LEGS_BELOW = 0.50f;
 static constexpr float ARM_BEYOND = 0.10f;
 static constexpr float NECK_ROUND = 0.050f;
 static constexpr float SHOULDER_ROUND = 0.045f;
-static constexpr float HIPS_ROUND = 0.090f;
+static constexpr float HIP_ROUND = 0.055f;
+/* How far to a side of the hips a leg starts at least. The shin under a thigh starts closer. */
+static constexpr float HIP_ASIDE = 0.01f;
 static constexpr float CAP_SINK = 0.015f;
+/* The search of the smallest box. */
+enum { BOX_WAYS = 64, BOX_STARTS = 4, BOX_TRIES = 2, BOX_STEPS = 6, AXIS_ROUNDS = 24 };
+static constexpr float QUARTER_TURN = 1.5707963f; /* radians. A box looks the same after one */
+static constexpr float BOX_TURN = 0.4f;          /* radians, the first turn it tries. Each step halves it */
+static constexpr float BOX_THIN = 0.01f;         /* metres. A flat part still has a volume to compare */
+static constexpr float GOLDEN_TURN = 2.3999632f; /* radians from one way to the next, which spreads them evenly */
+static constexpr float WAY_KEPT = 1.0e-4f;       /* of the last way, so points in one place leave it as it is */
 
 /* ---- the groups of the bones ---- */
 
 static uint8_t part_at(const GibRig *rig, float height, float across) {
     if (height < rig->legs_below) {
-        return GIB_LEGS;
+        return GIB_LEFT_LEG; /* give_sides finds which of the two */
     }
     if (across > rig->arm_beyond) {
         return GIB_RIGHT_ARM;
@@ -44,6 +53,76 @@ static uint8_t part_at(const GibRig *rig, float height, float across) {
 
 static bool keeps_children(uint8_t part) {
     return part == GIB_HEAD || part == GIB_LEFT_ARM || part == GIB_RIGHT_ARM;
+}
+
+static bool is_leg(uint8_t part) {
+    return part == GIB_LEFT_LEG || part == GIB_RIGHT_LEG;
+}
+
+/* The bone where a leg leaves the trunk. */
+static bool starts_leg(const GibSkeleton *s, const uint8_t *parts, uint32_t bone) {
+    const int32_t parent = s->parents[bone];
+    const bool hangs_on_leg = parent >= 0 && is_leg(parts[parent]);
+    return is_leg(parts[bone]) && !hangs_on_leg;
+}
+
+/* How far to the right a bone starts. Its joint and its middle count alike, since both hips can share one joint. */
+static float across_of(const GibSkeleton *s, const GibRig *rig, uint32_t bone) {
+    return 0.5f * motech_vec3_dot(motech_vec3_add(s->joints[bone], s->middles[bone]), rig->right);
+}
+
+/* True for hips: low bones hang from both sides of the joint. */
+static bool forks(const GibSkeleton *s, const GibRig *rig, const uint8_t *parts, uint32_t bone, float aside) {
+    const float middle = motech_vec3_dot(s->joints[bone], rig->right);
+    bool left = false, right = false;
+    for (uint32_t i = bone + 1; i < s->count; ++i) {
+        if (s->parents[i] == (int32_t)bone && is_leg(parts[i])) {
+            const float across = across_of(s, rig, i) - middle;
+            left = left || across < -aside;
+            right = right || across > aside;
+        }
+    }
+    return left && right;
+}
+
+/* Gives the low bones that hold the body together to the torso. */
+static void keep_hips(const GibSkeleton *s, const GibRig *rig, uint8_t *parts, float aside) {
+    for (uint32_t i = s->count; i-- > 1;) {
+        const int32_t parent = s->parents[i];
+        if (parent >= 0 && is_leg(parts[parent]) && !is_leg(parts[i])) {
+            parts[parent] = GIB_TORSO;
+        }
+    }
+    for (uint32_t i = 0; i < s->count; ++i) {
+        if (starts_leg(s, parts, i) && forks(s, rig, parts, i, aside)) {
+            parts[i] = GIB_TORSO;
+        }
+    }
+}
+
+/* Splits the low bones into two legs. Each goes to the side where its topmost bone leaves the trunk, seen from the middle of
+ * all of these, and one leg alone to its side of the figure. */
+static void give_sides(const GibSkeleton *s, const GibRig *rig, uint8_t *parts, float mid) {
+    float sum = 0.0f;
+    uint32_t starts = 0;
+    for (uint32_t i = 0; i < s->count; ++i) {
+        if (starts_leg(s, parts, i)) {
+            sum += across_of(s, rig, i);
+            ++starts;
+        }
+    }
+    const float between = starts > 1 ? sum / (float)starts : mid;
+    for (uint32_t i = 0; i < s->count; ++i) {
+        const int32_t parent = s->parents[i];
+        if (!is_leg(parts[i])) {
+            continue;
+        }
+        if (parent >= 0 && is_leg(parts[parent])) {
+            parts[i] = parts[parent];
+        } else {
+            parts[i] = across_of(s, rig, i) < between ? GIB_LEFT_LEG : GIB_RIGHT_LEG;
+        }
+    }
 }
 
 static void extent(const GibSkeleton *s, MoTechVec3 axis, float *low, float *high) {
@@ -86,7 +165,10 @@ static GibSeam seam_of(const GibSkeleton *s, const GibRig *rig, const uint8_t *p
 }
 
 int Gib_LabelBones(const GibSkeleton *skeleton, const GibRig *rig, uint8_t *parts, GibSeam seams[GIB_PARTS - 1]) {
-    if (skeleton == nullptr || rig == nullptr || parts == nullptr || seams == nullptr || skeleton->count == 0) {
+    if (skeleton == nullptr || rig == nullptr || skeleton->count == 0) {
+        return MOTECH_ERR_INVALID;
+    }
+    if (parts == nullptr || seams == nullptr) {
         return MOTECH_ERR_INVALID;
     }
     for (uint32_t i = 0; i < skeleton->count; ++i) {
@@ -112,6 +194,8 @@ int Gib_LabelBones(const GibSkeleton *skeleton, const GibRig *rig, uint8_t *part
         const float across = (motech_vec3_dot(skeleton->middles[i], rig->right) - mid) / height;
         parts[i] = part_at(rig, up, across);
     }
+    keep_hips(skeleton, rig, parts, HIP_ASIDE * height);
+    give_sides(skeleton, rig, parts, mid);
     for (int name = GIB_HEAD; name < GIB_PARTS; ++name) {
         seams[name - 1] = seam_of(skeleton, rig, parts, (uint8_t)name);
     }
@@ -379,24 +463,149 @@ static void cap_joints(const GibMesh *mesh, const size_t sides[GIB_PARTS], const
     }
 }
 
-/* Puts the middle of the box of a part at its origin. */
-static GibBox center_part(MoTechSceneVertex *vertices, size_t count) {
+/* ---- the box of a part ---- */
+
+/* The box around some points along the axes of a turn. */
+static GibBox box_along(const MoTechVec3 *points, size_t count, MoTechQuat turn) {
+    static const MoTechVec3 units[3] = {{1.0f, 0.0f, 0.0f}, {0.0f, 1.0f, 0.0f}, {0.0f, 0.0f, 1.0f}};
+    float least[3], most[3];
+    for (size_t axis = 0; axis < 3; axis++) { /* the search asks this hundreds of times, so no point is turned */
+        const MoTechVec3 way = motech_quat_rotate(turn, units[axis]);
+        float bottom = INFINITY, top = -INFINITY;
+        for (size_t i = 0; i < count; i++) {
+            const float along = points[i].x * way.x + points[i].y * way.y + points[i].z * way.z;
+            bottom = along < bottom ? along : bottom;
+            top = along > top ? along : top;
+        }
+        least[axis] = bottom;
+        most[axis] = top;
+    }
+    const MoTechVec3 low = {least[0], least[1], least[2]}, high = {most[0], most[1], most[2]};
+    return (GibBox){motech_quat_rotate(turn, motech_vec3_scale(motech_vec3_add(low, high), 0.5f)),
+                    motech_vec3_scale(motech_vec3_sub(high, low), 0.5f), turn, true};
+}
+
+static float volume_of(const GibBox *box) {
+    return fmaxf(box->half.x, BOX_THIN) * fmaxf(box->half.y, BOX_THIN) * fmaxf(box->half.z, BOX_THIN);
+}
+
+/* The points that lie the farthest out in ways spread evenly over a half sphere. The search looks at these alone. */
+static void outer_points(const MoTechSceneVertex *vertices, size_t count, MoTechVec3 out[BOX_WAYS * 2]) {
+    for (size_t w = 0; w < BOX_WAYS; w++) {
+        const float up = ((float)w + 0.5f) / (float)BOX_WAYS;
+        const float aside = sqrtf(1.0f - up * up);
+        const float angle = GOLDEN_TURN * (float)w;
+        const MoTechVec3 way = {aside * cosf(angle), up, aside * sinf(angle)};
+        size_t least = 0, most = 0;
+        float low = INFINITY, high = -INFINITY;
+        for (size_t i = 0; i < count; i++) {
+            const float along = motech_vec3_dot(vertices[i].position, way);
+            if (along < low) {
+                low = along;
+                least = i;
+            }
+            if (along > high) {
+                high = along;
+                most = i;
+            }
+        }
+        out[w * 2] = vertices[least].position;
+        out[w * 2 + 1] = vertices[most].position;
+    }
+}
+
+/* The turn that lays y along the longest way through some points. */
+static MoTechQuat long_way(const MoTechVec3 *points, size_t count) {
+    MoTechVec3 middle = {0, 0, 0};
+    for (size_t i = 0; i < count; i++) {
+        middle = motech_vec3_add(middle, motech_vec3_scale(points[i], 1.0f / (float)count));
+    }
+    MoTechVec3 way = motech_vec3_normalize(motech_vec3(1.0f, 2.0f, 1.5f)); /* across no axis of the world */
+    for (int round = 0; round < AXIS_ROUNDS; round++) { /* each turns it further to the long way */
+        MoTechVec3 next = motech_vec3_scale(way, WAY_KEPT);
+        for (size_t i = 0; i < count; i++) {
+            const MoTechVec3 from = motech_vec3_sub(points[i], middle);
+            next = motech_vec3_add(next, motech_vec3_scale(from, motech_vec3_dot(from, way)));
+        }
+        way = motech_vec3_normalize(next);
+    }
+    if (way.y < 0.0f) {
+        way = motech_vec3_scale(way, -1.0f);
+    }
+    return motech_quat_normalize(motech_quat(way.z, 0.0f, -way.x, 1.0f + way.y));
+}
+
+/* Turns a box a little about one of its axes, and keeps the turn when the box gets smaller. */
+static bool try_turn(const MoTechVec3 *points, size_t axis, float angle, GibBox *best) {
+    float half[3] = {0.0f, 0.0f, 0.0f};
+    half[axis] = sinf(0.5f * angle);
+    const MoTechQuat step = {half[0], half[1], half[2], cosf(0.5f * angle)};
+    const GibBox turned =
+        box_along(points, (size_t)BOX_WAYS * 2, motech_quat_normalize(motech_quat_mul(best->rotation, step)));
+    if (volume_of(&turned) >= volume_of(best)) {
+        return false;
+    }
+    *best = turned;
+    return true;
+}
+
+/* Turns a box in ever smaller turns for as long as it gets smaller. */
+static void shrink(const MoTechVec3 *points, GibBox *best) {
+    float angle = BOX_TURN;
+    for (int step = 0; step < BOX_STEPS; step++) {
+        bool smaller = true;
+        for (int tries = 0; smaller && tries < BOX_TRIES; tries++) {
+            smaller = false;
+            for (size_t axis = 0; axis < 3; axis++) {
+                smaller = try_turn(points, axis, angle, best) || smaller;
+                smaller = try_turn(points, axis, -angle, best) || smaller;
+            }
+        }
+        angle *= 0.5f;
+    }
+}
+
+/* The turn of the smallest box found. One start can end in a box that only small turns make larger, so the search starts at
+ * the axes of the world and at a few turns about the long way. */
+static MoTechQuat smallest_turn(const MoTechSceneVertex *vertices, size_t count) {
+    MoTechVec3 points[BOX_WAYS * 2];
+    const size_t outer = (size_t)BOX_WAYS * 2;
+    outer_points(vertices, count, points);
+    GibBox best = box_along(points, outer, motech_quat_identity());
+    shrink(points, &best);
+    const MoTechQuat along = long_way(points, outer);
+    for (int start = 0; start < BOX_STARTS; start++) {
+        const float half = 0.5f * QUARTER_TURN * (float)start / (float)BOX_STARTS;
+        const MoTechQuat about = {0.0f, sinf(half), 0.0f, cosf(half)};
+        GibBox box = box_along(points, outer, motech_quat_normalize(motech_quat_mul(along, about)));
+        shrink(points, &box);
+        if (volume_of(&box) < volume_of(&best)) {
+            best = box;
+        }
+    }
+    return best.rotation;
+}
+
+/* Finds the box of a part and takes its vertices into the space of it. */
+static GibBox box_part(MoTechSceneVertex *vertices, size_t count) {
     if (count == 0) {
         return (GibBox){0};
     }
-    MoTechVec3 low = vertices[0].position;
-    MoTechVec3 high = low;
-    for (size_t i = 1; i < count; i++) {
-        const MoTechVec3 p = vertices[i].position;
+    const MoTechQuat turn = smallest_turn(vertices, count);
+    const MoTechQuat back = motech_quat_inverse(turn);
+    MoTechVec3 low = {INFINITY, INFINITY, INFINITY}, high = {-INFINITY, -INFINITY, -INFINITY};
+    for (size_t i = 0; i < count; i++) {
+        const MoTechVec3 p = motech_quat_rotate(back, vertices[i].position);
+        vertices[i].position = p;
+        vertices[i].normal = motech_quat_rotate(back, vertices[i].normal);
         low = motech_vec3(fminf(low.x, p.x), fminf(low.y, p.y), fminf(low.z, p.z));
         high = motech_vec3(fmaxf(high.x, p.x), fmaxf(high.y, p.y), fmaxf(high.z, p.z));
     }
-    const GibBox box = {motech_vec3_scale(motech_vec3_add(low, high), 0.5f),
-                        motech_vec3_scale(motech_vec3_sub(high, low), 0.5f), true};
+    const MoTechVec3 middle = motech_vec3_scale(motech_vec3_add(low, high), 0.5f);
     for (size_t i = 0; i < count; i++) {
-        vertices[i].position = motech_vec3_sub(vertices[i].position, box.center);
+        vertices[i].position = motech_vec3_sub(vertices[i].position, middle);
     }
-    return box;
+    return (GibBox){motech_quat_rotate(turn, middle), motech_vec3_scale(motech_vec3_sub(high, low), 0.5f), turn, true};
 }
 
 static void write_part(const GibMesh *mesh, const size_t sides[GIB_PARTS], const size_t drawn[GIB_PARTS], Sink *sink) {
@@ -419,8 +628,10 @@ void Gib_SplitFree(GibSplit *split) {
 }
 
 static bool mesh_valid(const GibMesh *mesh) {
-    if (mesh->vertices == nullptr || mesh->parts == nullptr || mesh->surfaces == nullptr ||
-        mesh->triangle_count == 0) {
+    if (mesh->vertices == nullptr || mesh->parts == nullptr || mesh->surfaces == nullptr) {
+        return false;
+    }
+    if (mesh->triangle_count == 0) {
         return false;
     }
     for (size_t i = 0; i < (size_t)mesh->triangle_count * 3; i++) {
@@ -465,7 +676,7 @@ int Gib_Split(const GibMesh *mesh, GibSplit *out) {
                      .segments = segments};
         write_part(mesh, sides, drawn, &sink);
         out->parts[name] = (GibPart){(uint32_t)written, (uint32_t)sink.triangles,
-                                     center_part(sink.vertices, sink.triangles * 3)};
+                                     box_part(sink.vertices, sink.triangles * 3)};
         written += sink.triangles;
     }
     free(segments);
@@ -484,6 +695,8 @@ static bool mirrors(const float m[16]) {
     const MoTechVec3 x = {m[0], m[1], m[2]}, y = {m[4], m[5], m[6]}, z = {m[8], m[9], m[10]};
     return motech_vec3_dot(motech_vec3_cross(x, y), z) < 0.0f;
 }
+
+static constexpr uint16_t NO_BONE = UINT16_MAX; /* of a vertex that nothing drawn uses */
 
 /* The arrays of a cut that live only while it is made. */
 typedef struct Posed {
@@ -519,23 +732,27 @@ static bool posed_alloc(Posed *posed, const GibSource *source) {
     posed->vertices = calloc(model->index_count, sizeof *posed->vertices);
     posed->parts = calloc(model->index_count, sizeof *posed->parts);
     posed->surfaces = calloc(model->index_count / 3, sizeof *posed->surfaces);
-    return posed->bones != nullptr && posed->places != nullptr && posed->middles != nullptr && posed->counts != nullptr &&
-           posed->bone_parts != nullptr && posed->vertices != nullptr && posed->parts != nullptr &&
-           posed->surfaces != nullptr;
+    const bool of_vertices = posed->bones != nullptr && posed->places != nullptr;
+    const bool of_bones = posed->middles != nullptr && posed->counts != nullptr && posed->bone_parts != nullptr;
+    const bool of_corners = posed->vertices != nullptr && posed->parts != nullptr && posed->surfaces != nullptr;
+    return of_vertices && of_bones && of_corners;
 }
 
 /* The bone of each vertex and where the pose puts it. */
 static int pose_vertices(Posed *posed, const GibSource *source) {
     const Pack_Model *model = source->model;
+    for (uint32_t v = 0; v < model->vertex_count; ++v) {
+        posed->bones[v] = NO_BONE;
+    }
     for (uint32_t p = 0; p < model->part_count; ++p) {
         const Pack_ModelPart *part = &model->parts[p];
-        for (uint32_t i = 0; i < part->index_count; ++i) {
+        for (uint32_t i = 0; source->drawn[p] && i < part->index_count; ++i) {
             const uint16_t v = model->indices[part->first_index + i];
             uint32_t bone = part->bone;
             if (model->vertex_bones != nullptr) {
                 bone = model->vertex_bones[v];
             }
-            if (bone >= source->bone_count) {
+            if (bone >= source->bone_count || bone >= NO_BONE) {
                 return MOTECH_ERR_FORMAT;
             }
             posed->bones[v] = (uint16_t)bone;
@@ -543,6 +760,9 @@ static int pose_vertices(Posed *posed, const GibSource *source) {
     }
     for (uint32_t v = 0; v < model->vertex_count; ++v) {
         const uint16_t bone = posed->bones[v];
+        if (bone == NO_BONE) {
+            continue;
+        }
         const MoTechVec3 at = moved(source->posed[bone], model->vertices[v].position, 1.0f);
         posed->places[v] = motech_vec3_scale(at, 1.0f / source->units);
         posed->middles[bone] = motech_vec3_add(posed->middles[bone], posed->places[v]);
@@ -567,13 +787,13 @@ static MoTechSceneVertex posed_vertex(const Posed *posed, const GibSource *sourc
     return out;
 }
 
-/* Lays out every triangle of the model, turned round where the pose mirrors it. */
+/* Lays out every triangle of the model that is drawn, turned round where the pose mirrors it. */
 static void pose_triangles(Posed *posed, const GibSource *source) {
     const Pack_Model *model = source->model;
     uint32_t count = 0;
     for (uint32_t p = 0; p < model->part_count; ++p) {
         const Pack_ModelPart *part = &model->parts[p];
-        for (uint32_t i = 0; i + 2 < part->index_count; i += 3, ++count) {
+        for (uint32_t i = 0; source->drawn[p] && i + 2 < part->index_count; i += 3, ++count) {
             const uint16_t *corner = &model->indices[part->first_index + i];
             const bool turned = mirrors(source->posed[posed->bones[corner[0]]]);
             for (uint32_t k = 0; k < 3; ++k) {
@@ -607,7 +827,8 @@ static int label(Posed *posed, const GibSource *source) {
     posed->mesh.seams[GIB_HEAD - 1].radius = NECK_ROUND * height;
     posed->mesh.seams[GIB_LEFT_ARM - 1].radius = SHOULDER_ROUND * height;
     posed->mesh.seams[GIB_RIGHT_ARM - 1].radius = SHOULDER_ROUND * height;
-    posed->mesh.seams[GIB_LEGS - 1].radius = HIPS_ROUND * height;
+    posed->mesh.seams[GIB_LEFT_LEG - 1].radius = HIP_ROUND * height;
+    posed->mesh.seams[GIB_RIGHT_LEG - 1].radius = HIP_ROUND * height;
     posed->mesh.cap_recess = CAP_SINK * height;
     memcpy(posed->mesh.cap_color, source->cap_color, sizeof posed->mesh.cap_color);
     return MOTECH_OK;
@@ -739,8 +960,9 @@ static int build_model(Pack_Model *model, const GibSource *source, const GibSpli
     model->parts = calloc((size_t)source->model->part_count + 1, sizeof *model->parts);
     model->bone_count = 1;
     int status = copy_materials(model, source->model);
-    if (weld.table == nullptr || model->vertices == nullptr || model->normals == nullptr || model->indices == nullptr ||
-        model->parts == nullptr) {
+    const bool of_vertices = weld.table != nullptr && model->vertices != nullptr && model->normals != nullptr;
+    const bool of_parts = model->indices != nullptr && model->parts != nullptr;
+    if (!of_vertices || !of_parts) {
         status = MOTECH_ERR_NOMEM;
     }
     if (status == MOTECH_OK) {
@@ -774,7 +996,8 @@ static int build_cut(const GibSource *source, const Posed *posed, const GibSplit
             continue;
         }
         if (i != GIB_TORSO) {
-            out->wounds[i] = motech_vec3_sub(posed->mesh.seams[i - 1].point, gib->box.center);
+            out->wounds[i] = motech_quat_rotate(motech_quat_inverse(gib->box.rotation),
+                                                motech_vec3_sub(posed->mesh.seams[i - 1].point, gib->box.center));
         }
         const int status = build_model(&out->models[i], source, split, gib);
         if (status != MOTECH_OK) {
@@ -785,9 +1008,13 @@ static int build_cut(const GibSource *source, const Posed *posed, const GibSplit
 }
 
 static bool source_valid(const GibSource *source) {
-    return source != nullptr && source->model != nullptr && source->posed != nullptr && source->parents != nullptr &&
-           source->joints != nullptr && source->bone_count != 0 && source->units > 0.0f &&
-           source->model->vertex_count != 0 && source->model->index_count >= 3;
+    if (source == nullptr || source->model == nullptr || source->drawn == nullptr) {
+        return false;
+    }
+    const bool skeleton = source->posed != nullptr && source->parents != nullptr && source->joints != nullptr;
+    const bool skin = source->model->vertex_count != 0 && source->model->index_count >= 3;
+    const bool sized = source->bone_count != 0 && source->units > 0.0f;
+    return skeleton && skin && sized;
 }
 
 int Gib_Cut(const GibSource *source, GibCut *out) {

@@ -129,6 +129,14 @@ void Geometry_DrawFallenParts(void **resource, const struct Shared_PlayerSetting
                               int32_t variation);
 
 /**
+ * Tells whether Geometry_DrawFallenParts draws a part. A model also holds a shield, a flag, a glow and other variants.
+ * @param record The settings record its player had as it died.
+ * @param mode Byte 6 mode selector of the part.
+ * @return True for a part that shows.
+ */
+bool Geometry_FallenPartShows(const struct Shared_PlayerSettingsRecord *record, uint32_t mode);
+
+/**
  * Draws one sweep of the parts of a model key.
  * @param key Cartridge source key of a loaded model.
  * @param draw Look and placement of the draw.

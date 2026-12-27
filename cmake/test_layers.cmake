@@ -79,7 +79,7 @@ rage_test_layer(slice tests/ui_menus_options_and_hud_determinism ui_det_emission
 rage_test_layer(slice tests/ui_navigation_focus_and_layout_exhaustive ui_nav_graph)
 rage_test_layer(slice tests/ui_theme_widgets_and_screens_stress ui_stress_widgets ui_stress_screens)
 # Minutes of falls through the real physics, and a world full of bodies.
-rage_test_layer("slice;sanitize" code/fighter/tests fighter_unit_fighter_doll)
+rage_test_layer("slice;sanitize" code/fighter/tests fighter_unit_fighter_doll fighter_unit_gib_ground)
 rage_test_layer("slice;sanitize" tests/fighter_body fighter_fallen)
 # Forked runs side by side, over 100 ms of CPU: quick only on idle cores.
 rage_test_layer("slice;sanitize" tests/input_controllers_pak_and_keymap_determinism input_determinism_keymap

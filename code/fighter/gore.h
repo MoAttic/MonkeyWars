@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module Gore: what each level of the gib setting does, how a killing weapon throws the five parts of a fighter and where a
+ * @module Gore: what each level of the gib setting does, how a killing weapon throws the six parts of a fighter and where a
  * bouncing part leaves a splat. Every draw comes from the generator of the caller, so the same fight throws the same way. It
  * works in metres. A status is MOTECH_OK or a negative MoTechStatus.
  */

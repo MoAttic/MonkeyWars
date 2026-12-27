@@ -197,7 +197,11 @@ static void dies(FighterPose *pose) {
     FighterInput input = STANDING;
     input.dead = true;
     CHECK(near(turn(after(pose, input, 0.0f)[FIXTURE_HIPS].rotation, 2), 0.0f));
-    CHECK(FighterPose_Step(pose, &input, 0.2f) == MOTECH_OK);
+    /* death comes in on a cubic: in a fifth of its blend a tenth of it shows, and not a fifth */
+    CHECK(FighterPose_Step(pose, &input, 0.03f) == MOTECH_OK);
+    const float shown = turn(FighterPose_Joints(pose)[FIXTURE_HIPS].rotation, 2);
+    CHECK(shown > 0.0f && near(shown / (0.03f * 2.4f), 0.104f));
+    CHECK(FighterPose_Step(pose, &input, 0.17f) == MOTECH_OK);
     CHECK(near(turn(FighterPose_Joints(pose)[FIXTURE_HIPS].rotation, 2), 0.48f));
     CHECK(FighterPose_Step(pose, &input, 5.0f) == MOTECH_OK);
     CHECK(near(turn(FighterPose_Joints(pose)[FIXTURE_HIPS].rotation, 2), 0.9f));
@@ -207,12 +211,15 @@ static void dies(FighterPose *pose) {
 
 static void death_and_refusals(const MoTechAnimationApi *api, FighterFixture *f,
                                const FighterRig *rig, FighterPose *pose) {
-    MoTechQuat turns[FIXTURE_JOINTS];
-    CHECK(FighterRig_Death(rig, 0.0f, turns, FIXTURE_JOINTS) == MOTECH_OK);
-    CHECK(near(turn(turns[FIXTURE_HIPS], 2), 0.0f));
-    CHECK(FighterRig_Death(rig, 10.0f, turns, FIXTURE_JOINTS) == MOTECH_OK);
-    CHECK(near(turn(turns[FIXTURE_HIPS], 2), 0.9f));
-    CHECK(FighterRig_Death(rig, 0.0f, turns, FIXTURE_JOINTS - 1) == MOTECH_ERR_INVALID);
+    MoTechPose places[FIXTURE_JOINTS];
+    CHECK(FighterRig_Death(rig, 0.0f, places, FIXTURE_JOINTS) == MOTECH_OK);
+    CHECK(near(turn(places[FIXTURE_HIPS].rotation, 2), 0.0f) && near(places[FIXTURE_CHEST].position.y, 1.3f));
+    CHECK(FighterRig_Death(rig, 10.0f, places, FIXTURE_JOINTS) == MOTECH_OK);
+    CHECK(near(turn(places[FIXTURE_HIPS].rotation, 2), 0.9f));
+    /* what hangs on the hips goes with them: the chest was 0.3 over them */
+    CHECK(near(turn(places[FIXTURE_CHEST].rotation, 2), 0.9f));
+    CHECK(near(places[FIXTURE_CHEST].position.x, places[FIXTURE_HIPS].position.x - 0.3f * sinf(0.9f)));
+    CHECK(FighterRig_Death(rig, 0.0f, places, FIXTURE_JOINTS - 1) == MOTECH_ERR_INVALID);
     CHECK(FighterPose_Step(pose, &STANDING, -1.0f) == MOTECH_ERR_INVALID);
 
     char why[128] = "";

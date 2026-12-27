@@ -41,7 +41,6 @@ clean.no-void-error-discard code/common/tests/test_sys_commands.c 2
 clean.no-void-error-discard code/common/tests/test_sys_live.c 7
 clean.no-void-error-discard code/common/tests/test_sys_live_apply.c 9
 clean.no-void-error-discard code/common/tests/test_tick_capture.c 1
-clean.no-void-error-discard code/fighter/fighter_pose.c 1
 clean.no-void-error-discard code/game/src/AI/PLAYER/PLAYER_GIVEAMMOWITHMESSAGE_DATA.c 1
 clean.no-void-error-discard code/game/src/AI/PLAYER/PLAYER_STARTSOURCEEFFECT.c 1
 clean.no-void-error-discard code/game/src/AI/PLAYERAI/PLAYER_DRAWTINTEDPLAYER.c 2

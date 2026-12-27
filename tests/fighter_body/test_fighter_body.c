@@ -136,9 +136,9 @@ const MoTechPose *FighterPose_Joints(const FighterPose *pose) {
 const MoTechPose *FighterPose_Before(const FighterPose *pose) {
     return pose->joints;
 }
-int FighterRig_Death(const FighterRig *rig, float seconds, MoTechQuat *turns, size_t joint_count) {
+int FighterRig_Death(const FighterRig *rig, float seconds, MoTechPose *places, size_t joint_count) {
     (void)rig, (void)seconds;
-    memset(turns, 0, joint_count * sizeof *turns);
+    memset(places, 0, joint_count * sizeof *places);
     return MOTECH_OK;
 }
 void FighterRig_Skin(const FighterRig *rig, const MoTechPose *joints, float (*out)[16]) {

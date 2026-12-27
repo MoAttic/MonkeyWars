@@ -44,6 +44,11 @@ static bool s_model_held = true;
 static int s_gibs = 1; /* ORIGINAL, so the bodies stay whole unless a test asks */
 static int s_adopted, s_dropped, s_bursts, s_sprays, s_gib_sounds, s_part_draws;
 static bool s_part_held[GIB_PARTS * 16];
+/* The skin of each part as the renderer took it, and the lowest place the last pass drew of any, in metres. */
+enum { SKIN_MOST = 256, HIDDEN_MODE = 0x30 };
+static MoTechVec3 s_skin[GIB_PARTS * 16][SKIN_MOST];
+static uint32_t s_skin_count[GIB_PARTS * 16];
+static float s_part_lowest, s_part_highest;
 
 /* The table of the model as the pack holds it: the stride, the count, then the bones. */
 static struct {
@@ -113,37 +118,49 @@ bool Geometry_ModelHeld(uint32_t key) {
         return s_part_held[key - (GEOMETRY_PACK_KEY + 0x200000u)];
     return key == MODEL_KEY && s_model_held;
 }
-/* The model of the three bones: one triangle pair on each, so the hip is the torso, the chest the head and the leg the legs. */
+/* The model of the three bones: one block on each, so the hip is the torso, the chest the head and the leg a leg. The hip also
+ * has a flag that hangs far below it and that no draw of this fighter shows. */
 const Pack_Model *Geometry_ModelPack(uint32_t key) {
-    static R_Vertex vertices[BONES * 4];
-    static uint16_t indices[BONES * 12];
-    static Pack_ModelPart parts[BONES];
+    enum { PIECES = BONES + 1 };
+    static R_Vertex vertices[PIECES * 4];
+    static uint16_t indices[PIECES * 12];
+    static Pack_ModelPart parts[PIECES];
     static R_MaterialDef material;
     static Pack_Model model = {.vertices = vertices, .indices = indices, .parts = parts, .materials = &material,
-                               .vertex_count = BONES * 4, .index_count = BONES * 12, .part_count = BONES,
+                               .vertex_count = PIECES * 4, .index_count = PIECES * 12, .part_count = PIECES,
                                .material_count = 1, .bone_count = BONES};
     static const uint16_t faces[12] = {0, 2, 1, 0, 1, 3, 0, 3, 2, 1, 2, 3};
     static const float corners[4][3] = {{-4, -4, -4}, {4, -4, -4}, {0, 4, -4}, {0, 0, 4}};
-    static const float heights[BONES] = {0, 20, -40};
+    static const float heights[PIECES] = {0, 20, -40, -90};
     Test_Check(key == MODEL_KEY, "the parts are cut from the model it died in");
-    for (uint32_t b = 0; b < BONES; b++) {
+    for (uint32_t b = 0; b < PIECES; b++) {
         for (uint32_t v = 0; v < 4; v++) {
             memcpy(vertices[b * 4 + v].position, corners[v], sizeof corners[v]);
             vertices[b * 4 + v].position[1] += heights[b];
         }
         for (uint32_t i = 0; i < 12; i++)
             indices[b * 12 + i] = (uint16_t)(b * 4 + faces[i]);
-        parts[b] = (Pack_ModelPart){.first_index = b * 12, .index_count = 12, .bone = b};
+        parts[b] = (Pack_ModelPart){.first_index = b * 12, .index_count = 12, .bone = b % BONES,
+                                    .mode = b < BONES ? 0 : HIDDEN_MODE};
     }
     return &model;
 }
+bool Geometry_FallenPartShows(const struct Shared_PlayerSettingsRecord *record, uint32_t mode) {
+    Test_Check(record != NULL, "the record of the dead says what shows");
+    return mode != HIDDEN_MODE;
+}
 void Geometry_ModelAdopt(uint32_t key, Pack_Model *model) {
     Test_Check(is_part(key) && !Geometry_ModelHeld(key) && model->vertex_count > 0, "a part gets a key of its own");
+    const uint32_t slot = key - (GEOMETRY_PACK_KEY + 0x200000u);
+    Test_Check(model->vertex_count <= SKIN_MOST, "the skin of a part fits");
+    s_skin_count[slot] = model->vertex_count;
+    for (uint32_t v = 0; v < model->vertex_count; v++)
+        memcpy(&s_skin[slot][v], model->vertices[v].position, sizeof s_skin[slot][v]);
     for (uint32_t i = 0; i < model->material_count; i++)
         free(model->materials[i].images);
     free(model->materials), free(model->vertices), free(model->normals), free(model->indices), free(model->parts);
     *model = (Pack_Model){0};
-    s_part_held[key - (GEOMETRY_PACK_KEY + 0x200000u)] = true;
+    s_part_held[slot] = true;
     s_adopted++;
 }
 void Geometry_ModelDrop(uint32_t key) {
@@ -205,7 +222,6 @@ void Fighter_LookRecords(const FighterDeath *look, const MoTechPose *joints, uin
     (void)look, (void)joints, (void)records;
     G_Fatal("no pack character is in this match");
 }
-int FighterRig_Death(const FighterRig *rig, float seconds, MoTechQuat *turns, size_t joint_count);
 bool Fighter_Ground(const float low[3], const float high[3], MoTechLevelMesh *out) {
     static const MoTechVec3 corners[4] = {{-90, 0, -90}, {-90, 0, 90}, {90, 0, 90}, {90, 0, -90}};
     static const uint32_t indices[6] = {0, 1, 2, 0, 2, 3};
@@ -227,6 +243,14 @@ void Geometry_DrawFallenParts(void **resource, const struct Shared_PlayerSetting
         Test_Check(Geometry_ModelHeld(*(const uint32_t *)*resource), "a part is drawn while its model is held");
         Test_Check(fabsf(m[0] * m[0] + m[1] * m[1] + m[2] * m[2] - 1) < 0.01f, "a part keeps its size");
         s_part_draws++;
+        const uint32_t slot = *(const uint32_t *)*resource - (GEOMETRY_PACK_KEY + 0x200000u);
+        float lowest = INFINITY;
+        for (uint32_t v = 0; v < s_skin_count[slot]; v++) {
+            const MoTechVec3 p = s_skin[slot][v];
+            lowest = fminf(lowest, (m[1] * p.x + m[5] * p.y + m[9] * p.z + m[13]) / 100);
+        }
+        s_part_lowest = fminf(s_part_lowest, lowest);
+        s_part_highest = fmaxf(s_part_highest, lowest);
         return;
     }
     Test_Check(*(const uint32_t *)*resource == MODEL_KEY, "a body is drawn with the model it died in");
@@ -251,6 +275,7 @@ static int draw(void) {
     static GameplayCamera view;
     s_drawn = 0;
     s_part_draws = 0;
+    s_part_lowest = INFINITY, s_part_highest = -INFINITY;
     s_shaded = 0;
     Fighter_DrawFallen(&view);
     Test_Check(s_shaded == s_drawn, "every body drawn casts one contact shadow");
@@ -520,6 +545,79 @@ static void check_gibs(void) {
     s_players[0].actor.type = 0;
 }
 
+/* Every part of a split fighter comes to lie with its drawn skin on the floor, from the ground and from a fall. */
+static void check_grounded(void) {
+    static const float heights[] = {0, 150, 900};
+    for (size_t h = 0; h < sizeof heights / sizeof heights[0]; h++) {
+        begin();
+        s_gibs = 3;
+        for (int b = 0; b < BONES; b++) {
+            float *m = s_bones[0][b]; /* turned by an eighth, so nothing stands along an axis of the world */
+            m[13] += heights[h];
+            m[0] = m[10] = 1.41421356f;
+            m[2] = -1.41421356f, m[8] = 1.41421356f;
+        }
+        s_players[0].actor.position0.y = heights[h];
+        rocket_kill();
+        step(450);
+        (void)draw();
+        (void)printf("parts from %.1f m: the lowest skin of each lies from %.1f to %.1f mm over the floor\n",
+                     (double)heights[h] / 100, (double)s_part_lowest * 1000, (double)s_part_highest * 1000);
+        Test_Check(s_part_draws == 3 && s_part_lowest > -0.025f && s_part_highest < 0.025f, "no part floats and none sinks");
+    }
+}
+
+/* The death animation shows before the body falls: a shot moves it and it still stands for the hold. Two seconds later it is
+ * down. */
+static void check_reads(void) {
+    begin();
+    const Shared_Particle bullet = shot_of(1009, (CVector3){0, 0, 5000});
+    const FighterHit hit = {(const LevelActor *)&bullet, {0, 130, -10}, 20, 0, false};
+    kill(0, &hit);
+    step(9);
+    draw();
+    Test_Check(fabsf(s_hips[0].y - 0.9f) < 0.05f, "it stands in its death animation at first");
+    step(60);
+    draw();
+    Test_Check(s_hips[0].y < 0.6f, "and then it lies there");
+}
+
+static bool same_bytes(const void *a, const void *b, size_t bytes) {
+    return memcmp(a, b, bytes) == 0;
+}
+
+/* Nothing here moves the living. A death beside them, a ragdoll through them, a split fighter and a hit that does not kill
+ * leave every byte of a living player as it was. */
+static void check_living(void) {
+    static SharedPlayer players[PLAYERS];
+    static Shared_PlayerSettingsRecord records[PLAYERS];
+    static float bones[PLAYERS][BONES][16];
+    for (int gibs = 1; gibs <= 3; gibs += 2) {
+        begin();
+        s_gibs = gibs;
+        stand(1, 30, 0); /* close enough for the body to fall through him */
+        stand(2, 0, 60);
+        s_players[2].actor.motionState = 3;
+        step(1);
+        memcpy(players, s_players, sizeof players);
+        memcpy(records, s_records, sizeof records);
+        memcpy(bones, s_bones, sizeof bones);
+        const Shared_Particle bullet = shot_of(1009, (CVector3){0, 0, 5000});
+        const FighterHit graze = {(const LevelActor *)&bullet, {0, 130, 50}, 5, 0, false};
+        Fighter_NoteHit(&s_players[2], &graze);
+        rocket_kill();
+        for (int i = 0; i < 150; i++) {
+            step(1);
+            (void)draw();
+            Test_Check(same_bytes(&s_players[1], &players[1], 2 * sizeof players[1]), "a death moves no living player");
+        }
+        Test_Check(same_bytes(&s_records[1], &records[1], 2 * sizeof records[1]) &&
+                       same_bytes(s_bones, bones, sizeof bones),
+                   "nor what he shows");
+        Test_Check(!Fighter_HasFallen(&s_players[1]) && !Fighter_HasFallen(&s_players[2]), "they are drawn as ever");
+    }
+}
+
 /* A body whose boxes are past what the physics holds still falls, and its simulation stays in numbers. */
 static void falls_oversized(const char *what) {
     kill(0, NULL);
@@ -572,6 +670,9 @@ int main(void) {
     check_life();
     check_none();
     check_gibs();
+    check_grounded();
+    check_reads();
+    check_living();
     check_oversized();
     check_many();
     Fighter_FallenBind(NULL);

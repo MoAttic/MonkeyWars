@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module Gib splitting: cuts a posed fighter into head, torso, two arms and legs by the group of its bones and closes every
+ * @module Gib splitting: cuts a posed fighter into head, torso, two arms and two legs by the group of its bones and closes every
  * cut with a cap, so no model needs parts made by hand. It takes any skinned model of one bone for each vertex, which every
  * fighter is. A status is MOTECH_OK or a negative MoTechStatus.
  */
@@ -14,8 +14,16 @@
 #include "motech/scene.h"
 #include "motech/vec3.h"
 
-/* The torso is the middle that the four others are cut from. */
-typedef enum GibPartName { GIB_TORSO, GIB_HEAD, GIB_LEFT_ARM, GIB_RIGHT_ARM, GIB_LEGS, GIB_PARTS } GibPartName;
+/* The torso is the middle that the others are cut from. It keeps the hips. */
+typedef enum GibPartName {
+    GIB_TORSO,
+    GIB_HEAD,
+    GIB_LEFT_ARM,
+    GIB_RIGHT_ARM,
+    GIB_LEFT_LEG,
+    GIB_RIGHT_LEG,
+    GIB_PARTS
+} GibPartName;
 /* The surface of a triangle that closes a cut. */
 #define GIB_CAP UINT32_MAX
 
@@ -39,7 +47,8 @@ typedef struct GibSkeleton {
     const MoTechVec3 *middles, *joints;  /* the middle of the skin of each bone, and its joint */
     uint32_t count;
 } GibSkeleton;
-/* Labels each bone by where its middle stands. A bone under an arm or the head keeps that part, so a hanging hand is an arm.
+/* Labels each bone by where its middle stands. A bone under an arm, the head or a leg keeps that part, so a hanging hand is an
+ * arm and a foot that crosses over stays with its own leg. A low bone that carries the trunk or a leg on each side is the hips.
  * seams[p - 1] belongs to part p and lies at the joint where it leaves the torso, without a radius. */
 int Gib_LabelBones(const GibSkeleton *skeleton, const GibRig *rig, uint8_t *parts, GibSeam seams[GIB_PARTS - 1]);
 
@@ -53,13 +62,15 @@ typedef struct GibMesh {
     float cap_recess; /* how deep a cap sinks */
 } GibMesh;
 
-/* The place and half size of one part. */
+/* The box around one part, turned to where it is the smallest. A box along the axes of the world holds much empty room
+ * around a slanted limb, and a body of that size comes to rest on it and not on the limb. */
 typedef struct GibBox {
-    MoTechVec3 center, half;
+    MoTechVec3 center, half; /* half counts along the axes of the box */
+    MoTechQuat rotation;     /* from the axes of the box to those of the world */
     bool drawn; /* it has a triangle */
 } GibBox;
 
-/* The vertices of a part are relative to its center, so a body there turns it about its middle. */
+/* The vertices of a part are in the space of its box, so a body with the place and turn of the box carries it. */
 typedef struct GibPart {
     uint32_t first_triangle, triangle_count;
     GibBox box;
@@ -78,6 +89,7 @@ void Gib_SplitFree(GibSplit *split);
 /* A fighter at the moment it comes apart. */
 typedef struct GibSource {
     const Pack_Model *model;
+    const bool *drawn;        /* for each part of the model. One that is not drawn is left out */
     const float (*posed)[16]; /* for each bone, from the model into world units, column major */
     const int32_t *parents;   /* of the bones */
     const MoTechVec3 *joints; /* world places in metres */
@@ -88,12 +100,12 @@ typedef struct GibSource {
 } GibSource;
 
 /* One model for each part with a triangle: one bone, the materials of the source and one for the caps. Its vertices are world
- * units about the middle of the part, so the record of a draw is the turn and place of the body. Every model is freed with
+ * units in the space of the box of the part, so the record of a draw is the turn and place of the body. Every model is freed with
  * Pack_ModelFree or handed to the game. */
 typedef struct GibCut {
     Pack_Model models[GIB_PARTS];
     GibBox boxes[GIB_PARTS];      /* in metres in the world */
-    MoTechVec3 wounds[GIB_PARTS]; /* where a part was cut, from its center, in metres. The torso has none */
+    MoTechVec3 wounds[GIB_PARTS]; /* where a part was cut, in metres in the space of its box. The torso has none */
 } GibCut;
 
 int Gib_Cut(const GibSource *source, GibCut *out);

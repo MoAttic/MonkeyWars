@@ -29,9 +29,12 @@ static void check_reactions(void) {
 }
 
 static const GibBox BOXES[GIB_PARTS] = {
-    {{0, 1.2f, 0}, {0.2f, 0.3f, 0.15f}, true}, {{0, 1.75f, 0}, {0.1f, 0.12f, 0.1f}, true},
-    {{-0.4f, 1.1f, 0}, {0.08f, 0.35f, 0.08f}, true}, {{0.4f, 1.1f, 0}, {0.08f, 0.35f, 0.08f}, true},
-    {{0, 0.5f, 0}, {0.2f, 0.5f, 0.15f}, true}};
+    [GIB_TORSO] = {{0, 1.2f, 0}, {0.2f, 0.3f, 0.15f}, {0, 0, 0, 1}, true},
+    [GIB_HEAD] = {{0, 1.75f, 0}, {0.1f, 0.12f, 0.1f}, {0, 0, 0, 1}, true},
+    [GIB_LEFT_ARM] = {{-0.4f, 1.1f, 0}, {0.08f, 0.35f, 0.08f}, {0, 0, 0, 1}, true},
+    [GIB_RIGHT_ARM] = {{0.4f, 1.1f, 0}, {0.08f, 0.35f, 0.08f}, {0, 0, 0, 1}, true},
+    [GIB_LEFT_LEG] = {{-0.12f, 0.5f, 0}, {0.1f, 0.5f, 0.12f}, {0, 0, 0.6f, 0.8f}, true},
+    [GIB_RIGHT_LEG] = {{0.12f, 0.5f, 0}, {0.1f, 0.5f, 0.12f}, {0, 0, 0, 1}, true}};
 
 static MoTechBodyDesc body(void) {
     return (MoTechBodyDesc){.shape = MOTECH_SHAPE_BOX, .motion = MOTECH_MOTION_FREE, .size = {0.04f, 0.04f, 0.04f},
@@ -44,13 +47,24 @@ static void check_throws(void) {
     motech_rng_seed(&rng, 1, 1);
     GoreThrows throws;
     GoreBlow blow = {GORE_ALONG, {0, 0, 1}, {0, 0, 0}, 8};
-    Test_Check(Gore_Plan(&blow, BOXES, &whole, &rng, &throws) == MOTECH_OK && throws.count == GIB_PARTS, "five throws");
+    Test_Check(Gore_Plan(&blow, BOXES, &whole, &rng, &throws) == MOTECH_OK && throws.count == GIB_PARTS, "six throws");
     float mass = 0;
     for (size_t i = 0; i < throws.count; ++i) {
         mass += throws.list[i].body.mass;
         Test_Check(throws.list[i].impulse.z > 0, "a bullet throws every part its way");
     }
     Test_Check(fabsf(mass - 70) < 0.01f, "the parts share the mass of the fighter");
+    const MoTechGibThrow *left = &throws.list[GIB_LEFT_LEG], *right = &throws.list[GIB_RIGHT_LEG];
+    Test_Check(left->body.rotation.z == 0.6f && right->body.rotation.z == 0.0f, "a body starts with the turn of its box");
+    Test_Check(left->body.mass == right->body.mass, "two legs of one size weigh the same");
+
+    double apart = 0; /* over many throws, so the jitter falls out */
+    for (int i = 0; i < 400; ++i) {
+        Test_Check(Gore_Plan(&blow, BOXES, &whole, &rng, &throws) == MOTECH_OK, "a throw");
+        apart += (double)(throws.list[GIB_RIGHT_LEG].impulse.x / throws.list[GIB_RIGHT_LEG].body.mass);
+        apart -= (double)(throws.list[GIB_LEFT_LEG].impulse.x / throws.list[GIB_LEFT_LEG].body.mass);
+    }
+    Test_Check(apart / 400 > 0.3, "the legs fly away from each other");
 
     blow = (GoreBlow){GORE_BLAST, {0, 0, 0}, {-3, 1, 0}, 10};
     Test_Check(Gore_Plan(&blow, BOXES, &whole, &rng, &throws) == MOTECH_OK, "a blast");
@@ -61,7 +75,8 @@ static void check_throws(void) {
     blow = (GoreBlow){GORE_HEAD_FIRST, {0, 0, 1}, {0, 0, 0}, 8};
     Test_Check(Gore_Plan(&blow, BOXES, &whole, &rng, &throws) == MOTECH_OK, "the Bore");
     const float head = throws.list[GIB_HEAD].impulse.y / throws.list[GIB_HEAD].body.mass;
-    const float legs = fabsf(throws.list[GIB_LEGS].impulse.y) / throws.list[GIB_LEGS].body.mass;
+    const float legs = fmaxf(fabsf(throws.list[GIB_LEFT_LEG].impulse.y) / throws.list[GIB_LEFT_LEG].body.mass,
+                             fabsf(throws.list[GIB_RIGHT_LEG].impulse.y) / throws.list[GIB_RIGHT_LEG].body.mass);
     Test_Check(head > 8 && legs < 2, "the head bursts away and the rest drops");
 
     const MoTechRng before = rng;

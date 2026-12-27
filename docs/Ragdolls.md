@@ -1,7 +1,7 @@
 # Ragdolls
 
-A fighter that dies leaves a body of its own. The body starts in the death animation, flies as the killing hit threw it and
-lies where it lands. Its player comes back while the body stays.
+A fighter that dies leaves a body of its own. The body plays the start of the death animation, flies as the killing hit threw
+it and lies where it lands. Its player comes back while the body stays.
 
 ## Settings
 
@@ -25,6 +25,21 @@ character count from the pose it dies in, because its model has no rest pose.
 The boxes of a base character take the size the model is drawn at, so a grown fighter falls with larger ones. A side is at
 most 4 m long and the middle of a box at most 2 m from its joint. The physics starts no ragdoll much past that.
 
+## From the animation to the ragdoll
+
+The body is a ragdoll from the first frame, and its death animation drives it for one second. For the first 0.4 seconds the
+animation holds it whole: the joints follow the clip, and the root follows its height, its turn and its steps. Then the hold
+eases out on a cubic curve, so neither the place nor the speed jumps. The limb that was struck goes limp in half the time.
+
+A shove slides the held body, which brakes. A hit that lifts it faster than one metre in a second throws it clear at once. It
+tumbles freely while its limbs still follow the animation. A fighter that dies in the air falls from the first frame.
+
+## Parts of a split fighter
+
+`g_gibs` at HIGH or EXTREME splits a fighter into six parts: the torso with the hips, the head, two arms and two legs. The
+physics holds each part as a box, turned to where it is the smallest around the skin that is drawn. A shield or a flag that is
+in the model and not on the screen is in no box. So a part lies on the floor with its skin.
+
 ## What throws a body
 
 `code/fighter/fighter_force.c` holds one row for each effect a weapon fires, for a player and for a bot. A shot throws along
@@ -45,5 +60,7 @@ with `g_corpsefade` -1.
 ## Code
 
 - `code/fighter/fighter_doll.c`: the physics world, over the Physics contract and `motech_character_blend` of MoTech.
+- `code/fighter/ragdoll_handoff.c`: the curve and the velocities from an animation to a ragdoll. It knows MoTech types alone.
 - `code/fighter/fighter_force.c`: the push of each weapon.
+- `code/fighter/gib_split.c` and `code/fighter/gore.c`: the cut of a fighter into parts and the throw of each.
 - `code/game/src/FIGHTER/FIGHTER_FALLEN.c`: when a body starts, what throws it, how long it lies and how it is drawn.

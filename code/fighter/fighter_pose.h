@@ -42,9 +42,9 @@ int FighterPose_Plant(FighterPose *pose, const FighterStand *stand);
  * it. */
 const MoTechPose *FighterPose_Joints(const FighterPose *pose);
 const MoTechPose *FighterPose_Before(const FighterPose *pose);
-/* The death clip at a time, for the drive of the ragdoll: one rotation for each joint in the space
- * of its parent. */
-int FighterRig_Death(const FighterRig *rig, float seconds, MoTechQuat *turns, size_t joint_count);
+/* The death clip at a time, for the drive of the ragdoll: the place of each joint in the space of the
+ * model. */
+int FighterRig_Death(const FighterRig *rig, float seconds, MoTechPose *places, size_t joint_count);
 /* Column major skinning matrices from joint places: joint times inverse bind. Works on model and on
  * world places. */
 void FighterRig_Skin(const FighterRig *rig, const MoTechPose *joints, float (*out)[16]);

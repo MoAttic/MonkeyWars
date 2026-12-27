@@ -161,7 +161,12 @@ void Control_CommitControllerInputs(void) {
     }
 }
 
-/** Shift the trailing state-history slots down and clear the newest slot. */
+/** Hands the pad samples since the last game frame to the game frame and starts the next collection.
+ *
+ * The Nintendo 64 collects every press between two game frames but keeps the held buttons of the last sample only. A press
+ * let go before that sample is then pressed and not held, and a trigger, which reads the held buttons, misses it. A button
+ * pressed since the last game frame therefore counts as held in this one, and is let go in the next unless it is still
+ * down. */
 void Control_CommitProfileInput(void *controllerProfile) {
     ControllerProfile *o = controllerProfile;
     s8 t_c4;
@@ -188,7 +193,7 @@ void Control_CommitProfileInput(void *controllerProfile) {
     o->previousStickX = t_c4;
     o->previousStickY = t_c5;
     o->previousButtons = t_b0;
-    o->buttons = t_18;
+    o->buttons = (s32)((u32)t_18 | t_1c);
     o->pressedButtons = t_1c;
     o->history[0] = t_20;
     o->history[1] = t_24;

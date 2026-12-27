@@ -2,9 +2,9 @@
 # One compiler-cache rule for every preset, toolchain (linux, i686, mingw, NDK) and packaging script: any worktree or
 # build path is warm. The launcher is ccache whenever it is installed (RAGE_CCACHE=OFF opts out), and a caller's bare
 # "ccache" launcher gets the same settings. ccache does not hash the values of -ffile-prefix-map, but it does hash the
-# compile paths. So base_dir makes them relative, and source paths go through the <build>/.src link
-# (tools/build_env.c), which keeps the worktree name out of them. The maps name both forms /src/monkeywars in
-# __FILE__ and debug info. The settings travel in the launcher itself (ccache 4.8+ takes KEY=VALUE before the
+# compile paths. So source paths go through the <build>/.src link and build paths are relative (tools/build_env.c), which
+# keeps the worktree name out of the command for ccache and for any other launcher, and base_dir makes the rest relative.
+# The maps name both forms /src/monkeywars in __FILE__ and debug info. The settings travel in the launcher itself (ccache 4.8+ takes KEY=VALUE before the
 # compiler), above any CCACHE_* variable of the caller.
 # Included before project(): the launcher reaches every language and FetchContent dependency, the prefix maps every
 # directory (kept out of CMAKE_C_FLAGS, which the original-game unit command lines are derived from).
@@ -57,15 +57,16 @@ if(RAGE_CCACHE AND RAGE_CCACHE_PROGRAM AND NOT MSVC)
                 FORCE)
         endif()
     endforeach()
-    if(CMAKE_HOST_UNIX)
-        set(rage_source_view "${CMAKE_BINARY_DIR}/.src")
-        file(MAKE_DIRECTORY "${CMAKE_BINARY_DIR}")
-        file(CREATE_LINK "${CMAKE_SOURCE_DIR}" "${rage_source_view}" SYMBOLIC)
-        string(APPEND rage_launch_compile " --source-view \"${CMAKE_SOURCE_DIR}\" \"${CMAKE_BINARY_DIR}\"")
-        # ccache hands the compiler the relative name, a direct compile the absolute one.
-        set(RAGE_SOURCE_VIEW_MAPS "-ffile-prefix-map=${rage_source_view}=/src/monkeywars"
-            "-ffile-prefix-map=.src=/src/monkeywars")
-    endif()
+endif()
+# The source view serves every launcher, the caller's own too, and a compile with none.
+if(CMAKE_HOST_UNIX AND NOT MSVC)
+    set(rage_source_view "${CMAKE_BINARY_DIR}/.src")
+    file(MAKE_DIRECTORY "${CMAKE_BINARY_DIR}")
+    file(CREATE_LINK "${CMAKE_SOURCE_DIR}" "${rage_source_view}" SYMBOLIC)
+    string(APPEND rage_launch_compile " --source-view \"${CMAKE_SOURCE_DIR}\" \"${CMAKE_BINARY_DIR}\"")
+    # A compile in the build folder reads the relative name, any other the absolute one.
+    set(RAGE_SOURCE_VIEW_MAPS "-ffile-prefix-map=${rage_source_view}=/src/monkeywars"
+        "-ffile-prefix-map=.src=/src/monkeywars")
 endif()
 # Opting out of a configured tree drops the launcher an earlier configure stored. A caller's launcher stays.
 if(NOT RAGE_CCACHE)

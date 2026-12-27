@@ -46,7 +46,9 @@ if(UNIX AND NOT CMAKE_CROSSCOMPILING)
     target_compile_definitions(test_build_env PRIVATE _XOPEN_SOURCE=700)
     target_link_libraries(test_build_env PRIVATE rage_options)
     add_test(NAME build_env COMMAND test_build_env "${CMAKE_CURRENT_BINARY_DIR}/build_env-test")
-    set_tests_properties(build_env PROPERTIES LABELS unit)
+    # The launcher holds the arguments it named until the exec that the test fakes, so the leak check is off.
+    set_tests_properties(build_env PROPERTIES LABELS unit
+        ENVIRONMENT_MODIFICATION "ASAN_OPTIONS=path_list_append:detect_leaks=0")
     find_package(Threads REQUIRED)
     target_sources(test_deb_record PRIVATE code/qcommon/com_json.c)
     target_link_libraries(test_deb_record PRIVATE Threads::Threads m)

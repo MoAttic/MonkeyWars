@@ -48,7 +48,31 @@ int main(int argc, char **argv) {
     (void)tool_test_errors(build_env_main, 13, view, "said", &status);
     became((const char *const[]){"cc", "/s/b/.src/a.c", "-I/s/b/.src", "-I/s/b/.src/inc", "/s/b/g.c",
                                  "-I/s/b", "/sx/a.c", "/s", "-DA=/s/x"},
-           9, "source paths go through the link and build paths stay");
+           9, "away from the build folder, source paths go through the link and build paths stay");
+
+    /* The work folder is the build folder of a tree that holds it, as Ninja runs a compile. */
+    char here[1024];
+    char source[1024];
+    char header[1100];
+    char after[1100];
+    char unit[1100];
+    char made[1100];
+    char self[1100];
+    Test_Check(getcwd(here, sizeof here) != nullptr, "the build folder has a name");
+    Test_Check(snprintf(source, sizeof source, "%s", here) < (int)sizeof source, "room");
+    *strrchr(source, '/') = '\0';
+    Test_Check(snprintf(unit, sizeof unit, "%s/code/a.c", source) > 0 &&
+                   snprintf(header, sizeof header, "-I%s/code", source) > 0 &&
+                   snprintf(after, sizeof after, "-idirafter%s/dep/include", here) > 0 &&
+                   snprintf(made, sizeof made, "%s/generated/g.c", here) > 0 &&
+                   snprintf(self, sizeof self, "-I%s", here) > 0,
+               "the arguments fit");
+    char *inside[] = {(char *)"build_env", (char *)"--source-view", source, here, (char *)"cc",
+                      unit, header, after, made, self, (char *)"-isystem", source, nullptr};
+    (void)tool_test_errors(build_env_main, 12, inside, "said", &status);
+    became((const char *const[]){"cc", ".src/code/a.c", "-I.src/code", "-idirafterdep/include",
+                                 "generated/g.c", "-I.", "-isystem", source},
+           8, "in the build folder no argument names the worktree");
 
     char *none[] = {(char *)"build_env", (char *)"--source-view", (char *)"/s", (char *)"/b", nullptr};
     count = 0;

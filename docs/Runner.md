@@ -10,11 +10,21 @@ The runner is run by hand, with your own cartridge copy. No CTest entry plays th
 its scenarios are unit tests in `tests/runner_flows`.
 
 The run root keeps one read only copy of the packs. Each run links to it from its own folder under `runs/`, removed on
-a pass and kept on a failure. For one scenario (several at once: `run_parallel_scenarios.sh`):
+a pass and kept on a failure. The tool is `run_scenarios` (`ci/runner/run_scenarios.c`), which every test build
+holds. Its first argument is the checkout. For one scenario:
 
 ```sh
-sh ci/runner/run_scenario.sh --run-root /path/to/root --runner build/linux-x86_64-release/monkeywars_runner \
+build/linux-x86_64-release/run_scenarios . one --run-root /path/to/root \
+  --runner build/linux-x86_64-release/monkeywars_runner \
   --rom /path/to/rom.z64 --name 4p --timeout 120 -- --runner 4p-splitscreen-hopeless
+```
+
+Several at once, with a summary in `<work>/parallel-summary.json`:
+
+```sh
+build/linux-x86_64-release/run_scenarios . parallel --run-root /path/to/root \
+  --runner build/linux-x86_64-release/monkeywars_runner --rom /path/to/rom.z64 --work /path/to/work \
+  --scenarios menus 4p-splitscreen-hopeless
 ```
 
 Other commands:

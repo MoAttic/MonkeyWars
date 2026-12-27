@@ -57,7 +57,7 @@ readelf -h "$1" | grep -q "Class:[[:space:]]*ELF64" || { echo "linux-x86_64: ins
 rm -f -- "$out"/monkeywars_*_amd64.deb "$out"/MonkeyWars-*-linux-x86_64.run # an earlier run's packages
 cp "$package_dir"/monkeywars_*_amd64.deb "$1" "$out/"
 (cd "$out" && sha256sum monkeywars_*.deb "${1##*/}" > SHA256SUMS && cat SHA256SUMS)
-sh packaging/linux/test_deb_record.sh "$b/host-tools/app_record" "$out"/monkeywars_*_amd64.deb
+"$b/host-tools/deb_record" . "$out"/monkeywars_*_amd64.deb
 rm -rf -- "$out/unpacked"
 dpkg-deb -x "$out"/monkeywars_*_amd64.deb "$out/unpacked"
 "$b/host-tools/bundle_check" "$out/unpacked/usr/lib/games/monkeywars" --exe monkeywars

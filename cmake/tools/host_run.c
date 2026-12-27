@@ -47,13 +47,15 @@ bool Host_Wait(void) {
     return wait(&status) > 0;
 }
 
-long Host_Spawn(char *const arguments[], FILE *out) {
+long Host_Spawn(char *const arguments[], FILE *out, FILE *errors) {
     posix_spawn_file_actions_t actions;
     if (posix_spawn_file_actions_init(&actions))
         return -1;
     pid_t pid = 0;
-    const bool started = !posix_spawn_file_actions_adddup2(&actions, fileno(out), STDOUT_FILENO) &&
-                         !posix_spawnp(&pid, arguments[0], &actions, NULL, arguments, environ);
+    const bool started =
+        !posix_spawn_file_actions_adddup2(&actions, fileno(out), STDOUT_FILENO) &&
+        (!errors || !posix_spawn_file_actions_adddup2(&actions, fileno(errors), STDERR_FILENO)) &&
+        !posix_spawnp(&pid, arguments[0], &actions, NULL, arguments, environ);
     (void)posix_spawn_file_actions_destroy(&actions);
     return started ? (long)pid : -1;
 }
@@ -63,6 +65,16 @@ int Host_Reap(long process) {
     if (waitpid((pid_t)process, &status, 0) != (pid_t)process)
         return errno == EINTR ? -1 : 127;
     return WIFEXITED(status) ? WEXITSTATUS(status) : 128 + WTERMSIG(status);
+}
+
+long Host_ReapAny(int *status) {
+    int ended = 0;
+    pid_t pid = wait(&ended);
+    while (pid < 0 && errno == EINTR)
+        pid = wait(&ended);
+    if (pid > 0)
+        *status = WIFEXITED(ended) ? WEXITSTATUS(ended) : 128 + WTERMSIG(ended);
+    return (long)pid;
 }
 
 void Host_Stop(long process) {

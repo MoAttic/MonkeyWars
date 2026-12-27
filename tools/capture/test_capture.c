@@ -55,7 +55,8 @@ bool Host_Run(char *const arguments[], FILE *out, FILE *errors) {
     return playing != DENIED && playing != KEPT;
 }
 
-long Host_Spawn(char *const arguments[], FILE *out) {
+long Host_Spawn(char *const arguments[], FILE *out, FILE *errors) {
+    Test_Check(errors == nullptr, "the recorder keeps its error output");
     log_words(arguments);
     (void)fputs(playing == NOTHING ? "{\"Takes\":[{\"Status\":\"Unavailable\"}]}\n"
                                    : "{\"Takes\":[{\"Status\":\"Recorded\"}]}\n",

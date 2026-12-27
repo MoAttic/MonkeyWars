@@ -54,6 +54,23 @@ foreach(name progress_bar boot_bar noise_seed menu_fire present_fit prewarm_pace
     rage_engine_test(sys_test_${name} code/sys/tests/test_sys_${name}.c)
 endforeach()
 
+# The Android game launcher on the host: SDL events only, a stand-in engine entry and the NDK log of
+# packaging/android/tests/host. The launcher's SDL_GetBasePath takes a private name beside the static SDL.
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    find_package(Threads REQUIRED)
+    add_executable(sys_test_android_game packaging/android/tests/android_game_test.c code/sys/android/android_game.c
+        packaging/native/inst_paths.c packaging/native/inst_manifest.c)
+    target_include_directories(sys_test_android_game PRIVATE packaging/android/tests/host
+        "${PROJECT_SOURCE_DIR}" "${PROJECT_SOURCE_DIR}/code")
+    target_compile_definitions(sys_test_android_game PRIVATE _DEFAULT_SOURCE SDL_GetBasePath=AndroidTest_GetBasePath)
+    # The test checks with assert, in a release build too.
+    target_compile_options(sys_test_android_game PRIVATE -UNDEBUG)
+    target_link_libraries(sys_test_android_game PRIVATE motech_core shimmy ${RAGE_SDL_TARGET} Threads::Threads)
+    rw_warnings(sys_test_android_game)
+    add_test(NAME sys_test_android_game COMMAND sys_test_android_game "${CMAKE_CURRENT_BINARY_DIR}/android-game")
+    set_tests_properties(sys_test_android_game PROPERTIES LABELS unit TIMEOUT 10)
+endif()
+
 # Native draws through the GPU backend, read back from the frame. It needs a Vulkan device, so it
 # carries the image label and not the unit one. SDL's offscreen video driver gives it a window without a display.
 rage_engine_test(r_test_draw_gpu code/renderer/tests/test_draw_gpu.c LABELS image

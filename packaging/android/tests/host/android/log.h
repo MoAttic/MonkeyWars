@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* Desktop stand-in for the NDK's <android/log.h>: run_android_game.sh compiles the launcher on the host, where the
+/* Desktop stand-in for the NDK's <android/log.h>: the CTest sys_test_android_game builds the launcher on the host, where the
  * lines it sends to logcat go to stdout. */
 #ifndef ANDROID_TEST_HOST_LOG_H
 #define ANDROID_TEST_HOST_LOG_H

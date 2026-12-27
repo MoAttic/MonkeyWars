@@ -83,7 +83,7 @@ static int record(char *const arguments[]) {
     FILE *out = tmpfile();
     if (out == nullptr)
         return EXIT_FAILURE;
-    const long recorder = Host_Spawn(arguments, out);
+    const long recorder = Host_Spawn(arguments, out, nullptr);
     int status = recorder < 0 ? 127 : finished(recorder);
     const size_t length =
         fseek(out, 0, SEEK_SET) == 0 ? fread(answer, 1, sizeof answer - 1, out) : 0;

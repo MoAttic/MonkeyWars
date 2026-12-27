@@ -113,5 +113,3 @@ rage_test_layer(audit .
     motech_guard
     # Runs the scene rules over every tracked file under code/: a whole repository scanner.
     capture_scene_map)
-# The self test of the parallel runner script.
-rage_test_layer(audit tests/e2e/runner ci_runner_parallel)

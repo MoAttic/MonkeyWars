@@ -8,8 +8,13 @@ foreach(tool release_audit bundle_check)
     rage_host_tool(${tool_variable} ${tool} cmake/tools/${tool}.c "${CMAKE_CURRENT_LIST_DIR}/tools/host_run.c"
         DEPENDS "${CMAKE_CURRENT_LIST_DIR}/tools/host_run.h")
 endforeach()
-rage_host_tool(RAGE_APP_RECORD app_record cmake/tools/app_record.c
-    "-I${RAGE_PORT_DIR}" "-I${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}/code/qcommon/com_json.c" -pthread -lm)
+# The deb inspection of tools/ci/linux-*.sh and .abu/ci/depot. The package jobs run on Linux.
+if(CMAKE_HOST_SYSTEM_NAME STREQUAL "Linux")
+    rage_host_tool(RAGE_DEB_RECORD deb_record cmake/tools/deb_record.c "${CMAKE_CURRENT_LIST_DIR}/tools/host_run.c"
+        -D_XOPEN_SOURCE=700 "-I${RAGE_PORT_DIR}" "-I${PROJECT_SOURCE_DIR}/code"
+        "${PROJECT_SOURCE_DIR}/code/qcommon/com_json.c" -pthread -lm
+        DEPENDS "${CMAKE_CURRENT_LIST_DIR}/tools/host_run.h")
+endif()
 function(rage_install_release_audit component)
     set(rules "${CMAKE_CURRENT_SOURCE_DIR}/tools/ci/sdk-deny.txt")
     set(pe_map "")

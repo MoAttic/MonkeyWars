@@ -35,6 +35,5 @@ input details.
 
 Run the packager regressions with
 `sh packaging/android/tests/run_tests.sh`.
-`TMPDIR="$scratch" packaging/android/tests/run_android_game.sh` (SDL3 development
-files required) runs the real launcher against a stand in game entry. It proves a fresh
-install boots the engine, which then asks for a ROM.
+The CTest `sys_test_android_game` of a Linux build runs the real launcher against a stand in
+game entry. It proves a fresh install boots the engine, which then asks for a ROM.

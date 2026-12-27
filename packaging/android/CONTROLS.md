@@ -31,10 +31,10 @@ SDL's Android event loop blocks during pause and restores audio and the EGL
 context on resume. The shared game pacing loop still needs device verification
 for catch-up after a long pause.
 
-Focused launcher check on a host with SDL3 development files:
+Focused launcher check in a Linux build tree:
 
 ```
-TMPDIR=/tmp packaging/android/tests/run_android_game.sh
+ctest --test-dir build/linux-x86_64-release -R '^sys_test_android_game$'
 ```
 
 The game keeps its packs in `files/user/packs`. With none there it asks for a ROM on start.

@@ -9,7 +9,9 @@
 static jmp_buf g_testStop;
 static bool g_testStopArmed;
 
+/* NOLINTNEXTLINE(bugprone-reserved-identifier,cert-dcl37-c,cert-dcl51-cpp): the name is the linker's own */
 __attribute__((noreturn)) void __real_abort(void);
+/* NOLINTNEXTLINE(bugprone-reserved-identifier,cert-dcl37-c,cert-dcl51-cpp): the name is the linker's own */
 __attribute__((noreturn)) void __wrap_abort(void);
 __attribute__((noreturn)) void __wrap_abort(void) {
     if (g_testStopArmed) {

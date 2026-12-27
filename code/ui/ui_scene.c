@@ -586,7 +586,7 @@ void UI_SceneHush(int layer)
     if (layer < 0 || layer >= UI_LAYER_COUNT)
         return;
     pthread_mutex_lock(&g_lock);
-    g_layer[layer].pending &= ~(unsigned)(MWUI_EVENT_OPEN_SOUND | MWUI_EVENT_CLOSE_SOUND | MWUI_EVENT_MOVE_SOUND);
+    g_layer[layer].pending &= ~((unsigned)MWUI_EVENT_OPEN_SOUND | (unsigned)MWUI_EVENT_CLOSE_SOUND | (unsigned)MWUI_EVENT_MOVE_SOUND);
     pthread_mutex_unlock(&g_lock);
 }
 

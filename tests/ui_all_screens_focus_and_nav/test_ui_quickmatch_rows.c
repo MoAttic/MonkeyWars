@@ -34,7 +34,8 @@ const char *RomText(int id) {
     static char words[ROWS][16];
     static int next;
     char *out = words[next++ % ROWS];
-    (void)snprintf(out, sizeof words[0], "rom %d", id);
+    const int wrote = snprintf(out, sizeof words[0], "rom %d", id);
+    Test_Check(wrote > 0 && (size_t)wrote < sizeof words[0], "the words of a row fit");
     return out;
 }
 
@@ -69,7 +70,8 @@ static void rows_in_order(void) {
         const MwuiNode *row = &root->children[i];
         Test_Check(row->kind == MWUI_BUTTON && row->id == k_rows[i].id, "the rows stand in order");
         char expected[16];
-        (void)snprintf(expected, sizeof expected, "rom %d", k_rows[i].rom);
+        const int wrote = snprintf(expected, sizeof expected, "rom %d", k_rows[i].rom);
+        Test_Check(wrote > 0 && (size_t)wrote < sizeof expected, "the expected words fit");
         const char *words = s_page.text(s_page.state, row->text_key);
         Test_Check(words != nullptr &&
                        strcmp(words, k_rows[i].rom ? expected : k_rows[i].port) == 0,

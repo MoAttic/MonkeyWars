@@ -536,7 +536,7 @@ static const char *fixed_text(const char *key)
         {"pak.tab.1", ROM_TEXT_PLAYER_2, nullptr},
         {"pak.tab.2", ROM_TEXT_PLAYER_3, nullptr},
         {"pak.tab.3", ROM_TEXT_PLAYER_4, nullptr},
-        {"pak.back", ROM_TEXT_BACK, nullptr},
+        {"pak.back", ROM_TEXT_GO_BACK, nullptr},
         {"pak.continue", ROM_TEXT_CONTINUE, nullptr},
         {"pak.load", 0, "LOAD"},
         {"pak.create", 0, "CREATE"},

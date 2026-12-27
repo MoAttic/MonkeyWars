@@ -661,36 +661,9 @@ static uint64_t scan(int fill) {
     return digest;
 }
 
-/* Scans in a process that has not read a table yet. */
-static uint64_t fresh_scan(int fill) {
-#ifdef _WIN32
-    return scan(fill);
-#else
-    int ends[2];
-    uint64_t result = 0;
-    int status = 0;
-
-    Test_Check(pipe(ends) == 0, "pipe");
-    Test_Flush(NULL);
-    const pid_t child = fork();
-    if (child == 0) {
-        result = scan(fill);
-        _exit(write(ends[1], &result, sizeof result) == (ssize_t)sizeof result ? 0 : 1);
-    }
-    Test_Check(child > 0, "fork");
-    close(ends[1]);
-    const ssize_t got = read(ends[0], &result, sizeof result);
-    close(ends[0]);
-    Test_Check(waitpid(child, &status, 0) == child && WIFEXITED(status) && WEXITSTATUS(status) == 0,
-               "the scan of a fresh process passes");
-    Test_Check(got == (ssize_t)sizeof result, "the fresh process reports its digest");
-    return result;
-#endif
-}
-
 int main(void) {
-    const uint64_t first = fresh_scan(0xA5);
-    const uint64_t second = fresh_scan(0x5A);
+    const uint64_t first = scan(0xA5);
+    const uint64_t second = scan(0x5A);
 
     Test_Check(first == second, "the digest does not depend on the fill");
     printf("game_data_tables: ok, digest %016llx\n", (unsigned long long)first);

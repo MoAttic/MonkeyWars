@@ -78,6 +78,7 @@ if(UNIX AND NOT CMAKE_CROSSCOMPILING)
     rage_git_tool(gpu_check tools/ci ci_gpu_check)
     rage_git_tool(unit_duration_gate tools/ci ci_unit_duration_gate)
     rage_git_tool(format_check tools/ci ci_format_check)
+    rage_git_tool(requirements_check tools/ci ci_requirements)
     # The release and packaging tools of the workflows, and the capture commands run by hand.
     rage_git_tool(android_apk tools/ci ci_android_apk "${CMAKE_CURRENT_SOURCE_DIR}")
     rage_git_tool(android_signing tools/ci ci_android_signing)

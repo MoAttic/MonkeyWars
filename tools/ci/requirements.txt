@@ -1,7 +1,7 @@
 # Every package, tool, toolchain pin and source pin the builds need, one entry per line: role kind item.
 # kind is apt (a Debian 13 package), llvm (a tool or runtime of the pinned LLVM), toolchain (name=version),
 # dep (name=repository@commit), tool (a program a build machine must have) or module (a library it must have, by its
-# pkg-config name). A build is only worth starting on a machine that has every tool and module of its roles. tools/ci/requirements.sh prints them and tools/ci/test_requirements.sh checks them.
+# pkg-config name). A build is only worth starting on a machine that has every tool and module of its roles. tools/ci/requirements.sh prints them and tools/ci/requirements_check.c checks them.
 
 # The first step of a workflow job, before the checkout brings this file in. The workflows repeat these two names.
 bootstrap apt ca-certificates

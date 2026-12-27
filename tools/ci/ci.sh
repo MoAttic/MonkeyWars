@@ -24,7 +24,6 @@ else
     build=${CI_BUILD_DIR:-build/ci-x86_64}
 fi
 sh tools/ci/n64_gate.sh
-sh tools/ci/test_requirements.sh
 
 # CI_BASE overrides the base of the incremental clang-tidy decision when set; otherwise the oldest
 # commit under test names the base.
@@ -62,7 +61,7 @@ cmake --preset linux-x86_64-release -B "$build" -DRAGE_THIN_LTO=$lto -DRAGE_REQU
     -DRAGE_SMALL_DEBUG_INFO=ON -DCMAKE_EXPORT_COMPILE_COMMANDS=ON "$@"
 # The audits and gates of this script are C tools of this tree, built first.
 cmake --build "$build" --parallel "$JOBS" --target format_check layer_audit runtime_overlay_lint tidy_gate \
-    commit_msg unit_duration_gate
+    commit_msg unit_duration_gate requirements_check
 echo "ci: commit messages"
 tmp=$(mktemp)
 trap 'rm -f -- "$tmp"' EXIT
@@ -80,6 +79,7 @@ for sha in ${msg_commits:-$(git rev-parse HEAD)}; do
 done
 
 echo "ci: repository layout"
+"$build/requirements_check" .
 "$build/format_check" . --strict
 "$build/layer_audit" . compiler "$build"
 "$build/runtime_overlay_lint" .

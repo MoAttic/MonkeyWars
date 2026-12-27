@@ -54,6 +54,10 @@ file(READ "${shader_prologue}" shader_prologue_text)
 set(shader_light "${motech_SOURCE_DIR}/src/render/light_surface.glsl")
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${shader_light}")
 file(READ "${shader_light}" shader_light_text)
+# The linear fog is one text for both stages, which the unit test renderer_fog_depth builds as C.
+set(shader_fog "${shader_dir}/fog_depth.glsl")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${shader_fog}")
+file(READ "${shader_fog}" shader_fog_text)
 file(MAKE_DIRECTORY "${shader_gen}")
 
 # rage_shader(<symbol> <vert|frag> <body file> <define lines>): generated/<symbol>.h from the prologue, the defines and
@@ -64,6 +68,7 @@ function(rage_shader symbol stage body defines)
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${shader_dir}/${body}")
     file(READ "${shader_dir}/${body}" body_text)
     string(REPLACE "/* MOTECH_LIGHT_SURFACE */" "${shader_light_text}" body_text "${body_text}")
+    string(REPLACE "/* RW_FOG_DEPTH */" "${shader_fog_text}" body_text "${body_text}")
     file(WRITE "${joined}" "${shader_prologue_text}\n${defines}${body_text}")
     set(commands)
     set(tools)

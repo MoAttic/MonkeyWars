@@ -312,6 +312,31 @@ int main(int argc, char **argv) {
         free(pixels);
     }
 
+    /* Linear depth fog on a floor that runs from far behind the eye to near the far plane: clear underfoot, fogged far off. */
+    const float near_at = 16.0f, far_at = 3000.0f;
+    Quad floor_quad;
+    make_quad(&floor_quad, -4000.0f, -60.0f, 4000.0f, -60.0f, 0.0f, red);
+    for (int i = 0; i < 4; ++i)
+        floor_quad.vertices[i].position[2] = i < 2 ? -2900.0f : 3000.0f;
+    R_Draw floor_draw;
+    fill_draw(&floor_draw, &floor_quad, flat);
+    floor_draw.projection[10] = -(far_at + near_at) / (far_at - near_at);
+    floor_draw.projection[11] = -1.0f;
+    floor_draw.projection[14] = -2.0f * far_at * near_at / (far_at - near_at);
+    floor_draw.projection[15] = 0.0f;
+    floor_draw.fog = (R_FogState){.enabled = true, .mode = R_FOG_LINEAR_DEPTH, .color = {0, 0, 1, 1},
+                                  .near_plane = 0.97f, .far_plane = 1.0f};
+    const R_Draw *floor_one[1] = {&floor_draw};
+    snprintf(path, sizeof(path), "%s-fog-floor.ppm", argv[1]);
+    pixels = render(&build, floor_one, 1, R_TEXFILTER_HARDWARE, path, &w, &h);
+    if (pixels) {
+        expect_clip(pixels, w, h, 0.0f, -0.9f, 255, 0, 0, "the floor underfoot has no fog");
+        expect_clip(pixels, w, h, 0.7f, -0.5f, 255, 0, 0, "the floor a little ahead has no fog");
+        const unsigned char *away = pixels + ((size_t)(unsigned)(0.515f * (float)h) * w + w / 2) * 3u;
+        check(away[2] > 180 && away[0] < 75, "the far floor is in the fog");
+        free(pixels);
+    }
+
     /* Incremental upload: a texture registered after the first frames uploads alone, and the first texture, kept on the
      * GPU, still draws beside it in the same frame. */
     const uint8_t cyan[16] = {0, 255, 255, 255, 0, 255, 255, 255, 0, 255, 255, 255, 0, 255, 255, 255};

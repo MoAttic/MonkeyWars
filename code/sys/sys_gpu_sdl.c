@@ -1685,15 +1685,12 @@ static bool gpu_draw(const R_CommandList *commands) {
         const uint32_t lights_used = Sys_GpuLightsUsed(light_set, p_desc->weapon_pass);
         float camera_uniforms[40] = {0};
         memcpy(camera_uniforms, p_desc->projection.matrix, sizeof(p_desc->projection.matrix));
-        camera_uniforms[16] = p_desc->fog.near_plane;
-        camera_uniforms[17] = p_desc->fog.far_plane;
         camera_uniforms[18] = Sys_GpuCameraFog(p_desc);
         camera_uniforms[19] = p_desc->fog.enabled ? 1.0f : 0.0f;
         memcpy(camera_uniforms + 20, p_desc->model, sizeof(p_desc->model));
         camera_uniforms[36] = light_set ? 1.0f : 0.0f;
         camera_uniforms[37] = (float)normal_lo[p];
         camera_uniforms[38] = (float)normal_hi[p];
-        camera_uniforms[39] = light_set && p_desc->rig ? 1.0f : 0.0f;
         /* Pushed uniforms stay with the command buffer, so a new render pass keeps them. Bindings do not. */
         uint32_t camera_bits[40];
         _Static_assert(sizeof(camera_bits) == sizeof(camera_uniforms), "one word for each camera float");

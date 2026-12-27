@@ -60,7 +60,9 @@ shooter that body takes `R_SHOT_SELF_SHARE`, so a flash lights the room and neve
 ## Conventions
 
 - Matrices are column major. Depth is moved from GL clip to GPU clip in the pass.
-- Fog depth in linear mode is clip depth times one half plus one half. Vertex factor mode takes the vertex alpha.
+- Fog depth in linear mode is clip depth times one half plus one half, divided by clip w at each fragment and never at a
+  vertex, where the quotient is wrong behind the eye (`code/sys/shaders/fog_depth.glsl`). Vertex factor mode takes the
+  vertex alpha.
 - The fog level (`r_fog`, set with `R_FogSetLevel`) starts Off. Every pass takes its fog from `R_FogResolve`. Off draws no
   fog, On draws linear fog, and Volumetric draws exponential fog in view distance that thins with height. Volumetric is
   half full where the level's linear fog is half full. `R_FogResolve` never changes the fog colour or mix.

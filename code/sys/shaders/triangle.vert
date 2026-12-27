@@ -6,9 +6,9 @@ RW_VERTEX_IN(1) vec4 color;
 RW_VERTEX_IN(2) vec2 uv;
 RW_UNIFORM_BLOCK(1, 0) Camera {
     mat4 view_projection;
-    vec4 fog_params;
+    vec4 fog_params; /* z 1 for vertex factor fog and 2 for volumetric, w 1 for fog */
     mat4 model;      /* the matrix that writes the space the lights are in, for a lit pass */
-    vec4 light_info; /* x lit, y and z the low and high 16 bits of this pass's first normal, in floats, w rig */
+    vec4 light_info; /* x lit, y and z the low and high 16 bits of this pass's first normal, in floats */
 } camera;
 #if RW_SHADER_SPIRV
 /* Model space unit normals, three floats a vertex, for every lit pass of the frame back to back. A float array and
@@ -29,34 +29,24 @@ vec3 normal_of_vertex() {
 #endif
 RW_VARYING_OUT(0) vec4 vertex_color;
 RW_VARYING_OUT(1) vec2 vertex_uv;
-RW_VARYING_OUT(2) float vertex_depth;
+RW_VARYING_OUT(2) vec2 vertex_clip; /* clip z and w. The w of a perspective projection is the view distance. */
 RW_VARYING_OUT(3) float vertex_fog;
 RW_VARYING_OUT(4) vec3 vertex_world;
 RW_VARYING_OUT(5) vec3 vertex_normal;
+/* RW_FOG_DEPTH */
 void main() {
     vec4 clip = camera.view_projection * vec4(position, 1.0);
     gl_Position = RW_CLIP(clip);
     vertex_color = color;
     vertex_uv = uv;
-    float ndc_depth = clip.w != 0.0 ? clip.z / clip.w : clip.z;
-    vertex_depth = ndc_depth;
+    vertex_clip = fog_clip(clip);
     bool volumetric = camera.fog_params.w > 0.5 && camera.fog_params.z > 1.5;
-    if (volumetric) {
-        /* Volumetric fog: the view distance of the vertex, which is the clip w of a perspective projection. */
-        vertex_fog = max(clip.w, 0.0);
-    } else if (camera.fog_params.w > 0.5 && camera.fog_params.z > 0.5) {
+    if (camera.fog_params.w > 0.5 && camera.fog_params.z > 0.5 && !volumetric) {
         /* Vertex factor fog: the vertex alpha is the factor and the surface draws opaque. */
         vertex_fog = clamp(color.a, 0.0, 1.0);
         vertex_color.a = 1.0;
-    } else if (camera.fog_params.w > 0.5) {
-        float span = max(camera.fog_params.y - camera.fog_params.x, 1e-6);
-        vertex_fog = clamp((ndc_depth - camera.fog_params.x) / span, 0.0, 1.0);
     } else {
         vertex_fog = 0.0;
-    }
-    if (camera.light_info.w > 0.5) {
-        /* The level rig fogs by the view distance. */
-        vertex_fog = max(clip.w, 0.0);
     }
     if (camera.light_info.x > 0.5 || volumetric) {
         vec4 world = camera.model * vec4(position, 1.0);

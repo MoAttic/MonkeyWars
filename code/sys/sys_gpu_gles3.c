@@ -897,17 +897,14 @@ static bool draw_held(const R_CommandList *commands) {
             glVertexAttrib3f(3, 0.0f, 0.0f, 0.0f);
         }
         glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, index_buffer);
-        /* The camera block, in the layout of the shared vertex body: projection, fog parameters, model, light flags. The
+        /* The camera block, in the layout of the shared vertex body: projection, fog mode, model, light flags. The
          * normal offsets are the desktop device's, a GLES stream is already at the pass's first vertex. */
         float camera_uniforms[40] = {0};
         memcpy(camera_uniforms, p_desc->projection.matrix, sizeof(p_desc->projection.matrix));
-        camera_uniforms[16] = p_desc->fog.near_plane;
-        camera_uniforms[17] = p_desc->fog.far_plane;
         camera_uniforms[18] = Sys_GpuCameraFog(p_desc);
         camera_uniforms[19] = p_desc->fog.enabled ? 1.0f : 0.0f;
         memcpy(camera_uniforms + 20, p_desc->model, sizeof(p_desc->model));
         camera_uniforms[36] = light_set ? 1.0f : 0.0f;
-        camera_uniforms[39] = light_set && p_desc->rig ? 1.0f : 0.0f;
         glBindBuffer(GL_UNIFORM_BUFFER, camera_block);
         glBufferData(GL_UNIFORM_BUFFER, (GLsizeiptr)sizeof(camera_uniforms), camera_uniforms, GL_STREAM_DRAW);
         glBindBufferBase(GL_UNIFORM_BUFFER, 0, camera_block);

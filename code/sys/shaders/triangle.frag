@@ -21,7 +21,7 @@
 #define RW_HAS_FULL (RW_VARIANT == 0)
 RW_VARYING_IN(0) vec4 vertex_color;
 RW_VARYING_IN(1) vec2 vertex_uv;
-RW_VARYING_IN(2) float vertex_depth;
+RW_VARYING_IN(2) vec2 vertex_clip;
 RW_VARYING_IN(3) float vertex_fog;
 RW_VARYING_IN(4) vec3 vertex_world;
 RW_VARYING_IN(5) vec3 vertex_normal;
@@ -163,6 +163,7 @@ vec4 glyph_color() {
     return vec4(vertex_color.rgb * fg, out_a);
 }
 #endif
+/* RW_FOG_DEPTH */
 #if RW_HAS_LIGHTS
 /* MOTECH_LIGHT_SURFACE */
 int light_total() { return int(material.counts.y) * 65536 + int(material.counts.x); }
@@ -649,7 +650,7 @@ void main() {
             /* Volumetric: exponential in the view distance, thinner with height. parameters.z is the density per unit
              * of distance and parameters.w the falloff per unit of height. */
             float thickness = exp(-material.parameters.w * max(vertex_world.y, 0.0));
-            factor = clamp(1.0 - exp(-material.parameters.z * vertex_fog * thickness), 0.0, 1.0);
+            factor = clamp(1.0 - exp(-material.parameters.z * vertex_clip.y * thickness), 0.0, 1.0);
             /* The dynamic lights near the surface light the haze a little. */
             int lit = light_total();
             vec3 scatter = vec3(0.0);
@@ -674,9 +675,7 @@ void main() {
             factor = clamp(vertex_fog, 0.0, 1.0);
         } else {
             /* Mode 4 runs by the view distance, mode 1 by the depth. */
-            float along = material.fog_color.a > 3.5 ? vertex_fog : vertex_depth;
-            float span = max(material.parameters.w - material.parameters.z, 1e-6);
-            factor = clamp((along - material.parameters.z) / span, 0.0, 1.0);
+            factor = fog_linear(vertex_clip, material.parameters.z, material.parameters.w, material.fog_color.a > 3.5);
         }
         if (material.extra.x > 1.5)
             shaded.a *= 1.0 - factor;

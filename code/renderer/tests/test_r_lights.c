@@ -420,6 +420,7 @@ static int count_flag(const R_LightFrame *f, unsigned flag)
 static void test_lava_clusters_and_budget(void)
 {
     R_LightsReset();
+    R_LightsSetMode(R_LIGHT_MODE_DYNAMIC);
     R_LavaScanBegin(0x1001u);
     add_lava_pool(-1280.0f, -1280.0f, 40, 64.0f, -40.0f); /* 2560 x 2560, 3200 triangles */
     R_LavaScanEnd();
@@ -494,6 +495,7 @@ static void test_lava_selects_nearest_in_reach(void)
 static void test_lava_yields_to_combat(void)
 {
     R_LightsReset();
+    R_LightsSetMode(R_LIGHT_MODE_DYNAMIC);
     R_LavaScanBegin(0x3001u);
     add_lava_pool(-1280.0f, -1280.0f, 40, 64.0f, 0.0f);
     R_LavaScanEnd();
@@ -518,6 +520,7 @@ static void test_lava_yields_to_combat(void)
 
     /* With room to spare, the lava shines beside combat. */
     R_LightsReset();
+    R_LightsSetMode(R_LIGHT_MODE_DYNAMIC);
     R_LightsBeginFrame();
     R_LightsSetCamera((const float[3]){0.0f, 60.0f, 0.0f}, (const float[3]){0.0f, 0.0f, -1.0f});
     R_LavaEmit(0.0f, 60.0f, 0.0f, 0.0f);
@@ -533,6 +536,7 @@ static void test_lava_yields_to_combat(void)
 static void test_lava_off_in_one_to_one_mode(void)
 {
     R_LightsReset();
+    R_LightsSetMode(R_LIGHT_MODE_DYNAMIC);
     R_LavaScanBegin(0x4001u);
     add_lava_pool(0.0f, 0.0f, 8, 64.0f, 0.0f);
     R_LavaScanEnd();
@@ -551,6 +555,33 @@ static void test_lava_off_in_one_to_one_mode(void)
     R_LightsCommitFrame();
     R_LightsSnapshot(&snap);
     CHECK(count_flag(&snap, R_LIGHT_LAVA) > 0);
+    R_LavaReset();
+    R_LightsReset();
+}
+
+/* The lava glows under Dynamic level lighting with the prop switch on, and in no other mix of the two. A frame built
+ * under Dynamic loses it as soon as the mode changes. */
+static void test_lava_needs_dynamic_and_the_switch(void)
+{
+    R_LavaScanBegin(0x4002u);
+    add_lava_pool(0.0f, 0.0f, 8, 64.0f, 0.0f);
+    R_LavaScanEnd();
+    R_LightFrame snap;
+    for (unsigned bits = 0u; bits < 4u; ++bits) {
+        const int dynamic = (bits & 1u) != 0u, prop = (bits & 2u) != 0u;
+        R_LightsReset();
+        R_LightsSetMode(dynamic ? R_LIGHT_MODE_DYNAMIC : R_LIGHT_MODE_AUTHENTIC);
+        R_LightsSetPropLighting(prop);
+        CHECK(R_LightsPropsShine() == (dynamic && prop));
+        R_LightsBeginFrame();
+        CHECK((R_LavaEmit(200.0f, 60.0f, 200.0f, 1.0f) > 0) == (dynamic && prop));
+        R_LightsCommitFrame();
+        R_LightsSnapshot(&snap);
+        CHECK((count_flag(&snap, R_LIGHT_LAVA) > 0) == (dynamic && prop));
+    }
+    R_LightsSetMode(R_LIGHT_MODE_AUTHENTIC);
+    R_LightsSnapshot(&snap);
+    CHECK(snap.count == 0);
     R_LavaReset();
     R_LightsReset();
 }
@@ -731,6 +762,7 @@ int main(void)
     test_lava_selects_nearest_in_reach();
     test_lava_yields_to_combat();
     test_lava_off_in_one_to_one_mode();
+    test_lava_needs_dynamic_and_the_switch();
     test_lava_scan_once_per_level();
     test_lava_breathing_is_gentle();
     test_boost_scaling();

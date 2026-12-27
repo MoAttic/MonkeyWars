@@ -9,7 +9,7 @@
  * Each camera then takes the R_LAVA_MAX_LIGHTS clusters closest to it in one linear pass over the clusters
  * (R_LavaEmit). The cost does not grow with the player count beyond one pass per camera, and no pair of clusters
  * or players is ever compared. The lights are R_LIGHT_LAVA, which a full frame gives up first, so lava never takes a
- * slot from combat. They go through the dynamic light sidecar, so turning Dynamic Lighting off shows none. */
+ * slot from combat. They show only under Dynamic level lighting with the prop lights on (R_LightsPropsShine). */
 #ifndef R_LAVA_LIGHTS_H
 #define R_LAVA_LIGHTS_H
 

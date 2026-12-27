@@ -129,6 +129,7 @@ int main(void)
     memcpy(upright, identity, sizeof upright);
     Test_Check(R_ViewSet(0, identity, identity) == MOTECH_OK, "a view is set");
     R_LightsReset();
+    R_LightsSetMode(R_LIGHT_MODE_DYNAMIC);
     R_LightsBeginFrame();
     R_LightsAdd(0.0f, 0.0f, 10.0f, 100.0f, 1.0f, 0.2f, 0.1f, 1.0f, R_LIGHT_LAVA);
     R_LightsCommitFrame();

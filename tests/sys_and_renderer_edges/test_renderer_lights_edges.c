@@ -236,6 +236,7 @@ static void test_lava_broken_polygons(void) {
 
 static void test_lava_full_table_and_reuse(void) {
     R_LightsReset();
+    R_LightsSetMode(R_LIGHT_MODE_DYNAMIC);
     R_LavaScanBegin(UINT_MAX);
     for (int i = 0; i < R_LAVA_MAX_CLUSTERS * 2; ++i)
         add_floor((float)(i - R_LAVA_MAX_CLUSTERS) * R_LAVA_CELL, -10000.0f, 100.0f);

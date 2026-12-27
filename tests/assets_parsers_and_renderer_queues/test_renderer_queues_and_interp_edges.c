@@ -401,6 +401,7 @@ static void test_lava(void) {
 
     /* A frame full of muzzle flashes at the camera gives the lava no slot. */
     R_LightsReset();
+    R_LightsSetMode(R_LIGHT_MODE_DYNAMIC);
     R_LightsBeginFrame();
     const float eye[3] = {0.0f, 0.0f, 0.0f};
     const float forward[3] = {0.0f, 0.0f, 0.0f};

@@ -260,7 +260,7 @@ void R_LavaClusterLight(const R_LavaCluster *cluster, int index, float t, R_Lava
 int R_LavaEmit(float x, float y, float z, float t)
 {
     int picked[R_LAVA_MAX_LIGHTS];
-    if (g_count == 0 || !R_LightsPropLighting())
+    if (g_count == 0 || !R_LightsPropsShine())
         return 0;
     const int n = R_LavaSelect(x, y, z, picked);
     for (int i = 0; i < n; ++i) {

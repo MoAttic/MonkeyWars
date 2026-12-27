@@ -26,8 +26,8 @@ enum {
 /* Lights only the first person weapon viewmodel (the draws between the weapon markers), never the world, a
  * character or the player model holding the weapon. */
 #define R_LIGHT_VIEWMODEL (1u << 9u)
-/* A steady level glow (lava, r_lava_lights.h). It is the first light a full frame gives up, so it never
- * takes a slot from a combat light. */
+/* A steady level glow (lava, r_lava_lights.h). It shows only under Dynamic level lighting. It is the first light a
+ * full frame gives up, so it never takes a slot from a combat light. */
 #define R_LIGHT_LAVA (1u << 10u)
 /* A light by the spec (r_shots.h): its intensity is the light one metre away, its colour is linear and it has a size. */
 #define R_LIGHT_SPEC (1u << 11u)
@@ -77,7 +77,7 @@ enum {
 
 /* The level lighting setting (r_levelDynamicLighting). Authentic keeps the game's own baked lighting. Dynamic lights the
  * level by its rig (r_rig.h). The weapon and prop lights have their own switches and show in both, but
- * R_LIGHT_PROP shows in Dynamic alone. */
+ * R_LIGHT_PROP and R_LIGHT_LAVA show in Dynamic alone. */
 enum {
     R_LIGHT_MODE_AUTHENTIC,
     R_LIGHT_MODE_DYNAMIC
@@ -129,6 +129,8 @@ void R_LightsSetWeaponLighting(int on);
 int R_LightsWeaponLighting(void);
 void R_LightsSetPropLighting(int on);
 int R_LightsPropLighting(void);
+/* Non-zero when the lights and glows of level features show: Dynamic level lighting with the prop switch on. */
+int R_LightsPropsShine(void);
 
 /* A value outside its span clamps to the nearest end. */
 int R_LightsClampMode(int mode);

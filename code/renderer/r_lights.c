@@ -107,7 +107,7 @@ static int build_candidate(R_DynamicLight *cand,
 /* Called with g_lock held: whether the switch a light of these kinds follows is on. */
 static int switched_on_locked(unsigned flags)
 {
-    if ((flags & R_LIGHT_PROP) && g_mode != R_LIGHT_MODE_DYNAMIC)
+    if ((flags & (R_LIGHT_PROP | R_LIGHT_LAVA)) && g_mode != R_LIGHT_MODE_DYNAMIC)
         return 0;
     return (flags & R_LIGHT_WEAPON_KINDS) ? g_weapon_lighting : g_prop_lighting;
 }
@@ -192,6 +192,14 @@ int R_LightsPropLighting(void)
     const int on = g_prop_lighting;
     pthread_mutex_unlock(&g_lock);
     return on;
+}
+
+int R_LightsPropsShine(void)
+{
+    pthread_mutex_lock(&g_lock);
+    const int shine = g_prop_lighting && g_mode == R_LIGHT_MODE_DYNAMIC;
+    pthread_mutex_unlock(&g_lock);
+    return shine;
 }
 
 int R_LightsClampMode(int mode)

@@ -341,6 +341,7 @@ static void light_merging(void) {
 
 static void light_budget(void) {
     begin_lights();
+    R_LightsSetMode(R_LIGHT_MODE_DYNAMIC);
     add_light(0.0f, 40.0f, 3.0f, R_LIGHT_LAVA);
     for (int i = 1; i < R_MAX_DYNAMIC_LIGHTS; ++i)
         add_light((float)i * 100.0f, 40.0f, 2.0f, R_LIGHT_WORLD);

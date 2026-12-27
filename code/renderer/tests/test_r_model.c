@@ -1938,6 +1938,7 @@ static void test_mirrored_faces(void) {
     view_with(0, 0.0f, 0.0f);
     const R_ModelState s = plain_state(0);
     R_LightsReset();
+    R_LightsSetMode(R_LIGHT_MODE_DYNAMIC);
     R_LightsBeginFrame();
     R_LightsAdd(0.0f, 0.0f, 10.0f, 100.0f, 1.0f, 0.2f, 0.1f, 1.0f, R_LIGHT_LAVA);
     R_LightsCommitFrame();

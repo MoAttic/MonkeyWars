@@ -106,6 +106,7 @@ static uint64_t digest_pass(uint64_t hash, const R_Pass *pass) {
     MIX(pass->texture_filter);
     MIX(pass->lit);
     MIX(pass->weapon_pass);
+    MIX(pass->held);
     MIX(pass->model);
     const R_Mesh *mesh = &pass->mesh;
     MIX(mesh->vertex_count);

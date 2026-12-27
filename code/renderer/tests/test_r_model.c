@@ -1262,9 +1262,18 @@ static void test_lights(void) {
     R_ModelWeaponSet(true);
     Test_Check(R_ModelDraw(model, 1, bones, 2, &s) == MOTECH_OK, "a weapon draw with lights off");
     R_ModelWeaponSet(false);
+    R_ModelHeldSet(true);
+    Test_Check(R_ModelDraw(model, 0, bones, 2, &s) == MOTECH_OK, "a flash at the muzzle");
+    R_ModelHeldSet(false);
+    Test_Check(R_ModelDraw(model, 0, bones, 2, &s) == MOTECH_OK, "a world draw after it");
     frame_close(&packet);
     for (size_t i = 0; i < packet.list.pass_count; ++i)
         Test_Check(!packet.list.passes[i].lit, "no lights, no lit pass");
+    size_t held = 0;
+    for (size_t i = 0; i < packet.list.pass_count; ++i)
+        held += packet.list.passes[i].held;
+    Test_Check(held > 0 && !packet.list.passes[0].held && !packet.list.passes[packet.list.pass_count - 1].held,
+               "the weapon and its flash are held to the camera with no light on them, and the world is not");
     R_FramePacketFree(&packet);
 
     /* The weapon switch alone lights the weapon pass with no light in the frame, for its key light. */

@@ -240,7 +240,7 @@ static void test_calls_outside_and_bad_values(void) {
     for (size_t i = 0; i < sizeof wide_turns / sizeof wide_turns[0]; ++i)
         Test_Check(R_FrameLatch(wide_turns[i], 0.0) == MOTECH_ERR_UNSUPPORTED &&
                        R_FrameLatch(0.0, wide_turns[i]) == MOTECH_ERR_UNSUPPORTED,
-                   "a turn too wide for a shift is refused as such");
+                   "a turn too wide for the built frame is refused as such");
     Test_Check(R_FrameLatch(nextafter(1.5, 0.0), -nextafter(1.5, 0.0)) == MOTECH_OK, "a turn just under the limit");
     char error[8] = "";
     Test_Check(R_PluginSetSmp(true, error, sizeof error) == MOTECH_ERR_INVALID && error[0] != '\0' && !R_PluginSmp(),

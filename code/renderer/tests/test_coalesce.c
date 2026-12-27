@@ -114,6 +114,8 @@ static void test_lit_join(void) {
                "each vertex keeps its normal");
     b.weapon_pass = true;
     Test_Check(R_SubmitPass(&list, &b) && list.pass_count == 2, "the weapon pass stays apart");
+    b.held = true;
+    Test_Check(R_SubmitPass(&list, &b) && list.pass_count == 3, "a pass held to the camera stays apart");
     R_Free(&list);
 }
 

@@ -199,6 +199,13 @@ void R_ModelImagesForget(void);
 void R_ModelWeaponSet(bool weapon);
 
 /**
+ * Marks the following draws as things held to the camera, as an effect at the muzzle of the weapon in the hand. The late
+ * turn of a picture (R_FrameLatch) leaves them where they are on screen. The draws of the weapon itself are always held.
+ * @param held True to start, false to end.
+ */
+void R_ModelHeldSet(bool held);
+
+/**
  * Names whose body the following draws show, with what it holds. It takes only R_SHOT_SELF_SHARE of the lights that
  * R_LightsAddShot was given for the same shooter.
  * @param shooter Any number that stays with the shooter, or 0 to end.

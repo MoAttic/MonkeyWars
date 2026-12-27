@@ -27,6 +27,7 @@
 #include "sys/sys_engine.h"
 #include "sys/sys_perf.h"
 
+#include <float.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -664,32 +665,92 @@ int R_FrameLatch(double yaw, double pitch) {
     return MOTECH_OK;
 }
 
+/** A direction in the space of the vertices of a pass. */
+typedef struct Axis {
+    double x, y, z;
+} Axis;
+
+static double axis_dot(Axis a, Axis b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
+
+static Axis axis_cross(Axis a, Axis b) {
+    return (Axis){a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x};
+}
+
+static Axis axis_scale(Axis a, double by) { return (Axis){a.x * by, a.y * by, a.z * by}; }
+
 /**
- * Shifts a perspective pass by the late latch offset of the frame. The pass is the caller's copy: the recorded pass that a
- * replay keeps is never written.
+ * Turns a direction about an axis.
+ *
+ * @param v Direction.
+ * @param about Axis of unit length.
+ * @param angle Radians, right handed.
+ * @return The turned direction.
+ */
+static Axis axis_turn(Axis v, Axis about, double angle) {
+    const Axis across = axis_cross(about, v);
+    const double c = cos(angle), s = sin(angle), along = axis_dot(about, v) * (1.0 - c);
+    return (Axis){v.x * c + across.x * s + about.x * along, v.y * c + across.y * s + about.y * along,
+                  v.z * c + across.z * s + about.z * along};
+}
+
+/**
+ * Turns the camera of a perspective pass in place by the late latch offset of the frame. The pass is the caller's copy: the
+ * recorded pass that a replay keeps is never written.
  *
  * @param pass Copy of a recorded pass.
  */
 static void latch_pass(R_Pass *pass) {
+    static const Axis up = {0.0, 1.0, 0.0};
+    static const size_t clip[3] = {0, 1, 3}; /* the rows of clip x, y and w */
     float *m = pass->projection.matrix;
-    /* Row 3 gives the clip w. A perspective pass has depth in it. An orthographic pass, a 2D pass and the weapon, which
-     * rides the camera, hold the view as it was. */
-    const double w = sqrt((double)m[3] * m[3] + (double)m[7] * m[7] + (double)m[11] * m[11]);
-    if (!frame.latched || pass->weapon_pass || !pass->has_mesh || !(w > 0.0))
+    if (!frame.latched || pass->held || !pass->has_mesh)
         return;
-    /* The first two rows have the focal scale of the lens times the rigid view, so their length over the length of row 3
-     * is the scale in clip units for one unit of tangent, whatever scale the model carries. */
-    const double fx = sqrt((double)m[0] * m[0] + (double)m[4] * m[4] + (double)m[8] * m[8]) / w;
-    const double fy = sqrt((double)m[1] * m[1] + (double)m[5] * m[5] + (double)m[9] * m[9]) / w;
-    const float dx = (float)(-fx * tan(frame.latch_yaw));
-    const float dy = (float)(-fy * tan(frame.latch_pitch));
-    /* A w row next to zero makes the focal scale overflow: such a pass has no usable lens and stays as built. */
-    if (!isfinite(dx) || !isfinite(dy))
-        return;
-    for (size_t column = 0; column < 4; ++column) {
-        m[column * 4 + 0] += dx * m[column * 4 + 3];
-        m[column * 4 + 1] += dy * m[column * 4 + 3];
+    /* Clip x, y and w of a view through a lens are the distances of a point along three axes from the eye, each times a scale:
+     * across the screen, up the screen and into it. Clip w has no axis in an orthographic pass or a 2D pass, which hold the
+     * view as it was. */
+    Axis axis[3];
+    double scale[3];
+    for (size_t k = 0; k < 3; ++k) {
+        const Axis row = {m[clip[k]], m[4 + clip[k]], m[8 + clip[k]]};
+        scale[k] = sqrt(axis_dot(row, row));
+        if (!(scale[k] > 0.0))
+            return;
+        axis[k] = axis_scale(row, 1.0 / scale[k]);
     }
+    /* A lens that is sheared is no camera that can turn. */
+    static constexpr double SQUARE = 1e-2;
+    if (fabs(axis_dot(axis[0], axis[1])) > SQUARE || fabs(axis_dot(axis[0], axis[2])) > SQUARE ||
+        fabs(axis_dot(axis[1], axis[2])) > SQUARE)
+        return;
+    /* The game mirrors its picture, so the axis across the screen may point to the other hand. The view pitches about the level
+     * axis across it, whatever its roll. Straight up or down there is no level but the one of the screen. */
+    const double hand = axis_dot(axis_cross(axis[2], axis[1]), axis[0]) < 0.0 ? -1.0 : 1.0;
+    Axis level = axis_cross(axis[2], up);
+    const double tilt = sqrt(axis_dot(level, level));
+    const double side = axis_dot(level, axis[0]) * hand < 0.0 ? -1.0 : 1.0;
+    level = tilt > 1e-6 ? axis_scale(level, side / tilt) : axis_scale(axis[0], hand);
+    double shown[16];
+    for (size_t i = 0; i < 16; ++i)
+        shown[i] = m[i];
+    const double depth = m[2] * axis[2].x + m[6] * axis[2].y + m[10] * axis[2].z; /* clip z for one unit into the screen */
+    for (size_t k = 0; k < 3; ++k) {
+        const Axis turned = axis_turn(axis_turn(axis[k], level, frame.latch_pitch), up, -hand * frame.latch_yaw);
+        for (size_t column = 0; column < 4; ++column) {
+            const float *const entry = &m[column * 4];
+            double along = 0.0;
+            for (size_t j = 0; j < 3; ++j)
+                along += axis_dot(turned, axis[j]) * (double)entry[clip[j]] / scale[j];
+            shown[column * 4 + clip[k]] = scale[k] * along;
+            if (k == 2)
+                shown[column * 4 + 2] += depth * (along - (double)entry[3] / scale[2]);
+        }
+    }
+    /* A lens next to zero overflows: such a pass is no usable camera and stays as built. */
+    for (size_t i = 0; i < 16; ++i)
+        if (!(fabs(shown[i]) <= (double)FLT_MAX))
+            return;
+    for (size_t i = 0; i < 16; ++i)
+        m[i] = (float)shown[i];
 }
 
 bool R_FrameReplayable(void) {

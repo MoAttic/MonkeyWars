@@ -2,7 +2,7 @@
 /* Picture per render, the late latch camera offset and the authored cadence, swept over the shared test matrix rates. The
  * authored 30 Hz cadence comes from motech_interp_cadence_due and must hold at every tick rate and every render rate with
  * no cap on the renders and no speedup. Every render presents on the real renderer plugin over a fake platform, at r_smp 0
- * and again at r_smp 1, and the latch shifts the presented pass without touching the pass the frame keeps. No expected
+ * and again at r_smp 1, and the latch turns the presented pass without touching the pass the frame keeps. No expected
  * value comes from a table: each one is derived from the rate of the row. */
 #include "motech/interp.h"
 #include "renderer/r_plugin.h"
@@ -220,6 +220,27 @@ static bool same_matrix(const float *a, const float *b) {
 }
 
 /**
+ * Gives the matrix of the fixture lens for a camera at the origin with a heading and a pitch.
+ *
+ * @param yaw Turn to the right in radians.
+ * @param pitch Turn up in radians.
+ * @param out Receives the matrix, column major.
+ */
+static void lens_at(double yaw, double pitch, double out[16]) {
+    const double right[3] = {cos(yaw), 0.0, sin(yaw)};
+    const double up[3] = {-sin(yaw) * sin(pitch), cos(pitch), cos(yaw) * sin(pitch)};
+    const double ahead[3] = {sin(yaw) * cos(pitch), sin(pitch), -cos(yaw) * cos(pitch)};
+    for (size_t i = 0; i < 3; ++i) {
+        out[i * 4 + 0] = 1.2 * right[i];
+        out[i * 4 + 1] = 2.1 * up[i];
+        out[i * 4 + 2] = ahead[i];
+        out[i * 4 + 3] = ahead[i];
+    }
+    out[12] = out[13] = out[15] = 0.0;
+    out[14] = -0.1;
+}
+
+/**
  * Presents a known perspective pass, then replays it with and without a latch, and checks what the platform was given.
  *
  * @param api The renderer table.
@@ -245,10 +266,9 @@ static void check_latch(const MoTechRendererApi *api, double yaw, double pitch) 
                          .batches = &batch,
                          .batch_count = 1};
     /* a perspective matrix of a lens: column major, the clip w is minus the view depth, the focal scales are 1.2 and 2.1 */
-    const double fx = 1.2, fy = 2.1;
     memset(pass.projection.matrix, 0, sizeof pass.projection.matrix);
-    pass.projection.matrix[0] = (float)fx;
-    pass.projection.matrix[5] = (float)fy;
+    pass.projection.matrix[0] = 1.2f;
+    pass.projection.matrix[5] = 2.1f;
     pass.projection.matrix[10] = -1.0f;
     pass.projection.matrix[11] = -1.0f;
     pass.projection.matrix[14] = -0.1f;
@@ -265,18 +285,13 @@ static void check_latch(const MoTechRendererApi *api, double yaw, double pitch) 
     Test_Check(api->end_frame(api->self) == MOTECH_OK, "the latched frame presents");
     R_SmpDrain();
     Test_Check(atomic_load(&shown_set), "the platform drew the world pass");
-    /* the world pass moved by the lens scale times the tangent of the turn, in the clip x and y of every column */
-    const float dx = (float)(-fx * tan(yaw)), dy = (float)(-fy * tan(pitch));
-    float expected[16];
-    memcpy(expected, built, sizeof expected);
-    for (int column = 0; column < 4; ++column) {
-        expected[column * 4 + 0] += dx * built[column * 4 + 3];
-        expected[column * 4 + 1] += dy * built[column * 4 + 3];
-    }
+    /* the presented pass is the one of a camera that stands at the turn */
+    double expected[16];
+    lens_at(yaw, pitch, expected);
     for (int i = 0; i < 16; ++i)
-        Test_Check(fabsf(shown_matrix[i] - expected[i]) <= 1e-5f, "the presented pass holds the latched projection");
+        Test_Check(fabs((double)shown_matrix[i] - expected[i]) <= 1e-5, "the presented pass is the view at the turn");
 
-    /* a turn too wide for a shift, here the jump of a pointer from the middle of the screen, shows the view as built */
+    /* a turn too wide for the built frame, here the jump of a pointer from the middle of the screen, shows the view as built */
     Test_Check(R_FrameReplay(TARGET, TARGET) == MOTECH_OK && R_FrameLatch(yaw, pitch) == MOTECH_OK &&
                    R_FrameLatch(-2.234021, 1.047198) == MOTECH_ERR_UNSUPPORTED,
                "a wide turn is refused after a small one");
@@ -295,13 +310,17 @@ static void check_latch(const MoTechRendererApi *api, double yaw, double pitch) 
     Test_Check(R_FrameReplay(TARGET, TARGET) == MOTECH_OK && R_FrameLatch(-yaw, -pitch) == MOTECH_OK, "the replay latches its own turn");
     Test_Check(api->end_frame(api->self) == MOTECH_OK, "the second latched replay presents");
     R_SmpDrain();
-    for (int column = 0; column < 4; ++column) {
-        expected[column * 4 + 0] = built[column * 4 + 0] - dx * built[column * 4 + 3];
-        expected[column * 4 + 1] = built[column * 4 + 1] - dy * built[column * 4 + 3];
-    }
-    /* tan is odd, so the opposite turn is the opposite shift */
+    lens_at(-yaw, -pitch, expected);
     for (int i = 0; i < 16; ++i)
-        Test_Check(fabsf(shown_matrix[i] - expected[i]) <= 1e-5f, "a replay shifts by the turn it holds, not the one before");
+        Test_Check(fabs((double)shown_matrix[i] - expected[i]) <= 1e-5, "a replay turns by the turn it holds, not the one before");
+
+    /* a pass held to the camera stays where it is on screen, lit or not */
+    pass.held = true;
+    Test_Check(R_FrameBegin(TARGET, TARGET) == MOTECH_OK && R_FramePass(&pass) == MOTECH_OK &&
+                   R_FrameLatch(yaw, pitch) == MOTECH_OK && api->end_frame(api->self) == MOTECH_OK,
+               "a held pass presents under a turn");
+    R_SmpDrain();
+    Test_Check(same_matrix(shown_matrix, built), "a held pass does not turn");
 }
 
 /**

@@ -238,6 +238,7 @@ extern void Particle_DrawSprite(Shared_Particle *particle, GameplayCamera *view)
 struct RibbonWorld;
 extern void Fx_AddParticleRibbonSamples(struct RibbonWorld *effectWorld, Shared_Particle *particle, PackedMatrixWords *matrix);
 #include "renderer/r_lights.h"
+#include "renderer/r_model.h"
 #include "renderer/r_particle_lights.h"
 #include "PORT/PARTICLE_PASS.H"
 #include "particle/PARTICLE_BUILDMATRIX.H"
@@ -402,8 +403,11 @@ void Particle_DrawRenderListPass(EffectSystem *world, GameplayCamera *view, Part
                         }
                         node->flags |= 0x100000;
                     }
+                    /* A flash at the muzzle stays on the weapon in the hand while the view turns. */
+                    R_ModelHeldSet(particle_is_view_weapon_effect(node, view) != 0);
                     if (((EffectEntry *)(node->desc))->rangeModeFlag != 0) Particle_DrawModel(node, view);
                     else Particle_DrawSprite(node, view);
+                    R_ModelHeldSet(false);
                     if (!node->activeSwooshes || built) break;
                     skipAttached = ((EffectEntry *)(node->desc))->flags & 0x10000;
                 } else {

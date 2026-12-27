@@ -285,6 +285,7 @@ static Loaded *loaded;
 static size_t loaded_count, loaded_capacity;
 static uint64_t loaded_epoch; /* the registry epoch the handles of loaded belong to */
 static bool weapon_pass;
+static bool held_draws; /* see R_ModelHeldSet */
 static uint64_t shooter_drawn; /* see R_ModelShooter */
 static bool elevated_draws; /* see R_ModelElevated */
 static Chunk *chunks;
@@ -1090,6 +1091,7 @@ void R_ModelShutdown(void) {
     images = (R_ModelImageSource){0};
     loaded_drop();
     weapon_pass = false;
+    held_draws = false;
     shooter_drawn = 0;
     frame_lights.ready = false;
     free(bodies);
@@ -1134,6 +1136,12 @@ void R_ModelShooter(uint64_t shooter) {
 void R_ModelWeaponSet(bool weapon) {
     pthread_mutex_lock(&lock);
     weapon_pass = weapon;
+    pthread_mutex_unlock(&lock);
+}
+
+void R_ModelHeldSet(bool held) {
+    pthread_mutex_lock(&lock);
+    held_draws = held;
     pthread_mutex_unlock(&lock);
 }
 
@@ -2474,6 +2482,7 @@ static int submit(const DrawArgs *args) {
     pass.overlay = s->overlay;
     pass.ui = s->overlay || s->preview;
     pass.moves = args->moves;
+    pass.held = weapon_pass || held_draws;
     pass.mesh = (R_Mesh){.vertices = args->vertices,
                          .vertex_count = args->vertex_count,
                          .indices = args->indices,

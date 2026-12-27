@@ -292,6 +292,8 @@ typedef struct R_Pass {
      * before the lights see them. weapon_pass shades the first person weapon by all the lights, with its own highlight. */
     bool lit;
     bool weapon_pass;
+    /* A pass of something held to the camera, lit or not: the late turn of a picture leaves it where it is on screen. */
+    bool held;
     /* A lit pass of a body that moves, which takes the level's rim light on its outline. */
     bool body;
     /* A pass of the level's world under the light set's rig. Only a lit pass may set it. */

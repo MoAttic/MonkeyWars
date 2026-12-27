@@ -9,9 +9,18 @@
 #include <string.h>
 #include <unistd.h>
 
+#include <SDL3/SDL_atomic.h>
 #include <SDL3/SDL_timer.h>
 
 enum { CAPTURE_MAX = 65536, LONG_VALUE = 10000 };
+
+/* The watchdog's clock, stepped by the test. Linked with --wrap=SDL_GetTicks. */
+static SDL_AtomicInt fake_ticks = {1000};
+
+Uint64 __wrap_SDL_GetTicks(void);
+Uint64 __wrap_SDL_GetTicks(void) {
+    return (Uint64)SDL_GetAtomicInt(&fake_ticks);
+}
 
 static void add(MoTechCvarRegistry *vars, const char *name, const char *value) {
     Test_Check(motech_cvar_register(vars, name, value, MOTECH_CVAR_ARCHIVE) != NULL, name);
@@ -87,7 +96,7 @@ static void refusals_and_watchdog(void) {
     Sys_CrashWatchHangs(UINT_MAX, NULL);
     Sys_CrashProgress();
     Sys_CrashFrame();
-    SDL_Delay(2);
+    (void)SDL_AddAtomicInt(&fake_ticks, 2);
     Sys_CrashProgress();
     Sys_CrashFrame();
     Sys_CrashWatchHangs(0, NULL);

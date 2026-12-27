@@ -29,6 +29,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
         add_test(NAME sys_test_${module} COMMAND sys_test_${module})
         set_tests_properties(sys_test_${module} PROPERTIES TIMEOUT 10)
     endforeach()
+    target_link_options(sys_test_crash PRIVATE "LINKER:--wrap=SDL_GetTicks")
 endif()
 
 # The loading bar's held font, the platform lifecycle, the engine binding and the live seam's bounds.

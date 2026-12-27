@@ -10,6 +10,7 @@
 #include "../test_text.h"
 #include "game/include/PORT/MENU_SEAM.H"
 #include "test_check.h"
+#include "test_matrix.h"
 #include "ui/screens/pak_boot.h"
 #include "ui/screens/pak_pages.h"
 #include "ui/screens/results_screens.h"

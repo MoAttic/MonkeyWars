@@ -33,12 +33,12 @@
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/WORLD.H"
 #include "game/src/FRONTEND/RESULTS/RESULTS_ACTION.h"
+#endif
 
 /* The length of one built frame of the game, thirty a second. */
 #define SWEEP_FRAME (1.0 / 30.0)
 /* The built frame on which a sweep's screen changes: its darkening and its half second of black. */
 #define SWEEP_STEPS(sweep) ((int)lround(menu_sweep_seconds(sweep) * 30.0))
-#endif
 
 enum { MAX_DEFS = 16 };
 

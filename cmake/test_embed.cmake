@@ -8,6 +8,8 @@ function(embed name text expected)
     file(WRITE "${WORK}/${name}" "${text}")
     execute_process(COMMAND "${CMAKE_COMMAND}" "-DINPUT=${WORK}/${name}" "-DOUTPUT=${WORK}/${name}.h" -DSYMBOL=blob
         -P "${CMAKE_CURRENT_LIST_DIR}/embed.cmake" RESULT_VARIABLE status ERROR_VARIABLE detail)
+    # CMake wraps an error message where the path length puts it, so match the words and not the lines.
+    string(REGEX REPLACE "[ \n]+" " " detail "${detail}")
     if(expected STREQUAL "taken")
         if(NOT status EQUAL 0 OR NOT EXISTS "${WORK}/${name}.h")
             message(FATAL_ERROR "embed refused ${name}: ${detail}")
@@ -29,6 +31,7 @@ execute_process(COMMAND sh -c "printf 'DXBC' >\"$1\" && head -c 16 /dev/zero >>\
     COMMAND_ERROR_IS_FATAL ANY)
 execute_process(COMMAND "${CMAKE_COMMAND}" "-DINPUT=${WORK}/unsigned.dxil" "-DOUTPUT=${WORK}/unsigned.h" -DSYMBOL=blob
     -P "${CMAKE_CURRENT_LIST_DIR}/embed.cmake" RESULT_VARIABLE status ERROR_VARIABLE detail)
+string(REGEX REPLACE "[ \n]+" " " detail "${detail}")
 if(status EQUAL 0 OR NOT detail MATCHES "unsigned DXIL")
     message(FATAL_ERROR "embed took unsigned DXIL: ${status} ${detail}")
 endif()

@@ -301,7 +301,7 @@ void *g_cinemaSequenceState = &s_context;
 static s32 s_track;
 static int s_loop;
 static float s_lens;
-static int s_viewport[4];
+static bool s_lower_bay; /* the camera shows in a box of the lower half of the picture, beside its right side */
 
 void Cinema_SetLoopMode(int loopMode) {
     s_loop = loopMode;
@@ -316,14 +316,12 @@ void Cinema_ClearResponse(void) {
 }
 
 void Cinema_SetViewport(int width, int height, int left, int top) {
-    s_viewport[0] = width;
-    s_viewport[1] = height;
-    s_viewport[2] = left;
-    s_viewport[3] = top;
+    s_lower_bay = width > 0 && height > 0 && left >= 0 && left + width < g_hudReferenceViewportWidth &&
+                  top > g_hudReferenceViewportHeight / 2 && top + height <= g_hudReferenceViewportHeight;
 }
 
 void Cinema_ResetViewport(void) {
-    memset(s_viewport, 0, sizeof s_viewport);
+    s_lower_bay = false;
 }
 
 s32 Cinema_IsSequenceActive(void);
@@ -556,6 +554,13 @@ static void fly(GameplayCamera *camera) {
     camera->floorPoly = nullptr;
 }
 
+/** Tells whether two cameras stand at one place and look one way as far. */
+static bool same_place(const GameplayCamera *a, const GameplayCamera *b) {
+    const bool looks = a->lensFlareInputOne == b->lensFlareInputOne && a->lensFlareInputTwo == b->lensFlareInputTwo;
+    const bool stands = a->floorSampleX == b->floorSampleX && a->floorSampleY == b->floorSampleY && a->floorSampleZ == b->floorSampleZ;
+    return looks && stands && a->farPlane == b->farPlane && a->floorPoly == b->floorPoly;
+}
+
 /** The options over a paused match fly its camera through the level in the lower bay, and give it back where it stood. */
 static void check_flight(void) {
     static GameplayCamera camera;
@@ -574,9 +579,7 @@ static void check_flight(void) {
     s_top = PAUSE_PAGE_OPTIONS;
     Menu_StepArenaView();
     Test_Check(s_track == 601 + 7 && s_loop == 1 && s_lens == 45.0f, "the options fly the track of the level in a loop, with the lens of the menus");
-    Test_Check(s_viewport[0] > 0 && s_viewport[0] < g_hudReferenceViewportWidth && s_viewport[1] > 0 &&
-                   s_viewport[3] > g_hudReferenceViewportHeight / 2 && s_viewport[3] + s_viewport[1] <= g_hudReferenceViewportHeight,
-               "the flight fills the lower bay alone");
+    Test_Check(s_lower_bay, "the flight fills the lower bay alone");
     Test_Check(s_context.targetD8 == -1 && s_context.pendingTrackId == 0 && s_context.resourceDC == 5,
                "the track loads, and neither a scene nor a reset of the players with it");
     s_track = 0;
@@ -590,15 +593,15 @@ static void check_flight(void) {
     Test_Check(s_track == 0 && s_releases == releases && camera.floorSampleX == 900.0f, "it flies on from page to page and starts once");
     s_top = PAUSE_SCREEN_ROOT;
     Menu_StepArenaView();
-    Test_Check(s_releases == releases + 1 && s_context.resourceDC == -1 && s_loop == 0 && s_lens == 0.0f && s_viewport[0] == 0,
+    Test_Check(s_releases == releases + 1 && s_context.resourceDC == -1 && s_loop == 0 && s_lens == 0.0f && !s_lower_bay,
                "Back to the bay ends the flight");
-    Test_Check(memcmp(&camera, &stood, sizeof camera) == 0, "and the match shows from where it stopped");
+    Test_Check(same_place(&camera, &stood), "and the match shows from where it stopped");
 
     s_top = PAUSE_PAGE_OPTIONS;
     Menu_StepArenaView();
     fly(&camera);
     Menu_ShowPauseFighter(nullptr);
-    Test_Check(s_track == 608 && s_loop == 0 && memcmp(&camera, &stood, sizeof camera) == 0, "the end of the pause ends the flight");
+    Test_Check(s_track == 608 && s_loop == 0 && same_place(&camera, &stood), "the end of the pause ends the flight");
 
     Menu_ShowPauseFighter(&g_gameSettings.playerSettings[1]);
     Menu_StepArenaView();

@@ -11,6 +11,7 @@
 #include "in_ranges.h"
 #include "in_runner.h"
 #include "in_sdl.h"
+#include "qcommon/com_format.h"
 
 #define SEAT_NAME_BYTES 40
 #define MIGRATED_CVAR "in_seatTuneMigrated"
@@ -28,7 +29,6 @@ static const struct {
     [IN_TUNE_MOUSE_ACCEL] = {"in_mouseAccel", 0, 0, IN_RANGE_SWITCH_MAX},
     [IN_TUNE_MOUSE_ACCEL_STRENGTH] = {"in_mouseAccelStrength", IN_MOUSE_ACCEL_STRENGTH_DEFAULT, 0, IN_RANGE_PERCENT_MAX},
     [IN_TUNE_MOUSE_SMOOTHING] = {"in_mouseSmoothing", 0, 0, IN_RANGE_PERCENT_MAX},
-    [IN_TUNE_WALK_MODE] = {"in_walkMode", IN_WALK_HOLD, 0, IN_RANGE_SWITCH_MAX},
     [IN_TUNE_WALK_SPEED] = {"in_walkSpeed", 50, IN_RANGE_WALK_SPEED_MIN, IN_RANGE_WALK_SPEED_MAX},
     [IN_TUNE_WHEEL_KEY] = {"in_wheelKey", IN_WHEEL_KEY_HOLD, 0, IN_WHEEL_KEY_MAX},
     [IN_TUNE_WHEEL_PICK] = {"in_wheelPick", IN_WHEEL_PICK_MOUSE, 0, IN_RANGE_SWITCH_MAX},
@@ -94,8 +94,9 @@ static int cell_seat(int seat, int row)
 static int register_row(MoTechCvarRegistry *registry, int slot, int row, const char *name)
 {
     char initial[16];
-    (void)snprintf(initial, sizeof initial, "%d", rows[row].initial);
-    cvars[slot][row] = motech_cvar_register(registry, name, initial, MOTECH_CVAR_ARCHIVE);
+    cvars[slot][row] = Com_Format(initial, sizeof initial, "%d", rows[row].initial)
+                           ? motech_cvar_register(registry, name, initial, MOTECH_CVAR_ARCHIVE)
+                           : nullptr;
     if (!cvars[slot][row]) {
         IN_Log(MOTECH_LOG_ERROR, "the cvar %s is refused", name);
         return MOTECH_ERR_CONTRACT;
@@ -117,8 +118,9 @@ int IN_TuneRegister(MoTechCvarRegistry *registry)
             return MOTECH_ERR_CONTRACT;
     for (int row = IN_TUNE_LOOK_SENSITIVITY; row < IN_TUNE_COUNT; ++row) {
         for (int seat = 0; seat < IN_TUNE_SEATS; ++seat) {
-            (void)snprintf(seat_names[seat][row], SEAT_NAME_BYTES, "in_pad%d%c%s", seat + 1, toupper((unsigned char)rows[row].name[3]),
-                     rows[row].name + 4);
+            if (!Com_Format(seat_names[seat][row], SEAT_NAME_BYTES, "in_pad%d%c%s", seat + 1,
+                            toupper((unsigned char)rows[row].name[3]), rows[row].name + 4))
+                return MOTECH_ERR_CONTRACT;
             if (register_row(registry, seat, row, seat_names[seat][row]) != MOTECH_OK)
                 return MOTECH_ERR_CONTRACT;
         }
@@ -184,7 +186,9 @@ int IN_TuneGet(int seat, int row)
  */
 bool IN_TuneRange(int row, int *minimum, int *maximum)
 {
-    if (row < 0 || row >= IN_TUNE_COUNT || !minimum || !maximum)
+    if (row < 0 || row >= IN_TUNE_COUNT)
+        return false;
+    if (!minimum || !maximum)
         return false;
     *minimum = rows[row].minimum;
     *maximum = rows[row].maximum;
@@ -239,7 +243,6 @@ IN_PadTuning IN_TunePad(int seat)
 IN_KeyboardTuning IN_TuneKeyboard(void)
 {
     return (IN_KeyboardTuning){
-        .walk_mode = IN_TuneGet(0, IN_TUNE_WALK_MODE),
         .walk_speed = IN_TuneGet(0, IN_TUNE_WALK_SPEED),
         .wheel_key = IN_TuneGet(0, IN_TUNE_WHEEL_KEY),
         .wheel_pick = IN_TuneGet(0, IN_TUNE_WHEEL_PICK),

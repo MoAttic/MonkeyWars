@@ -13,12 +13,15 @@
 #include "test_check.h"
 #include "test_matrix.h"
 
+#include <math.h>
 #include <string.h>
 
 #include "audio/s_events.h"
 #include "game/include/PORT/MENU_SEAM.H"
+#include "ui/mwui_theme.h"
 #include "ui/screens/options_rows.h"
 #include "ui/ui_screen.h"
+#include "qcommon/com_format.h"
 
 static int s_registered, s_opened, s_closed, s_refreshed, s_cues, s_fades, s_tracks;
 static UI_ScreenDef s_defs[16];
@@ -273,22 +276,22 @@ static void check_display(MoTechCvarRegistry *cvars) {
     for (size_t i = 0; i < TEST_MATRIX_RATE_COUNT; ++i) {
         char cap[16], want[32];
         const unsigned hz = test_matrix_rates[i].hz;
-        (void)snprintf(cap, sizeof cap, "%u", hz);
-        (void)snprintf(want, sizeof want, hz == 30 ? "%u FPS (N64)" : "%u FPS", hz);
+        Test_Check(Com_Format(cap, sizeof cap, "%u", hz), "the text fits");
+        Test_Check(Com_Format(want, sizeof want, "%u FPS%s", hz, hz == 30 ? " (N64)" : ""), "the text fits");
         Test_Check(motech_cvar_set(cvars, SYS_CVAR_FPS_CAP, cap) == MOTECH_OK, "a matrix rate sets");
         reads(limit, want);
     }
 
     /* Every size of the matrix reads on the row. A side past the window limit is refused and changes nothing. */
-    (void)snprintf(past, sizeof past, "%d", WINDOW_SIDE_MAX + 1);
+    Test_Check(Com_Format(past, sizeof past, "%d", WINDOW_SIDE_MAX + 1), "the text fits");
     Test_Check(motech_cvar_set(cvars, SYS_CVAR_WINDOW_WIDTH, past) != MOTECH_OK, "a side too long is refused");
     for (size_t i = 0; i < TEST_MATRIX_SIZE_COUNT; ++i) {
         char width[16], height[16];
         const TestMatrixSize *entry = &test_matrix_sizes[i];
-        (void)snprintf(width, sizeof width, "%u", entry->width);
-        (void)snprintf(height, sizeof height, "%u", entry->height);
+        Test_Check(Com_Format(width, sizeof width, "%u", entry->width), "the text fits");
+        Test_Check(Com_Format(height, sizeof height, "%u", entry->height), "the text fits");
         char want[32];
-        (void)snprintf(want, sizeof want, "%sX%s", width, height);
+        Test_Check(Com_Format(want, sizeof want, "%sX%s", width, height), "the text fits");
         Test_Check(motech_cvar_set(cvars, SYS_CVAR_WINDOW_WIDTH, width) == MOTECH_OK &&
                        motech_cvar_set(cvars, SYS_CVAR_WINDOW_HEIGHT, height) == MOTECH_OK,
                    "a matrix size sets");
@@ -308,7 +311,7 @@ enum { PICTURE_CVARS = sizeof k_picture_cvars / sizeof k_picture_cvars[0] };
  */
 static void picture_read(const MoTechCvarRegistry *cvars, char out[PICTURE_CVARS][16]) {
     for (int i = 0; i < PICTURE_CVARS; ++i)
-        (void)snprintf(out[i], sizeof out[i], "%s", motech_cvar_find(cvars, k_picture_cvars[i])->string);
+        Test_Check(Com_Format(out[i], sizeof out[i], "%s", motech_cvar_find(cvars, k_picture_cvars[i])->string), "the text fits");
 }
 
 /**
@@ -382,7 +385,7 @@ static void check_picture(MoTechCvarRegistry *cvars) {
                {"r_renderScaleSmooth", "2"}, {"r_textureFilter", "3"}};
     for (size_t i = 0; i < sizeof bad / sizeof bad[0]; ++i) {
         char before[16];
-        (void)snprintf(before, sizeof before, "%s", motech_cvar_find(cvars, bad[i].cvar)->string);
+        Test_Check(Com_Format(before, sizeof before, "%s", motech_cvar_find(cvars, bad[i].cvar)->string), "the text fits");
         Test_Check(motech_cvar_set(cvars, bad[i].cvar, bad[i].value) != MOTECH_OK, "a bad value is refused");
         holds(cvars, bad[i].cvar, before);
     }
@@ -480,7 +483,7 @@ static void check_lighting(MoTechCvarRegistry *cvars) {
 }
 
 /**
- * RESET ALL TO N64 asks first, resets the controls and writes the original console over every page.
+ * RESET TO N64 EXPERIENCE asks first, resets the controls and writes the original console over every page.
  * @param cvars Registry.
  */
 static void check_n64_reset(MoTechCvarRegistry *cvars) {
@@ -492,15 +495,12 @@ static void check_n64_reset(MoTechCvarRegistry *cvars) {
                 {"r_textureFilter", "0"}, {"r_renderScaleSmooth", "1"}, {MOTECH_CVAR_S_VOLUME, "0.8"},
                 {MOTECH_CVAR_S_SPATIAL, "1"}, {MOTECH_CVAR_S_MUTEUNFOCUSED, "1"}, {"g_bloodColor", "0"},
                 {"g_twoPlayerLayout", "0"}, {"g_threePlayerLayout", "1"}, {"g_ragdoll", "0"}, {"g_gibs", "1"},
-                {"g_corpsefade", "0"}, {"g_footik", "0"}, {"g_fragTagBug", "1"}, {"g_flyoverRun", "1"},
+                {"g_corpsefade", "0"}, {"g_fragTagBug", "1"}, {"g_flyoverRun", "1"},
                 {"g_censoredModels", "0"}};
     int id = 0, focus = 0;
-    Test_Check(!row_named(20001, "RESET ALL TO N64", &id), "the root has no reset");
-    row_named(20005, "N64 OPTIONS", &id);
-    Test_Check(G_MenuOptionsAction(20005, &(MwuiAction){MWUI_ACT_ACTIVATE, id, 0, 0, 0}) == MOTECH_OK && s_opened == OPT_PAGE_N64,
-               "game opens the N64 options");
-    row_named(OPT_PAGE_N64, "RESET ALL TO N64", &id);
-    Test_Check(G_MenuOptionsAction(OPT_PAGE_N64, &(MwuiAction){MWUI_ACT_ACTIVATE, id, 0, 0, 0}) == MOTECH_OK &&
+    Test_Check(!row_named(20001, "RESET TO N64 EXPERIENCE", &id), "the root has no reset");
+    row_named(20005, "RESET TO N64 EXPERIENCE", &id);
+    Test_Check(G_MenuOptionsAction(20005, &(MwuiAction){MWUI_ACT_ACTIVATE, id, 0, 0, 0}) == MOTECH_OK &&
                    s_opened == OPT_PAGE_N64_RESET && s_controls_resets == 0,
                "the reset asks and changes nothing");
     const OptPage *question = Options_PageFind(OPT_PAGE_N64_RESET);
@@ -661,21 +661,21 @@ static void check_audio_rows(MoTechCvarRegistry *cvars) {
 /** The rows, cursor and locks of Cheats, and the credits roll it opens. */
 static void check_cheats_page(void) {
     static const char *const captions[] = {"ALL WEAPONS:",       "UNLIMITED AMMO:",     "ALL CHARACTERS:", "EXTRA MODES:",
-                                           "UNLOCK ALL CHEATS:", "UNLOCK ALL CONTENT:", "CREDITS",         "BACK"};
+                                           "UNLOCK ALL CHEATS:", "UNLOCK ALL CONTENT:", "CREDITS",         "GO BACK"};
     const OptPage *cheats = Options_PageFind(20032);
     const OptPage *credits = Options_PageFind(OPT_PAGE_CREDITS);
     char text[OPT_VALUE_BYTES];
     int id = 0, focus = 0;
-    Test_Check(cheats->count == 8, "cheats has six toggles, CREDITS and BACK");
+    Test_Check(cheats->count == 8, "cheats has six toggles, CREDITS and GO BACK");
     for (int i = 0; i < cheats->count; ++i)
         Test_Check(!strcmp(Options_RowCaption(&cheats->rows[i]), captions[i]), "the cheats rows stand in order");
-    Test_Check(Options_PageBuild(cheats, &focus) && focus == 8, "cheats opens on BACK");
+    Test_Check(Options_PageBuild(cheats, &focus) && focus == 8, "cheats opens on GO BACK");
     focus = 3;
     Test_Check(Options_PageBuild(cheats, &focus) && focus == 3, "a rebuilt page keeps its cursor");
     s_locked = 3;
     Test_Check(node_of(20032, 3, &focus)->disabled && !node_of(20032, 4, &focus)->disabled, "a locked cheat is greyed");
     focus = 3;
-    Test_Check(Options_PageBuild(cheats, &focus) && focus == 8, "a cursor on a row that was greyed goes to BACK");
+    Test_Check(Options_PageBuild(cheats, &focus) && focus == 8, "a cursor on a row that was greyed goes to GO BACK");
     s_locked = 0;
 
     row_named(20032, "CREDITS", &id);
@@ -684,8 +684,8 @@ static void check_cheats_page(void) {
                "CREDITS opens the credits");
     focus = 0;
     const MwuiNode *root = Options_PageBuild(credits, &focus);
-    Test_Check(root && root->child_count == OPT_CREDITS_SHOWN + 1 && focus == OPT_CREDITS_SHOWN + 1,
-               "credits shows ten lines and stands on BACK");
+    Test_Check(root && root->child_count == OPT_CREDITS_SHOWN + 2 && focus == OPT_CREDITS_SHOWN + 1,
+               "credits shows ten lines, the room under them and GO BACK, where it stands");
     const UI_ScreenDef *screen = screen_of(OPT_PAGE_CREDITS);
     Test_Check(screen != nullptr, "the credits screen is registered");
     for (int i = 0; i < OPT_CREDITS_SHOWN; ++i)
@@ -741,11 +741,84 @@ static int keep_nothing(void *user, const char *path, const char *text, size_t s
 }
 
 /**
+ * Checks the foot of the page or tab that shows: GO BACK is the last row, a reset stands right above it, one gap stands above
+ * them and no other gap is on the page.
+ * @param page The page.
+ * @param reset True where the reset belongs to the foot.
+ * @return The height of the box in design units.
+ */
+static float foot_of(const OptPage *page, bool reset) {
+    int focus = 0;
+    float w = 0.0f, h = 0.0f;
+    const MwuiNode *root = Options_PageBuild(page, &focus);
+    const int back = root->child_count - 1, top = back - (int)reset;
+    Test_Check(root->children[back].id == page->count && !strcmp(root->children[back].text_key, "GO BACK"),
+               "GO BACK ends every page");
+    Test_Check(!reset || !strcmp(root->children[top].text_key, "RESET TO N64 EXPERIENCE"), "the reset stands right above GO BACK");
+    for (int i = 0; i < root->child_count; ++i) {
+        const MwuiNode *node = &root->children[i];
+        Test_Check((node->kind == MWUI_SPACER) == (i == top - 1), "one gap stands on the page, above its foot");
+        Test_Check(node->kind != MWUI_SPACER || node->min_h >= page->back_gap, "and it is no smaller than the gap of the page");
+        Test_Check(reset || !node->text_key || strcmp(node->text_key, "RESET TO N64 EXPERIENCE") != 0, "no other tab has the reset");
+    }
+    Test_Check(mwui_measure(root, mwui_theme_shared(), 1.0f, &w, &h), "the page measures");
+    return h;
+}
+
+/** Every page ends in GO BACK set apart by one gap, and the box of a tabbed page is as tall on every tab. */
+static void check_foot(void) {
+    for (int p = 0; p < Options_PageCount(); ++p) {
+        const OptPage *page = Options_PageAt(p);
+        for (int r = 0; r < page->count; ++r)
+            Test_Check(page->rows[r].kind != OPT_ROW_BACK || page->owner == OPT_PAGE_N64_RESET ||
+                           (r == page->count - 1 && !strcmp(Options_RowCaption(&page->rows[r]), "GO BACK")),
+                       "the row that leaves a page is GO BACK, and it is the last");
+        if (page->owner == OPT_PAGE_N64_RESET)
+            continue; /* a question ends in its answers */
+        if (page->tab_count <= 0) {
+            (void)foot_of(page, false);
+            continue;
+        }
+        float tall = 0.0f;
+        for (int t = 0; t < page->tab_count; ++t) {
+            Test_Check(Options_TabSet(page, t) == MOTECH_OK, "the tab shows");
+            const float h = foot_of(page, page->owner == 20005 && t == 2);
+            Test_Check(t == 0 || fabsf(h - tall) < 0.01f, "the box is as tall on every tab");
+            tall = h;
+        }
+        Options_TabReset(page);
+    }
+}
+
+/** The Game page: every row on its tab, in order, and the retired foot placement on none. */
+static void check_game_tabs(void) {
+    static const struct {
+        int tab;
+        const char *caption;
+    } rows[] = {{0, "BLOOD:"}, {0, "RAGDOLLS:"}, {0, "GIBS:"}, {0, "CORPSE DURATION:"}, {0, "SKIP INTRO:"},
+                {1, "2P SPLIT SCREEN:"}, {1, "3P SPLIT POSITION:"},
+                {2, "ORIGINAL FRAG TAG BUG:"}, {2, "FLYOVER RUN IN PLACE:"}, {2, "CENSORED MODELS:"},
+                {2, "RESET TO N64 EXPERIENCE"}, {-1, "GO BACK"}};
+    static const char *const tabs[] = {"GENERAL", "MULTIPLAYER", "N64 OPTIONS"};
+    enum { ROWS = sizeof rows / sizeof rows[0], TABS = sizeof tabs / sizeof tabs[0] };
+    const OptPage *game = Options_PageFind(20005);
+    Test_Check(game->count == ROWS && game->tab_count == TABS, "game has its rows on three tabs");
+    for (int i = 0; i < ROWS; ++i)
+        Test_Check(game->rows[i].section == rows[i].tab && !strcmp(Options_RowCaption(&game->rows[i]), rows[i].caption),
+                   rows[i].caption);
+    for (int t = 0; t < TABS; ++t)
+        Test_Check(!strcmp(game->tabs[t], tabs[t]), tabs[t]);
+    Test_Check(game->rows[ROWS - 2].kind == OPT_ROW_LINK && game->rows[ROWS - 2].target == OPT_PAGE_N64_RESET,
+               "the reset opens its question");
+    Test_Check(Options_RowFind("g_footik") == nullptr, "no row turns the retired foot placement");
+}
+
+/**
  * Runs every menu check with r_smp at one setting.
  * @param threaded r_smp for the run.
  */
 static void check_menus(bool threaded) {
-    static const int owners[] = {20001, 20002, 20005, 20028, 20032, OPT_PAGE_CREDITS, OPT_PAGE_N64, OPT_PAGE_N64_RESET};
+    static const int owners[] = {20001, 20002, 20005, 20028, 20032, OPT_PAGE_CREDITS, OPT_PAGE_N64_RESET};
     MoTechCvarRegistry *cvars = motech_cvar_registry_create();
     char text[OPT_VALUE_BYTES];
     int id = 0, focus = 0;
@@ -796,8 +869,8 @@ static void check_menus(bool threaded) {
     Test_Check(Options_Bind(&binding) == MOTECH_OK, "the rows bind");
 
     UI_ScreensOptions();
-    Test_Check(s_registered == 8, "eight options screens register");
-    for (int i = 0; i < 8; ++i) {
+    Test_Check(s_registered == 7, "seven options screens register");
+    for (int i = 0; i < 7; ++i) {
         const OptPage *page = Options_PageFind(owners[i]);
         Test_Check(page && s_defs[i].owner == owners[i], "each owner has a page and a screen");
         Test_Check(s_defs[i].backdrop == UI_BACKDROP_ROCK && s_defs[i].layer == UI_LAYER_MENU,
@@ -814,7 +887,7 @@ static void check_menus(bool threaded) {
             }
         }
     }
-    static const int gone[] = {1, 4, 6, 11, 13, 28, 20029, 20030, 20034};
+    static const int gone[] = {1, 4, 6, 11, 13, 28, 20029, 20030, 20034, 20045};
     for (size_t i = 0; i < sizeof gone / sizeof gone[0]; ++i)
         Test_Check(Options_PageFind(gone[i]) == nullptr, "an old page and a page of another slice have no table");
     /* No row names a bare AUTO, and no page has a line that is no setting but the question of the reset. */
@@ -830,8 +903,8 @@ static void check_menus(bool threaded) {
     static const struct {
         const char *caption;
         int target;
-    } roots[] = {{"VIDEO", 20002}, {"AUDIO", 20028}, {"CONTROLS", 5}, {"GAME", 20005},
-                 {"MODS", 20035}, {"CHEATS", 20032}, {"BACK", 0}};
+    } roots[] = {{"VIDEO OPTIONS", 20002}, {"AUDIO OPTIONS", 20028}, {"CONTROL OPTIONS", 5}, {"GAME OPTIONS", 20005},
+                 {"MOD OPTIONS", 20035}, {"CHEATS", 20032}, {"GO BACK", 0}};
     for (int i = 0; i < 7; ++i) {
         const OptRow *row = &Options_PageFind(20001)->rows[i];
         Test_Check(!strcmp(Options_RowCaption(row), roots[i].caption) && row->target == roots[i].target, "the root leads on");
@@ -862,16 +935,8 @@ static void check_menus(bool threaded) {
                    !strcmp(vid_tree->children[0].text_key, "DISPLAY"),
                "video options opens on the DISPLAY tab");
 
-    /* The Video pages set BACK apart from the row above it on every tab. */
-    for (int t = 0; t < video->tab_count; ++t) {
-        Test_Check(Options_TabSet(video, t) == MOTECH_OK, "the tab shows");
-        const MwuiNode *tree = Options_PageBuild(video, &focus);
-        const MwuiNode *back = &tree->children[tree->child_count - 1];
-        const MwuiNode *gap = &tree->children[tree->child_count - 2];
-        Test_Check(back->id == video->count && gap->kind == MWUI_SPACER && gap->min_h > 0.0f,
-                   "a bottom margin stands above BACK");
-    }
-    Options_TabReset(video);
+    check_foot();
+    check_game_tabs();
 
     /* GIBS stands right after RAGDOLLS, starts EXTREME and steps around its four levels. */
     int ragdoll_id = 0, gibs_id = 0;
@@ -916,7 +981,7 @@ static void check_menus(bool threaded) {
     Test_Check(Options_RowSetLevel(fov, 0.0f) == MOTECH_OK && turn(20002, id, -1) == MOTECH_OK, "a step under the narrowest");
     for (int degrees = 60; degrees <= 110; ++degrees) {
         char want[8];
-        (void)snprintf(want, sizeof want, "%d", degrees);
+        Test_Check(Com_Format(want, sizeof want, "%d", degrees), "the text fits");
         reads(fov, want);
         holds(cvars, "r_fov", want);
         const float level = (float)(degrees - 60) / 50.0f;
@@ -1000,10 +1065,8 @@ static void check_menus(bool threaded) {
             if (Options_PageAt(p)->rows[r].cvar && !strcmp(Options_PageAt(p)->rows[r].cvar, "r_smp"))
                 Test_Check(Options_PageAt(p)->owner == 20002, "r_smp lives on the Video page only");
 
-    /* Game has a multiplayer and a general tab, and no page has the Expansion Pak. */
+    /* No page has the Expansion Pak. */
     const OptPage *game = Options_PageFind(20005);
-    Test_Check(game->tab_count == 2 && !strcmp(game->tabs[0], "MULTIPLAYER") && !strcmp(game->tabs[1], "GENERAL"),
-               "game uses the two tabs");
     for (int p = 0; p < Options_PageCount(); ++p)
         Test_Check(!row_named(Options_PageAt(p)->owner, "EXPANSION PAK:", &(int){0}), "no page has the Expansion Pak");
     static const struct {
@@ -1011,15 +1074,15 @@ static void check_menus(bool threaded) {
     } quirks[] = {{"ORIGINAL FRAG TAG BUG:", "g_fragTagBug"}, {"FLYOVER RUN IN PLACE:", "g_flyoverRun"},
                   {"CENSORED MODELS:", "g_censoredModels"}};
     for (size_t i = 0; i < sizeof quirks / sizeof quirks[0]; ++i) {
-        const OptRow *quirk = row_named(OPT_PAGE_N64, quirks[i].caption, &id);
+        const OptRow *quirk = row_named(20005, quirks[i].caption, &id);
         Test_Check(quirk && !strcmp(quirk->cvar, quirks[i].cvar) && Options_RowFind(quirks[i].cvar) == quirk,
-                   "the N64 options hold the quirks alone");
+                   "the N64 options hold the quirks");
         reads(quirk, "OFF");
     }
     static const struct {
         const char *caption, *shown;
     } starts[] = {{"2P SPLIT SCREEN:", "VERTICAL SPLIT"}, {"3P SPLIT POSITION:", "CENTER"}, {"RAGDOLLS:", "ON"},
-                  {"CORPSE DURATION:", "10 SECONDS"}, {"FOOT PLACEMENT (EXP):", "OFF"}, {"SKIP INTRO:", "OFF"}};
+                  {"CORPSE DURATION:", "10 SECONDS"}, {"SKIP INTRO:", "OFF"}};
     for (size_t i = 0; i < sizeof starts / sizeof starts[0]; ++i)
         reads(row_named(20005, starts[i].caption, &id), starts[i].shown);
     row_named(20005, "2P SPLIT SCREEN:", &id);
@@ -1043,7 +1106,7 @@ static void check_menus(bool threaded) {
     row_named(20032, "UNLIMITED AMMO:", &id);
     Test_Check(G_MenuOptionsAction(20032, &(MwuiAction){MWUI_ACT_ACTIVATE, id, 0, 0, 0}) == MOTECH_OK && s_cheats[1] == 1,
                "a cheat turns on");
-    row_named(20001, "VIDEO", &id);
+    row_named(20001, "VIDEO OPTIONS", &id);
     Test_Check(G_MenuOptionsAction(20001, &(MwuiAction){MWUI_ACT_ACTIVATE, id, 0, 0, 0}) == MOTECH_OK && s_opened == 20002,
                "video opens");
     Test_Check(G_MenuOptionsAction(20001, &(MwuiAction){MWUI_ACT_ACTIVATE, 99, 0, 0, 0}) == MOTECH_ERR_INVALID,

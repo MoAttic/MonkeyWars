@@ -10,6 +10,7 @@
 #include "ui/screens/console_frame.h"
 #include "ui/screens/rom_text.h"
 #include "ui/ui_screen.h"
+#include "qcommon/com_format.h"
 
 enum {
     EXP_ID_MOD = 1,
@@ -32,9 +33,11 @@ static void refresh_snapshot(void) {
     s_status.active_mod_label[sizeof s_status.active_mod_label - 1] = '\0';
     s_status.notice[sizeof s_status.notice - 1] = '\0';
 
-    (void)snprintf(s_mod_line, sizeof s_mod_line, "%s",
-                   s_status.active_mod_label[0] ? s_status.active_mod_label : "VANILLA");
-    (void)snprintf(s_notice_line, sizeof s_notice_line, "%s", s_status.notice);
+    /* A line too long for its row is cut and keeps its end. */
+    if (!Com_Format(s_mod_line, sizeof s_mod_line, "%s", s_status.active_mod_label[0] ? s_status.active_mod_label : "VANILLA"))
+        s_mod_line[sizeof s_mod_line - 1] = '\0';
+    if (!Com_Format(s_notice_line, sizeof s_notice_line, "%s", s_status.notice))
+        s_notice_line[sizeof s_notice_line - 1] = '\0';
 }
 
 void Expansions_Bind(const ExpansionsHooks *hooks) {
@@ -83,7 +86,7 @@ static const char *expansions_text(void *state, const char *key) {
     if (strcmp(key, "exp.refresh") == 0)
         return "RESCAN";
     if (strcmp(key, "exp.back") == 0)
-        return RomText(ROM_TEXT_BACK);
+        return RomText(ROM_TEXT_GO_BACK);
     return nullptr;
 }
 
@@ -98,7 +101,7 @@ void UI_ScreensExpansions(void) {
         .owner = EXPANSIONS_SCREEN_OWNER,
         .backdrop = UI_BACKDROP_ROCK,
         .layer = UI_LAYER_MENU,
-        .name = "Mods",
+        .name = "Mod options",
         .type = &UI_SCREEN_MENU,
         .build = expansions_build,
         .text = expansions_text,
@@ -120,8 +123,8 @@ int Expansions_Action(const MwuiAction *action) {
     if (action->kind == MWUI_ACT_BACK)
         return UI_ScreenClose(EXPANSIONS_SCREEN_OWNER);
 
-    if (action->id == EXP_ID_MOD &&
-        (action->kind == MWUI_ACT_ADJUST || action->kind == MWUI_ACT_ACTIVATE)) {
+    const bool turned = action->kind == MWUI_ACT_ADJUST || action->kind == MWUI_ACT_ACTIVATE;
+    if (action->id == EXP_ID_MOD && turned) {
         const int delta = action->kind == MWUI_ACT_ADJUST ? action->delta : 1;
         if (s_hooks.cycle_mod)
             (void)s_hooks.cycle_mod(s_hooks.ctx, delta);

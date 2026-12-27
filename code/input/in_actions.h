@@ -2,8 +2,8 @@
 /**
  * @module The named actions and axes the Input plugin defines on the MoTech input map.
  *
- * Every player owns the fourteen pad buttons as actions and five analog axes. Digital stick,
- * look and walk binds are axis contributions, so the map stays inside MOTECH_INPUT_MAX_ACTIONS.
+ * Every player owns the fourteen pad buttons as actions and seven axes. Digital stick, look
+ * and walk binds are axis contributions, so the map stays inside MOTECH_INPUT_MAX_ACTIONS.
  * A bind in config.cfg names its target as "+p<player>_<name>", for example "bind x +p1_a".
  */
 #ifndef IN_ACTIONS_H
@@ -64,12 +64,14 @@ typedef enum IN_MenuTarget {
     IN_MENU_COUNT
 } IN_MenuTarget;
 
-/** The analog axes of one player. */
+/** The axes of one player. The keys that move have axes of their own, so no setting of a gamepad reaches them. */
 typedef enum IN_AxisKind {
     IN_AXIS_MOVE_X,
     IN_AXIS_MOVE_Y,
     IN_AXIS_LOOK_X,
     IN_AXIS_LOOK_Y,
+    IN_AXIS_KEY_X,
+    IN_AXIS_KEY_Y,
     IN_AXIS_WALK,
     IN_AXIS_KIND_COUNT
 } IN_AxisKind;

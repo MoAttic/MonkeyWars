@@ -1323,7 +1323,7 @@ static const Scenario k_scenarios[] = {
     {"text", run_text, 1000, 0},        {"console", run_console, 200, 0},
     {"scene", run_scene, 2000, 0},      {"rates", run_rates, 2000, 0},
     {"steel", run_steel, 40, 0},        {"binding", run_binding, 0, 0},
-    {"screens", run_screens, 1000, 48},
+    {"screens", run_screens, 1000, 47},
 };
 
 /* The file of what one run of a scenario answered. */

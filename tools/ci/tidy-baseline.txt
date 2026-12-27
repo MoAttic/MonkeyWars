@@ -22,7 +22,6 @@ code/audio/s_plugin.c 1
 code/client/cl_capture.c 8
 code/client/cl_framerate.h 1
 code/client/cl_runner.c 85
-code/client/cl_runner_catalog.c 13
 code/client/cl_runner_match.c 1
 code/client/cl_runner_script.c 29
 code/client/cl_runner_stats.c 11
@@ -433,17 +432,13 @@ code/game/src/PICKUP/PICKUP_APPLYSPECIALPICKUP.c 19
 code/game/src/PICKUP/PICKUP_CANCOLLECT.c 7
 code/game/src/WEAPONS/TESTS/test_minigun_uv_golden.c 5
 code/input/in_cpak.c 15
-code/input/in_keyboard.c 1
-code/input/in_keymap.c 6
 code/input/in_log.c 2
 code/input/in_look.c 4
-code/input/in_map.c 3
 code/input/in_pak.c 1
 code/input/in_pak_seed.c 4
 code/input/in_pakfmt.c 19
 code/input/in_pfs.c 24
 code/input/in_rig.c 8
-code/input/in_tune.c 2
 code/input/tests/test_look_math.c 2
 code/input/tests/test_mouse.c 3
 code/input/tests/test_pak.c 5
@@ -496,7 +491,6 @@ code/sys/sys_boot_font.c 2
 code/sys/sys_commands.c 4
 code/sys/sys_core.c 1
 code/sys/sys_crash.c 14
-code/sys/sys_cvars.c 6
 code/sys/sys_first_run.c 4
 code/sys/sys_frame.c 14
 code/sys/sys_game_entry.c 107
@@ -533,11 +527,8 @@ code/ui/mwui_input.c 1
 code/ui/mwui_menu.c 2
 code/ui/name_entry.c 14
 code/ui/prompt_marks.c 1
-code/ui/screens/expansions_screen.c 6
 code/ui/screens/match_ids.h 1
 code/ui/screens/match_screens.c 7
-code/ui/screens/options_rows.c 27
-code/ui/screens/options_rows.h 1
 code/ui/screens/options_screens.c 1
 code/ui/screens/pak_boot.c 5
 code/ui/screens/pak_model.c 15
@@ -564,7 +555,6 @@ code/ui/ui_screen.c 4
 code/ui/ui_text.c 3
 packaging/native/tests/export_support.h 12
 tests/arena_lighting/test_arena_lighting.c 17
-tests/binding_menu/test_players_screens.c 2
 tests/boot_fit/test_boot_fit.c 2
 tests/camera_split/test_camera_far.c 6
 tests/censored_effects/test_censored_effects.c 1
@@ -602,9 +592,7 @@ tests/kill_line/test_kill_line.c 10
 tests/match_rules/test_frag_tag.c 2
 tests/match_rules/test_team_score.c 2
 tests/option_notice/test_option_notice.c 3
-tests/options_pages/test_navigation.c 3
 tests/pause_options/test_options_levels.c 2
-tests/pause_options/test_pause_options.c 2
 tests/quickmatch_stops/test_quickmatch.c 1
 tests/results_record/test_results_record.c 3
 tests/rng_seed/test_frag_tag_skin.c 3
@@ -618,7 +606,6 @@ tests/test_geometry_part_light.c 2
 tests/test_geometry_part_look.c 3
 tests/test_menu_fire.c 2
 tests/test_prepack.c 4
-tests/test_ui_options.c 9
 tests/text_color/test_text_color.c 2
 tests/texture_animation/test_texture_animation.c 2
 tests/track_camera/test_track_camera.c 1
@@ -628,8 +615,6 @@ tests/weapon_callbacks/test_damage_packet.c 2
 tests/weapon_callbacks/test_voice_handles.c 1
 tests/weapon_fire_matrix/test_weapon_fire_matrix.c 11
 tests/weapon_targets/test_aim_candidates.c 1
-tests/weapon_wheel/test_weapon_wheel.c 4
-tests/widget_click/test_widget_click.c 1
 tests/world_pools/test_attached_effect.c 1
 tests/world_pools/test_linked_effect.c 5
 tests/world_pools/test_object_flares.c 3

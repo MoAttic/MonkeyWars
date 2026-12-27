@@ -139,12 +139,11 @@ static const SysCvarRow table[] = {
     TOGGLE("g_fragTagBug", "0"),
     TOGGLE("g_flyoverRun", "0"),
     /* The bodies of the dead (game PORT/FIGHTER_FALLEN.H), by the names DutyFree2000 has for them: ragdolls on or off,
-     * the seconds a body lies (0 until its player comes back, -1 for ever) and feet that stand on steps and slopes. */
+     * and the seconds a body lies (0 until its player comes back, -1 for ever). */
     TOGGLE("g_ragdoll", "1"),
     /* The gore of a death: 0 off, 1 original, 2 high, 3 extreme. */
     RANGE("g_gibs", "3", 0, 3),
     RANGE("g_corpsefade", "10", -1, 86400),
-    TOGGLE("g_footik", "0"),
     /* The showcase controls (game PORT/SHOWCASE.H): hold the intro, cycle the lighting and the view in seconds, and
      * set the length of a bots only demo. */
     SESSION_RANGE("g_introLoop", 1),
@@ -207,7 +206,8 @@ static bool number_in_range(const char *text, long min, long max) {
             return false;
         number = number * 10 + (at[digits] - '0');
     }
-    if (!digits || (digits > 1 && at[0] == '0'))
+    const bool padded = digits > 1 && at[0] == '0';
+    if (!digits || padded)
         return false;
     const long long value = negative ? -number : number;
     return value >= min && value <= max;
@@ -237,9 +237,25 @@ static bool hardware_name(const char *text) {
 static bool player_name(const char *text) {
     size_t length = 0;
     for (; text[length]; ++length)
-        if ((unsigned char)text[length] < ' ' || text[length] == 127 || text[length] == '"' || length >= SYS_NET_NAME_MAX)
+        if ((unsigned char)text[length] < ' ' || text[length] == 127 || text[length] == '"')
             return false;
-    return length > 0;
+    return length > 0 && length <= SYS_NET_NAME_MAX;
+}
+
+/** Tells whether a byte is a lowercase letter of ASCII, whatever the locale. */
+static bool lower_case(char c) {
+    return c >= 'a' && c <= 'z';
+}
+
+/** Tells whether a byte is a digit of ASCII, whatever the locale. */
+static bool digit(char c) {
+    return c >= '0' && c <= '9';
+}
+
+/** Tells whether a byte is a letter or a digit of ASCII, whatever the locale. */
+static bool letter_or_digit(char c) {
+    const bool upper_case = c >= 'A' && c <= 'Z';
+    return lower_case(c) || upper_case || digit(c);
 }
 
 /**
@@ -257,7 +273,7 @@ static bool language_tag(const char *text) {
     size_t length = 0, group = 0;
     for (; text[length]; ++length) {
         const char c = text[length];
-        if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')) {
+        if (letter_or_digit(c)) {
             if (++group > 8)
                 return false;
         } else if (c == '-' && group) {
@@ -277,10 +293,11 @@ static bool language_tag(const char *text) {
  */
 static bool base_version_name(const char *text) {
     size_t length = 0;
-    for (; text[length]; ++length)
-        if (length >= 15 || !((text[length] >= 'a' && text[length] <= 'z') || (text[length] >= '0' && text[length] <= '9') ||
-                              text[length] == '-'))
+    for (; text[length]; ++length) {
+        const bool allowed = lower_case(text[length]) || digit(text[length]) || text[length] == '-';
+        if (!allowed || length >= 15)
             return false;
+    }
     return true;
 }
 
@@ -296,8 +313,7 @@ static bool mod_name(const char *text) {
     if (text[0] == '.' || strlen(text) >= 64)
         return false;
     for (const char *at = text; *at; ++at)
-        if (!((*at >= 'a' && *at <= 'z') || (*at >= 'A' && *at <= 'Z') || (*at >= '0' && *at <= '9') || *at == '-' ||
-              *at == '_' || *at == '.'))
+        if (!letter_or_digit(*at) && !strchr("-_.", *at))
             return false;
     return true;
 }

@@ -9,16 +9,15 @@ lies where it lands. Its player comes back while the body stays.
 | --- | --- | --- |
 | `g_ragdoll` | 1 | 1 turns a death into a ragdoll. 0 plays the death animation alone. |
 | `g_corpsefade` | 10 | Seconds a body lies. 0 takes it away when its player comes back, as the cartridge does. -1 leaves it. |
-| `g_footik` | 0 | 1 stands the feet of a living pack character on steps and slopes. |
 
-They are on Game, Multiplayer, as Ragdolls, Corpse duration and Foot placement (exp). DutyFree2000 uses the same names.
+They are on Game Options, General, as Ragdolls and Corpse duration. DutyFree2000 uses the same names.
 
 ## Who falls
 
-| Fighter | Ragdoll | Death animation in it | Foot IK |
-| --- | --- | --- | --- |
-| Pack character | the `ragdoll.json` of the pack | its `death` clip | yes |
-| Base character and boss | made as it dies from the hit boxes of its model | its own animation of the cartridge | no |
+| Fighter | Ragdoll | Death animation in it |
+| --- | --- | --- |
+| Pack character | the `ragdoll.json` of the pack | its `death` clip |
+| Base character and boss | made as it dies from the hit boxes of its model | its own animation of the cartridge |
 
 A gibbed fighter, the fighter with the frag tag and Tal Set leave no body. Tal Set rises again. The joint limits of a base
 character count from the pose it dies in, because its model has no rest pose.

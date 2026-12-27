@@ -1,11 +1,12 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "in_keyboard.h"
 
+#include <math.h>
 #include <stdint.h>
 
 void IN_KeyboardDefaults(IN_KeyboardTuning *tuning)
 {
-    *tuning = (IN_KeyboardTuning){IN_WALK_HOLD, 50, IN_WHEEL_KEY_HOLD, IN_WHEEL_PICK_MOUSE, 8,
+    *tuning = (IN_KeyboardTuning){50, IN_WHEEL_KEY_HOLD, IN_WHEEL_PICK_MOUSE, 8,
                                    IN_WHEEL_SELECT_RELEASE, 1};
 }
 
@@ -13,18 +14,21 @@ static int in_range(int value, int low, int high) { return value >= low && value
 
 int IN_KeyboardValid(const IN_KeyboardTuning *t)
 {
-    return t && in_range(t->walk_mode, 0, 1) &&in_range(t->walk_speed, 25, 90) && in_range(t->wheel_key, 0, 2) &&
-           in_range(t->wheel_pick, 0, 1) && in_range(t->wheel_cursor_speed, 1, 32) &&
-           in_range(t->wheel_select, 0, 1) && in_range(t->number_keys, 0, 1);
+    if (!t) return 0;
+    const int keys = in_range(t->walk_speed, 25, 90) && in_range(t->number_keys, 0, 1);
+    const int wheel = in_range(t->wheel_key, 0, 2) && in_range(t->wheel_pick, 0, 1) && in_range(t->wheel_select, 0, 1);
+    return keys && wheel && in_range(t->wheel_cursor_speed, 1, 32);
 }
 
-int IN_WalkLevel(IN_WalkLatch *walk, const IN_KeyboardTuning *tuning, int down, int run)
+IN_KeyStick IN_KeyboardMove(float x, float y)
 {
-    down = down != 0;
-    if (tuning->walk_mode == IN_WALK_TOGGLE && down && !walk->down) walk->latched = !walk->latched;
-    walk->down = down;
-    const int walking = tuning->walk_mode == IN_WALK_TOGGLE ? walk->latched : down;
-    if (!walking || !in_range(tuning->walk_speed, 25, 90)) return run;
+    const float length = hypotf(x, y);
+    return length > 1.0f ? (IN_KeyStick){x / length, y / length} : (IN_KeyStick){x, y};
+}
+
+int IN_WalkLevel(const IN_KeyboardTuning *tuning, int down, int run)
+{
+    if (!down || !in_range(tuning->walk_speed, 25, 90)) return run;
     return (int)((int64_t)run * tuning->walk_speed / 100);
 }
 
@@ -36,6 +40,7 @@ IN_WheelStep IN_WheelKeyStep(IN_WheelKey *wheel, const IN_KeyboardTuning *tuning
     IN_WheelStep out = {0};
     const int edge = key && !wheel->key;
     const int toggle = tuning->wheel_key == IN_WHEEL_KEY_TOGGLE;
+    const int clickable = toggle || tuning->wheel_select == IN_WHEEL_SELECT_CLICK;
     wheel->key = key != 0;
     if (!key) wheel->blocked = 0;
     if (tuning->wheel_key == IN_WHEEL_KEY_OFF) {
@@ -52,7 +57,7 @@ IN_WheelStep IN_WheelKeyStep(IN_WheelKey *wheel, const IN_KeyboardTuning *tuning
         wheel->open = 0;
         out.cancel = 1;
         wheel->blocked = key != 0;
-    } else if (click && (toggle || tuning->wheel_select == IN_WHEEL_SELECT_CLICK)) {
+    } else if (click && clickable) {
         wheel->open = 0;
         out.click_used = 1;
         wheel->blocked = key != 0;

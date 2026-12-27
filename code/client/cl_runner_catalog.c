@@ -1,20 +1,23 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "cl_runner_catalog.h"
+#include "qcommon/com_format.h"
 #include <ctype.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 /* The arena, weapon and demo tables and the seed parsers are the engine's (code/qcommon/com_matchspec.h): the runner
  * and the console commands read one source. */
-_Static_assert((int)RUNNER_LEVELS == (int)COM_MATCH_LEVELS && (int)RUNNER_CHARACTERS == (int)COM_MATCH_CHARACTERS &&
-                   (int)RUNNER_WEAPONS == (int)COM_MATCH_WEAPONS && (int)RUNNER_PADS == (int)COM_MATCH_HUMANS &&
-                   (int)RUNNER_HUMANS == (int)COM_MATCH_HUMANS &&
-                   (int)RUNNER_DEMO_BOTS_MIN == (int)COM_MATCH_BOTS_MIN &&
-                   (int)RUNNER_DEMO_LEVELS == (int)COM_MATCH_DEMO_LEVELS &&
-                   (int)RUNNER_DEMO_CHARACTERS == (int)COM_MATCH_DEMO_CHARACTERS &&
-                   (int)RUNNER_DEMO_KIND == (int)COM_MATCH_MODE_INDIVIDUAL &&
-                   (int)RUNNER_SEATS == (int)COM_MATCH_SEATS,
-               "the runner catalog and the engine's match spec agree on the cartridge's counts");
+static_assert((int)RUNNER_LEVELS == (int)COM_MATCH_LEVELS, "the levels of the match spec");
+static_assert((int)RUNNER_CHARACTERS == (int)COM_MATCH_CHARACTERS, "the characters of the match spec");
+static_assert((int)RUNNER_WEAPONS == (int)COM_MATCH_WEAPONS, "the weapons of the match spec");
+static_assert((int)RUNNER_PADS == (int)COM_MATCH_HUMANS, "a pad for each human of the match spec");
+static_assert((int)RUNNER_HUMANS == (int)COM_MATCH_HUMANS, "the humans of the match spec");
+static_assert((int)RUNNER_DEMO_BOTS_MIN == (int)COM_MATCH_BOTS_MIN, "the fewest bots of the match spec");
+static_assert((int)RUNNER_DEMO_LEVELS == (int)COM_MATCH_DEMO_LEVELS, "the demo levels of the match spec");
+static_assert((int)RUNNER_DEMO_CHARACTERS == (int)COM_MATCH_DEMO_CHARACTERS, "the demo characters of the match spec");
+static_assert((int)RUNNER_DEMO_KIND == (int)COM_MATCH_MODE_INDIVIDUAL, "the demo mode of the match spec");
+static_assert((int)RUNNER_SEATS == (int)COM_MATCH_SEATS, "the seats of the match spec");
 
 const char *runner_level_name(int level)
 {
@@ -98,15 +101,13 @@ const RunnerDemo *runner_demo(size_t index) { return index < runner_demo_count()
     OPEN(RUNNER_B, RUNNER_OWNER_CONTROLS, "back to Controls"),                     \
     OPEN(RUNNER_B, RUNNER_OWNER_OPTIONS, "back to Options")
 
-/* Game from its row on the Options page, its General tab with the N64 options, and their reset answered with the Cancel the
- * question opens on. */
+/* Game from its row on the Options page, its N64 Options tab down past the three quirks to the reset, answered with the Cancel
+ * the question opens on. */
 #define GAME_TREE                                                                   \
     OPEN(RUNNER_A, RUNNER_OWNER_GAME, "Game"),                                     \
-    PRESS(P1, RUNNER_DU, "up to the tabs"), TURN, DOWN, DOWN,                     \
-    OPEN(RUNNER_A, RUNNER_OWNER_N64, "N64 Options"),                               \
+    PRESS(P1, RUNNER_DU, "up to the tabs"), TURN, TURN, DOWN, DOWN, DOWN, DOWN,   \
     OPEN(RUNNER_A, RUNNER_OWNER_N64_RESET, "Are you sure"),                        \
-    OPEN(RUNNER_A, RUNNER_OWNER_N64, "Cancel keeps the settings"),                 \
-    OPEN(RUNNER_B, RUNNER_OWNER_GAME, "back to Game"),                             \
+    OPEN(RUNNER_A, RUNNER_OWNER_GAME, "Cancel keeps the settings"),                \
     OPEN(RUNNER_B, RUNNER_OWNER_OPTIONS, "back to Options")
 
 /* Quickmatch opens its match notice (screen 25) from the main menu; a press there starts the match, as a player's does. */
@@ -286,7 +287,7 @@ static const RunnerScenario scenarios[] = {
     {"menus", "Every Menu Screen", "Every frontend screen", RUNNER_SUITE_MENU, 0, 0, 1,
      QUICK(1, 0, NO_LIMIT, SEATS(-1, -1, -1, -1)), menu_steps,
      "Main Menu, Trials, Multiplayer, Quickmatch player count, Create Match player count, Player Stats, Options, "
-     "Video, Audio, Controls, Controllers, Key Bindings, Reset Bindings, Mouse and Keyboard, Gamepad, Game, N64 Options, "
+     "Video, Audio, Controls, Controllers, Key Bindings, Reset Bindings, Mouse and Keyboard, Gamepad, Game, "
      "Mods, Cheats"},
     {"charselect-4p-sweep", "Character Select with 4 Players", "4 players sweeping Character Select", RUNNER_SUITE_MENU, 1, 1, 1,
      QUICK(4, 0, NO_LIMIT, SEATS(-1, -1, -1, -1)), charselect_steps,
@@ -352,6 +353,14 @@ static void level_words(int level, char *slug, char *title, size_t size)
     slug[n] = title[n] = 0;
 }
 
+/* Stops the run on a scenario text that did not fit: the texts are made here, so one that is cut is a defect of the table. */
+static void require_fit(bool whole)
+{
+    if (whole) return;
+    (void)fputs("runner catalog: a scenario text is longer than PERM_TEXT\n", stderr);
+    abort();
+}
+
 static void build_permutations(void)
 {
     if (perm_built) return;
@@ -364,9 +373,9 @@ static void build_permutations(void)
             const char *mode = kind == 1 ? "Frag Tag" : "Bloodlust";
             for (int humans = 1; humans <= PERM_PLAYERS; ++humans, ++at) {
                 char(*t)[PERM_TEXT] = perm_text[at];
-                (void)snprintf(t[0], PERM_TEXT, "match-%dp-%s-%s", humans, slug, kind == 1 ? "fragtag" : "bloodlust");
-                (void)snprintf(t[1], PERM_TEXT, "%d Player %s on %s", humans, mode, title);
-                (void)snprintf(t[2], PERM_TEXT, "%d players and %d bots, %s on %s", humans, 4 - humans, mode, title);
+                require_fit(Com_Format(t[0], PERM_TEXT, "match-%dp-%s-%s", humans, slug, kind == 1 ? "fragtag" : "bloodlust"));
+                require_fit(Com_Format(t[1], PERM_TEXT, "%d Player %s on %s", humans, mode, title));
+                require_fit(Com_Format(t[2], PERM_TEXT, "%d players and %d bots, %s on %s", humans, 4 - humans, mode, title));
                 RunnerScenario *s = &perm[at];
                 s->id = t[0];
                 s->name = t[1];
@@ -425,10 +434,10 @@ static void build_arms(void)
         const int first = i * RUNNER_HUMANS;
         const int last = first + RUNNER_HUMANS <= RUNNER_WEAPONS ? first + RUNNER_HUMANS - 1 : RUNNER_WEAPONS - 1;
         char(*t)[PERM_TEXT] = arms_text[i];
-        (void)snprintf(t[0], PERM_TEXT, "weapon-fire-%d-%d", first, last);
-        (void)snprintf(t[1], PERM_TEXT, "Weapon Fire of Weapons %d to %d", first, last);
-        (void)snprintf(t[2], PERM_TEXT, "4 players on HOPELESS, both modes of weapons %d to %d in every condition", first,
-                       last);
+        require_fit(Com_Format(t[0], PERM_TEXT, "weapon-fire-%d-%d", first, last));
+        require_fit(Com_Format(t[1], PERM_TEXT, "Weapon Fire of Weapons %d to %d", first, last));
+        require_fit(Com_Format(t[2], PERM_TEXT, "4 players on HOPELESS, both modes of weapons %d to %d in every condition",
+                               first, last));
         RunnerScenario *s = &arms[i];
         s->id = t[0];
         s->name = t[1];
@@ -509,7 +518,7 @@ unsigned runner_weapon_needs(int weapon)
 
 static void seed_fail(char *err, size_t size, const char *what, const char *value)
 {
-    if (err && size) (void)snprintf(err, size, "%s: \"%s\"", what, value);
+    if (err && size && !Com_Format(err, size, "%s: \"%s\"", what, value)) err[size - 1] = '\0'; /* a long value is cut */
 }
 
 int runner_seed_apply(RunnerMatch *match, RunnerSeedKind kind, const char *value, char *err, size_t err_size)

@@ -300,12 +300,10 @@ static void sticks_and_walk(void) {
     static const int rates[] = {1, 37, 984};
     IN_KeyboardTuning keyboard;
     IN_KeyboardDefaults(&keyboard);
-    keyboard.walk_mode = IN_WALK_TOGGLE;
     for (size_t r = 0; r < sizeof rates / sizeof rates[0]; ++r) {
-        IN_WalkLatch walk = {0};
         for (int tick = 0; tick < 3 * rates[r]; ++tick)
-            TEST_CHECK(IN_WalkLevel(&walk, &keyboard, 1, 80) == 40); /* held, it latches once */
-        TEST_CHECK(IN_WalkLevel(&walk, &keyboard, 0, 80) == 40);
+            TEST_CHECK(IN_WalkLevel(&keyboard, 1, 80) == 40);
+        TEST_CHECK(IN_WalkLevel(&keyboard, 0, 80) == 80); /* let go, it runs again */
     }
 }
 

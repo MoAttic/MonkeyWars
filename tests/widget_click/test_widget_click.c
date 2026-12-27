@@ -32,13 +32,14 @@
 #include "motech/viewport.h"
 #include "test_check.h"
 #include "test_matrix.h"
+#include "qcommon/com_format.h"
 
 /* The owners ROUTER.c routes, in its order. */
 static const int k_owners[] = {
     0,  2,  3,  9,  24, 27, 33,                                  /* title */
-    1,  11, 14, 23, 25, 31, 32,                                  /* pause */
-    4,  6,  13, 28, 20001, 20002, 20005, 20028, 20029, 20030, 20032, 20033, 20034, /* options */
-    5,  20003, 20013, 20022, 20023,                              /* players */
+    1,  14, 23, 25, 31, 32,                                      /* pause */
+    20001, 20002, 20005, 20028, 20032, 20033, 20046,             /* options */
+    5,  20003, 20013, 20022, 20023, 20024,                       /* players */
     7,  8,  12,                                                  /* select */
     20, 21, 26, 20018, 20027,                                    /* match */
     10, 15, 20020, 20021,                                        /* trials */
@@ -79,8 +80,8 @@ void G_ResultsSnapshot(ResultsView *view)
     view->seat[0].portrait = RESULTS_PORTRAIT_FIRST;
     view->seat[0].team = RESULTS_TEAM_NONE;
     view->can_save = 1;
-    (void)snprintf(view->seat[0].name, sizeof view->seat[0].name, "PLAYER 1");
-    (void)snprintf(view->level, sizeof view->level, "LEVEL");
+    Test_Check(Com_Format(view->seat[0].name, sizeof view->seat[0].name, "PLAYER 1"), "the text fits");
+    Test_Check(Com_Format(view->level, sizeof view->level, "LEVEL"), "the text fits");
 }
 
 /**
@@ -171,9 +172,9 @@ __attribute__((format(printf, 2, 3))) static void check(bool ok, const char *for
     char what[160];
     va_list args;
     va_start(args, format);
-    (void)vsnprintf(what, sizeof what, format, args);
+    const int length = vsnprintf(what, sizeof what, format, args);
     va_end(args);
-    Test_Check(false, what);
+    Test_Check(false, length >= 0 ? what : format);
 }
 
 /**

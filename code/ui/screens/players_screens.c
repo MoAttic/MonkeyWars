@@ -26,6 +26,7 @@
 #include "ui/screens/players_state.h"
 #include "ui/screens/rom_text.h"
 #include "ui/steel_caps.h"
+#include "qcommon/com_format.h"
 
 enum {
     TEXT_SLOTS = 16,
@@ -71,7 +72,7 @@ static const struct {
     {"reset.title", 0, "RESET BINDINGS?"},
     {"reset.yes", ROM_TEXT_YES, nullptr},
     {"reset.no", ROM_TEXT_NO, nullptr},
-    {"players.back", ROM_TEXT_BACK, nullptr},
+    {"players.back", ROM_TEXT_GO_BACK, nullptr},
 };
 
 /** The cartridge's PLAYER 1 to PLAYER 4 strings, one per seat. */
@@ -100,7 +101,6 @@ static const DeviceRow keyboard_rows[] = {
     {"ACCEL STRENGTH", IN_TUNE_MOUSE_ACCEL_STRENGTH, FORMAT_BAR, 5, {nullptr}},
     {"MOUSE SMOOTHING", IN_TUNE_MOUSE_SMOOTHING, FORMAT_BAR, 5, {nullptr}},
     {"INVERT MOUSE Y", IN_TUNE_MOUSE_INVERT, FORMAT_CHOICE, 1, SWITCH_WORDS},
-    {"WALK KEY", IN_TUNE_WALK_MODE, FORMAT_CHOICE, 1, {"HOLD", "TOGGLE"}},
     {"WEAPON WHEEL", IN_TUNE_WHEEL_KEY, FORMAT_CHOICE, 1, {"HOLD", "TOGGLE", "OFF"}},
     {"NUMBER KEYS", IN_TUNE_NUMBER_KEYS, FORMAT_CHOICE, 1, SWITCH_WORDS},
 };
@@ -168,7 +168,9 @@ static int row_of(const char *key, const char *prefix)
         return -1;
     char *end = nullptr;
     const long row = strtol(key + length, &end, 10);
-    return end != key + length && !*end && row >= 0 && row <= INT_MAX ? (int)row : -1;
+    if (end == key + length || *end)
+        return -1;
+    return row >= 0 && row <= INT_MAX ? (int)row : -1;
 }
 
 /**
@@ -225,7 +227,8 @@ static bool player_turns(int owner)
  */
 static bool has_pad(void)
 {
-    return IN_SdlPadConnected(player) || (player > 0 && plugged(player));
+    const bool other = player > 0 && plugged(player);
+    return other || IN_SdlPadConnected(player);
 }
 
 /**
@@ -290,7 +293,7 @@ static int device_value(const DeviceRow *row, int *minimum, int *maximum)
 /**
  * Gives the value text of a setting row.
  * @param row The row.
- * @return The words.
+ * @return The words, or nullptr for a value too long for its text.
  */
 static const char *device_value_text(const DeviceRow *row)
 {
@@ -298,13 +301,14 @@ static const char *device_value_text(const DeviceRow *row)
     int maximum = 0;
     const int value = device_value(row, &minimum, &maximum);
     char *text = slot_text();
+    bool whole = false;
     switch (row->format) {
     case FORMAT_CHOICE: return row->choices[value - minimum];
-    case FORMAT_TENTHS: (void)snprintf(text, TEXT_BYTES, "%d.%d", value / 10, value % 10); break;
-    case FORMAT_BAR: (void)snprintf(text, TEXT_BYTES, "%d%%", value); break;
-    case FORMAT_NUMBER: (void)snprintf(text, TEXT_BYTES, "%d", value); break;
+    case FORMAT_TENTHS: whole = Com_Format(text, TEXT_BYTES, "%d.%d", value / 10, value % 10); break;
+    case FORMAT_BAR: whole = Com_Format(text, TEXT_BYTES, "%d%%", value); break;
+    case FORMAT_NUMBER: whole = Com_Format(text, TEXT_BYTES, "%d", value); break;
     }
-    return text;
+    return whole ? text : nullptr;
 }
 
 /**
@@ -454,8 +458,7 @@ static const char *cell_text(int row, int slot)
     if (!image)
         return "NONE";
     char *text = slot_text();
-    (void)snprintf(text, TEXT_BYTES, MWUI_CAP_MARK "%s" MWUI_CAP_MARK, image);
-    return text;
+    return Com_Format(text, TEXT_BYTES, MWUI_CAP_MARK "%s" MWUI_CAP_MARK, image) ? text : nullptr;
 }
 
 /**
@@ -611,8 +614,9 @@ static const MwuiNode *build_device(int owner)
     if (shown_device == PLAYERS_DEVICE_PAD)
         device_nodes[count++] = (MwuiNode){.kind = MWUI_BUTTON, .id = PLAYERS_ID_VIBRATE, .text_key = "device.vibrate"};
     for (int i = 0; i < rows; ++i) {
-        (void)snprintf(device_keys[i][0], sizeof device_keys[i][0], "device.row.%d", i);
-        (void)snprintf(device_keys[i][1], sizeof device_keys[i][1], "device.value.%d", i);
+        if (!Com_Format(device_keys[i][0], sizeof device_keys[i][0], "device.row.%d", i) ||
+            !Com_Format(device_keys[i][1], sizeof device_keys[i][1], "device.value.%d", i))
+            return nullptr;
         device_nodes[count++] = (MwuiNode){.kind = row[i].format == FORMAT_BAR ? MWUI_SLIDER : MWUI_CHOICE,
                                            .id = PLAYERS_ID_ROW_FIRST + i, .text_key = device_keys[i][0],
                                            .value_key = device_keys[i][1]};
@@ -639,11 +643,13 @@ static const MwuiNode *build_bindings(void)
     bind_nodes[count++] = (MwuiNode){.kind = MWUI_HBOX, MWUI_CHILDREN(bind_header)};
     for (int row = 0; row < listed; ++row) {
         MwuiNode *cells = bind_cells[row];
-        (void)snprintf(bind_keys[row][0], sizeof bind_keys[row][0], "bind.row.%d", row);
+        if (!Com_Format(bind_keys[row][0], sizeof bind_keys[row][0], "bind.row.%d", row))
+            return nullptr;
         cells[0] = (MwuiNode){.kind = MWUI_LABEL, .text_key = bind_keys[row][0], .min_w = BIND_SIDE_W, .caption = 1, .lead = 1};
         for (int slot = 0; slot < PLAYERS_SLOTS; ++slot) {
             const int cell = row * PLAYERS_SLOTS + slot;
-            (void)snprintf(bind_keys[row][1 + slot], sizeof bind_keys[row][1 + slot], "bind.cell.%d", cell);
+            if (!Com_Format(bind_keys[row][1 + slot], sizeof bind_keys[row][1 + slot], "bind.cell.%d", cell))
+                return nullptr;
             cells[1 + slot] = (MwuiNode){.kind = MWUI_BUTTON, .id = PLAYERS_ID_ROW_FIRST + cell,
                                          .text_key = bind_keys[row][1 + slot], .min_w = slot ? BIND_SIDE_W : BIND_MIDDLE_W};
         }
@@ -703,7 +709,7 @@ static const MwuiNode *build_of(void *state, int *focus_id)
 static const char *name_of(int owner)
 {
     switch (owner) {
-    case PLAYERS_SCREEN_HUB: return "Controls";
+    case PLAYERS_SCREEN_HUB: return "Control options";
     case PLAYERS_SCREEN_BINDINGS: return "Key bindings";
     case PLAYERS_SCREEN_RESET: return "Reset bindings confirmation";
     case PLAYERS_SCREEN_SELECT: return "Controllers";
@@ -923,7 +929,9 @@ bool Players_Capturing(void)
 bool Players_CaptureCell(int row, int slot)
 {
     IN_BindRow bound;
-    if (capture_row >= 0 || slot < 0 || slot >= PLAYERS_SLOTS || !bind_row(row, &bound))
+    if (slot < 0 || slot >= PLAYERS_SLOTS)
+        return false;
+    if (capture_row >= 0 || !bind_row(row, &bound))
         return false;
     const char *replaced = Players_CellKey(row, slot);
     if (!capture_for(bound, replaced))

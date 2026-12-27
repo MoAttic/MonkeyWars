@@ -23,7 +23,7 @@
 static const int k_owners[] = {
     0,     2,     3,     9,     24,    27,    33, /* title */
     1,     14,    23,    25,    31,    32, /* pause */
-    20001, 20002, 20005, 20028, 20032, 20033, 20045, 20046, /* options */
+    20001, 20002, 20005, 20028, 20032, 20033, 20046, /* options */
     5,     20003, 20013, 20022, 20023, 20024,        /* players */
     7,     8,     12,                                /* select */
     20,    21,    26,    20018, 20027,               /* match */
@@ -339,7 +339,7 @@ static void every_screen(void) {
 
 /* Screens opened, cut and closed over each other faster than any transition ends. */
 static void churn(void) {
-    static const int menu[] = {3, 5, 20001, 20002, 20005, 20028, 20032, 20033, 20045, 20046};
+    static const int menu[] = {3, 5, 20001, 20002, 20005, 20028, 20032, 20033, 20046};
     enum { MENU = sizeof menu / sizeof menu[0] };
     int refused = 0;
     for (int i = 0; i < MENU; ++i) {

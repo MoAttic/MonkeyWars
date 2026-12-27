@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The options pages walked with the pad through the real screen stack, router and options actions: Cheats opens on BACK,
+/* The options pages walked with the pad through the real screen stack, router and options actions: Cheats opens on GO BACK,
  * its cursor moves and turns rows, Credits opens and closes, and a turned tab keeps the cursor on the tabs. Only the
  * settings behind the cheats, the outputs and the credits text are stand ins. */
 #include <stdio.h>
@@ -16,6 +16,7 @@
 #include "ui/screens/options_rows.h"
 #include "ui/ui_scene.h"
 #include "ui/ui_screen.h"
+#include "qcommon/com_format.h"
 
 enum { PAGE_OPTIONS = 20001, PAGE_VIDEO = 20002, PAGE_GAME = 20005, PAGE_CHEATS = 20032, SETTLE_TICKS = 200 };
 
@@ -31,7 +32,7 @@ static int cheat_is_locked(int index) {
 }
 static void outputs(OptOutputs *out) {
     out->monitor_count = 1;
-    (void)snprintf(out->monitor[0],sizeof out->monitor[0], "Panel");
+    Test_Check(Com_Format(out->monitor[0], sizeof out->monitor[0], "Panel"), "the text fits");
 }
 static const char *credits_line(int index) {
     static const char *const lines[] = {"TEAM", "ONE", nullptr};
@@ -92,9 +93,9 @@ static void check_cheats(void) {
         press(MWUI_IN_DOWN);
     press(MWUI_IN_ACCEPT);
     settle();
-    at(PAGE_CHEATS, id_of(PAGE_CHEATS, "BACK"), "cheats opens on BACK");
+    at(PAGE_CHEATS, id_of(PAGE_CHEATS, "GO BACK"), "cheats opens on GO BACK");
     press(MWUI_IN_DOWN);
-    at(PAGE_CHEATS, id_of(PAGE_CHEATS, "BACK"), "down from the last row stays");
+    at(PAGE_CHEATS, id_of(PAGE_CHEATS, "GO BACK"), "down from the last row stays");
     press(MWUI_IN_UP);
     at(PAGE_CHEATS, id_of(PAGE_CHEATS, "CREDITS"), "up reaches CREDITS");
     press(MWUI_IN_UP);
@@ -126,7 +127,7 @@ static void check_credits(void) {
         press(MWUI_IN_DOWN);
     press(MWUI_IN_ACCEPT);
     settle();
-    at(OPT_PAGE_CREDITS, id_of(OPT_PAGE_CREDITS, "BACK"), "credits opens on BACK");
+    at(OPT_PAGE_CREDITS, id_of(OPT_PAGE_CREDITS, "GO BACK"), "credits opens on GO BACK");
     UI_ScreenReset();
 }
 
@@ -159,26 +160,31 @@ static void check_n64_reset(void) {
     settle();
     press(MWUI_IN_UP);
     press(MWUI_IN_RIGHT);
+    press(MWUI_IN_RIGHT);
     press(MWUI_IN_DOWN);
+    at(PAGE_GAME, id_of(PAGE_GAME, "ORIGINAL FRAG TAG BUG:"), "the N64 Options tab starts with the quirks");
+    for (int i = 0; i < 3; ++i)
+        press(MWUI_IN_DOWN);
+    at(PAGE_GAME, id_of(PAGE_GAME, "RESET TO N64 EXPERIENCE"), "the reset stands under them");
     press(MWUI_IN_DOWN);
-    at(PAGE_GAME, id_of(PAGE_GAME, "N64 OPTIONS"), "the General tab holds the N64 options");
-    press(MWUI_IN_ACCEPT);
-    settle();
-    at(OPT_PAGE_N64, id_of(OPT_PAGE_N64, "RESET ALL TO N64"), "the N64 options open on the reset");
+    at(PAGE_GAME, id_of(PAGE_GAME, "GO BACK"), "right above GO BACK");
+    press(MWUI_IN_UP);
     press(MWUI_IN_ACCEPT);
     settle();
     at(OPT_PAGE_N64_RESET, id_of(OPT_PAGE_N64_RESET, "CANCEL"), "the question opens on CANCEL");
     press(MWUI_IN_ACCEPT);
     settle();
-    at(OPT_PAGE_N64, id_of(OPT_PAGE_N64, "RESET ALL TO N64"), "CANCEL goes back");
+    at(PAGE_GAME, id_of(PAGE_GAME, "ORIGINAL FRAG TAG BUG:"), "CANCEL goes back to the N64 Options tab");
     Test_Check(!strcmp(motech_cvar_find(s_cvars, "r_fog")->string, "0"), "and keeps the settings");
+    for (int i = 0; i < 3; ++i)
+        press(MWUI_IN_DOWN);
     press(MWUI_IN_ACCEPT);
     settle();
     press(MWUI_IN_UP);
     at(OPT_PAGE_N64_RESET, id_of(OPT_PAGE_N64_RESET, "YES, RESET TO N64"), "up reaches YES");
     press(MWUI_IN_ACCEPT);
     settle();
-    Test_Check(UI_ScreenTop(UI_LAYER_MENU) == OPT_PAGE_N64, "YES closes the question");
+    Test_Check(UI_ScreenTop(UI_LAYER_MENU) == PAGE_GAME, "YES closes the question");
     Test_Check(!strcmp(motech_cvar_find(s_cvars, "r_fog")->string, "1") &&
                    !strcmp(motech_cvar_find(s_cvars, "g_flyoverRun")->string, "1"),
                "and writes the settings of the console");

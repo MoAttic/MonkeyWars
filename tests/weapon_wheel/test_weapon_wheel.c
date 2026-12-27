@@ -427,7 +427,23 @@ static void test_wheel_closes_when_play_stops(void) {
     }
 }
 
+/* The move stick reaches the player as it is: no curve bends a full, a slanted or a walking push. */
+static void test_move_reaches_the_player(void) {
+    static const IN_Stick pushes[] = {{0.0f, 1.0f},  {0.0f, -1.0f},  {1.0f, 0.0f},         {-1.0f, 0.0f},
+                                      {0.0f, 0.5f},  {-0.5f, 0.0f},  {0.70710678f, 0.70710678f}, {-0.35355339f, 0.35355339f},
+                                      {0.25f, -0.75f}, {0.0f, 0.0f}};
+    size_t i;
+    setup_player(20);
+    for (i = 0; i < sizeof pushes / sizeof pushes[0]; ++i) {
+        fake_modern_input.move = pushes[i];
+        step_frame();
+        assert(arena.input.forward == pushes[i].y && arena.input.shapedForward == pushes[i].y);
+        assert(arena.input.strafe == pushes[i].x && arena.input.shapedStrafe == pushes[i].x);
+    }
+}
+
 int main(void) {
+    test_move_reaches_the_player();
     test_mouse_dead_zone_accumulates();
     test_mouse_offset_is_clamped();
     test_stick_dead_zone();

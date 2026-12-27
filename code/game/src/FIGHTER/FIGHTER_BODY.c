@@ -30,14 +30,12 @@
 #include "PORT/FIGHTER_SEAT.H"
 #include "PORT/GAME_AUDIO.H"
 #include "PORT/GAME_FAIL.H"
-#include "PORT/GAME_OPTIONS.H"
 #include "PORT/PREVIEW_STAGE.H"
 #include "RENDER/GEOMETRY_DRAWPARTS.H"
 #include "RENDER/GEOMETRY_MODEL.H"
 #include "assets/pack_cast.h"
 #include "assets/pack_fighter.h"
 #include "audio/s_events.h"
-#include "fighter/fighter_doll.h"
 #include "fighter/fighter_pose.h"
 #include "motech/status.h"
 #include "qcommon/com_seat.h"
@@ -64,7 +62,6 @@ enum {
 static constexpr uint32_t CLIMB_BITS = 0x2000u; /* of the motion state */
 static constexpr uint32_t SWIM_BITS = 0x1000u;
 static constexpr float LONGEST_STEP = 0.25f;  /* a fighter that was not drawn for a while does not rush to catch up */
-static constexpr float FEET_REACH = 1.0f;     /* metres around a fighter where a foot looks for ground */
 static constexpr float HALF_TURN = 3.14159265f;
 /* The place of a gun model that the right hand of a base body holds, in the units of the model: the middle of the wrists of
  * the base bodies. Every gun of the game is made for it. The barrel runs from there along -z, and -y of the model is up. */
@@ -180,7 +177,9 @@ static void make_room(void) {
         for (size_t i = 0; i < s_look_slots; ++i) {
             const Look *look = s_looks[i];
             const int number = PACK_CHARACTER_FIRST + (int)i;
-            if (look != NULL && look->rig != NULL && !worn(number) && (oldest < 0 || s_look_turn - look->used > idle)) {
+            if (look == NULL || look->rig == NULL || worn(number))
+                continue;
+            if (oldest < 0 || s_look_turn - look->used > idle) {
                 oldest = number;
                 idle = s_look_turn - look->used;
             }
@@ -232,11 +231,11 @@ static const Look *look_of(int number) {
         return NULL;
     char why[256] = "it has more bones than joints";
     int status = Pack_FighterLoad(Geometry_ModelsVfs(), character, &look->fighter, why, sizeof why);
-    if (status == MOTECH_OK && (look->fighter.joint_count > MOTECH_SKELETON_MAX_JOINTS ||
-                                look->fighter.model.bone_count > look->fighter.joint_count))
-        status = MOTECH_ERR_FORMAT;
-    else if (status == MOTECH_OK)
-        status = FighterRig_Create(s_animation, &look->fighter, &look->rig, why, sizeof why);
+    if (status == MOTECH_OK) {
+        const bool oversized = look->fighter.joint_count > MOTECH_SKELETON_MAX_JOINTS ||
+                               look->fighter.model.bone_count > look->fighter.joint_count;
+        status = oversized ? MOTECH_ERR_FORMAT : FighterRig_Create(s_animation, &look->fighter, &look->rig, why, sizeof why);
+    }
     if (status == MOTECH_ERR_NOMEM)
         G_Fatal("Fighter: no memory for %s:%s", character->pack, character->id);
     if (status != MOTECH_OK) {
@@ -266,9 +265,10 @@ bool Fighter_PortraitReady(int number, int seat) {
         s_rest[seat].since = g_gameFrameCounter;
     }
     const size_t slot = (size_t)(number - PACK_CHARACTER_FIRST);
-    const bool loaded = number >= PACK_CHARACTER_FIRST && slot < s_look_slots && s_looks[slot] != NULL &&
-                        s_looks[slot]->rig != NULL;
-    return (loaded || g_gameFrameCounter - s_rest[seat].since >= PORTRAIT_REST_FRAMES) && look_of(number) != NULL;
+    const Look *look = number >= PACK_CHARACTER_FIRST && slot < s_look_slots ? s_looks[slot] : NULL;
+    const bool loaded = look != NULL && look->rig != NULL;
+    const bool rested = loaded || g_gameFrameCounter - s_rest[seat].since >= PORTRAIT_REST_FRAMES;
+    return rested && look_of(number) != NULL;
 }
 
 /* Makes a seat ready to wear a look, with a fresh pose. */
@@ -452,17 +452,6 @@ bool Fighter_DeathOf(SharedPlayer *player, CVector3 before, FighterDeath *out) {
     return true;
 }
 
-/* Stands the feet of a walking fighter on the steps and slopes under them. */
-static void plant_feet(Seat *seat) {
-    const LevelActor *actor = &seat->player->actor;
-    const MoTechPose still = {{0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f, 1.0f}};
-    FighterDolls *dolls = Fighter_FallenWorld();
-    FighterStand stand = {.world = FighterDolls_World(dolls), .level = FighterDolls_LevelGroup()};
-    to_world(&still, 1, actor->position0, actor->yaw, &stand.model);
-    if (FighterDolls_Near(dolls, stand.model.position, FEET_REACH) != MOTECH_OK || FighterPose_Plant(seat->pose, &stand) < 0)
-        G_Fatal("Fighter: the feet of character %d found no ground to stand on", seat->number);
-}
-
 static float share_of(float speed) {
     const float share = speed / g_playerGroundMovementParameters.speedLimit;
     if (share < -1.0f)
@@ -471,14 +460,27 @@ static float share_of(float speed) {
 }
 
 static bool fire_animation(s32 id) {
-    return id == 4000 || id == 4100 || id == 4400 || id == 4405 || id == 4420 || (id >= 24150 && id <= 24158);
+    if (id >= 24150 && id <= 24158)
+        return true;
+    switch (id) {
+    case 4000:
+    case 4100:
+    case 4400:
+    case 4405:
+    case 4420:
+        return true;
+    default:
+        return false;
+    }
 }
 
 static void step_pose(Seat *seat, float seconds) {
     const SharedPlayer *player = seat->player;
     const s32 gun = (uint8_t)player->weapon.behavior.state;
     const s32 animation = player->animationId;
-    if ((gun == GUN_FIRING && seat->gun_state != GUN_FIRING) || (animation != seat->animation && fire_animation(animation)))
+    const bool gun_fired = gun == GUN_FIRING && seat->gun_state != GUN_FIRING;
+    const bool arm_fired = animation != seat->animation && fire_animation(animation);
+    if (gun_fired || arm_fired)
         seat->shots++;
     if (player->health < seat->health)
         seat->hurts++;
@@ -492,8 +494,6 @@ static void step_pose(Seat *seat, float seconds) {
                                 .dead = player->health == 0, .shots = seat->shots, .hurts = seat->hurts};
     if (FighterPose_Step(seat->pose, &input, seconds) != MOTECH_OK)
         G_Fatal("Fighter: the pose of character %d did not step", seat->number);
-    if (input.grounded && !input.climbing && !input.swimming && !input.dead && G_OptionToggle("g_footik"))
-        plant_feet(seat);
 }
 
 /* The joints and the world matrix that show the seat now. */
@@ -535,8 +535,9 @@ CVector3 Fighter_GunPlace(const LevelActor *actor, int bone, CVector3 place) {
         return place;
     for (int i = 0; i < SEATS; ++i) {
         Seat *seat = &s_seats[i];
-        if (seat->pose == NULL || &seat->player->actor != actor || seat->player->record->look == 0 ||
-            actor->type == g_fragTagModelId)
+        if (seat->pose == NULL || &seat->player->actor != actor)
+            continue;
+        if (seat->player->record->look == 0 || actor->type == g_fragTagModelId)
             continue;
         const Look *look = s_looks[seat->number - PACK_CHARACTER_FIRST];
         float world[16], base[16], gun[16];

@@ -5,6 +5,7 @@
 #include "ui/screens/options_rows.h"
 
 #include <errno.h>
+#include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -12,7 +13,9 @@
 #include "audio/s_mixer.h"
 #include "motech/audio.h"
 #include "motech/status.h"
+#include "qcommon/com_format.h"
 #include "sys/sys_cvars.h"
+#include "ui/mwui_theme.h"
 #include "ui/screens/rom_text.h"
 
 /* Shared choice labels. */
@@ -43,7 +46,7 @@ static const char *const k_latency[] = {"LOW", "BALANCED", "SAFE", nullptr};
 static const char *const k_latency_values[] = {"low", "balanced", "safe", nullptr};
 /* Tab names of the Video (20002) and Game (20005) pages: port words, the cartridge has no tab strings. */
 static const char *const k_video_tabs[] = {"DISPLAY", "GRAPHICS", "HUD"};
-static const char *const k_game_tabs[] = {"MULTIPLAYER", "GENERAL"};
+static const char *const k_game_tabs[] = {"GENERAL", "MULTIPLAYER", "N64 OPTIONS"};
 /* The settings of the original console over every options page. The audio rows and the pointer have no original of their own
  * and go back to their defaults. The binds and the input tuning are reset through the binding's own hook. */
 static const OptPresetValue k_n64_preset[] = {
@@ -106,7 +109,6 @@ static const OptPresetValue k_n64_preset[] = {
     {"g_ragdoll", "0"},
     {"g_gibs", "1"},
     {"g_corpsefade", "0"},
-    {"g_footik", "0"},
     {"g_skipIntro", "0"},
     {"g_fragTagBug", "1"},
     {"g_flyoverRun", "1"},
@@ -173,19 +175,21 @@ enum { OUTPUT_SHOWN = 20 };
 #define HEADING(text) {.kind = OPT_ROW_LABEL, .caption = {text}, .section = -1}
 #define CHEAT(text, index) {.kind = OPT_ROW_CHEAT, .caption = {text}, .target = (index), .labels = k_onoff, .section = -1}
 #define LINK(text, owner) {.kind = OPT_ROW_LINK, .caption = {text}, .target = (owner), .section = -1}
-#define SEC_LINK(sec, text, owner) {.kind = OPT_ROW_LINK, .caption = {text}, .target = (owner), .section = (sec)}
+/* A link of one tab in the group at the foot of its page, right above GO BACK. */
+#define FOOT_LINK(sec, text, owner) \
+    {.kind = OPT_ROW_LINK, .caption = {text}, .target = (owner), .section = (sec), .foot = true}
 #define SEC_OUTPUT(sec, what, text, name) {.kind = (what), .caption = {text}, .cvar = (name), .section = (sec)}
 #define CREDIT(line) {.kind = OPT_ROW_CREDIT, .target = (line), .section = -1}
-#define BACK {.kind = OPT_ROW_BACK, .caption = {ROM(ROM_TEXT_BACK)}, .section = -1}
+#define BACK {.kind = OPT_ROW_BACK, .caption = {ROM(ROM_TEXT_GO_BACK)}, .section = -1, .foot = true}
 
 /* Rows with a literal caption are port words: the cartridge has no string for them. Options (20001) and the pages under it are
  * the port's own native pages, and the main menu and the pause bay open the same ones. */
 static const OptRow k_options_rows[] = {
-    LINK("VIDEO", 20002),
-    LINK("AUDIO", 20028),
-    LINK("CONTROLS", 5),
-    LINK("GAME", 20005),
-    LINK("MODS", 20035),
+    LINK("VIDEO OPTIONS", 20002),
+    LINK("AUDIO OPTIONS", 20028),
+    LINK("CONTROL OPTIONS", 5),
+    LINK("GAME OPTIONS", 20005),
+    LINK("MOD OPTIONS", 20035),
     LINK(ROM(ROM_TEXT_CHEATS), 20032),
     BACK,
 };
@@ -221,24 +225,20 @@ static const OptRow k_video_rows[] = {
     BACK,
 };
 static const OptRow k_game_rows[] = {
-    /* Tab 0: MULTIPLAYER */
+    /* Tab 0: GENERAL */
     SEC_CHOICE(0, "BLOOD:", "g_bloodColor", k_blood),
-    SEC_CHOICE_TEXT(0, "2P SPLIT SCREEN:", "g_twoPlayerLayout", k_two_player, k_two_player_values),
-    SEC_CHOICE(0, "3P SPLIT POSITION:", "g_threePlayerLayout", k_three_player),
     SEC_TOGGLE(0, "RAGDOLLS:", "g_ragdoll"),
     SEC_CHOICE(0, "GIBS:", "g_gibs", k_gibs),
     SEC_CHOICE_TEXT(0, "CORPSE DURATION:", "g_corpsefade", k_bodies, k_bodies_values),
-    SEC_TOGGLE(0, "FOOT PLACEMENT (EXP):", "g_footik"),
-    /* Tab 1: GENERAL */
-    SEC_TOGGLE(1, "SKIP INTRO:", "g_skipIntro"),
-    SEC_LINK(1, "N64 OPTIONS", OPT_PAGE_N64),
-    BACK,
-};
-static const OptRow k_n64_rows[] = {
-    LINK("RESET ALL TO N64", OPT_PAGE_N64_RESET),
-    OPT_TOGGLE("ORIGINAL FRAG TAG BUG:", "g_fragTagBug"),
-    OPT_TOGGLE("FLYOVER RUN IN PLACE:", "g_flyoverRun"),
-    OPT_TOGGLE("CENSORED MODELS:", "g_censoredModels"),
+    SEC_TOGGLE(0, "SKIP INTRO:", "g_skipIntro"),
+    /* Tab 1: MULTIPLAYER */
+    SEC_CHOICE_TEXT(1, "2P SPLIT SCREEN:", "g_twoPlayerLayout", k_two_player, k_two_player_values),
+    SEC_CHOICE(1, "3P SPLIT POSITION:", "g_threePlayerLayout", k_three_player),
+    /* Tab 2: N64 OPTIONS */
+    SEC_TOGGLE(2, "ORIGINAL FRAG TAG BUG:", "g_fragTagBug"),
+    SEC_TOGGLE(2, "FLYOVER RUN IN PLACE:", "g_flyoverRun"),
+    SEC_TOGGLE(2, "CENSORED MODELS:", "g_censoredModels"),
+    FOOT_LINK(2, "RESET TO N64 EXPERIENCE", OPT_PAGE_N64_RESET),
     BACK,
 };
 static const OptRow k_n64_reset_rows[] = {
@@ -276,29 +276,33 @@ static_assert(sizeof k_credits_rows / sizeof k_credits_rows[0] == OPT_CREDITS_SH
 
 /* The number of entries of a table. */
 #define ENTRIES(table) ((int)(sizeof(table) / sizeof((table)[0])))
-#define PAGE(id, label, width, table) {.owner = (id), .name = (label), .min_w = (width), .rows = (table), .count = ENTRIES(table)}
-/* Room in design units that sets BACK apart from the row above it. */
+/* Room in design units that sets the group at the foot of a page apart from the rows above it. */
 #define BACK_GAP 3.8f
-/* The first page of the options: a pane 1060 by 708 pixels large at 1080 lines, with larger words and BACK set apart. */
+#define PAGE(id, label, width, table)                                                                    \
+    {.owner = (id), .name = (label), .min_w = (width), .rows = (table), .count = ENTRIES(table), .back_gap = BACK_GAP}
+/* The first page of the options: a pane 1060 by 708 pixels large at 1080 lines, with larger words. */
 #define ROOT_PAGE(id, label, table)                                                                      \
     {.owner = (id), .name = (label), .min_w = 235.6f, .rows = (table), .count = ENTRIES(table), .row_h = 17.6f, \
      .letters = 1.15f, .back_gap = BACK_GAP}
-/* A page whose cursor opens on its last row, BACK or CANCEL. */
-#define BACK_PAGE(id, label, width, table) \
+/* A page whose cursor opens on GO BACK. */
+#define BACK_PAGE(id, label, width, table)                                                               \
+    {.owner = (id), .name = (label), .min_w = (width), .rows = (table), .count = ENTRIES(table),         \
+     .back_gap = BACK_GAP, .start_on_back = true}
+/* A question whose cursor opens on its last answer. It has no group at its foot. */
+#define ASK_PAGE(id, label, width, table) \
     {.owner = (id), .name = (label), .min_w = (width), .rows = (table), .count = ENTRIES(table), .start_on_back = true}
-#define TAB_PAGE(id, label, tab_table, width, table, gap)                                               \
+#define TAB_PAGE(id, label, tab_table, width, table)                                                    \
     {.owner = (id), .name = (label), .tabs = (tab_table), .tab_count = ENTRIES(tab_table), .min_w = (width), \
-     .rows = (table), .count = ENTRIES(table), .back_gap = (gap)}
+     .rows = (table), .count = ENTRIES(table), .back_gap = BACK_GAP}
 
 static const OptPage k_pages[] = {
     ROOT_PAGE(20001, "Options", k_options_rows),
-    TAB_PAGE(20002, "Video", k_video_tabs, 300.0f, k_video_rows, BACK_GAP),
-    TAB_PAGE(20005, "Game", k_game_tabs, 300.0f, k_game_rows, 0.0f),
-    PAGE(20028, "Audio", 300.0f, k_audio_rows),
+    TAB_PAGE(20002, "Video options", k_video_tabs, 300.0f, k_video_rows),
+    TAB_PAGE(20005, "Game options", k_game_tabs, 300.0f, k_game_rows),
+    PAGE(20028, "Audio options", 300.0f, k_audio_rows),
     BACK_PAGE(20032, "Cheats", 260.0f, k_cheats_rows),
     BACK_PAGE(OPT_PAGE_CREDITS, "Credits", 260.0f, k_credits_rows),
-    PAGE(OPT_PAGE_N64, "N64 options", 260.0f, k_n64_rows),
-    BACK_PAGE(OPT_PAGE_N64_RESET, "N64 reset confirmation", 220.0f, k_n64_reset_rows),
+    ASK_PAGE(OPT_PAGE_N64_RESET, "N64 reset confirmation", 220.0f, k_n64_reset_rows),
 };
 
 #pragma clang diagnostic pop
@@ -307,7 +311,7 @@ static const OptPage k_pages[] = {
 typedef struct OptBuilt {
     const OptPage *page;
     MwuiNode root;
-    MwuiNode kids[OPT_MAX_ROWS + 2]; /* one slot for the tab strip and one for the room above BACK */
+    MwuiNode kids[OPT_MAX_ROWS + 2]; /* one slot for the tab strip and one for the room above the foot */
     char vkey[OPT_MAX_ROWS][8];
 } OptBuilt;
 
@@ -321,9 +325,11 @@ static OptOutputs s_outputs;
 static int s_credits_top, s_credits_ticks;
 
 int Options_Bind(const OptBinding *binding) {
-    if (!binding || !binding->cvars || !binding->config || !binding->cheat_is_on || !binding->cheat_set ||
-        !binding->cheat_is_locked || !binding->outputs || !binding->credits_line || !binding->audio ||
-        !binding->controls_reset)
+    if (!binding || !binding->cvars || !binding->config)
+        return MOTECH_ERR_INVALID;
+    const bool cheats = binding->cheat_is_on && binding->cheat_set && binding->cheat_is_locked;
+    const bool machine = binding->outputs && binding->audio && binding->controls_reset;
+    if (!cheats || !machine || !binding->credits_line)
         return MOTECH_ERR_INVALID;
     s_bind = *binding;
     s_bound = true;
@@ -352,7 +358,9 @@ const OptRow *Options_RowFind(const char *cvar) {
 }
 
 int Options_TabAdjust(const OptPage *page, int delta) {
-    if (!page || page->tab_count <= 0 || (delta != -1 && delta != 1))
+    if (!page || page->tab_count <= 0)
+        return MOTECH_ERR_INVALID;
+    if (delta != -1 && delta != 1)
         return MOTECH_ERR_INVALID;
     const ptrdiff_t slot = page - k_pages;
     if (slot < 0 || slot >= Options_PageCount())
@@ -362,7 +370,7 @@ int Options_TabAdjust(const OptPage *page, int delta) {
 }
 
 int Options_TabSet(const OptPage *page, int index) {
-    if (!page || page->tab_count <= 0 || index < 0 || index >= page->tab_count)
+    if (!page || index < 0 || index >= page->tab_count)
         return MOTECH_ERR_INVALID;
     const ptrdiff_t slot = page - k_pages;
     if (slot < 0 || slot >= Options_PageCount())
@@ -434,8 +442,25 @@ static int choice_index(const OptRow *row, const char *text) {
  * @return True for the resolution, frame limit, sync, monitor and antialiasing rows.
  */
 static bool is_output(const OptRow *row) {
-    return row->kind == OPT_ROW_RESOLUTION || row->kind == OPT_ROW_FRAME_LIMIT || row->kind == OPT_ROW_SYNC ||
-           row->kind == OPT_ROW_MONITOR || row->kind == OPT_ROW_ANTIALIAS;
+    switch (row->kind) {
+    case OPT_ROW_RESOLUTION:
+    case OPT_ROW_FRAME_LIMIT:
+    case OPT_ROW_SYNC:
+    case OPT_ROW_MONITOR:
+    case OPT_ROW_ANTIALIAS:
+        return true;
+    default:
+        return false;
+    }
+}
+
+/**
+ * Tells whether a row picks one label of a list the table names.
+ * @param row Row table entry.
+ * @return True for the toggles and the choices.
+ */
+static bool is_choice(const OptRow *row) {
+    return row->kind == OPT_ROW_TOGGLE || row->kind == OPT_ROW_CHOICE;
 }
 
 /**
@@ -479,15 +504,27 @@ static bool windowed(void) {
 }
 
 /**
+ * Tells whether the frame rate unlock is off, so no cap holds and the display paces the pictures.
+ * @return True for an unlock that reads 0.
+ */
+static bool cap_locked(void) {
+    long unlock;
+    return cvar_whole(SYS_CVAR_FPS_UNLOCK, &unlock) && unlock == 0;
+}
+
+/**
  * Finds the antialiasing the picture has. A sampled method with no samples draws none, so it is off.
  * @param method Text of the method cvar.
  * @return The entry, or -1 for a method that is none of them.
  */
 static int antialias_index(const char *method) {
     long samples;
-    for (int i = 0; i < ANTIALIAS_COUNT; ++i)
-        if (!strcmp(method, k_antialias[i].method))
-            return i < ANTIALIAS_SAMPLED || (cvar_whole("r_msaa", &samples) && samples > 1) ? i : ANTIALIAS_OFF;
+    for (int i = 0; i < ANTIALIAS_COUNT; ++i) {
+        if (strcmp(method, k_antialias[i].method) != 0)
+            continue;
+        const bool sampled = cvar_whole("r_msaa", &samples) && samples > 1;
+        return i < ANTIALIAS_SAMPLED || sampled ? i : ANTIALIAS_OFF;
+    }
     return -1;
 }
 
@@ -576,9 +613,10 @@ static int output_index(const OptRow *row, const char *text) {
     long number, height;
     switch (row->kind) {
     case OPT_ROW_RESOLUTION:
+        if (!parse_whole(text, &number) || !cvar_whole(SYS_CVAR_WINDOW_HEIGHT, &height))
+            return -1;
         for (int i = 0; i < SIZE_COUNT; ++i)
-            if (parse_whole(text, &number) && cvar_whole(SYS_CVAR_WINDOW_HEIGHT, &height) &&
-                k_sizes[i].width == number && k_sizes[i].height == height)
+            if (k_sizes[i].width == number && k_sizes[i].height == height)
                 return i;
         return -1;
     case OPT_ROW_SYNC: {
@@ -604,22 +642,46 @@ static int output_index(const OptRow *row, const char *text) {
 }
 
 /**
+ * Writes the value text of a row. A text longer than its room is cut.
+ * @param out Destination text.
+ * @param capacity Byte capacity of out.
+ * @param format A printf format.
+ * @return MOTECH_OK, or MOTECH_ERR_INVALID with an empty text for one that cannot be written.
+ */
+[[gnu::format(printf, 3, 4)]] static int value_text(char *out, size_t capacity, const char *format, ...) {
+    va_list args;
+    va_start(args, format);
+    const int length = vsnprintf(out, capacity, format, args);
+    va_end(args);
+    if (length >= 0)
+        return MOTECH_OK;
+    out[0] = 0;
+    return MOTECH_ERR_INVALID;
+}
+
+/**
+ * Sets a cvar to a whole number.
+ * @param name Cvar name.
+ * @param number The number.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID for a number that does not fit its text, or the refusal of the registry.
+ */
+static int cvar_store(const char *name, long number) {
+    char text[OPT_VALUE_BYTES];
+    return Com_Format(text, sizeof text, "%ld", number) ? motech_cvar_set(s_bind.cvars, name, text) : MOTECH_ERR_INVALID;
+}
+
+/**
  * Stores one entry of an output row.
  * @param row Output row.
  * @param index Entry below output_count.
  * @return MOTECH_OK or the refusal of the registry.
  */
 static int output_store(const OptRow *row, int index) {
-    char text[OPT_VALUE_BYTES];
     int status;
     switch (row->kind) {
     case OPT_ROW_RESOLUTION:
-        snprintf(text, sizeof text, "%ld", k_sizes[index].width);
-        status = motech_cvar_set(s_bind.cvars, SYS_CVAR_WINDOW_WIDTH, text);
-        if (status != MOTECH_OK)
-            return status;
-        snprintf(text, sizeof text, "%ld", k_sizes[index].height);
-        return motech_cvar_set(s_bind.cvars, SYS_CVAR_WINDOW_HEIGHT, text);
+        status = cvar_store(SYS_CVAR_WINDOW_WIDTH, k_sizes[index].width);
+        return status != MOTECH_OK ? status : cvar_store(SYS_CVAR_WINDOW_HEIGHT, k_sizes[index].height);
     case OPT_ROW_SYNC:
         status = motech_cvar_set(s_bind.cvars, SYS_CVAR_VSYNC, k_syncs[index].vsync);
         return status != MOTECH_OK ? status : motech_cvar_set(s_bind.cvars, SYS_CVAR_VRR, k_syncs[index].vrr);
@@ -636,8 +698,7 @@ static int output_store(const OptRow *row, int index) {
         status = motech_cvar_set(s_bind.cvars, SYS_CVAR_FPS_UNLOCK, "1"); /* a cap holds only with the unlock on */
         return status != MOTECH_OK ? status : motech_cvar_set(s_bind.cvars, SYS_CVAR_FPS_CAP, k_limit_caps[index]);
     default:
-        snprintf(text, sizeof text, "%d", index);
-        return motech_cvar_set(s_bind.cvars, SYS_CVAR_DISPLAY, text);
+        return cvar_store(SYS_CVAR_DISPLAY, index);
     }
 }
 
@@ -688,12 +749,12 @@ static void output_label(char *out, size_t capacity, const char *name) {
  * Writes the size of the desktop, which the automatic window size follows.
  * @param out Destination text.
  * @param capacity Byte capacity of out.
+ * @return The status of the text.
  */
-static void desktop_label(char *out, size_t capacity) {
+static int desktop_label(char *out, size_t capacity) {
     if (s_outputs.display_w && s_outputs.display_h)
-        snprintf(out, capacity, "DESKTOP %uX%u", s_outputs.display_w, s_outputs.display_h);
-    else
-        snprintf(out, capacity, "DESKTOP");
+        return value_text(out, capacity, "DESKTOP %uX%u", s_outputs.display_w, s_outputs.display_h);
+    return value_text(out, capacity, "DESKTOP");
 }
 
 /**
@@ -710,46 +771,34 @@ static int output_value(const OptRow *row, const char *set, char *out, size_t ca
     long number, height;
     switch (row->kind) {
     case OPT_ROW_RESOLUTION:
-        if (!windowed()) {
-            desktop_label(out, capacity);
-            return MOTECH_OK;
-        }
+        if (!windowed())
+            return desktop_label(out, capacity);
         if (!parse_whole(set, &number) || !cvar_whole(SYS_CVAR_WINDOW_HEIGHT, &height))
             return MOTECH_ERR_INVALID;
-        if (!number && !height) {
-            desktop_label(out, capacity);
-            return MOTECH_OK;
-        }
-        snprintf(out, capacity, "%ldX%ld", number, height);
-        return MOTECH_OK;
+        if (!number && !height)
+            return desktop_label(out, capacity);
+        return value_text(out, capacity, "%ldX%ld", number, height);
     case OPT_ROW_SYNC:
         if (index < 0)
             return MOTECH_ERR_INVALID; /* to follow a variable display without waiting for it is no setting */
-        snprintf(out, capacity, "%s", k_syncs[index].label);
-        return MOTECH_OK;
+        return value_text(out, capacity, "%s", k_syncs[index].label);
     case OPT_ROW_ANTIALIAS:
         if (index < 0)
             return MOTECH_ERR_INVALID;
-        snprintf(out, capacity, "%s", k_antialias[index].label);
-        return MOTECH_OK;
+        return value_text(out, capacity, "%s", k_antialias[index].label);
     case OPT_ROW_FRAME_LIMIT:
         if (index >= 0)
-            snprintf(out, capacity, "%s", k_limits[index]);
-        else if (!strcmp(set, "auto") || (cvar_whole(SYS_CVAR_FPS_UNLOCK, &number) && number == 0))
-            snprintf(out, capacity, "DISPLAY RATE"); /* the display paces the pictures */
-        else
-            snprintf(out, capacity, "%s FPS", set); /* a cap set outside the menu */
-        return MOTECH_OK;
+            return value_text(out, capacity, "%s", k_limits[index]);
+        if (!strcmp(set, "auto") || cap_locked())
+            return value_text(out, capacity, "DISPLAY RATE"); /* the display paces the pictures */
+        return value_text(out, capacity, "%s FPS", set); /* a cap set outside the menu */
     default:
         if (!parse_whole(set, &number))
             return MOTECH_ERR_INVALID;
-        if (!s_outputs.monitor_count) {
-            snprintf(out, capacity, "NONE");
-            return MOTECH_OK;
-        }
+        if (!s_outputs.monitor_count)
+            return value_text(out, capacity, "NONE");
         output_label(name, sizeof name, index < 0 ? "NOT CONNECTED" : s_outputs.monitor[index]);
-        snprintf(out, capacity, "%ld: %s", number + 1, name);
-        return MOTECH_OK;
+        return value_text(out, capacity, "%ld: %s", number + 1, name);
     }
 }
 
@@ -763,10 +812,8 @@ static int output_value(const OptRow *row, const char *set, char *out, size_t ca
 static int audio_value(const OptRow *row, char *out, size_t capacity) {
     MoTechAudioOptions *table;
     const MoTechAudioOptionDesc *option = row_option(row, &table);
-    if (!option) {
-        snprintf(out, capacity, "NO AUDIO DEVICE");
-        return MOTECH_OK;
-    }
+    if (!option)
+        return value_text(out, capacity, "NO AUDIO DEVICE");
     if (option->kind == MOTECH_AUDIO_OPTION_CHOICE) {
         const size_t index = option->choice.get(option->user);
         const char *words = nullptr;
@@ -787,10 +834,8 @@ static int audio_value(const OptRow *row, char *out, size_t capacity) {
     if (status != MOTECH_OK)
         return status;
     if (option->kind == MOTECH_AUDIO_OPTION_TOGGLE)
-        snprintf(out, capacity, "%s", value != 0.0f ? "ON" : "OFF");
-    else
-        snprintf(out, capacity, "%d%%", (int)(value * 100.0f + 0.5f));
-    return MOTECH_OK;
+        return value_text(out, capacity, "%s", value != 0.0f ? "ON" : "OFF");
+    return value_text(out, capacity, "%d%%", (int)(value * 100.0f + 0.5f));
 }
 
 /**
@@ -819,7 +864,8 @@ static int volume_save(const OptRow *row, int steps) {
         steps = 0;
     else if (steps > VOLUME_STEPS)
         steps = VOLUME_STEPS;
-    snprintf(text, sizeof text, "%.6g", (double)steps / VOLUME_STEPS);
+    if (!Com_Format(text, sizeof text, "%.6g", (double)steps / VOLUME_STEPS))
+        return MOTECH_ERR_INVALID;
     return motech_cvar_set(s_bind.cvars, row->cvar, text);
 }
 
@@ -860,46 +906,37 @@ int Options_RowValue(const OptRow *row, char *out, size_t capacity) {
             return MOTECH_ERR_NOT_FOUND;
         /* The cartridge pads its headings with spaces to the middle. A label is centred, so the words alone are shown. */
         const char *line = s_bind.credits_line(s_credits_top + row->target);
-        if (line)
-            snprintf(out, capacity, "%s", line + strspn(line, " "));
-        return MOTECH_OK;
+        return line ? value_text(out, capacity, "%s", line + strspn(line, " ")) : MOTECH_OK;
     }
     if (row->kind == OPT_ROW_CHEAT) {
         if (!s_bound)
             return MOTECH_ERR_NOT_FOUND;
-        snprintf(out, capacity, "%s", s_bind.cheat_is_on(row->target) ? "ON" : "OFF");
-        return MOTECH_OK;
+        return value_text(out, capacity, "%s", s_bind.cheat_is_on(row->target) ? "ON" : "OFF");
     }
     if (!row->cvar)
         return MOTECH_OK;
     MoTechAudioOptions *table;
-    if (row_option(row, &table) || (row->kind == OPT_ROW_AUDIO && !row->labels))
+    const bool hardware = row->kind == OPT_ROW_AUDIO && !row->labels;
+    if (hardware || row_option(row, &table))
         return audio_value(row, out, capacity);
     const MoTechCvar *var = row_cvar(row);
     if (!var)
         return MOTECH_ERR_NOT_FOUND;
     if (row->kind == OPT_ROW_AUDIO_LEVEL) {
-        snprintf(out, capacity, "%d%%", (int)(volume_saved(row) * 100.0f + 0.5f));
-        return MOTECH_OK;
+        return value_text(out, capacity, "%d%%", (int)(volume_saved(row) * 100.0f + 0.5f));
     }
-    if (needs_missing(row)) {
-        snprintf(out, capacity, "OFF");
-        return MOTECH_OK;
-    }
+    if (needs_missing(row))
+        return value_text(out, capacity, "OFF");
     if (is_output(row))
         return output_value(row, var->string, out, capacity);
     if (row->kind == OPT_ROW_RANGE) {
         long number;
         if (!parse_whole(var->string, &number))
             return MOTECH_ERR_INVALID;
-        snprintf(out, capacity, row->percent ? "%ld%%" : "%ld", number);
-    } else {
-        int index = choice_index(row, var->string);
-        if (index < 0)
-            return MOTECH_ERR_INVALID;
-        snprintf(out, capacity, "%s", row->labels[index]);
+        return value_text(out, capacity, "%ld%s", number, row->percent ? "%" : "");
     }
-    return MOTECH_OK;
+    const int index = choice_index(row, var->string);
+    return index < 0 ? MOTECH_ERR_INVALID : value_text(out, capacity, "%s", row->labels[index]);
 }
 
 /**
@@ -950,7 +987,9 @@ static int row_store(const OptRow *row, const char *text) {
     long before = 0, after = 0;
     const bool lighting = !strcmp(row->cvar, "r_levelDynamicLighting") && cvar_whole(row->cvar, &before);
     int status = motech_cvar_set(s_bind.cvars, row->cvar, text);
-    if (status != MOTECH_OK || !lighting || !cvar_whole(row->cvar, &after) || after == before)
+    if (status != MOTECH_OK || !lighting)
+        return status;
+    if (!cvar_whole(row->cvar, &after) || after == before)
         return status;
     for (size_t i = 0; status == MOTECH_OK && i < sizeof k_light_layers / sizeof k_light_layers[0]; ++i)
         status = motech_cvar_set(s_bind.cvars, k_light_layers[i].cvar, after ? k_light_layers[i].on : "0");
@@ -1022,8 +1061,7 @@ int Options_RowAdjust(const OptRow *row, int delta) {
             number = row->min;
         else if (number > row->max)
             number = row->max;
-        snprintf(text, sizeof text, "%ld", number);
-        return row_store(row, text);
+        return Com_Format(text, sizeof text, "%ld", number) ? row_store(row, text) : MOTECH_ERR_INVALID;
     }
     if (row->kind != OPT_ROW_TOGGLE && row->kind != OPT_ROW_CHOICE && row->kind != OPT_ROW_AUDIO)
         return MOTECH_ERR_INVALID;
@@ -1035,12 +1073,11 @@ int Options_RowAdjust(const OptRow *row, int delta) {
     index = index < 0 ? 0 : (index + delta + count) % count;
     if (row->values)
         return row_store(row, row->values[index]);
-    snprintf(text, sizeof text, "%d", index);
-    return row_store(row, text);
+    return Com_Format(text, sizeof text, "%d", index) ? row_store(row, text) : MOTECH_ERR_INVALID;
 }
 
 int Options_RowIndex(const OptRow *row) {
-    if (!row || (row->kind != OPT_ROW_TOGGLE && row->kind != OPT_ROW_CHOICE))
+    if (!row || !is_choice(row))
         return -1;
     const MoTechCvar *var = row_cvar(row);
     return var ? choice_index(row, var->string) : -1;
@@ -1048,7 +1085,8 @@ int Options_RowIndex(const OptRow *row) {
 
 int Options_RowSetLevel(const OptRow *row, float level) {
     char text[OPT_VALUE_BYTES];
-    if (!row || !s_bound || !(level >= 0.0f && level <= 1.0f))
+    const bool inside = level >= 0.0f && level <= 1.0f; /* false for a level that is no number */
+    if (!row || !s_bound || !inside)
         return MOTECH_ERR_INVALID;
     if (row->kind == OPT_ROW_CHEAT) {
         s_bind.cheat_set(row->target, level >= 0.5f ? 1 : 0);
@@ -1059,8 +1097,8 @@ int Options_RowSetLevel(const OptRow *row, float level) {
         return audio_set_level(row, level);
     if (row->kind == OPT_ROW_AUDIO_LEVEL)
         return volume_save(row, (int)(level * (float)VOLUME_STEPS + 0.5f));
-    if (row->kind != OPT_ROW_RANGE && row->kind != OPT_ROW_TOGGLE && row->kind != OPT_ROW_CHOICE &&
-        row->kind != OPT_ROW_AUDIO && !is_output(row))
+    const bool levelled = row->kind == OPT_ROW_RANGE || row->kind == OPT_ROW_AUDIO || is_choice(row);
+    if (!levelled && !is_output(row))
         return MOTECH_ERR_INVALID;
     if (!is_output(row) && row_disabled(row))
         return MOTECH_ERR_UNSUPPORTED;
@@ -1077,8 +1115,7 @@ int Options_RowSetLevel(const OptRow *row, float level) {
             return MOTECH_ERR_INVALID;
         long number = row->min + (long)(level * (float)(row->max - row->min) / (float)row->step + 0.5f) * row->step;
         number = number > row->max ? row->max : number;
-        snprintf(text, sizeof text, "%ld", number);
-        return row_store(row, text);
+        return Com_Format(text, sizeof text, "%ld", number) ? row_store(row, text) : MOTECH_ERR_INVALID;
     }
     const int count = choice_count(row);
     if (!count)
@@ -1086,8 +1123,7 @@ int Options_RowSetLevel(const OptRow *row, float level) {
     const int index = (int)(level * (float)(count - 1) + 0.5f);
     if (row->values)
         return row_store(row, row->values[index]);
-    snprintf(text, sizeof text, "%d", index);
-    return row_store(row, text);
+    return Com_Format(text, sizeof text, "%d", index) ? row_store(row, text) : MOTECH_ERR_INVALID;
 }
 
 int Options_Save(void) {
@@ -1107,9 +1143,43 @@ void Options_CreditsTick(void) {
 }
 
 const char *Options_RowCaption(const OptRow *row) {
-    if (!row || (row->caption.rom_id && row->caption.text))
+    if (!row)
+        return nullptr;
+    if (row->caption.rom_id && row->caption.text)
         return nullptr; /* a caption names one source */
     return row->caption.rom_id ? RomText(row->caption.rom_id) : row->caption.text;
+}
+
+/**
+ * Counts the rows a tab of a page shows.
+ * @param page Page table.
+ * @param tab Tab index. A page with no tabs shows every row.
+ * @return The count.
+ */
+static int tab_rows(const OptPage *page, int tab) {
+    int count = 0;
+    for (int i = 0; i < page->count; ++i)
+        count += page->tab_count <= 0 || page->rows[i].section < 0 || page->rows[i].section == tab;
+    return count;
+}
+
+/**
+ * Gives the room above the group at the foot of a page: its gap and, on a tab with fewer rows than the longest one, the room
+ * of the missing rows, so the box is as tall on every tab.
+ * @param page Page table with a gap.
+ * @param tab The tab that shows.
+ * @return The room in design units.
+ */
+static float foot_room(const OptPage *page, int tab) {
+    const MwuiSpacing *spacing = &mwui_theme_shared()->spacing;
+    int longest = tab_rows(page, tab);
+    const int shown = longest;
+    for (int i = 0; i < page->tab_count; ++i) {
+        const int rows = tab_rows(page, i);
+        longest = rows > longest ? rows : longest;
+    }
+    const float row_h = page->row_h > 0.0f ? page->row_h : spacing->row_h;
+    return page->back_gap + (float)(longest - shown) * (row_h + spacing->gap);
 }
 
 const MwuiNode *Options_PageBuild(const OptPage *page, int *focus_id) {
@@ -1125,6 +1195,7 @@ const MwuiNode *Options_PageBuild(const OptPage *page, int *focus_id) {
     int first = 0;
     int last = 0;
     bool keep = kept == OPT_TAB_ID && page->tab_count > 0;
+    bool footed = false;
     built->page = page;
     for (int i = 0; i < page->count; ++i)
         if (is_output(&page->rows[i])) {
@@ -1138,10 +1209,13 @@ const MwuiNode *Options_PageBuild(const OptPage *page, int *focus_id) {
         const OptRow *row = &page->rows[i];
         if (page->tab_count > 0 && row->section >= 0 && row->section != active_tab)
             continue;
-        if (i == page->count - 1 && page->back_gap > 0.0f)
-            built->kids[written++] = (MwuiNode){.kind = MWUI_SPACER, .min_h = page->back_gap};
+        if (row->foot && !footed && page->back_gap > 0.0f) {
+            built->kids[written++] = (MwuiNode){.kind = MWUI_SPACER, .min_h = foot_room(page, active_tab)};
+            footed = true;
+        }
         MwuiNode *node = &built->kids[written++];
-        snprintf(built->vkey[i], sizeof built->vkey[i], "v%d", i);
+        if (!Com_Format(built->vkey[i], sizeof built->vkey[i], "v%d", i))
+            return nullptr;
         /* A credits line is a label of the text the roll gives it, any other row has words of its own. */
         const char *words = row->kind == OPT_ROW_CREDIT ? built->vkey[i] : Options_RowCaption(row);
         if (!words)

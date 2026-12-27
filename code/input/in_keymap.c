@@ -11,6 +11,7 @@
 
 #include "in_log.h"
 #include "motech/engine.h"
+#include "qcommon/com_format.h"
 
 enum { SCANCODE_LIMIT = SDL_SCANCODE_COUNT, MOUSE_BUTTONS = 8, PAD_KEYS = 32, KEY_NAME_MAX = 16 };
 
@@ -62,28 +63,29 @@ int IN_KeymapInit(void)
             return MOTECH_ERR_CONTRACT;
         }
         scancode_code[keyboard_keys[i].scancode] = source.code;
-        (void)snprintf(names[next++], KEY_NAME_MAX, "%s", keyboard_keys[i].name);
+        if (!Com_Format(names[next++], KEY_NAME_MAX, "%s", keyboard_keys[i].name))
+            return MOTECH_ERR_CONTRACT;
     }
     for (unsigned button = 1; button <= MOUSE_BUTTONS; ++button) {
-        char name[KEY_NAME_MAX];
-        (void)snprintf(name, sizeof name, "mouse%u", button);
+        char name[KEY_NAME_MAX] = "";
         MoTechInputSource source;
-        if (motech_config_key_parse(name, &source) != MOTECH_OK || source.device != MOTECH_DEVICE_MOUSE) {
+        if (!Com_Format(name, sizeof name, "mouse%u", button) ||
+            motech_config_key_parse(name, &source) != MOTECH_OK || source.device != MOTECH_DEVICE_MOUSE) {
             IN_Log(MOTECH_LOG_ERROR, "MoTech refuses the key name %s", name);
             return MOTECH_ERR_CONTRACT;
         }
         mouse_code[button] = source.code;
-        (void)snprintf(names[next++], KEY_NAME_MAX, "%s", name);
+        memcpy(names[next++], name, sizeof name);
     }
     for (unsigned pad = 0; pad < PAD_KEYS; ++pad) {
-        char name[KEY_NAME_MAX];
-        (void)snprintf(name, sizeof name, "pad%u", pad);
+        char name[KEY_NAME_MAX] = "";
         MoTechInputSource source;
-        if (motech_config_key_parse(name, &source) != MOTECH_OK || source.device != MOTECH_DEVICE_GAMEPAD || source.code != pad) {
+        const bool parsed = Com_Format(name, sizeof name, "pad%u", pad) && motech_config_key_parse(name, &source) == MOTECH_OK;
+        if (!parsed || source.device != MOTECH_DEVICE_GAMEPAD || source.code != pad) {
             IN_Log(MOTECH_LOG_ERROR, "MoTech refuses the key name %s", name);
             return MOTECH_ERR_CONTRACT;
         }
-        (void)snprintf(names[next++], KEY_NAME_MAX, "%s", name);
+        memcpy(names[next++], name, sizeof name);
     }
     ready = true;
     return MOTECH_OK;
@@ -175,13 +177,16 @@ static int bind_statement(MoTechInputMap *map, const IN_MapIds *ids, MoTechInput
         if (target < IN_ACT_BUTTON_COUNT) {
             status = motech_input_bind_action(map, ids->action[owner][target], each);
         } else {
+            /* A key has no travel, so it moves on axes of its own that no dead zone or sensitivity of a pad shapes. */
+            const int across = pad ? IN_AXIS_MOVE_X : IN_AXIS_KEY_X;
+            const int along = pad ? IN_AXIS_MOVE_Y : IN_AXIS_KEY_Y;
             int axis = IN_AXIS_WALK;
             float scale = 1.0f;
             switch (target) {
-            case IN_ACT_STICK_UP: axis = IN_AXIS_MOVE_Y; break;
-            case IN_ACT_STICK_DOWN: axis = IN_AXIS_MOVE_Y; scale = -1.0f; break;
-            case IN_ACT_STICK_LEFT: axis = IN_AXIS_MOVE_X; scale = -1.0f; break;
-            case IN_ACT_STICK_RIGHT: axis = IN_AXIS_MOVE_X; break;
+            case IN_ACT_STICK_UP: axis = along; break;
+            case IN_ACT_STICK_DOWN: axis = along; scale = -1.0f; break;
+            case IN_ACT_STICK_LEFT: axis = across; scale = -1.0f; break;
+            case IN_ACT_STICK_RIGHT: axis = across; break;
             case IN_ACT_LOOK_UP: axis = IN_AXIS_LOOK_Y; break;
             case IN_ACT_LOOK_DOWN: axis = IN_AXIS_LOOK_Y; scale = -1.0f; break;
             case IN_ACT_LOOK_LEFT: axis = IN_AXIS_LOOK_X; scale = -1.0f; break;
@@ -284,7 +289,7 @@ static int each_statement(const char *command, int (*fn)(void *user, const char 
         while (*cursor == ' ' || *cursor == '\t')
             ++cursor;
         size_t length = strlen(cursor);
-        while (length && (cursor[length - 1] == ' ' || cursor[length - 1] == '\t'))
+        while (length && strchr(" \t", cursor[length - 1]))
             cursor[--length] = '\0';
         if (length) {
             const int result = fn(user, cursor);
@@ -512,11 +517,15 @@ int IN_KeymapAssignMenu(MoTechConfig *config, const char *key, int target)
  */
 int IN_KeymapCommandCheck(const MoTechConsole *console, const MoTechCvarRegistry *cvars, const char *command)
 {
-    if (!console || !cvars || !command || !command[0])
+    if (!console || !cvars || !command)
         return MOTECH_ERR_INVALID;
     const size_t length = strlen(command);
-    if (length >= IN_KEYMAP_COMMAND_MAX || isspace((unsigned char)command[0]) || isspace((unsigned char)command[length - 1]) ||
-        command[0] == '+' || command[0] == '-' || strpbrk(command, ";\"\r\n") || strstr(command, "//"))
+    if (!length || length >= IN_KEYMAP_COMMAND_MAX)
+        return MOTECH_ERR_INVALID;
+    const bool spaced = isspace((unsigned char)command[0]) || isspace((unsigned char)command[length - 1]);
+    if (spaced || command[0] == '+' || command[0] == '-')
+        return MOTECH_ERR_INVALID;
+    if (strpbrk(command, ";\"\r\n") || strstr(command, "//"))
         return MOTECH_ERR_INVALID;
     char name[IN_KEYMAP_COMMAND_MAX];
     char argument[IN_KEYMAP_COMMAND_MAX];
@@ -548,7 +557,9 @@ int IN_KeymapAssignCommand(MoTechConfig *config, const char *key, const char *co
 {
     int player = 0;
     int target = 0;
-    if (!command || !command[0] || strchr(command, ';') || IN_CommandParse(command, &player, &target))
+    if (!command || !command[0])
+        return MOTECH_ERR_INVALID;
+    if (strchr(command, ';') || IN_CommandParse(command, &player, &target))
         return MOTECH_ERR_INVALID;
     return replace_statement(config, key, command, false);
 }
@@ -612,7 +623,8 @@ static int find_statement(void *user, const char *statement)
     int target = 0;
     if (!IN_CommandParse(statement, &player, &target) || target != state->target)
         return 0;
-    if (player == state->player || (state->pad && player == IN_PLAYER_ANY))
+    const bool any_pad = state->pad && player == IN_PLAYER_ANY;
+    if (any_pad || player == state->player)
         state->found = true;
     return state->found ? 1 : 0;
 }

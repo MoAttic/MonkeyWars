@@ -24,7 +24,6 @@ static_assert(IN_WEAPON_PORTS == WEAPON_PORTS, "the weapon wheel ports match");
 
 typedef struct PlayerState {
     uint64_t edge_frame; /* the frame whose edges this player already used */
-    IN_WalkLatch walk;
     IN_WheelKey wheel;
     WeaponWheelInput weapon;
     uint16_t pending;    /* the pad bits that went down since the last read, even when they came back up */
@@ -164,7 +163,9 @@ void IN_PadNumberKey(int number)
 bool IN_ActionDown(int player, int target)
 {
     const IN_MapIds *ids = IN_Ids();
-    if (!ids || player < 0 || player >= IN_PLAYERS || target < 0 || target >= IN_ACT_BUTTON_COUNT)
+    if (!ids || player < 0 || player >= IN_PLAYERS)
+        return false;
+    if (target < 0 || target >= IN_ACT_BUTTON_COUNT)
         return false;
     return motech_input_action_down(IN_Map(), ids->action[player][target]);
 }
@@ -219,7 +220,8 @@ static bool step_weapon(int player, uint16_t *buttons, IN_Stick *move, IN_Stick 
     const bool held = step.held;
     const bool keys = held && tuning.wheel_pick == IN_WHEEL_PICK_KEYS;
     *buttons &= (uint16_t)~(unsigned)IN_PAD_A;
-    if (step.click_used || (held && tuning.wheel_key == IN_WHEEL_KEY_TOGGLE))
+    const bool toggled = held && tuning.wheel_key == IN_WHEEL_KEY_TOGGLE;
+    if (step.click_used || toggled)
         *buttons &= (uint16_t)IN_PAD_START;
     IN_Stick pick = aim;
     if (keys) {
@@ -230,10 +232,13 @@ static bool step_weapon(int player, uint16_t *buttons, IN_Stick *move, IN_Stick 
     const float gain = IN_WheelCursorGain(&tuning);
     WeaponWheelInput *input = &state->weapon;
     const bool opening = held && !input->held;
+    const bool picking = fresh && player == 0 && tuning.number_keys; /* a number key picks once a frame */
     input->active = 1;
     input->pressed = input->pressed || opening;
     input->held = held;
-    input->cancel = (input->cancel && !opening) || step.cancel;
+    if (opening)
+        input->cancel = 0;
+    input->cancel = input->cancel || step.cancel;
     if (held) {
         *buttons &= (uint16_t)~((unsigned)IN_PAD_LEFT | (unsigned)IN_PAD_RIGHT);
         input->direct = 0;
@@ -243,7 +248,7 @@ static bool step_weapon(int player, uint16_t *buttons, IN_Stick *move, IN_Stick 
         }
         input->stick_x = pick.x;
         input->stick_y = -pick.y;
-    } else if (fresh && player == 0 && number_key && tuning.number_keys) {
+    } else if (picking && number_key) {
         input->direct = number_key;
     }
     if (opening)
@@ -295,8 +300,13 @@ int IN_PadRead(int player, IN_PadFrame *frame)
         look_y = y;
     }
     const bool walking = motech_input_axis_value(map, ids->axis[player][IN_AXIS_WALK]) > 0.5f;
-    const int level = IN_WalkLevel(&state->walk, &keyboard, walking, IN_STICK_MAX);
-    const IN_PadVec moved = IN_PadprocMove(&pad, move_x, move_y);
+    const int level = IN_WalkLevel(&keyboard, walking, IN_STICK_MAX);
+    /* A held movement key is the whole movement: no stick at rest off its centre pulls against it, and none of the pad's
+     * dead zones, sensitivity, inverts or layout shape it. */
+    const IN_KeyStick keys = IN_KeyboardMove(motech_input_axis_value(map, ids->axis[player][IN_AXIS_KEY_X]),
+                                             motech_input_axis_value(map, ids->axis[player][IN_AXIS_KEY_Y]));
+    const bool keyed = keys.x != 0.0f || keys.y != 0.0f;
+    const IN_PadVec moved = keyed ? (IN_PadVec){keys.x, keys.y} : IN_PadprocMove(&pad, move_x, move_y);
     IN_Stick move = {moved.x * (float)level / IN_STICK_MAX, moved.y * (float)level / IN_STICK_MAX};
     const IN_PadVec looked = IN_PadprocLook(&pad, look_x, look_y);
     const float gain = IN_PadprocLookGain(&pad);

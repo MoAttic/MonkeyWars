@@ -55,7 +55,6 @@ int G_MenuAction(int owner, const MwuiAction *action) {
     case 20028:
     case 20032:
     case OPT_PAGE_CREDITS:
-    case OPT_PAGE_N64:
     case OPT_PAGE_N64_RESET:
         return G_MenuOptionsAction(owner, action);
     case EXPANSIONS_SCREEN_OWNER:

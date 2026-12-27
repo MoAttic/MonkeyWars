@@ -3,6 +3,8 @@
  * landing. */
 #include "locomotion_rig.h"
 
+#include "COMMON/RUNTIME_DECLARATIONS.H"
+
 extern void Player_UpdateMovementSpeedFactor(void *player, void *body,
                                              PlayerGroundContactView *ground);
 
@@ -63,6 +65,57 @@ static void groundSpeeds(int hz) {
         hypotf(Rig_Body(rig)->position0.x - from.x, Rig_Body(rig)->position0.z - from.z);
     Test_Check(step <= 35.84f * Rig_Step(hz) * 1.001f,
                "a diagonal is no faster than the larger limit");
+}
+
+/* The movement tables of the cartridge. The feel of the game is these numbers, so no change of the input may touch them. */
+static void movementConstants(void) {
+    static const float upright[6] = {10.24f, 30.72f, 13.44f, 10.24f, 35.84f, 13.44f};
+    static const float crouched[6] = {5.12f, 15.36f, 3.84f, 5.12f, 17.92f, 3.84f};
+    const struct {
+        const Tuning *table;
+        const float *want;
+    } tables[] = {{&g_playerJumpMovementParameters, upright}, {&g_playerGroundMovementParameters, crouched}};
+    for (size_t i = 0; i < sizeof tables / sizeof tables[0]; i++) {
+        const Tuning *at = tables[i].table;
+        const float *want = tables[i].want;
+        Test_Check(Rig_Near(at->acceleration, want[0], 1e-5f) && Rig_Near(at->speedLimit, want[1], 1e-5f) &&
+                       Rig_Near(at->speedDecay, want[2], 1e-5f),
+                   "the forward acceleration, limit and friction");
+        Test_Check(Rig_Near(at->strafeAccelerationOrBoostSpeed, want[3], 1e-5f) &&
+                       Rig_Near(at->strafeLimitOrBoostDecay, want[4], 1e-5f) &&
+                       Rig_Near(at->strafeDecayOrLiftAcceleration, want[5], 1e-5f),
+                   "the strafe acceleration, limit and friction");
+    }
+}
+
+/* What the movement keys give the player: a run at the limits, the slant between two keys, the walk of a held Shift and the
+ * run once it is let go. A push eased at full speed keeps the speed until the stick is at rest, on the cartridge as here, so
+ * Shift pressed in a run walks from the next step off. */
+static void keySpeeds(int hz) {
+    static const float slant = 0.70710678f;
+    Rig *rig = Rig_Fresh(0);
+    rig->in.lift = 1.0f;
+    Rig_Run(rig, hz, 1.0f);
+    Test_Check(Rig_Near(rig->player.movementSpeed, 30.72f, 0.001f), "a key runs at the forward limit");
+    rig->in.lift = 0.5f;
+    Rig_Run(rig, hz, 1.0f);
+    Test_Check(Rig_Near(rig->player.movementSpeed, 30.72f, 0.001f), "an eased push keeps the speed of the run");
+    rig->in.lift = 0.0f;
+    Rig_Run(rig, hz, 1.0f);
+    Test_Check(rig->player.movementSpeed == 0.0f, "until the stick rests");
+    rig->in.lift = 0.5f;
+    Rig_Run(rig, hz, 1.0f);
+    Test_Check(Rig_Near(rig->player.movementSpeed, 15.36f, 0.001f), "Shift walks at half of it");
+    rig->in.lift = 1.0f;
+    Rig_Run(rig, hz, 1.0f);
+    Test_Check(Rig_Near(rig->player.movementSpeed, 30.72f, 0.001f), "and runs again when it is let go");
+    rig = Rig_Fresh(0);
+    rig->in.lift = slant;
+    rig->in.strafe = slant;
+    Rig_Run(rig, hz, 1.0f);
+    Test_Check(Rig_Near(rig->player.movementSpeed, 30.72f * slant, 0.001f) &&
+                   Rig_Near(rig->player.sideSpeed, 35.84f * slant, 0.001f),
+               "two keys share the limits by the slant");
 }
 
 static void turning(int hz) {
@@ -257,8 +310,10 @@ static void landingDamping(void) {
 }
 
 int main(void) {
+    movementConstants();
     for (int i = 0; i < RATES; i++) {
         groundSpeeds(rates[i]);
+        keySpeeds(rates[i]);
         turning(rates[i]);
         crouchStance(rates[i]);
         airControl(rates[i]);

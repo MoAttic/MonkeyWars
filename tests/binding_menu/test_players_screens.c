@@ -23,6 +23,7 @@
 #include "ui/mwui_theme.h"
 #include "ui/screens/players_state.h"
 #include "ui/tests/ui_test_pack.h"
+#include "qcommon/com_format.h"
 
 enum { OWNERS = 6, IDS = 128 };
 static const int owners[OWNERS] = {PLAYERS_SCREEN_HUB, PLAYERS_SCREEN_BINDINGS, PLAYERS_SCREEN_RESET,
@@ -154,7 +155,7 @@ static void hub_and_reset_rows(void)
         int id;
         const char *text;
     } rows[] = {{PLAYERS_ID_SELECT, "CONTROLLERS"}, {PLAYERS_ID_BINDINGS, "KEY BINDINGS"},
-                {PLAYERS_ID_KEYBOARD, "MOUSE AND KEYBOARD"}, {PLAYERS_ID_GAMEPAD, "GAMEPAD"}, {PLAYERS_ID_BACK, "BACK"}};
+                {PLAYERS_ID_KEYBOARD, "MOUSE AND KEYBOARD"}, {PLAYERS_ID_GAMEPAD, "GAMEPAD"}, {PLAYERS_ID_BACK, "GO BACK"}};
     int at = 0;
     for (int i = 0; i < root->child_count; ++i) {
         if (root->children[i].kind == MWUI_SPACER)
@@ -202,11 +203,11 @@ static void bindings_tabs(void)
         char key[24];
         int row = 0;
         for (; labels[tab][row]; ++row) {
-            snprintf(key, sizeof key, "bind.row.%d", row);
+            TEST_CHECK(Com_Format(key, sizeof key, "bind.row.%d", row));
             const char *text = words(key);
             TEST_CHECK(text && !strcmp(text, labels[tab][row]));
         }
-        snprintf(key, sizeof key, "bind.row.%d", row);
+        TEST_CHECK(Com_Format(key, sizeof key, "bind.row.%d", row));
         TEST_CHECK(words(key) == nullptr && !Players_CaptureCell(row, 0));
         Players_CategoryTurn(1);
     }
@@ -331,7 +332,7 @@ static void capture_starts_and_cancels(void)
 }
 
 /**
- * The keyboard page lists its nine rows and each one turns its cvar. The mouse starts raw and linear.
+ * The keyboard page lists its eight rows and each one turns its cvar. The mouse starts raw and linear.
  */
 static void keyboard_rows(void)
 {
@@ -339,30 +340,30 @@ static void keyboard_rows(void)
     Players_PageEnter(false);
     (void)build(PLAYERS_SCREEN_KEYBOARD, &focus);
     TEST_CHECK(focus == PLAYERS_ID_ROW_FIRST && Players_Player() == 0 &&
-               Players_Device() == PLAYERS_DEVICE_KEYBOARD && Players_DeviceRows() == 9);
+               Players_Device() == PLAYERS_DEVICE_KEYBOARD && Players_DeviceRows() == 8);
     static const int tunes[] = {IN_TUNE_MOUSE_SENSITIVITY, IN_TUNE_MOUSE_RAW, IN_TUNE_MOUSE_ACCEL, IN_TUNE_MOUSE_ACCEL_STRENGTH,
-                                IN_TUNE_MOUSE_SMOOTHING, IN_TUNE_MOUSE_INVERT, IN_TUNE_WALK_MODE, IN_TUNE_WHEEL_KEY,
+                                IN_TUNE_MOUSE_SMOOTHING, IN_TUNE_MOUSE_INVERT, IN_TUNE_WHEEL_KEY,
                                 IN_TUNE_NUMBER_KEYS};
     static const struct {
         const char *name, *value;
     } mouse[] = {{"RAW MOUSE INPUT", "ON"}, {"MOUSE ACCELERATION", "OFF"}, {"ACCEL STRENGTH", "30%"}, {"MOUSE SMOOTHING", "0%"}};
     for (int i = 0; i < 4; ++i) {
         char key[24];
-        (void)snprintf(key, sizeof key, "device.row.%d", i + 1);
+        TEST_CHECK(Com_Format(key, sizeof key, "device.row.%d", i + 1));
         TEST_CHECK(!strcmp(words(key), mouse[i].name));
-        (void)snprintf(key, sizeof key, "device.value.%d", i + 1);
+        TEST_CHECK(Com_Format(key, sizeof key, "device.value.%d", i + 1));
         TEST_CHECK(!strcmp(words(key), mouse[i].value));
     }
-    for (int row = 0; row < 9; ++row) {
+    for (int row = 0; row < 8; ++row) {
         TEST_CHECK(Players_DeviceTune(row) == tunes[row]);
         const int before = UI_BindingTuneGet(0, tunes[row]);
         TEST_CHECK(Players_DeviceAdjust(row, 1) && UI_BindingTuneGet(0, tunes[row]) != before);
         TEST_CHECK(Players_DeviceAdjust(row, -1) && UI_BindingTuneGet(0, tunes[row]) == before);
     }
-    TEST_CHECK(!strcmp(words("device.value.0"), "8.0") && !strcmp(words("device.value.7"), "HOLD"));
-    TEST_CHECK(Players_DeviceAdjust(7, -1) && !strcmp(words("device.value.7"), "OFF") && Players_DeviceAdjust(7, 1));
-    TEST_CHECK(!Players_DeviceAdjust(9, 1) && Players_DeviceTune(9) == -1 && Players_DeviceTune(-1) == -1);
-    TEST_CHECK(words("device.row.9") == nullptr);
+    TEST_CHECK(!strcmp(words("device.value.0"), "8.0") && !strcmp(words("device.value.6"), "HOLD"));
+    TEST_CHECK(Players_DeviceAdjust(6, -1) && !strcmp(words("device.value.6"), "OFF") && Players_DeviceAdjust(6, 1));
+    TEST_CHECK(!Players_DeviceAdjust(8, 1) && Players_DeviceTune(8) == -1 && Players_DeviceTune(-1) == -1);
+    TEST_CHECK(words("device.row.8") == nullptr);
 }
 
 /**

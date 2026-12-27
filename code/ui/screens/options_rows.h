@@ -30,9 +30,7 @@ extern "C" {
 #define OPT_CUE_TICK 1120u
 /** Owner of the credits roll the Cheats page opens. */
 #define OPT_PAGE_CREDITS 20033
-/** Owner of the N64 options the Game page opens. */
-#define OPT_PAGE_N64 20045
-/** Owner of the question RESET ALL TO N64 asks. */
+/** Owner of the question RESET TO N64 EXPERIENCE asks. */
 #define OPT_PAGE_N64_RESET 20046
 /** Lines of the credits shown at once. */
 #define OPT_CREDITS_SHOWN 10
@@ -102,6 +100,7 @@ typedef struct OptRow {
     int target;                     /**< Screen owner a link opens, the cheat index or the credits line. */
     int section;                    /**< Tab index on a tabbed page, or -1 to show on every tab. */
     bool percent;                   /**< Format a whole range value with a trailing percent sign. */
+    bool foot;                      /**< Stands in the group at the foot of its page, which GO BACK ends. */
 } OptRow;
 
 /** One options screen: its owner id, optional tabs and its rows. */
@@ -115,8 +114,8 @@ typedef struct OptPage {
     int count;
     float row_h;                    /**< Height of a row in design units, 0 for the row height of the theme. */
     float letters;                  /**< How many times larger the words are than the theme's, 0 for 1. */
-    float back_gap;                 /**< Room in design units that sets the last row apart, 0 for none. */
-    bool start_on_back;             /**< The cursor opens on the last row, BACK or CANCEL, in place of the first. */
+    float back_gap;                 /**< Room in design units above the group at the foot, 0 for none. */
+    bool start_on_back;             /**< The cursor opens on the last row, GO BACK or CANCEL, in place of the first. */
 } OptPage;
 
 /** The outputs of the machine, as the rows show them. */

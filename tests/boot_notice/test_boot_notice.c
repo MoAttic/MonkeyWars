@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The options notice before the first boot screen: a start that shows no boot never waits on it, a start that does waits for
- * a press made on the notice, and the menu names it gives are the captions of the options pages on the way there. */
+ * a press made on the notice, and it names the tab of the Game page that holds the reset. */
 #include <string.h>
 
 #include "test_check.h"
@@ -60,15 +60,10 @@ static void the_words_follow_the_menus(void) {
         memcpy(all + used, UI_BOOT_NOTICE[i].text, length);
         memcpy(all + used + length, "\n", 2);
     }
-    const OptRow *game = link_row(PAGE_OPTIONS, PAGE_GAME);
-    const OptRow *n64 = link_row(PAGE_GAME, OPT_PAGE_N64);
-    const OptRow *reset = link_row(OPT_PAGE_N64, OPT_PAGE_N64_RESET);
+    (void)link_row(PAGE_OPTIONS, PAGE_GAME);
+    const OptRow *reset = link_row(PAGE_GAME, OPT_PAGE_N64_RESET);
     const char *at = expect_next(all, "ENABLED BY DEFAULT");
-    at = expect_next(at, "OPEN OPTIONS THEN ");
-    at = expect_next(at, game->caption.text);
-    at = expect_next(at, Options_PageFind(PAGE_GAME)->tabs[n64->section]);
-    at = expect_next(at, n64->caption.text);
-    at = expect_next(at, reset->caption.text);
+    at = expect_next(at, Options_PageFind(PAGE_GAME)->tabs[reset->section]);
     (void)expect_next(at, "PRESS ANY BUTTON TO CONTINUE");
 }
 

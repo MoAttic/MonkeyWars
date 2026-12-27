@@ -112,12 +112,11 @@ static void mouse_and_keyboard_hold_their_limits(void) {
 
     IN_KeyboardTuning keyboard;
     IN_KeyboardDefaults(&keyboard);
-    IN_WalkLatch walk = {0};
     TEST_CHECK(IN_KeyboardValid(&keyboard) && !IN_KeyboardValid(nullptr));
-    TEST_CHECK(IN_WalkLevel(&walk, &keyboard, INT_MIN, INT_MAX) == INT_MAX / 2);
-    TEST_CHECK(IN_WalkLevel(&walk, &keyboard, 1, INT_MIN) == INT_MIN / 2);
+    TEST_CHECK(IN_WalkLevel(&keyboard, INT_MIN, INT_MAX) == INT_MAX / 2);
+    TEST_CHECK(IN_WalkLevel(&keyboard, 1, INT_MIN) == INT_MIN / 2);
     keyboard.walk_speed = INT_MAX;
-    TEST_CHECK(IN_WalkLevel(&walk, &keyboard, 1, 80) == 80 && !IN_KeyboardValid(&keyboard));
+    TEST_CHECK(IN_WalkLevel(&keyboard, 1, 80) == 80 && !IN_KeyboardValid(&keyboard));
 }
 
 static void tune_and_seats_refuse_bad_indexes(void) {

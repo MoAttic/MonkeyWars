@@ -3,6 +3,7 @@
  * @module Action and axis definitions and the bind command grammar of the Input plugin.
  */
 #include "in_map.h"
+#include "qcommon/com_format.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -14,7 +15,8 @@ static const char *const target_names[IN_ACT_GAME_COUNT] = {
 
 static const char *const menu_names[IN_MENU_COUNT] = {"up", "down", "left", "right", "confirm", "back", "options"};
 
-static const char *const axis_names[IN_AXIS_KIND_COUNT] = {"move_x", "move_y", "look_x", "look_y", "walk"};
+static const char *const axis_names[IN_AXIS_KIND_COUNT] = {"move_x", "move_y", "look_x", "look_y",
+                                                          "key_x",  "key_y",  "walk"};
 
 /**
  * Names a game bind target.
@@ -46,7 +48,9 @@ const char *IN_MenuTargetName(int target)
  */
 bool IN_TargetCommand(int player, int target, char *out, size_t capacity)
 {
-    if (!out || player < 0 || player >= IN_PLAYERS || !IN_TargetName(target))
+    if (player < 0 || player >= IN_PLAYERS)
+        return false;
+    if (!out || !IN_TargetName(target))
         return false;
     const int written = snprintf(out, capacity, "+p%d_%s", player + 1, target_names[target]);
     return written > 0 && (size_t)written < capacity;
@@ -76,7 +80,9 @@ bool IN_MenuCommand(int target, char *out, size_t capacity)
  */
 bool IN_CommandParse(const char *command, int *player, int *target)
 {
-    if (!command || !player || !target || command[0] != '+')
+    if (!command || !player || !target)
+        return false;
+    if (command[0] != '+')
         return false;
     if (!strncmp(command, "+menu_", 6)) {
         for (int i = 0; i < IN_MENU_COUNT; ++i)
@@ -87,7 +93,8 @@ bool IN_CommandParse(const char *command, int *player, int *target)
             }
         return false;
     }
-    if (command[1] == 'p' && command[2] >= '1' && command[2] <= '0' + IN_PLAYERS && command[3] == '_') {
+    const bool numbered = command[1] == 'p' && command[2] >= '1' && command[2] <= '0' + IN_PLAYERS;
+    if (numbered && command[3] == '_') {
         for (int i = 0; i < IN_ACT_GAME_COUNT; ++i)
             if (!strcmp(command + 4, target_names[i])) {
                 *player = command[2] - '1';
@@ -166,20 +173,23 @@ int IN_MapDefine(MoTechInputMap *map, IN_MapIds *ids)
     char name[40];
     for (int player = 0; player < IN_PLAYERS; ++player) {
         for (int target = 0; target < IN_ACT_BUTTON_COUNT; ++target) {
-            (void)snprintf(name, sizeof name, "p%d_%s", player + 1, target_names[target]);
+            if (!Com_Format(name, sizeof name, "p%d_%s", player + 1, target_names[target]))
+                return MOTECH_ERR_CONTRACT;
             const int status = define_action(map, name, &ids->action[player][target]);
             if (status < 0)
                 return status;
         }
         for (int axis = 0; axis < IN_AXIS_KIND_COUNT; ++axis) {
-            (void)snprintf(name, sizeof name, "p%d_%s", player + 1, axis_names[axis]);
-            const int status = define_axis(map, name, axis == IN_AXIS_WALK, &ids->axis[player][axis]);
+            if (!Com_Format(name, sizeof name, "p%d_%s", player + 1, axis_names[axis]))
+                return MOTECH_ERR_CONTRACT;
+            const int status = define_axis(map, name, axis >= IN_AXIS_KEY_X, &ids->axis[player][axis]);
             if (status < 0)
                 return status;
         }
     }
     for (int menu = 0; menu < IN_MENU_COUNT; ++menu) {
-        (void)snprintf(name, sizeof name, "menu_%s", menu_names[menu]);
+        if (!Com_Format(name, sizeof name, "menu_%s", menu_names[menu]))
+            return MOTECH_ERR_CONTRACT;
         const int status = define_action(map, name, &ids->menu[menu]);
         if (status < 0)
             return status;

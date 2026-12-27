@@ -494,11 +494,11 @@ static void apply_binds(void)
                    IN_KeymapApply(keys.config, keys.map, &keys.ids) == MOTECH_OK,
                "factory binds");
     press(keys.map, MOTECH_DEVICE_KEYBOARD, IN_KeymapKeyCode(SDL_SCANCODE_W), 1.0f);
-    Test_Check(motech_input_axis_value(keys.map, keys.ids.axis[0][IN_AXIS_MOVE_Y]) == 1.0f &&
+    Test_Check(motech_input_axis_value(keys.map, keys.ids.axis[0][IN_AXIS_KEY_Y]) == 1.0f &&
                    motech_input_action_down(keys.map, keys.ids.menu[IN_MENU_UP]),
                "W walks and moves the menu");
     press(keys.map, MOTECH_DEVICE_KEYBOARD, IN_KeymapKeyCode(SDL_SCANCODE_S), 1.0f);
-    Test_Check(motech_input_axis_value(keys.map, keys.ids.axis[0][IN_AXIS_MOVE_Y]) == 0.0f, "W and S cancel");
+    Test_Check(motech_input_axis_value(keys.map, keys.ids.axis[0][IN_AXIS_KEY_Y]) == 0.0f, "W and S cancel");
     for (int seat = 0; seat < IN_PLAYERS; ++seat) {
         press(keys.map, MOTECH_DEVICE_GAMEPAD, IN_CODE_PAD(seat, 0), 1.0f);
         Test_Check(motech_input_action_down(keys.map, keys.ids.action[seat][IN_ACT_R]), "each pad jumps its player");

@@ -6,9 +6,8 @@
  * animation, flies as the killing hit threw it and lies where it lands, while its player plays on. It holds for the base
  * characters and for pack characters. Bodies touch the level and each other, stop projectiles and take their push.
  *
- * Three settings rule it. g_ragdoll 0 leaves the death to the animation alone. g_corpsefade is the seconds a body lies, 0
- * takes it away when its player comes back, as the cartridge does, and -1 leaves it. g_footik stands the feet of a living
- * pack character on steps and slopes.
+ * Two settings rule it. g_ragdoll 0 leaves the death to the animation alone. g_corpsefade is the seconds a body lies, 0
+ * takes it away when its player comes back, as the cartridge does, and -1 leaves it.
  */
 #include <stdbool.h>
 #include <stdint.h>

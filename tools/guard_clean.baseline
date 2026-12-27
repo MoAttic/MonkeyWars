@@ -23,7 +23,6 @@ clean.no-void-error-discard code/client/cl_framerate.c 4
 clean.no-void-error-discard code/client/cl_quick_match.c 2
 clean.no-void-error-discard code/client/cl_resolution.c 4
 clean.no-void-error-discard code/client/cl_runner.c 12
-clean.no-void-error-discard code/client/cl_runner_catalog.c 7
 clean.no-void-error-discard code/client/cl_runner_match.c 2
 clean.no-void-error-discard code/client/cl_runner_script.c 5
 clean.no-void-error-discard code/client/cl_update_check.c 1
@@ -69,12 +68,9 @@ clean.no-void-error-discard code/game/src/MENU/MODELS/MENU_MODELS.c 1
 clean.no-void-error-discard code/game/src/MENU/SELECTION/SELECT_ACTION.c 4
 clean.no-void-error-discard code/game/src/MULTI/VARIABLE/MULTI_ADJUSTTYPEDMENUVARIABLE.c 3
 clean.no-void-error-discard code/game/src/WEAPONS/TESTS/test_minigun_uv_golden.c 4
-clean.no-void-error-discard code/input/in_keymap.c 5
 clean.no-void-error-discard code/input/in_log.c 1
-clean.no-void-error-discard code/input/in_map.c 3
 clean.no-void-error-discard code/input/in_pak.c 1
 clean.no-void-error-discard code/input/in_rig.c 2
-clean.no-void-error-discard code/input/in_tune.c 2
 clean.no-void-error-discard code/input/tests/in_test_support.c 1
 clean.no-void-error-discard code/input/tests/test_cardfs.c 1
 clean.no-void-error-discard code/input/tests/test_pak.c 1
@@ -127,12 +123,9 @@ clean.no-void-error-discard code/sys/tests/test_sys_present_fit.c 5
 clean.no-void-error-discard code/sys/tests/test_sys_profiler.c 3
 clean.no-void-error-discard code/ui/portrait_key.h 2
 clean.no-void-error-discard code/ui/screens/console_frame.c 1
-clean.no-void-error-discard code/ui/screens/expansions_screen.c 6
 clean.no-void-error-discard code/ui/screens/match_screens.c 7
 clean.no-void-error-discard code/ui/screens/pak_model.c 1
 clean.no-void-error-discard code/ui/screens/pak_screens.c 6
-clean.no-void-error-discard code/ui/screens/pause_screens.c 2
-clean.no-void-error-discard code/ui/screens/players_screens.c 8
 clean.no-void-error-discard code/ui/screens/results_screens.c 2
 clean.no-void-error-discard code/ui/screens/select_screens.c 4
 clean.no-void-error-discard code/ui/screens/trials_screens.c 2
@@ -154,7 +147,6 @@ clean.no-void-error-discard packaging/native/inst_paths.c 1
 clean.no-void-error-discard packaging/native/inst_shimmy.c 2
 clean.no-void-error-discard packaging/native/inst_zip.c 4
 clean.no-void-error-discard tests/assets_pk3_and_parsers_fixes/test_assets_pk3_and_parsers_fixes.c 4
-clean.no-void-error-discard tests/binding_menu/test_players_screens.c 2
 clean.no-void-error-discard tests/camera_split/test_camera_split.c 3
 clean.no-void-error-discard tests/character_ready/test_character_ready.c 2
 clean.no-void-error-discard tests/client_runner_capture_and_video_fixes/test_client_runner_capture_and_video_fixes.c 1
@@ -165,12 +157,10 @@ clean.no-void-error-discard tests/input_rig_assets_and_installer_fixes/test_inpu
 clean.no-void-error-discard tests/install/test_pack_mount.c 6
 clean.no-void-error-discard tests/match_clock/test_match_clock.c 1
 clean.no-void-error-discard tests/menu_stack_preview/test_menu_stack_preview.c 1
-clean.no-void-error-discard tests/options_pages/test_navigation.c 1
 clean.no-void-error-discard tests/pack_arena_page/test_pack_arena_page.c 2
 clean.no-void-error-discard tests/pak_pages/test_pak_pages.c 11
 clean.no-void-error-discard tests/pak_pfs_state_fixes/test_pak_pfs_state_fixes.c 1
 clean.no-void-error-discard tests/pause_actions/test_pause_actions.c 1
-clean.no-void-error-discard tests/pause_options/test_pause_options.c 1
 clean.no-void-error-discard tests/results_screen/test_results_screen.c 10
 clean.no-void-error-discard tests/results_snapshot/test_results_snapshot.c 2
 clean.no-void-error-discard tests/split_hud/test_split_dialog.c 1
@@ -181,6 +171,4 @@ clean.no-void-error-discard tests/test_cinema_message_fit.c 3
 clean.no-void-error-discard tests/test_frame_pace.c 8
 clean.no-void-error-discard tests/test_menu_fire.c 2
 clean.no-void-error-discard tests/test_sim_tick.c 4
-clean.no-void-error-discard tests/test_ui_options.c 8
 clean.no-void-error-discard tests/trials_whoosh/test_trials_whoosh.c 3
-clean.no-void-error-discard tests/widget_click/test_widget_click.c 3

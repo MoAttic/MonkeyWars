@@ -15,7 +15,6 @@
 #include "COMMON/WORLD.H"
 #include "PORT/FIGHTER_BODY.H"
 #include "PORT/FIGHTER_FALLEN.H"
-#include "PORT/GAME_OPTIONS.H"
 #include "PORT/FIGHTER_SEAT.H"
 #include "PORT/GAME_AUDIO.H"
 #include "PORT/PREVIEW_STAGE.H"
@@ -24,7 +23,6 @@
 #include "assets/pack_cast.h"
 #include "assets/pack_fighter.h"
 #include "audio/s_events.h"
-#include "fighter/fighter_doll.h"
 #include "fighter/fighter_pose.h"
 #include "qcommon/com_seat.h"
 #include "renderer/r_model.h"
@@ -161,8 +159,7 @@ void FighterRig_Tag(const FighterRig *rig, const MoTechPose *joints, Pack_TagId 
         out->position = (MoTechVec3){0, 1.8432f, 0.1f}; /* the nose, the second joint */
 }
 /* The bodies of the dead are elsewhere. This one counts what they are told. */
-static int s_left, s_dropped, s_planted;
-static bool s_feet;
+static int s_left, s_dropped;
 void Fighter_FallenBind(const MoTechPhysicsApi *api) {
     (void)api;
 }
@@ -173,41 +170,6 @@ void Fighter_FallenLeave(SharedPlayer *player) {
 void Fighter_FallenDropLook(int number) {
     (void)number;
     s_dropped++;
-}
-FighterDolls *Fighter_FallenWorld(void) {
-    return (FighterDolls *)&s_rig;
-}
-MoTechCharacterWorld FighterDolls_World(const FighterDolls *dolls) {
-    (void)dolls;
-    return (MoTechCharacterWorld){0};
-}
-uint32_t FighterDolls_LevelGroup(void) {
-    return 2;
-}
-int FighterDolls_Near(FighterDolls *dolls, MoTechVec3 place, float reach) {
-    (void)dolls, (void)reach;
-    Test_Check(fabsf(place.x - 1) < 0.001f && fabsf(place.y - 2) < 0.001f && fabsf(place.z - 3) < 0.001f,
-               "the ground is asked for in metres where the fighter stands");
-    return MOTECH_OK;
-}
-int FighterPose_Plant(FighterPose *pose, const FighterStand *stand) {
-    (void)pose;
-    Test_Check(stand->level == 2 && fabsf(stand->model.position.y - 2) < 0.001f, "the feet look for the level");
-    s_planted++;
-    return 2;
-}
-struct MoTechEngine *Sys_Engine(void) {
-    return NULL;
-}
-MoTechCvarRegistry *motech_engine_cvars(struct MoTechEngine *engine) {
-    (void)engine;
-    return NULL;
-}
-int Sys_CvarInt(const MoTechCvarRegistry *registry, const char *name, int *value) {
-    (void)registry;
-    Test_Check(strcmp(name, "g_footik") == 0, "one setting is read");
-    *value = s_feet;
-    return MOTECH_OK;
 }
 uint32_t S_PackCue(const char *pack, S_CueOwner kind, const char *owner, const char *cue) {
     (void)pack, (void)kind, (void)owner;
@@ -466,20 +428,17 @@ int main(void) {
     g_gameFrameCounter++;
     Fighter_BodyOf(&player, &body);
     Test_Check(s_input.hurts == 1 && !s_input.dead, "lost health is a hurt");
-    Test_Check(s_planted == 0, "feet follow the animation alone");
-    s_feet = true;
     player.onGround = 1;
     g_gameFrameCounter++;
     Fighter_BodyOf(&player, &body);
-    Test_Check(s_planted == 1, "g_footik stands the feet on the level");
+    Test_Check(s_input.grounded, "a fighter on the ground stands");
     player.onGround = 0;
     Fighter_BodyOf(&player, &body);
-    Test_Check(s_planted == 1, "but not in the air");
     player.onGround = 1;
     player.health = 0;
     g_gameFrameCounter++;
     Fighter_BodyOf(&player, &body);
-    Test_Check(s_input.dead && s_planted == 1, "a dead fighter plays its death, and its feet stay as they are");
+    Test_Check(s_input.dead, "a dead fighter plays its death");
     FighterDeath death;
     Test_Check(Fighter_DeathOf(&player, (CVector3){0, 200, 300}, &death), "a pack character can leave a body");
     Test_Check(fabsf(death.current[0].position.x - 1) < 0.001f && fabsf(death.previous[0].position.x) < 0.001f &&

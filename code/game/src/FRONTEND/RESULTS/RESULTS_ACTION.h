@@ -14,8 +14,8 @@
 void G_ResultsRecordMatch(void);
 
 /**
- * Steps the results sweep one built frame, and opens the waiting screen once it ends.
+ * Steps the results sweep by a step of time, and opens the waiting screen once it ends.
  */
-void G_ResultsFrameTick(void);
+void G_ResultsFrameTick(double seconds);
 
 #endif

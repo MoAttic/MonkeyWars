@@ -49,13 +49,19 @@
 #include "ui/ui_fade.h"
 #include "ui/ui_scene.h"
 #include "ui/ui_screen.h"
+#include <math.h>
+
+/* The length of one built frame of the game, thirty a second. */
+#define SWEEP_FRAME (1.0 / 30.0)
+/* The built frame on which a sweep's screen changes: its darkening and its half second of black. */
+#define SWEEP_STEPS(sweep) ((int)lround(menu_sweep_seconds(sweep) * 30.0))
 
 extern void Player_UpdateWorldPlayers(CPlayerPool *world);
 extern void Random_SetupRandomTeams(void);
 extern int Frontend_BeginTitleFade(void);
 extern int Frontend_BeginModeFade(int target);
 extern void Frontend_InitMatchResultsMenu(void);
-extern void G_ResultsFrameTick(void);
+extern void G_ResultsFrameTick(double seconds);
 extern int G_MenuResultsAction(int owner, const MwuiAction *action);
 extern int G_MenuTitleAction(int owner, const MwuiAction *action);
 extern int G_MenuPauseAction(int owner, const MwuiAction *action);
@@ -268,7 +274,8 @@ void ResultsSweep_Start(void) {
     note("sweep ");
 }
 
-int ResultsSweep_Step(void) {
+int ResultsSweep_Step(double seconds) {
+    (void)seconds;
     s_sweep -= s_sweep > 0;
     return s_sweep > 0;
 }
@@ -478,8 +485,8 @@ static void match_begin(GameSession *session) {
 /* One engine tick: the game step, the title step and the state the digest follows. */
 static void tick(void) {
     (void)Game_Tick(&g_gameSession);
-    G_MenuTitleTick();
-    G_ResultsFrameTick();
+    G_MenuTitleTick(SWEEP_FRAME);
+    G_ResultsFrameTick(SWEEP_FRAME);
     mix_value(&s_flow_hash, g_gameSession.mode);
     mix_value(&s_flow_hash, g_gameSession.target);
     mix_value(&s_flow_hash, g_gameSession.phase);

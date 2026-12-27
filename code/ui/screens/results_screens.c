@@ -95,7 +95,7 @@ static const MwuiNode k_lines[] = {TABLE_LINE(137), TABLE_LINE(176), TABLE_LINE(
 
 static ResultsView s_view;
 static int s_sweep_active;
-static int s_sweep_frame;
+static double s_sweep_elapsed;
 static char s_level_text[RESULTS_LEVEL_CAPACITY];
 static char s_words[RESULTS_MAX_SEATS][WORDS_COUNT][RESULTS_WORDS_CAPACITY];
 static char s_portrait_keys[RESULTS_MAX_SEATS][RESULTS_KEY_CAPACITY];
@@ -122,19 +122,20 @@ int Results_BadgeRecord(int team) {
 
 void ResultsSweep_Start(void) {
     s_sweep_active = 1;
-    s_sweep_frame = 0;
+    s_sweep_elapsed = 0.0;
 }
 
 void ResultsSweep_Reset(void) {
     s_sweep_active = 0;
-    s_sweep_frame = 0;
+    s_sweep_elapsed = 0.0;
 }
 
-int ResultsSweep_Step(void) {
+int ResultsSweep_Step(double seconds) {
     if (!s_sweep_active) {
         return 0;
     }
-    if (++s_sweep_frame >= RESULTS_SWEEP_FRAMES) {
+    s_sweep_elapsed += seconds;
+    if (menu_sweep_done(MENU_SWEEP_MATCH, s_sweep_elapsed)) {
         ResultsSweep_Reset();
         return 0;
     }
@@ -145,8 +146,8 @@ int ResultsSweep_Active(void) {
     return s_sweep_active;
 }
 
-int ResultsSweep_Frame(void) {
-    return s_sweep_frame;
+double ResultsSweep_Seconds(void) {
+    return s_sweep_elapsed;
 }
 
 /* Screen 18: the results model preview. A viewport over the save line, a continue row and a back row. */
@@ -185,7 +186,7 @@ static const MwuiNode *results_sweep_tree(void) {
     };
 #undef SWEEP_FRAME
     static MwuiNode cover;
-    cover = (MwuiNode){.kind = MWUI_VBOX, .children = &sweep[menu_sweep_picture(MENU_SWEEP_MATCH, s_sweep_frame)], .child_count = 1};
+    cover = (MwuiNode){.kind = MWUI_VBOX, .children = &sweep[menu_sweep_picture(MENU_SWEEP_MATCH, s_sweep_elapsed)], .child_count = 1};
     return &cover;
 }
 

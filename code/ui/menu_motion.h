@@ -70,10 +70,11 @@ float menu_band_strength(float depth);
 /* The steel doors move this share of the 4:3 picture's width, each to its side. */
 #define MENU_DOOR_TRAVEL (0.287f)
 
-/* The sweeps to black. */
+/* The sweeps to black. A sweep is timed in seconds since its start, so it lasts the same at any step rate: it darkens
+ * through its pictures, holds the solid black for MENU_SWEEP_HOLD_SECONDS and only then changes the screen. */
 typedef enum {
-    MENU_SWEEP_MATCH = 0, /* a match start, and every other sweep but the two below: 22 frames */
-    MENU_SWEEP_TRIALS,    /* a trial start: 37 frames */
+    MENU_SWEEP_MATCH = 0, /* a match start, and every other sweep but the two below: 22 frames of the original to black */
+    MENU_SWEEP_TRIALS,    /* a trial start: 36 frames */
     MENU_SWEEP_PAUSE,     /* Pause to Options and back: 20 frames */
     MENU_SWEEP_KINDS
 } MenuSweep;
@@ -81,11 +82,20 @@ typedef enum {
 /* The sweep picture that is solid black. The pictures before it are 0 to MENU_SWEEP_SOLID - 1. */
 enum { MENU_SWEEP_SOLID = 12 };
 
-/* The tick a sweep turns solid: the ticks before it show pictures. */
-int menu_sweep_last(MenuSweep sweep);
+/* How long every sweep stands solid black before the screen changes. */
+#define MENU_SWEEP_HOLD_SECONDS (0.5)
 
-/* The sweep picture a tick holds. A tick below 0 holds the first and one past the last holds the solid. */
-int menu_sweep_picture(MenuSweep sweep, int tick);
+/* The seconds after its start at which a sweep turns solid. */
+double menu_sweep_dark_seconds(MenuSweep sweep);
+
+/* The seconds after its start at which the screen changes: the darkening and the black hold. */
+double menu_sweep_seconds(MenuSweep sweep);
+
+/* True once the screen changes. A sum of step lengths that falls short only by rounding counts as there. */
+bool menu_sweep_done(MenuSweep sweep, double elapsed);
+
+/* The sweep picture at a time. A time below 0 holds the first and one past the darkening holds the solid. */
+int menu_sweep_picture(MenuSweep sweep, double elapsed);
 
 #ifdef __cplusplus
 }

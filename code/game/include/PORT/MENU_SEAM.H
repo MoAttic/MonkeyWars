@@ -75,9 +75,11 @@ void G_MenuClosed(int owner);
 
 /**
  * Steps the menu state that advances with game time: the title whoosh and the results countdown.
- * Called once per built cartridge frame, at most thirty times a second, as the cartridge stepped its frontend.
+ * Called once per built cartridge frame, as the cartridge stepped its frontend.
+ *
+ * @param seconds Time the engine ticks passed since the frame before.
  */
-void G_MenuFrameTick(void);
+void G_MenuFrameTick(double seconds);
 
 /**
  * Sweeps the finished match to black with the menu whoosh, then opens a results screen.

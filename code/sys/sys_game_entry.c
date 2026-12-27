@@ -1427,12 +1427,12 @@ static int unpack_hold_cue(void) {
 /**
  * Steps the held loading bar. The press that dismisses it is taken here, so neither the menus nor the game read it.
  */
-static void unpack_hold_tick(void) {
+static void unpack_hold_tick(double fixed_dt) {
     const MoTechConsole *con = motech_engine_console(engine);
     const bool pressed = IN_ConsumeAnyButtonPress() && !(con && motech_console_is_open(con));
     IN_ClearMenuInputs();
     IN_PadClearPending();
-    const int status = UI_UnpackHoldTick(pressed, unpack_hold_cue);
+    const int status = UI_UnpackHoldTick(pressed, unpack_hold_cue, fixed_dt);
     if (status != MOTECH_OK)
         (void)fprintf(stderr, "tick: the held loading bar was refused: %s\n", motech_status_name(status));
 }
@@ -1447,7 +1447,7 @@ static void unpack_hold_tick(void) {
 static void game_tick(void *self, double fixed_dt) {
     RageRunner_Poll();
     if (UI_UnpackHoldActive()) {
-        unpack_hold_tick();
+        unpack_hold_tick(fixed_dt);
         return; /* the boot sequence waits for the dismiss press */
     }
     menu_poll_inputs();

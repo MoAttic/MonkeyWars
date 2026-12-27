@@ -25,6 +25,12 @@
 #include "ui/ui_fade.h"
 #include "ui/ui_scene.h"
 #include "ui/ui_screen.h"
+#include <math.h>
+
+/* The length of one built frame of the game, thirty a second. */
+#define SWEEP_FRAME (1.0 / 30.0)
+/* The built frame on which a sweep's screen changes: its darkening and its half second of black. */
+#define SWEEP_STEPS(sweep) ((int)lround(menu_sweep_seconds(sweep) * 30.0))
 
 enum { NO_SCREEN = -1 };
 
@@ -101,7 +107,8 @@ int MatchWipe_Active(void) {
 }
 
 /** The wipe ends on its first step. */
-int MatchWipe_Step(void) {
+int MatchWipe_Step(double seconds) {
+    (void)seconds;
     s_wipe = 0;
     return 1;
 }
@@ -169,7 +176,7 @@ static void play(int quick) {
     Menu_SetQuickmatchOptionsTransition(quick);
     s_top = PAUSE_SCREEN_START;
     Test_Check(G_PauseStartAction(&accept) == MOTECH_OK, "the notice accepts");
-    G_PauseStartTick();
+    G_PauseStartTick(SWEEP_FRAME);
     Test_Check(s_starts == 1 && s_top == NO_SCREEN, "the match starts and the notice closes");
     Test_Check(Menu_IsQuickmatchMatch() == quick, "the match knows whether Quickmatch started it");
     s_top = RESULTS_OWNER_RESULTS;

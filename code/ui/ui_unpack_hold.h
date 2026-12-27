@@ -8,9 +8,6 @@
  *         never holds.
  */
 
-/** Game engine ticks each frame of the sweep stands for: 30 frames a second on the 60 tick engine. */
-enum { UI_UNPACK_HOLD_TICKS_PER_FRAME = 2 };
-
 /** Plays the cue of the sweep. Answers MOTECH_OK or the status of the refused play. */
 typedef int (*UI_UnpackHoldCue)(void);
 
@@ -23,7 +20,7 @@ void UI_UnpackHoldArm(bool unpacked);
 
 /**
  * Whether the hold or its sweep still runs, so the boot sequence must wait.
- * @return True from a taken arm until the sweep has covered the screen.
+ * @return True from a taken arm until the sweep has covered the screen and held its black.
  */
 bool UI_UnpackHoldActive(void);
 
@@ -31,9 +28,10 @@ bool UI_UnpackHoldActive(void);
  * Advances the hold one engine tick.
  * @param pressed True when a key or button was pressed since the last tick.
  * @param cue Plays the cue of the sweep as it starts.
+ * @param seconds Length of the tick, which the running sweep advances by.
  * @return MOTECH_OK, or the first status the cue or a screen change refused with. A refused cue leaves the sweep running.
  * @behavior The first tick drops its press, which was made while the ROM unpacked. Does nothing when no hold is active.
  */
-int UI_UnpackHoldTick(bool pressed, UI_UnpackHoldCue cue);
+int UI_UnpackHoldTick(bool pressed, UI_UnpackHoldCue cue, double seconds);
 
 #endif

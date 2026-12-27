@@ -2,10 +2,11 @@
 /* The start's hold after a ROM unpack:
    1. A warm start, which unpacked nothing, never holds: no bar, no screen, no cue, and a press changes nothing.
    2. A cold start holds the full bar for as long as no press arrives, and drops a press made before its first tick.
-   3. A press opens the sweep over the held bar and sounds its cue once. The frames 0 to 12 show in turn, one every two
-      ticks, the solid last one stands for a frame, then the bar and the sweep come down and the boot sequence may run.
+   3. A press opens the sweep over the held bar and sounds its cue once. The sweep darkens and then stands solid black
+      for half a second, then the bar and the sweep come down and the boot sequence may run.
    4. A refused screen keeps the hold and a refused cue is reported while the sweep goes on. */
 #include <assert.h>
+#include <math.h>
 #include <stdio.h>
 
 #include "motech/status.h"
@@ -14,7 +15,7 @@
 #include "ui_screen.h"
 #include "ui_unpack_hold.h"
 
-enum { SHOWN_MAX = 32 };
+enum { SHOWN_MAX = 64 };
 
 static bool bar_held;
 static int bar_sets, cuts, closes, cues;
@@ -31,14 +32,14 @@ int UI_ScreenCut(int owner, UI_CutHow how) {
     if (cut_status == MOTECH_OK) {
         ++cuts;
         assert(shown_count < SHOWN_MAX);
-        shown[shown_count++] = TitleWhoosh_Frame();
+        shown[shown_count++] = (int)lround(TitleWhoosh_Seconds() * 60.0);
     }
     return cut_status;
 }
 
 int UI_ScreenRefresh(int owner) {
     assert(owner == TITLE_OWNER_UNPACK_WIPE && shown_count < SHOWN_MAX);
-    shown[shown_count++] = TitleWhoosh_Frame();
+    shown[shown_count++] = (int)lround(TitleWhoosh_Seconds() * 60.0);
     return MOTECH_OK;
 }
 
@@ -60,7 +61,7 @@ static void reset(void) {
 }
 
 static int tick(bool pressed) {
-    return UI_UnpackHoldTick(pressed, cue);
+    return UI_UnpackHoldTick(pressed, cue, 1.0 / 60.0);
 }
 
 /* Ticks until the hold ends and answers how many it took. */
@@ -97,10 +98,11 @@ static void cold_start_holds_then_sweeps(void) {
     /* A second press during the sweep neither restarts it nor sounds it again. */
     assert(tick(true) == MOTECH_OK && cuts == 1 && cues == 1);
 
-    const int frames = menu_sweep_last(MENU_SWEEP_MATCH) + 1;
-    assert(run_out() == frames * UI_UNPACK_HOLD_TICKS_PER_FRAME - 1);
-    assert(shown_count == frames);
-    for (int i = 0; i < frames; ++i) {
+    /* 11 built frames of darkening and half a second of black, on the 60 tick engine. The second press was a tick of it. */
+    const int steps = (int)lround(menu_sweep_seconds(MENU_SWEEP_MATCH) * 60.0);
+    assert(steps == 52 && run_out() == steps - 1);
+    assert(shown_count == steps);
+    for (int i = 0; i < steps; ++i) {
         assert(shown[i] == i);
     }
     assert(!bar_held && closes == 1 && cues == 1 && TitleWhoosh_Phase() == TITLE_WHOOSH_IDLE);

@@ -44,6 +44,7 @@ typedef struct GameModule {
     uint64_t renderedFrames;
     bool builtFrame; /* the last tick built a game frame */
     double fixedDt;  /* seconds of one engine tick, from the last tick */
+    double menuSeconds; /* seconds ticked since the menus last stepped */
     double lastPictureSeconds; /* engine clock at the last render call, or the first when none ran */
     bool havePicture;          /* a render call has read the clock */
     bool saidUnlatched;        /* the log names the first turn the renderer refused */
@@ -129,6 +130,7 @@ void G_Tick(void *self, double fixed_dt) {
     }
     Com_RngSharedAdvance();
     module->fixedDt = fixed_dt;
+    module->menuSeconds += fixed_dt;
     /* A tick capture waits for the reads: how many ticks a load lasts would else move every seeded draw after it. */
     if (Capture_FixedStep()) {
         Cache_WaitForResourceLoads();
@@ -141,7 +143,8 @@ void G_Tick(void *self, double fixed_dt) {
     if (module->builtFrame) {
         IN_LookFrameBuilt();
         Sys_NoiseSeedSet(motech_rng_next_u32(Com_RngLocal(COM_RNG_NOISE)));
-        G_MenuFrameTick();
+        G_MenuFrameTick(module->menuSeconds);
+        module->menuSeconds = 0.0;
     }
     /* A scenario runner's or a console command's match starts where the idle demo starts, without the idle wait: from
      * the main menu or the press prompt, once no mode transition runs. */

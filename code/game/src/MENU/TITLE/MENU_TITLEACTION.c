@@ -2,7 +2,7 @@
 /**
  * @module Game side of the title screens: boot and legal, title, press any button, main menu with its whoosh, new game or
  *         continue, six choice and paired choices. G_MenuTitleAction answers one solved action of a screen and
- *         G_MenuTitleTick steps the whoosh once a game tick.
+ *         G_MenuTitleTick steps the whoosh by the time of each game frame.
  */
 #include "PORT/BOOT_SEQUENCE.H"
 #include "PORT/MENU_SEAM.H"
@@ -309,16 +309,17 @@ static int title_exit(TitleExit exit) {
 }
 
 /**
- * Steps the whoosh once a game tick: one frame a tick whatever the picture rate, the exit once the sweep has covered the
- * menu and, for Quit, the cue has ended.
+ * Steps the whoosh by a step of time: the exit once the sweep has covered the menu and held its black and, for Quit, the
+ * cue has ended.
+ * @param seconds Length of the step.
  * @return MOTECH_OK or the status of the refused screen change.
  */
-static int title_tick_whoosh(void) {
+static int title_tick_whoosh(double seconds) {
     if (TitleWhoosh_Phase() == TITLE_WHOOSH_IDLE || TitleWhoosh_Phase() == TITLE_WHOOSH_DONE) {
         return MOTECH_OK;
     }
     const int sounding = whoosh_voice != 0 && S_EventState(whoosh_voice) != 0;
-    const TitleExit exit = TitleWhoosh_Step(sounding);
+    const TitleExit exit = TitleWhoosh_Step(seconds, sounding);
     return exit != TITLE_EXIT_NONE ? title_exit(exit) : UI_ScreenRefresh(TITLE_OWNER_MAIN);
 }
 
@@ -357,8 +358,8 @@ static int title_tick_prompt(void) {
 /**
  * Steps the title once a game tick: the whoosh, the landing of the mode 20 fade, the press prompt blink and the idle wait.
  */
-void G_MenuTitleTick(void) {
-    int status = title_tick_whoosh();
+void G_MenuTitleTick(double seconds) {
+    int status = title_tick_whoosh(seconds);
     if (status == MOTECH_OK) {
         status = title_tick_landing();
     }

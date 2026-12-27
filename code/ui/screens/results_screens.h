@@ -54,9 +54,6 @@ typedef enum ResultsGoal {
     RESULTS_GOAL_COUNT = 4
 } ResultsGoal;
 
-/** Ticks of the image 103 sweep, the solid last one too: the match sweep of menu_motion.h. */
-enum { RESULTS_SWEEP_FRAMES = 12 };
-
 /** One player of the finished match, human or bot. */
 typedef struct ResultsSeat {
     char name[RESULTS_NAME_CAPACITY];
@@ -95,17 +92,18 @@ void G_ResultsSnapshot(ResultsView *view);
  */
 int Results_BadgeRecord(int team);
 
-/** Starts the image 103 sweep over the finished match on its first frame. */
+/** Starts the image 103 sweep over the finished match, the match sweep of menu_motion.h, on its first picture. */
 void ResultsSweep_Start(void);
 
-/** Stops the sweep and forgets its frame. */
+/** Stops the sweep and forgets its time. */
 void ResultsSweep_Reset(void);
 
 /**
- * Advances the sweep one built frame.
- * @return 1 while the sweep still covers the page, 0 on the tick it ends and on every tick with no sweep.
+ * Advances the sweep by a step of time.
+ * @param seconds Length of the step.
+ * @return 1 while the sweep still covers the page, 0 on the step that ends it and on every step with no sweep.
  */
-int ResultsSweep_Step(void);
+int ResultsSweep_Step(double seconds);
 
 /**
  * Reports whether the sweep covers screen 17.
@@ -114,10 +112,10 @@ int ResultsSweep_Step(void);
 int ResultsSweep_Active(void);
 
 /**
- * The frame the sweep shows.
- * @return 0 to RESULTS_SWEEP_FRAMES - 1.
+ * The time the sweep stands at.
+ * @return Seconds swept, 0 with no sweep.
  */
-int ResultsSweep_Frame(void);
+double ResultsSweep_Seconds(void);
 
 #ifdef __cplusplus
 }

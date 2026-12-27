@@ -134,7 +134,8 @@ static void check_menu_table(void)
                   {MENU_GO_MATCH_SKIP, 11},    {MENU_GO_MATCH_START, 11},  {MENU_GO_TRIAL_START, 18}};
     for (size_t i = 0; i < sizeof sweeps / sizeof sweeps[0]; i++) {
         const MenuTransition transition = menu_transition(sweeps[i].go);
-        Test_Check(transition.act == MENU_ACT_WHOOSH && menu_sweep_last(transition.sweep) == sweeps[i].ticks,
+        Test_Check(transition.act == MENU_ACT_WHOOSH && lround(menu_sweep_dark_seconds(transition.sweep) * 30.0) == sweeps[i].ticks &&
+                       fabs(menu_sweep_seconds(transition.sweep) - menu_sweep_dark_seconds(transition.sweep) - 0.5) < 1e-12,
                    "a change that covers the picture whooshes and takes its measured ticks");
     }
     const MenuTransition pause = menu_transition(MENU_GO_PAUSE);

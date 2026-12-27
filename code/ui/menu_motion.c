@@ -22,14 +22,20 @@ static const PictureRect k_main_exit[MENU_EXIT_TICKS] = {
     {29.4f, 69.6f, 32.8f, 80.5f}, {29.4f, 69.6f, 42.2f, 66.8f}, {29.4f, 69.6f, 50.2f, 53.8f},
     {36.3f, 62.8f, 49.8f, 53.8f}, {42.9f, 56.3f, 49.8f, 53.6f}};
 
-/* The sweep picture each tick holds, so the darkening takes the frames measured on the original. */
+/* The length of one entry of the sweep tables: the original was measured one picture of 1/30 s at a time. */
+static const double k_sweep_entry_seconds = 1.0 / 30.0;
+
+/* Taken off a time that is compared: far under any step, far over the rounding of a sum of steps. */
+static const double k_sweep_rounding_seconds = 1e-6;
+
+/* The sweep picture each entry holds, so the darkening takes the frames measured on the original. */
 static const unsigned char k_sweep_match[] = {0, 0, 0, 2, 2, 3, 3, 4, 4, 4, 5};
 static const unsigned char k_sweep_trials[] = {0, 0, 0, 0, 0, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 5};
 static const unsigned char k_sweep_pause[] = {0, 1, 1, 2, 3, 4, 4, 4, 5, 6};
 
 static const struct {
     const unsigned char *pictures;
-    int ticks;
+    int entries;
 } k_sweeps[MENU_SWEEP_KINDS] = {
     [MENU_SWEEP_MATCH] = {k_sweep_match, (int)sizeof k_sweep_match},
     [MENU_SWEEP_TRIALS] = {k_sweep_trials, (int)sizeof k_sweep_trials},
@@ -120,14 +126,25 @@ float menu_band_strength(float depth)
     return fminf(fmaxf(from_edge / MENU_BAND_EDGE, 0.0f), 1.0f);
 }
 
-int menu_sweep_last(MenuSweep sweep)
+double menu_sweep_dark_seconds(MenuSweep sweep)
 {
-    return k_sweeps[sweep].ticks;
+    return k_sweeps[sweep].entries * k_sweep_entry_seconds;
 }
 
-int menu_sweep_picture(MenuSweep sweep, int tick)
+double menu_sweep_seconds(MenuSweep sweep)
 {
-    if (tick >= k_sweeps[sweep].ticks)
+    return menu_sweep_dark_seconds(sweep) + MENU_SWEEP_HOLD_SECONDS;
+}
+
+bool menu_sweep_done(MenuSweep sweep, double elapsed)
+{
+    return elapsed >= menu_sweep_seconds(sweep) - k_sweep_rounding_seconds;
+}
+
+int menu_sweep_picture(MenuSweep sweep, double elapsed)
+{
+    if (elapsed >= menu_sweep_dark_seconds(sweep) - k_sweep_rounding_seconds)
         return MENU_SWEEP_SOLID;
-    return k_sweeps[sweep].pictures[tick > 0 ? tick : 0];
+    const int entry = elapsed > 0.0 ? (int)((elapsed + k_sweep_rounding_seconds) / k_sweep_entry_seconds) : 0;
+    return k_sweeps[sweep].pictures[entry];
 }

@@ -452,12 +452,12 @@ void G_ResultsOpen(int owner) {
     }
 }
 
-void G_ResultsFrameTick(void) {
+void G_ResultsFrameTick(double seconds) {
     if (!ResultsSweep_Active()) {
         return;
     }
     int status;
-    if (ResultsSweep_Step()) {
+    if (ResultsSweep_Step(seconds)) {
         status = UI_ScreenRefresh(RESULTS_OWNER_WIPE);
     } else {
         G_ScreenSwitch(s_swept_screen);

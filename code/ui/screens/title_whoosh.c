@@ -10,7 +10,7 @@
 
 static TitleWhooshPhase phase = TITLE_WHOOSH_IDLE;
 static TitleExit target = TITLE_EXIT_NONE;
-static int frame;
+static double elapsed;
 
 /**
  * Starts the whoosh sweep toward an exit.
@@ -26,7 +26,7 @@ int TitleWhoosh_Start(TitleExit exit) {
     }
     phase = TITLE_WHOOSH_SWEEP;
     target = exit;
-    frame = 0;
+    elapsed = 0.0;
     return 1;
 }
 
@@ -36,23 +36,22 @@ int TitleWhoosh_Start(TitleExit exit) {
 void TitleWhoosh_Reset(void) {
     phase = TITLE_WHOOSH_IDLE;
     target = TITLE_EXIT_NONE;
-    frame = 0;
+    elapsed = 0.0;
 }
 
 /**
- * Advances the sweep one game tick.
+ * Advances the sweep by a step of time.
+ * @param seconds Length of the step.
  * @param sounding Non zero while the whoosh voice still sounds.
  * @return The exit to run now, or TITLE_EXIT_NONE while the sweep or the hold goes on.
  */
-TitleExit TitleWhoosh_Step(int sounding) {
+TitleExit TitleWhoosh_Step(double seconds, int sounding) {
     if (phase == TITLE_WHOOSH_IDLE || phase == TITLE_WHOOSH_DONE) {
         return TITLE_EXIT_NONE;
     }
     if (phase == TITLE_WHOOSH_SWEEP) {
-        if (frame < menu_sweep_last(MENU_SWEEP_MATCH)) {
-            ++frame;
-        }
-        if (frame < menu_sweep_last(MENU_SWEEP_MATCH)) {
+        elapsed += seconds;
+        if (!menu_sweep_done(MENU_SWEEP_MATCH, elapsed)) {
             return TITLE_EXIT_NONE;
         }
         phase = TITLE_WHOOSH_HOLD;
@@ -82,23 +81,23 @@ TitleWhooshPhase TitleWhoosh_Phase(void) {
 }
 
 /**
- * The frame the screen shows.
- * @return 0 to menu_sweep_last(MENU_SWEEP_MATCH).
+ * The time the sweep stands at.
+ * @return Seconds swept, menu_sweep_seconds(MENU_SWEEP_MATCH) or a little over once the sweep has ended.
  */
-int TitleWhoosh_Frame(void) {
-    return frame;
+double TitleWhoosh_Seconds(void) {
+    return elapsed;
 }
 
 /**
  * The picture the sweep shows.
- * @return menu_sweep_picture of its tick.
+ * @return menu_sweep_picture of its time.
  */
 int TitleWhoosh_Picture(void) {
-    return menu_sweep_picture(MENU_SWEEP_MATCH, frame);
+    return menu_sweep_picture(MENU_SWEEP_MATCH, elapsed);
 }
 
 static int wipe_active;
-static int wipe_frame;
+static double wipe_elapsed;
 static MenuSweep wipe_sweep;
 
 /**
@@ -107,7 +106,7 @@ static MenuSweep wipe_sweep;
 void MatchWipe_Start(MenuSweep sweep) {
     wipe_sweep = sweep;
     wipe_active = 1;
-    wipe_frame = 0;
+    wipe_elapsed = 0.0;
 }
 
 /**
@@ -119,15 +118,16 @@ int MatchWipe_Active(void) {
 }
 
 /**
- * Advances the sweep over the notice one built frame.
+ * Advances the sweep over the notice by a step of time.
+ * @param seconds Length of the step.
  * @return 1 on the step that ends it.
  */
-int MatchWipe_Step(void) {
+int MatchWipe_Step(double seconds) {
     if (!wipe_active) {
         return 0;
     }
-    if (wipe_frame < menu_sweep_last(wipe_sweep)) {
-        ++wipe_frame;
+    wipe_elapsed += seconds;
+    if (!menu_sweep_done(wipe_sweep, wipe_elapsed)) {
         return 0;
     }
     wipe_active = 0;
@@ -135,19 +135,19 @@ int MatchWipe_Step(void) {
 }
 
 /**
- * The frame the cover of the notice shows.
- * @return 0 to menu_sweep_last of its sweep.
+ * The time the cover of the notice stands at.
+ * @return Seconds swept, menu_sweep_seconds of its sweep or a little over once it has ended.
  */
-int MatchWipe_Frame(void) {
-    return wipe_frame;
+double MatchWipe_Seconds(void) {
+    return wipe_elapsed;
 }
 
 /**
  * The picture the cover of the notice shows.
- * @return menu_sweep_picture of its sweep and tick.
+ * @return menu_sweep_picture of its sweep and time.
  */
 int MatchWipe_Picture(void) {
-    return menu_sweep_picture(wipe_sweep, wipe_frame);
+    return menu_sweep_picture(wipe_sweep, wipe_elapsed);
 }
 
 /* Wide enough that a prompt left up at any tick rate never overflows. */

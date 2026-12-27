@@ -77,13 +77,15 @@ int TitleWhoosh_Start(TitleExit exit);
 void TitleWhoosh_Reset(void);
 
 /**
- * Advances the sweep one game tick.
+ * Advances the sweep by a step of time.
+ * @param seconds Length of the step.
  * @param sounding Non zero while the whoosh voice still sounds.
  * @return The exit to run now, or TITLE_EXIT_NONE while the sweep or the hold goes on.
- * @behavior One frame a tick whatever the picture rate. TITLE_EXIT_TITLE and TITLE_EXIT_BOOT run when the sweep ends. TITLE_EXIT_QUIT waits
- *           for sounding to turn zero so closing the game does not cut the cue.
+ * @behavior The exit is due menu_sweep_seconds(MENU_SWEEP_MATCH) after the start, whatever the step length: the darkening
+ *           and then the black hold. TITLE_EXIT_QUIT also waits for sounding to turn zero so closing the game does not cut
+ *           the cue.
  */
-TitleExit TitleWhoosh_Step(int sounding);
+TitleExit TitleWhoosh_Step(double seconds, int sounding);
 
 /**
  * Puts a finished sweep back in its hold so the next step offers the exit again.
@@ -98,19 +100,19 @@ void TitleWhoosh_Retry(void);
 TitleWhooshPhase TitleWhoosh_Phase(void);
 
 /**
- * The tick of the sweep the screen stands at.
- * @return 0 to menu_sweep_last(MENU_SWEEP_MATCH), the last in the hold.
+ * The time the sweep stands at.
+ * @return Seconds swept, menu_sweep_seconds(MENU_SWEEP_MATCH) or a little over once the sweep has ended.
  */
-int TitleWhoosh_Frame(void);
+double TitleWhoosh_Seconds(void);
 
 /**
  * The picture the sweep shows.
- * @return menu_sweep_picture of its tick.
+ * @return menu_sweep_picture of its time.
  */
 int TitleWhoosh_Picture(void);
 
 /**
- * Starts the sweep that covers the match start notice, on its first frame.
+ * Starts the sweep that covers the match start notice, on its first picture.
  */
 void MatchWipe_Start(MenuSweep sweep);
 
@@ -121,20 +123,21 @@ void MatchWipe_Start(MenuSweep sweep);
 int MatchWipe_Active(void);
 
 /**
- * Advances the sweep over the notice one built frame. Every frame, the solid last one too, stands for one built frame.
- * @return 1 on the step after the last frame, which ends the sweep, else 0.
+ * Advances the sweep over the notice by a step of time.
+ * @param seconds Length of the step.
+ * @return 1 on the step that reaches menu_sweep_seconds of the sweep, which ends it, else 0.
  */
-int MatchWipe_Step(void);
+int MatchWipe_Step(double seconds);
 
 /**
- * The tick of the wipe the cover stands at.
- * @return 0 to menu_sweep_last of its sweep.
+ * The time the cover of the notice stands at.
+ * @return Seconds swept.
  */
-int MatchWipe_Frame(void);
+double MatchWipe_Seconds(void);
 
 /**
  * The picture the cover of the notice shows.
- * @return menu_sweep_picture of its sweep and tick.
+ * @return menu_sweep_picture of its sweep and time.
  */
 int MatchWipe_Picture(void);
 
@@ -185,7 +188,7 @@ void G_MenuTitleEnter(void);
  * Runs one game tick of the title screens: steps the whoosh sweep, refreshes the main menu and runs the exit.
  * Defined in code/game/src/MENU/TITLE/MENU_TITLEACTION.c and called once a game tick by the frame loop.
  */
-void G_MenuTitleTick(void);
+void G_MenuTitleTick(double seconds);
 
 #ifdef __cplusplus
 }

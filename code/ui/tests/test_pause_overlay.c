@@ -31,6 +31,13 @@
 #include "../ui_screen.h"
 #include "../ui_text.h"
 
+/* The length of one built frame of the game, thirty a second. */
+#define SWEEP_FRAME (1.0 / 30.0)
+/* The built frame on which a sweep's screen changes: its darkening and its half second of black. */
+#define SWEEP_STEPS(sweep) ((int)lround(menu_sweep_seconds(sweep) * 30.0))
+/* The built frames a sweep has stood for. */
+#define SWEPT(seconds) ((int)lround((seconds) * 30.0))
+
 enum { CELL_W = 24, CELL_H = 24, INK_W = 9, ROCK_SIDE = 100, INSET_SIDE = 90, SEEN_GLYPHS = 256 };
 
 /** What a frame draws after the last opaque rock that covers the whole target: all that can be seen of it. */
@@ -316,21 +323,21 @@ static void check_match_wipe(void)
     Test_Check(UI_ScreenCut(TITLE_OWNER_MATCH_WIPE, UI_CUT_SETTLED) == MOTECH_OK, "the wipe opens over the notice");
     Test_Check(UI_ScreenTop(UI_LAYER_MENU) == PAUSE_SCREEN_START && UI_SceneTopLayer() == UI_LAYER_COVER,
                "the notice stays open under the wipe");
-    for (int frame = 0; frame <= menu_sweep_last(MENU_SWEEP_MATCH); ++frame) {
-        Test_Check(MatchWipe_Frame() == frame, "the wipe stands on the frame");
+    for (int frame = 0; frame < SWEEP_STEPS(MENU_SWEEP_MATCH); ++frame) {
+        Test_Check(SWEPT(MatchWipe_Seconds()) == frame, "the wipe stands on the frame");
         draw_frame();
-        const bool solid = frame == menu_sweep_last(MENU_SWEEP_MATCH);
+        const bool solid = frame >= SWEPT(menu_sweep_dark_seconds(MENU_SWEEP_MATCH));
         Test_Check(rec.glyphs == notice.glyphs && rec.seen.panel_quads == notice.seen.panel_quads &&
                        notice.seen.panel_quads > 0 && rec.rock_quads == 1 && notice.rock_quads == 1,
                    "the notice on its one rock shows through the clear backdrop");
         Test_Check(rec.sweep_quads == (solid ? 0 : 1) && rec.black_quads == (solid ? 1 : 0),
                    "one sweep picture draws, or the solid black of the last frame");
         Test_Check(rec.cover_last, "the wipe draws above everything");
-        if (!solid) {
-            Test_Check(MatchWipe_Step() == 0 && UI_ScreenRefresh(TITLE_OWNER_MATCH_WIPE) == MOTECH_OK, "the wipe moves on");
+        if (frame < SWEEP_STEPS(MENU_SWEEP_MATCH) - 1) {
+            Test_Check(MatchWipe_Step(SWEEP_FRAME) == 0 && UI_ScreenRefresh(TITLE_OWNER_MATCH_WIPE) == MOTECH_OK, "the wipe moves on");
         }
     }
-    Test_Check(MatchWipe_Step() == 1, "the wipe ends after its last frame");
+    Test_Check(MatchWipe_Step(SWEEP_FRAME) == 1, "the wipe ends after its last frame");
     Test_Check(UI_ScreenClose(PAUSE_SCREEN_START) == MOTECH_OK && UI_ScreenClose(TITLE_OWNER_MATCH_WIPE) == MOTECH_OK,
                "the notice and the wipe close");
     draw_frame();
@@ -588,14 +595,15 @@ static void check_whoosh_at_every_rate(void)
         unsigned ticks = 0;
         for (unsigned draw = 0; TitleWhoosh_Phase() != TITLE_WHOOSH_DONE; ++draw) {
             while (TitleWhoosh_Phase() != TITLE_WHOOSH_DONE && ticks < draw * TICKS_PER_SECOND / hz) {
-                (void)TitleWhoosh_Step(0);
+                (void)TitleWhoosh_Step(1.0 / TICKS_PER_SECOND, 0);
                 ++ticks;
             }
             Test_Check(UI_ScreenRefresh(TITLE_OWNER_MAIN) == MOTECH_OK, "the menu follows the sweep");
-            const unsigned shown = ticks < (unsigned)menu_sweep_last(MENU_SWEEP_MATCH) ? ticks : (unsigned)menu_sweep_last(MENU_SWEEP_MATCH);
-            Test_Check(TitleWhoosh_Frame() == (int)shown, "a draw never moves the sweep");
+            const unsigned total = (unsigned)lround(menu_sweep_seconds(MENU_SWEEP_MATCH) * TICKS_PER_SECOND);
+            const unsigned shown = ticks < total ? ticks : total;
+            Test_Check(lround(TitleWhoosh_Seconds() * TICKS_PER_SECOND) == (long)shown, "a draw never moves the sweep");
         }
-        Test_Check(ticks == (unsigned)menu_sweep_last(MENU_SWEEP_MATCH), "the sweep ends after the same ticks at every rate");
+        Test_Check(ticks == (unsigned)lround(menu_sweep_seconds(MENU_SWEEP_MATCH) * TICKS_PER_SECOND), "the sweep ends after the same ticks at every rate");
     }
     TitleWhoosh_Reset();
 }

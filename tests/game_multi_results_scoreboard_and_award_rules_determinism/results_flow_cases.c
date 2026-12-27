@@ -9,6 +9,12 @@
 #include "PORT/MENU_SEAM.H"
 #include "motech/status.h"
 #include "results_fixture.h"
+#include <math.h>
+
+/* The length of one built frame of the game, thirty a second. */
+#define SWEEP_FRAME (1.0 / 30.0)
+/* The built frame on which a sweep's screen changes: its darkening and its half second of black. */
+#define SWEEP_STEPS(sweep) ((int)lround(menu_sweep_seconds(sweep) * 30.0))
 
 extern s32 Defs_TestBit(void *bitArray, s32 index);
 extern void Defs_SetBitValue(u8 *bitArray, s32 index, s32 value);
@@ -108,8 +114,8 @@ void Case_TrialPresentation(void) {
         g_localPlayerProfiles[0].player = 0;
         Achieve_OpenResultsFrontend();
         Test_Check(g_log.top == RESULTS_OWNER_WIPE, "the finished match is swept first");
-        for (int tick = 0; tick <= RESULTS_SWEEP_FRAMES; tick++) {
-            G_ResultsFrameTick();
+        for (int tick = 0; tick <= SWEEP_STEPS(MENU_SWEEP_MATCH); tick++) {
+            G_ResultsFrameTick(SWEEP_FRAME);
         }
         Test_Check(g_log.top == RESULTS_OWNER_PREVIEW && g_log.saves == won,
                    "only a won trial writes the card");
@@ -212,7 +218,7 @@ void Case_TrialMap(void) {
                "a weapon icon comes from its table, else the first of the second");
 }
 
-/** The sweep lasts 13 built frames, takes the focus while it runs and ends early when its page
+/** The sweep lasts 26 built frames, takes the focus while it runs and ends early when its page
  * refuses a refresh. */
 void Case_Sweep(void) {
     const UI_ScreenDef *def = Fixture_Screen(RESULTS_OWNER_RESULTS);
@@ -222,19 +228,19 @@ void Case_Sweep(void) {
     Frontend_InitMatchResultsMenu();
     Test_Check(g_log.top == RESULTS_OWNER_WIPE && g_log.opened == 0 && ResultsSweep_Active(),
                "the sweep comes before the results");
-    for (int tick = 1; tick <= RESULTS_SWEEP_FRAMES; tick++) {
+    for (int tick = 1; tick <= SWEEP_STEPS(MENU_SWEEP_MATCH); tick++) {
         int focus = 0;
         const MwuiNode *cover = wipe->build(wipe->state, &focus);
         Test_Check(cover != nullptr && cover->child_count == 1 && focus == 0,
                    "no row can be picked under the sweep");
-        G_ResultsFrameTick();
-        Test_Check(ResultsSweep_Active() == (tick < RESULTS_SWEEP_FRAMES) &&
-                       g_log.refreshes == (tick < RESULTS_SWEEP_FRAMES ? tick : tick - 1) &&
-                       g_log.opened == (tick == RESULTS_SWEEP_FRAMES),
+        G_ResultsFrameTick(SWEEP_FRAME);
+        Test_Check(ResultsSweep_Active() == (tick < SWEEP_STEPS(MENU_SWEEP_MATCH)) &&
+                       g_log.refreshes == (tick < SWEEP_STEPS(MENU_SWEEP_MATCH) ? tick : tick - 1) &&
+                       g_log.opened == (tick == SWEEP_STEPS(MENU_SWEEP_MATCH)),
                    "one frame a tick");
     }
-    G_ResultsFrameTick();
-    Test_Check(g_log.refreshes == RESULTS_SWEEP_FRAMES - 1 && g_log.opened == 1 &&
+    G_ResultsFrameTick(SWEEP_FRAME);
+    Test_Check(g_log.refreshes == SWEEP_STEPS(MENU_SWEEP_MATCH) - 1 && g_log.opened == 1 &&
                    g_log.top == RESULTS_OWNER_RESULTS,
                "a finished sweep refreshes nothing");
     int focus = 0;

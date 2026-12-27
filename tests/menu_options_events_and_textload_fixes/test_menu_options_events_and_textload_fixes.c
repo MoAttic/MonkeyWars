@@ -30,13 +30,18 @@
 #include "ui/ui_screen.h"
 #include "weapon_select.h"
 
+/* The length of one built frame of the game, thirty a second. */
+#define SWEEP_FRAME (1.0 / 30.0)
+/* The built frame on which a sweep's screen changes: its darkening and its half second of black. */
+#define SWEEP_STEPS(sweep) ((int)lround(menu_sweep_seconds(sweep) * 30.0))
+
 extern int G_MenuOptionsSetLevel(int owner, int id, float level);
 extern void Menu_SetQuickmatchOptionsTransition(int active);
 extern int Menu_IsQuickmatchMatch(void);
 extern int Menu_ResolveMatchExitScreen(int screen);
 extern int G_PauseNoticeKind(void);
 extern bool G_PauseStartBlack(void);
-extern void G_PauseStartTick(void);
+extern void G_PauseStartTick(double seconds);
 extern int G_PauseStartAction(const MwuiAction *action);
 
 extern void Events_ApplyFlag100RadialDamage(void *, void *, s32, CVector3, ContactEffectStyle);
@@ -164,7 +169,8 @@ void MatchWipe_Start(MenuSweep sweep) {
 int MatchWipe_Active(void) {
     return wipe.active;
 }
-int MatchWipe_Step(void) {
+int MatchWipe_Step(double seconds) {
+    (void)seconds;
     if (++wipe.step < WIPE_STEPS)
         return 0;
     wipe.active = 0;
@@ -332,11 +338,11 @@ static void check_return_cue(void) {
             }
             Test_Check(wipe.whooshes == 1 && wipe.active && seen.closed == 0, "the whoosh sounds over the standing page");
             for (int step = 1; step < WIPE_STEPS; ++step)
-                G_PauseStartTick();
+                G_PauseStartTick(SWEEP_FRAME);
             Test_Check(seen.closed == 0, "the page stands until the screen is black");
-            G_PauseStartTick();
+            G_PauseStartTick(SWEEP_FRAME);
             Test_Check(seen.closed == leaves[i].owner && !G_PauseStartBlack(), "the page closes behind the black");
-            G_PauseStartTick();
+            G_PauseStartTick(SWEEP_FRAME);
             Test_Check(seen.closed == TITLE_OWNER_MATCH_WIPE && wipe.whooshes == 1, "then the black lifts");
         }
     }
@@ -378,15 +384,15 @@ static void check_notice(void) {
 
     g_gameSession.mode = 0;
     for (int i = 1; i < WIPE_STEPS; ++i)
-        G_PauseStartTick();
+        G_PauseStartTick(SWEEP_FRAME);
     Test_Check(wipe.started == 0 && !G_PauseStartBlack(), "no match before the last frame");
-    G_PauseStartTick();
+    G_PauseStartTick(SWEEP_FRAME);
     Test_Check(wipe.started == 1 && wipe.released == 0 && wipe.veil == 255 && G_PauseStartBlack(),
                "the match starts black");
-    G_PauseStartTick();
+    G_PauseStartTick(SWEEP_FRAME);
     Test_Check(wipe.started == 1, "the match starts once");
     g_gameSession.mode = 1;
-    G_PauseStartTick();
+    G_PauseStartTick(SWEEP_FRAME);
     g_gameSession.mode = 0;
     Test_Check(!G_PauseStartBlack(), "the black ends with the mode and stays ended");
     Test_Check(Menu_IsQuickmatchMatch(), "Quickmatch is remembered");

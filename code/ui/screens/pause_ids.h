@@ -158,8 +158,8 @@ int G_PauseSweepTo(int page);
  */
 int G_PauseSweepBack(int page);
 
-/** Steps the running sweep, one frame a built frame, and runs its arrival when it ends. */
-void G_PauseStartTick(void);
+/** Steps the running sweep by a step of time and runs its arrival when it ends. */
+void G_PauseStartTick(double seconds);
 
 /**
  * Tells whether the screen stays black between the end of the wipe and the fade in of the match.

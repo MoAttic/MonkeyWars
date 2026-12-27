@@ -23,6 +23,11 @@
 #include "ui/ui_screen.h"
 #include "../test_text.h"
 
+/* The length of one built frame of the game, thirty a second. */
+#define SWEEP_FRAME (1.0 / 30.0)
+/* The built frame on which a sweep's screen changes: its darkening and its half second of black. */
+#define SWEEP_STEPS(sweep) ((int)lround(menu_sweep_seconds(sweep) * 30.0))
+
 enum { MAX_CALLS = 16, BOXES = 256, CELL_W = 4, CELL_H = 8 };
 
 static UI_ScreenDef s_results, s_preview, s_wipe;
@@ -178,9 +183,9 @@ static void check_results_bounds(void) {
 
     ResultsSweep_Start();
     int frames = 0;
-    while (ResultsSweep_Step() && frames <= RESULTS_SWEEP_FRAMES)
+    while (ResultsSweep_Step(SWEEP_FRAME) && frames <= SWEEP_STEPS(MENU_SWEEP_MATCH))
         frames++;
-    Test_Check(frames == RESULTS_SWEEP_FRAMES - 1 && ResultsSweep_Frame() == 0,
+    Test_Check(frames == SWEEP_STEPS(MENU_SWEEP_MATCH) - 1 && ResultsSweep_Seconds() == 0.0,
                "the sweep ends on its last frame");
 
     Test_Check(RomText(INT_MIN) == nullptr && RomText(INT_MAX) == nullptr,

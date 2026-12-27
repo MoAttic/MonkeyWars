@@ -11,6 +11,12 @@
 #include "../test_text.h"
 #include "harness.h"
 #include "sys/sys_engine.h"
+#include <math.h>
+
+/* The length of one built frame of the game, thirty a second. */
+#define SWEEP_FRAME (1.0 / 30.0)
+/* The built frame on which a sweep's screen changes: its darkening and its half second of black. */
+#define SWEEP_STEPS(sweep) ((int)lround(menu_sweep_seconds(sweep) * 30.0))
 
 enum { STACK_DEPTH = 8, WEAPON_BASE = 1219 };
 
@@ -205,7 +211,7 @@ void Harness_Fresh(int fill, uint32_t seed) {
     }
     Test_Check(!MatchWipe_Active(), "no run ends in the middle of a wipe");
     g_gameSession.mode = TRANSITION_MODE;
-    G_PauseStartTick();
+    G_PauseStartTick(SWEEP_FRAME);
 
     s_fill = fill;
     s_draw = seed;

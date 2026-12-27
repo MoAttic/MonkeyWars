@@ -7,6 +7,12 @@
 #include <string.h>
 
 #include "harness.h"
+#include <math.h>
+
+/* The length of one built frame of the game, thirty a second. */
+#define SWEEP_FRAME (1.0 / 30.0)
+/* The built frame on which a sweep's screen changes: its darkening and its half second of black. */
+#define SWEEP_STEPS(sweep) ((int)lround(menu_sweep_seconds(sweep) * 30.0))
 
 /** Seats the bots of the options and checks each against the humans and the join requests. */
 static void check_seated(int humans, int bots) {
@@ -117,19 +123,19 @@ static void wipe_to_start(void) {
     Test_Check(G_PauseStartAction(&accept) == MOTECH_OK && MatchWipe_Active() &&
                    g_seen.starts == starts,
                "the accept starts the wipe and not the match");
-    for (int tick = 1; tick <= menu_sweep_last(MENU_SWEEP_MATCH); tick++) {
-        G_PauseStartTick();
+    for (int tick = 1; tick < SWEEP_STEPS(MENU_SWEEP_MATCH); tick++) {
+        G_PauseStartTick(SWEEP_FRAME);
         Test_Check(G_PauseStartAction(&accept) == MOTECH_OK &&
-                       G_PauseStartAction(&back) == MOTECH_OK && MatchWipe_Frame() == tick &&
+                       G_PauseStartAction(&back) == MOTECH_OK && lround(MatchWipe_Seconds() * 30.0) == tick &&
                        g_seen.starts == starts && !G_PauseStartBlack(),
                    "the wipe moves one frame a tick");
     }
-    G_PauseStartTick();
+    G_PauseStartTick(SWEEP_FRAME);
     Test_Check(g_seen.starts == starts + 1 && !MatchWipe_Active() && G_PauseStartBlack() &&
                    UI_ScreenTop(UI_LAYER_MENU) == MATCH_SCREEN_OPTIONS,
                "the match starts once behind a black screen");
     g_gameSession.mode = TRANSITION_MODE;
-    G_PauseStartTick();
+    G_PauseStartTick(SWEEP_FRAME);
     Test_Check(!G_PauseStartBlack(), "the black screen ends with the menu");
     g_gameSession.mode = MENU_MODE;
 }

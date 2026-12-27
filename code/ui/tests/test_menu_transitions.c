@@ -23,6 +23,14 @@
 #include "../screens/title_state.h"
 #include "../ui_scene.h"
 #include "../ui_screen.h"
+#include <math.h>
+
+/* The length of one built frame of the game, thirty a second. */
+#define SWEEP_FRAME (1.0 / 30.0)
+/* The built frame on which a sweep's screen changes: its darkening and its half second of black. */
+#define SWEEP_STEPS(sweep) ((int)lround(menu_sweep_seconds(sweep) * 30.0))
+/* The built frames a sweep has stood for. */
+#define SWEPT(seconds) ((int)lround((seconds) * 30.0))
 
 Shared_Game g_gameSettings;
 GameSession g_gameSession;
@@ -197,13 +205,13 @@ static void check_pause_options_whoosh(void) {
     Test_Check(G_PauseSweepTo(PAUSE_PAGE_OPTIONS) == MOTECH_OK && s_whooshes == 1, "one whoosh for one sweep");
     Test_Check(UI_SceneTopLayer() == UI_LAYER_COVER && UI_ScreenTop(UI_LAYER_MENU) == PAUSE_SCREEN_ROOT,
                "the sweep covers the pause bay");
-    for (int frame = 1; frame <= menu_sweep_last(MENU_SWEEP_PAUSE); frame++) {
+    for (int frame = 1; frame < SWEEP_STEPS(MENU_SWEEP_PAUSE); frame++) {
         UI_SceneTick(nullptr);
-        G_PauseStartTick();
-        Test_Check(MatchWipe_Frame() == frame && UI_ScreenTop(UI_LAYER_MENU) == PAUSE_SCREEN_ROOT,
+        G_PauseStartTick(SWEEP_FRAME);
+        Test_Check(SWEPT(MatchWipe_Seconds()) == frame && UI_ScreenTop(UI_LAYER_MENU) == PAUSE_SCREEN_ROOT,
                    "the sweep takes every built frame");
     }
-    G_PauseStartTick();
+    G_PauseStartTick(SWEEP_FRAME);
     Test_Check(UI_ScreenTop(UI_LAYER_MENU) == PAUSE_PAGE_OPTIONS && UI_ScreenTop(UI_LAYER_COVER) != -1 &&
                    !G_PauseStartBlack(),
                "the Options page opens under the sweep, and the match is not held black");
@@ -211,7 +219,7 @@ static void check_pause_options_whoosh(void) {
         Test_Check(UI_SceneTopLayer() == UI_LAYER_COVER && UI_SceneChanging(UI_LAYER_MENU),
                    "the sweep stays black until the pause bay is gone");
         UI_SceneTick(nullptr);
-        G_PauseStartTick(); /* the game steps the sweep before the menus in every built frame */
+        G_PauseStartTick(SWEEP_FRAME); /* the game steps the sweep before the menus in every built frame */
     }
     Test_Check(UI_ScreenTop(UI_LAYER_COVER) == -1 && UI_SceneTopLayer() == UI_LAYER_MENU && !UI_SceneChanging(UI_LAYER_MENU) &&
                    !UI_SceneSettled(UI_LAYER_MENU),
@@ -228,19 +236,19 @@ static void check_pause_return_whoosh(void) {
     s_whooshes = 0;
     Test_Check(G_PauseSweepBack(PAUSE_PAGE_OPTIONS) == MOTECH_OK && s_whooshes == 1, "leaving Options sounds the menu whoosh");
     Test_Check(G_PauseSweepBack(PAUSE_PAGE_OPTIONS) == MOTECH_OK && s_whooshes == 1, "one whoosh for one sweep back");
-    for (int frame = 1; frame <= menu_sweep_last(MENU_SWEEP_PAUSE); frame++) {
+    for (int frame = 1; frame < SWEEP_STEPS(MENU_SWEEP_PAUSE); frame++) {
         UI_SceneTick(nullptr);
-        G_PauseStartTick();
-        Test_Check(MatchWipe_Frame() == frame && UI_ScreenTop(UI_LAYER_MENU) == PAUSE_PAGE_OPTIONS,
+        G_PauseStartTick(SWEEP_FRAME);
+        Test_Check(SWEPT(MatchWipe_Seconds()) == frame && UI_ScreenTop(UI_LAYER_MENU) == PAUSE_PAGE_OPTIONS,
                    "the page stands until the screen is black");
     }
-    G_PauseStartTick();
+    G_PauseStartTick(SWEEP_FRAME);
     Test_Check(UI_ScreenTop(UI_LAYER_MENU) == PAUSE_SCREEN_ROOT && UI_ScreenTop(UI_LAYER_COVER) != -1 && !G_PauseStartBlack(),
                "the pause bay stands under the sweep, and the match is not held black");
     int ticks = 0;
     for (; ticks < MOST_TICKS && UI_ScreenTop(UI_LAYER_COVER) != -1; ticks++) {
         UI_SceneTick(nullptr);
-        G_PauseStartTick();
+        G_PauseStartTick(SWEEP_FRAME);
     }
     Test_Check(ticks < MOST_TICKS && UI_SceneTopLayer() == UI_LAYER_MENU && s_whooshes == 1, "and the black lifts on the bay");
 }
@@ -267,18 +275,18 @@ static void check_quit_whoosh(void) {
         (void)run_change();
         Test_Check(G_PauseSweep(MENU_GO_MATCH_QUIT, arrive_outside) == MOTECH_OK && s_whooshes == EXIT_WHOOSHES, "the quit whooshes");
         Test_Check(G_PauseSweep(MENU_GO_MATCH_QUIT, arrive_outside) == MOTECH_OK && s_whooshes == EXIT_WHOOSHES, "once for one sweep");
-        for (int frame = 1; frame <= menu_sweep_last(MENU_SWEEP_MATCH); frame++) {
+        for (int frame = 1; frame < SWEEP_STEPS(MENU_SWEEP_MATCH); frame++) {
             UI_SceneTick(nullptr);
-            G_PauseStartTick();
+            G_PauseStartTick(SWEEP_FRAME);
             Test_Check(s_exits == 0 && UI_ScreenTop(UI_LAYER_MENU) == PAUSE_SCREEN_QUIT, "the match stands until the screen is black");
         }
-        G_PauseStartTick();
+        G_PauseStartTick(SWEEP_FRAME);
         Test_Check(s_exits == 1 && UI_ScreenTop(UI_LAYER_MENU) == s_exit && UI_ScreenTop(UI_LAYER_COVER) != -1,
                    "the exit screen opens under the black");
         int ticks = 0;
         for (; ticks < MOST_TICKS && UI_ScreenTop(UI_LAYER_COVER) != -1; ticks++) {
             UI_SceneTick(nullptr);
-            G_PauseStartTick();
+            G_PauseStartTick(SWEEP_FRAME);
         }
         Test_Check(ticks < MOST_TICKS && !G_PauseStartBlack() && s_exits == 1, "and the black lifts");
         (void)run_change();

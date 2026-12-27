@@ -133,11 +133,12 @@ void G_MenuOpened(int owner) {
 
 /**
  * Steps every menu slice that runs on time. The game tick calls it once a built cartridge frame.
+ * @param seconds Time the engine ticks passed since the frame before.
  */
-void G_MenuFrameTick(void) {
-    G_MenuTitleTick();
-    G_PauseStartTick();
-    G_ResultsFrameTick();
+void G_MenuFrameTick(double seconds) {
+    G_MenuTitleTick(seconds);
+    G_PauseStartTick(seconds);
+    G_ResultsFrameTick(seconds);
     if (UI_ScreenTop(UI_LAYER_MENU) == OPT_PAGE_CREDITS) {
         Options_CreditsTick();
     }

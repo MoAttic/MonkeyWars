@@ -19,6 +19,11 @@
 #include "ui/screens/trials_screens.h"
 #include "ui/ui_screen.h"
 
+/* The length of one built frame of the game, thirty a second. */
+#define SWEEP_FRAME (1.0 / 30.0)
+/* The built frame on which a sweep's screen changes: its darkening and its half second of black. */
+#define SWEEP_STEPS(sweep) ((int)lround(menu_sweep_seconds(sweep) * 30.0))
+
 static ResultsView g_results;
 static TrialsCatalog g_catalog;
 static int g_catalog_status, g_badges_status;
@@ -137,11 +142,49 @@ static void walk(int owner, bool keeps) {
     }
 }
 
+/* The seconds a sweep stands solid black before it ends, at one step length. A null step function is the wipe's. */
+static double black_seconds(MenuSweep sweep, unsigned hz, double *ended) {
+    double black = 0.0, now = 0.0;
+    int done = 0;
+    if (sweep == MENU_SWEEP_KINDS) {
+        ResultsSweep_Start();
+    } else {
+        MatchWipe_Start(sweep);
+    }
+    while (!done && now < 5.0) {
+        const int solid = sweep == MENU_SWEEP_KINDS
+                              ? menu_sweep_picture(MENU_SWEEP_MATCH, ResultsSweep_Seconds()) == MENU_SWEEP_SOLID
+                              : MatchWipe_Picture() == MENU_SWEEP_SOLID;
+        black += solid ? 1.0 / hz : 0.0;
+        now += 1.0 / hz;
+        done = sweep == MENU_SWEEP_KINDS ? !ResultsSweep_Step(1.0 / hz) : MatchWipe_Step(1.0 / hz);
+    }
+    Test_Check(done, "the sweep ends");
+    *ended = now;
+    return black;
+}
+
+/* Every sweep kind, the results sweep too, stands black for half a second at every step rate. A step is the grain the
+ * black can start and end on, so it is off by no more than one. */
+static void black_hold_at_every_rate(void) {
+    for (int s = 0; s <= MENU_SWEEP_KINDS; ++s) {
+        const MenuSweep sweep = (MenuSweep)s;
+        const double total = menu_sweep_seconds(sweep == MENU_SWEEP_KINDS ? MENU_SWEEP_MATCH : sweep);
+        for (size_t r = 0; r < TEST_MATRIX_RATE_COUNT; ++r) {
+            const unsigned hz = test_matrix_rates[r].hz;
+            double ended = 0.0;
+            const double black = black_seconds(sweep, hz, &ended);
+            Test_Check(fabs(black - 0.5) <= 1.0 / hz + 1e-6, "the screen is black for half a second");
+            Test_Check(ended >= total - 1e-6 && ended < total + 1.0 / hz, "and changes as soon as it has been");
+        }
+    }
+}
+
 /* The sweeps step once a game tick, so the picture rate only decides how often a page is rebuilt
  * between two ticks. */
 static void title_sweeps(void) {
     static const int rates[] = {1, 37, 984};
-    Test_Check(!TitleWhoosh_Start(TITLE_EXIT_NONE) && TitleWhoosh_Step(0) == TITLE_EXIT_NONE &&
+    Test_Check(!TitleWhoosh_Start(TITLE_EXIT_NONE) && TitleWhoosh_Step(SWEEP_FRAME, 0) == TITLE_EXIT_NONE &&
                    TitleWhoosh_Phase() == TITLE_WHOOSH_IDLE,
                "no exit starts no sweep");
     for (size_t r = 0; r < sizeof rates / sizeof rates[0]; ++r) {
@@ -153,17 +196,17 @@ static void title_sweeps(void) {
         for (int frame = 0; frame < 2 * rates[r]; ++frame) {
             for (owed += 60; owed >= rates[r]; owed -= rates[r]) {
                 ++ticks;
-                if (TitleWhoosh_Step(0) != TITLE_EXIT_NONE) {
+                if (TitleWhoosh_Step(1.0 / 60.0, 0) != TITLE_EXIT_NONE) {
                     ++exits;
-                    Test_Check(ticks == menu_sweep_last(MENU_SWEEP_MATCH),
-                               "the sweep leaves on its last frame");
+                    Test_Check(ticks == (int)lround(menu_sweep_seconds(MENU_SWEEP_MATCH) * 60.0),
+                               "the sweep leaves after its black hold");
                 }
             }
             Test_Check(UI_ScreenRefresh(TITLE_OWNER_MAIN) == MOTECH_OK &&
                            UI_SceneFocus(layer) == TITLE_ID_NONE && focusable_count(layer) == 0,
                        "the sweep has no row");
         }
-        Test_Check(ticks == 120 && exits == 1 && TitleWhoosh_Frame() == menu_sweep_last(MENU_SWEEP_MATCH),
+        Test_Check(ticks == 120 && exits == 1 && menu_sweep_done(MENU_SWEEP_MATCH, TitleWhoosh_Seconds()),
                    "the sweep ends once and stays covered");
         TitleWhoosh_Reset();
         Test_Check(UI_ScreenRefresh(TITLE_OWNER_MAIN) == MOTECH_OK &&
@@ -172,19 +215,19 @@ static void title_sweeps(void) {
     }
     Test_Check(TitleWhoosh_Start(TITLE_EXIT_QUIT), "quit sweeps");
     for (int i = 0; i < 100; ++i)
-        Test_Check(TitleWhoosh_Step(1) == TITLE_EXIT_NONE, "quit waits for its cue");
-    Test_Check(TitleWhoosh_Step(0) == TITLE_EXIT_QUIT && TitleWhoosh_Step(0) == TITLE_EXIT_NONE,
+        Test_Check(TitleWhoosh_Step(SWEEP_FRAME, 1) == TITLE_EXIT_NONE, "quit waits for its cue");
+    Test_Check(TitleWhoosh_Step(SWEEP_FRAME, 0) == TITLE_EXIT_QUIT && TitleWhoosh_Step(SWEEP_FRAME, 0) == TITLE_EXIT_NONE,
                "quit leaves once");
     TitleWhoosh_Retry();
-    Test_Check(TitleWhoosh_Step(0) == TITLE_EXIT_QUIT, "a refused exit is offered again");
+    Test_Check(TitleWhoosh_Step(SWEEP_FRAME, 0) == TITLE_EXIT_QUIT, "a refused exit is offered again");
     TitleWhoosh_Reset();
 
     MatchWipe_Start(MENU_SWEEP_MATCH);
     (void)open_alone(TITLE_OWNER_MATCH_WIPE);
-    for (int i = 0; i < menu_sweep_last(MENU_SWEEP_MATCH); ++i)
-        Test_Check(MatchWipe_Step() == 0 && UI_ScreenRefresh(TITLE_OWNER_MATCH_WIPE) == MOTECH_OK,
+    for (int i = 0; i < SWEEP_STEPS(MENU_SWEEP_MATCH) - 1; ++i)
+        Test_Check(MatchWipe_Step(SWEEP_FRAME) == 0 && UI_ScreenRefresh(TITLE_OWNER_MATCH_WIPE) == MOTECH_OK,
                    "the wipe moves");
-    Test_Check(MatchWipe_Step() == 1 && MatchWipe_Step() == 0 && !MatchWipe_Active(),
+    Test_Check(MatchWipe_Step(SWEEP_FRAME) == 1 && MatchWipe_Step(SWEEP_FRAME) == 0 && !MatchWipe_Active(),
                "the wipe ends once");
 }
 
@@ -334,13 +377,13 @@ static void results(void) {
     ResultsSweep_Start();
     const int cover = open_alone(RESULTS_OWNER_WIPE);
     int frames = 0;
-    while (ResultsSweep_Step()) {
+    while (ResultsSweep_Step(SWEEP_FRAME)) {
         ++frames;
         Test_Check(UI_ScreenRefresh(RESULTS_OWNER_WIPE) == MOTECH_OK && UI_SceneFocus(cover) == 0 &&
                        focusable_count(cover) == 0,
                    "the sweep has no row");
     }
-    Test_Check(frames == RESULTS_SWEEP_FRAMES - 1 && ResultsSweep_Frame() == 0 &&
+    Test_Check(frames == SWEEP_STEPS(MENU_SWEEP_MATCH) - 1 && ResultsSweep_Seconds() == 0.0 &&
                    !ResultsSweep_Active(),
                "the sweep ends");
     Test_Check(UI_SceneFocus(open_alone(RESULTS_OWNER_RESULTS)) == RESULTS_ROW_CONTINUE,
@@ -497,6 +540,7 @@ int main(void) {
     UI_ScreensRegisterAll();
 
     title_sweeps();
+    black_hold_at_every_rate();
     title_prompt();
     title_pages();
     trials();

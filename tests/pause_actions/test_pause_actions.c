@@ -29,6 +29,7 @@
 
 #include "../test_check.h"
 #include "../test_text.h"
+#include <math.h>
 
 Shared_Game g_gameSettings;
 Shared_World g_world;
@@ -132,7 +133,7 @@ int G_PauseSweepTo(int page) {
 /** The arrival a sweep still owes, and how the sweep runs: at once, unless a test steps it. */
 int G_PauseSweep(MenuGo go, PauseArrival *arrival) {
     const MenuTransition transition = menu_transition(go);
-    note("whoosh%d/%d ", (int)menu_cue(transition.act), menu_sweep_last(transition.sweep));
+    note("whoosh%d/%d ", (int)menu_cue(transition.act), (int)lround(menu_sweep_dark_seconds(transition.sweep) * 30.0));
     s_owed = arrival;
     return s_sweep;
 }

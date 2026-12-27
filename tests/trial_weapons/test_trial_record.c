@@ -18,9 +18,15 @@
 #include "test_check.h"
 #include "ui/screens/results_screens.h"
 #include "ui/ui_screen.h"
+#include <math.h>
+
+/* The length of one built frame of the game, thirty a second. */
+#define SWEEP_FRAME (1.0 / 30.0)
+/* The built frame on which a sweep's screen changes: its darkening and its half second of black. */
+#define SWEEP_STEPS(sweep) ((int)lround(menu_sweep_seconds(sweep) * 30.0))
 
 extern void Player_InitializeProfiles(void);
-extern void G_ResultsFrameTick(void);
+extern void G_ResultsFrameTick(double seconds);
 
 enum { MAP = 10, CHARACTER_SELECT = 7, SEATS = 4 };
 
@@ -88,8 +94,8 @@ static void open_results(void)
 {
     Achieve_OpenResultsFrontend();
     Test_Check(s_top != RESULTS_OWNER_PREVIEW, "no page opens under the sweep");
-    for (int frame = 0; frame < RESULTS_SWEEP_FRAMES; frame++)
-        G_ResultsFrameTick();
+    for (int frame = 0; frame < SWEEP_STEPS(MENU_SWEEP_MATCH); frame++)
+        G_ResultsFrameTick(SWEEP_FRAME);
 }
 
 int G_MenuOpenCharacterSelect(void)

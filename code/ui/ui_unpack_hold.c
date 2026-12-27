@@ -10,18 +10,16 @@
 #include "ui_boot.h"
 #include "ui_screen.h"
 
-/* STALE is the first tick, COVERED keeps the solid last frame on screen for one frame of the sweep. */
-typedef enum { HOLD_OFF, HOLD_STALE, HOLD_WAIT, HOLD_SWEEP, HOLD_COVERED } HoldPhase;
+/* STALE is the first tick. */
+typedef enum { HOLD_OFF, HOLD_STALE, HOLD_WAIT, HOLD_SWEEP } HoldPhase;
 
 static HoldPhase g_phase;
-static int g_ticks;
 
 void UI_UnpackHoldArm(bool unpacked)
 {
     if (!unpacked)
         return;
     g_phase = HOLD_STALE;
-    g_ticks = 0;
     UI_BootHoldSet(true);
 }
 
@@ -45,7 +43,6 @@ static int hold_dismiss(UI_UnpackHoldCue cue)
         return cut;
     }
     g_phase = HOLD_SWEEP;
-    g_ticks = 0;
     return cue();
 }
 
@@ -61,7 +58,7 @@ static int hold_end(void)
     return UI_ScreenClose(TITLE_OWNER_UNPACK_WIPE);
 }
 
-int UI_UnpackHoldTick(bool pressed, UI_UnpackHoldCue cue)
+int UI_UnpackHoldTick(bool pressed, UI_UnpackHoldCue cue, double seconds)
 {
     switch (g_phase) {
     case HOLD_OFF:
@@ -72,15 +69,9 @@ int UI_UnpackHoldTick(bool pressed, UI_UnpackHoldCue cue)
     case HOLD_WAIT:
         return pressed ? hold_dismiss(cue) : MOTECH_OK;
     case HOLD_SWEEP:
-    case HOLD_COVERED:
         break;
     }
-    if (++g_ticks < UI_UNPACK_HOLD_TICKS_PER_FRAME)
-        return MOTECH_OK;
-    g_ticks = 0;
-    if (g_phase == HOLD_COVERED)
+    if (TitleWhoosh_Step(seconds, 0) == TITLE_EXIT_BOOT)
         return hold_end();
-    if (TitleWhoosh_Step(0) == TITLE_EXIT_BOOT)
-        g_phase = HOLD_COVERED;
     return UI_ScreenRefresh(TITLE_OWNER_UNPACK_WIPE);
 }

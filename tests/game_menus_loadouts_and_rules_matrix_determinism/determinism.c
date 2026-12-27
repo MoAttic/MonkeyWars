@@ -9,6 +9,12 @@
 #include <string.h>
 
 #include "harness.h"
+#include <math.h>
+
+/* The length of one built frame of the game, thirty a second. */
+#define SWEEP_FRAME (1.0 / 30.0)
+/* The built frame on which a sweep's screen changes: its darkening and its half second of black. */
+#define SWEEP_STEPS(sweep) ((int)lround(menu_sweep_seconds(sweep) * 30.0))
 
 extern Modep g_frontendVideoMode;
 
@@ -100,14 +106,14 @@ static uint64_t run(const Input *in, int fill) {
 
     /* One second of ticks. A tenth of a second in shows how far this rate has carried the wipe. */
     int black = 0;
-    for (int tick = 0; tick < in->hz; tick++) {
-        G_PauseStartTick();
+    for (int tick = 0; tick < in->hz + SWEEP_STEPS(MENU_SWEEP_MATCH); tick++) {
+        G_PauseStartTick(SWEEP_FRAME);
         black += G_PauseStartBlack();
         if (tick + 1 == in->hz / 10) {
-            mix_int(MatchWipe_Active() ? MatchWipe_Frame() : -1);
+            mix_int(MatchWipe_Active() ? (int)lround(MatchWipe_Seconds() * 1000.0) : -1);
         }
     }
-    Test_Check(g_seen.starts == 1 && black == in->hz - menu_sweep_last(MENU_SWEEP_MATCH),
+    Test_Check(g_seen.starts == 1 && black == in->hz + 1,
                "the match starts once, after the last frame of the wipe at any rate");
     mix_int(black);
     mix_match();

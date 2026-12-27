@@ -1,7 +1,9 @@
 /**
  * @module The match start notice, screen 25, the Quickmatch origin of a match, and the menu sweeps inside a match session.
  *
- * Choosing OPTIONS on the pause bay sounds the same whoosh and sweeps the bay to black. The black last frame of the sweep stays
+ * Every sweep holds its solid black for MENU_SWEEP_HOLD_SECONDS before the screen under it changes.
+ *
+ * Choosing OPTIONS on the pause bay sounds the same whoosh and sweeps the bay to black. The black of the sweep stays
  * until the bay is gone and lifts just before the first step of the Options page, so its doors slide in over the rock in full view
  * and the match never shows between. Leaving that page for the bay whooshes and sweeps the same way, while the pages under
  * Options change with no sweep. A confirmed quit and a confirmed skip sweep to black, whatever started the match.
@@ -181,7 +183,7 @@ bool G_PauseStartBlack(void) {
     return s_black_mode != NO_MODE && (int)g_gameSession.mode == s_black_mode;
 }
 
-void G_PauseStartTick(void) {
+void G_PauseStartTick(double seconds) {
     if (!G_PauseStartBlack()) {
         s_black_mode = NO_MODE;
     }
@@ -195,7 +197,7 @@ void G_PauseStartTick(void) {
         UI_SceneClear(UI_LAYER_COVER); /* the black goes at once. The menus step after this, so the first step of the doors is in view */
     } else if (!MatchWipe_Active()) {
         return;
-    } else if (!MatchWipe_Step()) {
+    } else if (!MatchWipe_Step(seconds)) {
         status = UI_ScreenRefresh(TITLE_OWNER_MATCH_WIPE);
     } else {
         PauseArrival *const arrival = s_arrival;

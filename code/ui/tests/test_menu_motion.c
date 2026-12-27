@@ -94,14 +94,16 @@ static void check_doors_late_and_sweeps(void)
                                                  [MENU_SWEEP_PAUSE] = 20};
     for (int s = 0; s < MENU_SWEEP_KINDS; ++s) {
         const MenuSweep sweep = (MenuSweep)s;
-        const int last = menu_sweep_last(sweep);
-        Test_Check(last * 2 == frames[s], "a sweep darkens for its measured frames");
-        Test_Check(menu_sweep_picture(sweep, -1) == 0 && menu_sweep_picture(sweep, 0) == 0 &&
-                       menu_sweep_picture(sweep, last) == MENU_SWEEP_SOLID &&
-                       menu_sweep_picture(sweep, last + 9) == MENU_SWEEP_SOLID,
+        const double dark = menu_sweep_dark_seconds(sweep);
+        Test_Check(fabs(dark * 60.0 - frames[s]) < 1e-9, "a sweep darkens for its measured frames");
+        Test_Check(fabs(menu_sweep_seconds(sweep) - dark - 0.5) < 1e-12, "and then stands black for half a second");
+        Test_Check(menu_sweep_picture(sweep, -1.0) == 0 && menu_sweep_picture(sweep, 0.0) == 0 &&
+                       menu_sweep_picture(sweep, dark) == MENU_SWEEP_SOLID &&
+                       menu_sweep_picture(sweep, dark + 9.0) == MENU_SWEEP_SOLID,
                    "a sweep runs from its first picture to solid black");
-        for (int t = 1; t <= last; ++t)
-            Test_Check(menu_sweep_picture(sweep, t) >= menu_sweep_picture(sweep, t - 1), "a sweep never lightens");
+        for (int t = 1; t <= 120; ++t)
+            Test_Check(menu_sweep_picture(sweep, t / 120.0) >= menu_sweep_picture(sweep, (t - 1) / 120.0),
+                       "a sweep never lightens");
     }
 }
 

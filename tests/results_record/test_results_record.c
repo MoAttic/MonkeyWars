@@ -18,9 +18,15 @@
 #include "ui/screens/results_screens.h"
 #include "ui/screens/trials_screens.h"
 #include "ui/ui_screen.h"
+#include <math.h>
+
+/* The length of one built frame of the game, thirty a second. */
+#define SWEEP_FRAME (1.0 / 30.0)
+/* The built frame on which a sweep's screen changes: its darkening and its half second of black. */
+#define SWEEP_STEPS(sweep) ((int)lround(menu_sweep_seconds(sweep) * 30.0))
 
 extern void Player_InitializeProfiles(void);
-extern void G_ResultsFrameTick(void);
+extern void G_ResultsFrameTick(double seconds);
 extern void Defs_SetBitValue(u8 *bitArray, s32 index, s32 value);
 
 enum { SLOTS = 8, ARENA = 6, BOSS_ARENA = 9, SHOTS = 80, CAP = 99999, NO_TEAM = 0xFF, MODE_TWO_PLAYER_TRIAL = 2 };
@@ -95,11 +101,11 @@ static void open_results(void)
     s_cue = 0;
     Frontend_InitMatchResultsMenu();
     Test_Check(s_cuts == cuts + 1 && s_cue == 3715, "the whoosh sweeps the finished match");
-    for (int frame = 1; frame < RESULTS_SWEEP_FRAMES; frame++) {
-        G_ResultsFrameTick();
+    for (int frame = 1; frame < SWEEP_STEPS(MENU_SWEEP_MATCH); frame++) {
+        G_ResultsFrameTick(SWEEP_FRAME);
         Test_Check(s_opens == opens, "no page opens under the sweep");
     }
-    G_ResultsFrameTick();
+    G_ResultsFrameTick(SWEEP_FRAME);
     Test_Check(s_opens == opens + 1, "the page opens when the sweep ends");
 }
 

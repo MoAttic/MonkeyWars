@@ -15,6 +15,11 @@
 #include "ui/screens/title_state.h"
 #include "ui/ui_screen.h"
 
+/* The length of one built frame of the game, thirty a second. */
+#define SWEEP_FRAME (1.0 / 30.0)
+/* The built frame on which a sweep's screen changes: its darkening and its half second of black. */
+#define SWEEP_STEPS(sweep) ((int)lround(menu_sweep_seconds(sweep) * 30.0))
+
 enum { DEF_MAX = 16, BOX_MAX = 64 };
 
 static UI_ScreenDef defs[DEF_MAX];
@@ -133,7 +138,7 @@ static void test_whoosh_cover(void) {
     int focus = -1;
     assert(TitleWhoosh_Start(TITLE_EXIT_TITLE) == 1);
     for (int tick = 0; tick < 5; ++tick) {
-        (void)TitleWhoosh_Step(0);
+        (void)TitleWhoosh_Step(SWEEP_FRAME, 0);
     }
     const MwuiNode *root = main_def->build(main_def->state, &focus);
     assert(focus == TITLE_ID_NONE && root->child_count == 1 && root->children[0].kind == MWUI_IMAGE);
@@ -141,10 +146,10 @@ static void test_whoosh_cover(void) {
     (void)snprintf(want, sizeof want, "whoosh_%02d", TitleWhoosh_Picture());
     assert(strcmp(root->children[0].text_key, want) == 0);
     while (TitleWhoosh_Phase() == TITLE_WHOOSH_SWEEP) {
-        (void)TitleWhoosh_Step(0);
+        (void)TitleWhoosh_Step(SWEEP_FRAME, 0);
     }
     root = main_def->build(main_def->state, &focus);
-    assert(TitleWhoosh_Frame() == menu_sweep_last(MENU_SWEEP_MATCH) && focus == TITLE_ID_NONE);
+    assert(menu_sweep_done(MENU_SWEEP_MATCH, TitleWhoosh_Seconds()) && focus == TITLE_ID_NONE);
     assert(root->child_count == 1 && root->children[0].kind == MWUI_FILL);
     TitleWhoosh_Reset();
     root = main_def->build(main_def->state, &focus);

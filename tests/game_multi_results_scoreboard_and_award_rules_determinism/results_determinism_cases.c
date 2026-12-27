@@ -9,6 +9,11 @@
 #include "results_fixture.h"
 #include "test_matrix.h"
 
+/* The length of one built frame of the game, thirty a second. */
+#define SWEEP_FRAME (1.0 / 30.0)
+/* The built frame on which a sweep's screen changes: its darkening and its half second of black. */
+#define SWEEP_STEPS(sweep) ((int)lround(menu_sweep_seconds(sweep) * 30.0))
+
 static uint64_t s_digest;
 
 /** FNV-1a over some bytes. */
@@ -94,13 +99,13 @@ static uint64_t run(int poison, const TestMatrixSize *size, unsigned hz, int fir
 
     Frontend_InitMatchResultsMenu();
     unsigned swept = 0;
-    for (unsigned tick = 0; tick < hz; tick++) {
-        G_ResultsFrameTick();
+    for (unsigned tick = 0; tick < hz + SWEEP_STEPS(MENU_SWEEP_MATCH); tick++) {
+        G_ResultsFrameTick(SWEEP_FRAME);
         swept += (unsigned)ResultsSweep_Active();
         mix_int(ResultsSweep_Active());
-        mix_int(ResultsSweep_Frame());
+        mix_int((int)lround(ResultsSweep_Seconds() * 1000.0));
     }
-    Test_Check(swept == RESULTS_SWEEP_FRAMES - 1 && g_log.refreshes == RESULTS_SWEEP_FRAMES - 1 &&
+    Test_Check(swept == (unsigned)SWEEP_STEPS(MENU_SWEEP_MATCH) - 1u && g_log.refreshes == SWEEP_STEPS(MENU_SWEEP_MATCH) - 1 &&
                    g_log.top == RESULTS_OWNER_RESULTS,
                "the sweep lasts the same ticks at every rate");
 

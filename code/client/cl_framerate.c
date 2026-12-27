@@ -53,7 +53,7 @@ static bool validate_option(void *context, const char *value) {
 
 bool CL_FramerateInitDisplay(MoTechCvarRegistry *cvars) {
     static const char *const names[] = {CL_FPS_CAP, CL_VSYNC, CL_VRR};
-    static const char *const defaults[] = {"auto", "1", "0"};
+    static const char *const defaults[] = {"max", "1", "0"};
     for (size_t i = 0; i < sizeof names / sizeof names[0]; i++) {
         const MoTechCvar *var = motech_cvar_register(cvars, names[i], defaults[i], MOTECH_CVAR_ARCHIVE);
         if (!var || (var->flags & MOTECH_CVAR_READONLY) ||

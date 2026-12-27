@@ -275,10 +275,10 @@ static void commands(void) {
 static void display_cvars(void) {
     MoTechCvarRegistry *cvars = motech_cvar_registry_create();
     Test_Check(cvars != nullptr && CL_FramerateInitDisplay(cvars), "the display cvars register");
-    Test_Check(!strcmp(motech_cvar_find(cvars, CL_FPS_CAP)->string, "auto") &&
+    Test_Check(!strcmp(motech_cvar_find(cvars, CL_FPS_CAP)->string, "max") &&
                    !strcmp(motech_cvar_find(cvars, CL_VSYNC)->string, "1") &&
                    !strcmp(motech_cvar_find(cvars, CL_VRR)->string, "0"),
-               "the defaults are auto, vsync on and vrr off");
+               "the defaults are no cap, vsync on and vrr off");
     Test_Check(motech_cvar_set(cvars, CL_FPS_CAP, "max") == MOTECH_OK && motech_cvar_set(cvars, CL_FPS_CAP, "144") == MOTECH_OK &&
                    motech_cvar_set(cvars, CL_FPS_CAP, "fast") != MOTECH_OK && motech_cvar_set(cvars, CL_FPS_CAP, "1") != MOTECH_OK &&
                    motech_cvar_set(cvars, CL_FPS_CAP, "0") == MOTECH_OK,

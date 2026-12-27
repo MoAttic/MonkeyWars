@@ -32,6 +32,7 @@
 #include "PORT/CAPTURE.H"
 #include "PORT/GAME_FAIL.H"
 #include "PORT/GAME_LOOP.H"
+#include "PORT/GAME_OPTIONS.H"
 #include "PORT/LOAD_SOURCE.H"
 #include "PORT/MENU_SEAM.H"
 #include "PORT/RUNNER_MATCH.H"
@@ -199,6 +200,7 @@ void G_Render(void *self, double alpha) {
         }
     }
     Hud_FramePublish(++module->renderedFrames, window.alpha);
+    G_PictureShown();
 }
 
 void G_OnInput(void *self, const MoTechInputEvent *event) {

@@ -115,11 +115,12 @@ static void check_band(void)
     Test_Check(menu_band_rise(MENU_GLASS_MAIN, 57.1f, 0) == 0.0f, "the main pane's band starts on its foot");
     Test_Check(near(menu_band_rise(MENU_GLASS_CALM, 57.1f, 0), 9.0f), "a calm pane's starts 9 percent up");
     Test_Check(near(menu_band_rise(MENU_GLASS_MAIN, 57.1f, 30), 5.55f), "it rises 5.55 percent a second");
-    const unsigned turn = (unsigned)ceilf((57.1f + MENU_BAND_HEIGHT + MENU_BAND_EDGE) / MENU_BAND_SPEED);
+    Test_Check(near(menu_band_rise(MENU_GLASS_MAIN, 57.1f, 10.5), 10.5f * MENU_BAND_SPEED), "it stands between two ticks too");
+    const double turn = (double)ceilf((57.1f + MENU_BAND_HEIGHT + MENU_BAND_EDGE) / MENU_BAND_SPEED);
     Test_Check(menu_band_rise(MENU_GLASS_MAIN, 57.1f, turn) < MENU_BAND_SPEED, "it starts again once it has left the top");
 }
 
-/** A transition holds one pose a tick, takes the measured ticks and ends where it should. */
+/** A transition has one pose a tick, takes the measured ticks and ends where it should. */
 static void check_transition(void)
 {
     static const MwuiMotion motions[] = {MWUI_MOTION_SPRING, MWUI_MOTION_CALM, MWUI_MOTION_MAIN, MWUI_MOTION_DOORS};
@@ -132,7 +133,7 @@ static void check_transition(void)
         for (int tick = 0; tick < open; ++tick) {
             (void)mwui_transition_step(&t);
             const MwuiPose pose = mwui_transition_pose(&t), again = mwui_transition_pose(&t);
-            Test_Check(pose.rows.x == again.rows.x && pose.rows.y == again.rows.y, "a pose is held until the next tick");
+            Test_Check(pose.rows.x == again.rows.x && pose.rows.y == again.rows.y, "a pose changes with the ticks alone");
             if (doors)
                 Test_Check(near(pose.doors, 1.0f - menu_door_offset(true, tick)), "the doors stand at their step");
             else
@@ -154,6 +155,56 @@ static void check_transition(void)
         (void)mwui_transition_step(&t);
         Test_Check(t.page.phase == MOTECH_UI_CLOSED && !mwui_transition_pose(&t).visible, "then nothing of it is left");
     }
+}
+
+/** The largest change of any number of a pose. */
+static float apart(MwuiPose a, MwuiPose b)
+{
+    const float steps[] = {a.rows.x - b.rows.x,     a.rows.y - b.rows.y,     a.glass.x0 - b.glass.x0, a.glass.y0 - b.glass.y0,
+                           a.glass.x1 - b.glass.x1, a.glass.y1 - b.glass.y1, a.doors - b.doors};
+    float most = 0.0f;
+    for (size_t i = 0; i < sizeof steps / sizeof steps[0]; ++i)
+        most = fmaxf(most, fabsf(steps[i]));
+    return most;
+}
+
+/** A render between two ticks draws the blend of both: exact at the ticks, even between them, held at no render rate. */
+static void check_blend(void)
+{
+    static const MwuiMotion motions[] = {MWUI_MOTION_SPRING, MWUI_MOTION_CALM, MWUI_MOTION_MAIN, MWUI_MOTION_DOORS};
+    static const int renders[] = {2, 4, 33}; /* of one tick, at 60, 120 and 990 pictures a second */
+    for (size_t m = 0; m < sizeof motions / sizeof motions[0]; ++m)
+        for (size_t r = 0; r < sizeof renders / sizeof renders[0]; ++r) {
+            MwuiTransition t;
+            Test_Check(mwui_transition_init(&t, motions[m]) == MOTECH_OK, "a layer starts");
+            (void)mwui_transition_open(&t);
+            MwuiPose before = mwui_transition_pose(&t);
+            while (t.page.phase != MOTECH_UI_CLOSED) {
+                (void)mwui_transition_step(&t);
+                const MwuiPose now = mwui_transition_pose(&t);
+                const float step = apart(before, now);
+                Test_Check(apart(mwui_pose_blend(before, now, 0.0), before) == 0.0f &&
+                               apart(mwui_pose_blend(before, now, 1.0), now) == 0.0f,
+                           "the blend is the measured pose at both ticks");
+                MwuiPose last = before;
+                for (int i = 1; i <= renders[r]; ++i) {
+                    const MwuiPose shown = mwui_pose_blend(before, now, (double)i / (double)renders[r]);
+                    Test_Check(fabsf(apart(shown, last) - step / (float)renders[r]) < 1e-4f,
+                               "every render moves by its own even share of the tick");
+                    last = shown;
+                }
+                before = now;
+                if (t.page.phase == MOTECH_UI_OPEN)
+                    (void)mwui_transition_close(&t);
+            }
+        }
+    const MwuiPose shut = {.visible = false}, open = {.rows = {1.0f, 1.0f}, .doors = 1.0f, .visible = true, .moving = true};
+    Test_Check(apart(mwui_pose_blend(shut, open, (double)NAN), shut) == 0.0f &&
+                   apart(mwui_pose_blend(shut, open, -3.0), shut) == 0.0f && apart(mwui_pose_blend(shut, open, 9.0), open) == 0.0f,
+               "a phase outside the tick is held to it");
+    Test_Check(mwui_pose_blend(open, shut, 0.5).visible && mwui_pose_blend(open, shut, 0.5).moving &&
+                   !mwui_pose_blend(open, shut, 1.0).visible,
+               "what leaves is drawn until the tick that ends it");
 }
 
 /** A bad motion, the pause panel, a turn mid way and a closing before the first tick. */
@@ -205,6 +256,7 @@ int main(void)
     check_doors_late_and_sweeps();
     check_band();
     check_transition();
+    check_blend();
     check_lifecycle();
     return 0;
 }

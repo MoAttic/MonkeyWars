@@ -65,8 +65,8 @@ typedef struct {
 bool CL_FramerateInit(CL_FramerateSettings *settings, MoTechEngine *engine,
                       int observed_unlock, const int *cl_unlock, CL_FramerateApplyFn apply,
                       CL_FramerateSaveFn save, void *context);
-/* Register the cap, vsync and vrr archives before config.cfg runs. r_vrr defaults to 0, so an archive written
- * before it existed reads as plain vsync. */
+/* Register the cap, vsync and vrr archives before config.cfg runs. r_fpsCap defaults to max: no
+ * limit but the vsync of the display. r_vrr defaults to 0, so an archive written before it existed reads as plain vsync. */
 bool CL_FramerateInitDisplay(MoTechCvarRegistry *cvars);
 bool CL_FramerateReadDisplay(const MoTechCvarRegistry *cvars, CL_Presentation *presentation);
 /* The r_fpsCap text of a presentation: auto, max or the rate. False, with an empty value when there is room for one, for

@@ -3,8 +3,8 @@
  *
  * Pure C, no SDL, no GL, no clock. The caller steps it once per menu tick, the built cartridge frame the cartridge's
  * frontend update runs on (two retraces, thirty a second). The page holds the phase and the progress, so a close or an open
- * that starts mid way continues from the progress the page stands at. A render at any rate draws the newest tick and holds
- * it: no pose is blended between two ticks.
+ * that starts mid way continues from the progress the page stands at. The poses of the ticks are the measured ones, and a
+ * render between two ticks draws the blend of both, so the motion is smooth at any render rate.
  *
  * One motion per kind of screen, the poses of the folding ones from menu_motion.h:
  *  SPRING  a panel of glass over the rock or the match that springs past its size with its rows.
@@ -108,8 +108,12 @@ int mwui_transition_step(MwuiTransition *t);
 /* Ticks a screen change holds after this layer's closing. */
 int mwui_transition_hold_ticks(const MwuiTransition *t);
 
-/* The pose of the newest tick, which every render up to the next tick draws. */
+/* The pose of the newest tick. */
 MwuiPose mwui_transition_pose(const MwuiTransition *t);
+
+/* The pose a render draws between two menu ticks, from the tick before at phase 0 to the newest at phase 1, where it is
+ * the newest to the bit. A phase outside 0 to 1 is clamped and one that is not a number counts as 0. */
+MwuiPose mwui_pose_blend(MwuiPose from, MwuiPose to, double phase);
 
 #ifdef __cplusplus
 }

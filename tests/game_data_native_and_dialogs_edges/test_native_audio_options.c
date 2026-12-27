@@ -258,6 +258,7 @@ static void check_weapon_models(void) {
  * and the frame that closes it, so the reading may be one above the rate. */
 static void check_frame_rate(uint64_t hz) {
     show_fps = 0;
+    G_PictureShown();
     Test_Check(G_HudFrameRate() == -1, "the counter is off");
     show_fps = 1;
     const uint64_t start = UINT64_C(1) << 40U;
@@ -265,6 +266,7 @@ static void check_frame_rate(uint64_t hz) {
 
     for (uint64_t frame = 0; frame <= hz * 5; ++frame) {
         clock_ticks = start + frame * CLOCK_RATE / hz;
+        G_PictureShown();
         const int rate = G_HudFrameRate();
         if (frame < hz) {
             Test_Check(rate == -1, "no reading before the first second");
@@ -279,12 +281,15 @@ static void check_frame_rate(uint64_t hz) {
 
 static void check_frame_stall(void) {
     show_fps = 0;
-    (void)G_HudFrameRate();
+    G_PictureShown();
     show_fps = -7;
     clock_ticks = 0;
+    G_PictureShown();
     Test_Check(G_HudFrameRate() == -1, "the first frame has no rate");
+    G_PictureShown();
     Test_Check(G_HudFrameRate() == -1, "a clock that stands still gives no rate");
     clock_ticks = (uint64_t)CLOCK_RATE * 3600;
+    G_PictureShown();
     Test_Check(G_HudFrameRate() == 0, "an hour long stall rounds to no frames a second");
 }
 

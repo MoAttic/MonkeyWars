@@ -585,6 +585,7 @@ static void check_menus(bool threaded) {
         }
     }
     Test_Check(!strcmp(motech_cvar_find(cvars, SYS_CVAR_FPS_UNLOCK)->string, "1"), "the frame rate unlock defaults on");
+    Test_Check(!strcmp(motech_cvar_find(cvars, SYS_CVAR_FPS_CAP)->string, "max"), "the frame limit defaults to UNLIMITED");
     Test_Check(Options_Bind(&(OptBinding){.cvars = cvars}) == MOTECH_ERR_INVALID, "a binding with no config is refused");
     static int config_stand_in;
     OptBinding binding = {.cvars = cvars, .config = (MoTechConfig *)&config_stand_in,

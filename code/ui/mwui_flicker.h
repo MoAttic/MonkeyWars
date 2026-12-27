@@ -5,8 +5,8 @@
  *
  * A pulse rises for MWUI_FLICKER_RISE_TICKS to its full depth and falls for as long, 8 frames each way at 60 a second.
  * From the start of one pulse to the start of the next lie 237 to 335 frames of the original (10022 to 10259 and 10259 to
- * 10509 on Options, 9130 to 9465 on the controller setup). A pane that arrives waits a whole gap first, so it stands calm. The depth steps with the ticks at every render rate. Pure C, no clock and no
- * renderer.
+ * 10509 on Options, 9130 to 9465 on the controller setup). A pane that arrives waits a whole gap first, so it stands calm. The depths are the measured ones of the ticks, and the scene blends two ticks for a
+ * render between them, so a pulse is smooth at any render rate. Pure C, no clock and no renderer.
  */
 #ifndef MWUI_FLICKER_H
 #define MWUI_FLICKER_H

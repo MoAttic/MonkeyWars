@@ -69,7 +69,7 @@ static const SysCvarRow table[] = {
     RANGE(SYS_CVAR_FULLSCREEN, "1", 0, 2),
     RANGE(SYS_CVAR_ASPECT_RATIO, "0", 0, 4),
     TOGGLE(SYS_CVAR_FPS_UNLOCK, "1"),
-    {SYS_CVAR_FPS_CAP, "auto", ARCHIVE, SYS_KIND_FPS_CAP, 0, 0, nullptr},
+    {SYS_CVAR_FPS_CAP, "max", ARCHIVE, SYS_KIND_FPS_CAP, 0, 0, nullptr},
     TOGGLE(SYS_CVAR_VSYNC, "1"),
     TOGGLE(SYS_CVAR_VRR, "0"),
     CHOICE(SYS_CVAR_RENDERER, "auto", renderer_choices),

@@ -97,8 +97,14 @@ int use_hd_weapon_models(int player_weapon_class_mode);
 int use_hd_actor_weapon_models(int computer, int player_weapon_class_mode);
 
 /**
- * Reads the frame rate the HUD counter shows. Call it once per drawn frame, it measures the rate over one second.
- * @return Frames per second, or -1 while the r_showFps option is off or the first second has not passed.
+ * Counts one picture for the HUD counter. The game calls it once for every picture it hands to the display. The HUD is
+ * built 30 times a second and repeated between, so a count of built frames would read 30 at every rate.
+ */
+void G_PictureShown(void);
+
+/**
+ * Reads the frame rate the HUD counter shows, measured over one second of G_PictureShown.
+ * @return Pictures per second, or -1 while the r_showFps option is off or the first second has not passed.
  */
 int G_HudFrameRate(void);
 

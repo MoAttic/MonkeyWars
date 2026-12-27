@@ -106,10 +106,12 @@ float menu_late_alpha(int ticks_after_shut)
     return step >= MENU_LATE_STEPS ? 1.0f : (float)step / (float)MENU_LATE_STEPS;
 }
 
-float menu_band_rise(MenuGlassKind kind, float pane_height, unsigned ticks)
+float menu_band_rise(MenuGlassKind kind, float pane_height, double ticks)
 {
     const float start = kind == MENU_GLASS_CALM ? MENU_BAND_CALM_RISE : 0.0f;
-    return fmodf(start + (float)ticks * MENU_BAND_SPEED, pane_height + MENU_BAND_HEIGHT + MENU_BAND_EDGE);
+    /* Reduced in double, so the band stays smooth however long the pane has stood. */
+    return (float)fmod((double)start + ticks * (double)MENU_BAND_SPEED,
+                       (double)(pane_height + MENU_BAND_HEIGHT + MENU_BAND_EDGE));
 }
 
 float menu_band_strength(float depth)

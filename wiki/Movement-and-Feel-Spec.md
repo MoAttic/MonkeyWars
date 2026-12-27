@@ -33,6 +33,9 @@ knob.
   pictures (`code/sys/sys_frame.c`).
 - With the unlock (`r_fpsUnlock`) the `r_fpsCap` choice decides the pace. Without
   it the display rate does.
+- The defaults are unlock on, cap `max` and vsync on: the display alone sets the
+  pace.
+- The menus step 30 times a second and every render draws them between two steps.
 - The renderer interpolates between ticks. `Game_FramePhase` gives the fraction
   the menus and prompts use.
 - The authored 30 Hz cadence is swept over many render rates in

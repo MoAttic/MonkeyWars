@@ -93,6 +93,7 @@ extern void Random_ReplaceTextOccurrences(char *text, char *find, char *replacem
 extern void Frontend_AccumulatePlayerStatistics(void);
 extern int use_hd_weapon_models(int player_weapon_class_mode);
 extern int use_hd_actor_weapon_models(int computer, int player_weapon_class_mode);
+extern void G_PictureShown(void);
 extern int G_HudFrameRate(void);
 
 /* The texel formats of Hud_ImageDecode, as HUD_DRAW.c numbers them. */
@@ -842,12 +843,14 @@ static void case_options(void) {
     }
     for (int r = 0; r < RATE_COUNT; r++) {
         s_showFps = 0;
+        G_PictureShown();
         MIX(G_HudFrameRate());
         s_showFps = 1;
         s_clock = 1000;
         s_clockStep = 46875000u / (uint64_t)RATES[r];
         int rate = -1;
         for (int frame = 0; frame < RATES[r] * 3 + 4; frame++) {
+            G_PictureShown();
             rate = G_HudFrameRate();
             MIX(rate);
         }
@@ -855,7 +858,7 @@ static void case_options(void) {
                    "the counter reads the tick rate");
     }
     s_showFps = 0;
-    (void)G_HudFrameRate();
+    G_PictureShown();
 }
 
 static void case_native_tables(void) {

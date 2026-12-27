@@ -135,11 +135,14 @@ static void test_censored_effects(void) {
  */
 static void check_cadence(int hz, uint64_t start) {
     set_option("r_showFps", "0");
+    G_PictureShown();
     Test_Check(G_HudFrameRate() == -1, "a hidden counter has no rate");
     set_option("r_showFps", "1");
     for (int frame = 0; frame <= 3 * hz; ++frame) {
         s_ticks = start + (uint64_t)frame * TICKS_PER_SECOND / (uint64_t)hz;
-        const int rate = G_HudFrameRate();        if (frame < hz) {
+        G_PictureShown();
+        const int rate = G_HudFrameRate();
+        if (frame < hz) {
             Test_Check(rate == -1, "no rate before the first second");
         } else if (frame > 2 * hz + 2) {
             Test_Check(rate >= hz && rate <= hz + 1, "a steady cadence reads its rate");
@@ -147,7 +150,26 @@ static void check_cadence(int hz, uint64_t start) {
     }
 }
 
+/** The HUD reads the counter 30 times a second, on the frames the game builds. The counter still reads the pictures shown. */
+static void check_pictures_not_builds(int hz) {
+    set_option("r_showFps", "0");
+    G_PictureShown();
+    set_option("r_showFps", "1");
+    int read = -1;
+    for (int picture = 0; picture <= 2 * hz; ++picture) {
+        s_ticks = (uint64_t)picture * TICKS_PER_SECOND / (uint64_t)hz;
+        G_PictureShown();
+        if (picture % (hz / 30) == 0) {
+            read = G_HudFrameRate();
+        }
+    }
+    Test_Check(read == hz, "a HUD built 30 times a second reads the rate of the pictures");
+}
+
 static void test_frame_rate(void) {
+    check_pictures_not_builds(60);
+    check_pictures_not_builds(120);
+    check_pictures_not_builds(990);
     check_cadence(1, 0);
     check_cadence(37, 0);
     check_cadence(984, 0);
@@ -155,10 +177,13 @@ static void test_frame_rate(void) {
 
     set_option("r_showFps", "0");
     Test_Check(G_HudFrameRate() == -1, "turning the counter off drops the rate");
+    G_PictureShown();
     set_option("r_showFps", "1");
     s_ticks = 0;
+    G_PictureShown();
     Test_Check(G_HudFrameRate() == -1, "one frame is no rate");
     s_ticks = UINT64_C(1000) * TICKS_PER_SECOND;
+    G_PictureShown();
     Test_Check(G_HudFrameRate() == 0, "a very long stall reads zero");
 }
 

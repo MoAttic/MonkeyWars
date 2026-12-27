@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Menu motion measured on the original console game, as pure tables.
  *
- * Time is counted in menu ticks of 1/30 s. A pose is held for its whole tick and no two ticks are ever blended. Tick 0 is
- * the first picture a motion shows. Rows are the words and what stands on them: they scale about the centre of the picture,
+ * Time is counted in menu ticks of 1/30 s, the rate the original draws its menus at. The tables hold the measured pose of
+ * each tick, and the scene blends two ticks for a render between them. Tick 0 is the first picture a motion shows. Rows are the words and what stands on them: they scale about the centre of the picture,
  * width and height apart. There is no rotation, perspective or motion blur in any of these motions. */
 #ifndef MENU_MOTION_H
 #define MENU_MOTION_H
@@ -60,9 +60,9 @@ float menu_late_alpha(int ticks_after_shut);
 #define MENU_BAND_HEIGHT (8.3f)  /* between the half strength points */
 #define MENU_BAND_CALM_RISE (9.0f) /* a calm pane's band starts this far up */
 
-/* How far the upper half strength point of the band stands above the foot of a resting pane after a count of ticks. A main
- * pane's band starts on the foot and enters from below, a calm pane's starts inside. */
-float menu_band_rise(MenuGlassKind kind, float pane_height, unsigned ticks);
+/* How far the upper half strength point of the band stands above the foot of a resting pane after a time in ticks, a share
+ * of a tick included. A main pane's band starts on the foot and enters from below, a calm pane's starts inside. */
+float menu_band_rise(MenuGlassKind kind, float pane_height, double ticks);
 
 /* The strength of the band, 0 to 1, at a depth below its upper half strength point. */
 float menu_band_strength(float depth);

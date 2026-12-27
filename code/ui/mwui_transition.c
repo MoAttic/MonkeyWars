@@ -148,3 +148,22 @@ MwuiPose mwui_transition_pose(const MwuiTransition *t)
     }
     return pose;
 }
+
+/* The value a share of the way from one to another. */
+static float between(float from, float to, float share)
+{
+    return from + (to - from) * share;
+}
+
+MwuiPose mwui_pose_blend(MwuiPose from, MwuiPose to, double phase)
+{
+    if (phase >= 1.0)
+        return to; /* a pose at rest is found by its exact numbers, so the end is not computed */
+    const float share = phase > 0.0 ? (float)phase : 0.0f;
+    return (MwuiPose){.rows = {between(from.rows.x, to.rows.x, share), between(from.rows.y, to.rows.y, share)},
+                      .glass = {between(from.glass.x0, to.glass.x0, share), between(from.glass.y0, to.glass.y0, share),
+                                between(from.glass.x1, to.glass.x1, share), between(from.glass.y1, to.glass.y1, share)},
+                      .doors = between(from.doors, to.doors, share),
+                      .visible = from.visible || to.visible,
+                      .moving = from.moving || to.moving};
+}

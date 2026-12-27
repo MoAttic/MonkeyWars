@@ -34,31 +34,35 @@ int G_CensorsEffect(int kind) {
     return (Censored_IsAttachedEffect(kind) || Censored_IsAnimationVariant(kind)) && G_OptionToggle("g_censoredModels");
 }
 
-int G_HudFrameRate(void) {
-    static bool counting;
-    static uint64_t window_start;
-    static int frames;
-    static int rate = -1;
+/* The pictures shown in the window that runs, and the rate of the last whole window, -1 before there is one. */
+static bool counting;
+static uint64_t window_start;
+static int pictures;
+static int shown_rate = -1;
 
+void G_PictureShown(void) {
     if (!G_OptionToggle("r_showFps")) {
         counting = false;
-        rate = -1;
-        return -1;
+        shown_rate = -1;
+        return;
     }
     const uint64_t now = Game_ClockTicks();
     if (!counting) {
         counting = true;
         window_start = now;
-        frames = 0;
-        return rate;
+        pictures = 0;
+        return;
     }
-    /* Frames are counted as intervals: the call that opens a window ends no frame of it. */
-    ++frames;
+    /* Pictures are counted as intervals: the one that opens a window ends no interval of it. */
+    ++pictures;
     const uint64_t elapsed = now - window_start;
     if (elapsed >= CLOCK_TICKS_PER_SECOND) {
-        rate = (int)(((uint64_t)frames * CLOCK_TICKS_PER_SECOND + elapsed / 2) / elapsed);
+        shown_rate = (int)(((uint64_t)pictures * CLOCK_TICKS_PER_SECOND + elapsed / 2) / elapsed);
         window_start = now;
-        frames = 0;
+        pictures = 0;
     }
-    return rate;
+}
+
+int G_HudFrameRate(void) {
+    return G_OptionToggle("r_showFps") ? shown_rate : -1;
 }

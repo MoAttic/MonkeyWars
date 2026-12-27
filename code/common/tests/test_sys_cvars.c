@@ -97,7 +97,11 @@ int main(void) {
                "the class volumes are registered and the old layout setting is gone");
     Test_Check(takes(registry, SYS_CVAR_ADAPTER, "NVIDIA RTX") && !takes(registry, SYS_CVAR_ADAPTER, ""),
                "an adapter is a printable name");
-    Test_Check(takes(registry, SYS_CVAR_FPS_CAP, "144") && takes(registry, SYS_CVAR_FPS_CAP, "max") &&
+    int unlock = -1;
+    Test_Check(Sys_CvarInt(registry, SYS_CVAR_FPS_UNLOCK, &unlock) == MOTECH_OK && unlock == 1 &&
+                   !strcmp(Sys_CvarText(registry, SYS_CVAR_FPS_CAP), "max"),
+               "the frame rate is unlocked with no cap by default");
+    Test_Check(takes(registry, SYS_CVAR_FPS_CAP, "auto") && takes(registry, SYS_CVAR_FPS_CAP, "144") && takes(registry, SYS_CVAR_FPS_CAP, "max") &&
                    !takes(registry, SYS_CVAR_FPS_CAP, "1") && !takes(registry, SYS_CVAR_FPS_CAP, "fast"),
                "the cap is auto, max or a rate from 2 Hz");
     Test_Check(takes(registry, "g_language", "pt-BR") && !takes(registry, "g_language", "auto") &&

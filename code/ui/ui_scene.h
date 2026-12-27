@@ -135,8 +135,9 @@ void UI_SceneTick(int *events);
 
 /**
  * Sets how far through the menu tick up now the next UI_SceneEmit draws.
- * @behavior Every emit draws the focus pulse at the blend of the tick before and the newest tick at this phase. The menu
- *           motions never blend: every emit draws the pose of the newest tick. The phase is 1 until it is set.
+ * @behavior Every emit draws the panels, the doors, the static, the rising band, the late pictures, the glass over an arena
+ *           and the focus pulse at the blend of the tick before and the newest tick at this phase. What changes at once, a
+ *           scene shown or swapped in place, has no tick before to blend from. The phase is 1 until it is set.
  * @param phase 0 for the tick before to 1 for the newest tick, clamped, a value that is not a number counts as 0
  */
 void UI_ScenePhaseSet(double phase);

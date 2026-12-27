@@ -274,7 +274,7 @@ static void config_text(MoTechEngine *engine) {
     Test_Check(motech_config_load_text(config, broken) != MOTECH_OK, "a broken config is reported");
     Test_Check(!strcmp(value_of(cvars, "r_windowWidth"), "0") &&
                    !strcmp(value_of(cvars, "r_windowHeight"), "0") &&
-                   !strcmp(value_of(cvars, "r_fpsCap"), "auto") &&
+                   !strcmp(value_of(cvars, "r_fpsCap"), "max") &&
                    !strcmp(value_of(cvars, "r_vsync"), "1") &&
                    !strcmp(value_of(cvars, "r_brightness"), "50") &&
                    !strcmp(value_of(cvars, "net_name"), "Player"),

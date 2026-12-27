@@ -644,6 +644,78 @@ static void check_static(const MwuiTheme *theme, const UI_Assets *assets, const 
 }
 
 /**
+ * Checks that the main pane never stands still for a render while it opens or while its static runs, at 120 pictures a
+ * second, and that the static keeps the depth and the time of the ticks.
+ * @param theme the theme
+ * @param assets the assets
+ * @param api the renderer
+ */
+static void check_smooth(const MwuiTheme *theme, const UI_Assets *assets, const MoTechRendererApi *api)
+{
+    enum { ROW = 73, RENDERS = 4 };
+    static const MwuiNode rows[] = {{.kind = MWUI_BUTTON, .id = ROW, .text_key = "back", .min_h = 90.0f}};
+    static const MwuiNode pane = {.kind = MWUI_PANEL, .id = 72, .glass_kind = MENU_GLASS_MAIN, MWUI_CHILDREN(rows)};
+    const UI_Scene scene = {.root = &pane, .theme = theme, .design_w = theme->design_w, .design_h = theme->design_h,
+                            .focus_id = ROW, .backdrop = UI_BACKDROP_ROCK, .text = words};
+    UI_SceneClearAll();
+    Test_Check(UI_SceneSet(UI_LAYER_MENU, &scene), "a main pane sets");
+    int events = 0, held = 0, last = 0;
+    for (int tick = 0; tick < MWUI_OPEN_TICKS - 1; ++tick) {
+        UI_SceneTick(&events);
+        for (int render = 1; render <= RENDERS; ++render) {
+            UI_ScenePhaseSet((double)render / RENDERS);
+            reset(-1);
+            Test_Check(UI_SceneEmit(assets, api, 1920, 1080) == MOTECH_OK, "an opening pane draws");
+            float x0 = INFINITY, x1 = 0.0f, y0 = INFINITY, y1 = 0.0f;
+            for (int i = 0; i < rec.count && i < MAX_DRAWS; ++i)
+                if (is_pane(&rec.log[i])) {
+                    x0 = fminf(x0, rec.log[i].dst.x);
+                    x1 = fmaxf(x1, rec.log[i].dst.x + rec.log[i].dst.w);
+                    y0 = fminf(y0, rec.log[i].dst.y);
+                    y1 = fmaxf(y1, rec.log[i].dst.y + rec.log[i].dst.h);
+                }
+            const int size = (int)(x1 - x0) + (int)(y1 - y0);
+            held += size == last;
+            last = size;
+        }
+    }
+    Test_Check(held == 0, "an opening pane grows on every render");
+
+    const int whole = 2 * MWUI_FLICKER_RISE_TICKS;
+    int tick = 0;
+    UI_ScenePhaseSet(1.0);
+    do {
+        reset(-1);
+        Test_Check(UI_SceneEmit(assets, api, 1920, 1080) == MOTECH_OK, "a standing pane draws");
+        last = pane_cover();
+        UI_SceneTick(&events);
+    } while (!raised(events, MWUI_EVENT_STATIC_SOUND) && ++tick < 2 * MWUI_FLICKER_GAP_MOST);
+    Test_Check(raised(events, MWUI_EVENT_STATIC_SOUND), "a pulse of static starts");
+    const int rest = last;
+    int least = rest, turned = 0;
+    held = 0;
+    for (tick = 1; tick <= whole; ++tick) {
+        for (int render = 1; render <= RENDERS; ++render) {
+            UI_ScenePhaseSet((double)render / RENDERS);
+            reset(-1);
+            Test_Check(UI_SceneEmit(assets, api, 1920, 1080) == MOTECH_OK, "a pulsing pane draws");
+            const int cover = pane_cover();
+            held += cover == last;
+            turned += (cover < last) != (tick <= MWUI_FLICKER_RISE_TICKS);
+            least = cover < least ? cover : least;
+            last = cover;
+        }
+        if (tick == MWUI_FLICKER_RISE_TICKS)
+            Test_Check(last == least && least < rest, "the pulse is deepest on its fourth tick, as measured");
+        UI_SceneTick(&events);
+    }
+    Test_Check(held == 0 && turned == 0, "the pulse sinks and comes back on every render, with no step held");
+    Test_Check(last == rest, "and ends at the light it left");
+    UI_ScenePhaseSet(1.0);
+    UI_SceneClearAll();
+}
+
+/**
  * Checks that every layer of the shared panes names the ends of its pane, that a picture on a pane is cut into bands that
  * clear toward both ends with no gap in the picture, and that a pane too short for its two ends is refused.
  * @param theme the theme
@@ -1022,8 +1094,8 @@ static void check_calm(const MwuiTheme *theme, const UI_Assets *assets, const Mo
 }
 
 /**
- * Checks that a screen change draws the same fractions at every matrix size and between ticks at any phase: the close
- * mirrors the open, the hold draws no panel, and no render shows an extent outside the two ticks it stands between.
+ * Checks that a screen change draws the same fractions at every matrix size and between ticks at any phase: every render
+ * shows the blend of the two ticks it stands between, and the hold draws no panel.
  * @param theme the theme
  * @param assets the assets
  * @param api the renderer
@@ -1057,6 +1129,7 @@ static void check_switch_sizes(const MwuiTheme *theme, const UI_Assets *assets, 
         (void)mwui_transition_close(&now);
         for (int tick = 1; tick <= MWUI_CLOSE_TICKS + MWUI_SWITCH_HOLD_TICKS + MWUI_OPEN_TICKS; ++tick) {
             const int reopen_tick = MWUI_CLOSE_TICKS + MWUI_SWITCH_HOLD_TICKS + 1;
+            const MwuiPose before = mwui_transition_pose(&now);
             if (tick == reopen_tick) {
                 Test_Check(mwui_transition_init(&now, MWUI_MOTION_SPRING) == MOTECH_OK, "a panel starts");
                 (void)mwui_transition_open(&now);
@@ -1065,9 +1138,9 @@ static void check_switch_sizes(const MwuiTheme *theme, const UI_Assets *assets, 
                 (void)mwui_transition_step(&now);
             }
             UI_SceneTick(nullptr);
-            const MwuiPose shown = mwui_transition_pose(&now);
-            const float sx = shown.glass.x1 - shown.glass.x0, sy = shown.glass.y1 - shown.glass.y0;
             for (size_t p = 0; p < sizeof phases / sizeof phases[0]; ++p) {
+                const MwuiPose shown = mwui_pose_blend(before, mwui_transition_pose(&now), phases[p]);
+                const float sx = shown.glass.x1 - shown.glass.x0, sy = shown.glass.y1 - shown.glass.y0;
                 UI_ScenePhaseSet(phases[p]);
                 reset(-1);
                 Test_Check(UI_SceneEmit(assets, api, tw, th) == MOTECH_OK, "a tick of the switch draws at the size");
@@ -1088,7 +1161,7 @@ static void check_switch_sizes(const MwuiTheme *theme, const UI_Assets *assets, 
         UI_ScenePhaseSet(1.0);
         Test_Check(UI_SceneSettled(UI_LAYER_MENU), "the switch ends settled at the size");
     }
-    Test_Check(bad == 0, "the panel holds the cartridge's fraction of its full size at every size, tick and phase");
+    Test_Check(bad == 0, "the panel has the blended fraction of its full size at every size, tick and phase");
     UI_SceneClearAll();
 }
 
@@ -1128,7 +1201,8 @@ static void check_still(const UI_Assets *assets, const MoTechRendererApi *api, c
 }
 
 /**
- * Checks that a change shows no panel for exactly 4 presented frames at 60 a second, two renders to a built frame.
+ * Checks that a change shows no panel for exactly 2 presented frames at 60 a second, two renders to a built frame: the
+ * last line of the closing shrinks to nothing over its tick and the first of the opening grows over its own.
  * @param assets the assets
  * @param api the renderer
  * @param scene a scene with a panel root
@@ -1153,7 +1227,7 @@ static void check_presented_hold(const UI_Assets *assets, const MoTechRendererAp
         }
     }
     UI_ScenePhaseSet(1.0);
-    Test_Check(bare == 4, "a change leaves the rock bare for two ticks, four presented frames");
+    Test_Check(bare == 2, "a change leaves the rock bare for the hold, two presented frames");
     UI_SceneClearAll();
 }
 
@@ -2291,6 +2365,7 @@ int main(void)
     check_wallpapers(theme, assets, &api, &scene);
     check_glass(theme, assets, &api);
     check_static(theme, assets, &api);
+    check_smooth(theme, assets, &api);
     check_calm(theme, assets, &api);
     check_lifecycle(theme, assets, &api, &scene, skin_px[MWUI_SKIN_SIDEBAR]);
     check_switch_sizes(theme, assets, &api, &scene, skin_px[MWUI_SKIN_SIDEBAR]);

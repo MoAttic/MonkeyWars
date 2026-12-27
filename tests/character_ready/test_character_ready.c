@@ -1037,17 +1037,13 @@ static void check_pack_character(void) {
 
     open_characters(1);
     const UI_SelectState *state = shown(UI_SELECT_OWNER_CHARACTER);
-    static const int strays[] = {-1, INT32_MIN, 1, INT32_MAX};
-    for (size_t i = 0; i < sizeof strays / sizeof strays[0]; i++) {
-        s_select.page = strays[i];
-        Test_Check(shown(UI_SELECT_OWNER_CHARACTER)->page == 0, "a page outside the cast shows the first one");
-    }
-    Test_Check(state->packs == (int)Pack_CastCount() && state->named == -1 && strcmp(state->pack_title[0], title) == 0,
+    Test_Check(state->packs == (int)Pack_CastCount() && state->named == -1 && !state->pack_hidden(0),
                "the page holds the cast and names nobody yet");
     Test_Check(act(MWUI_ACT_FOCUS, UI_SELECT_ID_PACK_CELL, 0) == MOTECH_OK && entry_of(0)->kind == MENU_KIND_PACK + number,
                "the cursor chooses the pack character it stands on");
     state = shown(UI_SELECT_OWNER_CHARACTER);
-    Test_Check(state->seat[0].cell == UI_SELECT_ROSTER && state->seat[0].costumes == 1 && state->named == 0,
+    Test_Check(state->seat[0].cell == UI_SELECT_ROSTER && state->seat[0].costumes == 1 && state->named == 0 &&
+                   strcmp(state->named_title, title) == 0,
                "it has one costume and its title stands under the grid");
     Test_Check(act(MWUI_ACT_FOCUS, UI_SELECT_ID_CHARACTER_COSTUME, 0) == MOTECH_OK &&
                    shown(UI_SELECT_OWNER_CHARACTER)->named == -1,
@@ -1072,6 +1068,33 @@ static void check_pack_character(void) {
     s_select.bot = 0;
     Test_Check(strcmp(shown(UI_SELECT_OWNER_JOIN)->join[0].name, title) == 0, "a pack bot shows its title");
     g_joinRequestEntries[0] = bot;
+}
+
+/** The wheel, the arrows and the track turn the ring of one pack column after the three of the grid, and choose nobody. */
+static void check_ring_turns(void) {
+    open_characters(1);
+    (void)shown(UI_SELECT_OWNER_CHARACTER);
+    const s32 kind = entry_of(0)->kind;
+    s_select.ring = (UI_SelectRing){0};
+    Test_Check(act(MWUI_ACT_ADJUST, UI_SELECT_ID_CHARACTER_CELL, -1) == MOTECH_OK && s_select.ring.turn == 1 &&
+                   act(MWUI_ACT_ADJUST, UI_SELECT_ID_PACK_CELL, 1) == MOTECH_OK && s_select.ring.turn == 0 &&
+                   act(MWUI_ACT_ADJUST, UI_SELECT_ID_CHARACTER_RANDOM, 1) == MOTECH_OK && s_select.ring.turn == 3,
+               "the wheel turns one column and wraps both ways");
+    Test_Check(act(MWUI_ACT_ACTIVATE, UI_SELECT_ID_RING_NEXT, 0) == MOTECH_OK && s_select.ring.turn == 0 &&
+                   act(MWUI_ACT_ACTIVATE, UI_SELECT_ID_RING_PREV, 0) == MOTECH_OK && s_select.ring.turn == 3,
+               "so do the arrows");
+    Test_Check(act(MWUI_ACT_FOCUS, UI_SELECT_ID_RING_NEXT, 0) == MOTECH_OK && s_select.ring.turn == 3,
+               "a pointer over an arrow turns nothing");
+    Test_Check(act(MWUI_ACT_ACTIVATE, UI_SELECT_ID_RING_TRACK + 2, 0) == MOTECH_OK && s_select.ring.turn == 1,
+               "a segment of the track brings its column to the middle of the grid");
+    Test_Check(act(MWUI_ACT_ACTIVATE, UI_SELECT_ID_RING_TRACK + 4, 0) == MOTECH_ERR_NOT_FOUND,
+               "a ring of four columns has four segments");
+    Test_Check(entry_of(0)->kind == kind && entry_of(0)->selectionState == 1, "no turn chooses a character");
+    Test_Check(act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK, "the page closes");
+    s_select.ring.seen[0] = UI_SELECT_ID_PACK_CELL;
+    open_characters(1);
+    Test_Check(s_select.ring.turn == 0 && s_select.ring.seen[0] == 0, "a new visit starts the ring anew");
+    Test_Check(act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK, "the page closes");
 }
 
 /** An action from a seat outside the four, or on an id its page has not, is refused and turns nothing. */
@@ -1115,14 +1138,14 @@ static void check_hostile_actions(void) {
  * bot can take it. The cast fake keeps it hidden, so this check runs last. */
 static void check_broken_character(void) {
     open_characters(1);
-    Test_Check(act(MWUI_ACT_FOCUS, UI_SELECT_ID_PACK_CELL, 0) == MOTECH_OK && !shown(UI_SELECT_OWNER_CHARACTER)->pack_hidden[0],
+    Test_Check(act(MWUI_ACT_FOCUS, UI_SELECT_ID_PACK_CELL, 0) == MOTECH_OK && !shown(UI_SELECT_OWNER_CHARACTER)->pack_hidden(0),
                "nobody knows yet that it is broken");
     s_look_broken = true;
     Test_Check(act(MWUI_ACT_ACTIVATE, UI_SELECT_ID_PACK_CELL, 0) == MOTECH_OK &&
                    UI_ScreenTop(UI_LAYER_MENU) == UI_SELECT_OWNER_CHARACTER,
                "the confirm of a broken character leaves the page open");
     const UI_SelectState *state = shown(UI_SELECT_OWNER_CHARACTER);
-    Test_Check(state->pack_hidden[0] && state->named == -1 && state->seat[0].choosing && state->seat[0].cell == ROW_SECOND,
+    Test_Check(state->pack_hidden(0) && state->named == -1 && state->seat[0].choosing && state->seat[0].cell == ROW_SECOND,
                "it is hidden and its player stands on the character that is always open");
     Test_Check(act(MWUI_ACT_FOCUS, UI_SELECT_ID_PACK_CELL, 0) == MOTECH_OK && entry_of(0)->kind == KEY_SECOND,
                "a cursor cannot choose it again");
@@ -1161,6 +1184,7 @@ int main(void) {
     check_viewports();
     check_medals();
     check_pack_character();
+    check_ring_turns();
     check_hostile_actions();
     check_broken_character();
     return 0;

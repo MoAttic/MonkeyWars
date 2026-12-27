@@ -17,6 +17,7 @@ set(UI_SRC "${PROJECT_SOURCE_DIR}/code/ui")
 
 ui_unit(menu_rock test_menu_rock.c "${UI_SRC}/menu_rock.c")
 ui_unit(bay_motion test_bay_motion.c)
+ui_unit(select_ring test_select_ring.c)
 ui_unit(bay_fit test_bay_fit.c)
 target_link_libraries(ui_test_bay_fit PRIVATE motech_viewport)
 ui_unit(portrait_frame test_portrait_frame.c "${UI_SRC}/portrait_frame.c")

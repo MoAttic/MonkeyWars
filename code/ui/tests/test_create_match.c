@@ -37,8 +37,8 @@
 
 /** The archive has 201 pictures. The fixture font is wider than any letter of the cartridge fonts: 9 pixels less 2 of spacing. */
 enum { RECORDS = 201, PICTURE = 8, GLYPH_W = 9, GLYPH_CELL = 12, FONT_LINE = 10, FONT_BANKS = 7, MAX_IDS = 512, MAX_FILLS = 2048 };
-enum { CAST = UI_SELECT_PACK_PAGE + 1 };      /* one pack character more than a page holds */
-enum { PORTRAITS = 2 * UI_SELECT_PACK_PAGE }; /* the pack portraits of two full pages */
+enum { CAST = 60 };       /* a cast no window holds whole */
+enum { PORTRAITS = CAST }; /* and its portraits */
 
 /** What the last draw of a page asked of the renderer. */
 static struct {
@@ -72,7 +72,9 @@ static MwuiAction s_action;
 
 void G_SelectSnapshot(int owner, UI_SelectState *state) {
     (void)owner;
+    const UI_SelectRing ring = state->ring; /* the page's own */
     *state = s_game;
+    state->ring = ring;
 }
 
 int Setup_Prepare(void) {
@@ -232,7 +234,7 @@ static UI_Assets *fixture_assets(void) {
         UI_PortraitKey(PACK_PORTRAIT_FIRST + PACK_CHARACTER_FIRST + i, key);
         memset(s_icons[i], 180, sizeof s_icons[i]);
         icons[i] = (MoTechImage){PICTURE, PICTURE, s_icons[i]};
-        Test_Check(UI_AssetsAddImage(assets, key, &icons[i]) == MOTECH_OK, "and the portraits of two pages of the cast");
+        Test_Check(UI_AssetsAddImage(assets, key, &icons[i]) == MOTECH_OK, "and the portraits of the cast");
     }
     return assets;
 }
@@ -243,6 +245,7 @@ static UI_Assets *fixture_assets(void) {
 static void open_page(int owner) {
     UI_ScreenReset();
     UI_SceneClearAll();
+    UI_SelectStateGet()->ring = (UI_SelectRing){0}; /* a new visit, as PLAYERCOUNT.c starts one */
     Test_Check(UI_ScreenOpen(owner) == MOTECH_OK, "the page opens");
     for (int i = 0; i < 2 * MWUI_OPEN_TICKS + MWUI_LATE_TICKS; i++) /* until the late pictures are whole */
         UI_SceneTick(nullptr);
@@ -780,155 +783,191 @@ static void check_characters(const UI_Assets *assets) {
     check_seat_cursors();
 }
 
+/** Which places of the fake cast did not load. */
+static bool s_hidden[CAST];
+
+static bool hidden_at(int place) {
+    return s_hidden[place];
+}
+
+/** Moves seat 0 to a square as the game does: a focus on a square chooses its character. */
+static void take(int id) {
+    s_game.cursor[0] = UI_SELECT_ID_NONE;
+    if (id >= UI_SELECT_ID_PACK_CELL)
+        s_game.seat[0].cell = UI_SELECT_ROSTER + id - UI_SELECT_ID_PACK_CELL;
+    else if (id >= UI_SELECT_ID_CHARACTER_CELL && id < UI_SELECT_ID_CHARACTER_CELL + UI_SELECT_ROSTER)
+        s_game.seat[0].cell = id - UI_SELECT_ID_CHARACTER_CELL;
+    else
+        s_game.cursor[0] = id;
+    Test_Check(UI_ScreenRefresh(UI_SELECT_OWNER_CHARACTER) == MOTECH_OK, "the page follows the cursor");
+}
+
+/** Tells whether a row has an area on the screen. */
+static bool on_screen(int id) {
+    UI_SceneRow row;
+    return row_of(id, &row) && row.focusable && row.x1 > row.x0 && row.x0 >= 0.0f && row.x1 <= 1.0f;
+}
+
 /**
- * With pack characters the page takes rings of squares beside the grid: every portrait is whole and square between the
- * consoles at every shape of window, four seats reach each one, and the title of the one a cursor chose stands under the grid.
+ * Walks seat 0 once around a row of the ring.
+ * @param start The id the walk starts from and comes back to.
+ * @param way MWUI_IN_LEFT or MWUI_IN_RIGHT.
+ * @param seen Set for every id the walk stands on.
+ * @return The squares of the row.
+ */
+static int walk_row(int start, MwuiInput way, bool seen[MAX_IDS]) {
+    int at = start, count = 0;
+    take(start);
+    do {
+        s_action = (MwuiAction){.kind = MWUI_ACT_NONE};
+        Test_Check(UI_ScreenInput(way, 0, 0.0f, 0.0f) == MOTECH_OK && s_action.kind == MWUI_ACT_FOCUS, "a row leads on");
+        at = s_action.id;
+        Test_Check(at >= 0 && at < MAX_IDS, "to a square");
+        take(at);
+        Test_Check(on_screen(at), "the ring turns until the square under the cursor is on the screen");
+        seen[at] = true;
+        count++;
+    } while (at != start && count < MAX_IDS);
+    Test_Check(at == start, "and the last square leads back to the first");
+    return count;
+}
+
+/** Sets the game to a whole roster and a cast, with four seats, the first on the first character. */
+static void cast_game(int packs) {
+    memset(&s_game, 0, sizeof s_game);
+    memset(s_hidden, 0, sizeof s_hidden);
+    for (int i = 0; i < UI_SELECT_ROSTER; i++)
+        s_game.open[i] = true;
+    s_game.packs = packs;
+    s_game.pack_hidden = hidden_at;
+    s_game.named = -1;
+    for (int i = 0; i < UI_SELECT_PLAYERS; i++)
+        s_game.seat[i] = (UI_SelectSeat){.seated = true, .choosing = true, .cell = 9, .costumes = 1};
+}
+
+/** The fills of one colour in the last draw. */
+static int fills_of(uint32_t rgb) {
+    int count = 0;
+    for (int i = 0; i < s_drawn.fills; i++)
+        count += s_drawn.fill[i].rgb == rgb;
+    return count;
+}
+
+/** Draws the page at a size and gives the ring the tick that fits it to the window. */
+static void show_at(const UI_Assets *assets, float w, float h) {
+    Test_Check(UI_SceneEmit(assets, &k_api, w, h) == MOTECH_OK && UI_SelectTick() == MOTECH_OK, "the ring fits the window");
+    memset(&s_drawn, 0, sizeof s_drawn);
+    Test_Check(UI_SceneEmit(assets, &k_api, w, h) == MOTECH_OK, "the page draws");
+}
+
+/**
+ * With pack characters the grid is a ring of columns: at every shape of window left and right reach each character and come
+ * back around, the character under a cursor is on the screen, and a seat past the window has a pin.
  * @param assets The assets.
  */
 static void check_cast(const UI_Assets *assets) {
     static const char *const cursors[UI_SELECT_PLAYERS] = UI_ART_CURSORS;
-    static const float sizes[][2] = {{1024, 768}, {1280, 720}, {3440, 1440}};
-    static const int counts[] = {1, 13, UI_SELECT_PACK_PAGE};
+    /* 4:3, 16:9, 21:9 and upright, with the columns each has room for beside each side of the grid. */
+    static const struct {
+        float w, h;
+        int sides;
+    } sizes[] = {{1024, 768, 0}, {1920, 1080, 1}, {3440, 1440, 3}, {1080, 1920, 0}};
+    static const int counts[] = {1, 13, CAST};
+    static const int first_column[SELECT_RING_ROWS] = {9, 10, 1, 15, 8, 12}; /* the roster rows of the grid's left column */
     for (size_t c = 0; c < sizeof counts / sizeof counts[0]; c++) {
         const int packs = counts[c];
-        memset(&s_game, 0, sizeof s_game);
-        for (int i = 0; i < UI_SELECT_ROSTER; i++)
-            s_game.open[i] = true;
-        s_game.packs = packs;
-        s_game.named = -1;
-        for (int i = 0; i < UI_SELECT_PLAYERS; i++)
-            s_game.seat[i] = (UI_SelectSeat){.seated = true, .choosing = true, .costumes = 1,
-                                             .cell = UI_SELECT_ROSTER + (packs - 1) * i / (UI_SELECT_PLAYERS - 1)};
-        open_page(UI_SELECT_OWNER_CHARACTER);
-        draw_everywhere(assets, "character select with a cast");
-        Test_Check(UI_SceneFocus(UI_LAYER_MENU) == UI_SELECT_ID_PACK_CELL, "the cursor starts on the player's pack character");
-        check_reach(UI_SELECT_ID_PACK_CELL);
         for (size_t s = 0; s < sizeof sizes / sizeof sizes[0]; s++) {
-            const float w = sizes[s][0], h = sizes[s][1];
-            memset(&s_drawn, 0, sizeof s_drawn);
-            Test_Check(UI_SceneEmit(assets, &k_api, w, h) == MOTECH_OK, "the page draws");
-            const MwuiRect left = s_drawn.span[picture_of(UI_ART_CONSOLE_LEFT)];
-            const MwuiRect right = s_drawn.span[picture_of(UI_ART_CONSOLE_RIGHT)];
+            const float w = sizes[s].w, h = sizes[s].h;
+            cast_game(packs);
+            open_page(UI_SELECT_OWNER_CHARACTER);
+            show_at(assets, w, h);
+            const bool turns = SelectRing_Columns(packs) > SELECT_RING_HOME + 2 * sizes[s].sides;
+            UI_SceneRow row;
+            Test_Check(row_of(UI_SELECT_ID_RING_PREV, &row) == turns && row_of(UI_SELECT_ID_RING_NEXT, &row) == turns &&
+                           row_of(UI_SELECT_ID_RING_TRACK, &row) == turns,
+                       "a ring has arrows and a track, a roster that fits has none");
             for (int i = 0; i < packs; i++) {
                 const MwuiRect at = s_drawn.icon[i];
-                Test_Check(at.x1 > at.x0 && fabsf((at.x1 - at.x0) - (at.y1 - at.y0)) <= 1.0f, "a portrait is whole and square");
-                Test_Check(at.x0 >= left.x1 - 1.0f && at.x1 <= right.x0 + 1.0f && at.y0 >= 0.0f && at.y1 <= h,
-                           "a portrait stands between the consoles");
-                UI_SceneRow row;
-                Test_Check(row_of(UI_SELECT_ID_PACK_CELL + i, &row) && row.focusable, "a portrait has its button");
+                Test_Check(at.x1 <= at.x0 || (fabsf((at.x1 - at.x0) - (at.y1 - at.y0)) <= 1.0f && at.x0 >= 0.0f && at.x1 <= w),
+                           "a portrait on the screen is whole and square");
+                Test_Check(turns || at.x1 > at.x0, "a roster that fits shows every character");
             }
-            for (int i = 0; i < UI_SELECT_PLAYERS; i++) {
-                const MwuiRect mark = s_drawn.span[picture_of(cursors[i])];
-                const MwuiRect at = s_drawn.icon[s_game.seat[i].cell - UI_SELECT_ROSTER];
-                Test_Check(mark.x0 <= at.x0 && mark.x1 >= at.x1 && mark.y0 <= at.y0 && mark.y1 >= at.y1,
-                           "a seat's cursor frames its pack character");
+            check_view_at(UI_SELECT_ID_CHARACTER_VIEW, w, h);
+
+            bool right[MAX_IDS] = {0}, left[MAX_IDS] = {0};
+            int squares = 0;
+            for (int r = 0; r < SELECT_RING_ROWS; r++) {
+                const int start = UI_SELECT_ID_CHARACTER_CELL + first_column[r];
+                squares += walk_row(start, MWUI_IN_RIGHT, right);
+                (void)walk_row(start, MWUI_IN_LEFT, left);
             }
-            for (int i = 0; i < UI_SELECT_PLAYERS; i++)
-                check_view_at(UI_SELECT_ID_CHARACTER_VIEW + i, w, h);
+            int reached = right[UI_SELECT_ID_CHARACTER_RANDOM];
+            for (int i = 0; i < UI_SELECT_ROSTER; i++)
+                reached += right[UI_SELECT_ID_CHARACTER_CELL + i];
+            for (int i = 0; i < packs; i++)
+                reached += right[UI_SELECT_ID_PACK_CELL + i];
+            Test_Check(squares == UI_SELECT_ROSTER + 1 + packs && reached == squares, "right reaches every character once");
+            Test_Check(memcmp(right, left, sizeof right) == 0, "and so does left");
         }
     }
+
+    /* A turned ring keeps each cursor's row: a pin in the seat's colour stands for one past the window. */
+    cast_game(CAST);
+    s_game.seat[0].cell = UI_SELECT_ROSTER;
+    open_page(UI_SELECT_OWNER_CHARACTER);
+    show_at(assets, 1920.0f, 1080.0f);
+    Test_Check(on_screen(UI_SELECT_ID_PACK_CELL) && shows(cursors[0]), "the ring opens on the first player's character");
+    UI_SelectStateGet()->ring.turn = 7;
+    Test_Check(UI_ScreenRefresh(UI_SELECT_OWNER_CHARACTER) == MOTECH_OK, "the ring turns");
+    const int badges = fills_of(0x2EC27E);
+    memset(&s_drawn, 0, sizeof s_drawn);
+    Test_Check(UI_SceneEmit(assets, &k_api, 1920.0f, 1080.0f) == MOTECH_OK, "a turned ring draws");
+    Test_Check(!on_screen(UI_SELECT_ID_PACK_CELL) && !shows(cursors[0]) && !shows(cursors[1]), "the characters left the window");
+    Test_Check(fills_of(0x2EC27E) == badges + 1, "the second seat has a pin beside its badge");
+    Test_Check(UI_SceneFocus(UI_LAYER_MENU) == UI_SELECT_ID_PACK_CELL, "the cursor stays on its character past the window");
+    s_action = (MwuiAction){.kind = MWUI_ACT_NONE};
+    Test_Check(UI_ScreenInput(MWUI_IN_RIGHT, 0, 0.0f, 0.0f) == MOTECH_OK && s_action.id == UI_SELECT_ID_PACK_CELL + 6,
+               "and steps on from there");
+    take(s_action.id);
+    Test_Check(on_screen(UI_SELECT_ID_PACK_CELL + 6), "which turns the ring back to it");
+
+    /* The wheel over a portrait turns: it names the portrait and the sign of the wheel. */
+    UI_SceneRow cell;
+    Test_Check(row_of(UI_SELECT_ID_PACK_CELL + 6, &cell), "the portrait has a box");
+    const MoTechPointerEvent wheel = {.serial = 1, .kind = MOTECH_POINTER_WHEEL, .button = MOTECH_POINTER_PRIMARY, .wheel = -1,
+                                      .point = {(cell.x0 + cell.x1) * 960.0f, (cell.y0 + cell.y1) * 540.0f}};
+    s_action = (MwuiAction){.kind = MWUI_ACT_NONE};
+    Test_Check(UI_ScreenPointer(&wheel, 1920.0f, 1080.0f) == MOTECH_OK && s_action.kind == MWUI_ACT_ADJUST &&
+                   s_action.id == UI_SELECT_ID_PACK_CELL + 6 && s_action.delta == -1,
+               "a wheel over a portrait is a turn");
+
+    /* The title of the chosen pack character stands under the grid. */
     memset(&s_drawn, 0, sizeof s_drawn);
     Test_Check(UI_SceneEmit(assets, &k_api, 1920.0f, 1080.0f) == MOTECH_OK, "the page draws");
     const int untitled = s_drawn.glyphs;
     s_game.named = 0;
-    (void)snprintf(s_game.pack_title[0], sizeof s_game.pack_title[0], "SCOUT");
+    (void)snprintf(s_game.named_title, sizeof s_game.named_title, "SCOUT");
     Test_Check(UI_ScreenRefresh(UI_SELECT_OWNER_CHARACTER) == MOTECH_OK, "the title refreshes");
     memset(&s_drawn, 0, sizeof s_drawn);
-    Test_Check(UI_SceneEmit(assets, &k_api, 1920.0f, 1080.0f) == MOTECH_OK && s_drawn.glyphs > untitled,
-               "the title of the chosen pack character stands under the grid");
+    Test_Check(UI_SceneEmit(assets, &k_api, 1920.0f, 1080.0f) == MOTECH_OK && s_drawn.glyphs > untitled, "and draws");
 
-    /* One character more than a page holds: the second page shows it alone, between the two arrows. */
-    memset(&s_game, 0, sizeof s_game);
-    for (int i = 0; i < UI_SELECT_ROSTER; i++)
-        s_game.open[i] = true;
-    s_game.packs = CAST;
-    s_game.page = 1;
-    s_game.named = -1;
-    s_game.seat[0] = (UI_SelectSeat){.seated = true, .choosing = true, .costumes = 1,
-                                     .cell = UI_SELECT_ROSTER + UI_SELECT_PACK_PAGE};
+    /* A character that did not load leaves its square empty, and its row steps over it. */
+    cast_game(13);
+    s_hidden[1] = true;
     open_page(UI_SELECT_OWNER_CHARACTER);
-    draw_everywhere(assets, "character select on the second page of the cast");
-    UI_SceneRow turned;
-    Test_Check(row_of(UI_SELECT_ID_PACK_CELL + UI_SELECT_PACK_PAGE, &turned) && !row_of(UI_SELECT_ID_PACK_CELL, &turned),
-               "the second page holds its own characters");
-    Test_Check(row_of(UI_SELECT_ID_PACK_PREV, &turned) && turned.focusable && row_of(UI_SELECT_ID_PACK_NEXT, &turned) &&
-                   turned.focusable,
-               "a cast of two pages has both arrows");
-    check_reach(UI_SELECT_ID_PACK_CELL + UI_SELECT_PACK_PAGE);
-    check_view(UI_SELECT_ID_CHARACTER_VIEW);
-    const MwuiRect console = s_drawn.span[picture_of(UI_ART_CONSOLE_LEFT)];
-    Test_Check(shows(UI_ART_ARROW_LEFT) && shows(UI_ART_ARROW_RIGHT), "both arrows are pictures");
-
-    /* Every page of a large cast is as wide as the others, the 3D boxes stand in it, and an arrow that a seat is on is framed. */
-    s_game.packs = 10 * UI_SELECT_PACK_PAGE;
-    for (int page = 0; page < 2; page++) {
-        s_game.page = page;
-        s_game.cursor[0] = UI_SELECT_ID_PACK_NEXT;
-        open_page(UI_SELECT_OWNER_CHARACTER);
-        memset(&s_drawn, 0, sizeof s_drawn);
-        Test_Check(UI_SceneEmit(assets, &k_api, 1920.0f, 1080.0f) == MOTECH_OK, "a page of a large cast draws");
-        Test_Check(shows(cursors[0]), "the arrow under a seat wears its frame");
-        UI_SceneRow view, arrow;
-        MwuiRect box;
-        Test_Check(row_of(UI_SELECT_ID_CHARACTER_VIEW, &view) &&
-                       UI_SelectViewportRect(UI_SELECT_ID_CHARACTER_VIEW, 1920.0f, 1080.0f, &box) == MOTECH_OK &&
-                       fabsf(view.x0 * 1920.0f - box.x0) < 1.5f && fabsf(view.y0 * 1080.0f - box.y0) < 1.5f &&
-                       fabsf(view.x1 * 1920.0f - box.x1) < 1.5f && fabsf(view.y1 * 1080.0f - box.y1) < 1.5f,
-                   "the 3D box of a page is the box the game draws into");
-        Test_Check(box.x0 >= console.x0 && box.x1 <= console.x1 && box.y1 - box.y0 > 0.3f * 1080.0f,
-                   "and the page is as wide as the page of a small second page");
-        Test_Check(row_of(UI_SELECT_ID_PACK_NEXT, &arrow) && UI_SceneFocus(UI_LAYER_MENU) == UI_SELECT_ID_PACK_NEXT,
-                   "the cursor stands on the arrow");
-        static const struct {
-            int from;
-            MwuiInput input;
-            int to;
-        } moves[] = {{UI_SELECT_ID_PACK_NEXT, MWUI_IN_LEFT, UI_SELECT_ID_PACK_PREV},
-                     {UI_SELECT_ID_PACK_PREV, MWUI_IN_RIGHT, UI_SELECT_ID_PACK_NEXT},
-                     {UI_SELECT_ID_PACK_PREV, MWUI_IN_UP, UI_SELECT_ID_PACK_CELL + 10},
-                     {UI_SELECT_ID_PACK_NEXT, MWUI_IN_UP, UI_SELECT_ID_PACK_CELL + 11}};
-        for (size_t m = 0; m < sizeof moves / sizeof moves[0]; m++) {
-            const int to = moves[m].to < UI_SELECT_ID_PACK_CELL ? moves[m].to : moves[m].to + page * UI_SELECT_PACK_PAGE;
-            s_game.cursor[0] = moves[m].from;
-            Test_Check(UI_ScreenRefresh(UI_SELECT_OWNER_CHARACTER) == MOTECH_OK, "the page follows the cursor");
-            s_action = (MwuiAction){.kind = MWUI_ACT_NONE};
-            Test_Check(UI_ScreenInput(moves[m].input, 0, 0.0f, 0.0f) == MOTECH_OK && s_action.kind == MWUI_ACT_FOCUS &&
-                           s_action.id == to,
-                       "an arrow leads to the other one and up into the grid");
-        }
-        for (int tick = 0; tick < 60; tick++) { /* the light of the row under the cursor comes and goes in this time */
-            UI_SceneTick(nullptr);
-            if (tick % 6 != 0)
-                continue;
-            memset(&s_drawn, 0, sizeof s_drawn);
-            Test_Check(UI_SceneEmit(assets, &k_api, 1920.0f, 1080.0f) == MOTECH_OK &&
-                           s_drawn.part[picture_of(UI_ART_ARROW_RIGHT)] == 255 && s_drawn.part[picture_of(UI_ART_ARROW_LEFT)] == 255,
-                       "the arrow under the cursor stays as bright as the other one");
-        }
-    }
-    s_game.cursor[0] = UI_SELECT_ID_NONE;
+    draw_everywhere(assets, "character select with a hidden character");
+    UI_SceneRow gone;
+    Test_Check(!row_of(UI_SELECT_ID_PACK_CELL + 1, &gone) && s_drawn.icon[1].x1 <= s_drawn.icon[1].x0,
+               "a hidden character has no square");
+    bool seen[MAX_IDS] = {0};
+    (void)walk_row(UI_SELECT_ID_CHARACTER_CELL + 10, MWUI_IN_RIGHT, seen);
+    Test_Check(!seen[UI_SELECT_ID_PACK_CELL + 1] && seen[UI_SELECT_ID_PACK_CELL + 7], "the row goes on past it");
 
     /* A bay that waits for its fighter has the glass of a free seat and no 3D box. */
-    s_game.packs = 3;
-    s_game.page = 0;
-    s_game.seat[0].cell = UI_SELECT_ROSTER;
     s_game.waiting[0] = true;
     open_page(UI_SELECT_OWNER_CHARACTER);
     draw_everywhere(assets, "character select with a bay that waits");
-    Test_Check(!row_of(UI_SELECT_ID_CHARACTER_VIEW, &turned), "a bay that waits is glass");
-    s_game.waiting[0] = false;
-
-    /* A character that did not load leaves its square empty, and the ones beside it keep their places. */
-    s_game.packs = 3;
-    s_game.page = 0;
-    s_game.pack_hidden[1] = true;
-    s_game.seat[0].cell = UI_SELECT_ROSTER;
-    open_page(UI_SELECT_OWNER_CHARACTER);
-    draw_everywhere(assets, "character select with a hidden character");
-    Test_Check(row_of(UI_SELECT_ID_PACK_CELL, &turned) && !row_of(UI_SELECT_ID_PACK_CELL + 1, &turned) &&
-                   row_of(UI_SELECT_ID_PACK_CELL + 2, &turned) && s_drawn.icon[1].x1 <= s_drawn.icon[1].x0,
-               "a hidden character has no square");
-    check_reach(UI_SELECT_ID_PACK_CELL);
+    Test_Check(!row_of(UI_SELECT_ID_CHARACTER_VIEW, &gone), "a bay that waits is glass");
     memset(&s_game, 0, sizeof s_game);
 }
 

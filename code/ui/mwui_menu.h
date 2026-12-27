@@ -138,6 +138,7 @@ struct MwuiNode {
     int gold;             /* a fill: 1 draws it in the gold of the archive's lines and boxes, 0 in the fade color */
     uint32_t rgb;         /* a fill: its own colour as 0xRRGGBB in place of the two above, 0 for none */
     int strap;            /* a button: 1 makes it the button on the strap of a console, which the options input presses */
+    int wheels;           /* a button: 1 makes a wheel over it answer ADJUST by the sign of the wheel */
     MwuiHold hold;        /* a child of a square page: where its sides stay when the page is wide. A page in it: the hold its
                              children take */
     int spare;            /* a child of a square page: 1 gives it no area while it does not fit between the two edges */
@@ -219,7 +220,7 @@ float mwui_panel_cross(const MwuiNode *panel, const MwuiTheme *theme, float scal
 typedef enum { MWUI_DIR_UP, MWUI_DIR_DOWN, MWUI_DIR_LEFT, MWUI_DIR_RIGHT } MwuiDir;
 
 /* Most boxes mwui_hit reads, the most a layout writes. */
-enum { MWUI_HIT_MAX_BOXES = 384 };
+enum { MWUI_HIT_MAX_BOXES = 640 };
 
 /* The width of the track of a slider or a bar in a row, in window pixels at scale window pixels per design unit: slider_w of the
  * theme, or a quarter of a row too narrow for it, so that the track gives way and the words keep their size. */

@@ -9,6 +9,7 @@
 #include <stddef.h>
 
 #include "ui/mwui_menu.h"
+#include "ui/screens/select_ring.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -25,9 +26,8 @@ enum {
 constexpr int UI_SELECT_PLAYERS = 4;
 /** Characters of the portrait grid, in roster order. */
 constexpr int UI_SELECT_ROSTER = 17;
-/** Pack characters of one page beside the grid: two columns on each side. A larger cast has more pages, turned by the arrows
- * under the grid. */
-constexpr int UI_SELECT_PACK_PAGE = 24;
+/** The most segments of the ring track: a longer ring has several columns to a segment. */
+constexpr int UI_SELECT_TRACK = 51;
 /** Costumes of a character the rack of a seat has room for. */
 constexpr int UI_SELECT_COSTUMES = 3;
 /** Equipment columns a player turns: two of the first kind, two weapons and one of the last kind. */
@@ -50,8 +50,9 @@ enum {
     UI_SELECT_ID_TREE_VIEW = 250,        /* + player: the same bay on the mission tree */
     UI_SELECT_ID_JOIN_ROW = 300,         /* + bot: its row, which left and right turn to another character */
     UI_SELECT_ID_JOIN_TEAM = 310,        /* the strap: turns the team of the bot under the cursor */
-    UI_SELECT_ID_PACK_PREV = 390,        /* the arrow to the page of pack characters before */
-    UI_SELECT_ID_PACK_NEXT = 391,        /* the arrow to the page after */
+    UI_SELECT_ID_RING_TRACK = 330,       /* + segment: the ring track, which jumps to its columns */
+    UI_SELECT_ID_RING_PREV = 390,        /* the arrow that turns the ring one column back */
+    UI_SELECT_ID_RING_NEXT = 391,        /* the arrow that turns it one column on */
     UI_SELECT_ID_PACK_CELL = 400         /* + place in the cast: the portrait of a pack character */
 };
 
@@ -96,6 +97,12 @@ typedef struct UI_SelectBot {
     char tier[UI_SELECT_TEXT]; /* how hard it plays */
 } UI_SelectBot;
 
+/** Where the ring of the character screen stands. The page of a new visit starts from all zeros. */
+typedef struct UI_SelectRing {
+    int turn;                    /* the ring column in the left column of the grid */
+    int seen[UI_SELECT_PLAYERS]; /* the id each seat's cursor stood on when the ring last followed it, 0 for none yet */
+} UI_SelectRing;
+
 /**
  * What the game side fills and the select trees read.
  * @invariant Every string is NUL terminated. An empty string is a real answer, an unknown key is not.
@@ -113,26 +120,13 @@ typedef struct UI_SelectState {
     UI_SelectBot join[UI_SELECT_BOTS];
     bool join_gauntlet; /* the match plays a Gauntlet, which has no one arena */
     int packs;                                 /* pack characters that may be chosen */
-    int page;                                  /* the page of pack characters shown, from 0 */
-    char pack_title[UI_SELECT_PACK_PAGE][40];  /* the titles of that page */
-    bool pack_hidden[UI_SELECT_PACK_PAGE];     /* the characters of that page that did not load, whose squares stay empty */
+    bool (*pack_hidden)(int place);            /* tells whether a pack character did not load, whose square stays empty */
     int named;                                 /* the pack character the last cursor move chose, -1 for none */
+    char named_title[40];                      /* its title */
+    UI_SelectRing ring;
     /* The seats whose bay waits for the look of a pack character, on the character and the equipment screen. */
     bool waiting[UI_SELECT_PLAYERS];
 } UI_SelectState;
-
-/** The pages a cast of this many pack characters takes, at least 1. */
-static inline int UI_SelectPackPages(int packs) {
-    return packs > UI_SELECT_PACK_PAGE ? (packs + UI_SELECT_PACK_PAGE - 1) / UI_SELECT_PACK_PAGE : 1;
-}
-
-/** How many pack characters the shown page holds. */
-static inline int UI_SelectPackShown(const UI_SelectState *state) {
-    const int left = state->packs - state->page * UI_SELECT_PACK_PAGE;
-    if (left < 0)
-        return 0;
-    return left < UI_SELECT_PACK_PAGE ? left : UI_SELECT_PACK_PAGE;
-}
 
 /**
  * The one select state both sides share.

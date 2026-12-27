@@ -133,6 +133,7 @@ int G_MenuOpenCharacterSelect(void) {
     }
     g_characterSelectionMenu = menu;
     memset(UI_SelectStateGet()->cursor, 0, sizeof UI_SelectStateGet()->cursor); /* every cursor starts on its character */
+    UI_SelectStateGet()->ring = (UI_SelectRing){0}; /* and the ring follows the cursors anew */
     G_FrontendSetModeOne(1);
     return UI_ScreenOpen(UI_SELECT_OWNER_CHARACTER);
 }

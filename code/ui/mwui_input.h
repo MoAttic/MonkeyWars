@@ -73,7 +73,7 @@ MwuiAction mwui_nav_input(MwuiNav *nav, const MwuiBox *boxes, int count, MwuiInp
  * moved. A primary press and release on one button or text entry row focuses it and answers ACTIVATE. A press or drag on
  * the track of a slider focuses it and answers LEVEL with the fraction of the track. A press on the left or right half of a
  * choice or tab row focuses it and answers ADJUST by minus one or one. A wheel over a slider, choice or tab row focuses it
- * and answers ADJUST by the sign of the wheel, and a wheel over any other row answers NONE. A secondary press answers
+ * and answers ADJUST by the sign of the wheel, a wheel over a button that takes wheels answers ADJUST too, and over any other row it answers NONE. A secondary press answers
  * BACK. Every serial is consumed once.
  *
  * theme and scale give the track of a slider: the right edge of its row less the padding, slider_w wide, all in the

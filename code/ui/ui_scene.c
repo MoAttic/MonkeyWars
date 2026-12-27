@@ -330,6 +330,14 @@ static void install_locked(Layer *l, const UI_Scene *scene)
     g_target_h = scene->design_h;
 }
 
+void UI_SceneTarget(float *width, float *height)
+{
+    pthread_mutex_lock(&g_lock);
+    *width = g_target_w;
+    *height = g_target_h;
+    pthread_mutex_unlock(&g_lock);
+}
+
 /**
  * Replaces any scene of the layer and starts it opening with the focus at focus_id.
  * @param layer the layer

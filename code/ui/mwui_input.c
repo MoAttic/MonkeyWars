@@ -97,8 +97,9 @@ int mwui_nav_pointer(MwuiNav *nav, const MwuiBox *boxes, int count, const MwuiTh
         break;
     case MOTECH_GESTURE_WHEEL_TURN: {
         const MwuiKind kind = kind_of(boxes, count, id);
+        const MwuiBox *over = find(boxes, count, id);
         focus_to(nav, id);
-        if (kind == MWUI_SLIDER || kind == MWUI_CHOICE || kind == MWUI_TABS)
+        if (kind == MWUI_SLIDER || kind == MWUI_CHOICE || kind == MWUI_TABS || (over && over->node->wheels))
             *out = act(MWUI_ACT_ADJUST, id, gesture.turn);
         break;
     }

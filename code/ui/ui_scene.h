@@ -305,6 +305,13 @@ int UI_SceneFocus(int layer);
 bool UI_SceneActive(void);
 
 /**
+ * Answers the size of the target the scenes are solved for, in pixels.
+ * @param width Receives the width, 0 before a first scene.
+ * @param height Receives the height, 0 before a first scene.
+ */
+void UI_SceneTarget(float *width, float *height);
+
+/**
  * Tells the scene whether a match is behind the menu.
  * @behavior A UI_BACKDROP_LIVE scene dims the match when live and wears the rock when not.
  * @invariant Starts false.

@@ -63,8 +63,13 @@ static void keep_named(UI_SelectState *state) {
     state->named = -1;
 }
 
+/** Tells whether the pack character at a place of the cast did not load. */
+static bool pack_hidden(int place) {
+    return Pack_CastAt((size_t)place)->hidden;
+}
+
 /**
- * Copies the seats of the character page, the characters that may be chosen and the titles of the pack characters. A player
+ * Copies the seats of the character page, the characters that may be chosen and the title of the pack character named. A player
  * whose pack character got hidden is moved off it first.
  * @param state Receives them.
  */
@@ -76,15 +81,7 @@ static void snapshot_characters(UI_SelectState *state) {
     Menu_LeaveHiddenCharacters();
     Menu_OpenCharacters(state->open);
     state->packs = Menu_OfferedPacks();
-    if (state->page < 0 || state->page >= UI_SelectPackPages(state->packs)) {
-        state->page = 0;
-    }
-    for (int i = 0; i < UI_SelectPackShown(state); i++) {
-        const size_t place = (size_t)state->page * UI_SELECT_PACK_PAGE + (size_t)i;
-        const Pack_Character *character = Pack_CastAt(place);
-        state->pack_hidden[i] = character->hidden;
-        (void)snprintf(state->pack_title[i], sizeof state->pack_title[i], "%s", character->title);
-    }
+    state->pack_hidden = pack_hidden;
     if (!menu) {
         state->named = -1;
         return;
@@ -105,6 +102,9 @@ static void snapshot_characters(UI_SelectState *state) {
         state->waiting[player] = drawn && Menu_BayWaits(player);
     }
     keep_named(state);
+    if (state->named >= 0) {
+        (void)snprintf(state->named_title, sizeof state->named_title, "%s", Pack_CastAt((size_t)state->named)->title);
+    }
 }
 
 /**
@@ -202,6 +202,39 @@ void G_SelectSnapshot(int owner, UI_SelectState *state) {
 }
 
 /**
+ * Turns the ring of the character page for its pointer: the wheel over a portrait, the two arrows and the track. None of them
+ * chooses a character, so a player who confirmed may turn it too.
+ * @param state Shared select state.
+ * @param action Solved menu action.
+ * @return True for an action of the ring.
+ */
+static bool turn_ring(UI_SelectState *state, const MwuiAction *action) {
+    const int id = action->id;
+    const int columns = SelectRing_Columns(state->packs);
+    const int segments = columns < UI_SELECT_TRACK ? columns : UI_SELECT_TRACK;
+    const bool arrow = id == UI_SELECT_ID_RING_PREV || id == UI_SELECT_ID_RING_NEXT;
+    const bool track = id >= UI_SELECT_ID_RING_TRACK && id < UI_SELECT_ID_RING_TRACK + segments;
+    if (action->kind == MWUI_ACT_ADJUST) {
+        state->ring.turn = SelectRing_Wrap(state->ring.turn + (action->delta > 0 ? -1 : 1), columns);
+        return true;
+    }
+    if (!arrow && !track) {
+        return false;
+    }
+    if (action->kind != MWUI_ACT_ACTIVATE) {
+        return true;
+    }
+    if (arrow) {
+        state->ring.turn = SelectRing_Wrap(state->ring.turn + (id == UI_SELECT_ID_RING_NEXT ? 1 : -1), columns);
+    } else {
+        /* The first column of the segment comes to the middle of the grid. */
+        state->ring.turn = SelectRing_Wrap((id - UI_SELECT_ID_RING_TRACK) * columns / segments - 1, columns);
+    }
+    (void)Select_PlayCue(SELECT_CUE_TURN);
+    return true;
+}
+
+/**
  * Handles one character select action of the player it came from. The cursor chooses the character it stands on, accept
  * confirms it, the question mark draws one and the strap turns the costume. Back takes the player's own confirm back, and
  * leaves the page for a player who has none. A player who confirmed only goes back.
@@ -229,6 +262,9 @@ static int select_character_action(const MwuiAction *action) {
     }
     if (!g_characterSelectionMenu) {
         return MOTECH_ERR_INVALID;
+    }
+    if (turn_ring(UI_SelectStateGet(), action)) {
+        return MOTECH_OK;
     }
     if (!Menu_PlayerIsChoosing(player)) {
         return MOTECH_OK;
@@ -275,17 +311,6 @@ static int select_character_action(const MwuiAction *action) {
         if (accept) {
             (void)Select_PlayCue(SELECT_CUE_COSTUME);
             return Menu_StepPlayerCostume(player);
-        }
-        return MOTECH_OK;
-    }
-    if (id == UI_SELECT_ID_PACK_PREV || id == UI_SELECT_ID_PACK_NEXT) {
-        *cursor = id;
-        *named = -1;
-        if (accept) {
-            UI_SelectState *state = UI_SelectStateGet();
-            const int pages = UI_SelectPackPages(state->packs);
-            state->page = (state->page + (id == UI_SELECT_ID_PACK_NEXT ? 1 : pages - 1)) % pages;
-            (void)Select_PlayCue(SELECT_CUE_ACCEPT);
         }
         return MOTECH_OK;
     }

@@ -11,6 +11,8 @@ target_include_directories(${target} PRIVATE "${PROJECT_SOURCE_DIR}/code" "${PRO
 target_compile_definitions(${target} PRIVATE _GNU_SOURCE)
 target_link_libraries(${target} PRIVATE rw_engine)
 rw_warnings(${target})
+# The sleep is tested on a clock and a wait of the test (test_wake.c).
+target_link_options(${target} PRIVATE "LINKER:--wrap=SDL_GetTicksNS" "LINKER:--wrap=ppoll")
 
 foreach(scenario files core ticks wake crash)
     set(name sys_determinism_${scenario})

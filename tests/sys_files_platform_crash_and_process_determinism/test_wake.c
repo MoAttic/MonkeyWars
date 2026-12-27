@@ -12,9 +12,59 @@
 
 #include <errno.h>
 #include <fcntl.h>
+#include <poll.h>
 #include <signal.h>
 #include <string.h>
+#include <sys/ioctl.h>
+#include <time.h>
 #include <unistd.h>
+
+/* The link options --wrap send the clock reads and the waits of the sleep to these. While a sleep
+ * is tested the clock is this number, and a wait adds its timeout to it and returns at once. */
+static struct {
+    bool on;
+    uint64_t now_ns;
+    int waits;
+    SDL_Semaphore *waiting; /* when set, the next wait lets the quit thread ask during it */
+    SDL_Semaphore *asked;
+} fake;
+
+uint64_t real_ticks_ns(void) __asm__("__real_SDL_GetTicksNS");
+uint64_t fake_ticks_ns(void) __asm__("__wrap_SDL_GetTicksNS");
+int real_ppoll(struct pollfd *fds, nfds_t count, const struct timespec *timeout,
+               const sigset_t *mask) __asm__("__real_ppoll");
+int fake_ppoll(struct pollfd *fds, nfds_t count, const struct timespec *timeout,
+               const sigset_t *mask) __asm__("__wrap_ppoll");
+
+uint64_t fake_ticks_ns(void) {
+    return fake.on ? fake.now_ns : real_ticks_ns();
+}
+
+int fake_ppoll(struct pollfd *fds, nfds_t count, const struct timespec *timeout,
+               const sigset_t *mask) {
+    if (!fake.on)
+        return real_ppoll(fds, count, timeout, mask);
+    Test_Check(count == 1 && fds[0].fd == Sys_WakeFd() && fds[0].events == POLLIN && !mask,
+               "the sleep waits on the wake pipe");
+    Test_Check(timeout && (timeout->tv_sec > 0 || timeout->tv_nsec > 0) &&
+                   timeout->tv_nsec < 1000000000,
+               "the wait has a timeout");
+    ++fake.waits;
+    if (fake.waiting) {
+        SDL_SignalSemaphore(fake.waiting);
+        SDL_WaitSemaphore(fake.asked);
+        fake.waiting = nullptr;
+    }
+    int queued = 0;
+    Test_Check(ioctl(fds[0].fd, FIONREAD, &queued) == 0, "the pipe tells what it holds");
+    if (queued > 0) {
+        fds[0].revents = POLLIN;
+        return 1;
+    }
+    fake.now_ns += (uint64_t)timeout->tv_sec * UINT64_C(1000000000) + (uint64_t)timeout->tv_nsec;
+    fds[0].revents = 0;
+    return 0;
+}
 
 static size_t drain(int fd) {
     size_t total = 0;
@@ -35,10 +85,14 @@ static void (*handler_of(int number))(int) {
     return current.sa_handler;
 }
 
+/* Asks to quit from another thread, once the sleep waits. */
 static int ask_for_quit(void *unused) {
     (void)unused;
-    SDL_Delay(2);
+    SDL_Semaphore *waiting = fake.waiting;
+    SDL_Semaphore *asked = fake.asked;
+    SDL_WaitSemaphore(waiting);
     Sys_WakeRequest();
+    SDL_SignalSemaphore(asked);
     return 0;
 }
 
@@ -91,22 +145,38 @@ static void wake_lifecycle(Run *run) {
 }
 
 static void sleeps(Run *run) {
+    fake.on = true;
+    fake.now_ns = UINT64_C(1000000);
+    fake.waits = 0;
     Sys_SleepUntil(0);
+    Test_Check(fake.waits == 0, "a passed deadline waits for nothing");
     Test_Check(Sys_WakeInstall() == 0, "installed");
     /* The second pass only looks for growth, so it sleeps at the fastest rate only. */
     for (size_t i = run->first ? 0 : RATE_COUNT - 1; i < RATE_COUNT; ++i) {
-        const uint64_t deadline = SDL_GetTicksNS() + UINT64_C(1000000000) / test_rates[i];
+        const uint64_t deadline = fake.now_ns + UINT64_C(1000000000) / test_rates[i];
+        const int before = fake.waits;
         Sys_SleepUntil(deadline);
-        Test_Check(SDL_GetTicksNS() >= deadline, "the sleep reaches its deadline");
+        Test_Check(fake.now_ns == deadline && fake.waits == before + 1,
+                   "the sleep waits once, up to its deadline");
     }
-    const uint64_t start = SDL_GetTicksNS();
+    const uint64_t start = fake.now_ns;
+    fake.waiting = SDL_CreateSemaphore(0);
+    fake.asked = SDL_CreateSemaphore(0);
+    SDL_Semaphore *waiting = fake.waiting;
+    Test_Check(waiting && fake.asked, "two semaphores");
     Sys_Thread *thread = Sys_ThreadStart("quit", ask_for_quit, NULL);
     Test_Check(thread != NULL, "a thread");
+    const int before = fake.waits;
     Sys_SleepUntil(start + UINT64_C(5000000000));
-    Test_Check(Sys_WakeRequested() && SDL_GetTicksNS() - start < UINT64_C(5000000000),
+    Test_Check(Sys_WakeRequested() && fake.waits == before + 1 && fake.now_ns == start,
                "a request ends the sleep");
     Sys_SleepUntil(UINT64_MAX);
+    Test_Check(fake.waits == before + 1, "a standing request lets no sleep start");
     Test_Check(Sys_ThreadJoin(thread) == 0, "the thread ends");
+    SDL_DestroySemaphore(waiting);
+    SDL_DestroySemaphore(fake.asked);
+    fake.asked = nullptr;
+    fake.on = false;
     Sys_WakeReset();
     Sys_TeeStderr(NULL);
     Sys_TeeStderr("");

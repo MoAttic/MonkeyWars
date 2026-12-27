@@ -43,7 +43,11 @@ One seed gives the same bytes on every platform.
 records that session and Arcade ends it, also when the recording fails or the script is stopped. The script starts no
 compositor and no recorder. MonkeyWars must be installed in that person's Arcade.
 
+The script names no command of its own: `MW_SESSION_CMD` is the Arcade command and `MW_RECORDER_CMD` the TestBench
+command.
+
 ```sh
+export MW_SESSION_CMD=<Arcade command> MW_RECORDER_CMD=<TestBench command>
 export MW_PERSON=<person> MW_ADDRESS=<address of the Arcade guest> MW_INTO=<folder>
 export MW_SECONDS=8 MW_WIDTH=1920 MW_HEIGHT=1080 MW_RATE=60 MW_SOUND=true
 sh tools/capture/capture.sh

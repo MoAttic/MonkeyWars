@@ -6,14 +6,16 @@
 # Usage: capture.sh
 #
 # Environment, all required:
-#   MW_PERSON   the person whose Arcade runs the game
-#   MW_ADDRESS  the address of that Arcade guest
-#   MW_INTO     an existing folder for the clip, on the guest too and writable there by that person
-#   MW_SECONDS  the length of the clip
-#   MW_WIDTH    its width
-#   MW_HEIGHT   its height
-#   MW_RATE     its pictures a second
-#   MW_SOUND    true records the sound, false does not
+#   MW_SESSION_CMD   the Arcade command, which creates and deletes the session
+#   MW_RECORDER_CMD  the TestBench command, which records it
+#   MW_PERSON        the person whose Arcade runs the game
+#   MW_ADDRESS       the address of that Arcade guest
+#   MW_INTO          an existing folder for the clip, on the guest too and writable there by that person
+#   MW_SECONDS       the length of the clip
+#   MW_WIDTH         its width
+#   MW_HEIGHT        its height
+#   MW_RATE          its pictures a second
+#   MW_SOUND         true records the sound, false does not
 #
 # Two recordings can run at once. Give each its own MW_INTO.
 set -eu
@@ -21,7 +23,7 @@ set -eu
 die() { echo "capture: $*" >&2; exit 2; }
 
 [ "$#" -eq 0 ] || die "usage: capture.sh"
-for name in MW_PERSON MW_ADDRESS MW_INTO MW_SECONDS MW_WIDTH MW_HEIGHT MW_RATE MW_SOUND; do
+for name in MW_SESSION_CMD MW_RECORDER_CMD MW_PERSON MW_ADDRESS MW_INTO MW_SECONDS MW_WIDTH MW_HEIGHT MW_RATE MW_SOUND; do
     eval "[ -n \"\${$name:-}\" ]" || die "$name is not set"
 done
 
@@ -41,7 +43,7 @@ finish() {
         wait "$!" 2>/dev/null || true
     fi
     [ -z "$answer" ] || rm -f "$answer"
-    if ! mo-arcade Session Delete --Subject.Person "$MW_PERSON" --Subject.Session "$session"; then
+    if ! "$MW_SESSION_CMD" Session Delete --Subject.Person "$MW_PERSON" --Subject.Session "$session"; then
         # A refused Create leaves no session, so only one that was made is reported as left behind.
         if [ "$created" = 1 ]; then
             echo "capture: session $session was not deleted" >&2
@@ -55,13 +57,13 @@ trap 'exit 129' HUP
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-mo-arcade Session Create --App monkeywars --Person "$MW_PERSON" \
+"$MW_SESSION_CMD" Session Create --App monkeywars --Person "$MW_PERSON" \
     --Subject.Person "$MW_PERSON" --Subject.Session "$session"
 created=1
 answer=$(mktemp)
 
 # In the background: a signal to this script ends the wait at once, and the session with it.
-mo-testbench Recording Create --Address "$MW_ADDRESS" --Hop Compositor --Into "$MW_INTO" \
+"$MW_RECORDER_CMD" Recording Create --Address "$MW_ADDRESS" --Hop Compositor --Into "$MW_INTO" \
     --Seconds "$MW_SECONDS" --Size.Width "$MW_WIDTH" --Size.Height "$MW_HEIGHT" --Rate "$MW_RATE" \
     --Sound "$MW_SOUND" --Session.Person "$MW_PERSON" --Session.Session "$session" --output=json > "$answer" &
 status=0

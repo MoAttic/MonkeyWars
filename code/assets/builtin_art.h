@@ -1,8 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
  * @module The art of the port that no cartridge holds, carried in the program: the question mark over the chain of the pack
- * arenas with its picture, and the steel and icons of the Controller Pak pages, all from code/assets/ui. A mounted pack or
- * mod that holds the same path takes its place.
+ * arenas with its picture, the veiled totem that stands over an empty chain while there is no pack arena, and the steel and
+ * icons of the Controller Pak pages, all from code/assets/ui. A mounted pack or mod that holds the same path takes its
+ * place.
  */
 #ifndef BUILTIN_ART_H
 #define BUILTIN_ART_H
@@ -14,6 +15,8 @@
 /** The pack paths of the question mark and of the picture its model names. */
 #define BUILTIN_MARK_MODEL "models/mystic_qmark.glb"
 #define BUILTIN_MARK_PICTURE "textures/ui/mystic_qmark.png"
+/** The pack path of the veiled totem. */
+#define BUILTIN_TOTEM_PICTURE "textures/ui/unexcavated_2_veiled_totem.png"
 
 /**
  * Loads a model by its pack path: the file of the mounted layers, or the copy in the program when no layer holds it.
@@ -26,7 +29,7 @@ int Builtin_ModelLoad(const MoTechVfs *vfs, const char *path, Pack_Model *out);
 
 /**
  * Loads a picture by its pack path: the file of the mounted layers, or the copy in the program when no layer holds it.
- * @param vfs The mounted layers.
+ * @param vfs The mounted layers, or nullptr for the copy in the program.
  * @param path The pack path.
  * @param out Receives the picture.
  * @return The statuses of Pack_ImageLoad.

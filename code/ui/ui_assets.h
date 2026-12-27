@@ -51,10 +51,13 @@ constexpr int UI_ASSETS_PORTRAITS = 128;
 constexpr int UI_ASSETS_PLANS = 12;
 /** The most images, beyond the skins and the font, one asset set holds: the 201 pictures of the menu archive, the port's, the
  * portraits, the plans and the two shades of UI_ShadeCompose. */
-constexpr int UI_ASSETS_MAX_IMAGES = 256 + UI_ASSETS_PORTRAITS + UI_ASSETS_PLANS + 2;
+constexpr int UI_ASSETS_MAX_IMAGES = 256 + UI_ASSETS_PORTRAITS + UI_ASSETS_PLANS + 3;
 
 /** The longest image key, with its NUL. */
 constexpr int UI_ASSETS_KEY_MAX = 64;
+
+/** The key of the veiled totem, which every set holds from the start. */
+#define UI_ASSETS_TOTEM_KEY "builtin/veiled_totem"
 
 /**
  * The loaded pictures.

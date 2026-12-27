@@ -13,6 +13,8 @@ This directory holds the committed menu art:
 - `models/mystic_qmark.glb` and `textures/ui/mystic_qmark.png`: the question mark that turns over the chain of the pack
   arenas, the house's own model, 300 units tall with Z up. The program carries both (`../builtin_art.h`), so no pack
   holds them unless a mod puts its own there.
+- `textures/ui/unexcavated_2_veiled_totem.png`: the veiled totem, the house's own art, 256 by 256. Arena Select draws it
+  faint over three empty chains while there is no pack arena. The program carries it, as it does the question mark.
 - `textures/ui/buttons/`: the steel cap pack (`atlas.png`, `font.png`, `cap-left.png`, `cap-middle.png`,
   `cap-right.png`). See [its README](textures/ui/buttons/README.md).
 - `data/ui/buttons/atlas.json`: the index of the steel cap pack.

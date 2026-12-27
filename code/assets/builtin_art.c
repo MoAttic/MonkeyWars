@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The art in the program of builtin_art.h. The build makes the two arrays from the files of code/assets/ui. */
+/* The art in the program of builtin_art.h. The build makes the arrays from the files of code/assets/ui. */
 #include "assets/builtin_art.h"
 
 #include <string.h>
@@ -10,6 +10,8 @@ extern const uint8_t builtin_mark_model_data[];
 extern const size_t builtin_mark_model_size;
 extern const uint8_t builtin_mark_picture_data[];
 extern const size_t builtin_mark_picture_size;
+extern const uint8_t builtin_totem_picture_data[];
+extern const size_t builtin_totem_picture_size;
 extern const uint8_t builtin_pak_band_data[];
 extern const size_t builtin_pak_band_size;
 extern const uint8_t builtin_pak_frame_data[];
@@ -48,6 +50,7 @@ static const struct {
     const size_t *size;
 } k_pictures[] = {
     {BUILTIN_MARK_PICTURE, builtin_mark_picture_data, &builtin_mark_picture_size},
+    {BUILTIN_TOTEM_PICTURE, builtin_totem_picture_data, &builtin_totem_picture_size},
     {"textures/ui/pak_band.png", builtin_pak_band_data, &builtin_pak_band_size},
     {"textures/ui/pak_frame.png", builtin_pak_frame_data, &builtin_pak_frame_size},
     {"textures/ui/pak_scan.png", builtin_pak_scan_data, &builtin_pak_scan_size},
@@ -75,8 +78,8 @@ int Builtin_ModelLoad(const MoTechVfs *vfs, const char *path, Pack_Model *out)
 
 int Builtin_ImageLoad(MoTechVfs *vfs, const char *path, Pack_Image *out)
 {
-    for (size_t i = 0; vfs && path && out && i < sizeof k_pictures / sizeof k_pictures[0]; ++i) {
-        if (strcmp(path, k_pictures[i].path) == 0 && !motech_vfs_exists(vfs, path))
+    for (size_t i = 0; path && out && i < sizeof k_pictures / sizeof k_pictures[0]; ++i) {
+        if (strcmp(path, k_pictures[i].path) == 0 && (!vfs || !motech_vfs_exists(vfs, path)))
             return Pack_PngDecode(k_pictures[i].data, *k_pictures[i].size, out);
     }
     return Pack_ImageLoad(vfs, path, out);

@@ -14,6 +14,7 @@
 #include "ui/screens/mode_words.h"
 #include "ui/screens/rom_text.h"
 #include "ui/screens/team_select.h"
+#include "ui/ui_assets.h"
 #include "ui/ui_screen.h"
 
 static MatchState match_state = {.players = 1};
@@ -204,15 +205,36 @@ static MwuiNode chain_page(int category, int chosen) {
 enum { GHOST_LINKS = CHAIN_COLUMN_LINKS, GHOST_NODES = GHOST_LINKS * 3 - 1 };
 
 /**
+ * Makes a node of a ghost chain show only while its whole chain has room in the window.
+ * @param node The node.
+ * @param x The column of the chain.
+ */
+static void ghost_part(MwuiNode *node, float x) {
+    node->spare = 1;
+    node->pane = 1;
+    node->reach = x + CHAIN_W - node->cells.x - node->cells.w + (match_state.packs > 0 ? (float)PACK_CHAIN_ROOM : 0.0f);
+}
+
+/**
+ * Gives the column of a ghost chain.
+ * @param column The ghost chain, 0 for the one next to the live chains.
+ * @return Its left edge in cells.
+ */
+static float ghost_x(int column) {
+    return (float)(CHAIN_LAST_X + CHAIN_PITCH_X * (column + 1)) + TREE_SHIFT;
+}
+
+/**
  * Builds the ghost chains that carry the four on toward the right edge, from the pictures of a live chain with no head and no
- * upright above the first link. A window gets those it has room for, each whole.
+ * upright above the first link. A window gets those it has room for, each whole. With no pack arena a veiled totem stands
+ * over each of the first ones, drawn after the chains and under the turning heads and the bar.
  * @return The page that holds them.
  */
 static MwuiNode ghost_page(void) {
-    static MwuiNode nodes[PAGE_GHOSTS * GHOST_NODES];
+    static MwuiNode nodes[PAGE_GHOSTS * GHOST_NODES + PAGE_TOTEMS];
     int count = 0;
     for (int column = 0; column < PAGE_GHOSTS; column++) {
-        const float x = (float)(CHAIN_LAST_X + CHAIN_PITCH_X * (column + 1)) + TREE_SHIFT;
+        const float x = ghost_x(column);
         const int alpha = PageGhostAlpha(column, CHAIN_ALPHA);
         for (int link = 0; link < GHOST_LINKS; link++) {
             const float y = (float)(58 + 14 * link);
@@ -223,12 +245,16 @@ static MwuiNode ghost_page(void) {
             nodes[count++] = chain_picture(UI_ART_LINK_LEFT, (MwuiCells){x, y, 7, 12}, alpha);
             nodes[count++] = chain_picture(UI_ART_LINK_RIGHT, (MwuiCells){x + 9, y, 7, 12}, alpha);
             for (int i = first; i < count; i++) {
-                nodes[i].spare = 1;
-                nodes[i].pane = 1;
-                nodes[i].reach = x + CHAIN_W - nodes[i].cells.x - nodes[i].cells.w +
-                                 (match_state.packs > 0 ? (float)PACK_CHAIN_ROOM : 0.0f);
+                ghost_part(&nodes[i], x);
             }
         }
+    }
+    for (int column = 0; match_state.packs == 0 && column < PAGE_TOTEMS; column++) {
+        const float x = ghost_x(column);
+        const MwuiCells at = {x + (CHAIN_W - k_page_totem_side) * 0.5f, k_page_totem_top, k_page_totem_side,
+                              k_page_totem_side};
+        nodes[count] = chain_picture(UI_ASSETS_TOTEM_KEY, at, k_page_totem_alpha[column]);
+        ghost_part(&nodes[count++], x);
     }
     return (MwuiNode){.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, .children = nodes, .child_count = count};
 }

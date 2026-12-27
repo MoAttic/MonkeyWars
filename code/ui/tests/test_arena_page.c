@@ -37,6 +37,11 @@ static float s_ghost_centre[PAGE_GHOSTS], s_ghost_first_link, s_ghost_first_upri
 /* The alpha of a live chain link, as the screen draws it. */
 enum { LIVE_ALPHA = 65 };
 static bool s_bar_drawn, s_ghost_over_bar;
+/* The veiled totems of the last frame in draw order, and whether one came before a ghost link or after the bar. */
+static const uint8_t *s_totem_rgba;
+static int s_totems, s_totem_alphas[PAGE_TOTEMS];
+static MoTechRect s_totem_boxes[PAGE_TOTEMS];
+static bool s_totem_misplaced;
 /* The sides of the glyphs drawn under the glass, where the name of the arena stands. */
 static float s_name_left, s_name_right;
 
@@ -90,11 +95,20 @@ static int r_quad(void *self, const MoTechQuad *quad) {
         s_name_right = fmaxf(s_name_right, quad->dst.x + quad->dst.w);
     }
     s_bar_drawn = s_bar_drawn || (quad->image && quad->image->rgba == s_pictures[strtol(UI_ART_CONSOLE_BAR, nullptr, 10)]);
+    if (quad->image && quad->image->rgba == s_totem_rgba) {
+        s_totem_misplaced = s_totem_misplaced || s_bar_drawn || s_totems >= PAGE_TOTEMS;
+        if (s_totems < PAGE_TOTEMS) {
+            s_totem_boxes[s_totems] = quad->dst;
+            s_totem_alphas[s_totems] = quad->color.a;
+        }
+        s_totems++;
+    }
     for (int i = 0; i < PAGE_GHOSTS && quad->image; i++) {
         if (quad->color.a != PageGhostAlpha(i, LIVE_ALPHA))
             continue;
         s_ghost_over_bar = s_ghost_over_bar || (s_bar_drawn && quad->image->rgba == s_pictures[link]);
         if (quad->image->rgba == s_pictures[link]) {
+            s_totem_misplaced = s_totem_misplaced || s_totems > 0;
             s_ghost_links[i]++;
             s_ghost_centre[i] = quad->dst.x + quad->dst.w * 8.0f / 7.0f; /* 8 of the 16 cells, the half being 7 */
             s_ghost_first_link = fminf(s_ghost_first_link, quad->dst.y);
@@ -221,6 +235,8 @@ static int ghosts_at(const UI_Assets *assets, float w, float h) {
     memset(s_ghost_links, 0, sizeof s_ghost_links);
     s_ghost_first_link = s_ghost_first_upright = 1e9f;
     s_bar_drawn = s_ghost_over_bar = false;
+    s_totems = 0;
+    s_totem_misplaced = false;
     s_name_left = 1e9f;
     s_name_right = -1e9f;
     Test_Check(UI_SceneEmit(assets, &k_api, w, h) == MOTECH_OK, "the page draws");
@@ -230,6 +246,35 @@ static int ghosts_at(const UI_Assets *assets, float w, float h) {
         shown += s_ghost_links[i] > 0;
     }
     return shown;
+}
+
+/**
+ * With no pack arena three veiled totems stand over the first three ghost chains, fading 26, 16 and 9 in 100. Each comes and
+ * goes with its chain, and a pack arena takes all of them away.
+ */
+static void check_totems(const UI_Assets *assets) {
+    MatchState *match = Match_StateGet();
+    *match = (MatchState){.players = 1, .arena = "GAUNTLET"};
+    draw_page(assets);
+    static const float centres[PAGE_TOTEMS] = {1309.0f, 1474.0f, 1639.0f};
+    static const int alphas[PAGE_TOTEMS] = {66, 41, 23};
+    Test_Check(ghosts_at(assets, 1920.0f, 1080.0f) == PAGE_GHOSTS && s_totems == 3, "three totems stand with no pack arena");
+    Test_Check(!s_totem_misplaced, "the totems are drawn over the ghost links and under the bar");
+    for (int i = 0; i < PAGE_TOTEMS; i++) {
+        const MoTechRect box = s_totem_boxes[i];
+        Test_Check(s_totem_alphas[i] == alphas[i], "each totem is fainter than the one before it");
+        Test_Check(fabsf(box.x + box.w * 0.5f - centres[i]) <= 1.5f, "each totem is centred on its ghost chain");
+        Test_Check(fabsf(box.w - 190.0f) <= 1.0f && fabsf(box.h - 190.0f) <= 1.0f && fabsf(box.y - 90.0f) <= 1.0f,
+                   "a totem is 190 pixels square with its top at 90");
+    }
+    for (int width = 1420; width <= 2560; width += 7) {
+        const int chains = ghosts_at(assets, (float)width, 1080.0f);
+        Test_Check(s_totems == (chains < PAGE_TOTEMS ? chains : PAGE_TOTEMS), "a totem comes and goes with its chain");
+    }
+    match->packs = 1;
+    draw_page(assets);
+    Test_Check(ghosts_at(assets, 1920.0f, 1080.0f) == 3 && s_totems == 0, "a pack arena hides the totems");
+    *match = (MatchState){.players = 1};
 }
 
 /**
@@ -367,6 +412,10 @@ int main(void) {
     Test_Check(IN_KeymapAssignMenu(IN_Config(), "enter", IN_MENU_CONFIRM) == MOTECH_OK, "Enter confirms");
     UI_Assets *assets = fixture_assets();
     UI_ScreensMatch();
+    const MoTechImage *totem = UI_AssetsImage(assets, UI_ASSETS_TOTEM_KEY);
+    Test_Check(totem && totem->width == 256 && totem->height == 256, "every set holds the veiled totem");
+    s_totem_rgba = totem->rgba;
+    check_totems(assets);
     check_layout(assets);
     check_chain(assets);
     UI_ScreenReset();

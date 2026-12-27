@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
  * @file test_builtin_art.c
- * @brief The question mark loads from the program when no layer holds it, and a layer that holds its path takes its place.
+ * @brief The question mark and the veiled totem load from the program when no layer holds them, and a layer that holds one
+ *        of their paths takes its place.
  */
 #include <stdio.h>
 #include <sys/stat.h>
@@ -25,6 +26,10 @@ static void check_shipped(MoTechVfs *vfs)
     Test_Check(Builtin_ImageLoad(vfs, BUILTIN_MARK_PICTURE, &picture) == MOTECH_OK && picture.width == 128 &&
                    picture.height == 128,
                "its picture is 128 by 128");
+    Pack_ImageFree(&picture);
+    Test_Check(Builtin_ImageLoad(vfs, BUILTIN_TOTEM_PICTURE, &picture) == MOTECH_OK && picture.width == 256 &&
+                   picture.height == 256,
+               "the veiled totem is 256 by 256");
     Pack_ImageFree(&picture);
 }
 
@@ -56,9 +61,11 @@ int main(void)
     (void)mkdir("art_override/textures/ui", 0755);
     spoil("art_override/" BUILTIN_MARK_MODEL);
     spoil("art_override/" BUILTIN_MARK_PICTURE);
+    spoil("art_override/" BUILTIN_TOTEM_PICTURE);
     Test_Check(motech_vfs_add_layer(vfs, "mod", "art_override") == MOTECH_OK, "a layer over the program");
     Test_Check(Builtin_ModelLoad(vfs, BUILTIN_MARK_MODEL, &model) != MOTECH_OK &&
-                   Builtin_ImageLoad(vfs, BUILTIN_MARK_PICTURE, &picture) != MOTECH_OK,
+                   Builtin_ImageLoad(vfs, BUILTIN_MARK_PICTURE, &picture) != MOTECH_OK &&
+                   Builtin_ImageLoad(vfs, BUILTIN_TOTEM_PICTURE, &picture) != MOTECH_OK,
                "the files of a layer are read in place of the copies, even when they are bad");
     motech_vfs_destroy(vfs);
     return 0;

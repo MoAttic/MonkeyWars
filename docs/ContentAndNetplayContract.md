@@ -1,0 +1,110 @@
+# Content and netplay contract
+
+This page fixes what lies where in the user folder, which numbers name a build, and how two players find out whether they
+can share a match. The network play that will use it comes after 1.1. A server join and a recorded match use the same check.
+
+## The user folder
+
+Every platform uses the same folders.
+
+| Folder | Content |
+|---|---|
+| `games/ragewars/` | the game packs made from your ROM |
+| `roms/` | the inbox for ROMs, with refused files in `roms/rejected/` |
+| `mods/<id>/` | mods that replace files. `fs_game` names the active one |
+| `packs/<id>/<id>.rompack` or `.modpak` | additive packs, all mounted at start |
+| `overrides/ragewars/` | loose files of your own over the game packs |
+| `downloads/` | reserved for modpaks that a server sends. Nothing in it is mounted by itself |
+| `config/`, `saves/`, `cache/`, `logs/`, `crashes/` | settings, profiles, caches and reports |
+
+`packs/` is the only folder that is read for additive packs. An additive pack in `mods/` is refused with a line on stderr.
+
+## The numbers of a build
+
+| Name | Example | Meaning |
+|---|---|---|
+| `engine_version` | `1.1.0` | the version for the player. It is shown and never decides |
+| `net_protocol` | `1` | the network messages and the content header. Any change of either raises it by one |
+| `sim_abi` | 64 hex digits | the SHA-256 of the sources that decide a match |
+
+`code/qcommon/com_identity.h` declares them and `cmake/identity.cmake` lists the sources behind `sim_abi`. Builds of the same
+sources have the same `sim_abi` on every platform. Any edit of those sources changes it, also one that changes no rule.
+It says that two builds run the same code. It does not prove that they compute the same bits, so a match still compares its
+state while it runs.
+
+## The two digests of a pack
+
+Each mounted pack has two SHA-256 digests.
+
+- **Gameplay** covers levels, collision, navigation, hit boxes, models, weapons and rules. It must always match.
+- **Cosmetic** covers textures, images, fonts, sounds, music, interface data and the light and sky of a level, with the
+  extraction record of a pack, which names each of them. It must match only on a strict server.
+
+`Pack_PathCosmetic` in `code/assets/pack_manifest.c` lists the cosmetic files. Every other file counts as gameplay, so a new
+kind of file is checked until someone lists it there. Models count as gameplay because a changed model can show a player
+through a wall.
+
+A digest is the SHA-256 over the files of its part in the order of their paths. Each file adds its path, a NUL byte and the
+64 hex digits of its own SHA-256. The editions in `games/ragewars/` count as one pack, and so do the archives and the loose
+files of a mod. Where two of their layers hold the same path, only the file that wins counts.
+
+Pictures and sounds of your own in `overrides/` are fine on a normal server. A level, model or rules file there is a mismatch.
+
+## The content header
+
+`code/qcommon/com_content.h` holds the struct, its text and the comparison. The text is JSON:
+
+```json
+{
+  "schema": "monkeywars.content/1",
+  "engine_version": "1.1.0",
+  "net_protocol": 1,
+  "sim_abi": "<64 hex digits>",
+  "fs_game": "",
+  "strict": false,
+  "packs": [
+    {
+      "kind": "game",
+      "id": "ragewars",
+      "title": "ragewars",
+      "gameplay_sha256": "<64 hex digits>",
+      "cosmetic_sha256": "<64 hex digits>"
+    }
+  ]
+}
+```
+
+`kind` is `game`, `rompack`, `modpak`, `overrides` or `mod`. A header names one game, at most one mod and one `overrides`, and
+each additive pack once. The mod is the one in `fs_game`. A text with a missing, unknown or malformed member, or with another
+schema, is refused as a whole.
+
+`Pack_ContentManifest` builds the header of what is mounted. It reads every file, so it runs for a join, a recording or a
+diagnosis and never in a frame. The server names only the packs that the match uses, and `strict` is its choice.
+
+## The answers
+
+`Com_ContentCompare` takes the header of the match and the one of the player. It gives the first cause in this order, with
+a message that says what to do.
+
+| Answer | Cause |
+|---|---|
+| `PROTOCOL_MISMATCH` | another `net_protocol` or `sim_abi` |
+| `MISSING_ROMPACK` | the match needs a rompack that the player lacks |
+| `MISSING_MODPAK` | the match needs a modpak that the player lacks |
+| `CONTENT_MISMATCH` | another active mod, or a pack or override that differs |
+
+Packs that only the player has are no cause. An arena or character is always named `<pack>:<entry>`, never by its number,
+because the numbers depend on the packs that are mounted.
+
+## Downloads
+
+Only a modpak may travel. A rompack holds the files of a game cartridge, so no server may send one and no client may take
+one. The player is told to put an own ROM of that game in `roms/`. `Com_ContentMayTransfer` is this rule.
+
+A downloaded modpak goes to `downloads/` and only after the player agrees. It is mounted for the match that asked for it and
+never by itself. A download never writes to `games/`, `packs/` or `mods/`.
+
+## Looking at it
+
+The console command `content` prints the versions of the build and the first 16 digits of both digests of every mounted pack.
+Two players who compare these lines see at once which pack differs.

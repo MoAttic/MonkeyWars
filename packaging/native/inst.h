@@ -223,7 +223,7 @@ bool inst_safe_path(const char *path);
 int inst_user_dir(char *out, size_t capacity, const char *option, const char *resolved);
 /* Resolve the installation base and optionally create it without a user tree. */
 int inst_program_base(char *out, size_t capacity, const char *program, bool prepare);
-/* Creates the unified user tree: roms/, games/, overrides/, mods/, config/, saves/, cache/, logs/, crashes/. */
+/* Creates the unified user tree: roms/, games/, overrides/, mods/, packs/, downloads/, config/, saves/, cache/, logs/, crashes/. */
 int inst_user_prepare(const char *user);
 /* Creates the unified user tree plus games/<game_id>/, overrides/<game_id>/, saves/<game_id>/. */
 int inst_user_prepare_game(const char *user, const char *game_id);

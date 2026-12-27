@@ -37,4 +37,4 @@ Focused launcher check in a Linux build tree:
 ctest --test-dir build/linux-x86_64-release -R '^sys_test_android_game$'
 ```
 
-The game keeps its packs in `files/user/packs`. With none there it asks for a ROM on start.
+The game keeps the packs of your ROM in `files/user/games/ragewars`. With none there it asks for a ROM on start.

@@ -44,8 +44,9 @@ static void program_base(void) {
 }
 
 static void user_tree(void) {
-    static const char *const children[] = {"roms",  "games", "overrides", "mods",   "config",
-                                           "saves", "cache", "logs",      "crashes"};
+    static const char *const children[] = {"roms",      "games",  "overrides", "mods",  "packs",
+                                           "downloads", "config", "saves",     "cache", "logs",
+                                           "crashes"};
     const char *user = path_of("%s/missing/parents/user", work);
     CHECK(inst_user_prepare(user) == 0);
     CHECK(entries(user) == sizeof children / sizeof children[0]);

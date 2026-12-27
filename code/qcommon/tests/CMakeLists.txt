@@ -16,6 +16,8 @@ function(qc_test name)
     set_tests_properties(qc_test_${name} PROPERTIES TIMEOUT 10)
 endfunction()
 
+# The content header that a join and a recorded match compare.
+qc_test(content SOURCES "${qcommon}/com_content.c" "${qcommon}/com_json.c" LIBRARIES m)
 qc_test(json SOURCES "${qcommon}/com_json.c" LIBRARIES m)
 qc_test(matchspec SOURCES "${qcommon}/com_matchspec.c")
 qc_test(rng SOURCES "${qcommon}/com_rng.c")

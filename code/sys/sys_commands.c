@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "assets/pack_manifest.h"
 #include "qcommon/com_seat.h"
 #include "sys_cvars.h"
 #include "sys_frame.h"
@@ -130,6 +131,38 @@ static void dynamic_light_command(MoTechConsole *console, void *user, int argc, 
         say(console, "dynamic_light: the settings refused: %s", motech_status_name(status));
     else
         say(console, "dynamic light %s", dynamic ? "on" : "off");
+}
+
+/**
+ * The content command: prints the versions of this build and the digests of every mounted pack, which are what a server
+ * and a recorded match compare.
+ *
+ * @param console Console that ran it.
+ * @param user Unused.
+ * @param argc Argument count.
+ * @param argv Unused.
+ */
+static void content_command(MoTechConsole *console, void *user, int argc, const char *const *argv) {
+    (void)user;
+    (void)argv;
+    if (argc != 1) {
+        say(console, "usage: content");
+        return;
+    }
+    Com_ContentManifest content;
+    char why[LINE] = "";
+    if (Pack_ContentManifest(&content, why, sizeof why) != MOTECH_OK) {
+        say(console, "content: %s", why);
+        return;
+    }
+    say(console, "engine_version %s, net_protocol %u, sim_abi %.16s", content.engine_version,
+        (unsigned)content.net_protocol, content.sim_abi);
+    for (size_t i = 0; i < content.pack_count; ++i) {
+        const Com_ContentPack *pack = &content.packs[i];
+        say(console, "%s %s: gameplay %.16s, cosmetic %.16s", Com_ContentKindName(pack->kind), pack->id, pack->gameplay,
+            pack->cosmetic);
+    }
+    Com_ContentFree(&content);
 }
 
 /**
@@ -285,6 +318,7 @@ static const struct {
     {"view_prev", view_step_command, &view_back, "view_prev : follow the previous bot of a bot match"},
     {"view_slot", view_slot_command, nullptr, "view_slot <1-" COM_SEAT_MAX_TEXT "> : follow the bot of a player slot"},
     {"dynamic_light", dynamic_light_command, nullptr, "dynamic_light : switch between the original light and all dynamic light"},
+    {"content", content_command, nullptr, "content : the versions of this build and the digests of the mounted packs"},
     {"cheat", cheat_command, nullptr, "cheat <list|on|off|toggle|unlock> [n|all] : the cartridge cheats"},
 };
 #define OWN_COMMANDS (sizeof own_commands / sizeof own_commands[0])

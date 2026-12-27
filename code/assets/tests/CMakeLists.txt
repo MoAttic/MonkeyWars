@@ -45,6 +45,11 @@ assets_test(assets_test_pack_additive test_pack_additive.c ../pack_additive.c ..
 target_include_directories(assets_test_pack_additive PRIVATE "${PROJECT_SOURCE_DIR}")
 target_link_libraries(assets_test_pack_additive PRIVATE rage_pk3 rage_install motech_pack)
 
+# The content header of a mounted user folder. The test stands in for the identity that the build writes.
+assets_test(assets_test_pack_manifest test_pack_manifest.c ../pack_manifest.c ../../qcommon/com_content.c ${assets_mount})
+target_include_directories(assets_test_pack_manifest PRIVATE "${PROJECT_SOURCE_DIR}")
+target_link_libraries(assets_test_pack_manifest PRIVATE rage_pk3 rage_sha256 rage_install motech_pack Threads::Threads m)
+
 # The arena and scene readers of a pack.
 foreach(unit arena scene)
     assets_test(assets_test_pack_${unit} test_pack_${unit}.c ../pack_arena.c ../pack_scene.c ../pack_model.c

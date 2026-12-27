@@ -114,7 +114,7 @@ int inst_program_base(char *out, size_t capacity, const char *program, bool prep
 
 int inst_user_prepare(const char *user) {
     static const char *const children[] = {
-        "roms", "games", "overrides", "mods", "config", "saves", "cache", "logs", "crashes",
+        "roms", "games", "overrides", "mods", "packs", "downloads", "config", "saves", "cache", "logs", "crashes",
     };
     if (make_dirs(user))
         return -1;

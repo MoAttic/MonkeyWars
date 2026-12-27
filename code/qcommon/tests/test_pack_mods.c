@@ -147,7 +147,7 @@ static void additive_packs(void) {
                                   {"yard", NULL, MOTECH_FS_DIR}};
     folders = mods;
     folder_count = 3;
-    Test_Check(Mods_Open("u", "", save) == MOTECH_OK && Mods_Count() == 2, "an additive pack is no mod");
+    Test_Check(Mods_Open("u", "", save) == MOTECH_OK && Mods_Count() == 2, "a folder of mods/ with an additive pack is left out");
     Test_Check(Mods_Follow("fixture") == MOTECH_ERR_NOT_FOUND && Mods_Follow("yard") == MOTECH_ERR_NOT_FOUND,
                "and cannot be chosen");
 }

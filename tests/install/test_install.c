@@ -627,8 +627,7 @@ static void legacy_media(const InstGame *game, const InstRom *rom, const InstPac
     snprintf(user, sizeof user, "%s", path(work, "old-profile"));
     snprintf(base, sizeof base, "%s", path(work, "new-base"));
     snprintf(old, sizeof old, "%s", path(user, "packs/us-rev1"));
-    Test_Check(!inst_user_prepare(user) && !mkdir(path(user, "packs"), 0755) && !mkdir(old, 0755),
-               "legacy profile");
+    Test_Check(!inst_user_prepare(user) && !mkdir(old, 0755), "legacy profile");
     spit(path(user, "packs/ROMS"), "us-rev1\n");
     size_t bytes;
     uint8_t *input = slurp(path(stage, "pack.json"), &bytes);
@@ -1278,7 +1277,6 @@ static void layout_record(void) {
     Test_Check(!inst_layout_read(&inst_game, user, ids, INST_LAYOUT_LIMIT, &count) && count == 0,
                "a folder with no record reads as an empty install");
     Test_Check(!inst_layout_exists(user), "an empty folder holds no install");
-    Test_Check(!mkdir(path(user, "packs"), 0755), "pack storage");
     Test_Check(!inst_layout_exists(user), "an empty packs folder holds no install");
     spit(path(user, "packs/ROMS"), "de\nus\n");
     Test_Check(!inst_layout_read(&inst_game, user, ids, INST_LAYOUT_LIMIT, &count) && count == 2 &&
@@ -2303,9 +2301,11 @@ static void shimmy_adapter(void) {
                                         desc.preserved_user_path_count) &&
                    shimmy_path_is_preserved("config/config.cfg", desc.preserved_user_paths,
                                             desc.preserved_user_path_count) &&
-                   !shimmy_path_is_preserved("packs/ROMS", desc.preserved_user_paths,
+                   shimmy_path_is_preserved("packs/yard/yard.modpak", desc.preserved_user_paths,
+                                            desc.preserved_user_path_count) &&
+                   !shimmy_path_is_preserved("downloads/yard/yard.modpak", desc.preserved_user_paths,
                                              desc.preserved_user_path_count),
-               "saves and config are preserved, packs are not");
+               "saves, config and the player's packs are preserved, downloads are not");
 
     static const struct {
         const char *installed, *target;

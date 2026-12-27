@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The malformed calls and console lines sys/sys_commands.h refuses. */
 #include "motech/status.h"
+#include "qcommon/com_identity.h"
 #include "sys/sys_commands.h"
 #include "sys/sys_options.h"
 #include "test_check.h"
@@ -57,6 +58,12 @@ int main(void) {
     Test_Check(!unlocked && !strcmp(last, "usage: cheat unlock"), "unlock takes no argument");
     (void)motech_console_exec(console, "cheat list 2");
     Test_Check(!strcmp(last, "usage: cheat list"), "list takes no argument");
+
+    (void)motech_console_exec(console, "content");
+    Test_Check(!strcmp(last, "content: no packs are mounted"), "content asks the mount");
+    Test_Check(strlen(com_sim_abi) == 64 && strspn(com_sim_abi, "0123456789abcdef") == 64, "the build has a sim_abi");
+    int major = 0, minor = 0, patch = 0;
+    Test_Check(sscanf(com_engine_version, "%d.%d.%d", &major, &minor, &patch) == 3, "and a version of three numbers");
 
     char error[128] = "";
     const char *words[] = {"1", "1", "1", "1", "1"};

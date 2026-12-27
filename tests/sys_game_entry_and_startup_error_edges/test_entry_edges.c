@@ -462,7 +462,8 @@ static int import_step(void *context) {
 static void expect_user(SysOptions options, const char *base, const char *want, const char *what) {
     char user[INST_PATH] = "";
     Test_Check(!resolve_user(&options, base, user, sizeof user) && !strcmp(user, want), what);
-    static const char *const children[] = {"cache", "logs", "saves", "config", "roms", "mods", "overrides"};
+    static const char *const children[] = {"cache", "logs",  "saves",     "config",   "roms",
+                                           "mods",  "packs", "downloads", "overrides"};
     for (size_t i = 0; i < sizeof children / sizeof children[0]; ++i)
         Test_Check(edge_exists(user, children[i]), children[i]);
 }

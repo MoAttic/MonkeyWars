@@ -241,7 +241,8 @@ static void test_layered_vfs_and_hotswap(const char *root) {
 
     /* Verify every standard user directory was created. */
     const char *dirs[] = {"roms", "games", "games/ragewars", "overrides", "overrides/ragewars",
-                          "mods", "config", "saves", "saves/ragewars", "cache", "logs", "crashes"};
+                          "mods", "packs", "downloads", "config", "saves", "saves/ragewars", "cache", "logs",
+                          "crashes"};
     for (size_t i = 0; i < sizeof dirs / sizeof dirs[0]; ++i) {
         char d[1024];
         struct stat st;

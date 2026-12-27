@@ -2,12 +2,15 @@
 /* The engine commands over a MoTech console and fake game calls: quit, the view commands, cheat, badge, medal, icon, unlock
  * and the match commands register through motech_console_register, answer on the console and leave nothing behind when
  * removed. */
+#include "assets/pack_manifest.h"
 #include "motech/engine.h"
 #include "qcommon/com_award.h"
+#include "qcommon/com_format.h"
 #include "sys/sys_commands.h"
 #include "test_check.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 static int quits;
@@ -15,6 +18,29 @@ static int quits;
 /** The quit seam the commands call: the real one is in the frame loop. */
 void Sys_FrameRequestQuit(void) {
     ++quits;
+}
+
+static bool mounted;
+
+/**
+ * Fake of the header of the mounted packs: one game, or nothing.
+ *
+ * @param out Receives the header.
+ * @param why Receives the reason of a failure.
+ * @param capacity Size of why.
+ * @return MOTECH_OK or MOTECH_ERR_NOT_FOUND.
+ */
+int Pack_ContentManifest(Com_ContentManifest *out, char *why, size_t capacity) {
+    *out = (Com_ContentManifest){.engine_version = "1.1.0", .net_protocol = 7, .sim_abi = "0123456789abcdef0000"};
+    if (!mounted) {
+        Test_Check(Com_Format(why, capacity, "no packs are mounted"), "the reason fits");
+        return MOTECH_ERR_NOT_FOUND;
+    }
+    out->packs = calloc(1, sizeof *out->packs);
+    Test_Check(out->packs != nullptr, "memory for the pack");
+    out->packs[0] = (Com_ContentPack){COM_CONTENT_MODPAK, "yard", "Yard", "aaaaaaaaaaaaaaaa1111", "bbbbbbbbbbbbbbbb2222"};
+    out->pack_count = 1;
+    return MOTECH_OK;
 }
 
 enum { CHEATS = 5 };
@@ -341,14 +367,22 @@ int main(void) {
                    !(motech_cvar_find(cvars, SYS_CVAR_BOSS)->flags & MOTECH_CVAR_ARCHIVE),
                "they are never archived");
     Test_Check(Sys_CommandsRegister(engine, &hooks) == MOTECH_OK, "the commands register");
-    Test_Check(motech_console_command_count(console) == builtin + 1 + 3 + 1 + 1 + 16 + 4,
-               "quit, 3 view, light, cheat, 16 match and 4 award commands");
+    Test_Check(motech_console_command_count(console) == builtin + 1 + 3 + 1 + 1 + 1 + 16 + 4,
+               "quit, 3 view, light, content, cheat, 16 match and 4 award commands");
     Test_Check(Sys_CommandsRegister(engine, &hooks) == MOTECH_ERR_CONTRACT, "a second registration is refused");
 
     (void)motech_console_exec(console, "quit");
     Test_Check(quits == 1, "quit asks the frame loop to end");
     (void)motech_console_exec(console, "quit now");
     Test_Check(quits == 1 && strstr(last, "usage"), "quit takes no argument");
+
+    (void)motech_console_exec(console, "content");
+    Test_Check(!strcmp(last, "content: no packs are mounted"), "content without packs says so");
+    mounted = true;
+    (void)motech_console_exec(console, "content");
+    Test_Check(!strcmp(last, "modpak yard: gameplay aaaaaaaaaaaaaaaa, cosmetic bbbbbbbbbbbbbbbb"), "content names each pack");
+    (void)motech_console_exec(console, "content all");
+    Test_Check(!strcmp(last, "usage: content"), "content takes no argument");
 
     (void)motech_console_exec(console, "cheat on 0");
     Test_Check(cheat_state[0] && !strcmp(last, "cheat 0: on"), "an open cheat turns on");

@@ -81,12 +81,14 @@ endfunction()
 #   rw_fighter   code/fighter, the pose and the ragdoll of pack characters
 #   rw_trials    code/trials, the maps of the Trials and the run through one
 #   rw_modes     code/modes, the game modes that play through the match of MoTech
+include("${CMAKE_CURRENT_LIST_DIR}/identity.cmake")
 function(rage_define_slices sdl_target)
     set(qcommon_assets "code/qcommon/(pack_mods|com_fs|com_file|com_json)")
     rage_slice_library(rw_sys
         GLOB code/sys/*.c code/qcommon/*.c code/debug/*.c
         EXCLUDE "code/sys/sys_(video|gpu|input|audio)[^/]*$" "code/sys/sys_(game_entry|profiler)\\.c$" "${qcommon_assets}"
         LINK ${sdl_target} shimmy motech_netudp Threads::Threads)
+    rage_identity(rw_sys)
     rage_slice_library(rw_assets
         GLOB code/assets/*.c code/qcommon/pack_mods*.c code/qcommon/com_fs*.c code/qcommon/com_file.c
             code/qcommon/com_json*.c

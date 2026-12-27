@@ -100,9 +100,9 @@ static void patchy_pack(const char *user)
         "{\"id\":\"next\",\"title\":\"Next\",\"needs\":{\"of\":\"wins\",\"count\":2,\"after\":\"first\"},"
         "\"opens\":[{\"list\":\"arenas\",\"id\":\"dock\"},{\"list\":\"arenas\",\"id\":\"pit\"}]}]}";
     char path[1024], error[160] = "";
-    Test_Check(snprintf(path, sizeof path, "%s/mods/zest", user) > 0 &&
+    Test_Check(snprintf(path, sizeof path, "%s/packs/zest", user) > 0 &&
                    motech_fs_mkdirs(motech_fs_host(), path) == MOTECH_OK &&
-                   snprintf(path, sizeof path, "%s/mods/zest/zest.rompack", user) > 0,
+                   snprintf(path, sizeof path, "%s/packs/zest/zest.rompack", user) > 0,
                "the folder of the patchy pack");
     InstZipWriter *zip = inst_zip_writer_create(path, error, sizeof error);
     Test_Check(zip != nullptr, error);
@@ -165,9 +165,9 @@ static void tuned_pack(const char *user, const char *id, const char *music, bool
 {
     char path[1024], error[160] = "", name[128];
     static char json[4096];
-    put(path, sizeof path, "%s/mods/%s", user, id);
+    put(path, sizeof path, "%s/packs/%s", user, id);
     Test_Check(motech_fs_mkdirs(motech_fs_host(), path) == MOTECH_OK, path);
-    put(path, sizeof path, "%s/mods/%s/%s.modpak", user, id, id);
+    put(path, sizeof path, "%s/packs/%s/%s.modpak", user, id, id);
     InstZipWriter *zip = inst_zip_writer_create(path, error, sizeof error);
     Test_Check(zip != nullptr, error);
     put(json, sizeof json,
@@ -217,7 +217,7 @@ static void check_music(void)
                    bad[i].music);
     }
     const Pack_Additive *good = Pack_AdditiveAt(BAD);
-    Test_Check(good && good->arena_count == 2 && good->track_count == 2, "good music stays");
+    Test_Check(good && good->arena_count == 2 && good->track_count == 2 && !good->rompack, "good music stays");
     const Pack_Track *tracks = good->tracks;
     Test_Check(!strcmp(tracks[0].arena, "yard") && !strcmp(tracks[0].path, "music/good/b.mid") && tracks[0].gain == 0.25f &&
                    tracks[0].fade_ms == 1500 && !strcmp(tracks[1].path, "music/good/a.mid") && tracks[1].gain == 1.0f &&
@@ -265,22 +265,24 @@ int main(void)
     unlock_question();
     Test_Check(mkdtemp(root) != nullptr, "work folder");
     pack(root, "base.pk3", "edition", 0, "textures/clash/0000.png");
-    pack(root, "mods/fixture/fixture.rompack", "fixture", 1, nullptr);
-    pack(root, "mods/second/second.rompack", "second", 2, nullptr);
-    pack(root, "mods/wide/wide.rompack", "wide", 33, nullptr); /* more arenas than any fixed table held */
-    pack(root, "mods/clash/clash.rompack", "clash", 1, "textures/clash/0000.png");
-    pack(root, "mods/stray/stray.rompack", "stray", 1, "textures/fixture/0000.png");
-    pack(root, "mods/loose/loose.rompack", "loose", 1, nullptr);
-    pack(root, "mods/loose/note.pk3", "note", 0, nullptr);
-    pack(root, "mods/two/two.rompack", "two", 1, nullptr);
-    pack(root, "mods/two/two.modpak", "two", 1, nullptr);
-    pack(root, "mods/named/named.rompack", "other", 1, nullptr);
-    pack(root, "mods/disc/disc.modpak", "disc", 1, nullptr); /* its pack.json calls it a rompack */
-    pack(root, "mods/picky/picky.rompack", "picky", 1, nullptr);
-    pack(root, "mods/plain/plain.pk3", "plain", 0, nullptr); /* an override mod */
+    pack(root, "packs/fixture/fixture.rompack", "fixture", 1, nullptr);
+    pack(root, "packs/second/second.rompack", "second", 2, nullptr);
+    pack(root, "packs/wide/wide.rompack", "wide", 33, nullptr); /* more arenas than any fixed table held */
+    pack(root, "packs/clash/clash.rompack", "clash", 1, "textures/clash/0000.png");
+    pack(root, "packs/stray/stray.rompack", "stray", 1, "textures/fixture/0000.png");
+    pack(root, "packs/loose/loose.rompack", "loose", 1, nullptr);
+    pack(root, "packs/loose/note.pk3", "note", 0, nullptr);
+    pack(root, "packs/two/two.rompack", "two", 1, nullptr);
+    pack(root, "packs/two/two.modpak", "two", 1, nullptr);
+    pack(root, "packs/named/named.rompack", "other", 1, nullptr);
+    pack(root, "packs/disc/disc.modpak", "disc", 1, nullptr); /* its pack.json calls it a rompack */
+    pack(root, "packs/picky/picky.rompack", "picky", 1, nullptr);
+    pack(root, "packs/plain/plain.pk3", "plain", 0, nullptr); /* a folder without an additive archive */
+    pack(root, "mods/hidden/hidden.rompack", "hidden", 1, nullptr); /* packs/ is the one folder that is read */
+    pack(root, "downloads/sent/sent.modpak", "sent", 1, nullptr);
     patchy_pack(root);
     schema = "motech.pack/1"; /* the version before is refused, never read as it was */
-    pack(root, "mods/old/old.rompack", "old", 1, nullptr);
+    pack(root, "packs/old/old.rompack", "old", 1, nullptr);
     schema = "motech.pack/2";
 
     char path[1024], error[160] = "";
@@ -296,6 +298,8 @@ int main(void)
                    !strcmp(Pack_AdditiveAt(1)->id, "second") && !strcmp(Pack_AdditiveAt(2)->id, "wide") &&
                    !Pack_AdditiveAt(4),
                "only the good packs, by id");
+    for (size_t i = 0; i < Pack_AdditiveCount(); ++i)
+        Test_Check(Pack_AdditiveAt(i)->rompack, "a rompack says that it is one");
     Test_Check(taken_at_check == 1, "a check sees the packs taken before");
     Test_Check(Pack_AdditiveArchive(0) && !Pack_AdditiveArchive(4), "archives");
     const Pack_Additive *fixture = Pack_AdditiveAt(0);

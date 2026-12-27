@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The additive packs: <user>/mods/<pack>/<pack>.rompack or <pack>.modpak, a stored ZIP that adds arenas,
+ * @module The additive packs: <user>/packs/<pack>/<pack>.rompack or <pack>.modpak, a stored ZIP that adds arenas,
  * characters and files beside the game. A pack whose archive, paths or documents are wrong is refused as a whole, with
  * its name, the file and the reason on stderr. One entry that does not fit is hidden alone, with its reason there too.
  */
@@ -16,6 +16,9 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
+
+/** The folder of the additive packs in the user folder. No other folder is searched for them. */
+#define PACK_ADDITIVE_DIR "packs"
 
 /* Pack arenas take level numbers from PACK_LEVEL_FIRST on, without gaps, so the first number with no arena ends them.
  * PACK_LEVEL_LAST is the last one the world data can hold: it writes a level number in 16 signed bits. */
@@ -95,6 +98,7 @@ typedef struct Pack_Hidden {
 /** One accepted pack. */
 typedef struct Pack_Additive {
     char id[PACK_ID_BYTES], title[72];
+    bool rompack; /* made from a cartridge of the player, so no server may send it. false for a modpak */
     const Pack_Arena *arenas;
     size_t arena_count;
     const Pack_Track *tracks; /* of all arenas, those of one arena in the order of pack.json */
@@ -169,7 +173,7 @@ const char *Pack_ArenaName(int level); /* null for none */
 typedef struct Pack_Pk3 Pack_Pk3;
 
 /**
- * Tells whether a mod folder is an additive pack.
+ * Tells whether a folder holds an additive pack.
  * @param directory The folder.
  * @param id Its name.
  * @return true when it holds <id>.rompack or <id>.modpak.
@@ -177,7 +181,7 @@ typedef struct Pack_Pk3 Pack_Pk3;
 bool Pack_AdditiveFolder(const char *directory, const char *id);
 
 /**
- * Reads every additive pack below <user>/mods in order of id. A bad pack is reported on stderr and left out.
+ * Reads every additive pack below <user>/packs in order of id. A bad pack is reported on stderr and left out.
  * @param user_dir The user directory.
  * @param editions The game edition archives, whose paths no pack may hold.
  * @param edition_count Their count.

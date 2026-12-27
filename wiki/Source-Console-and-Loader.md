@@ -65,9 +65,12 @@ game registers its own commands and settings on them.
   1. loose files in the active mod folder under `mods/`
   2. `.pk3` archives in that folder, later names override earlier ones
   3. loose files in `overrides/ragewars/`
-  4. the game packs in `games/ragewars/`
+  4. the additive packs in `packs/`
+  5. the game packs in `games/ragewars/`
 - `fs_game` names the active mod. Empty means the base game.
 - `code/qcommon/pack_mods.h` lists the installed mods.
+- `content` prints the versions of the build and the digests of the mounted
+  packs. `docs/ContentAndNetplayContract.md` says what they decide.
 - Mod formats are documented in `docs/Modding.md`.
 - Resource cache entry point: `Cache_RequestResource` in
   `code/game/include/SCENE/CACHE_REQUESTRESOURCE.H`.

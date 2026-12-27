@@ -99,13 +99,14 @@ static void mounts(const char *user)
 }
 
 /**
- * Checks that an additive pack is mounted over the editions, stays through a reload and is no mod.
+ * Checks that an additive pack is mounted over the editions from packs/ and stays through a reload, and that one in mods/
+ * is neither a pack nor a mod.
  * @param user The user directory.
  */
 static void additive(const char *user)
 {
     char dir[4096], path[4200], error[256] = "";
-    (void)snprintf(dir, sizeof dir, "%s/mods/fixture", user);
+    (void)snprintf(dir, sizeof dir, "%s/packs/fixture", user);
     Test_Check(motech_fs_mkdirs(motech_fs_host(), dir) == MOTECH_OK, "pack dir");
     (void)snprintf(path, sizeof path, "%s/fixture.rompack", dir);
     InstZipWriter *w = inst_zip_writer_create(path, error, sizeof error);
@@ -117,10 +118,12 @@ static void additive(const char *user)
 
     MoTechVfs *vfs = motech_vfs_create();
     Test_Check(vfs != NULL, "vfs");
-    Test_Check(Pack_Mount(vfs, user, "fixture") == MOTECH_ERR_INVALID, "a pack cannot be chosen as the mod");
+    Test_Check(Pack_Mount(vfs, user, "fixture") == MOTECH_ERR_NOT_FOUND, "a pack is no mod");
+    put(user, "mods/stray/stray.rompack", "never read", 10);
+    Test_Check(Pack_Mount(vfs, user, "stray") == MOTECH_ERR_INVALID, "a pack in mods/ is refused");
     Test_Check(Pack_Mount(vfs, user, NULL) == MOTECH_OK && Pack_AdditiveCount() == 1, "the pack is read");
     Test_Check(motech_vfs_exists(vfs, "data/fixture/pack.json"), "and mounted");
-    put(user, "mods/late/late.rompack", "not read", 8);
+    put(user, "packs/late/late.rompack", "not read", 8);
     Test_Check(Pack_Reload(vfs, user, "ragewars", "over") == MOTECH_OK && Pack_AdditiveCount() == 1 &&
                    motech_vfs_exists(vfs, "data/fixture/pack.json"),
                "a reload keeps the pack of the start and takes no new one");

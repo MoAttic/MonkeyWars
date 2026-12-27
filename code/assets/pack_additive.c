@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /*
- * The catalog of the additive packs. Every pack below <user>/mods is read once, judged by its paths, its
+ * The catalog of the additive packs. Every pack below <user>/packs is read once, judged by its paths, its
  * data/<pack>/pack.json and motech_catalog_merge, then by the check that the game set. An entry that does not fit is hidden
  * and the rest of its pack is taken.
  */
@@ -764,7 +764,7 @@ static int load(const char *directory, const char *id, const Pack_Pk3 *const *ed
     char path[PATH_BYTES];
     const char *kind = nullptr;
     const int archives = find_archive(directory, id, path, &kind);
-    if (!archives) return MOTECH_OK;
+    if (!archives) return refuse(why, capacity, "%s: holds no %s.rompack and no %s.modpak", directory, id, id);
     if (archives > 1) return refuse(why, capacity, "%s: holds both a rompack and a modpak", directory);
     if (!motech_pack_name_valid(id) || id[0] == '_' || id[0] == '-')
         return refuse(why, capacity, "%s: the folder name is not a pack id", path);
@@ -779,6 +779,7 @@ static int load(const char *directory, const char *id, const Pack_Pk3 *const *ed
         return MOTECH_ERR_NOMEM;
     }
     memcpy(pack->info.id, id, strlen(id) + 1);
+    pack->info.rompack = !strcmp(kind, "rompack");
     char error[WHY_BYTES] = "";
     pack->pk3 = Pack_Pk3Open(path, error, sizeof error);
     status = pack->pk3 ? check_paths(pack, why, capacity) : refuse(why, capacity, "%s: %s", path, error);
@@ -831,15 +832,15 @@ int Pack_AdditiveOpen(const char *user_dir, const Pack_Pk3 *const *editions, siz
 {
     if (!user_dir || !*user_dir || (edition_count && !editions)) return MOTECH_ERR_INVALID;
     if (opened) return MOTECH_ERR_EXISTS;
-    char mods[PATH_BYTES];
-    if (snprintf(mods, sizeof mods, "%s/" MOTECH_PACK_MODS_DIR, user_dir) >= PATH_BYTES) return MOTECH_ERR_INVALID;
+    char folder[PATH_BYTES];
+    if (snprintf(folder, sizeof folder, "%s/" PACK_ADDITIVE_DIR, user_dir) >= PATH_BYTES) return MOTECH_ERR_INVALID;
     opened = true;
     char **names = nullptr;
     size_t count = 0;
-    int status = sorted_names(mods, &names, &count);
+    int status = sorted_names(folder, &names, &count);
     for (size_t i = 0; status == MOTECH_OK && i < count; ++i) {
         char directory[PATH_BYTES], why[WHY_BYTES] = "";
-        status = snprintf(directory, sizeof directory, "%s/%s", mods, names[i]) < PATH_BYTES
+        status = snprintf(directory, sizeof directory, "%s/%s", folder, names[i]) < PATH_BYTES
                      ? load(directory, names[i], editions, edition_count, why, sizeof why)
                      : refuse(why, sizeof why, "%s: the folder path is too long", names[i]);
         if (status != MOTECH_OK && status != MOTECH_ERR_NOMEM) {

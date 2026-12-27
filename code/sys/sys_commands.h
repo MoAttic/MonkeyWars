@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The console commands the engine owns: quit, the view commands, the match commands, the award commands and the
- * cheat command.
+ * @module The console commands the engine owns: quit, the view commands, the content command, the match
+ * commands, the award commands and the cheat command.
  * Every command registers through motech_console_register on the console of the engine.
  */
 #ifndef SYS_COMMANDS_H
@@ -70,7 +70,7 @@ typedef struct SysCommandHooks {
 [[nodiscard]] int Sys_CommandCvarsRegister(MoTechCvarRegistry *registry);
 
 /**
- * Registers quit, view_next, view_prev, view_slot, dynamic_light, map, mode, players, bots, weapons, views, skill, timelimit, fraglimit,
+ * Registers quit, view_next, view_prev, view_slot, dynamic_light, content, map, mode, players, bots, weapons, views, skill, timelimit, fraglimit,
  * taglimit, characters, demo,
  * trial, boss, matchspec, endmatch, badge, medal, icon, unlock and cheat on the console of the engine, and watches
  * g_trial and g_boss. A name already taken or a cvar not registered refuses the call.

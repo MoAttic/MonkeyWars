@@ -52,7 +52,7 @@ const uint8_t *inst_shimmy_icon_png(size_t *size) {
 }
 
 const char *const inst_shimmy_preserved[] = {
-    "roms", "games", "overrides", "mods", "config", "saves", "logs",
+    "roms", "games", "overrides", "mods", "packs", "config", "saves", "logs",
 };
 const size_t inst_shimmy_preserved_count =
     sizeof inst_shimmy_preserved / sizeof inst_shimmy_preserved[0];

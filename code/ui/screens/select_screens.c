@@ -902,9 +902,11 @@ static MwuiNode build_controls(const UI_SelectState *state, SelectWindow window)
     static PageNodes page;
     static MwuiStep strap;
     page.count = 0;
+    /* The first column from the left that holds a character, so the strap always leads back to the portraits. */
     int inward = 0;
-    for (int i = 0; i < SELECT_RING_ROWS && inward == 0; i++) {
-        const int cell = cell_at(state, (Square){SelectRing_Column(window, window.first), k_strap_rows[i]});
+    for (int i = 0; i < window.shown * SELECT_RING_ROWS && inward == 0; i++) {
+        const int column = SelectRing_Column(window, window.first + i / SELECT_RING_ROWS);
+        const int cell = cell_at(state, (Square){column, k_strap_rows[i % SELECT_RING_ROWS]});
         inward = cell >= 0 ? cell_id(cell) : 0;
     }
     strap = (MwuiStep){.right = inward, .up = inward};

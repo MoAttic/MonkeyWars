@@ -271,7 +271,8 @@ bool UI_SceneTrack(int id, float *x0, float *x1);
 
 /**
  * One node of a solved scene that carries an id.
- * @behavior Names the id, the kind, whether focus can reach it and its rectangle as fractions of the window.
+ * @behavior Names the id, the kind, whether focus can reach it, its rectangle as fractions of the window and whether it is a
+ * button that takes wheels.
  * @invariant Only nodes with an id above zero are listed.
  */
 typedef struct UI_SceneRow {
@@ -279,6 +280,7 @@ typedef struct UI_SceneRow {
     MwuiKind kind;
     bool focusable;
     float x0, y0, x1, y1;
+    bool wheels;
 } UI_SceneRow;
 
 /**

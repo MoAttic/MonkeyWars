@@ -934,7 +934,8 @@ int UI_SceneRows(int layer, UI_SceneRow *out, int capacity)
                                             boxes[i].rect.x0 / g_target_w,
                                             boxes[i].rect.y0 / g_target_h,
                                             boxes[i].rect.x1 / g_target_w,
-                                            boxes[i].rect.y1 / g_target_h};
+                                            boxes[i].rect.y1 / g_target_h,
+                                            boxes[i].node->wheels != 0};
             }
         }
     }

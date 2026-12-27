@@ -273,7 +273,8 @@ static int to_scene(const Window *window, const MoTechPointerEvent *event, MwuiA
 }
 
 /**
- * Proves a button row takes hover, a press that does nothing yet, and a release that activates it once.
+ * Proves a button row takes hover, a press that does nothing yet, and a release that activates it once. A wheel over it
+ * turns a row that takes wheels and nothing else.
  * @param owner the screen owner
  * @param layer the layer of the screen
  * @param row the row
@@ -295,7 +296,13 @@ static void check_button(int owner, int layer, const UI_SceneRow *row, const Win
     check(to_game(window, &again) == MOTECH_ERR_EXISTS && g_calls == 0, "serial %llu of row %d is consumed once",
           (unsigned long long)e.serial, row->id);
     e = event_at(window, MOTECH_POINTER_WHEEL, fx, fy, 1);
-    check(to_game(window, &e) == MOTECH_OK && g_calls == 0, "a wheel over button row %d of screen %d turns nothing", row->id, owner);
+    if (row->wheels) {
+        check(to_game(window, &e) == MOTECH_OK && g_calls == 1 && g_kind == (int)MWUI_ACT_ADJUST && g_id == row->id && g_delta == 1,
+              "a wheel over button row %d of screen %d turns it", row->id, owner);
+    } else {
+        check(to_game(window, &e) == MOTECH_OK && g_calls == 0, "a wheel over button row %d of screen %d turns nothing", row->id,
+              owner);
+    }
 }
 
 /**

@@ -5,6 +5,8 @@
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/RENDERCOUNTERS.H"
 typedef struct Shared_Game Shared_Game;
+/* The values of bloodMode. */
+typedef enum BloodMode { BLOOD_NONE, BLOOD_RED, BLOOD_GREEN } BloodMode;
 struct Shared_Game {
     u32 flags;
     s32 unlockedLevels; /* one bit per level, tested with levelBit() */
@@ -17,7 +19,7 @@ struct Shared_Game {
     u8 hudFade;
     u8 stereo;
     u8 volume[3]; /* the three audio option bytes */
-    u8 bloodMode;
+    u8 bloodMode; /* a BloodMode */
     u8 debugMode;
     u8 local;
     u8 mode1E;

@@ -245,9 +245,10 @@ const OptRow *Options_RowFind(const char *cvar) {
     return strcmp(cvar, "g_bloodColor") == 0 ? &blood : nullptr;
 }
 
+static int s_row_index;
 int Options_RowIndex(const OptRow *row) {
     (void)row;
-    return 0;
+    return s_row_index;
 }
 
 float Options_RowLevel(const OptRow *row) {
@@ -454,13 +455,19 @@ static void rows_reach_the_match(void) {
     const OptRow bare = {0};
     g_gameSettings.bloodMode = 1;
     Test_Check(G_OptionRowMirror(&bare) == MOTECH_OK && g_gameSettings.bloodMode == 1, "a row with no cvar is left alone");
-    Test_Check(G_OptionRowMirror(&blood) == MOTECH_OK && g_gameSettings.bloodMode == 0, "the match takes the blood color");
+    static const u8 modes[] = {BLOOD_RED, BLOOD_GREEN, BLOOD_NONE};
+    for (s_row_index = 0; s_row_index < 3; s_row_index++) {
+        Test_Check(G_OptionRowMirror(&blood) == MOTECH_OK && g_gameSettings.bloodMode == modes[s_row_index],
+                   "the match takes the blood color of the label");
+    }
+    Test_Check(G_OptionRowMirror(&blood) == MOTECH_ERR_INVALID && g_gameSettings.bloodMode == BLOOD_NONE, "no such label");
+    s_row_index = 0;
 
     /* A preset lets the match follow every setting it wrote, and a setting with no row changes nothing. */
     static const OptPresetValue values[] = {{"no_row", "1"}, {"g_bloodColor", "0"}, {nullptr, nullptr}};
     const OptRow preset = {.kind = OPT_ROW_PRESET, .preset = values};
-    g_gameSettings.bloodMode = 2;
-    Test_Check(G_OptionRowMirror(&preset) == MOTECH_OK && g_gameSettings.bloodMode == 0, "the match follows a preset");
+    g_gameSettings.bloodMode = BLOOD_GREEN;
+    Test_Check(G_OptionRowMirror(&preset) == MOTECH_OK && g_gameSettings.bloodMode == BLOOD_RED, "the match follows a preset");
 }
 
 /** A Quickmatch skip shuffles, releases the level, closes the pause screens and starts, with no

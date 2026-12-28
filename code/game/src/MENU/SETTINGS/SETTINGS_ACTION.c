@@ -45,11 +45,12 @@ static int s_match_rank;
  */
 static int row_mirror(const OptRow *row) {
     if (strcmp(row->cvar, "g_bloodColor") == 0) {
+        static const u8 modes[] = {BLOOD_RED, BLOOD_GREEN, BLOOD_NONE}; /* in the order of the labels of the row */
         const int index = Options_RowIndex(row);
-        if (index < 0) {
+        if (index < 0 || (size_t)index >= sizeof modes) {
             return MOTECH_ERR_INVALID;
         }
-        g_gameSettings.bloodMode = (u8)index;
+        g_gameSettings.bloodMode = modes[index];
     } else if (strcmp(row->cvar, "r_brightness") == 0) {
         g_gameSettings.lightingGamma = (u32)(Options_RowLevel(row) * 255.0f + 0.5f);
     }

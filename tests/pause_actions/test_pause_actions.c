@@ -131,8 +131,11 @@ int G_PauseNoticeKind(void) {
     return s_notice_kind;
 }
 
+static int s_seated_player;
+
 int Menu_TrialLoadout(int player, int *weapons_out, int max_weapons) {
-    Test_Check(player == 0 && max_weapons == CONSOLE_FRAME_BADGES, "the notice reads the loadout of the seated player");
+    Test_Check(player == s_seated_player && max_weapons == CONSOLE_FRAME_BADGES,
+               "the notice reads the loadout of the seated player");
     weapons_out[0] = BADGE;
     return 1;
 }
@@ -559,6 +562,14 @@ static void the_trial_notice_holds_the_loadout(void) {
     Test_Check(view.badges == 0, "a match set up by hand has none");
     s_notice_kind = PAUSE_NOTICE_BOX;
     g_gameSettings.playerSettings[0].enabled = 0;
+    s_seated_player = COM_SEAT_MAX - 1;
+    g_gameSettings.playerSettings[s_seated_player].enabled = 1;
+    s_notice_kind = PAUSE_NOTICE_TRIAL;
+    G_PauseSnapshot(&view);
+    Test_Check(view.badges == 1, "a player in the last seat has a rack");
+    s_notice_kind = PAUSE_NOTICE_BOX;
+    g_gameSettings.playerSettings[s_seated_player].enabled = 0;
+    s_seated_player = 0;
 }
 
 /** What the session shows of the pause. */

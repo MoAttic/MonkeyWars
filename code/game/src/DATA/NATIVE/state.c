@@ -29,7 +29,7 @@ s32 g_selectedLevelId;
 
 #include "COMMON/PROFILE_FIELDS.H"
 #include <stddef.h>
-struct Profile g_localPlayerProfiles[4];
+struct Profile g_localPlayerProfiles[IN_PLAYERS];
 
 unsigned char *ProfileStorage(void)
 {
@@ -47,9 +47,9 @@ unsigned char *ProfileAchievementBytes(void)
 }
 
 struct ControllerProfile g_combinedControllerProfile;
-struct ControllerProfile g_controllerProfiles[4];
-ContPad g_controllerPadData[4];
-u8 g_controllerPakEnabledBytes[4];
+struct ControllerProfile g_controllerProfiles[IN_PLAYERS];
+ContPad g_controllerPadData[IN_PLAYERS];
+u8 g_controllerPakEnabledBytes[IN_PLAYERS];
 s8 g_controllerPakFrontendState;
 IN_ContStatus g_controllerQueryStatus[IN_PLAYERS];
 atomic_bool g_controllerReadLock;

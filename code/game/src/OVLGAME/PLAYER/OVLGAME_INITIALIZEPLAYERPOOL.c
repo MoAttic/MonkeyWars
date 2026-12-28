@@ -18,6 +18,7 @@
 #include "AI/NAV/SCALED_INITPLAYERSTATE.H"
 #include "RENDER/PLAYER_SPAWN_PLACEMENT.H"
 #include "FX/CONTPAD_INITCONTROLLERINPUT.H"
+#include "input/in_actions.h"
 #include "RESMGR/X_PLUS.H"
 #include "SYSTEM/LIST.H"
 #include "SYSTEM/LIST.H"
@@ -148,7 +149,7 @@ initialize_object:
 #line 131
             ((SharedPlayer *)(object))->computerControlled = ((CPlayerOptions *)(entry))->isBot;
             ((SharedPlayer *)(object))->controlKind = 0;
-            if (((SharedPlayer *)(object))->computerControlled != 0 || i >= 4) {
+            if (((SharedPlayer *)(object))->computerControlled != 0 || i >= IN_PLAYERS) {
                 ContPad_InitControllerInput(((SharedPlayer *)object)->tuning, &g_botControllerProfile);
                 ((SharedPlayer *)(object))->playerIndex = (s32)((CPlayerOptions *)(entry))->controller;
             } else {
@@ -205,7 +206,8 @@ initialize_object:
         roster_index = (s32)((CPlayerOptions *)(entry))->controller;
         ((SharedPlayer *)(object))->computerControlled = ((CPlayerOptions *)(entry))->isBot;
         ((SharedPlayer *)(object))->controlKind = 0;
-        if (((SharedPlayer *)(object))->computerControlled != 0 || roster_index < 0 || roster_index >= 4) {
+        if (((SharedPlayer *)(object))->computerControlled != 0 || roster_index < 0 ||
+            roster_index >= IN_PLAYERS) {
             ContPad_InitControllerInput(((SharedPlayer *)object)->tuning, &g_botControllerProfile);
             ((SharedPlayer *)(object))->playerIndex = roster_index;
         } else {
@@ -311,7 +313,7 @@ void Player_InitializePlayerFromRecord(char *player, s32 slot, Shared_PlayerSett
     computer = record->locked;
     ((SharedPlayer *)player)->controlKind = 0;
     ((SharedPlayer *)player)->computerControlled = computer;
-    if (computer != 0 || slot < 0 || slot >= 4) {
+    if (computer != 0 || slot < 0 || slot >= IN_PLAYERS) {
         ContPad_InitControllerInput(((SharedPlayer *)player)->tuning, &g_botControllerProfile);
         ((SharedPlayer *)player)->playerIndex = record->slot;
     } else {

@@ -228,6 +228,7 @@ void Scenario_Limits(Digest *digest) {
                "a limit past a player score is never reached");
     g_gameSettings.controllerMode = 1;
     counters->mode = 1;
+    s_players[SEATS - 1].computerControlled = 1;
     Test_Check(Player_CheckScoreLimit(&s_pool) == 0 && counters->humanWon == 0,
                "a bot alone does not end a trial");
     g_gameSettings.controllerMode = 0;

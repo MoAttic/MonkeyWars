@@ -676,7 +676,7 @@ s32 Player_CheckScoreLimit(CPlayerPool *round) {
 #line 655
                 mode = currentGame()->controllerMode;
                 if (mode != 0) {
-                    if (player->playerIndex < 4) {
+                    if (Player_IsHumanSeat(player)) {
                         gameStatus()->humanWon = 1;
                         return 1;
                     }
@@ -779,7 +779,7 @@ s32 Player_CheckTotalScoreWin(CPlayerPool *root) {
                 if (sum >= state->m_FragTagLimit) {
                     unsigned char trialKind = currentGame()->controllerMode;
                     if (trialKind) {
-                        if (node->playerIndex < 4) {
+                        if (Player_IsHumanSeat(node)) {
                             state->humanWon = 1;
                             return 1;
                         }

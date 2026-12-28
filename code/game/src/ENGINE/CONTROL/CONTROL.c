@@ -317,7 +317,7 @@ loop_1:
     }
     if ((connectedCount - 1) != connectedOrdinal) {
         controllerPort += 1;
-        if (controllerPort >= 4) {
+        if (controllerPort >= IN_PLAYERS) {
             return -1;
         }
         goto loop_1;

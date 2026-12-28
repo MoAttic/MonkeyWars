@@ -14,6 +14,7 @@
 #include "PORT/RUNNER_MATCH.H"
 #include "PORT/GAME_OPTIONS.H"
 #include "motech/status.h"
+#include "input/in_actions.h"
 #include "ui/ui_screen.h"
 
 #include <stdio.h>
@@ -125,7 +126,7 @@ void Stage_StartConfiguredMatch(void) {
     default:
         break;
     }
-    for (i = 0; i < 4; i++) {
+    for (i = 0; i < IN_PLAYERS; i++) {
         status = &g_gameSettings.playerSettings[i];
         if (status->enabled == 1 && status->locked == 0) {
             /* A profile name has no end mark when it uses every byte. */

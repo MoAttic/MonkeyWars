@@ -10,6 +10,7 @@
 #include "COMMON/PARTICLE_LIGHTING.H"
 #include "COMMON/LEVEL_ACTOR.H"
 #include "TYPES.H"
+#include "input/in_actions.h"
 #include "COMMON/MENU_ITEM_METRICS.H"
 #include "COMMON/SESSION_STATE.H"
 #include "COMMON/PICKUP_DEFINITIONS.H"
@@ -125,7 +126,7 @@ extern CollisionResult *g_collisionCurrentActor;
 extern struct ControllerProfile g_combinedControllerProfile;
 extern s32 g_combineRenderSwitches[5];
 extern const char g_constructBlLevelDataIndex[37];
-extern struct ControllerProfile g_controllerProfiles[4];
+extern struct ControllerProfile g_controllerProfiles[IN_PLAYERS];
 extern struct RumbleNodePoolView g_controllerRumblePool;
 extern CollisionResult g_currentActorInstance;
 extern struct Preset *g_currentStagePreset;
@@ -153,7 +154,7 @@ extern EquipEntry g_loadoutColumnFourItems[3];
 extern EquipEntry g_loadoutColumnOneItems[4];
 extern EquipEntry g_loadoutWeaponItems[8];
 extern const char g_loadSavePersistentData[26];
-extern struct Profile g_localPlayerProfiles[4];
+extern struct Profile g_localPlayerProfiles[IN_PLAYERS];
 extern void *g_matchOptionsCursorLabelThird;
 #define g_matchRoundCounters (g_gameSettings.counters)
 extern unsigned char g_materialIntensityMaskTexture[256];

@@ -24,6 +24,7 @@
 #include "MENU/PAUSELOADOUT.H"
 #include "PORT/CHEATS.H"
 #include "motech/status.h"
+#include "qcommon/com_seat.h"
 #include "ui/screens/options_rows.h"
 #include "ui/screens/pause_ids.h"
 #include "ui/ui_screen.h"
@@ -134,7 +135,7 @@ static void pause_match_rows_off(int off[4]) {
  * @param view Receives the badges, none with no seated player.
  */
 static void pause_trial_loadout(PauseView *view) {
-    for (int seat = 0; seat < 4; seat++) {
+    for (int seat = 0; seat < COM_SEAT_MAX; seat++) {
         if (g_gameSettings.playerSettings[seat].enabled == 1) {
             view->badges = Menu_TrialLoadout(seat, view->badge, CONSOLE_FRAME_BADGES);
             return;

@@ -9,6 +9,7 @@
 #include <string.h>
 
 #include "motech/status.h"
+#include "input/in_actions.h"
 #include "ui/screens/trials_screens.h"
 
 extern char *Match_UpdateRankText(s32 index);
@@ -109,7 +110,7 @@ void Frontend_AccumulatePlayerStatistics(void) {
     s32 accumulatedCount;
     Shared_PlayerSettingsRecord *playerOptions;
 
-    for (playerIndex = 0; playerIndex < 4; playerIndex++) {
+    for (playerIndex = 0; playerIndex < IN_PLAYERS; playerIndex++) {
         if (g_profileSlotIndices[playerIndex][0] >= 0) {
             playerOptions = &g_gameSettings.playerSettings[playerIndex];
             accumulatedCount = g_playerStatisticsAccumulatedKills[playerIndex][0] + playerOptions->score;

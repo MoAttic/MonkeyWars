@@ -7,6 +7,7 @@
 #include "COMMON/SHAREDPLAYER.H"
 #include "TYPES.H"
 #include "motech/status.h"
+#include "input/in_actions.h"
 #include "ui/screens/select_state.h"
 #include "COMMON/RUNTIME_GLOBALS.H"
 
@@ -32,13 +33,13 @@ void Join_ResetJoinRequestEntries(void) {
 s32 Join_CountOpenPlayerSlots(void) {
     s32 count = 0;
 
-    for (s32 i = 0; i < 4; i++) {
+    for (s32 i = 0; i < IN_PLAYERS; i++) {
         if (g_gameSettings.playerSettings[i].enabled == 1) {
             count++;
         }
     }
-    /* One to three seated players leave the rest of the four seats open. */
-    return count >= 1 && count <= 3 ? 4 - count : 0;
+    /* Seated local players leave the other pads' places open to join requests. */
+    return count >= 1 && count < IN_PLAYERS ? IN_PLAYERS - count : 0;
 }
 
 s32 Join_CountUsedSlots(void) {

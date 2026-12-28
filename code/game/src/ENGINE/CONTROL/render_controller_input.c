@@ -21,7 +21,7 @@
  * bytes, and rescales the combined sticks by g_controllerInputScale. States 1 and 3 restart or query the
  * controllers, state 2 does nothing. */
 extern u8 g_controllerPakFrontendState;
-extern ContPad g_controllerPadData[4];
+extern ContPad g_controllerPadData[IN_PLAYERS];
 
 /* A pad is assigned to a player in a menu while the game runs, so the ports that answer change after the one status
  * request the cartridge makes at start. Read the status again and let each profile follow it, as the query state does,
@@ -38,7 +38,7 @@ static void Control_FollowPortPresence(void) {
     s32 i;
 
     IN_PadStatusAll(g_controllerQueryStatus);
-    for (i = 0; i < 4; i++) {
+    for (i = 0; i < IN_PLAYERS; i++) {
         s32 mode = g_controllerProfiles[i].mode;
 
         Control_RefreshControllerConnection(&g_controllerProfiles[i]);
@@ -73,7 +73,7 @@ void Control_ReadControllerStates(void) {
         summary = &g_combinedControllerProfile;
         /* Sum in words. A sum in the signed bytes of the record can reverse the direction of two deflected sticks. */
         s32 stickX = 0, stickY = 0, previousStickX = 0, previousStickY = 0;
-        for (i = 0; i < 4; i++) {
+        for (i = 0; i < IN_PLAYERS; i++) {
             Control_UpdateControllerInput(&g_controllerProfiles[i], g_controllerPadData[i].stick_x, g_controllerPadData[i].stick_y,
                              g_controllerPadData[i].button);
             or_word(&summary->connected, g_controllerProfiles[i].connected);
@@ -99,7 +99,7 @@ void Control_ReadControllerStates(void) {
         break;
     case 1:
         IN_PadStatusAll(g_controllerQueryStatus);
-        for (i = 0; i < 4; i++) {
+        for (i = 0; i < IN_PLAYERS; i++) {
             Control_RefreshControllerConnection(&g_controllerProfiles[i]);
         }
         break;
@@ -136,7 +136,7 @@ void Control_PollControllerPaks(void) {
         }
         if (locked) {
             Control_ReadControllerStates();
-            for (i = 0; i < 4; i++) {
+            for (i = 0; i < IN_PLAYERS; i++) {
                 Control_UpdateControllerRumble(&g_controllerProfiles[i]);
             }
             switch (g_controllerPakFrontendState) {
@@ -166,7 +166,7 @@ void Control_TrackControllerPakChanges(void)
 {
     s32 i;
 
-    for (i = 0; i < 4; i++) {
+    for (i = 0; i < IN_PLAYERS; i++) {
         if (Control_IsControllerPakEnabled(i) != 0) {
             if (Control_IsControllerPakPresent(i) != 0) {
                 g_controllerPakProbePending[i] = 1;

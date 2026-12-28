@@ -18,7 +18,7 @@ s32 Player_CheckTeamPointWin(CPlayerPool *world);
 void Playerai_UpdateRoundLimits(CPlayerPool *world);
 
 enum { CALL_END = 1 };
-enum { SEATS = 8, LIMIT = 10, SECONDS = 2, CHARACTER_TALSET = 14, BOT_SEAT = 5 };
+enum { SEATS = 8, LIMIT = 10, SECONDS = 2, CHARACTER_TALSET = 14, BOT_SEAT = 5, HUMANS = 4 };
 
 GameSession g_gameSession;
 struct Shared_Game g_gameSettings;
@@ -126,6 +126,7 @@ static void Prepare(int poison, int hz) {
     for (int i = 0; i < SEATS; ++i) {
         g_players[i].record = &g_records[i];
         g_players[i].playerIndex = i;
+        g_players[i].computerControlled = i >= HUMANS;
         g_players[i].health = 100;
         g_records[i].score = 0;
         g_records[i].controlMode = 0;
@@ -171,6 +172,18 @@ static void RunSoloLimit(int poison, int hz) {
         g_records[BOT_SEAT].score = LIMIT;
         Expect(trial != 1, 0);
     }
+
+    /* Who holds the seat decides whose win it is, not its number. */
+    Prepare(poison, hz);
+    g_gameSettings.controllerMode = 1;
+    g_players[1].computerControlled = 1;
+    g_records[1].score = LIMIT;
+    Expect(0, 0);
+    Prepare(poison, hz);
+    g_gameSettings.controllerMode = 1;
+    g_players[BOT_SEAT].computerControlled = 0;
+    g_records[BOT_SEAT].score = LIMIT;
+    Expect(1, 1);
 
     /* A tie: a human listed first wins it. In trial kind 1 a bot listed first is passed over. */
     for (int botFirst = 0; botFirst < 2; ++botFirst) {
@@ -273,6 +286,11 @@ static void RunPointLimits(int poison, int hz) {
     memset(g_records[1].deathsSpecial, 0, sizeof g_records[1].deathsSpecial);
     Test_Check(!Player_CheckTotalScoreWin(Pool()) && g_gameSettings.counters.humanWon == 0,
                "in trial kind 1 a bot's tags do not end it");
+    g_players[1].computerControlled = 1;
+    g_records[1].deathsSpecial[0] = 3;
+    memset(g_records[BOT_SEAT].deathsSpecial, 0, sizeof g_records[BOT_SEAT].deathsSpecial);
+    Test_Check(!Player_CheckTotalScoreWin(Pool()) && g_gameSettings.counters.humanWon == 0,
+               "a bot in a low seat is no person");
     Observe();
 }
 

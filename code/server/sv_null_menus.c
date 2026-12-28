@@ -249,6 +249,16 @@ float Options_RowLevel(const OptRow *row) {
 }
 
 /**
+ * Counts the tabs of a page, which no page of the server has.
+ *
+ * @param page Not read.
+ * @return 0.
+ */
+int Options_TabCount(const OptPage *page) {
+    return 0;
+}
+
+/**
  * Refuses to turn a row.
  *
  * @param row Not read.

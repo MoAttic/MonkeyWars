@@ -102,6 +102,9 @@ float Options_RowLevel(const OptRow *row) {
     (void)row;
     return 0.0f;
 }
+int Options_TabCount(const OptPage *page) {
+    return page->tab_count;
+}
 int Options_TabSet(const OptPage *page, int index) {
     Test_Check(index >= 0 && index < page->tab_count, "the tab index is inside the page");
     seen.tab = index;

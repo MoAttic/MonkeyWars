@@ -126,6 +126,7 @@ typedef struct Pack_Hidden {
 typedef struct Pack_Additive {
     char id[PACK_ID_BYTES], title[72];
     bool rompack; /* made from a cartridge of the player, so no server may send it. false for a modpak */
+    bool earned_only[PACK_LIST_COUNT]; /* the pack allows no Unlock All for the list: only its steps open the entries */
     const Pack_Arena *arenas;
     size_t arena_count;
     const Pack_Track *tracks; /* of all arenas, those of one arena in the order of pack.json */
@@ -136,7 +137,6 @@ typedef struct Pack_Additive {
     size_t weapon_count;
     const Pack_Unlock *unlocks; /* none for a pack that is open as a whole */
     size_t unlock_count;
-    bool earned_only[PACK_LIST_COUNT]; /* the pack allows no Unlock All for the list: only its steps open the entries */
     const Pack_Hidden *hidden; /* what pack.json names and the lists lack */
     size_t hidden_count;
 } Pack_Additive;

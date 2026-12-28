@@ -1007,7 +1007,10 @@ static void check_menus(bool threaded) {
     for (int i = 0; i < Options_PageCount(); ++i) {
         const OptPage *any = Options_PageAt(i);
         const MwuiNode *any_tree = any ? Options_PageBuild(any, &focus) : nullptr;
-        Test_Check(any_tree && (any->tab_count > 0 || any_tree->child_count == any->count + (any->back_gap > 0.0f)),
+        int rows = 0; /* with no mod, the rows of a mod do not show */
+        for (int r = 0; any && r < any->count; ++r)
+            rows += any->rows[r].kind != OPT_ROW_MOD_UNLOCK;
+        Test_Check(any_tree && (any->tab_count > 0 || any_tree->child_count == rows + (any->back_gap > 0.0f)),
                    "an untabbed options page builds its rows and no invented header");
     }
 

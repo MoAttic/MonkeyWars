@@ -33,16 +33,32 @@ static const Pack_Additive packs[PACKS] = {
 };
 static size_t pack_count;
 
+/**
+ * Stands in for the catalog.
+ * @return How many of the packs are accepted.
+ */
 size_t Pack_AdditiveCount(void)
 {
     return pack_count;
 }
 
+/**
+ * Stands in for the catalog.
+ * @param index The place of a pack.
+ * @return The pack, nullptr past the end.
+ */
 const Pack_Additive *Pack_AdditiveAt(size_t index)
 {
     return index < pack_count ? &packs[index] : nullptr;
 }
 
+/**
+ * Fails, since nothing here hides an entry.
+ * @param pack Unused.
+ * @param list Unused.
+ * @param id Unused.
+ * @param why Unused.
+ */
 void Pack_EntryHide(const char *pack, Pack_List list, const char *id, const char *why)
 {
     (void)pack;
@@ -52,11 +68,17 @@ void Pack_EntryHide(const char *pack, Pack_List list, const char *id, const char
     Test_Check(false, "a switch hides nothing");
 }
 
+/**
+ * Asks for the weapon that the step opens.
+ * @param pack The place of its pack in the catalog.
+ * @return True while it may be chosen.
+ */
 static bool weapon_open(int pack)
 {
     return Pack_EntryOpen(&packs[pack], PACK_LIST_WEAPONS, "club");
 }
 
+/** Lists the packs with a tab and the rows of each. */
 static void check_categories(void)
 {
     Test_Check(Pack_CheatsCount() == SHOWN, "each pack with something to unlock has a row, and no other");
@@ -75,6 +97,10 @@ static void check_categories(void)
                "a pack with no step is open and has no row for an empty list");
 }
 
+/**
+ * Turns each switch alone.
+ * @param cvars The registry of the switches.
+ */
 static void check_turns(const MoTechCvarRegistry *cvars)
 {
     Test_Check(Pack_CastOpen(CLOSED_BOTH) && Pack_CastOpen(CLOSED_PART) && weapon_open(0), "everything is open at first");
@@ -91,6 +117,10 @@ static void check_turns(const MoTechCvarRegistry *cvars)
     Test_Check(saved && !saved->integer && (saved->flags & MOTECH_CVAR_ARCHIVE) != 0, "the choice is a saved setting");
 }
 
+/**
+ * Turns what a pack does not allow or does not have.
+ * @param cvars The registry of the switches.
+ */
 static void check_refusals(const MoTechCvarRegistry *cvars)
 {
     Test_Check(Pack_CheatsState(PART, PACK_LIST_WEAPONS) == PACK_SWITCH_NONE &&
@@ -106,6 +136,10 @@ static void check_refusals(const MoTechCvarRegistry *cvars)
                "nor does one that is not there");
 }
 
+/**
+ * Binds the switches with no pack, over saved settings and with no settings.
+ * @return 0, a failed check exits.
+ */
 int main(void)
 {
     MoTechCvarRegistry *cvars = motech_cvar_registry_create();

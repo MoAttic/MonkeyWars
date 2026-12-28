@@ -244,7 +244,8 @@ static void rows_tables(void) {
                 TEST_CHECK(row->target == PLAYERS_SCREEN_HUB || Options_PageFind(row->target) ||
                            row->target == 20035);
             char text[OPT_VALUE_BYTES];
-            TEST_CHECK(Options_RowValue(row, text, sizeof text) == MOTECH_OK);
+            const bool of_mod = row->kind == OPT_ROW_MOD_UNLOCK; /* no mod is bound to read */
+            TEST_CHECK(Options_RowValue(row, text, sizeof text) == (of_mod ? MOTECH_ERR_NOT_FOUND : MOTECH_OK));
         }
     }
     for (int kind = OPT_ROW_LABEL; kind <= OPT_ROW_BACK; ++kind)

@@ -14,6 +14,7 @@
 #include "motech/status.h"
 #include "sys/sys_cvars.h"
 #include "sys/sys_engine.h"
+#include "sys/sys_public.h"
 #include "test_check.h"
 
 extern void Player_InitializeProfiles(void);

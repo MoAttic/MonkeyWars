@@ -30,13 +30,13 @@ typedef enum Pack_Switch {
 int Pack_CheatsBind(MoTechCvarRegistry *cvars);
 
 /**
- * Counts the packs that have a row on the Cheats page.
+ * Counts the packs that have a tab on the Cheats page: those with a row for either list.
  * @return The count.
  */
 int Pack_CheatsCount(void);
 
 /**
- * Gives the title of a pack that has a row.
+ * Gives the title of a pack that has a tab.
  * @param mod From 0, in order of pack id.
  * @return The title, nullptr outside the count.
  */

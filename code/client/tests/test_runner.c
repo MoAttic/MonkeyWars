@@ -282,8 +282,8 @@ static void measured_run(const char *folder) {
     int argc = 12;
     char **argv = line;
     Test_Check(RageRunner_Boot(&argc, &argv) == -1, "the run starts");
-    Test_Check(argc == 28 && strcmp(argv[0], "game") == 0 && strcmp(argv[1], "+set") == 0 &&
-                   strcmp(argv[25], "+set") == 0 && strcmp(argv[27], "value") == 0 && argv[28] == NULL,
+    Test_Check(argc == 34 && strcmp(argv[0], "game") == 0 && strcmp(argv[1], "+set") == 0 &&
+                   strcmp(argv[31], "+set") == 0 && strcmp(argv[33], "value") == 0 && argv[34] == NULL,
                "the runner's settings come ahead of the caller's");
     Test_Check(RageRunner_Speed() == 0, "unpaced");
     RageRunner_LiveOpen();

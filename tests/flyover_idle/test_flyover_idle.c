@@ -8,6 +8,8 @@
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/LEVEL_ACTOR.H"
 #include "COMMON/PLAYER_ACTION_STATE.H"
+#include "COMMON/PROBE.H"
+#include "COMMON/RESOURCELOADSTATE.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/SHARED_OPTIONSSCREEN.H"
@@ -317,7 +319,7 @@ static void every_other_move_stops(Camera camera) {
     for (size_t i = 0; i < sizeof moves / sizeof moves[0]; ++i) {
         reset(false);
         wish = FORWARD;
-        player.actionState = moves[i].state;
+        player.actionState = (s16)moves[i].state;
         player.animationId = moves[i].animation;
         player.movementSpeed = player.sideSpeed = player.forwardBoostSpeed = 20.0f;
         fly(camera);

@@ -763,11 +763,13 @@ bool Player_FlyoverFlies(void) {
 }
 
 bool Player_FlyoverHoldsIdle(void) {
-    return (Player_FlyoverFlies() || Cinema_HasSequenceResource() != 0) && !G_OptionToggle("g_flyoverRun");
+    const bool flyover = Player_FlyoverFlies() || Cinema_HasSequenceResource() != 0;
+    return flyover && !G_OptionToggle("g_flyoverRun");
 }
 
 bool Player_FlyoverRunsInPlace(const SharedPlayer *player) {
-    const bool asks = player->strafe != 0.0f || (player->zoomed != 2 && player->liftInput != 0.0f);
+    const bool walks = player->zoomed != 2 && player->liftInput != 0.0f;
+    const bool asks = walks || player->strafe != 0.0f;
     return asks && Player_FlyoverFlies() && G_OptionToggle("g_flyoverRun");
 }
 

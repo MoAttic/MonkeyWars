@@ -26,5 +26,7 @@ if [ -n "${RAGE_DEPS_DIR:-}" ]; then
     set -- "$@" "-DRAGE_DEPS_DIR=$RAGE_DEPS_DIR"
 fi
 cmake --preset "$preset" -B "$build" "$@"
-nice cmake --build "$build" --parallel "$JOBS"
+# Only the programs the deb ships, and what they link: the all target also builds the MoTech guard, conformance and
+# weapon libraries and the test stubs, none of them shipped.
+nice cmake --build "$build" --parallel "$JOBS" --target monkeywars monkeywars_server MonkeyWarsInstaller
 (cd "$build" && cpack)

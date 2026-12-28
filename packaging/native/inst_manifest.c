@@ -174,7 +174,7 @@ static bool members(Cursor *c, void *into, const Field *fields, size_t count, si
         if (!more)
             return (seen & needed) == needed;
         size_t i = 0;
-        while (i < count && strcmp(key, fields[i].name))
+        while (i < count && strcmp(key, fields[i].name) != 0)
             i++;
         if (i == count || (seen >> i & 1u))
             return false;
@@ -233,7 +233,7 @@ static bool order(Cursor *c, void *out, size_t size) {
     char value[8];
     if (!text(c, value, sizeof value))
         return false;
-    if (strcmp(value, "z64") && strcmp(value, "v64") && strcmp(value, "n64"))
+    if (strcmp(value, "z64") != 0 && strcmp(value, "v64") != 0 && strcmp(value, "n64") != 0)
         return false;
     snprintf(out, size, "%s", value);
     return true;
@@ -282,7 +282,7 @@ static bool frame_tags(Cursor *c, void *out, size_t size) {
     if (!copy)
         return false;
     strcpy(copy, tags);
-    memcpy(out, &copy, size);
+    memcpy(out, (const void *)&copy, size);
     return true;
 }
 
@@ -351,7 +351,7 @@ static bool world(Cursor *c, void *out, size_t size) {
     InstWorldDesc *w = calloc(1, sizeof *w);
     if (!w)
         return false;
-    memcpy(out, &w, size); /* the manifest owns it from here, read or not */
+    memcpy(out, (const void *)&w, size); /* the manifest owns it from here, read or not */
     return take(c, '{') && members(c, w, fields, COUNT(fields), 2, true) && ascending(w->sprites, w->sprite_count);
 }
 
@@ -384,7 +384,7 @@ static bool format(Cursor *c, InstManifest *m) {
     uint64_t value;
     if (!member(c, key, sizeof key, &first, &more) || !more)
         return false;
-    if (strcmp(key, "format") || !whole(c, &value))
+    if (strcmp(key, "format") != 0 || !whole(c, &value))
         return false;
     if (!value || value > 1000000)
         return false;

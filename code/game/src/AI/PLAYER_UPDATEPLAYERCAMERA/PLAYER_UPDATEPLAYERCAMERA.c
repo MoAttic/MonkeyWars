@@ -787,43 +787,44 @@ static void settle_for_flyover(SharedPlayer *player, LevelActor *body) {
     }
 }
 
-/* The still pose of a moving or a turning animation. The tag model has one animation in water and one on a wall. */
-static s32 still_animation(const SharedPlayer *player, s32 animation) {
-    const bool tagged = player->actor.type == g_fragTagModelId;
-    switch (animation) {
-    case 2010: /* the walks */
-    case 2011:
-    case 2015:
-    case 2050:
-    case 2060:
-    case 2900: /* the turns */
-    case 2910:
-        return 1;
-    case 2610: /* the walks under a low ceiling */
-    case 2615:
-        return 2600;
-    case 2661: /* the crouched walks */
-    case 2662:
-    case 2663:
-    case 2664:
-        return 2660;
-    case 2210: /* the strokes */
-    case 2215:
-        return tagged ? animation : 20;
-    case 2630: /* the climbs */
-        return tagged ? animation : 2620;
-    case 24104:
-        return 24103;
-    case 24101: /* the turns and walks with the weapon of slot 0 */
-    case 24102:
-    case 24105:
-    case 24106:
-    case 24107:
-    case 24108:
-        return 24100;
-    default:
+/* Stops a player while a flyover holds everyone idle, and tells whether it does. */
+static bool hold_for_flyover(SharedPlayer *player, LevelActor *body) {
+    const bool holds = Player_FlyoverHoldsIdle();
+    if (holds) {
+        settle_for_flyover(player, body);
+    }
+    return holds;
+}
+
+/* The still pose of each moving and turning animation. The tag model has one animation in water and one on a wall. */
+static const struct {
+    s32 moves, stands;
+    bool tag_keeps; /* the tag model keeps the moving one */
+} k_still[] = {
+    {2010, 1, false}, {2011, 1, false}, {2015, 1, false}, {2050, 1, false}, {2060, 1, false}, /* the walks */
+    {2900, 1, false}, {2910, 1, false}, /* the turns */
+    {2610, 2600, false}, {2615, 2600, false}, /* the walks under a low ceiling */
+    {2661, 2660, false}, {2662, 2660, false}, {2663, 2660, false}, {2664, 2660, false}, /* the crouched walks */
+    {2210, 20, true}, {2215, 20, true}, /* the strokes */
+    {2630, 2620, true}, /* the climbs */
+    {24104, 24103, false},
+    {24101, 24100, false}, {24102, 24100, false}, {24105, 24100, false}, /* the turns and walks with the weapon of slot 0 */
+    {24106, 24100, false}, {24107, 24100, false}, {24108, 24100, false},
+};
+
+/* The animation a player shows: its own, or the still pose of it while a flyover holds everyone idle. */
+static s32 shown_animation(const SharedPlayer *player) {
+    const s32 animation = player->animationId;
+    if (!Player_FlyoverHoldsIdle()) {
         return animation;
     }
+    const bool tagged = player->actor.type == g_fragTagModelId;
+    for (size_t i = 0; i < sizeof k_still / sizeof k_still[0]; i++) {
+        if (k_still[i].moves == animation) {
+            return tagged && k_still[i].tag_keeps ? animation : k_still[i].stands;
+        }
+    }
+    return animation;
 }
 
 /* Tells whether the state of a player takes its step. The window of a track stops all but the falls and deaths. The option
@@ -1008,11 +1009,7 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
   for (remaining = frameStep; remaining > 0.0f;)
   {
     remaining = 0.0f;
-    const bool holdsIdle = Player_FlyoverHoldsIdle();
-    if (holdsIdle)
-    {
-      settle_for_flyover(player, &actor->actor);
-    }
+    const bool holdsIdle = hold_for_flyover(player, &actor->actor);
     ((SharedPlayer *)player)->savedActionState = (u16) ((SharedPlayer *)player)->actionState;
     ((SharedPlayer *)player)->savedStateTimer = ((SharedPlayer *)player)->stateTimer;
     model = ((struct Shared_Model *)(actor->actor.model));
@@ -1382,10 +1379,7 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
 #line 1275
       }
     }
-    if (Player_FlyoverHoldsIdle())
-    {
-      player->animationId = still_animation(player, player->animationId);
-    }
+    player->animationId = shown_animation(player);
     Scene_ChangeInstanceModel(&g_world, player, sound, player->animationId);
     if (player->previousAnimationId != player->animationId)
     {

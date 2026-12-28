@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Uncompressed STORE-mode .pk3 reader backed by mmap (POSIX) or file I/O. */
 #include "assets/pack_pk3.h"
+#include "qcommon/com_crc32.h"
 #include "qcommon/com_hash.h"
 
 #include <errno.h>
@@ -69,23 +70,6 @@ static uint16_t read_le16(const uint8_t *p)
 static uint32_t read_le32(const uint8_t *p)
 {
     return (uint32_t)p[0] | ((uint32_t)p[1] << 8u) | ((uint32_t)p[2] << 16u) | ((uint32_t)p[3] << 24u);
-}
-
-/* The table belongs to the caller: a shared lazily built one would race between verifying threads. */
-static void crc32_table(uint32_t table[256])
-{
-    for (uint32_t n = 0; n < 256u; ++n) {
-        uint32_t c = n;
-        for (int k = 0; k < 8; ++k) c = (c & 1u) ? (0xedb88320u ^ (c >> 1u)) : (c >> 1u);
-        table[n] = c;
-    }
-}
-
-static uint32_t pk3_crc32(const uint32_t table[256], const uint8_t *bytes, size_t size)
-{
-    uint32_t crc = 0xffffffffu;
-    for (size_t i = 0; i < size; ++i) crc = table[(crc ^ (uint32_t)bytes[i]) & 0xffu] ^ (crc >> 8u);
-    return ~crc;
 }
 
 /* Seeks and fills dst from the descriptor. The caller owns the descriptor offset for the whole call. */
@@ -529,8 +513,6 @@ int Pack_Pk3Verify(const Pack_Pk3 *pk3, char *error, size_t error_cap)
     }
     uint8_t *scratch = nullptr;
     size_t scratch_cap = 0;
-    uint32_t table[256];
-    crc32_table(table);
     for (size_t i = 0; i < pk3->count; ++i) {
         const Pk3Entry *e = &pk3->entries[i];
         uint64_t data_offset = 0;
@@ -542,7 +524,7 @@ int Pack_Pk3Verify(const Pack_Pk3 *pk3, char *error, size_t error_cap)
         }
         uint32_t actual = 0;
         if (pk3->mapped) {
-            actual = pk3_crc32(table, pk3->mapped + data_offset, e->size);
+            actual = Com_Crc32(0, pk3->mapped + data_offset, e->size);
         } else {
             if (e->size > scratch_cap) {
                 uint8_t *grown = realloc(scratch, e->size ? e->size : 1u);
@@ -559,7 +541,7 @@ int Pack_Pk3Verify(const Pack_Pk3 *pk3, char *error, size_t error_cap)
                 set_entry_err(error, error_cap, "cannot read entry", e->name);
                 return MOTECH_ERR_IO;
             }
-            actual = pk3_crc32(table, scratch, e->size);
+            actual = Com_Crc32(0, scratch, e->size);
         }
         if (actual != e->crc) {
             free(scratch);

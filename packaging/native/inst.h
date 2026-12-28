@@ -213,6 +213,11 @@ int inst_assets_extract_pk3(const InstGame *game, const char *user, const InstRo
 InstAssetsStatus inst_assets_verify_pk3(const InstGame *game, const char *pk3_path, const InstDump **out_dump,
                                         char *err, size_t err_cap);
 
+/* As inst_assets_verify_pk3 without the checksums: the central directory, pack.json and the required assets. For a pack whose
+ * bytes were read against their checksums a moment ago. */
+InstAssetsStatus inst_assets_look_pk3(const InstGame *game, const char *pk3_path, const InstDump **out_dump, char *err,
+                                      size_t err_cap);
+
 /* True when <user>/games/<game_id>/<edition_id>.pk3 stays as it is: a launch would take it as current, or a newer
  * pack format made it. Reads the central directory and pack.json only. */
 bool inst_assets_pack_kept(const InstGame *game, const char *user, const char *edition_id);

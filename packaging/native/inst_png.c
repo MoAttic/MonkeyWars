@@ -4,6 +4,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "code/qcommon/com_crc32.h"
+
 size_t inst_png_stride(uint32_t width, unsigned depth, unsigned type) {
     size_t channels;
     if (!width || width > INST_PNG_MAX_SIDE)
@@ -19,27 +21,20 @@ size_t inst_png_stride(uint32_t width, unsigned depth, unsigned type) {
     return ((size_t)width * channels * depth + 7) / 8;
 }
 
-static uint32_t crc32_of(const uint8_t *a, size_t an, const uint8_t *b, size_t bn) {
-    static const uint32_t table[16] = {0x00000000, 0x1db71064, 0x3b6e20c8, 0x26d930ac, 0x76dc4190, 0x6b6b51f4,
-                                       0x4db26158, 0x5005713c, 0xedb88320, 0xf00f9344, 0xd6d6a3e8, 0xcb61b38c,
-                                       0x9b64c2b0, 0x86d3d2d4, 0xa00ae278, 0xbdbdf21c};
-    uint32_t crc = 0xffffffffu;
-    for (int part = 0; part < 2; ++part) {
-        const uint8_t *p = part ? b : a;
-        size_t n = part ? bn : an;
-        for (size_t i = 0; i < n; ++i) {
-            crc = table[(crc ^ p[i]) & 15] ^ (crc >> 4);
-            crc = table[(crc ^ (p[i] >> 4)) & 15] ^ (crc >> 4);
+/* Carries an Adler-32 on over more bytes, 1 for none before. */
+static uint32_t adler32_add(uint32_t adler, const uint8_t *p, size_t n) {
+    enum { RUN = 5552 }; /* the most bytes whose sums stay inside 32 bits, so the remainder is taken once for each run */
+    uint32_t a = adler & 0xffffu, b = adler >> 16;
+    while (n) {
+        const size_t run = n < RUN ? n : RUN;
+        for (size_t i = 0; i < run; ++i) {
+            a += p[i];
+            b += a;
         }
-    }
-    return ~crc;
-}
-
-static uint32_t adler32_of(const uint8_t *p, size_t n) {
-    uint32_t a = 1, b = 0;
-    for (size_t i = 0; i < n; ++i) {
-        a = (a + p[i]) % 65521;
-        b = (b + a) % 65521;
+        a %= 65521;
+        b %= 65521;
+        p += run;
+        n -= run;
     }
     return b << 16 | a;
 }
@@ -55,14 +50,49 @@ static uint32_t get32(const uint8_t *p) {
     return (uint32_t)p[0] << 24 | (uint32_t)p[1] << 16 | (uint32_t)p[2] << 8 | p[3];
 }
 
-/* One chunk at p: length, type, data, CRC. Returns the end. */
-static uint8_t *put_chunk(uint8_t *p, const char *type, const uint8_t *data, size_t length) {
+/* Ends the chunk at p whose length bytes of data are in place: its length, type and CRC. Returns the end. */
+static uint8_t *end_chunk(uint8_t *p, const char *type, size_t length) {
     put32(p, (uint32_t)length);
     memcpy(p + 4, type, 4);
+    put32(p + 8 + length, Com_Crc32(0, p + 4, 4 + length));
+    return p + 12 + length;
+}
+
+/* One chunk at p: length, type, data, CRC. Returns the end. */
+static uint8_t *put_chunk(uint8_t *p, const char *type, const uint8_t *data, size_t length) {
     if (length)
         memcpy(p + 8, data, length);
-    put32(p + 8 + length, crc32_of(p + 4, 4 + length, NULL, 0));
-    return p + 12 + length;
+    return end_chunk(p, type, length);
+}
+
+enum { STORED_MOST = 65535 }; /* the bytes one stored deflate block holds */
+
+/* A run of stored deflate blocks being written. */
+typedef struct {
+    uint8_t *at;
+    size_t left, room; /* the bytes still to come, and those the open block still takes */
+    uint32_t adler;
+} Stored;
+
+static void put_stored(Stored *s, const uint8_t *bytes, size_t n) {
+    s->adler = adler32_add(s->adler, bytes, n);
+    while (n) {
+        if (!s->room) {
+            s->room = s->left < STORED_MOST ? s->left : STORED_MOST;
+            *s->at++ = s->room == s->left;
+            *s->at++ = (uint8_t)s->room;
+            *s->at++ = (uint8_t)(s->room >> 8);
+            *s->at++ = (uint8_t)~s->room;
+            *s->at++ = (uint8_t)(~s->room >> 8);
+        }
+        const size_t take = n < s->room ? n : s->room;
+        memcpy(s->at, bytes, take);
+        s->at += take;
+        s->room -= take;
+        s->left -= take;
+        bytes += take;
+        n -= take;
+    }
 }
 
 int inst_png_write(const InstPng *png, uint8_t **out, size_t *size) {
@@ -80,45 +110,15 @@ int inst_png_write(const InstPng *png, uint8_t **out, size_t *size) {
     if (png->extra_size > INST_PNG_MAX_EXTRA || (png->extra_size && !png->extra))
         return -1;
     size_t raw = (stride + 1) * png->height;
-    size_t blocks = (raw + 65534) / 65535;
+    size_t blocks = (raw + STORED_MOST - 1) / STORED_MOST;
     size_t z = 2 + raw + 5 * blocks + 4;
-    uint8_t *zlib = malloc(z);
-    if (!zlib)
-        return -1;
-    uint8_t *q = zlib;
-    *q++ = 0x78;
-    *q++ = 0x01;
-    uint8_t *flat = malloc(raw);
-    if (!flat) {
-        free(zlib);
-        return -1;
-    }
-    for (uint32_t y = 0; y < png->height; ++y) {
-        flat[y * (stride + 1)] = 0;
-        memcpy(flat + y * (stride + 1) + 1, png->rows + y * stride, stride);
-    }
-    for (size_t at = 0; at < raw;) {
-        size_t n = raw - at < 65535 ? raw - at : 65535;
-        *q++ = at + n == raw;
-        *q++ = (uint8_t)n;
-        *q++ = (uint8_t)(n >> 8);
-        *q++ = (uint8_t)~n;
-        *q++ = (uint8_t)(~n >> 8);
-        memcpy(q, flat + at, n);
-        q += n;
-        at += n;
-    }
-    put32(q, adler32_of(flat, raw));
-    free(flat);
     const size_t palette_bytes = png->palette_count ? 12 + 3 * png->palette_count : 0;
     const size_t alpha_bytes = png->alpha_count ? 12 + png->alpha_count : 0;
     const size_t extra_bytes = png->extra_size ? 12 + png->extra_size : 0;
     size_t total = 8 + 25 + palette_bytes + alpha_bytes + extra_bytes + 12 + z + 12;
     uint8_t *file = malloc(total);
-    if (!file) {
-        free(zlib);
+    if (!file)
         return -1;
-    }
     static const uint8_t signature[8] = {0x89, 'P', 'N', 'G', 0x0d, 0x0a, 0x1a, 0x0a};
     memcpy(file, signature, 8);
     uint8_t header[13];
@@ -134,9 +134,18 @@ int inst_png_write(const InstPng *png, uint8_t **out, size_t *size) {
         p = put_chunk(p, "tRNS", png->alpha, png->alpha_count);
     if (png->extra_size)
         p = put_chunk(p, "rwPd", png->extra, png->extra_size);
-    p = put_chunk(p, "IDAT", zlib, z);
+    /* The pixels go to their place in the file at once, as big pictures by the thousand are copied here. */
+    p[8] = 0x78;
+    p[9] = 0x01;
+    Stored pixels = {.at = p + 10, .left = raw, .adler = 1};
+    for (uint32_t y = 0; y < png->height; ++y) {
+        static const uint8_t unfiltered = 0;
+        put_stored(&pixels, &unfiltered, 1);
+        put_stored(&pixels, png->rows + y * stride, stride);
+    }
+    put32(pixels.at, pixels.adler);
+    p = end_chunk(p, "IDAT", z);
     p = put_chunk(p, "IEND", NULL, 0);
-    free(zlib);
     *out = file;
     *size = (size_t)(p - file);
     return 0;
@@ -378,7 +387,7 @@ static int inflate_zlib(const uint8_t *in, size_t in_size, uint8_t *out, size_t 
     } while (!last);
     if (s.out_at != out_size || in_size - 2 - s.in_at != 4)
         return -1;
-    return adler32_of(out, out_size) == get32(in + 2 + s.in_at) ? 0 : -1;
+    return adler32_add(1, out, out_size) == get32(in + 2 + s.in_at) ? 0 : -1;
 }
 
 static int paeth(int a, int b, int c) {
@@ -447,7 +456,7 @@ int inst_png_read(const uint8_t *bytes, size_t size, InstPng *png) {
             goto done;
         uint32_t length = get32(bytes + at);
         const uint8_t *type = bytes + at + 4, *body = bytes + at + 8;
-        if (length > size - at - 12 || get32(body + length) != crc32_of(type, 4, body, length))
+        if (length > size - at - 12 || get32(body + length) != Com_Crc32(0, type, 4 + (size_t)length))
             goto done;
         at += 12 + (size_t)length;
         if (!header) {

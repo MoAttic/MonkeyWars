@@ -601,6 +601,11 @@ InstAssetsStatus inst_assets_verify_pk3(const InstGame *game, const char *pk3_pa
     return check_pk3(game, pk3_path, true, out_dump, err, err_cap);
 }
 
+InstAssetsStatus inst_assets_look_pk3(const InstGame *game, const char *pk3_path, const InstDump **out_dump, char *err,
+                                      size_t err_cap) {
+    return check_pk3(game, pk3_path, false, out_dump, err, err_cap);
+}
+
 bool inst_assets_pack_kept(const InstGame *game, const char *user, const char *edition_id) {
     char pk3[INST_PATH];
     if (snprintf(pk3, sizeof pk3, "%s/games/%s/%s.pk3", user, game_id_of(game), edition_id) >= (int)sizeof pk3)
@@ -821,10 +826,10 @@ int inst_assets_extract_pk3(const InstGame *game, const char *user, const InstRo
     if (progress)
         atomic_store(&progress->done, (uint_fast64_t)rom->size);
 
-    /* Verify completed .pk3 BEFORE atomic rename into place. */
+    /* Verify completed .pk3 BEFORE atomic rename into place. The import has read every byte of its pack back already. */
     const InstDump *checked = NULL;
     char vmsg[512] = "";
-    if (inst_assets_verify_pk3(game, tmp_pk3, &checked, vmsg, sizeof vmsg) != INST_ASSETS_OK ||
+    if (check_pk3(game, tmp_pk3, !recipe, &checked, vmsg, sizeof vmsg) != INST_ASSETS_OK ||
         checked != rom->dump) {
         drop_partial(tmp_pk3);
         snprintf(err, capacity, "extracted pack failed verification: %s", vmsg);

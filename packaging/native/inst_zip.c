@@ -8,6 +8,7 @@
 #define _POSIX_C_SOURCE 200809L /* NOLINT(bugprone-reserved-identifier,cert-dcl37-c,cert-dcl51-cpp) */
 #endif
 #include "packaging/native/inst_zip.h"
+#include "code/qcommon/com_crc32.h"
 #include "code/qcommon/com_hash.h"
 
 #include <errno.h>
@@ -254,29 +255,9 @@ static bool inflate_exact(const uint8_t *in, size_t in_size, uint8_t *out, size_
 
 /* ---- CRC-32 (IEEE) ---- */
 
-/**
- * Computes the CRC-32 of a buffer.
- * @param bytes The bytes.
- * @param size Their count.
- * @return The checksum.
- */
-static uint32_t crc32_of(const uint8_t *bytes, size_t size)
-{
-    static uint32_t table[256];
-    if (!table[1])
-        for (uint32_t n = 0; n < 256; n++) {
-            uint32_t c = n;
-            for (int k = 0; k < 8; k++) c = c & 1u ? 0xedb88320u ^ (c >> 1u) : c >> 1u;
-            table[n] = c;
-        }
-    uint32_t crc = 0xffffffffu;
-    for (size_t i = 0; i < size; i++) crc = table[(crc ^ bytes[i]) & 0xffu] ^ (crc >> 8u);
-    return ~crc;
-}
-
 uint32_t inst_zip_crc32(const void *data, size_t size)
 {
-    return crc32_of(data ? (const uint8_t *)data : (const uint8_t *)"", size);
+    return Com_Crc32(0, data, size);
 }
 
 /* ---- zip ---- */
@@ -494,7 +475,7 @@ void *inst_zip_extract(InstZip *zip, size_t index, size_t maximum, size_t *size,
         ok = inflate_exact(packed, e->compressed, out, e->size);
     }
     free(packed);
-    if (!ok || crc32_of(out, e->size) != e->crc) {
+    if (!ok || Com_Crc32(0, out, e->size) != e->crc) {
         free(out);
         fail(error, capacity, "damaged entry (data does not match its checksum)");
         return nullptr;

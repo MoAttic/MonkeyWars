@@ -17,6 +17,9 @@
 enum { FIGHTER_DOLLS_MOST = 128 };
 /* The mass a push is meant for, in kilograms. A heavier fighter flies less far. */
 #define FIGHTER_NOMINAL_MASS 70.0f
+/* The release of a death animation that has no mark of its own, and the latest one, in seconds. */
+#define FIGHTER_RELEASE_SECONDS 0.4f
+#define FIGHTER_RELEASE_MOST 5.0f
 
 typedef struct FighterDolls FighterDolls;
 typedef struct FighterDoll FighterDoll;
@@ -44,8 +47,10 @@ typedef struct FighterFall {
     MoTechTickRate rate; /* of the built frames */
     /* where the killing hit struck, or null. The limb there goes limp first */
     const MoTechVec3 *struck;
+    /* seconds the death animation holds the ragdoll whole. From there it lets go over 0.6 seconds */
+    float release;
 } FighterFall;
-/* MOTECH_ERR_FULL when the world has no room for one more. */
+/* MOTECH_ERR_FULL when the world has no room for one more. MOTECH_ERR_INVALID for a release under 0 or over the most. */
 int FighterDoll_Start(FighterDolls *dolls, const FighterFall *fall, FighterDoll **out);
 void FighterDoll_End(FighterDoll *doll);
 /* Moves the ragdoll in its death animation: the place of each joint now, turned as in the world and

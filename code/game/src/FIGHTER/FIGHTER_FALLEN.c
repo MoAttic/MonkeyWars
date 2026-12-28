@@ -190,6 +190,7 @@ static size_t s_count;
 static Life s_lives[SEATS];
 static Gibbed *s_gibbed[FIGURES];
 static MoTechRng s_rng; /* seeded anew for each level, so a replayed fight throws the same way */
+static FighterRehearsal s_rehearsal; /* how the deaths of the death stage are played, when it is on */
 
 static MoTechVec3 metres(CVector3 v) {
     return motech_vec3(v.x / UNITS, v.y / UNITS, v.z / UNITS);
@@ -765,7 +766,8 @@ static int start_doll(Fallen *fallen, const Life *life) {
                               .previous = fallen->look.previous,
                               .current = fallen->look.current,
                               .rate = {1, (uint64_t)llround(g_tickSeconds * (double)MOTECH_NS_PER_SECOND)},
-                              .struck = life->struck ? &life->where : NULL};
+                              .struck = life->struck ? &life->where : NULL,
+                              .release = s_rehearsal.on ? s_rehearsal.release : FIGHTER_RELEASE_SECONDS};
     int status = FighterDoll_Start(Fighter_FallenWorld(), &fall, &fallen->doll);
     while (status == MOTECH_ERR_FULL && s_count > 0) {
         end_oldest();
@@ -1150,9 +1152,13 @@ static void watch_players(bool ragdoll) {
     }
 }
 
+void Fighter_FallenRehearse(const FighterRehearsal *rehearsal) {
+    s_rehearsal = *rehearsal;
+}
+
 void Fighter_FallenStep(void) {
-    const bool on = G_OptionToggle("g_ragdoll");
-    const int fade = G_OptionInt("g_corpsefade");
+    const bool on = s_rehearsal.on ? !s_rehearsal.clip_alone : G_OptionToggle("g_ragdoll");
+    const int fade = s_rehearsal.on ? 0 : G_OptionInt("g_corpsefade");
     if (!on)
         end_corpses();
     watch_players(on);

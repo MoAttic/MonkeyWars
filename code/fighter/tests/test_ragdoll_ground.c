@@ -138,7 +138,7 @@ static Lie thrown(const MoTechPhysicsApi *api, const Runner *runner, const Throw
     FighterDolls *dolls = nullptr;
     FighterDoll *doll = nullptr;
     Test_Check(FighterDolls_Create(api, ground_in, &dolls) == MOTECH_OK, "a world");
-    const FighterFall fall = {&runner->fighter, stands, stands, RATE, nullptr};
+    const FighterFall fall = {&runner->fighter, stands, stands, RATE, nullptr, FIGHTER_RELEASE_SECONDS};
     Test_Check(FighterDoll_Start(dolls, &fall, &doll) == MOTECH_OK, "a body");
     const MoTechVec3 struck = {0.0f, 1.5f, 0.1f};
     Test_Check(FighterDoll_Push(doll, how->push, &struck) == MOTECH_OK, "a push");

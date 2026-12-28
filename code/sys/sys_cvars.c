@@ -149,11 +149,12 @@ static const SysCvarRow table[] = {
     RANGE("g_gibs", "3", 0, 3),
     RANGE("g_corpsefade", "10", -1, 86400),
     /* The showcase controls (game PORT/SHOWCASE.H): hold the intro, cycle the lighting and the view in seconds, and
-     * set the length of a bots only demo. */
+     * set the length of a bots only demo. g_deathStage plays one death animation (PORT/DEATH_STAGE.H). */
     SESSION_RANGE("g_introLoop", 1),
     SESSION_RANGE("g_lightingCycle", 60),
     SESSION_RANGE("g_viewCycle", 60),
     SESSION_RANGE("g_demoSeconds", 3600),
+    SESSION_RANGE("g_deathStage", 10),
     TOGGLE("g_skipIntro", "0"),
     {"g_language", "en", ARCHIVE, SYS_KIND_LANGUAGE, 0, 0, nullptr},
     TOGGLE("g_censoredModels", "0"),

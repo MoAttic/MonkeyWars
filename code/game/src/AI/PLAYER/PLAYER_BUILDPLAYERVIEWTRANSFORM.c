@@ -1,6 +1,7 @@
 #include <string.h>
 #include "ui/screens/pause_ids.h"
 #include "ui/screens/results_screens.h"
+#include "PORT/DEATH_STAGE.H"
 #include "PORT/MENU_SEAM.H"
 #include "PORT/NET_SEAM.H"
 #include "PORT/PLAYER_COMMAND.H"
@@ -130,9 +131,10 @@ void Player_UpdateWorldPlayers(CPlayerPool *world) {
             }
         }
         rules = &g_gameSettings.counters;
+        const bool staged = G_DeathStageStep();
         for (player = ((SharedPlayer *)(((CPlayerPool *)world)->m_ActiveList.head)); player != 0; player = ((SharedPlayer *)(player->next))) {
 #line 86
-            if (g_netSeam == NULL || !g_netSeam->command(player)) {
+            if (!staged && (g_netSeam == NULL || !g_netSeam->command(player))) {
                 ContPad_BuildControllerState((struct ControllerInput *)player->tuning, player);
                 if (player->computerControlled == 0) {
                     hand_look(player);

@@ -128,7 +128,7 @@ static FighterDoll *drop_at(FighterDolls *dolls, const Scout *scout, MoTechVec3 
         previous[j] = current[j];
         previous[j].position.x -= speed * FRAME;
     }
-    const FighterFall fall = {&scout->fighter, previous, current, RATE, nullptr};
+    const FighterFall fall = {&scout->fighter, previous, current, RATE, nullptr, FIGHTER_RELEASE_SECONDS};
     FighterDoll *doll = nullptr;
     CHECK(FighterDoll_Start(dolls, &fall, &doll) == MOTECH_OK);
     return doll;
@@ -309,13 +309,14 @@ typedef struct Death {
     float sink, lean, stride; /* metres, radians and metres in a second */
     MoTechVec3 push;
     const MoTechVec3 *struck;
+    float release; /* seconds the animation holds the body */
 } Death;
 
 static void play(const MoTechPhysicsApi *api, const Scout *scout, const Death *death, Track *out) {
     FighterDolls *dolls = make_world(api, &FLOOR);
     MoTechPose joints[JOINTS];
     memcpy(joints, scout->bind, sizeof(joints));
-    const FighterFall fall = {&scout->fighter, joints, joints, RATE, death->struck};
+    const FighterFall fall = {&scout->fighter, joints, joints, RATE, death->struck, death->release};
     FighterDoll *doll = nullptr;
     CHECK(FighterDoll_Start(dolls, &fall, &doll) == MOTECH_OK);
     CHECK(FighterDoll_Push(doll, death->push, nullptr) == MOTECH_OK);
@@ -360,7 +361,7 @@ static float apart(MoTechQuat a, MoTechQuat b) {
 /* The death animation reads first: the body stands up in it through the hold. Then it falls, and no frame jerks. */
 static void plays_then_lets_go(const MoTechPhysicsApi *api, const Scout *scout) {
     static Track track;
-    const Death leans = {.lean = 0.5f}; /* a doll that stands dead straight could stay on its feet */
+    const Death leans = {.lean = 0.5f, .release = FIGHTER_RELEASE_SECONDS}; /* a doll that stands dead straight could stay on its feet */
     play(api, scout, &leans, &track);
     for (int t = 0; t < HOLD_FRAMES; t++) {
         CHECK(fabsf(track.root[t].position.y - 1.0f) < 0.03f);
@@ -372,7 +373,7 @@ static void plays_then_lets_go(const MoTechPhysicsApi *api, const Scout *scout) 
     CHECK(roughest(&track) < 0.8f); /* a free fall alone gains 0.33 in a frame */
 
     /* it follows an animation that sinks, leans and steps aside */
-    const Death falls = {.sink = 0.15f, .lean = 1.0f, .stride = 0.8f};
+    const Death falls = {.sink = 0.15f, .lean = 1.0f, .stride = 0.8f, .release = FIGHTER_RELEASE_SECONDS};
     play(api, scout, &falls, &track);
     const int last = HOLD_FRAMES - 1;
     (void)printf("follows: %.3f m under, %.2f rad behind, %.2f m of %.2f m aside, roughest frame %.2f m/s\n",
@@ -386,22 +387,52 @@ static void plays_then_lets_go(const MoTechPhysicsApi *api, const Scout *scout) 
     CHECK(track.root[FRAMES - 1].position.y < 0.6f);
 }
 
+/* The frame in which the hips of a standing body first are 10 cm lower, with a release. */
+static int sinks_at(const MoTechPhysicsApi *api, const Scout *scout, float release) {
+    static Track track;
+    const Death leans = {.lean = 0.5f, .release = release};
+    play(api, scout, &leans, &track);
+    int t = 0;
+    while (t < FRAMES && track.root[t].position.y > 0.9f) {
+        t++;
+    }
+    return t;
+}
+
+/* The release of a fall says when its animation lets go. A body let go while it still stands upright takes a while to
+ * topple, so the falls lie closer together than the releases. One that no body can have is refused. */
+static void lets_go_at_its_mark(const MoTechPhysicsApi *api, const Scout *scout) {
+    const int at_once = sinks_at(api, scout, 0.0f);
+    const int usual = sinks_at(api, scout, FIGHTER_RELEASE_SECONDS);
+    const int late = sinks_at(api, scout, 0.8f);
+    (void)printf("the hips sink in frame %d, %d and %d with a release of 0, 0.4 and 0.8 seconds\n", at_once, usual, late);
+    CHECK(at_once + 3 <= usual && usual + 3 <= late && late < FRAMES);
+    FighterDolls *dolls = make_world(api, &FLOOR);
+    static const float refused[] = {-0.1f, FIGHTER_RELEASE_MOST + 0.1f, NAN};
+    for (size_t i = 0; i < sizeof(refused) / sizeof(refused[0]); i++) {
+        const FighterFall fall = {&scout->fighter, scout->bind, scout->bind, RATE, nullptr, refused[i]};
+        FighterDoll *doll = nullptr;
+        CHECK(FighterDoll_Start(dolls, &fall, &doll) == MOTECH_ERR_INVALID && doll == nullptr);
+    }
+    FighterDolls_Destroy(dolls);
+}
+
 /* A hit on the root weakens no limb, a shove slides the body on its feet, and a throw carries it off at once. */
 static void takes_the_blow(const MoTechPhysicsApi *api, const Scout *scout) {
     static Track track;
     const MoTechVec3 hips = {0.0f, 1.15f, 0.0f};
-    const Death gut = {.struck = &hips};
+    const Death gut = {.struck = &hips, .release = FIGHTER_RELEASE_SECONDS};
     play(api, scout, &gut, &track);
     CHECK(track.root[HOLD_FRAMES - 1].position.y > 0.97f);
 
-    const Death shove = {.push = {3.0f, 0.1f, 0.0f}};
+    const Death shove = {.push = {3.0f, 0.1f, 0.0f}, .release = FIGHTER_RELEASE_SECONDS};
     play(api, scout, &shove, &track);
     const float first = track.root[1].position.x - track.root[0].position.x;
     const float later = track.root[HOLD_FRAMES - 1].position.x - track.root[HOLD_FRAMES - 2].position.x;
     CHECK(first > 0.05f && later < 0.7f * first && later > -0.01f); /* it loses its speed and never turns back */
     CHECK(fabsf(track.root[HOLD_FRAMES - 1].position.y - 1.0f) < 0.05f);
 
-    const Death thrown = {.push = {10.0f, 5.0f, 0.0f}};
+    const Death thrown = {.push = {10.0f, 5.0f, 0.0f}, .release = FIGHTER_RELEASE_SECONDS};
     play(api, scout, &thrown, &track);
     (void)printf("a shove slides off at %.2f m/s, a throw flies %.2f m while the animation holds\n",
                  (double)(first / FRAME), (double)track.root[HOLD_FRAMES - 1].position.x);
@@ -423,7 +454,7 @@ static void never_stays_up(const MoTechPhysicsApi *api, const Scout *scout) {
         turns[ROOT] = motech_quat(sinf(0.5f * leans[i]), 0.0f, 0.0f, cosf(0.5f * leans[i]));
         MoTechPose stands[JOINTS];
         animate(turns, motech_vec3(0.0f, 0.0f, 0.0f), stands);
-        const FighterFall fall = {&scout->fighter, stands, stands, RATE, nullptr};
+        const FighterFall fall = {&scout->fighter, stands, stands, RATE, nullptr, FIGHTER_RELEASE_SECONDS};
         FighterDoll *doll = nullptr;
         CHECK(FighterDoll_Start(dolls, &fall, &doll) == MOTECH_OK);
         for (int t = 0; t < 180; t++) {
@@ -453,7 +484,7 @@ static void never_hangs(const MoTechPhysicsApi *api, const Scout *scout) {
     turns[LEG_RIGHT] = motech_quat(sinf(0.35f), 0.0f, 0.0f, cosf(0.35f));
     MoTechPose jumps[JOINTS];
     animate(turns, motech_vec3(0.0f, 0.0f, 0.0f), jumps);
-    const FighterFall fall = {&scout->fighter, jumps, jumps, RATE, nullptr};
+    const FighterFall fall = {&scout->fighter, jumps, jumps, RATE, nullptr, FIGHTER_RELEASE_SECONDS};
     FighterDoll *doll = nullptr;
     CHECK(FighterDoll_Start(dolls, &fall, &doll) == MOTECH_OK);
     CHECK(FighterDoll_Joints(doll, joints, JOINTS) == MOTECH_OK);
@@ -633,7 +664,7 @@ static void room(const MoTechPhysicsApi *api, const Scout *scout) {
     }
     run(dolls, 4);
     CHECK(middle(last).y > 0.5f);
-    const FighterFall fall = {&scout->fighter, scout->bind, scout->bind, RATE, nullptr};
+    const FighterFall fall = {&scout->fighter, scout->bind, scout->bind, RATE, nullptr, FIGHTER_RELEASE_SECONDS};
     FighterDoll *more = nullptr;
     CHECK(FighterDoll_Start(dolls, &fall, &more) == MOTECH_ERR_FULL);
     FighterDoll_End(last);
@@ -656,6 +687,7 @@ int main(void) {
     stays_over(api, &scout, &SLOPE, SLOPE_RISE, 0.0f);
     stays_over(api, &scout, &SLOPE, SLOPE_RISE, 6.0f);
     plays_then_lets_go(api, &scout);
+    lets_go_at_its_mark(api, &scout);
     takes_the_blow(api, &scout);
     never_stays_up(api, &scout);
     never_hangs(api, &scout);

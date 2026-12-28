@@ -213,7 +213,7 @@ int main(void) {
         Test_Check(cvar && !cvar->string[0] && !(cvar->flags & MOTECH_CVAR_ARCHIVE),
                    "a capture setting is empty by default and never saved");
     }
-    static const char *const showcase_cvars[] = {"g_introLoop", "g_lightingCycle", "g_viewCycle", "g_demoSeconds"};
+    static const char *const showcase_cvars[] = {"g_introLoop", "g_lightingCycle", "g_viewCycle", "g_demoSeconds", "g_deathStage"};
     for (size_t i = 0; i < sizeof showcase_cvars / sizeof *showcase_cvars; ++i) {
         const MoTechCvar *cvar = motech_cvar_find(registry, showcase_cvars[i]);
         Test_Check(cvar && !strcmp(cvar->string, "0") && !(cvar->flags & MOTECH_CVAR_ARCHIVE),

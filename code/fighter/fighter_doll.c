@@ -53,19 +53,17 @@ constexpr float PART_SIDE = 0.02f;   /* metres, the least half side of a part of
 constexpr float PART_BOUNCE = 0.35f;
 constexpr float PART_DAMPING = 0.05f;
 constexpr float PART_SPIN_DAMPING = 0.2f;
-/* The game builds 30 frames in a second. The death animation lasts a second in the ragdoll, and the
- * limb that was struck leaves it after half of that. The motors stay under a tenth of a second
- * behind the animation, and their torque lifts the chest with the head and both arms. */
-static const MoTechCharacterBlendConfig BLEND = {.death_ticks = 30,
-                                                 .death_limb_ticks = 15,
-                                                 .flinch_ticks = 1,
+/* How long the death animation takes to let go, from its release on. */
+constexpr float EASE_SECONDS = 0.6f;
+/* The motors stay under a tenth of a second behind the animation, and their torque lifts the chest with the head and
+ * both arms. The ticks of a death come from the release of each fall. */
+static const MoTechCharacterBlendConfig BLEND = {.flinch_ticks = 1,
                                                  .flinch_strength = 0.0f,
                                                  .hertz = 10.0f,
                                                  .damping_ratio = 1.0f,
                                                  .max_torque = 200.0f};
-/* The animation holds for 0.4 seconds, long enough to read the blow, and then eases out. */
-static const RagdollHandoffConfig HANDOFF = {.hold = 0.4f,
-                                             .follow_rate = 15.0f, /* a gap is gone in 0.2 seconds */
+/* The hold comes from the release of each fall. */
+static const RagdollHandoffConfig HANDOFF = {.follow_rate = 15.0f, /* a gap is gone in 0.2 seconds */
                                              .climb_most = 3.0f,
                                              .spin_most = 12.0f,
                                              .drag = 3.0f, /* it slides like one who braces */
@@ -94,7 +92,9 @@ struct FighterDoll {
     int32_t parents[MOTECH_RAGDOLL_MAX_JOINTS];
     float mass;
     MoTechCharacterBlend blend;
+    MoTechCharacterBlendConfig blending;
     RagdollHandoff handoff;
+    RagdollHandoffConfig handing;
     float frame;    /* seconds of a built frame */
     MoTechVec3 led; /* where the last animation had the root */
     float standing; /* how far the highest limb was over the ground in the first one */
@@ -477,7 +477,8 @@ static int release(FighterDoll *doll, const MoTechRagdollJoint *joints) {
         places[i] = (MoTechPose){joints[i].body.position, joints[i].body.rotation};
     }
     const MoTechCharacterRig rig = {doll->parents, doll->source->bone_count};
-    const MoTechCharacterFrame frame = {.rig = &rig, .config = &BLEND, .blend = &doll->blend, .animation = places};
+    const MoTechCharacterFrame frame = {
+        .rig = &rig, .config = &doll->blending, .blend = &doll->blend, .animation = places};
     const MoTechCharacterWorld world = FighterDolls_World(doll->dolls);
     const MoTechCharacterRelease release = {.bones = doll->bodies,
                                             .count = doll->source->bone_count,
@@ -512,7 +513,20 @@ static bool fall_ok(const FighterFall *fall) {
     if (fall->source == nullptr || fall->previous == nullptr || fall->current == nullptr) {
         return false;
     }
-    return source_ok(fall->source);
+    const bool release_ok = fall->release >= 0.0f && fall->release <= FIGHTER_RELEASE_MOST;
+    return release_ok && source_ok(fall->source);
+}
+
+/* Sets how long the animation of a fall holds the ragdoll and how it lets go. The limb that was struck leaves it after
+ * half of that time. */
+static void time_release(FighterDoll *doll, float release) {
+    const float whole = release + EASE_SECONDS;
+    const uint32_t ticks = (uint32_t)lroundf(whole / doll->frame);
+    doll->blending = BLEND;
+    doll->blending.death_ticks = ticks > 2 ? ticks : 2;
+    doll->blending.death_limb_ticks = doll->blending.death_ticks / 2;
+    doll->handing = HANDOFF;
+    doll->handing.hold = release / whole;
 }
 
 int FighterDoll_Start(FighterDolls *dolls, const FighterFall *fall, FighterDoll **out) {
@@ -542,6 +556,7 @@ int FighterDoll_Start(FighterDolls *dolls, const FighterFall *fall, FighterDoll 
     doll->source = fall->source;
     doll->slot = slot;
     doll->frame = (float)(1.0 / motech_tick_rate_hz(fall->rate));
+    time_release(doll, fall->release);
     seat_riders(doll, fall);
     dolls->slots[slot] = doll;
     status = make_doll(doll, fall, joints);
@@ -585,7 +600,7 @@ void FighterDoll_End(FighterDoll *doll) {
 }
 
 bool FighterDoll_Limp(const FighterDoll *doll) {
-    return motech_character_blend_active(&doll->blend, &BLEND) != 1;
+    return motech_character_blend_active(&doll->blend, &doll->blending) != 1;
 }
 
 bool FighterDoll_Rests(const FighterDoll *doll) {
@@ -690,7 +705,7 @@ static int carry(FighterDoll *doll, const MoTechPose *animation, bool stands, fl
     doll->led = wanted.position;
     doll->driven = true;
     RagdollHandoffKick kick;
-    status = RagdollHandoff_Step(&doll->handoff, &HANDOFF, &goal, &root, share, doll->frame, &kick);
+    status = RagdollHandoff_Step(&doll->handoff, &doll->handing, &goal, &root, share, doll->frame, &kick);
     return status != MOTECH_OK ? status : kick_all(doll, root.position, &kick);
 }
 
@@ -703,7 +718,7 @@ int FighterDoll_Drive(FighterDoll *doll, const MoTechPose *animation, size_t joi
     }
     const Pack_Fighter *source = doll->source;
     const MoTechCharacterRig rig = {doll->parents, source->bone_count};
-    const MoTechCharacterFrame frame = {.rig = &rig, .config = &BLEND, .blend = &doll->blend};
+    const MoTechCharacterFrame frame = {.rig = &rig, .config = &doll->blending, .blend = &doll->blend};
     MoTechQuat targets[MOTECH_RAGDOLL_MAX_JOINTS];
     float strengths[MOTECH_RAGDOLL_MAX_JOINTS];
     bool bears[MOTECH_RAGDOLL_MAX_JOINTS] = {false};
@@ -712,7 +727,7 @@ int FighterDoll_Drive(FighterDoll *doll, const MoTechPose *animation, size_t joi
         return status;
     }
     for (uint32_t i = 0; i < source->bone_count; i++) {
-        strengths[i] = RagdollHandoff_Share(strengths[i], HANDOFF.hold);
+        strengths[i] = RagdollHandoff_Share(strengths[i], doll->handing.hold);
     }
     doll->freed = RagdollHandoff_Grip(strengths[0]) == 0.0f;
     status = carry(doll, animation, find_bearing(source, animation, bears), strengths[0]);
@@ -728,7 +743,7 @@ int FighterDoll_Drive(FighterDoll *doll, const MoTechPose *animation, size_t joi
     const MoTechRagdollDrive drive = {targets,     strengths,           source->bone_count,
                                       BLEND.hertz, BLEND.damping_ratio, BLEND.max_torque};
     status = doll->dolls->api->ragdoll_drive(doll->dolls->world, doll->ragdoll, &drive);
-    return status != MOTECH_OK ? status : motech_character_blend_step(&doll->blend, &BLEND);
+    return status != MOTECH_OK ? status : motech_character_blend_step(&doll->blend, &doll->blending);
 }
 
 /* How much of a push meant for the nominal fighter this one takes. */
@@ -913,7 +928,7 @@ static int tip(FighterDoll *doll, const MoTechBodyState *root, const MoTechPose 
     const RagdollStand stand = {height, doll->standing, motech_vec3_sub(root->position, doll->died)};
     RagdollHandoffKick kick = {0};
     const int status =
-        RagdollHandoff_Tip(&doll->handoff, &HANDOFF, &stand, root->velocity, seconds, &kick.velocity);
+        RagdollHandoff_Tip(&doll->handoff, &doll->handing, &stand, root->velocity, seconds, &kick.velocity);
     const bool tips = motech_vec3_length(kick.velocity) > 0.0f;
     return status == MOTECH_OK && tips ? kick_all(doll, root->position, &kick) : status;
 }

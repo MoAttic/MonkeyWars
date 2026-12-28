@@ -32,6 +32,8 @@ QUIET(Cache_SendCompletionMessage)
 QUIET(Cache_SetResourceActivityState)
 QUIET(Camera_UpdateViewportLayoutAndBounds)
 QUIET(Capture_FrameBuilt)
+bool G_DeathStageStep(void);
+bool G_DeathStageStep(void) { return false; }
 int Capture_StillDue(void);
 int Capture_StillDue(void) { return 0; }
 /* The step a player command is stamped with. No case reads it, and no case seeds the random streams. */

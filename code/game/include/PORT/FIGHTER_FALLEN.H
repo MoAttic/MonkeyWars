@@ -27,6 +27,14 @@ void Fighter_FallenBind(const MoTechPhysicsApi *physics);
 void Fighter_LevelLeft(void);
 /* Once for each frame the match runs, after its players and its projectiles moved. */
 void Fighter_FallenStep(void);
+/* How the death stage (PORT/DEATH_STAGE.H) plays the next deaths, in place of the settings. A body goes as its player
+ * comes back. */
+typedef struct FighterRehearsal {
+    bool on;
+    bool clip_alone; /* the death animation to its end, without a ragdoll */
+    float release;   /* FighterFall.release */
+} FighterRehearsal;
+void Fighter_FallenRehearse(const FighterRehearsal *rehearsal);
 /* True while a dead player is drawn and hit as a body of its own, so its actor is neither. */
 bool Fighter_HasFallen(const struct SharedPlayer *player);
 /* Tells that a player was placed. Its body stays behind, or goes with g_corpsefade 0. */

@@ -9,6 +9,7 @@
 #include "PORT/GAME_AUDIO.H"
 #include <math.h>
 #include "COMMON/GAMEPLAY_CAMERA.H"
+#include "PORT/DEATH_STAGE.H"
 #include "PORT/GAME_OPTIONS.H"
 #include "ui/hud.h"
 #include "CAMERA/CAMERA_VIEW.H"
@@ -156,6 +157,9 @@ void Player_DrawHeadsUpDisplay(SharedPlayer *player, GameplayCamera *view) {
     HudScorePlace place;
     const HudCounterView area = Hud_ViewOf(view);
     if ((g_gameSession.simFrozen != 0 || g_gameSession.matchPaused != 0) && !PauseShowsHud(UI_ScreenTop(UI_LAYER_MENU))) {
+        return;
+    }
+    if (G_DeathStageOn()) {
         return;
     }
     /* The monkey assignment icon the round update queued for this view (see PLAYER_UPDATEFRAGTAGSELECTION.c). */
@@ -1192,7 +1196,7 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
         ((SharedPlayer *)player)->movementSpeed *= 0.001f;
       }
     }
-    if ((((u8 *)(g_currentActorInstance.actor)) != 0) && ((*((u8 *)(g_currentActorInstance.actor))) == 3))
+    if ((((u8 *)(g_currentActorInstance.actor)) != 0) && ((*((u8 *)(g_currentActorInstance.actor))) == 3) && !G_DeathStageOn())
     {
       Pickup_TryCollectActor(player, ((u8 *)(g_currentActorInstance.actor)));
     }

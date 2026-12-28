@@ -103,7 +103,7 @@ static float gap_after(const MoTechPhysicsApi *api, const Runner *runner, MoTech
     FighterDolls *dolls = nullptr;
     FighterDoll *doll = nullptr;
     Test_Check(FighterDolls_Create(api, corridor, &dolls) == MOTECH_OK, "a world");
-    const FighterFall fall = {&runner->fighter, runner->bind, runner->bind, RATE, nullptr};
+    const FighterFall fall = {&runner->fighter, runner->bind, runner->bind, RATE, nullptr, FIGHTER_RELEASE_SECONDS};
     Test_Check(FighterDoll_Start(dolls, &fall, &doll) == MOTECH_OK, "a body");
     Test_Check(FighterDoll_Push(doll, push, nullptr) == MOTECH_OK, "a blow");
     for (int f = 0; f < FALL_FRAMES; ++f) {

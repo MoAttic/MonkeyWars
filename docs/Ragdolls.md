@@ -51,6 +51,22 @@ in four seconds, until its highest limb is down. One that kneels or sits is tipp
 A shove slides the held body, which brakes. A hit that lifts it faster than one metre in a second throws it clear at once. It
 tumbles freely while its limbs still follow the animation. A fighter that dies in the air falls from the first frame.
 
+Each fall names its release, the time the animation holds the body whole (`FighterFall.release`). The game uses 0.4 seconds.
+From the release on the hold eases out over 0.6 seconds, whatever the release is.
+
+## Watching a death animation
+
+`g_deathStage` 1 to 10 shows one death animation of the cartridge from the side, in a match of bots with one camera:
+
+```sh
+monkeywars +set g_skipIntro 1 +set g_gibs 0 +set g_deathStage 1 +demo 4 1 4 bloodlust
+```
+
+The first bot holds the view and the next three stand in a row and die together, first with the clip alone and then with the
+ragdoll. `characters 4,1,5,6` in `autoexec.cfg` picks them. Lines on the screen name the clip and its proposed release. The clips and their releases are in
+`code/fighter/death_takes.c`. The row needs 8 m of flat floor. CATHEDRAL (4) has it with nothing in the way. The setting holds for one run and is never saved.
+The stage stops in a frag tag match, because the tag turns a fighter into the monkey, which has no such animations.
+
 ## Parts of a split fighter
 
 `g_gibs` at HIGH or EXTREME splits a fighter into six parts: the torso with the hips, the head, two arms and two legs. The

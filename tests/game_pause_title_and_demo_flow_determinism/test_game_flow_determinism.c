@@ -219,6 +219,11 @@ int UI_ScreenRefresh(int owner) {
     return MOTECH_OK;
 }
 
+void UI_SceneRaise(int layer, int events) {
+    (void)layer;
+    (void)events;
+}
+
 bool G_FrontendActive(void) {
     return UI_ScreenTop(UI_LAYER_MENU) >= 0;
 }

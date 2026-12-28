@@ -806,6 +806,12 @@ static MwuiRect words_box(void)
     return box;
 }
 
+/** Tells whether two rectangles are the same. */
+static bool same_rect(MoTechRect a, MoTechRect b)
+{
+    return a.x == b.x && a.y == b.y && a.w == b.w && a.h == b.h;
+}
+
 /**
  * The menu of the Controller Pak opens and closes on the measured curve: its words spring in and fold out about the middle of the
  * picture, also between two menu ticks, and its steel frame stands in its place in every picture of both ways.
@@ -844,7 +850,9 @@ static void check_pak_tween(void)
                            "the words follow the curve across");
                 Test_Check(fabsf(box.y0 - 540.0f - (full.y0 - 540.0f) * y) <= 1.0f && fabsf(box.y1 - 540.0f - (full.y1 - 540.0f) * y) <= 1.0f,
                            "and down");
-                Test_Check(rec.steel_quads == 2 && memcmp(rec.steel, still.steel, sizeof rec.steel) == 0, "the frame never moves");
+                Test_Check(rec.steel_quads == 2 && same_rect(rec.steel[0], still.steel[0]) &&
+                               same_rect(rec.steel[1], still.steel[1]),
+                           "the frame never moves");
             }
         }
     }
@@ -860,7 +868,8 @@ int main(void)
     const MoTechImage white = {UI_FONT_COLUMNS * CELL_W, UI_FONT_ROWS * CELL_H, g_white_px};
     UI_FontMetrics metrics;
     ui_test_metrics_fill(&metrics, INK_W, CELL_H);
-    const MoTechImage *const banks[UI_TEST_FONT_BANKS] = {&atlas, &white, &atlas};
+    metrics.bank_count = UI_FONT_STYLE_THIN_GOLD + 1; /* the headings of the Controller Pak pages read this bank */
+    const MoTechImage *const banks[UI_FONT_STYLE_THIN_GOLD + 1] = {&atlas, &white, &atlas, &atlas, &atlas, &atlas};
     static uint8_t rock_px[ROCK_SIDE * ROCK_SIDE * 4], inset_px[INSET_SIDE * INSET_SIDE * 4];
     const MoTechImage art[UI_ART_COUNT] = {[UI_ART_ROCK] = {ROCK_SIDE, ROCK_SIDE, rock_px},
                                            [UI_ART_ROCK_INSET] = {INSET_SIDE, INSET_SIDE, inset_px}};

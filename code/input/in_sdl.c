@@ -126,25 +126,27 @@ static void emit_pad(int player, int index, bool down)
  */
 static int pad_index(SDL_GamepadButton button)
 {
-    switch (button) {
-    case SDL_GAMEPAD_BUTTON_SOUTH: return 0;
-    case SDL_GAMEPAD_BUTTON_EAST: return 1;
-    case SDL_GAMEPAD_BUTTON_WEST: return 2;
-    case SDL_GAMEPAD_BUTTON_NORTH: return 3;
-    case SDL_GAMEPAD_BUTTON_BACK: return 4;
-    case SDL_GAMEPAD_BUTTON_START: return 5;
-    case SDL_GAMEPAD_BUTTON_LEFT_STICK: return 6;
-    case SDL_GAMEPAD_BUTTON_RIGHT_STICK: return 7;
-    case SDL_GAMEPAD_BUTTON_LEFT_SHOULDER: return 8;
-    case SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER: return 9;
-    case SDL_GAMEPAD_BUTTON_DPAD_UP: return 10;
-    case SDL_GAMEPAD_BUTTON_DPAD_DOWN: return 11;
-    case SDL_GAMEPAD_BUTTON_DPAD_LEFT: return 12;
-    case SDL_GAMEPAD_BUTTON_DPAD_RIGHT: return 13;
-    case SDL_GAMEPAD_BUTTON_GUIDE: return 14;
-    case SDL_GAMEPAD_BUTTON_MISC1: return 15;
-    default: return -1;
-    }
+    static const SDL_GamepadButton named[] = {
+        SDL_GAMEPAD_BUTTON_SOUTH,         SDL_GAMEPAD_BUTTON_EAST,           SDL_GAMEPAD_BUTTON_WEST,
+        SDL_GAMEPAD_BUTTON_NORTH,         SDL_GAMEPAD_BUTTON_BACK,           SDL_GAMEPAD_BUTTON_START,
+        SDL_GAMEPAD_BUTTON_LEFT_STICK,    SDL_GAMEPAD_BUTTON_RIGHT_STICK,    SDL_GAMEPAD_BUTTON_LEFT_SHOULDER,
+        SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, SDL_GAMEPAD_BUTTON_DPAD_UP,       SDL_GAMEPAD_BUTTON_DPAD_DOWN,
+        SDL_GAMEPAD_BUTTON_DPAD_LEFT,     SDL_GAMEPAD_BUTTON_DPAD_RIGHT,     SDL_GAMEPAD_BUTTON_GUIDE,
+        SDL_GAMEPAD_BUTTON_MISC1};
+    for (size_t i = 0; i < sizeof named / sizeof named[0]; ++i)
+        if (named[i] == button)
+            return (int)i;
+    return -1;
+}
+
+/**
+ * Tells whether a player number names a slot.
+ * @param player Zero based player.
+ * @return True for a slot.
+ */
+static bool player_valid(int player)
+{
+    return player >= 0 && player < IN_PLAYERS;
 }
 
 /**
@@ -225,8 +227,8 @@ static void close_pad(int slot)
     /* Downwards, since a release moves the last held button into its place and a refused one stays where it is. */
     for (size_t i = held_count; i-- > 0;) {
         const uint32_t owner = (held[i].code >> 8u) & 0xFFu;
-        if (held[i].device == MOTECH_DEVICE_GAMEPAD && !scripted(held[i]) &&
-            (owner == (uint32_t)slot || owner == (uint32_t)(IN_PAD_MENU_SEAT + slot)))
+        const bool owned = owner == (uint32_t)slot || owner == (uint32_t)(IN_PAD_MENU_SEAT + slot);
+        if (held[i].device == MOTECH_DEVICE_GAMEPAD && !scripted(held[i]) && owned)
             emit_button(MOTECH_DEVICE_GAMEPAD, held[i].code, false);
     }
     for (int axis = 0; axis < SDL_GAMEPAD_AXIS_COUNT; ++axis) {
@@ -457,7 +459,9 @@ static void text_typed(const char *text)
  */
 static void wheel_travel(float travel)
 {
-    if ((travel > 0 && wheel_rest < 0) || (travel < 0 && wheel_rest > 0))
+    const bool turned_up = travel > 0 && wheel_rest < 0;
+    const bool turned_down = travel < 0 && wheel_rest > 0;
+    if (turned_up || turned_down)
         wheel_rest = 0;
     wheel_rest += fmaxf(-(float)WHEEL_NOTCHES_MAX, fminf((float)WHEEL_NOTCHES_MAX, travel));
     const float whole = truncf(wheel_rest);
@@ -470,60 +474,61 @@ static void wheel_travel(float travel)
 }
 
 /**
- * Translates one SDL event and queues the input events it makes.
- * @param event The event as SDL delivered it.
+ * Translates a press or a release of a key.
+ * @param key The key event.
  */
-void IN_SdlEvent(const SDL_Event *event)
+static void key_event(const SDL_KeyboardEvent *key)
 {
-    if (!event)
+    if (key->repeat)
         return;
-    screen_tapped(event);
-    if (IN_TouchEvent(event))
+    if (key->down)
+        IN_SeatInputKeyboard(0); /* any key, bound or not, is the keyboard speaking */
+    if (key->down && typed(key))
         return;
+    const uint32_t code = IN_KeymapKeyCode((int)key->scancode);
+    if (code)
+        emit_button(MOTECH_DEVICE_KEYBOARD, code, key->down);
+    const bool number = key->scancode >= SDL_SCANCODE_1 && key->scancode <= SDL_SCANCODE_0;
+    if (key->down && number && !console_open())
+        IN_PadNumberKey((int)(key->scancode - SDL_SCANCODE_1) + 1);
+}
+
+/**
+ * Translates a press or a release of a mouse button.
+ * @param button The button event.
+ */
+static void mouse_button_event(const SDL_MouseButtonEvent *button)
+{
+    if (button->down)
+        IN_SeatInputKeyboard(0);
+    const uint32_t code = IN_KeymapMouseCode(button->button);
+    if (code)
+        emit_button(MOTECH_DEVICE_MOUSE, code, button->down);
+}
+
+/**
+ * Translates a move of the mouse.
+ * @param moved The motion event.
+ */
+static void mouse_motion_event(const SDL_MouseMotionEvent *moved)
+{
+    /* A free pointer still moves the menus, which read its place, but it has no counts to turn the view by. */
+    MoTechInputEvent motion = {.type = MOTECH_INPUT_MOTION, .device = MOTECH_DEVICE_MOUSE};
+    if (mouse_captured) {
+        motion.dx = moved->xrel;
+        motion.dy = moved->yrel;
+    }
+    IN_SeatInputKeyboard(0);
+    (void)queue(&motion);
+}
+
+/**
+ * Translates an event of a gamepad.
+ * @param event The event as SDL delivered it, of any kind.
+ */
+static void gamepad_event(const SDL_Event *event)
+{
     switch (event->type) {
-    case SDL_EVENT_KEY_DOWN:
-    case SDL_EVENT_KEY_UP: {
-        if (event->key.repeat)
-            return;
-        if (event->key.down)
-            IN_SeatInputKeyboard(0); /* any key, bound or not, is the keyboard speaking */
-        if (event->key.down && typed(&event->key))
-            return;
-        const uint32_t code = IN_KeymapKeyCode((int)event->key.scancode);
-        if (code)
-            emit_button(MOTECH_DEVICE_KEYBOARD, code, event->key.down);
-        if (event->key.down && event->key.scancode >= SDL_SCANCODE_1 && event->key.scancode <= SDL_SCANCODE_0 && !console_open())
-            IN_PadNumberKey((int)(event->key.scancode - SDL_SCANCODE_1) + 1);
-        return;
-    }
-    case SDL_EVENT_MOUSE_BUTTON_DOWN:
-    case SDL_EVENT_MOUSE_BUTTON_UP: {
-        if (event->button.down)
-            IN_SeatInputKeyboard(0);
-        const uint32_t code = IN_KeymapMouseCode(event->button.button);
-        if (code)
-            emit_button(MOTECH_DEVICE_MOUSE, code, event->button.down);
-        return;
-    }
-    case SDL_EVENT_MOUSE_MOTION: {
-        /* A free pointer still moves the menus, which read its place, but it has no counts to turn the view by. */
-        MoTechInputEvent motion = {.type = MOTECH_INPUT_MOTION, .device = MOTECH_DEVICE_MOUSE};
-        if (mouse_captured) {
-            motion.dx = event->motion.xrel;
-            motion.dy = event->motion.yrel;
-        }
-        IN_SeatInputKeyboard(0);
-        (void)queue(&motion);
-        return;
-    }
-    case SDL_EVENT_MOUSE_WHEEL:
-        IN_SeatInputKeyboard(0);
-        if (isfinite(event->wheel.y))
-            wheel_travel(event->wheel.y);
-        return;
-    case SDL_EVENT_TEXT_INPUT:
-        text_typed(event->text.text);
-        return;
     case SDL_EVENT_GAMEPAD_ADDED:
         (void)open_pad(event->gdevice.which);
         return;
@@ -547,13 +552,58 @@ void IN_SdlEvent(const SDL_Event *event)
             gamepad_axis(slot, event->gaxis.axis, event->gaxis.value);
         return;
     }
+    default:
+        return;
+    }
+}
+
+/**
+ * Releases every button a device holds, since the window does not see its release.
+ */
+static void focus_lost(void)
+{
+    wheel_rest = 0;
+    for (size_t i = held_count; i-- > 0;)
+        if (!scripted(held[i]))
+            emit_button(held[i].device, held[i].code, false);
+}
+
+/**
+ * Translates one SDL event and queues the input events it makes.
+ * @param event The event as SDL delivered it.
+ */
+void IN_SdlEvent(const SDL_Event *event)
+{
+    if (!event)
+        return;
+    screen_tapped(event);
+    if (IN_TouchEvent(event))
+        return;
+    switch (event->type) {
+    case SDL_EVENT_KEY_DOWN:
+    case SDL_EVENT_KEY_UP:
+        key_event(&event->key);
+        return;
+    case SDL_EVENT_MOUSE_BUTTON_DOWN:
+    case SDL_EVENT_MOUSE_BUTTON_UP:
+        mouse_button_event(&event->button);
+        return;
+    case SDL_EVENT_MOUSE_MOTION:
+        mouse_motion_event(&event->motion);
+        return;
+    case SDL_EVENT_MOUSE_WHEEL:
+        IN_SeatInputKeyboard(0);
+        if (isfinite(event->wheel.y))
+            wheel_travel(event->wheel.y);
+        return;
+    case SDL_EVENT_TEXT_INPUT:
+        text_typed(event->text.text);
+        return;
     case SDL_EVENT_WINDOW_FOCUS_LOST:
-        wheel_rest = 0;
-        for (size_t i = held_count; i-- > 0;)
-            if (!scripted(held[i]))
-                emit_button(held[i].device, held[i].code, false);
+        focus_lost();
         return;
     default:
+        gamepad_event(event);
         return;
     }
 }
@@ -706,44 +756,47 @@ int IN_SdlSeatPlug(int player, bool on)
 }
 
 /**
- * Turns the input of a player to the next connected one. The first player also has the keyboard and mouse alone, which
- * frees its pad. A pad another player holds changes places with the pad of this player.
- * @param player Zero based player.
+ * Steps through a ring of choices.
+ * @param at The choice that holds, or -1 for none.
+ * @param choices The number of choices.
  * @param delta Minus one or one.
- * @return MOTECH_OK, MOTECH_ERR_INVALID for a player or delta out of range, MOTECH_ERR_NOT_FOUND when there is no other
- * input, or the refusal of a pad.
+ * @return The next choice, the same one when there is no other.
  */
-int IN_SdlSeatTurn(int player, int delta)
+static int next_choice(int at, int choices, int delta)
 {
-    if (player < 0 || player >= IN_PLAYERS || (delta != 1 && delta != -1))
-        return MOTECH_ERR_INVALID;
-    int count = 0;
-    SDL_JoystickID *ids = pad_ids(&count);
-    if (!ids) {
-        IN_Log(MOTECH_LOG_ERROR, "cannot list the gamepads: %s", SDL_GetError());
-        return MOTECH_ERR_IO;
-    }
-    /* Choice 0 of the first player is the keyboard and mouse alone, so its pads start one later. */
-    const int first_pad = player == 0 ? 1 : 0;
-    const int choices = count + first_pad;
-    const SDL_JoystickID own = pads[player].pad ? pads[player].id : 0;
-    int at = first_pad ? 0 : -1;
-    for (int i = 0; own && i < count; ++i)
-        if (ids[i] == own)
-            at = i + first_pad;
-    int next = at;
-    if (choices != 0) {
-        if (at < 0) {
-            next = delta < 0 ? choices - 1 : 0;
-        } else {
-            const int offset = delta < 0 ? choices - 1 : 1;
-            next = (at + offset) % choices;
-        }
-    }
-    const SDL_JoystickID wanted = next >= first_pad && next < choices ? ids[next - first_pad] : 0;
-    SDL_free(ids);
-    if (next == at)
-        return MOTECH_ERR_NOT_FOUND;
+    if (choices == 0)
+        return at;
+    if (at < 0)
+        return delta < 0 ? choices - 1 : 0;
+    const int offset = delta < 0 ? choices - 1 : 1;
+    return (at + offset) % choices;
+}
+
+/**
+ * Finds a pad in a list.
+ * @param ids The list.
+ * @param count Its length.
+ * @param id The pad, 0 for none.
+ * @return The last place it stands at, or -1.
+ */
+static int listed_at(const SDL_JoystickID *ids, int count, SDL_JoystickID id)
+{
+    int at = -1;
+    for (int i = 0; id && i < count; ++i)
+        if (ids[i] == id)
+            at = i;
+    return at;
+}
+
+/**
+ * Gives a player another pad. A pad another player holds changes places with the pad of this player.
+ * @param player Zero based player.
+ * @param own The pad of the player, 0 for none.
+ * @param wanted The pad to take, 0 for none.
+ * @return MOTECH_OK or the refusal of a pad.
+ */
+static int swap_pads(int player, SDL_JoystickID own, SDL_JoystickID wanted)
+{
     const int holder = wanted ? slot_of(wanted) : -1;
     if (own)
         close_pad(player);
@@ -756,13 +809,43 @@ int IN_SdlSeatTurn(int player, int delta)
 }
 
 /**
+ * Turns the input of a player to the next connected one. The first player also has the keyboard and mouse alone, which
+ * frees its pad. A pad another player holds changes places with the pad of this player.
+ * @param player Zero based player.
+ * @param delta Minus one or one.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID for a player or delta out of range, MOTECH_ERR_NOT_FOUND when there is no other
+ * input, or the refusal of a pad.
+ */
+int IN_SdlSeatTurn(int player, int delta)
+{
+    const bool step = delta == 1 || delta == -1;
+    if (!player_valid(player) || !step)
+        return MOTECH_ERR_INVALID;
+    int count = 0;
+    SDL_JoystickID *ids = pad_ids(&count);
+    if (!ids) {
+        IN_Log(MOTECH_LOG_ERROR, "cannot list the gamepads: %s", SDL_GetError());
+        return MOTECH_ERR_IO;
+    }
+    /* Choice 0 of the first player is the keyboard and mouse alone, so its pads start one later. */
+    const int first_pad = player == 0 ? 1 : 0;
+    const int choices = count + first_pad;
+    const SDL_JoystickID own = pads[player].pad ? pads[player].id : 0;
+    const int at = listed_at(ids, count, own) + first_pad;
+    const int next = next_choice(at, choices, delta);
+    const SDL_JoystickID wanted = next >= first_pad && next < choices ? ids[next - first_pad] : 0;
+    SDL_free(ids);
+    return next == at ? MOTECH_ERR_NOT_FOUND : swap_pads(player, own, wanted);
+}
+
+/**
  * Tests a player slot for a connected gamepad.
  * @param player Zero based player.
  * @return True when a pad is open in the slot.
  */
 bool IN_SdlPadConnected(int player)
 {
-    return player >= 0 && player < IN_PLAYERS && pads[player].pad && SDL_GamepadConnected(pads[player].pad);
+    return player_valid(player) && pads[player].pad && SDL_GamepadConnected(pads[player].pad);
 }
 
 /**
@@ -821,7 +904,8 @@ bool IN_SdlRunnerVibrates(int player)
  */
 int IN_SdlRumble(int player, float strength, uint32_t milliseconds)
 {
-    if (player < 0 || player >= IN_PLAYERS || !(strength >= 0.0f && strength <= 1.0f))
+    const bool within = strength >= 0.0f && strength <= 1.0f;
+    if (!player_valid(player) || !within)
         return MOTECH_ERR_INVALID;
     if (!IN_SdlPadConnected(player))
         return MOTECH_ERR_NOT_FOUND;

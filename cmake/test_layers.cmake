@@ -112,7 +112,8 @@ rage_test_layer("slice;sanitize" tests/ui_navigation_focus_and_layout_exhaustive
 rage_test_layer("slice;sanitize" code/ui/tests ui_test_steel_caps)
 rage_test_layer("slice;sanitize" tests/ui_navigation_focus_and_layout_exhaustive ui_nav_stress_caps)
 # 22 weapons tapped at every phase of a game frame: 594 runs of several simulated seconds.
-rage_test_layer("slice;sanitize" tests/weapon_trigger weapon_trigger_every_weapon)
+rage_test_layer("slice;sanitize" tests/weapon_trigger weapon_trigger_every_weapon_30 weapon_trigger_every_weapon_60
+    weapon_trigger_every_weapon_120 weapon_trigger_every_weapon_240)
 rage_test_layer("slice;sanitize" tests/ui_console_overlay_and_text_layout_determinism uco_ui_overlay_determinism
     uco_ui_overlay_determinism_a5 uco_ui_overlay_determinism_5a)
 # Every bit of the sound bank flipped, close to 100 ms of CPU alone.

@@ -159,7 +159,7 @@ clean.boolean-chain code/game/src/MENU/ITEMS/OVLSCENE_LOADSCENERESOURCES/G_GRAPH
 clean.boolean-chain code/game/src/MENU/ITEMS/PLAYER/PLAYER_DRAWPULSINGMENUSPRITE.c 2
 clean.boolean-chain code/game/src/MENU/LEVEL/TRIALS/TRIALS_ACTION.c 2
 clean.boolean-chain code/game/src/MENU/MODELS/MENU_MODELS.c 1
-clean.boolean-chain code/game/src/MENU/PAK/ACTION/PAK_ACTION.c 2
+clean.boolean-chain code/game/src/MENU/PAK/ACTION/PAK_ACTION.c 1
 clean.boolean-chain code/game/src/MENU/PAK/MENU/G_MENUCENTERFRACTION.c 1
 clean.boolean-chain code/game/src/MENU/PAK/MENU/pak_menu_entries.c 2
 clean.boolean-chain code/game/src/MENU/SETTINGS/MENU_PAUSELOADOUT.c 1
@@ -266,7 +266,7 @@ clean.boolean-chain code/ui/mwui_theme.c 3
 clean.boolean-chain code/ui/name_entry.c 2
 clean.boolean-chain code/ui/preview_spin.h 1
 clean.boolean-chain code/ui/screens/match_screens.c 1
-clean.boolean-chain code/ui/screens/pak_model.c 3
+clean.boolean-chain code/ui/screens/pak_model.c 2
 clean.boolean-chain code/ui/screens/pak_screens.c 3
 clean.boolean-chain code/ui/screens/results_screens.c 1
 clean.boolean-chain code/ui/screens/select_screens.c 6
@@ -720,7 +720,6 @@ clean.no-void-error-discard code/sys/tests/test_sys_profiler.c 3
 clean.no-void-error-discard code/ui/portrait_key.h 2
 clean.no-void-error-discard code/ui/screens/console_frame.c 1
 clean.no-void-error-discard code/ui/screens/match_screens.c 6
-clean.no-void-error-discard code/ui/screens/pak_model.c 1
 clean.no-void-error-discard code/ui/screens/pak_screens.c 5
 clean.no-void-error-discard code/ui/screens/results_screens.c 3
 clean.no-void-error-discard code/ui/screens/select_screens.c 1

@@ -415,11 +415,9 @@ static const RunnerScenario *chosen_scenario(const RunnerOptions *options)
     return scenario;
 }
 
-int RageRunner_Boot(int *argc, char ***argv)
+/* Answers the options that only print and end the program. -1 when there is none. */
+static int boot_query(int n, char **in)
 {
-    RunnerOptions options = {0};
-    char **in = *argv;
-    const int n = *argc;
     for (int i = 1; i < n; ++i) {
         const char *value = i + 1 < n ? in[i + 1] : NULL;
         if (!strcmp(in[i], "--runner-list")) {
@@ -437,45 +435,51 @@ int RageRunner_Boot(int *argc, char ***argv)
             return 2;
         }
     }
-    /* Copy every argument but the runner's own, then add the run's settings to the run line. */
-    char **out = (char **)calloc((size_t)(n > 0 ? n : 0) + ARGS_EXTRA + 1, sizeof *out);
-    if (!out) return 1;
+    return -1;
+}
+
+/* Takes the runner's own options and copies every other argument to out. Answers how many, 0 after saying which option has no
+ * value. */
+static size_t boot_options(int n, char **in, char **out, RunnerOptions *options)
+{
     size_t count = 0;
     for (int i = 0; i < n; ++i) {
-        const char **slot = option_slot(&options, in[i]);
+        const char **slot = option_slot(options, in[i]);
         if (!slot) {
             out[count++] = in[i];
         } else if (i + 1 < n) {
             *slot = in[++i];
         } else {
             say("runner: %s needs a value\n", in[i]);
-            free((void *)out);
-            return 2;
+            return 0;
         }
     }
-    if (!options.scenario) {
-        free((void *)out);
-        if (!options.vibration_pad) return -1;
-        say("runner: --runner-vibration-pad needs --runner <scenario>\n");
-        return 2;
-    }
-    const RunnerScenario *scenario = chosen_scenario(&options);
-    int speed = scenario ? scenario->speed : 0;
-    if (scenario && options.speed && !Com_MatchParseInt(options.speed, 0, SPEED_MAX, &speed)) {
-        say("runner: --runner-speed takes 0 to %d, not %s\n", SPEED_MAX, options.speed);
-        scenario = NULL;
+    return count;
+}
+
+/* The scenario and the speed of the run, or NULL after saying what was refused. */
+static const RunnerScenario *boot_scenario(const RunnerOptions *options, int *speed)
+{
+    const RunnerScenario *scenario = chosen_scenario(options);
+    if (!scenario) return NULL;
+    *speed = scenario->speed;
+    if (options->speed && !Com_MatchParseInt(options->speed, 0, SPEED_MAX, speed)) {
+        say("runner: --runner-speed takes 0 to %d, not %s\n", SPEED_MAX, options->speed);
+        return NULL;
     }
     /* Last, so a refused command line starts no rule: from here no real controller opens and only a named virtual pad
      * vibrates, whatever the saved config says. */
-    if (scenario && IN_RunnerBegin(options.vibration_pad) != MOTECH_OK) {
+    if (IN_RunnerBegin(options->vibration_pad) != MOTECH_OK) {
         say("runner: --runner-vibration-pad takes a virtual pad, seat 1 to 4 or xbox, ps5 or switch, not %s\n",
-            options.vibration_pad);
-        scenario = NULL;
+            options->vibration_pad);
+        return NULL;
     }
-    if (!scenario) {
-        free((void *)out);
-        return 2;
-    }
+    return scenario;
+}
+
+/* Puts the settings of a run behind the program's name. Answers the new count. */
+static size_t boot_settings(char **out, size_t count)
+{
     static char *const settings[] = {
         "+set", "g_skipIntro", "1", "+set", "g_enableAllCheats", "1", "+set", "g_enableAllUnlocks", "1",
         "+set", "r_fpsUnlock", "1", "+set", "r_fpsCap", "max", "+set", "r_vsync", "0",
@@ -489,6 +493,37 @@ int RageRunner_Boot(int *argc, char ***argv)
     for (size_t i = 0; i < n_settings; ++i) out[1 + i] = settings[i];
     count += n_settings;
     out[count] = NULL;
+    return count;
+}
+
+int RageRunner_Boot(int *argc, char ***argv)
+{
+    RunnerOptions options = {0};
+    char **in = *argv;
+    const int n = *argc;
+    const int answered = boot_query(n, in);
+    if (answered >= 0) return answered;
+    /* Copy every argument but the runner's own, then add the run's settings to the run line. */
+    char **out = (char **)calloc((size_t)(n > 0 ? n : 0) + ARGS_EXTRA + 1, sizeof *out);
+    if (!out) return 1;
+    size_t count = boot_options(n, in, out, &options);
+    if (n > 0 && count == 0) {
+        free((void *)out);
+        return 2;
+    }
+    if (!options.scenario) {
+        free((void *)out);
+        if (!options.vibration_pad) return -1;
+        say("runner: --runner-vibration-pad needs --runner <scenario>\n");
+        return 2;
+    }
+    int speed = 0;
+    const RunnerScenario *scenario = boot_scenario(&options, &speed);
+    if (!scenario) {
+        free((void *)out);
+        return 2;
+    }
+    count = boot_settings(out, count);
     run.scenario = scenario;
     run.speed = speed;
     run.report_path = options.report;
@@ -647,72 +682,87 @@ static const char *seat_list(const int seats[RUNNER_SEATS], char *out, size_t si
     return out;
 }
 
+/* What the game shows on this tick. */
+static RunnerView view_now(void)
+{
+    RunnerView view = {.owner = RUNNER_OWNER_NONE, .level = -1};
+    /* The highest open notice or menu screen is the owner. The game says whether a match is in play and on which
+     * level. The HUD layer holds the title backdrop between matches, so it cannot say. */
+    const int notice = UI_ScreenTop(UI_LAYER_NOTICE);
+    view.owner = notice >= 0 ? notice : UI_ScreenTop(UI_LAYER_MENU);
+    view.match = Runner_MatchInPlay() != 0;
+    if (view.match) print_match_rng();
+    view.level = Runner_LevelInPlay();
+    view.bots = Runner_BotsSeated();
+    if (run.seated_known) {
+        view.seated_known = 1;
+        view.seated_humans = run.seated.humans;
+        view.seated_bots = run.seated.bots;
+        view.seated_level = run.seated.level;
+        view.seated_kind = run.seated.kind;
+    }
+    if (run.match_was_running && !view.match) {
+        /* The match ended: its boss encounter went with it. */
+        run.boss_kinds = 0;
+    }
+    run.match_was_running = view.match;
+    if (view.match && view.level != run.match_level) {
+        run.match_level = view.level;
+        say("runner: match on level %s at poll %ld\n", level_label(view.level), run.script.poll);
+    }
+    view.boss_kinds = run.boss_kinds;
+    view.previews = atomic_load(&run.previews);
+    view.preview_shown = run.preview_shown;
+    return view;
+}
+
+/* Notes the game frames and the process CPU time at both ends of the measured window. */
+static void mark_window(void)
+{
+    if (run.script.measuring && !run.window_began) {
+        run.frames_begin = atomic_load_explicit(&run.game_frames, memory_order_relaxed);
+        run.cpu_begin = process_cpu_ms();
+        run.window_began = 1;
+    }
+    if (run.script.status != RUNNER_RUNNING && run.window_began && !run.window_ended) {
+        run.frames_end = atomic_load_explicit(&run.game_frames, memory_order_relaxed);
+        run.cpu_end = process_cpu_ms();
+        run.window_ended = 1;
+    }
+    atomic_store(&run.measuring, run.script.measuring ? run.script.window : 0);
+}
+
+/* Runs the script for this tick. */
+static void run_script(RunnerView *view)
+{
+    if (view->screen_w != run.script.last.screen_w || view->screen_h != run.script.last.screen_h)
+        say("runner: the game's screen is %dx%d at poll %ld, owner %d\n", view->screen_w, view->screen_h,
+            run.script.poll, view->owner);
+    view->arms = run.arms;
+    const size_t step = run.script.step;
+    runner_script_poll(&run.script, view, run.pads);
+    print_arms(&run.script, step);
+    check_arms(&run.script, view->match);
+    if (run.script.console_requested) {
+        run.script.console_requested = 0;
+        if (run.script.console_text) enqueue_console_line(run.script.console_text);
+    }
+    step_console_queue();
+    mark_window();
+    if (run.script.status != RUNNER_RUNNING) atomic_store(&run.ended, 1);
+}
+
 /**
  * Once per simulation tick: runs the script against what the game shows and presses the scripted pads through the map.
  */
 void RageRunner_Poll(void)
 {
     if (!run.scenario) return;
-    {
-        RunnerView view = {.owner = RUNNER_OWNER_NONE, .level = -1};
-        /* The highest open notice or menu screen is the owner. The game says whether a match is in play and on which
-         * level. The HUD layer holds the title backdrop between matches, so it cannot say. */
-        const int notice = UI_ScreenTop(UI_LAYER_NOTICE);
-        view.owner = notice >= 0 ? notice : UI_ScreenTop(UI_LAYER_MENU);
-        view.match = Runner_MatchInPlay() != 0;
-        if (view.match) print_match_rng();
-        view.level = Runner_LevelInPlay();
-        view.bots = Runner_BotsSeated();
-        if (run.seated_known) {
-            view.seated_known = 1;
-            view.seated_humans = run.seated.humans;
-            view.seated_bots = run.seated.bots;
-            view.seated_level = run.seated.level;
-            view.seated_kind = run.seated.kind;
-        }
-        if (run.match_was_running && !view.match) {
-            /* The match ended: its boss encounter went with it. */
-            run.boss_kinds = 0;
-        }
-        run.match_was_running = view.match;
-        if (view.match && view.level != run.match_level) {
-            run.match_level = view.level;
-            say("runner: match on level %s at poll %ld\n", level_label(view.level), run.script.poll);
-        }
-        view.boss_kinds = run.boss_kinds;
-        view.previews = atomic_load(&run.previews);
-        view.preview_shown = run.preview_shown;
-        if (run.script.status == RUNNER_RUNNING) {
-            if (view.screen_w != run.script.last.screen_w || view.screen_h != run.script.last.screen_h)
-                say("runner: the game's screen is %dx%d at poll %ld, owner %d\n", view.screen_w, view.screen_h,
-                    run.script.poll, view.owner);
-            view.arms = run.arms;
-            const size_t step = run.script.step;
-            runner_script_poll(&run.script, &view, run.pads);
-            print_arms(&run.script, step);
-            check_arms(&run.script, view.match);
-            if (run.script.console_requested) {
-                run.script.console_requested = 0;
-                if (run.script.console_text) enqueue_console_line(run.script.console_text);
-            }
-            step_console_queue();
-            /* The game frames and the process CPU time at both ends of the measured window. */
-            if (run.script.measuring && !run.window_began) {
-                run.frames_begin = atomic_load_explicit(&run.game_frames, memory_order_relaxed);
-                run.cpu_begin = process_cpu_ms();
-                run.window_began = 1;
-            }
-            if (run.script.status != RUNNER_RUNNING && run.window_began && !run.window_ended) {
-                run.frames_end = atomic_load_explicit(&run.game_frames, memory_order_relaxed);
-                run.cpu_end = process_cpu_ms();
-                run.window_ended = 1;
-            }
-            atomic_store(&run.measuring, run.script.measuring ? run.script.window : 0);
-            if (run.script.status != RUNNER_RUNNING) atomic_store(&run.ended, 1);
-        } else {
-            memset(run.pads, 0, sizeof run.pads);
-        }
-    }
+    RunnerView view = view_now();
+    if (run.script.status == RUNNER_RUNNING)
+        run_script(&view);
+    else
+        memset(run.pads, 0, sizeof run.pads);
     for (int port = 0; port < RUNNER_PADS; ++port) {
         const int status = IN_ScriptPad(port, run.pads[port].buttons, run.pads[port].x, run.pads[port].y);
         if (status != 0) say("runner: the scripted pad of port %d was refused, status %d\n", port, status);
@@ -929,62 +979,69 @@ static const RunnerFloor *scenario_floor(int *passed, char *why, size_t why_size
     return runner_floor_find(floors, count, run.scenario->id);
 }
 
-static void write_report(void)
-{
-    const RunnerScript *script = &run.script;
-    RunnerStats stats;
-    close_window();
-    compute_windows(); /* first: a step finds its frame times by place, and the statistics of the run sort them all */
-    (void)runner_stats_compute(&run.frames, &stats);
-    int passed = script->status == RUNNER_PASSED;
+/* The end of a run: whether it passed, why not, and the floor it was held to, or NULL. */
+typedef struct {
+    int passed;
     char why[512];
-    (void)snprintf(why, sizeof why, "%s", script->failure);
-    if (passed && run.scenario->gated && stats.frames == 0) {
-        passed = 0;
-        (void)snprintf(why, sizeof why, "no frame was measured");
+    const RunnerFloor *floor;
+    double wall; /* seconds */
+    long rss;    /* KiB */
+} Verdict;
+
+static Verdict judge_run(const RunnerStats *stats)
+{
+    Verdict verdict = {.passed = run.script.status == RUNNER_PASSED};
+    (void)snprintf(verdict.why, sizeof verdict.why, "%s", run.script.failure);
+    if (verdict.passed && run.scenario->gated && stats->frames == 0) {
+        verdict.passed = 0;
+        (void)snprintf(verdict.why, sizeof verdict.why, "no frame was measured");
     }
-    const RunnerFloor *floor = scenario_floor(&passed, why, sizeof why);
-    if (passed && run.scenario->gated && floor && !runner_floor_met(floor, &stats)) {
-        passed = 0;
-        (void)snprintf(why, sizeof why, "FPS under the floor: min %.1f (floor %.1f), p1 %.1f (floor %.1f)",
-                       stats.min_fps, floor->min_fps, stats.p1_fps, floor->p1_fps);
+    const RunnerFloor *floor = scenario_floor(&verdict.passed, verdict.why, sizeof verdict.why);
+    if (verdict.passed && run.scenario->gated && floor && !runner_floor_met(floor, stats)) {
+        verdict.passed = 0;
+        (void)snprintf(verdict.why, sizeof verdict.why, "FPS under the floor: min %.1f (floor %.1f), p1 %.1f (floor %.1f)",
+                       stats->min_fps, floor->min_fps, stats->p1_fps, floor->p1_fps);
     }
-    atomic_store(&run.status, passed ? 0 : 1);
-    const double wall = (double)(SDL_GetTicksNS() - run.start_ns) / 1e9;
-    const long rss = peak_rss_kib();
-    const char *result = passed ? "passed" : "FAILED";
-    const char *separator = passed ? "" : ": ";
+    verdict.floor = floor;
+    return verdict;
+}
+
+static void say_verdict(const Verdict *verdict, const RunnerStats *stats)
+{
+    const char *result = verdict->passed ? "passed" : "FAILED";
+    const char *separator = verdict->passed ? "" : ": ";
     say("runner: %s %s in %.1f s, %ld polls: %zu frames, min %.1f max %.1f p1 %.1f p5 %.1f median %.1f mean %.1f "
         "FPS, p99 %.2f ms, peak RSS %.1f MiB%s%s\n",
-        run.scenario->id, result, wall, script->poll, stats.frames, stats.min_fps, stats.max_fps,
-        stats.p1_fps, stats.p5_fps, stats.median_fps, stats.mean_fps, stats.p99_ms, (double)rss / 1024.0,
-        separator, passed ? "" : why);
-    if (!run.report_path) return;
-    FILE *f = fopen(run.report_path, "w");
-    if (!f) {
-        say("runner: cannot write %s\n", run.report_path);
-        atomic_store(&run.status, 1);
-        return;
-    }
+        run.scenario->id, result, verdict->wall, run.script.poll, stats->frames, stats->min_fps, stats->max_fps,
+        stats->p1_fps, stats->p5_fps, stats->median_fps, stats->mean_fps, stats->p99_ms, (double)verdict->rss / 1024.0,
+        separator, verdict->passed ? "" : verdict->why);
+}
+
+static void write_head(FILE *f, const Verdict *verdict, const RunnerStats *stats)
+{
     put(f, "{\"scenario\": \"%s\", \"name\": ", run.scenario->id);
     runner_json_string(f, run.scenario->name);
     put(f, ", \"title\": ");
     runner_json_string(f, run.scenario->title);
     put(f, ", \"suite\": \"%s\", \"status\": \"%s\", \"failure\": ", suite_name(run.scenario->suite),
-        passed ? "passed" : "failed");
-    runner_json_string(f, passed ? "" : why);
+        verdict->passed ? "passed" : "failed");
+    runner_json_string(f, verdict->passed ? "" : verdict->why);
     put(f,
         ",\n \"speed\": %d, \"unlock\": 1, \"cap\": \"max\", \"vsync\": 0, \"wall_seconds\": %.2f, \"polls\": %ld, "
         "\"peak_rss_kib\": %ld, \"dropped_frames\": %llu,\n \"fps\": ",
-        run.speed, wall, script->poll, rss, (unsigned long long)run.frames.dropped);
-    runner_json_stats(f, &stats);
+        run.speed, verdict->wall, run.script.poll, verdict->rss, (unsigned long long)run.frames.dropped);
+    runner_json_stats(f, stats);
     put(f, ",\n \"frame_ms\": {\"cpu\": ");
     runner_json_series(f, &run.cpu_series);
     put(f, ", \"gpu\": ");
     runner_json_series(f, &run.gpu_series);
     put(f, "}");
-    /* What the renderer drew over the measured window (cl_runner_render.h), summed over the pictures shown. All zero,
-     * with available 0, in a run that has no renderer installed. */
+}
+
+/* What the renderer drew over the measured window (cl_runner_render.h), summed over the pictures shown. All zero,
+ * with available 0, in a run that has no renderer installed. */
+static void write_render(FILE *f)
+{
     put(f,
         ",\n \"render\": {\"available\": %d, \"pictures\": %llu, \"items\": %llu, \"fills\": %llu, "
         "\"texrects\": %llu, \"draws\": %llu, \"passes\": %llu, "
@@ -993,10 +1050,13 @@ static void write_report(void)
         run.render_totals.frame.fills, run.render_totals.frame.texrects, run.render_totals.frame.draws,
         run.render_totals.frame.passes, run.render_totals.frame.skipped_unsupported,
         run.render_totals.frame.skipped_missing);
-    write_windows(f);
-    const double pictures = stats.frames ? (double)stats.frames : 1.0;
-    /* The CPU the process spent over the same window, by picture and by game frame: the cost of one picture that
-     * does not move with the load on the host. */
+}
+
+/* The CPU the process spent over the same window, by picture and by game frame: the cost of one picture that
+ * does not move with the load on the host. */
+static void write_cpu(FILE *f, const RunnerStats *stats)
+{
+    const double pictures = stats->frames ? (double)stats->frames : 1.0;
     double cpu_ms = 0.0;
     if (run.window_began) {
         const double cpu_end = run.window_ended ? run.cpu_end : process_cpu_ms();
@@ -1009,17 +1069,12 @@ static void write_report(void)
         ",\n \"cpu\": {\"ms\": %.1f, \"ms_per_picture\": %.2f, \"ms_per_game_frame\": %.2f, "
         "\"game_frames\": %llu}",
         cpu_ms, cpu_ms / pictures, game_frames ? cpu_ms / (double)game_frames : 0.0, game_frames);
-    if (floor) put(f, ",\n \"floor\": {\"min_fps\": %.2f, \"p1_fps\": %.2f}", floor->min_fps, floor->p1_fps);
-    put(f, ",\n \"requested\": ");
-    print_match(f, &run.scenario->match);
-    if (run.seated_known) {
-        put(f, ",\n \"seated\": ");
-        print_match(f, &run.seated);
-    }
-    if (run.cheats_known)
-        put(f, ",\n \"cheats\": {\"matched\": %d, \"flags\": %d}", run.cheats_matched, run.cheat_flags);
-    /* The boss encounter the run placed: for each opponent kind 12 to 15, how many were placed, the control mode of the
-     * last and the Bastille shield the counters held after it. Empty for a run with no boss. */
+}
+
+/* The boss encounter the run placed: for each opponent kind 12 to 15, how many were placed, the control mode of the
+ * last and the Bastille shield the counters held after it. Empty for a run with no boss. */
+static void write_boss(FILE *f)
+{
     put(f, ",\n \"boss\": [");
     for (int bit = 0, listed = 0; bit < RUNNER_BOSS_KINDS; ++bit) {
         if (!run.boss_count[bit]) continue;
@@ -1027,12 +1082,11 @@ static void write_report(void)
             RUNNER_BOSS_KIND_FIRST + bit, run.boss_count[bit], run.boss_control[bit], run.boss_shield[bit]);
     }
     put(f, "],\n \"level\": ");
-    if (run.match_level < RUNNER_LEVELS)
-        put(f, "%d", run.match_level);
-    else
-        runner_json_string(f, runner_level_name(run.match_level));
-    put(f, ",\n \"covers\": ");
-    runner_json_string(f, run.scenario->covers);
+}
+
+/* The screens the script saw and the owners it passed through. */
+static void write_trace(FILE *f, const RunnerScript *script)
+{
     put(f, ",\n \"screens\": [");
     for (size_t i = 0; i < script->visited_count; ++i) {
         const MwuiScreen *screen = screen_find(script->visited[i]);
@@ -1045,6 +1099,48 @@ static void write_report(void)
         put(f, "%s[%ld, %d, %d, %d]", i ? ", " : "", script->trace[i].poll, script->trace[i].owner,
             script->trace[i].match, script->trace[i].step);
     put(f, "]}\n");
+}
+
+static void write_report(void)
+{
+    RunnerStats stats;
+    close_window();
+    compute_windows(); /* first: a step finds its frame times by place, and the statistics of the run sort them all */
+    (void)runner_stats_compute(&run.frames, &stats);
+    Verdict verdict = judge_run(&stats);
+    atomic_store(&run.status, verdict.passed ? 0 : 1);
+    verdict.wall = (double)(SDL_GetTicksNS() - run.start_ns) / 1e9;
+    verdict.rss = peak_rss_kib();
+    say_verdict(&verdict, &stats);
+    if (!run.report_path) return;
+    FILE *f = fopen(run.report_path, "w");
+    if (!f) {
+        say("runner: cannot write %s\n", run.report_path);
+        atomic_store(&run.status, 1);
+        return;
+    }
+    write_head(f, &verdict, &stats);
+    write_render(f);
+    write_windows(f);
+    write_cpu(f, &stats);
+    if (verdict.floor)
+        put(f, ",\n \"floor\": {\"min_fps\": %.2f, \"p1_fps\": %.2f}", verdict.floor->min_fps, verdict.floor->p1_fps);
+    put(f, ",\n \"requested\": ");
+    print_match(f, &run.scenario->match);
+    if (run.seated_known) {
+        put(f, ",\n \"seated\": ");
+        print_match(f, &run.seated);
+    }
+    if (run.cheats_known)
+        put(f, ",\n \"cheats\": {\"matched\": %d, \"flags\": %d}", run.cheats_matched, run.cheat_flags);
+    write_boss(f);
+    if (run.match_level < RUNNER_LEVELS)
+        put(f, "%d", run.match_level);
+    else
+        runner_json_string(f, runner_level_name(run.match_level));
+    put(f, ",\n \"covers\": ");
+    runner_json_string(f, run.scenario->covers);
+    write_trace(f, &run.script);
     const int broken = ferror(f);
     if (fclose(f) || broken) {
         say("runner: cannot write %s\n", run.report_path);

@@ -64,6 +64,93 @@ static int parse_mask(const char *text, unsigned *mask)
     return 1;
 }
 
+/* The steps that are one word. */
+static const struct {
+    const char *word;
+    RunnerStepKind kind;
+    int32_t arg, polls;
+} plain_steps[] = {
+    {"start", RUNNER_STEP_START, 0, 0},
+    {"cheats", RUNNER_STEP_CHEATS, 0, 0},
+    {"timeup", RUNNER_STEP_END_ROUND, RUNNER_END_TIME_UP, 0},
+    {"win", RUNNER_STEP_END_ROUND, RUNNER_END_WIN, 0},
+    {"seated", RUNNER_STEP_SEATED, 0, 6000},
+    {"mark", RUNNER_STEP_SCREEN_MARK, 0, 0},
+    {"same", RUNNER_STEP_SCREEN_SAME, 0, 240},
+};
+
+/* The steps that take one number from least to most. A waiting step takes it as what it waits for. A timed one runs for so
+ * many polls and has a fixed argument. */
+static const struct {
+    const char *word;
+    RunnerStepKind kind;
+    long least, most;
+    bool timed;
+    int32_t given; /* the polls of a waiting step, the argument of a timed one */
+    uint8_t pads;
+} number_steps[] = {
+    {"owner", RUNNER_STEP_OWNER, INT32_MIN, INT32_MAX, false, 2400, 1},
+    {"match", RUNNER_STEP_MATCH, 0, 1, false, 6000, 1},
+    {"level", RUNNER_STEP_LEVEL, 0, RUNNER_LEVELS - 1, false, 6000, 1},
+    {"boss", RUNNER_STEP_BOSS, RUNNER_BOSS_KIND_FIRST, RUNNER_BOSS_KIND_FIRST + RUNNER_BOSS_KINDS - 1, false, 6000, 1},
+    {"bots", RUNNER_STEP_BOTS, 0, RUNNER_SLOTS, false, 0, 1},
+    {"idle", RUNNER_STEP_IDLE, 1, INT32_MAX, true, 0, 1},
+    {"combat", RUNNER_STEP_COMBAT, 1, INT32_MAX, true, 0, 0xF},
+    {"measure", RUNNER_STEP_MEASURE, 1, INT32_MAX, true, 1, 0xF},
+    {"flick", RUNNER_STEP_MEASURE, 1, INT32_MAX, true, RUNNER_MEASURE_FLICK, 1},
+    {"show", RUNNER_STEP_MEASURE, 1, INT32_MAX, true, RUNNER_MEASURE_SHOW, 1},
+};
+
+static int parse_plain(const char *key, RunnerStep *step)
+{
+    for (size_t i = 0; i < sizeof plain_steps / sizeof plain_steps[0]; ++i) {
+        if (strcmp(key, plain_steps[i].word) != 0) continue;
+        step->kind = plain_steps[i].kind;
+        step->arg = plain_steps[i].arg;
+        step->polls = plain_steps[i].polls;
+        return 1;
+    }
+    return 0;
+}
+
+static int parse_press(const char *value, RunnerStep *step)
+{
+    const char *at = strchr(value, '@');
+    unsigned mask = 1;
+    if (at && !parse_mask(at + 1, &mask)) return 0;
+    if (!parse_buttons(value, at ? (size_t)(at - value) : strlen(value), &step->buttons)) return 0;
+    step->kind = RUNNER_STEP_PRESS, step->pads = (uint8_t)mask, step->polls = 12, step->arg = 4;
+    return 1;
+}
+
+static int parse_stick(const char *value, RunnerStep *step)
+{
+    long x = 0, y = 0, polls = 0;
+    if (!take_number(&value, ',', -128, 127, &x) || !take_number(&value, ':', -128, 127, &y) ||
+        !take_number(&value, 0, 1, INT32_MAX, &polls))
+        return 0;
+    step->kind = RUNNER_STEP_STICK;
+    step->arg = (int32_t)((((uint32_t)x & 0xFFU) << 8U) | ((uint32_t)y & 0xFFU));
+    step->polls = (int32_t)polls;
+    return 1;
+}
+
+static int parse_number_step(const char *key, const char *value, RunnerStep *step)
+{
+    for (size_t i = 0; i < sizeof number_steps / sizeof number_steps[0]; ++i) {
+        if (strcmp(key, number_steps[i].word) != 0) continue;
+        long number = 0;
+        if (!take_number(&value, 0, number_steps[i].least, number_steps[i].most, &number)) return 0;
+        const bool timed = number_steps[i].timed;
+        step->kind = number_steps[i].kind;
+        step->pads = number_steps[i].pads;
+        step->arg = timed ? number_steps[i].given : (int32_t)number;
+        step->polls = timed ? (int32_t)number : number_steps[i].given;
+        return 1;
+    }
+    return 0;
+}
+
 static int parse_step(const char *word, RunnerStep *step)
 {
     char key[16];
@@ -72,93 +159,47 @@ static int parse_step(const char *word, RunnerStep *step)
     if (length >= sizeof key) return 0;
     memcpy(key, word, length);
     key[length] = 0;
-    if (value) ++value;
     memset(step, 0, sizeof *step);
     step->pads = 1;
     step->note = "scripted step";
-    long a = 0, b = 0;
-    if (!value) {
-        if (!strcmp(key, "start")) step->kind = RUNNER_STEP_START;
-        else if (!strcmp(key, "cheats")) step->kind = RUNNER_STEP_CHEATS;
-        else if (!strcmp(key, "timeup")) step->kind = RUNNER_STEP_END_ROUND, step->arg = RUNNER_END_TIME_UP;
-        else if (!strcmp(key, "win")) step->kind = RUNNER_STEP_END_ROUND, step->arg = RUNNER_END_WIN;
-        else if (!strcmp(key, "seated")) step->kind = RUNNER_STEP_SEATED, step->polls = 6000;
-        else if (!strcmp(key, "mark")) step->kind = RUNNER_STEP_SCREEN_MARK;
-        else if (!strcmp(key, "same")) step->kind = RUNNER_STEP_SCREEN_SAME, step->polls = 240;
-        else return 0;
-        return 1;
-    }
-    if (!strcmp(key, "press")) {
-        const char *at = strchr(value, '@');
-        unsigned mask = 1;
-        if (at && !parse_mask(at + 1, &mask)) return 0;
-        if (!parse_buttons(value, at ? (size_t)(at - value) : strlen(value), &step->buttons)) return 0;
-        step->kind = RUNNER_STEP_PRESS, step->pads = (uint8_t)mask, step->polls = 12, step->arg = 4;
-        return 1;
-    }
-    if (!strcmp(key, "stick")) {
-        long polls = 0;
-        if (!take_number(&value, ',', -128, 127, &a) || !take_number(&value, ':', -128, 127, &b) ||
-            !take_number(&value, 0, 1, INT32_MAX, &polls))
-            return 0;
-        step->kind = RUNNER_STEP_STICK;
-        step->arg = (int32_t)((((uint32_t)a & 0xFFU) << 8U) | ((uint32_t)b & 0xFFU));
-        step->polls = (int32_t)polls;
-        return 1;
-    }
-    if (!take_number(&value, 0, INT32_MIN, INT32_MAX, &a)) return 0;
-    step->polls = (int32_t)a;
-    if (!strcmp(key, "owner")) {
-        step->kind = RUNNER_STEP_OWNER, step->arg = (int32_t)a, step->polls = 2400;
-    } else if (!strcmp(key, "match") && (a == 0 || a == 1)) {
-        step->kind = RUNNER_STEP_MATCH, step->arg = (int32_t)a, step->polls = 6000;
-    } else if (!strcmp(key, "level") && a >= 0 && a < RUNNER_LEVELS) {
-        step->kind = RUNNER_STEP_LEVEL, step->arg = (int32_t)a, step->polls = 6000;
-    } else if (!strcmp(key, "boss") && a >= RUNNER_BOSS_KIND_FIRST && a < RUNNER_BOSS_KIND_FIRST + RUNNER_BOSS_KINDS) {
-        step->kind = RUNNER_STEP_BOSS, step->arg = (int32_t)a, step->polls = 6000;
-    } else if (!strcmp(key, "bots") && a >= 0 && a <= RUNNER_SLOTS) {
-        step->kind = RUNNER_STEP_BOTS, step->arg = (int32_t)a, step->polls = 0;
-    } else if (a > 0 && !strcmp(key, "idle")) {
-        step->kind = RUNNER_STEP_IDLE;
-    } else if (a > 0 && !strcmp(key, "combat")) {
-        step->kind = RUNNER_STEP_COMBAT, step->pads = 0xF;
-    } else if (a > 0 && !strcmp(key, "measure")) {
-        step->kind = RUNNER_STEP_MEASURE, step->pads = 0xF, step->arg = 1;
-    } else if (a > 0 && !strcmp(key, "flick")) {
-        step->kind = RUNNER_STEP_MEASURE, step->arg = RUNNER_MEASURE_FLICK;
-    } else if (a > 0 && !strcmp(key, "show")) {
-        step->kind = RUNNER_STEP_MEASURE, step->arg = RUNNER_MEASURE_SHOW;
-    } else {
-        return 0;
-    }
-    return 1;
+    if (!value) return parse_plain(key, step);
+    ++value;
+    if (!strcmp(key, "press")) return parse_press(value, step);
+    if (!strcmp(key, "stick")) return parse_stick(value, step);
+    return parse_number_step(key, value, step);
+}
+
+static int is_blank(char c) { return c == ' ' || c == '\t' || c == '\n'; }
+
+/* Copies the word text begins with and answers its length. A word too long for the room is not copied. */
+static size_t copy_word(const char *text, char *word, size_t room)
+{
+    size_t n = 0;
+    while (text[n] && !is_blank(text[n])) ++n;
+    if (n >= room) return n;
+    memcpy(word, text, n);
+    word[n] = 0;
+    return n;
 }
 
 int runner_steps_parse(const char *text, RunnerStep *steps, int max, int *bad)
 {
-    int count = 0, index = 0;
+    int count = 0;
     if (!steps || max < 1) {
         if (bad) *bad = 0;
         return -1;
     }
     while (text && *text) {
-        while (*text == ' ' || *text == '\t' || *text == '\n') ++text;
+        while (is_blank(*text)) ++text;
         if (!*text) break;
         char word[64];
-        size_t n = 0;
-        while (text[n] && text[n] != ' ' && text[n] != '\t' && text[n] != '\n') ++n;
-        int parsed = n < sizeof word && count + 1 < max;
-        if (parsed) {
-            memcpy(word, text, n);
-            word[n] = 0;
-            parsed = parse_step(word, &steps[count]);
-        }
-        if (!parsed) {
-            if (bad) *bad = index;
+        const size_t n = copy_word(text, word, sizeof word);
+        const int room = n < sizeof word && count + 1 < max;
+        if (!room || !parse_step(word, &steps[count])) {
+            if (bad) *bad = count;
             return -1;
         }
         ++count;
-        ++index;
         text += n;
     }
     memset(&steps[count], 0, sizeof steps[count]);
@@ -258,18 +299,23 @@ static int plays(const RunnerStep *step, int pad)
     return ((mask >> (unsigned)pad) & 1U) != 0U;
 }
 
+/* What is wrong after a pass over the first mode. */
+static const char *primary_fault(const RunnerArms *seat, unsigned needs, int condition)
+{
+    const int needs_ammo = (needs & (unsigned)RUNNER_PRIMARY_AMMO) != 0;
+    if (condition == RUNNER_ARMS_EMPTY && needs_ammo)
+        return seat->primary || seat->alternate ? "fired with no ammunition" : NULL;
+    /* The spawns decide whether an opponent stands in its sight, so it may fire or wait. */
+    if (!seat->primary) return needs & (unsigned)RUNNER_PRIMARY_TARGET ? NULL : "did not fire";
+    return needs_ammo && !seat->spent ? "fired without spending ammunition" : NULL;
+}
+
 /* What is wrong with a pinned weapon after a pass over one of its modes, or NULL. */
 static const char *arms_fault(const RunnerArms *seat, unsigned needs, int condition, int alternate)
 {
     if (!seat->seated || !seat->held) return "never held its weapon";
     if (condition == RUNNER_ARMS_LOCKED && seat->unlocked) return "has its alternate mode unlocked";
-    if (!alternate) {
-        if (condition == RUNNER_ARMS_EMPTY && (needs & (unsigned)RUNNER_PRIMARY_AMMO))
-            return seat->primary || seat->alternate ? "fired with no ammunition" : NULL;
-        /* The spawns decide whether an opponent stands in its sight, so it may fire or wait. */
-        if (!seat->primary) return needs & (unsigned)RUNNER_PRIMARY_TARGET ? NULL : "did not fire";
-        return (needs & (unsigned)RUNNER_PRIMARY_AMMO) && !seat->spent ? "fired without spending ammunition" : NULL;
-    }
+    if (!alternate) return primary_fault(seat, needs, condition);
     if (!(needs & (unsigned)RUNNER_ALTERNATE)) return seat->alternate ? "entered a mode it does not have" : NULL;
     if (condition == RUNNER_ARMS_LOCKED) return seat->alternate ? "entered its locked alternate mode" : NULL;
     if (condition == RUNNER_ARMS_SHORT && (needs & (unsigned)RUNNER_ALTERNATE_AMMO))
@@ -324,6 +370,298 @@ static int arms_check(RunnerScript *script, const RunnerStep *step, const Runner
     return 1;
 }
 
+/* One poll of a step. True when the next step runs in the same poll, false when the poll ends here. */
+typedef bool (*StepFn)(RunnerScript *script, const RunnerStep *step, const RunnerView *view, RunnerPad pads[RUNNER_PADS]);
+
+static bool pass_step(RunnerScript *script)
+{
+    next(script);
+    return true;
+}
+
+/* Waits one more poll for a step, and fails it when it waited for all of its polls. */
+static bool keep_waiting(RunnerScript *script, const RunnerStep *step, const RunnerView *view, const char *why)
+{
+    if (++script->step_poll > step->polls) fail(script, step, view, why);
+    return false;
+}
+
+static void press_pads(const RunnerStep *step, RunnerPad pads[RUNNER_PADS])
+{
+    for (int p = 0; p < RUNNER_PADS; ++p)
+        if (plays(step, p)) pads[p].buttons = step->buttons;
+}
+
+static bool poll_end(RunnerScript *script, const RunnerStep *step, const RunnerView *view, RunnerPad pads[RUNNER_PADS])
+{
+    (void)step, (void)view, (void)pads;
+    script->status = RUNNER_PASSED;
+    script->measuring = 0;
+    return false;
+}
+
+static bool poll_start(RunnerScript *script, const RunnerStep *step, const RunnerView *view, RunnerPad pads[RUNNER_PADS])
+{
+    (void)step, (void)view, (void)pads;
+    script->match_requested = 1;
+    return pass_step(script);
+}
+
+static bool poll_cheats(RunnerScript *script, const RunnerStep *step, const RunnerView *view, RunnerPad pads[RUNNER_PADS])
+{
+    (void)step, (void)view, (void)pads;
+    script->cheats_requested = 1;
+    return pass_step(script);
+}
+
+static bool poll_end_round(RunnerScript *script, const RunnerStep *step, const RunnerView *view, RunnerPad pads[RUNNER_PADS])
+{
+    (void)view, (void)pads;
+    script->round_end_requested = step->arg;
+    return pass_step(script);
+}
+
+static bool poll_arms(RunnerScript *script, const RunnerStep *step, const RunnerView *view, RunnerPad pads[RUNNER_PADS])
+{
+    (void)pads;
+    script->arms_condition = step->arg;
+    if (step->arg == RUNNER_ARMS_NONE) return pass_step(script);
+    if (script->step_poll == 0) script->arms_restart = 1;
+    ++script->step_poll;
+    if (script->step_poll <= RUNNER_ARMS_SETTLE || !arms_ready(script, view)) {
+        if (script->step_poll > step->polls) fail(script, step, view, "a pinned weapon was never ready,");
+        return false;
+    }
+    script->arms_restart = 1;
+    next(script);
+    return false;
+}
+
+static bool poll_arms_mode(RunnerScript *script, const RunnerStep *step, const RunnerView *view, RunnerPad pads[RUNNER_PADS])
+{
+    (void)pads;
+    return arms_check(script, step, view) && pass_step(script);
+}
+
+static bool poll_advance(RunnerScript *script, const RunnerStep *step, const RunnerView *view, RunnerPad pads[RUNNER_PADS])
+{
+    if (view->owner == step->arg) return pass_step(script);
+    if (script->step_poll >= step->polls) {
+        fail(script, step, view, "timed out");
+        return false;
+    }
+    if (script->step_poll % RUNNER_TAP_POLLS < RUNNER_TAP_POLLS / 4) press_pads(step, pads);
+    ++script->step_poll;
+    return false;
+}
+
+static bool poll_owner(RunnerScript *script, const RunnerStep *step, const RunnerView *view, RunnerPad pads[RUNNER_PADS])
+{
+    (void)pads;
+    return view->owner == step->arg ? pass_step(script) : keep_waiting(script, step, view, "timed out");
+}
+
+static bool poll_match(RunnerScript *script, const RunnerStep *step, const RunnerView *view, RunnerPad pads[RUNNER_PADS])
+{
+    (void)pads;
+    return view->match == step->arg ? pass_step(script) : keep_waiting(script, step, view, "timed out");
+}
+
+static bool poll_level(RunnerScript *script, const RunnerStep *step, const RunnerView *view, RunnerPad pads[RUNNER_PADS])
+{
+    (void)pads;
+    const bool reached = view->match && view->level == step->arg;
+    return reached ? pass_step(script) : keep_waiting(script, step, view, "timed out");
+}
+
+static bool poll_boss(RunnerScript *script, const RunnerStep *step, const RunnerView *view, RunnerPad pads[RUNNER_PADS])
+{
+    (void)pads;
+    const int bit = step->arg - RUNNER_BOSS_KIND_FIRST;
+    const bool known = bit >= 0 && bit < RUNNER_BOSS_KINDS && view->match;
+    if (known && ((view->boss_kinds >> (unsigned)bit) & 1U)) return pass_step(script);
+    return keep_waiting(script, step, view, "the stage opponent kind never came,");
+}
+
+static bool poll_bots(RunnerScript *script, const RunnerStep *step, const RunnerView *view, RunnerPad pads[RUNNER_PADS])
+{
+    (void)pads;
+    if (view->match && view->bots == step->arg) return pass_step(script);
+    char why[96];
+    (void)snprintf(why, sizeof why, "the match seats %d bots, not %d,", view->match ? view->bots : 0, (int)step->arg);
+    fail(script, step, view, why);
+    return false;
+}
+
+static bool poll_screen_mark(RunnerScript *script, const RunnerStep *step, const RunnerView *view, RunnerPad pads[RUNNER_PADS])
+{
+    (void)step, (void)pads;
+    script->marked_w = view->screen_w;
+    script->marked_h = view->screen_h;
+    return pass_step(script);
+}
+
+static bool poll_screen_same(RunnerScript *script, const RunnerStep *step, const RunnerView *view, RunnerPad pads[RUNNER_PADS])
+{
+    (void)pads;
+    if (view->screen_w == script->marked_w && view->screen_h == script->marked_h) return pass_step(script);
+    if (++script->step_poll > step->polls) {
+        char why[96];
+        (void)snprintf(why, sizeof why, "the game's screen is %dx%d, not the marked %dx%d,", view->screen_w,
+                       view->screen_h, script->marked_w, script->marked_h);
+        fail(script, step, view, why);
+    }
+    return false;
+}
+
+/* The first poll asks; the taker types the line and clears the request, and the step passes on the next poll. */
+static bool poll_console(RunnerScript *script, const RunnerStep *step, const RunnerView *view, RunnerPad pads[RUNNER_PADS])
+{
+    (void)pads;
+    if (script->step_poll == 0) {
+        script->console_text = step->note;
+        script->console_requested = 1;
+    } else if (!script->console_requested) {
+        return pass_step(script);
+    }
+    if (++script->step_poll > step->polls) {
+        script->console_requested = 0;
+        fail(script, step, view, "the console line was not taken,");
+    }
+    return false;
+}
+
+static bool poll_seated(RunnerScript *script, const RunnerStep *step, const RunnerView *view, RunnerPad pads[RUNNER_PADS])
+{
+    (void)pads;
+    if (!view->seated_known) return keep_waiting(script, step, view, "the game seated no match,");
+    const RunnerMatch *want = &script->scenario->match;
+    const bool seats = view->seated_humans == want->humans && view->seated_bots == want->bots;
+    const bool kind = want->start != RUNNER_QUICKMATCH || view->seated_kind == want->kind;
+    if (view->seated_level == want->level && seats && kind) return pass_step(script);
+    char why[256]; /* eight numbers of up to 11 characters and the words around them */
+    (void)snprintf(why, sizeof why, "the game seated %d humans and %d bots on level %d, mode %d, not %d, %d, %d and %d,",
+                   view->seated_humans, view->seated_bots, view->seated_level, view->seated_kind, want->humans, want->bots,
+                   want->level, want->kind);
+    fail(script, step, view, why);
+    return false;
+}
+
+static bool poll_press(RunnerScript *script, const RunnerStep *step, const RunnerView *view, RunnerPad pads[RUNNER_PADS])
+{
+    (void)view;
+    if (script->step_poll >= (long long)step->polls + step->arg && script->step_poll >= step->polls) return pass_step(script);
+    if (script->step_poll < step->polls) press_pads(step, pads);
+    ++script->step_poll;
+    return false;
+}
+
+static bool poll_stick(RunnerScript *script, const RunnerStep *step, const RunnerView *view, RunnerPad pads[RUNNER_PADS])
+{
+    (void)view;
+    if (script->step_poll >= step->polls) return pass_step(script);
+    for (int p = 0; p < RUNNER_PADS; ++p)
+        if (plays(step, p)) {
+            pads[p].x = (int8_t)((uint32_t)step->arg >> 8U);
+            pads[p].y = (int8_t)((uint32_t)step->arg & 0xFFU);
+        }
+    ++script->step_poll;
+    return false;
+}
+
+static bool poll_idle(RunnerScript *script, const RunnerStep *step, const RunnerView *view, RunnerPad pads[RUNNER_PADS])
+{
+    (void)view, (void)pads;
+    if (script->step_poll >= step->polls) return pass_step(script);
+    ++script->step_poll;
+    return false;
+}
+
+/* Fights with every pad of the step, only while a match runs: a menu between rounds gets neutral pads. So does a one player
+ * match, whose human seat the bot AI drives. */
+static void fight(const RunnerScript *script, const RunnerStep *step, const RunnerView *view, RunnerPad pads[RUNNER_PADS])
+{
+    if (!view->match || runner_match_bot_pilot(&script->scenario->match)) return;
+    for (int p = 0; p < RUNNER_PADS; ++p)
+        if (plays(step, p)) runner_combat_pad(p, script->poll, &pads[p]);
+}
+
+static bool poll_combat(RunnerScript *script, const RunnerStep *step, const RunnerView *view, RunnerPad pads[RUNNER_PADS])
+{
+    const bool until_owner = step->arg != 0;
+    if (until_owner && view->owner == step->arg) return pass_step(script);
+    if (script->step_poll >= step->polls) {
+        if (until_owner) {
+            fail(script, step, view, "timed out");
+            return false;
+        }
+        script->measuring = 0;
+        return pass_step(script);
+    }
+    fight(script, step, view, pads);
+    ++script->step_poll;
+    return false;
+}
+
+static bool poll_measure(RunnerScript *script, const RunnerStep *step, const RunnerView *view, RunnerPad pads[RUNNER_PADS])
+{
+    const bool sweeps = step->arg == RUNNER_MEASURE_FLICK || step->arg == RUNNER_MEASURE_SHOW;
+    if (script->step_poll >= step->polls) {
+        if (sweeps) {
+            fail(script, step, view, "timed out");
+            return false;
+        }
+        script->measuring = 0;
+        return pass_step(script);
+    }
+    if (script->step_poll == 0) {
+        ++script->window;
+        script->preview_next = 0;
+    }
+    script->measuring = 1;
+    if (sweeps) {
+        ++script->step_poll;
+        if (!sweep(script, step, view)) return false;
+        script->measuring = 0;
+        return pass_step(script);
+    }
+    if (step->arg == RUNNER_MEASURE_TAP || step->arg == RUNNER_MEASURE_REST) {
+        /* A press, then a release, so each tap is a new press to the screen. */
+        const int period = step->arg == RUNNER_MEASURE_REST ? RUNNER_REST_POLLS : RUNNER_TAP_POLLS;
+        if (script->step_poll % period < RUNNER_TAP_POLLS / 4) press_pads(step, pads);
+    } else if (step->arg == RUNNER_MEASURE_COMBAT) {
+        fight(script, step, view, pads);
+    }
+    ++script->step_poll;
+    return false;
+}
+
+/* What runs each kind of step. */
+static const StepFn step_polls[] = {
+    [RUNNER_STEP_END] = poll_end,
+    [RUNNER_STEP_START] = poll_start,
+    [RUNNER_STEP_CHEATS] = poll_cheats,
+    [RUNNER_STEP_END_ROUND] = poll_end_round,
+    [RUNNER_STEP_ARMS] = poll_arms,
+    [RUNNER_STEP_ARMS_PRIMARY] = poll_arms_mode,
+    [RUNNER_STEP_ARMS_ALTERNATE] = poll_arms_mode,
+    [RUNNER_STEP_ADVANCE] = poll_advance,
+    [RUNNER_STEP_OWNER] = poll_owner,
+    [RUNNER_STEP_MATCH] = poll_match,
+    [RUNNER_STEP_LEVEL] = poll_level,
+    [RUNNER_STEP_BOSS] = poll_boss,
+    [RUNNER_STEP_BOTS] = poll_bots,
+    [RUNNER_STEP_SCREEN_MARK] = poll_screen_mark,
+    [RUNNER_STEP_SCREEN_SAME] = poll_screen_same,
+    [RUNNER_STEP_CONSOLE] = poll_console,
+    [RUNNER_STEP_SEATED] = poll_seated,
+    [RUNNER_STEP_PRESS] = poll_press,
+    [RUNNER_STEP_STICK] = poll_stick,
+    [RUNNER_STEP_IDLE] = poll_idle,
+    [RUNNER_STEP_COMBAT] = poll_combat,
+    [RUNNER_STEP_MEASURE] = poll_measure,
+};
+
 void runner_script_poll(RunnerScript *script, const RunnerView *view, RunnerPad pads[RUNNER_PADS])
 {
     memset(pads, 0, sizeof(RunnerPad) * RUNNER_PADS);
@@ -332,218 +670,12 @@ void runner_script_poll(RunnerScript *script, const RunnerView *view, RunnerPad 
     /* Steps that only wait or ask take no poll of their own, so a chain of them runs in one poll. */
     for (int guard = 0; script->status == RUNNER_RUNNING && guard < 64; ++guard) {
         const RunnerStep *step = &script->scenario->steps[script->step];
-        switch ((RunnerStepKind)step->kind) {
-        case RUNNER_STEP_END:
-            script->status = RUNNER_PASSED;
-            script->measuring = 0;
-            return;
-        case RUNNER_STEP_START:
-            script->match_requested = 1;
-            next(script);
-            continue;
-        case RUNNER_STEP_CHEATS:
-            script->cheats_requested = 1;
-            next(script);
-            continue;
-        case RUNNER_STEP_END_ROUND:
-            script->round_end_requested = step->arg;
-            next(script);
-            continue;
-        case RUNNER_STEP_ARMS:
-            script->arms_condition = step->arg;
-            if (step->arg == RUNNER_ARMS_NONE) {
-                next(script);
-                continue;
-            }
-            if (script->step_poll == 0) script->arms_restart = 1;
-            ++script->step_poll;
-            if (script->step_poll <= RUNNER_ARMS_SETTLE || !arms_ready(script, view)) {
-                if (script->step_poll > step->polls) fail(script, step, view, "a pinned weapon was never ready,");
-                return;
-            }
-            script->arms_restart = 1;
-            next(script);
-            return;
-        case RUNNER_STEP_ARMS_PRIMARY:
-        case RUNNER_STEP_ARMS_ALTERNATE:
-            if (!arms_check(script, step, view)) return;
-            next(script);
-            continue;
-        case RUNNER_STEP_ADVANCE:
-            if (view->owner == step->arg) {
-                next(script);
-                continue;
-            }
-            if (script->step_poll >= step->polls) {
-                fail(script, step, view, "timed out");
-                return;
-            }
-            if (script->step_poll % RUNNER_TAP_POLLS < RUNNER_TAP_POLLS / 4)
-                for (int p = 0; p < RUNNER_PADS; ++p)
-                    if (plays(step, p)) pads[p].buttons = step->buttons;
-            ++script->step_poll;
-            return;
-        case RUNNER_STEP_OWNER:
-        case RUNNER_STEP_MATCH:
-        case RUNNER_STEP_LEVEL: {
-            bool reached;
-            if (step->kind == RUNNER_STEP_OWNER)
-                reached = view->owner == step->arg;
-            else if (step->kind == RUNNER_STEP_MATCH)
-                reached = view->match == step->arg;
-            else
-                reached = view->match && view->level == step->arg;
-            if (reached) {
-                next(script);
-                continue;
-            }
-            if (++script->step_poll > step->polls) fail(script, step, view, "timed out");
+        const size_t kind = (size_t)step->kind;
+        const StepFn run = kind < sizeof step_polls / sizeof step_polls[0] ? step_polls[kind] : NULL;
+        if (!run) {
+            fail(script, step, view, "unknown step");
             return;
         }
-        case RUNNER_STEP_BOSS: {
-            const int bit = step->arg - RUNNER_BOSS_KIND_FIRST;
-            if (bit >= 0 && bit < RUNNER_BOSS_KINDS && view->match && ((view->boss_kinds >> (unsigned)bit) & 1U)) {
-                next(script);
-                continue;
-            }
-            if (++script->step_poll > step->polls) fail(script, step, view, "the stage opponent kind never came,");
-            return;
-        }
-        case RUNNER_STEP_BOTS:
-            if (!view->match || view->bots != step->arg) {
-                char why[96];
-                (void)snprintf(why, sizeof why, "the match seats %d bots, not %d,", view->match ? view->bots : 0, (int)step->arg);
-                fail(script, step, view, why);
-                return;
-            }
-            next(script);
-            continue;
-        case RUNNER_STEP_SCREEN_MARK:
-            script->marked_w = view->screen_w;
-            script->marked_h = view->screen_h;
-            next(script);
-            continue;
-        case RUNNER_STEP_SCREEN_SAME:
-            if (view->screen_w == script->marked_w && view->screen_h == script->marked_h) {
-                next(script);
-                continue;
-            }
-            if (++script->step_poll > step->polls) {
-                char why[96];
-                (void)snprintf(why, sizeof why, "the game's screen is %dx%d, not the marked %dx%d,", view->screen_w,
-                               view->screen_h, script->marked_w, script->marked_h);
-                fail(script, step, view, why);
-            }
-            return;
-        case RUNNER_STEP_CONSOLE:
-            /* The first poll asks; the taker types the line and clears the request, and the step passes on the next poll. */
-            if (script->step_poll == 0) {
-                script->console_text = step->note;
-                script->console_requested = 1;
-            } else if (!script->console_requested) {
-                next(script);
-                continue;
-            }
-            if (++script->step_poll > step->polls) {
-                script->console_requested = 0;
-                fail(script, step, view, "the console line was not taken,");
-            }
-            return;
-        case RUNNER_STEP_SEATED: {
-            const RunnerMatch *want = &script->scenario->match;
-            if (!view->seated_known) {
-                if (++script->step_poll > step->polls) fail(script, step, view, "the game seated no match,");
-                return;
-            }
-            const int kind_matters = want->start == RUNNER_QUICKMATCH;
-            if (view->seated_level != want->level || view->seated_humans != want->humans ||
-                view->seated_bots != want->bots || (kind_matters && view->seated_kind != want->kind)) {
-                char why[256]; /* eight numbers of up to 11 characters and the words around them */
-                (void)snprintf(why, sizeof why,
-                               "the game seated %d humans and %d bots on level %d, mode %d, not %d, %d, %d and %d,",
-                               view->seated_humans, view->seated_bots, view->seated_level, view->seated_kind,
-                               want->humans, want->bots, want->level, want->kind);
-                fail(script, step, view, why);
-                return;
-            }
-            next(script);
-            continue;
-        }
-        case RUNNER_STEP_PRESS:
-            if (script->step_poll < step->polls) {
-                for (int p = 0; p < RUNNER_PADS; ++p)
-                    if (plays(step, p)) pads[p].buttons = step->buttons;
-            } else if (script->step_poll >= (long long)step->polls + step->arg) {
-                next(script);
-                continue;
-            }
-            ++script->step_poll;
-            return;
-        case RUNNER_STEP_STICK:
-        case RUNNER_STEP_IDLE:
-            if (script->step_poll >= step->polls) {
-                next(script);
-                continue;
-            }
-            if (step->kind == RUNNER_STEP_STICK)
-                for (int p = 0; p < RUNNER_PADS; ++p)
-                    if (plays(step, p)) {
-                        pads[p].x = (int8_t)((uint32_t)step->arg >> 8U);
-                        pads[p].y = (int8_t)((uint32_t)step->arg & 0xFFU);
-                    }
-            ++script->step_poll;
-            return;
-        case RUNNER_STEP_COMBAT:
-        case RUNNER_STEP_MEASURE: {
-            const int until_owner = step->kind == RUNNER_STEP_COMBAT && step->arg != 0;
-            const int of_previews = step->arg == RUNNER_MEASURE_FLICK || step->arg == RUNNER_MEASURE_SHOW;
-            const int sweeps = step->kind == RUNNER_STEP_MEASURE && of_previews;
-            if (until_owner && view->owner == step->arg) {
-                next(script);
-                continue;
-            }
-            if (script->step_poll >= step->polls) {
-                if (until_owner || sweeps) {
-                    fail(script, step, view, "timed out");
-                    return;
-                }
-                script->measuring = 0;
-                next(script);
-                continue;
-            }
-            if (step->kind == RUNNER_STEP_MEASURE) {
-                if (script->step_poll == 0) {
-                    ++script->window;
-                    script->preview_next = 0;
-                }
-                script->measuring = 1;
-            }
-            if (sweeps) {
-                ++script->step_poll;
-                if (!sweep(script, step, view)) return;
-                script->measuring = 0;
-                next(script);
-                continue;
-            }
-            if (step->kind == RUNNER_STEP_MEASURE && (step->arg == RUNNER_MEASURE_TAP || step->arg == RUNNER_MEASURE_REST)) {
-                /* A press, then a release, so each tap is a new press to the screen. */
-                const int period = step->arg == RUNNER_MEASURE_REST ? RUNNER_REST_POLLS : RUNNER_TAP_POLLS;
-                if (script->step_poll % period < RUNNER_TAP_POLLS / 4)
-                    for (int p = 0; p < RUNNER_PADS; ++p)
-                        if (plays(step, p)) pads[p].buttons = step->buttons;
-                ++script->step_poll;
-                return;
-            }
-            const int combat = step->kind == RUNNER_STEP_COMBAT || step->arg == RUNNER_MEASURE_COMBAT;
-            /* Combat only while a match runs: a menu between rounds gets neutral pads. So does a one player match, whose
-             * human seat the bot AI drives. */
-            if (combat && view->match && !runner_match_bot_pilot(&script->scenario->match))
-                for (int p = 0; p < RUNNER_PADS; ++p)
-                    if (plays(step, p)) runner_combat_pad(p, script->poll, &pads[p]);
-            ++script->step_poll;
-            return;
-        }
-        }
-        fail(script, step, view, "unknown step");
+        if (!run(script, step, view, pads)) return;
     }
 }

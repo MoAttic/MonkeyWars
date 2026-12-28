@@ -196,28 +196,36 @@ static void apply_command(MoTechConsole *console, void *context, int argc, const
     motech_console_print(console, settings->result == CL_FPS_OK ? "fps: applied and archived" : settings->error);
 }
 
+/* The value the setting starts with: that of the command line, else the archived one, else what the game shows now. */
+static char initial_unlock(const int *cl_unlock, const MoTechCvar *old, int observed_unlock) {
+    if (cl_unlock)
+        return *cl_unlock ? '1' : '0';
+    if (old)
+        return old->string[0];
+    return observed_unlock ? '1' : '0';
+}
+
+/* True for a cvar that may take the setting: none yet, or a writable one with a sound value. */
+static bool unlock_usable(const MoTechCvar *old) {
+    int requested;
+    return !old || (!(old->flags & MOTECH_CVAR_READONLY) && parse_unlock(old->string, &requested));
+}
+
+static bool is_switch(int value) { return value == 0 || value == 1; }
+
 bool CL_FramerateInit(CL_FramerateSettings *settings, MoTechEngine *engine,
                       int observed_unlock, const int *cl_unlock, CL_FramerateApplyFn apply,
                       CL_FramerateSaveFn save, void *context) {
-    if (!settings || !engine || (observed_unlock != 0 && observed_unlock != 1) ||
-        (cl_unlock && *cl_unlock != 0 && *cl_unlock != 1))
+    if (!settings || !engine || !is_switch(observed_unlock) || (cl_unlock && !is_switch(*cl_unlock)))
         return false;
     MoTechCvarRegistry *cvars = motech_engine_cvars(engine);
     MoTechConsole *console = motech_engine_console(engine);
     const MoTechCvar *old = motech_cvar_find(cvars, CL_FPS_UNLOCK);
-    int requested;
-    if (old && ((old->flags & MOTECH_CVAR_READONLY) || !parse_unlock(old->string, &requested)))
+    if (!unlock_usable(old))
         return false;
     if (motech_console_has_command(console, "fps_apply") || motech_console_has_command(console, "fps_settings"))
         return false;
-    const char *initial;
-    if (cl_unlock)
-        initial = *cl_unlock ? "1" : "0";
-    else if (old)
-        initial = old->string;
-    else
-        initial = observed_unlock ? "1" : "0";
-    char selected[2] = {initial[0], '\0'};
+    char selected[2] = {initial_unlock(cl_unlock, old, observed_unlock), '\0'};
     const MoTechCvar *var = motech_cvar_register(cvars, CL_FPS_UNLOCK, selected, MOTECH_CVAR_ARCHIVE);
     if (!var || motech_cvar_set_validator(cvars, CL_FPS_UNLOCK, validate_unlock, nullptr) < 0)
         return false;

@@ -101,42 +101,44 @@ static Socket connect_to(const char *host, const char *port, Uint64 start, unsig
     return found;
 }
 
+/* Copies the host that *at begins with, a bracketed IPv6 address without its brackets, and moves *at past it. */
+static bool split_host(const char **at, char *host, size_t host_capacity) {
+    const char *from = *at, *end = NULL;
+    if (*from == '[') {
+        end = strchr(++from, ']');
+        if (!end)
+            return false;
+        *at = end + 1;
+    } else {
+        end = from + strcspn(from, "/:");
+        *at = end;
+    }
+    const size_t length = (size_t)(end - from);
+    if (length == 0 || length >= host_capacity)
+        return false;
+    memcpy(host, from, length);
+    host[length] = 0;
+    return true;
+}
+
 /* http://host[:port]/path into its parts. Only plain http. */
 static bool split_url(const char *url, char *host, size_t host_capacity, char *port, size_t port_capacity, char *path,
                       size_t path_capacity) {
     if (strncmp(url, "http://", 7) != 0)
         return false;
     const char *at = url + 7;
-    size_t length = 0;
     if (snprintf(port, port_capacity, "80") >= (int)port_capacity)
         return false;
-    if (*at == '[') { /* a bracketed IPv6 address */
-        const char *bracket = strchr(at, ']');
-        if (!bracket)
-            return false;
-        length = (size_t)(bracket - at - 1);
-        if (length == 0 || length >= host_capacity)
-            return false;
-        memcpy(host, at + 1, length);
-        at = bracket + 1;
-    } else {
-        while (at[length] && at[length] != '/' && at[length] != ':')
-            ++length;
-        if (length == 0 || length >= host_capacity)
-            return false;
-        memcpy(host, at, length);
-        at += length;
-    }
-    host[length] = 0;
+    if (!split_host(&at, host, host_capacity))
+        return false;
     if (*at == ':') {
-        const char *end = ++at;
-        while (*end >= '0' && *end <= '9')
-            ++end;
-        if (end == at || (size_t)(end - at) >= port_capacity)
+        ++at;
+        const size_t digits = strspn(at, "0123456789");
+        if (digits == 0 || digits >= port_capacity)
             return false;
-        memcpy(port, at, (size_t)(end - at));
-        port[end - at] = 0;
-        at = end;
+        memcpy(port, at, digits);
+        port[digits] = 0;
+        at += digits;
     }
     if (*at && *at != '/')
         return false;
@@ -163,6 +165,57 @@ static bool send_all(Socket socket_id, const char *data, size_t length, Uint64 s
     return true;
 }
 
+/* The text of one answer and how much of it came. */
+typedef struct {
+    char text[RAW]; /* the last byte is never received into, so the text stays NUL ended */
+    size_t have;
+} Answer;
+
+/* Receives an answer. False for one that is not whole: only a close by the server ends it, so a cut off or oversize one is
+ * not a complete answer. */
+static bool receive_answer(Socket socket_id, Uint64 start, unsigned timeout_ms, Answer *raw) {
+    while (raw->have + 1 < sizeof raw->text && wait_for(socket_id, POLLIN, start, timeout_ms)) {
+        const size_t room = sizeof raw->text - 1 - raw->have;
+        const int got = (int)recv(socket_id, raw->text + raw->have, (int)room, 0);
+        if (got == 0)
+            return true;
+        if (got < 0 && socket_pending())
+            continue;
+        if (got < 0 || (size_t)got > room)
+            return false;
+        raw->have += (size_t)got;
+    }
+    return false;
+}
+
+/* The body of a whole answer that says 200, or NULL. */
+static const char *answer_body(const Answer *raw) {
+    const char *split = strstr(raw->text, "\r\n\r\n");
+    const char *head = raw->text;
+    if (!split || strncmp(head, "HTTP/1.", 7) != 0 || head[8] != ' ')
+        return NULL;
+    const bool ends = head[12] == ' ' || head[12] == '\r';
+    return !strncmp(head + 9, "200", 3) && ends ? split + 4 : NULL;
+}
+
+/* Asks a server for a path and copies the body of its answer, cut to the room. */
+static bool fetch_body(Socket socket_id, const char *request, Uint64 start, unsigned timeout_ms, char *body,
+                       size_t capacity, size_t *length) {
+    Answer raw = {0};
+    if (!send_all(socket_id, request, strlen(request), start, timeout_ms) ||
+        !receive_answer(socket_id, start, timeout_ms, &raw))
+        return false;
+    const char *text = answer_body(&raw);
+    if (!text || !remaining(start, timeout_ms))
+        return false;
+    const size_t size = (size_t)(raw.text + raw.have - text);
+    const size_t kept = size < capacity - 1 ? size : capacity - 1;
+    memcpy(body, text, kept);
+    body[kept] = 0;
+    *length = kept;
+    return true;
+}
+
 bool Update_HttpFetch(void *context, const char *url, unsigned timeout_ms, char *body, size_t capacity,
                       size_t *length) {
     (void)context;
@@ -184,39 +237,8 @@ bool Update_HttpFetch(void *context, const char *url, unsigned timeout_ms, char 
         const int made = snprintf(request, sizeof request,
                                   "GET %s HTTP/1.0\r\nHost: %s\r\nUser-Agent: MonkeyWars\r\nAccept: text/plain\r\n"
                                   "Connection: close\r\n\r\n", path, host);
-        char raw[RAW] = {0}; /* the last byte is never received into, so the text stays NUL ended */
-        size_t have = 0;
-        /* Only a close by the server ends the answer: a cut off or oversize one is not a complete answer. */
-        bool complete = false;
-        if (made > 0 && (size_t)made < sizeof request && send_all(socket_id, request, (size_t)made, start, timeout_ms)) {
-            while (have + 1 < sizeof raw && wait_for(socket_id, POLLIN, start, timeout_ms)) {
-                const size_t room = sizeof raw - 1 - have;
-                const int got = (int)recv(socket_id, raw + have, (int)room, 0);
-                if (got == 0) {
-                    complete = true;
-                    break;
-                }
-                if (got < 0) {
-                    if (socket_pending())
-                        continue;
-                    break;
-                }
-                if ((size_t)got > room)
-                    break;
-                have += (size_t)got;
-            }
-            const char *split = strstr(raw, "\r\n\r\n");
-            if (complete && split &&!strncmp(raw, "HTTP/1.", 7) && raw[8] == ' ' && !strncmp(raw + 9, "200", 3) &&
-                (raw[12] == ' ' || raw[12] == '\r') && remaining(start, timeout_ms)) {
-                split += 4;
-                const size_t size = (size_t)(raw + have - split);
-                const size_t kept = size < capacity - 1 ? size : capacity - 1;
-                memcpy(body, split, kept);
-                body[kept] = 0;
-                *length = kept;
-                ok = true;
-            }
-        }
+        ok = made > 0 && (size_t)made < sizeof request &&
+             fetch_body(socket_id, request, start, timeout_ms, body, capacity, length);
         socket_close(socket_id);
     }
 #ifdef _WIN32

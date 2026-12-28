@@ -205,6 +205,20 @@ int Update_CompareVersions(const char *a, const char *b) {
     }
 }
 
+/* What the order of the other version to this one says. A newer one is copied out when newer is not NULL. */
+static UpdateResult order_result(int order, const char *version, char *newer, size_t newer_capacity) {
+    if (order == 0)
+        return UPDATE_SAME;
+    if (order < 0)
+        return UPDATE_OLDER;
+    const size_t size = strlen(version) + 1;
+    if (newer && size > newer_capacity)
+        return UPDATE_INVALID;
+    if (newer)
+        memcpy(newer, version, size);
+    return UPDATE_NEWER;
+}
+
 UpdateResult Update_Check(const char *local, const char *url, UpdateFetchFn fetch, void *fetch_context, char *newer,
                           size_t newer_capacity) {
     char local_package[VERSION_TEXT], local_version[VERSION_TEXT];
@@ -225,16 +239,13 @@ UpdateResult Update_Check(const char *local, const char *url, UpdateFetchFn fetc
     if (!Update_ParseVersion(body, package, sizeof package, version, sizeof version) ||
         strcmp(package, local_package) != 0)
         return UPDATE_INVALID;
-    const int order = Update_CompareVersions(version, local_version);
-    if (order > 0 && newer) {
-        const size_t size = strlen(version) + 1;
-        if (size > newer_capacity)
-            return UPDATE_INVALID;
-        memcpy(newer, version, size);
-    }
-    if (order > 0)
-        return UPDATE_NEWER;
-    return order < 0 ? UPDATE_OLDER : UPDATE_SAME;
+    return order_result(Update_CompareVersions(version, local_version), version, newer, newer_capacity);
+}
+
+/* A character the menu font has, or a question mark. */
+static char notice_char(char c) {
+    const unsigned char u = (unsigned char)toupper((unsigned char)c);
+    return isalnum(u) || strchr(" .-:", u) ? (char)u : '?';
 }
 
 void Update_FormatNotice(char *line, size_t capacity, const char *version, const char *url) {
@@ -256,10 +267,8 @@ void Update_FormatNotice(char *line, size_t capacity, const char *version, const
     /* The menu line is display text of a fixed width: a long version or host is cut there. */
     (void)snprintf(text, sizeof text, "NEWER RELEASE %s AT %s", version, host);
     size_t out = 0;
-    for (const char *c = text; *c && out + 1 < capacity; ++c) {
-        const unsigned char u = (unsigned char)toupper((unsigned char)*c);
-        line[out++] = isalnum(u) || u == ' ' || u == '.' || u == '-' || u == ':' ? (char)u : '?';
-    }
+    for (const char *c = text; *c && out + 1 < capacity; ++c)
+        line[out++] = notice_char(*c);
     line[out] = 0;
 }
 

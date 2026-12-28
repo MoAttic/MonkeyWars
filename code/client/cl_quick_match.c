@@ -426,53 +426,71 @@ int CL_QuickMatch_Shuffle(CL_QuickMatchSetup *setup, int (*arena_count)(int kind
     return 1;
 }
 
+/* The two lines that name a mode, or NULL for a kind with no intro. */
+static const char *const *intro_words(int kind)
+{
+    static const char *const ctf[2] = {"CAPTURE THE FLAG", "CAPTURE THE ENEMY FLAG"};
+    static const char *const frag_tag[2] = {"FRAG TAG", "HUNT THE MONKEY TO SCORE"};
+    static const char *const individual[2] = {"BLOOD LUST", "FREE FOR ALL DEATHMATCH"};
+    static const char *const team[2] = {"TEAM BLOOD LUST", "TEAM DEATHMATCH"};
+    switch (kind) {
+    case QUICK_MATCH_KIND_CTF:
+        return ctf;
+    case QUICK_MATCH_KIND_FRAG_TAG:
+        return frag_tag;
+    case QUICK_MATCH_KIND_INDIVIDUAL:
+        return individual;
+    case QUICK_MATCH_KIND_TEAM:
+        return team;
+    default:
+        return NULL;
+    }
+}
+
+/* Writes what ends the match. Answers as snprintf does. */
+static int format_limit(const CL_QuickMatchSetup *setup, char *line, size_t cap)
+{
+    if (setup->frag_limit > 0 && setup->minutes > 0) {
+        return snprintf(line, cap, "%d FRAGS OR %d MIN", setup->frag_limit, setup->minutes);
+    }
+    if (setup->frag_limit > 0) {
+        return snprintf(line, cap, "%d FRAG LIMIT", setup->frag_limit);
+    }
+    if (setup->tag_limit > 0 && setup->minutes > 0) {
+        return snprintf(line, cap, "%d TAGS OR %d MIN", setup->tag_limit, setup->minutes);
+    }
+    if (setup->tag_limit > 0) {
+        return snprintf(line, cap, "%d TAG LIMIT", setup->tag_limit);
+    }
+    if (setup->minutes > 0) {
+        return snprintf(line, cap, "%d MINUTE LIMIT", setup->minutes);
+    }
+    return snprintf(line, cap, "NO LIMIT");
+}
+
+/* True when a line of that length fits its room. */
+static bool line_fits(int length, size_t cap)
+{
+    return length >= 0 && (size_t)length < cap;
+}
+
 bool QuickMatch_FormatIntroLines(const CL_QuickMatchSetup *setup, char *mode_line, size_t mode_cap,
                                  char *desc_line, size_t desc_cap, char *limit_line, size_t limit_cap)
 {
-    const char *mode_name;
-    const char *mode_desc;
-
-    if (!setup || !mode_line || !desc_line || !limit_line || mode_cap < 2 || desc_cap < 2 || limit_cap < 2) {
+    if (!setup || !mode_line || !desc_line || !limit_line) {
         return false;
     }
-    switch (setup->kind) {
-    case QUICK_MATCH_KIND_CTF:
-        mode_name = "CAPTURE THE FLAG";
-        mode_desc = "CAPTURE THE ENEMY FLAG";
-        break;
-    case QUICK_MATCH_KIND_FRAG_TAG:
-        mode_name = "FRAG TAG";
-        mode_desc = "HUNT THE MONKEY TO SCORE";
-        break;
-    case QUICK_MATCH_KIND_INDIVIDUAL:
-        mode_name = "BLOOD LUST";
-        mode_desc = "FREE FOR ALL DEATHMATCH";
-        break;
-    case QUICK_MATCH_KIND_TEAM:
-        mode_name = "TEAM BLOOD LUST";
-        mode_desc = "TEAM DEATHMATCH";
-        break;
-    default:
+    if (mode_cap < 2 || desc_cap < 2 || limit_cap < 2) {
         return false;
     }
-    int limit_length;
-    if (setup->frag_limit > 0 && setup->minutes > 0) {
-        limit_length = snprintf(limit_line, limit_cap, "%d FRAGS OR %d MIN", setup->frag_limit, setup->minutes);
-    } else if (setup->frag_limit > 0) {
-        limit_length = snprintf(limit_line, limit_cap, "%d FRAG LIMIT", setup->frag_limit);
-    } else if (setup->tag_limit > 0 && setup->minutes > 0) {
-        limit_length = snprintf(limit_line, limit_cap, "%d TAGS OR %d MIN", setup->tag_limit, setup->minutes);
-    } else if (setup->tag_limit > 0) {
-        limit_length = snprintf(limit_line, limit_cap, "%d TAG LIMIT", setup->tag_limit);
-    } else if (setup->minutes > 0) {
-        limit_length = snprintf(limit_line, limit_cap, "%d MINUTE LIMIT", setup->minutes);
-    } else {
-        limit_length = snprintf(limit_line, limit_cap, "NO LIMIT");
+    const char *const *words = intro_words(setup->kind);
+    if (!words) {
+        return false;
     }
-    const int mode_length = snprintf(mode_line, mode_cap, "%s", mode_name);
-    const int desc_length = snprintf(desc_line, desc_cap, "%s", mode_desc);
-    return limit_length >= 0 && (size_t)limit_length < limit_cap && mode_length >= 0 &&
-           (size_t)mode_length < mode_cap && desc_length >= 0 && (size_t)desc_length < desc_cap;
+    const int limit_length = format_limit(setup, limit_line, limit_cap);
+    const int mode_length = snprintf(mode_line, mode_cap, "%s", words[0]);
+    const int desc_length = snprintf(desc_line, desc_cap, "%s", words[1]);
+    return line_fits(limit_length, limit_cap) && line_fits(mode_length, mode_cap) && line_fits(desc_length, desc_cap);
 }
 
 void CL_QuickMatch_ClearIntroOverlay(void)

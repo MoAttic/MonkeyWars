@@ -128,12 +128,43 @@ static void test_strap_names_the_options_input(void) {
               !strcmp(line, "OPTIONS " MWUI_CAP_MARK "cap/kb_f5" MWUI_CAP_MARK),
           "the strap shows the key bound to the options input");
     check(IN_SeatFamilySet(0, MOTECH_PROMPT_XBOX) == MOTECH_OK && prompt_strap("OPTIONS", line, sizeof line) == MOTECH_OK &&
-              strstr(line, "cap/xbox_") != nullptr,
+              !strcmp(line, "OPTIONS"),
+          "a pad with no button bound to the options input keeps the words alone");
+    char upper[PROMPT_LINE_BYTES], lower[PROMPT_LINE_BYTES];
+    check(IN_KeymapAssignMenu(IN_Config(), "pad3", IN_MENU_OPTIONS) == MOTECH_OK &&
+              prompt_strap("OPTIONS", upper, sizeof upper) == MOTECH_OK && strstr(upper, "cap/xbox_") != nullptr,
           "a pad shows its own button");
+    motech_config_unbind_all(IN_Config());
+    check(IN_KeymapAssignMenu(IN_Config(), "pad2", IN_MENU_OPTIONS) == MOTECH_OK &&
+              prompt_strap("OPTIONS", lower, sizeof lower) == MOTECH_OK && strstr(lower, "cap/xbox_") != nullptr &&
+              strcmp(upper, lower) != 0,
+          "the pad cap follows the button the options input is bound to");
     IN_SeatUnbind(0);
     char tiny[4];
     check(prompt_strap("OPTIONS", tiny, sizeof tiny) == MOTECH_ERR_INVALID && prompt_strap(nullptr, line, sizeof line) < 0,
           "a buffer too short and missing words are refused");
+}
+
+/* The two lines that say how to turn: the stick for a pad, the keys bound to left and right for the keyboard. */
+static void test_turn_lines_match_the_family(void) {
+    char first[PROMPT_LINE_BYTES], second[PROMPT_LINE_BYTES];
+    IN_SeatUnbind(0);
+    InTest_Key(SDL_SCANCODE_DOWN, true);
+    motech_config_unbind_all(IN_Config());
+    check(IN_KeymapAssignMenu(IN_Config(), "a", IN_MENU_LEFT) == MOTECH_OK &&
+              IN_KeymapAssignMenu(IN_Config(), "d", IN_MENU_RIGHT) == MOTECH_OK &&
+              prompt_turn(0, first, sizeof first) == MOTECH_OK && prompt_turn(1, second, sizeof second) == MOTECH_OK &&
+              !strcmp(first, "PRESS " MWUI_CAP_MARK "cap/kb_a" MWUI_CAP_MARK) &&
+              !strcmp(second, "OR " MWUI_CAP_MARK "cap/kb_d" MWUI_CAP_MARK),
+          "the keyboard reads its own keys and no stick");
+    check(IN_SeatFamilySet(0, MOTECH_PROMPT_XBOX) == MOTECH_OK && prompt_turn(0, first, sizeof first) == MOTECH_OK &&
+              prompt_turn(1, second, sizeof second) == MOTECH_OK && !strcmp(first, "MOVE STICK") && !strcmp(second, "< OR >"),
+          "a pad reads the stick");
+    IN_SeatUnbind(0);
+    char tiny[2];
+    check(prompt_turn(0, tiny, sizeof tiny) == MOTECH_ERR_INVALID && tiny[0] == '\0' &&
+              prompt_turn(0, nullptr, sizeof first) == MOTECH_ERR_INVALID && prompt_turn(1, first, 0) == MOTECH_ERR_INVALID,
+          "a buffer too short or missing is refused");
 }
 
 static void test_refusals(void) {
@@ -165,6 +196,7 @@ int main(void) {
     test_pad_families_and_layouts();
     test_line_follows_the_last_device();
     test_strap_names_the_options_input();
+    test_turn_lines_match_the_family();
     test_refusals();
     IN_Shutdown();
     InTest_Destroy();

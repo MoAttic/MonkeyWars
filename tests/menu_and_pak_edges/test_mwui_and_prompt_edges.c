@@ -301,6 +301,7 @@ static void confirm_lines_fit_or_empty(void)
 
 static void pad_lines_fit(void)
 {
+    bind_one("pad3", IN_MENU_OPTIONS);
     for (int family = MOTECH_PROMPT_KEYBOARD + 1; family < MOTECH_PROMPT_FAMILY_COUNT; ++family) {
         for (int layout = 0; layout < 2; ++layout) {
             Test_Check(IN_SeatFamilySet(0, (MoTechPromptFamily)family) == MOTECH_OK &&
@@ -332,8 +333,7 @@ static void strap_takes_odd_words(void)
                "overlong words are refused, never cut");
     Test_Check(prompt_strap(words, out, sizeof out) == MOTECH_OK && strlen(out) == LONG - 1 + 1 + strlen(cap),
                "long words fit a long buffer");
-    Test_Check(prompt_strap("", line, sizeof line) == MOTECH_OK && line[0] == ' ' && strcmp(line + 1, cap) == 0,
-               "empty words leave the cap after its space");
+    Test_Check(prompt_strap("", line, sizeof line) == MOTECH_OK && strcmp(line, cap) == 0, "empty words leave the cap alone");
     static const char odd[] = "%s%n%999d \xC3\x89 \xFF";
     Test_Check(prompt_strap(odd, line, sizeof line) == MOTECH_OK && strncmp(line, odd, sizeof odd - 1) == 0,
                "words are copied as bytes, never read as a format");

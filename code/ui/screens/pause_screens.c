@@ -63,6 +63,7 @@ static const PauseWord k_words[] = {
     {"pause.options", 0, "OPTIONS"},
     {"pause.skip", ROM_TEXT_SKIP_MAP, nullptr},
     {"pause.quit", 0, "QUIT"},
+    {"rumble.strap", ROM_TEXT_OPTIONS, nullptr},
     {"confirm.quit", ROM_TEXT_QUIT_GAME_ASK, nullptr},
     {"confirm.skip", ROM_TEXT_SKIP_MAP_ASK, nullptr},
     {"confirm.yes", ROM_TEXT_YES, nullptr},
@@ -467,11 +468,6 @@ static const char *pause_text(void *state, const char *key) {
     }
     if (strncmp(key, "value.", 6) == 0) {
         return pause_value(&tree->view, key + 6);
-    }
-    if (strcmp(key, "rumble.strap") == 0) {
-        static char strap[24];
-        Com_Text(strap, sizeof strap, "%s =", RomText(ROM_TEXT_OPTIONS));
-        return strap;
     }
     if (strcmp(key, "rumble.press") == 0) {
         /* The line names the input Player 1 confirms with now, so it is read again at every draw. */

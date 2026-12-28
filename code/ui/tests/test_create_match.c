@@ -710,8 +710,6 @@ static void check_widescreen(const UI_Assets *assets) {
                 Test_Check(grid.x0 > inner_left && grid.x1 < inner_right, "the portrait grid stands between the racks");
                 check_squares(rings[s], w, h);
                 check_veils(w, h);
-                check_spans(UI_ART_MEDALLION_LEFT, (MwuiCells){63, 105, 13, 13}, SIDE_LEFT, w, h);
-                check_spans(UI_ART_MEDALLION_RIGHT, (MwuiCells){208, 105, 13, 13}, SIDE_RIGHT, w, h);
             } else {
                 for (int i = 0; i < UI_SELECT_PLAYERS; i++) {
                     MwuiRect item;
@@ -749,7 +747,7 @@ static void check_characters(const UI_Assets *assets) {
     Test_Check(s_drawn.most[square] == 80 && s_drawn.alphas[square][80 * 38 / 100],
                "the squares beside the grid are fainter than its own");
     Test_Check(s_drawn.alphas[square][3], "the squares clear with the glass at its ends");
-    Test_Check(shows(UI_ART_MEDALLION_LEFT) && shows(UI_ART_MEDALLION_RIGHT), "each strap has its round button");
+    Test_Check(!shows("0100") && !shows("0101"), "no strap draws the cartridge's C-up medallion");
     Test_Check(shows("0035") && shows("0022") && shows("0032") && shows("0027") && shows(UI_ART_PORTRAIT_RANDOM) && !shows("0021"),
                "the unlocked characters and the question mark have their portraits and a locked one has none");
     Test_Check(shows(cursors[0]) && !shows(cursors[1]), "each seated player has a cursor");
@@ -1377,6 +1375,7 @@ static void check_bots(const UI_Assets *assets) {
     draw_everywhere(assets, "bot configuration");
     check_steel(assets);
     Test_Check(shows(UI_ART_PLATE) && shows("0023") && shows("0020") && shows("0024"), "each bot has its plate and portrait");
+    Test_Check(!shows("0100") && !shows("0101"), "the bot page's strap draws no C-up medallion");
     Test_Check(shows("0041") && shows("0048") && shows("0097") && shows("0096"), "each bot wears the frame and badge of its team");
     Test_Check(s_drawn.picture[picture_of(UI_ART_ARROW_LEFT)] == 1 && s_drawn.picture[picture_of(UI_ART_ARROW_RIGHT)] == 1,
                "the arrows stand on one row");

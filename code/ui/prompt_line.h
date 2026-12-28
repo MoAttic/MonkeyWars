@@ -40,14 +40,26 @@ int prompt_press_confirm(char *out, size_t capacity);
 
 /**
  * Writes the words on the strap of a console page and the inline keycap of the input that presses it: the first key the
- * config binds to the options menu action, or on a pad family the button the factory binds hold it on.
+ * config binds to the options menu action, or on a pad family the first pad button it binds to it.
  * @param words The words of the strap.
  * @param out Receives the line, PROMPT_LINE_BYTES is enough.
  * @param capacity Size of out.
- * @return MOTECH_OK, also for a keyboard with nothing bound to the action, whose line holds the words alone,
+ * @return MOTECH_OK, also with nothing bound to the action, whose line holds the words alone,
  *         MOTECH_ERR_INVALID for a missing argument or a line that does not fit, or the status the seat family read returned.
  */
 int prompt_strap(const char *words, char *out, size_t capacity);
+
+/**
+ * Writes one of the two lines that say how to turn through the choices of a page. A pad family reads "MOVE STICK" and then
+ * "< OR >". The keyboard family reads "PRESS" with the keycap bound to the menu's left and then "OR" with the one bound to
+ * its right.
+ * @param right 0 for the first line, else the second.
+ * @param out Receives the line, PROMPT_LINE_BYTES is enough.
+ * @param capacity Size of out.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID for a missing buffer or a line that does not fit, or the status the seat family read
+ *         returned.
+ */
+int prompt_turn(int right, char *out, size_t capacity);
 
 #ifdef __cplusplus
 }

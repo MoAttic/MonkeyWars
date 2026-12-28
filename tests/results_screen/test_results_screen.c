@@ -174,6 +174,9 @@ static int s_input_status = MOTECH_OK;
  * @param capacity Room in out.
  * @return The status the test set.
  */
+int prompt_strap(const char *words, char *out, size_t capacity) {
+    return snprintf(out, capacity, "%s", words) < (int)capacity ? MOTECH_OK : MOTECH_ERR_INVALID;
+}
 int prompt_confirm_input(char *out, size_t capacity) {
     if (s_input_status == MOTECH_OK) {
         (void)snprintf(out, capacity, "%s", MWUI_CAP_MARK "cap/kb_enter" MWUI_CAP_MARK " KEY");

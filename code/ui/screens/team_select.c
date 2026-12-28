@@ -15,6 +15,7 @@
 #include "match_ids.h"
 #include "motech/status.h"
 #include "ui/portrait_key.h"
+#include "ui/prompt_line.h"
 #include "ui/screens/console_page.h"
 #include "ui/screens/rom_text.h"
 #include "ui/ui_screen.h"
@@ -352,8 +353,8 @@ static void add_mark(int mark, uint32_t place) {
 
 static const MwuiNode k_left[] = {
     PAGE_SETUP_LEFT("teams.strap"),
-    BAY_LINE("=MOVE STICK", 36),
-    BAY_LINE("=< OR >", 45),
+    BAY_LINE("teams.move", 36),
+    BAY_LINE("teams.sides", 45),
     BAY_LINE("=TO CHOOSE", 55),
     BAY_LINE("=A TEAM", 64),
     {.kind = MWUI_BUTTON, .id = TEAM_SELECT_ID_DEAL, .bare = 1, .strap = 1, .cells = {17, 104, 60, 14}},
@@ -433,16 +434,21 @@ static const MwuiNode *build_teams(void *state, int *focus_id) {
     return &root;
 }
 
-/** Answers the words that are no literal: the strap and the name of the mode. */
+/** Answers the words that are no literal: the strap, how to turn a team and the name of the mode. */
 static const char *teams_text(void *state, const char *key) {
-    static char strap[24];
+    static char strap[PROMPT_LINE_BYTES], move[PROMPT_LINE_BYTES], sides[PROMPT_LINE_BYTES];
     (void)state;
     if (!key) {
         return nullptr;
     }
     if (strcmp(key, "teams.strap") == 0) {
-        put_words(strap, sizeof strap, "%s =", RomText(ROM_TEXT_OPTIONS));
-        return strap;
+        return prompt_strap(RomText(ROM_TEXT_OPTIONS), strap, sizeof strap) == MOTECH_OK ? strap : nullptr;
+    }
+    if (strcmp(key, "teams.move") == 0) {
+        return prompt_turn(0, move, sizeof move) == MOTECH_OK ? move : nullptr;
+    }
+    if (strcmp(key, "teams.sides") == 0) {
+        return prompt_turn(1, sides, sizeof sides) == MOTECH_OK ? sides : nullptr;
     }
     return strcmp(key, "teams.mode") == 0 && memchr(s_view.mode, '\0', sizeof s_view.mode) ? s_view.mode : nullptr;
 }

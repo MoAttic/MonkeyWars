@@ -1673,6 +1673,10 @@ int prompt_strap(const char *text, char *out, size_t capacity)
 {
     return snprintf(out, capacity, "%s", text) < (int)capacity ? MOTECH_OK : MOTECH_ERR_INVALID;
 }
+int prompt_turn(int right, char *out, size_t capacity)
+{
+    return prompt_strap(right ? "< OR >" : "MOVE STICK", out, capacity);
+}
 int G_BadgesChoices(int *player)
 {
     *player = 1;

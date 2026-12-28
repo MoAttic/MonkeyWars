@@ -30,6 +30,7 @@
 #include "ui/ui_scene.h"
 #include "ui/ui_screen.h"
 #include "ui/ui_shade.h"
+#include "ui/prompt_line.h"
 #include "ui/screens/console_page.h"
 #include "ui/screens/rom_text.h"
 #include "ui/screens/select_state.h"
@@ -438,14 +439,12 @@ enum { ARROW_Y = 102, PIN_WIDTH = 3, PIN_HEIGHT = 6, PIN_STEP = 7 };
 /** The colours of the ring track, as 0xRRGGBB. */
 enum { TRACK_LIT = 0xF2C14E, TRACK_DARK = 0x565B63 };
 
-/* The words of each strap and its round button. The archive's picture of the button is 11 by 13 and shown round. */
+/* The words of each strap. */
 static const MwuiNode k_character_strap_left[] = {
-    PAGE_WORDS("select.skins.left", UI_FONT_STYLE_THIN_STRAP, MWUI_ALIGN_RIGHT, 18, 108, 42, 9),
-    PAGE_PICTURE(UI_ART_MEDALLION_LEFT, 63, 105, 13, 13),
+    PAGE_WORDS("select.skins", UI_FONT_STYLE_THIN_STRAP, MWUI_ALIGN_RIGHT, 18, 108, 42, 9),
 };
 static const MwuiNode k_character_strap_right[] = {
-    PAGE_WORDS("select.skins.right", UI_FONT_STYLE_THIN_STRAP, MWUI_ALIGN_LEFT, 224, 108, 42, 9),
-    PAGE_PICTURE(UI_ART_MEDALLION_RIGHT, 208, 105, 13, 13),
+    PAGE_WORDS("select.skins", UI_FONT_STYLE_THIN_STRAP, MWUI_ALIGN_LEFT, 224, 108, 42, 9),
 };
 
 /**
@@ -1168,8 +1167,7 @@ static const MwuiNode k_join_left[] = {
     JOIN_LINE("select.join.sides", 45),
     JOIN_LINE("select.join.choose", 55),
     JOIN_LINE("select.join.character", 64),
-    PAGE_WORDS("select.join.strap", UI_FONT_STYLE_THIN_STRAP, MWUI_ALIGN_RIGHT, 18, 108, 42, 9),
-    PAGE_STRAP_BUTTON,
+    PAGE_STRAP_WORDS("select.join.strap"),
     {.kind = MWUI_BUTTON, .id = UI_SELECT_ID_JOIN_TEAM, .bare = 1, .strap = 1, .cells = {17, 104, 60, 14}},
 };
 static const MwuiNode k_join_bar[] = {PAGE_CONSOLE_BAR};
@@ -1218,6 +1216,9 @@ static void add_bot(PageNodes *page, const UI_SelectState *state, int bot) {
     add(page, (MwuiNode){.kind = MWUI_LABEL, .text_key = tiers[bot], .bare = 1, .thin = 1, .bank = UI_FONT_STYLE_THIN_GOLD,
                          .align = MWUI_ALIGN_LEFT, .alpha = alpha, .cells = {151, y + 24, 60, 10}});
     add(page, picture(badges[entry->team], (MwuiCells){216, y + 6, 20, 19}, 0));
+    /* The plate has the cartridge's C-up button in its picture. The keycap of the input that turns the team covers it. */
+    add(page, (MwuiNode){.kind = MWUI_LABEL, .text_key = "select.join.cap", .bare = 1, .thin = 1, .bank = UI_FONT_STYLE_THIN_STRAP,
+                         .align = MWUI_ALIGN_CENTRE, .cells = {240, y + 7.5f, 14, 11}});
     add(page, (MwuiNode){.kind = MWUI_CHOICE, .id = UI_SELECT_ID_JOIN_ROW + bot, .bare = 1, .say = MWUI_SAY_PRESS, .step = &steps[bot],
                          .cells = {111, y, 144, 34}});
     if (bot == state->bot) {
@@ -1275,15 +1276,12 @@ typedef struct {
     const char *text;  /* the port label, only when rom_id is 0 */
 } SelectWord;
 
-/** The words on the left and the right strap of character select: the cartridge's SKINS and the sign toward the button. */
-static char s_skins[2][16];
-
 /* The words below with rom_id 0 are port words: the cartridge's string table holds no such text for the bot page. */
 static const SelectWord k_words[] = {
     {"select.back", ROM_TEXT_GO_BACK, nullptr},     {"select.confirm", 0, "CONFIRM"},
     {"select.default", ROM_TEXT_DEFAULT, nullptr},
     {"select.free", ROM_TEXT_FREE_SEAT, nullptr},
-    {"select.join.move", 0, "MOVE STICK"},          {"select.join.sides", 0, "< OR >"},
+    {"select.skins", ROM_TEXT_SKINS, nullptr},
     {"select.join.choose", 0, "TO CHOOSE"},         {"select.join.character", 0, "A CHARACTER"},
 };
 
@@ -1317,16 +1315,21 @@ static const char *select_text(void *user, const char *key) {
         const int seat = key[sizeof item - 1] - '0';
         return seat >= 0 && seat < UI_SELECT_PLAYERS && key[sizeof item] == '\0' ? ended(state->loadout[seat].item) : nullptr;
     }
-    if (strcmp(key, "select.skins.left") == 0) {
-        return s_skins[0];
-    }
-    if (strcmp(key, "select.skins.right") == 0) {
-        return s_skins[1];
-    }
     if (strcmp(key, "select.join.strap") == 0) {
-        static char strap[24];
-        (void)snprintf(strap, sizeof strap, "%s =", RomText(ROM_TEXT_OPTIONS));
-        return strap;
+        static char strap[PROMPT_LINE_BYTES];
+        return prompt_strap(RomText(ROM_TEXT_OPTIONS), strap, sizeof strap) == MOTECH_OK ? strap : nullptr;
+    }
+    if (strcmp(key, "select.join.cap") == 0) {
+        static char cap[PROMPT_LINE_BYTES];
+        return prompt_strap("", cap, sizeof cap) == MOTECH_OK ? cap : nullptr;
+    }
+    if (strcmp(key, "select.join.move") == 0) {
+        static char move[PROMPT_LINE_BYTES];
+        return prompt_turn(0, move, sizeof move) == MOTECH_OK ? move : nullptr;
+    }
+    if (strcmp(key, "select.join.sides") == 0) {
+        static char sides[PROMPT_LINE_BYTES];
+        return prompt_turn(1, sides, sizeof sides) == MOTECH_OK ? sides : nullptr;
     }
     if (strcmp(key, "select.named") == 0) {
         return state->named >= 0 && memchr(state->named_title, '\0', sizeof state->named_title) ? state->named_title : nullptr;
@@ -1421,8 +1424,6 @@ static int select_register(int owner, int backdrop, const char *name, const Mwui
 
 /** Registers character select, equipment select and join options. */
 void UI_ScreensSelect(void) {
-    (void)snprintf(s_skins[0], sizeof s_skins[0], "%s =", RomText(ROM_TEXT_SKINS));
-    (void)snprintf(s_skins[1], sizeof s_skins[1], "= %s", RomText(ROM_TEXT_SKINS));
     (void)select_register(UI_SELECT_OWNER_CHARACTER, UI_BACKDROP_BLACK, "Character select", select_build_character,
                           character_focus, &UI_SCREEN_FIGHTERS);
     (void)select_register(UI_SELECT_OWNER_EQUIPMENT, UI_BACKDROP_BLACK, "Equipment and weapon select",

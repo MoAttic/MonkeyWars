@@ -130,17 +130,17 @@ enum { PAGE_CHROME_RACKS = 1, PAGE_CHROME_SETUP, PAGE_CHROME_BADGES, PAGE_CHROME
     {.kind = MWUI_IMAGE, .text_key = UI_ART_CONSOLE_BAR, .fit = MWUI_FIT_STRETCH, .hold = MWUI_HOLD_RIGHT,              \
      .cells = {264, 5, 26, 209}}
 
-/** The round button in the socket of the left strap. */
-#define PAGE_STRAP_BUTTON PAGE_PICTURE(UI_ART_MEDALLION_LEFT, 63, 105, 13, 13)
+/** The words on the strap of the left console, which end with the keycap of the input that presses the strap. */
+#define PAGE_STRAP_WORDS(key)                                                                                           \
+    {.kind = MWUI_LABEL, .text_key = (key), .bare = 1, .thin = 1, .bank = UI_FONT_STYLE_THIN_STRAP,                     \
+     .align = MWUI_ALIGN_LEFT, .hold = MWUI_HOLD_LEFT, .cells = {17, 105, 64, 13}}
 
-/** The left side of the match setup pages, for a page held left: the upper bay, the console, the words of its strap and the
- * button. */
+/** The left side of the match setup pages, for a page held left: the upper bay, the console and the words of its strap. */
 #define PAGE_SETUP_LEFT(strap_key) PAGE_BAY_GLASS(18, 15, 66, 80), PAGE_SETUP_STEEL(strap_key)
 
 /** PAGE_SETUP_LEFT without the glass of its upper bay, for a page with a window there. */
 #define PAGE_SETUP_STEEL(strap_key)                                                                                     \
-    PAGE_CONSOLE_LEFT, PAGE_WORDS(strap_key, UI_FONT_STYLE_THIN_STRAP, MWUI_ALIGN_RIGHT, 18, 108, 42, 9),               \
-        PAGE_STRAP_BUTTON
+    PAGE_CONSOLE_LEFT, PAGE_STRAP_WORDS(strap_key)
 
 /** The glass of a match setup page: a pane of the rock under it. The page around it is black, as on the cartridge. */
 #define PAGE_SETUP_GLASS                                                                                                \

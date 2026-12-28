@@ -2,6 +2,7 @@
 #include "prompt_line.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "binding_menu.h"
@@ -87,8 +88,66 @@ int prompt_confirm_input(char *out, size_t capacity)
     return write_input(out, capacity, &cap, strncmp(key, "mouse", 5) ? "KEY" : "BUTTON");
 }
 
-/** The pad button the factory binds hold the options action on, the upper face button. */
-enum { OPTIONS_PAD_BUTTON = 3 };
+/** The pad keys that are buttons; a higher pad key number is a trigger or a stick direction. */
+enum { PAD_BUTTON_KEYS = 15 };
+
+/**
+ * Finds the pad button the config binds to a menu action.
+ * @param target an IN_MenuTarget value
+ * @return the button of the first pad key that is one, or -1 when no pad button is bound to it
+ */
+static int first_pad_button(int target)
+{
+    const char *keys[KEYS_READ];
+    const size_t count = UI_BindingMenuKeys(target, keys, KEYS_READ);
+    for (size_t i = 0; i < count; i++) {
+        if (strncmp(keys[i], "pad", 3) != 0)
+            continue;
+        char *end = NULL;
+        const long button = strtol(keys[i] + 3, &end, 10);
+        if (end != keys[i] + 3 && *end == '\0' && button >= 0 && button < PAD_BUTTON_KEYS)
+            return (int)button;
+    }
+    return -1;
+}
+
+/**
+ * Finds the cap of the input a menu action is bound to for the family Player 1 plays on.
+ * @param target an IN_MenuTarget value
+ * @param family the family of Player 1
+ * @param cap receives the cap
+ * @return true when the action is bound to an input that has a cap
+ */
+static bool bound_cap(int target, InputFamily family, SteelCap *cap)
+{
+    if (family != INPUT_FAMILY_KBM) {
+        const int button = first_pad_button(target);
+        return button >= 0 && steel_cap_for_pad_button(family, button, cap) >= 0;
+    }
+    const char *bound = first_keyboard_bind(target);
+    return bound && steel_cap_for_key_name(bound, cap) >= 0;
+}
+
+/**
+ * Writes words and the inline keycap of the input a menu action is bound to.
+ * @param target an IN_MenuTarget value
+ * @param family the family of Player 1
+ * @param words the words before the cap, which may be empty
+ * @param out the destination, not NULL
+ * @param capacity its size, above 0
+ * @return MOTECH_OK, also for an action with no bound input, whose line holds the words alone, or MOTECH_ERR_INVALID
+ */
+static int write_bound(int target, InputFamily family, const char *words, char *out, size_t capacity)
+{
+    SteelCap cap;
+    if (!bound_cap(target, family, &cap))
+        return whole_line(out, capacity, snprintf(out, capacity, "%s", words));
+    char key[STEEL_CAP_KEY_MAX];
+    if (steel_cap_key(&cap, key) != 0)
+        return MOTECH_ERR_INVALID;
+    return whole_line(out, capacity,
+                      snprintf(out, capacity, "%s%s" MWUI_CAP_MARK "%s" MWUI_CAP_MARK, words, words[0] ? " " : "", key));
+}
 
 int prompt_strap(const char *words, char *out, size_t capacity)
 {
@@ -97,23 +156,21 @@ int prompt_strap(const char *words, char *out, size_t capacity)
     out[0] = '\0';
     InputFamily family;
     const int status = input_menu_family(&family);
+    return status == MOTECH_OK ? write_bound(IN_MENU_OPTIONS, family, words, out, capacity) : status;
+}
+
+int prompt_turn(int right, char *out, size_t capacity)
+{
+    if (!out || capacity == 0)
+        return MOTECH_ERR_INVALID;
+    out[0] = '\0';
+    InputFamily family;
+    const int status = input_menu_family(&family);
     if (status != MOTECH_OK)
         return status;
-    SteelCap cap;
-    int found = -1;
-    if (family != INPUT_FAMILY_KBM) {
-        found = steel_cap_for_pad_button(family, OPTIONS_PAD_BUTTON, &cap);
-    } else {
-        const char *bound = first_keyboard_bind(IN_MENU_OPTIONS);
-        if (bound)
-            found = steel_cap_for_key_name(bound, &cap);
-    }
-    char key[STEEL_CAP_KEY_MAX];
-    if (found < 0)
-        return whole_line(out, capacity, snprintf(out, capacity, "%s", words));
-    if (steel_cap_key(&cap, key) != 0)
-        return MOTECH_ERR_INVALID;
-    return whole_line(out, capacity, snprintf(out, capacity, "%s " MWUI_CAP_MARK "%s" MWUI_CAP_MARK, words, key));
+    if (family != INPUT_FAMILY_KBM)
+        return whole_line(out, capacity, snprintf(out, capacity, "%s", right ? "< OR >" : "MOVE STICK"));
+    return write_bound(right ? IN_MENU_RIGHT : IN_MENU_LEFT, family, right ? "OR" : "PRESS", out, capacity);
 }
 
 int prompt_press_confirm(char *out, size_t capacity)

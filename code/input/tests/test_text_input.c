@@ -26,17 +26,18 @@ static SDL_Window *active;
 static SDL_Window *stopped;
 static int windows_open, starts, stops;
 
-SDL_Window *__wrap_SDL_GetKeyboardFocus(void);
-SDL_Window **__wrap_SDL_GetWindows(int *count);
-bool __wrap_SDL_StartTextInput(SDL_Window *window);
-bool __wrap_SDL_StopTextInput(SDL_Window *window);
-bool __wrap_SDL_TextInputActive(SDL_Window *window);
+/* The linker option --wrap sends each SDL call to the symbol in the quotes, so every fake takes that symbol. */
+SDL_Window *Fake_GetKeyboardFocus(void) __asm__("__wrap_SDL_GetKeyboardFocus");
+SDL_Window **Fake_GetWindows(int *count) __asm__("__wrap_SDL_GetWindows");
+bool Fake_StartTextInput(SDL_Window *window) __asm__("__wrap_SDL_StartTextInput");
+bool Fake_StopTextInput(SDL_Window *window) __asm__("__wrap_SDL_StopTextInput");
+bool Fake_TextInputActive(SDL_Window *window) __asm__("__wrap_SDL_TextInputActive");
 
 /**
  * Stands in for the focus of SDL.
  * @return The focused window of the test.
  */
-SDL_Window *__wrap_SDL_GetKeyboardFocus(void)
+SDL_Window *Fake_GetKeyboardFocus(void)
 {
     return focus;
 }
@@ -46,9 +47,9 @@ SDL_Window *__wrap_SDL_GetKeyboardFocus(void)
  * @param count Receives the number of windows.
  * @return The list, which the caller frees with SDL_free.
  */
-SDL_Window **__wrap_SDL_GetWindows(int *count)
+SDL_Window **Fake_GetWindows(int *count)
 {
-    SDL_Window **list = SDL_calloc(3, sizeof(SDL_Window *));
+    SDL_Window **list = (SDL_Window **)SDL_calloc(3, sizeof(SDL_Window *));
     TEST_CHECK(list != nullptr);
     if (windows_open == 2) {
         list[0] = newest;
@@ -63,7 +64,7 @@ SDL_Window **__wrap_SDL_GetWindows(int *count)
  * @param window The window.
  * @return True.
  */
-bool __wrap_SDL_StartTextInput(SDL_Window *window)
+bool Fake_StartTextInput(SDL_Window *window)
 {
     TEST_CHECK(window != nullptr);
     active = window;
@@ -76,7 +77,7 @@ bool __wrap_SDL_StartTextInput(SDL_Window *window)
  * @param window The window.
  * @return True.
  */
-bool __wrap_SDL_StopTextInput(SDL_Window *window)
+bool Fake_StopTextInput(SDL_Window *window)
 {
     TEST_CHECK(window != nullptr);
     stopped = window;
@@ -90,7 +91,7 @@ bool __wrap_SDL_StopTextInput(SDL_Window *window)
  * @param window The window.
  * @return True while text input is on for it.
  */
-bool __wrap_SDL_TextInputActive(SDL_Window *window)
+bool Fake_TextInputActive(SDL_Window *window)
 {
     return window != nullptr && window == active;
 }
@@ -241,7 +242,7 @@ static void console_and_name_entry_overlap(void)
     key(SDL_SCANCODE_BACKSPACE, SDLK_BACKSPACE);
     (void)InTest_Frame();
     nothing_taken();
-    TEST_CHECK(strcmp(motech_console_input(motech_engine_console(InTest_Engine())), "ma") == 0);
+    TEST_CHECK(strcmp(motech_console_input_line(motech_engine_console(InTest_Engine())), "ma") == 0);
     tap(); /* it raises the keyboard of the console and does not count for the name entry */
     console(false);
     (void)InTest_Frame();

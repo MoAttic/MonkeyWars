@@ -353,7 +353,7 @@ static SDL_Window *text_target(void)
     if (!windows)
         return nullptr;
     window = count > 0 ? windows[count - 1] : nullptr; /* SDL lists the newest window first */
-    SDL_free(windows);
+    SDL_free((void *)windows);
     return window;
 }
 

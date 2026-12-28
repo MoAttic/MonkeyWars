@@ -12,9 +12,11 @@
 #include "motech/audio_options.h"
 #include "motech/session.h"
 #include "motech/status.h"
+#include "net/net_match.h"
 
 static_assert(SYS_NET_NAME_MAX < MOTECH_SESSION_NAME_BYTES, "a session carries every accepted player name");
-static_assert(SYS_NET_PEERS_MAX <= MOTECH_SESSION_PEERS_MAX, "a session holds every accepted peer limit");
+static_assert(SYS_NET_PEERS_MAX == NET_PEERS_MAX, "a match holds every accepted peer limit");
+static_assert(SYS_NET_PLAYERS_MAX == NET_PLAYERS_MAX, "a match holds every accepted player limit");
 
 /** How a cvar value is checked before it is stored. */
 typedef enum SysCvarKind {
@@ -184,6 +186,9 @@ static const SysCvarRow table[] = {
     CHOICE(SYS_CVAR_NET_SCOPE, "lan", scope_choices),
     {SYS_CVAR_NET_NAME, "Player", ARCHIVE, SYS_KIND_PLAYER_NAME, 0, 0, nullptr},
     RANGE(SYS_CVAR_NET_MAX_PEERS, "7", 1, SYS_NET_PEERS_MAX),
+    RANGE(SYS_CVAR_NET_MAX_PLAYERS, "8", 2, SYS_NET_PLAYERS_MAX),
+    RANGE(SYS_CVAR_NET_RATE, "30", 1, SYS_NET_RATE_MAX),
+    TOGGLE(SYS_CVAR_NET_PREDICT, "1"),
 };
 
 /**

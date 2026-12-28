@@ -43,6 +43,7 @@
 #include "game/include/PORT/FIGHTER_BODY.H"
 #include "game/include/PORT/GAME_FAIL.H"
 #include "game/include/PORT/LOAD_SOURCE.H"
+#include "game/include/PORT/NET_GAME.H"
 #include "game/include/PORT/PAUSE_STATE.H"
 #include "game/include/PORT/SHOWCASE.H"
 #include "game/include/RENDER/GEOMETRY_MODEL.H"
@@ -2028,13 +2029,17 @@ static int run_engine(const SysOptions *options, const char *base) {
     const int plugin_status = register_plugins(fs_game);
     if (plugin_status != MOTECH_OK)
         Sys_CrashFatal("game packs refused", user_dir, motech_status_name(plugin_status));
+    int step_hz = 0;
+    if (Sys_CvarInt(motech_engine_cvars(engine), SYS_CVAR_SIM_HZ, &step_hz) != MOTECH_OK)
+        goto done;
     const Com_AwardStore awards = {award_present, award_get, award_set};
     const SysCheatOps cheats = {CHEAT_COUNT, Cheat_IsOn, Cheat_Set, Cheat_Need, Cheat_Total, Cheat_Locked,
                                 Cheat_UnlockAll};
     const SysCommandHooks hooks = {.start_match = console_start_match, .end_match = console_end_match,
                                    .start_trial = console_start_trial,
                                    .step_view = console_step_view, .show_slot = console_show_slot,
-                                   .awards = &awards, .cheats = &cheats};
+                                   .awards = &awards, .cheats = &cheats,
+                                   .net = Net_GameOpen(motech_engine_console(engine), step_hz)};
     const int started = commands_start(options, &hooks);
     if (started) {
         result = started;
@@ -2087,6 +2092,7 @@ static int run_engine(const SysOptions *options, const char *base) {
     result = Sys_FrameRun(engine) == MOTECH_OK ? 0 : EXIT_RUNTIME;
     Sys_FrameHooksSet(nullptr);
 done:
+    Net_GameClose(); /* tells the other machines while the clock and the game still run */
     if (!CL_CaptureClose())
         result = EXIT_RUNTIME;
     Sys_FrameReconcileSet(nullptr, nullptr);

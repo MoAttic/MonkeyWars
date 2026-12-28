@@ -71,13 +71,23 @@ extern "C" {
 #define SYS_CVAR_NET_SCOPE "net_scope"
 /** Name the other players of a match see. */
 #define SYS_CVAR_NET_NAME "net_name"
-/** Most peers that may join a hosted match. The host itself is not counted. */
-#define SYS_CVAR_NET_MAX_PEERS "sv_maxPeers"
+/** Most machines that may join a hosted match. The host itself is not counted, and a machine may bring several players. */
+#define SYS_CVAR_NET_MAX_PEERS "net_max_peers"
+/** Fighters of a hosted match: people and bots of all machines. */
+#define SYS_CVAR_NET_MAX_PLAYERS "net_max_players"
+/** Snapshots a second that a host sends to each machine. */
+#define SYS_CVAR_NET_RATE "net_rate"
+/** 1 moves the own fighters of a joined machine ahead of the host. */
+#define SYS_CVAR_NET_PREDICT "net_predict"
 
 /** Longest player name in bytes, without the end of the text. */
 #define SYS_NET_NAME_MAX 31
-/** The highest peer limit a host accepts: eight players, one of them on the host. */
-#define SYS_NET_PEERS_MAX 7
+/** The highest number of machines beside the host: the 16 links of a session, one of them for the seats of the host. */
+#define SYS_NET_PEERS_MAX 15
+/** The fighters of a match. */
+#define SYS_NET_PLAYERS_MAX 16
+/** World steps, and so snapshots, a second. */
+#define SYS_NET_RATE_MAX 30
 
 /** The narrowest and the widest field of view of the camera, in degrees up and down a 4:3 picture. */
 #define SYS_FOV_MIN 60

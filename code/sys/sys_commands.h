@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
  * @module The console commands the engine owns: quit, the view commands, the content command, the match
- * commands, the award commands and the cheat command.
+ * commands, the award commands, the cheat command and the net commands.
  * Every command registers through motech_console_register on the console of the engine.
  */
 #ifndef SYS_COMMANDS_H
@@ -55,6 +55,7 @@ typedef struct SysCommandHooks {
     const Com_AwardStore *awards;       /* the four player profiles */
     void *award_context;
     const SysCheatOps *cheats;          /* the cartridge cheats */
+    struct NetService *net;             /* the network play, nullptr says no game is running */
 } SysCommandHooks;
 
 /** Session cvar that launches the trial of an arena id when set, "" otherwise. */
@@ -72,7 +73,8 @@ typedef struct SysCommandHooks {
 /**
  * Registers quit, view_next, view_prev, view_slot, dynamic_light, content, map, mode, players, bots, weapons, views, skill, timelimit, fraglimit,
  * taglimit, characters, demo,
- * trial, boss, matchspec, endmatch, badge, medal, icon, unlock and cheat on the console of the engine, and watches
+ * trial, boss, matchspec, endmatch, badge, medal, icon, unlock, cheat, net_host, net_connect, net_disconnect, net_passphrase,
+ * net_status, net_players, net_kick and say on the console of the engine, and watches
  * g_trial and g_boss. A name already taken or a cvar not registered refuses the call.
  * @param engine Engine whose console takes the commands.
  * @param hooks What the game lends them.

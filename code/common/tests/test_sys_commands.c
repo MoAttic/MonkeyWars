@@ -7,6 +7,7 @@
 #include "qcommon/com_award.h"
 #include "qcommon/com_format.h"
 #include "sys/sys_commands.h"
+#include "sys/sys_public.h"
 #include "test_check.h"
 
 #include <stdio.h>
@@ -18,6 +19,11 @@ static int quits;
 /** The quit seam the commands call: the real one is in the frame loop. */
 void Sys_FrameRequestQuit(void) {
     ++quits;
+}
+
+/** The clock that seeds a hosted match. */
+uint64_t Sys_Nanoseconds(void) {
+    return 1;
 }
 
 static bool mounted;
@@ -367,8 +373,8 @@ int main(void) {
                    !(motech_cvar_find(cvars, SYS_CVAR_BOSS)->flags & MOTECH_CVAR_ARCHIVE),
                "they are never archived");
     Test_Check(Sys_CommandsRegister(engine, &hooks) == MOTECH_OK, "the commands register");
-    Test_Check(motech_console_command_count(console) == builtin + 1 + 3 + 1 + 1 + 1 + 16 + 4,
-               "quit, 3 view, light, content, cheat, 16 match and 4 award commands");
+    Test_Check(motech_console_command_count(console) == builtin + 1 + 3 + 1 + 1 + 1 + 8 + 16 + 4,
+               "quit, 3 view, light, content, cheat, 8 net, 16 match and 4 award commands");
     Test_Check(Sys_CommandsRegister(engine, &hooks) == MOTECH_ERR_CONTRACT, "a second registration is refused");
 
     (void)motech_console_exec(console, "quit");

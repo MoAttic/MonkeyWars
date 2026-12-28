@@ -19,6 +19,7 @@ endfunction()
 set(qcommon "${PROJECT_SOURCE_DIR}/code/qcommon")
 set(sys "${PROJECT_SOURCE_DIR}/code/sys")
 set(client "${PROJECT_SOURCE_DIR}/code/client")
+set(net "${PROJECT_SOURCE_DIR}/code/net")
 
 com_test(math SOURCES "${qcommon}/com_math.c" LIBRARIES m)
 com_test(seat_surface SOURCES "${qcommon}/com_seat.c" "${qcommon}/com_surface.c" LIBRARIES motech_viewport m)
@@ -38,7 +39,8 @@ com_test(sys_live_apply SOURCES "${sys}/sys_live.c" "${sys}/sys_live_apply.c" "$
 com_test(threads_live SOURCES "${qcommon}/com_threads.c" "${sys}/sys_jobs.c" "${sys}/sys_thread.c" "${sys}/sys_cvars.c"
     LIBRARIES SDL3::SDL3-static Threads::Threads)
 com_test(sys_commands SOURCES "${sys}/sys_commands.c" "${qcommon}/com_award.c" "${qcommon}/com_matchcmd.c"
-    "${qcommon}/com_matchspec.c" "${qcommon}/com_content.c" "${qcommon}/com_json.c" LIBRARIES m)
+    "${qcommon}/com_matchspec.c" "${qcommon}/com_content.c" "${qcommon}/com_json.c" "${sys}/sys_cvars.c"
+    "${net}/net_channel.c" "${net}/net_match.c" "${net}/net_service.c" LIBRARIES motech_netudp m)
 com_test(matchspec SOURCES "${qcommon}/com_matchspec.c" "${qcommon}/com_matchcmd.c" "${client}/cl_runner_catalog.c"
     "${client}/cl_runner_match.c" LIBRARIES Threads::Threads)
 # The still capture on game ticks and the seeded badges, with the Controller Pak card built from the same seed.

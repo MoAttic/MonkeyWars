@@ -6,10 +6,13 @@
 #include <string.h>
 
 #include "assets/pack_manifest.h"
+#include "motech/net.h"
+#include "net/net_service.h"
 #include "qcommon/com_seat.h"
 #include "sys_cvars.h"
 #include "sys_frame.h"
 #include "sys_options.h"
+#include "sys_public.h"
 
 static_assert(SYS_DEMO_ARGS == COM_MATCH_DEMO_ARGS, "+demo takes the words the demo command takes");
 
@@ -21,7 +24,7 @@ static SysCheatOps cheat_ops;
 static SysViewFn step_view, show_slot;
 static void *view_context;
 static bool commands_live;
-static MoTechCvarRegistry *lighting_cvars; /* of the engine whose console holds the commands */
+static MoTechCvarRegistry *engine_cvars; /* of the engine whose console holds the commands */
 
 [[gnu::format(printf, 2, 3)]] static void say(MoTechConsole *console, const char *format, ...);
 
@@ -126,9 +129,9 @@ static void dynamic_light_command(MoTechConsole *console, void *user, int argc, 
         say(console, "usage: dynamic_light");
         return;
     }
-    const MoTechCvar *level = motech_cvar_find(lighting_cvars, SYS_LIGHTING_CVARS[0]);
+    const MoTechCvar *level = motech_cvar_find(engine_cvars, SYS_LIGHTING_CVARS[0]);
     const bool dynamic = level && level->integer == 0;
-    const int status = level ? Sys_LightingSet(lighting_cvars, dynamic) : MOTECH_ERR_NOT_FOUND;
+    const int status = level ? Sys_LightingSet(engine_cvars, dynamic) : MOTECH_ERR_NOT_FOUND;
     if (status != MOTECH_OK)
         say(console, "dynamic_light: the settings refused: %s", motech_status_name(status));
     else
@@ -244,6 +247,320 @@ static void cheat_command(MoTechConsole *console, void *user, int argc, const ch
     say(console, "usage: cheat <list|on|off|toggle|unlock> [n|all]");
 }
 
+/* ---- the net commands: the whole network play, with no menu ---- */
+
+static NetService *net_service; /* lent by the program */
+
+/** Room for a digest as 16 hex digits and its end. */
+enum { NET_WORDS_MAX = 5 };
+
+/**
+ * Prints why a net command was refused.
+ *
+ * @param console Console that ran the command.
+ * @param name Name of the command.
+ * @param error The reason, or an empty text.
+ */
+static void net_refused(MoTechConsole *console, const char *name, const char *error) {
+    say(console, "%s: %s", name, error[0] ? error : "refused");
+}
+
+/**
+ * Gives the match of the program and says so when there is none.
+ *
+ * @param console Console that ran the command.
+ * @param name Name of the command.
+ * @return The match, or nullptr after the line.
+ */
+static NetMatch *net_match(MoTechConsole *console, const char *name) {
+    NetMatch *match = net_service ? Net_ServiceMatch(net_service) : nullptr;
+    if (!match)
+        say(console, "%s: no network match is running", name);
+    return match;
+}
+
+/**
+ * Reads a cvar that Sys_CvarsRegister made as a whole number.
+ *
+ * @param name Cvar name.
+ * @return The number.
+ */
+static uint32_t net_setting(const char *name) {
+    int value = 0;
+    /* The registration above refuses to run without the cvar, and its check keeps the number in range. */
+    if (Sys_CvarInt(engine_cvars, name, &value) != MOTECH_OK)
+        return 0;
+    return (uint32_t)value;
+}
+
+/**
+ * Reads the numbers after the map of net_host over their defaults.
+ *
+ * @param argc Argument count with the command name.
+ * @param argv Arguments.
+ * @param options Holds the defaults and receives the numbers.
+ * @return True when every number is in its range.
+ */
+static bool net_host_numbers(int argc, const char *const *argv, NetHostOptions *options) {
+    const struct {
+        int lowest, highest;
+        uint32_t *out;
+    } rows[] = {{0, NET_LOCAL_SEATS_MAX, &options->local_seats},
+                {1, NET_PEERS_MAX, &options->max_peers},
+                {2, NET_PLAYERS_MAX, &options->max_players}};
+    for (int i = 0; i + 3 < argc; ++i) {
+        int value = 0;
+        if (!Com_MatchParseInt(argv[i + 3], rows[i].lowest, rows[i].highest, &value))
+            return false;
+        *rows[i].out = (uint32_t)value;
+    }
+    return true;
+}
+
+/**
+ * The net_host command: starts a match that other machines may join, on the pending match spec and the given arena.
+ *
+ * @param console Console that ran it.
+ * @param user Unused.
+ * @param argc Argument count.
+ * @param argv Arguments: [port] [map] [local_seats] [max_peers] [max_players].
+ */
+static void net_host_command(MoTechConsole *console, void *user, int argc, const char *const *argv) {
+    (void)user;
+    if (!net_service) {
+        net_refused(console, argv[0], "no game is running");
+        return;
+    }
+    int port = (int)net_setting(SYS_CVAR_NET_PORT);
+    NetHostOptions options = {
+        .spec = match_console.spec,
+        .seed = Sys_Nanoseconds(),
+        .name = Sys_CvarText(engine_cvars, SYS_CVAR_NET_NAME),
+        .local_only = strcmp(Sys_CvarText(engine_cvars, SYS_CVAR_NET_SCOPE), "direct") != 0,
+        .local_seats = 1,
+        .max_peers = net_setting(SYS_CVAR_NET_MAX_PEERS),
+        .max_players = net_setting(SYS_CVAR_NET_MAX_PLAYERS),
+        .snapshot_rate = net_setting(SYS_CVAR_NET_RATE),
+    };
+    if (argc > NET_WORDS_MAX + 1 || (argc > 1 && !Com_MatchParseInt(argv[1], 1, UINT16_MAX, &port)) ||
+        !net_host_numbers(argc, argv, &options)) {
+        say(console, "usage: net_host [port] [map] [local_seats 0-%d] [max_peers 1-%d] [max_players 2-%d]", NET_LOCAL_SEATS_MAX,
+            NET_PEERS_MAX, NET_PLAYERS_MAX);
+        return;
+    }
+    if (argc > 2 && (options.spec.map = Com_MatchLevelFind(argv[2])) < 0) {
+        say(console, "net_host: no arena is named %s", argv[2]);
+        return;
+    }
+    options.port = (uint16_t)port;
+    char error[NET_ERROR_BYTES] = "";
+    if (!Net_ServiceHost(net_service, &options, error, sizeof error)) {
+        net_refused(console, argv[0], error);
+        return;
+    }
+    say(console, "hosting on port %d: %u local seats, up to %u other machines, %u players", port, options.local_seats,
+        options.max_peers, options.max_players);
+}
+
+/**
+ * The net_connect command: joins a match with the players of this machine.
+ *
+ * @param console Console that ran it.
+ * @param user Unused.
+ * @param argc Argument count.
+ * @param argv Arguments: <addr[:port]> [local_seats] [passphrase].
+ */
+static void net_connect_command(MoTechConsole *console, void *user, int argc, const char *const *argv) {
+    (void)user;
+    if (!net_service) {
+        net_refused(console, argv[0], "no game is running");
+        return;
+    }
+    int seats = 1;
+    NetJoinOptions options = {
+        .name = Sys_CvarText(engine_cvars, SYS_CVAR_NET_NAME),
+        .passphrase = argc > 3 ? argv[3] : "",
+        .predict = net_setting(SYS_CVAR_NET_PREDICT) != 0,
+    };
+    if (argc < 2 || argc > 4 || (argc > 2 && !Com_MatchParseInt(argv[2], 1, NET_LOCAL_SEATS_MAX, &seats)) ||
+        motech_net_address_parse(argv[1], (uint16_t)net_setting(SYS_CVAR_NET_PORT), &options.address) != MOTECH_OK) {
+        say(console, "usage: net_connect <addr[:port]> [local_seats 1-%d] [passphrase], with a numeric address such as 192.0.2.1:27960",
+            NET_LOCAL_SEATS_MAX);
+        return;
+    }
+    options.local_seats = (uint32_t)seats;
+    char error[NET_ERROR_BYTES] = "";
+    if (!Net_ServiceJoin(net_service, &options, error, sizeof error))
+        net_refused(console, argv[0], error);
+    else
+        say(console, "connecting to %s with %d player%s", argv[1], seats, seats == 1 ? "" : "s");
+}
+
+/**
+ * The net_disconnect command: leaves the match, or closes it for everyone on its host.
+ *
+ * @param console Console that ran it.
+ * @param user Unused.
+ * @param argc Argument count.
+ * @param argv Arguments.
+ */
+static void net_disconnect_command(MoTechConsole *console, void *user, int argc, const char *const *argv) {
+    (void)user;
+    if (argc != 1) {
+        say(console, "usage: net_disconnect");
+        return;
+    }
+    if (net_match(console, argv[0]) && Net_ServiceLeave(net_service))
+        say(console, "left the match");
+}
+
+/**
+ * The net_passphrase command: sets what others must type to join the next match hosted here.
+ *
+ * @param console Console that ran it.
+ * @param user Unused.
+ * @param argc Argument count.
+ * @param argv Arguments: [passphrase].
+ */
+static void net_passphrase_command(MoTechConsole *console, void *user, int argc, const char *const *argv) {
+    (void)user;
+    if (argc > 2 || !net_service || !Net_ServicePassphrase(net_service, argc > 1 ? argv[1] : ""))
+        say(console, "usage: net_passphrase [%u to %u characters], with none anyone may join", MOTECH_NET_PASSPHRASE_MIN_BYTES,
+            MOTECH_NET_PASSPHRASE_MAX_BYTES);
+    else
+        say(console, "%s", argc > 1 ? "the next match asks for the passphrase" : "the next match is open to anyone");
+}
+
+/**
+ * The net_status command: the role, the state, the step, the seats, the link of every machine and the digest of the world.
+ *
+ * @param console Console that ran it.
+ * @param user Unused.
+ * @param argc Argument count.
+ * @param argv Arguments.
+ */
+static void net_status_command(MoTechConsole *console, void *user, int argc, const char *const *argv) {
+    (void)user;
+    static const char *const states[] = {[NET_STATE_HOSTING] = "hosting", [NET_STATE_CONNECTING] = "connecting",
+                                         [NET_STATE_JOINED] = "joined", [NET_STATE_ENDED] = "ended"};
+    if (argc != 1) {
+        say(console, "usage: net_status");
+        return;
+    }
+    const NetMatch *match = net_match(console, argv[0]);
+    if (!match)
+        return;
+    NetStatus status;
+    Net_MatchStatus(match, &status);
+    say(console, "%s, step %llu, local seats %u, local views %u", states[status.state], (unsigned long long)status.tick,
+        status.local_seats, status.local_views);
+    say(console, "players %u of %u, people %u, snapshots %.0f a second", status.players, status.max_players, status.people,
+        (double)status.snapshot_rate);
+    if (status.max_peers)
+        say(console, "port %u, other machines %u of %u", status.port, status.peer_count, status.max_peers);
+    for (uint32_t i = 0; i < status.peer_count; ++i)
+        say(console, "peer %u %s: ping %.0f ms, loss %.1f percent", status.peers[i].slot, status.peers[i].name,
+            (double)status.peers[i].ping_ms, 100.0 * (double)status.peers[i].loss);
+    say(console, "digest %016llx at step %llu", (unsigned long long)status.digest, (unsigned long long)status.digest_tick);
+    if (status.digest_checks)
+        say(console, "digests equal to the host: %llu of %llu", (unsigned long long)status.digest_matches,
+            (unsigned long long)status.digest_checks);
+}
+
+/**
+ * The net_players command: every fighter with who drives it.
+ *
+ * @param console Console that ran it.
+ * @param user Unused.
+ * @param argc Argument count.
+ * @param argv Arguments.
+ */
+static void net_players_command(MoTechConsole *console, void *user, int argc, const char *const *argv) {
+    (void)user;
+    if (argc != 1) {
+        say(console, "usage: net_players");
+        return;
+    }
+    const NetMatch *match = net_match(console, argv[0]);
+    if (!match)
+        return;
+    NetPlayer players[NET_PLAYERS_MAX];
+    const int count = Net_MatchPlayers(match, players);
+    for (int i = 0; i < count; ++i) {
+        const NetPlayer *player = &players[i];
+        if (player->controller == MOTECH_CONTROLLER_BOT_AI)
+            say(console, "slot %u: %s, bot", player->fighter, player->name);
+        else
+            say(console, "slot %u: %s, %s, peer %u seat %u", player->fighter, player->name, player->local ? "local" : "remote",
+                player->peer, player->seat);
+    }
+}
+
+/**
+ * The net_kick command: the host sends a machine away, named by one of its players or by its peer number.
+ *
+ * @param console Console that ran it.
+ * @param user Unused.
+ * @param argc Argument count.
+ * @param argv Arguments: <slot|peer>, such as 5 or peer2.
+ */
+static void net_kick_command(MoTechConsole *console, void *user, int argc, const char *const *argv) {
+    (void)user;
+    int number = -1;
+    const bool by_peer = argc == 2 && !strncmp(argv[1], "peer", 4);
+    if (argc != 2 || !Com_MatchParseInt(argv[1] + (by_peer ? 4 : 0), 0, by_peer ? MOTECH_SESSION_PEERS_MAX : NET_PLAYERS_MAX - 1,
+                                        &number)) {
+        say(console, "usage: net_kick <slot of net_players | peer and its number, such as peer2>");
+        return;
+    }
+    NetMatch *match = net_match(console, argv[0]);
+    if (!match)
+        return;
+    uint32_t peer = by_peer ? (uint32_t)number : MOTECH_PEER_SLOT_NONE;
+    if (!by_peer) {
+        NetPlayer players[NET_PLAYERS_MAX];
+        const int count = Net_MatchPlayers(match, players);
+        for (int i = 0; i < count; ++i)
+            if (players[i].fighter == number)
+                peer = players[i].peer;
+        if (peer == MOTECH_PEER_SLOT_NONE) {
+            say(console, "net_kick: nobody plays in slot %d", number);
+            return;
+        }
+    }
+    char error[NET_ERROR_BYTES] = "";
+    if (!Net_MatchKick(match, peer, error, sizeof error))
+        net_refused(console, argv[0], error);
+}
+
+/**
+ * The say command: a text to everyone in the match.
+ *
+ * @param console Console that ran it.
+ * @param user Unused.
+ * @param argc Argument count.
+ * @param argv The words of the text.
+ */
+static void say_command(MoTechConsole *console, void *user, int argc, const char *const *argv) {
+    (void)user;
+    char text[NET_TEXT_BYTES] = "";
+    size_t length = 0;
+    if (argc < 2) {
+        say(console, "usage: say <text>");
+        return;
+    }
+    for (int i = 1; i < argc && length < sizeof text; ++i) {
+        const int added = snprintf(text + length, sizeof text - length, "%s%s", i > 1 ? " " : "", argv[i]);
+        if (added < 0)
+            break;
+        length += (size_t)added;
+    }
+    NetMatch *match = net_match(console, argv[0]);
+    char error[NET_ERROR_BYTES] = "";
+    if (match && !Net_MatchSay(match, text, error, sizeof error))
+        net_refused(console, argv[0], error);
+}
+
 static const struct {
     const char *name;
     bool boss;
@@ -322,6 +639,16 @@ static const struct {
     {"dynamic_light", dynamic_light_command, nullptr, "dynamic_light : switch between the original light and all dynamic light"},
     {"content", content_command, nullptr, "content : the versions of this build and the digests of the mounted packs"},
     {"cheat", cheat_command, nullptr, "cheat <list|on|off|toggle|unlock> [n|all] : the cartridge cheats"},
+    {"net_host", net_host_command, nullptr,
+     "net_host [port] [map] [local_seats] [max_peers] [max_players] : open a match that other machines can join"},
+    {"net_connect", net_connect_command, nullptr,
+     "net_connect <addr[:port]> [local_seats] [passphrase] : join a match with the players of this machine"},
+    {"net_disconnect", net_disconnect_command, nullptr, "net_disconnect : leave the match, or close it on its host"},
+    {"net_passphrase", net_passphrase_command, nullptr, "net_passphrase [text] : what others type to join the next match here"},
+    {"net_status", net_status_command, nullptr, "net_status : the state, the links and the world digest of the match"},
+    {"net_players", net_players_command, nullptr, "net_players : every fighter and who drives it"},
+    {"net_kick", net_kick_command, nullptr, "net_kick <slot|peer> : send a machine out of the match"},
+    {"say", say_command, nullptr, "say <text> : talk to everyone in the match"},
 };
 #define OWN_COMMANDS (sizeof own_commands / sizeof own_commands[0])
 
@@ -370,10 +697,11 @@ int Sys_CommandsRegister(MoTechEngine *engine, const SysCommandHooks *hooks) {
     if (!register_own(console))
         return MOTECH_ERR_EXISTS;
     cheat_ops = *cheats;
-    lighting_cvars = motech_engine_cvars(engine);
+    engine_cvars = motech_engine_cvars(engine);
     step_view = hooks->step_view;
     show_slot = hooks->show_slot;
     view_context = hooks->match_context;
+    net_service = hooks->net;
     if (!Com_MatchConsoleInit(&match_console, console, hooks->start_match, hooks->end_match, hooks->start_trial,
                               hooks->match_context)) {
         remove_own(console, OWN_COMMANDS);
@@ -448,5 +776,6 @@ void Sys_CommandsUnregister(MoTechEngine *engine) {
     Com_AwardConsoleShutdown(&award_console);
     Com_MatchConsoleShutdown(&match_console);
     remove_own(console, OWN_COMMANDS);
+    net_service = nullptr;
     commands_live = false;
 }

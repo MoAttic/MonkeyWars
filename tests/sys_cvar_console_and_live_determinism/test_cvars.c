@@ -104,7 +104,8 @@ static const Offer offers[] = {
     {SYS_CVAR_NET_NAME, "", false},
     {SYS_CVAR_NET_PORT, "65535", true},
     {SYS_CVAR_NET_PORT, "65536", false},
-    {SYS_CVAR_NET_MAX_PEERS, "8", false},
+    {SYS_CVAR_NET_MAX_PEERS, "16", false},
+    {SYS_CVAR_NET_MAX_PLAYERS, "1", false},
 };
 
 static void observed(void *user, const MoTechCvar *cvar, const char *old_value) {

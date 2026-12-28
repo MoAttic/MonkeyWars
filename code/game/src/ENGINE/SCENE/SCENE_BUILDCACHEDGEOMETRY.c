@@ -396,17 +396,14 @@ void Scene_QueueEventProps(Shared_World *world) {
     }
 }
 /* Draws the pack arena in play for one view, with the viewport, scissor and fog the camera solved for it. A cartridge
- * level has none. */
+ * level has none. A view that covers no pixel has no solved state and shows no arena, and so is every view of the
+ * dedicated server. */
 static void Scene_DrawPackArena(const GameplayCamera *camera) {
     const Level *level = Level_InPlay();
-    const CameraViewState *active;
+    const CameraViewState *active = Camera_ActiveViewState();
     R_ModelState state = {0};
-    if (level == NULL) {
+    if (level == NULL || active == NULL) {
         return;
-    }
-    active = Camera_ActiveViewState();
-    if (active == NULL) {
-        G_Fatal("the pack arena is drawn outside a camera view");
     }
     state.view = active->viewport;
     state.scissor = active->scissor;

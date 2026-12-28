@@ -23,8 +23,14 @@
 #include "WEAPONS/PLAYER_UPDATEFRAGTAGSELECTION.H"
 #include "RENDER/GETPACKSECTION.H"
 #include "PORT/FIGHTER_FALLEN.H"
+#include <stdint.h>
+#include <string.h>
+#include "motech/shared_random.h"
+#include "motech/status.h"
+#include "qcommon/com_rng.h"
+#include "PORT/GAME_FAIL.H"
 extern s32 IsModeThirteen(void);
-void Scene_UpdateAndDrawWorld(void *world) {
+void Scene_StepWorld(void *world) {
     Shared_World *state;
     Shared_Game *input;
     s32 old_flags;
@@ -73,10 +79,39 @@ void Scene_UpdateAndDrawWorld(void *world) {
     if (state->frozen == 0) {
         Playerai_StopInactivePlayerSounds((void *)g_gameSession.menu);
     }
-    Camera_DrawActiveViews(g_gameSession.players, state);
+}
+
+static bool s_drawTookSharedRandom;
+
+/** Writes the Shared record. Its first MOTECH_SHARED_RANDOM_BYTES hold the authority stream. */
+static void shared_record(uint8_t bytes[COM_RNG_SNAPSHOT_BYTES]) {
+    if (Com_RngSharedWrite(bytes) != MOTECH_OK) {
+        G_Fatal("the shared random record cannot be written");
+    }
+}
+
+void Scene_DrawWorld(void *world) {
+    uint8_t before[COM_RNG_SNAPSHOT_BYTES];
+    uint8_t after[COM_RNG_SNAPSHOT_BYTES];
+    shared_record(before);
+    Camera_DrawActiveViews(g_gameSession.players, world);
+    shared_record(after);
+    s_drawTookSharedRandom = memcmp(before, after, MOTECH_SHARED_RANDOM_BYTES) != 0;
+}
+
+bool Scene_DrawTookSharedRandom(void) {
+    return s_drawTookSharedRandom;
+}
+
+void Scene_StepAfterDraw(void *world) {
+    Shared_World *state = world;
     if ((state->frozen == 0) && (g_gameSession.simFrozen == 0)) {
         Scene_UpdateStaticEventInstances(state);
     }
+}
+
+void Scene_FinishWorld(void *world) {
+    Shared_World *state = world;
     Scene_UnlockActiveSectionResources(state);
     Scene_DrawTransitionColorOverlay(state);
 }

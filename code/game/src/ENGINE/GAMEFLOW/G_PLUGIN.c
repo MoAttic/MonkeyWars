@@ -36,6 +36,7 @@
 #include "PORT/LOAD_SOURCE.H"
 #include "PORT/MENU_SEAM.H"
 #include "PORT/RUNNER_MATCH.H"
+#include "PORT/WORLD_SNAPSHOT.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "ui/ui_screen.h"
 
@@ -223,7 +224,7 @@ int G_State(void *self, MoTechStateSet *out) {
     if (out == NULL) {
         return MOTECH_ERR_INVALID;
     }
-    *out = (MoTechStateSet){0}; /* the game hands the engine no tick state to save or compare */
+    *out = *World_StateSet(); /* the random numbers alone: the world has no part that restores itself */
     return MOTECH_OK;
 }
 

@@ -109,3 +109,23 @@ never by itself. A download never writes to `games/`, `packs/` or `mods/`.
 
 The console command `content` prints the versions of the build and the first 16 digits of both digests of every mounted pack.
 Two players who compare these lines see at once which pack differs.
+
+## The world snapshot
+
+A frame of a match runs in four calls: `Scene_StepWorld`, `Scene_DrawWorld`, `Scene_StepAfterDraw` and `Scene_FinishWorld`.
+The step and the draw are not yet independent. Two links remain between them, and a host without a picture or at another
+rate must remove both:
+
+1. The draw takes numbers from the shared authority stream. Drawing an actor can spawn effect 148, which draws from it.
+   `Scene_DrawTookSharedRandom` tells whether the last draw moved the stream.
+2. `Scene_StepAfterDraw` runs `Scene_UpdateStaticEventInstances`, which reads a queue that the frame filled.
+
+The tick state of the game is one part named `random`, the Shared random record. The world is not a part, because it
+cannot restore itself.
+
+`World_ReplicationOps` names the entities of a match. Ids 0 to 63 are fighters by seat, ids 64 to 191 the particle slots
+that hold an effect that can hurt a fighter, and ids 192 and up the platforms and lifts. Each record is made of 4 byte
+fields. A reused id gets a new generation. Fighters have priority 255 and other entities less the farther they are from the
+viewer. The world log is empty. `World_SnapshotDigest` hashes every record in id order.
+
+No message carries these records yet, so `net_protocol` stays 1.

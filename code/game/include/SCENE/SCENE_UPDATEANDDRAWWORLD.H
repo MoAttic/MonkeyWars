@@ -34,7 +34,14 @@ typedef struct DraftStreamTable {
 _Static_assert(sizeof(DraftStreamCell) == 20, "draft stream table record");
 _Static_assert(sizeof(DraftStreamTable) == 28, "draft stream table record");
 _Static_assert(offsetof(DraftStreamTable, data) == 8, "draft stream table record");
-extern void Scene_UpdateAndDrawWorld(void *sceneState);
+/* One frame of a match, run in this order: the step of the world, the draw of its views, the step that reads what the
+ * draw queued and the end of the frame. */
+extern void Scene_StepWorld(void *sceneState);
+extern void Scene_DrawWorld(void *sceneState);
+extern void Scene_StepAfterDraw(void *sceneState);
+extern void Scene_FinishWorld(void *sceneState);
+/* True when the last Scene_DrawWorld took numbers from the shared authority stream. */
+extern bool Scene_DrawTookSharedRandom(void);
 #if defined(__has_include)
 #endif
 /* end of guest layout checks */

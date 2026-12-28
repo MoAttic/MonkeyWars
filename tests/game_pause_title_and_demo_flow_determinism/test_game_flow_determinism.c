@@ -464,13 +464,19 @@ void Player_ResetMenuPool(void *menu) {
 
 /* The world draw of a match is what walks the players in the game, so their Start buttons are read
  * from here. */
-void Scene_UpdateAndDrawWorld(void *world);
-void Scene_UpdateAndDrawWorld(void *world) {
+void Scene_StepWorld(void *world);
+void Scene_StepWorld(void *world) {
     (void)world;
     if (g_gameSession.mode == MODE_MATCH) {
         Player_UpdateWorldPlayers(&g_gameSession.menu[0]);
     }
 }
+void Scene_DrawWorld(void *world);
+void Scene_DrawWorld(void *world) { (void)world; }
+void Scene_StepAfterDraw(void *world);
+void Scene_StepAfterDraw(void *world) { (void)world; }
+void Scene_FinishWorld(void *world);
+void Scene_FinishWorld(void *world) { (void)world; }
 
 void Scene_LoadLevelResources(void *world, s32 level, s32 flags);
 void Scene_LoadLevelResources(void *world, s32 level, s32 flags) {

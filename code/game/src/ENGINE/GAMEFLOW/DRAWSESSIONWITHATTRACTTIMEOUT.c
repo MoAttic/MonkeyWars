@@ -110,7 +110,10 @@ void DrawSessionWithAttractTimeout(void *session) {
             }
         }
     }
-    Scene_UpdateAndDrawWorld(&g_world);
+    Scene_StepWorld(&g_world);
+    Scene_DrawWorld(&g_world);
+    Scene_StepAfterDraw(&g_world);
+    Scene_FinishWorld(&g_world);
     Gsky_DrawPlayerListNoOp();
     OnScreen_DrawStatusBars(&state->hud);
     /* Only us-rev1 makes this call: us, eu, eu-x and de go straight on to DrawSessionFade, two
@@ -189,7 +192,10 @@ void Session_DrawSessionWithRoundTimeout(GameSession *session) {
             }
         }
     }
-    Scene_UpdateAndDrawWorld(&g_world);
+    Scene_StepWorld(&g_world);
+    Scene_DrawWorld(&g_world);
+    Scene_StepAfterDraw(&g_world);
+    Scene_FinishWorld(&g_world);
     Gsky_DrawPlayerListNoOp();
     OnScreen_DrawStatusBars(&session->hud);
 #ifdef VERSION_US_REV1

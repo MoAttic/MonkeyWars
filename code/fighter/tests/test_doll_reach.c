@@ -18,7 +18,8 @@
 #include "motech_jolt.h"
 #include "test_check.h"
 
-enum { MOST = MOTECH_RAGDOLL_MAX_JOINTS, TURN_STEPS = 90, THROW_FRAMES = 90, EASED_FRAMES = 30 };
+enum { MOST = MOTECH_RAGDOLL_MAX_JOINTS };
+enum { TURN_STEPS = 90, THROW_FRAMES = 90, EASED_FRAMES = 30 };
 constexpr float FRAME = 1.0f / 30.0f;
 constexpr MoTechTickRate RATE = {30, MOTECH_NS_PER_SECOND}, WORLD_RATE = {240, MOTECH_NS_PER_SECOND};
 constexpr float TURN_SPEED = 15.0f; /* radians in a second, far more than a limb of a body can stop */

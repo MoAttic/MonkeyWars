@@ -84,7 +84,7 @@ static constexpr float LEAST_THROW = 4.0f; /* metres in a second a part gets */
 static constexpr float MOST_THROW = 14.0f;
 static constexpr float TRAIL_SPEED = 1.5f;  /* metres in a second a part sprays above */
 static constexpr float MARK_SPEED = 2.0f;   /* the least change of velocity that leaves a splat */
-static constexpr float MARK_REACH = 0.8f;   /* metres */
+static constexpr float MARK_REACH = 0.4f;   /* metres past the farthest corner of a part */
 static constexpr float LAID_AROUND = 2.5f;  /* metres of level under a flying part */
 static constexpr float BOUNDS_UNITS = 150.0f;
 static constexpr float FALL_PER_SECOND = 9.81f;
@@ -1160,6 +1160,11 @@ static void trail(const Gibbed *gibbed, const Piece *piece, const MoTechBodyStat
         mark(gibbed, &hit, gibbed->tier.drip_scale);
 }
 
+/* How far from the middle of a part the level it touches can be. A fighter that comes apart in one piece is a large part. */
+static float mark_reach(const Piece *piece) {
+    return motech_vec3_length(piece->half) + MARK_REACH;
+}
+
 /* The splash and the mark where a flying part strikes. */
 static void strike(const Gibbed *gibbed, const Piece *piece, const MoTechBodyState *state) {
     const GoreBounce bounce = {.before = piece->velocity,
@@ -1167,7 +1172,7 @@ static void strike(const Gibbed *gibbed, const Piece *piece, const MoTechBodySta
                                .position = state->position,
                                .fall = FALL_PER_SECOND * (float)g_tickSeconds,
                                .min_speed = MARK_SPEED,
-                               .reach = MARK_REACH,
+                               .reach = mark_reach(piece),
                                .mask = FighterDolls_LevelGroup()};
     const MoTechCharacterWorld world = FighterDolls_World(s_dolls);
     MoTechRayHit hit;
@@ -1184,7 +1189,7 @@ static void land(const Gibbed *gibbed, Piece *piece, const MoTechBodyState *stat
     if (piece->landed)
         return;
     piece->landed = true;
-    const GoreDrop drop = {.position = state->position, .reach = MARK_REACH, .mask = FighterDolls_LevelGroup()};
+    const GoreDrop drop = {.position = state->position, .reach = mark_reach(piece), .mask = FighterDolls_LevelGroup()};
     const MoTechCharacterWorld world = FighterDolls_World(s_dolls);
     MoTechRayHit hit;
     const int found = Gore_Drip(&world, &drop, &hit);

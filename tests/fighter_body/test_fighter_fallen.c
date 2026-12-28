@@ -797,6 +797,31 @@ static int bleed_out(int gibs, BloodMode mode, bool censored) {
     return trailed;
 }
 
+/* A part whose middle rests a metre over the floor marks it as a small one does. */
+static void check_large_part(void) {
+    begin();
+    s_gibs = 2;
+    for (int b = 0; b < BONES; b++) {
+        float *m = s_bones[0][b];
+        m[0] = m[5] = m[10] = 10; /* five times the size, and high enough to stand clear of the floor */
+        m[13] += 400;
+    }
+    s_players[0].actor.position0.y = 400;
+    rocket_kill();
+    step(450);
+    (void)draw();
+    float highest = 0;
+    for (int part = 0; part < s_part_draws; part++) {
+        const MoTechVec3 place = s_part_places[part];
+        bool marked = false;
+        for (int i = 0; i < s_mark_count; i++)
+            marked = marked || hypotf(s_marks[i].place.x - place.x, s_marks[i].place.z - place.z) < 0.3f;
+        Test_Check(marked, "a part leaves a mark where it lies");
+        highest = fmaxf(highest, place.y);
+    }
+    Test_Check(s_part_draws == 3 && highest > 0.8f, "one of them is large");
+}
+
 static void check_blood(void) {
     static const float red[3] = {0.45f, 0.02f, 0.02f}, green[3] = {0.08f, 0.35f, 0.05f}, oil[3] = {0.05f, 0.04f, 0.03f};
     for (int gibs = 0; gibs <= 1; gibs++)
@@ -818,6 +843,7 @@ static void check_blood(void) {
     Test_Check(s_mark_count > 0 && marks_of(1.4f, oil) > 0, "CENSORED MODELS leave oil");
     (void)bleed_out(3, BLOOD_NONE, false);
     Test_Check(s_mark_count == 0, "no blood leaves no mark");
+    check_large_part();
 }
 
 /* Every part of a split fighter comes to lie with its drawn skin on the floor, from the ground and from a fall. */

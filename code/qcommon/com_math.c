@@ -60,11 +60,13 @@ bool Com_Mat4InverseAffine(Com_Mat4 *out, const Com_Mat4 *matrix) {
     *out = result;
     return true;
 }
+/** One coordinate of a moved point. row is the first element of its row. */
+static float row_point(const float *row, Com_Vec3 p) {
+    return row[0] * p.x + row[4] * p.y + row[8] * p.z + row[12];
+}
 Com_Vec3 Com_Mat4Point(const Com_Mat4 *matrix, Com_Vec3 p) {
     const float *m = matrix->elements;
-    return (Com_Vec3){m[0] * p.x + m[4] * p.y + m[8] * p.z + m[12],
-                      m[1] * p.x + m[5] * p.y + m[9] * p.z + m[13],
-                      m[2] * p.x + m[6] * p.y + m[10] * p.z + m[14]};
+    return (Com_Vec3){row_point(m, p), row_point(m + 1, p), row_point(m + 2, p)};
 }
 Com_Quat Com_QuatMultiply(Com_Quat a, Com_Quat b) {
     return (Com_Quat){((a.w * b.x) - (a.z * b.y)) + (a.y * b.z) + (a.x * b.w),
@@ -119,8 +121,9 @@ void Com_Mat4RotateY(Com_Mat4 *out, float radians) {
         (Com_Mat4){.elements = {cosine, 0, -sine, 0, 0, 1, 0, 0, sine, 0, cosine, 0, 0, 0, 0, 1}};
 }
 bool Com_Mat4Perspective(Com_Mat4 *out, float fov_y, float aspect, float near_z, float far_z) {
-    if (!isfinite(fov_y) || !isfinite(aspect) || !isfinite(near_z) || !isfinite(far_z) ||
-        fov_y <= 0 || fov_y >= 180 || aspect <= 0 || near_z <= 0 || far_z <= near_z)
+    const bool angled = isfinite(fov_y) && fov_y > 0 && fov_y < 180;
+    const bool deep = positive(near_z) && isfinite(far_z) && far_z > near_z;
+    if (!angled || !deep || !positive(aspect))
         return false;
     float angle = (fov_y * 0.01745329238474369f) * 0.5f;
     float cotangent = cosf(angle) / sinf(angle);

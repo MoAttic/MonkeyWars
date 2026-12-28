@@ -192,9 +192,7 @@ clean.boolean-chain code/net/net_match.c 8
 clean.boolean-chain code/net/net_service.c 1
 clean.boolean-chain code/qcommon/com_award.c 4
 clean.boolean-chain code/qcommon/com_content.c 5
-clean.boolean-chain code/qcommon/com_json.c 6
 clean.boolean-chain code/qcommon/com_matchspec.c 10
-clean.boolean-chain code/qcommon/com_math.c 1
 clean.boolean-chain code/qcommon/com_split.c 4
 clean.boolean-chain code/qcommon/com_surface.c 6
 clean.boolean-chain code/qcommon/com_tick_shot.c 1
@@ -370,7 +368,6 @@ clean.duplicate-code code/game/src/ENGINE/SCENE/SCENE_FINDTRACKEDACTORS.c 370
 clean.duplicate-code code/game/src/ENGINE/SCENE/SCENE_LOADLEVELRESOURCES.c 216
 clean.duplicate-code code/game/src/ENGINE/SCENE/SCENE_SAMPLEVOLUMELIGHTING.c 111
 clean.duplicate-code code/game/src/ENGINE/UNICOL/UNICOL/CCINEMA_UPDATESEQUENCE.c 494
-clean.duplicate-code code/game/src/FIGHTER/FIGHTER_BODY.c 102
 clean.duplicate-code code/game/src/MENU/PAK/MENU/MENU_CREATEMENUFROMTEMPLATE.c 522
 clean.duplicate-code code/game/src/MENU/TRACK/TRACK.c 250
 clean.duplicate-code code/game/src/MENU/TRACK/TRACK_DRAWTRACKOVERLAY.c 300
@@ -380,7 +377,6 @@ clean.duplicate-code code/game/src/MENU/TRACK/TRACK_UPDATETRACKCAMERA.c 128
 clean.duplicate-code code/game/src/MENU/TRACK_ANGLES/TRACK_ANGLES.c 216
 clean.duplicate-code code/game/src/OVLGAME/PLAYER/OVLGAME_INITIALIZEPLAYERPOOL.c 916
 clean.duplicate-code code/level/level_zone.c 106
-clean.duplicate-code code/qcommon/com_math.c 102
 clean.duplicate-code code/renderer/r_draw.c 228
 clean.duplicate-code code/renderer/r_model.c 106
 clean.duplicate-code code/renderer/r_shots.c 106
@@ -556,7 +552,6 @@ clean.function-complexity code/level/level_zone.c 22
 clean.function-complexity code/net/net_channel.c 3
 clean.function-complexity code/net/net_match.c 4
 clean.function-complexity code/qcommon/com_award.c 4
-clean.function-complexity code/qcommon/com_json.c 79
 clean.function-complexity code/qcommon/com_matchspec.c 41
 clean.function-complexity code/qcommon/com_split.c 9
 clean.function-complexity code/qcommon/com_surface.c 7
@@ -729,7 +724,6 @@ clean.no-void-error-discard code/level/tests/test_level_things.c 3
 clean.no-void-error-discard code/net/net_match.c 6
 clean.no-void-error-discard code/net/net_service.c 4
 clean.no-void-error-discard code/qcommon/com_award.c 1
-clean.no-void-error-discard code/qcommon/com_json.c 6
 clean.no-void-error-discard code/qcommon/com_matchcmd.c 4
 clean.no-void-error-discard code/qcommon/com_matchspec.c 6
 clean.no-void-error-discard code/renderer/r_display.h 2

@@ -86,7 +86,14 @@ typedef struct Pack_Character {
     Pack_Preview preview;
     uint16_t order;             /* the place in the menu */
     bool hidden;                /* as for an arena */
+    bool boss;                  /* a body for bosses alone, which no menu offers and no draw picks */
 } Pack_Character;
+
+/** Tells whether the menus and the draws offer a character. */
+static inline bool Pack_CharacterOffered(const Pack_Character *character)
+{
+    return !character->hidden && !character->boss;
+}
 
 /** One weapon of a pack, with all that its document says (motech.weapon/1). */
 typedef struct Pack_Weapon {

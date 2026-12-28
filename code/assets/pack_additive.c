@@ -190,15 +190,17 @@ static void entry_name(const char *pack, const char *id, char out[PACK_NAME_BYTE
 static int read_character(const Pack_Pk3 *pk3, const Com_Json *item, const char *id, Pack_Character *out)
 {
     static const char *const keys[] = {"id", "title", "order", "model", "moves"};
-    static const char *const may[] = {"portrait", "preview"};
-    if (!members(item, keys, 5, may, 2) || !preview_member(item, &out->preview) || !entry_id(item, out->id) ||
+    static const char *const may[] = {"portrait", "preview", "boss"};
+    if (!members(item, keys, 5, may, 3) || !preview_member(item, &out->preview) || !entry_id(item, out->id) ||
         !text(item, "title", out->title, sizeof out->title) || !order_member(item, &out->order) ||
         !file_member(pk3, item, "model", MOTECH_ASSET_MODEL, out->model, sizeof out->model) ||
         !moves_valid(Com_JsonMember(item, "moves")) ||
+        (Com_JsonContains(item, "boss") && !Com_JsonIsBool(Com_JsonMember(item, "boss"))) ||
         !portrait_member(pk3, item, out->portrait, sizeof out->portrait))
         return MOTECH_ERR_FORMAT;
     memcpy(out->pack, id, strlen(id) + 1); /* the id of the pack, which fits these bytes */
     entry_name(id, out->id, out->name);
+    out->boss = Com_JsonGetBool(Com_JsonMember(item, "boss")); /* false without the member */
     return MOTECH_OK;
 }
 

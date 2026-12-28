@@ -93,9 +93,9 @@ static void patchy_pack(const char *user)
         "{\"schema\":\"motech.pack/2\",\"id\":\"zest\",\"kind\":\"rompack\",\"title\":\"Zest\",\"characters\":["
         HAND("scout", "1", "scout") "," HAND("brute", "2", "gone") "," HAND("scout", "3", "scout") ","
         HAND("late", "1", "scout") ","
-        SEEN("guard", "4", "{\"yaw\":-12.5,\"zoom\":1.25,\"up\":0.1}") ","
+        SEEN("guard", "4", "{\"yaw\":-12.5,\"zoom\":1.25,\"up\":0.1},\"boss\":true") ","
         SEEN("far", "5", "{\"zoom\":9}") "," SEEN("odd", "6", "{\"tilt\":1}") "," SEEN("word", "7", "{\"yaw\":\"1\"}") ","
-        SEEN("list", "8", "[]") ",{\"id\":5}],\"weapons\":[],\"arenas\":["
+        SEEN("list", "8", "[]") "," SEEN("maybe", "9", "{},\"boss\":1") ",{\"id\":5}],\"weapons\":[],\"arenas\":["
         GROUND("yard", "0") "," GROUND("pit", "1") "," GROUND("dock", "2") "],\"unlocks\":["
         "{\"id\":\"first\",\"title\":\"First\",\"needs\":{\"of\":\"wins\",\"count\":1},"
         "\"opens\":[{\"list\":\"characters\",\"id\":\"brute\"},{\"list\":\"characters\",\"id\":\"guard\"}]},"
@@ -125,10 +125,13 @@ static void check_patchy(const Pack_Additive *zest)
     Test_Check(zest->arena_count == 1 && Pack_ArenaFind("zest:dock") == 100 && Pack_ArenaFind("zest:yard") == -1 &&
                    Pack_ArenaFind("zest:pit") == -1,
                "the arena that is left takes the first free number");
+    Test_Check(Pack_CharacterOffered(&zest->characters[0]) && zest->characters[1].boss &&
+                   !Pack_CharacterOffered(&zest->characters[1]),
+               "a body for bosses alone loads and is offered nowhere");
     const Pack_Preview own = zest->characters[0].preview, seen = zest->characters[1].preview;
     Test_Check(own.yaw == 0 && own.zoom == 1 && own.right == 0 && own.up == 0, "a character without a preview has its own crop");
     Test_Check(seen.yaw == -12.5f && seen.zoom == 1.25f && seen.right == 0 && seen.up == 0.1f, "a preview is read");
-    static const char *const hidden[] = {"brute", "scout", "late", "far", "odd", "word", "list", "", "pit", "yard"};
+    static const char *const hidden[] = {"brute", "scout", "late", "far", "odd", "word", "list", "maybe", "", "pit", "yard"};
     Test_Check(zest->hidden_count == sizeof hidden / sizeof hidden[0], "every hidden entry is noted");
     for (size_t i = 0; i < zest->hidden_count; ++i)
         Test_Check(!strcmp(zest->hidden[i].id, hidden[i]) &&

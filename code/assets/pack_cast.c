@@ -31,7 +31,8 @@ bool Pack_CastOpen(size_t index)
     for (size_t p = 0; index < ROW_MOST && p < Pack_AdditiveCount(); ++p) {
         const Pack_Additive *pack = Pack_AdditiveAt(p);
         if (index < pack->character_count)
-            return !pack->characters[index].hidden && Pack_EntryOpen(pack, PACK_LIST_CHARACTERS, pack->characters[index].id);
+            return Pack_CharacterOffered(&pack->characters[index]) &&
+                   Pack_EntryOpen(pack, PACK_LIST_CHARACTERS, pack->characters[index].id);
         index -= pack->character_count;
     }
     return false;

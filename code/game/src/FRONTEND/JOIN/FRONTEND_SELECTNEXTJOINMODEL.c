@@ -64,7 +64,7 @@ static s32 join_place_id(s32 variant, s32 place) {
  */
 static bool join_skips(s32 id) {
     const Pack_Character *pack = id >= PACK_CHARACTER_FIRST ? Pack_CastByNumber((int)id) : nullptr;
-    const bool hidden = pack && pack->hidden;
+    const bool hidden = pack && !Pack_CharacterOffered(pack);
     return hidden || id == -1;
 }
 

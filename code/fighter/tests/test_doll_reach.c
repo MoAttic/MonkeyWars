@@ -320,7 +320,7 @@ static void thrown(const MoTechPhysicsApi *api, const char *name, const Pack_Fig
     float worst = -INFINITY;
     for (size_t p = 0; p < sizeof pushes / sizeof pushes[0]; ++p) {
         DollReach most = {-INFINITY, 0};
-        int out[MOST] = {0}; /* frames in a row that each bone is out of its reach */
+        int out[MOST] = {0}, longest = 0; /* frames in a row that each bone is out of its reach */
         FighterDolls *dolls = nullptr;
         FighterDoll *doll = nullptr;
         MoTechPose joints[MOTECH_SKELETON_MAX_JOINTS];
@@ -337,6 +337,7 @@ static void thrown(const MoTechPhysicsApi *api, const char *name, const Pack_Fig
                 const float past = DollReach_Past(fighter, b, joints);
                 most = past > most.past ? (DollReach){past, b} : most;
                 out[b] = past <= SLACK ? 0 : out[b] + 1;
+                longest = out[b] > longest ? out[b] : longest;
                 const uint32_t anatomy = fighter->bones[b].anatomy;
                 const bool hinge = anatomy == MOTECH_ANATOMY_ELBOW || anatomy == MOTECH_ANATOMY_KNEE;
                 if (out[b] == (hinge ? 1 : GIVE_FRAMES + 1)) {
@@ -346,8 +347,8 @@ static void thrown(const MoTechPhysicsApi *api, const char *name, const Pack_Fig
                 }
             }
         }
-        (void)printf("%s: throw %zu bends %s %.1f degrees past for a moment\n", name, p,
-                     fighter->joints[fighter->bones[most.bone].joint].name, (double)most.past * 57.2958);
+        (void)printf("%s: throw %zu bends %s %.1f degrees past, and none is out for more than %d frames\n", name, p,
+                     fighter->joints[fighter->bones[most.bone].joint].name, (double)most.past * 57.2958, longest);
         worst = fmaxf(worst, most.past);
         FighterDolls_Destroy(dolls);
     }

@@ -91,6 +91,8 @@ enum {
     PAK_ID_NAME_DOWN = 62,
     PAK_ID_NAME_ARROW_UP = 63,    /* the drawn arrows, for the pointer */
     PAK_ID_NAME_ARROW_DOWN = 64,
+    PAK_ID_NAME_ARROW_LEFT = 65,  /* to the letter before and after */
+    PAK_ID_NAME_ARROW_RIGHT = 66,
     PAK_ID_OK = 92,
     PAK_ID_CREATE = 93,           /* menu: create a player */
     PAK_ID_NO = 95,               /* no, cancel or done of a question */

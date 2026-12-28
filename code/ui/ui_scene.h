@@ -245,9 +245,9 @@ bool UI_SceneInputAt(MwuiInput input, float window_x, float window_y, MwuiAction
 /**
  * Applies one pointer event to the topmost scene through the one pointer grammar of the widgets (mwui_nav_pointer).
  * @behavior Maps the point of the event from the window into the target of the last emit (letterboxed at the target's own
- *           aspect), solves the scene there and steps the stream of the layer. Hover focuses, a click activates, a press or
- *           drag on a slider track sets its level, a press on the left or right half of a choice or tab turns it by minus one
- *           or one, a wheel turns the row under the pointer and a secondary press goes back. A move or release in the bars
+ *           aspect), solves the scene there and steps the stream of the layer. A row takes the pointer on it and near it.
+ *           Hover focuses, a click activates, a press or drag on a slider track sets its level, a press on the left arrow of a
+ *           choice or tab turns it back and a press anywhere else on it turns it on, a wheel turns the row under the pointer and a secondary press goes back. A move or release in the bars
  *           holds to the picture's edge, a press or wheel in the bars hits nothing. The answer is written to *out.
  * @param event the pointer event, its point in window units and its serial above every serial consumed before
  * @param window_w the window width in window units, above zero
@@ -273,9 +273,9 @@ int UI_ScenePointer(const MoTechPointerEvent *event, float window_w, float windo
 int UI_ScreenPointer(const MoTechPointerEvent *event, float window_w, float window_h);
 
 /**
- * The focusable row under a point.
- * @behavior Returns the id of the row of the topmost scene under a point given as window fractions, 0 for none. Changes
- *           nothing.
+ * The focusable row the pointer takes at a point.
+ * @behavior Returns the id of the row of the topmost scene on or near a point given as window fractions, 0 for none, as
+ *           UI_ScenePointer takes it. Changes nothing.
  * @invariant Reads the target of the last emit.
  */
 int UI_SceneHitAt(float window_x, float window_y);
@@ -291,7 +291,8 @@ bool UI_SceneTrack(int id, float *x0, float *x1);
 /**
  * One node of a solved scene that carries an id.
  * @behavior Names the id, the kind, whether focus can reach it, its rectangle as fractions of the window and whether it is a
- * button that takes wheels.
+ * button that takes wheels. back_x0 to back_x1 is the stretch in which a press turns a choice or tab back, both 0 for a row
+ * that shows no left arrow.
  * @invariant Only nodes with an id above zero are listed.
  */
 typedef struct UI_SceneRow {
@@ -300,6 +301,7 @@ typedef struct UI_SceneRow {
     float x0, y0, x1, y1;
     bool focusable;
     bool wheels;
+    float back_x0, back_x1;
 } UI_SceneRow;
 
 /**

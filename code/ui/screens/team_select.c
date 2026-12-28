@@ -322,7 +322,9 @@ static void add_row(uint32_t at) {
     add((MwuiNode){.kind = MWUI_CHOICE, .id = id, .bare = 1, .say = MWUI_SAY_PRESS, .step = &steps[at],
                    .cells = {PX_X(700), PX(top - 6), PX(920), PX(ROW_PITCH - 6)}});
     if (place == s_view.cursor) {
-        add(picture(UI_ART_ARROW_LEFT, (MwuiCells){PX_X(1256), PX(middle - 16), PX(17), PX(32)}));
+        MwuiNode left = picture(UI_ART_ARROW_LEFT, (MwuiCells){PX_X(1256), PX(middle - 16), PX(17), PX(32)});
+        left.turns_back = id;
+        add(left);
         add(picture(UI_ART_ARROW_RIGHT, (MwuiCells){PX_X(1576), PX(middle - 16), PX(17), PX(32)}));
     }
 }

@@ -275,11 +275,15 @@ int G_TeamSelectAction(const MwuiAction *action) {
         if (action->id < TEAM_SELECT_ID_ROW || (uint32_t)(action->id - TEAM_SELECT_ID_ROW) >= s_teams.count) {
             return MOTECH_ERR_NOT_FOUND;
         }
-        page_to((uint32_t)(action->id - TEAM_SELECT_ID_ROW));
+        const uint32_t place = (uint32_t)(action->id - TEAM_SELECT_ID_ROW);
+        const bool shown = place >= s_page.first && place - s_page.first < TEAM_SELECT_ROWS;
+        page_to(place);
         if (action->kind == MWUI_ACT_ACTIVATE) {
             return UI_ScreenClose(TEAM_SELECT_OWNER);
         }
-        if (action->kind != MWUI_ACT_ADJUST) { /* the scene plays the cue of a cursor move itself */
+        /* The scene plays the cue of a cursor move itself. A press on a scroll mark names a fighter off the page: it scrolls to
+         * that fighter and leaves the team alone. */
+        if (action->kind != MWUI_ACT_ADJUST || !shown) {
             return show_page(UI_ScreenRefresh);
         }
         const int team_status = TeamAssign_TurnFighter(&s_teams, s_page.cursor, action->delta);

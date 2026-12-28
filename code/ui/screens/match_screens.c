@@ -328,9 +328,11 @@ static MwuiNode pack_page(int chosen) {
 #define OPTION_RULE(slot, y, label, value)                                                                              \
     {OPTION_WORDS(MATCH_ROW_LIMIT + (slot), label, MWUI_ALIGN_RIGHT, 103, y, 82),                                       \
      OPTION_WORDS(MATCH_ROW_LIMIT + (slot), value, MWUI_ALIGN_CENTRE, 190, y, 40)}
-/** An arrow beside a value that turns, as bright as the idle words of its row. It lights up with the row. */
-#define OPTION_ARROW(row, art, x, y)                                                                                    \
-    {.kind = MWUI_IMAGE, .id = (row), .text_key = (art), .fit = MWUI_FIT_STRETCH, .alpha = 100, .cells = {(x), (y) + 2, 3.5f, 7}}
+/** An arrow beside a value that turns, as bright as the idle words of its row. It lights up with the row. The left one names
+ * the row it turns back. */
+#define OPTION_ARROW(row, back, art, x, y)                                                                              \
+    {.kind = MWUI_IMAGE, .id = (row), .turns_back = (back), .text_key = (art), .fit = MWUI_FIT_STRETCH, .alpha = 100,   \
+     .cells = {(x), (y) + 2, 3.5f, 7}}
 
 /* The build switches off the limits the match type does not use: the cursor skips them and they look as the others do. The
  * limits come first, in MatchLimit order. */
@@ -366,14 +368,15 @@ static const MwuiNode options_mode[] = {
     OPTION_WORDS(MATCH_ROW_MODE, "=GAME MODE", MWUI_ALIGN_RIGHT, 99, 28, 82),
     {.kind = MWUI_LABEL, .id = MATCH_ROW_MODE, .text_key = "match.options.mode", .bare = 1, .thin = 1,
      .bank = UI_FONT_STYLE_THIN_GOLD, .align = MWUI_ALIGN_CENTRE, .cells = {186.25f, 28, 84.5f, 12}},
-    OPTION_ARROW(MATCH_ROW_MODE, UI_ART_ARROW_LEFT, 182.75f, 28), /* the arrows last: a mode that stands alone has none */
-    OPTION_ARROW(MATCH_ROW_MODE, UI_ART_ARROW_RIGHT, 270.75f, 28),
+    /* The arrows last: a mode that stands alone has none. */
+    OPTION_ARROW(MATCH_ROW_MODE, MATCH_ROW_MODE, UI_ART_ARROW_LEFT, 182.75f, 28),
+    OPTION_ARROW(MATCH_ROW_MODE, 0, UI_ART_ARROW_RIGHT, 270.75f, 28),
 };
 static const MwuiNode options_teams[] = {
     OPTION_WORDS(MATCH_ROW_TEAMS, "=TEAMS:", MWUI_ALIGN_RIGHT, 103, 88, 82),
     OPTION_WORDS(MATCH_ROW_TEAMS, "match.options.teams", MWUI_ALIGN_CENTRE, 194, 88, 22),
-    OPTION_ARROW(MATCH_ROW_TEAMS, UI_ART_ARROW_LEFT, 189, 88),
-    OPTION_ARROW(MATCH_ROW_TEAMS, UI_ART_ARROW_RIGHT, 217, 88),
+    OPTION_ARROW(MATCH_ROW_TEAMS, MATCH_ROW_TEAMS, UI_ART_ARROW_LEFT, 189, 88),
+    OPTION_ARROW(MATCH_ROW_TEAMS, 0, UI_ART_ARROW_RIGHT, 217, 88),
 };
 static const MwuiNode options_mode_row = OPTION_ROW(MATCH_ROW_MODE, 28);
 static const MwuiNode options_team_row = OPTION_ROW(MATCH_ROW_TEAMS, 88);

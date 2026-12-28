@@ -1375,9 +1375,11 @@ static void add_bot(PageNodes *page, const UI_SelectState *state, int bot) {
     add(page, (MwuiNode){.kind = MWUI_LABEL, .text_key = "select.join.cap", .bare = 1, .thin = 1, .bank = UI_FONT_STYLE_THIN_STRAP,
                          .align = MWUI_ALIGN_CENTRE, .cells = {240, y + 7.5f, 14, 11}});
     add(page, (MwuiNode){.kind = MWUI_CHOICE, .id = UI_SELECT_ID_JOIN_ROW + bot, .bare = 1, .say = MWUI_SAY_PRESS, .step = &steps[bot],
-                         .cells = {111, y, 144, 34}});
+                         .cells = {102, y, 161, 34}}); /* the row takes the pointer on its arrows too */
     if (bot == state->bot) {
-        add(page, picture(UI_ART_ARROW_LEFT, (MwuiCells){105, y + 12, 4, 10}, 0));
+        MwuiNode left = picture(UI_ART_ARROW_LEFT, (MwuiCells){105, y + 12, 4, 10}, 0);
+        left.turns_back = UI_SELECT_ID_JOIN_ROW + bot;
+        add(page, left);
         add(page, picture(UI_ART_ARROW_RIGHT, (MwuiCells){256, y + 12, 4, 10}, 0));
     }
 }

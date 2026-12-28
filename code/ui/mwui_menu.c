@@ -492,6 +492,70 @@ int mwui_hit(const MwuiBox *boxes, int count, float x, float y)
     return (int)solved[at].id;
 }
 
+int mwui_reach(const MwuiBox *boxes, int count, float scale, float x, float y)
+{
+    const int hit = mwui_hit(boxes, count, x, y);
+    if (hit != 0 || !boxes || count > MWUI_HIT_MAX_BOXES || !isfinite(x) || !isfinite(y) || !isfinite(scale) || !(scale > 0.0f))
+        return hit;
+    const float reach = MWUI_POINTER_REACH * scale;
+    int nearest = 0;
+    float best = INFINITY;
+    for (int i = 0; i < count; i++) {
+        const MwuiBox *b = &boxes[i];
+        if (b->node->id <= 0 || !(b->rect.x1 > b->rect.x0) || !(b->rect.y1 > b->rect.y0))
+            continue;
+        const float dx = fmaxf(fmaxf(b->rect.x0 - x, x - b->rect.x1), 0.0f);
+        const float dy = fmaxf(fmaxf(b->rect.y0 - y, y - b->rect.y1), 0.0f);
+        if (!(dx <= reach) || !(dy <= reach))
+            continue;
+        const float apart = dx * dx + dy * dy;
+        if (b->node->disabled && !(apart > 0.0f))
+            return 0;
+        if (b->focusable && apart < best) {
+            best = apart;
+            nearest = b->node->id;
+        }
+    }
+    return nearest;
+}
+
+/* The width of the picture of an arrow for each unit of its height. */
+static constexpr float ARROW_ASPECT = 0.4f;
+
+MwuiRect mwui_tab_arrow(const MwuiTheme *theme, float scale, MwuiRect row, float height, bool right)
+{
+    const float pad = theme->spacing.pad * scale, width = height * ARROW_ASPECT;
+    const float x0 = right ? row.x1 - pad - width : row.x0 + pad;
+    const float y0 = (row.y0 + row.y1 - height) * 0.5f;
+    return (MwuiRect){x0, y0, x0 + width, y0 + height};
+}
+
+bool mwui_back_zone(const MwuiBox *boxes, int count, const MwuiTheme *theme, float scale, int id, float *x0, float *x1)
+{
+    const MwuiBox *row = NULL, *arrow = NULL;
+    if (!boxes || !theme || !x0 || !x1 || id <= 0 || !isfinite(scale) || !(scale > 0.0f))
+        return false;
+    for (int i = 0; i < count; i++) {
+        if (boxes[i].focusable && boxes[i].node->id == id)
+            row = &boxes[i];
+        else if (boxes[i].node->turns_back == id && boxes[i].rect.x1 > boxes[i].rect.x0)
+            arrow = &boxes[i];
+    }
+    if (!row)
+        return false;
+    const float reach = MWUI_ARROW_REACH * scale;
+    if (row->node->kind == MWUI_TABS) {
+        *x0 = row->rect.x0 - MWUI_POINTER_REACH * scale;
+        *x1 = mwui_tab_arrow(theme, scale, row->rect, row->rect.y1 - row->rect.y0, false).x1 + reach;
+        return true;
+    }
+    if (row->node->kind != MWUI_CHOICE || !arrow)
+        return false;
+    *x0 = arrow->rect.x0 - reach;
+    *x1 = arrow->rect.x1 + reach;
+    return true;
+}
+
 int mwui_focus_first(const MwuiBox *boxes, int count)
 {
     for (int i = 0; boxes && i < count; i++)

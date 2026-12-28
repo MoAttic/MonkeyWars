@@ -1053,7 +1053,7 @@ int UI_SceneHitAt(float window_x, float window_y)
     const int top = top_locked();
     if (top >= 0 && g_target_w > 0.0f &&
         solve_scene(&g_layer[top].scene, g_target_w, g_target_h, boxes, &n, &scale) == 1)
-        id = mwui_hit(boxes, n, window_x * g_target_w, window_y * g_target_h);
+        id = mwui_reach(boxes, n, scale, window_x * g_target_w, window_y * g_target_h);
     pthread_mutex_unlock(&g_lock);
     return id;
 }
@@ -1119,6 +1119,9 @@ int UI_SceneRows(int layer, UI_SceneRow *out, int capacity)
                     rows = -1;
                     break;
                 }
+                float back_x0 = 0.0f, back_x1 = 0.0f;
+                if (boxes[i].focusable)
+                    (void)mwui_back_zone(boxes, n, g_layer[layer].scene.theme, scale, boxes[i].node->id, &back_x0, &back_x1);
                 out[rows++] = (UI_SceneRow){.id = boxes[i].node->id,
                                             .kind = boxes[i].node->kind,
                                             .x0 = boxes[i].rect.x0 / g_target_w,
@@ -1126,7 +1129,9 @@ int UI_SceneRows(int layer, UI_SceneRow *out, int capacity)
                                             .x1 = boxes[i].rect.x1 / g_target_w,
                                             .y1 = boxes[i].rect.y1 / g_target_h,
                                             .focusable = boxes[i].focusable != 0,
-                                            .wheels = boxes[i].node->wheels != 0};
+                                            .wheels = boxes[i].node->wheels != 0,
+                                            .back_x0 = back_x0 / g_target_w,
+                                            .back_x1 = back_x1 / g_target_w};
             }
         }
     }
@@ -2109,28 +2114,22 @@ static int fit_box(const UI_Font *font, const char *line, UI_TextBox *box, bool 
 }
 
 /**
- * Draws the cartridge's two arrows beside the name of a tab, each in the 4 by 10 shape of its picture. They stand as tall as
- * the line, one line height off the words, and never leave the row.
+ * Draws the cartridge's two arrows at the two edges of a tab selector, where mwui_tab_arrow puts them.
  * @return a MoTechStatus, MOTECH_ERR_NOT_FOUND for an arrow the assets do not hold
  * @param assets the assets
  * @param r the r
- * @param row the solved row
- * @param words the box the words are drawn in, centred
- * @param width the width of the words
+ * @param arrow the boxes of the left and the right arrow
  * @param alpha the alpha of the words
  */
-static int draw_arrows(const UI_Assets *assets, const MoTechRendererApi *r, MwuiRect row, UI_TextBox words, float width,
-                       uint8_t alpha)
+static int draw_arrows(const UI_Assets *assets, const MoTechRendererApi *r, const MwuiRect arrow[2], uint8_t alpha)
 {
-    const float h = words.y1 - words.y0, w = h * 0.4f, mid = (words.x0 + words.x1) * 0.5f;
-    const float x[2] = {fmaxf(row.x0, mid - width * 0.5f - h - w), fminf(row.x1 - w, mid + width * 0.5f + h)};
     static const char *const keys[2] = {UI_ART_ARROW_LEFT, UI_ART_ARROW_RIGHT};
     for (int i = 0; i < 2; ++i) {
         const MoTechImage *image = UI_AssetsImage(assets, keys[i]);
         if (!image)
             return MOTECH_ERR_NOT_FOUND;
-        const int status = draw_part(r, image, (MoTechRect){0.0f, 0.0f, 1.0f, 1.0f},
-                                     (MwuiRect){x[i], words.y0, x[i] + w, words.y1}, (MoTechColor){255, 255, 255, alpha});
+        const int status = draw_part(r, image, (MoTechRect){0.0f, 0.0f, 1.0f, 1.0f}, arrow[i],
+                                     (MoTechColor){255, 255, 255, alpha});
         if (status != MOTECH_OK)
             return status;
     }
@@ -2184,6 +2183,9 @@ static int draw_words(const UI_Assets *assets, const MoTechRendererApi *r, const
         const float x_left = row ? rc.x0 + pad : rc.x0;
         const float x_right = row ? rc.x1 - pad : rc.x1;
         const float gutter = row ? 4.0f * scale : 0.0f;
+        const bool tabs = node->kind == MWUI_TABS;
+        const MwuiRect arrow[2] = {mwui_tab_arrow(scene->theme, scale, rc, y1 - y0, false),
+                                   mwui_tab_arrow(scene->theme, scale, rc, y1 - y0, true)};
         const char *label_line = nullptr;
         if (node->text_key)
             label_line = node->text_key[0] == MWUI_LITERAL_PREFIX ? node->text_key + 1
@@ -2275,6 +2277,10 @@ static int draw_words(const UI_Assets *assets, const MoTechRendererApi *r, const
                 else
                     lx1 = row ? fmaxf(x_left + scale, mid - gutter) : x_right;
                 box = (UI_TextBox){x_left, y0, lx1, y1};
+                if (tabs) { /* the name stands between the arrows and never moves them */
+                    box.x0 = arrow[0].x1 + 4.0f * scale;
+                    box.x1 = arrow[1].x0 - 4.0f * scale;
+                }
                 align = !row && !node->lead &&
                                 (node->kind == MWUI_LABEL || node->kind == MWUI_BUTTON || node->kind == MWUI_TABS)
                             ? UI_TEXT_CENTRE
@@ -2299,8 +2305,8 @@ static int draw_words(const UI_Assets *assets, const MoTechRendererApi *r, const
             int status = fit_box(font, line, &box, &draws);
             if (status == MOTECH_OK && draws)
                 status = emit_line(&held, font, r, line, box, align, style, color);
-            if (status == MOTECH_OK && draws && node->kind == MWUI_TABS)
-                status = draw_arrows(assets, r, rc, box, measure_line(font, line, box.y1 - box.y0), color.a);
+            if (status == MOTECH_OK && draws && tabs)
+                status = draw_arrows(assets, r, arrow, color.a);
             if (status != MOTECH_OK)
                 return status;
         }

@@ -507,13 +507,17 @@ static void page_name(void)
     add_bare(MWUI_BUTTON, PAK_ID_NAME_ARROW_DOWN, px(icons - 36.0f, hints, icons + 36.0f, hints + 30.0f));
     (void)add_icon(UI_ART_ARROW_LEFT, icons - 13.0f, hints + hint_pitch, ARROW_DEEP, ARROW_LONG);
     (void)add_icon(UI_ART_ARROW_RIGHT, icons + 13.0f, hints + hint_pitch, ARROW_DEEP, ARROW_LONG);
+    const float side = hints + hint_pitch;
+    add_bare(MWUI_BUTTON, PAK_ID_NAME_ARROW_LEFT, px(icons - 36.0f, side - 30.0f, icons, side + 30.0f));
+    add_bare(MWUI_BUTTON, PAK_ID_NAME_ARROW_RIGHT, px(icons, side - 30.0f, icons + 36.0f, side + 30.0f));
     const float done = hints + 2.0f * hint_pitch;
     (void)add_icon(UI_ART_BUTTON_A, icons, done, BUTTON_SIDE, BUTTON_SIDE);
     add_bare(MWUI_BUTTON, PAK_ID_OK, px(icons - 36.0f, done - LINE_HALF, 1020.0f, done + LINE_HALF));
     MwuiStep *letter = steps_of(row_of(PAK_ID_NAME_SLOT));
     letter->up = PAK_ID_NAME_UP;
     letter->down = PAK_ID_NAME_DOWN;
-    static const int beside[] = {PAK_ID_NAME_ARROW_UP, PAK_ID_NAME_ARROW_DOWN, PAK_ID_OK};
+    static const int beside[] = {PAK_ID_NAME_ARROW_UP, PAK_ID_NAME_ARROW_DOWN, PAK_ID_NAME_ARROW_LEFT, PAK_ID_NAME_ARROW_RIGHT,
+                                 PAK_ID_OK};
     for (size_t i = 0; i < sizeof beside / sizeof beside[0]; ++i)
         steps_of(row_of(beside[i]))->up = PAK_ID_NAME_SLOT;
 }

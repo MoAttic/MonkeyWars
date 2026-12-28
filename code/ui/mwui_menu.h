@@ -154,6 +154,8 @@ struct MwuiNode {
     MwuiSay say;          /* a row: what a press or a turn of it counts as */
     int strap;            /* a button: 1 makes it the button on the strap of a console, which the options input presses */
     int wheels;           /* a button: 1 makes a wheel over it answer ADJUST by the sign of the wheel */
+    int turns_back;       /* an image: the id of the choice whose left arrow it is, 0 for any other picture. A press on it or
+                             near it turns that choice back */
     MwuiHold hold;        /* a child of a square page: where its sides stay when the page is wide. A page in it: the hold its
                              children take */
     int spare;            /* a child of a square page: 1 gives it no area while it does not fit between the two edges */
@@ -253,6 +255,26 @@ int mwui_pointer_boxes(const MwuiBox *boxes, int count, const MwuiTheme *theme, 
 
 /* The id of the focusable box under a point, deepest first, or 0 when none is. It reads motech_pointer_hit. */
 int mwui_hit(const MwuiBox *boxes, int count, float x, float y);
+
+/* How far past the edge of a row the pointer still takes it, in design units: a little more than a third of a row. */
+static constexpr float MWUI_POINTER_REACH = 6.0f;
+
+/* How far on each side of a left arrow a press still turns its row back, in design units. */
+static constexpr float MWUI_ARROW_REACH = 8.0f;
+
+/* The id of the row the pointer takes at a point: the box under it as mwui_hit finds it, else the nearest focusable box with
+ * an area within MWUI_POINTER_REACH, at scale window pixels per design unit. A point on a disabled row takes nothing, so a
+ * press on a greyed row never lands on its neighbour. 0 when no row is near or the scale is not above zero. */
+int mwui_reach(const MwuiBox *boxes, int count, float scale, float x, float y);
+
+/* The place of an arrow of a tab selector: in the 4 by 10 shape of its picture, height tall in the middle of the row and one
+ * pad off the edge of the row. It depends on the row alone, so the arrow stands still whatever the tab is called. */
+MwuiRect mwui_tab_arrow(const MwuiTheme *theme, float scale, MwuiRect row, float height, bool right);
+
+/* The stretch across of a choice or tab selector in which a press turns it back: its left arrow with MWUI_ARROW_REACH on both
+ * sides, and all from the edge of the row for a tab selector. A press anywhere else on the row turns it on. False for a row
+ * that is no focusable choice or tab selector or that shows no left arrow, which turns on wherever it is pressed. */
+bool mwui_back_zone(const MwuiBox *boxes, int count, const MwuiTheme *theme, float scale, int id, float *x0, float *x1);
 
 /* The id of the first focusable box in tree order, or 0 when there is none. */
 int mwui_focus_first(const MwuiBox *boxes, int count);

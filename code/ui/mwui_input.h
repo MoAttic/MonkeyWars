@@ -49,6 +49,7 @@ typedef struct {
     int focus; /* the id of the focused button or slider, 0 for none */
     MoTechPointerState pointer; /* the pointer stream of the screen: zero is a fresh stream */
     int events;                 /* the MWUI_EVENT_* bits of a focus that moved and of what a row counts as, until taken */
+    bool dragging;              /* a press set a slider and has not let go yet */
 } MwuiNav;
 
 /* Answers the events the input raised since the last call and clears them. */
@@ -69,10 +70,11 @@ void mwui_nav_init(MwuiNav *nav, const MwuiBox *boxes, int count);
 MwuiAction mwui_nav_input(MwuiNav *nav, const MwuiBox *boxes, int count, MwuiInput input, float x, float y);
 
 /* The one pointer grammar of every widget, over motech_pointer_step. event is one MoTech pointer event whose point is
- * already in the target of the boxes. Hover focuses the focusable row under the pointer and answers FOCUS when the focus
+ * already in the target of the boxes. A row takes the pointer on it and near it, as mwui_reach tells. Hover focuses the focusable row under the pointer and answers FOCUS when the focus
  * moved. A primary press and release on one button or text entry row focuses it and answers ACTIVATE. A press or drag on
- * the track of a slider focuses it and answers LEVEL with the fraction of the track. A press on the left or right half of a
- * choice or tab row focuses it and answers ADJUST by minus one or one. A wheel over a slider, choice or tab row focuses it
+ * the track of a slider focuses it and answers LEVEL with the fraction of the track, and a press just beside the track sets the
+ * end it is next to. A press on the left arrow of a choice or tab row, as wide as mwui_back_zone, focuses it and answers ADJUST
+ * by minus one, and a press anywhere else on the row answers ADJUST by one. A wheel over a slider, choice or tab row focuses it
  * and answers ADJUST by the sign of the wheel, a wheel over a button that takes wheels answers ADJUST too, and over any other row it answers NONE. A secondary press answers
  * BACK. Every serial is consumed once.
  *

@@ -2,6 +2,8 @@
 /* The input of a declarative menu. See mwui_input.h. */
 #include "mwui_input.h"
 
+#include <math.h>
+
 #include "motech/status.h"
 
 static const MwuiBox *find(const MwuiBox *boxes, int count, int id)
@@ -18,6 +20,7 @@ void mwui_nav_init(MwuiNav *nav, const MwuiBox *boxes, int count)
         return;
     nav->focus = mwui_focus_first(boxes, count);
     nav->events = 0; /* a new screen owes no sound, whatever the storage held */
+    nav->dragging = false;
     (void)motech_pointer_state_init(&nav->pointer);
 }
 
@@ -108,6 +111,93 @@ static MwuiAction told(MwuiNav *nav, const MwuiBox *boxes, int count, MwuiAction
     return action;
 }
 
+/** How far left of its track a press still takes a slider, in design units: the gap to the words of its level. */
+static constexpr float TRACK_REACH = 4.0f;
+
+/**
+ * Finds the pointer box of a row.
+ * @param solved the pointer boxes
+ * @param count the count of them
+ * @param id the row id
+ * @return the box, or NULL for an id with none
+ */
+static const MoTechPointerBox *solved_box(const MoTechPointerBox *solved, int count, int id)
+{
+    for (int i = 0; id > 0 && i < count; i++)
+        if (solved[i].id == (uint32_t)id)
+            return &solved[i];
+    return NULL;
+}
+
+/**
+ * Holds a value inside a stretch that has its first edge and not its last one.
+ * @param value the value
+ * @param from the first edge
+ * @param length the length of the stretch
+ * @return the value, or the nearest one inside
+ */
+static float hold_inside(float value, float from, float length)
+{
+    const float end = from + length;
+    return fmaxf(fminf(value, nextafterf(end, from)), from);
+}
+
+/**
+ * Moves the point of an event onto the row that takes it, so a pointer in a gap or just past an edge counts as on the row, and
+ * a press just beside a track as on its end.
+ * @param boxes the solved boxes
+ * @param count the box count
+ * @param solved the pointer boxes of them
+ * @param solved_count the count of those
+ * @param scale window pixels per design unit
+ * @param event the event, whose point moves
+ */
+static void aim(const MwuiBox *boxes, int count, const MoTechPointerBox *solved, int solved_count, float scale,
+                MoTechPointerEvent *event)
+{
+    const MoTechPointerBox *box =
+        solved_box(solved, solved_count, mwui_reach(boxes, count, scale, event->point.x, event->point.y));
+    if (!box)
+        return;
+    const float x = event->point.x;
+    event->point.x = hold_inside(x, box->rect.x, box->rect.w);
+    event->point.y = hold_inside(event->point.y, box->rect.y, box->rect.h);
+    if (box->kind == MOTECH_POINTER_SLIDER && event->kind == MOTECH_POINTER_PRESS && x >= box->track.x - TRACK_REACH * scale)
+        event->point.x = hold_inside(x, box->track.x, box->track.w);
+}
+
+/**
+ * Tells which way a press turns a choice or tab selector: back on its left arrow, on anywhere else.
+ * @param boxes the solved boxes
+ * @param count the box count
+ * @param theme the theme
+ * @param scale window pixels per design unit
+ * @param id the row
+ * @param x the pressed x
+ * @return minus one or one
+ */
+static int turn_of(const MwuiBox *boxes, int count, const MwuiTheme *theme, float scale, int id, float x)
+{
+    float x0 = 0.0f, x1 = 0.0f;
+    return mwui_back_zone(boxes, count, theme, scale, id, &x0, &x1) && x >= x0 && x < x1 ? -1 : 1;
+}
+
+/**
+ * Follows the drag of a slider: a press that set a level starts it, and any other press, the release or a lost slider ends it.
+ * @param nav the navigation
+ * @param event the event
+ * @param gesture what the event made
+ * @param status the status of the step
+ */
+static void follow_drag(MwuiNav *nav, const MoTechPointerEvent *event, MoTechPointerGestureKind gesture, int status)
+{
+    if (event->kind == MOTECH_POINTER_PRESS)
+        nav->dragging = status == MOTECH_OK && gesture == MOTECH_GESTURE_SET_LEVEL;
+    else if (status == MOTECH_ERR_NOT_FOUND ||
+             (event->kind == MOTECH_POINTER_RELEASE && event->button == MOTECH_POINTER_PRIMARY))
+        nav->dragging = false;
+}
+
 int mwui_nav_pointer(MwuiNav *nav, const MwuiBox *boxes, int count, const MwuiTheme *theme, float scale,
                      const MoTechPointerEvent *event, MwuiAction *out)
 {
@@ -119,8 +209,14 @@ int mwui_nav_pointer(MwuiNav *nav, const MwuiBox *boxes, int count, const MwuiTh
     const int n = mwui_pointer_boxes(boxes, count, theme, scale, solved, MWUI_POINTER_MAX_BOXES);
     if (n < 0)
         return MOTECH_ERR_INVALID;
+    MoTechPointerEvent aimed = *event;
+    /* A drag follows its slider wherever the pointer goes. */
+    if (event->kind != MOTECH_POINTER_BACK && !(nav->dragging && event->kind == MOTECH_POINTER_MOVE))
+        aim(boxes, count, solved, n, scale, &aimed);
     MoTechPointerGesture gesture = {0};
-    const int status = motech_pointer_step(&nav->pointer, solved, (size_t)n, event, &gesture);
+    const int status = motech_pointer_step(&nav->pointer, solved, (size_t)n, &aimed, &gesture);
+    if (status == MOTECH_OK || status == MOTECH_ERR_NOT_FOUND)
+        follow_drag(nav, event, gesture.kind, status);
     if (status != MOTECH_OK)
         return status;
     const int id = (int)gesture.id;
@@ -135,14 +231,17 @@ int mwui_nav_pointer(MwuiNav *nav, const MwuiBox *boxes, int count, const MwuiTh
         focus_to(nav, id);
         *out = act(MWUI_ACT_ACTIVATE, id, 0);
         break;
-    case MOTECH_GESTURE_SET_LEVEL:
+    case MOTECH_GESTURE_SET_LEVEL: {
+        const MoTechPointerBox *slider = solved_box(solved, n, id);
         focus_to(nav, id);
         *out = act(MWUI_ACT_LEVEL, id, 0);
-        out->level = gesture.fraction;
+        /* A press past the end was moved onto the track, a hair short of the end it means. */
+        out->level = slider && event->point.x >= slider->track.x + slider->track.w ? 1.0f : gesture.fraction;
         break;
+    }
     case MOTECH_GESTURE_TURN:
         focus_to(nav, id);
-        *out = act(MWUI_ACT_ADJUST, id, gesture.turn);
+        *out = act(MWUI_ACT_ADJUST, id, turn_of(boxes, count, theme, scale, id, event->point.x));
         break;
     case MOTECH_GESTURE_WHEEL_TURN: {
         const MwuiKind kind = kind_of(boxes, count, id);

@@ -973,6 +973,11 @@ static int name_act(int id, int delta, PakPage *next)
         Pak_Focus(id == PAK_ID_NAME_ARROW_UP ? PAK_ID_NAME_UP : PAK_ID_NAME_DOWN);
         return MOTECH_OK;
     }
+    if (id == PAK_ID_NAME_ARROW_LEFT || id == PAK_ID_NAME_ARROW_RIGHT) {
+        name_move(id == PAK_ID_NAME_ARROW_LEFT ? -1 : 1);
+        Pak_Focus(PAK_ID_NAME_SLOT);
+        return MOTECH_OK;
+    }
     if (id != PAK_ID_NAME_SLOT && id != PAK_ID_OK)
         return MOTECH_ERR_NOT_FOUND;
     if (delta != 0) {

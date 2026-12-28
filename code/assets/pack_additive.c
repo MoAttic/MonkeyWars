@@ -595,6 +595,24 @@ static const char *clash_or(const Pack_Additive *info, Pack_List list, size_t pl
     return read ? clash(info, list, place) : reason;
 }
 
+/** Reads the entry at the end of a list. MOTECH_ERR_NOMEM stops the pack, any other refusal hides the entry. */
+static int read_entry(Loaded *pack, const Com_Json *item, Pack_List list, size_t place, char *reason, size_t capacity)
+{
+    const char *id = pack->info.id;
+    if (list == PACK_LIST_CHARACTERS) return read_character(pack->pk3, item, id, &pack->characters[place]);
+    if (list == PACK_LIST_ARENAS) return read_arena(pack->pk3, item, id, &pack->arenas[place]);
+    return read_weapon(pack->pk3, item, id, &pack->weapons[place], reason, capacity);
+}
+
+/** Why the modes or the music of an arena hide it, nullptr when they are good. */
+static const char *arena_fault(Loaded *pack, const Com_Json *item, size_t place)
+{
+    if (!read_modes(item, &pack->arenas[place].modes))
+        return "its modes are no list of frag, team, tag, flag, monkey and boss, each at most once";
+    if (read_music(pack, item, pack->info.arenas[place].id) != MOTECH_OK) return "its music is malformed or misses a file";
+    return nullptr;
+}
+
 /** Reads one list of pack.json. An entry that is malformed or clashes with one before it is hidden. Returns MOTECH_OK or
  * MOTECH_ERR_NOMEM. */
 static int read_list(Loaded *pack, const Com_Json *items, Pack_List list)
@@ -610,19 +628,10 @@ static int read_list(Loaded *pack, const Com_Json *items, Pack_List list)
         count = list == PACK_LIST_ARENAS ? &info->arena_count : &info->weapon_count;
     for (size_t i = 0; i < Com_JsonSize(items); ++i) {
         const Com_Json *item = Com_JsonAt(items, i);
-        int status;
-        if (list == PACK_LIST_CHARACTERS)
-            status = read_character(pack->pk3, item, info->id, &pack->characters[*count]);
-        else if (list == PACK_LIST_ARENAS)
-            status = read_arena(pack->pk3, item, info->id, &pack->arenas[*count]);
-        else
-            status = read_weapon(pack->pk3, item, info->id, &pack->weapons[*count], reason, sizeof reason);
+        const int status = read_entry(pack, item, list, *count, reason, sizeof reason);
         if (status == MOTECH_ERR_NOMEM) return status;
         const char *why = clash_or(info, list, *count, status == MOTECH_OK, list == PACK_LIST_WEAPONS ? reason : bad[list]);
-        if (!why && list == PACK_LIST_ARENAS && !read_modes(item, &pack->arenas[*count].modes))
-            why = "its modes are no list of frag, team, tag, flag, monkey and boss, each at most once";
-        if (!why && list == PACK_LIST_ARENAS && read_music(pack, item, info->arenas[*count].id) != MOTECH_OK)
-            why = "its music is malformed or misses a file";
+        if (!why && list == PACK_LIST_ARENAS) why = arena_fault(pack, item, *count);
         if (!why) {
             if (list == PACK_LIST_ARENAS) report_modes(&info->arenas[*count]);
             ++*count;
@@ -845,6 +854,15 @@ static int check_folder(const char *directory, const char *id, const char *kind,
     return status;
 }
 
+/** Refuses a folder whose name can be no pack id. */
+static int check_id(const char *id, const char *path, char *why, size_t capacity)
+{
+    if (!motech_pack_name_valid(id) || id[0] == '_' || id[0] == '-')
+        return refuse(why, capacity, "%s: the folder name is not a pack id", path);
+    if (strlen(id) >= PACK_ID_BYTES) return refuse(why, capacity, "%s: the folder name is too long", path);
+    return MOTECH_OK;
+}
+
 /** Judges one folder. MOTECH_OK takes its pack, MOTECH_ERR_FORMAT refuses it with a reason. */
 static int load(const char *directory, const char *id, const Pack_Pk3 *const *editions, size_t edition_count, char *why,
                 size_t capacity)
@@ -854,10 +872,8 @@ static int load(const char *directory, const char *id, const Pack_Pk3 *const *ed
     const int archives = find_archive(directory, id, path, &kind);
     if (!archives) return refuse(why, capacity, "%s: holds no %s.rompack and no %s.modpak", directory, id, id);
     if (archives > 1) return refuse(why, capacity, "%s: holds both a rompack and a modpak", directory);
-    if (!motech_pack_name_valid(id) || id[0] == '_' || id[0] == '-')
-        return refuse(why, capacity, "%s: the folder name is not a pack id", path);
-    if (strlen(id) >= PACK_ID_BYTES) return refuse(why, capacity, "%s: the folder name is too long", path);
-    int status = check_folder(directory, id, kind, why, capacity);
+    int status = check_id(id, path, why, capacity);
+    if (status == MOTECH_OK) status = check_folder(directory, id, kind, why, capacity);
     if (status != MOTECH_OK) return status;
     Loaded **grown = (Loaded **)realloc((void *)packs, (pack_count + 1) * sizeof *grown);
     Loaded *pack = calloc(1, sizeof *pack);

@@ -394,7 +394,7 @@ static void check_mode_names(const UI_Assets *assets) {
     static const float widths[] = {1440.0f, 1920.0f, 2520.0f};
     for (int category = 0; category < MATCH_CATEGORY_COUNT; category++) {
         for (int entry = 0; entry < 2; entry++) {
-            *match = (MatchState){.players = 1, .category = category, .selection = entry, .arena = "HOPELESS"};
+            *match = (MatchState){.count = {1, 0}, .category = category, .selection = entry, .arena = "HOPELESS"};
             for (size_t i = 0; i < sizeof widths / sizeof widths[0]; i++) {
                 draw_over_glass(assets, MATCH_SCREEN_SCENARIO, widths[i]);
                 Test_Check(s_mode_glyphs >= letters(names[category]), "the name of the mode is drawn whole");
@@ -405,7 +405,7 @@ static void check_mode_names(const UI_Assets *assets) {
                        "centred on the chains and beside the console");
         }
     }
-    *match = (MatchState){.players = 1};
+    *match = (MatchState){.count = {1, 0}};
 }
 
 /** Gives the match a pack arena with a number of modes. */
@@ -413,7 +413,7 @@ static void set_kinds(int count) {
     static const char *const titles[] = {"mode_blood_lust",  "mode_team_blood_lust", "mode_frag_tag",      "mode_golden_arrow",
                                          "mode_last_stand", "mode_color_tag",       "mode_arsenal_of_war", "mode_capture_the_flag"};
     MatchState *match = Match_StateGet();
-    *match = (MatchState){.players = 1, .category = MATCH_CATEGORY_PACK, .selection = 1, .packs = 1, .arena = "YARD",
+    *match = (MatchState){.count = {1, 0}, .category = MATCH_CATEGORY_PACK, .selection = 1, .packs = 1, .arena = "YARD",
                           .kind_count = count};
     for (int i = 0; i < count && i < MATCH_KINDS_MAX; i++)
         match->kind[i] = (MatchKind){.type = i, .title = titles[i % 8]};
@@ -449,7 +449,7 @@ static void check_mode_page(const UI_Assets *assets) {
         UI_SceneClearAll();
         Test_Check(UI_ScreenOpen(MATCH_SCREEN_MODES) != MOTECH_OK, "a state with no such mode opens no page");
     }
-    *match = (MatchState){.players = 1};
+    *match = (MatchState){.count = {1, 0}};
     Test_Check(UI_ScreenOpen(MATCH_SCREEN_MODES) != MOTECH_OK, "an arena of the cartridge has no mode page");
 }
 

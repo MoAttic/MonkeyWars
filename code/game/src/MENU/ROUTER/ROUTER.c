@@ -22,111 +22,45 @@
 /** Screen owner of the main menu, whose opening clears the previous match. */
 static constexpr int ROUTER_OWNER_MAIN_MENU = 3;
 
-/** The first owner of a port page. The pages of the cartridge have lower ones. */
-static constexpr int ROUTER_PORT_PAGES = 20000;
-
-/**
- * Dispatches an action of a page of the cartridge.
- * @param owner Screen owner identifier below ROUTER_PORT_PAGES.
- * @param action Solved menu action.
- * @return MOTECH_OK on handling or MOTECH_ERR_NOT_FOUND for an unmapped owner.
- */
-static int cartridge_action(int owner, const MwuiAction *action) {
-    switch (owner) {
-    case 0:
-    case 2:
-    case 3:
-    case 9:
-    case 24:
-    case 27:
-    case 33:
-        return G_MenuTitleAction(owner, action);
-    case 1:
-    case 14:
-    case 23:
-    case 25:
-    case 31:
-    case 32:
-        return G_MenuPauseAction(owner, action);
-    case 5:
-        return G_MenuPlayersAction(owner, action);
-    case 7:
-    case 8:
-    case 12:
-        return G_MenuSelectAction(owner, action);
-    case 20:
-    case 21:
-    case 26:
-        return G_MenuMatchAction(owner, action);
-    case 10:
-    case 15:
-    case 16:
-        return G_MenuTrialsAction(owner, action);
-    case 17:
-    case 18:
-        return G_MenuResultsAction(owner, action);
-    case 19:
-    case 29:
-        return G_MenuPakAction(owner, action);
-    default:
-        return MOTECH_ERR_NOT_FOUND;
-    }
+/** Takes every press on the match start and results wipes and answers none. */
+static int wipe_action(int owner, const MwuiAction *action) {
+    (void)owner;
+    (void)action;
+    return MOTECH_OK;
 }
 
-/**
- * Dispatches an action of a page of the Trials the cartridge has not.
- * @param owner Screen owner identifier.
- * @param action Solved menu action.
- * @return MOTECH_OK on handling or MOTECH_ERR_NOT_FOUND for another page.
- */
-static int trials_port_action(int owner, const MwuiAction *action) {
-    static const int pages[] = {20020, 20021, 20045, 20047, 20052, UI_SELECT_OWNER_BAG};
-    for (size_t i = 0; i < sizeof pages / sizeof pages[0]; i++) {
-        if (owner == pages[i]) {
-            return G_MenuTrialsAction(owner, action);
-        }
-    }
-    return MOTECH_ERR_NOT_FOUND;
+/** Hands an action to the Mods page, which is one screen. */
+static int expansions_action(int owner, const MwuiAction *action) {
+    (void)owner;
+    return Expansions_Action(action);
 }
 
-/**
- * Dispatches an action of a port page.
- * @param owner Screen owner identifier from ROUTER_PORT_PAGES.
- * @param action Solved menu action.
- * @return MOTECH_OK on handling or MOTECH_ERR_NOT_FOUND for an unmapped owner.
- */
-static int port_action(int owner, const MwuiAction *action) {
-    switch (owner) {
-    case 20037:
-    case 20038:
-        return MOTECH_OK; /* the match start and results wipes take every press and answer none */
-    case 20001:
-    case 20002:
-    case 20005:
-    case 20028:
-    case 20032:
-    case OPT_PAGE_CREDITS:
-    case OPT_PAGE_N64_RESET:
-        return G_MenuOptionsAction(owner, action);
-    case EXPANSIONS_SCREEN_OWNER:
-        return Expansions_Action(action);
-    case 20003:
-    case 20013:
-    case 20022:
-    case 20023:
-    case 20024:
-        return G_MenuPlayersAction(owner, action);
-    case 20018:
-    case 20027:
-    case 20043:
-    case 20048:
-    case 20050:
-    case 20051:
-        return G_MenuMatchAction(owner, action);
-    default:
-        return trials_port_action(owner, action);
-    }
-}
+/** The slice that answers each screen, by the owners of screens.h. */
+static const struct {
+    int owner;
+    int (*handle)(int owner, const MwuiAction *action);
+} k_owners[] = {
+    {0, G_MenuTitleAction}, {2, G_MenuTitleAction}, {3, G_MenuTitleAction}, {9, G_MenuTitleAction},
+    {24, G_MenuTitleAction}, {27, G_MenuTitleAction}, {33, G_MenuTitleAction},
+    {20037, wipe_action}, {20038, wipe_action},
+    {1, G_MenuPauseAction}, {14, G_MenuPauseAction}, {23, G_MenuPauseAction}, {25, G_MenuPauseAction},
+    {31, G_MenuPauseAction}, {32, G_MenuPauseAction},
+    {20001, G_MenuOptionsAction}, {20002, G_MenuOptionsAction}, {20005, G_MenuOptionsAction},
+    {20028, G_MenuOptionsAction}, {20032, G_MenuOptionsAction}, {OPT_PAGE_CREDITS, G_MenuOptionsAction},
+    {OPT_PAGE_N64_RESET, G_MenuOptionsAction},
+    {EXPANSIONS_SCREEN_OWNER, expansions_action},
+    {5, G_MenuPlayersAction}, {20003, G_MenuPlayersAction}, {20013, G_MenuPlayersAction},
+    {20022, G_MenuPlayersAction}, {20023, G_MenuPlayersAction}, {20024, G_MenuPlayersAction},
+    {7, G_MenuSelectAction}, {8, G_MenuSelectAction}, {12, G_MenuSelectAction},
+    {20, G_MenuMatchAction}, {21, G_MenuMatchAction}, {26, G_MenuMatchAction}, {20018, G_MenuMatchAction},
+    {20027, G_MenuMatchAction}, {20043, G_MenuMatchAction}, {20048, G_MenuMatchAction}, {20050, G_MenuMatchAction},
+    {20051, G_MenuMatchAction},
+    {10, G_MenuTrialsAction}, {15, G_MenuTrialsAction}, {16, G_MenuTrialsAction}, {20020, G_MenuTrialsAction},
+    {20021, G_MenuTrialsAction}, {20045, G_MenuTrialsAction}, {20047, G_MenuTrialsAction}, {20052, G_MenuTrialsAction},
+    {UI_SELECT_OWNER_BAG, G_MenuTrialsAction},
+    {17, G_MenuResultsAction}, {18, G_MenuResultsAction},
+    {19, G_MenuPakAction}, {29, G_MenuPakAction},
+};
 
 /**
  * Dispatches one declarative UI action to the slice that owns screen owner.
@@ -138,7 +72,12 @@ int G_MenuAction(int owner, const MwuiAction *action) {
     if (!action) {
         return MOTECH_ERR_INVALID;
     }
-    return owner < ROUTER_PORT_PAGES ? cartridge_action(owner, action) : port_action(owner, action);
+    for (size_t i = 0; i < sizeof k_owners / sizeof k_owners[0]; i++) {
+        if (k_owners[i].owner == owner) {
+            return k_owners[i].handle(owner, action);
+        }
+    }
+    return MOTECH_ERR_NOT_FOUND;
 }
 
 /**

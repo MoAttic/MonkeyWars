@@ -104,6 +104,7 @@ struct FighterDoll {
     size_t slot;
     MoTechRagdollId ragdoll;
     MoTechBodyId bodies[MOTECH_RAGDOLL_MAX_JOINTS];
+    MoTechVec3 anchors[MOTECH_RAGDOLL_MAX_JOINTS]; /* the joint that each body turns about, in its own space */
     int32_t parents[MOTECH_RAGDOLL_MAX_JOINTS];
     float mass;
     MoTechCharacterBlend blend;
@@ -495,6 +496,7 @@ static int enter_world(FighterDoll *doll, const MoTechRagdollJoint *joints) {
     int status = dolls->api->ragdoll_create(dolls->world, &desc, &doll->ragdoll);
     for (uint32_t i = 0; status == MOTECH_OK && i < doll->source->bone_count; i++) {
         status = dolls->api->ragdoll_bone(dolls->world, doll->ragdoll, joints[i].bone, &doll->bodies[i]);
+        doll->anchors[i] = joints[i].child_frame.position;
         boxes[i] = (DollBox){{joints[i].body.position, joints[i].body.rotation}, joints[i].body.size, joints[i].parent};
     }
     if (status != MOTECH_OK) {
@@ -1098,7 +1100,7 @@ static int keep_outside(FighterDoll *doll, MoTechPose *bodies) {
         MoTechRayHit face;
         int found = 0;
         if (bone->parent >= 0) {
-            const MoTechVec3 joint = compose(bodies[i], doll->riders[Pack_FighterPivot(source, bone)].offset).position;
+            const MoTechVec3 joint = compose(bodies[i], (MoTechPose){doll->anchors[i], motech_quat_identity()}).position;
             found = way_in(doll->dolls, bodies[bone->parent].position, joint, &face);
             /* a joint may dip into the ground while its limb lies over it */
             found = found == 1 && over_face(&face, middle) ? 0 : found;

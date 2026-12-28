@@ -1234,6 +1234,34 @@ extern f32 Graphu64_GetPointDistance(void *, void *);
 extern s32 Portal_FindNearestPointIndex(void *, void *);
 extern void Control_SetProfileMode(void *, s32);
 extern void Player_InitActorHudState(void *);
+/** Puts a player's body and held weapon on a floor polygon and readies its view and HUD there. */
+static void stand_player(SharedPlayer *player, const CVector3 *place, f32 yaw, void *floor) {
+    player->weapon.position0 = *place;
+    player->actor.position0 = *place;
+    ((LevelActor *)player)->yaw = player->weapon.yaw = yaw;
+    player->weapon.model = floor;
+    player->actor.model = floor;
+    Player_InitActorHudState(player);
+}
+
+/** What follows every placement: no smear to the new place, a body that starts fresh and the nearest nav point. */
+static void placed_player(SharedPlayer *player) {
+    R_InterpGlobalCutOwner((uint64_t)(uintptr_t)player);
+    R_InterpGlobalCutOwner((uint64_t)(uintptr_t)&player->weapon);
+    R_InterpGlobalCutOwner((uint64_t)(uintptr_t)player->view);
+    Fighter_Placed(player);
+    Player_EyeReset(player);
+    ((AiController *)player->aiController)->current =
+        Portal_FindNearestPointIndex(&g_navigationGraph, &player->actor.position0);
+}
+
+void Player_PlacePlayerAt(SharedPlayer *player, CVector3 *place, f32 yaw) {
+    Player_ReleaseObjectHandles(player);
+    Control_SetProfileMode((void *)player->controller, 0);
+    stand_player(player, place, yaw, Scene_FindFloorPolygon(&g_world, place));
+    placed_player(player);
+}
+
 /* Places the player at the matching level spawn. In multiplayer, choose the last
  * point tied for the greatest distance to its nearest player. Fall back when no
  * point is available, then update the controller's current cell. The single-player arm opens with a dead
@@ -1249,8 +1277,6 @@ void Player_PlacePlayerAtSpawnPoint(SharedPlayer *player, s32 model, s32 scale, 
     f32 bestDistance;
     f32 distance;
     SharedPlayer *other;
-    void *floor;
-    s32 cell;
     Player_ReleaseObjectHandles(player);
     Control_SetProfileMode(((void *)(((SharedPlayer *)player)->controller)), 0);
 #line 1084
@@ -1274,14 +1300,8 @@ void Player_PlacePlayerAtSpawnPoint(SharedPlayer *player, s32 model, s32 scale, 
             }
         }
         if (best == -1) goto fallback;
-        ((SharedPlayer *)player)->weapon.position0 = points[best].pos;
-        ((SharedPlayer *)player)->actor.position0 = ((SharedPlayer *)player)->weapon.position0;
-        ((LevelActor *)player)->yaw = ((SharedPlayer *)player)->weapon.yaw = points[best].heading;
-        floor = Scene_FindFloorPolygon(&g_world, &((SharedPlayer *)player)->actor.position0);
+        stand_player(player, &points[best].pos, points[best].heading, Scene_FindFloorPolygon(&g_world, &points[best].pos));
     } else {
-        if (model != 0 && player != 0) {
-            floor = 0;
-        }
         if (Scene_FindPlacedObjectsByKey(world, -1, model, &single, 1) == 0) {
             goto fallback;
         }
@@ -1289,28 +1309,13 @@ void Player_PlacePlayerAtSpawnPoint(SharedPlayer *player, s32 model, s32 scale, 
             Scene_SetSelection(world, model, scale);
             goto done;
         }
-        ((SharedPlayer *)player)->weapon.position0 = single.pos;
-        ((SharedPlayer *)player)->actor.position0 = ((SharedPlayer *)player)->weapon.position0;
-        ((LevelActor *)player)->yaw = ((SharedPlayer *)player)->weapon.yaw = single.heading;
-        floor = Scene_GetModelSectionTwoRecord(world, single.pad12);
+        stand_player(player, &single.pos, single.heading, Scene_GetModelSectionTwoRecord(world, single.pad12));
     }
-    ((SharedPlayer *)player)->weapon.model = floor;
-    ((SharedPlayer *)player)->actor.model = floor;
-    Player_InitActorHudState(player);
     goto done;
 fallback:
     Scene_SetSelection(&g_world, model, scale);
 done:
-    {
-        /* The player stands at its spawn: its camera, body and held weapon start fresh with no smear. */
-        R_InterpGlobalCutOwner((uint64_t)(uintptr_t)player);
-        R_InterpGlobalCutOwner((uint64_t)(uintptr_t)&((SharedPlayer *)player)->weapon);
-        R_InterpGlobalCutOwner((uint64_t)(uintptr_t)((SharedPlayer *)player)->view);
-        Fighter_Placed(player);
-        Player_EyeReset(player);
-    }
-    cell = Portal_FindNearestPointIndex(&g_navigationGraph, &((SharedPlayer *)player)->actor.position0);
-    (((AiController *)(((SharedPlayer *)player)->aiController)))->current = cell;
+    placed_player(player);
 #line 1134
 }
 

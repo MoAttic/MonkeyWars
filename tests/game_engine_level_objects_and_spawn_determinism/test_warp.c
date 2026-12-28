@@ -36,6 +36,23 @@ static void same_level_warp_keeps_motion(void) {
     Test_Check(g_world.frozen == 0, "no level change");
 }
 
+static void a_named_place_works_as_a_warp(void) {
+    CVector3 place = {-120.0f, 60.0f, 90.0f};
+    World_Reset();
+    load_level();
+    World_SetPlayers(1);
+    SharedPlayer *p = &g_players[0];
+    p->actor.position1.y = -7.0f;
+    p->movementSpeed = 13.0f;
+    Player_PlacePlayerAt(p, &place, 0.75f);
+    Test_Check(p->actor.position0.x == -120.0f && p->actor.position0.y == 60.0f && p->weapon.position0.z == 90.0f,
+               "the place");
+    Test_Check(p->actor.yaw == 0.75f && p->weapon.yaw == 0.75f, "the heading");
+    Test_Check(p->actor.position1.y == -7.0f && p->movementSpeed == 13.0f, "the speed stays");
+    Test_Check(p->actor.model == Floor_Of(&place) && p->weapon.model == p->actor.model, "the floor under the place");
+    Test_Check(g_recorder.released == 1 && g_recorder.hudStarted == 1 && g_world.frozen == 0, "a placement, no level change");
+}
+
 static void other_level_and_unknown_destinations(void) {
     World_Reset();
     load_level();
@@ -205,6 +222,7 @@ static void nearest_destination(void) {
 
 void Test_Warp(void) {
     same_level_warp_keeps_motion();
+    a_named_place_works_as_a_warp();
     other_level_and_unknown_destinations();
     fade_resolves_the_destination();
     fade_is_not_restarted_by_a_second_request();

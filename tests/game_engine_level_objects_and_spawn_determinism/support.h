@@ -25,6 +25,7 @@ enum { MAX_PLAYERS = 8, MAX_PLACED = 80, LOG_LIMIT = 64 };
 
 /* The game units under test. */
 extern void Player_PlacePlayerAtSpawnPoint(SharedPlayer *player, s32 model, s32 scale, s32 reset);
+extern void Player_PlacePlayerAt(SharedPlayer *player, CVector3 *place, f32 yaw);
 extern void Player_PlacePlayerForRound(SharedPlayer *player);
 extern void Player_ResetRespawnedPlayer(SharedPlayer *player);
 extern s32 Scene_FindPlacedObjectsByKey(void *world, s32 kind, s32 key, Shared_Placed *out,

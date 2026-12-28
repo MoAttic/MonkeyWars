@@ -25,6 +25,7 @@
 #include "AI/NAV/STALL.H"
 #include "ANIM/RAY180.H"
 #include "level/level_nav.h"
+#include "PORT/LEVEL_PADS.H"
 
 /* 80208000.CPP */
 /* Resets a player controller: marks the active, requested and committed selections empty, sets the
@@ -321,6 +322,9 @@ static void navigationFollowRoute(AiController *controller) {
     s32 riding;
     s32 moving;
 
+    if (G_LevelPadsFlight(controller)) {
+        return;
+    }
     player = ((SharedPlayer *)(controller->player));
 #line 221
     if (controller->mode != -1) {
@@ -342,6 +346,9 @@ static void navigationFollowRoute(AiController *controller) {
                 }
                 if (link != -1) {
                     portal = Portal_GetStridedTableEntry(graph, link);
+                    if (G_LevelPadsApproach(controller, portal)) {
+                        return;
+                    }
                     if (portal->kind == 4) {
                         controller->kindFourLinkActive = 1;
                     }

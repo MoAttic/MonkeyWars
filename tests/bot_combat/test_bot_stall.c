@@ -9,6 +9,7 @@
 #include "level/level_nav.h"
 #include "ANIM/RAY180.H"
 #include "COMMON/ITEMRECAT20V1.H"
+#include "PORT/LEVEL_PADS.H"
 #include "test_check.h"
 
 #include <math.h>
@@ -42,6 +43,12 @@ static int hops;
 /* What the units call outside the route. */
 void Nav_SetLinkedActorNodeCosts(void *controller) { (void)controller; }
 void Nav_AccumulateNodeTickCosts(void) {}
+bool G_LevelPadsFlight(AiController *controller) { return (void)controller, false; }
+bool G_LevelPadsApproach(AiController *controller, const NavigationPortal *link)
+{
+    (void)controller, (void)link;
+    return false;
+}
 void Nav_AddPickupCategoryCosts(void) {}
 struct CCollisionInfo2_t g_portalAlternateCollisionQuery, g_portalModeCollisionQuery, g_portalNoModelFlagCollisionQuery,
     g_portalDefaultCollisionQuery;

@@ -1,0 +1,155 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/** @module The game side of the teleporters and springs of a pack arena: what they do to a fighter and how a bot uses them. */
+#include "PORT/LEVEL_PADS.H"
+
+#include <math.h>
+#include <stdint.h>
+
+#include "COMMON/LEVEL_ACTOR.H"
+#include "COMMON/PLAYER_ACTION_STATE.H"
+#include "PORT/GAME_AUDIO.H"
+#include "PORT/PACK_AUDIO.H"
+#include "RENDER/PLAYER_SPAWN_PLACEMENT.H"
+#include "level/level_nav.h"
+#include "level/level_things.h"
+
+enum {
+    TELEPORTER_SOUND = 560, /* the teleporter of the cartridge */
+    STATE_AIRBORNE = 6,
+    LINK_WALK = 1,
+    PHASE_FLIGHT = 7 /* linkTraversalPhase of a bot that a spring threw. The links of the cartridge use 0 to 6. */
+};
+
+extern CNavData g_navigationGraph;
+extern s32 InstHdr_GetActorMotionState(void *levelActor);
+extern s32 Player_SetPlayerState(SharedPlayer *player, void *body, s32 state);
+extern s32 Portal_FindNearestPointIndex(CNavData *graph, void *point);
+extern void Scaled_ClearNodeQueue(AiController *controller);
+
+/** Drops the route of a player's controller, which plans the next one from the point nearest to a place. */
+static void route_from(SharedPlayer *player, CVector3 place, s32 phase) {
+    AiController *controller = player->aiController;
+
+    Scaled_ClearNodeQueue(controller);
+    controller->routeGoal = -1;
+    controller->previousPortalLink = -1;
+    controller->linkTraversalPhase = phase;
+    controller->current = Portal_FindNearestPointIndex(&g_navigationGraph, &place);
+    controller->previous = controller->current;
+}
+
+static CVector3 units(const float metres[3]) {
+    return (CVector3){metres[0] * LEVEL_UNITS_PER_METRE, metres[1] * LEVEL_UNITS_PER_METRE,
+                      metres[2] * LEVEL_UNITS_PER_METRE};
+}
+
+static void teleport(SharedPlayer *player, const Pack_Teleporter *pad) {
+    CVector3 place = units(pad->destination);
+
+    if (!G_PackLevelCue("portal", player->actor.position0, -1)) {
+        (void)G_SoundAt(TELEPORTER_SOUND, player->actor.position0, -1);
+    }
+    Player_PlacePlayerAt(player, &place, pad->yaw);
+    route_from(player, place, 0);
+}
+
+/** Throws a fighter. Its own run ends, so that the arc alone decides where it lands. */
+static void spring(SharedPlayer *player, const Pack_Spring *pad) {
+    LevelActor *body = (LevelActor *)player;
+    const float feet[3] = {body->position0.x, body->position0.y, body->position0.z};
+    const float gravity = -player->character[STATE_AIRBORNE].collisionInfo->GravityAcceleration;
+    float speed[3];
+
+    if (Player_SetPlayerState(player, body, STATE_AIRBORNE) == 0) {
+        return;
+    }
+    LevelThings_Throw(pad, feet, gravity, speed);
+    body->position1 = (CVector3){speed[0], speed[1], speed[2]};
+    player->movementSpeed = player->sideSpeed = 0.0f;
+    player->forwardBoostSpeed = player->boostStrength = 0.0f;
+    route_from(player, units(pad->landing), PHASE_FLIGHT);
+}
+
+void G_LevelPadsTouch(SharedPlayer *player, const CVector3 *before) {
+    const uint32_t level = LevelThings_InPlay();
+    const CVector3 *at = &player->actor.position0;
+    const float from[3] = {before->x, before->y, before->z};
+    const float feet[3] = {at->x, at->y, at->z};
+
+    if (level == 0 || player->health <= 0) {
+        return;
+    }
+    const Pack_Teleporter *teleporter = LevelThings_TeleporterAt(level, feet);
+    if (teleporter != nullptr && teleporter != LevelThings_TeleporterAt(level, from)) {
+        teleport(player, teleporter);
+        return;
+    }
+    const Pack_Spring *pad = LevelThings_SpringAt(level, feet);
+    if (pad != nullptr && player->actor.position1.y <= 0.0f && InstHdr_GetActorMotionState(player) != 0) {
+        spring(player, pad);
+    }
+}
+
+bool G_LevelPadsFlight(AiController *controller) {
+    SharedPlayer *player = controller->player;
+    const LevelActor *body = (const LevelActor *)player;
+
+    if (controller->linkTraversalPhase != PHASE_FLIGHT) {
+        return false;
+    }
+    if (body->position1.y <= 0.0f && InstHdr_GetActorMotionState(player) != 0) {
+        controller->linkTraversalPhase = 0;
+        return false;
+    }
+    controller->routeComplete = 0;
+    controller->holdMovement = 1;
+    controller->airPitchNode = 0;
+    controller->jumpLinkActive = 0;
+    controller->kindFourLinkActive = 0;
+    /* A little ahead the way it flies, or the way it looks when it flies straight up. */
+    controller->destination = body->position0;
+    if (body->position1.x != 0.0f || body->position1.z != 0.0f) {
+        controller->destination.x += body->position1.x;
+        controller->destination.z += body->position1.z;
+    } else {
+        controller->destination.x -= LEVEL_UNITS_PER_METRE * sinf(body->yaw);
+        controller->destination.z -= LEVEL_UNITS_PER_METRE * cosf(body->yaw);
+    }
+    return true;
+}
+
+/** Finds a point that a walk links to a pad and that is in no teleporter, or gives the pad back when there is none. */
+static s32 way_off(uint32_t level, s32 pad) {
+    for (s32 i = 0; i < g_navigationGraph.m_nNavLinks; i++) {
+        const NavigationPortal *link = navigationRecord(g_navigationGraph.m_pusNavLinks, i);
+        if (link->kind != LINK_WALK || (link->first != pad && link->second != pad)) {
+            continue;
+        }
+        const s32 other = link->first == pad ? link->second : link->first;
+        const NavigationPoint *point = navigationRecord(g_navigationGraph.points, other);
+        const float at[3] = {point->position.x, point->position.y, point->position.z};
+        if (LevelThings_TeleporterAt(level, at) == nullptr) {
+            return other;
+        }
+    }
+    return pad;
+}
+
+bool G_LevelPadsApproach(AiController *controller, const NavigationPortal *link) {
+    const uint32_t level = LevelThings_InPlay();
+    const SharedPlayer *player = controller->player;
+    const float feet[3] = {player->actor.position0.x, player->actor.position0.y, player->actor.position0.z};
+    s32 target = link->first;
+
+    if (level == 0 || (link->kind != LEVEL_LINK_TELEPORTER && link->kind != LEVEL_LINK_SPRING) ||
+        controller->current == controller->queue[0]) {
+        return false;
+    }
+    if (link->kind == LEVEL_LINK_TELEPORTER && LevelThings_TeleporterAt(level, feet) != nullptr) {
+        target = way_off(level, target);
+    }
+    const NavigationPoint *point = navigationRecord(g_navigationGraph.points, target);
+    controller->linkTraversalPhase = 0;
+    controller->destination = point->position;
+    return true;
+}

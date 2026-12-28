@@ -92,6 +92,28 @@ must lie on the navmesh, or the arena is refused.
 "ladders": [{"foot": [4, 0, 2], "head": [4, 6, -1]}]
 ```
 
+### Teleporters and springs
+
+`teleporters` and `springs` of `level.json` list the pads of an arena, at most 32 of each. The feet of a fighter trigger a
+pad inside the box from `low` to `high`, so the box starts a little under the floor. Lengths are in metres and `yaw` is in
+radians, as for a start.
+
+```json
+"teleporters": [{"low": [4, -0.5, 4], "high": [6, 1.5, 6], "destination": [25, 6, 5], "yaw": 1.57}],
+"springs": [{"low": [4, -0.5, 14], "high": [6, 1.5, 16], "landing": [5, 6, 25], "rise": 0.5}]
+```
+
+A teleporter takes a fighter who enters its box to `destination`, looking along `yaw` and at the same speed. A fighter who
+arrives or starts in a box has to leave it first, so two teleporters may lead onto each other. The level cue `portal` is
+its sound, and an arena without that cue has the teleporter sound of the game.
+
+A spring throws a fighter who stands in its box to `landing`. `rise` is how far the top of the flight stands over the
+higher end of it, and is above zero. The game works out the throw from its own gravity, so a fighter who touches nothing on
+the way lands there from any part of the box.
+
+Bots take both. The floor under the middle of each box and the place a pad leads to must lie on the navmesh, and that place
+lies outside the box, or the arena is refused.
+
 ### Camera tour
 
 `camera-tour.json` flies the camera before the match. It ends after one pass, or on the click or the confirm that ends the

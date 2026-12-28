@@ -26,11 +26,12 @@ static const char *const TAGS[] = {"tag_muzzle", "tag_eject", nullptr};
 static const char *const STORES[] = {"none", "own", "bullets", "energy", "explosives", nullptr};
 static const char *const KINDS[] = {"hitscan", "projectile", "beam", "melee", "homing", "explosive", nullptr};
 static const char *const TRIGGERS[] = {"single", "auto", "spin", "charge", nullptr};
-static_assert(sizeof SLOTS / sizeof *SLOTS == PACK_SLOT_COUNT + 1 && sizeof CLIPS / sizeof *CLIPS == PACK_VIEW_CLIPS + 1 &&
-                  sizeof TAGS / sizeof *TAGS == PACK_VIEW_TAGS + 1 && sizeof STORES / sizeof *STORES == PACK_AMMO_COUNT + 1 &&
-                  sizeof KINDS / sizeof *KINDS == PACK_FIRE_COUNT + 1 &&
-                  sizeof TRIGGERS / sizeof *TRIGGERS == PACK_TRIGGER_COUNT + 1,
-              "a word for each value");
+static_assert(sizeof SLOTS / sizeof *SLOTS == PACK_SLOT_COUNT + 1, "a word for each slot");
+static_assert(sizeof CLIPS / sizeof *CLIPS == PACK_VIEW_CLIPS + 1, "a word for each clip");
+static_assert(sizeof TAGS / sizeof *TAGS == PACK_VIEW_TAGS + 1, "a word for each tag");
+static_assert(sizeof STORES / sizeof *STORES == PACK_AMMO_COUNT + 1, "a word for each store");
+static_assert(sizeof KINDS / sizeof *KINDS == PACK_FIRE_COUNT + 1, "a word for each kind");
+static_assert(sizeof TRIGGERS / sizeof *TRIGGERS == PACK_TRIGGER_COUNT + 1, "a word for each trigger");
 
 typedef struct Reader {
     Pack_WeaponHasFn has;
@@ -184,7 +185,8 @@ static bool file(const Reader *reader, const Com_Json *object, const char *key, 
                  char out[PACK_WEAPON_PATH_BYTES]) {
     size_t length = 0;
     const char *path = Com_JsonGetString(Com_JsonMember(object, key), &length);
-    if (!path || length >= PACK_WEAPON_PATH_BYTES || strlen(path) != length || motech_pack_classify(path) != kind)
+    const bool fits = path && length < PACK_WEAPON_PATH_BYTES && strlen(path) == length;
+    if (!fits || motech_pack_classify(path) != kind)
         return wrong(reader, "%s is no path of its kind", key);
     if (!reader->has(reader->user, path))
         return wrong(reader, "%s names %s, which is not there", key, path);
@@ -250,8 +252,10 @@ static bool joint(Pack_WeaponSpec *spec, const Com_Json *item) {
     static const char *const keys[] = {"name", "parent", nullptr};
     const Com_Json *parent = Com_JsonMember(item, "parent");
     const char *name = Com_JsonGetString(Com_JsonMember(item, "name"), nullptr);
-    if (!Pack_JsonOnly(item, keys) || !name || !motech_pack_name_valid(name) || name[0] == '_' || name[0] == '-' ||
-        !Com_JsonIsInteger(parent) || joint_of(spec, Com_JsonMember(item, "name")) >= 0)
+    const bool named = Pack_JsonOnly(item, keys) && name && motech_pack_name_valid(name);
+    if (!named || name[0] == '_' || name[0] == '-')
+        return false;
+    if (!Com_JsonIsInteger(parent) || joint_of(spec, Com_JsonMember(item, "name")) >= 0)
         return false;
     const long long above = Com_JsonGetInteger(parent);
     if (above < -1 || above >= (long long)spec->joint_count)
@@ -278,9 +282,10 @@ static bool tags(const Reader *reader, const Com_Json *list, Pack_WeaponSpec *sp
         const Com_Json *item = Com_JsonAt(list, i);
         const int tag = word(TAGS, Com_JsonMember(item, "tag"));
         const int on = joint_of(spec, Com_JsonMember(item, "joint"));
-        if (!Pack_JsonOnly(item, keys) || tag < 0 || held[tag] || on < 0 ||
-            !row(Com_JsonMember(item, "position"), 3, -PLACE_MOST, PLACE_MOST, spec->tags[tag].position) ||
-            !turn(Com_JsonMember(item, "rotation"), spec->tags[tag].rotation))
+        const bool known = Pack_JsonOnly(item, keys) && tag >= 0 && on >= 0;
+        const bool placed = known && !held[tag] &&
+                            row(Com_JsonMember(item, "position"), 3, -PLACE_MOST, PLACE_MOST, spec->tags[tag].position);
+        if (!placed || !turn(Com_JsonMember(item, "rotation"), spec->tags[tag].rotation))
             return wrong(reader, "rig_1p.tags[%zu] is malformed, stands twice or names no joint", i);
         held[tag] = true;
         spec->tags[tag].joint = (uint32_t)on;
@@ -387,8 +392,9 @@ static bool light(const Reader *reader, const Com_Json *object, const char *key,
         return true;
     const Com_Json *value = Com_JsonMember(object, key);
     const Number rows[] = {{"intensity", 0, 6, &out->intensity}, {"radius", 0.1, 32, &out->radius}, {"seconds", 0.01, 10, &out->seconds}};
-    if (!members(reader, value, key, timed ? timed_keys : carried_keys, timed ? 4 : 3) ||
-        !numbers(reader, value, key, rows, timed ? 3 : 2))
+    const char *const *keys = timed ? timed_keys : carried_keys;
+    const size_t count = timed ? 4 : 3; /* the numbers and the colour */
+    if (!members(reader, value, key, keys, count) || !numbers(reader, value, key, rows, count - 1))
         return false;
     return row(Com_JsonMember(value, "color"), 3, 0, 1, out->color) || wrong(reader, "%s.color is no colour", key);
 }
@@ -424,10 +430,12 @@ static bool read_projectile(const Reader *reader, const Com_Json *value, Pack_Pr
     const Number rows[] = {{"scale", 0.001, 1000, &out->scale}, {"speed", 0.1, 1000, &out->speed}, {"gravity", 0, 100, &out->gravity},
                            {"life", 0.05, 60, &out->life}, {"radius", 0, 5, &out->radius}, {"turn_rate", 0, 1440, &out->turn_rate}};
     const Whole bounces = {"bounces", 0, 32, &out->bounces};
-    return members(reader, value, "projectile", keys, 8) && file(reader, value, "model", MOTECH_ASSET_MODEL, out->model) &&
-           numbers(reader, value, "projectile", rows, sizeof rows / sizeof *rows) &&
-           wholes(reader, value, "projectile", &bounces, 1) && line(reader, value, "trail", &out->trail) &&
-           light(reader, value, "light", false, &out->light);
+    const bool flies = members(reader, value, "projectile", keys, 8) &&
+                       file(reader, value, "model", MOTECH_ASSET_MODEL, out->model) &&
+                       numbers(reader, value, "projectile", rows, sizeof rows / sizeof *rows);
+    if (!flies || !wholes(reader, value, "projectile", &bounces, 1))
+        return false;
+    return line(reader, value, "trail", &out->trail) && light(reader, value, "light", false, &out->light);
 }
 
 /**
@@ -495,14 +503,19 @@ static bool read_mode(const Reader *reader, const Com_Json *item, Pack_AmmoClass
     const Whole counts[] = {{"pellets", 1, 64, &out->pellets}, {"cost", 0, ROUNDS_MOST, &out->cost}};
     const Number kicks[] = {{"pitch", 0, 45, &out->recoil_pitch}, {"yaw", 0, 45, &out->recoil_yaw}, {"kick", 0, 1, &out->recoil_kick}};
     const Com_Json *recoil = Com_JsonMember(item, "recoil");
-    if (!numbers(reader, item, KINDS[kind], rows, sizeof rows / sizeof *rows) || !wholes(reader, item, KINDS[kind], counts, 2) ||
-        !members(reader, recoil, "recoil", recoil_keys, 3) || !numbers(reader, recoil, "recoil", kicks, 3) ||
-        !splash(reader, item, out))
+    if (!numbers(reader, item, KINDS[kind], rows, sizeof rows / sizeof *rows) || !wholes(reader, item, KINDS[kind], counts, 2))
+        return false;
+    if (!members(reader, recoil, "recoil", recoil_keys, 3) || !numbers(reader, recoil, "recoil", kicks, 3))
+        return false;
+    if (!splash(reader, item, out))
         return false;
     if (Com_JsonContains(item, "projectile") && !read_projectile(reader, Com_JsonMember(item, "projectile"), &out->projectile))
         return false;
-    return line(reader, item, "beam", &out->beam) && effect(reader, item, "muzzle_fx", &out->muzzle_fx) &&
-           effect(reader, item, "impact_fx", &out->impact_fx) && light(reader, item, "muzzle_light", true, &out->muzzle_light) &&
+    if (!line(reader, item, "beam", &out->beam))
+        return false;
+    if (!effect(reader, item, "muzzle_fx", &out->muzzle_fx) || !effect(reader, item, "impact_fx", &out->impact_fx))
+        return false;
+    return light(reader, item, "muzzle_light", true, &out->muzzle_light) &&
            light(reader, item, "impact_light", true, &out->impact_light) && mode_fits(reader, out, store);
 }
 
@@ -528,9 +541,11 @@ static bool read_ammo(const Reader *reader, const Com_Json *value, Pack_WeaponAm
         return false;
     if ((out->store == PACK_AMMO_OWN) != (out->capacity > 0))
         return wrong(reader, "ammo.capacity is over 0 for an own store alone");
-    if (out->store == PACK_AMMO_OWN && (out->start > out->capacity || out->magazine > out->capacity))
+    const bool over = out->start > out->capacity || out->magazine > out->capacity;
+    if (out->store == PACK_AMMO_OWN && over)
         return wrong(reader, "ammo.start or ammo.magazine is over the capacity");
-    if (out->store == PACK_AMMO_NONE && (out->start > 0 || out->pickup > 0 || out->magazine > 0))
+    const bool fed = out->start > 0 || out->pickup > 0 || out->magazine > 0;
+    if (out->store == PACK_AMMO_NONE && fed)
         return wrong(reader, "ammo has rounds and no store");
     return (out->magazine > 0) == (out->reload_seconds > 0.0f) || wrong(reader, "ammo.magazine and ammo.reload_seconds do not fit");
 }
@@ -564,11 +579,12 @@ static bool read_modes(const Reader *reader, const Com_Json *list, Pack_WeaponSp
  * @return True when every one is there.
  */
 static bool read_files(const Reader *reader, const Com_Json *doc, Pack_WeaponSpec *spec) {
-    return file(reader, doc, "model_1p", MOTECH_ASSET_MODEL, spec->model_1p) &&
-           file(reader, doc, "model_3p", MOTECH_ASSET_MODEL, spec->model_3p) &&
-           file_or(reader, doc, "menu_model", MOTECH_ASSET_MODEL, spec->model_3p, spec->menu_model) &&
-           file(reader, doc, "icon", MOTECH_ASSET_IMAGE, spec->icon) &&
-           file_or(reader, doc, "alt_icon", MOTECH_ASSET_IMAGE, spec->icon, spec->alt_icon) &&
+    const bool modelled = file(reader, doc, "model_1p", MOTECH_ASSET_MODEL, spec->model_1p) &&
+                          file(reader, doc, "model_3p", MOTECH_ASSET_MODEL, spec->model_3p) &&
+                          file_or(reader, doc, "menu_model", MOTECH_ASSET_MODEL, spec->model_3p, spec->menu_model);
+    if (!modelled || !file(reader, doc, "icon", MOTECH_ASSET_IMAGE, spec->icon))
+        return false;
+    return file_or(reader, doc, "alt_icon", MOTECH_ASSET_IMAGE, spec->icon, spec->alt_icon) &&
            file_or(reader, doc, "ammo_icon", MOTECH_ASSET_IMAGE, spec->icon, spec->ammo_icon) &&
            file_or(reader, doc, "crosshair", MOTECH_ASSET_IMAGE, "", spec->crosshair);
 }
@@ -593,9 +609,11 @@ static bool read_placement(const Reader *reader, const Com_Json *doc, Pack_Weapo
                              {"weight", 0, 100, &spec->bot.weight}, {"lead", 0, 1, &spec->bot.lead}};
     if (!row(Com_JsonMember(doc, "muzzle_3p"), 3, -PLACE_MOST, PLACE_MOST, spec->muzzle_3p))
         return wrong(reader, "muzzle_3p is no place");
-    if (!members(reader, pickup, "pickup_pose", pose_keys, 3) || !pose(reader, pickup, "pickup_pose", &spec->pickup) ||
-        !members(reader, preview, "menu_preview", preview_keys, 5) || !numbers(reader, preview, "menu_preview", turning, 5) ||
-        !members(reader, bot, "bot", bot_keys, 4) || !numbers(reader, bot, "bot", tuning, 4))
+    if (!members(reader, pickup, "pickup_pose", pose_keys, 3) || !pose(reader, pickup, "pickup_pose", &spec->pickup))
+        return false;
+    if (!members(reader, preview, "menu_preview", preview_keys, 5) || !numbers(reader, preview, "menu_preview", turning, 5))
+        return false;
+    if (!members(reader, bot, "bot", bot_keys, 4) || !numbers(reader, bot, "bot", tuning, 4))
         return false;
     return spec->bot.range_max > spec->bot.range_min || wrong(reader, "bot.range_max is not over bot.range_min");
 }
@@ -623,11 +641,11 @@ static int read_document(const Reader *reader, const Com_Json *doc, const char *
     const int status = read_rig(reader, Com_JsonMember(doc, "rig_1p"), spec);
     if (status != MOTECH_OK)
         return status;
-    return read_files(reader, doc, spec) && read_clips(reader, Com_JsonMember(doc, "clips_1p"), spec) &&
-                   read_placement(reader, doc, spec) && read_ammo(reader, Com_JsonMember(doc, "ammo"), &spec->ammo) &&
-                   read_modes(reader, Com_JsonMember(doc, "modes"), spec)
-               ? MOTECH_OK
-               : MOTECH_ERR_FORMAT;
+    const bool shown = read_files(reader, doc, spec) && read_clips(reader, Com_JsonMember(doc, "clips_1p"), spec) &&
+                       read_placement(reader, doc, spec);
+    const bool good = shown && read_ammo(reader, Com_JsonMember(doc, "ammo"), &spec->ammo) &&
+                      read_modes(reader, Com_JsonMember(doc, "modes"), spec);
+    return good ? MOTECH_OK : MOTECH_ERR_FORMAT;
 }
 
 /**
@@ -647,7 +665,8 @@ int Pack_WeaponParse(const void *json, size_t size, const char *id, Pack_WeaponH
     if (!out)
         return MOTECH_ERR_INVALID;
     *out = (Pack_WeaponSpec){};
-    if (!json || !id || !has || !why || capacity == 0)
+    const bool asked = json && id && has;
+    if (!asked || !why || capacity == 0)
         return MOTECH_ERR_INVALID;
     why[0] = '\0';
     const Reader reader = {.has = has, .user = user, .why = why, .capacity = capacity};

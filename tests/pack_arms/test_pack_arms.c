@@ -28,6 +28,7 @@
 #include "motech/fs.h"
 #include "motech/status.h"
 #include "pack_weapon_fixture.h"
+#include "qcommon/com_format.h"
 #include "renderer/r_lights.h"
 #include "tests/test_check.h"
 
@@ -184,7 +185,9 @@ void Graphu64_UnpackFixedMatrix(float *matrix, void *record) { memcpy(matrix, re
 uint32_t S_PackCue(const char *pack, S_CueOwner kind, const char *owner, const char *cue) {
     Test_Check(strcmp(pack, "zest") == 0 && kind == S_OWNER_WEAPON && owner[0] != '\0', "a cue of the weapon");
     const size_t used = strlen(s_cues);
-    (void)snprintf(s_cues + used, sizeof s_cues - used, "%s ", cue);
+    if (!Com_Format(s_cues + used, sizeof s_cues - used, "%s ", cue)) {
+        s_cues[used] = '\0'; /* the list is full */
+    }
     return 1;
 }
 uint32_t G_SoundAt(uint32_t cue, CVector3 place, intptr_t owner) {
@@ -288,15 +291,15 @@ static void fill_pack(void) {
         char why[256];
         Pack_Weapon *weapon = &s_weapons[i];
         Test_Check(Pack_WeaponParse(FX_ARMS, strlen(FX_ARMS), "zapper", named, NULL, &weapon->spec, why, sizeof why) == MOTECH_OK, why);
-        (void)snprintf(weapon->id, sizeof weapon->id, "%s", ids[i]);
-        (void)snprintf(weapon->pack, sizeof weapon->pack, "zest");
-        (void)snprintf(weapon->name, sizeof weapon->name, "zest:%s", ids[i]);
-        (void)snprintf(weapon->title, sizeof weapon->title, "%s", ids[i]);
+        Com_Text(weapon->id, sizeof weapon->id, "%s", ids[i]);
+        Com_Text(weapon->pack, sizeof weapon->pack, "zest");
+        Com_Text(weapon->name, sizeof weapon->name, "zest:%s", ids[i]);
+        Com_Text(weapon->title, sizeof weapon->title, "%s", ids[i]);
     }
     s_weapons[1].spec.slot = PACK_SLOT_POWER;
     s_weapons[1].spec.ammo = (Pack_WeaponAmmo){.store = PACK_AMMO_ENERGY, .start = 10, .pickup = 2};
     s_weapons[2].spec.slot = PACK_SLOT_HEAVY;
-    (void)snprintf(s_weapons[2].spec.model_3p, sizeof s_weapons[2].spec.model_3p, "models/zest/gone.glb");
+    Com_Text(s_weapons[2].spec.model_3p, sizeof s_weapons[2].spec.model_3p, "models/zest/gone.glb");
     static const MoTechFs fs = {.kind = kind_of, .read = read_file};
     s_vfs = motech_vfs_create();
     motech_vfs_set_fs(s_vfs, &fs);
@@ -410,8 +413,17 @@ static void throws_and_bursts(void) {
     PackArms_DrawWorld(NULL);
     PackArms_DrawLines();
     Test_Check(s_blows == 0 && s_queued >= 1 && s_lines >= 1 && strstr(s_cues, "flight"), "the shot is in the air and leaves a trail");
+    ticks(player, 15, 0);
+    Test_Check(s_blows == 0 && strstr(s_cues, "impact") && !strstr(s_cues, "explode"), "it bounces off the wall and flies on");
     ticks(player, 100, 0);
-    Test_Check(s_blows >= 1 && s_blow_flags == 0x200 && s_damage > 0.0f && s_damage < 50.0f, "it bursts and the splash reaches the foe");
+    Test_Check(s_blows == 0 && strstr(s_cues, "explode"), "and bursts at the end of its life, far from the foe");
+    s_cues[0] = '\0';
+    const uint32_t bounces = s_weapons[0].spec.modes[1].projectile.bounces;
+    s_weapons[0].spec.modes[1].projectile.bounces = 0;
+    ticks(player, 1, HELD_FIRE);
+    ticks(player, 30, 0);
+    s_weapons[0].spec.modes[1].projectile.bounces = bounces;
+    Test_Check(s_blows >= 1 && s_blow_flags == 0x200 && s_damage > 0.0f && s_damage < 50.0f, "without a bounce it bursts at the wall and the splash reaches the foe");
     Test_Check(strstr(s_cues, "explode") != NULL, "which is heard");
     s_queued = 0;
     ticks(player, 30, 0);

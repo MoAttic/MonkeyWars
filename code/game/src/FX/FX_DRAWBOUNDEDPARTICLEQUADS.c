@@ -265,7 +265,7 @@ void Fx_DrawLine(CVector3 from, CVector3 to, f32 width, const f32 color[3], f32 
     static const u16 indices[6] = {0, 1, 2, 2, 3, 0};
     /* The middle row of the puff mask runs across the line, so it fades to both edges and to no end. */
     const f32 full = (f32)(R_SMOKE_MASK_SIZE * FX_UV_ONE), middle = 0.5f * full;
-    const f32 way[3] = {to.x - from.x, to.y - from.y, to.z - from.z};
+    const f32 first[3] = {from.x, from.y, from.z}, way[3] = {to.x - from.x, to.y - from.y, to.z - from.z};
     const f32 length = sqrtf(way[0] * way[0] + way[1] * way[1] + way[2] * way[2]);
     f32 right[3], up[3], side[3];
 
@@ -289,10 +289,9 @@ void Fx_DrawLine(CVector3 from, CVector3 to, f32 width, const f32 color[3], f32 
         f32 ends[2][3], origin[3], corners[4][3];
         FxRecord records[4];
         for (s32 k = 0; k < 3; k++) {
-            const f32 start = k == 0 ? from.x : k == 1 ? from.y : from.z;
             const f32 half = side[k] / across * 0.5f * width;
-            ends[0][k] = start + way[k] * (f32)piece / (f32)wanted;
-            ends[1][k] = start + way[k] * (f32)(piece + 1) / (f32)wanted;
+            ends[0][k] = first[k] + way[k] * (f32)piece / (f32)wanted;
+            ends[1][k] = first[k] + way[k] * (f32)(piece + 1) / (f32)wanted;
             origin[k] = 0.5f * (ends[0][k] + ends[1][k]);
             corners[0][k] = ends[0][k] - half;
             corners[1][k] = ends[0][k] + half;

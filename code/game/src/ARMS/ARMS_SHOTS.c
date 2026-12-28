@@ -265,7 +265,8 @@ static MoTechVec3 lead_way(const SharedPlayer *player, const Arm *arm, const Pac
  * @return False for one player and for two of one team.
  */
 static bool foes(const SharedPlayer *one, const SharedPlayer *other) {
-    return one != other && other->health > 0 && (g_gameSettings.counters.teams == 0 || one->record->rank != other->record->rank);
+    const bool opposed = g_gameSettings.counters.teams == 0 || one->record->rank != other->record->rank;
+    return opposed && one != other && other->health > 0;
 }
 
 /**
@@ -444,7 +445,9 @@ static void step_shot(Shot *shot) {
         const CVector3 at = g_collisionCurrentActor->point, normal = g_collisionCurrentActor->normal;
         if (victim != NULL)
             strike(victim, shot->owner, mode, at, mode->damage * shot->power);
-        if (victim != NULL || !Arms_Bounce(&shot->flight, Arms_Metres(at), motech_vec3_normalize(motech_vec3(normal.x, normal.y, normal.z)))) {
+        const bool bounced = victim == NULL &&
+                             Arms_Bounce(&shot->flight, Arms_Metres(at), motech_vec3_normalize(motech_vec3(normal.x, normal.y, normal.z)));
+        if (!bounced) {
             burst(shot->owner, shot->arm, shot->mode, at, shot->power);
             shot->live = false;
             return;
@@ -535,9 +538,11 @@ void PackArms_DrawWorld(const GameplayCamera *view) {
     (void)view;
     for (size_t i = 0; i < SHOTS; ++i) {
         Shot *shot = &s_shots[i];
-        const uint32_t key = shot->live ? Arms_Model(shot->arm, shot->mode == 0 ? ARMS_PART_SHOT : ARMS_PART_SHOT_ALT) : 0;
-        if (key == 0 || !shot->placed)
-            continue; /* thrown after the step of this frame, so it has no place yet */
+        if (!shot->live || !shot->placed)
+            continue; /* one thrown after the step of this frame has no place yet */
+        const uint32_t key = Arms_Model(shot->arm, shot->mode == 0 ? ARMS_PART_SHOT : ARMS_PART_SHOT_ALT);
+        if (key == 0)
+            continue;
         Geometry_PoseOwner(shot);
         Geometry_QueueKey(key, shot->record, 0, &shot->light, NULL, 0, false, 0, 0);
     }

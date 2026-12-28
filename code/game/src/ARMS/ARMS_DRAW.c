@@ -41,13 +41,14 @@ static Pack_ViewClipId clip_of(const ArmsSeat *seat, const Arm *arm) {
     const bool fires = seat->clip == PACK_VIEW_FIRE || seat->clip == PACK_VIEW_ALT_FIRE;
     if (fires && seat->clock < Pack_WeaponClipSeconds(spec, seat->clip))
         return seat->clip;
+    const s32 mode = player->weapon.behavior.fireMode == 2 ? 2 : 1;
     if (seat->hands.phase == ARMS_WINDING) {
-        const bool spins = spec->modes[player->weapon.behavior.fireMode == 2 ? 1 : 0].trigger == PACK_TRIGGER_SPIN;
+        const bool spins = spec->modes[mode - 1].trigger == PACK_TRIGGER_SPIN;
         const Pack_ViewClipId winds = spins ? PACK_VIEW_SPIN_UP : PACK_VIEW_CHARGE;
         if (spec->clips[winds].frames != 0)
             return winds;
     }
-    return arm->operations.armed(player, &arm->record, player->weapon.behavior.fireMode == 2 ? 2 : 1) ? PACK_VIEW_IDLE : PACK_VIEW_EMPTY;
+    return arm->operations.armed(player, &arm->record, mode) ? PACK_VIEW_IDLE : PACK_VIEW_EMPTY;
 }
 
 /**

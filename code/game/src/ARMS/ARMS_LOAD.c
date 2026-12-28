@@ -4,7 +4,6 @@
  * that does not load is hidden with its reason, and nobody gets it.
  */
 #include <math.h>
-#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -18,6 +17,7 @@
 #include "pack_arms.h"
 #include "audio/s_events.h"
 #include "motech/status.h"
+#include "qcommon/com_format.h"
 
 extern uintptr_t g_packWeaponStates[];
 
@@ -147,7 +147,7 @@ uint32_t Arms_Model(Arm *arm, ArmsPart part) {
             fault = "is refused by the renderer";
     }
     if (fault != NULL) {
-        (void)snprintf(why, sizeof why, "%s: %s", path, fault);
+        Com_Text(why, sizeof why, "%s: %s", path, fault);
         Pack_ModelFree(&model);
         Pack_ArsenalHide(arm->number, why);
         return 0;
@@ -341,8 +341,8 @@ bool PackArms_Give(SharedPlayer *player, s32 number, s32 place) {
     if (place < 0 || place >= WEAPON_PLACES)
         G_Fatal("Arms: the wheel has no place %d", (int)place);
     WeaponHeld *held = &player->packs[place];
-    const bool in_hand = held->record != NULL && (held->number == player->selectedWeapon || held->number == player->requestedWeapon);
-    if (in_hand && held->number != number)
+    const bool in_use = held->number == player->selectedWeapon || held->number == player->requestedWeapon;
+    if (held->record != NULL && in_use && held->number != number)
         return false;
     Arm *arm = Arms_Of((int)number);
     if (arm == NULL)

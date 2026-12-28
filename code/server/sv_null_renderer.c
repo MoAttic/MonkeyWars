@@ -777,6 +777,23 @@ void R_LightsSetCamera(const float position[3], const float forward[3]) {
 }
 
 /**
+ * Takes a light of the frame.
+ *
+ * @param x Not read.
+ * @param y Not read.
+ * @param z Not read.
+ * @param radius Not read.
+ * @param r Not read.
+ * @param g Not read.
+ * @param b Not read.
+ * @param intensity Not read.
+ * @param flags Not read.
+ */
+void R_LightsAdd(float x, float y, float z, float radius, float r, float g, float b, float intensity,
+                 unsigned flags) {
+}
+
+/**
  * Takes a light of the world.
  *
  * @param source Not read.

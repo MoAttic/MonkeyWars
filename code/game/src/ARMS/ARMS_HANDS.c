@@ -103,7 +103,8 @@ ArmsSeat *Arms_SeatOf(SharedPlayer *player, Arm **arm) {
  */
 static bool pulls(SharedPlayer *player) {
     const bool monkey = player->record->fragTagEnabled == 1 && g_gameSettings.counters.m_bFragTagOn != 0;
-    if (monkey || player->jumpCooldown > 0.0f || player->locked != 0 || player->health <= 0 || !G_GameModeMayAttack(player))
+    const bool idle = player->jumpCooldown > 0.0f || player->locked != 0 || player->health <= 0;
+    if (monkey || idle || !G_GameModeMayAttack(player))
         return false;
     if (player->computerControlled == 0)
         return ((u32)player->inputFlags & (u32)TRIGGER) != 0;
@@ -193,7 +194,8 @@ static void spend(SharedPlayer *player, const Arm *arm, WeaponHeld *held, s32 be
     else
         player->ammo[arm->shared[0].store] = (s16)answer->rounds;
     const s32 place = Weapon_PlaceOf(player, arm->number);
-    if (answer->rounds <= 0 && (place == KEY_POWER || place == KEY_POWER_SECOND))
+    const bool power = place == KEY_POWER || place == KEY_POWER_SECOND;
+    if (answer->rounds <= 0 && power)
         Weapon_Drop(player, arm->number); /* a power weapon goes with its last round, as those of the cartridge */
 }
 
@@ -231,7 +233,8 @@ void PackArms_Tick(struct LevelActor *actor, struct Dest *fireState) {
         g_playerCountedShots[player->playerIndex]++;
     }
     const bool dry = !arm->operations.armed(player, &arm->record, 1) && !arm->operations.armed(player, &arm->record, 2);
-    if (dry && seat->hands.wait <= 0.0f && (input.held || input.repeat))
+    const bool wants = input.held || input.repeat;
+    if (dry && wants && seat->hands.wait <= 0.0f)
         player->requestedWeapon = (s16)Weaponai_FindNextUsableWeapon(player);
 }
 
@@ -326,8 +329,10 @@ s32 PackArms_BotChoice(AiController *brain, u32 others) {
         if (held->record == NULL || held->owned == 0)
             continue;
         const WeaponOperations *use = held->record->operations;
-        const bool reaches = range < 0.0f || (range >= use->rangeMin && range <= use->rangeMax);
-        if (reaches && (use->armed(player, held->record, 1) || use->armed(player, held->record, 2)))
+        const bool within = range >= use->rangeMin && range <= use->rangeMax;
+        const bool reaches = range < 0.0f || within;
+        const bool armed = use->armed(player, held->record, 1) || use->armed(player, held->record, 2);
+        if (reaches && armed)
             weights[i] = use->weight;
         total += weights[i];
     }
@@ -405,8 +410,8 @@ s32 PackArms_Lying(const void *pickup) {
  * @return True when key 3 or 7 is free and the player holds none like it.
  */
 bool PackArms_MayTake(const SharedPlayer *player, s32 number) {
-    return Weapon_PlaceOf(player, number) < 0 &&
-           (Weapon_InPlace(player, KEY_POWER) < 0 || Weapon_InPlace(player, KEY_POWER_SECOND) < 0);
+    const bool room = Weapon_InPlace(player, KEY_POWER) < 0 || Weapon_InPlace(player, KEY_POWER_SECOND) < 0;
+    return room && Weapon_PlaceOf(player, number) < 0;
 }
 
 /**

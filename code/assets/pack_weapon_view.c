@@ -5,11 +5,11 @@
 #include "assets/pack_weapon_view.h"
 
 #include <math.h>
-#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 #include "motech/status.h"
+#include "qcommon/com_format.h"
 
 enum { KEY_FLOATS = 7, KEY_BYTES = KEY_FLOATS * 4, HEADER_BYTES = 16 };
 static constexpr float UNIT_SLACK = 0.001f;
@@ -42,7 +42,7 @@ static int copy_keys(const Pack_WeaponSpec *spec, const uint8_t *bytes, size_t s
         if (rows == 0)
             continue;
         if (clip->offset > size || rows > (size - clip->offset) / KEY_BYTES) {
-            (void)snprintf(why, capacity, "%s: a clip has keys past the file", spec->tracks);
+            Com_Text(why, capacity, "%s: a clip has keys past the file", spec->tracks);
             return MOTECH_ERR_FORMAT;
         }
         out->keys[c] = next;
@@ -51,7 +51,7 @@ static int copy_keys(const Pack_WeaponSpec *spec, const uint8_t *bytes, size_t s
             memcpy(key, bytes + clip->offset + k * KEY_BYTES, KEY_BYTES);
             const float length = sqrtf(key[3] * key[3] + key[4] * key[4] + key[5] * key[5] + key[6] * key[6]);
             if (!isfinite(key[0] + key[1] + key[2]) || !(fabsf(length - 1.0f) <= UNIT_SLACK)) {
-                (void)snprintf(why, capacity, "%s: a key has no place or a turn off unit length", spec->tracks);
+                Com_Text(why, capacity, "%s: a key has no place or a turn off unit length", spec->tracks);
                 return MOTECH_ERR_FORMAT;
             }
         }
@@ -75,7 +75,7 @@ int Pack_WeaponTracksLoad(const MoTechVfs *vfs, const Pack_WeaponSpec *spec, Pac
     uint32_t clips = 0;
     int status = motech_vfs_read(vfs, spec->tracks, &bytes, &size);
     if (status != MOTECH_OK) {
-        (void)snprintf(why, capacity, "%s: cannot be read (%s)", spec->tracks, motech_status_name(status));
+        Com_Text(why, capacity, "%s: cannot be read (%s)", spec->tracks, motech_status_name(status));
         return status;
     }
     for (size_t c = 0; c < PACK_VIEW_CLIPS; ++c) {
@@ -83,9 +83,9 @@ int Pack_WeaponTracksLoad(const MoTechVfs *vfs, const Pack_WeaponSpec *spec, Pac
         clips += spec->clips[c].frames != 0;
     }
     const uint8_t *file = bytes;
-    if (size < HEADER_BYTES || memcmp(file, "MTCL", 4) != 0 || word(file + 4) != 1 || word(file + 8) != spec->joint_count ||
-        word(file + 12) != clips) {
-        (void)snprintf(why, capacity, "%s: no MTCL version 1 file of these joints and clips", spec->tracks);
+    const bool tracks = size >= HEADER_BYTES && memcmp(file, "MTCL", 4) == 0 && word(file + 4) == 1;
+    if (!tracks || word(file + 8) != spec->joint_count || word(file + 12) != clips) {
+        Com_Text(why, capacity, "%s: no MTCL version 1 file of these joints and clips", spec->tracks);
         status = MOTECH_ERR_FORMAT;
     } else {
         out->storage = malloc(rows * KEY_BYTES);

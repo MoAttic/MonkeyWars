@@ -23,8 +23,11 @@ enum { PACK_WEAPON_FIRST = 64, PACK_WEAPON_LAST = INT16_MAX };
 typedef enum Pack_WeaponPicture { PACK_PICTURE_ICON, PACK_PICTURE_ALT_ICON, PACK_PICTURE_AMMO, PACK_PICTURE_CROSSHAIR, PACK_PICTURE_COUNT } Pack_WeaponPicture;
 
 /* A picture has a number too, beside the numbers of the game's own sprites: PACK_PICTURE_FIRST, then PACK_PICTURE_COUNT for
- * each weapon of the row. */
-enum { PACK_PICTURE_FIRST = 0x100000 };
+ * each weapon of the row, up to PACK_PICTURE_LAST. */
+enum {
+    PACK_PICTURE_FIRST = 0x100000,
+    PACK_PICTURE_LAST = PACK_PICTURE_FIRST + (PACK_WEAPON_LAST - PACK_WEAPON_FIRST + 1) * PACK_PICTURE_COUNT - 1
+};
 
 /**
  * Counts the weapons of the row, hidden ones among them.

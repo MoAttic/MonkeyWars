@@ -60,8 +60,9 @@ static void ammo_restart(SharedPlayer *player, int slot, s32 *changed, s32 *scri
  */
 static void ammo_draw(const SharedPlayer *player, int slot, const HudCounterView *view, const HudAmmoMetrics *metrics) {
     const WeaponOperations *const operations = Weapon_Operations(player, player->selectedWeapon);
-    if (!player->hudMovers[slot].active || !player->hudMovers[slot].state ||
-        (operations == NULL && player->selectedWeapon >= AMMO_WEAPON_END)) {
+    const bool shows = player->hudMovers[slot].active && player->hudMovers[slot].state;
+    const bool unknown = operations == NULL && player->selectedWeapon >= AMMO_WEAPON_END;
+    if (!shows || unknown) {
         return;
     }
     /* The counter a pack weapon draws on wears the picture of its rounds. */

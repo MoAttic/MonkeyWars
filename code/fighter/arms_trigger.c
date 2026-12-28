@@ -58,7 +58,8 @@ static uint32_t wind(ArmsHands *hands, const Pack_WeaponMode *mode, float second
  */
 static bool pull(ArmsHands *hands, const Pack_WeaponMode *mode, const ArmsInput *input, ArmsAnswer *answer) {
     const bool ready = hands->wait <= 0.0f;
-    const bool pressed = input->held && (!hands->held || input->repeat);
+    const bool fresh = !hands->held || input->repeat;
+    const bool pressed = input->held && fresh;
     switch (mode->trigger) {
     case PACK_TRIGGER_SINGLE:
         return pressed && ready;
@@ -114,7 +115,8 @@ ArmsAnswer Arms_Step(ArmsHands *hands, const Pack_WeaponAmmo *ammo, const Pack_W
         return answer;
     }
     const bool stocked = Arms_Armed(ammo, mode, input->rounds);
-    if (!stocked || (ammo->magazine > 0 && input->loaded < cost)) {
+    const bool unloaded = ammo->magazine > 0 && input->loaded < cost;
+    if (!stocked || unloaded) {
         hands->wound = 0.0f;
         if (hands->phase == ARMS_WINDING)
             begin(hands, ARMS_READY);
@@ -182,8 +184,10 @@ static MoTechVec3 steer(MoTechVec3 velocity, MoTechVec3 toward, float most) {
     const float speed = motech_vec3_length(velocity);
     const MoTechVec3 now = motech_vec3_normalize(velocity), want = motech_vec3_normalize(toward);
     const float angle = acosf(fmaxf(-1.0f, fminf(1.0f, motech_vec3_dot(now, want))));
-    if (speed <= 0.0f || motech_vec3_length(want) <= 0.0f || angle <= most)
-        return angle <= most && motech_vec3_length(want) > 0.0f ? motech_vec3_scale(want, speed) : velocity;
+    if (speed <= 0.0f || motech_vec3_length(want) <= 0.0f)
+        return velocity;
+    if (angle <= most)
+        return motech_vec3_scale(want, speed);
     MoTechVec3 side = motech_vec3_sub(want, motech_vec3_scale(now, motech_vec3_dot(now, want)));
     if (motech_vec3_length(side) < 1e-4f) /* right behind it: any side is as good */
         side = motech_vec3_cross(now, fabsf(now.y) < 0.9f ? motech_vec3(0.0f, 1.0f, 0.0f) : motech_vec3(1.0f, 0.0f, 0.0f));

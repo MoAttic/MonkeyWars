@@ -212,7 +212,9 @@ void OnScreen_DrawFlashCorner(s32 index, const HudCorner *corner, u32 tint) {
 s32 OnScreen_DrawSpriteResource(s32 resourceId, s32 index, f32 x, f32 y, f32 scaleX, f32 scaleY, s32 scaled, u32 rgba) {
     void *resourceHandle;
     if (resourceId >= PACK_PICTURE_FIRST) {
-        return PackPicture_Draw(resourceId, x, y, scaled ? scaleX : 1.0f, scaled ? scaleY : 1.0f, rgba);
+        const f32 across = scaled ? scaleX : 1.0f;
+        const f32 down = scaled ? scaleY : 1.0f;
+        return PackPicture_Draw(resourceId, x, y, across, down, rgba);
     }
     if (g_screenImageResourcesEnabled == 0) {
         return 0;

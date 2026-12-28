@@ -9,6 +9,7 @@
 
 #include "assets/pack_arsenal.h"
 #include "assets/pack_cast.h"
+#include "qcommon/com_format.h"
 
 /**
  * Writes the picture key of a portrait number.
@@ -29,7 +30,7 @@ static inline void UI_PortraitKey(int portrait, char out[16]) {
  * @param out Receives "0035" for 35 and "arms/<number>" for a pack weapon.
  */
 static inline void UI_BadgeKey(int badge, char out[16]) {
-    (void)snprintf(out, 16, badge >= PACK_PICTURE_FIRST ? "arms/%d" : "%04d", badge);
+    Com_Text(out, 16, badge >= PACK_PICTURE_FIRST ? "arms/%d" : "%04d", badge);
 }
 
 #endif

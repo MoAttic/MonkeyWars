@@ -67,7 +67,7 @@ int ConsoleFrame_Rack(MwuiNode *out, int count, bool lower, const int *badge, in
     for (int slot = 0; slot < RACK_SLOTS; slot++) {
         const bool item = slot < badges && slot < CONSOLE_FRAME_BADGES;
         const char *key = item ? record_key(badge[slot]) : nullptr;
-        if (item && badge[slot] >= PACK_PICTURE_FIRST) {
+        if (item && badge[slot] >= PACK_PICTURE_FIRST && badge[slot] <= PACK_PICTURE_LAST) {
             UI_BadgeKey(badge[slot], s_arms_keys[lower][slot]);
             key = s_arms_keys[lower][slot];
         }

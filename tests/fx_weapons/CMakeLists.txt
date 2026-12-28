@@ -1,9 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Bounds and behaviour of the effect world (code/game/src/FX) and the ammunition tables (code/game/src/WEAPONS).
 set(game "${PROJECT_SOURCE_DIR}/code/game/src")
-set_source_files_properties("${game}/FX/FX_UPDATEANIMATORSCRIPT.c" "${game}/WEAPONS/AMMO/AMMO.c"
-    PROPERTIES COMPILE_OPTIONS "-w;${RAGE_ORIGINAL_C_WARNING_FLAGS}")
-foreach(name fx_effects fx_animator ammo_tables)
+set_source_files_properties("${game}/WEAPONS/AMMO/AMMO.c" PROPERTIES COMPILE_OPTIONS "-w;${RAGE_ORIGINAL_C_WARNING_FLAGS}")
+foreach(name fx_effects ammo_tables)
     add_executable(test_${name} test_${name}.c)
     rw_warnings(test_${name})
     target_include_directories(test_${name} PRIVATE "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}/tests")
@@ -18,8 +17,6 @@ foreach(name fx_effects fx_animator ammo_tables)
     add_test(NAME ${name} COMMAND test_${name})
     set_tests_properties(${name} PROPERTIES LABELS unit TIMEOUT 10)
 endforeach()
-# The effect test runs the real game library. The other two run one real unit each.
+# The effect test runs the real game library. The ammunition test runs one real unit.
 target_link_libraries(test_fx_effects PRIVATE rw_engine)
-target_sources(test_fx_animator PRIVATE "${game}/FX/FX_UPDATEANIMATORSCRIPT.c")
-target_link_libraries(test_fx_animator PRIVATE motech_pack)
 target_sources(test_ammo_tables PRIVATE "${game}/WEAPONS/AMMO/AMMO.c")

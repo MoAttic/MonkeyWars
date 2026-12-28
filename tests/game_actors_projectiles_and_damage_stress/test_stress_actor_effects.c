@@ -34,8 +34,6 @@ extern void Barrel_ApplyClampedTurn(void *actor, void *state, f32 limit, f32 tur
 extern f32 Barrel_GetSignedAngleToPoint(void *actor, CVector3 point);
 extern u32 Weapon_UpdateShakeAxis(CShakeAxis *state);
 extern void Player_AddSlowMotion(void *player, f32 amount);
-extern void Fx_SetAnimatorScript(void *animator, f32 *script);
-extern void Fx_ApplyEffectContribution(EffectContribution *contribution);
 extern void Fx_UpdateNodeFractions(void *ribbon);
 extern void Fx_UpdateChildTransform(ItemMenuRenderNode *ribbon, RibbonSegment *segment);
 extern void Fx_AppendAttachedTransform(void *owner, void *ribbon, void *particle, void *matrix);
@@ -278,27 +276,7 @@ static void test_effect_inputs(void) {
     static RibbonWorld world;
     static ItemMenuRenderNode ribbon;
     static RibbonSegment segments[PLAYERS];
-    static f32 script[1];
     static int thing;
-    Animator animator;
-
-    memset(&animator, 0xA5, sizeof animator);
-    Fx_SetAnimatorScript(0, script);
-    Fx_SetAnimatorScript(&animator, script);
-    Test_Check(animator.mode == 0 && animator.loop == script && animator.script == script,
-               "a script is set");
-
-    EffectContribution add;
-    memset(&add, 0, sizeof add);
-    add.x = add.y = add.z = 7.0f;
-    Fx_ApplyEffectContribution(0);
-    Fx_ApplyEffectContribution(&add);
-    Test_Check(g_menuModelFillColor[0] == 0.0f && g_menuModelFillColor[2] == 0.0f,
-               "no weight, no colour");
-    add.weight = 1e-45f;
-    Fx_ApplyEffectContribution(&add);
-    Test_Check(g_menuModelFillColor[0] == 7.0f, "the smallest weight still colours");
-
     Fx_UpdateNodeFractions(0);
     memset(&ribbon, 0, sizeof ribbon);
     ribbon.vertices = &segments[0];

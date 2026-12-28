@@ -11,7 +11,6 @@
 #include "COMMON/SHARED_PARTICLEINSTANCE.H"
 #include "COMMON/WEAPON_MARKER_AND_PROFILE_VIEWS.H"
 #include "RENDER/ANIMATION_FRAME_AND_RIBBON_VIEWS.H"
-#include "RENDER/FX_APPLYEFFECTCONTRIBUTION.H"
 #include "RENDER/LINKED_BUILDCOLOREDRIBBONVERTICES.H"
 #include "RENDER/MATERIAL_COLOR_AND_FOG_VIEWS.H"
 #include "RENDER/RIBBON_SHAPES.H"
@@ -49,10 +48,8 @@ extern void Fx_DrawTexturedRibbon(RibbonWorld *pool, ItemMenuRenderNode *ribbon,
                                   GameplayCamera *camera);
 extern void *Fx_FindAttachedEffect(RibbonWorld *world, void *particle, s32 context);
 extern void Fx_ResolveEntryResource(void *unused, void *entry, void *actor);
-extern void Fx_UpdateAnimatorScript(Animator *animator);
 extern void Fx_UpdateAttachedEffects(RibbonWorld *world);
 extern void Fx_UpdateChildTransform(ItemMenuRenderNode *ribbon, RibbonSegment *child);
-extern void Fx_UpdateFillMode(void);
 extern void Fx_UpdateLinkedNodeTransforms(void *ribbon);
 extern void Fx_UpdateNodeFractions(void *ribbon);
 extern void Fx_UpdateRibbonMatrices(void *ribbon, void *camera);
@@ -75,84 +72,11 @@ static ItemMenuRenderNode *take_ribbon(void) {
     return ribbon;
 }
 
-static void test_fade_at_tick_rates(void) {
-    for (int r = 0; r < RATE_COUNT; ++r) {
-        f32 script[] = {4.0f, 10.0f, 1.0f, 0.0f};
-        Animator animator;
-        f32 last = 0.0f;
-        int updates = 0;
-
-        memset(&animator, 0, sizeof animator);
-        Fx_SetAnimatorScript(&animator, script);
-        g_frameElapsedTime = 1.0f / (f32)RATES[r];
-        Fx_UpdateAnimatorScript(&animator);
-        while (animator.script != 0 && updates <= RATES[r] + 1) {
-            Fx_UpdateAnimatorScript(&animator);
-            Test_Check(animator.value >= last && animator.value <= 10.0f,
-                       "the fade only climbs to its target");
-            last = animator.value;
-            ++updates;
-        }
-        Test_Check(updates >= RATES[r] && updates <= RATES[r] + 1,
-                   "one second of fade takes one second of updates");
-        Test_Check(animator.value == 10.0f && animator.script == 0, "and ends on the target");
-        Fx_UpdateAnimatorScript(&animator);
-        Test_Check(animator.value == 10.0f, "a stopped script changes nothing");
-    }
-}
-
-static void test_fade_without_duration(void) {
-    static const f32 durations[] = {0.0f, -1.0f, -INFINITY};
-
-    for (size_t i = 0; i < sizeof durations / sizeof durations[0]; ++i) {
-        f32 script[] = {4.0f, 10.0f, 0.0f, 0.0f};
-        Animator animator;
-
-        script[2] = durations[i];
-        memset(&animator, 0, sizeof animator);
-        Fx_SetAnimatorScript(&animator, script);
-        g_frameElapsedTime = 0.5f;
-        Fx_UpdateAnimatorScript(&animator);
-        Fx_UpdateAnimatorScript(&animator);
-        Test_Check(animator.value == 10.0f && animator.script == 0,
-                   "a fade with no duration ends at once");
-    }
-    Fx_SetAnimatorScript(0, 0);
-    Fx_UpdateAnimatorScript(0);
-    Fx_ApplyEffectContribution(0);
-}
-
-static void test_fill_mode(void) {
-    const f32 hostile[5] = {NAN, INFINITY, -INFINITY, FLT_TRUE_MIN, -0.0f};
-
-    memcpy(g_menuModelFillColor, hostile, sizeof hostile);
-    Fx_UpdateFillMode();
-    Test_Check(g_menuModelFillColor[0] == 0.0f && g_menuModelFillColor[1] == 255.0f &&
-                   g_menuModelFillColor[2] == 0.0f,
-               "fill channels stay in the range of a colour byte");
-    for (int i = 0; i < 5; ++i)
-        Test_Check(g_menuModelFillColor[i] >= 0.0f && g_menuModelFillColor[i] <= 255.0f,
-                   "every channel is bounded");
-    memset(g_menuModelFillColor, 0, sizeof(f32) * 5);
-    g_menuModelFillColor[4] = 255.0f;
-    Fx_UpdateFillMode();
-    Test_Check(g_menuModelFillEnabled == 0, "no alpha and a full target need no fill");
-    g_menuModelFillColor[4] = 40.0f;
-    Fx_UpdateFillMode();
-    Test_Check(g_menuModelFillEnabled == 1 && g_menuModelFillColor[3] == 40.0f,
-               "the target becomes the alpha");
-
+static void test_contribution_reset_and_clamp(void) {
     EffectContribution contribution;
     memset(&contribution, 0, sizeof contribution);
     Fx_ResetEffectContribution(&contribution, INT_MIN);
     Test_Check(contribution.id == INT_MIN && contribution.weight == 0.0f, "a reset keeps any id");
-    contribution.x = 9.0f;
-    Fx_ApplyEffectContribution(&contribution);
-    Test_Check(g_menuModelFillColor[0] == 0.0f, "no weight writes no colour");
-    contribution.weight = -1.0f;
-    Fx_ApplyEffectContribution(&contribution);
-    Test_Check(g_menuModelFillColor[0] == 9.0f && g_menuModelFillColor[3] == -1.0f,
-               "any other weight copies it");
     f32 value = INFINITY;
     Fx_ClampScalarRange(&value);
     Test_Check(value == 255.0f, "infinity clamps to the ceiling");
@@ -473,9 +397,7 @@ static void test_missing_arguments(void) {
 }
 
 int main(void) {
-    test_fade_at_tick_rates();
-    test_fade_without_duration();
-    test_fill_mode();
+    test_contribution_reset_and_clamp();
     test_timers();
     test_vertex_counts();
     test_segments_come_back();

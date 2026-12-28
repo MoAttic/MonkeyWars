@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Player locomotion over the real game library and its real tuning tables: ground, air, water, climbing, riding,
-# recovery and a determinism matrix. The collision world, the audio and the spawn placement are wrapped at link time, and
+# resets and a determinism matrix. The collision world, the audio and the spawn placement are wrapped at link time, and
 # only GNU compatible ELF linkers can wrap a symbol.
 if(NOT CMAKE_SYSTEM_NAME STREQUAL "Linux")
     return()

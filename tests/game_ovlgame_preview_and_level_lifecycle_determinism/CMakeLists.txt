@@ -13,7 +13,6 @@ set(level_lifecycle_units
     "${game}/ENGINE/CACHE/LIST/LIST.c"
     "${game}/ENGINE/DEFS/DEFS.c"
     "${game}/MENU/ITEMS/POOLS/POOLS.c"
-    "${game}/OVLGAME/CONFIRMING/CONFIRMING.c"
     "${game}/OVLGAME/CONTROLLER/CONTROLLER.c"
     "${game}/OVLGAME/MATCH/MATCH.c"
     "${game}/OVLGAME/PLAYER/OVLGAME_INITIALIZEPLAYERPOOL.c"

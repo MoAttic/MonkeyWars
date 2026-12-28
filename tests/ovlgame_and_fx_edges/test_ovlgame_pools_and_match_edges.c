@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The pools the game overlay sets up for a level (lights, scene actors, effect slots, ribbon
- * timers) run dry and are set up again, and the match state takes time limits, placed object keys
- * and controller ports at their edges. */
+ * timers) run dry and are set up again, and the match state takes placed object keys and
+ * controller ports at their edges. */
 #include "COMMON/ACTOR_DEFINITION.H"
 #include "COMMON/EFFECTCONTRIBUTION.H"
 #include "COMMON/GAME_SESSION.H"
@@ -24,14 +24,6 @@
 #include <string.h>
 #include "PORT/NET_SEAM.H"
 
-/* The record of code/game/src/OVLGAME/CONFIRMING/CONFIRMING.c, which declares it for itself. */
-typedef struct MatchRules {
-    s32 mode;
-    s32 fragTag;
-    s32 teams;
-    s32 captureTheFlag;
-} MatchRules;
-
 extern void Ovlgame_InitializeDynamicLightPool(struct CGameDynamicLight_t *lightPool);
 extern void *Gdynlight_AllocateLightNode(void *intrusiveList, void *radiusDescriptor);
 extern void Gdynlight_ReleaseLight(IntrusiveList *active, struct CDLight_t *light);
@@ -43,7 +35,6 @@ extern void Hud_InitializeWorldActorPools(RibbonWorld *world);
 extern void Fx_AddTimedCallback(void *owner, void (*callback)(void *), void *data,
                                 s32 remainingCalls, f32 interval);
 extern void Fx_UpdateTimedCallbacks(void *owner);
-extern void Confirming_InitMatchCounters(f32 duration, const MatchRules *rules);
 extern s32 Match_InitParticleQuad(void);
 extern void Match_ResetMatchControllerState(char *match);
 extern void Match_ResetGameClockAndSelectSpawn(GameSession *session);
@@ -51,11 +42,6 @@ extern void Match_StartMatchTransition(GameSession *session, s32 key);
 extern s32 Ovlgame_ResetControllerProfile(ControllerProfile *profile, s32 port);
 extern void Scene_ResetSelectionState(char *state);
 extern void Scene_SetSelection(void *storage, int selection, int mode);
-/* No unit of the game defines the two constants, and nothing in the game calls the match counter
- * set up. */
-float g_confirmationDialogTimeScale = 900.0f;
-f32 g_confirmationDialogDefaultTimeLimit = 4500.0f;
-
 static bool holds(IntrusiveList *list, int count) {
     int seen = 0;
     for (char *node = list->head; node != 0 && seen <= count;
@@ -190,31 +176,6 @@ static void test_timers_at_odd_rates(void) {
     g_frameElapsedTime = 1.0f;
 }
 
-static void test_time_limits(void) {
-    const MatchRules rules = {3, 1, 1, 1};
-    const f32 unset[6] = {0.0f, -0.0f, NAN, INFINITY, -INFINITY, FLT_MAX};
-    CGameStatus *state = &g_gameSettings.counters;
-
-    for (int i = 0; i < 6; ++i) {
-        memset(state, 0x5A, sizeof *state);
-        Confirming_InitMatchCounters(unset[i], &rules);
-        Test_Check(state->timeLimit == g_confirmationDialogDefaultTimeLimit,
-                   "no usable duration takes the default");
-        Test_Check(state->mode == 3 && state->teams == 1 && state->m_bFragTagOn == 1 &&
-                       state->m_bCTFOn == 1,
-                   "the rules");
-        Test_Check(state->elapsed == 0 && state->round == 0 && state->state == 0,
-                   "the clock starts over");
-        for (int j = 0; j < 5; ++j)
-            Test_Check(state->scores[j] == 0 && state->counts[j] == 0, "no score is carried over");
-    }
-    Confirming_InitMatchCounters(10.0f, &rules);
-    Test_Check(state->timeLimit == 10.0f * g_confirmationDialogTimeScale,
-               "a usable duration is scaled");
-    Confirming_InitMatchCounters(FLT_MIN, &rules);
-    Test_Check(state->timeLimit > 0.0f, "the smallest duration is still a limit");
-}
-
 static void test_particle_quad(void) {
     Vtx *quad = (Vtx *)&g_particleQuadVertices;
 
@@ -347,7 +308,6 @@ int main(void) {
     test_scene_actor_pool();
     test_effect_slots();
     test_timers_at_odd_rates();
-    test_time_limits();
     test_particle_quad();
     test_match_transitions();
     test_controller_ports();

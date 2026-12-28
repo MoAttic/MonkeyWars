@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The controller profiles, match counters, light and effect pools and render direction of a new
+/* The controller profiles, light and effect pools and render direction of a new
  * session, each set up again over memory full of the last one. The real units and lists run. */
 #include "COMMON/ACTOR_DEFINITION.H"
 #include "COMMON/CONTROLLER_STATUS.H"
@@ -19,14 +19,6 @@
 #include <stddef.h>
 #include <string.h>
 
-typedef struct MatchRules {
-    s32 mode;
-    s32 fragTag;
-    s32 teams;
-    s32 captureTheFlag;
-} MatchRules;
-
-extern void Confirming_InitMatchCounters(f32 duration, const MatchRules *rules);
 extern s16 Ovlgame_InitializeControllerSession(void);
 extern s32 Ovlgame_ResetControllerProfile(ControllerProfile *profile, s32 port);
 extern void Ovlgame_InitializeDynamicLightPool(struct CGameDynamicLight_t *pool);
@@ -35,8 +27,6 @@ extern void Ovlgame_InitializeRenderDirection(RenderSettings *settings);
 extern void Effect_InitEffectPool(EffectSlotPool *pool);
 
 Shared_Game g_gameSettings;
-float g_confirmationDialogTimeScale = 60.0f;
-f32 g_confirmationDialogDefaultTimeLimit = 900.0f;
 const f32 g_defaultEffectDirectionX = -0.5f;
 const f32 g_defaultEffectDirectionY = 1.0f;
 const f32 g_defaultEffectDirectionZ = 0.25f;
@@ -135,30 +125,6 @@ static void profiles(void) {
     }
 }
 
-static void match_counters(void) {
-    static const f32 rates[] = {1.0f, 37.0f, 60.0f, 984.0f};
-    static const MatchRules rules = {INT_MIN, INT_MAX, -1, 1};
-    CGameStatus *state = &g_gameSettings.counters;
-    for (size_t r = 0; r < sizeof rates / sizeof rates[0]; r++) {
-        g_confirmationDialogTimeScale = rates[r];
-        memset(state, 0x7F, sizeof *state);
-        Confirming_InitMatchCounters(5.0f, &rules);
-        Test_Check(state->timeLimit == 5.0f * rates[r] && state->mode == INT_MIN,
-                   "a duration counts in ticks");
-        for (int i = 0; i < 5; i++) {
-            Test_Check(state->scores[i] == 0 && state->counts[i] == 0, "no score stays");
-        }
-        static const f32 defaults[] = {0.0f, -0.0f, NAN, INFINITY, -INFINITY};
-        for (size_t i = 0; i < sizeof defaults / sizeof defaults[0]; i++) {
-            Confirming_InitMatchCounters(defaults[i], &rules);
-            Test_Check(state->timeLimit == 900.0f, "an unusable duration takes the default");
-        }
-        Confirming_InitMatchCounters(FLT_MAX, &rules);
-        Test_Check(rates[r] == 1.0f ? state->timeLimit == FLT_MAX : state->timeLimit == 900.0f,
-                   "a duration that overflows takes the default");
-    }
-}
-
 static void pools(void) {
     static struct CGameDynamicLight_t lights;
     static struct CAnimPool effects;
@@ -196,7 +162,6 @@ static void pools(void) {
 
 int main(void) {
     profiles();
-    match_counters();
     pools();
     (void)puts("session_modes: ok");
     return 0;

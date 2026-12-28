@@ -14,7 +14,7 @@ set(relocation_units "${scene}/SCENE_RELOCATEPARTICLEEFFECTDATA.c" "${pack_reade
 set(placed_actors_units "${scene}/SCENE_BUILDPLACEDACTORS.c" "${scene}/OVLSCENE_FINDPLACEDOBJECTSBYKEY.c"
     "${game}/ENGINE/DEFS/DEFS.c" "${pack_reader}" "${lists}")
 set(preview_units "${scene}/SCENE_BUILDPLACEDACTORS.c" "${scene}/OVLSCENE_FINDPLACEDOBJECTSBYKEY.c")
-set(session_modes_units "${game}/OVLGAME/CONTROLLER/CONTROLLER.c" "${game}/OVLGAME/CONFIRMING/CONFIRMING.c"
+set(session_modes_units "${game}/OVLGAME/CONTROLLER/CONTROLLER.c"
     "${game}/OVLGAME/DIRECTION/DIRECTION.c" "${game}/OVLGAME/DYNLIGHT/DYNLIGHT.c" "${game}/OVLGAME/EFFECT/EFFECT.c"
     "${game}/OVLGAME/OVLGAME/OVLGAME.c" "${lists}")
 set(round_reset_units "${game}/OVLGAME/PLAYER/PLAYER_RESETPLAYERFORROUND.c")

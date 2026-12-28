@@ -33,8 +33,6 @@ extern void Gsky_SetPlayerViewInputs(GameplayCamera *camera, s32 bobSuppression,
 extern void Gsky_UpdateFloorSurface(void *camera);
 extern void Gsky_GetFloorSurfaceShake(void *camera, CVector3 *out);
 extern void Gsky_ProjectToScreen(void *view, void *point, f32 *screenX, f32 *screenY);
-extern f32 Gsky_GetDistanceTo(void *camera, CVector3 *target);
-extern void Gsky_GetMaskedEffectColor(GameplayCamera *camera, s8 *red, s8 *green, s8 *blue);
 extern void Gsky_StartFade(GameplayCamera *camera, s32 mode, s32 start, s32 end, s32 step, s32 r,
                            s32 g, s32 b);
 extern void Gsky_ResetHeadBob(GameplayCamera *camera);
@@ -343,28 +341,7 @@ static void test_screen_helpers(void) {
         Test_Check(x == 2.0f * half_width && y == 0.0f,
                    "the far corner projects to the top right");
     }
-    CVector3 target = {3.0f, 4.0f, 0.0f};
-    Test_Check(Gsky_GetDistanceTo(&camera, &target) == 5.0f, "the distance is euclidean");
-    target = (CVector3){FLT_TRUE_MIN, 0, 0};
-    Test_Check(Gsky_GetDistanceTo(&camera, &target) == 0.0f, "a subnormal distance rounds to none");
-    target = (CVector3){INFINITY, 0, 0};
-    Test_Check(isinf(Gsky_GetDistanceTo(&camera, &target)), "an endless target is endlessly far");
-    target = (CVector3){NAN, 0, 0};
-    Test_Check(isnan(Gsky_GetDistanceTo(&camera, &target)),
-               "a target that is no number has no distance");
-
-    s8 r, g, b;
-    camera.color[0] = 255;
-    camera.color[1] = 7;
-    camera.color[2] = 8;
-    g_gameSettings.flags = 0;
-    Gsky_GetMaskedEffectColor(&camera, &r, &g, &b);
-    Test_Check((u8)r == 0xF8 && g == 0 && b == 8, "the colour keeps its top five bits");
-    g_gameSettings.flags = 0x4000;
-    Gsky_GetMaskedEffectColor(&camera, &r, &g, &b);
-    Test_Check(r == 0 && g == 0 && b == 0, "the black setting clears the colour");
-    g_gameSettings.flags = 0;
-
+    const CVector3 target = {NAN, 0, 0};
     Gsky_StartFade(NULL, 1, 2, 3, 4, 5, 6, 7);
     Gsky_ResetHeadBob(NULL);
     Gsky_StartScaledShake(NULL, NAN, NAN, NAN, NAN, -1, target);

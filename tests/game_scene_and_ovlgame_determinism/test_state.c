@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The state a scene and a match reset: lights and their pools, controller profiles, match counters
- * and the clock. */
+/* The state a scene and a match reset: lights and their pools, controller profiles and the match
+ * clock. */
 #include "COMMON/ACTOR_DEFINITION.H"
 #include "COMMON/CONTROLLER_SESSION_OPERATIONS.H"
 #include "COMMON/CONTROLLER_STATUS.H"
@@ -24,13 +24,6 @@
 #include <math.h>
 #include <string.h>
 
-typedef struct MatchRules {
-    s32 mode;
-    s32 fragTag;
-    s32 teams;
-    s32 captureTheFlag;
-} MatchRules;
-
 extern void Scene_LoadSceneLight(Shared_World *scene);
 extern void Scene_LoadSelectionLighting(Shared_World *state);
 extern void Scene_SetSelection(void *storage, int selection, int mode);
@@ -43,10 +36,7 @@ extern s32 Match_InitParticleQuad(void);
 extern void Match_ResetMatchControllerState(char *match);
 extern void Match_ResetGameClockAndSelectSpawn(GameSession *gameSession);
 extern void Match_StartMatchTransition(GameSession *session, s32 key);
-extern void Confirming_InitMatchCounters(f32 duration, const MatchRules *rules);
 
-float g_confirmationDialogTimeScale;
-f32 g_confirmationDialogDefaultTimeLimit;
 Shared_ParticleLighting g_playerModelLighting[1];
 float g_vectorNormalizeUnitScale = 1.0f;
 
@@ -295,9 +285,6 @@ static void digest_session(Run *run, const GameSession *session) {
 }
 
 static void match(Run *run) {
-    const Variant *variant = &run->variant;
-    const float durations[] = {(float)variant->width, (float)variant->height / 7.0f, 0.0f, NAN};
-    const MatchRules rules = {variant->width % 5, variant->height % 2, 1, variant->width % 2};
     struct {
         s32 tag, count, keys[2];
     } keys = {0, 2, {7, 9}};
@@ -309,30 +296,9 @@ static void match(Run *run) {
     const size_t sizes[2] = {sizeof keys, sizeof placed};
     GameSession *session = Run_Alloc(run, sizeof *session);
     CGameStatus *state = &g_gameSettings.counters;
-    size_t d;
     int i;
 
-    g_confirmationDialogTimeScale = (float)variant->hz;
-    g_confirmationDialogDefaultTimeLimit = 900.0f * (float)variant->hz;
-    for (d = 0; d < sizeof durations / sizeof durations[0]; d++) {
-        memset(state, run->poison, sizeof *state);
-        Confirming_InitMatchCounters(durations[d], &rules);
-        Run_Value(run, state->m_bFragTagOn);
-        Run_Value(run, state->teams);
-        Run_Value(run, state->m_CTFPlayerWithFlag);
-        Run_Float(run, state->timeLimit);
-        Run_Value(run, state->mask);
-        Run_Value(run, state->mode);
-        Run_Value(run, state->elapsed);
-        Run_Value(run, state->m_bCTFOn);
-        for (i = 0; i < 5; i++) {
-            Run_Value(run, state->scores[i]);
-            Run_Value(run, state->counts[i]);
-        }
-        Run_Value(run, state->round);
-        Run_Value(run, state->state);
-    }
-
+    memset(state, run->poison, sizeof *state);
     memset(&g_world, run->poison, sizeof g_world);
     g_world.placedObjectTable = Run_Pack(run, 2, sections, sizes);
     Match_ResetMatchControllerState((char *)session);

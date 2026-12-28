@@ -16,8 +16,6 @@ struct Block10 {
 #line 92
 };
 #include "ANIM/ANIMATION_FRAME.H"
-extern f32 Gsky_StepValueTowardTarget(s32 unused0, f32 value, f32 target, f32 step);
-extern CCameraText *Sky_PostScreenMessage(void *owner, void *pool, u8 *text, s32 kind, f32 size, intptr_t target);
 #if defined(__has_include)
 #endif
 /* end of guest layout checks */

@@ -40,8 +40,6 @@ extern void Camera_UpdateScreenMessages(struct ScreenMessageOwner *owner, Gamepl
 extern CCameraText *Gsky_PostTargetedScreenMessage(void *owner, void *pool, u8 *text,
                                                    intptr_t target, f32 size);
 extern CCameraText *Gsky_PostScaledScreenMessage(void *owner, void *pool, u8 *text, f32 size);
-extern CCameraText *Sky_PostScreenMessage(void *owner, void *pool, u8 *text, s32 kind, f32 size,
-                                          intptr_t target);
 extern void Gsky_ActivateAllMessagePools(struct ScreenMessageOwner *owner);
 extern void Events_PostGameplayMessage(void *owner, void *actor, s32 event, CVector3 position,
                                        ContactEffectStyle params);
@@ -458,9 +456,6 @@ static void run_queue(int rate, int variant) {
                "the queue holds its nodes and no more");
     mix_queue();
     drain();
-
-    Sky_PostScreenMessage(o, view, extra, 2, 1.0f, -1);
-    mix_int(drain());
 
     /* A message posted during a cinema fades the old ones out before it shows. */
     cinema.active = 1;

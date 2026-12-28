@@ -19,7 +19,6 @@
 
 extern CCameraText *Gsky_PostScaledScreenMessage(void *owner, void *pool, u8 *text, f32 size);
 extern CCameraText *Gsky_PostTargetedScreenMessage(void *owner, void *pool, u8 *text, intptr_t target, f32 size);
-extern CCameraText *Sky_PostScreenMessage(void *owner, void *pool, u8 *text, s32 kind, f32 size, intptr_t target);
 extern void Gsky_StartEmitter(char *obj, f32 a, f32 b, f32 c, f32 scale, s32 value, CVector3 pos);
 extern void Sky_DrawLensFlare(const GameplayCamera *camera, f32 x, f32 y, f32 intensity, s32 special, s32 unused);
 
@@ -79,9 +78,6 @@ static void check_lines(const char *source, const int *offsets, int count) {
     expect_lines(text, offsets, count);
     reset_pool();
     (void)Gsky_PostTargetedScreenMessage(&s_owner, &s_pool, text, 7, 1.0f);
-    expect_lines(text, offsets, count);
-    reset_pool();
-    (void)Sky_PostScreenMessage(&s_owner, &s_pool, text, 2, 1.0f, -1);
     expect_lines(text, offsets, count);
 }
 

@@ -1,11 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* Riding a mount, standing on a moving platform, recovery from out of bounds and the velocity
- * resets. */
+/* Riding a mount, standing on a moving platform and the velocity resets. */
 #include "locomotion_rig.h"
 
 extern void Playerai_UpdateMountedMovement(SharedPlayer *player, LevelActor *body, f32 frameStep);
 extern void Actor_ApplySupportingPlatformMotion(LevelActor *body, void *unused, f32 frameStep);
-extern void Playerai_RecoverOutOfBoundsActor(SharedPlayer *player, LevelActor *body);
 extern void Playerai_ResetMotionAndSelectIdleAnimation(SharedPlayer *player);
 extern void Player_ResetMovementInput(SharedPlayer *player, LevelActor *body);
 extern void Player_ZeroBodyVelocity(SharedPlayer *player, LevelActor *body);
@@ -13,11 +11,6 @@ extern float g_frameElapsedTime;
 
 static const int rates[] = {37, 60, 144, 984};
 enum { RATES = sizeof rates / sizeof rates[0] };
-
-/* The standalone recovery unit has no caller in the game and nothing under code/ defines its
- * margin. The game links because the linker drops the unit. The value here is the margin written
- * into the body update, which is the live path. */
-f32 g_playerOutOfBoundsAndMarkerHeightConstants = 5120.0f;
 
 static LevelActor mount;
 
@@ -134,49 +127,6 @@ static void platform(void) {
     Test_Check(body->yaw == 1.5f, "a turning platform turns its rider");
 }
 
-static void outOfBounds(int hz) {
-    static Shared_Surface pit;
-    Rig *rig = Rig_Fresh(0);
-    LevelActor *body = Rig_Body(rig);
-    g_world.resources.minimumCollisionY = -1000.0f;
-    g_rigWorld.spawn = (CVector3){50.0f, 0.0f, 60.0f};
-
-    body->position0 = (CVector3){5.0f, 0.0f, 6.0f};
-    Playerai_RecoverOutOfBoundsActor(&rig->player, body);
-    Test_Check(g_rigWorld.placements == 0 && rig->player.previousTargetPosition.x == 5.0f,
-               "a grounded player is remembered and left alone");
-
-    rig->floorY = -100000.0f;
-    Rig_Enter(rig, STATE_AIR);
-    int ticks = 0;
-    while (g_rigWorld.placements == 0 && ticks < hz * 5) {
-        Rig_Tick(rig, hz);
-        Playerai_RecoverOutOfBoundsActor(&rig->player, body);
-        ticks++;
-    }
-    Test_Check(g_rigWorld.placements == 1 && body->position0.x == 50.0f &&
-                   body->position0.y == 0.0f,
-               "a fall into the void ends at the spawn");
-    Test_Check(rig->player.previousTargetPosition.x == 50.0f, "which is remembered");
-
-    Test_Check(body->position1.y < 0.0f,
-               "the recovery itself leaves the fall speed to the spawn placement");
-    rig->player.movementSpeed = 9.0f;
-    Playerai_ResetMotionAndSelectIdleAnimation(&rig->player);
-    Test_Check(body->position1.x == 0.0f && body->position1.y == 0.0f && body->position1.z == 0.0f,
-               "a respawn reset stops the body");
-    Test_Check(rig->player.animationId == 1, "and idles it");
-
-    memset(&pit, 0, sizeof pit);
-    pit.flags = 0x4000;
-    g_rigWorld.surface = &pit;
-    body->position0.y = -5000.0f;
-    body->position1.y = -700.0f;
-    Playerai_RecoverOutOfBoundsActor(&rig->player, body);
-    Test_Check(g_rigWorld.placements == 1 && body->position1.y == 0.0f,
-               "a catching surface stops the fall instead");
-}
-
 static void resets(void) {
     Rig *rig = Rig_Fresh(0);
     LevelActor *body = Rig_Body(rig);
@@ -192,12 +142,17 @@ static void resets(void) {
     Player_ZeroBodyVelocity(&rig->player, body);
     Test_Check(body->position1.x == 0.0f && body->position1.y == 0.0f && body->position1.z == 0.0f,
                "fly mode starts from rest");
+    body->position1 = (CVector3){1.0f, -700.0f, 3.0f};
+    rig->player.movementSpeed = 9.0f;
+    Playerai_ResetMotionAndSelectIdleAnimation(&rig->player);
+    Test_Check(body->position1.x == 0.0f && body->position1.y == 0.0f && body->position1.z == 0.0f,
+               "a respawn reset stops the body");
+    Test_Check(rig->player.animationId == 1, "and idles it");
 }
 
 int main(void) {
     for (int i = 0; i < RATES; i++) {
         mounted(rates[i]);
-        outOfBounds(rates[i]);
     }
     platform();
     resets();

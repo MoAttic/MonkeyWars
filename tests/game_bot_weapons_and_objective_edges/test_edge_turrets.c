@@ -27,8 +27,6 @@ extern void Turret_DecreaseHealth(struct LevelActor *actor, struct Dest *state,
 extern void Turret_Advance(struct LevelActor *actor, struct Dest *state);
 extern void Barrel_ApplyClampedTurn(void *actor, void *state, f32 limit, f32 desired);
 extern f32 Barrel_GetSignedAngleToPoint(void *actor, CVector3 point);
-extern void Cbarrel_TurnTowardClearAim(void *actor, s32 event, CTeamSelectTeam *target,
-                                       f32 maximum);
 
 enum { SEATS = 8, UNITS_PER_SECOND = 30, TURRET_ACTOR = 1036, DESTROYED = 64 };
 #define PI 3.14159265f
@@ -38,7 +36,6 @@ struct Shared_Game g_gameSettings;
 struct CCollisionInfo2_t g_particleCollisionProbeResult;
 CollisionResult *g_collisionCurrentActor;
 float g_frameElapsedTime;
-float g_barrelClearAimClearance = 1.0f;
 float k_turretAimHeightScale = 0.5f;
 float k_turretTurnLimitThreshold = 6.28318596f;
 float k_turretMaximumTurnScale = 0.5f;
@@ -54,9 +51,7 @@ static struct Dest s_rider;
 static CollisionResult s_blocker;
 static int s_walled;
 static f32 s_turned;
-static int s_turns;
 static int s_destroyed;
-static f32 s_clear_aim;
 static f32 s_rail_z;
 
 f32 Graphu64_GetSquaredDistance(CVector3 *a, CVector3 *b) {
@@ -118,7 +113,6 @@ void Graphu64_WrapPeriodicValue(f32 *value) {
 void Barrel_AddActorYaw(void *actor, f32 delta) {
     ((LevelActor *)actor)->yaw += delta;
     s_turned = delta;
-    ++s_turns;
 }
 void Barrel_UpdateTrackGoals(LevelActor *actor, struct Dest *tracker, CTargetInfo *goals,
                              s32 tracked, s32 anchor) {
@@ -143,13 +137,6 @@ s32 Actor_RequestActorState(void *actor, void *state, s32 action) {
     s_destroyed += action == DESTROYED;
     return 1;
 }
-f32 Barrel_FindClearAimAngle(void *actor, CVector3 point, void *target, f32 clearance) {
-    (void)actor;
-    (void)point;
-    (void)target;
-    (void)clearance;
-    return s_clear_aim;
-}
 
 /** A turret at the origin, owned by its own player, with a number of other players listed at x =
  * 100, 200 and on. */
@@ -162,7 +149,6 @@ static void place(int players) {
     memset(&s_track, 0, sizeof s_track);
     memset(&s_rider, 0, sizeof s_rider);
     s_walled = 0;
-    s_turns = 0;
     s_turned = 0.0f;
     s_destroyed = 0;
     s_rail_z = 0.0f;
@@ -290,19 +276,6 @@ static void clamped_turn(void) {
             Test_Check(s_turned * wanted[w] >= 0.0f, "a turn goes the wanted way");
         }
     }
-
-    CTeamSelectTeam target = {.x = 1.0f};
-    g_frameElapsedTime = 30.0f;
-    s_turns = 0;
-    Cbarrel_TurnTowardClearAim(&actor, 0, NULL, 1.0f);
-    Test_Check(s_turns == 0, "no target turns nothing");
-    s_clear_aim = -0.25f;
-    Cbarrel_TurnTowardClearAim(&actor, 0, &target, 1.0f);
-    Test_Check(s_turned == -0.25f, "a long tick stops on the clear angle");
-    g_frameElapsedTime = 0.5f;
-    s_clear_aim = 3.0f;
-    Cbarrel_TurnTowardClearAim(&actor, 0, &target, 1.0f);
-    Test_Check(s_turned == 0.5f, "a short tick turns at the maximum rate");
 }
 
 /** Sizes of odd screens serve as odd ground plane offsets. */

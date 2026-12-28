@@ -25,8 +25,6 @@
 extern void Gsky_StartFade(GameplayCamera *camera, s32 mode, s32 start, s32 end, s32 step, s32 red, s32 green,
                            s32 blue);
 extern void Gsky_ResetFadeState(void *camera);
-extern void Gsky_StartFadeModeOne(GameplayCamera *camera);
-extern int Gsky_StartFadeModeTwo(GameplayCamera *camera);
 extern void Gsky_SetDamageEffect(GameplayCamera *camera, signed char mode, signed char delay);
 extern void Gsky_StartScaledShake(GameplayCamera *camera, f32 a, f32 b, f32 c, f32 scale, s32 value, CVector3 pos);
 extern void Gsky_ProjectToScreen(void *view, void *point, f32 *screenX, f32 *screenY);
@@ -216,11 +214,8 @@ static void check_fades_and_shake(void)
                "a fade narrows its words to bytes");
     Gsky_StartFade(nullptr, 1, 1, 1, 1, 1, 1, 1);
 
-    Gsky_StartFadeModeOne(&camera);
-    Test_Check(camera.fadeParameterMode == 1 && camera.fadeParameterState == 0, "fade mode one");
+    camera.fadeParameterMode = 2;
     camera.fadeParameterState = INT32_MAX;
-    Test_Check(Gsky_StartFadeModeTwo(&camera) == 2 && camera.fadeParameterMode == 2 && camera.fadeParameterState == 0,
-               "fade mode two");
     camera.fadeParameterOne = camera.fadeParameterTwo = camera.fadeParameterThree = camera.fadeParameterFour = -1;
     Gsky_ResetFadeState(&camera);
     Test_Check(camera.fadeParameterMode == 0 && camera.fadeParameterState == 0 && camera.fadeParameterOne == 0 &&

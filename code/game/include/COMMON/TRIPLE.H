@@ -543,7 +543,6 @@ extern float g_resultPreviewLowerCameraScale;
 extern float g_fourPlayerBadgeAngularVelocity;
 extern float g_fourPlayerBadgeUpperY;
 extern float g_fourPlayerBadgeLowerY;
-extern float g_confirmationDialogTimeScale;
 extern float g_menuTextDefaultScale;
 extern float g_menuPanelOpenRate;
 extern float g_menuPanelOpenLimit;

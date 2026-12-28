@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The camera projection, distance, fade, shake and frame counter units at their edges: odd
+/* The camera projection, fade, shake and frame counter units at their edges: odd
  * viewports, a zero or huge clip w, coordinates that are not finite, missing inputs, indices past a
  * table and an exhausted resource cache. */
 #include "CAMERA/CAMERA_VIEW.H"
@@ -20,9 +20,7 @@
 extern void Gsky_ProjectToScreen(void *view, void *point, f32 *screenX, f32 *screenY);
 extern void Gsky_LoadProjectionMatrix(void *camera);
 extern s32 Gsky_ContainsVisiblePoint(void *camera, CVector3 point);
-extern f32 Gsky_GetDistanceTo(void *camera, CVector3 *position);
 extern void Gsky_GetFloorSurfaceShake(void *camera, CVector3 *out);
-extern void Gsky_GetMaskedEffectColor(GameplayCamera *camera, s8 *red, s8 *green, s8 *blue);
 extern void *Gsky_FindScreenMessage(void *view);
 extern void *Gsky_GetObjectPositionAt260(void *destination, void *source);
 extern void Gsky_ResetFadeState(void *camera);
@@ -34,8 +32,6 @@ extern void Gsky_SetPlayerViewInputs(GameplayCamera *camera, s32 bobSuppression,
                                      Shared_Quad data, void *polygon, f32 blend, f32 fov);
 extern void Gsky_StartFade(GameplayCamera *camera, s32 mode, s32 start, s32 end, s32 step, s32 red,
                            s32 green, s32 blue);
-extern void Gsky_StartFadeModeOne(GameplayCamera *camera);
-extern int Gsky_StartFadeModeTwo(GameplayCamera *camera);
 extern void Gsky_StartScaledShake(GameplayCamera *camera, f32 a, f32 b, f32 c, f32 scale, s32 value,
                                   CVector3 position);
 
@@ -185,7 +181,7 @@ static void test_projection(void) {
     check(isfinite(x) && isfinite(y), "a zero w does not divide");
 }
 
-static void test_visibility_and_distance(void) {
+static void test_visibility(void) {
     CVector3 inside = {0.0f, 0.0f, 0.0f};
     CVector3 unordered = {NAN, 0.0f, 0.0f};
     CVector3 far = {1e30f, 1e30f, 1e30f};
@@ -201,11 +197,6 @@ static void test_visibility_and_distance(void) {
     check(Gsky_ContainsVisiblePoint(&camera, unordered) == 0,
           "a point that is not a number is not visible");
     check(Gsky_ContainsVisiblePoint(&camera, far) == 0, "a far point is not visible");
-    check(Gsky_GetDistanceTo(&camera, &inside) == 0.0f,
-          "the distance to the camera itself is zero");
-    check(!(Gsky_GetDistanceTo(&camera, &far) < 1e20f), "a far point is never near");
-    check(!(Gsky_GetDistanceTo(&camera, &unordered) < 1e20f),
-          "a point that is not a number is never near");
     camera.corners[0] = far;
     Gsky_GetObjectPositionAt260(&corner, &camera);
     check(corner.x == far.x && corner.y == far.y && corner.z == far.z,
@@ -227,7 +218,6 @@ static void test_projection_load(void) {
 
 static void test_fade_shake_and_state(void) {
     CVector3 position = {1.0f, 2.0f, 3.0f};
-    s8 red, green, blue;
 
     memset(&camera, 0, sizeof camera);
     Gsky_StartFade(NULL, 1, 2, 3, 4, 5, 6, 7);
@@ -237,10 +227,7 @@ static void test_fade_shake_and_state(void) {
           "a fade keeps its bytes and takes a zero step");
     check((u8)camera.fadeRed == 255 && camera.fadeGreen == 0 && (u8)camera.fadeBlue == 255,
           "fade colours narrow to their byte");
-    Gsky_StartFadeModeOne(&camera);
-    check(camera.fadeParameterMode == 1 && camera.fadeParameterState == 0, "fade mode one starts");
-    check(Gsky_StartFadeModeTwo(&camera) == 2 && camera.fadeParameterMode == 2,
-          "fade mode two starts");
+    camera.fadeParameterMode = 2;
     Gsky_ResetFadeState(&camera);
     check(camera.fadeParameterMode == 0 && camera.fadeScalarOne == 0.25f &&
               camera.fadeScalarTwo == 0.25f,
@@ -258,17 +245,6 @@ static void test_fade_shake_and_state(void) {
     check(camera.shake.scale == 0.0f && fabsf(camera.shake.firstRate - 1.0f) < 1e-6f &&
               fabsf(camera.shake.thirdRate + 1.0f) < 1e-6f,
           "a shake of no radius is stored as given");
-
-    camera.color[0] = 255;
-    camera.color[1] = 7;
-    camera.color[2] = 128;
-    Gsky_GetMaskedEffectColor(&camera, &red, &green, &blue);
-    check((u8)red == 0xF8 && green == 0 && (u8)blue == 128,
-          "the effect colour is masked to five bits");
-    g_gameSettings.flags = 0x4000;
-    Gsky_GetMaskedEffectColor(&camera, &red, &green, &blue);
-    check(red == 0 && green == 0 && blue == 0, "the setting blanks the effect colour");
-    g_gameSettings.flags = 0;
 }
 
 static void test_floor_and_view_inputs(void) {
@@ -361,7 +337,7 @@ static void test_exhausted_cache(void) {
 
 int main(void) {
     test_projection();
-    test_visibility_and_distance();
+    test_visibility();
     test_projection_load();
     test_fade_shake_and_state();
     test_floor_and_view_inputs();

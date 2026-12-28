@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Rumble sources that decay and are recycled, the session screen fade, the camera tint and fog
- * blend, the fade and flash starters and the screen message queue with its expiry. */
+ * blend, the fade starter and the screen message queue with its expiry. */
 #include "../test_text.h"
 #include "CAMERA/CAMERA.H"
 #include "CAMERA/FADE_AND_COLOR_BLEND_VIEWS.H"
@@ -36,8 +36,6 @@ extern void UpdateFadeTransition(GameSession *session);
 extern void DrawSessionFade(struct GameSession *session);
 extern void Gsky_StartFade(GameplayCamera *camera, s32 mode, s32 start, s32 end, s32 step, s32 red,
                            s32 green, s32 blue);
-extern void Gsky_StartFadeModeOne(struct GameplayCamera *camera);
-extern int Gsky_StartFadeModeTwo(struct GameplayCamera *camera);
 extern void Gsky_ResetFadeState(void *camera);
 extern f32 Rumble_GetSpatialEffectLevel(RumbleNodePoolView *pool, CVector3 position);
 
@@ -218,11 +216,6 @@ static void camera_tint(Run run, uint64_t *hash) {
     Gsky_ResetFadeState(&camera);
     digest_int(hash, camera.fadeParameterMode);
     digest_float(hash, camera.fadeScalarOne);
-    Gsky_StartFadeModeOne(&camera);
-    digest_int(hash, camera.fadeParameterMode);
-    Test_Check(Gsky_StartFadeModeTwo(&camera) == 2 && camera.fadeParameterState == 0,
-               "the flash restarts");
-    digest_int(hash, camera.fadeParameterMode);
 }
 
 uint64_t scene_effects(Run run) {

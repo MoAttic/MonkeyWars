@@ -109,9 +109,6 @@ void Matrix_Check(const char *name, Scenario *scenario, int variants) {
     }
 }
 
-/* The clearance the clear aim search is asked for, which no native unit defines. */
-float g_barrelClearAimClearance = 0.0f;
-
 /* The calls the units make outside the AI. */
 
 /* The device state table also names these, and no case reaches them. */
@@ -257,14 +254,6 @@ void Cbarrel_ResolveTrackGoal(void *actor, void *tracker, void *goal) {
     (void)tracker;
     record(CALL_GOAL, actor, 1);
     *(CTargetInfo *)goal = (CTargetInfo){.kind = 2};
-}
-
-f32 Barrel_FindClearAimAngle(void *actor, CVector3 point, void *target, f32 clearance) {
-    (void)actor;
-    (void)point;
-    (void)target;
-    (void)clearance;
-    return g_outside.clearAimAngle;
 }
 
 s32 Gobjinst_ChooseAnimationVariant(void *owner, s32 animation, s32 variant) {

@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* A level from load to teardown over the real units: the pad session, the cameras, the match
- * counters and clock, the transition into the match and the player pool. Every run starts over
+ * clock, the transition into the match and the player pool. Every run starts over
  * memory filled with a byte of its own, and a level loaded after another equals the same level
  * loaded alone. */
 #include "COMMON/CONTROLLER_SESSION_OPERATIONS.H"
@@ -15,14 +15,6 @@
 #include "digest.h"
 #include "level_seam.h"
 
-typedef struct MatchRules {
-    s32 mode;
-    s32 fragTag;
-    s32 teams;
-    s32 captureTheFlag;
-} MatchRules;
-
-extern void Confirming_InitMatchCounters(f32 duration, const MatchRules *rules);
 extern void Match_ResetMatchControllerState(char *match);
 extern void Match_ResetGameClockAndSelectSpawn(GameSession *session);
 extern void Match_StartMatchTransition(GameSession *session, s32 key);
@@ -32,7 +24,6 @@ extern void Pools_ResetPlayers(void *owner);
 extern void Pools_ResetActorPools(void *owner, s32 count);
 extern void Gsky_ReleaseMessageBuffer(void *owner);
 extern s32 g_hudReferenceViewportWidth, g_hudReferenceViewportHeight;
-extern float g_confirmationDialogTimeScale;
 
 Shared_Game g_gameSettings;
 GameSession g_gameSession;
@@ -172,20 +163,9 @@ static void digest_counters(void) {
     digest_float(&s_digest, state->m_GameTimeSeconds);
     digest_float(&s_digest, state->m_GameTimeMinutes);
     digest_float(&s_digest, state->m_GameTimeHours);
-    digest_float(&s_digest, state->timeLimit);
-    digest_int(&s_digest, state->mode);
-    digest_int(&s_digest, state->elapsed);
-    digest_int(&s_digest, state->state);
     digest_int(&s_digest, state->teams);
-    digest_int(&s_digest, state->round);
-    for (int i = 0; i < 5; i++) {
-        digest_int(&s_digest, state->scores[i]);
-        digest_int(&s_digest, state->counts[i]);
-    }
     digest_int(&s_digest, state->m_bFragTagOn);
-    digest_int(&s_digest, state->mask);
     digest_int(&s_digest, state->m_bCTFOn);
-    digest_int(&s_digest, state->m_CTFPlayerWithFlag);
     digest_int(&s_digest, state->first);
     digest_int(&s_digest, state->transitionActive);
 }
@@ -204,15 +184,8 @@ static void digest_session(void) {
 }
 
 static void start_match(const Case *input, int level) {
-    const MatchRules rules = {level % 4, level % 2, level / 2 % 2, level / 4 % 2};
-    const f32 minutes = (f32)(1 + level);
     const s32 key = level % 2 ? 5 : 7;
 
-    g_confirmationDialogTimeScale = (f32)input->rate;
-    Confirming_InitMatchCounters(minutes, &rules);
-    Test_Check(g_gameSettings.counters.timeLimit == minutes * (f32)input->rate &&
-                   g_gameSettings.counters.round == 0,
-               "new rules set the limit in ticks and clear the rounds");
     Match_ResetMatchControllerState((char *)&g_gameSession);
     Test_Check(g_gameSession.phase == 2 && g_gameSession.target == 1,
                "the reset session fades to the menu");
@@ -298,10 +271,6 @@ static void play_level(void) {
     SharedPlayer *players = g_gameSession.menu[0].m_Players;
 
     state->m_GameTimeSeconds = 41.0f;
-    state->round = 3;
-    state->scores[4] = 9;
-    state->counts[0] = 8;
-    state->m_CTFPlayerWithFlag = 2;
     state->first = 1;
     g_gameSession.selectionActive = 1;
     players[0].score = 77;

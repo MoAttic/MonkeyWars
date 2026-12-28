@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* Ribbons, impact marks, timers and the animator script at their edges: step lengths of odd refresh
+/* Ribbons, impact marks, timers and effect colour at their edges: step lengths of odd refresh
  * rates, durations, scales and positions that are zero, negative or not numbers, and pools that are
  * full or empty. */
 #include "COMMON/EFFECTCONTRIBUTION.H"
@@ -29,10 +29,6 @@ extern void Fx_UpdateAttachedEffects(RibbonWorld *world);
 extern void Fx_UpdateNodeFractions(void *ribbon);
 extern void Fx_DrawBoundedParticleQuads(RibbonWorld *world);
 extern void Fx_UpdateTimedCallbacks(void *owner);
-extern void Fx_SetAnimatorScript(void *animator, f32 *script);
-extern void Fx_UpdateAnimatorScript(Animator *animator);
-extern void Fx_ApplyEffectContribution(EffectContribution *contribution);
-extern void Fx_UpdateFillMode(void);
 extern Box g_cameraVolumeBounds;
 
 enum { SEGMENTS = 96, RIBBONS = 32, MARKS = 100, SURFACES = 10, VERTICES = 300 };
@@ -258,70 +254,7 @@ static void test_timer_intervals(void) {
                "no call left ends after one");
 }
 
-static void test_scripts(void) {
-    static f32 everything[] = {
-        3,    1.0f, 5, 1.0f, 2.0f,  3.0f, 4.0f, 7,    99.0f, 1,    0.0f,      2,
-        0.0f, 0.0f, 4, 9.0f, -4.0f, 6,    8.0f, 8.0f, 8.0f,  8.0f, -INFINITY, 0,
-    };
-    Animator animator = {0};
-
-    Fx_SetAnimatorScript(0, everything);
-    Fx_SetAnimatorScript(&animator, everything);
-    g_frameElapsedTime = 1.0f;
-    for (int i = 0; i < 16; ++i)
-        Fx_UpdateAnimatorScript(&animator);
-    Test_Check(animator.script == 0 && animator.loop == 0,
-               "every opcode runs to the stop at the last word");
-    Test_Check(animator.value == 9.0f && animator.rgb[1] == 8.0f && animator.alpha == 8.0f,
-               "a fade of negative duration ends at its target");
-
-    static f32 endless[] = {3, 1.0f, 4, 9.0f, INFINITY, 0};
-    Fx_SetAnimatorScript(&animator, endless);
-    for (int i = 0; i < 100; ++i)
-        Fx_UpdateAnimatorScript(&animator);
-    Test_Check(animator.value == 1.0f && animator.script != 0,
-               "an endless fade never moves and never ends");
-
-    /* The most opcodes one update runs: 255 values and the stop. */
-    static f32 longest[255 * 2 + 1];
-    for (size_t i = 0; i < 255; ++i) {
-        longest[2 * i] = 3.0f;
-        longest[2 * i + 1] = (f32)i;
-    }
-    Fx_SetAnimatorScript(&animator, longest);
-    Fx_UpdateAnimatorScript(&animator);
-    Test_Check(animator.value == 254.0f && animator.script == 0,
-               "the longest burst runs in one update");
-
-    /* A value that counts up and down once a second repeats at every rate. */
-    static f32 blink[] = {3, 0.0f, 4, 1.0f, 7.5f, 4, 0.0f, 7.5f, 8};
-    for (int r = 0; r < 3; ++r) {
-        memset(&animator, 0, sizeof animator);
-        Fx_SetAnimatorScript(&animator, blink);
-        g_frameElapsedTime = 15.0f / (f32)rates[r];
-        for (int i = 0; i < rates[r] * 5; ++i) {
-            Fx_UpdateAnimatorScript(&animator);
-            Test_Check(animator.value >= 0.0f && animator.value <= 1.0f && animator.script != 0,
-                       "a fade stays in range");
-        }
-    }
-    g_frameElapsedTime = 1.0f;
-}
-
 static void test_fill_colour(void) {
-    const f32 bad[4] = {NAN, INFINITY, -INFINITY, -1.0f};
-
-    Fx_ApplyEffectContribution(0);
-    for (int i = 0; i < 4; ++i) {
-        EffectContribution contribution = {0};
-        contribution.x = contribution.y = contribution.z = contribution.weight =
-            contribution.scale = bad[i];
-        Fx_ApplyEffectContribution(&contribution);
-        Fx_UpdateFillMode();
-        for (int j = 0; j < 5; ++j)
-            Test_Check(g_menuModelFillColor[j] >= 0.0f && g_menuModelFillColor[j] <= 255.0f,
-                       "a colour byte");
-    }
     f32 value = INFINITY;
     Fx_ClampScalarRange(&value);
     Test_Check(value == 255.0f, "an endless value takes the ceiling");
@@ -344,7 +277,6 @@ int main(void) {
     test_broken_rows();
     test_particle_quads();
     test_timer_intervals();
-    test_scripts();
     test_fill_colour();
     puts("fx_ribbons_and_particles_edges: ok");
     return 0;

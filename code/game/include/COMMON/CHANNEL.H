@@ -24,7 +24,6 @@ extern void Gsky_SetShakeChannel(struct Channel *channel, float inputLevel, int 
 
 
 struct GameplayCamera;
-extern void Gsky_StartFadeModeOne(struct GameplayCamera *object);
 
 
 struct Channel;
@@ -40,7 +39,6 @@ extern float k_screenMessageInitialNearestDistance;
 
 extern float k_screenMessageWaveDefault;
 
-extern int Gsky_StartFadeModeTwo(struct GameplayCamera *outputStorage);
 
 
 extern void Gsky_ActivateMessagePool(struct ScreenMessageOwner *owner, struct GameplayCamera *pool);
@@ -71,7 +69,6 @@ extern void Gsky_AllocateScreenMessageStorage(void *screenMessageOwner, int coun
 extern float k_floorSurfaceUpperDistance;
 
 extern void Gsky_UpdateFloorSurface(void *gameplayCamera);
-
 
 /* Allocation buffer used by message storage constructors. */
 #include "COMMON/GAMEPLAY_CAMERA.H"

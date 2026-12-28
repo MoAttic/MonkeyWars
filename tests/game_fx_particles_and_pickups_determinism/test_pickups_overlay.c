@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* Every pickup of the real tables offered to players in varied states, the match counters and
+/* Every pickup of the real tables offered to players in varied states, the
  * controller profile reset from poisoned records, and the session modes a match moves through. The
  * player records are cleared as the game's pool clears them: poison reaches only what the call
  * under test is meant to set. */
@@ -23,15 +23,6 @@ extern void Rumble_InitPoolNodes(char *pool, char *nodes, s32 count);
 extern void Match_ResetMatchControllerState(char *match);
 extern void Match_ResetGameClockAndSelectSpawn(GameSession *session);
 extern void Match_StartMatchTransition(GameSession *session, s32 key);
-
-typedef struct MatchRules {
-    s32 mode, fragTag, teams, captureTheFlag;
-} MatchRules;
-extern void Confirming_InitMatchCounters(f32 duration, const MatchRules *rules);
-
-/* The counters read two constants the game library does not define. */
-float g_confirmationDialogTimeScale = 60.0f;
-f32 g_confirmationDialogDefaultTimeLimit = 900.0f;
 
 enum { PLAYERS = 3, CAPACITY = 200 };
 
@@ -141,27 +132,6 @@ static void pickups(const DetRun *run, Digest *digest) {
     DET_ADD(digest, g_gameSettings.counters.m_FragTagMode);
 }
 
-static void match_counters(const DetRun *run, Digest *digest) {
-    CGameStatus *state = &g_gameSettings.counters;
-    const MatchRules rules = {(s32)run->width, (s32)(run->hz % 2u), (s32)(run->height % 2u), 1};
-
-    memset(&g_gameSettings, run->poison, sizeof g_gameSettings);
-    Confirming_InitMatchCounters(run->width == 1 ? 0.0f : (f32)run->height / (f32)run->hz, &rules);
-    DET_ADD(digest, state->m_bFragTagOn);
-    DET_ADD(digest, state->teams);
-    DET_ADD(digest, state->m_CTFPlayerWithFlag);
-    DET_ADD(digest, state->timeLimit);
-    DET_ADD(digest, state->mask);
-    DET_ADD(digest, state->mode);
-    DET_ADD(digest, state->elapsed);
-    DET_ADD(digest, state->m_bCTFOn);
-    DET_ADD(digest, state->scores);
-    DET_ADD(digest, state->counts);
-    DET_ADD(digest, state->round);
-    DET_ADD(digest, state->state);
-    memset(&g_gameSettings, 0, sizeof g_gameSettings);
-}
-
 static void controller_profile(const DetRun *run, Digest *digest) {
     static ControllerProfile profile;
 
@@ -248,7 +218,6 @@ static void session_modes(const DetRun *run, Digest *digest) {
 
 int main(void) {
     Det_Check("pickups", pickups);
-    Det_Check("match counters", match_counters);
     Det_Check("controller profile", controller_profile);
     Det_Check("session modes", session_modes);
     puts("determinism pickups_overlay: ok");

@@ -45,7 +45,6 @@ typedef struct Outside {
     int stateBit;
     int sightBlocked;
     LevelActor *sightBlocker;
-    f32 clearAimAngle;
     SharedPlayer *transientPlayer;
     /* Called for every link dispatch, so a test can pass a blast on to the next device. */
     void (*onLinks)(LevelActor *source, int mask);

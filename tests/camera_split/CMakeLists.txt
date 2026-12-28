@@ -52,13 +52,11 @@ set(camera_text_units
     "${root}/code/game/src/CAMERA/CAMERA/CAMERA_LENS.c"
     "${root}/code/game/src/CAMERA/GSKY/SKY_POSTSCALEDSCREENMESSAGE.c"
     "${root}/code/game/src/CAMERA/GSKY/SKY_POSTTARGETEDSCREENMESSAGE.c"
-    "${root}/code/game/src/CAMERA/GSKY/RECYCLE/SKY_POSTSCREENMESSAGE.c"
     "${root}/code/game/src/CAMERA/GSKY/SKY_DRAWLENSFLARE.c"
     "${root}/code/game/src/ENGINE/CACHE/LIST/LIST.c"
     "${root}/code/qcommon/com_seat.c")
 set_source_files_properties("${root}/code/game/src/CAMERA/GSKY/SKY_POSTSCALEDSCREENMESSAGE.c"
     "${root}/code/game/src/CAMERA/GSKY/SKY_POSTTARGETEDSCREENMESSAGE.c"
-    "${root}/code/game/src/CAMERA/GSKY/RECYCLE/SKY_POSTSCREENMESSAGE.c"
     "${root}/code/game/src/CAMERA/GSKY/SKY_DRAWLENSFLARE.c" "${root}/code/game/src/ENGINE/CACHE/LIST/LIST.c"
     PROPERTIES COMPILE_OPTIONS "-w;${RAGE_ORIGINAL_C_WARNING_FLAGS}")
 add_executable(test_camera_text test_camera_text.c ${camera_text_units})

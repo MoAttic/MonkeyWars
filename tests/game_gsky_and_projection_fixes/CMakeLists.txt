@@ -4,12 +4,9 @@
 set(game "${PROJECT_SOURCE_DIR}/code/game/src")
 set(gsky "${game}/CAMERA/GSKY")
 set(gsky_units
-    "${game}/CAMERA/ALLOCATESCENEEFFECT/ALLOCATESCENEEFFECT.c"
     "${gsky}/GSKY_CONTAINSVISIBLEPOINT.c"
     "${gsky}/GSKY_FINDSCREENMESSAGE.c"
-    "${gsky}/GSKY_GETDISTANCETO.c"
     "${gsky}/GSKY_GETFLOORSURFACESHAKE.c"
-    "${gsky}/GSKY_GETMASKEDEFFECTCOLOR.c"
     "${gsky}/GSKY_GETOBJECTPOSITIONAT260.c"
     "${gsky}/GSKY_LOADPROJECTIONMATRIX.c"
     "${gsky}/GSKY_PROJECTTOSCREEN.c"
@@ -19,8 +16,6 @@ set(gsky_units
     "${gsky}/GSKY_SETGAMEPLAYMODE.c"
     "${gsky}/GSKY_SETPLAYERVIEWINPUTS.c"
     "${gsky}/GSKY_STARTFADE.c"
-    "${gsky}/GSKY_STARTFADEMODEONE.c"
-    "${gsky}/GSKY_STARTFADEMODETWO.c"
     "${gsky}/SKY_STARTSCALEDSHAKE.c"
     "${game}/ONSCRN/ONSCREEN_DRAWSCALEDMASKEDIMAGE.c"
     "${game}/ENGINE/VISDATA/VISDATA.c"

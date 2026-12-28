@@ -331,7 +331,6 @@ void Camera_DrawViewportOverlays(GameplayCamera *entity) {
     Cinema_DrawSequenceOverlay(entity);
 }
 
-
 /* 80233920_2.CPP */
 extern u32 g_gameLoopFrameCount;
 
@@ -691,7 +690,6 @@ extern void Graphu64_TransformPoints(void *, CVector3 *, CVector3 *, s32);
 extern void Visdata_BuildFrustumPlanes(void *, CVector3 *, CVector3 *, CVector3 *, CVector3 *, CVector3 *);
 extern void Region_ComputePointBounds(void *, s32, CVector3 *);
 
-
 static void camera_update_frustum_bounds(GameplayCamera *camera, int custom_fov) {
     CVector3 pts[5];
     CVector3 *out;
@@ -974,7 +972,6 @@ typedef struct Lights CameraFrameLights;
 
 
 extern CameraModeCallback *g_cameraModeCallbacks[];
-
 
 /* unable to generate initializer: unknown type; const */
 
@@ -1583,7 +1580,6 @@ const char g_camerasText[8] = "Cameras";
 const unsigned char k_CameraEncodedBytes[13] = "Camera Texts";
 #endif
 
-
 /* 800C83DC.CPP */
 #if !(defined(VERSION_US_REV1))
 const float k_CameraEncodedWordsBlock4[1] = {
@@ -1601,11 +1597,10 @@ const float k_CameraOneWords[1] = {
 /* 8023660C.CPP */
 /* Eases a camera's four framing values at 0x29C, 0x2A0, 0x2A4 and 0x2A8 toward their targets by 16 each
  * frame, snapping to the targets when Control_IsSnapshotActive_Camera reports a cut and recording the easing rate 30 in
- * g_cameraFramingTransitionTimer whenever a value moves. Adapted from Gsky_StepValueTowardTarget as a static helper.
+ * g_cameraFramingTransitionTimer whenever a value moves.
  */
 
 extern s32 Control_IsSnapshotActive(void);
-
 
 static inline f32 Camera_ApproachValue(f32 value, f32 target, f32 step) {
     if (Control_IsSnapshotActive() != 0) {
@@ -1921,7 +1916,6 @@ void Camera_DrawViewportBorder(GameplayCamera *racer) {
 
 
 extern ScreenMessageSubstitutionSource g_screenMessageSubstitutionSource;
-
 
 static inline CCameraText *recycle(struct ScreenMessageOwner *owner, GameplayCamera *pool) {
     CCameraText *oldest;

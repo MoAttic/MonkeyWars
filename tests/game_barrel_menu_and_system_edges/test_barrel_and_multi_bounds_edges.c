@@ -31,8 +31,6 @@ extern s32 Cbarrel_IsTargetInViewCone(LevelActor *viewer, LevelActor *target, f3
 extern LevelActor *Cbarrel_SelectCombatTarget(LevelActor *actor, struct Dest *tracker,
                                               s32 lineOfSight, s32 combat);
 extern void Cbarrel_ResolveTrackGoal(LevelActor *actor, struct Dest *tracker, CTargetInfo *out);
-extern s32 Cbarrel_SelectWeightedAnimation(void *owner, s32 unused, struct IntPair *table,
-                                           s32 flags);
 extern f32 Gobjinst_GetActorRadius(LevelActor *actor);
 extern void Lists_ClearWeightedTable(WeightedTable *table);
 extern s32 Lists_AppendWeightedEntry(WeightedTable *table, s16 value, s16 weight);
@@ -228,22 +226,7 @@ static void test_track_goal_without_target(void) {
     }
 }
 
-static void test_weighted_animation(void) {
-    static SharedPlayer owner;
-    struct IntPair none[] = {{-1, 7}};
-    struct IntPair sentinel[] = {{0, 8}, {-1, 0}};
-    struct IntPair two[] = {{1, 11}, {2, 12}, {-1, 0}};
-
-    place(&owner, &character, (CVector3){0.0f, 0.0f, 0.0f});
-    Test_Check(Cbarrel_SelectWeightedAnimation(&owner, 0, none, -1) == 7,
-               "an empty table answers its first id");
-    Test_Check(Cbarrel_SelectWeightedAnimation(&owner, 0, sentinel, 0) == 8,
-               "a zero mask alone answers its id");
-    Test_Check(Cbarrel_SelectWeightedAnimation(&owner, 0, two, 0) == 11,
-               "no matching mask answers the first id");
-    Test_Check(Cbarrel_SelectWeightedAnimation(&owner, 0, two, -1) == 11,
-               "no loaded animation answers the first id");
-
+static void test_weighted_picker(void) {
     WeightedTable table;
     Lists_ClearWeightedTable(&table);
     Test_Check(Lists_ChooseWeightedTableEntry(&table) == -1, "an empty picker picks nothing");
@@ -388,7 +371,7 @@ int main(void) {
     test_view_cone();
     test_empty_target_lists();
     test_track_goal_without_target();
-    test_weighted_animation();
+    test_weighted_picker();
     test_arena_bounds();
     test_match_counts();
     test_game_over_timer();

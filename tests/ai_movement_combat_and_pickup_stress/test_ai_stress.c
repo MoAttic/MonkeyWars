@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* AI and player units under stress: nearest player search with hostile positions, stun amounts, the
- * climbing, wading and floating states at odd frame steps, impact slots
- * and weighted animation picks. The calls each unit makes are stood in
+ * climbing, wading and floating states at odd frame steps and impact
+ * slots. The calls each unit makes are stood in
  * for here. */
 #include "COMMON/ACTOR_HEADER.H"
 #include "COMMON/AIPROFILE.H"
@@ -34,8 +34,6 @@ extern void Player_UpdateSwimmingState(SharedPlayer *player, struct LevelActor *
 extern void Player_UpdateWadingState(SharedPlayer *player, LevelActor *body, f32 frameStep);
 extern void Player_UpdateFloatingState(SharedPlayer *player, LevelActor *body, f32 frameStep);
 extern s32 Barrel_GetImpactSlot(void *actor);
-extern s32 Cbarrel_SelectWeightedAnimation(void *owner, s32 unused, struct IntPair *table,
-                                           s32 flags);
 extern f32 g_playerDamageTimerDurationScale;
 
 enum { CROWD = 64 };
@@ -404,35 +402,6 @@ static void check_impact_slots(void) {
     Test_Check(Barrel_GetImpactSlot(player) == 4, "a spent shield does not");
 }
 
-static void check_weighted_animation(void) {
-    static struct IntPair empty[] = {{-1, 41}};
-    static struct IntPair masked[] = {{1, 10}, {2, 20}, {0, 30}, {4, 40}, {-1, 0}};
-    static struct IntPair crowded[101];
-    reset();
-    Test_Check(Cbarrel_SelectWeightedAnimation(nullptr, 0, empty, -1) == 41,
-               "an empty table gives its first id");
-    Test_Check(Cbarrel_SelectWeightedAnimation(nullptr, 0, masked, 2) == 20,
-               "the flags pick the only match");
-    Test_Check(Cbarrel_SelectWeightedAnimation(nullptr, 0, masked, 0) == 10,
-               "no match gives the first id");
-    s_missing_below = 1000;
-    Test_Check(Cbarrel_SelectWeightedAnimation(nullptr, 0, masked, -1) == 10,
-               "missing animations give the first id");
-    s_missing_below = 0;
-    for (int i = 0; i < 100; i++) {
-        crowded[i].first = 1;
-        crowded[i].second = i;
-    }
-    crowded[100].first = -1;
-    for (s_random = 0; s_random < 240; s_random++) {
-        const s32 pick = Cbarrel_SelectWeightedAnimation(nullptr, 0, crowded, 1);
-        Test_Check(pick >= 0 && pick < 24, "a crowded table keeps its first 24 choices");
-    }
-    s_random = 239;
-    Test_Check(Cbarrel_SelectWeightedAnimation(nullptr, 0, crowded, 1) == 23,
-               "the last kept choice can be drawn");
-}
-
 /**
  * Runs the AI and player stress checks.
  *
@@ -446,7 +415,6 @@ int main(void) {
     check_wading();
     check_floating_exit();
     check_impact_slots();
-    check_weighted_animation();
     puts("ai stress: ok");
     return 0;
 }

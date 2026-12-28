@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* A turret fed numbers it cannot aim with, and the weapon state request. The real units run from
+/* A turret fed numbers it cannot aim with, and its activation. The real units run from
  * the game library. Only the track goals and the track ride are stood in for. With a case name as
  * argument only that case runs. */
 #include "AI/ENEMIES/TURRETAI.H"
@@ -10,7 +10,6 @@
 #include "COMMON/PROBE.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "WEAPONS/BARREL_UPDATETRACKGOALS.H"
-#include "WEAPONS/WEAPONAI_FORWARDACTORSTATEREQUEST.H"
 #include "test_check.h"
 
 #include <math.h>
@@ -239,10 +238,6 @@ static void case_rates(void) {
 }
 
 static void case_entry(void) {
-    arrange();
-    Weaponai_ForwardActorStateRequest(&turret.owner, &turret.owner.behavior, 7);
-    Test_Check(turret.owner.behavior.state == 7, "the state request is forwarded as given");
-
     arrange();
     Test_Check(Turret_Anim_ACTIVATE(&turret.owner, &turret.owner.behavior) != 0,
                "activation has an animation");

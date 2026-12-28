@@ -55,7 +55,6 @@ struct CTeamSelectTeam_t {
 };
 
 
-extern float g_barrelClearAimClearance;
 
 
 struct BarrelWordPair;

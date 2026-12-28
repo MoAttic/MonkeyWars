@@ -12,8 +12,6 @@
 
 const struct NetSeam *g_netSeam;
 
-float g_confirmationDialogTimeScale;
-float g_confirmationDialogDefaultTimeLimit = 36000.0f;
 float k_menuInitialCounterValue = 2.5f;
 int32_t g_hudReferenceViewportWidth, g_hudReferenceViewportHeight;
 int32_t g_cameraFramingTransitionTimer;

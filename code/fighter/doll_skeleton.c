@@ -24,6 +24,21 @@ uint32_t DollSkeleton_Anatomy(const DollSkeleton *skeleton, uint32_t joint, uint
 }
 
 /**
+ * Gives how heavy a bone is beside the others. It is the weight of that part of a body and never the size of its box, since a
+ * spike or a shell takes much room. A chest of all the weight over light hips would swing the whole body at each small turn.
+ * @param anatomy The MoTechAnatomy of the bone, 0 for the root.
+ * @return Kilograms in a body of about 71.
+ */
+float DollSkeleton_Weight(uint32_t anatomy) {
+    static const float weights[] = {
+        [0] = 12.0f,                      [MOTECH_ANATOMY_SPINE] = 22.0f,   [MOTECH_ANATOMY_NECK] = 5.0f,
+        [MOTECH_ANATOMY_CLAVICLE] = 1.5f, [MOTECH_ANATOMY_SHOULDER] = 2.5f, [MOTECH_ANATOMY_ELBOW] = 1.5f,
+        [MOTECH_ANATOMY_WRIST] = 0.6f,    [MOTECH_ANATOMY_HIP] = 9.0f,      [MOTECH_ANATOMY_KNEE] = 4.0f,
+        [MOTECH_ANATOMY_ANKLE] = 1.2f,    [MOTECH_ANATOMY_TAIL] = 2.0f};
+    return anatomy < sizeof weights / sizeof weights[0] ? weights[anatomy] : 0.0f;
+}
+
+/**
  * Stands a skeleton straight. A joint of the cartridge that is not turned lies along the axes of the whole body, so its limbs
  * hang straight once no joint is turned. A joint that no body has goes straight on from the limb above.
  * @param skeleton The skeleton.

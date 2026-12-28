@@ -423,6 +423,12 @@ static void refuses(void) {
     Test_Check(cast != nullptr && DollSkeleton_Anatomy(cast, 15, 0) == MOTECH_ANATOMY_ELBOW, "a forearm turns at the elbow");
     Test_Check(DollSkeleton_Anatomy(cast, 15, 1) == MOTECH_ANATOMY_SHOULDER, "and at the shoulder under a bare upper arm");
     Test_Check(DollSkeleton_Anatomy(cast, 14, 1) == MOTECH_ANATOMY_SHOULDER, "a bare collar bone leaves an arm its shoulder");
+    Test_Check(DollSkeleton_Weight(0) > 5.0f && DollSkeleton_Weight(MOTECH_ANATOMY_SPINE) < 2.0f * DollSkeleton_Weight(0),
+               "no chest swings its hips about");
+    for (uint32_t i = MOTECH_ANATOMY_SPINE; i <= MOTECH_ANATOMY_TAIL; ++i) {
+        Test_Check(DollSkeleton_Weight(i) >= 0.5f, "each part of a body has a weight");
+    }
+    Test_Check(DollSkeleton_Weight(MOTECH_ANATOMY_TAIL + 1) == 0.0f, "and what is none has not");
     Test_Check(DollSkeleton_Anatomy(cast, 16, 0) == 0, "the joint at the weapon is no wrist");
     Test_Check(DollSkeleton_Anatomy(cast, 3, 1) == MOTECH_ANATOMY_HIP, "a shin under a bare thigh turns at the hip");
     make_figure(&rig, &LAYOUTS[0]); /* without hands and with the skin of a forearm to its side */

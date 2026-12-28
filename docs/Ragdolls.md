@@ -40,7 +40,8 @@ hand rides on its forearm, and the forearm counts as straight when it goes on al
 
 The animation may take a limb past its reach. The physics then brings it back as the animation lets go.
 
-The boxes of a base character take the size the model is drawn at, so a grown fighter falls with larger ones. A side is at
+Each bone of a base character weighs what that part of a body weighs, whatever room its skin takes. The boxes of a base character
+take the size the model is drawn at, so a grown fighter falls with larger ones. A side is at
 most 4 m long and the middle of a box at most 2 m from its joint. The physics starts no ragdoll much past that.
 
 ## On the ground

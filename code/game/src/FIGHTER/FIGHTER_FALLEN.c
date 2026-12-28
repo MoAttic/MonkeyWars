@@ -431,8 +431,7 @@ static Skin skin_of(const Shared_PlayerSettingsRecord *record, const Pack_Model 
     return skin;
 }
 
-/* The box around the skin of a bone in the space of its joint, and how heavy it is before the fighter is weighed. 0 for a
- * joint without skin. */
+/* The box around the skin of a bone in the space of its joint, and how much room it takes. 0 for a joint without skin. */
 static float base_box(Base *base, Pack_DollBone *bone, const Skin *skin) {
     const uint32_t i = bone->joint;
     const float *s = base->shape[i];
@@ -469,8 +468,11 @@ static void base_place(const Record record, MoTechPose *place, float shape[9]) {
     }
 }
 
-/* Weighs a fighter by its height and shares that among its bones by their size. */
-static void base_weigh(Base *base, const float *sizes, float whole) {
+/* Weighs a fighter by its height and shares that among its bones as a body does. */
+static void base_weigh(Base *base) {
+    float whole = 0.0f;
+    for (uint32_t i = 0; i < base->source.bone_count; ++i)
+        whole += DollSkeleton_Weight(i == 0 ? 0 : base->bones[i].anatomy);
     float low = INFINITY, high = -INFINITY;
     for (uint32_t i = 0; i < base->source.joint_count; ++i) {
         low = fminf(low, base->bind[i].position.y);
@@ -479,7 +481,7 @@ static void base_weigh(Base *base, const float *sizes, float whole) {
     const float height = (high - low) / BASE_HEIGHT;
     const float mass = FIGHTER_NOMINAL_MASS * fminf(fmaxf(height * height * height, 1.0f), BASE_HEAVIEST);
     for (uint32_t i = 0; i < base->source.bone_count; ++i)
-        base->bones[i].mass = fmaxf(mass * sizes[i] / whole, BASE_LIGHTEST);
+        base->bones[i].mass = fmaxf(mass * DollSkeleton_Weight(i == 0 ? 0 : base->bones[i].anatomy) / whole, BASE_LIGHTEST);
 }
 
 /* Only what shows gets a body. The first joint of a cartridge model stands between the feet and shows nothing. A body there
@@ -489,7 +491,7 @@ static Base *make_base(const BoxContactPartTable *table, const Record *records, 
     if (base == NULL)
         G_Fatal("Fighter: no memory for a body");
     static Pack_DollBone limbs[BONES]; /* one for each joint, before it is known what hangs on what */
-    float skins[BONES], sizes[BONES], whole = 0.0f;
+    float skins[BONES];
     int32_t parents[BONES];
     DollHang hangs[BONES];
     const uint32_t count = (uint32_t)table->count;
@@ -528,10 +530,8 @@ static Base *make_base(const BoxContactPartTable *table, const Record *records, 
         bone->parent = hangs[b].parent;
         bone->rise = hangs[b].rise;
         bone->anatomy = DollSkeleton_Anatomy(skeleton, bone->joint, bone->rise);
-        sizes[b] = skins[bone->joint];
-        whole += sizes[b];
     }
-    base_weigh(base, sizes, whole);
+    base_weigh(base);
     return base;
 }
 

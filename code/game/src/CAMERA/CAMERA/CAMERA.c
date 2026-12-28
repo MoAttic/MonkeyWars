@@ -882,9 +882,9 @@ static float Camera_SeatAspect(const GameplayCamera *camera) {
     return Camera_ViewAspect(Camera_SharedViews(g_gameSession.players));
 }
 
-/* The aspect of the surface a camera's picture fills. A player camera takes the pixels of its seat's own window or of
- * the render target, which already has the shape r_aspectRatio names. The ownerless rendering camera draws the menu previews, which are laid out on the authored 4:3
- * frame, so it keeps the base aspect. */
+/* The aspect of the surface a camera's picture fills. A player camera takes the pixels of its seat's own window or of the
+ * render target, which already has the shape r_aspectRatio names. The ownerless rendering camera draws the menu previews,
+ * which are laid out on the authored 4:3 frame, so it keeps the base aspect. */
 static float Camera_FilledAspect(const GameplayCamera *camera) {
     if (camera == &g_gameSession.players->rendering) {
         return CAMERA_BASE_ASPECT;

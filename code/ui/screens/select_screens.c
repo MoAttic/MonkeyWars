@@ -972,7 +972,8 @@ static MwuiNode build_controls(const UI_SelectState *state, SelectWindow window)
         inward = cell >= 0 ? cell_id(cell) : 0;
     }
     strap = (MwuiStep){.right = inward, .up = inward};
-    add(&page, (MwuiNode){.kind = MWUI_BUTTON, .id = UI_SELECT_ID_CHARACTER_COSTUME, .bare = 1, .strap = 1, .say = MWUI_SAY_STRAP, .hold = MWUI_HOLD_LEFT,
+    add(&page, (MwuiNode){.kind = MWUI_BUTTON, .id = UI_SELECT_ID_CHARACTER_COSTUME, .bare = 1, .strap = 1,
+                          .say = MWUI_SAY_STRAP, .hold = MWUI_HOLD_LEFT,
                           .step = &strap, .cells = {28, 104, 50, 14}});
     if (window.shown < window.columns) {
         add_turns(&page, window);

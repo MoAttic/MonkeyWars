@@ -394,7 +394,6 @@ clean.function-complexity code/fighter/fighter_doll.c 1
 clean.function-complexity code/fighter/fighter_pose.c 1
 clean.function-complexity code/fighter/ragdoll_handoff.c 1
 clean.function-complexity code/game/src/ACHIEVE/MATCH/MATCH_GETRESULTTEXT.c 30
-clean.function-complexity code/game/src/ACHIEVE/MATCH/MATCH_UPDATERANKTEXT.c 44
 clean.function-complexity code/game/src/AI/BARREL/BARREL_GETFACINGSIDE.c 1
 clean.function-complexity code/game/src/AI/BARREL/BARREL_GETIMPACTSLOT.c 20
 clean.function-complexity code/game/src/AI/BARREL/CBARREL_RESOLVETRACKGOAL.c 18

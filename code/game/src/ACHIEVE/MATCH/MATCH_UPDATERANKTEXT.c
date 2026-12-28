@@ -24,14 +24,25 @@
 #define g_matchAchievementQualificationFlagB (*((s8 *)(SettingsStorage() + 0x25)))
 
 extern s32 g_playerCountedShots[];
+/* Whether a match counts for the levels of a profile: two people fired enough shots in it. A match that sets neither
+ * qualification flag never counts. */
+static bool match_qualifies(void) {
+    s32 count = 0;
+    if (g_matchAchievementQualificationFlagA <= 0 && g_matchAchievementQualificationFlagB <= 0) {
+        return false;
+    }
+    for (s32 i = 0; i < COM_SEAT_MAX; i++) {
+        const Shared_PlayerSettingsRecord *rec = &g_gameSettings.playerSettings[i];
+        if (rec->enabled == 1 && rec->locked != rec->enabled && g_playerCountedShots[i] >= 76) {
+            count++;
+        }
+    }
+    return count >= 2;
+}
+
 /* Increment the capped player match count and eligible level count. */
 void Match_UpdateMatchCounters(s32 playerIndex, s32 counterIndex) {
-    s32 count;
-    s32 i;
-    s32 eligible;
     s32 value;
-    s32 result;
-    Shared_PlayerSettingsRecord *rec;
     enum { CARTRIDGE_LEVELS = 36 };
     if (playerIndex < 0 || playerIndex >= (s32)(sizeof g_localPlayerProfiles / sizeof g_localPlayerProfiles[0])) {
         return;
@@ -46,27 +57,7 @@ void Match_UpdateMatchCounters(s32 playerIndex, s32 counterIndex) {
     /* The count comes from the card and may hold any value, so it is capped before it is raised. */
     value = g_profileAchievementCountRows[playerIndex][0];
     g_profileAchievementCountRows[playerIndex][0] = value < 99999 ? value + 1 : 99999;
-    if (g_matchAchievementQualificationFlagA <= 0 && g_matchAchievementQualificationFlagB <= 0) {
-        result = 0;
-    } else {
-        eligible = 1;
-        count = 0;
-        for (i = 0; i < COM_SEAT_MAX; i++) {
-            rec = &g_gameSettings.playerSettings[i];
-            if (rec->enabled == 1) {
-                if (rec->locked != rec->enabled) {
-                    if (g_playerCountedShots[i] >= 76) {
-                        count++;
-                    }
-                }
-            }
-        }
-        if (count < 2) {
-            eligible = 0;
-        }
-        result = eligible;
-    }
-    if (result == 1 && counterIndex >= 0 && counterIndex < (s32)sizeof g_localPlayerProfiles[0].plays) {
+    if (match_qualifies() && counterIndex >= 0 && counterIndex < (s32)sizeof g_localPlayerProfiles[0].plays) {
         if (g_gameSettings.laps >= 10 || g_gameSettings.players >= 10) {
             value = g_profileAchievementCounters[counterIndex + playerIndex * 400] + 1;
             if (value >= 6) {
@@ -106,222 +97,48 @@ extern char *g_profileRank18LocalizedTitles[];
 extern void *g_profileRank19LocalizedTitles[];
 #endif
 
-char *Match_UpdateRankText(s32 index) {
-    s32 count;
-    s32 i;
-    char *text;
-    s32 rank;
-    if (index < 0 || index >= 4) {
+/* The title of a rank in the language of the game. */
+static char *rank_title(s32 rank) {
 #if defined(VERSION_DE) || defined(VERSION_US) || defined(VERSION_US_REV1)
-        return (((char *)(g_profileRankTitles[0])));
+    return g_profileRankTitles[rank];
 #elif defined(VERSION_EU) || defined(VERSION_EU_X)
-        return ((g_profileRank0LocalizedTitles)[g_languageIndex]);
+    static void *const *const titles[] = {
+        g_profileRank0LocalizedTitles,  g_profileRank1LocalizedTitles,  g_profileRank2LocalizedTitles,
+        g_profileRank3LocalizedTitles,  g_profileRank4LocalizedTitles,  g_profileRank5LocalizedTitles,
+        g_profileRank6LocalizedTitles,  g_profileRank7LocalizedTitles,  g_profileRank8LocalizedTitles,
+        g_profileRank9LocalizedTitles,  g_profileRank10LocalizedTitles, g_profileRank11LocalizedTitles,
+        g_profileRank12LocalizedTitles, g_profileRank13LocalizedTitles, g_profileRank14LocalizedTitles,
+        g_profileRank15LocalizedTitles, g_profileRank16LocalizedTitles, g_profileRank17LocalizedTitles,
+        (void *const *)g_profileRank18LocalizedTitles, g_profileRank19LocalizedTitles,
+    };
+    return titles[rank][g_languageIndex];
 #endif
+}
+
+/* The rank of a player with a number of achievements: one step for each entry of the table that the number reaches. */
+static s32 rank_for(s32 achievements) {
+    static const u8 reached[] = {2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 25, 28, 31, 34, 37, 40, 45, 50};
+    s32 rank = 0;
+    while (rank < (s32)sizeof reached && achievements >= reached[rank]) {
+        rank++;
     }
-    count = 0;
-    i = 0;
-    do {
+    return rank;
+}
+
+char *Match_UpdateRankText(s32 index) {
+    enum { ACHIEVEMENTS = 50 };
+    s32 count = 0;
+    if (index < 0 || index >= 4) {
+        return rank_title(0);
+    }
+    for (s32 i = 0; i < ACHIEVEMENTS; i++) {
         if (Defs_TestBit(g_localPlayerProfiles[index].achievementFlags, i) == 1) {
-#line 115
             count++;
         }
-        i++;
-    } while (i < 50);
-    switch (count) {
-    case 0:
-    case 1:
-        rank = 0;
-#if defined(VERSION_DE) || defined(VERSION_US) || defined(VERSION_US_REV1)
-        text = (((char *)(g_profileRankTitles[0])));
-#elif defined(VERSION_EU) || defined(VERSION_EU_X)
-        text = ((g_profileRank0LocalizedTitles)[g_languageIndex]);
-#endif
-        break;
-    case 2:
-    case 3:
-        rank = 1;
-#if defined(VERSION_DE) || defined(VERSION_US) || defined(VERSION_US_REV1)
-        text = (((char *)(g_profileRankTitles[1])));
-#elif defined(VERSION_EU) || defined(VERSION_EU_X)
-        text = ((g_profileRank1LocalizedTitles)[g_languageIndex]);
-#endif
-        break;
-    case 4:
-    case 5:
-        rank = 2;
-#if defined(VERSION_DE) || defined(VERSION_US) || defined(VERSION_US_REV1)
-        text = (((char *)(g_profileRankTitles[2])));
-#elif defined(VERSION_EU) || defined(VERSION_EU_X)
-        text = ((g_profileRank2LocalizedTitles)[g_languageIndex]);
-#endif
-        break;
-    case 6:
-    case 7:
-        rank = 3;
-#if defined(VERSION_DE) || defined(VERSION_US) || defined(VERSION_US_REV1)
-        text = (((char *)(g_profileRankTitles[3])));
-#elif defined(VERSION_EU) || defined(VERSION_EU_X)
-        text = ((g_profileRank3LocalizedTitles)[g_languageIndex]);
-#endif
-        break;
-    case 8:
-    case 9:
-        rank = 4;
-#if defined(VERSION_DE) || defined(VERSION_US) || defined(VERSION_US_REV1)
-        text = (((char *)(g_profileRankTitles[4])));
-#elif defined(VERSION_EU) || defined(VERSION_EU_X)
-        text = ((g_profileRank4LocalizedTitles)[g_languageIndex]);
-#endif
-        break;
-    case 10:
-    case 11:
-        rank = 5;
-#if defined(VERSION_DE) || defined(VERSION_US) || defined(VERSION_US_REV1)
-        text = (((char *)(g_profileRankTitles[5])));
-#elif defined(VERSION_EU) || defined(VERSION_EU_X)
-        text = ((g_profileRank5LocalizedTitles)[g_languageIndex]);
-#endif
-        break;
-    case 12:
-    case 13:
-        rank = 6;
-#if defined(VERSION_DE) || defined(VERSION_US) || defined(VERSION_US_REV1)
-        text = (((char *)(g_profileRankTitles[6])));
-#elif defined(VERSION_EU) || defined(VERSION_EU_X)
-        text = ((g_profileRank6LocalizedTitles)[g_languageIndex]);
-#endif
-        break;
-    case 14:
-    case 15:
-        rank = 7;
-#if defined(VERSION_DE) || defined(VERSION_US) || defined(VERSION_US_REV1)
-        text = (((char *)(g_profileRankTitles[7])));
-#elif defined(VERSION_EU) || defined(VERSION_EU_X)
-        text = ((g_profileRank7LocalizedTitles)[g_languageIndex]);
-#endif
-        break;
-    case 16:
-    case 17:
-        rank = 8;
-#if defined(VERSION_DE) || defined(VERSION_US) || defined(VERSION_US_REV1)
-        text = (((char *)(g_profileRankTitles[8])));
-#elif defined(VERSION_EU) || defined(VERSION_EU_X)
-        text = ((g_profileRank8LocalizedTitles)[g_languageIndex]);
-#endif
-        break;
-    case 18:
-    case 19:
-        rank = 9;
-#if defined(VERSION_DE) || defined(VERSION_US) || defined(VERSION_US_REV1)
-        text = (((char *)(g_profileRankTitles[9])));
-#elif defined(VERSION_EU) || defined(VERSION_EU_X)
-        text = ((g_profileRank9LocalizedTitles)[g_languageIndex]);
-#endif
-        break;
-    case 20:
-    case 21:
-        rank = 10;
-#if defined(VERSION_DE) || defined(VERSION_US) || defined(VERSION_US_REV1)
-        text = (((char *)(g_profileRankTitles[10])));
-#elif defined(VERSION_EU) || defined(VERSION_EU_X)
-        text = ((g_profileRank10LocalizedTitles)[g_languageIndex]);
-#endif
-        break;
-    case 22:
-    case 23:
-    case 24:
-        rank = 11;
-#if defined(VERSION_DE) || defined(VERSION_US) || defined(VERSION_US_REV1)
-        text = (((char *)(g_profileRankTitles[11])));
-#elif defined(VERSION_EU) || defined(VERSION_EU_X)
-        text = ((g_profileRank11LocalizedTitles)[g_languageIndex]);
-#endif
-        break;
-    case 25:
-    case 26:
-    case 27:
-        rank = 12;
-#if defined(VERSION_DE) || defined(VERSION_US) || defined(VERSION_US_REV1)
-        text = (((char *)(g_profileRankTitles[12])));
-#elif defined(VERSION_EU) || defined(VERSION_EU_X)
-        text = ((g_profileRank12LocalizedTitles)[g_languageIndex]);
-#endif
-        break;
-    case 28:
-    case 29:
-    case 30:
-        rank = 13;
-#if defined(VERSION_DE) || defined(VERSION_US) || defined(VERSION_US_REV1)
-        text = (((char *)(g_profileRankTitles[13])));
-#elif defined(VERSION_EU) || defined(VERSION_EU_X)
-        text = ((g_profileRank13LocalizedTitles)[g_languageIndex]);
-#endif
-        break;
-    case 31:
-    case 32:
-    case 33:
-        rank = 14;
-#if defined(VERSION_DE) || defined(VERSION_US) || defined(VERSION_US_REV1)
-        text = (((char *)(g_profileRankTitles[14])));
-#elif defined(VERSION_EU) || defined(VERSION_EU_X)
-        text = ((g_profileRank14LocalizedTitles)[g_languageIndex]);
-#endif
-        break;
-    case 34:
-    case 35:
-    case 36:
-        rank = 15;
-#if defined(VERSION_DE) || defined(VERSION_US) || defined(VERSION_US_REV1)
-        text = (((char *)(g_profileRankTitles[15])));
-#elif defined(VERSION_EU) || defined(VERSION_EU_X)
-        text = ((g_profileRank15LocalizedTitles)[g_languageIndex]);
-#endif
-        break;
-    case 37:
-    case 38:
-    case 39:
-        rank = 16;
-#if defined(VERSION_DE) || defined(VERSION_US) || defined(VERSION_US_REV1)
-        text = (((char *)(g_profileRankTitles[16])));
-#elif defined(VERSION_EU) || defined(VERSION_EU_X)
-        text = ((g_profileRank16LocalizedTitles)[g_languageIndex]);
-#endif
-        break;
-    case 40:
-    case 41:
-    case 42:
-    case 43:
-    case 44:
-        rank = 17;
-#if defined(VERSION_DE) || defined(VERSION_US) || defined(VERSION_US_REV1)
-        text = (((char *)(g_profileRankTitles[17])));
-#elif defined(VERSION_EU) || defined(VERSION_EU_X)
-        text = ((g_profileRank17LocalizedTitles)[g_languageIndex]);
-#endif
-        break;
-    case 45:
-    case 46:
-    case 47:
-    case 48:
-    case 49:
-        rank = 18;
-#if defined(VERSION_DE) || defined(VERSION_US) || defined(VERSION_US_REV1)
-        text = (((char *)(g_profileRankTitles[18])));
-#elif defined(VERSION_EU) || defined(VERSION_EU_X)
-        text = ((g_profileRank18LocalizedTitles)[g_languageIndex]);
-#endif
-        break;
-    default:
-        rank = 19;
-#if defined(VERSION_DE) || defined(VERSION_US) || defined(VERSION_US_REV1)
-        text = (((char *)(g_profileRankTitles[19])));
-#elif defined(VERSION_EU) || defined(VERSION_EU_X)
-        text = ((g_profileRank19LocalizedTitles)[g_languageIndex]);
-#endif
-        break;
     }
+    const s32 rank = rank_for(count);
     g_localPlayerProfiles[index].rank = rank;
-    return text;
+    return rank_title(rank);
 }
 #if defined(__has_include)
 #endif

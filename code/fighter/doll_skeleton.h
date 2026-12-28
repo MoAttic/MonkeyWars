@@ -26,6 +26,15 @@ typedef struct DollSkeleton {
  */
 const DollSkeleton *DollSkeleton_Find(const int32_t *parents, uint32_t count);
 /**
+ * Finds which joint of a body ties a bone to its parent. A bone turns about the highest of the bare joints that move with it, so
+ * a forearm under an upper arm without skin is a whole arm and turns at the shoulder. A bare collar bone alone changes nothing.
+ * @param skeleton The skeleton.
+ * @param joint The joint that shows the skin of the bone.
+ * @param rise The bare joints right above that move with it.
+ * @return A MoTechAnatomy, 0 for joint 0.
+ */
+uint32_t DollSkeleton_Anatomy(const DollSkeleton *skeleton, uint32_t joint, uint32_t rise);
+/**
  * Stands a skeleton straight. A joint of the cartridge that is not turned lies along the axes of the whole body, so its limbs
  * hang straight once no joint is turned.
  * @param skeleton The skeleton.

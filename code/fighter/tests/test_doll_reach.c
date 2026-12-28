@@ -150,8 +150,9 @@ static const MoTechVec3 INSECT_WAYS[] = {
     {0.02f, -0.08f, -0.11f}, {-0.15f, 0.2f, -0.2f}, {-0.07f, 0, -0.3f}, {-0.07f, 0.18f, -0.25f}, {-0.02f, 0.03f, -0.12f},
     {-0.02f, -0.08f, -0.11f}};
 
-/* The rig that the game makes of a skeleton of the cartridge: joint 0 shows nothing on the cast, so it has no body there. */
-static void make_cartridge(Rig *rig, const int32_t *parents, const MoTechVec3 *ways, uint32_t count, uint32_t first) {
+/* The rig that the game makes of a skeleton of the cartridge: joint 0 shows nothing on the cast, so it has no body there. A bare
+ * joint has none either, and the bone below it turns about it. 0 is no bare joint. */
+static void make_cartridge(Rig *rig, const int32_t *parents, const MoTechVec3 *ways, uint32_t count, uint32_t first, uint32_t bare) {
     memset(rig, 0, sizeof *rig);
     const DollSkeleton *skeleton = DollSkeleton_Find(parents, count);
     Test_Check(skeleton != nullptr, "the game knows the skeleton");
@@ -164,15 +165,24 @@ static void make_cartridge(Rig *rig, const int32_t *parents, const MoTechVec3 *w
                                  motech_quat_normalize(motech_quat_mul(above.rotation, turn))};
     }
     DollSkeleton_Stand(skeleton, places, rig->stance);
+    int32_t bones[MOST];
+    uint32_t used = 0;
     for (uint32_t i = first; i < count; ++i) {
+        if (bare != 0 && i == bare) {
+            continue;
+        }
         uint32_t below = i + 1;
         while (below < count && parents[below] != (int32_t)i) {
             ++below;
         }
         const MoTechVec3 end = below < count ? ways[below] : motech_vec3_scale(ways[i], 0.6f);
-        rig->bones[i - first] = bone_to(i, i == first ? -1 : parents[i] - (int32_t)first, skeleton->anatomies[i], end, 0.03f);
+        const uint32_t rise = bare != 0 && parents[i] == (int32_t)bare ? 1 : 0;
+        const int32_t above = rise != 0 ? parents[bare] : parents[i];
+        rig->bones[used] = bone_to(i, i == first ? -1 : bones[above], DollSkeleton_Anatomy(skeleton, i, rise), end, 0.03f);
+        rig->bones[used].rise = rise;
+        bones[i] = (int32_t)used++;
     }
-    finish_rig(rig, count, count - first);
+    finish_rig(rig, count, used);
 }
 
 /* ---- the physics ---- */
@@ -330,6 +340,11 @@ static void refuses(void) {
     Test_Check(Pack_DollBind(&rig.fighter, PART_COUNT, &none) != MOTECH_OK, "nor has a bone past the last");
     const int32_t strange[3] = {-1, 0, 1};
     Test_Check(DollSkeleton_Find(strange, 3) == nullptr, "a strange skeleton is not known");
+    const DollSkeleton *cast = DollSkeleton_Find(CAST, sizeof CAST / sizeof CAST[0]);
+    Test_Check(cast != nullptr && DollSkeleton_Anatomy(cast, 15, 0) == MOTECH_ANATOMY_ELBOW, "a forearm turns at the elbow");
+    Test_Check(DollSkeleton_Anatomy(cast, 15, 1) == MOTECH_ANATOMY_SHOULDER, "and at the shoulder under a bare upper arm");
+    Test_Check(DollSkeleton_Anatomy(cast, 14, 1) == MOTECH_ANATOMY_SHOULDER, "a bare collar bone leaves an arm its shoulder");
+    Test_Check(DollSkeleton_Anatomy(cast, 3, 1) == MOTECH_ANATOMY_HIP, "a shin under a bare thigh turns at the hip");
     Test_Check(Pack_DollAnatomy("knee") == MOTECH_ANATOMY_KNEE && Pack_DollAnatomy("wing") == 0, "names of anatomies");
 }
 
@@ -370,10 +385,13 @@ int main(int argc, char **argv) {
         forced(api, LAYOUTS[i].name, &rig.fighter);
         thrown(api, LAYOUTS[i].name, &rig.fighter, rig.stance);
     }
-    make_cartridge(&rig, CAST, CAST_WAYS, sizeof CAST / sizeof CAST[0], 1);
+    make_cartridge(&rig, CAST, CAST_WAYS, sizeof CAST / sizeof CAST[0], 1, 14);
+    forced(api, "cast with a bare upper arm", &rig.fighter);
+    thrown(api, "cast with a bare upper arm", &rig.fighter, rig.stance);
+    make_cartridge(&rig, CAST, CAST_WAYS, sizeof CAST / sizeof CAST[0], 1, 0);
     forced(api, "cast", &rig.fighter);
     thrown(api, "cast", &rig.fighter, rig.stance);
-    make_cartridge(&rig, INSECT, INSECT_WAYS, sizeof INSECT / sizeof INSECT[0], 0);
+    make_cartridge(&rig, INSECT, INSECT_WAYS, sizeof INSECT / sizeof INSECT[0], 0, 0);
     forced(api, "insect", &rig.fighter);
     thrown(api, "insect", &rig.fighter, rig.stance);
     motech_jolt_destroy(jolt);

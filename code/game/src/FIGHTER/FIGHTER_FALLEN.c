@@ -523,7 +523,7 @@ static Base *make_base(const BoxContactPartTable *table, const Record *records, 
         *bone = limbs[hangs[b].joint];
         bone->parent = hangs[b].parent;
         bone->rise = hangs[b].rise;
-        bone->anatomy = skeleton->anatomies[bone->joint];
+        bone->anatomy = DollSkeleton_Anatomy(skeleton, bone->joint, bone->rise);
         sizes[b] = skins[bone->joint];
         whole += sizes[b];
     }

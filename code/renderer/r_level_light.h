@@ -2,7 +2,8 @@
 /**
  * @module The light of the level on screen: the suns and live lamps of its profile, what the level adds to them and its baked
  * light. The level loader hands it over once, and the model renderer borrows it for each frame. A level without a profile has
- * none and keeps its rig (r_rig.h).
+ * none and keeps its rig (r_rig.h). A screen may change the level while a frame is open, so a light that leaves the screen
+ * stays whole until the next frame begins.
  */
 #ifndef R_LEVEL_LIGHT_H
 #define R_LEVEL_LIGHT_H
@@ -47,6 +48,8 @@ typedef struct R_LevelLight {
     size_t wall_count, wall_capacity;
     uint8_t *walled;
     size_t walled_count;
+    uint64_t serial;              /* counted from 1, another one for each level that came on screen */
+    struct R_LevelLight *retired; /* the next one that waits for R_LevelLightSweep */
 } R_LevelLight;
 
 /**
@@ -54,16 +57,22 @@ typedef struct R_LevelLight {
  * profile, since the baker solved them.
  * @param profile Profile. It is copied.
  * @param bake Bake of that profile. On success the renderer owns its memory and *bake is empty. On failure it is unchanged.
- * @return MOTECH_OK, MOTECH_ERR_INVALID for a missing argument, MOTECH_ERR_FORMAT when the bake was made from another profile
- *         or misses the channel of a light, or MOTECH_ERR_NOMEM.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID for a missing argument or a bake without its images or its probes, MOTECH_ERR_FORMAT
+ *         when the bake was made from another profile or misses the channel of a light, or MOTECH_ERR_NOMEM.
  */
 int R_LevelLightSet(const Pack_LightProfile *profile, Pack_BakedLight *bake);
 
-/** The level on screen has no profile. */
+/** The level on screen has no profile. The light it had stays whole for the open frame until R_LevelLightSweep. */
 void R_LevelLightClear(void);
 
 /**
- * Borrows the light of the level on screen. The level loader never runs while a frame is built, so it stays valid for one.
+ * Frees every light that left the screen. The model renderer calls it where no frame holds one: as a frame begins and as it
+ * shuts down.
+ */
+void R_LevelLightSweep(void);
+
+/**
+ * Borrows the light of the level on screen. It stays valid until the next frame begins, also when the level changes before.
  * @return The light, or null when the level has none.
  */
 const R_LevelLight *R_LevelLightGet(void);
@@ -104,20 +113,22 @@ int R_LevelLightWallsAdd(uint32_t piece, const float (*triangles)[3][3], const R
 /**
  * Tells whether a wall stands between two points. A wall within a hand's breadth of either point does not count, as a lamp
  * hangs from one and a body leans on one.
+ * @param light Light of the level, or null for one without walls.
  * @param from First point in world units.
  * @param to Second point.
  * @return True when a wall that was handed over crosses the line, from either side.
  */
-bool R_LevelLightBlocked(const float from[3], const float to[3]);
+bool R_LevelLightBlocked(const R_LevelLight *light, const float from[3], const float to[3]);
 
 /**
  * Looks along a line to the first wall that was handed over.
+ * @param light Light of the level, or null for one without walls.
  * @param from Its start in world units.
  * @param way Its direction, unit length.
  * @param limit How far to look.
  * @return What the look meets.
  */
-R_LevelLook R_LevelLightLook(const float from[3], const float way[3], float limit);
+R_LevelLook R_LevelLightLook(const R_LevelLight *light, const float from[3], const float way[3], float limit);
 
 #ifdef __cplusplus
 }

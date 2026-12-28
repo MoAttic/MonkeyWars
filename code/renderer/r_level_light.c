@@ -6,92 +6,121 @@
 #include <stdlib.h>
 #include <string.h>
 
-static R_LevelLight s_light;
-static bool s_present;
+static R_LevelLight *s_light;   /* of the level on screen, null when it has none */
+static R_LevelLight *s_retired; /* left the screen, and the open frame may still hold one of them */
+static uint64_t s_serial;
+
+/**
+ * Tells whether a grid can be read: it has probes on every axis.
+ * @param air The grid.
+ * @return True for one that Pack_LightAirAt finds light in.
+ */
+static bool air_whole(const Pack_LightProbes *air) {
+    return air->probes && air->count[0] > 0 && air->count[1] > 0 && air->count[2] > 0;
+}
 
 int R_LevelLightSet(const Pack_LightProfile *profile, Pack_BakedLight *bake) {
-    if (!profile || !bake || !bake->light.rgba || !bake->visibility.rgba)
+    if (!profile || !bake || !bake->light.rgba || !bake->visibility.rgba || !air_whole(&bake->air))
         return MOTECH_ERR_INVALID;
     if (strcmp(profile->digest, bake->profile) != 0)
         return MOTECH_ERR_FORMAT;
-    R_LevelLight next = {.profile = *profile};
+    uint32_t channels[PACK_LIGHT_NAMED_MAX] = {0};
     for (uint32_t i = 0; i < profile->light_count; ++i) {
         const int channel = Pack_BakedLightChannel(bake, profile->names[i]);
         if (channel < 0)
             return MOTECH_ERR_FORMAT;
-        next.channels[i] = (uint32_t)channel;
+        channels[i] = (uint32_t)channel;
     }
-    next.light_texture = R_RegisterTexture(bake->light.width, bake->light.height, bake->light.rgba);
-    next.visibility_texture = R_RegisterTexture(bake->visibility.width, bake->visibility.height, bake->visibility.rgba);
-    if (next.light_texture == R_TEXTURE_NONE || next.visibility_texture == R_TEXTURE_NONE)
+    const R_TextureHandle light = R_RegisterTexture(bake->light.width, bake->light.height, bake->light.rgba);
+    const R_TextureHandle visibility =
+        R_RegisterTexture(bake->visibility.width, bake->visibility.height, bake->visibility.rgba);
+    if (light == R_TEXTURE_NONE || visibility == R_TEXTURE_NONE)
         return MOTECH_ERR_NOMEM;
-    next.walled = calloc(bake->piece_count, sizeof *next.walled);
-    if (!next.walled)
+    R_LevelLight *next = calloc(1, sizeof *next);
+    uint8_t *walled = calloc(bake->piece_count, sizeof *walled);
+    if (!next || !walled) {
+        free(next);
+        free(walled);
         return MOTECH_ERR_NOMEM;
+    }
     /* The registry holds the pixels now. */
     Pack_ImageFree(&bake->light);
     Pack_ImageFree(&bake->visibility);
-    next.profile.level.exposure = bake->exposure;
-    next.profile.level.ceiling = bake->ceiling;
-    next.bake = *bake;
+    next->profile = *profile;
+    next->profile.level.exposure = bake->exposure;
+    next->profile.level.ceiling = bake->ceiling;
+    next->bake = *bake;
+    memcpy(next->channels, channels, sizeof next->channels);
+    next->light_texture = light;
+    next->visibility_texture = visibility;
+    next->walled = walled;
+    next->serial = ++s_serial;
     *bake = (Pack_BakedLight){0};
     R_LevelLightClear();
     s_light = next;
-    s_present = true;
     return MOTECH_OK;
 }
 
 void R_LevelLightClear(void) {
-    if (s_present) {
-        Pack_BakedLightFree(&s_light.bake);
-        free(s_light.walls);
-        free(s_light.skins);
-        free(s_light.walled);
-    }
-    s_light = (R_LevelLight){0};
-    s_present = false;
+    if (!s_light)
+        return;
+    s_light->retired = s_retired;
+    s_retired = s_light;
+    s_light = nullptr;
 }
 
-const R_LevelLight *R_LevelLightGet(void) { return s_present ? &s_light : nullptr; }
+void R_LevelLightSweep(void) {
+    while (s_retired) {
+        R_LevelLight *light = s_retired;
+        s_retired = light->retired;
+        Pack_BakedLightFree(&light->bake);
+        free(light->walls);
+        free(light->skins);
+        free(light->walled);
+        free(light);
+    }
+}
+
+const R_LevelLight *R_LevelLightGet(void) { return s_light; }
 
 uint32_t R_LevelLightPiece(uint32_t sector, uint32_t prop) {
-    const Pack_LightPiece *piece = s_present ? Pack_BakedLightPiece(&s_light.bake, sector, prop) : nullptr;
-    return piece ? (uint32_t)(piece - s_light.bake.pieces) + 1u : 0u;
+    const Pack_LightPiece *piece = s_light ? Pack_BakedLightPiece(&s_light->bake, sector, prop) : nullptr;
+    return piece ? (uint32_t)(piece - s_light->bake.pieces) + 1u : 0u;
 }
 
 bool R_LevelLightWallsWanted(uint32_t piece) {
-    return s_present && piece > 0 && piece <= s_light.bake.piece_count && !s_light.walled[piece - 1u];
+    return s_light && piece > 0 && piece <= s_light->bake.piece_count && !s_light->walled[piece - 1u];
 }
 
 size_t R_LevelLightWallsLeft(size_t *all) {
-    const size_t pieces = s_present ? s_light.bake.piece_count : 0u;
+    const size_t pieces = s_light ? s_light->bake.piece_count : 0u;
     if (all)
         *all = pieces;
-    return pieces - (s_present ? s_light.walled_count : 0u);
+    return pieces - (s_light ? s_light->walled_count : 0u);
 }
 
 int R_LevelLightWallsAdd(uint32_t piece, const float (*triangles)[3][3], const R_WallSkin *skins, size_t count) {
     if (!R_LevelLightWallsWanted(piece) || !triangles || !skins)
         return MOTECH_ERR_INVALID;
-    if (count > s_light.wall_capacity - s_light.wall_count) {
-        size_t next = s_light.wall_capacity ? s_light.wall_capacity : 1024u;
-        while (next - s_light.wall_count < count)
+    if (count > s_light->wall_capacity - s_light->wall_count) {
+        size_t next = s_light->wall_capacity ? s_light->wall_capacity : 1024u;
+        while (next - s_light->wall_count < count)
             next *= 2u;
-        float (*bigger)[3][3] = realloc(s_light.walls, next * sizeof *bigger);
+        float (*bigger)[3][3] = realloc(s_light->walls, next * sizeof *bigger);
         if (!bigger)
             return MOTECH_ERR_NOMEM;
-        s_light.walls = bigger;
-        R_WallSkin *wider = realloc(s_light.skins, next * sizeof *wider);
+        s_light->walls = bigger;
+        R_WallSkin *wider = realloc(s_light->skins, next * sizeof *wider);
         if (!wider)
             return MOTECH_ERR_NOMEM;
-        s_light.skins = wider;
-        s_light.wall_capacity = next;
+        s_light->skins = wider;
+        s_light->wall_capacity = next;
     }
-    memcpy(s_light.walls + s_light.wall_count, triangles, count * sizeof *triangles);
-    memcpy(s_light.skins + s_light.wall_count, skins, count * sizeof *skins);
-    s_light.wall_count += count;
-    s_light.walled[piece - 1u] = 1u;
-    ++s_light.walled_count;
+    memcpy(s_light->walls + s_light->wall_count, triangles, count * sizeof *triangles);
+    memcpy(s_light->skins + s_light->wall_count, skins, count * sizeof *skins);
+    s_light->wall_count += count;
+    s_light->walled[piece - 1u] = 1u;
+    ++s_light->walled_count;
     return MOTECH_OK;
 }
 
@@ -108,6 +137,7 @@ typedef struct Meeting {
 
 /**
  * Finds the nearest wall that a line crosses, from either side.
+ * @param light Light of the level.
  * @param from Start of the line.
  * @param along The whole line.
  * @param first Where to begin, as a share of the line.
@@ -115,10 +145,11 @@ typedef struct Meeting {
  * @param where Receives the wall when there is one. Null when it is not wanted.
  * @return The place of the wall as a share of the line, or last when there is none.
  */
-static float wall_meet(const float from[3], MoTechVec3 along, float first, float last, Meeting *where) {
+static float wall_meet(const R_LevelLight *light, const float from[3], MoTechVec3 along, float first, float last,
+                       Meeting *where) {
     float nearest = last;
-    for (size_t i = 0; i < s_light.wall_count; ++i) {
-        const float (*corner)[3] = (const float (*)[3])s_light.walls[i];
+    for (size_t i = 0; i < light->wall_count; ++i) {
+        const float (*corner)[3] = (const float (*)[3])light->walls[i];
         const MoTechVec3 e1 = between(corner[1], corner[0]), e2 = between(corner[2], corner[0]);
         const MoTechVec3 p = motech_vec3_cross(along, e2);
         const float det = motech_vec3_dot(e1, p);
@@ -139,15 +170,15 @@ static float wall_meet(const float from[3], MoTechVec3 along, float first, float
     return nearest;
 }
 
-bool R_LevelLightBlocked(const float from[3], const float to[3]) {
+bool R_LevelLightBlocked(const R_LevelLight *light, const float from[3], const float to[3]) {
     /* 5 units are 10 centimetres. */
     static constexpr float NEAR_UNITS = 5.0f;
     const MoTechVec3 along = between(to, from);
     const float length = motech_vec3_length(along);
-    if (!s_present || !(length > NEAR_UNITS * 2.0f))
+    if (!light || !(length > NEAR_UNITS * 2.0f))
         return false;
     const float first = NEAR_UNITS / length, last = 1.0f - first;
-    return wall_meet(from, along, first, last, nullptr) < last;
+    return wall_meet(light, from, along, first, last, nullptr) < last;
 }
 
 /**
@@ -168,28 +199,28 @@ static const uint8_t *texel_at(R_TextureHandle texture, float x, float y) {
     return image->rgba8 + (row * image->width + column) * 4u;
 }
 
-R_LevelLook R_LevelLightLook(const float from[3], const float way[3], float limit) {
+R_LevelLook R_LevelLightLook(const R_LevelLight *light, const float from[3], const float way[3], float limit) {
     R_LevelLook look = {.distance = limit};
-    if (!s_present)
+    if (!light)
         return look;
     const MoTechVec3 along = {way[0] * limit, way[1] * limit, way[2] * limit};
     Meeting where = {0};
-    const float share = wall_meet(from, along, 0.0f, 1.0f, &where);
+    const float share = wall_meet(light, from, along, 0.0f, 1.0f, &where);
     if (share >= 1.0f)
         return look;
     look.distance = limit * share;
-    const R_WallSkin *skin = &s_light.skins[where.wall];
+    const R_WallSkin *skin = &light->skins[where.wall];
     if (!skin->known)
         return look;
     float at[2];
     for (int k = 0; k < 2; ++k)
         at[k] = skin->places[0][k] + where.u * (skin->places[1][k] - skin->places[0][k]) +
                 where.v * (skin->places[2][k] - skin->places[0][k]);
-    const uint8_t *light = texel_at(s_light.light_texture, at[0], at[1]);
-    const uint8_t *open = texel_at(s_light.visibility_texture, at[0], at[1]);
-    if (!light || !open)
+    const uint8_t *baked = texel_at(light->light_texture, at[0], at[1]);
+    const uint8_t *open = texel_at(light->visibility_texture, at[0], at[1]);
+    if (!baked || !open)
         return look;
-    const float (*corner)[3] = (const float (*)[3])s_light.walls[where.wall];
+    const float (*corner)[3] = (const float (*)[3])light->walls[where.wall];
     MoTechVec3 normal =
         motech_vec3_normalize(motech_vec3_cross(between(corner[1], corner[0]), between(corner[2], corner[0])));
     if (motech_vec3_dot(normal, along) > 0.0f)
@@ -199,9 +230,9 @@ R_LevelLook R_LevelLightLook(const float from[3], const float way[3], float limi
     look.normal[1] = normal.y;
     look.normal[2] = normal.z;
     for (int k = 0; k < 3; ++k) {
-        const float root = (float)light[k] / 255.0f;
+        const float root = (float)baked[k] / 255.0f;
         look.place[k] = from[k] + way[k] * look.distance;
-        look.baked[k] = s_light.bake.light_scale * root * root;
+        look.baked[k] = light->bake.light_scale * root * root;
         look.paint[k] = skin->paint[k];
     }
     for (int k = 0; k < 4; ++k)

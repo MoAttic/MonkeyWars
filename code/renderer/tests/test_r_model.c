@@ -567,6 +567,120 @@ static void test_mixes(void) {
 }
 
 /**
+ * Makes the smallest whole bake of an empty profile: one piece, two images of one texel and one open probe.
+ *
+ * @return The bake. The caller hands it to the level or frees it.
+ */
+static Pack_BakedLight small_bake(void) {
+    Pack_BakedLight bake = {.exposure = 1.0f, .ceiling = 1.0f, .piece_count = 1, .light_scale = 1.0f};
+    bake.pieces = calloc(1, sizeof *bake.pieces);
+    bake.light = (Pack_Image){.rgba = calloc(1, 4), .width = 1, .height = 1};
+    bake.visibility = (Pack_Image){.rgba = calloc(1, 4), .width = 1, .height = 1};
+    bake.air = (Pack_LightProbes){.step = {1.0f, 1.0f, 1.0f}, .count = {1, 1, 1}, .sky_scale = 1.0f, .bounce_scale = 1.0f};
+    bake.air.probes = malloc(37);
+    Test_Check(bake.pieces && bake.light.rgba && bake.visibility.rgba && bake.air.probes, "memory for a small bake");
+    memset(bake.air.probes, 255, 37);
+    return bake;
+}
+
+/** A profile without its whole bake never comes on screen, and the light that stands there stays. */
+static void test_level_light_needs_its_bake(void) {
+    Pack_LightProfile profile = {0};
+    profile.level.exposure = profile.level.ceiling = 1.0f;
+    Pack_BakedLight none = {0};
+    R_LevelLightClear();
+    Test_Check(R_LevelLightSet(&profile, nullptr) == MOTECH_ERR_INVALID, "a profile needs a bake");
+    Test_Check(R_LevelLightSet(&profile, &none) == MOTECH_ERR_INVALID && !R_LevelLightGet(), "an empty bake is refused");
+
+    Pack_BakedLight bake = small_bake();
+    uint8_t *const probes = bake.air.probes;
+    bake.air.probes = nullptr;
+    Test_Check(R_LevelLightSet(&profile, &bake) == MOTECH_ERR_INVALID && !R_LevelLightGet(), "a bake needs its probes");
+    bake.air.probes = probes;
+    for (size_t k = 0; k < 3; ++k) {
+        bake.air.count[k] = 0;
+        Test_Check(R_LevelLightSet(&profile, &bake) == MOTECH_ERR_INVALID && !R_LevelLightGet(), "an axis needs a probe");
+        bake.air.count[k] = 1;
+    }
+    Test_Check(bake.pieces && bake.light.rgba && bake.air.probes == probes, "a refused bake is left as it was");
+    Test_Check(R_LevelLightSet(&profile, &bake) == MOTECH_OK && !bake.air.probes, "the whole bake is taken");
+    const R_LevelLight *on = R_LevelLightGet();
+    Test_Check(on && R_LevelLightSet(&profile, &none) == MOTECH_ERR_INVALID && R_LevelLightGet() == on,
+               "a refused bake leaves the level its light");
+    R_LevelLightClear();
+}
+
+/**
+ * A menu screen that closes loads the next level after the picture was built and before it is shown. The picture keeps the
+ * light it was built with, whether the next level has one or not, and the next picture has that of its own level.
+ */
+static void test_level_light_changes_under_a_frame(void) {
+    static const R_Rig foggy = {.fog_near = 1.0f, .fog_far = 2.0f, .fog_color = {1.0f, 1.0f, 1.0f}};
+    enum { STAYS, CLEARS, CHANGES, CLEARS_AND_CHANGES, CASES };
+    Fixture f;
+    fixture_init(&f);
+    const R_ModelHandle model = R_ModelRegister(&f.model);
+    float bones[2][16];
+    translation(bones[0], 0.0f, 0.0f, 0.0f);
+    translation(bones[1], 0.0f, 0.0f, 0.0f);
+    Pack_LightProfile profile = {0};
+    profile.level.exposure = profile.level.ceiling = 1.0f;
+    profile.level.rim_direction = (MoTechVec3){0.0f, -1.0f, 0.0f};
+    Test_Check(motech_light_style_find("clean-directional", &profile.level.style), "the style is known");
+    R_LightsReset();
+    R_LightsSetMode(R_LIGHT_MODE_DYNAMIC);
+    R_LightsSetWeaponLighting(1);
+    R_RigSet(&foggy);
+    float kept = 0.0f;
+    for (int i = 0; i < CASES; ++i) {
+        const bool clears = i == CLEARS || i == CLEARS_AND_CHANGES, changes = i == CHANGES || i == CLEARS_AND_CHANGES;
+        Pack_BakedLight bake = small_bake();
+        Test_Check(R_LevelLightSet(&profile, &bake) == MOTECH_OK, "the level takes its light");
+        frame_open();
+        view_with(0, 0.0f, 0.0f);
+        R_ModelState s = plain_state(0);
+        s.caster = 7;
+        Test_Check(R_ModelDraw(model, 0, bones, 2, &s) == MOTECH_OK, "a fighter in the level");
+        R_ModelWeaponSet(true);
+        s.caster = 8;
+        Test_Check(R_ModelDraw(model, 0, bones, 2, &s) == MOTECH_OK, "the weapon in the hand");
+        R_ModelWeaponSet(false);
+        if (clears)
+            R_LevelLightClear();
+        if (changes) {
+            Pack_BakedLight dark = small_bake();
+            memset(dark.air.probes + 1, 0, 36);
+            Test_Check(R_LevelLightSet(&profile, &dark) == MOTECH_OK, "a dark level comes while the frame is open");
+        }
+        R_FramePacket packet = {0};
+        frame_close(&packet);
+        const R_LightSet *set = packet.list.passes[0].lights;
+        Test_Check(set && set->linear && set->rig_fog_color[0] > 0.0f, "the fog of the picture has light");
+        if (i == STAYS)
+            kept = set->rig_fog_color[0];
+        Test_Check(near(set->rig_fog_color[0], kept), "the picture keeps the light it was built with");
+        R_FramePacketFree(&packet);
+
+        s.caster = 7;
+        frame_open();
+        view_with(0, 0.0f, 0.0f);
+        Test_Check(R_ModelDraw(model, 0, bones, 2, &s) == MOTECH_OK, "a fighter in the next picture");
+        frame_close(&packet);
+        set = packet.list.passes[0].lights;
+        Test_Check(set && set->linear == (i != CLEARS), "the next picture has the light of its own level");
+        if (changes)
+            Test_Check(set->rig_fog_color[0] < kept * 0.5f, "a dark level has a dark fog");
+        R_FramePacketFree(&packet);
+        R_LevelLightClear();
+    }
+    R_RigClear();
+    R_LightsSetMode(R_LIGHT_MODE_AUTHENTIC);
+    R_LightsReset();
+    view_with(0, 0.0f, 0.0f);
+    R_ModelRelease(model);
+}
+
+/**
  * A level with a light profile, seen by a bot whose number is past the seats. A lamp that only the bake holds lights the
  * fighter and throws its shadow, and the weapon in the hand takes its light from the scene in view.
  */
@@ -673,11 +787,12 @@ static void test_level_light(void) {
     const R_WallSkin skin = {.paint = {0.5f, 0.5f, 0.5f}, .known = true};
     Test_Check(R_LevelLightWallsAdd(1, wall_places, nullptr, 1) == MOTECH_ERR_INVALID, "a wall needs its skin");
     Test_Check(R_LevelLightWallsAdd(1, wall_places, &skin, 1) == MOTECH_OK, "a wall before the eye");
-    const R_LevelLook look = R_LevelLightLook((const float[3]){0.0f, 0.0f, 40.0f}, (const float[3]){0.0f, 0.0f, -1.0f}, 3000.0f);
+    const R_LevelLight *const on = R_LevelLightGet();
+    const R_LevelLook look = R_LevelLightLook(on, (const float[3]){0.0f, 0.0f, 40.0f}, (const float[3]){0.0f, 0.0f, -1.0f}, 3000.0f);
     Test_Check(look.met && fabsf(look.distance - 440.0f) < 0.01f && fabsf(look.place[2] + 400.0f) < 0.01f && near(look.normal[2], 1.0f) &&
                    near(look.baked[0], 1.0f) && near(look.open[0], 0.0f) && near(look.paint[1], 0.5f),
                "a look tells what the wall shows");
-    const R_LevelLook sky = R_LevelLightLook((const float[3]){0.0f, 0.0f, 40.0f}, (const float[3]){0.0f, 0.0f, 1.0f}, 3000.0f);
+    const R_LevelLook sky = R_LevelLightLook(on, (const float[3]){0.0f, 0.0f, 40.0f}, (const float[3]){0.0f, 0.0f, 1.0f}, 3000.0f);
     Test_Check(!sky.met && near(sky.distance, 3000.0f), "a look the other way meets none");
     frame_open();
     Test_Check(R_ViewSet(BOT, turned, identity) == MOTECH_OK, "the view of a bot before a wall");
@@ -2427,6 +2542,8 @@ static void run(bool smp) {
     test_elevated_throws_far();
     test_self_shadow();
     test_level_light();
+    test_level_light_needs_its_bake();
+    test_level_light_changes_under_a_frame();
     test_lights();
     test_own_shots();
     test_vertex_lighting();

@@ -276,7 +276,7 @@ static size_t body_count, body_capacity;
 enum { BODY_LAMPS = 64 };
 static BodyLamp body_lamps[2][BODY_LAMPS]; /* of this frame and of the last one */
 static size_t body_lamp_count[2];
-static const R_LevelLight *body_lamp_level; /* the level they belong to */
+static uint64_t body_lamp_level; /* the serial of the level light they belong to, or 0 */
 enum { WEAPON_VIEWS = 8 };
 static R_WeaponLight weapon_measured;
 static float weapon_amount[2][WEAPON_VIEWS]; /* the light on the weapon in each view, this frame and the last. 0 for none */
@@ -1052,6 +1052,8 @@ void R_ModelFrameBegin(void) {
     chunk_current = 0;
     motions = nullptr;
     frame_lights.ready = false;
+    frame_lights.level = nullptr;
+    R_LevelLightSweep();
     body_count = 0;
     for (size_t i = 0; i < view_count; ++i)
         views[i].has_world = false;
@@ -1094,6 +1096,8 @@ void R_ModelShutdown(void) {
     held_draws = false;
     shooter_drawn = 0;
     frame_lights.ready = false;
+    frame_lights.level = nullptr;
+    R_LevelLightSweep();
     free(bodies);
     bodies = nullptr;
     body_count = body_capacity = 0;
@@ -1563,7 +1567,7 @@ static void lamp_shares(const float low[3], const float high[3], float share[R_L
             const float lamp_x = sun ? body[0] - light->direction.x * SUN_UNITS : light->position.x;
             const float lamp_y = sun ? body[1] - light->direction.y * SUN_UNITS : light->position.y;
             const float lamp[3] = {lamp_x, lamp_y, sun ? body[2] - light->direction.z * SUN_UNITS : light->position.z};
-            open += !R_LevelLightBlocked(lamp, body);
+            open += !R_LevelLightBlocked(frame_lights.level, lamp, body);
         }
         share[i] = (float)open / (float)LINES;
     }
@@ -1693,7 +1697,7 @@ static float light_at(MoTechVec3 at, const float *share, const MoTechVec3 faces[
         if (share)
             sum += arrives * share[i];
         else if ((light->flags & (uint32_t)MOTECH_LIGHT_NO_SHADOW) != 0 ||
-                 !R_LevelLightBlocked((const float[3]){from.x, from.y, from.z}, place))
+                 !R_LevelLightBlocked(frame_lights.level, (const float[3]){from.x, from.y, from.z}, place))
             sum += arrives;
     }
     return sum;
@@ -1784,14 +1788,15 @@ static void weapon_light(ShadowBody *b) {
     size_t met = 0;
     weapon_measured = (R_WeaponLight){
         .eye = {eye.x, eye.y, eye.z},
-        .reach = R_LevelLightLook(from, (const float[3]){ahead.x, ahead.y, ahead.z}, FAR_WALL).distance};
+        .reach = R_LevelLightLook(frame_lights.level, from, (const float[3]){ahead.x, ahead.y, ahead.z}, FAR_WALL).distance};
     for (size_t i = 0; i < LOOKS; ++i) {
         const float x = (LEFT + COLUMN_STEP * (float)(i % COLUMNS)) * half_wide;
         const size_t row = i / COLUMNS;
         const float y = (LOW + ROW_STEP * (float)row) * half_high;
         const MoTechVec3 way = motech_vec3_normalize(
             motech_vec3_add(ahead, motech_vec3_add(motech_vec3_scale(right, x), motech_vec3_scale(top, y))));
-        const R_LevelLook look = R_LevelLightLook(from, (const float[3]){way.x, way.y, way.z}, FAR_WALL);
+        const R_LevelLook look =
+            R_LevelLightLook(frame_lights.level, from, (const float[3]){way.x, way.y, way.z}, FAR_WALL);
         if (!look.met)
             continue; /* the sky */
         /* A wall beside a lamp shows no more than the ceiling of the level. */
@@ -2097,8 +2102,9 @@ static int shadows_plan(void) {
     *plan = (MoTechShadowPlan){0};
     memset(frame_lights.dark, 0, sizeof frame_lights.dark);
     body_lamp_count[0] = 0;
-    if (body_lamp_level != frame_lights.level) {
-        body_lamp_level = frame_lights.level;
+    const uint64_t level = frame_lights.level ? frame_lights.level->serial : 0u;
+    if (body_lamp_level != level) {
+        body_lamp_level = level;
         body_lamp_count[1] = 0;
         memset(weapon_amount, 0, sizeof weapon_amount);
     }

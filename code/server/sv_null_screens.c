@@ -52,6 +52,7 @@ static int layer_of(int owner) {
         return UI_LAYER_COVER;
     case OWNER_PAK_DIALOG:
     case TRIALS_OWNER_NOTICE:
+    case TRIALS_OWNER_QUIT:
         return UI_LAYER_NOTICE;
     default:
         return owner >= 0 && screen_find(owner) ? UI_LAYER_MENU : -1;

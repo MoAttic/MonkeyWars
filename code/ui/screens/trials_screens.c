@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The mission tree, Trials submenu, Trials notice and Badges screens as UI_Scene trees registered into
+ * @module The mission tree, Trials submenu, Trials notice, quit question and Badges screens as UI_Scene trees registered into
  * the screen registry. The mission tree and Badges are cartridge pages: every box is in cells of the menu grid, read from
  * pages 10, 15 and 16 of the menu resource archive. Badges is the screen Player Stats opens: the player the page shows with the rank and
  * the counts, and the 50 medals with the cursor on one of them.
@@ -28,8 +28,7 @@ static const MwuiNode k_console_page = {.kind = MWUI_PAGE, MWUI_CHILDREN(k_conso
 
 /** The strap: its words and the button the options input presses. */
 #define STRAP(key, row)                                                                                                 \
-    {.kind = MWUI_LABEL, .text_key = (key), .bare = 1, .thin = 1, .bank = UI_FONT_STYLE_THIN_STRAP,                     \
-     .align = MWUI_ALIGN_LEFT, .hold = MWUI_HOLD_LEFT, .cells = {17, 105, 64, 13}},                                     \
+    PAGE_STRAP_WORDS(key),                                                                                              \
         {.kind = MWUI_BUTTON, .id = (row), .bare = 1, .strap = 1, .hold = MWUI_HOLD_LEFT, .cells = {15, 103, 62, 15}}
 
 /* ---- the mission tree, owners 10 and 15 -------------------------------------------------------------------------- */
@@ -40,7 +39,7 @@ static const MwuiNode k_tree_words[] = {
 };
 
 /** The strap of the mission tree, held with the left console. */
-static const MwuiNode k_tree_strap[] = {STRAP("trials.strap", TRIALS_ID_OPTIONS), PAGE_STRAP_BUTTON};
+static const MwuiNode k_tree_strap[] = {STRAP("trials.strap", TRIALS_ID_OPTIONS)};
 
 /** The pages of the tree screen: the console, the bays, the tree and the words. */
 enum {
@@ -90,7 +89,7 @@ static const MwuiNode *trials_build_catalog(void *state, int *focus_id) {
     return &root;
 }
 
-/* ---- submenu and notice ------------------------------------------------------------------------------------------- */
+/* ---- submenu, notice and quit ------------------------------------------------------------------------------------------- */
 
 static const MwuiNode submenu_children[] = {
     {.kind = MWUI_BUTTON, .id = TRIALS_ID_ONE_PLAYER, .text_key = "trials.one"},
@@ -104,6 +103,14 @@ static const MwuiNode notice_children[] = {
     {.kind = MWUI_BUTTON, .id = TRIALS_ID_OK, .text_key = "trials.ok"},
 };
 static const MwuiNode notice_root = {.kind = MWUI_PANEL, MWUI_CHILDREN(notice_children)};
+
+/* NO stands above YES, so one step down then accept leaves the map. */
+static const MwuiNode quit_children[] = {
+    {.kind = MWUI_LABEL, .text_key = "trials.quit.ask"},
+    {.kind = MWUI_BUTTON, .id = TRIALS_ID_NO, .text_key = "trials.quit.no"},
+    {.kind = MWUI_BUTTON, .id = TRIALS_ID_YES, .text_key = "trials.quit.yes"},
+};
+static const MwuiNode quit_root = {.kind = MWUI_PANEL, MWUI_CHILDREN(quit_children)};
 
 /**
  * Gives the Trials submenu tree and focuses the one player row.
@@ -127,6 +134,18 @@ static const MwuiNode *trials_build_notice(void *state, int *focus_id) {
     (void)state;
     *focus_id = TRIALS_ID_OK;
     return &notice_root;
+}
+
+/**
+ * Gives the question the mission tree asks before it is left and focuses NO, so a stray accept keeps the map.
+ * @param state Unused.
+ * @param focus_id Receives the first focused node id.
+ * @return The constant root.
+ */
+static const MwuiNode *trials_build_quit(void *state, int *focus_id) {
+    (void)state;
+    *focus_id = TRIALS_ID_NO;
+    return &quit_root;
 }
 
 /* ---- Badges, owner 16 ---------------------------------------------------------------------------------------------- */
@@ -373,6 +392,9 @@ static const TrialsWord trials_fixed[] = {
     {"trials.one", ROM_TEXT_TRIALS_1P},
     {"trials.two", ROM_TEXT_TRIALS_2P},
     {"trials.notice.message", ROM_TEXT_NO_CONTROLLER},
+    {"trials.quit.ask", ROM_TEXT_QUIT_GAME_ASK},
+    {"trials.quit.no", ROM_TEXT_NO},
+    {"trials.quit.yes", ROM_TEXT_YES},
 };
 
 /**
@@ -406,7 +428,7 @@ static const char *trials_text(void *state, const char *key) {
     return nullptr;
 }
 
-/** The five screens of this slice, registered in owner order. */
+/** The six screens of this slice, registered in owner order. */
 static const UI_ScreenDef trials_defs[] = {
     {.owner = TRIALS_OWNER_CATALOG, .backdrop = UI_BACKDROP_BLACK, .layer = UI_LAYER_MENU, .name = "Trial catalog",
      .type = &UI_SCREEN_MAP,
@@ -423,10 +445,12 @@ static const UI_ScreenDef trials_defs[] = {
     {.owner = TRIALS_OWNER_NOTICE, .backdrop = UI_BACKDROP_LIVE, .layer = UI_LAYER_NOTICE,
      .name = "Trials input notice",
      .type = &UI_SCREEN_DIALOG, .build = trials_build_notice, .text = trials_text},
+    {.owner = TRIALS_OWNER_QUIT, .backdrop = UI_BACKDROP_LIVE, .layer = UI_LAYER_NOTICE, .name = "Trial map quit",
+     .type = &UI_SCREEN_DIALOG, .build = trials_build_quit, .text = trials_text},
 };
 
 /**
- * Registers the five trials screens.
+ * Registers the six trials screens.
  * @behavior A refused registration is reported to stderr with the screen name and the status, never skipped silently.
  */
 void UI_ScreensTrials(void) {

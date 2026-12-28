@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module Holds the trial map and answers the actions of the trial map, Trials submenu, Trials notice and Badges
- * screens. Every move between these screens is a plain open and close with no sound: only screen 25, the match start screen of
+ * @module Holds the trial map and answers the actions of the trial map, its quit question, Trials submenu, Trials notice
+ * and Badges screens. Every move between these screens is a plain open and close with no sound: only screen 25, the match start screen of
  * another slice, whooshes.
  */
 #include <ctype.h>
@@ -212,15 +212,34 @@ static int trials_options(void) {
 }
 
 /**
- * Answers the mission tree: the stage under the cursor shows its name, a chosen stage starts its trial, and the strap opens the
- * options.
- * @param owner Screen the tree is on, 10 or 15.
+ * Answers the quit question of the mission tree: YES closes the question and the tree and opens the main menu, NO and back
+ * take the question down and leave the tree as it stands.
+ * @param action Solved menu action.
+ * @return MOTECH_OK or a negative MoTechStatus.
+ */
+static int trials_quit(const MwuiAction *action) {
+    if (action->kind == MWUI_ACT_BACK || (action->kind == MWUI_ACT_ACTIVATE && action->id == TRIALS_ID_NO)) {
+        return UI_ScreenClose(TRIALS_OWNER_QUIT);
+    }
+    if (action->kind == MWUI_ACT_ACTIVATE && action->id == TRIALS_ID_YES) {
+        int status = UI_ScreenClose(TRIALS_OWNER_QUIT);
+        for (int top = UI_ScreenTop(UI_LAYER_MENU); status == MOTECH_OK && top >= 0; top = UI_ScreenTop(UI_LAYER_MENU)) {
+            status = UI_ScreenClose(top);
+        }
+        return status == MOTECH_OK ? UI_ScreenOpen(TRIALS_NEXT_MAIN) : status;
+    }
+    return action->kind == MWUI_ACT_FOCUS || action->kind == MWUI_ACT_NONE ? MOTECH_OK : MOTECH_ERR_NOT_FOUND;
+}
+
+/**
+ * Answers the mission tree: the stage under the cursor shows its name, a chosen stage starts its trial, the strap opens the
+ * options and back asks whether to leave.
  * @param action Solved menu action.
  * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for an id the tree does not own, or MOTECH_ERR_INVALID for a trial that is not open.
  */
-static int trials_catalog(int owner, const MwuiAction *action) {
+static int trials_catalog(const MwuiAction *action) {
     if (action->kind == MWUI_ACT_BACK) {
-        return trials_character(owner);
+        return UI_ScreenOpen(TRIALS_OWNER_QUIT); /* over the tree, which stays as it is under it */
     }
     if (action->kind != MWUI_ACT_ACTIVATE && action->kind != MWUI_ACT_FOCUS) {
         return MOTECH_OK;
@@ -314,11 +333,13 @@ int G_MenuTrialsAction(int owner, const MwuiAction *action) {
     switch (owner) {
     case TRIALS_OWNER_CATALOG:
     case TRIALS_OWNER_OPTIONS:
-        return trials_catalog(owner, action);
+        return trials_catalog(action);
     case TRIALS_OWNER_SUBMENU:
         return trials_submenu(action);
     case TRIALS_OWNER_NOTICE:
         return trials_notice(action);
+    case TRIALS_OWNER_QUIT:
+        return trials_quit(action);
     case BADGES_OWNER:
         return trials_badges(action);
     default:

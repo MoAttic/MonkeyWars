@@ -3,7 +3,7 @@
  * @module Node ids and the game side reads shared by the trials screens and G_MenuTrialsAction.
  *
  * The mission tree (10, and 15 after the loadouts of two players), Badges (16), Trials submenu (20020) and Trials controller
- * notice (20021) are UI_Scene trees. The game answers their actions in code/game/src/MENU/LEVEL/TRIALS/TRIALS_ACTION.c.
+ * notice (20021) and quit question of the tree (20047) are UI_Scene trees. The game answers their actions in code/game/src/MENU/LEVEL/TRIALS/TRIALS_ACTION.c.
  */
 #ifndef TRIALS_SCREENS_H
 #define TRIALS_SCREENS_H
@@ -20,7 +20,8 @@ enum {
     TRIALS_OWNER_CATALOG = 10,
     TRIALS_OWNER_OPTIONS = 15,
     TRIALS_OWNER_SUBMENU = 20020,
-    TRIALS_OWNER_NOTICE = 20021
+    TRIALS_OWNER_NOTICE = 20021,
+    TRIALS_OWNER_QUIT = 20047
 };
 
 /** Owner id of the cartridge's Badges screen, the page Player Stats opens. */
@@ -60,6 +61,8 @@ enum {
     TRIALS_ID_VIEW_UPPER = 6, /* the upper bay: the fighter of the first player */
     TRIALS_ID_VIEW_LOWER = 7, /* the lower bay: the arena, or the fighter of the second player */
     TRIALS_ID_OPTIONS = 8,    /* the button on the strap, which opens the options over the tree */
+    TRIALS_ID_YES = 9,        /* leaves the tree for the main menu */
+    TRIALS_ID_NO = 10,        /* stays on the tree */
     TRIALS_ID_LEVEL_FIRST = 100,
     BADGES_ID_MEDAL_FIRST = 200
 };

@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* Trials screens never whoosh. The four Trials screens (map 10 and 15, submenu 20020 and notice 20021) are
+/* Trials screens never whoosh. The five Trials screens (map 10 and 15, submenu 20020, notice 20021 and quit 20047) are
  * UI_Scene trees and G_MenuTrialsAction answers their actions. Every move between them is a plain
  * open and close of the screen registry with no audio event. Only screen 25, which belongs to another slice, starts the
  * match and whooshes.
@@ -27,6 +27,7 @@
 #include "audio/s_events.h"
 #include "input/in_pad.h"
 #include "motech/status.h"
+#include "ui/mwui_input.h"
 #include "ui/prompt_line.h"
 #include "ui/screens/console_frame.h"
 #include "ui/screens/pak_pages.h"
@@ -244,12 +245,12 @@ static int walk(const UI_ScreenDef *def, const MwuiNode *node, int *rows) {
 
 static void trees(void) {
     static const int owners[] = {TRIALS_OWNER_CATALOG, TRIALS_OWNER_OPTIONS, BADGES_OWNER, TRIALS_OWNER_SUBMENU,
-                                 TRIALS_OWNER_NOTICE};
+                                 TRIALS_OWNER_NOTICE, TRIALS_OWNER_QUIT};
     char why[96] = "";
     all_unlocks = 1;
     g_gameSettings.controllerMode = 1;
     UI_ScreensTrials();
-    check(def_count == 5, "four Trials screens and the Badges screen register, and no profile reset screen");
+    check(def_count == 6, "five Trials screens and the Badges screen register, and no profile reset screen");
     for (int i = 0; i < def_count; ++i) {
         int focus = 0, rows = 0;
         char line[160];
@@ -266,7 +267,8 @@ static void backdrops(void) {
     for (int i = 0; i < def_count; ++i) {
         const int owner = defs[i].owner;
         const bool black = owner == TRIALS_OWNER_CATALOG || owner == TRIALS_OWNER_OPTIONS || owner == BADGES_OWNER;
-        const int want = owner == TRIALS_OWNER_NOTICE ? UI_BACKDROP_LIVE : black ? UI_BACKDROP_BLACK : UI_BACKDROP_ROCK;
+        const bool over = owner == TRIALS_OWNER_NOTICE || owner == TRIALS_OWNER_QUIT;
+        const int want = over ? UI_BACKDROP_LIVE : black ? UI_BACKDROP_BLACK : UI_BACKDROP_ROCK;
         char line[96];
         (void)snprintf(line, sizeof line, "screen %d backdrop is %s", defs[i].owner,
                        want == UI_BACKDROP_LIVE ? "live" : want == UI_BACKDROP_BLACK ? "black" : "rock");
@@ -274,20 +276,33 @@ static void backdrops(void) {
     }
 }
 
+/* Back on a map asks whether to leave. NO and back keep the map, YES opens the main menu and nothing else. */
+static void quit_question(int map, int mode) {
+    stand_on(map, mode);
+    selections = 0;
+    check(act(map, MWUI_ACT_BACK, 0, 0) == MOTECH_OK && top() == TRIALS_OWNER_QUIT && open_count == 2 && selections == 0,
+          "back on the map asks over it whether to leave");
+    check(act(TRIALS_OWNER_QUIT, MWUI_ACT_ACTIVATE, TRIALS_ID_NO, 0) == MOTECH_OK && top() == map && open_count == 1,
+          "NO stays on the map");
+    check(act(map, MWUI_ACT_BACK, 0, 0) == MOTECH_OK && act(TRIALS_OWNER_QUIT, MWUI_ACT_BACK, 0, 0) == MOTECH_OK &&
+              top() == map && open_count == 1,
+          "back on the question stays on the map");
+    check(act(map, MWUI_ACT_BACK, 0, 0) == MOTECH_OK &&
+              act(TRIALS_OWNER_QUIT, MWUI_ACT_ACTIVATE, TRIALS_ID_YES, 0) == MOTECH_OK && top() == TRIALS_NEXT_MAIN &&
+              open_count == 1 && selections == 0,
+          "YES goes to the main menu");
+    stand_on(map, mode);
+    check(act(map, MWUI_ACT_BACK, 0, 0) == MOTECH_OK &&
+              act(TRIALS_OWNER_QUIT, MWUI_ACT_ACTIVATE, 9999, 0) == MOTECH_ERR_NOT_FOUND,
+          "the question refuses an id it does not own");
+}
+
 static void moves(void) {
     stand_on(TRIALS_OWNER_CATALOG, 1);
     check(act(10, MWUI_ACT_ACTIVATE, TRIALS_ID_LEVEL_FIRST + 3, 0) == MOTECH_OK && top() == TRIALS_NEXT_MATCH_START &&
               open_count == 2 && stage_level == 3 && stage_kind == 103,
           "catalog trial opens screen 25 over the map with the level and the match kind of the trial selected");
-    stand_on(TRIALS_OWNER_CATALOG, 1);
-    selections = 0;
-    check(act(10, MWUI_ACT_BACK, 0, 0) == MOTECH_OK && top() == TRIALS_NEXT_CHARACTER && open_count == 1 && selections == 1,
-          "catalog back opens character select with its state");
-    stand_on(TRIALS_OWNER_CATALOG, 1);
-    selection_status = MOTECH_ERR_NOT_FOUND;
-    check(act(10, MWUI_ACT_BACK, 0, 0) == MOTECH_ERR_NOT_FOUND && top() == TRIALS_OWNER_CATALOG && open_count == 1,
-          "a refused character select is reported and leaves the catalog up");
-    selection_status = MOTECH_OK;
+    quit_question(TRIALS_OWNER_CATALOG, 1);
     check(act(10, MWUI_ACT_ACTIVATE, 9999, 0) == MOTECH_ERR_NOT_FOUND, "catalog refuses an id it does not own");
 
     stand_on(TRIALS_OWNER_OPTIONS, 2);
@@ -295,10 +310,7 @@ static void moves(void) {
     check(act(15, MWUI_ACT_ACTIVATE, TRIALS_ID_LEVEL_FIRST + 35, 0) == MOTECH_OK && top() == TRIALS_NEXT_MATCH_START &&
               g_gameSettings.controllerMode == 2 && stage_level == 35 && stage_kind == 135,
           "the map of two players starts the last trial in the two player play mode");
-    stand_on(TRIALS_OWNER_OPTIONS, 2);
-    selections = 0;
-    check(act(15, MWUI_ACT_BACK, 0, 0) == MOTECH_OK && top() == TRIALS_NEXT_CHARACTER && selections == 1,
-          "back from the map of two players opens character select with its state");
+    quit_question(TRIALS_OWNER_OPTIONS, 2);
     stand_on(TRIALS_OWNER_CATALOG, 0);
     check(act(10, MWUI_ACT_ACTIVATE, 16, 0) == MOTECH_ERR_NOT_FOUND, "the catalog does not own node 16");
     check(act(30, MWUI_ACT_BACK, 0, 0) == MOTECH_ERR_NOT_FOUND, "no Trials action answers the profile reset screen 30");
@@ -313,6 +325,12 @@ static void moves(void) {
     check(act(20020, MWUI_ACT_ACTIVATE, TRIALS_ID_TWO_PLAYER, 0) == MOTECH_OK && top() == TRIALS_NEXT_CHARACTER &&
               g_gameSettings.controllerMode == 2 && selections == 1,
           "submenu two players opens character select with its state");
+    stand_on(TRIALS_OWNER_SUBMENU, 0);
+    selection_status = MOTECH_ERR_NOT_FOUND;
+    check(act(20020, MWUI_ACT_ACTIVATE, TRIALS_ID_TWO_PLAYER, 0) == MOTECH_ERR_NOT_FOUND && top() == TRIALS_OWNER_SUBMENU &&
+              open_count == 1,
+          "a refused character select is reported and leaves the submenu up");
+    selection_status = MOTECH_OK;
     stand_on(TRIALS_OWNER_SUBMENU, 0);
     pads = 1;
     check(act(20020, MWUI_ACT_ACTIVATE, TRIALS_ID_TWO_PLAYER, 0) == MOTECH_OK && top() == TRIALS_OWNER_NOTICE &&
@@ -387,6 +405,31 @@ static void mission_tree(void) {
           "a link is drawn only between two stages the character meets, as dim as the dimmer");
     check(pages[1].children[0].alpha == TRIAL_TREE_ALPHA_FINISHED && pages[2].child_count == 1,
           "a finished stage is bright and a shut one takes no cursor");
+}
+
+/* The pictures of a tree with an image key. */
+static int count_pictures(const MwuiNode *node, const char *key) {
+    if (!node) return 0;
+    int count = node->kind == MWUI_IMAGE && node->text_key && strcmp(node->text_key, key) == 0;
+    for (int i = 0; i < node->child_count; ++i) count += count_pictures(&node->children[i], key);
+    return count;
+}
+
+/* The options input presses the strap of the tree, which draws no C-up medallion under its keycap. */
+static void tree_strap(void) {
+    static MwuiBox boxes[MWUI_HIT_MAX_BOXES];
+    const UI_ScreenDef *tree = &defs[0];
+    int focus = 0;
+    g_gameSettings.controllerMode = 1;
+    all_unlocks = 1;
+    const MwuiNode *root = tree->build(tree->state, &focus);
+    const int count =
+        root ? mwui_layout(root, mwui_theme_shared(), (MwuiRect){0, 0, 1280, 960}, 4.0f, boxes, MWUI_HIT_MAX_BOXES) : -1;
+    MwuiNav nav = {.focus = focus};
+    const MwuiAction pressed = mwui_nav_input(&nav, boxes, count, MWUI_IN_OPTIONS, 0.0f, 0.0f);
+    check(count > 0 && pressed.kind == MWUI_ACT_ACTIVATE && pressed.id == TRIALS_ID_OPTIONS,
+          "the options input presses the strap of the tree");
+    check(root && count_pictures(root, "0100") == 0 && count_pictures(root, "0101") == 0, "the tree draws no C-up medallion");
 }
 
 /* The strap opens the Options page over the tree in the steel console with the loadout of the seated player, and the cursor
@@ -582,9 +625,8 @@ static void refusals(void) {
     const MwuiAction action = {.kind = MWUI_ACT_ACTIVATE, .id = TRIALS_ID_BACK};
     check(G_MenuTrialsAction(TRIALS_OWNER_CATALOG, nullptr) == MOTECH_ERR_INVALID, "a missing action is invalid");
     check(G_MenuTrialsAction(1, &action) == MOTECH_ERR_NOT_FOUND, "an owner of another slice is not found");
-    stand_on(TRIALS_OWNER_CATALOG, 0);
     open_count = 0;
-    check(act(10, MWUI_ACT_BACK, 0, 0) == MOTECH_ERR_NOT_FOUND, "closing a screen that is not up is an error");
+    check(act(TRIALS_OWNER_QUIT, MWUI_ACT_BACK, 0, 0) == MOTECH_ERR_NOT_FOUND, "closing a screen that is not up is an error");
 }
 
 int main(void) {
@@ -592,6 +634,7 @@ int main(void) {
     backdrops();
     moves();
     mission_tree();
+    tree_strap();
     tree_options();
     trial_map();
     badges();

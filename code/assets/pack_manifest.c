@@ -83,7 +83,7 @@ bool Pack_PathCosmetic(const char *path, const char *pack_id)
     static const char *const folders[] = {"textures/", "images/", "fonts/", "audio/", "music/"};
     static const char *const game_data[] = {"data/audio/", "data/music/", "data/text/", "data/ui/", "data/ui_"};
     /* The extraction record holds the digest of every picture and sound, and the game never reads it. */
-    static const char *const pack_data[] = {"music.bin", "cue-table.json", "extract-manifest.json"};
+    static const char *const pack_data[] = {"music.bin", "cue-table.json", "pickups.json", "extract-manifest.json"};
     static const char *const level_look[] = {"lights.json",        "atmosphere.json", "sky.json",        "light_profile.json",
                                              "baked_light.json",   "baked_light.bin", "light_probes.bin"};
     if (starts_with(path, folders, COUNT(folders))) return true;

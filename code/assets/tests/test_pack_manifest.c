@@ -137,6 +137,7 @@ static void cosmetic_paths(void)
                 {"levels/0003/lights.json", nullptr, true},
                 {"levels/ragewars-light/0003/baked_light.bin", nullptr, true},
                 {"data/fixture/music.bin", "fixture", true},
+                {"data/fixture/pickups.json", "fixture", true},
                 {"data/fixture/extract-manifest.json", "fixture", true},
                 {"levels/0003/level.json", nullptr, false},
                 {"levels/0003/collision.bin", nullptr, false},

@@ -792,22 +792,22 @@ static void match_events(void) {
     g_world.frozen = 0;
 
     static const struct {
-        s16 sound, event;
-    } pickups[] = {{0, 0}, {350, 0}, {0, 351}, {356, 357}};
+        s16 id;
+        uint32_t sound, announce;
+    } pickups[] = {{5001, 0, 0}, {3014, 3500, 0}, {1722, 3560, 0}, {1704, 1, 299}};
     for (size_t i = 0; i < sizeof pickups / sizeof pickups[0]; i++) {
         player = fresh_player();
         PickupHeader head = {0};
-        head.sound = pickups[i].sound;
-        head.event = pickups[i].event;
+        head.id = pickups[i].id;
         clear_log();
         Pickup_ShowFeedback(player, &head);
-        Test_Check(s_count == (head.sound != 0) + (head.event != 0),
-                   "a pickup plays the cues its row names");
-        if (head.sound != 0) {
-            expect_at(0, (uint32_t)head.sound, ACTOR_AT, 1.0f, "pickup cue at the player");
+        Test_Check(s_count == (pickups[i].sound != 0) + (pickups[i].announce != 0),
+                   "a pickup plays the cues of its look");
+        if (pickups[i].sound != 0) {
+            expect_at(0, pickups[i].sound, ACTOR_AT, 1.0f, "pickup cue at the player");
         }
-        if (head.event != 0) {
-            expect_flat(s_count - 1, (uint32_t)head.event, "pickup announcement");
+        if (pickups[i].announce != 0) {
+            expect_flat(s_count - 1, pickups[i].announce, "pickup announcement");
         }
     }
 

@@ -3,6 +3,7 @@
  * lists, rank titles, medal names and the movement numbers. */
 #include "COMMON/CONTROL.H"
 #include "COMMON/PICKUP_DEFINITIONS.H"
+#include "assets/pack_pickup.h"
 #include "COMMON/PROFILE_RANK_TITLES.H"
 #include "COMMON/RUNTIME_GLOBALS.H"
 #include "PORT/QUICKMATCH.H"
@@ -54,7 +55,7 @@ static void gather(const PickupHeader *head, bool found, bool handled) {
     s_heads[s_headCount++] = head;
     Test_Check(found, "a row is found by its own id");
     Test_Check(handled, "a row has a handler");
-    Test_Check(head->id > 0 && head->sound >= 0 && head->event >= -1, "a row head is in range");
+    Test_Check(head->id > 0 && Pack_PickupByItem((uint32_t)head->id) != nullptr, "a row has a look");
 }
 
 #define GATHER_TABLE(table, count, find)                                                           \

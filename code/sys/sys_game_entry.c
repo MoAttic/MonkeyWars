@@ -26,6 +26,7 @@
 #include "assets/pack_cues.h"
 #include "assets/pack_cast.h"
 #include "assets/pack_cheats.h"
+#include "assets/pack_pickup.h"
 #include "assets/pack_plugin.h"
 #include "assets/pack_png.h"
 #include "assets/pack_texture.h"
@@ -1838,7 +1839,7 @@ static int register_pack_cues(void) {
     S_PackSong **songs = (S_PackSong **)calloc(count + 1, sizeof *songs);
     int status = sources && owners && songs ? MOTECH_OK : MOTECH_ERR_NOMEM;
     for (size_t i = 0; status == MOTECH_OK && i < count; ++i) {
-        owners[i] = Pack_CueOwners(Pack_AdditiveAt(i), &sources[i]);
+        owners[i] = Pack_CueOwners(Pack_AdditiveAt(i), Pack_PickupsOf(Pack_AdditiveAt(i)->id), &sources[i]);
         songs[i] = pack_songs(Pack_AdditiveAt(i), &sources[i]);
         if (!owners[i] || !songs[i])
             status = MOTECH_ERR_NOMEM;
@@ -1898,6 +1899,13 @@ static int register_plugins(const char *fs_game) {
     if (status != MOTECH_OK) {
         (void)fprintf(stderr, "plugins: cannot mount the packs under %s/games/%s: %s\n", user_dir, inst_game.game_id,
                 motech_status_name(status));
+        return status;
+    }
+    char why[320] = "";
+    status = Pack_PickupsOpen(vfs, why, sizeof why);
+    if (status != MOTECH_OK) {
+        (void)fprintf(stderr, "plugins: the pickups of the additive packs were not taken: %s\n",
+                      why[0] ? why : motech_status_name(status));
         return status;
     }
     status = register_pack_cues();

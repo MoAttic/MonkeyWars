@@ -67,6 +67,7 @@ extern void **Simpinst_RequestModelVariant(StaticObject *, s32);
 #include "RENDER/GEOMETRY_DRAWPARTS.H"
 #include "WORLD/BARREL_SPAWNACTOREFFECT_DATA.H"
 #include "WORLD/CONTACT_SHADOW.H"
+#include "PORT/PICKUP_LOOK.H"
 /** The radius of the contact shadow of a pickup at its full scale. */
 static constexpr f32 PICKUP_SHADOW_RADIUS = 36.0f, PICKUP_SCALE = 0.35f;
 extern int InstHdr_GetActorType(void *prop);
@@ -82,7 +83,9 @@ void Simple_DrawCachedModel(StaticObject *obj) {
     if (*((s32 *)(obj->type)) != 12) {
         Geometry_PoseOwner(obj);
         if (*((s32 *)(obj->type)) == 8) { /* a pickup, which stays readable in the dark */
-            Geometry_DrawPickupModel(resource, obj->matrices[g_lightingBufferIndex], obj->lights, obj->material);
+            if (!Pickup_DrawDressed(obj)) {
+                Geometry_DrawPickupModel(resource, obj->matrices[g_lightingBufferIndex], obj->lights, obj->material);
+            }
             const CVector3 base = {obj->position.x, obj->position.y + obj->height, obj->position.z};
             ContactShadow_Add(base, obj->room, false, PICKUP_SHADOW_RADIUS * obj->scale / PICKUP_SCALE);
         } else {

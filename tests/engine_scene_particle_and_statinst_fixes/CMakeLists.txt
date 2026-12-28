@@ -13,7 +13,7 @@ set_source_files_properties(${statinst_units} PROPERTIES
     INCLUDE_DIRECTORIES "${PROJECT_SOURCE_DIR}/code/game/include"
     COMPILE_OPTIONS "-w;${RAGE_ORIGINAL_C_WARNING_FLAGS}")
 add_executable(test_engine_scene_particle_and_statinst_fixes test_engine_scene_particle_and_statinst_fixes.c
-    ${statinst_units})
+    "${PROJECT_SOURCE_DIR}/tests/plain_match/plain_pickups.c" ${statinst_units})
 target_include_directories(test_engine_scene_particle_and_statinst_fixes PRIVATE "${PROJECT_SOURCE_DIR}/code"
     "${PROJECT_SOURCE_DIR}/tests")
 target_compile_definitions(test_engine_scene_particle_and_statinst_fixes PRIVATE NON_MATCHING VERSION_US_REV1

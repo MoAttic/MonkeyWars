@@ -24,7 +24,8 @@ set(variant_unit "${PROJECT_SOURCE_DIR}/code/game/src/ENGINE/INSTANCE/SIMPINST/B
 set_source_files_properties(${variant_unit} PROPERTIES
     INCLUDE_DIRECTORIES "${PROJECT_SOURCE_DIR}/code/game/include"
     COMPILE_OPTIONS "-w;${RAGE_ORIGINAL_C_WARNING_FLAGS}")
-target_sources(test_model_variant PRIVATE ${variant_unit})
+target_sources(test_model_variant PRIVATE ${variant_unit}
+    "${PROJECT_SOURCE_DIR}/tests/plain_match/plain_pickups.c")
 target_compile_options(test_model_variant PRIVATE -fno-strict-aliasing -ffunction-sections -fdata-sections)
 target_link_libraries(test_model_variant PRIVATE motech_pack)
 if(APPLE)

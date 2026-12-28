@@ -1,4 +1,3 @@
-#include "PORT/GAME_AUDIO.H"
 #include "COMMON/ENTRYRECATE.H"
 #include "COMMON/LONE/G_LANGUAGEINDEX.H"
 #include "COMMON/ITEMRECAT20V1.H"
@@ -16,7 +15,7 @@
 #include "MENU/PICKUP_HANDLEITEMUPDATE.H"
 #include "COMMON/PICKUP_DEFINITIONS.H"
 #include "COMMON/MENU_ABBDC_VERSIONS.H"
-#include "PORT/PACK_AUDIO.H"
+#include "PORT/PICKUP_LOOK.H"
 
 /* 802ABDBC_16.CPP */
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
@@ -46,13 +45,7 @@ void Pickup_ShowFeedback(SharedPlayer *player, const PickupHeader *head) {
             Camera_PostScreenMessage(g_gameSession.players, (void *)player->view, (void *)head->label[MENU_LANGUAGE]);
         }
     }
-    /* a pack arena with a pickup cue plays it in place of the sound of the item */
-    if (head->sound != 0 && !G_PackLevelCue("pickup", player->actor.position0, -1)) {
-        G_SoundAt(head->sound, player->actor.position0, -1);
-    }
-    if (head->event != 0) {
-        G_SoundFlat(head->event);
-    }
+    Pickup_SoundTaken(head->id, player->actor.position0);
 }
 
 s32 Pickup_ToggleEffectAndFlash(SharedPlayer *actorView) {

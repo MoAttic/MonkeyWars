@@ -18,7 +18,6 @@
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/LEVEL_ACTOR.H"
-#include "COMMON/PICKUP_DEFINITIONS.H"
 #include "COMMON/PROPGEOMETRY.H"
 #include "COMMON/RESOURCELOADSTATE.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
@@ -661,77 +660,6 @@ int use_hd_weapon_models(int mode) {
 int use_hd_actor_weapon_models(int computer, int mode) {
     (void)computer;
     return use_hd_weapon_models(mode);
-}
-
-/**
- * Stands for an effect that a pickup row names and no load runs.
- * @param p The player.
- * @param r The row.
- * @return Whether both are there.
- */
-int Pickup_HandlePowerWeaponPickup(struct SharedPlayer *p, const PickupPowerupRow *r) {
-    return p && r;
-}
-
-/**
- * Stands for an effect that a pickup row names and no load runs.
- * @param p The player.
- * @param r The row.
- * @return Whether both are there.
- */
-s32 Pickup_ApplyAmmo(struct SharedPlayer *p, const PickupWeaponRow *r) {
-    return p && r;
-}
-
-/**
- * Stands for an effect that a pickup row names and no load runs.
- * @param p The player.
- * @param r The row.
- * @return Whether both are there.
- */
-s32 Pickup_ApplyHealth(struct SharedPlayer *p, const PickupHealthRow *r) {
-    return p && r;
-}
-
-/**
- * Stands for an effect that a pickup row names and no load runs.
- * @param p The player.
- * @param r The row.
- * @return Whether both are there.
- */
-s32 Pickup_ApplyLifePoints(struct SharedPlayer *p, const PickupLifeRow *r) {
-    return p && r;
-}
-
-/**
- * Stands for an effect that a pickup row names and no load runs.
- * @param p The player.
- * @param r The row.
- * @return Whether both are there.
- */
-s32 Pickup_ApplyAmmoBundle(struct SharedPlayer *p, const PickupBundleRow *r) {
-    return p && r;
-}
-
-/**
- * Stands for an effect that a pickup row names and no load runs.
- * @param p The player.
- * @param r The row.
- * @param pickup The pickup.
- * @return Whether all are there.
- */
-s32 Pickup_ApplyPowerup(struct SharedPlayer *p, const PickupTimedRow *r, void *pickup) {
-    return p && r && pickup;
-}
-
-/**
- * Stands for an effect that a pickup row names and no load runs.
- * @param p The player.
- * @param r The row.
- * @return Whether both are there.
- */
-s32 Pickup_ApplySpecialPickup(struct SharedPlayer *p, const PickupSpecialRow *r) {
-    return p && r;
 }
 
 /**

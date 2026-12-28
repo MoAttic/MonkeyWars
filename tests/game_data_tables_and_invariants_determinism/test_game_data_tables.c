@@ -8,6 +8,7 @@
  * Player_GetAmmoCapacity (class, only -1 is refused) and Credits_Line (past the last line). */
 #include "../test_text.h"
 #include "COMMON/PICKUP_DEFINITIONS.H"
+#include "assets/pack_pickup.h"
 #include "COMMON/PLAYERPROFILES.H"
 #include "COMMON/PROFILE_RANK_TITLES.H"
 #include "COMMON/REQUESTRECAT10.H"
@@ -217,15 +218,15 @@ static void check_header(const PickupHeader *head, int labelled) {
         Test_Check(pickup_ids[i] != head->id, "a pickup id names one row of all the tables");
     }
     pickup_ids[pickup_total++] = head->id;
-    Test_Check(head->id > 0 && head->sound >= 0 && head->event >= -1,
-               "a pickup header has valid cues");
+    const Pack_PickupDef *look = head->id > 0 ? Pack_PickupByItem((uint32_t)head->id) : NULL;
+    Test_Check(look != NULL, "a pickup has a look");
     Test_Check((head->label != NULL) == labelled, "a pickup has its message");
     if (labelled) {
         mix_text(head->label[0]);
     }
     mix(head->id);
-    mix(head->sound);
-    mix(head->event);
+    mix(look->looks[PACK_PICKUP_BASE].native.sound);
+    mix(look->looks[PACK_PICKUP_BASE].native.announce);
 }
 
 /* The finder of the row's table returns the row, and the other finders do not know its id. */

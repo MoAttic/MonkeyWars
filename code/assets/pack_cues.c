@@ -23,11 +23,14 @@ static bool pack_holds(void *user, const char *path) {
  * Names the owners of cues in a pack.
  *
  * @param pack The pack.
- * @param out Receives the source, whose owners point into the pack.
+ * @param pickups Its pickups, nullptr for a pack that brings none.
+ * @param out Receives the source, whose owners point into both.
  * @return The owner array to free after the source, or nullptr when memory is gone.
  */
-S_PackOwner *Pack_CueOwners(const Pack_Additive *pack, S_PackSource *out) {
-    S_PackOwner *owners = calloc(pack->character_count + pack->arena_count + pack->hidden_count + 1, sizeof *owners);
+S_PackOwner *Pack_CueOwners(const Pack_Additive *pack, const Pack_PickupSet *pickups, S_PackSource *out) {
+    const size_t looks = pickups ? pickups->count * PACK_PICKUP_MODES : 0;
+    S_PackOwner *owners =
+        calloc(pack->character_count + pack->arena_count + pack->hidden_count + looks + 1, sizeof *owners);
     if (!owners)
         return nullptr;
     size_t n = 0;
@@ -35,6 +38,11 @@ S_PackOwner *Pack_CueOwners(const Pack_Additive *pack, S_PackSource *out) {
         owners[n++] = (S_PackOwner){S_OWNER_CHARACTER, pack->characters[i].id, false};
     for (size_t i = 0; i < pack->arena_count; ++i)
         owners[n++] = (S_PackOwner){S_OWNER_LEVEL, pack->arenas[i].id, false};
+    for (size_t i = 0; i < looks; ++i) {
+        const Pack_PickupLook *look = &pickups->defs[i / PACK_PICKUP_MODES].looks[i % PACK_PICKUP_MODES];
+        if (look->there)
+            owners[n++] = (S_PackOwner){S_OWNER_PICKUP, look->voice, false};
+    }
     for (size_t i = 0; i < pack->hidden_count; ++i)
         if (pack->hidden[i].list != PACK_LIST_WEAPONS)
             owners[n++] = (S_PackOwner){pack->hidden[i].list == PACK_LIST_ARENAS ? S_OWNER_LEVEL : S_OWNER_CHARACTER,
@@ -61,8 +69,13 @@ static bool check_cues(const MoTechVfs *packed, const Pack_Additive *pack, char 
         Com_Text(why, capacity, "%s: cannot be read", path);
         return false;
     }
+    Pack_PickupSet pickups;
+    if (Pack_PickupsRead(packed, pack->id, &pickups, why, capacity) != MOTECH_OK) {
+        motech_vfs_free(json);
+        return false;
+    }
     S_PackSource source;
-    S_PackOwner *owners = Pack_CueOwners(pack, &source);
+    S_PackOwner *owners = Pack_CueOwners(pack, &pickups, &source);
     bool good = false;
     if (!owners)
         Com_Text(why, capacity, "%s: no memory to check it", path);
@@ -70,6 +83,9 @@ static bool check_cues(const MoTechVfs *packed, const Pack_Additive *pack, char 
     for (int fault = 0; owners && !good && fault >= 0;) {
         good = S_PackCuesCheck(json, size, &source, pack_holds, (void *)(uintptr_t)packed, why, capacity, &fault) ==
                MOTECH_OK;
+        /* The pickups are taken whole, so one without its sounds refuses the pack. */
+        if (!good && fault >= 0 && owners[fault].kind == S_OWNER_PICKUP)
+            break;
         if (!good && fault >= 0) {
             owners[fault].hidden = true;
             Pack_EntryHide(pack->id, owners[fault].kind == S_OWNER_LEVEL ? PACK_LIST_ARENAS : PACK_LIST_CHARACTERS,
@@ -77,6 +93,7 @@ static bool check_cues(const MoTechVfs *packed, const Pack_Additive *pack, char 
         }
     }
     free(owners);
+    Pack_PickupsFree(&pickups);
     motech_vfs_free(json);
     return good;
 }

@@ -93,7 +93,10 @@ void Simpinst_UpdateAnimationFrameDelta(StaticObject *staticObject) {
     staticObject->frameDelta = (g_frameElapsedTime) * (((PropGeometry *)(p))->speed);
 }
 
+#include "PORT/PICKUP_LOOK.H"
 #include "WORLD/SPINNING_ITEM.H"
+
+extern int InstHdr_GetActorType(void *prop);
 
 /** The type of a pickup, which turns by the clock of the world. */
 enum { PICKUP_TYPE = 8 };
@@ -101,8 +104,11 @@ enum { PICKUP_TYPE = 8 };
 /** Places a simple model of the level. */
 void Simpinst_BuildObjectTransform(void *staticObject) {
     StaticObject *object = staticObject;
-    const f32 yaw = *(const s32 *)object->type == PICKUP_TYPE ? g_world.elapsed : object->angle;
-    Item_Place(&object->matrices[g_lightingBufferIndex], &object->position, object->height, yaw, object->scale);
+    const PickupPose pose = *(const s32 *)object->type == PICKUP_TYPE
+                                ? Pickup_PoseOf(InstHdr_GetActorType(object), g_world.elapsed)
+                                : (PickupPose){.yaw = object->angle, .scale = 1.0f};
+    Item_Place(&object->matrices[g_lightingBufferIndex], &object->position, object->height + pose.lift, pose.yaw,
+               object->scale * pose.scale);
 }
 
 extern s32 GetDirectoryEntry(s32 *, s32, s32);

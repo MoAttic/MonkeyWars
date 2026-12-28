@@ -11,7 +11,7 @@
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/LEVEL_ACTOR.H"
-#include "COMMON/PICKUP_DEFINITIONS.H"
+#include "PORT/PICKUP_LOOK.H"
 #include "COMMON/PROPGEOMETRY.H"
 #include "COMMON/RESOURCELOADSTATE.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
@@ -232,18 +232,11 @@ static void register_weapons(Shared_World *world, s32 views) {
  * @param world The world.
  */
 static void register_pickups(Shared_World *world) {
-#define REGISTER_ROWS(table, rows)                 \
-    for (size_t i = 0; i < (size_t)(rows); ++i) {  \
-        register_model(world, (table)[i].head.id); \
+    const Pack_PickupSet *game = Pack_PickupsOf("");
+    for (size_t i = 0; i < game->count; ++i) {
+        register_model(world, (s32)game->defs[i].looks[PACK_PICKUP_BASE].native.model);
     }
-    REGISTER_ROWS(g_pickupPowerupDefinitions, PICKUP_POWERUP_COUNT)
-    REGISTER_ROWS(g_pickupWeaponDefinitions, PICKUP_WEAPON_COUNT)
-    REGISTER_ROWS(g_pickupHealthDefinitions, PICKUP_HEALTH_COUNT)
-    REGISTER_ROWS(g_pickupLifeDefinitions, PICKUP_LIFE_COUNT)
-    REGISTER_ROWS(g_pickupAmmoDefinitions, PICKUP_BUNDLE_COUNT)
-    REGISTER_ROWS(g_pickupTimedDefinitions, PICKUP_TIMED_COUNT)
-    REGISTER_ROWS(g_pickupSpecialDefinitions, PICKUP_SPECIAL_COUNT)
-#undef REGISTER_ROWS
+    Pickup_LoadTheme();
 }
 
 /**

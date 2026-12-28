@@ -15,6 +15,7 @@
 static const char *const CHARACTER_CUES[] = {"footstep", "jump", "land",   "shoot", "pain",  "death",
                                              "gib",      "idle", "select", "swim",  "splash", nullptr};
 static const char *const LEVEL_CUES[] = {"ambient", "water", "door", "lift", "portal", "pickup", "hazard", nullptr};
+static const char *const PICKUP_CUES[] = {"pickup", "announce", "respawn", nullptr};
 
 /** What the table says about one owner of pack.json. */
 typedef struct Seen {
@@ -54,6 +55,8 @@ typedef struct Reader {
 /** @return The cue names of an owner kind. */
 static const char *const *cue_list(S_CueOwner kind)
 {
+    if (kind == S_OWNER_PICKUP)
+        return PICKUP_CUES;
     return kind == S_OWNER_LEVEL ? LEVEL_CUES : CHARACTER_CUES;
 }
 
@@ -96,7 +99,7 @@ static bool only(const Com_Json *object, const char *const *allowed)
 static int owner_of(const Reader *reader, const Com_Json *owner)
 {
     static const char *const members[] = {"kind", "id", nullptr};
-    static const char *const kinds[] = {"character", "level", nullptr};
+    static const char *const kinds[] = {"character", "level", "pickup", nullptr};
     const int kind = place(kinds, text_of(owner, "kind"));
     const char *id = text_of(owner, "id");
     if (!only(owner, members) || kind < 0 || !id)

@@ -10,7 +10,8 @@ set_source_files_properties(${timer_units} ${device_units} PROPERTIES
     INCLUDE_DIRECTORIES "${PROJECT_SOURCE_DIR}/code/game/include"
     COMPILE_OPTIONS "-w;${RAGE_ORIGINAL_C_WARNING_FLAGS}")
 add_executable(test_behavior_timers test_behavior_timers.c ${timer_units})
-add_executable(test_behavior_devices test_behavior_devices.c ${device_units})
+add_executable(test_behavior_devices test_behavior_devices.c "${PROJECT_SOURCE_DIR}/tests/plain_match/plain_pickups.c"
+    ${device_units})
 foreach(target test_behavior_timers test_behavior_devices)
     target_include_directories(${target} PRIVATE "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}/tests")
     target_compile_definitions(${target} PRIVATE NON_MATCHING VERSION_US_REV1 _LANGUAGE_C)

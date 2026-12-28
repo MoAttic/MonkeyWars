@@ -42,6 +42,7 @@
 
 #include "COMMON/TRIPLE_VECTOR.H"
 #include "GAMEFLOW/SPAWN_MODEL_EFFECT.H"
+#include "PORT/PICKUP_LOOK.H"
 
 
 static inline SpawnChoice *spawnTable0(void) {
@@ -141,7 +142,10 @@ static inline void spawn(LevelActor *object, s32 id,
     if (effect) {
         effect->scaleTime = 0.0f;
         owner->actionDuration--;
-        Barrel_SpawnActorEffect(effect, 285, Vector_ToTriple(effect->position), 0);
+        const s32 shown = Pickup_Return(id, effect->position);
+        if (shown != 0) {
+            Barrel_SpawnActorEffect(effect, shown, Vector_ToTriple(effect->position), 0);
+        }
     }
 }
 
@@ -162,7 +166,10 @@ static inline void spawnSelected(LevelActor *object, Dest *owner, s32 id,
     if (effect) {
         effect->scaleTime = 0.0f;
         owner->actionDuration--;
-        Barrel_SpawnActorEffect(effect, 285, Vector_ToTriple(effect->position), 0);
+        const s32 shown = Pickup_Return(id, effect->position);
+        if (shown != 0) {
+            Barrel_SpawnActorEffect(effect, shown, Vector_ToTriple(effect->position), 0);
+        }
     }
 }
 

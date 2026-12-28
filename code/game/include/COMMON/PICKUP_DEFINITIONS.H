@@ -11,9 +11,7 @@ typedef const char *const *PickupLabel;
 
 typedef struct PickupHeader {
     PickupLabel label;
-    s16 id;    /* item id of the collected actor */
-    s16 sound; /* cue at the player, 0 none */
-    s16 event; /* flat sound, 0 none */
+    s16 id; /* item id of the collected actor. PORT/PICKUP_LOOK.H knows its model, motion and sounds by it */
 } PickupHeader;
 
 /* Powerup weapons: the slot they fill and the ammunition they grant. */
@@ -91,7 +89,7 @@ const PickupBundleRow *Pickup_FindBundle(s32 id);
 const PickupTimedRow *Pickup_FindTimed(s32 id);
 const PickupSpecialRow *Pickup_FindSpecial(s32 id);
 
-/* Flash the player's view, post the row's message, play its sound at the player and raise its event. */
+/* Flash the player's view, post the row's message and play the sounds of the pickup. */
 void Pickup_ShowFeedback(struct SharedPlayer *player, const PickupHeader *head);
 
 int Pickup_HandlePowerWeaponPickup(struct SharedPlayer *player, const PickupPowerupRow *row);

@@ -79,7 +79,7 @@ static bool same_bytes(const void *first, const void *second, size_t size)
 
 static s32 special(SharedPlayer *player, s16 id)
 {
-    const PickupSpecialRow row = {{nullptr, id, 0, 0}, Pickup_ApplySpecialPickup};
+    const PickupSpecialRow row = {{nullptr, id}, Pickup_ApplySpecialPickup};
     return Pickup_ApplySpecialPickup(player, &row);
 }
 
@@ -174,11 +174,11 @@ static void check_bonus_items(void)
 static void check_caps(void)
 {
     SharedPlayer *player = reset();
-    const PickupHealthRow health = {{nullptr, 0, 0, 0}, INT32_MAX, 100, Pickup_ApplyHealth};
+    const PickupHealthRow health = {{nullptr, 0}, INT32_MAX, 100, Pickup_ApplyHealth};
     Test_Check(Pickup_ApplyHealth(player, &health) == 1 && player->health == MAX_HEALTH,
                "the largest amount stops at the maximum");
 
-    const PickupLifeRow life = {{nullptr, 0, 0, 0}, 1, Pickup_ApplyLifePoints};
+    const PickupLifeRow life = {{nullptr, 0}, 1, Pickup_ApplyLifePoints};
     player->fraction = 99;
     Test_Check(Pickup_ApplyLifePoints(player, &life) == 1 && player->fraction == 0 && player->runType == 1,
                "a hundred points buy a life");
@@ -192,7 +192,7 @@ static void check_powerups(void)
     static struct { ActorDefinitionHeader header; void *payload; } collected;
     static _Alignas(8) u8 payload[36];
     const float amount = 2.5f;
-    const PickupTimedRow flashlight = {{nullptr, 1802, 0, 0}, Pickup_ApplyPowerup};
+    const PickupTimedRow flashlight = {{nullptr, 1802}, Pickup_ApplyPowerup};
 
     SharedPlayer *player = reset();
     Test_Check(Pickup_ApplyPowerup(player, &flashlight, nullptr) == 0, "a flashlight with no definition is refused");
@@ -203,7 +203,7 @@ static void check_powerups(void)
     Test_Check(Pickup_ApplyPowerup(player, &flashlight, &collected) == 1 && player->powerupCountdown == amount,
                "a flashlight adds its amount");
 
-    PickupPowerupRow outside = {{nullptr, 0, 0, 0}, 22, 0, 1, Pickup_HandlePowerWeaponPickup};
+    PickupPowerupRow outside = {{nullptr, 0}, 22, 0, 1, Pickup_HandlePowerWeaponPickup};
     static SharedPlayer before;
     before = *player;
     Test_Check(Pickup_HandlePowerWeaponPickup(player, &outside) == 0, "a slot past the weapons is refused");
@@ -223,7 +223,7 @@ static void check_powerups(void)
 static void check_ammo_and_health_edges(void)
 {
     SharedPlayer *player = reset();
-    PickupWeaponRow weapon = {{nullptr, 0, 0, 0}};
+    PickupWeaponRow weapon = {{nullptr, 0}};
     weapon.ammoSlot = -1;
     weapon.ammoCount = 50;
     static SharedPlayer before;
@@ -235,14 +235,14 @@ static void check_ammo_and_health_edges(void)
     Test_Check(Pickup_ApplyAmmo(player, &weapon) == 1 && player->ammo[AMMO_CLASS_COUNT - 1] == CAPACITY,
                "the last class stops at its capacity");
 
-    const PickupBundleRow bundle = {{nullptr, 0, 0, 0}, {INT16_MAX, 0, 1}, Pickup_ApplyAmmoBundle};
+    const PickupBundleRow bundle = {{nullptr, 0}, {INT16_MAX, 0, 1}, Pickup_ApplyAmmoBundle};
     player->ammo[0] = 0;
     player->ammo[2] = CAPACITY;
     Test_Check(Pickup_ApplyAmmoBundle(player, &bundle) == 1 && player->ammo[0] == CAPACITY && player->ammo[1] == 0 &&
                    player->ammo[2] == CAPACITY,
                "a bundle stops each class at its capacity");
 
-    const PickupHealthRow health = {{nullptr, 0, 0, 0}, 1, 100, Pickup_ApplyHealth};
+    const PickupHealthRow health = {{nullptr, 0}, 1, 100, Pickup_ApplyHealth};
     static const s32 dead[] = {0, -1, INT32_MIN};
     for (size_t i = 0; i < sizeof dead / sizeof dead[0]; i++) {
         player->health = dead[i];

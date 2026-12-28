@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "motech.pickup.v1",
+  "title": "Pickups",
+  "description": "How the pickups of an additive pack look, move and shine. The file is data/<pack>/pickups.json and is optional. A member is required unless its description says optional, and no other member is allowed. The sounds stand in cue-table.json. The rules a schema cannot state are in pack_pickup.h.",
+  "type": "object",
+  "required": ["schema", "pack", "pickups"],
+  "additionalProperties": false,
+  "properties": {
+    "schema": {"const": "motech.pickup/1"},
+    "pack": {"type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$", "description": "The id of the pack that holds the file."},
+    "pickups": {"type": "array", "minItems": 1, "maxItems": 256, "items": {"$ref": "#/$defs/pickup"}}
+  },
+  "$defs": {
+    "pickup": {
+      "type": "object",
+      "required": ["id", "role", "base"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{0,47}$", "description": "The pickup it dresses. It stands once in the file."},
+        "role": {"enum": ["health", "armor", "powerup", "ammo", "weapon", "flag", "key"], "description": "The role that the game gives a pickup of this id."},
+        "base": {"$ref": "#/$defs/look", "description": "The look of a mode that has none of its own."},
+        "singleplayer": {"$ref": "#/$defs/look", "description": "Optional. The look in Trials and every other match against the game."},
+        "multiplayer": {"$ref": "#/$defs/look", "description": "Optional. The look in a multiplayer match."}
+      }
+    },
+    "look": {
+      "type": "object",
+      "required": ["model", "animation"],
+      "additionalProperties": false,
+      "properties": {
+        "model": {"type": "string", "pattern": "^models/.+\\.glb$", "maxLength": 159, "description": "Metres of a level, y up, its origin where the pickup stands."},
+        "icon": {"type": "string", "pattern": "^images/.+\\.png$", "maxLength": 159, "description": "Optional. The picture of the pickup for the HUD."},
+        "animation": {"$ref": "#/$defs/animation"},
+        "light": {"$ref": "#/$defs/light", "description": "Optional. A pickup without it throws no light."}
+      }
+    },
+    "animation": {
+      "type": "object",
+      "required": ["spin", "bob_height", "bob_seconds", "scale", "pulse", "pulse_seconds"],
+      "additionalProperties": false,
+      "properties": {
+        "spin": {"type": "number", "minimum": -720, "maximum": 720, "description": "Degrees a second. The pickups of the game turn at 75."},
+        "bob_height": {"type": "number", "minimum": 0, "maximum": 2, "description": "Metres it rises over its place, 0 for none."},
+        "bob_seconds": {"type": "number", "minimum": 0, "maximum": 60, "description": "The time of one rise and fall, at least 0.1 with a height."},
+        "scale": {"type": "number", "minimum": 0.01, "maximum": 100, "description": "1 for the size of the model."},
+        "pulse": {"type": "number", "minimum": 0, "maximum": 0.9, "description": "The share of the scale that is added at the middle of a beat, 0 for none."},
+        "pulse_seconds": {"type": "number", "minimum": 0, "maximum": 60, "description": "The time of one beat, at least 0.1 with a pulse."}
+      }
+    },
+    "light": {
+      "type": "object",
+      "required": ["color", "radius", "intensity"],
+      "additionalProperties": false,
+      "properties": {
+        "color": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "number", "minimum": 0, "maximum": 1}},
+        "radius": {"type": "number", "exclusiveMinimum": 0, "maximum": 32, "description": "Metres."},
+        "intensity": {"type": "number", "minimum": 0, "maximum": 6}
+      }
+    }
+  }
+}

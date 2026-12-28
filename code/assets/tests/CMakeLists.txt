@@ -67,6 +67,11 @@ assets_test(assets_test_pack_cheats test_pack_cheats.c ../pack_cheats.c ../pack_
 target_include_directories(assets_test_pack_cheats PRIVATE "${PROJECT_SOURCE_DIR}")
 target_link_libraries(assets_test_pack_cheats PRIVATE motech_core motech_pack)
 
+# The registry of the pickups, over a pack that the test fakes.
+assets_test(assets_test_pack_pickup test_pack_pickup.c ../pack_pickup.c ../pack_pickup_base.c ../../qcommon/com_json.c)
+target_include_directories(assets_test_pack_pickup PRIVATE "${PROJECT_SOURCE_DIR}")
+target_link_libraries(assets_test_pack_pickup PRIVATE motech_pack m)
+
 # The reader of one pack character: its model, rig, clips and ragdoll.
 assets_test(assets_test_pack_fighter test_pack_fighter.c ../pack_fighter.c ../pack_doll.c ../pack_model.c ../../qcommon/com_json.c)
 target_link_libraries(assets_test_pack_fighter PRIVATE motech_pack motech_animation motech_physics m)

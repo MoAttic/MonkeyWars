@@ -7,20 +7,23 @@
 #include <stddef.h>
 
 #include "assets/pack_additive.h"
+#include "assets/pack_pickup.h"
 #include "audio/s_cues.h"
 
 /**
- * Names the owners of cues in a pack: its characters, its arenas and then the hidden ones, whose rows are read over.
+ * Names the owners of cues in a pack: its characters, its arenas, the looks of its pickups and then the hidden ones, whose
+ * rows are read over.
  * @param pack The pack.
- * @param out Receives the source, whose owners point into the pack.
+ * @param pickups Its pickups, nullptr for a pack that brings none.
+ * @param out Receives the source, whose owners point into both.
  * @return The owner array to free after the source, or nullptr when memory is gone.
  */
-S_PackOwner *Pack_CueOwners(const Pack_Additive *pack, S_PackSource *out);
+S_PackOwner *Pack_CueOwners(const Pack_Additive *pack, const Pack_PickupSet *pickups, S_PackSource *out);
 
 /**
  * Hides each owner that data/<pack>/cue-table.json does not answer for and each character that misses a document. A table
- * that is wrong as a whole refuses the pack. No character is loaded here: its first use does that. It is a
- * Pack_AdditiveCheckFn.
+ * that is wrong as a whole refuses the pack, and so does data/<pack>/pickups.json or a pickup without its sounds. No
+ * character is loaded here: its first use does that. It is a Pack_AdditiveCheckFn.
  * @param user Unused.
  * @param packed The file system of the pack.
  * @param pack The pack.

@@ -41,6 +41,8 @@ foreach(name prop_lights flag_shadow)
     add_test(NAME arena_${name} COMMAND ${target})
     set_tests_properties(arena_${name} PROPERTIES LABELS unit TIMEOUT 10)
 endforeach()
+target_sources(test_arena_flag_shadow PRIVATE "${PROJECT_SOURCE_DIR}/tests/plain_match/plain_pickups.c")
+target_link_libraries(test_arena_flag_shadow PRIVATE motech_pack)
 target_sources(test_arena_prop_lights PRIVATE "${PROJECT_SOURCE_DIR}/code/renderer/r_lights.c"
     "${PROJECT_SOURCE_DIR}/code/renderer/r_prop_lights.c" "${PROJECT_SOURCE_DIR}/code/renderer/r_prop_glow.c"
     "${PROJECT_SOURCE_DIR}/code/renderer/r_lava_lights.c")

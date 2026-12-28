@@ -198,7 +198,7 @@ static void check_health_range(void) {
     for (size_t s = 0; s < sizeof starts / sizeof starts[0]; s++) {
         for (size_t a = 0; a < sizeof amounts / sizeof amounts[0]; a++) {
             SharedPlayer *player = reset();
-            const PickupHealthRow row = {{nullptr, 0, 0, 0}, amounts[a], 100, Pickup_ApplyHealth};
+            const PickupHealthRow row = {{nullptr, 0}, amounts[a], 100, Pickup_ApplyHealth};
             player->health = starts[s];
             Test_Check(Pickup_ApplyHealth(player, &row) == 1, "a living player takes health");
             const int64_t sum = (int64_t)starts[s] + ((int64_t)amounts[a] * 256);
@@ -267,7 +267,7 @@ static void check_feedback_and_toggle(void) {
                                    -10984.0f, 3.4e38f, INFINITY, NAN};
     for (size_t i = 0; i < sizeof places / sizeof places[0]; i++) {
         SharedPlayer *player = reset();
-        const PickupHeader head = {nullptr, 0, 7, 0};
+        const PickupHeader head = {nullptr, 3014};
         player->actor.position0.x = places[i];
         Pickup_ShowFeedback(player, &head);
         Test_Check(s_sounds == 1 &&
@@ -275,9 +275,9 @@ static void check_feedback_and_toggle(void) {
                    "the cue plays where the player is");
     }
     SharedPlayer *player = reset();
-    const PickupHeader quiet = {nullptr, 0, 0, 0};
+    const PickupHeader quiet = {nullptr, 5001};
     Pickup_ShowFeedback(player, &quiet);
-    Test_Check(s_sounds == 0, "a row without a cue is quiet");
+    Test_Check(s_sounds == 0, "an item with no look is quiet");
 
     Test_Check(Pickup_ToggleEffectAndFlash(nullptr) == 0, "no player toggles nothing");
     player->score = 0;

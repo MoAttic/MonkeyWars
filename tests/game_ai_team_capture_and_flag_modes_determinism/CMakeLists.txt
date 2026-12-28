@@ -41,6 +41,7 @@ set_source_files_properties(${units} PROPERTIES
 
 add_executable(test_game_ai_team_modes test_main.c test_world.c test_capture.c test_tag.c test_team_bot.c
     test_determinism.c "${PROJECT_SOURCE_DIR}/tests/plain_match/plain_match.c"
+    "${PROJECT_SOURCE_DIR}/tests/plain_match/plain_pickups.c"
     "${PROJECT_SOURCE_DIR}/tests/fighter_body/fallen_fake.c" ${units})
 target_include_directories(test_game_ai_team_modes PRIVATE "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}/tests")
 target_compile_definitions(test_game_ai_team_modes PRIVATE NON_MATCHING VERSION_US_REV1 _LANGUAGE_C)
@@ -57,7 +58,7 @@ if(APPLE)
 else()
     target_link_options(test_game_ai_team_modes PRIVATE -Wl,--gc-sections)
 endif()
-target_link_libraries(test_game_ai_team_modes PRIVATE motech_core motech_render)
+target_link_libraries(test_game_ai_team_modes PRIVATE motech_core motech_render motech_pack)
 if(UNIX)
     target_link_libraries(test_game_ai_team_modes PRIVATE m)
 endif()

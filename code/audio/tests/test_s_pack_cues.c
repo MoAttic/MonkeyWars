@@ -120,11 +120,29 @@ static void check_faults(void)
     S_PackCuesFree(&table);
 }
 
+/** Checks that each look of a pickup is an owner with three cues, whose dot no other id holds. */
+static void check_pickups(void)
+{
+#define SOLO "{\"kind\":\"pickup\",\"id\":\"health_25.singleplayer\"}"
+#define SOLO_TABLE(missing)                                                                                            \
+    "{\"schema\":\"motech.cues/1\",\"pack\":\"fixture\",\"owners\":[{\"owner\":" SOLO ",\"missing\":[" missing "]}],\"cues\":[]}"
+    static const S_PackOwner looks[] = {{S_OWNER_PICKUP, "health_25.singleplayer", false}};
+    const S_PackSource pack = {.id = "fixture", .owners = looks, .owner_count = 1};
+    char why[320];
+    int fault = 0;
+    static const char silent[] = SOLO_TABLE("\"pickup\",\"announce\",\"respawn\"");
+    CHECK(S_PackCuesCheck(silent, strlen(silent), &pack, has, nullptr, why, sizeof why, &fault) == MOTECH_OK);
+    CHECK(refused(SOLO_TABLE("\"pickup\",\"announce\""), &pack, "cue respawn is in neither"));
+    CHECK(refused(SOLO_TABLE("\"pickup\",\"announce\",\"door\""), &pack, "is no cue"));
+    CHECK(S_PackCueNamed(S_OWNER_PICKUP, "respawn") && !S_PackCueNamed(S_OWNER_LEVEL, "respawn"));
+}
+
 /** @return 0 when every check passes. */
 int main(void)
 {
     check_refusals();
     check_faults();
+    check_pickups();
 
     /* a second table goes on with the numbers of the first */
     S_PackTable table = {0};

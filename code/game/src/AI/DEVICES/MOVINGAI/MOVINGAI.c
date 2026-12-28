@@ -22,6 +22,7 @@
 #include "particle/PARTICLE_SPAWNEFFECTGROUP.H"
 #include "include_asm.h"
 #include "COMMON/GAME_SESSION.H"
+#include "PORT/PICKUP_LOOK.H"
 
 /* 80204E78_7.CPP */
 /* 80204E78_7.CPP */
@@ -119,8 +120,8 @@ void MovingAI_SetActorStateActive(struct LevelActor *actor,
 /* Spawns effect kind at an actor's position through SpawnModelEffect in g_modelEffectPool's list: kind 0xBD7
    is skipped while both of g_matchRoundCounters's flags at 0x78 and 0x80 are set, and kind 0x1388 is offset by
    the variant byte at g_currentStagePreset when option g_gameControllerMode is 1 (skipped for variant 0); a spawned effect
-   starts to grow from the first frame, takes one charge from the owner and starts effect 0x11D at its own
-   position through Barrel_SpawnActorEffect. */
+   starts to grow from the first frame, takes one charge from the owner and returns by its look at its own
+   position through Pickup_Return. */
 
 /* The callees take every vector as a CVector3, in XMM registers. */
 #include "COMMON/TRIPLE_VECTOR.H"
@@ -161,7 +162,10 @@ void MovingAI_SpawnConfiguredModelEffect(LevelActor *actor, Dest *owner, Params 
     if (effect != 0) {
         effect->scaleTime = 0.0f;
         owner->actionDuration -= 1;
-        Barrel_SpawnActorEffect(effect, 285, Vector_ToTriple(effect->position), 0);
+        const s32 shown = Pickup_Return(kind, effect->position);
+        if (shown != 0) {
+            Barrel_SpawnActorEffect(effect, shown, Vector_ToTriple(effect->position), 0);
+        }
     }
 }
 

@@ -5,11 +5,12 @@ get_filename_component(root "../../../../../.." ABSOLUTE BASE_DIR "${CMAKE_CURRE
 set(game "${root}/code/game/src")
 set(match_units "${game}/ENGINE/SCENE/SCENE_REGISTERMATCHTEXTURES.c" "${game}/ENGINE/GEOMETRY/GEOMETRY_EFFECTMATERIAL.c"
     "${game}/ENGINE/TEXTLOAD/TEXTLOAD_LOADTEXTUREFRAMETILES.c" "${game}/ONSCRN/TEXT_DRAWTILEGRID.c"
-    "${game}/ONSCRN/ONSCREEN_DRAWTEXTGLYPHS.c" "${game}/ONSCRN/HUD_DRAW.c" "${game}/PICKUP/PICKUP_TABLES.c")
+    "${game}/ONSCRN/ONSCREEN_DRAWTEXTGLYPHS.c" "${game}/ONSCRN/HUD_DRAW.c")
 set_source_files_properties(${match_units} PROPERTIES
     INCLUDE_DIRECTORIES "${root}/code/game/include"
     COMPILE_OPTIONS "-w;${RAGE_ORIGINAL_C_WARNING_FLAGS}")
-add_executable(test_match_textures test_match_textures.c ${match_units})
+add_executable(test_match_textures test_match_textures.c ${match_units} "${root}/tests/plain_match/plain_pickups.c"
+    "${root}/code/assets/pack_pickup.c" "${root}/code/assets/pack_pickup_base.c")
 target_include_directories(test_match_textures PRIVATE "${root}/code" "${root}/tests")
 target_compile_definitions(test_match_textures PRIVATE ${RAGE_GAME_DEFINITIONS})
 target_compile_features(test_match_textures PRIVATE c_std_23)

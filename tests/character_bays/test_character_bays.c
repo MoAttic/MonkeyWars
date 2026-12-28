@@ -116,15 +116,6 @@ void Hud_DepthClear(void) {
 static f32 s_axis, s_panel;
 static bool s_no_shape;
 
-/** How far the head of a bust moves across the picture for each degree its bay turns it. */
-static f32 s_neck;
-
-bool Preview_FollowHead(ModelPreview *self, f32 *middle) {
-    Test_Check(fabsf(self->sub190.yaw - self->angleDegrees * 0.017453294f) < 1e-5f, "the head is followed in the pose it is drawn in");
-    *middle = 0.17f + s_neck * (self->angleDegrees - s_load.angle);
-    return true;
-}
-
 /** Three pack characters of the test: the one of the cast and two whose looks load. */
 static Pack_Character s_cast[3];
 
@@ -170,7 +161,6 @@ void *Preview_InitModelPreview(ModelPreview *self, s32 id, s32 modelKind, s32 pr
 static struct {
     int count, number, seat;
     R_ModelState state;
-    f32 turn;
     MoTechSubViewportFit fit;
 } s_looks;
 
@@ -206,12 +196,11 @@ void Fighter_LeavePortrait(int seat) {
     s_left[seat]++;
 }
 
-void Fighter_DrawPortrait(int number, int seat, float turn) {
+void Fighter_DrawPortrait(int number, int seat) {
     s_looks.count++;
     s_looks.number = number;
     s_looks.seat = seat;
     s_looks.state = g_selectPreviewState;
-    s_looks.turn = turn;
     s_looks.fit = g_selectPreviewFit;
 }
 
@@ -543,9 +532,9 @@ static void check_occupancy(void) {
     g_characterSelectionMenu = NULL;
 }
 
-/** Draws a page of the first player's question mark for some built frames and counts the fighters shown, by roster row and the pack
- * character after them. */
-static int watch(SelectionScreenState *menu, int frames, int shown[UI_SELECT_ROSTER + 1], f32 *widest) {
+/** Draws a page of the first player's question mark for some built frames and counts the changes of fighter, by roster row and the
+ * pack character after them. */
+static int watch(SelectionScreenState *menu, int frames, int shown[UI_SELECT_ROSTER + 1]) {
     int changes = 0;
     for (int f = 0; f < frames; f++) {
         const s32 before = menu->players[0].kind;
@@ -556,16 +545,13 @@ static int watch(SelectionScreenState *menu, int frames, int shown[UI_SELECT_ROS
         const int pack = Menu_PackNumber(kind);
         shown[pack > 0 ? UI_SELECT_ROSTER : Key_FindCharacterPreviewRow(kind)] += kind != before;
         changes += kind != before;
-        const f32 stands = pack > 0 ? 0.0f : menu->players[0].model.angleDegrees;
-        const f32 turn = pack > 0 ? s_looks.turn : s_portrait[0].angle - stands;
-        Test_Check(pack > 0 ? s_looks.count == 1 : fabsf(s_portrait[0].yaw - s_portrait[0].angle * 0.017453294f) < 1e-5f,
-                   "each frame draws the fighter as turned as the frame says");
-        *widest = fmaxf(*widest, fabsf(turn));
+        Test_Check(pack > 0 ? s_looks.count == 1 : fabsf(s_portrait[0].angle - menu->players[0].model.angleDegrees) < 1e-5f,
+                   "each frame draws the fighter as it stands in its bay");
     }
     return changes;
 }
 
-/** On the question mark the bay runs through every fighter who may be played, one each tenth of a second, and swings him. */
+/** On the question mark the bay runs through every fighter who may be played, a new one in every built frame. */
 static void check_random(void) {
     static SelectionScreenState menu;
     memset(&menu, 0, sizeof menu);
@@ -579,57 +565,28 @@ static void check_random(void) {
     s_top = UI_SELECT_OWNER_CHARACTER;
     s_open = 0x1FFFFu;
     g_localPlayerProfiles[0].player = 0;
-    enum { FIGHTERS = UI_SELECT_ROSTER + 1, SHOWN_FRAMES = 3 };
+    enum { FIGHTERS = UI_SELECT_ROSTER + 1 };
 
     int shown[FIGHTERS] = {0};
-    f32 widest = 0.0f;
-    Test_Check(watch(&menu, 30, shown, &widest) == 0 && widest < 1e-3f, "away from the question mark nothing changes and nobody swings");
+    Test_Check(watch(&menu, 30, shown) == 0, "away from the question mark nothing changes");
 
     s_select.cursor[0] = UI_SELECT_ID_CHARACTER_RANDOM;
     for (int round = 0; round < 20; round++) { /* each time a walk of its own */
         memset(shown, 0, sizeof shown);
-        widest = 0.0f;
         Menu_RandomizeCharacterPreview(0);
-        const int changes = watch(&menu, (FIGHTERS + 1) * SHOWN_FRAMES, shown, &widest);
-        Test_Check(changes >= FIGHTERS && changes <= FIGHTERS + 1, "a new fighter comes each tenth of a second");
+        Test_Check(watch(&menu, FIGHTERS, shown) == FIGHTERS, "a new fighter comes in every built frame");
         for (int i = 0; i < FIGHTERS; i++) {
-            Test_Check(shown[i] >= 1 && shown[i] <= 2, "one lap shows every fighter of the roster and of the packs");
+            Test_Check(shown[i] == 1, "one lap shows every fighter of the roster and of the packs");
         }
-        Test_Check(widest > 35.0f && widest < 40.01f, "and he swings to the sides, never round to his open back");
         s_select.cursor[0] = UI_SELECT_ID_NONE;
-        (void)watch(&menu, 1, shown, &widest);
+        (void)watch(&menu, 1, shown);
         s_select.cursor[0] = UI_SELECT_ID_CHARACTER_RANDOM;
     }
     Test_Check(menu.players[1].kind == g_frontendKeyEntries[2].key, "the bay of another player keeps its fighter");
 
-    /* A head on a long neck swings far from the axis it turns about: the bay goes with it, so it stays in the middle. */
-    static const f32 necks[2] = {0.0f, 0.01f};
-    MoTechSubViewportFit fits[2] = {0};
-    s_open = 0;
-    for (int n = 0; n < 2; n++) {
-        s_neck = necks[n];
-        s_select.cursor[0] = UI_SELECT_ID_NONE;
-        (void)watch(&menu, 1, shown, &widest);
-        s_select.cursor[0] = UI_SELECT_ID_CHARACTER_RANDOM;
-        menu.players[0].kind = g_frontendKeyEntries[1].key; /* the row that is always open */
-        Test_Check(Menu_LoadCharacterPreview(&menu.players[0], 0) == MOTECH_OK, "the fighter loads");
-        frame(&menu.players[0].model, 1.0f);
-        reset();
-        Menu_DrawCharacterPreviews(true); /* the first frame of a swing */
-        const f32 turn = s_portrait[0].angle - menu.players[0].model.angleDegrees;
-        Test_Check(turn > 1.0f && menu.players[0].model.shape.middle == 0.17f, "he turns, and is measured as he stands");
-        fits[n] = s_portrait[0].fit;
-        if (n == 1) {
-            const f32 picture = (f32)TARGET_H * fits[1].scale_y; /* the height of the whole picture of the camera, in pixels */
-            const f32 moved = 0.5f * (fits[0].offset_x - fits[1].offset_x) * (f32)TARGET_W;
-            Test_Check(fabsf(moved - s_neck * turn * picture) < 1.0f, "the picture moves by as much as his head");
-        }
-    }
-    s_neck = 0.0f;
-
     s_open = 1u << 0 | 1u << 5; /* and the second row, which is always open */
     memset(shown, 0, sizeof shown);
-    (void)watch(&menu, 4 * FIGHTERS * SHOWN_FRAMES, shown, &widest);
+    (void)watch(&menu, 4 * FIGHTERS, shown);
     for (int i = 1; i < FIGHTERS; i++) {
         const bool open = i == 1 || i == 5 || i == UI_SELECT_ROSTER;
         Test_Check((shown[i] > 0) == open, "a locked fighter never comes up");
@@ -637,7 +594,7 @@ static void check_random(void) {
 
     menu.players[0].selectionState = 3;
     memset(shown, 0, sizeof shown);
-    Test_Check(watch(&menu, 30, shown, &widest) == 0, "a player who has confirmed keeps his fighter");
+    Test_Check(watch(&menu, 30, shown) == 0, "a player who has confirmed keeps his fighter");
     s_select.cursor[0] = UI_SELECT_ID_NONE;
     g_characterSelectionMenu = NULL;
     memset(g_localPlayerProfiles, 0, sizeof g_localPlayerProfiles);

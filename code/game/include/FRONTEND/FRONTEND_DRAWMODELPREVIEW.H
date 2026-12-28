@@ -53,13 +53,6 @@ extern void Preview_DrawThrough(ModelPreview *self, ActorDrawCallback *drawer);
  * @return True when the preview holds its shape, false while its model is not there.
  */
 extern bool Preview_Measure(ModelPreview *self, f32 axis, f32 panel);
-/**
- * Finds the head of a measured preview in the pose and at the angle it has now.
- * @param self The preview, which holds its shape.
- * @param middle Receives the middle of its head across the picture of the menu camera, in picture heights.
- * @return True when middle holds it, false while its model is not there.
- */
-extern bool Preview_FollowHead(ModelPreview *self, f32 *middle);
 extern void Preview_SetPreviewTransformUpdate(ModelPreview *preview, s32 value);
 #if defined(__has_include)
 #endif

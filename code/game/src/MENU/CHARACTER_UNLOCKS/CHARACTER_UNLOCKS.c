@@ -1,7 +1,5 @@
 #include "COMMON/OBJRECAT4V7.H"
 extern s32 Graphu64_NextRandom(void);
-#include <math.h>
-
 #include "include_asm.h"
 #include "COMMON/VIDEO_DIMENSIONS.H"
 #include "COMMON/LONE/HUD_REFERENCE_VIEWPORT_HEIGHT.H"
@@ -135,46 +133,17 @@ static constexpr s32 SELECT_ROSTER = 17;
 static constexpr s32 SELECT_ROW_ALWAYS_OPEN = 1;
 
 /**
- * Turns a fighter of the cartridge from how it stands.
- * @param model The preview of the fighter.
- * @param degrees The angle it faces.
- */
-static void face(ModelPreview *model, f32 degrees) {
-    model->angleDegrees = degrees;
-    model->sub190.yaw = degrees * 0.017453294f; /* the pose of this frame is built from the yaw of the actor */
-}
-
-/**
- * Finds how far the head of a fighter moves across the picture when it turns. A head on a long neck stands far before the line the
- * fighter turns about and would leave the bay.
- * @param model The preview, measured as it stands.
- * @param turn The degrees.
- * @return The way in heights of the picture, 0 when the model is not there.
- */
-static f32 head_moves(ModelPreview *model, f32 turn) {
-    const f32 stands = model->angleDegrees;
-    f32 before = 0.0f, after = 0.0f;
-    face(model, stands);
-    const bool stood = Preview_FollowHead(model, &before);
-    face(model, stands + turn);
-    const bool turned = Preview_FollowHead(model, &after);
-    face(model, stands);
-    return stood && turned ? after - before : 0.0f;
-}
-
-/**
  * Lays the camera of the menu over the target for the bay of a fighter. A fighter of the cartridge is framed by his own bust. A
  * pack character stands to its own size in the panel of the cartridge (FIGHTER_BODY.c), so the bay shows that panel, and a wide
  * bay the part of it around the head, as much closer as a fighter of the cartridge stands there.
  * @param model The preview of the fighter.
  * @param pack The number of a pack character, 0 for a fighter of the cartridge.
  * @param seat The seat.
- * @param turn The degrees a fighter of the cartridge is turned by. Its head stays where it is in the bay.
  * @param target The target.
  * @param bay The bay, in target pixels.
  * @return True when g_selectPreviewFit holds the fit, false while the model of the fighter is not there or the bay has no pixel.
  */
-static bool fit_bay(ModelPreview *model, int pack, int seat, f32 turn, MoTechViewportSize target, MoTechViewportRect bay) {
+static bool fit_bay(ModelPreview *model, int pack, int seat, MoTechViewportSize target, MoTechViewportRect bay) {
     const MenuScissorRect *panel = &g_menuPlayerScissorRects[seat];
     if (!(bay.w > 0.0f) || !(bay.h > 0.0f)) {
         return false;
@@ -197,9 +166,6 @@ static bool fit_bay(ModelPreview *model, int pack, int seat, f32 turn, MoTechVie
         }
         PortraitFrame frame;
         status = Portrait_Place(&model->shape, bay.w / bay.h, &frame);
-        if (turn != 0.0f) {
-            frame.x += head_moves(model, turn);
-        }
         if (status == MOTECH_OK) {
             status = bay_show(target, bay, &frame, &g_selectPreviewFit);
         }
@@ -215,20 +181,13 @@ typedef struct Portrait {
     ModelPreview *model;
     s32 *flash; /* nullptr for a portrait that never flashes */
     int pack;   /* the number of a pack character, drawn from its look and not from the model, 0 for none */
-    f32 turn;   /* the degrees it is turned by from how it stands in its bay */
 } Portrait;
-
-/** The built frames the question mark shows each fighter for, a tenth of a second, and those of one swing to both sides and back. */
-static constexpr u32 RANDOM_SHOW_FRAMES = 3, RANDOM_SWING_FRAMES = 36;
-/** The degrees a fighter swings to each side. A bust of the cartridge is open at the back, so it never turns all the way round. */
-static constexpr f32 RANDOM_SWING = 40.0f;
 
 /** The walk of the question mark of one player through the fighters: a start and a step that shares no factor with their count
  * are drawn at random, so one lap shows each of them once. */
 typedef struct RandomWheel {
     u32 rows;  /* the fighters it was drawn for, 0 for a wheel not drawn yet */
     u32 at, step;
-    u32 frame; /* the built frames the cursor has stood on the question mark */
 } RandomWheel;
 static RandomWheel s_wheels[UI_SELECT_PLAYERS];
 
@@ -238,21 +197,16 @@ static bool wheel_turns(s32 player) {
            UI_SelectStateGet()->cursor[player] == UI_SELECT_ID_CHARACTER_RANDOM;
 }
 
-/** Shows the next fighter on every question mark whose time is up, and forgets the wheel of a player who left his. */
+/** Shows the next fighter on every question mark, one each built frame as the cartridge does, and forgets the walk of a
+ * player who left his. */
 static void turn_wheels(void) {
     for (s32 player = 0; player < UI_SELECT_PLAYERS; player++) {
-        if (!wheel_turns(player)) {
-            s_wheels[player] = (RandomWheel){0};
-        } else if (++s_wheels[player].frame % RANDOM_SHOW_FRAMES == 0) {
+        if (wheel_turns(player)) {
             Menu_RandomizeCharacterPreview(player);
+        } else {
+            s_wheels[player] = (RandomWheel){0};
         }
     }
-}
-
-/** The degrees the fighter of a player is turned by, 0 away from the question mark. */
-static f32 wheel_angle(s32 player) {
-    const f32 round = (f32)(s_wheels[player].frame % RANDOM_SWING_FRAMES) / (f32)RANDOM_SWING_FRAMES;
-    return wheel_turns(player) ? RANDOM_SWING * sinf(round * 6.2831853f) : 0.0f;
 }
 
 /** The fighters of the mission tree or of a paused match, in the upper and the lower bay. */
@@ -282,7 +236,7 @@ static int collect_portraits(Portrait out[UI_SELECT_PLAYERS]) {
             SelectionScreenPlayer *entry = &menu->players[i];
             if (entry->selectionState == 1 || entry->selectionState == 3) {
                 const int number = Menu_PackNumber(entry->kind);
-                out[i] = (Portrait){&entry->model, &entry->tintFramesLeft, number > 0 ? number : 0, wheel_angle(i)};
+                out[i] = (Portrait){&entry->model, &entry->tintFramesLeft, number > 0 ? number : 0};
             }
         }
         return UI_SELECT_ID_CHARACTER_VIEW;
@@ -373,18 +327,6 @@ static void step_bays(Portrait portraits[UI_SELECT_PLAYERS], int view) {
 }
 
 /**
- * Draws a fighter of the cartridge turned from how it stands.
- * @param model The preview of the fighter.
- * @param turn The degrees.
- */
-static void draw_turned(ModelPreview *model, f32 turn) {
-    const f32 stands = model->angleDegrees;
-    face(model, stands + turn);
-    Preview_DrawModelPreview(model);
-    model->angleDegrees = stands;
-}
-
-/**
  * Draws the bays of the character and loadout pages into the open frame: the bay of each seated player black, then the
  * portrait inside it. A bay keeps its fighter until the next one is ready, and one with none yet keeps the glass of the page.
  * @param fighters True to draw the portraits, false for their black bays alone.
@@ -424,7 +366,7 @@ void Menu_DrawCharacterPreviews(bool fighters) {
         if (portraits[i].model == NULL) {
             continue;
         }
-        if (!fit_bay(portraits[i].model, portraits[i].pack, i, portraits[i].turn, (MoTechViewportSize){target_w, target_h},
+        if (!fit_bay(portraits[i].model, portraits[i].pack, i, (MoTechViewportSize){target_w, target_h},
                      bay_of_box(bays[i]))) {
             continue;
         }
@@ -440,9 +382,9 @@ void Menu_DrawCharacterPreviews(bool fighters) {
         /* The parts of a portrait share one depth, cleared of the world and of the portrait before. */
         Hud_DepthClear();
         if (portraits[i].pack != 0) {
-            Fighter_DrawPortrait(portraits[i].pack, i, portraits[i].turn);
+            Fighter_DrawPortrait(portraits[i].pack, i);
         } else {
-            draw_turned(portraits[i].model, portraits[i].turn);
+            Preview_DrawModelPreview(portraits[i].model);
         }
     }
     preview_fill(false);
@@ -774,9 +716,7 @@ void Menu_RandomizeCharacterPreview(s32 player) {
     const u32 rows = (u32)(SELECT_ROSTER + Menu_OfferedPacks());
     RandomWheel *wheel = &s_wheels[player];
     if (wheel->rows != rows) {
-        const u32 frame = wheel->frame;
         *wheel = draw_wheel(rows);
-        wheel->frame = frame;
     }
     character_unlock_bits(unlocked);
     const s32 before = entry->kind;

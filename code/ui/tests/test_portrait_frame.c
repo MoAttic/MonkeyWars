@@ -86,17 +86,6 @@ static void check_common(void)
     const PortraitFrame frame = frame_of(&bust, NARROW, &shape);
     Test_Check(near(shape.top, 0.18f) && near(shape.chin, 0.30f) && near(shape.floor, 0.70f), "the head is found on the torso");
     Test_Check(near(shape.width, 0.07f) && near(shape.middle, AXIS + 0.015f), "the jaw widens the head");
-    float middle = 7.0f;
-    Test_Check(shape.bone == HEAD && Portrait_BoneMiddle(bust.points, bust.count, HEAD, &middle) == MOTECH_OK && near(middle, AXIS + 0.01f),
-               "the bone of the head is named and followed");
-    for (uint32_t i = 0; i < bust.count; ++i)
-        bust.points[i].x += 3.0f * PANEL;
-    Test_Check(Portrait_BoneMiddle(bust.points, bust.count, HEAD, &middle) == MOTECH_OK && near(middle, AXIS + 0.01f + 3.0f * PANEL),
-               "also far beside the bay");
-    Test_Check(Portrait_BoneMiddle(bust.points, bust.count, WEAPON, &middle) == MOTECH_ERR_NOT_FOUND &&
-                   Portrait_BoneMiddle(nullptr, 1, HEAD, &middle) == MOTECH_ERR_INVALID &&
-                   Portrait_BoneMiddle(bust.points, bust.count, HEAD, nullptr) == MOTECH_ERR_INVALID && near(middle, AXIS + 0.01f + 3.0f * PANEL),
-               "a bone with nothing and a missing pointer are refused");
     Test_Check(near(frame.height, 2.4f * 0.12f), "a bay is 2.4 heads tall");
     Test_Check(near(shape.top - (frame.y - 0.5f * frame.height), SKY * frame.height), "with the room over the head and no more");
     check_always(&shape, frame, NARROW, "a common build keeps the rules");

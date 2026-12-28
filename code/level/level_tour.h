@@ -8,6 +8,7 @@
 #include <stddef.h>
 
 #include "motech/pack.h"
+#include "qcommon/com_json.h"
 
 typedef struct LevelTour LevelTour;
 
@@ -21,6 +22,15 @@ typedef struct LevelTour LevelTour;
  * @return MOTECH_OK, also for an arena without a tour, or a negative MoTechStatus.
  */
 int LevelTour_Load(MoTechVfs *vfs, const char *directory, LevelTour **out, char *why, size_t capacity);
+
+/**
+ * Reads a tour from its parsed document, for a file that holds one inside another.
+ * @param doc The document, or null when its text is no JSON.
+ * @param out Receives the tour. A refusal leaves it as it is.
+ * @param status Receives MOTECH_ERR_FORMAT or MOTECH_ERR_NOMEM, which counts on a refusal alone.
+ * @return Null, or why the document is refused.
+ */
+const char *LevelTour_Read(const Com_Json *doc, LevelTour **out, int *status);
 
 /**
  * Places the camera in units after some seconds. A looping tour starts over past its end.
@@ -44,5 +54,8 @@ void LevelTour_Free(LevelTour *tour);
  * @return The seconds of the last key.
  */
 float LevelTour_Seconds(const LevelTour *tour);
+
+/** Tells whether a tour starts over past its end. */
+bool LevelTour_Loops(const LevelTour *tour);
 
 #endif

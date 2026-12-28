@@ -42,7 +42,7 @@ static void test_flight(void) {
     CHECK(load(TOUR("false", FLIGHT), &tour, why, sizeof why) == MOTECH_OK && tour);
     if (!tour)
         return;
-    CHECK(LevelTour_Seconds(tour) == 4.0f);
+    CHECK(LevelTour_Seconds(tour) == 4.0f && !LevelTour_Loops(tour));
     CHECK(x_at(tour, -1.0f) == 0.0f && x_at(tour, 1.0f) == 2.0f);
     CHECK(fabsf(x_at(tour, 1.999f) - 3.998f) < 0.001f);
     CHECK(x_at(tour, 2.0f) == 10.0f && x_at(tour, 3.0f) == 15.0f && x_at(tour, 4.0f) == 20.0f);
@@ -53,7 +53,7 @@ static void test_flight(void) {
     CHECK(load(TOUR("true", FLIGHT), &tour, why, sizeof why) == MOTECH_OK && tour);
     if (!tour)
         return;
-    CHECK(x_at(tour, 5.0f) == 2.0f);
+    CHECK(x_at(tour, 5.0f) == 2.0f && LevelTour_Loops(tour));
     LevelTour_Free(tour);
 }
 

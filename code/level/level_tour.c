@@ -71,14 +71,7 @@ static const char *read_keys(const Com_Json *keys, LevelTour *tour) {
     return tour->keys[tour->count - 1].seconds > 0.0f ? nullptr : "the tour takes no time";
 }
 
-/**
- * Turns a parsed document into a tour.
- * @param doc The document, or null when the text is no JSON.
- * @param out Receives the tour.
- * @param status Receives MOTECH_ERR_FORMAT or MOTECH_ERR_NOMEM on failure.
- * @return Null, or why the document is refused.
- */
-static const char *read_tour(const Com_Json *doc, LevelTour **out, int *status) {
+const char *LevelTour_Read(const Com_Json *doc, LevelTour **out, int *status) {
     const char *schema = Com_JsonGetString(Com_JsonMember(doc, "schema"), nullptr);
     const Com_Json *loop = Com_JsonMember(doc, "loop");
     const Com_Json *keys = Com_JsonMember(doc, "keys");
@@ -120,7 +113,7 @@ int LevelTour_Load(MoTechVfs *vfs, const char *directory, LevelTour **out, char 
     }
     Com_Json *doc = size <= COM_JSON_MAX_DOCUMENT_BYTES ? Com_JsonParse(bytes, size) : nullptr;
     motech_vfs_free(bytes);
-    const char *reason = read_tour(doc, out, &status);
+    const char *reason = LevelTour_Read(doc, out, &status);
     Com_JsonFree(doc);
     if (!reason)
         return MOTECH_OK;
@@ -154,3 +147,5 @@ bool LevelTour_At(const LevelTour *tour, float seconds, float eye[3], float targ
 void LevelTour_Free(LevelTour *tour) { free(tour); }
 
 float LevelTour_Seconds(const LevelTour *tour) { return tour->keys[tour->count - 1].seconds; }
+
+bool LevelTour_Loops(const LevelTour *tour) { return tour->loop; }

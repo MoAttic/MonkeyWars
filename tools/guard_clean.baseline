@@ -528,7 +528,6 @@ clean.function-complexity code/ui/menu_rock.c 1
 clean.function-complexity code/ui/mwui_input.c 24
 clean.function-complexity code/ui/mwui_menu.c 73
 clean.function-complexity code/ui/mwui_theme.c 38
-clean.function-complexity code/ui/screens/expansions_screen.c 1
 clean.function-complexity code/ui/screens/options_rows.c 61
 clean.function-complexity code/ui/screens/pak_model.c 2
 clean.function-complexity code/ui/screens/pak_screens.c 7
@@ -669,7 +668,7 @@ clean.no-void-error-discard code/sys/sys_core.c 10
 clean.no-void-error-discard code/sys/sys_crash.c 2
 clean.no-void-error-discard code/sys/sys_first_run.c 1
 clean.no-void-error-discard code/sys/sys_frame.c 10
-clean.no-void-error-discard code/sys/sys_game_entry.c 2
+clean.no-void-error-discard code/sys/sys_game_entry.c 1
 clean.no-void-error-discard code/sys/sys_gpu_gles3.c 5
 clean.no-void-error-discard code/sys/sys_jobs.c 1
 clean.no-void-error-discard code/sys/sys_live.c 5

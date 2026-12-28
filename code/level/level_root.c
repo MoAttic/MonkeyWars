@@ -450,7 +450,8 @@ void LevelRoot_CarryBits(int group, void *old, size_t old_size, void *fresh, siz
     const int children = group == 6 ? 2 : 1;
     const uint32_t end = LevelRoot_End();
     LevelBytes from[2] = {0}, to[2] = {0};
-    if ((group != 6 && group != 7) || split(old, old_size, from, 2) != children || split(fresh, size, to, 2) != children)
+    const bool bit_group = group == 6 || group == 7;
+    if (!bit_group || split(old, old_size, from, 2) != children || split(fresh, size, to, 2) != children)
         return;
     LevelBytes *levels = calloc(2u * (size_t)end, sizeof *levels);
     if (!levels) return;

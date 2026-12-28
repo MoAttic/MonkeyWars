@@ -94,11 +94,13 @@ static const MwuiNode *expansions_build(void *state, int *focus_id) {
     const size_t count = read_rows();
     const size_t columns = column_count(count);
     int n = 0;
+    MwuiNode list = {.kind = MWUI_VBOX, .children = s_rows, .child_count = (int)count};
+    if (columns > 1) {
+        list.kind = MWUI_GRID;
+        list.columns = (int)columns;
+    }
     if (count)
-        kids[n++] = (MwuiNode){.kind = columns > 1 ? MWUI_GRID : MWUI_VBOX,
-                               .columns = columns > 1 ? (int)columns : 0,
-                               .children = s_rows,
-                               .child_count = (int)count};
+        kids[n++] = list;
     kids[n++] = (MwuiNode){.kind = MWUI_BUTTON, .id = EXP_ID_REFRESH, .text_key = "exp.refresh"};
     kids[n++] = (MwuiNode){.kind = MWUI_BUTTON, .id = EXP_ID_BACK, .text_key = "exp.back"};
 

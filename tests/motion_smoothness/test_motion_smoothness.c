@@ -20,6 +20,9 @@
 
 extern s32 Unicol_MoveActorWithCollision(LevelActor *actor, CVector3 pos, u32 *motionSettings, f32 frameStep);
 extern s32 InstHdr_GetActorMotionState(void *actor);
+struct Dest;
+struct ActorRenderSettings;
+extern void Player_DrawPlayerBodyAndWeapon(LevelActor *actor, struct Dest *context, struct ActorRenderSettings *settings);
 extern ControllerProfile g_controllerProfiles[];
 
 enum { TICK_HZ = 60, SECONDS = 4, WARM_SECONDS = 1, PICTURES_MAX = 240 * SECONDS, PLAYER_PC = 2, KIND_FIGHTER = 11 };
@@ -37,8 +40,8 @@ static const char *const ground_names[GROUNDS] = {"flat", "slope", "stairs", "ru
 /* The height of each ground where the walk starts, in game units. */
 static const float start_heights[GROUNDS] = {0.0f, 22.5f, 30.0f, 8.0f};
 
-typedef struct { float along, height, raw_height, yaw; double at; } Picture;
-typedef struct { CVector3 feet; float eye; float yaw; } Pose;
+typedef struct { float along, height, raw_height, body, yaw; double at; } Picture;
+typedef struct { CVector3 feet; float eye, lift, yaw; } Pose;
 
 static struct {
     Rig *rig;
@@ -54,6 +57,9 @@ static struct {
     double travelled;
     Ground ground;
     unsigned airborne; /* steps that ended off the ground */
+    float lift;        /* what the draws have now */
+    float drawn_lift;  /* what the body was drawn with */
+    unsigned bodies;
 } s;
 
 /* Defines fake_<symbol> under the name the linker gives the wrapped symbol, so no C identifier here is reserved. */
@@ -117,6 +123,23 @@ FAKE(void *, Scene_ResolveFloorPolygon, void *triangle, CVector3 *position) {
     return nullptr;
 }
 
+/* The renderer has no model here, so the draw of the body keeps the lift it was given. */
+FAKE(void, Geometry_LiftSet, float lift) { s.lift = lift; }
+FAKE(void, Geometry_DrawActorModelParts, void **resource, void *owner, void *matrix, s32 segment, void *lights,
+     void *textures, s32 variation) {
+    (void)resource, (void)owner, (void)matrix, (void)segment, (void)lights, (void)textures, (void)variation;
+    s.drawn_lift = s.lift;
+    ++s.bodies;
+}
+FAKE(void **, Gobjinst_RequestAnimatedModelVariant, LevelActor *actor, s32 variant) {
+    (void)actor, (void)variant;
+    return nullptr;
+}
+FAKE(bool, Fighter_BodyOf, SharedPlayer *player, void *out) {
+    (void)player, (void)out;
+    return false;
+}
+
 /* An even spread from -1 to 1 that is the same in every run. */
 static double noise(void) {
     s.noise = s.noise * 1664525u + 1013904223u;
@@ -142,9 +165,19 @@ FAKE(bool, Sys_PollInput, Sys_Input *input) {
     return false;
 }
 
+/* Draws the body as others see it, through the real drawer of a player. */
+static float draw_body(SharedPlayer *p) {
+    void *settings[8] = {nullptr};
+    const unsigned before = s.bodies;
+    p->actor.behavior.animation = (void *)p;
+    Player_DrawPlayerBodyAndWeapon(&p->actor, nullptr, (struct ActorRenderSettings *)settings);
+    Test_Check(s.bodies == before + 1u && s.lift == 0.0f, "the body is drawn once and its lift ends with it");
+    return s.drawn_lift;
+}
+
 static Pose pose_now(void) {
     SharedPlayer *p = &s.rig->player;
-    return (Pose){.feet = p->actor.position0, .eye = Player_EyeHeight(p, p->swim), .yaw = p->actor.yaw};
+    return (Pose){.feet = p->actor.position0, .eye = Player_EyeHeight(p, p->swim), .lift = draw_body(p), .yaw = p->actor.yaw};
 }
 
 static int mod_init(void *self, const MoTechHost *host) {
@@ -191,6 +224,7 @@ static void mod_render(void *self, double alpha) {
     const double z = (double)s.before.feet.z + ((double)s.now.feet.z - (double)s.before.feet.z) * alpha;
     const double low = (double)s.before.feet.y + ((double)s.now.feet.y - (double)s.before.feet.y) * alpha;
     const double eye = (double)s.before.eye + ((double)s.now.eye - (double)s.before.eye) * alpha;
+    const double lift = (double)s.before.lift + ((double)s.now.lift - (double)s.before.lift) * alpha;
     static double last_x, last_z;
     s.travelled = s.count == 0 ? 0.0 : s.travelled + hypot(x - last_x, z - last_z);
     last_x = x;
@@ -198,6 +232,7 @@ static void mod_render(void *self, double alpha) {
     s.pictures[s.count++] = (Picture){.along = (float)s.travelled,
                                       .height = (float)(low + eye),
                                       .raw_height = (float)low,
+                                      .body = (float)(low + lift),
                                       .yaw = (float)((double)s.now.yaw + IN_LookLateOffset(0).x),
                                       .at = s.shown_at};
 }
@@ -356,6 +391,7 @@ typedef struct {
     double turn;   /* the same for the turn of the view */
     double height; /* the most the climb of the eye changes from one picture to the next, in units a picture of 60 Hz */
     double feet;   /* the same for the feet */
+    double body;   /* the same for the body that others see */
     double lag;    /* the most the eye stands off its place over the feet */
 } Uneven;
 
@@ -365,20 +401,23 @@ static Uneven measure(void) {
     const double span = last->at - from->at;
     const double speed = ((double)last->along - (double)from->along) / span, turned = ((double)last->yaw - (double)from->yaw) / span;
     Uneven out = {0};
-    double climb_before = 0.0, feet_before = 0.0;
+    double climb_before = 0.0, feet_before = 0.0, body_before = 0.0;
     for (unsigned i = first + 1; i < s.count; ++i) {
         const Picture *a = &s.pictures[i - 1], *b = &s.pictures[i];
         const double dt = b->at - a->at;
         const double climb = ((double)b->height - (double)a->height) / dt / 60.0;
         const double feet = ((double)b->raw_height - (double)a->raw_height) / dt / 60.0;
+        const double body = ((double)b->body - (double)a->body) / dt / 60.0;
         out.along = fmax(out.along, fabs(((double)b->along - (double)a->along) / (speed * dt) - 1.0));
         out.turn = fmax(out.turn, fabs(((double)b->yaw - (double)a->yaw) / (turned * dt) - 1.0));
         if (i > first + 1) {
             out.height = fmax(out.height, fabs(climb - climb_before));
             out.feet = fmax(out.feet, fabs(feet - feet_before));
+            out.body = fmax(out.body, fabs(body - body_before));
         }
         climb_before = climb;
         feet_before = feet;
+        body_before = body;
         out.lag = fmax(out.lag, fabs((double)b->height - (double)b->raw_height - (double)(BODY_HEIGHT * 0.9f)));
     }
     if (!(speed > 100.0))
@@ -402,13 +441,14 @@ int main(void) {
             run(shows[i].hz, shows[i].vrr);
             const Uneven now = measure();
             const bool even = now.along < along_limits[ground] && now.turn < 1e-3;
-            const bool level = now.height < height_limits[ground] && s.airborne == 0u;
+            const bool level = now.height < height_limits[ground] && now.body < height_limits[ground] && s.airborne == 0u;
             failed += !(even && level);
-            printf("%s %-7s %-9s along %.4f turn %.4f, height of the feet %.3f and of the eye %.3f, lag %.2f, %u steps in the air\n",
+            printf("%s %-7s %-9s along %.4f turn %.4f, height of the feet %.3f, of the eye %.3f and of the body %.3f, lag %.2f, %u steps in the air\n",
                    even && level ? "ok  " : "FAIL", ground_names[ground], shows[i].name, now.along, now.turn, now.feet,
-                   now.height, now.lag, s.airborne);
+                   now.height, now.body, now.lag, s.airborne);
             if (ground == GROUND_STAIRS || ground == GROUND_RUBBLE)
-                Test_Check(now.feet > 4.0 * now.height, "the ground shakes the feet and not the eye");
+                Test_Check(now.feet > 4.0 * now.height && now.feet > 4.0 * now.body,
+                           "the ground shakes the feet and neither the eye nor the body");
         }
     }
     LevelMesh_Destroy(s.mesh);

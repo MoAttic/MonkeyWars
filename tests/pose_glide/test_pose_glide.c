@@ -39,6 +39,7 @@ unsigned char g_primitiveAlphaOverride;
 
 static R_ModelState s_drawn;
 static uint32_t s_draws;
+static float s_height; /* of the first bone of the last draw */
 
 _Noreturn void G_Fatal(const char *format, ...) {
     (void)fprintf(stderr, "fatal: %s\n", format);
@@ -71,7 +72,8 @@ void Graphu64_UnpackFixedMatrix(float *matrix, void *record) { memcpy(matrix, re
 /** The renderer seam: keeps the state of the last draw. */
 int R_ModelDraw(R_ModelHandle model, uint32_t part, const float (*bones)[16], uint32_t bone_count,
                 const R_ModelState *state) {
-    (void)model, (void)part, (void)bones, (void)bone_count;
+    (void)model, (void)part, (void)bone_count;
+    s_height = bones[0][13];
     s_drawn = *state;
     ++s_draws;
     return MOTECH_OK;
@@ -288,6 +290,24 @@ static void check_fresh_starts(uint32_t key, uint32_t other) {
     Test_Check(sample_of(draw(&fighter, key, pose)).snapped, "a respawn reaches the models of the fighter");
 }
 
+/** A lifted thing is shown over its records and glides there. The draw after it stands on its own. */
+static void check_lift(uint32_t key) {
+    static int fighter, other;
+    float pose[16], shown[16];
+    R_InterpSample sample = {0};
+    for (int tick = 0; tick < 2; ++tick) {
+        R_InterpGlobalBeginTick();
+        turned(0.0f, 7.5f * (float)tick, 0.0f, 90.0f, pose);
+        Geometry_LiftSet(-6.5f * (float)tick);
+        sample = sample_of(draw(&fighter, key, pose));
+        Geometry_LiftSet(0.0f);
+        Test_Check(s_height == pose[13] - 6.5f * (float)tick, "the renderer gets the lifted bone");
+    }
+    picture(&sample, 0.5f, shown);
+    Test_Check(fabsf(shown[13] - 0.5f) < 1e-4f, "the lift glides with the pose");
+    Test_Check(sample_of(draw(&other, key, pose)).curr[13] == pose[13], "the next thing stands on its records");
+}
+
 void Geometry_DrawMaterialGroups(void);
 
 /** A queued model is drawn under the name it was queued with, and the flush leaves the name it found. */
@@ -315,6 +335,7 @@ int main(void) {
     check_even_bob(key);
     check_even_turn(key);
     check_fresh_starts(key, other);
+    check_lift(key);
     check_queue(key);
     Geometry_ModelsRelease();
     printf("pose_glide: ok\n");

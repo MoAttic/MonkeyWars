@@ -803,8 +803,11 @@ void Player_DrawPlayerBodyAndWeapon(LevelActor *actor,
         return; /* Fighter_DrawFallen draws its body */
     /* The shooter of its shots is the player (add_particle_light). */
     R_ModelShooter((uint64_t)(uintptr_t)player);
+    /* The body comes after its feet as the eye does, so it does not jump on stairs and facets. */
+    Geometry_LiftSet(player->eyeLag);
     if (!Fighter_BodyOf(player, &look)) {
         draw_body_and_weapon(actor, animationContext, settings, NULL);
+        Geometry_LiftSet(0.0f);
         R_ModelShooter(0);
         return;
     }
@@ -819,6 +822,7 @@ void Player_DrawPlayerBodyAndWeapon(LevelActor *actor,
         ((uint32_t)player->fxFlags & 0x20u) == 0)
         Geometry_DrawResourceParts((void **)resource, look.flag, 1, &actor->lighting[g_lightingBufferIndex], actor->renderPass, 0,
                                    flag_parts, 0);
+    Geometry_LiftSet(0.0f);
     R_ModelShooter(0);
 }
 

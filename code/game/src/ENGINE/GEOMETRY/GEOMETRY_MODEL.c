@@ -514,6 +514,11 @@ void Geometry_StepSet(const float step[3]) {
 
 void Geometry_StepGet(float step[3]) { memcpy(step, s_step, sizeof s_step); }
 
+/** How far over its records the thing is shown now. */
+static float s_lift;
+
+void Geometry_LiftSet(float lift) { s_lift = lift; }
+
 void Geometry_PreviewOwner(const void *owner) {
     s_pose_owner = (uint64_t)(uintptr_t)owner;
     s_owner_preview = owner != NULL;
@@ -605,6 +610,7 @@ int Geometry_ModelDrawPart(uint32_t key, uint32_t part, const GeometryDraw *draw
     for (uint32_t i = 0; i < wanted; ++i) {
         const uint8_t *record = (const uint8_t *)draw->matrix + (size_t)i * GEOMETRY_MATRIX_RECORD_BYTES;
         Graphu64_UnpackFixedMatrix(bones[i], (void *)record);
+        bones[i][13] += s_lift;
         if (state.owner == 0)
             continue;
         if (s_held)

@@ -22,7 +22,8 @@ foreach(seam InstHdr_FindActorModelEntry InstHdr_GetShadowGroundHeight InstHdr_G
         Sys_Nanoseconds Sys_SleepUntil Sys_Init Sys_Shutdown Sys_GetDisplayInfo Sys_VideoSize Sys_ApplyDisplay
         Sys_SetPresentMode Sys_VideoPaused Sys_GetTopology Sys_WakeRequested Sys_CrashSetActivity Sys_CrashSetGraphics
         Sys_CrashFrame Sys_CrashRecordStep SysLive_ReadDisplay SysLive_ReadPresentation Sys_CvarInt Sys_PollInput
-        Level_InPlay Level_Mesh Scene_ResolveFloorPolygon)
+        Level_InPlay Level_Mesh Scene_ResolveFloorPolygon
+        Geometry_LiftSet Geometry_DrawActorModelParts Gobjinst_RequestAnimatedModelVariant Fighter_BodyOf)
     target_link_options(test_motion_smoothness PRIVATE "LINKER:--wrap=${seam}")
 endforeach()
 add_test(NAME motion_smoothness COMMAND test_motion_smoothness)

@@ -1254,6 +1254,7 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
     else
     {
       hit = 0;
+      Player_EyeStep(player, 0.0f, true, true, frameStep); /* out of lives it stays where it is, and its body settles */
     }
     newModel = ((struct Shared_Model *)(actor->actor.model));
 #line 1135

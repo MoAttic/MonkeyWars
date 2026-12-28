@@ -61,7 +61,8 @@ knob.
   pass the measured time.
 - The feet are set on the ground in one step, and the eye comes after them on a
   spring (`code/game/include/PORT/PLAYER_EYE.H`), so stairs and the facets of an
-  arena do not shake the view.
+  arena do not shake the view. The body that others see is drawn as far off its
+  feet, and what is shot at stays with the feet.
   Test: `tests/motion_smoothness/test_motion_smoothness.c`.
 - The authored 30 Hz cadence is swept over many render rates in
   `tests/framerate/test_cadence.c`.

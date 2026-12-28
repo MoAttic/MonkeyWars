@@ -100,6 +100,13 @@ void Geometry_StepSet(const float step[3]);
 void Geometry_StepGet(float step[3]);
 
 /**
+ * Says how far over its records the thing of the following draws is shown. The records stay where the match has them, so what
+ * is shot at does not move. It reaches direct draws alone, for a queued model is drawn after it ended.
+ * @param lift World units up, or 0 to end.
+ */
+void Geometry_LiftSet(float lift);
+
+/**
  * Publishes where an actor stands in this frame and gives the following draws the step it made since the frame before.
  * Geometry_StepSet(NULL) ends it.
  * @param object The actor.

@@ -4,7 +4,8 @@
 /**
  * @module The eye of a player over the ground. The feet are set on every floor within reach in one step, so a stair or an
  * edge between two facets of an arena would throw the view up or down at once. The eye keeps its height instead and comes
- * after the feet on a spring with no overshoot. The camera, the aim and the weapon in the hand all read this one eye.
+ * after the feet on a spring with no overshoot. The camera, the aim and the weapon in the hand all read this one eye, and
+ * the body that others see is drawn as far off its feet.
  */
 #include <math.h>
 #include <stdbool.h>

@@ -913,7 +913,7 @@ static void test_the_boot_covers_all_but_the_level(void) {
 static void test_a_load_covers_the_match(void) {
     const size_t after_boot = made_count;
     Scene_RegisterMatchTextures(&g_world);
-    Test_Check(made_count == after_boot + 3u * OTHER_VARIANTS, "the load makes the textures of the level and no other");
+    Test_Check(made_count == after_boot + (size_t)3 * OTHER_VARIANTS, "the load makes the textures of the level and no other");
     Test_Check(loaded_whole(OBJECT_ACTOR) && loaded_whole(OBJECT_PROP) && loaded_whole(OBJECT_ITEM), "the level");
     Test_Check(loaded_whole(OBJECT_FIGHTER) && loaded_whole(OBJECT_FRAG_TAG), "the fighters with every weapon in their hands");
     for (size_t i = 0; i < WEAPON_COUNT; ++i) {

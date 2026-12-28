@@ -225,7 +225,10 @@ static void run_for(double seconds) {
     s_until = now() + seconds;
     run_until(time_passed, "time passes");
 }
-static bool all_people(void) { return s_playing && status().people == 2 * PEOPLE; }
+/* A person is counted when the session seats it and drives the fighter from the next step on. */
+static bool all_people(void) {
+    return s_playing && status().people == 2 * PEOPLE && s_pool[5].computerControlled == 0 && s_pool[6].computerControlled == 0;
+}
 static bool guest_ready(void) { return atomic_load(&s_shared->done) >= atomic_load(&s_shared->stage); }
 static bool host_moved_on(void) { return atomic_load(&s_shared->stage) > atomic_load(&s_shared->done); }
 static bool left_alone(void) { return Net_ServiceMatch(s_net) == NULL; }
@@ -260,8 +263,7 @@ static void host(uint16_t port) {
     run_until(all_people, "both machines are in the match");
     s_shared->first_draw = s_draw;
     Test_Check(status().local_views == PEOPLE, "the host draws its own seats");
-    Test_Check(s_pool[5].computerControlled == 0 && s_pool[6].computerControlled == 0 && s_pool[7].computerControlled == 1,
-               "the guests took over the first two bots");
+    Test_Check(s_pool[7].computerControlled == 1, "the guests took over the first two bots alone");
     const float before = s_pool[5].actor.position0.z;
     atomic_store(&s_shared->stage, STAGE_WALK);
     run_for(1.0);

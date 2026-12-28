@@ -7,6 +7,7 @@
 
 #include "qcommon/com_curves.h"
 #include "renderer/r_lights.h"
+#include "renderer/r_normals.h"
 
 /** The rows of the spec. */
 typedef enum ShotRow {
@@ -203,8 +204,8 @@ bool R_ShotStreak(const float from[3], const float to[3], const float eye[3], fl
         look[k] = eye[k] - to[k];
     }
     const float step = sqrtf(way[0] * way[0] + way[1] * way[1] + way[2] * way[2]);
-    const float across[3] = {way[1] * look[2] - way[2] * look[1], way[2] * look[0] - way[0] * look[2],
-                             way[0] * look[1] - way[1] * look[0]};
+    float across[3];
+    R_Cross(way, look, across);
     const float side = sqrtf(across[0] * across[0] + across[1] * across[1] + across[2] * across[2]);
     const bool finite = isfinite(step) && isfinite(side);
     if (!finite || step < R_SHOT_TRACER_STEP)

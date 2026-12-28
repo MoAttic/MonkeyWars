@@ -103,6 +103,29 @@ static Area drawn_area(const R_Pass *pass, float width, float height) {
 }
 
 /**
+ * Tells whether a UI pass lies under a world pass that comes after it.
+ *
+ * @param source The built frame.
+ * @param in_world The marks of the passes after this one.
+ * @param at Index of the pass.
+ * @param width Target width.
+ * @param height Target height.
+ * @return True when the two share pixels.
+ */
+static bool under_world(const R_CommandList *source, const unsigned char *in_world, size_t at, float width, float height) {
+    const Area mine = drawn_area(&source->passes[at], width, height);
+    for (size_t j = at + 1; j < source->pass_count; ++j) {
+        if (!in_world[j] || !source->passes[j].has_mesh)
+            continue;
+        Area theirs = {0.0f, 0.0f, width, height};
+        cut(&source->passes[j], &theirs);
+        if (mine.x0 < theirs.x1 && theirs.x0 < mine.x1 && mine.y0 < theirs.y1 && theirs.y0 < mine.y1)
+            return true;
+    }
+    return false;
+}
+
+/**
  * Marks the passes of the world target, from the last to the first, so a UI pass under a later world pass keeps its place
  * under it.
  *
@@ -117,16 +140,8 @@ static bool mark_world(const R_CommandList *source, unsigned char *in_world, flo
     for (size_t i = source->pass_count; i-- > 0;) {
         const R_Pass *pass = &source->passes[i];
         bool world = !pass->has_mesh || (!pass->ui && !pass->overlay);
-        if (!world && !pass->overlay && any) {
-            const Area mine = drawn_area(pass, width, height);
-            for (size_t j = i + 1; j < source->pass_count && !world; ++j) {
-                if (!in_world[j] || !source->passes[j].has_mesh)
-                    continue;
-                Area theirs = {0.0f, 0.0f, width, height};
-                cut(&source->passes[j], &theirs);
-                world = mine.x0 < theirs.x1 && theirs.x0 < mine.x1 && mine.y0 < theirs.y1 && theirs.y0 < mine.y1;
-            }
-        }
+        if (!world && !pass->overlay && any)
+            world = under_world(source, in_world, i, width, height);
         in_world[i] = world ? 1 : 0;
         any = any || (world && pass->has_mesh);
     }

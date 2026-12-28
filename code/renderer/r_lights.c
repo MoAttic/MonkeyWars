@@ -338,6 +338,15 @@ void R_LightsAdd(float x, float y, float z, float radius,
                        R_LIGHT_FALLOFF_DEFAULT, R_LIGHT_WRAP_DEFAULT, R_LIGHT_SPEC_DEFAULT, flags);
 }
 
+/* Where the build frame holds the light of a source, or -1. Called with g_lock held. */
+static int source_find_locked(uintptr_t source)
+{
+    for (int i = 0; source != 0u && i < g_build.count; ++i)
+        if (g_build.lights[i].source == source)
+            return i;
+    return -1;
+}
+
 void R_LightsUpgradeSource(uintptr_t source, float x, float y, float z, float radius,
                                 float r, float g, float b, float intensity,
                                 float falloff, float wrap, float spec_scale, unsigned flags)
@@ -347,13 +356,7 @@ void R_LightsUpgradeSource(uintptr_t source, float x, float y, float z, float ra
     cand.source = source;
 
     pthread_mutex_lock(&g_lock);
-    int found = -1;
-    for (int i = 0; source != 0u && i < g_build.count; ++i) {
-        if (g_build.lights[i].source == source) {
-            found = i;
-            break;
-        }
-    }
+    const int found = source_find_locked(source);
     if (valid) {
         if (found >= 0) {
             g_build.lights[found] = cand;
@@ -367,42 +370,52 @@ void R_LightsUpgradeSource(uintptr_t source, float x, float y, float z, float ra
     pthread_mutex_unlock(&g_lock);
 }
 
+/* Where the build frame holds a flash that shines for this one too, or -1. The flashes of one weapon lie within a metre, and
+ * so do the effects that make up one blast. The brightest one shines for all, so neither adds up to a lamp. Two shooters side
+ * by side keep a flash each, as each body is spared its own. Called with g_lock held. */
+static int flash_find_locked(const R_DynamicLight *cand)
+{
+    for (int i = 0; i < g_build.count; ++i) {
+        const R_DynamicLight *near = &g_build.lights[i];
+        const float x = near->pos[0] - cand->pos[0], y = near->pos[1] - cand->pos[1], z = near->pos[2] - cand->pos[2];
+        if (near->flags != cand->flags || near->size != cand->size || near->shooter != cand->shooter)
+            continue;
+        if (!(x * x + y * y + z * z > R_SHOT_METRE * R_SHOT_METRE))
+            return i;
+    }
+    return -1;
+}
+
+/* Gives a light its place and its colour. False for a light that is not finite or too dark to see. */
+static bool shot_color(R_DynamicLight *cand, const float position[3], const float tint[3])
+{
+    bool valid = isfinite(cand->intensity) && cand->intensity > R_LIGHT_VISIBLE_STEP;
+    for (int k = 0; k < 3; ++k) {
+        valid = valid && isfinite(position[k]) && isfinite(tint[k]);
+        cand->pos[k] = position[k];
+        cand->color[k] = valid ? clampf(tint[k], 0.0f, 1.0f) : 0.0f;
+    }
+    return valid && cand->color[0] + cand->color[1] + cand->color[2] > R_LIGHT_VISIBLE_STEP;
+}
+
 void R_LightsAddShot(uintptr_t source, uint64_t shooter, const float position[3], const R_Shot *shot, const float color[3],
                      float share)
 {
     if (!position || !shot || !color)
         return;
-    const float *tint = shot->own_color ? shot->color : color;
     R_DynamicLight cand = {.radius = shot->range * R_SHOT_METRE, .intensity = shot->strength * share,
                            .size = shot->size * R_SHOT_METRE, .flags = shot->flags | R_LIGHT_SPEC, .source = source,
                            .shooter = shot->held ? shooter : 0u};
-    int valid = isfinite(cand.intensity) && cand.intensity > R_LIGHT_VISIBLE_STEP;
-    for (int k = 0; k < 3; ++k) {
-        valid = valid && isfinite(position[k]) && isfinite(tint[k]);
-        cand.pos[k] = position[k];
-        cand.color[k] = valid ? clampf(tint[k], 0.0f, 1.0f) : 0.0f;
-    }
-    valid = valid && cand.color[0] + cand.color[1] + cand.color[2] > R_LIGHT_VISIBLE_STEP;
-    if (!valid) {
+    if (!shot_color(&cand, position, shot->own_color ? shot->color : color)) {
         R_LightsDropSource(source);
         return;
     }
     pthread_mutex_lock(&g_lock);
-    int found = -1;
-    for (int i = 0; source != 0u && found < 0 && i < g_build.count; ++i)
-        if (g_build.lights[i].source == source)
-            found = i;
-    /* The flashes of one weapon lie within a metre, and so do the effects that make up one blast. The brightest one shines
-     * for all, so neither adds up to a lamp. Two shooters side by side keep a flash each, as each body is spared its own. */
-    for (int i = 0; (shot->life > 0.0f || shot->burst) && found < 0 && i < g_build.count; ++i) {
-        const R_DynamicLight *near = &g_build.lights[i];
-        const float x = near->pos[0] - cand.pos[0], y = near->pos[1] - cand.pos[1], z = near->pos[2] - cand.pos[2];
-        if (near->flags != cand.flags || near->size != cand.size || near->shooter != cand.shooter ||
-            x * x + y * y + z * z > R_SHOT_METRE * R_SHOT_METRE)
-            continue;
-        found = i;
-        if (near->intensity > cand.intensity)
-            cand = *near;
+    int found = source_find_locked(source);
+    if (found < 0 && (shot->life > 0.0f || shot->burst)) {
+        found = flash_find_locked(&cand);
+        if (found >= 0 && g_build.lights[found].intensity > cand.intensity)
+            cand = g_build.lights[found];
     }
     if (found >= 0)
         g_build.lights[found] = cand;
@@ -425,6 +438,22 @@ void R_LightsDropSource(uintptr_t source)
     pthread_mutex_unlock(&g_lock);
 }
 
+/* How many commits a live light has shone, counted from the track it goes on with, which it marks as used. Called with g_lock
+ * held. */
+static int track_age_locked(const R_DynamicLight *l, char used[TRACK_MAX])
+{
+    for (int j = 0; j < g_track_count; ++j) {
+        if (used[j] || (g_track[j].light.flags & TRACK_KIND) != (l->flags & TRACK_KIND)) continue;
+        const float dx = g_track[j].light.pos[0] - l->pos[0];
+        const float dy = g_track[j].light.pos[1] - l->pos[1];
+        const float dz = g_track[j].light.pos[2] - l->pos[2];
+        if (dx * dx + dy * dy + dz * dz > TRACK_MATCH_DIST_SQ) continue;
+        used[j] = 1;
+        return g_track[j].age < INT_MAX ? g_track[j].age + 1 : INT_MAX;
+    }
+    return 1;
+}
+
 /* Called with g_lock held on a gameplay commit: ages the live lights and appends fading ghosts of lights that ended. */
 static void track_step(void)
 {
@@ -434,18 +463,7 @@ static void track_step(void)
     const int live = g_build.count;
     for (int i = 0; i < live && next_count < TRACK_MAX; ++i) {
         const R_DynamicLight *l = &g_build.lights[i];
-        int age = 1;
-        for (int j = 0; j < g_track_count; ++j) {
-            if (used[j] || (g_track[j].light.flags & TRACK_KIND) != (l->flags & TRACK_KIND)) continue;
-            const float dx = g_track[j].light.pos[0] - l->pos[0];
-            const float dy = g_track[j].light.pos[1] - l->pos[1];
-            const float dz = g_track[j].light.pos[2] - l->pos[2];
-            if (dx * dx + dy * dy + dz * dz > TRACK_MATCH_DIST_SQ) continue;
-            used[j] = 1;
-            age = g_track[j].age < INT_MAX ? g_track[j].age + 1 : INT_MAX;
-            break;
-        }
-        next[next_count++] = (LightTrack){*l, age, 0, 0};
+        next[next_count++] = (LightTrack){*l, track_age_locked(l, used), 0, 0};
     }
     for (int j = 0; j < g_track_count && next_count < TRACK_MAX; ++j) {
         if (used[j]) continue;

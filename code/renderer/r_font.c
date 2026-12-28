@@ -208,6 +208,39 @@ static float language0_advance_factor(unsigned code, unsigned next) {
 }
 
 /**
+ * Tells whether a glyph scale can be drawn with.
+ * @param scale The scale.
+ * @return True for a finite one above zero.
+ */
+static bool scale_ok(float scale) { return isfinite(scale) && scale > 0.0f; }
+
+/**
+ * Tells whether three numbers are finite.
+ * @param a First.
+ * @param b Second.
+ * @param c Third.
+ * @return True when all are.
+ */
+static bool finite3(float a, float b, float c) { return isfinite(a) && isfinite(b) && isfinite(c); }
+
+/**
+ * Finds how far the pen moves over a glyph. Only language 0 pulls some pairs together.
+ * @param language The game's text language.
+ * @param code Character code of the glyph.
+ * @param rest The text after it.
+ * @param cell_adv Advance of its cell.
+ * @return The advance in view pixels.
+ */
+static float glyph_step(int language, unsigned code, const unsigned char *rest, float cell_adv) {
+    if (language != 0)
+        return cell_adv;
+    unsigned next = 0;
+    if (*rest && !utf8_next(&rest, &next))
+        next = 0;
+    return cell_adv * language0_advance_factor(code, next);
+}
+
+/**
  * Lays out one line of UTF-8 text with fractional advances.
  * @param language The game's text language.
  * @param utf8 Null-terminated UTF-8 text, a single line.
@@ -221,8 +254,7 @@ static float language0_advance_factor(unsigned code, unsigned next) {
  */
 int R_FontLayoutXY(int language, const char *utf8, float x, float y, float scale_x, float scale_y, R_FontPlace *out,
                    size_t capacity, size_t *count) {
-    if (!utf8 || !count || !isfinite(x) || !isfinite(y) || !isfinite(scale_x) || !(scale_x > 0.0f) ||
-        !isfinite(scale_y) || !(scale_y > 0.0f))
+    if (!utf8 || !count || !isfinite(x) || !isfinite(y) || !scale_ok(scale_x) || !scale_ok(scale_y))
         return MOTECH_ERR_INVALID;
     float pen = x;
     size_t placed = 0;
@@ -231,28 +263,19 @@ int R_FontLayoutXY(int language, const char *utf8, float x, float y, float scale
         unsigned code;
         if (!utf8_next(&cursor, &code))
             return MOTECH_ERR_INVALID;
-        if (code == ' ') {
-            R_FontGlyph digit;
-            int digit_cell = 0;
-            if (!font_lookup_cell(language, '0', &digit, &digit_cell))
-                return MOTECH_ERR_NOT_FOUND;
-            pen += R_GlyphAdvance(digit_cell, scale_x) * 0.5f;
-            continue;
-        }
+        /* A space is half as wide as a digit. */
+        const bool space = code == ' ';
         R_FontGlyph glyph;
         int cell_width = 0;
-        if (!font_lookup_cell(language, code, &glyph, &cell_width))
+        if (!font_lookup_cell(language, space ? '0' : code, &glyph, &cell_width))
             return MOTECH_ERR_NOT_FOUND;
         const float cell_adv = R_GlyphAdvance(cell_width, scale_x);
-        unsigned next = 0;
-        if (language == 0 && *cursor) {
-            const unsigned char *peek = cursor;
-            if (!utf8_next(&peek, &next))
-                next = 0;
+        if (space) {
+            pen += cell_adv * 0.5f;
+            continue;
         }
-        const float step = language == 0 ? cell_adv * language0_advance_factor(code, next) : cell_adv;
         const float w = (float)glyph.width * scale_x, h = (float)glyph.height * scale_y;
-        if (!isfinite(pen) || !isfinite(w) || !isfinite(h))
+        if (!finite3(pen, w, h))
             return MOTECH_ERR_INVALID; /* a huge scale or origin ran past the range of a float */
         if (out) {
             if (placed >= capacity)
@@ -260,7 +283,7 @@ int R_FontLayoutXY(int language, const char *utf8, float x, float y, float scale
             out[placed] = (R_FontPlace){code, pen, y, w, h};
         }
         ++placed;
-        pen += step;
+        pen += glyph_step(language, code, cursor, cell_adv);
     }
     *count = placed;
     return MOTECH_OK;

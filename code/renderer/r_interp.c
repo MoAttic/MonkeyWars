@@ -564,6 +564,75 @@ static void ride_eye(float m[16], const float from[16], const float to[16])
     }
 }
 
+/* Where the probe for a track ends: its slot, or the free one it would take. */
+static size_t track_slot(const R_InterpState *state, uint64_t owner, uint32_t kind, uint32_t sub)
+{
+    const size_t mask = state->track_cap - 1u;
+    size_t slot = (size_t)hash_track(owner, kind, sub) & mask;
+    for (; state->tracks[slot].used; slot = (slot + 1u) & mask) {
+        const InterpTrack *track = &state->tracks[slot];
+        if (track->owner == owner && track->kind == kind && track->sub == sub) {
+            break;
+        }
+    }
+    return slot;
+}
+
+/* Cuts a track to a matrix: it did not move there from anywhere. */
+static void track_snap(InterpTrack *track, const float curr[16])
+{
+    memcpy(track->prev, curr, 16u * sizeof(float));
+    track->snapped = 1;
+    track->moved = 0;
+}
+
+/* Brings a track to the eye it is recorded against. True when it has no motion from where it was: it was taken into the hand
+ * or let go, or its tag names another thing. */
+static bool track_ride(InterpTrack *track, uint64_t tag, const float eye[16])
+{
+    if (track->held != (eye != NULL)) {
+        return true;
+    }
+    if (eye && !matrices_equal(track->eye, eye)) {
+        ride_eye(track->prev, track->eye, eye);
+        ride_eye(track->curr, track->eye, eye);
+    }
+    return track->tag != tag;
+}
+
+/* A track recorded again on its tick (e.g. pause/cinema double update or multi-pass): prev from tick - 1 stays. */
+static void track_repeat(InterpTrack *track, bool cut, const float curr[16])
+{
+    if (cut || (!track->snapped && is_teleport_jump(track->prev, curr, track->kind))) {
+        track_snap(track, curr);
+        return;
+    }
+    track->moved = (!track->snapped && !matrices_equal(track->prev, curr)) ? 1u : 0u;
+}
+
+/* A track recorded on a later tick. It moves on from the tick before, and starts again after a gap. */
+static void track_advance(InterpTrack *track, uint64_t tick, bool cut, const float curr[16])
+{
+    const bool next = track->last_tick + 1u == tick && !cut;
+    if (!next || is_teleport_jump(track->curr, curr, track->kind)) {
+        track_snap(track, curr);
+        return;
+    }
+    memcpy(track->prev, track->curr, 16u * sizeof(float));
+    track->snapped = 0;
+    track->moved = !matrices_equal(track->prev, curr) ? 1u : 0u;
+}
+
+/* Opens the first tick and makes room for one more track. False when memory ran out. */
+static bool tracks_ready(R_InterpState *state)
+{
+    if (state->tick == 0) {
+        R_InterpBeginTick(state);
+    }
+    const bool full = (state->track_count + 1u) * 10u >= state->track_cap * 6u;
+    return !full || rehash_tracks(state, state->track_cap * 2u);
+}
+
 /* One record of a track. eye is null for a matrix that stands in the world, and the eye of a held one. */
 static void record_track(R_InterpState *state, uint64_t owner, uint32_t kind, uint32_t sub, uint64_t tag,
                          uintptr_t addr, const float curr[16], const float eye[16], uint32_t flags)
@@ -573,87 +642,40 @@ static void record_track(R_InterpState *state, uint64_t owner, uint32_t kind, ui
     if (!state || !owner || !curr || kind >= R_INTERP_KIND_COUNT || !matrix_finite(curr)) {
         return;
     }
-    if (state->tick == 0) {
-        R_InterpBeginTick(state);
+    if (!tracks_ready(state)) {
+        return;
     }
-    if ((state->track_count + 1u) * 10u >= state->track_cap * 6u) {
-        if (!rehash_tracks(state, state->track_cap * 2u)) {
-            return;
-        }
-    }
-    const bool owner_cut = owner_has_cut_for_tick(state, owner);
-    const size_t mask = state->track_cap - 1u;
-    size_t slot = (size_t)hash_track(owner, kind, sub) & mask;
-    InterpTrack *track = NULL;
-    while (state->tracks[slot].used) {
-        InterpTrack *cand = &state->tracks[slot];
-        if (cand->owner == owner && cand->kind == kind && cand->sub == sub) {
-            track = cand;
-            break;
-        }
-        slot = (slot + 1u) & mask;
-    }
-    if (track && track->held != (eye != NULL)) {
-        /* A thing taken into the hand or let go has no motion from where it was. */
-        flags |= (uint32_t)R_INTERP_FLAG_SNAP;
-    } else if (track && eye && !matrices_equal(track->eye, eye)) {
-        ride_eye(track->prev, track->eye, eye);
-        ride_eye(track->curr, track->eye, eye);
-    }
-    if (!track) {
-        track = &state->tracks[slot];
+    bool cut = owner_has_cut_for_tick(state, owner) || (flags & (uint32_t)R_INTERP_FLAG_SNAP) != 0u;
+    const size_t slot = track_slot(state, owner, kind, sub);
+    InterpTrack *track = &state->tracks[slot];
+    const bool again = track->used && track->last_tick == state->tick;
+    if (!track->used) {
         track->used = 1;
         track->owner = owner;
         track->kind = kind;
         track->sub = sub;
-        track->tag = tag;
-        track->last_tick = state->tick;
-        memcpy(track->prev, curr, 16u * sizeof(float));
-        memcpy(track->curr, curr, 16u * sizeof(float));
-        track->snapped = 1;
-        track->moved = 0;
+        track_snap(track, curr);
         state->track_count++;
-        if (kind == R_INTERP_CAMERA_PROJ) {
-            state->active_cameras++;
-        }
-    } else if (track->last_tick == state->tick) {
-        /* Same tick updated twice (e.g. pause/cinema double update or multi-pass): preserve prev from tick - 1. */
-        if (owner_cut || (flags & (uint32_t)R_INTERP_FLAG_SNAP) != 0u || track->tag != tag ||
-            (!track->snapped && is_teleport_jump(track->prev, curr, kind))) {
-            memcpy(track->prev, curr, 16u * sizeof(float));
-            track->snapped = 1;
-            track->moved = 0;
-        } else {
-            track->moved = (!track->snapped && !matrices_equal(track->prev, curr)) ? 1u : 0u;
-        }
-        memcpy(track->curr, curr, 16u * sizeof(float));
-        track->tag = tag;
     } else {
-        const bool continuous = (track->last_tick + 1u == state->tick) && (track->tag == tag) && !owner_cut &&
-                                ((flags & (uint32_t)R_INTERP_FLAG_SNAP) == 0u) &&
-                                !is_teleport_jump(track->curr, curr, kind);
-        if (continuous) {
-            memcpy(track->prev, track->curr, 16u * sizeof(float));
-            track->snapped = 0;
-            track->moved = !matrices_equal(track->prev, curr) ? 1u : 0u;
+        cut = track_ride(track, tag, eye) || cut;
+        if (again) {
+            track_repeat(track, cut, curr);
         } else {
-            memcpy(track->prev, curr, 16u * sizeof(float));
-            track->snapped = 1;
-            track->moved = 0;
-        }
-        memcpy(track->curr, curr, 16u * sizeof(float));
-        track->tag = tag;
-        track->last_tick = state->tick;
-        if (kind == R_INTERP_CAMERA_PROJ) {
-            state->active_cameras++;
+            track_advance(track, state->tick, cut, curr);
         }
     }
-    state->tracks[slot].held = eye != NULL;
+    if (!again && kind == R_INTERP_CAMERA_PROJ) {
+        state->active_cameras++;
+    }
+    memcpy(track->curr, curr, 16u * sizeof(float));
+    track->tag = tag;
+    track->last_tick = state->tick;
+    track->held = eye != NULL;
     if (eye) {
-        memcpy(state->tracks[slot].eye, eye, 16u * sizeof(float));
+        memcpy(track->eye, eye, 16u * sizeof(float));
     }
     bind_addr_to_track(state, addr, (uint32_t)slot);
-    snap_add(&state->snaps[state->tick & 1u], addr, &state->tracks[slot]);
+    snap_add(&state->snaps[state->tick & 1u], addr, track);
 }
 
 void R_InterpRecord(R_InterpState *state, uint64_t owner, uint32_t kind, uint32_t sub, uint64_t tag,
@@ -841,6 +863,37 @@ size_t R_InterpBindingCount(const R_InterpState *state)
     return state ? state->bind_count : 0u;
 }
 
+/* Converts a row-major 3x3 rotation matrix (row vectors v' = v * R) to a quaternion near unit length, x y z w. */
+static void quat_from_rows(const float r[9], float q[4])
+{
+    const float trace = r[0] + r[4] + r[8];
+    if (trace > 0.0f) {
+        const float t = sqrtf(trace + 1.0f) * 2.0f;
+        q[3] = 0.25f * t;
+        q[0] = (r[5] - r[7]) / t;
+        q[1] = (r[6] - r[2]) / t;
+        q[2] = (r[1] - r[3]) / t;
+    } else if (r[0] > r[4] && r[0] > r[8]) {
+        const float t = sqrtf(1.0f + r[0] - r[4] - r[8]) * 2.0f;
+        q[3] = (r[5] - r[7]) / t;
+        q[0] = 0.25f * t;
+        q[1] = (r[1] + r[3]) / t;
+        q[2] = (r[2] + r[6]) / t;
+    } else if (r[4] > r[8]) {
+        const float t = sqrtf(1.0f + r[4] - r[0] - r[8]) * 2.0f;
+        q[3] = (r[6] - r[2]) / t;
+        q[0] = (r[1] + r[3]) / t;
+        q[1] = 0.25f * t;
+        q[2] = (r[5] + r[7]) / t;
+    } else {
+        const float t = sqrtf(1.0f + r[8] - r[0] - r[4]) * 2.0f;
+        q[3] = (r[1] - r[3]) / t;
+        q[0] = (r[2] + r[6]) / t;
+        q[1] = (r[5] + r[7]) / t;
+        q[2] = 0.25f * t;
+    }
+}
+
 /* Split the upper 3x3 into a unit quaternion and one scale per row (a bone scaled along one axis keeps its rotation
  * through a blend instead of falling to the entry by entry blend). Shear and mirrors have no such split. A blend turns the
  * first row of two mirrored matrices round before it splits them. */
@@ -875,34 +928,10 @@ static bool extract_rigid_trs(const float m[16], float q[4], float scale_out[3])
         return false;
     }
 
-    /* Convert row-major 3x3 rotation matrix R (row vectors v' = v * R) to quaternion. */
-    const float trace = r00 + r11 + r22;
-    float w, x, y, z;
-    if (trace > 0.0f) {
-        const float t = sqrtf(trace + 1.0f) * 2.0f;
-        w = 0.25f * t;
-        x = (r12 - r21) / t;
-        y = (r20 - r02) / t;
-        z = (r01 - r10) / t;
-    } else if (r00 > r11 && r00 > r22) {
-        const float t = sqrtf(1.0f + r00 - r11 - r22) * 2.0f;
-        w = (r12 - r21) / t;
-        x = 0.25f * t;
-        y = (r01 + r10) / t;
-        z = (r02 + r20) / t;
-    } else if (r11 > r22) {
-        const float t = sqrtf(1.0f + r11 - r00 - r22) * 2.0f;
-        w = (r20 - r02) / t;
-        x = (r01 + r10) / t;
-        y = 0.25f * t;
-        z = (r12 + r21) / t;
-    } else {
-        const float t = sqrtf(1.0f + r22 - r00 - r11) * 2.0f;
-        w = (r01 - r10) / t;
-        x = (r02 + r20) / t;
-        y = (r12 + r21) / t;
-        z = 0.25f * t;
-    }
+    const float rows[9] = {r00, r01, r02, r10, r11, r12, r20, r21, r22};
+    float turn[4];
+    quat_from_rows(rows, turn);
+    const float x = turn[0], y = turn[1], z = turn[2], w = turn[3];
     const float qlen = sqrtf(w * w + x * x + y * y + z * z);
     if (!(qlen > 1e-6f)) {
         return false;
@@ -1157,6 +1186,38 @@ bool R_InterpApplyViewTurn(const float in[16], float yaw, float pitch, float out
     return ok;
 }
 
+/* Blends two world transforms as a turn, a scale and a move. False for a pair with no such split, which leaves out as it was. */
+static bool eval_affine(const float prev[16], const float curr[16], float alpha, float out[16])
+{
+    float q0[4], q1[4], s0[3], s1[3], a[16], b[16];
+    const bool mirrored = mirrors(prev) && mirrors(curr);
+    memcpy(a, prev, sizeof a);
+    memcpy(b, curr, sizeof b);
+    for (int column = 0; mirrored && column < 3; ++column) {
+        a[column] = -a[column];
+        b[column] = -b[column];
+    }
+    if (!extract_rigid_trs(a, q0, s0) || !extract_rigid_trs(b, q1, s1)) {
+        return false;
+    }
+    float q[4];
+    slerp_quat(q0, q1, alpha, q);
+    rotation_from_quat(q, 1.0f, out);
+    for (int row = 0; row < 3; ++row) {
+        const float s = (s0[row] + (s1[row] - s0[row]) * alpha) * (mirrored && row == 0 ? -1.0f : 1.0f);
+        out[row * 4 + 0] *= s;
+        out[row * 4 + 1] *= s;
+        out[row * 4 + 2] *= s;
+    }
+
+    const float inv_a = 1.0f - alpha;
+    out[12] = prev[12] * inv_a + curr[12] * alpha;
+    out[13] = prev[13] * inv_a + curr[13] * alpha;
+    out[14] = prev[14] * inv_a + curr[14] * alpha;
+    out[15] = 1.0f;
+    return true;
+}
+
 void R_InterpEvalMatrix(const float prev[16], const float curr[16], float alpha, uint32_t kind, float out[16])
 {
     if (!prev || !curr || !out) {
@@ -1182,33 +1243,8 @@ void R_InterpEvalMatrix(const float prev[16], const float curr[16], float alpha,
             }
         }
     }
-    if (is_affine_world_kind(kind)) {
-        float q0[4], q1[4], s0[3], s1[3], a[16], b[16];
-        const bool mirrored = mirrors(prev) && mirrors(curr);
-        memcpy(a, prev, sizeof a);
-        memcpy(b, curr, sizeof b);
-        for (int column = 0; mirrored && column < 3; ++column) {
-            a[column] = -a[column];
-            b[column] = -b[column];
-        }
-        if (extract_rigid_trs(a, q0, s0) && extract_rigid_trs(b, q1, s1)) {
-            float q[4];
-            slerp_quat(q0, q1, alpha, q);
-            rotation_from_quat(q, 1.0f, out);
-            for (int row = 0; row < 3; ++row) {
-                const float s = (s0[row] + (s1[row] - s0[row]) * alpha) * (mirrored && row == 0 ? -1.0f : 1.0f);
-                out[row * 4 + 0] *= s;
-                out[row * 4 + 1] *= s;
-                out[row * 4 + 2] *= s;
-            }
-
-            const float inv_a = 1.0f - alpha;
-            out[12] = prev[12] * inv_a + curr[12] * alpha;
-            out[13] = prev[13] * inv_a + curr[13] * alpha;
-            out[14] = prev[14] * inv_a + curr[14] * alpha;
-            out[15] = 1.0f;
-            return;
-        }
+    if (is_affine_world_kind(kind) && eval_affine(prev, curr, alpha, out)) {
+        return;
     }
     /* Only a sheared transform, one that turns into its mirror image, or a lens that is no view projection, reaches here:
      * it has no rotation to follow, so blending its entries is the one continuous path left. */

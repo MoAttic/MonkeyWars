@@ -515,6 +515,25 @@ static bool same_scissor(const R_Scissor *a, const R_Scissor *b) {
 }
 
 /**
+ * Cuts a viewport to the target.
+ *
+ * @param viewport The viewport in pixels of the target.
+ * @param out Receives the part that lies on the target.
+ * @return False when nothing of it does.
+ */
+static bool viewport_scissor(MoTechViewport viewport, R_Scissor *out) {
+    const int64_t right = (int64_t)viewport.x + viewport.width, bottom = (int64_t)viewport.y + viewport.height;
+    const int64_t x0 = viewport.x > 0 ? viewport.x : 0;
+    const int64_t y0 = viewport.y > 0 ? viewport.y : 0;
+    const int64_t x1 = right < (int64_t)frame.width ? right : (int64_t)frame.width;
+    const int64_t y1 = bottom < (int64_t)frame.height ? bottom : (int64_t)frame.height;
+    if (x1 <= x0 || y1 <= y0)
+        return false;
+    *out = (R_Scissor){(int32_t)x0, (int32_t)y0, (uint32_t)(x1 - x0), (uint32_t)(y1 - y0), true};
+    return true;
+}
+
+/**
  * Stores one triangle list into the active 2D batch, coalescing consecutive draws that share material, viewport and
  * scissor into one R_Draw so glyph runs and tiled skins submit in one pass instead of one per quad.
  *
@@ -536,16 +555,9 @@ static int push_draw(const R_Vertex *vertices, size_t vertex_count, const uint32
     }
     const R_Viewport vp = {(float)viewport.x, (float)viewport.y, (float)viewport.width, (float)viewport.height,
                            0.0f, 1.0f, true};
-    const int64_t x0 = viewport.x > 0 ? viewport.x : 0;
-    const int64_t y0 = viewport.y > 0 ? viewport.y : 0;
-    const int64_t x1 = (int64_t)viewport.x + viewport.width < (int64_t)frame.width ? (int64_t)viewport.x + viewport.width
-                                                                                   : (int64_t)frame.width;
-    const int64_t y1 = (int64_t)viewport.y + viewport.height < (int64_t)frame.height
-                           ? (int64_t)viewport.y + viewport.height
-                           : (int64_t)frame.height;
-    if (x1 <= x0 || y1 <= y0)
+    R_Scissor sc;
+    if (!viewport_scissor(viewport, &sc))
         return MOTECH_OK; /* the viewport lies outside the target: nothing can show */
-    const R_Scissor sc = {(int32_t)x0, (int32_t)y0, (uint32_t)(x1 - x0), (uint32_t)(y1 - y0), true};
     const bool same_run = frame.batch_active && frame.batch_material == material &&
                           same_viewport(&frame.batch_viewport, &vp) && same_scissor(&frame.batch_scissor, &sc) &&
                           frame.batch_vertex_count <= (size_t)UINT32_MAX - vertex_count;
@@ -719,6 +731,47 @@ static void glide_pass(R_Pass *pass) {
         m[12 + row] = (float)shown[row];
 }
 
+/** The rows of clip x, y and w in a column of a projection. */
+static const size_t k_clip_rows[3] = {0, 1, 3};
+
+/**
+ * Finds the axes of the camera a pass is seen through. Clip x, y and w of a view through a lens are the distances of a point
+ * along three axes from the eye, each times a scale: across the screen, up the screen and into it.
+ *
+ * @param m Projection of the pass, column major.
+ * @param axis Receives the three axes, unit length.
+ * @param scale Receives their scales.
+ * @return False for a pass that no camera can turn. Clip w has no axis in an orthographic pass or a 2D pass, which hold the view
+ *         as it was, and a lens that is sheared is no camera.
+ */
+static bool pass_axes(const float m[16], Axis axis[3], double scale[3]) {
+    static constexpr double SQUARE = 1e-2;
+    for (size_t k = 0; k < 3; ++k) {
+        const size_t at = k_clip_rows[k];
+        const Axis row = {m[at], m[4 + at], m[8 + at]};
+        scale[k] = sqrt(axis_dot(row, row));
+        if (!(scale[k] > 0.0))
+            return false;
+        axis[k] = axis_scale(row, 1.0 / scale[k]);
+    }
+    return !(fabs(axis_dot(axis[0], axis[1])) > SQUARE) && !(fabs(axis_dot(axis[0], axis[2])) > SQUARE) &&
+           !(fabs(axis_dot(axis[1], axis[2])) > SQUARE);
+}
+
+/**
+ * Writes a turned projection back. A lens next to zero overflows: such a pass is no usable camera and stays as built.
+ *
+ * @param shown The turned projection.
+ * @param m Receives it.
+ */
+static void pass_axes_store(const double shown[16], float m[16]) {
+    for (size_t i = 0; i < 16; ++i)
+        if (!(fabs(shown[i]) <= (double)FLT_MAX))
+            return;
+    for (size_t i = 0; i < 16; ++i)
+        m[i] = (float)shown[i];
+}
+
 /**
  * Turns the camera of a perspective pass in place by the late latch offset of the frame. The pass is the caller's copy: the
  * recorded pass that a replay keeps is never written.
@@ -727,26 +780,12 @@ static void glide_pass(R_Pass *pass) {
  */
 static void latch_pass(R_Pass *pass) {
     static const Axis up = {0.0, 1.0, 0.0};
-    static const size_t clip[3] = {0, 1, 3}; /* the rows of clip x, y and w */
     float *m = pass->projection.matrix;
     if (!frame.latched || pass->held || !pass->has_mesh)
         return;
-    /* Clip x, y and w of a view through a lens are the distances of a point along three axes from the eye, each times a scale:
-     * across the screen, up the screen and into it. Clip w has no axis in an orthographic pass or a 2D pass, which hold the
-     * view as it was. */
     Axis axis[3];
     double scale[3];
-    for (size_t k = 0; k < 3; ++k) {
-        const Axis row = {m[clip[k]], m[4 + clip[k]], m[8 + clip[k]]};
-        scale[k] = sqrt(axis_dot(row, row));
-        if (!(scale[k] > 0.0))
-            return;
-        axis[k] = axis_scale(row, 1.0 / scale[k]);
-    }
-    /* A lens that is sheared is no camera that can turn. */
-    static constexpr double SQUARE = 1e-2;
-    if (fabs(axis_dot(axis[0], axis[1])) > SQUARE || fabs(axis_dot(axis[0], axis[2])) > SQUARE ||
-        fabs(axis_dot(axis[1], axis[2])) > SQUARE)
+    if (!pass_axes(m, axis, scale))
         return;
     /* The game mirrors its picture, so the axis across the screen may point to the other hand. The view pitches about the level
      * axis across it, whatever its roll. Straight up or down there is no level but the one of the screen. */
@@ -765,18 +804,13 @@ static void latch_pass(R_Pass *pass) {
             const float *const entry = &m[column * 4];
             double along = 0.0;
             for (size_t j = 0; j < 3; ++j)
-                along += axis_dot(turned, axis[j]) * (double)entry[clip[j]] / scale[j];
-            shown[column * 4 + clip[k]] = scale[k] * along;
+                along += axis_dot(turned, axis[j]) * (double)entry[k_clip_rows[j]] / scale[j];
+            shown[column * 4 + k_clip_rows[k]] = scale[k] * along;
             if (k == 2)
                 shown[column * 4 + 2] += depth * (along - (double)entry[3] / scale[2]);
         }
     }
-    /* A lens next to zero overflows: such a pass is no usable camera and stays as built. */
-    for (size_t i = 0; i < 16; ++i)
-        if (!(fabs(shown[i]) <= (double)FLT_MAX))
-            return;
-    for (size_t i = 0; i < 16; ++i)
-        m[i] = (float)shown[i];
+    pass_axes_store(shown, m);
 }
 
 bool R_FrameReplayable(void) {
@@ -1137,6 +1171,24 @@ static void slice_axis(SliceSpan dst, SliceSpan src, float image_size, float at[
 }
 
 /**
+ * Tells whether one border width of a 9 slice can be drawn.
+ *
+ * @param width The width.
+ * @return True for a finite one that is not negative.
+ */
+static bool inset_ok(float width) { return is_number(width) && width >= 0.0f; }
+
+/**
+ * Tells whether the borders of a 9 slice can be drawn.
+ *
+ * @param border The borders.
+ * @return True when all four can.
+ */
+static bool insets_ok(MoTechInsets border) {
+    return inset_ok(border.left) && inset_ok(border.top) && inset_ok(border.right) && inset_ok(border.bottom);
+}
+
+/**
  * Draws a 9 slice panel as nine textured parts in one draw, each part clamped to its own texels.
  *
  * @param self Unused.
@@ -1149,10 +1201,7 @@ static int api_draw_9slice(void *self, const MoTech9Slice *slice) {
         return MOTECH_ERR_INVALID;
     if (!slice || !slice->image)
         return fail(MOTECH_ERR_INVALID, "a 9 slice needs an image");
-    const MoTechInsets d = slice->dst_border, s = slice->src_border;
-    if (!rect_ok(slice->dst) || !is_number(d.left) || !is_number(d.top) || !is_number(d.right) || !is_number(d.bottom) ||
-        !is_number(s.left) || !is_number(s.top) || !is_number(s.right) || !is_number(s.bottom) || d.left < 0.0f || d.top < 0.0f ||
-        d.right < 0.0f || d.bottom < 0.0f || s.left < 0.0f || s.top < 0.0f || s.right < 0.0f || s.bottom < 0.0f)
+    if (!rect_ok(slice->dst) || !insets_ok(slice->dst_border) || !insets_ok(slice->src_border))
         return fail(MOTECH_ERR_INVALID, "the 9 slice has a non finite or negative rectangle or border");
     R_MaterialHandle material;
     const int made = material_for(slice->image, &material);
@@ -1183,6 +1232,52 @@ static int api_draw_9slice(void *self, const MoTech9Slice *slice) {
 }
 
 /**
+ * Finds the corners of one triangle of a mesh.
+ *
+ * @param mesh The mesh.
+ * @param tri Index of the triangle.
+ * @param corner Receives the three corners.
+ * @return MOTECH_OK, or MOTECH_ERR_INVALID for an index past the vertices or a corner that is not finite.
+ */
+static int mesh_triangle(const MoTechMesh *mesh, size_t tri, const MoTechVertex *corner[3]) {
+    for (size_t k = 0; k < 3; ++k) {
+        const size_t at = mesh->indices ? mesh->indices[tri * 3 + k] : tri * 3 + k;
+        if (at >= mesh->vertex_count)
+            return fail(MOTECH_ERR_INVALID, "a mesh index points past the vertices");
+        corner[k] = &mesh->vertices[at];
+        if (!is_number(corner[k]->x) || !is_number(corner[k]->y))
+            return fail(MOTECH_ERR_INVALID, "a mesh vertex is not finite");
+    }
+    return MOTECH_OK;
+}
+
+/**
+ * Writes the triangles of a mesh as vertices in clip space, each corner with a vertex of its own.
+ *
+ * @param mesh The mesh.
+ * @param corners Number of its corners, a multiple of three.
+ * @param viewport Viewport the vertices are written for.
+ * @param vertices Receives the vertices.
+ * @param indices Receives their indices.
+ * @return MOTECH_OK or the refusal of a triangle.
+ */
+static int mesh_flatten(const MoTechMesh *mesh, size_t corners, MoTechViewport viewport, R_Vertex *vertices,
+                        uint32_t *indices) {
+    for (size_t tri = 0; tri < corners / 3; ++tri) {
+        const MoTechVertex *corner[3];
+        const int status = mesh_triangle(mesh, tri, corner);
+        if (status != MOTECH_OK)
+            return status;
+        for (size_t k = 0; k < 3; ++k) {
+            put_vertex(&vertices[tri * 3 + k], (const float[2]){corner[k]->x, corner[k]->y},
+                       (const float[2]){0.0f, 0.0f}, corner[0]->color, viewport);
+            indices[tri * 3 + k] = (uint32_t)(tri * 3 + k);
+        }
+    }
+    return MOTECH_OK;
+}
+
+/**
  * Draws flat shaded triangles, each filled with the color of its first vertex.
  *
  * @param self Unused.
@@ -1196,8 +1291,7 @@ static int api_draw_mesh(void *self, const MoTechMesh *mesh) {
         return MOTECH_ERR_INVALID;
     if (!mesh || (mesh->vertex_count && !mesh->vertices))
         return fail(MOTECH_ERR_INVALID, "the mesh has no vertices");
-    const bool indexed = mesh->indices != nullptr;
-    const size_t corners = indexed ? mesh->index_count : mesh->vertex_count;
+    const size_t corners = mesh->indices ? mesh->index_count : mesh->vertex_count;
     if (corners % 3 != 0)
         return fail(MOTECH_ERR_INVALID, "a mesh needs a multiple of three corners");
     if (corners == 0)
@@ -1212,29 +1306,7 @@ static int api_draw_mesh(void *self, const MoTechMesh *mesh) {
         return fail(MOTECH_ERR_NOMEM, "no memory for the mesh");
     }
     const MoTechViewport viewport = effective_viewport();
-    int status = MOTECH_OK;
-    for (size_t tri = 0; status == MOTECH_OK && tri < corners / 3; ++tri) {
-        const MoTechVertex *corner[3];
-        for (size_t k = 0; k < 3; ++k) {
-            const size_t at = indexed ? mesh->indices[tri * 3 + k] : tri * 3 + k;
-            if (at >= mesh->vertex_count) {
-                status = fail(MOTECH_ERR_INVALID, "a mesh index points past the vertices");
-                break;
-            }
-            corner[k] = &mesh->vertices[at];
-            if (!is_number(corner[k]->x) || !is_number(corner[k]->y)) {
-                status = fail(MOTECH_ERR_INVALID, "a mesh vertex is not finite");
-                break;
-            }
-        }
-        if (status != MOTECH_OK)
-            break;
-        for (size_t k = 0; k < 3; ++k) {
-            put_vertex(&vertices[tri * 3 + k], (const float[2]){corner[k]->x, corner[k]->y},
-                       (const float[2]){0.0f, 0.0f}, corner[0]->color, viewport);
-            indices[tri * 3 + k] = (uint32_t)(tri * 3 + k);
-        }
-    }
+    int status = mesh_flatten(mesh, corners, viewport, vertices, indices);
     R_MaterialHandle material = R_MATERIAL_NONE;
     if (status == MOTECH_OK)
         status = material_for(nullptr, &material);
@@ -1283,6 +1355,46 @@ static bool picture_number(const char *text, uint32_t *out) {
 }
 
 /**
+ * Reads the way edges are smoothed.
+ *
+ * @param method Text of r_aaMethod.
+ * @param out Receives it.
+ * @return False for a text that names no way.
+ */
+static bool picture_method(const char *method, PictureSettings *out) {
+    out->supersample = !strcmp(method, "ssaa");
+    out->multisample = !strcmp(method, "msaa");
+    out->fxaa = !strcmp(method, "fxaa");
+    return out->supersample || out->multisample || out->fxaa || strcmp(method, "0") == 0;
+}
+
+/**
+ * Reads the count of lines the picture is drawn with.
+ *
+ * @param text Text of r_renderLines.
+ * @param out Receives the count, 0 for that of the frame.
+ * @return False for a text that is no count the renderer draws.
+ */
+static bool picture_lines(const char *text, uint32_t *out) {
+    if (!picture_number(text, out))
+        return false;
+    return *out == 0 || (*out >= R_PLUGIN_LINES_MIN && *out <= R_PLUGIN_LINES_MAX);
+}
+
+/**
+ * Reads the level of the smoothing.
+ *
+ * @param text Text of r_msaa.
+ * @param out Receives it.
+ * @return False for a text that is no level.
+ */
+static bool picture_level(const char *text, uint32_t *out) {
+    if (!picture_number(text, out))
+        return false;
+    return *out == 0 || *out == 2 || *out == 4 || *out == 8;
+}
+
+/**
  * Reads the four picture cvars. A value outside its setting is refused, never replaced.
  *
  * @param out Receives the settings.
@@ -1296,16 +1408,11 @@ static int read_picture(PictureSettings *out) {
     const char *blur = Sys_CvarText(cvars, "r_renderScaleSmooth");
     if (!lines || !method || !level || !blur)
         return fail(MOTECH_ERR_NOT_FOUND, "a picture cvar is not registered");
-    if (!picture_number(lines, &out->lines) ||
-        (out->lines != 0 && (out->lines < R_PLUGIN_LINES_MIN || out->lines > R_PLUGIN_LINES_MAX)))
+    if (!picture_lines(lines, &out->lines))
         return fail(MOTECH_ERR_INVALID, "r_renderLines is not 0 or a count of lines");
-    out->supersample = !strcmp(method, "ssaa");
-    out->multisample = !strcmp(method, "msaa");
-    out->fxaa = !strcmp(method, "fxaa");
-    if (!out->supersample && !out->multisample && !out->fxaa && strcmp(method, "0") != 0)
+    if (!picture_method(method, out))
         return fail(MOTECH_ERR_INVALID, "r_aaMethod is not 0, fxaa, msaa or ssaa");
-    if (!picture_number(level, &out->samples) ||
-        (out->samples != 0 && out->samples != 2 && out->samples != 4 && out->samples != 8))
+    if (!picture_level(level, &out->samples))
         return fail(MOTECH_ERR_INVALID, "r_msaa is not 0, 2, 4 or 8");
     uint32_t smooth = 0;
     if (!picture_number(blur, &smooth) || smooth > 1)
@@ -1406,6 +1513,66 @@ static bool resolves_down(const PictureSettings *picture, uint32_t lines) {
 }
 
 /**
+ * Puts the sample count into force. Supersampling draws one sample a pixel. The platform takes the level back when the method
+ * leaves it, and is left to the live settings under every other method.
+ *
+ * @param picture The settings.
+ * @return MOTECH_OK, MOTECH_ERR_UNSUPPORTED or MOTECH_ERR_IO.
+ */
+static int apply_samples(const PictureSettings *picture) {
+    if (!picture->supersample && !frame.msaa_suppressed)
+        return MOTECH_OK;
+    if (!frame.sys->set_msaa)
+        return fail(MOTECH_ERR_UNSUPPORTED, "the platform cannot set the sample count");
+    const uint32_t samples = picture->multisample && picture->samples != 0 ? picture->samples : 1u;
+    if (!frame.sys->set_msaa(samples))
+        return fail(MOTECH_ERR_IO, "the platform refused the sample count");
+    frame.msaa_suppressed = picture->supersample;
+    return MOTECH_OK;
+}
+
+/**
+ * Puts the output filter into force.
+ *
+ * @param smooth True to filter the picture as it is shown.
+ * @return MOTECH_OK, MOTECH_ERR_UNSUPPORTED or MOTECH_ERR_IO.
+ */
+static int apply_filter(bool smooth) {
+    if (!frame.sys->set_world_smooth)
+        return smooth ? fail(MOTECH_ERR_UNSUPPORTED, "the platform cannot filter its output") : MOTECH_OK;
+    if (!frame.sys->set_world_smooth(smooth ? 1 : 0))
+        return fail(MOTECH_ERR_IO, "the platform refused the output filter");
+    return MOTECH_OK;
+}
+
+/**
+ * Moves the staged world passes to a target of their own size and gives the frame its size back.
+ *
+ * @param drawn_w Width of the world target.
+ * @param drawn_h Height of the world target.
+ * @return MOTECH_OK or MOTECH_ERR_IO.
+ */
+static int apply_world_target(uint32_t drawn_w, uint32_t drawn_h) {
+    if (!frame.sys->set_render_size(frame.width, frame.height))
+        return fail(MOTECH_ERR_IO, "the platform refused the frame size back");
+    scale_commands(&frame.composite.list, frame.composite.world_count, drawn_w, drawn_h);
+    frame.composite.list.world_width = drawn_w;
+    frame.composite.list.world_height = drawn_h;
+    return MOTECH_OK;
+}
+
+/**
+ * Reads the picture settings and puts the sample count into force.
+ *
+ * @param picture Receives the settings.
+ * @return MOTECH_OK or the refusal of a setting.
+ */
+static int picture_begin(PictureSettings *picture) {
+    const int status = read_picture(picture);
+    return status == MOTECH_OK ? apply_samples(picture) : status;
+}
+
+/**
  * Puts the picture settings into force for the built frame: the samples, the size of the target and the output filter.
  * Without a host there are no settings and the frame draws as recorded. A fixed count of lines or FXAA draws the world alone: the
  * list is staged into world and UI passes, and the target keeps the frame's size.
@@ -1423,28 +1590,14 @@ static int apply_picture(const R_CommandList **list, uint32_t *width, uint32_t *
     if (!Sys_Host())
         return MOTECH_OK;
     PictureSettings picture = {0};
-    const int status = read_picture(&picture);
+    int status = picture_begin(&picture);
     if (status != MOTECH_OK)
         return status;
-    /* Supersampling draws one sample a pixel. The platform takes the level back when the method leaves it, and is left to
-     * the live settings under every other method. */
-    if (picture.supersample || frame.msaa_suppressed) {
-        if (!frame.sys->set_msaa)
-            return fail(MOTECH_ERR_UNSUPPORTED, "the platform cannot set the sample count");
-        const uint32_t samples = picture.multisample && picture.samples != 0 ? picture.samples : 1u;
-        if (!frame.sys->set_msaa(samples))
-            return fail(MOTECH_ERR_IO, "the platform refused the sample count");
-        frame.msaa_suppressed = picture.supersample;
-    }
     uint32_t drawn_w = 0, drawn_h = 0;
     picture_size(&picture, &drawn_w, &drawn_h);
-    const bool smooth = picture.vi_blur || resolves_down(&picture, drawn_h);
-    if (frame.sys->set_world_smooth) {
-        if (!frame.sys->set_world_smooth(smooth ? 1 : 0))
-            return fail(MOTECH_ERR_IO, "the platform refused the output filter");
-    } else if (smooth) {
-        return fail(MOTECH_ERR_UNSUPPORTED, "the platform cannot filter its output");
-    }
+    status = apply_filter(picture.vi_blur || resolves_down(&picture, drawn_h));
+    if (status != MOTECH_OK)
+        return status;
     const bool own_target = picture.lines != 0 || picture.fxaa;
     if (drawn_w == frame.width && drawn_h == frame.height && !picture.fxaa)
         return MOTECH_OK;
@@ -1458,18 +1611,13 @@ static int apply_picture(const R_CommandList **list, uint32_t *width, uint32_t *
     /* The platform cuts a size past the device limit, so the size it holds is the one the passes move to. */
     if (!frame.sys->set_render_size(drawn_w, drawn_h) || !frame.sys->render_target_size(&drawn_w, &drawn_h))
         return fail(MOTECH_ERR_UNSUPPORTED, "the platform refused the render resolution");
-    if (!own_target) {
-        *width = drawn_w;
-        *height = drawn_h;
-        scale_commands(&frame.commands, frame.commands.pass_count, drawn_w, drawn_h);
-        return MOTECH_OK;
+    if (own_target) {
+        *list = &frame.composite.list;
+        return apply_world_target(drawn_w, drawn_h);
     }
-    if (!frame.sys->set_render_size(frame.width, frame.height))
-        return fail(MOTECH_ERR_IO, "the platform refused the frame size back");
-    scale_commands(&frame.composite.list, frame.composite.world_count, drawn_w, drawn_h);
-    frame.composite.list.world_width = drawn_w;
-    frame.composite.list.world_height = drawn_h;
-    *list = &frame.composite.list;
+    *width = drawn_w;
+    *height = drawn_h;
+    scale_commands(&frame.commands, frame.commands.pass_count, drawn_w, drawn_h);
     return MOTECH_OK;
 }
 

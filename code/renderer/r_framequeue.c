@@ -212,6 +212,109 @@ static bool prepare_map(R_FramePacket *packet, CopyMap *map, size_t bound) {
 }
 
 /**
+ * Counts the most blocks a list can note.
+ *
+ * @param source The list.
+ * @param texels Whether texture bytes are copied or borrowed.
+ * @param bound Receives the number.
+ * @return False when it overflows.
+ */
+static bool capture_bound(const R_CommandList *source, R_TexelCapture texels, size_t *bound) {
+    *bound = 1;
+    for (size_t i = 0; i < source->pass_count; ++i) {
+        /* A pass without a mesh keeps stale mesh fields, which are not read. */
+        const size_t mesh = source->passes[i].has_mesh ? mesh_bound(&source->passes[i].mesh, texels) : 0;
+        if (source->passes[i].has_mesh && mesh < 6)
+            return false; /* the texture count wrapped the sum */
+        /* Beside its mesh a pass has its states, its light set with the lights and the tiles, and its body light. */
+        if (mesh > SIZE_MAX / 4 - 5 || *bound > SIZE_MAX / 4 - (mesh + 5))
+            return false;
+        *bound += mesh + 5;
+    }
+    return true;
+}
+
+/**
+ * Notes every block one pass points at.
+ *
+ * @param map The map.
+ * @param pass The pass.
+ * @param texels Whether texture bytes are copied or borrowed.
+ * @return False when a size overflows.
+ */
+static bool note_pass(CopyMap *map, const R_Pass *pass, R_TexelCapture texels) {
+    if (pass->has_mesh && !note_mesh(map, &pass->mesh, texels))
+        return false;
+    if (!note(map, pass->draw_states, pass->draw_state_count, sizeof *pass->draw_states))
+        return false;
+    const R_LightSet *set = pass->lights;
+    const size_t sets = set ? 1 : 0;
+    const size_t body_lights = pass->body_light ? 1 : 0;
+    if (!note(map, set, sets, sizeof *set) || !note(map, pass->body_light, body_lights, sizeof *pass->body_light))
+        return false;
+    if (!set)
+        return true;
+    return note(map, set->lights, set->light_count + set->preview_count, sizeof *set->lights) &&
+           note(map, set->tiles, set->tile_count, sizeof *set->tiles);
+}
+
+/**
+ * Gives every noted block its place in the storage and copies it there.
+ *
+ * @param packet The packet, whose storage grows when it has to.
+ * @param map The noted blocks. Receives their places.
+ * @return False when the sizes overflow or memory ran out.
+ */
+static bool store_blocks(R_FramePacket *packet, CopyMap *map) {
+    size_t used = 0;
+    for (size_t i = 0; i < map->count; ++i) {
+        const size_t aligned = (used + BLOCK_ALIGN - 1) & ~(size_t)(BLOCK_ALIGN - 1);
+        if (aligned < used || map->blocks[i].bytes > SIZE_MAX - aligned)
+            return false;
+        map->blocks[i].offset = aligned;
+        used = aligned + map->blocks[i].bytes;
+    }
+    if (packet->storage_capacity < used) {
+        unsigned char *grown = malloc(used);
+        if (!grown)
+            return false;
+        free(packet->storage);
+        packet->storage = grown;
+        packet->storage_capacity = used;
+    }
+    for (size_t i = 0; i < map->count; ++i)
+        memcpy(packet->storage + map->blocks[i].offset, map->blocks[i].source, map->blocks[i].bytes);
+    packet->storage_used = used;
+    return true;
+}
+
+/**
+ * Points one copied pass at the copies of what the source pass points at.
+ *
+ * @param map The noted blocks.
+ * @param storage Storage of the packet.
+ * @param from The source pass.
+ * @param to The copied pass.
+ * @param texels Whether texture bytes are copied or borrowed.
+ */
+static void rewrite_pass(const CopyMap *map, unsigned char *storage, const R_Pass *from, R_Pass *to,
+                         R_TexelCapture texels) {
+    if (from->has_mesh)
+        rewrite_mesh(map, storage, &from->mesh, &to->mesh, texels);
+    else
+        to->mesh = (R_Mesh){0}; /* a pass without a mesh keeps no pointer into the producer */
+    to->draw_states = copy_of(map, storage, from->draw_states);
+    to->lights = copy_of(map, storage, from->lights);
+    to->body_light = copy_of(map, storage, from->body_light);
+    if (to->lights) {
+        R_LightSet *lights = (R_LightSet *)to->lights;
+        *lights = *from->lights;
+        lights->lights = copy_of(map, storage, from->lights->lights);
+        lights->tiles = copy_of(map, storage, from->lights->tiles);
+    }
+}
+
+/**
  * Deep copies a command list into a packet.
  *
  * @param packet The packet; its storage and map are reused.
@@ -226,54 +329,15 @@ bool R_FramePacketCapture(R_FramePacket *packet, const R_CommandList *source, R_
     packet->storage_used = 0;
     if (!source || (source->pass_count && !source->passes))
         return false;
-    size_t bound = 1;
-    for (size_t i = 0; i < source->pass_count; ++i) {
-        /* A pass without a mesh keeps stale mesh fields, which are not read. */
-        const size_t mesh = source->passes[i].has_mesh ? mesh_bound(&source->passes[i].mesh, texels) : 0;
-        if (source->passes[i].has_mesh && mesh < 6)
-            return false; /* the texture count wrapped the sum */
-        /* Beside its mesh a pass has its states, its light set with the lights and the tiles, and its body light. */
-        if (mesh > SIZE_MAX / 4 - 5 || bound > SIZE_MAX / 4 - (mesh + 5))
-            return false;
-        bound += mesh + 5;
-    }
+    size_t bound = 0;
     CopyMap map;
-    if (!prepare_map(packet, &map, bound))
+    if (!capture_bound(source, texels, &bound) || !prepare_map(packet, &map, bound))
         return false;
     bool ok = note(&map, source->passes, source->pass_count, sizeof *source->passes);
-    for (size_t i = 0; ok && i < source->pass_count; ++i) {
-        const R_Pass *pass = &source->passes[i];
-        const size_t lights = pass->lights ? 1 : 0;
-        const size_t body_lights = pass->body_light ? 1 : 0;
-        ok = (!pass->has_mesh || note_mesh(&map, &pass->mesh, texels)) &&
-             note(&map, pass->draw_states, pass->draw_state_count, sizeof *pass->draw_states) &&
-             note(&map, pass->lights, lights, sizeof *pass->lights) &&
-             note(&map, pass->body_light, body_lights, sizeof *pass->body_light);
-        if (ok && pass->lights)
-            ok = note(&map, pass->lights->lights, pass->lights->light_count + pass->lights->preview_count,
-                      sizeof *pass->lights->lights) &&
-                 note(&map, pass->lights->tiles, pass->lights->tile_count, sizeof *pass->lights->tiles);
-    }
-    size_t used = 0;
-    for (size_t i = 0; ok && i < map.count; ++i) {
-        const size_t aligned = (used + BLOCK_ALIGN - 1) & ~(size_t)(BLOCK_ALIGN - 1);
-        ok = aligned >= used && map.blocks[i].bytes <= SIZE_MAX - aligned;
-        map.blocks[i].offset = aligned;
-        used = aligned + map.blocks[i].bytes;
-    }
-    if (!ok)
+    for (size_t i = 0; ok && i < source->pass_count; ++i)
+        ok = note_pass(&map, &source->passes[i], texels);
+    if (!ok || !store_blocks(packet, &map))
         return false;
-    if (packet->storage_capacity < used) {
-        unsigned char *grown = malloc(used);
-        if (!grown)
-            return false;
-        free(packet->storage);
-        packet->storage = grown;
-        packet->storage_capacity = used;
-    }
-    for (size_t i = 0; i < map.count; ++i)
-        memcpy(packet->storage + map.blocks[i].offset, map.blocks[i].source, map.blocks[i].bytes);
-    packet->storage_used = used;
 
     R_CommandList *list = &packet->list;
     memcpy(list->clear, source->clear, sizeof list->clear);
@@ -283,23 +347,8 @@ bool R_FramePacketCapture(R_FramePacket *packet, const R_CommandList *source, R_
     list->passes = copy_of(&map, packet->storage, source->passes);
     list->pass_count = list->passes ? source->pass_count : 0;
     list->pass_capacity = list->pass_count;
-    for (size_t i = 0; i < list->pass_count; ++i) {
-        const R_Pass *from = &source->passes[i];
-        R_Pass *to = &list->passes[i];
-        if (from->has_mesh)
-            rewrite_mesh(&map, packet->storage, &from->mesh, &to->mesh, texels);
-        else
-            to->mesh = (R_Mesh){0}; /* a pass without a mesh keeps no pointer into the producer */
-        to->draw_states = copy_of(&map, packet->storage, from->draw_states);
-        to->lights = copy_of(&map, packet->storage, from->lights);
-        to->body_light = copy_of(&map, packet->storage, from->body_light);
-        if (to->lights) {
-            R_LightSet *lights = (R_LightSet *)to->lights;
-            *lights = *from->lights;
-            lights->lights = copy_of(&map, packet->storage, from->lights->lights);
-            lights->tiles = copy_of(&map, packet->storage, from->lights->tiles);
-        }
-    }
+    for (size_t i = 0; i < list->pass_count; ++i)
+        rewrite_pass(&map, packet->storage, &source->passes[i], &list->passes[i], texels);
     return true;
 }
 

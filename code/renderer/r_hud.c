@@ -195,6 +195,48 @@ static size_t material_index(Segment *segment, R_TextureHandle texture, int *sta
 }
 
 /**
+ * Tells whether a quad can be placed.
+ * @param quad Destination rectangle in view pixels and UV bounds, or NULL.
+ * @return True when every bound is finite.
+ */
+static bool quad_ok(const R_Quad *quad) {
+    if (!quad || !isfinite(quad->x0) || !isfinite(quad->y0))
+        return false;
+    if (!isfinite(quad->x1) || !isfinite(quad->y1))
+        return false;
+    return isfinite(quad->u0) && isfinite(quad->v0) && isfinite(quad->u1) && isfinite(quad->v1);
+}
+
+/**
+ * Moves the corners of a quad from pixels to clip space: x right, y down, over the view size.
+ * @param quad The quad.
+ * @param clip Receives the corners from the top left one clockwise.
+ * @return False when a huge quad over a tiny view leaves the range of a float.
+ */
+static bool quad_clip(const R_Quad *quad, float clip[4][2]) {
+    const float w = hud.view.width, h = hud.view.height;
+    const float px[4][2] = {{quad->x0, quad->y0}, {quad->x1, quad->y0}, {quad->x1, quad->y1}, {quad->x0, quad->y1}};
+    for (size_t k = 0; k < 4; ++k) {
+        clip[k][0] = 2.0f * px[k][0] / w - 1.0f;
+        clip[k][1] = 1.0f - 2.0f * px[k][1] / h;
+        if (!isfinite(clip[k][0]) || !isfinite(clip[k][1]))
+            return false;
+    }
+    return true;
+}
+
+/**
+ * Makes room for one more quad in a segment.
+ * @param seg The segment.
+ * @return False when memory or the range of an index ran out.
+ */
+static bool quad_room(Segment *seg) {
+    return reserve((void **)&seg->vertices, &seg->vertex_capacity, seg->vertex_count, 4, sizeof *seg->vertices) &&
+           reserve((void **)&seg->indices, &seg->index_capacity, seg->index_count, 6, sizeof *seg->indices) &&
+           seg->vertex_count <= UINT32_MAX - 4 && seg->index_count <= UINT32_MAX - 6;
+}
+
+/**
  * Appends one quad to the current segment.
  * @param texture Registered texture or R_TEXTURE_NONE.
  * @param quad Destination rectangle in view pixels and UV bounds.
@@ -209,29 +251,18 @@ static int emit_quad(R_TextureHandle texture, const R_Quad *quad, const uint8_t 
                      R_CombinerMode combiner, float shadow, R_Filter filter) {
     if (!hud.open)
         return fail(MOTECH_ERR_CONTRACT, "no HUD pass is open");
-    if (!quad || !rgba || !isfinite(quad->x0) || !isfinite(quad->y0) || !isfinite(quad->x1) || !isfinite(quad->y1) ||
-        !isfinite(quad->u0) || !isfinite(quad->v0) || !isfinite(quad->u1) || !isfinite(quad->v1))
+    if (!rgba || !quad_ok(quad))
         return fail(MOTECH_ERR_INVALID, "the HUD quad is missing or not finite");
-    /* Pixels to clip: x right, y down, over the view size. A huge quad over a tiny view leaves the range of a float. */
-    const float w = hud.view.width, h = hud.view.height;
-    const float px[4][2] = {{quad->x0, quad->y0}, {quad->x1, quad->y0}, {quad->x1, quad->y1}, {quad->x0, quad->y1}};
     float clip[4][2];
-    for (size_t k = 0; k < 4; ++k) {
-        clip[k][0] = 2.0f * px[k][0] / w - 1.0f;
-        clip[k][1] = 1.0f - 2.0f * px[k][1] / h;
-        if (!isfinite(clip[k][0]) || !isfinite(clip[k][1]))
-            return fail(MOTECH_ERR_INVALID, "the HUD quad lies past the range of the viewport");
-    }
+    if (!quad_clip(quad, clip))
+        return fail(MOTECH_ERR_INVALID, "the HUD quad lies past the range of the viewport");
     Segment *seg = hud.current;
     int status;
     const size_t material = material_index(seg, texture, &status);
     if (status != MOTECH_OK)
         return status;
     const size_t state = state_index(seg, blend, combiner, shadow, filter);
-    if (state == SIZE_MAX || !reserve((void **)&seg->vertices, &seg->vertex_capacity, seg->vertex_count, 4,
-                                      sizeof *seg->vertices) ||
-        !reserve((void **)&seg->indices, &seg->index_capacity, seg->index_count, 6, sizeof *seg->indices) ||
-        seg->vertex_count > UINT32_MAX - 4 || seg->index_count > UINT32_MAX - 6)
+    if (state == SIZE_MAX || !quad_room(seg))
         return fail(MOTECH_ERR_NOMEM, "no memory for a HUD quad");
     const bool same = seg->batch_count > 0 && seg->batches[seg->batch_count - 1].material_index == material &&
                       seg->batches[seg->batch_count - 1].draw_state_index == state;

@@ -99,37 +99,61 @@ static bool mesh_table_ok(const R_Mesh *mesh) {
     return true;
 }
 
-/* The arrays of a mesh, its texture table, its materials and its batches. It reads no vertex and no index. */
-static bool mesh_shape_ok(const R_Mesh *mesh) {
-    if (!mesh || !mesh->vertices || !mesh->indices || !mesh->vertex_count || !mesh->index_count ||
-        (uint64_t)mesh->vertex_count > UINT32_MAX || (uint64_t)mesh->index_count > UINT32_MAX ||
-        mesh->index_count % 3 || !mesh->materials ||
-        !mesh->material_count || !mesh->batches || !mesh->batch_count)
-        return false;
+/* True for a number from 0 to 1. */
+static bool in_unit(float value) { return isfinite(value) && value >= 0.0f && value <= 1.0f; }
 
-    if (!mesh_table_ok(mesh))
+/* The arrays of a mesh and how many entries they hold. */
+static bool mesh_arrays_ok(const R_Mesh *mesh) {
+    if (!mesh || !mesh->vertices || !mesh->indices)
         return false;
-    for (size_t i = 0; i < mesh->material_count; ++i) {
-        const R_Material *material = &mesh->materials[i];
-        if ((material->texture_index != R_TEXTURE_NONE &&
-             material->texture_index >= mesh->texture_count) ||
-            material->normal_map > mesh->texture_count ||
-            material->wrap_u > R_WRAP_MIRROR || material->wrap_v > R_WRAP_MIRROR ||
-            material->filter > R_FILTER_LINEAR || material->alpha_mode > R_ALPHA_BLEND ||
-            !isfinite(material->alpha_cutoff) || material->alpha_cutoff < 0.0f ||
-            material->alpha_cutoff > 1.0f)
-            return false;
-    }
+    if (!mesh->vertex_count || !mesh->index_count || mesh->index_count % 3)
+        return false;
+    if ((uint64_t)mesh->vertex_count > UINT32_MAX || (uint64_t)mesh->index_count > UINT32_MAX)
+        return false;
+    if (!mesh->materials || !mesh->material_count)
+        return false;
+    return mesh->batches && mesh->batch_count;
+}
+
+/* The images a material of the mesh names. */
+static bool material_textures_ok(const R_Mesh *mesh, const R_Material *material) {
+    if (material->texture_index != R_TEXTURE_NONE && material->texture_index >= mesh->texture_count)
+        return false;
+    return material->normal_map <= mesh->texture_count;
+}
+
+static bool material_ok(const R_Mesh *mesh, const R_Material *material) {
+    if (!material_textures_ok(mesh, material))
+        return false;
+    if (material->wrap_u > R_WRAP_MIRROR || material->wrap_v > R_WRAP_MIRROR)
+        return false;
+    if (material->filter > R_FILTER_LINEAR || material->alpha_mode > R_ALPHA_BLEND)
+        return false;
+    return in_unit(material->alpha_cutoff);
+}
+
+/* True when the batches cover the indices of the mesh in order, with no gap. */
+static bool batches_ok(const R_Mesh *mesh) {
     size_t cursor = 0;
     for (size_t i = 0; i < mesh->batch_count; ++i) {
         const R_Batch *batch = &mesh->batches[i];
-        if (batch->first_index != cursor || !batch->index_count || batch->index_count % 3 ||
-            batch->index_count > mesh->index_count - cursor ||
-            batch->material_index >= mesh->material_count)
+        if (batch->first_index != cursor || !batch->index_count || batch->index_count % 3)
+            return false;
+        if (batch->index_count > mesh->index_count - cursor || batch->material_index >= mesh->material_count)
             return false;
         cursor += batch->index_count;
     }
     return cursor == mesh->index_count;
+}
+
+/* The arrays of a mesh, its texture table, its materials and its batches. It reads no vertex and no index. */
+static bool mesh_shape_ok(const R_Mesh *mesh) {
+    if (!mesh_arrays_ok(mesh) || !mesh_table_ok(mesh))
+        return false;
+    for (size_t i = 0; i < mesh->material_count; ++i)
+        if (!material_ok(mesh, &mesh->materials[i]))
+            return false;
+    return batches_ok(mesh);
 }
 
 /* The values of the vertices and the indices of a mesh whose shape is right. */
@@ -191,28 +215,39 @@ R_DrawState R_DrawStateFromMaterial(const R_Material *material) {
     return state;
 }
 
-bool R_ValidateDrawState(const R_DrawState *state) {
-    if (!state)
-        return false;
-    for (size_t i = 0; i < R_COMBINE_SLOTS; ++i)
-        if (state->combine[i] >= R_CI_COUNT)
-            return false;
+/* The colours of a draw state and how much of its tint shows. */
+static bool state_colors_ok(const R_DrawState *state) {
     for (size_t i = 0; i < 4; ++i)
         if (!isfinite(state->prim_color[i]) || !isfinite(state->env_color[i]))
             return false;
     for (size_t i = 0; i < 3; ++i)
         if (!isfinite(state->tint_color[i]))
             return false;
-    if (!isfinite(state->tint_amount) || state->tint_amount < 0.0f || state->tint_amount > 1.0f)
+    return in_unit(state->tint_amount);
+}
+
+/* The modes of a draw state that choose the pipeline and the sampler. */
+static bool state_modes_ok(const R_DrawState *state) {
+    if (state->cull_mode > R_CULL_BACK || state->blend_mode > R_BLEND_SCREEN)
         return false;
-    return state->cull_mode <= R_CULL_BACK && state->blend_mode <= R_BLEND_SCREEN &&
-           state->tile_shift_s <= 15u && state->tile_shift_t <= 15u &&
-           state->alpha_compare <= R_ALPHA_COMPARE_DITHER && isfinite(state->alpha_cutoff) &&
-           state->alpha_cutoff >= 0.0f && state->alpha_cutoff <= 1.0f &&
-           state->combiner_mode <= R_COMBINER_FXAA && isfinite(state->glyph_shadow_strength) &&
-           state->glyph_shadow_strength >= 0.0f && state->glyph_shadow_strength <= 1.0f &&
-           state->sampler.wrap_u <= R_WRAP_MIRROR && state->sampler.wrap_v <= R_WRAP_MIRROR &&
-           state->sampler.filter <= R_FILTER_PICTURE;
+    if (state->tile_shift_s > 15u || state->tile_shift_t > 15u)
+        return false;
+    if (state->alpha_compare > R_ALPHA_COMPARE_DITHER || state->combiner_mode > R_COMBINER_FXAA)
+        return false;
+    if (state->sampler.wrap_u > R_WRAP_MIRROR || state->sampler.wrap_v > R_WRAP_MIRROR)
+        return false;
+    return state->sampler.filter <= R_FILTER_PICTURE;
+}
+
+bool R_ValidateDrawState(const R_DrawState *state) {
+    if (!state)
+        return false;
+    for (size_t i = 0; i < R_COMBINE_SLOTS; ++i)
+        if (state->combine[i] >= R_CI_COUNT)
+            return false;
+    if (!state_colors_ok(state) || !state_modes_ok(state))
+        return false;
+    return in_unit(state->alpha_cutoff) && in_unit(state->glyph_shadow_strength);
 }
 
 bool R_ValidateViewport(const R_Viewport *viewport) {
@@ -220,13 +255,15 @@ bool R_ValidateViewport(const R_Viewport *viewport) {
         return false;
     if (!viewport->enabled)
         return true;
-    return isfinite(viewport->x) && isfinite(viewport->y) && isfinite(viewport->width) &&
-           isfinite(viewport->height) && isfinite(viewport->min_depth) &&
-           isfinite(viewport->max_depth) && viewport->x >= 0.0f && viewport->y >= 0.0f &&
-           viewport->width > 0.0f && viewport->height > 0.0f &&
-           viewport->min_depth >= 0.0f && viewport->min_depth <= 1.0f &&
-           viewport->max_depth >= 0.0f && viewport->max_depth <= 1.0f &&
-           viewport->min_depth <= viewport->max_depth;
+    if (!isfinite(viewport->x) || !isfinite(viewport->y))
+        return false;
+    if (!isfinite(viewport->width) || !isfinite(viewport->height))
+        return false;
+    if (viewport->x < 0.0f || viewport->y < 0.0f)
+        return false;
+    if (viewport->width <= 0.0f || viewport->height <= 0.0f)
+        return false;
+    return in_unit(viewport->min_depth) && in_unit(viewport->max_depth) && viewport->min_depth <= viewport->max_depth;
 }
 
 bool R_ValidateScissor(const R_Scissor *scissor) {
@@ -336,64 +373,123 @@ static bool mesh_textures_ok(const R_Mesh *mesh) {
     if (!mesh_table_ok(mesh))
         return false;
     for (size_t i = 0; i < mesh->material_count; ++i)
-        if ((mesh->materials[i].texture_index != R_TEXTURE_NONE && mesh->materials[i].texture_index >= mesh->texture_count) ||
-            mesh->materials[i].normal_map > mesh->texture_count)
+        if (!material_textures_ok(mesh, &mesh->materials[i]))
+            return false;
+    return true;
+}
+
+/* What a pass clears and how it is placed on the target. */
+static bool pass_target_ok(const R_Pass *pass) {
+    if ((pass->clear_flags & ~(uint32_t)R_CLEAR_ALL) != 0)
+        return false;
+    if (!finite_array(pass->clear_color, 4) || !in_unit(pass->clear_depth))
+        return false;
+    if (!finite_array(pass->projection.matrix, 16) || !finite_array(pass->step, 3))
+        return false;
+    return R_ValidateViewport(&pass->viewport) && R_ValidateScissor(&pass->scissor);
+}
+
+/* The state of a pass beside its target, its light set and its mesh. */
+static bool pass_state_ok(const R_Pass *pass) {
+    if (!R_ValidateFog(&pass->fog) || !R_ValidateLight(&pass->lighting))
+        return false;
+    if (pass->texture_filter > R_TEXFILTER_POINT)
+        return false;
+    const bool shadowed = pass->own_shadow || pass->own_shots;
+    const bool shaded = pass->relief || pass->pickup || shadowed;
+    if (shaded && !pass->lit)
+        return false;
+    return !pass->draw_state_count || pass->draw_states;
+}
+
+/* How many lights and tiles a light set names, and that it holds them. */
+static bool light_counts_ok(const R_LightSet *set) {
+    const bool lights = set->light_count || set->preview_count;
+    if (set->world_light_count > set->light_count || (lights && !set->lights))
+        return false;
+    const bool tiles = set->tiles && set->atlas_side;
+    if (set->tile_count && !tiles)
+        return false;
+    if (set->rig_count > set->world_light_count || set->room_count > set->world_light_count - set->rig_count)
+        return false;
+    return set->rig_count + set->room_count <= (set->linear ? (size_t)R_LEVEL_LIGHTS : set->world_light_count);
+}
+
+/* The colours, directions and amounts of a light set. */
+static bool light_values_ok(const R_LightSet *set) {
+    if (!finite_array(set->camera, 3) || !finite_array(set->rig_sky, 3) || !finite_array(set->rig_ground, 3))
+        return false;
+    if (!finite_array(set->rig_shadow_tint, 3) || !finite_array(set->rig_rim, 3))
+        return false;
+    if (!finite_array(set->rig_rim_direction, 3) || !finite_array(set->rig_fog_color, 3))
+        return false;
+    if (!isfinite(set->rig_ceiling) || !isfinite(set->exposure) || !isfinite(set->bake_scale))
+        return false;
+    return isfinite(set->rig_fog_near) && isfinite(set->rig_fog_far);
+}
+
+/* A preview that shades itself names a light row of its own, after the lights of the frame. */
+static bool own_shadow_ok(const R_Pass *pass, const R_LightSet *set) {
+    if (!pass->own_shadow)
+        return true;
+    if (pass->rig || !pass->lighting.enabled)
+        return false;
+    return pass->own_shadow > set->light_count && pass->own_shadow <= set->light_count + set->preview_count;
+}
+
+/* What a pass takes from the rig and from the baked images of its level. */
+static bool pass_rig_ok(const R_Pass *pass, const R_LightSet *set) {
+    if ((pass->rig && !set->rig_on) || (pass->pickup && !pass->rig))
+        return false;
+    const bool placed = pass->baked || pass->body_light;
+    if (pass->rig && set->linear && !placed)
+        return false;
+    if (!pass->baked)
+        return true;
+    return set->linear && set->bake_light < pass->mesh.texture_count && set->bake_visibility < pass->mesh.texture_count;
+}
+
+/* The light set of a lit pass and the normals it reads. */
+static bool pass_lit_ok(const R_Pass *pass, R_Checked known) {
+    const R_LightSet *set = pass->lights;
+    if (!set || !pass->has_mesh || !pass->mesh.normals)
+        return false;
+    if (!finite_array(pass->model, 16) || !light_counts_ok(set) || !light_values_ok(set))
+        return false;
+    if (!pass_rig_ok(pass, set) || !own_shadow_ok(pass, set))
+        return false;
+    for (size_t i = 0; known == R_CHECKED_NONE && i < pass->mesh.vertex_count; ++i)
+        if (!finite_array(pass->mesh.normals[i], 3))
+            return false;
+    return true;
+}
+
+/* The mesh of a pass, and that each batch names a draw state the pass has. */
+static bool pass_mesh_ok(const R_Pass *pass, R_Checked known) {
+    if (known == R_CHECKED_ALL)
+        return mesh_textures_ok(&pass->mesh);
+    if (!mesh_shape_ok(&pass->mesh))
+        return false;
+    if (known == R_CHECKED_NONE && !mesh_values_ok(&pass->mesh))
+        return false;
+    /* A pass with no draw states takes those of its materials, which its batches name by 0. */
+    const size_t states = pass->draw_state_count > 0 ? pass->draw_state_count : 1u;
+    for (size_t i = 0; i < pass->mesh.batch_count; ++i)
+        if (pass->mesh.batches[i].draw_state_index >= states)
             return false;
     return true;
 }
 
 /* Validates a pass but for what known says was validated before. */
 static bool pass_ok(const R_Pass *pass, R_Checked known) {
-    if ((pass->clear_flags & ~(uint32_t)R_CLEAR_ALL) != 0 || !finite_array(pass->clear_color, 4) ||
-        !isfinite(pass->clear_depth) || pass->clear_depth < 0.0f || pass->clear_depth > 1.0f ||
-        !finite_array(pass->projection.matrix, 16) || !finite_array(pass->step, 3) || !R_ValidateViewport(&pass->viewport) ||
-        !R_ValidateScissor(&pass->scissor) || !R_ValidateFog(&pass->fog) ||
-        !R_ValidateLight(&pass->lighting) || pass->texture_filter > R_TEXFILTER_POINT ||
-        ((pass->relief || pass->own_shadow || pass->own_shots || pass->pickup) && !pass->lit) ||
-        (pass->draw_state_count > 0 && !pass->draw_states))
+    if (!pass_target_ok(pass) || !pass_state_ok(pass))
         return false;
     for (size_t i = 0; known != R_CHECKED_ALL && i < pass->draw_state_count; ++i)
         if (!R_ValidateDrawState(&pass->draw_states[i]))
             return false;
-    if (pass->lit) {
-        const R_LightSet *set = pass->lights;
-        if (!set || !pass->has_mesh || !pass->mesh.normals || !finite_array(pass->model, 16) ||
-            set->world_light_count > set->light_count || ((set->light_count || set->preview_count) && !set->lights) ||
-            (set->tile_count && (!set->tiles || !set->atlas_side)) || !finite_array(set->camera, 3) ||
-            set->rig_count > set->world_light_count || set->room_count > set->world_light_count - set->rig_count ||
-            set->rig_count + set->room_count > (set->linear ? (size_t)R_LEVEL_LIGHTS : set->world_light_count) ||
-            (pass->rig && !set->rig_on) || (pass->pickup && !pass->rig) ||
-            (pass->own_shadow && (pass->rig || !pass->lighting.enabled || pass->own_shadow <= set->light_count ||
-                                  pass->own_shadow > set->light_count + set->preview_count)) ||
-            !finite_array(set->rig_sky, 3) || !finite_array(set->rig_ground, 3) ||
-            !finite_array(set->rig_shadow_tint, 3) || !finite_array(set->rig_rim, 3) ||
-            !finite_array(set->rig_rim_direction, 3) || !isfinite(set->rig_ceiling) ||
-            !finite_array(set->rig_fog_color, 3) || !isfinite(set->exposure) || !isfinite(set->bake_scale) ||
-            (pass->rig && set->linear && !pass->baked && !pass->body_light) ||
-            (pass->baked && (!set->linear || set->bake_light >= pass->mesh.texture_count ||
-                             set->bake_visibility >= pass->mesh.texture_count)) ||
-            !isfinite(set->rig_fog_near) || !isfinite(set->rig_fog_far))
-            return false;
-        for (size_t i = 0; known == R_CHECKED_NONE && i < pass->mesh.vertex_count; ++i)
-            if (!finite_array(pass->mesh.normals[i], 3))
-                return false;
-    }
-    if (pass->has_mesh) {
-        if (known == R_CHECKED_ALL)
-            return mesh_textures_ok(&pass->mesh);
-        if (!mesh_shape_ok(&pass->mesh) || (known == R_CHECKED_NONE && !mesh_values_ok(&pass->mesh)))
-            return false;
-        for (size_t i = 0; i < pass->mesh.batch_count; ++i) {
-            const R_Batch *batch = &pass->mesh.batches[i];
-            if (pass->draw_state_count > 0) {
-                if (batch->draw_state_index >= pass->draw_state_count)
-                    return false;
-            } else if (batch->draw_state_index != 0) {
-                return false;
-            }
-        }
-    }
-    return true;
+    if (pass->lit && !pass_lit_ok(pass, known))
+        return false;
+    return !pass->has_mesh || pass_mesh_ok(pass, known);
 }
 
 bool R_ValidatePass(const R_Pass *pass) {
@@ -458,25 +554,57 @@ static bool light_equal(const R_LightState *a, const R_LightState *b) {
            floats_equal(a->diffuse_color, b->diffuse_color, 3) && floats_equal(a->diffuse_direction, b->diffuse_direction, 3);
 }
 
+/* True when two passes are of one kind, so nothing between them has to end the first one. */
+static bool same_kind(const R_Pass *last, const R_Pass *next) {
+    if (last->moves || next->moves || next->clear_flags != R_CLEAR_NONE)
+        return false;
+    if (last->overlay != next->overlay || last->ui != next->ui)
+        return false;
+    if (last->composite || next->composite)
+        return false;
+    if (last->weapon_pass != next->weapon_pass || last->held != next->held || last->body != next->body)
+        return false;
+    return last->texture_filter == next->texture_filter;
+}
+
+/* True when the lights of the frame reach both passes the same way. */
+static bool same_light_use(const R_Pass *last, const R_Pass *next) {
+    if (last->lit != next->lit || last->shadow_caster != next->shadow_caster)
+        return false;
+    if (last->baked != next->baked || last->body_light != next->body_light)
+        return false;
+    if (last->rig != next->rig || last->rig_inward != next->rig_inward || last->self_lit != next->self_lit)
+        return false;
+    if (last->pickup != next->pickup || last->own_shadow != next->own_shadow)
+        return false;
+    if (last->own_shots != next->own_shots || last->relief != next->relief)
+        return false;
+    const bool reads_light = next->relief || next->own_shadow;
+    return !reads_light || light_equal(&last->lighting, &next->lighting);
+}
+
+/* True when the meshes share one texture table and their sum still has 32 bit indices. */
+static bool same_table(const R_Mesh *last, const R_Mesh *next) {
+    if (last->textures != next->textures || last->texture_count != next->texture_count)
+        return false;
+    return (uint64_t)last->vertex_count + next->vertex_count <= UINT32_MAX &&
+           (uint64_t)last->index_count + next->index_count <= UINT32_MAX;
+}
+
+/* True when both passes are placed on the same part of the target, in the same fog. */
+static bool same_place(const R_Pass *last, const R_Pass *next) {
+    if (!floats_equal(last->projection.matrix, next->projection.matrix, 16) || !floats_equal(last->step, next->step, 3))
+        return false;
+    return viewport_equal(&last->viewport, &next->viewport) && scissor_equal(&last->scissor, &next->scissor) &&
+           fog_equal(&last->fog, &next->fog);
+}
+
 /* True when next draws exactly as it would at the end of last. lighting is compared for relief and for
  * a pass that shades itself: the light state of any other pass is already in its vertex colours and no backend reads it. */
 static bool joins(const R_Pass *last, const R_Pass *next) {
-    if (!last->has_mesh || !next->has_mesh || last->moves || next->moves || next->clear_flags != R_CLEAR_NONE || last->overlay != next->overlay ||
-        last->ui != next->ui || last->composite || next->composite ||
-        last->lit != next->lit || last->weapon_pass != next->weapon_pass || last->held != next->held || last->body != next->body ||
-        last->shadow_caster != next->shadow_caster || last->baked != next->baked ||
-        last->body_light != next->body_light ||
-        last->rig != next->rig || last->rig_inward != next->rig_inward || last->self_lit != next->self_lit ||
-        last->pickup != next->pickup || last->own_shadow != next->own_shadow ||
-        last->own_shots != next->own_shots || last->relief != next->relief ||
-        ((next->relief || next->own_shadow) && !light_equal(&last->lighting, &next->lighting)) ||
-        last->texture_filter != next->texture_filter || last->mesh.textures != next->mesh.textures ||
-        last->mesh.texture_count != next->mesh.texture_count ||
-        (uint64_t)last->mesh.vertex_count + next->mesh.vertex_count > UINT32_MAX ||
-        (uint64_t)last->mesh.index_count + next->mesh.index_count > UINT32_MAX ||
-        !floats_equal(last->projection.matrix, next->projection.matrix, 16) || !floats_equal(last->step, next->step, 3) ||
-        !viewport_equal(&last->viewport, &next->viewport) || !scissor_equal(&last->scissor, &next->scissor) ||
-        !fog_equal(&last->fog, &next->fog))
+    if (!last->has_mesh || !next->has_mesh || !same_kind(last, next))
+        return false;
+    if (!same_light_use(last, next) || !same_table(&last->mesh, &next->mesh) || !same_place(last, next))
         return false;
     return !next->lit || (last->lights == next->lights && floats_equal(last->model, next->model, 16));
 }
@@ -681,6 +809,32 @@ bool R_Validate(const R_CommandList *list) {
     return ok;
 }
 
+/* The texture tables R_ComputeStats remembers. */
+enum { STATS_TABLES = 8 };
+
+typedef struct {
+    const R_Texture *textures;
+    size_t count;
+} TableKey;
+
+/* True when a pass before the one at place at has its texture table. Each distinct table counts once. Lists share one
+ * table, so a short list of the tables seen so far answers without walking every earlier pass. A list with more than
+ * STATS_TABLES tables falls back to the walk. */
+static bool table_counted(const R_CommandList *list, size_t at, const TableKey *tables, size_t table_count) {
+    const R_Mesh *mesh = &list->passes[at].mesh;
+    bool seen = false;
+    for (size_t k = 0; k < table_count && !seen; ++k)
+        seen = tables[k].textures == mesh->textures && tables[k].count == mesh->texture_count;
+    if (seen || table_count < STATS_TABLES)
+        return seen;
+    for (size_t prev = 0; prev < at && !seen; ++prev) {
+        const R_Pass *earlier = &list->passes[prev];
+        seen = earlier->has_mesh && earlier->mesh.textures == mesh->textures &&
+               earlier->mesh.texture_count == mesh->texture_count;
+    }
+    return seen;
+}
+
 void R_ComputeStats(const R_CommandList *list, R_RenderStats *stats) {
     if (!stats)
         return;
@@ -688,35 +842,19 @@ void R_ComputeStats(const R_CommandList *list, R_RenderStats *stats) {
     if (!list)
         return;
     stats->retired_gbi_commands = list->retired_gbi_commands;
-    if (list->pass_count > 0) {
-        typedef struct {
-            const R_Texture *textures;
-            size_t count;
-        } TableKey;
-        TableKey tables[8];
-        size_t table_seen = 0;
-        stats->pass_count = (uint32_t)list->pass_count;
-        for (size_t i = 0; i < list->pass_count; ++i) {
-            const R_Pass *pass = &list->passes[i];
-            if (!pass->has_mesh)
-                continue;
-            stats->batch_count += (uint32_t)pass->mesh.batch_count;
-            stats->triangle_count += (uint32_t)(pass->mesh.index_count / 3u);
-            /* Each distinct texture table counts once. Lists share one table, so a short list of the tables seen so far
-             * answers without walking every earlier pass. A list with more than eight tables falls back to the walk. */
-            bool seen = false;
-            for (size_t k = 0; k < table_seen && !seen; ++k)
-                seen = tables[k].textures == pass->mesh.textures && tables[k].count == pass->mesh.texture_count;
-            if (!seen && table_seen == 8u) {
-                for (size_t prev = 0; prev < i && !seen; ++prev)
-                    seen = list->passes[prev].has_mesh && list->passes[prev].mesh.textures == pass->mesh.textures &&
-                           list->passes[prev].mesh.texture_count == pass->mesh.texture_count;
-            }
-            if (!seen) {
-                if (table_seen < 8u)
-                    tables[table_seen++] = (TableKey){pass->mesh.textures, pass->mesh.texture_count};
-                stats->texture_bytes += (uint64_t)mesh_texture_bytes(&pass->mesh);
-            }
-        }
+    stats->pass_count = (uint32_t)list->pass_count;
+    TableKey tables[STATS_TABLES];
+    size_t table_count = 0;
+    for (size_t i = 0; i < list->pass_count; ++i) {
+        const R_Pass *pass = &list->passes[i];
+        if (!pass->has_mesh)
+            continue;
+        stats->batch_count += (uint32_t)pass->mesh.batch_count;
+        stats->triangle_count += (uint32_t)(pass->mesh.index_count / 3u);
+        if (table_counted(list, i, tables, table_count))
+            continue;
+        if (table_count < STATS_TABLES)
+            tables[table_count++] = (TableKey){pass->mesh.textures, pass->mesh.texture_count};
+        stats->texture_bytes += (uint64_t)mesh_texture_bytes(&pass->mesh);
     }
 }

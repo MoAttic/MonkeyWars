@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "r_draw.h"
 #include "qcommon/com_hash.h"
+#include "r_normals.h"
 #include <math.h>
 #include <pthread.h>
 #include <stdint.h>
@@ -134,50 +135,54 @@ static bool texture_match(uint32_t entry, const void *key_) {
            !memcmp(texture->rgba8, key->rgba8, (size_t)key->width * key->height * 4u);
 }
 
-R_TextureHandle R_RegisterTexture(uint32_t width, uint32_t height, const uint8_t *rgba8) {
-    /* The texels and their entry are one allocation, so the entry must fit beside them. */
-    const bool asked = rgba8 && width && height;
-    if (!asked || width > (SIZE_MAX - sizeof(TextureEntry)) / 4u / height)
+/* Finds a texture of the registry and counts one more use of it. R_TEXTURE_NONE when it is new. The caller holds the lock. */
+static R_TextureHandle texture_reuse(uint64_t hash, const TextureKey *key) {
+    if (!texture_index.slot_count)
         return R_TEXTURE_NONE;
-    const size_t bytes = (size_t)width * height * 4u;
-    uint64_t hash = COM_FNV64_OFFSET;
-    hash = fnv_u32(hash, width);
-    hash = fnv_u32(hash, height);
-    hash = hash_bytes(hash, rgba8, bytes);
-    const TextureKey key = {width, height, rgba8};
-    pthread_mutex_lock(&lock);
-    R_TextureHandle handle = R_TEXTURE_NONE;
-    if (texture_index.slot_count) {
-        const size_t at = probe(&texture_index, hash, texture_match, &key);
-        if (texture_index.slots[at]) {
-            handle = texture_index.slots[at] - 1;
-            ++textures[handle]->uses;
-            goto done;
-        }
-    }
+    const size_t at = probe(&texture_index, hash, texture_match, key);
+    if (!texture_index.slots[at])
+        return R_TEXTURE_NONE;
+    const R_TextureHandle handle = texture_index.slots[at] - 1;
+    ++textures[handle]->uses;
+    return handle;
+}
+
+/* The place of the next new texture: that of a released one, else the first after the last. The caller holds the lock. */
+static size_t texture_place(void) {
+    for (size_t i = 0; texture_empty && i < texture_count; ++i)
+        if (!textures[i]->uses)
+            return i;
+    return texture_count;
+}
+
+/* Makes room for one more texture behind the last. False when memory ran out. The caller holds the lock. */
+static bool texture_grow(void) {
+    const size_t capacity = texture_capacity ? texture_capacity * 2 : 64;
+    if (capacity > UINT32_MAX - 1 || capacity > SIZE_MAX / sizeof(*textures))
+        return false;
+    TextureEntry **grown = (TextureEntry **)realloc((void *)textures, capacity * sizeof(*grown));
+    if (!grown)
+        return false;
+    textures = grown;
+    texture_capacity = capacity;
+    return true;
+}
+
+/* Copies a new texture into the registry. R_TEXTURE_NONE when memory ran out. The caller holds the lock. */
+static R_TextureHandle texture_add(uint64_t hash, const TextureKey *key) {
     if ((texture_index.used + 1) * 2 > texture_index.slot_count &&
         !rebuild(&texture_index, texture_count, texture_hash_of, texture_lives))
-        goto done;
-    size_t place = texture_count;
-    for (size_t i = 0; texture_empty && place == texture_count && i < texture_count; ++i)
-        if (!textures[i]->uses)
-            place = i;
-    if (place >= texture_capacity) {
-        const size_t capacity = texture_capacity ? texture_capacity * 2 : 64;
-        if (capacity > UINT32_MAX - 1 || capacity > SIZE_MAX / sizeof(*textures))
-            goto done;
-        TextureEntry **grown = (TextureEntry **)realloc((void *)textures, capacity * sizeof(*grown));
-        if (!grown)
-            goto done;
-        textures = grown;
-        texture_capacity = capacity;
-    }
+        return R_TEXTURE_NONE;
+    const size_t place = texture_place();
+    if (place >= texture_capacity && !texture_grow())
+        return R_TEXTURE_NONE;
+    const size_t bytes = (size_t)key->width * key->height * 4u;
     TextureEntry *entry = malloc(sizeof(*entry) + bytes);
     if (!entry)
-        goto done;
+        return R_TEXTURE_NONE;
     uint8_t *copy = (uint8_t *)(entry + 1);
-    memcpy(copy, rgba8, bytes);
-    entry->texture = (R_Texture){.width = width, .height = height, .rgba8 = copy, .serial = ++texture_serial};
+    memcpy(copy, key->rgba8, bytes);
+    entry->texture = (R_Texture){.width = key->width, .height = key->height, .rgba8 = copy, .serial = ++texture_serial};
     entry->hash = hash;
     entry->uses = 1;
     if (place < texture_count) {
@@ -187,13 +192,28 @@ R_TextureHandle R_RegisterTexture(uint32_t width, uint32_t height, const uint8_t
         ++texture_count;
     }
     textures[place] = entry;
-    const size_t at = probe(&texture_index, hash, texture_match, &key);
+    const size_t at = probe(&texture_index, hash, texture_match, key);
     /* The probe matched the new entry's own bytes only if it were in the table: it is not, so it ends empty. */
     texture_index.slots[at] = (uint32_t)place + 1;
     ++texture_index.used;
-    handle = (R_TextureHandle)place;
     ++registry_generation;
-done:
+    return (R_TextureHandle)place;
+}
+
+R_TextureHandle R_RegisterTexture(uint32_t width, uint32_t height, const uint8_t *rgba8) {
+    /* The texels and their entry are one allocation, so the entry must fit beside them. */
+    const bool asked = rgba8 && width && height;
+    if (!asked || width > (SIZE_MAX - sizeof(TextureEntry)) / 4u / height)
+        return R_TEXTURE_NONE;
+    uint64_t hash = COM_FNV64_OFFSET;
+    hash = fnv_u32(hash, width);
+    hash = fnv_u32(hash, height);
+    hash = hash_bytes(hash, rgba8, (size_t)width * height * 4u);
+    const TextureKey key = {width, height, rgba8};
+    pthread_mutex_lock(&lock);
+    R_TextureHandle handle = texture_reuse(hash, &key);
+    if (handle == R_TEXTURE_NONE)
+        handle = texture_add(hash, &key);
     pthread_mutex_unlock(&lock);
     return handle;
 }
@@ -281,15 +301,28 @@ static bool same_bits(const float *a, const float *b, size_t count) {
     return true;
 }
 
+/* True when two draw states choose the same pipeline and the same sampler. */
+static bool same_modes(const R_DrawState *a, const R_DrawState *b) {
+    if (a->depth_test != b->depth_test || a->depth_write != b->depth_write || a->cull_mode != b->cull_mode)
+        return false;
+    if (a->blend_mode != b->blend_mode || a->alpha_compare != b->alpha_compare)
+        return false;
+    if (a->combiner_mode != b->combiner_mode || a->two_cycle != b->two_cycle)
+        return false;
+    if (a->sampler.wrap_u != b->sampler.wrap_u || a->sampler.wrap_v != b->sampler.wrap_v)
+        return false;
+    return a->sampler.filter == b->sampler.filter && a->tile_shift_s == b->tile_shift_s &&
+           a->tile_shift_t == b->tile_shift_t;
+}
+
 bool R_DrawStateEqual(const R_DrawState *a, const R_DrawState *b) {
-    return a->depth_test == b->depth_test && a->depth_write == b->depth_write && a->cull_mode == b->cull_mode &&
-           a->blend_mode == b->blend_mode && a->alpha_compare == b->alpha_compare &&
-           a->alpha_cutoff == b->alpha_cutoff && a->combiner_mode == b->combiner_mode &&
-           a->glyph_shadow_strength == b->glyph_shadow_strength && a->sampler.wrap_u == b->sampler.wrap_u &&
-           a->sampler.wrap_v == b->sampler.wrap_v && a->sampler.filter == b->sampler.filter &&
-           a->tile_shift_s == b->tile_shift_s && a->tile_shift_t == b->tile_shift_t && a->two_cycle == b->two_cycle &&
-           a->tint_amount == b->tint_amount && same_bits(a->tint_color, b->tint_color, 3) &&
-           same_bits(a->prim_color, b->prim_color, 4) && same_bits(a->env_color, b->env_color, 4) &&
+    if (!same_modes(a, b))
+        return false;
+    if (a->alpha_cutoff != b->alpha_cutoff || a->glyph_shadow_strength != b->glyph_shadow_strength)
+        return false;
+    if (a->tint_amount != b->tint_amount || !same_bits(a->tint_color, b->tint_color, 3))
+        return false;
+    return same_bits(a->prim_color, b->prim_color, 4) && same_bits(a->env_color, b->env_color, 4) &&
            !memcmp(a->combine, b->combine, sizeof(a->combine));
 }
 
@@ -430,38 +463,63 @@ static bool finite_all(const float *values, size_t count) {
     return true;
 }
 
-bool R_ValidateDraw(const R_Draw *draw) {
-    if (!draw || !draw->vertices || !draw->indices || !draw->vertex_count || !draw->index_count ||
-        draw->index_count % 3 || (uint64_t)draw->vertex_count > UINT32_MAX ||
-        (uint64_t)draw->index_count > UINT32_MAX ||
-        (draw->lit && !draw->normals) || !finite_all(draw->model, 16) || !finite_all(draw->view, 16) ||
-        !finite_all(draw->projection, 16) || !R_MaterialFromHandle(draw->material, NULL) ||
-        !isfinite(draw->ref_width) || !isfinite(draw->ref_height) || draw->ref_width < 0.0f ||
-        draw->ref_height < 0.0f || (draw->ref_width > 0.0f) != (draw->ref_height > 0.0f) ||
-        !R_ValidateViewport(&draw->viewport) || !R_ValidateFog(&draw->fog))
+/* The arrays of a draw and how many entries they hold. */
+static bool draw_arrays_ok(const R_Draw *draw) {
+    if (!draw->vertices || !draw->indices)
         return false;
-    if (draw->override_colors &&
-        (!finite_all(draw->prim_color, 4) || !finite_all(draw->env_color, 4) || !finite_all(draw->tint_color, 3) ||
-         !isfinite(draw->tint_amount) || draw->tint_amount < 0.0f || draw->tint_amount > 1.0f))
+    if (!draw->vertex_count || !draw->index_count || draw->index_count % 3)
         return false;
-    if (draw->scissor.enabled && (!draw->scissor.width || !draw->scissor.height))
+    if ((uint64_t)draw->vertex_count > UINT32_MAX || (uint64_t)draw->index_count > UINT32_MAX)
         return false;
-    if (draw->has_frame_box &&
-        (!finite_all(draw->frame_box, 4) || !(draw->frame_box[2] > 0.0f) || !(draw->frame_box[3] > 0.0f)))
+    if ((draw->lit && !draw->normals) || (draw->model_factor_count && !draw->model_factors))
         return false;
-    if (draw->has_scissor_limit &&
-        (!finite_all(draw->scissor_limit, 4) || !(draw->scissor_limit[2] > draw->scissor_limit[0]) ||
-         !(draw->scissor_limit[3] > draw->scissor_limit[1])))
+    return !draw->projection_factor_count || draw->projection_factors;
+}
+
+/* The matrices of a draw and the design surface it is placed on. */
+static bool draw_place_ok(const R_Draw *draw) {
+    if (!finite_all(draw->model, 16) || !finite_all(draw->view, 16) || !finite_all(draw->projection, 16))
         return false;
-    if ((draw->model_factor_count && !draw->model_factors) ||
-        (draw->projection_factor_count && !draw->projection_factors))
+    if (!isfinite(draw->ref_width) || !isfinite(draw->ref_height))
         return false;
-    for (size_t i = 0; i < draw->model_factor_count; ++i)
-        if (!finite_all(draw->model_factors[i].prev, 16) || !finite_all(draw->model_factors[i].curr, 16))
+    if (draw->ref_width < 0.0f || draw->ref_height < 0.0f)
+        return false;
+    return (draw->ref_width > 0.0f) == (draw->ref_height > 0.0f);
+}
+
+/* The colours a draw puts in place of those of its material. */
+static bool draw_colors_ok(const R_Draw *draw) {
+    if (!draw->override_colors)
+        return true;
+    if (!finite_all(draw->prim_color, 4) || !finite_all(draw->env_color, 4) || !finite_all(draw->tint_color, 3))
+        return false;
+    return isfinite(draw->tint_amount) && draw->tint_amount >= 0.0f && draw->tint_amount <= 1.0f;
+}
+
+/* The boxes a draw is cut to. */
+static bool draw_boxes_ok(const R_Draw *draw) {
+    const bool cut = draw->scissor.width && draw->scissor.height;
+    if (draw->scissor.enabled && !cut)
+        return false;
+    const float *box = draw->frame_box;
+    const bool framed = finite_all(box, 4) && box[2] > 0.0f && box[3] > 0.0f;
+    if (draw->has_frame_box && !framed)
+        return false;
+    const float *limit = draw->scissor_limit;
+    const bool limited = finite_all(limit, 4) && limit[2] > limit[0] && limit[3] > limit[1];
+    return limited || !draw->has_scissor_limit;
+}
+
+/* The matrices that interpolation reads. */
+static bool factors_ok(const R_InterpFactor *factors, size_t count) {
+    for (size_t i = 0; i < count; ++i)
+        if (!finite_all(factors[i].prev, 16) || !finite_all(factors[i].curr, 16))
             return false;
-    for (size_t i = 0; i < draw->projection_factor_count; ++i)
-        if (!finite_all(draw->projection_factors[i].prev, 16) || !finite_all(draw->projection_factors[i].curr, 16))
-            return false;
+    return true;
+}
+
+/* The values of the vertices, the normals and the indices of a draw. */
+static bool draw_values_ok(const R_Draw *draw) {
     for (size_t i = 0; i < draw->vertex_count; ++i) {
         const R_Vertex *v = &draw->vertices[i];
         if (!finite_all(v->position, 3) || !finite_all(v->color, 4) || !finite_all(v->uv, 2))
@@ -475,21 +533,45 @@ bool R_ValidateDraw(const R_Draw *draw) {
     return true;
 }
 
+bool R_ValidateDraw(const R_Draw *draw) {
+    if (!draw || !draw_arrays_ok(draw) || !draw_place_ok(draw))
+        return false;
+    if (!R_MaterialFromHandle(draw->material, NULL) || !R_ValidateViewport(&draw->viewport) || !R_ValidateFog(&draw->fog))
+        return false;
+    if (!draw_colors_ok(draw) || !draw_boxes_ok(draw))
+        return false;
+    return factors_ok(draw->model_factors, draw->model_factor_count) &&
+           factors_ok(draw->projection_factors, draw->projection_factor_count) && draw_values_ok(draw);
+}
+
+/* The bytes a draw takes at the start of its block. */
+static constexpr size_t DRAW_HEAD = (sizeof(R_Draw) + 15u) & ~(size_t)15u;
+
+/* One block holds a copied draw: the draw, then vertices, normals, indices and the interpolation factors, each aligned for
+ * its type. */
+typedef struct {
+    size_t vertex_bytes, normal_bytes, index_bytes, model_bytes, projection_bytes;
+    size_t factor_at; /* where the factors begin */
+} CloneLayout;
+
+static CloneLayout clone_layout(const R_Draw *draw) {
+    CloneLayout at = {.vertex_bytes = draw->vertex_count * sizeof(R_Vertex),
+                      .normal_bytes = draw->normals ? draw->vertex_count * 3 * sizeof(float) : 0,
+                      .index_bytes = draw->index_count * sizeof(uint32_t),
+                      .model_bytes = draw->model_factor_count * sizeof(R_InterpFactor),
+                      .projection_bytes = draw->projection_factor_count * sizeof(R_InterpFactor)};
+    at.factor_at = (DRAW_HEAD + at.vertex_bytes + at.normal_bytes + at.index_bytes + 15u) & ~(size_t)15u;
+    return at;
+}
+
 size_t R_DrawCloneBytes(const R_Draw *draw) {
     if (!draw || draw->vertex_count > SIZE_MAX / sizeof(R_Vertex) / 2 ||
         draw->index_count > SIZE_MAX / sizeof(uint32_t) / 2 ||
         draw->model_factor_count > SIZE_MAX / sizeof(R_InterpFactor) / 4 ||
         draw->projection_factor_count > SIZE_MAX / sizeof(R_InterpFactor) / 4)
         return 0;
-    const size_t vertex_bytes = draw->vertex_count * sizeof(R_Vertex);
-    const size_t normal_bytes = draw->normals ? draw->vertex_count * 3 * sizeof(float) : 0;
-    const size_t index_bytes = draw->index_count * sizeof(uint32_t);
-    const size_t model_bytes = draw->model_factor_count * sizeof(R_InterpFactor);
-    const size_t projection_bytes = draw->projection_factor_count * sizeof(R_InterpFactor);
-    /* One block: the draw, then vertices, normals, indices and the interpolation factors, each aligned for its type. */
-    const size_t head = (sizeof(R_Draw) + 15u) & ~(size_t)15u;
-    const size_t factor_at = (head + vertex_bytes + normal_bytes + index_bytes + 15u) & ~(size_t)15u;
-    return (factor_at + model_bytes + projection_bytes + 15u) & ~(size_t)15u;
+    const CloneLayout at = clone_layout(draw);
+    return (at.factor_at + at.model_bytes + at.projection_bytes + 15u) & ~(size_t)15u;
 }
 
 R_Draw *R_DrawClone(const R_Draw *draw) {
@@ -504,34 +586,28 @@ R_Draw *R_DrawClone(const R_Draw *draw) {
 R_Draw *R_DrawCloneInto(void *memory, const R_Draw *draw) {
     if (!memory || !R_ValidateDraw(draw))
         return NULL;
-    const size_t vertex_bytes = draw->vertex_count * sizeof(R_Vertex);
-    const size_t normal_bytes = draw->normals ? draw->vertex_count * 3 * sizeof(float) : 0;
-    const size_t index_bytes = draw->index_count * sizeof(uint32_t);
-    const size_t model_bytes = draw->model_factor_count * sizeof(R_InterpFactor);
-    const size_t projection_bytes = draw->projection_factor_count * sizeof(R_InterpFactor);
-    const size_t head = (sizeof(R_Draw) + 15u) & ~(size_t)15u;
-    const size_t factor_at = (head + vertex_bytes + normal_bytes + index_bytes + 15u) & ~(size_t)15u;
+    const CloneLayout at = clone_layout(draw);
     unsigned char *block = memory;
     R_Draw *copy = (R_Draw *)block;
     *copy = *draw;
-    R_Vertex *vertices = (R_Vertex *)(block + head);
-    float(*normals)[3] = (float(*)[3])(block + head + vertex_bytes);
-    uint32_t *indices = (uint32_t *)(block + head + vertex_bytes + normal_bytes);
-    memcpy(vertices, draw->vertices, vertex_bytes);
+    R_Vertex *vertices = (R_Vertex *)(block + DRAW_HEAD);
+    float(*normals)[3] = (float(*)[3])(block + DRAW_HEAD + at.vertex_bytes);
+    uint32_t *indices = (uint32_t *)(block + DRAW_HEAD + at.vertex_bytes + at.normal_bytes);
+    memcpy(vertices, draw->vertices, at.vertex_bytes);
     if (draw->normals)
-        memcpy(normals, draw->normals, normal_bytes);
-    memcpy(indices, draw->indices, index_bytes);
+        memcpy(normals, draw->normals, at.normal_bytes);
+    memcpy(indices, draw->indices, at.index_bytes);
     copy->vertices = vertices;
     copy->normals = draw->normals ? (const float(*)[3])normals : NULL;
     copy->indices = indices;
-    R_InterpFactor *model = (R_InterpFactor *)(block + factor_at);
-    R_InterpFactor *projection = (R_InterpFactor *)(block + factor_at + model_bytes);
-    if (model_bytes)
-        memcpy(model, draw->model_factors, model_bytes);
-    if (projection_bytes)
-        memcpy(projection, draw->projection_factors, projection_bytes);
-    copy->model_factors = model_bytes ? model : NULL;
-    copy->projection_factors = projection_bytes ? projection : NULL;
+    R_InterpFactor *model = (R_InterpFactor *)(block + at.factor_at);
+    R_InterpFactor *projection = (R_InterpFactor *)(block + at.factor_at + at.model_bytes);
+    if (at.model_bytes)
+        memcpy(model, draw->model_factors, at.model_bytes);
+    if (at.projection_bytes)
+        memcpy(projection, draw->projection_factors, at.projection_bytes);
+    copy->model_factors = at.model_bytes ? model : NULL;
+    copy->projection_factors = at.projection_bytes ? projection : NULL;
     return copy;
 }
 
@@ -549,8 +625,7 @@ R_Draw *R_DrawDepthClear(void) {
 size_t R_DrawQuadsBytes(size_t count) {
     if (!count || count > SIZE_MAX / 4 / sizeof(R_Vertex) / 2 || count > UINT32_MAX / 6)
         return 0;
-    const size_t head = (sizeof(R_Draw) + 15u) & ~(size_t)15u;
-    return (head + count * 4 * sizeof(R_Vertex) + count * 6 * sizeof(uint32_t) + 15u) & ~(size_t)15u;
+    return (DRAW_HEAD + count * 4 * sizeof(R_Vertex) + count * 6 * sizeof(uint32_t) + 15u) & ~(size_t)15u;
 }
 
 R_Draw *R_DrawFromQuads(const R_DrawQuad *quads, size_t count, R_MaterialHandle material,
@@ -563,58 +638,67 @@ R_Draw *R_DrawFromQuads(const R_DrawQuad *quads, size_t count, R_MaterialHandle 
     return draw;
 }
 
+/* The design surface quads are placed on and the texture they show, or NULL. */
+typedef struct {
+    float width, height;
+    const R_Texture *texture;
+} QuadSurface;
+
+/* Writes the four corners of a quad, from its top left one clockwise. */
+static void quad_corners(const R_DrawQuad *q, const QuadSurface *on, R_Vertex out[4]) {
+    const float x0 = 2.0f * q->x / on->width - 1.0f;
+    const float x1 = 2.0f * (q->x + q->width) / on->width - 1.0f;
+    const float y0 = 1.0f - 2.0f * q->y / on->height;
+    const float y1 = 1.0f - 2.0f * (q->y + q->height) / on->height;
+    float u0 = 0.0f, u1 = 1.0f, v0 = 0.0f, v1 = 1.0f;
+    if (on->texture) {
+        const float tw = (float)on->texture->width, th = (float)on->texture->height;
+        u0 = q->src_x / tw;
+        u1 = (q->src_x + q->src_width) / tw;
+        v0 = q->src_y / th;
+        v1 = (q->src_y + q->src_height) / th;
+    }
+    const float px[4][2] = {{x0, y0}, {x1, y0}, {x1, y1}, {x0, y1}};
+    const float uv[4][2] = {{u0, v0}, {u1, v0}, {u1, v1}, {u0, v1}};
+    for (size_t k = 0; k < 4; ++k) {
+        out[k] = (R_Vertex){.position = {px[k][0], px[k][1], 0.0f}, .uv = {uv[k][0], uv[k][1]}};
+        memcpy(out[k].color, q->color, sizeof(out[k].color));
+    }
+}
+
 R_Draw *R_DrawFromQuadsInto(void *memory, const R_DrawQuad *quads, size_t count, R_MaterialHandle material,
                                         float ref_width, float ref_height, const R_Scissor *scissor) {
     R_MaterialSpec def;
-    if (!memory || !quads || !R_DrawQuadsBytes(count) || !isfinite(ref_width) || !isfinite(ref_height) ||
-        ref_width <= 0.0f || ref_height <= 0.0f || !R_MaterialFromHandle(material, &def))
+    if (!memory || !quads || !R_DrawQuadsBytes(count))
         return NULL;
-    const R_Texture *texture =
-        def.texture == R_TEXTURE_NONE ? NULL : R_TextureFromHandle(def.texture);
-    const float tw = texture ? (float)texture->width : 1.0f;
-    const float th = texture ? (float)texture->height : 1.0f;
+    if (!isfinite(ref_width) || !isfinite(ref_height))
+        return NULL;
+    if (ref_width <= 0.0f || ref_height <= 0.0f || !R_MaterialFromHandle(material, &def))
+        return NULL;
+    const QuadSurface on = {.width = ref_width, .height = ref_height,
+                            .texture = def.texture == R_TEXTURE_NONE ? NULL : R_TextureFromHandle(def.texture)};
     /* One block, laid out as R_DrawClone lays a draw out: the draw, then its vertices and indices. */
-    const size_t head = (sizeof(R_Draw) + 15u) & ~(size_t)15u;
-    R_Draw *result = NULL;
-    R_Vertex *vertices = (R_Vertex *)((unsigned char *)memory + head);
-    uint32_t *indices = (uint32_t *)((unsigned char *)memory + head + count * 4 * sizeof(R_Vertex));
-    {
-        for (size_t i = 0; i < count; ++i) {
-            const R_DrawQuad *q = &quads[i];
-            const float x0 = 2.0f * q->x / ref_width - 1.0f;
-            const float x1 = 2.0f * (q->x + q->width) / ref_width - 1.0f;
-            const float y0 = 1.0f - 2.0f * q->y / ref_height;
-            const float y1 = 1.0f - 2.0f * (q->y + q->height) / ref_height;
-            const float u0 = texture ? q->src_x / tw : 0.0f;
-            const float u1 = texture ? (q->src_x + q->src_width) / tw : 1.0f;
-            const float v0 = texture ? q->src_y / th : 0.0f;
-            const float v1 = texture ? (q->src_y + q->src_height) / th : 1.0f;
-            const float px[4][2] = {{x0, y0}, {x1, y0}, {x1, y1}, {x0, y1}};
-            const float uv[4][2] = {{u0, v0}, {u1, v0}, {u1, v1}, {u0, v1}};
-            for (size_t k = 0; k < 4; ++k) {
-                R_Vertex *out = &vertices[i * 4 + k];
-                *out = (R_Vertex){.position = {px[k][0], px[k][1], 0.0f}, .uv = {uv[k][0], uv[k][1]}};
-                memcpy(out->color, q->color, sizeof(out->color));
-            }
-            const uint32_t base = (uint32_t)(i * 4);
-            const uint32_t order[6] = {base, base + 1, base + 2, base, base + 2, base + 3};
-            memcpy(&indices[i * 6], order, sizeof(order));
-        }
-        R_Draw draw;
-        R_DrawInit(&draw);
-        draw.vertices = vertices;
-        draw.vertex_count = count * 4;
-        draw.indices = indices;
-        draw.index_count = count * 6;
-        draw.material = material;
-        draw.ref_width = ref_width;
-        draw.ref_height = ref_height;
-        if (scissor)
-            draw.scissor = *scissor;
-        *(R_Draw *)memory = draw;
-        result = R_ValidateDraw(&draw) ? (R_Draw *)memory : NULL;
+    R_Vertex *vertices = (R_Vertex *)((unsigned char *)memory + DRAW_HEAD);
+    uint32_t *indices = (uint32_t *)((unsigned char *)memory + DRAW_HEAD + count * 4 * sizeof(R_Vertex));
+    for (size_t i = 0; i < count; ++i) {
+        quad_corners(&quads[i], &on, &vertices[i * 4]);
+        const uint32_t base = (uint32_t)(i * 4);
+        const uint32_t order[6] = {base, base + 1, base + 2, base, base + 2, base + 3};
+        memcpy(&indices[i * 6], order, sizeof(order));
     }
-    return result;
+    R_Draw draw;
+    R_DrawInit(&draw);
+    draw.vertices = vertices;
+    draw.vertex_count = count * 4;
+    draw.indices = indices;
+    draw.index_count = count * 6;
+    draw.material = material;
+    draw.ref_width = ref_width;
+    draw.ref_height = ref_height;
+    if (scissor)
+        draw.scissor = *scissor;
+    *(R_Draw *)memory = draw;
+    return R_ValidateDraw(&draw) ? (R_Draw *)memory : NULL;
 }
 
 /* Native draws as renderer passes. Each draw is submitted as one pass with its own matrices, viewport, scissor and fog,
@@ -645,64 +729,76 @@ void R_BuildSetLights(R_Build *build, const R_LightSet *lights) {
     build->lights = lights;
 }
 
+/* Makes room for one more normal block. False when memory ran out. */
+static bool normal_blocks_grow(R_Build *build) {
+    const size_t grown = build->normal_block_capacity ? build->normal_block_capacity * 2 : 16;
+    float (**blocks)[3] = (float (**)[3])realloc((void *)build->normal_blocks, grown * sizeof(*blocks));
+    if (!blocks)
+        return false;
+    build->normal_blocks = blocks;
+    size_t *verts = realloc(build->normal_block_verts, grown * sizeof(*verts));
+    if (!verts)
+        return false;
+    build->normal_block_verts = verts;
+    build->normal_block_capacity = grown;
+    return true;
+}
+
+/* The next free normal block, with room for so many vertices, or NULL when memory ran out. It is not taken yet. */
+static float (*normal_block(R_Build *build, size_t vertex_count))[3] {
+    if (build->normal_block_count == build->normal_block_made) {
+        if (build->normal_block_made == build->normal_block_capacity && !normal_blocks_grow(build))
+            return NULL;
+        build->normal_blocks[build->normal_block_made] = NULL;
+        build->normal_block_verts[build->normal_block_made++] = 0;
+    }
+    const size_t slot = build->normal_block_count;
+    if (build->normal_block_verts[slot] < vertex_count) {
+        float (*bigger)[3] = realloc(build->normal_blocks[slot], vertex_count * sizeof(float[3]));
+        if (!bigger)
+            return NULL;
+        build->normal_blocks[slot] = bigger;
+        build->normal_block_verts[slot] = vertex_count;
+    }
+    return build->normal_blocks[slot];
+}
+
 /* Area weighted vertex normals of a triangle list, unit length, in the draw's model space. A vertex no triangle reaches,
  * or a degenerate one, takes +Z. Triangles with an index outside the vertices add nothing. Linear in the triangle count. */
 static float (*world_normals(R_Build *build, const R_Draw *draw))[3] {
     if (!draw->vertex_count || draw->vertex_count > SIZE_MAX / sizeof(float[3]))
         return NULL;
-    if (build->normal_block_count == build->normal_block_made) {
-        if (build->normal_block_made == build->normal_block_capacity) {
-            const size_t grown = build->normal_block_capacity ? build->normal_block_capacity * 2 : 16;
-            float (**blocks)[3] = (float (**)[3])realloc((void *)build->normal_blocks, grown * sizeof(*blocks));
-            if (!blocks)
-                return NULL;
-            build->normal_blocks = blocks;
-            size_t *verts = realloc(build->normal_block_verts, grown * sizeof(*verts));
-            if (!verts)
-                return NULL;
-            build->normal_block_verts = verts;
-            build->normal_block_capacity = grown;
-        }
-        build->normal_blocks[build->normal_block_made] = NULL;
-        build->normal_block_verts[build->normal_block_made++] = 0;
-    }
-    const size_t slot = build->normal_block_count;
-    if (build->normal_block_verts[slot] < draw->vertex_count) {
-        float (*bigger)[3] = realloc(build->normal_blocks[slot], draw->vertex_count * sizeof(float[3]));
-        if (!bigger)
-            return NULL;
-        build->normal_blocks[slot] = bigger;
-        build->normal_block_verts[slot] = draw->vertex_count;
-    }
-    float (*normals)[3] = build->normal_blocks[slot];
+    float (*normals)[3] = normal_block(build, draw->vertex_count);
+    if (!normals)
+        return NULL;
     memset(normals, 0, draw->vertex_count * sizeof(float[3]));
     for (size_t t = 0; t + 2 < draw->index_count; t += 3) {
-        const uint32_t ia = draw->indices[t], ib = draw->indices[t + 1], ic = draw->indices[t + 2];
-        if (ia >= draw->vertex_count || ib >= draw->vertex_count || ic >= draw->vertex_count)
+        const uint32_t *corner = &draw->indices[t];
+        if (corner[0] >= draw->vertex_count || corner[1] >= draw->vertex_count || corner[2] >= draw->vertex_count)
             continue;
-        const float *a = draw->vertices[ia].position, *b = draw->vertices[ib].position, *c = draw->vertices[ic].position;
-        const float u[3] = {b[0] - a[0], b[1] - a[1], b[2] - a[2]}, v[3] = {c[0] - a[0], c[1] - a[1], c[2] - a[2]};
-        const float n[3] = {u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]};
+        float n[3];
+        R_FaceCross(draw->vertices[corner[0]].position, draw->vertices[corner[1]].position,
+                    draw->vertices[corner[2]].position, n);
         if (!finite_all(n, 3))
             continue;
-        const uint32_t corner[3] = {ia, ib, ic};
         for (int k = 0; k < 3; ++k)
             for (int axis = 0; axis < 3; ++axis)
-                normals[corner[k]][axis] += n[axis]; /* the cross product's length is twice the area */
+                normals[corner[k]][axis] += n[axis];
     }
-    for (size_t i = 0; i < draw->vertex_count; ++i) {
-        const float len = sqrtf(normals[i][0] * normals[i][0] + normals[i][1] * normals[i][1] + normals[i][2] * normals[i][2]);
-        if (len > 1e-12f && isfinite(len)) {
-            for (int axis = 0; axis < 3; ++axis)
-                normals[i][axis] /= len;
-        } else {
-            normals[i][0] = 0.0f;
-            normals[i][1] = 0.0f;
-            normals[i][2] = 1.0f;
-        }
-    }
+    R_NormalsFinish(normals, draw->vertex_count);
     ++build->normal_block_count;
     return normals;
+}
+
+/* How many textures a new table has at the places of the last one, up to the first texture that is new. */
+static size_t table_kept(const R_Build *build, const R_Texture *table, size_t count) {
+    size_t both = build->table_ready ? build->table_count : 0;
+    if (both > count)
+        both = count;
+    size_t kept = 0;
+    while (kept < both && table[kept].serial == build->table[kept].serial)
+        ++kept;
+    return kept;
 }
 
 /* Brings the texture table up to the registry. Sets table_changed when it was rebuilt. */
@@ -722,13 +818,7 @@ static bool build_table(R_Build *build) {
         return true;
     if (count && !table)
         return false;
-    /* What the last table has at the same place stays there, up to the first texture that is new. */
-    size_t both = build->table_ready ? build->table_count : 0;
-    if (both > count)
-        both = count;
-    build->first_new = 0;
-    while (build->first_new < both && table[build->first_new].serial == build->table[build->first_new].serial)
-        ++build->first_new;
+    build->first_new = table_kept(build, table, count);
     free(build->table);
     build->table = table;
     build->table_count = count;
@@ -834,26 +924,293 @@ static double scissor_pixel(double value) {
     return value > (double)INT32_MAX ? (double)INT32_MAX : value;
 }
 
+/* The surface a list is built for. */
+typedef struct {
+    uint32_t width, height;
+    uint32_t texture_filter;
+    float fix[16]; /* clip_fix */
+} BuildTarget;
+
+/* The part of the surface a draw's design space fills, in pixels. It is in double, so scaled scissor edges never drift past
+ * an exact target boundary by float32 rounding error. */
+typedef struct {
+    double x, y, w, h;
+    bool framed; /* the draw is a menu preview in the centred frame of its design aspect */
+} DrawFrame;
+
+/* One axis of a draw's design space: its extent, 0 for a space in surface pixels, and where it lies on the surface. */
+typedef struct {
+    float ref;
+    double at, size;
+} DrawAxis;
+
+static bool target_ok(uint32_t width, uint32_t height, uint32_t texture_filter) {
+    if (!width || !height || texture_filter > R_TEXFILTER_POINT)
+        return false;
+    return width <= INT32_MAX && height <= INT32_MAX;
+}
+
+/* False for a draw the backend cannot yet make faithfully. It refuses the whole list, before the list is touched. */
+static bool draw_buildable(const R_Build *build, const R_Draw *draw) {
+    if (!draw)
+        return false;
+    if (draw->depth_clear)
+        return true; /* a marker holds no mesh */
+    if (!R_ValidateDraw(draw) || draw->use_guest_matrices)
+        return false;
+    R_MaterialSpec def;
+    return (!draw->lit || build->lights) && R_MaterialFromHandle(draw->material, &def);
+}
+
+/* A menu preview lives in the centred frame of the design aspect: the largest such rectangle that fits the target, in any
+ * shape of target, with no cap. Any other draw has the whole target. */
+static DrawFrame draw_frame(const R_Draw *draw, const BuildTarget *target) {
+    DrawFrame frame = {.w = (double)target->width, .h = (double)target->height,
+                       .framed = draw->fit_frame && draw->ref_width > 0.0f && draw->ref_height > 0.0f};
+    if (!frame.framed)
+        return frame;
+    if (draw->has_frame_box) {
+        frame.x = draw->frame_box[0];
+        frame.y = draw->frame_box[1];
+        frame.w = draw->frame_box[2];
+        frame.h = draw->frame_box[3];
+        return frame;
+    }
+    const double design = (double)draw->ref_width / draw->ref_height;
+    if ((double)target->width / target->height > design)
+        frame.w = (double)target->height * design;
+    else
+        frame.h = (double)target->width / design;
+    frame.x = ((double)target->width - frame.w) * 0.5;
+    frame.y = ((double)target->height - frame.h) * 0.5;
+    return frame;
+}
+
+/* The cartridge's own viewport and scissor stop a guest pixel short of the screen on each side. A world draw
+ * (perspective, in the guest's quarter pixel design space) is opened to the screen edge it comes within a guest
+ * pixel of, so the clear colour never shows as a one pixel line down a side or along the top or bottom. */
+static void open_world(const R_Draw *draw, const DrawFrame *frame, R_Viewport *view, R_Scissor *clip) {
+    const bool designed = draw->ref_width > 0.0f && draw->ref_height > 0.0f;
+    if (frame->framed || !designed || !R_IsPerspective(draw->projection))
+        return;
+    if (view->enabled) {
+        open_edges(&view->x, &view->width, draw->ref_width);
+        open_edges(&view->y, &view->height, draw->ref_height);
+    }
+    if (clip->enabled) {
+        open_edges_i(&clip->x, &clip->width, draw->ref_width);
+        open_edges_i(&clip->y, &clip->height, draw->ref_height);
+    }
+}
+
+/* Viewport and scissor are in a design space of ref_width by ref_height, or in surface pixels when it is 0. */
+static R_Viewport surface_viewport(const R_Draw *draw, const DrawFrame *frame, const R_Viewport *view) {
+    const float fx = (float)frame->x, fy = (float)frame->y;
+    if (!view->enabled)
+        return (R_Viewport){.x = fx, .y = fy, .width = (float)frame->w, .height = (float)frame->h, .min_depth = 0.0f,
+                            .max_depth = 1.0f, .enabled = frame->framed};
+    const float sx = draw->ref_width > 0.0f ? (float)(frame->w / (double)draw->ref_width) : 1.0f;
+    const float sy = draw->ref_height > 0.0f ? (float)(frame->h / (double)draw->ref_height) : 1.0f;
+    R_Viewport out = *view;
+    out.x = out.x * sx + fx;
+    out.y = out.y * sy + fy;
+    out.width *= sx;
+    out.height *= sy;
+    return out;
+}
+
+/* A perspective draw is corrected to the pixel aspect of the viewport it really fills, so a world pixel is square on any
+ * surface and in any split screen panel. Orthographic draws are left to their own placement. */
+static void surface_projection(const R_Draw *draw, const R_Viewport *filled, const float fix[16], float out[16]) {
+    float view_model[16], placed[16], aspect[16];
+    R_MatrixMultiply(view_model, draw->view, draw->model);
+    R_MatrixMultiply(placed, draw->projection, view_model);
+    const double width = filled->width, height = filled->height;
+    const float vp_aspect = height > 0.0 ? (float)(width / height) : 0.0f;
+    const float ref_aspect = R_ReferenceAspect(draw);
+    const bool corrected = draw->weapon ? R_WeaponAnchor(aspect, draw->projection, ref_aspect, vp_aspect)
+                                        : R_AspectCorrection(aspect, draw->projection, ref_aspect, vp_aspect);
+    if (!corrected) {
+        R_MatrixMultiply(out, fix, placed);
+        return;
+    }
+    float square[16];
+    R_MatrixMultiply(square, aspect, placed);
+    R_MatrixMultiply(out, fix, square);
+}
+
+/* Portrait reflow or shifted rail frame boxes can place the virtual full-screen viewport partially past x < 0 or
+ * y < 0. Fold that virtual viewport into NDC over the valid surface viewport [0, 0, target_w, target_h] so
+ * R_ValidateViewport and Vulkan/GLES3 always receive non-negative viewports while scissor clips to the bay. */
+static void fold_viewport(R_Pass *pass, const BuildTarget *target) {
+    R_Viewport *view = &pass->viewport;
+    const bool outside = view->x < 0.0f || view->y < 0.0f;
+    if (!view->enabled || !outside)
+        return;
+    const float tw = (float)target->width, th = (float)target->height;
+    float remap[16] = {0};
+    remap[0] = view->width / tw;
+    remap[5] = view->height / th;
+    remap[10] = 1.0f;
+    remap[12] = (2.0f * view->x + view->width) / tw - 1.0f;
+    remap[13] = 1.0f - (2.0f * view->y + view->height) / th;
+    remap[15] = 1.0f;
+    float remapped[16];
+    R_MatrixMultiply(remapped, remap, pass->projection.matrix);
+    memcpy(pass->projection.matrix, remapped, sizeof(remapped));
+    view->x = 0.0f;
+    view->y = 0.0f;
+    view->width = tw;
+    view->height = th;
+}
+
+static double axis_pixel(const DrawAxis *axis, double value) {
+    return axis->ref > 0.0f ? value * axis->size / (double)axis->ref + axis->at : value + axis->at;
+}
+
+static double scissor_edge(double value, bool up) { return scissor_pixel(up ? ceil(value) : floor(value)); }
+
+static double higher(double a, double b) { return a > b ? a : b; }
+static double lower(double a, double b) { return a < b ? a : b; }
+
+/* Cuts a pass to the scissor of its draw. False when the scissor lies outside the surface, so the draw shows nothing.
+ *
+ * In double, and cut to the surface's pixel range: a scissor scaled to a very large target must not
+ * overflow the signed pixel type, and one outside the surface is clipped by it anyway. A menu preview's box
+ * rounds inward: its bay's own art covers the box exactly, so a pixel taken outward shows as a hairline box
+ * around the picture. Every other draw rounds outward so no pixel of it is lost. A scissor limit cuts the
+ * scissor first and always rounds inward, so the draw stays strictly inside it. */
+static bool surface_scissor(const R_Draw *draw, const DrawFrame *frame, const R_Scissor *clip, R_Scissor *out) {
+    if (!clip->enabled && !draw->has_scissor_limit)
+        return true;
+    double lo_x = frame->x, lo_y = frame->y;
+    double hi_x = frame->x + frame->w, hi_y = frame->y + frame->h;
+    if (clip->enabled) {
+        const DrawAxis across = {draw->ref_width, frame->x, frame->w}, down = {draw->ref_height, frame->y, frame->h};
+        lo_x = axis_pixel(&across, (double)clip->x);
+        lo_y = axis_pixel(&down, (double)clip->y);
+        hi_x = axis_pixel(&across, (double)clip->x + clip->width);
+        hi_y = axis_pixel(&down, (double)clip->y + clip->height);
+    }
+    if (draw->has_scissor_limit) {
+        lo_x = higher(lo_x, (double)draw->scissor_limit[0]);
+        lo_y = higher(lo_y, (double)draw->scissor_limit[1]);
+        hi_x = lower(hi_x, (double)draw->scissor_limit[2]);
+        hi_y = lower(hi_y, (double)draw->scissor_limit[3]);
+    }
+    const bool inward = frame->framed || draw->has_scissor_limit;
+    const double x0 = scissor_edge(lo_x, inward), y0 = scissor_edge(lo_y, inward);
+    const double x1 = scissor_edge(hi_x, !inward), y1 = scissor_edge(hi_y, !inward);
+    if (!(x1 > x0 && y1 > y0))
+        return false;
+    *out = (R_Scissor){.x = (int32_t)x0, .y = (int32_t)y0, .width = (uint32_t)(x1 - x0), .height = (uint32_t)(y1 - y0),
+                       .enabled = true};
+    return true;
+}
+
+/* Places a pass on the surface. False when its draw shows nothing there. */
+static bool pass_place(R_Pass *pass, const R_Draw *draw, const BuildTarget *target) {
+    const DrawFrame frame = draw_frame(draw, target);
+    R_Viewport view = draw->viewport;
+    R_Scissor clip = draw->scissor;
+    open_world(draw, &frame, &view, &clip);
+    const R_Viewport filled = surface_viewport(draw, &frame, &view);
+    if (filled.enabled)
+        pass->viewport = filled;
+    surface_projection(draw, &filled, target->fix, pass->projection.matrix);
+    fold_viewport(pass, target);
+    return surface_scissor(draw, &frame, &clip, &pass->scissor);
+}
+
+/* Gives a pass the lights of the frame when its draw takes them. */
+static void pass_light(R_Pass *pass, R_Build *build, const R_Draw *draw) {
+    const float (*normals)[3] = draw->normals;
+    bool lit = draw->lit;
+    if (!lit && draw->world_lit && build->lights && build->lights->light_count > 0) {
+        /* A vertex coloured world draw has no normals: derive them from its triangles so the frame's lights reach it.
+         * When memory runs out the draw stays as its baked colours. */
+        normals = world_normals(build, draw);
+        lit = normals != NULL;
+    }
+    if (!lit)
+        return;
+    /* The lights are in the space the model matrix writes, so the pass keeps it beside the folded one. */
+    pass->lit = true;
+    pass->weapon_pass = draw->lit && draw->weapon_pass;
+    pass->body = draw->lit && draw->body;
+    memcpy(pass->model, draw->model, sizeof(pass->model));
+    pass->lights = build->lights;
+    pass->mesh.normals = normals;
+}
+
+/* Fills a pass with the mesh of the draw at place i, its material and its state. */
+static void pass_fill(R_Pass *pass, R_Build *build, size_t i, const R_Draw *draw, const R_MaterialSpec *def) {
+    pass->fog = R_FogResolve(&draw->fog);
+    pass->ui = true;
+    build->materials[i] = (R_Material){.texture_index = def->texture,
+                                       .wrap_u = def->state.sampler.wrap_u,
+                                       .wrap_v = def->state.sampler.wrap_v,
+                                       .filter = def->state.sampler.filter,
+                                       .alpha_mode = R_ALPHA_OPAQUE,
+                                       .alpha_cutoff = def->state.alpha_cutoff};
+    R_DrawState *state = &build->states[i];
+    *state = def->state;
+    if (draw->override_colors) {
+        memcpy(state->prim_color, draw->prim_color, sizeof(draw->prim_color));
+        memcpy(state->env_color, draw->env_color, sizeof(draw->env_color));
+        memcpy(state->tint_color, draw->tint_color, sizeof(draw->tint_color));
+        state->tint_amount = draw->tint_amount;
+    }
+    build->batches[i] = (R_Batch){.first_index = 0, .index_count = (uint32_t)draw->index_count,
+                                  .material_index = 0, .draw_state_index = 0};
+    pass->mesh = (R_Mesh){.vertices = draw->vertices,
+                          .vertex_count = draw->vertex_count,
+                          .indices = draw->indices,
+                          .index_count = draw->index_count,
+                          .textures = build->table,
+                          .texture_count = build->table_count,
+                          .materials = &build->materials[i],
+                          .material_count = 1,
+                          .batches = &build->batches[i],
+                          .batch_count = 1};
+    pass->has_mesh = true;
+    pass->draw_states = state;
+    pass->draw_state_count = 1;
+    pass_light(pass, build, draw);
+}
+
+/* What a pass clears: the whole target for the first one of a list with a clear colour, else the depth after a marker. */
+static void pass_clear(R_Pass *pass, bool first, const float clear[4], bool depth) {
+    if (clear && first) {
+        pass->clear_flags = R_CLEAR_ALL;
+        memcpy(pass->clear_color, clear, sizeof(pass->clear_color));
+    } else if (depth && !first) {
+        pass->clear_flags = R_CLEAR_DEPTH; /* the colour stays: the pass loads what the earlier passes drew */
+    }
+}
+
+/* Finds the material of a draw. False when the texture table does not hold its texture. */
+static bool draw_material(const R_Build *build, const R_Draw *draw, R_MaterialSpec *def) {
+    if (!R_MaterialFromHandle(draw->material, def))
+        return false;
+    return def->texture == R_TEXTURE_NONE || def->texture < build->table_count;
+}
+
 bool R_BuildPasses(R_CommandList *list, R_Build *build, const R_Draw *const *draws, size_t count,
                          uint32_t target_width, uint32_t target_height, const float clear[4],
                          uint32_t texture_filter) {
-    if (!list || !build || (count && !draws) || !target_width || !target_height || target_width > INT32_MAX ||
-        target_height > INT32_MAX || texture_filter > R_TEXFILTER_POINT)
+    if (!list || !build || !target_ok(target_width, target_height, texture_filter))
+        return false;
+    if (count && !draws)
         return false;
     build->table_changed = false;
-    /* A draw the backend cannot yet make faithfully refuses the whole list, before the list is touched. */
-    for (size_t i = 0; i < count; ++i) {
-        R_MaterialSpec def;
-        if (draws[i] && draws[i]->depth_clear)
-            continue; /* a marker holds no mesh */
-        if (!draws[i] || !R_ValidateDraw(draws[i]) || draws[i]->use_guest_matrices || (draws[i]->lit && !build->lights) ||
-            !R_MaterialFromHandle(draws[i]->material, &def))
+    for (size_t i = 0; i < count; ++i)
+        if (!draw_buildable(build, draws[i]))
             return false;
-    }
     if (!build_table(build) || !build_grow(build, count))
         return false;
-    float fix[16];
-    clip_fix(fix);
+    BuildTarget target = {.width = target_width, .height = target_height, .texture_filter = texture_filter};
+    clip_fix(target.fix);
     const R_ListMark mark = R_ListMarkGet(list);
     bool clear_depth_next = false;
     for (size_t i = 0; i < count; ++i) {
@@ -866,192 +1223,15 @@ bool R_BuildPasses(R_CommandList *list, R_Build *build, const R_Draw *const *dra
             continue;
         }
         R_MaterialSpec def;
-        if (!R_MaterialFromHandle(draw->material, &def) ||
-            (def.texture != R_TEXTURE_NONE && def.texture >= build->table_count))
+        if (!draw_material(build, draw, &def))
             goto fail;
         R_Pass pass;
         R_PassInit(&pass);
-        if (clear && list->pass_count == 0) {
-            pass.clear_flags = R_CLEAR_ALL;
-            memcpy(pass.clear_color, clear, sizeof(pass.clear_color));
-        } else if (clear_depth_next && list->pass_count != 0) {
-            pass.clear_flags = R_CLEAR_DEPTH; /* the colour stays: the pass loads what the earlier passes drew */
-        }
-        float view_model[16], proj_view_model[16];
-        R_MatrixMultiply(view_model, draw->view, draw->model);
-        R_MatrixMultiply(proj_view_model, draw->projection, view_model);
-        /* Viewport and scissor are in a design space of ref_width by ref_height, or in surface pixels when it is 0. */
-        /* A menu preview lives in the centred frame of the design aspect: the largest such rectangle that fits the target,
-         * in any shape of target, with no cap. dfx and dfy are the frame's top left, dfw and dfh its size in double so
-         * scaled scissor edges never drift past an exact target boundary by float32 rounding error. */
-        double dfx = 0.0, dfy = 0.0, dfw = (double)target_width, dfh = (double)target_height;
-        const bool framed = draw->fit_frame && draw->ref_width > 0.0f && draw->ref_height > 0.0f;
-        if (framed) {
-            if (draw->has_frame_box) {
-                dfx = draw->frame_box[0];
-                dfy = draw->frame_box[1];
-                dfw = draw->frame_box[2];
-                dfh = draw->frame_box[3];
-            } else {
-                const double design = (double)draw->ref_width / draw->ref_height;
-                if ((double)target_width / target_height > design)
-                    dfw = (double)target_height * design;
-                else
-                    dfh = (double)target_width / design;
-                dfx = ((double)target_width - dfw) * 0.5;
-                dfy = ((double)target_height - dfh) * 0.5;
-            }
-        }
-        const float fx = (float)dfx, fy = (float)dfy, fw = (float)dfw, fh = (float)dfh;
-        const float sx = draw->ref_width > 0.0f ? (float)(dfw / (double)draw->ref_width) : 1.0f;
-        const float sy = draw->ref_height > 0.0f ? (float)(dfh / (double)draw->ref_height) : 1.0f;
-        /* The cartridge's own viewport and scissor stop a guest pixel short of the screen on each side. A world draw
-         * (perspective, in the guest's quarter pixel design space) is opened to the screen edge it comes within a guest
-         * pixel of, so the clear colour never shows as a one pixel line down a side or along the top or bottom. */
-        R_Viewport view = draw->viewport;
-        R_Scissor clip = draw->scissor;
-        if (!framed && draw->ref_width > 0.0f && draw->ref_height > 0.0f && R_IsPerspective(draw->projection)) {
-            if (view.enabled) {
-                open_edges(&view.x, &view.width, draw->ref_width);
-                open_edges(&view.y, &view.height, draw->ref_height);
-            }
-            if (clip.enabled) {
-                open_edges_i(&clip.x, &clip.width, draw->ref_width);
-                open_edges_i(&clip.y, &clip.height, draw->ref_height);
-            }
-        }
-        double vp_w = fw, vp_h = fh;
-        if (view.enabled) {
-            pass.viewport = view;
-            pass.viewport.x = pass.viewport.x * sx + fx;
-            pass.viewport.y = pass.viewport.y * sy + fy;
-            pass.viewport.width *= sx;
-            pass.viewport.height *= sy;
-            vp_w = pass.viewport.width;
-            vp_h = pass.viewport.height;
-        } else if (framed) {
-            pass.viewport = (R_Viewport){.x = fx, .y = fy, .width = fw, .height = fh, .min_depth = 0.0f, .max_depth = 1.0f,
-                                         .enabled = true};
-        }
-        /* A perspective draw is corrected to the pixel aspect of the viewport it really fills, so a world pixel is square
-         * on any surface and in any split screen panel. Orthographic draws are left to their own placement. */
-        float aspect[16], corrected[16], clip_model[16];
-        const float vp_aspect = vp_h > 0.0 ? (float)(vp_w / vp_h) : 0.0f;
-        const float ref_aspect = R_ReferenceAspect(draw);
-        const bool corrected_ok = draw->weapon ? R_WeaponAnchor(aspect, draw->projection, ref_aspect, vp_aspect)
-                                               : R_AspectCorrection(aspect, draw->projection, ref_aspect, vp_aspect);
-        if (corrected_ok) {
-            R_MatrixMultiply(corrected, aspect, proj_view_model);
-            R_MatrixMultiply(clip_model, fix, corrected);
-            memcpy(pass.projection.matrix, clip_model, sizeof(clip_model));
-        } else {
-            R_MatrixMultiply(pass.projection.matrix, fix, proj_view_model);
-        }
-        /* Portrait reflow or shifted rail frame boxes can place the virtual full-screen viewport partially past x < 0 or
-         * y < 0. Fold that virtual viewport into NDC over the valid surface viewport [0, 0, target_w, target_h] so
-         * R_ValidateViewport and Vulkan/GLES3 always receive non-negative viewports while scissor clips to the bay. */
-        if (pass.viewport.enabled && (pass.viewport.x < 0.0f || pass.viewport.y < 0.0f)) {
-            const float tw = (float)target_width, th = (float)target_height;
-            float remap[16] = {0};
-            remap[0] = pass.viewport.width / tw;
-            remap[5] = pass.viewport.height / th;
-            remap[10] = 1.0f;
-            remap[12] = (2.0f * pass.viewport.x + pass.viewport.width) / tw - 1.0f;
-            remap[13] = 1.0f - (2.0f * pass.viewport.y + pass.viewport.height) / th;
-            remap[15] = 1.0f;
-            float remapped[16];
-            R_MatrixMultiply(remapped, remap, pass.projection.matrix);
-            memcpy(pass.projection.matrix, remapped, sizeof(remapped));
-            pass.viewport.x = 0.0f;
-            pass.viewport.y = 0.0f;
-            pass.viewport.width = tw;
-            pass.viewport.height = th;
-        }
-        if (clip.enabled || draw->has_scissor_limit) {
-            /* In double, and cut to the surface's pixel range: a scissor scaled to a very large target must not
-             * overflow the signed pixel type, and one outside the surface is clipped by it anyway. A menu preview's box
-             * rounds inward: its bay's own art covers the box exactly, so a pixel taken outward shows as a hairline box
-             * around the picture. Every other draw rounds outward so no pixel of it is lost. A scissor limit cuts the
-             * scissor first and always rounds inward, so the draw stays strictly inside it. */
-            double lo_x = dfx, lo_y = dfy;
-            double hi_x, hi_y;
-            if (clip.enabled) {
-                lo_x = draw->ref_width > 0.0f ? (double)clip.x * dfw / (double)draw->ref_width + dfx
-                                              : (double)clip.x + dfx;
-                lo_y = draw->ref_height > 0.0f ? (double)clip.y * dfh / (double)draw->ref_height + dfy
-                                               : (double)clip.y + dfy;
-                const double right = (double)clip.x + clip.width;
-                const double bottom = (double)clip.y + clip.height;
-                hi_x = draw->ref_width > 0.0f ? right * dfw / (double)draw->ref_width + dfx : right + dfx;
-                hi_y = draw->ref_height > 0.0f ? bottom * dfh / (double)draw->ref_height + dfy : bottom + dfy;
-            } else {
-                hi_x = dfx + dfw;
-                hi_y = dfy + dfh;
-            }
-            if (draw->has_scissor_limit) {
-                lo_x = lo_x > draw->scissor_limit[0] ? lo_x : (double)draw->scissor_limit[0];
-                lo_y = lo_y > draw->scissor_limit[1] ? lo_y : (double)draw->scissor_limit[1];
-                hi_x = hi_x < draw->scissor_limit[2] ? hi_x : (double)draw->scissor_limit[2];
-                hi_y = hi_y < draw->scissor_limit[3] ? hi_y : (double)draw->scissor_limit[3];
-            }
-            const bool inward = framed || draw->has_scissor_limit;
-            const double x0 = scissor_pixel(inward ? ceil(lo_x) : floor(lo_x));
-            const double y0 = scissor_pixel(inward ? ceil(lo_y) : floor(lo_y));
-            const double x1 = scissor_pixel(inward ? floor(hi_x) : ceil(hi_x));
-            const double y1 = scissor_pixel(inward ? floor(hi_y) : ceil(hi_y));
-            if (!(x1 > x0 && y1 > y0))
-                continue; /* the scissor lies outside the surface, so the draw shows nothing */
-            pass.scissor = (R_Scissor){.x = (int32_t)x0, .y = (int32_t)y0, .width = (uint32_t)(x1 - x0),
-                                       .height = (uint32_t)(y1 - y0), .enabled = true};
-        }
-        pass.fog = R_FogResolve(&draw->fog);
-        pass.texture_filter = texture_filter;
-        pass.ui = true;
-        build->materials[i] = (R_Material){.texture_index = def.texture,
-                                           .wrap_u = def.state.sampler.wrap_u,
-                                           .wrap_v = def.state.sampler.wrap_v,
-                                           .filter = def.state.sampler.filter,
-                                           .alpha_mode = R_ALPHA_OPAQUE,
-                                           .alpha_cutoff = def.state.alpha_cutoff};
-        build->states[i] = def.state;
-        if (draw->override_colors) {
-            memcpy(build->states[i].prim_color, draw->prim_color, sizeof(draw->prim_color));
-            memcpy(build->states[i].env_color, draw->env_color, sizeof(draw->env_color));
-            memcpy(build->states[i].tint_color, draw->tint_color, sizeof(draw->tint_color));
-            build->states[i].tint_amount = draw->tint_amount;
-        }
-        build->batches[i] = (R_Batch){.first_index = 0, .index_count = (uint32_t)draw->index_count,
-                                      .material_index = 0, .draw_state_index = 0};
-        pass.mesh = (R_Mesh){.vertices = draw->vertices,
-                             .vertex_count = draw->vertex_count,
-                             .indices = draw->indices,
-                             .index_count = draw->index_count,
-                             .textures = build->table,
-                             .texture_count = build->table_count,
-                             .materials = &build->materials[i],
-                             .material_count = 1,
-                             .batches = &build->batches[i],
-                             .batch_count = 1};
-        pass.has_mesh = true;
-        const float (*normals)[3] = draw->normals;
-        bool lit = draw->lit;
-        if (!lit && draw->world_lit && build->lights && build->lights->light_count > 0) {
-            /* A vertex coloured world draw has no normals: derive them from its triangles so the frame's lights reach it.
-             * When memory runs out the draw stays as its baked colours. */
-            normals = world_normals(build, draw);
-            lit = normals != NULL;
-        }
-        if (lit) {
-            /* The lights are in the space the model matrix writes, so the pass keeps it beside the folded one. */
-            pass.lit = true;
-            pass.weapon_pass = draw->lit && draw->weapon_pass;
-            pass.body = draw->lit && draw->body;
-            memcpy(pass.model, draw->model, sizeof(pass.model));
-            pass.lights = build->lights;
-            pass.mesh.normals = normals;
-        }
-        pass.draw_states = &build->states[i];
-        pass.draw_state_count = 1;
+        pass_clear(&pass, list->pass_count == 0, clear, clear_depth_next);
+        if (!pass_place(&pass, draw, &target))
+            continue;
+        pass.texture_filter = target.texture_filter;
+        pass_fill(&pass, build, i, draw, &def);
         if (!R_SubmitPass(list, &pass))
             goto fail;
         clear_depth_next = false;

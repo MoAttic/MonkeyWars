@@ -106,15 +106,16 @@ static int nearest_cluster(const float centroid[3])
     return best;
 }
 
+/* Written so a NaN fails the comparison. */
+static bool coord_ok(float value) { return fabsf(value) <= LAVA_COORD_MAX; }
+
 void R_LavaAddTriangle(const float a[3], const float b[3], const float c[3])
 {
     if (!a || !b || !c)
         return;
-    for (int k = 0; k < 3; ++k) {
-        /* Written so a NaN fails the comparison. */
-        if (!(fabsf(a[k]) <= LAVA_COORD_MAX && fabsf(b[k]) <= LAVA_COORD_MAX && fabsf(c[k]) <= LAVA_COORD_MAX))
+    for (int k = 0; k < 3; ++k)
+        if (!coord_ok(a[k]) || !coord_ok(b[k]) || !coord_ok(c[k]))
             return;
-    }
     const float ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
     const float vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
     const float cx = uy * vz - uz * vy, cy = uz * vx - ux * vz, cz = ux * vy - uy * vx;
@@ -137,7 +138,7 @@ void R_LavaAddTriangle(const float a[3], const float b[3], const float c[3])
         if (held == 0)
             break;
         LavaAccum *acc = &g_accum[held - 1];
-        if (acc->cell[0] == cell[0] && acc->cell[1] == cell[1] && acc->cell[2] == cell[2]) {
+        if (memcmp(acc->cell, cell, sizeof cell) == 0) {
             accum_add(acc, centroid, area, lo, hi);
             return;
         }

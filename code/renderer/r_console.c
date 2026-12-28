@@ -398,6 +398,76 @@ static bool build_stroke(R_Console *con, unsigned code) {
 }
 
 /**
+ * Finds the largest glyph the font has now, and marks the glyphs whose picture changed to be built again.
+ * @param con Console that keeps the prints of the glyphs.
+ * @param language The game's text language.
+ * @param cell_w Receives the greatest width in texels, 0 while the font is cold.
+ * @param cell_h Receives the greatest height.
+ */
+static void measure_glyphs(R_Console *con, int language, int *cell_w, int *cell_h) {
+    *cell_w = 0;
+    *cell_h = 0;
+    for (unsigned code = GLYPH_FIRST; code <= GLYPH_LAST; ++code) {
+        R_FontGlyph glyph;
+        if (!R_ConsoleGlyphFromRom(code) || !R_FontLookup(language, code, &glyph))
+            continue;
+        /* A print of its size and texels, two texels a byte. */
+        const size_t bytes = ((size_t)glyph.width * (size_t)glyph.height + 1u) / 2u;
+        const uint64_t sized = Com_Fnv64(Com_Fnv64(COM_FNV64_OFFSET, (uint64_t)glyph.width), (uint64_t)glyph.height);
+        const uint64_t print = Com_Fnv64Bytes(sized, glyph.texels, bytes);
+        if (con->glyph_print[code] != print) {
+            con->glyph_print[code] = print;
+            con->glyph_built[code] = false;
+        }
+        if (glyph.width > *cell_w)
+            *cell_w = glyph.width;
+        if (glyph.height > *cell_h)
+            *cell_h = glyph.height;
+    }
+}
+
+/** Where one character of the console stands. */
+typedef struct TextSpot {
+    float x, y; /* top left of its column and row */
+    unsigned row;
+} TextSpot;
+
+/**
+ * Draws one character. One the font has no glyph for stays blank, the rest of the line still shows.
+ * @param con Console holding the glyph textures.
+ * @param row_height Height of a row.
+ * @param metrics Metrics of the text.
+ * @param spot Where it stands.
+ * @param c The character, from GLYPH_FIRST to GLYPH_LAST.
+ * @return MOTECH_OK or the failure of the draw.
+ */
+static int emit_char(R_Console *con, float row_height, const R_ConsoleText *metrics, const TextSpot *spot,
+                     unsigned char c) {
+    const int language = con->glyph_language;
+    const bool rom = R_ConsoleGlyphFromRom(c);
+    if (!con->glyph_built[c])
+        con->glyph_built[c] = rom ? build_glyph(con, language, c) : build_stroke(con, c);
+    if (!con->glyph_built[c])
+        return MOTECH_OK;
+    float dh = metrics->glyph_h;
+    float dw = dh * (float)R_CONSOLE_STROKE_COLS / (float)R_CONSOLE_STROKE_ROWS;
+    if (rom) {
+        R_FontGlyph glyph;
+        if (!R_FontLookup(language, c, &glyph))
+            return MOTECH_OK;
+        dw = (float)glyph.width * metrics->scale_x;
+        dh = (float)glyph.height * metrics->scale_y;
+    }
+    /* Centred in its column and in the clear space of its row. */
+    const float gx = spot->x + (metrics->advance - dw) * 0.5f;
+    const float gy = spot->y + (row_height - dh) * 0.5f;
+    const R_ConsoleRect cell = {gx, gy, gx + dw, gy + dh};
+    const R_Quad quad = quad_of(&cell);
+    return R_HudImage(con->glyph[c], &quad, spot->row == (unsigned)R_CONSOLE_ROWS ? k_prompt_color : k_text_color,
+                      R_BLEND_ALPHA);
+}
+
+/**
  * Draws the divider and the text rows: each character is its own centred quad in its column and row.
  * @param con Console holding the glyph textures.
  * @param lay Layout of this frame.
@@ -411,24 +481,7 @@ static int emit_text(R_Console *con, const R_ConsoleLayout *lay, float th) {
         memset(con->glyph_built, 0, sizeof con->glyph_built);
     }
     int cell_w = 0, cell_h = 0;
-    for (unsigned code = GLYPH_FIRST; code <= GLYPH_LAST; ++code) {
-        R_FontGlyph glyph;
-        if (R_ConsoleGlyphFromRom(code) && R_FontLookup(language, code, &glyph)) {
-            /* A print of its size and texels, two texels a byte. */
-            const size_t bytes = ((size_t)glyph.width * (size_t)glyph.height + 1u) / 2u;
-            const uint64_t sized =
-                Com_Fnv64(Com_Fnv64(COM_FNV64_OFFSET, (uint64_t)glyph.width), (uint64_t)glyph.height);
-            const uint64_t print = Com_Fnv64Bytes(sized, glyph.texels, bytes);
-            if (con->glyph_print[code] != print) {
-                con->glyph_print[code] = print;
-                con->glyph_built[code] = false;
-            }
-            if (glyph.width > cell_w)
-                cell_w = glyph.width;
-            if (glyph.height > cell_h)
-                cell_h = glyph.height;
-        }
-    }
+    measure_glyphs(con, language, &cell_w, &cell_h);
     R_ConsoleText metrics;
     if (!R_ConsoleTextMetrics(lay, cell_w, cell_h, &metrics))
         return MOTECH_OK; /* the font cache is still cold: the skin shows and the text follows */
@@ -438,47 +491,24 @@ static int emit_text(R_Console *con, const R_ConsoleLayout *lay, float th) {
     int status = R_HudFill(divider.x0, divider.y0, divider.x1, divider.y1, k_divider_color);
     pthread_mutex_lock(&g_lock);
     const size_t length = g_text ? strlen(g_text) : 0;
-    float row_y = lay->text.y0;
-    float x = metrics.x0;
-    unsigned row = 0;
+    TextSpot next = {.x = metrics.x0, .y = lay->text.y0};
     for (size_t i = 0; status == MOTECH_OK && i < length; ++i) {
         unsigned char c = (unsigned char)g_text[i];
         if (c == '\n') {
-            row_y += lay->row_height;
-            x = metrics.x0;
-            ++row;
+            next.y += lay->row_height;
+            next.x = metrics.x0;
+            ++next.row;
             continue;
         }
         if (c >= 'a' && c <= 'z')
             c = (unsigned char)(c - 'a' + 'A');
-        const float at = x;
-        x += metrics.advance;
+        const TextSpot spot = next;
+        next.x += metrics.advance;
         const bool unknown = c < GLYPH_FIRST || c > GLYPH_LAST;
-        const bool past = at + metrics.advance > metrics.x1 || row > (unsigned)R_CONSOLE_ROWS;
-        const bool outside = row_y + lay->row_height <= 0.0f || row_y >= th;
-        if (unknown || past || outside)
-            continue;
-        const bool rom = R_ConsoleGlyphFromRom(c);
-        if (!con->glyph_built[c])
-            con->glyph_built[c] = rom ? build_glyph(con, language, c) : build_stroke(con, c);
-        if (!con->glyph_built[c])
-            continue; /* a glyph the font never drew stays blank, the rest of the line still shows */
-        float dh = metrics.glyph_h;
-        float dw = dh * (float)R_CONSOLE_STROKE_COLS / (float)R_CONSOLE_STROKE_ROWS;
-        if (rom) {
-            R_FontGlyph glyph;
-            if (!R_FontLookup(language, c, &glyph))
-                continue;
-            dw = (float)glyph.width * metrics.scale_x;
-            dh = (float)glyph.height * metrics.scale_y;
-        }
-        /* Centred in its column and in the clear space of its row. */
-        const float gx = at + (metrics.advance - dw) * 0.5f;
-        const float gy = row_y + (lay->row_height - dh) * 0.5f;
-        const R_ConsoleRect cell = {gx, gy, gx + dw, gy + dh};
-        const R_Quad quad = quad_of(&cell);
-        status = R_HudImage(con->glyph[c], &quad, row == (unsigned)R_CONSOLE_ROWS ? k_prompt_color : k_text_color,
-                            R_BLEND_ALPHA);
+        const bool past = spot.x + metrics.advance > metrics.x1 || spot.row > (unsigned)R_CONSOLE_ROWS;
+        const bool outside = spot.y + lay->row_height <= 0.0f || spot.y >= th;
+        if (!unknown && !past && !outside)
+            status = emit_char(con, lay->row_height, &metrics, &spot, c);
     }
     pthread_mutex_unlock(&g_lock);
     return status;

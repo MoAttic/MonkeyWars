@@ -23,6 +23,7 @@
 #include "renderer/r_lights.h"
 #include "renderer/r_plugin.h"
 #include "renderer/r_level_light.h"
+#include "renderer/r_normals.h"
 #include "renderer/r_rig.h"
 #include "renderer/r_weld.h"
 #include "sys/sys_engine.h"
@@ -429,30 +430,30 @@ static void model_free(Model *model) {
 static void derive_normals(const R_Vertex *vertices, uint32_t vertex_count, const uint32_t *indices,
                            uint32_t index_count, float (*normals)[3]) {
     for (uint32_t t = 0; t + 2 < index_count; t += 3) {
-        const float *a = vertices[indices[t]].position;
-        const float *b = vertices[indices[t + 1]].position;
-        const float *c = vertices[indices[t + 2]].position;
-        const float e1[3] = {b[0] - a[0], b[1] - a[1], b[2] - a[2]};
-        const float e2[3] = {c[0] - a[0], c[1] - a[1], c[2] - a[2]};
-        /* The cross product's length is twice the area, so a bigger face weighs more. */
-        const float n[3] = {e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2],
-                            e1[0] * e2[1] - e1[1] * e2[0]};
+        float n[3];
+        R_FaceCross(vertices[indices[t]].position, vertices[indices[t + 1]].position, vertices[indices[t + 2]].position, n);
         for (uint32_t k = 0; k < 3; ++k)
             for (int axis = 0; axis < 3; ++axis)
                 normals[indices[t + k]][axis] += n[axis];
     }
-    for (uint32_t i = 0; i < vertex_count; ++i) {
-        const float len = sqrtf(normals[i][0] * normals[i][0] + normals[i][1] * normals[i][1] +
-                                normals[i][2] * normals[i][2]);
-        if (isfinite(len) && len > 1e-12f) {
-            for (int axis = 0; axis < 3; ++axis)
-                normals[i][axis] /= len;
-        } else {
-            normals[i][0] = 0.0f;
-            normals[i][1] = 0.0f;
-            normals[i][2] = 1.0f;
-        }
-    }
+    R_NormalsFinish(normals, vertex_count);
+}
+
+/**
+ * Checks the images of one pack material.
+ *
+ * @param material Pack material.
+ * @return True when every image has a path that ends inside its buffer and several images have a time to show.
+ */
+static bool material_images_ok(const R_MaterialDef *material) {
+    if (material->image_count && !material->images)
+        return false;
+    if (material->image_count > 1 && !material->frame_ticks)
+        return false;
+    for (uint32_t i = 0; i < material->image_count; ++i)
+        if (!material->images[i][0] || !memchr(material->images[i], '\0', sizeof material->images[i]))
+            return false;
+    return memchr(material->normal_image, '\0', sizeof material->normal_image) != nullptr;
 }
 
 /**
@@ -463,16 +464,14 @@ static void derive_normals(const R_Vertex *vertices, uint32_t vertex_count, cons
  *         time to show.
  */
 static bool material_ok(const R_MaterialDef *material) {
-    if (material->image_count && (!material->images || (material->image_count > 1 && !material->frame_ticks)))
+    if (!material_images_ok(material))
         return false;
-    for (uint32_t i = 0; i < material->image_count; ++i)
-        if (!material->images[i][0] || !memchr(material->images[i], '\0', sizeof material->images[i]))
-            return false;
-    return memchr(material->normal_image, '\0', sizeof material->normal_image) &&
-           material->wrap_u <= R_WRAP_MIRROR && material->wrap_v <= R_WRAP_MIRROR &&
-           material->filter <= R_FILTER_LINEAR && material->alpha_mode <= R_ALPHA_BLEND &&
-           material->blend_mode <= R_BLEND_SCREEN && material->cull_mode <= R_CULL_BACK &&
-           isfinite(material->alpha_cutoff) && material->alpha_cutoff >= 0.0f && material->alpha_cutoff <= 1.0f;
+    if (material->wrap_u > R_WRAP_MIRROR || material->wrap_v > R_WRAP_MIRROR || material->filter > R_FILTER_LINEAR)
+        return false;
+    if (material->alpha_mode > R_ALPHA_BLEND || material->blend_mode > R_BLEND_SCREEN ||
+        material->cull_mode > R_CULL_BACK)
+        return false;
+    return isfinite(material->alpha_cutoff) && material->alpha_cutoff >= 0.0f && material->alpha_cutoff <= 1.0f;
 }
 
 /** Drops the remembered image paths. The caller holds the lock. */
@@ -660,14 +659,64 @@ static uint32_t variation_pick(const Variations *v, const R_ModelState *state) {
 }
 
 /**
+ * Checks that a pack model holds every array it needs.
+ *
+ * @param model Pack model.
+ * @return True when no array is missing or empty.
+ */
+static bool pack_arrays_ok(const Pack_Model *model) {
+    if (!model->vertices || !model->indices)
+        return false;
+    if (!model->parts || !model->materials)
+        return false;
+    if (model->vertex_count == 0 || model->index_count == 0)
+        return false;
+    return model->part_count != 0 && model->material_count != 0;
+}
+
+/**
+ * Checks the light slot and the bone of every vertex of a pack model.
+ *
+ * @param model Pack model.
+ * @return True when each one a vertex names is there.
+ */
+static bool pack_links_ok(const Pack_Model *model) {
+    for (uint32_t i = 0; model->lit_slots && i < model->vertex_count; ++i)
+        if (model->lit_slots[i] != PACK_LIT_NONE && model->lit_slots[i] >= model->lit_count)
+            return false;
+    if (model->vertex_bones && model->bone_count == 0)
+        return false;
+    for (uint32_t i = 0; model->vertex_bones && i < model->vertex_count; ++i)
+        if (model->vertex_bones[i] >= model->bone_count)
+            return false;
+    return true;
+}
+
+/**
+ * Checks one part of a pack model.
+ *
+ * @param model Pack model.
+ * @param part Its part.
+ * @return True when the part holds whole triangles and its indices, its material and its bone are there.
+ */
+static bool pack_part_ok(const Pack_Model *model, const Pack_ModelPart *part) {
+    if (part->index_count == 0 || part->index_count % 3 != 0)
+        return false;
+    if (part->first_index > model->index_count || part->index_count > model->index_count - part->first_index)
+        return false;
+    if (part->material >= model->material_count)
+        return false;
+    return model->bone_count == 0 || part->bone < model->bone_count;
+}
+
+/**
  * Checks the shape of a pack model: every part, index and material reference must land inside its array.
  *
  * @param model Pack model.
  * @return True when the model can be registered.
  */
 static bool pack_model_ok(const Pack_Model *model) {
-    if (!model->vertices || !model->indices || !model->parts || !model->materials || model->vertex_count == 0 ||
-        model->index_count == 0 || model->part_count == 0 || model->material_count == 0)
+    if (!pack_arrays_ok(model))
         return false;
     for (uint32_t i = 0; i < model->index_count; ++i)
         if (model->indices[i] >= model->vertex_count)
@@ -677,23 +726,11 @@ static bool pack_model_ok(const Pack_Model *model) {
         if (!all_finite(v->position, 3) || !all_finite(v->color, 4) || !all_finite(v->uv, 2))
             return false;
     }
-    for (uint32_t i = 0; model->lit_slots && i < model->vertex_count; ++i)
-        if (model->lit_slots[i] != PACK_LIT_NONE && model->lit_slots[i] >= model->lit_count)
+    if (!pack_links_ok(model))
+        return false;
+    for (uint32_t i = 0; i < model->part_count; ++i)
+        if (!pack_part_ok(model, &model->parts[i]))
             return false;
-    if (model->vertex_bones) {
-        if (model->bone_count == 0)
-            return false;
-        for (uint32_t i = 0; i < model->vertex_count; ++i)
-            if (model->vertex_bones[i] >= model->bone_count)
-                return false;
-    }
-    for (uint32_t i = 0; i < model->part_count; ++i) {
-        const Pack_ModelPart *part = &model->parts[i];
-        if (part->index_count == 0 || part->index_count % 3 != 0 || part->first_index > model->index_count ||
-            part->index_count > model->index_count - part->first_index || part->material >= model->material_count ||
-            (model->bone_count != 0 && part->bone >= model->bone_count))
-            return false;
-    }
     for (uint32_t i = 0; i < model->material_count; ++i)
         if (!material_ok(&model->materials[i]))
             return false;
@@ -708,12 +745,9 @@ static bool pack_model_ok(const Pack_Model *model) {
  * @param normal Receives the normal.
  */
 static void face_normal(const Pack_Model *model, const uint16_t corner[3], float normal[3]) {
-    const float *a = model->vertices[corner[0]].position;
-    const float *b = model->vertices[corner[1]].position;
-    const float *c = model->vertices[corner[2]].position;
-    const float e1[3] = {b[0] - a[0], b[1] - a[1], b[2] - a[2]};
-    const float e2[3] = {c[0] - a[0], c[1] - a[1], c[2] - a[2]};
-    const float n[3] = {e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]};
+    float n[3];
+    R_FaceCross(model->vertices[corner[0]].position, model->vertices[corner[1]].position,
+                model->vertices[corner[2]].position, n);
     const float len = sqrtf(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
     for (int axis = 0; axis < 3; ++axis)
         normal[axis] = isfinite(len) && len > 1e-12f ? n[axis] / len : (float)(axis == 1);
@@ -777,6 +811,149 @@ static bool crease_smooth(const R_Vertex *vertices, uint32_t count, float (*norm
     return ok;
 }
 
+/** A part while it is copied out of its pack model. */
+typedef struct PartBuild {
+    const Pack_Model *model;
+    const Pack_ModelPart *source;
+    uint32_t *head; /* for each pack vertex, the last compact vertex split from it */
+    uint32_t *from; /* the pack vertex of each compact vertex */
+    uint32_t *next; /* the next compact vertex split from the same pack vertex */
+    bool faceted;   /* its faces keep their own flat normals */
+    ModelPart part;
+} PartBuild;
+
+/**
+ * Finds the compact vertex of a face corner, or adds one.
+ *
+ * @param b Part being built.
+ * @param v Pack vertex of the corner.
+ * @param normal Normal of its face, zero for a part whose faces share their vertices.
+ * @return Index of the compact vertex.
+ */
+static uint32_t corner_weld(PartBuild *b, uint32_t v, const float normal[3]) {
+    uint32_t at = b->head[v];
+    while (b->faceted && at != UINT32_MAX) {
+        const float *n = b->part.normals[at];
+        if (n[0] * normal[0] + n[1] * normal[1] + n[2] * normal[2] > 0.9999f)
+            break;
+        at = b->next[at];
+    }
+    if (at != UINT32_MAX)
+        return at;
+    at = b->part.vertex_count++;
+    b->from[at] = v;
+    b->next[at] = b->head[v];
+    b->head[v] = at;
+    memcpy(b->part.normals[at], normal, sizeof(float[3]));
+    return at;
+}
+
+/**
+ * Builds the index list of a part and finds which pack vertices it needs.
+ *
+ * @param b Part being built.
+ * @return False when there was no memory.
+ */
+static bool part_index(PartBuild *b) {
+    const Pack_ModelPart *source = b->source;
+    const size_t corners = source->index_count;
+    b->from = malloc(corners * sizeof *b->from);
+    b->next = malloc(corners * sizeof *b->next);
+    b->part.indices = malloc(corners * sizeof *b->part.indices);
+    b->part.normals = calloc(corners, sizeof *b->part.normals);
+    if (!b->from || !b->next || !b->part.indices || !b->part.normals)
+        return false;
+    memset(b->head, 0xff, (size_t)b->model->vertex_count * sizeof *b->head);
+    for (uint32_t i = 0; i < source->index_count; ++i) {
+        const uint16_t *face = &b->model->indices[source->first_index + i - i % 3u];
+        float normal[3] = {0};
+        if (b->faceted)
+            face_normal(b->model, face, normal);
+        b->part.indices[i] = corner_weld(b, face[i % 3u], normal);
+    }
+    return true;
+}
+
+/**
+ * Copies the vertices of a part, their light slots and, when they do not all hang on the bone of the part, their bones.
+ *
+ * @param b Part being built.
+ * @return False when there was no memory.
+ */
+static bool part_copy(PartBuild *b) {
+    const Pack_Model *model = b->model;
+    ModelPart *part = &b->part;
+    const uint32_t used = part->vertex_count;
+    part->vertices = malloc((size_t)used * sizeof *part->vertices);
+    part->shade_normals = calloc(used, sizeof *part->shade_normals);
+    part->lit = malloc(used);
+    part->slots = malloc((size_t)used * sizeof *part->slots);
+    if (!part->vertices || !part->shade_normals || !part->lit || !part->slots)
+        return false;
+    bool multi_bone = false;
+    for (uint32_t i = 0; i < used; ++i) {
+        const uint32_t v = b->from[i];
+        part->vertices[i] = model->vertices[v];
+        part->slots[i] = model->lit_slots ? model->lit_slots[v] : PACK_LIT_NONE;
+        multi_bone = multi_bone || (model->vertex_bones && model->vertex_bones[v] != b->source->bone);
+    }
+    if (!multi_bone)
+        return true;
+    part->bones = malloc((size_t)used * sizeof *part->bones);
+    if (!part->bones)
+        return false;
+    for (uint32_t i = 0; i < used; ++i)
+        part->bones[i] = model->vertex_bones[b->from[i]];
+    return true;
+}
+
+/**
+ * Gives the vertices of a part the normals its shade reads: the authored ones, else those of its faces.
+ *
+ * A zero normal marks a stored colour only in a part the game lights or no light shades. In a part its draw lights it faces no
+ * directional light, so the vertex takes the ambient term.
+ *
+ * @param b Part being built.
+ */
+static void part_shade(PartBuild *b) {
+    ModelPart *part = &b->part;
+    for (uint32_t i = 0; i < part->vertex_count; ++i) {
+        part->lit[i] = 1;
+        if (!b->model->normals) {
+            memcpy(part->shade_normals[i], part->normals[i], sizeof part->shade_normals[i]);
+            continue;
+        }
+        const float *a = b->model->normals[b->from[i]];
+        /* In double, so a huge normal keeps its direction. One that is not finite counts as none. */
+        const double len =
+            all_finite(a, 3) ? sqrt((double)a[0] * a[0] + (double)a[1] * a[1] + (double)a[2] * a[2]) : 0.0;
+        if (!(len > 1e-6)) {
+            part->lit[i] = !b->faceted || part->slots[i] != PACK_LIT_NONE;
+            continue;
+        }
+        for (int axis = 0; axis < 3; ++axis)
+            part->shade_normals[i][axis] = (float)(a[axis] / len);
+        if (!b->faceted)
+            memcpy(part->normals[i], part->shade_normals[i], sizeof part->normals[i]);
+    }
+}
+
+/**
+ * Turns the flat normals of a part round for a placement that mirrors it.
+ *
+ * @param part Part being built.
+ * @return False when there was no memory.
+ */
+static bool part_mirror(ModelPart *part) {
+    part->mirrored = malloc((size_t)part->vertex_count * sizeof *part->mirrored);
+    if (!part->mirrored)
+        return false;
+    for (uint32_t i = 0; i < part->vertex_count; ++i)
+        for (int axis = 0; axis < 3; ++axis)
+            part->mirrored[i][axis] = -part->normals[i][axis];
+    return true;
+}
+
 /**
  * Copies one part of a pack model into a compact mesh with its own normals. The faces of a part the game lights itself,
  * or no light shades, keep their own flat normals: a vertex two such faces share is split unless the faces lie in one
@@ -790,101 +967,100 @@ static bool crease_smooth(const R_Vertex *vertices, uint32_t count, float (*norm
  * @return True on success. On failure out holds nothing to free.
  */
 static bool part_build(const Pack_Model *model, const Pack_ModelPart *source, uint32_t *head, ModelPart *out) {
-    const bool faceted = ((uint32_t)source->flags & ((uint32_t)PACK_PART_CPU_LIT | (uint32_t)PACK_PART_UNSHADED)) != 0;
-    const size_t corners = source->index_count;
-    ModelPart part = {.index_count = source->index_count, .first_index = source->first_index,
-                      .material = source->material, .bone = source->bone};
-    uint32_t *from = malloc(corners * sizeof *from); /* the pack vertex of each compact vertex */
-    uint32_t *next = malloc(corners * sizeof *next); /* the next compact vertex split from the same pack vertex */
-    part.indices = malloc(corners * sizeof *part.indices);
-    part.normals = calloc(corners, sizeof *part.normals);
-    if (!from || !next || !part.indices || !part.normals)
-        goto fail;
-    memset(head, 0xff, (size_t)model->vertex_count * sizeof *head);
-    for (uint32_t i = 0; i < source->index_count; ++i) {
-        const uint16_t *face = &model->indices[source->first_index + i - i % 3u];
-        const uint32_t v = face[i % 3u];
-        float normal[3] = {0};
-        if (faceted)
-            face_normal(model, face, normal);
-        uint32_t at = head[v];
-        while (faceted && at != UINT32_MAX) {
-            const float *n = part.normals[at];
-            if (n[0] * normal[0] + n[1] * normal[1] + n[2] * normal[2] > 0.9999f)
-                break;
-            at = next[at];
-        }
-        if (at == UINT32_MAX) {
-            at = part.vertex_count++;
-            from[at] = v;
-            next[at] = head[v];
-            head[v] = at;
-            memcpy(part.normals[at], normal, sizeof normal);
-        }
-        part.indices[i] = at;
+    PartBuild b = {.model = model, .source = source, .head = head,
+                   .faceted = ((uint32_t)source->flags & ((uint32_t)PACK_PART_CPU_LIT | (uint32_t)PACK_PART_UNSHADED)) != 0,
+                   .part = {.index_count = source->index_count, .first_index = source->first_index,
+                            .material = source->material, .bone = source->bone}};
+    bool ok = part_index(&b) && part_copy(&b);
+    if (ok) {
+        if (!b.faceted)
+            derive_normals(b.part.vertices, b.part.vertex_count, b.part.indices, b.part.index_count, b.part.normals);
+        part_shade(&b);
+        const bool hard = b.faceted || !model->normals;
+        ok = !hard || crease_smooth(b.part.vertices, b.part.vertex_count, b.part.normals);
     }
-    const uint32_t used = part.vertex_count;
-    part.vertices = malloc((size_t)used * sizeof *part.vertices);
-    part.shade_normals = calloc(used, sizeof *part.shade_normals);
-    part.lit = malloc(used);
-    part.slots = malloc((size_t)used * sizeof *part.slots);
-    if (!part.vertices || !part.shade_normals || !part.lit || !part.slots)
-        goto fail;
-    bool multi_bone = false;
-    for (uint32_t i = 0; i < used; ++i) {
-        part.vertices[i] = model->vertices[from[i]];
-        part.slots[i] = model->lit_slots ? model->lit_slots[from[i]] : PACK_LIT_NONE;
-        multi_bone = multi_bone || (model->vertex_bones && model->vertex_bones[from[i]] != source->bone);
+    if (ok && b.faceted)
+        ok = part_mirror(&b.part);
+    free(b.from);
+    free(b.next);
+    if (!ok) {
+        part_free(&b.part);
+        return false;
     }
-    if (multi_bone) {
-        part.bones = malloc((size_t)used * sizeof *part.bones);
-        if (!part.bones)
-            goto fail;
-        for (uint32_t i = 0; i < used; ++i)
-            part.bones[i] = model->vertex_bones[from[i]];
-    }
-    if (!faceted)
-        derive_normals(part.vertices, used, part.indices, part.index_count, part.normals);
-    /* A zero normal marks a stored colour only in a part the game lights or no light shades. In a part its draw lights it
-     * faces no directional light, so the vertex takes the ambient term. */
-    for (uint32_t i = 0; i < used; ++i) {
-        part.lit[i] = 1;
-        if (!model->normals) {
-            memcpy(part.shade_normals[i], part.normals[i], sizeof part.shade_normals[i]);
-            continue;
-        }
-        const float *a = model->normals[from[i]];
-        /* In double, so a huge normal keeps its direction. One that is not finite counts as none. */
-        const double len =
-            all_finite(a, 3) ? sqrt((double)a[0] * a[0] + (double)a[1] * a[1] + (double)a[2] * a[2]) : 0.0;
-        if (len > 1e-6) {
-            for (int axis = 0; axis < 3; ++axis)
-                part.shade_normals[i][axis] = (float)(a[axis] / len);
-            if (!faceted)
-                memcpy(part.normals[i], part.shade_normals[i], sizeof part.normals[i]);
-        } else {
-            part.lit[i] = !faceted || part.slots[i] != PACK_LIT_NONE;
-        }
-    }
-    if ((faceted || !model->normals) && !crease_smooth(part.vertices, used, part.normals))
-        goto fail;
-    if (faceted) {
-        part.mirrored = malloc((size_t)used * sizeof *part.mirrored);
-        if (!part.mirrored)
-            goto fail;
-        for (uint32_t i = 0; i < used; ++i)
-            for (int axis = 0; axis < 3; ++axis)
-                part.mirrored[i][axis] = -part.normals[i][axis];
-    }
-    free(from);
-    free(next);
-    *out = part;
+    *out = b.part;
     return true;
-fail:
-    free(from);
-    free(next);
-    part_free(&part);
-    return false;
+}
+
+/**
+ * Loads the images of one pack material and builds the draw state of its surfaces.
+ *
+ * @param pack Pack material that material_ok accepts.
+ * @param built Model being registered.
+ * @param i Index of the material.
+ * @return True, or false when an image is missing or memory ran out.
+ */
+static bool material_build(const R_MaterialDef *pack, Model *built, uint32_t i) {
+    Variations *v = &built->variations[i];
+    if (variations_load(pack, v) != MOTECH_OK)
+        return false;
+    /* The first image makes the draw state a textured one. Each draw then puts in the image of its own variation. */
+    built->materials[i] = (R_Material){.texture_index = v->count ? v->textures[0] : R_TEXTURE_NONE,
+                                       .wrap_u = pack->wrap_u,
+                                       .wrap_v = pack->wrap_v,
+                                       .filter = pack->filter,
+                                       .alpha_mode = pack->alpha_mode,
+                                       .alpha_cutoff = pack->alpha_cutoff};
+    built->states[i] = R_DrawStateFromMaterial(&built->materials[i]);
+    built->states[i].cull_mode = pack->cull_mode;
+    if (pack->blend_mode != R_BLEND_NONE)
+        built->states[i].blend_mode = pack->blend_mode;
+    return true;
+}
+
+/**
+ * Builds the materials and the parts of a model.
+ *
+ * @param model Pack model that pack_model_ok accepts.
+ * @param built Receives them. model_free empties it, also on failure.
+ * @return True, or false when an image is missing or memory ran out.
+ */
+static bool model_build(const Pack_Model *model, Model *built) {
+    built->parts = calloc(model->part_count, sizeof *built->parts);
+    built->materials = calloc(model->material_count, sizeof *built->materials);
+    built->variations = calloc(model->material_count, sizeof *built->variations);
+    built->states = calloc(model->material_count, sizeof *built->states);
+    uint32_t *remap = malloc((size_t)model->vertex_count * sizeof *remap);
+    const bool surfaces = built->materials && built->variations && built->states;
+    bool ok = built->parts && surfaces && remap;
+    for (uint32_t i = 0; ok && i < model->material_count; ++i)
+        ok = material_build(&model->materials[i], built, i);
+    while (ok && built->part_count < model->part_count) {
+        ok = part_build(model, &model->parts[built->part_count], remap, &built->parts[built->part_count]);
+        if (ok)
+            ++built->part_count;
+    }
+    free(remap);
+    return ok;
+}
+
+/**
+ * Finds a free place for a model. The caller holds the lock.
+ *
+ * @return Its index, or SIZE_MAX when memory ran out.
+ */
+static size_t model_place(void) {
+    for (size_t i = 0; i < model_count; ++i)
+        if (!models[i].used)
+            return i;
+    if (model_count == model_capacity) {
+        const size_t next = model_capacity ? model_capacity * 2 : 16;
+        Model *bigger = next < R_MODEL_LIMIT ? realloc(models, next * sizeof *bigger) : nullptr;
+        if (!bigger)
+            return SIZE_MAX;
+        models = bigger;
+        model_capacity = next;
+    }
+    return model_count++;
 }
 
 /**
@@ -898,72 +1074,25 @@ R_ModelHandle R_ModelRegister(const Pack_Model *model) {
         (void)fail(MOTECH_ERR_INVALID, "the pack model is missing data or refers outside its arrays");
         return R_MODEL_INVALID;
     }
-    Model built = {.part_count = model->part_count, .material_count = model->material_count,
-                   .bone_count = model->bone_count, .lit_count = model->lit_slots ? model->lit_count : 0u};
-    built.parts = calloc(model->part_count, sizeof *built.parts);
-    built.materials = calloc(model->material_count, sizeof *built.materials);
-    built.variations = calloc(model->material_count, sizeof *built.variations);
-    built.states = calloc(model->material_count, sizeof *built.states);
-    uint32_t *remap = malloc((size_t)model->vertex_count * sizeof *remap);
-    bool ok = built.parts && built.materials && built.variations && built.states && remap;
-    uint32_t parts_done = 0;
-    for (uint32_t i = 0; ok && i < model->material_count; ++i) {
-        const R_MaterialDef *pack = &model->materials[i];
-        if (variations_load(pack, &built.variations[i]) != MOTECH_OK) {
-            ok = false;
-            break;
-        }
-        /* The first image makes the draw state a textured one. Each draw then puts in the image of its own variation. */
-        const Variations *v = &built.variations[i];
-        built.materials[i] = (R_Material){.texture_index = v->count ? v->textures[0] : R_TEXTURE_NONE,
-                                          .wrap_u = pack->wrap_u,
-                                          .wrap_v = pack->wrap_v,
-                                          .filter = pack->filter,
-                                          .alpha_mode = pack->alpha_mode,
-                                          .alpha_cutoff = pack->alpha_cutoff};
-        built.states[i] = R_DrawStateFromMaterial(&built.materials[i]);
-        built.states[i].cull_mode = pack->cull_mode;
-        if (pack->blend_mode != R_BLEND_NONE)
-            built.states[i].blend_mode = pack->blend_mode;
-    }
-    for (uint32_t i = 0; ok && i < model->part_count; ++i) {
-        ok = part_build(model, &model->parts[i], remap, &built.parts[i]);
-        if (ok)
-            ++parts_done;
-    }
-    free(remap);
-    if (!ok) {
-        built.part_count = parts_done;
+    Model built = {.used = true, .material_count = model->material_count, .bone_count = model->bone_count,
+                   .lit_count = model->lit_slots ? model->lit_count : 0u};
+    if (!model_build(model, &built)) {
         model_free(&built);
         (void)fail(MOTECH_ERR_NOMEM, "the model could not be registered");
         return R_MODEL_INVALID;
     }
-    built.used = true;
     pthread_mutex_lock(&lock);
-    size_t slot = model_count;
-    for (size_t i = 0; i < model_count; ++i)
-        if (!models[i].used) {
-            slot = i;
-            break;
-        }
-    if (slot == model_count) {
-        if (model_count == model_capacity) {
-            const size_t next = model_capacity ? model_capacity * 2 : 16;
-            Model *bigger = next < R_MODEL_LIMIT ? realloc(models, next * sizeof *bigger) : nullptr;
-            if (!bigger) {
-                pthread_mutex_unlock(&lock);
-                model_free(&built);
-                (void)fail(MOTECH_ERR_NOMEM, "no room for another model");
-                return R_MODEL_INVALID;
-            }
-            models = bigger;
-            model_capacity = next;
-        }
-        ++model_count;
+    const size_t slot = model_place();
+    if (slot != SIZE_MAX) {
+        models[slot] = built;
+        ++models_made;
     }
-    models[slot] = built;
-    ++models_made;
     pthread_mutex_unlock(&lock);
+    if (slot == SIZE_MAX) {
+        model_free(&built);
+        (void)fail(MOTECH_ERR_NOMEM, "no room for another model");
+        return R_MODEL_INVALID;
+    }
     return (R_ModelHandle)(slot + 1u);
 }
 
@@ -1347,6 +1476,127 @@ static MoTechLight rig_light_of(const R_RigLight *light) {
 }
 
 /**
+ * Collects the lights of a level with a light profile, and what its light looks like. The caller holds the lock.
+ *
+ * @return How many lights the level has.
+ */
+static size_t level_lights_fill(void) {
+    R_LightSet *set = &frame_lights.set;
+    const R_LevelLight *on = frame_lights.level;
+    const MoTechLevelLight *look = &on->profile.level;
+    size_t at = 0;
+    for (uint32_t i = 0; i < on->profile.light_count; ++i) {
+        frame_lights.lights[at] = on->profile.lights[i];
+        set->channels[at++] = (float)on->channels[i];
+    }
+    for (uint32_t i = 0; i < on->profile.baked_light_count && at < R_LEVEL_LIGHTS; ++i) {
+        frame_lights.lights[at++] = on->profile.baked_lights[i];
+        ++set->room_count;
+    }
+    /* The last one stands for the weak light in the air. It gives none itself. A body that no lamp and no sun reaches casts
+     * from it, along the way that most of that light comes. */
+    frame_lights.lights[at++] = (MoTechLight){.type = MOTECH_LIGHT_DIRECTIONAL,
+                                              .direction = {0.0f, -1.0f, 0.0f},
+                                              .color = {1.0f, 1.0f, 1.0f},
+                                              .intensity = 1.0e-6f};
+    ++set->room_count;
+    set->rig_on = set->linear = true;
+    set->exposure = look->exposure;
+    set->rig_ceiling = look->ceiling;
+    set->bake_scale = on->bake.light_scale;
+    set->bake_light = on->light_texture;
+    set->bake_visibility = on->visibility_texture;
+    const MoTechVec3 rim = motech_light_style_weigh(&look->style, MOTECH_LIGHT_PART_SUNS, look->rim);
+    memcpy(set->rig_shadow_tint, (const float[3]){look->shadow_tint.x, look->shadow_tint.y, look->shadow_tint.z},
+           sizeof set->rig_shadow_tint);
+    memcpy(set->rig_rim, (const float[3]){rim.x, rim.y, rim.z}, sizeof set->rig_rim);
+    memcpy(set->rig_rim_direction, (const float[3]){look->rim_direction.x, look->rim_direction.y, look->rim_direction.z},
+           sizeof set->rig_rim_direction);
+    /* The fog of the level stays that of its atmosphere. A level without one has none. */
+    R_Rig rig;
+    if (R_RigSnapshot(&rig)) {
+        set->rig_fog_near = rig.fog_near;
+        set->rig_fog_far = rig.fog_far;
+        memcpy(set->rig_fog_color, rig.fog_color, sizeof set->rig_fog_color);
+    }
+    memcpy(frame_lights.fog, set->rig_fog_color, sizeof frame_lights.fog);
+    return at;
+}
+
+/**
+ * Collects the lights of the level's rig. The caller holds the lock.
+ *
+ * @param bump True when surfaces show relief under the rig.
+ * @return How many lights the rig has, 0 for a level without one.
+ */
+static size_t rig_lights_fill(bool bump) {
+    R_LightSet *set = &frame_lights.set;
+    R_Rig rig;
+    if (!R_RigSnapshot(&rig))
+        return 0;
+    R_RigBalance(&rig);
+    for (uint32_t i = 0; i < rig.light_count; ++i)
+        frame_lights.lights[i] = rig_light_of(&rig.lights[i]);
+    set->rig_on = true;
+    set->rig_ceiling = R_RIG_CEILING;
+    set->rig_bump = bump;
+    set->rig_fog_near = rig.fog_near;
+    set->rig_fog_far = rig.fog_far;
+    memcpy(set->rig_sky, rig.ambient, sizeof set->rig_sky);
+    memcpy(set->rig_ground, rig.ambient, sizeof set->rig_ground);
+    memcpy(set->rig_fog_color, rig.fog_color, sizeof set->rig_fog_color);
+    return rig.light_count;
+}
+
+/**
+ * Makes one dynamic light of the frame. The caller holds the lock.
+ *
+ * @param light The light as the world states it.
+ * @param viewmodel True for a light of the first person weapon.
+ * @return The light.
+ */
+static MoTechLight dynamic_light_of(const R_DynamicLight *light, bool viewmodel) {
+    const bool casts = (light->flags & R_LIGHT_SHADOW) != 0 && !viewmodel;
+    MoTechLight made = lamp_of(light->pos, light->color, light->intensity, light->radius,
+                               (uint32_t)MOTECH_LIGHT_EFFECT | (casts ? 0u : (uint32_t)MOTECH_LIGHT_NO_SHADOW));
+    if ((light->flags & R_LIGHT_SPEC) == 0)
+        return made;
+    /* The spec states the light one metre away. MoTech divides diffuse light by pi. */
+    made.intensity = light->intensity * PI * (float)(R_RIG_UNITS_PER_METRE * R_RIG_UNITS_PER_METRE);
+    made.source_radius = light->size;
+    if (viewmodel) {
+        /* It fades with the light, so the limit of the weapon never jumps. */
+        static constexpr float WEAPON_LIFT = 0.2f;
+        frame_lights.set.weapon_lift =
+            fmaxf(frame_lights.set.weapon_lift, WEAPON_LIFT * light->intensity / (light->intensity + 1.0f));
+    }
+    return made;
+}
+
+/**
+ * Puts the dynamic lights of the world or those of the first person weapon behind the lights of the frame. The caller holds the
+ * lock.
+ *
+ * @param lf The lights the world states.
+ * @param viewmodel True for those of the weapon.
+ * @param at Number of lights so far.
+ * @param level Number of lights of the level.
+ * @return Number of lights with them.
+ */
+static size_t dynamic_lights_fill(const R_LightFrame *lf, bool viewmodel, size_t at, size_t level) {
+    for (int i = 0; i < lf->count; ++i) {
+        const R_DynamicLight *light = &lf->lights[i];
+        if (((light->flags & R_LIGHT_VIEWMODEL) != 0) != viewmodel)
+            continue;
+        frame_lights.lights[at] = dynamic_light_of(light, viewmodel);
+        if (!viewmodel)
+            frame_lights.shooters[at - level] = light->shooter;
+        ++at;
+    }
+    return at;
+}
+
+/**
  * Collects the frame's lights once per frame: the level rig's lights when Level Lighting is Dynamic, then the world's
  * dynamic lights and the viewmodel lights, so a pass that is not the weapon pass takes the first world_light_count. The
  * rows and the tiles the passes point at are filled when the frame ends, once every body is known. The caller holds the
@@ -1360,98 +1610,24 @@ static void lights_fill(void) {
     memset(&lf, 0, sizeof lf);
     R_LightsSnapshot(&lf);
     R_LightSet *set = &frame_lights.set;
-    size_t at = 0;
-    R_Rig rig;
     set->rig_ceiling = 1.0f;
     set->exposure = 1.0f;
-    frame_lights.relief = lf.mode == R_LIGHT_MODE_DYNAMIC && lf.bump_maps;
-    frame_lights.level = lf.mode == R_LIGHT_MODE_DYNAMIC ? R_LevelLightGet() : nullptr;
-    if (frame_lights.level) {
-        const R_LevelLight *on = frame_lights.level;
-        const MoTechLevelLight *look = &on->profile.level;
-        for (uint32_t i = 0; i < on->profile.light_count; ++i) {
-            frame_lights.lights[at] = on->profile.lights[i];
-            set->channels[at++] = (float)on->channels[i];
-        }
-        for (uint32_t i = 0; i < on->profile.baked_light_count && at < R_LEVEL_LIGHTS; ++i) {
-            frame_lights.lights[at++] = on->profile.baked_lights[i];
-            ++set->room_count;
-        }
-        /* The last one stands for the weak light in the air. It gives none itself. A body that no lamp and no sun reaches casts
-         * from it, along the way that most of that light comes. */
-        frame_lights.lights[at++] = (MoTechLight){.type = MOTECH_LIGHT_DIRECTIONAL,
-                                                  .direction = {0.0f, -1.0f, 0.0f},
-                                                  .color = {1.0f, 1.0f, 1.0f},
-                                                  .intensity = 1.0e-6f};
-        ++set->room_count;
-        set->rig_on = set->linear = true;
-        set->exposure = look->exposure;
-        set->rig_ceiling = look->ceiling;
-        set->bake_scale = on->bake.light_scale;
-        set->bake_light = on->light_texture;
-        set->bake_visibility = on->visibility_texture;
-        const MoTechVec3 rim = motech_light_style_weigh(&look->style, MOTECH_LIGHT_PART_SUNS, look->rim);
-        memcpy(set->rig_shadow_tint, (const float[3]){look->shadow_tint.x, look->shadow_tint.y, look->shadow_tint.z},
-               sizeof set->rig_shadow_tint);
-        memcpy(set->rig_rim, (const float[3]){rim.x, rim.y, rim.z}, sizeof set->rig_rim);
-        memcpy(set->rig_rim_direction,
-               (const float[3]){look->rim_direction.x, look->rim_direction.y, look->rim_direction.z},
-               sizeof set->rig_rim_direction);
-        /* The fog of the level stays that of its atmosphere. A level without one has none. */
-        if (R_RigSnapshot(&rig)) {
-            set->rig_fog_near = rig.fog_near;
-            set->rig_fog_far = rig.fog_far;
-            memcpy(set->rig_fog_color, rig.fog_color, sizeof set->rig_fog_color);
-        }
-        memcpy(frame_lights.fog, set->rig_fog_color, sizeof frame_lights.fog);
-    } else if (lf.mode == R_LIGHT_MODE_DYNAMIC && R_RigSnapshot(&rig)) {
-        R_RigBalance(&rig);
-        for (uint32_t i = 0; i < rig.light_count; ++i)
-            frame_lights.lights[at++] = rig_light_of(&rig.lights[i]);
-        set->rig_on = true;
-        set->rig_ceiling = R_RIG_CEILING;
-        set->rig_bump = lf.bump_maps;
-        set->rig_fog_near = rig.fog_near;
-        set->rig_fog_far = rig.fog_far;
-        memcpy(set->rig_sky, rig.ambient, sizeof set->rig_sky);
-        memcpy(set->rig_ground, rig.ambient, sizeof set->rig_ground);
-        memcpy(set->rig_fog_color, rig.fog_color, sizeof set->rig_fog_color);
-    }
-    set->rig_count = at - set->room_count;
+    const bool dynamic = lf.mode == R_LIGHT_MODE_DYNAMIC;
+    frame_lights.relief = dynamic && lf.bump_maps;
+    frame_lights.level = dynamic ? R_LevelLightGet() : nullptr;
+    size_t level = 0;
+    if (frame_lights.level)
+        level = level_lights_fill();
+    else if (dynamic)
+        level = rig_lights_fill(lf.bump_maps);
+    set->rig_count = level - set->room_count;
     set->shadow_quality = (uint32_t)lf.shadow_quality;
     frame_lights.casting = lf.shadow_quality != R_SHADOW_OFF;
-    set->soft = frame_lights.dynamic = lf.mode == R_LIGHT_MODE_DYNAMIC;
+    set->soft = frame_lights.dynamic = dynamic;
     frame_lights.weapon_lighting = lf.weapon_lighting;
-    const size_t level = at;
-    size_t world = at;
-    for (int pass = 0; pass < 2; ++pass) {
-        for (int i = 0; i < lf.count; ++i) {
-            const R_DynamicLight *light = &lf.lights[i];
-            const bool viewmodel = (light->flags & R_LIGHT_VIEWMODEL) != 0;
-            if (viewmodel != (pass == 1))
-                continue;
-            const bool casts = (light->flags & R_LIGHT_SHADOW) != 0 && !viewmodel;
-            MoTechLight *made = &frame_lights.lights[at++];
-            *made = lamp_of(light->pos, light->color, light->intensity, light->radius,
-                            (uint32_t)MOTECH_LIGHT_EFFECT | (casts ? 0u : (uint32_t)MOTECH_LIGHT_NO_SHADOW));
-            if ((light->flags & R_LIGHT_SPEC) != 0) {
-                /* The spec states the light one metre away. MoTech divides diffuse light by pi. */
-                made->intensity = light->intensity * PI * (float)(R_RIG_UNITS_PER_METRE * R_RIG_UNITS_PER_METRE);
-                made->source_radius = light->size;
-                if (viewmodel) {
-                    /* It fades with the light, so the limit of the weapon never jumps. */
-                    static constexpr float WEAPON_LIFT = 0.2f;
-                    set->weapon_lift = fmaxf(set->weapon_lift, WEAPON_LIFT * light->intensity / (light->intensity + 1.0f));
-                }
-            }
-            if (!viewmodel)
-                frame_lights.shooters[at - 1u - level] = light->shooter;
-        }
-        if (pass == 0)
-            world = at;
-    }
+    const size_t world = dynamic_lights_fill(&lf, false, level, level);
     set->lights = frame_lights.rows;
-    set->light_count = at;
+    set->light_count = dynamic_lights_fill(&lf, true, world, level);
     set->world_light_count = world;
     set->tiles = frame_lights.plan.tiles;
     memcpy(set->camera, lf.camera_pos, sizeof set->camera);
@@ -1674,6 +1850,25 @@ static void room_light(const R_LightState *room, float scale, float air[6][4]) {
 }
 
 /**
+ * Gives the part of a lamp's light that is left at the end of a way from it.
+ *
+ * @param light The lamp, a point or a spot.
+ * @param way From the lamp to the place.
+ * @return The part for each square unit, 0 out of the reach of the lamp or outside its cone.
+ */
+static float lamp_left(const MoTechLight *light, MoTechVec3 way) {
+    const float square = motech_vec3_dot(way, way), range = light->attenuation.range;
+    const float share_of_range = square / (range * range);
+    if (share_of_range >= 1.0f || !(square > 0.0f))
+        return 0.0f;
+    if (light->type == MOTECH_LIGHT_SPOT &&
+        motech_vec3_dot(motech_vec3_normalize(way), motech_vec3_normalize(light->direction)) <= cosf(light->outer_cone))
+        return 0.0f;
+    const float window = 1.0f - share_of_range * share_of_range;
+    return window * window / (square + light->source_radius * light->source_radius);
+}
+
+/**
  * Measures the light of the level at a place. The caller holds the lock.
  *
  * @param at The place in world units.
@@ -1701,16 +1896,10 @@ static float light_at(MoTechVec3 at, const float *share, const MoTechVec3 faces[
         MoTechVec3 from = motech_vec3_add(at, motech_vec3_scale(light->direction, -SUN_UNITS));
         if (light->type != MOTECH_LIGHT_DIRECTIONAL) {
             from = light->position;
-            const MoTechVec3 way = motech_vec3_sub(at, from);
-            const float square = motech_vec3_dot(way, way), range = light->attenuation.range;
-            const float share_of_range = square / (range * range);
-            if (share_of_range >= 1.0f || !(square > 0.0f))
+            const float left = lamp_left(light, motech_vec3_sub(at, from));
+            if (left == 0.0f)
                 continue;
-            const float window = 1.0f - share_of_range * share_of_range;
-            arrives *= window * window / (square + light->source_radius * light->source_radius);
-            if (light->type == MOTECH_LIGHT_SPOT &&
-                motech_vec3_dot(motech_vec3_normalize(way), motech_vec3_normalize(light->direction)) <= cosf(light->outer_cone))
-                continue;
+            arrives *= left;
         }
         float facing = faces ? 0.0f : MEAN_COSINE;
         const MoTechVec3 toward = motech_vec3_normalize(motech_vec3_sub(from, at));
@@ -1765,42 +1954,19 @@ static float wall_shown(const R_LevelLook *look) {
 }
 
 /**
- * Lights a weapon in the hand by the scene its player looks at. Thirty looks over the picture above the weapon measure what
- * the walls show, and the mean of the brightest third sets the amount, since the eye holds the weapon against the lit part.
- * The lamps that reach the weapon give it its shape: up to two fifths of the amount come from them, and the rest is even
- * light. So a lamp behind the weapon does not turn it black and one in front not white. The caller holds the lock.
+ * Measures what the walls that a player sees show. Thirty looks over the picture above the weapon meet them, and
+ * weapon_measured receives the mean of the brightest third. The caller holds the lock.
  *
- * @param b The weapon. Receives its level and its even light.
+ * @param view View of the player.
+ * @param eye Its eye.
+ * @param ahead The way it looks, of unit length.
  */
-static void weapon_light(ShadowBody *b) {
-    /* The light on the weapon for each part of brightness that the walls show, set on stills of four levels. The minigun then
-     * shows on the screen at 0.4 to 1.2 of the lit walls. A black gun stays black under it. */
-    static constexpr float BESIDE_WALLS = 3.5f;
-    static constexpr float BESIDE_AIR = 0.42f; /* with no wall in view, for each part of the even light */
-    static constexpr float SHAPE = 0.4f;
-    static constexpr float MOST = 4.0f; /* a far lamp is not blown up beyond this */
+static void weapon_looks(const View *view, MoTechVec3 eye, MoTechVec3 ahead) {
     static constexpr float FAR_WALL = 3000.0f;
-    static constexpr float EASE = 0.2f; /* a third of a second from room to room */
     /* The looks stand in rows over the picture, from -1 to 1, without the weapon below and the counters at the right. */
     enum { COLUMNS = 6, ROWS = 5, LOOKS = COLUMNS * ROWS };
     static constexpr float LEFT = -0.9f, COLUMN_STEP = 0.29f, LOW = -0.12f, ROW_STEP = 0.195f;
-    const MoTechVec3 middle = {(b->low[0] + b->high[0]) * 0.5f, (b->low[1] + b->high[1]) * 0.5f,
-                               (b->low[2] + b->high[2]) * 0.5f};
-    const float metres[3] = {middle.x / (float)R_RIG_UNITS_PER_METRE, middle.y / (float)R_RIG_UNITS_PER_METRE,
-                             middle.z / (float)R_RIG_UNITS_PER_METRE};
-    b->level = 1.0f;
-    level_air(metres, b->air);
-    /* A bot has a number past the seats, so its view is found by that number and not by its place in the list. */
-    const View *view = view_of(b->player);
-    MoTechVec3 eye;
-    if (!view || !view_eye(view, &eye))
-        return;
-    const size_t number = (size_t)(view - views);
     const float *m = view->world;
-    const MoTechVec3 ahead = motech_vec3_normalize((MoTechVec3){m[3], m[7], m[11]});
-    const MoTechVec3 side = motech_vec3_normalize(motech_vec3_cross(ahead, (MoTechVec3){0.0f, 1.0f, 0.0f}));
-    const MoTechVec3 up = motech_vec3_cross(side, ahead);
-    /* The picture says where its right lies, for the world of the game has the other hand than a cross product. */
     const MoTechVec3 across = {m[0], m[4], m[8]}, upright = {m[1], m[5], m[9]}, depth = {m[3], m[7], m[11]};
     const MoTechVec3 right = motech_vec3_normalize(across), top = motech_vec3_normalize(upright);
     const float half_wide = motech_vec3_length(depth) / fmaxf(motech_vec3_length(across), 1e-6f);
@@ -1830,15 +1996,70 @@ static void weapon_light(ShadowBody *b) {
         shown[at] = value;
     }
     const size_t brightest = met > 3u ? met / 3u : 1u;
-    float amount = 0.0f;
     for (size_t i = 0; met > 0 && i < brightest; ++i)
         weapon_measured.shown += shown[i] / (float)brightest;
     weapon_measured.walls = (uint32_t)met;
-    if (met > 0)
-        amount = BESIDE_WALLS * weapon_measured.shown;
-    else
+}
+
+/**
+ * Gives a weapon its even light. It has half the colour of the weak light there, and falls a little more from above.
+ *
+ * @param b The weapon, with its level and the weak light around it. Receives its even light.
+ * @param even How much even light it takes.
+ */
+static void weapon_even(ShadowBody *b, float even) {
+    float color[3] = {0.0f, 0.0f, 0.0f};
+    for (int face = 0; face < 6; ++face)
+        for (int k = 0; k < 3; ++k)
+            color[k] += b->air[face][k];
+    const float bright = brightness(color[0], color[1], color[2]);
+    static const float falls[6] = {1.0f, 1.0f, 1.25f, 0.6f, 1.0f, 1.0f};
+    for (int face = 0; face < 6; ++face)
+        for (int k = 0; k < 3; ++k)
+            b->air[face][k] = even * falls[face] * (bright > 0.0f ? 0.5f + 0.5f * color[k] / bright : 1.0f) / b->level;
+}
+
+/**
+ * Lights a weapon in the hand by the scene its player looks at. Thirty looks over the picture above the weapon measure what
+ * the walls show, and the mean of the brightest third sets the amount, since the eye holds the weapon against the lit part.
+ * The lamps that reach the weapon give it its shape: up to two fifths of the amount come from them, and the rest is even
+ * light. So a lamp behind the weapon does not turn it black and one in front not white. The caller holds the lock.
+ *
+ * @param b The weapon. Receives its level and its even light.
+ */
+static void weapon_light(ShadowBody *b) {
+    /* The light on the weapon for each part of brightness that the walls show, set on stills of four levels. The minigun then
+     * shows on the screen at 0.4 to 1.2 of the lit walls. A black gun stays black under it. */
+    static constexpr float BESIDE_WALLS = 3.5f;
+    static constexpr float BESIDE_AIR = 0.42f; /* with no wall in view, for each part of the even light */
+    static constexpr float SHAPE = 0.4f;
+    static constexpr float MOST = 4.0f; /* a far lamp is not blown up beyond this */
+    static constexpr float EASE = 0.2f; /* a third of a second from room to room */
+    const MoTechVec3 middle = {(b->low[0] + b->high[0]) * 0.5f, (b->low[1] + b->high[1]) * 0.5f,
+                               (b->low[2] + b->high[2]) * 0.5f};
+    const float metres[3] = {middle.x / (float)R_RIG_UNITS_PER_METRE, middle.y / (float)R_RIG_UNITS_PER_METRE,
+                             middle.z / (float)R_RIG_UNITS_PER_METRE};
+    b->level = 1.0f;
+    level_air(metres, b->air);
+    /* A bot has a number past the seats, so its view is found by that number and not by its place in the list. */
+    const View *view = view_of(b->player);
+    MoTechVec3 eye;
+    if (!view || !view_eye(view, &eye))
+        return;
+    const size_t number = (size_t)(view - views);
+    const float *m = view->world;
+    const MoTechVec3 ahead = motech_vec3_normalize((MoTechVec3){m[3], m[7], m[11]});
+    const MoTechVec3 side = motech_vec3_normalize(motech_vec3_cross(ahead, (MoTechVec3){0.0f, 1.0f, 0.0f}));
+    const MoTechVec3 up = motech_vec3_cross(side, ahead);
+    /* The picture says where its right lies, for the world of the game has the other hand than a cross product. */
+    const MoTechVec3 right = motech_vec3_normalize((MoTechVec3){m[0], m[4], m[8]});
+    weapon_looks(view, eye, ahead);
+    float amount = BESIDE_WALLS * weapon_measured.shown;
+    if (weapon_measured.walls == 0) {
+        amount = 0.0f;
         for (int face = 0; face < 6; ++face)
             amount += BESIDE_AIR * brightness(b->air[face][0], b->air[face][1], b->air[face][2]) / 6.0f;
+    }
     if (number < WEAPON_VIEWS) {
         const float before = weapon_amount[1][number];
         amount = before > 0.0f ? before + (amount - before) * EASE : amount;
@@ -1859,16 +2080,7 @@ static void weapon_light(ShadowBody *b) {
     weapon_measured.amount = amount;
     weapon_measured.lamps = lamps;
     weapon_measured.level = b->level;
-    /* The even light has half the colour of the weak light there, and falls a little more from above. */
-    float color[3] = {0.0f, 0.0f, 0.0f};
-    for (int face = 0; face < 6; ++face)
-        for (int k = 0; k < 3; ++k)
-            color[k] += b->air[face][k];
-    const float bright = brightness(color[0], color[1], color[2]);
-    static const float falls[6] = {1.0f, 1.0f, 1.25f, 0.6f, 1.0f, 1.0f};
-    for (int face = 0; face < 6; ++face)
-        for (int k = 0; k < 3; ++k)
-            b->air[face][k] = even * falls[face] * (bright > 0.0f ? 0.5f + 0.5f * color[k] / bright : 1.0f) / b->level;
+    weapon_even(b, even);
 }
 
 /**
@@ -2054,6 +2266,43 @@ static MoTechVec3 air_way(MoTechVec3 middle, float *rate) {
 }
 
 /**
+ * Gives one body the tiles of the level: that of the light which shades it, and that of the light before while the shadow moves
+ * over. The caller holds the lock.
+ *
+ * @param b The body.
+ * @param caster The body as the planner takes it.
+ * @param eyes Eyes of the views.
+ * @param eye_count Their number, at least 1.
+ * @param level Number of lights of the level, at least 1.
+ * @param thrown How far behind the body its shadow ends.
+ * @return MOTECH_OK or the refusal of the planner.
+ */
+static int level_tiles_plan(const ShadowBody *b, const MoTechShadowCaster *caster, const MoTechVec3 *eyes, size_t eye_count,
+                            size_t level, float thrown) {
+    /* Weak light has no far shadow, and a longer one would show on the floor below. */
+    static constexpr float SHORT_THROW = 100.0f;
+    const uint32_t before = frame_lights.plan.tile_count, most = shadow_budget()->tiles_per_caster;
+    float air = 0.0f;
+    const MoTechVec3 way = air_way(caster->center, &air);
+    const BodyLamp lamp = lamp_choose(b, caster->center, air);
+    const uint32_t both[2] = {lamp.light, lamp.last};
+    const float dark[2] = {lamp.moved, 1.0f - lamp.moved};
+    int status = MOTECH_OK;
+    for (size_t i = 0; status == MOTECH_OK && i < 2; ++i) {
+        if (both[i] == 0 || both[i] > level || frame_lights.plan.tile_count - before >= most)
+            continue;
+        const uint32_t number = both[i] - 1u;
+        MoTechLight light = frame_lights.lights[number];
+        const bool weak = both[i] == level;
+        if (weak)
+            light.direction = way;
+        status = tiles_plan(caster, eyes, eye_count, &light, &number, 1, 1, weak && !b->elevated ? SHORT_THROW : thrown);
+        frame_lights.dark[number] = fmaxf(frame_lights.dark[number], dark[i]);
+    }
+    return status;
+}
+
+/**
  * Gives one body its tiles: one light of the level, and the strongest shots beside it. A preview takes the tile of its own light
  * and no other. The caller holds the lock.
  *
@@ -2079,27 +2328,7 @@ static int body_plan(const Turn *turn, const MoTechVec3 *eyes, size_t eye_count,
         const uint32_t row = b->own_light - 1u;
         return tiles_plan(&caster, eyes, eye_count, &frame_lights.lights[row], &row, 1, 1, caster.radius);
     }
-    int status = MOTECH_OK;
-    if (level > 0) {
-        float air = 0.0f;
-        const MoTechVec3 way = air_way(caster.center, &air);
-        const BodyLamp lamp = lamp_choose(b, caster.center, air);
-        const uint32_t both[2] = {lamp.light, lamp.last};
-        const float dark[2] = {lamp.moved, 1.0f - lamp.moved};
-        for (size_t i = 0; status == MOTECH_OK && i < 2; ++i) {
-            if (both[i] == 0 || both[i] > level || frame_lights.plan.tile_count - before >= budget->tiles_per_caster)
-                continue;
-            MoTechLight light = frame_lights.lights[both[i] - 1u];
-            const uint32_t number = both[i] - 1u;
-            /* Weak light has no far shadow, and a longer one would show on the floor below. */
-            static constexpr float SHORT_THROW = 100.0f;
-            const bool weak = both[i] == level;
-            if (weak)
-                light.direction = way;
-            status = tiles_plan(&caster, eyes, eye_count, &light, &number, 1, 1, weak && !b->elevated ? SHORT_THROW : thrown);
-            frame_lights.dark[number] = fmaxf(frame_lights.dark[number], dark[i]);
-        }
-    }
+    const int status = level > 0 ? level_tiles_plan(b, &caster, eyes, eye_count, level, thrown) : MOTECH_OK;
     uint32_t count = 0;
     for (size_t i = level; i < frame_lights.set.world_light_count; ++i) {
         if ((frame_lights.lights[i].flags & (uint32_t)MOTECH_LIGHT_NO_SHADOW) != 0)
@@ -2111,6 +2340,82 @@ static int body_plan(const Turn *turn, const MoTechVec3 *eyes, size_t eye_count,
     return status != MOTECH_OK ? status
                                : tiles_plan(&caster, eyes, eye_count, lights, numbers, count,
                                             budget->tiles_per_caster - used, thrown);
+}
+
+/**
+ * Finds the eyes of the frame. The caller holds the lock.
+ *
+ * @param eyes Receives them, with room for one a view and at least one.
+ * @return Their number. A frame whose views have none is seen from its camera.
+ */
+static size_t eyes_find(MoTechVec3 *eyes) {
+    size_t count = 0;
+    for (size_t i = 0; i < view_count; ++i)
+        count += view_eye(&views[i], &eyes[count]) ? 1u : 0u;
+    if (count == 0) {
+        const float *camera = frame_lights.set.camera;
+        eyes[count++] = (MoTechVec3){camera[0], camera[1], camera[2]};
+    }
+    return count;
+}
+
+/**
+ * Tells whether a body takes its tiles after another one.
+ *
+ * @param left The one body.
+ * @param right The other.
+ * @return True when left goes after right.
+ */
+static bool turn_after(const Turn *left, const Turn *right) {
+    if (left->rank != right->rank)
+        return left->rank > right->rank;
+    return left->away > right->away;
+}
+
+/**
+ * Puts the bodies that cast in the order they take their tiles. The caller holds the lock.
+ *
+ * @param eyes Eyes of the views.
+ * @param eye_count Their number.
+ * @param turns Receives the bodies, with room for every one of the frame.
+ * @return How many cast.
+ */
+static size_t turns_find(const MoTechVec3 *eyes, size_t eye_count, Turn *turns) {
+    size_t count = 0;
+    for (size_t i = 0; i < body_count; ++i) {
+        const ShadowBody *b = &bodies[i];
+        const MoTechVec3 low = {b->low[0], b->low[1], b->low[2]}, high = {b->high[0], b->high[1], b->high[2]};
+        const float across = motech_vec3_length(motech_vec3_sub(high, low));
+        if (!b->casts || !isfinite(across) || !(across > 0.0f))
+            continue;
+        const int unlit_rank = b->pickup ? 2 : 1;
+        Turn turn = {.body = b, .number = (uint32_t)i + 1u, .rank = b->own_light != 0 ? 0 : unlit_rank,
+                     .away = INFINITY};
+        for (size_t e = 0; e < eye_count; ++e) {
+            const MoTechVec3 way = motech_vec3_sub(motech_vec3_scale(motech_vec3_add(low, high), 0.5f), eyes[e]);
+            turn.away = fminf(turn.away, motech_vec3_dot(way, way));
+        }
+        size_t at = count++;
+        for (; at > 0 && turn_after(&turns[at - 1u], &turn); --at)
+            turns[at] = turns[at - 1u];
+        turns[at] = turn;
+    }
+    return count;
+}
+
+/**
+ * Sorts the tiles of a plan by their light, since a light reads its tiles as one run.
+ *
+ * @param plan Plan of the frame.
+ */
+static void tiles_sort(MoTechShadowPlan *plan) {
+    for (uint32_t i = 1; i < plan->tile_count; ++i) {
+        const MoTechShadowTile tile = plan->tiles[i];
+        uint32_t at = i;
+        for (; at > 0 && plan->tiles[at - 1u].light > tile.light; --at)
+            plan->tiles[at] = plan->tiles[at - 1u];
+        plan->tiles[at] = tile;
+    }
 }
 
 /**
@@ -2131,8 +2436,9 @@ static int shadows_plan(void) {
         body_lamp_count[1] = 0;
         memset(weapon_amount, 0, sizeof weapon_amount);
     }
-    if (!frame_lights.casting || body_count == 0 || view_count == 0 || world + frame_lights.set.preview_count == 0 ||
-        body_count > MOTECH_SHADOW_MAX_ID)
+    if (!frame_lights.casting || world + frame_lights.set.preview_count == 0)
+        return MOTECH_OK;
+    if (body_count == 0 || view_count == 0 || body_count > MOTECH_SHADOW_MAX_ID)
         return MOTECH_OK;
     Turn *turns = arena_alloc(body_count * sizeof *turns);
     MoTechVec3 *eyes = arena_alloc(view_count * sizeof *eyes);
@@ -2140,45 +2446,12 @@ static int shadows_plan(void) {
     uint32_t *numbers = arena_alloc((world + 1u) * sizeof *numbers);
     if (!turns || !eyes || !lights || !numbers)
         return fail(MOTECH_ERR_NOMEM, "no memory for the shadows of the frame");
-    size_t eye_count = 0;
-    for (size_t i = 0; i < view_count; ++i)
-        eye_count += view_eye(&views[i], &eyes[eye_count]) ? 1u : 0u;
-    if (eye_count == 0) {
-        const float *camera = frame_lights.set.camera;
-        eyes[eye_count++] = (MoTechVec3){camera[0], camera[1], camera[2]};
-    }
-    size_t count = 0;
-    for (size_t i = 0; i < body_count; ++i) {
-        const ShadowBody *b = &bodies[i];
-        const MoTechVec3 low = {b->low[0], b->low[1], b->low[2]}, high = {b->high[0], b->high[1], b->high[2]};
-        const float across = motech_vec3_length(motech_vec3_sub(high, low));
-        if (!b->casts || !isfinite(across) || !(across > 0.0f))
-            continue;
-        const int unlit_rank = b->pickup ? 2 : 1;
-        Turn turn = {.body = b, .number = (uint32_t)i + 1u, .rank = b->own_light != 0 ? 0 : unlit_rank,
-                     .away = INFINITY};
-        for (size_t e = 0; e < eye_count; ++e) {
-            const MoTechVec3 way = motech_vec3_sub(motech_vec3_scale(motech_vec3_add(low, high), 0.5f), eyes[e]);
-            turn.away = fminf(turn.away, motech_vec3_dot(way, way));
-        }
-        size_t at = count++;
-        for (; at > 0 && (turns[at - 1u].rank > turn.rank ||
-                          (turns[at - 1u].rank == turn.rank && turns[at - 1u].away > turn.away)); --at)
-            turns[at] = turns[at - 1u];
-        turns[at] = turn;
-    }
+    const size_t eye_count = eyes_find(eyes);
+    const size_t count = turns_find(eyes, eye_count, turns);
     int status = MOTECH_OK;
-    for (size_t i = 0; status == MOTECH_OK && i < count &&
-                       plan->tile_count < shadow_budget()->tile_count; ++i)
+    for (size_t i = 0; status == MOTECH_OK && i < count && plan->tile_count < shadow_budget()->tile_count; ++i)
         status = body_plan(&turns[i], eyes, eye_count, lights, numbers);
-    /* A light reads its tiles as one run. */
-    for (uint32_t i = 1; i < plan->tile_count; ++i) {
-        const MoTechShadowTile tile = plan->tiles[i];
-        uint32_t at = i;
-        for (; at > 0 && plan->tiles[at - 1u].light > tile.light; --at)
-            plan->tiles[at] = plan->tiles[at - 1u];
-        plan->tiles[at] = tile;
-    }
+    tiles_sort(plan);
     return status;
 }
 
@@ -2210,55 +2483,101 @@ static void texture_paint(R_TextureHandle texture, float out[3]) {
         out[k] = solid > 0.0f ? sum[k] / solid : 0.0f;
 }
 
+/** The walls of a level piece while they are gathered. */
+typedef struct Walls {
+    float (*triangles)[3][3];
+    R_WallSkin *skins;
+    size_t count; /* how many both have room for */
+    size_t made;
+} Walls;
+
+/**
+ * Finds the piece of the bake that holds the light on the walls of a prop.
+ *
+ * @param level Light of the level, or nullptr.
+ * @param bake Number of the piece, counted from 1, or 0.
+ * @param corners Number of corners the prop has.
+ * @return The piece, or nullptr. A piece of another shape is drawn without the images, so its walls hold light off and show none
+ *         that is known.
+ */
+static const Pack_LightPiece *walls_piece(const R_LevelLight *level, uint32_t bake, uint32_t corners) {
+    if (!level || bake == 0 || bake > level->bake.piece_count)
+        return nullptr;
+    const Pack_LightPiece *piece = &level->bake.pieces[bake - 1u];
+    return piece->corner_count == corners && level->bake.corners ? piece : nullptr;
+}
+
+/**
+ * Adds the triangles of one part to the walls.
+ *
+ * @param p Part of the prop.
+ * @param world Matrix the prop stands with.
+ * @param paint Mean colour of its image.
+ * @param places Where each corner of the part lies in the baked images, or nullptr.
+ * @param walls Receives the triangles.
+ */
+static void walls_part(const ModelPart *p, const float world[16], const float paint[3], const float (*places)[2],
+                       Walls *walls) {
+    for (uint32_t k = 0; k + 2u < p->index_count && walls->made < walls->count; k += 3u, ++walls->made) {
+        R_WallSkin *skin = &walls->skins[walls->made];
+        skin->known = places != nullptr;
+        memcpy(skin->paint, paint, sizeof skin->paint);
+        for (uint32_t c = 0; c < 3u; ++c) {
+            R_WeldPlace(world, p->vertices[p->indices[k + c]].position, walls->triangles[walls->made][c]);
+            if (places)
+                memcpy(skin->places[c], places[k + c], sizeof skin->places[c]);
+        }
+    }
+}
+
+/**
+ * Gathers the walls of a prop that hold light off and gives them to the light of the level. The caller holds the lock.
+ *
+ * @param model Live model.
+ * @param world Matrix the prop stands with.
+ * @param bake Number of its piece of the bake, counted from 1, or 0.
+ * @return MOTECH_OK, MOTECH_ERR_NOMEM or the failure of R_LevelLightWallsAdd.
+ */
+static int walls_add(const Model *model, const float world[16], uint32_t bake) {
+    Walls walls = {0};
+    uint32_t corners = 0;
+    for (uint32_t i = 0; i < model->part_count; ++i) {
+        corners += model->parts[i].index_count;
+        if (model->states[model->parts[i].material].blend_mode == R_BLEND_NONE)
+            walls.count += model->parts[i].index_count / 3u;
+    }
+    const R_LevelLight *level = R_LevelLightGet();
+    const Pack_LightPiece *piece = walls_piece(level, bake, corners);
+    const size_t room = walls.count ? walls.count : 1u;
+    walls.triangles = malloc(room * sizeof *walls.triangles);
+    walls.skins = calloc(room, sizeof *walls.skins);
+    const bool ready = walls.triangles && walls.skins;
+    for (uint32_t i = 0; ready && i < model->part_count; ++i) {
+        const ModelPart *p = &model->parts[i];
+        /* Light passes a surface that the eye sees through. */
+        if (model->states[p->material].blend_mode != R_BLEND_NONE)
+            continue;
+        const Variations *shown = &model->variations[p->material];
+        float paint[3];
+        texture_paint(shown->count ? shown->textures[0] : R_TEXTURE_NONE, paint);
+        const float (*places)[2] =
+            piece ? (const float (*)[2])level->bake.corners + piece->first_corner + p->first_index : nullptr;
+        walls_part(p, world, paint, places, &walls);
+    }
+    const int status = ready ? R_LevelLightWallsAdd(bake, (const float (*)[3][3])walls.triangles, walls.skins, walls.made)
+                             : fail(MOTECH_ERR_NOMEM, "no memory for the walls of a prop");
+    free(walls.skins);
+    free(walls.triangles);
+    return status;
+}
+
 int R_ModelWallsAdd(R_ModelHandle handle, const float world[16], uint32_t bake) {
     if (!world || !all_finite(world, 16))
         return fail(MOTECH_ERR_INVALID, "the walls of a prop need a finite matrix");
     pthread_mutex_lock(&lock);
     const Model *model = model_at(handle);
-    size_t count = 0;
-    uint32_t corners = 0;
-    for (uint32_t i = 0; model && i < model->part_count; ++i) {
-        corners += model->parts[i].index_count;
-        if (model->states[model->parts[i].material].blend_mode == R_BLEND_NONE)
-            count += model->parts[i].index_count / 3u;
-    }
-    /* A piece of another shape is drawn without the images, so its walls hold light off and show none that is known. */
-    const R_LevelLight *level = R_LevelLightGet();
-    const Pack_LightPiece *piece = level && bake > 0 && bake <= level->bake.piece_count ? &level->bake.pieces[bake - 1u] : nullptr;
-    if (piece && (piece->corner_count != corners || !level->bake.corners))
-        piece = nullptr;
-    float (*triangles)[3][3] = malloc((count ? count : 1u) * sizeof *triangles);
-    R_WallSkin *skins = calloc(count ? count : 1u, sizeof *skins);
-    size_t at = 0;
-    for (uint32_t i = 0; model && triangles && skins && i < model->part_count; ++i) {
-        const ModelPart *p = &model->parts[i];
-        /* Light passes a surface that the eye sees through. */
-        if (model->states[p->material].blend_mode != R_BLEND_NONE)
-            continue;
-        const Variations *images = &model->variations[p->material];
-        float paint[3];
-        texture_paint(images->count ? images->textures[0] : R_TEXTURE_NONE, paint);
-        const float (*places)[2] =
-            piece ? (const float (*)[2])level->bake.corners + piece->first_corner + p->first_index : nullptr;
-        for (uint32_t k = 0; k + 2u < p->index_count && at < count; k += 3u, ++at) {
-            skins[at].known = places != nullptr;
-            memcpy(skins[at].paint, paint, sizeof paint);
-            for (uint32_t c = 0; c < 3u; ++c) {
-                R_WeldPlace(world, p->vertices[p->indices[k + c]].position, triangles[at][c]);
-                if (places)
-                    memcpy(skins[at].places[c], places[k + c], sizeof skins[at].places[c]);
-            }
-        }
-    }
-    int status;
-    if (!model)
-        status = fail(MOTECH_ERR_NOT_FOUND, "the model handle is not registered");
-    else if (!triangles || !skins)
-        status = fail(MOTECH_ERR_NOMEM, "no memory for the walls of a prop");
-    else
-        status = R_LevelLightWallsAdd(bake, (const float (*)[3][3])triangles, skins, at);
-    free(skins);
-    free(triangles);
+    const int status =
+        model ? walls_add(model, world, bake) : fail(MOTECH_ERR_NOT_FOUND, "the model handle is not registered");
     pthread_mutex_unlock(&lock);
     return status;
 }
@@ -2271,44 +2590,57 @@ void R_ModelWeaponLight(R_WeaponLight *out) {
     pthread_mutex_unlock(&lock);
 }
 
+/** Gives every body and every waiting draw its light of the level. The caller holds the lock. */
+static void bodies_light(void) {
+    for (size_t i = 0; i < body_count; ++i)
+        if (bodies[i].weapon)
+            weapon_light(&bodies[i]);
+        else
+            bodies[i].level = 1.0f;
+    for (const LightNote *note = frame_lights.notes; note; note = note->next) {
+        const ShadowBody *body = &bodies[note->body - 1u];
+        memcpy(note->light->share, body->share, sizeof note->light->share);
+        note->light->level = body->level;
+        if (body->weapon)
+            memcpy(note->light->air, body->air, sizeof note->light->air);
+        room_light(&note->room, frame_lights.set.exposure * note->light->level, note->light->air);
+    }
+    fog_follow(&frame_lights.set);
+}
+
+/**
+ * Writes the rows of the frame's lights that the shader reads. The caller holds the lock.
+ *
+ * @return MOTECH_OK or the refusal of a light.
+ */
+static int lights_pack(void) {
+    const R_LightSet *set = &frame_lights.set;
+    const MoTechLevelLight *look = frame_lights.level ? &frame_lights.level->profile.level : nullptr;
+    for (uint32_t i = 0; i < set->light_count + set->preview_count; ++i) {
+        const int status = motech_light_pack(&frame_lights.lights[i], i, look, &frame_lights.plan, &frame_lights.rows[i]);
+        if (status != MOTECH_OK)
+            return fail(status, "a light of the frame was refused");
+        if (frame_lights.level && i < set->rig_count + set->room_count)
+            frame_lights.rows[i].flags = frame_lights.dark[i];
+    }
+    return MOTECH_OK;
+}
+
 int R_ModelFrameFinish(void) {
     pthread_mutex_lock(&lock);
     int status = MOTECH_OK;
     if (frame_lights.ready) {
-        if (frame_lights.level) {
-            for (size_t i = 0; i < body_count; ++i)
-                if (bodies[i].own_light == 0)
-                    lamp_shares(bodies[i].low, bodies[i].high, bodies[i].share);
-        }
+        for (size_t i = 0; frame_lights.level && i < body_count; ++i)
+            if (bodies[i].own_light == 0)
+                lamp_shares(bodies[i].low, bodies[i].high, bodies[i].share);
         status = shadows_plan();
-        if (frame_lights.level) {
-            for (size_t i = 0; i < body_count; ++i)
-                if (bodies[i].weapon)
-                    weapon_light(&bodies[i]);
-                else
-                    bodies[i].level = 1.0f;
-            for (const LightNote *note = frame_lights.notes; note; note = note->next) {
-                memcpy(note->light->share, bodies[note->body - 1u].share, sizeof note->light->share);
-                note->light->level = bodies[note->body - 1u].level;
-                if (bodies[note->body - 1u].weapon)
-                    memcpy(note->light->air, bodies[note->body - 1u].air, sizeof note->light->air);
-                room_light(&note->room, frame_lights.set.exposure * note->light->level, note->light->air);
-            }
-        }
-        R_LightSet *set = &frame_lights.set;
         if (frame_lights.level)
-            fog_follow(set);
+            bodies_light();
+        R_LightSet *set = &frame_lights.set;
         set->tile_count = frame_lights.plan.tile_count;
         set->atlas_side = set->tile_count ? shadow_budget()->atlas_side : 0u;
-        for (uint32_t i = 0; status == MOTECH_OK && i < set->light_count + set->preview_count; ++i) {
-            status = motech_light_pack(&frame_lights.lights[i], i,
-                                       frame_lights.level ? &frame_lights.level->profile.level : nullptr,
-                                       &frame_lights.plan, &frame_lights.rows[i]);
-            if (status != MOTECH_OK)
-                status = fail(status, "a light of the frame was refused");
-            else if (frame_lights.level && i < set->rig_count + set->room_count)
-                frame_lights.rows[i].flags = frame_lights.dark[i];
-        }
+        if (status == MOTECH_OK)
+            status = lights_pack();
     }
     pthread_mutex_unlock(&lock);
     return status;
@@ -2460,6 +2792,93 @@ static void mix_set(const R_ModelState *s, bool textured, R_DrawState *ds) {
 }
 
 /**
+ * Places a pass in a view.
+ *
+ * @param view View of the draw.
+ * @param args What to draw.
+ * @param pass Pass to place.
+ */
+static void pass_project(const View *view, const DrawArgs *args, R_Pass *pass) {
+    if (args->sky) {
+        float modelview[16];
+        memcpy(modelview, view->modelview, sizeof modelview);
+        modelview[12] = modelview[13] = modelview[14] = 0.0f;
+        view_fold(view->projection, modelview, pass->projection.matrix);
+    } else {
+        memcpy(pass->projection.matrix, view->clip, sizeof view->clip);
+    }
+    pass->held = weapon_pass || held_draws;
+    /* The sky is as far as ever wherever the eye stands, and what the hand holds goes with the eye. */
+    for (int k = 0; k < 3 && !pass->held && !args->sky; ++k)
+        pass->step[k] = view->step[k] - args->state->step[k];
+}
+
+/**
+ * Sets what a pass takes from the light of the level. The caller holds the lock and has filled the lights.
+ *
+ * @param args What to draw.
+ * @param ds Draw state of the pass.
+ * @param pass Pass to set.
+ */
+static void pass_rig(const DrawArgs *args, const R_DrawState *ds, R_Pass *pass) {
+    const R_ModelState *s = args->state;
+    /* The rig lights the level's world, not the menu's previews. */
+    pass->rig = frame_lights.set.rig_on && !s->overlay && !s->preview;
+    if (!pass->rig)
+        return;
+    pass->rig_inward = args->inward;
+    /* The glow and the glass of a pickup keep the shade of the original, and a surface with no shade its own light. */
+    const bool glass = s->pickup && ds->blend_mode != R_BLEND_NONE;
+    pass->self_lit = !mix_shaded(s->mix) || glass;
+    pass->pickup = s->pickup && !pass->self_lit;
+}
+
+/**
+ * Sets how a pass shades itself: by the light of its preview and by the relief of its normal map.
+ *
+ * @param args What to draw.
+ * @param pass Pass to set. Its rig members are set already.
+ */
+static void pass_own(const DrawArgs *args, R_Pass *pass) {
+    const R_ModelState *s = args->state;
+    const bool keyed = s->lights.enabled && !s->vertex_light && mix_shaded(s->mix);
+    pass->own_shadow = s->preview && keyed ? args->own_light : 0u;
+    /* A preview has the shade of its own light in its colours, and the clear parts of a pickup show their paint as if under
+     * it. A mapped surface that the level lights takes the map in that light instead. */
+    const bool mapped = args->material->normal_map != 0 && keyed;
+    pass->relief = mapped && (!pass->rig || pass->self_lit);
+}
+
+/**
+ * Gives a pass with normals the lights of the frame. The caller holds the lock.
+ *
+ * @param args What to draw.
+ * @param ds Draw state of the pass.
+ * @param pass Pass to light.
+ */
+static void pass_light(const DrawArgs *args, const R_DrawState *ds, R_Pass *pass) {
+    const R_ModelState *s = args->state;
+    lights_fill();
+    if (weapon_pass && !frame_lights.weapon_lighting)
+        return;
+    pass_rig(args, ds, pass);
+    pass_own(args, pass);
+    /* The weapon keeps its key light with no light in the frame, so its shade does not jump with the first one. */
+    const bool reached = frame_lights.set.light_count > 0 || pass->rig || weapon_pass;
+    if (!reached && !pass->relief && !pass->own_shadow)
+        return;
+    pass->lit = true;
+    pass->weapon_pass = weapon_pass;
+    pass->body = args->body && !weapon_pass;
+    pass->shadow_caster = args->caster;
+    pass->own_shots = weapon_pass || s->preview ? 0u : own_shots(shooter_drawn);
+    pass->baked = pass->rig && args->baked;
+    pass->body_light = pass->rig ? args->body_light : nullptr;
+    pass->lights = &frame_lights.set;
+    pass->mesh.normals = args->normals;
+}
+
+/**
  * Builds the pass of one draw and records it in the open frame. The caller holds the lock.
  *
  * @param args What to draw.
@@ -2494,14 +2913,7 @@ static int submit(const DrawArgs *args) {
 
     R_Pass pass;
     R_PassInit(&pass);
-    if (args->sky) {
-        float modelview[16];
-        memcpy(modelview, view->modelview, sizeof modelview);
-        modelview[12] = modelview[13] = modelview[14] = 0.0f;
-        view_fold(view->projection, modelview, pass.projection.matrix);
-    } else {
-        memcpy(pass.projection.matrix, view->clip, sizeof view->clip);
-    }
+    pass_project(view, args, &pass);
     pass.checked = args->known && *args->known ? R_CHECKED_MESH : R_CHECKED_NONE;
     pass.viewport = s->view;
     pass.scissor = s->scissor;
@@ -2511,10 +2923,6 @@ static int submit(const DrawArgs *args) {
     pass.overlay = s->overlay;
     pass.ui = s->overlay || s->preview;
     pass.moves = args->moves;
-    pass.held = weapon_pass || held_draws;
-    /* The sky is as far as ever wherever the eye stands, and what the hand holds goes with the eye. */
-    for (int k = 0; k < 3 && !pass.held && !args->sky; ++k)
-        pass.step[k] = view->step[k] - s->step[k];
     pass.mesh = (R_Mesh){.vertices = args->vertices,
                          .vertex_count = args->vertex_count,
                          .indices = args->indices,
@@ -2528,34 +2936,8 @@ static int submit(const DrawArgs *args) {
     pass.has_mesh = true;
     pass.draw_states = &slot->state;
     pass.draw_state_count = 1;
-    if (args->normals) {
-        lights_fill();
-    }
-    if (args->normals && (!weapon_pass || frame_lights.weapon_lighting)) {
-        /* The rig lights the level's world, not the menu's previews. */
-        pass.rig = frame_lights.set.rig_on && !s->overlay && !s->preview;
-        pass.rig_inward = pass.rig && args->inward;
-        /* The glow and the glass of a pickup keep the shade of the original, and a surface with no shade its own light. */
-        pass.self_lit = pass.rig && (!mix_shaded(s->mix) || (s->pickup && ds->blend_mode != R_BLEND_NONE));
-        pass.pickup = pass.rig && s->pickup && !pass.self_lit;
-        pass.own_shadow = s->preview && !s->vertex_light && s->lights.enabled && mix_shaded(s->mix) ? args->own_light : 0u;
-        /* A preview has the shade of its own light in its colours, and the clear parts of a pickup show their paint as if under
-         * it. A mapped surface that the level lights takes the map in that light instead. */
-        pass.relief = args->material->normal_map != 0 && s->lights.enabled && !s->vertex_light && mix_shaded(s->mix) &&
-                      (!pass.rig || pass.self_lit);
-        /* The weapon keeps its key light with no light in the frame, so its shade does not jump with the first one. */
-        if (frame_lights.set.light_count > 0 || pass.rig || weapon_pass || pass.relief || pass.own_shadow) {
-            pass.lit = true;
-            pass.weapon_pass = weapon_pass;
-            pass.body = args->body && !weapon_pass;
-            pass.shadow_caster = args->caster;
-            pass.own_shots = weapon_pass || s->preview ? 0u : own_shots(shooter_drawn);
-            pass.baked = pass.rig && args->baked;
-            pass.body_light = pass.rig ? args->body_light : nullptr;
-            pass.lights = &frame_lights.set;
-            pass.mesh.normals = args->normals;
-        }
-    }
+    if (args->normals)
+        pass_light(args, ds, &pass);
     status = R_FramePass(&pass);
     if (status == MOTECH_OK && args->known)
         *args->known = true;
@@ -2900,6 +3282,44 @@ static Placed *placed_add(size_t model, uint32_t part, const float m[16], uint64
 }
 
 /**
+ * Looks a part of a level piece up among the placed ones.
+ *
+ * @param model Slot of the model.
+ * @param part Index of the part.
+ * @param m Matrix the part is placed with.
+ * @param hash Hash of the three.
+ * @return The piece, or nullptr when it was not placed yet.
+ */
+static Placed *placed_find(size_t model, uint32_t part, const float m[16], uint64_t hash) {
+    Placed *found = placed_buckets ? placed_table[hash & (placed_buckets - 1u)] : nullptr;
+    for (; found; found = found->next) {
+        const bool keyed = found->hash == hash && found->model == model && found->part == part;
+        if (keyed && memcmp((const unsigned char *)found->matrix, (const unsigned char *)m, sizeof found->matrix) == 0)
+            return found;
+    }
+    return nullptr;
+}
+
+/**
+ * Gives a placed piece its normals in the world.
+ *
+ * @param found Placed piece.
+ * @param p Its part.
+ * @param at Its placement.
+ * @return True, or false when memory ran out.
+ */
+static bool placed_normals(Placed *found, const ModelPart *p, const Placement *at) {
+    if (found->normals)
+        return true;
+    found->normals = malloc((size_t)p->vertex_count * sizeof *found->normals);
+    if (!found->normals)
+        return false;
+    for (uint32_t v = 0; v < p->vertex_count; ++v) /* turn writes a finite normal whatever it reads */
+        turn(at->matrices[0], p->mirrored && at->mirrored[0] ? p->mirrored[v] : p->normals[v], found->normals[v]);
+    return true;
+}
+
+/**
  * Finds a part of a level piece as it stands in the world, or places it.
  *
  * @param model Live model.
@@ -2917,13 +3337,7 @@ static Placed *placed_level(const Model *model, uint32_t part, const Placement *
     const float *m = at->matrices[0];
     const size_t slot = (size_t)(model - models);
     const uint64_t hash = placed_hash(slot, part, m);
-    Placed *found = placed_buckets ? placed_table[hash & (placed_buckets - 1u)] : nullptr;
-    while (found) {
-        const bool keyed = found->hash == hash && found->model == slot && found->part == part;
-        if (keyed && memcmp((const unsigned char *)found->matrix, (const unsigned char *)m, sizeof found->matrix) == 0)
-            break;
-        found = found->next;
-    }
+    Placed *found = placed_find(slot, part, m, hash);
     if (!found)
         found = placed_add(slot, part, m, hash);
     if (!found)
@@ -2934,13 +3348,8 @@ static Placed *placed_level(const Model *model, uint32_t part, const Placement *
         if (drawn || !placed_shade(found, p, state, painted))
             return nullptr;
     }
-    if (lit && !found->normals) {
-        found->normals = malloc((size_t)p->vertex_count * sizeof *found->normals);
-        if (!found->normals)
-            return nullptr;
-        for (uint32_t v = 0; v < p->vertex_count; ++v) /* turn writes a finite normal whatever it reads */
-            turn(m, p->mirrored && at->mirrored[0] ? p->mirrored[v] : p->normals[v], found->normals[v]);
-    }
+    if (lit && !placed_normals(found, p, at))
+        return nullptr;
     found->frame = frame_serial;
     return found;
 }
@@ -3034,6 +3443,252 @@ static const R_BodyLight *body_light_of(const R_Vertex *vertices, uint32_t count
     return out;
 }
 
+/** How the lights of the frame meet one draw. */
+typedef struct DrawKind {
+    bool lit;     /* the draw needs normals */
+    bool linear;  /* a level with a light profile lights it */
+    bool leveled; /* the light of the level or of its rig lights it */
+    bool solid;   /* nothing shows through it */
+    bool painted; /* its vertex colours are paint alone, with no light of the original in them */
+} DrawKind;
+
+/** The body a draw belongs to. */
+typedef struct BodyUse {
+    size_t body;        /* its number, counted from 1, or 0 */
+    uint32_t caster;    /* the same for a draw that casts, else 0 */
+    uint32_t own_light; /* the light row that shades a preview, counted from 1, or 0 */
+} BodyUse;
+
+/** The vertices of a draw in the world. */
+typedef struct DrawMesh {
+    Placed *kept; /* the level piece that holds them, or nullptr for arrays of the frame */
+    R_Vertex *vertices;
+    float (*normals)[3]; /* nullptr for a draw no light reaches */
+} DrawMesh;
+
+/**
+ * Builds the material of a draw with the image and the normal map of the variation it shows. The caller holds the lock.
+ *
+ * @param model Live model.
+ * @param material Index of the material.
+ * @param state Draw state.
+ * @return The material.
+ */
+static R_Material material_shown(const Model *model, uint32_t material, const R_ModelState *state) {
+    R_Material out = model->materials[material];
+    const Variations *shown = &model->variations[material];
+    if (shown->count) {
+        const uint32_t pick = variation_pick(shown, state);
+        out.texture_index = shown->textures[pick];
+        /* The weapon fills the view from a hand's length, where relief from a small image reads as noise. */
+        out.normal_map = frame_lights.relief && !weapon_pass ? shown->normals[pick] : 0u;
+    }
+    return out;
+}
+
+/**
+ * Tells whether any light of the frame reads the normals of a draw. The caller holds the lock.
+ *
+ * @param material Material of the draw.
+ * @param state Draw state.
+ * @return True when the draw needs normals.
+ */
+static bool draw_lit(const R_Material *material, const R_ModelState *state) {
+    if (frame_lights.set.light_count > 0 || frame_lights.set.rig_on || material->normal_map != 0)
+        return true;
+    if (weapon_pass && frame_lights.weapon_lighting)
+        return true;
+    /* A preview shades itself by its own light, also in a frame that holds no other. */
+    return state->preview && state->caster != 0 && state->lights.enabled && frame_lights.casting;
+}
+
+/**
+ * Finds how the lights of the frame meet a draw. The caller holds the lock.
+ *
+ * @param model Live model.
+ * @param p Part drawn.
+ * @param material Material of the draw.
+ * @param state Draw state.
+ * @return What the draw takes from them.
+ */
+static DrawKind draw_kind(const Model *model, const ModelPart *p, const R_Material *material, const R_ModelState *state) {
+    const bool world = !state->overlay && !state->preview;
+    DrawKind kind = {.lit = draw_lit(material, state),
+                     .linear = frame_lights.level != nullptr && world,
+                     .leveled = frame_lights.set.rig_on && world,
+                     .solid = state->blend == R_BLEND_NONE && model->states[p->material].blend_mode == R_BLEND_NONE};
+    /* A clear part of a pickup takes no light of the level, so it keeps the shade of the original. Its bare paint would show as
+     * if under full light, a pale pane in a dark room. Under a rig a textured surface keeps that shade too: the shader takes its
+     * hue and its dark corners from it and all brightness from the rig. A level with a light profile holds both in its bake. */
+    const bool pane = state->pickup && !kind.solid;
+    const bool textured = model->variations[p->material].count != 0;
+    const bool shaded = pane || (!kind.linear && textured && mix_plain(state));
+    kind.painted = kind.leveled && !shaded;
+    return kind;
+}
+
+/**
+ * Places the vertices of a draw in the world, or finds those a level piece keeps. The caller holds the lock.
+ *
+ * @param model Live model.
+ * @param part Index of the part.
+ * @param at The placement.
+ * @param state Draw state.
+ * @param kind How the lights meet the draw.
+ * @param out Receives the vertices.
+ * @return True, or false when memory ran out.
+ */
+static bool draw_mesh(const Model *model, uint32_t part, const Placement *at, const R_ModelState *state,
+                      const DrawKind *kind, DrawMesh *out) {
+    const ModelPart *p = &model->parts[part];
+    *out = (DrawMesh){0};
+    if (state->level && !at->bones)
+        out->kept = placed_level(model, part, at, state, kind->lit, kind->painted);
+    if (out->kept) {
+        out->vertices = out->kept->vertices;
+        out->normals = kind->lit ? out->kept->normals : nullptr;
+        return true;
+    }
+    out->vertices = arena_alloc((size_t)p->vertex_count * sizeof *out->vertices);
+    if (kind->lit)
+        out->normals = arena_alloc((size_t)p->vertex_count * sizeof *out->normals);
+    if (!out->vertices || (kind->lit && !out->normals))
+        return false;
+    part_place(p, at, state, kind->painted, out->vertices, out->normals);
+    return true;
+}
+
+/**
+ * Remembers the matrix the walls of the level are drawn with in the active view. The caller holds the lock.
+ *
+ * @param state Draw state.
+ */
+static void view_world_keep(const R_ModelState *state) {
+    if (!state->level || state->overlay || state->preview)
+        return;
+    View *view = active_player >= 0 ? view_of(active_player) : nullptr;
+    if (!view)
+        return;
+    R_MatrixMultiply(view->world, view->projection, view->modelview);
+    view->has_world = true;
+}
+
+/**
+ * Counts a draw of a preview to its body. The caller holds the lock.
+ *
+ * @param state Draw state.
+ * @param vertices Vertices in the world.
+ * @param count Their number.
+ * @param solid True when nothing shows through the draw.
+ * @param use Receives the body.
+ * @return MOTECH_OK or MOTECH_ERR_NOMEM.
+ */
+static int preview_use(const R_ModelState *state, const R_Vertex *vertices, uint32_t count, bool solid, BodyUse *use) {
+    if (!solid) {
+        use->body = body_find(state->caster);
+    } else {
+        const int noted = preview_note(state, vertices, count, &use->body);
+        if (noted != MOTECH_OK)
+            return noted;
+        ShadowBody *own = &bodies[use->body - 1u];
+        if (own->own_light != 0 && own->player == active_player) {
+            own->casts = true;
+            use->caster = (uint32_t)use->body;
+        }
+    }
+    use->own_light = use->body != 0 ? bodies[use->body - 1u].own_light : 0u;
+    return MOTECH_OK;
+}
+
+/**
+ * Counts a draw of the world to its body. The caller holds the lock.
+ *
+ * @param state Draw state.
+ * @param vertices Vertices in the world.
+ * @param count Their number.
+ * @param solid True when nothing shows through the draw.
+ * @param use Receives the body.
+ * @return MOTECH_OK or MOTECH_ERR_NOMEM.
+ */
+static int world_use(const R_ModelState *state, const R_Vertex *vertices, uint32_t count, bool solid, BodyUse *use) {
+    /* The weapon in the hand is a body of its own beside the fighter that holds it. */
+    const uint64_t key = weapon_pass ? ~state->caster : state->caster;
+    if (!solid) {
+        use->body = body_find(key);
+        return MOTECH_OK;
+    }
+    const int noted = body_note(key, vertices, count, &use->body);
+    if (noted != MOTECH_OK)
+        return noted;
+    ShadowBody *own = &bodies[use->body - 1u];
+    own->weapon = weapon_pass;
+    own->pickup = state->pickup;
+    own->elevated = own->elevated || elevated_draws;
+    if (frame_lights.casting && !weapon_pass && own->player == active_player) {
+        own->casts = true;
+        use->caster = (uint32_t)use->body;
+    }
+    return MOTECH_OK;
+}
+
+/**
+ * Tells whether a draw is part of a body. The viewer's own weapon and a see through part cast nothing. A pickup is a body only
+ * where the level lights it.
+ *
+ * @param state Draw state.
+ * @param kind How the lights meet the draw.
+ * @return True for a part of a body.
+ */
+static bool draw_bodily(const R_ModelState *state, const DrawKind *kind) {
+    return state->caster != 0 && (!state->pickup || kind->leveled);
+}
+
+/**
+ * Counts a draw to the body it belongs to. A preview casts on itself alone. The caller holds the lock.
+ *
+ * @param state Draw state.
+ * @param kind How the lights meet the draw.
+ * @param vertices Vertices in the world.
+ * @param count Their number.
+ * @param use Receives the body, which stays empty for a draw of none.
+ * @return MOTECH_OK or MOTECH_ERR_NOMEM.
+ */
+static int body_use(const R_ModelState *state, const DrawKind *kind, const R_Vertex *vertices, uint32_t count,
+                    BodyUse *use) {
+    if (!kind->lit || state->caster == 0)
+        return MOTECH_OK;
+    if (state->preview) {
+        const bool shades = !weapon_pass && frame_lights.casting;
+        return shades ? preview_use(state, vertices, count, kind->solid, use) : MOTECH_OK;
+    }
+    const bool wanted = frame_lights.casting || kind->linear;
+    if (state->overlay || !wanted || !draw_bodily(state, kind))
+        return MOTECH_OK;
+    return world_use(state, vertices, count, kind->solid, use);
+}
+
+/**
+ * Gives a draw its light in a level with a light profile: its place in the baked images, or the weak light around it. The caller
+ * holds the lock.
+ *
+ * @param model Live model.
+ * @param p Part drawn.
+ * @param body Number of its body, or 0.
+ * @param args Draw to change.
+ * @return True, or false when memory ran out.
+ */
+static bool draw_level_light(const Model *model, const ModelPart *p, size_t body, DrawArgs *args) {
+    /* A part of the level has its light in the bake, so the light of the room is for the other models alone. */
+    static const R_LightState none = {0};
+    const R_ModelState *state = args->state;
+    /* A self lit surface takes nothing from the bake and its colour is its light, so no place in the images goes there. */
+    const Pack_LightPiece *piece = mix_shaded(state->mix) ? baked_piece(model, state) : nullptr;
+    if (piece)
+        return corners_split(p, piece, args);
+    args->body_light = body_light_of(args->vertices, p->vertex_count, body, state->level ? &none : &state->lights);
+    return args->body_light != nullptr;
+}
+
 /**
  * Places the vertices of one part in the world, shades them and draws them. The caller holds the lock.
  *
@@ -3046,111 +3701,41 @@ static const R_BodyLight *body_light_of(const R_Vertex *vertices, uint32_t count
 static int draw_placed(const Model *model, uint32_t part, const Placement *at, const R_ModelState *state) {
     const ModelPart *p = &model->parts[part];
     lights_fill();
-    R_Material material = model->materials[p->material];
-    const Variations *shown = &model->variations[p->material];
-    if (shown->count) {
-        const uint32_t pick = variation_pick(shown, state);
-        material.texture_index = shown->textures[pick];
-        /* The weapon fills the view from a hand's length, where relief from a small image reads as noise. */
-        material.normal_map = frame_lights.relief && !weapon_pass ? shown->normals[pick] : 0u;
-    }
-    /* A preview shades itself by its own light, also in a frame that holds no other. */
-    const bool shades_itself = state->preview && state->caster != 0 && state->lights.enabled && frame_lights.casting;
-    const bool lit = frame_lights.set.light_count > 0 || frame_lights.set.rig_on || material.normal_map != 0 || shades_itself ||
-                     (weapon_pass && frame_lights.weapon_lighting);
-    const bool linear = frame_lights.level != nullptr && !state->overlay && !state->preview;
-    const bool leveled = frame_lights.set.rig_on && !state->overlay && !state->preview;
-    const bool solid = state->blend == R_BLEND_NONE && model->states[p->material].blend_mode == R_BLEND_NONE;
-    /* A clear part of a pickup takes no light of the level, so it keeps the shade of the original. Its bare paint would show as
-     * if under full light, a pale pane in a dark room. Under a rig a textured surface keeps that shade too: the shader takes its
-     * hue and its dark corners from it and all brightness from the rig. A level with a light profile holds both in its bake. */
-    const bool shaded = (state->pickup && !solid) || (!linear && shown->count != 0 && mix_plain(state));
-    const bool painted = leveled && !shaded;
-    Placed *kept = state->level && !at->bones ? placed_level(model, part, at, state, lit, painted) : nullptr;
-    R_Vertex *vertices = kept ? kept->vertices : arena_alloc((size_t)p->vertex_count * sizeof *vertices);
-    float (*normals)[3] = nullptr;
-    if (lit)
-        normals = kept ? kept->normals : arena_alloc((size_t)p->vertex_count * sizeof *normals);
-    if (!vertices || (lit && !normals))
+    const R_Material material = material_shown(model, p->material, state);
+    const DrawKind kind = draw_kind(model, p, &material, state);
+    DrawMesh mesh;
+    if (!draw_mesh(model, part, at, state, &kind, &mesh))
         return fail(MOTECH_ERR_NOMEM, "no memory for the placed vertices");
-    if (!kept)
-        part_place(p, at, state, painted, vertices, normals);
     /* A level prop stands still, and so does a model whose vertex light the game computed for the place it stands in. */
     const bool moves = at->before && !state->level && !state->vertex_light;
-    if (moves && !motion_keep(p, at, state, painted, vertices, normals))
+    if (moves && !motion_keep(p, at, state, kind.painted, mesh.vertices, mesh.normals))
         return fail(MOTECH_ERR_NOMEM, "no memory for the motion of the draw");
-    if (state->level && !state->overlay && !state->preview && active_player >= 0) {
-        View *view = view_of(active_player);
-        if (view) {
-            R_MatrixMultiply(view->world, view->projection, view->modelview);
-            view->has_world = true;
-        }
-    }
-    /* A solid body of the world casts. The viewer's own weapon and a see through part do not. A preview casts on itself alone,
-     * and a pickup is a body only where the level lights it. */
-    const bool bodily = state->caster != 0 && (!state->pickup || leveled);
-    uint32_t caster = 0, own_light = 0;
-    size_t body = 0;
-    if (lit && state->caster != 0 && state->preview && !weapon_pass && frame_lights.casting) {
-        if (!solid) {
-            body = body_find(state->caster);
-        } else {
-            const int noted = preview_note(state, vertices, p->vertex_count, &body);
-            if (noted != MOTECH_OK)
-                return noted;
-            if (bodies[body - 1u].own_light != 0 && bodies[body - 1u].player == active_player) {
-                bodies[body - 1u].casts = true;
-                caster = (uint32_t)body;
-            }
-        }
-        own_light = body != 0 ? bodies[body - 1u].own_light : 0u;
-    } else if (lit && bodily && !state->preview && !state->overlay && (frame_lights.casting || linear)) {
-        /* The weapon in the hand is a body of its own beside the fighter that holds it. */
-        const uint64_t key = weapon_pass ? ~state->caster : state->caster;
-        if (!solid) {
-            body = body_find(key);
-        } else {
-            const int noted = body_note(key, vertices, p->vertex_count, &body);
-            if (noted != MOTECH_OK)
-                return noted;
-            ShadowBody *own = &bodies[body - 1u];
-            own->weapon = weapon_pass;
-            own->pickup = state->pickup;
-            own->elevated = own->elevated || elevated_draws;
-            if (frame_lights.casting && !weapon_pass && own->player == active_player) {
-                own->casts = true;
-                caster = (uint32_t)body;
-            }
-        }
-    }
+    view_world_keep(state);
+    BodyUse use = {0};
+    const int noted = body_use(state, &kind, mesh.vertices, p->vertex_count, &use);
+    if (noted != MOTECH_OK)
+        return noted;
     /* The bones of one part share their handedness, so the first vertex speaks for all. */
     const bool mirrored = at->mirrored[at->bones ? at->bones[0] : 0u] != 0;
-    DrawArgs args = {.vertices = vertices,
-                           .caster = caster,
-                           .own_light = own_light,
-                           .normals = (const float(*)[3])normals,
-                           .indices = p->indices,
-                           .vertex_count = p->vertex_count,
-                           .index_count = p->index_count,
-                           .material = &material,
-                           .base = &model->states[p->material],
-                           .sky = false,
-                           .state = state,
-                           .inward = p->mirrored && mirrored,
-                           .mirrored = mirrored,
-                           .body = model->bone_count != 0 || (bodily && !elevated_draws),
-                           .moves = moves,
-                           .known = kept ? &kept->known : nullptr};
-    if (linear) {
-        /* A self lit surface takes nothing from the bake and its colour is its light, so no place in the images goes there. */
-        const Pack_LightPiece *piece = mix_shaded(state->mix) ? baked_piece(model, state) : nullptr;
-        /* A part of the level has its light in the bake, so the light of the room is for the other models alone. */
-        static const R_LightState none = {0};
-        if (!piece)
-            args.body_light = body_light_of(vertices, p->vertex_count, body, state->level ? &none : &state->lights);
-        if (piece ? !corners_split(p, piece, &args) : !args.body_light)
-            return fail(MOTECH_ERR_NOMEM, "no memory for the light of a draw");
-    }
+    const bool bodily = draw_bodily(state, &kind) && !elevated_draws;
+    DrawArgs args = {.vertices = mesh.vertices,
+                     .caster = use.caster,
+                     .own_light = use.own_light,
+                     .normals = (const float(*)[3])mesh.normals,
+                     .indices = p->indices,
+                     .vertex_count = p->vertex_count,
+                     .index_count = p->index_count,
+                     .material = &material,
+                     .base = &model->states[p->material],
+                     .sky = false,
+                     .state = state,
+                     .inward = p->mirrored && mirrored,
+                     .mirrored = mirrored,
+                     .body = model->bone_count != 0 || bodily,
+                     .moves = moves,
+                     .known = mesh.kept ? &mesh.kept->known : nullptr};
+    if (kind.linear && !draw_level_light(model, p, use.body, &args))
+        return fail(MOTECH_ERR_NOMEM, "no memory for the light of a draw");
     return submit(&args);
 }
 

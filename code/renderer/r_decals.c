@@ -94,14 +94,19 @@ static MoTechVec3 turned_up(MoTechVec3 normal) {
     return motech_vec3_add(motech_vec3_scale(t, cosf(angle)), motech_vec3_scale(b, sinf(angle)));
 }
 
-bool R_Decals_Add(const float point[3], const float normal[3], R_DecalKind kind, float scale, const float color[4]) {
-    if (!s_ground || !point || !normal || !color || (uint32_t)kind >= R_DECAL_KINDS)
-        return false;
-    if (!isfinite(scale) || scale <= 0.0f)
-        return false;
+/* True for a hit with a finite place and direction. */
+static bool hit_ok(const float point[3], const float normal[3]) {
     for (int k = 0; k < 3; ++k)
         if (!isfinite(point[k]) || !isfinite(normal[k]))
             return false;
+    return true;
+}
+
+bool R_Decals_Add(const float point[3], const float normal[3], R_DecalKind kind, float scale, const float color[4]) {
+    if (!s_ground || !point || !normal || !color || (uint32_t)kind >= R_DECAL_KINDS)
+        return false;
+    if (!isfinite(scale) || scale <= 0.0f || !hit_ok(point, normal))
+        return false;
     const MoTechVec3 n = motech_vec3_normalize(motech_vec3(normal[0], normal[1], normal[2]));
     if (motech_vec3_dot(n, n) == 0.0f)
         return false;

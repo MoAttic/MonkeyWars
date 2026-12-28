@@ -112,7 +112,8 @@ static void check_variable_text(void)
     field.type = 0;
     field.scale = 2.0f;
     s_value = &real;
-    Test_Check(strcmp(Menu_GetDynamicItemText(&widget), "-5.00") == 0, "the value is scaled");
+    Test_Check(strcmp(Menu_GetDynamicItemText(&widget), "-1.25") == 0,
+               "the value is divided by the scale");
     s_value = nullptr;
     Test_Check(Menu_GetDynamicItemText(&widget)[0] == '\0', "no value gives no text");
     field.get = nullptr;

@@ -1700,6 +1700,13 @@ void G_ResultsSnapshot(ResultsView *view)
     }
 }
 
+/** A finished trial: the match above with its one player. */
+void G_ResultsTrialSnapshot(ResultsView *view)
+{
+    G_ResultsSnapshot(view);
+    view->seats = 1;
+}
+
 /** The page of the match results: square cells, as wide as a 4:3 picture at the most. */
 static const MwuiWiden g_results_page = {.from = MWUI_PAGE_COLUMNS, .most = MWUI_PAGE_ROWS * 4.0f / 3.0f};
 

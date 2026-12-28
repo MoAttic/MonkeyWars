@@ -8,7 +8,7 @@ set(gib_units "${root}/code/game/src/ENGINE/GEOMETRY/GEOMETRY_DRAWPARTS.c"
 set_source_files_properties(${gib_units} PROPERTIES
     INCLUDE_DIRECTORIES "${root}/code/game/include"
     COMPILE_OPTIONS "-w;${RAGE_ORIGINAL_C_WARNING_FLAGS}")
-add_executable(test_gib_shadows test_gib_shadows.c ${gib_units})
+add_executable(test_gib_shadows test_gib_shadows.c ${gib_units} "${root}/code/renderer/r_interp.c")
 target_include_directories(test_gib_shadows PRIVATE "${root}/code" "${root}/tests")
 target_compile_definitions(test_gib_shadows PRIVATE ${RAGE_GAME_DEFINITIONS})
 target_compile_features(test_gib_shadows PRIVATE c_std_23)

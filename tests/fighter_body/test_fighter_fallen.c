@@ -26,6 +26,7 @@
 #include "particle/PARTICLE_SPAWNEFFECTGROUP.H"
 #include "motech/status.h"
 #include "motech_jolt.h"
+#include "renderer/r_interp.h"
 #include "test_check.h"
 
 double g_tickSeconds = 1.0 / 30.0;
@@ -228,8 +229,35 @@ void Geometry_InvalidateMaterialKeys(void) {
 }
 void TextLoad_ResetTextureCache(void) {
 }
+/* What the last pass published for the renderer to glide: the owners of the draws, as the model draw names them. */
+enum { POSES_MOST = FIGHTER_DOLLS_MOST + GIB_PARTS * 16 };
+typedef struct Posed {
+    uint64_t owner;
+    uint32_t bone; /* the one that is looked at: the hip of a body, the one bone of a part */
+    bool cut;
+    float step[3]; /* of its contact shadow */
+    CVector3 shaded;
+} Posed;
+static Posed s_posed[POSES_MOST];
+static size_t s_posed_count;
+static uint64_t s_owner;
+static float s_step[3];
+
 void Geometry_PoseOwner(const void *owner) {
-    (void)owner;
+    s_owner = (uint64_t)(uintptr_t)owner;
+}
+void Geometry_StepSet(const float step[3]) {
+    for (int k = 0; k < 3; k++)
+        s_step[k] = step != NULL ? step[k] : 0.0f;
+}
+
+/* Publishes the bone records of a draw as the model draw does. */
+static void publish(const float *m, uint32_t bones, uint32_t looked_at) {
+    Test_Check(s_owner != 0 && s_posed_count < POSES_MOST, "a body and a part are drawn under an owner");
+    const bool cut = R_InterpGlobalOwnerCut(s_owner);
+    for (uint32_t i = 0; i < bones; i++)
+        R_InterpGlobalRecord(s_owner, R_INTERP_ACTOR_BONE, i, bones, 0, &m[(size_t)i * 16], R_INTERP_FLAG_NONE);
+    s_posed[s_posed_count++] = (Posed){.owner = s_owner, .bone = looked_at, .cut = cut};
 }
 bool Fighter_DeathOf(SharedPlayer *player, CVector3 before, FighterDeath *out) {
     (void)player, (void)before, (void)out;
@@ -259,6 +287,7 @@ void Geometry_DrawFallenParts(void **resource, const struct Shared_PlayerSetting
     if (is_part(*(const uint32_t *)*resource)) {
         Test_Check(Geometry_ModelHeld(*(const uint32_t *)*resource), "a part is drawn while its model is held");
         Test_Check(fabsf(m[0] * m[0] + m[1] * m[1] + m[2] * m[2] - 1) < 0.01f, "a part keeps its size");
+        publish(m, 1, 0);
         s_part_draws++;
         const uint32_t slot = *(const uint32_t *)*resource - (GEOMETRY_PACK_KEY + 0x200000u);
         float lowest = INFINITY;
@@ -272,6 +301,7 @@ void Geometry_DrawFallenParts(void **resource, const struct Shared_PlayerSetting
     }
     Test_Check(*(const uint32_t *)*resource == MODEL_KEY, "a body is drawn with the model it died in");
     Test_Check(fabsf(m[0] * m[0] + m[1] * m[1] + m[2] * m[2] - s_size * s_size) < 0.01f, "at the size it had");
+    publish(m, BONES, HIP);
     const float *hip = &m[(size_t)HIP * 16];
     s_hips[s_drawn++] = motech_vec3(hip[12] / 100, hip[13] / 100, hip[14] / 100);
     const Pack_Model *model = Geometry_ModelPack(MODEL_KEY);
@@ -292,6 +322,9 @@ void ContactShadow_Add(CVector3 base, void *floor, bool resting, f32 radius) {
     (void)floor, (void)resting;
     Test_Check(isfinite(base.x) && isfinite(base.y) && isfinite(base.z) && radius > 0,
                "a body casts where it lies");
+    Test_Check(s_posed_count > 0, "a shadow follows its draw");
+    memcpy(s_posed[s_posed_count - 1].step, s_step, sizeof s_step);
+    s_posed[s_posed_count - 1].shaded = base;
     s_shade_lowest = fminf(s_shade_lowest, base.y / 100);
     s_shade_highest = fmaxf(s_shade_highest, base.y / 100);
     s_shaded++;
@@ -305,6 +338,7 @@ static int draw(void) {
     static GameplayCamera view;
     s_drawn = 0;
     s_part_draws = 0;
+    s_posed_count = 0;
     s_part_lowest = INFINITY, s_part_highest = -INFINITY;
     s_shaded = 0;
     s_shade_lowest = INFINITY, s_shade_highest = -INFINITY;
@@ -314,8 +348,10 @@ static int draw(void) {
 }
 
 static void step(int frames) {
-    for (int i = 0; i < frames; i++)
+    for (int i = 0; i < frames; i++) {
+        R_InterpGlobalBeginTick();
         Fighter_FallenStep();
+    }
 }
 
 /* A bone of the model with its hit box. Its skin fills the box at first, and the model is drawn at twice its size. */
@@ -362,6 +398,7 @@ static void stand(int i, float x, float z) {
 /* A new match with player 0 at the origin and the others far off, one frame old. */
 static void begin(void) {
     Fighter_LevelLeft();
+    R_InterpGlobalReset();
     memset(s_records, 0, sizeof s_records);
     for (int i = 0; i < PLAYERS; i++)
         stand(i, (float)i * 2000, 0);
@@ -593,6 +630,62 @@ static void check_gibs(void) {
     s_players[0].actor.type = 0;
 }
 
+static R_InterpSample sample_of(const Posed *posed) {
+    R_InterpSample sample;
+    Test_Check(R_InterpGlobalLookupOwner(posed->owner, R_INTERP_ACTOR_BONE, posed->bone, &sample), "its pose is published");
+    return sample;
+}
+
+/* A picture half way between two ticks draws a thing half way between its two places. */
+static void check_half(const R_InterpSample *sample) {
+    float half[16];
+    R_InterpEvalMatrix(sample->prev, sample->curr, 0.5f, R_INTERP_ACTOR_BONE, half);
+    for (int k = 12; k < 15; k++)
+        Test_Check(fabsf(half[k] - 0.5f * (sample->prev[k] + sample->curr[k])) < 0.01f, "half way at half a tick");
+}
+
+/* A new body or part is drawn where it is at any alpha, and from the next tick it glides from where it was. */
+static void check_one_glide(int gibs, size_t count, const char *what) {
+    begin();
+    s_gibs = gibs;
+    rocket_kill();
+    (void)draw();
+    Test_Check(s_posed_count == count, what);
+    static Posed first[POSES_MOST];
+    static R_InterpSample born[POSES_MOST];
+    for (size_t i = 0; i < count; i++) {
+        first[i] = s_posed[i];
+        born[i] = sample_of(&first[i]);
+        float half[16];
+        R_InterpEvalMatrix(born[i].prev, born[i].curr, 0.5f, R_INTERP_ACTOR_BONE, half);
+        Test_Check(first[i].cut && born[i].snapped && !born[i].moved && memcmp(half, born[i].curr, sizeof half) == 0,
+                   "a new one is cut, so memory that was drawn before leaves no smear");
+        Test_Check(first[i].step[0] == 0 && first[i].step[1] == 0 && first[i].step[2] == 0, "nor does its shadow");
+    }
+    step(1);
+    (void)draw();
+    Test_Check(s_posed_count == count, what);
+    float moved = 0;
+    for (size_t i = 0; i < count; i++) {
+        const Posed *now = &s_posed[i];
+        const R_InterpSample sample = sample_of(now);
+        Test_Check(now->owner == first[i].owner && !now->cut && !sample.snapped, "the next tick goes on from it");
+        Test_Check(memcmp(sample.prev, born[i].curr, sizeof sample.prev) == 0, "from the pose of the tick before");
+        check_half(&sample);
+        Test_Check(fabsf(now->step[0] - (now->shaded.x - first[i].shaded.x)) < 0.01f && now->step[1] == 0 &&
+                       fabsf(now->step[2] - (now->shaded.z - first[i].shaded.z)) < 0.01f,
+                   "its shadow glides over the ground with it");
+        moved += fabsf(sample.curr[12] - sample.prev[12]) + fabsf(sample.curr[13] - sample.prev[13]);
+    }
+    Test_Check(moved > 1.0f, "the blast moves it, so there is a way to glide");
+}
+
+static void check_glide(void) {
+    check_one_glide(1, 1, "one body glides");
+    check_one_glide(3, 3, "each part glides");
+    s_gibs = 1;
+}
+
 /* Every part of a split fighter comes to lie with its drawn skin on the floor, from the ground and from a fall. */
 static void check_grounded(void) {
     static const float heights[] = {0, 150, 900};
@@ -745,6 +838,7 @@ int main(void) {
     check_life();
     check_none();
     check_gibs();
+    check_glide();
     check_grounded();
     check_skin_lies();
     check_reads();

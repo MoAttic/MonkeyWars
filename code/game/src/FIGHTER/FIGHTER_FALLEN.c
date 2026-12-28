@@ -7,6 +7,9 @@
  *
  * g_gibs at HIGH or EXTREME splits a fighter that is blown up or killed far past death into six parts instead: each is a
  * model of its own, cut from the one it showed, and flies as a box in the same world.
+ *
+ * The renderer glides a body and a part from tick to tick by the poses their draws publish under their addresses, and their
+ * contact shadows by the step of their place. A new one is cut, as its memory may have held one that was drawn last tick.
  */
 #include <math.h>
 #include <stdint.h>
@@ -43,6 +46,7 @@
 #include "particle/PARTICLE_SPAWNEFFECTGROUP.H"
 #include "motech/status.h"
 #include "qcommon/com_seat.h"
+#include "renderer/r_interp.h"
 
 extern void GraphU64_PackFixedMatrix(float *source, void *record);
 extern void Graphu64_UnpackFixedMatrix(float *matrix, void *record);
@@ -833,6 +837,7 @@ static void fall(SharedPlayer *player, Life *life) {
     Geometry_ModelBlockWrite(fallen->block, fallen->key);
     fallen->node = (CacheResourceNode){.data = fallen->block, .references = 1, .flags = NODE_IN_USE};
     s_fallen[s_count++] = fallen;
+    R_InterpGlobalCutOwner((uint64_t)(uintptr_t)fallen);
     throw_fallen(fallen, life);
     life->hidden = true;
 }
@@ -967,6 +972,7 @@ static void throw_parts(size_t slot, GibCut *cut, const GoreBlow *blow) {
         const size_t part = throws.part[i];
         Piece *piece = &gibbed->piece[part];
         check(motech_gib_spawn(world.api, world.world, &throws.list[i], &piece->body), "the throw of a part");
+        R_InterpGlobalCutOwner((uint64_t)(uintptr_t)piece);
         piece->wound = cut->wounds[part];
         piece->half = cut->boxes[part].half;
         piece->velocity = motech_vec3_scale(throws.list[i].impulse, 1.0f / throws.list[i].body.mass);
@@ -1202,10 +1208,16 @@ void Fighter_FallenStep(void) {
     }
 }
 
-static void shade_piece(const Piece *piece) {
-    CVector3 base = piece->foot;
+/* The contact shadow of a body or a part. It glides over the ground by the step of its place since the tick before. The
+ * height is left out: the shadow lies on the floor however high its body flies. */
+static void shade(const void *owner, CVector3 base, bool resting, f32 radius) {
     void *const floor = Scene_FindFloorPolygon(&g_world, &base);
-    ContactShadow_Add(base, floor, piece->still, piece->reach);
+    float step[3];
+    R_InterpGlobalRecordPlace((uint64_t)(uintptr_t)owner, 0, (const float[3]){base.x, 0.0f, base.z});
+    (void)R_InterpGlobalStep((uint64_t)(uintptr_t)owner, step);
+    Geometry_StepSet(step);
+    ContactShadow_Add(base, floor, resting, radius);
+    Geometry_StepSet(NULL);
 }
 
 static void draw_gibbed(GameplayCamera *view, Gibbed *gibbed) {
@@ -1219,18 +1231,17 @@ static void draw_gibbed(GameplayCamera *view, Gibbed *gibbed) {
         Geometry_DrawFallenParts((void **)&piece->node, &gibbed->record, piece->record, &piece->lighting,
                                  gibbed->variation);
         Geometry_PoseOwner(NULL);
-        shade_piece(piece);
+        shade(piece, piece->foot, piece->still, piece->reach);
     }
 }
 
 /* The contact shadow of a body, round the middle of its joints and at the lowest of them. */
 static void shade_fallen(const Fallen *fallen) {
     const Box box = fallen->bounds;
-    CVector3 base = {0.5f * (box.min.x + box.max.x), box.min.y + CULL_UNITS,
-                     0.5f * (box.min.z + box.max.z)};
+    const CVector3 base = {0.5f * (box.min.x + box.max.x), box.min.y + CULL_UNITS,
+                           0.5f * (box.min.z + box.max.z)};
     const float half = 0.5f * fmaxf(box.max.x - box.min.x, box.max.z - box.min.z);
-    void *const floor = Scene_FindFloorPolygon(&g_world, &base);
-    ContactShadow_Add(base, floor, fallen->still, half - 0.5f * CULL_UNITS);
+    shade(fallen, base, fallen->still, half - 0.5f * CULL_UNITS);
 }
 
 void Fighter_DrawFallen(GameplayCamera *view) {

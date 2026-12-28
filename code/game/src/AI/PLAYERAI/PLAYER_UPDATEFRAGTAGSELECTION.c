@@ -758,6 +758,7 @@ extern s32 Scene_FindModelIdIndex(struct Shared_World *, s32);
 extern int Scene_GetIndexedModelResource(char *, s32);
 
 extern void Geometry_QueueDirectModel(int, void *, char *, s32, s32);
+extern void Geometry_PoseOwner(const void *owner);
 
 extern void Playerai_DrawAimMarker(void *);
 
@@ -1041,7 +1042,10 @@ void Playerai_DrawPlayerModelsForView(CPlayerPool *game, void *view) {
                 model = Scene_FindModelIdIndex(&g_world, 3205);
             }
             if (model != -1) {
+                /* The sight marker moves with the aim, so it glides like any model that does. */
+                Geometry_PoseOwner(player->markerTransform);
                 Geometry_QueueDirectModel(Scene_GetIndexedModelResource(&g_world, model), (char *)&((SharedPlayer *)player)->markerTransform, &g_defaultParticleLighting, 0, -1);
+                Geometry_PoseOwner(NULL);
             }
         }
         if (player->view != 0 && player->marker != 0 && player->view == view) {

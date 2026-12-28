@@ -680,6 +680,7 @@ SysPrepackAction Sys_PrepackEvent(const SDL_Event *ev, const SysPrepackFrame *fr
             return SYS_PREPACK_NONE;
         switch (ev->key.key) {
         case SDLK_ESCAPE:
+        case SDLK_AC_BACK:
             return SYS_PREPACK_CANCEL;
         case SDLK_RETURN:
         case SDLK_KP_ENTER:

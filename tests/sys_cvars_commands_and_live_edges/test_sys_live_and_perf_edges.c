@@ -241,7 +241,7 @@ static void boot_viewports(void) {
 }
 
 static void first_run(void) {
-    Test_Check(!Sys_FirstRunPromptRom(nullptr, 0, nullptr, nullptr, nullptr),
+    Test_Check(Sys_FirstRunPromptRom(nullptr, 0, nullptr, nullptr, nullptr) == SYS_FIRST_RUN_FAILED,
                "no importer shows no screen");
     Sys_DialogsRefuse(true);
     char path[8] = "stale";

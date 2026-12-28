@@ -25,6 +25,7 @@ static int stub_notices;
 static char stub_notice_title[256];
 static char stub_prompt_notice[512];
 static const char *stub_prompt_pick; /* the file the first run screen "picks", null to quit */
+static bool stub_prompt_fails;       /* the first run screen cannot be shown */
 
 #if MOTECH_PROFILE
 /* A fake profiler: no profile folder is made and no run is recorded. */
@@ -96,12 +97,15 @@ EDGE_STUB(bool, Sys_PrepackNotice, const char *title, const char *text, bool err
     return false;
 }
 
-EDGE_STUB(bool, Sys_FirstRunPromptRom, const InstDump *dumps, size_t dump_count, const char *notice,
+EDGE_STUB(Sys_FirstRunResult, Sys_FirstRunPromptRom, const InstDump *dumps, size_t dump_count, const char *notice,
           Sys_FirstRunImportFn import, void *context) {
     Test_Check(dumps == inst_game.dumps && dump_count == inst_game.dump_count, "the screen lists the known dumps");
     Test_Text(stub_prompt_notice, sizeof stub_prompt_notice, "%s", notice ? notice : "");
     char err[512] = "";
-    return stub_prompt_pick && import(stub_prompt_pick, err, sizeof err, context);
+    if (stub_prompt_fails)
+        return SYS_FIRST_RUN_FAILED;
+    return stub_prompt_pick && import(stub_prompt_pick, err, sizeof err, context) ? SYS_FIRST_RUN_IMPORTED
+                                                                                  : SYS_FIRST_RUN_LEFT;
 }
 
 EDGE_REAL(void, Sys_VideoSetStartupTask, Sys_StartupTaskFn fn, void *context);
@@ -115,7 +119,7 @@ EDGE_REAL(int, Sys_FrameOpen, MoTechEngine *owner, bool offscreen);
 EDGE_STUB(int, Sys_FrameOpen, MoTechEngine *owner, bool offscreen) {
     if (!stub_frame_open)
         return real_Sys_FrameOpen(owner, offscreen);
-    return stub_task(stub_task_context) ? MOTECH_OK : MOTECH_ERR_IO;
+    return stub_task(stub_task_context) == SYS_STARTUP_READY ? MOTECH_OK : MOTECH_ERR_IO;
 }
 
 EDGE_REAL(int, SysLive_Reconcile, SysLive *seam);
@@ -351,6 +355,18 @@ static void window_start(void) {
     Test_Check(!unsetenv("SDL_VIDEODRIVER"), "environment");
 }
 
+/* Leaving the first run screen (ESC, Back, close) is a clean user exit: the window open path reports no failure. */
+static void first_run_left(void) {
+    Test_Check(!setenv("SDL_VIDEODRIVER", "dummy", 1) && !setenv("SDL_AUDIODRIVER", "dummy", 1) &&
+                   !setenv("DISPLAY", ":4095", 1),
+               "environment");
+    const char *user = user_folder("left");
+    expect(ARGS("--user-dir", user), EXIT_USER, "starting, checking the game packs in", "the player left the screen");
+    Test_Check(!strstr(output, "cannot open the window") && !strstr(output, "MonkeyWars could not start"),
+               "leaving the first run screen reports no window failure");
+    Test_Check(!unsetenv("SDL_VIDEODRIVER") && !unsetenv("SDL_AUDIODRIVER") && !unsetenv("DISPLAY"), "environment");
+}
+
 /* The startup task's outcome through the engine start. */
 static void task_start(void) {
     Test_Check(!setenv("SDL_VIDEODRIVER", "no-such-driver", 1), "environment");
@@ -379,7 +395,7 @@ static int inbox_task(const char *user) {
     static const SysOptions options;
     Test_Text(user_dir, sizeof user_dir, "%s", user);
     StartupInboxCtx context = {.options = &options, .base = edge_root, .exit_code = -1};
-    return startup_inbox_task(&context) ? 0 : context.exit_code;
+    return startup_inbox_task(&context) == SYS_STARTUP_READY ? 0 : context.exit_code;
 }
 
 /* A first launch ROM in the program folder, a data folder that cannot be read and the --rom staging
@@ -460,7 +476,8 @@ static int inbox_step(void *context) {
     stub_prompt_pick = nullptr;
     edge_path(path, sizeof path, step->user, "old");
     pack(path, "us-rev1.pk3", older_manifest);
-    Test_Check(inbox_task(path) == EXIT_USER && !stub_prompt_notice[0], "an older pack adds no line to the screen");
+    Test_Check(inbox_task(path) == EXIT_USER && strstr(stub_prompt_notice, "extracted by an older version"),
+               "an older pack says why the screen is back");
     edge_path(path, sizeof path, step->user, "new");
     pack(path, "us-rev1.pk3", newer_manifest);
     Test_Check(inbox_task(path) == EXIT_USER && stub_notices == 1 &&
@@ -478,14 +495,21 @@ static int inbox_step(void *context) {
     edge_path(path, sizeof path, step->user, "blocked");
     roms_file(path, "junk.z64");
     edge_write(path, "games", "a file");
-    Test_Check(inbox_task(path) == EXIT_RUNTIME, "a staging failure of the inbox");
+    Test_Check(inbox_task(path) == EXIT_RUNTIME && stub_notices == 2, "a staging failure of the inbox");
 
     /* A supported dump whose extraction fails ends the run and keeps the ROM. */
     edge_path(path, sizeof path, step->user, "extract");
     roms_file(path, "dump.z64");
     stub_rom_loads = 100;
-    Test_Check(inbox_task(path) == EXIT_RUNTIME, "a failed extraction");
+    Test_Check(inbox_task(path) == EXIT_RUNTIME && stub_notices == 3 && strstr(stub_notice_title, "extracted"),
+               "a failed extraction says so");
     Test_Check(edge_exists(path, "roms/dump.z64"), "the ROM is kept after a failed extraction");
+
+    stub_rom_loads = -1;
+    stub_prompt_fails = true;
+    edge_path(path, sizeof path, step->user, "unshown");
+    edge_mkdirs(path);
+    Test_Check(inbox_task(path) == EXIT_RUNTIME && stub_notices == 3, "a screen that cannot show is a failure");
     return 0;
 }
 
@@ -593,6 +617,7 @@ static void step(int (*scenario)(void *), const char *name) {
     stub_pack_verified = stub_assets_ok = stub_frame_open = stub_reconcile_fails = false;
     stub_notices = 0;
     stub_prompt_pick = nullptr;
+    stub_prompt_fails = false;
     const int code = edge_run(scenario, &context, 0xA5, output, sizeof output);
     if (code) {
         (void)fprintf(stderr, "%s", output);
@@ -718,6 +743,7 @@ int main(int argc, char **argv) {
         window_start();
     } else if (!strcmp(argv[1], "task")) {
         task_start();
+        first_run_left();
     } else if (!strcmp(argv[1], "steps")) {
         step(assets_step, "assets");
         step(import_step, "import");

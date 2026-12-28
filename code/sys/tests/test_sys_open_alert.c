@@ -14,6 +14,7 @@
 #include <string.h>
 
 static const char *cause_now;
+static bool startup_ended;
 static unsigned boxes;
 static SDL_MessageBoxFlags box_flags;
 static char box_title[64];
@@ -27,6 +28,9 @@ static char box_message[1024];
 FAKE(bool, Sys_Init, const Sys_Config *config) {
     (void)config;
     return false;
+}
+FAKE(bool, Sys_VideoStartupEnded, void) {
+    return startup_ended;
 }
 FAKE(void, Sys_GetLastError, char *buffer, size_t size) {
     SDL_strlcpy(buffer, cause_now, size);
@@ -68,5 +72,8 @@ int main(void) {
                "the dialog names the cause and what the game needs");
 
     Test_Check(Sys_FrameOpen(engine, true) == MOTECH_ERR_IO && boxes == 1, "an offscreen start shows no dialog");
+
+    startup_ended = true;
+    Test_Check(Sys_FrameOpen(engine, false) == MOTECH_ERR_IO && boxes == 1, "a start the player left shows no dialog");
     return 0;
 }

@@ -185,8 +185,8 @@ static bool leave_fullscreen(bool *left)
 #endif
 
 /* Shows the screen until a ROM imports or the player leaves. */
-static bool prompt_until_imported(const VersionList *versions, char *notice, size_t notice_cap, Sys_FirstRunImportFn import_fn,
-                                  void *ctx)
+static Sys_FirstRunResult prompt_until_imported(const VersionList *versions, char *notice, size_t notice_cap,
+                                                Sys_FirstRunImportFn import_fn, void *ctx)
 {
     for (;;) {
         const SysPrepackScreen screen = {
@@ -199,37 +199,39 @@ static bool prompt_until_imported(const VersionList *versions, char *notice, siz
             .notice = notice[0] ? notice : nullptr,
             .primary = "Click to install Rage Wars",
         };
-        if (Sys_PrepackShow(&screen) != SYS_PREPACK_PRIMARY) return false;
+        const SysPrepackAction action = Sys_PrepackShow(&screen);
+        if (action == SYS_PREPACK_NONE) return SYS_FIRST_RUN_FAILED;
+        if (action != SYS_PREPACK_PRIMARY) return SYS_FIRST_RUN_LEFT;
 
         char picked[4096] = "";
         if (!Sys_PickRomDialog(picked, sizeof picked)) continue;
         char err[512] = "";
-        if (import_fn(picked, err, sizeof err, ctx)) return true;
+        if (import_fn(picked, err, sizeof err, ctx)) return SYS_FIRST_RUN_IMPORTED;
         Sys_PrepackAscii(notice, notice_cap, err[0] ? err : "Unrecognized or unsupported ROM");
     }
 }
 
-bool Sys_FirstRunPromptRom(const InstDump *dumps, size_t dump_count, const char *initial_notice,
-                           Sys_FirstRunImportFn import_fn, void *ctx)
+Sys_FirstRunResult Sys_FirstRunPromptRom(const InstDump *dumps, size_t dump_count, const char *initial_notice,
+                                         Sys_FirstRunImportFn import_fn, void *ctx)
 {
-    if (!dumps || !import_fn) return false;
+    if (!dumps || !import_fn) return SYS_FIRST_RUN_FAILED;
 
     VersionList versions;
     if (!version_list(dumps, dump_count, &versions)) {
         (void)fprintf(stderr, "install: the supported versions do not fit the screen's text\n");
-        return false;
+        return SYS_FIRST_RUN_FAILED;
     }
     char notice[512] = "";
     if (initial_notice && initial_notice[0]) Sys_PrepackAscii(notice, sizeof notice, initial_notice);
 
 #ifndef SDL_PLATFORM_ANDROID
     bool was_fullscreen = false;
-    if (!leave_fullscreen(&was_fullscreen)) return false;
+    if (!leave_fullscreen(&was_fullscreen)) return SYS_FIRST_RUN_FAILED;
 #endif
-    const bool imported = prompt_until_imported(&versions, notice, sizeof notice, import_fn, ctx);
+    const Sys_FirstRunResult result = prompt_until_imported(&versions, notice, sizeof notice, import_fn, ctx);
 #ifndef SDL_PLATFORM_ANDROID
-    if (imported && was_fullscreen && !Sys_SetFullscreen(true))
+    if (result == SYS_FIRST_RUN_IMPORTED && was_fullscreen && !Sys_SetFullscreen(true))
         (void)fprintf(stderr, "install: the window cannot return to fullscreen: %s\n", SDL_GetError());
 #endif
-    return imported;
+    return result;
 }

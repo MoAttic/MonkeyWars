@@ -151,8 +151,15 @@ bool Sys_SetFramesInFlight(uint32_t frames);
 bool Sys_PrewarmPipelines(void);
 /* Callback invoked once inside Sys_VideoInit after the GPU opens and right before pipeline prewarm, allowing
  * launch-time ROM inbox unpacking and first-run ROM selection to share the unified startup loading bar. */
-typedef bool (*Sys_StartupTaskFn)(void *ctx);
+typedef enum {
+    SYS_STARTUP_READY,  /* the start goes on */
+    SYS_STARTUP_ENDED,  /* the player left, or the task has already said why: no other dialog follows */
+    SYS_STARTUP_FAILED, /* the window could not serve the task: the start reports it as a window that cannot open */
+} Sys_StartupResult;
+typedef Sys_StartupResult (*Sys_StartupTaskFn)(void *ctx);
 void Sys_VideoSetStartupTask(Sys_StartupTaskFn fn, void *ctx);
+/* True when the task set last answered SYS_STARTUP_ENDED, so the failed start it caused needs no error dialog. */
+bool Sys_VideoStartupEnded(void);
 /* Sets the steps of this start and the name of the ROM it extracted, "" for none, so the shader prewarm fills the last
  * step of the one bar under the lines of the steps before it. With none set the prewarm is the whole bar. */
 struct SysBootPlan;

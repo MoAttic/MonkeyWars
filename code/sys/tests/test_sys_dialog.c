@@ -163,15 +163,18 @@ static void catalog_names(void) {
 }
 
 static void first_run_loop(void) {
-    check(!Sys_FirstRunPromptRom(dumps, DUMPS, nullptr, nullptr, nullptr), "no import call is refused");
-    check(!Sys_FirstRunPromptRom(nullptr, 0, nullptr, import_second, nullptr), "no dumps is refused");
+    check(Sys_FirstRunPromptRom(dumps, DUMPS, nullptr, nullptr, nullptr) == SYS_FIRST_RUN_FAILED,
+          "no import call is refused");
+    check(Sys_FirstRunPromptRom(nullptr, 0, nullptr, import_second, nullptr) == SYS_FIRST_RUN_FAILED,
+          "no dumps is refused");
     for (int i = 0; i < 3; ++i)
         script[i] = SYS_PREPACK_PRIMARY;
     script_length = 3;
     shown = 0;
     answer = "/tmp/pick.z64";
     fullscreen = true;
-    check(Sys_FirstRunPromptRom(dumps, DUMPS, "old notice", import_second, nullptr) && imports == 2 && shown == 2,
+    check(Sys_FirstRunPromptRom(dumps, DUMPS, "old notice", import_second, nullptr) == SYS_FIRST_RUN_IMPORTED &&
+              imports == 2 && shown == 2,
           "a refused ROM shows the screen again until one imports");
     check(!fullscreen_shown && fullscreen, "the screen shows in a window and fullscreen comes back once a ROM is in");
     check(!strcmp(last_notice, "bad ROM") && !strcmp(last_primary, "Click to install Rage Wars"), "the screen words");
@@ -180,14 +183,14 @@ static void first_run_loop(void) {
     check(!strcmp(last_labels, "v1.1\nv1.0\nEurope\nEurope multi-language\nGermany"), "the version of each, one a line");
 
     shown = script_length = 0;
-    check(!Sys_FirstRunPromptRom(dumps, DUMPS, nullptr, import_second, nullptr) && !fullscreen_shown && !fullscreen,
+    check(Sys_FirstRunPromptRom(dumps, DUMPS, nullptr, import_second, nullptr) == SYS_FIRST_RUN_LEFT && !fullscreen_shown && !fullscreen,
           "quit ends the screen and leaves the window");
-    check(!Sys_FirstRunPromptRom(dumps, DUMPS, nullptr, import_second, nullptr) && !fullscreen,
+    check(Sys_FirstRunPromptRom(dumps, DUMPS, nullptr, import_second, nullptr) == SYS_FIRST_RUN_LEFT && !fullscreen,
           "a window stays windowed");
 
     last_primary[0] = '\0';
     fullscreen = fullscreen_refused = true;
-    check(!Sys_FirstRunPromptRom(dumps, DUMPS, nullptr, import_second, nullptr) && !last_primary[0],
+    check(Sys_FirstRunPromptRom(dumps, DUMPS, nullptr, import_second, nullptr) == SYS_FIRST_RUN_FAILED && !last_primary[0],
           "a window that stays fullscreen shows no screen");
     fullscreen = fullscreen_refused = false;
 }

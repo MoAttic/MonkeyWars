@@ -210,6 +210,8 @@ static void test_input(void) {
     Test_Check(Sys_PrepackEvent(&e, &frame, &in, 1, 1) == SYS_PREPACK_PRIMARY, "Space selects");
     e = key(SDLK_ESCAPE);
     Test_Check(Sys_PrepackEvent(&e, &frame, &in, 1, 1) == SYS_PREPACK_CANCEL, "Escape quits");
+    e = key(SDLK_AC_BACK);
+    Test_Check(Sys_PrepackEvent(&e, &frame, &in, 1, 1) == SYS_PREPACK_CANCEL, "Back quits");
     e = key(SDLK_TAB);
     Test_Check(Sys_PrepackEvent(&e, &frame, &in, 1, 1) == SYS_PREPACK_REDRAW && in.focus == 1, "Tab moves the focus");
     e = key(SDLK_RETURN);

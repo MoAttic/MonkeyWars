@@ -64,6 +64,7 @@ static SDL_AtomicInt cached_window_h;
 static bool prewarm_no_wait;
 static Sys_StartupTaskFn startup_task_fn;
 static void *startup_task_ctx;
+static bool startup_ended;
 /* The steps of the start and its ROM. With none set the whole bar is the shader prewarm. */
 static const SysBootPlan whole_bar_prewarm = {.end = {[SYS_BOOT_STAGE_SHADERS] = 1.0f}};
 static SysBootPlan boot_plan = {.end = {[SYS_BOOT_STAGE_SHADERS] = 1.0f}};
@@ -73,7 +74,11 @@ static bool hold_windowed;
 void Sys_VideoSetStartupTask(Sys_StartupTaskFn fn, void *ctx) {
     startup_task_fn = fn;
     startup_task_ctx = ctx;
+    if (fn)
+        startup_ended = false;
 }
+
+bool Sys_VideoStartupEnded(void) { return startup_ended; }
 
 void Sys_VideoSetBootSteps(const SysBootPlan *plan, const char *rom) {
     boot_plan = plan ? *plan : whole_bar_prewarm;
@@ -1455,7 +1460,7 @@ void Sys_VideoShutdown(void) {
 /**
  * Runs the pending startup task once.
  *
- * @return False when the task failed, true when it passed or none is pending.
+ * @return True when the task is ready or none is pending, false when it ended or failed the start.
  */
 static bool run_startup_task(void) {
     if (!startup_task_fn)
@@ -1465,7 +1470,9 @@ static bool run_startup_task(void) {
     startup_task_fn = nullptr;
     startup_task_ctx = nullptr;
     Sys_Log("video: starting the startup task");
-    return fn(ctx);
+    const Sys_StartupResult result = fn(ctx);
+    startup_ended = result == SYS_STARTUP_ENDED;
+    return result == SYS_STARTUP_READY;
 }
 
 /**

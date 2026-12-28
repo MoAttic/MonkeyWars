@@ -290,11 +290,11 @@ static void first_run_and_dialogs(void) {
     check(!Sys_PickRomDialog(out, sizeof out), "refused dialogs stay closed");
     Sys_DialogsRefuse(false);
     static const InstDump dumps[] = {{.label = "USA v1.1", .cart = "NRWE", .supported = true}};
-    check(!Sys_FirstRunPromptRom(dumps, 1, nullptr, nullptr, nullptr), "no import call");
+    check(Sys_FirstRunPromptRom(dumps, 1, nullptr, nullptr, nullptr) == SYS_FIRST_RUN_FAILED, "no import call");
     script_start(64, 64);
     script(key(SDLK_RETURN), 64, 64);
     script(key(SDLK_ESCAPE), 64, 64);
-    check(!Sys_FirstRunPromptRom(dumps, 1, "bad\x02", import_refuses, nullptr) &&
+    check(Sys_FirstRunPromptRom(dumps, 1, "bad\x02", import_refuses, nullptr) == SYS_FIRST_RUN_LEFT &&
               import_calls == 1,
           "a refused rom returns to the screen and cancel leaves the first run");
     faking = false;

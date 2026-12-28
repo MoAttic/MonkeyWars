@@ -39,19 +39,24 @@ struct InstDump;
  */
 void Sys_RomSerial(const struct InstDump *dump, char *out, size_t cap);
 
+typedef enum {
+    SYS_FIRST_RUN_IMPORTED, /* a valid pack was installed and the start goes on */
+    SYS_FIRST_RUN_LEFT,     /* the player quit, cancelled or closed the window */
+    SYS_FIRST_RUN_FAILED,   /* the screen could not be shown */
+} Sys_FirstRunResult;
+
 /**
- * Runs the install screen until either a valid ROM is picked and extracted (returns true) or the player closes the window
- * or cancels (returns false).
+ * Runs the install screen until either a valid ROM is picked and extracted or the player leaves it.
  * @param dumps The known dumps. The supported ones are listed, one a line.
  * @param dump_count How many dumps.
  * @param initial_notice Optional notice text (e.g. if a rejected file was moved to roms/rejected/).
  * @param import_fn Callback processing the picked ROM path.
  * @param ctx Opaque context for import_fn.
- * @return true when a valid pack was installed and boot can proceed, false on quit, cancel, a window that stays
- *         fullscreen, or a list that does not fit the screen's text.
+ * @return SYS_FIRST_RUN_FAILED when the screen cannot open or draw, the window stays fullscreen or the list does not fit
+ *         the screen's text.
  */
-bool Sys_FirstRunPromptRom(const struct InstDump *dumps, size_t dump_count, const char *initial_notice,
-                           Sys_FirstRunImportFn import_fn, void *ctx);
+Sys_FirstRunResult Sys_FirstRunPromptRom(const struct InstDump *dumps, size_t dump_count, const char *initial_notice,
+                                         Sys_FirstRunImportFn import_fn, void *ctx);
 
 /**
  * Sets whether the native file pickers refuse at once without opening a dialog. Follows the com_noDialog cvar.

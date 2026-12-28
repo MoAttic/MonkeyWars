@@ -107,7 +107,7 @@ target_include_directories(sys_test_open_alert PRIVATE "${PROJECT_SOURCE_DIR}/te
 rw_warnings(sys_test_open_alert)
 add_test(NAME sys_test_open_alert COMMAND sys_test_open_alert)
 set_tests_properties(sys_test_open_alert PROPERTIES TIMEOUT 10)
-foreach(symbol Sys_Init Sys_GetLastError SysLive_ReadDisplay SysLive_ReadPresentation motech_engine_cvars
+foreach(symbol Sys_Init Sys_VideoStartupEnded Sys_GetLastError SysLive_ReadDisplay SysLive_ReadPresentation motech_engine_cvars
         SDL_ShowSimpleMessageBox)
     target_link_options(sys_test_open_alert PRIVATE "LINKER:--wrap=${symbol}")
 endforeach()

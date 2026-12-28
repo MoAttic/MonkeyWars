@@ -396,7 +396,7 @@ static bool first_run_import_cb(const char *rom_path, char *err, size_t err_cap,
 static char boot_cpak_path[INST_PATH];
 
 /* Runs inside Sys_VideoInit right after GPU opens and right before Sys_PrewarmPipelines(). */
-static bool startup_inbox_task(void *ctx) {
+static Sys_StartupResult startup_inbox_task(void *ctx) {
     StartupInboxCtx *s = (StartupInboxCtx *)ctx;
     const MoTechPackImporter importer = inst_ragewars_importer(&inst_game);
     InstInboxResult res = {0};
@@ -424,8 +424,10 @@ static bool startup_inbox_task(void *ctx) {
             (void)fprintf(stderr, "%s: %s\n", inst_game.game, res.error);
             /* A failed update leaves the installed pack whole, so a pack that plays still starts. */
             if (!playable) {
+                if (!Sys_CrashDetectHeadless())
+                    (void)Sys_PrepackNotice("The game data could not be extracted", res.error, true);
                 s->exit_code = EXIT_RUNTIME;
-                return false;
+                return SYS_STARTUP_ENDED;
             }
         }
         unpacked = res.installed_count > 0;
@@ -442,27 +444,37 @@ static bool startup_inbox_task(void *ctx) {
     if (playable) {
         (void)startup_bar_draw(&bar, SYS_BOOT_STAGE_ASSETS, 0.0f);
         Sys_VideoSetBootSteps(&bar.plan, bar.rom);
-        return true;
+        return SYS_STARTUP_READY;
     }
     refuse_broken_data(st, &assets);
     if (st == INST_ASSETS_NEWER) {
         s->exit_code = missing_data(!Sys_CrashDetectHeadless(), user_dir, &assets);
-        return false;
+        return SYS_STARTUP_ENDED;
     }
 
     /* No pack installed yet: headless/CLI exits cleanly with EXIT_USER; interactive shows authentic screen. */
     const bool headless = Sys_CrashDetectHeadless();
     if (headless) {
         s->exit_code = missing_data(false, user_dir, &assets);
-        return false;
+        return SYS_STARTUP_ENDED;
     }
-    /* Stale data asks for the ROM on the very screen a first run shows. */
-    const char *notice = res.rejected_count > 0 ? res.rejected[0].reason : nullptr;
-    if (!Sys_FirstRunPromptRom(inst_game.dumps, inst_game.dump_count, notice, first_run_import_cb, s)) {
+    /* A refused file says why. Else stale data says why the screen of a first run is back. */
+    const char *notice = nullptr;
+    if (res.rejected_count > 0)
+        notice = res.rejected[0].reason;
+    else if (st == INST_ASSETS_OLDER)
+        notice = assets.message;
+    switch (Sys_FirstRunPromptRom(inst_game.dumps, inst_game.dump_count, notice, first_run_import_cb, s)) {
+    case SYS_FIRST_RUN_IMPORTED:
+        return SYS_STARTUP_READY;
+    case SYS_FIRST_RUN_LEFT:
         s->exit_code = EXIT_USER;
-        return false;
+        return SYS_STARTUP_ENDED;
+    case SYS_FIRST_RUN_FAILED:
+        break;
     }
-    return true;
+    s->exit_code = EXIT_RUNTIME;
+    return SYS_STARTUP_FAILED;
 }
 
 #if !defined(__ANDROID__)

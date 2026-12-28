@@ -284,7 +284,7 @@ static void open_failed(bool offscreen, const char *what, const char *cause) {
 
 /**
  * Opens the platform window and applies the display and presentation cvars to it. A window that cannot open is shown in an
- * error dialog unless it is offscreen. A refused display or presentation setting is logged and the start goes on in the
+ * error dialog unless it is offscreen or the startup task ended the start itself. A refused display or presentation setting is logged and the start goes on in the
  * window as it is.
  *
  * @param engine Engine whose cvars hold the settings.
@@ -308,6 +308,8 @@ int Sys_FrameOpen(MoTechEngine *engine, bool offscreen) {
                                .headless = false,
                                .offscreen = offscreen};
     if (!Sys_Init(&config)) {
+        if (Sys_VideoStartupEnded())
+            return MOTECH_ERR_IO;
         char cause[256];
         Sys_GetLastError(cause, sizeof cause);
         open_failed(offscreen, "cannot open the window", cause[0] ? cause : SDL_GetError());

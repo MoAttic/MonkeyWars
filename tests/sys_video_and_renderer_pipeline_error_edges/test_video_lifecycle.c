@@ -48,24 +48,35 @@ static void init_failures(void) {
     CHECK(harness_seen.live == 0);
 }
 
-static bool task_refuses(void *context) {
+static Sys_StartupResult task_fails(void *context) {
     ++*(unsigned *)context;
-    return false;
+    return SYS_STARTUP_FAILED;
 }
-static bool task_passes(void *context) {
+static Sys_StartupResult task_ends(void *context) {
     ++*(unsigned *)context;
-    return true;
+    return SYS_STARTUP_ENDED;
+}
+static Sys_StartupResult task_passes(void *context) {
+    ++*(unsigned *)context;
+    return SYS_STARTUP_READY;
 }
 
 static void startup_task_and_dummy_driver(void) {
     unsigned runs = 0;
     harness_reset();
-    Sys_VideoSetStartupTask(task_refuses, &runs);
+    Sys_VideoSetStartupTask(task_ends, &runs);
     CHECK(!start(640, 480));
-    CHECK(runs == 1 && harness_seen.state_count == 0);
+    CHECK(runs == 1 && harness_seen.state_count == 0 && Sys_VideoStartupEnded());
+    Sys_VideoSetStartupTask(nullptr, nullptr);
+    CHECK(Sys_VideoStartupEnded()); /* clearing the task keeps the answer of the one that ran */
+    Sys_VideoShutdown();
+    Sys_VideoSetStartupTask(task_fails, &runs);
+    CHECK(!Sys_VideoStartupEnded());
+    CHECK(!start(640, 480));
+    CHECK(runs == 2 && !Sys_VideoStartupEnded());
     Sys_VideoShutdown();
     CHECK(start(640, 480)); /* the task is consumed: it does not cancel the next start */
-    CHECK(runs == 1);
+    CHECK(runs == 2);
     Sys_VideoShutdown();
 
     /* The dummy driver has a window and no GPU surface. */
@@ -73,7 +84,7 @@ static void startup_task_and_dummy_driver(void) {
     harness_fail.dummy_driver = true;
     Sys_VideoSetStartupTask(task_passes, &runs);
     CHECK(start(640, 480));
-    CHECK(runs == 2 && harness_seen.state_count == 0);
+    CHECK(runs == 3 && harness_seen.state_count == 0);
     CHECK(!draw_scene(0));
     CHECK(!Sys_Present() && !Sys_ArmCapture() && !Sys_CapturePending());
     CHECK(!Sys_PrewarmPipelines());

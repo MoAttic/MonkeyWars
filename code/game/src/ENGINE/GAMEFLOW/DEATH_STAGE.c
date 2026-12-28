@@ -212,6 +212,8 @@ static bool way_open(SharedPlayer *fighter, MoTechVec3 from, MoTechVec3 to) {
  */
 static bool row_open(void) {
     const Spot *const spot = &s_stage.spot;
+    if (s_stage.count < 1 || s_stage.count > VICTIMS)
+        G_Fatal("the row of the death stage holds %d fighters", s_stage.count);
     for (int i = 0; i < s_stage.count; ++i) {
         const MoTechVec3 chest = beside(mark_of(spot, i), UP, CHEST);
         if (!way_open(s_stage.victims[i], chest, eye_of(spot)) ||

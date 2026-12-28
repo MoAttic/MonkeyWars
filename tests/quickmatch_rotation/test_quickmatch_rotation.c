@@ -330,8 +330,8 @@ int main(void) {
 MoTechEngine *Sys_Engine(void) {
     return nullptr;
 }
-uint64_t __wrap_motech_engine_rng_seed(const MoTechEngine *engine);
-uint64_t __wrap_motech_engine_rng_seed(const MoTechEngine *engine) {
+uint64_t Fake_EngineRngSeed(const MoTechEngine *engine) __asm__("__wrap_motech_engine_rng_seed");
+uint64_t Fake_EngineRngSeed(const MoTechEngine *engine) {
     (void)engine;
     return s_engine_seed;
 }

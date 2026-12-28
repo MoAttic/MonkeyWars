@@ -18,6 +18,7 @@ static void runs_through(int number, uint32_t rate) {
     bool alone = false;
     const DeathClip *last = nullptr;
     for (; DeathTakes_At(number, frame, rate, &take); ++frame) {
+        Test_Check(take.clip != nullptr, "a take names its clip");
         if (take.begins) {
             Test_Check(begun % 2 == 1 ? take.clip == last && !take.alone
                                       : take.clip != last && take.alone,

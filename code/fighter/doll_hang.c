@@ -91,10 +91,11 @@ uint32_t DollHang_List(const int32_t *parents, const float *sizes, uint32_t coun
             }
             DollHang hang = hang_of(parents, movers, j);
             if (hang.parent != NONE) {
-                hang.parent = places[movers[hang.parent]];
-                if (hang.parent == NONE) {
+                const int32_t body = movers[hang.parent];
+                if (body == NONE || places[body] == NONE) {
                     continue;
                 }
+                hang.parent = places[body];
             }
             places[j] = (int32_t)listed;
             out[listed++] = hang;

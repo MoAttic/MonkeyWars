@@ -1163,7 +1163,7 @@ static void test_gib_parts_cast(void) {
         size_t drawn = 0;
         for (size_t n = 0; n < packet.list.pass_count; ++n)
             drawn += packet.list.passes[n].mesh.index_count;
-        Test_Check(drawn == (PARTS + 1) * 6, "every part is drawn");
+        Test_Check(drawn == (size_t)(PARTS + 1) * 6, "every part is drawn");
         Test_Check(rows[row].tiles == 0 || packet.list.pass_count == PARTS + 1, "every part that casts is a pass of its own");
         const R_LightSet *set = packet.list.passes[0].lights;
         Test_Check((set ? set->tile_count : 0u) == rows[row].tiles, rows[row].what);

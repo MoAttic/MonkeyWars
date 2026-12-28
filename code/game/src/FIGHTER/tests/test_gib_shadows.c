@@ -4,6 +4,7 @@
  * with the physics, the level and the renderer faked. Every part is drawn as a body of its own, which the renderer casts a
  * shadow of, and has a contact shadow of its size under Dynamic level lighting.
  */
+/* NOLINTNEXTLINE(bugprone-suspicious-include): the test splits a fighter through the static functions of the unit. */
 #include "../FIGHTER_FALLEN.c"
 
 #include <stdarg.h>
@@ -240,7 +241,7 @@ uint32_t Geometry_ModelBlockKey(const void *pack) {
 int Geometry_ModelDrawPart(uint32_t key, uint32_t part, const GeometryDraw *draw) {
     (void)key;
     (void)part;
-    Test_Check(s_draws < GIB_PARTS * 2, "no more draws than parts");
+    Test_Check(s_draws < sizeof s_casters / sizeof s_casters[0], "no more draws than parts");
     s_casters[s_draws++] = draw->caster;
     return MOTECH_OK;
 }
@@ -365,7 +366,7 @@ void Graphu64_ConvertMatrixToFixed(void *matrix, void *record) {
 void Geometry_DrawSoftDisc(const void *matrix, const uint8_t color[4], bool depth_tested) {
     (void)matrix;
     Test_Check(depth_tested, "a shadow in a level hides behind what stands before it");
-    Test_Check(s_disc_count < GIB_PARTS * 2, "no more shadows than parts");
+    Test_Check(s_disc_count < sizeof s_discs / sizeof s_discs[0], "no more shadows than parts");
     s_disc.alpha = color[3];
     s_discs[s_disc_count++] = s_disc;
 }

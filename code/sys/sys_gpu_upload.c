@@ -280,9 +280,10 @@ static bool stage_one(SysTextureUploads *uploads, SDL_GPUDevice *device, SDL_GPU
     if (!stage_level(uploads, device, texture, 0, level, source->rgba8))
         return false;
     const uint32_t levels = Sys_TextureLevels(level.width, level.height);
-    if (levels == 1)
+    const size_t lower = (size_t)Sys_TextureBytes(level.width, level.height) - level_bytes(level);
+    if (lower == 0) /* a texture of one pixel has one level */
         return true;
-    unsigned char *const chain = SDL_malloc((size_t)Sys_TextureBytes(level.width, level.height) - level_bytes(level));
+    unsigned char *const chain = SDL_malloc(lower);
     if (!chain)
         return Sys_VideoFail("allocate the mip levels of a texture");
     const unsigned char *above = source->rgba8;

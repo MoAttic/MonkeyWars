@@ -416,8 +416,8 @@ int CL_QuickMatch_Humans(void) {
 
 void CL_QuickMatch_ClearIntroOverlay(void) {}
 
-uint64_t __wrap_motech_engine_rng_seed(const MoTechEngine *engine);
-uint64_t __wrap_motech_engine_rng_seed(const MoTechEngine *engine) {
+uint64_t Fake_EngineRngSeed(const MoTechEngine *engine) __asm__("__wrap_motech_engine_rng_seed");
+uint64_t Fake_EngineRngSeed(const MoTechEngine *engine) {
     (void)engine;
     return 7;
 }

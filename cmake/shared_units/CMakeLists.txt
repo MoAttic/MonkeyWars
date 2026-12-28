@@ -3,8 +3,9 @@
 # not know which others build them: this pass runs after every program is declared, finds the units whose whole compile
 # command is equal (same source, options, definitions, include paths, language level and linked usage requirements), and
 # moves them into OBJECT libraries. A program still links exactly the objects it listed, as objects and never through an
-# archive, so --gc-sections, --wrap and --allow-multiple-definition work on them as before. A unit that a program builds
-# with an option of its own keeps its own compile.
+# archive, so --gc-sections and --wrap work on them as before. A unit that a program builds with an option of its own keeps
+# its own compile. So does every unit of a program that links with --allow-multiple-definition: there the first object wins,
+# and CMake puts the objects of a library before those of the program, so a stub would lose to the unit it stands for.
 # The options of a source follow every option of its target, and a source keeps that place here: it reads them from the
 # library that builds it, since one source may stand in several libraries with options of its own in each.
 
@@ -17,8 +18,8 @@ set(compile_properties COMPILE_OPTIONS COMPILE_DEFINITIONS COMPILE_FEATURES COMP
 set(private_source_properties GENERATED HEADER_FILE_ONLY OBJECT_DEPENDS COMPILE_FLAGS)
 set(moved_source_properties COMPILE_OPTIONS COMPILE_DEFINITIONS INCLUDE_DIRECTORIES)
 
-# test_programs(<out> <dir>): every executable declared in dir and below it, without the dependencies and the programs that
-# ship.
+# test_programs(<out> <dir>): every executable declared in dir and below it, without the dependencies, the programs that
+# ship and the programs whose link depends on the order of their objects.
 function(test_programs out dir)
     set(found)
     get_property(targets DIRECTORY "${dir}" PROPERTY BUILDSYSTEM_TARGETS)
@@ -26,7 +27,12 @@ function(test_programs out dir)
         get_property(type TARGET ${target} PROPERTY TYPE)
         get_property(ships TARGET ${target} PROPERTY RAGE_BUILD_VERSION)
         get_property(position_independent TARGET ${target} PROPERTY POSITION_INDEPENDENT_CODE)
-        if(type STREQUAL "EXECUTABLE" AND NOT ships AND NOT position_independent)
+        get_property(link_options TARGET ${target} PROPERTY LINK_OPTIONS)
+        set(ordered FALSE)
+        if(link_options MATCHES "allow-multiple-definition|muldefs")
+            set(ordered TRUE)
+        endif()
+        if(type STREQUAL "EXECUTABLE" AND NOT ships AND NOT position_independent AND NOT ordered)
             list(APPEND found ${target})
         endif()
     endforeach()

@@ -22,6 +22,7 @@
 #include "MENU/PAK/MENU_INITIALIZEMENU.H"
 #include "MENU/PAK/pak_menu_entries.H"
 #include "PORT/FIGHTER_SEAT.H"
+#include "PORT/NET_SEAM.H"
 #include "test_check.h"
 #include "test_matrix.h"
 #include "qcommon/com_format.h"
@@ -56,6 +57,7 @@ MenuBoxCorner g_menuBoxCorners[8];
 s32 g_creditsTextDrawingEnabled;
 s32 g_screenImageResourcesEnabled;
 int g_sessionOptionResetMode;
+const NetSeam *g_netSeam; /* no network match */
 u32 g_gameLoopFrameCount;
 float g_frameElapsedTime = 1.0f;
 f32 literals_Scene_GetPlatformRoutePoint = 1.0f;

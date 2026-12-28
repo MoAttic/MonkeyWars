@@ -242,7 +242,7 @@ int Pack_SceneLoad(MoTechVfs *vfs, const char *path, Pack_Scene *out, char *why,
     char reason[192] = "";
     int status = motech_vfs_read(vfs, path, &bytes, &size);
     if (status == MOTECH_OK) {
-        status = Pack_ModelLoadLevel(bytes, size, &out->models, &out->model_count, &doc);
+        status = Pack_ModelLoadLevel(bytes, size, &out->models, &out->model_count, &doc, reason, sizeof reason);
         motech_vfs_free(bytes);
     }
     if (status == MOTECH_OK) status = read_nodes(doc, out, reason, sizeof reason);

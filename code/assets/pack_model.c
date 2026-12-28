@@ -13,6 +13,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "qcommon/com_format.h"
 #include "qcommon/com_json.h"
 
 /** The GLB container constants and the glTF component type codes the reader accepts. */
@@ -477,11 +478,15 @@ static int read_material_state(const Com_Json *material, R_MaterialDef *def)
 /**
  * Reads one material of a level file.
  * @param material The glTF material object.
+ * @param source The number of the material in the file.
  * @param def The material being filled.
  * @param tint Receives the colour factor of the vertices, white for a textured material.
+ * @param why Receives the reason that refuses an extra the reader does not know.
+ * @param capacity Size of why.
  * @return MOTECH_OK, MOTECH_ERR_FORMAT or MOTECH_ERR_NOMEM.
  */
-static int read_level_material(const Com_Json *material, R_MaterialDef *def, float tint[4])
+static int read_level_material(const Com_Json *material, uint32_t source, R_MaterialDef *def, float tint[4], char *why,
+                               size_t capacity)
 {
     static const char *const known[] = {"image", "variations", "frame_ticks", "mirror_s", "source_flags"};
     const Com_Json *pbr = Com_JsonMember(material, "pbrMetallicRoughness");
@@ -493,7 +498,13 @@ static int read_level_material(const Com_Json *material, R_MaterialDef *def, flo
         const char *key = Com_JsonKeyAt(extras, i, nullptr);
         size_t k = 0;
         while (k < sizeof known / sizeof *known && strcmp(key, known[k]) != 0) ++k;
-        if (k == sizeof known / sizeof *known) return MOTECH_ERR_FORMAT;
+        if (k == sizeof known / sizeof *known) {
+            Com_Format(why, capacity,
+                       "material %u has the extra \"%.31s\" that this game does not read. Make the pack again with the "
+                       "current ModInstaller",
+                       source, key);
+            return MOTECH_ERR_FORMAT;
+        }
     }
     material_defaults(def);
     memset(def->prim, 255, sizeof def->prim);
@@ -722,9 +733,12 @@ static int read_meshes(const Com_Json *doc, const Glb *glb, Pack_Model *model)
  * @param glb The chunks.
  * @param mesh The glTF mesh object.
  * @param model The model being built.
+ * @param why Receives the reason that refuses a material, unchanged for any other defect.
+ * @param capacity Size of why.
  * @return MOTECH_OK, MOTECH_ERR_FORMAT or MOTECH_ERR_NOMEM.
  */
-static int read_level_mesh(const Com_Json *doc, const Glb *glb, const Com_Json *mesh, Pack_Model *model)
+static int read_level_mesh(const Com_Json *doc, const Glb *glb, const Com_Json *mesh, Pack_Model *model, char *why,
+                           size_t capacity)
 {
     const Com_Json *primitives = Com_JsonMember(mesh, "primitives");
     const size_t count = Com_JsonIsArray(primitives) ? Com_JsonSize(primitives) : 0;
@@ -744,8 +758,8 @@ static int read_level_mesh(const Com_Json *doc, const Glb *glb, const Com_Json *
         if (local == model->material_count) {
             used[local] = source;
             ++model->material_count;
-            status = read_level_material(item(Com_JsonMember(doc, "materials"), source), &model->materials[local],
-                                         tint[local]);
+            status = read_level_material(item(Com_JsonMember(doc, "materials"), source), source,
+                                         &model->materials[local], tint[local], why, capacity);
         }
         const uint32_t first = model->vertex_count;
         if (status == MOTECH_OK) status = add_primitive(doc, glb, primitive, local, model);
@@ -812,7 +826,8 @@ static int model_parse(const uint8_t *bytes, size_t size, Pack_Model *model)
     return status;
 }
 
-int Pack_ModelLoadLevel(const void *bytes, size_t size, Pack_Model **models, uint32_t *count, Com_Json **doc)
+int Pack_ModelLoadLevel(const void *bytes, size_t size, Pack_Model **models, uint32_t *count, Com_Json **doc,
+                        char *why, size_t capacity)
 {
     *models = nullptr;
     *count = 0;
@@ -826,7 +841,7 @@ int Pack_ModelLoadLevel(const void *bytes, size_t size, Pack_Model **models, uin
     Pack_Model *built = total && total <= UINT32_MAX ? calloc(total, sizeof *built) : nullptr;
     if (!built) status = total ? MOTECH_ERR_NOMEM : MOTECH_ERR_FORMAT;
     for (size_t m = 0; status == MOTECH_OK && m < total; ++m)
-        status = read_level_mesh(json, &glb, Com_JsonAt(meshes, m), &built[m]);
+        status = read_level_mesh(json, &glb, Com_JsonAt(meshes, m), &built[m], why, capacity);
     if (status != MOTECH_OK) {
         for (size_t m = 0; built && m < total; ++m) Pack_ModelFree(&built[m]);
         free(built);

@@ -113,11 +113,9 @@ static void refused(const char *json, char *why, size_t capacity)
 static void test_material_refusals(void)
 {
     static const char *const bad[] = {
-        SCENE_JSON(PLAIN ",{\"extras\":{\"prim\":[1,2,3,4]}}", TREE),
         SCENE_JSON(PLAIN ",{\"extras\":{\"image\":\"a.png\"}}", TREE),
         SCENE_JSON(PLAIN ",{\"extras\":{\"variations\":[\"a.png\"]}}", TREE),
         SCENE_JSON(PLAIN ",{\"extras\":{\"frame_ticks\":1}}", TREE),
-        SCENE_JSON(PLAIN "," TEXTURED("\"frames\":[\"a.png\",\"b.png\"]"), TREE),
         SCENE_JSON(PLAIN "," TEXTURED(TWO), TREE),
         SCENE_JSON(PLAIN "," TEXTURED(TWO ",\"frame_ticks\":0"), TREE),
         SCENE_JSON(PLAIN ",{\"pbrMetallicRoughness\":{\"baseColorTexture\":{\"index\":0}}}", TREE),
@@ -126,6 +124,26 @@ static void test_material_refusals(void)
         char why[256];
         refused(bad[i], why, sizeof why);
         CHECK(strstr(why, LEVEL_FILE ": not a readable level model (") == why);
+    }
+}
+
+/** Checks that a material extra the reader does not know, such as the removed frames list, is named in the reason. */
+static void test_unknown_extra_refusals(void)
+{
+    static const struct {
+        const char *json, *extra;
+    } bad[] = {
+        {SCENE_JSON(PLAIN "," TEXTURED(TWO ",\"frame_ticks\":3,\"frames\":[\"a.png\",\"b.png\"]"), TREE), "frames"},
+        {SCENE_JSON(PLAIN ",{\"extras\":{\"prim\":[1,2,3,4]}}", TREE), "prim"},
+    };
+    for (size_t i = 0; i < sizeof bad / sizeof *bad; ++i) {
+        char why[256], expected[256];
+        refused(bad[i].json, why, sizeof why);
+        CHECK(Com_Format(expected, sizeof expected,
+                         "%s: material 1 has the extra \"%s\" that this game does not read. Make the pack again with "
+                         "the current ModInstaller",
+                         LEVEL_FILE, bad[i].extra));
+        CHECK(strcmp(why, expected) == 0);
     }
 }
 
@@ -174,6 +192,7 @@ int main(void)
     test_load();
     test_still_beside_moving();
     test_material_refusals();
+    test_unknown_extra_refusals();
     test_node_refusals();
     return failures ? 1 : 0;
 }

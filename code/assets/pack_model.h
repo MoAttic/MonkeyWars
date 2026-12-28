@@ -186,9 +186,12 @@ int Pack_ModelLoadBytes(const void *bytes, size_t size, const char *name, Pack_M
  * @param models Receives the models, one for each mesh. Each is freed with Pack_ModelFree, the array with free.
  * @param count Receives their number.
  * @param doc Receives the glTF document for the nodes, freed with Com_JsonFree.
- * @return MOTECH_OK, MOTECH_ERR_FORMAT or MOTECH_ERR_NOMEM. All outputs are empty on failure.
+ * @param why Receives the reason that refuses a material extra the reader does not know, unchanged otherwise.
+ * @param capacity Size of why.
+ * @return MOTECH_OK, MOTECH_ERR_FORMAT or MOTECH_ERR_NOMEM. All other outputs are empty on failure.
  */
-int Pack_ModelLoadLevel(const void *bytes, size_t size, Pack_Model **models, uint32_t *count, Com_Json **doc);
+int Pack_ModelLoadLevel(const void *bytes, size_t size, Pack_Model **models, uint32_t *count, Com_Json **doc,
+                        char *why, size_t capacity);
 
 /**
  * Releases all heap arrays owned by a Pack_Model and zeros the struct.

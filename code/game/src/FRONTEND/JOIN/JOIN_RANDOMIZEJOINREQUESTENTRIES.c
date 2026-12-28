@@ -13,15 +13,43 @@
 
 extern s32 Graphu64_NextRandom(void);
 
+/* Fills a join request with a tier and a random model of that tier that exists. */
+static void deal_request(struct PlayerJoinRequestEntry *entry, s32 tier) {
+    s32 pick;
+
+    entry->word8 = 4;
+    entry->variant = tier;
+    entry->variantC = tier;
+    do {
+        pick = Graphu64_NextRandom() % 17;
+        entry->id = g_rewardItemTiers[tier * 17 + pick].id;
+        (void)snprintf(entry->name, sizeof entry->name, "%s",
+                       g_rewardItemTiers[tier * 17 + pick].text[g_gameSettings.language]);
+    } while (entry->id == -1);
+}
+
+void Join_SpreadJoinRequestEntries(s32 count) {
+    s32 tiers[3] = {0, 1, 2};
+    s32 i;
+
+    if (count <= 0 || count > 3) {
+        return;
+    }
+    for (i = 0; i < count; i++) {
+        const s32 place = i + Graphu64_NextRandom() % (3 - i);
+        const s32 tier = tiers[place];
+        tiers[place] = tiers[i];
+        deal_request(&g_joinRequestEntries[i], tier);
+    }
+}
+
 void Join_RandomizeJoinRequestEntries(s32 count, s32 level) {
     s32 points[3];
     s32 *p;
     s32 budget;
     s32 i;
     s32 *entry;
-    s32 tier;
     s32 value;
-    s32 pick;
     s32 last;
 
     /* Three join requests and five difficulty levels. */
@@ -50,15 +78,6 @@ void Join_RandomizeJoinRequestEntries(s32 count, s32 level) {
         }
     }
     for (i = 0; i < count; i++) {
-        tier = points[i] / 10;
-        g_joinRequestEntries[i].word8 = 4;
-        g_joinRequestEntries[i].variant = tier;
-        g_joinRequestEntries[i].variantC = tier;
-        do {
-            pick = Graphu64_NextRandom() % 17;
-            g_joinRequestEntries[i].id = g_rewardItemTiers[tier * 17 + pick].id;
-            (void)snprintf(g_joinRequestEntries[i].name, sizeof g_joinRequestEntries[i].name, "%s",
-                           g_rewardItemTiers[tier * 17 + pick].text[g_gameSettings.language]);
-        } while (g_joinRequestEntries[i].id == -1);
+        deal_request(&g_joinRequestEntries[i], points[i] / 10);
     }
 }

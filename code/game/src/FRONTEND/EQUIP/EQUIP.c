@@ -57,55 +57,72 @@ void Equip_LoadEquipmentSelections(s32 player) {
     }
 }
 
-/**
- * Names the table a column of the free rack chooses from and the level its item takes.
- * @param column Item column of the free rack.
- * @param count Receives the entries of the table.
- * @param level Receives the level.
- * @return The table, or nullptr for a column with no item.
- */
-static const EquipEntry *load_column(s32 column, s32 *count, u8 *level) {
-    switch (column) {
-    case 0:
-    case 1:
-        *count = 4;
-        *level = (u8)(column + 1);
-        return g_loadoutColumnOneItems;
-    case 2:
-    case 3:
-        *count = 8;
-        *level = (u8)(column + 3);
-        return g_loadoutWeaponItems;
-    case 4:
-        *count = 3;
-        *level = 4;
-        return g_loadoutColumnFourItems;
-    default:
-        return nullptr;
-    }
-}
+/** Level the item of each column of the free rack takes. Level 1 is in hand when a match starts. */
+static const u8 k_columnLevels[EQUIP_ITEM_COLUMNS] = {1, 2, 5, 6, 4};
 
-void Equip_ArmRecord(Shared_PlayerSettingsRecord *record, const s32 values[EQUIP_ITEM_COLUMNS]) {
+/** One item table of the free rack. */
+typedef struct LoadTable {
+    const EquipEntry *items;
+    s32 count;
+} LoadTable;
+
+enum { LOAD_TABLE_MAIN, LOAD_TABLE_WEAPON, LOAD_TABLE_FOURTH, LOAD_TABLES };
+
+static const LoadTable k_tables[LOAD_TABLES] = {
+    [LOAD_TABLE_MAIN] = {g_loadoutColumnOneItems, sizeof g_loadoutColumnOneItems / sizeof g_loadoutColumnOneItems[0]},
+    [LOAD_TABLE_WEAPON] = {g_loadoutWeaponItems, sizeof g_loadoutWeaponItems / sizeof g_loadoutWeaponItems[0]},
+    [LOAD_TABLE_FOURTH] = {g_loadoutColumnFourItems,
+                           sizeof g_loadoutColumnFourItems / sizeof g_loadoutColumnFourItems[0]},
+};
+
+static_assert((sizeof g_loadoutColumnOneItems + sizeof g_loadoutWeaponItems + sizeof g_loadoutColumnFourItems) /
+                      sizeof(EquipEntry) ==
+                  EQUIP_ITEMS,
+              "the three tables hold every item of the loadout page");
+
+/** Table each column of the free rack chooses from. */
+static const u8 k_columnTables[EQUIP_ITEM_COLUMNS] = {LOAD_TABLE_MAIN, LOAD_TABLE_MAIN, LOAD_TABLE_WEAPON,
+                                                      LOAD_TABLE_WEAPON, LOAD_TABLE_FOURTH};
+
+/** Leaves a seat the first weapon alone, at level 0. */
+static void disarm(Shared_PlayerSettingsRecord *record) {
     for (int weapon = 0; weapon < LOAD_WEAPONS; weapon++) {
         record->weapons[weapon] = 0;
         record->loadout[weapon] = 0;
     }
-    for (s32 column = 0; column < EQUIP_ITEM_COLUMNS; column++) {
-        s32 count = 0;
-        u8 level = 0;
-        const EquipEntry *table = load_column(column, &count, &level);
-        const s32 value = values[column];
-        if (table == nullptr || value < 0 || value >= count) {
-            continue;
-        }
-        const s32 kind = table[value].kind;
-        if (kind >= 0 && kind < LOAD_WEAPONS) {
-            record->weapons[kind] = 1;
-            record->loadout[kind] = level;
-        }
-    }
     record->weapons[0] = 1;
-    record->loadout[0] = 0;
+}
+
+/** Gives a seat the item of a table at the level of a column. An entry outside the table adds nothing. */
+static void own_item(Shared_PlayerSettingsRecord *record, const LoadTable *table, s32 entry, s32 column) {
+    if (entry < 0 || entry >= table->count) {
+        return;
+    }
+    const s32 kind = table->items[entry].kind;
+    if (kind > 0 && kind < LOAD_WEAPONS) {
+        record->weapons[kind] = 1;
+        record->loadout[kind] = k_columnLevels[column];
+    }
+}
+
+void Equip_ArmRecord(Shared_PlayerSettingsRecord *record, const s32 values[EQUIP_ITEM_COLUMNS]) {
+    disarm(record);
+    for (s32 column = 0; column < EQUIP_ITEM_COLUMNS; column++) {
+        own_item(record, &k_tables[k_columnTables[column]], values[column], column);
+    }
+}
+
+void Equip_ArmDrawn(Shared_PlayerSettingsRecord *record, const s32 items[EQUIP_ITEM_COLUMNS]) {
+    disarm(record);
+    for (s32 column = 0; column < EQUIP_ITEM_COLUMNS; column++) {
+        s32 entry = items[column];
+        s32 table = 0;
+        while (table < LOAD_TABLES - 1 && entry >= k_tables[table].count) {
+            entry -= k_tables[table].count;
+            table++;
+        }
+        own_item(record, &k_tables[table], entry, column);
+    }
 }
 
 /** Gives every seated player whose panel turns freely the weapons of its rack. */

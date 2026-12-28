@@ -992,6 +992,43 @@ static void check_rack_edges(void) {
     Equip_SelectEquipmentColumn(0, 0);
 }
 
+/** The loadout page arms two main guns, two weapons and one heavy weapon. A drawn rack takes any items on the same keys. */
+static void check_arm_rack(void) {
+    static const u8 levels[EQUIP_ITEM_COLUMNS] = {1, 2, 5, 6, 4};
+    static const s32 page[EQUIP_ITEM_COLUMNS] = {3, 0, 7, 1, 2};
+    static const s32 drawn[EQUIP_ITEM_COLUMNS] = {14, 4, 11, 12, 3};
+    const s32 page_kinds[EQUIP_ITEM_COLUMNS] = {g_loadoutColumnOneItems[3].kind, g_loadoutColumnOneItems[0].kind,
+                                                g_loadoutWeaponItems[7].kind, g_loadoutWeaponItems[1].kind,
+                                                g_loadoutColumnFourItems[2].kind};
+    const s32 drawn_kinds[EQUIP_ITEM_COLUMNS] = {g_loadoutColumnFourItems[2].kind, g_loadoutWeaponItems[0].kind,
+                                                 g_loadoutWeaponItems[7].kind, g_loadoutColumnFourItems[0].kind,
+                                                 g_loadoutColumnOneItems[3].kind};
+    Shared_PlayerSettingsRecord by_page = {0};
+    Shared_PlayerSettingsRecord by_draw = {0};
+    Equip_ArmRecord(&by_page, page);
+    Equip_ArmDrawn(&by_draw, drawn);
+    int owned = 0;
+    for (size_t i = 0; i < sizeof by_page.weapons; i++) {
+        owned += by_page.weapons[i] + by_draw.weapons[i];
+    }
+    Test_Check(owned == 2 * (EQUIP_ITEM_COLUMNS + 1) && by_page.weapons[0] == 1 && by_draw.weapons[0] == 1,
+               "five weapons beside the first one");
+    for (int i = 0; i < EQUIP_ITEM_COLUMNS; i++) {
+        Test_Check(by_page.weapons[page_kinds[i]] == 1 && by_page.loadout[page_kinds[i]] == levels[i],
+                   "a column of the page arms its own table");
+        Test_Check(by_draw.weapons[drawn_kinds[i]] == 1 && by_draw.loadout[drawn_kinds[i]] == levels[i],
+                   "a drawn item takes the key it was drawn for");
+    }
+
+    static const s32 outside[EQUIP_ITEM_COLUMNS] = {-1, EQUIP_ITEMS, INT32_MAX, INT32_MIN, 5};
+    Equip_ArmDrawn(&by_draw, outside);
+    owned = 0;
+    for (size_t i = 0; i < sizeof by_draw.weapons; i++) {
+        owned += by_draw.weapons[i];
+    }
+    Test_Check(owned == 2 && by_draw.weapons[g_loadoutWeaponItems[1].kind] == 1, "a place outside the page adds no weapon");
+}
+
 /** A full table seats no further player, and no computer player takes the first seat. */
 static void check_full_table(void) {
     fresh_game();
@@ -1217,6 +1254,7 @@ int main(void) {
     check_fixed_loadout();
     check_no_selection();
     check_rack_edges();
+    check_arm_rack();
     check_full_table();
     check_table_edges();
     check_medals();

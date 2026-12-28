@@ -33,6 +33,7 @@ enum {
 
 extern void Join_ResetJoinRequestEntries(void);
 extern void Join_RandomizeJoinRequestEntries(s32 count, s32 level);
+extern void Join_SpreadJoinRequestEntries(s32 count);
 extern void Join_SeatJoinRequests(void);
 extern s32 Join_CountOpenPlayerSlots(void);
 extern s32 Join_CountUsedSlots(void);

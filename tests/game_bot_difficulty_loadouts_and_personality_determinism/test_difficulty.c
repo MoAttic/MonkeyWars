@@ -1,11 +1,14 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The bot tiers, kept in the seat's team byte: 0 easy, 1 medium, 2 hard. The real tier scaling, aim
  * jitter and weapon choice run over the real tuning constants. An unknown tier is played as easy
- * and written back as easy. Also the personality the match skill deals: its tier mix, and the draw
- * weight of a melee only character. */
+ * and written back as easy. Also the personality the match skill deals: its tier mix, the even mix
+ * of Quickmatch, and the draw weight of a melee only character. */
 #include "support.h"
 
+#include <limits.h>
 #include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
 
 #include "COMMON/INTEGERSTATE2C.H"
 #include "COMMON/RESOURCELOADSTATE.H"
@@ -201,6 +204,78 @@ static void check_match_skill(void) {
                "a bad skill text is refused");
 }
 
+/* Counts the tiers of the bots of matches seated through the front end, for a number of humans. */
+static void count_tiers(int humans, int skill, int matches, int tiers[TIERS]) {
+    memset(tiers, 0, TIERS * sizeof tiers[0]);
+    Fixture_Poison(0xA5);
+    Com_RngReseed((uint64_t)humans + 41);
+    CL_QuickMatchSetup setup = Fixture_Draw(3, skill);
+    for (int match = 0; match < matches; ++match) {
+        int dealt[TIERS] = {0};
+        Fixture_Seat(humans, &setup);
+        for (int i = humans; i < PLAYERS; ++i) {
+            const int tier = g_gameSettings.playerSettings[SEATS - 1 - (i - humans)].team;
+            Test_Check(tier >= EASY && tier <= HARD, "a seated tier is in range");
+            ++dealt[tier];
+            ++tiers[tier];
+        }
+        if (skill == 2) {
+            const int most = humans == 0 ? 2 : 1;
+            Test_Check(dealt[EASY] <= most && dealt[MEDIUM] <= most && dealt[HARD] <= most,
+                       "no tier comes twice while another is missing");
+        }
+    }
+}
+
+/* Quickmatch plays at skill 2 and gives a third of its bots each tier, for every number of humans.
+ * The easiest and the hardest skill still deal one tier alone. */
+static void check_quickmatch_tiers(void) {
+    enum { MATCHES = 6000 };
+    int tiers[TIERS];
+    QuickMatchChoices choices;
+    QuickMatch_Defaults(&choices);
+    Test_Check(choices.skill == 2, "Quickmatch plays at the middle skill");
+    for (int humans = 0; humans < PLAYERS; ++humans) {
+        const int bots = MATCHES * (PLAYERS - humans);
+        count_tiers(humans, choices.skill, MATCHES, tiers);
+        printf("%d bots: tier 0 %.2f%%, tier 1 %.2f%%, tier 2 %.2f%%\n", PLAYERS - humans,
+               100.0 * tiers[EASY] / bots, 100.0 * tiers[MEDIUM] / bots,
+               100.0 * tiers[HARD] / bots);
+        for (int tier = EASY; tier <= HARD; ++tier) {
+            Test_Check(abs(tiers[tier] - bots / TIERS) < bots / 40,
+                       "a third of the bots in each tier");
+        }
+    }
+    count_tiers(1, QUICK_MATCH_SKILL_MIN, 100, tiers);
+    Test_Check(tiers[EASY] == 300, "the easiest skill deals easy bots alone");
+    count_tiers(1, QUICK_MATCH_SKILL_MAX, 100, tiers);
+    Test_Check(tiers[HARD] == 300, "the hardest skill deals hard bots alone");
+}
+
+/* The even deal on its own: a full table holds every tier once, and a count outside the table deals
+ * nothing. */
+static void check_even_deal(void) {
+    static const s32 refused[] = {INT_MIN, -1, 0, REQUESTS + 1, INT_MAX};
+    for (size_t i = 0; i < sizeof refused / sizeof refused[0]; ++i) {
+        Fixture_Poison(0x5A);
+        Join_SpreadJoinRequestEntries(refused[i]);
+        Test_Check(Join_CountUsedSlots() == 0, "a count out of range deals nothing");
+    }
+    for (int seed = 1; seed <= 64; ++seed) {
+        Fixture_Poison(0xA5);
+        Com_RngReseed((uint64_t)seed);
+        Join_SpreadJoinRequestEntries(REQUESTS);
+        u32 held = 0;
+        for (int i = 0; i < REQUESTS; ++i) {
+            held |= 1u << (u32)g_joinRequestEntries[i].variant;
+            Test_Check(g_joinRequestEntries[i].variantC == g_joinRequestEntries[i].variant &&
+                           g_joinRequestEntries[i].id >= 0,
+                       "a request has one tier and a model");
+        }
+        Test_Check(held == 7u, "every tier once");
+    }
+}
+
 static int melee_only(int character) {
     s32 slots[2] = {FIRST_WEAPON_MODEL + character % 3, 0};
     if (character % 2 != 0) {
@@ -225,6 +300,8 @@ int main(void) {
     check_aim();
     check_weapon_preference();
     check_match_skill();
+    check_quickmatch_tiers();
+    check_even_deal();
     check_character_weights();
     return 0;
 }

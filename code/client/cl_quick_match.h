@@ -11,10 +11,8 @@
 /* One Quickmatch match, drawn fresh on every start by code/client/cl_quick_match.c. The game side only reads it. */
 enum {
     CL_QUICK_WEAPON_BYTES = 10,
-    CL_QUICK_RACK_COLUMNS = 5, /* two main guns, two special weapons and one heavy weapon */
-    CL_QUICK_RACK_MAIN = 4,    /* the entries of the loadout table each kind of column names */
-    CL_QUICK_RACK_SPECIAL = 8,
-    CL_QUICK_RACK_HEAVY = 3,
+    CL_QUICK_RACK_WEAPONS = 5, /* the weapons of a drawn loadout, the first of them in hand */
+    CL_QUICK_RACK_POOL = 15,   /* the weapons it is drawn from: every item of the loadout page */
     CL_QUICK_COMBATANTS = 4,
     CL_QUICK_CHARACTER_ROSTER = 17,
     NATIVE_QUICK_RULE_CAPACITY = 24,
@@ -29,8 +27,8 @@ typedef struct CL_QuickMatchSetup {
     int bots;       /* 4 minus human players, 0 to 3 */
     int skill;      /* the bot rank, 0 easiest to 4 hardest */
     int characters[CL_QUICK_COMBATANTS]; /* deduplicated fighter numbers, cartridge and pack: slot 0 human, 1..3 bots */
-    /* The drawn loadout of each seat as entries of the loadout tables: main, main, special, special, heavy. */
-    int racks[CL_QUICK_COMBATANTS][CL_QUICK_RACK_COLUMNS];
+    /* The drawn loadout of each seat: different places, from 0, in the order Equip_ArmDrawn counts the loadout page. */
+    int racks[CL_QUICK_COMBATANTS][CL_QUICK_RACK_WEAPONS];
     unsigned char weapons[CL_QUICK_WEAPON_BYTES]; /* the multiplayer weapon switches, all on */
     char rule[NATIVE_QUICK_RULE_CAPACITY]; /* the win condition as the log names it */
 } CL_QuickMatchSetup;
@@ -123,8 +121,8 @@ void QuickMatch_Defaults(QuickMatchChoices *choices);
 bool QuickMatch_FromText(QuickMatchChoices *choices, const char *skill);
 
 /* Draws one match: a rule from the fixed set, a random arena, three bots at the chosen skill, four different fighters, a
- * loadout for each seat and every weapon switch on. Every loadout is equally likely: two different main guns, two
- * different special weapons and a heavy weapon. arena_count(kind) is any positive int. False, with
+ * loadout for each seat and every weapon switch on. A loadout is five different weapons of the whole loadout page, and
+ * every one is equally likely in every order. arena_count(kind) is any positive int. False, with
  * last_arena and the setup untouched, for a missing argument, a skill outside the ranks or an empty list.
  * last_arena holds the arena of the draw before, 0 for none, so an arena does not come twice in a row. */
 bool QuickMatch_Roll(MoTechRng *random, int *last_arena, const QuickMatchChoices *choices,

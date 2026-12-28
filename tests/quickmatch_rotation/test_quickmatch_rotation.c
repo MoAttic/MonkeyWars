@@ -81,6 +81,7 @@ static struct Model s_models[CHARACTERS];
 static int s_levels[KINDS][PACK_LEVEL_FIRST + PACK_ARENAS];
 static int s_fighters[PACK_CHARACTER_FIRST + PACK_CAST];
 static int s_weapons[WEAPONS];
+static int s_in_hand[WEAPONS];
 
 /* The weapons of the first seat as one bit each. */
 static uint32_t held_weapons(void) {
@@ -122,6 +123,7 @@ static void check_rotation(void) {
     int before_level = -1;
     uint32_t before = 0;
     int different = 0;
+    int drawn = 0;
     CL_QuickMatch_NoteHumans(1);
     for (int match = 0; match < MATCHES; ++match) {
         if (match % 2 == 0) {
@@ -143,7 +145,9 @@ static void check_rotation(void) {
         before = held;
         for (int weapon = 0; weapon < WEAPONS; ++weapon) {
             s_weapons[weapon] += (held >> (unsigned)weapon & 1u) != 0;
+            s_in_hand[weapon] += human->weapons[weapon] == 1 && human->loadout[weapon] == 1;
         }
+        ++drawn;
         if (Fighter_Number(human) == 0) {
             bool known = false;
             for (int i = 0; i < different; ++i) {
@@ -174,6 +178,11 @@ static void check_rotation(void) {
      * special weapons of single characters. */
     for (int weapon = 0; weapon < WEAPONS; ++weapon) {
         Test_Check((s_weapons[weapon] > 0) == (weapon < 16), "every weapon of the loadout page");
+    }
+    /* A third of the drawn loadouts hold a weapon and a fifteenth start with it, main gun or not. */
+    for (int weapon = 1; weapon < 16; ++weapon) {
+        Test_Check(abs(s_weapons[weapon] * 3 - drawn) < drawn / 8, "no weapon is favored in the loadouts");
+        Test_Check(abs(s_in_hand[weapon] * 15 - drawn) < drawn / 3, "no weapon is favored in hand");
     }
 }
 

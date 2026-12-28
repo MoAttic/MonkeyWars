@@ -153,32 +153,32 @@ static void draw_fighters(MoTechRng *random, int characters[QUICK_MATCH_COMBATAN
     }
 }
 
-/* Two different numbers below count, every ordered pair equally likely. */
-static void draw_pair(MoTechRng *random, uint32_t count, int pair[2])
+/* One loadout: a draw without replacement from the whole pool, so every weapon is as likely as any other on every key. */
+static void draw_rack(MoTechRng *random, int rack[CL_QUICK_RACK_WEAPONS])
 {
-    pair[0] = (int)draw_below(random, count);
-    pair[1] = (int)draw_below(random, count - 1);
-    if (pair[1] >= pair[0]) ++pair[1];
+    int pool[CL_QUICK_RACK_POOL];
+    int i;
+    for (i = 0; i < CL_QUICK_RACK_POOL; ++i) pool[i] = i;
+    for (i = 0; i < CL_QUICK_RACK_WEAPONS; ++i) {
+        const int place = i + (int)draw_below(random, (uint32_t)(CL_QUICK_RACK_POOL - i));
+        rack[i] = pool[place];
+        pool[place] = pool[i];
+    }
 }
 
-/* One loadout. Every one a player can build on the loadout page is equally likely. */
-static void draw_rack(MoTechRng *random, int rack[CL_QUICK_RACK_COLUMNS])
+/* The weapons of a loadout as one bit each, whichever key holds them. */
+static uint32_t rack_weapons(const int rack[CL_QUICK_RACK_WEAPONS])
 {
-    draw_pair(random, CL_QUICK_RACK_MAIN, &rack[0]);
-    draw_pair(random, CL_QUICK_RACK_SPECIAL, &rack[2]);
-    rack[4] = (int)draw_below(random, CL_QUICK_RACK_HEAVY);
-}
-
-/* Whether two pairs hold the same two numbers in either order. */
-static bool same_pair(const int a[2], const int b[2])
-{
-    return (a[0] == b[0] && a[1] == b[1]) || (a[0] == b[1] && a[1] == b[0]);
+    uint32_t weapons = 0;
+    int i;
+    for (i = 0; i < CL_QUICK_RACK_WEAPONS; ++i) weapons |= UINT32_C(1) << (unsigned)rack[i];
+    return weapons;
 }
 
 /* Whether two loadouts hold the same five weapons, on whichever keys. */
-static bool same_weapons(const int a[CL_QUICK_RACK_COLUMNS], const int b[CL_QUICK_RACK_COLUMNS])
+static bool same_weapons(const int a[CL_QUICK_RACK_WEAPONS], const int b[CL_QUICK_RACK_WEAPONS])
 {
-    return same_pair(&a[0], &b[0]) && same_pair(&a[2], &b[2]) && a[4] == b[4];
+    return rack_weapons(a) == rack_weapons(b);
 }
 
 /* Whether any seat holds the same five weapons in two setups. */
@@ -246,7 +246,7 @@ int CL_QuickMatch_Roll(CL_QuickMatchSetup *setup, int (*arena_count)(int kind))
     int i;
     QuickMatch_Defaults(&now);
     if (!QuickMatch_Roll(random, &process_last_arena, &now, arena_count, setup)) return 0;
-    /* Before the first setup the record is zeros, which no draw gives: a pair never repeats a number. */
+    /* Before the first setup the record is zeros, which no draw gives: a loadout never repeats a weapon. */
     for (i = 0; i < QUICK_MATCH_COMBATANTS; ++i)
         while (same_weapons(setup->racks[i], active_intro_setup.racks[i])) draw_rack(random, setup->racks[i]);
     active_intro_setup = *setup;

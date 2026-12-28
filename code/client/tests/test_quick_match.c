@@ -5,6 +5,8 @@
 #include "qcommon/com_rng.h"
 #include "test_check.h"
 #include <limits.h>
+#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 static int arenas;
@@ -96,50 +98,62 @@ static void weights(void) {
     }
 }
 
-/* The number of a loadout among the ordered ones: 4 * 3 main pairs, 8 * 7 special pairs and 3 heavy weapons. */
-enum { RACKS_MAIN = 12, RACKS_SPECIAL = 56, RACKS = RACKS_MAIN * RACKS_SPECIAL * CL_QUICK_RACK_HEAVY };
-
-static int pair_number(const int *pair, int count) {
-    Test_Check(pair[0] >= 0 && pair[0] < count && pair[1] >= 0 && pair[1] < count && pair[0] != pair[1],
-               "two different entries of the table");
-    return pair[0] * (count - 1) + pair[1] - (pair[1] > pair[0]);
-}
-
-static int rack_number(const int *rack) {
-    Test_Check(rack[4] >= 0 && rack[4] < CL_QUICK_RACK_HEAVY, "a heavy weapon of the table");
-    return (pair_number(&rack[0], CL_QUICK_RACK_MAIN) * RACKS_SPECIAL + pair_number(&rack[2], CL_QUICK_RACK_SPECIAL)) *
-               CL_QUICK_RACK_HEAVY +
-           rack[4];
-}
-
 /* The five weapons of a loadout as one bit each, whichever key holds them. */
 static unsigned rack_weapons(const int *rack) {
-    const unsigned special = CL_QUICK_RACK_MAIN, heavy = special + CL_QUICK_RACK_SPECIAL;
-    return 1u << (unsigned)rack[0] | 1u << (unsigned)rack[1] | 1u << (special + (unsigned)rack[2]) |
-           1u << (special + (unsigned)rack[3]) | 1u << (heavy + (unsigned)rack[4]);
+    unsigned weapons = 0;
+    for (int i = 0; i < CL_QUICK_RACK_WEAPONS; ++i) {
+        Test_Check(rack[i] >= 0 && rack[i] < CL_QUICK_RACK_POOL, "a weapon of the loadout page");
+        Test_Check((weapons & 1u << (unsigned)rack[i]) == 0, "no weapon twice in a loadout");
+        weapons |= 1u << (unsigned)rack[i];
+    }
+    return weapons;
 }
 
-/* Chi squared over all 2016 loadouts. An even draw gives 2015 with a deviation of 63, so 2400 is six deviations out. */
+/* Whether a count lies within five deviations of its share of the draws, in percent of the draws. */
+static bool in_share(int seen, int draws, double percent) {
+    const double share = percent / 100;
+    const double off = seen - draws * share;
+    return off * off < 25 * draws * share * (1 - share);
+}
+
+/* Every weapon is in a third of the loadouts and on each key in a fifteenth of them, the key in hand included. All 3003
+ * sets of five come up evenly: chi squared has 3002 degrees with a deviation of 77.5, so 3470 is six deviations out. */
 static void racks_are_even(void) {
-    enum { ROLLS = 12600 };
-    static int seen[RACKS];
+    enum { ROLLS = 25000, RACKS = ROLLS * QUICK_MATCH_COMBATANTS, SETS = 3003 };
+    static int seen[1u << CL_QUICK_RACK_POOL];
+    int held[CL_QUICK_RACK_POOL] = {0}, keyed[CL_QUICK_RACK_WEAPONS][CL_QUICK_RACK_POOL] = {0};
     const QuickMatchChoices choices = {.skill = 2};
-    const double expected = (double)ROLLS * QUICK_MATCH_COMBATANTS / RACKS;
+    const double expected = (double)RACKS / SETS;
     MoTechRng random;
-    int last = 0;
+    int last = 0, sets = 0;
     double spread = 0;
     arenas = 36;
     motech_rng_seed(&random, 5, 5);
     for (int roll = 0; roll < ROLLS; ++roll) {
         CL_QuickMatchSetup setup;
         Test_Check(QuickMatch_Roll(&random, &last, &choices, arena_count, &setup), "a draw");
-        for (int seat = 0; seat < QUICK_MATCH_COMBATANTS; ++seat) ++seen[rack_number(setup.racks[seat])];
+        for (int seat = 0; seat < QUICK_MATCH_COMBATANTS; ++seat) {
+            ++seen[rack_weapons(setup.racks[seat])];
+            for (int key = 0; key < CL_QUICK_RACK_WEAPONS; ++key) {
+                ++held[setup.racks[seat][key]];
+                ++keyed[key][setup.racks[seat][key]];
+            }
+        }
     }
-    for (int rack = 0; rack < RACKS; ++rack) {
-        Test_Check(seen[rack] > 0, "every loadout is drawn");
-        spread += (seen[rack] - expected) * (seen[rack] - expected) / expected;
+    for (int weapon = 0; weapon < CL_QUICK_RACK_POOL; ++weapon) {
+        Test_Check(in_share(held[weapon], RACKS, 100.0 / 3), "every weapon is in a third of the loadouts");
+        for (int key = 0; key < CL_QUICK_RACK_WEAPONS; ++key)
+            Test_Check(in_share(keyed[key][weapon], RACKS, 100.0 / 15), "every weapon is on every key as often");
+        printf("weapon %2d: in %.2f%% of the loadouts, in hand in %.2f%%\n", weapon, 100.0 * held[weapon] / RACKS,
+               100.0 * keyed[0][weapon] / RACKS);
     }
-    Test_Check(spread < 2400, "every loadout is drawn as often as the others");
+    for (size_t set = 0; set < sizeof seen / sizeof seen[0]; ++set) {
+        if (seen[set] == 0) continue;
+        ++sets;
+        spread += (seen[set] - expected) * (seen[set] - expected) / expected;
+    }
+    Test_Check(sets == SETS, "every set of five weapons is drawn");
+    Test_Check(spread < 3470, "every set of five weapons is drawn as often as the others");
 }
 
 /* Match after match, no seat keeps its five weapons, by the next match or by the shuffle. */

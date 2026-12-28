@@ -28,6 +28,7 @@ extern int UI_ScreenOpen(int owner);
 extern void TitleWhoosh_Reset(void);
 extern void Join_ResetJoinRequestEntries(void);
 extern void Join_RandomizeJoinRequestEntries(s32 count, s32 level);
+extern void Join_SpreadJoinRequestEntries(s32 count);
 extern void Join_SeatJoinRequests(void);
 extern void Join_TakeFirstJoinRequestModel(Shared_PlayerSettingsRecord *);
 extern int ScenarioSetup_GetCategoryEntryCount(int index);
@@ -134,11 +135,8 @@ extern void Join_ApplyQuickmatchBotCharacters(const int *characters, s32 count);
 /* The arena lists of the four match types. Together they name every level of the cartridge once. */
 enum { QUICKMATCH_ARENA_LISTS = 4 };
 
-static_assert(sizeof g_loadoutColumnOneItems / sizeof g_loadoutColumnOneItems[0] == CL_QUICK_RACK_MAIN &&
-                  sizeof g_loadoutWeaponItems / sizeof g_loadoutWeaponItems[0] == CL_QUICK_RACK_SPECIAL &&
-                  sizeof g_loadoutColumnFourItems / sizeof g_loadoutColumnFourItems[0] == CL_QUICK_RACK_HEAVY &&
-                  (int)EQUIP_ITEM_COLUMNS == (int)CL_QUICK_RACK_COLUMNS,
-              "a drawn rack names the entries of the loadout tables");
+static_assert((int)EQUIP_ITEMS == (int)CL_QUICK_RACK_POOL && (int)EQUIP_ITEM_COLUMNS == (int)CL_QUICK_RACK_WEAPONS,
+              "a drawn rack names the items of the loadout page");
 
 /* The entries of an arena list the player can pick. Entry 0 is the list's own heading. */
 static int quickmatch_list_entries(int list) {
@@ -205,8 +203,8 @@ static void quickmatch_register_fighters(void) {
 /* Quickmatch builds the match a player would build in multiplayer, drawn at random (CL_QuickMatch_Roll): the type, a
  * discrete win condition of that type, the arena, 4 minus humans bots (FOUR BOTS has no human), every weapon switch on, a
  * loadout for each human and four deduplicated fighters. Every level, weapon and fighter of the cartridge and every level
- * and fighter of the packs is in the draw, whatever the profile has unlocked. The bots draw their difficulty tiers from
- * Join_RandomizeJoinRequestEntries before Join_ApplyQuickmatchBotCharacters assigns the remaining deduplicated fighters,
+ * and fighter of the packs is in the draw, whatever the profile has unlocked. The bots take their difficulty tiers from
+ * quickmatch_deal_tiers before Join_ApplyQuickmatchBotCharacters assigns the remaining deduplicated fighters,
  * and Join_SeatJoinRequests seats them from slot 7 down. No scenario setup opens: the match then starts
  * through screen 25, the options image transition every hand built match ends in (Menu_DispatchOptionsTransitionEvent),
  * which lays itself out on the basic animated menu panel for Quickmatch alone and runs Stage_StartConfiguredMatch itself. */
@@ -259,9 +257,22 @@ static void quickmatch_arm_own(Shared_PlayerSettingsRecord *human) {
     }
 }
 
+/* Deals the difficulty tiers of up to one table of join requests. A drawn match at the middle skill, the one Quickmatch
+ * plays at, spreads them evenly. Any other skill, and a runner match, spends the points of the skill as the match options
+ * do. */
+static void quickmatch_deal_tiers(int count, int skill, bool drawn) {
+    enum { MIDDLE_SKILL = (QUICK_MATCH_SKILL_MIN + QUICK_MATCH_SKILL_MAX) / 2 };
+
+    if (drawn && skill == MIDDLE_SKILL) {
+        Join_SpreadJoinRequestEntries(count);
+    } else {
+        Join_RandomizeJoinRequestEntries(count, skill);
+    }
+}
+
 /* The bots past the first table of join requests: each joins the highest free slot with the character of its seat and a
- * difficulty tier drawn as the join requests draw theirs, one table of requests after the other. */
-static void quickmatch_seat_extra_bots(const int *characters, int first, int count, int skill) {
+ * difficulty tier dealt as the join requests are, one table of requests after the other. */
+static void quickmatch_seat_extra_bots(const int *characters, int first, int count, int skill, bool drawn) {
     constexpr s32 rows = sizeof g_joinRequestEntries / sizeof g_joinRequestEntries[0];
     s32 i;
 
@@ -272,7 +283,7 @@ static void quickmatch_seat_extra_bots(const int *characters, int first, int cou
         u8 request[3];
         if (row == 0) {
             Join_ResetJoinRequestEntries();
-            Join_RandomizeJoinRequestEntries(left < rows ? left : rows, skill);
+            quickmatch_deal_tiers(left < rows ? left : rows, skill, drawn);
         }
         /* A request names a cartridge character in 8 bits, so a pack fighter joins as its body and then takes its look. */
         request[0] = (u8)((number < PACK_CHARACTER_FIRST ? number : FIGHTER_BODY_CHARACTER) + 1);
@@ -321,17 +332,17 @@ static void quickmatch_seat_setup(int humans, CL_QuickMatchSetup *setup_in, int 
         if (runner || Equip_IsFixed(human->character)) {
             quickmatch_arm_own(human);
         } else {
-            Equip_ArmRecord(human, setup.racks[i]);
+            Equip_ArmDrawn(human, setup.racks[i]);
         }
     }
     Join_ResetJoinRequestEntries();
     if (joined > 0) {
-        Join_RandomizeJoinRequestEntries(joined, setup.skill);
+        quickmatch_deal_tiers(joined, setup.skill, runner == nullptr);
         Join_ApplyQuickmatchBotCharacters(&setup.characters[humans], joined);
         Join_SeatJoinRequests();
     }
     quickmatch_seat_extra_bots(runner ? runner->characters : setup.characters, humans + joined, setup.bots - joined,
-                               setup.skill);
+                               setup.skill, runner == nullptr);
     /* The views past the humans go to the first bots, which hold the first slots of the join order. */
     watched = runner ? runner->viewports - humans : humans == 0;
     for (i = 0; i < RUNNER_SLOTS && watched > 0; i++) {

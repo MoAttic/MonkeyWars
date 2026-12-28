@@ -53,6 +53,9 @@ struct Shared_PlayerSettingsRecord;
 /** Item columns of the free rack: two of the first item table, two of the weapon table and one of the fourth. */
 enum { EQUIP_ITEM_COLUMNS = 5 };
 
+/** Items of the three tables of the free rack together. */
+enum { EQUIP_ITEMS = 15 };
+
 /**
  * Gives a seat the weapons of a rack: only the chosen items are owned, each at the level of its column, and item 0 at
  * level 0.
@@ -60,6 +63,15 @@ enum { EQUIP_ITEM_COLUMNS = 5 };
  * @param values Entry of each column in its table. A value that names no entry adds nothing.
  */
 void Equip_ArmRecord(struct Shared_PlayerSettingsRecord *record, const s32 values[EQUIP_ITEM_COLUMNS]);
+
+/**
+ * Gives a seat drawn weapons, any item on any key: only the drawn items are owned, each at the level of the column it
+ * stands for, and item 0 at level 0. The first one is in hand when the match starts.
+ * @param record Settings of the seat.
+ * @param items Places from 0, counted through the first item table, the weapon table and the fourth table in that order. A
+ * place outside them adds nothing.
+ */
+void Equip_ArmDrawn(struct Shared_PlayerSettingsRecord *record, const s32 items[EQUIP_ITEM_COLUMNS]);
 
 /**
  * Tells whether a character keeps its own weapons and turns no column.

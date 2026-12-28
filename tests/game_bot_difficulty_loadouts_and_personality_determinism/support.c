@@ -84,27 +84,24 @@ void Fixture_Seat(int humans, CL_QuickMatchSetup *setup) {
     Frontend_StartQuickmatchSetup(humans, setup, -1);
 }
 
-/* The table of the loadout page whose items sit at a level of the rack, nullptr for a level without
- * one. */
-static const EquipEntry *rack_table(int level, size_t *count) {
-    switch (level) {
-    case 1:
-    case 2:
-        *count = 4;
-        return g_loadoutColumnOneItems;
-    case 4:
-        *count = 3;
-        return g_loadoutColumnFourItems;
-    case 5:
-    case 6:
-        *count = 8;
-        return g_loadoutWeaponItems;
-    default:
-        return nullptr;
+/* Whether the loadout page lists a weapon. */
+static bool page_lists(int weapon) {
+    bool listed = false;
+    for (size_t i = 0; i < sizeof g_loadoutColumnOneItems / sizeof g_loadoutColumnOneItems[0];
+         ++i) {
+        listed = listed || g_loadoutColumnOneItems[i].kind == weapon;
     }
+    for (size_t i = 0; i < sizeof g_loadoutWeaponItems / sizeof g_loadoutWeaponItems[0]; ++i) {
+        listed = listed || g_loadoutWeaponItems[i].kind == weapon;
+    }
+    for (size_t i = 0; i < sizeof g_loadoutColumnFourItems / sizeof g_loadoutColumnFourItems[0];
+         ++i) {
+        listed = listed || g_loadoutColumnFourItems[i].kind == weapon;
+    }
+    return listed;
 }
 
-/* A drawn rack: the first weapon at level 0 and one item of the right table at each other level. */
+/* A drawn rack: the first weapon at level 0 and a loadout page item at each other level. */
 static void check_rack(const Shared_PlayerSettingsRecord *seat) {
     u32 levels = 0;
     for (int weapon = 0; weapon < WEAPONS; ++weapon) {
@@ -117,15 +114,9 @@ static void check_rack(const Shared_PlayerSettingsRecord *seat) {
         levels |= 1u << (u32)level;
         if (weapon == 0) {
             Test_Check(level == 0, "the first weapon is at level 0");
-            continue;
+        } else {
+            Test_Check(page_lists(weapon), "the loadout page lists the weapon");
         }
-        size_t count = 0;
-        const EquipEntry *table = rack_table(level, &count);
-        bool listed = false;
-        for (size_t i = 0; table && i < count; ++i) {
-            listed = listed || table[i].kind == weapon;
-        }
-        Test_Check(listed, "the table of the level lists the weapon");
     }
     Test_Check(levels == 0x77, "the rack is full");
 }

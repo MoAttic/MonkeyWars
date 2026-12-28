@@ -270,6 +270,29 @@ static int read_lifts(MoTechVfs *vfs, const char *json, const Com_Json *lifts, P
 }
 
 /**
+ * Makes the rows of an optional list of level.json.
+ * @param json level.json, for the refusals.
+ * @param list The field, or null for an arena without it.
+ * @param reason The refusal of a field that is no array.
+ * @param row_size Bytes of one row.
+ * @param rows Receives a zeroed row for each entry, or null for none.
+ * @param why Receives a refusal.
+ * @param capacity Size of why.
+ * @return MOTECH_OK or a negative MoTechStatus.
+ */
+static int make_rows(const char *json, const Com_Json *list, const char *reason, size_t row_size, void **rows, char *why,
+                     size_t capacity)
+{
+    *rows = nullptr;
+    if (!list) return MOTECH_OK;
+    if (!Com_JsonIsArray(list)) return refuse(why, capacity, json, reason, MOTECH_ERR_FORMAT);
+    const size_t count = Com_JsonSize(list);
+    if (!count) return MOTECH_OK;
+    *rows = calloc(count, row_size);
+    return *rows ? MOTECH_OK : refuse(why, capacity, json, "out of memory", MOTECH_ERR_NOMEM);
+}
+
+/**
  * Reads the ladders. An arena without the field has none.
  * @param json level.json, for the refusals.
  * @param ladders The field, or null.
@@ -280,13 +303,11 @@ static int read_lifts(MoTechVfs *vfs, const char *json, const Com_Json *lifts, P
  */
 static int read_ladders(const char *json, const Com_Json *ladders, Pack_ArenaFile *out, char *why, size_t capacity)
 {
-    if (!ladders) return MOTECH_OK;
-    if (!Com_JsonIsArray(ladders)) return refuse(why, capacity, json, "ladders is no array", MOTECH_ERR_FORMAT);
-    const size_t count = Com_JsonSize(ladders);
-    if (!count) return MOTECH_OK;
-    out->ladders = calloc(count, sizeof *out->ladders);
-    if (!out->ladders) return refuse(why, capacity, json, "out of memory", MOTECH_ERR_NOMEM);
-    for (; out->ladder_count < count; ++out->ladder_count) {
+    void *rows = nullptr;
+    const int status = make_rows(json, ladders, "ladders is no array", sizeof *out->ladders, &rows, why, capacity);
+    out->ladders = rows;
+    if (!rows) return status;
+    for (const size_t count = Com_JsonSize(ladders); out->ladder_count < count; ++out->ladder_count) {
         const Com_Json *entry = Com_JsonAt(ladders, out->ladder_count);
         Pack_Ladder *ladder = &out->ladders[out->ladder_count];
         const bool read = members_within(entry, "foot head ") && numbers(Com_JsonMember(entry, "foot"), ladder->foot, 3) &&
@@ -298,11 +319,88 @@ static int read_ladders(const char *json, const Com_Json *ladders, Pack_ArenaFil
 }
 
 /**
+ * Reads the box of a pad and the place it leads to, which lies outside the box.
+ * @param entry The pad.
+ * @param place The member that names the place.
+ * @param low Receives the low corner.
+ * @param high Receives the high corner, above the low one on every axis.
+ * @param out Receives the place.
+ * @return true for a sound pad.
+ */
+static bool read_pad(const Com_Json *entry, const char *place, float low[3], float high[3], float out[3])
+{
+    if (!numbers(Com_JsonMember(entry, "low"), low, 3) || !numbers(Com_JsonMember(entry, "high"), high, 3) ||
+        !numbers(Com_JsonMember(entry, place), out, 3))
+        return false;
+    bool outside = false;
+    for (int axis = 0; axis < 3; ++axis) {
+        if (low[axis] >= high[axis]) return false;
+        outside = outside || out[axis] < low[axis] || out[axis] > high[axis];
+    }
+    return outside;
+}
+
+/**
+ * Reads the teleporters. An arena without the field has none.
+ * @param json level.json, for the refusals.
+ * @param teleporters The field, or null.
+ * @param out Receives them.
+ * @param why Receives a refusal.
+ * @param capacity Size of why.
+ * @return MOTECH_OK or a negative MoTechStatus.
+ */
+static int read_teleporters(const char *json, const Com_Json *teleporters, Pack_ArenaFile *out, char *why, size_t capacity)
+{
+    void *rows = nullptr;
+    const int status =
+        make_rows(json, teleporters, "teleporters is no array", sizeof *out->teleporters, &rows, why, capacity);
+    out->teleporters = rows;
+    if (!rows) return status;
+    for (const size_t count = Com_JsonSize(teleporters); out->teleporter_count < count; ++out->teleporter_count) {
+        const Com_Json *entry = Com_JsonAt(teleporters, out->teleporter_count);
+        Pack_Teleporter *pad = &out->teleporters[out->teleporter_count];
+        if (!members_within(entry, "low high destination yaw ") ||
+            !read_pad(entry, "destination", pad->low, pad->high, pad->destination) ||
+            !number(Com_JsonMember(entry, "yaw"), &pad->yaw))
+            return refuse(why, capacity, json, "a teleporter is not a box, a destination outside it and a yaw",
+                          MOTECH_ERR_FORMAT);
+    }
+    return MOTECH_OK;
+}
+
+/**
+ * Reads the springs. An arena without the field has none.
+ * @param json level.json, for the refusals.
+ * @param springs The field, or null.
+ * @param out Receives them.
+ * @param why Receives a refusal.
+ * @param capacity Size of why.
+ * @return MOTECH_OK or a negative MoTechStatus.
+ */
+static int read_springs(const char *json, const Com_Json *springs, Pack_ArenaFile *out, char *why, size_t capacity)
+{
+    void *rows = nullptr;
+    const int status = make_rows(json, springs, "springs is no array", sizeof *out->springs, &rows, why, capacity);
+    out->springs = rows;
+    if (!rows) return status;
+    for (const size_t count = Com_JsonSize(springs); out->spring_count < count; ++out->spring_count) {
+        const Com_Json *entry = Com_JsonAt(springs, out->spring_count);
+        Pack_Spring *pad = &out->springs[out->spring_count];
+        if (!members_within(entry, "low high landing rise ") ||
+            !read_pad(entry, "landing", pad->low, pad->high, pad->landing) ||
+            !number(Com_JsonMember(entry, "rise"), &pad->rise) || pad->rise <= 0.0f)
+            return refuse(why, capacity, json, "a spring is not a box, a landing outside it and a rise above zero",
+                          MOTECH_ERR_FORMAT);
+    }
+    return MOTECH_OK;
+}
+
+/**
  * Reads what a parsed level.json names.
  * @param vfs The file system.
  * @param json Its path.
  * @param doc The document.
- * @param drawn False to leave the drawn scene, its lifts and the ladders unread.
+ * @param drawn False to leave the drawn scene, its lifts, the ladders and the pads unread.
  * @param out Receives the arena.
  * @param why Receives a refusal.
  * @param capacity Size of why.
@@ -315,8 +413,9 @@ static int read_level(MoTechVfs *vfs, const char *json, const Com_Json *doc, boo
     const char *geometry = path_member(doc, "geometry"), *collision = path_member(doc, "collision");
     const bool versioned = schema && strcmp(schema, "motech.level/1") == 0;
     const bool filed = geometry && collision;
-    if (!members_within(doc, "schema name geometry collision surfaces starts instances pickups lifts ladders nav ") ||
-        !versioned || !filed)
+    static const char members[] =
+        "schema name geometry collision surfaces starts instances pickups lifts ladders teleporters springs nav ";
+    if (!members_within(doc, members) || !versioned || !filed)
         return refuse(why, capacity, json, "not a motech.level/1 document", MOTECH_ERR_FORMAT);
     int status = read_surfaces(Com_JsonMember(doc, "surfaces"), out);
     if (status != MOTECH_OK) return refuse(why, capacity, json, "bad surfaces", status);
@@ -325,6 +424,8 @@ static int read_level(MoTechVfs *vfs, const char *json, const Com_Json *doc, boo
     if (status == MOTECH_OK) status = Pack_SceneLoad(vfs, geometry, &out->scene, why, capacity);
     if (status == MOTECH_OK) status = read_lifts(vfs, json, Com_JsonMember(doc, "lifts"), out, why, capacity);
     if (status == MOTECH_OK) status = read_ladders(json, Com_JsonMember(doc, "ladders"), out, why, capacity);
+    if (status == MOTECH_OK) status = read_teleporters(json, Com_JsonMember(doc, "teleporters"), out, why, capacity);
+    if (status == MOTECH_OK) status = read_springs(json, Com_JsonMember(doc, "springs"), out, why, capacity);
     return status;
 }
 
@@ -374,6 +475,8 @@ void Pack_ArenaFree(Pack_ArenaFile *file)
     free(file->surfaces);
     free(file->lifts);
     free(file->ladders);
+    free(file->teleporters);
+    free(file->springs);
     Pack_SceneFree(&file->scene);
     *file = (Pack_ArenaFile){0};
 }

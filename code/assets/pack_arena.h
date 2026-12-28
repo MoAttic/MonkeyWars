@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The files of a pack arena: level.json, its solid mesh, its lifts and its drawn scene.
+ * @module The files of a pack arena: level.json, its solid mesh, its lifts, its pads and its drawn scene.
  */
 #ifndef PACK_ARENA_H
 #define PACK_ARENA_H
@@ -42,6 +42,12 @@ typedef struct Pack_Lift {
 /** A ladder that a bot takes: the floor before its foot and the floor behind its head. */
 typedef struct Pack_Ladder { float foot[3], head[3]; } Pack_Ladder;
 
+/** A box that sends a fighter who enters it to a place, where the fighter looks along yaw. */
+typedef struct Pack_Teleporter { float low[3], high[3], destination[3], yaw; } Pack_Teleporter;
+
+/** A box that throws a fighter who stands in it to a place. rise is how far the top of the flight is over its higher end. */
+typedef struct Pack_Spring { float low[3], high[3], landing[3], rise; } Pack_Spring;
+
 /** Everything the files of one arena directory hold. */
 typedef struct Pack_ArenaFile {
     Pack_Surface *surfaces;
@@ -51,6 +57,10 @@ typedef struct Pack_ArenaFile {
     uint32_t lift_count;
     Pack_Ladder *ladders;
     uint32_t ladder_count;
+    Pack_Teleporter *teleporters;
+    uint32_t teleporter_count;
+    Pack_Spring *springs;
+    uint32_t spring_count;
     Pack_Scene scene;
 } Pack_ArenaFile;
 

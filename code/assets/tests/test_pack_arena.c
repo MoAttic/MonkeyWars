@@ -15,6 +15,9 @@
     "\"pickups\":[],\"lifts\":[" lifts "]" more "}"
 #define SURFACES "{\"solid\":true},{\"solid\":false,\"water_y\":-0.5,\"damage\":2}"
 
+#define TELEPORTER(more) ",\"teleporters\":[{\"low\":[1,0,1],\"high\":[3,2,3]," more "}]"
+#define SPRING(more) ",\"springs\":[{\"low\":[1,0,1],\"high\":[3,2,3]," more "}]"
+
 static const char *const GLB_JSON =
     "{\"asset\":{\"version\":\"2.0\"},\"buffers\":[{\"byteLength\":44}],"
     "\"bufferViews\":[{\"buffer\":0,\"byteOffset\":0,\"byteLength\":36},"
@@ -116,6 +119,26 @@ static void test_ladders(void)
     Pack_ArenaFree(&file);
 }
 
+/** The two kinds of pads. An arena that names neither has neither. */
+static void test_pads(void)
+{
+    Pack_ArenaFile file;
+    CHECK(load(LEVEL(SURFACES, LIFT, TELEPORTER("\"destination\":[9,0,8],\"yaw\":1.5")
+                                         SPRING("\"landing\":[1,6,9],\"rise\":0.5")),
+               2, 0, &file) == MOTECH_OK);
+    CHECK(file.teleporter_count == 1 && file.spring_count == 1);
+    if (file.teleporter_count == 1 && file.spring_count == 1) {
+        CHECK(file.teleporters[0].low[0] == 1.0f && file.teleporters[0].high[1] == 2.0f);
+        CHECK(file.teleporters[0].destination[2] == 8.0f && file.teleporters[0].yaw == 1.5f);
+        CHECK(file.springs[0].high[2] == 3.0f && file.springs[0].landing[1] == 6.0f && file.springs[0].rise == 0.5f);
+    }
+    Pack_ArenaFree(&file);
+    CHECK(file.teleporters == nullptr && file.springs == nullptr && file.teleporter_count == 0 && file.spring_count == 0);
+    CHECK(load(LEVEL(SURFACES, LIFT, ",\"teleporters\":[],\"springs\":[]"), 2, 0, &file) == MOTECH_OK);
+    CHECK(file.teleporters == nullptr && file.springs == nullptr && file.teleporter_count == 0 && file.spring_count == 0);
+    Pack_ArenaFree(&file);
+}
+
 /** A plan takes the solid mesh alone: the drawn scene stays unread, and a broken mesh is refused all the same. */
 static void test_solid(void)
 {
@@ -145,6 +168,15 @@ static void test_refusals(void)
         {LEVEL(SURFACES, "", ",\"ladders\":[{\"foot\":[0,0,0]}]"), 2, 0},
         {LEVEL(SURFACES, "", ",\"ladders\":[{\"foot\":[0,2,0],\"head\":[0,2,1]}]"), 2, 0},
         {LEVEL(SURFACES, "", ",\"ladders\":[{\"foot\":[0,0,0],\"head\":[0,2,1],\"rungs\":4}]"), 2, 0},
+        {LEVEL(SURFACES, "", ",\"teleporters\":{}"), 2, 0},
+        {LEVEL(SURFACES, "", TELEPORTER("\"destination\":[9,0,8]")), 2, 0},
+        {LEVEL(SURFACES, "", TELEPORTER("\"destination\":[2,1,2],\"yaw\":0")), 2, 0},
+        {LEVEL(SURFACES, "", TELEPORTER("\"destination\":[9,0,8],\"yaw\":0,\"sound\":560")), 2, 0},
+        {LEVEL(SURFACES, "", ",\"teleporters\":[{\"low\":[1,0,1],\"high\":[3,0,3],\"destination\":[9,0,8],\"yaw\":0}]"), 2, 0},
+        {LEVEL(SURFACES, "", ",\"springs\":3"), 2, 0},
+        {LEVEL(SURFACES, "", SPRING("\"landing\":[1,6,9]")), 2, 0},
+        {LEVEL(SURFACES, "", SPRING("\"landing\":[1,6,9],\"rise\":0")), 2, 0},
+        {LEVEL(SURFACES, "", SPRING("\"landing\":[1,1,1],\"rise\":2")), 2, 0},
         {LEVEL(SURFACES, "{\"node\":\"lift1\"}", ""), 2, 0},
         {LEVEL(SURFACES, LIFT_OF(""), ""), 2, 0},
         {LEVEL(SURFACES, LIFT_OF(",\"leaves\":[\"timed\"]"), ""), 2, 0},
@@ -158,7 +190,7 @@ static void test_refusals(void)
         Pack_ArenaFile file;
         CHECK(load(bad[i].level, bad[i].last, bad[i].surface, &file) == MOTECH_ERR_FORMAT);
         CHECK(file.surfaces == nullptr && file.solid.bytes == nullptr && file.scene.nodes == nullptr);
-        CHECK(file.ladders == nullptr);
+        CHECK(file.ladders == nullptr && file.teleporters == nullptr && file.springs == nullptr);
     }
 }
 
@@ -170,6 +202,7 @@ int main(void)
 {
     test_load();
     test_ladders();
+    test_pads();
     test_solid();
     test_refusals();
     return failures ? 1 : 0;

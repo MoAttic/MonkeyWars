@@ -107,7 +107,7 @@ static long g_cues;
 
 static int play(uint32_t cue) {
     bool known = false;
-    for (int act = MENU_ACT_NONE + 1; act < MENU_ACT_WHOOSH; ++act)
+    for (int act = MENU_ACT_NONE + 1; act < MENU_ACT_KINDS; ++act)
         known = known || cue == menu_cue((MenuAct)act);
     check(known, "a known cue, got %u", cue);
     ++g_cues;

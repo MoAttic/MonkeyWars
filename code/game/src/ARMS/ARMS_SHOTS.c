@@ -432,7 +432,8 @@ static void step_shot(Shot *shot) {
     }
     const Pack_WeaponMode *mode = &shot->arm->spec->modes[shot->mode];
     const float seconds = Player_WeaponFrameStep(shot->owner, g_frameElapsedTime) / (float)GAME_TIME_UNITS_PER_SECOND;
-    if (shot->target != NULL && (!plays(shot->target) || shot->target->health <= 0))
+    const bool follows = shot->target != NULL && plays(shot->target) && shot->target->health > 0;
+    if (!follows)
         shot->target = NULL;
     MoTechVec3 goal = {0.0f, 0.0f, 0.0f};
     if (shot->target != NULL) {

@@ -405,6 +405,7 @@ static void check_shots(void) {
     Test_Check(Fighter_HasFallen(&s_players[0]) && draw() == 1, "who dies leaves a body");
     step(150);
     draw();
+    (void)printf("a bullet: the hip lies %.2f m along its flight at %.2f m\n", (double)s_hips[0].z, (double)s_hips[0].y);
     Test_Check(s_hips[0].z > 0.2f && s_hips[0].y > 0 && s_hips[0].y < 0.6f, "a bullet throws it along its flight and it lies");
 
     /* a body stops the next bullet and takes its push */
@@ -445,6 +446,13 @@ static void check_blast_kill(void) {
 }
 
 static void check_life(void) {
+    begin();
+    kill(0, NULL);
+    step(150);
+    draw();
+    (void)printf("killed by no hit: five seconds later the hip is at %.2f m\n", (double)s_hips[0].y);
+    Test_Check(s_drawn == 1 && s_hips[0].y < 0.5f, "nobody stands dead on his feet");
+
     begin();
     kill(0, NULL);
     step(60);

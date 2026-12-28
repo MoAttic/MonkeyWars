@@ -9,6 +9,8 @@
 
 #include "motech/status.h"
 
+static constexpr float FULL_TURN = 6.2831853f;
+
 float RagdollHandoff_Share(float left, float hold) {
     const float s = fminf(fmaxf(left / (1.0f - hold), 0.0f), 1.0f);
     return s * s * (3.0f - 2.0f * s); /* the cubic Hermite curve from 0 to 1 with level ends */
@@ -31,8 +33,9 @@ static bool config_ok(const RagdollHandoffConfig *config) {
     const bool slows = from_zero(config->drag) && from_zero(config->gravity);
     const bool follows = above_zero(config->follow_rate) && above_zero(config->climb_most);
     const bool limits = above_zero(config->spin_most) && above_zero(config->launch_speed);
-    const bool leads = follows && limits;
-    return holds && slows && leads;
+    const bool tips = above_zero(config->lean) && above_zero(config->lean_seconds);
+    const bool ends = above_zero(config->lean_below) && config->lies_below > 0.0f && config->lies_below < 1.0f;
+    return holds && slows && follows && limits && tips && ends;
 }
 
 static bool frame_ok(float share, float seconds) {
@@ -57,6 +60,16 @@ static MoTechVec3 own_velocity(MoTechVec3 velocity, MoTechVec3 given) {
     const MoTechVec3 way = motech_vec3_normalize(given);
     const float eaten = fminf(fmaxf(-motech_vec3_dot(own, way), 0.0f), motech_vec3_length(given));
     return motech_vec3_add(own, motech_vec3_scale(way, eaten));
+}
+
+/* What the animation adds to the speed upward. It holds the height at its whole strength. As it lets go it carries weight
+ * alone and brakes no fall, and it carries none from half of its strength on, so nothing hangs in the air on it. */
+static float lifted(const RagdollHandoffConfig *config, float speed, float rise, float share, float seconds) {
+    const float whole = rise - speed;
+    if (share >= 1.0f || whole <= 0.0f) {
+        return whole * share;
+    }
+    return fminf(whole, config->gravity * seconds) * fmaxf(2.0f * share - 1.0f, 0.0f);
 }
 
 /* The spin that closes the gap to a rotation at the rate of the config. */
@@ -98,7 +111,32 @@ int RagdollHandoff_Step(RagdollHandoff *handoff, const RagdollHandoffConfig *con
     const float rise = fminf(fmaxf(gap, -config->climb_most), config->climb_most) + held;
     handoff->given = motech_vec3_scale(motech_vec3(goal->lead.x, rise, goal->lead.z), share);
     MoTechVec3 wanted = motech_vec3_add(motech_vec3_scale(own, kept), handoff->given);
-    wanted.y += (1.0f - share) * root->velocity.y;
+    wanted.y = root->velocity.y + lifted(config, root->velocity.y, rise, share, seconds);
     out->velocity = motech_vec3_sub(wanted, root->velocity);
+    return MOTECH_OK;
+}
+
+int RagdollHandoff_Tip(RagdollHandoff *handoff, const RagdollHandoffConfig *config, const RagdollStand *stand,
+                       MoTechVec3 velocity, float seconds, MoTechVec3 *out) {
+    if (handoff == nullptr || config == nullptr || stand == nullptr || out == nullptr) {
+        return MOTECH_ERR_INVALID;
+    }
+    const bool body = isfinite(stand->height) && above_zero(stand->standing) && finite3(stand->way) && finite3(velocity);
+    if (!config_ok(config) || !body || !from_zero(seconds)) {
+        return MOTECH_ERR_INVALID;
+    }
+    *out = motech_vec3(0.0f, 0.0f, 0.0f);
+    const bool down = stand->height < config->lies_below * stand->standing;
+    handoff->lies = handoff->lies || down || handoff->leaned >= config->lean_seconds;
+    if (handoff->lies || motech_vec3_length(velocity) >= config->lean_below) {
+        return MOTECH_OK;
+    }
+    /* the side turns once round, so a wall on one side props nobody up */
+    if (handoff->leaned == 0.0f) {
+        handoff->side = atan2f(stand->way.z, stand->way.x);
+    }
+    const float side = handoff->side + FULL_TURN * handoff->leaned / config->lean_seconds;
+    *out = motech_vec3_scale(motech_vec3(cosf(side), 0.0f, sinf(side)), config->lean * seconds);
+    handoff->leaned += seconds;
     return MOTECH_OK;
 }

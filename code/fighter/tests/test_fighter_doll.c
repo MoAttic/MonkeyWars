@@ -297,9 +297,11 @@ static MoTechVec3 middle(const FighterDoll *doll) {
 
 /* What a body did in a fall with an animation of its own: the root in every built frame. */
 enum { FRAMES = 60, HOLD_FRAMES = 12, BLEND_FRAMES = 30 };
+constexpr float ON_FLOOR = 0.02f; /* metres */
 typedef struct Track {
     MoTechPose root[FRAMES];
     MoTechPose hips[FRAMES]; /* the hips of the animation */
+    float lowest[FRAMES];    /* the lowest corner of the body over the floor */
 } Track;
 
 /* An animation that sinks, leans about x and moves along x at steady speeds, over a second. */
@@ -331,14 +333,19 @@ static void play(const MoTechPhysicsApi *api, const Scout *scout, const Death *d
         CHECK(FighterDoll_Joints(doll, joints, JOINTS) == MOTECH_OK);
         out->root[t] = joints[HIPS];
         out->hips[t] = animation[HIPS];
+        out->lowest[t] = lowest_corner(scout, joints, 0.0f);
     }
     FighterDolls_Destroy(dolls);
 }
 
-/* The largest change of the speed of the root between two frames of the handoff. */
+/* The largest change of the speed of the root between two frames of the handoff. Once the hold is over, a frame on the
+ * floor does not count: there the floor stops the body and not the handoff. */
 static float roughest(const Track *track) {
     float most = 0.0f;
     for (int t = 2; t < BLEND_FRAMES; t++) {
+        if (t >= HOLD_FRAMES && fminf(track->lowest[t], track->lowest[t - 1]) < ON_FLOOR) {
+            continue;
+        }
         const MoTechVec3 now = motech_vec3_sub(track->root[t].position, track->root[t - 1].position);
         const MoTechVec3 last = motech_vec3_sub(track->root[t - 1].position, track->root[t - 2].position);
         most = fmaxf(most, between(now, last) / FRAME);
@@ -399,6 +406,68 @@ static void takes_the_blow(const MoTechPhysicsApi *api, const Scout *scout) {
     (void)printf("a shove slides off at %.2f m/s, a throw flies %.2f m while the animation holds\n",
                  (double)(first / FRAME), (double)track.root[HOLD_FRAMES - 1].position.x);
     CHECK(track.root[HOLD_FRAMES - 1].position.x > 2.5f && track.root[HOLD_FRAMES - 1].position.y > 1.5f);
+}
+
+/* A killed fighter whose animation holds one pose for the whole blend, leaning by an angle about x and pushed by nothing.
+ * Nobody balances a dead body, so it is down six seconds later and rests there. */
+static void never_stays_up(const MoTechPhysicsApi *api, const Scout *scout) {
+    static const float leans[] = {0.0f, 0.001f, -0.01f, 0.03f};
+    float highest = 0.0f;
+    bool rests = true;
+    for (size_t i = 0; i < sizeof(leans) / sizeof(leans[0]); i++) {
+        FighterDolls *dolls = make_world(api, &FLOOR);
+        MoTechQuat turns[JOINTS];
+        for (int j = 0; j < JOINTS; j++) {
+            turns[j] = motech_quat_identity();
+        }
+        turns[ROOT] = motech_quat(sinf(0.5f * leans[i]), 0.0f, 0.0f, cosf(0.5f * leans[i]));
+        MoTechPose stands[JOINTS];
+        animate(turns, motech_vec3(0.0f, 0.0f, 0.0f), stands);
+        const FighterFall fall = {&scout->fighter, stands, stands, RATE, nullptr};
+        FighterDoll *doll = nullptr;
+        CHECK(FighterDoll_Start(dolls, &fall, &doll) == MOTECH_OK);
+        for (int t = 0; t < 180; t++) {
+            CHECK(FighterDoll_Drive(doll, stands, JOINTS) == MOTECH_OK);
+            run(dolls, 2);
+        }
+        (void)printf("killed at a lean of %.3f rad: the hips lie at %.3f m, %s\n", (double)leans[i],
+                     (double)middle(doll).y, FighterDoll_Rests(doll) ? "at rest" : "moving");
+        highest = fmaxf(highest, middle(doll).y);
+        rests = rests && FighterDoll_Rests(doll);
+        FighterDolls_Destroy(dolls);
+    }
+    CHECK(highest < 0.6f && rests);
+}
+
+/* An animation that draws both legs up leaves the hips in the air with nothing under them. The body reads through the hold
+ * and is on the floor soon after it. */
+static void never_hangs(const MoTechPhysicsApi *api, const Scout *scout) {
+    enum { DOWN_FRAMES = 26 };
+    MoTechPose joints[JOINTS];
+    FighterDolls *dolls = make_world(api, &FLOOR);
+    MoTechQuat turns[JOINTS];
+    for (int j = 0; j < JOINTS; j++) {
+        turns[j] = motech_quat_identity();
+    }
+    turns[LEG_LEFT] = motech_quat(sinf(0.45f), 0.0f, 0.0f, cosf(0.45f));
+    turns[LEG_RIGHT] = motech_quat(sinf(0.25f), 0.0f, 0.0f, cosf(0.25f));
+    MoTechPose jumps[JOINTS];
+    animate(turns, motech_vec3(0.0f, 0.0f, 0.0f), jumps);
+    const FighterFall fall = {&scout->fighter, jumps, jumps, RATE, nullptr};
+    FighterDoll *doll = nullptr;
+    CHECK(FighterDoll_Start(dolls, &fall, &doll) == MOTECH_OK);
+    float held = 0.0f;
+    for (int t = 0; t < DOWN_FRAMES; t++) {
+        CHECK(FighterDoll_Drive(doll, jumps, JOINTS) == MOTECH_OK);
+        run(dolls, 2);
+        held = t == HOLD_FRAMES - 1 ? middle(doll).y : held;
+    }
+    CHECK(FighterDoll_Joints(doll, joints, JOINTS) == MOTECH_OK);
+    const float over = lowest_corner(scout, joints, 0.0f);
+    (void)printf("legs drawn up: the hips are held at %.2f m, and %d frames after the hold it is %.3f m over the floor\n",
+                 (double)held, DOWN_FRAMES - HOLD_FRAMES, (double)over);
+    CHECK(fabsf(held - 1.15f) < 0.05f && over < ON_FLOOR);
+    FighterDolls_Destroy(dolls);
 }
 
 /* A push throws the whole fighter along it, a hard one much farther, and the level lies there too. A wall stops it. */
@@ -526,6 +595,8 @@ int main(void) {
     stays_over(api, &scout, &SLOPE, SLOPE_RISE, 6.0f);
     plays_then_lets_go(api, &scout);
     takes_the_blow(api, &scout);
+    never_stays_up(api, &scout);
+    never_hangs(api, &scout);
     drive_to_a_pose(api, &scout);
     push_and_wall(api, &scout);
     pile(api, &scout);

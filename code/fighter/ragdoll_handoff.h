@@ -19,6 +19,10 @@ typedef struct RagdollHandoffConfig {
     float drag;         /* the share of its own level speed that a held body loses in a second */
     float launch_speed; /* a push that lifts it faster than this throws it clear of its animation */
     float gravity;      /* metres in a second squared, downward */
+    float lean;         /* what tips a dead body that still stands, metres in a second squared along the level */
+    float lean_seconds; /* it tips to every side once in that time. One that stands on is propped up and may lie so */
+    float lean_below;   /* a body faster than this falls on its own, metres in a second */
+    float lies_below;   /* the share of its standing height under which it lies, 0 to 1 */
 } RagdollHandoffConfig;
 
 /* The strength of the animation for the share of the blend that is left, from 1 to 0. It stays 1 through the hold and then
@@ -29,6 +33,9 @@ float RagdollHandoff_Share(float left, float hold);
 typedef struct RagdollHandoff {
     MoTechVec3 given; /* the velocity that the animation gave the root last */
     bool flies;       /* it left its animation. Its place and its tumble are its own from there on */
+    float leaned;     /* seconds it was tipped for */
+    float side;       /* where that began, radians from x to z */
+    bool lies;        /* it came down once, or is propped up. Nothing tips it any more */
 } RagdollHandoff;
 
 /* Where the animation wants the root in this frame. */
@@ -48,5 +55,18 @@ typedef struct RagdollHandoffKick {
  * nothing. */
 int RagdollHandoff_Step(RagdollHandoff *handoff, const RagdollHandoffConfig *config, const RagdollHandoffGoal *goal,
                         const MoTechBodyState *root, float share, float seconds, RagdollHandoffKick *out);
+
+/* Where a limp body is over its ground. */
+typedef struct RagdollStand {
+    float height;   /* of its root over the ground now */
+    float standing; /* the same as it died, above 0 */
+    MoTechVec3 way; /* how far it came since. It is tipped along that first, so it falls the way it was thrown */
+} RagdollStand;
+
+/* Tips a limp body that still stands. A dead body has no balance, but its boxes have flat ends, and the physics puts one
+ * that hardly moves to sleep on its feet. Writes the change of the velocity of the whole body for the seconds, zero once it
+ * lies. MOTECH_ERR_INVALID writes nothing. */
+int RagdollHandoff_Tip(RagdollHandoff *handoff, const RagdollHandoffConfig *config, const RagdollStand *stand,
+                       MoTechVec3 velocity, float seconds, MoTechVec3 *out);
 
 #endif

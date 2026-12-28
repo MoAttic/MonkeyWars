@@ -68,7 +68,11 @@ static const RagdollHandoffConfig HANDOFF = {.hold = 0.4f,
                                              .spin_most = 12.0f,
                                              .drag = 3.0f, /* it slides like one who braces */
                                              .launch_speed = 1.0f,
-                                             .gravity = GRAVITY};
+                                             .gravity = GRAVITY,
+                                             .lean = 3.0f, /* as on ground that slopes by 17 degrees */
+                                             .lean_seconds = 4.0f,
+                                             .lean_below = 1.0f,
+                                             .lies_below = 0.4f}; /* under the hips of one who kneels */
 constexpr float GROUND_BELOW = 0.4f; /* metres under its feet where a held body still finds ground */
 
 /* A joint of the skeleton rides on the body of one bone. */
@@ -89,6 +93,8 @@ struct FighterDoll {
     RagdollHandoff handoff;
     float frame;    /* seconds of a built frame */
     MoTechVec3 led; /* where the last animation had the root */
+    float standing; /* the height of the root over the ground in the first one */
+    MoTechVec3 died; /* where the root was then */
     MoTechVec3 outside; /* where the root was last, on the open side of the level */
     bool driven;    /* there was one */
     bool rests;
@@ -587,6 +593,9 @@ static int carry(FighterDoll *doll, const MoTechPose *animation, float share) {
     if (doll->driven) {
         const MoTechVec3 way = motech_vec3_sub(wanted.position, doll->led);
         goal.lead = motech_vec3_scale(way, 1.0f / doll->frame);
+    } else {
+        doll->standing = wanted.position.y;
+        doll->died = root.position;
     }
     doll->led = wanted.position;
     doll->driven = true;
@@ -771,8 +780,29 @@ static int keep_outside(FighterDoll *doll, MoTechPose *bodies) {
     return MOTECH_OK;
 }
 
+/* Tips a limp ragdoll that its animation left on its feet. One in the air falls on its own. */
+static int tip(FighterDoll *doll, const MoTechBodyState *root, float seconds) {
+    const FighterDolls *dolls = doll->dolls;
+    if (doll->handoff.lies || !(doll->standing > 0.0f) || !FighterDoll_Limp(doll)) {
+        return MOTECH_OK;
+    }
+    const MoTechRay down = {root->position, {0.0f, -1.0f, 0.0f}, doll->standing + GROUND_BELOW, GROUP_LEVEL};
+    MoTechRayHit ground = {0};
+    const int found = dolls->api->raycast(dolls->world, &down, &ground);
+    if (found != 1) {
+        return found;
+    }
+    const RagdollStand stand = {root->position.y - ground.point.y, doll->standing,
+                                motech_vec3_sub(root->position, doll->died)};
+    RagdollHandoffKick kick = {0};
+    const int status =
+        RagdollHandoff_Tip(&doll->handoff, &HANDOFF, &stand, root->velocity, seconds, &kick.velocity);
+    const bool tips = motech_vec3_length(kick.velocity) > 0.0f;
+    return status == MOTECH_OK && tips ? kick_all(doll, root->position, &kick) : status;
+}
+
 /* Reads whether a ragdoll sleeps. One that moves gets the level under it and its limbs back out of that. */
-static int look_after(FighterDoll *doll) {
+static int look_after(FighterDoll *doll, float seconds) {
     FighterDolls *dolls = doll->dolls;
     MoTechPose bodies[MOTECH_RAGDOLL_MAX_JOINTS];
     MoTechBodyState root;
@@ -783,6 +813,10 @@ static int look_after(FighterDoll *doll) {
     doll->rests = root.resting != 0;
     if (doll->rests) {
         return MOTECH_OK;
+    }
+    status = tip(doll, &root, seconds);
+    if (status != MOTECH_OK) {
+        return status;
     }
     status = dolls->api->ragdoll_pose(dolls->world, doll->ragdoll, bodies, doll->source->bone_count);
     bool there = true;
@@ -802,7 +836,7 @@ int FighterDolls_Step(FighterDolls *dolls, float seconds) {
         return MOTECH_ERR_INVALID;
     }
     for (size_t i = 0; i < FIGHTER_DOLLS_MOST; i++) {
-        const int status = dolls->slots[i] != nullptr ? look_after(dolls->slots[i]) : MOTECH_OK;
+        const int status = dolls->slots[i] != nullptr ? look_after(dolls->slots[i], seconds) : MOTECH_OK;
         if (status != MOTECH_OK) {
             return status;
         }

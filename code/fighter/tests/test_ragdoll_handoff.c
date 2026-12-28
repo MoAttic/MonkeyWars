@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The handoff from an animation to a ragdoll without any physics: the curve, the height it holds, the velocity it hands over,
- * the throw that breaks it off and the refusals. */
+ * the throw that breaks it off, the tip of a body that still stands and the refusals. */
 #include <math.h>
 
 #include "fighter/ragdoll_handoff.h"
@@ -15,7 +15,11 @@ static const RagdollHandoffConfig CONFIG = {.hold = 0.4f,
                                             .spin_most = 12.0f,
                                             .drag = 3.0f,
                                             .launch_speed = 1.0f,
-                                            .gravity = FALL};
+                                            .gravity = FALL,
+                                            .lean = 3.0f,
+                                            .lean_seconds = 4.0f,
+                                            .lean_below = 1.0f,
+                                            .lies_below = 0.4f};
 
 static bool near(float a, float b, float most) {
     return fabsf(a - b) <= most;
@@ -79,6 +83,30 @@ static void check_height(void) {
     RagdollHandoffKick last;
     Test_Check(RagdollHandoff_Step(&handoff, &CONFIG, &goal, &root, 0.0f, FRAME, &last) == MOTECH_OK, "the end");
     Test_Check(motech_vec3_length(last.velocity) == 0.0f && motech_vec3_length(last.spin) == 0.0f, "changes nothing more");
+}
+
+/* No legs carry this body, so it hangs on the animation alone. Its weight is back by the middle of the ease, and it falls
+ * freely from there on. */
+static void check_weight(void) {
+    RagdollHandoff handoff = {0};
+    MoTechBodyState root = body_at(1.0f);
+    const RagdollHandoffGoal goal = goal_at(1.0f);
+    enum { FRAMES = 30, MIDDLE = 21 };
+    float gained = INFINITY; /* the least speed a frame past the middle adds */
+    for (int i = 0; i <= FRAMES; ++i) {
+        const float share = RagdollHandoff_Share(1.0f - (float)i / FRAMES, CONFIG.hold);
+        const float before = root.velocity.y;
+        RagdollHandoffKick kick;
+        Test_Check(RagdollHandoff_Step(&handoff, &CONFIG, &goal, &root, share, FRAME, &kick) == MOTECH_OK, "a frame");
+        fall_on(&root, &kick);
+        if (i > MIDDLE) {
+            gained = fminf(gained, before - root.velocity.y);
+        }
+    }
+    (void)printf("weight: at %.3f m and %.2f m/s as the animation is gone, %.3f of a free fall past the middle\n",
+                 (double)root.position.y, (double)root.velocity.y, (double)(gained / (FALL * FRAME)));
+    Test_Check(near(gained, FALL * FRAME, 1e-3f), "it falls freely past the middle of the ease");
+    Test_Check(root.position.y < 0.2f, "it hangs in the air no longer than that");
 }
 
 /* The level speed of the animation is handed over and taken back with its share. The own speed of the body stays. */
@@ -154,6 +182,47 @@ static void check_flight(void) {
     Test_Check(!climbs.flies && near(root.position.y, 1.0f, 0.03f), "what the animation lifts is no throw");
 }
 
+/* A limp body on its feet is tipped to every side once. One that lies, falls or stood through all of it is left alone. */
+static void check_tip(void) {
+    const RagdollStand stands = {.height = 0.95f, .standing = 1.0f}, lying = {.height = 0.2f, .standing = 1.0f};
+    const MoTechVec3 still = {0.0f, 0.0f, 0.0f};
+    RagdollHandoff handoff = {0};
+    MoTechVec3 kick, whole = still;
+    int tipped = 0;
+    for (int i = 0; i < 600; ++i) {
+        Test_Check(RagdollHandoff_Tip(&handoff, &CONFIG, &stands, still, FRAME, &kick) == MOTECH_OK, "a frame on its feet");
+        const float length = motech_vec3_length(kick);
+        Test_Check(length == 0.0f || near(length, CONFIG.lean * FRAME, 1e-5f), "a steady tip");
+        Test_Check(kick.y == 0.0f, "along the level");
+        tipped += length > 0.0f;
+        whole = motech_vec3_add(whole, kick);
+    }
+    Test_Check(tipped >= 120 && tipped <= 121 && handoff.lies, "for its time and no longer, then it may lie propped up");
+    Test_Check(motech_vec3_length(whole) < 0.2f, "to every side alike");
+
+    RagdollHandoff falls = {0};
+    const MoTechVec3 fast = {0.0f, -1.5f, 0.0f};
+    Test_Check(RagdollHandoff_Tip(&falls, &CONFIG, &stands, fast, FRAME, &kick) == MOTECH_OK, "a fall");
+    Test_Check(motech_vec3_length(kick) == 0.0f && falls.leaned == 0.0f && !falls.lies, "goes on by itself");
+    Test_Check(RagdollHandoff_Tip(&falls, &CONFIG, &lying, still, FRAME, &kick) == MOTECH_OK, "down");
+    Test_Check(motech_vec3_length(kick) == 0.0f && falls.lies, "it lies");
+    Test_Check(RagdollHandoff_Tip(&falls, &CONFIG, &stands, still, FRAME, &kick) == MOTECH_OK, "thrown up again");
+    Test_Check(motech_vec3_length(kick) == 0.0f, "it stays limp");
+
+    RagdollHandoff slid = {0};
+    const RagdollStand thrown = {.height = 0.95f, .standing = 1.0f, .way = {0.0f, -0.1f, -2.0f}};
+    Test_Check(RagdollHandoff_Tip(&slid, &CONFIG, &thrown, still, FRAME, &kick) == MOTECH_OK, "one that slid");
+    Test_Check(near(kick.z, -CONFIG.lean * FRAME, 1e-5f) && near(kick.x, 0.0f, 1e-5f), "falls on along its way");
+
+    const RagdollStand none = {.height = 0.95f};
+    RagdollHandoff fresh = {0};
+    kick = motech_vec3(7.0f, 7.0f, 7.0f);
+    Test_Check(RagdollHandoff_Tip(&fresh, &CONFIG, &none, still, FRAME, &kick) == MOTECH_ERR_INVALID, "no height");
+    Test_Check(RagdollHandoff_Tip(&fresh, &CONFIG, &stands, still, -1.0f, &kick) == MOTECH_ERR_INVALID, "time backward");
+    Test_Check(RagdollHandoff_Tip(&fresh, &CONFIG, nullptr, still, FRAME, &kick) == MOTECH_ERR_INVALID, "no stand");
+    Test_Check(kick.x == 7.0f && fresh.leaned == 0.0f, "a refused tip writes nothing");
+}
+
 static void check_refusals(void) {
     const RagdollHandoffGoal goal = goal_at(1.0f);
     const MoTechBodyState root = body_at(1.0f);
@@ -176,9 +245,11 @@ static void check_refusals(void) {
 int main(void) {
     check_curve();
     check_height();
+    check_weight();
     check_velocity();
     check_turn();
     check_flight();
+    check_tip();
     check_refusals();
     return 0;
 }

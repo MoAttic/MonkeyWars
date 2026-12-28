@@ -156,6 +156,7 @@ if(UNIX)
     endforeach()
 endif()
 include(cmake/game.cmake)
+include(cmake/server.cmake)
 
 if(RAGE_ANDROID)
     include(packaging/android/android.cmake)

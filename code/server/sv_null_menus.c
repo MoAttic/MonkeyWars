@@ -1,0 +1,559 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/**
+ * @module The menus of the dedicated server that hold no state: pictures, options rows, card pages
+ * and player pages. No menu shows and nobody presses a row, so every page is missing and every
+ * measure is refused. The screens that the game flow waits on live in sv_null_screens.c.
+ */
+#include "motech/status.h"
+#include "ui/binding_menu.h"
+#include "ui/mwui_menu.h"
+#include "ui/portrait_frame.h"
+#include "ui/screens/console_frame.h"
+#include "ui/screens/expansions_screen.h"
+#include "ui/screens/match_heads.h"
+#include "ui/screens/options_rows.h"
+#include "ui/screens/pak_boot.h"
+#include "ui/screens/pak_pages.h"
+#include "ui/screens/players_state.h"
+#include "ui/screens/results_screens.h"
+#include "ui/screens/select_state.h"
+#include "ui/screens/team_select.h"
+#include "ui/ui_boot_notice.h"
+#include "ui/ui_fade.h"
+#include "ui/ui_screen.h"
+
+/**
+ * Tells that there is no key to reset.
+ *
+ * @return False.
+ */
+bool UI_BindingReset(void) {
+    return false;
+}
+
+/**
+ * Gives the reason of the last refused key.
+ *
+ * @return The reason.
+ */
+const char *UI_BindingError(void) {
+    return "a dedicated server has no keys";
+}
+
+/**
+ * Places a square box of a page, which has no place.
+ *
+ * @param page Not read.
+ * @param widen Not read.
+ * @param cells Not read.
+ * @param hold Not read.
+ * @return An empty box.
+ */
+MwuiRect mwui_square_box(MwuiRect page, const MwuiWiden *widen, MwuiCells cells, MwuiHold hold) {
+    return (MwuiRect){0};
+}
+
+/**
+ * Refuses to measure a portrait.
+ *
+ * @param points Not read.
+ * @param count Not read.
+ * @param indices Not read.
+ * @param index_count Not read.
+ * @param axis Not read.
+ * @param panel Not read.
+ * @param out Not written.
+ * @return MOTECH_ERR_UNSUPPORTED.
+ */
+int Portrait_Measure(const PortraitPoint *points, uint32_t count, const uint16_t *indices,
+                     uint32_t index_count, float axis, float panel, PortraitShape *out) {
+    return MOTECH_ERR_UNSUPPORTED;
+}
+
+/**
+ * Gives how much closer a portrait stands.
+ *
+ * @param aspect Not read.
+ * @return 1.
+ */
+float Portrait_Closer(float aspect) {
+    return 1.0f;
+}
+
+/**
+ * Refuses to place a portrait.
+ *
+ * @param shape Not read.
+ * @param aspect Not read.
+ * @param out Not written.
+ * @return MOTECH_ERR_UNSUPPORTED.
+ */
+int Portrait_Place(const PortraitShape *shape, float aspect, PortraitFrame *out) {
+    return MOTECH_ERR_UNSUPPORTED;
+}
+
+/**
+ * Takes the frame of the machine console.
+ *
+ * @param frame Not read.
+ */
+void ConsoleFrame_Set(const ConsoleFrame *frame) {}
+
+/**
+ * Refuses a row of the expansions page.
+ *
+ * @param action Not read.
+ * @return MOTECH_ERR_UNSUPPORTED.
+ */
+int Expansions_Action(const MwuiAction *action) {
+    return MOTECH_ERR_UNSUPPORTED;
+}
+
+/**
+ * Refuses the place of a head.
+ *
+ * @param target_w Not read.
+ * @param target_h Not read.
+ * @param out Not written.
+ * @return MOTECH_ERR_UNSUPPORTED.
+ */
+int UI_MatchHeadPicture(float target_w, float target_h, MwuiRect *out) {
+    return MOTECH_ERR_UNSUPPORTED;
+}
+
+/**
+ * Refuses the place of a mark.
+ *
+ * @param target_w Not read.
+ * @param target_h Not read.
+ * @param out Not written.
+ * @return MOTECH_ERR_UNSUPPORTED.
+ */
+int UI_MatchMarkPicture(float target_w, float target_h, MwuiRect *out) {
+    return MOTECH_ERR_UNSUPPORTED;
+}
+
+/**
+ * Refuses the place of the model of the results.
+ *
+ * @param target_w Not read.
+ * @param target_h Not read.
+ * @param out Not written.
+ * @return MOTECH_ERR_UNSUPPORTED.
+ */
+int UI_ResultsModelPicture(float target_w, float target_h, MwuiRect *out) {
+    return MOTECH_ERR_UNSUPPORTED;
+}
+
+/**
+ * Refuses the place of a fighter bay.
+ *
+ * @param node_id Not read.
+ * @param target_w Not read.
+ * @param target_h Not read.
+ * @param out Not written.
+ * @return MOTECH_ERR_UNSUPPORTED.
+ */
+int UI_SelectViewportRect(int node_id, float target_w, float target_h, MwuiRect *out) {
+    return MOTECH_ERR_UNSUPPORTED;
+}
+
+/**
+ * Refuses the place of an item.
+ *
+ * @param target_w Not read.
+ * @param target_h Not read.
+ * @param out Not written.
+ * @return MOTECH_ERR_UNSUPPORTED.
+ */
+int UI_SelectItemPicture(float target_w, float target_h, MwuiRect *out) {
+    return MOTECH_ERR_UNSUPPORTED;
+}
+
+/**
+ * Takes a picture made at run time.
+ *
+ * @param key Not read.
+ * @param image Not read.
+ * @return MOTECH_OK.
+ */
+int UI_ScreenImageAdd(const char *key, const MoTechImage *image) {
+    return MOTECH_OK;
+}
+
+/**
+ * Gives back a picture made at run time.
+ *
+ * @param key Not read.
+ * @return MOTECH_OK.
+ */
+int UI_ScreenImageRemove(const char *key) {
+    return MOTECH_OK;
+}
+
+/**
+ * Takes the alpha of the veil.
+ *
+ * @param alpha Not read.
+ */
+void UI_FadeBuilt(uint8_t alpha) {}
+
+/**
+ * Takes whether the boot notice shows.
+ *
+ * @param active Not read.
+ */
+void UI_BootNoticeSet(bool active) {}
+
+/**
+ * Tells that there is no options page.
+ *
+ * @param owner Not read.
+ * @return Null.
+ */
+const OptPage *Options_PageFind(int owner) {
+    return nullptr;
+}
+
+/**
+ * Tells that there is no options row.
+ *
+ * @param cvar Not read.
+ * @return Null.
+ */
+const OptRow *Options_RowFind(const char *cvar) {
+    return nullptr;
+}
+
+/**
+ * Gives the level of a row.
+ *
+ * @param row Not read.
+ * @return 0.
+ */
+float Options_RowLevel(const OptRow *row) {
+    return 0.0f;
+}
+
+/**
+ * Refuses to turn a row.
+ *
+ * @param row Not read.
+ * @param delta Not read.
+ * @return MOTECH_ERR_UNSUPPORTED.
+ */
+int Options_RowAdjust(const OptRow *row, int delta) {
+    return MOTECH_ERR_UNSUPPORTED;
+}
+
+/**
+ * Refuses to set a row.
+ *
+ * @param row Not read.
+ * @param level Not read.
+ * @return MOTECH_ERR_UNSUPPORTED.
+ */
+int Options_RowSetLevel(const OptRow *row, float level) {
+    return MOTECH_ERR_UNSUPPORTED;
+}
+
+/**
+ * Tells that a row holds no choice.
+ *
+ * @param row Not read.
+ * @return -1.
+ */
+int Options_RowIndex(const OptRow *row) {
+    return -1;
+}
+
+/**
+ * Refuses to turn to a tab.
+ *
+ * @param page Not read.
+ * @param index Not read.
+ * @return MOTECH_ERR_UNSUPPORTED.
+ */
+int Options_TabSet(const OptPage *page, int index) {
+    return MOTECH_ERR_UNSUPPORTED;
+}
+
+/**
+ * Refuses to turn a tab.
+ *
+ * @param page Not read.
+ * @param delta Not read.
+ * @return MOTECH_ERR_UNSUPPORTED.
+ */
+int Options_TabAdjust(const OptPage *page, int delta) {
+    return MOTECH_ERR_UNSUPPORTED;
+}
+
+/**
+ * Puts a page back on its first tab.
+ *
+ * @param page Not read.
+ */
+void Options_TabReset(const OptPage *page) {}
+
+/**
+ * Puts the credits back on their first line.
+ */
+void Options_CreditsReset(void) {}
+
+/**
+ * Steps the credits.
+ */
+void Options_CreditsTick(void) {}
+
+/**
+ * Refuses to save the options, which only the operator changes.
+ *
+ * @return MOTECH_ERR_UNSUPPORTED.
+ */
+int Options_Save(void) {
+    return MOTECH_ERR_UNSUPPORTED;
+}
+
+/**
+ * Tells that a slot holds no card.
+ *
+ * @param port Not read.
+ * @return PAK_BOOT_ABSENT.
+ */
+PakBootResult PakBoot_Look(int port) {
+    return PAK_BOOT_ABSENT;
+}
+
+/**
+ * Starts the look at the card slots.
+ */
+void PakBoot_Begin(void) {}
+
+/**
+ * Tells that the empty slots were looked at.
+ *
+ * @param probe Not read.
+ * @return True.
+ */
+bool PakBoot_Tick(PakBootProbeFn probe) {
+    return true;
+}
+
+/**
+ * Opens the card pages.
+ */
+void Pak_Begin(void) {}
+
+/**
+ * Opens the card pages for the trials.
+ *
+ * @param seat Not read.
+ */
+void Pak_BeginTrials(int seat) {}
+
+/**
+ * Tells that a slot holds no player.
+ *
+ * @param profile Not read.
+ * @param record Not written.
+ * @return MOTECH_ERR_NOT_FOUND.
+ */
+int Pak_ProfileRead(int profile, uint8_t record[IN_PAKFMT_PROFILE_BYTES]) {
+    return MOTECH_ERR_NOT_FOUND;
+}
+
+/**
+ * Takes the player a slot was loaded with.
+ *
+ * @param profile Not read.
+ */
+void Pak_Tick(int profile) {}
+
+/**
+ * Tells that a slot holds no card to save to.
+ *
+ * @param slot Not read.
+ * @param profile Not read.
+ * @param record Not read.
+ * @return MOTECH_ERR_NOT_FOUND.
+ */
+int Pak_PlayerSave(int slot, int profile, const uint8_t record[IN_PAKFMT_PROFILE_BYTES]) {
+    return MOTECH_ERR_NOT_FOUND;
+}
+
+/**
+ * Tells that there is no card page to turn.
+ *
+ * @param slot Not read.
+ * @return MOTECH_ERR_NOT_FOUND.
+ */
+int Pak_SeatShow(int slot) {
+    return MOTECH_ERR_NOT_FOUND;
+}
+
+/**
+ * Tells that no card row can be chosen.
+ *
+ * @param id Not read.
+ * @return False.
+ */
+bool Pak_Can(int id) {
+    return false;
+}
+
+/**
+ * Takes the row under the cursor.
+ *
+ * @param id Not read.
+ */
+void Pak_Focus(int id) {}
+
+/**
+ * Refuses a card row.
+ *
+ * @param id Not read.
+ * @param delta Not read.
+ * @return MOTECH_ERR_UNSUPPORTED.
+ */
+int Pak_Act(int id, int delta) {
+    return MOTECH_ERR_UNSUPPORTED;
+}
+
+/**
+ * Leaves a card page.
+ *
+ * @return MOTECH_OK.
+ */
+int Pak_Back(void) {
+    return MOTECH_OK;
+}
+
+/**
+ * Opens the player page.
+ *
+ * @param in_match Not read.
+ */
+void Players_PageEnter(bool in_match) {}
+
+/**
+ * Gives the player of the page.
+ *
+ * @return 0.
+ */
+int Players_Player(void) {
+    return 0;
+}
+
+/**
+ * Turns to another player.
+ *
+ * @param owner Not read.
+ * @param delta Not read.
+ */
+void Players_PlayerTurn(int owner, int delta) {}
+
+/**
+ * Refuses to plug a controller.
+ *
+ * @return MOTECH_ERR_UNSUPPORTED.
+ */
+int Players_PlugTurn(void) {
+    return MOTECH_ERR_UNSUPPORTED;
+}
+
+/**
+ * Refuses to turn the input of a player.
+ *
+ * @param delta Not read.
+ * @return MOTECH_ERR_UNSUPPORTED.
+ */
+int Players_InputTurn(int delta) {
+    return MOTECH_ERR_UNSUPPORTED;
+}
+
+/**
+ * Looks for controllers, of which there are none.
+ */
+void Players_InputsRefresh(void) {}
+
+/**
+ * Refuses to test a motor.
+ *
+ * @return MOTECH_ERR_UNSUPPORTED.
+ */
+int Players_VibrationTest(void) {
+    return MOTECH_ERR_UNSUPPORTED;
+}
+
+/**
+ * Counts the rows of a device.
+ *
+ * @return 0.
+ */
+int Players_DeviceRows(void) {
+    return 0;
+}
+
+/**
+ * Refuses to turn a row of a device.
+ *
+ * @param row Not read.
+ * @param delta Not read.
+ * @return False.
+ */
+bool Players_DeviceAdjust(int row, int delta) {
+    return false;
+}
+
+/**
+ * Turns to another page of a device.
+ *
+ * @param delta Not read.
+ */
+void Players_CategoryTurn(int delta) {}
+
+/**
+ * Tells that no key is awaited.
+ *
+ * @return False.
+ */
+bool Players_Capturing(void) {
+    return false;
+}
+
+/**
+ * Refuses to wait for a key.
+ *
+ * @param row Not read.
+ * @param slot Not read.
+ * @return False.
+ */
+bool Players_CaptureCell(int row, int slot) {
+    return false;
+}
+
+/**
+ * Stops the wait for a key.
+ */
+void Players_CaptureCancel(void) {}
+
+/**
+ * Takes the pictures of a team page.
+ *
+ * @param view Not read.
+ * @return MOTECH_OK.
+ */
+int TeamSelect_HoldPage(const TeamSelectView *view) {
+    return MOTECH_OK;
+}
+
+/**
+ * Takes the pictures of the team rows.
+ *
+ * @param teams Not read.
+ * @return MOTECH_OK.
+ */
+int TeamSelect_HoldOptions(uint32_t teams) {
+    return MOTECH_OK;
+}

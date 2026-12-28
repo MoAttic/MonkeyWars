@@ -301,7 +301,8 @@ R_ModelHandle R_ModelRegister(const Pack_Model *model) {
  *
  * @param model Not read.
  */
-void R_ModelRelease(R_ModelHandle model) {}
+void R_ModelRelease(R_ModelHandle model) {
+}
 
 /**
  * Takes the draw of a model part.
@@ -384,35 +385,40 @@ int R_ViewGet(int player, float projection[16], float modelview[16]) {
 /**
  * Forgets the pictures of the models, of which there are none.
  */
-void R_ModelImagesForget(void) {}
+void R_ModelImagesForget(void) {
+}
 
 /**
  * Takes whether the next draws are the weapon in the hand.
  *
  * @param weapon Not read.
  */
-void R_ModelWeaponSet(bool weapon) {}
+void R_ModelWeaponSet(bool weapon) {
+}
 
 /**
  * Takes whether the next draws are held by a fighter.
  *
  * @param held Not read.
  */
-void R_ModelHeldSet(bool held) {}
+void R_ModelHeldSet(bool held) {
+}
 
 /**
  * Takes whose shots leave the next draws dark.
  *
  * @param shooter Not read.
  */
-void R_ModelShooter(uint64_t shooter) {}
+void R_ModelShooter(uint64_t shooter) {
+}
 
 /**
  * Takes whether the next draws stand on a lift.
  *
  * @param on Not read.
  */
-void R_ModelElevated(bool on) {}
+void R_ModelElevated(bool on) {
+}
 
 /**
  * Reads the light on the weapon in the hand, which is none.
@@ -530,7 +536,8 @@ int R_HudTextXY(const char *utf8, float x, float y, float scale_x, float scale_y
  * @param width Not read.
  * @param height Not read.
  */
-void R_FontRemember(int language, unsigned code, const uint8_t *texels, int width, int height) {}
+void R_FontRemember(int language, unsigned code, const uint8_t *texels, int width, int height) {
+}
 
 /**
  * Takes a glyph of the game font with its cell.
@@ -543,7 +550,8 @@ void R_FontRemember(int language, unsigned code, const uint8_t *texels, int widt
  * @param cell_width Not read.
  */
 void R_FontRememberCell(int language, unsigned code, const uint8_t *texels, int width, int height,
-                        int cell_width) {}
+                        int cell_width) {
+}
 
 /**
  * Tells that every glyph is known, so the game decodes none for a font that nobody reads.
@@ -564,7 +572,8 @@ int R_FontLookup(int language, unsigned code, R_FontGlyph *out) {
  *
  * @param language Not read.
  */
-void R_FontLanguageSet(int language) {}
+void R_FontLanguageSet(int language) {
+}
 
 /**
  * Tells that the menus miss no glyph.
@@ -597,19 +606,22 @@ size_t R_ConsoleMissingGlyphs(int language, char *out, size_t cap) {
 /**
  * Drops the places of the last ticks.
  */
-void R_InterpGlobalReset(void) {}
+void R_InterpGlobalReset(void) {
+}
 
 /**
  * Starts the places of a tick.
  */
-void R_InterpGlobalBeginTick(void) {}
+void R_InterpGlobalBeginTick(void) {
+}
 
 /**
  * Takes a jump of an owner.
  *
  * @param owner Not read.
  */
-void R_InterpGlobalCutOwner(uint64_t owner) {}
+void R_InterpGlobalCutOwner(uint64_t owner) {
+}
 
 /**
  * Takes a place of a tick.
@@ -623,7 +635,8 @@ void R_InterpGlobalCutOwner(uint64_t owner) {}
  * @param flags Not read.
  */
 void R_InterpGlobalRecord(uint64_t owner, uint32_t kind, uint32_t sub, uint64_t tag, uintptr_t addr,
-                          const float curr[16], uint32_t flags) {}
+                          const float curr[16], uint32_t flags) {
+}
 
 /**
  * Takes a packed place of a tick.
@@ -647,7 +660,8 @@ void R_InterpGlobalRecordPackedFixed(uint64_t owner, uint32_t kind, uint32_t sub
  * @param tag Not read.
  * @param place Not read.
  */
-void R_InterpGlobalRecordPlace(uint64_t owner, uint64_t tag, const float place[3]) {}
+void R_InterpGlobalRecordPlace(uint64_t owner, uint64_t tag, const float place[3]) {
+}
 
 /**
  * Gives the step of an owner since the last tick, of which none is kept.
@@ -691,7 +705,8 @@ int R_LightsShadowQuality(void) {
 /**
  * Starts the lights of a frame.
  */
-void R_LightsBeginFrame(void) {}
+void R_LightsBeginFrame(void) {
+}
 
 /**
  * Takes the camera the lights are picked for.
@@ -699,7 +714,8 @@ void R_LightsBeginFrame(void) {}
  * @param position Not read.
  * @param forward Not read.
  */
-void R_LightsSetCamera(const float position[3], const float forward[3]) {}
+void R_LightsSetCamera(const float position[3], const float forward[3]) {
+}
 
 /**
  * Takes a light of the world.
@@ -720,7 +736,8 @@ void R_LightsSetCamera(const float position[3], const float forward[3]) {}
  */
 void R_LightsAddWorld(uintptr_t source, float x, float y, float z, float radius, float r, float g,
                       float b, float intensity, float falloff, float wrap, float spec_scale,
-                      unsigned flags) {}
+                      unsigned flags) {
+}
 
 /**
  * Takes the light of a shot.
@@ -733,19 +750,22 @@ void R_LightsAddWorld(uintptr_t source, float x, float y, float z, float radius,
  * @param share Not read.
  */
 void R_LightsAddShot(uintptr_t source, uint64_t shooter, const float position[3],
-                     const R_Shot *shot, const float color[3], float share) {}
+                     const R_Shot *shot, const float color[3], float share) {
+}
 
 /**
  * Takes back the light of a source.
  *
  * @param source Not read.
  */
-void R_LightsDropSource(uintptr_t source) {}
+void R_LightsDropSource(uintptr_t source) {
+}
 
 /**
  * Ends the lights of a frame.
  */
-void R_LightsCommitFrame(void) {}
+void R_LightsCommitFrame(void) {
+}
 
 /**
  * Finds the light of an effect, which has none.
@@ -936,7 +956,8 @@ int R_LavaNeedsScan(unsigned key) {
  *
  * @param key Not read.
  */
-void R_LavaScanBegin(unsigned key) {}
+void R_LavaScanBegin(unsigned key) {
+}
 
 /**
  * Takes a triangle of lava.
@@ -945,12 +966,14 @@ void R_LavaScanBegin(unsigned key) {}
  * @param b Not read.
  * @param c Not read.
  */
-void R_LavaAddTriangle(const float a[3], const float b[3], const float c[3]) {}
+void R_LavaAddTriangle(const float a[3], const float b[3], const float c[3]) {
+}
 
 /**
  * Ends the scan of a level.
  */
-void R_LavaScanEnd(void) {}
+void R_LavaScanEnd(void) {
+}
 
 /**
  * Gives the clusters of lava, of which there are none.
@@ -1017,7 +1040,8 @@ int R_LevelLightSet(const Pack_LightProfile *profile, Pack_BakedLight *bake) {
 /**
  * Takes the light of the level off.
  */
-void R_LevelLightClear(void) {}
+void R_LevelLightClear(void) {
+}
 
 /**
  * Finds the baked piece of a prop, which has none.
@@ -1071,7 +1095,8 @@ int R_PropLightsEmit(const float eye[3], const R_PropPlace *places, int count) {
  * @param places Not read.
  * @param count Not read.
  */
-void R_PropGlow_Keep(const float eye[3], const R_PropPlace *places, int count) {}
+void R_PropGlow_Keep(const float eye[3], const R_PropPlace *places, int count) {
+}
 
 /**
  * Gives the glows to draw, of which there are none.
@@ -1099,7 +1124,8 @@ const uint8_t *R_PropGlow_Mask(R_GlowKind kind) {
  *
  * @param ground Not read.
  */
-void R_Decals_Reset(R_DecalGround ground) {}
+void R_Decals_Reset(R_DecalGround ground) {
+}
 
 /**
  * Tells that a hit leaves no mark.
@@ -1118,7 +1144,8 @@ bool R_Decals_Add(const float point[3], const float normal[3], R_DecalKind kind,
 /**
  * Ages the marks.
  */
-void R_Decals_Advance(void) {}
+void R_Decals_Advance(void) {
+}
 
 /**
  * Tells that a place shows no mark.
@@ -1144,7 +1171,8 @@ const uint8_t *R_Decals_Mask(uint32_t mask) {
 /**
  * Drops every plume.
  */
-void R_Smoke_Reset(void) {}
+void R_Smoke_Reset(void) {
+}
 
 /**
  * Tells that a blast leaves no smoke.
@@ -1162,7 +1190,8 @@ bool R_Smoke_Spawn(const float position[3], float scale) {
  *
  * @param seconds Not read.
  */
-void R_Smoke_Advance(float seconds) {}
+void R_Smoke_Advance(float seconds) {
+}
 
 /**
  * Gives the puffs to draw, of which there are none.
@@ -1202,12 +1231,14 @@ const uint8_t *R_Smoke_Mask(void) {
  *
  * @param rig Not read.
  */
-void R_RigSet(const R_Rig *rig) {}
+void R_RigSet(const R_Rig *rig) {
+}
 
 /**
  * Takes the light rig off.
  */
-void R_RigClear(void) {}
+void R_RigClear(void) {
+}
 
 /**
  * Tells that a view covers no pixel.

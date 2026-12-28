@@ -175,7 +175,8 @@ int S_GameplayHold(bool held) {
  * @param position Not read.
  * @param forward Not read.
  */
-void S_ListenerSet(int player, const float position[3], const float forward[3]) {}
+void S_ListenerSet(int player, const float position[3], const float forward[3]) {
+}
 
 /**
  * Finds the cue of a pack owner, which is silent.

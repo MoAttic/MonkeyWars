@@ -175,7 +175,8 @@ int UI_ScreenTop(int layer) {
  *
  * @param layer Not read.
  */
-void UI_SceneClear(int layer) {}
+void UI_SceneClear(int layer) {
+}
 
 /**
  * Tells that no layer changes its screen.
@@ -222,14 +223,16 @@ bool UI_SceneActive(void) {
  *
  * @param live Not read.
  */
-void UI_SceneSetWorld(bool live) {}
+void UI_SceneSetWorld(bool live) {
+}
 
 /**
  * Takes whether the arena view of a page is still on its way.
  *
  * @param waits Not read.
  */
-void UI_SceneArenaWaits(bool waits) {}
+void UI_SceneArenaWaits(bool waits) {
+}
 
 /**
  * Gives the match setup the menus and the game share.

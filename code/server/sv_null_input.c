@@ -107,7 +107,8 @@ IN_ModernInput IN_ModernInputRead(int player) {
  * @param player Not read.
  * @param angles Not read.
  */
-void IN_LookStage(int player, NativeMouseLook angles) {}
+void IN_LookStage(int player, NativeMouseLook angles) {
+}
 
 /**
  * Gives the turn staged for a view.
@@ -125,12 +126,14 @@ NativeMouseLook IN_LookTakeStep(int player) {
  * @param player Not read.
  * @param mouse Not read.
  */
-void IN_LookDeferMouse(int player, NativeMouseLook mouse) {}
+void IN_LookDeferMouse(int player, NativeMouseLook mouse) {
+}
 
 /**
  * Takes the end of a built frame.
  */
-void IN_LookFrameBuilt(void) {}
+void IN_LookFrameBuilt(void) {
+}
 
 /**
  * Takes the room a view has left to turn.
@@ -138,7 +141,8 @@ void IN_LookFrameBuilt(void) {}
  * @param player Not read.
  * @param room Not read.
  */
-void IN_LookViewTurned(int player, IN_LookRoom room) {}
+void IN_LookViewTurned(int player, IN_LookRoom room) {
+}
 
 /**
  * Gives the turn a built frame lacks, which is none.

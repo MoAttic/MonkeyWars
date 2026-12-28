@@ -69,7 +69,8 @@ void Runner_NoteMatch(const RunnerMatch *seated) {
  * @param control_mode Not read.
  * @param shield Not read.
  */
-void Runner_NoteStageOpponent(int kind, int control_mode, int shield) {}
+void Runner_NoteStageOpponent(int kind, int control_mode, int shield) {
+}
 
 /**
  * Takes the weapon of a pinned seat, of which there is none.
@@ -79,7 +80,8 @@ void Runner_NoteStageOpponent(int kind, int control_mode, int shield) {}
  * @param selected Not read.
  * @param name Not read.
  */
-void Runner_NoteWeapon(int seat, int pinned, int selected, const char *name) {}
+void Runner_NoteWeapon(int seat, int pinned, int selected, const char *name) {
+}
 
 /**
  * Takes the outcome of the cheat codes.
@@ -87,7 +89,8 @@ void Runner_NoteWeapon(int seat, int pinned, int selected, const char *name) {}
  * @param matched Not read.
  * @param flags Not read.
  */
-void Runner_NoteCheats(int matched, int flags) {}
+void Runner_NoteCheats(int matched, int flags) {
+}
 
 /**
  * Tells the game that its flyover steps by the frame time.
@@ -106,7 +109,8 @@ int Capture_FixedStep(void) {
  * @param playing Not read.
  * @param drawn Not read.
  */
-void Capture_FrameBuilt(int flyover, float seconds, int playing, int drawn) {}
+void Capture_FrameBuilt(int flyover, float seconds, int playing, int drawn) {
+}
 
 /**
  * Tells that no still is due.
@@ -123,4 +127,5 @@ int Capture_StillDue(void) {
  * @param slot Not read.
  * @param profile Not written.
  */
-void Capture_SeedProfile(int slot, void *profile) {}
+void Capture_SeedProfile(int slot, void *profile) {
+}

@@ -78,4 +78,5 @@ void Sys_Log(const char *message) {
  * Takes the end of a piece of work inside a tick. A supervisor watches the server, so no hang
  * watchdog runs in it.
  */
-void Sys_CrashProgress(void) {}
+void Sys_CrashProgress(void) {
+}

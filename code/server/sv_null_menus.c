@@ -97,7 +97,8 @@ int Portrait_Place(const PortraitShape *shape, float aspect, PortraitFrame *out)
  *
  * @param frame Not read.
  */
-void ConsoleFrame_Set(const ConsoleFrame *frame) {}
+void ConsoleFrame_Set(const ConsoleFrame *frame) {
+}
 
 /**
  * Refuses a row of the expansions page.
@@ -196,14 +197,16 @@ int UI_ScreenImageRemove(const char *key) {
  *
  * @param alpha Not read.
  */
-void UI_FadeBuilt(uint8_t alpha) {}
+void UI_FadeBuilt(uint8_t alpha) {
+}
 
 /**
  * Takes whether the boot notice shows.
  *
  * @param active Not read.
  */
-void UI_BootNoticeSet(bool active) {}
+void UI_BootNoticeSet(bool active) {
+}
 
 /**
  * Tells that there is no options page.
@@ -294,17 +297,20 @@ int Options_TabAdjust(const OptPage *page, int delta) {
  *
  * @param page Not read.
  */
-void Options_TabReset(const OptPage *page) {}
+void Options_TabReset(const OptPage *page) {
+}
 
 /**
  * Puts the credits back on their first line.
  */
-void Options_CreditsReset(void) {}
+void Options_CreditsReset(void) {
+}
 
 /**
  * Steps the credits.
  */
-void Options_CreditsTick(void) {}
+void Options_CreditsTick(void) {
+}
 
 /**
  * Refuses to save the options, which only the operator changes.
@@ -328,7 +334,8 @@ PakBootResult PakBoot_Look(int port) {
 /**
  * Starts the look at the card slots.
  */
-void PakBoot_Begin(void) {}
+void PakBoot_Begin(void) {
+}
 
 /**
  * Tells that the empty slots were looked at.
@@ -343,14 +350,16 @@ bool PakBoot_Tick(PakBootProbeFn probe) {
 /**
  * Opens the card pages.
  */
-void Pak_Begin(void) {}
+void Pak_Begin(void) {
+}
 
 /**
  * Opens the card pages for the trials.
  *
  * @param seat Not read.
  */
-void Pak_BeginTrials(int seat) {}
+void Pak_BeginTrials(int seat) {
+}
 
 /**
  * Tells that a slot holds no player.
@@ -368,7 +377,8 @@ int Pak_ProfileRead(int profile, uint8_t record[IN_PAKFMT_PROFILE_BYTES]) {
  *
  * @param profile Not read.
  */
-void Pak_Tick(int profile) {}
+void Pak_Tick(int profile) {
+}
 
 /**
  * Tells that a slot holds no card to save to.
@@ -407,7 +417,8 @@ bool Pak_Can(int id) {
  *
  * @param id Not read.
  */
-void Pak_Focus(int id) {}
+void Pak_Focus(int id) {
+}
 
 /**
  * Refuses a card row.
@@ -434,7 +445,8 @@ int Pak_Back(void) {
  *
  * @param in_match Not read.
  */
-void Players_PageEnter(bool in_match) {}
+void Players_PageEnter(bool in_match) {
+}
 
 /**
  * Gives the player of the page.
@@ -451,7 +463,8 @@ int Players_Player(void) {
  * @param owner Not read.
  * @param delta Not read.
  */
-void Players_PlayerTurn(int owner, int delta) {}
+void Players_PlayerTurn(int owner, int delta) {
+}
 
 /**
  * Refuses to plug a controller.
@@ -475,7 +488,8 @@ int Players_InputTurn(int delta) {
 /**
  * Looks for controllers, of which there are none.
  */
-void Players_InputsRefresh(void) {}
+void Players_InputsRefresh(void) {
+}
 
 /**
  * Refuses to test a motor.
@@ -511,7 +525,8 @@ bool Players_DeviceAdjust(int row, int delta) {
  *
  * @param delta Not read.
  */
-void Players_CategoryTurn(int delta) {}
+void Players_CategoryTurn(int delta) {
+}
 
 /**
  * Tells that no key is awaited.
@@ -536,7 +551,8 @@ bool Players_CaptureCell(int row, int slot) {
 /**
  * Stops the wait for a key.
  */
-void Players_CaptureCancel(void) {}
+void Players_CaptureCancel(void) {
+}
 
 /**
  * Takes the pictures of a team page.
